@@ -145,7 +145,7 @@ private theorem namespace_image_wellFormed_live
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hi : Env.SimInvariant D Δ Γ [] Ω) (ν : SymbolId → SymbolId) :
     ∀ p ∈ (Ω.toBCWithSymbols ν).bindings,
-      p.2.WellFormed D Δ.toBC ∧ p.2.AllValidLifetimes Γ := by
+      p.2.WellFormedV D Δ.toBC ∧ p.2.AllValidLifetimes Γ := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
@@ -157,7 +157,7 @@ private theorem namespace_image_wellFormed_live
   | named x =>
       simp only [Option.some.injEq] at he
       subst q
-      exact ⟨hw.toBC.substSymbols ν,
+      exact ⟨(hw.toBC_V hi.core.wellFormedAndLive.declsWf hl).substSymbols ν,
         (allValidLifetimes_substSymbols ν Γ v.toBC).mpr
           (toBC_allLive (hw.weak hi.core.wellFormedAndLive.declsWf) hl rfl)⟩
 
@@ -181,9 +181,9 @@ private theorem block_checking_of_layout
     | nil => exact ⟨.nil, fun p hp => (List.not_mem_nil hp).elim⟩
     | @cons p q ps qs hp hs ih =>
         obtain ⟨hw₀, hv₀⟩ := hw p (List.mem_cons_self ..)
-        have hw₁ := Call.layout_wellFormed hD hp.2 hw₀
+        have hw₁ := Call.layout_wellFormed hD hp.2 hw₀.toRec
         obtain ⟨ht, hv⟩ := ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
-        refine ⟨.cons ⟨hp.1, (hp.2.subtype hD Δ.toBC Γ ∅ hw₀ hw₁).1⟩ ht, ?_⟩
+        refine ⟨.cons ⟨hp.1, (hp.2.subtypeV hD Δ.toBC Γ ∅ hw₀ hw₁).1⟩ ht, ?_⟩
         intro p hm
         rcases List.mem_cons.mp hm with he | hm
         · subst p

@@ -125,11 +125,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
   | symbolicElim hs ht hi ih
   | ifThenElseTrue hs ht hi hj ih | ifThenElseFalse hs ht hi hj ih =>
       cases ht.symm.trans heq
-  | fnPtr hs hsub =>
-      subst hs heq
-      obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hread
-      have hreach := Value.WellFormed.fnPtr_sharedView hw hsub
-      simp [BC.Value.FnReachable] at hreach
+  | fnPtr hs ht => cases ht.symm.trans heq
   | symbolicSubtype hs ht hi ih =>
       subst hs
       cases ht.symm.trans heq
@@ -633,7 +629,7 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
         have hrw := hwf.bindingsWf (binder, root) (List.mem_of_getElem? hq)
         have hcw := hrw.mutRead hc
         have hnew : (Value.ifThenElse s b current τ τ).WellFormed D Δ Γ ∅ :=
-          ⟨hcw, hτ, hcompat, .refl rfl, hτ⟩
+          ⟨hcw, hτ.toRec, hcompat, .refl rfl, hτ.toRec⟩
         have hshape : (Value.ifThenElse s b current τ τ).toBC.shape = current.toBC.shape := by
           cases b with
           | false => simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using hcompat.toShape.symm
@@ -809,8 +805,8 @@ theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
     access_toBC_mut_supported (Ω := Ω) hinv.core.wellFormedAndLive hinv.closedCycles ha
   have hcompat₀ : BC.Compat D v.toBC (τ'.substSymbols η.symm) := by
     rw [hto]
-    exact hcompat.substSymbols
-      (access_toBCWithSymbols_wellFormed η hinv.core.wellFormedAndLive hplace) hwf η.symm
+    exact hcompat.substSymbolsRec
+      (access_toBCWithSymbols_wellFormed η hinv.core.wellFormedAndLive hplace) hwf.toRec η.symm
   have hlive₀ := (allValidLifetimes_substSymbols η.symm Γ τ').mpr hlive
   have hwf₀ := hwf.substSymbols η.symm
   obtain ⟨Ω', hwrite₀⟩ :=

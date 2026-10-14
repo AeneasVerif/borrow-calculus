@@ -236,7 +236,7 @@ theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.L
     (hv : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hm : BC.Outcome.state r Ξ Ω_s ∈ Out)
     (hs : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hw : ∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) :
+    (hw : ∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω Out
       (.state r (liftContext Γ Ξ σ.applyLft) Ω) := by
   have ho : SourceOutcomeWithSymbols D f_d Γ σ ν₀ ρ

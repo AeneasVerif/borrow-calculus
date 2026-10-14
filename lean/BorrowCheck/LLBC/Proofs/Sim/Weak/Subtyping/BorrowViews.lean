@@ -182,7 +182,7 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v'
     rfl
   case fnPtr =>
-    intro Α Λ v v' f αs τs τ_fn τ'_fn τs' τ' hv hv' _ hs
+    intro Α Λ v v' f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hv hv' _ hs
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case fnPtr =>
@@ -371,7 +371,7 @@ theorem EnvSubtype.mutBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hw := hs.read (EnvRead.base (π := ⟨π.pos, []⟩) hv (.base rfl rfl))
       have hw' := hw.subtype hs.declsWf hsub
       exact ⟨⟨π.pos, P⟩, β₀, β, σ₀, σ, w, .base hv hread,
-        BC.Compat.ofShape (hw.read hread).2.2.1 (hw'.read hr).2.2.1 hshape⟩
+        BC.Compat.ofShapeRec (hw.read hread).2.2.1 (hw'.read hr).2.2.1 hshape⟩
 
 theorem EnvSubtype.mutBorrow_target_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -389,7 +389,7 @@ theorem EnvSubtype.mutBorrow_target_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hw := hs.read (EnvRead.base (π := ⟨π.pos, []⟩) hl (.base rfl rfl))
       have hw' := hw.subtype hs.declsWf hsub
       exact ⟨⟨π.pos, P⟩, β₀, β, σ₀, σ, w, .base hv' hread,
-        BC.Compat.ofShape (hw.read hr).2.2.1 (hw'.read hread).2.2.1 hshape.symm⟩
+        BC.Compat.ofShapeRec (hw.read hr).2.2.1 (hw'.read hread).2.2.1 hshape.symm⟩
 
 theorem EnvSubtype.weak_mlToMb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)

@@ -12,20 +12,20 @@ namespace BorrowCheck.LLBCA
 private theorem forget_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside ad₀ ad₁ : Bool} {v w : Value}
     (hD : D.WellFormed) (hw₀ : v.WellFormed D Δ Γ Α ad₀)
-    (hw₁ : w.WellFormed D Δ Γ Α ad₁)
+    (hw₁ : w.WellFormed D Δ Γ Α ad₁) {Γv : BC.LftCtx} (hval : w.AllValidLifetimes Γv)
     (he : w.toBC = v.toBC) (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w :=
-  transportForgettableBackward hD hw₁ he (hf.toBC hw₀)
+  transportForgettableBackward hD hw₁ hval he (hf.toBC hw₀)
 
 /-- `forget_image` at `inside = true`, where the index is inert, so the two
     values may be well formed at arbitrary indices. -/
 private theorem forget_image_inside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α Α₀ Α₁ : BC.LftSet} {ad₀ ad₁ : Bool} {v w : Value}
     (hD : D.WellFormed) (hw₀ : v.WellFormed D Δ Γ Α₀ ad₀)
-    (hw₁ : w.WellFormed D Δ Γ Α₁ ad₁)
+    (hw₁ : w.WellFormed D Δ Γ Α₁ ad₁) {Γv : BC.LftCtx} (hval : w.AllValidLifetimes Γv)
     (he : w.toBC = v.toBC) (hf : Forgettable D Δ Γ Α true v) :
     Forgettable D Δ Γ Α true w :=
-  (transportForgettableBackward hD hw₁ he
+  (transportForgettableBackward hD hw₁ hval he
     (((hf.change_alpha (Α' := Α₀) (fun _ _ => Or.inl rfl)).toBC hw₀).change_alpha
       (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)
 
@@ -212,14 +212,15 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           exact ⟨⟨hw.1, CyclicCover.of_live hw.2.1 hl.2.2.1, hw.2.2⟩, fun Λ => .refl rfl⟩
       | deadMutBorrow | deadShrBorrow =>
           exact ⟨hw, fun Λ => .refl rfl⟩
-      | fnPtr f αs τs τ_fn =>
+      | fnPtr f τs τ_fn τ_fn_0 =>
           /- The conditions (*) dropped by the permissive mode do not depend on
              the visible type: they are recorded by the islands. -/
-          obtain ⟨τ', f_d', hf', _, _, _, _, _, hcall, hcons, _, _, hvalid, _, _, hcallc⟩ := hi
-          obtain ⟨f_d, hf, hlα, hlτ, hshape, hwfτ, hsub, _, _, hwfs, hsym, _, hmove, hforget, _⟩ := hw
+          obtain ⟨-, -, f_d', hf', -, -, -, -, -, hvalid, -, -, hcallc, hfresh, -⟩ := hi
+          obtain ⟨f_d, hf, hlτ, hsig, hwfτ, hwfs, hsym, -, hmove, hforget, -, -, hpin⟩ := hw
           obtain rfl := hf.unique hf'
-          exact ⟨⟨f_d, hf, hlα, hlτ, hshape, hwfτ, hsub, hcall, hcons, hwfs, hsym, hvalid, hmove,
-            hforget, hcallc⟩, fun Λ => .refl rfl⟩
+          have hsig' := FnPtrSig.toStrict (allowDead := true) hD hf hwfs hl.1 hpin.2.1 hl.2.2 hsig
+          exact ⟨⟨f_d, hf, hlτ, hsig', hwfτ, hwfs, hsym, hvalid, hmove,
+            hforget, hcallc, hfresh, hpin⟩, fun Λ => .refl rfl⟩
       | cyclicResLoan =>
           exact ⟨⟨hw.1, hw.2.1, hw.2.2.1, hi, hw.2.2.2.2⟩, fun Λ => .refl rfl⟩
       | mutBorrow ℓ α₀ α p₀ p c =>
@@ -232,7 +233,8 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | virtualMutLoan α₀ α c f ts =>
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c)
             hw.1 hl.2.2.1 hi rfl
-          have hf : Forgettable D Δ Γ ∅ true c.strictView := (forget_image hD hw.1 hc c.strictView_toBC
+          have hf : Forgettable D Δ Γ ∅ true c.strictView := (forget_image hD hw.1 hc
+            (Value.strictView_allLive hl.2.2.1) c.strictView_toBC
             hw.2.2.2.2.1.of_empty_alpha).change_alpha (fun _ _ => Or.inl rfl)
           have ht : HasType D Δ (Γ.kill (some α₀)) Α c.strictView f := by
             simpa only [HasType, Value.strictView_toBC] using hw.2.2.1
@@ -270,7 +272,8 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             intro hv
             obtain ⟨hd, ht, hfc⟩ := hw.2.2.2.2.2.2.2.1 hv
             exact ⟨hd, by simpa only [HasType, Value.strictView_toBC] using ht,
-              forget_image_inside hD hw.2.2.2.1 hc c.strictView_toBC hfc⟩
+              forget_image_inside hD hw.2.2.2.1 hc
+                (Value.strictView_allLive hl.2.2.2.2.1) c.strictView_toBC hfc⟩
           refine ⟨⟨hw.1, hw.2.1, hw.2.2.1, hc, ?_, hw.2.2.2.2.2.1,
             hw.2.2.2.2.2.2.1, hhidden, hw.2.2.2.2.2.2.2.2⟩, ?_⟩
           · simpa only [CompatType, Value.strictView_toBC] using hw.2.2.2.2.1
@@ -300,7 +303,8 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           | none => exact ⟨hw, fun Λ => .refl rfl⟩
           | some c =>
               obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.2.2.1 hl hi rfl
-              have hf := forget_image hD hw.2.2.1 hc c.strictView_toBC hw.1
+              have hf := forget_image hD hw.2.2.1 hc (Value.strictView_allLive hl)
+                c.strictView_toBC hw.1
               have hcompat : CompatType D c.strictView τ := by
                 simpa only [CompatType, Value.strictView_toBC] using hw.2.1
               exact ⟨⟨hf, hcompat, hc, hw.2.2.2⟩,

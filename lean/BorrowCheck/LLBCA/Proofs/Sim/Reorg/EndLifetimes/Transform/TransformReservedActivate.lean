@@ -327,7 +327,7 @@ private theorem activation_borrow_toBC :
       (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b).toBC := by
   cases res_b with
   | false => simpa only [Bool.false_eq_true, ↓reduceIte, Value.toBC] using congrArg (BC.Value.mutBorrow β_b f_b) hreturn
-  | true => simp only [↓reduceIte, Value.toBC]
+  | true => simp only [↓reduceIte, Value.toBC]; rfl
 
 include hloan hwLoan in
 private theorem Env.activateReserved_midCmb_origin

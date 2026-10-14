@@ -48,7 +48,7 @@ mutual
     The recursion deliberately stops at the five BC-invisible payloads. -/
 noncomputable def Value.dropDeadHidden : Value → Value
   | .lit q lv => .lit q lv
-  | .fnPtr f αs τs τ_fn => .fnPtr f αs τs τ_fn
+  | .fnPtr f τs τ_fn τ_fn_0 => .fnPtr f τs τ_fn τ_fn_0
   | .resLoan res ℓ a₀ α p c vis b₀ β f ts => .resLoan res ℓ a₀ α p c.dropDeadHidden vis b₀ β f ts
   | .resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f => .resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f
   | .activatedResLoan α p c β f v => .activatedResLoan α p c β f v.dropDeadHidden
@@ -554,22 +554,13 @@ end
     valid, is strictly well formed: the conditions (*) of the permissive mode are
     stated for the instantiation whose dead lifetimes are replaced by `∅`, which
     is the instantiation itself when its lifetimes are valid. -/
-theorem Value.WellFormed.fnPtr_strict_of_permissive {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {f : String} {αs : List (Option Lifetime)} {τs : List BC.Value}
-    {τ_fn : BC.Value}
-    (hall : (Value.fnPtr f αs τs τ_fn).AllValidLifetimes Γ)
-    (h : (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ Α true) :
-    (Value.fnPtr f αs τs τ_fn).WellFormed D Δ Γ Α false := by
-  obtain ⟨hαs, hτs, -⟩ := hall
-  have hτs' : ∀ τ ∈ τs, τ.AllValidLifetimes Γ := by
-    simpa only [BC.Values.allValid_iff] using hτs
-  obtain ⟨f_d, hf, -⟩ := id h
-  have hstar := Value.WellFormed.fnPtr_star hf h
-  rw [FnPtrStar.ofValid hαs hτs'] at hstar
-  refine Value.WellFormed.fnPtr_of_star hf h id (fun _ _ _ hτ => hτ) ?_
-  rw [FnPtrStar.ofValid hαs hτs']
-  exact hstar
-
+theorem Value.WellFormed.fnPtr_strict_of_permissive (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {f : String} {τs : List BC.Value}
+    {τ_fn τ_fn_0 : BC.Value}
+    (hall : (Value.fnPtr f τs τ_fn τ_fn_0).AllValidLifetimes Γ)
+    (h : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α true) :
+    (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α false :=
+  h.fnPtr_toStrict hD hall
 
 mutual
 /-- **The drop is exactly the difference between the two well-formedness
@@ -584,29 +575,29 @@ mutual
 
     The five BC-invisible payloads are checked at the permissive mode in either
     mode, so leaving them untouched is exactly right. -/
-theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.WellFormed.dropDeadHidden (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.LftCtx}
     :
     ∀ (v : Value) {Α : BC.LftSet},
       v.AllValidLifetimes Γ →
       v.WellFormed D Δ Γ Α true →
       v.dropDeadHidden.WellFormed D Δ Γ Α false
   | .lit .., _, _, h => h
-  | .fnPtr .., _, hall, h => Value.WellFormed.fnPtr_strict_of_permissive hall h
+  | .fnPtr .., _, hall, h => Value.WellFormed.fnPtr_strict_of_permissive hD hall h
   | .resBorrow .., _, _, h => h
   | .cyclicResBorrow .., _, hall, h => ⟨h.1, CyclicCover.of_live h.2.1 hall.2.2.1, h.2.2⟩
   | .resLoan _ _ _ _ _ c _ _ _ _ _, Α, hall, h => by
       refine ⟨h.1, h.2.1, h.2.2.1,
-        Value.WellFormed.dropDeadHidden c hall.2.2.2.2.1 h.2.2.2.1,
+        Value.WellFormed.dropDeadHidden hD c hall.2.2.2.2.1 h.2.2.2.1,
         CompatType.dropDeadHidden h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1,
         ?_, h.2.2.2.2.2.2.2.2⟩
       intro hv
       obtain ⟨hd, ht, hf⟩ := h.2.2.2.2.2.2.2.1 hv
       exact ⟨hd, HasType.dropDeadHidden ht, Forgettable.dropDeadHidden c hf⟩
   | .activatedResLoan _ _ _ _ _ c, Α, hall, h =>
-      ⟨h.1, h.2.1, Value.WellFormed.dropDeadHidden c hall.2.2.1 h.2.2.1,
+      ⟨h.1, h.2.1, Value.WellFormed.dropDeadHidden hD c hall.2.2.1 h.2.2.1,
         HasType.dropDeadHidden h.2.2.2⟩
   | .activatedResBorrow _ _ _ _ c, Α, hall, h =>
-      ⟨h.1, Value.WellFormed.dropDeadHidden c hall.2.2.1 h.2.1, HasType.dropDeadHidden h.2.2⟩
+      ⟨h.1, Value.WellFormed.dropDeadHidden hD c hall.2.2.1 h.2.1, HasType.dropDeadHidden h.2.2⟩
   | .cyclicResLoan .., _, _, h => h
   | .var _ _, _, _, h => h
   | .mutLoan _ _ _ _ _ _, _, _, h => h
@@ -617,32 +608,32 @@ theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | .deadShrBorrow _ _ _, _, _, h => h
   | .bot none _, _, _, h => h
   | .tuple vs, Α, hall, h =>
-      Values.WellFormed.dropDeadHidden vs hall h
+      Values.WellFormed.dropDeadHidden hD vs hall h
   | .mutBorrow _ _ _ _ _ c, Α, hall, h =>
       ⟨h.1, CompatType.dropDeadHidden h.2.1, h.2.2.1,
-        Value.WellFormed.dropDeadHidden c hall.2.2.2.2 h.2.2.2.1,
+        Value.WellFormed.dropDeadHidden hD c hall.2.2.2.2 h.2.2.2.1,
         h.2.2.2.2⟩
   | .virtualMutLoan _ _ w _ _, Α, hall, h =>
-      ⟨Value.WellFormed.dropDeadHidden w hall.2.2.1 h.1,
+      ⟨Value.WellFormed.dropDeadHidden hD w hall.2.2.1 h.1,
         h.2.1, HasType.dropDeadHidden h.2.2.1, h.2.2.2.1,
         Forgettable.dropDeadHidden w h.2.2.2.2.1, h.2.2.2.2.2⟩
   | .fakeMutLoan _ w, Α, hall, h =>
-      Value.WellFormed.dropDeadHidden w hall.2 h
+      Value.WellFormed.dropDeadHidden hD w hall.2 h
   | .box w, Α, hall, h =>
-      Value.WellFormed.dropDeadHidden w hall h
+      Value.WellFormed.dropDeadHidden hD w hall h
   | .bot (some w) _, Α, hall, h =>
       ⟨Forgettable.dropDeadHidden w h.1, CompatType.dropDeadHidden h.2.1,
-        Value.WellFormed.dropDeadHidden w hall h.2.2.1, h.2.2.2⟩
+        Value.WellFormed.dropDeadHidden hD w hall h.2.2.1, h.2.2.2⟩
   | .shrLoan false _ none w, Α, hall, h =>
-      Value.WellFormed.dropDeadHidden w hall.2 h.2
+      Value.WellFormed.dropDeadHidden hD w hall.2 h.2
   | .shrLoan false _ (some a) w, Α, hall, h => by
       refine ⟨fun _ => ?_,
-        Value.WellFormed.dropDeadHidden w hall.2 h.2⟩
+        Value.WellFormed.dropDeadHidden hD w hall.2 h.2⟩
       rcases h.1 rfl with ⟨_, hdead⟩ | hjust
       · exact absurd hall.1 hdead.not_live
       · exact Or.inr hjust
   | .shrLoan true _ _ w, Α, hall, h =>
-      ⟨by simp, Value.WellFormed.dropDeadHidden w hall.2 h.2⟩
+      ⟨by simp, Value.WellFormed.dropDeadHidden hD w hall.2 h.2⟩
   | .adt _ _ _ αs _ vs, _Α, hall, h => by
       obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hlt, hfields⟩ := h.1
       have hfieldsLive : Values.AllValidLifetimes Γ vs := by
@@ -650,7 +641,7 @@ theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
         | none => exact hall
         | some lfts => exact hall.2.2
       refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hlt, ?_⟩,
-        Values.WellFormed.dropDeadHidden vs hfieldsLive h.2.1, h.2.2⟩
+        Values.WellFormed.dropDeadHidden hD vs hfieldsLive h.2.1, h.2.2⟩
       dsimp only
       intro τf hτf
       obtain ⟨hlen, hcompat, htyped⟩ := hfields τf hτf
@@ -662,20 +653,20 @@ theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
         rw [Values.dropDeadHidden_getElem hk₀]
         exact HasType.dropDeadHidden (htyped hcons k hk₀ hk')
   | .ifThenElse s b v τ_i_0 τ, Α, hall, h =>
-      ⟨Value.WellFormed.dropDeadHidden v hall.1 h.1, h.2.1, CompatType.dropDeadHidden h.2.2.1,
+      ⟨Value.WellFormed.dropDeadHidden hD v hall.1 h.1, h.2.1, CompatType.dropDeadHidden h.2.2.1,
         h.2.2.2⟩
 
 /-- The list companion of `Value.WellFormed.dropDeadHidden`. -/
-theorem Values.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    :
+theorem Values.WellFormed.dropDeadHidden (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} :
     ∀ (vs : List Value) {Α : BC.LftSet},
       Values.AllValidLifetimes Γ vs →
       Values.WellFormed D Δ Γ Α vs true →
       Values.WellFormed D Δ Γ Α (Values.dropDeadHidden vs) false
   | [], _, _, _ => trivial
   | v :: vs, _, hall, h =>
-      ⟨Value.WellFormed.dropDeadHidden v hall.1 h.1,
-        Values.WellFormed.dropDeadHidden vs hall.2 h.2⟩
+      ⟨Value.WellFormed.dropDeadHidden hD v hall.1 h.1,
+        Values.WellFormed.dropDeadHidden hD vs hall.2 h.2⟩
 end
 
 /-! ### The subtyping derivation -/
@@ -1139,7 +1130,7 @@ private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       have hwt_v : Value.WellFormed D Δ Γ ∅ v true :=
         hwf.bindingsWf (b, v) (List.mem_of_getElem? hget)
       have hwt_out : Value.WellFormed D Δ Γ ∅ v.dropDeadHidden :=
-        Value.WellFormed.dropDeadHidden v hal_v hwt_v
+        Value.WellFormed.dropDeadHidden hwf.declsWf v hal_v hwt_v
       have hborrow_v : v.MutBorrowLinked D Δ Γ Ω := by
         intro Q ℓ α_b₀ α_b τ_p_0 τ_p v_c hr
         exact hwf.mbToMl (hread.append hr)

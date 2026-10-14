@@ -20,7 +20,7 @@ theorem blockSeq_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     (hwitness : ∀ o ∈ Out_s', SourceOutcome D f_d Γ σ Out_s o)
     (htail : ∀ Ξ₀ Ω₀, BC.Outcome.state .unit Ξ₀ Ω₀ ∈ Out_s →
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ₀.frozen) →
-      (∀ p ∈ Ω₀.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+      (∀ p ∈ Ω₀.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       ∃ Out_t, BC.EvalBlock D Δ (liftContext Γ Ξ₀ σ.applyLft) (substEnv σ Ω₀)
         (BC.Block.subst σ b) Out_t ∧
         ∀ o ∈ Out_t, SourceOutcome D f_d Γ σ (cont (.state .unit Ξ₀ Ω₀)) o)

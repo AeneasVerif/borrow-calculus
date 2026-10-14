@@ -142,7 +142,7 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω') :
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') := by
   have hv := hs.1.read hp.read_at_output
-  have hτ := (BC.Compat.wellFormed_iff hs.1.declsWf hc).mp hv.toBC
+  have hτ := (BC.Compat.wellFormedRec_iff hs.1.declsWf hc).mp hv.toBC
   have hbot : (Value.bot none τ).WeakWellFormed D Δ := hτ
   have hcomp : BC.Compat D v.toBC (Value.bot none τ).toBC := by
     simp only [Value.toBC]
@@ -312,7 +312,7 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       have he := (OperandSafety.read_leaf_self (by intro e; simp [Value.childAt]) hr).2
       injection he with hℓ ha ht hb hs
       subst ℓ₁; subst α₁; subst τ₁; subst β₁; subst σ₁
-      exact ⟨[], α₀, τ₀, α, τ, .base rfl rfl, hsub.toCompat hD hw.2.1⟩
+      exact ⟨[], α₀, τ₀, α, τ, .base rfl rfl, hsub.toCompatRec hD hw.2.1⟩
   | @tuple v v' vs vs' hv hv' hlen hc ih =>
       intro Q ℓ α₀ τ₀ α τ hr
       subst hv; subst hv'

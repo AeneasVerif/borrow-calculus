@@ -49,7 +49,7 @@ theorem store_held_result
         rw [hvalue] at hroot
         exact hroot.mutRead hread
       have hforget : Forgettable D Δ Γ ∅ false old :=
-        Forgettable.of_toBC hD hw_old hto_old hdrop
+        Forgettable.of_toBC hD hw_old hal_old hto_old hdrop
       have hc : Compat D v old := by
         simpa only [Compat, hto, hto_old] using hcompat
       have hp : Place Γ Ω p .mut old ⟨i_l, BC.PathElems.toLLBCA Pi⟩ :=

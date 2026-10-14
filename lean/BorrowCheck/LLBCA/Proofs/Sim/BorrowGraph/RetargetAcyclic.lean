@@ -189,7 +189,7 @@ private theorem Value.root_loan_mem_zeroLoans {v : Value} {ℓ : LoanId}
   | shrBorrow id α₀ τ₀ α τ
   | deadShrBorrow α τ v
   | adt T n cons αs τs vs
-  | bot v τ | fnPtr f αs τs τ_fn => cases h
+  | bot v τ | fnPtr f τs τ_fn => cases h
 
 /-- A zero-distance path to a mutable/cyclic loan contributes its identifier
     to the source's `zeroLoans` list. -/
@@ -335,7 +335,7 @@ theorem Value.zeroLoans_read {v : Value} {ℓ : LoanId} (h : ℓ ∈ v.zeroLoans
       | box v
       | mutBorrow id α₀ α τ_p v
       | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c v
-      | shrBorrow id α₀ τ₀ α τ | fnPtr f αs τs τ_fn => simp [Value.zeroLoans] at hmem
+      | shrBorrow id α₀ τ₀ α τ | fnPtr f τs τ_fn => simp [Value.zeroLoans] at hmem
   exact aux (sizeOf v) v le_rfl h
 
 /-- Zero-distance loan reads can be transported backwards across any finite
@@ -678,7 +678,7 @@ theorem RetargetedBindings.borrow_zeroLoans_origin
       | shrBorrow id α₀ τ₀ α τ
       | deadShrBorrow α τ v
       | adt T n cons αs τs vs
-      | bot v τ | fnPtr f αs τs τ_fn => cases hid
+      | bot v τ | fnPtr f τs τ_fn => cases hid
 
 /-- A well-formed environment obtained by ordinary binding retargeting preserves
     counted borrow-dependency acyclicity. Only zero-distance loan reads need

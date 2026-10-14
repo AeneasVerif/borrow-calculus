@@ -52,10 +52,10 @@ theorem weak_callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hlocals : ∀ v ∈ locals, v.WeakWellFormed D Δ := by
     intro v hv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hv)
-    exact htypes p.2 (List.mem_append_left _ (List.mem_map.mpr
-      ⟨p, List.mem_append_right _ hp, rfl⟩))
+    exact (htypes p.2 (List.mem_append_left _ (List.mem_map.mpr
+      ⟨p, List.mem_append_right _ hp, rfl⟩))).toRec
   have hout : out.WeakWellFormed D Δ :=
-    htypes fd.output (List.mem_append_right _ (List.mem_singleton_self _))
+    (htypes fd.output (List.mem_append_right _ (List.mem_singleton_self _))).toRec
   have hlocalLoans : ∀ v ∈ locals, v.loans = [] := by
     intro v hv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hv)

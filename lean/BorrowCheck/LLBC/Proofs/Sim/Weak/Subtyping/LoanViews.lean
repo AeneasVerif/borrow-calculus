@@ -181,7 +181,7 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v'
     rfl
   case fnPtr =>
-    intro Α Λ v v' f αs τs τ_fn τ'_fn τs' τ' hv hv' _ hs Q
+    intro Α Λ v v' f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hv hv' _ hs Q
     subst v; subst v'
     simp only [Value.mutLoanView]
   case fnPtr =>

@@ -82,7 +82,7 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeH D Δ 1 Γ Α v₀ v₁
   /-- Subtype-MutableBorrow -/
   | mutBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value} {n_p n_c : Nat},
+      {α β : Option LftVar} {τ_p τ'_p τ_c τ'_c : Value} {n_p n_c : Nat},
       v₀ = .mutBorrow α τ_p τ_c →
       v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
@@ -91,7 +91,7 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeH D Δ (1 + n_p + n_c) Γ Α v₀ v₁
   /-- Subtype-SharedBorrow -/
   | shrBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ τ' : Value},
+      {α β : Option LftVar} {τ τ' : Value},
       v₀ = .shrBorrow α τ →
       v₁ = .shrBorrow β τ' →
       LftGe Γ α β →
@@ -99,7 +99,7 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeH D Δ 1 Γ Α v₀ v₁
   /-- Subtype-MutableLoan -/
   | mutLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ τ' : Value} {n : Nat},
+      {α β : Option LftVar} {τ τ' : Value} {n : Nat},
       v₀ = .mutLoan α τ →
       v₁ = .mutLoan β τ' →
       LftLe Γ α β →
@@ -107,7 +107,7 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeH D Δ (1 + n) Γ Α v₀ v₁
   /-- Subtype-SharedLoan -/
   | shrLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ τ' : Value} {n : Nat},
+      {α β : Option LftVar} {τ τ' : Value} {n : Nat},
       v₀ = .shrLoan α τ →
       v₁ = .shrLoan β τ' →
       LftLe Γ α β →
@@ -115,7 +115,7 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeH D Δ (1 + n) Γ Α v₀ v₁
   /-- Subtype-ReservedLoan -/
   | resLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value}
+      {α α' β β' : Option LftVar} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value}
       {n_p n_c n_f : Nat},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
@@ -125,7 +125,7 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeH D Δ n_f Γ Α τ_f τ'_f →
       SubtypeH D Δ (1 + n_p + n_c + n_f) Γ Α v₀ v₁
   | resBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value}
+      {α α' β β' : Option LftVar} {τ_p τ'_p τ_f τ'_f : Value}
       {n_p n_f : Nat},
       v₀ = .resBorrow α τ_p β τ_f →
       v₁ = .resBorrow α' τ'_p β' τ'_f →
@@ -134,7 +134,7 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeH D Δ n_f Γ ∅ τ'_f τ_f →
       SubtypeH D Δ (1 + n_p + n_f) Γ Α v₀ v₁
   | resLoanActivate : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
+      {α β : Option LftVar} {τ_p τ_c τ_f : Value},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       v₁ = .mutLoan β τ_f →
       LftDead Γ α →
@@ -142,26 +142,26 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       Forgettable D Δ Γ ∅ false (.mutBorrow α τ_p τ_c) →
       SubtypeH D Δ 1 Γ Α v₀ v₁
   | resBorrowActivate : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ_p τ_f : Value},
+      {α β : Option LftVar} {τ_p τ_f : Value},
       v₀ = .resBorrow α τ_p β τ_f →
       v₁ = .mutBorrow β τ_f τ_p →
       LftDead Γ α →
       SubtypeH D Δ 1 Γ Α v₀ v₁
   | resLoanDeadRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
+      {α β : Option LftVar} {τ_p τ_c τ_f : Value},
       v₀ = .mutLoan β τ_f →
       v₁ = .resLoan α τ_p τ_c β τ_f →
       LftDead Γ α →
       Compat D τ_p τ_c → Compat D τ_c τ_f →
       SubtypeH D Δ 1 Γ Α v₀ v₁
   | resBorrowRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ_p τ_f : Value},
+      {α β : Option LftVar} {τ_p τ_f : Value},
       v₀ = .mutBorrow β τ_f τ_p →
       v₁ = .resBorrow α τ_p β τ_f →
       SubtypeH D Δ 1 Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Subsumed -/
   | shrLoanSubsumed : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option Lifetime} {τ τ' : Value} {n : Nat},
+      {α β : Option LftVar} {τ τ' : Value} {n : Nat},
       v₀ = .shrLoan α τ →
       v₁ = τ' →
       β ∈ Α →
@@ -194,7 +194,7 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeH D Δ 1 Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Dead-Left -/
   | mutLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ τ' : Value} {n : Nat},
+      {α : Option LftVar} {τ τ' : Value} {n : Nat},
       v₀ = .mutLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
@@ -202,7 +202,7 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeH D Δ (1 + n) Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Dead-Left -/
   | shrLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ τ' : Value} {n : Nat},
+      {α : Option LftVar} {τ τ' : Value} {n : Nat},
       v₀ = .shrLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
@@ -210,7 +210,7 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeH D Δ (1 + n) Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Right -/
   | mutLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ τ' : Value} {n : Nat},
+      {α : Option LftVar} {τ τ' : Value} {n : Nat},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
       SubtypeH D Δ n (Γ.kill α) Α τ τ' →
@@ -218,14 +218,14 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeH D Δ (1 + n) Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Same -/
   | mutLoanSame : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ τ' : Value} {n : Nat},
+      {α : Option LftVar} {τ τ' : Value} {n : Nat},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
       SubtypeH D Δ n Γ Α τ τ' →
       SubtypeH D Δ (1 + n) Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Right -/
   | shrLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option Lifetime} {τ τ' : Value} {n : Nat},
+      {α : Option LftVar} {τ τ' : Value} {n : Nat},
       v₀ = τ →
       v₁ = .shrLoan α τ' →
       SubtypeH D Δ n Γ (insert α Α) τ τ' →
@@ -233,7 +233,7 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
   /-- Subtype-Adt -/
   | adt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
-      {αs αs' : List (Option Lifetime)} {τs τs' : List Value} {ns : List Nat},
+      {αs αs' : List (Option LftVar)} {τs τs' : List Value} {ns : List Nat},
       v₀ = .adt T αs τs →
       v₁ = .adt T αs' τs' →
       D.HasTypeDecl T T_d →
@@ -258,7 +258,7 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       the declared variance at the *same* index through
       `SubtypeVH.of_invariant`. -/
   | adtRefl : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {T : String} {αs : List (Option Lifetime)} {τs : List Value} {ns : List Nat},
+      {T : String} {αs : List (Option LftVar)} {τs : List Value} {ns : List Nat},
       v₀ = .adt T αs τs →
       v₁ = .adt T αs τs →
       (hlenn : ns.length = τs.length) →
@@ -281,7 +281,7 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
   /-- Subtype-Cons-Adt -/
   | consAdt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl} {n : Nat}
-      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value}
+      {αs' : List (Option LftVar)} {τs τs' υs τf : List Value}
       {ns : List Nat},
       v₀ = .cons T n τs υs →
       v₁ = .adt T αs' τs' →
@@ -299,7 +299,7 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
   /-- Subtype-Adt-Struct -/
   | adtStruct : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
-      {αs : List (Option Lifetime)} {τs τs' υs τf : List Value}
+      {αs : List (Option LftVar)} {τs τs' υs τf : List Value}
       {ns : List Nat},
       v₀ = .adt T αs τs →
       v₁ = .cons T 0 τs' υs →
@@ -315,17 +315,15 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
         SubtypeH D Δ (ns[k]'(by omega)) Γ Α τf[k] υs[k]) →
       SubtypeH D Δ (1 + ns.sum) Γ Α v₀ v₁
 
-  /-- Subtype-FnPtr -/
+  /-- Subtype-FnPtr. The premises of the rule sit under a cofinite binder, so
+      their sizes may depend on the fresh lifetimes: the node is a leaf of size
+      `1` carrying an unsized derivation between the two function pointers. -/
   | fnPtr : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {τs τs' : List Value} {τ τ' : Value} {ns : List Nat} {n : Nat},
-      v₀ = .fnPtr τs τ →
-      v₁ = .fnPtr τs' τ' →
-      (hlen : τs.length = τs'.length) →
-      (hlenn : ns.length = τs.length) →
-      (∀ k (hk : k < τs.length),
-        SubtypeH D Δ (ns[k]'(by omega)) Γ ∅ τs'[k] τs[k]) →
-      SubtypeH D Δ n Γ ∅ τ τ' →
-      SubtypeH D Δ (1 + ns.sum + n) Γ Α v₀ v₁
+      {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value},
+      v₀ = .fnPtr n C τs τ →
+      v₁ = .fnPtr n' C' τs' τ' →
+      Subtype D Δ Γ Α v₀ v₁ →
+      SubtypeH D Δ 1 Γ Α v₀ v₁
   /-- Subtype-Symbolic-Elim -/
   | symbolicElim : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {s : SymbolId} {τ_lit : Literal.Ty},
@@ -443,8 +441,7 @@ theorem SubtypeH.toSubtype {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ _ hs =>
       exact .adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ
         (fun k hk => (hs k hk).toSubtype)
-  | fnPtr he₀ he₁ hlen _ hs h =>
-      exact .fnPtr he₀ he₁ hlen (fun k hk => (hs k hk).toSubtype) h.toSubtype
+  | fnPtr _ _ h => exact h
 
 termination_by n
 decreasing_by
@@ -479,7 +476,7 @@ that lives at `Γ.kill α` back to the ambient context without paying for it. -/
 mutual
 
 /-- Weakening a retargeting condition for `Α` through an `insert`. -/
-private theorem SubtypeH.alpha_insert {Γ : LftCtx} {Α Α' : LftSet} {γ : Option Lifetime}
+private theorem SubtypeH.alpha_insert {Γ : LftCtx} {Α Α' : LftSet} {γ : Option LftVar}
     (hΑ : ∀ β ∈ Α, β ∈ Α' ∨ LftDead Γ β) :
     ∀ β ∈ insert γ Α, β ∈ insert γ Α' ∨ LftDead Γ β := by
   intro β hβ
@@ -583,10 +580,8 @@ theorem SubtypeH.monoAlpha {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lft
   | adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hlenn hs =>
       exact .adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hlenn
         (fun k hk => (hs k hk).monoAlpha hΓΓ' hΑ)
-  | fnPtr he₀ he₁ hlen hlenn hs h =>
-      exact .fnPtr he₀ he₁ hlen hlenn
-        (fun k hk => (hs k hk).monoAlpha hΓΓ' (fun β hβ => Or.inl hβ))
-        (h.monoAlpha hΓΓ' (fun β hβ => Or.inl hβ))
+  | fnPtr he₀ he₁ h =>
+      exact .fnPtr he₀ he₁ ((h.mono hΓΓ').change_alpha hΑ)
 
 termination_by n
 decreasing_by
@@ -677,9 +672,7 @@ costs an induction on the type.
 Confining reflexivity to the leaves is what makes the index meaningful: as an
 axiom, `τ ≤ τ` would cost one node however large `τ` is, so two derivations
 differing only in the types stored inside a `⊥` could have wildly different
-sizes. Reserved conversions can still require extra diagonal steps when ghost
-annotations are changed, so `SubtypeH.killRel` now produces an existential
-replacement index. `SubtypeH.adtRefl` respects the structural cost: it is reflexivity at an
+sizes. `SubtypeH.adtRefl` respects the structural cost: it is reflexivity at an
 ADT node, but it still pays `1 + Σ ns` for the arguments, exactly like
 `SubtypeH.adt`. -/
 private theorem SubtypeH.reflH {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
@@ -753,13 +746,7 @@ private theorem SubtypeH.reflH {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
          `Compat`, so this step is independent of it. -/
       exact fun _ => ⟨1, .bot rfl rfl (.bot rfl)
         (Compat.symm (Compat.bot rfl (Compat.refl rfl)))⟩
-  | fnPtr τs τ ihs ih =>
-      intro Α
-      obtain ⟨ns, hlen, hs⟩ := Values.exists_natList τs.length
-        (fun k n => ∀ (hk : k < τs.length), SubtypeH D Δ n Γ ∅ τs[k] τs[k])
-        (fun k hk => (ihs τs[k] (List.getElem_mem hk) ∅).imp (fun _ h _ => h))
-      obtain ⟨n, h⟩ := ih ∅
-      exact ⟨1 + ns.sum + n, .fnPtr rfl rfl rfl hlen (fun k hk => hs k hk hk) h⟩
+  | fnPtr => exact fun _ => ⟨1, .fnPtr rfl rfl (.refl rfl)⟩
 
 /-- **Every derivation has a size.**  Together with `SubtypeH.toSubtype` this
     makes `SubtypeH` an exact stand-in for `Subtype` in proofs that need to
@@ -931,16 +918,8 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact ⟨_, .adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hlenn
         (fun k hk => hns k hk hk)⟩
   case fnPtr =>
-      intro Γ _ _ _ τs τs' _ _ he₀ he₁ hlen _ _ ihs ih
-      obtain ⟨ns, hlenn, hns⟩ :=
-        Values.exists_natList τs.length
-          (fun k n => ∀ (hk : k < τs.length),
-            SubtypeH D Δ n Γ ∅ τs'[k] τs[k])
-          (fun k hk => by
-            obtain ⟨n, hn⟩ := ihs k hk
-            exact ⟨n, fun _ => hn⟩)
-      obtain ⟨n, hn⟩ := ih
-      exact ⟨_, .fnPtr he₀ he₁ hlen hlenn (fun k hk => hns k hk hk) hn⟩
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hlen L hsat hargs hres _ _
+      exact ⟨1, .fnPtr he₀ he₁ (.fnPtr he₀ he₁ hlen L hsat hargs hres)⟩
   case covariant =>
       intro _ _ _ _ ih
       obtain ⟨n, hn⟩ := ih

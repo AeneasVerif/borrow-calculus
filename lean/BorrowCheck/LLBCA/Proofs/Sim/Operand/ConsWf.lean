@@ -241,25 +241,26 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       exact List.getElem_mem hi)
   have hvalueWf :
       (Value.adt T n true none τargs vs).WellFormed D Δ Γ ∅ := by
-    have hadtWf : BC.Value.WellFormed D Δ.toBC (.adt T αs τargs) :=
-      BC.Value.WellFormed.adt_iff.mpr
-        ⟨⟨T_d, hd, hlenα, hlenτ⟩, hτargsWf⟩
-    have hcanonical : BC.Value.WellFormed D Δ.toBC
-        (.adt T (List.replicate T_d.lifetimes.length none) τargs) :=
-      BC.Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hd, by simp, hlenτ⟩, hτargsWf⟩
+    have hτargsRec : ∀ τ ∈ τargs, BC.Value.WellFormedRec D Δ.toBC τ :=
+      fun τ hτ => (hτargsWf τ hτ).toRec
+    have hadtWf : BC.Value.WellFormedRec D Δ.toBC (.adt T αs τargs) :=
+      BC.Value.WellFormedRec.adt_iff.mpr
+        ⟨⟨T_d, hd, by simpa using hlenα, hlenτ⟩, hτargsRec⟩
     rw [← hfieldTypes] at hlenf hcompat
     simp only [Value.WellFormed]
-    refine ⟨⟨T_d, hd, by simp, by simp, hlenτ.symm, hn, ?_⟩, hvsWf, hτargsWf⟩
+    refine ⟨⟨T_d, hd, by simp, by simp, hlenτ.symm, hn, ?_⟩, hvsWf, hτargsRec⟩
     intro fields he
     subst fields
     simp only [Option.getD_none]
-    have hlen : (T_d.fieldTypes n αs τargs).length =
-        (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τargs).length := by
-      simp [BC.TypeDecl.fieldTypes]
-    refine ⟨hlenf.trans hlen, ?_, by simp⟩
+    refine ⟨hlenf.trans (by simp [BC.TypeDecl.fieldTypes]), ?_, by simp⟩
     intro k hk hk'
-    exact (hcompat k hk (by omega)).trans
-      (BC.TypeDecl.fieldTypes_compat hwf.declsWf hd hadtWf hcanonical rfl k (by omega) hk')
+    have hlenk : k < (T_d.fieldTypes n αs τargs).length := by
+      simp only [BC.TypeDecl.fieldTypes, List.length_map] at hk' ⊢
+      exact hk'
+    exact (hcompat k hk hlenk).trans
+      (BC.TypeDecl.fieldTypes_compatRec hwf.declsWf hd hadtWf
+        (BC.Value.WellFormedRec.adt_iff.mpr ⟨⟨T_d, hd, by simp, hlenτ⟩, hτargsRec⟩)
+        rfl k hlenk hk')
   have hvalueLive :
       (Value.adt T n true none τargs vs).AllValidLifetimes Γ := hvsLive
   have hpairs : (Env.consAnon (Value.adt T n true none τargs vs) Ω).ReservedPairs D Δ Γ := by

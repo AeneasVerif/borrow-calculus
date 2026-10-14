@@ -37,7 +37,7 @@ private theorem Env.resolveReserved_identity_weak
       (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).toBC := by
     cases vis with
     | false => exact .refl (by simp only [Value.toBC])
-    | true => exact .refl (by simp only [Value.toBC])
+    | true => exact .refl (by simp only [Value.toBC]; rfl)
   have hnBorrow : (Value.mutBorrow ℓ β₀ β_b f_b_0 f_b current).WeakWellFormed D Δ :=
     ⟨hcurrent, hlwf.1, hbw.2.1, hbw.2.2.1, hbw.2.2.2.1⟩
   have hcBorrow : BC.Compat D (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b).toBC
@@ -61,7 +61,7 @@ private theorem Env.resolveReserved_identity_weak
       obtain ⟨ρ', b', p'', c', hbr', hp⟩ :=
         Env.resolveReserved_mutBorrow_target hl hb hdisj hwl hwb hlinks hbr
       exact ⟨ρ', b₀, b', p₀, p'', c', hbr',
-        hc.trans (hp.toCompat hs.declsWf (hbr'.weak_value hbindings₂).2.2.1).symm⟩
+        hc.trans (hp.toCompatRec hs.declsWf (hbr'.weak_value hbindings₂).2.2.1).symm⟩
   · intro π k b₀ b p₀ p' c hr
     rcases Env.resolveReserved_mutBorrow_origin hl hwl hwb hlinks hr with ⟨hpath, he⟩ |
       ⟨π₀, b', p'', c', ho, hp⟩
@@ -72,7 +72,7 @@ private theorem Env.resolveReserved_identity_weak
       obtain ⟨ρ', visible', a', suffix', hl''⟩ :=
         Env.resolveReserved_mutLoan_target hl hb hdisj hwl hwb hlinks hl'
       exact ⟨ρ', visible', a₀, a', future, suffix', hl'',
-        hc.trans (hp.toCompat hs.declsWf (hr.weak_value hbindings₂).2.2.1).symm⟩
+        hc.trans (hp.toCompatRec hs.declsWf (hr.weak_value hbindings₂).2.2.1).symm⟩
   · intro π visible k A a future suffix hr
     obtain ⟨π₀, visible₀, a₀, suffix₀, ho⟩ :=
       Env.resolveReserved_cml_origin hl hwl hwb hlinks hr
@@ -80,7 +80,7 @@ private theorem Env.resolveReserved_identity_weak
     obtain ⟨ρ', b', p''₀, p'', c'₀, c', body', hbr', ht⟩ :=
       Env.resolveReserved_cmb_target hl hb hdisj hwl hwb hto hlinks hbr
     exact ⟨ρ', b', p''₀, p'', c'₀, c', body', hbr',
-      (ht.toCompat hs.declsWf (hbr'.weak_value hbindings₂).2.2.1.toBC).trans hc⟩
+      (ht.toCompatRec hs.declsWf (hbr'.weak_value hbindings₂).2.2.1.toBC).trans hc⟩
   · intro π k A b p'₀ p' c₀ c body hr
     obtain ⟨π₀, b₀, q₀, q, d₀, d, body₀, ho, ht⟩ :=
       Env.resolveReserved_cmb_origin hl hb hdisj hwl hwb hto hlinks hr
@@ -88,7 +88,7 @@ private theorem Env.resolveReserved_identity_weak
     obtain ⟨ρ', visible', a', suffix', hl''⟩ :=
       Env.resolveReserved_cml_target hl hb hdisj hwl hwb hlinks hl'
     exact ⟨ρ', visible', a', future, suffix', hl'',
-      (ht.toCompat hs.declsWf (hr.weak_value hbindings₂).2.2.1.toBC).trans hc⟩
+      (ht.toCompatRec hs.declsWf (hr.weak_value hbindings₂).2.2.1.toBC).trans hc⟩
   · intros; rename_i hl' hb'
     obtain ⟨ρ_l, vl, dl, hl₀, hdl, hrel_l, hne_l⟩ :=
       Env.resolveReserved_reserved_origin hs.loanUnique hs.borrowUnique
@@ -152,7 +152,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hsource := hs.read hr
       have hnew : (Value.activatedResBorrow α' p β' f vb).WeakWellFormed D Δ := by
         refine ⟨?_, hsource.2.1, ?_⟩
-        · simpa only [BC.Value.WellFormed] using hsource.1
+        · simpa only [BC.Value.WellFormedRec] using hsource.1
         · exact hsource.2.2.trans (.mutBorrow rfl rfl (.refl rfl) (.refl rfl))
       apply hw.weak_runtime_metadata hr hs hnew
       · simp only [Value.toBC]
@@ -169,7 +169,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hnew : (Value.resLoan res ℓ α₀ none p vc vis β₀ β f ts).WeakWellFormed D Δ := by
         simpa only [Value.WeakWellFormed] using hsource
       apply hw.weak_runtime_metadata hr hs hnew
-      · apply BC.Compat.ofShape hsource.toBC hnew.toBC
+      · apply BC.Compat.ofShapeRec hsource.toBC hnew.toBC
         cases res with
         | false =>
             cases vis with
@@ -185,11 +185,11 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hsource := hs.read hr
       have hnew : (Value.activatedResLoan α' p c β' f vl).WeakWellFormed D Δ := by
         refine ⟨?_, hsource.2.1, ?_⟩
-        · simpa only [BC.Value.WellFormed] using hsource.1
+        · simpa only [BC.Value.WellFormedRec] using hsource.1
         · exact hsource.2.2.trans
             ((BC.Compat.mutLoan rfl (.refl rfl)).trans (BC.Compat.mutLoan rfl (.refl rfl)).symm)
       apply hw.weak_runtime_metadata hr hs hnew
-      · apply BC.Compat.ofShape hsource.toBC hnew.toBC
+      · apply BC.Compat.ofShapeRec hsource.toBC hnew.toBC
         simp [Value.toBC, BC.Value.shape]
       · intro e
         cases e with

@@ -62,12 +62,12 @@ theorem Env.BorrowDepAcyclic.consAnonList_noMutOrCyclicBorrow {Ω : Env} :
 /-- Every lifetime of an all-frozen type is live, hence not dead; the empty
     lifetime is never frozen. -/
 theorem frozen_not_dead {Γ : LftCtx}
-    (α : Option Lifetime) (h : BC.LftFrozenOpt Γ α) : ¬ BC.LftDead Γ α := by
-  cases α with
-  | none => exact absurd h (by simp [BC.LftFrozenOpt])
-  | some a =>
-      intro hdead
-      exact hdead.not_live (Γ.frozenLive h)
+    (α : Option BC.LftVar) (h : BC.LftFrozenOpt Γ α) : ¬ BC.LftDead Γ α := by
+  rcases α with _ | a | b
+  · exact absurd h (by simp [BC.LftFrozenOpt])
+  · intro hdead
+    exact hdead.not_live (Γ.frozenLive h)
+  · exact absurd h (by simp [BC.LftFrozenOpt])
 
 /-- `BC.Copyable` at the empty type-variable context weakens to any context: the
     only `Δ`-sensitive rule is `Copyable-Var`, whose premise `TyVarCopy` is
@@ -126,9 +126,9 @@ private theorem copyableD_of_copyable_live {Γ : LftCtx} {Δ₀ : BC.TyVarCtx} :
       rename_i b _
       subst heq
       simp only [BC.Value.CopyableD]
-      intro hdead
+      refine ⟨fun hdead => ?_, fun _ h => by cases h⟩
       have hlive : BC.LftLive Γ b := by
-        simpa [BC.Value.AllValidLifetimes, BC.LftLiveOpt] using hal.1
+        simpa [BC.Value.AllValidLifetimes, BC.LftValidOrBound, BC.LftLiveOpt] using hal.1
       exact hdead.not_live hlive
   | tuple heq _ ih =>
       subst heq
@@ -295,7 +295,7 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
           simpa [PathElem.derefCount] using ih hcp ⟨Α, hwf.2⟩ hal.2
       | true =>
           simp only [Value.toBC, BC.Value.CopyableD] at hcp
-          simpa [PathElem.derefCount] using ih hcp ⟨insert α Α, hwf.2⟩ hal.2
+          simpa [PathElem.derefCount] using ih hcp ⟨insert (BC.LftVar.ofOpt α) Α, hwf.2⟩ hal.2
   | @fieldTuple v v' v_i vs i projs Pi hv hlook hQ _ ih =>
       /- `Read-Field-Tuple`: `.field i` is uncounted. -/
       intro hcp hwf hal
@@ -443,7 +443,8 @@ private theorem hiddenView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     `CopyableD` across it, and the `mut_loan` clause of `BC.Value.CopyableD`
     hands back the view itself. -/
 theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {ρ : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α β : Option Lifetime}
+    {ρ : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
+    {β : Option BC.LftVar}
     {τ_f τ τ_view : BC.Value} {τs : List BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
@@ -453,7 +454,7 @@ theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hshared : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ)
     (halτ : BC.Value.AllValidLifetimes Γ τ)
     (hcopyable : BC.Copyable Δ.toBC τ) : False := by
-  have hkill : ∀ a : Option Lifetime, BC.LftDead Γ a → Γ.kill a = Γ :=
+  have hkill : ∀ a : Option BC.LftVar, BC.LftDead Γ a → Γ.kill a = Γ :=
     fun _ hd => BC.LftCtx.kill_eq_of_dead hd
   have hcpD : τ.CopyableD Γ Δ.toBC :=
     copyableD_of_copyable_live halτ hcopyable

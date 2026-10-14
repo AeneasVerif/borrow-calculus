@@ -52,7 +52,7 @@ theorem CyclicRepr.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | activatedResBorrow α p β f c =>
       exact ⟨rfl, .refl rfl, CyclicRepr.refl c⟩
   | lit q l => exact ⟨rfl, rfl⟩
-  | fnPtr f αs τs τ_fn => exact ⟨rfl, rfl, rfl, rfl⟩
+  | fnPtr f τs τ_fn τ_fn_0 => exact ⟨rfl, rfl, rfl, rfl⟩
   | var x v => exact ⟨rfl, CyclicRepr.refl v⟩
   | tuple vs => exact CyclicReprList.refl vs
   | box v => exact CyclicRepr.refl v
@@ -211,7 +211,7 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | .ifThenElse s b c τ_i_0 τ =>
         ∃ d τ', w = .ifThenElse s b d τ_i_0 τ' ∧ (∃ F, BC.SnapErasure D Γ F τ τ') ∧
           CyclicRepr D Δ Γ c d
-    | .fnPtr f αs τs τ_fn => w = .fnPtr f αs τs τ_fn := by
+    | .fnPtr f τs τ_fn τ_fn_0 => w = .fnPtr f τs τ_fn τ_fn_0 := by
   unfold CyclicRepr at h
   split at h
   case h_1 => obtain ⟨rfl, rfl⟩ := h; rfl
@@ -237,7 +237,7 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨hvis, rfl, rfl, hc⟩ := h
       exact ⟨_, _, rfl, hvis, hc⟩
   case h_10 | h_14 => obtain ⟨rfl, hc⟩ := h; exact ⟨_, rfl, hc⟩
-  case h_13 => obtain ⟨rfl, rfl, rfl⟩ := h; rfl
+  case h_13 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
   case h_15 =>
       obtain ⟨rfl, rfl, rfl, hq, hc⟩ := h
       exact ⟨_, _, _, rfl, hq, hc⟩
@@ -279,7 +279,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨d, ts', rfl, -, hc⟩ := h.invert
       obtain ⟨-, -, -, hcw, -, -, hseq, -, -, -, hfw, -⟩ := hw
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
-        (fun t ht => (hseq.mem_subtype (List.mem_cons_of_mem _ ht)).toCompat hD hfw)
+        (fun t ht => (hseq.mem_subtype (List.mem_cons_of_mem _ ht)).toCompatRec hD hfw)
         (hc.toRaw hD hv.1 hcw)
   | resBorrow =>
       obtain ⟨ts', rfl, hviews⟩ := h.invert
@@ -288,33 +288,33 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
       obtain ⟨p', ts', rfl, hp, hviews⟩ := h.invert
       have hpW := hw.2.2.2.2.2.2.1
-      exact .cyclicResBorrow rfl rfl ((hp.toCompat hD hpW).symm) (.refl rfl)
+      exact .cyclicResBorrow rfl rfl ((hp.toCompatRec hD hpW).symm) (.refl rfl)
         (fun τ hτ => ((hw.weak hD).2.2.2.2.2 τ hτ).2)
   | activatedResLoan α p c β f v =>
       obtain ⟨w, f', rfl, hf, hc⟩ := h.invert
       have hsource := hv.1
       have htarget := hw.2.1
-      simp only [BC.Value.WellFormed] at hsource htarget
+      rw [BC.Value.WellFormedRec.resLoan_iff] at hsource htarget
       exact .activatedResLoan rfl rfl (.refl rfl) (.refl rfl)
         (hsource.2.1.symm.trans htarget.2.1)
         (hc.toRaw hD hv.2.1 hw.2.2.1)
   | activatedResBorrow α p β f v =>
       obtain ⟨w, p', rfl, hp, hc⟩ := h.invert
       have hsource := hv.1
-      simp only [BC.Value.WellFormed] at hsource
-      exact .activatedResBorrow rfl rfl (hp.toCompat_target hD hsource.2.1).symm
+      rw [BC.Value.WellFormedRec.resBorrow_iff] at hsource
+      exact .activatedResBorrow rfl rfl (hp.toCompatRec_target hD hsource.2.1).symm
         (.refl rfl) (hc.toRaw hD hv.2.1 hw.2.1)
   | cyclicResLoan vis ℓ Α_c b₀ β f ts c =>
       obtain ⟨d, ts', rfl, -, hc⟩ := h.invert
       obtain ⟨-, -, hseq, hcw, -, hfw, -⟩ := hw
       exact .cyclicResLoan rfl rfl (.refl rfl)
-        (fun t ht => (hseq.mem_subtype (List.mem_cons_of_mem _ ht)).toCompat hD hfw)
+        (fun t ht => (hseq.mem_subtype (List.mem_cons_of_mem _ ht)).toCompatRec hD hfw)
         (hc.toRaw hD hv.1 hcw)
   | lit q l =>
       rw [show w = .lit q l from h.invert]
       exact .lit rfl rfl
-  | fnPtr f αs τs τ_fn =>
-      rw [show w = .fnPtr f αs τs τ_fn from h.invert]
+  | fnPtr f τs τ_fn τ_fn_0 =>
+      rw [show w = .fnPtr f τs τ_fn τ_fn_0 from h.invert]
       exact .fnPtr rfl (.refl rfl) rfl
   | var x v =>
       obtain ⟨w, rfl, hc⟩ := h.invert
@@ -335,7 +335,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.WellFormed] at hw
       refine .mutLoan rfl (.refl rfl) ?_ rfl
       intro τ hτ
-      exact (hw.2.2.1.mem_subtype (List.mem_cons_of_mem _ hτ)).toCompat hD hw.2.2.2.1
+      exact (hw.2.2.1.mem_subtype (List.mem_cons_of_mem _ hτ)).toCompatRec hD hw.2.2.2.1
   | mutBorrow ℓ α₀ α τ₀ τ v =>
       obtain ⟨w, rfl, hc⟩ := h.invert
       simp only [Value.WellFormed] at hw
@@ -353,7 +353,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.WellFormed] at hw
       refine .virtualMutLoan rfl (hc.toRaw hD hv.1 hw.1) (.refl rfl) ?_ rfl
       intro τ hτ
-      exact (hw.2.2.2.1.mem_subtype (List.mem_cons_of_mem _ hτ)).toCompat hD hw.2.2.2.2.2.1
+      exact (hw.2.2.2.1.mem_subtype (List.mem_cons_of_mem _ hτ)).toCompatRec hD hw.2.2.2.2.2.1
   | fakeMutLoan α v =>
       obtain ⟨w, rfl, hc⟩ := h.invert
       simp only [Value.WellFormed] at hw
@@ -365,7 +365,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow ℓ α₀ τ₀ α τ =>
       obtain ⟨τ', rfl, hs⟩ := h.invert
       simp only [Value.WellFormed] at hw
-      exact .shrBorrow rfl (.refl rfl) (hs.toCompat hD hw.2.2.2).symm rfl
+      exact .shrBorrow rfl (.refl rfl) (hs.toCompatRec hD hw.2.2.2).symm rfl
   | deadShrBorrow α τ₀ τ =>
       rw [show w = _ from h.invert]
       exact .deadShrBorrow rfl (.refl rfl) rfl
@@ -399,13 +399,13 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       obtain ⟨σ_f, σs, rfl, hb, hs⟩ := h.invert
       simp only [Value.WellFormed] at hw
-      refine .cyclicMutLoan rfl (hb.toCompat hD hw.2.2.2.1).symm ?_ rfl
+      refine .cyclicMutLoan rfl (hb.toCompatRec hD hw.2.2.2.1).symm ?_ rfl
       intro τ hτ
-      exact (hw.2.2.1.mem_subtype (List.mem_cons_of_mem _ hτ)).toCompat hD hw.2.2.2.1
+      exact (hw.2.2.1.mem_subtype (List.mem_cons_of_mem _ hτ)).toCompatRec hD hw.2.2.2.1
   | ifThenElse s b c τ_i_0 τ =>
       obtain ⟨d, τ', rfl, hτ, hc⟩ := h.invert
       obtain ⟨F, hF⟩ := hτ
-      exact .ifThenElse rfl rfl (hc.toRaw hD hv.1 hw.1) (hF.compat (Δ := Δ.toBC) hD hv.2.1)
+      exact .ifThenElse rfl rfl (hc.toRaw hD hv.1 hw.1) (hF.compatRec (Δ := Δ.toBC) hD hv.2.1)
 termination_by sizeOf v
 
 theorem CyclicReprList.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -501,7 +501,7 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | .ifThenElse s b d τ_i_0 τ =>
         ∃ c τ₀, v = .ifThenElse s b c τ_i_0 τ₀ ∧ (∃ F, BC.SnapErasure D Γ F τ₀ τ) ∧
           CyclicRepr D Δ Γ c d
-    | .fnPtr f αs τs τ_fn => v = .fnPtr f αs τs τ_fn := by
+    | .fnPtr f τs τ_fn τ_fn_0 => v = .fnPtr f τs τ_fn τ_fn_0 := by
   unfold CyclicRepr at h
   split at h
   case h_1 => obtain ⟨rfl, rfl⟩ := h; rfl
@@ -527,7 +527,7 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨hvis, rfl, rfl, hc⟩ := h
       exact ⟨_, _, rfl, hvis, hc⟩
   case h_10 | h_14 => obtain ⟨rfl, hc⟩ := h; exact ⟨_, rfl, hc⟩
-  case h_13 => obtain ⟨rfl, rfl, rfl⟩ := h; rfl
+  case h_13 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
   case h_15 =>
       obtain ⟨rfl, rfl, rfl, hq, hc⟩ := h
       exact ⟨_, _, _, rfl, hq, hc⟩

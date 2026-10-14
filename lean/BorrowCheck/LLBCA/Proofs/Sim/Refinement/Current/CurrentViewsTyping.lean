@@ -16,8 +16,8 @@ theorem CurrentViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
     (hc : CompatType D v τ) : CompatType D w τ := by
   have hold : BC.Compat D v.toBC τ := hc
-  have hτ := (BC.Compat.wellFormed_iff hD hold).mp hv.toBC
-  exact BC.Compat.ofShape hw.toBC hτ (h.toBC_shape.trans hold.toShape)
+  have hτ := (BC.Compat.wellFormedRec_iff hD hold).mp hv.toBC
+  exact BC.Compat.ofShapeRec hw.toBC hτ (h.toBC_shape.trans hold.toShape)
 
 /-- All old shared typings survive checked current-view changes. The spine
     context is independent of both the typing context and the local WF context. -/
@@ -69,10 +69,10 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .lit rfl hσ hs
-  | fnPtr hv hs =>
+  | fnPtr hv hτ hs =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .fnPtr rfl hs
+      exact .fnPtr rfl hτ hs
   | var hv hσ hx =>
       rw [hv] at hrel
       rw [hrel.invert]

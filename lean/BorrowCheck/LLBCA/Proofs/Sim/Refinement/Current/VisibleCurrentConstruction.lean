@@ -237,7 +237,7 @@ theorem EnvWrite.visible_currentRefine
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' := by
   have hwold := Env.wellFormed_read_at hwf.bindingsWf hborrow
-  have hwtype := (hcurrent.wellFormed_iff hwf.declsWf).mpr hwold.2.2.2
+  have hwtype := (hcurrent.wellFormedRec_iff hwf.declsWf).mpr hwold.2.2.2
   have hwnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').WellFormed D Δ Γ ∅ :=
     ⟨hwold.1, hinitial, hwold.2.2.1, hwtype⟩
   have halold := hwf.allLive_of_envRead hborrow
@@ -295,7 +295,7 @@ theorem EnvWrite.visible_current_constructor_refines
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hprepared : BC.SharedSubtype D Δ.toBC Γ τ₀ τ')
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
-    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' := by
@@ -304,10 +304,10 @@ theorem EnvWrite.visible_current_constructor_refines
   have hal := hwf.allLive_of_envRead hborrow
   obtain ⟨Α, hborrowWf⟩ := hwf.wellFormed_of_envRead hborrow
   have hleaf := hacc.wellFormed hborrowWf.2.2.2
-  obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Value.WellFormed.adt_iff.mp hleaf).1
+  obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Value.WellFormedRec.adt_iff.mp hleaf).1
   obtain rfl := hT.unique hd
   obtain ⟨hcurrent, hlive⟩ :=
-    hacc.write_constructor_refinement hT hc hlenα.symm hwr hal.2.2.2
+    hacc.write_constructor_refinement hD hT hc hlenα.symm hwr hal.2.2.2
   have href := hwrite.visible_currentRefine hwf hinv.closedCycles hfind hborrow hspine
     hprepared hcurrent hlive
   exact ⟨href, href.preserves hinv⟩
@@ -328,7 +328,7 @@ theorem MatchPreparation.finish_visible_constructor
     (hs : ∀ root, Ω.lookup π.pos = some root →
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
-    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
@@ -344,7 +344,7 @@ theorem MatchPreparation.finish_visible_constructor
   have hinv₁ := h.refinement.preserves hinv
   have hfind₁ := (h.findVarPos_eq x).trans hfind
   obtain ⟨href, hinv_l⟩ := hwfinal.visible_current_constructor_refines hinv₁ hfind₁ hr₁ hs₁
-    hready hacc hT hc hwr
+    hready hacc hD hT hc hwr
   exact ⟨Ω_l, h.refinement.trans href, hinv_l, houtputs.trans hbc⟩
 
 end BorrowCheck.LLBCA

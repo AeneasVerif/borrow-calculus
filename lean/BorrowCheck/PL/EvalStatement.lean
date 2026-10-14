@@ -131,14 +131,14 @@ inductive EvalStmt (D : BC.DeclCtx) : State → Nat → BC.Statement → Outcome
       EvalBlock D S_e n' b o → (o = .abort ∨ o = .outOfFuel) →
       EvalStmt D S n s o
   | callPtrOutOfFuel : ∀ {S : State} {n : Nat} {s : BC.Statement} {o : Outcome}
-      {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand},
-      s = .callPtr p op ops → n = 0 → o = .outOfFuel →
+      {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand} {αs : List (Option BC.Lifetime)},
+      s = .callPtr p op αs ops → n = 0 → o = .outOfFuel →
       EvalStmt D S n s o
   | callPtrBodyReturn : ∀ {S S_e S₁ S₂ S₃ : State} {n n' : Nat}
       {s : BC.Statement} {o : Outcome} {p : BC.Place} {op : BC.Operand}
-      {ops : List BC.Operand} {f : String} {f_d : BC.FunDecl}
+      {ops : List BC.Operand} {αs : List (Option BC.Lifetime)} {f : String} {f_d : BC.FunDecl}
       {τs : List BC.Value} {b : BC.Block} {v_out v_dest : Value} {π : Path},
-      s = .callPtr p op ops → n = n' + 1 →
+      s = .callPtr p op αs ops → n = n' + 1 →
       EvalOp D S op (.fnPtr f τs) →
       D.HasFunDecl f f_d →
       CallInit D S f (FunDecl.erasedArgs f_d) τs ops S_e b →
@@ -149,9 +149,9 @@ inductive EvalStmt (D : BC.DeclCtx) : State → Nat → BC.Statement → Outcome
       StateWrite D S₂ π v_out S₃ →
       o = .state .unit S₃ → EvalStmt D S n s o
   | callPtrBodyStop : ∀ {S S_e : State} {n n' : Nat} {s : BC.Statement}
-      {o : Outcome} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand}
+      {o : Outcome} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand} {αs : List (Option BC.Lifetime)}
       {f : String} {f_d : BC.FunDecl} {τs : List BC.Value} {b : BC.Block},
-      s = .callPtr p op ops → n = n' + 1 →
+      s = .callPtr p op αs ops → n = n' + 1 →
       EvalOp D S op (.fnPtr f τs) →
       D.HasFunDecl f f_d →
       CallInit D S f (FunDecl.erasedArgs f_d) τs ops S_e b →

@@ -28,6 +28,20 @@ theorem Subtype.mutBorrow_selfBot_current {α : Option Lifetime} {p c : Value}
   | symbolic he => cases he
   | ifThenElse he => cases he
 
+/-- `Subtype.mutBorrow_selfBot_current` under structural well-formedness only. -/
+theorem Subtype.mutBorrow_selfBot_currentRec {α : Option LftVar} {p c : Value}
+    (hD : D.WellFormed) (hw : (Value.mutBorrow α p c).WellFormedRec D Δ)
+    (hlc : (Value.mutBorrow α p c).LCv [])
+    (hs : Subtype D Δ Γ ∅ (.mutBorrow α p c) (.bot (.mutBorrow α p c))) :
+    Subtype D Δ (Γ.kill α) ∅ c p ∧ Forgettable D Δ Γ ∅ true c := by
+  have hf := Forgettable.of_subtypeRecV (inside := false) hD hw hlc hs (.bot rfl)
+  cases hf with
+  | mutBorrow he ht hc => cases he; exact ⟨ht, hc⟩
+  | lit he | var he | tuple he | box he | shrBorrow he | mutLoan he | shrLoan he
+  | resBorrow he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he => cases he
+  | symbolic he => cases he
+  | ifThenElse he => cases he
+
 theorem Subtype.mutBorrow_selfBot {α : Option Lifetime} {p c : Value}
     (ht : Subtype D Δ Γ ∅ c p) (hf : Forgettable D Δ Γ ∅ true c) :
     Subtype D Δ Γ ∅ (.mutBorrow α p c) (.bot (.mutBorrow α p c)) :=
@@ -39,14 +53,34 @@ theorem Subtype.selfBot_of_subtype {a b : Value}
     Subtype D Δ Γ Α a (.bot a) :=
   .bot rfl rfl (Forgettable.of_subtype hD hw (.transRule hs hg) (.bot rfl)) (.refl rfl)
 
+/-- `Subtype.selfBot_of_subtype` under structural well-formedness only. -/
+theorem Subtype.selfBot_of_subtypeRec {a b : Value}
+    (hD : D.WellFormed) (hw : a.WellFormedRec D Δ) (hlc : a.LCv [])
+    (hs : Subtype D Δ Γ Α a b) (hg : Subtype D Δ Γ Α b (.bot b)) :
+    Subtype D Δ Γ Α a (.bot a) :=
+  .bot rfl rfl (Forgettable.of_subtypeRecV hD hw hlc (.transRule hs hg) (.bot rfl)) (.refl rfl)
+
 theorem Value.Endable.resLoan_dead {α β : Option Lifetime} {p c f : Value}
     (hD : D.WellFormed) (hw : (Value.resLoan α p c β f).WellFormed D Δ)
     (he : (Value.resLoan α p c β f).Endable D Δ Γ) (hd : LftDead Γ α) :
     Subtype D Δ Γ ∅ c p ∧ Forgettable D Δ Γ ∅ true c := by
-  obtain ⟨hpc, hpf, hp, hc, hf⟩ := Value.WellFormed.resLoan_iff.mp hw
+  obtain ⟨hpc, -, hp, hc, -, hα, -⟩ := Value.WellFormed.resLoan_iff.mp hw
   have hb : (Value.mutBorrow α p c).WellFormed D Δ :=
-    Value.WellFormed.mutBorrow_iff.mpr ⟨hpc, hp, hc⟩
+    Value.WellFormed.mutBorrow_iff.mpr ⟨hpc, hp, hc, hα⟩
   obtain ⟨ht, hforget⟩ := (he.2.2 hd).mutBorrow_selfBot_current hD hb
+  exact ⟨by simpa only [LftCtx.kill_eq_of_dead hd] using ht, hforget⟩
+
+/-- `Value.Endable.resLoan_dead` under structural well-formedness only. -/
+theorem Value.Endable.resLoan_deadRec {α β : Option LftVar} {p c f : Value}
+    (hD : D.WellFormed) (hw : (Value.resLoan α p c β f).WellFormedRec D Δ)
+    (hlc : (Value.resLoan α p c β f).LCv [])
+    (he : (Value.resLoan α p c β f).Endable D Δ Γ) (hd : LftDead Γ α) :
+    Subtype D Δ Γ ∅ c p ∧ Forgettable D Δ Γ ∅ true c := by
+  obtain ⟨hpc, -, hp, hc, -⟩ := Value.WellFormedRec.resLoan_iff.mp hw
+  have hb : (Value.mutBorrow α p c).WellFormedRec D Δ :=
+    Value.WellFormedRec.mutBorrow_iff.mpr ⟨hpc, hp, hc⟩
+  have hblc : (Value.mutBorrow α p c).LCv [] := ⟨hlc.1, hlc.2.1, hlc.2.2.1⟩
+  obtain ⟨ht, hforget⟩ := (he.2.2 hd).mutBorrow_selfBot_currentRec hD hb hblc
   exact ⟨by simpa only [LftCtx.kill_eq_of_dead hd] using ht, hforget⟩
 
 end BorrowCheck.BC

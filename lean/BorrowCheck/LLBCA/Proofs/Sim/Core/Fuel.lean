@@ -154,26 +154,26 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact absurd ho hne
   case callPtrBodyReturn =>
       intros
-      rename_i hs hn hreorg hop hγ hdecl hm hm_inputs hlen_αs hlen_τs hlfts htys hops
+      rename_i hs hn hreorg hop hγ hdecl hm hm_inputs hlen_τs hlfts htys hops
         hinputs hwfσ hlc hfresh hΓ₁ hsubE hframe _ hΓ'le hplace_o hsub_out hwrite_o
         hover_frame hmove hforget_frame hΩ'₄ hplace_dest hcompat hforget_dest hover_dest
         hwrite_dest hΩ'₆ hreorg' ho ih m hle hne
       cases m with
       | zero => exact absurd hle (by omega)
       | succ m' =>
-          exact .callPtrBodyReturn hs rfl hreorg hop hγ hdecl hm hm_inputs hlen_αs hlen_τs
+          exact .callPtrBodyReturn hs rfl hreorg hop hγ hdecl hm hm_inputs hlen_τs
             hlfts htys hops hinputs hwfσ hlc hfresh hΓ₁ hsubE hframe
             (ih m' (by omega) (by simp))
             hΓ'le hplace_o hsub_out hwrite_o hover_frame hmove hforget_frame hΩ'₄
             hplace_dest hcompat hforget_dest hover_dest hwrite_dest hΩ'₆ hreorg' ho
   case callPtrBodyStop =>
       intros
-      rename_i hs hn hreorg hop hγ hdecl hm hm_inputs hlen_αs hlen_τs hlfts htys hops
+      rename_i hs hn hreorg hop hγ hdecl hm hm_inputs hlen_τs hlfts htys hops
         hinputs hwfσ hlc hfresh hΓ₁ hsubE hframe _ hstop ih m hle hne
       cases m with
       | zero => exact absurd hle (by omega)
       | succ m' =>
-          exact .callPtrBodyStop hs rfl hreorg hop hγ hdecl hm hm_inputs hlen_αs hlen_τs
+          exact .callPtrBodyStop hs rfl hreorg hop hγ hdecl hm hm_inputs hlen_τs
             hlfts htys hops hinputs hwfσ hlc hfresh hΓ₁ hsubE hframe
             (ih m' (by omega) hne) hstop
   case empty =>

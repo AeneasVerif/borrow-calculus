@@ -46,8 +46,8 @@ theorem Call.SupportedMatchPreparation.source_initial_pullback
     (hprep : Call.SupportedMatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre v) (hold : SharedSubtypeVT D Δ Γ v initial)
-    (hw : initial.WellFormed D Δ.toBC) (hl : initial.AllValidLifetimes Γ)
-    (hlb : base.AllValidLifetimes Γ)
+    (hw : initial.WellFormedV D Δ.toBC) (hl : initial.AllValidLifetimes Γ)
+    (hlb : base.AllValidLifetimes Γ) (hlbc : base.LCv [])
     (hb : BC.SharedSubtype D Δ.toBC Γ initial base)
     (hctor : BC.SourceConstructorRefines D Γ base refined)
     (hr' : EnvRead Ω' pre w) (hnew : SharedSubtypeVT D Δ Γ w refined)
@@ -63,9 +63,9 @@ theorem Call.SupportedMatchPreparation.source_initial_pullback
   have hwf : Env.WellFormedAndLive D Δ Γ Ω' := by
     simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
   obtain ⟨η, hc, hv, hs⟩ := SharedSubtypeVT.source_constructor_pullback
-    hwf hi.borrowDepAcyclic hr' hw hl hlb hb hctor hold₀ hnew
-  obtain ⟨hlife, hfrozen⟩ := hc.initial_support hwf.declsWf hw
-  exact ⟨η, hv, hc.sharedSubtype hwf.declsWf hw, .transRule hs ht, hlife, hfrozen, hc⟩
+    hwf hi.borrowDepAcyclic hr' hw hl hlb hlbc hb hctor hold₀ hnew
+  obtain ⟨hlife, hfrozen⟩ := hc.initial_supportRec hwf.declsWf hw.2
+  exact ⟨η, hv, hc.sharedSubtypeRec hwf.declsWf hw.2, .transRule hs ht, hlife, hfrozen, hc⟩
 
 theorem MatchPreparation.read_resLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -92,7 +92,8 @@ theorem MatchPreparation.read_resLoan
 theorem Call.SupportedMatchPreparation.lift_pending_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {pre : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ a : Lifetime}
-    {β α b a' b' : Option Lifetime} {p f promise current future promise' future' η target : BC.Value}
+    {β α : Option Lifetime} {b a' b' : Option BC.LftVar}
+    {p f promise current future promise' future' η target : BC.Value}
     {ts : List BC.Value} {v_c w : Value}
     (hprep : Call.SupportedMatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)

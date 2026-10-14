@@ -29,7 +29,7 @@ theorem Env.WeakWellFormed.virtual_giveBack
       (Value.fakeMutLoan β vf).toBC.shape := by
     simp [Value.toBC, BC.Value.shape, hseq.latest_toBC]
   apply (hparent.replace hw).weak_runtime_metadata hparent.readback hprep hnew
-  · exact BC.Compat.ofShape (hprep.read hparent.readback).toBC hnew.toBC hshape
+  · exact BC.Compat.ofShapeRec (hprep.read hparent.readback).toBC hnew.toBC hshape
   · intro e
     cases e with
     | var | deref | loan | bot | cycle | field i => rfl

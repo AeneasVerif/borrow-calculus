@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorInitial
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorRefinesDefs
+public import BorrowCheck.BC.Proofs.HR.WellFormedV
+public import BorrowCheck.BC.Proofs.HR.LayoutRename
 
 @[expose] public section
 
@@ -50,52 +52,52 @@ decreasing_by
 
 /-- Constructor-only changes are shared decreases, not an assumed conversion
     from shared to ordinary subtyping. -/
-theorem ConstructorRefines.sharedSubtype
+theorem ConstructorRefines.sharedSubtypeRec
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
     (h : ConstructorRefines D old new) (hD : D.WellFormed)
-    (hw : old.WellFormed D Δ) : SharedSubtype D Δ Γ new old := by
+    (hw : old.WellFormedRec D Δ) : SharedSubtype D Δ Γ new old := by
   unfold ConstructorRefines at h
   split at h
   case h_1 =>
-      exact .box rfl rfl (h.sharedSubtype hD (Value.WellFormed.box_iff.mp hw))
+      exact .box rfl rfl (h.sharedSubtypeRec hD (Value.WellFormedRec.box_iff.mp hw))
   case h_2 =>
       obtain ⟨rfl, rfl, h⟩ := h
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (h.sharedSubtype hD (Value.WellFormed.mutBorrow_iff.mp hw).2.2)
+        (h.sharedSubtypeRec hD (Value.WellFormedRec.mutBorrow_iff.mp hw).2.2)
   case h_3 =>
       obtain ⟨rfl, h⟩ := h
       exact .shrBorrow rfl rfl (.refl rfl)
-        (h.sharedSubtype hD (Value.WellFormed.shrBorrow_iff.mp hw))
+        (h.sharedSubtypeRec hD (Value.WellFormedRec.shrBorrow_iff.mp hw))
   case h_4 =>
       exact .mutLoan rfl rfl (.refl rfl)
-        (h.sharedSubtype hD (Value.WellFormed.mutLoan_iff.mp hw))
+        (h.sharedSubtypeRec hD (Value.WellFormedRec.mutLoan_iff.mp hw))
   case h_5 =>
       obtain ⟨rfl, h⟩ := h
-      exact .shrLoan rfl rfl (h.sharedSubtype hD (Value.WellFormed.shrLoan_iff.mp hw))
+      exact .shrLoan rfl rfl (h.sharedSubtypeRec hD (Value.WellFormedRec.shrLoan_iff.mp hw))
   case h_6 =>
       obtain ⟨hlen, h⟩ := h
-      exact .tuple rfl rfl hlen.symm (fun i hi => (h i hi (by omega)).sharedSubtype hD
-        (Value.WellFormed.tuple_iff.mp hw _ (List.getElem_mem (by omega))))
+      exact .tuple rfl rfl hlen.symm (fun i hi => (h i hi (by omega)).sharedSubtypeRec hD
+        (Value.WellFormedRec.tuple_iff.mp hw _ (List.getElem_mem (by omega))))
   case h_7 =>
       obtain ⟨rfl, rfl, rfl, hlen, h⟩ := h
       exact .cons rfl rfl rfl (fun _ _ => .refl rfl) hlen.symm
-        (fun i hi => (h i hi (by omega)).sharedSubtype hD
-          ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega))))
+        (fun i hi => (h i hi (by omega)).sharedSubtypeRec hD
+          ((Value.WellFormedRec.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega))))
   case h_8 =>
       obtain ⟨rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
-      obtain ⟨⟨Td, hd, ha, _⟩, _⟩ := Value.WellFormed.adt_iff.mp hw
+      obtain ⟨⟨Td, hd, ha, _⟩, _⟩ := Value.WellFormedRec.adt_iff.mp hw
       obtain rfl := hT.unique hd
       exact .consAdt rfl rfl hT ha.symm rfl (fun _ _ => .refl rfl) hc rfl hlen.symm
-        (fun i hi => (h i hi (by omega)).sharedSubtype hD
-          (TypeDecl.fieldTypes_wellFormed hD hT hw i (by omega)))
+        (fun i hi => (h i hi (by omega)).sharedSubtypeRec hD
+          (TypeDecl.fieldTypes_wellFormedRec hD hT hw i (by omega)))
   case h_9 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl)
-        (h.sharedSubtype hD (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2)
+        (h.sharedSubtypeRec hD (Value.WellFormedRec.resLoan_iff.mp hw).2.2.2.2)
   case h_10 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
       exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (h.sharedSubtype hD (Value.WellFormed.resBorrow_iff.mp hw).2.1) (.refl rfl)
+        (h.sharedSubtypeRec hD (Value.WellFormedRec.resBorrow_iff.mp hw).2.1) (.refl rfl)
   case h_11 =>
       subst new
       exact .refl rfl
@@ -109,9 +111,161 @@ decreasing_by
     | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
       omega
 
+/-- `ConstructorRefines.sharedSubtypeRec` for fully well-formed values. -/
+theorem ConstructorRefines.sharedSubtype
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
+    (h : ConstructorRefines D old new) (hD : D.WellFormed)
+    (hw : old.WellFormed D Δ) : SharedSubtype D Δ Γ new old :=
+  h.sharedSubtypeRec hD hw.toRec
+
+/-- Constructor-only changes keep a well-formed value locally closed: the only new
+    types are the declared field types of a folded ADT, closed at its arguments. -/
+theorem ConstructorRefines.lc
+    {D : DeclCtx} {Δ : TyVarCtx} {old new : Value}
+    (h : ConstructorRefines D old new) (hD : D.WellFormed)
+    (hw : old.WellFormed D Δ) : new.LC [] := by
+  unfold ConstructorRefines at h
+  split at h
+  case h_1 =>
+      exact h.lc hD (Value.WellFormed.box_iff.mp hw)
+  case h_2 =>
+      obtain ⟨rfl, rfl, h⟩ := h
+      exact ⟨hw.1.1, hw.1.2.1, h.lc hD (Value.WellFormed.mutBorrow_iff.mp hw).2.2.1⟩
+  case h_3 =>
+      obtain ⟨rfl, h⟩ := h
+      exact ⟨hw.1.1, h.lc hD (Value.WellFormed.shrBorrow_iff.mp hw).1⟩
+  case h_4 =>
+      exact ⟨hw.1.1, h.lc hD (Value.WellFormed.mutLoan_iff.mp hw).1⟩
+  case h_5 =>
+      obtain ⟨rfl, h⟩ := h
+      exact ⟨hw.1.1, h.lc hD (Value.WellFormed.shrLoan_iff.mp hw).1⟩
+  case h_6 =>
+      obtain ⟨hlen, h⟩ := h
+      refine Values.LC_iff.mpr fun v hv => ?_
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
+      exact (h i hi (by omega)).lc hD
+        (Value.WellFormed.tuple_iff.mp hw _ (List.getElem_mem (by omega)))
+  case h_7 =>
+      obtain ⟨rfl, rfl, rfl, hlen, h⟩ := h
+      refine ⟨hw.1.1, Values.LC_iff.mpr fun v hv => ?_⟩
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
+      exact (h i hi (by omega)).lc hD
+        ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega)))
+  case h_8 =>
+      obtain ⟨rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
+      refine ⟨hw.1.2, Values.LC_iff.mpr fun v hv => ?_⟩
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
+      exact (h i hi (by omega)).lc hD
+        (TypeDecl.fieldTypes_wellFormed hD hT hw i (by omega))
+  case h_9 =>
+      obtain ⟨rfl, rfl, rfl, h⟩ := h
+      exact ⟨hw.1.1, hw.1.2.1, hw.1.2.2.1, hw.1.2.2.2.1,
+        h.lc hD (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2.1⟩
+  case h_10 =>
+      obtain ⟨rfl, rfl, rfl, h⟩ := h
+      exact ⟨hw.1.1, h.lc hD (Value.WellFormed.resBorrow_iff.mp hw).2.1, hw.1.2.2.1,
+        hw.1.2.2.2⟩
+  case h_11 =>
+      subst new
+      exact hw.1
+termination_by sizeOf new
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf <;> first
+    | omega
+    | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+      omega
+
+/-- The field types of a well-formed (outside the layout annotations) ADT type
+    are closed outside the layout annotations. -/
+theorem TypeDecl.fieldTypes_LCv_of_wellFormedV {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {T : String} {T_d : TypeDecl} {n : Nat} {αs : List (Option LftVar)}
+    {τs : List Value} (hd : D.HasTypeDecl T T_d) (hw : (Value.adt T αs τs).WellFormedV D Δ) :
+    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length), (T_d.fieldTypes n αs τs)[k].LCv [] :=
+  have hadt := Value.WellFormedV.adt_iff.mp hw
+  TypeDecl.fieldTypes_LCv hD hd hadt.2.2 (Values.LCv_iff.mpr fun τ hτ => (hadt.2.1 τ hτ).1)
+
+/-- `ConstructorRefines.lc` outside the layout annotations. -/
+theorem ConstructorRefines.lcv
+    {D : DeclCtx} {Δ : TyVarCtx} {old new : Value}
+    (h : ConstructorRefines D old new) (hD : D.WellFormed)
+    (hw : old.WellFormedV D Δ) : new.LCv [] := by
+  unfold ConstructorRefines at h
+  split at h
+  case h_1 =>
+      exact h.lcv hD (Value.WellFormedV.box_iff.mp hw)
+  case h_2 =>
+      obtain ⟨rfl, rfl, h⟩ := h
+      exact ⟨hw.1.1, hw.1.2.1, h.lcv hD (Value.WellFormedV.mutBorrow_iff.mp hw).2.2.1⟩
+  case h_3 =>
+      obtain ⟨rfl, h⟩ := h
+      exact ⟨hw.1.1, h.lcv hD (Value.WellFormedV.shrBorrow_iff.mp hw).1⟩
+  case h_4 =>
+      exact ⟨hw.1.1, h.lcv hD (Value.WellFormedV.mutLoan_iff.mp hw).1⟩
+  case h_5 =>
+      obtain ⟨rfl, h⟩ := h
+      exact ⟨hw.1.1, h.lcv hD (Value.WellFormedV.shrLoan_iff.mp hw).1⟩
+  case h_6 =>
+      obtain ⟨hlen, h⟩ := h
+      refine Values.LCv_iff.mpr fun v hv => ?_
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
+      exact (h i hi (by omega)).lcv hD
+        (Value.WellFormedV.tuple_iff.mp hw _ (List.getElem_mem (by omega)))
+  case h_7 =>
+      obtain ⟨rfl, rfl, rfl, hlen, h⟩ := h
+      refine Values.LCv_iff.mpr fun v hv => ?_
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
+      exact (h i hi (by omega)).lcv hD
+        ((Value.WellFormedV.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega)))
+  case h_8 =>
+      obtain ⟨rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
+      have hadt := Value.WellFormedV.adt_iff.mp hw
+      refine Values.LCv_iff.mpr fun v hv => ?_
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
+      exact (h i hi (by omega)).lcv hD
+        ⟨TypeDecl.fieldTypes_LCv hD hT hadt.2.2
+          (Values.LCv_iff.mpr fun τ hτ => (hadt.2.1 τ hτ).1) i (by omega),
+          TypeDecl.fieldTypes_wellFormedRec hD hT hw.2 i (by omega)⟩
+  case h_9 =>
+      obtain ⟨rfl, rfl, rfl, h⟩ := h
+      exact ⟨hw.1.1, hw.1.2.1, hw.1.2.2.1, hw.1.2.2.2.1,
+        h.lcv hD (Value.WellFormedV.resLoan_iff.mp hw).2.2.2.2.1⟩
+  case h_10 =>
+      obtain ⟨rfl, rfl, rfl, h⟩ := h
+      exact ⟨hw.1.1, h.lcv hD (Value.WellFormedV.resBorrow_iff.mp hw).2.1, hw.1.2.2.1,
+        hw.1.2.2.2⟩
+  case h_11 =>
+      subst new
+      exact hw.1
+termination_by sizeOf new
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf <;> first
+    | omega
+    | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+      omega
+
+/-- Constructor-only changes keep a value well formed. -/
+theorem ConstructorRefines.wellFormed
+    {D : DeclCtx} {Δ : TyVarCtx} {old new : Value}
+    (h : ConstructorRefines D old new) (hD : D.WellFormed)
+    (hw : old.WellFormed D Δ) : new.WellFormed D Δ :=
+  ⟨h.lc hD hw, ((h.sharedSubtypeRec (Γ := .empty) hD hw.toRec).wellFormedRec_iff hD).mpr hw.toRec⟩
+
+/-- `ConstructorRefines.wellFormed` outside the layout annotations. -/
+theorem ConstructorRefines.wellFormedV
+    {D : DeclCtx} {Δ : TyVarCtx} {old new : Value}
+    (h : ConstructorRefines D old new) (hD : D.WellFormed)
+    (hw : old.WellFormedV D Δ) : new.WellFormedV D Δ :=
+  ⟨h.lcv hD hw, ((h.sharedSubtypeRec (Γ := .empty) hD hw.2).wellFormedRec_iff hD).mpr hw.2⟩
+
 theorem ConstructorRefines.fold
     {D : DeclCtx} {T : String} {T_d : TypeDecl} {c : Nat}
-    {αs : List (Option Lifetime)} {τs : List Value}
+    {αs : List (Option LftVar)} {τs : List Value}
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length) :
     ConstructorRefines D (.adt T αs τs)
       (.cons T c τs (T_d.fieldTypes c αs τs)) := by
@@ -153,18 +307,21 @@ theorem ConstructorRefines.mutLoan
     (h : ConstructorRefines D old new) :
     ConstructorRefines D (.mutLoan α old) (.mutLoan α new) := by
   cases α with
-  | none => rw [ConstructorRefines]; exact h
+  | none =>
+      change ConstructorRefines D (.mutLoan none old) (.mutLoan none new)
+      rw [ConstructorRefines]
+      exact h
   | some α => exact (hd.not_live hl.1).elim
 
 theorem ConstructorRefines.resLoan_future
-    {D : DeclCtx} {α : Option Lifetime} {p c old new : Value}
+    {D : DeclCtx} {α : Option LftVar} {p c old new : Value}
     (h : ConstructorRefines D old new) :
     ConstructorRefines D (.resLoan α p c none old) (.resLoan α p c none new) := by
   rw [ConstructorRefines]
   exact ⟨rfl, rfl, rfl, h⟩
 
 theorem ConstructorRefines.resBorrow_current
-    {D : DeclCtx} {α : Option Lifetime} {β : Lifetime} {f old new : Value}
+    {D : DeclCtx} {α : Option LftVar} {β : LftVar} {f old new : Value}
     (h : ConstructorRefines D old new) :
     ConstructorRefines D (.resBorrow α old (some β) f) (.resBorrow α new (some β) f) := by
   rw [ConstructorRefines]

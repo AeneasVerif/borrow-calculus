@@ -264,8 +264,8 @@ theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases vis with
       | false => simpa only [Value.toBC] using hb Α
       | true =>
-          simp only [Value.toBC]
-          exact .shrLoan rfl rfl (.refl rfl) (hb (insert α Α))
+          simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]
+          exact .shrLoan rfl rfl (.refl rfl) (hb (insert (BC.LftVar.ofOpt α) Α))
   | fieldTuple hv hget hP hout hinner ih =>
       subst_vars
       intro Α
@@ -368,13 +368,15 @@ private theorem subtype_set_fields {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target old new : Value} {P : PathElems}
-    (hD : D.WellFormed) (hread : WriteRead source P old)
+    (hD : D.WellFormed) {Γv : LftCtx} (hnv : new.AllValidLifetimes Γv)
+    (hread : WriteRead source P old)
     (hwrite : Write source P new target)
     (hwf : source.WellFormed D Δ Γ Α)
     (hvalid : source.loanSet ⊆ Λ)
     (hsub : Subtype D Δ Γ (Value.alphaAt Γ Α source P) Λ old new)
     (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
-      BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC) :
+      BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
+    (hsv : source.AllValidLifetimes Γv) :
     Subtype D Δ Γ Α Λ source target := by
   induction hread generalizing Α Λ target with
   | ifThenElse hv hP hr ih =>
@@ -386,7 +388,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst_vars
           exact .ifThenElse rfl rfl
             (ih hw hwf.1 (by simpa only [Value.loanSet, Value.loans] using hvalid)
-              hsub hback) (.refl rfl)
+              hsub hback hsv.1) (.refl rfl)
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
@@ -402,6 +404,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hinnerRead : Read (.resLoan res ℓ a₀ a p c vis b₀ b f ts) [.loan] c :=
             .resLoan rfl rfl (.base rfl rfl)
           have hs := ih hw hwf.2.2.2.1 (hinnerRead.loanSet_subset.trans hvalid) hsub hback
+            hsv.2.2.2.2.1
           have hwf' := hwf.2.2.2.1.subtype hD hs
           have hb := hw.subtype_back hr.toRead hback Γ ∅
           refine .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
@@ -412,8 +415,10 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             exact (hwf.2.2.2.2.2.2.2.1 hh).1
           · intro hh
             have hfc := (hwf.2.2.2.2.2.2.2.1 hh).2.2.toBC hwf.2.2.2.1
-            have hf := transportForgettableBackward hD hwf' rfl
-              (BC.Subtype.forgettable_left hD hwf'.toBC
+            have hcv := Value.AllValidLifetimes.write hsv.2.2.2.2.1 hw hnv
+            have hf := transportForgettableBackward hD hwf' hcv rfl
+              (BC.Subtype.forgettable_leftRec hD hwf'.toBC
+                (toBC_allLive (hwf'.weak hD) hcv rfl).toLCv
                 (hb.mono_alpha (Finset.empty_subset _)) hfc.change_alpha_inside)
             exact hf.change_alpha (fun _ _ => Or.inl rfl)
           · intro hh
@@ -427,7 +432,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hp'
           subst_vars
           have hs := ih hw hwf.2.2.1
-            (by simpa only [Value.loanSet, Value.loans] using hvalid) hsub hback
+            (by simpa only [Value.loanSet, Value.loans] using hvalid) hsub hback hsv.2.2.1
           have hb := hw.subtype_back hr.toRead hback Γ Α
           exact .activatedResLoan rfl rfl (.refl rfl) hwf.1 hs (hb.trans hwf.2.2.2)
       | _ => simp_all only [reduceCtorEq, List.cons_ne_nil]
@@ -439,7 +444,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hp'
           subst_vars
           have hs := ih hw hwf.2.1
-            (by simpa only [Value.loanSet, Value.loans] using hvalid) hsub hback
+            (by simpa only [Value.loanSet, Value.loans] using hvalid) hsub hback hsv.2.2.1
           have hb := hw.subtype_back hr.toRead hback Γ Α
           exact .activatedResBorrow rfl rfl (.refl rfl) hs (hb.trans hwf.2.2)
       | _ => simp_all only [reduceCtorEq, List.cons_ne_nil]
@@ -461,7 +466,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hp'
           subst_vars
           exact .box rfl rfl (ih hw hwf (by simpa [Value.loanSet, Value.loans] using hvalid)
-            hsub hback)
+            hsub hback hsv)
       | base | var | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
@@ -478,7 +483,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             intro j hj
             exact hvalid (by simpa only [Value.loanSet_mutBorrow] using
               Finset.mem_insert_of_mem hj)
-          have hs := ih hw hwf.2.2.2.1 hv hsub hback
+          have hs := ih hw hwf.2.2.2.1 hv hsub hback hsv.2.2.2.2
           exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
             (by simpa only [Finset.insert_eq_of_mem hid] using hs)
       | base | var | derefBox
@@ -495,7 +500,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hid : ℓ ∈ Λ := hvalid (by simp [Value.loanSet, Value.loans])
           have hinnerRead : Read (.shrLoan vis ℓ α inner) [.loan] inner :=
             .shrLoan rfl rfl (.base rfl rfl)
-          have hs := ih hw hwf.2 (hinnerRead.loanSet_subset.trans hvalid) hsub hback
+          have hs := ih hw hwf.2 (hinnerRead.loanSet_subset.trans hvalid) hsub hback hsv.2
           refine .shrLoan rfl rfl (.refl rfl) ?_ ?_
           · intro hhidden
             rcases hwf.1 hhidden with ⟨hfalse, hdead⟩ | ⟨β, hβ, hle, hlive⟩
@@ -514,7 +519,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hp'
           subst_vars
           exact .fakeMutLoan rfl rfl (.refl rfl)
-            (ih hw hwf (by simpa [Value.loanSet, Value.loans] using hvalid) hsub hback)
+            (ih hw hwf (by simpa [Value.loanSet, Value.loans] using hvalid) hsub hback hsv.2)
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
       | cyclicMutBorrow | virtualMutLoan | bot | shrLoan | fieldTuple
@@ -529,11 +534,13 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst_vars
           have hinnerRead : Read (.bot (some inner) τ) [.bot] inner :=
             .bot rfl rfl (.base rfl rfl)
-          have hs := ih hw hwf.2.2.1 (hinnerRead.loanSet_subset.trans hvalid) hsub hback
+          have hs := ih hw hwf.2.2.1 (hinnerRead.loanSet_subset.trans hvalid) hsub hback hsv
           have hwf' := hwf.2.2.1.subtype hD hs
           have hb := hw.subtype_back hr.toRead hback Γ Α
-          have hf := transportForgettableBackward hD hwf' rfl
-            (BC.Subtype.forgettable_left hD hwf'.toBC hb (hwf.1.toBC hwf.2.2.1))
+          have hcv := Value.AllValidLifetimes.write (w := inner) hsv hw hnv
+          have hf := transportForgettableBackward hD hwf' hcv rfl
+            (BC.Subtype.forgettable_leftRec hD hwf'.toBC (toBC_allLive (hwf'.weak hD) hcv rfl).toLCv
+              hb (hwf.1.toBC hwf.2.2.1))
           have hc := CompatType.subtype hD hwf.2.1 hs hwf.2.2.1.to_allowDead hwf'
           exact .botBotValue rfl rfl (.refl rfl) hs hf hc
       | base | var | derefBox | derefMutBorrow
@@ -552,10 +559,11 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst_vars
           obtain ⟨hi, hvalue⟩ := List.getElem?_eq_some_iff.mp hget
           have hwf_i : inner.WellFormed D Δ Γ Α := hvalue ▸ Values.WellFormed.get hwf i hi
+          have hsv_i : inner.AllValidLifetimes Γv := hvalue ▸ Values.AllValidLifetimes.get hsv i hi
           have hinnerRead : Read (.tuple vs) [.field i] inner :=
             .fieldTuple rfl hget rfl (.base rfl rfl)
           have hs := ih hw hwf_i (hinnerRead.loanSet_subset.trans hvalid)
-            (by simpa only [Value.alphaAt, hget] using hsub) hback
+            (by simpa only [Value.alphaAt, hget] using hsub) hback hsv_i
           exact .tuple rfl rfl (by simp) (subtype_set_fields hget hvalid hs)
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan
@@ -575,10 +583,16 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           obtain ⟨hi, hvalue⟩ := List.getElem?_eq_some_iff.mp hget
           have hwf_i : inner.WellFormed D Δ Γ Α :=
             hvalue ▸ Values.WellFormed.get hwf.2.1 i hi
+          have hsv_i : inner.AllValidLifetimes Γv := by
+            have hvs : Values.AllValidLifetimes Γv vs := by
+              cases αs with
+              | none => exact hsv
+              | some _ => exact hsv.2.2
+            exact hvalue ▸ Values.AllValidLifetimes.get hvs i hi
           have hinnerRead : Read (.adt T n cons αs τs vs) [.field i] inner :=
             .fieldAdt rfl hget rfl (.base rfl rfl)
           have hs := ih hw hwf_i (hinnerRead.loanSet_subset.trans hvalid)
-            (by simpa only [Value.alphaAt, hget] using hsub) hback
+            (by simpa only [Value.alphaAt, hget] using hsub) hback hsv_i
           have hwf_i' := hwf_i.subtype hD hs
           have hb := hw.subtype_back hr.toRead hback Γ Α
           have hvalid' : (Value.tuple vs).loanSet ⊆ Λ := by
@@ -640,7 +654,8 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have hwfRoot := hwf.bindingsWf (b, root) (List.mem_of_getElem? hget)
       have hr := hread root hlook
       simp only [Env.alphaAt, hlook] at hsub hwfNew
-      have hs := hr.subtype_write hwf.declsWf hw hwfRoot hrootRead.loanSet_subset hsub hback
+      have hs := hr.subtype_write hwf.declsWf halNew hw hwfRoot
+        hrootRead.loanSet_subset hsub hback (hwf.allLive_of_envRead hrootRead)
       have hwfOut := hw.wellFormed_strict hwfRoot (hwfRoot.subtype hwf.declsWf hs) hwfNew
       have halOut := (hwf.allLive_of_envRead hrootRead).write hw halNew
       have hmbOut : out.MutBorrowLinked D Δ Γ Ω :=

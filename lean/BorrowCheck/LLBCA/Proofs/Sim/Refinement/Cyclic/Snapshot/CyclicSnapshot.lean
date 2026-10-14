@@ -85,7 +85,7 @@ mutual
 noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
     (A : BC.LftSet) : Value → Value
   | .lit q lv => .lit q lv
-  | .fnPtr f αs τs τ_fn => .fnPtr f αs τs τ_fn
+  | .fnPtr f τs τ_fn τ_fn_0 => .fnPtr f τs τ_fn τ_fn_0
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b (v.cyclicSnapshot bases hidden A) τ_i_0 τ
   | .var x v => .var x (v.cyclicSnapshot bases hidden A)
   | .tuple vs => .tuple (Values.cyclicSnapshot bases hidden A vs)
@@ -102,7 +102,8 @@ noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
       .virtualMutLoan α₀ α (v.cyclicSnapshot bases hidden A) τ_f τs
   | .fakeMutLoan α v => .fakeMutLoan α (v.cyclicSnapshot bases hidden A)
   | .shrLoan vis ℓ α v =>
-      .shrLoan vis ℓ α (v.cyclicSnapshot bases hidden (if vis then insert α A else A))
+      .shrLoan vis ℓ α
+        (v.cyclicSnapshot bases hidden (if vis then insert (BC.LftVar.ofOpt α) A else A))
   | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow ℓ α₀ τ₀ α (if hidden then τ₀ else τ)
   | .deadShrBorrow α τ₀ τ =>
       .deadShrBorrow α τ₀ τ
@@ -157,7 +158,13 @@ end
 structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Α : BC.LftSet) (bases : SnapTable) (v : Value) : Prop where
   cml : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
-    (bases ℓ).WellFormed D Δ.toBC ∧ BC.Subtype D Δ.toBC Γ ∅ (bases ℓ) τ_f
+    (bases ℓ).WellFormedRec D Δ.toBC ∧ BC.Subtype D Δ.toBC Γ ∅ (bases ℓ) τ_f
+  /-- The value has valid lifetimes. -/
+  live : v.AllValidLifetimes Γ
+  /-- The base of a cyclic mutable loan has valid lifetimes: it is the image of
+      the payload of the loan's partner borrow in the environment. -/
+  cmlLive : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+    (bases ℓ).AllValidLifetimes Γ
   cmlView : ∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
     Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
@@ -180,19 +187,21 @@ structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     Read v P (.activatedResBorrow α p (some β) f c) → BC.LftLive Γ β
   ctx : bases.ctx = Γ
   erase : ∀ F x y, BC.SnapErasure D Γ F x (bases.erase F x y)
-  eraseLe : ∀ F x y, BC.Subtype D Δ.toBC Γ F x y → x.WellFormed D Δ.toBC →
+  eraseLe : ∀ F x y, BC.Subtype D Δ.toBC Γ F x y → x.WellFormedRec D Δ.toBC →
+    x.LCv [] → y.LCv [] →
     BC.Subtype D Δ.toBC Γ ∅ (bases.erase F x y) y
   decls : bases.decls = D
   realizeLe : ∀ {A : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {n : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {k : Nat} {s : Value}
     {φ : BC.Value}, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
     s.WellFormed D Δ Γ A true → s.Exposed → BC.Subtype D Δ.toBC Γ A s.toBC φ →
+    s.toBC.LCv [] → φ.LCv [] →
     BC.Subtype D Δ.toBC Γ ∅ (bases.realize A T n αs τs k s).toBC φ ∧
       (bases.realize A T n αs τs k s).WellFormed D Δ Γ A true
 
 instance : CoeFun (Value.SnapshotBounds D Δ Γ Α bases v)
     (fun _ => ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
-      (bases ℓ).WellFormed D Δ.toBC ∧ BC.Subtype D Δ.toBC Γ ∅ (bases ℓ) τ_f) :=
+      (bases ℓ).WellFormedRec D Δ.toBC ∧ BC.Subtype D Δ.toBC Γ ∅ (bases ℓ) τ_f) :=
   ⟨Value.SnapshotBounds.cml⟩
 
 theorem Value.SnapshotBounds.subread
@@ -201,6 +210,8 @@ theorem Value.SnapshotBounds.subread
     (h : v.SnapshotBounds D Δ Γ Α bases) (hr : Read v P c) :
     c.SnapshotBounds D Δ Γ (Value.alphaAt Γ Α v P) bases where
   cml Q vis ℓ Α_c α τ_f τs hc := h _ _ _ _ _ _ _ (hr.append hc)
+  live := h.live.read hr
+  cmlLive Q vis ℓ Α_c α τ_f τs hc := h.cmlLive _ _ _ _ _ _ _ (hr.append hc)
   cmlView hc := by
     have hv := h.cmlView (hr.append hc)
     rwa [Value.alphaAt_append hr] at hv

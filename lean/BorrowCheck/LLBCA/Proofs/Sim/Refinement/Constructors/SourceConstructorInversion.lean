@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorOb
 namespace BorrowCheck.BC
 
 def Value.CurrentRefinementOpaque : Value → Prop
-  | .lit _ | .var _ | .bot _ | .fnPtr _ _ | .mutBorrow none _ _ | .shrBorrow none _
+  | .lit _ | .var _ | .bot _ | .fnPtr .. | .mutBorrow none _ _ | .shrBorrow none _
   | .mutLoan (some _) _ | .resLoan none _ _ (some _) _ | .resBorrow _ _ none _ => True
   | _ => False
 
@@ -59,7 +59,7 @@ theorem SourceConstructorRefines.eq_of_opaque
       exact ih₁ ho
 
 theorem SourceConstructorRefines.resLoan_some_inv
-    {D : DeclCtx} {Γ : LftCtx} {a : Option Lifetime} {b : Lifetime}
+    {D : DeclCtx} {Γ : LftCtx} {a : Option LftVar} {b : LftVar}
     {p c f target : Value}
     (h : SourceConstructorRefines D Γ (.resLoan a p c (some b) f) target) :
     ∃ current, target = .resLoan a p current (some b) f ∧ SourceConstructorRefines D Γ c current := by
@@ -163,7 +163,7 @@ theorem SourceConstructorRefines.mutLoan_none_inv
   | resLoanFuture | resBorrowCurrent => cases he
 
 theorem SourceConstructorRefines.shrLoan_inv
-    {D : DeclCtx} {Γ : LftCtx} {a : Option Lifetime} {old target : Value}
+    {D : DeclCtx} {Γ : LftCtx} {a : Option LftVar} {old target : Value}
     (h : SourceConstructorRefines D Γ (.shrLoan a old) target) :
     ∃ new, target = .shrLoan a new ∧ SourceConstructorRefines D Γ old new := by
   generalize he : Value.shrLoan a old = source at h
@@ -190,7 +190,7 @@ theorem SourceConstructorRefines.shrLoan_inv
   | resLoanFuture | resBorrowCurrent => cases he
 
 theorem SourceConstructorRefines.resLoan_none_inv
-    {D : DeclCtx} {Γ : LftCtx} {a : Option Lifetime} {p c old target : Value}
+    {D : DeclCtx} {Γ : LftCtx} {a : Option LftVar} {p c old target : Value}
     (h : SourceConstructorRefines D Γ (.resLoan a p c none old) target) :
     ∃ new, target = .resLoan a p c none new ∧ SourceConstructorRefines D Γ old new := by
   generalize he : Value.resLoan a p c none old = source at h
@@ -220,7 +220,7 @@ theorem SourceConstructorRefines.resLoan_none_inv
   | resBorrowCurrent => cases he
 
 theorem SourceConstructorRefines.resBorrow_some_inv
-    {D : DeclCtx} {Γ : LftCtx} {a : Option Lifetime} {b : Lifetime} {f old target : Value}
+    {D : DeclCtx} {Γ : LftCtx} {a : Option LftVar} {b : LftVar} {f old target : Value}
     (h : SourceConstructorRefines D Γ (.resBorrow a old (some b) f) target) :
     ∃ new, target = .resBorrow a new (some b) f ∧ SourceConstructorRefines D Γ old new := by
   generalize he : Value.resBorrow a old (some b) f = source at h
@@ -323,7 +323,7 @@ theorem SourceConstructorRefines.cons_inv
   | resLoanFuture | resBorrowCurrent => cases he
 
 theorem SourceConstructorRefines.adt_inv
-    {D : DeclCtx} {Γ : LftCtx} {T : String} {as : List (Option Lifetime)}
+    {D : DeclCtx} {Γ : LftCtx} {T : String} {as : List (Option LftVar)}
     {args : List Value} {target : Value}
     (h : SourceConstructorRefines D Γ (.adt T as args) target) :
     target = .adt T as args ∨ ∃ n fields Td, target = .cons T n args fields ∧

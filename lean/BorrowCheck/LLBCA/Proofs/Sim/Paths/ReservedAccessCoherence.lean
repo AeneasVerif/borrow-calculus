@@ -27,6 +27,17 @@ theorem AccessCoherent.resLoan_empty_observer
   | none => rfl
   | some α => exact (h hl (.refl rfl) (.base rfl rfl rfl) hl.1).elim
 
+/-- `AccessCoherent.resLoan_empty_observer` for a locally closed `Option LftVar` lifetime. -/
+theorem AccessCoherent.resLoan_empty_observer_var
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Option LftVar} {p c f : Value}
+    (h : AccessCoherent D Δ Γ (.resLoan α p c none f))
+    (hl : (Value.resLoan α p c none f).AllValidLifetimes Γ) (hlc : LftVar.LC [] α) :
+    α = none := by
+  rcases α with _ | ⟨a⟩ | b
+  · rfl
+  · exact (h hl (.refl rfl) (.base rfl rfl rfl) hl.1).elim
+  · exact (LftVar.LC_nil_iff.mp hlc b rfl).elim
+
 theorem AccessCoherent.box {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {c : Value}
     (h : AccessCoherent D Δ Γ (.box c)) : AccessCoherent D Δ Γ c := by
   intro σ P Pi α p c' f hl hs ha hα
@@ -52,7 +63,7 @@ theorem AccessCoherent.shrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (.derefSharedBorrow rfl rfl rfl (.inl rfl) ha) hα
 
 theorem AccessCoherent.resLoan_current {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {a : Lifetime} {β : Option Lifetime} {p c f : Value}
+    {a : Lifetime} {β : Option LftVar} {p c f : Value}
     (h : AccessCoherent D Δ Γ (.resLoan (some a) p c β f))
     (hl : (Value.resLoan (some a) p c β f).AllValidLifetimes Γ) :
     AccessCoherent D Δ Γ c := by
@@ -118,8 +129,8 @@ private theorem no_live_reserved_empty_future
   cases hs with
   | resLoan he ha hb hp hc hm hs =>
       subst v
-      have hview := (hs.wellFormed_iff hwf.declsWf).mpr ht
-      rcases hs.resLoan_initial_cases hview hα with ⟨hd, hrest⟩ | ⟨hd, hrest⟩
+      have hview := (hs.wellFormedRec_iff hwf.declsWf).mpr ht
+      rcases hs.resLoan_initial_casesRec hview hα with ⟨hd, hrest⟩ | ⟨hd, hrest⟩
       · exact (hd.leDead hb).not_live hv.2.2.1
       · exact (hd.leDead hb).not_live hv.2.2.1
   | mutLoan he hl hm hs | virtualMutLoan he hl hm hs | cyclicResLoan he hl hm hs =>
@@ -168,10 +179,10 @@ private theorem no_live_reserved_empty_future
       obtain ⟨π_b, b, promise₀, promise, current₀, current, child, hborrow, htyped⟩ := hwf.cmlToCmb hr
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := Env.wellFormed_read_at hwf.bindingsWf hread
-      have hbaseView := (hw.2.2.1.mem_subtype hm).toShared hwf.declsWf hw.2.2.2.1
+      have hbaseView := (hw.2.2.1.mem_subtype hm).toSharedRec hwf.declsWf hw.2.2.2.1
       have htarget : BC.SharedSubtype D Δ.toBC Γ view (.resLoan (some α) p c none f) :=
         .transRule (.mutLoanRight rfl rfl (.refl rfl)) hs
-      have hchildTarget := BC.SharedSubtype.transRule (htyped.toShared hwf.declsWf hchild.toBC)
+      have hchildTarget := BC.SharedSubtype.transRule (htyped.toSharedRec hwf.declsWf hchild.toBC)
         (.transRule hbaseView htarget)
       have hview := SharedSubtypeVT.trans hwf.declsWf hchild
         (hchild.shared_toBC hwf.declsWf) hchildTarget
@@ -190,9 +201,7 @@ private theorem no_live_reserved_empty_future
   | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht
   | botBot he ht | adt he ht | cons he ht => cases ht
   | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
-  | fnPtr he hsub =>
-      subst v
-      exact (Value.WellFormed.fnPtr_sharedFnView hw hsub).1.not_live hα
+  | fnPtr he ht => cases ht
 termination_by (Ω.loanSet.card - V.card, sizeOf v)
 decreasing_by
   all_goals

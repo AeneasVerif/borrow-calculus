@@ -473,113 +473,6 @@ private theorem Values.eraseCyclicSets_endHardShrBorrows (Ξ : BC.LftCtx) :
         Values.eraseCyclicSets_endHardShrBorrows Ξ vs]
 end
 
-private theorem Value.AllValidLifetimes.endHardShrBorrows
-    {Γ : BC.LftCtx} {Ξ : BC.LftCtx}
-    {v : Value}
-    (hvalid : v.AllValidLifetimes Γ) :
-    (v.endHardShrBorrows Ξ).AllValidLifetimes Γ := by
-  induction hsize : sizeOf v using Nat.strong_induction_on
-      generalizing v with
-  | h n ih =>
-    cases v with
-    | ifThenElse s b child τ_i_0 τ =>
-        exact ⟨ih (sizeOf child) (by simp at hsize ⊢; omega) hvalid.1 rfl, hvalid.2⟩
-    | resBorrow | cyclicResBorrow => exact hvalid
-    | resLoan res ℓ α₀ α p current vis β₀ β f ts =>
-        exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2.1,
-          ih (sizeOf current) (by simp at hsize ⊢; omega) hvalid.2.2.2.2.1 rfl,
-          hvalid.2.2.2.2.2⟩
-    | activatedResLoan α p c β f current | activatedResBorrow α p β f current =>
-        exact ⟨hvalid.1, hvalid.2.1,
-          ih (sizeOf current) (by simp at hsize ⊢; omega) hvalid.2.2.1 rfl,
-          hvalid.2.2.2⟩
-    | cyclicResLoan vis ℓ Α_c β₀ β f ts current =>
-        exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1,
-          ih (sizeOf current) (by simp at hsize ⊢; omega) hvalid.2.2.2.1 rfl,
-          hvalid.2.2.2.2⟩
-    | lit =>
-        trivial
-    | fnPtr => exact hvalid
-    | var name inner =>
-        exact ih (sizeOf inner) (by
-          simp at hsize ⊢
-          omega) (v := inner) hvalid rfl
-    | tuple vs =>
-        rw [Value.endHardShrBorrows,
-          Values.endHardShrBorrows_eq_map]
-        exact Values.AllValidLifetimes.of_get (fun i hi => by
-          have hiSource : i < vs.length := by simpa using hi
-          simpa only [List.getElem_map] using
-            ih (sizeOf vs[i]) (by
-              have hlt := Value.getElem_size_lt vs i hiSource
-              omega)
-              (Values.AllValidLifetimes.get hvalid i hiSource) rfl)
-    | mutLoan =>
-        exact hvalid
-    | mutBorrow ℓ α₀ α τ_p_0 τ_p current =>
-        exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2.1,
-          ih (sizeOf current) (by
-            simp at hsize ⊢
-            omega) hvalid.2.2.2.2 rfl⟩
-    | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => exact hvalid
-    | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
-        exact hvalid
-    | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c inner =>
-        exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2.1, hvalid.2.2.2.2.1,
-          hvalid.2.2.2.2.2.1,
-          ih (sizeOf inner) (by
-            simp at hsize ⊢
-            omega) hvalid.2.2.2.2.2.2 rfl⟩
-    | virtualMutLoan α₀ α inner τ_f τs =>
-        exact ⟨hvalid.1, hvalid.2.1,
-          ih (sizeOf inner) (by
-            simp at hsize ⊢
-            omega) hvalid.2.2.1 rfl,
-          hvalid.2.2.2⟩
-    | fakeMutLoan α inner =>
-        exact ⟨hvalid.1, ih (sizeOf inner) (by
-          simp at hsize ⊢
-          omega) (v := inner) hvalid.2 rfl⟩
-    | shrLoan vis ℓ α inner =>
-        exact ⟨hvalid.1, ih (sizeOf inner) (by
-          simp at hsize ⊢
-          omega) (v := inner) hvalid.2 rfl⟩
-    | shrBorrow ℓ α₀ τ₀ α τ =>
-        by_cases! hmem : ¬ BC.LftLive Ξ α₀
-        · simpa [Value.endHardShrBorrows, hmem] using
-            (show (Value.deadShrBorrow none τ₀ τ).AllValidLifetimes Γ
-              from ⟨trivial, hvalid.2.1, hvalid.2.2.2⟩)
-        · simpa [Value.endHardShrBorrows, hmem] using hvalid
-    | deadShrBorrow α τ₀ τ => exact hvalid
-    | box inner =>
-        exact ih (sizeOf inner) (by
-          simp at hsize ⊢
-          omega) (v := inner) hvalid rfl
-    | bot inner τ =>
-        cases inner with
-        | none => exact hvalid
-        | some inner =>
-            exact ih (v := inner) (sizeOf inner) (by
-              simp at hsize ⊢
-              omega) hvalid rfl
-    | adt T n? cons αs τs vs =>
-        rw [Value.endHardShrBorrows,
-          Values.endHardShrBorrows_eq_map]
-        have hfields : Values.AllValidLifetimes Γ
-            (vs.map (Value.endHardShrBorrows Ξ)) :=
-          Values.AllValidLifetimes.of_get (fun i hi => by
-            have hiSource : i < vs.length := by simpa using hi
-            simpa only [List.getElem_map] using
-              ih (sizeOf vs[i]) (by
-                have hlt := Values.getElem_sizeOf_lt vs i hiSource
-                simp at hsize
-                omega)
-                (hvalid.read (.fieldAdt rfl (List.getElem?_eq_getElem hiSource)
-                  rfl (.base rfl rfl))) rfl)
-        cases αs with
-        | none => exact hfields
-        | some lfts => exact ⟨hvalid.1, hvalid.2.1, hfields⟩
-
 private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
     {allowDead : Bool} {v : Value}
@@ -587,6 +480,7 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
     (hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
       BC.LftDead (Γ.killSet Alpha) (some α))
     (hwf : v.WellFormed D Δ (Γ.killSet Alpha) Α allowDead)
+    {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
     (hend : v.Endable D Δ (Γ.killSet Alpha)) :
     (v.endHardShrBorrows (Γ.killSet Alpha)).Endable D Δ (Γ.killSet Alpha) := by
   induction hsize : sizeOf v using Nat.strong_induction_on
@@ -595,7 +489,7 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
     cases v with
     | ifThenElse s b child τ_i_0 τ =>
         simp only [Value.endHardShrBorrows, Value.Endable] at hend ⊢
-        exact ⟨ih (sizeOf child) (by simp at hsize ⊢; omega) hwf.1 hend.1 rfl, hend.2⟩
+        exact ⟨ih (sizeOf child) (by simp at hsize ⊢; omega) hwf.1 hval.1 hend.1 rfl, hend.2⟩
     | resBorrow | cyclicResBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan =>
         simpa only [Value.endHardShrBorrows, Value.Endable] using hend
     | fnPtr => simp only [Value.endHardShrBorrows, Value.Endable]
@@ -605,8 +499,8 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
         intro hv
         have hc := (hend.2 hv).1
         have hcurrent := ih (sizeOf current) (by simp at hsize ⊢; omega)
-          hwf.2.2.2.1 hc rfl
-        have hresult := Value.endHardShrBorrows_result hD hdead hwf.2.2.2.1
+          hwf.2.2.2.1 hval.2.2.2.2.1 hc rfl
+        have hresult := Value.endHardShrBorrows_result hD hdead hwf.2.2.2.1 hval.2.2.2.2.1
         refine ⟨hcurrent, ?_⟩
         intro hd
         have hmb : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
@@ -614,11 +508,16 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
             (.mutBorrow α p current.toBC) :=
           .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
             (hresult.subtypeBack.mono_alpha (Finset.empty_subset _))
-        have hwmb : (BC.Value.mutBorrow α p current.toBC).WellFormed D Δ.toBC :=
-          BC.Value.WellFormed.mutBorrow_iff.mpr
+        have hwmb : (BC.Value.mutBorrow α p current.toBC).WellFormedRec D Δ.toBC :=
+          BC.Value.WellFormedRec.mutBorrow_iff.mpr
             ⟨hwf.2.2.2.2.1.symm, hwf.2.2.2.2.2.2.2.2.2.1, hwf.2.2.2.1.toBC⟩
-        exact hmb.selfBot_of_subtype hD ((BC.Subtype.wellFormed_iff hD hmb).mpr hwmb)
-          ((hend.2 hv).2 hd)
+        have hmbc : (BC.Value.mutBorrow α p
+            (current.endHardShrBorrows (Γ.killSet Alpha)).toBC).LCv [] :=
+          ⟨lftVar_LC_bind α [], hval.2.2.2.2.2.1.toLCv,
+            (toBC_allLive (hresult.wellFormed.weak hD)
+              (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.2.1) rfl).toLCv⟩
+        exact hmb.selfBot_of_subtypeRec hD ((BC.Subtype.wellFormedRec_iff hD hmb).mpr hwmb)
+          hmbc ((hend.2 hv).2 hd)
     | lit =>
         trivial
     | var name inner =>
@@ -646,6 +545,7 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
               have hlt := Value.getElem_size_lt vs i hiSource
               omega)
               (Values.WellFormed.get hwf i hiSource)
+              (Values.AllValidLifetimes.get hval i hiSource)
               (by
                 exact Values.Endable.get hend i hiSource)
               rfl)
@@ -656,10 +556,10 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
         simp only [Value.Endable] at hend ⊢
         have hresult :=
           Value.endHardShrBorrows_result hD
-            hdead hwf.2.2.2.1
+            hdead hwf.2.2.2.1 hval.2.2.2.2
         have hinner := ih (sizeOf current) (by
             simp at hsize ⊢
-            omega) hwf.2.2.2.1 hend.2 rfl
+            omega) hwf.2.2.2.1 hval.2.2.2.2 hend.2 rfl
         refine ⟨fun hpending => ?_, hinner⟩
         exact BC.Subtype.trans hresult.subtypeBack (hend.1 hpending)
     | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
@@ -678,21 +578,21 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
           Value.Endable] using
           ih (v := inner) (sizeOf inner) (by
             simp at hsize ⊢
-            omega) hwf hend rfl
+            omega) hwf hval.2 hend rfl
     | shrLoan vis ℓ α inner =>
         simp only [Value.Endable] at hend
         simpa only [Value.endHardShrBorrows,
           Value.Endable] using
           ih (v := inner) (sizeOf inner) (by
             simp at hsize ⊢
-            omega) hwf.2 hend rfl
+            omega) hwf.2 hval.2 hend rfl
     | box inner =>
         simp only [Value.Endable] at hend
         simpa only [Value.endHardShrBorrows,
           Value.Endable] using
           ih (v := inner) (sizeOf inner) (by
             simp at hsize ⊢
-            omega) hwf hend rfl
+            omega) hwf hval hend rfl
     | deadShrBorrow α τ₀ τ => simp [Value.endHardShrBorrows, Value.Endable]
     | bot inner τ =>
         cases inner with
@@ -705,6 +605,10 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
         | false =>
             simpa [Value.Endable] using hend
         | true =>
+            have hvsA : Values.AllValidLifetimes Γv vs := by
+              cases αs with
+              | none => exact hval
+              | some _ => exact hval.2.2
             simp only [Value.Endable] at hend ⊢
             intro w hw
             obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
@@ -715,20 +619,23 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
                 simp at hsize
                 omega)
                 (Values.WellFormed.get hwf.2.1 i hiSource)
+                (Values.AllValidLifetimes.get hvsA i hiSource)
                 (hend vs[i] (List.getElem_mem hiSource))
                 rfl
 
 private theorem Env.SharedTransform.endHardShrBorrows {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ξ : BC.LftCtx} {allowDead : Bool}
     (hdead : ∀ α, ¬ BC.LftLive Ξ α → BC.LftDead Γ (some α))
-    {Ω : Env} (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
+    {Ω : Env} (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω) :
     Env.SharedTransform D Δ Γ Ω (Ω.endHardShrBorrows Ξ) := {
   cyclicResLoanTarget := by
     intro π vis ℓ A β₀ β f ts current hr
     obtain ⟨Α, hw⟩ := hwf.wellFormed_read
       (hr.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
     exact ⟨π, vis, β, ts, current.endHardShrBorrows Ξ,
-      hr.endHardShrBorrows, (Value.endHardShrBorrows_result hwf.declsWf hdead hw).shared⟩
+      hr.endHardShrBorrows, (Value.endHardShrBorrows_result hwf.declsWf hdead hw
+        (hval.read (hr.append (.cyclicResLoan rfl rfl (.base rfl rfl))))).shared⟩
   sharedLoanTarget := by
     intro π vis ℓ α inner hread husable
     have htarget :=
@@ -738,6 +645,7 @@ private theorem Env.SharedTransform.endHardShrBorrows {Δ : TyVarCtx}
         (hread.append (.shrLoan rfl rfl (.base rfl rfl)))
     have hresult :=
       Value.endHardShrBorrows_result hwf.declsWf hdead hinnerWf
+        (hval.read (hread.append (.shrLoan rfl rfl (.base rfl rfl))))
     exact ⟨π, vis, α, inner.endHardShrBorrows Ξ,
       htarget, .refl rfl, hresult.shared⟩
   sharedBorrowOrigin := by
@@ -757,6 +665,7 @@ private theorem Env.SharedTransform.endHardShrBorrows {Δ : TyVarCtx}
         (hread.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
     have hresult :=
       Value.endHardShrBorrows_result hwf.declsWf hdead hinnerWf
+        (hval.read (hread.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))))
     exact ⟨π, α, τ_p_0, τ_p, τ_c_0, τ_c, v_c.endHardShrBorrows Ξ,
       htarget, hresult.shared⟩
 }
@@ -781,6 +690,7 @@ private theorem endHardShrBorrows_hasType {Δ : TyVarCtx}
   have hresult :=
     Value.endHardShrBorrows_result (Ξ := Γ.killSet Alpha)
       hinv.wellFormed.declsWf hdead hwf_vc
+      (hinv.allValid.read (hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))))
   exact BC.Subtype.trans hresult.subtypeBack htype
 
 private theorem Value.endHardShrBorrows_symbolic_inv
@@ -1298,7 +1208,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       hbindingSource p hp
     rw [hv]
     exact (Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead
-      (hinv.wellFormed.bindingsWf source hsource)).wellFormed
+      (hinv.wellFormed.bindingsWf source hsource) (hinv.allValid source hsource)).wellFormed
   have hvalid :
       Env.AllValidLifetimes Γ
         (Ω.endHardShrBorrows (Γ.killSet Alpha)) := by
@@ -1332,7 +1242,8 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     · exact Or.inl (hend.endHardShrBorrows
         hinv.wellFormed.declsWf hdead
         (hinv.wellFormed.bindingsWf _
-          (Env.mem_bindings_of_mem_curFrame hsource)))
+          (Env.mem_bindings_of_mem_curFrame hsource))
+        (hinv.allValid _ (Env.mem_bindings_of_mem_curFrame hsource)))
     · exact Or.inr hnoHard.endHardShrBorrows
   have hdrop :
       Env.AnonDroppable D Δ Γ'
@@ -1351,15 +1262,19 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     have hsourceWf :=
       hinv.wellFormed.bindingsWf
         (sourceBinder, sourceValue) hsource
+    have hsv := hinv.allValid (sourceBinder, sourceValue) hsource
     have hresult :=
-      Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead hsourceWf
+      Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead hsourceWf hsv
+    have hrv := Value.AllValidLifetimes.endHardShrBorrows (Ξ := Γ.killSet Alpha) hsv
     exact transportForgettableBackward hinv.wellFormed.declsWf
-      hresult.wellFormed rfl
-      (hresult.subtypeBack.forgettable_left hinv.wellFormed.declsWf
-        hresult.wellFormed.toBC (hsourceDrop.toBC hsourceWf))
+      hresult.wellFormed hrv rfl
+      (hresult.subtypeBack.forgettable_leftRec hinv.wellFormed.declsWf
+        hresult.wellFormed.toBC
+        (toBC_allLive (hresult.wellFormed.weak hinv.wellFormed.declsWf) hrv rfl).toLCv
+        (hsourceDrop.toBC hsourceWf))
   have hshared :=
     Env.SharedTransform.endHardShrBorrows
-      hdead hinv.wellFormed
+      hdead hinv.wellFormed hinv.allValid
   have hshrLive : ∀ {π π' : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α α' : Option Lifetime} {τ τ' : BC.Value},
@@ -1424,6 +1339,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf
         (hs.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
       have hresult := Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead hw
+        (hinv.allValid.read (hs.append (.cyclicResLoan rfl rfl (.base rfl rfl))))
       refine ⟨π_b, β_b, f_b₀, f_b, p, ts_b, hb.endHardShrBorrows, ?_, hf⟩
       rw [hc]
       exact BC.Subtype.trans hresult.subtypeBack ht
@@ -1436,6 +1352,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf
         (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
       have hresult := Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead hw
+        (hinv.allValid.read (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))))
       exact ⟨π_l, vis, β_l, f_l, ts_l, current.endHardShrBorrows (Γ.killSet Alpha),
         hl.endHardShrBorrows, BC.Subtype.trans hresult.subtypeBack ht, hf⟩
     mlToMb := by

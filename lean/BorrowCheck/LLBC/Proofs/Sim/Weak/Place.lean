@@ -49,7 +49,7 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hv
       have hw := hs.read hr
       have hi := ih (hr.append (.activatedResLoan rfl rfl (.base rfl rfl))) hP
-      obtain ⟨hpc, hpf, hp, hc, hf⟩ := BC.Value.WellFormed.resLoan_iff.mp hw.1
+      obtain ⟨hpc, hpf, hp, hc, hf⟩ := BC.Value.WellFormedRec.resLoan_iff.mp hw.1
       have hcf := hpc.symm.trans hpf
       simp only [Value.toBC]
       exact (hi.trans hw.2.2).trans

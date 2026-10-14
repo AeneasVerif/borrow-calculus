@@ -62,7 +62,8 @@ theorem Value.cyclicSnapshots_shrLoan
     (tables : List SnapTable) (hidden vis : Bool) (A : BC.LftSet)
     (ℓ : LoanId) (α : Option Lifetime) (v : Value) :
     (Value.shrLoan vis ℓ α v).cyclicSnapshots tables hidden A =
-      .shrLoan vis ℓ α (v.cyclicSnapshots tables hidden (if vis then insert α A else A)) := by
+      .shrLoan vis ℓ α (v.cyclicSnapshots tables hidden
+        (if vis then insert (BC.LftVar.ofOpt α) A else A)) := by
   induction tables generalizing v with
   | nil => rfl
   | cons bases tables ih =>

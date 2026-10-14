@@ -23,14 +23,14 @@ theorem DirectSimpleEnd.lookup_varPayloads_or_shrLoan
     (hwf : Env.WellFormed D Δ Γ Ω true) :
     (∀ i, Option.Rel (fun v w => Call.varPayloads v = Call.varPayloads w)
       (Ω.lookup i) (Ω'.lookup i)) ∨
-    ∃ π vis ℓ α w, ¬ BC.LftLiveOpt Γ α ∧ EnvRead Ω π (.shrLoan vis ℓ α w) ∧
-      EnvWrite Ω π (.shrLoan vis ℓ none w) Ω' := by
+    ∃ π vis ℓ, ∃ α : Option Lifetime, ∃ w, ¬ BC.LftLiveOpt Γ ↑α ∧
+      EnvRead Ω π (.shrLoan vis ℓ α w) ∧ EnvWrite Ω π (.shrLoan vis ℓ none w) Ω' := by
   have step : ∀ {π old new}, EnvRead Ω π old → EnvWrite Ω π new Ω' →
       (¬ old.Frozen Γ) → Call.varPayloads new = Call.varPayloads old →
       (∀ i, Option.Rel (fun v w => Call.varPayloads v = Call.varPayloads w)
         (Ω.lookup i) (Ω'.lookup i)) ∨
-      ∃ π vis ℓ α w, ¬ BC.LftLiveOpt Γ α ∧ EnvRead Ω π (.shrLoan vis ℓ α w) ∧
-        EnvWrite Ω π (.shrLoan vis ℓ none w) Ω' := by
+      ∃ π vis ℓ, ∃ α : Option Lifetime, ∃ w, ¬ BC.LftLiveOpt Γ ↑α ∧
+        EnvRead Ω π (.shrLoan vis ℓ α w) ∧ EnvWrite Ω π (.shrLoan vis ℓ none w) Ω' := by
     intro π old new hr hw hn he
     exact Or.inl (Call.env_varPayloads_eq_of_write hr hw
       (hwf.envRead_no_var_of_not_frozen hr hn) he)

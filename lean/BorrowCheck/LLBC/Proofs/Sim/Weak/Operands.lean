@@ -93,9 +93,9 @@ theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       exact h.1.crlCrbCompat hl₀ hb₀
   · exact h.2.consAnon Value.ClosedCycles.lit
 
-private theorem read_fnPtr_tail {Ω : Env} {f : String} {αs : List (Option Lifetime)}
-    {τs : List BC.Value} {τ_fn : BC.Value} {u : Value} {π : Path}
-    (h : EnvRead (Env.consAnon (.fnPtr f αs τs τ_fn) Ω) π u) (hn : u ≠ .fnPtr f αs τs τ_fn) :
+private theorem read_fnPtr_tail {Ω : Env} {f : String}
+    {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value} {u : Value} {π : Path}
+    (h : EnvRead (Env.consAnon (.fnPtr f τs τ_fn τ_fn_0) Ω) π u) (hn : u ≠ .fnPtr f τs τ_fn τ_fn_0) :
     ∃ ρ, π = succPath ρ ∧ EnvRead Ω ρ u := by
   obtain ⟨i, P⟩ := π
   cases i with
@@ -106,9 +106,9 @@ private theorem read_fnPtr_tail {Ω : Env} {f : String} {αs : List (Option Life
   | succ i => exact ⟨⟨i, P⟩, rfl, consAnon_envRead_succ.mp h⟩
 
 theorem cons_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {f : String} {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value}
-    (h : LLBC.SimInv D Δ Γ Ω) (hv : (Value.fnPtr f αs τs τ_fn).WeakWellFormed D Δ) :
-    LLBC.SimInv D Δ Γ (Env.consAnon (.fnPtr f αs τs τ_fn) Ω) := by
+    {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+    (h : LLBC.SimInv D Δ Γ Ω) (hv : (Value.fnPtr f τs τ_fn τ_fn_0).WeakWellFormed D Δ) :
+    LLBC.SimInv D Δ Γ (Env.consAnon (.fnPtr f τs τ_fn τ_fn_0) Ω) := by
   constructor
   · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro p hp
@@ -188,8 +188,8 @@ theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {l
 
 /-- Dropping an anonymous function pointer preserves the invariant. -/
 theorem tail_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {f : String} {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value}
-    (h : LLBC.SimInv D Δ Γ (Env.consAnon (.fnPtr f αs τs τ_fn) Ω)) : LLBC.SimInv D Δ Γ Ω := by
+    {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+    (h : LLBC.SimInv D Δ Γ (Env.consAnon (.fnPtr f τs τ_fn τ_fn_0) Ω)) : LLBC.SimInv D Δ Γ Ω := by
   constructor
   · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro p hp
@@ -319,6 +319,28 @@ theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       exact Env.ClosedCycles.consAnon hstack.tail_consAnonList
         (Value.ClosedCycles.adt (fun i hi => hvs _ (List.getElem_mem hi)))
 
+private theorem coe_replicate_none (k : Nat) :
+    (do let a ← List.replicate k (none : Option Lifetime); pure (BC.LftVar.ofOpt a) :
+      List (Option BC.LftVar)) = List.replicate k none := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+      simp only [List.replicate_succ, List.bind_eq_flatMap, List.pure_def,
+        List.flatMap_cons, List.singleton_append] at ih ⊢
+      rw [ih]
+      rfl
+
+private theorem coe_map_some (αs : List Lifetime) :
+    (List.map some (do let a ← αs; pure (BC.LftVar.free a)) : List (Option BC.LftVar)) =
+      ((αs.map some : List (Option Lifetime)) : List (Option BC.LftVar)) := by
+  induction αs with
+  | nil => rfl
+  | cons a αs ih =>
+      simp only [List.map_cons, List.bind_eq_flatMap, List.pure_def,
+        List.flatMap_cons, List.singleton_append] at ih ⊢
+      rw [ih]
+      rfl
+
 private theorem weak_cons {D : BC.DeclCtx} {Δ : TyVarCtx}
     {T : String} {n : Nat} {Td : BC.TypeDecl} {αs : List Lifetime}
     {ts fs : List BC.Value} {vs : List Value}
@@ -329,21 +351,25 @@ private theorem weak_cons {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hf : ∀ i (hi : i < vs.length) (hif : i < fs.length), CompatType D vs[i] fs[i])
     (hvs : Values.WeakWellFormed D Δ vs) :
     (Value.adt T n true none ts vs).WeakWellFormed D Δ := by
-  have hh : (BC.Value.adt T (αs.map some) ts).WellFormed D Δ.toBC :=
-    BC.Value.WellFormed.adt_iff.mpr ⟨⟨Td, hd, by simpa using ha, ht⟩, hargs⟩
-  have hh' : (BC.Value.adt T (List.replicate Td.lifetimes.length none) ts).WellFormed D Δ.toBC :=
-    BC.Value.WellFormed.adt_iff.mpr ⟨⟨Td, hd, by simp, ht⟩, hargs⟩
-  refine ⟨⟨Td, hd, by simp, by simp, ht.symm, hn, ?_⟩, hvs, hargs⟩
+  have hargsR : ∀ t ∈ ts, t.WellFormedRec D Δ.toBC := fun t ht => (hargs t ht).toRec
+  have hh : (BC.Value.adt T (αs.map some) ts).WellFormedRec D Δ.toBC :=
+    BC.Value.WellFormedRec.adt_iff.mpr ⟨⟨Td, hd, by simpa using ha, ht⟩, hargsR⟩
+  have hh' : (BC.Value.adt T (List.replicate Td.lifetimes.length (none : Option BC.LftVar))
+      ts).WellFormedRec
+      D Δ.toBC :=
+    BC.Value.WellFormedRec.adt_iff.mpr ⟨⟨Td, hd, by simp, ht⟩, hargsR⟩
+  refine ⟨⟨Td, hd, by simp, by simp, ht.symm, hn, ?_⟩, hvs, hargsR⟩
   dsimp only
   intro fs' he'
   simp only [Option.getD_none] at he'
+  rw [coe_replicate_none] at he'
   have hlenf : fs.length = fs'.length := by
     rw [← he, ← he']
     simp only [BC.TypeDecl.fieldTypes, List.length_map]
   refine ⟨hlen.trans hlenf, ?_⟩
   intro i hi hi'
   have hif : i < fs.length := by omega
-  have hc := BC.TypeDecl.fieldTypes_compat (n := n) hD hd hh hh' rfl i
+  have hc := BC.TypeDecl.fieldTypes_compatRec (n := n) hD hd hh hh' rfl i
     (by simpa only [he] using hif) (by simpa only [he'] using hi')
   exact (hf i hi hif).trans (by simpa only [he, he'] using hc)
 
@@ -356,7 +382,7 @@ theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   induction h with
   | @move Ω op v Ω' p π τBot hop hp hm hcompat hw =>
       have hold := hp.read_at_output.weak_value hb
-      have hτ := (BC.Compat.wellFormed_iff hD hcompat).mp hold.toBC
+      have hτ := (BC.Compat.wellFormedRec_iff hD hcompat).mp hold.toBC
       have hbot : (Value.bot none τBot).WeakWellFormed D Δ := hτ
       have hcomp : BC.Compat D v.toBC (Value.bot none τBot).toBC := by
         simp only [Value.toBC]
@@ -474,6 +500,7 @@ theorem OperandPreservation.evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
         (fun i hi hcur => ⟨ih i hi hcur.1 hcur.2,
           ((hsteps i hi).weak_preserves hcur.2).1⟩)
       rw [hend] at hstack
+      simp only [coe_map_some] at hlen hfields
       exact hstack.1.cons hd hn (by simpa only [List.length_map] using hα)
         hτ hargs hlen hfields
 

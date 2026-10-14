@@ -98,7 +98,7 @@ theorem Value.BorrowBound.root {R : LoanId → LoanId → Prop}
   | deadShrBorrow α τ v
   | adt T n cons αs τs vs
   | bot v τ
-  | fnPtr f αs τs τ_fn => cases hid
+  | fnPtr f τs τ_fn => cases hid
 
 /-- Every binding obeys the same relation on zero-distance dependencies. -/
 def Env.BorrowBound (R : LoanId → LoanId → Prop) (Ω : Env) : Prop :=

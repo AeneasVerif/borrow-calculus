@@ -66,7 +66,7 @@ theorem snapshot_binding_provenance
     have hrel := p.2.cyclicSnapshot_repr false hwf.declsWf hv hb
     constructor
     · intro Ξ hvalid
-      exact Value.cyclicSnapshot_erasedValid false (hv.weak hwf.declsWf) hvalid hb hpairs
+      exact Value.cyclicSnapshot_erasedValid false hwf.declsWf (hv.weak hwf.declsWf) hvalid hb hpairs
     · exact snapshot_var_frozen hwf.declsWf hb hrel (hvars p hp)
   constructor
   · rw [snapshot_bindings_map]
@@ -113,7 +113,7 @@ theorem cyclic_snapshot_root_support
   have hrel := v.cyclicSnapshot_repr false hwf.declsWf hv hbound
   refine PreparationSupport.update hl ?_ ?_
   · intro Ξ hvalid
-    exact Value.cyclicSnapshot_erasedValid false (hv.weak hwf.declsWf) hvalid hbound hpairs
+    exact Value.cyclicSnapshot_erasedValid false hwf.declsWf (hv.weak hwf.declsWf) hvalid hbound hpairs
   · intro Γ₀ hvars
     exact snapshot_var_frozen hwf.declsWf hbound hrel hvars
 

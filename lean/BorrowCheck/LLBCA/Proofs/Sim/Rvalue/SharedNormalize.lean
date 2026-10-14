@@ -254,17 +254,13 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       exact (hge.not_le_none hβlive).elim
   | mutLoan hv hle hmem hshared =>
       subst hv
-      have hnotDead : ¬ BC.LftDead _ _ :=
-        UsableSharedLifetime.not_dead
-          ⟨_, hal.1, hle⟩
+      have hnotDead : ¬ BC.LftDead _ _ := not_dead_of_live_le hal.1 hle
       rw [← htarget] at hshared
       exact (hshared.usableMutLoan_not_liveShrBorrow
         hnotDead hβlive).elim
   | virtualMutLoan hv hle hmem hshared =>
       subst hv
-      have hnotDead : ¬ BC.LftDead _ _ :=
-        UsableSharedLifetime.not_dead
-          ⟨_, hal.1, hle⟩
+      have hnotDead : ¬ BC.LftDead _ _ := not_dead_of_live_le hal.1 hle
       rw [← htarget] at hshared
       exact (hshared.usableMutLoan_not_liveShrBorrow
         hnotDead hβlive).elim
@@ -322,13 +318,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   | symbolicElim hv ht hs ih | symbolicSubtype hv ht hs ih
   | ifThenElseTrue hv ht hs ht' ih | ifThenElseFalse hv ht hs ht' ih =>
       cases htarget.trans ht
-  | fnPtr hv hs =>
-      subst hv
-      obtain ⟨ρ_v, hread_v⟩ := hpl.envRead
-      obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hread_v
-      have hreach := Value.WellFormed.fnPtr_sharedView hw hs
-      rw [← htarget] at hreach
-      simp [BC.Value.FnReachable] at hreach
+  | fnPtr hv ht => cases htarget.trans ht
   | _ =>
       clear decrV
       grind [BC.Literal.Val.toType]

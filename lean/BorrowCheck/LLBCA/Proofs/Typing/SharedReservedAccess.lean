@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
     shared relation and observer bound to the source; all other pointer heads
     are blocked. A pending RB can remain live but has no direct access rule. -/
 def SharedReservedRoot (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx)
-    (observe : Bool) (observer : Option Lifetime) (current : BC.Value) : BC.Value → Prop
+    (observe : Bool) (observer : Option BC.LftVar) (current : BC.Value) : BC.Value → Prop
   | .resLoan α _ c β f =>
       (BC.LftDead Γ α ∨
         (observe = true ∧ BC.SharedSubtype D Δ Γ current c ∧ BC.LftLe Γ α observer)) ∧
@@ -23,7 +23,7 @@ def SharedReservedRoot (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx)
   | _ => False
 
 theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {observe : Bool} {observer : Option Lifetime}
+    {Γ : BC.LftCtx} {observe : Bool} {observer : Option BC.LftVar}
     {current a b : BC.Value} (h : BC.SharedSubtype D Δ Γ a b)
     (ha : SharedReservedRoot D Δ Γ observe observer current a) :
     SharedReservedRoot D Δ Γ observe observer current b := by
@@ -74,14 +74,14 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
 
 theorem SharedReservedRoot.resLoan {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {α β : Option Lifetime} {p c f τ : BC.Value}
+    {α β : Option BC.LftVar} {p c f τ : BC.Value}
     (hb : ¬ BC.LftDead Γ β)
     (h : BC.SharedSubtype D Δ Γ (.resLoan α p c β f) τ) :
     SharedReservedRoot D Δ Γ true α c τ :=
   SharedReservedRoot.transport h ⟨Or.inr ⟨rfl, .refl rfl, .refl rfl⟩, fun hd => (hb hd).elim⟩
 
 theorem SharedReservedRoot.resBorrow {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {α β : Option Lifetime} {p f τ current : BC.Value}
+    {α β : Option BC.LftVar} {p f τ current : BC.Value}
     (ha : ¬ BC.LftDead Γ α)
     (h : BC.SharedSubtype D Δ Γ (.resBorrow α p β f) τ) :
     SharedReservedRoot D Δ Γ false none current τ :=
@@ -90,7 +90,7 @@ theorem SharedReservedRoot.resBorrow {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : B
 /-- A blocked/reserved view has only a base access, a transparent loan step,
     or the explicitly supported reserved-current step. -/
 theorem SharedReservedRoot.access {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {observe : Bool} {observer : Option Lifetime}
+    {observe : Bool} {observer : Option BC.LftVar}
     {current σ τ : BC.Value} {P : BC.Projs} {Pi : BC.PathElems}
     {k : BC.Capa} {n : Nat} (hr : SharedReservedRoot D Δ Γ observe observer current σ)
     (hal : σ.AllValidLifetimes Γ) (hacc : AccessFuel Γ n σ P k τ Pi) :
@@ -114,7 +114,7 @@ theorem SharedReservedRoot.access {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.L
   | enterReservedLoan hv hl hk hp hi hs =>
       subst hv; subst hp
       rcases hr.1 with hd | ⟨ho, hc, hbound⟩
-      · exact (BC.LftDead.iff_not_liveNonempty.mp hd hl).elim
+      · exact (hl.not_dead hd).elim
       · refine Or.inr (Or.inr ⟨_, _, _, Nat.lt_succ_self _, hs, hal.2.2.2.1, ho, hc, ?_⟩)
         rcases hk with hk | hk | hk | ⟨γ, hk, hγ⟩
         · exact Or.inl hk
@@ -129,7 +129,7 @@ theorem SharedReservedRoot.access {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.L
       simp only [SharedReservedRoot] at hr
 
 theorem SharedReservedRoot.copy {D : BC.DeclCtx} {Δ Δc : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {observe : Bool} {observer : Option Lifetime} {current σ τ : BC.Value}
+    {observe : Bool} {observer : Option BC.LftVar} {current σ τ : BC.Value}
     (hr : SharedReservedRoot D Δ Γ observe observer current σ)
     (hal : σ.AllValidLifetimes Γ) (hcp : BC.Copy Δc σ τ) : False := by
   induction hcp with
@@ -143,9 +143,9 @@ theorem SharedReservedRoot.copy {D : BC.DeclCtx} {Δ Δc : BC.TyVarCtx} {Γ : BC
       exact (hr.not_live hal.1).elim
 
 theorem SharedReservedRoot.no_adt_access {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {current σ : BC.Value} {T : String} {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {current σ : BC.Value} {T : String} {αs : List (Option BC.LftVar)} {τs : List BC.Value}
     {P : BC.Projs} {Pi : BC.PathElems} {k : BC.Capa}
-    {observer : Option Lifetime}
+    {observer : Option BC.LftVar}
     (hr : SharedReservedRoot D Δ Γ false observer current σ) (hal : σ.AllValidLifetimes Γ)
     (ha : BC.Access Γ σ P k (.adt T αs τs) Pi) : False := by
   generalize ht : BC.Value.adt T αs τs = target at ha
@@ -158,7 +158,7 @@ theorem SharedReservedRoot.no_adt_access {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ
   | enterReservedLoan hv hl hk hp hi ha ih =>
       subst hv
       rcases hr.1 with hd | ⟨ho, hc, hbound⟩
-      · exact BC.LftDead.iff_not_liveNonempty.mp hd hl
+      · exact hl.not_dead hd
       · cases ho
   | derefMutBorrow hv hp hi hc ha ih | derefSharedBorrow hv hp hi hc ha ih =>
       subst hv

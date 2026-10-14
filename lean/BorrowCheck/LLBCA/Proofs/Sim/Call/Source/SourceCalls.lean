@@ -27,7 +27,7 @@ def SourceStatementLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx
     Γ₀.frozen ⊆ Γ.live →
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
     BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
@@ -56,7 +56,7 @@ def SourceBlockLayoutFor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     Γ₀.frozen ⊆ Γ.live →
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
     BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
@@ -84,7 +84,7 @@ def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : 
     Γ₀.frozen ⊆ Γ.live →
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
     E.toBCWithSymbols ν = instantiateEnvWithSymbols ν₀ σ Ω_s →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
@@ -112,7 +112,7 @@ def SourceBlockAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat)
     Γ₀.frozen ⊆ Γ.live →
     Γ₀.constraints ⊆ Γ.constraints →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
     E.toBCWithSymbols ν = instantiateEnvWithSymbols ν₀ σ Ω_s →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →

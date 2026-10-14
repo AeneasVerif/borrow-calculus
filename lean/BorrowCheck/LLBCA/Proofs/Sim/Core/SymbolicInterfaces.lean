@@ -27,7 +27,7 @@ def rvalueWithSymbols (ν : SymbolId → SymbolId) : BC.Rvalue → BC.Rvalue
   | .new a => .new (operandWithSymbols ν a)
   -- The type arguments of a function pointer are source syntax: their symbols are
   -- interface symbols (`rvalueSymbols`), which the namespace maps fix.
-  | .fnPtr f αs τs => .fnPtr f αs τs
+  | .fnPtr f n κs τs => .fnPtr f n κs τs
 
 mutual
 /-- Proof-interface interpretation, not an operational renaming rule. -/
@@ -37,8 +37,8 @@ def statementWithSymbols (ν : SymbolId → SymbolId) : BC.Statement → BC.Stat
   | .free p => .free p
   | .call p f αs τs ops =>
       .call p f αs (τs.map (BC.Value.substSymbols ν)) (ops.map (operandWithSymbols ν))
-  | .callPtr p op ops =>
-      .callPtr p (operandWithSymbols ν op) (ops.map (operandWithSymbols ν))
+  | .callPtr p op αs ops =>
+      .callPtr p (operandWithSymbols ν op) αs (ops.map (operandWithSymbols ν))
   | .return => .return
   | .break n => .break n
   | .continue n => .continue n
@@ -74,7 +74,7 @@ def rvalueSymbols : BC.Rvalue → Finset SymbolId
   | .op op | .unOp _ op | .new op => operandSymbols op
   | .mutBorrow _ | .shrBorrow _ | .resBorrow _ => ∅
   | .binOp _ a b => operandSymbols a ∪ operandSymbols b
-  | .fnPtr _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
+  | .fnPtr _ _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
 
 mutual
 /-- Source interface identities that a fresh checking-derivation map must fix. -/
@@ -84,7 +84,7 @@ def statementSymbols : BC.Statement → Finset SymbolId
   | .call _ _ _ τs ops =>
       τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅ ∪
         ops.foldl (fun acc op => acc ∪ operandSymbols op) ∅
-  | .callPtr _ op ops =>
+  | .callPtr _ op _ ops =>
       operandSymbols op ∪ ops.foldl (fun acc op => acc ∪ operandSymbols op) ∅
   | .switch _ bs fallback => literalBranchSymbols bs ∪ fallbackSymbols fallback
   | .match _ bs => constructorBranchSymbols bs
@@ -156,27 +156,31 @@ def instantiateValueWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
   | .var a => (σ.applyTy a).substSymbols ν
   | .tuple τs => .tuple (τs.map (instantiateValueWithSymbols ν σ))
   | .mutBorrow α τ_p τ_c =>
-      .mutBorrow (α.map σ.applyLft)
+      .mutBorrow (α.map (BC.LftVar.rename σ.applyLft))
         (instantiateValueWithSymbols ν σ τ_p) (instantiateValueWithSymbols ν σ τ_c)
-  | .shrBorrow α τ => .shrBorrow (α.map σ.applyLft) (instantiateValueWithSymbols ν σ τ)
-  | .mutLoan α τ => .mutLoan (α.map σ.applyLft) (instantiateValueWithSymbols ν σ τ)
-  | .shrLoan α τ => .shrLoan (α.map σ.applyLft) (instantiateValueWithSymbols ν σ τ)
+  | .shrBorrow α τ => .shrBorrow (α.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbols ν σ τ)
+  | .mutLoan α τ => .mutLoan (α.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbols ν σ τ)
+  | .shrLoan α τ => .shrLoan (α.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbols ν σ τ)
   | .resBorrow α τ_p β τ_f =>
-      .resBorrow (α.map σ.applyLft) (instantiateValueWithSymbols ν σ τ_p)
-        (β.map σ.applyLft) (instantiateValueWithSymbols ν σ τ_f)
+      .resBorrow (α.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbols ν σ τ_p)
+        (β.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbols ν σ τ_f)
   | .resLoan α τ_p τ_c β τ_f =>
-      .resLoan (α.map σ.applyLft) (instantiateValueWithSymbols ν σ τ_p)
-        (instantiateValueWithSymbols ν σ τ_c) (β.map σ.applyLft)
+      .resLoan (α.map (BC.LftVar.rename σ.applyLft)) (instantiateValueWithSymbols ν σ τ_p)
+        (instantiateValueWithSymbols ν σ τ_c) (β.map (BC.LftVar.rename σ.applyLft))
         (instantiateValueWithSymbols ν σ τ_f)
   | .box τ => .box (instantiateValueWithSymbols ν σ τ)
   | .adt T αs τs =>
-      .adt T (αs.map (fun α => α.map σ.applyLft))
+      .adt T (αs.map (fun α => α.map (BC.LftVar.rename σ.applyLft)))
         (τs.map (instantiateValueWithSymbols ν σ))
   | .cons T n τs υs =>
       .cons T n (τs.map (BC.Value.subst σ)) (υs.map (instantiateValueWithSymbols ν σ))
   | .bot τ => .bot (τ.subst σ)
-  | .fnPtr τs τ =>
-      .fnPtr (τs.map (instantiateValueWithSymbols ν σ)) (instantiateValueWithSymbols ν σ τ)
+  | .fnPtr n C τs τ =>
+      .fnPtr n
+        (C.map (fun c => ⟨c.shorter.map (BC.LftVar.rename σ.applyLft),
+          c.longer.map (BC.LftVar.rename σ.applyLft)⟩))
+        (τs.map (instantiateValueWithSymbols ν σ.shift))
+        (instantiateValueWithSymbols ν σ.shift τ)
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (instantiateValueWithSymbols ν σ τ₀) (instantiateValueWithSymbols ν σ τ₁)
@@ -205,7 +209,8 @@ def instantiateRvalueWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst) :
       .binOp op (instantiateOperandWithSymbols ν σ a) (instantiateOperandWithSymbols ν σ b)
   | .unOp op a => .unOp op (instantiateOperandWithSymbols ν σ a)
   | .new a => .new (instantiateOperandWithSymbols ν σ a)
-  | .fnPtr f αs τs => .fnPtr f (αs.map σ.applyLft) (τs.map (BC.Value.subst σ))
+  | .fnPtr f n κs τs =>
+      .fnPtr f n (κs.map (BC.LftVar.rename σ.applyLft)) (τs.map (BC.Value.subst σ))
 
 mutual
 /-- Context-sensitive instantiation preserves operand layouts while interpreting
@@ -218,8 +223,8 @@ def instantiateStatementWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst)
   | .call p f αs τs ops =>
       .call p f (αs.map σ.applyLft) (τs.map (instantiateValueWithSymbols ν σ))
         (ops.map (instantiateOperandWithSymbols ν σ))
-  | .callPtr p op ops =>
-      .callPtr p (instantiateOperandWithSymbols ν σ op)
+  | .callPtr p op αs ops =>
+      .callPtr p (instantiateOperandWithSymbols ν σ op) (αs.map (·.map σ.applyLft))
         (ops.map (instantiateOperandWithSymbols ν σ))
   | .return => .return
   | .break n => .break n

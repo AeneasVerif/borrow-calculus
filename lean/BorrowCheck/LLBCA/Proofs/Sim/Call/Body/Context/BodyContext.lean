@@ -77,7 +77,8 @@ theorem liftContext_source_morphism {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     (hsig : ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ α) :
     FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ (liftContext Γ Ξ σ.applyLft) := by
   have hd : ∀ {α}, BC.LftDead Ξ α →
-      BC.LftDead (liftContext Γ Ξ σ.applyLft) (α.map σ.applyLft) := by
+      BC.LftDead (liftContext Γ Ξ σ.applyLft)
+        (BC.LftVar.mapFree (Option.map σ.applyLft) α) := by
     intro α ha
     cases ha with
     | empty => exact .empty
@@ -86,7 +87,7 @@ theorem liftContext_source_morphism {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
   refine ⟨rfl, ?_, hd⟩
   intro α β hl
   induction hl with
-  | refl he => exact .refl (congrArg (Option.map σ.applyLft) he)
+  | refl he => exact .refl (congrArg (BC.LftVar.mapFree (Option.map σ.applyLft)) he)
   | assum hc => exact liftContext_source_constraint hc
   | trans h₁ h₂ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe ha => exact .deadLe (hd ha)

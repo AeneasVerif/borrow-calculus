@@ -43,8 +43,8 @@ theorem Env.freshReserved_weak
   let loan : Value := .resLoan true ℓ α (some α) p v true β β f []
   let borrow : Value := .resBorrow true ℓ α α p [] β γ f f
   have hv := hs.read hr
-  have hp := (hpc.wellFormed_iff hs.declsWf).mpr hv.toBC
-  have hf := (hpf.wellFormed_iff hs.declsWf).mp hp
+  have hp := (hpc.wellFormedRec_iff hs.declsWf).mpr hv.toBC
+  have hf := (hpf.wellFormedRec_iff hs.declsWf).mp hp
   have hloan : loan.WeakWellFormed D Δ := ⟨hv, hpc.symm, hpf, hp, hf, by simp⟩
   have hborrow : borrow.WeakWellFormed D Δ := ⟨hpf, hp, hf, .refl rfl, hf, by simp⟩
   have hc : BC.Compat D v.toBC loan.toBC := by
@@ -179,7 +179,7 @@ theorem Env.freshReserved_weak
     obtain ⟨q_b, b₀, b, tp₀, tp, vc, hbr, hc⟩ := hs.mlToMb hq
     obtain ⟨q_b', after, hbr', hR', hl', hb'⟩ := hforward hbr
     obtain ⟨d₀, d, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
-    exact ⟨q_b', d₀, d, tp₀', tp', vc', hbr', BC.Compat.ofShape (hu.weak_value hbindings).1
+    exact ⟨q_b', d₀, d, tp₀', tp', vc', hbr', BC.Compat.ofShapeRec (hu.weak_value hbindings).1
       (hbr'.weak_value hbindings).2.2.1 (ht.symm.trans (hc.toShape.trans hp.symm))⟩
   · intro ρ k b₀ b pin tp vc hu
     obtain ⟨q, r, hq, hR, hl, hb⟩ := hregularBack hu trivial
@@ -187,7 +187,7 @@ theorem Env.freshReserved_weak
     obtain ⟨q_l, vis, a₀, a, tf, ss, hlr, hc⟩ := hs.mbToMl hq
     obtain ⟨q_l', after, hlr', hR', hl', hb'⟩ := hforward hlr
     obtain ⟨vis', d₀, d, tf', ss', rfl, ht⟩ := WeakHeads.mutLoan hl'.symm
-    exact ⟨q_l', vis', d₀, d, tf', ss', hlr', BC.Compat.ofShape (hlr'.weak_value hbindings).1
+    exact ⟨q_l', vis', d₀, d, tf', ss', hlr', BC.Compat.ofShapeRec (hlr'.weak_value hbindings).1
       (hu.weak_value hbindings).2.2.1 (ht.trans (hc.toShape.trans hp))⟩
   · intro ρ vis k A a tf ss hu
     obtain ⟨q, r, hq, hR, hl, hb⟩ := hregularBack hu trivial
@@ -195,7 +195,7 @@ theorem Env.freshReserved_weak
     obtain ⟨q_b, b, tp₀, tp, tc₀, tc, vc, hbr, hc⟩ := hs.cmlToCmb hq
     obtain ⟨q_b', after, hbr', hR', hl', hb'⟩ := hforward hbr
     obtain ⟨d, tp'₀, tp', tc'₀, tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
-    exact ⟨q_b', d, tp'₀, tp', tc'₀, tc', vc', hbr', BC.Compat.ofShape (hbr'.weak_value hbindings).2.2.1.toBC
+    exact ⟨q_b', d, tp'₀, tp', tc'₀, tc', vc', hbr', BC.Compat.ofShapeRec (hbr'.weak_value hbindings).2.2.1.toBC
       (hu.weak_value hbindings).1 (hp.trans (hc.toShape.trans ht))⟩
   · intro ρ k A b tp₀ tp tc₀ tc vc hu
     obtain ⟨q, r, hq, hR, hl, hb⟩ := hregularBack hu trivial
@@ -203,7 +203,7 @@ theorem Env.freshReserved_weak
     obtain ⟨q_l, vis, a, tf, ss, hlr, hc⟩ := hs.cmbToCml hq
     obtain ⟨q_l', after, hlr', hR', hl', hb'⟩ := hforward hlr
     obtain ⟨vis', d, tf', ss', rfl, ht⟩ := WeakHeads.cyclicLoan hl'.symm
-    exact ⟨q_l', vis', d, tf', ss', hlr', BC.Compat.ofShape (hu.weak_value hbindings).2.2.1.toBC
+    exact ⟨q_l', vis', d, tf', ss', hlr', BC.Compat.ofShapeRec (hu.weak_value hbindings).2.2.1.toBC
       (hlr'.weak_value hbindings).1 (hp.symm.trans (hc.toShape.trans ht.symm))⟩
 
   · intros; rename_i hl hb

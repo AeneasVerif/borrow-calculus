@@ -35,7 +35,7 @@ theorem Env.activateCyclic_weak
       (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b).toBC := by
     cases res_b with
     | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC]
-    | true => simp only [↓reduceIte, Value.toBC]
+    | true => simp only [↓reduceIte, Value.toBC]; rfl
   have hto := hcut.toBC_congr hborrow hcutImage
   have hnewBorrow :
       (if res_b then
@@ -48,7 +48,7 @@ theorem Env.activateCyclic_weak
     | true =>
         refine ⟨?_, ⟨hwBorrow.1.symm, hwBorrow.2.2.1, hwBorrow.2.2.2.1, hwBorrow.2.2.2.2.1,
           hwBorrow.2.1, hwBorrow.2.2.2.2.2⟩, ?_⟩
-        · simpa only [Value.toBC] using hwBorrow.toBC
+        · simpa only [Value.toBC, Option.bind_eq_bind, Option.bind_some, Option.pure_def] using hwBorrow.toBC
         · exact .refl (by simp [Value.toBC])
   have hwCut := hcut.weakWellFormed hs.declsWf hs.tyVarsWf hwLoan.1 hnewBorrow hborrow
     (.refl hcutImage.symm)

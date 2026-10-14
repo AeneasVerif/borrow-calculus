@@ -22,12 +22,12 @@ theorem funDecl_env_wellFormed {D : BC.DeclCtx} {f_d : BC.FunDecl}
   simp only [BC.FunDecl.env, List.mem_append, List.mem_map, List.mem_reverse,
     List.mem_singleton] at hp
   rcases hp with (⟨q, hq, rfl⟩ | hp) | rfl
-  · simpa only [BC.Value.WellFormed] using
+  · simpa only [BC.Value.WellFormed.bot_iff] using
       hall q.2 (List.mem_append_left _ (List.mem_map.mpr
         ⟨q, List.mem_append_right _ hq, rfl⟩))
   · exact hall p.2 (List.mem_append_left _ (List.mem_map.mpr
       ⟨p, List.mem_append_left _ hp, rfl⟩))
-  · simpa only [BC.Value.WellFormed] using
+  · simpa only [BC.Value.WellFormed.bot_iff] using
       hall f_d.output (List.mem_append_right _ (List.mem_singleton_self _))
 
 private theorem subst_bindings_relation {D : BC.DeclCtx} {σ : BC.Subst}
@@ -51,17 +51,19 @@ theorem envSubtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
     (hbound : ∀ x, BC.TyVarForget Δ_d x → x ∈ B)
     (hvars : ∀ x, BC.TyVarForget Δ_d x →
       BC.Forgettable D Δ Γ ∅ false (σ.applyTy x))
+    (hwf : ∀ x, BC.TyVarForget Δ_d x → (σ.applyTy x).WellFormed D Δ)
     (ha : ∀ p ∈ Ω.bindings, p.2.ArityOk D) (h : BC.EnvSubtype D Δ_d Ξ Ω Ω') :
     BC.EnvSubtype D Δ Γ (substEnv σ Ω) (substEnv σ Ω') := by
   unfold BC.EnvSubtype at h ⊢
   apply subst_bindings_relation ?_ h ha
   intro a b hs ha
   simpa only [Finset.image_empty] using
-    subtype_subst hD B hm hbound hvars ha ((hs.arityOk_iff hD).mp ha) hs
+    subtype_subst hD B hm hbound hvars hwf ha ((hs.arityOk_iff hD).mp ha) hs
 
 theorem env_endLifetimes_subst {D : BC.DeclCtx} {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
     {Ω Ω' : BC.Env} (hD : D.WellFormed)
-    (hdead : ∀ {α}, BC.LftDead Ξ α → BC.LftDead Γ (α.map σ.applyLft))
+    (hdead : ∀ {α : Option BC.LftVar}, BC.LftDead Ξ α →
+      BC.LftDead Γ (α.map (BC.LftVar.rename σ.lft)))
     (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))
     (hvars : ∀ a, (σ.applyTy a).AllValidLifetimes Γ)
     (ha : ∀ p ∈ Ω.bindings, p.2.ArityOk D) (h : BC.Env.EndLifetimes D Ξ Ω Ω') :

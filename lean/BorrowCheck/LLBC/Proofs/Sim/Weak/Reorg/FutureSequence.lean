@@ -74,7 +74,7 @@ theorem Subtype.write_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hv := hs.read hr
   have hwv : w.WeakWellFormed D Δ := hnew.bindingsWf (.anon, w) (by simp)
   exact herase.weak_restore_held hw hnew
-    (BC.Compat.ofShape hwv.toBC hv.toBC (hsub.toBC_shape hs.declsWf hv).symm)
+    (BC.Compat.ofShapeRec hwv.toBC hv.toBC (hsub.toBC_shape hs.declsWf hv).symm)
 
 theorem subtypedValSequence.write_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {Ω Ω' : Env} {π : Path} {v w : Value}
@@ -89,7 +89,7 @@ theorem subtypedValSequence.write_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   have hv := hs.read hr
   have hwv : w.WeakWellFormed D Δ := hnew.bindingsWf (.anon, w) (by simp)
   exact herase.weak_restore_held hw hnew
-    (BC.Compat.ofShape hwv.toBC hv.toBC (h.toBC_shape hs.declsWf hv).symm)
+    (BC.Compat.ofShapeRec hwv.toBC hv.toBC (h.toBC_shape hs.declsWf hv).symm)
 
 end BorrowCheck.LLBCA
 

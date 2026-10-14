@@ -65,9 +65,9 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
     (hD : D.WellFormed) (hw₀ : v₀.WellFormed D Δ)
     (h₀ : SharedSubtype D Δ Γ v₀ v₁) (h₁ : SharedSubtype D Δ Γ v₁ v₂) :
     SharedSubtype D Δ Γ v₀ v₂ := by
-  have result : SharedSubtype D Δ Γ v₀ v₂ ∧ v₂.WellFormed D Δ :=
+  have result : SharedSubtype D Δ Γ v₀ v₂ ∧ v₂.WellFormedRec D Δ :=
     ⟨SharedSubtype.transRule h₀ h₁,
-      (h₁.wellFormed_iff hD).mp ((h₀.wellFormed_iff hD).mp hw₀)⟩
+      (h₁.wellFormedRec_iff hD).mp ((h₀.wellFormedRec_iff hD).mp hw₀.toRec)⟩
   exact result.1
 
 private theorem SharedSubtype.botTrans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}

@@ -56,7 +56,7 @@ namespace BC
     intro T n ts vs iht ihv
     simp only [Value.substSymbols, ihv]
   case fnPtr =>
-    intro τs τ ihs ih
+    intro n C τs τ ihs ih
     simp only [Value.substSymbols, ihs, ih]
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁
@@ -98,7 +98,7 @@ theorem Value.substSymbols_comp (σ ρ : SymbolId → SymbolId) (v : Value) :
     intro T n ts vs iht ihv
     simp only [Value.substSymbols, ihv]
   case fnPtr =>
-    intro τs τ ihs ih
+    intro n C τs τ ihs ih
     simp only [Value.substSymbols, ihs, ih]
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁
@@ -155,7 +155,7 @@ theorem Value.substSymbols_congr (v : Value) {σ ρ : SymbolId → SymbolId}
     simp only [Value.symbols] at h
     simp only [Value.substSymbols, ihv h]
   case fnPtr =>
-    intro τs τ ihs ih h
+    intro n C τs τ ihs ih h
     simp only [Value.symbols, Finset.mem_union, or_imp, forall_and] at h
     simp only [Value.substSymbols, ihs h.1, ih h.2]
   case ifThenElse =>
@@ -203,7 +203,7 @@ theorem Value.symbols_substSymbols (σ : SymbolId → SymbolId) (v : Value) :
     intro T n ts vs iht ihv
     simp only [Value.substSymbols, Value.symbols, ihv]
   case fnPtr =>
-    intro τs τ ihs ih
+    intro n C τs τ ihs ih
     simp only [Value.substSymbols, Value.symbols, ihs, ih, Finset.image_union]
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁
@@ -494,7 +494,7 @@ theorem Value.substSymbols_expand (σ : SymbolId → SymbolId)
     intro T n ts vs iht ihv
     simp only [Value.expand, Value.substSymbols, ihv]
   case fnPtr =>
-    intro τs τ ihs ih
+    intro n C τs τ ihs ih
     simp only [Value.expand, Value.substSymbols, ihs, ih]
   case ifThenElse =>
     intro s' τ₀ τ₁ ih₀ ih₁

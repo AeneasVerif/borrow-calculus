@@ -18,36 +18,41 @@ public import BorrowCheck.BC.Subtyping
 namespace BorrowCheck.BC
 
 /-- Callability, parameterized by the predicate `live` that the lifetimes
-    occurring in the type must satisfy.
+    occurring in the type must satisfy, given the list `A` of the arities of the
+    function-pointer binders enclosing them (innermost first).
 
     `callable(𝒟, Δ, Γ, τ)` (`Value.Callable`) instantiates `live` with liveness
-    `Γ ⊢ α?` (`LftLiveNonempty`, false at `∅`). The LLBCα well-formedness of a
+    `Γ ⊢ α?` (`LftLiveOrBound`, false at `∅`, true at a bound lifetime if and
+    only if it refers to an enclosing binder). The LLBCα well-formedness of a
     function pointer (`LLBCA.Value.WellFormed`) treats `∅` as live, and
-    instantiates `live` with `LftLiveOpt`. -/
-def Value.CallableAt (D : DeclCtx) (Δ : TyVarCtx) (live : Option Lifetime → Prop) :
-    Value → Prop
-  | .lit _ => True
-  | .var a => TyVarCallable Δ a
-  | .tuple τs => ∀ τ ∈ τs, τ.CallableAt D Δ live
-  | .mutBorrow α τ_p τ_c =>
-      live α ∧ τ_p.CallableAt D Δ live ∧ τ_c.CallableAt D Δ live
-  | .shrBorrow α τ => live α ∧ τ.CallableAt D Δ live
-  | .box τ => τ.CallableAt D Δ live
+    instantiates `live` with `LftValidOrBound`. -/
+def Value.CallableAt (D : DeclCtx) (Δ : TyVarCtx) (live : Option LftVar → List Nat → Prop) :
+    Value → (A : List Nat := []) → Prop
+  | .lit _, _ => True
+  | .var a, _ => TyVarCallable Δ a
+  | .tuple τs, A => ∀ τ ∈ τs, τ.CallableAt D Δ live A
+  | .mutBorrow α τ_p τ_c, A =>
+      live α A ∧ τ_p.CallableAt D Δ live A ∧ τ_c.CallableAt D Δ live A
+  | .shrBorrow α τ, A => live α A ∧ τ.CallableAt D Δ live A
+  | .box τ, A => τ.CallableAt D Δ live A
   -- An ADT is callable only if its declaration has the `has Callable` marker;
   -- then all its type arguments must be callable.
-  | .adt T αs τs =>
+  | .adt T αs τs, A =>
       ∃ T_d, D.HasTypeDecl T T_d ∧ T_d.hasCallable = true ∧
-        (∀ α ∈ αs, live α) ∧
-        (∀ τ ∈ τs, τ.CallableAt D Δ live)
+        (∀ α ∈ αs, live α A) ∧
+        (∀ τ ∈ τs, τ.CallableAt D Δ live A)
   -- The type arguments of a constructor application only describe the layout.
-  | .cons _ _ _ υs => ∀ υ ∈ υs, υ.CallableAt D Δ live
-  | .fnPtr τs τ =>
-      (∀ τ' ∈ τs, τ'.CallableAt D Δ live) ∧ τ.CallableAt D Δ live
+  | .cons _ _ _ υs, A => ∀ υ ∈ υs, υ.CallableAt D Δ live A
+  -- The binder is not opened: the bodies are checked under the binder, whose
+  -- arity is pushed on `A` (`doc/BC/09-callable.typ`). The constraints `C` are
+  -- ignored.
+  | .fnPtr n _ τs τ, A =>
+      (∀ τ' ∈ τs, τ'.CallableAt D Δ live (n :: A)) ∧ τ.CallableAt D Δ live (n :: A)
   -- loans, reserved borrows and loans, bottom, symbolic values and conditional
   -- types are not callable
-  | .mutLoan .. | .shrLoan .. | .resBorrow .. | .resLoan .. | .bot _
-  | .symbolic .. | .ifThenElse .. => False
-  termination_by τ => sizeOf τ
+  | .mutLoan .., _ | .shrLoan .., _ | .resBorrow .., _ | .resLoan .., _ | .bot _, _
+  | .symbolic .., _ | .ifThenElse .., _ => False
+  termination_by τ _ => sizeOf τ
   decreasing_by
     all_goals
       simp only [Value.tuple.sizeOf_spec, Value.mutBorrow.sizeOf_spec,
@@ -60,11 +65,12 @@ def Value.CallableAt (D : DeclCtx) (Δ : TyVarCtx) (live : Option Lifetime → P
 
 /-- `callable(𝒟, Δ, Γ, τ)`: `τ` is a type that a function can manipulate in its
     signature — it contains no `⊥`, loan, reserved borrow, symbolic value or
-    conditional type, and all its lifetimes are live in `Γ`.
+    conditional type, and all its lifetimes are live in `Γ` (a bound lifetime
+    being live if and only if it refers to an enclosing binder).
     See `doc/BC/09-callable.typ`. -/
 @[typst "pcallable" [true, true, true, true] false]
 def Value.Callable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ : Value) : Prop :=
-  τ.CallableAt D Δ (LftLiveNonempty Γ)
+  τ.CallableAt D Δ (LftLiveOrBound Γ · ·)
 
 end BorrowCheck.BC
 

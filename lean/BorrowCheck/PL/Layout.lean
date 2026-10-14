@@ -20,7 +20,7 @@ def Value.layout (D : BC.DeclCtx) : Value → Option BC.Value
   | .bot τ | .ptr _ τ => some τ
   | .fnPtr f τs => do
       let f_d ← D.funs f
-      return (f_d.sig (List.replicate f_d.lifetimes.length none) τs).type
+      return (f_d.sig 0 (List.replicate f_d.lifetimes.length none) τs).type
 
 @[typst "llbcHasLayout" [true, true, true] false]
 def Value.HasLayout (D : BC.DeclCtx) (v : Value) (τ : BC.Value) : Prop :=

@@ -8,11 +8,11 @@ namespace BorrowCheck.LLBCA.Call
 
 theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     {Γ Ξ : BC.LftCtx} {σ : BC.Subst} {Ω : BC.Env} {p : BC.Place} {π : BC.Path}
-    {T : String} {T_d : BC.TypeDecl} {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {T : String} {T_d : BC.TypeDecl} {αs : List (Option BC.LftVar)} {τs : List BC.Value}
     {branches : BC.PartialMap Nat BC.Block} {Ωs : Nat → BC.Env} {Out : Set BC.Outcome}
     (hD : D.WellFormed)
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ (liftContext Γ Ξ σ.applyLft))
-    (hw : ∀ q ∈ Ω.bindings, q.2.WellFormed D f_d.tyVarCtx)
+    (hw : ∀ q ∈ Ω.bindings, q.2.WellFormedV D f_d.tyVarCtx)
     (ha : BC.EnvAccess Ξ Ω p .immut (.adt T αs τs) π)
     (hd : D.HasTypeDecl T T_d)
     (hbounds : ∀ k ∈ branches, k < T_d.constructors.length)
@@ -20,7 +20,7 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     (hwrites : ∀ (k : Nat) (b : BC.Block), branches[k]? = some b →
       BC.EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k))
     (hbranches : ∀ (k : Nat) (b : BC.Block), branches[k]? = some b →
-      (∀ q ∈ (Ωs k).bindings, q.2.WellFormed D f_d.tyVarCtx) →
+      (∀ q ∈ (Ωs k).bindings, q.2.WellFormedV D f_d.tyVarCtx) →
       ∃ Out_k, BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ωs k))
         (BC.Block.subst σ b) Out_k ∧
         ∀ o ∈ Out_k, SourceOutcome D f_d Γ σ Out o) :
@@ -30,18 +30,17 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
   classical
   have hL : σ.lft = σ.applyLft := by rfl
   have hwadt := envAccess_wellFormed hw ha
-  have hparams : T_d.lifetimes.length = αs.length ∧ T_d.typeVars.length = τs.length := by
-    obtain ⟨⟨U_d, hu, hl, ht⟩, hargs⟩ := BC.Value.WellFormed.adt_iff.mp hwadt
-    have he := hu.unique hd
-    subst U_d
-    exact ⟨hl, ht⟩
-  have hlen := hparams.2
+  obtain ⟨⟨U_d, hu, hl, hlen⟩, -⟩ := BC.Value.WellFormedV.adt_iff.mp hwadt
+  have he := hu.unique hd
+  subst U_d
   have hstates : ∀ (k : Nat) (b : BC.Block), branches[k]? = some b →
-      ∀ q ∈ (Ωs k).bindings, q.2.WellFormed D f_d.tyVarCtx := by
+      ∀ q ∈ (Ωs k).bindings, q.2.WellFormedV D f_d.tyVarCtx := by
     intro k b hb
-    apply envWrite_wellFormed hD (hwrites k b hb) (envAccess_read ha) hw
-    exact .consAdt rfl rfl hd hparams.1.symm rfl (fun j hj => .refl rfl)
-      (hbounds k (BC.PartialMap.mem_of_getElem? hb)) rfl rfl (fun _ _ => .refl rfl)
+    have hk := hbounds k (BC.PartialMap.mem_of_getElem? hb)
+    exact envWrite_wellFormed hD (hwrites k b hb) (envAccess_read ha) hw
+      (.consAdt rfl rfl hd hl.symm rfl (fun j hj => .refl rfl) hk rfl rfl
+        (fun _ _ => .refl rfl))
+      (adt_unfold_lcv hD hd hwadt)
   have hchoices : ∀ k : Nat, ∃ C : Set BC.Outcome,
       (∀ b : BC.Block, branches[k]? = some b →
         BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ωs k))

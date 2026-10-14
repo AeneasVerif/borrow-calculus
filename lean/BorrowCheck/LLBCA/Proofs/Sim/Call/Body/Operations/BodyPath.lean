@@ -163,7 +163,8 @@ theorem access_subst {σ : BC.Subst} {Ξ Γ : BC.LftCtx}
   | enterMutableLoan hv hd hp hPi hs ih =>
       subst hv; subst hp; subst hPi
       simp only [BC.Value.subst, hL]
-      exact .enterMutableLoan rfl (hm.dead hd) rfl rfl ih
+      exact .enterMutableLoan rfl (by simpa only [BC.LftVar.mapFree_map] using hm.dead hd)
+        rfl rfl ih
   | enterSharedLoan hv hk hp hPi hs ih =>
       subst hv; subst hp; subst hPi
       simp only [BC.Value.subst]
@@ -174,12 +175,15 @@ theorem access_subst {σ : BC.Subst} {Ξ Γ : BC.LftCtx}
       refine .enterReservedLoan rfl ?_ ?_ rfl rfl ih
       · cases α with
         | none => exact hl.elim
-        | some α => exact hlive α hl
+        | some α =>
+            cases α with
+            | free a => exact hlive a hl
+            | bound b => exact hl.elim
       · rcases hk with rfl | rfl | rfl | ⟨γ, rfl, hγ⟩
         · exact .inl rfl
         · exact .inr (.inl rfl)
         · exact .inr (.inr (.inl rfl))
-        · exact .inr (.inr (.inr ⟨σ.applyLft γ, rfl, by simpa using hm.le hγ⟩))
+        · exact .inr (.inr (.inr ⟨σ.applyLft γ, rfl, by simpa [BC.LftVar.rename] using hm.le hγ⟩))
   | fieldTuple hv hg hp hPi hs ih =>
       subst hv; subst hp; subst hPi
       simp only [BC.Value.subst]

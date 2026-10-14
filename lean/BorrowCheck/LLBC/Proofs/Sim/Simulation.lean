@@ -149,12 +149,12 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeStatementCases.callPtrOutOfFuel_case hs hn ho
   case callPtrBodyReturn =>
     intros
-    rename_i hs hn hr hop hγ hd hm hi hα hτ hσl hσt hops hinputs hwfσ hcons hfresh hΓ hsub
+    rename_i hs hn hr hop hγ hd hm hi hτ hσl hσt hops hinputs hwfσ hcons hfresh hΓ hsub
       hframe hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hpDest hcDest hfDest
       hOverwriteDest hwDest hfinal hr' ho ih
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
-    obtain ⟨op_l, ops_l, rfl, hopCode, hopsCode⟩ := Program.statement_erasure_inv hcode
+    obtain ⟨op_l, βs_l, ops_l, rfl, hβ, hopCode, hopsCode⟩ := Program.statement_erasure_inv hcode
     obtain ⟨Ω'₀_l, hr_l, hEnv₀, hstate₀⟩ := hr.execution_transfer hstate hEnv
     obtain ⟨w_fn, Ω₀_l, hop_l, hfn, hEnv₁, -⟩ :=
       OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hstate₀ hEnv₀
@@ -206,11 +206,11 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
       hover_l hcompat hw_l rfl hr'_l rfl
   case callPtrBodyStop =>
     intros
-    rename_i hs hn hr hop hγ hd hm hi hα hτ hσl hσt hops hinputs hwfσ hcons hfresh hΓ hsub
+    rename_i hs hn hr hop hγ hd hm hi hτ hσl hσt hops hinputs hwfσ hcons hfresh hΓ hsub
       hframe hbody hstop ih
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
-    obtain ⟨op_l, ops_l, rfl, hopCode, hopsCode⟩ := Program.statement_erasure_inv hcode
+    obtain ⟨op_l, βs_l, ops_l, rfl, hβ, hopCode, hopsCode⟩ := Program.statement_erasure_inv hcode
     obtain ⟨Ω'₀_l, hr_l, hEnv₀, hstate₀⟩ := hr.execution_transfer hstate hEnv
     obtain ⟨w_fn, Ω₀_l, hop_l, hfn, hEnv₁, -⟩ :=
       OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hstate₀ hEnv₀

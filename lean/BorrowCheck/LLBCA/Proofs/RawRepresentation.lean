@@ -21,12 +21,12 @@ theorem EqModCompOpt.optionRel {D : BC.DeclCtx} {v w : Option Value}
   | none hv hw => subst v; subst w; exact .none
   | some hv h hw => subst v; subst w; exact .some h
 
-private theorem repr_loan_compat {D : BC.DeclCtx} {α β : Option Lifetime}
+private theorem repr_loan_compat {D : BC.DeclCtx} {α β : Option BC.LftVar}
     {τ τ' : BC.Value} (h : BC.Compat D τ τ') :
     BC.Compat D (.mutLoan α τ) (.mutLoan β τ') :=
   (BC.Compat.mutLoan rfl h).trans (BC.Compat.mutLoan rfl (.refl rfl)).symm
 
-private theorem repr_shrLoan_compat {D : BC.DeclCtx} {α β : Option Lifetime}
+private theorem repr_shrLoan_compat {D : BC.DeclCtx} {α β : Option BC.LftVar}
     {τ τ' : BC.Value} (h : BC.Compat D τ τ') :
     BC.Compat D (.shrLoan α τ) (.shrLoan β τ') :=
   (BC.Compat.shrLoan rfl h).trans (BC.Compat.shrLoan rfl (.refl rfl)).symm
@@ -35,18 +35,23 @@ private theorem repr_bot_compat {D : BC.DeclCtx} {τ τ' : BC.Value}
     (h : BC.Compat D τ τ') : BC.Compat D (.bot τ) (.bot τ') :=
   (BC.Compat.bot rfl h).trans (BC.Compat.bot rfl (.refl rfl)).symm
 
+private theorem compat_wf {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ τ' : BC.Value}
+    (hD : D.WellFormed) (hc : BC.Compat D τ τ')
+    (hw : τ.WellFormedRec D Δ) : τ'.WellFormedRec D Δ :=
+  (hc.wellFormedRec_iff hD).mp hw
+
 private theorem repr_futures {D : BC.DeclCtx} {Δ : TyVarCtx}
     {τ τ' : BC.Value} {ts ts' : List BC.Value} (hD : D.WellFormed)
     (hc : BC.Compat D τ τ') (ht : ∀ t ∈ ts', BC.Compat D τ' t)
-    (hw : τ.WellFormed D Δ.toBC ∧
-      ∀ t ∈ ts, t.WellFormed D Δ.toBC ∧ BC.Compat D τ t) :
-    (τ'.WellFormed D Δ.toBC ∧
-      ∀ t ∈ ts', t.WellFormed D Δ.toBC ∧ BC.Compat D τ' t) ∧
+    (hw : τ.WellFormedRec D Δ.toBC ∧
+      ∀ t ∈ ts, t.WellFormedRec D Δ.toBC ∧ BC.Compat D τ t) :
+    (τ'.WellFormedRec D Δ.toBC ∧
+      ∀ t ∈ ts', t.WellFormedRec D Δ.toBC ∧ BC.Compat D τ' t) ∧
       BC.Compat D (latestFuture τ ts) (latestFuture τ' ts') := by
-  have hw' := (BC.Compat.wellFormed_iff hD hc).mp hw.1
-  have hts : ∀ t ∈ ts', t.WellFormed D Δ.toBC ∧ BC.Compat D τ' t := by
+  have hw' := compat_wf hD hc hw.1
+  have hts : ∀ t ∈ ts', t.WellFormedRec D Δ.toBC ∧ BC.Compat D τ' t := by
     intro t hm
-    exact ⟨(BC.Compat.wellFormed_iff hD (ht t hm)).mp hw', ht t hm⟩
+    exact ⟨compat_wf hD (ht t hm) hw', ht t hm⟩
   exact ⟨⟨hw', hts⟩, (weak_latestFuture hw.1 hw.2).2.symm.trans
     (hc.trans (weak_latestFuture hw' hts).2)⟩
 
@@ -122,9 +127,9 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v; subst w
       obtain ⟨hinner, hchild⟩ := hr.weak_compat hD hw.1
       have hnew : (Value.ifThenElse s b inner' τ_i_0 τ').WeakWellFormed D Δ :=
-        ⟨hinner, (BC.Compat.wellFormed_iff hD hc).mp hw.2.1,
+        ⟨hinner, compat_wf hD hc hw.2.1,
           hchild.symm.trans (hw.2.2.1.trans hc), hw.2.2.2.1.trans hc, hw.2.2.2.2⟩
-      refine ⟨hnew, BC.Compat.ofShape hw.toBC hnew.toBC ?_⟩
+      refine ⟨hnew, BC.Compat.ofShapeRec hw.toBC hnew.toBC ?_⟩
       cases b with
       | false => simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using hc.toShape
       | true => simpa only [Value.toBC, ↓reduceIte, BC.Value.shape] using hchild.toShape
@@ -153,13 +158,13 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       rename_i vis ℓ α₀ α tf tf' ts ts'
       cases vis with
       | false => simpa only [Value.toBC] using hcomp
-      | true => simpa only [Value.toBC] using repr_loan_compat (α := some α) (β := some α) hcomp
+      | true => simpa only [Value.toBC] using repr_loan_compat hcomp
   | mutBorrow hv hc hr hw' =>
       subst v; subst w
       simp only [Value.toBC]
       obtain ⟨hnew, hcomp⟩ := hr.weak_compat hD hw.2.1
       exact ⟨⟨hcomp.symm.trans (hw.1.trans hc), hnew,
-        (BC.Compat.wellFormed_iff hD hc).mp hw.2.2.1, hc.symm.trans hw.2.2.2.1, hw.2.2.2.2⟩,
+        compat_wf hD hc hw.2.2.1, hc.symm.trans hw.2.2.2.1, hw.2.2.2.2⟩,
         .mutBorrow rfl rfl hc hcomp⟩
   | @deadMutBorrow v w α tp₀ tp tp' tc₀ tc tc' hv hp hc hw' =>
       subst v; subst w
@@ -167,8 +172,8 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
         .mutBorrow rfl rfl hp hc
       simp only [Value.toBC]
       exact ⟨⟨hp.symm.trans (hw.1.trans hc),
-        (BC.Compat.wellFormed_iff hD hp).mp hw.2.1,
-        (BC.Compat.wellFormed_iff hD hc).mp hw.2.2.1,
+        compat_wf hD hp hw.2.1,
+        compat_wf hD hc hw.2.2.1,
         hp.symm.trans hw.2.2.2.1, hw.2.2.2.2.1, hw.2.2.2.2.2.1.trans hc,
         hw.2.2.2.2.2.2⟩, hcomp⟩
   | cyclicMutLoan hv hc ht hw' =>
@@ -178,14 +183,14 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       rename_i vis ℓ _ α tf tf' ts ts'
       cases vis with
       | false => simpa only [Value.toBC] using hcomp
-      | true => simpa only [Value.toBC] using repr_loan_compat (α := α) (β := α) hcomp
+      | true => simpa only [Value.toBC] using repr_loan_compat hcomp
   | cyclicMutBorrow hv hp hc hr hw' =>
       subst v; subst w
       simp only [Value.toBC]
       obtain ⟨hnew, hchild⟩ := hr.weak_compat hD hw.2.2.1
       exact ⟨⟨hp.symm.trans (hw.1.trans hc), hchild.symm.trans (hw.2.1.trans hc),
-        hnew, (BC.Compat.wellFormed_iff hD hp).mp hw.2.2.2.1,
-        (BC.Compat.wellFormed_iff hD hc).mp hw.2.2.2.2.1,
+        hnew, compat_wf hD hp hw.2.2.2.1,
+        compat_wf hD hc hw.2.2.2.2.1,
         hp.symm.trans hw.2.2.2.2.2.1, hw.2.2.2.2.2.2.1, hw.2.2.2.2.2.2.2.1.trans hc,
         hw.2.2.2.2.2.2.2.2⟩, .mutBorrow rfl rfl hp hc⟩
   | virtualMutLoan hv hr hc ht hw' =>
@@ -204,8 +209,8 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨hfuture, hcomp⟩ := repr_futures hD hf hs ⟨hwf, hts⟩
       have hnew : (Value.resLoan res ℓ α₀ α τ'_p v'_c vis β₀ β τ'_f τs').WeakWellFormed D Δ :=
         ⟨hcurrent, hchild.symm.trans (hcp.trans hp), hp.symm.trans (hpf.trans hf),
-          (BC.Compat.wellFormed_iff hD hp).mp hwp, hfuture⟩
-      refine ⟨hnew, BC.Compat.ofShape hbc hnew.toBC ?_⟩
+          compat_wf hD hp hwp, hfuture⟩
+      refine ⟨hnew, BC.Compat.ofShapeRec hbc hnew.toBC ?_⟩
       cases res with
       | false =>
           cases vis with
@@ -220,8 +225,8 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨hcurrent, hcomp⟩ := repr_futures hD hp hs ⟨hwp, hts⟩
       have hnew : (Value.resBorrow res_b ℓ α₀ α τ'_p τs' β₀ β τ_f_0 τ'_f).WeakWellFormed D Δ :=
         ⟨hp.symm.trans (hpf.trans hf), hcurrent.1,
-          (BC.Compat.wellFormed_iff hD hf).mp hwf, hf.symm.trans hfpin, hwfpin, hcurrent.2⟩
-      refine ⟨hnew, BC.Compat.ofShape hbc hnew.toBC ?_⟩
+          compat_wf hD hf hwf, hf.symm.trans hfpin, hwfpin, hcurrent.2⟩
+      refine ⟨hnew, BC.Compat.ofShapeRec hbc hnew.toBC ?_⟩
       cases res_b with
       | false =>
           simp only [Value.toBC, BC.Value.shape]
@@ -233,35 +238,31 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v; subst w
       rename_i v_l v'_l α β τ_p τ'_p τ_c τ'_c τ_f τ'_f
       have hbc := hw.toBC
-      have hsrcBC := hw.1
-      simp only [BC.Value.WellFormed] at hsrcBC
+      have hsrcBC := BC.Value.WellFormedRec.resLoan_iff.mp hw.1
       obtain ⟨hcurrent, hchild⟩ := hr.weak_compat hD hw.2.1
-      have hnewBC : (BC.Value.resLoan α τ'_p τ'_c β τ'_f).WellFormed D Δ.toBC := by
-        simp only [BC.Value.WellFormed]
-        exact ⟨hp.symm.trans (hsrcBC.1.trans hc), hp.symm.trans (hsrcBC.2.1.trans hf),
-          (BC.Compat.wellFormed_iff hD hp).mp hsrcBC.2.2.1,
-          (BC.Compat.wellFormed_iff hD hc).mp hsrcBC.2.2.2.1,
-          (BC.Compat.wellFormed_iff hD hf).mp hsrcBC.2.2.2.2⟩
+      have hnewBC : (BC.Value.resLoan α τ'_p τ'_c β τ'_f).WellFormedRec D Δ.toBC :=
+        BC.Value.WellFormedRec.resLoan_iff.mpr
+          ⟨hp.symm.trans (hsrcBC.1.trans hc), hp.symm.trans (hsrcBC.2.1.trans hf),
+            compat_wf hD hp hsrcBC.2.2.1, compat_wf hD hc hsrcBC.2.2.2.1,
+            compat_wf hD hf hsrcBC.2.2.2.2⟩
       have hnew : (Value.activatedResLoan α τ'_p τ'_c β τ'_f v'_l).WeakWellFormed D Δ :=
         ⟨hnewBC, hcurrent, hchild.symm.trans (hw.2.2.trans (repr_loan_compat hf))⟩
-      refine ⟨hnew, BC.Compat.ofShape hbc hnew.toBC ?_⟩
+      refine ⟨hnew, BC.Compat.ofShapeRec hbc hnew.toBC ?_⟩
       simpa only [Value.toBC, BC.Value.shape] using hc.toShape
   | activatedResBorrow hv hw' hp hf hr =>
       subst v; subst w
       rename_i v_b v'_b α β τ_p τ'_p τ_f τ'_f
       have hbc := hw.toBC
-      have hsrcBC := hw.1
-      simp only [BC.Value.WellFormed] at hsrcBC
+      have hsrcBC := BC.Value.WellFormedRec.resBorrow_iff.mp hw.1
       obtain ⟨hcurrent, hchild⟩ := hr.weak_compat hD hw.2.1
-      have hnewBC : (BC.Value.resBorrow α τ'_p β τ'_f).WellFormed D Δ.toBC := by
-        simp only [BC.Value.WellFormed]
-        exact ⟨hp.symm.trans (hsrcBC.1.trans hf),
-          (BC.Compat.wellFormed_iff hD hp).mp hsrcBC.2.1,
-          (BC.Compat.wellFormed_iff hD hf).mp hsrcBC.2.2⟩
+      have hnewBC : (BC.Value.resBorrow α τ'_p β τ'_f).WellFormedRec D Δ.toBC :=
+        BC.Value.WellFormedRec.resBorrow_iff.mpr
+          ⟨hp.symm.trans (hsrcBC.1.trans hf), compat_wf hD hp hsrcBC.2.1,
+            compat_wf hD hf hsrcBC.2.2⟩
       have hnew : (Value.activatedResBorrow α τ'_p β τ'_f v'_b).WeakWellFormed D Δ :=
         ⟨hnewBC, hcurrent,
           hchild.symm.trans (hw.2.2.trans (.mutBorrow rfl rfl hf hp))⟩
-      refine ⟨hnew, BC.Compat.ofShape hbc hnew.toBC ?_⟩
+      refine ⟨hnew, BC.Compat.ofShapeRec hbc hnew.toBC ?_⟩
       simp only [Value.toBC, BC.Value.shape]
       exact congrArg₂ BC.Shape.mutBorrow hf.toShape hp.toShape
   | cyclicResLoan hv hw' hf hs hr =>
@@ -274,13 +275,13 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       | false => simpa only [Value.toBC] using hcomp
       | true =>
           simpa only [Value.toBC] using
-            repr_loan_compat (α := some β) (β := some β) hcomp
+            repr_loan_compat hcomp
   | cyclicResBorrow hv hw' hp hf hs =>
       subst v; subst w
       obtain ⟨hfp, hwf, hfpin, hwfpin, hwp, hts⟩ := hw
       obtain ⟨hcurrent, hcomp⟩ := repr_futures hD hp hs ⟨hwp, hts⟩
       refine ⟨⟨hf.symm.trans (hfp.trans hp),
-        (BC.Compat.wellFormed_iff hD hf).mp hwf, hf.symm.trans hfpin, hwfpin, hcurrent⟩, ?_⟩
+        compat_wf hD hf hwf, hf.symm.trans hfpin, hwfpin, hcurrent⟩, ?_⟩
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl hf hcomp
   | fakeMutLoan hv hr hw' =>
@@ -306,17 +307,16 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [Value.toBC]
               exact BC.Compat.shrLoan rfl hcomp
           | true =>
-              simpa only [Value.toBC] using repr_shrLoan_compat (α := α) (β := α) hcomp
+              simpa only [Value.toBC] using repr_shrLoan_compat hcomp
   | shrBorrow hv h₀ hc hw' =>
       subst v; subst w
       simp only [Value.toBC]
       exact ⟨⟨h₀.symm.trans (hw.1.trans hc),
-        (BC.Compat.wellFormed_iff hD h₀).mp hw.2.1,
-        (BC.Compat.wellFormed_iff hD hc).mp hw.2.2⟩, .shrBorrow rfl rfl hc⟩
+        compat_wf hD h₀ hw.2.1, compat_wf hD hc hw.2.2⟩, .shrBorrow rfl rfl hc⟩
   | @deadShrBorrow v w α τ₀ τ τ' hv hc hw' =>
       subst v; subst w
       simp only [Value.toBC]
-      exact ⟨⟨(BC.Compat.wellFormed_iff hD hc).mp hw.1, hw.2.1.trans hc, hw.2.2⟩,
+      exact ⟨⟨compat_wf hD hc hw.1, hw.2.1.trans hc, hw.2.2⟩,
         .shrBorrow rfl rfl hc⟩
   | @adt v w T n cons cons' αs? αs'? ts ts' vs ws
       hv hshape hshape' harities hboth hlen hargs hr hw' =>
@@ -339,18 +339,21 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hheader : BC.Compat D
           (.adt T (αs?.getD (List.replicate Td.lifetimes.length none)) ts)
           (.adt T (αs'?.getD (List.replicate Td.lifetimes.length none)) ts') :=
-        .adt rfl rfl ((hchoose αs? hα).trans (hchoose αs'? hα').symm) hlen hargs
-      have hheaderSrc : BC.Value.WellFormed D Δ.toBC
+        .adt rfl rfl ((length_coe _).trans ((hchoose αs? hα).trans
+          ((hchoose αs'? hα').symm.trans (length_coe _).symm))) hlen hargs
+      have hheaderSrc : BC.Value.WellFormedRec D Δ.toBC
           (.adt T (αs?.getD (List.replicate Td.lifetimes.length none)) ts) :=
-        BC.Value.WellFormed.adt_iff.mpr
-          ⟨⟨Td, hd, (hchoose αs? hα).symm, ht.symm⟩, hargsWf⟩
-      have hheaderWf := (BC.Compat.wellFormed_iff hD hheader).mp hheaderSrc
+        BC.Value.WellFormedRec.adt_iff.mpr
+          ⟨⟨Td, hd, ((length_coe _).trans (hchoose αs? hα)).symm, ht.symm⟩, hargsWf⟩
+      have hheaderWf : BC.Value.WellFormedRec D Δ.toBC
+          (.adt T (αs'?.getD (List.replicate Td.lifetimes.length none)) ts') :=
+        (hheader.wellFormedRec_iff hD).mp hheaderSrc
       have hshapes : ts.map BC.Value.shape = ts'.map BC.Value.shape := by
         have hs := hheader.toShape
         simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using hs
       have hw' : (Value.adt T n cons' αs'? ts' ws).WeakWellFormed D Δ := by
         refine ⟨⟨Td, hd, hshape', hα', hlen.symm.trans ht, hn, ?_⟩, hnew,
-          (BC.Value.WellFormed.adt_iff.mp hheaderWf).2⟩
+          (BC.Value.WellFormedRec.adt_iff.mp hheaderWf).2⟩
         dsimp only
         intro fields he
         subst fields
@@ -365,17 +368,17 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
         have hiv : i < vs.length := by omega
         have hif' : i < (Td.fieldTypes n
             (αs?.getD (List.replicate Td.lifetimes.length none)) ts).length := by omega
-        have hfield := BC.TypeDecl.fieldTypes_compat hD hd hheaderSrc hheaderWf hshapes i hif' hif
+        have hfield := BC.TypeDecl.fieldTypes_compatRec hD hd hheaderSrc hheaderWf hshapes i hif' hif
         have hchild := hcomp.get (by simpa using hiv) (by simpa using hi)
         simp only [List.get_eq_getElem, List.getElem_map] at hchild
         exact hchild.symm.trans ((hf i hiv hif').trans hfield)
       have hw : (Value.adt T n cons αs? ts vs).WeakWellFormed D Δ :=
         ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hargsWf⟩
       exact ⟨hw', (repr_adt_fold hd hw).trans (hheader.trans (repr_adt_fold hd hw').symm)⟩
-  | @fnPtr v w f αs τs τ_fn τ'_fn hv hfn hw' =>
+  | @fnPtr v w f τs τ_fn τ'_fn τ_fn_0 hv hfn hw' =>
       subst v; subst w
-      obtain ⟨hτs, hτ, f_d, hf, hc, hlα, hlτ⟩ := hw
-      exact ⟨⟨hτs, (BC.Compat.wellFormed_iff hD hfn).mp hτ, f_d, hf, hc.trans hfn, hlα, hlτ⟩,
+      obtain ⟨hτs, hτ, f_d, hf, ⟨n, κs, hc⟩, hlτ, hc₀, hw₀⟩ := hw
+      exact ⟨⟨hτs, compat_wf hD hfn hτ, f_d, hf, ⟨n, κs, hc.trans hfn⟩, hlτ, hc₀.trans hfn, hw₀⟩,
         by simpa only [Value.toBC] using hfn⟩
   | bot hv hc hr hw' =>
       subst v; subst w
@@ -383,13 +386,13 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       | none hv hw' =>
           subst_vars
           simp only [Value.toBC]
-          exact ⟨(BC.Compat.wellFormed_iff hD hc).mp hw, repr_bot_compat hc⟩
+          exact ⟨compat_wf hD hc hw, repr_bot_compat hc⟩
       | some hv hr hw' =>
           subst_vars
           simp only [Value.toBC]
           obtain ⟨hnew, hchild⟩ := hr.weak_compat hD hw.2.1
           exact ⟨⟨hchild.symm.trans (hw.1.trans hc), hnew,
-            (BC.Compat.wellFormed_iff hD hc).mp hw.2.2⟩, repr_bot_compat hc⟩
+            compat_wf hD hc hw.2.2⟩, repr_bot_compat hc⟩
 termination_by sizeOf v
 
 theorem EqModCompList.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}

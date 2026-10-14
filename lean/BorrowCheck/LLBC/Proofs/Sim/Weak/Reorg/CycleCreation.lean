@@ -26,7 +26,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
     cases vis with
     | false => simp [Value.toBC]
     | true => simp [Value.toBC, BC.Value.shape]
-  have hlCompat := BC.Compat.ofShape hlwf.toBC hnLoan.toBC hlShape
+  have hlCompat := BC.Compat.ofShapeRec hlwf.toBC hnLoan.toBC hlShape
   have hv' := hinner.weakWellFormed hs.declsWf hs.tyVarsWf hbwf.2.1 hnLoan hr hlCompat
   have hvcCompat := OperandPreservation.write_toBC_compat hinner hr
     (OperandPreservation.LayoutTree.of_weak hs.declsWf hs.tyVarsWf hbwf.2.1) hlCompat
@@ -35,11 +35,11 @@ theorem Env.WeakWellFormed.create_cyclic_pair
     have hcore := hbwf.2.1.sharedCore_compat
     ⟨hbwf.1.symm.trans hvcCompat, .refl rfl, hv', hbwf.2.2.1, hv'.toBC, hbwf.2.2.2.1,
       hbwf.2.2.2.2, hcore.trans hvcCompat,
-      (BC.Compat.wellFormed_iff hs.declsWf hcore).mpr hbwf.2.1.toBC⟩
+      (BC.Compat.wellFormedRec_iff hs.declsWf hcore).mpr hbwf.2.1.toBC⟩
   have hbShape : (Value.mutBorrow ℓ α₀ α tp₀ tp vc).toBC.shape =
       (Value.cyclicMutBorrow ℓ Α_c none tp₀ tp (vc.sharedCore D) vc'.toBC vc').toBC.shape := by
     simp only [Value.toBC, BC.Value.shape, hvcCompat.toShape]
-  have hbCompat := BC.Compat.ofShape hbwf.toBC hnBorrow.toBC hbShape
+  have hbCompat := BC.Compat.ofShapeRec hbwf.toBC hnBorrow.toBC hbShape
   have hbindings := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hnBorrow hb hbCompat
   have hpair : BC.Compat D tf tp := by
     obtain ⟨π, vis₀, γ₀, γ, tf₀, ts₀, hr₀, hc⟩ := hs.mbToMl hb

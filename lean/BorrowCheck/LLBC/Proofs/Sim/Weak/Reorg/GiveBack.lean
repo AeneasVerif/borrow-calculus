@@ -77,7 +77,7 @@ theorem Env.WeakWellFormed.giveBack_extracted
     hcleared.subtype_root (i := 0) rfl (hwrap _) (Finset.Subset.refl _)
   have hretWF : returned.WeakWellFormed D Δ := hreturned.bindingsWf (.anon, returned) (by simp)
   exact hloanErase.weak_restore_held hwrite_l hreturned
-    (BC.Compat.ofShape hretWF.toBC (hs.read hl).toBC hreturnShape)
+    (BC.Compat.ofShapeRec hretWF.toBC (hs.read hl).toBC hreturnShape)
 
 theorem Read.pointer_leaf_mutBorrow_bot {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {tp₀ tp tc : BC.Value} {P : PathElems} {r : Value}
@@ -132,14 +132,14 @@ theorem Env.WeakWellFormed.mutBorrow_giveBack
   have hcore := hv.2.1.sharedCore_compat
   have hdead : (Value.deadMutBorrow none tp₀ tp (vc.sharedCore D) vc.toBC).WeakWellFormed D Δ :=
     ⟨hv.1.symm, hv.2.2.1, hv.2.1.toBC, hv.2.2.2.1, hv.2.2.2.2, hcore,
-      (BC.Compat.wellFormed_iff hs.declsWf hcore).mpr hv.2.1.toBC⟩
+      (BC.Compat.wellFormedRec_iff hs.declsWf hcore).mpr hv.2.1.toBC⟩
   refine hs.giveBack_extracted hb hl hd
     (Read.derefMutBorrow rfl rfl (.base rfl rfl))
     (Write.derefMutBorrow rfl rfl rfl (.base rfl rfl)) rfl rfl
     (fun hr hp => hr.pointer_leaf_mutBorrow_bot hp)
     (fun hr hp => (OperandSafety.read_leaf_self (by simp [Value.childAt]) hr).2)
     hdead ?_ ?_ hwb hseq ?_ ?_ hwl
-  · exact BC.Compat.ofShape hv.toBC hdead.toBC (by simp [Value.toBC, BC.Value.shape])
+  · exact BC.Compat.ofShapeRec hv.toBC hdead.toBC (by simp [Value.toBC, BC.Value.shape])
   · intro Q r hr
     obtain ⟨hQ, rfl⟩ := OperandSafety.read_leaf_self (by simp [Value.childAt]) hr
     exact ⟨rfl, rfl⟩
@@ -172,7 +172,7 @@ theorem Env.WeakWellFormed.cyclicBorrow_giveBack
     (fun hr hp => hr.pointer_leaf_cyclicBorrow_bot hp)
     (fun hr hp => (OperandSafety.read_leaf_self (by simp [Value.childAt]) hr).2)
     hdead ?_ ?_ hwb hseq ?_ ?_ hwl
-  · exact BC.Compat.ofShape hv.toBC hdead.toBC (by simp [Value.toBC, BC.Value.shape])
+  · exact BC.Compat.ofShapeRec hv.toBC hdead.toBC (by simp [Value.toBC, BC.Value.shape])
   · intro Q r hr
     obtain ⟨hQ, rfl⟩ := OperandSafety.read_leaf_self (by simp [Value.childAt]) hr
     exact ⟨rfl, rfl⟩

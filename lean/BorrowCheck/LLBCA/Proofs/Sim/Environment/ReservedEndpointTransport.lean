@@ -65,6 +65,7 @@ theorem Env.WellFormed.crlCurrentForgettable_of_reservedOrigin
     {D Δ Γ source target} {allowSource allowTarget : Bool}
     (hwf : source.WellFormed D Δ Γ allowSource)
     (hbindings : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ ∅ allowTarget)
+    {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv target)
     (horigin : ∀ {π v d}, EnvRead target π v → v.reservedDescriptor = some d →
       ∃ π₀ v₀ d₀, EnvRead source π₀ v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
         ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d)
@@ -72,6 +73,7 @@ theorem Env.WellFormed.crlCurrentForgettable_of_reservedOrigin
     {τ_f : BC.Value} {τ_s : List BC.Value} {current : Value}
     (hr : EnvRead target π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s current)) :
     Forgettable D Δ Γ ∅ true current := by
+  have hvc : current.AllValidLifetimes Γv := (hval.read hr).2.2.2.1
   obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := horigin hr rfl
   have hk : d₀.stableKey = (2, ℓ, [β₀], τ_f) := hrel.1
   obtain ⟨c₀, hc₀, htype⟩ := Option.rel_some_right hrel.2.2.1
@@ -81,7 +83,7 @@ theorem Env.WellFormed.crlCurrentForgettable_of_reservedOrigin
   | base hlook hread =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hlook
       obtain ⟨Α, hloan⟩ := (hbindings (b, _) hb).read hread
-      exact hwf.forgettable_of_crlCurrent_subtype hr₀ hloan.2.2.2.1
+      exact hwf.forgettable_of_crlCurrent_subtype hr₀ hloan.2.2.2.1 hvc
         (htype (.refl rfl))
 
 theorem Env.ReservedEndpointTransport.crlCurrentForgettable
@@ -89,11 +91,12 @@ theorem Env.ReservedEndpointTransport.crlCurrentForgettable
     (h : Env.ReservedEndpointTransport D Δ Γ source target)
     (hwf : source.WellFormed D Δ Γ allowSource)
     (hbindings : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ ∅ allowTarget)
+    {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv target)
     {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {current : Value}
     (hr : EnvRead target π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s current)) :
     Forgettable D Δ Γ ∅ true current :=
-  hwf.crlCurrentForgettable_of_reservedOrigin hbindings h.origin hr
+  hwf.crlCurrentForgettable_of_reservedOrigin hbindings hval h.origin hr
 
 theorem Env.ReservedEndpointTransport.reservedPairs {D Δ Γ source target}
     (h : Env.ReservedEndpointTransport D Δ Γ source target)

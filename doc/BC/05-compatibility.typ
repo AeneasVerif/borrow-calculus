@@ -143,7 +143,7 @@ end(x);
       $#ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")
         quad forall k. quad jcompat(cal(D), tau_k, tau'_k)
         quad jcompat(cal(D), tau, tau')$,
-      $jcompat(cal(D), #tfnptr($#ov($tau_k$)$, $tau$), #tfnptr($#ov($tau'_k$)$, $tau'$))$,
+      $jcompat(cal(D), #tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$), #tfnptr($n'$, $C'$, $#ov($tau'_k$)$, $tau'$))$,
     ) $),
     $ #nrule(
       name: [Compat-Symbolic],

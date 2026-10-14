@@ -38,7 +38,7 @@ theorem Value.tyvars_tuple_sub {τs : List Value} {τ : Value} (hτ : τ ∈ τs
   simp only [Value.tyvars]
   exact foldl_union_sub hτ
 
-theorem Value.tyvars_adt_sub {T : String} {αs : List (Option Lifetime)}
+theorem Value.tyvars_adt_sub {T : String} {αs : List (Option LftVar)}
     {τs : List Value} {τ : Value} (hτ : τ ∈ τs) :
     τ.tyvars ⊆ (Value.adt T αs τs).tyvars := by
   simp only [Value.tyvars]
@@ -50,13 +50,14 @@ theorem Value.tyvars_cons_sub {T : String} {n : Nat} {τs υs : List Value}
   simp only [Value.tyvars]
   exact foldl_union_sub hυ
 
-theorem Value.tyvars_fnPtr_in_sub {τs : List Value} {τ τ' : Value} (hτ' : τ' ∈ τs) :
-    τ'.tyvars ⊆ (Value.fnPtr τs τ).tyvars := by
+theorem Value.tyvars_fnPtr_in_sub {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ τ' : Value}
+    (hτ' : τ' ∈ τs) :
+    τ'.tyvars ⊆ (Value.fnPtr n C τs τ).tyvars := by
   simp only [Value.tyvars]
   exact (foldl_union_sub hτ').trans Finset.subset_union_left
 
-theorem Value.tyvars_fnPtr_out_sub {τs : List Value} {τ : Value} :
-    τ.tyvars ⊆ (Value.fnPtr τs τ).tyvars := by
+theorem Value.tyvars_fnPtr_out_sub {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ : Value} :
+    τ.tyvars ⊆ (Value.fnPtr n C τs τ).tyvars := by
   simp only [Value.tyvars]
   exact Finset.subset_union_right
 

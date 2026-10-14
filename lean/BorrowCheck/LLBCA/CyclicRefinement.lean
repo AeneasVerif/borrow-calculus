@@ -142,11 +142,11 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       EqModCompList D υs υs' →
       v' = .adt Τ n cons' αs'? τs' υs' →
       EqModComp D v v'
-  | fnPtr : ∀ {v v' : Value} {f : String} {αs : List (Option Lifetime)}
-      {τs : List BC.Value} {τ_fn τ'_fn : BC.Value},
-      v = .fnPtr f αs τs τ_fn →
+  | fnPtr : ∀ {v v' : Value} {f : String}
+      {τs : List BC.Value} {τ_fn τ'_fn τ_fn_0 : BC.Value},
+      v = .fnPtr f τs τ_fn τ_fn_0 →
       BC.Compat D τ_fn τ'_fn →
-      v' = .fnPtr f αs τs τ'_fn →
+      v' = .fnPtr f τs τ'_fn τ_fn_0 →
       EqModComp D v v'
   | bot : ∀ {v v' : Value} {w w' : Option Value} {τ τ' : BC.Value},
       v = .bot w τ → BC.Compat D τ τ' → EqModCompOpt D w w' →

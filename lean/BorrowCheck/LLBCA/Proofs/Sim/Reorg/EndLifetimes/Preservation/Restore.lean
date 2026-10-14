@@ -114,7 +114,7 @@ theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
       Value.SharedLoanOriginsOrFresh.chain
         hfirst' hlast'
           (fun i hi => (hsubs' i hi).sharedLoanOriginsOrFresh)
-    sharedBorrowOrigins := Value.SharedBorrowOrigins.chain hD hwf
+    sharedBorrowOrigins := Value.SharedBorrowOrigins.chain
       hfirst' hlast' (fun i hi =>
         (hsubs' i hi).sharedBorrowOrigins hD (hwfGetD i hi))
     cyclicLinks := Value.CyclicLinks.chain
@@ -513,7 +513,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_at {Δ : TyVarCtx}
     RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω
       (Ω.alphaAt (Γ.killSet Alpha) π) v τ_f τs := by
   apply hinv.restore_virtualMutLoan_at_of_kill_eq hread
-  exact BC.LftCtx.killSet_kill_pending (Or.inr (by simpa using hα₀))
+  exact BC.LftCtx.killSet_kill_pending (α := some α₀) (Or.inr (Finset.mem_image_of_mem some hα₀))
 
 /-- Target-death form, also covering predecessors outside the original seeds. -/
 theorem Env.ReorgInvariant.restore_virtualMutLoan_at_dead {Δ : TyVarCtx}

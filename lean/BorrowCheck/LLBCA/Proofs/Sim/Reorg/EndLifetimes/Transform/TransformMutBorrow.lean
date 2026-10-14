@@ -56,7 +56,7 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p source).toBC := by
       simpa only [Value.toBC] using
         BC.Compat.mutBorrow (D := D) rfl rfl (BC.Compat.refl rfl)
-          (h.subtypeBack.toCompat hD h.targetWf.toBC)
+          (h.subtypeBack.toCompatRec hD h.targetWf.toBC)
     exact BC.Compat.trans hsubCompat hsourceCompat
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>

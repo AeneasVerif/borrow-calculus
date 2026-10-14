@@ -35,16 +35,18 @@ private theorem type_list_fixed {ρ : Lifetime → Lifetime} {τs : List BC.Valu
   map_fixed (fun τ hτ => substLifetimes_fixed τ (allLifetimes_support_of_mem h hτ))
 
 private theorem lftSet_fixed {ρ : Lifetime → Lifetime} {Α : BC.LftSet}
-    (h : ∀ α ∈ lftSetLifetimes Α, ρ α = α) : Α.image (Option.map ρ) = Α := by
+    (h : ∀ α ∈ lftSetLifetimes Α, ρ α = α) :
+    Α.image (Option.map (BC.LftVar.rename ρ)) = Α := by
   conv_rhs => rw [← Finset.image_id (s := Α)]
   apply Finset.image_congr
   intro o ho
-  cases o with
-  | none => rfl
-  | some a =>
-      have ha : a ∈ lftSetLifetimes Α :=
-        Finset.mem_biUnion.mpr ⟨some a, ho, Finset.mem_singleton_self _⟩
-      simp only [Option.map_some, id_eq, h a ha]
+  rcases o with _ | a | b
+  · rfl
+  · have ha : a ∈ lftSetLifetimes Α :=
+      Finset.mem_biUnion.mpr ⟨some (.free a), ho, by
+        simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?]⟩
+    simp only [Option.map_some, BC.LftVar.rename, id_eq, h a ha]
+  · rfl
 
 /-- Fixing full runtime support fixes the value itself, including bottom
 layouts, opaque payloads, stored initial views and ghost wrappers. -/
@@ -52,21 +54,10 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
     (h : ∀ α ∈ v.allLifetimes, ρ α = α) : v.substLifetimes ρ = v := by
   cases v with
   | lit l => simp only [Value.substLifetimes]
-  | fnPtr f αs τs τ_fn =>
+  | fnPtr f τs τ_fn τ_fn_0 =>
       simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
-      have hl : αs.map (fun α => α.map ρ) = αs := by
-        apply map_fixed
-        intro α hα
-        apply optional_fixed
-        intro β hβ
-        apply h.1.1 β
-        apply List.mem_toFinset.mpr
-        apply List.mem_flatMap.mpr
-        refine ⟨α, hα, ?_⟩
-        cases α with
-        | none => simp [optionalLifetimeSet] at hβ
-        | some α => simpa [optionalLifetimeSet] using hβ
-      simp only [Value.substLifetimes, hl, type_list_fixed h.1.2, substLifetimes_fixed τ_fn h.2]
+      simp only [Value.substLifetimes, type_list_fixed h.1.1, substLifetimes_fixed τ_fn h.1.2,
+        substLifetimes_fixed τ_fn_0 h.2]
   | ifThenElse s b v τ_i_0 τ =>
       simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
       simp only [Value.substLifetimes, runtimeValue_substLifetimes_fixed v h.1.1,

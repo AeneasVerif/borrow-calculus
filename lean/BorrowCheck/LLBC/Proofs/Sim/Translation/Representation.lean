@@ -8,7 +8,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Translation.Erasure
 namespace BorrowCheck.LLBCA
 
 private theorem repr_annotation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {τ τ' τ_l : BC.Value} (hD : D.WellFormed) (hw : τ.WellFormed D Δ.toBC)
+    {τ τ' τ_l : BC.Value} (hD : D.WellFormed) (hw : τ.WellFormedRec D Δ.toBC)
     (hc : BC.Compat D τ τ') (hr : BC.Compat D (τ.subst Δ.layoutSubst) τ_l) :
     BC.Compat D (τ'.subst Δ.layoutSubst) τ_l :=
   (Call.compat_subst hD hw.arityOk hc).symm.trans hr
@@ -87,7 +87,7 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨τ, he, hτ⟩ := hr
-      have htype : (BC.Value.mutBorrow α tp tc).WellFormed D Δ.toBC := by
+      have htype : (BC.Value.mutBorrow α tp tc).WellFormedRec D Δ.toBC := by
         simpa only [Value.toBC] using hw.toBC
       exact ⟨τ, he, repr_annotation hD htype (.mutBorrow rfl rfl hp hc) hτ⟩
   | cyclicMutLoan hv hc ht hv' =>
@@ -99,7 +99,7 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨τ, w, he, hτ, ht⟩ := hr
-      have htype : (BC.Value.mutBorrow α tp tc).WellFormed D Δ.toBC := by
+      have htype : (BC.Value.mutBorrow α tp tc).WellFormedRec D Δ.toBC := by
         simpa only [Value.toBC] using hw.toBC
       exact ⟨τ, w, he, repr_annotation hD htype (.mutBorrow rfl rfl hp hc) hτ,
         hchild.toLLBC hD hw.2.2.1 ht⟩
@@ -125,7 +125,7 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨τ_l, he, hτ⟩ := hr
-      have htype : (BC.Value.shrBorrow α τ).WellFormed D Δ.toBC := by
+      have htype : (BC.Value.shrBorrow α τ).WellFormedRec D Δ.toBC := by
         simpa only [Value.toBC] using hw.toBC
       exact ⟨τ_l, he, repr_annotation hD htype
         (.shrBorrow rfl rfl hc) hτ⟩

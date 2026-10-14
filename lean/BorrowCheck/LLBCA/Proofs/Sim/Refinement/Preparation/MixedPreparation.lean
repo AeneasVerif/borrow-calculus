@@ -153,7 +153,7 @@ theorem MatchPreparation.shared_observation
       have hwf : Env.WellFormedAndLive D Δ Γ target := by
         simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
       obtain ⟨w, hr', hv⟩ := h.views.read hr
-      exact ⟨w, hr', hv.sharedSubtype hwf.declsWf
+      exact ⟨w, hr', hv.sharedSubtype
         (Env.wellFormed_read_at hwf.bindingsWf hr') hs⟩
   | @cyclic source target h =>
       have hwf : Env.WellFormedAndLive D Δ Γ source := by
@@ -251,11 +251,7 @@ theorem MatchPreparation.shared_spine
       have hinv₁ := h₁.refinement.preserves hinv
       obtain ⟨η₁, hr₁, hs₁, hb₁⟩ := ih₁ hinv hr hs
       obtain ⟨η₂, hr₂, hs₂, hb₂⟩ := ih₂ hinv₁ hr₁ hs₁
-      have hinv₂ := h₂.refinement.preserves hinv₁
-      have hwf₂ : Env.WellFormedAndLive D Δ Γ target := by
-        simpa only [Env.consAnonList_nil] using hinv₂.core.wellFormedAndLive
-      have hη₂ := (Env.wellFormed_read_at hwf₂.bindingsWf hr₂).2.2.1
-      exact ⟨η₂, hr₂, hs₂, BC.SharedSubtype.trans hwf₂.declsWf hη₂ hb₂ hb₁⟩
+      exact ⟨η₂, hr₂, hs₂, BC.SharedSubtype.transRule hb₂ hb₁⟩
 
 /-- Transport the original selected write through any finite mixed preparation.
     The leaf is fixed for the entire induction; outputs have exactly the
@@ -330,7 +326,7 @@ theorem MatchPreparation.finish_constructor
   have hfind₁ := (h.findVarPos_eq x).trans hfind
   obtain ⟨href, hinv_l⟩ :=
     hwfinal.current_constructor_refines hinv₁ hfind₁ hr₁ hs₁ hnonempty
-      hready hacc hT hc hwr
+      hready hacc hinv.core.wellFormedAndLive.declsWf hT hc hwr
   exact ⟨Ω_l, h.refinement.trans href, hinv_l, houtputs.trans hbc⟩
 
 end BorrowCheck.LLBCA

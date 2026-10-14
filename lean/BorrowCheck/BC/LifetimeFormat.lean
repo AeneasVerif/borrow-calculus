@@ -16,6 +16,14 @@ instance : Repr Lifetime where
 instance : ToString Lifetime where
   toString l := s!"'{l.name}"
 
+instance : ToString LftVar where
+  toString
+    | .free α => s!"'{α.name}"
+    | .bound ⟨d, i⟩ => s!"⟨{d}, {i}⟩"
+
+instance : Repr LftVar where
+  reprPrec ℓ _ := toString ℓ
+
 instance : ToString LftConstraint where
   toString c := s!"{c.shorter} ≤ {c.longer}"
 

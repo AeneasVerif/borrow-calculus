@@ -51,10 +51,18 @@ private def delabArg (i : Nat) : Delab :=
 private def delabExpr (e : Expr) : DelabM Term :=
   withTheReader SubExpr (fun s => { s with expr := e }) delab
 
+/-- Strip the coercions `LftVar.ofOpt` and `LftVar.free` of a lifetime of a type. -/
+private partial def stripLftVarCoe (e : Expr) : Expr :=
+  if e.isAppOfArity ``BorrowCheck.BC.LftVar.ofOpt 1 then
+    stripLftVarCoe e.getAppArgs[0]!
+  else if e.isAppOfArity ``BorrowCheck.BC.LftVar.free 1 then
+    e.getAppArgs[0]!
+  else e
+
 private def delabOptionalLifetimeArg (i : Nat) : DelabM Term := do
-  let e ← withNaryArg i getExpr
+  let e := stripLftVarCoe (← withNaryArg i getExpr)
   if e.isAppOfArity ``Option.some 2 then
-    delabExpr e.getAppArgs[1]!
+    delabExpr (stripLftVarCoe e.getAppArgs[1]!)
   else if e.isAppOfArity ``Option.none 1 then
     pure <| identTerm "none"
   else
@@ -260,9 +268,10 @@ def Value.isAtom : Value → Bool
   | _ => false
 
 /-- Pretty-print a BC value in document style. -/
-private def optionalLifetimeFmt : Option Lifetime → String
+private def optionalLifetimeFmt : Option LftVar → String
   | none => "∅"
-  | some α => toString α
+  | some (.free α) => toString α
+  | some (.bound ⟨d, i⟩) => s!"⟨{d}, {i}⟩"
 
 def Value.fmt : Value → String
   | .lit l => l.fmt
@@ -288,7 +297,9 @@ def Value.fmt : Value → String
       let fields := υs.map Value.fmt
       s!"{T}.C{n}⟨{String.intercalate ", " args}⟩ ({String.intercalate ", " fields})"
   | .bot v => s!"⊥({v.fmt})"
-  | .fnPtr τs τ => s!"fn({String.intercalate ", " (τs.map Value.fmt)}) → {τ.fmt}"
+  | .fnPtr n C τs τ =>
+      let cs := C.map (fun c => s!"{optionalLifetimeFmt c.shorter} ≤ {optionalLifetimeFmt c.longer}")
+      s!"for<{n}> fn({String.intercalate ", " (τs.map Value.fmt)}) → {τ.fmt} where \{{String.intercalate ", " cs}}"
   | .symbolic s τ => s!"s{s.id}:{τ.fmt}"
   | .ifThenElse s τ₀ τ₁ => s!"if s{s.id} then {τ₀.fmt} else {τ₁.fmt}"
 

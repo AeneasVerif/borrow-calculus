@@ -65,8 +65,8 @@ private def σ : BC.Subst :=
 
 #guard σ.lft ⟨"a"⟩ = ⟨"b"⟩
 #guard σ.lft ⟨"c"⟩ = ⟨"c"⟩
-#guard match (BC.Value.mutBorrow (some ⟨"a"⟩) (.var "a") (.var "b")).subst σ with
-  | .mutBorrow (some ⟨"b"⟩) (.lit .u32) (.var "b") => true
+#guard match (BC.Value.mutBorrow (some (.free ⟨"a"⟩)) (.var "a") (.var "b")).subst σ with
+  | .mutBorrow (some (.free ⟨"b"⟩)) (.lit .u32) (.var "b") => true
   | _ => false
 
 example (D : BC.DeclCtx) (v : Value) (τ : BC.Value)

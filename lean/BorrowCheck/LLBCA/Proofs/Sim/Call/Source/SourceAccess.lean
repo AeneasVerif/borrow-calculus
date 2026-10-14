@@ -12,7 +12,7 @@ theorem instantiate_env_conjugate_wellFormed
     (ν : SymbolId → SymbolId) (η : Equiv.Perm SymbolId)
     (himages : ∀ a ∈ Δ.names,
       (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
-    (Ω : BC.Env) (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ) :
+    (Ω : BC.Env) (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) :
     (substEnv σ (Ω.substSymbols η.symm)).substSymbols η =
       instantiateEnvWithSymbols ν σ Ω := by
   simp only [substEnv, BC.Env.substSymbols, instantiateEnvWithSymbols, List.map_map]
@@ -20,7 +20,7 @@ theorem instantiate_env_conjugate_wellFormed
   apply List.map_congr_left
   intro p hp
   exact congrArg (Prod.mk p.1)
-    (instantiate_value_conjugate_wellFormed σ ν η himages p.2 (hw p hp))
+    (instantiate_value_conjugate_wellFormed σ ν η himages p.2 (hw p hp).toRec)
 
 /-- Transport actual source access using only finite declared substitution
     images; the runtime input remains merely layout-related. -/
@@ -32,7 +32,7 @@ theorem source_access_layout
     (ht : SourceTransport D Δ Γ₀ Γ f_d σ saved)
     (hν₀ : Function.Injective ν₀)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (hb : BC.Env.LayoutEquivalent D Ω_a (instantiateEnvWithSymbols ν₀ σ Ω))
     (ha : BC.EnvAccess Ξ Ω p k τ π) :
     ∃ τ_a, BC.EnvAccess (liftContext Γ Ξ σ.applyLft) Ω_a p (substCapa σ k) τ_a π ∧
@@ -54,7 +54,7 @@ theorem source_access_layout
   have h₂ := h₁.substSymbols η
   rw [instantiate_env_conjugate_wellFormed σ ν₀ η himages Ω hw,
     instantiate_value_conjugate_wellFormed σ ν₀ η himages τ
-      (envAccess_wellFormed hw ha)] at h₂
+      (envAccess_wellFormed hw ha).toRec] at h₂
   exact hb.access h₂
 
 theorem constructor_branch_symbols {branches : BC.PartialMap Nat BC.Block}

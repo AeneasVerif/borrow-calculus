@@ -204,11 +204,11 @@ theorem Env.WeakWellFormed.reserved_heads {D : BC.DeclCtx} {Δ : TyVarCtx}
     {A A' : BC.LftSet}
     (hloan : WeakHeads.loan vl = some (3, ℓ, f_l.shape, A))
     (hborrow : WeakHeads.borrow vb = some (2, ℓ, p_b.shape, A'))
-    (hfl : f_l.WellFormed D Δ.toBC) (hpf : BC.Compat D p_b f_b)
-    (hfb : f_b.WellFormed D Δ.toBC) : BC.Compat D f_l f_b := by
+    (hfl : f_l.WellFormedRec D Δ.toBC) (hpf : BC.Compat D p_b f_b)
+    (hfb : f_b.WellFormedRec D Δ.toBC) : BC.Compat D f_l f_b := by
   obtain ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl, hf⟩ := WeakHeads.resLoan hloan
   obtain ⟨res_b, a₁, a', p', ts', b₁, b', f₀', f', rfl, hp⟩ := WeakHeads.resBorrow hborrow
-  exact BC.Compat.ofShape hfl hfb
+  exact BC.Compat.ofShapeRec hfl hfb
     (hf.symm.trans ((hs.rlRbCompat hl hb).toShape.trans
       ((hs.read hb).1.toShape.symm.trans (hp.trans hpf.toShape))))
 
@@ -219,11 +219,11 @@ theorem Env.WeakWellFormed.cyclic_reserved_heads {D : BC.DeclCtx} {Δ : TyVarCtx
     {A : BC.LftSet}
     (hloan : WeakHeads.loan vl = some (4, ℓ, f_l.shape, A))
     (hborrow : WeakHeads.borrow vb = some (3, ℓ, p_b.shape, A))
-    (hfl : f_l.WellFormed D Δ.toBC) (hfp : BC.Compat D f_b p_b)
-    (hfb : f_b.WellFormed D Δ.toBC) : BC.Compat D f_l f_b := by
+    (hfl : f_l.WellFormedRec D Δ.toBC) (hfp : BC.Compat D f_b p_b)
+    (hfb : f_b.WellFormedRec D Δ.toBC) : BC.Compat D f_l f_b := by
   obtain ⟨vis, b₀, b, f, ts, c, rfl, hf⟩ := WeakHeads.cyclicResLoan hloan
   obtain ⟨b₁, b', f₀', f', p', ts', rfl, hp⟩ := WeakHeads.cyclicResBorrow hborrow
-  exact BC.Compat.ofShape hfl hfb
+  exact BC.Compat.ofShapeRec hfl hfb
     (hf.symm.trans ((hs.crlCrbCompat hl hb).toShape.trans
       ((hs.read hb).1.toShape.trans (hp.trans hfp.toShape.symm))))
 
@@ -256,7 +256,7 @@ theorem Env.WeakWellFormed.heads_transport
     obtain ⟨v', hbr', hl', hb'⟩ := hforward hbr
     obtain ⟨δ₀, δ, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
     exact ⟨π_b, δ₀, δ, tp₀', tp', vc', hbr',
-      BC.Compat.ofShape (hr.weak_value hb).1 (hbr'.weak_value hb).2.2.1
+      BC.Compat.ofShapeRec (hr.weak_value hb).1 (hbr'.weak_value hb).2.2.1
         (hf.symm.trans (hc.toShape.trans hp.symm))⟩
   · intro π ℓ β₀ β pin tp vc hr
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr
@@ -265,7 +265,7 @@ theorem Env.WeakWellFormed.heads_transport
     obtain ⟨v', hl', hloan, hborrow⟩ := hforward hl
     obtain ⟨vis', δ₀, δ, tf', ts', rfl, hf⟩ := WeakHeads.mutLoan hloan.symm
     exact ⟨π_l, vis', δ₀, δ, tf', ts', hl',
-      BC.Compat.ofShape (hl'.weak_value hb).1 (hr.weak_value hb).2.2.1
+      BC.Compat.ofShapeRec (hl'.weak_value hb).1 (hr.weak_value hb).2.2.1
         (hf.trans (hc.toShape.trans hp))⟩
   · intro π vis ℓ A α tf ts hr
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr
@@ -274,7 +274,7 @@ theorem Env.WeakWellFormed.heads_transport
     obtain ⟨v', hbr', hl', hb'⟩ := hforward hbr
     obtain ⟨δ, tp'₀, tp', tc'₀, tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
     exact ⟨π_b, δ, tp'₀, tp', tc'₀, tc', vc', hbr',
-      BC.Compat.ofShape (hbr'.weak_value hb).2.2.1.toBC (hr.weak_value hb).1
+      BC.Compat.ofShapeRec (hbr'.weak_value hb).2.2.1.toBC (hr.weak_value hb).1
         (hp.trans (hc.toShape.trans hf))⟩
   · intro π ℓ A β tp₀ tp tc₀ tc vc hr
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr
@@ -283,7 +283,7 @@ theorem Env.WeakWellFormed.heads_transport
     obtain ⟨v', hl', hloan, hborrow⟩ := hforward hl
     obtain ⟨vis', δ, tf', ts', rfl, hf⟩ := WeakHeads.cyclicLoan hloan.symm
     exact ⟨π_l, vis', δ, tf', ts', hl',
-      BC.Compat.ofShape (hr.weak_value hb).2.2.1.toBC (hl'.weak_value hb).1
+      BC.Compat.ofShapeRec (hr.weak_value hb).2.2.1.toBC (hl'.weak_value hb).1
         (hp.symm.trans (hc.toShape.trans hf.symm))⟩
 
   · intros; rename_i hl hr
@@ -420,7 +420,7 @@ private theorem metadata_of_shape
     (hheads : WeakHeads.loan old = WeakHeads.loan new ∧
       WeakHeads.borrow old = WeakHeads.borrow new) : Ω'.WeakWellFormed D Δ Γ :=
   hw.weak_runtime_metadata hr hs hnew
-    (BC.Compat.ofShape (hs.read hr).toBC hnew.toBC hshape) hchildren hheads
+    (BC.Compat.ofShapeRec (hs.read hr).toBC hnew.toBC hshape) hchildren hheads
 
 theorem EnvWrite.weak_deadMutBorrow
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}

@@ -17,7 +17,7 @@ open LLBCA (BCValueAllFrozenDeep)
 
 open Classical in
 noncomputable def accessFields (kind : Nat) (Γ : LftCtx) :
-    Value → Option (Option Lifetime × List Value)
+    Value → Option (Option LftVar × List Value)
   | .box v => if kind = 0 then some (none, [v]) else none
   | .tuple vs => if kind = 1 then some (none, vs) else none
   | .mutBorrow α _ v =>
@@ -32,24 +32,24 @@ noncomputable def accessFields (kind : Nat) (Γ : LftCtx) :
   | _ => none
 
 abbrev AccessFieldsBelow (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (xs ys : Option (Option Lifetime × List Value)) : Prop :=
+    (xs ys : Option (Option LftVar × List Value)) : Prop :=
   ∀ β bs, ys = some (β, bs) →
     ∃ α as, xs = some (α, as) ∧ LftGe Γ α β ∧ List.Forall₂ (SharedSubtype D Δ Γ) as bs
 
 private theorem accessFieldsBelow_none {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {xs ys : Option (Option Lifetime × List Value)} (he : ys = none) :
+    {xs ys : Option (Option LftVar × List Value)} (he : ys = none) :
     AccessFieldsBelow D Δ Γ xs ys := by
   intro β bs hb
   rw [he] at hb
   cases hb
 
 private theorem accessFieldsBelow_refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    (xs : Option (Option Lifetime × List Value)) : AccessFieldsBelow D Δ Γ xs xs := by
+    (xs : Option (Option LftVar × List Value)) : AccessFieldsBelow D Δ Γ xs xs := by
   intro β bs hb
   exact ⟨β, bs, hb, .refl rfl, SharedSubtype.list_refl bs⟩
 
 private theorem accessFieldsBelow_some {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {α β : Option Lifetime} {as bs : List Value}
+    {α β : Option LftVar} {as bs : List Value}
     (hl : LftGe Γ α β) (hs : List.Forall₂ (SharedSubtype D Δ Γ) as bs) :
     AccessFieldsBelow D Δ Γ (some (α, as)) (some (β, bs)) := by
   intro γ cs hc
@@ -57,7 +57,7 @@ private theorem accessFieldsBelow_some {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   exact ⟨α, as, rfl, hl, hs⟩
 
 private theorem accessFieldsBelow_trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {xs ys zs : Option (Option Lifetime × List Value)}
+    {xs ys zs : Option (Option LftVar × List Value)}
     (h : AccessFieldsBelow D Δ Γ xs ys) (h' : AccessFieldsBelow D Δ Γ ys zs) :
     AccessFieldsBelow D Δ Γ xs zs := by
   intro γ cs hc
@@ -81,7 +81,8 @@ theorem SharedSubtype.preserves_accessFields
       intro Γ v₀ v₁ s τ_lit hv hw kind
       exact accessFieldsBelow_none (by simp only [hw, accessFields])
   case fnPtr =>
-      intro Γ v₀ v₁ τs τs' τ τ' hv hw hlen hins hout _ _ kind
+      intro Γ v₀ v₁ n C C' τs τs' τ τ' hv hw hlen L hC hins hout ihins ihout
+        kind
       exact accessFieldsBelow_none (by simp only [hw, accessFields])
   case symbolicSubtype =>
       intro Γ v₀ v₁ s τ_lit τ'_lit hv hw hs ih kind
@@ -201,7 +202,7 @@ theorem SharedSubtype.preserves_accessFields
   case invariant => intros; trivial
 
 theorem SharedSubtype.mutLoan_dead_of_fields
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α β : Option Lifetime}
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α β : Option LftVar}
     {source current : Value} {kind : Nat} {fields : List Value}
     (hs : SharedSubtype D Δ Γ (.mutLoan α source) current)
     (ho : accessFields kind Γ current = some (β, fields)) : LftDead Γ α := by
@@ -212,8 +213,8 @@ theorem SharedSubtype.mutLoan_dead_of_fields
 
 private theorem Access.mutLoan_source_dead
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {current inner : Value} {α : Option Lifetime} {Q : Projs} {Pi : PathElems}
-    {T : String} {αs : List (Option Lifetime)} {τs : List Value}
+    {current inner : Value} {α : Option LftVar} {Q : Projs} {Pi : PathElems}
+    {T : String} {αs : List (Option LftVar)} {τs : List Value}
     (ha : Access Γ current Q .immut (.adt T αs τs) Pi)
     (hl : current.AllValidLifetimes Γ)
     (hs : SharedSubtype D Δ Γ (.mutLoan α inner) current) : LftDead Γ α := by
@@ -263,7 +264,7 @@ private theorem InitialAccess.box
 
 private theorem InitialAccess.mutBorrow
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {σ current target promise promise' : Value} {α : Lifetime} {β : Option Lifetime}
+    {σ current target promise promise' : Value} {α : Lifetime} {β : Option LftVar}
     {Q : Projs} {Pi_current : PathElems}
     (hle : LftGe Γ (some α) β) (hc : SharedSubtype D Δ Γ promise' promise)
     (h : InitialAccess D Δ Γ σ current Q Pi_current target) :
@@ -281,7 +282,7 @@ private theorem InitialAccess.mutBorrow
 
 private theorem InitialAccess.shrBorrow
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {σ current target : Value} {α : Lifetime} {β : Option Lifetime}
+    {σ current target : Value} {α : Lifetime} {β : Option LftVar}
     {Q : Projs} {Pi_current : PathElems} (hle : LftGe Γ (some α) β)
     (h : InitialAccess D Δ Γ σ current Q Pi_current target) :
     InitialAccess D Δ Γ (.shrBorrow (some α) σ) (.shrBorrow β current)
@@ -297,7 +298,7 @@ private theorem InitialAccess.shrBorrow
 
 private theorem InitialAccess.mutLoan
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {σ current target : Value} {α : Option Lifetime} {Q : Projs} {Pi_current : PathElems}
+    {σ current target : Value} {α : Option LftVar} {Q : Projs} {Pi_current : PathElems}
     (hd : LftDead Γ α)
     (h : InitialAccess D Δ Γ σ current Q Pi_current target) :
     InitialAccess D Δ Γ (.mutLoan α σ) current Q Pi_current target := by
@@ -312,7 +313,7 @@ private theorem InitialAccess.mutLoan
 
 private theorem InitialAccess.shrLoan
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {σ current target : Value} {α : Option Lifetime} {Q : Projs} {Pi_current : PathElems}
+    {σ current target : Value} {α : Option LftVar} {Q : Projs} {Pi_current : PathElems}
     (h : InitialAccess D Δ Γ σ current Q Pi_current target) :
     InitialAccess D Δ Γ (.shrLoan α σ) current Q Pi_current target := by
   obtain ⟨e, leaf, Pi, hb, hr, ha, hs, hl, hf, hw⟩ := h
@@ -326,7 +327,7 @@ private theorem InitialAccess.shrLoan
 
 private theorem InitialAccess.target_mutLoan
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {σ current target : Value} {α : Option Lifetime} {Q : Projs} {Pi_current : PathElems}
+    {σ current target : Value} {α : Option LftVar} {Q : Projs} {Pi_current : PathElems}
     (h : InitialAccess D Δ Γ σ current Q Pi_current target) :
     InitialAccess D Δ Γ σ (.mutLoan α current) Q (.loan :: Pi_current) target := by
   obtain ⟨e, leaf, Pi, hb, hr, ha, hs, hl, hf, hw⟩ := h
@@ -334,7 +335,7 @@ private theorem InitialAccess.target_mutLoan
 
 private theorem InitialAccess.target_shrLoan
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {σ current target : Value} {α : Option Lifetime} {Q : Projs} {Pi_current : PathElems}
+    {σ current target : Value} {α : Option LftVar} {Q : Projs} {Pi_current : PathElems}
     (h : InitialAccess D Δ Γ σ current Q Pi_current target) :
     InitialAccess D Δ Γ σ (.shrLoan α current) Q (.loan :: Pi_current) target := by
   obtain ⟨e, leaf, Pi, hb, hr, ha, hs, hl, hf, hw⟩ := h
@@ -342,7 +343,7 @@ private theorem InitialAccess.target_shrLoan
 
 private theorem InitialAccess.resLoan_current
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {α : Lifetime} {α' β β' : Option Lifetime} {p p' source current f f' target : Value}
+    {α : Lifetime} {α' β β' : Option LftVar} {p p' source current f f' target : Value}
     {Q : Projs} {Pi_current : PathElems}
     (hα : LftLive Γ α) (ha : LftGe Γ (some α) α') (hb : LftLe Γ β β')
     (hp : Compat D p p') (hf : SharedSubtype D Δ Γ f f')
@@ -464,21 +465,18 @@ private theorem InitialAccess.cons
 private theorem InitialAccess.equiv_source
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {σ source current target : Value} {Q : Projs} {Pi_current : PathElems}
-    (hD : D.WellFormed) (hw : σ.WellFormed D Δ)
     (hb : SharedSubtype D Δ Γ σ source) (hr : SharedSubtype D Δ Γ source σ)
     (hl : ∀ Γ', source.AllValidLifetimes Γ' → σ.AllValidLifetimes Γ')
     (hf : ∀ Γ', BCValueAllFrozenDeep Γ' source → BCValueAllFrozenDeep Γ' σ)
     (h : InitialAccess D Δ Γ σ current Q Pi_current target) :
     InitialAccess D Δ Γ source current Q Pi_current target := by
   obtain ⟨e, leaf, Pi, hb', hr', ha, hs, hl', hf', hwrite⟩ := h
-  have hew := (hr'.wellFormed_iff hD).mp hw
-  have hsource := (hb.wellFormed_iff hD).mp hw
-  exact ⟨e, leaf, Pi, .trans hD hew hb' hb, .trans hD hsource hr hr', ha, hs,
+  exact ⟨e, leaf, Pi, .transRule hb' hb, .transRule hr hr', ha, hs,
     fun Γ' h => hl' Γ' (hl Γ' h), fun Γ' h => hf' Γ' (hf Γ' h), hwrite⟩
 
 private theorem struct_equiv
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {τs : List Value}
+    {αs : List (Option LftVar)} {τs : List Value}
     (hT : D.HasTypeDecl T T_d) (hn : T_d.constructors.length = 1)
     (hlenα : αs.length = T_d.lifetimes.length) :
     SharedSubtype D Δ Γ (.cons T 0 τs (T_d.fieldTypes 0 αs τs)) (.adt T αs τs) ∧
@@ -489,10 +487,10 @@ private theorem struct_equiv
 
 private theorem InitialAccess.struct
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {τs σs ws : List Value} {i : Nat}
+    {αs : List (Option LftVar)} {τs σs ws : List Value} {i : Nat}
     {target : Value} {Q : Projs} {Pi_current : PathElems}
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hn : T_d.constructors.length = 1)
-    (hw : (Value.adt T αs τs).WellFormed D Δ)
+    (hw : (Value.adt T αs τs).WellFormedRec D Δ)
     (hlenτ : τs.length = σs.length)
     (hcompat : ∀ j (hj : j < τs.length), Compat D τs[j] σs[j])
     (hlen : (T_d.fieldTypes 0 αs τs).length = ws.length)
@@ -504,20 +502,19 @@ private theorem InitialAccess.struct
     InitialAccess D Δ Γ (.adt T αs τs) (.cons T 0 σs ws)
       (.field i :: Q) (.field i :: Pi_current) target := by
   have hlenα : αs.length = T_d.lifetimes.length := by
-    obtain ⟨⟨Td, hd, ha, _⟩, _⟩ := Value.WellFormed.adt_iff.mp hw
+    obtain ⟨⟨Td, hd, ha, _⟩, _⟩ := Value.WellFormedRec.adt_iff.mp hw
     obtain rfl := hT.unique hd
     exact ha.symm
   obtain ⟨hb, hr⟩ := struct_equiv (Δ := Δ) (Γ := Γ) hT hn hlenα
-  have hwe := (hr.wellFormed_iff hD).mp hw
   obtain ⟨hb', ht', hl⟩ :=
     (SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
       (Γ := Γ) (c := 0) hD hT (by omega) hw
-  exact (InitialAccess.cons hlenτ hcompat hlen hi hfields h).equiv_source hD hwe hb hr hl
+  exact (InitialAccess.cons hlenτ hcompat hlen hi hfields h).equiv_source hb hr hl
     (fun Γ' h => h.constructor hD hT (by omega) hw)
 
 private theorem InitialAccess.of_adt
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source : Value}
-    {T U : String} {αs βs : List (Option Lifetime)} {τs σs : List Value}
+    {T U : String} {αs βs : List (Option LftVar)} {τs σs : List Value}
     {Q : Projs} {Pi : PathElems}
     (hs : SharedSubtype D Δ Γ source (.adt T αs τs))
     (ha : Access Γ (.adt T αs τs) Q .immut (.adt U βs σs) Pi) :
@@ -574,13 +571,12 @@ private theorem tuple_source_without_loans
 
 private theorem mutBorrow_source_without_loans
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source promise current : Value} {β : Lifetime}
-    (hw : source.WellFormed D Δ)
     (h : SharedSubtype D Δ Γ source (.mutBorrow (some β) promise current))
     (hl : LftLive Γ β)
     (hm : ∀ α c, source ≠ .mutLoan α c) (hs : ∀ α c, source ≠ .shrLoan α c)
     (hb : ∀ α p β f, source ≠ .resBorrow α p β f)
     (hr : ∀ α p c β f, source = .resLoan α p c β f → ¬ LftDead Γ β) :
-    ∃ α p c, source = .mutBorrow (some α) p c ∧ LftGe Γ (some α) (some β) ∧
+    ∃ (α : Lifetime) (p c : Value), source = .mutBorrow (some α) p c ∧ LftGe Γ (some α) (some β) ∧
       SharedSubtype D Δ Γ promise p ∧ SharedSubtype D Δ Γ c current := by
   have hn : ¬ LftDead Γ (some β) := fun hd => hd.not_live hl
   obtain ⟨a, fs, he, ha, hf⟩ := h.preserves_accessFields 2 (some β) [current]
@@ -594,6 +590,7 @@ private theorem mutBorrow_source_without_loans
         | some α =>
             simp only [accessFields, ↓reduceIte, if_neg hd, Option.some.injEq, Prod.mk.injEq] at he
             obtain ⟨rfl, rfl⟩ := he
+            obtain ⟨α, rfl⟩ := LftGe.free_of_live hl ha
             exact ⟨α, p, c, rfl, ha, (SharedSubtype.mutBorrow_view h hl).2.2.1,
               hf.get (i := 0) (by simp) (by simp)⟩
   | mutLoan α c => exact (hm α c rfl).elim
@@ -610,7 +607,7 @@ private theorem shrBorrow_source_without_loans
     (hm : ∀ α c, source ≠ .mutLoan α c) (hs : ∀ α c, source ≠ .shrLoan α c)
     (hb : ∀ α p β f, source ≠ .resBorrow α p β f)
     (hr : ∀ α p c β f, source = .resLoan α p c β f → ¬ LftDead Γ β) :
-    ∃ α c, source = .shrBorrow (some α) c ∧ LftGe Γ (some α) (some β) ∧
+    ∃ (α : Lifetime) (c : Value), source = .shrBorrow (some α) c ∧ LftGe Γ (some α) (some β) ∧
       SharedSubtype D Δ Γ c current := by
   have hn : ¬ LftDead Γ (some β) := fun hd => hd.not_live hl
   obtain ⟨a, fs, he, ha, hf⟩ := h.preserves_accessFields 3 (some β) [current]
@@ -624,6 +621,7 @@ private theorem shrBorrow_source_without_loans
         | some α =>
             simp only [accessFields, ↓reduceIte, if_neg hd, Option.some.injEq, Prod.mk.injEq] at he
             obtain ⟨rfl, rfl⟩ := he
+            obtain ⟨α, rfl⟩ := LftGe.free_of_live hl ha
             exact ⟨α, c, rfl, ha, hf.get (i := 0) (by simp) (by simp)⟩
   | mutLoan α c => exact (hm α c rfl).elim
   | shrLoan α c => exact (hs α c rfl).elim
@@ -636,8 +634,8 @@ private theorem shrBorrow_source_without_loans
 private theorem initial_access_fuel
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current : Value} {Q : Projs} {Pi : PathElems}
-    {T : String} {αs : List (Option Lifetime)} {τs : List Value} {n : Nat}
-    (hD : D.WellFormed) (hw : source.WellFormed D Δ)
+    {T : String} {αs : List (Option LftVar)} {τs : List Value} {n : Nat}
+    (hD : D.WellFormed) (hw : source.WellFormedRec D Δ)
     (hls : source.AllValidLifetimes Γ) (hco : AccessCoherent D Δ Γ source)
     (hl : current.AllValidLifetimes Γ)
     (hs : SharedSubtype D Δ Γ source current)
@@ -650,22 +648,26 @@ private theorem initial_access_fuel
     have he : SharedSubtype D Δ Γ (.mutLoan α c) c :=
       .mutLoanDeadLeft rfl rfl hd (.refl rfl)
     have hi : SharedSubtype D Δ Γ c (.mutLoan α c) := .mutLoanRight rfl rfl (.refl rfl)
-    exact (initial_access_fuel hD (Value.WellFormed.mutLoan_iff.mp hw) hls.2
+    exact (initial_access_fuel hD (Value.WellFormedRec.mutLoan_iff.mp hw) hls.2
       (hco.mono he) hl (.transRule hi hs) ha).mutLoan hd
   have hm : ∀ α c, source ≠ .mutLoan α c := by simpa only [not_exists] using hm
   by_cases hsl : ∃ α c, source = .shrLoan α c
   · obtain ⟨α, c, rfl⟩ := hsl
     have he : SharedSubtype D Δ Γ (.shrLoan α c) c := .shrLoanLeft rfl rfl (.refl rfl)
     have hi : SharedSubtype D Δ Γ c (.shrLoan α c) := .shrLoanRight rfl rfl (.refl rfl)
-    exact (initial_access_fuel hD (Value.WellFormed.shrLoan_iff.mp hw) hls.2
+    exact (initial_access_fuel hD (Value.WellFormedRec.shrLoan_iff.mp hw) hls.2
       (hco.mono he) hl (.transRule hi hs) ha).shrLoan
   have hsl : ∀ α c, source ≠ .shrLoan α c := by simpa only [not_exists] using hsl
   by_cases hr : ∃ α p c f, source = .resLoan α p c none f
   · obtain ⟨α, p, c, f, rfl⟩ := hr
-    obtain rfl := hco.resLoan_empty_observer hls
-    have hwf := (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2
-    have hpc := (Value.WellFormed.resLoan_iff.mp hw).1
-    have hcf := hpc.symm.trans (Value.WellFormed.resLoan_iff.mp hw).2.1
+    obtain rfl : α = none := by
+      rcases α with _ | ⟨a⟩ | b
+      · rfl
+      · exact absurd (hco.resLoan_empty_observer (α := some a) hls) (by simp)
+      · exact (LftVar.LC_nil_iff.mp (LftValidOrBound.lc hls.1) b rfl).elim
+    have hwf := (Value.WellFormedRec.resLoan_iff.mp hw).2.2.2.2
+    have hpc := (Value.WellFormedRec.resLoan_iff.mp hw).1
+    have hcf := hpc.symm.trans (Value.WellFormedRec.resLoan_iff.mp hw).2.1
     have he : SharedSubtype D Δ Γ (.resLoan none p c none f) f :=
       .transRule (.resLoanActivate rfl rfl .empty hpc hcf)
         (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
@@ -674,7 +676,7 @@ private theorem initial_access_fuel
         (.resLoanDeadRight rfl rfl .empty hpc hcf)
     have ih := initial_access_fuel hD hwf hls.2.2.2.2 (hco.mono he)
       hl (.transRule hi hs) ha
-    apply ih.equiv_source hD hwf hi he (fun Γ' h => h.2.2.2.2)
+    apply ih.equiv_source hi he (fun Γ' h => h.2.2.2.2)
     intro Γ' h
     simp only [BCValueAllFrozenDeep] at h
     exact h.2.2.2.2
@@ -683,13 +685,13 @@ private theorem initial_access_fuel
     subst source
     cases β with
     | none => exact hr ⟨α, p, c, f, rfl⟩
-    | some β => exact hd.not_live hls.2.1
+    | some β => exact hls.2.1.not_dead hd
   by_cases hb : ∃ α p β f, source = .resBorrow α p β f
   · obtain ⟨α, p, β, f, rfl⟩ := hb
     cases α with
     | some α =>
         have hroot := LLBCA.SharedReservedRoot.resBorrow
-          (current := Value.tuple []) (fun hd => hd.not_live hls.1) hs
+          (current := Value.tuple []) (fun hd => hls.1.not_dead hd) hs
         exact (hroot.no_adt_access hl ha.toAccess).elim
     | none =>
         cases β with
@@ -702,13 +704,15 @@ private theorem initial_access_fuel
                 (.mutBorrow (some β) f p) := .resBorrowActivate rfl rfl .empty
             have hi : SharedSubtype D Δ Γ (.mutBorrow (some β) f p)
                 (.resBorrow none p (some β) f) := .resBorrowRight rfl rfl
-            have hwe := (he.wellFormed_iff hD).mp hw
+            have hwe : (Value.mutBorrow (some β) f p).WellFormedRec D Δ := by
+              obtain ⟨hpf, hp, hf⟩ := Value.WellFormedRec.resBorrow_iff.mp hw
+              exact Value.WellFormedRec.mutBorrow_iff.mpr ⟨hpf.symm, hf, hp⟩
             have hle : ∀ Γ', (Value.resBorrow none p (some β) f).AllValidLifetimes Γ' →
                 (Value.mutBorrow (some β) f p).AllValidLifetimes Γ' :=
               fun Γ' h => ⟨h.2.1, h.2.2.2, h.2.2.1⟩
             have ih := initial_access_fuel hD hwe (hle Γ hls) (hco.mono he)
               hl (.transRule hi hs) ha
-            apply ih.equiv_source hD hwe hi he hle
+            apply ih.equiv_source hi he hle
             intro Γ' h
             simp only [BCValueAllFrozenDeep] at h ⊢
             exact ⟨h.2.1, h.2.2.2, h.2.2.1⟩
@@ -729,38 +733,42 @@ private theorem initial_access_fuel
       subst current; subst Q; subst Pi
       obtain ⟨c, rfl, hc⟩ := box_source_without_loans hs hm hsl hb hr
       simp only [Value.AllValidLifetimes] at hls hl
-      exact (initial_access_fuel hD (Value.WellFormed.box_iff.mp hw) hls hco.box
+      exact (initial_access_fuel hD (Value.WellFormedRec.box_iff.mp hw) hls hco.box
         hl hc ha).box
   | derefMutBorrow hv hQ hPi hk ha =>
       subst current; subst Q; subst Pi
       obtain ⟨α, p, c, rfl, hα, hp, hc⟩ :=
-        mutBorrow_source_without_loans hw hs hl.1 hm hsl hb hr
-      exact (initial_access_fuel hD (Value.WellFormed.mutBorrow_iff.mp hw).2.2
+        mutBorrow_source_without_loans hs hl.1 hm hsl hb hr
+      exact (initial_access_fuel hD (Value.WellFormedRec.mutBorrow_iff.mp hw).2.2
         hls.2.2 (hco.mutBorrow hls) hl.2.2 hc ha).mutBorrow hα hp
   | derefSharedBorrow hv hQ hPi hk ha =>
       subst current; subst Q; subst Pi
       obtain ⟨α, c, rfl, hα, hc⟩ := shrBorrow_source_without_loans hs hl.1 hm hsl hb hr
-      exact (initial_access_fuel hD (Value.WellFormed.shrBorrow_iff.mp hw)
+      exact (initial_access_fuel hD (Value.WellFormedRec.shrBorrow_iff.mp hw)
         hls.2 (hco.shrBorrow hls) hl.2 hc ha).shrBorrow hα
   | enterReservedLoan hv hα hk hQ hPi ha =>
       subst current; subst Q; subst Pi
       rename_i n p c f α β Q Pi
-      cases α with
-      | none => cases hα
-      | some α =>
-          rcases hs.live_reserved_source hα with ⟨a, p₀, c₀, b, f₀, rfl⟩ | hm' | hsl'
-          · obtain ⟨ha₀, hb₀, hp₀, hc₀, hf₀⟩ :=
-              hs.live_reserved_current hα (hr a p₀ c₀ b f₀ rfl)
-            cases a with
-            | none => exact ((LftDead.leDead LftDead.empty ha₀).not_live hα).elim
-            | some a =>
-                exact (initial_access_fuel hD (Value.WellFormed.resLoan_iff.mp hw).2.2.2.1
-                  hls.2.2.2.1 (hco.resLoan_current hls) hl.2.2.2.1 hc₀ ha).resLoan_current
-                    hls.1 ha₀ hb₀ hp₀ hf₀
-          · obtain ⟨a, c, he⟩ := hm'
-            exact (hm a c he).elim
-          · obtain ⟨a, c, he⟩ := hsl'
-            exact (hsl a c he).elim
+      obtain ⟨α, rfl⟩ : ∃ a, α = some (.free a) := by
+        rcases α with _ | ⟨a⟩ | b
+        · cases hα
+        · exact ⟨a, rfl⟩
+        · exact (show False from hα).elim
+      replace hα : LftLive Γ α := hα
+      rcases hs.live_reserved_source hα with ⟨a, p₀, c₀, b, f₀, rfl⟩ | hm' | hsl'
+      · obtain ⟨ha₀, hb₀, hp₀, hc₀, hf₀⟩ :=
+          hs.live_reserved_current hα (hr a p₀ c₀ b f₀ rfl)
+        cases a with
+        | none => exact ((LftDead.leDead LftDead.empty ha₀).not_live hα).elim
+        | some a =>
+            obtain ⟨a, rfl⟩ := LftGe.free_of_live hα ha₀
+            exact (initial_access_fuel hD (Value.WellFormedRec.resLoan_iff.mp hw).2.2.2.1
+              hls.2.2.2.1 (hco.resLoan_current hls) hl.2.2.2.1 hc₀ ha).resLoan_current
+                hls.1 ha₀ hb₀ hp₀ hf₀
+      · obtain ⟨a, c, he⟩ := hm'
+        exact (hm a c he).elim
+      · obtain ⟨a, c, he⟩ := hsl'
+        exact (hsl a c he).elim
   | fieldTuple hv hi hQ hPi ha =>
       subst current; subst Q; subst Pi
       rename_i n c ws i Q Pi
@@ -771,7 +779,7 @@ private theorem initial_access_fuel
       have hfields : ∀ j (hj : j < vs.length), SharedSubtype D Δ Γ vs[j] ws[j] :=
         fun j hj => hf.get (i := j) hj (by omega)
       exact (initial_access_fuel hD
-        ((Value.WellFormed.tuple_iff.mp hw) _ (List.getElem_mem hiv))
+        ((Value.WellFormedRec.tuple_iff.mp hw) _ (List.getElem_mem hiv))
         (live_get hls i hiv) (hco.tuple_field hiv hls) (live_get hl i hi')
         (hfields i hiv) ha).tuple hlen hiv hfields
   | fieldCons hv hi hQ hPi ha =>
@@ -784,11 +792,10 @@ private theorem initial_access_fuel
         have hlen := hf.length_eq
         have hiv : i < (Td.fieldTypes 0 as ts).length := by omega
         have hlenα : as.length = Td.lifetimes.length := by
-          obtain ⟨⟨Td', hd, ha, _⟩, _⟩ := Value.WellFormed.adt_iff.mp hw
+          obtain ⟨⟨Td', hd, ha, _⟩, _⟩ := Value.WellFormedRec.adt_iff.mp hw
           obtain rfl := hT.unique hd
           exact ha.symm
         obtain ⟨he, he'⟩ := struct_equiv (Δ := Δ) (Γ := Γ) hT hone hlenα
-        have hwe := (he'.wellFormed_iff hD).mp hw
         obtain ⟨hbelow, htarget, hlife⟩ :=
           (SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
             (Γ := Γ) (c := 0) hD hT (by omega) hw
@@ -800,7 +807,7 @@ private theorem initial_access_fuel
         have hcompat : ∀ j (hj : j < ts.length), Compat D ts[j] args[j] :=
           fun j hj => hargs.get (i := j) hj (by omega)
         exact (initial_access_fuel hD
-          ((Value.WellFormed.cons_iff.mp hwe).2.2 _ (List.getElem_mem hiv))
+          (TypeDecl.fieldTypes_wellFormedRec hD hT hw _ hiv)
           (live_get hle i hiv) (AccessCoherent.cons_field hiv (hco.mono he') hle)
           (live_get hl i hi') (hfields i hiv) ha).struct
             hD hT hone hw hlenτ hcompat hlen hiv hfields
@@ -814,7 +821,7 @@ private theorem initial_access_fuel
         have hcompat : ∀ j (hj : j < ts.length), Compat D ts[j] args[j] :=
           fun j hj => hargs.get (i := j) hj (by omega)
         exact (initial_access_fuel hD
-          ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hiv))
+          ((Value.WellFormedRec.cons_iff.mp hw).2.2 _ (List.getElem_mem hiv))
           (live_get hls i hiv) (hco.cons_field hiv hls)
           (live_get hl i hi') (hfields i hiv) ha).cons hlenτ hcompat hlen hiv hfields
       · obtain ⟨α, p, c, β, f, rfl⟩ := hrl
@@ -831,9 +838,9 @@ termination_by (n, sizeOf source)
 theorem SharedSubtype.initial_access
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current : Value} {Q : Projs} {Pi : PathElems}
-    {T : String} {αs : List (Option Lifetime)} {τs : List Value}
+    {T : String} {αs : List (Option LftVar)} {τs : List Value}
     (hD : D.WellFormed)
-    (hw : source.WellFormed D Δ)
+    (hw : source.WellFormedRec D Δ)
     (hls : source.AllValidLifetimes Γ) (hco : AccessCoherent D Δ Γ source)
     (hl : current.AllValidLifetimes Γ)
     (hs : SharedSubtype D Δ Γ source current)
@@ -946,7 +953,7 @@ theorem InitialAccess.finish_write
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current expanded leaf new new' out out' : Value}
     {Q : Projs} {Pi Pi_current : PathElems}
-    (hD : D.WellFormed) (hw : source.WellFormed D Δ) (hl : source.AllValidLifetimes Γ)
+    (hl : source.AllValidLifetimes Γ)
     (hb : SharedSubtype D Δ Γ expanded source)
     (ha : Access Γ expanded Q .immut leaf Pi)
     (hlife : ∀ Γ', source.AllValidLifetimes Γ' → expanded.AllValidLifetimes Γ')
@@ -959,12 +966,10 @@ theorem InitialAccess.finish_write
     SharedSubtype D Δ Γ out source ∧ SharedSubtype D Δ Γ out out' ∧
     (∀ Γ', source.AllValidLifetimes Γ' → out.AllValidLifetimes Γ') ∧
     (∀ Γ', BCValueAllFrozenDeep Γ' source → BCValueAllFrozenDeep Γ' out) := by
-  have hwe := (hb.wellFormed_iff hD).mpr hw
   obtain ⟨hout, houtLive⟩ :=
     ha.write_shared_refinement hbelow (hlnew Γ) hwrite (hlife Γ hl)
-  have hwo := (hout.wellFormed_iff hD).mpr hwe
   obtain ⟨hlo, hfo⟩ := ha.write_initial_support hwrite hlnew hfnew
-  exact ⟨.trans hD hwo hout hb, hr hwrite hwrite' htarget,
+  exact ⟨.transRule hout hb, hr hwrite hwrite' htarget,
     fun Γ' h => hlo Γ' (hlife Γ' h), fun Γ' h => hfo Γ' (hfrozen Γ' h)⟩
 
 end BorrowCheck.BC

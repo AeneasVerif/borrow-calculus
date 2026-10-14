@@ -148,11 +148,21 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       have hheader : (BC.Value.adt T ((αs.map Δ.layoutSubst.lft).map some)
           (τs.map (BC.Value.subst Δ.layoutSubst))).WellFormed D BC.TyVarCtx.empty :=
         BC.Value.WellFormed.adt_iff.mpr
-          ⟨⟨Td, hd, by simpa only [List.length_map] using hα,
-            by simpa only [List.length_map] using hτ⟩, hsourceArgs⟩
+          ⟨⟨Td, hd, by simpa only [List.length_map, List.bind_eq_flatMap, List.pure_def,
+              ← List.map_eq_flatMap] using hα,
+            by simpa only [List.length_map] using hτ⟩, hsourceArgs, by
+              simp only [List.bind_eq_flatMap, List.pure_def, ← List.map_eq_flatMap,
+                List.map_map, List.mem_map]
+              rintro _ ⟨a, -, rfl⟩
+              exact BC.LftVar.LC_free _ _⟩
       have hheader' : (BC.Value.adt T (αs_l.map some) τs_l).WellFormed D BC.TyVarCtx.empty :=
         BC.Value.WellFormed.adt_iff.mpr
-          ⟨⟨Td, hd, by simpa only [List.length_map] using hα_l', hτ_l⟩, htargetArgs⟩
+          ⟨⟨Td, hd, by simpa only [List.length_map, List.bind_eq_flatMap, List.pure_def,
+              ← List.map_eq_flatMap] using hα_l', hτ_l⟩, htargetArgs, by
+              simp only [List.bind_eq_flatMap, List.pure_def, ← List.map_eq_flatMap,
+                List.map_map, List.mem_map]
+              rintro _ ⟨a, -, rfl⟩
+              exact BC.LftVar.LC_free _ _⟩
       have hshapes : (τs.map (BC.Value.subst Δ.layoutSubst)).map BC.Value.shape =
           τs_l.map BC.Value.shape := by
         apply List.ext_getElem

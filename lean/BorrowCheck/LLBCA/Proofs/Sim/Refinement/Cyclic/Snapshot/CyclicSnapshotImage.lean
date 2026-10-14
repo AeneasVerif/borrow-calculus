@@ -133,7 +133,7 @@ theorem Env.SimInvariant.hiddenCyclicSnapshot
       (Ω.update i (v.cyclicSnapshot bases false ∅)).toBC = Ω.toBC := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  obtain ⟨bases, htable⟩ := hΩ.toWellFormed.snapshot_table
+  obtain ⟨bases, htable⟩ := hΩ.toWellFormed.snapshot_table hΩ.allLive
   have hclosed : Ω.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
   obtain ⟨hstep, hinv'⟩ := hinv.cyclicSnapshot_checked_of_bounds

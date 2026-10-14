@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.BC.Proofs.LayoutEquivalentWrite
+public import BorrowCheck.BC.Proofs.HR.WellFormedV
 
 @[expose] public section
 
@@ -11,11 +12,43 @@ theorem Value.LayoutEquivalent.compat {D : DeclCtx} {Δ : TyVarCtx} {v w : Value
     (hv : v.WellFormed D Δ) (hw : w.WellFormed D Δ) : Compat D v w :=
   (h.subtype hD Δ .empty ∅ hv hw).1.toCompat hD hv
 
+/-- Layout equivalence implies compatibility once the target is fully
+    well-formed and the source recursively well-formed. -/
+theorem Value.LayoutEquivalent.compatRec {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
+    (hD : D.WellFormed) (h : LayoutEquivalent D v w)
+    (hv : v.WellFormedRec D Δ) (hw : w.WellFormed D Δ) : Compat D v w :=
+  ((h.symm.subtypeRec hD Δ .empty ∅ hw.toLC hw.toRec hv).1.toCompatRec hD hw.toRec).symm
+
+/-- `Value.LayoutEquivalent.compat` from well-formedness outside the layout
+    annotations. -/
+theorem Value.LayoutEquivalent.compatV {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
+    (hD : D.WellFormed) (h : LayoutEquivalent D v w)
+    (hv : v.WellFormedRec D Δ) (hw : w.WellFormedV D Δ) : Compat D v w :=
+  ((h.symm.subtypeRecV hD Δ .empty ∅ hw.1 hw.2 hv).1.toCompatRec hD hw.2).symm
+
+/-- `Value.LayoutEquivalent.subtype` from well-formedness outside the layout
+    annotations. -/
+theorem Value.LayoutEquivalent.subtypeV {D : DeclCtx} {v w : Value}
+    (hD : D.WellFormed) (h : LayoutEquivalent D v w) (Δ : TyVarCtx) (Γ : LftCtx)
+    (Α : LftSet) (hv : v.WellFormedV D Δ) (hw : w.WellFormedRec D Δ) :
+    Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v :=
+  h.subtypeRecV hD Δ Γ Α hv.1 hv.2 hw
+
+/-- `Value.LayoutEquivalent.forgettable` from well-formedness outside the
+    layout annotations. -/
+theorem Value.LayoutEquivalent.forgettableV {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v w : Value}
+    (hD : D.WellFormed) (h : LayoutEquivalent D v w)
+    (hv : v.WellFormedV D Δ) (hw : w.WellFormedRec D Δ)
+    (hf : Forgettable D Δ Γ Α inside v) :
+    Forgettable D Δ Γ Α inside w :=
+  Forgettable.of_subtypeRecV hD hw (h.lcv hv.1) (h.subtypeV hD Δ Γ Α hv hw).2 hf
+
 /-- A layout-related actual input can enter a canonical subtyping derivation. -/
 theorem Env.LayoutEquivalent.subtype_left
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω_a Ω Ω' : Env}
     (hD : D.WellFormed) (h : LayoutEquivalent D Ω_a Ω)
-    (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ)
+    (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedRec D Δ)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ)
     (hs : EnvSubtype D Δ Γ Ω Ω') : EnvSubtype D Δ Γ Ω_a Ω' := by
   unfold LayoutEquivalent EnvSubtype at *
@@ -28,8 +61,33 @@ theorem Env.LayoutEquivalent.subtype_left
       cases hs with
       | cons hq hrest =>
           refine .cons ⟨hp.1.trans hq.1, ?_⟩ ?_
-          · exact ((hp.2.subtype hD Δ Γ ∅ (hwa p (List.mem_cons_self ..))
-              (hw q (List.mem_cons_self ..))).1).trans hq.2
+          · have hwq := hw q (List.mem_cons_self ..)
+            exact ((hp.2.symm.subtypeRec hD Δ Γ ∅ hwq.toLC hwq.toRec
+              (hwa p (List.mem_cons_self ..))).2).trans hq.2
+          · exact ih _ (fun p hp => hwa p (List.mem_cons_of_mem _ hp))
+              (fun q hq => hw q (List.mem_cons_of_mem _ hq)) hrest
+
+/-- `Env.LayoutEquivalent.subtype_left` from well-formedness outside the layout
+    annotations. -/
+theorem Env.LayoutEquivalent.subtype_leftV
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω_a Ω Ω' : Env}
+    (hD : D.WellFormed) (h : LayoutEquivalent D Ω_a Ω)
+    (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedRec D Δ)
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
+    (hs : EnvSubtype D Δ Γ Ω Ω') : EnvSubtype D Δ Γ Ω_a Ω' := by
+  unfold LayoutEquivalent EnvSubtype at *
+  generalize Ω_a.bindings = ps, Ω.bindings = qs, Ω'.bindings = rs at *
+  induction h generalizing rs with
+  | nil =>
+      cases hs with
+      | nil => exact .nil
+  | @cons p q ps qs hp htail ih =>
+      cases hs with
+      | cons hq hrest =>
+          refine .cons ⟨hp.1.trans hq.1, ?_⟩ ?_
+          · have hwq := hw q (List.mem_cons_self ..)
+            exact ((hp.2.symm.subtypeRecV hD Δ Γ ∅ hwq.1 hwq.2
+              (hwa p (List.mem_cons_self ..))).2).trans hq.2
           · exact ih _ (fun p hp => hwa p (List.mem_cons_of_mem _ hp))
               (fun q hq => hw q (List.mem_cons_of_mem _ hq)) hrest
 

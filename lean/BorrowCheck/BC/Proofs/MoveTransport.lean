@@ -81,7 +81,7 @@ private theorem Values.isMoveable_get {D : DeclCtx} {Δ : TyVarCtx} :
 /-- **Every declared field type of a moveable folded ADT is moveable** (non-relaxed
     analogue of the deleted `TypeDecl.fieldTypes_isMoveableD`). -/
 private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
-    {Δ : TyVarCtx} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)}
+    {Δ : TyVarCtx} {T : String} {T_d : TypeDecl} {αs : List (Option LftVar)}
     {τs : List Value} (hd : D.HasTypeDecl T T_d)
     (hlen : τs.length = T_d.typeVars.length)
     (hmv : Value.isMoveable D Δ (.adt T αs τs))
@@ -143,7 +143,7 @@ private theorem Forgettable.cons_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-! ### Inverting `SubtypeTF` for moveability, by source head -/
 
-private theorem resLoan_synthetic_size {α β : Option Lifetime} {p c f : Value} :
+private theorem resLoan_synthetic_size {α β : Option LftVar} {p c f : Value} :
     sizeOf (Value.mutLoan β f) < sizeOf (Value.resLoan α p c β f) := by
   have hα : 0 < sizeOf α := by
     cases α with
@@ -152,7 +152,7 @@ private theorem resLoan_synthetic_size {α β : Option Lifetime} {p c f : Value}
   simp only [Value.mutLoan.sizeOf_spec, Value.resLoan.sizeOf_spec]
   omega
 
-private theorem resBorrow_synthetic_size {α β : Option Lifetime} {p f : Value} :
+private theorem resBorrow_synthetic_size {α β : Option LftVar} {p f : Value} :
     sizeOf (Value.mutBorrow β f p) < sizeOf (Value.resBorrow α p β f) := by
   have hα : 0 < sizeOf α := by
     cases α with
@@ -302,7 +302,7 @@ theorem Subtype.isMoveable_inv_tuple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     forgettable, or its lifetime is dead/empty and its inner type sits below some
     moveable type. -/
 theorem Subtype.isMoveable_inv_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {α : Option Lifetime} {τ_i τ₀ : Value}
+    {Α : LftSet} {α : Option LftVar} {τ_i τ₀ : Value}
     (h : SubtypeTF D Δ Γ Α (.mutLoan α τ_i) τ₀) (hmv : τ₀.isMoveable D Δ) :
     Forgettable D Δ Γ Α false (.mutLoan α τ_i) ∨
       ((α = none ∨ LftDead Γ α) ∧
@@ -380,7 +380,7 @@ theorem Subtype.isMoveable_inv_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
 /-- A reserved loan below a moveable type is forgettable, or its future-loan
     observer is dead and that future loan lies below a moveable type. -/
 theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {α β : Option Lifetime} {p c f τ : Value}
+    {Α : LftSet} {α β : Option LftVar} {p c f τ : Value}
     (h : SubtypeTF D Δ Γ Α (.resLoan α p c β f) τ) (hmv : τ.isMoveable D Δ) :
     Forgettable D Δ Γ Α false (.resLoan α p c β f) ∨
       (LftDead Γ β ∧ ∃ ρ, Subtype D Δ Γ Α (.mutLoan β f) ρ ∧ ρ.isMoveable D Δ) := by
@@ -475,7 +475,7 @@ theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     `β` live, `Γ; {β} ⊢ shrLoan β a ≤ a` holds, `a` is moveable, and neither
     disjunct below does. -/
 theorem Subtype.isMoveable_inv_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {α : Option Lifetime} {τ_i τ₀ : Value}
+    {α : Option LftVar} {τ_i τ₀ : Value}
     (h : SubtypeTF D Δ Γ ∅ (.shrLoan α τ_i) τ₀) (hmv : τ₀.isMoveable D Δ) :
     Forgettable D Δ Γ ∅ false (.shrLoan α τ_i) ∨
       ((α = none ∨ LftDead Γ α) ∧
@@ -643,6 +643,58 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
         | mutLoanDeadLeft he | shrLoanDeadLeft he | shrLoanSubsumed he =>
             exact absurd he (by simp)
   exact key (sizeOf τ₀ + 1) (Nat.lt_succ_self _) h hmv
+
+/-- Sanitizing a moveable type keeps it moveable: a bound lifetime becomes `∅`,
+    which is the only loan lifetime moveability accepts. -/
+theorem Value.isMoveable_sanitize {D : DeclCtx} {Δ : TyVarCtx} (τ : Value) :
+    τ.isMoveable D Δ → (τ.sanitize []).isMoveable D Δ := by
+  apply Value.rec
+    (motive_1 := fun τ => τ.isMoveable D Δ → (τ.sanitize []).isMoveable D Δ)
+    (motive_2 := fun τs => ∀ bs : List Bool,
+      (Values.isMoveable D Δ τs → Values.isMoveable D Δ (τs.map (Value.sanitize []))) ∧
+      (Values.isMoveableSel D Δ τs bs →
+        Values.isMoveableSel D Δ (τs.map (Value.sanitize [])) bs))
+    (t := τ)
+  case lit | var | symbolic | bot | mutBorrow | shrBorrow | resBorrow | box | fnPtr =>
+    intros; simp_all [Value.sanitize, Value.isMoveable]
+  case tuple =>
+    intro τs ih h
+    simp only [Value.sanitize, Value.isMoveable] at h ⊢
+    exact (ih []).1 h
+  case mutLoan | shrLoan =>
+    intro α τ ih h
+    simp only [Value.sanitize, Value.isMoveable] at h ⊢
+    obtain ⟨rfl, h⟩ := h
+    exact ⟨rfl, ih h⟩
+  case resLoan =>
+    intro α p c β f _ _ ihf h
+    simp only [Value.sanitize, Value.isMoveable] at h ⊢
+    obtain ⟨rfl, rfl, h⟩ := h
+    exact ⟨rfl, rfl, ihf h⟩
+  case adt =>
+    intro T αs τs ih h
+    simp only [Value.sanitize, Value.isMoveable] at h ⊢
+    obtain ⟨T_d, C, hd, hm, hs⟩ := h
+    exact ⟨T_d, C, hd, hm, (ih C).2 hs⟩
+  case cons =>
+    intro T n τs υs _ ihυ h
+    simp only [Value.sanitize, Value.isMoveable] at h ⊢
+    exact (ihυ []).1 h
+  case ifThenElse =>
+    intro s τ₀ τ₁ ih₀ ih₁ h
+    simp only [Value.sanitize, Value.isMoveable] at h ⊢
+    exact ⟨ih₀ h.1, ih₁ h.2⟩
+  case nil =>
+    intro bs
+    exact ⟨fun _ => trivial, fun _ => by simp [Values.isMoveableSel]⟩
+  case cons =>
+    intro τ τs ih ihs bs
+    refine ⟨fun h => ⟨ih h.1, (ihs []).1 h.2⟩, fun h => ?_⟩
+    cases bs with
+    | nil => simp [Values.isMoveableSel]
+    | cons b bs =>
+        simp only [List.map_cons, Values.isMoveableSel] at h ⊢
+        exact ⟨fun hb => ih (h.1 hb), (ihs bs).2 h.2⟩
 
 end BorrowCheck.BC
 

@@ -85,12 +85,8 @@ theorem MatchPreparation.read_sharedBorrow
       have hi₁ := h₁.refinement.preserves hinv
       obtain ⟨i₁, c₁, hr₁, hb₁, hc₁⟩ := ih₁ hinv hr
       obtain ⟨i₂, c₂, hr₂, hb₂, hc₂⟩ := ih₂ hi₁ hr₁
-      have hi₂ := h₂.refinement.preserves hi₁
-      have hwf : Env.WellFormedAndLive D Δ Γ target := by
-        simpa only [Env.consAnonList_nil] using hi₂.core.wellFormedAndLive
-      have hw := Env.wellFormed_read_at hwf.bindingsWf hr₂
-      exact ⟨i₂, c₂, hr₂, BC.SharedSubtype.trans hwf.declsWf hw.2.2.1 hb₂ hb₁,
-        BC.SharedSubtype.trans hwf.declsWf hw.2.2.2 hc₂ hc₁⟩
+      exact ⟨i₂, c₂, hr₂, BC.SharedSubtype.transRule hb₂ hb₁,
+        BC.SharedSubtype.transRule hc₂ hc₁⟩
 
 theorem MatchPreparation.shared_prefix
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

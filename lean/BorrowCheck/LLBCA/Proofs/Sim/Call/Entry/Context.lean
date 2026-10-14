@@ -34,7 +34,7 @@ theorem callee_context_morphism {D : BC.DeclCtx} {f_d : BC.FunDecl}
   have hΓ : BC.Ctx.Le Γ Γ.freeze :=
     ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
   have hdead : ∀ {β}, BC.LftDead (f_d.lftCtx hwf.validLftCtx) β →
-      BC.LftDead Γ.freeze (β.map σ.applyLft) := by
+      BC.LftDead Γ.freeze (BC.LftVar.mapFree (Option.map σ.applyLft) β) := by
     intro β hd
     cases hd with
     | @mem b hb =>
@@ -42,19 +42,34 @@ theorem callee_context_morphism {D : BC.DeclCtx} {f_d : BC.FunDecl}
           simpa [BC.LftLive, BC.FunDecl.lftCtx] using hb
         exact .mem (hfresh.2 b hbound).1
     | empty => exact .empty
+  have hsubst : ∀ x ∈ f_d.lifetimes, f_d.lftSubst αs x = some (σ.applyLft x) := by
+    intro x hx
+    have hm := BC.TypeDecl.lftArg_map (T_d := f_d.binders) (αs := αs.map some)
+      (f := Option.map BC.LftVar.free) rfl (α := x)
+    rw [List.map_map] at hm
+    have hfun : (Option.map BC.LftVar.free ∘ some : Lifetime → Option BC.LftVar) =
+        fun α => some (BC.LftVar.free α) := rfl
+    rw [hfun, lftArg_of_signature hwf.1 hσ hx] at hm
+    rw [lftSubst_eq_lftArg]
+    cases hc : f_d.binders.lftArg (αs.map some) x with
+    | none =>
+        rw [hc] at hm
+        cases hm
+    | some y =>
+        rw [hc] at hm
+        injection hm with hm
+        injection hm with hm
+        rw [hm]
   refine ⟨rfl, ?_, hdead⟩
   intro α β hle
   induction hle with
-  | refl heq => exact .refl (congrArg (Option.map σ.applyLft) heq)
+  | refl heq => exact .refl (congrArg _ heq)
   | @assum a b hc =>
       have hstored : (⟨a, b⟩ : BC.LftConstraint) ∈ f_d.lifetimeConstraints :=
-        (BC.LftConstraint.mem_toFinset f_d.lifetimes.toFinset _
-          (by grind) ⟨a, b⟩).mp hc
+        List.mem_toFinset.mp hc
       have hab := hwf.validLftCtx ⟨a, b⟩ hstored
-      have ha := lftArg_of_signature hwf.1 hσ hab.1
-      have hb := lftArg_of_signature hwf.1 hσ hab.2
       have horder := hconstraints ⟨a, b⟩ hstored
-      rw [lftSubst_eq_lftArg, lftSubst_eq_lftArg, ha, hb] at horder
+      rw [hsubst a hab.1, hsubst b hab.2] at horder
       exact hΓ.lftLe horder
   | trans h₁ h₂ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe hd => exact .deadLe (hdead hd)

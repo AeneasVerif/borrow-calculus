@@ -7,77 +7,89 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewConstru
 
 namespace BorrowCheck.LLBCA.Call
 
-private theorem bc_values_valid_iff {Γ : BC.LftCtx} {τs : List BC.Value} :
-    BC.Values.AllValidLifetimes Γ τs ↔ ∀ τ ∈ τs, τ.AllValidLifetimes Γ := by
+private theorem bc_values_valid_iff {Γ : BC.LftCtx} {τs : List BC.Value} {A : List Nat} :
+    BC.Values.AllValidLifetimes Γ τs A ↔ ∀ τ ∈ τs, τ.AllValidLifetimes Γ A := by
   induction τs with
   | nil => simp [BC.Values.AllValidLifetimes]
   | cons τ τs ih => simp [BC.Values.AllValidLifetimes, ih]
 
-private theorem frozen_opt_valid {Γ : BC.LftCtx} {α : Option Lifetime}
-    (h : BC.LftFrozenOpt Γ α) : BC.LftLiveOpt Γ.frozenOnly α := by
-  cases α with
-  | none => exact h.elim
-  | some α => exact h
+private theorem frozen_opt_valid {Γ : BC.LftCtx} {α : Option BC.LftVar} {A : List Nat}
+    (hlc : BC.LftVar.LC A α) (h : LftFrozenOrBound Γ α) :
+    BC.LftValidOrBound Γ.frozenOnly α A := by
+  rcases α with _ | (α | b)
+  · exact h.elim
+  · exact h
+  · exact hlc
 
-theorem bc_frozen_valid {Γ : BC.LftCtx} {τ : BC.Value}
-    (h : BCValueAllFrozenDeep Γ τ) : τ.AllValidLifetimes Γ.frozenOnly := by
-  induction τ using BC.Value.induct with
+/-- Frozen lifetimes are valid in the frozen-only context; bound ones are valid
+    because the type is locally closed. -/
+theorem bc_frozen_valid {Γ : BC.LftCtx} {τ : BC.Value} {A : List Nat}
+    (hlc : τ.LC A) (h : BCValueAllFrozenDeep Γ τ) : τ.AllValidLifetimes Γ.frozenOnly A := by
+  induction τ using BC.Value.induct generalizing A with
   | symbolic s l => trivial
   | ifThenElse s left right ihl ihr =>
       simp only [BCValueAllFrozenDeep] at h
-      exact ⟨ihl h.1, ihr h.2⟩
+      exact ⟨ihl hlc.1 h.1, ihr hlc.2 h.2⟩
   | resLoan α p c β f ihp ihc ihf =>
       simp only [BCValueAllFrozenDeep] at h
-      exact ⟨frozen_opt_valid h.1, frozen_opt_valid h.2.1,
-        ihp h.2.2.1, ihc h.2.2.2.1, ihf h.2.2.2.2⟩
+      exact ⟨frozen_opt_valid hlc.1 h.1, frozen_opt_valid hlc.2.2.2.1 h.2.1,
+        ihp hlc.2.1 h.2.2.1, ihc hlc.2.2.1 h.2.2.2.1, ihf hlc.2.2.2.2 h.2.2.2.2⟩
   | resBorrow α p β f ihp ihf =>
       simp only [BCValueAllFrozenDeep] at h
-      exact ⟨frozen_opt_valid h.1, frozen_opt_valid h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
+      exact ⟨frozen_opt_valid hlc.1 h.1, frozen_opt_valid hlc.2.2.1 h.2.1,
+        ihp hlc.2.1 h.2.2.1, ihf hlc.2.2.2 h.2.2.2⟩
   | lit l => trivial
   | var name => trivial
   | tuple τs ih =>
       simp only [BCValueAllFrozenDeep] at h
-      exact bc_values_valid_iff.mpr (fun τ ht => ih τ ht (h τ ht))
-  | fnPtr τs τ ihs ih =>
+      simp only [BC.Value.LC, BC.Values.LC_iff] at hlc
+      exact bc_values_valid_iff.mpr (fun τ ht => ih τ ht (hlc τ ht) (h τ ht))
+  | fnPtr n C τs τ ihs ih =>
       simp only [BCValueAllFrozenDeep] at h
-      exact ⟨bc_values_valid_iff.mpr (fun τ' ht => ihs τ' ht (h.1 τ' ht)), ih h.2⟩
+      simp only [BC.Value.LC, BC.Values.LC_iff] at hlc
+      exact ⟨h.1, hlc.1,
+        bc_values_valid_iff.mpr (fun τ' ht => ihs τ' ht (hlc.2.1 τ' ht) (h.2.1 τ' ht)),
+        ih hlc.2.2 h.2.2⟩
   | mutBorrow α τp τc ihp ihc =>
       simp only [BCValueAllFrozenDeep] at h
-      exact ⟨frozen_opt_valid h.1, ihp h.2.1, ihc h.2.2⟩
+      exact ⟨frozen_opt_valid hlc.1 h.1, ihp hlc.2.1 h.2.1, ihc hlc.2.2 h.2.2⟩
   | shrBorrow α τ ih =>
       simp only [BCValueAllFrozenDeep] at h
-      exact ⟨frozen_opt_valid h.1, ih h.2⟩
+      exact ⟨frozen_opt_valid hlc.1 h.1, ih hlc.2 h.2⟩
   | mutLoan α τ ih =>
       simp only [BCValueAllFrozenDeep] at h
-      exact ⟨frozen_opt_valid h.1, ih h.2⟩
+      exact ⟨frozen_opt_valid hlc.1 h.1, ih hlc.2 h.2⟩
   | shrLoan α τ ih =>
       simp only [BCValueAllFrozenDeep] at h
-      exact ⟨frozen_opt_valid h.1, ih h.2⟩
+      exact ⟨frozen_opt_valid hlc.1 h.1, ih hlc.2 h.2⟩
   | box τ ih =>
       simp only [BCValueAllFrozenDeep] at h
-      exact ih h
+      exact ih hlc h
   | adt T αs τs ih =>
       simp only [BCValueAllFrozenDeep] at h
-      exact ⟨fun α ha => frozen_opt_valid (h.1 α ha),
-        bc_values_valid_iff.mpr (fun τ ht => ih τ ht (h.2 τ ht))⟩
+      simp only [BC.Value.LC, BC.Values.LC_iff] at hlc
+      exact ⟨fun α ha => frozen_opt_valid (hlc.1 α ha) (h.1 α ha),
+        bc_values_valid_iff.mpr (fun τ ht => ih τ ht (hlc.2 τ ht) (h.2 τ ht))⟩
   | cons T n τs vs iht ihv =>
       simp only [BCValueAllFrozenDeep] at h
-      exact bc_values_valid_iff.mpr (fun v hv => ihv v hv (h v hv))
+      simp only [BC.Value.LC, BC.Values.LC_iff] at hlc
+      exact bc_values_valid_iff.mpr (fun v hv => ihv v hv (hlc.2 v hv) (h v hv))
   | bot τ ih => trivial
 
-private theorem frozen_opt_intersection {Γ₀ Γ : BC.LftCtx} {α : Option Lifetime}
-    (hf : BC.LftFrozenOpt Γ α) (hv : BC.LftLiveOpt Γ₀.frozenOnly α) :
-    BC.LftFrozenOpt Γ₀ α := by
-  cases α with
-  | none => exact hf.elim
-  | some α => exact hv
+private theorem frozen_opt_intersection {Γ₀ Γ : BC.LftCtx} {α : Option BC.LftVar}
+    {A : List Nat} (hf : LftFrozenOrBound Γ α) (hv : BC.LftValidOrBound Γ₀.frozenOnly α A) :
+    LftFrozenOrBound Γ₀ α := by
+  rcases α with _ | (α | b)
+  · exact hf.elim
+  · exact hv
+  · trivial
 
 /-- Ambient strict frozenness excludes empty lifetimes; validity in the
 original frozen-only context then recovers the original strict frozen set. -/
-theorem bc_frozen_intersection {Γ₀ Γ : BC.LftCtx} {τ : BC.Value}
-    (hf : BCValueAllFrozenDeep Γ τ) (hv : τ.AllValidLifetimes Γ₀.frozenOnly) :
+theorem bc_frozen_intersection {Γ₀ Γ : BC.LftCtx} {τ : BC.Value} {A : List Nat}
+    (hf : BCValueAllFrozenDeep Γ τ) (hv : τ.AllValidLifetimes Γ₀.frozenOnly A) :
     BCValueAllFrozenDeep Γ₀ τ := by
-  induction τ using BC.Value.induct with
+  induction τ using BC.Value.induct generalizing A with
   | symbolic s l => simp only [BCValueAllFrozenDeep]
   | ifThenElse s left right ihl ihr =>
       simp only [BCValueAllFrozenDeep] at hf ⊢
@@ -95,10 +107,10 @@ theorem bc_frozen_intersection {Γ₀ Γ : BC.LftCtx} {τ : BC.Value}
   | tuple τs ih =>
       simp only [BCValueAllFrozenDeep] at hf ⊢
       exact fun τ ht => ih τ ht (hf τ ht) (bc_values_valid_iff.mp hv τ ht)
-  | fnPtr τs τ ihs ih =>
+  | fnPtr n C τs τ ihs ih =>
       simp only [BCValueAllFrozenDeep] at hf ⊢
-      exact ⟨fun τ' ht => ihs τ' ht (hf.1 τ' ht) (bc_values_valid_iff.mp hv.1 τ' ht),
-        ih hf.2 hv.2⟩
+      exact ⟨hv.1, fun τ' ht => ihs τ' ht (hf.2.1 τ' ht) (bc_values_valid_iff.mp hv.2.2.1 τ' ht),
+        ih hf.2.2 hv.2.2.2⟩
   | mutBorrow α τp τc ihp ihc =>
       simp only [BCValueAllFrozenDeep] at hf ⊢
       exact ⟨frozen_opt_intersection hf.1 hv.1, ihp hf.2.1 hv.2.1,
@@ -130,7 +142,7 @@ theorem initial_write_var_frozen
     {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ₀ τ'₀ τ : BC.Value}
-    (hf : Γ₀.frozen ⊆ Γ.frozen)
+    (hf : Γ₀.frozen ⊆ Γ.frozen) (hlc : τ₀.LC [])
     (hlive : ∀ Ξ, τ₀.AllValidLifetimes Ξ → τ'₀.AllValidLifetimes Ξ)
     (hguard : BCValueAllFrozenDeep Γ τ₀ → BCValueAllFrozenDeep Γ τ'₀)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w},
@@ -144,7 +156,7 @@ theorem initial_write_var_frozen
     cases hv
   · intro hold
     have hambient := Value.Frozen.mono hf hold
-    have hvalid := hlive Γ₀.frozenOnly (bc_frozen_valid hold.2.1)
+    have hvalid := hlive Γ₀.frozenOnly (bc_frozen_valid hlc hold.2.1)
     exact ⟨hold.1, bc_frozen_intersection (hguard hambient.2.1) hvalid, hold.2.2⟩
 
 theorem initial_write_binding_validity

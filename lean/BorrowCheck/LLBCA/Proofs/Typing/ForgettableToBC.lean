@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
     Needed because `toBC`'s hidden-ML case erases the loan wrapper, leaving only
     that view in the BC image. -/
 private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {β : Option BC.LftVar}
     {τ : BC.Value}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
     BC.Forgettable D Δ Γ Α inside τ := by
@@ -54,9 +54,9 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case ifThenElse => intros; trivial
   case fnPtr => intros; trivial
   case fnPtr =>
-      intro Α inside v f αs τs τ_fn hv Αwf allowDead hwf
+      intro Α inside v f τs τ_fn τ_fn_0 hv Αwf allowDead hwf
       subst hv
-      obtain ⟨τs', τ', hτ⟩ := hwf.fnPtr_shape
+      obtain ⟨n, C, τs', τ', hτ⟩ := hwf.fnPtr_shape
       simp only [Value.toBC]
       exact .fnPtr hτ
   case ifThenElse =>
@@ -300,15 +300,31 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
           subst αs
           simpa only [Value.toBC] using hbc
 
+/-- An LLBCα lifetime, read as a BC lifetime variable, is locally closed. -/
+theorem lftVar_LC_ofOpt (a : Option Lifetime) (A : List Nat) :
+    BC.LftVar.LC A (BC.LftVar.ofOpt a) := by
+  cases a with
+  | none => trivial
+  | some _ => trivial
+
+/-- An LLBCα lifetime, lifted monadically to a BC lifetime variable, is
+    locally closed. -/
+theorem lftVar_LC_bind (a : Option Lifetime) (A : List Nat) :
+    BC.LftVar.LC A (do let x ← a; pure (BC.LftVar.free x)) := by
+  cases a with
+  | none => trivial
+  | some _ => trivial
+
 theorem Forgettable.of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
     {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
+    {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
     (hto : v.toBC = τ)
     (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
     Forgettable D Δ Γ Α inside v := by
-  exact transportForgettableBackward hD hwf hto hforget
+  exact transportForgettableBackward hD hwf hval hto hforget
 
 /-- At `inside = true` the forgettability index is inert, so the value may be
     well formed at any index `Α'`. -/
@@ -317,10 +333,11 @@ theorem Forgettable.of_toBC_inside {Δ : TyVarCtx}
     {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α' allowDead)
+    {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
     (hto : v.toBC = τ)
     (hforget : BC.Forgettable D Δ.toBC Γ Α true τ) :
     Forgettable D Δ Γ Α true v :=
-  (transportForgettableBackward hD hwf hto
+  (transportForgettableBackward hD hwf hval hto
     (hforget.change_alpha (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)
 
 

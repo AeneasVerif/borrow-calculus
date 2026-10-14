@@ -74,7 +74,8 @@ theorem callee_reorg_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   · exact envSubtype_subst hD f_d.typeVars.toFinset
       (liftContext_source_morphism hσlft hfresh hsig) (type_variable_forget_support f_d)
       (callee_type_variable_forgettable hD hσty hw hl hf
-        (fun _ hc => liftContext_caller_constraint hc)) ha h
+        (fun _ hc => liftContext_caller_constraint hc))
+      (callee_type_variable_wellFormed hσty hw) ha h
   · intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact callee_allValid_subst hσty hfallback hl (hvalid q hq)

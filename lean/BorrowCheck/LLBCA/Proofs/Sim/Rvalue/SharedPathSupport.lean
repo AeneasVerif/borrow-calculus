@@ -48,7 +48,7 @@ theorem Value.HiddenPeel.closedCycles {v w : Value} {P : PathElems}
       subst hv
       exact ih (hc.child (e := .loan) trivial rfl)
 
-private theorem dead_not_nonempty {Γ : BC.LftCtx} {α : Option Lifetime}
+private theorem dead_not_nonempty {Γ : BC.LftCtx} {α : Option BC.LftVar}
     (hd : BC.LftDead Γ α) (hl : BC.LftLiveNonempty Γ α) : False := by
   cases hd with
   | empty => exact hl
@@ -82,7 +82,7 @@ theorem Value.ReservedImage.not_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   | deadShrBorrow | box | adt | bot | ifThenElse | fnPtr => simp [Value.ReservedImage] at h
 
 theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α : Option Lifetime} {f : BC.Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α : Option BC.LftVar} {f : BC.Value}
     (h : v.ReservedImage (.mutLoan α f)) (hw : v.WellFormed D Δ Γ Α)
     (hal : v.AllValidLifetimes Γ) (hd : BC.LftDead Γ α) : False := by
   cases v with
@@ -116,30 +116,32 @@ theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- An accessible exact RL image comes from a visible pending RL, not an
 activated annotation or an opaque retained future. -/
 theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α β : Option Lifetime}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α β : Option BC.LftVar}
     {p c f : BC.Value} (hw : v.WellFormed D Δ Γ Α)
     (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles)
     (hg : ∀ ℓ a w, v ≠ .shrLoan false ℓ a w)
     (he : v.toBC = .resLoan α p c β f) (ha : BC.LftLiveNonempty Γ α) :
-    ∃ ℓ a₀ current vis b₀, ∃ b : Lifetime, ∃ f₀ ts,
-      v = .resLoan true ℓ a₀ α p current vis b₀ b f₀ ts ∧
-      β = some b ∧ current.toBC = c ∧ latestFuture f₀ ts = f := by
+    ∃ a : Lifetime, α = some (.free a) ∧ ∃ ℓ a₀ current vis b₀, ∃ b : Lifetime, ∃ f₀ ts,
+      v = .resLoan true ℓ a₀ (some a) p current vis b₀ b f₀ ts ∧
+      β = some (.free b) ∧ current.toBC = c ∧ latestFuture f₀ ts = f := by
   cases v with
   | resLoan res ℓ a₀ a p₀ current vis b₀ b f₀ ts =>
-      obtain ⟨b, rfl, hbLive⟩ := hw.2.1.live_right b₀ rfl hal.2.2.1
+      obtain ⟨b, rfl, hbLive⟩ := LftLe.live_right_coe hw.2.1 b₀ rfl hal.2.2.1
       cases res with
       | false =>
           cases vis with
           | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hbLive).elim
           | true => simp [Value.toBC] at he
       | true =>
-          simp only [Value.toBC, BC.Value.resLoan.injEq] at he
+          simp only [Value.toBC, BC.Value.resLoan.injEq, BC.LftVar.monadLift_eq_ofOpt] at he
           obtain ⟨rfl, rfl, hcurrent, hb, hf⟩ := he
-          exact ⟨ℓ, a₀, current, vis, b₀, b, f₀, ts, rfl, hb.symm, hcurrent, hf⟩
+          rcases a with _ | a
+          · exact ha.elim
+          · exact ⟨a, rfl, ℓ, a₀, current, vis, b₀, b, f₀, ts, rfl, hb.symm, hcurrent, hf⟩
   | activatedResLoan a p₀ c₀ b f₀ l =>
       simp only [Value.toBC, BC.Value.resLoan.injEq] at he
       exact (dead_not_nonempty (he.1 ▸ hw.1) ha).elim
-  | fnPtr f αs τs τ_fn =>
+  | fnPtr f τs τ_fn =>
       simp only [Value.toBC] at he
       exact (Value.WellFormed.fnPtr_visible_absurd hw (by rw [he]; rfl)).elim
   | mutLoan vis =>

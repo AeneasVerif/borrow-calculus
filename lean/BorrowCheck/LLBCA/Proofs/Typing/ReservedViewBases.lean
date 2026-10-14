@@ -32,7 +32,7 @@ theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
 
 theorem SharedSubtypeVT.pendingBorrow_initial_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
-    {ℓ : LoanId} {α₀ α β₀ γ : Lifetime} {β reservation : Option Lifetime}
+    {ℓ : LoanId} {α₀ α β₀ γ : Lifetime} {β : Option Lifetime} {reservation : Option BC.LftVar}
     {p f₀ f promise future : BC.Value} {ts : List BC.Value}
     (hD : D.WellFormed)
     (hw : (Value.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f).WellFormed D Δ Γ Α allow)
@@ -44,7 +44,7 @@ theorem SharedSubtypeVT.pendingBorrow_initial_current
   cases h with
   | resBorrow he hα hβ hm hf hs =>
       cases he
-      have hp := (hw.2.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.2.2.1
+      have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.1
       exact .transRule hp (hs.resBorrow_components hγ).2.2.2
   | resBorrowRight he hi =>
       cases he
@@ -72,7 +72,7 @@ theorem SharedSubtypeVT.cyclicBorrow_live_current
   cases h with
   | cyclicResBorrow he ht hβ hm hf hs =>
       cases he; cases ht
-      exact .transRule ((hw.2.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.2.1) hs
+      exact .transRule ((hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.1) hs
   | lit he | var he | mutBorrow he | cyclicMutBorrow he | deadMutBorrow he
   | shrBorrow he | deadShrBorrow he
   | mutLoan he | virtualMutLoan he | cyclicMutLoan he | fakeMutLoan he

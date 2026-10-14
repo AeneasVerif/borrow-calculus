@@ -201,9 +201,9 @@ theorem Access.write_constructor_refinement
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source target : Value} {P : Projs} {Pi : PathElems} {k : Capa}
     {T : String} {T_d : TypeDecl} {c : Nat}
-    {αs : List (Option Lifetime)} {τs : List Value}
+    {αs : List (Option LftVar)} {τs : List Value}
     (ha : Access Γ source P k (.adt T αs τs) Pi)
-    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hlenα : αs.length = T_d.lifetimes.length)
     (hw : Write source Pi (.cons T c τs (T_d.fieldTypes c αs τs)) target)
     (hl : source.AllValidLifetimes Γ) :
@@ -212,7 +212,7 @@ theorem Access.write_constructor_refinement
     (.consAdt rfl rfl hT hlenα rfl (fun _ _ => .refl rfl) hc rfl rfl
       (fun i hi => .refl (show _ = (T_d.fieldTypes c αs τs)[i]'hi from rfl)))
     (fun h => live_of_mem
-      (fun τ hτ => TypeDecl.fieldTypes_allLive h.1 h.2 c (τ := τ) hτ))
+      (fun τ hτ => TypeDecl.fieldTypes_allLive hD hT h.1 h.2 c (τ := τ) hτ))
     hw hl
 
 /-- Lift a declaration-aware variance certificate to the selected constructor.
@@ -221,7 +221,7 @@ theorem Access.write_constructor_refinement
 theorem SharedSubtype.unfold_constructor
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T : String} {T_d : TypeDecl} {c : Nat}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
     (hwf : (Value.adt T αs τs).WellFormed D Δ)
     (hlenα : αs.length = αs'.length)
@@ -234,16 +234,16 @@ theorem SharedSubtype.unfold_constructor
       (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
   have hhead : SharedSubtype D Δ Γ (.adt T αs τs) (.adt T αs' τs') :=
     .adt rfl rfl hT hlenα hα hlenτ hτ
-  have hwf' := (hhead.wellFormed_iff hD).mp hwf
-  obtain ⟨⟨T_d₀, hd₀, hla, hlt⟩, hargs⟩ := Value.WellFormed.adt_iff.mp hwf
-  obtain ⟨⟨T_d₁, hd₁, hla', hlt'⟩, hargs'⟩ := Value.WellFormed.adt_iff.mp hwf'
+  have hwf' := (hhead.wellFormedRec_iff hD).mp hwf.toRec
+  obtain ⟨⟨T_d₀, hd₀, hla, hlt⟩, hargs⟩ := Value.WellFormedRec.adt_iff.mp hwf.toRec
+  obtain ⟨⟨T_d₁, hd₁, hla', hlt'⟩, hargs'⟩ := Value.WellFormedRec.adt_iff.mp hwf'
   obtain rfl := hT.unique hd₀
   obtain rfl := hT.unique hd₁
   have hok : SubstWfOk D T_d Δ τs τs' :=
     ⟨hD, hlt, hlt', hargs, hargs', SharedSubtypeV.map_shape hlenτ hτ⟩
   refine .cons rfl rfl hlenτ ?_ (by simp [TypeDecl.fieldTypes]) ?_
   · intro j hj
-    exact Compat.ofShape (hargs _ (List.getElem_mem hj))
+    exact Compat.ofShapeRec (hargs _ (List.getElem_mem hj))
       (hargs' _ (List.getElem_mem (by omega))) (hτ j hj).toShape
   · exact TypeDecl.fieldTypes_sharedSubtype
       (hD.consistent hT) (hD.wfVarianceCond hT) (hD.wellFormedCtors hT)
@@ -256,7 +256,7 @@ theorem SharedSubtype.unfold_constructor
 theorem SharedSubtype.constructor_common_refinement
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T : String} {T_d : TypeDecl} {c : Nat}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
     (hc : c < T_d.constructors.length)
     (hwf : (Value.adt T αs τs).WellFormed D Δ)
@@ -280,7 +280,7 @@ theorem SharedSubtype.constructor_common_refinement
     SharedSubtype.unfold_constructor hD hT hwf hlenα hα hlenτ hτ, ?_⟩
   intro Γ' hl
   exact live_of_mem
-    (fun τ hτ => TypeDecl.fieldTypes_allLive hl.1 hl.2 c (τ := τ) hτ)
+    (fun τ hτ => TypeDecl.fieldTypes_allLive hD hT hl.1 hl.2 c (τ := τ) hτ)
 
 end BorrowCheck.BC
 

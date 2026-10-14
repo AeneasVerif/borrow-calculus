@@ -29,7 +29,7 @@ theorem return_bound_pullback_namespace
     {x : String} {τ τ_out : BC.Value}
     (hD : D.WellFormed) (hi : Env.SimInvariant D Δ Γ [] Ω)
     (hν : Function.Injective ν) (ha : NamespaceAgrees support ν₀ ν)
-    (hs : τ_out.symbols ⊆ support)
+    (hs : τ_out.symbols ⊆ support) (hcout : τ_out.LCv [])
     (hl : (Ω.toBCWithSymbols ν).lookupVar x = some τ)
     (ht : BC.Subtype D Δ.toBC Γ ∅ τ (τ_out.substSymbols ν₀)) :
     ∃ τ_raw, Ω.toBC.lookupVar x = some τ_raw ∧
@@ -47,9 +47,10 @@ theorem return_bound_pullback_namespace
         rw [← ha s (hs hmem)]
         exact hρ s
       _ = τ_out := BC.Value.substSymbols_id _
-  have hw := lookupVar_wellFormed (actual_return_wellFormed hi ν) hl
-  have ht' := ht.substSymbols_of_compat hD
+  have hw := lookupVar_wellFormedRec (actual_return_wellFormed hi ν) hl
+  have ht' := ht.substSymbols_of_compatRec hD
     (fun hw => hw.compat_substSymbols ρ) hw
+    (lookupVar_lcv (namespace_bindings_lcv hi ν) hl) (hcout.substSymbols ν₀)
   rw [hfixed] at ht'
   refine ⟨τ.substSymbols ρ, ?_, ht'⟩
   have hl' := congrArg (Option.map (BC.Value.substSymbols ρ)) hl
@@ -72,7 +73,7 @@ theorem callee_subtype_namespace
     (hlargs : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (hforget : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ Γ ∅ false τ)
-    (hwv : v.WellFormed D f_d.tyVarCtx) (hww : w.WellFormed D f_d.tyVarCtx)
+    (hwv : v.WellFormedV D f_d.tyVarCtx) (hww : w.WellFormed D f_d.tyVarCtx)
     (hs : BC.Subtype D f_d.tyVarCtx Ξ ∅ v w) :
     BC.Subtype D Δ (liftContext Γ Ξ σ.applyLft) ∅
       (instantiateValueWithSymbols ν σ v) (instantiateValueWithSymbols ν σ w) := by
@@ -85,17 +86,20 @@ theorem callee_subtype_namespace
     apply Finset.mem_union_right
     exact (mem_foldl_union (fun a => (σ.applyTy a).symbols) f_d.typeVars ∅ s).mpr
       (Or.inr ⟨a, ha, hmem⟩)
-  have hs₀ := hs.substSymbols_of_compat hD
-    (fun hw => hw.compat_substSymbols η.symm) hwv
+  have hs₀ := hs.substSymbols_of_compatRec hD
+    (fun hw => hw.compat_substSymbols η.symm) hwv.toRec hwv.1 hww.toLC.toLCv
   have hs₁ := callee_subtype_subst hD hσlft hσty hfresh hsig hwargs hlargs hforget
     (hwv.substSymbols η.symm).arityOk (hww.substSymbols η.symm).arityOk hs₀
   simp only [Finset.image_empty] at hs₁
-  have hwraw := callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs
-    (hwv.substSymbols η.symm)
-  have hs₂ := hs₁.substSymbols_of_compat hD
+  have hwraw := subst_wellFormedRec_of_full hD (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs h)
+    _ (hwv.toRec.substSymbols η.symm)
+  have hs₂ := hs₁.substSymbols_of_compatRec hD
     (fun hw => hw.compat_substSymbols η) hwraw
-  rw [instantiate_value_conjugate_wellFormed σ ν η himages v hwv,
-    instantiate_value_conjugate_wellFormed σ ν η himages w hww] at hs₂
+    (subst_wellFormedV_of_full hD (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs h)
+      _ (hwv.substSymbols η.symm)).1
+    (callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs (hww.substSymbols η.symm)).toLC.toLCv
+  rw [instantiate_value_conjugate_wellFormed σ ν η himages v hwv.toRec,
+    instantiate_value_conjugate_wellFormed σ ν η himages w hww.toRec] at hs₂
   exact hs₂
 
 theorem instantiate_lookupVar (Ω : BC.Env) (ν : SymbolId → SymbolId)
@@ -137,7 +141,7 @@ theorem return_bottom_lookup_namespace
 theorem held_namespace_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env} {held : List Value}
     (hi : Env.SimInvariant D Δ Γ held E) (ν : SymbolId → SymbolId) :
-    ∀ p ∈ (E.toBCWithSymbols ν).bindings, p.2.WellFormed D Δ.toBC := by
+    ∀ p ∈ (E.toBCWithSymbols ν).bindings, p.2.WellFormedRec D Δ.toBC := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
@@ -175,10 +179,10 @@ theorem store_held_result_namespace
   obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
   have hid : ρ ∘ ν = id := funext hρ
   have hD := hinv.core.wellFormedAndLive.declsWf
-  have hwτ : τ.WellFormed D Δ.toBC := by
+  have hwτ : τ.WellFormedRec D Δ.toBC := by
     rw [← hto]
     exact (held_value_wellFormed hinv (List.mem_singleton_self _)).toBC.substSymbols ν
-  have hwdest := envAccess_wellFormed (held_namespace_wellFormed hinv ν) hacc
+  have hwdest := envAccess_wellFormedRec (held_namespace_wellFormed hinv ν) hacc
   have hnew : τ.substSymbols ρ = v.toBC := by
     rw [← hto, Value.toBCWithSymbols, BC.Value.substSymbols_comp, hid,
       BC.Value.substSymbols_id]
@@ -187,9 +191,11 @@ theorem store_held_result_namespace
   simp only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
     BC.Env.substSymbols_id] at hacc₀ hwr₀
   rw [hnew] at hwr₀
-  have hdrop₀ := hdrop.substSymbols_of_compat hD
+  have hdrop₀ := hdrop.substSymbols_of_compatRec hD
     (fun hw => hw.compat_substSymbols ρ) hwdest
-  have hcompat₀ := hcompat.substSymbols hwτ hwdest ρ
+    (envAccess_wellFormed (fun p hp => ⟨namespace_bindings_lcv hinv ν p hp,
+      held_namespace_wellFormed hinv ν p hp⟩) hacc).1
+  have hcompat₀ := hcompat.substSymbolsRec hwτ hwdest ρ
   rw [hnew] at hcompat₀
   obtain ⟨old, π, Ω_w, hp, hd, hb, hc, hw, hi, he, hf, hv⟩ :=
     store_held_result hinv hvars rfl hm hacc₀ hdrop₀ hcompat₀ hwr₀

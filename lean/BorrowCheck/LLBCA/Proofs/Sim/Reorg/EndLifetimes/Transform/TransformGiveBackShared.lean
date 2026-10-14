@@ -36,7 +36,7 @@ theorem Value.EndTransform.toSharedTransform {Δ : TyVarCtx}
     Value.SharedTransform D Δ Γ source target := {
   sourceWf := ⟨Α, h.sourceWf⟩
   targetWf := ⟨Α, h.targetWf⟩
-  shape := (h.subtypeBack.toCompat hD h.targetWf.toBC).toShape
+  shape := (h.subtypeBack.toCompatRec hD h.targetWf.toBC).toShape
   sharedView := h.sharedView
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
@@ -86,11 +86,11 @@ theorem Value.SharedTransform.compatType {Δ : TyVarCtx}
     CompatType D target τ := by
   obtain ⟨Α_s, hsourceWf⟩ := h.sourceWf
   obtain ⟨Α_t, htargetWf⟩ := h.targetWf
-  have hwfτ : BC.Value.WellFormed D Δ.toBC τ :=
-    CompatType.wellFormed_target hD hsourceWf hcompat
+  have hwfτ : BC.Value.WellFormedRec D Δ.toBC τ :=
+    hcompat.wellFormedRec_target hD hsourceWf
   have hsourceShape : source.toBC.shape = τ.shape :=
     hcompat.toShape
-  exact BC.Compat.ofShape htargetWf.toBC hwfτ
+  exact BC.Compat.ofShapeRec htargetWf.toBC hwfτ
     (h.shape.trans hsourceShape)
 
 theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
@@ -160,13 +160,13 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
       CompatType D
         (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormed D Δ.toBC σ :=
-      CompatType.wellFormed_target hD hsourceWf hcompat
+    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
+      hcompat.wellFormedRec_target hD hsourceWf
     have hsourceShape :
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).toBC.shape =
           σ.shape :=
       hcompat.toShape
-    exact BC.Compat.ofShape htargetWf.toBC hwfσ
+    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ
       (hshape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
@@ -335,12 +335,12 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
     | false => rfl
   have hshape := hshapeGiven.trans hshapeTarget
   have hwfSourceBC :
-      BC.Value.WellFormed D Δ.toBC
+      BC.Value.WellFormedRec D Δ.toBC
         (Value.mutLoan vis ℓ α₀ α τ_f τs).toBC := by
     cases vis with
     | true =>
         simp only [Value.toBC]
-        exact BC.Value.WellFormed.mutLoan_iff.mpr
+        exact BC.Value.WellFormedRec.mutLoan_iff.mpr
           (hto ▸ htargetWf.toBC)
     | false =>
         simp only [Value.toBC]
@@ -350,21 +350,21 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
       CompatType D
         (if vis_l then Value.fakeMutLoan β target else target) σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormed D Δ.toBC σ := by
-      exact (BC.Compat.wellFormed_iff hD hcompat).mp hwfSourceBC
+    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
+      (hcompat.wellFormedRec_iff hD).mp hwfSourceBC
     have hsourceShape :
         (Value.mutLoan vis ℓ α₀ α τ_f τs).toBC.shape =
           σ.shape :=
       hcompat.toShape
     cases vis_l with
     | true =>
-        exact BC.Compat.ofShape
+        exact BC.Compat.ofShapeRec
             (by
               simp only [ite_true, Value.toBC]
-              exact BC.Value.WellFormed.mutLoan_iff.mpr htargetWf.toBC)
+              exact BC.Value.WellFormedRec.mutLoan_iff.mpr htargetWf.toBC)
             hwfσ (hshape.trans hsourceShape)
     | false =>
-        exact BC.Compat.ofShape htargetWf.toBC hwfσ
+        exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ
           (hshape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
@@ -546,13 +546,13 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
       CompatType D (Value.shrBorrow ℓ α₀ τ₀ α τ_b) σ →
       CompatType D (Value.deadShrBorrow none τ₀ τ_b) σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormed D Δ.toBC σ :=
-      CompatType.wellFormed_target hD hsourceWf hcompat
+    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
+      hcompat.wellFormedRec_target hD hsourceWf
     have hsourceShape :
         (Value.shrBorrow ℓ α₀ τ₀ α τ_b).toBC.shape =
           σ.shape :=
       hcompat.toShape
-    exact BC.Compat.ofShape htargetWf.toBC hwfσ
+    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ
       (hshape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv

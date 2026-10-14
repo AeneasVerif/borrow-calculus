@@ -19,7 +19,7 @@ private theorem values_wf_of_get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
 
 /-- Weakening the context only drops members of a lifetime filter that became dead. -/
 private theorem filterLe_ctx_restore {Γ Γ' : BC.LftCtx} (hΓ : BC.Ctx.Le Γ Γ')
-    {μ : Option Lifetime} {Α : BC.LftSet} :
+    {μ : Option BC.LftVar} {Α : BC.LftSet} :
     ∀ β ∈ BC.LftSet.filterLe Γ μ Α,
       BC.LftDead Γ' β ∨ ∃ γ ∈ BC.LftSet.filterLe Γ' μ Α, BC.LftLe Γ' β γ := by
   intro β hβ
@@ -72,7 +72,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
         value_wf_restore hD hΓ hdead (fun hr => hvars (.activatedResBorrow rfl rfl hr)) h.2.1,
         h.2.2.mono hΓ⟩
   | lit q l => trivial
-  | fnPtr f αs τs τ_fn => exact Value.WellFormed.fnPtr_mono hD hΓ (fun _ => hdead) h
+  | fnPtr f τs τ_fn => exact Value.WellFormed.fnPtr_mono hD hΓ (fun _ => hdead) h
   | var name v =>
       obtain ⟨τ, ht, hw, htype, hf, hwt, hforget⟩ := h
       have hw' := value_wf_restore hD hΓ hdead (fun hr => hvars (.var rfl rfl hr)) hw

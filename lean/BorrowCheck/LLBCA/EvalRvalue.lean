@@ -154,8 +154,8 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       Moveable D Δ Ω source
   /-- Moveable-FnPtr -/
   | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value} {f : String}
-      {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value},
-      v = .fnPtr f αs τs τ_fn → Moveable D Δ Ω v
+      {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value},
+      v = .fnPtr f τs τ_fn τ_fn_0 → Moveable D Δ Ω v
 
 /-- A concrete mutable loan and a virtual mutable loan are never moveable: the
     former always carries a non-empty lifetime, the latter hides a value that is
@@ -249,16 +249,17 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       BC.Value.AllValidLifetimes Γ τ' →
       Copy D Δ Γ source target
   /-- Copy-FnPtr: the copy may be re-annotated with any function pointer type
-      above the instantiated signature by shared subtyping (BC may copy a
+      above its pinned initial visible type by shared subtyping (BC may copy a
       function pointer through a shared borrow, at the type given by the shared
-      view). -/
+      view, which is anchored on the pinned type). The copy keeps the pinned
+      initial visible type. -/
   | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value} {f : String}
-      {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn τ'_fn τ' : BC.Value}
-      {τs' : List BC.Value},
-      v = .fnPtr f αs τs τ_fn →
-      v' = .fnPtr f αs τs τ'_fn →
-      τ'_fn = .fnPtr τs' τ' →
-      BC.SharedSubtype D Δ.toBC Γ (D.fnSig f αs τs).type τ'_fn →
+      {τs : List BC.Value} {τ_fn τ'_fn τ' τ_fn_0 : BC.Value}
+      {n : Nat} {C' : List BC.LftVarConstraint} {τs' : List BC.Value},
+      v = .fnPtr f τs τ_fn τ_fn_0 →
+      v' = .fnPtr f τs τ'_fn τ_fn_0 →
+      τ'_fn = .fnPtr n C' τs' τ' →
+      BC.SharedSubtype D Δ.toBC Γ τ_fn_0 τ'_fn →
       BC.Value.AllValidLifetimes Γ τ'_fn →
       Copy D Δ Γ v v'
 
@@ -476,17 +477,19 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       v = .box v_inner →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-FnPtr: the remaining conditions on the instantiation are checked by
-      BC (`Rv-FnPtr`); the function pointer records the function, its
-      instantiation and its visible type. -/
+      BC (`Rv-FnPtr`); the function pointer records the function, its type
+      instantiation and its visible type (also pinned as its initial visible
+      type), but not the lifetime arguments `κs` (written `λ⃗` in the
+      reference). -/
   | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω'} {f : String} {f_d : BC.FunDecl}
-      {αs : List Lifetime} {τs : List BC.Value} {τ_fn : BC.Value},
-      rv = .fnPtr f αs τs →
+      {n : Nat} {κs : List BC.LftVar} {τs : List BC.Value} {τ_fn : BC.Value},
+      rv = .fnPtr f n κs τs →
       D.HasFunDecl f f_d →
-      αs.length = f_d.lifetimes.length →
+      κs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
       (∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) →
-      τ_fn = (f_d.sig (αs.map some) τs).type →
-      v = .fnPtr f (αs.map some) τs τ_fn →
+      τ_fn = (D.fnSig f n (κs.map some) τs).type →
+      v = .fnPtr f τs τ_fn τ_fn →
       Ω' = Ω →
       EvalRv D Δ Γ Ω rv v Ω'
 

@@ -34,7 +34,7 @@ def Value.typeVars : Value → Finset String
       τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪
         υs.foldl (fun acc υ => acc ∪ υ.typeVars) ∅
   | .bot τ => τ.typeVars
-  | .fnPtr τs τ => τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪ τ.typeVars
+  | .fnPtr _ _ τs τ => τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪ τ.typeVars
   | .symbolic _ _ => ∅
   | .ifThenElse _ τ₀ τ₁ => τ₀.typeVars ∪ τ₁.typeVars
 
@@ -56,7 +56,7 @@ def Value.tyvars : Value → Finset String
   | .adt _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.tyvars) ∅
   | .cons _ _ _ υs => υs.foldl (fun acc υ => acc ∪ υ.tyvars) ∅
   | .bot _ => ∅
-  | .fnPtr τs τ => τs.foldl (fun acc τ => acc ∪ τ.tyvars) ∅ ∪ τ.tyvars
+  | .fnPtr _ _ τs τ => τs.foldl (fun acc τ => acc ∪ τ.tyvars) ∅ ∪ τ.tyvars
   | .symbolic _ _ => ∅
   | .ifThenElse _ τ₀ τ₁ => τ₀.tyvars ∪ τ₁.tyvars
 
@@ -72,13 +72,13 @@ def Rvalue.typeVars : Rvalue → Finset String
   | .op o | .unOp _ o | .new o => o.typeVars
   | .mutBorrow _ | .shrBorrow _ | .resBorrow _ => ∅
   | .binOp _ op₀ op₁ => op₀.typeVars ∪ op₁.typeVars
-  | .fnPtr _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅
+  | .fnPtr _ _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅
 
 /-- Symbols in the type arguments of an rvalue, ignoring constructor operand
     layout arguments: only a function pointer creation carries type arguments
     that are not layout annotations. -/
 def Rvalue.symbols : Rvalue → Finset SymbolId
-  | .fnPtr _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
+  | .fnPtr _ _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅
   | .op _ | .mutBorrow _ | .shrBorrow _ | .resBorrow _ | .binOp .. | .unOp .. | .new _ => ∅
 
 mutual
@@ -89,7 +89,7 @@ def Statement.typeVars : Statement → Finset String
   | .call _ _ _ τs ops =>
       τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪
         ops.foldl (fun acc op => acc ∪ op.typeVars) ∅
-  | .callPtr _ op ops =>
+  | .callPtr _ op _ ops =>
       op.typeVars ∪ ops.foldl (fun acc op => acc ∪ op.typeVars) ∅
   | .switch _ branches fallback =>
       Statement.typeVarsLitBranches branches ∪
@@ -160,7 +160,9 @@ def Value.noEmptyLifetime : Value → Prop
       (∀ τ ∈ τs, τ.noEmptyLifetime) ∧
         (∀ υ ∈ υs, υ.noEmptyLifetime)
   | .bot τ => τ.noEmptyLifetime
-  | .fnPtr τs τ => (∀ τ' ∈ τs, τ'.noEmptyLifetime) ∧ τ.noEmptyLifetime
+  | .fnPtr _ C τs τ =>
+      (∀ c ∈ C, c.shorter ≠ none ∧ c.longer ≠ none) ∧
+        (∀ τ' ∈ τs, τ'.noEmptyLifetime) ∧ τ.noEmptyLifetime
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => τ₀.noEmptyLifetime ∧ τ₁.noEmptyLifetime
 
@@ -172,8 +174,9 @@ def TypeDecl.boundLifetimes (T_d : TypeDecl) : Finset Lifetime :=
 def TypeDecl.boundTypeVars (T_d : TypeDecl) : Finset String :=
   (T_d.typeVars.map TyVarBinder.name).toFinset
 
-/-- *Consistency*: everything referred to by the constructor fields and by the
-    clauses is bound, no empty lifetime occurs in a field, the binders are
+/-- *Consistency*: every free lifetime and type variable referred to by the
+    constructor fields and by the clauses is bound (`Value.allLifetimes` only
+    collects free lifetimes), no empty lifetime occurs in a field, the binders are
     pairwise distinct, and the clauses have the right length. -/
 def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
   -- every lifetime and type variable of a field is bound
@@ -194,6 +197,15 @@ def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
   (∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields, τ.symbols = ∅)
 
 /-! ### Well-formed variance conditions -/
+
+/-- `wf_var_lft(T_d, ℓ, q)`: the lifetime `ℓ`, appearing at polarity `q`, is
+    bound by a function pointer, or is a lifetime of `T_d` whose declared variance
+    accommodates `q` (`doc/BC/14-adt.typ`). -/
+@[typst "pwfvarlft" [true, true, true] false]
+def WfVarLft (T_d : TypeDecl) (ℓ : LftVar) (q : Variance) : Prop :=
+  (∃ d i, ℓ = .bound ⟨d, i⟩) ∨
+    (∃ i, ∃ hi : i < T_d.lifetimes.length,
+      (T_d.lifetimes[i]).name = ℓ ∧ q ≤ (T_d.lifetimes[i]).variance)
 
 /-- `wf_variance(𝒟, shared, polarity, T_d, τ)`: `τ` uses the binders of `T_d`
     consistently with their declared variance. `shared` records whether we are
@@ -228,66 +240,53 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       (∀ i (hi : i < τs.length), WfVariance D shared p T_d τs[i]) →
       WfVariance D shared p T_d τ
   /-- WfVariance-MutBorrow -/
-  | mutBorrow : ∀ {D shared p T_d} {τ : Value} {α : Lifetime}
-      {τ_p τ_c : Value} {i : Nat} (hi : i < T_d.lifetimes.length),
-      τ = .mutBorrow (some α) τ_p τ_c →
-      (T_d.lifetimes[i]).name = α →
-      p ≤ (T_d.lifetimes[i]).variance →
+  | mutBorrow : ∀ {D shared p T_d} {τ : Value} {ℓ : LftVar}
+      {τ_p τ_c : Value},
+      τ = .mutBorrow (some ℓ) τ_p τ_c →
+      WfVarLft T_d ℓ p →
       WfVariance D shared p.reverse T_d τ_p →
       WfVariance D shared p T_d τ_c →
       WfVariance D shared p T_d τ
   /-- WfVariance-SharedBorrow -/
-  | shrBorrow : ∀ {D shared p T_d} {τ : Value} {α : Lifetime} {τ₀ : Value}
-      {i : Nat} (hi : i < T_d.lifetimes.length),
-      τ = .shrBorrow (some α) τ₀ →
-      (T_d.lifetimes[i]).name = α →
-      p ≤ (T_d.lifetimes[i]).variance →
+  | shrBorrow : ∀ {D shared p T_d} {τ : Value} {ℓ : LftVar} {τ₀ : Value},
+      τ = .shrBorrow (some ℓ) τ₀ →
+      WfVarLft T_d ℓ p →
       WfVariance D true p T_d τ₀ →
       WfVariance D shared p T_d τ
   /-- WfVariance-MutLoan -/
-  | mutLoan : ∀ {D shared p T_d} {τ : Value} {α : Lifetime} {τ₀ : Value}
-      {i : Nat} (hi : i < T_d.lifetimes.length),
-      τ = .mutLoan (some α) τ₀ →
-      (T_d.lifetimes[i]).name = α →
-      p.reverse ≤ (T_d.lifetimes[i]).variance →
+  | mutLoan : ∀ {D shared p T_d} {τ : Value} {ℓ : LftVar} {τ₀ : Value},
+      τ = .mutLoan (some ℓ) τ₀ →
+      WfVarLft T_d ℓ p.reverse →
       WfVariance D shared p T_d τ₀ →
       WfVariance D shared p T_d τ
   /-- WfVariance-ReservedBorrow -/
-  | resBorrow : ∀ {D shared p T_d} {τ : Value} {α β : Lifetime}
-      {τ_p τ_f : Value} {i j : Nat}
-      (hi : i < T_d.lifetimes.length) (hj : j < T_d.lifetimes.length),
-      τ = .resBorrow (some α) τ_p (some β) τ_f →
-      (T_d.lifetimes[i]).name = α →
-      (T_d.lifetimes[j]).name = β →
-      p.reverse ≤ (T_d.lifetimes[i]).variance →
-      p ≤ (T_d.lifetimes[j]).variance →
+  | resBorrow : ∀ {D shared p T_d} {τ : Value} {ℓ ℓ' : LftVar}
+      {τ_p τ_f : Value},
+      τ = .resBorrow (some ℓ) τ_p (some ℓ') τ_f →
+      WfVarLft T_d ℓ p.reverse →
+      WfVarLft T_d ℓ' p →
       WfVariance D shared p T_d τ_p →
       WfVariance D shared p.reverse T_d τ_f →
       WfVariance D shared p T_d τ
   /-- WfVariance-ReservedLoan -/
-  | resLoan : ∀ {D shared p T_d} {τ : Value} {α β : Lifetime}
-      {τ_p τ_c τ_f : Value} {i j : Nat}
-      (hi : i < T_d.lifetimes.length) (hj : j < T_d.lifetimes.length),
-      τ = .resLoan (some α) τ_p τ_c (some β) τ_f →
-      (T_d.lifetimes[i]).name = α →
-      (T_d.lifetimes[j]).name = β →
-      p ≤ (T_d.lifetimes[i]).variance →
-      p.reverse ≤ (T_d.lifetimes[j]).variance →
+  | resLoan : ∀ {D shared p T_d} {τ : Value} {ℓ ℓ' : LftVar}
+      {τ_p τ_c τ_f : Value},
+      τ = .resLoan (some ℓ) τ_p τ_c (some ℓ') τ_f →
+      WfVarLft T_d ℓ p →
+      WfVarLft T_d ℓ' p.reverse →
       (shared = false → WfVariance D shared p.reverse T_d τ_p) →
       WfVariance D shared p T_d τ_c →
       WfVariance D shared p T_d τ_f →
       WfVariance D shared p T_d τ
   /-- WfVariance-SharedLoan-Regular -/
-  | shrLoanRegular : ∀ {D p T_d} {τ : Value} {α : Lifetime} {τ₀ : Value}
-      {i : Nat} (hi : i < T_d.lifetimes.length),
-      τ = .shrLoan (some α) τ₀ →
-      (T_d.lifetimes[i]).name = α →
-      p.reverse ≤ (T_d.lifetimes[i]).variance →
+  | shrLoanRegular : ∀ {D p T_d} {τ : Value} {ℓ : LftVar} {τ₀ : Value},
+      τ = .shrLoan (some ℓ) τ₀ →
+      WfVarLft T_d ℓ p.reverse →
       WfVariance D false p T_d τ₀ →
       WfVariance D false p T_d τ
   /-- WfVariance-SharedLoan-Shared -/
-  | shrLoanShared : ∀ {D p T_d} {τ : Value} {α : Lifetime} {τ₀ : Value},
-      τ = .shrLoan (some α) τ₀ →
+  | shrLoanShared : ∀ {D p T_d} {τ : Value} {ℓ : LftVar} {τ₀ : Value},
+      τ = .shrLoan (some ℓ) τ₀ →
       WfVariance D true p T_d τ₀ →
       WfVariance D true p T_d τ
   /-- WfVariance-Box -/
@@ -297,18 +296,16 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       WfVariance D shared p T_d τ
   /-- WfVariance-Adt -/
   | adt : ∀ {D shared p T_d} {τ : Value} {U : String} {U_d : TypeDecl}
-      {αs : List (Option Lifetime)} {τs : List Value},
-      τ = .adt U αs τs →
+      {ℓs : List (Option LftVar)} {τs : List Value},
+      τ = .adt U ℓs τs →
       D.HasTypeDecl U U_d →
-      (hlenα : αs.length = U_d.lifetimes.length) →
-      -- every lifetime argument is a binder of `T_d` whose declared variance
-      -- subsumes the composition of the current polarity with the variance
-      -- declared for the corresponding binder of `U`
-      (∀ i (hi : i < αs.length),
-        ∃ l, ∃ hl : l < T_d.lifetimes.length,
-          αs[i] = some (T_d.lifetimes[l]).name ∧
-          p.compose (U_d.lftVariance i) ≤
-            (T_d.lifetimes[l]).variance) →
+      (hlenα : ℓs.length = U_d.lifetimes.length) →
+      -- every lifetime argument is bound by a function pointer, or is a binder
+      -- of `T_d` whose declared variance subsumes the composition of the
+      -- current polarity with the variance declared for the corresponding
+      -- binder of `U`
+      (∀ i (hi : i < ℓs.length),
+        ∃ ℓ, ℓs[i] = some ℓ ∧ WfVarLft T_d ℓ (p.compose (U_d.lftVariance i))) →
       (hlenτ : τs.length = U_d.typeVars.length) →
       (∀ j (hj : j < τs.length),
         WfVariance D shared
@@ -323,8 +320,9 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
   /-- WfVariance-FnPtr: the inputs are checked at the reversed polarity, the
       output at the current one (function pointers are compared with the
       shared subtyping judgement under a shared borrow). -/
-  | fnPtr : ∀ {D shared p T_d} {τ : Value} {τs : List Value} {τ₀ : Value},
-      τ = .fnPtr τs τ₀ →
+  | fnPtr : ∀ {D shared p T_d} {τ : Value} {n : Nat} {C : List LftVarConstraint}
+      {τs : List Value} {τ₀ : Value},
+      τ = .fnPtr n C τs τ₀ →
       (∀ k (hk : k < τs.length), WfVariance D shared p.reverse T_d τs[k]) →
       WfVariance D shared p T_d τ₀ →
       WfVariance D shared p T_d τ

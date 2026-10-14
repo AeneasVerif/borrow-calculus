@@ -68,8 +68,8 @@ theorem call_simulation
 /-- **BC→LLBCα simulation of `Eval-CallPtr`.** -/
 theorem callPtr_simulation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {n : Nat}
-    {s : BC.Statement} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand}
-    (hs : s = .callPtr p op ops)
+    {s : BC.Statement} {p : BC.Place} {op : BC.Operand} {αs : List (Option Lifetime)}
+    {ops : List BC.Operand} (hs : s = .callPtr p op αs ops)
     (hD : D.WellFormed)
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :

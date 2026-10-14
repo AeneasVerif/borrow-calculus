@@ -127,7 +127,8 @@ private theorem activationCut_image :
       (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b).toBC := by
   cases res_b with
   | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC]
-  | true => simp only [↓reduceIte, Value.toBC]
+  | true => simp only [↓reduceIte, Value.toBC, BC.LftVar.monadLift_eq_ofOpt,
+      BC.LftVar.ofOpt_some]
 
 include hto in
 private theorem activationRoot_image :

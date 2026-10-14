@@ -24,7 +24,7 @@ theorem assign_target_wellFormed_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     {p : BC.Place} {τ : BC.Value} {π : BC.Path}
     (hinv : Env.SimInvariant D Δ Γ [v] Ω)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut τ π) :
-    τ.WellFormed D Δ.toBC := by
+    τ.WellFormedRec D Δ.toBC := by
   cases hacc with
   | @base i root Pi hfind hlook haccess hpath =>
       have hfind₀ : Ω.toBC.findVarPos p.var = some i := by
@@ -41,7 +41,7 @@ theorem assign_target_wellFormed_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
           obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook_w
           have hw := hinv.core.wellFormedAndLive.bindingsWf (b, w)
             (mem_consAnonList_of_mem hmem)
-          have hraw : raw.WellFormed D Δ.toBC := hto ▸ hw.toBC
+          have hraw : raw.WellFormedRec D Δ.toBC := hto ▸ hw.toBC
           exact haccess.wellFormed (hroot ▸ hraw.substSymbols ν)
 
 /-- Pull back the destination premises after an actual rvalue has been realized.
@@ -78,13 +78,15 @@ theorem assign_destination_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
   have hdest := assign_target_wellFormed_of_namespace hinv hacc
   have hvalue := hinv.core.wellFormedAndLive.bindingsWf (.anon, v)
     (by simp [Env.consAnonList, Env.consAnon])
-  have hrv : τ_rv.WellFormed D Δ.toBC := by
+  have hrv : τ_rv.WellFormedRec D Δ.toBC := by
     rw [← hto]
     exact hvalue.toBC.substSymbols ν
-  have hd := hdrop.substSymbols_of_compat hinv.core.wellFormedAndLive.declsWf
+  have hd := hdrop.substSymbols_of_compatRec hinv.core.wellFormedAndLive.declsWf
     (fun hw => hw.compat_substSymbols ρ) hdest
+    ((allValidLifetimes_substSymbols ρ Γ τ_dest).mp
+      (access_toBC_allLive hinv.core.wellFormedAndLive ha)).toLCv
   have hc : BC.Compat D v.toBC (τ_dest.substSymbols ρ) := by
-    simpa only [hto₀] using hcompat.substSymbols hrv hdest ρ
+    simpa only [hto₀] using hcompat.substSymbolsRec hrv hdest ρ
   refine ⟨_, _, ha, hd, hc, hw, ?_⟩
   have hback : BC.EnvWrite (Ω.toBCWithSymbols ν) π τ_rv
       ((Ω_r'.substSymbols ρ).substSymbols ν) := by
@@ -196,7 +198,7 @@ theorem assign_sim_realization_of_namespace
             exact hrootWf.mutRead hread_dest
           have hforget_dest :
               Forgettable D Δ Γ ∅ false v_dest :=
-            Forgettable.of_toBC hD hwf_dest hto_dest hdrop
+            Forgettable.of_toBC hD hwf_dest (hwf₁.allLive_read hreadHeld) hto_dest hdrop
           have hover_dest := hinv₁.overwritable_held_place
             (.base hfind hlook_dest hpe) hforget_dest
           have hcompat_l : Compat D v_rv v_dest := by

@@ -15,7 +15,7 @@ private def Value.placeTransparentChild : Value → Option Value
 private theorem SharedSubtypeVT.adt_transparent
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v child : Value} {T : String}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : List (Option BC.LftVar)} {τs : List BC.Value}
     (h : SharedSubtypeVT D Δ Γ v (.adt T αs τs))
     (hal : v.AllValidLifetimes Γ)
     (hc : v.placeTransparentChild = some child) :
@@ -32,7 +32,7 @@ private theorem SharedSubtypeVT.adt_transparent
       exact hs
   | virtualMutLoan hv hle hmem hs =>
       subst hv
-      have hn : ¬ BC.LftDead Γ _ := UsableSharedLifetime.not_dead ⟨_, hal.1, hle⟩
+      have hn : ¬ BC.LftDead Γ _ := not_dead_of_live_le hal.1 hle
       exact (hn hs.mutLoan_adt_inv.1).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | fakeMutLoan
@@ -46,7 +46,7 @@ private theorem SharedSubtypeVT.cml_adt_future
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} {T : String}
-    {αs : List (Option Lifetime)} {τs' : List BC.Value}
+    {αs : List (Option BC.LftVar)} {τs' : List BC.Value}
     (h : SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) (.adt T αs τs')) :
     ∃ τ_view, τ_view ∈ τ_f :: τs ∧
       BC.SharedSubtype D Δ.toBC Γ τ_view (.adt T αs τs') := by
@@ -69,7 +69,7 @@ private theorem SharedSubtypeVT.resLoan_not_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β α : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {current : Value}
-    {T : String} {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {T : String} {αs : List (Option BC.LftVar)} {τs : List BC.Value}
     (hl : BC.LftLive Γ β₀)
     (h : SharedSubtypeVT D Δ Γ (.resLoan res ℓ α₀ α p current vis β₀ β f ts) (.adt T αs τs)) :
     False := by
@@ -92,7 +92,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v P k out π) :
     ∀ {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-      {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
+      {αs : Option (List (Option Lifetime))} {αs' : List (Option BC.LftVar)}
       {τs τs' : List BC.Value} {vs : List Value},
       out = .adt T c cons αs τs vs →
       P = [] → EnvRead Ω pre v → D.HasTypeDecl T T_d →
@@ -206,7 +206,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       have hchild := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hcw := Env.wellFormed_read_at hΩ.bindingsWf hchild
       have hbase := hΩ.toWellFormed.cml_payload_view hΩ.declsWf hr hborrow hm
-      have hsource := BC.SharedSubtype.trans hΩ.declsWf hcw.toBC hbase hview
+      have hsource := BC.SharedSubtype.transRule hbase hview
       subst P
       subst out
       obtain ⟨tables, w, ht, hw, hobs, href, hi, hbc⟩ :=
@@ -215,6 +215,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       have hwf : Env.WellFormed D Δ Γ (Ω.cyclicSnapshots tables) := by
         simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive.toWellFormed
       obtain ⟨bases, htable⟩ := hwf.snapshot_table
+        (by simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive.allLive)
       have hborrowk := hborrow.cyclicSnapshots_cmb tables
       have hentry := htable hborrowk
       have hc := (hborrowk.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))).det hw
@@ -235,7 +236,7 @@ theorem PlaceEval.snapshot_shared_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
+    {αs : Option (List (Option Lifetime))} {αs' : List (Option BC.LftVar)}
     {τs τs' : List BC.Value} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)

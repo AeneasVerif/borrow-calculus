@@ -24,6 +24,24 @@ private theorem support_of_mem {α : Type} {P : String → Prop}
     {x : α} (hx : x ∈ xs) : ∀ a ∈ f x, P a :=
   ((forall_foldl_union P f xs ∅).mp h).2 x hx
 
+private theorem eraseLft_rename (f : BC.Lifetime → BC.Lifetime) (α : Option BC.LftVar) :
+    BC.LftVar.mapFree (fun _ => none) (α.map (BC.LftVar.rename f)) =
+      BC.LftVar.mapFree (fun _ => none) α :=
+  match α with
+  | none => rfl
+  | some (.free _) => rfl
+  | some (.bound _) => rfl
+
+private theorem observe_shift {δ σ ρ : BC.Subst} {a : String}
+    (ht : ((σ.ty a).subst δ).eraseLifetimes = (ρ.ty a).eraseLifetimes) :
+    ((σ.shift.ty a).subst δ.shift).eraseLifetimes = (ρ.shift.ty a).eraseLifetimes := by
+  have h := congrArg (BC.Value.shiftLft 0) ht
+  simp only [BC.Value.eraseLifetimes] at h ⊢
+  have hs : σ.shift.ty a = (σ.ty a).shiftLft 0 := rfl
+  have hr : ρ.shift.ty a = (ρ.ty a).shiftLft 0 := rfl
+  rw [hs, hr, BC.Value.shiftLft_subst (σ.ty a) 0 δ δ.shift rfl (fun _ => rfl),
+    BC.Value.mapOptLifetimes_shiftLft, BC.Value.mapOptLifetimes_shiftLft, h]
+
 theorem observe_value (δ σ ρ : BC.Subst) (τ : BC.Value)
     (ht : ∀ a ∈ τ.typeVars,
       ((σ.ty a).subst δ).eraseLifetimes = (ρ.ty a).eraseLifetimes) :
@@ -51,26 +69,26 @@ theorem observe_value (δ σ ρ : BC.Subst) (τ : BC.Value)
       exact observe_value δ σ ρ τ (support_of_mem ht hτ)
   | mutBorrow α tp tc =>
       simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, Option.map_map, Function.comp_def]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, eraseLft_rename]
       congr 1
       · exact observe_value δ σ ρ tp (fun a ha => (ht a).1 ha)
       · exact observe_value δ σ ρ tc (fun a ha => (ht a).2 ha)
   | resBorrow α p β f =>
       simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, Option.map_map, Function.comp_def]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, eraseLft_rename]
       congr 1
       · exact observe_value δ σ ρ p (fun a ha => (ht a).1 ha)
       · exact observe_value δ σ ρ f (fun a ha => (ht a).2 ha)
   | resLoan α p c β f =>
       simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, Option.map_map, Function.comp_def]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, eraseLft_rename]
       congr 1
       · exact observe_value δ σ ρ p (fun a ha => (ht a).1.1 ha)
       · exact observe_value δ σ ρ c (fun a ha => (ht a).1.2 ha)
       · exact observe_value δ σ ρ f (fun a ha => (ht a).2 ha)
   | shrBorrow α τ | mutLoan α τ | shrLoan α τ =>
       simp only [BC.Value.typeVars] at ht
-      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, Option.map_map, Function.comp_def]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, eraseLft_rename]
       congr 1
       exact observe_value δ σ ρ τ ht
   | box τ | bot τ =>
@@ -78,18 +96,20 @@ theorem observe_value (δ σ ρ : BC.Subst) (τ : BC.Value)
       simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes]
       congr 1
       exact observe_value δ σ ρ τ ht
-  | fnPtr ts τ =>
+  | fnPtr n C ts τ =>
       simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, List.map_map, Function.comp_def]
+      simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, List.map_map,
+        Function.comp_def, BC.LftVarConstraint.mapFree, eraseLft_rename]
       congr 1
       · apply List.map_congr_left
         intro τ' hτ'
-        exact observe_value δ σ ρ τ' (support_of_mem (fun a ha => (ht a).1 ha) hτ')
-      · exact observe_value δ σ ρ τ (fun a ha => (ht a).2 ha)
+        exact observe_value δ.shift σ.shift ρ.shift τ'
+          (support_of_mem (fun a ha => observe_shift ((ht a).1 ha)) hτ')
+      · exact observe_value δ.shift σ.shift ρ.shift τ (fun a ha => observe_shift ((ht a).2 ha))
   | adt T αs ts =>
       simp only [BC.Value.typeVars] at ht
       simp only [BC.Value.subst, BC.Value.eraseLifetimes, BC.Value.mapOptLifetimes, List.map_map,
-        Option.map_map, Function.comp_def]
+        Function.comp_def, eraseLft_rename]
       congr 1
       apply List.map_congr_left
       intro τ hτ

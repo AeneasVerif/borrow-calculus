@@ -21,8 +21,8 @@ open scoped Classical
 
 /-- Only `γ` itself (or a dead lifetime) is below the fresh lifetime. -/
 theorem LftLe.freshBelow_to_fresh {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ.live)
-    {a b : Option Lifetime} (hle : LftLe (Γ.freshBelow γ) a b) (hb : b = some γ) :
-    a = some γ ∨ LftDead (Γ.freshBelow γ) a := by
+    {a b : Option LftVar} (hle : LftLe (Γ.freshBelow γ) a b) (hb : b = some (.free γ)) :
+    a = some (.free γ) ∨ LftDead (Γ.freshBelow γ) a := by
   induction hle with
   | refl h => exact Or.inl (h.trans hb)
   | assum hc =>
@@ -93,7 +93,8 @@ theorem LftCtx.freshBelowOn_live (Γ : LftCtx) (γ : Lifetime) :
 
 theorem LftCtx.killSet_freshBelow {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ.live) :
     (Γ.freshBelow γ).killSet {γ} = Γ := by
-  have hbelow : ∀ β ∈ Γ.live, ¬ LftLe (Γ.freshBelow γ) (some β) (some γ) := by
+  have hbelow : ∀ β ∈ Γ.live,
+      ¬ LftLe (Γ.freshBelow γ) (some (.free β)) (some (.free γ)) := by
     intro β hβ hle
     rcases LftLe.freshBelow_to_fresh hγ hle rfl with h | h
     · cases h
@@ -141,7 +142,8 @@ theorem Env.EndLifetimes.refl_of_noLifetime {D : DeclCtx} {Γ : LftCtx}
   | nil => exact .nil
   | cons p ps ih =>
       exact .cons ⟨rfl, Value.EndLifetimes.refl_of_noLifetime
-        (hnone p List.mem_cons_self)⟩ (ih (fun q hq => hnone q (List.mem_cons_of_mem _ hq)))
+        (hnone p List.mem_cons_self)⟩
+        (ih (fun q hq => hnone q (List.mem_cons_of_mem _ hq)))
 
 /-! ### Transfer of BC operand evaluation to `Γ.freshBelow γ` -/
 
@@ -212,16 +214,17 @@ theorem EnvWrite.allValid {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {τ_n : Value
     · exact hτ'
   · exact hΩ q hq
 
-private theorem LftDead.eq_none_of_valid {Γ : LftCtx} {α : Option Lifetime}
-    (hd : LftDead Γ α) (hv : LftLiveOpt Γ α) : α = none := by
+private theorem LftDead.eq_none_of_valid {Γ : LftCtx} {α : Option LftVar}
+    (hd : LftDead Γ α) (hv : LftValidOrBound Γ α) : α = none := by
   cases hd with
   | mem hn => exact absurd hv hn
   | empty => rfl
 
 private theorem LftLiveNonempty.freshBelow {Γ : LftCtx} {γ : Lifetime} :
-    ∀ {α : Option Lifetime}, LftLiveNonempty Γ α → LftLiveNonempty (Γ.freshBelow γ) α
+    ∀ {α : Option LftVar}, LftLiveNonempty Γ α → LftLiveNonempty (Γ.freshBelow γ) α
   | none, h => h.elim
-  | some _, h => Finset.mem_insert_of_mem h
+  | some (.free _), h => Finset.mem_insert_of_mem h
+  | some (.bound _), h => h.elim
 
 theorem Access.freshBelow {Γ : LftCtx} {γ : Lifetime} :
     ∀ {τ : Value} {ps : List Proj} {k : Capa} {τ' : Value} {ps' : PathElems},

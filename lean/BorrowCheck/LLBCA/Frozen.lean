@@ -8,6 +8,13 @@ namespace BorrowCheck.LLBCA
 
 /-! Frozen payload checks for call framing. -/
 
+/-- A lifetime of a BC type is frozen, or bound by an enclosing function-pointer
+    binder (bound lifetimes are not part of `Γ`, and are instantiated with
+    frozen lifetimes when the pointer is called). -/
+def LftFrozenOrBound (Γ : BC.LftCtx) : Option BC.LftVar → Prop
+  | some (.bound _) => True
+  | α => BC.LftFrozenOpt Γ α
+
 /-- Every inspected lifetime in a BC type is concrete and frozen. Bottom and
     unfolded constructor annotations are layout-only, so their lifetimes are ignored, as in
     `BC.Value.AllFrozen`, `BC.Value.AllValidLifetimes` and `Value.noLifetimeFor`. -/
@@ -16,27 +23,29 @@ def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
   | .var _ => True
   | .tuple τs => ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
   | .mutBorrow α τ_p τ_c =>
-      BC.LftFrozenOpt Γ α ∧
+      LftFrozenOrBound Γ α ∧
       BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_c
   | .shrBorrow α τ =>
-      BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ
+      LftFrozenOrBound Γ α ∧ BCValueAllFrozenDeep Γ τ
   | .mutLoan α τ =>
-      BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ
+      LftFrozenOrBound Γ α ∧ BCValueAllFrozenDeep Γ τ
   | .shrLoan α τ =>
-      BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ
+      LftFrozenOrBound Γ α ∧ BCValueAllFrozenDeep Γ τ
   | .resBorrow α τ_p β τ_f =>
-      BC.LftFrozenOpt Γ α ∧ BC.LftFrozenOpt Γ β ∧
+      LftFrozenOrBound Γ α ∧ LftFrozenOrBound Γ β ∧
         BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_f
   | .resLoan α τ_p τ_c β τ_f =>
-      BC.LftFrozenOpt Γ α ∧ BC.LftFrozenOpt Γ β ∧
+      LftFrozenOrBound Γ α ∧ LftFrozenOrBound Γ β ∧
         BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_c ∧
         BCValueAllFrozenDeep Γ τ_f
   | .box τ => BCValueAllFrozenDeep Γ τ
   | .adt _ αs τs =>
-      (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧ (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
+      (∀ α ∈ αs, LftFrozenOrBound Γ α) ∧ (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
   | .cons _ _ _ υs => ∀ υ ∈ υs, BCValueAllFrozenDeep Γ υ
   | .bot _ => True
-  | .fnPtr τs τ => (∀ τ' ∈ τs, BCValueAllFrozenDeep Γ τ') ∧ BCValueAllFrozenDeep Γ τ
+  | .fnPtr _ C τs τ =>
+      (∀ α ∈ BC.LftVarConstraint.lifetimes C, α ∈ Γ.frozen) ∧
+        (∀ τ' ∈ τs, BCValueAllFrozenDeep Γ τ') ∧ BCValueAllFrozenDeep Γ τ
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => BCValueAllFrozenDeep Γ τ₀ ∧ BCValueAllFrozenDeep Γ τ₁
 
@@ -119,9 +128,9 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
         ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
   | .bot none _ => True
   | .bot (some v) _ => v.Frozen Γ
-  | .fnPtr _ αs τs τ_fn =>
-      (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧ (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) ∧
-        BCValueAllFrozenDeep Γ τ_fn
+  | .fnPtr _ τs τ_fn τ_fn_0 =>
+      (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) ∧ BCValueAllFrozenDeep Γ τ_fn ∧
+        BCValueAllFrozenDeep Γ τ_fn_0
   | .ifThenElse _ _ v τ_i_0 τ =>
       v.Frozen Γ ∧ BCValueAllFrozenDeep Γ τ_i_0 ∧ BCValueAllFrozenDeep Γ τ
 

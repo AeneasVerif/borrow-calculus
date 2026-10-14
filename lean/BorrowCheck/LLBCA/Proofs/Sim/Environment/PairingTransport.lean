@@ -18,12 +18,14 @@ theorem Env.WellFormed.forgettable_of_crlCurrent_subtype
     {τ_f : BC.Value} {τ_s : List BC.Value} {source target : Value}
     (hr : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s source))
     (hw : target.WellFormed D Δ Γ Α_w allowTarget)
+    {Γv : BC.LftCtx} (hval : target.AllValidLifetimes Γv)
     (hs : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC) :
     Forgettable D Δ Γ ∅ true target := by
   obtain ⟨Α, hloan⟩ := h.wellFormed_read hr
   have hf := (h.crlCurrentForgettable hr).toBC hloan.2.2.2.1
-  exact Forgettable.of_toBC_inside h.declsWf hw rfl
-    (BC.Forgettable.of_subtype h.declsWf hw.toBC hs hf)
+  exact Forgettable.of_toBC_inside h.declsWf hw hval rfl
+    (BC.Forgettable.of_subtypeRecV h.declsWf hw.toBC
+      (toBC_allLive (hw.weak h.declsWf) hval rfl).toLCv hs hf)
 
 /-- A technical projection of the four frozen reserved-pair fields, used only
     to factor identical read-relocation proofs. It adds no semantic premise. -/

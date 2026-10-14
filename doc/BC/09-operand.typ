@@ -54,7 +54,7 @@ We define the $#pcopyable($Delta$, $tau$)$ predicate for _copyable_ types.
     $ #nrule(
       name: [Copyable-FnPtr],
       $$,
-      $#pcopyable($Delta$, $#tfnptr($#ov($tau$)$, $tau$)$)$,
+      $#pcopyable($Delta$, $#tfnptr($n$, $C$, $#ov($tau$)$, $tau$)$)$,
     ) $,
   ),
   caption: [Copyable types],
@@ -109,7 +109,7 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
     $ #nrule(
       name: [Copy-FnPtr],
       $$,
-      $#jcopy($Delta$, $#tfnptr($#ov($tau_i$)$, $tau$)$, $#tfnptr($#ov($tau_i$)$, $tau$)$)$,
+      $#jcopy($Delta$, $#tfnptr($n$, $C$, $#ov($tau_i$)$, $tau$)$, $#tfnptr($n$, $C$, $#ov($tau_i$)$, $tau$)$)$,
     ) $,
   ),
   caption: [Copy rules],
@@ -153,7 +153,7 @@ $
   $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$, $#tbox($tau$)$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$, $#tbot($tau$)$) = #kw("true") \
-&#pmoveable($cal(D)$, $Delta$, $#tfnptr($#ov($tau$)$, $tau$)$) = #kw("true") \
+&#pmoveable($cal(D)$, $Delta$, $#tfnptr($n$, $C$, $#ov($tau$)$, $tau$)$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$, $(#ov($tau_i$))$) = forall i. #pmoveable($cal(D)$, $Delta$, $tau_i$) \
 &#pmoveable($cal(D)$, $Delta$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau_j$)$]$) = \
 &quad exists T_d, C. thin #dlookup($cal(D)$, $Tau$) = T_d and

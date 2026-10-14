@@ -205,22 +205,30 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       Out = {.abort, .state .unit Γ Ω'} →
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-CallPtr: evaluate the operand giving the function pointer, then the
-      arguments. The function pointer type must be callable; there is no
-      condition on the instantiation, which is not visible in the type (it was
-      checked by `Rv-FnPtr`). -/
+      arguments. The call instantiates the lifetimes bound by the pointer type
+      with the valid lifetimes `α?⃗`, which must satisfy its constraints, and the
+      instantiated signature must be callable. The reference names the output
+      type of the pointer type `τ_fn,out`; it is named `τ_fnout` here. -/
   | callPtr : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
-      {p op ops m τ_out τ_dest π_dest Ω'} {τs : List Value}
-      {Ωs : Nat → Env} {υs : Nat → Value},
-      s = .callPtr p op ops →
+      {p op ops m τ_out τ_fnout τ_dest π_dest Ω'} {n : Nat}
+      {C : List LftVarConstraint} {αs : List (Option Lifetime)}
+      {τs τs' : List Value} {Ωs : Nat → Env} {υs : Nat → Value},
+      s = .callPtr p op αs ops →
       Ωs 0 = Ω →
-      EvalOp D Δ Γ (Ωs 0) op (.fnPtr τs τ_out) (Ωs 1) →
-      (Value.fnPtr τs τ_out).Callable D Δ Γ →
+      EvalOp D Δ Γ (Ωs 0) op (.fnPtr n C τs τ_fnout) (Ωs 1) →
+      αs.length = n →
+      (∀ α ∈ αs, LftLiveOpt Γ α) →
+      Γ.SatisfiesList (LftVarConstraint.openBody αs C) →
+      τs'.length = τs.length →
+      (∀ (k : Nat) (τ_k : Value), τs[k]? = some τ_k → τs'[k]? = some (Value.openBody αs τ_k)) →
+      τ_out = τ_fnout.openBody αs →
+      (Value.fnPtr 0 [] τs' τ_out).Callable D Δ Γ →
       m = ops.length →
       m = τs.length →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ (Ωs (k + 1)) op_k (υs k) (Ωs (k + 2))) →
-      (∀ k < m, ∀ τ_k, τs[k]? = some τ_k →
-        Subtype D Δ Γ ∅ (υs k) τ_k) →
+      (∀ k < m, ∀ τ'_k, τs'[k]? = some τ'_k →
+        Subtype D Δ Γ ∅ (υs k) τ'_k) →
       EnvAccess Γ (Ωs (m + 1)) p .mut τ_dest π_dest →
       Forgettable D Δ Γ ∅ false τ_dest →
       Compat D τ_out τ_dest →

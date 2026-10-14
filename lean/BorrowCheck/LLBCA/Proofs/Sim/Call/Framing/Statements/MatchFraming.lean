@@ -52,7 +52,7 @@ theorem finish_constructor_caller_image
     (hs : ∀ root, Ω.lookup π.pos = some root →
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
-    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
@@ -73,7 +73,7 @@ theorem finish_constructor_caller_image
   have hfind₁ := (h.findVarPos_eq x).trans hfind
   obtain ⟨href, hinv_l⟩ :=
     hwfinal.visible_current_constructor_refines hinv₁ hfind₁ hr₁ hs₁
-      hready hacc hT hc hwr
+      hready hacc hD hT hc hwr
   have hout := write_outFrames_current (Env.lt_curFrame_length_of_findVarPos hfind₁) hwfinal
   exact ⟨Ω_l, h.refinement.trans href, hinv_l, houtputs.trans hbc,
     (congrArg Env.toBC hout).trans (preparation_caller_image h)⟩
@@ -127,10 +127,10 @@ theorem refinePlace_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     have hview_i : SharedSubtypeVT D Δ Γ
         (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) τ₀) :=
       .shrBorrow rfl rfl (.refl rfl) (.refl rfl)
-    have hw_i : BC.Value.WellFormed D Δ.toBC (.shrBorrow (some α₀) τ₀) :=
-      BC.Value.WellFormed.shrBorrow_iff.mpr hlocal.2.2.1
     have hal_i : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) τ₀) :=
       ⟨hal.1, hal.2.1⟩
+    have hw_i : BC.Value.WellFormedV D Δ.toBC (.shrBorrow (some α₀) τ₀) :=
+      ⟨hal_i.toLCv, BC.Value.WellFormedRec.shrBorrow_iff.mpr hlocal.2.2.1⟩
     have hbelow : BC.SharedSubtype D Δ.toBC Γ
         (.shrBorrow (some α₀) τ₀) (.shrBorrow (some α₀) σ) :=
       .shrBorrow rfl rfl (.refl rfl) hlocal.2.1
@@ -150,7 +150,7 @@ theorem refinePlace_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hη
     have hready := hwhole.shrBorrow_components.2
     apply finish_constructor_caller_image hprep hinv hfind hread hspine
-      hacc_b hT hc hwr_b ⟨τ₁, hr₁, hready⟩
+      hacc_b hD hT hc hwr_b ⟨τ₁, hr₁, hready⟩
     intro initial hbelow hready
     obtain ⟨selected, hbc, hw⟩ := hcont initial hbelow hready
     exact ⟨selected, hw, hbc⟩

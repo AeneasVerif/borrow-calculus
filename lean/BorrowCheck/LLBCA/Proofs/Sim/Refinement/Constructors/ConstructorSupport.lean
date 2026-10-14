@@ -37,40 +37,40 @@ private theorem list_initial_support {old new : List Value}
 
 /-- Constructor-only changes retain lifetime and deep-frozen support at every
     context, relative to the ORIGINAL annotation's own arguments. -/
-theorem ConstructorRefines.initial_support
+theorem ConstructorRefines.initial_supportRec
     {D : DeclCtx} {Δ : TyVarCtx} {old new : Value}
     (h : ConstructorRefines D old new) (hD : D.WellFormed)
-    (hw : old.WellFormed D Δ) :
+    (hw : old.WellFormedRec D Δ) :
     (∀ Γ, old.AllValidLifetimes Γ → new.AllValidLifetimes Γ) ∧
     (∀ Γ, BCValueAllFrozenDeep Γ old → BCValueAllFrozenDeep Γ new) := by
   unfold ConstructorRefines at h
   split at h
   case h_1 =>
       simpa only [Value.AllValidLifetimes, BCValueAllFrozenDeep] using
-        h.initial_support hD (Value.WellFormed.box_iff.mp hw)
+        h.initial_supportRec hD (Value.WellFormedRec.box_iff.mp hw)
   case h_2 =>
       obtain ⟨rfl, rfl, h⟩ := h
-      obtain ⟨hl, hf⟩ := h.initial_support hD (Value.WellFormed.mutBorrow_iff.mp hw).2.2
+      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedRec.mutBorrow_iff.mp hw).2.2
       refine ⟨fun Γ h => ⟨h.1, h.2.1, hl Γ h.2.2⟩, ?_⟩
       intro Γ h
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact ⟨h.1, h.2.1, hf Γ h.2.2⟩
   case h_3 =>
       obtain ⟨rfl, h⟩ := h
-      obtain ⟨hl, hf⟩ := h.initial_support hD (Value.WellFormed.shrBorrow_iff.mp hw)
+      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedRec.shrBorrow_iff.mp hw)
       refine ⟨fun Γ h => ⟨h.1, hl Γ h.2⟩, ?_⟩
       intro Γ h
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact ⟨h.1, hf Γ h.2⟩
   case h_4 =>
-      obtain ⟨hl, hf⟩ := h.initial_support hD (Value.WellFormed.mutLoan_iff.mp hw)
+      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedRec.mutLoan_iff.mp hw)
       refine ⟨fun Γ h => ⟨h.1, hl Γ h.2⟩, ?_⟩
       intro Γ h
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact ⟨h.1, hf Γ h.2⟩
   case h_5 =>
       obtain ⟨rfl, h⟩ := h
-      obtain ⟨hl, hf⟩ := h.initial_support hD (Value.WellFormed.shrLoan_iff.mp hw)
+      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedRec.shrLoan_iff.mp hw)
       refine ⟨fun Γ h => ⟨h.1, hl Γ h.2⟩, ?_⟩
       intro Γ h
       simp only [BCValueAllFrozenDeep] at h ⊢
@@ -79,13 +79,13 @@ theorem ConstructorRefines.initial_support
       obtain ⟨hlen, h⟩ := h
       simpa only [Value.AllValidLifetimes, BCValueAllFrozenDeep] using
         list_initial_support hlen (fun i hi hi' =>
-          (h i hi hi').initial_support hD
-            ((Value.WellFormed.tuple_iff.mp hw) _ (List.getElem_mem hi')))
+          (h i hi hi').initial_supportRec hD
+            ((Value.WellFormedRec.tuple_iff.mp hw) _ (List.getElem_mem hi')))
   case h_7 =>
       obtain ⟨rfl, rfl, rfl, hlen, h⟩ := h
       obtain ⟨hl, hf⟩ := list_initial_support hlen (fun i hi hi' =>
-        (h i hi hi').initial_support hD
-          ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hi')))
+        (h i hi hi').initial_supportRec hD
+          ((Value.WellFormedRec.cons_iff.mp hw).2.2 _ (List.getElem_mem hi')))
       refine ⟨fun Γ h => hl Γ h, ?_⟩
       intro Γ h
       simp only [BCValueAllFrozenDeep] at h ⊢
@@ -93,27 +93,27 @@ theorem ConstructorRefines.initial_support
   case h_8 =>
       obtain ⟨rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
       obtain ⟨hl, hf⟩ := list_initial_support hlen (fun i hi hi' =>
-        (h i hi hi').initial_support hD (TypeDecl.fieldTypes_wellFormed hD hT hw i hi'))
+        (h i hi hi').initial_supportRec hD (TypeDecl.fieldTypes_wellFormedRec hD hT hw i hi'))
       refine ⟨?_, ?_⟩
       · intro Γ hv
         apply hl Γ
         apply live_of_getElem
         intro i hi
-        exact TypeDecl.fieldTypes_allLive hv.1 hv.2 _ (List.getElem_mem hi)
+        exact TypeDecl.fieldTypes_allLive hD hT hv.1 hv.2 _ (List.getElem_mem hi)
       · intro Γ hfr
         have hfr' := hfr.constructor hD hT hc hw
         simp only [BCValueAllFrozenDeep] at hfr' ⊢
         exact hf Γ hfr'
   case h_9 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
-      obtain ⟨hl, hf⟩ := h.initial_support hD (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2
+      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedRec.resLoan_iff.mp hw).2.2.2.2
       refine ⟨fun Γ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hl Γ h.2.2.2.2⟩, ?_⟩
       intro Γ h
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hf Γ h.2.2.2.2⟩
   case h_10 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
-      obtain ⟨hl, hf⟩ := h.initial_support hD (Value.WellFormed.resBorrow_iff.mp hw).2.1
+      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedRec.resBorrow_iff.mp hw).2.1
       refine ⟨fun Γ h => ⟨h.1, h.2.1, hl Γ h.2.2.1, h.2.2.2⟩, ?_⟩
       intro Γ h
       simp only [BCValueAllFrozenDeep] at h ⊢
@@ -130,6 +130,14 @@ decreasing_by
     | omega
     | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
       omega
+
+theorem ConstructorRefines.initial_support
+    {D : DeclCtx} {Δ : TyVarCtx} {old new : Value}
+    (h : ConstructorRefines D old new) (hD : D.WellFormed)
+    (hw : old.WellFormed D Δ) :
+    (∀ Γ, old.AllValidLifetimes Γ → new.AllValidLifetimes Γ) ∧
+    (∀ Γ, BCValueAllFrozenDeep Γ old → BCValueAllFrozenDeep Γ new) :=
+  h.initial_supportRec hD hw.toRec
 
 end BorrowCheck.BC
 

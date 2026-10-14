@@ -88,8 +88,11 @@ theorem EnvWrite.refine_cyclicBase_raw
             exact hread
       have hrepr : CyclicRepr D Δ Γ root target :=
         hwrite.refine_cyclicBase_repr hread
-          (hcf.subtype hwf.declsWf (hroot.read_at hread).2.2.2.2.2.2.1)
-      have htarget := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcf hroot
+          (hcf.subtypeRec hwf.declsWf (hroot.read_at hread).2.2.2.2.2.2.1)
+      have hnl := ((cyclicResBorrow_refine_local hwf.declsWf
+        (Env.wellFormed_read_at hwf.bindingsWf hr) hcf).2.2.2 Γ
+          (hwf.allLive_of_envRead hr).2.2.2.2.2.1).toLCv
+      have htarget := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcf hnl hroot
       exact .eqModComp (EnvEqModComp.update
         (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf) hlook
         (hrepr.toRaw hwf.declsWf (hroot.weak hwf.declsWf) htarget))
@@ -199,8 +202,9 @@ theorem EnvWrite.refine_cyclicBase
       have hroot := hwf.bindingsWf _ hmem
       have hrepr : CyclicRepr D Δ Γ root target :=
         hwrite.refine_cyclicBase_repr hread
-          (hcf.subtype hwf.declsWf hlocal.2.2.2.2.2.2.1)
-      have ht := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcf hroot
+          (hcf.subtypeRec hwf.declsWf hlocal.2.2.2.2.2.2.1)
+      have hnl := (hlive Γ (hwf.allLive_of_envRead hr).2.2.2.2.2.1).toLCv
+      have ht := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcf hnl hroot
       have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root := .base hlook (.base rfl rfl)
       have hal := (hwf.allLive_of_envRead hrootRead).write hwrite (hall Γ (hwf.allLive_of_envRead hr))
       have hcheck : CheckBinding D Δ Γ Ω π.pos target := by
@@ -208,7 +212,7 @@ theorem EnvWrite.refine_cyclicBase
           hwrite.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmb,
           hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_⟩
         · intro hAnon
-          exact hwrite.refine_cyclicBase_forgettable hwf.declsWf hread hcf hroot ht
+          exact hwrite.refine_cyclicBase_forgettable hwf.declsWf hread hcf hnl hroot ht
             (hinv.core.anonDroppable hmem hAnon)
         · intro houter
           have houtget : Ω.outFrames.bindings[π.pos - Ω.curFrame.bindings.length]? = some (binder, root) := by
@@ -370,7 +374,8 @@ theorem EnvWrite.rebase_cyclicBase_from_current
             hleaf.2.2.2.2.2.2⟩
       have hroot := hwf.bindingsWf _ hmem
       have hrepr : CyclicRepr D Δ Γ root target := hwrite.refine_cyclicBase_repr hread hs
-      have ht := hwrite.rebase_cyclicBase_wellFormed hwf.declsWf hread hs
+      have hnl := Value.toBC_LCv hwf.declsWf hcurrentW (hwf.allLive_of_envRead hl).2.2.2.1
+      have ht := hwrite.rebase_cyclicBase_wellFormed hwf.declsWf hread hs hnl
         (hnewFrozen Γ hvars) hroot
       have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root := .base hlook (.base rfl rfl)
       have hal := hall Γ (hwf.allLive_of_envRead hrootRead)
@@ -379,7 +384,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
           hwrite.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmb,
           hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_⟩
         · intro hAnon
-          exact hwrite.rebase_cyclicBase_forgettable hwf.declsWf hread hs hroot ht
+          exact hwrite.rebase_cyclicBase_forgettable hwf.declsWf hread hs hnl hroot ht
             (hinv.core.anonDroppable hmem hAnon)
         · intro houter
           have houtget : Ω.outFrames.bindings[π.pos - Ω.curFrame.bindings.length]? = some (binder, root) := by

@@ -71,7 +71,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       rename_i p vc tp π ℓ α β
       subst hv
       have hvc := hp.read_at_output.weak_value hb
-      have htp := (BC.Compat.wellFormed_iff hD hcompat).mpr hvc.toBC
+      have htp := (BC.Compat.wellFormedRec_iff hD hcompat).mpr hvc.toBC
       have hnew : (Value.mutLoan true ℓ α α tp []).WeakWellFormed D Δ :=
         ⟨htp, by simp⟩
       have hcomp : BC.Compat D vc.toBC (Value.mutLoan true ℓ α α tp []).toBC := by
@@ -83,8 +83,8 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       rename_i p vc tp tf π ℓ α β
       subst hv
       have hvc := hp.read_at_output.weak_value hb
-      have htp := (hpc.wellFormed_iff hD).mpr hvc.toBC
-      have htf := (hpf.wellFormed_iff hD).mp htp
+      have htp := (hpc.wellFormedRec_iff hD).mpr hvc.toBC
+      have htf := (hpf.wellFormedRec_iff hD).mp htp
       have hnew : (Value.resLoan true ℓ α (some α) tp vc true β β tf []).WeakWellFormed D Δ :=
         ⟨hvc, hpc.symm, hpf, htp, htf, by simp⟩
       have hcomp : BC.Compat D vc.toBC (Value.resLoan true ℓ α (some α) tp vc true β β tf []).toBC := by
@@ -96,7 +96,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       rename_i p va τ π ℓ α β
       subst hv
       have hva := hp.read_at_output.weak_value hb
-      have hτ := (BC.Compat.wellFormed_iff hD (hview.toBC_compat_weak hD hva)).mp hva.toBC
+      have hτ := (BC.Compat.wellFormedRec_iff hD (hview.toBC_compat_weak hD hva)).mp hva.toBC
       have hcomp : BC.Compat D va.toBC (Value.shrLoan true ℓ (some α) va).toBC := by
         simp only [Value.toBC]
         exact (BC.Compat.shrLoan rfl (.refl rfl)).symm
@@ -108,7 +108,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       rename_i p τ₀ τ v_l v_a τ_c π_b π_l π' ℓ ℓ' P vis_l α₀ β α α_l
       have hread := hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
       have hva := hread.weak_value hb
-      have hτ := (BC.Compat.wellFormed_iff hD (hview.toBC_compat_weak hD hva)).mp hva.toBC
+      have hτ := (BC.Compat.wellFormedRec_iff hD (hview.toBC_compat_weak hD hva)).mp hva.toBC
       have hcomp : BC.Compat D v_a.toBC (Value.shrLoan false ℓ' (some β) v_a).toBC := by
         simp only [Value.toBC]
         exact .refl rfl
@@ -121,7 +121,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       have hread := hproj.read_at_output
         (hp.read_at_output.append (.shrLoan rfl rfl (.base rfl rfl)))
       have hva := hread.weak_value hb
-      have hτ := (BC.Compat.wellFormed_iff hD (hview.toBC_compat_weak hD hva)).mp hva.toBC
+      have hτ := (BC.Compat.wellFormedRec_iff hD (hview.toBC_compat_weak hD hva)).mp hva.toBC
       have hcomp : BC.Compat D v_a.toBC (Value.shrLoan false ℓ' (some β) v_a).toBC := by
         simp only [Value.toBC]
         exact .refl rfl
@@ -142,9 +142,16 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       apply WeakOperands.bindings_cons (WeakOperands.bindings_tail (vs := [_]) hheld)
       simpa only [Value.WeakWellFormed] using WeakOperands.bindings_head hheld
   | fnPtr hrv hf hlα hlτ hwτ hτ hv hΩ =>
+      rename_i f f_d n κs τs _
       subst hv hΩ hτ
+      have hsig : D.fnSig f n (κs.map some) τs = f_d.sig n (κs.map some) τs := by
+        simp only [BC.DeclCtx.fnSig]
+        rw [hf]
+      rw [hsig]
       exact WeakOperands.bindings_cons hb
-        ⟨hwτ, BC.FunDecl.sig_wellFormed hD hf hlτ hwτ, _, hf, .refl rfl, by simpa only [List.length_map] using hlα, hlτ⟩
+        ⟨hwτ, BC.FunDecl.sig_wellFormedRec hD hf _ _ hlτ (fun τ hτ => (hwτ τ hτ).toRec), f_d, hf,
+          ⟨n, _, .refl rfl⟩, hlτ, .refl rfl,
+          BC.FunDecl.sig_wellFormedRec hD hf _ _ hlτ (fun τ hτ => (hwτ τ hτ).toRec)⟩
 
 theorem EvalRv.mutBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {v : Value}

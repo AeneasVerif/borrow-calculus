@@ -20,8 +20,8 @@ def MappedSourceOutcome (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
     BC.Outcome.LayoutEquivalent D o (mappedCheckingOutcome κ Φ o_s) ∧
     (∀ r Ξ Ω, o_s = .state r Ξ Ω →
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) ∧
-      (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)) ∧
-    (∀ r Ξ Ω, o = .state r Ξ Ω → ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ)
+      (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)) ∧
+    (∀ r Ξ Ω, o = .state r Ξ Ω → ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
 
 theorem MappedSourceOutcome.mono
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
@@ -50,8 +50,8 @@ theorem MappedSourceOutcome.state
     (hm : BC.Outcome.state r Ξ Ω ∈ Out)
     (hr : BC.Env.LayoutEquivalent D Ω_a (Φ Ω))
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)
-    (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ) :
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
+    (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) :
     MappedSourceOutcome D Δ f_d κ Φ Out (.state r (κ Ξ) Ω_a) := by
   refine ⟨.state r Ξ Ω, hm, ⟨rfl, rfl, hr⟩, ?_, ?_⟩
   · intro r' Ξ' E he
@@ -69,8 +69,8 @@ theorem MappedSourceOutcome.preimage
     ∃ Ξ Ω, .state r Ξ Ω ∈ Out ∧ Ξ_a = κ Ξ ∧
       BC.Env.LayoutEquivalent D Ω_a (Φ Ω) ∧
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) ∧
-      (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) ∧
-      (∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ) := by
+      (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) ∧
+      (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) := by
   obtain ⟨o_s, hm, hr, hw, hwa⟩ := h
   cases o_s with
   | abort => cases hr
@@ -91,8 +91,8 @@ theorem blockSeq_mapped
     (hwitness : ∀ o ∈ Out_a, MappedSourceOutcome D Δ f_d κ Φ Out_s o)
     (htail : ∀ Ξ Ω Ω_t, BC.Outcome.state .unit Ξ Ω ∈ Out_s →
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-      (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-      (∀ p ∈ Ω_t.bindings, p.2.WellFormed D Δ) →
+      (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+      (∀ p ∈ Ω_t.bindings, p.2.WellFormedV D Δ) →
       BC.Env.LayoutEquivalent D Ω_t (Φ Ω) →
       ∃ C, BC.EvalBlock D Δ (κ Ξ) Ω_t b C ∧
         ∀ o ∈ C, MappedSourceOutcome D Δ f_d κ Φ (cont (.state .unit Ξ Ω)) o)
@@ -209,8 +209,8 @@ theorem loop_mapped
     (hnonunit : ∀ o ∈ Out_b, ∀ r Ξ Ω, o = .state r Ξ Ω → r ≠ .unit)
     (hback : ∀ Ξ Ω Ω_t, .state (.continue 0) Ξ Ω ∈ Out_b →
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-      (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-      (∀ p ∈ Ω_t.bindings, p.2.WellFormed D Δ) →
+      (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+      (∀ p ∈ Ω_t.bindings, p.2.WellFormedV D Δ) →
       BC.Env.LayoutEquivalent D Ω_t (Φ Ω) →
       (κ Ξ).Le (κ Ξ_f) ∧ BC.EnvSubtype D Δ (κ Ξ) Ω_t (Φ Ω_f)) :
     ∃ Out, BC.EvalStmt D Δ Ξ_a Ω_a (.loop b) Out ∧
@@ -245,34 +245,34 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
       .switch p (bs.map B) (fallback.map B)
   match_eq : ∀ p bs, S (.match p bs) = .match p (bs.map B)
   loop_eq : ∀ b, S (.loop b) = .loop (B b)
-  wellFormed : ∀ Ω, (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-    ∀ p ∈ (Φ Ω).bindings, p.2.WellFormed D Δ
+  wellFormed : ∀ Ω, (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    ∀ p ∈ (Φ Ω).bindings, p.2.WellFormedV D Δ
   atomic : ∀ Ξ Ω Ω_a s Out,
     compoundSourceStatement s = false →
     statementSymbols s = ∅ →
     BC.EvalStmt D f_d.tyVarCtx Ξ Ω s Out →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-    (∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
     BC.Env.LayoutEquivalent D Ω_a (Φ Ω) →
     ∃ C, BC.EvalStmt D Δ (κ Ξ) Ω_a (S s) C ∧
       ∀ o ∈ C, MappedSourceOutcome D Δ f_d κ Φ Out o
   reorg : ∀ Ξ Ξ' Ω Ω' Ω_a,
     BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω' →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-    (∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
     BC.Env.LayoutEquivalent D Ω_a (Φ Ω) →
     ∃ Ω_a', BC.Reorg D Δ (κ Ξ) Ω_a (κ Ξ') Ω_a' ∧
       BC.Env.LayoutEquivalent D Ω_a' (Φ Ω') ∧
-      (∀ p ∈ Ω_a'.bindings, p.2.WellFormed D Δ) ∧
+      (∀ p ∈ Ω_a'.bindings, p.2.WellFormedV D Δ) ∧
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ'.frozen) ∧
-      (∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx)
+      (∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx)
   subtype : ∀ Ξ Ω Ω' Ω_a,
-    BC.EnvSubtype D f_d.tyVarCtx Ξ Ω Ω' →
+    BC.EnvSubtype D f_d.tyVarCtx Ξ Ω Ω' → (∀ p ∈ Ω'.bindings, p.2.LCv []) →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-    (∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
     BC.Env.LayoutEquivalent D Ω_a (Φ Ω) →
     BC.EnvSubtype D Δ (κ Ξ) Ω_a (Φ Ω')
   context : ∀ Ξ Ξ', (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
@@ -282,15 +282,15 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
   literal : ∀ Ξ Ω Ω_a p π τ,
     BC.EnvAccess Ξ Ω p .immut τ π → τ.IsLitType →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-    (∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
     BC.Env.LayoutEquivalent D Ω_a (Φ Ω) →
     BC.EnvAccess (κ Ξ) Ω_a p .immut τ π
   constructor : ∀ Ξ Ω Ω_a p π T n τs υs,
     BC.EnvAccess Ξ Ω p .immut (.cons T n τs υs) π →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-    (∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
     BC.Env.LayoutEquivalent D Ω_a (Φ Ω) →
     ∃ τs_a υs_a, BC.EnvAccess (κ Ξ) Ω_a p .immut (.cons T n τs_a υs_a) π
   folded : ∀ Ξ Ω Ω_a p π T αs τs T_d, ∀ (branches : BC.PartialMap Nat BC.Block)
@@ -301,21 +301,21 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
     (∀ k b, branches[k]? = some b →
       BC.EnvWrite Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k)) →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-    (∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
     BC.Env.LayoutEquivalent D Ω_a (Φ Ω) →
     ∃ αs_a τs_a, ∃ Es : Nat → BC.Env,
       BC.EnvAccess (κ Ξ) Ω_a p .immut (.adt T αs_a τs_a) π ∧
       ∀ k b, branches[k]? = some b →
         BC.EnvWrite Ω_a π (.cons T k τs_a (T_d.fieldTypes k αs_a τs_a)) (Es k) ∧
         BC.Env.LayoutEquivalent D (Es k) (Φ (Ωs k)) ∧
-        (∀ p ∈ (Es k).bindings, p.2.WellFormed D Δ) ∧
-        (∀ p ∈ (Ωs k).bindings, p.2.WellFormed D f_d.tyVarCtx)
+        (∀ p ∈ (Es k).bindings, p.2.WellFormedV D Δ) ∧
+        (∀ p ∈ (Ωs k).bindings, p.2.WellFormedV D f_d.tyVarCtx)
   symbolic : ∀ Ξ Ω Ω_a p π symbol,
     BC.EnvAccess Ξ Ω p .immut (.symbolic symbol .bool) π →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-    (∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
     BC.Env.LayoutEquivalent D Ω_a (Φ Ω) →
     ∃ symbol_a,
       BC.EnvAccess (κ Ξ) Ω_a p .immut (.symbolic symbol_a .bool) π ∧
@@ -323,9 +323,9 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
         BC.Env.LayoutEquivalent D (Ω_a.expand symbol_a b)
           (Φ (Ω.expand symbol b)) ∧
         (∀ p ∈ (Ω_a.expand symbol_a b).bindings,
-          p.2.WellFormed D Δ) ∧
+          p.2.WellFormedV D Δ) ∧
         (∀ p ∈ (Ω.expand symbol b).bindings,
-          p.2.WellFormed D f_d.tyVarCtx)
+          p.2.WellFormedV D f_d.tyVarCtx)
 
 theorem literalBranchSymbols_get {bs : BC.PartialMap BC.Literal.Val BC.Block}
     {lv : BC.Literal.Val} {b : BC.Block} (h : literalBranchSymbols bs = ∅)
@@ -361,8 +361,8 @@ theorem CheckingBodyMap.statement
     {Ξ : BC.LftCtx} {Ω : BC.Env} {s : BC.Statement} {Out : Set BC.Outcome}
     (he : BC.EvalStmt D f_d.tyVarCtx Ξ Ω s Out) (hsym : statementSymbols s = ∅)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)
-    (Ω_a : BC.Env) (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ)
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
+    (Ω_a : BC.Env) (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
     (hr : BC.Env.LayoutEquivalent D Ω_a (Φ Ω)) :
     ∃ C, BC.EvalStmt D Δ (κ Ξ) Ω_a (S s) C ∧
       ∀ o ∈ C, MappedSourceOutcome D Δ f_d κ Φ Out o := by
@@ -511,18 +511,19 @@ theorem CheckingBodyMap.statement
         subst s; subst Out
         have hsig_f : ∀ α ∈ f_d.lifetimes, α ∈ Ξ_f.frozen :=
           fun α ha => hctx.2.1 α (hsig α ha)
-        have hw_f := envSubtype_wellFormed hD hsub hw
+        have hw_f := envSubtype_wellFormed_full hD hsub hvalid hw
         obtain ⟨C, heval, hC⟩ := M.block hD hbody
           (by simpa only [statementSymbols] using hsym) hsig_f hw_f
           (Φ Ω_f) (M.wellFormed Ω_f hw_f) (.refl _)
         rw [M.loop_eq]
         apply loop_mapped (M.context Ξ Ξ_f hsig hctx)
-          (M.subtype Ξ Ω Ω_f Ω_a hsub hsig hw hwa hr)
+          (M.subtype Ξ Ω Ω_f Ω_a hsub (fun p hp => (hvalid p hp).toLCv) hsig hw hwa hr)
           (M.valid Ξ_f Ω_f hvalid) heval hC hnonunit
         intro Ξ_s Ω_s Ω_t hm hsig_s hw_s hw_t hr_t
         obtain ⟨hle, hsub⟩ := hback _ hm Ξ_s Ω_s rfl
         exact ⟨M.context Ξ_s Ξ_f hsig_s hle,
-          M.subtype Ξ_s Ω_s Ω_f Ω_t hsub hsig_s hw_s hw_t hr_t⟩
+          M.subtype Ξ_s Ω_s Ω_f Ω_t hsub (fun p hp => (hvalid p hp).toLCv) hsig_s hw_s hw_t
+            hr_t⟩
 termination_by BC.Statement.rank s
 decreasing_by
   all_goals
@@ -537,8 +538,8 @@ theorem CheckingBodyMap.block
     {Ξ : BC.LftCtx} {Ω : BC.Env} {b : BC.Block} {Out : Set BC.Outcome}
     (he : BC.EvalBlock D f_d.tyVarCtx Ξ Ω b Out) (hsym : blockSymbols b = ∅)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)
-    (Ω_a : BC.Env) (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ)
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
+    (Ω_a : BC.Env) (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
     (hr : BC.Env.LayoutEquivalent D Ω_a (Φ Ω)) :
     ∃ C, BC.EvalBlock D Δ (κ Ξ) Ω_a (B b) C ∧
       ∀ o ∈ C, MappedSourceOutcome D Δ f_d κ Φ Out o := by

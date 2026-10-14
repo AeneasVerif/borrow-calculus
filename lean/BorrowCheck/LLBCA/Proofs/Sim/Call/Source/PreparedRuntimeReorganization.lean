@@ -49,15 +49,15 @@ theorem runtimeSource_write
 
 theorem runtimeSource_wellFormed
     {D : BC.DeclCtx} {Δ Δ_s : BC.TyVarCtx} {σ : BC.Subst}
-    (η θ : SymbolId → SymbolId)
+    (η θ : SymbolId → SymbolId) (hD : D.WellFormed)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D Δ_s → (τ.subst σ).WellFormed D Δ)
-    {Ω : BC.Env} (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ_s) :
-    ∀ p ∈ (runtimeSourceEnv η θ σ Ω).bindings, p.2.WellFormed D Δ := by
+    {Ω : BC.Env} (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ_s) :
+    ∀ p ∈ (runtimeSourceEnv η θ σ Ω).bindings, p.2.WellFormedV D Δ := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
   obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hr
-  exact (hσ _ ((hw s hs).substSymbols θ)).substSymbols η
+  exact (subst_wellFormedV_of_full hD hσ _ ((hw s hs).substSymbols θ)).substSymbols η
 
 theorem runtimeSource_lifetimes (η θ : SymbolId → SymbolId)
     {σ : BC.Subst} {ρ ρ' : Lifetime → Lifetime} (Ω : BC.Env)
@@ -75,7 +75,7 @@ theorem runtimeSource_lifetime_step
     (η θ : SymbolId → SymbolId) (S : Finset SymbolId)
     {ρ ρ' : Lifetime → Lifetime}
     (hD : D.WellFormed)
-    (hw : ∀ p ∈ (runtimeSourceEnv η θ σ Ω).bindings, p.2.WellFormed D Δ.toBC)
+    (hw : ∀ p ∈ (runtimeSourceEnv η θ σ Ω).bindings, p.2.WellFormedV D Δ.toBC)
     (hc : ∀ α, ρ' (σ.applyLft α) = σ.applyLft (ρ α))
     (hcaller : ∀ α ∈ Γ.live, ρ' α = α)
     (ht : ∀ a, (σ.applyTy a).substLifetimes ρ' = σ.applyTy a)
@@ -101,7 +101,7 @@ theorem runtimeSource_lifetime_step
   have hctx := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hc hcaller
   have hfr := runtime_lifetime_framed S hi hν hf hv hcompat hfixed hsaved hretained hrt
   have hrel := hb.substLifetimes hD ρ'
-    (bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive ν) hw
+    (bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive ν) (fun p hp => (hw p hp).toRec)
   rw [runtimeSource_lifetimes η θ Ω hc ht] at hrel
   rw [hctx] at hfr hbc
   exact ⟨_, .single hbc, hrel, hfr⟩
@@ -130,7 +130,7 @@ theorem callee_runtime_direct
     (hη : NamespaceAgrees S ν₀ η)
     (havoid : ∀ s, η (θ s) ∉ S.image ν₀)
     (hν : Function.Injective ν) (hagree : NamespaceAgrees S ν₀ ν)
-    (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)
+    (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
@@ -144,7 +144,7 @@ theorem callee_runtime_direct
         (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ S := by
   have hm := liftContext_source_morphism hσlft hfresh
     (fun α ha => Ξ.frozenLive (hsig α ha))
-  have hws := runtimeSource_wellFormed (↑η) θ hσ hwΩ
+  have hws := runtimeSource_wellFormed (↑η) θ hD hσ hwΩ
   have hwa := bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive ν
   have hf₀ : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen :=
     fun α ha => liftContext_caller_frozen Γ Ξ σ.applyLft (hΓ₀ ha)
@@ -172,10 +172,10 @@ theorem callee_runtime_direct
           (liftContext Γ Ξ σ.applyLft) Ω_a' ν₀ S := by
     have hτw := envAccess_wellFormed hwΩ ha
     have hraw := (compat_subst (σ := σ) hD (hw'.substSymbols θ).arityOk
-      (hc.substSymbols hτw hw' θ).symm).symm
-    have htw := hσ _ (hτw.substSymbols θ)
+      (hc.substSymbolsRec hτw.toRec hw'.toRec θ).symm).symm
+    have htw := subst_wellFormedV_of_full hD hσ _ (hτw.substSymbols θ)
     have htw' := hσ _ (hw'.substSymbols θ)
-    have hc' := hraw.substSymbols htw htw' (↑η)
+    have hc' := hraw.substSymbolsRec htw.toRec htw'.toRec (↑η)
     have hl'θ := (allValidLifetimes_substSymbols θ Ξ τ').mpr hl'
     have hlift := callee_allValid_subst hσty hfallback hl hl'θ
     have hl'' := (allValidLifetimes_substSymbols η _ _).mpr hlift
@@ -186,7 +186,7 @@ theorem callee_runtime_direct
     obtain ⟨guard, hga, hguard⟩ := hb.access hg'
     obtain rfl := hguard.eq_of_symbolic_right
     obtain ⟨v, haa, hτ⟩ := hb.access ha'
-    have hcv := (hτ.compat hD (envAccess_wellFormed hwa haa)
+    have hcv := (hτ.compatV hD (envAccess_wellFormedRec hwa haa)
       (htw.substSymbols (↑η))).trans hc'
     have hwB := runtimeSource_write (σ := σ) (↑η) θ hwrite
     have hvalue : runtimeSourceValue η θ σ
@@ -247,13 +247,17 @@ theorem callee_runtime_direct
   | subtype hΓ hs hvalid =>
       subst Ξ'
       have hwθ := env_wellFormed_substSymbols θ hwΩ
-      have hsθ := envSubtype_renameSymbols θ hD hwΩ hs
+      have hwΩ' := envSubtype_wellFormed_full hD hs hvalid hwΩ
+      have hsθ := envSubtype_renameSymbols θ hD hwΩ (fun p hp => (hwΩ' p hp).1) hs
       have hsraw := envSubtype_subst hD f_d.typeVars.toFinset hm
         (type_variable_forget_support f_d)
         (callee_type_variable_forgettable hD hσty hw hl hf
           (fun _ hc => liftContext_caller_constraint hc))
+        (callee_type_variable_wellFormed hσty hw)
         (fun p hp => (hwθ p hp).arityOk) hsθ
-      have hsB := envSubtype_renameSymbols (↑η) hD (env_wellFormed_subst hσ hwθ) hsraw
+      have hsB := envSubtype_renameSymbols (↑η) hD (env_wellFormed_subst hD hσ hwθ)
+        (fun p hp => (env_wellFormed_subst hD hσ (env_wellFormed_substSymbols θ hwΩ') p hp).1)
+        hsraw
       have hvalidB : BC.Env.AllValidLifetimes (liftContext Γ Ξ σ.applyLft)
           (runtimeSourceEnv η θ σ Ω') := by
         intro p hp
@@ -263,7 +267,7 @@ theorem callee_runtime_direct
         exact (allValidLifetimes_substSymbols η _ _).mpr
           (callee_allValid_subst hσty hfallback hl
             ((allValidLifetimes_substSymbols θ _ _).mpr (hvalid t ht)))
-      have hsactual := hb.subtype_left hD hwa hws hsB
+      have hsactual := hb.subtype_leftV hD hwa hws hsB
       exact ⟨runtimeSourceEnv η θ σ Ω', .single (.subtype rfl hsactual hvalidB), .refl _,
         (runtime_subtype_framed S hi hν hv hsactual hvalidB).rebase hagree⟩
   | equiv hle hge hΩ =>
@@ -322,7 +326,7 @@ theorem callee_runtime_direct
           cases hd with
           | empty => exact .empty
           | mem hn => exact .mem hn
-        exact hi.mono hctx (fun _ h => h) hdead (fun _ h => h)
+        exact hi.mono hctx (fun _ h => h) (fun _ hd => hdead _ hd) (fun _ h => h)
           (fun ht => BC.Value.AllFrozen.mono (Γ := Γ_l) (fun _ h => h)
             (hi.core.wellFormedAndLive.tyVarsWf.frozen ht))
           (fun hc => by
@@ -397,7 +401,8 @@ theorem callee_runtime_direct
       rename_i Alpha
       have hwθ := env_wellFormed_substSymbols θ hwΩ
       have hgroup := liftContext_endable hσlft hfresh hsig hg
-      have hendθ := hend.substSymbols hD hwΩ θ
+      have hendθ := hend.substSymbolsRec hD (fun p hp => (hwΩ p hp).toRec)
+        (fun p hp => (hwΩ p hp).1) θ
       have hendraw : BC.Endable D Δ.toBC
           ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
           (substEnv σ (Ω.substSymbols θ)) := by
@@ -413,7 +418,9 @@ theorem callee_runtime_direct
           (fun _ _ hs ha => ⟨hs.1,
             callee_endLifetimes_subst hD hσlft hσty hfallback hfresh hsig hg hl ha hs.2⟩)
           hfinishθ (fun p hp => (hwθ p hp).arityOk)
-      have hendB := hendraw.substSymbols hD (env_wellFormed_subst hσ hwθ) (↑η)
+      have hendB := hendraw.substSymbolsRec hD
+        (fun p hp => (env_wellFormed_subst hD hσ hwθ p hp).toRec)
+        (fun p hp => (env_wellFormed_subst hD hσ hwθ p hp).1) (↑η)
       have hfinishB := hfinishraw.substSymbols (↑η)
       have hendactual := hb.symm.endable hD hws hwa hendB
       have hfinishactual := hb.endLifetimes_left hfinishB

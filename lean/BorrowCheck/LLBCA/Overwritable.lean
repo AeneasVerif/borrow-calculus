@@ -59,9 +59,9 @@ inductive Overwritable : Env → Value → Prop where
       v = .deadShrBorrow α τ₀ τ → Overwritable Ω v
   | botNone : ∀ {Ω : Env} {v : Value} {τ : BC.Value},
       v = .bot none τ → Overwritable Ω v
-  | fnPtr : ∀ {Ω : Env} {v : Value} {f : String} {αs : List (Option Lifetime)}
-      {τs : List BC.Value} {τ_fn : BC.Value},
-      v = .fnPtr f αs τs τ_fn → Overwritable Ω v
+  | fnPtr : ∀ {Ω : Env} {v : Value} {f : String}
+      {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value},
+      v = .fnPtr f τs τ_fn τ_fn_0 → Overwritable Ω v
   | botSome : ∀ {Ω : Env} {v v₀ : Value} {τ : BC.Value},
       v = .bot (some v₀) τ → Overwritable Ω v₀ → Overwritable Ω v
   | virtualMutLoan : ∀ {Ω : Env} {v v₀ : Value} {α₀ α : Lifetime}

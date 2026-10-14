@@ -162,7 +162,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
       | enterReservedLoan hv hl hk hp hPi hi =>
           cases hv
-          exact (BC.LftDead.iff_not_liveNonempty.mp hd hl).elim
+          exact (hl.not_dead hd).elim
       | _ => simp only [reduceCtorEq] at *
   | activatedResBorrow hv ht hl ih =>
       subst hv; subst ht; subst σ₀
@@ -212,16 +212,15 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | @fnPtr Γf _ σ' f αs τs τ_fn hv hs =>
+  | fnPtr hv hσ hs =>
       subst_vars
-      obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hread
-      obtain ⟨f_d, hf, _⟩ := hw
-      have hview : σ'.FnView Γf := by
-        rw [hf.fnSig_eq] at hs
-        exact hs.fnView (by simp [BC.FunDecl.sig, BC.Value.FnView])
-      obtain ⟨hP, hστ⟩ := hacc.toAccess.fnView (D := D) (Δ := Δ.toBC) hview
-      subst hP
-      exact ⟨_, pre, PlaceEval.base rfl rfl, .fnPtr rfl (.transRule hs hστ), hal⟩
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, PlaceEval.base rfl rfl, .fnPtr rfl rfl hs, hal⟩
+      | _ =>
+          clear decr
+          simp only [reduceCtorEq] at *
   | @var _ _ _ name v_inner hv hσ hcontains =>
       subst_vars
       cases hacc with
@@ -562,7 +561,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
               exact ⟨v_a, π', .cyclicMutLoan rfl hborrow hpe, hrelA, halA⟩
             · exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅) hwf hacyc hVempty hCardEmpty hinner hcap _
                 (.cyclicMutLoan rfl hmem
-                  (hsub.mono (BC.Ctx.Le.kill_dead hdead)))
+                  (hsub hdead))
                 P₀ rfl _ rfl pre ρ hal halσ.2 hread Env.ZeroReach.empty
         | _ =>
             clear decr
@@ -666,7 +665,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
         | enterReservedLoan hv hl hk hp hPi hi =>
             cases hv
-            exact (BC.LftDead.iff_not_liveNonempty.mp hdeadb hl).elim
+            exact (hl.not_dead hdeadb).elim
         | _ => simp only [reduceCtorEq] at *
       · subst hσ
         cases hacc with
@@ -699,8 +698,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
   | mutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
-        (UsableSharedLifetime.not_dead
-          ⟨_, hal.1, hle⟩)
+        (BC.LftLiveNonempty.of_le (a := some (.free _)) hal.1 hle).not_dead
       obtain ⟨hP, hfinal⟩ :=
         hshared.access_usableMutLoan_base
           hnotDead halσ hacc.toAccess
@@ -710,8 +708,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
   | virtualMutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
-        (UsableSharedLifetime.not_dead
-          ⟨_, hal.1, hle⟩)
+        (BC.LftLiveNonempty.of_le (a := some (.free _)) hal.1 hle).not_dead
       obtain ⟨hP, hfinal⟩ :=
         hshared.access_usableMutLoan_base
           hnotDead halσ hacc.toAccess

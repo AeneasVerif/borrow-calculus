@@ -58,7 +58,7 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen)
     (hDeadBack : allowDead = false →
-      ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
+      ∀ α : Option BC.LftVar, BC.LftDead Γ' α → BC.LftDead Γ α)
     (hTyFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ')
     (hTyForget : ∀ {name : String},
@@ -139,13 +139,14 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
   have hallFrozen : ∀ {τ : BC.Value},
       τ.AllFrozen Γ → τ.AllFrozen (Γ.killSet Alpha) := by
     intro τ hτ
-    have hopt : ∀ {β : Option Lifetime},
-        BC.LftFrozenOpt Γ β →
-        BC.LftFrozenOpt (Γ.killSet Alpha) β := by
+    have hopt : ∀ {β : Option BC.LftVar},
+        BC.LftFrozenOptOrBound Γ β →
+        BC.LftFrozenOptOrBound (Γ.killSet Alpha) β := by
       intro β hβ
-      cases β with
-      | none => exact hβ
-      | some β => exact hfrozenSubset hβ
+      rcases β with _ | ⟨β⟩ | b
+      · exact hβ
+      · exact hfrozenSubset hβ
+      · exact hβ
     induction τ using BC.Value.induct with
     | lit => simp only [BC.Value.AllFrozen]
     | var => simp only [BC.Value.AllFrozen]
@@ -170,9 +171,10 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
     | box τ ih =>
         simp only [BC.Value.AllFrozen] at hτ ⊢
         exact ih hτ
-    | fnPtr τs τ ihs ih =>
+    | fnPtr n C τs τ ihs ih =>
         simp only [BC.Value.AllFrozen] at hτ ⊢
-        exact ⟨fun τ' hτ' => ihs τ' hτ' (hτ.1 τ' hτ'), ih hτ.2⟩
+        exact ⟨fun α hα => hfrozenSubset (hτ.1 α hα),
+          fun τ' hτ' => ihs τ' hτ' (hτ.2.1 τ' hτ'), ih hτ.2.2⟩
     | adt T αs τs ihs =>
         simp only [BC.Value.AllFrozen] at hτ ⊢
         exact ⟨fun β hβ => hopt (hτ.1 β hβ),

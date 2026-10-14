@@ -40,7 +40,7 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       v₁ = lit.toType →
       Compat D v₀ v₁
   /-- Compat-MutableBorrow -/
-  | mutBorrow : ∀ {D : DeclCtx} {v₀ v₁ : Value} {α β : Option Lifetime}
+  | mutBorrow : ∀ {D : DeclCtx} {v₀ v₁ : Value} {α β : Option LftVar}
       {τ₁ τ'₁ τ₂ τ'₂ : Value},
       v₀ = .mutBorrow α τ₁ τ₂ →
       v₁ = .mutBorrow β τ'₁ τ'₂ →
@@ -48,7 +48,7 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       Compat D τ₂ τ'₂ →
       Compat D v₀ v₁
   /-- Compat-SharedBorrow -/
-  | shrBorrow : ∀ {D : DeclCtx} {v₀ v₁ : Value} {α β : Option Lifetime}
+  | shrBorrow : ∀ {D : DeclCtx} {v₀ v₁ : Value} {α β : Option LftVar}
       {τ τ' : Value},
       v₀ = .shrBorrow α τ →
       v₁ = .shrBorrow β τ' →
@@ -61,23 +61,23 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       Compat D τ τ' →
       Compat D v₀ v₁
   /-- Compat-MutableLoan: a mutable loan is compatible with its inner type -/
-  | mutLoan : ∀ {D : DeclCtx} {v₀ τ' : Value} {α : Option Lifetime} {τ : Value},
+  | mutLoan : ∀ {D : DeclCtx} {v₀ τ' : Value} {α : Option LftVar} {τ : Value},
       v₀ = .mutLoan α τ →
       Compat D τ τ' →
       Compat D v₀ τ'
   /-- Compat-SharedLoan: a shared loan is compatible with its inner type -/
-  | shrLoan : ∀ {D : DeclCtx} {v₀ τ' : Value} {α : Option Lifetime} {τ : Value},
+  | shrLoan : ∀ {D : DeclCtx} {v₀ τ' : Value} {α : Option LftVar} {τ : Value},
       v₀ = .shrLoan α τ →
       Compat D τ τ' →
       Compat D v₀ τ'
   /-- Compat-ReservedBorrow -/
-  | resBorrow : ∀ {D : DeclCtx} {v₀ τ : Value} {α β : Option Lifetime}
+  | resBorrow : ∀ {D : DeclCtx} {v₀ τ : Value} {α β : Option LftVar}
       {τ_p τ_f : Value},
       v₀ = .resBorrow α τ_p β τ_f →
       Compat D (.mutBorrow β τ_f τ_p) τ →
       Compat D v₀ τ
   /-- Compat-ReservedLoan -/
-  | resLoan : ∀ {D : DeclCtx} {v₀ τ : Value} {α β : Option Lifetime}
+  | resLoan : ∀ {D : DeclCtx} {v₀ τ : Value} {α β : Option LftVar}
       {τ_p τ_c τ_f : Value},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       Compat D τ_p τ_c →
@@ -91,7 +91,7 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       Compat D v₀ τ'
   /-- Compat-Adt -/
   | adt : ∀ {D : DeclCtx} {v₀ v₁ : Value} {T : String}
-      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      {αs αs' : List (Option LftVar)} {τs τs' : List Value},
       v₀ = .adt T αs τs →
       v₁ = .adt T αs' τs' →
       (hlenα : αs.length = αs'.length) →
@@ -100,7 +100,7 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       Compat D v₀ v₁
   /-- Compat-Cons-Adt: a constructor application is compatible with the folded ADT -/
   | consAdt : ∀ {D : DeclCtx} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl} {n : Nat}
-      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      {αs' : List (Option LftVar)} {τs τs' υs τf : List Value},
       v₀ = .cons T n τs υs →
       v₁ = .adt T αs' τs' →
       D.HasTypeDecl T T_d →
@@ -113,9 +113,10 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       (∀ k (hk : k < υs.length), Compat D υs[k] τf[k]) →
       Compat D v₀ v₁
   /-- Compat-FnPtr: function pointers are compared pointwise. -/
-  | fnPtr : ∀ {D : DeclCtx} {v₀ v₁ : Value} {τs τs' : List Value} {τ τ' : Value},
-      v₀ = .fnPtr τs τ →
-      v₁ = .fnPtr τs' τ' →
+  | fnPtr : ∀ {D : DeclCtx} {v₀ v₁ : Value} {n n' : Nat} {C C' : List LftVarConstraint}
+      {τs τs' : List Value} {τ τ' : Value},
+      v₀ = .fnPtr n C τs τ →
+      v₁ = .fnPtr n' C' τs' τ' →
       (hlen : τs.length = τs'.length) →
       (∀ k (hk : k < τs.length), Compat D τs[k] τs'[k]) →
       Compat D τ τ' →

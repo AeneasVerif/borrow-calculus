@@ -727,7 +727,7 @@ def HiddenWrapSite (Γ : LftCtx) (Ω : Env) (β : Lifetime) (π : Path) (v : Val
   ∃ root, Ω.lookup π.pos = some root ∧ HiddenWrapPath root π.projs v ∧
     ∃ γ ∈ Value.alphaAt Γ ∅ root π.projs, BC.LftLe Γ (some β) γ ∧ ¬ BC.LftDead Γ γ
 
-theorem hiddenWrap_notDead {Γ : LftCtx} {β : Lifetime} {γ : Option Lifetime}
+theorem hiddenWrap_notDead {Γ : LftCtx} {β : Lifetime} {γ : Option BC.LftVar}
     (hle : BC.LftLe Γ (some β) γ) (hβ : BC.LftLive Γ β) : ¬ BC.LftDead Γ γ := by
   obtain ⟨δ, rfl, hδ⟩ := hle.live_right β rfl hβ
   exact BC.LftLiveNonempty.not_dead hδ

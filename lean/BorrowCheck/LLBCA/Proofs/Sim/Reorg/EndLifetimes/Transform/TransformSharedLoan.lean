@@ -55,12 +55,12 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
             BC.Subtype.shrLoan rfl rfl (.refl rfl)
               (h.subtypeBack.mono hΓΓ').of_empty_alpha
     exact BC.Compat.trans
-        (hsub.toCompat hD (by
+        (hsub.toCompatRec hD (by
           cases vis with
           | false => simpa only [Value.toBC] using h.targetWf.toBC
           | true =>
               simpa only [Value.toBC] using
-                BC.Value.WellFormed.shrLoan_iff.mpr h.targetWf.toBC))
+                BC.Value.WellFormedRec.shrLoan_iff.mpr h.targetWf.toBC))
         hsourceCompat
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
@@ -121,7 +121,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     {source target : Value}
     (hD : D.WellFormed)
     (vis : Bool) (ℓ : LoanId) (α : Option Lifetime)
-    (h : Value.EndTransform D Δ Γ (if vis then insert α Α else Α) Λ
+    (h : Value.EndTransform D Δ Γ (if vis then insert (BC.LftVar.ofOpt α) Α else Α) Λ
       source target)
     (hℓ : ℓ ∈ Λ)
     (hsourceWf : (Value.shrLoan vis ℓ α source).WellFormed D Δ Γ Α true)

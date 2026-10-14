@@ -50,7 +50,7 @@ theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
     | mutLoan visible id β₀ β τ ts | cyclicMutLoan visible id Α_c β τ ts
     | virtualMutLoan β₀ β v τ ts | fakeMutLoan β v | shrLoan visible id β v
     | shrBorrow id β₀ σ β τ | deadShrBorrow β τ v
-    | adt T n cons bs ts vs | bot v τ | fnPtr f αs τs τ_fn => cases hbid
+    | adt T n cons bs ts vs | bot v τ | fnPtr f τs τ_fn => cases hbid
   have hloanMem : ℓ ∈ loan.zeroLoans :=
     (Read.base (v := loan) rfl rfl).mem_zeroLoans rfl hlid
   obtain ⟨hz, hbound⟩ := subtypedValSequence.borrowBound (R := R) hsequence

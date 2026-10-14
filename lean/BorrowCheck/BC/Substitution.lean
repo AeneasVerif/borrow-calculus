@@ -52,32 +52,46 @@ def Subst.applyLft (σ : Subst) (α : Lifetime) : Lifetime := σ.lft α
 @[typst "tsubst" [true, true] false]
 def Subst.applyTy (σ : Subst) (a : String) : Value := σ.ty a
 
-/-- `σ(τ)`: apply `σ` inside a BC type. -/
+/-- The substitution `σ` seen from under a function-pointer binder: the bound
+    lifetimes of the types it substitutes are shifted. -/
+def Subst.shift (σ : Subst) : Subst where
+  lft := σ.lft
+  ty a := (σ.ty a).shiftLft 0
+
+/-- `σ(τ)`: apply `σ` inside a BC type. Only free lifetimes and type variables are
+    replaced, and the substitution avoids captures: under a function-pointer
+    binder, the bound lifetimes of the substituted types are shifted
+    (`doc/BC/04-lifetimes.typ`, § Bound lifetimes, *Substitution*). -/
 @[typst "tsubst" [true, true] false]
-def Value.subst (σ : Subst) : Value → Value
-  | .lit l => .lit l
-  | .var a => σ.ty a
-  | .tuple τs => .tuple (τs.map (Value.subst σ))
-  | .mutBorrow α τ_p τ_c =>
-      .mutBorrow (α.map σ.lft) (τ_p.subst σ) (τ_c.subst σ)
-  | .shrBorrow α τ => .shrBorrow (α.map σ.lft) (τ.subst σ)
-  | .mutLoan α τ => .mutLoan (α.map σ.lft) (τ.subst σ)
-  | .shrLoan α τ => .shrLoan (α.map σ.lft) (τ.subst σ)
-  | .resBorrow α τ_p β τ_f =>
-      .resBorrow (α.map σ.lft) (τ_p.subst σ) (β.map σ.lft) (τ_f.subst σ)
-  | .resLoan α τ_p τ_c β τ_f =>
-      .resLoan (α.map σ.lft) (τ_p.subst σ) (τ_c.subst σ)
-        (β.map σ.lft) (τ_f.subst σ)
-  | .box τ => .box (τ.subst σ)
-  | .adt T αs τs =>
-      .adt T (αs.map (fun α => α.map σ.lft)) (τs.map (Value.subst σ))
-  | .cons T n τs υs =>
+def Value.subst : Subst → Value → Value
+  | _, .lit l => .lit l
+  | σ, .var a => σ.ty a
+  | σ, .tuple τs => .tuple (τs.map (Value.subst σ))
+  | σ, .mutBorrow α τ_p τ_c =>
+      .mutBorrow (α.map (LftVar.rename σ.lft)) (τ_p.subst σ) (τ_c.subst σ)
+  | σ, .shrBorrow α τ => .shrBorrow (α.map (LftVar.rename σ.lft)) (τ.subst σ)
+  | σ, .mutLoan α τ => .mutLoan (α.map (LftVar.rename σ.lft)) (τ.subst σ)
+  | σ, .shrLoan α τ => .shrLoan (α.map (LftVar.rename σ.lft)) (τ.subst σ)
+  | σ, .resBorrow α τ_p β τ_f =>
+      .resBorrow (α.map (LftVar.rename σ.lft)) (τ_p.subst σ)
+        (β.map (LftVar.rename σ.lft)) (τ_f.subst σ)
+  | σ, .resLoan α τ_p τ_c β τ_f =>
+      .resLoan (α.map (LftVar.rename σ.lft)) (τ_p.subst σ) (τ_c.subst σ)
+        (β.map (LftVar.rename σ.lft)) (τ_f.subst σ)
+  | σ, .box τ => .box (τ.subst σ)
+  | σ, .adt T αs τs =>
+      .adt T (αs.map (fun α => α.map (LftVar.rename σ.lft))) (τs.map (Value.subst σ))
+  | σ, .cons T n τs υs =>
       .cons T n (τs.map (Value.subst σ))
         (υs.map (Value.subst σ))
-  | .bot τ => .bot (τ.subst σ)
-  | .fnPtr τs τ => .fnPtr (τs.map (Value.subst σ)) (τ.subst σ)
-  | .symbolic s τ => .symbolic s τ
-  | .ifThenElse s τ₀ τ₁ => .ifThenElse s (τ₀.subst σ) (τ₁.subst σ)
+  | σ, .bot τ => .bot (τ.subst σ)
+  | σ, .fnPtr n C τs τ =>
+      .fnPtr n
+        (C.map (fun c => ⟨c.shorter.map (LftVar.rename σ.lft),
+          c.longer.map (LftVar.rename σ.lft)⟩))
+        (τs.map (Value.subst σ.shift)) (τ.subst σ.shift)
+  | _, .symbolic s τ => .symbolic s τ
+  | σ, .ifThenElse s τ₀ τ₁ => .ifThenElse s (τ₀.subst σ) (τ₁.subst σ)
 
 /-- `σ(op)`: apply `σ` inside an operand. Places carry neither lifetimes nor
     types, so they are left untouched. -/
@@ -101,35 +115,39 @@ def Rvalue.subst (σ : Subst) : Rvalue → Rvalue
   | .binOp b op₀ op₁ => .binOp b (op₀.subst σ) (op₁.subst σ)
   | .unOp u op₀ => .unOp u (op₀.subst σ)
   | .new op₀ => .new (op₀.subst σ)
-  | .fnPtr f αs τs => .fnPtr f (αs.map σ.lft) (τs.map (Value.subst σ))
+  | .fnPtr f n ℓs τs => .fnPtr f n (ℓs.map (LftVar.rename σ.lft)) (τs.map (Value.subst σ))
 
-/-- Apply `g` to every optional lifetime occurring in a BC type, including the
-    lifetimes of bottom and constructor layout annotations. -/
+/-- Apply `g` to every optional free lifetime occurring in a BC type, including
+    the lifetimes of bottom and constructor layout annotations and of the
+    constraints of function pointers. Bound lifetimes are left unchanged. -/
 def Value.mapOptLifetimes (g : Option Lifetime → Option Lifetime) : Value → Value
   | .lit l => .lit l
   | .var a => .var a
   | .tuple τs => .tuple (τs.map (Value.mapOptLifetimes g))
   | .mutBorrow α τ_p τ_c =>
-      .mutBorrow (g α) (τ_p.mapOptLifetimes g) (τ_c.mapOptLifetimes g)
-  | .shrBorrow α τ => .shrBorrow (g α) (τ.mapOptLifetimes g)
-  | .mutLoan α τ => .mutLoan (g α) (τ.mapOptLifetimes g)
-  | .shrLoan α τ => .shrLoan (g α) (τ.mapOptLifetimes g)
+      .mutBorrow (LftVar.mapFree g α) (τ_p.mapOptLifetimes g) (τ_c.mapOptLifetimes g)
+  | .shrBorrow α τ => .shrBorrow (LftVar.mapFree g α) (τ.mapOptLifetimes g)
+  | .mutLoan α τ => .mutLoan (LftVar.mapFree g α) (τ.mapOptLifetimes g)
+  | .shrLoan α τ => .shrLoan (LftVar.mapFree g α) (τ.mapOptLifetimes g)
   | .resBorrow α τ_p β τ_f =>
-      .resBorrow (g α) (τ_p.mapOptLifetimes g) (g β) (τ_f.mapOptLifetimes g)
+      .resBorrow (LftVar.mapFree g α) (τ_p.mapOptLifetimes g) (LftVar.mapFree g β) (τ_f.mapOptLifetimes g)
   | .resLoan α τ_p τ_c β τ_f =>
-      .resLoan (g α) (τ_p.mapOptLifetimes g) (τ_c.mapOptLifetimes g)
-        (g β) (τ_f.mapOptLifetimes g)
+      .resLoan (LftVar.mapFree g α) (τ_p.mapOptLifetimes g) (τ_c.mapOptLifetimes g)
+        (LftVar.mapFree g β) (τ_f.mapOptLifetimes g)
   | .box τ => .box (τ.mapOptLifetimes g)
-  | .adt T αs τs => .adt T (αs.map g) (τs.map (Value.mapOptLifetimes g))
+  | .adt T αs τs => .adt T (αs.map (LftVar.mapFree g)) (τs.map (Value.mapOptLifetimes g))
   | .cons T n τs υs =>
       .cons T n (τs.map (Value.mapOptLifetimes g)) (υs.map (Value.mapOptLifetimes g))
   | .bot τ => .bot (τ.mapOptLifetimes g)
-  | .fnPtr τs τ => .fnPtr (τs.map (Value.mapOptLifetimes g)) (τ.mapOptLifetimes g)
+  | .fnPtr n C τs τ =>
+      .fnPtr n (LftVarConstraint.mapFree g C)
+        (τs.map (Value.mapOptLifetimes g)) (τ.mapOptLifetimes g)
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (τ₀.mapOptLifetimes g) (τ₁.mapOptLifetimes g)
 
-/-- Like `Value.mapOptLifetimes`, but leaves the layout annotations untouched:
+/-- Like `Value.mapOptLifetimes` (in particular, the bound lifetimes are left
+    unchanged), but leaves the layout annotations untouched:
     the type carried by a bottom and the type arguments of a constructor
     application (the parts ignored by `Value.AllValidLifetimes`). -/
 def Value.mapOptLifetimesNoLayout (g : Option Lifetime → Option Lifetime) : Value → Value
@@ -137,21 +155,23 @@ def Value.mapOptLifetimesNoLayout (g : Option Lifetime → Option Lifetime) : Va
   | .var a => .var a
   | .tuple τs => .tuple (τs.map (Value.mapOptLifetimesNoLayout g))
   | .mutBorrow α τ_p τ_c =>
-      .mutBorrow (g α) (τ_p.mapOptLifetimesNoLayout g) (τ_c.mapOptLifetimesNoLayout g)
-  | .shrBorrow α τ => .shrBorrow (g α) (τ.mapOptLifetimesNoLayout g)
-  | .mutLoan α τ => .mutLoan (g α) (τ.mapOptLifetimesNoLayout g)
-  | .shrLoan α τ => .shrLoan (g α) (τ.mapOptLifetimesNoLayout g)
+      .mutBorrow (LftVar.mapFree g α) (τ_p.mapOptLifetimesNoLayout g) (τ_c.mapOptLifetimesNoLayout g)
+  | .shrBorrow α τ => .shrBorrow (LftVar.mapFree g α) (τ.mapOptLifetimesNoLayout g)
+  | .mutLoan α τ => .mutLoan (LftVar.mapFree g α) (τ.mapOptLifetimesNoLayout g)
+  | .shrLoan α τ => .shrLoan (LftVar.mapFree g α) (τ.mapOptLifetimesNoLayout g)
   | .resBorrow α τ_p β τ_f =>
-      .resBorrow (g α) (τ_p.mapOptLifetimesNoLayout g) (g β) (τ_f.mapOptLifetimesNoLayout g)
+      .resBorrow (LftVar.mapFree g α) (τ_p.mapOptLifetimesNoLayout g) (LftVar.mapFree g β)
+          (τ_f.mapOptLifetimesNoLayout g)
   | .resLoan α τ_p τ_c β τ_f =>
-      .resLoan (g α) (τ_p.mapOptLifetimesNoLayout g) (τ_c.mapOptLifetimesNoLayout g)
-        (g β) (τ_f.mapOptLifetimesNoLayout g)
+      .resLoan (LftVar.mapFree g α) (τ_p.mapOptLifetimesNoLayout g) (τ_c.mapOptLifetimesNoLayout g)
+        (LftVar.mapFree g β) (τ_f.mapOptLifetimesNoLayout g)
   | .box τ => .box (τ.mapOptLifetimesNoLayout g)
-  | .adt T αs τs => .adt T (αs.map g) (τs.map (Value.mapOptLifetimesNoLayout g))
+  | .adt T αs τs => .adt T (αs.map (LftVar.mapFree g)) (τs.map (Value.mapOptLifetimesNoLayout g))
   | .cons T n τs υs => .cons T n τs (υs.map (Value.mapOptLifetimesNoLayout g))
   | .bot τ => .bot τ
-  | .fnPtr τs τ =>
-      .fnPtr (τs.map (Value.mapOptLifetimesNoLayout g)) (τ.mapOptLifetimesNoLayout g)
+  | .fnPtr n C τs τ =>
+      .fnPtr n (LftVarConstraint.mapFree g C)
+        (τs.map (Value.mapOptLifetimesNoLayout g)) (τ.mapOptLifetimesNoLayout g)
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (τ₀.mapOptLifetimesNoLayout g) (τ₁.mapOptLifetimesNoLayout g)
@@ -161,10 +181,11 @@ def Value.mapOptLifetimesNoLayout (g : Option Lifetime → Option Lifetime) : Va
 def Lifetime.substEmpty (γ : Lifetime) (α : Option Lifetime) : Lifetime :=
   α.getD γ
 
-/-- `{∅ ↦ γ}(τ)`: replace every empty lifetime occurring in `τ` by `γ`. Used by
+/-- `{∅ ↦ γ}(τ)`: replace every empty lifetime occurring in `τ` by `γ`
+    (including in the constraints of function-pointer types). The LLBCα rules
     `Eval-CallPtr-Body-Return` and `Eval-CallPtr-Body-Stop`
-    (`doc/Proofs/llbca.typ`) to instantiate a function pointer whose
-    instantiation contains ended lifetimes. -/
+    (`doc/Proofs/llbca.typ`) instantiate the type arguments of a function
+    pointer with the more permissive `γ`-instances (`LLBCA.EmptyInst`). -/
 @[typst "tsubstempty" [true, true] false]
 def Value.substEmpty (γ : Lifetime) (τ : Value) : Value :=
   τ.mapOptLifetimes (fun α => some (Lifetime.substEmpty γ α))
@@ -186,7 +207,8 @@ def Statement.subst (σ : Subst) : Statement → Statement
   | .call p f αs τs ops =>
       .call p f (αs.map σ.lft) (τs.map (Value.subst σ))
         (ops.map (Operand.subst σ))
-  | .callPtr p op ops => .callPtr p (op.subst σ) (ops.map (Operand.subst σ))
+  | .callPtr p op αs ops =>
+      .callPtr p (op.subst σ) (αs.map (·.map σ.lft)) (ops.map (Operand.subst σ))
   | .return => .return
   | .break n => .break n
   | .continue n => .continue n

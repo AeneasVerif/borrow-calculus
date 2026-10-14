@@ -245,10 +245,10 @@ theorem instantiateValueWithSymbols_wellFormed
     (ν : SymbolId → SymbolId) (σ : BC.Subst) (η : Equiv.Perm SymbolId)
     (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D Δ_d → (τ.subst σ).WellFormed D Δ)
-    {τ : BC.Value} (hw : τ.WellFormed D Δ_d) :
-    (instantiateValueWithSymbols ν σ τ).WellFormed D Δ := by
+    (hD : D.WellFormed) {τ : BC.Value} (hw : τ.WellFormedV D Δ_d) :
+    (instantiateValueWithSymbols ν σ τ).WellFormedV D Δ := by
   simpa only [instantiateValueWithSymbols_conjugate ν σ η hη] using
-    (hσ _ (hw.substSymbols η.symm)).substSymbols η
+    (subst_wellFormedV_of_full hD hσ _ (hw.substSymbols η.symm)).substSymbols η
 
 theorem instantiateValueWithSymbols_compat
     {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
@@ -256,11 +256,12 @@ theorem instantiateValueWithSymbols_compat
     (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     (hD : D.WellFormed)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D Δ_d → (τ.subst σ).WellFormed D Δ)
-    {τ : BC.Value} (hw : τ.WellFormed D Δ_d) :
+    {τ : BC.Value} (hw : τ.WellFormedRec D Δ_d) :
     BC.Compat D (τ.subst σ) (instantiateValueWithSymbols ν σ τ) := by
   have hc := compat_subst (σ := σ) hD hw.arityOk (hw.compat_substSymbols η.symm)
   simpa only [instantiateValueWithSymbols_conjugate ν σ η hη] using
-    hc.substSymbols_right (hσ _ (hw.substSymbols η.symm)) η
+    hc.trans ((subst_wellFormedRec_of_full hD hσ _
+      (hw.substSymbols η.symm)).compat_substSymbols η)
 
 theorem envAccess_instantiateWithSymbols
     {Ξ Γ : BC.LftCtx} {Ω : BC.Env} {p : BC.Place} {k : BC.Capa}
@@ -290,8 +291,8 @@ theorem move_instantiateWithSymbols_layout
     (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))
     (hσ : ∀ υ : BC.Value, υ.WellFormed D Δ_d → (υ.subst σ).WellFormed D Δ)
     (hmove : ∀ υ : BC.Value, υ.isMoveable D Δ_d → (υ.subst σ).isMoveable D Δ)
-    (hw : ∀ b ∈ Ω.bindings, b.2.WellFormed D Δ_d)
-    (hwa : ∀ b ∈ Ω_a.bindings, b.2.WellFormed D Δ)
+    (hw : ∀ b ∈ Ω.bindings, b.2.WellFormedV D Δ_d)
+    (hwa : ∀ b ∈ Ω_a.bindings, b.2.WellFormedV D Δ)
     (hr : BC.Env.LayoutEquivalent D Ω_a (instantiateEnvWithSymbols ν σ Ω))
     (ha : BC.EnvAccess Ξ Ω p .mut τ π)
     (hτ : τ.isMoveable D Δ_d) (hwrite : BC.EnvWrite Ω π (.bot τ) Ω') :
@@ -299,28 +300,28 @@ theorem move_instantiateWithSymbols_layout
       BC.EvalOp D Δ Γ Ω_a (.move p) τ_a Ω_a' ∧
       BC.Value.LayoutEquivalent D τ_a (instantiateValueWithSymbols ν σ τ) ∧
       BC.Env.LayoutEquivalent D Ω_a' (instantiateEnvWithSymbols ν σ Ω') ∧
-      τ_a.WellFormed D Δ ∧ ∀ b ∈ Ω_a'.bindings, b.2.WellFormed D Δ := by
+      τ_a.WellFormedV D Δ ∧ ∀ b ∈ Ω_a'.bindings, b.2.WellFormedV D Δ := by
   have hat : BC.EnvAccess Γ (instantiateEnvWithSymbols ν σ Ω) p .mut
       (instantiateValueWithSymbols ν σ τ) π := by
     simpa only [substCapa] using envAccess_instantiateWithSymbols ν σ η hη hm hlive ha
   obtain ⟨τ_a, haa, hτa⟩ := hr.access hat
   have hwt := envAccess_wellFormed hw ha
   have hwta := envAccess_wellFormed hwa haa
-  have hwti := instantiateValueWithSymbols_wellFormed ν σ η hη hσ hwt
+  have hwti := instantiateValueWithSymbols_wellFormed ν σ η hη hσ hD hwt
   have hmti : (instantiateValueWithSymbols ν σ τ).isMoveable D Δ := by
     have hm₀ := (BC.Value.isMoveable_substSymbols τ η.symm).mpr hτ
     have hm₁ := hmove _ hm₀
     have hm₂ := (BC.Value.isMoveable_substSymbols _ η).mpr hm₁
     simpa only [instantiateValueWithSymbols_conjugate ν σ η hη] using hm₂
   have hc : BC.Compat D τ_a (τ.subst σ) :=
-    (hτa.compat hD hwta hwti).trans
-      (instantiateValueWithSymbols_compat ν σ η hη hD hσ hwt).symm
+    (hτa.compatV hD hwta.2 hwti).trans
+      (instantiateValueWithSymbols_compat ν σ η hη hD hσ hwt.toRec).symm
   have hwt' := envWrite_instantiateWithSymbols ν σ η hη hwrite
   simp only [instantiateValueWithSymbols] at hwt'
   obtain ⟨Ω_a', hwa', hr'⟩ := hr.write (.bot rfl rfl hc) hwt'
   exact ⟨τ_a, Ω_a', .move rfl haa ((hτa.isMoveable Δ).mpr hmti) hwa',
     hτa, hr', hwta,
-    envWrite_wellFormed hD hwa' (envAccess_read haa) hwa (.bot rfl (.refl rfl))⟩
+    envWrite_wellFormed hD hwa' (envAccess_read haa) hwa (.bot rfl (.refl rfl)) trivial⟩
 
 private theorem related_operand_chain {n : Nat}
     (R : Fin (n + 1) → BC.Env → Prop)
@@ -365,14 +366,14 @@ theorem evalOp_instantiateWithSymbols_layout
     (hmove : ∀ υ : BC.Value, υ.isMoveable D Δ_d → (υ.subst σ).isMoveable D Δ)
     (hcopy : ∀ υ υ', BC.Copy Δ_d υ υ' → BC.Copy Δ (υ.subst σ) (υ'.subst σ))
     (he : BC.EvalOp D Δ_d Ξ Ω op τ Ω')
-    (hw : ∀ b ∈ Ω.bindings, b.2.WellFormed D Δ_d)
-    (Ω_a : BC.Env) (hwa : ∀ b ∈ Ω_a.bindings, b.2.WellFormed D Δ)
+    (hw : ∀ b ∈ Ω.bindings, b.2.WellFormedV D Δ_d)
+    (Ω_a : BC.Env) (hwa : ∀ b ∈ Ω_a.bindings, b.2.WellFormedV D Δ)
     (hr : BC.Env.LayoutEquivalent D Ω_a (instantiateEnvWithSymbols ν σ Ω)) :
     ∃ τ_a Ω_a',
       BC.EvalOp D Δ Γ Ω_a (instantiateOperandWithSymbols ν σ op) τ_a Ω_a' ∧
       BC.Value.LayoutEquivalent D τ_a (instantiateValueWithSymbols ν σ τ) ∧
       BC.Env.LayoutEquivalent D Ω_a' (instantiateEnvWithSymbols ν σ Ω') ∧
-      τ_a.WellFormed D Δ ∧ ∀ b ∈ Ω_a'.bindings, b.2.WellFormed D Δ := by
+      τ_a.WellFormedV D Δ ∧ ∀ b ∈ Ω_a'.bindings, b.2.WellFormedV D Δ := by
   induction he generalizing Ω_a with
   | move hop ha hτ hwrite =>
       subst hop
@@ -398,14 +399,15 @@ theorem evalOp_instantiateWithSymbols_layout
       refine ⟨_, Ω_a, .lit rfl rfl rfl, ?_, hr, ?_, hwa⟩
       · simp only [BC.Literal.Val.toType, instantiateValueWithSymbols]
         exact .refl rfl
-      · simp only [BC.Literal.Val.toType, BC.Value.WellFormed]
+      · simp only [BC.Literal.Val.toType]
+        exact ⟨trivial, by simp only [BC.Value.WellFormedRec]⟩
   | literalValue hop ht he =>
       subst hop; subst ht; subst he
       simp only [instantiateOperandWithSymbols]
       refine ⟨_, Ω_a, .literalValue rfl rfl rfl, ?_, hr, ?_, hwa⟩
       · simp only [instantiateValueWithSymbols]
         exact .refl rfl
-      · simp only [BC.Value.WellFormed]
+      · exact ⟨trivial, by simp only [BC.Value.WellFormedRec]⟩
   | tuple hop ht henv hzero hlast htypes hs ih =>
       subst hop; subst ht
       rename_i Ω Ω' ops vs Ωs
@@ -413,12 +415,12 @@ theorem evalOp_instantiateWithSymbols_layout
         (fun k hk hwk => (evalOp_subst hD hm hlive hσ hmove hcopy (hs k hk) hwk).2.2)
       obtain ⟨Es, ts, hEs, hRs, hPs⟩ := related_operand_chain
         (n := ops.length)
-        (fun i E => (∀ b ∈ E.bindings, b.2.WellFormed D Δ) ∧
+        (fun i E => (∀ b ∈ E.bindings, b.2.WellFormedV D Δ) ∧
           BC.Env.LayoutEquivalent D E (instantiateEnvWithSymbols ν σ Ωs[i.val]))
         (fun i E υ E' => BC.EvalOp D Δ Γ E
           (instantiateOperandWithSymbols ν σ ops[i.val]) υ E' ∧
           BC.Value.LayoutEquivalent D υ (instantiateValueWithSymbols ν σ vs[i.val]) ∧
-          υ.WellFormed D Δ)
+          υ.WellFormedV D Δ)
         (fun i E hi => by
           obtain ⟨υ, E', he, hυ, hr', hwυ, hwE'⟩ :=
             ih i.val i.isLt (hstates i.val (by omega)) E hi.1 hi.2
@@ -443,7 +445,7 @@ theorem evalOp_instantiateWithSymbols_layout
           simpa only [List.getElem_ofFn, List.getElem_map] using
             (hPs ⟨i, by simpa only [List.length_ofFn] using hi⟩).2.1
       · simpa only [hlast] using (hRs ⟨ops.length, by omega⟩).2
-      · simp only [BC.Value.WellFormed]
+      · refine BC.Value.WellFormedV.tuple_iff.mpr ?_
         intro v hv
         obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hv
         exact (hPs i).2.2
@@ -454,18 +456,18 @@ theorem evalOp_instantiateWithSymbols_layout
       rename_i Ω Ω' T n αs τargs ops vs τf Ωs T_d
       have hstates := env_chain_wellFormed henv (hzero ▸ hw)
         (fun k hk hwk => (evalOp_subst hD hm hlive hσ hmove hcopy (hs k hk) hwk).2.2)
-      have hvals : ∀ k (hk : k < vs.length), vs[k].WellFormed D Δ_d := by
+      have hvals : ∀ k (hk : k < vs.length), vs[k].WellFormedV D Δ_d := by
         intro k hk
         exact (evalOp_subst hD hm hlive hσ hmove hcopy
           (hs k (by omega)) (hstates k (by omega))).2.1
       obtain ⟨Es, ts, hEs, hRs, hPs⟩ := related_operand_chain
         (n := ops.length)
-        (fun i E => (∀ b ∈ E.bindings, b.2.WellFormed D Δ) ∧
+        (fun i E => (∀ b ∈ E.bindings, b.2.WellFormedV D Δ) ∧
           BC.Env.LayoutEquivalent D E (instantiateEnvWithSymbols ν σ Ωs[i.val]))
         (fun i E υ E' => BC.EvalOp D Δ Γ E
           (instantiateOperandWithSymbols ν σ ops[i.val]) υ E' ∧
           BC.Value.LayoutEquivalent D υ (instantiateValueWithSymbols ν σ vs[i.val]) ∧
-          υ.WellFormed D Δ)
+          υ.WellFormedV D Δ)
         (fun i E hi => by
           obtain ⟨υ, E', he, hυ, hr', hwυ, hwE'⟩ :=
             ih i.val i.isLt (hstates i.val (by omega)) E hi.1 hi.2
@@ -475,17 +477,22 @@ theorem evalOp_instantiateWithSymbols_layout
           BC.Compat D (τf[i].subst σ) (ts ⟨i, by omega⟩) := by
         intro i hi
         have hwv := hvals i hi
-        have hwf := ((hcompat i hi).wellFormed_iff hD).mpr hwv
+        have hwf := ((hcompat i hi).wellFormedRec_iff hD).mpr hwv.2
         have hc₀ := compat_subst (σ := σ) hD hwf.arityOk (hcompat i hi)
-        have hc₁ := instantiateValueWithSymbols_compat ν σ η hη hD hσ hwv
-        have hc₂ := ((hPs ⟨i, by omega⟩).2.1.compat hD (hPs ⟨i, by omega⟩).2.2
-          (instantiateValueWithSymbols_wellFormed ν σ η hη hσ hwv)).symm
+        have hc₁ := instantiateValueWithSymbols_compat ν σ η hη hD hσ hwv.toRec
+        have hc₂ := ((hPs ⟨i, by omega⟩).2.1.compatV hD (hPs ⟨i, by omega⟩).2.2.2
+          (instantiateValueWithSymbols_wellFormed ν σ η hη hσ hD hwv)).symm
         exact hc₀.trans (hc₁.trans hc₂)
       have hf' : T_d.fieldTypes n ((αs.map σ.applyLft).map some) (τargs.map (BC.Value.subst σ)) =
           τf.map (BC.Value.subst σ) := by
         have he := fieldTypes_subst (σ := σ) (n := n) (αs := αs.map some)
           hD hd (Nat.le_of_eq hty)
-        simpa only [List.map_map, Function.comp_def, Option.map_some, hf] using he.symm
+        have hf₁ := hf
+        simp only [List.bind_eq_flatMap, List.pure_def, List.map_flatMap, List.map_cons,
+          List.map_nil] at hf₁
+        simpa only [List.map_map, Function.comp_def, Option.map_some, hf₁,
+          List.bind_eq_flatMap, List.pure_def, List.flatMap_map, List.map_flatMap,
+          List.map_cons, List.map_nil, BC.LftVar.rename, BC.Subst.applyLft] using he.symm
       have heval : BC.EvalOp D Δ Γ Ω_a
           (instantiateOperandWithSymbols ν σ (.cons T n αs τargs ops))
           (.cons T n (τargs.map (BC.Value.subst σ)) (List.ofFn ts))
@@ -527,19 +534,22 @@ theorem evalOp_instantiateWithSymbols_layout
             (.cons T n (τargs.map (BC.Value.subst σ)) (List.ofFn ts))
             (.adt T ((αs.map σ.applyLft).map some) (τargs.map (BC.Value.subst σ))) := by
           refine .consAdt rfl rfl hd ?_ rfl (fun _ _ => .refl rfl) hn hf' ?_ ?_
-          · simpa only [List.length_map] using hα.symm
+          · simp [Function.comp_def, hα]
           · simp only [List.length_map, List.length_ofFn]
             omega
           · intro i hi
             simpa only [List.getElem_ofFn, List.getElem_map] using
               (hfields i (by simp only [List.length_ofFn] at hi; omega)).symm
-        apply (hfold.wellFormed_iff hD).mpr
-        apply BC.Value.WellFormed.adt_iff.mpr
-        refine ⟨⟨T_d, hd, ?_, ?_⟩, ?_⟩
-        · simpa only [List.length_map] using hα
-        · simpa only [List.length_map] using hty
+        refine ⟨BC.Values.LCv_iff.mpr ?_, ?_⟩
         · intro υ hυ
-          obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hυ
-          exact hσ v (hargsWF v hv)
+          obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hυ
+          exact (hPs i).2.2.1
+        apply (hfold.wellFormedRec_iff hD).mpr
+        simp only [BC.Value.WellFormedRec]
+        refine ⟨⟨T_d, hd, by simp [Function.comp_def, hα],
+          by simpa only [List.length_map] using hty⟩, ?_⟩
+        intro υ hυ
+        obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hυ
+        exact (hσ v (hargsWF v hv)).2
 
 end BorrowCheck.LLBCA.Call

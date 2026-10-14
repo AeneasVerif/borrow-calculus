@@ -15,7 +15,7 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
   | lit q lv => exact .lit rfl rfl
   | ifThenElse s b v τ_i_0 τ =>
       exact .ifThenElse rfl rfl (EqModComp.refl_weak hw.1) (.refl rfl)
-  | fnPtr f αs τs τ_fn => exact .fnPtr rfl (.refl rfl) rfl
+  | fnPtr f τs τ_fn => exact .fnPtr rfl (.refl rfl) rfl
   | resLoan =>
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
         (fun t ht => (hw.2.2.2.2.2 t ht).2) (EqModComp.refl_weak hw.1)

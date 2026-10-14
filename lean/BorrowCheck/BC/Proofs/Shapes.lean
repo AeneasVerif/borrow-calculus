@@ -44,9 +44,95 @@ def Value.shape : Value → Shape
   | .adt T _ τs => .adt T (τs.map Value.shape)
   | .cons T _ τs _ => .adt T (τs.map Value.shape)
   | .bot τ => τ.shape
-  | .fnPtr τs τ => .fnPtr (τs.map Value.shape) τ.shape
+  | .fnPtr _ _ τs τ => .fnPtr (τs.map Value.shape) τ.shape
   | .symbolic _ l => .lit l.shape
   | .ifThenElse _ τ₀ _ => τ₀.shape
+
+/-- Shifting the bound lifetimes of a value does not change its shape. -/
+theorem Value.shape_shiftLft (τ : Value) : ∀ c, (τ.shiftLft c).shape = τ.shape := by
+  apply Value.rec
+    (motive_1 := fun τ => ∀ c, (τ.shiftLft c).shape = τ.shape)
+    (motive_2 := fun τs => ∀ c, (τs.map (Value.shiftLft c)).map Value.shape = τs.map Value.shape)
+    (t := τ)
+  case lit | var | symbolic => intros; simp only [Value.shiftLft]
+  case tuple =>
+    intro τs ih c
+    simp only [Value.shiftLft, Value.shape, ih]
+  case mutBorrow =>
+    intro α p q ihp ihq c
+    simp only [Value.shiftLft, Value.shape, ihp, ihq]
+  case shrBorrow | mutLoan | shrLoan | box | bot =>
+    intros
+    rename_i ih c
+    simp only [Value.shiftLft, Value.shape, ih]
+  case resBorrow =>
+    intro α p β f ihp ihf c
+    simp only [Value.shiftLft, Value.shape, ihp, ihf]
+  case resLoan =>
+    intro α p q β f _ ihq _ c
+    simp only [Value.shiftLft, Value.shape, ihq]
+  case adt =>
+    intro T αs τs ih c
+    simp only [Value.shiftLft, Value.shape, ih]
+  case cons =>
+    intro T n τs υs ih _ c
+    simp only [Value.shiftLft, Value.shape, ih]
+  case fnPtr =>
+    intro n C τs τ ihs ih c
+    simp only [Value.shiftLft, Value.shape, ihs, ih]
+  case ifThenElse =>
+    intro s τ₀ τ₁ ih₀ _ c
+    simp only [Value.shiftLft, Value.shape, ih₀]
+  case nil => intro c; rfl
+  case cons =>
+    intro τ τs ih ihs c
+    simp only [List.map_cons, ih, ihs]
+
+/-- Opening the bound lifetimes of a value does not change its shape. -/
+theorem Value.shape_openLft (βs : List (Option Lifetime)) (τ : Value) :
+    ∀ k, (τ.openLft k βs).shape = τ.shape := by
+  apply Value.rec
+    (motive_1 := fun τ => ∀ k, (τ.openLft k βs).shape = τ.shape)
+    (motive_2 := fun τs => ∀ k, (τs.map (Value.openLft k βs)).map Value.shape =
+      τs.map Value.shape)
+    (t := τ)
+  case lit | var | symbolic => intros; simp only [Value.openLft]
+  case tuple =>
+    intro τs ih k
+    simp only [Value.openLft, Value.shape, ih]
+  case mutBorrow =>
+    intro α p q ihp ihq k
+    simp only [Value.openLft, Value.shape, ihp, ihq]
+  case shrBorrow | mutLoan | shrLoan | box | bot =>
+    intros
+    rename_i ih k
+    simp only [Value.openLft, Value.shape, ih]
+  case resBorrow =>
+    intro α p β f ihp ihf k
+    simp only [Value.openLft, Value.shape, ihp, ihf]
+  case resLoan =>
+    intro α p q β f _ ihq _ k
+    simp only [Value.openLft, Value.shape, ihq]
+  case adt =>
+    intro T αs τs ih k
+    simp only [Value.openLft, Value.shape, ih]
+  case cons =>
+    intro T n τs υs ih _ k
+    simp only [Value.openLft, Value.shape, ih]
+  case fnPtr =>
+    intro n C τs τ ihs ih k
+    simp only [Value.openLft, Value.shape, ihs, ih]
+  case ifThenElse =>
+    intro s τ₀ τ₁ ih₀ _ k
+    simp only [Value.openLft, Value.shape, ih₀]
+  case nil => intro k; rfl
+  case cons =>
+    intro τ τs ih ihs k
+    simp only [List.map_cons, ih, ihs]
+
+@[simp] theorem Value.shape_openBody (βs : List (Option Lifetime)) (τ : Value) :
+    (τ.openBody βs).shape = τ.shape :=
+  Value.shape_openLft βs τ 0
 
 /-- Compatible values have the same shape, without well-formedness premises. -/
 theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Value} (h : Compat D v₀ v₁) :

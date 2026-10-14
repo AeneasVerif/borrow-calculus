@@ -26,7 +26,7 @@ def SourceOutcomeWithSymbols (D : BC.DeclCtx) (f_d : BC.FunDecl) (Γ : BC.LftCtx
     BC.Outcome.LayoutEquivalent D o (instantiateOutcomeWithSymbols Γ ν σ (outcomeWithSymbols ρ o₀)) ∧
     ∀ r Ξ Ω, o₀ = .state r Ξ Ω →
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) ∧
-      (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) ∧
+      (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) ∧
       PreparedSourceNamespace forbidden protectedSymbols (Ω.substSymbols ρ)
 
 /-- The exact identity-namespace carrier used by raw substitution proofs. -/
@@ -35,7 +35,7 @@ def SourceOutcome (D : BC.DeclCtx) (f_d : BC.FunDecl) (Γ : BC.LftCtx)
   ∃ o₀ ∈ Out, o = substOutcome Γ σ o₀ ∧
     ∀ r Ξ Ω, o₀ = .state r Ξ Ω →
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) ∧
-      ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx
+      ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx
 
 theorem SourceOutcome.mono {D : BC.DeclCtx} {f_d : BC.FunDecl} {Γ : BC.LftCtx}
     {σ : BC.Subst} {Out Out' : Set BC.Outcome} {o : BC.Outcome}
@@ -55,7 +55,7 @@ theorem SourceOutcome.state {D : BC.DeclCtx} {f_d : BC.FunDecl} {Γ Ξ : BC.LftC
     {σ : BC.Subst} {Out : Set BC.Outcome} {r : BC.Result} {Ω : BC.Env}
     (h : BC.Outcome.state r Ξ Ω ∈ Out)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) :
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) :
     SourceOutcome D f_d Γ σ Out (.state r (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)) := by
   refine ⟨.state r Ξ Ω, h, rfl, ?_⟩
   intro r' Ξ' Ω' he
@@ -67,7 +67,7 @@ theorem SourceOutcome.preimage {D : BC.DeclCtx} {f_d : BC.FunDecl} {Γ Ξ' : BC.
     (h : SourceOutcome D f_d Γ σ Out (.state r Ξ' Ω')) :
     ∃ Ξ Ω, .state r Ξ Ω ∈ Out ∧ Ξ' = liftContext Γ Ξ σ.applyLft ∧
       Ω' = substEnv σ Ω ∧ (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) ∧
-      ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx := by
+      ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx := by
   obtain ⟨o₀, hm, he, hw⟩ := h
   obtain ⟨Ξ, Ω, rfl, hΞ, hΩ⟩ := substOutcome_state he.symm
   exact ⟨Ξ, Ω, hm, hΞ, hΩ, hw r Ξ Ω rfl⟩

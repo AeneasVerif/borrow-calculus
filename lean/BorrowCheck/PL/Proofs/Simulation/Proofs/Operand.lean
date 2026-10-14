@@ -39,7 +39,7 @@ def rvVars : BC.Rvalue → List String
   | .op o | .unOp _ o | .new o => opVars o
   | .mutBorrow p | .shrBorrow p | .resBorrow p => [p.var]
   | .binOp _ o₀ o₁ => opVars o₀ ++ opVars o₁
-  | .fnPtr _ _ _ => []
+  | .fnPtr .. => []
 
 theorem opsVars_getElem {ops : List BC.Operand} {k : Nat} (hk : k < ops.length) {x : String}
     (hx : x ∈ opVars ops[k]) : x ∈ opsVars ops := by
@@ -89,7 +89,8 @@ theorem operandSubst_eq_substDecl {T_d : BC.TypeDecl} {αs : List BC.Lifetime}
       | some i => exact ⟨i, rfl⟩
     obtain ⟨hlt, -⟩ := List.findIdx?_eq_some_iff_getElem.mp hi
     simp [BC.TypeDecl.lftArg, hi, BC.Subst.applyLft, TypeDecl.operandSubst, BC.Subst.ofParams,
-      List.findIdx?_map, Function.comp_def, List.getElem?_eq_getElem (show i < αs.length by omega)]
+      List.findIdx?_map, ← List.map_eq_flatMap, Function.comp_def, List.getElem?_eq_getElem
+          (show i < αs.length by omega)]
   · have hm := ht ha
     simp only [BC.TypeDecl.boundTypeVars, List.mem_toFinset, List.mem_map] at hm
     obtain ⟨b, hb, rfl⟩ := hm
@@ -363,12 +364,12 @@ theorem VInv.pushFnPtr {Hv : Heap} {Ω_p : Env} {Ω : LLBC.Env} (h : VInv D S tm
       (.binding tmp φ :: Ω_p) (Ω.cons (.named tmp) (.fnPtr f τs)) := by
   obtain ⟨σ, hn⟩ := h.nInv
   have hlr : (LLBC.Value.fnPtr f τs).layout D =
-      some (f_d.sig (List.replicate f_d.lifetimes.length none) τs).type := by
+      some (f_d.sig 0 (List.replicate f_d.lifetimes.length none) τs).type := by
     simp only [LLBC.Value.layout]
     rw [hf]
     rfl
   have hll : (Value.fnPtr f τs).layout D =
-      some (f_d.sig (List.replicate f_d.lifetimes.length none) τs).type := by
+      some (f_d.sig 0 (List.replicate f_d.lifetimes.length none) τs).type := by
     simp only [Value.layout]
     rw [hf]
     rfl
@@ -478,7 +479,9 @@ theorem EvalOp.simV (hD : D.WellFormed)
         exact .trans hc₁ hc₂
       obtain ⟨φ, hφ, hvi''⟩ := VInv.merge hvi' (hl.trans hvs.symm) (hφl.trans hvs.symm) hfr hnd
         (.inr ⟨T, n, τs, rfl, rfl⟩)
-        ⟨T_d, hdecl, hτs.symm, hn, αs.map some, by simp [hαs], hlen, fun i hi _ => hcomp i hi⟩
+        ⟨T_d, hdecl, hτs.symm, hn, αs.map some, by simp [hαs],
+          by simpa [← List.map_eq_flatMap, Function.comp_def] using hlen,
+          fun i hi _ => by simpa [← List.map_eq_flatMap, Function.comp_def] using hcomp i hi⟩
       exact ⟨.adt T n τs vs_l, φ, .cons rfl hdecl hn hαs.symm hτs.symm hl.symm (by omega)
         (fun i hi => hev i hi (by omega)) rfl hcomp' rfl, hφ, hvi''⟩
   | @eval Ω₀ Ω₀' ops vs Ωs henvs h0 hlast hvalues hall ih =>

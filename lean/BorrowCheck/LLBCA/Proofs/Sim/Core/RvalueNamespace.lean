@@ -37,7 +37,7 @@ theorem rvalueWithSymbols_eq_self (ν : SymbolId → SymbolId) (rv : BC.Rvalue) 
   | binOp op a b => simp only [rvalueWithSymbols, operandWithSymbols_eq_self]
   | unOp op a => simp only [rvalueWithSymbols, operandWithSymbols_eq_self]
   | new a => simp only [rvalueWithSymbols, operandWithSymbols_eq_self]
-  | fnPtr f αs τs => rfl
+  | fnPtr f n κs τs => rfl
 
 /-- Context-sensitive instantiation is ordinary substitution on operand layouts;
 this does not assert commutation for semantic value annotations. -/
@@ -82,19 +82,19 @@ theorem instantiateRvalueWithSymbols_eq_subst (ν : SymbolId → SymbolId)
   | new a =>
       simp only [instantiateRvalueWithSymbols, BC.Rvalue.subst,
         instantiateOperandWithSymbols_eq_subst]
-  | fnPtr f αs τs => rfl
+  | fnPtr f n κs τs => rfl
 
 /-- The type arguments of a function-pointer rvalue are symbol free (the
     rvalue is source code: its type arguments come from symbol-free bodies or
     symbol-free instantiations). Trivial for the other rvalues. -/
 def RvalueFnArgsSymbolFree : BC.Rvalue → Prop
-  | .fnPtr _ _ τs => ∀ τ ∈ τs, τ.symbols = ∅
+  | .fnPtr _ _ _ τs => ∀ τ ∈ τs, τ.symbols = ∅
   | _ => True
 
 theorem RvalueFnArgsSymbolFree.of_symbols {rv : BC.Rvalue} (h : rvalueSymbols rv = ∅) :
     RvalueFnArgsSymbolFree rv := by
   cases rv with
-  | fnPtr f αs τs =>
+  | fnPtr f n κs τs =>
       simp only [rvalueSymbols] at h
       exact ((BC.Values.foldl_symbols_eq_empty τs ∅).mp h).2
   | op | mutBorrow | shrBorrow | resBorrow | binOp | unOp | new => trivial

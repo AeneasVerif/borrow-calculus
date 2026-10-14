@@ -49,6 +49,19 @@ theorem callee_type_variable_forgettable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   exact type_argument_forgettable hD horder (hw _ hmem) (hl _ hmem)
     (hf i _ hget hclause)
 
+/-- Every source Forget-constrained type variable is instantiated by a
+well-formed actual call argument. -/
+theorem callee_type_variable_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value}
+    (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
+    (hw : ∀ τ ∈ τs, τ.WellFormed D Δ) :
+    ∀ a, BC.TyVarForget f_d.tyVarCtx a → (σ.applyTy a).WellFormed D Δ := by
+  intro a ha
+  obtain ⟨i, hi, hn, -⟩ := forget_clause_index ha
+  have hget := hσ i f_d.typeVars[i] (List.getElem?_eq_getElem hi)
+  rw [hn] at hget
+  exact hw _ (List.mem_of_getElem? hget)
+
 theorem callee_type_variable_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ξ : BC.LftCtx} {Alpha : Finset Lifetime} {f_d : BC.FunDecl}
     {σ : BC.Subst} {τs : List BC.Value}
@@ -94,11 +107,12 @@ theorem callee_subtype_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (ha : a.ArityOk D) (hb : b.ArityOk D)
     (h : BC.Subtype D f_d.tyVarCtx Ξ Α a b) :
     BC.Subtype D Δ (liftContext Γ Ξ σ.applyLft)
-      (Α.image (Option.map σ.applyLft)) (a.subst σ) (b.subst σ) :=
+      (Α.image (Option.map (BC.LftVar.rename σ.lft))) (a.subst σ) (b.subst σ) :=
   subtype_subst hD f_d.typeVars.toFinset (liftContext_source_morphism hσlft hfresh hsig)
     (type_variable_forget_support f_d)
     (callee_type_variable_forgettable hD hσty hw hl hf
-      (fun _ hc => liftContext_caller_constraint hc)) ha hb h
+      (fun _ hc => liftContext_caller_constraint hc))
+    (callee_type_variable_wellFormed hσty hw) ha hb h
 
 end BorrowCheck.LLBCA.Call
 

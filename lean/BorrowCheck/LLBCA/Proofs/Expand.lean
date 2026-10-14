@@ -287,9 +287,9 @@ theorem BCValueAllFrozenDeep.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool)
     simp only [BC.Value.expand, BCValueAllFrozenDeep] at h ⊢
     exact forall_mem_map_of ihv h
   case fnPtr =>
-    intro τs τ ihs ih h
+    intro n C τs τ ihs ih h
     simp only [BC.Value.expand, BCValueAllFrozenDeep] at h ⊢
-    exact ⟨forall_mem_map_of ihs h.1, ih h.2⟩
+    exact ⟨h.1, forall_mem_map_of ihs h.2.1, ih h.2.2⟩
   case ifThenElse =>
     intro symbol left right ihl ihr h
     simp only [BCValueAllFrozenDeep] at h
@@ -319,9 +319,10 @@ theorem Value.Frozen.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : Valu
     intros
     simp only [Value.expand, Value.Frozen]
   case fnPtr =>
-    intro f αs τs τ_fn h
+    intro f τs τ_fn τ_fn_0 h
     simp only [Value.expand, Value.Frozen] at h ⊢
-    exact ⟨h.1, h.2.1, BCValueAllFrozenDeep.expand s b τ_fn h.2.2⟩
+    exact ⟨h.1, BCValueAllFrozenDeep.expand s b τ_fn h.2.1,
+      BCValueAllFrozenDeep.expand s b τ_fn_0 h.2.2⟩
   case var =>
     intro a v ih h
     simp only [Value.expand, Value.Frozen] at h ⊢
@@ -460,7 +461,7 @@ theorem Value.Frozen.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : Valu
 
 theorem Value.AllValidLifetimes.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool)
     (v : Value) : v.AllValidLifetimes Γ → (v.expand s b).AllValidLifetimes Γ := by
-  have hτ := fun τ => BC.Value.AllValidLifetimes.expand (Γ := Γ) s b τ
+  have hτ := fun τ => BC.Value.AllValidLifetimes.expand (Γ := Γ) (A := []) s b τ
   have hτs : ∀ τs : List BC.Value, (∀ τ ∈ τs, τ.AllValidLifetimes Γ) →
       ∀ τ ∈ τs.map (BC.Value.expand s b), τ.AllValidLifetimes Γ :=
     fun τs h => forall_mem_map_of (fun τ _ => hτ τ) h
@@ -475,9 +476,9 @@ theorem Value.AllValidLifetimes.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool
     intros
     simp only [Value.expand, Value.AllValidLifetimes]
   case fnPtr =>
-    intro f αs τs τ_fn h
+    intro f τs τ_fn τ_fn_0 h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-    exact ⟨h.1, h.2.1, hτ τ_fn h.2.2⟩
+    exact ⟨h.1, hτ τ_fn h.2.1, hτ τ_fn_0 h.2.2⟩
   case var =>
     intro a v ih h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
@@ -760,7 +761,7 @@ theorem Value.childAt_expand (s : SymbolId) (b : Bool) (v : Value) (e : PathElem
           | bot => simp only [Value.expand, Value.childAt, Option.map_some]
           | var | deref | loan | cycle | field i | ifThenElse =>
               simp only [Value.expand, Value.childAt, Option.map_none]
-  | fnPtr f αs τs τ_fn =>
+  | fnPtr f τs τ_fn =>
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse =>
           simp only [Value.expand, Value.childAt, Option.map_none]

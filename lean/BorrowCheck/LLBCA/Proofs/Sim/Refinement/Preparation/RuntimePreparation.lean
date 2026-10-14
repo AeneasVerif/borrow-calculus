@@ -30,8 +30,7 @@ theorem MatchPreparation.shared_image_bound
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
       have hww := Env.wellFormed_read_at hwf'.bindingsWf hr'
-      exact ⟨w, hr', BC.SharedSubtype.trans hwf.declsWf hww.toBC
-        (hv.toBC_shared hwf.declsWf hvw hww) hs⟩
+      exact ⟨w, hr', (hv.toBC_shared hwf.declsWf hvw hww).transRule hs⟩
   | trans h₁ h₂ ih₁ ih₂ =>
       have hi := h₁.refinement.preserves hinv
       obtain ⟨w, hr', hs'⟩ := ih₁ hinv hr hs

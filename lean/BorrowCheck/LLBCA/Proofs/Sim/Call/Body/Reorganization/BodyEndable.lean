@@ -8,9 +8,10 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyTypeContext
 namespace BorrowCheck.LLBCA.Call
 
 private theorem pending_subst_back {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
-    {αs : List (Option Lifetime)}
-    (hback : ∀ {α}, BC.LftDead Γ (α.map σ.applyLft) → BC.LftDead Ξ α)
-    (h : BC.AdtLftPending Γ (αs.map (Option.map σ.applyLft))) :
+    {αs : List (Option BC.LftVar)}
+    (hback : ∀ {α : Option BC.LftVar}, BC.LftDead Γ (α.map (BC.LftVar.rename σ.lft)) →
+      BC.LftDead Ξ α)
+    (h : BC.AdtLftPending Γ (αs.map (fun α => α.map (BC.LftVar.rename σ.lft)))) :
     BC.AdtLftPending Ξ αs := by
   obtain ⟨i, hi, hd⟩ := h
   have hi' : i < αs.length := by simpa using hi
@@ -51,11 +52,13 @@ theorem endable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
     (hD : D.WellFormed) (B : Finset String)
     (hmk : FrozenForget.LftMorphism (Option.map σ.applyLft)
       (Ξ.killSet Alpha) (Γ.killSet Beta))
-    (hback : ∀ {α}, BC.LftDead (Γ.killSet Beta) (α.map σ.applyLft) →
+    (hback : ∀ {α : Option BC.LftVar},
+      BC.LftDead (Γ.killSet Beta) (α.map (BC.LftVar.rename σ.lft)) →
       BC.LftDead (Ξ.killSet Alpha) α)
     (hbound : ∀ x, BC.TyVarForget Δ_d x → x ∈ B)
     (hforget : ∀ x, BC.TyVarForget Δ_d x →
       BC.Forgettable D Δ (Γ.killSet Beta) ∅ false (σ.applyTy x))
+    (hwf : ∀ x, BC.TyVarForget Δ_d x → (σ.applyTy x).WellFormed D Δ)
     (hvars : ∀ x, (σ.applyTy x).Endable D Δ (Γ.killSet Beta)) :
     ∀ {τ : BC.Value}, τ.ArityOk D → τ.Endable D Δ_d (Ξ.killSet Alpha) →
       (τ.subst σ).Endable D Δ (Γ.killSet Beta) := by
@@ -78,7 +81,7 @@ theorem endable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
       refine ⟨?_, ihc ha.2 he.2⟩
       intro hd
       simpa only [Finset.image_empty] using
-        subtype_subst hD B hmk hbound hforget ha.2 ha.1 (he.1 (hback hd))
+        subtype_subst hD B hmk hbound hforget hwf ha.2 ha.1 (he.1 (hback hd))
   | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
       intro ha he
       simp only [BC.Value.subst]
@@ -87,14 +90,14 @@ theorem endable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
       have hmb : (BC.Value.mutBorrow α τ_p τ_c).ArityOk D := ⟨ha.1, ha.2.1⟩
       have hbot : (BC.Value.bot (.mutBorrow α τ_p τ_c)).ArityOk D := hmb
       simpa only [Finset.image_empty, BC.Value.subst] using
-        subtype_subst hD B hmk hbound hforget hmb hbot (he.2.2 (hback hd))
+        subtype_subst hD B hmk hbound hforget hwf hmb hbot (he.2.2 (hback hd))
   | resBorrow α τ_p β τ_f ihp ihf =>
       intro ha he
       simp only [BC.Value.subst]
       refine ⟨ihp ha.1 he.1, ?_⟩
       intro hd
       simpa only [Finset.image_empty] using
-        subtype_subst hD B hmk hbound hforget ha.1 ha.2 (he.2 (hback hd))
+        subtype_subst hD B hmk hbound hforget hwf ha.1 ha.2 (he.2 (hback hd))
   | shrBorrow α τ ih => intro ha he; simp only [BC.Value.subst, BC.Value.Endable]
   | mutLoan α τ ih => simpa only [BC.Value.subst, BC.Value.Endable, BC.Value.ArityOk] using ih
   | shrLoan α τ ih => simpa only [BC.Value.subst, BC.Value.Endable, BC.Value.ArityOk] using ih
@@ -104,22 +107,21 @@ theorem endable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
       simp only [BC.Value.subst]
       obtain ⟨T_d, hd, he⟩ := he
       refine ⟨T_d, hd, ?_⟩
-      have hmap : αs.map (fun α => α.map σ.lft) =
-          αs.map (Option.map σ.applyLft) := by congr 1
-      rw [hmap]
       by_cases hp : BC.AdtLftPending (Γ.killSet Beta)
-          (αs.map (Option.map σ.applyLft))
+          (αs.map (fun α => α.map (BC.LftVar.rename σ.lft)))
       · rw [if_pos hp]
         rw [if_pos (pending_subst_back hback hp)] at he
-        simpa only [BC.Value.subst, hmap, Finset.image_empty] using
-          forgettable_subst hD B hmk hbound hforget ha he
+        simpa only [BC.Value.subst, Finset.image_empty] using
+          forgettable_subst hD B hmk hbound hforget hwf ha he
       · rw [if_neg hp]
         have hp' : ¬ BC.AdtLftPending (Ξ.killSet Alpha) αs := by
           rintro ⟨i, hi, hd⟩
           apply hp
           refine ⟨i, by simpa using hi, ?_⟩
           rw [List.getElem_map]
-          exact hmk.dead hd
+          have hd' := hmk.dead hd
+          rw [BC.LftVar.mapFree_map] at hd'
+          exact hd'
         rw [if_neg hp'] at he
         obtain ⟨T_a, hTa, hlen, ha⟩ := ha
         exact endable_selected_subst (fun τ hτ => ih τ hτ (ha.mem hτ)) he
@@ -129,7 +131,7 @@ theorem endable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
       obtain ⟨T_d, hd, hlen, hτs, hυs⟩ := ha
       exact endable_all_subst (fun υ hυ => ihυ υ hυ (hυs.mem hυ)) he
   | bot τ ih => intro ha he; simp only [BC.Value.subst, BC.Value.Endable]
-  | fnPtr τs τ ihs ih => intro ha he; simp only [BC.Value.subst, BC.Value.Endable]
+  | fnPtr n C τs τ ihs ih => intro ha he; simp only [BC.Value.subst, BC.Value.Endable]
 
 /-- The caller-context argument check suffices for actual callee-local
 ending. All morphism, variable and guard obligations come from the call site. -/
@@ -157,16 +159,16 @@ theorem callee_endable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     rw [hctx]
     exact liftContext_source_morphism hσlft hfresh
       (fun α ha => hgroup.frozen_live (hsig α ha))
-  have hback : ∀ {α},
+  have hback : ∀ {α : Option BC.LftVar},
       BC.LftDead ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
-        (α.map σ.applyLft) → BC.LftDead (Ξ.killSet Alpha) α := by
+        (α.map (BC.LftVar.rename σ.lft)) → BC.LftDead (Ξ.killSet Alpha) α := by
     intro α hd
     rw [hctx] at hd
-    cases α with
-    | none => exact .empty
-    | some α =>
-        exact .mem (fun hl => hd.not_live ((liftContext_live _ _ _ _).mpr
-          (Or.inr ⟨α, hl, rfl⟩)))
+    rcases α with _ | (α | b)
+    · exact .empty
+    · exact .mem (fun hl => hd.not_live ((liftContext_live _ _ _ _).mpr
+        (Or.inr ⟨α, hl, rfl⟩)))
+    · cases hd
   have horder : ∀ c ∈ Γ.constraints,
       BC.LftLe ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
         (some c.shorter) (some c.longer) := by
@@ -174,7 +176,8 @@ theorem callee_endable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     exact fun _ hc => liftContext_caller_constraint hc
   apply endable_subst hD f_d.typeVars.toFinset
     hmk hback (type_variable_forget_support f_d)
-    (callee_type_variable_forgettable hD hσty hw hl hf horder) ?_ ha he
+    (callee_type_variable_forgettable hD hσty hw hl hf horder)
+    (callee_type_variable_wellFormed hσty hw) ?_ ha he
   exact callee_type_variable_endable hσty hfallback (fun τ hτ =>
     type_argument_endable_lift hD (liftContext_endable hσlft hfresh hsig hgroup)
       (hw τ hτ) (hl τ hτ) (heargs τ hτ))

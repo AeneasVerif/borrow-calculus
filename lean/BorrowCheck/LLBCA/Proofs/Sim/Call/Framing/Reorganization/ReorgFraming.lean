@@ -76,7 +76,7 @@ theorem reorganization_addConstraint_frameTransport
     | empty => exact .empty
     | mem hn => exact .mem hn
   have hi : Env.SimInvariant D Δ Γ' [] Ω :=
-    hinv.mono hctx (fun _ hf => hf) hdead (fun _ hl => hl)
+    hinv.mono hctx (fun _ hf => hf) (fun _ hd => hdead _ hd) (fun _ hl => hl)
       (fun ht => BC.Value.AllFrozen.mono (Γ := Γ) (fun _ hf => hf)
         (hinv.core.wellFormedAndLive.tyVarsWf.frozen ht))
       (fun hc => by

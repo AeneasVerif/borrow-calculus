@@ -180,7 +180,8 @@ theorem Env.activateCyclic_wellFormed
     (hcurrent : HasType D Δ Γ ∅ current p_b)
     (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l)
     (hforget : Forgettable D Δ Γ ∅ true current)
-    (hnosb : Ω.NoHardShrBorrow Γ) : Env.WellFormed D Δ Γ Ω' true := by
+    (hnosb : Ω.NoHardShrBorrow Γ)
+    {Γv : BC.LftCtx} (hlCut : cut.AllValidLifetimes Γv) : Env.WellFormed D Δ Γ Ω' true := by
   have hD := hwf.declsWf
   have hwLoan := Env.wellFormed_read_at hwf.bindingsWf hloan
   have hwCurrent : current.WellFormed D Δ Γ ∅ true :=
@@ -202,14 +203,14 @@ theorem Env.activateCyclic_wellFormed
       cases res_b with
       | false => exact ⟨hβ, hwNew.2.1, hc.symm, hpin, hseq, hwf, hwp, hwts⟩
       | true =>
-          refine ⟨BC.Value.WellFormed.resBorrow_iff.mpr
-            ⟨hc, BC.Value.WellFormed.latestFuture hwp hwts, hwf⟩,
+          refine ⟨BC.Value.WellFormedRec.resBorrow_iff.mpr
+            ⟨hc, BC.Value.WellFormedRec.latestFuture hwp hwts, hwf⟩,
             ⟨hβ, ?_, hc.symm, hpin, hseq, hwf, hwp, hwts⟩, ?_⟩
           · exact hwNew.2.1.2.1
           · exact .refl (by simp only [Value.toBC])
     · intro Γ' b t f' hΓ hge hm hc
       exact .cyclicResBorrow rfl rfl hge hm hc (.refl rfl)
-  have hforgetCut := transportForgettableBackward hD hwCut hto (hforget.toBC hwCurrent)
+  have hforgetCut := transportForgettableBackward hD hwCut hlCut hto (hforget.toBC hwCurrent)
   have hnRoot := Value.resLoan_cyclic_wf (Α_c := Α_c) hwLoan hdead hwCut hto hforgetCut
   have hrootImage :
       (if res then Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)

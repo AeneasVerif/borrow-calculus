@@ -33,7 +33,7 @@ theorem callee_directReorg_realization
     (hη : NamespaceAgrees S ν₀ η)
     (havoid : ∀ s, η (θ s) ∉ S.image ν₀)
     (hν : Function.Injective ν) (hagree : NamespaceAgrees S ν₀ ν)
-    (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)
+    (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
@@ -75,7 +75,7 @@ theorem callee_reorg_realization
     (hη : NamespaceAgrees S ν₀ η)
     (havoid : ∀ s, η (θ s) ∉ S.image ν₀)
     (hν : Function.Injective ν) (hagree : NamespaceAgrees S ν₀ ν)
-    (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)
+    (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
@@ -88,12 +88,12 @@ theorem callee_reorg_realization
       PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
         (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ S) ∧
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ'.frozen) ∧
-    (∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx) := by
+    (∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx) := by
   have key : ∀ {a b : BC.LftCtx × BC.Env},
       Relation.ReflTransGen (fun a b : BC.LftCtx × BC.Env =>
         BC.DirectReorg D f_d.tyVarCtx a.1 a.2 b.1 b.2) a b →
       (∀ α ∈ f_d.lifetimes, α ∈ a.1.frozen) →
-      (∀ p ∈ a.2.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+      (∀ p ∈ a.2.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       ∀ (E : Env) (ν : SymbolId → SymbolId),
       Function.Injective ν → NamespaceAgrees S ν₀ ν →
       Env.SimInvariant D Δ (liftContext Γ a.1 σ.applyLft) [] E →
@@ -107,7 +107,7 @@ theorem callee_reorg_realization
         PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ a.1 σ.applyLft) E
           (liftContext Γ b.1 σ.applyLft) Ω_a' ν₀ S) ∧
       (∀ α ∈ f_d.lifetimes, α ∈ b.1.frozen) ∧
-      (∀ p ∈ b.2.bindings, p.2.WellFormed D f_d.tyVarCtx) := by
+      (∀ p ∈ b.2.bindings, p.2.WellFormedV D f_d.tyVarCtx) := by
     intro a b hr
     induction hr with
     | refl =>
@@ -126,7 +126,7 @@ theorem callee_reorg_realization
         rw [hbi] at hbc'
         refine ⟨⟨C, hbc.trans hbc', hbC,
           E_f, ν_f, hrt.trans hrt', hi_f, hn_f, ha_f, hbf, hv_f, hf_i.trans hf_f⟩,
-          ?_, directReorg_wellFormed hD hstep hw_i⟩
+          ?_, LLBCA.Call.directReorg_wellFormed_full hD hstep hw_i⟩
         intro α hα
         rw [directReorg_frozen_eq hstep]
         exact hs_i α hα
@@ -156,7 +156,7 @@ theorem callee_runtime_reorg
     (hη : NamespaceAgrees S ν₀ η)
     (havoid : ∀ s, η (θ s) ∉ S.image ν₀)
     (hν : Function.Injective ν) (hagree : NamespaceAgrees S ν₀ ν)
-    (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)
+    (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E)
     (hb : BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (runtimeSourceEnv η θ σ Ω))
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)

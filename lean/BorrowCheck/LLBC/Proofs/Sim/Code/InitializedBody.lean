@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBC.Proofs.Sim.Code.CallAgreement
 public import BorrowCheck.LLBC.Proofs.Sim.Code.CallArguments
+public import BorrowCheck.LLBCA.Proofs.EmptyInst
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -69,7 +70,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
     have htype := hinputs k hkm f_d.inputs[k].1 f_d.inputs[k].2 (List.getElem?_eq_getElem hki)
     have hvalue := hheld.1.held (List.mem_map.mpr ⟨k, List.mem_range.mpr hkm, rfl⟩)
     have hcompat : CompatType D (υs k) (f_d.inputs[k].2.subst σ) :=
-      BC.Subtype.toCompat hs.declsWf htype hvalue.toBC
+      BC.Subtype.toCompatRec hs.declsWf htype hvalue.toBC
     have hv : ToLLBC D Δ (υs k) ws[k] := by
       have hkr : k < ((List.range m).map υs).length := by simpa using hkm
       simpa only [List.get_eq_getElem, List.getElem_map, List.getElem_range] using hvals.get hkr hk
@@ -88,7 +89,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
   exact ⟨b_l, Ω_init_l, o_l, hinit, hbody_l.preReorg hreorg, hrel, hstate⟩
 
 /-- `Call.initialized_body` for `Eval-CallPtr-Body-*`: the callee is instantiated
-    with `σ(a_j) = τ_j[∅ ↦ γ]` on the LLBCα side, and with the type arguments
+    with `σ(a_j) ∈ {∅ ↦ γ}^?(τ_j)` on the LLBCα side, and with the type arguments
     `τs_l` of the LLBC function pointer (related to `τs` up to lifetimes by
     `ToLLBC-FnPtr`) and erased lifetime arguments on the LLBC side. The code
     observation is up to lifetimes, so both instantiations agree. -/
@@ -100,7 +101,7 @@ theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ :
     (hd : D.HasFunDecl f f_d) (hm : m = ops.length) (hi : m = f_d.inputs.length)
     (hτ : τs.length = f_d.typeVars.length)
     (hσt : ∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-      σ.applyTy a = BC.Value.substEmpty γ τ)
+      EmptyInst γ τ (σ.applyTy a))
     (hops : ∀ k < m, ∀ op_k, ops[k]? = some op_k →
       EvalOp D Δ Γ₀
         (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))
@@ -146,7 +147,10 @@ theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ :
       simp only [List.getElem_map]
       have hσj := hσt j f_d.typeVars[j] τs[j] (List.getElem?_eq_getElem hj)
         (List.getElem?_eq_getElem hj')
-      rw [hσj]
+      rw [← BC.Value.eraseLifetimes_subst_mapOpt (fun _ => none),
+        show (σ.applyTy f_d.typeVars[j]).mapOptLifetimes (fun _ => none) =
+          (σ.applyTy f_d.typeVars[j]).eraseLifetimes from rfl,
+        EmptyInst.eraseLifetimes _ _ hσj]
       exact BC.Value.eraseLifetimes_subst_mapOpt _ _ _
   exact initialized_body (Ωs := fun k => Ωs (k + 1)) (Ω := Ωs 1) hd
     (by simp only [LLBC.FunDecl.erasedArgs, List.length_replicate]) hlenσ hwargs hm hi hst rfl

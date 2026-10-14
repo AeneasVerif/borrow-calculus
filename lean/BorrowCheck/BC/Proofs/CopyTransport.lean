@@ -41,7 +41,9 @@ def Value.CopyableD (Γ : LftCtx) (Δ : TyVarCtx) : Value → Prop
   | .lit _ => True
   | .var a => TyVarCopy Δ a
   | .tuple τs => Values.CopyableD Γ Δ τs
-  | .shrBorrow α _ => ¬ LftDead Γ α
+  /- A bound lifetime is never dead, but a shared borrow at a bound lifetime is
+     not copyable either: the clause excludes it explicitly. -/
+  | .shrBorrow α _ => ¬ LftDead Γ α ∧ ∀ b, α ≠ some (.bound b)
   | .shrLoan _ τ => Value.CopyableD Γ Δ τ
   /- A mutable loan is never copyable, but `Subtype-MutableLoan-Dead-Left`
      lets one sit below a copyable type — always at a dead lifetime, which
@@ -57,7 +59,7 @@ def Value.CopyableD (Γ : LftCtx) (Δ : TyVarCtx) : Value → Prop
   | .adt .. => False
   | .cons .. => False
   | .bot _ => False
-  | .fnPtr _ _ => True
+  | .fnPtr .. => True
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => τ₀.CopyableD Γ Δ ∧ τ₁.CopyableD Γ Δ
 
@@ -95,9 +97,30 @@ theorem Values.CopyableD_of_get {Γ : LftCtx} {Δ : TyVarCtx} :
 
 /-! ### The empty lifetime is dead -/
 
-private theorem LftDead.not_none {Γ : LftCtx} {α : Option Lifetime}
+private theorem LftDead.not_none {Γ : LftCtx} {α : Option LftVar}
     (h : ¬ LftDead Γ α) : α ≠ none := by
   intro hα; subst hα; exact h .empty
+
+/-- Along `Γ ⊢ β ≤ α`, a lifetime that is neither dead nor bound stays so:
+    the only rule that can reach a bound lifetime is `Lft-Dead-Le`, whose
+    source is dead. -/
+private theorem LftLe.not_bound_of_not_dead {Γ : LftCtx} {β α : Option LftVar}
+    (hle : LftLe Γ β α) (hnd : ¬ LftDead Γ β) (hnb : ∀ b, β ≠ some (.bound b)) :
+    ∀ b, α ≠ some (.bound b) := by
+  induction hle with
+  | refl heq => exact heq ▸ hnb
+  | assum _ => intro b hb; cases hb
+  | trans h₁ _ ih₁ ih₂ =>
+      exact ih₂ (fun hd => hnd (hd.leDead h₁)) (ih₁ hnd hnb)
+  | deadLe hd => exact absurd hd hnd
+
+/-- A lifetime that is frozen or bound is not dead. -/
+private theorem LftFrozenOptOrBound.not_dead {Γ : LftCtx}
+    (hnd : ∀ α : Option LftVar, LftFrozenOpt Γ α → ¬ LftDead Γ α) :
+    ∀ {α : Option LftVar}, LftFrozenOptOrBound Γ α → ¬ LftDead Γ α
+  | none, h => hnd none h
+  | some (.free α), h => hnd (some (.free α)) h
+  | some (.bound _), _ => fun hd => by cases hd
 
 /-! ### Going in and coming out
 
@@ -105,7 +128,7 @@ Frozenness enters only here, and only through the two facts the proof uses:
 a frozen lifetime is not dead (`hnd`), and `none` is always dead. -/
 
 theorem Value.CopyableD_of_copyable {Γ : LftCtx} {Δ : TyVarCtx}
-    (hnd : ∀ α : Option Lifetime, LftFrozenOpt Γ α → ¬ LftDead Γ α)
+    (hnd : ∀ α : Option LftVar, LftFrozenOpt Γ α → ¬ LftDead Γ α)
     {τ : Value} (hfrozen : τ.AllFrozen Γ) (h : Copyable Δ τ) :
     τ.CopyableD Γ Δ := by
   induction h with
@@ -118,8 +141,8 @@ theorem Value.CopyableD_of_copyable {Γ : LftCtx} {Δ : TyVarCtx}
   | var he hcopy => subst he; exact hcopy
   | shrBorrow he =>
       subst he
-      simp only [Value.AllFrozen] at hfrozen
-      exact hnd _ hfrozen.1
+      simp only [Value.AllFrozen, LftFrozenOptOrBound] at hfrozen
+      exact ⟨hnd _ hfrozen.1, fun _ hb => by cases hb⟩
   | tuple he _ ih =>
       subst he
       simp only [Value.AllFrozen] at hfrozen
@@ -133,7 +156,7 @@ theorem Value.CopyableD_of_copyable {Γ : LftCtx} {Δ : TyVarCtx}
   | fnPtr he => subst he; trivial
 
 private theorem Value.copyable_of_CopyableD {Γ : LftCtx} {Δ : TyVarCtx}
-    (hnd : ∀ α : Option Lifetime, LftFrozenOpt Γ α → ¬ LftDead Γ α) :
+    (hnd : ∀ α : Option LftVar, LftFrozenOpt Γ α → ¬ LftDead Γ α) :
     ∀ {τ : Value}, τ.AllFrozen Γ → τ.CopyableD Γ Δ → Copyable Δ τ := by
   intro τ
   induction τ using Value.induct with
@@ -153,8 +176,12 @@ private theorem Value.copyable_of_CopyableD {Γ : LftCtx} {Δ : TyVarCtx}
   | shrBorrow α τ _ =>
       intro _ h
       cases hα : α with
-      | none => exact absurd hα (LftDead.not_none h)
-      | some a => subst hα; exact .shrBorrow rfl
+      | none => exact absurd hα (LftDead.not_none h.1)
+      | some a =>
+          subst hα
+          cases a with
+          | free a => exact .shrBorrow rfl
+          | bound b => exact absurd rfl (h.2 b)
   | shrLoan _ τ ih =>
       intro hfrozen h
       simp only [Value.AllFrozen] at hfrozen
@@ -162,11 +189,11 @@ private theorem Value.copyable_of_CopyableD {Γ : LftCtx} {Δ : TyVarCtx}
   | mutLoan α τ _ =>
       intro hfrozen h
       simp only [Value.AllFrozen] at hfrozen
-      exact absurd h.1 (hnd _ hfrozen.1)
+      exact absurd h.1 (LftFrozenOptOrBound.not_dead hnd hfrozen.1)
   | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
       intro hfrozen h
       simp only [Value.AllFrozen] at hfrozen
-      exact absurd h.1 (hnd _ hfrozen.2.1)
+      exact absurd h.1 (LftFrozenOptOrBound.not_dead hnd hfrozen.2.1)
   | resBorrow _ _ _ _ _ _ => intro _ h; exact h.elim
   | mutBorrow _ _ _ _ _ => intro _ h; exact h.elim
   | box _ _ => intro _ h; exact h.elim
@@ -193,11 +220,11 @@ set_option maxHeartbeats 1000000 in
 /-- **Relaxed copyability is preserved by going down a subtyping.** -/
 theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
     {μ τ : Value} (h : Subtype D Δ Γ Α μ τ) :
-    (∀ α : Option Lifetime, LftDead Γ α → Γ.kill α = Γ) →
+    (∀ α : Option LftVar, LftDead Γ α → Γ.kill α = Γ) →
     τ.CopyableD Γ Δ' → μ.CopyableD Γ Δ' := by
   refine Subtype.recSub (t := h)
     (motive_1 := fun Γ₀ _ μ τ _ =>
-      (∀ α : Option Lifetime, LftDead Γ₀ α → Γ₀.kill α = Γ₀) →
+      (∀ α : Option LftVar, LftDead Γ₀ α → Γ₀.kill α = Γ₀) →
       τ.CopyableD Γ₀ Δ' → μ.CopyableD Γ₀ Δ')
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ _ => True)
@@ -259,7 +286,8 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
       rename_i he₀ he₁ hlft _ _ hc
       subst he₀; subst he₁
       simp only [Value.CopyableD] at hc ⊢
-      exact fun hdead => hc (.leDead hdead hlft)
+      exact ⟨fun hdead => hc.1 (.leDead hdead hlft),
+        LftLe.not_bound_of_not_dead hlft hc.1 hc.2⟩
   case mutLoan =>
       intros
       rename_i he₀ he₁ hlft _ ih hkill hc
@@ -331,11 +359,11 @@ application or a bottom is vacuous because those heads are not
 relaxed-copyable. -/
 theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
     {μ τ : Value} (h : SharedSubtype D Δ Γ μ τ) :
-    (∀ α : Option Lifetime, LftDead Γ α → Γ.kill α = Γ) →
+    (∀ α : Option LftVar, LftDead Γ α → Γ.kill α = Γ) →
     τ.CopyableD Γ Δ' → μ.CopyableD Γ Δ' := by
   refine SharedSubtype.recShared (t := h)
     (motive_1 := fun Γ₀ μ τ _ =>
-      (∀ α : Option Lifetime, LftDead Γ₀ α → Γ₀.kill α = Γ₀) →
+      (∀ α : Option LftVar, LftDead Γ₀ α → Γ₀.kill α = Γ₀) →
       τ.CopyableD Γ₀ Δ' → μ.CopyableD Γ₀ Δ')
     (motive_2 := fun _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
@@ -390,7 +418,8 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
       rename_i he₀ he₁ hlft _ _ _ hc
       subst he₀; subst he₁
       simp only [Value.CopyableD] at hc ⊢
-      exact fun hdead => hc (.leDead hdead hlft)
+      exact ⟨fun hdead => hc.1 (.leDead hdead hlft),
+        LftLe.not_bound_of_not_dead hlft hc.1 hc.2⟩
   case mutLoan =>
       intros
       rename_i he₀ he₁ hlft _ ih hkill hc
@@ -436,8 +465,8 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
 
 /-- **Copyability travels backwards along subtyping between frozen types.** -/
 theorem Subtype.copyable {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    (hnd : ∀ α : Option Lifetime, LftFrozenOpt Γ α → ¬ LftDead Γ α)
-    (hkill : ∀ α : Option Lifetime, LftDead Γ α → Γ.kill α = Γ)
+    (hnd : ∀ α : Option LftVar, LftFrozenOpt Γ α → ¬ LftDead Γ α)
+    (hkill : ∀ α : Option LftVar, LftDead Γ α → Γ.kill α = Γ)
     {μ τ : Value} (hμ : μ.AllFrozen Γ) (hτ : τ.AllFrozen Γ)
     (h : Subtype D Δ Γ Α μ τ) (hcopy : Copyable Δ' τ) : Copyable Δ' μ :=
   Value.copyable_of_CopyableD hnd hμ

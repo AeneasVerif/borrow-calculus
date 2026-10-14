@@ -4,6 +4,7 @@ public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.DeclWellFormed
 public import BorrowCheck.BC.Proofs.WellFormed
 public import BorrowCheck.BC.Proofs.Lifetime
+public import BorrowCheck.BC.Proofs.HR.Ctx
 public import BorrowCheck.BC.Proofs.Shapes
 public import BorrowCheck.BC.Proofs.SubtypingRec
 public import BorrowCheck.Tactics.Termination
@@ -27,7 +28,7 @@ This file proves the "warming up" properties of the BC subtyping judgement:
 namespace BorrowCheck.BC
 
 /-- Any variance comparison of a lifetime with itself holds. -/
-theorem LftComp.refl_self {Γ : LftCtx} {p : Variance} {α : Option Lifetime} :
+theorem LftComp.refl_self {Γ : LftCtx} {p : Variance} {α : Option LftVar} :
     LftComp Γ p α α := by
   cases p
   · exact LftLe.refl rfl
@@ -35,7 +36,7 @@ theorem LftComp.refl_self {Γ : LftCtx} {p : Variance} {α : Option Lifetime} :
   · exact ⟨LftLe.refl rfl, LftLe.refl rfl⟩
 
 /-- Variance-indexed lifetime comparison is transitive at every variance. -/
-theorem LftComp.trans {Γ : LftCtx} {p : Variance} {α β γ : Option Lifetime}
+theorem LftComp.trans {Γ : LftCtx} {p : Variance} {α β γ : Option LftVar}
     (h₀ : LftComp Γ p α β) (h₁ : LftComp Γ p β γ) : LftComp Γ p α γ := by
   cases p with
   | covariant => exact LftLe.trans h₁ h₀
@@ -81,7 +82,7 @@ theorem Value.induct {motive : Value → Prop}
     (cons : ∀ T n τs υs, (∀ τ ∈ τs, motive τ) → (∀ υ ∈ υs, motive υ) →
       motive (.cons T n τs υs))
     (bot : ∀ τ, motive τ → motive (.bot τ))
-    (fnPtr : ∀ τs τ, (∀ τ' ∈ τs, motive τ') → motive τ → motive (.fnPtr τs τ))
+    (fnPtr : ∀ n C τs τ, (∀ τ' ∈ τs, motive τ') → motive τ → motive (.fnPtr n C τs τ))
     (symbolic : ∀ s l, motive (.symbolic s l))
     (ifThenElse : ∀ s τ₀ τ₁,
       motive τ₀ → motive τ₁ → motive (.ifThenElse s τ₀ τ₁)) :
@@ -91,7 +92,7 @@ theorem Value.induct {motive : Value → Prop}
     lit var tuple mutBorrow shrBorrow mutLoan shrLoan resBorrow resLoan box
     (fun T αs τs ih => adt T αs τs ih)
     (fun T n τs υs ihτ ihυ => cons T n τs υs ihτ ihυ)
-    bot (fun τs τ ihs ih => fnPtr τs τ ihs ih) symbolic ifThenElse
+    bot (fun n C τs τ ihs ih => fnPtr n C τs τ ihs ih) symbolic ifThenElse
     (by intro τ hmem; simp at hmem)
     (by
       intro head tail ihHead ihTail τ hmem
@@ -127,7 +128,7 @@ private theorem SubtypeV.of_refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | invariant => exact .invariant h h
 
 /-- Lifetime comparison is reflexive at every variance. -/
-theorem LftComp.refl' (Γ : LftCtx) (q : Variance) (a : Option Lifetime) :
+theorem LftComp.refl' (Γ : LftCtx) (q : Variance) (a : Option LftVar) :
     LftComp Γ q a a := by
   cases q with
   | covariant => exact LftLe.refl rfl
@@ -182,25 +183,35 @@ theorem Values.shape_map_getElem {τs τs' : List Value}
     equal shapes: `Value.substDecl` only replaces type variables (whose replacement's
     shape is fixed by the argument list) and rewrites lifetimes, which shapes erase. -/
 theorem Value.shape_substDecl {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (hτ : τs.map Value.shape = τs'.map Value.shape) :
     ∀ τ : Value,
       (τ.substDecl T_d αs τs).shape = (τ.substDecl T_d αs' τs').shape := by
-  have hmap : ∀ vs : List Value, (∀ v ∈ vs, (v.substDecl T_d αs τs).shape
-        = (v.substDecl T_d αs' τs').shape) →
-      (vs.map (Value.substDecl T_d αs τs)).map Value.shape
-        = (vs.map (Value.substDecl T_d αs' τs')).map Value.shape := by
-    intro vs ih
+  intro τ
+  revert hτ
+  suffices H : ∀ (τ : Value) (αs αs' : List (Option LftVar)) (τs τs' : List Value),
+      τs.map Value.shape = τs'.map Value.shape →
+      (τ.substDecl T_d αs τs).shape = (τ.substDecl T_d αs' τs').shape from
+    H τ αs αs' τs τs'
+  have hmap : ∀ vs : List Value, (∀ v ∈ vs, ∀ (αs αs' : List (Option LftVar))
+        (τs τs' : List Value), τs.map Value.shape = τs'.map Value.shape →
+        (v.substDecl T_d αs τs).shape = (v.substDecl T_d αs' τs').shape) →
+      ∀ (αs αs' : List (Option LftVar)) (τs τs' : List Value),
+        τs.map Value.shape = τs'.map Value.shape →
+        (vs.map (Value.substDecl T_d αs τs)).map Value.shape
+          = (vs.map (Value.substDecl T_d αs' τs')).map Value.shape := by
+    intro vs ih αs αs' τs τs' hτ
     induction vs with
     | nil => rfl
     | cons v vs ihTail =>
         simp only [List.map_cons, List.cons.injEq]
-        exact ⟨ih v (by simp), ihTail (fun w hw => ih w (by simp [hw]))⟩
+        exact ⟨ih v (by simp) αs αs' τs τs' hτ,
+          ihTail (fun w hw => ih w (by simp [hw]))⟩
   refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
     ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
-  case cLit => intro _; simp only [Value.substDecl]
+  case cLit => intro _ _ _ _ _ _; simp only [Value.substDecl]
   case cVar =>
-      intro a
+      intro a αs αs' τs τs' hτ
       simp only [Value.substDecl, TypeDecl.tyArg]
       cases hidx : T_d.typeVars.findIdx? (fun b => b.name = a) with
       | none => rfl
@@ -215,52 +226,61 @@ theorem Value.shape_substDecl {T_d : TypeDecl}
             simp only [List.getElem?_eq_none (by omega : τs.length ≤ j),
               List.getElem?_eq_none (by omega : τs'.length ≤ j)]
   case cTuple =>
-      intro vs ih
+      intro vs ih αs αs' τs τs' hτ
       simp only [Value.substDecl, Value.shape, Shape.tuple.injEq]
-      exact hmap vs ih
+      exact hmap vs ih αs αs' τs τs' hτ
   case cResLoan =>
-      intro _ _ _ _ _ _ ihc _
-      simpa only [Value.substDecl, Value.shape] using ihc
+      intro _ _ _ _ _ _ ihc _ αs αs' τs τs' hτ
+      simpa only [Value.substDecl, Value.shape] using ihc αs αs' τs τs' hτ
   case cResBorrow =>
-      intro _ _ _ _ ihp ihf
+      intro _ _ _ _ ihp ihf αs αs' τs τs' hτ
       simp only [Value.substDecl, Value.shape, Shape.mutBorrow.injEq]
-      exact ⟨ihf, ihp⟩
+      exact ⟨ihf αs αs' τs τs' hτ, ihp αs αs' τs τs' hτ⟩
   case cMutBorrow =>
-      intro _ _ _ ihp ihc
+      intro _ _ _ ihp ihc αs αs' τs τs' hτ
       simp only [Value.substDecl, Value.shape, Shape.mutBorrow.injEq]
-      exact ⟨ihp, ihc⟩
+      exact ⟨ihp αs αs' τs τs' hτ, ihc αs αs' τs τs' hτ⟩
   case cShrBorrow =>
-      intro _ _ ih
+      intro _ _ ih αs αs' τs τs' hτ
       simp only [Value.substDecl, Value.shape, Shape.shrBorrow.injEq]
-      exact ih
-  case cMutLoan => intro _ _ ih; simpa only [Value.substDecl, Value.shape] using ih
-  case cShrLoan => intro _ _ ih; simpa only [Value.substDecl, Value.shape] using ih
+      exact ih αs αs' τs τs' hτ
+  case cMutLoan =>
+      intro _ _ ih αs αs' τs τs' hτ
+      simpa only [Value.substDecl, Value.shape] using ih αs αs' τs τs' hτ
+  case cShrLoan =>
+      intro _ _ ih αs αs' τs τs' hτ
+      simpa only [Value.substDecl, Value.shape] using ih αs αs' τs τs' hτ
   case cBox =>
-      intro _ ih
+      intro _ ih αs αs' τs τs' hτ
       simp only [Value.substDecl, Value.shape, Shape.box.injEq]
-      exact ih
+      exact ih αs αs' τs τs' hτ
   case cAdt =>
-      intro _ _ vs ih
+      intro _ _ vs ih αs αs' τs τs' hτ
       simp only [Value.substDecl, Value.shape, Shape.adt.injEq, true_and]
-      exact hmap vs ih
+      exact hmap vs ih αs αs' τs τs' hτ
   case cCons =>
-      intro _ _ vs ws ihτ _
+      intro _ _ vs ws ihτ _ αs αs' τs τs' hτ
       simp only [Value.substDecl, Value.shape, Shape.adt.injEq, true_and]
-      exact hmap vs ihτ
-  case cBot => intro _ ih; simpa only [Value.substDecl, Value.shape] using ih
+      exact hmap vs ihτ αs αs' τs τs' hτ
+  case cBot =>
+      intro _ ih αs αs' τs τs' hτ
+      simpa only [Value.substDecl, Value.shape] using ih αs αs' τs τs' hτ
   case cFnPtr =>
-      intro vs _ ihs ih
+      intro _ _ vs _ ihs ih αs αs' τs τs' hτ
+      have hτ' : (τs.map (Value.shiftLft 0)).map Value.shape =
+          (τs'.map (Value.shiftLft 0)).map Value.shape := by
+        simpa only [List.map_map, Function.comp_def, Value.shape_shiftLft] using hτ
       simp only [Value.substDecl, Value.shape, Shape.fnPtr.injEq]
-      exact ⟨hmap vs ihs, ih⟩
-  case cSymbolic => intro s l; simp only [Value.substDecl]
+      exact ⟨hmap vs ihs _ _ _ _ hτ', ih _ _ _ _ hτ'⟩
+  case cSymbolic => intro _ _ _ _ _ _ _; simp only [Value.substDecl]
   case cIfThenElse =>
-      intro s τ₀ τ₁ ih₀ ih₁
-      simpa only [Value.substDecl, Value.shape] using ih₀
+      intro _ _ _ ih₀ _ αs αs' τs τs' hτ
+      simpa only [Value.substDecl, Value.shape] using ih₀ αs αs' τs τs' hτ
 
 /-- `TypeDecl.fieldTypes` is defined independently of the instantiation arguments, and the
     resulting field types have argument-independent shapes (see `Value.shape_substDecl`). -/
 theorem TypeDecl.fieldTypes_shape {T_d : TypeDecl} {n : Nat}
-    {αs αs' : List (Option Lifetime)} {τs τs' τf : List Value}
+    {αs αs' : List (Option LftVar)} {τs τs' τf : List Value}
     (hτ : τs.map Value.shape = τs'.map Value.shape)
     (h : T_d.fieldTypes n αs' τs' = τf) :
     (T_d.fieldTypes n αs τs).map Value.shape = τf.map Value.shape := by
@@ -456,7 +476,7 @@ private theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       unfold DeclCtx.HasTypeDecl at hd
       simpa only [Value.adtArity, hd, Option.map_some, hlenα, hlenτ] using hx
   case fnPtr =>
-      intro _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ x hx
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ x hx
       subst he₁
       simp [Value.adtArity] at hx
   case covariant | contravariant | invariant => intros; trivial
@@ -472,7 +492,7 @@ private theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     This is what lets a well-formedness proof transport the declared arity from
     the source of a subtyping step to its target. -/
 theorem Subtype.adt_arity {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {T T' : String} {αs αs' : List (Option Lifetime)}
+    {T T' : String} {αs αs' : List (Option LftVar)}
     {τs τs' : List Value}
     (h : Subtype D Δ Γ Α (.adt T αs τs) (.adt T' αs' τs')) :
     T = T' ∧ αs.length = αs'.length ∧ τs.length = τs'.length := by
@@ -544,7 +564,7 @@ private theorem SharedSubtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     subst he₁
     simp [Value.adtArity] at hx
   case fnPtr =>
-    intro _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ x hx
+    intro _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ x hx
     subst he₁
     simp [Value.adtArity] at hx
   case refl =>
@@ -632,19 +652,20 @@ private theorem SharedSubtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ 
 
 /-- The `SharedSubtype` analogue of `Subtype.adt_arity`, including transitivity. -/
 private theorem SharedSubtype.adt_arity {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {T T' : String} {αs αs' : List (Option Lifetime)}
+    {T T' : String} {αs αs' : List (Option LftVar)}
     {τs τs' : List Value}
     (h : SharedSubtype D Δ Γ (.adt T αs τs) (.adt T' αs' τs')) :
     T = T' ∧ αs.length = αs'.length ∧ τs.length = τs'.length := by
   have hx := h.adtArity_target (x := (T', αs'.length, τs'.length)) rfl
   simpa only [Value.adtArity, Option.some.injEq, Prod.mk.injEq] using hx
 
-/-- A well-formed constructor application folds into the ADT it belongs to. -/
-private theorem Compat.consFold {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
+/-- A constructor application whose recursive well-formedness holds folds into
+    the ADT it belongs to. -/
+private theorem Compat.consFoldRec {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
     {T_d : TypeDecl} {τs υs : List Value}
-    (h : (Value.cons T n τs υs).WellFormed D Δ) (hd : D.HasTypeDecl T T_d) :
+    (h : (Value.cons T n τs υs).WellFormedRec D Δ) (hd : D.HasTypeDecl T T_d) :
     Compat D (.cons T n τs υs) (.adt T (List.replicate T_d.lifetimes.length none) τs) := by
-  rw [Value.WellFormed.cons_iff] at h
+  rw [Value.WellFormedRec.cons_iff] at h
   obtain ⟨-, ⟨T_d', hd', hlenτ, hn, hlen, hfields⟩, -⟩ := h
   have heq := hd.unique hd'
   subst T_d'
@@ -698,84 +719,84 @@ applications are folded into their ADT with `Compat-Cons-Adt`, outer loans and b
 are peeled off the left with the corresponding constructors and off the right via
 `Compat-Symm`, and the remaining head-normal values share a head constructor, which the
 shape equality pins down. -/
-theorem Compat.ofShape {D : DeclCtx} {Δ : TyVarCtx} : ∀ {v₀ v₁ : Value},
-    v₀.WellFormed D Δ → v₁.WellFormed D Δ → v₀.shape = v₁.shape → Compat D v₀ v₁
+theorem Compat.ofShapeRec {D : DeclCtx} {Δ : TyVarCtx} : ∀ {v₀ v₁ : Value},
+    v₀.WellFormedRec D Δ → v₁.WellFormedRec D Δ → v₀.shape = v₁.shape → Compat D v₀ v₁
   | .symbolic _ _, _, h₀, h₁, h =>
-      Compat.symbolic rfl (Compat.ofShape (by simp) h₁
+      Compat.symbolic rfl (Compat.ofShapeRec (by simp) h₁
         (by simpa only [Value.shape] using h))
   | .ifThenElse _ _ _, _, h₀, h₁, h => by
-      have hw := Value.WellFormed.ifThenElse_iff.mp h₀
-      have hc := Compat.ofShape hw.2.1 h₁ (by simpa only [Value.shape] using h)
+      have hw := Value.WellFormedRec.ifThenElse_iff.mp h₀
+      have hc := Compat.ofShapeRec hw.2.1 h₁ (by simpa only [Value.shape] using h)
       exact Compat.ifThenElse rfl hc (hw.1.symm.trans hc)
   | _, .symbolic _ _, h₀, h₁, h =>
       Compat.symm (Compat.symbolic rfl (Compat.symm
-        (Compat.ofShape h₀ (by simp) (by simpa only [Value.shape] using h))))
+        (Compat.ofShapeRec h₀ (by simp) (by simpa only [Value.shape] using h))))
   | _, .ifThenElse _ _ _, h₀, h₁, h => by
-      have hw := Value.WellFormed.ifThenElse_iff.mp h₁
-      have hc := Compat.ofShape h₀ hw.2.1 (by simpa only [Value.shape] using h)
+      have hw := Value.WellFormedRec.ifThenElse_iff.mp h₁
+      have hc := Compat.ofShapeRec h₀ hw.2.1 (by simpa only [Value.shape] using h)
       exact Compat.symm (Compat.ifThenElse rfl hc.symm (hw.1.symm.trans hc.symm))
   -- A constructor application is folded into the ADT it belongs to. Both sides have
   -- the same shape as that ADT, so `h` is reused unchanged.
   | .cons _ _ _ _, _, h₀, h₁, h => by
-      obtain ⟨T_d, hd, -⟩ := (Value.WellFormed.cons_iff.mp h₀).2.1
-      exact Compat.trans (Compat.consFold h₀ hd)
-        (Compat.ofShape (h₀.ofCons hd (by simp)) h₁ (by simpa only [Value.shape] using h))
+      obtain ⟨T_d, hd, -⟩ := (Value.WellFormedRec.cons_iff.mp h₀).2.1
+      exact Compat.trans (Compat.consFoldRec h₀ hd)
+        (Compat.ofShapeRec (h₀.ofCons hd (by simp)) h₁ (by simpa only [Value.shape] using h))
   -- Outer loans and bottoms on the left.
   | .mutLoan _ _, _, h₀, h₁, h =>
       Compat.mutLoan rfl
-        (Compat.ofShape (Value.WellFormed.mutLoan_iff.mp h₀) h₁
+        (Compat.ofShapeRec (Value.WellFormedRec.mutLoan_iff.mp h₀) h₁
           (by simpa only [Value.shape] using h))
   | .shrLoan _ _, _, h₀, h₁, h =>
       Compat.shrLoan rfl
-        (Compat.ofShape (Value.WellFormed.shrLoan_iff.mp h₀) h₁
+        (Compat.ofShapeRec (Value.WellFormedRec.shrLoan_iff.mp h₀) h₁
           (by simpa only [Value.shape] using h))
   | .resLoan _ _ _ _ _, _, h₀, h₁, h =>
       Compat.resLoan rfl
-        (Value.WellFormed.resLoan_iff.mp h₀).1
-        ((Value.WellFormed.resLoan_iff.mp h₀).1.symm.trans
-          (Value.WellFormed.resLoan_iff.mp h₀).2.1)
-        (Compat.ofShape (Value.WellFormed.resLoan_iff.mp h₀).2.2.2.1 h₁
+        (Value.WellFormedRec.resLoan_iff.mp h₀).1
+        ((Value.WellFormedRec.resLoan_iff.mp h₀).1.symm.trans
+          (Value.WellFormedRec.resLoan_iff.mp h₀).2.1)
+        (Compat.ofShapeRec (Value.WellFormedRec.resLoan_iff.mp h₀).2.2.2.1 h₁
           (by simpa only [Value.shape] using h))
   | .resBorrow _ τ_p β τ_f, _, h₀, h₁, h => by
-      have hw := Value.WellFormed.resBorrow_iff.mp h₀
-      have hmb : (Value.mutBorrow β τ_f τ_p).WellFormed D Δ :=
-        Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2, hw.2.1⟩
-      exact Compat.resBorrow rfl (Compat.ofShape hmb h₁
+      have hw := Value.WellFormedRec.resBorrow_iff.mp h₀
+      have hmb : (Value.mutBorrow β τ_f τ_p).WellFormedRec D Δ :=
+        Value.WellFormedRec.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2, hw.2.1⟩
+      exact Compat.resBorrow rfl (Compat.ofShapeRec hmb h₁
         (by simpa only [Value.shape] using h))
   | .bot _, _, h₀, h₁, h =>
       Compat.bot rfl
-        (Compat.ofShape (Value.WellFormed.bot_iff.mp h₀) h₁
+        (Compat.ofShapeRec (Value.WellFormedRec.bot_iff.mp h₀) h₁
           (by simpa only [Value.shape] using h))
   -- The same on the right, through `Compat-Symm`.
   | _, .cons _ _ _ _, h₀, h₁, h => by
-      obtain ⟨T_d, hd, -⟩ := (Value.WellFormed.cons_iff.mp h₁).2.1
+      obtain ⟨T_d, hd, -⟩ := (Value.WellFormedRec.cons_iff.mp h₁).2.1
       exact Compat.trans
-        (Compat.ofShape h₀ (h₁.ofCons hd (by simp)) (by simpa only [Value.shape] using h))
-        (Compat.symm (Compat.consFold h₁ hd))
+        (Compat.ofShapeRec h₀ (h₁.ofCons hd (by simp)) (by simpa only [Value.shape] using h))
+        (Compat.symm (Compat.consFoldRec h₁ hd))
   | _, .mutLoan _ _, h₀, h₁, h =>
       Compat.symm (Compat.mutLoan rfl (Compat.symm
-        (Compat.ofShape h₀ (Value.WellFormed.mutLoan_iff.mp h₁)
+        (Compat.ofShapeRec h₀ (Value.WellFormedRec.mutLoan_iff.mp h₁)
           (by simpa only [Value.shape] using h))))
   | _, .shrLoan _ _, h₀, h₁, h =>
       Compat.symm (Compat.shrLoan rfl (Compat.symm
-        (Compat.ofShape h₀ (Value.WellFormed.shrLoan_iff.mp h₁)
+        (Compat.ofShapeRec h₀ (Value.WellFormedRec.shrLoan_iff.mp h₁)
           (by simpa only [Value.shape] using h))))
   | _, .resLoan _ _ _ _ _, h₀, h₁, h =>
       Compat.symm (Compat.resLoan rfl
-        (Value.WellFormed.resLoan_iff.mp h₁).1
-        ((Value.WellFormed.resLoan_iff.mp h₁).1.symm.trans
-          (Value.WellFormed.resLoan_iff.mp h₁).2.1) (Compat.symm
-        (Compat.ofShape h₀ (Value.WellFormed.resLoan_iff.mp h₁).2.2.2.1
+        (Value.WellFormedRec.resLoan_iff.mp h₁).1
+        ((Value.WellFormedRec.resLoan_iff.mp h₁).1.symm.trans
+          (Value.WellFormedRec.resLoan_iff.mp h₁).2.1) (Compat.symm
+        (Compat.ofShapeRec h₀ (Value.WellFormedRec.resLoan_iff.mp h₁).2.2.2.1
           (by simpa only [Value.shape] using h))))
   | _, .resBorrow _ τ_p β τ_f, h₀, h₁, h => by
-      have hw := Value.WellFormed.resBorrow_iff.mp h₁
-      have hmb : (Value.mutBorrow β τ_f τ_p).WellFormed D Δ :=
-        Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2, hw.2.1⟩
-      exact Compat.symm (Compat.resBorrow rfl (Compat.symm (Compat.ofShape h₀ hmb
+      have hw := Value.WellFormedRec.resBorrow_iff.mp h₁
+      have hmb : (Value.mutBorrow β τ_f τ_p).WellFormedRec D Δ :=
+        Value.WellFormedRec.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2, hw.2.1⟩
+      exact Compat.symm (Compat.resBorrow rfl (Compat.symm (Compat.ofShapeRec h₀ hmb
         (by simpa only [Value.shape] using h))))
   | _, .bot _, h₀, h₁, h =>
       Compat.symm (Compat.bot rfl (Compat.symm
-        (Compat.ofShape h₀ (Value.WellFormed.bot_iff.mp h₁)
+        (Compat.ofShapeRec h₀ (Value.WellFormedRec.bot_iff.mp h₁)
           (by simpa only [Value.shape] using h))))
   -- Head-normal values: the shape equality forces the same head constructor.
   | .lit l₀, .lit l₁, _, _, h => by
@@ -786,33 +807,33 @@ theorem Compat.ofShape {D : DeclCtx} {Δ : TyVarCtx} : ∀ {v₀ v₁ : Value},
   | .tuple τs, .tuple τs', h₀, h₁, h => by
       simp only [Value.shape, Shape.tuple.injEq] at h
       have hlen : τs.length = τs'.length := by simpa using congrArg List.length h
-      rw [Value.WellFormed.tuple_iff] at h₀ h₁
+      rw [Value.WellFormedRec.tuple_iff] at h₀ h₁
       refine Compat.tuple rfl rfl hlen (fun i hi => ?_)
       have hget := List.getElem_of_eq h (by simpa using hi)
       have hsz₀ := Values.shape_getElem_sizeOf_lt τs i hi
       have hsz₁ := Values.shape_getElem_sizeOf_lt τs' i (by omega)
-      exact Compat.ofShape (h₀ τs[i] (List.getElem_mem hi))
+      exact Compat.ofShapeRec (h₀ τs[i] (List.getElem_mem hi))
         (h₁ τs'[i] (List.getElem_mem (by omega)))
         (by simpa only [List.getElem_map] using hget)
   | .mutBorrow _ _ _, .mutBorrow _ _ _, h₀, h₁, h => by
       simp only [Value.shape, Shape.mutBorrow.injEq] at h
-      rw [Value.WellFormed.mutBorrow_iff] at h₀ h₁
+      rw [Value.WellFormedRec.mutBorrow_iff] at h₀ h₁
       exact Compat.mutBorrow rfl rfl
-        (Compat.ofShape h₀.2.1 h₁.2.1 h.1) (Compat.ofShape h₀.2.2 h₁.2.2 h.2)
+        (Compat.ofShapeRec h₀.2.1 h₁.2.1 h.1) (Compat.ofShapeRec h₀.2.2 h₁.2.2 h.2)
   | .shrBorrow _ _, .shrBorrow _ _, h₀, h₁, h => by
       simp only [Value.shape, Shape.shrBorrow.injEq] at h
-      rw [Value.WellFormed.shrBorrow_iff] at h₀ h₁
-      exact Compat.shrBorrow rfl rfl (Compat.ofShape h₀ h₁ h)
+      rw [Value.WellFormedRec.shrBorrow_iff] at h₀ h₁
+      exact Compat.shrBorrow rfl rfl (Compat.ofShapeRec h₀ h₁ h)
   | .box _, .box _, h₀, h₁, h => by
       simp only [Value.shape, Shape.box.injEq] at h
-      rw [Value.WellFormed.box_iff] at h₀ h₁
-      exact Compat.box rfl rfl (Compat.ofShape h₀ h₁ h)
+      rw [Value.WellFormedRec.box_iff] at h₀ h₁
+      exact Compat.box rfl rfl (Compat.ofShapeRec h₀ h₁ h)
   | .adt _ αs τs, .adt _ αs' τs', h₀, h₁, h => by
       simp only [Value.shape, Shape.adt.injEq] at h
       obtain ⟨hT, hτs⟩ := h
       subst hT
       have hlen : τs.length = τs'.length := by simpa using congrArg List.length hτs
-      rw [Value.WellFormed.adt_iff] at h₀ h₁
+      rw [Value.WellFormedRec.adt_iff] at h₀ h₁
       obtain ⟨⟨T_d, hd, hlenα, hlenτ⟩, hwf⟩ := h₀
       obtain ⟨⟨T_d', hd', hlenα', hlenτ'⟩, hwf'⟩ := h₁
       have heq : T_d = T_d' := hd.unique hd'
@@ -822,37 +843,37 @@ theorem Compat.ofShape {D : DeclCtx} {Δ : TyVarCtx} : ∀ {v₀ v₁ : Value},
       · have hget := List.getElem_of_eq hτs (by simpa using hj)
         have hsz₀ := Values.shape_getElem_sizeOf_lt τs j hj
         have hsz₁ := Values.shape_getElem_sizeOf_lt τs' j (by omega)
-        exact Compat.ofShape (hwf τs[j] (List.getElem_mem hj))
+        exact Compat.ofShapeRec (hwf τs[j] (List.getElem_mem hj))
           (hwf' τs'[j] (List.getElem_mem (by omega)))
           (by simpa only [List.getElem_map] using hget)
-  | .fnPtr τs τ, .fnPtr τs' τ', h₀, h₁, h => by
+  | .fnPtr _ _ τs τ, .fnPtr _ _ τs' τ', h₀, h₁, h => by
       simp only [Value.shape, Shape.fnPtr.injEq] at h
       obtain ⟨hτs, hτ⟩ := h
       have hlen : τs.length = τs'.length := by simpa using congrArg List.length hτs
-      rw [Value.WellFormed.fnPtr_iff] at h₀ h₁
-      refine Compat.fnPtr rfl rfl hlen (fun k hk => ?_) (Compat.ofShape h₀.2 h₁.2 hτ)
+      rw [Value.WellFormedRec.fnPtr_iff] at h₀ h₁
+      refine Compat.fnPtr rfl rfl hlen (fun k hk => ?_) (Compat.ofShapeRec h₀.2 h₁.2 hτ)
       have hget := List.getElem_of_eq hτs (by simpa using hk)
       have hsz₀ := Values.shape_getElem_sizeOf_lt τs k hk
       have hsz₁ := Values.shape_getElem_sizeOf_lt τs' k (by omega)
-      exact Compat.ofShape (h₀.1 τs[k] (List.getElem_mem hk))
+      exact Compat.ofShapeRec (h₀.1 τs[k] (List.getElem_mem hk))
         (h₁.1 τs'[k] (List.getElem_mem (by omega)))
         (by simpa only [List.getElem_map] using hget)
   -- Mismatched head constructors are ruled out by the shape equality.
   | .lit _, .var _, _, _, h => by simp [Value.shape] at h
-  | .fnPtr _ _, .lit _, _, _, h => by simp [Value.shape] at h
-  | .lit _, .fnPtr _ _, _, _, h => by simp [Value.shape] at h
-  | .fnPtr _ _, .var _, _, _, h => by simp [Value.shape] at h
-  | .var _, .fnPtr _ _, _, _, h => by simp [Value.shape] at h
-  | .fnPtr _ _, .tuple _, _, _, h => by simp [Value.shape] at h
-  | .tuple _, .fnPtr _ _, _, _, h => by simp [Value.shape] at h
-  | .fnPtr _ _, .mutBorrow _ _ _, _, _, h => by simp [Value.shape] at h
-  | .mutBorrow _ _ _, .fnPtr _ _, _, _, h => by simp [Value.shape] at h
-  | .fnPtr _ _, .shrBorrow _ _, _, _, h => by simp [Value.shape] at h
-  | .shrBorrow _ _, .fnPtr _ _, _, _, h => by simp [Value.shape] at h
-  | .fnPtr _ _, .box _, _, _, h => by simp [Value.shape] at h
-  | .box _, .fnPtr _ _, _, _, h => by simp [Value.shape] at h
-  | .fnPtr _ _, .adt _ _ _, _, _, h => by simp [Value.shape] at h
-  | .adt _ _ _, .fnPtr _ _, _, _, h => by simp [Value.shape] at h
+  | .fnPtr _ _ _ _, .lit _, _, _, h => by simp [Value.shape] at h
+  | .lit _, .fnPtr _ _ _ _, _, _, h => by simp [Value.shape] at h
+  | .fnPtr _ _ _ _, .var _, _, _, h => by simp [Value.shape] at h
+  | .var _, .fnPtr _ _ _ _, _, _, h => by simp [Value.shape] at h
+  | .fnPtr _ _ _ _, .tuple _, _, _, h => by simp [Value.shape] at h
+  | .tuple _, .fnPtr _ _ _ _, _, _, h => by simp [Value.shape] at h
+  | .fnPtr _ _ _ _, .mutBorrow _ _ _, _, _, h => by simp [Value.shape] at h
+  | .mutBorrow _ _ _, .fnPtr _ _ _ _, _, _, h => by simp [Value.shape] at h
+  | .fnPtr _ _ _ _, .shrBorrow _ _, _, _, h => by simp [Value.shape] at h
+  | .shrBorrow _ _, .fnPtr _ _ _ _, _, _, h => by simp [Value.shape] at h
+  | .fnPtr _ _ _ _, .box _, _, _, h => by simp [Value.shape] at h
+  | .box _, .fnPtr _ _ _ _, _, _, h => by simp [Value.shape] at h
+  | .fnPtr _ _ _ _, .adt _ _ _, _, _, h => by simp [Value.shape] at h
+  | .adt _ _ _, .fnPtr _ _ _ _, _, _, h => by simp [Value.shape] at h
   | .lit _, .tuple _, _, _, h => by simp [Value.shape] at h
   | .lit _, .mutBorrow _ _ _, _, _, h => by simp [Value.shape] at h
   | .lit _, .shrBorrow _ _, _, _, h => by simp [Value.shape] at h
@@ -906,6 +927,13 @@ theorem Compat.ofShape {D : DeclCtx} {Δ : TyVarCtx} : ∀ {v₀ v₁ : Value},
         | apply Prod.Lex.left; omega
         | apply Prod.Lex.right; omega
 
+/-- Values with the same shape are compatible, provided both are well formed
+    (`Compat.ofShapeRec`; local closure plays no role). -/
+theorem Compat.ofShape {D : DeclCtx} {Δ : TyVarCtx} {v₀ v₁ : Value}
+    (h₀ : v₀.WellFormed D Δ) (h₁ : v₁.WellFormed D Δ) (h : v₀.shape = v₁.shape) :
+    Compat D v₀ v₁ :=
+  Compat.ofShapeRec h₀.toRec h₁.toRec h
+
 /-- Compatibility is equivalent to having the same shape, for well-formed values. -/
 private theorem Compat_iff_shape {D : DeclCtx} {Δ : TyVarCtx} {v₀ v₁ : Value}
     (h₀ : v₀.WellFormed D Δ) (h₁ : v₁.WellFormed D Δ) :
@@ -924,13 +952,13 @@ theorem Compat.bot_right {D : DeclCtx} {τ τ' : Value} (h : Compat D τ' (.bot 
 
 /-- The inner type of a mutable loan is compatible with anything the loan is
     compatible with. -/
-theorem Compat.mutLoan_left {D : DeclCtx} {α : Option Lifetime} {τ τ' : Value}
+theorem Compat.mutLoan_left {D : DeclCtx} {α : Option LftVar} {τ τ' : Value}
     (h : Compat D (.mutLoan α τ) τ') : Compat D τ τ' :=
   Compat.trans (Compat.symm (Compat.mutLoan rfl (Compat.refl rfl))) h
 
 /-- The inner type of a shared loan is compatible with anything the loan is
     compatible with. -/
-private theorem Compat.shrLoan_left {D : DeclCtx} {α : Option Lifetime} {τ τ' : Value}
+private theorem Compat.shrLoan_left {D : DeclCtx} {α : Option LftVar} {τ τ' : Value}
     (h : Compat D (.shrLoan α τ) τ') : Compat D τ τ' :=
   Compat.trans (Compat.symm (Compat.shrLoan rfl (Compat.refl rfl))) h
 
@@ -1112,13 +1140,17 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
   case sContravariant => intro _ _ _ _ ih; exact ih.symm
   case sInvariant => intro _ _ _ _ _ ih _; exact ih
   case sFnPtr =>
-      intro _ _ _ _ _ _ _ he0 he1 hlen _ _ ihs ih
+      intro _ _ _ n' _ _ _ _ _ _ he0 he1 hlen L _ _ _ ihs ih
       subst he0; subst he1
-      simp only [Value.shape, Shape.fnPtr.injEq, ih, and_true]
+      obtain ⟨βs, hlenβ, hnd, hfresh⟩ := Lifetime.exists_fresh_list L n'
+      have ihs' := ihs βs hlenβ hnd hfresh
+      have ih' := ih βs hlenβ hnd hfresh
+      simp only [Value.shape_openBody] at ihs' ih'
+      simp only [Value.shape, Shape.fnPtr.injEq, ih', and_true]
       apply List.ext_getElem
       · simpa using hlen
       · intro k hk hk'
-        simpa only [List.getElem_map] using (ihs k (by simpa using hk)).symm
+        simpa only [List.getElem_map] using (ihs' k (by simpa using hk)).symm
   case literalValue =>
       intros
       exact (Compat.literalValue (D := D) (by assumption) (by assumption)).toShape
@@ -1286,13 +1318,17 @@ private theorem subtypeBlock_toShape {D : DeclCtx} {Δ : TyVarCtx} :
   case fStruct => intros; trivial
   case fBot => intros; trivial
   case fnPtr =>
-      intro _ _ _ _ _ _ _ _ he0 he1 hlen _ _ ihs ih
+      intro _ _ _ _ n' _ _ _ _ _ _ he0 he1 hlen L _ _ _ ihs ih
       subst he0; subst he1
-      simp only [Value.shape, Shape.fnPtr.injEq, ih, and_true]
+      obtain ⟨βs, hlenβ, hnd, hfresh⟩ := Lifetime.exists_fresh_list L n'
+      have ihs' := ihs βs hlenβ hnd hfresh
+      have ih' := ih βs hlenβ hnd hfresh
+      simp only [Value.shape_openBody] at ihs' ih'
+      simp only [Value.shape, Shape.fnPtr.injEq, ih', and_true]
       apply List.ext_getElem
       · simpa using hlen
       · intro k hk hk'
-        simpa only [List.getElem_map] using (ihs k (by simpa using hk)).symm
+        simpa only [List.getElem_map] using (ihs' k (by simpa using hk)).symm
   case fFnPtr => intros; trivial
 
 /-- Shared subtyping preserves shapes: if `Γ ⊢ v₀ ≤ˢ v₁` then `v₀` and `v₁` have the
@@ -1313,52 +1349,56 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet
 /-! ### Lifetime context lemmas (infrastructure for transitivity) -/
 
 @[simp] theorem LftCtx.kill_constraints_filtered (Γ : LftCtx)
-    (γ : Option Lifetime) :
+    (γ : Option LftVar) :
     (Γ.kill γ).constraints =
       match γ with
-      | none => Γ.constraints
-      | some γ => Γ.constraints.filter (fun c => ¬ (
-          LftLe Γ (some c.shorter) (some γ) ∨
-          LftLe Γ (some c.longer) (some γ))) := by
-  cases γ with
-  | none => rfl
-  | some γ => ext c; simp [LftCtx.kill, LftCtx.killSet]
+      | some (.free γ) => Γ.constraints.filter (fun c => ¬ (
+          LftLe Γ (some (.free c.shorter)) (some (.free γ)) ∨
+          LftLe Γ (some (.free c.longer)) (some (.free γ))))
+      | _ => Γ.constraints := by
+  rcases γ with _ | ⟨γ⟩ | b
+  · rfl
+  · ext c; simp [LftCtx.kill, LftCtx.killSet]
+  · rfl
 
-theorem LftCtx.kill_constraints_subset (Γ : LftCtx) (γ : Option Lifetime) :
+theorem LftCtx.kill_constraints_subset (Γ : LftCtx) (γ : Option LftVar) :
     (Γ.kill γ).constraints ⊆ Γ.constraints := by
-  cases γ with
-  | none => exact Finset.Subset.rfl
-  | some γ => exact fun c hc => (Finset.mem_filter.mp hc).1
+  rcases γ with _ | ⟨γ⟩ | b
+  · exact Finset.Subset.rfl
+  · exact fun c hc => (Finset.mem_filter.mp hc).1
+  · exact Finset.Subset.rfl
 
 theorem LftCtx.kill_constraints_ne_of_mem {Γ : LftCtx} {c : LftConstraint}
     (hc : c ∈ Γ.constraints) :
-    (Γ.kill (some c.longer)).constraints ≠ Γ.constraints := by
+    (Γ.kill (some (.free c.longer))).constraints ≠ Γ.constraints := by
   intro heq
-  have hk : c ∈ (Γ.kill (some c.longer)).constraints := heq.symm ▸ hc
+  have hk : c ∈ (Γ.kill (some (.free c.longer))).constraints := heq.symm ▸ hc
   exact (Finset.mem_filter.mp hk).2
     ⟨c.longer, Finset.mem_singleton_self c.longer, Or.inr (.refl rfl)⟩
 
 /-- A dead lifetime is smaller than every lifetime. -/
-private theorem LftDead.le {Γ : LftCtx} {a : Option Lifetime}
-    (h : LftDead Γ a) (b : Option Lifetime) :
+private theorem LftDead.le {Γ : LftCtx} {a : Option LftVar}
+    (h : LftDead Γ a) (b : Option LftVar) :
     LftLe Γ a b :=
   LftLe.deadLe h
 
 /-- `LftLe` is preserved by killing an optional lifetime. -/
 theorem LftLe.kill_mono {Γ : LftCtx}
-    {a b : Option Lifetime} (γ : Option Lifetime)
+    {a b : Option LftVar} (γ : Option LftVar)
     (h : LftLe Γ a b) : LftLe (Γ.kill γ) a b := by
-  cases γ with
-  | none => exact h
-  | some γ => exact h.killSet_mono {γ}
+  rcases γ with _ | ⟨γ⟩ | b
+  · exact h
+  · exact h.killSet_mono {γ}
+  · exact h
 
 /-- `LftDead` is preserved by killing an optional lifetime. -/
 theorem LftDead.kill_mono {Γ : LftCtx}
-    {a : Option Lifetime} (γ : Option Lifetime)
+    {a : Option LftVar} (γ : Option LftVar)
     (h : LftDead Γ a) : LftDead (Γ.kill γ) a := by
-  cases γ with
-  | none => exact h
-  | some γ => exact h.killSet_mono {γ}
+  rcases γ with _ | ⟨γ⟩ | b
+  · exact h
+  · exact h.killSet_mono {γ}
+  · exact h
 
 /-! ### Context weakening
 
@@ -1375,13 +1415,13 @@ derivable. Inclusion is the common special case, packaged as
 
 /-- `Δ` is a weakening of `Γ`. -/
 def Ctx.Le (Γ Γ' : LftCtx) : Prop :=
-  (∀ c ∈ Γ.constraints, LftLe Γ' (some c.shorter) (some c.longer)) ∧
-    (∀ x, ¬ LftLive Γ x → LftDead Γ' (some x))
+  (∀ c ∈ Γ.constraints, LftLe Γ' (some (.free c.shorter)) (some (.free c.longer))) ∧
+    (∀ x, ¬ LftLive Γ x → LftDead Γ' (some (.free x)))
 
 /-- Keeping every stored constraint verbatim is a weakening. -/
 theorem Ctx.Le.of_subset {Γ Γ' : LftCtx}
     (hconstraints : Γ.constraints ⊆ Γ'.constraints)
-    (hdead : ∀ x, ¬ LftLive Γ x → LftDead Γ' (some x)) :
+    (hdead : ∀ x, ¬ LftLive Γ x → LftDead Γ' (some (.free x))) :
     Ctx.Le Γ Γ' :=
   ⟨fun _ hc => LftLe.assum (hconstraints hc), hdead⟩
 
@@ -1397,7 +1437,7 @@ theorem Ctx.Le.of_lftCtxLe {Γ Γ' : LftCtx}
 
 /-- Weakening preserves lifetime orderings. -/
 theorem Ctx.Le.lftLe {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
-    {a b : Option Lifetime} (hle : LftLe Γ a b) :
+    {a b : Option LftVar} (hle : LftLe Γ a b) :
     LftLe Γ' a b := by
   induction hle with
   | refl heq => exact .refl heq
@@ -1410,7 +1450,7 @@ theorem Ctx.Le.lftLe {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
 
 /-- Weakening preserves dead lifetimes. -/
 theorem Ctx.Le.lftDead {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
-    {a : Option Lifetime} (hd : LftDead Γ a) :
+    {a : Option LftVar} (hd : LftDead Γ a) :
     LftDead Γ' a := by
   cases hd with
   | mem hnot => exact h.2 _ hnot
@@ -1419,16 +1459,16 @@ theorem Ctx.Le.lftDead {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
 /-- Weakening the context moves every member of the filter into the weakened
     filter, unless it became dead. -/
 theorem LftSet.filterLe_ctxLe {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
-    {μ : Option Lifetime} {Α : LftSet} :
+    {μ : Option LftVar} {Α : LftSet} :
     ∀ β ∈ LftSet.filterLe Γ μ Α, β ∈ LftSet.filterLe Γ' μ Α ∨ LftDead Γ' β := by
   intro β hβ
-  obtain ⟨_, hle, γ, hγ, hβγ⟩ := LftSet.mem_filterLe.mp hβ
+  obtain ⟨hl, hle, γ, hγ, hβγ⟩ := LftSet.mem_filterLe.mp hβ
   by_cases hv : LftLiveNonempty Γ' β
   · exact Or.inl (LftSet.mem_filterLe.mpr ⟨hv, h.lftLe hle, γ, hγ, h.lftLe hβγ⟩)
-  · exact Or.inr (LftDead.iff_not_liveNonempty.mpr hv)
+  · exact Or.inr (LftDead.of_not_liveNonempty (LftLiveNonempty.ne_bound hl) hv)
 
 /-- Variance-indexed lifetime comparison is preserved by context weakening. -/
-theorem LftComp.mono {Γ Γ' : LftCtx} {p : Variance} {α β : Option Lifetime}
+theorem LftComp.mono {Γ Γ' : LftCtx} {p : Variance} {α β : Option LftVar}
     (hΓΓ' : Ctx.Le Γ Γ') (h : LftComp Γ p α β) : LftComp Γ' p α β := by
   cases p with
   | covariant => exact hΓΓ'.lftLe h
@@ -1437,7 +1477,7 @@ theorem LftComp.mono {Γ Γ' : LftCtx} {p : Variance} {α β : Option Lifetime}
 
 /-- Weakening preserves entailment of an ADT's declared lifetime constraints. -/
 private theorem AdtLftForgettable.mono {D : DeclCtx} {Γ Γ' : LftCtx} {T : String}
-    {αs : List (Option Lifetime)}
+    {αs : List (Option LftVar)}
     (h : AdtLftForgettable D Γ T αs) (hΓ : Ctx.Le Γ Γ') :
     AdtLftForgettable D Γ' T αs := by
   obtain ⟨T_d, hd, αs', hlen, hcomp, hcons⟩ := h
@@ -1447,7 +1487,7 @@ private theorem AdtLftForgettable.mono {D : DeclCtx} {Γ Γ' : LftCtx} {T : Stri
 /-- The direct reading — the constraints hold at the instantiated arguments
     themselves — is the special case where the witness is the argument list. -/
 private theorem AdtLftForgettable.of_direct {D : DeclCtx} {Γ : LftCtx} {T : String}
-    {T_d : TypeDecl} {αs : List (Option Lifetime)}
+    {T_d : TypeDecl} {αs : List (Option LftVar)}
     (hd : D.HasTypeDecl T T_d)
     (h : ∀ c ∈ T_d.lifetimeConstraints,
       LftLe Γ (T_d.lftArg αs c.shorter)
@@ -1462,7 +1502,7 @@ private theorem AdtLftForgettable.of_direct {D : DeclCtx} {Γ : LftCtx} {T : Str
     `Forgettable-Adt` closed under left-subtyping. -/
 theorem AdtLftForgettable.ofComp {D : DeclCtx} {Γ : LftCtx} {T : String}
     {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)}
+    {αs αs' : List (Option LftVar)}
     (hd : D.HasTypeDecl T T_d)
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length),
@@ -1487,27 +1527,27 @@ theorem Ctx.Le.refl (Γ : LftCtx) : Ctx.Le Γ Γ := by
   exact .mem hdead
 
 /-- Killing a lifetime is a weakening. -/
-theorem Ctx.Le.kill_self (Γ : LftCtx) (γ : Option Lifetime) :
+theorem Ctx.Le.kill_self (Γ : LftCtx) (γ : Option LftVar) :
     Ctx.Le Γ (Γ.kill γ) :=
   ⟨fun c hc => (LftLe.assum (α := c.shorter) hc).kill_mono γ,
     fun x hnot => (LftDead.mem (α := x) hnot).kill_mono γ⟩
 
 /-- Weakening is preserved by killing the same lifetime on both sides. -/
 theorem Ctx.Le.kill {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
-    (γ : Option Lifetime) :
+    (γ : Option LftVar) :
     Ctx.Le (Γ.kill γ) (Γ'.kill γ) := by
-  cases γ with
-  | none => exact h
-  | some γ =>
-      refine ⟨fun c hc => (Ctx.Le.kill_self Γ' (some γ)).lftLe
-        (h.1 c (Finset.mem_filter.mp hc).1), ?_⟩
-      intro x hlive
-      by_cases hx : LftLe Γ (some x) (some γ)
-      · exact .leDead (LftDead.killed Γ' (some γ))
-          ((h.lftLe hx).kill_mono (some γ))
-      · have hdead : ¬ LftLive Γ x :=
-          fun hlv => hlive (LftLive.kill_some_iff.mpr ⟨hlv, hx⟩)
-        exact (h.2 x hdead).kill_mono (some γ)
+  rcases γ with _ | ⟨γ⟩ | b
+  · exact h
+  · refine ⟨fun c hc => (Ctx.Le.kill_self Γ' (some (.free γ))).lftLe
+      (h.1 c (Finset.mem_filter.mp hc).1), ?_⟩
+    intro x hlive
+    by_cases hx : LftLe Γ (some (.free x)) (some (.free γ))
+    · exact .leDead (LftDead.killed Γ' (some γ))
+        ((h.lftLe hx).kill_mono (some (.free γ)))
+    · have hdead : ¬ LftLive Γ x :=
+        fun hlv => hlive (LftLive.kill_some_iff.mpr ⟨hlv, hx⟩)
+      exact (h.2 x hdead).kill_mono (some (.free γ))
+  · exact h
 
 /-- Killing a set of lifetimes is a context weakening. -/
 theorem Ctx.Le.killSet_self (Γ : LftCtx)
@@ -1684,7 +1724,7 @@ theorem Forgettable.change_alpha_inside {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
 /-- The side condition of `Subtype.change_alpha` entails the one of
     `Forgettable.change_alpha`: a kept lifetime is below itself. -/
 private theorem Forgettable.alpha_of_mem_or_dead {Γ : LftCtx} {Α' : LftSet}
-    {inside : Bool} {β : Option Lifetime}
+    {inside : Bool} {β : Option LftVar}
     (h : β ∈ Α' ∨ LftDead Γ β) :
     inside = true ∨ LftDead Γ β ∨ ∃ γ ∈ Α', LftLe Γ β γ :=
   match h with
@@ -1837,19 +1877,27 @@ theorem Subtype.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case fStruct => intros; trivial
   case fBot => intros; trivial
   case fnPtr =>
-      intros; rename_i he₀ he₁ hlen hs h _ _ _ _
-      exact .fnPtr he₀ he₁ hlen hs h
+      intros; rename_i he₀ he₁ hlen L hsat hs h _ _ _ _
+      exact .fnPtr he₀ he₁ hlen L hsat hs h
   case fFnPtr => intros; trivial
 
 /-- After killing `α`, every member of a filter below `α` is dead, so a
     derivation at that filter is one at `∅`. -/
 theorem Subtype.kill_filterLe {D : DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : LftCtx}
-    {α : Option Lifetime} {Α : LftSet} {v₀ v₁ : Value}
+    {α : Option LftVar} {Α : LftSet} {v₀ v₁ : Value}
     (hle : ∀ {β}, LftLe Γ₀ β α → LftLe Γ β α)
     (h : Subtype D Δ (Γ.kill α) (LftSet.filterLe Γ₀ α Α) v₀ v₁) :
     Subtype D Δ (Γ.kill α) ∅ v₀ v₁ :=
-  h.change_alpha fun _ hβ => Or.inr (LftDead.leDead (LftDead.killed Γ α)
+  h.change_alpha fun _ hβ => Or.inr (LftDead.of_le_kill
+    (LftLiveNonempty.ne_bound (LftSet.mem_filterLe.mp hβ).1)
     ((hle (LftSet.le_of_mem_filterLe hβ)).kill_mono α))
+
+/-- Opening a binder preserves weakening, for lifetimes fresh in the weaker
+    context. -/
+theorem Ctx.Le.extend {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ') {βs : List Lifetime}
+    (hfresh : ∀ β ∈ βs, β ∉ Γ.live) (C : List LftVarConstraint) :
+    Ctx.Le (Γ.extend βs C) (Γ'.extend βs C) :=
+  LftCtx.extend_le h.1 h.2 hfresh
 
 /-- Proven together: the two judgements are mutually defined. -/
 private theorem subtypeBlock_mono {D : DeclCtx} {Δ : TyVarCtx} :
@@ -1984,8 +2032,17 @@ private theorem subtypeBlock_mono {D : DeclCtx} {Δ : TyVarCtx} :
       intros; rename_i _ _ ih ih' _ hΓ
       exact .invariant (ih _ hΓ) (ih' _ hΓ)
   case sFnPtr =>
-      intros; rename_i he₀ he₁ hlen _ _ ihs ih Γ' hΓ
-      exact .fnPtr he₀ he₁ hlen (fun k hk => ihs k hk Γ' hΓ) (ih Γ' hΓ)
+      intro Γ _ _ _ _ _ _ _ _ _ he0 he1 hlen L hsat _ _ ihargs ihret Γ' hΓ
+      have hext : ∀ βs : List Lifetime, (∀ β ∈ βs, β ∉ L ∪ Γ.live) →
+          (∀ β ∈ βs, β ∉ L) ∧
+            ∀ C₀, Ctx.Le (Γ.extend βs C₀) (Γ'.extend βs C₀) :=
+        fun βs hβ => ⟨fun β hb hL => hβ β hb (Finset.mem_union_left _ hL),
+          fun C₀ => hΓ.extend (fun β hb hl => hβ β hb (Finset.mem_union_right _ hl)) C₀⟩
+      refine SharedSubtype.fnPtr he0 he1 hlen (L ∪ Γ.live)
+        (fun βs hl hnd hβ c hc =>
+          ((hext βs hβ).2 _).lftLe (hsat βs hl hnd (hext βs hβ).1 c hc))
+        (fun βs hl hnd hβ k hk => ihargs βs hl hnd (hext βs hβ).1 k hk _ ((hext βs hβ).2 _))
+        (fun βs hl hnd hβ => ihret βs hl hnd (hext βs hβ).1 _ ((hext βs hβ).2 _))
   case literalValue => intros; exact .literalValue (by assumption) (by assumption)
   case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
   case symbolicSubtype =>
@@ -2122,8 +2179,17 @@ private theorem subtypeBlock_mono {D : DeclCtx} {Δ : TyVarCtx} :
       exact .struct hv hd hlenα hlenτ hone hτf (fun k hk => ih k hk _ hΓ)
   case fBot => intros; rename_i hv _ _; exact .bot hv
   case fnPtr =>
-      intros; rename_i he₀ he₁ hlen _ _ ihs ih Γ' hΓ
-      exact .fnPtr he₀ he₁ hlen (fun k hk => ihs k hk Γ' hΓ) (ih Γ' hΓ)
+      intro Γ _ _ _ _ _ _ _ _ _ _ he0 he1 hlen L hsat _ _ ihargs ihret Γ' hΓ
+      have hext : ∀ βs : List Lifetime, (∀ β ∈ βs, β ∉ L ∪ Γ.live) →
+          (∀ β ∈ βs, β ∉ L) ∧
+            ∀ C₀, Ctx.Le (Γ.extend βs C₀) (Γ'.extend βs C₀) :=
+        fun βs hβ => ⟨fun β hb hL => hβ β hb (Finset.mem_union_left _ hL),
+          fun C₀ => hΓ.extend (fun β hb hl => hβ β hb (Finset.mem_union_right _ hl)) C₀⟩
+      refine Subtype.fnPtr he0 he1 hlen (L ∪ Γ.live)
+        (fun βs hl hnd hβ c hc =>
+          ((hext βs hβ).2 _).lftLe (hsat βs hl hnd (hext βs hβ).1 c hc))
+        (fun βs hl hnd hβ k hk => ihargs βs hl hnd (hext βs hβ).1 k hk _ ((hext βs hβ).2 _))
+        (fun βs hl hnd hβ => ihret βs hl hnd (hext βs hβ).1 _ ((hext βs hβ).2 _))
   case fFnPtr => intros; exact .fnPtr (by assumption)
 
 /-- Shared subtyping is preserved by context weakening. -/
@@ -2137,7 +2203,7 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSe
   exact subtypeBlock_mono.2 h Γ' hΓΓ'
 
 theorem SharedSubtype.kill_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v₀ v₁ : Value} (α : Option Lifetime)
+    {v₀ v₁ : Value} (α : Option LftVar)
     (h : SharedSubtype D Δ Γ v₀ v₁) :
     SharedSubtype D Δ (Γ.kill α) v₀ v₁ :=
   h.mono (Ctx.Le.kill_self Γ α)
@@ -2246,7 +2312,7 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : L
   case fnPtr => intros; trivial
 
 theorem Subtype.kill_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (α : Option Lifetime)
+    {v₀ v₁ : Value} (α : Option LftVar)
     (h : Subtype D Δ Γ Α v₀ v₁) :
     Subtype D Δ (Γ.kill α) Α v₀ v₁ :=
   h.mono (Ctx.Le.kill_self Γ α)
@@ -2431,15 +2497,15 @@ theorem Subtype.relax_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case fStruct => intros; trivial
   case fBot => intros; trivial
   case fnPtr =>
-      intros; rename_i he₀ he₁ hlen hs h _ _ _ _
-      exact .fnPtr he₀ he₁ hlen hs h
+      intros; rename_i he₀ he₁ hlen L hsat hs h _ _ _ _
+      exact .fnPtr he₀ he₁ hlen L hsat hs h
   case fFnPtr => intros; trivial
 
 /-- Moving the innermost element of the index up the lifetime order: exactly
     what `Subtype-SharedLoan` and `Subtype-SharedLoan-Right` need once the
     target-side loan lifetime has been transported. -/
 theorem Subtype.relax_insert {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {β β' : Option Lifetime} {v₀ v₁ : Value}
+    {β β' : Option LftVar} {v₀ v₁ : Value}
     (h : Subtype D Δ Γ (insert β Α) v₀ v₁) (hle : LftLe Γ β β') :
     Subtype D Δ Γ (insert β' Α) v₀ v₁ :=
   h.relax_alpha (fun γ hγ => by
@@ -2582,7 +2648,7 @@ theorem Forgettable.mono_inside {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | true => rw [hle rfl]; exact h
 
 theorem loanAllowed_of_dead {Γ : LftCtx}
-    {β : Option Lifetime} (inside : Bool)
+    {β : Option LftVar} (inside : Bool)
     (hdead : LftDead Γ β) :
     inside = true ∨ LftDead Γ β := by
   cases inside with
@@ -2591,7 +2657,7 @@ theorem loanAllowed_of_dead {Γ : LftCtx}
 
 /-- Killing an already-dead lifetime is a weakening in the reverse direction: the killed
 context is below the original (they have the same dead lifetimes). -/
-theorem Ctx.Le.kill_dead {Γ : LftCtx} {β : Option Lifetime}
+theorem Ctx.Le.kill_dead {Γ : LftCtx} {β : Option LftVar}
     (h : LftDead Γ β) :
     Ctx.Le (Γ.kill β) Γ := by
   rw [LftCtx.kill_eq_of_dead h]
@@ -2600,25 +2666,27 @@ theorem Ctx.Le.kill_dead {Γ : LftCtx} {β : Option Lifetime}
 /-- Killing a longer optional lifetime is a weakening of killing a shorter one
     that outlives it. -/
 theorem Ctx.Le.kill_le {Γ : LftCtx}
-    {α β : Option Lifetime} (h : LftLe Γ β α) :
+    {α β : Option LftVar} (h : LftLe Γ β α) :
     Ctx.Le (Γ.kill β) (Γ.kill α) := by
-  cases β with
-  | none => exact Ctx.Le.kill_self Γ α
-  | some β =>
-      cases α with
-      | none =>
-          exact Ctx.Le.kill_dead
-            (LftDead.leDead LftDead.empty h)
-      | some α =>
-          refine ⟨fun c hc => (LftLe.assum (α := c.shorter)
-              (Finset.mem_filter.mp hc).1).kill_mono (some α),
-            fun x hlive => ?_⟩
-          by_cases hx : LftLe Γ (some x) (some β)
-          · exact LftDead.leDead (LftDead.killed Γ (some α))
-              ((LftLe.trans hx h).kill_mono (some α))
-          · have hdead : ¬ LftLive Γ x :=
-              fun hlv => hlive (LftLive.kill_some_iff.mpr ⟨hlv, hx⟩)
-            exact (LftDead.mem hdead).kill_mono (some α)
+  rcases β with _ | ⟨β⟩ | b
+  · exact Ctx.Le.kill_self Γ α
+  · rcases α with _ | ⟨α⟩ | a
+    · exact Ctx.Le.kill_dead
+        (LftDead.leDead LftDead.empty h)
+    · refine ⟨fun c hc => (LftLe.assum (α := c.shorter)
+          (Finset.mem_filter.mp hc).1).kill_mono (some (.free α)),
+        fun x hlive => ?_⟩
+      by_cases hx : LftLe Γ (some (.free x)) (some (.free β))
+      · exact LftDead.leDead (LftDead.killed Γ (some α))
+          ((LftLe.trans hx h).kill_mono (some (.free α)))
+      · have hdead : ¬ LftLive Γ x :=
+          fun hlv => hlive (LftLive.kill_some_iff.mpr ⟨hlv, hx⟩)
+        exact (LftDead.mem hdead).kill_mono (some (.free α))
+    · have hdead : LftDead Γ (some (.free β)) :=
+        LftDead.of_not_liveNonempty (fun _ hb => by cases hb)
+          (fun hlv => hlv.not_le_bound h)
+      exact Ctx.Le.kill_dead hdead
+  · exact Ctx.Le.kill_self Γ α
 
 /-- Retarget the ghost type of a bottom on the right of shared subtyping. -/
 private theorem SharedSubtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a c : Value}
@@ -2979,11 +3047,11 @@ outside this module. -/
     without asserting that execution takes that branch. -/
 inductive DeadLoanPeel (Γ : LftCtx) : Value → Value → Prop where
   | refl : ∀ {v w : Value}, v = w → DeadLoanPeel Γ v w
-  | mutLoan : ∀ {v u w : Value} {α : Option Lifetime},
+  | mutLoan : ∀ {v u w : Value} {α : Option LftVar},
       v = .mutLoan α u → LftDead Γ α → DeadLoanPeel Γ u w → DeadLoanPeel Γ v w
-  | shrLoan : ∀ {v u w : Value} {α : Option Lifetime},
+  | shrLoan : ∀ {v u w : Value} {α : Option LftVar},
       v = .shrLoan α u → LftDead Γ α → DeadLoanPeel Γ u w → DeadLoanPeel Γ v w
-  | resLoan : ∀ {v w τ_p τ_c τ_f : Value} {α β : Option Lifetime},
+  | resLoan : ∀ {v w τ_p τ_c τ_f : Value} {α β : Option LftVar},
       v = .resLoan α τ_p τ_c β τ_f →
       LftDead Γ β → DeadLoanPeel Γ τ_f w → DeadLoanPeel Γ v w
   | ifThenElseLeft : ∀ {v w τ₀ τ₁ : Value} {s : SymbolId},
@@ -3290,7 +3358,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case fnPtr =>
       intros
-      rename_i _ he₁ _ _ _ _ _ _ _ _ _ hpeel
+      rename_i he₁ _ _ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case covariant | contravariant | invariant => intros; trivial

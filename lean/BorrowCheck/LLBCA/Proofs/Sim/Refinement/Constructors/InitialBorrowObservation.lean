@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
     value already supports a live mutable-borrow observation. -/
 theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
-    {v : Value} {α : Option Lifetime} {β γ : Lifetime}
+    {v : Value} {α : Option BC.LftVar} {β γ : Lifetime}
     {p f oldPromise oldCurrent : BC.Value}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow)
     (hv : v.AllValidLifetimes Γ)
@@ -68,10 +68,7 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
   | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
   | cyclicResBorrow he ht | activatedResLoan he ht | box he ht | tuple he ht
   | botBot he ht | adt he ht | cons he ht => cases ht
-  | fnPtr he ht =>
-      subst v
-      have hr := Value.WellFormed.fnPtr_sharedView hw ht
-      simp [BC.Value.FnReachable] at hr
+  | fnPtr he ht => cases ht
   | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
 termination_by sizeOf v
 decreasing_by
@@ -83,7 +80,7 @@ decreasing_by
 
 theorem SharedSubtypeVT.activatedBorrow_reserved_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
-    {α β reservation : Option Lifetime} {observer : Lifetime}
+    {α β : Option Lifetime} {reservation : Option BC.LftVar} {observer : Lifetime}
     {p f promise future : BC.Value} {child : Value}
     (hD : D.WellFormed)
     (hw : (Value.activatedResBorrow α p β f child).WellFormed D Δ Γ Α allow)
@@ -98,7 +95,7 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
   | some β =>
       have hold : SharedSubtypeVT D Δ Γ child (.mutBorrow (some β) f p) :=
         SharedSubtypeVT.trans hD hw.2.1 (hw.2.1.shared_toBC hD)
-          (hw.2.2.toShared hD hw.2.1.toBC)
+          (hw.2.2.toSharedRec hD hw.2.1.toBC)
       have hlold : (BC.Value.mutBorrow (some β) f p).AllValidLifetimes Γ :=
         ⟨hv.2.1, hv.2.2.2.2, hv.2.2.2.1⟩
       cases h with

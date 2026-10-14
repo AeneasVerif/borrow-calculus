@@ -35,8 +35,8 @@ theorem Value.eq_lit_of_eraseCyclicSets {v : Value} {q : Option (SymbolId × Boo
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_fnPtr_of_eraseCyclicSets {v : Value} {f : String}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value}
-    (h : v.eraseCyclicSets = .fnPtr f αs τs τ_fn) : v = .fnPtr f αs τs τ_fn := by
+    {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+    (h : v.eraseCyclicSets = .fnPtr f τs τ_fn τ_fn_0) : v = .fnPtr f τs τ_fn τ_fn_0 := by
   cases v with
   | fnPtr => simpa only [Value.eraseCyclicSets] using h
   | bot ov τ =>
@@ -160,7 +160,7 @@ private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarC
   case literalValue => intros; trivial
   case fnPtr => intros; trivial
   case fnPtr =>
-      intro Α inside v f αs τs τ_fn hv v' he
+      intro Α inside v f τs τ_fn τ_fn_0 hv v' he
       subst hv
       exact .fnPtr (Value.eq_fnPtr_of_eraseCyclicSets he)
   case symbolicElim => intros; trivial
@@ -347,10 +347,10 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
       intro v' he
       subst hv
       exact .lit (Value.eq_lit_of_eraseCyclicSets he) hτ hs
-  | fnPtr hv hs =>
+  | fnPtr hv hτ hs =>
       intro v' he
       subst hv
-      exact .fnPtr (Value.eq_fnPtr_of_eraseCyclicSets he) hs
+      exact .fnPtr (Value.eq_fnPtr_of_eraseCyclicSets he) hτ hs
   | symbolicElim hv hτ hs _ =>
       intro v' he
       subst hv
@@ -615,7 +615,7 @@ private theorem Value.WellFormed.enlarge_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {�
         simp only [Value.eraseCyclicSets] at he
         rw [Value.eq_lit_of_eraseCyclicSets he]
         exact hwf
-    | fnPtr f αs τs τ_fn =>
+    | fnPtr f τs τ_fn τ_fn_0 =>
         simp only [Value.eraseCyclicSets] at he
         rw [Value.eq_fnPtr_of_eraseCyclicSets he]
         exact hwf

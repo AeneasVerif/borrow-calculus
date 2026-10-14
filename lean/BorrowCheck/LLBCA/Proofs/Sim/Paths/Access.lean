@@ -176,7 +176,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hv
       subst hP
       subst hPi
-      rcases toBC_mutBorrow_inv hwf.fnPtrShaped hto with
+      rcases toBC_mutBorrow_inv (α := some _) hwf.fnPtrShaped hto with
         ⟨ℓ, α₀, τ_p₀, v_cur, rfl, hto_cur⟩ | ⟨τ_p_0, τ_c_0, rfl⟩ | ⟨ℓ, Α_c, τ_p_0, τ_c_0, v_c, rfl⟩ | hhidden
       · obtain ⟨v', hpe, hto', hup, hrd⟩ :=
           ih hk v_cur (pre ++ [PathElem.deref])
@@ -217,7 +217,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨ℓ, Α_c, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨v_inner, rfl, hto_inner⟩ | hhidden
+        ⟨α', v_inner, rfl, rfl, hto_inner⟩ | hhidden
       · exact (hdead.not_live hal.2.1).elim
       · /- A *visible* cyclic mutable loan cannot be refuted by the dead/live
            clash — its lifetime is optional — but `Env.ClosedCycles` puts it
@@ -245,7 +245,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
           · cases he
           · injection he with ha hf
             subst ha
-            exact (hdead.not_live hl.1).elim
+            exact (BC.LftValidOrBound.not_dead hl.1 hdead).elim
           · cases he
   | enterSharedLoan _ hkne _ _ _ _ =>
       intro hk
@@ -489,7 +489,7 @@ theorem access_toBC_mut_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   obtain ⟨v, i, hp, ht, hl, hu, hm⟩ := access_toBC_mut_held_supported hwf hclosed hbc
   exact ⟨v, i, hp, ht, hl, hu⟩
 
-private theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value}
+theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (h : BC.Access Γ σ P k τ Pi)
     (hal : σ.AllValidLifetimes Γ) :
@@ -527,9 +527,9 @@ private theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value}
       exact ih (BC.Values.AllValidLifetimes.of_getElem? hal hlookup)
 
 theorem access_toBC_allLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
-    {τ : BC.Value} {i_r : Nat} {Pi : BC.PathElems}
+    {k : BC.Capa} {τ : BC.Value} {i_r : Nat} {Pi : BC.PathElems}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hbc : BC.EnvAccess Γ Ω.toBC p .immut τ ⟨i_r, Pi⟩) :
+    (hbc : BC.EnvAccess Γ Ω.toBC p k τ ⟨i_r, Pi⟩) :
     τ.AllValidLifetimes Γ := by
   cases hbc with
   | base hfind hlook hacc hpath =>

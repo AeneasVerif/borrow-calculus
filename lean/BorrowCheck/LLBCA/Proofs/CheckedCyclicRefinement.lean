@@ -103,8 +103,8 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   | .ifThenElse s b v τ_i_0 τ, .ifThenElse s' b' v' τ'_i_0 τ' =>
       s' = s ∧ b' = b ∧ τ'_i_0 = τ_i_0 ∧ (∃ F, BC.SnapErasure D Γ F τ τ') ∧
         CyclicRepr D Δ Γ v v'
-  | .fnPtr f αs τs τ_fn, .fnPtr f' αs' τs' τ'_fn =>
-      f' = f ∧ αs' = αs ∧ τs' = τs ∧ τ'_fn = τ_fn
+  | .fnPtr f τs τ_fn τ_fn_0, .fnPtr f' τs' τ'_fn τ'_fn_0 =>
+      f' = f ∧ τs' = τs ∧ τ'_fn = τ_fn ∧ τ'_fn_0 = τ_fn_0
   | _, _ => False
 
 /-- Pointwise cyclic representation with identical list length and order. -/

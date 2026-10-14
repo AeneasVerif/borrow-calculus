@@ -24,7 +24,7 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-theorem resLoanRight_rank {τ p c f : BC.Value} {α β : Option Lifetime}
+theorem resLoanRight_rank {τ p c f : BC.Value} {α β : Option BC.LftVar}
     (ht : τ = .resLoan α p c β f) :
     sizeOf (BC.Value.mutLoan β f) < sizeOf τ := by
   subst ht
@@ -32,7 +32,7 @@ theorem resLoanRight_rank {τ p c f : BC.Value} {α β : Option Lifetime}
   | none => simp; omega
   | some α => simp; omega
 
-theorem resBorrowRight_rank {τ p f : BC.Value} {α β : Option Lifetime}
+theorem resBorrowRight_rank {τ p f : BC.Value} {α β : Option BC.LftVar}
     (ht : τ = .resBorrow α p β f) :
     sizeOf (BC.Value.mutBorrow β f p) < sizeOf τ := by
   subst ht
@@ -179,8 +179,8 @@ private theorem activatedLoan_payload_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : (Value.activatedResLoan α p c β f v).WellFormed D Δ Γ Α ad) :
     BC.Compat D v.toBC (Value.activatedResLoan α p c β f v).toBC := by
   have hr := hw.2.1
-  simp only [BC.Value.WellFormed] at hr
-  apply BC.Compat.ofShape hw.2.2.1.toBC hw.toBC
+  simp only [BC.Value.WellFormedRec.resLoan_iff] at hr
+  apply BC.Compat.ofShapeRec hw.2.2.1.toBC hw.toBC
   have he := hw.2.2.2.toShape
   simp only [BC.Value.shape] at he
   simpa only [Value.toBC, BC.Value.shape] using
@@ -191,7 +191,7 @@ private theorem activatedBorrow_payload_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {p f : BC.Value} {v : Value}
     (hw : (Value.activatedResBorrow α p β f v).WellFormed D Δ Γ Α ad) :
     BC.Compat D v.toBC (Value.activatedResBorrow α p β f v).toBC := by
-  apply BC.Compat.ofShape hw.2.1.toBC hw.toBC
+  apply BC.Compat.ofShapeRec hw.2.1.toBC hw.toBC
   simpa only [Value.toBC, BC.Value.shape] using hw.2.2.toShape
 
 /- The loan payload eliminator uses generic reserved-right directly. The
@@ -210,8 +210,8 @@ private theorem SharedSubtypeVT.activatedLoan_payload_aux {D : BC.DeclCtx} {Δ :
       cases he
       have ho := SharedSubtypeVT.wellFormed hD hw (.activatedResLoan rfl ht hd hp hc hi)
       subst ht
-      simp only [BC.Value.WellFormed] at ho
-      exact .resLoanDeadRight rfl hd ho.1 (ho.1.symm.trans ho.2.1) hi
+      obtain ⟨hpc, hpf, -⟩ := BC.Value.WellFormedRec.resLoan_iff.mp ho
+      exact .resLoanDeadRight rfl hd hpc (hpc.symm.trans hpf) hi
   | activatedResLoanSkip hv hi ih =>
       intro α β p c f v Γwf Α ad he hw
       subst hv
@@ -339,7 +339,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v'
       exact hshared
     case fnPtr =>
-      intro Α Λ v v' f αs τs τ_fn τ'_fn τs' τ' hv hv' hshape hsubFn fuel
+      intro Α Λ v v' f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hv hv' hshape hsubFn fuel
       have hsubWhole : Subtype D Δ Γ Α Λ v v' := .fnPtr hv hv' hshape hsubFn
       induction fuel
       case zero =>
@@ -350,10 +350,11 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v
       subst v'
       cases hshared with
-      | fnPtr hv hs =>
-          injection hv
-          subst_vars
-          exact .fnPtr rfl hs
+      | fnPtr hv hτ hs =>
+          /- The view is anchored on the pinned initial visible type, which
+             `Subtype-FnPtr` does not change. -/
+          cases hv
+          exact .fnPtr rfl hτ hs
       | symbolicElim hv _ _ => simp at hv
       | symbolicSubtype hv _ _ => simp at hv
       | ifThenElseTrue hv _ _ _ => simp at hv
@@ -1584,14 +1585,17 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       intro Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
       subst v
       subst v'
+      have hα' := hα
+      have hguard' := hguard
+      simp only [BC.LftVar.monadLift_eq_ofOpt] at hα' hguard'
       /- The payload's well-formedness index is the *source*'s
          (`if vis then insert α Α else Α`), while the sub-derivation runs at the
-         *target*'s (`if vis' then insert β Α else Α`). Moving between the two
-         is exactly what `Subtype-SharedLoan`'s side condition pays for: at
+         *target*'s (`if vis' then insert β Α else Α`). Moving between the
+         two is exactly what `Subtype-SharedLoan`'s side condition pays for: at
          `vis' = true` the target's `β` dominates `α` (`hα`), and at
          `vis' = false` `hguard` justifies dropping `α` outright. -/
       have hwfInner :
-          v_inner.WellFormed D Δ Γwf (if vis' = true then insert β Αw else Αw)
+          v_inner.WellFormed D Δ Γwf (if vis' = true then insert (BC.LftVar.ofOpt β) Αw else Αw)
             true := by
         obtain ⟨-, hwfSrc⟩ := hwf
         cases vis with
@@ -1600,30 +1604,30 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             | true =>
                 refine hwfSrc.relax_alpha (fun γ hγ => ?_)
                 rcases Finset.mem_insert.mp hγ with rfl | hγ
-                · exact ⟨β, Finset.mem_insert_self _ _, hΓwf.lftLe hα⟩
+                · exact ⟨BC.LftVar.ofOpt β, Finset.mem_insert_self _ _, hΓwf.lftLe hα'⟩
                 · exact ⟨γ, Finset.mem_insert_of_mem hγ, BC.LftLe.refl rfl⟩
             | false =>
                 refine hwfSrc.change_alpha (fun γ hγ => ?_)
                 rcases Finset.mem_insert.mp hγ with rfl | hγ
-                · rcases hguard rfl with hdead | ⟨γ₀, hγ₀, hle₀⟩
-                  · exact Or.inl (hΓwf.lftDead (hdead.leDead hα))
+                · rcases hguard' rfl with hdead | ⟨γ₀, hγ₀, hle₀⟩
+                  · exact Or.inl (hΓwf.lftDead (hdead.leDead hα'))
                   · rcases hret γ₀ hγ₀ with hd₀ | ⟨δ, hδ, hle₁⟩
-                    · exact Or.inl (hd₀.leDead (hΓwf.lftLe (BC.LftLe.trans hα hle₀)))
+                    · exact Or.inl (hd₀.leDead (hΓwf.lftLe (BC.LftLe.trans hα' hle₀)))
                     · exact Or.inr ⟨δ, hδ,
-                        BC.LftLe.trans (hΓwf.lftLe (BC.LftLe.trans hα hle₀)) hle₁⟩
+                        BC.LftLe.trans (hΓwf.lftLe (BC.LftLe.trans hα' hle₀)) hle₁⟩
                 · exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
         | false =>
             cases vis' with
             | true => exact hwfSrc.mono_alpha (Finset.subset_insert _ _)
             | false => exact hwfSrc
-      have hretInner : ∀ γ ∈ (if vis' = true then insert β Α else Α),
+      have hretInner : ∀ γ ∈ (if vis' = true then insert (BC.LftVar.ofOpt β) Α else Α),
           BC.LftDead Γwf γ ∨
-            ∃ δ ∈ (if vis' = true then insert β Αw else Αw), BC.LftLe Γwf γ δ := by
+            ∃ δ ∈ (if vis' = true then insert (BC.LftVar.ofOpt β) Αw else Αw), BC.LftLe Γwf γ δ := by
         intro γ hγ
         cases vis' with
         | true =>
             rcases Finset.mem_insert.mp hγ with rfl | hγ
-            · exact Or.inr ⟨γ, Finset.mem_insert_self _ _, BC.LftLe.refl rfl⟩
+            · exact Or.inr ⟨_, Finset.mem_insert_self _ _, BC.LftLe.refl rfl⟩
             · rcases hret γ hγ with hd | ⟨δ, hδ, hle⟩
               · exact Or.inl hd
               · exact Or.inr ⟨δ, Finset.mem_insert_of_mem hδ, hle⟩
@@ -1713,7 +1717,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         | true =>
             refine hwfSrc.change_alpha (fun γ hγ => ?_)
             rcases Finset.mem_insert.mp hγ with rfl | hγ
-            · exact Or.inl (hΓwf.lftDead hdead)
+            · exact Or.inl (hΓwf.lftDead
+                (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead))
             · exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
@@ -2106,19 +2111,19 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v
       subst v'
       have hwfInner :
-          v_inner.WellFormed D Δ Γwf (if vis = true then insert α Αw else Αw)
+          v_inner.WellFormed D Δ Γwf (if vis = true then insert (BC.LftVar.ofOpt α) Αw else Αw)
             true := by
         cases vis with
         | true => exact hwf.mono_alpha (Finset.subset_insert _ _)
         | false => exact hwf
-      have hretInner : ∀ γ ∈ (if vis = true then insert α Α else Α),
+      have hretInner : ∀ γ ∈ (if vis = true then insert (BC.LftVar.ofOpt α) Α else Α),
           BC.LftDead Γwf γ ∨
-            ∃ δ ∈ (if vis = true then insert α Αw else Αw), BC.LftLe Γwf γ δ := by
+            ∃ δ ∈ (if vis = true then insert (BC.LftVar.ofOpt α) Αw else Αw), BC.LftLe Γwf γ δ := by
         intro γ hγ
         cases vis with
         | true =>
             rcases Finset.mem_insert.mp hγ with rfl | hγ
-            · exact Or.inr ⟨γ, Finset.mem_insert_self _ _, BC.LftLe.refl rfl⟩
+            · exact Or.inr ⟨_, Finset.mem_insert_self _ _, BC.LftLe.refl rfl⟩
             · rcases hret γ hγ with hd | ⟨δ, hδ, hle⟩
               · exact Or.inl hd
               · exact Or.inr ⟨δ, Finset.mem_insert_of_mem hδ, hle⟩
@@ -2253,10 +2258,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
           | resLoan hv ha₀ hb₀ hp₀ hcurrent hmem hview =>
               cases hv
-              have hpwf := (hp.wellFormed_iff hD).mpr hwf.2.2.2.2.2.2.2.2.2.1
+              have hpwf := (hp.wellFormedRec_iff hD).mpr hwf.2.2.2.2.2.2.2.2.2.1
               have hmem' := List.mem_cons.mpr (show _ = f ∨ _ ∈ ts' from
                 (List.mem_cons.mp hmem).imp_right (fun hm => hpre.sublist.subset hm))
-              exact .resLoan rfl ha₀ hb₀ ((hp.toCompat hD hpwf).trans hp₀)
+              exact .resLoan rfl ha₀ hb₀ ((hp.toCompatRec hD hpwf).trans hp₀)
                 (ih (sizeOf _ + 1) Γ' _ (Nat.lt_succ_self _) hΓΓ' hWfΓ'
                   _ (BC.LftSet.filterLe_ctxLe_retarget_to hΓwf hret) hwf.2.2.2.1 hcurrent)
                 hmem' hview

@@ -360,17 +360,22 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-CallPtr-OutOfFuel -/
   | callPtrOutOfFuel : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand},
-      s = .callPtr p op ops →
+      {o : Outcome} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand} {αs : List (Option Lifetime)},
+      s = .callPtr p op αs ops →
       n = 0 →
       o = .outOfFuel →
       EvalStmt D Δ Γ Ω n s o
-  /-- Eval-CallPtr-Body-Return: like `Eval-Call-Body-Return`, but some lifetimes
-      of the instantiation of the function pointer may have ended (they are
-      `∅`). A reorganization before the call introduces the lifetimes and
-      constraints needed (in practice: a fresh lifetime `γ`), the `∅` lifetimes
-      of the instantiation are replaced by `γ`, and a reorganization after the
-      call goes back to the original lifetime context `Γ`.
+  /-- Eval-CallPtr-Body-Return: like `Eval-Call-Body-Return`, but the lifetime
+      parameters of `f` are instantiated at call time (the value does not store
+      them) with any live lifetimes satisfying the constraints of `f`; the
+      lifetime arguments `αs` of the statement are only used by BC. Moreover,
+      some lifetimes of the type arguments may have ended (they are `∅`). A
+      reorganization before the call introduces the lifetimes and constraints
+      needed (in practice: a fresh lifetime `γ`), the type arguments are
+      instantiated with `γ`-instances (`EmptyInst`: the `∅` lifetimes are
+      replaced by `γ`, except possibly in function-pointer constraints), and a
+      reorganization after the call goes back to the original lifetime context
+      `Γ`.
 
       Environments follow the reference: `Ω` is the initial environment, `Ω_r`
       the result of the reorganization, `Ω_0` the environment after evaluating
@@ -382,22 +387,20 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       {o : Outcome}
       {p op f f_d n' σ Γ₀ Ω_r Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
        v_dest π_dest Ω'₅ Ω'₆ Ω''} {γ : Lifetime} {m : Nat} {Ω_c Ω_e : Env}
-      {αs : List (Option Lifetime)} {τs : List BC.Value} {τ_fn : BC.Value}
-      {ops : List BC.Operand} {Ωs : Nat → Env} {υs : Nat → Value},
-      s = .callPtr p op ops →
+      {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+      {ops : List BC.Operand} {αs : List (Option Lifetime)} {Ωs : Nat → Env} {υs : Nat → Value},
+      s = .callPtr p op αs ops →
       n = n' + 1 →
       Reorg D Δ Γ Ω Γ₀ Ω_r →
-      EvalOp D Δ Γ₀ Ω_r op (.fnPtr f αs τs τ_fn) (Ωs 1) →
+      EvalOp D Δ Γ₀ Ω_r op (.fnPtr f τs τ_fn τ_fn_0) (Ωs 1) →
       BC.LftLive Γ₀ γ →
       D.HasFunDecl f f_d →
       m = ops.length →
       m = f_d.inputs.length →
-      αs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
-      (∀ (i : Nat) α α?, f_d.lifetimes[i]? = some α → αs[i]? = some α? →
-        σ.applyLft α = BC.Lifetime.substEmpty γ α?) →
+      (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α)) →
       (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-        σ.applyTy a = BC.Value.substEmpty γ τ) →
+        EmptyInst γ τ (σ.applyTy a)) →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ₀
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))
@@ -441,22 +444,21 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       after evaluating `op_f`; `Ωs 0` is unconstrained). -/
   | callPtrBodyStop : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome} {p op f f_d n' σ Γ₀ Ω_r Γ₁} {γ : Lifetime} {m : Nat}
-      {Ω_c Ω_e : Env} {αs : List (Option Lifetime)} {τs : List BC.Value}
-      {τ_fn : BC.Value} {ops : List BC.Operand} {Ωs : Nat → Env} {υs : Nat → Value},
-      s = .callPtr p op ops →
+      {Ω_c Ω_e : Env} {τs : List BC.Value}
+      {τ_fn τ_fn_0 : BC.Value} {ops : List BC.Operand} {αs : List (Option Lifetime)}
+      {Ωs : Nat → Env} {υs : Nat → Value},
+      s = .callPtr p op αs ops →
       n = n' + 1 →
       Reorg D Δ Γ Ω Γ₀ Ω_r →
-      EvalOp D Δ Γ₀ Ω_r op (.fnPtr f αs τs τ_fn) (Ωs 1) →
+      EvalOp D Δ Γ₀ Ω_r op (.fnPtr f τs τ_fn τ_fn_0) (Ωs 1) →
       BC.LftLive Γ₀ γ →
       D.HasFunDecl f f_d →
       m = ops.length →
       m = f_d.inputs.length →
-      αs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
-      (∀ (i : Nat) α α?, f_d.lifetimes[i]? = some α → αs[i]? = some α? →
-        σ.applyLft α = BC.Lifetime.substEmpty γ α?) →
+      (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α)) →
       (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-        σ.applyTy a = BC.Value.substEmpty γ τ) →
+        EmptyInst γ τ (σ.applyTy a)) →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ₀
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))

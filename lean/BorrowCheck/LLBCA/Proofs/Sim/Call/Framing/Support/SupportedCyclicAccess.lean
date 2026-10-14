@@ -12,7 +12,7 @@ theorem prepare_shared_constructor_supported
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
+    {αs : Option (List (Option Lifetime))} {αs' : List (Option BC.LftVar)}
     {τs τs' : List BC.Value} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
@@ -33,7 +33,7 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child))
     (himage : BC.SharedSubtype D Δ.toBC Γ child.toBC τ₀)
-    (hl : τ₀.AllValidLifetimes Γ)
+    (hl : τ₀.AllValidLifetimes Γ) (hlc : τ₀.LCv [])
     (hprep : SupportedMatchPreparation D Δ Γ Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_b ++ [PathElem.cycle]) w)
     (hs : SharedSubtypeVT D Δ Γ w η) (hcf : BC.SourceConstructorRefines D Γ τ₀ η) :
@@ -50,7 +50,7 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
   cases (hborrow₁.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))).det hwread
   obtain ⟨bases₁, hsnap₁, htable₁, hi₂⟩ := SupportedMatchPreparation.snapshot_all hi₁
   have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
-    hwread hl htable₁ himage' hs hcf
+    hwread hl hlc htable₁ himage' hs hcf
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
       (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current (w.cyclicSnapshot bases₁ true Α_c)) :=
     hborrow₁.cyclicSnapshot_cmb bases₁

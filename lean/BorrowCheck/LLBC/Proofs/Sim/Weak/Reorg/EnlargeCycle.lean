@@ -228,7 +228,7 @@ theorem Env.WeakWellFormed.heads_transport_setAt
     obtain ⟨δ₀, δ, tp₀', tp', vc', rfl, hp⟩ :=
       WeakHeads.mutBorrow (hb'.trans (WeakHeads.setAt_some _ _ _ _ _ _ _))
     exact ⟨π_b, δ₀, δ, tp₀', tp', vc', hbr',
-      BC.Compat.ofShape (hr.weak_value hb).1 (hbr'.weak_value hb).2.2.1
+      BC.Compat.ofShapeRec (hr.weak_value hb).1 (hbr'.weak_value hb).2.2.1
         (hf.symm.trans (hc.toShape.trans hp.symm))⟩
   · intro π ℓ' β₀ β pin tp vc hr
     obtain ⟨v₀, h₀, -, hb₀⟩ := hback hr
@@ -239,7 +239,7 @@ theorem Env.WeakWellFormed.heads_transport_setAt
     obtain ⟨vis', δ₀, δ, tf', ts', rfl, hf⟩ :=
       WeakHeads.mutLoan (hloan.trans (WeakHeads.setAt_some _ _ _ _ _ _ _))
     exact ⟨π_l, vis', δ₀, δ, tf', ts', hl',
-      BC.Compat.ofShape (hl'.weak_value hb).1 (hr.weak_value hb).2.2.1
+      BC.Compat.ofShapeRec (hl'.weak_value hb).1 (hr.weak_value hb).2.2.1
         (hf.trans (hc.toShape.trans hp))⟩
   · intro π vis ℓ' A α tf ts hr
     obtain ⟨v₀, h₀, he₀, -⟩ := hback hr
@@ -251,7 +251,7 @@ theorem Env.WeakWellFormed.heads_transport_setAt
     rw [← if_congr (hc₁ ℓ') rfl rfl] at hb''
     obtain ⟨δ, tp'₀, tp', tc'₀, tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb''
     exact ⟨π_b, δ, tp'₀, tp', tc'₀, tc', vc', hbr',
-      BC.Compat.ofShape (hbr'.weak_value hb).2.2.1.toBC (hr.weak_value hb).1
+      BC.Compat.ofShapeRec (hbr'.weak_value hb).2.2.1.toBC (hr.weak_value hb).1
         (hp.trans (hc.toShape.trans hf))⟩
   · intro π ℓ' A β tp₀ tp tc₀ tc vc hr
     obtain ⟨v₀, h₀, -, hb₀⟩ := hback hr
@@ -263,7 +263,7 @@ theorem Env.WeakWellFormed.heads_transport_setAt
     rw [if_congr (hc₁ ℓ') rfl rfl] at hl''
     obtain ⟨vis', δ, tf', ts', rfl, hf⟩ := WeakHeads.cyclicLoan hl''
     exact ⟨π_l, vis', δ, tf', ts', hl',
-      BC.Compat.ofShape (hr.weak_value hb).2.2.1.toBC (hl'.weak_value hb).1
+      BC.Compat.ofShapeRec (hr.weak_value hb).2.2.1.toBC (hl'.weak_value hb).1
         (hp.symm.trans (hc.toShape.trans hf.symm))⟩
   · intros; rename_i hl hr
     obtain ⟨vl, hl₀, he_l, -⟩ := hback hl

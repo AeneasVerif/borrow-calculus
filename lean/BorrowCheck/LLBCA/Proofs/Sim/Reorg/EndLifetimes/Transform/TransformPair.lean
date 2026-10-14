@@ -61,7 +61,7 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
         · exact .refl (by
             simp [List.getElem_map,
               List.getElem_set_ne (fun heq => hji heq.symm)]))
-    exact BC.Compat.trans (hback.toCompat hD htargetWf.toBC) hcompat
+    exact BC.Compat.trans (hback.toCompatRec hD htargetWf.toBC) hcompat
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht
@@ -633,7 +633,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
           (Value.adt T n? cons αs τs (vs.set i target)).toBC
           (Value.adt T n? cons αs τs vs).toBC :=
       Value.EndTransform.adt_subtypeBack h hlookup hΓΓ'
-    exact BC.Compat.trans (hback.toCompat hD htargetWf.toBC) hcompat
+    exact BC.Compat.trans (hback.toCompatRec hD htargetWf.toBC) hcompat
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank ht

@@ -34,13 +34,15 @@ structure Env.SnapshotTable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
       BC.Subtype D Δ.toBC Γ ∅ (bases.bview ℓ) (latestFuture p ts)
   ctx : bases.ctx = Γ
   erase : ∀ F x y, BC.SnapErasure D Γ F x (bases.erase F x y)
-  eraseLe : ∀ F x y, BC.Subtype D Δ.toBC Γ F x y → x.WellFormed D Δ.toBC →
+  eraseLe : ∀ F x y, BC.Subtype D Δ.toBC Γ F x y → x.WellFormedRec D Δ.toBC →
+    x.LCv [] → y.LCv [] →
     BC.Subtype D Δ.toBC Γ ∅ (bases.erase F x y) y
   decls : bases.decls = D
   realizeLe : ∀ {A : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {n : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {k : Nat} {s : Value}
     {φ : BC.Value}, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
     s.WellFormed D Δ Γ A true → s.Exposed → BC.Subtype D Δ.toBC Γ A s.toBC φ →
+    s.toBC.LCv [] → φ.LCv [] →
     BC.Subtype D Δ.toBC Γ ∅ (bases.realize A T n αs τs k s).toBC φ ∧
       (bases.realize A T n αs τs k s).WellFormed D Δ Γ A true
 
@@ -60,7 +62,7 @@ theorem Env.alphaAt_root {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {v : Value}
     snapshot. Its entries at unused identifiers are immaterial. -/
 theorem Env.WellFormed.snapshot_table
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
-    (hΩ : Env.WellFormed D Δ Γ Ω allow) :
+    (hΩ : Env.WellFormed D Δ Γ Ω allow) (hΩv : Env.AllValidLifetimes Γ Ω) :
     ∃ bases : SnapTable, Ω.SnapshotTable D Δ Γ bases := by
   classical
   have hD := hΩ.declsWf
@@ -94,13 +96,16 @@ theorem Env.WellFormed.snapshot_table
       obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hc, ht⟩ := hΩ.cmlToCmb hr
       have hv := Env.wellFormed_read_at hwf hr
       have hcw := (Env.wellFormed_read_at hwf hc).2.2.2.1
-      have hbw : (base ℓ).WellFormed D Δ.toBC := by
+      have hbw : (base ℓ).WellFormedRec D Δ.toBC := by
         rw [hbase _ hc]
         exact hcw.toBC
       have hle : BC.Subtype D Δ.toBC Γ (Ω.alphaAt Γ π) (base ℓ) (latestFuture τ_f τs) := by
         rw [hbase _ hc]
         exact BC.Subtype.trans ht.of_empty_alpha (hv.2.2.1.mem_subtype (latestFuture_mem τ_f τs))
-      obtain ⟨e, he, hs⟩ := hle.guidedErasure_self hD hbw
+      have hcv := (hΩv.read hc).2.2.2.2.2.2
+      have hlv := hΩv.read hr
+      obtain ⟨e, he, hs⟩ := hle.guidedErasure_selfRec hD hbw
+        (by rw [hbase _ hc]; exact Value.toBC_LCv hD hcw hcv) (by lcv_close)
       refine ⟨e, ?_⟩
       intro π' vis' Α_c' α' τ_f' τs' hr'
       have hπ := hΩ.cmlUnique hr hr'
@@ -128,8 +133,9 @@ theorem Env.WellFormed.snapshot_table
         EnvRead Ω π (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f)
     · obtain ⟨π, res, α₀, α, p, ts, β₀, β, f₀, f, hr⟩ := hex
       have hv := Env.wellFormed_read_at hwf hr
-      obtain ⟨e, he, hs⟩ := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_self
-        hD hv.2.2.2.2.2.2.2.1
+      have hlv := hΩv.read hr
+      obtain ⟨e, he, hs⟩ := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_selfRec
+        hD hv.2.2.2.2.2.2.2.1 (by lcv_close) (by lcv_close)
       refine ⟨e, ?_, ?_⟩
       · intro π' res' α₀' α' p' ts' β₀' β' f₀' f' hr'
         have hπ : π' = π := hΩ.borrowUnique hr hr' rfl rfl
@@ -146,8 +152,9 @@ theorem Env.WellFormed.snapshot_table
         EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
       · obtain ⟨π, Α_c, β₀, β, f₀, f, p, ts, hr⟩ := hex'
         have hv := Env.wellFormed_read_at hwf hr
-        obtain ⟨e, he, hs⟩ := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_self
-          hD hv.2.2.2.2.2.2.1
+        have hlv := hΩv.read hr
+        obtain ⟨e, he, hs⟩ := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_selfRec
+          hD hv.2.2.2.2.2.2.1 (by lcv_close) (by lcv_close)
         refine ⟨e, ?_, ?_⟩
         · intro π' res' α₀' α' p' ts' β₀' β' f₀' f' hr'
           exact (hex ⟨π', res', α₀', α', p', ts', β₀', β', f₀', f', hr'⟩).elim
@@ -165,17 +172,19 @@ theorem Env.WellFormed.snapshot_table
   choose bview hbview using chooseB
   obtain ⟨erase, herase, heraseLe⟩ := BC.SnapErasure.exists_oracle hD Δ.toBC Γ
   obtain ⟨realize, hrealize, hrealizeLe⟩ := Value.exists_realize_oracle hD Δ Γ
-  exact ⟨⟨base, bview, lview, Γ, erase, D, realize, hrealize⟩,
+  exact ⟨⟨base, bview, lview, Γ, erase, D,
+      fun A T n αs τs k s => realize A T n αs τs k s,
+      fun A T n αs τs k s => hrealize A T n αs τs k s⟩,
     ⟨fun hr => hbase _ hr, fun hr => hlview _ hr,
     fun hr => (hbview _).1 hr, fun hr => (hbview _).2 hr, rfl, herase, heraseLe, rfl,
-    fun hT hφ hs hx hle => hrealizeLe _ _ _ _ _ _ _ _ _ hT hφ hs hx hle⟩⟩
+    fun hT hφ hs hx hle hl₀ hl₁ => hrealizeLe _ _ _ _ _ _ _ _ _ hT hφ hs hx hle hl₀ hl₁⟩⟩
 
 /-- The bounds of any source read, at its environment index. -/
 theorem Env.WellFormed.snapshot_bounds_read
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
     {bases : SnapTable} {π : Path} {c : Value}
     (hΩ : Env.WellFormed D Δ Γ Ω allow) (htable : Ω.SnapshotTable D Δ Γ bases)
-    (hr : EnvRead Ω π c) (hlive : c.AllValidLifetimes Γ) :
+    (hr : EnvRead Ω π c) (hlive : c.AllValidLifetimes Γ) (hΩv : Env.AllValidLifetimes Γ Ω) :
     c.SnapshotBounds D Δ Γ (Ω.alphaAt Γ π) bases := by
   obtain ⟨pos, P⟩ := π
   have ha : ∀ Q, Ω.alphaAt Γ ⟨pos, P ++ Q⟩ = Value.alphaAt Γ (Ω.alphaAt Γ ⟨pos, P⟩) c Q :=
@@ -186,6 +195,12 @@ theorem Env.WellFormed.snapshot_bounds_read
         rw [htable.cmb hc]
         obtain ⟨Α, hcw⟩ := hΩ.wellFormed_read hc
         exact ⟨hcw.2.2.2.1.toBC, ht⟩
+      live := hlive
+      cmlLive := fun Q vis ℓ A α τ_f τs hq => by
+        obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hc, -⟩ := hΩ.cmlToCmb (hr.append hq)
+        rw [htable.cmb hc]
+        obtain ⟨Α, hcw⟩ := hΩ.wellFormed_read hc
+        exact toBC_allLive (hcw.2.2.2.1.weak hΩ.declsWf) (hΩv.read hc).2.2.2.2.2.2 rfl
       cmlView := fun hq => by
         have h := htable.cml (hr.append hq)
         rwa [ha] at h
@@ -207,10 +222,11 @@ theorem Env.WellFormed.snapshot_bounds
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
     {bases : SnapTable} {i : Nat} {v : Value}
     (hΩ : Env.WellFormed D Δ Γ Ω allow) (htable : Ω.SnapshotTable D Δ Γ bases)
-    (hlook : Ω.lookup i = some v) (hlive : v.AllValidLifetimes Γ) :
+    (hlook : Ω.lookup i = some v) (hlive : v.AllValidLifetimes Γ)
+    (hΩv : Env.AllValidLifetimes Γ Ω) :
     v.SnapshotBounds D Δ Γ ∅ bases := by
   have h := hΩ.snapshot_bounds_read htable (EnvRead.base (π := ⟨i, []⟩) hlook (.base rfl rfl))
-    hlive
+    hlive hΩv
   rwa [Env.alphaAt_root hlook] at h
 
 theorem Env.WellFormedAndLive.snapshot_bounds
@@ -220,7 +236,7 @@ theorem Env.WellFormedAndLive.snapshot_bounds
     (hlook : Ω.lookup i = some v) :
     v.SnapshotBounds D Δ Γ ∅ bases :=
   hΩ.toWellFormed.snapshot_bounds htable hlook
-    (hΩ.allLive_of_envRead (.base (π := ⟨i, []⟩) hlook (.base rfl rfl)))
+    (hΩ.allLive_of_envRead (.base (π := ⟨i, []⟩) hlook (.base rfl rfl))) hΩ.allLive
 
 /-- Every source loan's selected payload lies in its own source binding.
     Containment comes from ClosedCycles, not a new guard on refinement. -/

@@ -141,8 +141,8 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       compatibility, as for ADTs), because they are substituted in the body of
       the function when calling it. -/
   | fnPtr : ∀ {v : Value} {w : LLBC.Value} {f : String}
-      {αs : List (Option Lifetime)} {τs τs' : List BC.Value} {τ_fn : BC.Value},
-      v = .fnPtr f αs τs τ_fn →
+      {τs τs' : List BC.Value} {τ_fn τ_fn_0 : BC.Value},
+      v = .fnPtr f τs τ_fn τ_fn_0 →
       τs'.map BC.Value.eraseLifetimes =
         τs.map (fun τ => (τ.subst Δ.layoutSubst).eraseLifetimes) →
       w = .fnPtr f τs' →

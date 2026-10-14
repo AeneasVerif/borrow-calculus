@@ -20,7 +20,7 @@ theorem CurrentConstructorStep.sharedSubtype
     (hw : source.WellFormed D Δ) (hl : source.AllValidLifetimes Γ) :
     SharedSubtype D Δ Γ target source := by
   obtain ⟨T, T_d, c, αs, τs, Q, Pi, hT, hc, ha, hwrite⟩ := h
-  have hleaf := ha.wellFormed hw
+  have hleaf := ha.wellFormed hw.toRec
   obtain ⟨hb, ht, hvalid⟩ :=
     (SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
       (Γ := Γ) hD hT hc hleaf
@@ -33,7 +33,7 @@ theorem CurrentConstructorStep.initial_support
     (∀ Ξ, source.AllValidLifetimes Ξ → target.AllValidLifetimes Ξ) ∧
     (∀ Ξ, LLBCA.BCValueAllFrozenDeep Ξ source → LLBCA.BCValueAllFrozenDeep Ξ target) := by
   obtain ⟨T, T_d, c, αs, τs, Q, Pi, hT, hc, ha, hwrite⟩ := h
-  have hleaf := ha.wellFormed hw
+  have hleaf := ha.wellFormed hw.toRec
   obtain ⟨hb, ht, hvalid⟩ :=
     (SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
       (Γ := Γ) hD hT hc hleaf

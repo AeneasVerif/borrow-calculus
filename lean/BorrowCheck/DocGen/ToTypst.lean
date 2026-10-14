@@ -40,7 +40,7 @@ def greekName? (c : Char) : Option String :=
   | 'τ' => some "tau"   | 'σ' => some "sigma" | 'ρ' => some "rho"
   | 'λ' => some "lambda"| 'μ' => some "mu"    | 'ν' => some "nu"
   | 'ω' => some "omega" | 'ℓ' => some "ell"   | 'ε' => some "epsilon"
-  | 'υ' => some "upsilon"
+  | 'υ' => some "upsilon" | 'κ' => some "kappa"
   | _   => none
 
 /-- Convert a unicode subscript digit to the corresponding ascii digit. -/
@@ -52,7 +52,7 @@ def subDigit? (c : Char) : Option Char :=
 def typstSymbolNames : List String :=
   ["Alpha", "Beta", "Pi", "Gamma", "Omega", "Delta", "Sigma", "Lambda", "Phi", "Psi", "Theta",
    "alpha", "beta", "gamma", "delta", "tau", "sigma", "rho", "lambda", "mu", "nu",
-   "omega", "pi", "phi", "psi", "theta", "epsilon", "upsilon"]
+   "omega", "pi", "phi", "psi", "theta", "epsilon", "upsilon", "kappa"]
 
 /-- Render a run of characters to typst math: Greek letters become their symbol names,
     ascii-letter runs of length ≥ 2 are quoted (typst errors on bare multi-letter idents)
@@ -128,6 +128,27 @@ def explicitArgs (fn : Name) (args : Array Expr) : MetaM (Array Expr) := do
         out := out.push args[i]!
     return out
 
+/-- For each explicit argument of `fn`, whether it is an optional parameter
+    (`(x : T := d)`) instantiated with its closed default `d`. The reference
+    leaves such arguments implicit (e.g. the binder-arity list `A := []` of
+    `AllValidLifetimes`), so they are not rendered. -/
+def defaultedExplicitArgs (fn : Name) (args : Array Expr) : MetaM (Array Bool) := do
+  let info ← getConstInfo fn
+  forallTelescopeReducing info.type fun params _ => do
+    let mut out := #[]
+    for i in [0:args.size] do
+      if i < params.size then
+        let decl ← params[i]!.fvarId!.getDecl
+        if decl.binderInfo.isExplicit then
+          let arg := (← instantiateMVars args[i]!).cleanupAnnotations
+          let isDefault := match decl.type.getOptParamDefault? with
+            | some d => !d.hasFVar && !d.hasMVar && arg == d
+            | none => false
+          out := out.push isDefault
+      else
+        out := out.push false
+    return out
+
 def explicitBinderNames (decl : Name) : MetaM (Array Name) := do
   let info ← getConstInfo decl
   forallTelescopeReducing info.type fun params _ => do
@@ -182,10 +203,11 @@ partial def mappedArgs
     (entry : TypstEntry) (fn : Name) (args : Array Expr) :
     TypstM (Array String) := do
   let expl ← explicitArgs fn args
+  let defaulted ← defaultedExplicitArgs fn args
   let mut renderedArgs := #[]
   for i in [:expl.size] do
     let arg := expl[i]!
-    if ← isProof arg then
+    if (← isProof arg) || defaulted[i]?.getD false then
       continue
     let (argFn, argArgs) := arg.getAppFnArgs
     let optionalAdtLifetimes := entry.name == "avadt" && i == 3
@@ -355,6 +377,20 @@ partial def ppTypst (e : Expr) : TypstM String := do
     -- handled by `mappedArgs`.
     if fn == ``Option.some then
       return (← ppTypst args[1]!)
+    -- Free lifetimes are injected into lifetime variables (free or bound) by
+    -- coercions that the reference leaves implicit.
+    if fn == `BorrowCheck.BC.LftVar.free || fn == `BorrowCheck.BC.LftVar.ofOpt ||
+        fn == `BorrowCheck.BC.LftVar.bound then
+      return (← ppTypst args[args.size - 1]!)
+    -- The coercion of an optional free lifetime (or of a list of them) into the
+    -- lifetimes of a type is elaborated as a monadic lift
+    -- `do let a ← x; pure (LftVar.free a)`, which is equally implicit.
+    if fn == ``Bind.bind && args.size == 6 then
+      if let .lam _ _ body _ := args[5]! then
+        if body.getAppFn.isConstOf ``Pure.pure &&
+            (body.find? (fun e => e.isConstOf `BorrowCheck.BC.LftVar.free ||
+              e.isConstOf `BorrowCheck.BC.LftVar.ofOpt)).isSome then
+          return (← ppTypst args[4]!)
     if fn == ``Option.none then
       return "emptyset"
     -- The empty finite set: a typeclass projection with no operands, so it must
@@ -387,6 +423,8 @@ partial def ppTypst (e : Expr) : TypstM String := do
     if fn == ``List.drop then
       return s!"#kw(\"drop\")\\({← ppArg args[args.size - 1]!}, \
         {← ppArg args[args.size - 2]!}\\)"
+    if fn == ``List.Nodup then
+      return s!"#kw(\"nodup\")\\({← ppArg args[args.size - 1]!}\\)"
     if fn == ``List.reverse then
       return s!"#kw(\"reverse\")\\({← ppArg args[args.size - 1]!}\\)"
     if fn == ``List.zip then
@@ -398,7 +436,8 @@ partial def ppTypst (e : Expr) : TypstM String := do
       -- `map some ᾱ` injects concrete lifetimes into optional ones; as for
       -- `Option.some` above, that coercion is invisible in the judgements.
       let f := args[args.size - 2]!
-      if f.getAppFn.isConstOf ``Option.some then
+      if f.getAppFn.isConstOf ``Option.some || f.getAppFn.isConstOf `BorrowCheck.BC.LftVar.free ||
+          f.getAppFn.isConstOf `BorrowCheck.BC.LftVar.ofOpt then
         return ← ppArg args[args.size - 1]!
       return s!"#kw(\"map\")\\({← ppArg f}, {← ppArg args[args.size - 1]!}\\)"
     if fn == ``OfNat.ofNat then

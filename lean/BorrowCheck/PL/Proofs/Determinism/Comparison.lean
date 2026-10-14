@@ -495,7 +495,7 @@ theorem EvalRv.comparable {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue}
           rw [hrv] at hrv'; exact absurd hrv' (by simp)
       | fnPtr hrv' hdecl' hαs' hτs' hv' hS₁' =>
           rw [hrv] at hrv'
-          injection hrv' with hf _ hτ
+          injection hrv' with hf _ _ hτ
           subst hf
           subst hτ
           refine ⟨1, BlockRenaming.one_fixes _, ?_, ?_⟩

@@ -25,6 +25,7 @@ public import BorrowCheck.LLBCA.Proofs.Frozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
 public import BorrowCheck.LLBCA.Proofs.Tests.CyclicSnapshotRealize
+public import BorrowCheck.LLBCA.Proofs.Tests.RelatedRecFnPtr
 
 @[expose] public section
 

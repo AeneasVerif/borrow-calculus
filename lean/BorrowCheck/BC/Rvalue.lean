@@ -54,9 +54,11 @@ inductive Rvalue where
   | binOp : BinOp → Operand → Operand → Rvalue
   | unOp : UnOp → Operand → Rvalue
   | new : Operand → Rvalue
-  /-- `f⟨α⃗, τ⃗⟩`: create a pointer to the function `f`, instantiated with the
-      (concrete) lifetime arguments `α⃗` and the type arguments `τ⃗`. -/
-  | fnPtr : String → List Lifetime → List Value → Rvalue
+  /-- `f⟨for<n>; ℓ⃗; τ⃗⟩`: create a pointer to the function `f`, binding `n`
+      lifetimes, instantiated with the lifetime arguments `ℓ⃗` (free lifetimes,
+      or lifetimes `⟨0, m⟩` bound by the pointer type, with `m < n`) and the
+      type arguments `τ⃗`. -/
+  | fnPtr : String → Nat → List LftVar → List Value → Rvalue
   deriving Inhabited
 
 /-! ### DocGen annotations -/
@@ -74,7 +76,7 @@ attribute [typst "erbrw" [false] false] Rvalue.resBorrow
 attribute [typst "rbinop" [true, true, true] false] Rvalue.binOp
 attribute [typst "runop" [true, true] false] Rvalue.unOp
 attribute [typst "rnew" [true] false] Rvalue.new
-attribute [typst "efnptr" [true, true, true] false] Rvalue.fnPtr
+attribute [typst "efnptr" [true, true, true, true] false] Rvalue.fnPtr
 attribute [typst "badd"] BinOp.add
 attribute [typst "bsub"] BinOp.sub
 attribute [typst "uneg"] UnOp.neg

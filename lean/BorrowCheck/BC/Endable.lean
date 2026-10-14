@@ -23,10 +23,10 @@ namespace BorrowCheck.BC
     to `∅`, so an unbounded existential would be satisfied by every ADT. -/
 @[typst "padtlftpending" [true, true] false]
 def AdtLftPending (Γ : LftCtx)
-    (αs : List (Option Lifetime)) : Prop :=
+    (αs : List (Option LftVar)) : Prop :=
   ∃ i, ∃ _ : i < αs.length, LftDead Γ αs[i]
 
-noncomputable instance (Γ : LftCtx) (αs : List (Option Lifetime)) :
+noncomputable instance (Γ : LftCtx) (αs : List (Option LftVar)) :
     Decidable (AdtLftPending Γ αs) := Classical.propDecidable _
 
 mutual
@@ -69,7 +69,7 @@ def Value.Endable
           Values.EndableSel D Δ Γ τs T_d.forget
   | .cons _ _ _ υs => Values.EndableAll D Δ Γ υs
   | .bot _ => True
-  | .fnPtr _ _ => True
+  | .fnPtr _ _ _ _ => True
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => τ₀.Endable D Δ Γ ∧ τ₁.Endable D Δ Γ
 

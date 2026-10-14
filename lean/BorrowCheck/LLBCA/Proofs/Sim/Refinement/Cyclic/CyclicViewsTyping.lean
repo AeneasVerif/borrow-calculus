@@ -178,8 +178,8 @@ theorem CyclicRepr.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
     (hc : CompatType D v τ) : CompatType D w τ := by
   have hold : BC.Compat D v.toBC τ := hc
-  have hτ := (BC.Compat.wellFormed_iff hD hold).mp hv.toBC
-  exact BC.Compat.ofShape hw.toBC hτ (h.toBC_shape.trans hold.toShape)
+  have hτ := (BC.Compat.wellFormedRec_iff hD hold).mp hv.toBC
+  exact BC.Compat.ofShapeRec hw.toBC hτ (h.toBC_shape.trans hold.toShape)
 
 /-- Old shared observations survive structural cyclic changes. The base bound
     is transported explicitly to the typing context, including killed contexts.
@@ -220,7 +220,7 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cyclicResBorrow hv ht hb hm hf hc =>
       rw [hv] at hrel hsrc
       obtain ⟨p', ts', rfl, hbase, σs, hviews, hx⟩ := hrel.invert
-      have hp := (hbase.toShared hD hw.2.2.2.2.2.2.1).mono hΓ
+      have hp := (hbase.toSharedRec hD hw.2.2.2.2.2.2.1).mono hΓ
       rcases List.mem_cons.mp hm with he | hm
       · subst he
         exact .cyclicResBorrow rfl ht hb List.mem_cons_self hf (.transRule hp hc)
@@ -249,10 +249,10 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .lit rfl hσ hs
-  | fnPtr hv hs =>
+  | fnPtr hv hτ hs =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .fnPtr rfl hs
+      exact .fnPtr rfl hτ hs
   | var hv hσ hx =>
       rw [hv] at hrel
       obtain ⟨c, rfl, hc⟩ := hrel.invert
@@ -297,14 +297,9 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
   | @cyclicMutLoan Γ v τ vis ℓ Α_c α β τ_f τ_view τs hv hmem hs =>
       rw [hv] at hrel
       obtain ⟨σ_f, σs, rfl, hbase, σs₀, hseq, xs, rfl, -⟩ := hrel.invert
-      have hwMembers : ∀ σ ∈ σ_f :: (σs₀ ++ xs), σ.WellFormed D Δ.toBC := by
-        intro σ hm
-        rcases List.mem_cons.mp hm with rfl | hm
-        · exact hw.2.2.2.1
-        · exact hw.2.2.2.2 σ hm
       have hseq' : List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs₀ τs := by
         exact hseq.imp (fun _ _ h => BC.SharedSubtype.mono hΓ h)
-      exact cyclic_future_observation (τs' := σs₀) (xs := xs) hD hwMembers
+      exact cyclic_future_observation (τs' := σs₀) (xs := xs)
         (BC.SharedSubtype.mono hΓ hbase) hseq' hmem hs
   | fakeMutLoan hv hσ hle hs ih =>
       rw [hv] at hrel hsrc

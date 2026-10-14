@@ -10,7 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelectedCycles
 namespace BorrowCheck.LLBCA
 
 private theorem bc_forgettable_mutLoan_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {α : Option Lifetime} {τ : BC.Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {α : Option BC.LftVar} {τ : BC.Value}
     (h : BC.Forgettable D Δ Γ Α false (.mutLoan α τ)) : BC.LftDead Γ α := by
   cases h with
   | resLoan he | resBorrow he => cases he
@@ -159,7 +159,7 @@ theorem Forgettable.overwritable_of_wellFormed
               cases vis with
               | true =>
                   rcases Finset.mem_insert.mp hγ with rfl | hγ
-                  · exact hdead
+                  · simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead
                   · simp at hγ
               | false => simp at hγ
             have hread : Read (.shrLoan vis ℓ β v_inner) _ v_inner :=

@@ -52,7 +52,7 @@ theorem CurrentViews.refl {D : BC.DeclCtx} {Γ_s : BC.LftCtx} (v : Value) :
   | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs
   | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ Α_c α τ_f τs
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v | virtualMutLoan α₀ α v τ_f τs
-  | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr f αs τs τ_fn => rfl
+  | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr f τs τ_fn => rfl
 termination_by sizeOf v
 
 theorem CurrentViewsList.refl {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
@@ -331,7 +331,7 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
       | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs
       | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ Α_c α τ_f τs
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v | virtualMutLoan α₀ α v τ_f τs
-      | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr f αs τs τ_fn => rfl
+      | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr f τs τ_fn => rfl
 
 theorem CurrentViews.adt {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
     {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}

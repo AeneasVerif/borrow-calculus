@@ -55,7 +55,7 @@ inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → Path
       Access Γ v ps k τ' ps'
   /-- PlaceProj-Enter-MutableLoan: a dead mutable loan is transparent and
       records a loan path element. -/
-  | enterMutableLoan : ∀ {v τ' τ : Value} {α : Option Lifetime}
+  | enterMutableLoan : ∀ {v τ' τ : Value} {α : Option LftVar}
       {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
       v = .mutLoan α τ →
       LftDead Γ α →
@@ -65,7 +65,7 @@ inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → Path
       Access Γ v ps k τ' ps'
   /-- PlaceProj-Enter-SharedLoan (transparent for any non-mut capability). The reference writes
       the loan lifetime `ρ` (a don't-care here), unlike the shared-borrow rules which use `α`. -/
-  | enterSharedLoan : ∀ {v τ' τ : Value} {ρ : Option Lifetime}
+  | enterSharedLoan : ∀ {v τ' τ : Value} {ρ : Option LftVar}
       {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
       v = .shrLoan ρ τ →
       k ≠ .mut →
@@ -74,7 +74,7 @@ inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → Path
       Access Γ τ P k τ' Pi →
       Access Γ v ps k τ' ps'
   /-- PlaceProj-Enter-ReservedLoan -/
-  | enterReservedLoan : ∀ {v τ' τ_p τ_c τ_f : Value} {α β : Option Lifetime}
+  | enterReservedLoan : ∀ {v τ' τ_p τ_c τ_f : Value} {α β : Option LftVar}
       {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
       v = .resLoan α τ_p τ_c β τ_f →
       LftLiveNonempty Γ α →
@@ -150,7 +150,7 @@ inductive Copyable : TyVarCtx → Value → Prop where
       (∀ i (hi : i < τs.length), Copyable Δ τs[i]) →
       Copyable Δ v
   | shrLoan : ∀ {Δ : TyVarCtx} {v : Value}
-      {α : Option Lifetime} {τ : Value},
+      {α : Option LftVar} {τ : Value},
       v = .shrLoan α τ → Copyable Δ τ → Copyable Δ v
   | symbolic : ∀ {Δ : TyVarCtx} {v : Value} {s : SymbolId} {τ_lit : Literal.Ty},
       v = .symbolic s τ_lit →
@@ -160,8 +160,9 @@ inductive Copyable : TyVarCtx → Value → Prop where
       Copyable Δ τ₀ →
       Copyable Δ τ₁ →
       Copyable Δ v
-  | fnPtr : ∀ {Δ : TyVarCtx} {v : Value} {τs : List Value} {τ : Value},
-      v = .fnPtr τs τ →
+  | fnPtr : ∀ {Δ : TyVarCtx} {v : Value} {n : Nat} {C : List LftVarConstraint}
+      {τs : List Value} {τ : Value},
+      v = .fnPtr n C τs τ →
       Copyable Δ v
 
 @[rules "Copy rules", "Copy", typst "jcopy" [true, true, true]]
@@ -185,7 +186,7 @@ inductive Copy : TyVarCtx → Value → Value → Prop where
         Copy Δ τs[i] τs'[i]) →
       Copy Δ v v'
   | shrLoan : ∀ {Δ : TyVarCtx} {v v' : Value}
-      {α : Option Lifetime} {τ : Value},
+      {α : Option LftVar} {τ : Value},
       v = .shrLoan α τ → Copy Δ τ v' → Copy Δ v v'
   | symbolic : ∀ {Δ : TyVarCtx} {v v' : Value} {s : SymbolId} {τ_lit : Literal.Ty},
       v = .symbolic s τ_lit →
@@ -197,9 +198,10 @@ inductive Copy : TyVarCtx → Value → Value → Prop where
       Copy Δ τ₀ τ'₀ →
       Copy Δ τ₁ τ'₁ →
       Copy Δ v v'
-  | fnPtr : ∀ {Δ : TyVarCtx} {v v' : Value} {τs : List Value} {τ : Value},
-      v = .fnPtr τs τ →
-      v' = .fnPtr τs τ →
+  | fnPtr : ∀ {Δ : TyVarCtx} {v v' : Value} {n : Nat} {C : List LftVarConstraint}
+      {τs : List Value} {τ : Value},
+      v = .fnPtr n C τs τ →
+      v' = .fnPtr n C τs τ →
       Copy Δ v v'
 
 @[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true, true, true]]
@@ -383,16 +385,18 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       arguments; only the type arguments marked by the callable clause of `f`,
       plus the resulting function pointer type, must be callable. The
       reference names the resulting type `τ_fn`; it is bound here through the
-      result-type index `τ`. -/
+      result-type index `τ`. The reference writes the lifetime arguments `λ⃗`
+      (`ℓ` being reserved for loan identifiers in LLBC); `λ` is a Lean keyword, so
+      they are named `ℓs` here. -/
   | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω'} {f : String} {f_d : FunDecl}
-      {αs : List Lifetime} {τs : List Value} {s : FnSig} {τ_fn : Value},
-      rv = .fnPtr f αs τs →
+      {n : Nat} {ℓs : List LftVar} {τs : List Value} {s : FnSig} {τ_fn : Value},
+      rv = .fnPtr f n ℓs τs →
       D.HasFunDecl f f_d →
-      αs.length = f_d.lifetimes.length →
+      ℓs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
-      s = f_d.sig (αs.map some) τs →
+      s = D.fnSig f n (ℓs.map some) τs →
       τ_fn = s.type →
-      (∀ α ∈ αs, LftLive Γ α) →
+      (∀ ℓ ∈ ℓs, (∃ α, ℓ = .free α ∧ LftLive Γ α) ∨ (∃ m < n, ℓ = .bound ⟨0, m⟩)) →
       (∀ τ_j ∈ τs, Value.AllLiveLifetimes Γ τ_j) →
       (∀ τ_j ∈ τs, Value.WellFormed D Δ τ_j) →
       Γ.Satisfies s.constraints →

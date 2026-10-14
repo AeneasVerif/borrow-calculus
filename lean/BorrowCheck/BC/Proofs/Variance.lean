@@ -152,7 +152,7 @@ theorem Variance.compose_covariant (p : Variance) : p.compose .covariant = p := 
 
 /-- A comparison at a *stronger* variance entails the comparison at a weaker one:
     invariance gives both directions, so it entails everything. -/
-theorem LftComp.of_le {Γ : LftCtx} {p q : Variance} {α β : Option Lifetime}
+theorem LftComp.of_le {Γ : LftCtx} {p q : Variance} {α β : Option LftVar}
     (hpq : p ≤ q) (h : LftComp Γ q α β) : LftComp Γ p α β := by
   rcases Variance.le_elim hpq with rfl | rfl
   · cases p
@@ -162,7 +162,7 @@ theorem LftComp.of_le {Γ : LftCtx} {p q : Variance} {α β : Option Lifetime}
   · exact h
 
 /-- Reversing the variance swaps the two compared lifetimes. -/
-theorem LftComp.of_reverse {Γ : LftCtx} {p : Variance} {α β : Option Lifetime}
+theorem LftComp.of_reverse {Γ : LftCtx} {p : Variance} {α β : Option LftVar}
     (h : LftComp Γ p.reverse α β) : LftComp Γ p β α := by
   cases p
   · exact h
@@ -219,7 +219,7 @@ compared at `compose(p, declared variance)`. -/
 
 private theorem SubtypeV.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {U : String} {U_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (hd : D.HasTypeDecl U U_d)
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length),
@@ -248,7 +248,7 @@ private theorem SubtypeV.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Va
 
 private theorem SharedSubtypeV.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {U : String} {U_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (hd : D.HasTypeDecl U U_d)
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length),
@@ -346,32 +346,8 @@ private theorem SharedSubtypeV.boxV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
   · exact .contravariant (.box rfl rfl h.out_contra)
   · exact .invariant (.box rfl rfl h.out_inv.1) (.box rfl rfl h.out_inv.2)
 
-private theorem SubtypeV.fnPtrV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {τs τs' : List Value} {τ τ' : Value} (hlen : τs.length = τs'.length)
-    (hs : ∀ k (hk : k < τs.length), SubtypeV D Δ Γ p.reverse τs[k] τs'[k])
-    (h : SubtypeV D Δ Γ p τ τ') :
-    SubtypeV D Δ Γ p (.fnPtr τs τ) (.fnPtr τs' τ') := by
-  cases p
-  · exact .covariant (.fnPtr rfl rfl hlen (fun k hk => (hs k hk).out_contra) h.out_cov)
-  · exact .contravariant
-      (.fnPtr rfl rfl hlen.symm (fun k hk => (hs k (by omega)).out_cov) h.out_contra)
-  · exact .invariant (.fnPtr rfl rfl hlen (fun k hk => (hs k hk).out_inv.2) h.out_inv.1)
-      (.fnPtr rfl rfl hlen.symm (fun k hk => (hs k (by omega)).out_inv.1) h.out_inv.2)
-
-private theorem SharedSubtypeV.fnPtrV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {τs τs' : List Value} {τ τ' : Value} (hlen : τs.length = τs'.length)
-    (hs : ∀ k (hk : k < τs.length), SharedSubtypeV D Δ Γ p.reverse τs[k] τs'[k])
-    (h : SharedSubtypeV D Δ Γ p τ τ') :
-    SharedSubtypeV D Δ Γ p (.fnPtr τs τ) (.fnPtr τs' τ') := by
-  cases p
-  · exact .covariant (.fnPtr rfl rfl hlen (fun k hk => (hs k hk).out_contra) h.out_cov)
-  · exact .contravariant
-      (.fnPtr rfl rfl hlen.symm (fun k hk => (hs k (by omega)).out_cov) h.out_contra)
-  · exact .invariant (.fnPtr rfl rfl hlen (fun k hk => (hs k hk).out_inv.2) h.out_inv.1)
-      (.fnPtr rfl rfl hlen.symm (fun k hk => (hs k (by omega)).out_inv.1) h.out_inv.2)
-
 private theorem SubtypeV.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value}
+    {α β : Option LftVar} {τ_p τ'_p τ_c τ'_c : Value}
     (hlft : LftComp Γ p α β)
     (hp : SubtypeV D Δ Γ p.reverse τ_p τ'_p)
     (hc : SubtypeV D Δ Γ p τ_c τ'_c) :
@@ -384,7 +360,7 @@ private theorem SubtypeV.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
       (.mutBorrow rfl rfl hlft.1 hp.out_inv.1 hc.out_inv.2.of_empty_alpha)
 
 private theorem SharedSubtypeV.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value}
+    {p : Variance} {α β : Option LftVar} {τ_p τ'_p τ_c τ'_c : Value}
     (hlft : LftComp Γ p α β)
     (hp : SharedSubtypeV D Δ Γ p.reverse τ_p τ'_p)
     (hc : SharedSubtypeV D Δ Γ p τ_c τ'_c) :
@@ -397,7 +373,7 @@ private theorem SharedSubtypeV.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       (.mutBorrow rfl rfl hlft.1 hp.out_inv.1 hc.out_inv.2)
 
 private theorem SubtypeV.resLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value}
+    {p : Variance} {α α' β β' : Option LftVar} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value}
     (hα : LftComp Γ p α α') (hβ : LftComp Γ p.reverse β β')
     (hp : SubtypeV D Δ Γ p.reverse τ_p τ'_p)
     (hc : SubtypeV D Δ Γ p τ_c τ'_c) (hf : SubtypeV D Δ Γ p τ_f τ'_f) :
@@ -411,7 +387,7 @@ private theorem SubtypeV.resLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (.resLoan rfl rfl hα.1 hβ.2 hp.out_inv.1 hc.out_inv.2.of_empty_alpha hf.out_inv.2)
 
 private theorem SharedSubtypeV.resLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value}
+    {p : Variance} {α α' β β' : Option LftVar} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value}
     (hα : LftComp Γ p α α') (hβ : LftComp Γ p.reverse β β')
     (hp : Compat D τ_p τ'_p)
     (hc : SharedSubtypeV D Δ Γ p τ_c τ'_c) (hf : SharedSubtypeV D Δ Γ p τ_f τ'_f) :
@@ -425,7 +401,7 @@ private theorem SharedSubtypeV.resLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         (.resLoan rfl rfl hα.1 hβ.2 hp.symm hc.out_inv.2 hf.out_inv.2)
 
 private theorem SubtypeV.resBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value}
+    {p : Variance} {α α' β β' : Option LftVar} {τ_p τ'_p τ_f τ'_f : Value}
     (hα : LftComp Γ p.reverse α α') (hβ : LftComp Γ p β β')
     (hp : SubtypeV D Δ Γ p τ_p τ'_p) (hf : SubtypeV D Δ Γ p.reverse τ_f τ'_f) :
     SubtypeV D Δ Γ p (.resBorrow α τ_p β τ_f) (.resBorrow α' τ'_p β' τ'_f) := by
@@ -439,7 +415,7 @@ private theorem SubtypeV.resBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (.resBorrow rfl rfl hα.2 hβ.1 hp.out_inv.2.of_empty_alpha hf.out_inv.1)
 
 private theorem SharedSubtypeV.resBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value}
+    {p : Variance} {α α' β β' : Option LftVar} {τ_p τ'_p τ_f τ'_f : Value}
     (hα : LftComp Γ p.reverse α α') (hβ : LftComp Γ p β β')
     (hp : SharedSubtypeV D Δ Γ p τ_p τ'_p) (hf : SharedSubtypeV D Δ Γ p.reverse τ_f τ'_f) :
     SharedSubtypeV D Δ Γ p (.resBorrow α τ_p β τ_f) (.resBorrow α' τ'_p β' τ'_f) := by
@@ -451,7 +427,7 @@ private theorem SharedSubtypeV.resBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
         (.resBorrow rfl rfl hα.2 hβ.1 hp.out_inv.2 hf.out_inv.1)
 
 private theorem SubtypeV.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {α β : Option Lifetime} {τ τ' : Value}
+    {α β : Option LftVar} {τ τ' : Value}
     (hlft : LftComp Γ p α β) (h : SharedSubtypeV D Δ Γ p τ τ') :
     SubtypeV D Δ Γ p (.shrBorrow α τ) (.shrBorrow β τ') := by
   cases p
@@ -461,7 +437,7 @@ private theorem SubtypeV.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
       (.shrBorrow rfl rfl hlft.1 h.out_inv.2)
 
 private theorem SharedSubtypeV.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {α β : Option Lifetime} {τ τ' : Value}
+    {p : Variance} {α β : Option LftVar} {τ τ' : Value}
     (hlft : LftComp Γ p α β) (h : SharedSubtypeV D Δ Γ p τ τ') :
     SharedSubtypeV D Δ Γ p (.shrBorrow α τ) (.shrBorrow β τ') := by
   cases p
@@ -471,7 +447,7 @@ private theorem SharedSubtypeV.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       (.shrBorrow rfl rfl hlft.1 h.out_inv.2)
 
 private theorem SubtypeV.mutLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {α β : Option Lifetime} {τ τ' : Value}
+    {α β : Option LftVar} {τ τ' : Value}
     (hlft : LftComp Γ p.reverse α β) (h : SubtypeV D Δ Γ p τ τ') :
     SubtypeV D Δ Γ p (.mutLoan α τ) (.mutLoan β τ') := by
   cases p
@@ -481,7 +457,7 @@ private theorem SubtypeV.mutLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p
       (.mutLoan rfl rfl hlft.2 h.out_inv.2)
 
 private theorem SharedSubtypeV.mutLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {α β : Option Lifetime} {τ τ' : Value}
+    {p : Variance} {α β : Option LftVar} {τ τ' : Value}
     (hlft : LftComp Γ p.reverse α β) (h : SharedSubtypeV D Δ Γ p τ τ') :
     SharedSubtypeV D Δ Γ p (.mutLoan α τ) (.mutLoan β τ') := by
   cases p
@@ -491,7 +467,7 @@ private theorem SharedSubtypeV.mutLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       (.mutLoan rfl rfl hlft.2 h.out_inv.2)
 
 private theorem SubtypeV.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {α β : Option Lifetime} {τ τ' : Value}
+    {α β : Option LftVar} {τ τ' : Value}
     (hlft : LftComp Γ p.reverse α β) (h : SubtypeV D Δ Γ p τ τ') :
     SubtypeV D Δ Γ p (.shrLoan α τ) (.shrLoan β τ') := by
   /- `Subtype-SharedLoan` recurses under the *target*'s shared loan, so its
@@ -505,7 +481,7 @@ private theorem SubtypeV.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p
 /-- `SharedSubtype-SharedLoan` leaves the lifetimes of the two shared loans
     unconstrained, so no variance premise is needed. -/
 private theorem SharedSubtypeV.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {α β : Option Lifetime} {τ τ' : Value}
+    {p : Variance} {α β : Option LftVar} {τ τ' : Value}
     (h : SharedSubtypeV D Δ Γ p τ τ') :
     SharedSubtypeV D Δ Γ p (.shrLoan α τ) (.shrLoan β τ') := by
   cases p
@@ -615,7 +591,7 @@ theorem VarSubHyp.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDe
     arguments related by shared subtyping is monotone. -/
 def SubstDeclSharedStmt (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
     (p : Variance) (τ : Value) : Prop :=
-  ∀ {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+  ∀ {αs αs' : List (Option LftVar)} {τs τs' : List Value},
     τs.map Value.shape = τs'.map Value.shape →
     (∀ l (hl : l < T_d.lifetimes.length),
       LftComp Γ (T_d.lifetimes[l]).variance
@@ -631,7 +607,7 @@ def SubstDeclSharedStmt (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeD
     related by regular subtyping. -/
 def SubstDeclStmt (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
     (p : Variance) (τ : Value) : Prop :=
-  ∀ {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+  ∀ {αs αs' : List (Option LftVar)} {τs τs' : List Value},
     τs.map Value.shape = τs'.map Value.shape →
     (∀ l (hl : l < T_d.lifetimes.length),
       LftComp Γ (T_d.lifetimes[l]).variance
@@ -644,6 +620,22 @@ def SubstDeclStmt (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
     τ.ArityOk D →
     SubtypeV D Δ Γ p (τ.substDecl T_d αs τs) (τ.substDecl T_d αs' τs')
 
+/-- A lifetime used consistently with the declared variances, and locally
+    closed (so not bound by a function pointer), is compared at the polarity it
+    occupies once the binders of `T_d` are instantiated. -/
+theorem WfVarLft.lftComp {Γ : LftCtx} {T_d : TypeDecl} {ℓ : LftVar}
+    {q : Variance} {αs αs' : List (Option LftVar)} (h : WfVarLft T_d ℓ q)
+    (hlc : LftVar.LC [] (some ℓ))
+    (hα : ∀ l (hl : l < T_d.lifetimes.length),
+      LftComp Γ (T_d.lifetimes[l]).variance
+        (T_d.lftArg αs (T_d.lifetimes[l]).name)
+        (T_d.lftArg αs' (T_d.lifetimes[l]).name)) :
+    LftComp Γ q (T_d.substLftVar αs (some ℓ)) (T_d.substLftVar αs' (some ℓ)) := by
+  rcases h with ⟨d, i, rfl⟩ | ⟨i, hi, hname, hle⟩
+  · simp [LftVar.LC] at hlc
+  · subst hname
+    exact LftComp.of_le hle (hα i hi)
+
 /-- Variance soundness, both halves at once: the regular half needs the shared
     half below a shared borrow. -/
 theorem WfVariance.substDeclBoth {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -652,22 +644,22 @@ theorem WfVariance.substDeclBoth {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     SubstDeclSharedStmt D Δ Γ T_d p τ ∧
       (shared = false → SubstDeclStmt D Δ Γ T_d p τ) := by
   induction h with
-  | @resLoan _ _ _ _ α β τ_p τ_c τ_f i j hi hj heq hαname hβname hαle hβle _ _ _ ihp ihc ihf =>
-      subst heq; subst hαname; subst hβname
+  | @resLoan _ _ _ _ ℓ ℓ' τ_p τ_c τ_f heq hℓ hℓ' _ _ _ ihp ihc ihf =>
+      subst heq
       refine ⟨?_, ?_⟩
       · intro _ _ _ _ hs hα hτsh hok hw ha
         rw [Value.WellFormed.resLoan_iff] at hw
-        simp only [Value.substDecl, Option.bind_some]
-        exact SharedSubtypeV.resLoanV (LftComp.of_le hαle (hα i hi))
-          (LftComp.of_le hβle (hα j hj))
+        simp only [Value.substDecl]
+        exact SharedSubtypeV.resLoanV (hℓ.lftComp hw.2.2.2.2.2.1 hα)
+          (hℓ'.lftComp hw.2.2.2.2.2.2 hα)
           (Value.compat_substDecl hok hw.2.2.1 ha.1)
           (ihc.1 hs hα hτsh hok hw.2.2.2.1 ha.2.1)
-          (ihf.1 hs hα hτsh hok hw.2.2.2.2 ha.2.2)
+          (ihf.1 hs hα hτsh hok hw.2.2.2.2.1 ha.2.2)
       · intro hsh _ _ _ _ hs hα hτ hτsh hok hw ha
         rw [Value.WellFormed.resLoan_iff] at hw
-        simp only [Value.substDecl, Option.bind_some]
-        exact SubtypeV.resLoanV (LftComp.of_le hαle (hα i hi))
-          (LftComp.of_le hβle (hα j hj))
+        simp only [Value.substDecl]
+        exact SubtypeV.resLoanV (hℓ.lftComp hw.2.2.2.2.2.1 hα)
+          (hℓ'.lftComp hw.2.2.2.2.2.2 hα)
           ((ihp hsh).2 hsh hs hα (hτ.mono fun _ hm => by
             simp only [Value.tyvars, Finset.mem_union]; exact .inl (.inl hm))
             hτsh hok hw.2.2.1 ha.1)
@@ -676,26 +668,26 @@ theorem WfVariance.substDeclBoth {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             hτsh hok hw.2.2.2.1 ha.2.1)
           (ihf.2 hsh hs hα (hτ.mono fun _ hm => by
             simp only [Value.tyvars, Finset.mem_union]; exact .inr hm)
-            hτsh hok hw.2.2.2.2 ha.2.2)
-  | @resBorrow _ _ _ _ α β τ_p τ_f i j hi hj heq hαname hβname hαle hβle _ _ ihp ihf =>
-      subst heq; subst hαname; subst hβname
+            hτsh hok hw.2.2.2.2.1 ha.2.2)
+  | @resBorrow _ _ _ _ ℓ ℓ' τ_p τ_f heq hℓ hℓ' _ _ ihp ihf =>
+      subst heq
       refine ⟨?_, ?_⟩
       · intro _ _ _ _ hs hα hτsh hok hw ha
         rw [Value.WellFormed.resBorrow_iff] at hw
-        simp only [Value.substDecl, Option.bind_some]
-        exact SharedSubtypeV.resBorrowV (LftComp.of_le hαle (hα i hi))
-          (LftComp.of_le hβle (hα j hj))
+        simp only [Value.substDecl]
+        exact SharedSubtypeV.resBorrowV (hℓ.lftComp hw.2.2.2.1 hα)
+          (hℓ'.lftComp hw.2.2.2.2 hα)
           (ihp.1 hs hα hτsh hok hw.2.1 ha.1)
-          (ihf.1 hs hα hτsh hok hw.2.2 ha.2)
+          (ihf.1 hs hα hτsh hok hw.2.2.1 ha.2)
       · intro hsh _ _ _ _ hs hα hτ hτsh hok hw ha
         rw [Value.WellFormed.resBorrow_iff] at hw
-        simp only [Value.substDecl, Option.bind_some]
-        exact SubtypeV.resBorrowV (LftComp.of_le hαle (hα i hi))
-          (LftComp.of_le hβle (hα j hj))
+        simp only [Value.substDecl]
+        exact SubtypeV.resBorrowV (hℓ.lftComp hw.2.2.2.1 hα)
+          (hℓ'.lftComp hw.2.2.2.2 hα)
           (ihp.2 hsh hs hα (hτ.mono fun _ hm => by
             simp only [Value.tyvars, Finset.mem_union]; exact .inl hm) hτsh hok hw.2.1 ha.1)
           (ihf.2 hsh hs hα (hτ.mono fun _ hm => by
-            simp only [Value.tyvars, Finset.mem_union]; exact .inr hm) hτsh hok hw.2.2 ha.2)
+            simp only [Value.tyvars, Finset.mem_union]; exact .inr hm) hτsh hok hw.2.2.1 ha.2)
   | lit heq =>
       subst heq
       refine ⟨?_, ?_⟩
@@ -749,30 +741,18 @@ theorem WfVariance.substDeclBoth {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         exact (ih i hi').2 hsh hs hα
           (hτ.mono (Value.tyvars_tuple_sub (List.getElem_mem hi')))
           hτsh hok (hwfτ vs[i] (List.getElem_mem hi')) (haτ.get i hi')
-  | @fnPtr _ _ _ _ vs v₀ heq _ _ ihs ih =>
-      subst heq
-      refine ⟨?_, ?_⟩
-      · intro _ _ _ _ hs hα hτsh hok hwfτ haτ
-        rw [Value.WellFormed.fnPtr_iff] at hwfτ
-        simp only [Value.ArityOk] at haτ
-        simp only [Value.substDecl]
-        refine SharedSubtypeV.fnPtrV (by simp) (fun k hk => ?_)
-          (ih.1 hs hα hτsh hok hwfτ.2 haτ.2)
-        have hk' : k < vs.length := by simpa using hk
-        simp only [List.getElem_map]
-        exact (ihs k hk').1 hs hα hτsh hok
-          (hwfτ.1 vs[k] (List.getElem_mem hk')) (haτ.1.get k hk')
-      · intro hsh _ _ _ _ hs hα hτ hτsh hok hwfτ haτ
-        rw [Value.WellFormed.fnPtr_iff] at hwfτ
-        simp only [Value.ArityOk] at haτ
-        simp only [Value.substDecl]
-        refine SubtypeV.fnPtrV (by simp) (fun k hk => ?_)
-          ((ih.2 hsh) hs hα (hτ.mono Value.tyvars_fnPtr_out_sub) hτsh hok hwfτ.2 haτ.2)
-        have hk' : k < vs.length := by simpa using hk
-        simp only [List.getElem_map]
-        exact (ihs k hk').2 hsh hs hα
-          (hτ.mono (Value.tyvars_fnPtr_in_sub (List.getElem_mem hk'))) hτsh hok
-          (hwfτ.1 vs[k] (List.getElem_mem hk')) (haτ.1.get k hk')
+  | fnPtr =>
+      /- TODO(HR, blocker B3): false for function pointers. `WfVariance-FnPtr` imposes
+         no variance condition on the free lifetimes of the constraints `C`
+         (`doc/BC/14-adt.typ`, "We do not impose any variance condition on the
+         lifetimes used in the constraints of function pointers"). Counterexample:
+         `T_d` with one covariant lifetime `α_p` and the field
+         `fnPtr 1 [α_p ≤ ⟨0,0⟩] [&⟨0,0⟩ lit] lit` (accepted by `WfVariance`),
+         instantiated at `x` and `y` with `Γ = {x, y live; y ≤ x}` (so
+         `LftComp Γ covariant x y`). `Subtype-FnPtr` opens both binders at the
+         same fresh `β` and needs the source constraints under the target's:
+         `Γ ∪ {β, [y ≤ β]} ⊢ x ≤ β`, which is not derivable (only `y ≤ x`). -/
+      sorry
   | @box _ _ _ _ v₀ heq _ ih =>
       subst heq
       refine ⟨?_, ?_⟩
@@ -785,68 +765,68 @@ theorem WfVariance.substDeclBoth {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         rw [Value.WellFormed.box_iff] at hwfτ
         exact SubtypeV.boxV (ih.2 hsh hs hα (hτ.mono (by simp only [Value.tyvars]; rfl))
           hτsh hok hwfτ haτ)
-  | @mutBorrow _ _ _ _ α τ_p τ_c i hi heq hname hle _ _ ihp ihc =>
-      subst heq; subst hname
+  | @mutBorrow _ _ _ _ ℓ τ_p τ_c heq hℓ _ _ ihp ihc =>
+      subst heq
       refine ⟨?_, ?_⟩
       · intro _ _ _ _ hs hα hτsh hok hwfτ haτ
-        simp only [Value.substDecl, Option.bind_some]
+        simp only [Value.substDecl]
         rw [Value.WellFormed.mutBorrow_iff] at hwfτ
-        exact SharedSubtypeV.mutBorrowV (LftComp.of_le hle (hα i hi))
+        exact SharedSubtypeV.mutBorrowV (hℓ.lftComp hwfτ.2.2.2 hα)
           (ihp.1 hs hα hτsh hok hwfτ.2.1 haτ.1)
-          (ihc.1 hs hα hτsh hok hwfτ.2.2 haτ.2)
+          (ihc.1 hs hα hτsh hok hwfτ.2.2.1 haτ.2)
       · intro hsh _ _ _ _ hs hα hτ hτsh hok hwfτ haτ
-        simp only [Value.substDecl, Option.bind_some]
+        simp only [Value.substDecl]
         rw [Value.WellFormed.mutBorrow_iff] at hwfτ
-        exact SubtypeV.mutBorrowV (LftComp.of_le hle (hα i hi))
+        exact SubtypeV.mutBorrowV (hℓ.lftComp hwfτ.2.2.2 hα)
           (ihp.2 hsh hs hα (hτ.mono fun _ hm => by
             simp only [Value.tyvars, Finset.mem_union]; exact .inl hm) hτsh hok hwfτ.2.1 haτ.1)
           (ihc.2 hsh hs hα (hτ.mono fun _ hm => by
-            simp only [Value.tyvars, Finset.mem_union]; exact .inr hm) hτsh hok hwfτ.2.2 haτ.2)
-  | @shrBorrow _ _ _ _ α τ₀ i hi heq hname hle _ ih =>
-      subst heq; subst hname
+            simp only [Value.tyvars, Finset.mem_union]; exact .inr hm) hτsh hok hwfτ.2.2.1 haτ.2)
+  | @shrBorrow _ _ _ _ ℓ τ₀ heq hℓ _ ih =>
+      subst heq
       refine ⟨?_, ?_⟩
       · intro _ _ _ _ hs hα hτsh hok hwfτ haτ
-        simp only [Value.substDecl, Option.bind_some]
+        simp only [Value.substDecl]
         rw [Value.WellFormed.shrBorrow_iff] at hwfτ
-        exact SharedSubtypeV.shrBorrowV (LftComp.of_le hle (hα i hi))
-          (ih.1 hs hα hτsh hok hwfτ haτ)
+        exact SharedSubtypeV.shrBorrowV (hℓ.lftComp hwfτ.2 hα)
+          (ih.1 hs hα hτsh hok hwfτ.1 haτ)
       · intro _ _ _ _ _ hs hα _ hτsh hok hwfτ haτ
-        simp only [Value.substDecl, Option.bind_some]
+        simp only [Value.substDecl]
         rw [Value.WellFormed.shrBorrow_iff] at hwfτ
-        exact SubtypeV.shrBorrowV (LftComp.of_le hle (hα i hi))
-          (ih.1 hs hα hτsh hok hwfτ haτ)
-  | @mutLoan _ _ _ _ α τ₀ i hi heq hname hle _ ih =>
-      subst heq; subst hname
+        exact SubtypeV.shrBorrowV (hℓ.lftComp hwfτ.2 hα)
+          (ih.1 hs hα hτsh hok hwfτ.1 haτ)
+  | @mutLoan _ _ _ _ ℓ τ₀ heq hℓ _ ih =>
+      subst heq
       refine ⟨?_, ?_⟩
       · intro _ _ _ _ hs hα hτsh hok hwfτ haτ
-        simp only [Value.substDecl, Option.bind_some]
+        simp only [Value.substDecl]
         rw [Value.WellFormed.mutLoan_iff] at hwfτ
-        exact SharedSubtypeV.mutLoanV (LftComp.of_le hle (hα i hi))
-          (ih.1 hs hα hτsh hok hwfτ haτ)
+        exact SharedSubtypeV.mutLoanV (hℓ.lftComp hwfτ.2 hα)
+          (ih.1 hs hα hτsh hok hwfτ.1 haτ)
       · intro hsh _ _ _ _ hs hα hτ hτsh hok hwfτ haτ
-        simp only [Value.substDecl, Option.bind_some]
+        simp only [Value.substDecl]
         rw [Value.WellFormed.mutLoan_iff] at hwfτ
-        exact SubtypeV.mutLoanV (LftComp.of_le hle (hα i hi))
-          (ih.2 hsh hs hα (hτ.mono (by simp only [Value.tyvars]; rfl)) hτsh hok hwfτ haτ)
-  | @shrLoanRegular _ _ _ α τ₀ i hi heq hname hle _ ih =>
-      subst heq; subst hname
+        exact SubtypeV.mutLoanV (hℓ.lftComp hwfτ.2 hα)
+          (ih.2 hsh hs hα (hτ.mono (by simp only [Value.tyvars]; rfl)) hτsh hok hwfτ.1 haτ)
+  | @shrLoanRegular _ _ _ ℓ τ₀ heq hℓ _ ih =>
+      subst heq
       refine ⟨?_, ?_⟩
       · intro _ _ _ _ hs hα hτsh hok hwfτ haτ
-        simp only [Value.substDecl, Option.bind_some]
+        simp only [Value.substDecl]
         rw [Value.WellFormed.shrLoan_iff] at hwfτ
-        exact SharedSubtypeV.shrLoanV (ih.1 hs hα hτsh hok hwfτ haτ)
+        exact SharedSubtypeV.shrLoanV (ih.1 hs hα hτsh hok hwfτ.1 haτ)
       · intro _ _ _ _ _ hs hα hτ hτsh hok hwfτ haτ
-        simp only [Value.substDecl, Option.bind_some]
+        simp only [Value.substDecl]
         rw [Value.WellFormed.shrLoan_iff] at hwfτ
-        exact SubtypeV.shrLoanV (LftComp.of_le hle (hα i hi))
-          (ih.2 rfl hs hα (hτ.mono (by simp only [Value.tyvars]; rfl)) hτsh hok hwfτ haτ)
+        exact SubtypeV.shrLoanV (hℓ.lftComp hwfτ.2 hα)
+          (ih.2 rfl hs hα (hτ.mono (by simp only [Value.tyvars]; rfl)) hτsh hok hwfτ.1 haτ)
   | @shrLoanShared _ _ _ α τ₀ heq _ ih =>
       subst heq
       refine ⟨?_, ?_⟩
       · intro _ _ _ _ hs hα hτsh hok hwfτ haτ
         simp only [Value.substDecl]
         rw [Value.WellFormed.shrLoan_iff] at hwfτ
-        exact SharedSubtypeV.shrLoanV (ih.1 hs hα hτsh hok hwfτ haτ)
+        exact SharedSubtypeV.shrLoanV (ih.1 hs hα hτsh hok hwfτ.1 haτ)
       · intro hsh
         exact absurd hsh (by simp)
   | @adt shared p T_d _ U U_d as ts heq hd _ hlftarg _ _ ihf =>
@@ -855,7 +835,7 @@ theorem WfVariance.substDeclBoth {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       · intro αs αs' τs τs' hs hα hτsh hok hwfτ haτ
         rw [Value.WellFormed.adt_iff] at hwfτ
         simp only [Value.ArityOk] at haτ
-        obtain ⟨⟨U_d', hd', _, _⟩, hwfArgs⟩ := hwfτ
+        obtain ⟨⟨U_d', hd', _, _⟩, hwfArgs, hαLC⟩ := hwfτ
         have heq := hd.unique hd'
         subst U_d'
         obtain ⟨U_d', hd', _, hArityArgs⟩ := haτ
@@ -865,9 +845,10 @@ theorem WfVariance.substDeclBoth {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         refine SharedSubtypeV.adt hd (by simp) ?_ (by simp) ?_
         · intro i hi
           simp only [List.length_map] at hi
-          obtain ⟨l, hl, hasi, hlei⟩ := hlftarg i hi
-          simp only [List.getElem_map, hasi, Option.bind_some]
-          exact LftComp.of_le hlei (hα l hl)
+          obtain ⟨ℓ, hasi, hvl⟩ := hlftarg i hi
+          have hlc : LftVar.LC [] (some ℓ) := hasi ▸ hαLC _ (List.getElem_mem hi)
+          simp only [List.getElem_map, hasi]
+          exact hvl.lftComp hlc hα
         · intro j hj
           have hj' : j < ts.length := by simpa using hj
           simp only [List.getElem_map]
@@ -876,7 +857,7 @@ theorem WfVariance.substDeclBoth {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       · intro hsh αs αs' τs τs' hs hα hτ hτsh hok hwfτ haτ
         rw [Value.WellFormed.adt_iff] at hwfτ
         simp only [Value.ArityOk] at haτ
-        obtain ⟨⟨U_d', hd', _, _⟩, hwfArgs⟩ := hwfτ
+        obtain ⟨⟨U_d', hd', _, _⟩, hwfArgs, hαLC⟩ := hwfτ
         have heq := hd.unique hd'
         subst U_d'
         obtain ⟨U_d', hd', _, hArityArgs⟩ := haτ
@@ -886,9 +867,10 @@ theorem WfVariance.substDeclBoth {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         refine SubtypeV.adt hd (by simp) ?_ (by simp) ?_
         · intro i hi
           simp only [List.length_map] at hi
-          obtain ⟨l, hl, hasi, hlei⟩ := hlftarg i hi
-          simp only [List.getElem_map, hasi, Option.bind_some]
-          exact LftComp.of_le hlei (hα l hl)
+          obtain ⟨ℓ, hasi, hvl⟩ := hlftarg i hi
+          have hlc : LftVar.LC [] (some ℓ) := hasi ▸ hαLC _ (List.getElem_mem hi)
+          simp only [List.getElem_map, hasi]
+          exact hvl.lftComp hlc hα
         · intro j hj
           have hj' : j < ts.length := by simpa using hj
           simp only [List.getElem_map]
@@ -943,7 +925,7 @@ theorem WfVariance.substDeclShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem WfVariance.substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} {shared : Bool} {p : Variance} {τ : Value}
     (h : WfVariance D shared p T_d τ) :
-    ∀ {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+    ∀ {αs αs' : List (Option LftVar)} {τs τs' : List Value},
       τs.map Value.shape = τs'.map Value.shape →
       (∀ l (hl : l < T_d.lifetimes.length),
         LftComp Γ (T_d.lifetimes[l]).variance
@@ -997,7 +979,7 @@ private theorem findIdx?_map_nodup {α β : Type} [DecidableEq β] (f : α → �
     one. -/
 theorem TypeDecl.lftArg_getElem {T_d : TypeDecl}
     (hnd : (T_d.lifetimes.map LftBinder.name).Nodup)
-    {αs : List (Option Lifetime)} {l : Nat} (hl : l < T_d.lifetimes.length) :
+    {αs : List (Option LftVar)} {l : Nat} (hl : l < T_d.lifetimes.length) :
     T_d.lftArg αs (T_d.lifetimes[l]).name = (αs[l]?).getD none := by
   simp only [TypeDecl.lftArg, findIdx?_map_nodup LftBinder.name hnd hl]
 
@@ -1023,7 +1005,7 @@ theorem TypeDecl.tyVarVariance_getElem {T_d : TypeDecl} {j : Nat}
 
 theorem TypeDecl.lftArg_bridge {Γ : LftCtx} {T_d : TypeDecl}
     (hnd : (T_d.lifetimes.map LftBinder.name).Nodup)
-    {αs αs' : List (Option Lifetime)} (hlen : αs.length = αs'.length)
+    {αs αs' : List (Option LftVar)} (hlen : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) :
     ∀ l (hl : l < T_d.lifetimes.length),
       LftComp Γ (T_d.lifetimes[l]).variance
@@ -1143,19 +1125,19 @@ private theorem Subtype.emptyStruct_lifetime_change
     Unlike the old variance inversion, this holds at any enclosing-loan set. -/
 theorem Subtype.adt_inv {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {T : String}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (h : Subtype D Δ Γ Α (.adt T αs τs) (.adt T αs' τs'))
     (hw : (Value.adt T αs τs).WellFormed D Δ) :
     ∃ _ : αs.length = αs'.length, ∃ _ : τs.length = τs'.length,
       ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j] := by
   obtain ⟨-, hlenα, hlenτ⟩ := h.adt_arity
-  have hw' := (h.wellFormed_iff hD).mp hw
+  have hw' := (h.wellFormedRec_iff hD).mp hw.toRec
   have hshape := h.toShape
   simp only [Value.shape, Shape.adt.injEq, true_and] at hshape
   refine ⟨hlenα, hlenτ, fun j hj => ?_⟩
-  exact Compat.ofShape
-    ((Value.WellFormed.adt_iff.mp hw).2 _ (List.getElem_mem hj))
-    ((Value.WellFormed.adt_iff.mp hw').2 _ (List.getElem_mem (by omega)))
+  exact Compat.ofShapeRec
+    ((Value.WellFormedRec.adt_iff.mp hw.toRec).2 _ (List.getElem_mem hj))
+    ((Value.WellFormedRec.adt_iff.mp hw').2 _ (List.getElem_mem (by omega)))
     (Values.shape_map_getElem hshape j hj (by omega))
 
 /-- The type-argument bridge at a single binder, for regular subtyping. -/
@@ -1203,7 +1185,7 @@ theorem TypeDecl.tyArg_bridgeSharedAt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 theorem TypeDecl.fieldTypes_sharedSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} (hcons : T_d.Consistent) (hvar : T_d.WfVarianceCond D)
     (hctors : T_d.WellFormedCtors D)
-    {n : Nat} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {n : Nat} {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (hok : SubstWfOk D T_d Δ τs τs')
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])

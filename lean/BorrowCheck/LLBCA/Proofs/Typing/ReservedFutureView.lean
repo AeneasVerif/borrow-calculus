@@ -29,7 +29,7 @@ def Value.activationCyclicResLoan (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet)
   (Value.cyclicResLoan (vis && β.isSome) ℓ Α_c β₀ (β.getD β₀) τ_f τs v_c).reservedFutureView vis β
 
 variable {v : Value} {vis : Bool} {β : Option Lifetime}
-  {res : Bool} {α : Option Lifetime} {p c f : BC.Value}
+  {res : Bool} {α : Option Lifetime} {p c f : BC.Value} {β₀ : Lifetime} {β' : Option BC.LftVar}
 
 theorem reservedFuturePath_cons (e : PathElem) (Q : PathElems) :
     reservedFuturePath vis β (e :: Q) = reservedFuturePath vis β [e] ++ Q := by
@@ -71,7 +71,7 @@ theorem reservedFuturePath_cons (e : PathElem) (Q : PathElems) :
     (v.reservedFutureView vis β).AllValidLifetimes Γ ↔ v.AllValidLifetimes Γ := by
   unfold reservedFutureView
   split
-  · simp only [AllValidLifetimes, BC.LftLiveOpt, true_and]
+  · exact ⟨fun h => h.2, fun h => ⟨trivial, h⟩⟩
   · rfl
 
 @[simp] theorem Value.reservedFutureView_endable :
@@ -181,8 +181,8 @@ theorem ToLLBC.reservedFutureView {v : Value} {w : LLBC.Value}
   rfl
 
 theorem Value.activationMutLoan_weakWellFormed
-    (h : BC.Value.WellFormed D Δ.toBC τ_f ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ ∧ BC.Compat D τ_f τ) :
+    (h : BC.Value.WellFormedRec D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Value.WellFormedRec D Δ.toBC τ ∧ BC.Compat D τ_f τ) :
     (activationMutLoan vis ℓ β₀ β τ_f τs).WeakWellFormed D Δ := by
   unfold activationMutLoan
   rw [reservedFutureView_weakWellFormed]
@@ -190,8 +190,8 @@ theorem Value.activationMutLoan_weakWellFormed
 
 theorem Value.activationCyclicResLoan_weakWellFormed {v_c : Value}
     (hc : v_c.WeakWellFormed D Δ)
-    (h : BC.Value.WellFormed D Δ.toBC τ_f ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ ∧ BC.Compat D τ_f τ) :
+    (h : BC.Value.WellFormedRec D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Value.WellFormedRec D Δ.toBC τ ∧ BC.Compat D τ_f τ) :
     (activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).WeakWellFormed D Δ := by
   unfold activationCyclicResLoan
   rw [reservedFutureView_weakWellFormed]
@@ -246,8 +246,8 @@ theorem Value.activationMutLoan_wellFormed
     (hβ : BC.LftLe Γ (some β₀) β)
     (hvis : vis = false → BC.LftDead Γ β)
     (hs : subtypeSequence D Δ Γ Α τ_f τs)
-    (hf : BC.Value.WellFormed D Δ.toBC τ_f)
-    (hts : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) :
+    (hf : BC.Value.WellFormedRec D Δ.toBC τ_f)
+    (hts : ∀ τ ∈ τs, BC.Value.WellFormedRec D Δ.toBC τ) :
     (activationMutLoan vis ℓ β₀ β τ_f τs).WellFormed D Δ Γ Α allowDead := by
   unfold activationMutLoan
   rw [reservedFutureView_wellFormed]
@@ -259,8 +259,8 @@ theorem Value.activationCyclicResLoan_wellFormed {v_c : Value}
     (hs : subtypeSequence D Δ Γ Α τ_f τs)
     (hc : v_c.WellFormed D Δ Γ Α_c true)
     (hforget : Forgettable D Δ Γ ∅ true v_c)
-    (hf : BC.Value.WellFormed D Δ.toBC τ_f)
-    (hts : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) :
+    (hf : BC.Value.WellFormedRec D Δ.toBC τ_f)
+    (hts : ∀ τ ∈ τs, BC.Value.WellFormedRec D Δ.toBC τ) :
     (activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).WellFormed D Δ Γ Α allowDead := by
   unfold activationCyclicResLoan
   rw [reservedFutureView_wellFormed]

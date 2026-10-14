@@ -19,13 +19,13 @@ private theorem Subtype.toShared_target {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
     (h : Subtype D Δ Γ Α v₀ v₁) (h₁ : v₁.WellFormed D Δ) :
     SharedSubtype D Δ Γ v₀ v₁ :=
-  h.toShared hD ((h.wellFormed_iff hD).mpr h₁)
+  h.toSharedRec hD ((h.wellFormedRec_iff hD).mpr h₁.toRec)
 
 theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {T_d : TypeDecl} (hcons : T_d.Consistent)
     (hvar : T_d.WfVarianceCond D)
     (hctors : T_d.WellFormedCtors D)
-    {n : Nat} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {n : Nat} {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (hok : SubstWfOk D T_d Δ τs τs')
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
@@ -59,7 +59,7 @@ theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hα)
     (TypeDecl.tyArg_bridge hcons.2.2.2.2.1 hlenτ hτ)
     (TypeDecl.tyArg_bridgeShared hcons.2.2.2.2.1 hlenτ (fun j hj =>
-      (hτ j hj).toShared hok.decls (hok.args _ (List.getElem_mem hj))))
+      (hτ j hj).toSharedRec hok.decls (hok.args _ (List.getElem_mem hj))))
     rfl hok hwff
     (Value.WellFormed.arityOk hwff)).out_cov.of_empty_alpha
 

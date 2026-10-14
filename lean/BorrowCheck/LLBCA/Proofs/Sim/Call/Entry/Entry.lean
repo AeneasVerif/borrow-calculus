@@ -61,11 +61,11 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro v hv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hv)
     simp only [Value.WellFormed]
-    exact htypes p.2 (List.mem_append_left _ (List.mem_map.mpr
-      ⟨p, List.mem_append_right _ hp, rfl⟩))
+    exact (htypes p.2 (List.mem_append_left _ (List.mem_map.mpr
+      ⟨p, List.mem_append_right _ hp, rfl⟩))).toRec
   have houtWF : out.WellFormed D Δ Γ.freeze ∅ := by
     simp only [out, Value.WellFormed]
-    exact htypes f_d.output (List.mem_append_right _ (List.mem_singleton_self _))
+    exact (htypes f_d.output (List.mem_append_right _ (List.mem_singleton_self _))).toRec
   have hlocalLive : ∀ v ∈ locals, v.AllValidLifetimes Γ.freeze := by
     intro v hv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hv)

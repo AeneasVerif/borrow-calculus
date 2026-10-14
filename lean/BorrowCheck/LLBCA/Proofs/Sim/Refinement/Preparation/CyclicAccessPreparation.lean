@@ -30,8 +30,9 @@ theorem PlaceEval.cml_step
 
 theorem Env.WellFormed.cml_payload_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
-    {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β γ : Option Lifetime}
-    {future view promise₀ promise current₀ current target : BC.Value} {suffix : List BC.Value} {child : Value}
+    {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime} {γ : Option BC.LftVar}
+    {future view promise₀ promise current₀ current target : BC.Value} {suffix : List BC.Value}
+    {child : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allow) (hD : D.WellFormed)
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child))
@@ -43,7 +44,7 @@ theorem Env.WellFormed.cml_payload_observation
   have hview := hwf.cml_payload_view hD hr hb hm
   have hloan : BC.SharedSubtype D Δ.toBC Γ child.toBC (.mutLoan γ view) :=
     .mutLoanRight rfl rfl (hview.mono (BC.Ctx.Le.kill_self Γ γ))
-  exact BC.SharedSubtype.trans hD hcw.toBC hloan hs
+  exact BC.SharedSubtype.transRule hloan hs
 
 theorem MatchPreparation.read_cmb
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -98,7 +99,7 @@ theorem MatchPreparation.finish_cyclic_observation
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child))
     (himage : BC.SharedSubtype D Δ.toBC Γ child.toBC τ₀)
-    (hl : τ₀.AllValidLifetimes Γ)
+    (hl : τ₀.AllValidLifetimes Γ) (hlc : τ₀.LCv [])
     (hprep : MatchPreparation D Δ Γ Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_b ++ [PathElem.cycle]) w)
     (hs : SharedSubtypeVT D Δ Γ w η) (hcf : BC.ConstructorRefines D τ₀ η) :
@@ -114,10 +115,10 @@ theorem MatchPreparation.finish_cyclic_observation
   cases (hborrow₁.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))).det hwread
   obtain ⟨bases₁, hsnap₁, htable₁, hi₂⟩ := MatchPreparation.snapshot_all hi₁
   have hbounds := hwf₁.toWellFormed.snapshot_bounds_read htable₁ hwread
-    (hwf₁.allLive_of_envRead hwread)
+    (hwf₁.allLive_of_envRead hwread) hwf₁.allLive
   have hreflect := Value.cyclicSnapshot_constructor_reflection hwf₁.declsWf
     (Env.wellFormed_read_at hwf₁.bindingsWf hwread)
-    (hwf₁.allLive_of_envRead hwread) hl hbounds himage' hs hcf
+    (hwf₁.allLive_of_envRead hwread) hl hlc hbounds himage' hs hcf
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
       (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current (w.cyclicSnapshot bases₁ true Α_c)) :=
     hborrow₁.cyclicSnapshot_cmb bases₁

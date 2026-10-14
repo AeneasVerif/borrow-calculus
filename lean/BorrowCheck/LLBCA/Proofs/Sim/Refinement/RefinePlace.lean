@@ -65,10 +65,10 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     have hview_i : SharedSubtypeVT D Δ Γ
         (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) τ₀) :=
       .shrBorrow rfl rfl (.refl rfl) (.refl rfl)
-    have hw_i : BC.Value.WellFormed D Δ.toBC (.shrBorrow (some α₀) τ₀) :=
-      BC.Value.WellFormed.shrBorrow_iff.mpr hlocal.2.2.1
     have hal_i : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) τ₀) :=
       ⟨hal.1, hal.2.1⟩
+    have hw_i : BC.Value.WellFormedV D Δ.toBC (.shrBorrow (some α₀) τ₀) :=
+      ⟨hal_i.toLCv, BC.Value.WellFormedRec.shrBorrow_iff.mpr hlocal.2.2.1⟩
     have hbelow : BC.SharedSubtype D Δ.toBC Γ
         (.shrBorrow (some α₀) τ₀) (.shrBorrow (some α₀) σ) :=
       .shrBorrow rfl rfl (.refl rfl) hlocal.2.1
@@ -88,7 +88,7 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hη
     have hready := hwhole.shrBorrow_components.2
     apply hprep.finish_visible_constructor hinv hfind hread hspine
-      hacc_b hT hc hwr_b ⟨τ₁, hr₁, hready⟩
+      hacc_b hD hT hc hwr_b ⟨τ₁, hr₁, hready⟩
     intro initial hbelow hready
     obtain ⟨selected, hbc, hw⟩ := hcont initial hbelow hready
     exact ⟨selected, hw, hbc⟩

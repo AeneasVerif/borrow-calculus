@@ -52,8 +52,8 @@ theorem Write.initial_wellFormed
       subst_vars
       have heq := hread.det (.base rfl rfl)
       rw [← heq] at hsrc
-      have hnewwf := (hsub.wellFormed_iff hD).mpr hsrc.2.2.1
-      exact ⟨hsrc.1, BC.SharedSubtype.trans hD hnewwf hsub hsrc.2.1,
+      have hnewwf := (hsub.wellFormedRec_iff hD).mpr hsrc.2.2.1
+      exact ⟨hsrc.1, BC.SharedSubtype.transRule hsub hsrc.2.1,
         hnewwf, hsrc.2.2.2⟩
   | var hv hPi hout hw ih =>
       subst_vars
@@ -178,8 +178,8 @@ theorem EnvWrite.initialRefine
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hold := Env.wellFormed_read_at hwf.bindingsWf hborrow
-  have hwtype := (hsub.wellFormed_iff hwf.declsWf).mpr hold.2.2.1
-  have hcurrent := BC.SharedSubtype.trans hwf.declsWf hwtype hsub hold.2.1
+  have hwtype := (hsub.wellFormedRec_iff hwf.declsWf).mpr hold.2.2.1
+  have hcurrent := BC.SharedSubtype.transRule hsub hold.2.1
   have hnewlive (Γ' : BC.LftCtx)
       (hal : (Value.shrBorrow ℓ α₀ τ₀ α τ).AllValidLifetimes Γ') :
       (Value.shrBorrow ℓ α₀ τ'₀ α τ).AllValidLifetimes Γ' :=

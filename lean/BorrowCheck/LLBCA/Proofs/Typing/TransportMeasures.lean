@@ -31,36 +31,36 @@ noncomputable def Value.transportWork : Value → Nat
   | .ifThenElse s b v _ τ => 1 + sizeOf s + sizeOf b + v.transportWork + sizeOf τ
   | .var name v => 1 + sizeOf name + v.transportWork
   | .tuple vs => 2 + Values.transportWork vs + vs.length
-  | .mutLoan _ _ α₀ α f ts => 1 + sizeOf α₀ + sizeOf α + bcValueWork f + bcListWork ts
-  | .mutBorrow _ α₀ α _ p v => 1 + sizeOf α₀ + sizeOf α + sizeOf p + v.transportWork
-  | .deadMutBorrow α _ p _ c => 1 + sizeOf α + sizeOf p + sizeOf c
-  | .cyclicMutLoan _ _ _ α f ts => 1 + sizeOf α + bcValueWork f + bcListWork ts
-  | .cyclicMutBorrow _ _ β _ p _ c v => 1 + sizeOf β + sizeOf p + sizeOf c + v.transportWork
+  | .mutLoan _ _ α₀ α f ts => 1 + 3 * sizeOf α₀ + 3 * sizeOf α + bcValueWork f + bcListWork ts
+  | .mutBorrow _ α₀ α _ p v => 1 + 3 * sizeOf α₀ + 3 * sizeOf α + sizeOf p + v.transportWork
+  | .deadMutBorrow α _ p _ c => 1 + 3 * sizeOf α + sizeOf p + sizeOf c
+  | .cyclicMutLoan _ _ _ α f ts => 1 + 3 * sizeOf α + bcValueWork f + bcListWork ts
+  | .cyclicMutBorrow _ _ β _ p _ c v => 1 + 3 * sizeOf β + sizeOf p + sizeOf c + v.transportWork
   | .virtualMutLoan α₀ α v f ts =>
-      1 + sizeOf α₀ + sizeOf α + v.transportWork + bcValueWork f + bcListWork ts + ts.length
-  | .fakeMutLoan α v | .shrLoan _ _ α v => 1 + sizeOf α + v.transportWork
-  | .shrBorrow _ α₀ τ₀ α τ => 1 + sizeOf α₀ + sizeOf τ₀ + sizeOf α + sizeOf τ
-  | .deadShrBorrow α _ τ => 1 + sizeOf α + sizeOf τ
+      1 + 3 * sizeOf α₀ + 3 * sizeOf α + v.transportWork + bcValueWork f + bcListWork ts + ts.length
+  | .fakeMutLoan α v | .shrLoan _ _ α v => 1 + 3 * sizeOf α + v.transportWork
+  | .shrBorrow _ α₀ τ₀ α τ => 1 + 3 * sizeOf α₀ + sizeOf τ₀ + 3 * sizeOf α + sizeOf τ
+  | .deadShrBorrow α _ τ => 1 + 3 * sizeOf α + sizeOf τ
   | .resLoan _ _ α₀ α p v _ β₀ β f ts =>
-      1 + sizeOf α₀ + sizeOf α + sizeOf β₀ + sizeOf β +
+      1 + 3 * sizeOf α₀ + 3 * sizeOf α + 3 * sizeOf β₀ + 3 * sizeOf β +
         bcValueWork p + v.transportWork + bcValueWork f + bcListWork ts
   | .resBorrow _ _ α₀ α p ts β₀ β _ f =>
-      1 + sizeOf α₀ + sizeOf α + sizeOf β₀ + sizeOf β +
+      1 + 3 * sizeOf α₀ + 3 * sizeOf α + 3 * sizeOf β₀ + 3 * sizeOf β +
         bcValueWork p + bcListWork ts + bcValueWork f
   | .activatedResLoan α p c β f v =>
-      1 + sizeOf α + sizeOf p + sizeOf c + sizeOf β + sizeOf f + v.transportWork
+      1 + 3 * sizeOf α + sizeOf p + sizeOf c + 3 * sizeOf β + sizeOf f + v.transportWork
   | .activatedResBorrow α p β f v =>
-      1 + sizeOf α + sizeOf p + sizeOf β + sizeOf f + v.transportWork
+      1 + 3 * sizeOf α + sizeOf p + 3 * sizeOf β + sizeOf f + v.transportWork
   | .cyclicResLoan _ _ _ β₀ β f ts v =>
-      1 + sizeOf β₀ + sizeOf β + bcValueWork f + bcListWork ts + v.transportWork
+      1 + 3 * sizeOf β₀ + 3 * sizeOf β + bcValueWork f + bcListWork ts + v.transportWork
   | .cyclicResBorrow _ _ β₀ β _ f p ts =>
-      1 + sizeOf β₀ + sizeOf β + bcValueWork f + bcValueWork p + bcListWork ts
+      1 + 3 * sizeOf β₀ + 3 * sizeOf β + bcValueWork f + bcValueWork p + bcListWork ts
   | .box v => 1 + v.transportWork
   | .adt T n _ αs ts vs =>
-      3 + sizeOf T + sizeOf n + sizeOf αs + bcListWork ts + Values.transportWork vs + vs.length
+      3 + sizeOf T + sizeOf n + 3 * sizeOf αs + bcListWork ts + Values.transportWork vs + vs.length
   | .bot none τ => 1 + sizeOf τ
   | .bot (some v) τ => 1 + v.transportWork + sizeOf τ
-  | .fnPtr _ αs τs τ_fn => 1 + sizeOf αs + bcListWork τs + bcValueWork τ_fn
+  | .fnPtr _ τs τ_fn _ => 1 + bcListWork τs + bcValueWork τ_fn
 
 noncomputable def Values.transportWork : List Value → Nat
   | [] => 0
@@ -241,9 +241,9 @@ theorem Values.NoHardPending.get {Alpha : Finset Lifetime} {vs : List Value}
   | nil => simp [Values.hardCount]
   | cons head tail ih => simp only [List.cons_append, Values.hardCount, ih, Nat.add_assoc]
 
-theorem BC.Values.AllValidLifetimes.get {Γ : BC.LftCtx} {τs : List BC.Value}
-    (h : BC.Values.AllValidLifetimes Γ τs) (i : Nat) (hi : i < τs.length) :
-    BC.Value.AllValidLifetimes Γ τs[i] := by
+theorem BC.Values.AllValidLifetimes.get {Γ : BC.LftCtx} {τs : List BC.Value} {A : List Nat}
+    (h : BC.Values.AllValidLifetimes Γ τs A) (i : Nat) (hi : i < τs.length) :
+    BC.Value.AllValidLifetimes Γ τs[i] A := by
   induction τs generalizing i with
   | nil => simp at hi
   | cons τ τs ih =>

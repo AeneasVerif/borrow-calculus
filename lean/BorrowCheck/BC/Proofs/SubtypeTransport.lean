@@ -36,9 +36,9 @@ def tyDT (T_d : TypeDecl) (τs : List Value) (j : Nat)
     *forgettability* transports. Those cannot be derived from the subtyping
     ones — deriving them is exactly `Subtype.forgettable_left`, which is
     downstream of this module. At a lifetime-only header (`τs = τs'`) they are
-    the identity, which is all `TypeDecl.fieldTypes_forgettable` needs. -/
+    the identity, which is all `TypeDecl.fieldTypes_forgettableLC` needs. -/
 structure SubstHdrT (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
-    (αs αs' : List (Option Lifetime)) (τs τs' : List Value) : Prop where
+    (αs αs' : List (Option LftVar)) (τs τs' : List Value) : Prop where
   /-- `Subtype-SharedBorrow` reads its inner type with *shared* subtyping, so the
       shared header travels along. -/
   shared : SubstHdr D Δ Γ T_d αs αs' τs τs'
@@ -79,14 +79,14 @@ structure SubstHdrT (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
 
 /-- The two argument lists have equal shapes. -/
 private theorem SubstHdrT.shape {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') :
     τs.map Value.shape = τs'.map Value.shape :=
   hdr.shared.shape
 
 /-- Two instantiations of the same well-formed declared type are compatible. -/
 private theorem SubstHdrT.compat {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') {g : Value}
     (hg : g.WellFormed D T_d.boundTyVarCtx) :
     Compat D (g.substDecl T_d αs τs) (g.substDecl T_d αs' τs') :=
@@ -95,7 +95,7 @@ private theorem SubstHdrT.compat {Γ : LftCtx} {T_d : TypeDecl}
 /-- The *raw* variance-indexed header premises, recovered by feeding
     `Subtype.refl` to the composed forms. -/
 private theorem SubstHdrT.tyV {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') :
     ∀ j (hj : j < T_d.typeVars.length),
       SubtypeV D Δ Γ (T_d.typeVars[j]).variance
@@ -115,7 +115,7 @@ private theorem SubstHdrT.tyV {Γ : LftCtx} {T_d : TypeDecl}
 
 /-- The header's variance transport itself. -/
 private theorem SubstHdrT.transport {Γ Γ' : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {f : Value} (hf : WfDeclTy D false p T_d f) :
     SubtypeV D Δ Γ' p (f.substDecl T_d αs τs) (f.substDecl T_d αs' τs') :=
@@ -128,7 +128,7 @@ private theorem SubstHdrT.transport {Γ Γ' : LftCtx} {T_d : TypeDecl}
 /-- The header comparison for a lifetime binder, read at the polarity the
     position demands. -/
 private theorem SubstHdrT.lftAt {Γ Γ' : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {i : Nat} (hi : i < T_d.lifetimes.length) {q : Variance}
     (hq : q ≤ (T_d.lifetimes[i]).variance) :
@@ -140,7 +140,7 @@ private theorem SubstHdrT.lftAt {Γ Γ' : LftCtx} {T_d : TypeDecl}
     hypotheses *are* the six statements, and the `WfVariance-Var` premise
     `p ≤ variance` upgrades the polarity side condition. -/
 private theorem SubstHdrT.varTrans {Γ Γ' : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {a : String} (hf : WfDeclTy D false p T_d (.var a))
     {Α : LftSet} {v w : Value} (d : Subtype D Δ Γ' Α v w) :
@@ -156,7 +156,7 @@ private theorem SubstHdrT.varTrans {Γ Γ' : LftCtx} {T_d : TypeDecl}
   | @var _ _ _ _ _ i hi heq hname hle =>
       injection heq with ha
       subst ha
-      have hsub : ∀ (βs : List (Option Lifetime)) (ρs : List Value),
+      have hsub : ∀ (βs : List (Option LftVar)) (ρs : List Value),
           (Value.var a).substDecl T_d βs ρs = tyDT T_d ρs i hi := by
         intro _ _
         simp only [Value.substDecl, tyDT, hname]
@@ -169,7 +169,7 @@ private theorem SubstHdrT.varTrans {Γ Γ' : LftCtx} {T_d : TypeDecl}
 
 /-- The `f = .var a` case for the forgettability half. -/
 private theorem SubstHdrT.varForget {Γ Γ' : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {a : String} (hf : WfDeclTy D false p T_d (.var a))
     {Α : LftSet} {ins : Bool} {g : Value} (h : Forgettable D Δ Γ' Α ins g) :
@@ -181,7 +181,7 @@ private theorem SubstHdrT.varForget {Γ Γ' : LftCtx} {T_d : TypeDecl}
   | @var _ _ _ _ _ i hi heq hname hle =>
       injection heq with ha
       subst ha
-      have hsub : ∀ (βs : List (Option Lifetime)) (ρs : List Value),
+      have hsub : ∀ (βs : List (Option LftVar)) (ρs : List Value),
           (Value.var a).substDecl T_d βs ρs = tyDT T_d ρs i hi := by
         intro _ _
         simp only [Value.substDecl, tyDT, hname]
@@ -234,11 +234,11 @@ private theorem DeclCtx.WellFormed.move_var_ne_contravariant {D : DeclCtx} (hD :
 /-- The header of a *lifetime-only* comparison. With the same type arguments on
     both sides every type-argument transport — subtyping and forgettability
     alike — is the identity, so only the lifetime comparisons have to be
-    supplied. This is the shape `TypeDecl.fieldTypes_forgettable` needs, where
+    supplied. This is the shape `TypeDecl.fieldTypes_forgettableLC` needs, where
     `AdtLftForgettable`'s witness differs from the actual arguments in its
     lifetimes only. -/
 theorem SubstHdrT.ofLft {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs : List Value}
+    {αs αs' : List (Option LftVar)} {τs : List Value}
     (hwf : SubstWfOk D T_d Δ τs τs)
     (hlft : ∀ l (hl : l < T_d.lifetimes.length),
       LftComp Γ (T_d.lifetimes[l]).variance
@@ -273,7 +273,7 @@ arbitrary derivation. The two-sided conclusions compose once more at the other
 endpoint. Primitive transitivity avoids recursion through the derivation. -/
 private theorem Subtype.substDeclTrans (hD : D.WellFormed)
     {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs')
     {Γ₀ : LftCtx} {Α : LftSet} {v₀ w₀ : Value} (d : Subtype D Δ Γ₀ Α v₀ w₀) :
     Ctx.Le Γ Γ₀ → ∀ {p : Variance} {f : Value}, WfDeclTy D false p T_d f →
@@ -339,7 +339,7 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
       exact Subtype.transRule (ht.of_le hp).out_contra.of_empty_alpha hd
 
 private theorem WfDeclTy.resLoan_components {p : Variance} {T_d : TypeDecl}
-    {α β : Option Lifetime} {gp gc gf : Value}
+    {α β : Option LftVar} {gp gc gf : Value}
     (h : WfDeclTy D false p T_d (.resLoan α gp gc β gf)) :
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
       α = some (T_d.lifetimes[i]).name ∧ p ≤ (T_d.lifetimes[i]).variance ∧
@@ -347,28 +347,31 @@ private theorem WfDeclTy.resLoan_components {p : Variance} {T_d : TypeDecl}
       WfDeclTy D false p T_d (.mutLoan β gf) := by
   obtain ⟨hv, hw⟩ := h
   cases hv with
-  | resLoan hi hj he hα hβ hαle hβle hp hc hf =>
+  | resLoan he hα hβ hp hc hf =>
       injection he
       subst_vars
       rw [Value.WellFormed.resLoan_iff] at hw
-      exact ⟨_, hi, rfl, hαle,
-        ⟨.mutBorrow hi rfl rfl hαle (hp rfl) hc,
-          Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩⟩,
-        ⟨.mutLoan hj rfl rfl hβle hf, Value.WellFormed.mutLoan_iff.mpr hw.2.2.2.2⟩⟩
+      obtain ⟨i, hi, hname, hαle⟩ := hα.free_of_LC hw.2.2.2.2.2.1
+      exact ⟨_, hi, by subst hname; rfl, hαle,
+        ⟨.mutBorrow rfl hα (hp rfl) hc,
+          Value.WellFormed.mutBorrow_iff.mpr
+            ⟨hw.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.2.1⟩⟩,
+        ⟨.mutLoan rfl hβ hf,
+          Value.WellFormed.mutLoan_iff.mpr ⟨hw.2.2.2.2.1, hw.2.2.2.2.2.2⟩⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
 private theorem WfDeclTy.resBorrow_component {p : Variance} {T_d : TypeDecl}
-    {α β : Option Lifetime} {gp gf : Value}
+    {α β : Option LftVar} {gp gf : Value}
     (h : WfDeclTy D false p T_d (.resBorrow α gp β gf)) :
     WfDeclTy D false p T_d (.mutBorrow β gf gp) := by
   obtain ⟨hv, hw⟩ := h
   cases hv with
-  | resBorrow hi hj he hα hβ hαle hβle hp hf =>
+  | resBorrow he hα hβ hp hf =>
       injection he
       subst_vars
       rw [Value.WellFormed.resBorrow_iff] at hw
-      exact ⟨.mutBorrow hj rfl rfl hβle hf hp,
-        Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2, hw.2.1⟩⟩
+      exact ⟨.mutBorrow rfl hβ hf hp,
+        Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2.1, hw.2.1, hw.2.2.2.2⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
 private theorem WfVariance.not_ifThenElse {shared : Bool} {p : Variance}
@@ -378,12 +381,12 @@ private theorem WfVariance.not_ifThenElse {shared : Bool} {p : Variance}
   | lit he => cases he
   | var hi he hname hle => cases he
   | tuple he hfields => cases he
-  | mutBorrow hi he hname hle hp hc => cases he
-  | shrBorrow hi he hname hle hc => cases he
-  | mutLoan hi he hname hle hc => cases he
-  | resBorrow hi hj he hα hβ hαle hβle hp hf => cases he
-  | resLoan hi hj he hα hβ hαle hβle hp hc hf => cases he
-  | shrLoanRegular hi he hname hle hc => cases he
+  | mutBorrow he hℓ hp hc => cases he
+  | shrBorrow he hℓ hc => cases he
+  | mutLoan he hℓ hc => cases he
+  | resBorrow he hα hβ hp hf => cases he
+  | resLoan he hα hβ hp hc hf => cases he
+  | shrLoanRegular he hℓ hc => cases he
   | shrLoanShared he hc => cases he
   | box he hc => cases he
   | adt he hd hlenα hlft hlenτ hargs => cases he
@@ -398,11 +401,11 @@ The `Forgettable` half is a self-contained induction:
 discharged by `Subtype.substDeclTrans` rather than by an induction hypothesis, so
 the `Subtype` and `SubtypeV` motives can be taken trivial.
 
-This is what lets `TypeDecl.fieldTypes_forgettable` — and hence
+This is what lets `TypeDecl.fieldTypes_forgettableLC` — and hence
 `Subtype.forgettable_left` — sit upstream of `Forgettable.substDecl`. -/
 theorem Forgettable.substDeclTrans (hD : D.WellFormed)
     {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs')
     {Γ₀ : LftCtx} {Α₀ : LftSet} {ins₀ : Bool} {g₀ : Value}
     (d : Forgettable D Δ Γ₀ Α₀ ins₀ g₀) :
@@ -437,11 +440,11 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
   case ifThenElse => intros; trivial
   case fnPtr => intros; trivial
   case ffnPtr =>
-      intro Γ' Α₀ ins v τs τ he hΓ p f hf
+      intro Γ' Α₀ ins v n C τs τ he hΓ p f hf
       have d : Forgettable D Δ Γ' Α₀ ins v := .fnPtr he
       subst he
       cases f with
-      | fnPtr fs f₀ =>
+      | fnPtr m fC fs f₀ =>
           exact ⟨fun _ _ => by simp only [Value.substDecl]; exact .fnPtr rfl,
             fun _ _ => by simp only [Value.substDecl]; exact .fnPtr rfl⟩
       | var a => exact hdr.varForget hΓ hf d
@@ -559,20 +562,20 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | resLoan γ gp gc δ gf =>
           obtain ⟨i, hi, rfl, hq, hmb, hml⟩ := hf.resLoan_components
           refine ⟨fun hp he => ?_, fun hp he => ?_⟩
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
+          · simp only [Value.substDecl] at he ⊢
             injection he
             subst_vars
             refine .resLoan rfl ?_ ?_
             · simpa only [Value.substDecl, Option.bind_some] using
-                (ihc hΓ hmb).1 hp (by simp only [Value.substDecl, Option.bind_some])
+                (ihc hΓ hmb).1 hp (by simp only [Value.substDecl])
             · simpa only [Value.substDecl] using
                 (ihf hΓ hml).1 hp (by simp only [Value.substDecl])
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
+          · simp only [Value.substDecl] at he ⊢
             injection he
             subst_vars
             refine .resLoan rfl ?_ ?_
             · simpa only [Value.substDecl, Option.bind_some] using
-                (ihc hΓ hmb).2 hp (by simp only [Value.substDecl, Option.bind_some])
+                (ihc hΓ hmb).2 hp (by simp only [Value.substDecl])
             · simpa only [Value.substDecl] using
                 (ihf hΓ hml).2 hp (by simp only [Value.substDecl])
       | var a => exact hdr.varForget hΓ hf d
@@ -699,7 +702,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
           obtain ⟨i, hi, rfl, hq, hgc⟩ := hf.mutBorrow_inv
           have hgp := hf.mutBorrow_inv_promise
           refine ⟨fun hp he => ?_, fun hp he => ?_⟩
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
+          · simp only [Value.substDecl] at he ⊢
             injection he with hβ hep hec
             subst hβ
             exact .mutBorrow rfl
@@ -707,7 +710,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
                 hp (Variance.reverse_le_reverse hp) hec hep).mono
                   (Ctx.Le.kill_le (hdr.lftAt hΓ hi (Variance.le_trans hp hq))))
               ((ihfc hΓ hgc).1 hp hec)
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
+          · simp only [Value.substDecl] at he ⊢
             injection he with hβ hep hec
             subst hβ
             exact .mutBorrow rfl
@@ -738,7 +741,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | mutLoan γ g =>
           obtain ⟨i, hi, rfl, hq, hg⟩ := hf.mutLoan_inv
           refine ⟨fun hp he => ?_, fun hp he => ?_⟩
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
+          · simp only [Value.substDecl] at he ⊢
             injection he with hβ hτ
             subst hβ
             refine .mutLoan rfl ((ih hΓ hg).1 hp hτ) ?_
@@ -746,7 +749,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
             · exact Or.inl h
             · exact Or.inr (LftDead.leDead h
                 (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)))
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
+          · simp only [Value.substDecl] at he ⊢
             injection he with hβ hτ
             subst hβ
             refine .mutLoan rfl ((ih hΓ hg).2 hp hτ) ?_
@@ -765,7 +768,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | shrLoan γ g =>
           obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
           refine ⟨fun hp he => ?_, fun hp he => ?_⟩
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
+          · simp only [Value.substDecl] at he ⊢
             injection he with hβ hτ
             subst hβ
             refine .shrLoan rfl ((ih hΓ hg).1 hp hτ) ?_
@@ -775,7 +778,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
                 (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))))
             · exact Or.inr (Or.inr ⟨γ₀, hmem, LftLe.trans
                 (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)) hle⟩)
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
+          · simp only [Value.substDecl] at he ⊢
             injection he with hβ hτ
             subst hβ
             refine .shrLoan rfl ((ih hΓ hg).2 hp hτ) ?_
@@ -944,7 +947,7 @@ The *shared* sub-header needs no extra input: a `Subtype` is a `SharedSubtype`
 theorem SubstHdrT.ofPositional (hD : D.WellFormed) {Γ : LftCtx} {T_d : TypeDecl}
     (hndl : (T_d.lifetimes.map LftBinder.name).Nodup)
     (hndt : (T_d.typeVars.map TyVarBinder.name).Nodup)
-    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
     (hwf : SubstWfOk D T_d Δ τs τs')
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
@@ -993,26 +996,25 @@ theorem SubstHdrT.ofPositional (hD : D.WellFormed) {Γ : LftCtx} {T_d : TypeDecl
   have hvar : ∀ j (hj : j < T_d.typeVars.length) (hlt : j < τs.length),
       (T_d.typeVars[j]).variance = T_d.tyVarVariance j :=
     fun j hj _ => (TypeDecl.tyVarVariance_getElem hj).symm
-  have hwfj : ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ := fun j hj =>
+  have hwfj : ∀ j (hj : j < τs.length), τs[j].WellFormedRec D Δ := fun j hj =>
     hwf.args τs[j] (List.getElem_mem hj)
-  have hwfj' : ∀ j (hj : j < τs'.length), τs'[j].WellFormed D Δ := fun j hj =>
+  have hwfj' : ∀ j (hj : j < τs'.length), τs'[j].WellFormedRec D Δ := fun j hj =>
     hwf.args' τs'[j] (List.getElem_mem hj)
   refine ⟨?_, TypeDecl.lftArg_bridge hndl hlenα hα, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- the shared sub-header
     refine SubstHdr.ofPositional hndl hndt hwf hlenα hα hlenτ ?_ ?_ ?_ ?_
     · exact fun j hj hp _ _ hΓ h =>
-        SharedSubtype.trans hD ((h.wellFormed_iff hD).mpr (hwfj j hj)) h
-          ((((hτ j hj).of_le hp).out_cov.toShared hD (hwfj j hj)).mono hΓ)
+        SharedSubtype.transRule h
+          ((((hτ j hj).of_le hp).out_cov.toSharedRec hD (hwfj j hj)).mono hΓ)
     · exact fun j hj hp _ _ hΓ h =>
-        SharedSubtype.trans hD
-          ((h.wellFormed_iff hD).mpr (hwfj' j (by omega))) h
-          ((((hτ j hj).of_le hp).out_contra.toShared hD (hwfj' j (by omega))).mono hΓ)
+        SharedSubtype.transRule h
+          ((((hτ j hj).of_le hp).out_contra.toSharedRec hD (hwfj' j (by omega))).mono hΓ)
     · exact fun j hj hp _ _ hΓ h =>
-        SharedSubtype.trans hD (hwfj j hj)
-          ((((hτ j hj).of_le hp).out_cov.toShared hD (hwfj j hj)).mono hΓ) h
+        SharedSubtype.transRule
+          ((((hτ j hj).of_le hp).out_cov.toSharedRec hD (hwfj j hj)).mono hΓ) h
     · exact fun j hj hp _ _ hΓ h =>
-        SharedSubtype.trans hD (hwfj' j (by omega))
-          ((((hτ j hj).of_le hp).out_contra.toShared hD (hwfj' j (by omega))).mono hΓ) h
+        SharedSubtype.transRule
+          ((((hτ j hj).of_le hp).out_contra.toSharedRec hD (hwfj' j (by omega))).mono hΓ) h
   · intro j hj hp Γ' Α w hΓ h
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).2]

@@ -91,13 +91,13 @@ theorem normalize_literal_place
       subst hv
       rw [← htarget] at hs
       exact (BC.SharedSubtype.usableMutLoan_not_copy
-        (UsableSharedLifetime.not_dead ⟨_, hal.1, hle⟩) hs
+        (not_dead_of_live_le hal.1 hle) hs
         (by simp only [BC.Value.AllValidLifetimes]) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
   | virtualMutLoan hv hle hmem hs =>
       subst hv
       rw [← htarget] at hs
       exact (BC.SharedSubtype.usableMutLoan_not_copy
-        (UsableSharedLifetime.not_dead ⟨_, hal.1, hle⟩) hs
+        (not_dead_of_live_le hal.1 hle) hs
         (by simp only [BC.Value.AllValidLifetimes]) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
   | cyclicMutLoan hv hmem hs =>
       subst hv
@@ -111,13 +111,9 @@ theorem normalize_literal_place
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | resLoanDeadRight
   | resBorrowRight | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
-  | fnPtr hv hs =>
-      subst hv
-      rw [← htarget] at hs
-      obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
-      obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hr
-      have hreach := Value.WellFormed.fnPtr_sharedView hw hs
-      simp [BC.Value.FnReachable] at hreach
+  | fnPtr hv hτ' =>
+      rw [← htarget] at hτ'
+      cases hτ'
 
 theorem source_literalPlace
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
@@ -285,14 +281,14 @@ theorem normalize_symbolic_place
       subst hv
       rw [← htarget] at hs
       exact (BC.SharedSubtype.usableMutLoan_not_copy
-        (UsableSharedLifetime.not_dead ⟨_, hal.1, hle⟩) hs
+        (not_dead_of_live_le hal.1 hle) hs
         (by simp only [BC.Value.AllValidLifetimes])
         (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
   | virtualMutLoan hv hle hmem hs =>
       subst hv
       rw [← htarget] at hs
       exact (BC.SharedSubtype.usableMutLoan_not_copy
-        (UsableSharedLifetime.not_dead ⟨_, hal.1, hle⟩) hs
+        (not_dead_of_live_le hal.1 hle) hs
         (by simp only [BC.Value.AllValidLifetimes])
         (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
   | cyclicMutLoan hv hmem hs =>
@@ -307,13 +303,9 @@ theorem normalize_symbolic_place
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | resLoanDeadRight
   | resBorrowRight | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
-  | fnPtr hv hs =>
-      subst hv
-      rw [← htarget] at hs
-      obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
-      obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hr
-      have hreach := Value.WellFormed.fnPtr_sharedView hw hs
-      simp [BC.Value.FnReachable] at hreach
+  | fnPtr hv hτ' =>
+      rw [← htarget] at hτ'
+      cases hτ'
 
 /-- `source_symbolicPlace`, additionally exposing the physical tag of the
     observed Boolean literal: it is the guard's preimage `s_r`. -/

@@ -506,19 +506,20 @@ private theorem writeRead_hidden_elim {v out : Value} {τ : BC.Value}
   · obtain ⟨α, p, c, β, f, rfl⟩ := reserved_image_step hres hs
     exact hplain
 
-private theorem imageStep_resLoan_inv {v : Value} {α β : Option Lifetime} {p c f : BC.Value}
+private theorem imageStep_resLoan_inv {v : Value} {α β : Option BC.LftVar}
+    {p c f : BC.Value}
     (hs : v.ImagePathStep .loan) (hto : v.toBC = .resLoan α p c β f) :
-    ∃ ℓ α₀ v_c vis β₀ β_l f_l ts,
-      v = .resLoan true ℓ α₀ α p v_c vis β₀ β_l f_l ts ∧
-      β = β_l ∧ v_c.toBC = c ∧ latestFuture f_l ts = f := by
+    ∃ ℓ α₀ α_l v_c vis β₀ β_l f_l ts,
+      v = .resLoan true ℓ α₀ α_l p v_c vis β₀ β_l f_l ts ∧ α = BC.LftVar.ofOpt α_l ∧
+      β = BC.LftVar.ofOpt β_l ∧ v_c.toBC = c ∧ latestFuture f_l ts = f := by
   cases v with
   | resLoan res ℓ α₀ α_l p_l v_c vis β₀ β_l f_l ts =>
       cases res with
       | false => simp [Value.ImagePathStep] at hs
       | true =>
-          simp only [Value.toBC, BC.Value.resLoan.injEq] at hto
+          simp only [Value.toBC, BC.Value.resLoan.injEq, BC.LftVar.monadLift_eq_ofOpt] at hto
           obtain ⟨rfl, rfl, hc, rfl, hf⟩ := hto
-          exact ⟨ℓ, α₀, v_c, vis, β₀, β_l, f_l, ts, rfl, rfl, hc, hf⟩
+          exact ⟨ℓ, α₀, α_l, v_c, vis, β₀, β_l, f_l, ts, rfl, rfl, rfl, hc, hf⟩
   | fakeMutLoan => simp [Value.toBC] at hto
   | shrLoan vis =>
       cases vis with
@@ -605,7 +606,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       intro old_l new_l read_l Pi_l hguard hto_old hread hwl hreal
       have himage := hreal.imageStep hguard
       obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
-      obtain ⟨ℓ, α₀, v_c, vis, β₀, β_l, f_l, ts, rfl, rfl, hto_c, hto_f⟩ :=
+      obtain ⟨ℓ, α₀, α_l, v_c, vis, β₀, β_l, f_l, ts, rfl, rfl, rfl, hto_c, hto_f⟩ :=
         imageStep_resLoan_inv himage hto_old
       simp only [BC.PathElem.toLLBCA, Value.childAt, Option.some.injEq] at hchild
       subst hchild
@@ -618,7 +619,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
               cases hv; cases hp
               subst ho
               have he := ih hk hto_c hread.resLoan_inv hw hb hrealInner
-              simp only [Value.toBC, he, hto_f]
+              simp only [Value.toBC, he, hto_f, BC.LftVar.monadLift_eq_ofOpt]
           | base hp hv => cases hp
           | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | mutLoan hv
           | shrLoan hv | fieldTuple hv | fieldCons hv => cases hv
@@ -718,7 +719,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨ℓ, Α_c, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨v_inner, rfl, hto_inner⟩ | hhidden
+        ⟨α', v_inner, rfl, rfl, hto_inner⟩ | hhidden
       · cases hread with
         | ifThenElse hv => cases hv
         | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
@@ -771,7 +772,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
                 subst hPiR
                 subst hout
                 have he := ih hk hto_inner hread.fakeMutLoan_inv hwl' hwr' hrealInner
-                simp only [Value.toBC, he]
+                simp only [Value.toBC, he, BC.LftVar.monadLift_eq_ofOpt]
             | _ => simp only [reduceCtorEq] at *
         | _ => simp at *
       · /- `toBC`'s hidden-ML case: the source is a hidden mutable loan, which no
@@ -787,7 +788,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       have himage := hreal.imageStep hguard
       obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
-      rcases toBC_mutBorrow_inv (.of_childAt hchild) hto_old with
+      rcases toBC_mutBorrow_inv (α := some _) (.of_childAt hchild) hto_old with
         ⟨ℓ, α₀, τ_p₀, v_cur, rfl, hto_cur⟩ | ⟨τ_p_0, τ_c_0, rfl⟩ | ⟨ℓ, Α_c, τ_p_0, τ_c_0, v_c, rfl⟩ | hhidden
       · simp only [Value.childAt, Option.some.injEq] at hchild
         subst hchild
@@ -817,7 +818,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
                 subst hPiR
                 subst hout
                 have he := ih hk hto_cur hread.derefMutBorrow_inv hwl' hwr' hrealInner
-                simp only [Value.toBC, he]
+                simp only [Value.toBC, he, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_some]
             | base hp _ => simp at hp
             | derefBox h _ _ _ => simp at h
             | derefShrBorrow h _ _ _ => simp at h
@@ -889,8 +890,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         have himage := hreal.imageStep hguard
         obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
         simp only [BC.PathElem.toLLBCA] at hchild hread hwl
-        obtain ⟨ℓ, v_inner, rfl, hto_inner⟩ :=
-          (toBC_shrLoan_inv (.of_childAt hchild) hto_old).resolve_right
+        obtain ⟨α', rfl, ℓ, v_inner, rfl, hto_inner⟩ :=
+          (toBC_shrLoan_inv_lftVar (.of_childAt hchild) hto_old).resolve_right
             (fun hhidden => writeRead_hidden_elim hguard hhidden hread himage trivial)
         simp only [Value.childAt, Option.some.injEq] at hchild
         subst hchild
@@ -917,7 +918,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
                 subst hPiR
                 subst hout
                 have he := ih (Or.inr hk) hto_inner hread.shrLoan_inv hwl' hwr' hrealInner
-                simp only [Value.toBC, he]
+                simp only [Value.toBC, he, BC.LftVar.monadLift_eq_ofOpt]
             | base hp _ => simp at hp
             | derefBox h _ _ _ => simp at h
             | derefMutBorrow h _ _ _ => simp at h

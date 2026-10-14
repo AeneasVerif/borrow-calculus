@@ -192,10 +192,10 @@ inductive EvalRv (D : BC.DeclCtx) : Env → BC.Rvalue → Value → Env → Prop
       id_box ∉ Ω'.boxSet ∪ v_c.boxSet → v = .box id_box v_c →
       EvalRv D Ω rv v Ω'
   | fnPtr : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value} {f : String}
-      {f_d : BC.FunDecl} {αs : List BC.Lifetime} {τs : List BC.Value},
-      rv = .fnPtr f αs τs →
+      {f_d : BC.FunDecl} {n : Nat} {κs : List BC.LftVar} {τs : List BC.Value},
+      rv = .fnPtr f n κs τs →
       D.HasFunDecl f f_d →
-      αs.length = f_d.lifetimes.length →
+      κs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
       v = .fnPtr f τs →
       Ω' = Ω →

@@ -95,7 +95,7 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
     (hr : EnvRead Ω pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future base suffix))
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f_l ts_l current))
     (hbase : BC.SharedSubtype D Δ.toBC Γ base initial)
-    (hli : initial.AllValidLifetimes Γ)
+    (hli : initial.AllValidLifetimes Γ) (hlci : initial.LCv [])
     (hprep : Call.SupportedMatchPreparation D Δ Γ Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_l ++ [PathElem.loan]) w)
     (hnew : SharedSubtypeVT D Δ Γ w η)
@@ -116,12 +116,12 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
   cases hloan₁.det hloan'
   have hcurrentW := Env.wellFormed_read_at hwf₁.bindingsWf hwread
   have himage : BC.SharedSubtype D Δ.toBC Γ w.toBC initial :=
-    .transRule (htyped.toShared hwf₁.declsWf hcurrentW.toBC)
-      (.transRule (hbase₁.toShared hwf₁.declsWf
+    .transRule (htyped.toSharedRec hwf₁.declsWf hcurrentW.toBC)
+      (.transRule (hbase₁.toSharedRec hwf₁.declsWf
         (Env.wellFormed_read_at hwf₁.bindingsWf hr₁).2.2.2.2.2.2.1) hbase)
   obtain ⟨bases, hsnap, htable, hi₂⟩ := Call.SupportedMatchPreparation.snapshot_all hi₁
   have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
-    hwread hli htable himage hnew hcf
+    hwread hli hlci htable himage hnew hcf
   obtain ⟨base₂, suffix₂, hr₂, -⟩ := hsnap.preparation.read_crb hi₁ hr₁
   obtain ⟨loanSame, hloanSame, hstar⟩ := hloan₁.cyclicSnapshot bases
   simp only [Value.cyclicSnapshot] at hstar

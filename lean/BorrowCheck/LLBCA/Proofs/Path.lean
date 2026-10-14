@@ -1642,7 +1642,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     | var =>
         cases v with
         | ifThenElse => simp [Value.childAt] at hc
-        | fnPtr _ _ _ _ => simp [Value.childAt] at hc
+        | fnPtr _ _ _ => simp [Value.childAt] at hc
         | var _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc
             subst hc
@@ -1667,7 +1667,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     | deref =>
         cases v with
         | ifThenElse => simp [Value.childAt] at hc
-        | fnPtr _ _ _ _ => simp [Value.childAt] at hc
+        | fnPtr _ _ _ => simp [Value.childAt] at hc
         | box _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.derefBox rfl rfl hr
         | mutBorrow _ _ _ _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc
@@ -1692,7 +1692,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     | loan =>
         cases v with
         | ifThenElse => simp [Value.childAt] at hc
-        | fnPtr _ _ _ _ => simp [Value.childAt] at hc
+        | fnPtr _ _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.shrLoan rfl rfl hr
         | virtualMutLoan _ _ _ _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc; subst hc
@@ -1729,7 +1729,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     | bot =>
         cases v with
         | ifThenElse => simp [Value.childAt] at hc
-        | fnPtr _ _ _ _ => simp [Value.childAt] at hc
+        | fnPtr _ _ _ => simp [Value.childAt] at hc
         | bot v _ =>
             cases v with
             | none => simp [Value.childAt] at hc
@@ -1756,7 +1756,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     | cycle =>
         cases v with
         | ifThenElse => simp [Value.childAt] at hc
-        | fnPtr _ _ _ _ => simp [Value.childAt] at hc
+        | fnPtr _ _ _ => simp [Value.childAt] at hc
         | cyclicMutBorrow _ _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc; subst hc
             exact Read.cyclicMutBorrow rfl rfl hr
@@ -1780,7 +1780,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     | field i =>
         cases v with
         | ifThenElse => simp [Value.childAt] at hc
-        | fnPtr _ _ _ _ => simp [Value.childAt] at hc
+        | fnPtr _ _ _ => simp [Value.childAt] at hc
         | tuple vs => exact Read.fieldTuple rfl hc rfl hr
         | adt _ _ _ _ _ υs => exact Read.fieldAdt rfl hc rfl hr
         | lit _ _ => simp [Value.childAt] at hc
@@ -2641,8 +2641,8 @@ theorem PlaceEval.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
     lifetime, the only ones a place evaluation inspects. -/
 theorem PlaceEval.mono_capa {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {k : Capa}
-    (hΓΓ' : ∀ {γ : Lifetime} {α : Option Lifetime}, k = .deref γ →
-      BC.LftLe Γ (some γ) α → BC.LftLe Γ' (some γ) α)
+    (hΓΓ' : ∀ {γ : Lifetime} {α : Option BC.LftVar}, k = .deref γ →
+      BC.LftLe Γ (some (.free γ)) α → BC.LftLe Γ' (some (.free γ)) α)
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval Γ' Ω π v P k v' π' := by
   induction h with

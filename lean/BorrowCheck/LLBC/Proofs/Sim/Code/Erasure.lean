@@ -36,7 +36,8 @@ def eraseRv : BC.Rvalue → BC.Rvalue
   | .binOp b op₀ op₁ => .binOp b (eraseOp op₀) (eraseOp op₁)
   | .unOp u op₀ => .unOp u (eraseOp op₀)
   | .new op₀ => .new (eraseOp op₀)
-  | .fnPtr f αs τs => .fnPtr f (αs.map fun _ => erasedLft) (τs.map BC.Value.eraseLifetimes)
+  | .fnPtr f n αs τs =>
+      .fnPtr f n (αs.map fun _ => .free erasedLft) (τs.map BC.Value.eraseLifetimes)
 
 mutual
 
@@ -47,7 +48,8 @@ def eraseStmt : BC.Statement → BC.Statement
   | .free p => .free p
   | .call p f αs τs ops =>
       .call p f (αs.map fun _ => erasedLft) (τs.map BC.Value.eraseLifetimes) (ops.map eraseOp)
-  | .callPtr p op ops => .callPtr p (eraseOp op) (ops.map eraseOp)
+  | .callPtr p op αs ops =>
+      .callPtr p (eraseOp op) (αs.map fun _ => some erasedLft) (ops.map eraseOp)
   | .return => .return
   | .break n => .break n
   | .continue n => .continue n
@@ -110,13 +112,17 @@ theorem erased_list_relation {vs ws : List BC.Value}
 
 theorem value_wf_of_erasure {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Value}
     (hD : D.WellFormed) (hv : v.WellFormed D δ)
-    (he : v.eraseLifetimes = w.eraseLifetimes) : w.WellFormed D δ :=
-  (compat_of_eraseLifetimes hD hv he.symm).1
+    (he : v.eraseLifetimes = w.eraseLifetimes) : w.WellFormed D δ := by
+  refine ⟨BC.Value.LC_of_mapOptLifetimes (fun _ => none) w ?_,
+    (compat_of_eraseLifetimes hD hv.toRec he.symm).1⟩
+  have hlc : v.eraseLifetimes.LC [] := BC.Value.LC_mapOptLifetimes (fun _ => none) v hv.toLC
+  rw [he] at hlc
+  exact hlc
 
 theorem value_compat_of_erasure {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Value}
     (hD : D.WellFormed) (hv : v.WellFormed D δ)
     (he : v.eraseLifetimes = w.eraseLifetimes) : BC.Compat D v w :=
-  (compat_of_eraseLifetimes hD hv he.symm).2.symm
+  (compat_of_eraseLifetimes hD hv.toRec he.symm).2.symm
 
 theorem value_shape_of_erasure {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Value}
     (hD : D.WellFormed) (hv : v.WellFormed D δ)
@@ -199,7 +205,7 @@ theorem rvalue_erasure_inv {rv rv' : BC.Rvalue}
         eraseOp op₀ = eraseOp op'₀ ∧
         eraseOp op₁ = eraseOp op'₁
     | .new op => ∃ op', rv' = .new op' ∧ eraseOp op = eraseOp op'
-    | .fnPtr f αs ts => ∃ βs ts', rv' = .fnPtr f βs ts' ∧ αs.length = βs.length ∧
+    | .fnPtr f n αs ts => ∃ βs ts', rv' = .fnPtr f n βs ts' ∧ αs.length = βs.length ∧
         ts.map BC.Value.eraseLifetimes = ts'.map BC.Value.eraseLifetimes := by
   cases rv with
   | op op =>
@@ -252,11 +258,11 @@ theorem rvalue_erasure_inv {rv rv' : BC.Rvalue}
           simp only [eraseRv, BC.Rvalue.new.injEq] at h
           exact ⟨op', rfl, h⟩
       | op | mutBorrow | resBorrow | shrBorrow | unOp | binOp | fnPtr => simp [eraseRv] at h
-  | fnPtr f αs ts =>
+  | fnPtr f n αs ts =>
       cases rv' with
-      | fnPtr g βs ts' =>
+      | fnPtr g m βs ts' =>
           simp only [eraseRv, BC.Rvalue.fnPtr.injEq] at h
-          obtain ⟨rfl, hα, ht⟩ := h
+          obtain ⟨rfl, rfl, hα, ht⟩ := h
           exact ⟨βs, ts', rfl, by simpa only [List.length_map] using congrArg List.length hα, ht⟩
       | op | mutBorrow | resBorrow | shrBorrow | unOp | binOp | new => simp [eraseRv] at h
 
@@ -286,7 +292,8 @@ theorem statement_erasure_inv {s s' : BC.Statement}
           eraseLitBranches branches' ∧
         eraseFallback fallback =
           eraseFallback fallback'
-    | .callPtr p op ops => ∃ op' ops', s' = .callPtr p op' ops' ∧
+    | .callPtr p op αs ops => ∃ op' βs ops', s' = .callPtr p op' βs ops' ∧
+        αs.length = βs.length ∧
         eraseOp op = eraseOp op' ∧
         ops.map eraseOp = ops'.map eraseOp := by
   cases s with
@@ -368,12 +375,13 @@ theorem statement_erasure_inv {s s' : BC.Statement}
           exact ⟨p', branches', fallback', rfl, h⟩
       | abort | nop | «return» | «break» | «continue» | free | assign | call | loop | «match» | callPtr =>
           simp [eraseStmt] at h
-  | callPtr p op ops =>
+  | callPtr p op αs ops =>
       cases s' with
-      | callPtr q op' ops' =>
+      | callPtr q op' βs ops' =>
           simp only [eraseStmt, BC.Statement.callPtr.injEq] at h
-          obtain ⟨rfl, hop, hops⟩ := h
-          exact ⟨op', ops', rfl, hop, hops⟩
+          obtain ⟨rfl, hop, hα, hops⟩ := h
+          exact ⟨op', βs, ops', rfl,
+            by simpa only [List.length_map] using congrArg List.length hα, hop, hops⟩
       | abort | nop | «return» | «break» | «continue» | free | assign | call | loop | «match»
       | switch => simp [eraseStmt] at h
 

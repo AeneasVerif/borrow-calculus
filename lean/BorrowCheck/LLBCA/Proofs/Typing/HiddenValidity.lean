@@ -88,9 +88,8 @@ def Value.AllValidLifetimesH (Γ Γh : BC.LftCtx) : Value → Prop
       (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ Values.AllValidLifetimesH Γ Γh vs
   | .bot none _ => True
   | .bot (some v) _ => Value.AllValidLifetimesH Γ Γh v
-  | .fnPtr _ αs τs τ_fn =>
-      (∀ α ∈ αs, BC.LftLiveOpt Γ α) ∧ (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧
-        τ_fn.AllValidLifetimes Γ
+  | .fnPtr _ τs τ_fn τ_fn_0 =>
+      (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ τ_fn.AllValidLifetimes Γ ∧ τ_fn_0.AllValidLifetimes Γ
   | .ifThenElse _ _ v τ_i_0 τ =>
       v.AllValidLifetimesH Γ Γh ∧ τ_i_0.AllValidLifetimes Γ ∧ τ.AllValidLifetimes Γ
 
@@ -215,10 +214,11 @@ end
 
 theorem liveOptH_mono {Γ Γ' : BC.LftCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
-    {α : Option Lifetime} (h : BC.LftLiveOpt Γ α) : BC.LftLiveOpt Γ' α := by
-  cases α with
-  | none => trivial
-  | some α => exact hlive α h
+    {α : Option BC.LftVar} (h : BC.LftLiveOpt Γ α) : BC.LftLiveOpt Γ' α := by
+  rcases α with _ | ⟨α⟩ | b
+  · trivial
+  · exact hlive α h
+  · exact h.elim
 
 private theorem bcMono {Γ Γ' : BC.LftCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α) {τ : BC.Value}
@@ -300,8 +300,7 @@ theorem Value.AllValidLifetimesH.toValid {Γ Γh : BC.LftCtx}
           exact ⟨fun α hα => liveOptH_mono hl (h.1 α hα), bcMonoAll hl h.2.1,
             Values.AllValidLifetimesH.toValid hl (vs := vs) h.2.2⟩
   | .bot none _, h => h
-  | .fnPtr .., h => ⟨fun α hα => liveOptH_mono hl (h.1 α hα), fun τ hτ => bcMono hl (h.2.1 τ hτ),
-      bcMono hl h.2.2⟩
+  | .fnPtr .., h => ⟨fun τ hτ => bcMono hl (h.1 τ hτ), bcMono hl h.2.1, bcMono hl h.2.2⟩
   | .bot (some w) _, h => Value.AllValidLifetimesH.toValid hl (v := w) h
   | .ifThenElse _ _ w _ _, h =>
       ⟨Value.AllValidLifetimesH.toValid hl (v := w) h.1, bcMono hl h.2.1, bcMono hl h.2.2⟩

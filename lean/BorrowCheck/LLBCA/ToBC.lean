@@ -62,7 +62,7 @@ def Value.toBC : Value → BC.Value
   | .adt Τ _ false (some αs) τs _ => .adt Τ αs τs
   | .adt Τ _ false none τs _ => .adt Τ [] τs
   | .bot _ τ => .bot τ
-  | .fnPtr f αs τs τ_fn => τ_fn
+  | .fnPtr f τs τ_fn τ_fn_0 => τ_fn
   | .ifThenElse s b v τ_i_0 τ =>
       if b then .ifThenElse s v.toBC τ else .ifThenElse s τ v.toBC
 
@@ -73,8 +73,9 @@ set_option linter.unusedVariables false in
     initial views, loans their initial lifetime and base future type, and
     wrappers that are invisible to BC are transparent. Literals keep their
     actual value, the inactive branch of a conditional value uses its
-    pinned initial view, and a function pointer uses its instantiated
-    signature.
+    pinned initial view, and a function pointer uses its visible type. (The
+    declaration context `D` is no longer used; it is kept for the existing
+    callers.)
 
     See `doc/Proofs/llbca.typ` (§ Conversion from LLBCα to BC,
     Definition (shared core view)). -/
@@ -107,7 +108,7 @@ def Value.sharedCore (D : BC.DeclCtx) : Value → BC.Value
   | .adt T n cons αs τs υs => .cons T n τs (υs.map (Value.sharedCore D))
   | .bot none τ => .bot τ
   | .bot (some v) τ => v.sharedCore D
-  | .fnPtr f αs τs τ_fn => (D.fnSig f αs τs).type
+  | .fnPtr _ _ τ_fn τ_fn_0 => τ_fn_0
   | .ifThenElse s b v τ_i_0 τ =>
       if b then .ifThenElse s (v.sharedCore D) τ_i_0 else .ifThenElse s τ_i_0 (v.sharedCore D)
 termination_by v => sizeOf v

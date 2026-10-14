@@ -65,7 +65,7 @@ private theorem weak_heads_except
       (by simp [Value.loanId]) (by simpa [Value.mutBorrowId] using hne)
     obtain ⟨δ₀, δ, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
     exact ⟨π_b, δ₀, δ, tp₀', tp', vc', hbr',
-      BC.Compat.ofShape (hr.weak_value hb).1 (hbr'.weak_value hb).2.2.1
+      BC.Compat.ofShapeRec (hr.weak_value hb).1 (hbr'.weak_value hb).2.2.1
         (hf.symm.trans (hc.toShape.trans hp.symm))⟩
   · intro π ℓ β₀ β pin tp vc hr
     have hne : ℓ ≠ k := by intro he; subst ℓ; exact (hgone hr).2 rfl
@@ -76,7 +76,7 @@ private theorem weak_heads_except
       (by simpa [Value.loanId] using hne) (by simp [Value.mutBorrowId])
     obtain ⟨vis', δ₀, δ, tf', ts', rfl, hf⟩ := WeakHeads.mutLoan hloan.symm
     exact ⟨π_l, vis', δ₀, δ, tf', ts', hl',
-      BC.Compat.ofShape (hl'.weak_value hb).1 (hr.weak_value hb).2.2.1
+      BC.Compat.ofShapeRec (hl'.weak_value hb).1 (hr.weak_value hb).2.2.1
         (hf.trans (hc.toShape.trans hp))⟩
   · intro π vis ℓ A α tf ts hr
     have hne : ℓ ≠ k := by intro he; subst ℓ; exact (hgone hr).1 rfl
@@ -87,7 +87,7 @@ private theorem weak_heads_except
       (by simp [Value.loanId]) (by simpa [Value.mutBorrowId] using hne)
     obtain ⟨δ, tp'₀, tp', tc'₀, tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
     exact ⟨π_b, δ, tp'₀, tp', tc'₀, tc', vc', hbr',
-      BC.Compat.ofShape (hbr'.weak_value hb).2.2.1.toBC (hr.weak_value hb).1
+      BC.Compat.ofShapeRec (hbr'.weak_value hb).2.2.1.toBC (hr.weak_value hb).1
         (hp.trans (hc.toShape.trans hf))⟩
   · intro π ℓ A β tp₀ tp tc₀ tc vc hr
     have hne : ℓ ≠ k := by intro he; subst ℓ; exact (hgone hr).2 rfl
@@ -98,7 +98,7 @@ private theorem weak_heads_except
       (by simpa [Value.loanId] using hne) (by simp [Value.mutBorrowId])
     obtain ⟨vis', δ, tf', ts', rfl, hf⟩ := WeakHeads.cyclicLoan hloan.symm
     exact ⟨π_l, vis', δ, tf', ts', hl',
-      BC.Compat.ofShape (hr.weak_value hb).2.2.1.toBC (hl'.weak_value hb).1
+      BC.Compat.ofShapeRec (hr.weak_value hb).2.2.1.toBC (hl'.weak_value hb).1
         (hp.symm.trans (hc.toShape.trans hf.symm))⟩
 
   · intros; rename_i hl hr

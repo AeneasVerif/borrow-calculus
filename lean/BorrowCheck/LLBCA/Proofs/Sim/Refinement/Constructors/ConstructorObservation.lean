@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ObservationImage
 
+public import BorrowCheck.BC.Proofs.HR.LCv
 @[expose] public section
 
 namespace BorrowCheck.BC
@@ -15,14 +16,14 @@ def Value.ConstructorHead : Value → Prop
   | .resBorrow _ _ (some _) _ => True
   | τ => τ.ObservationHead
 
-private theorem Value.ConstructorHead.resLoan_inner {α β : Option Lifetime} {p c f : Value}
+private theorem Value.ConstructorHead.resLoan_inner {α β : Option LftVar} {p c f : Value}
     (h : (Value.resLoan α p c β f).ConstructorHead) :
     (Value.mutLoan β f).ConstructorHead := by
   cases β with
   | none => exact h
   | some => exact h
 
-private theorem Value.ConstructorHead.resBorrow_inner {α β : Option Lifetime} {p f : Value}
+private theorem Value.ConstructorHead.resBorrow_inner {α β : Option LftVar} {p f : Value}
     (h : (Value.resBorrow α p β f).ConstructorHead) :
     (Value.mutBorrow β f p).ConstructorHead := by
   cases β with
@@ -94,7 +95,7 @@ private theorem Value.constructorHead_of_observed
           simpa only [LLBCA.sharedAdtHead, decide_eq_true LftDead.empty,
             Bool.true_and, accessFields, if_pos LftDead.empty] using hh
       | some α =>
-          have hd : ¬ LftDead Γ (some α) := fun hd => hd.not_live hl.1
+          have hd : ¬ LftDead Γ (some α) := LftValidOrBound.not_dead hl.1
           rcases hh with hh | ⟨kind, β, vs, hh⟩
           · simp only [LLBCA.sharedAdtHead, decide_eq_false hd, Bool.false_and,
               Bool.false_eq_true] at hh
@@ -109,7 +110,7 @@ private theorem Value.constructorHead_of_observed
           simpa only [LLBCA.sharedAdtHead, decide_eq_true LftDead.empty,
             Bool.true_and, accessFields, if_pos LftDead.empty] using hh
       | some β =>
-          have hd : ¬ LftDead Γ (some β) := fun hd => hd.not_live hl.2.1
+          have hd : ¬ LftDead Γ (some β) := LftValidOrBound.not_dead hl.2.1
           rcases hh with hh | ⟨kind, γ, vs, hh⟩
           · simp only [LLBCA.sharedAdtHead, decide_eq_false hd, Bool.false_and,
               Bool.false_eq_true] at hh
@@ -155,7 +156,7 @@ private theorem Value.constructorHead_observed
       cases β with
       | none => exact hh.elim
       | some β =>
-          have hd : ¬ LftDead Γ (some β) := fun hd => hd.not_live hl.2.1
+          have hd : ¬ LftDead Γ (some β) := LftValidOrBound.not_dead hl.2.1
           exact .inr ⟨2, some β, [p], by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
   | lit | var | tuple | mutBorrow | shrBorrow | box | adt | cons | bot | symbolic | ifThenElse | fnPtr =>
       exact (SharedSubtype.refl (D := .empty) (Δ := .empty) rfl).observed_head hh hl
@@ -175,7 +176,7 @@ private theorem SharedSubtype.constructor_observed
 theorem SharedSubtype.constructor_mutLoan_dead
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
     (h : SharedSubtype D Δ Γ source target) :
-    ∀ {α : Option Lifetime} {inner : Value}, source = .mutLoan α inner →
+    ∀ {α : Option LftVar} {inner : Value}, source = .mutLoan α inner →
       target.AllValidLifetimes Γ → target.ConstructorHead →
       LftDead Γ α := by
   intro α inner hs hl hh
@@ -190,7 +191,7 @@ theorem SharedSubtype.constructor_mutLoan_dead
 theorem SharedSubtype.constructor_resLoan_dead
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
     (h : SharedSubtype D Δ Γ source target)
-    {α β : Option Lifetime} {p c f : Value}
+    {α β : Option LftVar} {p c f : Value}
     (hs : source = .resLoan α p c β f)
     (hl : target.AllValidLifetimes Γ) (hh : target.ConstructorHead) :
     LftDead Γ β := by
@@ -248,7 +249,7 @@ theorem SharedSubtypeVT.constructor_child
       intro Α allow e child hdesc hw hvl htl hh
       subst_vars
       have hd := hs.constructor_mutLoan_dead rfl htl hh
-      exact (UsableSharedLifetime.not_dead ⟨_, hvl.1, hle⟩ hd).elim
+      exact (not_dead_of_live_le hvl.1 hle hd).elim
   | fakeMutLoan hv ht hle hs ih =>
       intro Α allow e child hdesc hw hvl htl hh
       subst_vars
@@ -328,8 +329,8 @@ theorem SharedSubtypeVT.cml_constructor_base
       intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases hv
       cases he
-      have hb := (hw.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.1
-      refine BC.SharedSubtype.trans hD hw.2.2.2.1 ?_ hs
+      have hb := (hw.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.1
+      refine BC.SharedSubtype.transRule ?_ hs
       exact .mutLoanRight rfl rfl (hb.mono (BC.Ctx.Le.kill_self _ _))
   | mutLoanRight ht hs ih =>
       intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
@@ -417,13 +418,13 @@ theorem SharedSubtypeVT.reserved_constructor_base
       intro base Α allow he hw hD hl hh
       subst hv
       cases Option.some.inj he
-      have hp := (hw.2.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.2.2.1
+      have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.1
       exact .transRule (.resBorrow rfl rfl hα hβ hp hf) hs
   | cyclicResBorrow hv ht hβ hm hf hs =>
       intro base Α allow he hw hD hl hh
       subst hv; subst ht
       cases Option.some.inj he
-      have hp := (hw.2.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.2.1
+      have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.1
       exact .mutBorrow rfl rfl hβ hf (.transRule hp hs)
   | mutLoanRight ht hs ih =>
       intro base Α allow he hw hD hl hh
@@ -478,7 +479,7 @@ private theorem SharedSubtypeVT.constructor_reserved_child
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {child : Value}, v.reservedEntryChild = some child →
       v.AllValidLifetimes Γ → τ.AllValidLifetimes Γ → τ.ConstructorHead →
-      τ.WellFormed D Δ.toBC →
+      τ.WellFormedRec D Δ.toBC →
       SharedSubtypeVT D Δ Γ child τ := by
   induction h with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
@@ -489,7 +490,7 @@ private theorem SharedSubtypeVT.constructor_reserved_child
       intro child he hvl htl hh htw
       cases hv
       have hd := hb.constructor_resLoan_dead rfl htl hh
-      exact (UsableSharedLifetime.not_dead ⟨_, hvl.2.2.1, hle⟩ hd).elim
+      exact (not_dead_of_live_le hvl.2.2.1 hle hd).elim
   | activatedResLoanSkip hv hs ih | activatedResBorrowSkip hv hs ih =>
       intro child he hvl htl hh htw
       cases hv
@@ -501,18 +502,18 @@ private theorem SharedSubtypeVT.constructor_reserved_child
       rename_i α inner
       cases α with
       | none => exact .mutLoanRight rfl (ih he hvl htl.2 hh
-          (BC.Value.WellFormed.mutLoan_iff.mp htw))
+          (BC.Value.WellFormedRec.mutLoan_iff.mp htw))
       | some => exact hh.elim
   | shrLoanRight ht hs ih =>
       intro child he hvl htl hh htw
       cases ht
-      exact .shrLoanRight rfl (ih he hvl htl.2 hh (BC.Value.WellFormed.shrLoan_iff.mp htw))
+      exact .shrLoanRight rfl (ih he hvl htl.2 hh (BC.Value.WellFormedRec.shrLoan_iff.mp htw))
   | activatedResLoan hv ht hd hc hs hp ih =>
       intro child he hvl htl hh htw
       cases hv
       cases Option.some.inj he
       cases ht
-      simp only [BC.Value.WellFormed] at htw
+      simp only [BC.Value.WellFormedRec] at htw
       exact .resLoanDeadRight rfl hd htw.1 (htw.1.symm.trans htw.2.1) hp
   | activatedResBorrow hv ht hs ih =>
       intro child he hvl htl hh htw
@@ -522,17 +523,17 @@ private theorem SharedSubtypeVT.constructor_reserved_child
   | resLoanDeadRight ht hd hpc hcf hs ih =>
       intro child he hvl htl hh htw
       cases ht
-      simp only [BC.Value.WellFormed] at htw
+      simp only [BC.Value.WellFormedRec] at htw
       exact .resLoanDeadRight rfl hd hpc hcf
         (ih he hvl ⟨htl.2.1, htl.2.2.2.2⟩ hh.resLoan_inner
-          (BC.Value.WellFormed.mutLoan_iff.mpr htw.2.2.2.2))
+          (BC.Value.WellFormedRec.mutLoan_iff.mpr htw.2.2.2.2))
   | resBorrowRight ht hs ih =>
       intro child he hvl htl hh htw
       cases ht
-      simp only [BC.Value.WellFormed] at htw
+      simp only [BC.Value.WellFormedRec] at htw
       exact .resBorrowRight rfl
         (ih he hvl ⟨htl.2.1, htl.2.2.2, htl.2.2.1⟩ hh.resBorrow_inner
-          (BC.Value.WellFormed.mutBorrow_iff.mpr ⟨htw.1.symm, htw.2.2, htw.2.1⟩))
+          (BC.Value.WellFormedRec.mutBorrow_iff.mpr ⟨htw.1.symm, htw.2.2, htw.2.1⟩))
   | bot ht hc =>
       intro child he hvl htl hh htw
       cases ht
@@ -667,7 +668,7 @@ theorem PlaceEval.constructor_observation_forward
       have hrchild := hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hcw := Env.wellFormed_read_at hwf.bindingsWf hrchild
       have himage := hwf.toWellFormed.cml_payload_view hwf.declsWf hr hb (List.mem_cons_self)
-      have hbound := BC.SharedSubtype.trans hwf.declsWf hcw.toBC himage hbase
+      have hbound := BC.SharedSubtype.transRule himage hbase
       exact ih hP hrchild (SharedSubtypeVT.trans hwf.declsWf hcw
         (hwf.sharedSubtype_refl hrchild rfl)
         hbound)
@@ -695,9 +696,8 @@ private theorem SharedSubtype.accessReady_back
     (motive_1 := fun Γ v w _ => accessReady kind Γ w → accessReady kind Γ v)
     (motive_2 := fun _ _ _ _ _ => True)
   case fnPtr =>
-    intro Γ v₀ v₁ τs τs' τ τ' hv hw hlen hs ht ihs iht hh
-    subst hw
-    exact hh.elim
+    intros; subst_vars
+    simp_all only [accessReady]
   case literalValue =>
     intros; subst_vars
     simp_all only [Literal.Val.toType, accessReady]
@@ -785,16 +785,16 @@ def accessHead : Value → Value
 
 private theorem accessHead_subtype
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {kind : Nat} {v : Value}
-    (hw : v.WellFormed D Δ) (hr : accessReady kind Γ v) :
+    (hw : v.WellFormedRec D Δ) (hr : accessReady kind Γ v) :
     SharedSubtype D Δ Γ v (accessHead v) := by
   cases v with
   | mutLoan α v =>
       exact .mutLoanDeadLeft rfl rfl hr.1
-        (accessHead_subtype (Value.WellFormed.mutLoan_iff.mp hw) hr.2)
+        (accessHead_subtype (Value.WellFormedRec.mutLoan_iff.mp hw) hr.2)
   | shrLoan α v =>
-      exact .shrLoanLeft rfl rfl (accessHead_subtype (Value.WellFormed.shrLoan_iff.mp hw) hr)
+      exact .shrLoanLeft rfl rfl (accessHead_subtype (Value.WellFormedRec.shrLoan_iff.mp hw) hr)
   | resLoan α p c β f =>
-      have hw := Value.WellFormed.resLoan_iff.mp hw
+      have hw := Value.WellFormedRec.resLoan_iff.mp hw
       exact .transRule
         (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl))
         (.transRule (.resLoanActivate rfl rfl .empty hw.1 (hw.1.symm.trans hw.2.1))
@@ -858,8 +858,8 @@ private def AccessHeadForm (Γ : LftCtx) (kind : Nat) (v : Value) : Prop :=
   match kind with
   | 0 => ∃ c, v = .box c
   | 1 => ∃ fs, v = .tuple fs
-  | 2 => ∃ α p c, v = .mutBorrow (some α) p c ∧ LftLive Γ α
-  | 3 => ∃ α c, v = .shrBorrow (some α) c ∧ LftLive Γ α
+  | 2 => ∃ α p c, v = .mutBorrow (some α) p c ∧ ¬ LftDead Γ (some α)
+  | 3 => ∃ α c, v = .shrBorrow (some α) c ∧ ¬ LftDead Γ (some α)
   | _ => False
 
 private theorem accessHead_form {Γ : LftCtx} {v : Value} {kind : Nat}
@@ -871,26 +871,17 @@ private theorem accessHead_form {Γ : LftCtx} {v : Value} {kind : Nat}
       obtain ⟨rfl, hd⟩ := hr
       cases α with
       | none => exact (hd .empty).elim
-      | some α =>
-          refine ⟨α, p, c, rfl, ?_⟩
-          by_contra hn
-          exact hd (.mem hn)
+      | some α => exact ⟨α, p, c, rfl, hd⟩
   | shrBorrow α c =>
       obtain ⟨rfl, hd⟩ := hr
       cases α with
       | none => exact (hd .empty).elim
-      | some α =>
-          refine ⟨α, c, rfl, ?_⟩
-          by_contra hn
-          exact hd (.mem hn)
+      | some α => exact ⟨α, c, rfl, hd⟩
   | resBorrow α p β f =>
       obtain ⟨rfl, _, hd⟩ := hr
       cases β with
       | none => exact (hd .empty).elim
-      | some β =>
-          refine ⟨β, f, p, rfl, ?_⟩
-          by_contra hn
-          exact hd (.mem hn)
+      | some β => exact ⟨β, f, p, rfl, hd⟩
   | mutLoan α c => exact accessHead_form (v := c) hr.2
   | shrLoan α c => exact accessHead_form (v := c) hr
   | resLoan α p c β f => exact accessHead_form (v := f) hr.2
@@ -905,7 +896,7 @@ decreasing_by
 
 private theorem SharedSubtype.accessFields_compare
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
-    {kind : Nat} {α β : Option Lifetime} {fs gs : List Value}
+    {kind : Nat} {α β : Option LftVar} {fs gs : List Value}
     (h : SharedSubtype D Δ Γ source target)
     (hs : accessFields kind Γ source = some (α, fs))
     (ht : accessFields kind Γ target = some (β, gs)) :
@@ -915,9 +906,9 @@ private theorem SharedSubtype.accessFields_compare
   cases heq
   exact ⟨hge, hfields⟩
 
-theorem SharedSubtype.box_source_view
+theorem SharedSubtype.box_source_viewRec
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
-    (hw : source.WellFormed D Δ) (h : SharedSubtype D Δ Γ source (.box target)) :
+    (hw : source.WellFormedRec D Δ) (h : SharedSubtype D Δ Γ source (.box target)) :
     ∃ c, accessHead source = .box c ∧ SharedSubtype D Δ Γ source (.box c) ∧
       SharedSubtype D Δ Γ c target := by
   have hr := h.accessReady_back 0 rfl
@@ -928,9 +919,16 @@ theorem SharedSubtype.box_source_view
   have hs := (h.accessFields_compare ha rfl).2
   exact ⟨c, he, he ▸ accessHead_subtype hw hr, hs.get (i := 0) (by simp) (by simp)⟩
 
-theorem SharedSubtype.tuple_source_view
+theorem SharedSubtype.box_source_view
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
+    (hw : source.WellFormed D Δ) (h : SharedSubtype D Δ Γ source (.box target)) :
+    ∃ c, accessHead source = .box c ∧ SharedSubtype D Δ Γ source (.box c) ∧
+      SharedSubtype D Δ Γ c target :=
+  h.box_source_viewRec hw.toRec
+
+theorem SharedSubtype.tuple_source_viewRec
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source : Value} {target : List Value}
-    (hw : source.WellFormed D Δ) (h : SharedSubtype D Δ Γ source (.tuple target)) :
+    (hw : source.WellFormedRec D Δ) (h : SharedSubtype D Δ Γ source (.tuple target)) :
     ∃ fs, accessHead source = .tuple fs ∧ SharedSubtype D Δ Γ source (.tuple fs) ∧
       List.Forall₂ (SharedSubtype D Δ Γ) fs target := by
   have hr := h.accessReady_back 1 rfl
@@ -940,6 +938,42 @@ theorem SharedSubtype.tuple_source_view
     rfl
   exact ⟨fs, he, he ▸ accessHead_subtype hw hr, (h.accessFields_compare ha rfl).2⟩
 
+theorem SharedSubtype.tuple_source_view
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source : Value} {target : List Value}
+    (hw : source.WellFormed D Δ) (h : SharedSubtype D Δ Γ source (.tuple target)) :
+    ∃ fs, accessHead source = .tuple fs ∧ SharedSubtype D Δ Γ source (.tuple fs) ∧
+      List.Forall₂ (SharedSubtype D Δ Γ) fs target :=
+  h.tuple_source_viewRec hw.toRec
+
+theorem SharedSubtype.mutBorrow_source_viewRec
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source promise target : Value} {β : Lifetime}
+    (hw : source.WellFormedRec D Δ) (hl : LftLive Γ β)
+    (h : SharedSubtype D Δ Γ source (.mutBorrow (some β) promise target)) :
+    ∃ α p c, accessHead source = .mutBorrow (some α) p c ∧
+      SharedSubtype D Δ Γ source (.mutBorrow (some α) p c) ∧
+      LftGe Γ (some α) (some β) ∧ SharedSubtype D Δ Γ promise p ∧
+      SharedSubtype D Δ Γ c target := by
+  classical
+  have hdβ : ¬ LftDead Γ (some (.free β)) := LftValidOrBound.not_dead (A := []) hl
+  have hr := h.accessReady_back 2 ⟨rfl, hdβ⟩
+  obtain ⟨α, p, c, he, hdα⟩ := accessHead_form hr
+  have hn : SharedSubtype D Δ Γ source (.mutBorrow (some α) p c) :=
+    he ▸ accessHead_subtype hw hr
+  have ha : accessFields 2 Γ source = some (some α, [c]) := by
+    rw [← accessHead_fields hr 2, he]
+    simp only [accessFields, ↓reduceIte, if_neg hdα]
+  have hb : accessFields 2 Γ (.mutBorrow (some (.free β)) promise target) =
+      some (some (.free β), [target]) := by
+    simp only [accessFields, ↓reduceIte, if_neg hdβ]
+  obtain ⟨hge, hfields⟩ := h.accessFields_compare ha hb
+  obtain ⟨a, rfl⟩ := LftGe.free_of_live hl hge
+  obtain ⟨p₀, hp₀, hpromise⟩ := h.preserves_promiseField promise
+    (by simp only [promiseField, if_neg hdβ])
+  rw [← accessHead_promiseField hr, he] at hp₀
+  simp only [promiseField, if_neg hdα, Option.some.injEq] at hp₀
+  subst hp₀
+  exact ⟨a, p, c, he, hn, hge, hpromise, hfields.get (i := 0) (by simp) (by simp)⟩
+
 theorem SharedSubtype.mutBorrow_source_view
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source promise target : Value} {β : Lifetime}
     (hw : source.WellFormed D Δ) (hl : LftLive Γ β)
@@ -947,26 +981,29 @@ theorem SharedSubtype.mutBorrow_source_view
     ∃ α p c, accessHead source = .mutBorrow (some α) p c ∧
       SharedSubtype D Δ Γ source (.mutBorrow (some α) p c) ∧
       LftGe Γ (some α) (some β) ∧ SharedSubtype D Δ Γ promise p ∧
-      SharedSubtype D Δ Γ c target := by
-  classical
-  have hdβ : ¬ LftDead Γ (some β) := fun hd => hd.not_live hl
-  have hr := h.accessReady_back 2 ⟨rfl, hdβ⟩
-  obtain ⟨α, p, c, he, hlα⟩ := accessHead_form hr
-  have hn : SharedSubtype D Δ Γ source (.mutBorrow (some α) p c) :=
-    he ▸ accessHead_subtype hw hr
-  have hdα : ¬ LftDead Γ (some α) := fun hd => hd.not_live hlα
-  have ha : accessFields 2 Γ source = some (some α, [c]) := by
-    rw [← accessHead_fields hr 2, he]
+      SharedSubtype D Δ Γ c target :=
+  h.mutBorrow_source_viewRec hw.toRec hl
+
+theorem SharedSubtype.shrBorrow_source_viewRec
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value} {β : Lifetime}
+    (hw : source.WellFormedRec D Δ) (hl : LftLive Γ β)
+    (h : SharedSubtype D Δ Γ source (.shrBorrow (some β) target)) :
+    ∃ α c, accessHead source = .shrBorrow (some α) c ∧
+      SharedSubtype D Δ Γ source (.shrBorrow (some α) c) ∧
+      LftGe Γ (some α) (some β) ∧ SharedSubtype D Δ Γ c target := by
+  have hdβ : ¬ LftDead Γ (some (.free β)) := LftValidOrBound.not_dead (A := []) hl
+  have hr := h.accessReady_back 3 ⟨rfl, hdβ⟩
+  obtain ⟨α, c, he, hdα⟩ := accessHead_form hr
+  have ha : accessFields 3 Γ source = some (some α, [c]) := by
+    rw [← accessHead_fields hr 3, he]
     simp only [accessFields, ↓reduceIte, if_neg hdα]
-  have hb : accessFields 2 Γ (.mutBorrow (some β) promise target) = some (some β, [target]) := by
+  have hb : accessFields 3 Γ (.shrBorrow (some (.free β)) target) =
+      some (some (.free β), [target]) := by
     simp only [accessFields, ↓reduceIte, if_neg hdβ]
   obtain ⟨hge, hfields⟩ := h.accessFields_compare ha hb
-  obtain ⟨p₀, hp₀, hpromise⟩ := h.preserves_promiseField promise
-    (by simp only [promiseField, if_neg hdβ])
-  rw [← accessHead_promiseField hr, he] at hp₀
-  simp only [promiseField, if_neg hdα, Option.some.injEq] at hp₀
-  subst hp₀
-  exact ⟨α, p, c, he, hn, hge, hpromise, hfields.get (i := 0) (by simp) (by simp)⟩
+  obtain ⟨a, rfl⟩ := LftGe.free_of_live hl hge
+  exact ⟨a, c, he, he ▸ accessHead_subtype hw hr, hge,
+    hfields.get (i := 0) (by simp) (by simp)⟩
 
 theorem SharedSubtype.shrBorrow_source_view
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value} {β : Lifetime}
@@ -974,19 +1011,37 @@ theorem SharedSubtype.shrBorrow_source_view
     (h : SharedSubtype D Δ Γ source (.shrBorrow (some β) target)) :
     ∃ α c, accessHead source = .shrBorrow (some α) c ∧
       SharedSubtype D Δ Γ source (.shrBorrow (some α) c) ∧
-      LftGe Γ (some α) (some β) ∧ SharedSubtype D Δ Γ c target := by
-  have hdβ : ¬ LftDead Γ (some β) := fun hd => hd.not_live hl
-  have hr := h.accessReady_back 3 ⟨rfl, hdβ⟩
-  obtain ⟨α, c, he, hlα⟩ := accessHead_form hr
-  have hdα : ¬ LftDead Γ (some α) := fun hd => hd.not_live hlα
-  have ha : accessFields 3 Γ source = some (some α, [c]) := by
-    rw [← accessHead_fields hr 3, he]
-    simp only [accessFields, ↓reduceIte, if_neg hdα]
-  have hb : accessFields 3 Γ (.shrBorrow (some β) target) = some (some β, [target]) := by
-    simp only [accessFields, ↓reduceIte, if_neg hdβ]
-  obtain ⟨hge, hfields⟩ := h.accessFields_compare ha hb
-  exact ⟨α, c, he, he ▸ accessHead_subtype hw hr, hge,
-    hfields.get (i := 0) (by simp) (by simp)⟩
+      LftGe Γ (some α) (some β) ∧ SharedSubtype D Δ Γ c target :=
+  h.shrBorrow_source_viewRec hw.toRec hl
+
+theorem Value.accessHead_LC {A : List Nat} {v : Value}
+    (h : v.LC A) : (accessHead v).LC A := by
+  cases v with
+  | mutLoan α c | shrLoan α c => exact accessHead_LC (v := c) h.2
+  | resLoan α p c β f => exact accessHead_LC (v := f) h.2.2.2.2
+  | resBorrow α p β f => exact ⟨h.2.2.1, h.2.2.2, h.2.1⟩
+  | lit | var | tuple | mutBorrow | shrBorrow | box | adt | cons | bot
+  | symbolic | ifThenElse | fnPtr => exact h
+termination_by sizeOf v
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    decreasing_tactic
+
+/-- `Value.accessHead_LC` outside the layout annotations. -/
+theorem Value.accessHead_LCv {A : List Nat} {v : Value}
+    (h : v.LCv A) : (accessHead v).LCv A := by
+  cases v with
+  | mutLoan α c | shrLoan α c => exact accessHead_LCv (v := c) h.2
+  | resLoan α p c β f => exact accessHead_LCv (v := f) h.2.2.2.2
+  | resBorrow α p β f => exact ⟨h.2.2.1, h.2.2.2, h.2.1⟩
+  | lit | var | tuple | mutBorrow | shrBorrow | box | adt | cons | bot
+  | symbolic | ifThenElse | fnPtr => exact h
+termination_by sizeOf v
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    decreasing_tactic
 
 theorem Value.accessHead_allLive {Γ : LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : (accessHead v).AllValidLifetimes Γ := by
@@ -1026,7 +1081,7 @@ decreasing_by
     remove_invImage_assumptions
     decreasing_tactic
 
-theorem Value.accessHead_size_lt_resLoan {α β : Option Lifetime} {p c f : Value} :
+theorem Value.accessHead_size_lt_resLoan {α β : Option LftVar} {p c f : Value} :
     sizeOf (accessHead (.resLoan α p c β f)) < sizeOf (Value.resLoan α p c β f) := by
   have hi := Value.accessHead_size_le f
   simp only [accessHead]
@@ -1042,17 +1097,17 @@ private theorem constructorHead_ready {Γ : LftCtx} {v : Value}
   | mutBorrow α p c =>
       cases α with
       | none => exact hh.elim
-      | some α => exact .inr ⟨2, rfl, fun hd => hd.not_live hl.1⟩
+      | some α => exact .inr ⟨2, rfl, LftValidOrBound.not_dead hl.1⟩
   | shrBorrow α c =>
       cases α with
       | none => exact hh.elim
-      | some α => exact .inr ⟨3, rfl, fun hd => hd.not_live hl.1⟩
+      | some α => exact .inr ⟨3, rfl, LftValidOrBound.not_dead hl.1⟩
   | adt | cons => exact .inl rfl
   | lit | var | resBorrow | resLoan | mutLoan | shrLoan | bot | symbolic | ifThenElse | fnPtr => exact hh.elim
 
 theorem SharedSubtype.constructor_resBorrow_dead
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {α β : Option Lifetime} {p f target : Value}
+    {α β : Option LftVar} {p f target : Value}
     (h : SharedSubtype D Δ Γ (.resBorrow α p β f) target)
     (hl : target.AllValidLifetimes Γ) (hh : target.ObservationHead) : LftDead Γ α := by
   rcases constructorHead_ready hl hh with ha | ⟨kind, hr⟩
@@ -1072,7 +1127,7 @@ private theorem SharedSubtypeVT.activated_child
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {child}, activatedChild v = some child →
-      τ.AllValidLifetimes Γ → τ.ConstructorHead → τ.WellFormed D Δ.toBC →
+      τ.AllValidLifetimes Γ → τ.ConstructorHead → τ.WellFormedRec D Δ.toBC →
       SharedSubtypeVT D Δ Γ child τ := by
   induction h with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
@@ -1090,7 +1145,7 @@ private theorem SharedSubtypeVT.activated_child
       subst hv
       cases Option.some.inj he
       cases ht
-      simp only [BC.Value.WellFormed] at htw
+      simp only [BC.Value.WellFormedRec] at htw
       exact .resLoanDeadRight rfl hd htw.1 (htw.1.symm.trans htw.2.1) hs
   | activatedResBorrow hv ht hs ih =>
       intro child he hl hh htw
@@ -1100,28 +1155,28 @@ private theorem SharedSubtypeVT.activated_child
   | resLoanDeadRight ht hd hpc hcf hs ih =>
       intro child he hl hh htw
       cases ht
-      simp only [BC.Value.WellFormed] at htw
+      simp only [BC.Value.WellFormedRec] at htw
       exact .resLoanDeadRight rfl hd hpc hcf
         (ih he ⟨hl.2.1, hl.2.2.2.2⟩ hh.resLoan_inner
-          (BC.Value.WellFormed.mutLoan_iff.mpr htw.2.2.2.2))
+          (BC.Value.WellFormedRec.mutLoan_iff.mpr htw.2.2.2.2))
   | resBorrowRight ht hs ih =>
       intro child he hl hh htw
       cases ht
-      simp only [BC.Value.WellFormed] at htw
+      simp only [BC.Value.WellFormedRec] at htw
       exact .resBorrowRight rfl
         (ih he ⟨hl.2.1, hl.2.2.2, hl.2.2.1⟩ hh.resBorrow_inner
-          (BC.Value.WellFormed.mutBorrow_iff.mpr ⟨htw.1.symm, htw.2.2, htw.2.1⟩))
+          (BC.Value.WellFormedRec.mutBorrow_iff.mpr ⟨htw.1.symm, htw.2.2, htw.2.1⟩))
   | mutLoanRight ht hs ih =>
       intro child he hl hh htw
       cases ht
       rename_i α current
       cases α with
-      | none => exact .mutLoanRight rfl (ih he hl.2 hh (BC.Value.WellFormed.mutLoan_iff.mp htw))
+      | none => exact .mutLoanRight rfl (ih he hl.2 hh (BC.Value.WellFormedRec.mutLoan_iff.mp htw))
       | some α => exact hh.elim
   | shrLoanRight ht hs ih =>
       intro child he hl hh htw
       cases ht
-      exact .shrLoanRight rfl (ih he hl.2 hh (BC.Value.WellFormed.shrLoan_iff.mp htw))
+      exact .shrLoanRight rfl (ih he hl.2 hh (BC.Value.WellFormedRec.shrLoan_iff.mp htw))
   | bot ht hc =>
       intro child he hl hh htw
       cases ht
@@ -1146,7 +1201,7 @@ theorem SharedSubtypeVT.activatedResLoan_constructor
     {α β : Option Lifetime} {p c f target : BC.Value} {v : Value}
     (h : SharedSubtypeVT D Δ Γ (.activatedResLoan α p c β f v) target)
     (hl : target.AllValidLifetimes Γ) (hh : target.ConstructorHead)
-    (htw : target.WellFormed D Δ.toBC) :
+    (htw : target.WellFormedRec D Δ.toBC) :
     SharedSubtypeVT D Δ Γ v target :=
   h.activated_child rfl hl hh htw
 
@@ -1155,7 +1210,7 @@ theorem SharedSubtypeVT.activatedResBorrow_constructor
     {α β : Option Lifetime} {p f target : BC.Value} {v : Value}
     (h : SharedSubtypeVT D Δ Γ (.activatedResBorrow α p β f v) target)
     (hl : target.AllValidLifetimes Γ) (hh : target.ConstructorHead)
-    (htw : target.WellFormed D Δ.toBC) :
+    (htw : target.WellFormedRec D Δ.toBC) :
     SharedSubtypeVT D Δ Γ v target :=
   h.activated_child rfl hl hh htw
 

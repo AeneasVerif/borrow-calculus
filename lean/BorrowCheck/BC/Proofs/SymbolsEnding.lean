@@ -137,41 +137,56 @@ private theorem endableSel_map {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           exact ⟨fun hb => ih v (List.mem_cons_self ..) (h.1 hb),
             iht (fun w hw => ih w (List.mem_cons_of_mem _ hw)) h.2⟩
 
-theorem Value.Endable.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} (h : v.Endable D Δ Γ) (hD : D.WellFormed)
-    (hw : v.WellFormed D Δ) (ρ : SymbolId → SymbolId) :
+    (hw : v.WellFormedRec D Δ) (hc : v.LCv []) (ρ : SymbolId → SymbolId) :
     (v.substSymbols ρ).Endable D Δ Γ := by
   induction v using Value.induct with
   | lit | var | symbolic | bot | shrBorrow | fnPtr =>
       simp only [Value.substSymbols, Value.Endable]
   | tuple vs ih =>
       simp only [Value.substSymbols, Value.Endable]
-      simp only [Value.WellFormed] at hw
-      exact endableAll_map ρ (fun v hv he => ih v hv he (hw v hv)) h
+      simp only [Value.WellFormedRec.tuple_iff] at hw
+      simp only [Value.LCv, Values.LCv_iff] at hc
+      exact endableAll_map ρ (fun v hv he => ih v hv he (hw v hv) (hc v hv)) h
   | mutBorrow α p c ihp ihc =>
       simp only [Value.substSymbols, Value.Endable]
-      simp only [Value.WellFormed] at hw
-      exact ⟨fun hd => (h.1 hd).substSymbols_of_compat hD
-        (fun hw => hw.compat_substSymbols ρ) hw.2.2, ihc h.2 hw.2.2⟩
-  | mutLoan α v ih | shrLoan α v ih | box v ih =>
+      simp only [Value.WellFormedRec.mutBorrow_iff] at hw
+      simp only [Value.LCv] at hc
+      exact ⟨fun hd => (h.1 hd).substSymbols_of_compatRec hD
+        (fun hw => hw.compat_substSymbols ρ) hw.2.2 hc.2.2 hc.2.1, ihc h.2 hw.2.2 hc.2.2⟩
+  | mutLoan α v ih =>
       simp only [Value.substSymbols, Value.Endable]
-      simp only [Value.WellFormed] at hw
-      exact ih h hw
+      simp only [Value.WellFormedRec.mutLoan_iff] at hw
+      simp only [Value.LCv] at hc
+      exact ih h hw hc.2
+  | shrLoan α v ih =>
+      simp only [Value.substSymbols, Value.Endable]
+      simp only [Value.WellFormedRec.shrLoan_iff] at hw
+      simp only [Value.LCv] at hc
+      exact ih h hw hc.2
+  | box v ih =>
+      simp only [Value.substSymbols, Value.Endable]
+      simp only [Value.WellFormedRec.box_iff] at hw
+      simp only [Value.LCv] at hc
+      exact ih h hw hc
   | resBorrow α p β f ihp ihf =>
       simp only [Value.substSymbols, Value.Endable]
-      simp only [Value.WellFormed] at hw
-      exact ⟨ihp h.1 hw.2.1, fun hd => (h.2 hd).substSymbols_of_compat hD
-        (fun hw => hw.compat_substSymbols ρ) hw.2.1⟩
+      simp only [Value.WellFormedRec.resBorrow_iff] at hw
+      simp only [Value.LCv] at hc
+      exact ⟨ihp h.1 hw.2.1 hc.2.1, fun hd => (h.2 hd).substSymbols_of_compatRec hD
+        (fun hw => hw.compat_substSymbols ρ) hw.2.1 hc.2.1 hc.2.2.2⟩
   | resLoan α p c β f ihp ihc ihf =>
       simp only [Value.substSymbols, Value.Endable]
-      simp only [Value.WellFormed] at hw
-      refine ⟨ihc h.1 hw.2.2.2.1, ihf h.2.1 hw.2.2.2.2, ?_⟩
+      simp only [Value.WellFormedRec.resLoan_iff] at hw
+      simp only [Value.LCv] at hc
+      refine ⟨ihc h.1 hw.2.2.2.1 hc.2.2.1, ihf h.2.1 hw.2.2.2.2 hc.2.2.2.2, ?_⟩
       intro hd
-      have hwm : (Value.mutBorrow α p c).WellFormed D Δ := by
-        simp only [Value.WellFormed]
-        exact ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩
-      have hf := Forgettable.of_subtype (inside := false) hD hwm (h.2.2 hd) (.bot rfl)
-      have hf' := hf.substSymbols_of_compat hD (fun hw => hw.compat_substSymbols ρ) hwm
+      have hwm : (Value.mutBorrow α p c).WellFormedRec D Δ :=
+        Value.WellFormedRec.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩
+      have hcm : (Value.mutBorrow α p c).LCv [] := ⟨hc.1, hc.2.1, hc.2.2.1⟩
+      have hf := Forgettable.of_subtypeRecV (inside := false) hD hwm hcm (h.2.2 hd) (.bot rfl)
+      have hf' := hf.substSymbols_of_compatRec hD (fun hw => hw.compat_substSymbols ρ) hwm hcm
       simp only [Value.substSymbols] at hf'
       exact .bot rfl rfl hf' (.refl rfl)
   | adt T αs vs ih =>
@@ -181,18 +196,36 @@ theorem Value.Endable.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       by_cases hp : AdtLftPending Γ αs
       · simp only [if_pos hp] at he ⊢
         simpa only [Value.substSymbols] using
-          he.substSymbols_of_compat hD (fun hw => hw.compat_substSymbols ρ) hw
+          he.substSymbols_of_compatRec hD (fun hw => hw.compat_substSymbols ρ) hw hc
       · simp only [if_neg hp] at he ⊢
-        simp only [Value.WellFormed] at hw
-        exact endableSel_map ρ (fun v hv he => ih v hv he (hw.2 v hv)) he
+        exact endableSel_map ρ
+          (fun v hv he => ih v hv he ((Value.WellFormedRec.adt_iff.mp hw).2 v hv)
+            (Values.LCv_iff.mp hc.2 v hv)) he
   | cons T n ts vs iht ihv =>
       simp only [Value.substSymbols, Value.Endable]
-      simp only [Value.WellFormed] at hw
-      exact endableAll_map ρ (fun v hv he => ihv v hv he (hw.2.2 v hv)) h
+      exact endableAll_map ρ
+        (fun v hv he => ihv v hv he ((Value.WellFormedRec.cons_iff.mp hw).2.2 v hv)
+          (Values.LCv_iff.mp hc v hv)) h
   | ifThenElse s t f iht ihf =>
       simp only [Value.substSymbols, Value.Endable]
-      simp only [Value.WellFormed] at hw
-      exact ⟨iht h.1 hw.2.1, ihf h.2 hw.2.2⟩
+      simp only [Value.WellFormedRec.ifThenElse_iff] at hw
+      simp only [Value.LCv] at hc
+      exact ⟨iht h.1 hw.2.1 hc.1, ihf h.2 hw.2.2 hc.2⟩
+
+theorem Value.Endable.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v : Value} (h : v.Endable D Δ Γ) (hD : D.WellFormed)
+    (hw : v.WellFormed D Δ) (ρ : SymbolId → SymbolId) :
+    (v.substSymbols ρ).Endable D Δ Γ :=
+  h.substSymbolsRec hD hw.2 hw.1.toLCv ρ
+
+theorem Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} (h : Endable D Δ Γ Ω) (hD : D.WellFormed)
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedRec D Δ) (hc : ∀ p ∈ Ω.bindings, p.2.LCv [])
+    (ρ : SymbolId → SymbolId) :
+    Endable D Δ Γ (Ω.substSymbols ρ) := by
+  intro p hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  exact (h q hq).substSymbolsRec hD (hw q hq) (hc q hq) ρ
 
 theorem Endable.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (h : Endable D Δ Γ Ω) (hD : D.WellFormed)

@@ -18,7 +18,7 @@ theorem loop_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     (hnonunit : ∀ o ∈ Out_b, ∀ r Ξ₀ Ω₀, o = .state r Ξ₀ Ω₀ → r ≠ .unit)
     (hback : ∀ Ξ₀ Ω₀, BC.Outcome.state (.continue 0) Ξ₀ Ω₀ ∈ Out_b →
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ₀.frozen) →
-      (∀ p ∈ Ω₀.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+      (∀ p ∈ Ω₀.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       (liftContext Γ Ξ₀ σ.applyLft).Le (liftContext Γ Ξ_f σ.applyLft) ∧
         BC.EnvSubtype D Δ (liftContext Γ Ξ₀ σ.applyLft) (substEnv σ Ω₀) (substEnv σ Ω_f)) :
     ∃ Out, BC.EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)

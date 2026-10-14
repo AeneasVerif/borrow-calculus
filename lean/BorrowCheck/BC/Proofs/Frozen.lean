@@ -17,6 +17,14 @@ simulation lemmas, so — per
 
 namespace BorrowCheck.BC
 
+/-- A lifetime of a type is frozen, or bound by an enclosing function-pointer
+    binder: `Value.AllFrozen` recurses structurally into the bodies of function
+    pointers, whose bound lifetimes are instantiated with frozen lifetimes when
+    the pointer is called (as `LLBCA.LftFrozenOrBound`). -/
+def LftFrozenOptOrBound (Γ : LftCtx) : Option LftVar → Prop
+  | some (.bound _) => True
+  | α => LftFrozenOpt Γ α
+
 /-- Every semantically inspected lifetime is frozen; constructor layout
     arguments are not inspected. -/
 def Value.AllFrozen (Γ : LftCtx) : Value → Prop
@@ -24,21 +32,23 @@ def Value.AllFrozen (Γ : LftCtx) : Value → Prop
   | .var _ => True
   | .tuple τs => ∀ τ ∈ τs, τ.AllFrozen Γ
   | .mutBorrow α τ_p τ_c =>
-      LftFrozenOpt Γ α ∧ τ_p.AllFrozen Γ ∧ τ_c.AllFrozen Γ
-  | .shrBorrow α τ => LftFrozenOpt Γ α ∧ τ.AllFrozen Γ
-  | .mutLoan α τ => LftFrozenOpt Γ α ∧ τ.AllFrozen Γ
-  | .shrLoan α τ => LftFrozenOpt Γ α ∧ τ.AllFrozen Γ
+      LftFrozenOptOrBound Γ α ∧ τ_p.AllFrozen Γ ∧ τ_c.AllFrozen Γ
+  | .shrBorrow α τ => LftFrozenOptOrBound Γ α ∧ τ.AllFrozen Γ
+  | .mutLoan α τ => LftFrozenOptOrBound Γ α ∧ τ.AllFrozen Γ
+  | .shrLoan α τ => LftFrozenOptOrBound Γ α ∧ τ.AllFrozen Γ
   | .resLoan α τ_p τ_c β τ_f =>
-      LftFrozenOpt Γ α ∧ LftFrozenOpt Γ β ∧
+      LftFrozenOptOrBound Γ α ∧ LftFrozenOptOrBound Γ β ∧
         τ_p.AllFrozen Γ ∧ τ_c.AllFrozen Γ ∧ τ_f.AllFrozen Γ
   | .resBorrow α τ_p β τ_f =>
-      LftFrozenOpt Γ α ∧ LftFrozenOpt Γ β ∧ τ_p.AllFrozen Γ ∧ τ_f.AllFrozen Γ
+      LftFrozenOptOrBound Γ α ∧ LftFrozenOptOrBound Γ β ∧ τ_p.AllFrozen Γ ∧ τ_f.AllFrozen Γ
   | .box τ => τ.AllFrozen Γ
   | .adt _ αs τs =>
-      (∀ α ∈ αs, LftFrozenOpt Γ α) ∧ (∀ τ ∈ τs, τ.AllFrozen Γ)
+      (∀ α ∈ αs, LftFrozenOptOrBound Γ α) ∧ (∀ τ ∈ τs, τ.AllFrozen Γ)
   | .cons _ _ _ υs => ∀ υ ∈ υs, υ.AllFrozen Γ
   | .bot _ => True
-  | .fnPtr τs τ => (∀ τ' ∈ τs, τ'.AllFrozen Γ) ∧ τ.AllFrozen Γ
+  | .fnPtr _ C τs τ =>
+      (∀ α ∈ LftVarConstraint.lifetimes C, α ∈ Γ.frozen) ∧
+        (∀ τ' ∈ τs, τ'.AllFrozen Γ) ∧ τ.AllFrozen Γ
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => τ₀.AllFrozen Γ ∧ τ₁.AllFrozen Γ
 

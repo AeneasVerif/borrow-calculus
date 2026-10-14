@@ -54,12 +54,14 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     have hmt : mode = true := hm rfl
     subst hmt
     exact fun hwf => (htransform hwf).targetWf
+  have hnewVal : new.AllValidLifetimes Γ := hvalid'.read hwrite.read_written
   have hlocalPres :=
     hwrite.endWrite_preserves_transport_side hinv.wellFormed.declsWf
       hinv.wellFormed.bindingsWf
       hinv.endable
       hinv.anonDroppable
       hread hnewWf hnewForget hnewEndable hnewNoHard hnewFrozen hback
+      hinv.allValid hnewVal
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
       Write root π.projs new target →
@@ -85,7 +87,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
             subst root
             exact hreadValue)
       hwriteValue (fun {mode} hm => hnewWf (fun _ => hm rfl)) hnewForget hnewEndable hnewFrozen
-      hback).wellFormed
+      hback (hinv.allValid (binder, root) (List.mem_of_getElem? hget)) hnewVal).wellFormed
   obtain ⟨hwf', hnosb'⟩ :=
     hwrite.endWrite_rootPreserves
       hinv.wellFormed hnosb hread

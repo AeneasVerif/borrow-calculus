@@ -99,7 +99,7 @@ theorem Env.WeakWellFormed.relocate_ordinary_heads
       hforward hbr trivial
     obtain ⟨δ₀, δ, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
     exact ⟨ρ, δ₀, δ, tp₀', tp', vc', hbr',
-      BC.Compat.ofShape (hr.weak_value hb).1 (hbr'.weak_value hb).2.2.1
+      BC.Compat.ofShapeRec (hr.weak_value hb).1 (hbr'.weak_value hb).2.2.1
         (hf.symm.trans (hc.toShape.trans hp.symm))⟩
   · intro π ℓ β₀ β pin tp vc hr
     obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
@@ -108,7 +108,7 @@ theorem Env.WeakWellFormed.relocate_ordinary_heads
     obtain ⟨ρ, v', hl', hR', hloan, hborrow⟩ := hforward hl trivial
     obtain ⟨vis', δ₀, δ, tf', ts', rfl, hf⟩ := WeakHeads.mutLoan hloan.symm
     exact ⟨ρ, vis', δ₀, δ, tf', ts', hl',
-      BC.Compat.ofShape (hl'.weak_value hb).1 (hr.weak_value hb).2.2.1
+      BC.Compat.ofShapeRec (hl'.weak_value hb).1 (hr.weak_value hb).2.2.1
         (hf.trans (hc.toShape.trans hp))⟩
   · intro π vis ℓ A α tf ts hr
     obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inl (by simp [Value.loanId]))
@@ -118,7 +118,7 @@ theorem Env.WeakWellFormed.relocate_ordinary_heads
       hforward hbr trivial
     obtain ⟨δ, tp'₀, tp', tc'₀, tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
     exact ⟨ρ, δ, tp'₀, tp', tc'₀, tc', vc', hbr',
-      BC.Compat.ofShape (hbr'.weak_value hb).2.2.1.toBC (hr.weak_value hb).1
+      BC.Compat.ofShapeRec (hbr'.weak_value hb).2.2.1.toBC (hr.weak_value hb).1
         (hp.trans (hc.toShape.trans hf))⟩
   · intro π ℓ A β tp₀ tp tc₀ tc vc hr
     obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
@@ -127,7 +127,7 @@ theorem Env.WeakWellFormed.relocate_ordinary_heads
     obtain ⟨ρ, v', hl', hR', hloan, hborrow⟩ := hforward hl trivial
     obtain ⟨vis', δ, tf', ts', rfl, hf⟩ := WeakHeads.cyclicLoan hloan.symm
     exact ⟨ρ, vis', δ, tf', ts', hl',
-      BC.Compat.ofShape (hr.weak_value hb).2.2.1.toBC (hl'.weak_value hb).1
+      BC.Compat.ofShapeRec (hr.weak_value hb).2.2.1.toBC (hl'.weak_value hb).1
         (hp.symm.trans (hc.toShape.trans hf.symm))⟩
 
   · intros; rename_i hl hr
@@ -261,7 +261,7 @@ theorem EnvWrite.weak_extract
     (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω') :
     (Env.consAnon v Ω').WeakWellFormed D Δ Γ := by
   have hv := hs.read hr
-  have hτ := (BC.Compat.wellFormed_iff hs.declsWf hc).mp hv.toBC
+  have hτ := (BC.Compat.wellFormedRec_iff hs.declsWf hc).mp hv.toBC
   have hcompat : BC.Compat D v.toBC (Value.bot none τ).toBC := by
     simp only [Value.toBC]
     exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm

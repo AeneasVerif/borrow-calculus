@@ -251,7 +251,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       have halW := hpeel.allValidLifetimes hal
       have hlocalW := hpeel.closedCycles hlocal
       have htoW := hpeel.toBC hto
-      rcases toBC_mutBorrow_inv hwfW.fnPtrShaped htoW with
+      rcases toBC_mutBorrow_inv (α := some _) hwfW.fnPtrShaped htoW with
         ⟨k, α₀, τ₀, current, rfl, htoCurrent⟩ |
         ⟨τ_p_0, τ_c_0, rfl⟩ | ⟨ℓ, A, τ_p_0, τ_c_0, v_c, rfl⟩ | hhidden
       · obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
@@ -308,7 +308,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
         ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨ℓ, A, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨v_inner, rfl, htoInner⟩ | hhidden
+        ⟨α', v_inner, rfl, rfl, htoInner⟩ | hhidden
       · exact (hdead.not_live halW.2.1).elim
       · /- A *visible* cyclic mutable loan has an optional lifetime, so the
            dead/live clash is unavailable; WF-CYCLE refutes it instead. -/
@@ -350,7 +350,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       have halW := hpeel.allValidLifetimes hal
       have hlocalW := hpeel.closedCycles hlocal
       have htoW := hpeel.toBC hto
-      obtain ⟨ℓ, a₀, current, vis, b₀, b, f₀, ts, rfl, hβ, hcurrent, hlatest⟩ :=
+      obtain ⟨a, rfl, ℓ, a₀, current, vis, b₀, b, f₀, ts, rfl, hβ, hcurrent, hlatest⟩ :=
         Value.toBC_liveResLoan_inv hwfW halW hlocalW hpeel.notHidden htoW hl
       obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
         ih rfl current ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.loan])
@@ -386,8 +386,8 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       have halW := hpeel.allValidLifetimes hal
       have hlocalW := hpeel.closedCycles hlocal
       have htoW := hpeel.toBC hto
-      obtain ⟨k, inner, rfl, htoInner⟩ :=
-        (toBC_shrLoan_inv hwfW.fnPtrShaped htoW).resolve_right
+      obtain ⟨α', rfl, k, inner, rfl, htoInner⟩ :=
+        (toBC_shrLoan_inv_lftVar hwfW.fnPtrShaped htoW).resolve_right
           (fun hhidden =>
             hidden_absurd_peeled hclosed hncW hrdW hwfW halW
               hpeel.notHidden hhidden (fun hr => hr.not_plain hwfW halW trivial))
@@ -876,7 +876,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               rw [Value.loanSet_shrLoan]
               exact Finset.mem_insert_of_mem hj)
           have hinnerSub :=
-            ih (Α := if visL then insert β Α else Α)
+            ih (Α := if visL then insert (BC.LftVar.ofOpt β) Α else Α)
               hreadInner hsub hvalidInner hfresh
               hfreshValue (by simpa using hnoBot)
               (by simpa using hnoVar) (hpath.tail rfl)

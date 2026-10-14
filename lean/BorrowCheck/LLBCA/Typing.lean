@@ -78,9 +78,9 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
       (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ Values.AllValidLifetimes Γ vs
   | .bot none _ => True
   | .bot (some v) _ => Value.AllValidLifetimes Γ v
-  | .fnPtr _ αs τs τ_fn =>
-      (∀ α ∈ αs, BC.LftLiveOpt Γ α) ∧
-      (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ τ_fn.AllValidLifetimes Γ
+  | .fnPtr _ τs τ_fn τ_fn_0 =>
+      (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ τ_fn.AllValidLifetimes Γ ∧
+        τ_fn_0.AllValidLifetimes Γ
   | .ifThenElse _ _ v τ_i_0 τ =>
       v.AllValidLifetimes Γ ∧ τ_i_0.AllValidLifetimes Γ ∧ τ.AllValidLifetimes Γ
 

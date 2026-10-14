@@ -153,7 +153,7 @@ theorem Env.InitialViews.wellFormed
         obtain ⟨d, rfl, hd⟩ := hloan.invert
         have hwout := Env.wellFormed_read_at hbindings
           (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
-        exact ⟨π_l, vis, β, d, hl', hle, hd.sharedSubtype hwf.declsWf hwout ht⟩
+        exact ⟨π_l, vis, β, d, hl', hle, hd.sharedSubtype hwout ht⟩
 
 theorem Env.InitialViews.closedCycles
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

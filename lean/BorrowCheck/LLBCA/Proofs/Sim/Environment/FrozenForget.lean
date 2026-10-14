@@ -11,46 +11,77 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorVi
 namespace BorrowCheck.LLBCA.FrozenForget
 
 /-- A substitution of optional lifetimes together with its semantic context
-    action. Keeping the empty lifetime fixed is essential under `kill`. -/
+    action. Keeping the empty lifetime fixed is essential under `kill`. The
+    action on lifetimes of types maps the free part only (`LftVar.mapFree`):
+    bound lifetimes are left unchanged. -/
 structure LftMorphism (σ : Option Lifetime → Option Lifetime)
     (Γ Γ' : BC.LftCtx) : Prop where
   empty : σ none = none
-  le : ∀ {α β}, BC.LftLe Γ α β → BC.LftLe Γ' (σ α) (σ β)
-  dead : ∀ {α}, BC.LftDead Γ α → BC.LftDead Γ' (σ α)
+  le : ∀ {α β}, BC.LftLe Γ α β →
+    BC.LftLe Γ' (BC.LftVar.mapFree σ α) (BC.LftVar.mapFree σ β)
+  dead : ∀ {α}, BC.LftDead Γ α → BC.LftDead Γ' (BC.LftVar.mapFree σ α)
 
-/-- Morphisms transport the exact context used by a mutable-borrow
-    forgettability premise, including when its lifetime maps to empty. -/
-theorem LftMorphism.kill
+/-- Mapping the free part of a lifetime without bound part. -/
+theorem mapFree_ofOpt (σ : Option Lifetime → Option Lifetime) (a : Option Lifetime) :
+    BC.LftVar.mapFree σ (BC.LftVar.ofOpt a) = BC.LftVar.ofOpt (σ a) := by
+  cases a with
+  | none => rfl
+  | some a => rfl
+
+theorem LftMorphism.mapFree_none
     {σ : Option Lifetime → Option Lifetime} {Γ Γ' : BC.LftCtx}
-    (h : LftMorphism σ Γ Γ') (α : Option Lifetime) :
-    LftMorphism σ (Γ.kill α) (Γ'.kill (σ α)) := by
-  have hkilled : BC.LftDead (Γ'.kill (σ α)) (σ α) :=
-    BC.LftDead.killed _ _
-  have hdead : ∀ {β}, BC.LftDead (Γ.kill α) β →
-      BC.LftDead (Γ'.kill (σ α)) (σ β) := by
+    (h : LftMorphism σ Γ Γ') : BC.LftVar.mapFree σ none = none := by
+  change BC.LftVar.ofOpt (σ none) = none
+  rw [h.empty]
+  rfl
+
+/-- `LftMorphism.kill` at a lifetime without bound part. -/
+private theorem LftMorphism.kill_ofOpt
+    {σ : Option Lifetime → Option Lifetime} {Γ Γ' : BC.LftCtx}
+    (h : LftMorphism σ Γ Γ') (a : Option Lifetime) :
+    LftMorphism σ (Γ.kill (BC.LftVar.ofOpt a)) (Γ'.kill (BC.LftVar.ofOpt (σ a))) := by
+  have hkilled : BC.LftDead (Γ'.kill (BC.LftVar.ofOpt (σ a))) (BC.LftVar.ofOpt (σ a)) := by
+    cases σ a with
+    | none => exact .empty
+    | some c => exact BC.LftDead.killed Γ' (some c)
+  have hdead : ∀ {β}, BC.LftDead (Γ.kill (BC.LftVar.ofOpt a)) β →
+      BC.LftDead (Γ'.kill (BC.LftVar.ofOpt (σ a))) (BC.LftVar.mapFree σ β) := by
     intro β hd
     cases hd with
-    | @mem a ha =>
-        by_cases halive : BC.LftLive Γ a
-        · exact .leDead hkilled
-            ((h.le (BC.LftLive.le_of_not_live_kill halive ha)).kill_mono _)
+    | @mem b hb =>
+        by_cases halive : BC.LftLive Γ b
+        · have hle := h.le (BC.LftLive.le_of_not_live_kill halive hb)
+          rw [mapFree_ofOpt] at hle
+          exact .leDead hkilled (hle.kill_mono _)
         · exact (h.dead (.mem halive)).kill_mono _
     | empty =>
-        rw [h.empty]
+        rw [h.mapFree_none]
         exact .empty
-  have hle : ∀ {β γ}, BC.LftLe (Γ.kill α) β γ →
-      BC.LftLe (Γ'.kill (σ α)) (σ β) (σ γ) := by
+  have hle : ∀ {β γ}, BC.LftLe (Γ.kill (BC.LftVar.ofOpt a)) β γ →
+      BC.LftLe (Γ'.kill (BC.LftVar.ofOpt (σ a)))
+        (BC.LftVar.mapFree σ β) (BC.LftVar.mapFree σ γ) := by
     intro β γ hβγ
     induction hβγ with
     | refl heq =>
-        exact .refl (congrArg σ heq)
+        exact .refl (congrArg _ heq)
     | assum hc =>
-        exact (h.le (.assum (Γ.kill_constraints_subset α hc))).kill_mono _
+        exact (h.le (.assum (Γ.kill_constraints_subset _ hc))).kill_mono _
     | trans h₁ h₂ ihab ihbc =>
         exact .trans ihab ihbc
     | deadLe hd =>
         exact .deadLe (hdead hd)
   exact ⟨h.empty, hle, hdead⟩
+
+/-- Morphisms transport the exact context used by a mutable-borrow
+    forgettability premise, including when its lifetime maps to empty. -/
+theorem LftMorphism.kill
+    {σ : Option Lifetime → Option Lifetime} {Γ Γ' : BC.LftCtx}
+    (h : LftMorphism σ Γ Γ') (α : Option BC.LftVar) :
+    LftMorphism σ (Γ.kill α) (Γ'.kill (BC.LftVar.mapFree σ α)) := by
+  rcases α with _ | (a | b)
+  · exact h.kill_ofOpt none
+  · exact h.kill_ofOpt (some a)
+  · exact h
 
 open scoped Classical
 
@@ -60,11 +91,14 @@ noncomputable def keepFrozen (Γ : BC.LftCtx) : Option Lifetime → Option Lifet
   | none => none
   | some a => if a ∈ Γ.frozen then some a else none
 
-theorem keepFrozen_fixed {Γ : BC.LftCtx} {α : Option Lifetime}
-    (h : BC.LftFrozenOpt Γ α) : keepFrozen Γ α = α := by
-  cases α with
-  | none => rfl
-  | some a => exact if_pos h
+theorem keepFrozen_fixed {Γ : BC.LftCtx} {α : Option BC.LftVar}
+    (h : BC.LftFrozenOptOrBound Γ α) : BC.LftVar.mapFree (keepFrozen Γ) α = α := by
+  rcases α with _ | (a | b)
+  · exact h.elim
+  · change BC.LftVar.ofOpt (if a ∈ Γ.frozen then some a else none) = _
+    rw [if_pos (show a ∈ Γ.frozen from h)]
+    rfl
+  · rfl
 
 /-- The source frozen-only constraints already contain semantic old-context
     order between frozen endpoints. Both endpoints are retained, so their
@@ -72,23 +106,27 @@ theorem keepFrozen_fixed {Γ : BC.LftCtx} {α : Option Lifetime}
 theorem keepFrozen_morphism {Γ Γ_f : BC.LftCtx} (hle : Γ.Le Γ_f) :
     LftMorphism (keepFrozen Γ) Γ.frozenOnly Γ_f.frozenOnly := by
   have hdead : ∀ {α}, BC.LftDead Γ.frozenOnly α →
-      BC.LftDead Γ_f.frozenOnly (keepFrozen Γ α) := by
+      BC.LftDead Γ_f.frozenOnly (BC.LftVar.mapFree (keepFrozen Γ) α) := by
     intro α hd
     cases hd with
-    | mem ha =>
+    | @mem a ha =>
         change _ ∉ Γ.frozen at ha
-        rw [keepFrozen, if_neg ha]
+        change BC.LftDead _ (BC.LftVar.ofOpt (if a ∈ Γ.frozen then some a else none))
+        rw [if_neg ha]
         exact .empty
     | empty => exact .empty
   have horder : ∀ {α β}, BC.LftLe Γ.frozenOnly α β →
-      BC.LftLe Γ_f.frozenOnly (keepFrozen Γ α) (keepFrozen Γ β) := by
+      BC.LftLe Γ_f.frozenOnly (BC.LftVar.mapFree (keepFrozen Γ) α)
+        (BC.LftVar.mapFree (keepFrozen Γ) β) := by
     intro α β hαβ
     induction hαβ with
     | refl heq =>
-        exact .refl (congrArg (keepFrozen Γ) heq)
+        exact .refl (congrArg _ heq)
     | @assum a b hc =>
         have hc := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
-        simp only [keepFrozen, if_pos hc.1, if_pos hc.2.1]
+        change BC.LftLe _ (BC.LftVar.ofOpt (if a ∈ Γ.frozen then some a else none))
+          (BC.LftVar.ofOpt (if b ∈ Γ.frozen then some b else none))
+        rw [if_pos hc.1, if_pos hc.2.1]
         exact .assum (BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mpr
           ⟨hle.2.1 a hc.1, hle.2.1 b hc.2.1, hle.2.2 _ _ hc.2.2⟩)
     | trans h₁ h₂ ihab ihbc =>
@@ -99,40 +137,60 @@ theorem keepFrozen_morphism {Γ Γ_f : BC.LftCtx} (hle : Γ.Le Γ_f) :
 
 theorem LftMorphism.comp
     {σ : Option Lifetime → Option Lifetime} {Γ Γ' : BC.LftCtx}
-    (h : LftMorphism σ Γ Γ') {p : BC.Variance} {α β : Option Lifetime}
-    (hcomp : BC.LftComp Γ p α β) : BC.LftComp Γ' p (σ α) (σ β) := by
+    (h : LftMorphism σ Γ Γ') {p : BC.Variance} {α β : Option BC.LftVar}
+    (hcomp : BC.LftComp Γ p α β) :
+    BC.LftComp Γ' p (BC.LftVar.mapFree σ α) (BC.LftVar.mapFree σ β) := by
   cases p with
   | covariant => exact h.le hcomp
   | contravariant => exact h.le hcomp
   | invariant => exact ⟨h.le hcomp.1, h.le hcomp.2⟩
 
+/-- Morphisms transport the lifetime condition of the structural ADT forget
+    rule, at arguments that the morphism fixes. -/
+theorem LftMorphism.adtLftForgettable
+    {σ : Option Lifetime → Option Lifetime} {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx}
+    {T : String} {αs : List (Option BC.LftVar)}
+    (hm : LftMorphism σ Γ Γ')
+    (hfixed : ∀ α ∈ αs, BC.LftVar.mapFree σ α = α)
+    (h : BC.AdtLftForgettable D Γ T αs) :
+    BC.AdtLftForgettable D Γ' T αs := by
+  obtain ⟨T_d, hd, βs, hlen, hcomp, hconstraints⟩ := h
+  refine ⟨T_d, hd, βs.map (BC.LftVar.mapFree σ), by simpa using hlen, ?_, ?_⟩
+  · intro i hi
+    have hc := hm.comp (hcomp i hi)
+    rw [hfixed _ (List.getElem_mem hi)] at hc
+    simpa only [List.getElem_map] using hc
+  · intro c hc
+    rw [← BC.TypeDecl.lftArg_map hm.mapFree_none, ← BC.TypeDecl.lftArg_map hm.mapFree_none]
+    exact hm.le (hconstraints c hc)
+
 /-- Existential ADT lifetime witnesses may use names outside the old frozen
     set. Lower those witnesses, not the original frozen header arguments. -/
 theorem adtLftForgettable
     {D : BC.DeclCtx} {Γ Γ_f : BC.LftCtx} {T : String}
-    {αs : List (Option Lifetime)}
+    {αs : List (Option BC.LftVar)}
     (hle : Γ.Le Γ_f)
-    (hfrozen : ∀ α ∈ αs, BC.LftFrozenOpt Γ α)
+    (hfrozen : ∀ α ∈ αs, BC.LftFrozenOptOrBound Γ α)
     (h : BC.AdtLftForgettable D Γ.frozenOnly T αs) :
-    BC.AdtLftForgettable D Γ_f.frozenOnly T αs := by
-  obtain ⟨T_d, hd, βs, hlen, hcomp, hconstraints⟩ := h
-  have hm := keepFrozen_morphism hle
-  refine ⟨T_d, hd, βs.map (keepFrozen Γ), by simpa using hlen, ?_, ?_⟩
-  · intro i hi
-    have hc := hm.comp (hcomp i hi)
-    rw [keepFrozen_fixed (hfrozen _ (List.getElem_mem hi))] at hc
-    simpa only [List.getElem_map] using hc
-  · intro c hc
-    rw [← BC.TypeDecl.lftArg_map hm.empty, ← BC.TypeDecl.lftArg_map hm.empty]
-    exact hm.le (hconstraints c hc)
+    BC.AdtLftForgettable D Γ_f.frozenOnly T αs :=
+  (keepFrozen_morphism hle).adtLftForgettable
+    (fun α hα => keepFrozen_fixed (hfrozen α hα)) h
+
+private theorem frozenOrBound_iff {Γ : BC.LftCtx} (α : Option BC.LftVar) :
+    BC.LftFrozenOptOrBound Γ α ↔ LftFrozenOrBound Γ α := by
+  rcases α with _ | (a | b)
+  · exact Iff.rfl
+  · exact Iff.rfl
+  · exact Iff.rfl
 
 private theorem allFrozen_iff {Γ : BC.LftCtx} (τ : BC.Value) :
     τ.AllFrozen Γ ↔ BCValueAllFrozenDeep Γ τ := by
   cases τ with
   | lit | var | bot => simp only [BC.Value.AllFrozen, BCValueAllFrozenDeep]
-  | fnPtr τs τ =>
+  | fnPtr n C τs τ =>
       simp only [BC.Value.AllFrozen, BCValueAllFrozenDeep]
-      refine and_congr (forall_congr' (fun τ' => forall_congr' (fun hτ' => ?_))) (allFrozen_iff τ)
+      refine and_congr Iff.rfl
+        (and_congr (forall_congr' (fun τ' => forall_congr' (fun hτ' => ?_))) (allFrozen_iff τ))
       have hsize := List.sizeOf_lt_of_mem hτ'
       exact allFrozen_iff τ'
   | tuple τs =>
@@ -142,24 +200,24 @@ private theorem allFrozen_iff {Γ : BC.LftCtx} (τ : BC.Value) :
       exact allFrozen_iff τ
   | mutBorrow α τ_p τ_c =>
       simp only [BC.Value.AllFrozen, BCValueAllFrozenDeep]
-      exact and_congr Iff.rfl (and_congr (allFrozen_iff τ_p) (allFrozen_iff τ_c))
+      exact and_congr (frozenOrBound_iff α) (and_congr (allFrozen_iff τ_p) (allFrozen_iff τ_c))
   | resLoan α τ_p τ_c β τ_f =>
       simp only [BC.Value.AllFrozen, BCValueAllFrozenDeep]
-      exact and_congr Iff.rfl (and_congr Iff.rfl
+      exact and_congr (frozenOrBound_iff α) (and_congr (frozenOrBound_iff β)
         (and_congr (allFrozen_iff τ_p) (and_congr (allFrozen_iff τ_c) (allFrozen_iff τ_f))))
   | resBorrow α τ_p β τ_f =>
       simp only [BC.Value.AllFrozen, BCValueAllFrozenDeep]
-      exact and_congr Iff.rfl (and_congr Iff.rfl
+      exact and_congr (frozenOrBound_iff α) (and_congr (frozenOrBound_iff β)
         (and_congr (allFrozen_iff τ_p) (allFrozen_iff τ_f)))
   | shrBorrow α τ | mutLoan α τ | shrLoan α τ =>
       simp only [BC.Value.AllFrozen, BCValueAllFrozenDeep]
-      exact and_congr Iff.rfl (allFrozen_iff τ)
+      exact and_congr (frozenOrBound_iff α) (allFrozen_iff τ)
   | box τ =>
       simp only [BC.Value.AllFrozen, BCValueAllFrozenDeep]
       exact allFrozen_iff τ
   | adt T αs τs =>
       simp only [BC.Value.AllFrozen, BCValueAllFrozenDeep]
-      exact and_congr Iff.rfl
+      exact and_congr (forall₂_congr (fun α _ => frozenOrBound_iff α))
         (forall_congr' (fun τ => forall_congr' (fun hτ => by
           have hsize := List.sizeOf_lt_of_mem hτ
           exact allFrozen_iff τ)))
@@ -184,7 +242,7 @@ decreasing_by
     of their bottom metadata is assumed. -/
 theorem fields_allFrozen
     {D : BC.DeclCtx} {Γ : BC.LftCtx} {T : String} {T_d : BC.TypeDecl}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {n : Nat}
+    {αs : List (Option BC.LftVar)} {τs : List BC.Value} {n : Nat}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
     (hn : n < T_d.constructors.length)
     (hlen : T_d.lifetimes.length = αs.length)
@@ -207,8 +265,8 @@ theorem fields_allFrozen
     This predicate does not assert that the obligation has been proved. -/
 def SubtypeTransport (D : BC.DeclCtx) (Γ : BC.LftCtx) : Prop :=
   ∀ {K K' : BC.LftCtx}, LftMorphism (keepFrozen Γ) K K' →
-  ∀ {α : Option Lifetime} {τ_c τ_p : BC.Value},
-    BC.LftFrozenOpt Γ α →
+  ∀ {α : Option BC.LftVar} {τ_c τ_p : BC.Value},
+    BC.LftFrozenOptOrBound Γ α →
     τ_c.AllFrozen Γ → τ_p.AllFrozen Γ →
     BC.Forgettable D BC.TyVarCtx.empty K ∅ true τ_c →
     BC.Forgettable D BC.TyVarCtx.empty K' ∅ true τ_c →
@@ -311,16 +369,8 @@ theorem forget_of_subtypeTransport
         intro K Α inside v T Td as ts hv hd hlenA hlenT hlft hargs ih K' hm hΑ hall
         subst v
         simp only [BC.Value.AllFrozen] at hall
-        obtain ⟨Td', hd', bs, hlen, hcomp, hconstraints⟩ := hlft
-        have hlf : BC.AdtLftForgettable D K' T as := by
-          refine ⟨Td', hd', bs.map (keepFrozen Γ), by simpa using hlen, ?_, ?_⟩
-          · intro i hi
-            have hc := hm.comp (hcomp i hi)
-            rw [keepFrozen_fixed (hall.1 _ (List.getElem_mem hi))] at hc
-            simpa only [List.getElem_map] using hc
-          · intro c hc
-            rw [← BC.TypeDecl.lftArg_map hm.empty, ← BC.TypeDecl.lftArg_map hm.empty]
-            exact hm.le (hconstraints c hc)
+        have hlf : BC.AdtLftForgettable D K' T as :=
+          hm.adtLftForgettable (fun α hα => keepFrozen_fixed (hall.1 α hα)) hlft
         exact .adt rfl hd hlenA hlenT hlf
           (fun j hj hs => ih j hj hs K' hm rfl (hall.2 _ (List.getElem_mem hj)))
     case fCons =>

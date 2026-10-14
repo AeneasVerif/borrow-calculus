@@ -30,12 +30,31 @@ theorem BC.Value.AllValidLifetimes.latestFuture
       exact ih (hs τ (by simp))
         (fun τ' hτ' => hs τ' (by simp [hτ']))
 
+/-- `latestFuture` of types with valid lifetimes is closed outside its layout
+    annotations. -/
+theorem latestFuture_LCv {Γ : BC.LftCtx} {τ_f : BC.Value} {τs : List BC.Value}
+    (hf : BC.Value.AllValidLifetimes Γ τ_f)
+    (hs : ∀ τ ∈ τs, BC.Value.AllValidLifetimes Γ τ) :
+    (latestFuture τ_f τs).LCv [] :=
+  (BC.Value.AllValidLifetimes.latestFuture hf hs).toLCv
+
 /-- `latestFuture` of well-formed types is well formed. -/
 theorem BC.Value.WellFormed.latestFuture {D : BC.DeclCtx} {Δ : TyVarCtx}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hf : τ_f.WellFormed D Δ.toBC)
     (hs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC) :
     (latestFuture τ_f τs).WellFormed D Δ.toBC := by
+  induction τs generalizing τ_f with
+  | nil => exact hf
+  | cons τ τs ih =>
+      exact ih (hs τ (by simp)) (fun τ' hτ' => hs τ' (by simp [hτ']))
+
+/-- `latestFuture` of structurally well-formed types is structurally well formed. -/
+theorem BC.Value.WellFormedRec.latestFuture {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {τ_f : BC.Value} {τs : List BC.Value}
+    (hf : τ_f.WellFormedRec D Δ.toBC)
+    (hs : ∀ τ ∈ τs, τ.WellFormedRec D Δ.toBC) :
+    (latestFuture τ_f τs).WellFormedRec D Δ.toBC := by
   induction τs generalizing τ_f with
   | nil => exact hf
   | cons τ τs ih =>
@@ -86,7 +105,7 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [Value.toBC, ↓reduceIte, BC.Value.AllValidLifetimes]
               exact ⟨hv, hal.2.2⟩
       | var name inner => simp only [Value.toBC, BC.Value.AllValidLifetimes]
-      | fnPtr f αs τs τ_fn => simpa only [Value.toBC] using hal.2.2
+      | fnPtr f τs τ_fn τ_fn_0 => simpa only [Value.toBC] using hal.2.1
       | tuple vs =>
           simp only [Value.toBC, BC.Value.AllValidLifetimes]
           apply BC.Values.AllValidLifetimes.of_get
@@ -102,36 +121,36 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases vis with
           | false => simpa only [Value.toBC] using hfuture
           | true =>
-              simp only [Value.toBC]
+              simp only [Value.toBC, BC.Value.AllValidLifetimes]
               exact ⟨hal.2.1, hfuture⟩
       | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
           have hv := ih (sizeOf inner) (by
             simp only [Value.mutBorrow.sizeOf_spec] at hsize
             omega) hwf.2.1 hal.2.2.2.2 rfl
-          simp only [Value.toBC]
+          simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
           exact ⟨hal.2.1, hal.2.2.2.1, hv⟩
       | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-          simp only [Value.toBC]
+          simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
           exact ⟨hal.1, hal.2.2.1, hal.2.2.2.2⟩
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
           have hfuture := BC.Value.AllValidLifetimes.latestFuture hal.2.2.1 hal.2.2.2
           cases vis with
           | false => simpa only [Value.toBC] using hfuture
           | true =>
-              simp only [Value.toBC]
+              simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
               exact ⟨hal.1, hfuture⟩
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
-          simp only [Value.toBC]
+          simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
           exact ⟨hal.1, hal.2.2.2.1, hal.2.2.2.2.2.1⟩
       | virtualMutLoan α₀ α inner τ_f τs =>
-          simp only [Value.toBC]
+          simp only [Value.toBC, BC.Value.AllValidLifetimes]
           exact ⟨hal.2.1,
             BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2⟩
       | fakeMutLoan α inner =>
           have hv := ih (v := inner) (sizeOf inner) (by
             simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
             omega) hwf hal.2 rfl
-          simp only [Value.toBC]
+          simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
           exact ⟨hal.1, hv⟩
       | shrLoan vis ℓ α inner =>
           have hv := ih (v := inner) (sizeOf inner) (by
@@ -140,10 +159,10 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases vis with
           | false => simpa only [Value.toBC] using hv
           | true =>
-              simp only [Value.toBC]
+              simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
               exact ⟨hal.1, hv⟩
       | shrBorrow ℓ α₀ τ₀ α τ =>
-          simp only [Value.toBC]
+          simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
           exact ⟨hal.2.2.1, hal.2.2.2⟩
       | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs =>
           obtain ⟨ha₀, ha, hb₀, hb, hc, hp, hf, hs⟩ := hal
@@ -153,28 +172,28 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
               cases vis with
               | false => simpa only [Value.toBC] using hfuture
               | true =>
-                  simp only [Value.toBC]
+                  simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
                   exact ⟨hb, hfuture⟩
           | true =>
               have hcurrent := ih (sizeOf inner) (by
                 simp only [Value.resLoan.sizeOf_spec] at hsize
                 omega) hwf.1 hc rfl
-              simp only [Value.toBC]
+              simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
               exact ⟨ha, hb, hp, hcurrent, hfuture⟩
       | resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
           obtain ⟨ha₀, ha, hb₀, hb, hp, _, hf, hs⟩ := hal
           cases res_b with
           | false =>
-              simp only [Value.toBC]
+              simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
               exact ⟨hb, hf, BC.Value.AllValidLifetimes.latestFuture hp hs⟩
           | true =>
-              simp only [Value.toBC]
+              simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
               exact ⟨ha, hb, BC.Value.AllValidLifetimes.latestFuture hp hs, hf⟩
       | activatedResLoan =>
-          simp only [Value.toBC]
+          simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
           exact ⟨hal.1, hal.2.1, hal.2.2.2⟩
       | activatedResBorrow =>
-          simp only [Value.toBC]
+          simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
           exact ⟨hal.1, hal.2.1, hal.2.2.2⟩
       | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
           have hfuture :=
@@ -182,14 +201,14 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases vis with
           | false => simpa only [Value.toBC] using hfuture
           | true =>
-              simp only [Value.toBC]
+              simp only [Value.toBC, BC.Value.AllValidLifetimes]
               exact ⟨hal.2.1, hfuture⟩
       | cyclicResBorrow =>
-          simp only [Value.toBC]
+          simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
           exact ⟨hal.2.1, hal.2.2.2.2.1,
             BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.2.1 hal.2.2.2.2.2.2⟩
       | deadShrBorrow α τ₀ τ =>
-          simp only [Value.toBC]
+          simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
           exact ⟨hal.1, hal.2.2⟩
       | box inner =>
           simp only [Value.toBC, BC.Value.AllValidLifetimes]
@@ -204,9 +223,16 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
                   obtain ⟨T_d, hd, hshape, _⟩ := hwf.1
                   simp at hshape
               | some αs =>
-                  simp only [Value.toBC]
-                  exact ⟨hal.1, BC.Values.AllValidLifetimes.of_get
+                  simp only [Value.toBC, BC.Value.AllValidLifetimes]
+                  refine ⟨fun α hα => ?_, BC.Values.AllValidLifetimes.of_get
                     (fun i hi => hal.2.1 _ (List.getElem_mem hi))⟩
+                  simp only [List.bind_eq_flatMap, List.mem_flatMap, List.pure_def,
+                    List.mem_singleton] at hα
+                  obtain ⟨a, ha, rfl⟩ := hα
+                  have h := hal.1 a ha
+                  cases a with
+                  | none => exact h
+                  | some a => exact h
           | true =>
               have hvs : Values.AllValidLifetimes Γ vs := by
                 cases αs with

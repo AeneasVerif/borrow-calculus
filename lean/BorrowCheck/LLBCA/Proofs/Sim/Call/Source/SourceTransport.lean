@@ -25,19 +25,19 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
     operandSymbols op ⊆ protectedSymbols.image ν →
     PreparedSourceNamespace (imported.image ν) (protectedSymbols.image ν) Ω →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     BC.EvalOp D f_d.tyVarCtx Ξ Ω op τ Ω' →
-    (∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ.toBC) →
+    (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ.toBC) →
     BC.Env.LayoutEquivalent D Ω_a (instantiateEnvWithSymbols ν σ Ω) →
     ∃ τ_a Ω_a',
     BC.EvalOp D Δ.toBC (liftContext Γ Ξ σ.applyLft) Ω_a
       (instantiateOperandWithSymbols ν σ op) τ_a Ω_a' ∧
     BC.Value.LayoutEquivalent D τ_a (instantiateValueWithSymbols ν σ τ) ∧
     BC.Env.LayoutEquivalent D Ω_a' (instantiateEnvWithSymbols ν σ Ω') ∧
-    τ_a.WellFormed D Δ.toBC ∧
-    (∀ p ∈ Ω_a'.bindings, p.2.WellFormed D Δ.toBC) ∧
-    τ.WellFormed D f_d.tyVarCtx ∧
-    (∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx) ∧
+    τ_a.WellFormedV D Δ.toBC ∧
+    (∀ p ∈ Ω_a'.bindings, p.2.WellFormedV D Δ.toBC) ∧
+    τ.WellFormedV D f_d.tyVarCtx ∧
+    (∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx) ∧
     PreparedSourceNamespace (imported.image ν) (protectedSymbols.image ν ∪ τ.symbols) Ω'
   statement : ∀ (ν : SymbolId → SymbolId) (imported protectedSymbols : Finset SymbolId)
       Ξ Ω Ω_a s Out,
@@ -48,8 +48,8 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
     PreparedSourceNamespace (imported.image ν) (protectedSymbols.image ν) Ω →
     BC.EvalStmt D f_d.tyVarCtx Ξ Ω s Out →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-    (∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ.toBC) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ.toBC) →
     BC.Env.LayoutEquivalent D Ω_a (instantiateEnvWithSymbols ν σ Ω) →
     ∃ (ρ : SymbolId → SymbolId) (Out' : Set BC.Outcome),
       PreparedCheckingMap (imported.image ν) (Ω.symbols ∪ protectedSymbols.image ν) ρ ∧
@@ -68,9 +68,9 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
     sourceCallerSymbols f_d σ saved ⊆ imported →
     PreparedSourceNamespace (imported.image ν) (protectedSymbols.image ν) Ω →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-    BC.EnvSubtype D f_d.tyVarCtx Ξ Ω Ω' →
-    (∀ p ∈ Ω_a.bindings, p.2.WellFormed D Δ.toBC) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    BC.EnvSubtype D f_d.tyVarCtx Ξ Ω Ω' → (∀ p ∈ Ω'.bindings, p.2.LCv []) →
+    (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ.toBC) →
     BC.Env.LayoutEquivalent D Ω_a (instantiateEnvWithSymbols ν σ Ω) →
     ∃ ρ : SymbolId → SymbolId,
       PreparedCheckingMap (imported.image ν) (Ω.symbols ∪ protectedSymbols.image ν) ρ ∧
@@ -96,7 +96,7 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
     PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀) Ω_s →
     protectedSymbols = ∅ →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
     BC.Env.LayoutEquivalent D (E.toBCWithSymbols ν) (instantiateEnvWithSymbols ν₀ σ Ω_s) →
     (∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
@@ -117,7 +117,7 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
         PreparedReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) E
           (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ (imported ∪ protectedSymbols)) ∧
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ'.frozen) ∧
-      (∀ p ∈ Ω_s'.bindings, p.2.WellFormed D f_d.tyVarCtx) ∧
+      (∀ p ∈ Ω_s'.bindings, p.2.WellFormedV D f_d.tyVarCtx) ∧
       PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀)
         (Ω_s'.substSymbols ρ)
   /-- The type arguments of the instantiation are symbol free (they come from
@@ -151,7 +151,7 @@ private theorem statementSymbols_eq (s : BC.Statement) :
   cases s with
   | assign p rv => exact rvalueSymbols_eq rv
   | abort | free p | «return» | «break» n | «continue» n | nop => rfl
-  | callPtr p op ops =>
+  | callPtr p op αs ops =>
       have hempty : ops.foldl (fun acc op => acc ∪ operandSymbols op) ∅ = ∅ := by
         induction ops with
         | nil => rfl
@@ -222,109 +222,119 @@ theorem callee_source_symbols_empty {D : BC.DeclCtx} {f_d : BC.FunDecl}
     hsignature _ (List.mem_append_right _ (List.mem_singleton_self _)), Finset.union_empty]
 
 private theorem substSymbols_allValid_iff (ν : SymbolId → SymbolId) (Ξ : BC.LftCtx)
-    (τ : BC.Value) : (τ.substSymbols ν).AllValidLifetimes Ξ ↔ τ.AllValidLifetimes Ξ := by
+    (τ : BC.Value) {A : List Nat} :
+    (τ.substSymbols ν).AllValidLifetimes Ξ A ↔ τ.AllValidLifetimes Ξ A := by
+  revert A
   apply BC.Value.rec
-    (motive_1 := fun τ =>
-      (τ.substSymbols ν).AllValidLifetimes Ξ ↔ τ.AllValidLifetimes Ξ)
-    (motive_2 := fun τs =>
-      BC.Values.AllValidLifetimes Ξ (τs.map (BC.Value.substSymbols ν)) ↔
-        BC.Values.AllValidLifetimes Ξ τs)
+    (motive_1 := fun τ => ∀ A,
+      (τ.substSymbols ν).AllValidLifetimes Ξ A ↔ τ.AllValidLifetimes Ξ A)
+    (motive_2 := fun τs => ∀ A,
+      BC.Values.AllValidLifetimes Ξ (τs.map (BC.Value.substSymbols ν)) A ↔
+        BC.Values.AllValidLifetimes Ξ τs A)
   case lit | var | bot | symbolic =>
     intros; simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes]
   case tuple =>
-    intro τs ih
-    simpa only [BC.Value.substSymbols, BC.Value.AllValidLifetimes] using ih
+    intro τs ih A
+    simpa only [BC.Value.substSymbols, BC.Value.AllValidLifetimes] using ih A
   case fnPtr =>
-    intro τs τ ihs ih
+    intro n cs τs τ ihs ih A
     simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes, ihs, ih]
   case mutBorrow =>
-    intro α τp τc ihp ihc
+    intro α τp τc ihp ihc A
     simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes, ihp, ihc]
   case shrBorrow | mutLoan | shrLoan =>
-    intro α τ ih
+    intro α τ ih A
     simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes, ih]
   case resBorrow =>
-    intro α τp β τf ihp ihf
+    intro α τp β τf ihp ihf A
     simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes, ihp, ihf]
   case resLoan =>
-    intro α τp τc β τf ihp ihc ihf
+    intro α τp τc β τf ihp ihc ihf A
     simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes, ihp, ihc, ihf]
   case box =>
-    intro τ ih
-    simpa only [BC.Value.substSymbols, BC.Value.AllValidLifetimes] using ih
+    intro τ ih A
+    simpa only [BC.Value.substSymbols, BC.Value.AllValidLifetimes] using ih A
   case adt =>
-    intro T αs τs ih
+    intro T αs τs ih A
     simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes, ih]
   case cons =>
-    intro T n τs υs iht ihv
-    simpa only [BC.Value.substSymbols, BC.Value.AllValidLifetimes] using ihv
+    intro T n τs υs iht ihv A
+    simpa only [BC.Value.substSymbols, BC.Value.AllValidLifetimes] using ihv A
   case ifThenElse =>
-    intro s τ₀ τ₁ ih₀ ih₁
+    intro s τ₀ τ₁ ih₀ ih₁ A
     simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes, ih₀, ih₁]
-  case nil => rfl
+  case nil => intro _; rfl
   case cons =>
-    intro τ τs ih ihs
+    intro τ τs ih ihs A
     simp only [List.map_cons, BC.Values.AllValidLifetimes, ih, ihs]
 
 private theorem instantiate_allValid_iff (ν : SymbolId → SymbolId) (σ : BC.Subst)
-    (Ξ : BC.LftCtx) (τ : BC.Value) :
-    (instantiateValueWithSymbols ν σ τ).AllValidLifetimes Ξ ↔
-      (τ.subst σ).AllValidLifetimes Ξ := by
-  have hlft : σ.applyLft = σ.lft := by
+    (Ξ : BC.LftCtx) (τ : BC.Value) {A : List Nat} :
+    (instantiateValueWithSymbols ν σ τ).AllValidLifetimes Ξ A ↔
+      (τ.subst σ).AllValidLifetimes Ξ A := by
+  have hlft : ∀ σ : BC.Subst, σ.applyLft = σ.lft := by
+    intro σ
     funext α
     simp only [BC.Subst.applyLft]
+  revert A
+  revert σ
   apply BC.Value.rec
-    (motive_1 := fun τ =>
-      (instantiateValueWithSymbols ν σ τ).AllValidLifetimes Ξ ↔
-        (τ.subst σ).AllValidLifetimes Ξ)
-    (motive_2 := fun τs =>
-      BC.Values.AllValidLifetimes Ξ (τs.map (instantiateValueWithSymbols ν σ)) ↔
-        BC.Values.AllValidLifetimes Ξ (τs.map (BC.Value.subst σ)))
+    (motive_1 := fun τ => ∀ (σ : BC.Subst) A,
+      (instantiateValueWithSymbols ν σ τ).AllValidLifetimes Ξ A ↔
+        (τ.subst σ).AllValidLifetimes Ξ A)
+    (motive_2 := fun τs => ∀ (σ : BC.Subst) A,
+      BC.Values.AllValidLifetimes Ξ (τs.map (instantiateValueWithSymbols ν σ)) A ↔
+        BC.Values.AllValidLifetimes Ξ (τs.map (BC.Value.subst σ)) A)
   case lit | bot | symbolic =>
     intros; simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.AllValidLifetimes]
   case var =>
-    intro a
+    intro a σ A
     simpa only [instantiateValueWithSymbols, BC.Value.subst, BC.Subst.applyTy] using
-      substSymbols_allValid_iff ν Ξ (σ.applyTy a)
+      substSymbols_allValid_iff ν Ξ (σ.applyTy a) (A := A)
   case tuple =>
-    intro τs ih
-    simpa only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.AllValidLifetimes] using ih
+    intro τs ih σ A
+    simpa only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.AllValidLifetimes] using
+      ih σ A
   case fnPtr =>
-    intro τs τ ihs ih
-    simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.AllValidLifetimes, ihs, ih]
+    intro n cs τs τ ihs ih σ A
+    simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.AllValidLifetimes,
+      hlft, ihs σ.shift, ih σ.shift]
   case mutBorrow =>
-    intro α τp τc ihp ihc
+    intro α τp τc ihp ihc σ A
     simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.AllValidLifetimes,
-      hlft, ihp, ihc]
+      hlft, ihp σ, ihc σ]
   case shrBorrow | mutLoan | shrLoan =>
-    intro α τ ih
+    intro α τ ih σ A
     simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.AllValidLifetimes,
-      hlft, ih]
+      hlft, ih σ]
   case resBorrow =>
-    intro α τp β τf ihp ihf
+    intro α τp β τf ihp ihf σ A
     simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.AllValidLifetimes,
-      hlft, ihp, ihf]
+      hlft, ihp σ, ihf σ]
   case resLoan =>
-    intro α τp τc β τf ihp ihc ihf
+    intro α τp τc β τf ihp ihc ihf σ A
     simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.AllValidLifetimes,
-      hlft, ihp, ihc, ihf]
+      hlft, ihp σ, ihc σ, ihf σ]
   case box =>
-    intro τ ih
-    simpa only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.AllValidLifetimes] using ih
+    intro τ ih σ A
+    simpa only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.AllValidLifetimes] using
+      ih σ A
   case adt =>
-    intro T αs τs ih
+    intro T αs τs ih σ A
     simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.AllValidLifetimes,
-      hlft, ih]
+      hlft, ih σ]
   case cons =>
-    intro T n τs υs iht ihv
-    simpa only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.AllValidLifetimes] using ihv
+    intro T n τs υs iht ihv σ A
+    simpa only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.AllValidLifetimes] using
+      ihv σ A
   case ifThenElse =>
-    intro s τ₀ τ₁ ih₀ ih₁
-    simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.AllValidLifetimes, ih₀, ih₁]
-  case nil => rfl
+    intro s τ₀ τ₁ ih₀ ih₁ σ A
+    simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.AllValidLifetimes,
+      ih₀ σ, ih₁ σ]
+  case nil => intro _ _; rfl
   case cons =>
-    intro τ τs ih ihs
-    simp only [List.map_cons, BC.Values.AllValidLifetimes, ih, ihs]
+    intro τ τs ih ihs σ A
+    simp only [List.map_cons, BC.Values.AllValidLifetimes, ih σ, ihs σ]
 
 /-- Build every interface from the actual CALL clauses and freshness.
 No runtime statement/block witness is an input to this construction. -/
@@ -364,11 +374,11 @@ theorem callee_sourceTransport
     callee_allValid_subst hσty hfallback hl hτ
   have hop : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env) (op : BC.Operand) (τ : BC.Value),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-      (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+      (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       BC.EvalOp D f_d.tyVarCtx Ξ Ω op τ Ω' →
       BC.EvalOp D Δ.toBC (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
         (op.subst σ) (τ.subst σ) (substEnv σ Ω') ∧
-      τ.WellFormed D f_d.tyVarCtx ∧ ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx := by
+      τ.WellFormedV D f_d.tyVarCtx ∧ ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx := by
     intro Ξ Ω Ω' op τ hs hwΩ he
     exact evalOp_subst hD (hm Ξ hs)
       (fun α ha => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩))
@@ -382,7 +392,8 @@ theorem callee_sourceTransport
     simpa only [Finset.image_empty] using
       forgettable_subst hD f_d.typeVars.toFinset (hm Ξ hs) (type_variable_forget_support f_d)
         (callee_type_variable_forgettable hD hσty hw hl hf
-          (fun _ hc => liftContext_caller_constraint hc)) ha hf'
+          (fun _ hc => liftContext_caller_constraint hc))
+        (callee_type_variable_wellFormed hσty hw) ha hf'
   have hcallHook : ∀ (Ξ : BC.LftCtx) (a : BC.Value), a.Callable D f_d.tyVarCtx Ξ →
       (a.subst σ).Callable D Δ.toBC (liftContext Γ Ξ σ.applyLft) := by
     intro Ξ a ha
@@ -391,11 +402,11 @@ theorem callee_sourceTransport
       (fun α hα => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, hα, rfl⟩)) ha
   have hrv : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env) (rv : BC.Rvalue) (τ : BC.Value),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-      (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+      (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       BC.EvalRv D f_d.tyVarCtx Ξ Ω rv τ Ω' →
       BC.EvalRv D Δ.toBC (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
         (rv.subst σ) (τ.subst σ) (substEnv σ Ω') ∧
-      τ.WellFormed D f_d.tyVarCtx ∧ ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx := by
+      τ.WellFormedV D f_d.tyVarCtx ∧ ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx := by
     intro Ξ Ω Ω' rv τ hs hwΩ he
     exact evalRv_subst hD (hm Ξ hs)
       (fun α ha => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩))
@@ -406,20 +417,21 @@ theorem callee_sourceTransport
         sharedSubtype_subst hD f_d.typeVars.toFinset (hm Ξ hs)
           (type_variable_forget_support f_d)
           (callee_type_variable_forgettable hD hσty hw hl hf
-            (fun _ hc => liftContext_caller_constraint hc)) hu hu' hss)
+            (fun _ hc => liftContext_caller_constraint hc))
+          (callee_type_variable_wellFormed hσty hw) hu hu' hss)
       (fun a inside ha hf' => hforget Ξ a inside hs ha.arityOk hf')
       (fun a _ ha => hcallHook Ξ a ha) he hwΩ
   have hcall : ∀ (Ξ : BC.LftCtx) (Ω : BC.Env) (p : BC.Place) (g : String)
       (βs : List Lifetime) (υs : List BC.Value) (ops : List BC.Operand) (Out : Set BC.Outcome),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-      (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+      (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       BC.EvalStmt D f_d.tyVarCtx Ξ Ω (.call p g βs υs ops) Out →
       ∃ Ω', Out = {.abort, .state .unit Ξ Ω'} ∧
         BC.EvalStmt D Δ.toBC (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
           (.call p g (βs.map σ.applyLft) (υs.map (BC.Value.subst σ))
             (ops.map (BC.Operand.subst σ)))
           {.abort, .state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')} ∧
-        ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx := by
+        ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx := by
     intro Ξ Ω p g βs υs ops Out hs hwΩ he
     apply evalCall_subst hD (hm Ξ hs)
       (fun α ha => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩))
@@ -432,34 +444,43 @@ theorem callee_sourceTransport
           hw hl hf ha.arityOk hb.arityOk hsub
     · intro a inside ha hf'
       exact hforget Ξ a inside hs ha.arityOk hf'
-    · intro a _ ha
+    · intro a ha
       exact hcallHook Ξ a ha
+  have hσlc : ∀ a, (σ.applyTy a).LC [] := by
+    intro a
+    by_cases ha : a ∈ f_d.typeVars
+    · obtain ⟨j, hj, hget⟩ := List.mem_iff_getElem.mp ha
+      exact (hw _ (List.mem_of_getElem?
+        (hσty j a (List.getElem?_eq_some_iff.mpr ⟨hj, hget⟩)))).1
+    · rw [hfallback a ha]
+      trivial
   have hcallPtr : ∀ (Ξ : BC.LftCtx) (Ω : BC.Env) (p : BC.Place) (o : BC.Operand)
-      (ops : List BC.Operand) (Out : Set BC.Outcome),
+      (βs : List (Option Lifetime)) (ops : List BC.Operand) (Out : Set BC.Outcome),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-      (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-      BC.EvalStmt D f_d.tyVarCtx Ξ Ω (.callPtr p o ops) Out →
+      (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+      BC.EvalStmt D f_d.tyVarCtx Ξ Ω (.callPtr p o βs ops) Out →
       ∃ Ω', Out = {.abort, .state .unit Ξ Ω'} ∧
         BC.EvalStmt D Δ.toBC (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
-          (.callPtr p (o.subst σ) (ops.map (BC.Operand.subst σ)))
+          (.callPtr p (o.subst σ) (βs.map (Option.map σ.applyLft))
+            (ops.map (BC.Operand.subst σ)))
           {.abort, .state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')} ∧
-        ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx := by
-    intro Ξ Ω p o ops Out hs hwΩ he
+        ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx := by
+    intro Ξ Ω p o βs ops Out hs hwΩ he
     apply evalCallPtr_subst hD (hm Ξ hs)
       (fun α ha => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩))
       hwv (fun υ hu => callee_moveable_subst hσty hmove hu)
-      (fun υ υ' hc => callee_copy_subst hc) ?_ ?_ ?_ he hwΩ
+      (fun υ υ' hc => callee_copy_subst hc) ?_ ?_ ?_ hσlc he hwΩ
     · intro a b ha hb hsub
       simpa only [Finset.image_empty] using
         callee_subtype_subst hD hσlft hσty hfresh (hsourceLive Ξ hs)
           hw hl hf ha.arityOk hb.arityOk hsub
     · intro a inside ha hf'
       exact hforget Ξ a inside hs ha.arityOk hf'
-    · intro a _ ha
+    · intro a ha
       exact hcallHook Ξ a ha
   have hsub : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-      (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+      (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       BC.EnvSubtype D f_d.tyVarCtx Ξ Ω Ω' →
       BC.EnvSubtype D Δ.toBC (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω) (substEnv σ Ω') := by
     intro Ξ Ω Ω' hs hwΩ he
@@ -467,6 +488,7 @@ theorem callee_sourceTransport
       (type_variable_forget_support f_d)
       (callee_type_variable_forgettable hD hσty hw hl hf
         (fun _ hc => liftContext_caller_constraint hc))
+      (callee_type_variable_wellFormed hσty hw)
       (fun p hp => (hwΩ p hp).arityOk) he
   have hle : ∀ Ξ Ξ' : BC.LftCtx, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → Ξ.Le Ξ' →
       (liftContext Γ Ξ σ.applyLft).Le (liftContext Γ Ξ' σ.applyLft) := by
@@ -527,7 +549,7 @@ theorem callee_sourceTransport
       intro p hp
       exact ⟨rfl, BC.Subtype.refl' p.2⟩
     obtain ⟨ρ, hρ, hrename, hfix, hprepared₀⟩ :=
-      envSubtype_prepare hD hprepared hwΩ hrefl
+      envSubtype_prepare hD hprepared hwΩ (fun p hp => (hwΩ p hp).1) hrefl
     have hpreparedEnd (E : BC.Env) :
         PreparedSourceNamespace (imported.image ν) (protectedSymbols.image ν)
           (E.substSymbols ρ) := by
@@ -560,7 +582,7 @@ theorem callee_sourceTransport
         (fun a ha => hρ.2.1 a (Finset.mem_union_right _ (hprotected ha)))
     have hrawCall (Ξ₀ : BC.LftCtx) (hs₀ : ∀ α ∈ f_d.lifetimes, α ∈ Ξ₀.frozen)
         {E E' p f αs τs ops}
-        (hwE : ∀ q ∈ E.bindings, q.2.WellFormed D f_d.tyVarCtx)
+        (hwE : ∀ q ∈ E.bindings, q.2.WellFormedV D f_d.tyVarCtx)
         (hE : BC.EvalStmt D f_d.tyVarCtx Ξ₀ E (.call p f αs τs ops)
           {.abort, .state .unit Ξ₀ E'}) :
         BC.EvalStmt D Δ.toBC (liftContext Γ Ξ₀ σ.applyLft) (substEnv σ E)
@@ -572,20 +594,21 @@ theorem callee_sourceTransport
       subst E''
       exact htarget
     have hrawCallPtr (Ξ₀ : BC.LftCtx) (hs₀ : ∀ α ∈ f_d.lifetimes, α ∈ Ξ₀.frozen)
-        {E E' p o ops}
-        (hwE : ∀ q ∈ E.bindings, q.2.WellFormed D f_d.tyVarCtx)
-        (hE : BC.EvalStmt D f_d.tyVarCtx Ξ₀ E (.callPtr p o ops)
+        {E E' p o βs ops}
+        (hwE : ∀ q ∈ E.bindings, q.2.WellFormedV D f_d.tyVarCtx)
+        (hE : BC.EvalStmt D f_d.tyVarCtx Ξ₀ E (.callPtr p o βs ops)
           {.abort, .state .unit Ξ₀ E'}) :
         BC.EvalStmt D Δ.toBC (liftContext Γ Ξ₀ σ.applyLft) (substEnv σ E)
-          (.callPtr p (o.subst σ) (ops.map (BC.Operand.subst σ)))
+          (.callPtr p (o.subst σ) (βs.map (Option.map σ.applyLft))
+            (ops.map (BC.Operand.subst σ)))
           {.abort, .state .unit (liftContext Γ Ξ₀ σ.applyLft) (substEnv σ E')} := by
-      obtain ⟨E'', hOutE, htarget, hwE'⟩ := hcallPtr Ξ₀ E p o ops _ hs₀ hwE hE
+      obtain ⟨E'', hOutE, htarget, hwE'⟩ := hcallPtr Ξ₀ E p o βs ops _ hs₀ hwE hE
       have heq : E' = E'' := abort_state_pair_env_eq hOutE
       subst E''
       exact htarget
     have hreorgMapped (Ξ₀ Ξ₁ : BC.LftCtx) (E E' : BC.Env)
         (hs₀ : ∀ α ∈ f_d.lifetimes, α ∈ Ξ₀.frozen)
-        (hwE : ∀ p ∈ E.bindings, p.2.WellFormed D f_d.tyVarCtx)
+        (hwE : ∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx)
         (hE : BC.Reorg D f_d.tyVarCtx Ξ₀ E Ξ₁ E') :
         BC.Reorg D Δ.toBC (liftContext Γ Ξ₀ σ.applyLft)
           (instantiateEnvWithSymbols ν σ (E.substSymbols ρ))
@@ -595,13 +618,13 @@ theorem callee_sourceTransport
         hσlft hσty hfallback hfresh hs₀ hw hl heargs hf hwE hE
     have hsubMapped (Ξ₀ : BC.LftCtx) (E E' : BC.Env)
         (hs₀ : ∀ α ∈ f_d.lifetimes, α ∈ Ξ₀.frozen)
-        (hwE : ∀ p ∈ E.bindings, p.2.WellFormed D f_d.tyVarCtx)
-        (hE : BC.EnvSubtype D f_d.tyVarCtx Ξ₀ E E') :
+        (hwE : ∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx)
+        (hE : BC.EnvSubtype D f_d.tyVarCtx Ξ₀ E E') (hc' : ∀ p ∈ E'.bindings, p.2.LCv []) :
         BC.EnvSubtype D Δ.toBC (liftContext Γ Ξ₀ σ.applyLft)
           (instantiateEnvWithSymbols ν σ (E.substSymbols ρ))
           (instantiateEnvWithSymbols ν σ (E'.substSymbols ρ)) :=
       envSubtype_instantiateRenamed ν ρ σ η hη hD hwv
-        (fun F F' hwF hF => hsub Ξ₀ F F' hs₀ hwF hF) hwE hE
+        (fun F F' hwF hF => hsub Ξ₀ F F' hs₀ hwF hF) hwE hE hc'
     have hvalidMapped (Ξ₀ : BC.LftCtx) (E : BC.Env) (hv : BC.Env.AllValidLifetimes Ξ₀ E) :
         BC.Env.AllValidLifetimes (liftContext Γ Ξ₀ σ.applyLft)
           (instantiateEnvWithSymbols ν σ (E.substSymbols ρ)) := by
@@ -641,10 +664,10 @@ theorem callee_sourceTransport
       · intro r Ξ' E heq
         obtain ⟨hs', hwE⟩ := hsource r Ξ' E heq
         exact ⟨hs', hwE, hpreparedEnd E⟩
-  · intro ν imported protectedSymbols Ξ Ω Ω' Ω_a hν himport hprepared hs hwΩ he hwa hr
+  · intro ν imported protectedSymbols Ξ Ω Ω' Ω_a hν himport hprepared hs hwΩ he hc' hwa hr
     obtain ⟨ρ, hρ, hchecking, hinst, hp⟩ :=
       callee_prepared_envSubtype hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh
-        hw hl hf hν hprepared hs hwΩ he
+        hw hl hf hν hprepared hs hwΩ hc' he
     have hfix : Ω.substSymbols ρ = Ω := by
       calc
         Ω.substSymbols ρ = Ω.substSymbols id :=
@@ -652,10 +675,10 @@ theorem callee_sourceTransport
         _ = Ω := BC.Env.substSymbols_id Ω
     rw [hfix] at hinst
     obtain ⟨η, hη⟩ := exists_callerImage_permutation saved hν hfallback
-    refine ⟨ρ, hρ, hchecking, hr.subtype_left hD hwa ?_ hinst, hp⟩
+    refine ⟨ρ, hρ, hchecking, hr.subtype_leftV hD (fun p hp => (hwa p hp).toRec) ?_ hinst, hp⟩
     intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    exact instantiateValueWithSymbols_wellFormed ν σ η hη hwv (hwΩ q hq)
+    exact instantiateValueWithSymbols_wellFormed ν σ η hη hwv hD (hwΩ q hq)
   · intro ν Ξ Ω hν hv p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact (instantiate_allValid_iff ν σ _ q.2).mpr (hlv Ξ q.2 (hv q hq))

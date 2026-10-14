@@ -41,7 +41,7 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
       cases he
       have hv := SharedSubtypeVT.resLoan
         (v := .resLoan res ℓ α₀ α p current vis β₀ β f ts) rfl hα hβ hpc hcur hm (.refl rfl)
-      have hwt := BC.Value.WellFormed.resLoan_iff.mp (hv.wellFormed hD hw)
+      have hwt := BC.Value.WellFormedRec.resLoan_iff.mp (hv.wellFormed hD hw)
       have hd := BC.LftDead.leDead (hΓ.lftDead hdead) hα
       apply SharedSubtypeVT.trans hD hn ?_ hs
       exact .resLoanDeadRight rfl hd hwt.1 (hwt.1.symm.trans hwt.2.1) (hviews hΓ hβ hm)
@@ -124,7 +124,7 @@ private theorem Value.activate_resBorrow_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
   | false =>
       simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC]
       exact (hv.toCompat hD hn).trans (.mutBorrow rfl rfl (.refl rfl) (.refl rfl))
-  | true => exact .refl (by simp only [↓reduceIte, Value.toBC])
+  | true => exact .refl (by simp only [↓reduceIte, Value.toBC]; rfl)
 
 private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Α : BC.LftSet} {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
@@ -195,7 +195,7 @@ theorem Value.SharedTransform.activate_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
     Value.SharedTransform D Δ Γ (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f)
       (if res_b then .activatedResBorrow (some α) (latestFuture p ts) β f inner else inner) := by
   have hpin : BC.SharedSubtype D Δ.toBC Γ f f₀ :=
-    hw.2.2.2.2.2.2.1.toShared hD hw.2.2.2.2.2.2.2.2.1
+    hw.2.2.2.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.2.2.2.1
   refine {
     sourceWf := ⟨Α, hw⟩
     targetWf := ⟨Α, hn⟩
@@ -426,7 +426,7 @@ theorem Env.activateReserved_wellFormed
     have ht := BC.Subtype.trans (BC.Subtype.of_empty_alpha hcurrent)
       (hwB.2.2.2.2.1.mem_subtype hm)
     have hv := SharedSubtypeVT.trans hD hwCurrent (hwCurrent.shared_toBC hD)
-      (ht.toShared hD hwCurrent.toBC)
+      (ht.toSharedRec hD hwCurrent.toBC)
     exact hseq.subtypeSteps.sharedSubtype hD ⟨_, hwCurrent⟩ hv
   have hborrowViews : ∀ {Γ' b t f'}, BC.Ctx.Le Γ Γ' → BC.LftGe Γ' (some β₀) b →
       t ∈ p_b :: ts_b → BC.SharedSubtype D Δ.toBC Γ' f' f_b_0 →

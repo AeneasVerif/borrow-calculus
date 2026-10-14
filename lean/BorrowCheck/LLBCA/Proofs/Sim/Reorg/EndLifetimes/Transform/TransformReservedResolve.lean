@@ -452,7 +452,7 @@ theorem Env.resolveReserved_cmb_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC := by
     cases vis with
     | false => exact .refl (by simp only [Value.toBC])
-    | true => exact .refl (by simp only [Value.toBC])
+    | true => exact .refl (by simp only [Value.toBC, BC.LftVar.ofOpt_some])
   have hbackB : BC.Subtype D Δ.toBC Γ ∅
       (Value.mutBorrow ℓ β₀ β_b f_b₀ f_b out).toBC
       (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b).toBC :=
@@ -496,7 +496,7 @@ theorem Env.resolveReserved_cmb_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC := by
     cases vis with
     | false => exact .refl (by simp only [Value.toBC])
-    | true => exact .refl (by simp only [Value.toBC])
+    | true => exact .refl (by simp only [Value.toBC, BC.LftVar.ofOpt_some])
   have hbackB : BC.Subtype D Δ.toBC Γ ∅
       (Value.mutBorrow ℓ β₀ β_b f_b₀ f_b out).toBC
       (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b).toBC :=
@@ -623,7 +623,7 @@ theorem Env.resolveReserved_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC := by
     cases vis with
     | false => exact .refl (by simp only [Value.toBC])
-    | true => exact .refl (by simp only [Value.toBC])
+    | true => exact .refl (by simp only [Value.toBC, BC.LftVar.ofOpt_some])
   have hbackB : BC.Subtype D Δ.toBC Γ ∅
       (Value.mutBorrow ℓ β₀ β_b f_b₀ f_b out).toBC
       (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b).toBC :=
@@ -706,7 +706,7 @@ theorem Env.resolveReserved_reserved_origin_location {D : BC.DeclCtx} {Δ : TyVa
       (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).toBC
       (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC := by
     cases vis with
-    | false | true => exact .refl (by simp only [Value.toBC])
+    | false | true => exact .refl (by simp only [Value.toBC, BC.LftVar.ofOpt_some])
   have hbackB : BC.Subtype D Δ.toBC Γ ∅
       (Value.mutBorrow ℓ β₀ β_b f_b₀ f_b out).toBC
       (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b).toBC :=
@@ -761,7 +761,7 @@ theorem Env.resolveReserved_reserved_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC := by
     cases vis with
     | false => exact .refl (by simp only [Value.toBC])
-    | true => exact .refl (by simp only [Value.toBC])
+    | true => exact .refl (by simp only [Value.toBC, BC.LftVar.ofOpt_some])
   have hbackB : BC.Subtype D Δ.toBC Γ ∅
       (Value.mutBorrow ℓ β₀ β_b f_b₀ f_b out).toBC
       (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b).toBC :=

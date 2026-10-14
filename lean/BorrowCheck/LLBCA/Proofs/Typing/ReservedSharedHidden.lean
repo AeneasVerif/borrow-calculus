@@ -31,10 +31,10 @@ theorem SharedSubtypeVT.resLoan_hidden_future
         · subst τ_view
           exact .refl rfl
         · exact .trans hs.1 (ih hm hs.2)
-  have hcompat := hpf.trans (BC.Subtype.toCompat hD hsub hf)
+  have hcompat := hpf.trans (BC.Subtype.toCompatRec hD hsub hf)
   have hcurrent : SharedSubtypeVT D Δ Γ v_c (.bot τ_p) := .bot rfl hcp
   have hactivate : BC.SharedSubtype D Δ.toBC Γ
-      (.resLoan none τ_p (.bot τ_p) β τ_view)
+      (.resLoan ((none : Option Lifetime) : Option BC.LftVar) τ_p (.bot τ_p) β τ_view)
       (.mutLoan β τ_view) :=
     .resLoanActivate rfl rfl .empty
       (BC.Compat.bot rfl (.refl rfl)).symm (BC.Compat.bot rfl hcompat)
@@ -56,9 +56,10 @@ theorem SharedSubtypeVT.resBorrow_mutable_view
      *pinned* field (`τ'_f ≤^& τ_f_0`); value well-formedness records the current
      future below the pin, `τ_f ≤ τ_f_0`. -/
   have hpin : BC.SharedSubtype D Δ.toBC Γ τ_f τ_f_0 :=
-    hw.2.2.2.2.2.2.1.toShared hD hw.2.2.2.2.2.2.2.2.1
+    hw.2.2.2.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.2.2.2.1
+  have hdead : BC.LftDead Γ ((some α : Option Lifetime) : Option BC.LftVar) := hw.2.2.2.1 rfl
   exact .resBorrow rfl hw.1 hw.2.1 (latestFuture_mem τ_p τs) hpin
-    (.resBorrowActivate rfl rfl (hw.2.2.2.1 rfl))
+    (.resBorrowActivate rfl rfl hdead)
 
 end BorrowCheck.LLBCA
 

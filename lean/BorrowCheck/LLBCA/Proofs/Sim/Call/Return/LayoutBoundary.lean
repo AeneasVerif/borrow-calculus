@@ -15,7 +15,7 @@ theorem SourceOutcomeWithSymbols.preimage
     ∃ Ξ Ω, .state r Ξ Ω ∈ Out ∧ Ξ' = liftContext Γ Ξ σ.applyLft ∧
       BC.Env.LayoutEquivalent D Ω' (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ)) ∧
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) ∧
-      (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) ∧
+      (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) ∧
       PreparedSourceNamespace F K (Ω.substSymbols ρ) := by
   obtain ⟨o, ho, he, hw⟩ := h
   cases o with
@@ -60,7 +60,7 @@ theorem lookupVar_substSymbols (Ω : BC.Env) (ρ : SymbolId → SymbolId) (x : S
 theorem actual_return_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hi : Env.SimInvariant D Δ Γ [] Ω)
     (ν : SymbolId → SymbolId) :
-    ∀ p ∈ (Ω.toBCWithSymbols ν).bindings, p.2.WellFormed D Δ.toBC := by
+    ∀ p ∈ (Ω.toBCWithSymbols ν).bindings, p.2.WellFormedRec D Δ.toBC := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
@@ -73,10 +73,39 @@ theorem actual_return_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst q
       exact hv.substSymbols ν
 
+theorem namespace_bindings_lcv {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {held : List Value} (hi : Env.SimInvariant D Δ Γ held Ω)
+    (ν : SymbolId → SymbolId) :
+    ∀ p ∈ (Ω.toBCWithSymbols ν).bindings, p.2.LCv [] := by
+  intro p hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
+  have hw := hi.core.wellFormedAndLive
+  have hmem := mem_consAnonList_of_mem (held := held) (Env.mem_bindings_of_mem_curFrame hm)
+  have hv := (toBC_allLive ((hw.bindingsWf _ hmem).weak hw.declsWf) (hw.allLive _ hmem) rfl).toLCv
+  cases b with
+  | anon => simp at he
+  | named x =>
+      simp only [Option.some.injEq] at he
+      subst q
+      exact hv.substSymbols ν
+
+theorem lookupVar_lcv {Ω : BC.Env} {x : String} {τ : BC.Value}
+    (hw : ∀ p ∈ Ω.bindings, p.2.LCv []) (hl : Ω.lookupVar x = some τ) : τ.LCv [] := by
+  obtain ⟨i, hf, hg⟩ := bc_lookupVar_resolve hl
+  exact hw (x, τ) (List.mem_of_getElem? hg)
+
 theorem lookupVar_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ω : BC.Env} {x : String} {τ : BC.Value}
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ)
-    (hl : Ω.lookupVar x = some τ) : τ.WellFormed D Δ := by
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
+    (hl : Ω.lookupVar x = some τ) : τ.WellFormedV D Δ := by
+  obtain ⟨i, hf, hg⟩ := bc_lookupVar_resolve hl
+  exact hw (x, τ) (List.mem_of_getElem? hg)
+
+theorem lookupVar_wellFormedRec {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Ω : BC.Env} {x : String} {τ : BC.Value}
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedRec D Δ)
+    (hl : Ω.lookupVar x = some τ) : τ.WellFormedRec D Δ := by
   obtain ⟨i, hf, hg⟩ := bc_lookupVar_resolve hl
   exact hw (x, τ) (List.mem_of_getElem? hg)
 
@@ -108,7 +137,7 @@ theorem return_bound_pullback
     {x : String} {τ τ_out : BC.Value}
     (hD : D.WellFormed) (hi : Env.SimInvariant D Δ Γ [] Ω)
     (hν : Function.Injective ν) (ha : NamespaceAgrees support id ν)
-    (hs : τ_out.symbols ⊆ support)
+    (hs : τ_out.symbols ⊆ support) (hcout : τ_out.LCv [])
     (hl : (Ω.toBCWithSymbols ν).lookupVar x = some τ)
     (ht : BC.Subtype D Δ.toBC Γ ∅ τ τ_out) :
     ∃ τ_raw, Ω.toBC.lookupVar x = some τ_raw ∧
@@ -126,9 +155,10 @@ theorem return_bound_pullback
           (hη s (Finset.mem_union_right _ (hs hs'))).trans (ha s (hs hs'))
         exact (Equiv.symm_apply_eq η).mpr hfix.symm
       _ = τ_out := BC.Value.substSymbols_id _
-  have hw := lookupVar_wellFormed (actual_return_wellFormed hi ν) hl
-  have ht' := ht.substSymbols_of_compat hD
+  have hw := lookupVar_wellFormedRec (actual_return_wellFormed hi ν) hl
+  have ht' := ht.substSymbols_of_compatRec hD
     (fun hw => hw.compat_substSymbols η.symm) hw
+    (lookupVar_lcv (namespace_bindings_lcv hi ν) hl) hcout
   rw [hfixed] at ht'
   refine ⟨τ.substSymbols η.symm, ?_, ht'⟩
   rw [← toBCWithSymbols_perm_pullback η Ω, lookupVar_substSymbols, he, hl]

@@ -1124,12 +1124,12 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
       CompatType D (Value.mutLoan vis ℓ α₀ α_l τ_f τs) σ →
       CompatType D (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormed D Δ.toBC σ :=
-      CompatType.wellFormed_target hD hsourceWf hcompat
+    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
+      CompatType.wellFormedRec_target hD hsourceWf hcompat
     have hsourceShape :
         (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC.shape = σ.shape :=
       hcompat.toShape
-    exact BC.Compat.ofShape htargetWf.toBC hwfσ (hshape.trans hsourceShape)
+    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (hshape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
@@ -1200,7 +1200,7 @@ private theorem Value.SharedTransform.cycleMutLoan {Δ : TyVarCtx} {Γ : BC.LftC
   have hshape :
       (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs).toBC.shape =
         (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC.shape :=
-    (hsub.toCompat hD htargetWf.toBC).toShape
+    (hsub.toCompatRec hD htargetWf.toBC).toShape
   exact {
     sourceWf := ⟨Α, hsourceWf⟩
     targetWf := ⟨Α, htargetWf⟩
@@ -1253,12 +1253,12 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
       CompatType D (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v) σ →
       CompatType D (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormed D Δ.toBC σ :=
-      CompatType.wellFormed_target hD hsourceWf hcompat
+    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
+      CompatType.wellFormedRec_target hD hsourceWf hcompat
     have hsourceShape :
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).toBC.shape = σ.shape :=
       hcompat.toShape
-    exact BC.Compat.ofShape htargetWf.toBC hwfσ (hshape.trans hsourceShape)
+    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (hshape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
@@ -1339,7 +1339,7 @@ private theorem Value.SharedTransform.cyclicPairBorrow {Δ : TyVarCtx}
   have hshape :
       (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c).toBC.shape =
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).toBC.shape :=
-    (hsub.toCompat hD htargetWf.toBC).toShape
+    (hsub.toCompatRec hD htargetWf.toBC).toShape
   exact {
     sourceWf := ⟨Α, hsourceWf⟩
     targetWf := ⟨Α, htargetWf⟩

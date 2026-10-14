@@ -513,7 +513,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
       | callPtrBodyReturn hs₂ hn₂ hop₂ hdecl₂ hinit₂ hbody₂ hout₂ hpop₂ hplace₂ hcompat₂
           hwrite₂ ho₂ =>
           rw [hs] at hs₂
-          injection hs₂ with hp hopEq hops
+          injection hs₂ with hp hopEq _ hops
           subst hp
           subst hopEq
           subst hops
@@ -555,7 +555,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [ho, ho₂, Outcome.rename_state, hS₃Eq]
       | callPtrBodyStop hs₂ hn₂ hop₂ hdecl₂ hinit₂ hbody₂ hstop₂ =>
           rw [hs] at hs₂
-          injection hs₂ with hp hopEq hops
+          injection hs₂ with hp hopEq _ hops
           subst hp
           subst hopEq
           subst hops
@@ -596,7 +596,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
       | callPtrBodyReturn hs₂ hn₂ hop₂ hdecl₂ hinit₂ hbody₂ hout₂ hpop₂ hplace₂ hcompat₂
           hwrite₂ ho₂ =>
           rw [hs] at hs₂
-          injection hs₂ with hp hopEq hops
+          injection hs₂ with hp hopEq _ hops
           subst hp
           subst hopEq
           subst hops
@@ -624,7 +624,7 @@ theorem EvalStmt.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
             exact absurd hEq₂ (by simp)
       | callPtrBodyStop hs₂ hn₂ hop₂ hdecl₂ hinit₂ hbody₂ hstop₂ =>
           rw [hs] at hs₂
-          injection hs₂ with hp hopEq hops
+          injection hs₂ with hp hopEq _ hops
           subst hp
           subst hopEq
           subst hops
@@ -1204,7 +1204,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
       | callPtrBodyReturn hs₂ hn₂ hop₂ hdecl₂ hinit₂ hbody₂ hout₂ hpop₂ hplace₂ hcompat₂
           hwrite₂ ho₂ =>
           rw [hs] at hs₂
-          injection hs₂ with hp hopEq hops
+          injection hs₂ with hp hopEq _ hops
           subst hp
           subst hopEq
           subst hops
@@ -1246,7 +1246,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
           rw [ho, ho₂, Outcome.rename_state, hS₃Eq]
       | callPtrBodyStop hs₂ hn₂ hop₂ hdecl₂ hinit₂ hbody₂ hstop₂ =>
           rw [hs] at hs₂
-          injection hs₂ with hp hopEq hops
+          injection hs₂ with hp hopEq _ hops
           subst hp
           subst hopEq
           subst hops
@@ -1287,7 +1287,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
       | callPtrBodyReturn hs₂ hn₂ hop₂ hdecl₂ hinit₂ hbody₂ hout₂ hpop₂ hplace₂ hcompat₂
           hwrite₂ ho₂ =>
           rw [hs] at hs₂
-          injection hs₂ with hp hopEq hops
+          injection hs₂ with hp hopEq _ hops
           subst hp
           subst hopEq
           subst hops
@@ -1315,7 +1315,7 @@ theorem EvalBlock.deterministic_aux {D : BC.DeclCtx} {S : State} {n : Nat}
             exact absurd hEq₂ (by simp)
       | callPtrBodyStop hs₂ hn₂ hop₂ hdecl₂ hinit₂ hbody₂ hstop₂ =>
           rw [hs] at hs₂
-          injection hs₂ with hp hopEq hops
+          injection hs₂ with hp hopEq _ hops
           subst hp
           subst hopEq
           subst hops

@@ -153,7 +153,7 @@ structure FunDecl where
       forgettability outside an indirection when true. -/
   forget : List Bool
   /-- The lifetime constraints declared by the function. -/
-  lifetimeConstraints : Set LftConstraint
+  lifetimeConstraints : List LftConstraint
   /-- The callability clauses: one boolean per type parameter. -/
   callable : List Bool
 
@@ -241,16 +241,16 @@ def TypeDecl.tyVarVariance (T_d : TypeDecl) (j : Nat) : Variance :=
     (this shouldn't happen for well-formed types, but this modelling choice
     allows proving some important theorems without requiring any well-formedness
     assumptions). -/
-def TypeDecl.lftArg (T_d : TypeDecl) (αs : List (Option Lifetime))
-    (α : Lifetime) : Option Lifetime :=
+def TypeDecl.lftArg {L : Type} (T_d : TypeDecl) (αs : List (Option L))
+    (α : Lifetime) : Option L :=
   match T_d.lifetimes.findIdx? (fun b => b.name = α) with
   | some i => (αs[i]?).getD none
   | none => none
 
 /-- A nonempty instantiated endpoint is the image of a declared binder. -/
 @[grind →]
-theorem TypeDecl.lftArg_some_bound {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {α β : Lifetime}
+theorem TypeDecl.lftArg_some_bound {L : Type} {T_d : TypeDecl}
+    {αs : List (Option L)} {α : Lifetime} {β : L}
     (h : T_d.lftArg αs α = some β) :
     ∃ b ∈ T_d.lifetimes, T_d.lftArg αs b.name = some β := by
   cases hi : T_d.lifetimes.findIdx? (fun b => b.name = α) with
@@ -271,42 +271,64 @@ def TypeDecl.tyArg (T_d : TypeDecl) (τs : List Value)
   | some j => τs[j]?
   | none => none
 
-/-- `σ(τ)`: instantiate the binders of `T_d` inside a declared type. -/
+/-- `σ(ℓ^?)`: instantiate a lifetime of a declared type. A free lifetime is
+    replaced by its argument (`∅` if `T_d` does not bind it); a bound lifetime
+    is left unchanged. -/
+def TypeDecl.substLftVar (T_d : TypeDecl) (αs : List (Option LftVar)) :
+    Option LftVar → Option LftVar
+  | some (.free α) => T_d.lftArg αs α
+  | some (.bound b) => some (.bound b)
+  | none => none
+
+/-- `σ(C)`: instantiate the constraints of a function-pointer type. -/
+def TypeDecl.substConstraints (T_d : TypeDecl) (αs : List (Option LftVar))
+    (C : List LftVarConstraint) : List LftVarConstraint :=
+  C.map (fun c => ⟨T_d.substLftVar αs c.shorter, T_d.substLftVar αs c.longer⟩)
+
+/-- `σ(τ)`: instantiate the binders of `T_d` inside a declared type.
+
+    The substitution avoids captures (`doc/BC/04-lifetimes.typ`, § Bound
+    lifetimes, *Substitution*): when it goes under a function-pointer binder,
+    the bound lifetimes of the substituted lifetimes and types are shifted.
+    Only free lifetimes and type variables are replaced. -/
 @[typst "tsubst" [true, true] false]
-def Value.substDecl (T_d : TypeDecl) (αs : List (Option Lifetime))
-    (τs : List Value) : Value → Value
-  | .lit l => .lit l
-  | .var a => (T_d.tyArg τs a).getD (.var a)
-  | .tuple vs => .tuple (vs.map (Value.substDecl T_d αs τs))
-  | .mutBorrow α τ_p τ_c =>
-      .mutBorrow (α.bind (T_d.lftArg αs))
+def Value.substDecl (T_d : TypeDecl) :
+    List (Option LftVar) → List Value → Value → Value
+  | _, _, .lit l => .lit l
+  | _, τs, .var a => (T_d.tyArg τs a).getD (.var a)
+  | αs, τs, .tuple vs => .tuple (vs.map (Value.substDecl T_d αs τs))
+  | αs, τs, .mutBorrow α τ_p τ_c =>
+      .mutBorrow (T_d.substLftVar αs α)
         (τ_p.substDecl T_d αs τs) (τ_c.substDecl T_d αs τs)
-  | .shrBorrow α τ =>
-      .shrBorrow (α.bind (T_d.lftArg αs)) (τ.substDecl T_d αs τs)
-  | .mutLoan α τ =>
-      .mutLoan (α.bind (T_d.lftArg αs)) (τ.substDecl T_d αs τs)
-  | .shrLoan α τ =>
-      .shrLoan (α.bind (T_d.lftArg αs)) (τ.substDecl T_d αs τs)
-  | .resBorrow α τ_p β τ_f =>
-      .resBorrow (α.bind (T_d.lftArg αs)) (τ_p.substDecl T_d αs τs)
-        (β.bind (T_d.lftArg αs)) (τ_f.substDecl T_d αs τs)
-  | .resLoan α τ_p τ_c β τ_f =>
-      .resLoan (α.bind (T_d.lftArg αs))
+  | αs, τs, .shrBorrow α τ =>
+      .shrBorrow (T_d.substLftVar αs α) (τ.substDecl T_d αs τs)
+  | αs, τs, .mutLoan α τ =>
+      .mutLoan (T_d.substLftVar αs α) (τ.substDecl T_d αs τs)
+  | αs, τs, .shrLoan α τ =>
+      .shrLoan (T_d.substLftVar αs α) (τ.substDecl T_d αs τs)
+  | αs, τs, .resBorrow α τ_p β τ_f =>
+      .resBorrow (T_d.substLftVar αs α) (τ_p.substDecl T_d αs τs)
+        (T_d.substLftVar αs β) (τ_f.substDecl T_d αs τs)
+  | αs, τs, .resLoan α τ_p τ_c β τ_f =>
+      .resLoan (T_d.substLftVar αs α)
         (τ_p.substDecl T_d αs τs) (τ_c.substDecl T_d αs τs)
-        (β.bind (T_d.lftArg αs)) (τ_f.substDecl T_d αs τs)
-  | .box τ => .box (τ.substDecl T_d αs τs)
-  | .adt U βs υs =>
-      .adt U (βs.map (fun β => β.bind (T_d.lftArg αs)))
+        (T_d.substLftVar αs β) (τ_f.substDecl T_d αs τs)
+  | αs, τs, .box τ => .box (τ.substDecl T_d αs τs)
+  | αs, τs, .adt U βs υs =>
+      .adt U (βs.map (T_d.substLftVar αs))
         (υs.map (Value.substDecl T_d αs τs))
-  | .cons U n υs ws =>
+  | αs, τs, .cons U n υs ws =>
       .cons U n
         (υs.map (Value.substDecl T_d αs τs))
         (ws.map (Value.substDecl T_d αs τs))
-  | .bot τ => .bot (τ.substDecl T_d αs τs)
-  | .fnPtr υs τ =>
-      .fnPtr (υs.map (Value.substDecl T_d αs τs)) (τ.substDecl T_d αs τs)
-  | .symbolic s τ => .symbolic s τ
-  | .ifThenElse s τ₀ τ₁ =>
+  | αs, τs, .bot τ => .bot (τ.substDecl T_d αs τs)
+  | αs, τs, .fnPtr n C υs τ =>
+      let αs' := αs.map (·.map (LftVar.shift 0))
+      let τs' := τs.map (Value.shiftLft 0)
+      .fnPtr n (T_d.substConstraints αs' C)
+        (υs.map (Value.substDecl T_d αs' τs')) (τ.substDecl T_d αs' τs')
+  | _, _, .symbolic s τ => .symbolic s τ
+  | αs, τs, .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (τ₀.substDecl T_d αs τs) (τ₁.substDecl T_d αs τs)
 
 /-- The instantiated types of the fields of the `n`-th constructor of `T_d`,
@@ -314,7 +336,7 @@ def Value.substDecl (T_d : TypeDecl) (αs : List (Option Lifetime))
     `TypeDecl.ctor`. -/
 @[typst "dfieldtypes" [true, true, true, true]]
 def TypeDecl.fieldTypes (T_d : TypeDecl) (n : Nat)
-    (αs : List (Option Lifetime)) (τs : List Value) : List Value :=
+    (αs : List (Option LftVar)) (τs : List Value) : List Value :=
   (T_d.ctor n).fields.map (fun τ => τ.substDecl T_d αs τs)
 
 /-- The finite support of successful lifetime-binder instantiations. -/
@@ -373,17 +395,18 @@ def FunDecl.binders (f_d : FunDecl) : TypeDecl :=
 @[typst "tsubstfun" [true, true, true, true] false]
 def Value.substFunDecl (f_d : FunDecl) (αs : List Lifetime) (τs : List Value)
     (τ : Value) : Value :=
-  τ.substDecl f_d.binders (αs.map some) τs
+  τ.substDecl f_d.binders (αs.map (fun α => some (.free α))) τs
 
 /-- The signature of a function instantiated with lifetime and type arguments
     (`doc/BC/10-rvalue.typ`, Definition (instantiated signature)): the type of
-    a pointer to the function, and its instantiated lifetime constraints. -/
+    a pointer to the function, and its instantiated lifetime constraints which
+    do not involve bound lifetimes. -/
 structure FnSig where
   /-- `s.type`: the type of a pointer to the instantiated function. -/
   type : Value
   /-- `s.constraints`: the instantiated lifetime constraints, between optional
-      lifetimes; the pair `(α?, β?)` stands for `α? ≤ β?`. -/
-  constraints : Set (Option Lifetime × Option Lifetime)
+      lifetimes, which have no bound endpoint. -/
+  constraints : Set LftVarConstraint
 
 attribute [typst "fnsigtype" [true] false] FnSig.type
 attribute [typst "fnsigconstraints" [true] false] FnSig.constraints
@@ -391,16 +414,44 @@ attribute [typst "fnsigconstraints" [true] false] FnSig.constraints
 /-- `Γ ⊢ C`: every constraint `α? ≤ β?` of `C` holds in `Γ`
     (`doc/BC/10-rvalue.typ`, Definition (instantiated signature)). -/
 @[typst "lftsatisfies" [true, true] false]
-def LftCtx.Satisfies (Γ : LftCtx) (C : Set (Option Lifetime × Option Lifetime)) :
-    Prop :=
-  ∀ c ∈ C, LftLe Γ c.1 c.2
+def LftCtx.Satisfies (Γ : LftCtx) (C : Set LftVarConstraint) : Prop :=
+  ∀ c ∈ C, LftLe Γ c.shorter c.longer
 
-/-- `sig_𝒟(f, α?⃗, τ⃗)` for `𝒟[f] = f_d`: the signature of `f` instantiated
-    with the optional lifetime arguments `αs` and the type arguments `τs`
+/-- An optional lifetime is bound. -/
+def LftVar.isBound : Option LftVar → Bool
+  | some (.bound _) => true
+  | _ => false
+
+/-- A constraint has a bound endpoint. -/
+def LftVarConstraint.hasBound (c : LftVarConstraint) : Bool :=
+  LftVar.isBound c.shorter || LftVar.isBound c.longer
+
+/-- `C_σ`: the declared lifetime constraints of `f_d`, instantiated with the
+    lifetime arguments `ℓs`, in declaration order. -/
+def FunDecl.instConstraints (f_d : FunDecl) (ℓs : List (Option LftVar)) :
+    List LftVarConstraint :=
+  f_d.lifetimeConstraints.map (fun c₀ =>
+    ⟨f_d.binders.lftArg ℓs c₀.shorter, f_d.binders.lftArg ℓs c₀.longer⟩)
+
+/-- `C_b`: the constraints of `C_σ` with a bound endpoint, as the list recorded in
+    the function-pointer type (in declaration order). -/
+def FunDecl.boundConstraints (f_d : FunDecl) (ℓs : List (Option LftVar)) :
+    List LftVarConstraint :=
+  (f_d.instConstraints ℓs).filter (·.hasBound)
+
+/-- `sig_𝒟(f, n, ℓ⃗, τ⃗)` for `𝒟[f] = f_d`: the signature of `f` instantiated
+    with the lifetime arguments `ℓs` (free lifetimes, or lifetimes `⟨0, m⟩`
+    bound by the pointer type, `m < n`) and the type arguments `τs`
+    (`doc/BC/10-rvalue.typ`, Definition (instantiated signature)). The lifetime
+    arguments are optional, so that PL and LLBC can compute the layout of a
+    function pointer with erased (`∅`) lifetime arguments (`'_` in the
+    reference)
     (`doc/BC/10-rvalue.typ`, Definition (instantiated signature)):
-    `.type ::= fn(σ(τ⃗_k)) → σ(f_d.output)` and
-    `.constraints ::= {σ(α) ≤ σ(β) | (α ≤ β) ∈ f_d.lifetimeConstraints}`, where
-    `σ = {f_d.lifetimes[i] ↦ α?_i, f_d.typeVars[j] ↦ τ_j}`.
+    `.type ::= for<n> fn(σ(τ⃗_k)) → σ(f_d.output) where C_b` and
+    `.constraints ::= C_σ \ C_b`, where
+    `σ = {f_d.lifetimes[i] ↦ ℓ_i, f_d.typeVars[j] ↦ τ_j}`,
+    `C_σ = {σ(α) ≤ σ(β) | (α ≤ β) ∈ f_d.lifetimeConstraints}` and `C_b` is the
+    set of the constraints of `C_σ` with a bound endpoint.
 
     As for `Value.substFunDecl`, `σ` is `Value.substDecl` (resp.
     `TypeDecl.lftArg`) at `f_d.binders`, so a lifetime that `f_d` does not bind
@@ -408,24 +459,23 @@ def LftCtx.Satisfies (Γ : LftCtx) (C : Set (Option Lifetime × Option Lifetime)
     signature. The signature is a function of the declaration rather than of
     the name: the lookup `𝒟[f] = f_d` is a separate premise of the rules that
     use it. -/
-@[typst "tfnsigdecl" [true, true, true] false]
-def FunDecl.sig (f_d : FunDecl) (αs : List (Option Lifetime)) (τs : List Value) :
-    FnSig where
-  type := .fnPtr (f_d.inputs.map (fun p => p.2.substDecl f_d.binders αs τs))
-    (f_d.output.substDecl f_d.binders αs τs)
-  constraints := { c | ∃ c₀ ∈ f_d.lifetimeConstraints,
-    c = (f_d.binders.lftArg αs c₀.shorter, f_d.binders.lftArg αs c₀.longer) }
+def FunDecl.sig (f_d : FunDecl) (n : Nat) (ℓs : List (Option LftVar))
+    (τs : List Value) : FnSig where
+  type := .fnPtr n (f_d.boundConstraints ℓs)
+    (f_d.inputs.map (fun p => p.2.substDecl f_d.binders ℓs τs))
+    (f_d.output.substDecl f_d.binders ℓs τs)
+  constraints := { c | c ∈ (f_d.instConstraints ℓs).filter (fun c => !c.hasBound) }
 
-/-- `sig_𝒟(f, α⃗?, τ⃗)`: the signature of the function `f` declared in `𝒟`,
-    instantiated with `α⃗?` and `τ⃗` (`FunDecl.sig`). The lookup is total: an
+/-- `sig_𝒟(f, n, ℓ⃗, τ⃗)`: the signature of the function `f` declared in `𝒟`,
+    instantiated with `n`, `ℓ⃗` and `τ⃗` (`FunDecl.sig`). The lookup is total: an
     undeclared function yields the default type and no constraints. The rules
     using it only apply it to functions whose declaration exists (well-formed
     function pointers), so the default is never observed. -/
-@[typst "tfnsig" [true, true, true, true] false]
-def DeclCtx.fnSig (D : DeclCtx) (f : String) (αs : List (Option Lifetime))
+@[typst "tfnsig" [true, true, true, true, true] false]
+def DeclCtx.fnSig (D : DeclCtx) (f : String) (n : Nat) (ℓs : List (Option LftVar))
     (τs : List Value) : FnSig :=
   match D.funs f with
-  | some f_d => f_d.sig αs τs
+  | some f_d => f_d.sig n ℓs τs
   | none => { type := default, constraints := ∅ }
 
 /-- `σ(α)`: the actual lifetime argument substituted for a lifetime bound by
@@ -464,12 +514,12 @@ def FunDecl.tyVarCtx (f_d : FunDecl) : TyVarCtx :=
     signature lifetimes are live *and frozen*: they must outlive the body.
     Both endpoints of every exact declared constraint must be bound. -/
 @[typst "dlftctx" [true, false] false]
-noncomputable def FunDecl.lftCtx (f_d : FunDecl)
+def FunDecl.lftCtx (f_d : FunDecl)
     (hliveValid : ∀ c ∈ f_d.lifetimeConstraints,
       c.shorter ∈ f_d.lifetimes ∧ c.longer ∈ f_d.lifetimes := by grind) : LftCtx :=
   { live := f_d.lifetimes.toFinset
     frozen := f_d.lifetimes.toFinset
-    constraints := LftConstraint.toFinset f_d.lifetimes.toFinset f_d.lifetimeConstraints
+    constraints := f_d.lifetimeConstraints.toFinset
     frozenLive := by grind
     liveValid := by grind }
 

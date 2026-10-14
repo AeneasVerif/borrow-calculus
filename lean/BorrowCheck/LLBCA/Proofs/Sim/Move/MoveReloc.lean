@@ -420,7 +420,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
             (by simpa using hnoBot) (hpath.tail rfl)
           have hshapeCurrent := hinner.toBC_shape hreadInner.toRead hshape
           exact ⟨hwf.1, hwf.2.1, hwf.2.2.1, hwfInner,
-            (BC.Compat.ofShape hwfInner.toBC hwf.2.2.2.1.toBC hshapeCurrent).trans hwf.2.2.2.2.1,
+            (BC.Compat.ofShapeRec hwfInner.toBC hwf.2.2.2.1.toBC hshapeCurrent).trans hwf.2.2.2.2.1,
             hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1, by simp, hwf.2.2.2.2.2.2.2.2⟩
       | base hp he => cases hp
       | derefBox hv' | derefMutBorrow hv' | fakeMutLoan hv' | virtualBottom hv'
@@ -465,7 +465,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
             hinner.toBC_shape hreadInner.toRead hshape
           refine ⟨hwf.1, ?_, hwf.2.2.1, hwfInner, hwf.2.2.2.2⟩
           exact BC.Compat.trans
-            (BC.Compat.ofShape hwfInner.toBC hwf.2.2.2.1.toBC hshapeCurrent) hwf.2.1
+            (BC.Compat.ofShapeRec hwfInner.toBC hwf.2.2.2.1.toBC hshapeCurrent) hwf.2.1
       | _ => simp_all
   | cyclicMutBorrow hv hP hout hinner ih =>
       cases hread with
@@ -568,7 +568,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
             rw [hget] at hμc
             rw [List.getElem_set_self]
             exact BC.Compat.trans
-              (BC.Compat.ofShape hwf'.toBC hwf_f.toBC hinnerShape) hμc
+              (BC.Compat.ofShapeRec hwf'.toBC hwf_f.toBC hinnerShape) hμc
           · rw [List.getElem_set_ne (Ne.symm hkf)]
             exact hcompat k (by simpa using hk) hk'
       | _ => simp_all
@@ -1657,8 +1657,8 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
             hwfOld.mutRead hreadV
           have halMoved : v.AllValidLifetimes Γ :=
             Value.AllValidLifetimes.read halOld hreadV.toRead
-          have hwfτ_h : BC.Value.WellFormed D Δ.toBC τ_h :=
-            (BC.Compat.wellFormed_iff hwf.declsWf hcompat).mpr
+          have hwfτ_h : BC.Value.WellFormedRec D Δ.toBC τ_h :=
+            (BC.Compat.wellFormedRec_iff hwf.declsWf hcompat).mpr
               (hto ▸ hwfMoved.toBC)
           have hwfOut : out.WellFormed D Δ Γ ∅ :=
             hwfOld.write_pres hwrite hreadV hwfτ_h

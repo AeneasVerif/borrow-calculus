@@ -23,39 +23,41 @@ theorem instantiatedCheckingBodyMap
       ∀ α, BC.LftLive Ξ α → BC.LftLive (κ Ξ) (σ.applyLft α))
     (hrv : ∀ Ξ, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
       ∀ {E E' : BC.Env} {rv : BC.Rvalue} {τ : BC.Value},
-      (∀ p ∈ E.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+      (∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       BC.EvalRv D f_d.tyVarCtx Ξ E rv τ E' →
       BC.EvalRv D Δ (κ Ξ) (substEnv σ E) (rv.subst σ) (τ.subst σ) (substEnv σ E'))
     (hcall : ∀ Ξ, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
       ∀ {E E' : BC.Env} {p : BC.Place} {f : String}
         {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand},
-      (∀ p ∈ E.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+      (∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       BC.EvalStmt D f_d.tyVarCtx Ξ E (.call p f αs τs ops) {.abort, .state .unit Ξ E'} →
       BC.EvalStmt D Δ (κ Ξ) (substEnv σ E)
         (.call p f (αs.map σ.applyLft) (τs.map (BC.Value.subst σ))
           (ops.map (BC.Operand.subst σ)))
         {.abort, .state .unit (κ Ξ) (substEnv σ E')})
     (hcallPtr : ∀ Ξ, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-      ∀ {E E' : BC.Env} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand},
-      (∀ p ∈ E.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-      BC.EvalStmt D f_d.tyVarCtx Ξ E (.callPtr p op ops) {.abort, .state .unit Ξ E'} →
+      ∀ {E E' : BC.Env} {p : BC.Place} {op : BC.Operand} {αs : List (Option Lifetime)}
+        {ops : List BC.Operand},
+      (∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+      BC.EvalStmt D f_d.tyVarCtx Ξ E (.callPtr p op αs ops) {.abort, .state .unit Ξ E'} →
       BC.EvalStmt D Δ (κ Ξ) (substEnv σ E)
-        (.callPtr p (op.subst σ) (ops.map (BC.Operand.subst σ)))
+        (.callPtr p (op.subst σ) (αs.map (Option.map σ.applyLft))
+          (ops.map (BC.Operand.subst σ)))
         {.abort, .state .unit (κ Ξ) (substEnv σ E')})
     (hforget : ∀ Ξ, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-      ∀ v : BC.Value, ∀ inside, v.WellFormed D f_d.tyVarCtx →
+      ∀ v : BC.Value, ∀ inside, v.WellFormedV D f_d.tyVarCtx →
       BC.Forgettable D f_d.tyVarCtx Ξ ∅ inside v →
       BC.Forgettable D Δ (κ Ξ) ∅ inside (v.subst σ))
     (hreorg : ∀ (Ξ Ξ' : BC.LftCtx) (Ω Ω' : BC.Env),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-      (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+      (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω' →
       BC.Reorg D Δ (κ Ξ) (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))
         (κ Ξ') (instantiateEnvWithSymbols ν σ (Ω'.substSymbols ρ)))
     (hsub : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-      (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-      BC.EnvSubtype D f_d.tyVarCtx Ξ Ω Ω' →
+      (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+      BC.EnvSubtype D f_d.tyVarCtx Ξ Ω Ω' → (∀ p ∈ Ω'.bindings, p.2.LCv []) →
       BC.EnvSubtype D Δ (κ Ξ) (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))
         (instantiateEnvWithSymbols ν σ (Ω'.substSymbols ρ)))
     (hle : ∀ Ξ Ξ', (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
@@ -70,12 +72,12 @@ theorem instantiatedCheckingBodyMap
   let S := fun s => instantiateStatementWithSymbols ν σ (statementWithSymbols ρ s)
   let B := fun b => instantiateBlockWithSymbols ν σ (blockWithSymbols ρ b)
   change CheckingBodyMap D Δ f_d κ Φ S B
-  have hΦwf (Ω : BC.Env) (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) :
-      ∀ p ∈ (Φ Ω).bindings, p.2.WellFormed D Δ := by
+  have hΦwf (Ω : BC.Env) (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) :
+      ∀ p ∈ (Φ Ω).bindings, p.2.WellFormedV D Δ := by
     intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
-    exact instantiateValueWithSymbols_wellFormed ν σ η hη hσ ((hw r hr).substSymbols ρ)
+    exact instantiateValueWithSymbols_wellFormed ν σ η hη hσ hD ((hw r hr).substSymbols ρ)
   have hLit (bs : BC.PartialMap BC.Literal.Val BC.Block) :
       instantiateLiteralBranchesWithSymbols ν σ (literalBranchesWithSymbols ρ bs) =
         bs.map B := by
@@ -119,8 +121,8 @@ theorem instantiatedCheckingBodyMap
         (hOut : Out = {.state r Ξ E})
         (heval : BC.EvalStmt D Δ (κ Ξ) Ω_a (S s) {.state r (κ Ξ) E_a})
         (hrel : BC.Env.LayoutEquivalent D E_a (Φ E))
-        (hwE : ∀ p ∈ E.bindings, p.2.WellFormed D f_d.tyVarCtx)
-        (hwE_a : ∀ p ∈ E_a.bindings, p.2.WellFormed D Δ) :
+        (hwE : ∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx)
+        (hwE_a : ∀ p ∈ E_a.bindings, p.2.WellFormedV D Δ) :
         ∃ C, BC.EvalStmt D Δ (κ Ξ) Ω_a (S s) C ∧
           ∀ o ∈ C, MappedSourceOutcome D Δ f_d κ Φ Out o := by
       refine ⟨_, heval, ?_⟩
@@ -206,8 +208,9 @@ theorem instantiatedCheckingBodyMap
     intro α ha
     rw [hfrozen]
     exact hsig α ha
-  · intro Ξ Ω Ω' Ω_a he hsig hw hwa hr
-    exact hr.subtype_left hD hwa (hΦwf Ω hw) (hsub Ξ Ω Ω' hsig hw he)
+  · intro Ξ Ω Ω' Ω_a he hv' hsig hw hwa hr
+    exact hr.subtype_leftV hD (fun p hp => (hwa p hp).toRec) (hΦwf Ω hw)
+      (hsub Ξ Ω Ω' hsig hw he hv')
   · intro Ξ Ω Ω_a p π τ ha hlit hsig hw hwa hr
     cases τ with
     | lit l =>
@@ -236,7 +239,7 @@ theorem instantiatedCheckingBodyMap
     have hbridge (n : Nat) (hn : n < T_d.constructors.length) :
         BC.Value.LayoutEquivalent D
           (.cons T n (ts.map (fun v => instantiateValueWithSymbols ν σ (v.substSymbols ρ)))
-            (T_d.fieldTypes n (αs.map (Option.map σ.applyLft))
+            (T_d.fieldTypes n (αs.map (Option.map (BC.LftVar.rename σ.applyLft)))
               (ts.map (fun v => instantiateValueWithSymbols ν σ (v.substSymbols ρ)))))
           (V n) :=
       unfold_cons_instantiateRenamed_layout ν ρ σ η hη hD hσ hd hn
@@ -313,7 +316,12 @@ theorem instantiateRvalue_identity (rv : BC.Rvalue) :
   | fnPtr f αs τs =>
       have hl : (BC.Subst.mk id BC.Value.var).applyLft = id := rfl
       have hv : BC.Value.subst ⟨id, BC.Value.var⟩ = id := funext value_subst_identity
-      simp only [instantiateRvalueWithSymbols, hl, hv, List.map_id]
+      have hr : BC.LftVar.rename id = id := by
+        funext v
+        cases v with
+        | free α => rfl
+        | bound b => rfl
+      simp only [instantiateRvalueWithSymbols, hl, hv, hr, List.map_id]
   | binOp o a b =>
       simp only [instantiateRvalueWithSymbols, instantiateOperand_identity]
   | mutBorrow p | shrBorrow p | resBorrow p => rfl
@@ -334,10 +342,13 @@ theorem instantiateStatement_identity (s : BC.Statement) :
       have ho : instantiateOperandWithSymbols id ⟨id, BC.Value.var⟩ = id :=
         funext instantiateOperand_identity
       simp only [instantiateStatementWithSymbols, hl, hv, ho, List.map_id]
-  | callPtr p op ops =>
+  | callPtr p op αs ops =>
+      have hl : (BC.Subst.mk id BC.Value.var).applyLft = id := by
+        funext α
+        simp only [BC.Subst.applyLft]
       have ho : instantiateOperandWithSymbols id ⟨id, BC.Value.var⟩ = id :=
         funext instantiateOperand_identity
-      simp only [instantiateStatementWithSymbols, ho, List.map_id, id_eq]
+      simp only [instantiateStatementWithSymbols, hl, ho, Option.map_id, id_eq, List.map_id, List.map_id']
   | switch p bs fallback =>
       rw [instantiateStatementWithSymbols, instantiateLiteralBranches_identity bs,
         instantiateFallback_identity fallback]
@@ -409,12 +420,13 @@ theorem renamedCheckingBodyMap
     exact instantiateRvalue_identity rv
   have hm (Ξ : BC.LftCtx) :
       FrozenForget.LftMorphism (Option.map (BC.Subst.mk id BC.Value.var).applyLft) Ξ Ξ := by
+    have hmf : BC.LftVar.mapFree id = id := BC.LftVar.mapFree_id_fun
     rw [hl]
     refine ⟨rfl, ?_, ?_⟩
     · intro α β he
-      simpa only [Option.map_id, id_eq] using he
+      simpa only [Option.map_id, hmf, id_eq] using he
     · intro α he
-      simpa only [Option.map_id, id_eq] using he
+      simpa only [Option.map_id, hmf, id_eq] using he
   have M : CheckingBodyMap D f_d.tyVarCtx f_d id
       (fun Ω => instantiateEnvWithSymbols id ⟨id, BC.Value.var⟩ (Ω.substSymbols ρ))
       (fun s => instantiateStatementWithSymbols id ⟨id, BC.Value.var⟩ (statementWithSymbols ρ s))
@@ -437,14 +449,15 @@ theorem renamedCheckingBodyMap
       simpa only [substEnv_identity, hrv, value_subst_identity, id_eq] using he
     · intro Ξ hs E E' p f αs ts ops hw he
       simpa only [substEnv_identity, hl, hv, hop, List.map_id, id_eq] using he
-    · intro Ξ hs E E' p o ops hw he
-      simpa only [substEnv_identity, hop, List.map_id, id_eq] using he
+    · intro Ξ hs E E' p o αs ops hw he
+      simpa only [substEnv_identity, hl, hop, Option.map_id, List.map_id, id_eq] using he
     · intro Ξ hs v inside hw he
       simpa only [value_subst_identity, id_eq] using he
     · intro Ξ Ξ' Ω Ω' hs hw he
       simpa only [instantiateEnv_identity, id_eq] using (reorg_renameSymbols hρ hD hw he).1
-    · intro Ξ Ω Ω' hs hw he
-      simpa only [instantiateEnv_identity, id_eq] using envSubtype_renameSymbols ρ hD hw he
+    · intro Ξ Ω Ω' hs hw he hv'
+      simpa only [instantiateEnv_identity, id_eq] using
+        envSubtype_renameSymbols ρ hD hw hv' he
     · intro Ξ Ξ' hs he
       exact he
     · intro Ξ Ω he
@@ -458,17 +471,20 @@ theorem envSubtype_instantiateRenamed
     (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     (hD : D.WellFormed)
     (hσ : ∀ v : BC.Value, v.WellFormed D Δ_s → (v.subst σ).WellFormed D Δ)
-    (hraw : ∀ E E', (∀ p ∈ E.bindings, p.2.WellFormed D Δ_s) →
+    (hraw : ∀ E E', (∀ p ∈ E.bindings, p.2.WellFormedV D Δ_s) →
       BC.EnvSubtype D Δ_s Ξ E E' → BC.EnvSubtype D Δ Γ (substEnv σ E) (substEnv σ E'))
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ_s)
-    (he : BC.EnvSubtype D Δ_s Ξ Ω Ω') :
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ_s)
+    (he : BC.EnvSubtype D Δ_s Ξ Ω Ω') (hc' : ∀ p ∈ Ω'.bindings, p.2.LCv []) :
     BC.EnvSubtype D Δ Γ (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))
       (instantiateEnvWithSymbols ν σ (Ω'.substSymbols ρ)) := by
   let θ : SymbolId → SymbolId := η.symm ∘ ρ
   have hwθ := env_wellFormed_substSymbols θ hw
-  have heθ := envSubtype_renameSymbols θ hD hw he
+  have hw' : ∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ_s := fun q hq =>
+    ⟨hc' q hq, envSubtype_wellFormed hD he (fun p hp => (hw p hp).2) q hq⟩
+  have heθ := envSubtype_renameSymbols θ hD hw (fun p hp => (hw' p hp).1) he
   have heσ := hraw _ _ hwθ heθ
-  have heη := envSubtype_renameSymbols η hD (env_wellFormed_subst hσ hwθ) heσ
+  have heη := envSubtype_renameSymbols η hD (env_wellFormed_subst hD hσ hwθ)
+    (fun p hp => (env_wellFormed_subst hD hσ (env_wellFormed_substSymbols θ hw') p hp).1) heσ
   have hconj (E : BC.Env) :
       (substEnv σ (E.substSymbols θ)).substSymbols η =
         instantiateEnvWithSymbols ν σ (E.substSymbols ρ) := by
@@ -496,7 +512,7 @@ theorem callee_reorg_instantiateRenamed
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ Γ ∅ false τ)
-    (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)
+    (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (he : BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
     BC.Reorg D Δ (liftContext Γ Ξ σ.applyLft)
       (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))
@@ -513,7 +529,7 @@ theorem callee_reorg_instantiateRenamed
     exact havoid s a hmem
   have hraw := callee_reorg_checking hD hσlft hσty hfallback hfresh hsig
     hw hl heargs hf hθ havoidθ hwΩ he
-  have hwraw := env_wellFormed_subst hσ (env_wellFormed_substSymbols θ hwΩ)
+  have hwraw := env_wellFormed_subst hD hσ (env_wellFormed_substSymbols θ hwΩ)
   have hinst := (reorg_renameSymbols η.injective hD hwraw hraw).1
   have hconj (E : BC.Env) :
       (substEnv σ (E.substSymbols θ)).substSymbols η =
@@ -543,7 +559,7 @@ theorem checking_statement_fixed (ρ : SymbolId → SymbolId) (s : BC.Statement)
           _ = ts := List.map_id ts
       have ho : operandWithSymbols ρ = id := funext (operandWithSymbols_eq_self ρ)
       simp only [statementWithSymbols, hvs, ho, List.map_id]
-  | callPtr p op ops =>
+  | callPtr p op αs ops =>
       have ho : operandWithSymbols ρ = id := funext (operandWithSymbols_eq_self ρ)
       simp only [statementWithSymbols, ho, List.map_id, id_eq]
   | switch p bs fallback =>

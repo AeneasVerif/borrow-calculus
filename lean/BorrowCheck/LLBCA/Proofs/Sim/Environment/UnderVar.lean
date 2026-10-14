@@ -10,10 +10,10 @@ namespace BorrowCheck.LLBCA
 
 private theorem emptyWf_of_hasType {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
-    (hD : D.WellFormed) (hw : v.toBC.WellFormed D Δ.toBC)
-    (ht : HasType D Δ Γ Α v τ) (hτ : τ.WellFormed D BC.TyVarCtx.empty) :
-    v.toBC.WellFormed D BC.TyVarCtx.empty :=
-  ((ht.toCompat hD hw).wellFormed_iff hD).mpr hτ
+    (hD : D.WellFormed) (hw : v.toBC.WellFormedRec D Δ.toBC)
+    (ht : HasType D Δ Γ Α v τ) (hτ : τ.WellFormedRec D BC.TyVarCtx.empty) :
+    v.toBC.WellFormedRec D BC.TyVarCtx.empty :=
+  ((ht.toCompatRec hD hw).wellFormedRec_iff hD).mpr hτ
 
 theorem Env.WellFormed.crl_current_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
@@ -25,17 +25,17 @@ theorem Env.WellFormed.crl_current_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨π_b, β_b, f_b₀, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hr
   obtain ⟨Α_l, hw_l⟩ := h.wellFormed_read hr
   obtain ⟨Α_b, hw_b⟩ := h.wellFormed_read hb
-  have hp := hw_b.2.2.2.2.1.baseToLatest h.declsWf hw_b.2.2.2.2.2.2.1
-  exact (ht.toCompat h.declsWf hw_l.2.2.2.1.toBC).trans
-    ((hp.toCompat h.declsWf hw_b.2.2.2.2.2.2.1).trans
-      (hw_b.2.2.1.symm.trans (hf.toCompat h.declsWf hw_b.2.2.2.2.2.1)))
+  have hp := hw_b.2.2.2.2.1.baseToLatest
+  exact (ht.toCompatRec h.declsWf hw_l.2.2.2.1.toBC).trans
+    ((hp.toCompatRec h.declsWf hw_b.2.2.2.2.2.2.1).trans
+      (hw_b.2.2.1.symm.trans (hf.toCompatRec h.declsWf hw_b.2.2.2.2.2.1)))
 
 theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
     (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {v w : Value} {P : PathElems}
-    (henv : EnvRead Ω π v) (hw : v.toBC.WellFormed D BC.TyVarCtx.empty)
-    (hr : Read v P w) : w.toBC.WellFormed D BC.TyVarCtx.empty := by
+    (henv : EnvRead Ω π v) (hw : v.toBC.WellFormedRec D BC.TyVarCtx.empty)
+    (hr : Read v P w) : w.toBC.WellFormedRec D BC.TyVarCtx.empty := by
   induction hr generalizing π with
   | base hp he => subst_vars; exact hw
   | @ifThenElse source inner out s b τ_i_0 τ Q P hv hp hi ih =>
@@ -43,10 +43,11 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hchild := henv.append (.ifThenElse rfl rfl (.base rfl rfl))
       cases b with
       | false =>
-          simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.WellFormed] at hw
+          simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte,
+            BC.Value.WellFormedRec.ifThenElse_iff] at hw
           exact ih hchild hw.2.2
       | true =>
-          simp only [Value.toBC, ↓reduceIte, BC.Value.WellFormed] at hw
+          simp only [Value.toBC, ↓reduceIte, BC.Value.WellFormedRec.ifThenElse_iff] at hw
           exact ih hchild hw.2.1
   | var hv hp hi ih =>
       subst_vars
@@ -54,89 +55,89 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
   | derefBox hv hp hi ih =>
       subst_vars
       exact ih (henv.append (.derefBox rfl rfl (.base rfl rfl)))
-        (by simpa only [Value.toBC, BC.Value.WellFormed] using hw)
+        (by simpa only [Value.toBC, BC.Value.WellFormedRec.box_iff] using hw)
   | derefMutBorrow hv hp hi ih =>
       subst_vars
-      simp only [Value.toBC, BC.Value.WellFormed] at hw
+      simp only [Value.toBC, BC.Value.WellFormedRec.mutBorrow_iff] at hw
       exact ih (henv.append (.derefMutBorrow rfl rfl (.base rfl rfl))) hw.2.2
   | cyclicMutBorrow hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
-      simp only [Value.toBC, BC.Value.WellFormed] at hw
+      simp only [Value.toBC, BC.Value.WellFormedRec.mutBorrow_iff] at hw
       exact ih (henv.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
         (emptyWf_of_hasType h.declsWf hlocal.2.2.2.1.toBC hlocal.2.2.1 hw.2.2)
   | virtualMutLoan hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
-      have hs := hlocal.2.2.2.1.baseToLatest h.declsWf hlocal.2.2.2.2.2.1
-      have hf := ((hs.toCompat h.declsWf hlocal.2.2.2.2.2.1).wellFormed_iff h.declsWf).mpr
-        (by simpa only [Value.toBC, BC.Value.WellFormed] using hw)
+      have hs := hlocal.2.2.2.1.baseToLatest
+      have hf := ((hs.toCompatRec h.declsWf hlocal.2.2.2.2.2.1).wellFormedRec_iff h.declsWf).mpr
+        (by simpa only [Value.toBC, BC.Value.WellFormedRec.mutLoan_iff] using hw)
       exact ih (henv.append (.virtualMutLoan rfl rfl (.base rfl rfl)))
         (emptyWf_of_hasType h.declsWf hlocal.1.toBC hlocal.2.2.1 hf)
   | fakeMutLoan hv hp hi ih =>
       subst_vars
       exact ih (henv.append (.fakeMutLoan rfl rfl (.base rfl rfl)))
-        (by simpa only [Value.toBC, BC.Value.WellFormed] using hw)
+        (by simpa only [Value.toBC, BC.Value.WellFormedRec.mutLoan_iff] using hw)
   | bot hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
       exact ih (henv.append (.bot rfl rfl (.base rfl rfl)))
-        ((hlocal.2.1.wellFormed_iff h.declsWf).mpr
-          (by simpa only [Value.toBC, BC.Value.WellFormed] using hw))
+        ((hlocal.2.1.wellFormedRec_iff h.declsWf).mpr
+          (by simpa only [Value.toBC, BC.Value.WellFormedRec.bot_iff] using hw))
   | @shrLoan v w inner vis ℓ α Q P hv hp hi ih =>
       subst_vars
       have hchild := henv.append (.shrLoan rfl rfl (.base rfl rfl))
       cases vis with
       | false => exact ih hchild (by simpa only [Value.toBC] using hw)
       | true =>
-          exact ih hchild (by simpa only [Value.toBC, BC.Value.WellFormed] using hw)
+          exact ih hchild (by simpa only [Value.toBC, BC.Value.WellFormedRec.shrLoan_iff] using hw)
   | @resLoan v w inner res vis ℓ α₀ β₀ α β τ_p τ_f τ_s Q P hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
       have hchild := henv.append (.resLoan rfl rfl (.base rfl rfl))
       cases res with
       | true =>
-          simp only [Value.toBC, BC.Value.WellFormed] at hw
+          simp only [Value.toBC, BC.Value.WellFormedRec.resLoan_iff] at hw
           exact ih hchild hw.2.2.2.1
       | false =>
-          have hs := hlocal.2.2.2.2.2.2.1.baseToLatest h.declsWf hlocal.2.2.2.2.2.2.2.2.2.2.1
+          have hs := hlocal.2.2.2.2.2.2.1.baseToLatest
           have hc := hlocal.2.2.2.2.1.trans (hlocal.2.2.2.2.2.1.trans
-            (hs.toCompat h.declsWf hlocal.2.2.2.2.2.2.2.2.2.2.1))
-          have hlatest : (latestFuture τ_f τ_s).WellFormed D BC.TyVarCtx.empty := by
+            (hs.toCompatRec h.declsWf hlocal.2.2.2.2.2.2.2.2.2.2.1))
+          have hlatest : (latestFuture τ_f τ_s).WellFormedRec D BC.TyVarCtx.empty := by
             cases vis with
             | false => simpa only [Value.toBC] using hw
-            | true => simpa only [Value.toBC, BC.Value.WellFormed] using hw
-          exact ih hchild ((hc.wellFormed_iff h.declsWf).mpr hlatest)
+            | true => simpa only [Value.toBC, BC.Value.WellFormedRec.mutLoan_iff] using hw
+          exact ih hchild ((hc.wellFormedRec_iff h.declsWf).mpr hlatest)
   | @cyclicResLoan v w inner vis ℓ Α_c β₀ β τ_f τ_s Q P hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
-      have hs := hlocal.2.2.1.baseToLatest h.declsWf hlocal.2.2.2.2.2.1
-      have hc := (h.crl_current_compat henv).trans (hs.toCompat h.declsWf hlocal.2.2.2.2.2.1)
-      have hlatest : (latestFuture τ_f τ_s).WellFormed D BC.TyVarCtx.empty := by
+      have hs := hlocal.2.2.1.baseToLatest
+      have hc := (h.crl_current_compat henv).trans (hs.toCompatRec h.declsWf hlocal.2.2.2.2.2.1)
+      have hlatest : (latestFuture τ_f τ_s).WellFormedRec D BC.TyVarCtx.empty := by
         cases vis with
         | false => simpa only [Value.toBC] using hw
-        | true => simpa only [Value.toBC, BC.Value.WellFormed] using hw
+        | true => simpa only [Value.toBC, BC.Value.WellFormedRec.mutLoan_iff] using hw
       exact ih (henv.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
-        ((hc.wellFormed_iff h.declsWf).mpr hlatest)
+        ((hc.wellFormedRec_iff h.declsWf).mpr hlatest)
   | activatedResLoan hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
-      simp only [Value.toBC, BC.Value.WellFormed] at hw
+      simp only [Value.toBC, BC.Value.WellFormedRec.resLoan_iff] at hw
       exact ih (henv.append (.activatedResLoan rfl rfl (.base rfl rfl)))
         (emptyWf_of_hasType h.declsWf hlocal.2.2.1.toBC hlocal.2.2.2
-          (by simpa only [BC.Value.WellFormed] using hw.2.2.2.2))
+          (BC.Value.WellFormedRec.mutLoan_iff.mpr hw.2.2.2.2))
   | activatedResBorrow hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
-      simp only [Value.toBC, BC.Value.WellFormed] at hw
+      simp only [Value.toBC, BC.Value.WellFormedRec.resBorrow_iff] at hw
       exact ih (henv.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
         (emptyWf_of_hasType h.declsWf hlocal.2.1.toBC hlocal.2.2
-          (by simp only [BC.Value.WellFormed]; exact ⟨hw.1.symm, hw.2.2, hw.2.1⟩))
+          (by simp only [BC.Value.WellFormedRec.mutBorrow_iff]; exact ⟨hw.1.symm, hw.2.2, hw.2.1⟩))
   | fieldTuple hv hget hp hi ih =>
       subst_vars
       obtain ⟨i, he⟩ := List.getElem?_eq_some_iff.mp hget
       subst he
-      simp only [Value.toBC, BC.Value.WellFormed] at hw
+      simp only [Value.toBC, BC.Value.WellFormedRec.tuple_iff] at hw
       exact ih (henv.append (.fieldTuple rfl hget rfl (.base rfl rfl)))
         (hw _ (List.mem_map.mpr ⟨_, List.getElem_mem i, rfl⟩))
   | @fieldAdt v w field T n cons αs τs vs i Q P hv hget hp hi ih =>
@@ -147,19 +148,20 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hchild := henv.append (.fieldAdt rfl hget rfl (.base rfl rfl))
       cases cons with
       | true =>
-          simp only [Value.toBC, BC.Value.WellFormed] at hw
-          exact ih hchild (hw.2.2 _ (List.mem_map.mpr ⟨_, List.getElem_mem hk, rfl⟩))
+          simp only [Value.toBC] at hw
+          exact ih hchild ((BC.Value.WellFormedRec.cons_iff.mp hw).2.2 _
+            (List.mem_map.mpr ⟨_, List.getElem_mem hk, rfl⟩))
       | false =>
           obtain ⟨⟨T_d, hd, hcons, hα, hτ, hn, hfields⟩, hvs, hargs⟩ := hlocal
           obtain ⟨hlen, hcomp, htyped⟩ := hfields _ rfl
           have hdecl : (BC.Value.adt T (αs.getD
-              (List.replicate T_d.lifetimes.length none)) τs).WellFormed
+              (List.replicate T_d.lifetimes.length none)) τs).WellFormedRec
               D BC.TyVarCtx.empty := by
             cases αs with
             | none => simp at hcons
             | some αs => simpa only [Value.toBC, Option.getD_some] using hw
-          have hf := BC.TypeDecl.fieldTypes_wellFormed h.declsWf (n := n) hd hdecl i (by omega)
-          exact ih hchild ((hcomp i hk (by omega)).wellFormed_iff h.declsWf |>.mpr hf)
+          have hf := BC.TypeDecl.fieldTypes_wellFormedRec h.declsWf (n := n) hd hdecl i (by omega)
+          exact ih hchild ((hcomp i hk (by omega)).wellFormedRec_iff h.declsWf |>.mpr hf)
 
 theorem Read.var_ancestor {v w : Value} {P : PathElems}
     (hr : Read v P w) (hm : PathElem.var ∈ P) :
@@ -207,7 +209,7 @@ theorem Env.WellFormed.read_no_var_of_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
     (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {v w : Value} {P : PathElems}
-    (henv : EnvRead Ω π v) (hw : v.toBC.WellFormed D BC.TyVarCtx.empty)
+    (henv : EnvRead Ω π v) (hw : v.toBC.WellFormedRec D BC.TyVarCtx.empty)
     (hr : Read v P w) : PathElem.var ∉ P := by
   intro hm
   obtain ⟨Q, R, name, payload, hp, _, _⟩ := hr.var_ancestor hm
@@ -218,11 +220,11 @@ theorem Env.WellFormed.read_emptyWf_of_underVar {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
     (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {v : Value} (hr : EnvRead Ω π v) (hm : PathElem.var ∈ π.projs) :
-    v.toBC.WellFormed D BC.TyVarCtx.empty := by
+    v.toBC.WellFormedRec D BC.TyVarCtx.empty := by
   obtain ⟨ρ, name, payload, P, hvar, hi⟩ := hr.var_ancestor hm
   obtain ⟨Α, hlocal⟩ := h.wellFormed_read hvar
   obtain ⟨τ, ht, hw, htype, hf, hτ, hforget⟩ := hlocal
-  have he := emptyWf_of_hasType h.declsWf hw.toBC htype (h.tyVarsWf.typesWf ht)
+  have he := emptyWf_of_hasType h.declsWf hw.toBC htype (h.tyVarsWf.typesWf ht).toRec
   exact h.read_emptyWf (hvar.append (.var rfl rfl (.base rfl rfl))) he hi
 
 theorem Env.WellFormed.cyclicResPairsUnderVar_of_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -248,10 +250,10 @@ theorem Env.WellFormed.cyclicResPairsUnderVar_of_closed {D : BC.DeclCtx} {Δ : T
     obtain ⟨Α_l, hw_l⟩ := h.wellFormed_read hl
     obtain ⟨Α_b, hw_b⟩ := h.wellFormed_read hb
     have he := h.read_emptyWf_of_underVar hb hm
-    simp only [Value.toBC, BC.Value.WellFormed] at he
-    have hs := hw_b.2.2.2.2.1.baseToLatest h.declsWf hw_b.2.2.2.2.2.2.1
+    simp only [Value.toBC, BC.Value.WellFormedRec.mutBorrow_iff] at he
+    have hs := hw_b.2.2.2.2.1.baseToLatest
     have hpEmpty :=
-      ((hs.toCompat h.declsWf hw_b.2.2.2.2.2.2.1).wellFormed_iff h.declsWf).mpr he.2.2
+      ((hs.toCompatRec h.declsWf hw_b.2.2.2.2.2.2.1).wellFormedRec_iff h.declsWf).mpr he.2.2
     have hcurrent := emptyWf_of_hasType h.declsWf hw_l.2.2.2.1.toBC ht hpEmpty
     have hn := h.read_no_var_of_emptyWf hchild hcurrent hi
     rw [hp] at hm

@@ -1049,8 +1049,8 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             hwfOld.mutRead hreadV
           have halCurrent : v_c.AllValidLifetimes Γ :=
             Value.AllValidLifetimes.read halOld hreadV.toRead
-          have hwfτp : BC.Value.WellFormed D Δ.toBC τ_p :=
-            (BC.Compat.wellFormed_iff hwf.declsWf hcompat).mpr
+          have hwfτp : BC.Value.WellFormedRec D Δ.toBC τ_p :=
+            (BC.Compat.wellFormedRec_iff hwf.declsWf hcompat).mpr
               (hto ▸ hwfCurrent.toBC)
           have hwfLoan :
               (Value.mutLoan true ℓ α α τ_p []).WellFormed D Δ Γ ∅ := by

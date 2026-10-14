@@ -199,7 +199,7 @@ theorem DirectRefine.current_preserves
     obtain ⟨b, old, hget, hnew⟩ := hcheck
     exact hnew.1
   have hwritten := hwfNew.read_at hwrite.readback
-  have hc := hsub.toCompat hwf.declsWf hwritten.2.2.2
+  have hc := hsub.toCompatRec hwf.declsWf hwritten.2.2.2
   have henv := hroot.currentViews hlook (CurrentViews.of_write hspine hc hwrite)
   have hΩ := hroot.root_eq hlook
   subst Ω'

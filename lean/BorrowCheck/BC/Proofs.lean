@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.BC.Proofs.EvalRvalue
 public import BorrowCheck.BC.Proofs.Lifetime
+public import BorrowCheck.BC.Proofs.LftVar
+public import BorrowCheck.BC.Proofs.Binders
 public import BorrowCheck.BC.Proofs.Declarations
 public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.WellFormed
@@ -28,6 +30,11 @@ public import BorrowCheck.BC.Proofs.Frozen
 public import BorrowCheck.BC.Proofs.Symbols
 public import BorrowCheck.BC.Proofs.StatementRank
 public import BorrowCheck.BC.Proofs.PartialMap
+public import BorrowCheck.BC.Proofs.HR.Closing
+public import BorrowCheck.BC.Proofs.HR.ClosedRec
+public import BorrowCheck.BC.Proofs.HR.Desanitize
+public import BorrowCheck.BC.Proofs.HR.LCvSubst
+public import BorrowCheck.BC.Proofs.HR.Open
 
 @[expose] public section
 

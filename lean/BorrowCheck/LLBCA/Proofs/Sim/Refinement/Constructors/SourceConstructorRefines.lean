@@ -13,10 +13,10 @@ namespace BorrowCheck.BC
     silently identified with future observations. -/
 inductive SourceConstructorRefines (D : DeclCtx) (Γ : LftCtx) : Value → Value → Prop where
   | legacy {old new} : ConstructorRefines D old new → SourceConstructorRefines D Γ old new
-  | resLoanCurrentRule {source target : Value} {a b : Lifetime} {p f old new} :
+  | resLoanCurrentRule {source target : Value} {a : Lifetime} {b : LftVar} {p f old new} :
       source = .resLoan (some a) p old (some b) f →
       target = .resLoan (some a) p new (some b) f →
-      LftLive Γ a → LftLive Γ b →
+      LftLive Γ a → LftValidOrBound Γ (some b) →
       SourceConstructorRefines D Γ old new →
       SourceConstructorRefines D Γ source target
   | boxRule {source target old new} : source = .box old → target = .box new →
@@ -50,8 +50,8 @@ inductive SourceConstructorRefines (D : DeclCtx) (Γ : LftCtx) : Value → Value
       SourceConstructorRefines D Γ old new
 
 theorem SourceConstructorRefines.resLoanCurrent {D : DeclCtx} {Γ : LftCtx}
-    {a b : Lifetime} {p f old new : Value} (ha : LftLive Γ a) (hb : LftLive Γ b)
-    (h : SourceConstructorRefines D Γ old new) :
+    {a : Lifetime} {b : LftVar} {p f old new : Value} (ha : LftLive Γ a)
+    (hb : LftValidOrBound Γ (some b)) (h : SourceConstructorRefines D Γ old new) :
     SourceConstructorRefines D Γ (.resLoan (some a) p old (some b) f)
       (.resLoan (some a) p new (some b) f) := .resLoanCurrentRule rfl rfl ha hb h
 
@@ -74,7 +74,7 @@ theorem SourceConstructorRefines.mutLoan {D : DeclCtx} {Γ : LftCtx}
     SourceConstructorRefines D Γ (.mutLoan none old) (.mutLoan none new) := .mutLoanRule rfl rfl h
 
 theorem SourceConstructorRefines.shrLoan {D : DeclCtx} {Γ : LftCtx}
-    {a : Option Lifetime} {old new : Value} (h : SourceConstructorRefines D Γ old new) :
+    {a : Option LftVar} {old new : Value} (h : SourceConstructorRefines D Γ old new) :
     SourceConstructorRefines D Γ (.shrLoan a old) (.shrLoan a new) := .shrLoanRule rfl rfl h
 
 theorem SourceConstructorRefines.tuple_at {D : DeclCtx} {Γ : LftCtx}
@@ -89,19 +89,20 @@ theorem SourceConstructorRefines.cons_at {D : DeclCtx} {Γ : LftCtx}
   .consRule hi rfl rfl h
 
 theorem SourceConstructorRefines.resLoanFuture {D : DeclCtx} {Γ : LftCtx}
-    {a : Option Lifetime} {p c old new : Value} (h : SourceConstructorRefines D Γ old new) :
+    {a : Option LftVar} {p c old new : Value} (h : SourceConstructorRefines D Γ old new) :
     SourceConstructorRefines D Γ (.resLoan a p c none old) (.resLoan a p c none new) :=
   .resLoanFutureRule rfl rfl h
 
 theorem SourceConstructorRefines.resBorrowCurrent {D : DeclCtx} {Γ : LftCtx}
-    {b : Lifetime} {p old new : Value} (h : SourceConstructorRefines D Γ old new) :
+    {b : LftVar} {p old new : Value} (h : SourceConstructorRefines D Γ old new) :
     SourceConstructorRefines D Γ (.resBorrow none old (some b) p) (.resBorrow none new (some b) p) :=
   .resBorrowCurrentRule rfl rfl h
 
 @[elab_as_elim] theorem SourceConstructorRefines.shapeRec
     {D : DeclCtx} {Γ : LftCtx} {motive : ∀ old new, SourceConstructorRefines D Γ old new → Prop}
     (legacy : ∀ {old new} (h : ConstructorRefines D old new), motive old new (.legacy h))
-    (resLoanCurrent : ∀ {a b : Lifetime} {p f old new} (ha : LftLive Γ a) (hb : LftLive Γ b)
+    (resLoanCurrent : ∀ {a : Lifetime} {b : LftVar} {p f old new} (ha : LftLive Γ a)
+      (hb : LftValidOrBound Γ (some b))
       (h : SourceConstructorRefines D Γ old new), motive old new h →
       motive (.resLoan (some a) p old (some b) f) (.resLoan (some a) p new (some b) f)
         (.resLoanCurrent ha hb h))
@@ -174,12 +175,12 @@ theorem SourceConstructorRefines.of_currentStep
   | enterMutableLoan hv hd hQ hPi ha ih =>
       subst hv; subst hPi
       rename_i leaf child α P Q Pi k
-      cases α with
-      | some α => exact (hd.not_live hl.1).elim
-      | none =>
-          obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
-          exact .mutLoan (ih hl.2
-            (hco.mono (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))) hw hleaf hcap)
+      rcases α with _ | (α | k)
+      · obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
+        exact .mutLoan (ih hl.2
+          (hco.mono (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))) hw hleaf hcap)
+      · exact (hd.not_live hl.1).elim
+      · cases hd
   | enterSharedLoan hv hk hQ hPi ha ih =>
       subst hv; subst hPi
       obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
@@ -187,15 +188,15 @@ theorem SourceConstructorRefines.of_currentStep
   | enterReservedLoan hv ha hk hQ hPi hacc ih =>
       subst hv; subst hPi
       rename_i leaf p current f a b P Q Pi k
-      cases a with
-      | none => cases ha
-      | some a =>
-          cases b with
-          | none => cases hco.resLoan_empty_observer hl
-          | some b =>
-              obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
-              exact .resLoanCurrent ha hl.2.1
-                (ih hl.2.2.2.1 (hco.resLoan_current hl) hw hleaf hcap)
+      rcases a with _ | (a | k)
+      · cases ha
+      · cases b with
+        | none => cases hco.resLoan_empty_observer (α := some a) hl
+        | some b =>
+            obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
+            exact .resLoanCurrent ha hl.2.1
+              (ih hl.2.2.2.1 (hco.resLoan_current hl) hw hleaf hcap)
+      · exact ha.elim
   | fieldTuple hv hi hQ hPi ha ih =>
       subst hv; subst hPi
       obtain ⟨old, out, hi', rfl, hw⟩ := hwrite.cons_inv
@@ -223,109 +224,215 @@ private theorem shared_set_left
   · simp only [List.getElem_set, if_neg he]
     exact .refl rfl
 
-theorem SourceConstructorRefines.sharedSubtype
+theorem SourceConstructorRefines.sharedSubtypeRec
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
     (h : SourceConstructorRefines D Γ old new)
-    (hD : D.WellFormed) (hw : old.WellFormed D Δ) :
+    (hD : D.WellFormed) (hw : old.WellFormedRec D Δ) :
     SharedSubtype D Δ Γ new old := by
   induction h using SourceConstructorRefines.shapeRec with
-  | legacy h => exact h.sharedSubtype hD hw
+  | legacy h => exact h.sharedSubtypeRec hD hw
   | resLoanCurrent ha hb h ih =>
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-        (ih (Value.WellFormed.resLoan_iff.mp hw).2.2.2.1) (.refl rfl)
-  | box h ih => exact .box rfl rfl (ih (Value.WellFormed.box_iff.mp hw))
+        (ih (Value.WellFormedRec.resLoan_iff.mp hw).2.2.2.1) (.refl rfl)
+  | box h ih => exact .box rfl rfl (ih (Value.WellFormedRec.box_iff.mp hw))
   | mutBorrow h ih =>
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (ih (Value.WellFormed.mutBorrow_iff.mp hw).2.2)
-  | shrBorrow h ih => exact .shrBorrow rfl rfl (.refl rfl) (ih (Value.WellFormed.shrBorrow_iff.mp hw))
-  | mutLoan h ih => exact .mutLoan rfl rfl (.refl rfl) (ih (Value.WellFormed.mutLoan_iff.mp hw))
-  | shrLoan h ih => exact .shrLoan rfl rfl (ih (Value.WellFormed.shrLoan_iff.mp hw))
+        (ih (Value.WellFormedRec.mutBorrow_iff.mp hw).2.2)
+  | shrBorrow h ih =>
+      exact .shrBorrow rfl rfl (.refl rfl) (ih (Value.WellFormedRec.shrBorrow_iff.mp hw))
+  | mutLoan h ih => exact .mutLoan rfl rfl (.refl rfl) (ih (Value.WellFormedRec.mutLoan_iff.mp hw))
+  | shrLoan h ih => exact .shrLoan rfl rfl (ih (Value.WellFormedRec.shrLoan_iff.mp hw))
   | tuple_at hi h ih =>
-      have hc := ih ((Value.WellFormed.tuple_iff.mp hw) _ (List.getElem_mem hi))
+      have hc := ih ((Value.WellFormedRec.tuple_iff.mp hw) _ (List.getElem_mem hi))
       exact .tuple rfl rfl (by simp) (shared_set_left hi hc)
   | cons_at hi h ih =>
-      have hc := ih ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hi))
+      have hc := ih ((Value.WellFormedRec.cons_iff.mp hw).2.2 _ (List.getElem_mem hi))
       exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) (shared_set_left hi hc)
   | resLoanFuture h ih =>
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl)
-        (ih (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2)
+        (ih (Value.WellFormedRec.resLoan_iff.mp hw).2.2.2.2)
   | resBorrowCurrent h ih =>
       exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (ih (Value.WellFormed.resBorrow_iff.mp hw).2.1) (.refl rfl)
+        (ih (Value.WellFormedRec.resBorrow_iff.mp hw).2.1) (.refl rfl)
   | trans h₀ h₁ ih₀ ih₁ =>
       have hs₀ := ih₀ hw
-      exact .transRule (ih₁ ((hs₀.wellFormed_iff hD).mpr hw)) hs₀
+      exact .transRule (ih₁ ((hs₀.wellFormedRec_iff hD).mpr hw)) hs₀
 
-theorem SourceConstructorRefines.initial_support
+theorem SourceConstructorRefines.initial_supportRec
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
     (h : SourceConstructorRefines D Γ old new)
-    (hD : D.WellFormed) (hw : old.WellFormed D Δ) :
+    (hD : D.WellFormed) (hw : old.WellFormedRec D Δ) :
     (∀ Ξ, old.AllValidLifetimes Ξ → new.AllValidLifetimes Ξ) ∧
     (∀ Ξ, LLBCA.BCValueAllFrozenDeep Ξ old → LLBCA.BCValueAllFrozenDeep Ξ new) := by
   induction h using SourceConstructorRefines.shapeRec with
-  | legacy h => exact h.initial_support hD hw
+  | legacy h => exact h.initial_supportRec hD hw
   | resLoanCurrent ha hb h ih =>
-      obtain ⟨hl, hf⟩ := ih (Value.WellFormed.resLoan_iff.mp hw).2.2.2.1
+      obtain ⟨hl, hf⟩ := ih (Value.WellFormedRec.resLoan_iff.mp hw).2.2.2.1
       refine ⟨fun Ξ h => ⟨h.1, h.2.1, h.2.2.1, hl Ξ h.2.2.2.1, h.2.2.2.2⟩, ?_⟩
       intro Ξ h
       simp only [LLBCA.BCValueAllFrozenDeep] at h ⊢
       exact ⟨h.1, h.2.1, h.2.2.1, hf Ξ h.2.2.2.1, h.2.2.2.2⟩
   | box h ih =>
       simpa only [Value.AllValidLifetimes, LLBCA.BCValueAllFrozenDeep] using
-        ih (Value.WellFormed.box_iff.mp hw)
+        ih (Value.WellFormedRec.box_iff.mp hw)
   | mutBorrow h ih =>
-      obtain ⟨hl, hf⟩ := ih (Value.WellFormed.mutBorrow_iff.mp hw).2.2
+      obtain ⟨hl, hf⟩ := ih (Value.WellFormedRec.mutBorrow_iff.mp hw).2.2
       refine ⟨fun Ξ h => ⟨h.1, h.2.1, hl Ξ h.2.2⟩, ?_⟩
       intro Ξ h
       simp only [LLBCA.BCValueAllFrozenDeep] at h ⊢
       exact ⟨h.1, h.2.1, hf Ξ h.2.2⟩
   | shrBorrow h ih =>
-      obtain ⟨hl, hf⟩ := ih (Value.WellFormed.shrBorrow_iff.mp hw)
+      obtain ⟨hl, hf⟩ := ih (Value.WellFormedRec.shrBorrow_iff.mp hw)
       refine ⟨fun Ξ h => ⟨h.1, hl Ξ h.2⟩, ?_⟩
       intro Ξ h
       simp only [LLBCA.BCValueAllFrozenDeep] at h ⊢
       exact ⟨h.1, hf Ξ h.2⟩
   | mutLoan h ih =>
-      obtain ⟨hl, hf⟩ := ih (Value.WellFormed.mutLoan_iff.mp hw)
+      obtain ⟨hl, hf⟩ := ih (Value.WellFormedRec.mutLoan_iff.mp hw)
       refine ⟨fun Ξ h => ⟨h.1, hl Ξ h.2⟩, ?_⟩
       intro Ξ h
       simp only [LLBCA.BCValueAllFrozenDeep] at h ⊢
       exact ⟨h.1, hf Ξ h.2⟩
   | shrLoan h ih =>
-      obtain ⟨hl, hf⟩ := ih (Value.WellFormed.shrLoan_iff.mp hw)
+      obtain ⟨hl, hf⟩ := ih (Value.WellFormedRec.shrLoan_iff.mp hw)
       refine ⟨fun Ξ h => ⟨h.1, hl Ξ h.2⟩, ?_⟩
       intro Ξ h
       simp only [LLBCA.BCValueAllFrozenDeep] at h ⊢
       exact ⟨h.1, hf Ξ h.2⟩
   | @tuple_at vs i new hi h ih =>
-      obtain ⟨hl, hf⟩ := ih ((Value.WellFormed.tuple_iff.mp hw) _ (List.getElem_mem hi))
+      obtain ⟨hl, hf⟩ := ih ((Value.WellFormedRec.tuple_iff.mp hw) _ (List.getElem_mem hi))
       have ha : Access Γ (.tuple vs) [.field i] .immut vs[i] [.field i] :=
         .fieldTuple rfl (List.getElem?_eq_getElem hi) rfl rfl (.base rfl rfl rfl)
       exact ha.write_initial_support
         (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl rfl (.base rfl rfl)) hl hf
   | @cons_at T n args vs i new hi h ih =>
-      obtain ⟨hl, hf⟩ := ih ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hi))
+      obtain ⟨hl, hf⟩ := ih ((Value.WellFormedRec.cons_iff.mp hw).2.2 _ (List.getElem_mem hi))
       have ha : Access Γ (.cons T n args vs) [.field i] .immut vs[i] [.field i] :=
         .fieldCons rfl (List.getElem?_eq_getElem hi) rfl rfl (.base rfl rfl rfl)
       exact ha.write_initial_support
         (.fieldCons rfl (List.getElem?_eq_getElem hi) rfl rfl (.base rfl rfl)) hl hf
   | resLoanFuture h ih =>
-      obtain ⟨hl, hf⟩ := ih (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2
+      obtain ⟨hl, hf⟩ := ih (Value.WellFormedRec.resLoan_iff.mp hw).2.2.2.2
       refine ⟨fun Ξ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hl Ξ h.2.2.2.2⟩, ?_⟩
       intro Ξ h
       simp only [LLBCA.BCValueAllFrozenDeep] at h ⊢
       exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hf Ξ h.2.2.2.2⟩
   | resBorrowCurrent h ih =>
-      obtain ⟨hl, hf⟩ := ih (Value.WellFormed.resBorrow_iff.mp hw).2.1
+      obtain ⟨hl, hf⟩ := ih (Value.WellFormedRec.resBorrow_iff.mp hw).2.1
       refine ⟨fun Ξ h => ⟨h.1, h.2.1, hl Ξ h.2.2.1, h.2.2.2⟩, ?_⟩
       intro Ξ h
       simp only [LLBCA.BCValueAllFrozenDeep] at h ⊢
       exact ⟨h.1, h.2.1, hf Ξ h.2.2.1, h.2.2.2⟩
   | trans h₀ h₁ ih₀ ih₁ =>
       obtain ⟨hl₀, hf₀⟩ := ih₀ hw
-      have hmid := ((h₀.sharedSubtype hD hw).wellFormed_iff hD).mpr hw
+      have hmid := ((h₀.sharedSubtypeRec hD hw).wellFormedRec_iff hD).mpr hw
       obtain ⟨hl₁, hf₁⟩ := ih₁ hmid
       exact ⟨fun Ξ h => hl₁ Ξ (hl₀ Ξ h), fun Ξ h => hf₁ Ξ (hf₀ Ξ h)⟩
+
+private theorem values_lc_set {vs : List Value} {i : Nat} {new : Value}
+    (hvs : Values.LC [] vs) (hn : new.LC []) : Values.LC [] (vs.set i new) := by
+  refine Values.LC_iff.mpr fun v hv => ?_
+  rcases List.mem_or_eq_of_mem_set hv with hv | rfl
+  · exact Values.LC_iff.mp hvs v hv
+  · exact hn
+
+/-- Source constructor refinement preserves local closedness. -/
+theorem SourceConstructorRefines.lc
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
+    (h : SourceConstructorRefines D Γ old new)
+    (hD : D.WellFormed) (hw : old.WellFormed D Δ) : new.LC [] := by
+  induction h using SourceConstructorRefines.shapeRec with
+  | legacy h => exact h.lc hD hw
+  | resLoanCurrent ha hb h ih =>
+      exact ⟨hw.1.1, hw.1.2.1, ih (Value.WellFormed.resLoan_iff.mp hw).2.2.2.1,
+        hw.1.2.2.2.1, hw.1.2.2.2.2⟩
+  | box h ih => exact ih (Value.WellFormed.box_iff.mp hw)
+  | mutBorrow h ih =>
+      exact ⟨hw.1.1, hw.1.2.1, ih (Value.WellFormed.mutBorrow_iff.mp hw).2.2.1⟩
+  | shrBorrow h ih => exact ⟨hw.1.1, ih (Value.WellFormed.shrBorrow_iff.mp hw).1⟩
+  | mutLoan h ih => exact ⟨hw.1.1, ih (Value.WellFormed.mutLoan_iff.mp hw).1⟩
+  | shrLoan h ih => exact ⟨hw.1.1, ih (Value.WellFormed.shrLoan_iff.mp hw).1⟩
+  | tuple_at hi h ih =>
+      exact values_lc_set hw.1
+        (ih ((Value.WellFormed.tuple_iff.mp hw) _ (List.getElem_mem hi)))
+  | cons_at hi h ih =>
+      exact ⟨hw.1.1, values_lc_set hw.1.2
+        (ih ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hi)))⟩
+  | resLoanFuture h ih =>
+      exact ⟨hw.1.1, hw.1.2.1, hw.1.2.2.1, hw.1.2.2.2.1,
+        ih (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2.1⟩
+  | resBorrowCurrent h ih =>
+      exact ⟨hw.1.1, ih (Value.WellFormed.resBorrow_iff.mp hw).2.1, hw.1.2.2.1, hw.1.2.2.2⟩
+  | trans h₀ h₁ ih₀ ih₁ =>
+      exact ih₁ ⟨ih₀ hw, ((h₀.sharedSubtypeRec (Γ := Γ) hD hw.toRec).wellFormedRec_iff hD).mpr
+        hw.toRec⟩
+
+/-- Source constructor refinement preserves well-formedness. -/
+theorem SourceConstructorRefines.wellFormed
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
+    (h : SourceConstructorRefines D Γ old new)
+    (hD : D.WellFormed) (hw : old.WellFormed D Δ) : new.WellFormed D Δ :=
+  ⟨h.lc hD hw, ((h.sharedSubtypeRec hD hw.toRec).wellFormedRec_iff hD).mpr hw.toRec⟩
+
+private theorem values_lcv_set {vs : List Value} {i : Nat} {new : Value}
+    (hvs : Values.LCv [] vs) (hn : new.LCv []) : Values.LCv [] (vs.set i new) := by
+  refine Values.LCv_iff.mpr fun v hv => ?_
+  rcases List.mem_or_eq_of_mem_set hv with hv | rfl
+  · exact Values.LCv_iff.mp hvs v hv
+  · exact hn
+
+/-- `SourceConstructorRefines.lc` outside the layout annotations. -/
+theorem SourceConstructorRefines.lcv
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
+    (h : SourceConstructorRefines D Γ old new)
+    (hD : D.WellFormed) (hw : old.WellFormedV D Δ) : new.LCv [] := by
+  induction h using SourceConstructorRefines.shapeRec with
+  | legacy h => exact h.lcv hD hw
+  | resLoanCurrent ha hb h ih =>
+      exact ⟨hw.1.1, hw.1.2.1, ih (Value.WellFormedV.resLoan_iff.mp hw).2.2.2.1,
+        hw.1.2.2.2.1, hw.1.2.2.2.2⟩
+  | box h ih => exact ih (Value.WellFormedV.box_iff.mp hw)
+  | mutBorrow h ih =>
+      exact ⟨hw.1.1, hw.1.2.1, ih (Value.WellFormedV.mutBorrow_iff.mp hw).2.2.1⟩
+  | shrBorrow h ih => exact ⟨hw.1.1, ih (Value.WellFormedV.shrBorrow_iff.mp hw).1⟩
+  | mutLoan h ih => exact ⟨hw.1.1, ih (Value.WellFormedV.mutLoan_iff.mp hw).1⟩
+  | shrLoan h ih => exact ⟨hw.1.1, ih (Value.WellFormedV.shrLoan_iff.mp hw).1⟩
+  | tuple_at hi h ih =>
+      exact values_lcv_set hw.1
+        (ih ((Value.WellFormedV.tuple_iff.mp hw) _ (List.getElem_mem hi)))
+  | cons_at hi h ih =>
+      exact values_lcv_set hw.1
+        (ih ((Value.WellFormedV.cons_iff.mp hw).2.2 _ (List.getElem_mem hi)))
+  | resLoanFuture h ih =>
+      exact ⟨hw.1.1, hw.1.2.1, hw.1.2.2.1, hw.1.2.2.2.1,
+        ih (Value.WellFormedV.resLoan_iff.mp hw).2.2.2.2.1⟩
+  | resBorrowCurrent h ih =>
+      exact ⟨hw.1.1, ih (Value.WellFormedV.resBorrow_iff.mp hw).2.1, hw.1.2.2.1, hw.1.2.2.2⟩
+  | trans h₀ h₁ ih₀ ih₁ =>
+      exact ih₁ ⟨ih₀ hw, ((h₀.sharedSubtypeRec (Γ := Γ) hD hw.2).wellFormedRec_iff hD).mpr
+        hw.2⟩
+
+/-- `SourceConstructorRefines.wellFormed` outside the layout annotations. -/
+theorem SourceConstructorRefines.wellFormedV
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
+    (h : SourceConstructorRefines D Γ old new)
+    (hD : D.WellFormed) (hw : old.WellFormedV D Δ) : new.WellFormedV D Δ :=
+  ⟨h.lcv hD hw, ((h.sharedSubtypeRec hD hw.2).wellFormedRec_iff hD).mpr hw.2⟩
+
+theorem SourceConstructorRefines.sharedSubtype
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
+    (h : SourceConstructorRefines D Γ old new)
+    (hD : D.WellFormed) (hw : old.WellFormed D Δ) :
+    SharedSubtype D Δ Γ new old :=
+  h.sharedSubtypeRec hD hw.toRec
+
+theorem SourceConstructorRefines.initial_support
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
+    (h : SourceConstructorRefines D Γ old new)
+    (hD : D.WellFormed) (hw : old.WellFormed D Δ) :
+    (∀ Ξ, old.AllValidLifetimes Ξ → new.AllValidLifetimes Ξ) ∧
+    (∀ Ξ, LLBCA.BCValueAllFrozenDeep Ξ old → LLBCA.BCValueAllFrozenDeep Ξ new) :=
+  h.initial_supportRec hD hw.toRec
 
 theorem SourceConstructorRefines.mutBorrow_inv
     {D : DeclCtx} {Γ : LftCtx} {a : Lifetime} {p old target : Value}
@@ -360,13 +467,13 @@ theorem SourceConstructorRefines.mutBorrow_inv
   | resLoanFuture | resBorrowCurrent => cases he
 
 theorem SourceConstructorRefines.mutLoan_of_dead
-    {D : DeclCtx} {Γ : LftCtx} {a : Option Lifetime} {old new : Value}
+    {D : DeclCtx} {Γ : LftCtx} {a : Option LftVar} {old new : Value}
     (h : SourceConstructorRefines D Γ old new) (hd : LftDead Γ a)
     (hl : (Value.mutLoan a old).AllValidLifetimes Γ) :
     SourceConstructorRefines D Γ (.mutLoan a old) (.mutLoan a new) := by
   cases a with
   | none => exact .mutLoan h
-  | some a => exact (hd.not_live hl.1).elim
+  | some a => exact (LftValidOrBound.not_dead hl.1 hd).elim
 
 theorem SourceConstructorRefines.tuple_set
     {D : DeclCtx} {Γ : LftCtx} {vs : List Value} {i : Nat} {new : Value}

@@ -303,7 +303,7 @@ private theorem resolve_outside_read {π : Path} {v : Value} (hr : EnvRead Ω π
         (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC := by
       cases vis with
       | false => simp only [Value.toBC]
-      | true => simp only [Value.toBC]
+      | true => simp only [Value.toBC, BC.LftVar.ofOpt_some]
     by_cases he : π = π_l
     · subst π
       exact ⟨_, hwl.read_written, himageL hr, hbc.trans (congrArg Value.toBC (hr.det hl)).symm⟩
@@ -386,7 +386,7 @@ private theorem resolve_returned_view {τ : BC.Value} (hτ : τ ∈ p :: ts_b) :
       current.toBC τ :=
     .transRule (BC.Subtype.of_empty_alpha hcurrent) (hwBorrow.2.2.2.2.1.mem_subtype hτ)
   have hv := SharedSubtypeVT.trans hwf.declsWf hwCurrent
-    (hwCurrent.shared_toBC hwf.declsWf) (hs.toShared hwf.declsWf hwCurrent.toBC)
+    (hwCurrent.shared_toBC hwf.declsWf) (hs.toSharedRec hwf.declsWf hwCurrent.toBC)
   exact hsequence.subtypeSteps.sharedSubtype hwf.declsWf ⟨_, hwCurrent⟩ hv
 
 include hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
@@ -417,10 +417,10 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
       intro hΓ π hr
       subst hv
       exact .lit rfl ht hs
-  | fnPtr hv hs =>
+  | fnPtr hv hτ hs =>
       intro hΓ π hr
       subst hv
-      exact .fnPtr rfl hs
+      exact .fnPtr rfl hτ hs
   | var hv ht hx =>
       intro hΓ π hr
       subst hv

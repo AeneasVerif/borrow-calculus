@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodySwitchCompos
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyMatchComposition
 public import BorrowCheck.Tactics.Termination
 public import BorrowCheck.BC.Proofs.Symbols
+public import BorrowCheck.BC.Proofs.ExpandSubtyping
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Operations.BodyPathWellFormed
 import all BorrowCheck.BC.Proofs.Path
 
@@ -20,14 +21,14 @@ open private BC.Env.lookup_update_self BC.Env.lookup_update_ne
 
 private theorem expand_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (symbol : BC.SymbolId) (b : Bool) (v : BC.Value)
-    (hw : v.WellFormed D Δ) :
+    (hw : v.WellFormedRec D Δ) :
     BC.Compat D (v.expand symbol b) v := by
   revert hw
   apply BC.Value.rec
-    (motive_1 := fun v => v.WellFormed D Δ →
+    (motive_1 := fun v => v.WellFormedRec D Δ →
       BC.Compat D (v.expand symbol b) v)
     (motive_2 := fun vs => ∀ i (hi : i < vs.length),
-      vs[i].WellFormed D Δ → BC.Compat D (vs[i].expand symbol b) vs[i])
+      vs[i].WellFormedRec D Δ → BC.Compat D (vs[i].expand symbol b) vs[i])
     (t := v)
   case lit | var | bot | symbolic =>
     intros
@@ -35,7 +36,7 @@ private theorem expand_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     exact .refl rfl
   case tuple =>
     intro vs ih hw
-    simp only [BC.Value.WellFormed] at hw
+    simp only [BC.Value.WellFormedRec] at hw
     simp only [BC.Value.expand]
     refine .tuple rfl rfl (List.length_map ..) ?_
     intro i hi
@@ -43,36 +44,36 @@ private theorem expand_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       ih i (by simpa using hi) (hw _ (List.getElem_mem (by simpa using hi)))
   case mutBorrow =>
     intro α p c ihp ihc hw
-    simp only [BC.Value.WellFormed] at hw
+    simp only [BC.Value.WellFormedRec] at hw
     simp only [BC.Value.expand]
     exact .mutBorrow rfl rfl (ihp hw.2.1) (ihc hw.2.2)
   case shrBorrow =>
     intro α v ih hw
-    simp only [BC.Value.WellFormed] at hw
+    simp only [BC.Value.WellFormedRec] at hw
     simp only [BC.Value.expand]
     exact .shrBorrow rfl rfl (ih hw)
   case mutLoan =>
     intro α v ih hw
-    simp only [BC.Value.WellFormed] at hw
+    simp only [BC.Value.WellFormedRec] at hw
     simp only [BC.Value.expand]
     exact (BC.Compat.mutLoan rfl (ih hw)).trans
       (BC.Compat.mutLoan rfl (.refl rfl)).symm
   case shrLoan =>
     intro α v ih hw
-    simp only [BC.Value.WellFormed] at hw
+    simp only [BC.Value.WellFormedRec] at hw
     simp only [BC.Value.expand]
     exact (BC.Compat.shrLoan rfl (ih hw)).trans
       (BC.Compat.shrLoan rfl (.refl rfl)).symm
   case resBorrow =>
     intro α p β f ihp ihf hw
-    simp only [BC.Value.WellFormed] at hw
+    simp only [BC.Value.WellFormedRec] at hw
     simp only [BC.Value.expand]
     exact (BC.Compat.resBorrow rfl
       (.mutBorrow rfl rfl (ihf hw.2.2) (ihp hw.2.1))).trans
       (BC.Compat.resBorrow rfl (.refl rfl)).symm
   case resLoan =>
     intro α p c β f ihp ihc ihf hw
-    simp only [BC.Value.WellFormed] at hw
+    simp only [BC.Value.WellFormedRec] at hw
     have hp := ihp hw.2.2.1
     have hc := ihc hw.2.2.2.1
     have hf := ihf hw.2.2.2.2
@@ -83,12 +84,12 @@ private theorem expand_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       (BC.Compat.resLoan rfl hw.1 (hw.1.symm.trans hw.2.1) (.refl rfl)).symm
   case box =>
     intro v ih hw
-    simp only [BC.Value.WellFormed] at hw
+    simp only [BC.Value.WellFormedRec] at hw
     simp only [BC.Value.expand]
     exact .box rfl rfl (ih hw)
   case adt =>
     intro T αs vs ih hw
-    simp only [BC.Value.WellFormed] at hw
+    simp only [BC.Value.WellFormedRec] at hw
     simp only [BC.Value.expand]
     refine .adt rfl rfl rfl (List.length_map ..) ?_
     intro i hi
@@ -96,15 +97,15 @@ private theorem expand_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       ih i (by simpa using hi) (hw.2 _ (List.getElem_mem (by simpa using hi)))
   case cons =>
     intro T n ts vs iht ihv hw
-    have hwf := BC.Value.WellFormed.cons_iff.mp hw
+    have hwf := BC.Value.WellFormedRec.cons_iff.mp hw
     simp only [BC.Value.expand]
     apply cons_fields_compat hw (List.length_map ..)
     intro i hi
     simpa only [List.getElem_map] using
       ihv i (by simpa using hi) (hwf.2.2 _ (List.getElem_mem (by simpa using hi)))
   case fnPtr =>
-    intro τs τ ihs ih hw
-    rw [BC.Value.WellFormed.fnPtr_iff] at hw
+    intro n C τs τ ihs ih hw
+    rw [BC.Value.WellFormedRec.fnPtr_iff] at hw
     simp only [BC.Value.expand]
     refine .fnPtr rfl rfl (List.length_map ..) ?_ (ih hw.2)
     intro i hi
@@ -112,7 +113,7 @@ private theorem expand_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       ihs i (by simpa using hi) (hw.1 _ (List.getElem_mem (by simpa using hi)))
   case ifThenElse =>
     intro s left right ihl ihr hw
-    simp only [BC.Value.WellFormed] at hw
+    simp only [BC.Value.WellFormedRec] at hw
     have hl := ihl hw.2.1
     have hr := ihr hw.2.2
     by_cases hs : symbol = s
@@ -139,12 +140,13 @@ private theorem expand_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 
 private theorem expand_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hD : D.WellFormed) (symbol : BC.SymbolId) (b : Bool) (Ω : BC.Env)
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ) :
-    ∀ p ∈ (Ω.expand symbol b).bindings, p.2.WellFormed D Δ := by
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) :
+    ∀ p ∈ (Ω.expand symbol b).bindings, p.2.WellFormedV D Δ := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-  exact (BC.Compat.wellFormed_iff hD (expand_compat symbol b q.2 (hw q hq))).mpr
-    (hw q hq)
+  exact ⟨(hw q hq).1.expand symbol b,
+    (BC.Compat.wellFormedRec_iff hD (expand_compat symbol b q.2 (hw q hq).toRec)).mpr
+      (hw q hq).toRec⟩
 
 private theorem values_valid_iff (Ξ : BC.LftCtx) (vs : List BC.Value) :
     BC.Values.AllValidLifetimes Ξ vs ↔ ∀ v ∈ vs, v.AllValidLifetimes Ξ := by
@@ -186,7 +188,8 @@ private theorem write_valid {Ξ : BC.LftCtx} {v new out : BC.Value} {P : BC.Path
   | fieldTuple hv₀ hg hp ho h ih | fieldCons hv₀ hg hp ho h ih =>
       subst hv₀; subst ho
       rw [BC.Value.AllValidLifetimes, values_valid_iff] at hv ⊢
-      exact forall_mem_set (ih (hv _ (List.mem_of_getElem? hg)) hn) hv _
+      exact forall_mem_set (P := fun v => BC.Value.AllValidLifetimes Ξ v)
+        (ih (hv _ (List.mem_of_getElem? hg)) hn) hv _
 
 private theorem envWrite_valid {Ξ : BC.LftCtx} {Ω Ω' : BC.Env}
     {π : BC.Path} {new : BC.Value} (hw : BC.EnvWrite Ω π new Ω')
@@ -348,8 +351,10 @@ private theorem substLifetimes_eq_subst (f : Lifetime → Lifetime) (v : BC.Valu
     v.substLifetimes f = v.subst ⟨f, BC.Value.var⟩ := by
   induction v using BC.Value.induct with
   | lit | var | symbolic => simp only [BC.Value.substLifetimes, BC.Value.subst]
-  | fnPtr τs τ ihs ih =>
-      simp only [BC.Value.substLifetimes, BC.Value.subst, ih, List.map_congr_left ihs]
+  | fnPtr n C τs τ ihs ih =>
+      have hσ : BC.Subst.shift ⟨f, BC.Value.var⟩ = ⟨f, BC.Value.var⟩ := by
+        simp only [BC.Subst.shift, BC.Value.shiftLft]
+      simp only [BC.Value.substLifetimes, BC.Value.subst, hσ, ih, List.map_congr_left ihs]
   | mutBorrow α p c ihp ihc =>
       simp only [BC.Value.substLifetimes, BC.Value.subst, ihp, ihc]
   | shrBorrow α v ih | mutLoan α v ih | shrLoan α v ih | box v ih | bot v ih =>
@@ -365,7 +370,8 @@ private theorem substLifetimes_eq_subst (f : Lifetime → Lifetime) (v : BC.Valu
       exact congrArg BC.Value.tuple (List.map_congr_left ih)
   | adt T αs vs ih =>
       simp only [BC.Value.substLifetimes, BC.Value.subst]
-      exact congrArg (BC.Value.adt T (αs.map (Option.map f))) (List.map_congr_left ih)
+      exact congrArg (BC.Value.adt T (αs.map (fun α => α.map (BC.LftVar.rename f))))
+        (List.map_congr_left ih)
   | cons T n ts vs iht ihv =>
       simp only [BC.Value.substLifetimes, BC.Value.subst]
       exact congrArg₂ (BC.Value.cons T n) (List.map_congr_left iht) (List.map_congr_left ihv)
@@ -425,21 +431,114 @@ private theorem env_substLifetimes_symbolic_root (f : Lifetime → Lifetime)
         simpa only [BC.Value.substLifetimes] using hs
   exact hv.trans (congrArg some hs')
 
-private theorem env_ending_valid {D : BC.DeclCtx} {Ξ : BC.LftCtx} {Ω Ω' : BC.Env}
-    (h : BC.Env.EndLifetimes D Ξ Ω Ω') : BC.Env.AllValidLifetimes Ξ Ω' := by
+private theorem env_ending_valid {D : BC.DeclCtx} {Ξ Ξ₀ : BC.LftCtx} {Ω Ω' : BC.Env}
+    (h : BC.Env.EndLifetimes D Ξ Ω Ω') (hv : BC.Env.AllValidLifetimes Ξ₀ Ω) :
+    BC.Env.AllValidLifetimes Ξ Ω' := by
   cases Ω with
   | mk xs =>
       cases Ω' with
       | mk ys =>
           change List.Forall₂ _ xs ys at h
+          change ∀ p ∈ xs, p.2.AllValidLifetimes Ξ₀ at hv
           change ∀ p ∈ ys, p.2.AllValidLifetimes Ξ
           induction h with
           | nil => simp
           | cons hh ht ih =>
               intro p hp
               rcases List.mem_cons.mp hp with rfl | hp
-              · exact hh.2.allValid_right
-              · exact ih p hp
+              · exact hh.2.allValid_right_of_valid (hv _ List.mem_cons_self)
+              · exact ih (fun q hq => hv q (List.mem_cons_of_mem _ hq)) p hp
+
+/-- Pointwise equal symbols give equal folded symbols. -/
+private theorem foldl_symbols_congr :
+    ∀ (τs τs' : List BC.Value) (acc : Finset BC.SymbolId) (hlen : τs.length = τs'.length),
+      (∀ i (hi : i < τs.length), τs'[i].symbols = τs[i].symbols) →
+      τs'.foldl (fun acc τ => acc ∪ τ.symbols) acc =
+        τs.foldl (fun acc τ => acc ∪ τ.symbols) acc
+  | [], [], _, _, _ => rfl
+  | τ :: τs, τ' :: τs', acc, hlen, h => by
+      have h0 := h 0 (by simp)
+      simp only [List.getElem_cons_zero] at h0
+      simp only [List.foldl_cons]
+      rw [h0]
+      exact foldl_symbols_congr τs τs' _ (by simpa using hlen)
+        (fun i hi => h (i + 1) (by simpa using hi))
+
+/-- Ending lifetimes does not change the symbols of a value. -/
+private theorem value_endLifetimes_symbols {D : BC.DeclCtx} {Ξ : BC.LftCtx}
+    {v v' : BC.Value} (h : v.EndLifetimes D Ξ v') : v'.symbols = v.symbols := by
+  induction h with
+  | lit h₁ h₂ | var h₁ h₂ | bot h₁ h₂ | symbolic h₁ h₂ =>
+      subst h₁ h₂
+      simp only [BC.Value.symbols]
+  | tuple h₁ h₂ hlen _ ih | adt h₁ h₂ hlen _ ih =>
+      subst h₁ h₂
+      simp only [BC.Value.symbols]
+      exact foldl_symbols_congr _ _ _ hlen ih
+  | cons h₁ h₂ _ _ hlen _ ih =>
+      subst h₁ h₂
+      simp only [BC.Value.symbols]
+      exact foldl_symbols_congr _ _ _ hlen ih
+  | mutBorrowDead h₁ h₂ _ _ _ ihp ihc | mutBorrowLive h₁ h₂ _ _ _ ihp ihc =>
+      subst h₁ h₂
+      simp only [BC.Value.symbols, ihp, ihc]
+  | shrBorrowDead h₁ h₂ _ _ ih | shrBorrowLive h₁ h₂ _ _ ih | mutLoanDead h₁ h₂ _ _ ih
+  | mutLoanLive h₁ h₂ _ _ ih | shrLoanDead h₁ h₂ _ _ ih | shrLoanLive h₁ h₂ _ _ ih =>
+      subst h₁ h₂
+      simp only [BC.Value.symbols, ih]
+  | box h₁ h₂ _ ih =>
+      subst h₁ h₂
+      simp only [BC.Value.symbols, ih]
+  | resBorrow h₁ h₂ _ _ _ _ ihp ihf =>
+      subst h₁ h₂
+      simp only [BC.Value.symbols, ihp, ihf]
+  | resLoan h₁ h₂ _ _ _ _ _ ihp ihc ihf =>
+      subst h₁ h₂
+      simp only [BC.Value.symbols, ihp, ihc, ihf]
+  | fnPtr h₁ h₂ hlen _ _ ihs ih =>
+      subst h₁ h₂
+      simp only [BC.Value.symbols, ih, foldl_symbols_congr _ _ _ hlen ihs]
+  | ifThenElse h₁ h₂ _ _ ih₀ ih₁ =>
+      subst h₁ h₂
+      simp only [BC.Value.symbols, ih₀, ih₁]
+
+/-- Ending lifetimes does not change the symbols of an environment. -/
+private theorem env_endLifetimes_symbols {D : BC.DeclCtx} {Ξ : BC.LftCtx}
+    {Ω Ω' : BC.Env} (h : BC.Env.EndLifetimes D Ξ Ω Ω') : Ω'.symbols = Ω.symbols := by
+  obtain ⟨xs⟩ := Ω
+  obtain ⟨ys⟩ := Ω'
+  change List.Forall₂ _ xs ys at h
+  simp only [BC.Env.symbols]
+  suffices hs : ∀ acc, ys.foldl (fun acc (p : String × BC.Value) => acc ∪ p.2.symbols) acc =
+      xs.foldl (fun acc (p : String × BC.Value) => acc ∪ p.2.symbols) acc from hs ∅
+  induction h with
+  | nil => intro acc; rfl
+  | cons hh _ ih =>
+      intro acc
+      simp only [List.foldl_cons, value_endLifetimes_symbols hh.2]
+      exact ih _
+
+/-- Ending lifetimes does not create a symbolic root. -/
+private theorem env_endLifetimes_symbolic_root {D : BC.DeclCtx} {Ξ : BC.LftCtx}
+    {Ω Ω' : BC.Env} {s : BC.SymbolId} {l : BC.Literal.Ty}
+    (h : BC.Env.EndLifetimes D Ξ Ω Ω') (he : Ω'.lookup 0 = some (.symbolic s l)) :
+    Ω.lookup 0 = some (.symbolic s l) := by
+  obtain ⟨xs⟩ := Ω
+  obtain ⟨ys⟩ := Ω'
+  change List.Forall₂ _ xs ys at h
+  cases h with
+  | nil => simp [BC.Env.lookup] at he
+  | cons hh _ =>
+      simp only [BC.Env.lookup, List.getElem?_cons_zero, Option.map_some,
+        Option.some.injEq] at he ⊢
+      have h2 := hh.2
+      rw [he] at h2
+      cases h2 with
+      | symbolic h₁ h₂ => cases h₂; exact h₁
+      | lit _ h₂ | var _ h₂ | bot _ h₂ | tuple _ h₂ | adt _ h₂ | cons _ h₂
+      | mutBorrowDead _ h₂ | mutBorrowLive _ h₂ | shrBorrowDead _ h₂ | shrBorrowLive _ h₂
+      | mutLoanDead _ h₂ | mutLoanLive _ h₂ | shrLoanDead _ h₂ | shrLoanLive _ h₂
+      | resBorrow _ h₂ | resLoan _ h₂ | box _ h₂ | fnPtr _ h₂ | ifThenElse _ h₂ => cases h₂
 
 private theorem direct_symbolic_collision {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ξ Ξ' : BC.LftCtx} {Ω Ω' : BC.Env} {s : BC.SymbolId}
@@ -451,7 +550,11 @@ private theorem direct_symbolic_collision {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   cases h with
   | endLifetimes hg he hend hΓ =>
       subst Ξ'
-      exact Or.inl (env_ending_valid hend)
+      rcases hstate with hv | hs
+      · exact Or.inl (env_ending_valid hend hv)
+      · refine Or.inr ⟨?_, fun he => hs.2 (env_endLifetimes_symbolic_root hend he)⟩
+        rw [env_endLifetimes_symbols hend]
+        exact hs.1
   | subtype hΓ hs hv =>
       subst Ξ'
       exact Or.inl hv
@@ -542,9 +645,10 @@ private theorem reorg_symbolic_collision {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     a collision introduced by a type image. -/
 private theorem type_image_symbols_of_transport
     {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ξ Ξ' : BC.LftCtx} {σ : BC.Subst}
-    (hdead : ∀ α, BC.LftDead Ξ (some α) → BC.LftDead Ξ' (some (σ.applyLft α)))
+    (hdead : ∀ α : Lifetime, BC.LftDead Ξ (some (.free α)) →
+      BC.LftDead Ξ' (some (.free (σ.applyLft α))))
     (htransport : ∀ Ω Ω' : BC.Env,
-      (∀ p ∈ Ω.bindings, p.2.WellFormed D Δ) →
+      (∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) →
       BC.Reorg D Δ Ξ Ω Ξ Ω' →
       BC.Reorg D Δ' Ξ' (substEnv σ Ω) Ξ' (substEnv σ Ω'))
     (a : String) (ha : a ∈ Δ.names) : (σ.applyTy a).symbols = ∅ := by
@@ -560,13 +664,13 @@ private theorem type_image_symbols_of_transport
   let target : BC.Env :=
     ⟨[("probe", .symbolic s .bool), ("image", .var a),
       ("poison", .shrBorrow (some α) (.lit .bool))]⟩
-  have hw : ∀ p ∈ source.bindings, p.2.WellFormed D Δ := by
+  have hw : ∀ p ∈ source.bindings, p.2.WellFormedV D Δ := by
     intro p hp
     simp only [source, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl
-    · simp only [BC.Value.WellFormed]
-    · simpa only [BC.Value.WellFormed] using ha
-    · simp only [BC.Value.WellFormed]
+    · exact ⟨by simp [BC.Value.LCv], by simp⟩
+    · exact ⟨by simp [BC.Value.LCv], by simpa using ha⟩
+    · exact ⟨by simp [BC.Value.LCv, BC.LftVar.LC], by simp⟩
   have hd : BC.DirectReorg D Δ Ξ source Ξ target :=
     .freshSymbolic (s := s) (p := ⟨"probe", []⟩) (π := ⟨0, []⟩)
       (by simp [source, BC.Env.symbols, BC.Value.symbols])
@@ -582,9 +686,9 @@ private theorem type_image_symbols_of_transport
   have hafter : (substEnv σ target).lookup 0 = some (.symbolic s .bool) := by
     simp [target, substEnv, BC.Env.lookup, BC.Value.subst]
   have hv := reorg_symbolic_collision ht hmem hbefore hafter
-  have hpoison : (BC.Value.shrBorrow (some (σ.applyLft α)) (.lit .bool)).AllValidLifetimes Ξ' :=
-    hv ("poison", .shrBorrow (some (σ.applyLft α)) (.lit .bool))
-      (by simp [target, substEnv, BC.Value.subst, BC.Subst.applyLft])
+  have hpoison : (BC.Value.shrBorrow (some (.free (σ.applyLft α))) (.lit .bool)).AllValidLifetimes Ξ' :=
+    hv ("poison", .shrBorrow (some (.free (σ.applyLft α))) (.lit .bool))
+      (by simp [target, substEnv, BC.Value.subst, BC.Subst.applyLft, BC.LftVar.rename])
   exact (hdead α (.mem hα)).not_live hpoison.1
 
 private theorem expand_eq_of_not_mem (s : BC.SymbolId) (b : Bool) (v : BC.Value) :
@@ -628,7 +732,7 @@ private theorem expand_eq_of_not_mem (s : BC.SymbolId) (b : Bool) (v : BC.Value)
       simp only [BC.Value.symbols] at hs
       simp only [BC.Value.expand, ihv hs]
   case fnPtr =>
-      intro τs τ ihs ih hs
+      intro n C τs τ ihs ih hs
       simp only [BC.Value.symbols, Finset.mem_union, not_or] at hs
       simp only [BC.Value.expand, ihs hs.1, ih hs.2]
   case ifThenElse =>
@@ -645,84 +749,101 @@ private theorem subst_expand_comm {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {σ : BC.Subst}
     (himages : ∀ a ∈ Δ.names, (σ.applyTy a).symbols = ∅)
     (s : BC.SymbolId) (b : Bool) (v : BC.Value) :
-    v.WellFormed D Δ →
+    v.WellFormedV D Δ →
       (v.expand s b).subst σ = (v.subst σ).expand s b := by
-  apply BC.Value.rec
-    (motive_1 := fun v => v.WellFormed D Δ →
-      (v.expand s b).subst σ = (v.subst σ).expand s b)
-    (motive_2 := fun vs => (∀ v ∈ vs, v.WellFormed D Δ) →
-      (vs.map (BC.Value.expand s b)).map (BC.Value.subst σ) =
-        (vs.map (BC.Value.subst σ)).map (BC.Value.expand s b))
-    (t := v)
-  case lit | symbolic | bot =>
-      intros
-      simp only [BC.Value.expand, BC.Value.subst]
-  case var =>
-      intro a hw
-      simp only [BC.Value.WellFormed] at hw
-      simp only [BC.Value.expand, BC.Value.subst]
-      apply Eq.symm
-      apply expand_eq_of_not_mem
-      rw [show (σ.ty a).symbols = ∅ from himages a hw]
-      exact Finset.notMem_empty s
-  case tuple =>
-      intro vs ih hw
-      simp only [BC.Value.WellFormed] at hw
-      simp only [BC.Value.expand, BC.Value.subst, ih hw]
-  case mutBorrow =>
-      intro α p c ihp ihc hw
-      simp only [BC.Value.WellFormed] at hw
-      simp only [BC.Value.expand, BC.Value.subst, ihp hw.2.1, ihc hw.2.2]
-  case shrBorrow | mutLoan | shrLoan | box =>
-      intros
-      rename_i ih hw
-      simp only [BC.Value.WellFormed] at hw
-      simp only [BC.Value.expand, BC.Value.subst, ih hw]
-  case resBorrow =>
-      intro α p β f ihp ihf hw
-      simp only [BC.Value.WellFormed] at hw
-      simp only [BC.Value.expand, BC.Value.subst, ihp hw.2.1, ihf hw.2.2]
-  case resLoan =>
-      intro α p c β f ihp ihc ihf hw
-      simp only [BC.Value.WellFormed] at hw
-      simp only [BC.Value.expand, BC.Value.subst,
-        ihp hw.2.2.1, ihc hw.2.2.2.1, ihf hw.2.2.2.2]
-  case adt =>
-      intro T αs vs ih hw
-      simp only [BC.Value.WellFormed] at hw
-      simp only [BC.Value.expand, BC.Value.subst, ih hw.2]
-  case cons =>
-      intro T n ts vs iht ihv hw
-      have hwv := (BC.Value.WellFormed.cons_iff.mp hw).2.2
-      simp only [BC.Value.expand, BC.Value.subst, ihv hwv]
-  case fnPtr =>
-      intro τs τ ihs ih hw
-      rw [BC.Value.WellFormed.fnPtr_iff] at hw
-      simp only [BC.Value.expand, BC.Value.subst, ihs hw.1, ih hw.2]
-  case ifThenElse =>
-      intro symbol left right ihl ihr hw
-      simp only [BC.Value.WellFormed] at hw
-      by_cases hs : s = symbol
-      · subst symbol
-        cases b with
-        | false =>
-            simpa only [BC.Value.expand, BC.Value.subst, ↓reduceIte, Bool.false_eq_true] using
-              ihr hw.2.2
-        | true =>
-            simpa only [BC.Value.expand, BC.Value.subst, ↓reduceIte] using ihl hw.2.1
-      · simp only [BC.Value.expand, BC.Value.subst, hs, ↓reduceIte,
-          ihl hw.2.1, ihr hw.2.2]
-  case nil => intro hw; rfl
-  case cons =>
-      intro v vs ih iht hw
-      have hv := hw v (List.mem_cons_self ..)
-      have hvs := fun u hu => hw u (List.mem_cons_of_mem v hu)
-      simp only [List.map_cons, ih hv, iht hvs]
+  intro hw
+  /- Under a function-pointer binder the substitution is shifted, so the
+     induction generalizes over the substitution. -/
+  have key : ∀ v : BC.Value, v.WellFormedRec D Δ → ∀ σ : BC.Subst,
+      (∀ a ∈ Δ.names, (σ.applyTy a).symbols = ∅) →
+      (v.expand s b).subst σ = (v.subst σ).expand s b := by
+    intro v
+    apply BC.Value.rec
+      (motive_1 := fun v => v.WellFormedRec D Δ → ∀ σ : BC.Subst,
+        (∀ a ∈ Δ.names, (σ.applyTy a).symbols = ∅) →
+        (v.expand s b).subst σ = (v.subst σ).expand s b)
+      (motive_2 := fun vs => (∀ v ∈ vs, v.WellFormedRec D Δ) → ∀ σ : BC.Subst,
+        (∀ a ∈ Δ.names, (σ.applyTy a).symbols = ∅) →
+        (vs.map (BC.Value.expand s b)).map (BC.Value.subst σ) =
+          (vs.map (BC.Value.subst σ)).map (BC.Value.expand s b))
+      (t := v)
+    case lit | symbolic | bot =>
+        intros
+        simp only [BC.Value.expand, BC.Value.subst]
+    case var =>
+        intro a hw σ himages
+        simp only [BC.Value.WellFormedRec] at hw
+        simp only [BC.Value.expand, BC.Value.subst]
+        apply Eq.symm
+        apply expand_eq_of_not_mem
+        rw [show (σ.ty a).symbols = ∅ from himages a hw]
+        exact Finset.notMem_empty s
+    case tuple =>
+        intro vs ih hw σ himages
+        simp only [BC.Value.WellFormedRec] at hw
+        simp only [BC.Value.expand, BC.Value.subst, ih hw σ himages]
+    case mutBorrow =>
+        intro α p c ihp ihc hw σ himages
+        simp only [BC.Value.WellFormedRec] at hw
+        simp only [BC.Value.expand, BC.Value.subst, ihp hw.2.1 σ himages, ihc hw.2.2 σ himages]
+    case shrBorrow | mutLoan | shrLoan | box =>
+        intros
+        rename_i ih hw σ himages
+        simp only [BC.Value.WellFormedRec] at hw
+        simp only [BC.Value.expand, BC.Value.subst, ih hw σ himages]
+    case resBorrow =>
+        intro α p β f ihp ihf hw σ himages
+        simp only [BC.Value.WellFormedRec] at hw
+        simp only [BC.Value.expand, BC.Value.subst, ihp hw.2.1 σ himages, ihf hw.2.2 σ himages]
+    case resLoan =>
+        intro α p c β f ihp ihc ihf hw σ himages
+        simp only [BC.Value.WellFormedRec] at hw
+        simp only [BC.Value.expand, BC.Value.subst,
+          ihp hw.2.2.1 σ himages, ihc hw.2.2.2.1 σ himages, ihf hw.2.2.2.2 σ himages]
+    case adt =>
+        intro T αs vs ih hw σ himages
+        simp only [BC.Value.WellFormedRec] at hw
+        simp only [BC.Value.expand, BC.Value.subst, ih hw.2 σ himages]
+    case cons =>
+        intro T n ts vs iht ihv hw σ himages
+        have hwv := (BC.Value.WellFormedRec.cons_iff.mp hw).2.2
+        simp only [BC.Value.expand, BC.Value.subst, ihv hwv σ himages]
+    case fnPtr =>
+        intro n C τs τ ihs ih hw σ himages
+        rw [BC.Value.WellFormedRec.fnPtr_iff] at hw
+        have himages' : ∀ a ∈ Δ.names, (σ.shift.applyTy a).symbols = ∅ := by
+          intro a ha
+          change ((σ.ty a).shiftLft 0).symbols = ∅
+          rw [BC.Value.symbols_shiftLft]
+          exact himages a ha
+        simp only [BC.Value.expand, BC.Value.subst, ihs hw.1 σ.shift himages',
+          ih hw.2 σ.shift himages']
+    case ifThenElse =>
+        intro symbol left right ihl ihr hw σ himages
+        simp only [BC.Value.WellFormedRec] at hw
+        by_cases hs : s = symbol
+        · subst symbol
+          cases b with
+          | false =>
+              simpa only [BC.Value.expand, BC.Value.subst, ↓reduceIte, Bool.false_eq_true] using
+                ihr hw.2.2 σ himages
+          | true =>
+              simpa only [BC.Value.expand, BC.Value.subst, ↓reduceIte] using
+                ihl hw.2.1 σ himages
+        · simp only [BC.Value.expand, BC.Value.subst, hs, ↓reduceIte,
+            ihl hw.2.1 σ himages, ihr hw.2.2 σ himages]
+    case nil => intros; rfl
+    case cons =>
+        intro v vs ih iht hw σ himages
+        have hv := hw v (List.mem_cons_self ..)
+        have hvs := fun u hu => hw u (List.mem_cons_of_mem v hu)
+        simp only [List.map_cons, ih hv σ himages, iht hvs σ himages]
+  exact key v hw.toRec σ himages
 
 private theorem substEnv_expand_comm {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {σ : BC.Subst} {Ω : BC.Env}
     (himages : ∀ a ∈ Δ.names, (σ.applyTy a).symbols = ∅)
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ) (s : BC.SymbolId) (b : Bool) :
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) (s : BC.SymbolId) (b : Bool) :
     substEnv σ (Ω.expand s b) = (substEnv σ Ω).expand s b := by
   simp only [substEnv, BC.Env.expand, List.map_map, Function.comp_def]
   apply congrArg BC.Env.mk
@@ -754,46 +875,46 @@ theorem callee_evalStmt_subst
     FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ (liftContext Γ Ξ σ.applyLft))
   (hop : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env) (op : BC.Operand) (τ : BC.Value),
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     BC.EvalOp D f_d.tyVarCtx Ξ Ω op τ Ω' →
     BC.EvalOp D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
       (BC.Operand.subst σ op) (τ.subst σ) (substEnv σ Ω') ∧
-    τ.WellFormed D f_d.tyVarCtx ∧ ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx)
+    τ.WellFormedV D f_d.tyVarCtx ∧ ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx)
   (hrv : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env) (rv : BC.Rvalue) (τ : BC.Value),
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     BC.EvalRv D f_d.tyVarCtx Ξ Ω rv τ Ω' →
     BC.EvalRv D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
       (BC.Rvalue.subst σ rv) (τ.subst σ) (substEnv σ Ω') ∧
-    τ.WellFormed D f_d.tyVarCtx ∧ ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx)
+    τ.WellFormedV D f_d.tyVarCtx ∧ ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx)
   (hcall : ∀ (Ξ : BC.LftCtx) (Ω : BC.Env) (p : BC.Place) (g : String)
     (βs : List Lifetime) (υs : List BC.Value) (ops : List BC.Operand) (Out : Set BC.Outcome),
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     BC.EvalStmt D f_d.tyVarCtx Ξ Ω (.call p g βs υs ops) Out →
     ∃ Ω', Out = {.abort, .state .unit Ξ Ω'} ∧
       BC.EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
         (.call p g (βs.map σ.applyLft) (υs.map (BC.Value.subst σ))
           (ops.map (BC.Operand.subst σ)))
         {.abort, .state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')} ∧
-      ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx)
+      ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx)
   (hcallPtr : ∀ (Ξ : BC.LftCtx) (Ω : BC.Env) (p : BC.Place) (op : BC.Operand)
-    (ops : List BC.Operand) (Out : Set BC.Outcome),
+    (αs : List (Option Lifetime)) (ops : List BC.Operand) (Out : Set BC.Outcome),
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-    BC.EvalStmt D f_d.tyVarCtx Ξ Ω (.callPtr p op ops) Out →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    BC.EvalStmt D f_d.tyVarCtx Ξ Ω (.callPtr p op αs ops) Out →
     ∃ Ω', Out = {.abort, .state .unit Ξ Ω'} ∧
       BC.EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
-        (.callPtr p (op.subst σ) (ops.map (BC.Operand.subst σ)))
+        (.callPtr p (op.subst σ) (αs.map (·.map σ.lft)) (ops.map (BC.Operand.subst σ)))
         {.abort, .state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')} ∧
-      ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx)
+      ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx)
   (hforget : ∀ (Ξ : BC.LftCtx) (τ : BC.Value) (inside : Bool),
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     τ.ArityOk D → BC.Forgettable D f_d.tyVarCtx Ξ ∅ inside τ →
     BC.Forgettable D Δ (liftContext Γ Ξ σ.applyLft) ∅ inside (τ.subst σ))
   (henvsub : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env),
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     BC.EnvSubtype D f_d.tyVarCtx Ξ Ω Ω' →
     BC.EnvSubtype D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω) (substEnv σ Ω'))
   (hle : ∀ Ξ Ξ' : BC.LftCtx, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → Ξ.Le Ξ' →
@@ -802,18 +923,18 @@ theorem callee_evalStmt_subst
     BC.Env.AllValidLifetimes (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω))
   (hreorg : ∀ (Ξ Ξ' : BC.LftCtx) (Ω Ω' : BC.Env),
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω' →
     BC.Reorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
       (liftContext Γ Ξ' σ.applyLft) (substEnv σ Ω') ∧
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ'.frozen) ∧
-    ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx)
+    ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx)
 
     {Ξ : BC.LftCtx} {Ω : BC.Env}
     {s : BC.Statement} {Out : Set BC.Outcome}
     (h : BC.EvalStmt D f_d.tyVarCtx Ξ Ω s Out)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) :
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) :
     ∃ Out', BC.EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
       (s.subst σ) Out' ∧ ∀ o ∈ Out', SourceOutcome D f_d Γ σ Out o := by
   have hsource := h
@@ -824,7 +945,7 @@ theorem callee_evalStmt_subst
       rename_i p rv τ_rv Ω₁ τ_dest π_dest Ω₂
       obtain ⟨heval', hτ, hw₁⟩ := hrv Ξ Ω Ω₁ rv τ_rv hsig hw heval
       have hwdest := envAccess_wellFormed hw₁ ha
-      have hw₂ := envWrite_wellFormed hD hwrite (envAccess_read ha) hw₁ hc
+      have hw₂ := envWrite_wellFormed hD hwrite (envAccess_read ha) hw₁ hc hτ.1
       have ha' := envAccess_subst_lift (hm Ξ hsig) ha
       simp only [substCapa] at ha'
       refine ⟨{.state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω₂)}, ?_, ?_⟩
@@ -880,10 +1001,9 @@ theorem callee_evalStmt_subst
       subst he; subst hOut
       rename_i p τ π τ_b Ω'
       have hwbox := envAccess_wellFormed hw ha
-      have hwτ : τ.WellFormed D f_d.tyVarCtx := by
-        simpa only [BC.Value.WellFormed] using hwbox
-      have hwb := (BC.Compat.wellFormed_iff hD hc).mpr hwbox
-      have hw' := envWrite_wellFormed hD hwrite (envAccess_read ha) hw (.bot rfl hc)
+      have hwτ : τ.WellFormedV D f_d.tyVarCtx := BC.Value.WellFormedV.box_iff.mp hwbox
+      have hwb := (BC.Compat.wellFormedRec_iff hD hc).mpr hwbox.2
+      have hw' := envWrite_wellFormed hD hwrite (envAccess_read ha) hw (.bot rfl hc) trivial
       have ha' := envAccess_subst_lift (hm Ξ hsig) ha
       simp only [substCapa, BC.Value.subst] at ha'
       refine ⟨{.state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')}, ?_, ?_⟩
@@ -926,7 +1046,7 @@ theorem callee_evalStmt_subst
         hD hm hop hrv hcall hcallPtr hforget henvsub hle hvalid hreorg
         hbody_false hsig hw_branch_false
       have himages := type_image_symbols_of_transport (σ := σ)
-        (fun α hd => by simpa only [Option.map_some] using (hm Ξ hsig).dead hd)
+        (fun α hd => (hm Ξ hsig).dead hd)
         (fun Ω₀ Ω₁ hw₀ hr => (hreorg Ξ Ξ Ω₀ Ω₁ hsig hw₀ hr).1)
       refine ⟨C_true ∪ C_false, ?_, ?_⟩
       · refine .switchSymbolic (branches := BC.Statement.substLitBranches σ branches)
@@ -970,7 +1090,7 @@ theorem callee_evalStmt_subst
       subst s; subst Out
       have hsig_f : ∀ α ∈ f_d.lifetimes, α ∈ Ξ_f.frozen :=
         fun α ha => hctx.2.1 α (hsig α ha)
-      have hw_f := envSubtype_wellFormed hD hsub hw
+      have hw_f := envSubtype_wellFormed_full hD hsub hall hw
       obtain ⟨C, heval, hwC⟩ := callee_evalBlock_subst
         hD hm hop hrv hcall hcallPtr hforget henvsub hle hvalid hreorg hbody hsig_f hw_f
       simp only [BC.Statement.subst]
@@ -991,10 +1111,9 @@ theorem callee_evalStmt_subst
         · exact .abort (by simp [hOut₁])
         · obtain rfl := Set.mem_singleton_iff.mp ho
           exact .state (by simp [hOut₁]) hsig hw₁
-  | @callPtr Ξ Ω s Out p op ops m τ_out τ_dest π_dest Ω' τs Ωs values
-      he hzero hop₀ hcl hmops hmτs hops hargs ha hdrop hc hwrite hOut =>
+  | @callPtr Ξ Ω s Out p op ops _ _ _ _ _ _ _ _ αs _ _ _ _ he =>
       subst s
-      obtain ⟨Ω₁, hOut₁, heval, hw₁⟩ := hcallPtr Ξ Ω p op ops Out hsig hw hsource
+      obtain ⟨Ω₁, hOut₁, heval, hw₁⟩ := hcallPtr Ξ Ω p op αs ops Out hsig hw hsource
       refine ⟨{.abort, .state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω₁)}, ?_, ?_⟩
       · simpa only [BC.Statement.subst] using heval
       · intro o ho
@@ -1014,46 +1133,46 @@ theorem callee_evalBlock_subst
     FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ (liftContext Γ Ξ σ.applyLft))
   (hop : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env) (op : BC.Operand) (τ : BC.Value),
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     BC.EvalOp D f_d.tyVarCtx Ξ Ω op τ Ω' →
     BC.EvalOp D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
       (BC.Operand.subst σ op) (τ.subst σ) (substEnv σ Ω') ∧
-    τ.WellFormed D f_d.tyVarCtx ∧ ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx)
+    τ.WellFormedV D f_d.tyVarCtx ∧ ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx)
   (hrv : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env) (rv : BC.Rvalue) (τ : BC.Value),
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     BC.EvalRv D f_d.tyVarCtx Ξ Ω rv τ Ω' →
     BC.EvalRv D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
       (BC.Rvalue.subst σ rv) (τ.subst σ) (substEnv σ Ω') ∧
-    τ.WellFormed D f_d.tyVarCtx ∧ ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx)
+    τ.WellFormedV D f_d.tyVarCtx ∧ ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx)
   (hcall : ∀ (Ξ : BC.LftCtx) (Ω : BC.Env) (p : BC.Place) (g : String)
     (βs : List Lifetime) (υs : List BC.Value) (ops : List BC.Operand) (Out : Set BC.Outcome),
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     BC.EvalStmt D f_d.tyVarCtx Ξ Ω (.call p g βs υs ops) Out →
     ∃ Ω', Out = {.abort, .state .unit Ξ Ω'} ∧
       BC.EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
         (.call p g (βs.map σ.applyLft) (υs.map (BC.Value.subst σ))
           (ops.map (BC.Operand.subst σ)))
         {.abort, .state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')} ∧
-      ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx)
+      ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx)
   (hcallPtr : ∀ (Ξ : BC.LftCtx) (Ω : BC.Env) (p : BC.Place) (op : BC.Operand)
-    (ops : List BC.Operand) (Out : Set BC.Outcome),
+    (αs : List (Option Lifetime)) (ops : List BC.Operand) (Out : Set BC.Outcome),
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
-    BC.EvalStmt D f_d.tyVarCtx Ξ Ω (.callPtr p op ops) Out →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    BC.EvalStmt D f_d.tyVarCtx Ξ Ω (.callPtr p op αs ops) Out →
     ∃ Ω', Out = {.abort, .state .unit Ξ Ω'} ∧
       BC.EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
-        (.callPtr p (op.subst σ) (ops.map (BC.Operand.subst σ)))
+        (.callPtr p (op.subst σ) (αs.map (·.map σ.lft)) (ops.map (BC.Operand.subst σ)))
         {.abort, .state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')} ∧
-      ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx)
+      ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx)
   (hforget : ∀ (Ξ : BC.LftCtx) (τ : BC.Value) (inside : Bool),
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     τ.ArityOk D → BC.Forgettable D f_d.tyVarCtx Ξ ∅ inside τ →
     BC.Forgettable D Δ (liftContext Γ Ξ σ.applyLft) ∅ inside (τ.subst σ))
   (henvsub : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env),
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     BC.EnvSubtype D f_d.tyVarCtx Ξ Ω Ω' →
     BC.EnvSubtype D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω) (substEnv σ Ω'))
   (hle : ∀ Ξ Ξ' : BC.LftCtx, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → Ξ.Le Ξ' →
@@ -1062,17 +1181,17 @@ theorem callee_evalBlock_subst
     BC.Env.AllValidLifetimes (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω))
   (hreorg : ∀ (Ξ Ξ' : BC.LftCtx) (Ω Ω' : BC.Env),
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω' →
     BC.Reorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
       (liftContext Γ Ξ' σ.applyLft) (substEnv σ Ω') ∧
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ'.frozen) ∧
-    ∀ p ∈ Ω'.bindings, p.2.WellFormed D f_d.tyVarCtx)
+    ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     {Ξ : BC.LftCtx} {Ω : BC.Env}
     {b : BC.Block} {Out : Set BC.Outcome}
     (h : BC.EvalBlock D f_d.tyVarCtx Ξ Ω b Out)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) :
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) :
     ∃ Out', BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
       (BC.Block.subst σ b) Out' ∧ ∀ o ∈ Out', SourceOutcome D f_d Γ σ Out o := by
   cases h with

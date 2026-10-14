@@ -39,7 +39,7 @@ theorem loop_entry_realization
       exact hle.2.2 _ _ (.assum hc)
     · intro α hn
       exact .leDead .empty (hle.2.2 _ _ (.deadLe (.mem hn)))
-  have hd : ∀ α, BC.LftDead Γ_f α → BC.LftDead Γ α := by
+  have hd : ∀ α : Option Lifetime, BC.LftDead Γ_f α → BC.LftDead Γ α := by
     intro α hd
     cases α with
     | none => exact .empty

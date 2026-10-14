@@ -111,7 +111,8 @@ theorem runtime_subtype_framed
   rw [← hinput] at hs
   have hD := hi.core.wellFormedAndLive.declsWf
   have hw := bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive η
-  have hs₀ := envSubtype_substSymbols η.symm hD hw hs
+  have hs₀ := envSubtype_substSymbols η.symm hD hw
+    (bindings_toBCWithSymbols_lcv hi.core.wellFormedAndLive η) (fun p hp => (hl p hp).toLCv) hs
   rw [toBCWithSymbols_perm_pullback] at hs₀
   have hl₀ : BC.Env.AllValidLifetimes Γ (E_r.substSymbols η.symm) := by
     intro p hp
@@ -142,7 +143,8 @@ theorem runtime_end_framed
   rw [← hinput] at hl he
   have hD := hi.core.wellFormedAndLive.declsWf
   have hw := bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive η
-  have hl₀ := hl.substSymbols hD hw η.symm
+  have hl₀ := hl.substSymbolsRec hD hw
+    (bindings_toBCWithSymbols_lcv hi.core.wellFormedAndLive η) η.symm
   have he₀ := he.substSymbols η.symm
   rw [toBCWithSymbols_perm_pullback] at hl₀ he₀
   obtain ⟨E', hr, hi', hb, hv', hframe⟩ :=
@@ -178,8 +180,8 @@ theorem runtime_conditional_framed
     access_toBC_mut_supported (Ω := E) hi.core.wellFormedAndLive hi.closedCycles ha₀
   have hc₀ : BC.Compat D v.toBC (τ'.substSymbols η.symm) := by
     rw [hto]
-    exact hc.substSymbols
-      (access_toBCWithSymbols_wellFormed η hi.core.wellFormedAndLive ha) ht η.symm
+    exact hc.substSymbolsRec
+      (access_toBCWithSymbols_wellFormed η hi.core.wellFormedAndLive ha) ht.toRec η.symm
   have hl₀ := (allValidLifetimes_substSymbols η.symm Γ τ').mpr hl
   have ht₀ := ht.substSymbols η.symm
   obtain ⟨E', hwrite⟩ :=

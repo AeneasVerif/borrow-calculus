@@ -72,9 +72,8 @@ private theorem Env.SharedTransform.refl {Δ : TyVarCtx}
       Value.SharedTransform.refl hwfInner.to_allowDead⟩
 }
 
-private theorem Env.SharedTransform.trans (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω₀ Ω₁ Ω₂ : Env} {allowDead : Bool}
-    (hwf₀ : Env.WellFormed D Δ Γ Ω₀ allowDead)
+private theorem Env.SharedTransform.trans {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω₀ Ω₁ Ω₂ : Env}
     (h₀₁ : Env.SharedTransform D Δ Γ Ω₀ Ω₁)
     (h₁₂ : Env.SharedTransform D Δ Γ Ω₁ Ω₂) :
     Env.SharedTransform D Δ Γ Ω₀ Ω₂ := {
@@ -98,10 +97,9 @@ private theorem Env.SharedTransform.trans (hD : D.WellFormed) {Δ : TyVarCtx}
       h₁₂.sharedBorrowOrigin hread₂
     obtain ⟨π₀, α, τ₀', hread₀, hβα, hτ₀₁⟩ :=
       h₀₁.sharedBorrowOrigin hread₁
-    obtain ⟨Α₀, hwfRead⟩ := hwf₀.readValue hread₀
     exact ⟨π₀, α, τ₀', hread₀,
       .trans hγβ hβα,
-      BC.SharedSubtype.trans hD hwfRead.2.2.2 hτ₀₁ hτ₁₂⟩
+      BC.SharedSubtype.transRule hτ₀₁ hτ₁₂⟩
   cyclicMutBorrowTarget := by
     intro π ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hread
     obtain ⟨π₁, β₁, τ₁_p_0, τ₁_p, τ₁_c_0, τ₁_c, v₁_c, hread₁, ht₀₁⟩ :=

@@ -80,9 +80,12 @@ theorem Value.sourceDepth_succ
   | lit | var | tuple | box | adt | cons | bot | fnPtr => simp [Value.sourceDepth] at hd
 termination_by sizeOf v
 
+/-- The target's lifetimes are valid: a bound lifetime at the root of its
+    reserved loan would not be valid at depth `[]`, and the coherence argument
+    below needs a live (hence free) reservation lifetime. -/
 theorem SharedSubtype.sourceDepth
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value} {n : Nat}
-    (hD : D.WellFormed) (hw : source.WellFormed D Δ)
+    (hD : D.WellFormed) (hw : source.WellFormedRec D Δ)
     (hls : source.AllValidLifetimes Γ) (hlt : target.AllValidLifetimes Γ)
     (hco : AccessCoherent D Δ Γ source)
     (hs : SharedSubtype D Δ Γ source target) (hd : target.sourceDepth = some n) :
@@ -93,10 +96,15 @@ theorem SharedSubtype.sourceDepth
         (hs.constructor_head hls hlt ((target.sourceDepth_zero_iff).mp hd))
   | succ n ih =>
       obtain ⟨a, p, c, b, f, hp, hc, hlroot⟩ := target.sourceDepth_succ hlt hd
-      have hwt := (hs.wellFormed_iff hD).mp hw
-      have hview := SharedSubtype.transRule hs (hp.toShared hwt)
+      obtain ⟨a, rfl⟩ : ∃ a', a = .free a' := by
+        rcases a with a | k
+        · exact ⟨a, rfl⟩
+        · have hk : LftVar.LC [] (some (LftVar.bound k)) := hlroot.1
+          exact (LftVar.LC_nil_iff.mp hk k rfl).elim
+      have hwt := (hs.wellFormedRec_iff hD).mp hw
+      have hview := SharedSubtype.transRule hs (hp.toSharedRec hwt)
       obtain ⟨current, he, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
-        hview.coherent_reserved_current hD hw hls hco hlroot.1
+        hview.coherent_reserved_currentRec hD hw hls hco hlroot.1
       have hcurrent := ih hwc hlc hlroot.2.2.2.1 hcc hsc hc
       rw [hdepth, hcurrent]
       rfl

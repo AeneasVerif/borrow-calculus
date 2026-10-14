@@ -138,8 +138,8 @@ theorem EnvWrite.currentRefine
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' := by
   have hwold := Env.wellFormed_read_at hwf.bindingsWf hborrow
-  have hwtype := (hcurrent.wellFormed_iff hwf.declsWf).mpr hwold.2.2.2
-  have hc := hcurrent.toCompat hwf.declsWf hwtype
+  have hwtype := (hcurrent.wellFormedRec_iff hwf.declsWf).mpr hwold.2.2.2
+  have hc := hcurrent.toCompatRec hwf.declsWf hwtype
   have hwnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').WellFormed D Δ Γ ∅ :=
     ⟨hwold.1, hinitial, hwold.2.2.1, hwtype⟩
   have halold := hwf.allLive_of_envRead hborrow
@@ -196,7 +196,7 @@ theorem EnvWrite.current_constructor_refines
     (hnonempty : α ≠ none)
     (hprepared : BC.SharedSubtype D Δ.toBC Γ τ₀ τ')
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
-    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' := by
@@ -205,10 +205,10 @@ theorem EnvWrite.current_constructor_refines
   have hal := hwf.allLive_of_envRead hborrow
   obtain ⟨Α, hborrowWf⟩ := hwf.wellFormed_of_envRead hborrow
   have hleaf := hacc.wellFormed hborrowWf.2.2.2
-  obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Value.WellFormed.adt_iff.mp hleaf).1
+  obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Value.WellFormedRec.adt_iff.mp hleaf).1
   obtain rfl := hT.unique hd
   obtain ⟨hcurrent, hlive⟩ :=
-    hacc.write_constructor_refinement hT hc hlenα.symm hwr hal.2.2.2
+    hacc.write_constructor_refinement hD hT hc hlenα.symm hwr hal.2.2.2
   have href := hwrite.currentRefine hwf hfind hborrow hspine hnonempty
     hprepared hcurrent hlive
   exact ⟨href, href.preserves hinv⟩

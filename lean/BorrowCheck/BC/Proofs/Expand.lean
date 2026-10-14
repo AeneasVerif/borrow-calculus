@@ -53,7 +53,7 @@ theorem Value.expand_eq_self (s : SymbolId) (b : Bool) (v : Value) :
     simp only [Value.symbols] at hs
     simp only [Value.expand, ihv hs]
   case fnPtr =>
-    intro τs τ ihs ih hs
+    intro n C τs τ ihs ih hs
     simp only [Value.symbols, Finset.mem_union, not_or] at hs
     simp only [Value.expand, ihs hs.1, ih hs.2]
   case ifThenElse =>
@@ -115,7 +115,7 @@ theorem Value.symbols_expand_subset (s : SymbolId) (b : Bool) (v : Value) :
     simp only [Value.expand, Value.symbols]
     exact foldl_symbols_map_subset _ ihv
   case fnPtr =>
-    intro τs τ ihs ih
+    intro n C τs τ ihs ih
     simp only [Value.expand, Value.symbols]
     exact Finset.union_subset_union (foldl_symbols_map_subset _ ihs) ih
   case ifThenElse =>
@@ -150,68 +150,71 @@ theorem Env.symbols_expand_subset (s : SymbolId) (b : Bool) (Ω : Env) :
 
 /-- Simplification keeps every inspected lifetime valid. -/
 theorem Value.AllValidLifetimes.expand {Γ : LftCtx} (s : SymbolId) (b : Bool)
-    (v : Value) : v.AllValidLifetimes Γ → (v.expand s b).AllValidLifetimes Γ := by
+    (v : Value) {A : List Nat} :
+    v.AllValidLifetimes Γ A → (v.expand s b).AllValidLifetimes Γ A := by
+  suffices H : ∀ A, v.AllValidLifetimes Γ A → (v.expand s b).AllValidLifetimes Γ A from H A
   apply Value.rec
-    (motive_1 := fun v => v.AllValidLifetimes Γ → (v.expand s b).AllValidLifetimes Γ)
-    (motive_2 := fun vs => Values.AllValidLifetimes Γ vs →
-      Values.AllValidLifetimes Γ (vs.map (Value.expand s b)))
+    (motive_1 := fun v => ∀ A : List Nat,
+      v.AllValidLifetimes Γ A → (v.expand s b).AllValidLifetimes Γ A)
+    (motive_2 := fun vs => ∀ A : List Nat, Values.AllValidLifetimes Γ vs A →
+      Values.AllValidLifetimes Γ (vs.map (Value.expand s b)) A)
     (t := v)
   case lit | var | bot | symbolic =>
     intros
     simp only [Value.expand]
     assumption
   case tuple =>
-    intro vs ih h
+    intro vs ih A h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-    exact ih h
+    exact ih _ h
   case mutBorrow =>
-    intro α p c ihp ihc h
+    intro α p c ihp ihc A h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-    exact ⟨h.1, ihp h.2.1, ihc h.2.2⟩
+    exact ⟨h.1, ihp _ h.2.1, ihc _ h.2.2⟩
   case shrBorrow | mutLoan | shrLoan =>
-    intro α v ih h
+    intro α v ih A h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-    exact ⟨h.1, ih h.2⟩
+    exact ⟨h.1, ih _ h.2⟩
   case box =>
-    intro v ih h
+    intro v ih A h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-    exact ih h
+    exact ih _ h
   case resBorrow =>
-    intro α p β f ihp ihf h
+    intro α p β f ihp ihf A h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-    exact ⟨h.1, h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
+    exact ⟨h.1, h.2.1, ihp _ h.2.2.1, ihf _ h.2.2.2⟩
   case resLoan =>
-    intro α p c β f ihp ihc ihf h
+    intro α p c β f ihp ihc ihf A h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-    exact ⟨h.1, h.2.1, ihp h.2.2.1, ihc h.2.2.2.1, ihf h.2.2.2.2⟩
+    exact ⟨h.1, h.2.1, ihp _ h.2.2.1, ihc _ h.2.2.2.1, ihf _ h.2.2.2.2⟩
   case adt =>
-    intro T αs vs ih h
+    intro T αs vs ih A h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-    exact ⟨h.1, ih h.2⟩
+    exact ⟨h.1, ih _ h.2⟩
   case cons =>
-    intro T n ts vs iht ihv h
+    intro T n ts vs iht ihv A h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-    exact ihv h
+    exact ihv _ h
   case fnPtr =>
-    intro τs τ ihs ih h
+    intro n C τs τ ihs ih A h
     simp only [Value.expand, Value.AllValidLifetimes] at h ⊢
-    exact ⟨ihs h.1, ih h.2⟩
+    exact ⟨h.1, h.2.1, ihs _ h.2.2.1, ih _ h.2.2.2⟩
   case ifThenElse =>
-    intro symbol left right ihl ihr h
+    intro symbol left right ihl ihr A h
     simp only [Value.AllValidLifetimes] at h
     by_cases hs : s = symbol
     · subst symbol
       cases b with
       | false =>
-          simpa only [Value.expand, ↓reduceIte, Bool.false_eq_true] using ihr h.2
-      | true => simpa only [Value.expand, ↓reduceIte] using ihl h.1
+          simpa only [Value.expand, ↓reduceIte, Bool.false_eq_true] using ihr _ h.2
+      | true => simpa only [Value.expand, ↓reduceIte] using ihl _ h.1
     · simp only [Value.expand, hs, ↓reduceIte, Value.AllValidLifetimes]
-      exact ⟨ihl h.1, ihr h.2⟩
-  case nil => intro h; exact h
+      exact ⟨ihl _ h.1, ihr _ h.2⟩
+  case nil => intro A h; exact h
   case cons =>
-    intro v vs ih iht h
+    intro v vs ih iht A h
     simp only [Values.AllValidLifetimes, List.map_cons] at h ⊢
-    exact ⟨ih h.1, iht h.2⟩
+    exact ⟨ih _ h.1, iht _ h.2⟩
 
 end BorrowCheck.BC
 

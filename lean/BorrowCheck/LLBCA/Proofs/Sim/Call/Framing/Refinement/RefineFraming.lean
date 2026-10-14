@@ -25,12 +25,14 @@ theorem physical_view_frameTransport
     halw, hwfw, hml, hmb, hsb, hwrite, hbc⟩ := h
   have hwfBC := hwfw.toBC
   rw [htow] at hwfBC
-  obtain ⟨T_d', hT', hτ, hc, hlen, hfields⟩ := (BC.Value.WellFormed.cons_iff.mp hwfBC).2.1
+  simp only [BC.Value.WellFormedRec] at hwfBC
+  obtain ⟨T_d', hT', -, hc, -⟩ := hwfBC.2.1
   have hdecl := hT'.unique hT
   subst T_d'
   have hwfold := hwf.toBC
   rw [hto] at hwfold
-  obtain ⟨⟨T_d', hT', hα, hτ'⟩, hargs⟩ := BC.Value.WellFormed.adt_iff.mp hwfold
+  simp only [BC.Value.WellFormedRec] at hwfold
+  obtain ⟨⟨T_d', hT', hα, -⟩, -⟩ := hwfold
   cases hT'.unique hT
   have hback : ∀ (Ξ : BC.LftCtx) (Α : BC.LftSet),
       BC.Subtype D Δ.toBC Ξ Α w.toBC v.toBC := by
@@ -85,7 +87,7 @@ theorem finish_constructor_frameTransport
     (hs : ∀ root, Ω.lookup π.pos = some root →
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
-    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
@@ -107,7 +109,7 @@ theorem finish_constructor_frameTransport
   have hinv₁ := h.refinement.preserves hinv
   have hfind₁ := (h.findVarPos_eq x).trans hfind
   obtain ⟨href, hi⟩ := hwfinal.visible_current_constructor_refines hinv₁
-    hfind₁ hr₁ hs₁ hready hacc hT hc hwr
+    hfind₁ hr₁ hs₁ hready hacc hD hT hc hwr
   have hout := write_outFrames_current (Env.lt_curFrame_length_of_findVarPos hfind₁) hwfinal
   have hv := write_var_frozen_no_var (h.support.payloads Γ₀ hvars) hwfinal hnoVar
     (by intro Q name w hread; obtain ⟨he, hv⟩ := hread.shrBorrow_eq; cases hv)
@@ -131,7 +133,7 @@ theorem finish_constructor_supported
     (hs : ∀ root, Ω.lookup π.pos = some root →
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
-    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
@@ -145,7 +147,7 @@ theorem finish_constructor_supported
       Env.OuterFramesFrozen Γ₀ Ω_l.outFrames := by
   obtain ⟨Ω_l, he, hi, hb, hv, hf⟩ :=
     finish_constructor_frameTransport h hinv hvars hfind hnoVar hr hs
-      hacc hT hc hwr hready hchosen
+      hacc hD hT hc hwr hready hchosen
   exact ⟨Ω_l, he, hi, hb, hf.toBC_eq, hv, hf.outerFramesFrozen houter⟩
 
 /-- Actual arbitrary Match preserves a complete caller-tail transport
@@ -200,10 +202,10 @@ theorem refinePlace_frameTransport
     have hview_i : SharedSubtypeVT D Δ Γ
         (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) τ₀) :=
       .shrBorrow rfl rfl (.refl rfl) (.refl rfl)
-    have hw_i : BC.Value.WellFormed D Δ.toBC (.shrBorrow (some α₀) τ₀) :=
-      BC.Value.WellFormed.shrBorrow_iff.mpr hlocal.2.2.1
     have hal_i : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) τ₀) :=
       ⟨hal.1, hal.2.1⟩
+    have hw_i : BC.Value.WellFormedV D Δ.toBC (.shrBorrow (some α₀) τ₀) :=
+      ⟨hal_i.toLCv, BC.Value.WellFormedRec.shrBorrow_iff.mpr hlocal.2.2.1⟩
     have hbelow : BC.SharedSubtype D Δ.toBC Γ
         (.shrBorrow (some α₀) τ₀) (.shrBorrow (some α₀) σ) :=
       .shrBorrow rfl rfl (.refl rfl) hlocal.2.1
@@ -224,7 +226,7 @@ theorem refinePlace_frameTransport
       (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hη
     have hready := hwhole.shrBorrow_components.2
     apply finish_constructor_frameTransport hprep hinv hvars hfind hnoVar
-      hread hspine hacc_b hT hc hwr_b ⟨τ₁, hr₁, hready⟩
+      hread hspine hacc_b hD hT hc hwr_b ⟨τ₁, hr₁, hready⟩
     intro initial hbelow hready
     obtain ⟨selected, hbc, hw⟩ := hcont initial hbelow hready
     exact ⟨selected, hw, hbc⟩

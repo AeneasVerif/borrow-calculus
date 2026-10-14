@@ -61,6 +61,32 @@ private theorem tuple_size_le_transportWork
             List.length_cons]
           omega
 
+private theorem sizeOf_coe_opt_le (α : Option Lifetime) :
+    sizeOf (α : Option BC.LftVar) ≤ 3 * sizeOf α ∧
+      sizeOf (BC.LftVar.ofOpt α) ≤ 3 * sizeOf α := by
+  cases α with
+  | none => simp [BC.LftVar.ofOpt]
+  | some a => simp [BC.LftVar.ofOpt]; omega
+
+private theorem sizeOf_coe_list_le (αs : List (Option Lifetime)) :
+    sizeOf (αs : List (Option BC.LftVar)) ≤ 3 * sizeOf αs := by
+  induction αs with
+  | nil => simp
+  | cons α αs ih =>
+      have h := (sizeOf_coe_opt_le α).2
+      show sizeOf (BC.LftVar.ofOpt α :: (αs : List (Option BC.LftVar))) ≤ 3 * sizeOf (α :: αs)
+      simp only [List.cons.sizeOf_spec] at ih ⊢
+      omega
+
+private theorem sizeOf_coe_lft_le (α : Lifetime) :
+    sizeOf ((some α : Option Lifetime) : Option BC.LftVar) ≤ 3 * sizeOf α ∧
+      sizeOf (some (BC.LftVar.free α)) ≤ 3 * sizeOf α ∧
+      sizeOf (BC.LftVar.free α) ≤ 3 * sizeOf α ∧
+      sizeOf (BC.LftVar.ofOpt (some α)) ≤ 3 * sizeOf α := by
+  cases α
+  simp [BC.LftVar.ofOpt]
+  omega
+
 private theorem literal_toBC_size_le (lv : Literal) : sizeOf lv.toBC ≤ sizeOf lv := by
   cases lv with
   | mk transparent lit =>
@@ -79,7 +105,7 @@ private theorem ToBC.sizeOf_le_transportWork
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | fnPtr f αs τs τ_fn =>
+      | fnPtr f τs τ_fn =>
           simp only [Value.toBC, Value.transportWork, bcValueWork]
           omega
       | lit q lv =>
@@ -111,6 +137,10 @@ private theorem ToBC.sizeOf_le_transportWork
       | var name inner =>
           simp [Value.toBC, Value.transportWork, BC.Value.var.sizeOf_spec]
       | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
+          have hα₀s := sizeOf_coe_lft_le α₀
+          have hαs := sizeOf_coe_opt_le α
+          have hβ₀s := sizeOf_coe_lft_le β₀
+          have hβs := sizeOf_coe_opt_le β
           have hc := ih (sizeOf c) (by simp at hsize; omega) (v := c) rfl
           have hf := latestFuture_size_le_work f ts
           simp only [bcValueWork] at hf
@@ -130,6 +160,10 @@ private theorem ToBC.sizeOf_le_transportWork
                 bcValueWork]
               omega
       | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
+          have hα₀s := sizeOf_coe_lft_le α₀
+          have hαs := sizeOf_coe_lft_le α
+          have hβ₀s := sizeOf_coe_lft_le β₀
+          have hβs := sizeOf_coe_opt_le β
           have hp := latestFuture_size_le_work p ts
           simp only [bcValueWork] at hp
           cases res_b with
@@ -141,11 +175,19 @@ private theorem ToBC.sizeOf_le_transportWork
               simp only [Value.toBC, Value.transportWork, BC.Value.resBorrow.sizeOf_spec,
                 Option.some.sizeOf_spec, bcValueWork]
               omega
-      | activatedResLoan | activatedResBorrow =>
-          simp only [Value.toBC, Value.transportWork, BC.Value.resLoan.sizeOf_spec,
-            BC.Value.resBorrow.sizeOf_spec]
+      | activatedResLoan α p c β f inner =>
+          have hαs := sizeOf_coe_opt_le α
+          have hβs := sizeOf_coe_opt_le β
+          simp only [Value.toBC, Value.transportWork, BC.Value.resLoan.sizeOf_spec]
+          omega
+      | activatedResBorrow α p β f inner =>
+          have hαs := sizeOf_coe_opt_le α
+          have hβs := sizeOf_coe_opt_le β
+          simp only [Value.toBC, Value.transportWork, BC.Value.resBorrow.sizeOf_spec]
           omega
       | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
+          have hβ₀s := sizeOf_coe_lft_le β₀
+          have hβs := sizeOf_coe_lft_le β
           have hf := latestFuture_size_le_work f ts
           have hpos : 0 < sizeOf β₀ := by cases β₀; simp; omega
           cases vis with
@@ -155,6 +197,8 @@ private theorem ToBC.sizeOf_le_transportWork
                 Option.some.sizeOf_spec]
               omega
       | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
+          have hβ₀s := sizeOf_coe_lft_le β₀
+          have hβs := sizeOf_coe_opt_le β
           have hp := latestFuture_size_le_work p ts
           simp only [bcValueWork] at hp
           simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec, bcValueWork]
@@ -168,6 +212,8 @@ private theorem ToBC.sizeOf_le_transportWork
             have hlt := Value.getElem_size_lt vs i hi
             omega) rfl
       | mutLoan vis ℓ α₀ α τ_f τs =>
+          have hα₀s := sizeOf_coe_lft_le α₀
+          have hαs := sizeOf_coe_lft_le α
           have hf := latestFuture_size_le_work τ_f τs
           have hα₀pos : 0 < sizeOf α₀ := by cases α₀; simp; omega
           cases vis with
@@ -176,16 +222,22 @@ private theorem ToBC.sizeOf_le_transportWork
               omega
           | true =>
               simp only [Value.toBC, Value.transportWork,
-                BC.Value.mutLoan.sizeOf_spec, Option.some.sizeOf_spec]
+                BC.Value.mutLoan.sizeOf_spec]
               omega
       | mutBorrow ℓ α₀ α τ_p₀ τ_p inner =>
+          have hα₀s := sizeOf_coe_lft_le α₀
+          have hαs := sizeOf_coe_opt_le α
           have hi := ih (sizeOf inner) (by
             simp only [Value.mutBorrow.sizeOf_spec] at hsize
             omega) rfl
           simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
           omega
-      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => simp [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
+      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+          have hαs := sizeOf_coe_opt_le α
+          simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
+          omega
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+          have hαs := sizeOf_coe_opt_le α
           have hf := latestFuture_size_le_work τ_f τs
           cases vis with
           | false =>
@@ -195,20 +247,26 @@ private theorem ToBC.sizeOf_le_transportWork
               simp only [Value.toBC, Value.transportWork, BC.Value.mutLoan.sizeOf_spec]
               omega
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
-          simp [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
+          have hαs := sizeOf_coe_opt_le α
+          simp only [Value.toBC, Value.transportWork, BC.Value.mutBorrow.sizeOf_spec]
+          omega
       | virtualMutLoan α₀ α inner τ_f τs =>
+          have hα₀s := sizeOf_coe_lft_le α₀
+          have hαs := sizeOf_coe_lft_le α
           have hf := latestFuture_size_le_work τ_f τs
           have hα₀pos : 0 < sizeOf α₀ := by cases α₀; simp; omega
           simp only [Value.toBC, Value.transportWork, BC.Value.mutLoan.sizeOf_spec,
             Option.some.sizeOf_spec]
           omega
       | fakeMutLoan α inner =>
+          have hαs := sizeOf_coe_opt_le α
           have hi := ih (sizeOf inner) (by
             simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
             omega) rfl
           simp only [Value.toBC, Value.transportWork, BC.Value.mutLoan.sizeOf_spec]
           omega
       | shrLoan vis ℓ α inner =>
+          have hαs := sizeOf_coe_opt_le α
           have hi := ih (sizeOf inner) (by
             simp only [Value.shrLoan.sizeOf_spec] at hsize
             omega) rfl
@@ -220,9 +278,14 @@ private theorem ToBC.sizeOf_le_transportWork
               simp only [Value.toBC, Value.transportWork, BC.Value.shrLoan.sizeOf_spec]
               omega
       | shrBorrow ℓ α₀ τ₀ α τ =>
+          have hα₀s := sizeOf_coe_lft_le α₀
+          have hαs := sizeOf_coe_opt_le α
           simp only [Value.toBC, Value.transportWork, BC.Value.shrBorrow.sizeOf_spec]
           omega
-      | deadShrBorrow α τ₀ τ => simp [Value.toBC, Value.transportWork, BC.Value.shrBorrow.sizeOf_spec]
+      | deadShrBorrow α τ₀ τ =>
+          have hαs := sizeOf_coe_opt_le α
+          simp only [Value.toBC, Value.transportWork, BC.Value.shrBorrow.sizeOf_spec]
+          omega
       | box inner =>
           have hi := ih (sizeOf inner) (by
             simp only [Value.box.sizeOf_spec] at hsize
@@ -239,6 +302,7 @@ private theorem ToBC.sizeOf_le_transportWork
                     Option.none.sizeOf_spec, List.nil.sizeOf_spec]
                   omega
               | some αs =>
+                  have hαs := sizeOf_coe_list_le αs
                   simp only [Value.toBC, Value.transportWork, BC.Value.adt.sizeOf_spec,
                     Option.some.sizeOf_spec]
                   omega

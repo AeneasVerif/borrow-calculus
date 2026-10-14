@@ -49,7 +49,7 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v w lit hv hw
     exact .literalValue hv hw
   case fnPtr =>
-    intro Α Λ v w f αs τs τ_fn τ'_fn τs' τ' hv hw hshape hs
+    intro Α Λ v w f τs τ_fn τ'_fn τ_fn_0 n C' τs' τ' hv hw hshape hs
     exact .fnPtr hv hw hshape hs
   case fnPtr => intros; trivial
   case symbolicElim =>

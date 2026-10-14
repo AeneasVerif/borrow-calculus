@@ -20,7 +20,7 @@ def Value.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Valu
   | .adt _ _ _ _ _ vs => Values.StrictIslands D Δ Γ vs
   | .ifThenElse _ _ v _ _ => v.StrictIslands D Δ Γ
   -- the conditions (*) of a function pointer do not depend on its visible type
-  | .fnPtr f αs τs _ => ∃ τ', (Value.fnPtr f αs τs τ').WellFormed D Δ Γ ∅ false
+  | .fnPtr f τs _ _ => ∃ τ' τ'_0, (Value.fnPtr f τs τ' τ'_0).WellFormed D Δ Γ ∅ false
   | _ => True
 
 def Values.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : List Value → Prop
@@ -56,7 +56,7 @@ theorem Value.WellFormed.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
           exact ih (sizeOf v) (by simp at hsize; omega) (v := v) hw.1 rfl
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow => trivial
-      | fnPtr f αs τs τ_fn => exact ⟨τ_fn, hw⟩
+      | fnPtr f τs τ_fn τ_fn_0 => exact ⟨τ_fn, τ_fn_0, hw⟩
       | mutBorrow ℓ α₀ α p₀ p c =>
           exact ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.2.2.2.1 rfl
       | virtualMutLoan α₀ α c f ts =>

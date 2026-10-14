@@ -12,7 +12,7 @@ mutual
 noncomputable def Value.endHardShrBorrows
     (Γ : BC.LftCtx) : Value → Value
   | .lit q lv => .lit q lv
-  | .fnPtr f αs τs τ_fn => .fnPtr f αs τs τ_fn
+  | .fnPtr f τs τ_fn τ_fn_0 => .fnPtr f τs τ_fn τ_fn_0
   | .resLoan res ℓ α₀ α p v vis β₀ β f ts =>
       .resLoan res ℓ α₀ α p (v.endHardShrBorrows Γ) vis β₀ β f ts
   | .resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f => .resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f

@@ -259,11 +259,16 @@ gives us).
     grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-FnPtr],
-      $#ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")$,
-      $forall k. quad #jssubtype($cal(D)$, $Delta$, $Gamma$, $tau'_k$, $tau_k$)
-        quad #jssubtype($cal(D)$, $Delta$, $Gamma$, $tau$, $tau'$)$,
+      $#ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")
+        quad #ov($beta$).#kw("length") = n quad #ov($beta$) "fresh"$,
+      $Gamma' = #lextend($Gamma$, $#ov($beta$)$, $#topen($#ov($beta$)$, $C'$)$)
+        quad Gamma' tack.r #topen($#ov($beta$)$, $C$)$,
+      $forall k. quad #jssubtype($cal(D)$, $Delta$, $Gamma'$,
+          $#topen($#ov($beta$)$, $tau'_k$)$, $#topen($#ov($beta$)$, $tau_k$)$)$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma'$,
+          $#topen($#ov($beta$)$, $tau$)$, $#topen($#ov($beta$)$, $tau'$)$)$,
       $#jssubtype($cal(D)$, $Delta$, $Gamma$,
-        $#tfnptr($#ov($tau_k$)$, $tau$)$, $#tfnptr($#ov($tau'_k$)$, $tau'$)$)$,
+        $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$, $#tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'$)$)$,
     ) $),
     $ #nrule(
       name: [SharedSubtype-Symbolic-Elim],
@@ -527,11 +532,16 @@ p1 = &**p0;
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-FnPtr],
-      $#ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")$,
-      $forall k. quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau'_k$, $tau_k$)
-        quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau$, $tau'$)$,
+      $#ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")
+        quad #ov($beta$).#kw("length") = n quad #ov($beta$) "fresh"$,
+      $Gamma' = #lextend($Gamma$, $#ov($beta$)$, $#topen($#ov($beta$)$, $C'$)$)
+        quad Gamma' tack.r #topen($#ov($beta$)$, $C$)$,
+      $forall k. quad #jsubtype($cal(D)$, $Delta$, $Gamma'$, $emptyset$,
+          $#topen($#ov($beta$)$, $tau'_k$)$, $#topen($#ov($beta$)$, $tau_k$)$)$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma'$, $emptyset$,
+          $#topen($#ov($beta$)$, $tau$)$, $#topen($#ov($beta$)$, $tau'$)$)$,
       $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
-        $#tfnptr($#ov($tau_k$)$, $tau$)$, $#tfnptr($#ov($tau'_k$)$, $tau'$)$)$,
+        $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$, $#tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'$)$)$,
     ) $),
     $ #nrule(
       name: [Subtype-Symbolic-Elim],
@@ -556,6 +566,21 @@ p1 = &**p0;
 ),
   caption: [Subtyping rules (definition)],
 )
+
+*Function pointers (Subtype-FnPtr, SharedSubtype-FnPtr):* function pointers are
+a bit technical because they have locally bound lifetimes that we need to "open"
+by substituting them with fresh lifetimes (see the definition of
+$#topen($#ov($beta$)$, $tau$)$ in @sec-bound-lifetimes).
+
+#todo[Planned: allow Subtype-FnPtr and SharedSubtype-FnPtr to instantiate the lifetimes
+bound by the subtype (as Rust does, e.g. `&'a for<'c> fn(&'c u32) <= &'a fn(&'b u32)`):
+the supertype binds $n'$ fresh lifetimes $#ov($beta$)$ (with
+$Gamma' = #lextend($Gamma$, $#ov($beta$)$, $#topen($#ov($beta$)$, $C'$)$)$), and the
+subtype's lifetimes are instantiated with $#ov($iota^?_i$)$, where
+$iota^?_i in Gamma'.#kw("live") union {emptyset}$; the constraints $C$ (opened at
+$#ov($iota^?_i$)$) must hold in $Gamma'$. $emptyset$ is needed for subtyping to
+survive the end of an instantiating lifetime, and for a lifetime which must be
+shorter than two unrelated bound lifetimes.]
 
 Subtype-MutableBorrow, Subtype-ReservedBorrow and Subtype-ReservedLoan use the
 following to update the set of enclosing shared loan lifetimes:
@@ -742,7 +767,7 @@ recursive.
       name: [Forgettable-FnPtr],
       $$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tfnptr($#ov($tau$)$, $tau$)$)$,
+        $#tfnptr($n$, $C$, $#ov($tau$)$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Tuple],

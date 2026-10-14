@@ -10,43 +10,53 @@ theorem Value.EndLifetimes.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     {v w : Value} (h : Value.EndLifetimes D Γ v w) (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) (hn : v.noLifetimeFor Γ) :
     BC.Compat D v.toBC w.toBC :=
-  ((h.toBC hn).wellFormed_compat hD).2 hw.toBC
+  ((h.toBC hn).wellFormedRec_compat hD).2 hw.toBC
 
 private theorem weak_sequence_end {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {t t' : BC.Value} {ts ts' : List BC.Value}
     (hD : D.WellFormed) (he : t.EndLifetimes D Γ t') (hlen : ts.length = ts'.length)
     (hes : ∀ i (hi : i < ts.length), ts[i].EndLifetimes D Γ ts'[i])
-    (hw : t.WellFormed D δ)
-    (hs : ∀ s ∈ ts, s.WellFormed D δ ∧ BC.Compat D t s) :
-    t'.WellFormed D δ ∧ ∀ s ∈ ts', s.WellFormed D δ ∧ BC.Compat D t' s := by
-  have ht := he.wellFormed_compat (Δ := δ) hD
+    (hw : t.WellFormedRec D δ)
+    (hs : ∀ s ∈ ts, s.WellFormedRec D δ ∧ BC.Compat D t s) :
+    t'.WellFormedRec D δ ∧ ∀ s ∈ ts', s.WellFormedRec D δ ∧ BC.Compat D t' s := by
+  have ht := he.wellFormedRec_compat (Δ := δ) hD
   refine ⟨ht.1.mp hw, ?_⟩
   intro s hmem
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
   have hi₀ : i < ts.length := by omega
   obtain ⟨hwi, hci⟩ := hs _ (List.getElem_mem hi₀)
-  have hei := (hes i hi₀).wellFormed_compat (Δ := δ) hD
+  have hei := (hes i hi₀).wellFormedRec_compat (Δ := δ) hD
   exact ⟨hei.1.mp hwi, (ht.2 hw).symm.trans (hci.trans (hei.2 hwi))⟩
+
+private theorem coeLfts_eq_map (as : List (Option Lifetime)) :
+    (do let a ← as; pure (BC.LftVar.ofOpt a)) = as.map BC.LftVar.ofOpt := by
+  induction as with
+  | nil => rfl
+  | cons a as ih =>
+      simp only [List.bind_eq_flatMap, List.pure_def, List.flatMap_cons,
+        List.singleton_append, List.map_cons] at ih ⊢
+      rw [ih]
 
 private theorem weak_adt_from_ctor {D : BC.DeclCtx} {Δ : TyVarCtx}
     {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
     {ts : List BC.Value} {vs : List Value}
-    (hD : D.WellFormed) (hc : (BC.Value.cons T n ts (vs.map Value.toBC)).WellFormed D Δ.toBC)
+    (hD : D.WellFormed) (hc : (BC.Value.cons T n ts (vs.map Value.toBC)).WellFormedRec D Δ.toBC)
     (hshape : cons = true ↔ αs = none)
     (hdecl : (Value.adt T n cons αs ts vs).CtorDeclared D)
     (hvs : Values.WeakWellFormed D Δ vs) :
     (Value.adt T n cons αs ts vs).WeakWellFormed D Δ := by
   obtain ⟨hargs, ⟨Td, hd, ht, hn, hlen, hfields⟩, hfieldsWF⟩ :=
-    BC.Value.WellFormed.cons_iff.mp hc
+    BC.Value.WellFormedRec.cons_iff.mp hc
   obtain ⟨Td', hd', ha⟩ := hdecl rfl
   cases hd.unique hd'
   have hlookup : D.types T = some Td := hd
   have ha' : (αs.getD (List.replicate Td.lifetimes.length none)).length = Td.lifetimes.length := by
     simpa only [Value.operandLifetimes, hlookup, Option.map_some, Option.getD_some] using ha
-  have hh : (BC.Value.adt T (List.replicate Td.lifetimes.length none) ts).WellFormed D Δ.toBC :=
+  have hh : (BC.Value.adt T (List.replicate Td.lifetimes.length none) ts).WellFormedRec D Δ.toBC :=
     hc.ofCons hd (by simp)
-  have hh' : (BC.Value.adt T (αs.getD (List.replicate Td.lifetimes.length none)) ts).WellFormed D Δ.toBC :=
-    BC.Value.WellFormed.adt_iff.mpr ⟨⟨Td, hd, ha'.symm, ht⟩, hargs⟩
+  have hh' : (BC.Value.adt T (αs.getD (List.replicate Td.lifetimes.length none)) ts).WellFormedRec D Δ.toBC :=
+    BC.Value.WellFormedRec.adt_iff.mpr
+      ⟨⟨Td, hd, by simpa only [coeLfts_eq_map, List.length_map] using ha'.symm, ht⟩, hargs⟩
   refine ⟨⟨Td, hd, hshape, ?_, ht.symm, hn, ?_⟩, hvs, hargs⟩
   · intro as he
     simpa only [he, Option.getD_some] using ha'
@@ -59,7 +69,7 @@ private theorem weak_adt_from_ctor {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hi₀ : i < (Td.fieldTypes n (List.replicate Td.lifetimes.length none) ts).length := by
         simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hif
       have hf := hfields i hi₀ (by simpa only [List.length_map] using hi)
-      have hf' := BC.TypeDecl.fieldTypes_compat hD hd hh hh' rfl i hi₀ hif
+      have hf' := BC.TypeDecl.fieldTypes_compatRec hD hd hh hh' rfl i hi₀ hif
       change BC.Compat D vs[i].toBC _
       simpa only [List.getElem_map] using hf.symm.trans hf'
 
@@ -69,53 +79,41 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     w.WeakWellFormed D Δ := by
   revert hw hn
   induction h with
-  | fnPtr hv hw hτs hτ =>
-      intro hweak hno
+  | fnPtr hv hw hτs hτ hτ₀ =>
+      rintro hweak -
       subst hv; subst hw; subst hτs
-      obtain ⟨hwτs, hwτ, f_d, hf, hc, hlα, hlτ⟩ := hweak
-      have hwsig := (BC.Compat.wellFormed_iff hD hc).mpr hwτ
-      have hend := BC.DeclCtx.fnSig_endLifetimes hD (Γ := Γ) (by rw [hf.fnSig_eq]; exact hwsig)
-      rw [hf.fnSig_eq, hf.fnSig_eq] at hend
-      have hc₁ := (hend.wellFormed_compat hD).2 hwsig
-      have hc₂ := (hτ.wellFormed_compat hD).2 hwτ
-      refine ⟨?_, (hτ.wellFormed_compat hD).1.mp hwτ, f_d, hf, hc₁.symm.trans (hc.trans hc₂), ?_, ?_⟩
-      rotate_left
-      · simpa only [BC.endLftArgs, List.length_map] using hlα
-      · simpa only [List.length_map] using hlτ
-      intro τ' hτ'
-      obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp hτ'
-      exact BC.Value.WellFormed.endDeadLifetimes hD (hwτs σ hσ)
+      exact hweak.fnPtr_endLifetimes hD hτ hτ₀
   | resBorrow hv hw hp hlen hs hf₀ hf =>
       intro hweak hno
       subst hv; subst hw
       obtain ⟨hpf, hwp, hwf, hfpin, hwfpin, hts⟩ := hweak
       obtain ⟨hwp', hts'⟩ := weak_sequence_end hD hp hlen hs hwp hts
-      have hcp := (hp.wellFormed_compat hD).2 hwp
-      have hcf := (hf.wellFormed_compat hD).2 hwf
-      have hcf₀ := (hf₀.wellFormed_compat hD).2 hwfpin
-      exact ⟨hcp.symm.trans (hpf.trans hcf), hwp', (hf.wellFormed_compat hD).1.mp hwf,
-        hcf.symm.trans (hfpin.trans hcf₀), (hf₀.wellFormed_compat hD).1.mp hwfpin, hts'⟩
+      have hcp := (hp.wellFormedRec_compat hD).2 hwp
+      have hcf := (hf.wellFormedRec_compat hD).2 hwf
+      have hcf₀ := (hf₀.wellFormedRec_compat hD).2 hwfpin
+      exact ⟨hcp.symm.trans (hpf.trans hcf), hwp', (hf.wellFormedRec_compat hD).1.mp hwf,
+        hcf.symm.trans (hfpin.trans hcf₀), (hf₀.wellFormedRec_compat hD).1.mp hwfpin, hts'⟩
   | cyclicResBorrow hv hw hp hlen hs hf₀ hf =>
       intro hweak hno
       subst hv; subst hw
       obtain ⟨hfp, hwf, hfpin, hwfpin, hwp, hts⟩ := hweak
       obtain ⟨hwp', hts'⟩ := weak_sequence_end hD hp hlen hs hwp hts
-      have hcp := (hp.wellFormed_compat hD).2 hwp
-      have hcf := (hf.wellFormed_compat hD).2 hwf
-      have hcf₀ := (hf₀.wellFormed_compat hD).2 hwfpin
-      exact ⟨hcf.symm.trans (hfp.trans hcp), (hf.wellFormed_compat hD).1.mp hwf,
-        hcf.symm.trans (hfpin.trans hcf₀), (hf₀.wellFormed_compat hD).1.mp hwfpin, hwp', hts'⟩
+      have hcp := (hp.wellFormedRec_compat hD).2 hwp
+      have hcf := (hf.wellFormedRec_compat hD).2 hwf
+      have hcf₀ := (hf₀.wellFormedRec_compat hD).2 hwfpin
+      exact ⟨hcf.symm.trans (hfp.trans hcp), (hf.wellFormedRec_compat hD).1.mp hwf,
+        hcf.symm.trans (hfpin.trans hcf₀), (hf₀.wellFormedRec_compat hD).1.mp hwfpin, hwp', hts'⟩
   | activatedResBorrow hv hw hp hf he ih =>
       intro hweak hno
       subst hv; subst hw
       simp only [Value.noLifetimeFor] at hno
       obtain ⟨hmeta, hwc, htype⟩ := hweak
-      obtain ⟨hpf, hwp, hwf⟩ := BC.Value.WellFormed.resBorrow_iff.mp hmeta
-      have hp' := hp.wellFormed_compat (Δ := Δ.toBC) hD
-      have hf' := hf.wellFormed_compat (Δ := Δ.toBC) hD
+      obtain ⟨hpf, hwp, hwf⟩ := BC.Value.WellFormedRec.resBorrow_iff.mp hmeta
+      have hp' := hp.wellFormedRec_compat (Δ := Δ.toBC) hD
+      have hf' := hf.wellFormedRec_compat (Δ := Δ.toBC) hD
       have hcp := hp'.2 hwp
       have hcf := hf'.2 hwf
-      exact ⟨BC.Value.WellFormed.resBorrow_iff.mpr
+      exact ⟨BC.Value.WellFormedRec.resBorrow_iff.mpr
           ⟨hcp.symm.trans (hpf.trans hcf), hp'.1.mp hwp, hf'.1.mp hwf⟩,
         ih hwc hno.2.2, (he.weak_compat hD hwc hno.2.2).symm.trans
           (htype.trans (.mutBorrow rfl rfl hcf hcp))⟩
@@ -125,9 +123,9 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       simp only [Value.noLifetimeFor] at hno
       obtain ⟨hwc, hcp, hpf, hwp, hwf, hts⟩ := hweak
       obtain ⟨hwf', hts'⟩ := weak_sequence_end hD hf hlen hs hwf hts
-      have hp' := hp.wellFormed_compat (Δ := Δ.toBC) hD
+      have hp' := hp.wellFormedRec_compat (Δ := Δ.toBC) hD
       have hpc := hp'.2 hwp
-      have hfc := (hf.wellFormed_compat hD).2 hwf
+      have hfc := (hf.wellFormedRec_compat hD).2 hwf
       exact ⟨ih hwc hno.2.2.2.2,
         (he.weak_compat hD hwc hno.2.2.2.2).symm.trans (hcp.trans hpc),
         hpc.symm.trans (hpf.trans hfc), hp'.1.mp hwp, hwf', hts'⟩
@@ -136,11 +134,11 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       subst hv; subst hw
       simp only [Value.noLifetimeFor] at hno
       obtain ⟨hmeta, hwv, htype⟩ := hweak
-      obtain ⟨hpc, hpf, hwp, hwc, hwf⟩ := BC.Value.WellFormed.resLoan_iff.mp hmeta
-      have hp' := hp.wellFormed_compat (Δ := Δ.toBC) hD
-      have hc' := hc.wellFormed_compat (Δ := Δ.toBC) hD
-      have hf' := hf.wellFormed_compat (Δ := Δ.toBC) hD
-      exact ⟨BC.Value.WellFormed.resLoan_iff.mpr
+      obtain ⟨hpc, hpf, hwp, hwc, hwf⟩ := BC.Value.WellFormedRec.resLoan_iff.mp hmeta
+      have hp' := hp.wellFormedRec_compat (Δ := Δ.toBC) hD
+      have hc' := hc.wellFormedRec_compat (Δ := Δ.toBC) hD
+      have hf' := hf.wellFormedRec_compat (Δ := Δ.toBC) hD
+      exact ⟨BC.Value.WellFormedRec.resLoan_iff.mpr
           ⟨(hp'.2 hwp).symm.trans (hpc.trans (hc'.2 hwc)),
             (hp'.2 hwp).symm.trans (hpf.trans (hf'.2 hwf)),
             hp'.1.mp hwp, hc'.1.mp hwc, hf'.1.mp hwf⟩,
@@ -161,8 +159,8 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       intro hweak hno
       subst hv; subst hw
       simp only [Value.noLifetimeFor] at hno
-      have hτ := ht.wellFormed_compat (Δ := Δ.toBC) hD
-      have hi := hi₀.wellFormed_compat (Δ := Δ.toBC) hD
+      have hτ := ht.wellFormedRec_compat (Δ := Δ.toBC) hD
+      have hi := hi₀.wellFormedRec_compat (Δ := Δ.toBC) hD
       exact ⟨ih hweak.1 hno, hτ.1.mp hweak.2.1,
         (he.weak_compat hD hweak.1 hno).symm.trans
           (hweak.2.2.1.trans (hτ.2 hweak.2.1)),
@@ -187,20 +185,20 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   | @mutLoan v w vis ℓ α₀ α tf tf' ts ts' hv hw hf hlen hts =>
       intro hweak hno
       subst hv; subst hw
-      have htf := hf.wellFormed_compat (Δ := Δ.toBC) hD
+      have htf := hf.wellFormedRec_compat (Δ := Δ.toBC) hD
       refine ⟨htf.1.mp hweak.1, ?_⟩
       intro t ht
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
       have hi₀ : i < ts.length := by omega
       obtain ⟨hti, hci⟩ := hweak.2 _ (List.getElem_mem hi₀)
-      have hei := (hts i hi₀).wellFormed_compat (Δ := Δ.toBC) hD
+      have hei := (hts i hi₀).wellFormedRec_compat (Δ := Δ.toBC) hD
       exact ⟨hei.1.mp hti, (htf.2 hweak.1).symm.trans (hci.trans (hei.2 hti))⟩
   | mutBorrow hv hw hpin hp he ih =>
       intro hweak hno
       subst hv; subst hw
       simp only [Value.noLifetimeFor] at hno
-      have htp := hp.wellFormed_compat (Δ := Δ.toBC) hD
-      have htp₀ := hpin.wellFormed_compat (Δ := Δ.toBC) hD
+      have htp := hp.wellFormedRec_compat (Δ := Δ.toBC) hD
+      have htp₀ := hpin.wellFormedRec_compat (Δ := Δ.toBC) hD
       exact ⟨(he.weak_compat hD hweak.2.1 hno.2.2).symm.trans
           (hweak.1.trans (htp.2 hweak.2.2.1)),
         ih hweak.2.1 hno.2.2, htp.1.mp hweak.2.2.1,
@@ -210,10 +208,10 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       intro hweak hno
       subst hv; subst hw
       obtain ⟨hpc, hwp, hwc, hpp, hwp₀, hcc, hwc₀⟩ := hweak
-      have hp' := hp.wellFormed_compat (Δ := Δ.toBC) hD
-      have hc' := hc.wellFormed_compat (Δ := Δ.toBC) hD
-      have hp₀' := hp₀.wellFormed_compat (Δ := Δ.toBC) hD
-      have hc₀' := hc₀.wellFormed_compat (Δ := Δ.toBC) hD
+      have hp' := hp.wellFormedRec_compat (Δ := Δ.toBC) hD
+      have hc' := hc.wellFormedRec_compat (Δ := Δ.toBC) hD
+      have hp₀' := hp₀.wellFormedRec_compat (Δ := Δ.toBC) hD
+      have hc₀' := hc₀.wellFormedRec_compat (Δ := Δ.toBC) hD
       exact ⟨(hp'.2 hwp).symm.trans (hpc.trans (hc'.2 hwc)),
         hp'.1.mp hwp, hc'.1.mp hwc,
         (hp'.2 hwp).symm.trans (hpp.trans (hp₀'.2 hwp₀)), hp₀'.1.mp hwp₀,
@@ -221,23 +219,23 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   | @cyclicMutLoan v w vis ℓ A α tf tf' ts ts' hv hw hf hlen hts =>
       intro hweak hno
       subst hv; subst hw
-      have htf := hf.wellFormed_compat (Δ := Δ.toBC) hD
+      have htf := hf.wellFormedRec_compat (Δ := Δ.toBC) hD
       refine ⟨htf.1.mp hweak.1, ?_⟩
       intro t ht
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
       have hi₀ : i < ts.length := by omega
       obtain ⟨hti, hci⟩ := hweak.2 _ (List.getElem_mem hi₀)
-      have hei := (hts i hi₀).wellFormed_compat (Δ := Δ.toBC) hD
+      have hei := (hts i hi₀).wellFormedRec_compat (Δ := Δ.toBC) hD
       exact ⟨hei.1.mp hti, (htf.2 hweak.1).symm.trans (hci.trans (hei.2 hti))⟩
   | cyclicMutBorrow hv hw hp₀ hp hc₀ hc he ih =>
       intro hweak hno
       subst hv; subst hw
       simp only [Value.noLifetimeFor] at hno
       obtain ⟨hpc, hvc, hwv, hwp, hwc, hpp, hwp₀, hcc, hwc₀⟩ := hweak
-      have hp' := hp.wellFormed_compat (Δ := Δ.toBC) hD
-      have hc' := hc.wellFormed_compat (Δ := Δ.toBC) hD
-      have hp₀' := hp₀.wellFormed_compat (Δ := Δ.toBC) hD
-      have hc₀' := hc₀.wellFormed_compat (Δ := Δ.toBC) hD
+      have hp' := hp.wellFormedRec_compat (Δ := Δ.toBC) hD
+      have hc' := hc.wellFormedRec_compat (Δ := Δ.toBC) hD
+      have hp₀' := hp₀.wellFormedRec_compat (Δ := Δ.toBC) hD
+      have hc₀' := hc₀.wellFormedRec_compat (Δ := Δ.toBC) hD
       have hpromise := hp'.2 hwp
       have hcurrent := hc'.2 hwc
       exact ⟨hpromise.symm.trans (hpc.trans hcurrent),
@@ -249,7 +247,7 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       intro hweak hno
       subst hv; subst hw
       simp only [Value.noLifetimeFor] at hno
-      have htf := hf.wellFormed_compat (Δ := Δ.toBC) hD
+      have htf := hf.wellFormedRec_compat (Δ := Δ.toBC) hD
       refine ⟨ih hweak.1 hno.2.2,
         (he.weak_compat hD hweak.1 hno.2.2).symm.trans
           (hweak.2.1.trans (htf.2 hweak.2.2.1)), htf.1.mp hweak.2.2.1, ?_⟩
@@ -257,7 +255,7 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
       have hi₀ : i < ts.length := by omega
       obtain ⟨hti, hci⟩ := hweak.2.2.2 _ (List.getElem_mem hi₀)
-      have hei := (hts i hi₀).wellFormed_compat (Δ := Δ.toBC) hD
+      have hei := (hts i hi₀).wellFormedRec_compat (Δ := Δ.toBC) hD
       exact ⟨hei.1.mp hti, (htf.2 hweak.2.2.1).symm.trans (hci.trans (hei.2 hti))⟩
   | fakeMutLoan hv hw he ih | shrLoan hv hw he ih =>
       intro hweak hno
@@ -267,16 +265,16 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   | shrBorrow hv hw h₀ he =>
       intro hweak hno
       subst hv; subst hw
-      have hi := h₀.wellFormed_compat (Δ := Δ.toBC) hD
-      have hc := he.wellFormed_compat (Δ := Δ.toBC) hD
+      have hi := h₀.wellFormedRec_compat (Δ := Δ.toBC) hD
+      have hc := he.wellFormedRec_compat (Δ := Δ.toBC) hD
       exact ⟨(hi.2 hweak.2.1).symm.trans (hweak.1.trans (hc.2 hweak.2.2)),
         hi.1.mp hweak.2.1, hc.1.mp hweak.2.2⟩
   | deadShrBorrow hv hw h₀ he =>
       intro hweak hno
       subst hv; subst hw
       obtain ⟨hwτ, hcomp, hw₀⟩ := hweak
-      have hc := he.wellFormed_compat (Δ := Δ.toBC) hD
-      have hi := h₀.wellFormed_compat (Δ := Δ.toBC) hD
+      have hc := he.wellFormedRec_compat (Δ := Δ.toBC) hD
+      have hi := h₀.wellFormedRec_compat (Δ := Δ.toBC) hD
       exact ⟨hc.1.mp hwτ, (hi.2 hw₀).symm.trans (hcomp.trans (hc.2 hwτ)), hi.1.mp hw₀⟩
   | box hv hw he ih =>
       intro hweak hno
@@ -288,11 +286,11 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       subst hv; subst hw
       simp only [Value.noLifetimeFor] at hno
       have hwhole : Value.EndLifetimes D Γ (.adt T n false (some αs) ts vs)
-          (.adt T n false (some (BC.endLftArgs Γ αs)) ts' vs') :=
+          (.adt T n false (some (BC.endLftArgsFree Γ αs)) ts' vs') :=
         .adt rfl rfl hlenτ het hlenv hev
       have hc := hwhole.ctorWf hD (hweak.ctorWf hD)
         (by simpa only [Value.noLifetimeFor] using hno) rfl
-      have hd : (Value.adt T n false (some (BC.endLftArgs Γ αs)) ts' vs').CtorDeclared D := by
+      have hd : (Value.adt T n false (some (BC.endLftArgsFree Γ αs)) ts' vs').CtorDeclared D := by
         intro T' tag cons as ts'' vs'' he
         exact hwhole.declared (OperandPreservation.Declared.of_weak hweak) (.base rfl he.symm)
       apply weak_adt_from_ctor hD hc (by simp) hd
@@ -323,13 +321,13 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   | botNone hv hw hc =>
       intro hweak hno
       subst hv; subst hw
-      exact (BC.Compat.wellFormed_iff hD hc).mp hweak
+      exact (BC.Compat.wellFormedRec_iff hD hc).mp hweak
   | botSome hv hw he hc ih =>
       intro hweak hno
       subst hv; subst hw
       simp only [Value.noLifetimeFor] at hno
       exact ⟨(he.weak_compat hD hweak.2.1 hno).symm.trans (hweak.1.trans hc),
-        ih hweak.2.1 hno, (BC.Compat.wellFormed_iff hD hc).mp hweak.2.2⟩
+        ih hweak.2.1 hno, (BC.Compat.wellFormedRec_iff hD hc).mp hweak.2.2⟩
 
 theorem Value.EndLifetimes.childAt {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : Value.EndLifetimes D Γ v w) (e : PathElem) :
@@ -609,8 +607,8 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π_b, β₀, β, tp₀, tp, vc, hb, hc⟩ := hs.mlToMb h₀
     obtain ⟨vb, hb', heb⟩ := h.read hb
     obtain ⟨tp₀', tp', vc', rfl, htp, hvc⟩ := heb.mutable_heads
-    have hcf := (htf.wellFormed_compat hs.declsWf).2 (hs.read h₀).1
-    have hcp := (htp.wellFormed_compat hs.declsWf).2 (hs.read hb).2.2.1
+    have hcf := (htf.wellFormedRec_compat hs.declsWf).2 (hs.read h₀).1
+    have hcp := (htp.wellFormedRec_compat hs.declsWf).2 (hs.read hb).2.2.1
     exact ⟨π_b, β₀, β, tp₀', tp', vc', hb', hcf.symm.trans (hc.trans hcp)⟩
   · intro π ℓ β₀ β pin tp vc hr
     obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
@@ -618,8 +616,8 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π_l, vis, α₀, α, tf, ts, hl, hc⟩ := hs.mbToMl h₀
     obtain ⟨vl, hl', hel⟩ := h.read hl
     obtain ⟨tf', ts', rfl, htf⟩ := hel.mutable_heads
-    have hcf := (htf.wellFormed_compat hs.declsWf).2 (hs.read hl).1
-    have hcp := (htp.wellFormed_compat hs.declsWf).2 (hs.read h₀).2.2.1
+    have hcf := (htf.wellFormedRec_compat hs.declsWf).2 (hs.read hl).1
+    have hcp := (htp.wellFormedRec_compat hs.declsWf).2 (hs.read h₀).2.2.1
     exact ⟨π_l, vis, α₀, α, tf', ts', hl', hcf.symm.trans (hc.trans hcp)⟩
   · intro π vis ℓ A α tf ts hr
     obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
@@ -627,7 +625,7 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π_b, β, tp₀, tp, tc₀, tc, vc, hb, hc⟩ := hs.cmlToCmb h₀
     obtain ⟨vb, hb', heb⟩ := h.read hb
     obtain ⟨tp'₀, tp', tc'₀, tc', vc', rfl, hvc⟩ := heb.mutable_heads
-    have hcf := (htf.wellFormed_compat hs.declsWf).2 (hs.read h₀).1
+    have hcf := (htf.wellFormedRec_compat hs.declsWf).2 (hs.read h₀).1
     have hcc := hvc.weak_compat hs.declsWf (hs.read hb).2.2.1
       (hn.read (hb.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))))
     exact ⟨π_b, β, tp'₀, tp', tc'₀, tc', vc', hb', hcc.symm.trans (hc.trans hcf)⟩
@@ -637,7 +635,7 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π_l, vis, α, tf, ts, hl, hc⟩ := hs.cmbToCml h₀
     obtain ⟨vl, hl', hel⟩ := h.read hl
     obtain ⟨tf', ts', rfl, htf⟩ := hel.mutable_heads
-    have hcf := (htf.wellFormed_compat hs.declsWf).2 (hs.read hl).1
+    have hcf := (htf.wellFormedRec_compat hs.declsWf).2 (hs.read hl).1
     have hcc := hvc.weak_compat hs.declsWf (hs.read h₀).2.2.1
       (hn.read (h₀.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))))
     exact ⟨π_l, vis, α, tf', ts', hl', hcc.symm.trans (hc.trans hcf)⟩
@@ -653,8 +651,8 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         | resBorrow hv ht hp' hn' hts' hf₀' hf' =>
             subst vb
             cases ht
-            have hfl := (hf.wellFormed_compat hs.declsWf).2 (hs.read hl₀).2.2.2.2.1
-            have hfb := (hf'.wellFormed_compat hs.declsWf).2 (hs.read hb₀).2.2.1
+            have hfl := (hf.wellFormedRec_compat hs.declsWf).2 (hs.read hl₀).2.2.2.2.1
+            have hfb := (hf'.wellFormedRec_compat hs.declsWf).2 (hs.read hb₀).2.2.1
             exact hfl.symm.trans ((hs.rlRbCompat hl₀ hb₀).trans hfb)
         | lit hv ht | ifThenElse hv ht
         | var hv ht | tuple hv ht | mutLoan hv ht | mutBorrow hv ht
@@ -693,8 +691,8 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
             have hAeq := hl₀.det hl'
             injection hAeq with _ _ hAeq
             subst hAeq
-            have hfl := (hf.wellFormed_compat hs.declsWf).2 (hs.read hl₀).2.1
-            have hfb := (hf'.wellFormed_compat hs.declsWf).2 (hs.read hb₀).2.1
+            have hfl := (hf.wellFormedRec_compat hs.declsWf).2 (hs.read hl₀).2.1
+            have hfb := (hf'.wellFormedRec_compat hs.declsWf).2 (hs.read hb₀).2.1
             exact hfl.symm.trans ((hs.crlCrbCompat hl₀ hb₀).trans hfb)
         | lit hv ht | ifThenElse hv ht
         | var hv ht | tuple hv ht | mutLoan hv ht | mutBorrow hv ht

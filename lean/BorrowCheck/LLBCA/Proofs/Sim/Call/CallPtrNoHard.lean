@@ -25,22 +25,22 @@ open BorrowCheck.BC (LftCtx)
 /-! ### Inverting a trans-free derivation towards a callable target -/
 
 /-- Every type of `ts` is below a type that is callable at `P`. -/
-private def FieldsBelowCallable (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (P : Option Lifetime → Prop)
+private def FieldsBelowCallable (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (P : Option BC.LftVar → Prop)
     (Γ : LftCtx) (Α : BC.LftSet) (ts : List BC.Value) : Prop :=
-  ∀ t ∈ ts, ∃ t', BC.Subtype D Δ Γ Α t t' ∧ t'.CallableAt D Δ P
+  ∀ t ∈ ts, ∃ t', BC.Subtype D Δ Γ Α t t' ∧ BC.CallWF D Δ P t'
 
 /-- What a deep trans-free derivation `a ≤ U` towards a type `U` callable at `P`
     reveals about its source `a`, by shape of `a`. -/
-private def CallInv (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (P : Option Lifetime → Prop) (Γ : LftCtx)
+private def CallInv (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (P : Option BC.LftVar → Prop) (Γ : LftCtx)
     (Α : BC.LftSet) : BC.Value → BC.Value → Prop
   | .mutBorrow α _ c, _ => ∃ β c', BC.LftLe Γ β α ∧ P β ∧
-      BC.Subtype D Δ Γ (BC.LftSet.filterLe Γ α Α) c c' ∧ c'.CallableAt D Δ P
+      BC.Subtype D Δ Γ (BC.LftSet.filterLe Γ α Α) c c' ∧ BC.CallWF D Δ P c'
   | .shrBorrow α _, _ => ∃ β, BC.LftLe Γ β α ∧ P β
   | .mutLoan α t, U => BC.LftDead Γ α ∧ BC.SubtypeDTF D Δ Γ Α t U
   | .shrLoan _ t, U => BC.Subtype D Δ Γ Α t U
   | .resBorrow α p β f, U => BC.LftDead Γ α ∧ BC.Subtype D Δ Γ Α (.mutBorrow β f p) U
   | .resLoan _ _ _ β f, U => BC.SubtypeDTF D Δ Γ Α (.mutLoan β f) U
-  | .box t, _ => ∃ t', BC.Subtype D Δ Γ Α t t' ∧ t'.CallableAt D Δ P
+  | .box t, _ => ∃ t', BC.Subtype D Δ Γ Α t t' ∧ BC.CallWF D Δ P t'
   | .tuple ts, _ => FieldsBelowCallable D Δ P Γ Α ts
   | .cons _ _ _ us, _ => FieldsBelowCallable D Δ P Γ Α us
   | .adt T αs τs, _ => ∀ T_d n, D.HasTypeDecl T T_d → n < T_d.constructors.length →
@@ -51,146 +51,163 @@ private def CallInv (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (P : Option Lifetime →
 
 /-- A callable well-formed type satisfies `CallInv` towards itself. -/
 private theorem CallInv.refl {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
-    {P : Option Lifetime → Prop} {Γ : LftCtx} {Α : BC.LftSet} {a : BC.Value}
-    (hw : a.WellFormed D Δ) (hc : a.CallableAt D Δ P) : CallInv D Δ P Γ Α a a := by
+    {P : Option BC.LftVar → Prop} {Γ : LftCtx} {Α : BC.LftSet} {a : BC.Value}
+    (h : BC.CallWF D Δ P a) : CallInv D Δ P Γ Α a a := by
+  obtain ⟨hc, hw⟩ := h
   cases a with
   | lit | var | symbolic | fnPtr => trivial
   | mutBorrow α p c =>
       simp only [BC.Value.CallableAt] at hc
-      exact ⟨α, c, .refl rfl, hc.1, .refl rfl, hc.2.2⟩
+      have hw' := BC.Value.WellFormed.mutBorrow_iff.mp hw
+      exact ⟨α, c, .refl rfl, BC.LftVar.orBound_of_LC hc.1, .refl rfl,
+        hc.2.2, hw'.2.2.1⟩
   | shrBorrow α t =>
       simp only [BC.Value.CallableAt] at hc
-      exact ⟨α, .refl rfl, hc.1⟩
+      exact ⟨α, .refl rfl,
+        BC.LftVar.orBound_of_LC hc.1⟩
   | mutLoan | shrLoan | resBorrow | resLoan | bot | ifThenElse =>
       simp only [BC.Value.CallableAt] at hc
   | box t =>
       simp only [BC.Value.CallableAt] at hc
-      exact ⟨t, .refl rfl, hc⟩
+      exact ⟨t, .refl rfl, hc, BC.Value.WellFormed.box_iff.mp hw⟩
   | tuple ts =>
       simp only [BC.Value.CallableAt] at hc
-      exact fun t ht => ⟨t, .refl rfl, hc t ht⟩
+      exact fun t ht => ⟨t, .refl rfl, hc t ht, BC.Value.WellFormed.tuple_iff.mp hw t ht⟩
   | cons T n ms us =>
       simp only [BC.Value.CallableAt] at hc
-      exact fun u hu => ⟨u, .refl rfl, hc u hu⟩
+      exact fun u hu => ⟨u, .refl rfl, hc u hu, (BC.Value.WellFormed.cons_iff.mp hw).2.2 u hu⟩
   | adt T αs τs =>
       intro T_d n hd _ t ht
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem ht
-      exact ⟨_, .refl rfl, (BC.CallWF.fields hD hd ⟨hc, hw⟩ k hk).1⟩
+      exact ⟨_, .refl rfl, BC.CallWF.fields hD hd ⟨hc, hw⟩ k hk⟩
 
 /-- **Inversion towards a callable target.** -/
 private theorem SubtypeDTF.callInv {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
-    {P : Option Lifetime → Prop} {Γ : LftCtx} {Α : BC.LftSet} {a U : BC.Value} :
-    BC.SubtypeDTF D Δ Γ Α a U → a.WellFormed D Δ → U.WellFormed D Δ →
-      U.CallableAt D Δ P → CallInv D Δ P Γ Α a U
-  | .refl he, hw, _, hU => by
+    {P : Option BC.LftVar → Prop} {Γ : LftCtx} {Α : BC.LftSet} {a U : BC.Value} :
+    BC.SubtypeDTF D Δ Γ Α a U → a.WellFormedRec D Δ → BC.CallWF D Δ P U →
+      CallInv D Δ P Γ Α a U
+  | .refl he, _, hU => by
       subst he
-      exact CallInv.refl hD hw hU
-  | .literalValue he₀ _, _, _, _ | .symbolicElim he₀ _, _, _, _
-  | .symbolicLeft he₀ _, _, _, _ | .fnPtr he₀ .., _, _, _ => by
+      exact CallInv.refl hD hU
+  | .literalValue he₀ _, _, _ | .symbolicElim he₀ _, _, _
+  | .symbolicLeft he₀ _, _, _ | .fnPtr he₀ .., _, _ => by
       subst he₀
       trivial
-  | .symbolicSubtype _ he₁ _, _, _, hU | .ifThenElse _ he₁ _ _, _, _, hU
-  | .mutLoan _ he₁ _ _, _, _, hU | .shrLoan _ he₁ _ _, _, _, hU
-  | .resLoan _ he₁ .., _, _, hU | .resBorrow _ he₁ .., _, _, hU
-  | .resLoanRight he₁ .., _, _, hU | .resBorrowRight he₁ _, _, _, hU
-  | .bot _ he₁ _ _, _, _, hU | .mutLoanRight _ he₁ _ _, _, _, hU
-  | .mutLoanSame _ he₁ _, _, _, hU | .shrLoanRight _ he₁ _, _, _, hU => by
+  | .symbolicSubtype _ he₁ _, _, hU | .ifThenElse _ he₁ _ _, _, hU
+  | .mutLoan _ he₁ _ _, _, hU | .shrLoan _ he₁ _ _, _, hU
+  | .resLoan _ he₁ .., _, hU | .resBorrow _ he₁ .., _, hU
+  | .resLoanRight he₁ .., _, hU | .resBorrowRight he₁ _, _, hU
+  | .bot _ he₁ _ _, _, hU | .mutLoanRight _ he₁ _ _, _, hU
+  | .mutLoanSame _ he₁ _, _, hU | .shrLoanRight _ he₁ _, _, hU => by
       subst he₁
-      simp only [BC.Value.CallableAt] at hU
-  | .mutBorrow he₀ he₁ hl _ hc, _, _, hU => by
+      have hc := hU.1
+      simp only [BC.Value.CallableAt] at hc
+  | .mutBorrow he₀ he₁ hl _ hc, _, hU => by
       subst he₀ he₁
+      obtain ⟨hU, hwU⟩ := hU
       simp only [BC.Value.CallableAt] at hU
-      exact ⟨_, _, hl, hU.1, hc.toSubtype, hU.2.2⟩
-  | .shrBorrow he₀ he₁ hl _, _, _, hU => by
+      have hw' := BC.Value.WellFormed.mutBorrow_iff.mp hwU
+      exact ⟨_, _, hl, BC.LftVar.orBound_of_LC hU.1, hc.toSubtype, hU.2.2,
+        hw'.2.2.1⟩
+  | .shrBorrow he₀ he₁ hl _, _, hU => by
       subst he₀ he₁
+      obtain ⟨hU, hwU⟩ := hU
       simp only [BC.Value.CallableAt] at hU
-      exact ⟨_, hl, hU.1⟩
-  | .mutLoanDeadLeft he₀ he₁ hd h, _, _, _ => by
+      exact ⟨_, hl,
+        BC.LftVar.orBound_of_LC hU.1⟩
+  | .mutLoanDeadLeft he₀ he₁ hd h, _, _ => by
       subst he₀ he₁
       exact ⟨hd, h⟩
-  | .shrLoanSubsumed he₀ he₁ _ _ h, _, _, _ | .shrLoanDeadLeft he₀ he₁ _ h, _, _, _ => by
+  | .shrLoanSubsumed he₀ he₁ _ _ h, _, _ | .shrLoanDeadLeft he₀ he₁ _ h, _, _ => by
       subst he₀ he₁
       exact h.toSubtype
-  | .resBorrowLeft he₀ hd h, _, _, _ => by
+  | .resBorrowLeft he₀ hd h, _, _ => by
       subst he₀
       exact ⟨hd, h.toSubtype⟩
-  | .resLoanLeft he₀ _ _ _ _ _ h, _, _, _ => by
+  | .resLoanLeft he₀ _ _ _ _ _ h, _, _ => by
       subst he₀
       exact h
-  | .box he₀ he₁ h, _, _, hU => by
+  | .box he₀ he₁ h, _, hU => by
       subst he₀ he₁
+      obtain ⟨hU, hwU⟩ := hU
       simp only [BC.Value.CallableAt] at hU
-      exact ⟨_, h.toSubtype, hU⟩
-  | .tuple he₀ he₁ hlen h, _, _, hU => by
+      exact ⟨_, h.toSubtype, hU, BC.Value.WellFormed.box_iff.mp hwU⟩
+  | .tuple he₀ he₁ hlen h, _, hU => by
       subst he₀ he₁
-      simp only [BC.Value.CallableAt] at hU
-      intro t ht
-      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
-      exact ⟨_, (h i hi).toSubtype, hU _ (List.getElem_mem (hlen ▸ hi))⟩
-  | .cons he₀ he₁ _ _ hlen h, _, _, hU => by
-      subst he₀ he₁
+      obtain ⟨hU, hwU⟩ := hU
       simp only [BC.Value.CallableAt] at hU
       intro t ht
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
-      exact ⟨_, (h i hi).toSubtype, hU _ (List.getElem_mem (hlen ▸ hi))⟩
-  | .consAdt he₀ he₁ hd _ _ _ _ hτf hlen h, _, hwU, hU => by
+      exact ⟨_, (h i hi).toSubtype, hU _ (List.getElem_mem (hlen ▸ hi)),
+        BC.Value.WellFormed.tuple_iff.mp hwU _ (List.getElem_mem (hlen ▸ hi))⟩
+  | .cons he₀ he₁ _ _ hlen h, _, hU => by
+      subst he₀ he₁
+      obtain ⟨hU, hwU⟩ := hU
+      simp only [BC.Value.CallableAt] at hU
+      intro t ht
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
+      exact ⟨_, (h i hi).toSubtype, hU _ (List.getElem_mem (hlen ▸ hi)),
+        (BC.Value.WellFormed.cons_iff.mp hwU).2.2 _ (List.getElem_mem (hlen ▸ hi))⟩
+  | .consAdt he₀ he₁ hd _ _ _ _ hτf hlen h, _, hU => by
       subst he₀ he₁ hτf
       intro t ht
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
-      exact ⟨_, (h i hi).toSubtype, (BC.CallWF.fields hD hd ⟨hU, hwU⟩ i (hlen ▸ hi)).1⟩
-  | .adt he₀ he₁ hd hlenα hα hlenτ h, hw, hwU, hU => by
+      exact ⟨_, (h i hi).toSubtype, BC.CallWF.fields hD hd hU i (hlen ▸ hi)⟩
+  | .adt he₀ he₁ hd hlenα hα hlenτ h, hw, hU => by
       subst he₀ he₁
       intro T_d' n hd' _ t ht
       obtain rfl := hd.unique hd'
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem ht
       exact ⟨_, (BC.SubtypeDTF.adt_fields hD hd hw hlenα hα hlenτ h n k hk).toSubtype,
-        (BC.CallWF.fields hD hd ⟨hU, hwU⟩ k _).1⟩
-  | .adtStruct he₀ he₁ hd _ hone _ _ hτf hlen h, _, _, hU => by
+        BC.CallWF.fields hD hd hU k _⟩
+  | .adtStruct he₀ he₁ hd _ hone _ _ hτf hlen h, _, hU => by
       subst he₀ he₁
       intro T_d' n hd' hn t ht
       obtain rfl := hd.unique hd'
       obtain rfl : n = 0 := by omega
       rw [hτf] at ht
+      obtain ⟨hU, hwU⟩ := hU
       simp only [BC.Value.CallableAt] at hU
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem ht
-      exact ⟨_, (h k hk).toSubtype, hU _ (List.getElem_mem (hlen ▸ hk))⟩
-  | .adtStructAdt he₀ he₁ hd hone _ _ _ _ h, _, hwU, hU => by
+      exact ⟨_, (h k hk).toSubtype, hU _ (List.getElem_mem (hlen ▸ hk)),
+        (BC.Value.WellFormed.cons_iff.mp hwU).2.2 _ (List.getElem_mem (hlen ▸ hk))⟩
+  | .adtStructAdt he₀ he₁ hd hone _ _ _ _ h, _, hU => by
       subst he₀ he₁
       intro T_d' n hd' hn t ht
       obtain rfl := hd.unique hd'
       obtain rfl : n = 0 := by omega
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem ht
-      exact ⟨_, (h k hk).toSubtype, (BC.CallWF.fields hD hd ⟨hU, hwU⟩ k _).1⟩
+      exact ⟨_, (h k hk).toSubtype, BC.CallWF.fields hD hd hU k _⟩
 
 /-- The inversion at a mutable loan, from a well-formed callable target. -/
 private theorem SubtypeDTF.mutLoan_callable {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
-    {P : Option Lifetime → Prop} {Γ : LftCtx} {Α : BC.LftSet} {β : Option Lifetime}
-    {f U : BC.Value} (h : BC.SubtypeDTF D Δ Γ Α (.mutLoan β f) U) (hwU : U.WellFormed D Δ)
-    (hU : U.CallableAt D Δ P) : BC.LftDead Γ β ∧ BC.SubtypeDTF D Δ Γ Α f U :=
-  SubtypeDTF.callInv hD h ((h.wellFormed_iff hD).mpr hwU) hwU hU
+    {P : Option BC.LftVar → Prop} {Γ : LftCtx} {Α : BC.LftSet} {β : Option BC.LftVar}
+    {f U : BC.Value} (h : BC.SubtypeDTF D Δ Γ Α (.mutLoan β f) U)
+    (hU : BC.CallWF D Δ P U) : BC.LftDead Γ β ∧ BC.SubtypeDTF D Δ Γ Α f U :=
+  SubtypeDTF.callInv hD h ((h.wellFormedRec_iff hD).mpr hU.2.toRec) hU
 
 /-! ### Lifetimes of `Γ.freshBelow γ` -/
 
 /-- A lifetime of `Γ.freshBelow γ` above a live lifetime of `Γ` is live in `Γ`. -/
 private theorem LftLive.of_freshBelow_le {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ.live)
-    {β : Option Lifetime} {a : Lifetime} (hβ : BC.LftLiveNonempty Γ β)
+    {β : Option BC.LftVar} {a : Lifetime} (hβ : BC.LftLiveNonempty Γ β)
     (hle : BC.LftLe (Γ.freshBelow γ) β (some a)) (ha : BC.LftLive (Γ.freshBelow γ) a) :
     BC.LftLive Γ a := by
-  cases β with
-  | none => exact hβ.elim
-  | some l =>
-      have hl : l ∈ Γ.live := hβ
-      rcases Finset.mem_insert.mp ha with rfl | ha'
-      · rcases BC.LftLe.freshBelow_to_fresh hγ hle rfl with he | hd
-        · cases he
-          exact absurd hl hγ
-        · cases hd with
-          | mem hn => exact absurd (Finset.mem_insert_of_mem hl) hn
-      · exact ha'
+  rcases β with _ | (l | b)
+  · exact hβ.elim
+  · have hl : l ∈ Γ.live := hβ
+    rcases Finset.mem_insert.mp ha with rfl | ha'
+    · rcases BC.LftLe.freshBelow_to_fresh hγ hle rfl with he | hd
+      · cases he
+        exact absurd hl hγ
+      · cases hd with
+        | mem hn => exact absurd (Finset.mem_insert_of_mem hl) hn
+    · exact ha'
+  · exact hβ.elim
 
 /-- A live lifetime of `Γ` is not dead in `Γ.freshBelow γ`. -/
 private theorem LftLiveNonempty.not_dead_freshBelow {Γ : LftCtx} {γ : Lifetime}
-    {β : Option Lifetime} (hβ : BC.LftLiveNonempty Γ β) :
+    {β : Option BC.LftVar} (hβ : BC.LftLiveNonempty Γ β) :
     ¬ BC.LftDead (Γ.freshBelow γ) β := by
   intro hd
   cases hd with
@@ -279,22 +296,21 @@ theorem Value.noHard_of_callable_bound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     (hw : v.WellFormed D Δ (Γ.freshBelow γ) Α allowDead)
     (hl : v.AllValidLifetimes (Γ.freshBelow γ))
     (hs : BC.Subtype D Δ.toBC (Γ.freshBelow γ) Α' v.toBC T)
-    (hT : T.CallableAt D Δ.toBC (BC.LftLiveNonempty Γ)) :
+    (hT : BC.CallWF D Δ.toBC (BC.LftLiveNonempty Γ) T) :
     v.NoHardPendingIn Γ := by
   induction hsize : sizeOf v using Nat.strong_induction_on
     generalizing v Α Α' allowDead T with
   | h n ih =>
       subst hsize
       have hwb := hw.toBC
-      have hdtf := hs.toDeepTF hD hwb
-      have hwT := (hdtf.wellFormed_iff hD).mp hwb
-      have hinv := SubtypeDTF.callInv hD hdtf hwb hwT hT
+      have hdtf := hs.toDeepTFRec hD hwb (Value.toBC_LCv hD hw hl) hT.2.1.toLCv
+      have hinv := SubtypeDTF.callInv hD hdtf hwb hT
       have IH : ∀ w : Value, sizeOf w < sizeOf v →
           ∀ {Α Α' : BC.LftSet} {allowDead : Bool} {T : BC.Value},
             w.WellFormed D Δ (Γ.freshBelow γ) Α allowDead →
             w.AllValidLifetimes (Γ.freshBelow γ) →
             BC.Subtype D Δ.toBC (Γ.freshBelow γ) Α' w.toBC T →
-            T.CallableAt D Δ.toBC (BC.LftLiveNonempty Γ) → w.NoHardPendingIn Γ :=
+            BC.CallWF D Δ.toBC (BC.LftLiveNonempty Γ) T → w.NoHardPendingIn Γ :=
         fun w hlt _ _ _ _ hw hl hs hT => ih _ hlt hw hl hs hT rfl
       clear ih
       cases v with
@@ -379,7 +395,7 @@ theorem Value.noHard_of_callable_bound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
           cases res with
           | true =>
               simp only [Value.toBC, CallInv] at hinv
-              exact (hnd (SubtypeDTF.mutLoan_callable hD hinv hwT hT).1).elim
+              exact (hnd (SubtypeDTF.mutLoan_callable hD hinv hT).1).elim
           | false =>
               cases vis with
               | false => exact (hnd (hvis rfl)).elim

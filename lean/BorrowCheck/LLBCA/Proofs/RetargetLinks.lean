@@ -75,12 +75,12 @@ private theorem wf_latestFuture {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
     {Α : BC.LftSet} {allowDead : Bool}
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hread : Read v Q (.mutLoan vis ℓ α₀ α τ_f τs)) :
-    BC.Value.WellFormed D Δ.toBC (latestFuture τ_f τs) :=
+    BC.Value.WellFormedRec D Δ.toBC (latestFuture τ_f τs) :=
   mutLoan_wf_view (hwf.read hread).choose_spec (latestFuture_mem τ_f τs)
 
 /-- Membership in the index a shared loan hands to its payload. -/
 private theorem mem_shrLoan_alpha {Α : BC.LftSet} {vis : Bool}
-    {α γ : Option Lifetime} (hγ : γ ∈ Α) :
+    {α γ : Option BC.LftVar} (hγ : γ ∈ Α) :
     γ ∈ (if vis then insert α Α else Α) := by
   cases vis with
   | false => simpa using hγ
@@ -89,7 +89,7 @@ private theorem mem_shrLoan_alpha {Α : BC.LftSet} {vis : Bool}
 /-- Inversion of that index: an element is either the loan's own lifetime, when
     the loan is visible, or an element of the ambient set. -/
 private theorem shrLoan_alpha_cases {Α : BC.LftSet} {vis : Bool}
-    {α γ : Option Lifetime} (hγ : γ ∈ (if vis then insert α Α else Α)) :
+    {α γ : Option BC.LftVar} (hγ : γ ∈ (if vis then insert α Α else Α)) :
     γ = α ∨ γ ∈ Α := by
   cases vis with
   | false => exact Or.inr (by simpa using hγ)
@@ -99,7 +99,7 @@ private theorem shrLoan_alpha_cases {Α : BC.LftSet} {vis : Bool}
     target loan's. The move is legitimate because `α ≤ β`, and because a hidden
     target loan carries the rule's own subsumption-or-deadness side condition. -/
 private theorem wf_shrLoan_step {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-    {allowDead vis vis' : Bool} {α β : Option Lifetime} {v : Value}
+    {allowDead vis vis' : Bool} {α β : Option BC.LftVar} {v : Value}
     (hle : BC.LftLe Γ α β)
     (hguard : vis' = false → BC.LftDead Γ β ∨ ∃ γ ∈ Α, BC.LftLe Γ β γ)
     (hwf : v.WellFormed D Δ Γ (if vis then insert α Α else Α) allowDead) :
@@ -118,7 +118,7 @@ private theorem wf_shrLoan_step {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
 /-- `Subtype-SharedLoan-Dead-Left` drops the source loan, so the payload's index
     falls back to the ambient one; the loan's own lifetime is dead. -/
 private theorem wf_shrLoan_drop {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-    {allowDead vis : Bool} {α : Option Lifetime} {v : Value}
+    {allowDead vis : Bool} {α : Option BC.LftVar} {v : Value}
     (hdead : BC.LftDead Γ α)
     (hwf : v.WellFormed D Δ Γ (if vis then insert α Α else Α) allowDead) :
     v.WellFormed D Δ Γ Α allowDead := by
@@ -130,7 +130,7 @@ private theorem wf_shrLoan_drop {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
 /-- `Subtype-SharedLoan-Right` introduces a fresh target loan around a value that
     was well formed at the ambient index; the index only grows. -/
 private theorem wf_shrLoan_intro {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-    {allowDead vis : Bool} {α : Option Lifetime} {v : Value}
+    {allowDead vis : Bool} {α : Option BC.LftVar} {v : Value}
     (hwf : v.WellFormed D Δ Γ Α allowDead) :
     v.WellFormed D Δ Γ (if vis then insert α Α else Α) allowDead :=
   hwf.mono_alpha (fun _ hγ => mem_shrLoan_alpha hγ)
@@ -474,7 +474,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
         injection heq with hvis hℓ hα₀ hα hτ_f hτs
         subst_vars
         exact ⟨[], vis', β, τs', Read.base rfl rfl, rfl, hle,
-          Α, subtypeSequence.prefixLatest hD hprefix hwfS.2.2.2.1 hseq⟩
+          Α, subtypeSequence.prefixLatest hprefix hseq⟩
     | cons e Q =>
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
@@ -622,6 +622,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     intro Α Λ source target inner inner' vis vis' ℓ α β
       hsource htarget hle hguard hinner ih hwfS
     subst source
+    simp only [BC.LftVar.monadLift_eq_ofOpt] at hle hguard
     have ih := ih (wf_shrLoan_step hle hguard hwfS.2)
     subst target
     constructor
@@ -653,6 +654,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     intro Α Λ source target inner vis ℓ α
       hsource hdead hinner ih hwfS
     subst source
+    simp only [BC.LftVar.monadLift_eq_ofOpt] at hdead
     have ih := ih (wf_shrLoan_drop hdead hwfS.2)
     constructor
     intro Q vis k γ₀ γ τ_f τs hread
@@ -1294,7 +1296,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         injection heq with hvis hℓ hα₀ hβ hτ_f hτs
         subst_vars
         exact ⟨[], vis, α, τs, Read.base rfl rfl, rfl, hle,
-          Α, subtypeSequence.prefixLatest hD hprefix hwfS.2.2.2.1 hseq⟩
+          Α, subtypeSequence.prefixLatest hprefix hseq⟩
     | cons e Q =>
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
@@ -1407,6 +1409,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
       hsource htarget hle hguard hinner ih hwfS
     subst source
     subst target
+    simp only [BC.LftVar.monadLift_eq_ofOpt] at hle hguard
     have ih := ih (wf_shrLoan_step hle hguard hwfS.2)
     constructor
     intro Q vis k γ₀ γ τ_f τs hread
@@ -1436,6 +1439,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     intro Α Λ source target inner vis ℓ α
       hsource hdead hinner ih hwfS
     subst source
+    simp only [BC.LftVar.monadLift_eq_ofOpt] at hdead
     have ih := ih (wf_shrLoan_drop hdead hwfS.2)
     constructor
     intro Q vis k γ₀ γ τ_f τs hread
@@ -2264,6 +2268,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
       hsource htarget hle hguard hinner ih hwfS
     subst source
     subst target
+    simp only [BC.LftVar.monadLift_eq_ofOpt] at hle hguard
     have ih := ih (wf_shrLoan_step hle hguard hwfS.2)
     constructor
     intro Q k γ₀ γ pin σ_p w hread
@@ -2292,6 +2297,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     intro Α Λ source target inner vis ℓ α
       hsource hdead hinner ih hwfS
     subst source
+    simp only [BC.LftVar.monadLift_eq_ofOpt] at hdead
     have ih := ih (wf_shrLoan_drop hdead hwfS.2)
     constructor
     intro Q k γ₀ γ pin σ_p w hread

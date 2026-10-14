@@ -415,7 +415,7 @@ theorem ForgetSide.descend_insert {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
       source.Frozen (Γ.killSet Alpha) → child.Frozen (Γ.killSet Alpha))
     (hα : inside = true ∨ BC.LftDead (Γ.killSet Alpha) α ∨
       ∃ γ ∈ Α', BC.LftLe (Γ.killSet Alpha) α γ) :
-    ForgetSide Γ Alpha (insert α Α) Α' inside child := by
+    ForgetSide Γ Alpha (insert (BC.LftVar.ofOpt α) Α) Α' inside child := by
   rcases hα with hins | hα
   · exact Or.inl hins
   rcases h with h | h | h
@@ -423,7 +423,7 @@ theorem ForgetSide.descend_insert {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
   · exact Or.inr (Or.inl (hfrozen h))
   · refine Or.inr (Or.inr (fun β hβ => ?_))
     rcases Finset.mem_insert.mp hβ with rfl | hβ
-    · exact hα
+    · simpa only [BC.LftVar.monadLift_eq_ofOpt] using hα
     · exact h β hβ
 
 /-- `Α` is the enclosing target-side shared-loan index **at the write
@@ -1017,19 +1017,21 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
     (hnewSubtype :
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC) :
+      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
+    {Γv : BC.LftCtx} (hsrcVal : source.AllValidLifetimes Γv)
+    (hnewVal : new.AllValidLifetimes Γv) :
     Value.EndWritePreserves D Δ Γ Α Alpha hidden source target allowDead := by
   revert hsourceWf hsourceEndable hread hnewWf hnewForget
-    hnewEndable hnewFrozen hnewSubtype
+    hnewEndable hnewFrozen hnewSubtype hsrcVal hnewVal
   induction hwrite generalizing old hidden Α allowDead with
   | @ifThenElse source new target current out s b τ_i_0 τ P Q hs hp ht hw ih =>
-      intro hwf hend hr hnw hnf hne hnfr hns
+      intro hwf hend hr hnw hnf hne hnfr hns hsv hnv
       subst hs; subst hp; subst ht
       have hread := hr.after_child (show Value.childAt _ .ifThenElse = some current from rfl)
       have hnfr' := fun hmem => hnfr (List.mem_cons_of_mem _ hmem)
       simp only [Value.Endable] at hend
-      have hpres := ih hwf.1 (fun h => (hend h).1) hread hnw hnf hne hnfr' hns
-      have hcompat := (hpres.subtype.toCompat hD hpres.wellFormed.toBC).trans hwf.2.2.1
+      have hpres := ih hwf.1 (fun h => (hend h).1) hread hnw hnf hne hnfr' hns hsv.1 hnv
+      have hcompat := (hpres.subtype.toCompatRec hD hpres.wellFormed.toBC).trans hwf.2.2.1
       refine ⟨⟨hpres.wellFormed, hwf.2.1, hcompat, hwf.2.2.2⟩, ?_, ?_, ?_⟩
       · intro h
         simp only [Value.Endable]
@@ -1048,14 +1050,14 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         exact .ifThenElse rfl
           (hpres.forgettable (hside.descend (fun h => h.1)) hc) ht
   | @resLoan source new target current out res vis ℓ a₀ b₀ α β p f ts P Q hs hp ht hw ih =>
-      intro hwf hend hr hnw hnf hne hnfr hns
+      intro hwf hend hr hnw hnf hne hnfr hns hsv hnv
       subst hs; subst hp; subst ht
       have hnfr := fun hmem => hnfr (List.mem_cons_of_mem _ hmem)
       have hread := hr.after_child (show Value.childAt _ .loan = some current from rfl)
       have hpres := ih (hidden := true) hwf.2.2.2.1 (by intro he; cases he)
-        hread hnw hnf hne hnfr hns
+        hread hnw hnf hne hnfr hns hsv.2.2.2.2.1 hnv
       have hsubF := hpres.subtype
-      have hcompat := (hsubF.toCompat hD hpres.wellFormed.toBC).trans hwf.2.2.2.2.1
+      have hcompat := (hsubF.toCompatRec hD hpres.wellFormed.toBC).trans hwf.2.2.2.2.1
       have hsub : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ out.toBC current.toBC :=
         Value.write_subtype_back hread hw hns
       refine ⟨⟨hwf.1, hwf.2.1, hwf.2.2.1, hpres.wellFormed, hcompat,
@@ -1070,13 +1072,17 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         intro hvis
         have hc := hsrc.2 hvis
         have hcurrent := ih (hidden := false) hwf.2.2.2.1 (fun _ => hc.1)
-          hread hnw hnf hne hnfr hns
+          hread hnw hnf hne hnfr hns hsv.2.2.2.2.1 hnv
         refine ⟨hcurrent.endable rfl, ?_⟩
         intro hd
-        have hmb : (BC.Value.mutBorrow α p out.toBC).WellFormed D Δ.toBC :=
-          BC.Value.WellFormed.mutBorrow_iff.mpr
+        have hmb : (BC.Value.mutBorrow α p out.toBC).WellFormedRec D Δ.toBC :=
+          BC.Value.WellFormedRec.mutBorrow_iff.mpr
             ⟨hcompat.symm, hwf.2.2.2.2.2.2.2.2.2.1, hpres.wellFormed.toBC⟩
-        exact BC.Subtype.selfBot_of_subtype hD hmb
+        have hov : out.AllValidLifetimes Γv := Value.AllValidLifetimes.write hsv.2.2.2.2.1 hw hnv
+        have hmbc : (BC.Value.mutBorrow α p out.toBC).LCv [] :=
+          ⟨lftVar_LC_bind α [], hsv.2.2.2.2.2.1.toLCv,
+            (toBC_allLive (hpres.wellFormed.weak hD) hov rfl).toLCv⟩
+        exact BC.Subtype.selfBot_of_subtypeRec hD hmb hmbc
           (.mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hsub.mono_alpha (Finset.empty_subset _))) (hc.2 hd)
       · cases res with
         | false =>
@@ -1096,12 +1102,12 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
               (hpres.forgettable ForgetSide.inside hcurrent) hfuture
         | _ => simp only [reduceCtorEq] at *
   | @cyclicResLoan source new target current out vis ℓ Α_c b₀ β f ts P Q hs hp ht hw ih =>
-      intro hwf hend hr hnw hnf hne hnfr hns
+      intro hwf hend hr hnw hnf hne hnfr hns hsv hnv
       subst hs; subst hp; subst ht
       have hnfr := fun hmem => hnfr (List.mem_cons_of_mem _ hmem)
       have hread := hr.after_child (show Value.childAt _ .loan = some current from rfl)
       have hpres := ih (hidden := true) (Α := Α_c) hwf.2.2.2.1 (by intro he; cases he)
-        hread (fun {mode} hm => hnw (fun _ => hm rfl)) hnf hne hnfr hns
+        hread (fun {mode} hm => hnw (fun _ => hm rfl)) hnf hne hnfr hns hsv.2.2.2.1 hnv
       refine ⟨⟨hwf.1, hwf.2.1, hwf.2.2.1, hpres.wellFormed,
         hpres.forgettable ForgetSide.inside hwf.2.2.2.2.1, hwf.2.2.2.2.2⟩,
         (by simpa only [Value.Endable] using hend), ?_, ?_⟩
@@ -1112,12 +1118,12 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         | cyclicResLoan hv hfuture => cases hv; exact .cyclicResLoan rfl hfuture
         | _ => simp only [reduceCtorEq] at *
   | @activatedResLoan source new target current out α β p c f P Q hs hp ht hw ih =>
-      intro hwf hend hr hnw hnf hne hnfr hns
+      intro hwf hend hr hnw hnf hne hnfr hns hsv hnv
       subst hs; subst hp; subst ht
       have hnfr := fun hmem => hnfr (List.mem_cons_of_mem _ hmem)
       have hread := hr.after_child (show Value.childAt _ .loan = some current from rfl)
       have hpres := ih (hidden := true) hwf.2.2.1 (by intro he; cases he)
-        hread hnw hnf hne hnfr hns
+        hread hnw hnf hne hnfr hns hsv.2.2.1 hnv
       refine ⟨⟨hwf.1, hwf.2.1, hpres.wellFormed, .transRule hpres.subtype hwf.2.2.2⟩,
         (by simpa only [Value.Endable] using hend), .refl (by simp only [Value.toBC]), ?_⟩
       intro Α' inside hside hf
@@ -1128,12 +1134,12 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
             (hside.descend fun h => h.2.2.1) hcurrent)
       | _ => simp only [reduceCtorEq] at *
   | @activatedResBorrow source new target current out α β p f P Q hs hp ht hw ih =>
-      intro hwf hend hr hnw hnf hne hnfr hns
+      intro hwf hend hr hnw hnf hne hnfr hns hsv hnv
       subst hs; subst hp; subst ht
       have hnfr := fun hmem => hnfr (List.mem_cons_of_mem _ hmem)
       have hread := hr.after_child (show Value.childAt _ .loan = some current from rfl)
       have hpres := ih (hidden := true) hwf.2.1 (by intro he; cases he)
-        hread hnw hnf hne hnfr hns
+        hread hnw hnf hne hnfr hns hsv.2.2.1 hnv
       refine ⟨⟨hwf.1, hpres.wellFormed, .transRule hpres.subtype hwf.2.2⟩,
         (by simpa only [Value.Endable] using hend), .refl (by simp only [Value.toBC]), ?_⟩
       intro Α' inside hside hf
@@ -1145,7 +1151,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       | _ => simp only [reduceCtorEq] at *
   | @base value replacement out projs hP htarget =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
-        hnewEndable hnewFrozen hnewSubtype
+        hnewEndable hnewFrozen hnewSubtype hsv hnv
       subst_vars
       have hold : old = value :=
         Read.det hread (.base rfl rfl)
@@ -1160,7 +1166,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
   | @var source new target inner out name P Q
       hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
-        hnewEndable hnewFrozen hnewSubtype
+        hnewEndable hnewFrozen hnewSubtype hsv hnv
       subst source
       subst P
       subst target
@@ -1175,7 +1181,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       simp only [Value.Endable] at hsourceEndable
       have hpres := ih (allowDead := true) hwfInner hsourceEndable
         hreadInner (fun {mode} hm => hnewWf (fun _ => hm rfl)) hnewForget
-        hnewEndable hnewFrozen hnewSubtype
+        hnewEndable hnewFrozen hnewSubtype hsv hnv
       have houtType :
           HasType D Δ (Γ.killSet Alpha) Α out τ :=
         BC.Subtype.trans hpres.subtype htype
@@ -1198,7 +1204,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
   | @derefBox source new target inner out P Q
       hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
-        hnewEndable hnewFrozen hnewSubtype
+        hnewEndable hnewFrozen hnewSubtype hsv hnv
       subst source
       subst P
       subst target
@@ -1209,7 +1215,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       subst child
       simp only [Value.Endable] at hsourceEndable
       have hpres := ih hsourceWf hsourceEndable
-        hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype
+        hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype hsv hnv
       refine ⟨hpres.wellFormed,
         by simpa only [Value.Endable] using hpres.endable, by
         simpa only [Value.toBC] using
@@ -1219,7 +1225,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
   | @derefMutBorrow source new target ℓ α₀ α τ_p_0 τ_p
       current out P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
-        hnewEndable hnewFrozen hnewSubtype
+        hnewEndable hnewFrozen hnewSubtype hsv hnv
       subst source
       subst P
       subst target
@@ -1230,7 +1236,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       subst child
       have hpres := ih (hidden := true) hsourceWf.2.2.2.1
         (fun hhidden => by simp at hhidden)
-        hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype
+        hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype hsv.2.2.2.2 hnv
       have hsub0 : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ out.toBC current.toBC :=
         Value.write_subtype_back hreadInner hinner hnewSubtype
       have hsub :
@@ -1241,10 +1247,10 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           (hsub0.mono_alpha (Finset.empty_subset _))
       have hshape :
           out.toBC.shape = τ_p.shape :=
-        (hpres.subtype.toCompat hD hpres.wellFormed.toBC).toShape.trans
+        (hpres.subtype.toCompatRec hD hpres.wellFormed.toBC).toShape.trans
           hsourceWf.2.1.toShape
       have houtCompat : CompatType D out τ_p :=
-        BC.Compat.ofShape hpres.wellFormed.toBC hsourceWf.2.2.2.2 hshape
+        BC.Compat.ofShapeRec hpres.wellFormed.toBC hsourceWf.2.2.2.2 hshape
       have houtEndable :
           hidden = false →
             (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p out).Endable
@@ -1263,7 +1269,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
             have houtInner : out.Endable D Δ (Γ.killSet Alpha) :=
               (ih (hidden := false) hsourceWf.2.2.2.1
                 (fun _ => hsourceEnd.2) hreadInner hnewWf hnewForget
-                hnewEndable hnewFrozen hnewSubtype).endable rfl
+                hnewEndable hnewFrozen hnewSubtype hsv.2.2.2.2 hnv).endable rfl
             simp only [Value.Endable]
             refine ⟨fun hpending => ?_, houtInner⟩
             exact BC.Subtype.trans hsub0 (hsourceEnd.1 hpending)
@@ -1283,7 +1289,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
          image is untouched by the write and both `Endable` (which only reads
          `β`, `τ_p`, `τ_c`) and the BC subtyping obligation are immediate. -/
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
-        hnewEndable hnewFrozen hnewSubtype
+        hnewEndable hnewFrozen hnewSubtype hsv hnv
       subst source
       subst P
       subst target
@@ -1295,7 +1301,8 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       have hpres := ih (hidden := true) (Α := Α_c) (allowDead := true)
         hsourceWf.2.2.2.1
         (fun hhidden => by simp at hhidden)
-        hreadInner (fun {mode} hm => hnewWf (fun _ => hm rfl)) hnewForget hnewEndable hnewFrozen hnewSubtype
+        hreadInner (fun {mode} hm => hnewWf (fun _ => hm rfl)) hnewForget hnewEndable hnewFrozen
+        hnewSubtype hsv.2.2.2.2.2.2 hnv
       have houtType : HasType D Δ (Γ.killSet Alpha) ∅ out τ_c :=
         HasType.ofSubtypeBack
           (Value.write_subtype_back hreadInner hinner hnewSubtype) hsourceWf.2.2.1
@@ -1312,7 +1319,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
   | @virtualMutLoan source new target inner out α₀ α
       τ_f τs P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
-        hnewEndable hnewFrozen hnewSubtype
+        hnewEndable hnewFrozen hnewSubtype hsv hnv
       subst source
       subst P
       subst target
@@ -1324,7 +1331,8 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       simp only [Value.Endable] at hsourceEndable
       have hpres := ih (hidden := true) hsourceWf.1
         (fun hhidden => by simp at hhidden)
-        hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype
+        hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype hsv.2.2.1 hnv
+      have hov : out.AllValidLifetimes Γv := Value.AllValidLifetimes.write hsv.2.2.1 hinner hnv
       have houtTyped :
           HasType D Δ ((Γ.killSet Alpha).kill (some α₀)) Α
             out τ_f :=
@@ -1337,9 +1345,10 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
          discharged at the ambient `Α` and then moved back down to `∅`. -/
       have houtForget :
           Forgettable D Δ (Γ.killSet Alpha) ∅ true out :=
-        (transportForgettableBackward hD hpres.wellFormed
+        (transportForgettableBackward hD hpres.wellFormed hov
           rfl
-          (hpres.subtype.forgettable_left hD hpres.wellFormed.toBC
+          (hpres.subtype.forgettable_leftRec hD hpres.wellFormed.toBC
+            (toBC_allLive (hpres.wellFormed.weak hD) hov rfl).toLCv
             (hsourceWf.2.2.2.2.1.of_empty_alpha.toBC hsourceWf.1))).change_alpha
           (fun _ _ => Or.inl rfl)
       refine
@@ -1356,7 +1365,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
   | @fakeMutLoan source new target inner out α
       P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
-        hnewEndable hnewFrozen hnewSubtype
+        hnewEndable hnewFrozen hnewSubtype hsv hnv
       subst source
       subst P
       subst target
@@ -1367,7 +1376,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       subst child
       simp only [Value.Endable] at hsourceEndable
       have hpres := ih hsourceWf hsourceEndable
-        hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype
+        hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype hsv.2 hnv
       refine ⟨hpres.wellFormed,
         by simpa only [Value.Endable] using hpres.endable, by
         simpa only [Value.toBC] using
@@ -1379,7 +1388,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
   | @bot source new target inner out τ
       P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
-        hnewEndable hnewFrozen hnewSubtype
+        hnewEndable hnewFrozen hnewSubtype hsv hnv
       subst source
       subst P
       subst target
@@ -1391,17 +1400,19 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       simp only [Value.Endable] at hsourceEndable
       have hpres := ih (hidden := true) hsourceWf.2.2.1
         (fun hhidden => by simp at hhidden)
-        hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype
+        hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype hsv hnv
+      have hov : out.AllValidLifetimes Γv := Value.AllValidLifetimes.write (w := inner) hsv hinner hnv
       have hshape : out.toBC.shape = τ.shape :=
-        (hpres.subtype.toCompat hD hpres.wellFormed.toBC).toShape.trans
+        (hpres.subtype.toCompatRec hD hpres.wellFormed.toBC).toShape.trans
           hsourceWf.2.1.toShape
       have houtCompat : CompatType D out τ :=
-        BC.Compat.ofShape hpres.wellFormed.toBC hsourceWf.2.2.2 hshape
+        BC.Compat.ofShapeRec hpres.wellFormed.toBC hsourceWf.2.2.2 hshape
       have houtForget :
           Forgettable D Δ (Γ.killSet Alpha) Α false out :=
-        transportForgettableBackward hD hpres.wellFormed
+        transportForgettableBackward hD hpres.wellFormed hov
           rfl
-          (hpres.subtype.forgettable_left hD hpres.wellFormed.toBC
+          (hpres.subtype.forgettable_leftRec hD hpres.wellFormed.toBC
+            (toBC_allLive (hpres.wellFormed.weak hD) hov rfl).toLCv
             (hsourceWf.1.toBC hsourceWf.2.2.1))
       refine
         ⟨⟨houtForget, houtCompat, hpres.wellFormed, hsourceWf.2.2.2⟩,
@@ -1415,7 +1426,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
          grows only for a *visible* one, and a hidden loan has no BC node at
          all, so the subtyping obligation is the payload's verbatim. -/
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
-        hnewEndable hnewFrozen hnewSubtype
+        hnewEndable hnewFrozen hnewSubtype hsv hnv
       subst source
       subst P
       subst target
@@ -1426,9 +1437,9 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       subst child
       simp only [Value.Endable] at hsourceEndable
       simp only [Value.WellFormed] at hsourceWf
-      have hpres := ih (Α := if vis then insert α Α else Α) hsourceWf.2
+      have hpres := ih (Α := if vis then insert (BC.LftVar.ofOpt α) Α else Α) hsourceWf.2
         hsourceEndable hreadInner hnewWf hnewForget hnewEndable hnewFrozen
-        hnewSubtype
+        hnewSubtype hsv.2 hnv
       have hforgetOut : ∀ {Α' : BC.LftSet} {inside : Bool},
           ForgetSide Γ Alpha Α Α' inside (.shrLoan vis ℓ α inner) →
           Forgettable D Δ (Γ.killSet Alpha) Α' inside (.shrLoan vis ℓ α inner) →
@@ -1454,12 +1465,12 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           simp only [if_true] at hpres
           refine ⟨⟨by simp, hpres.wellFormed⟩,
             by simpa only [Value.Endable] using hpres.endable, ?_, hforgetOut⟩
-          simpa only [Value.toBC] using
+          simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt] using
             BC.Subtype.shrLoan rfl rfl (.refl rfl) hpres.subtype
   | @fieldTuple source new target component out vs index
       P Q hsource hlookup hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
-        hnewEndable hnewFrozen hnewSubtype
+        hnewEndable hnewFrozen hnewSubtype hsv hnv
       subst source
       subst P
       subst target
@@ -1487,6 +1498,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       rw [halpha] at hnewWf hnewForget
       have hpres := ih hwf_i hend_i
         hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype
+        (hget ▸ Values.AllValidLifetimes.get hsv index hi) hnv
       refine
         ⟨Values.WellFormed.set hsourceWf hi hpres.wellFormed,
           fun hvisible => by
@@ -1518,7 +1530,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
   | @fieldAdt source new target component out T nn cons αs τs vs index
       P Q hsource hlookup hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
-        hnewEndable hnewFrozen hnewSubtype
+        hnewEndable hnewFrozen hnewSubtype hsv hnv
       subst source
       subst P
       subst target
@@ -1556,21 +1568,27 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
             Value.alphaAt (Γ.killSet Alpha) Α component Q := by
         simp only [Value.alphaAt, hlookup]
       rw [halpha] at hnewWf hnewForget
+      have hsvi : component.AllValidLifetimes Γv := by
+        have hfv : Values.AllValidLifetimes Γv vs := by
+          cases αs with
+          | none => exact hsv
+          | some _ => exact hsv.2.2
+        exact hget ▸ Values.AllValidLifetimes.get hfv index hi
       have hpres := ih hwf_i hend_i
-        hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype
+        hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype hsvi hnv
       have hfieldsWf' :=
         Values.WellFormed.set hfieldsWf.1 hi hpres.wellFormed
       -- The declared-field obligations transfer along the subtyping the
       -- recursive call provides: `out.toBC ≤ vs[index].toBC`.
       have hsetIndex : (vs.set index out)[index]'(by simpa using hi) = out := by
         simp
-      have hheaderWf : BC.Value.WellFormed D Δ.toBC
+      have hheaderWf : BC.Value.WellFormedRec D Δ.toBC
           (.adt T (αs.getD (List.replicate T_d.lifetimes.length none)) τs) := by
-        rw [BC.Value.WellFormed.adt_iff]
+        rw [BC.Value.WellFormedRec.adt_iff]
         refine ⟨⟨T_d, hd, ?_, hlenτ.symm⟩, hfieldsWf.2⟩
         cases αs with
         | none => simp
-        | some lfts => exact (hlenα lfts rfl).symm
+        | some lfts => simpa using (hlenα lfts rfl).symm
       have hwfTarget :
           (Value.adt T nn cons αs τs
             (vs.set index out)).WellFormed D Δ (Γ.killSet Alpha) Α
@@ -1589,13 +1607,13 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
               rw [hget] at hcompat_v
               have hshape :
                   out.toBC.shape = τf[index].shape :=
-                (hpres.subtype.toCompat hD hpres.wellFormed.toBC).toShape.trans
+                (hpres.subtype.toCompatRec hD hpres.wellFormed.toBC).toShape.trans
                   hcompat_v.toShape
               rw [hsetIndex]
-              exact BC.Compat.ofShape hpres.wellFormed.toBC
+              exact BC.Compat.ofShapeRec hpres.wellFormed.toBC
                   (by
                     subst hτf
-                    exact BC.TypeDecl.fieldTypes_wellFormed hD hd
+                    exact BC.TypeDecl.fieldTypes_wellFormedRec hD hd
                       hheaderWf (n := nn) index hk')
                   hshape
             · simpa [List.getElem_set_ne
@@ -1675,10 +1693,12 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       Forgettable D Δ (Γ.killSet Alpha) Α' inside new)
     (hnewEndable : old.Endable D Δ (Γ.killSet Alpha) → new.Endable D Δ (Γ.killSet Alpha))
     (hnewFrozen : old.Frozen (Γ.killSet Alpha) → new.Frozen (Γ.killSet Alpha))
-    (hnewSubtype : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC) :
+    (hnewSubtype : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
+    {Γv : BC.LftCtx} (hsrcVal : source.AllValidLifetimes Γv)
+    (hnewVal : new.AllValidLifetimes Γv) :
     Value.EndWritePreserves D Δ Γ Α Alpha hidden source target allowDead :=
   Value.endWrite_preserves_transport_var hD hsourceWf hsourceEndable hread hwrite
-    hnewWf hnewForget hnewEndable (fun _ => hnewFrozen) hnewSubtype
+    hnewWf hnewForget hnewEndable (fun _ => hnewFrozen) hnewSubtype hsrcVal hnewVal
 
 /-- The `ForgetSide`-free transport interface. -/
 theorem Value.endWrite_preserves_transport {Δ : TyVarCtx}
@@ -1706,10 +1726,13 @@ theorem Value.endWrite_preserves_transport {Δ : TyVarCtx}
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
     (hnewSubtype :
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC) :
+      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
+    {Γv : BC.LftCtx} (hsrcVal : source.AllValidLifetimes Γv)
+    (hnewVal : new.AllValidLifetimes Γv) :
     Value.EndWritePreserves D Δ Γ Α Alpha hidden source target allowDead :=
   Value.endWrite_preserves_transport_side hD hsourceWf hsourceEndable hread
     hwrite hnewWf (fun _ hf => hnewForget hf) hnewEndable hnewFrozen hnewSubtype
+    hsrcVal hnewVal
 
 /-- The `∅`-indexed special case of `Value.endWrite_preserves_transport`: a
     replacement well formed at the empty index is well formed at *every* index,
@@ -1732,7 +1755,9 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
     (hnewSubtype :
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC) :
+      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
+    {Γv : BC.LftCtx} (hsrcVal : source.AllValidLifetimes Γv)
+    (hnewVal : new.AllValidLifetimes Γv) :
     Value.EndWritePreserves D Δ Γ Α Alpha hidden source target allowDead :=
   Value.endWrite_preserves_transport_side hD hsourceWf hsourceEndable hread hwrite
     (fun {mode} hm _ => by
@@ -1743,11 +1768,12 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
           | false => exact (hAD ▸ hnewWf).of_empty_alpha
           | true => exact absurd (hm hAD) (by simp))
     (fun {Α'} {_} _ hf =>
-      transportForgettableBackward hD hnewWf.of_empty_alpha
+      transportForgettableBackward hD hnewWf.of_empty_alpha hnewVal
         rfl
-        (BC.Subtype.forgettable_left hD hnewWf.toBC
+        (BC.Subtype.forgettable_leftRec hD hnewWf.toBC
+          (toBC_allLive (hnewWf.weak hD) hnewVal rfl).toLCv
           (hnewSubtype.of_empty_alpha (Α := Α')) (hf.toBC (hsourceWf.read_at hread))))
-    hnewEndable hnewFrozen hnewSubtype
+    hnewEndable hnewFrozen hnewSubtype hsrcVal hnewVal
 
 structure Env.EndWritePreserves
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
@@ -1790,7 +1816,9 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
     (hnewSubtype :
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC) :
+      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
+    {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
+    (hnewVal : new.AllValidLifetimes Γv) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' allowDead := by
   cases hread with
   | @base root hlook hreadValue =>
@@ -1809,6 +1837,9 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
               (List.mem_of_getElem? hget)
           /- The environment-level descent index is the value-level one taken
              from the binding the path names. -/
+          have hrootVal : root.AllValidLifetimes Γv := hval (b, root) (List.mem_of_getElem? hget)
+          have houtVal : out.AllValidLifetimes Γv :=
+            Value.AllValidLifetimes.write hrootVal hwriteValue hnewVal
           simp only [Env.alphaAt, hlook] at hnewWf hnewForget
           /- A position outside the current frame, or inside a root without
              hard heads, counts as *hidden*: the reference's `endable` is only
@@ -1818,7 +1849,7 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
               Value.endWrite_preserves_transport_var (hidden := false) hD
                 hsourceWf (fun _ => hEnd) hreadValue
                 hwriteValue hnewWf hnewForget hnewEndable hnewFrozen
-                hnewSubtype
+                hnewSubtype hrootVal hnewVal
             refine {
               bindingsWf :=
                 update_forall
@@ -1854,14 +1885,16 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
                       false root :=
                   hdrop (List.mem_of_getElem? hget) hb
                 exact transportForgettableBackward hD
-                  hpres.wellFormed rfl
-                  (hpres.subtype.forgettable_left hD
-                    hpres.wellFormed.toBC (hsourceForget.toBC (hbindingsWf _ (List.mem_of_getElem? hget))))
+                  hpres.wellFormed houtVal rfl
+                  (hpres.subtype.forgettable_leftRec hD
+                    hpres.wellFormed.toBC
+                    (toBC_allLive (hpres.wellFormed.weak hD) houtVal rfl).toLCv
+                    (hsourceForget.toBC (hbindingsWf _ (List.mem_of_getElem? hget))))
           · have hpres :=
               Value.endWrite_preserves_transport_var (hidden := true) hD
                 hsourceWf (fun h => by cases h) hreadValue
                 hwriteValue hnewWf hnewForget hnewEndable hnewFrozen
-                hnewSubtype
+                hnewSubtype hrootVal hnewVal
             refine {
               bindingsWf :=
                 update_forall
@@ -1900,9 +1933,11 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
                       false root :=
                   hdrop (List.mem_of_getElem? hget) hb
                 exact transportForgettableBackward hD
-                  hpres.wellFormed rfl
-                  (hpres.subtype.forgettable_left hD
-                    hpres.wellFormed.toBC (hsourceForget.toBC (hbindingsWf _ (List.mem_of_getElem? hget))))
+                  hpres.wellFormed houtVal rfl
+                  (hpres.subtype.forgettable_leftRec hD
+                    hpres.wellFormed.toBC
+                    (toBC_allLive (hpres.wellFormed.weak hD) houtVal rfl).toLCv
+                    (hsourceForget.toBC (hbindingsWf _ (List.mem_of_getElem? hget))))
 
 /-- Preserve the existing unconditional-Frozen environment interface. -/
 theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
@@ -1926,10 +1961,12 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
       old.NoHardPendingIn (Γ.killSet Alpha) →
       new.NoHardPendingIn (Γ.killSet Alpha))
     (hnewFrozen : old.Frozen (Γ.killSet Alpha) → new.Frozen (Γ.killSet Alpha))
-    (hnewSubtype : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC) :
+    (hnewSubtype : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
+    {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
+    (hnewVal : new.AllValidLifetimes Γv) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' allowDead :=
   hwrite.endWrite_preserves_transport_var hD hbindingsWf hall hdrop hread
-    hnewWf hnewForget hnewEndable hnewNoHard (fun _ => hnewFrozen) hnewSubtype
+    hnewWf hnewForget hnewEndable hnewNoHard (fun _ => hnewFrozen) hnewSubtype hval hnewVal
 
 theorem EnvRead.frozen_of_var_path {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value}
     (hvars : ∀ {π name inner}, EnvRead Ω π (.var name inner) → inner.Frozen Γ)
@@ -1977,10 +2014,13 @@ theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
     (hnewSubtype :
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC) :
+      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
+    {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
+    (hnewVal : new.AllValidLifetimes Γv) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' allowDead :=
   hwrite.endWrite_preserves_transport_side hD hbindingsWf hall hdrop hread
     hnewWf (fun _ hf => hnewForget hf) hnewEndable hnewNoHard hnewFrozen hnewSubtype
+    hval hnewVal
 
 /-- The `∅`-indexed special case of `EnvWrite.endWrite_preserves_transport`. -/
 theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
@@ -2005,7 +2045,9 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
     (hnewSubtype :
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC) :
+      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
+    {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
+    (hnewVal : new.AllValidLifetimes Γv) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' allowDead :=
   hwrite.endWrite_preserves_transport hD hbindingsWf hall hdrop hread
     (fun {mode} hm _ => by
@@ -2016,11 +2058,12 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
           | false => exact (hAD ▸ hnewWf).of_empty_alpha
           | true => exact absurd (hm hAD) (by simp))
     (fun {Α'} {_} hf =>
-      transportForgettableBackward hD hnewWf.of_empty_alpha
+      transportForgettableBackward hD hnewWf.of_empty_alpha hnewVal
         rfl
-        (BC.Subtype.forgettable_left hD hnewWf.toBC
+        (BC.Subtype.forgettable_leftRec hD hnewWf.toBC
+          (toBC_allLive (hnewWf.weak hD) hnewVal rfl).toLCv
           (hnewSubtype.of_empty_alpha (Α := Α')) (hf.toBC (Env.wellFormed_read_at hbindingsWf hread))))
-    hnewEndable hnewNoHard hnewFrozen hnewSubtype
+    hnewEndable hnewNoHard hnewFrozen hnewSubtype hval hnewVal
 
 private theorem Read.virtualMutLoan_inner
     {α₀ α : Lifetime} {v : Value}
@@ -2388,13 +2431,13 @@ private theorem Value.EndTransform.compatType {Δ : TyVarCtx}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     {τ : BC.Value} (hcompat : CompatType D source τ) :
     CompatType D target τ := by
-  have hwfτ : BC.Value.WellFormed D Δ.toBC τ :=
-    CompatType.wellFormed_target hD h.sourceWf hcompat
+  have hwfτ : BC.Value.WellFormedRec D Δ.toBC τ :=
+    hcompat.wellFormedRec_target hD h.sourceWf
   have hshape :
       target.toBC.shape = τ.shape :=
-    (h.subtypeBack.toCompat hD h.targetWf.toBC).toShape.trans
+    (h.subtypeBack.toCompatRec hD h.targetWf.toBC).toShape.trans
       hcompat.toShape
-  exact BC.Compat.ofShape h.targetWf.toBC hwfτ hshape
+  exact BC.Compat.ofShapeRec h.targetWf.toBC hwfτ hshape
 
 /-- An end-transform preserves BC typing: `subtypeBack` gives
     `target.toBC ≤ source.toBC`, and BC subtyping is transitive. -/

@@ -104,7 +104,8 @@ theorem Env.activateReserved_identity_weak
     | false => exact ⟨hcfb, hlwf.1, hbw.2.2.1, hbw.2.2.2.1, hbw.2.2.2.2.1⟩
     | true =>
         refine ⟨?_, ⟨hcfb, hlwf.1, hbw.2.2.1, hbw.2.2.2.1, hbw.2.2.2.2.1⟩, ?_⟩
-        · simpa only [Value.toBC] using hbw.toBC
+        · simpa only [Value.toBC, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
+            using hbw.toBC
         · simp only [CompatType, Value.toBC]
           exact .mutBorrow rfl rfl (.refl rfl) hcurrent
   have hborrowCompat : BC.Compat D
@@ -117,7 +118,7 @@ theorem Env.activateReserved_identity_weak
     | false =>
         simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC]
         exact .mutBorrow rfl rfl (.refl rfl) hcurrent.symm
-    | true => exact .refl (by simp only [↓reduceIte, Value.toBC])
+    | true => exact .refl (by simp only [↓reduceIte, Value.toBC]; rfl)
   have hborrow₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
   have hb₂ := hwBorrow.weak_bindings hs.declsWf hs.tyVarsWf hb₁ hnewBorrow hborrow₁
     hborrowCompat
@@ -198,7 +199,7 @@ theorem Env.activateReserved_identity_weak
       obtain ⟨b', p'₀, p', c'₀, c', body', rfl, hshape⟩ :=
         WeakHeads.cyclicBorrow (hbm.trans hbt).symm
       exact ⟨π, b', p'₀, p', c'₀, c', body', ht,
-        BC.Compat.ofShape (ht.weak_value hb₂).2.2.1.toBC (hs.read hr).2.2.1.toBC hshape⟩
+        BC.Compat.ofShapeRec (ht.weak_value hb₂).2.2.1.toBC (hs.read hr).2.2.1.toBC hshape⟩
   refine ⟨hs.declsWf, hs.tyVarsWf, hb₂,
     Env.activateReserved_loanUnique_of_unique hloan hdisj hlinks hwLoan hwBorrow hs.loanUnique hshared,
     Env.activateReserved_borrowUnique_of_unique hloan hborrow hdisj hlinks hwLoan hwBorrow hs.borrowUnique,
@@ -213,7 +214,7 @@ theorem Env.activateReserved_identity_weak
       obtain ⟨ρ', b', p', c', hb', hp⟩ :=
         Env.activateReserved_mutBorrow_target hloan hborrow hdisj hlinks hwLoan hwBorrow hb
       have hpwf := (hb'.weak_value hb₂).2.2.1
-      exact ⟨ρ', b₀, b', p₀, p', c', hb', hc.trans (hp.toCompat hs.declsWf hpwf).symm⟩
+      exact ⟨ρ', b₀, b', p₀, p', c', hb', hc.trans (hp.toCompatRec hs.declsWf hpwf).symm⟩
   · intro π k b₀ b p₀ p c hr
     rcases Env.activateReserved_mutBorrow_origin hloan hlinks hwLoan hwBorrow hr with he |
       ⟨π₀, b', p', c', ho, hp⟩
@@ -224,7 +225,7 @@ theorem Env.activateReserved_identity_weak
       obtain ⟨ρ', visible', a', suffix', hl'⟩ :=
         Env.activateReserved_mutLoan_target hloan hborrow hdisj hlinks hwLoan hwBorrow hl
       have hpwf := (hr.weak_value hb₂).2.2.1
-      exact ⟨ρ', visible', a₀, a', future, suffix', hl', hc.trans (hp.toCompat hs.declsWf hpwf).symm⟩
+      exact ⟨ρ', visible', a₀, a', future, suffix', hl', hc.trans (hp.toCompatRec hs.declsWf hpwf).symm⟩
   · intro π visible k A a future suffix hr
     obtain ⟨π₀, visible₀, a₀, suffix₀, ho⟩ :=
       Env.activateReserved_cml_origin hloan hlinks hwLoan hwBorrow hr
@@ -239,7 +240,7 @@ theorem Env.activateReserved_identity_weak
     obtain ⟨ρ', visible', a', suffix', hl'⟩ :=
       Env.activateReserved_cml_target hloan hborrow hdisj hlinks hwLoan hwBorrow hl
     have hwbody := (hr.weak_value hb₂).2.2.1
-    have hcomp := BC.Compat.ofShape hwbody.toBC (hs.read ho).2.2.1.toBC hshape.symm
+    have hcomp := BC.Compat.ofShapeRec hwbody.toBC (hs.read ho).2.2.1.toBC hshape.symm
     exact ⟨ρ', visible', a', future, suffix', hl', hcomp.trans hc⟩
 
   · intros; rename_i hl hb
@@ -292,7 +293,7 @@ theorem Env.activateReserved_weak
     rw [← hlast]
     exact hwalk _ (by omega)
   have hcomp : BC.Compat D current.toBC returned.toBC :=
-    BC.Compat.ofShape hwc.toBC hwret.toBC (hseq.toBC_shape hs.declsWf hwc)
+    BC.Compat.ofShapeRec hwc.toBC hwret.toBC (hseq.toBC_shape hs.declsWf hwc)
   have hcurrent : BC.Compat D current.toBC (latestFuture p_b ts_b) := by
     simpa only [hseq.latest_toBC] using hcomp
   have hborrow₁ := (hwLoan.read_disjoint hdisj).mpr hborrow

@@ -109,7 +109,7 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
   intro Γ' τ hΓ hv
   have hc : ∀ {σ}, CompatType D (s.wrap source) σ → CompatType D (s.wrap target) σ := by
     intro σ hc
-    exact BC.Compat.ofShape ht.toBC (hc.wellFormed_target hD hs)
+    exact BC.Compat.ofShapeRec ht.toBC (hc.wellFormedRec_target hD hs)
       ((s.shape h).trans hc.toShape)
   cases hv with
   | resLoan he ha hb hp hi hm hsub =>

@@ -275,9 +275,9 @@ private theorem Value.ClosedCycles.deadShrBorrow {α : Option Lifetime} {τ₀ �
   cases e with
   | var | deref | loan | cycle | bot | field i | ifThenElse => simp [Value.childAt] at hc
 
-private theorem Value.ClosedCycles.fnPtr {f : String} {αs : List (Option Lifetime)}
-    {τs : List BC.Value} {τ_fn : BC.Value} :
-    (Value.fnPtr f αs τs τ_fn).ClosedCycles := by
+private theorem Value.ClosedCycles.fnPtr {f : String}
+    {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value} :
+    (Value.fnPtr f τs τ_fn τ_fn_0).ClosedCycles := by
   refine .of_children trivial ?_
   intro e w hc
   cases e with

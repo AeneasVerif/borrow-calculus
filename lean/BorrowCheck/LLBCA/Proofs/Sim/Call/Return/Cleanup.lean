@@ -193,6 +193,7 @@ theorem return_frame_cleanup_held {f_d : BC.FunDecl} {held : List Value}
       rw [hxout]
       exact ⟨τ_bot, himage ▸ lookupVar_update_self hnd hindex⟩
   have hd := current_droppable_of_binding_bottoms hinv.core.wellFormedAndLive.declsWf hw
+    (fun p hp => hinv.core.wellFormedAndLive.allLive p (mem_consAnonList_of_mem hp))
     hinv.core.anonDroppable (named_bottoms_of_binding_lookups hnd' hl)
   have hinv' := popFrame_invariant_held hinv hd
   refine ⟨hd, hinv', popFrame_image Ω_r, popFrame_values Ω_r, ?_⟩

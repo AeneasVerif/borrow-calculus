@@ -66,9 +66,9 @@ theorem SharedEndCtx.of_liveSubset {Γ Ξ : BC.LftCtx} (hlive : Γ.live ⊆ Ξ.l
   classical
   have hdead : ∀ {α}, BC.LftDead Ξ α → BC.LftDead Γ α := by
     intro α hd
-    cases α with
-    | none => exact .empty
-    | some α => exact .mem (fun hl => hd.not_live (hlive hl))
+    cases hd with
+    | empty => exact .empty
+    | mem hnot => exact .mem (fun hl => hnot (hlive hl))
   refine ⟨⟨?_, ?_⟩, hdead⟩
   · intro α β hle
     by_cases ha : BC.LftDead Ξ α
@@ -83,9 +83,9 @@ theorem SharedEndCtx.of_liveSubset {Γ Ξ : BC.LftCtx} (hlive : Γ.live ⊆ Ξ.l
     · simpa only [BC.endLifetime, if_pos ha] using (BC.LftDead.empty (Γ := Γ))
     · simpa only [BC.endLifetime, if_neg ha] using hd
 
-private theorem bc_valid_mem {Γ : BC.LftCtx} {vs : List BC.Value}
-    (h : BC.Values.AllValidLifetimes Γ vs) {v : BC.Value} (hv : v ∈ vs) :
-    BC.Value.AllValidLifetimes Γ v := by
+private theorem bc_valid_mem {Γ : BC.LftCtx} {A : List Nat} {vs : List BC.Value}
+    (h : BC.Values.AllValidLifetimes Γ vs A) {v : BC.Value} (hv : v ∈ vs) :
+    BC.Value.AllValidLifetimes Γ v A := by
   induction vs with
   | nil => cases hv
   | cons a vs ih =>
@@ -93,9 +93,9 @@ private theorem bc_valid_mem {Γ : BC.LftCtx} {vs : List BC.Value}
       · exact h.1
       · exact ih h.2 hv
 
-theorem BC.Value.AllValidLifetimes.noLifetimeFor {Γ : BC.LftCtx} {v : BC.Value}
-    (h : BC.Value.AllValidLifetimes Γ v) : v.noLifetimeFor Γ := by
-  induction v using BC.Value.induct with
+theorem BC.Value.AllValidLifetimes.noLifetimeFor {Γ : BC.LftCtx} {v : BC.Value} {A : List Nat}
+    (h : BC.Value.AllValidLifetimes Γ v A) : v.noLifetimeFor Γ A := by
+  induction v using BC.Value.induct generalizing A with
   | symbolic => simp only [BC.Value.noLifetimeFor]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [BC.Value.noLifetimeFor]
@@ -118,9 +118,9 @@ theorem BC.Value.AllValidLifetimes.noLifetimeFor {Γ : BC.LftCtx} {v : BC.Value}
       simp only [BC.Value.noLifetimeFor]
       exact ⟨h.1, h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
   | box p ih => simpa only [BC.Value.noLifetimeFor] using ih h
-  | fnPtr ts t ihs ih =>
+  | fnPtr n C ts t ihs ih =>
       simp only [BC.Value.noLifetimeFor]
-      exact ⟨fun v hv => ihs v hv (bc_valid_mem h.1 hv), ih h.2⟩
+      exact ⟨h.1, h.2.1, fun v hv => ihs v hv (bc_valid_mem h.2.2.1 hv), ih h.2.2.2⟩
   | adt T αs ts ih =>
       simp only [BC.Value.noLifetimeFor]
       exact ⟨h.1, fun t ht => ih t ht (bc_valid_mem h.2 ht)⟩
@@ -138,21 +138,9 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
       exact .ifThenElse rfl rfl (Value.EndLifetimes.refl_of_valid hw.1 hl.1)
         (bc_end_self hl.2.1) (bc_end_self hl.2.2)
   | lit => exact .lit rfl rfl
-  | fnPtr f αs τs τ_fn =>
-      have hargs : BC.endLftArgs Ξ αs = αs := by
-        unfold BC.endLftArgs
-        conv_rhs => rw [← List.map_id αs]
-        apply List.map_congr_left
-        intro α hα
-        cases α with
-        | none => simp
-        | some a =>
-            have hlive : BC.LftLiveNonempty Ξ (some a) :=
-              (BC.LftLiveOpt.iff_none_or_liveNonempty.mp (hl.1 _ hα)).resolve_left (by simp)
-            rw [if_neg hlive.not_dead]
-            rfl
-      have hτs := fnPtrArgs_endDead_self hl.2.1
-      exact .fnPtr rfl (by rw [hargs]) hτs.symm (bc_end_self hl.2.2)
+  | fnPtr f τs τ_fn τ_fn_0 =>
+      have hτs := fnPtrArgs_endDead_self hl.1
+      exact .fnPtr rfl rfl hτs.symm (bc_end_self hl.2.1) (bc_end_self hl.2.2)
   | var name v =>
       obtain ⟨τ, ht, hτ, hc, hv⟩ := hw
       exact .var rfl rfl (Value.EndLifetimes.refl_of_valid hv hl)
@@ -222,12 +210,14 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
               have he := hw.1.choose_spec.2.1.mpr rfl
               cases he
           | some αs =>
-              have hargs : BC.endLftArgs Ξ αs = αs := by
-                apply List.ext_getElem (by simp [BC.endLftArgs])
-                intro i hi hi'
-                simp only [BC.endLftArgs, List.getElem_map]
-                change BC.endLifetime Ξ αs[i] = αs[i]
-                exact BC.endLifetime_eq_self (hl.1 _ (List.getElem_mem hi'))
+              have hargs : BC.endLftArgsFree Ξ αs = αs := by
+                unfold BC.endLftArgsFree
+                conv_rhs => rw [← List.map_id αs]
+                refine List.map_congr_left (fun α hα => ?_)
+                have hlive := hl.1 α hα
+                cases α with
+                | none => exact ite_self none
+                | some a => exact if_neg (fun hd => hd.not_live hlive)
               have hs := Values.EndLifetimes.refl_of_valid hw.2.1 hl.2.2
               exact .adt rfl (by rw [hargs]) rfl
                 (fun i hi => bc_end_self (hl.2.1 _ (List.getElem_mem hi))) rfl

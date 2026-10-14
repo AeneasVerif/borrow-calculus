@@ -25,7 +25,7 @@ def Statement.rank : Statement → Nat
       Statement.litBranchesRank branches + Statement.fallbackRank fallback + 1
   | .match _ branches => Statement.ctorBranchesRank branches + 1
   | .loop b => Statement.blockRank b + 1
-  | .assign _ _ | .abort | .free _ | .call _ _ _ _ _ | .callPtr _ _ _ | .return | .break _
+  | .assign _ _ | .abort | .free _ | .call _ _ _ _ _ | .callPtr _ _ _ _ | .return | .break _
   | .continue _ | .nop => 0
 
 def Statement.blockRank : List Statement → Nat

@@ -131,7 +131,7 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
         intro target hold
         cases vis with
         | false => simpa only [Value.toBC] using hold
-        | true => simpa only [Value.toBC] using hold)
+        | true => simpa only [Value.toBC, BC.LftVar.ofOpt_some] using hold)
   have he₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r :=
     BC.Env.EndLifetimes.write_left_llbca he₁ hrBorrow hwBorrow
       (by intro target hold; simpa only [Value.toBC, hto] using hold)
@@ -142,7 +142,7 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
     have hz := Value.hardCountIn_eq_zero_iff_noHard.mpr (hcurNoHard hβ₀)
     omega
   have hlocal := hinv.preserve_cyclicResBorrow_local
-    hloan hborrow hdisj hto hwout hwLoan hwBorrow hnoVar houtNoHard
+    hloan hborrow hdisj hto hwout hwLoan hwBorrow hnoVar houtNoHard hlout
   have hreserved := Env.resolveReserved_reservedPairs hinv.wellFormed
     hloan hborrow hdisj hwLoan hwBorrow hto hlinks
   have hmidOrigin : ∀ {ρ v} {a : ReturnObservation}, EnvRead Ω₁ ρ v → a.At v →
@@ -438,7 +438,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
     BC.Env.EndLifetimes.write_left_llbca
       hend hborrow hwrite_b (by
         intro target hold
-        simpa only [Value.toBC] using
+        simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_none] using
           BC.Value.EndLifetimes.mutBorrow_none_left hβPending
             (by simpa only [Value.toBC] using hold))
   have htarget₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r :=

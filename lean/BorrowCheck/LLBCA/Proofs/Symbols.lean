@@ -41,7 +41,7 @@ theorem Value.toBC_symbols_subset (v : Value) : v.toBC.symbols ⊆ v.symbols := 
   case fnPtr =>
     intros
     simp only [Value.toBC, Value.symbols]
-    exact Finset.subset_union_right
+    exact Finset.subset_union_right.trans Finset.subset_union_left
   case tuple =>
     intro vs ih
     simpa only [Value.toBC, Value.symbols, BC.Value.symbols] using ih

@@ -249,6 +249,7 @@ theorem Env.SimInvariant.cyclicSnapshot_refines
   have hΩ : Env.WellFormed D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive.toWellFormed
   obtain ⟨bases, htable⟩ := hΩ.snapshot_table
+    (by simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive.allLive)
   obtain ⟨hr, hi⟩ := hinv.cyclicSnapshotPrefix_refines htable Ω.bindings.length
   obtain ⟨hv, himages⟩ := hinv.cyclicSnapshotPrefix_views htable Ω.bindings.length
   have hframe := Ω.cyclicSnapshotPrefix_frameLength bases Ω.bindings.length

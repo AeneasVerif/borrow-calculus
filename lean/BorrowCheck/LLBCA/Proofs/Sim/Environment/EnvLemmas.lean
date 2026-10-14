@@ -394,13 +394,13 @@ theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {Q : Projs} {w : Value},
           EnvRead Ω π_a (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
           PlaceEval Γ Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) w π_a →
-          ∃ g'' : Lifetime, some g'' ∈ Α_c ∧ BC.LftLe Γ (some γ) (some g'')) ∧
+          ∃ g'' : BC.LftVar, some g'' ∈ Α_c ∧ BC.LftLe Γ (some γ) (some g'')) ∧
       (∀ {π_a : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
           {β_b : Option Lifetime} {τ_f_b₀ τ_f_b τ_p : BC.Value} {τ_s_b : List BC.Value}
           {Q : Projs} {w : Value},
           EnvRead Ω π_a (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b₀ τ_f_b τ_p τ_s_b) →
           PlaceEval Γ Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) w π_a →
-          ∃ g'' : Lifetime, some g'' ∈ Α_c ∧ BC.LftLe Γ (some γ) (some g'')))
+          ∃ g'' : BC.LftVar, some g'' ∈ Α_c ∧ BC.LftLe Γ (some γ) (some g'')))
     {π π' : Path} {v w : Value} {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k w π') (hk : k = .deref γ)
     (hpre : ∃ Q, PlaceEval Γ Ω (π_s ++ [PathElem.loan]) v_s Q (.deref γ) v π)
@@ -470,7 +470,7 @@ theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       | true =>
           cases EnvRead.det hl' hread
           rw [Env.alphaAt_append hl']
-          exact ⟨_, Finset.mem_insert_self _ _, hγβ⟩
+          exact ⟨_, Finset.mem_insert_self _ _, BC.LftVar.monadLift_eq_ofOpt _ ▸ hγβ⟩
       | false =>
           cases EnvRead.det hl' hread
           rw [Env.alphaAt_append hl']

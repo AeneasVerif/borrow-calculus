@@ -150,7 +150,7 @@ theorem callee_copy_subst {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
 
 private theorem copy_wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {v v' : BC.Value} (h : BC.Copy Δ v v') :
-    v.WellFormed D Δ → v'.WellFormed D Δ ∧ BC.Compat D v v' := by
+    v.WellFormedV D Δ → v'.WellFormedV D Δ ∧ BC.Compat D v v' := by
   induction h with
   | lit hv ho | symbolic hv ho | var hv ho hc | shrBorrow hv ho | fnPtr hv ho =>
       subst hv; subst ho
@@ -158,10 +158,10 @@ private theorem copy_wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | ifThenElse hv ho h₀ h₁ ih₀ ih₁ =>
       subst hv; subst ho
       intro hw
-      have hw := BC.Value.WellFormed.ifThenElse_iff.mp hw
+      have hw := BC.Value.WellFormedV.ifThenElse_iff.mp hw
       obtain ⟨hw₀, hc₀⟩ := ih₀ hw.2.1
       obtain ⟨hw₁, hc₁⟩ := ih₁ hw.2.2
-      refine ⟨BC.Value.WellFormed.ifThenElse_iff.mpr
+      refine ⟨BC.Value.WellFormedV.ifThenElse_iff.mpr
         ⟨hc₀.symm.trans (hw.1.trans hc₁), hw₀, hw₁⟩, ?_⟩
       exact (BC.Compat.ifThenElse rfl hc₀ (hw.1.symm.trans hc₀)).trans
         (BC.Compat.ifThenElse rfl (.refl rfl)
@@ -169,9 +169,9 @@ private theorem copy_wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | tuple hv ho hlen hs ih =>
       subst hv; subst ho
       intro hw
-      simp only [BC.Value.WellFormed] at hw
+      have hw := BC.Value.WellFormedV.tuple_iff.mp hw
       constructor
-      · simp only [BC.Value.WellFormed]
+      · refine BC.Value.WellFormedV.tuple_iff.mpr ?_
         intro τ hτ
         obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
         exact (ih i (by omega) (hw _ (List.getElem_mem (by omega)))).1
@@ -180,12 +180,12 @@ private theorem copy_wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | shrLoan hv hs ih =>
       subst hv
       intro hw
-      obtain ⟨hw', hc⟩ := ih (BC.Value.WellFormed.shrLoan_iff.mp hw)
+      obtain ⟨hw', hc⟩ := ih (BC.Value.WellFormedV.shrLoan_iff.mp hw).1
       exact ⟨hw', .shrLoan rfl hc⟩
 
 theorem copy_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {v v' : BC.Value} (h : BC.Copy Δ v v') :
-    v.WellFormed D Δ → v'.WellFormed D Δ :=
+    v.WellFormedV D Δ → v'.WellFormedV D Δ :=
   fun hw => (copy_wellFormed_compat h hw).1
 
 end BorrowCheck.LLBCA.Call

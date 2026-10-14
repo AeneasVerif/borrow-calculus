@@ -31,7 +31,7 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
   | shrBorrowLive hsource htarget hnot hinner =>
       injection hsource
       subst_vars
-      exact (hnot.not_dead hdead).elim
+      exact (hnot hdead).elim
   | _ => simp only [reduceCtorEq] at *
 
 private theorem BC.Value.EndLifetimes.conditional_inv
@@ -162,7 +162,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
           ih (sizeOf current) (by
             simp at hsize ⊢
             omega) hvalid.2.2.2.2 hwf.2.2.2.1 hendCurrent rfl
-        by_cases hα : BC.LftDead (Γ.killSet Alpha) α
+        by_cases hα : BC.LftDead (Γ.killSet Alpha) (BC.LftVar.ofOpt α)
         · simpa [Value.endHardShrBorrows, Value.toBC,
             BC.endLifetime, hα] using
             BC.Value.EndLifetimes.mutBorrowDead
@@ -170,7 +170,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         · simpa [Value.endHardShrBorrows, Value.toBC,
             BC.endLifetime, hα] using
             BC.Value.EndLifetimes.mutBorrowLive
-              rfl rfl (BC.LftLiveNonempty.of_not_dead hα) hendPromise hendCurrent'
+              rfl rfl hα hendPromise hendCurrent'
     | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => exact hend
     | virtualMutLoan =>
         simpa [Value.endHardShrBorrows, Value.toBC] using hend
@@ -185,7 +185,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
           ih (sizeOf current) (by
             simp at hsize ⊢
             omega) hvalid.2 hwf hendCurrent rfl
-        by_cases hα : BC.LftDead (Γ.killSet Alpha) α
+        by_cases hα : BC.LftDead (Γ.killSet Alpha) (BC.LftVar.ofOpt α)
         · simpa [Value.endHardShrBorrows, Value.toBC,
             BC.endLifetime, hα] using
             BC.Value.EndLifetimes.mutLoanDead
@@ -193,7 +193,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         · simpa [Value.endHardShrBorrows, Value.toBC,
             BC.endLifetime, hα] using
             BC.Value.EndLifetimes.mutLoanLive
-              rfl rfl (BC.LftLiveNonempty.of_not_dead hα) hendCurrent'
+              rfl rfl hα hendCurrent'
     | shrLoan vis ℓ α current =>
         cases vis with
         | false =>
@@ -220,7 +220,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
               ih (sizeOf current) (by
                 simp at hsize ⊢
                 omega) hvalid.2 (by simpa using hwf.2) hendCurrent rfl
-            by_cases hα : BC.LftDead (Γ.killSet Alpha) α
+            by_cases hα : BC.LftDead (Γ.killSet Alpha) (BC.LftVar.ofOpt α)
             · simpa [Value.endHardShrBorrows, Value.toBC,
                 BC.endLifetime, hα] using
                 BC.Value.EndLifetimes.shrLoanDead
@@ -228,7 +228,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
             · simpa [Value.endHardShrBorrows, Value.toBC,
                 BC.endLifetime, hα] using
                 BC.Value.EndLifetimes.shrLoanLive
-                  rfl rfl (BC.LftLiveNonempty.of_not_dead hα) hendCurrent'
+                  rfl rfl hα hendCurrent'
     | shrBorrow ℓ α₀ τ₀ α τ =>
         by_cases! hα₀ : ¬ BC.LftLive (Γ.killSet Alpha) α₀
         · have hαDead : BC.LftDead (Γ.killSet Alpha) α :=

@@ -31,22 +31,6 @@ private theorem operandSymbols_empty (op : BC.Operand) : operandSymbols op = ∅
     intro op ops ih ihs acc
     simp only [List.foldl_cons, ih, Finset.union_empty, ihs]
 
-private theorem actual_source_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {E : Env} (hi : Env.SimInvariant D Δ Γ [] E)
-    (ν : SymbolId → SymbolId) :
-    ∀ p ∈ (E.toBCWithSymbols ν).bindings, p.2.WellFormed D Δ.toBC := by
-  intro p hp
-  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-  obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
-  have hv := (hi.core.wellFormedAndLive.bindingsWf
-    (b, v) (Env.mem_bindings_of_mem_curFrame hm)).toBC
-  cases b with
-  | anon => simp at he
-  | named x =>
-      simp only [Option.some.injEq] at he
-      subst q
-      exact hv.substSymbols ν
-
 private theorem source_loop_entry
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γf : BC.LftCtx}
     {E : Env} {ν : SymbolId → SymbolId} {Ωf : BC.Env}
@@ -63,7 +47,7 @@ private theorem source_loop_entry
   obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hν S
   rw [← hinput] at hsub
   have hs₀ := envSubtype_renameSymbols η.symm hi.core.wellFormedAndLive.declsWf
-    (actual_source_wellFormed hi η) hsub
+    (actual_source_wellFormed hi η) (fun p hp => (hvalid p hp).toLCv) hsub
   rw [toBCWithSymbols_perm_pullback] at hs₀
   have hvalid₀ := env_allValid_substSymbols η.symm hvalid
   obtain ⟨E', hs, hi', hb, hout, hv'⟩ := loop_entry_realization hi hv hle hs₀ hvalid₀
@@ -519,10 +503,11 @@ private theorem source_statement_step
               rename_i Ξf Ωf Out_b
               have hsigf : ∀ α ∈ f_d.lifetimes, α ∈ Ξf.frozen :=
                 fun α ha => hle.2.1 α (hsig α ha)
-              have hwf := envSubtype_wellFormed hD hsub hw
+              have hwf := envSubtype_wellFormed_full hD hsub hvalid hw
               obtain ⟨ρe, hρe, hsubSource, hsubActual, hp⟩ :=
                 ht.subtype ν₀ imported ∅ Ξ Ω_s Ωf (E.toBCWithSymbols ν)
-                  hinj₀ himported hprepared hsig hw hsub (actual_source_wellFormed hinv ν) hb
+                  hinj₀ himported hprepared hsig hw hsub (fun p hp => (hwf p hp).1)
+                  (actual_source_wellFormed hinv ν) hb
               have hleActual := ht.context Ξ Ξf hsig hle
               have hvalidActual := ht.valid ν₀ Ξf (Ωf.substSymbols ρe) hinj₀
                 (env_allValid_substSymbols ρe hvalid)
@@ -644,18 +629,18 @@ private theorem source_statement_step
             obtain ⟨ν', hn', ha', hm⟩ := hn
             exact ⟨ν', hn', fun s hs => (ha' s hs).trans (hagree s hs), hm⟩
       exact ⟨out, he, SourceResult.of_sim hρ hi hC hn₀ hframe⟩
-  | callPtr p op ops =>
-      have hsempty : statementSymbols (.callPtr p op ops) = ∅ := by
+  | callPtr p op αs ops =>
+      have hsempty : statementSymbols (.callPtr p op αs ops) = ∅ := by
         simp [statementSymbols, operandSymbols_empty]
       have hsyntax (η : SymbolId → SymbolId) :
-          statementWithSymbols η (.callPtr p op ops) = .callPtr p op ops := by
+          statementWithSymbols η (.callPtr p op αs ops) = .callPtr p op αs ops := by
         apply checking_statement_fixed
         intro s hs
         rw [hsempty] at hs
         exact (Finset.notMem_empty s hs).elim
       rw [hsyntax ν₀] at hbc
       obtain ⟨ρ, C, hρ, hsource, htarget, hC⟩ := ht.statement ν₀ imported protectedSymbols
-        Ξ Ω_s (E.toBCWithSymbols ν) (.callPtr p op ops) Out hinj₀ himported
+        Ξ Ω_s (E.toBCWithSymbols ν) (.callPtr p op αs ops) Out hinj₀ himported
         (by rw [hsempty]; exact Finset.empty_subset _) hprotectedEmpty hprepared hbc hsig hw
         (actual_source_wellFormed hinv ν) hb
       have hoperand : instantiateOperandWithSymbols ν₀ σ = BC.Operand.subst σ :=

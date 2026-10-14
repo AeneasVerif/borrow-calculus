@@ -32,13 +32,13 @@ theorem SharedSubtype.observed_head
         cases α with
         | none => cases ho
         | some α =>
-            have hd : ¬ LftDead Γ (some α) := fun hd => hd.not_live hl.1
+            have hd : ¬ LftDead Γ (some α) := hl.1.not_dead
             exact Or.inr ⟨2, some α, [τ], by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
     | shrBorrow α τ =>
         cases α with
         | none => cases ho
         | some α =>
-            have hd : ¬ LftDead Γ (some α) := fun hd => hd.not_live hl.1
+            have hd : ¬ LftDead Γ (some α) := hl.1.not_dead
             exact Or.inr ⟨3, some α, [τ], by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
     | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow | symbolic | ifThenElse | fnPtr => cases ho
   rcases ht with ht | ⟨kind, β, bs, ht⟩
@@ -120,7 +120,7 @@ theorem SharedSubtype.preserves_promiseField
     (motive_1 := fun Γ v w _ => PromiseFieldBelow D Δ Γ (promiseField Γ v) (promiseField Γ w))
     (motive_2 := fun _ _ _ _ _ => True)
   case fnPtr =>
-      intro Γ v₀ v₁ τs τs' τ τ' hv hw
+      intro Γ v₀ v₁ n C C' τs τs' τ τ' hv hw
       intros
       exact promiseFieldBelow_none (by simp only [hw, promiseField])
   case literalValue =>
@@ -231,7 +231,7 @@ theorem SharedSubtype.preserves_promiseField
 /-- Shared subtyping between live mutable borrows is contravariant in the
     promise. -/
 theorem SharedSubtype.mutBorrow_promise
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {β : Lifetime}
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Option LftVar} {β : LftVar}
     {p q σ τ : Value} (hβ : ¬ LftDead Γ (some β))
     (h : SharedSubtype D Δ Γ (.mutBorrow α p σ) (.mutBorrow (some β) q τ)) :
     SharedSubtype D Δ Γ q p := by
@@ -246,9 +246,9 @@ theorem SharedSubtype.mutBorrow_promise
 
 /-- Recover structural image components at matching heads. Live target
     lifetimes exclude the dead-right rules for nonempty borrow views. -/
-theorem SharedSubtype.structural_components
+theorem SharedSubtype.structural_componentsRec
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
-    (hD : D.WellFormed) (hw : source.WellFormed D Δ)
+    (hD : D.WellFormed) (hw : source.WellFormedRec D Δ)
     (hl : target.AllValidLifetimes Γ)
     (h : SharedSubtype D Δ Γ source target) :
     match source, target with
@@ -275,21 +275,21 @@ theorem SharedSubtype.structural_components
       rcases ha with ⟨rfl, rfl⟩
       exact hs.get (i := 0) (by simp) (by simp)
   case h_2 α p σ β q τ hw hl h =>
-      have hdβ : ¬ LftDead Γ (some β) := fun hd => hd.not_live hl.1
+      have hdβ : ¬ LftDead Γ (some β) := hl.1.not_dead
       have hdα := h.observation_source (by trivial) hl
       obtain ⟨γ, as, ha, hge, hs⟩ := h.preserves_accessFields 2 (some β) [τ]
         (by simp only [accessFields, ↓reduceIte, if_neg hdβ])
       simp only [accessFields, ↓reduceIte, if_neg hdα, Option.some.injEq,
         Prod.mk.injEq] at ha
       rcases ha with ⟨rfl, rfl⟩
-      have hw' := (h.wellFormed_iff hD).mp hw
+      have hw' := (h.wellFormedRec_iff hD).mp hw
       have hshape := h.toShape
       simp only [Value.shape, Shape.mutBorrow.injEq] at hshape
-      exact ⟨hge, Compat.ofShape (Value.WellFormed.mutBorrow_iff.mp hw).2.1
-        (Value.WellFormed.mutBorrow_iff.mp hw').2.1 hshape.1,
+      exact ⟨hge, Compat.ofShapeRec (Value.WellFormedRec.mutBorrow_iff.mp hw).2.1
+        (Value.WellFormedRec.mutBorrow_iff.mp hw').2.1 hshape.1,
         hs.get (i := 0) (by simp) (by simp)⟩
   case h_3 α σ β τ hw hl h =>
-      have hdβ : ¬ LftDead Γ (some β) := fun hd => hd.not_live hl.1
+      have hdβ : ¬ LftDead Γ (some β) := hl.1.not_dead
       have hdα := h.observation_source (by trivial) hl
       obtain ⟨γ, as, ha, hge, hs⟩ := h.preserves_accessFields 3 (some β) [τ]
         (by simp only [accessFields, ↓reduceIte, if_neg hdβ])
@@ -356,7 +356,7 @@ theorem Value.no_opaque_observation
           | mutBorrow α p c | shrBorrow α c =>
               cases α with
               | none => cases ho
-              | some a => exact hh.not_live hl.1
+              | some a => exact hl.1.not_dead hh
           | box | tuple | adt | cons => exact hh
           | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow | symbolic | ifThenElse | fnPtr => cases ho
   | cyclicResLoan vis ℓ Α_c b₀ β f ts current =>
@@ -397,7 +397,6 @@ theorem Value.preparationChild_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
     {v child : Value} {e : PathElem} {τ : BC.Value}
-    (hD : D.WellFormed)
     (hw : v.WellFormed D Δ Γ Α allow) (hv : v.AllValidLifetimes Γ)
     (ho : τ.ObservationHead) (hl : τ.AllValidLifetimes Γ)
     (hr : v.preparationChild = some (e, child))
@@ -421,7 +420,7 @@ theorem Value.preparationChild_image
       | true =>
           have hi : BC.SharedSubtype D Δ.toBC Γ child.toBC (.shrLoan α child.toBC) :=
             .shrLoanRight rfl rfl (.refl rfl)
-          have hc := BC.SharedSubtype.trans hD hcw.toBC hi
+          have hc := BC.SharedSubtype.transRule hi
             (by simpa only [Value.toBC] using hs)
           refine ⟨hc, ?_⟩
           intro η hη

@@ -342,8 +342,8 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       simp only [moveShape]
       simp only [Value.StructMoveable] at hsm
       refine ⟨hsm.1, ?_⟩
-      exact BC.Subtype.forgettable_left hD hw.2.2.2.1
-        (subtypeSequence.baseToLatest hD hw.2.2.2.1 hw.2.2.1) (bc_forget_loan_inner hbc)
+      exact BC.Subtype.forgettable_leftRec hD hw.2.2.2.1 hal.2.2.1.toLCv
+        (subtypeSequence.baseToLatest hw.2.2.1) (bc_forget_loan_inner hbc)
   | cyclicMutBorrow hv => subst hv; simp only [moveShape]
   | resBorrow hv | cyclicResBorrow hv => subst hv; simp only [moveShape]
   | activatedResBorrow hv hbc hi =>
@@ -376,7 +376,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         cases vis with
         | true =>
             rcases Finset.mem_insert.mp hγ with rfl | hγ
-            · exact Or.inl hdead
+            · exact Or.inl (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead)
             · exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
         | false => exact Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩
       exact ⟨hsm.1, forgotten_shape hD hwv hal.2 hi⟩
@@ -1080,7 +1080,7 @@ private theorem shape_moveable_bounded (n m : Nat) {D : BC.DeclCtx} {Δ : TyVarC
       rw [ToLLBC.cases_iff] at he
       subst w
       exact .lit rfl
-  | fnPtr f αs τs τ_fn =>
+  | fnPtr f τs τ_fn =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τs', hτs, rfl⟩ := he
       exact .fnPtr rfl

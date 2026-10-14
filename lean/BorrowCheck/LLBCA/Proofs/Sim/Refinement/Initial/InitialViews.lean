@@ -64,7 +64,7 @@ theorem InitialViews.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | activatedResBorrow α p β f v | cyclicResLoan vis ℓ Α_c β₀ β f ts v =>
       exact ⟨rfl, InitialViews.refl v⟩
   | lit q l => rfl
-  | fnPtr f αs τs τ_fn => rfl
+  | fnPtr f τs τ_fn => rfl
   | ifThenElse s b v τ_i_0 τ => exact ⟨rfl, InitialViews.refl v⟩
   | mutLoan vis ℓ α₀ α τ_f τs => rfl
   | cyclicMutLoan vis ℓ Α_c α τ_f τs => rfl
@@ -515,7 +515,7 @@ theorem InitialViews.ifThenElse_inv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γwf : BC.LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
     {v w : Value} {σ : BC.Value}
-    (hD : D.WellFormed) (hrel : InitialViews D Δ Γ v w)
+    (hrel : InitialViews D Δ Γ v w)
     (hw : w.WellFormed D Δ Γwf Αwf allowDead)
     (h : SharedSubtypeVT D Δ Γ v σ) : SharedSubtypeVT D Δ Γ w σ := by
   induction h generalizing w Γwf Αwf allowDead with
@@ -640,11 +640,11 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       change _ = w at hrel
       rw [← hrel]
       exact .lit rfl hσ hsub
-  | fnPtr hv hs =>
+  | fnPtr hv hτ hs =>
       rw [hv] at hrel
       change _ = w at hrel
       rw [← hrel]
-      exact .fnPtr rfl hs
+      exact .fnPtr rfl hτ hs
   | var hv hσ hx =>
       rw [hv] at hrel
       unfold InitialViews at hrel
@@ -729,7 +729,7 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases heq
           rcases hrel with ⟨hh, hr⟩
           cases hh
-          exact .shrBorrow rfl hσ hge (BC.SharedSubtype.trans hD hw.2.2.1 hr hs)
+          exact .shrBorrow rfl hσ hge (.transRule hr hs)
       case h_17 =>
           cases hrel
           exact .shrBorrow rfl hσ hge hs
@@ -983,15 +983,15 @@ theorem InitialViews.conditional_write_regression (D : BC.DeclCtx) (Δ : TyVarCt
     (Γ : BC.LftCtx) :
     let source := Value.ifThenElse ⟨4⟩ false
       (.shrBorrow ⟨0⟩ ⟨"a"⟩ (.lit .bool) (some ⟨"a"⟩) (.lit .bool))
-      (.shrBorrow (some ⟨"a"⟩) (.lit .bool)) (.shrBorrow (some ⟨"a"⟩) (.lit .bool))
+      (.shrBorrow (some (.free ⟨"a"⟩)) (.lit .bool)) (.shrBorrow (some (.free ⟨"a"⟩)) (.lit .bool))
     let target := Value.ifThenElse ⟨4⟩ false
       (.shrBorrow ⟨0⟩ ⟨"a"⟩ (.lit (.val (.bool true))) (some ⟨"a"⟩) (.lit .bool))
-      (.shrBorrow (some ⟨"a"⟩) (.lit .bool)) (.shrBorrow (some ⟨"a"⟩) (.lit .bool))
+      (.shrBorrow (some (.free ⟨"a"⟩)) (.lit .bool)) (.shrBorrow (some (.free ⟨"a"⟩)) (.lit .bool))
     InitialViews D Δ Γ source target ∧ source ≠ target ∧ target.toBC = source.toBC := by
   dsimp only
   have hread : Read (.ifThenElse ⟨4⟩ false
       (.shrBorrow ⟨0⟩ ⟨"a"⟩ (.lit .bool) (some ⟨"a"⟩) (.lit .bool))
-      (.shrBorrow (some ⟨"a"⟩) (.lit .bool)) (.shrBorrow (some ⟨"a"⟩) (.lit .bool))) [.ifThenElse]
+      (.shrBorrow (some (.free ⟨"a"⟩)) (.lit .bool)) (.shrBorrow (some (.free ⟨"a"⟩)) (.lit .bool))) [.ifThenElse]
       (.shrBorrow ⟨0⟩ ⟨"a"⟩ (.lit .bool) (some ⟨"a"⟩) (.lit .bool)) :=
     .ifThenElse rfl rfl (.base rfl rfl)
   have hsub : BC.SharedSubtype D Δ.toBC Γ (.lit (.val (.bool true))) (.lit .bool) :=

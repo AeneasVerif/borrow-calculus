@@ -38,18 +38,18 @@ theorem AlphaRetarget.trans {Γ : LftCtx} {Α Α' Α'' : LftSet}
     · exact Or.inr ⟨δ, hδ, hβγ.trans hγδ⟩
 
 /-- Inserting a lifetime covered by `Α` does not grow `Α` in the cover preorder. -/
-theorem AlphaRetarget.insert_covered {Γ : LftCtx} {Α : LftSet} {α : Option Lifetime}
+theorem AlphaRetarget.insert_covered {Γ : LftCtx} {Α : LftSet} {α : Option LftVar}
     (hα : LftDead Γ α ∨ ∃ γ ∈ Α, LftLe Γ α γ) :
     AlphaRetarget Γ (insert α Α) Α :=
   AlphaRetarget.same.insert_head hα
 
 /-- Conversely, `Α` is always below `insert α Α`. -/
-theorem AlphaRetarget.self_insert {Γ : LftCtx} {Α : LftSet} {α : Option Lifetime} :
+theorem AlphaRetarget.self_insert {Γ : LftCtx} {Α : LftSet} {α : Option LftVar} :
     AlphaRetarget Γ Α (insert α Α) :=
   AlphaRetarget.of_subset (Finset.subset_insert α Α)
 
 /-- Inserting the same lifetime on both sides is monotone. -/
-theorem AlphaRetarget.insert_both {Γ : LftCtx} {Α Α' : LftSet} {α : Option Lifetime}
+theorem AlphaRetarget.insert_both {Γ : LftCtx} {Α Α' : LftSet} {α : Option LftVar}
     (h : AlphaRetarget Γ Α Α') :
     AlphaRetarget Γ (insert α Α) (insert α Α') :=
   h.insert_le (LftLe.refl rfl)
@@ -111,7 +111,7 @@ theorem HiddenJustified.covered {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool
 
 /-- A justification by a live index member does not depend on the mode. -/
 theorem HiddenJustified.of_live {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool}
-    {α : Option Lifetime} {γ : Option Lifetime} (hγ : γ ∈ Α) (hle : BC.LftLe Γ α γ)
+    {α : Option Lifetime} {γ : Option BC.LftVar} (hγ : γ ∈ Α) (hle : BC.LftLe Γ α γ)
     (hlive : ¬ BC.LftDead Γ γ) : HiddenJustified Γ Α allowDead α :=
   Or.inr ⟨γ, hγ, hle, hlive⟩
 
@@ -125,10 +125,11 @@ theorem Value.WellFormed.hideSubsumed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     (hα : HiddenJustified Γ Α allowDead α) :
     (Value.shrLoan false ℓ α v).WellFormed D Δ Γ Α allowDead := by
   refine ⟨fun _ => hα, ?_⟩
-  have hv : v.WellFormed D Δ Γ (insert α Α) allowDead := by
+  have hv : v.WellFormed D Δ Γ (insert (BC.LftVar.ofOpt α) Α) allowDead := by
     simpa only [Value.WellFormed, if_true] using h.2
   simpa only [if_false, Bool.false_eq_true] using
-    hv.retarget (BC.AlphaRetarget.insert_covered hα.covered)
+    hv.retarget (BC.AlphaRetarget.insert_covered (by
+      simpa only [BC.LftVar.monadLift_eq_ofOpt] using hα.covered))
 
 /-- Revealing a hidden shared loan always preserves well-formedness: the payload's
     index grows from `Α` to `insert α Α`. -/
@@ -139,7 +140,7 @@ theorem Value.WellFormed.reveal {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   refine ⟨fun hf => Bool.noConfusion hf, ?_⟩
   have hv : v.WellFormed D Δ Γ Α allowDead := by
     simpa only [Value.WellFormed, if_false, Bool.false_eq_true] using h.2
-  simpa only [if_true] using hv.mono_alpha (Finset.subset_insert α Α)
+  simpa only [if_true] using hv.mono_alpha (Finset.subset_insert (BC.LftVar.ofOpt α) Α)
 
 /-! ### BC image -/
 
@@ -455,7 +456,7 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       subst_vars
       have hr := hread.after_child rfl
       have hc' := ih hr hsource.2.2.2.1 (by simpa only [Value.alphaAt] using hcov) rfl
-      exact ⟨hsource.1, (hw.hide_image hr Γ ∅).toCompat hD hc'.toBC |>.trans hsource.2.1,
+      exact ⟨hsource.1, (hw.hide_image hr Γ ∅).toCompatRec hD hc'.toBC |>.trans hsource.2.1,
         hsource.2.2.1, hc', hsource.2.2.2.2⟩
   | cyclicMutBorrow hv hp hout hw ih =>
       subst_vars
@@ -468,7 +469,7 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       have hr := hread.after_child rfl
       have hc' := ih hr hsource.2.2.2.1 (by simpa only [Value.alphaAt] using hcov) rfl
       obtain ⟨ha, hb₀, hab, hc, hcomp, hfuture, hseq, hhidden, hrest⟩ := hsource
-      refine ⟨ha, hb₀, hab, hc', (hw.hide_image hr Γ ∅).toCompat hD hc'.toBC |>.trans hcomp,
+      refine ⟨ha, hb₀, hab, hc', (hw.hide_image hr Γ ∅).toCompatRec hD hc'.toBC |>.trans hcomp,
         hfuture, hseq, ?_, hrest⟩
       intro he
       obtain ⟨hd, ht, hf⟩ := hhidden he
@@ -505,7 +506,7 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       have hr := hread.after_child rfl
       have hc' := ih hr hsource.2.2.1 (by simpa only [Value.alphaAt] using hcov) rfl
       exact ⟨hw.hide_forgettable hr hsource.1,
-        (hw.hide_image hr Γ Α).toCompat hD hc'.toBC |>.trans hsource.2.1,
+        (hw.hide_image hr Γ Α).toCompatRec hD hc'.toBC |>.trans hsource.2.1,
         hc', hsource.2.2.2⟩
   | fieldTuple hv hget hp hout hw ih =>
       subst_vars
@@ -525,7 +526,7 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       rw [he] at hs
       have hn := ih hr hs (by simpa only [Value.alphaAt, hget] using hcov) rfl
       have hb := hw.hide_image (D := D) (Δ := Δ) hr Γ
-      have hcomp := (hb Α).toCompat hD hn.toBC
+      have hcomp := (hb Α).toCompatRec hD hn.toBC
       refine ⟨⟨Td, hT, hshape, hαs, hτs, hc, ?_⟩, Values.WellFormed.set hvalues hi hn, hhead⟩
       dsimp only
       intro types ht
@@ -552,7 +553,7 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       have hr := hread.after_child rfl
       have hc' := ih hr hsource.1 (by simpa only [Value.alphaAt] using hcov) rfl
       exact ⟨hc', hsource.2.1,
-        (hw.hide_image hr Γ Α).toCompat hD hc'.toBC |>.trans hsource.2.2.1, hsource.2.2.2⟩
+        (hw.hide_image hr Γ Α).toCompatRec hD hc'.toBC |>.trans hsource.2.2.1, hsource.2.2.2⟩
 
 end BorrowCheck.LLBCA
 

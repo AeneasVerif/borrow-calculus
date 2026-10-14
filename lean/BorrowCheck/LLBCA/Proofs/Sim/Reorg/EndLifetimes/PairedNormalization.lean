@@ -68,7 +68,8 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
       hs rfl rfl rfl rfl rfl rfl rfl hwLoan hwBorrow
   have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
     Env.resBorrow_activation_noHardShr hloan hlinks hwLoan hwBorrow hnosb
-  have hlocal := hinv.resBorrow_activation_local hloan hborrow hdead hdisj hw hto hwLoan hwBorrow
+  have hlocal := hinv.resBorrow_activation_local hloan hborrow hdead hdisj hw hto hl
+    hwLoan hwBorrow
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
   have hlCurrentBC := toBC_allLive (hwCurrent.weak hD) hlLoan.2.2.2.2.1 rfl
@@ -105,7 +106,8 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
       (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b).toBC := by
     cases res_b with
     | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto]
-    | true => simp only [↓reduceIte, Value.toBC]
+    | true => simp only [↓reduceIte, Value.toBC, BC.LftVar.monadLift_eq_ofOpt,
+        BC.LftVar.ofOpt_some]
   obtain ⟨Ω_bc, heq, hend⟩ := hinv.bcEnd
   rw [← heq] at hend
   have he₁ := BC.Env.EndLifetimes.write_left_llbca hend hloan hwLoan

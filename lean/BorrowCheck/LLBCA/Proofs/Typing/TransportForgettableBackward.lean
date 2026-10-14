@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.WellFormed
 public import BorrowCheck.BC.Proofs.Substitution
+public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 
 @[expose] public section
 
@@ -55,6 +56,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
+    {Γv : LftCtx} (hval : v.AllValidLifetimes Γv)
     (hto : v.toBC = τ)
     (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
     Forgettable D Δ Γ Α inside v := by
@@ -64,19 +66,19 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst τ
       cases v with
       | lit q lv => exact .lit rfl
-      | fnPtr f αs τs τ_fn => exact .fnPtr rfl
+      | fnPtr f τs τ_fn => exact .fnPtr rfl
       | ifThenElse s b inner τ_i_0 τ =>
           cases b with
           | false =>
               simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte] at hforget
               have hp := forgettableConditionalParts hforget
               exact .ifThenElse rfl
-                (ih (sizeOf inner) (by simp at hsize; omega) hwf.1 rfl hp.2 rfl) hp.1
+                (ih (sizeOf inner) (by simp at hsize; omega) hwf.1 hval.1 rfl hp.2 rfl) hp.1
           | true =>
               simp only [Value.toBC, ↓reduceIte] at hforget
               have hp := forgettableConditionalParts hforget
               exact .ifThenElse rfl
-                (ih (sizeOf inner) (by simp at hsize; omega) hwf.1 rfl hp.1 rfl) hp.2
+                (ih (sizeOf inner) (by simp at hsize; omega) hwf.1 hval.1 rfl hp.1 rfl) hp.2
       | var name inner =>
           simp only [Value.toBC] at hforget
           cases hforget
@@ -93,7 +95,8 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           case tuple hfields he =>
               cases BC.Value.tuple.inj he
               refine .tuple rfl (fun i hi => ?_)
-              apply ih (sizeOf vs[i]) ?_ (Values.WellFormed.get hwf i hi) rfl ?_ rfl
+              apply ih (sizeOf vs[i]) ?_ (Values.WellFormed.get hwf i hi)
+                (Values.AllValidLifetimes.get hval i hi) rfl ?_ rfl
               · have hlt := Value.getElem_size_lt vs i hi
                 omega
               · have hi' : i < (vs.map Value.toBC).length := by
@@ -109,7 +112,8 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [Value.toBC] at hforget
               exact forgettableOfHiddenMutLoan hwf rfl rfl hforget
           | true =>
-              exact .mutLoan rfl (by simpa only [Value.toBC] using hforget)
+              simp only [Value.toBC] at hforget
+              exact .mutLoan rfl hforget
       | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
           simp only [Value.toBC] at hforget
           cases hforget
@@ -119,7 +123,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               -- at `inside = true` the index is inert: run the IH at the content's WF index
               have hc := ih (sizeOf inner) (by
                 simp only [Value.mutBorrow.sizeOf_spec] at hsize
-                omega) hwf.2.2.2.1 rfl (hinner.change_alpha (fun _ _ => Or.inl rfl)) rfl
+                omega) hwf.2.2.2.1 hval.2.2.2.2 rfl (hinner.change_alpha (fun _ _ => Or.inl rfl)) rfl
               exact hc.change_alpha (fun _ _ => Or.inl rfl)
           case lit | var | tuple | box | shrBorrow | mutLoan
               | shrLoan | bot | adt | struct | cons => contradiction
@@ -163,18 +167,19 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   have hfixedDead : BC.LftDead Γ (some α₀) :=
                     .leDead hcurrentDead hwf.2.1
                   have hbaseForget : BC.Forgettable D Δ.toBC Γ Α false τ_f :=
-                    (hwf.2.2.2.1.baseToLatest hD hwf.2.2.2.2.2.1).forgettable_left
-                      hD hwf.2.2.2.2.2.1 hinner
+                    (hwf.2.2.2.1.baseToLatest).forgettable_leftRec
+                      hD hwf.2.2.2.2.2.1 hval.2.2.2.1.toLCv hinner
                   have hkillForget :
                       BC.Forgettable D Δ.toBC (Γ.kill (some α₀)) Α false inner.toBC :=
-                    hwf.2.2.1.forgettable_left hD hwf.1.toBC
+                    hwf.2.2.1.forgettable_leftRec hD hwf.1.toBC
+                      (toBC_allLive (hwf.1.weak hD) hval.2.2.1 rfl).toLCv
                       (hbaseForget.mono (BC.Ctx.Le.kill_self Γ (some α₀)))
                   have hcurrentForget :=
                     hkillForget.mono (BC.Ctx.Le.kill_dead_reverse hfixedDead)
                   refine .virtualMutLoan rfl hwhole ?_
                   exact ih (sizeOf inner) (by
                     simp only [Value.virtualMutLoan.sizeOf_spec] at hsize
-                    omega) hwf.1 rfl hcurrentForget rfl
+                    omega) hwf.1 hval.2.2.1 rfl hcurrentForget rfl
           case lit | var | tuple | box | mutBorrow | shrBorrow
               | shrLoan | bot | adt | struct | cons => contradiction
           case resLoan | resBorrow => contradiction
@@ -187,7 +192,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               refine .fakeMutLoan rfl hdead ?_
               exact ih (sizeOf inner) (by
                 simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
-                omega) hwf rfl hinner rfl
+                omega) hwf hval.2 rfl hinner rfl
           case lit | var | tuple | box | mutBorrow | shrBorrow
               | shrLoan | bot | adt | struct | cons => contradiction
           case resLoan | resBorrow => contradiction
@@ -199,21 +204,21 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               refine .shrLoan rfl (by simp) ?_
               exact ih (sizeOf inner) (by
                 simp only [Value.shrLoan.sizeOf_spec] at hsize
-                omega) hwf.2 rfl hforget rfl
+                omega) hwf.2 hval.2 rfl hforget rfl
           | true =>
               simp only [Value.toBC] at hforget
               cases hforget
               case shrLoan hinner hdead he =>
                   obtain ⟨rfl, rfl⟩ := BC.Value.shrLoan.inj he
                   refine .shrLoan rfl (fun _ => hdead)
-                    (Forgettable.change_alpha (Α := insert α Α) ?_ ?_)
+                    (Forgettable.change_alpha (Α := insert (BC.LftVar.ofOpt α) Α) ?_ ?_)
                   · exact ih (sizeOf inner) (by
                       simp only [Value.shrLoan.sizeOf_spec] at hsize
-                      omega) hwf.2 rfl
+                      omega) hwf.2 hval.2 rfl
                       (hinner.mono_alpha (Finset.subset_insert _ _)) rfl
                   · intro β hβ
                     rcases Finset.mem_insert.mp hβ with rfl | hβ
-                    · exact hdead
+                    · simpa only [BC.LftVar.monadLift_eq_ofOpt] using hdead
                     · exact Or.inr (Or.inr ⟨β, hβ, BC.LftLe.refl rfl⟩)
               case lit | var | tuple | box | mutBorrow | shrBorrow
                   | mutLoan | bot | adt | struct | cons => contradiction
@@ -246,7 +251,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                       cases he
                       have hc := ih (sizeOf inner) (by
                         simp only [Value.resLoan.sizeOf_spec] at hsize
-                        omega) hwf.2.2.2.1 rfl
+                        omega) hwf.2.2.2.1 hval.2.2.2.2.1 rfl
                         (hcurrent.change_alpha (fun _ _ => Or.inl rfl)) rfl
                       exact .resLoan rfl hsub (hc.change_alpha (fun _ _ => Or.inl rfl)) hfuture
                   | var | lit | tuple | shrBorrow | mutLoan | shrLoan | resLoan
@@ -272,9 +277,10 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | symbolic | ifThenElse | fnPtr => contradiction
           | resLoan he hborrow hfuture =>
               cases he
-              have hi := hwf.2.2.2.forgettable_left hD hwf.2.2.1.toBC hfuture
+              have hi := hwf.2.2.2.forgettable_leftRec hD hwf.2.2.1.toBC
+                (toBC_allLive (hwf.2.2.1.weak hD) hval.2.2.1 rfl).toLCv hfuture
               exact .activatedResLoan rfl hwhole
-                (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.2.1 rfl hi rfl)
+                (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.2.1 hval.2.2.1 rfl hi rfl)
           | var | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan
           | resBorrow | box | bot | adt | struct | cons => contradiction
       | activatedResBorrow α τ_p β τ_f inner =>
@@ -284,9 +290,10 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | symbolic | ifThenElse | fnPtr => contradiction
           | resBorrow he hf =>
               cases he
-              have hi := hwf.2.2.forgettable_left hD hwf.2.1.toBC hf
+              have hi := hwf.2.2.forgettable_leftRec hD hwf.2.1.toBC
+                (toBC_allLive (hwf.2.1.weak hD) hval.2.2.1 rfl).toLCv hf
               exact .activatedResBorrow rfl hwhole
-                (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.1 rfl hi rfl)
+                (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.1 hval.2.2.1 rfl hi rfl)
           | var | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan
           | box | bot | adt | struct | cons => contradiction
       | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs inner =>
@@ -309,7 +316,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               refine .box rfl ?_
               exact ih (sizeOf inner) (by
                 simp only [Value.box.sizeOf_spec] at hsize
-                omega) hwf rfl hinner rfl
+                omega) hwf hval rfl hinner rfl
           case lit | var | tuple | mutBorrow | shrBorrow | mutLoan
               | shrLoan | bot | adt | struct | cons => contradiction
           case resLoan | resBorrow => contradiction
@@ -318,6 +325,13 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hm, hrest⟩ := hwf.1
           have hlenvs : vs.length = (T_d.ctor m).fields.length := by
             simpa only [BC.TypeDecl.fieldTypes, List.length_map] using (hrest _ rfl).1
+          have hvs : Values.AllValidLifetimes Γv vs := by
+            cases αs with
+            | none => exact hval
+            | some _ => exact hval.2.2
+          have hlcvs : ∀ k (hk : k < vs.length), vs[k].toBC.LCv [] := fun k hk =>
+            (toBC_allLive ((Values.WellFormed.get hwf.2.1 k hk).weak hD)
+              (Values.AllValidLifetimes.get hvs k hk) rfl).toLCv
           cases cons with
           | true =>
               simp only [Value.toBC] at hforget
@@ -326,7 +340,8 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   obtain ⟨rfl, rfl, rfl, rfl⟩ := BC.Value.cons.inj he
                   refine .adt rfl hd hshape hlenτ.symm hm hlenvs
                     (by simp) (fun k hk => ?_)
-                  apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk) rfl ?_ rfl
+                  apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk)
+                    (Values.AllValidLifetimes.get hvs k hk) rfl ?_ rfl
                   · have hlt := Values.getElem_sizeOf_lt vs k hk
                     simp only [Value.adt.sizeOf_spec] at hsize
                     omega
@@ -354,15 +369,17 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                     (fun _ => ⟨lfts, rfl, (hlenα lfts rfl).symm, hwhole⟩) (fun k hk => ?_)
                   obtain ⟨hlenf, _, htype⟩ := hrest _ rfl
                   have hsub := htype trivial k hk (hlenf ▸ hk)
-                  apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk) rfl ?_ rfl
+                  apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk)
+                    (Values.AllValidLifetimes.get hvs k hk) rfl ?_ rfl
                   · have hlt := Values.getElem_sizeOf_lt vs k hk
                     simp only [Value.adt.sizeOf_spec] at hsize
                     omega
-                  · exact hsub.forgettable_left hD
-                      (Values.WellFormed.get hwf.2.1 k hk).toBC
-                        (BC.TypeDecl.fieldTypes_forgettable hD hd hlenτ
-                          hwf.2.2
-                          hlft hvars m (List.getElem_mem (hlenf ▸ hk))).change_indices.of_empty_alpha
+                  · exact hsub.forgettable_leftRec hD
+                      (Values.WellFormed.get hwf.2.1 k hk).toBC (hlcvs k hk)
+                        (BC.TypeDecl.fieldTypes_forgettableV hD hd
+                          (by simpa using (hlenα lfts rfl).symm) hlenτ
+                          hwf.2.2 (BC.Values.LCv_iff.mpr (fun τ hτ => (hval.2.1 τ hτ).toLCv))
+                          hlft (lc_coe_list lfts) hvars m (List.getElem_mem (hlenf ▸ hk))).change_indices.of_empty_alpha
               case struct hdB hlenαB hlenτB hone hfieldsEq hfields he =>
                   obtain ⟨rfl, rfl, rfl⟩ := BC.Value.adt.inj he
                   subst hfieldsEq
@@ -373,12 +390,13 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                     (fun _ => ⟨lfts, rfl, (hlenα lfts rfl).symm, hwhole⟩) (fun k hk => ?_)
                   obtain ⟨hlenf, _, htype⟩ := hrest _ rfl
                   have hsub := htype trivial k hk (hlenf ▸ hk)
-                  apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk) rfl ?_ rfl
+                  apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk)
+                    (Values.AllValidLifetimes.get hvs k hk) rfl ?_ rfl
                   · have hlt := Values.getElem_sizeOf_lt vs k hk
                     simp only [Value.adt.sizeOf_spec] at hsize
                     omega
-                  · exact hsub.forgettable_left hD
-                      (Values.WellFormed.get hwf.2.1 k hk).toBC
+                  · exact hsub.forgettable_leftRec hD
+                      (Values.WellFormed.get hwf.2.1 k hk).toBC (hlcvs k hk)
                       (hfields k (hlenf ▸ hk))
               case lit | var | tuple | box | mutBorrow | shrBorrow
                   | mutLoan | shrLoan | bot | cons => contradiction
