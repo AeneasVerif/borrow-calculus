@@ -35,6 +35,7 @@ public import BorrowCheck.BC.Proofs.HR.ClosedRec
 public import BorrowCheck.BC.Proofs.HR.Desanitize
 public import BorrowCheck.BC.Proofs.HR.LCvSubst
 public import BorrowCheck.BC.Proofs.HR.Open
+public import BorrowCheck.BC.Proofs.HR.FOpen
 
 @[expose] public section
 

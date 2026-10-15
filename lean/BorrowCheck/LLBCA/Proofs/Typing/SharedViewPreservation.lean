@@ -247,7 +247,7 @@ private theorem SharedSubtypeVT.activatedLoan_payload_aux {D : BC.DeclCtx} {Δ :
 
 private theorem SharedSubtypeVT.activatedBorrow_payload_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {source : Value} {τ : BC.Value}
-    (hD : D.WellFormed) (h : SharedSubtypeVT D Δ Γ source τ) :
+    (h : SharedSubtypeVT D Δ Γ source τ) :
     ∀ {α β : Option Lifetime} {p f : BC.Value} {v : Value}
       {Γwf : LftCtx} {Α : BC.LftSet} {ad : Bool},
       source = .activatedResBorrow α p β f v →
@@ -257,10 +257,7 @@ private theorem SharedSubtypeVT.activatedBorrow_payload_aux {D : BC.DeclCtx} {Δ
       intro α β p f v Γwf Α ad he hw
       subst hv
       cases he
-      subst ht
-      apply hi.trans hD hw.2.1
-      exact .transRule (.resBorrowRight rfl rfl)
-        (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl))
+      exact .resBorrowRight ht hi
   | activatedResBorrowSkip hv hi ih =>
       intro α β p f v Γwf Α ad he hw
       subst hv
@@ -2429,7 +2426,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       intro Α Λ v v' b b' α α' β β' p p' f f' hv hv' hs hi ht ih
         fuel Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
       subst v; subst v'
-      have hpayload := hshared.activatedBorrow_payload_aux hD rfl hwf
+      have hpayload := hshared.activatedBorrow_payload_aux rfl hwf
       exact .activatedResBorrowSkip rfl
         (ih fuel Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf.2.1 hpayload)
     case activatedResLoanLeft =>
@@ -2443,7 +2440,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         fuel Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf hshared
       subst v
       exact ih fuel Γ' τ hsize hΓΓ' hWfΓ' Αw hret hwf.2.1
-        (hshared.activatedBorrow_payload_aux hD rfl hwf)
+        (hshared.activatedBorrow_payload_aux rfl hwf)
     case resLoan => intros; trivial
     case resBorrow => intros; trivial
     case cyclicResLoan => intros; trivial

@@ -808,11 +808,19 @@ theorem SharedDTF.toSubtypeDTF {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
         SharedDTF.toSubtypeDTF hD (h k hk) (hsf k hk) (htf k _) Α)
   | .fnPtr .. =>
     /- TODO(HR, blocker B8): the DeepTF `fnPtr` case wraps an opaque core
-       `SharedSubtype` derivation, whose premises live under the opened context
-       `Γ ∪ {βs, open C'}`. Turning it into a core `Subtype` derivation needs a
-       core shared-to-ordinary conversion for opened, callable-at-bound
-       signatures, which does not exist yet (the polarity lemma here is
-       DeepTF-only). -/
+       `SharedSubtype` derivation. F-open (`SharedSubtype.fnPtr_open_of_LCv`,
+       HR/FOpen.lean) turns it into the premises of `SharedSubtype-FnPtr`; the
+       constraint premise carries over to `Subtype-FnPtr` unchanged, and the
+       opened inputs/output are callable (bound lifetimes become the fresh,
+       live `βs`). What is missing is the recursive conversion of those opened
+       *core* shared premises: re-normalizing them (`toDeepTFRec`) and calling
+       this lemma again has no decreasing measure, since the `consAdt` /
+       `adtStruct` / `adtStructAdt` cases unfold declared fields, which may be
+       larger than the endpoints (recursive `has Callable` types). The statement
+       is believed true (every shared rule between callable types is mirrored);
+       a proof needs a trans-free form whose `fnPtr` premises are themselves
+       deep (cut of two `fnPtr` steps by `FnPtrPremS.trans`), so that the
+       recursion is structural. -/
     sorry
 
 /-- The variance-indexed companion of `SharedDTF.toSubtypeDTF`. -/
