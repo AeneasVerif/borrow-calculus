@@ -452,8 +452,19 @@ private theorem shared_constructorFields
         intro fs hf
         cases Option.some.inj hf
         refine ⟨_, rfl, sharedList_of_get (by simp only [BC.TypeDecl.fieldTypes, List.length_map]) ?_⟩
-        exact BC.TypeDecl.fieldTypes_sharedSubtype (hD.consistent hd) (hD.wfVarianceCond hd)
-          (hD.wellFormedCtors hd) hok hnα hl hnτ ht
+        by_cases hlc : BC.SubstArgsLC as bs
+        · exact BC.TypeDecl.fieldTypes_sharedSubtype (hD.consistent hd) (hD.wfVarianceCond hd)
+            (hD.wellFormedCtors hd) hok hlc hnα hl hnτ ht
+        · /- TODO(HR, B3 fallout — closedness of the ADT arguments): the declared-field
+             transport `TypeDecl.fieldTypes_sharedSubtype` needs the lifetime arguments of
+             one of the two ADT types to be locally closed (`BC.SubstArgsLC`). Without it
+             this step is false (report entry 55: the same dangling bound argument on both
+             sides yields an unentailable function-pointer constraint), so the lemma needs
+             closedness hypotheses on its endpoints, with the induction run on
+             `subtypeBlock_closedRec` (its `Trans` case has an arbitrary intermediate
+             type), threaded to the callers of `unfold_constructor_of_subtype` and
+             `constructor_common_refinement_of_subtype`. -/
+          sorry
       · exact ⟨none, by simp only [constructorFields, if_neg hU], fieldsBelow_none xs⟩
   case cons =>
       intro Γ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih T Td c hD hT hc hw hsource xs hx

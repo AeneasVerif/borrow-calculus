@@ -249,6 +249,13 @@ theorem Value.AllValidLifetimes.toLCv {Γ : LftCtx} {τ : Value} {A : List Nat}
     (h : τ.AllValidLifetimes Γ A) : τ.LCv A :=
   Value.AllValidLifetimes.toLCv' τ A h
 
+/-- The lifetime arguments of an ADT closed outside its layout annotations are
+    locally closed. -/
+theorem Value.LCv.adt_lft {A : List Nat} {T : String} {αs : List (Option LftVar)}
+    {τs : List Value} (h : (Value.adt T αs τs).LCv A) : ∀ α ∈ αs, LftVar.LC A α := by
+  simp only [Value.LCv] at h
+  exact h.1
+
 end BorrowCheck.BC
 
 end

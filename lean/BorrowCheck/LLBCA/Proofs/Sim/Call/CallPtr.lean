@@ -304,9 +304,8 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
      inputs, entailment of the bound constraints) and the `∅ ↦ γ` analogue of the
      removed pre-higher-ranked lemmas `callPtr_substEmpty_signature`,
      `callPtr_substEmpty_clauses` and `callPtr_constraints`.
-     Deferred by the owner. A gap in the proof technique, not a BC
-     unsoundness (investigation report on B18): the reduction to an unchanged
-     BC `Eval-Call` fails on calls that BC `Eval-CallPtr` accepts.
+     Deferred by the owner. Not a BC unsoundness (investigation report on
+     B18), but this conclusion is false on calls that BC `Eval-CallPtr` accepts:
      E2: `f<T>() -> Opt<T>` at `T = for<1> fn(&l u8)`, the visible output
      subtyped to `Opt<for<1> fn(&⟨0,0⟩ u8) where l ≤ ⟨0,0⟩>`; after `l` ends, the
      only `∅ ↦ γ` instance `for<1> fn(&γ u8)` cannot be widened to the output
@@ -314,6 +313,14 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
      E3: `f<T>() -> (Opt<T>, Opt<T>)` with two different visible outputs
      (`… where l ≤ ⟨0,0⟩` and `for<1> fn(&k u8)`, `l ≤ k`): after `l` ends, no
      instance with live lifetimes satisfies both widenings.
+     E9 (no type parameter, `Tests/CallPtrDeadLifetimeArg.lean`): `f<'a>(x:
+     fn(for<1> fn(&'a u32)))` called through `f::<l>` after `l` ends, with
+     `x : fn(for<1> fn(&⟨0,0⟩ u32))`; no live instance `λ` of `'a` types `x`
+     (it needs `λ ≤ β` for the fresh opened `β`): the LLBCα rules
+     `Eval-CallPtr-Body-*` themselves cannot fire, so the simulation of
+     `Eval-CallPtr` fails with the current LLBCα rules whatever the proof
+     technique, and the parametric (`var T#`) scheme does not help
+     (counterexample E9 of the B18 proof journal).
      Candidate fix (a BC change, deferred by the owner): a "bottom" `γ` in
      `Γ ∪ {β⃗, C}`, below every opened lifetime. -/
   sorry

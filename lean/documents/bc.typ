@@ -1816,11 +1816,14 @@
       $#pwfvariance($D$, $"shared"$, $p$, $T_(d)$, $#tcons($U$, $n$, $tau s$, $upsilon s$)$)$,
     ) $)
   #v(1.4em)
-  #align(center, $ #nrule(
+  #align(center, text(size: 8pt, $ #nrule(
       name: [WfVariance-FnPtr],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $forall k < #kw("len")\(tau s\), #pwfvariance($D$, $"shared"$, $#vreverse($p$)$, $T_(d)$, $tau s_(k)$)$, $#pwfvariance($D$, $"shared"$, $p$, $T_(d)$, $tau_(0)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $forall k < #kw("len")\(tau s\), #pwfvariance($D$, $"shared"$, $#vreverse($p$)$, $T_(d)$, $tau s_(k)$)$, $#pwfvariance($D$, $"shared"$, $p$, $T_(d)$, $tau_(0)$)$, $& forall c in C, forall ell, forall ell', c."shorter" = #psome($ell$) \
+  & quad arrow.r.double c."longer" = #psome($ell'$) \
+  & quad arrow.r.double #pwfvarlft($T_(d)$, $ell$, $#vreverse($p$)$) \
+  & quad and #pwfvarlft($T_(d)$, $ell'$, $p$)$),
       $#pwfvariance($D$, $"shared"$, $p$, $T_(d)$, $#tfnptr($n$, $C$, $tau s$, $tau_(0)$)$)$,
-    ) $)
+    ) $))
   #v(1.4em)
   #grid(
     columns: 2,

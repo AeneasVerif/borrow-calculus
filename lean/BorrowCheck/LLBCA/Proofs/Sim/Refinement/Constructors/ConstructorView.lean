@@ -247,7 +247,7 @@ theorem SharedSubtype.unfold_constructor
       (hargs' _ (List.getElem_mem (by omega))) (hτ j hj).toShape
   · exact TypeDecl.fieldTypes_sharedSubtype
       (hD.consistent hT) (hD.wfVarianceCond hT) (hD.wellFormedCtors hT)
-      hok hlenα hα hlenτ hτ
+      hok (.inl (Value.WellFormed.adt_iff.mp hwf).2.2) hlenα hα hlenτ hτ
 
 /-- At a folded ADT leaf, specialize the INITIAL header at its own arguments
     to obtain a genuine common refinement. The selected CURRENT header need

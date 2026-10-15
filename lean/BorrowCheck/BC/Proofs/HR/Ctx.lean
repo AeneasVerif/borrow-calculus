@@ -245,6 +245,32 @@ theorem LftCtx.extend_satisfiesList_self (Γ : LftCtx) (βs : List Lifetime)
     · exact .deadLe (.mem hu)
   · exact (hs b hcs).elim
 
+open Classical in
+/-- A constraint without bound lifetimes holds in the context extended with the
+    constraints it belongs to (see `LftCtx.extend_satisfiesList_self`). -/
+theorem LftCtx.extend_satisfies_of_mem (Γ : LftCtx) (βs : List Lifetime)
+    {C : List LftVarConstraint} {c : LftVarConstraint} (hc : c ∈ C)
+    (hs : ∀ b, c.shorter ≠ some (.bound b)) (hl : ∀ b, c.longer ≠ some (.bound b)) :
+    LftLe (Γ.extend βs C) c.shorter c.longer := by
+  rw [LftCtx.extend_eq_killSet]
+  rcases hcs : c.shorter with _ | ⟨u | b⟩
+  · exact .deadLe .empty
+  · by_cases hu : u ∈ ((Γ.extendPre βs C).killSet (Γ.extendKilled βs C)).live
+    · have huP : u ∈ (Γ.extendPre βs C).live := (Finset.mem_filter.mp hu).1
+      have hnk : u ∉ Γ.extendKilled βs C :=
+        fun hk => (Finset.mem_filter.mp hu).2 ⟨u, hk, .refl rfl⟩
+      rcases hcl : c.longer with _ | ⟨v | b⟩
+      · exact (hnk (LftCtx.mem_extendKilled.mpr
+          ⟨huP, c, hc, hcs, by rw [hcl]; exact .empty⟩)).elim
+      · by_cases hv : v ∈ (Γ.extendPre βs C).live
+        · exact (LftLe.assum
+            (LftCtx.mem_extendPre_constraints_of hc hcs hcl huP hv)).killSet_mono _
+        · exact (hnk (LftCtx.mem_extendKilled.mpr
+            ⟨huP, c, hc, hcs, by rw [hcl]; exact .mem hv⟩)).elim
+      · exact (hl b hcl).elim
+    · exact .deadLe (.mem hu)
+  · exact (hs b hcs).elim
+
 /-- The constraints of a locally closed function pointer, opened with fresh
     lifetimes, hold in the context they extend. -/
 theorem LftCtx.extend_satisfiesList_openBody (Γ : LftCtx) {n : Nat}

@@ -82,9 +82,11 @@ private theorem WfVariance.of_le {shared : Bool} {T_d : TypeDecl} {q : Variance}
       exact ⟨ℓ, hℓs, hℓ.of_le (Variance.compose_le_compose hpq _)⟩
   | cons heq _ ihw =>
       exact fun hpq => .cons heq (fun k hk => ihw k hk hpq)
-  | fnPtr heq _ _ ihs ih =>
+  | fnPtr heq _ _ hC ihs ih =>
       exact fun hpq => .fnPtr heq (fun k hk => ihs k hk (Variance.reverse_le_reverse hpq))
-        (ih hpq)
+        (ih hpq) (fun c hc ℓ ℓ' hs hl =>
+          ⟨(hC c hc ℓ ℓ' hs hl).1.of_le (Variance.reverse_le_reverse hpq),
+            (hC c hc ℓ ℓ' hs hl).2.of_le hpq⟩)
   | bot heq => exact fun _ => .bot heq
 
 /-- **`WfVariance` is monotone in the `shared` flag.**  Only the two shared-loan
@@ -112,7 +114,7 @@ private theorem WfVariance.shared_mono {T_d : TypeDecl} {p : Variance} {sh : Boo
   | box heq _ ih => exact .box heq ih
   | adt heq hd hlenα hl hlenτ _ ih => exact .adt heq hd hlenα hl hlenτ ih
   | cons heq _ ihw => exact .cons heq ihw
-  | fnPtr heq _ _ ihs ih => exact .fnPtr heq ihs ih
+  | fnPtr heq _ _ hC ihs ih => exact .fnPtr heq ihs ih hC
   | bot heq => exact .bot heq
 
 /-- A `shared = false` derivation is available at any flag. -/
@@ -129,6 +131,251 @@ def tyD (T_d : TypeDecl) (τs : List Value) (j : Nat)
     (hj : j < T_d.typeVars.length) : Value :=
   (T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name)
 
+/-! ### No empty lifetime in an instantiated declared type -/
+
+theorem Value.noEmptyLifetime_shiftLft :
+    ∀ τ : Value, ∀ c, τ.noEmptyLifetime → (τ.shiftLft c).noEmptyLifetime := by
+  have hopt : ∀ {α : Option LftVar} {c : Nat}, α ≠ none → α.map (LftVar.shift c) ≠ none := by
+    intro α c h
+    simpa using h
+  intro τ
+  induction τ using Value.induct with
+  | lit | var | symbolic => intro _ _; simp only [Value.shiftLft, Value.noEmptyLifetime]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro c h
+      simp only [Value.shiftLft, Value.noEmptyLifetime] at h ⊢
+      exact ⟨ih₀ c h.1, ih₁ c h.2⟩
+  | resLoan _ _ _ _ _ ihp ihc ihf =>
+      intro c h
+      simp only [Value.shiftLft, Value.noEmptyLifetime] at h ⊢
+      exact ⟨hopt h.1, hopt h.2.1, ihp c h.2.2.1, ihc c h.2.2.2.1, ihf c h.2.2.2.2⟩
+  | resBorrow _ _ _ _ ihp ihf =>
+      intro c h
+      simp only [Value.shiftLft, Value.noEmptyLifetime] at h ⊢
+      exact ⟨hopt h.1, hopt h.2.1, ihp c h.2.2.1, ihf c h.2.2.2⟩
+  | tuple vs ih =>
+      intro c h
+      simp only [Value.shiftLft, Value.noEmptyLifetime, List.mem_map] at h ⊢
+      rintro _ ⟨v, hv, rfl⟩
+      exact ih v hv c (h v hv)
+  | mutBorrow _ _ _ ihp ihc =>
+      intro c h
+      simp only [Value.shiftLft, Value.noEmptyLifetime] at h ⊢
+      exact ⟨hopt h.1, ihp c h.2.1, ihc c h.2.2⟩
+  | shrBorrow _ _ ih =>
+      intro c h
+      simp only [Value.shiftLft, Value.noEmptyLifetime] at h ⊢
+      exact ⟨hopt h.1, ih c h.2⟩
+  | mutLoan _ _ ih =>
+      intro c h
+      simp only [Value.shiftLft, Value.noEmptyLifetime] at h ⊢
+      exact ⟨hopt h.1, ih c h.2⟩
+  | shrLoan _ _ ih =>
+      intro c h
+      simp only [Value.shiftLft, Value.noEmptyLifetime] at h ⊢
+      exact ⟨hopt h.1, ih c h.2⟩
+  | box _ ih =>
+      intro c h
+      simp only [Value.shiftLft, Value.noEmptyLifetime] at h ⊢
+      exact ih c h
+  | bot _ ih =>
+      intro c h
+      simp only [Value.shiftLft, Value.noEmptyLifetime] at h ⊢
+      exact ih c h
+  | adt _ βs vs ih =>
+      intro c h
+      simp only [Value.shiftLft, Value.noEmptyLifetime, List.mem_map] at h ⊢
+      refine ⟨?_, ?_⟩
+      · rintro _ ⟨β, hβ, rfl⟩
+        exact hopt (h.1 β hβ)
+      · rintro _ ⟨v, hv, rfl⟩
+        exact ih v hv c (h.2 v hv)
+  | cons _ _ vs ws ihv ihw =>
+      intro c h
+      simp only [Value.shiftLft, Value.noEmptyLifetime, List.mem_map] at h ⊢
+      refine ⟨?_, ?_⟩
+      · rintro _ ⟨v, hv, rfl⟩
+        exact ihv v hv c (h.1 v hv)
+      · rintro _ ⟨w, hw, rfl⟩
+        exact ihw w hw c (h.2 w hw)
+  | fnPtr _ C vs τ ihs ih =>
+      intro c h
+      simp only [Value.shiftLft, Value.noEmptyLifetime, List.mem_map,
+        LftVarConstraint.shift] at h ⊢
+      refine ⟨?_, ?_, ih (c + 1) h.2.2⟩
+      · rintro _ ⟨γ, hγ, rfl⟩
+        exact ⟨hopt (h.1 γ hγ).1, hopt (h.1 γ hγ).2⟩
+      · rintro _ ⟨v, hv, rfl⟩
+        exact ihs v hv (c + 1) (h.2.1 v hv)
+
+theorem Value.noEmptyLifetime_substDecl {T_d : TypeDecl}
+    {αs : List (Option LftVar)} {τs : List Value}
+    (hlen : T_d.lifetimes.length = αs.length)
+    (hαs : ∀ α ∈ αs, α ≠ none)
+    (hτs : ∀ τ ∈ τs, τ.noEmptyLifetime) :
+    ∀ {f : Value}, f.noEmptyLifetime →
+      (∀ a ∈ f.allLifetimes, a ∈ T_d.boundLifetimes) →
+      (f.substDecl T_d αs τs).noEmptyLifetime := by
+  have hopt : ∀ {αs : List (Option LftVar)}, T_d.lifetimes.length = αs.length →
+      (∀ α ∈ αs, α ≠ none) → ∀ {β : Option LftVar}, β ≠ none →
+      (∀ a, β = some (.free a) → a ∈ T_d.boundLifetimes) →
+      T_d.substLftVar αs β ≠ none := by
+    intro αs hlen hαs β hne hb
+    rcases β with _ | (a | b)
+    · exact (hne rfl).elim
+    · exact hαs _ (TypeDecl.lftArg_mem (hb a rfl) hlen)
+    · simp [TypeDecl.substLftVar]
+  intro f
+  induction f using Value.induct generalizing αs τs with
+  | symbolic => intro hn hb; simp only [Value.substDecl, Value.noEmptyLifetime]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro hn hb
+      simp only [Value.noEmptyLifetime] at hn
+      simp only [Value.substDecl, Value.noEmptyLifetime]
+      exact ⟨ih₀ hlen hαs hτs hn.1 (fun a ha => hb a (by simp [Value.allLifetimes, ha])),
+        ih₁ hlen hαs hτs hn.2 (fun a ha => hb a (by simp [Value.allLifetimes, ha]))⟩
+  | resLoan _ _ _ _ _ ihp ihc ihf =>
+      intro hn hb
+      simp only [Value.noEmptyLifetime] at hn
+      simp only [Value.substDecl, Value.noEmptyLifetime]
+      exact ⟨hopt hlen hαs hn.1 (fun a ha => hb a (by simp [Value.allLifetimes, ha])),
+        hopt hlen hαs hn.2.1 (fun a ha => hb a (by simp [Value.allLifetimes, ha])),
+        ihp hlen hαs hτs hn.2.2.1 (fun a ha => hb a (by simp [Value.allLifetimes, ha])),
+        ihc hlen hαs hτs hn.2.2.2.1 (fun a ha => hb a (by simp [Value.allLifetimes, ha])),
+        ihf hlen hαs hτs hn.2.2.2.2 (fun a ha => hb a (by simp [Value.allLifetimes, ha]))⟩
+  | resBorrow _ _ _ _ ihp ihf =>
+      intro hn hb
+      simp only [Value.noEmptyLifetime] at hn
+      simp only [Value.substDecl, Value.noEmptyLifetime]
+      exact ⟨hopt hlen hαs hn.1 (fun a ha => hb a (by simp [Value.allLifetimes, ha])),
+        hopt hlen hαs hn.2.1 (fun a ha => hb a (by simp [Value.allLifetimes, ha])),
+        ihp hlen hαs hτs hn.2.2.1 (fun a ha => hb a (by simp [Value.allLifetimes, ha])),
+        ihf hlen hαs hτs hn.2.2.2 (fun a ha => hb a (by simp [Value.allLifetimes, ha]))⟩
+  | lit => intro hne hb; simp only [Value.substDecl, Value.noEmptyLifetime]
+  | var a =>
+      intro hne hb
+      simp only [Value.substDecl, TypeDecl.tyArg]
+      split
+      · rename_i i hi
+        cases hτ : τs[i]? with
+        | none => trivial
+        | some τ => exact hτs τ (List.mem_of_getElem? hτ)
+      · trivial
+  | tuple fs ih =>
+      intro hne hb
+      simp only [Value.noEmptyLifetime, Value.allLifetimes] at hne hb
+      simp only [Value.substDecl, Value.noEmptyLifetime, List.mem_map]
+      rintro _ ⟨f, hf, rfl⟩
+      exact ih f hf hlen hαs hτs (hne f hf)
+        (fun a ha => hb a (Values.mem_foldl_allLifetimes hf ha))
+  | fnPtr n C fs f ihs ih =>
+      intro hne hb
+      simp only [Value.noEmptyLifetime, Value.allLifetimes] at hne hb
+      simp only [Value.substDecl, Value.noEmptyLifetime, List.mem_map,
+        TypeDecl.substConstraints]
+      have hlen' : T_d.lifetimes.length = (αs.map (·.map (LftVar.shift 0))).length := by
+        simpa using hlen
+      have hαs' : ∀ α ∈ αs.map (·.map (LftVar.shift 0)), α ≠ none := by
+        intro α hα
+        obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hα
+        simpa using hαs β hβ
+      have hτs' : ∀ τ ∈ τs.map (Value.shiftLft 0), τ.noEmptyLifetime := by
+        intro τ hτ
+        obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
+        exact Value.noEmptyLifetime_shiftLft v 0 (hτs v hv)
+      have hbC : ∀ c ∈ C, ∀ a, (c.shorter = some (.free a) ∨ c.longer = some (.free a)) →
+          a ∈ T_d.boundLifetimes := fun c hc a ha =>
+        hb a (Finset.mem_union_left _ (Finset.mem_union_left _
+          (LftVarConstraint.mem_lifetimes_iff.mpr ⟨c, hc, by simpa using ha⟩)))
+      refine ⟨?_, ?_, ih hlen' hαs' hτs' hne.2.2
+        (fun a ha => hb a (Finset.mem_union_right _ ha))⟩
+      · rintro _ ⟨c, hc, rfl⟩
+        exact ⟨hopt hlen' hαs' (hne.1 c hc).1 (fun a ha => hbC c hc a (.inl ha)),
+          hopt hlen' hαs' (hne.1 c hc).2 (fun a ha => hbC c hc a (.inr ha))⟩
+      · rintro _ ⟨g, hg, rfl⟩
+        exact ihs g hg hlen' hαs' hτs' (hne.2.1 g hg)
+          (fun a ha => hb a (Finset.mem_union_left _
+            (Finset.mem_union_right _ (Values.mem_foldl_allLifetimes hg ha))))
+  | mutBorrow β p c ihp ihc =>
+      intro hne hb
+      simp only [Value.noEmptyLifetime, Value.allLifetimes] at hne hb
+      simp only [Value.substDecl, Value.noEmptyLifetime]
+      refine ⟨hopt hlen hαs hne.1 (fun a ha => hb a ?_), ihp hlen hαs hτs hne.2.1 ?_, ihc hlen hαs hτs hne.2.2 ?_⟩
+      · simp only [ha]
+        exact Finset.mem_union_left _ (Finset.mem_union_left _ (by simp))
+      · exact fun a ha => hb a (Finset.mem_union_left _ (Finset.mem_union_right _ ha))
+      · exact fun a ha => hb a (Finset.mem_union_right _ ha)
+  | shrBorrow β τ ih =>
+      intro hne hb
+      simp only [Value.noEmptyLifetime, Value.allLifetimes] at hne hb
+      simp only [Value.substDecl, Value.noEmptyLifetime]
+      refine ⟨hopt hlen hαs hne.1 (fun a ha => hb a ?_), ih hlen hαs hτs hne.2 ?_⟩
+      · simp only [ha]
+        exact Finset.mem_union_left _ (by simp)
+      · exact fun a ha => hb a (Finset.mem_union_right _ ha)
+  | mutLoan β τ ih =>
+      intro hne hb
+      simp only [Value.noEmptyLifetime, Value.allLifetimes] at hne hb
+      simp only [Value.substDecl, Value.noEmptyLifetime]
+      refine ⟨hopt hlen hαs hne.1 (fun a ha => hb a ?_), ih hlen hαs hτs hne.2 ?_⟩
+      · simp only [ha]
+        exact Finset.mem_union_left _ (by simp)
+      · exact fun a ha => hb a (Finset.mem_union_right _ ha)
+  | shrLoan β τ ih =>
+      intro hne hb
+      simp only [Value.noEmptyLifetime, Value.allLifetimes] at hne hb
+      simp only [Value.substDecl, Value.noEmptyLifetime]
+      refine ⟨hopt hlen hαs hne.1 (fun a ha => hb a ?_), ih hlen hαs hτs hne.2 ?_⟩
+      · simp only [ha]
+        exact Finset.mem_union_left _ (by simp)
+      · exact fun a ha => hb a (Finset.mem_union_right _ ha)
+  | box τ ih =>
+      simpa only [Value.substDecl, Value.noEmptyLifetime, Value.allLifetimes] using
+        ih hlen hαs hτs
+  | adt U βs fs ih =>
+      intro hne hb
+      simp only [Value.noEmptyLifetime, Value.allLifetimes] at hne hb
+      simp only [Value.substDecl, Value.noEmptyLifetime, List.mem_map]
+      refine ⟨?_, ?_⟩
+      · rintro _ ⟨β, hβ, rfl⟩
+        exact hopt hlen hαs (hne.1 β hβ) (fun a ha => hb a (Finset.mem_union_left _ (by
+          simp only [List.mem_toFinset, List.mem_flatMap]
+          exact ⟨β, hβ, by simp [ha, LftVar.toFree?]⟩)))
+      · rintro _ ⟨f, hf, rfl⟩
+        exact ih f hf hlen hαs hτs (hne.2 f hf)
+          (fun a ha => hb a (Finset.mem_union_right _ (Values.mem_foldl_allLifetimes hf ha)))
+  | cons U n fs gs ihf ihg =>
+      intro hne hb
+      simp only [Value.noEmptyLifetime, Value.allLifetimes] at hne hb
+      simp only [Value.substDecl, Value.noEmptyLifetime, List.mem_map]
+      refine ⟨?_, ?_⟩
+      · rintro _ ⟨f, hf, rfl⟩
+        exact ihf f hf hlen hαs hτs (hne.1 f hf)
+          (fun a ha => hb a (Finset.mem_union_left _ (Values.mem_foldl_allLifetimes hf ha)))
+      · rintro _ ⟨g, hg, rfl⟩
+        exact ihg g hg hlen hαs hτs (hne.2 g hg)
+          (fun a ha => hb a (Finset.mem_union_right _ (Values.mem_foldl_allLifetimes hg ha)))
+  | bot τ ih =>
+      simpa only [Value.substDecl, Value.noEmptyLifetime, Value.allLifetimes] using
+        ih hlen hαs hτs
+
+theorem TypeDecl.fieldTypes_noEmptyLifetime {D : DeclCtx} (hD : D.WellFormed)
+    {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d)
+    {βs : List (Option LftVar)} {υs : List Value}
+    (hlen : U_d.lifetimes.length = βs.length)
+    (hβ : ∀ β ∈ βs, β ≠ none) (hυ : ∀ υ ∈ υs, υ.noEmptyLifetime)
+    {n : Nat} {f : Value} (hf : f ∈ U_d.fieldTypes n βs υs) :
+    f.noEmptyLifetime := by
+  obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hf
+  have hctor : U_d.ctor n ∈ U_d.constructors := by
+    simp only [TypeDecl.ctor] at hg ⊢
+    cases hn : U_d.constructors[n]? with
+    | none => rw [hn] at hg; simp at hg
+    | some Ctor => simpa using List.mem_of_getElem? hn
+  exact Value.noEmptyLifetime_substDecl hlen hβ hυ
+    ((hD.1 U U_d hd).1.2.1 _ hctor g hg)
+    (fun a ha => ((hD.1 U U_d hd).1.1 _ hctor g hg).1 ha)
+
 /-- A *declared* type together with the side conditions every declared field
     type satisfies: it is well varianced for `T_d`'s binders and well formed at
     those binders (whence, by `Value.WellFormed.arityOk`, the ADT arity
@@ -140,6 +387,8 @@ structure WfDeclTy (D : DeclCtx) (shared : Bool) (p : Variance) (T_d : TypeDecl)
   variance : WfVariance D shared p T_d f
   /-- the type is well formed at `T_d`'s own binders -/
   wf : f.WellFormed D T_d.boundTyVarCtx
+  /-- no empty lifetime occurs in the type (`TypeDecl.Consistent`) -/
+  noEmpty : f.noEmptyLifetime
 
 theorem WfDeclTy.arity {shared p} {T_d : TypeDecl} {f : Value}
     (h : WfDeclTy D shared p T_d f) : f.ArityOk D :=
@@ -150,6 +399,8 @@ theorem WfDeclTy.arity {shared p} {T_d : TypeDecl} {f : Value}
 structure SubstHdr (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
     (αs αs' : List (Option LftVar)) (τs τs' : List Value) : Prop where
   wf : SubstWfOk D T_d Δ τs τs'
+  /-- the lifetime arguments of one side are locally closed (`SubstArgsLC`) -/
+  lc : SubstArgsLC αs αs'
   lft : ∀ l (hl : l < T_d.lifetimes.length),
     LftComp Γ (T_d.lifetimes[l]).variance
       (T_d.lftArg αs (T_d.lifetimes[l]).name)
@@ -249,7 +500,7 @@ theorem SubstHdr.transport {Γ Γ' : LftCtx} {T_d : TypeDecl}
   hf.variance.substDeclShared hdr.shape
     (fun l hl => (hdr.lft l hl).mono hΓ)
     (fun j hj => (hdr.tyV j hj).mono hΓ)
-    hdr.wf hf.wf hf.arity
+    hdr.wf hdr.lc hf.wf hf.arity hf.noEmpty
 
 /-! ### Inverting `WfVariance` at a known head
 
@@ -374,13 +625,17 @@ down. `WfDeclTy` bundles the two, and these are the inversions at each head. -/
 
 theorem WfDeclTy.box_inv {shared p} {T_d : TypeDecl} {g : Value}
     (h : WfDeclTy D shared p T_d (.box g)) : WfDeclTy D shared p T_d g :=
-  ⟨h.variance.box_inv, Value.WellFormed.box_iff.mp h.wf⟩
+  ⟨h.variance.box_inv, Value.WellFormed.box_iff.mp h.wf, (by
+      have hne := h.noEmpty
+      simp only [Value.noEmptyLifetime] at hne
+      exact hne)⟩
 
 theorem WfDeclTy.tuple_inv {shared p} {T_d : TypeDecl} {gs : List Value}
     (h : WfDeclTy D shared p T_d (.tuple gs)) :
     ∀ i (hi : i < gs.length), WfDeclTy D shared p T_d gs[i] := fun i hi =>
   ⟨h.variance.tuple_inv i hi,
-    Value.WellFormed.tuple_iff.mp h.wf gs[i] (List.getElem_mem hi)⟩
+    Value.WellFormed.tuple_iff.mp h.wf gs[i] (List.getElem_mem hi),
+    (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne gs[i] (List.getElem_mem hi))⟩
 
 /-- The promise side of a mutable borrow is well formed. -/
 private theorem WfDeclTy.promise_wf {shared p} {T_d : TypeDecl} {α : Option LftVar}
@@ -397,7 +652,10 @@ theorem WfDeclTy.mutBorrow_inv {shared p} {T_d : TypeDecl}
   obtain ⟨ℓ, rfl, hℓ, hg⟩ := h.variance.mutBorrow_inv
   have hw := Value.WellFormed.mutBorrow_iff.mp h.wf
   obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2.2.2
-  exact ⟨i, hi, rfl, hle, ⟨hg, hw.2.2.1⟩⟩
+  exact ⟨i, hi, rfl, hle, ⟨hg, hw.2.2.1, (by
+      have hne := h.noEmpty
+      simp only [Value.noEmptyLifetime] at hne
+      exact hne.2.2)⟩⟩
 
 theorem WfDeclTy.shrBorrow_inv {shared p} {T_d : TypeDecl}
     {α : Option LftVar} {g : Value}
@@ -408,7 +666,7 @@ theorem WfDeclTy.shrBorrow_inv {shared p} {T_d : TypeDecl}
   obtain ⟨ℓ, rfl, hℓ, hg⟩ := h.variance.shrBorrow_inv
   have hw := Value.WellFormed.shrBorrow_iff.mp h.wf
   obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2
-  exact ⟨i, hi, rfl, hle, ⟨hg, hw.1⟩⟩
+  exact ⟨i, hi, rfl, hle, ⟨hg, hw.1, (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2)⟩⟩
 
 theorem WfDeclTy.mutLoan_inv {shared p} {T_d : TypeDecl}
     {α : Option LftVar} {g : Value}
@@ -419,11 +677,12 @@ theorem WfDeclTy.mutLoan_inv {shared p} {T_d : TypeDecl}
   obtain ⟨ℓ, rfl, hℓ, hg⟩ := h.variance.mutLoan_inv
   have hw := Value.WellFormed.mutLoan_iff.mp h.wf
   obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2
-  exact ⟨i, hi, rfl, hle, ⟨hg, hw.1⟩⟩
+  exact ⟨i, hi, rfl, hle, ⟨hg, hw.1, (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2)⟩⟩
 
 theorem WfDeclTy.shrLoan_inv {p} {T_d : TypeDecl} {α : Option LftVar} {g : Value}
     (h : WfDeclTy D true p T_d (.shrLoan α g)) : WfDeclTy D true p T_d g :=
-  ⟨h.variance.shrLoan_inv, (Value.WellFormed.shrLoan_iff.mp h.wf).1⟩
+  ⟨h.variance.shrLoan_inv, (Value.WellFormed.shrLoan_iff.mp h.wf).1,
+    (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2)⟩
 
 theorem WfDeclTy.shrLoanRegular_inv {p} {T_d : TypeDecl}
     {α : Option LftVar} {g : Value}
@@ -434,13 +693,16 @@ theorem WfDeclTy.shrLoanRegular_inv {p} {T_d : TypeDecl}
   obtain ⟨ℓ, rfl, hℓ, hg⟩ := h.variance.shrLoanRegular_inv
   have hw := Value.WellFormed.shrLoan_iff.mp h.wf
   obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2
-  exact ⟨i, hi, rfl, hle, ⟨hg, hw.1⟩⟩
+  exact ⟨i, hi, rfl, hle, ⟨hg, hw.1, (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2)⟩⟩
 
 theorem WfDeclTy.mutBorrow_inv_promise {shared p} {T_d : TypeDecl}
     {α : Option LftVar} {gp gc : Value}
     (h : WfDeclTy D shared p T_d (.mutBorrow α gp gc)) :
     WfDeclTy D shared p.reverse T_d gp :=
-  ⟨h.variance.mutBorrow_inv_promise, h.promise_wf⟩
+  ⟨h.variance.mutBorrow_inv_promise, h.promise_wf, (by
+      have hne := h.noEmpty
+      simp only [Value.noEmptyLifetime] at hne
+      exact hne.2.1)⟩
 
 theorem WfDeclTy.adt_inv {shared p} {T_d : TypeDecl} {U : String}
     {U_d : TypeDecl}
@@ -457,7 +719,10 @@ theorem WfDeclTy.adt_inv {shared p} {T_d : TypeDecl} {U : String}
   obtain ⟨hlα, hcl, hlτ, hgl⟩ := h.variance.adt_inv hd
   have hw := Value.WellFormed.adt_iff.mp h.wf
   refine ⟨hlα, fun i hi => ?_, hlτ, fun j hj =>
-    ⟨hgl j hj, hw.2.1 gs[j] (List.getElem_mem hj)⟩⟩
+    ⟨hgl j hj, hw.2.1 gs[j] (List.getElem_mem hj), (by
+        have hne := h.noEmpty
+        simp only [Value.noEmptyLifetime] at hne
+        exact hne.2 gs[j] (List.getElem_mem hj))⟩⟩
   obtain ⟨ℓ, hcs, hℓ⟩ := hcl i hi
   obtain ⟨l, hl, rfl, hle⟩ := hℓ.free_of_LC (hcs ▸ hw.2.2 _ (List.getElem_mem hi))
   exact ⟨l, hl, hcs, hle⟩
@@ -468,12 +733,13 @@ theorem WfDeclTy.cons_inv {shared p} {T_d : TypeDecl} {U : String} {n : Nat}
     (∀ g ∈ gs, g.WellFormed D T_d.boundTyVarCtx) ∧
       ∀ k (hk : k < ws.length), WfDeclTy D shared p T_d ws[k] := by
   obtain ⟨hargs, -, hυ⟩ := Value.WellFormed.cons_iff.mp h.wf
-  exact ⟨hargs, fun k hk => ⟨h.variance.cons_inv k hk, hυ ws[k] (List.getElem_mem hk)⟩⟩
+  exact ⟨hargs, fun k hk => ⟨h.variance.cons_inv k hk, hυ ws[k] (List.getElem_mem hk),
+    (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2 ws[k] (List.getElem_mem hk))⟩⟩
 
 /-- The `shared = true` weakening, lifted to the bundle. -/
 theorem WfDeclTy.shared_mono {shared p} {T_d : TypeDecl} {f : Value}
     (h : WfDeclTy D shared p T_d f) : WfDeclTy D true p T_d f :=
-  ⟨h.variance.shared_mono, h.wf⟩
+  ⟨h.variance.shared_mono, h.wf, h.noEmpty⟩
 
 /-- A lifetime bound by `U_d` is the name of one of `U_d`'s binders. -/
 private theorem TypeDecl.exists_binder_of_mem_boundLifetimes {U_d : TypeDecl} {α : Lifetime}
@@ -565,11 +831,18 @@ private theorem WfVariance.shiftLft {sh : Bool} {p : Variance} {T_d : TypeDecl}
       refine .cons rfl (fun k hk => ?_)
       have hk' : k < υs.length := by simpa only [List.length_map] using hk
       simpa only [List.getElem_map] using ihw k hk' c
-  | @fnPtr _ _ _ _ _ _ τs _ heq _ _ ihs ih =>
+  | @fnPtr _ _ _ _ _ _ τs _ heq _ _ hC ihs ih =>
       intro c; subst heq; simp only [Value.shiftLft]
-      refine .fnPtr rfl (fun k hk => ?_) (ih (c + 1))
-      have hk' : k < τs.length := by simpa only [List.length_map] using hk
-      simpa only [List.getElem_map] using ihs k hk' (c + 1)
+      refine .fnPtr rfl (fun k hk => ?_) (ih (c + 1)) (fun γ hγ ℓ ℓ' hs hl => ?_)
+      · have hk' : k < τs.length := by simpa only [List.length_map] using hk
+        simpa only [List.getElem_map] using ihs k hk' (c + 1)
+      · simp only [LftVarConstraint.shift, List.mem_map] at hγ
+        obtain ⟨γ₀, hγ₀, rfl⟩ := hγ
+        simp only [Option.map_eq_some_iff] at hs hl
+        obtain ⟨ℓ₀, hs₀, rfl⟩ := hs
+        obtain ⟨ℓ₀', hl₀, rfl⟩ := hl
+        exact ⟨(hC γ₀ hγ₀ ℓ₀ ℓ₀' hs₀ hl₀).1.shift (c + 1),
+          (hC γ₀ hγ₀ ℓ₀ ℓ₀' hs₀ hl₀).2.shift (c + 1)⟩
   | bot heq =>
       intro c; subst heq; simp only [Value.shiftLft]; exact .bot rfl
 
@@ -792,7 +1065,7 @@ private theorem WfVariance.substDecl_flag_aux {T_d U_d : TypeDecl} {p : Variance
       intro _ _ _ _ _ _ _ _
       simp only [Value.substDecl]
       exact .bot rfl
-  | @fnPtr _ _ Ud _ _ _ gs g₀ heq _ _ ihs ih =>
+  | @fnPtr _ _ Ud _ _ _ gs g₀ heq _ _ hC ihs ih =>
       subst heq
       intro βs υs hlα hcl hlτ hgl hb hc
       /- Under the binder, the arguments are shifted: shifting keeps bound
@@ -818,15 +1091,29 @@ private theorem WfVariance.substDecl_flag_aux {T_d U_d : TypeDecl} {p : Variance
       refine .fnPtr rfl (fun k hk => ?_)
         (ih hnd hndt hlα' hcl' hlτ' hgl' (fun a ha => hb a (by
           simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha))
-          (hc.child Value.tyvars_fnPtr_out_sub))
-      have hk' : k < gs.length := by simpa only [List.length_map] using hk
-      simp only [List.getElem_map]
-      rw [Variance.compose_reverse]
-      exact ihs k hk' hnd hndt hlα' hcl' hlτ' hgl' (fun a ha => hb a (by
-        simpa only [Value.allLifetimes] using
-          Finset.mem_union_left _ (Finset.mem_union_right _
-            (Values.mem_foldl_allLifetimes (List.getElem_mem hk') ha))))
-        (hc.child (Value.tyvars_fnPtr_in_sub (List.getElem_mem hk')))
+          (hc.child Value.tyvars_fnPtr_out_sub)) (fun γ hγ ℓ ℓ' hs hl => ?_)
+      · have hk' : k < gs.length := by simpa only [List.length_map] using hk
+        simp only [List.getElem_map]
+        rw [Variance.compose_reverse]
+        exact ihs k hk' hnd hndt hlα' hcl' hlτ' hgl' (fun a ha => hb a (by
+          simpa only [Value.allLifetimes] using
+            Finset.mem_union_left _ (Finset.mem_union_right _
+              (Values.mem_foldl_allLifetimes (List.getElem_mem hk') ha))))
+          (hc.child (Value.tyvars_fnPtr_in_sub (List.getElem_mem hk')))
+      · simp only [TypeDecl.substConstraints, List.mem_map] at hγ
+        obtain ⟨γ₀, hγ₀, rfl⟩ := hγ
+        rcases hs₀ : γ₀.shorter with _ | ℓ₀
+        · simp [hs₀, TypeDecl.substLftVar] at hs
+        rcases hl₀ : γ₀.longer with _ | ℓ₀'
+        · simp [hl₀, TypeDecl.substLftVar] at hl
+        obtain ⟨hw, hw'⟩ := hC γ₀ hγ₀ ℓ₀ ℓ₀' hs₀ hl₀
+        obtain ⟨ℓ₁, h₁, hw₁⟩ := hw.substDecl hnd hlα' hcl'
+        obtain ⟨ℓ₂, h₂, hw₂⟩ := hw'.substDecl hnd hlα' hcl'
+        simp only [hs₀, h₁, Option.some.injEq] at hs
+        simp only [hl₀, h₂, Option.some.injEq] at hl
+        subst hs hl
+        rw [Variance.compose_reverse]
+        exact ⟨hw₁, hw₂⟩
 
 private theorem WfVariance.substDecl_flag {T_d U_d : TypeDecl} {p : Variance} {U : String}
     {βs : List (Option LftVar)} {υs : List Value} {sh₀ : Bool}
@@ -858,6 +1145,17 @@ theorem DeclCtx.WellFormed.lookup_nodup (hD : D.WellFormed)
     (U_d.lifetimes.map LftBinder.name).Nodup ∧
       (U_d.typeVars.map TyVarBinder.name).Nodup :=
   ⟨(hD.1 U U_d hd).1.2.2.2.1, (hD.1 U U_d hd).1.2.2.2.2.1⟩
+
+/-- The declared field types of any constructor index contain no empty lifetime. -/
+theorem DeclCtx.WellFormed.ctor_noEmptyLifetime (hD : D.WellFormed)
+    {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
+    {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) : τ.noEmptyLifetime := by
+  have hC : U_d.ctor n ∈ U_d.constructors := by
+    simp only [TypeDecl.ctor] at hτ ⊢
+    cases hn : U_d.constructors[n]? with
+    | none => rw [hn] at hτ; simp at hτ
+    | some C => simpa using List.mem_of_getElem? hn
+  exact (hD.consistent hd).2.1 _ hC τ hτ
 
 /-- Every lifetime of a declared field type is bound by the declaration: this is
     the first conjunct of `TypeDecl.Consistent`, and it is what
@@ -920,7 +1218,10 @@ theorem WfDeclTy.fieldType (hD : D.WellFormed) {shared : Bool} {T_d : TypeDecl}
     (hk : k < (U_d.fieldTypes n βs υs).length) :
     WfDeclTy D true p T_d ((U_d.fieldTypes n βs υs)[k]) :=
   ⟨WfVariance.fieldType_wf hD hd hadt.variance.shared_mono hk,
-    TypeDecl.fieldTypes_wellFormed hD hd hadt.wf k hk⟩
+    TypeDecl.fieldTypes_wellFormed hD hd hadt.wf k hk,
+    TypeDecl.fieldTypes_noEmptyLifetime hD hd (hadt.variance.adt_inv hd).1.symm
+      (by have hne := hadt.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.1)
+      (by have hne := hadt.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2) (List.getElem_mem hk)⟩
 
 /-- Every declared field type of every constructor is a `WfDeclTy` of its own
     declaration, at covariant polarity and `shared = true`. -/
@@ -928,7 +1229,8 @@ theorem DeclCtx.WellFormed.ctor_wfDeclTy (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
     {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
     WfDeclTy D true .covariant U_d τ :=
-  ⟨(hD.ctor_wfVariance hd n hτ).shared_mono, hD.ctor_wellFormed hd n hτ⟩
+  ⟨(hD.ctor_wfVariance hd n hτ).shared_mono, hD.ctor_wellFormed hd n hτ,
+    hD.ctor_noEmptyLifetime hd n hτ⟩
 
 /-- The `shared = false` companion of `WfDeclTy.fieldType`. -/
 theorem WfDeclTy.fieldType_false (hD : D.WellFormed) {T_d : TypeDecl}
@@ -939,7 +1241,10 @@ theorem WfDeclTy.fieldType_false (hD : D.WellFormed) {T_d : TypeDecl}
     (hk : k < (U_d.fieldTypes n βs υs).length) :
     WfDeclTy D false p T_d ((U_d.fieldTypes n βs υs)[k]) :=
   ⟨WfVariance.fieldType_wf_false hD hd hadt.variance hk,
-    TypeDecl.fieldTypes_wellFormed hD hd hadt.wf k hk⟩
+    TypeDecl.fieldTypes_wellFormed hD hd hadt.wf k hk,
+    TypeDecl.fieldTypes_noEmptyLifetime hD hd (hadt.variance.adt_inv hd).1.symm
+      (by have hne := hadt.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.1)
+      (by have hne := hadt.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2) (List.getElem_mem hk)⟩
 
 /-- The header comparison for a lifetime binder, read at the polarity the
     position demands. -/
@@ -973,7 +1278,7 @@ theorem SubstHdr.ofPositional {Γ : LftCtx} {T_d : TypeDecl}
     (hndl : (T_d.lifetimes.map LftBinder.name).Nodup)
     (hndt : (T_d.typeVars.map TyVarBinder.name).Nodup)
     {αs αs' : List (Option LftVar)} {τs τs' : List Value}
-    (hwf : SubstWfOk D T_d Δ τs τs')
+    (hwf : SubstWfOk D T_d Δ τs τs') (hlc : SubstArgsLC αs αs')
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
@@ -1011,7 +1316,7 @@ theorem SubstHdr.ofPositional {Γ : LftCtx} {T_d : TypeDecl}
   have hvar : ∀ j (hj : j < T_d.typeVars.length) (hlt : j < τs.length),
       (T_d.typeVars[j]).variance = T_d.tyVarVariance j :=
     fun j hj _ => (TypeDecl.tyVarVariance_getElem hj).symm
-  refine ⟨hwf, TypeDecl.lftArg_bridge hndl hlenα hα, ?_, ?_, ?_, ?_⟩
+  refine ⟨hwf, hlc, TypeDecl.lftArg_bridge hndl hlenα hα, ?_, ?_, ?_, ?_⟩
   · intro j hj hp Γ' w hΓ h
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).2]

@@ -4,6 +4,7 @@ public import Mathlib.Data.Finset.Image
 public import BorrowCheck.BC.DeclWellFormed
 public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.SubstDecl
+public import BorrowCheck.BC.Proofs.HR.OpenPrelude
 public import BorrowCheck.BC.Proofs.HR.DeclExtend
 public import BorrowCheck.BC.Proofs.Variance
 public import BorrowCheck.BC.Proofs.SubtypeTransport
@@ -1493,20 +1494,6 @@ private theorem LftVar.dropBound_of_LC {α : Option LftVar} (h : LftVar.LC [] α
   · rfl
   · simp [LftVar.LC] at h
 
-/-- Only a bound lifetime itself or a dead lifetime is below a bound lifetime. -/
-theorem LftLe.bound_right {Γ : LftCtx} {α β : Option LftVar} (h : LftLe Γ α β) :
-    ∀ {b : BoundLft}, β = some (.bound b) → α = some (.bound b) ∨ LftDead Γ α := by
-  induction h with
-  | refl heq => exact fun hb => .inl (heq.trans hb)
-  | assum => exact fun hb => by cases hb
-  | trans _ _ ih₁ ih₂ =>
-      intro b hb
-      rcases ih₂ hb with hmid | hdead
-      · exact ih₁ hmid
-      · rename_i h₁ _
-        exact .inr (hdead.leDead h₁)
-  | deadLe hd => exact fun _ => .inr hd
-
 /-- A lifetime above a live lifetime is free. -/
 theorem LftGe.free_of_live {Γ : LftCtx} {α : LftVar} {β : Lifetime}
     (hβ : LftLive Γ β) (h : LftGe Γ (some α) (some (.free β))) :
@@ -1517,18 +1504,6 @@ theorem LftGe.free_of_live {Γ : LftCtx} {α : LftVar} {β : Lifetime}
     · cases heq
     · cases hdead with
       | mem hn => exact absurd hβ hn
-
-/-- A bound lifetime is only below itself. -/
-theorem LftLe.bound_left {Γ : LftCtx} {α β : Option LftVar} (h : LftLe Γ α β) :
-    ∀ {b : BoundLft}, α = some (.bound b) → β = some (.bound b) := by
-  induction h with
-  | refl heq => exact fun hb => heq ▸ hb
-  | assum => exact fun hb => by cases hb
-  | trans _ _ ih₁ ih₂ => exact fun hb => ih₂ (ih₁ hb)
-  | deadLe hd =>
-      intro b hb
-      subst hb
-      cases hd
 
 private theorem LftLe.dropBound {Γ : LftCtx} {α β : Option LftVar} (h : LftLe Γ α β) :
     LftLe Γ (LftVar.dropBound α) (LftVar.dropBound β) := by
@@ -1616,13 +1591,15 @@ theorem TypeDecl.fieldTypes_forgettableLC {D : DeclCtx} (hD : D.WellFormed)
   refine (Forgettable.substDeclTrans (Δ := Δ) hD
     (SubstHdrT.ofLft (τs := τs)
       ⟨hD, hlen.symm, hlen.symm, hargs, hargs, rfl⟩
+      (.inl hαlc)
       (TypeDecl.lftArg_bridge (hD.1 T T_d hd).1.2.2.2.1 hlenα hcompα))
     (Γ₀ := Γ) (Α₀ := ∅) (ins₀ := false) (g₀ := f.substDecl T_d αs' τs) ?_
     (Ctx.Le.refl Γ)
     ⟨(hD.1 T T_d hd).2.2.1 _ hctor f hf,
       (by
         obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hf
-        exact hD.wellFormedCtors hd _ hctor i hi)⟩).1 Variance.le_refl rfl
+        exact hD.wellFormedCtors hd _ hctor i hi),
+      hD.ctor_noEmptyLifetime hd n hf⟩).1 Variance.le_refl rfl
   refine Forgettable.substDecl_empty (Δ := Δ) hD hdecl Γ
     ⟨LftSubstOk.of_entailed hcons hαlc', ?_, fun a _ => ?_,
       fun a _ => Value.forgetExtStable hD ?_⟩ (hD.ctor_arityOk hd n hf)

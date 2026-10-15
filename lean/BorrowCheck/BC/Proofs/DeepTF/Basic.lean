@@ -124,6 +124,18 @@ def SubtypeVDTF.Comp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
   (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
       w.LCv [] → a.LCv [] → SubtypeDTF D Δ Γ' Α w b → SubtypeDTF D Δ Γ' Α w a)
 
+/-- The composition package for a variance-indexed deep shared premise. -/
+def SharedVDTF.Comp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
+    (a b : Value) : Prop :=
+  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {z : Value}, Ctx.Le Γ Γ' →
+      a.LCv [] → z.LCv [] → SharedDTF D Δ Γ' b z → SharedDTF D Δ Γ' a z) ∧
+  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
+      w.LCv [] → b.LCv [] → SharedDTF D Δ Γ' w a → SharedDTF D Δ Γ' w b) ∧
+  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {z : Value}, Ctx.Le Γ Γ' →
+      b.LCv [] → z.LCv [] → SharedDTF D Δ Γ' a z → SharedDTF D Δ Γ' b z) ∧
+  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
+      w.LCv [] → a.LCv [] → SharedDTF D Δ Γ' w b → SharedDTF D Δ Γ' w a)
+
 /-- Compose the package on the left of a variance-indexed partner. -/
 private theorem SubtypeVDTF.Comp.compL {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {q : Variance} {a b c : Value}

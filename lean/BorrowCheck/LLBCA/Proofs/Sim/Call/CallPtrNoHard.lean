@@ -158,7 +158,8 @@ private theorem SubtypeDTF.callInv {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC
       intro T_d' n hd' _ t ht
       obtain rfl := hd.unique hd'
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem ht
-      exact ⟨_, (BC.SubtypeDTF.adt_fields hD hd hw hlenα hα hlenτ h n k hk).toSubtype,
+      exact ⟨_, (BC.SubtypeDTF.adt_fields hD hd hw hlenα hα hlenτ h
+        (.inr (BC.Value.WellFormed.adt_iff.mp hU.2).2.2) n k hk).toSubtype,
         BC.CallWF.fields hD hd hU k _⟩
   | .adtStruct he₀ he₁ hd _ hone _ _ hτf hlen h, _, hU => by
       subst he₀ he₁

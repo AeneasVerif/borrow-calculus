@@ -319,12 +319,17 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       WfVariance D shared p T_d τ
   /-- WfVariance-FnPtr: the inputs are checked at the reversed polarity, the
       output at the current one (function pointers are compared with the
-      shared subtyping judgement under a shared borrow). -/
+      shared subtyping judgement under a shared borrow). In every constraint
+      `ℓ ≤ ℓ'` the longer lifetime is checked at the current polarity and the
+      shorter one at the reversed polarity: the supertype of a function pointer
+      may only strengthen its constraints (Subtype-FnPtr). -/
   | fnPtr : ∀ {D shared p T_d} {τ : Value} {n : Nat} {C : List LftVarConstraint}
       {τs : List Value} {τ₀ : Value},
       τ = .fnPtr n C τs τ₀ →
       (∀ k (hk : k < τs.length), WfVariance D shared p.reverse T_d τs[k]) →
       WfVariance D shared p T_d τ₀ →
+      (∀ c ∈ C, ∀ ℓ ℓ', c.shorter = some ℓ → c.longer = some ℓ' →
+        WfVarLft T_d ℓ p.reverse ∧ WfVarLft T_d ℓ' p) →
       WfVariance D shared p T_d τ
   /-- WfVariance-Bottom -/
   | bot : ∀ {D shared p T_d} {τ τ₀ : Value},

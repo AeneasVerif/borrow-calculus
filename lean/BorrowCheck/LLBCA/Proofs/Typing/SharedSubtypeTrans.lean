@@ -1818,14 +1818,30 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                     simp only [BC.TypeDecl.fieldTypes, List.length_map] at hlen ⊢
                     omega) (fun k hk hk' => ?_)
                 have hkS := hlen ▸ hk
-                refine ihv (Values.WellFormed.get hwf.2.1 k hk)
-                  (hfields k hk hkS)
-                  (BC.TypeDecl.fieldTypes_sharedSubtype (hD.consistent hdB)
-                    (hD.wfVarianceCond hdB) (hD.wellFormedCtors hdB) hok
-                    hlenα hlft hlenτ hargs k hkS) ?_
-                have hvlt := Values.getElem_sizeOf_lt _ k hk
-                simp only [Value.adt.sizeOf_spec]
-                omega
+                rename_i αb _ _ _ _ _ _ αa _ _ _ _
+                by_cases hlc : BC.SubstArgsLC αa αb
+                · refine ihv (Values.WellFormed.get hwf.2.1 k hk)
+                    (hfields k hk hkS)
+                    (BC.TypeDecl.fieldTypes_sharedSubtype (hD.consistent hdB)
+                      (hD.wfVarianceCond hdB) (hD.wellFormedCtors hdB) hok hlc
+                      hlenα hlft hlenτ hargs k hkS) ?_
+                  have hvlt := Values.getElem_sizeOf_lt _ k hk
+                  simp only [Value.adt.sizeOf_spec]
+                  omega
+                · /- TODO(HR, B3 fallout — closedness of the view's ADT arguments): the
+                     declared-field transport `TypeDecl.fieldTypes_sharedSubtype` needs the
+                     lifetime arguments of one of the two ADT types to be locally closed
+                     (`BC.SubstArgsLC`); without it the field step is false (report entry
+                     55: the same dangling bound argument on both sides yields an
+                     unentailable function-pointer constraint). Here both ADT types are
+                     intermediate views reached through arbitrary BC steps, so nothing
+                     makes either side closed. The goal itself (a view of the field value
+                     at the target field type) is expected to hold, since the value's own
+                     function-pointer types are closed; proving it needs either a
+                     closedness hypothesis on `SharedSubtypeVT.trans` (threaded through
+                     its callers, with the BC induction run on `subtypeBlock_closedRec`)
+                     or a closed-partner variant of the field transport. -/
+                  sorry
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl

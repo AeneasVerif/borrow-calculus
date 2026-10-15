@@ -123,7 +123,7 @@ private theorem SubstHdrT.transport {Γ Γ' : LftCtx} {T_d : TypeDecl}
     (fun l hl => (hdr.lft l hl).mono hΓ)
     (fun j hj => (hdr.tyV j hj).mono hΓ)
     (fun j hj => (hdr.shared.tyV j hj).mono hΓ)
-    rfl hdr.shared.wf hf.wf hf.arity
+    rfl hdr.shared.wf hdr.shared.lc hf.wf hf.arity hf.noEmpty
 
 /-- The header comparison for a lifetime binder, read at the polarity the
     position demands. -/
@@ -239,7 +239,7 @@ private theorem DeclCtx.WellFormed.move_var_ne_contravariant {D : DeclCtx} (hD :
     lifetimes only. -/
 theorem SubstHdrT.ofLft {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option LftVar)} {τs : List Value}
-    (hwf : SubstWfOk D T_d Δ τs τs)
+    (hwf : SubstWfOk D T_d Δ τs τs) (hlc : SubstArgsLC αs αs')
     (hlft : ∀ l (hl : l < T_d.lifetimes.length),
       LftComp Γ (T_d.lifetimes[l]).variance
         (T_d.lftArg αs (T_d.lifetimes[l]).name)
@@ -247,6 +247,7 @@ theorem SubstHdrT.ofLft {Γ : LftCtx} {T_d : TypeDecl}
     SubstHdrT D Δ Γ T_d αs αs' τs τs where
   shared :=
     { wf := hwf
+      lc := hlc
       lft := hlft
       post := by intro _ _ _ _ _ _ h; exact h
       postRev := by intro _ _ _ _ _ _ h; exact h
@@ -345,33 +346,38 @@ private theorem WfDeclTy.resLoan_components {p : Variance} {T_d : TypeDecl}
       α = some (T_d.lifetimes[i]).name ∧ p ≤ (T_d.lifetimes[i]).variance ∧
       WfDeclTy D false p T_d (.mutBorrow α gp gc) ∧
       WfDeclTy D false p T_d (.mutLoan β gf) := by
-  obtain ⟨hv, hw⟩ := h
+  obtain ⟨hv, hw, hne⟩ := h
   cases hv with
   | resLoan he hα hβ hp hc hf =>
       injection he
       subst_vars
       rw [Value.WellFormed.resLoan_iff] at hw
+      simp only [Value.noEmptyLifetime] at hne
       obtain ⟨i, hi, hname, hαle⟩ := hα.free_of_LC hw.2.2.2.2.2.1
       exact ⟨_, hi, by subst hname; rfl, hαle,
         ⟨.mutBorrow rfl hα (hp rfl) hc,
           Value.WellFormed.mutBorrow_iff.mpr
-            ⟨hw.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.2.1⟩⟩,
+            ⟨hw.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.2.1⟩,
+          by simp only [Value.noEmptyLifetime]; exact ⟨hne.1, hne.2.2.1, hne.2.2.2.1⟩⟩,
         ⟨.mutLoan rfl hβ hf,
-          Value.WellFormed.mutLoan_iff.mpr ⟨hw.2.2.2.2.1, hw.2.2.2.2.2.2⟩⟩⟩
+          Value.WellFormed.mutLoan_iff.mpr ⟨hw.2.2.2.2.1, hw.2.2.2.2.2.2⟩,
+          by simp only [Value.noEmptyLifetime]; exact ⟨hne.2.1, hne.2.2.2.2⟩⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
 private theorem WfDeclTy.resBorrow_component {p : Variance} {T_d : TypeDecl}
     {α β : Option LftVar} {gp gf : Value}
     (h : WfDeclTy D false p T_d (.resBorrow α gp β gf)) :
     WfDeclTy D false p T_d (.mutBorrow β gf gp) := by
-  obtain ⟨hv, hw⟩ := h
+  obtain ⟨hv, hw, hne⟩ := h
   cases hv with
   | resBorrow he hα hβ hp hf =>
       injection he
       subst_vars
       rw [Value.WellFormed.resBorrow_iff] at hw
+      simp only [Value.noEmptyLifetime] at hne
       exact ⟨.mutBorrow rfl hβ hf hp,
-        Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2.1, hw.2.1, hw.2.2.2.2⟩⟩
+        Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2.1, hw.2.1, hw.2.2.2.2⟩,
+        by simp only [Value.noEmptyLifetime]; exact ⟨hne.2.1, hne.2.2.2, hne.2.2.1⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
 private theorem WfVariance.not_ifThenElse {shared : Bool} {p : Variance}
@@ -948,7 +954,7 @@ theorem SubstHdrT.ofPositional (hD : D.WellFormed) {Γ : LftCtx} {T_d : TypeDecl
     (hndl : (T_d.lifetimes.map LftBinder.name).Nodup)
     (hndt : (T_d.typeVars.map TyVarBinder.name).Nodup)
     {αs αs' : List (Option LftVar)} {τs τs' : List Value}
-    (hwf : SubstWfOk D T_d Δ τs τs')
+    (hwf : SubstWfOk D T_d Δ τs τs') (hlc : SubstArgsLC αs αs')
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
@@ -1002,7 +1008,7 @@ theorem SubstHdrT.ofPositional (hD : D.WellFormed) {Γ : LftCtx} {T_d : TypeDecl
     hwf.args' τs'[j] (List.getElem_mem hj)
   refine ⟨?_, TypeDecl.lftArg_bridge hndl hlenα hα, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- the shared sub-header
-    refine SubstHdr.ofPositional hndl hndt hwf hlenα hα hlenτ ?_ ?_ ?_ ?_
+    refine SubstHdr.ofPositional hndl hndt hwf hlc hlenα hα hlenτ ?_ ?_ ?_ ?_
     · exact fun j hj hp _ _ hΓ h =>
         SharedSubtype.transRule h
           ((((hτ j hj).of_le hp).out_cov.toSharedRec hD (hwfj j hj)).mono hΓ)

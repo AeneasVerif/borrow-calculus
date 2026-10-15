@@ -473,7 +473,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
                 simp only [List.getElem_map]
                 exact (hτ i h₀).toShape)⟩
           have hdr : SubstHdrT D Δ Γ₀ T_d αs αs' τs τs' :=
-            SubstHdrT.ofPositional hD hndl hndt hsubwf hlenα hα hlenτ hτ
+            SubstHdrT.ofPositional hD hndl hndt hsubwf (.inl hca.1) hlenα hα hlenτ hτ
               (fun j hj hp _ _ _ hΓ' hs =>
                 .transRule hs (((hτ j hj).of_le hp).out_cov.mono hΓ').of_empty_alpha)
               (fun j hj hp _ _ _ hΓ' hs =>
@@ -492,7 +492,8 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk
           have hf : WfDeclTy D false .covariant T_d (T_d.ctor 0).fields[k] :=
             ⟨hD.ctor_wfVariance hd 0 (List.getElem_mem hk'),
-              hD.ctor_wellFormed hd 0 (List.getElem_mem hk')⟩
+              hD.ctor_wellFormed hd 0 (List.getElem_mem hk'),
+              hD.ctor_noEmptyLifetime hd 0 (List.getElem_mem hk')⟩
           have hd := hfg k (by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk')
           simp only [TypeDecl.fieldTypes, List.getElem_map]

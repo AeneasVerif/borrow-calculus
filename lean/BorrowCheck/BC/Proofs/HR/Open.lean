@@ -18,9 +18,8 @@
 -/
 module
 
-public import BorrowCheck.BC.Proofs.HR.Closing
-public import BorrowCheck.BC.Proofs.Callable
-public import BorrowCheck.BC.Proofs.LftMapTransport
+public import BorrowCheck.BC.Proofs.HR.OpenPrelude
+public import BorrowCheck.BC.Proofs.HR.DeclExtend
 
 @[expose] public section
 
@@ -1790,6 +1789,210 @@ theorem subtypeBlock_openK {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
       ?fSymbolic ?fIfThenElse⟩
   openKCases
+
+/-! ### Opening a binder at lifetimes fresh for the context -/
+
+/-- `Ξ ∪ {β⃗, ∅}` only makes `β⃗` live. -/
+theorem LftCtx.extend_nil_live (Ξ : LftCtx) (βs : List Lifetime) :
+    ∀ a, a ∈ (Ξ.extend βs []).live ↔ a ∈ Ξ.live ∨ a ∈ βs := by
+  intro a
+  rw [LftCtx.extend_eq_killSet]
+  simp [LftCtx.killSet, LftCtx.extendKilled, LftCtx.mem_extendPre_live]
+
+/-- Opening at lifetimes fresh for `Ξ`, made live, sends the orderings and the
+    dead lifetimes of `Ξ` into `Ξ ∪ {β⃗, ∅}` along the free part of `openK`. -/
+theorem KMorph.extend_nil {Ξ : LftCtx} {βs : List Lifetime}
+    (hβ : ∀ β ∈ βs, β ∉ Ξ.live) :
+    KMorph (LftVar.mapFree (Lifetime.killFree βs)) Ξ (Ξ.extend βs []) := by
+  have hlive := LftCtx.extend_nil_live Ξ βs
+  have hcons : ∀ c ∈ Ξ.constraints, c ∈ (Ξ.extend βs []).constraints := by
+    intro c hc
+    rw [LftCtx.extend_eq_killSet]
+    simp [LftCtx.killSet, LftCtx.extendKilled, LftCtx.extendPre, hc]
+  have hdead : ∀ {a}, LftDead Ξ a →
+      LftDead (Ξ.extend βs []) (LftVar.mapFree (Lifetime.killFree βs) a) := by
+    intro a hd
+    cases hd with
+    | empty => exact .empty
+    | @mem x hx =>
+        rcases LftVar.mapFree_killFree_free βs x with h | h
+        · rw [h]
+          exact .empty
+        · rw [h]
+          refine .mem (fun hl => ?_)
+          rcases (hlive x).mp hl with h' | h'
+          · exact hx h'
+          · simp [LftVar.mapFree, Lifetime.killFree, h', LftVar.ofOpt] at h
+  refine ⟨fun hle => ?_, hdead⟩
+  induction hle with
+  | refl heq => exact .refl (by rw [heq])
+  | @assum x y hc =>
+      have hx : x ∉ βs := fun h => hβ x h (Ξ.liveValid _ hc).1
+      have hy : y ∉ βs := fun h => hβ y h (Ξ.liveValid _ hc).2
+      simp only [LftVar.mapFree, Lifetime.killFree, if_neg hx, if_neg hy, LftVar.ofOpt]
+      exact .assum (hcons _ hc)
+  | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
+  | deadLe hd => exact .deadLe (hdead hd)
+
+/-- `Ξ ∪ {β⃗, ∅}` is weaker than any extension of `Ξ` at `β⃗`. -/
+theorem Ctx.Le.extend_nil (Ξ : LftCtx) (βs : List Lifetime) (C : List LftVarConstraint) :
+    Ctx.Le (Ξ.extend βs []) (Ξ.extend βs C) := by
+  have hlive : (Ξ.extendPre βs []).live = (Ξ.extendPre βs C).live := by
+    ext x
+    rw [LftCtx.mem_extendPre_live, LftCtx.mem_extendPre_live]
+  have hc : (Ξ.extendPre βs []).constraints ⊆ (Ξ.extendPre βs C).constraints := by
+    intro c hc
+    rcases c with ⟨u, v⟩
+    rcases LftCtx.mem_extendPre_constraints hc with h | ⟨⟨c₀, hc₀, -, -⟩, -, -⟩
+    · exact Finset.mem_union_left _ h
+    · simp at hc₀
+  rw [LftCtx.extend_eq_killSet, LftCtx.extend_eq_killSet]
+  refine Ctx.Le.killSet_of_sub hlive hc (fun x hx => ?_)
+  obtain ⟨-, c, hcC, -⟩ := LftCtx.mem_extendKilled.mp hx
+  simp at hcC
+
+/-- The free part of `openK` fixes a lifetime none of whose free lifetimes is in
+    `β⃗`. -/
+theorem LftVar.mapFree_killFree_of_fresh {βs : List Lifetime} {α : Option LftVar}
+    (h : ∀ β ∈ βs, β ∉ LftVar.freeLifetimes α) :
+    LftVar.mapFree (Lifetime.killFree βs) α = α := by
+  rcases α with _ | ⟨x⟩ | b
+  · rfl
+  · have hx : x ∉ βs := fun hm => h x hm (by simp [LftVar.freeLifetimes, LftVar.toFree?])
+    simp [LftVar.mapFree, Lifetime.killFree, hx, LftVar.ofOpt]
+  · rfl
+
+/-- The free part of `openK` fixes a type in which no lifetime of `β⃗` occurs,
+    layout annotations included. -/
+theorem Value.mapOptLifetimes_killFree_of_fresh {βs : List Lifetime} (τ : Value) :
+    (∀ β ∈ βs, β ∉ τ.allLifetimes) → τ.mapOptLifetimes (Lifetime.killFree βs) = τ := by
+  have hlist : ∀ (τs : List Value),
+      (∀ τ ∈ τs, (∀ β ∈ βs, β ∉ τ.allLifetimes) →
+        τ.mapOptLifetimes (Lifetime.killFree βs) = τ) →
+      (∀ β ∈ βs, β ∉ τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅) →
+      τs.map (Value.mapOptLifetimes (Lifetime.killFree βs)) = τs := by
+    intro τs ih h
+    refine (List.map_congr_left (fun τ hτ => ?_)).trans (List.map_id τs)
+    exact ih τ hτ (fun β hβ hm => h β hβ (Values.mem_foldl_allLifetimes hτ hm))
+  induction τ using Value.induct with
+  | lit l => intro _; simp only [Value.mapOptLifetimes]
+  | var a => intro _; simp only [Value.mapOptLifetimes]
+  | symbolic s l => intro _; simp only [Value.mapOptLifetimes]
+  | tuple τs ih =>
+      intro h
+      simp only [Value.allLifetimes] at h
+      simp only [Value.mapOptLifetimes, hlist τs ih h]
+  | mutBorrow α p c ihp ihc =>
+      intro h
+      simp only [Value.allLifetimes, Finset.mem_union, not_or] at h
+      simp only [Value.mapOptLifetimes,
+        LftVar.mapFree_killFree_of_fresh (fun β hβ => (h β hβ).1.1),
+        ihp (fun β hβ => (h β hβ).1.2), ihc (fun β hβ => (h β hβ).2)]
+  | shrBorrow α τ ih =>
+      intro h
+      simp only [Value.allLifetimes, Finset.mem_union, not_or] at h
+      simp only [Value.mapOptLifetimes,
+        LftVar.mapFree_killFree_of_fresh (fun β hβ => (h β hβ).1), ih (fun β hβ => (h β hβ).2)]
+  | mutLoan α τ ih =>
+      intro h
+      simp only [Value.allLifetimes, Finset.mem_union, not_or] at h
+      simp only [Value.mapOptLifetimes,
+        LftVar.mapFree_killFree_of_fresh (fun β hβ => (h β hβ).1), ih (fun β hβ => (h β hβ).2)]
+  | shrLoan α τ ih =>
+      intro h
+      simp only [Value.allLifetimes, Finset.mem_union, not_or] at h
+      simp only [Value.mapOptLifetimes,
+        LftVar.mapFree_killFree_of_fresh (fun β hβ => (h β hβ).1), ih (fun β hβ => (h β hβ).2)]
+  | resLoan α p c β f ihp ihc ihf =>
+      intro h
+      simp only [Value.allLifetimes, Finset.mem_union, not_or] at h
+      simp only [Value.mapOptLifetimes,
+        LftVar.mapFree_killFree_of_fresh (fun b hb => (h b hb).1.1.1.1),
+        ihp (fun b hb => (h b hb).1.1.1.2), ihc (fun b hb => (h b hb).1.1.2),
+        LftVar.mapFree_killFree_of_fresh (fun b hb => (h b hb).1.2),
+        ihf (fun b hb => (h b hb).2)]
+  | resBorrow α p β f ihp ihf =>
+      intro h
+      simp only [Value.allLifetimes, Finset.mem_union, not_or] at h
+      simp only [Value.mapOptLifetimes,
+        LftVar.mapFree_killFree_of_fresh (fun b hb => (h b hb).1.1.1),
+        ihp (fun b hb => (h b hb).1.1.2),
+        LftVar.mapFree_killFree_of_fresh (fun b hb => (h b hb).1.2),
+        ihf (fun b hb => (h b hb).2)]
+  | box τ ih =>
+      intro h
+      simp only [Value.allLifetimes] at h
+      simp only [Value.mapOptLifetimes, ih h]
+  | bot τ ih =>
+      intro h
+      simp only [Value.allLifetimes] at h
+      simp only [Value.mapOptLifetimes, ih h]
+  | adt T αs τs ih =>
+      intro h
+      simp only [Value.allLifetimes, Finset.mem_union, not_or] at h
+      have hαs : αs.map (LftVar.mapFree (Lifetime.killFree βs)) = αs := by
+        refine (List.map_congr_left (fun α hα => ?_)).trans (List.map_id αs)
+        refine LftVar.mapFree_killFree_of_fresh (fun β hβ hm => (h β hβ).1 ?_)
+        simp only [List.mem_toFinset, List.mem_flatMap]
+        exact ⟨α, hα, by simpa [LftVar.freeLifetimes] using hm⟩
+      simp only [Value.mapOptLifetimes, hαs, hlist τs ih (fun β hβ => (h β hβ).2)]
+  | cons T n τs υs ihτ ihυ =>
+      intro h
+      simp only [Value.allLifetimes, Finset.mem_union, not_or] at h
+      simp only [Value.mapOptLifetimes, hlist τs ihτ (fun β hβ => (h β hβ).1),
+        hlist υs ihυ (fun β hβ => (h β hβ).2)]
+  | fnPtr n C τs τ ihs ih =>
+      intro h
+      simp only [Value.allLifetimes, Finset.mem_union, not_or] at h
+      have hC : LftVarConstraint.mapFree (Lifetime.killFree βs) C = C := by
+        refine (List.map_congr_left (fun c hc => ?_)).trans (List.map_id C)
+        rw [LftVar.mapFree_killFree_of_fresh (fun β hβ hm => (h β hβ).1.1
+            (LftVarConstraint.mem_lifetimes_iff.mpr ⟨c, hc, Or.inl hm⟩)),
+          LftVar.mapFree_killFree_of_fresh (fun β hβ hm => (h β hβ).1.1
+            (LftVarConstraint.mem_lifetimes_iff.mpr ⟨c, hc, Or.inr hm⟩))]
+        rfl
+      simp only [Value.mapOptLifetimes, hC, hlist τs ihs (fun β hβ => (h β hβ).1.2),
+        ih (fun β hβ => (h β hβ).2)]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro h
+      simp only [Value.allLifetimes, Finset.mem_union, not_or] at h
+      simp only [Value.mapOptLifetimes, ih₀ (fun β hβ => (h β hβ).1),
+        ih₁ (fun β hβ => (h β hβ).2)]
+
+/-- Opening a binder at lifetimes fresh for `Γ`, with any constraints, sends the
+    orderings and the dead lifetimes of `Γ` into the extended context along the
+    free part of `openK`. -/
+theorem KMorph.extend_fresh {Γ : LftCtx} {βs : List Lifetime}
+    (hβ : ∀ β ∈ βs, β ∉ Γ.live) (C : List LftVarConstraint) :
+    KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ (Γ.extend βs C) :=
+  (KMorph.extend_nil hβ).mono (Ctx.Le.extend_nil Γ βs C)
+
+/-- A shared-subtyping derivation between well-formed types that do not mention
+    the fresh lifetimes `β⃗`, and that opening the binder `0` leaves alone,
+    survives opening a binder at `β⃗`. -/
+theorem SharedSubtype.extend_fresh {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
+    {Γ : LftCtx} {βs : List Lifetime} (hβ : ∀ β ∈ βs, β ∉ Γ.live) (C : List LftVarConstraint)
+    {a b : Value} (h : SharedSubtype D Δ Γ a b)
+    (hwa : a.WellFormedRec D Δ) (hwb : b.WellFormedRec D Δ)
+    (hoa : a.openLft 0 (βs.map some) = a) (hob : b.openLft 0 (βs.map some) = b)
+    (hfa : ∀ β ∈ βs, β ∉ a.allLifetimes) (hfb : ∀ β ∈ βs, β ∉ b.allLifetimes) :
+    SharedSubtype D Δ (Γ.extend βs C) a b := by
+  have h' := (subtypeBlock_openK hD βs).1 h (κ := 0) (KMorph.extend_fresh hβ C) hwa hwb
+  rwa [Value.openK, Value.openK, Value.mapOptLifetimes_killFree_of_fresh a hfa,
+    Value.mapOptLifetimes_killFree_of_fresh b hfb, hoa, hob] at h'
+
+/-- `SharedSubtype.extend_fresh`, for subtyping at the empty index. -/
+theorem Subtype.extend_fresh {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
+    {Γ : LftCtx} {βs : List Lifetime} (hβ : ∀ β ∈ βs, β ∉ Γ.live) (C : List LftVarConstraint)
+    {a b : Value} (h : Subtype D Δ Γ ∅ a b)
+    (hwa : a.WellFormedRec D Δ) (hwb : b.WellFormedRec D Δ)
+    (hoa : a.openLft 0 (βs.map some) = a) (hob : b.openLft 0 (βs.map some) = b)
+    (hfa : ∀ β ∈ βs, β ∉ a.allLifetimes) (hfb : ∀ β ∈ βs, β ∉ b.allLifetimes) :
+    Subtype D Δ (Γ.extend βs C) ∅ a b := by
+  have h' := (subtypeBlock_openK hD βs).2.1 h (κ := 0) (KMorph.extend_fresh hβ C) hwa hwb
+  rwa [Finset.image_empty, Value.openK, Value.openK,
+    Value.mapOptLifetimes_killFree_of_fresh a hfa,
+    Value.mapOptLifetimes_killFree_of_fresh b hfb, hoa, hob] at h'
 
 end BorrowCheck.BC
 

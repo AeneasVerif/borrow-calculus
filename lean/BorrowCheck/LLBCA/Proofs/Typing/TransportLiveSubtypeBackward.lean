@@ -3942,6 +3942,11 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                             List.length_map] using hk)) :=
                     fun m => BC.TypeDecl.fieldTypes_subtype (hD.consistent hd)
                       (hD.wfVarianceCond hd) (hD.wellFormedCtors hd) hokf
+                      (.inr (by
+                        rw [hβ']
+                        intro α hα
+                        obtain ⟨a, -, rfl⟩ := List.mem_map.mp hα
+                        exact lftVar_LC_ofOpt a []))
                       hlenα hlft hlenτ (fun j hj => (hargs j hj).toSubtypeV)
                   have hlenf : ∀ m : Nat,
                       (T_d.fieldTypes m βs τs').length =

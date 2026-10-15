@@ -279,32 +279,6 @@ theorem Value.mapOptLifetimes_comp (g₁ g₂ : Option Lifetime → Option Lifet
       rw [List.map_congr_left ihs]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Value.mapOptLifetimes, ih₀, ih₁]
 
-/-- Lifetime maps do not change shapes. -/
-theorem Value.shape_mapOptLifetimes (g : Option Lifetime → Option Lifetime) :
-    ∀ τ : Value, (τ.mapOptLifetimes g).shape = τ.shape := by
-  intro τ
-  induction τ using Value.induct with
-  | lit | var | symbolic => simp only [Value.mapOptLifetimes, Value.shape]
-  | tuple τs ih =>
-      simp only [Value.mapOptLifetimes, Value.shape, List.map_map]
-      exact congrArg _ (List.map_congr_left ih)
-  | mutBorrow α τ_p τ_c ihp ihc => simp only [Value.mapOptLifetimes, Value.shape, ihp, ihc]
-  | shrBorrow α τ ih | mutLoan α τ ih | shrLoan α τ ih | box τ ih | bot τ ih =>
-      simp only [Value.mapOptLifetimes, Value.shape, ih]
-  | resLoan α p c β f ihp ihc ihf =>
-      simp only [Value.mapOptLifetimes, Value.shape, ihc]
-  | resBorrow α p β f ihp ihf => simp only [Value.mapOptLifetimes, Value.shape, ihp, ihf]
-  | adt T αs τs ih =>
-      simp only [Value.mapOptLifetimes, Value.shape, List.map_map]
-      exact congrArg _ (List.map_congr_left ih)
-  | cons T n τs υs ihτ ihυ =>
-      simp only [Value.mapOptLifetimes, Value.shape, List.map_map]
-      exact congrArg _ (List.map_congr_left ihτ)
-  | fnPtr n C τs τ ihs ih =>
-      simp only [Value.mapOptLifetimes, Value.shape, List.map_map, Function.comp_def, ih]
-      rw [List.map_congr_left ihs]
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Value.mapOptLifetimes, Value.shape, ih₀]
-
 private theorem killRels_map {Ξ : LftCtx} {F G : Value → Value} :
     ∀ {τs : List Value}, (∀ τ ∈ τs, KillRel Ξ (F τ) (G τ)) →
       KillRels Ξ (τs.map F) (τs.map G)
