@@ -626,6 +626,56 @@ private theorem BC.AdtLftForgettable.addLive_killOpt {Γ Ξ : BC.LftCtx}
       exact BC.LftCtx.killOpt_ne_fresh hfresh.targetFresh γ)
     (BC.AdtLftForgettable.killOutside hfresh.upClosed h)
 
+/-- A type closed outside its layout annotations and its sanitized form are
+    shared subtypes of each other. -/
+private theorem BC.SharedSubtype.sanBridge {Δb : BC.TyVarCtx} (hD : D.WellFormed)
+    (Γ : BC.LftCtx) {a : BC.Value} (hw : a.WellFormedRec D Δb) (hc : a.LCv []) :
+    BC.SharedSubtype D Δb Γ a (a.sanitize []) ∧ BC.SharedSubtype D Δb Γ (a.sanitize []) a := by
+  have hws := (BC.Value.WellFormedRec.sanitize_iff hD a []).mpr hw
+  have h := (BC.Value.layoutEquivalent_sanitize hD a [] hc hw).subtypeRecV hD Δb Γ ∅ hc hw hws
+  exact ⟨h.1.toSharedRec hD hw, h.2.toSharedRec hD hws⟩
+
+/-- Re-anchoring the source of a shared subtyping on its sanitized form, the
+    target being closed outside its layout annotations. -/
+private theorem BC.SharedSubtype.sanSource {Δb : BC.TyVarCtx} (hD : D.WellFormed)
+    {Γ : BC.LftCtx} {a b : BC.Value} (h : BC.SharedSubtype D Δb Γ a b)
+    (ha : a.WellFormedRec D Δb) (hcb : b.LCv []) :
+    BC.SharedSubtype D Δb Γ (a.sanitize []) b := by
+  have hb := (h.wellFormedRec_iff hD).mp ha
+  exact BC.SharedSubtype.transRule ((BC.subtypeBlock_sanitize hD).1 h ha hb)
+    (BC.SharedSubtype.sanBridge hD Γ hb hcb).2
+
+/-- Re-anchoring the view lifetime of a mutable loan on its sanitized form. -/
+private theorem BC.SharedSubtype.sanMutLoan {Δb : BC.TyVarCtx} (hD : D.WellFormed)
+    {Γ : BC.LftCtx} {β : Option BC.LftVar} {x τ : BC.Value}
+    (h : BC.SharedSubtype D Δb Γ (.mutLoan β x) τ) (hx : x.WellFormedRec D Δb)
+    (hcx : x.LCv []) (hcτ : τ.LCv []) :
+    BC.SharedSubtype D Δb Γ (.mutLoan (BC.LftVar.sanitize [] β) x) τ := by
+  have hw : (BC.Value.mutLoan β x).WellFormedRec D Δb := BC.Value.WellFormedRec.mutLoan_iff.mpr hx
+  have hτ := (h.wellFormedRec_iff hD).mp hw
+  have hs := (BC.subtypeBlock_sanitize hD).1 h hw hτ
+  simp only [BC.Value.sanitize] at hs
+  exact BC.SharedSubtype.transRule (BC.SharedSubtype.transRule
+    (.mutLoan rfl rfl (BC.LftLe.refl rfl) (BC.SharedSubtype.sanBridge hD Γ hx hcx).1) hs)
+    (BC.SharedSubtype.sanBridge hD Γ hτ hcτ).2
+
+/-- Re-anchoring the lifetimes and the future of a reserved borrow on their
+    sanitized forms. -/
+private theorem BC.SharedSubtype.sanResBorrow {Δb : BC.TyVarCtx} (hD : D.WellFormed)
+    {Γ : BC.LftCtx} {α β : Option BC.LftVar} {x f τ : BC.Value}
+    (h : BC.SharedSubtype D Δb Γ (.resBorrow α x β f) τ) (hτ : τ.WellFormedRec D Δb)
+    (hcx : x.LCv []) (hcτ : τ.LCv []) :
+    BC.SharedSubtype D Δb Γ
+      (.resBorrow (BC.LftVar.sanitize [] α) x (BC.LftVar.sanitize [] β) (f.sanitize [])) τ := by
+  have hw := (h.wellFormedRec_iff hD).mpr hτ
+  obtain ⟨-, hx, -⟩ := BC.Value.WellFormedRec.resBorrow_iff.mp hw
+  have hs := (BC.subtypeBlock_sanitize hD).1 h hw hτ
+  simp only [BC.Value.sanitize] at hs
+  exact BC.SharedSubtype.transRule (BC.SharedSubtype.transRule
+    (.resBorrow rfl rfl (BC.LftLe.refl rfl) (BC.LftLe.refl rfl)
+      (BC.SharedSubtype.sanBridge hD Γ hx hcx).1 (.refl rfl)) hs)
+    (BC.SharedSubtype.sanBridge hD Γ hτ hcτ).2
+
 /-- The shared-subtyping premise of `Subtype-SharedBorrow`, moved onto the
     erased types and the revived context: erase first at `Γ` — where the
     derivation still lives — then revive, which is legitimate because the
@@ -637,11 +687,12 @@ private theorem BC.SharedSubtype.addLive_killRel {Δ : TyVarCtx} {Γ Ξ : BC.Lft
     (hwa : a.WellFormedRec D Δ.toBC) (hwb : b.WellFormedRec D Δ.toBC)
     (hwa' : a'.WellFormedRec D Δ.toBC) (hwb' : b'.WellFormedRec D Δ.toBC)
     (hra : BC.KillRel Ξ a a')
-    (hrb : BC.KillRel Ξ b b') :
+    (hrb : BC.KillRel Ξ b b') (hla : a.LCv [] := by lcv_close)
+    (hlb : b.LCv [] := by lcv_close) :
     BC.SharedSubtype D Δ.toBC (Γ.addLive α) a' b' :=
   FrozenForget.sharedSubtypeRec_morphism hD h _
     (BC.addLive_morphism hfresh)
-    hwa hwb hwa' hwb' hra hrb
+    hwa hwb hwa' hwb' hra hrb hla hlb
 
 /-! ### Reuse the reviewed mutual lifetime-morphism transport -/
 
@@ -2031,18 +2082,20 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
         (BC.Value.WellFormedRec.resLoan_iff.mpr ⟨hp.symm.trans (hcp.symm.trans
             (hc.toCompat hD hw.2.2.2.1)), hp.symm.trans (hpf.trans hviewWf₀.2), hwp'₀, hwc'₀,
           hviewWf₀.1⟩)
-      obtain ⟨γ', p', c', β', ha, hb, hp, hc, hs, hc'lc⟩ :
+      obtain ⟨γ', p', c', β', ha, hb, hp, hc, hs, hc'lc, hγlc, hp'lc, hβlc⟩ :
           ∃ (γ'' : Option BC.LftVar) (p'' c'' : BC.Value) (β'' : Option BC.LftVar),
             BC.LftGe Γ (some (BC.LftVar.free a₀)) γ'' ∧
             BC.LftLe Γ (some (BC.LftVar.free b₀)) β'' ∧ BC.Compat D p p'' ∧
             SharedSubtypeVT D Δ Γ c c'' ∧
-            BC.SharedSubtype D Δ.toBC Γ (.resLoan γ'' p'' c'' β'' view) τ ∧ c''.LC [] :=
+            BC.SharedSubtype D Δ.toBC Γ (.resLoan γ'' p'' c'' β'' view) τ ∧ c''.LC [] ∧
+            BC.LftVar.LC [] γ'' ∧ p''.LC [] ∧ BC.LftVar.LC [] β'' :=
         ⟨_, _, _, _, by simpa only [BC.LftVar.sanitize_free] using ha.sanitize_nil,
           by simpa only [BC.LftVar.sanitize_free] using hb.sanitize_nil,
           hp.trans (BC.Value.compat_sanitize hD hwp'₀ []),
           hc.sanitizeTarget hD hw.2.2.2.1 hwc'₀ hlc,
           SharedSubtype.resLoan_sanitizeWitnesses hD hs hτwf₀ hviewLv₀.toLCv hτ.toLCv,
-          BC.Value.LC_sanitize c' []⟩
+          BC.Value.LC_sanitize c' [], BC.LftVar.LC_sanitize [] _, BC.Value.LC_sanitize p' [],
+          BC.LftVar.LC_sanitize [] _⟩
       let Ξ := BC.LftCtx.without (Γ.live ∪ Γ'.live) α
       obtain ⟨hctx, hlive⟩ := FreshSupport.twoContexts hfreshΓ hfreshΓ'
       have hview : view.WellFormedRec D Δ.toBC ∧ BC.Compat D f view := by
@@ -2082,7 +2135,7 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
         (BC.Value.wellFormedRec_killOutside hD hwc') hkc
       have hcNormalized := SharedSubtypeVT.endLifetimesCtxRec hD
         (SharedEndCtx.of_liveSubset hctx.live) hc hwc.bcWellFormed hwc'
-        (Value.EndLifetimes.refl_of_valid hwc hlcΞ) hcEnd
+        (Value.EndLifetimes.refl_of_valid hwc hlcΞ) hcEnd hlcΞ hc'lc.toLCv
       have hc'v : (c'.killOutside Ξ).AllValidLifetimes Ξ :=
         BC.KillRel.allLive (BC.KillRel.killOutside Ξ c') hc'lc
       have hc' := recurse hfreshΓ hctx.targetFresh hw.2.2.2.1 hlcΞ hc'v hcNormalized
@@ -2119,6 +2172,28 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
         BC.Value.AllValidLifetimes.monoLive (fun _ hl => hlive hl) hτ
       have hpin := hw.2.2.2.2.2.2.1
       have hwf₀ := (hpin.wellFormedRec_iff hD).mp hwv.2.2.1
+      /- Re-anchor the rule's existential witnesses `γ'`, `β'`, `f'` on their
+         sanitized forms: the transport below compares closed types. -/
+      have hτwf₀ : τ.WellFormedRec D Δ.toBC := by
+        have hwf' := (hf.wellFormedRec_iff hD).mpr hwf₀
+        have hff' : BC.Compat D f f' :=
+          BC.Compat.ofShapeRec hwv.2.2.1 hwf' (hpin.toShape.trans hf.toShape.symm)
+        exact (BC.SharedSubtype.wellFormedRec_iff hD hs).mp
+          (BC.Value.WellFormedRec.resBorrow_iff.mpr
+            ⟨hview.2.symm.trans (hwv.1.trans hff'), hview.1, hwf'⟩)
+      obtain ⟨γ', β', f', ha, hb, hf, hs, hγlc, hβlc, hf'lc⟩ :
+          ∃ (γ'' β'' : Option BC.LftVar) (f'' : BC.Value),
+            BC.LftLe Γ (some (BC.LftVar.free a₀)) γ'' ∧
+            BC.LftGe Γ (some (BC.LftVar.free b₀)) β'' ∧
+            BC.SharedSubtype D Δ.toBC Γ f'' f₀ ∧
+            BC.SharedSubtype D Δ.toBC Γ (.resBorrow γ'' view β'' f'') τ ∧
+            BC.LftVar.LC [] γ'' ∧ BC.LftVar.LC [] β'' ∧ f''.LC [] :=
+        ⟨_, _, _, by simpa only [BC.LftVar.sanitize_free] using ha.sanitize_nil,
+          by simpa only [BC.LftVar.sanitize_free] using hb.sanitize_nil,
+          BC.SharedSubtype.sanSource hD hf ((hf.wellFormedRec_iff hD).mpr hwf₀)
+            hv.2.2.2.2.2.1.toLCv,
+          BC.SharedSubtype.sanResBorrow hD hs hτwf₀ hviewLive.toLCv hτ.toLCv,
+          BC.LftVar.LC_sanitize [] _, BC.LftVar.LC_sanitize [] _, BC.Value.LC_sanitize f' []⟩
       have hwf' := (hf.wellFormedRec_iff hD).mpr hwf₀
       have hff' : BC.Compat D f f' :=
         BC.Compat.ofShapeRec hwv.2.2.1 hwf' (hpin.toShape.trans hf.toShape.symm)
@@ -2169,6 +2244,12 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
         · exact hv.2.2.2.2.2 view hm
       have hviewLiveΞ : BC.Value.AllValidLifetimes Ξ view :=
         BC.Value.AllValidLifetimes.monoLive (fun _ hl => hlive hl) hviewLive
+      obtain ⟨β', hb, hs, hβlc⟩ :
+          ∃ β'' : Option BC.LftVar, BC.LftLe Γ (some (BC.LftVar.free b₀)) β'' ∧
+            BC.SharedSubtype D Δ.toBC Γ (.mutLoan β'' view) τ ∧ BC.LftVar.LC [] β'' :=
+        ⟨_, by simpa only [BC.LftVar.sanitize_free] using hb.sanitize_nil,
+          BC.SharedSubtype.sanMutLoan hD hs hview hviewLive.toLCv hτ.toLCv,
+          BC.LftVar.LC_sanitize [] _⟩
       have hsyn : BC.Value.WellFormedRec D Δ.toBC (.mutLoan β' view) :=
         BC.Value.WellFormedRec.mutLoan_iff.mpr hview
       have hτwf := (BC.SharedSubtype.wellFormedRec_iff hD hs).mp hsyn

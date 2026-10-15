@@ -57,11 +57,11 @@ theorem sharedSubtypeRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
     ∀ Γ_f, LftMorphism (killOptFree Ξ) Γ Γ_f →
     ∀ {a' b' : BC.Value}, a.WellFormedRec D Δ → b.WellFormedRec D Δ →
       a'.WellFormedRec D Δ → b'.WellFormedRec D Δ →
-      BC.KillRel Ξ a a' → BC.KillRel Ξ b b' →
+      BC.KillRel Ξ a a' → BC.KillRel Ξ b b' → a.LCv [] → b.LCv [] →
       BC.SharedSubtype D Δ Γ_f a' b' := by
-  intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb
+  intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb hla hlb
   exact h.endLifetimesRec hD hm.endCtx hwa
-    (killRel_endLifetimesRec hwa hwa' hra) (killRel_endLifetimesRec hwb hwb' hrb)
+    (killRel_endLifetimesRec hwa hwa' hra) (killRel_endLifetimesRec hwb hwb' hrb) hla hlb
 
 /-- `subtype_morphism` under structural well-formedness only. -/
 theorem subtypeRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
@@ -70,12 +70,12 @@ theorem subtypeRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
     ∀ Γ_f, LftMorphism (killOptFree Ξ) Γ Γ_f →
     ∀ {a' b' : BC.Value}, a.WellFormedRec D Δ → b.WellFormedRec D Δ →
       a'.WellFormedRec D Δ → b'.WellFormedRec D Δ →
-      BC.KillRel Ξ a a' → BC.KillRel Ξ b b' →
+      BC.KillRel Ξ a a' → BC.KillRel Ξ b b' → a.LCv [] → b.LCv [] →
       BC.Subtype D Δ Γ_f (Α.image Ξ.killOpt) a' b' := by
-  intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb
+  intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb hla hlb
   have he : Ξ.killOpt = BC.endLifetime Ξ := funext (killOpt_eq_endLifetime Ξ)
   simpa only [he] using h.endLifetimesCtx_imageRec hD hm.endCtx hwa
-    (killRel_endLifetimesRec hwa hwa' hra) (killRel_endLifetimesRec hwb hwb' hrb)
+    (killRel_endLifetimesRec hwa hwa' hra) (killRel_endLifetimesRec hwb hwb' hrb) hla hlb
 
 /-- `forgettable_morphism` under structural well-formedness only. -/
 theorem forgettableRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
@@ -83,12 +83,12 @@ theorem forgettableRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
     {inside : Bool} {τ : BC.Value} (h : BC.Forgettable D Δ Γ Α inside τ) :
     ∀ Γ_f, LftMorphism (killOptFree Ξ) Γ Γ_f →
     ∀ {σ : BC.Value}, τ.WellFormedRec D Δ → σ.WellFormedRec D Δ →
-      BC.KillRel Ξ τ σ →
+      BC.KillRel Ξ τ σ → τ.LCv [] →
       BC.Forgettable D Δ Γ_f (Α.image Ξ.killOpt) inside σ := by
-  intro Γ_f hm σ hwτ hwσ hr
+  intro Γ_f hm σ hwτ hwσ hr hl
   have he : Ξ.killOpt = BC.endLifetime Ξ := funext (killOpt_eq_endLifetime Ξ)
   simpa only [he] using h.endLifetimesCtx_imageRec hD hm.endCtx hwτ
-    (killRel_endLifetimesRec hwτ hwσ hr)
+    (killRel_endLifetimesRec hwτ hwσ hr) hl
 
 private theorem killRels_self {Ξ : BC.LftCtx} {τs : List BC.Value}
     (h : ∀ τ ∈ τs, BC.KillRel Ξ τ τ) : BC.KillRels Ξ τs τs := by

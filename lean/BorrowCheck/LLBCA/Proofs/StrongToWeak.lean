@@ -180,6 +180,124 @@ theorem lftVar_LC_coe (a : Option Lifetime) (A : List Nat) :
   | none => trivial
   | some _ => trivial
 
+/-- The BC view of a value that is well formed for BC and has valid lifetimes is
+    closed outside its layout annotations. -/
+theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v : Value} (hwf : v.BCWellFormed D Δ) (hal : Value.AllValidLifetimes Γ v) :
+    v.toBC.LCv [] := by
+  induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
+  | h n ih =>
+      cases v with
+      | lit q lv =>
+          cases q with
+          | none => simp only [Value.toBC]; lcv_close
+          | some tag =>
+              obtain ⟨s, vis⟩ := tag
+              cases vis with
+              | false => simp only [Value.toBC]; lcv_close
+              | true => simp only [Value.toBC]; lcv_close
+      | ifThenElse s b v τ_i_0 τ =>
+          have hv := ih (sizeOf v) (by simp at hsize; omega) hwf.1 hal.1 rfl
+          cases b with
+          | false => simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]; lcv_close
+          | true => simp only [Value.toBC, ↓reduceIte]; lcv_close
+      | var name inner => simp only [Value.toBC]; lcv_close
+      | fnPtr f τs τ_fn τ_fn_0 => simp only [Value.toBC]; lcv_close
+      | tuple vs =>
+          simp only [Value.toBC, BC.Value.LCv, BC.Values.LCv_iff, List.mem_map]
+          rintro _ ⟨w, hw, rfl⟩
+          obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+          exact ih (sizeOf vs[i]) (by
+            have hlt := Value.getElem_size_lt vs i hi
+            omega) (Values.BCWellFormed.get hwf i hi) (Values.AllValidLifetimes.get hal i hi) rfl
+      | mutLoan vis ℓ α₀ α τ_f τs =>
+          cases vis with
+          | false => simp only [Value.toBC]; lcv_close
+          | true => simp only [Value.toBC]; lcv_close
+      | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
+          have hv := ih (sizeOf inner) (by
+            simp only [Value.mutBorrow.sizeOf_spec] at hsize
+            omega) hwf.2.2 hal.2.2.2.2 rfl
+          simp only [Value.toBC]; lcv_close
+      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => simp only [Value.toBC]; lcv_close
+      | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+          cases vis with
+          | false => simp only [Value.toBC]; lcv_close
+          | true => simp only [Value.toBC]; lcv_close
+      | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner => simp only [Value.toBC]; lcv_close
+      | virtualMutLoan α₀ α inner τ_f τs => simp only [Value.toBC]; lcv_close
+      | fakeMutLoan α inner =>
+          have hv := ih (v := inner) (sizeOf inner) (by
+            simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
+            omega) hwf hal.2 rfl
+          simp only [Value.toBC]; lcv_close
+      | shrLoan vis ℓ α inner =>
+          have hv := ih (v := inner) (sizeOf inner) (by
+            simp only [Value.shrLoan.sizeOf_spec] at hsize
+            omega) hwf hal.2 rfl
+          cases vis with
+          | false => simp only [Value.toBC]; lcv_close
+          | true => simp only [Value.toBC]; lcv_close
+      | shrBorrow ℓ α₀ τ₀ α τ => simp only [Value.toBC]; lcv_close
+      | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs =>
+          cases res with
+          | false =>
+              cases vis with
+              | false => simp only [Value.toBC]; lcv_close
+              | true => simp only [Value.toBC]; lcv_close
+          | true =>
+              have hcurrent := ih (sizeOf inner) (by
+                simp only [Value.resLoan.sizeOf_spec] at hsize
+                omega) hwf.2.1 hal.2.2.2.2.1 rfl
+              simp only [Value.toBC]; lcv_close
+      | resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
+          cases res_b with
+          | false => simp only [Value.toBC]; lcv_close
+          | true => simp only [Value.toBC]; lcv_close
+      | activatedResLoan => simp only [Value.toBC]; lcv_close
+      | activatedResBorrow => simp only [Value.toBC]; lcv_close
+      | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
+          cases vis with
+          | false => simp only [Value.toBC]; lcv_close
+          | true => simp only [Value.toBC]; lcv_close
+      | cyclicResBorrow => simp only [Value.toBC]; lcv_close
+      | deadShrBorrow α τ₀ τ => simp only [Value.toBC]; lcv_close
+      | box inner =>
+          have hv := ih (v := inner) (sizeOf inner) (by
+            simp only [Value.box.sizeOf_spec] at hsize
+            omega) hwf hal rfl
+          simp only [Value.toBC]; lcv_close
+      | adt T index cons αs τs vs =>
+          cases cons with
+          | false =>
+              cases αs with
+              | none =>
+                  obtain ⟨T_d, hd, hshape, _⟩ := hwf.1
+                  simp at hshape
+              | some αs =>
+                  simp only [Value.toBC, BC.Value.LCv, BC.Values.LCv_iff]
+                  refine ⟨fun α hα => ?_, fun τ hτ => (hal.2.1 τ hτ).toLCv⟩
+                  simp only [List.bind_eq_flatMap, List.mem_flatMap, List.pure_def,
+                    List.mem_singleton] at hα
+                  obtain ⟨a, -, rfl⟩ := hα
+                  cases a with
+                  | none => trivial
+                  | some a => trivial
+          | true =>
+              have hvs : Values.AllValidLifetimes Γ vs := by
+                cases αs with
+                | none => exact hal
+                | some αs => exact hal.2.2
+              simp only [Value.toBC, BC.Value.LCv, BC.Values.LCv_iff, List.mem_map]
+              rintro _ ⟨w, hw, rfl⟩
+              obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+              exact ih (sizeOf vs[i]) (by
+                have hlt := Values.getElem_sizeOf_lt vs i hi
+                simp only [Value.adt.sizeOf_spec] at hsize
+                omega) (Values.BCWellFormed.get hwf.2.2 i hi)
+                (Values.AllValidLifetimes.get hvs i hi) rfl
+      | bot inner τ => simp only [Value.toBC]; lcv_close
+
 end BorrowCheck.LLBCA
 
 end

@@ -26,7 +26,8 @@ private def lcvHeads : List Name :=
 
 private def lcvLemmas : List Name :=
   [`BorrowCheck.BC.TypeDecl.fieldTypes_LCv, `BorrowCheck.BC.TypeDecl.fieldType_substDecl_lcv,
-    `BorrowCheck.LLBCA.Value.toBC_LCv, `BorrowCheck.LLBCA.latestFuture_LCv,
+    `BorrowCheck.LLBCA.Value.toBC_LCv, `BorrowCheck.LLBCA.Value.BCWellFormed.toBC_LCv,
+    `BorrowCheck.LLBCA.latestFuture_LCv,
     `BorrowCheck.LLBCA.lftVar_LC_bind, `BorrowCheck.LLBCA.lftVar_LC_ofOpt,
     `BorrowCheck.LLBCA.lftVar_LC_coe]
 
@@ -35,10 +36,12 @@ private def isLcvHead (e : Expr) : Bool :=
   | .const n _ => lcvHeads.contains n
   | _ => false
 
-/-- Validity facts, unfolded like the closedness facts and read through
-    `Value.AllValidLifetimes.toLCv`. -/
+/-- Validity and well-formedness facts, unfolded like the closedness facts;
+    validity is read through `Value.AllValidLifetimes.toLCv`, well-formedness
+    through its local-closure conjunct. -/
 private def validHeads : List Name :=
-  [`BorrowCheck.BC.Value.AllValidLifetimes, `BorrowCheck.LLBCA.Value.AllValidLifetimes]
+  [`BorrowCheck.BC.Value.AllValidLifetimes, `BorrowCheck.LLBCA.Value.AllValidLifetimes,
+    `BorrowCheck.BC.Value.WellFormed]
 
 private def isValidHead (e : Expr) : Bool :=
   match e.getAppFn with
@@ -46,19 +49,22 @@ private def isValidHead (e : Expr) : Bool :=
   | _ => false
 
 
-/-- Rewrite a closedness statement `P A x` whose value `x` is an instantiation
-    `Value.substDecl T_d αs τs (C …)` of a constructor into `P A (C' …)`.
-    Returns the new statement and a proof of `old = new`. -/
+/-- Functions on values whose application to a constructor is unfolded by
+    their equations: an instantiation `Value.substDecl T_d αs τs (C …)` and the
+    BC view `LLBCA.Value.toBC (C …)` of an LLBCα value. -/
+private def lcvUnfoldable : List (Name × Nat) :=
+  [(`BorrowCheck.BC.Value.substDecl, 4), (`BorrowCheck.LLBCA.Value.toBC, 1)]
+
+/-- Rewrite a closedness statement `P A x` whose value `x` is an application
+    of an `lcvUnfoldable` function to a constructor into `P A x'`, `x'` the
+    unfolded value. Returns the new statement and a proof of `old = new`. -/
 private def lcvUnfoldArg (ty : Expr) : MetaM (Option (Expr × Expr)) := do
   unless isLcvHead ty && ty.getAppNumArgs == 2 do return none
   let x := ty.appArg!
-  unless x.isAppOfArity `BorrowCheck.BC.Value.substDecl 4 do return none
-  let r ← Lean.Meta.unfold x `BorrowCheck.BC.Value.substDecl
+  let some (f, _) := lcvUnfoldable.find? (fun (f, n) => x.isAppOfArity f n) | return none
+  unless (← isConstructorApp (← whnfR x.appArg!)) do return none
+  let r ← Lean.Meta.unfold x f
   if r.expr == x then return none
-  match r.expr.getAppFn with
-  | .const n _ =>
-      unless (`BorrowCheck.BC.Value).isPrefixOf n do return none
-  | _ => return none
   let ty' := mkApp ty.appFn! r.expr
   let pf ← mkCongrArg ty.appFn! (← r.getProof)
   return some (ty', pf)
@@ -67,7 +73,7 @@ private def lcvUnfoldArg (ty : Expr) : MetaM (Option (Expr × Expr)) := do
 private partial def lcvAtoms (fuel : Nat) (e ty : Expr) (acc : Array (Expr × Expr)) :
     MetaM (Array (Expr × Expr)) := do
   if fuel == 0 then return acc.push (e, ty)
-  let ty ← instantiateMVars ty
+  let ty := (← instantiateMVars ty).cleanupAnnotations
   let acc := acc.push (e, ty)
   let acc ← if ty.isAppOf `BorrowCheck.BC.Value.AllValidLifetimes then
       match ← observing? (mkAppM `BorrowCheck.BC.Value.AllValidLifetimes.toLCv #[e]) with
@@ -92,7 +98,7 @@ private def isRelevant (ty : Expr) : Bool :=
 /-- Prove `goal` from the atoms, unfolding the goal along constructors. -/
 private partial def lcvProve (fuel : Nat) (atoms : Array (Expr × Expr)) (goal : Expr) :
     MetaM (Option Expr) := do
-  let goal ← instantiateMVars goal
+  let goal := (← instantiateMVars goal).cleanupAnnotations
   for (e, ty) in atoms do
     if ← withReducible (isDefEq ty goal) then return some e
   -- lifetimes may be written through coercions that only unfold by reduction
@@ -180,6 +186,8 @@ private partial def lcvProve (fuel : Nat) (atoms : Array (Expr × Expr)) (goal :
       let some p ← lcvProve (fuel - 1) atoms goal'.appFn!.appArg! | return none
       let some q ← lcvProve (fuel - 1) atoms goal'.appArg! | return none
       return some (← mkAppM ``And.intro #[p, q])
+    if goal' != goal && isLcvHead goal' then
+      return ← lcvProve (fuel - 1) atoms goal'
   return none
 
 /-- Close a local-closedness goal from the local hypotheses; on failure,
@@ -189,7 +197,7 @@ def lcvCloseCore : TacticM (Option (Array Expr)) := withMainContext do
   let mut atoms : Array (Expr × Expr) := #[]
   for decl in ← getLCtx do
     if decl.isImplementationDetail then continue
-    let ty ← instantiateMVars decl.type
+    let ty := (← instantiateMVars decl.type).cleanupAnnotations
     if isRelevant ty then
       let prev := atoms
       atoms ← try lcvAtoms 12 decl.toExpr ty atoms catch _ => pure prev
