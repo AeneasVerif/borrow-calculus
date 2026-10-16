@@ -68,10 +68,9 @@ The lifetime constraint judgement is defined as follows:
 that $alpha^?$ is dead in $Gamma$, as follows:
 $
   Gamma tack.r #ldead($emptyset$) &::= top \
-  Gamma tack.r #ldead($alpha$) &::= alpha in.not Gamma.#kw("live")
-    quad #text(style: "italic")[($alpha$ concrete)].
+  Gamma tack.r #ldead($alpha$) &::= alpha in.not Gamma.#kw("live").
 $
-The empty lifetime is always dead; a concrete lifetime is dead if not present
+The empty lifetime is always dead; a free lifetime is dead if not present
 in the set of live lifetimes. We extend the lifetime constraints to account for dead
 lifetimes as follows (a dead lifetime is shorter than any other lifetime).
 
@@ -103,24 +102,30 @@ lifetimes as follows (a dead lifetime is shorter than any other lifetime).
 === Liveness, validity, and types with all-valid lifetimes <sec-all-live>
 
 *Definition (liveness):* $#jlftlive($Gamma$, $alpha^?$)$ states that the
-lifetime $alpha^?$ is _live_ under $Gamma$:
+lifetime $alpha^?$ is _live_ under $Gamma$ (the empty lifetime is never live):
 $
   #jlftlive($Gamma$, $emptyset$) &::= bot \
   #jlftlive($Gamma$, $alpha$) &::= alpha in Gamma."live"
-    quad #text(style: "italic")[($alpha$ concrete)]
 $
 
-*Definition ($#box[#raw("lft_valid")]$):* an optional lifetime is _valid_ when
-it is empty or live:
+*Definition (valid lifetimes):* an optional lifetime is _valid_ when
+it is empty or live (that is, the lifetime is dead if and only if it is the empty lifetime):
 $
 #plftvalid($Gamma$, $alpha^?$) ::= (alpha^? = emptyset) or #jlftlive($Gamma$, $alpha^?$).
+$
+
+*Definition (valid lifetimes constraints):* we also define what it means for
+a set of lifetime constraints $C$ to be valid:
+$
+  #jallvalid($Gamma$, $C$) ::= forall (alpha^? <= beta^?) in C. thin
+    #plftvalid($Gamma$, $alpha^?$) and #plftvalid($Gamma$, $beta^?$).
 $
 
 *Definition (all lifetimes are valid):* $#jallvalid($Gamma$, $tau$)$ means that every lifetime
 occurring in the type $tau$ is _valid_ under $Gamma$ (be careful: it doesn't mean the lifetimes
 are _live_: the type may use $emptyset$).
-This predicate ignores the type carried by a $bot$ and the type arguments of an
-unfolded constructor, as these annotations are only used for layout information.
+This predicate ignores layout annotations (e.g., the type inside $bot$ and the type arguments of
+unfolded constructors).
 $
   #jallvalid($Gamma$, $tau_"lit"$) &::= top \
   #jallvalid($Gamma$, $a$) &::= top \
@@ -150,17 +155,36 @@ $
       $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$)
     &::= forall k. #jallvalid($Gamma$, $upsilon_k$) \
   #jallvalid($Gamma$, $#tbot($tau$)$) &::= top \
-  #jallvalid($Gamma$, $#tfnptr($#ov($tau_i$)$, $tau$)$)
-    &::= forall i. #jallvalid($Gamma$, $tau_i$) and #jallvalid($Gamma$, $tau$) \
   #jallvalid($Gamma$, $#tsymb($s$, $tau_"lit"$)$) &::= top \
   #jallvalid($Gamma$, $#tite($s$, $tau_0$, $tau_1$)$)
-    &::= #jallvalid($Gamma$, $tau_0$) and #jallvalid($Gamma$, $tau_1$).
+    &::= #jallvalid($Gamma$, $tau_0$) and #jallvalid($Gamma$, $tau_1$)
 $
+$
+  & #jallvalid($Gamma$, $#tfnptr($n$, $C$, $#ov($tau_i$)$, $tau$)$) ::= exists #ov($beta$). \
+  & quad #pfreshv($n$, $#ov($beta$)$,
+        $#plfts($Gamma$) union #plfts($#tfnptr($n$, $C$, $#ov($tau_i$)$, $tau$)$)$) \
+  & quad and #jallvalid($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $C$)$) \
+  & quad and (forall i. #jallvalid($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau_i$)$)) \
+  & quad and #jallvalid($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau$)$).
+$
+See @sec-bound-lifetimes for the definition of $#pfreshv($n$, $#ov($beta$)$, $X$)$.
 
-We define $#jalllive($Gamma$, $tau$)$ (all lifetimes are live) exactly as
-$#jallvalid($Gamma$, $tau$)$, except that every lifetime occurring in $tau$ must
-be _live_ (rather than valid) under $Gamma$: it replaces every premise
-$#plftvalid($Gamma$, $alpha^?$)$ above by $#jlftlive($Gamma$, $alpha^?$)$.
+We define $#jalllive($Gamma$, $tau$)$ (all lifetimes are live) similarly to
+$#jallvalid($Gamma$, $tau$)$: every lifetime occurring in $tau$ must
+be _live_ (rather than valid) under $Gamma$. For function pointers, it includes
+the lifetimes referenced in the lifetime constraints:
+$
+  #jalllive($Gamma$, $C$) ::= forall (alpha^? <= beta^?) in C. thin
+    #jlftlive($Gamma$, $alpha^?$) and #jlftlive($Gamma$, $beta^?$)
+$
+$
+  & #jalllive($Gamma$, $#tfnptr($n$, $C$, $#ov($tau_i$)$, $tau$)$) ::= exists #ov($beta$). \
+  & quad #pfreshv($n$, $#ov($beta$)$,
+        $#plfts($Gamma$) union #plfts($#tfnptr($n$, $C$, $#ov($tau_i$)$, $tau$)$)$) \
+  & quad and #jalllive($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $C$)$) \
+  & quad and (forall i. #jalllive($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau_i$)$)) \
+  & quad and #jalllive($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau$)$).
+$
 
 We lift $#jallvalid($Gamma$, $tau$)$ to lists of types pointwise, and to environments by:
 $
@@ -205,3 +229,71 @@ $
         arrow.r.double #jlftle($Gamma'$, $alpha$, $beta$)).
 $
 The relation is trivially reflexive and transitive.
+
+=== Bound lifetimes and function-pointer binders <sec-bound-lifetimes>
+
+A function-pointer type #tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$) binds $n$ lifetimes
+in $#ov($tau_k$)$, $tau$ and $C$. A bound lifetime is a pair #lbound($d$, $i$), where
+$d$ is the de Bruijn index identifying the binder group (the #kw("for") group)
+and $i$ is the index of the lifetime in the group. In practice, we never
+directly manipulate bound lifetimes in the rules: we always open binders before
+diving into function pointers (see definitions below).
+
+*Closed types:* $#pclosedin($A$, $tau$)$ states $tau$ is closed in $A$:
+the bound lifetimes of $tau$ refer to existing binders, $A$ giving the arities of the
+binders enclosing $tau$:
+$
+  #pclosedin($A$, $alpha$) &::= top quad quad #pclosedin($A$, $emptyset$) ::= top \
+  #pclosedin($A$, $#lbound($d$, $i$)$) &::= d < A.#kw("length") and i < A[d]
+$
+$
+  & #pclosedin($A$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) ::= \
+  & quad (forall (ell^? <= ell'^?) in C. thin #pclosedin($n :: A$, $ell^?$)
+      and #pclosedin($n :: A$, $ell'^?$)) and \
+  & quad (forall k. thin #pclosedin($n :: A$, $tau_k$)) and #pclosedin($n :: A$, $tau$)
+$
+and the other cases check every lifetime of $tau$ (including in layout annotations).
+A type is _closed_ when it has no dangling bound lifetimes; well-formed types are
+closed (@sec-well-formed):
+$
+  #pclosed($tau$) ::= #pclosedin($[]$, $tau$)
+$
+We define $#pclosed($dot$)$ on (optional) lifetimes, and $#pclosedin($A$, $dot$)$ and
+$#pclosed($dot$)$ on lifetime constraints, in the obvious manner.
+
+*Opening/closing:* $#topen($#ov($beta^?_i$)$, $tau$)$ opens bound variables
+in $tau$ by replacing them with $#ov($beta^?_i$)$; this definition is the standard
+definition manipulating de Bruijn indices (replace every #lbound($k$, $i$)
+occurring under exactly $k$ binders in $tau$ by $beta^?_i$).
+The $#tclose($#ov($beta_i$)$, $tau$)$ does the reverse by replacing the free
+variables $#ov($beta_i$)$ in $tau$ with bound variables.
+We refer the reader to the mechanization for the precise definitions.
+
+*Lifetimes of a type:* $#plfts($tau$)$ is the set of _free_ lifetimes occuring in $tau$,
+including the lifetimes appearing in the lifetime constraints of function pointers; we define
+$#plfts($Gamma$) ::= Gamma.#kw("live") union Gamma.#kw("frozen") union
+#plfts($Gamma.#kw("constraints")$)$.
+
+*Freshness:* we define what it means for $#ov($beta$)$ to be $n$ fresh lifetimes
+(given the set of lifetimes $X$):
+$
+  #pfreshv($n$, $#ov($beta$)$, $X$) ::= #ov($beta$).#kw("length") = n
+    and #pnodup($#ov($beta$)$) and {#ov($beta$)} inter X = emptyset.
+$
+
+*Extending a lifetime context:* $#lextend($Gamma$, $#ov($beta$)$, $C$)$ adds the fresh
+lifetimes $#ov($beta$)$ and the constraints $C$ to $Gamma$.
+As lifetime contexts can not contain constraints about empty lifetimes,
+we define this operation so that constraint $gamma <= gamma'^?$ with $gamma'^?$ dead
+forces $gamma$ to be dead: we kill $gamma$. The constraints whose shorter lifetime is dead
+hold trivially and are ignored.
+$
+  #lextend($Gamma$, $#ov($beta$)$, $C$) ::= & #lkill($Gamma_1$, $Alpha$) quad "where" \
+  Gamma_1 ::= & {#kw("live") = Gamma.#kw("live") union #ov($beta$), thin
+    #kw("frozen") = Gamma.#kw("frozen"), \
+  & quad #kw("constraints") = Gamma.#kw("constraints") union
+    {gamma <= gamma' in C | gamma, gamma' in Gamma_1.#kw("live")}} \
+  Alpha ::= & {gamma in Gamma_1.#kw("live") | exists (gamma <= gamma'^?) in C, thin
+    Gamma_1 tack.r #ldead($gamma'^?$)}.
+$
+We write $#laddlivev($Gamma$, $#ov($beta$)$) ::= #lextend($Gamma$, $#ov($beta$)$, ${}$)$.

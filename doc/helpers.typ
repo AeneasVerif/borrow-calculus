@@ -134,11 +134,45 @@
 /// Boxed type: bottom(τ)
 #let tbot(t) = $bot(#t)$
 
-/// Function pointer type: fn(τ⃗) → τ
-#let tfnptr(ts, t) = $#kw("fn") (#ts) arrow.r #t$
+/// Function pointer type: for⟨n⟩ fn(τ⃗) → τ where C
+/// (binds n lifetimes, subject to the lifetime constraints C)
+#let tfnptr(n, c, ts, t) = $#kw("for") chevron.l #n chevron.r thin #kw("fn") (#ts) arrow.r #t thin #kw("where") thin #c$
 
-/// Instantiated signature of a function: sig_𝒟(f, α⃗?, τ⃗)
-#let tfnsig(dctx, f, l, t) = $#kw("sig")_(#dctx) (#f, #l, #t)$
+/// Bound lifetime: ⟨d, i⟩ (the i-th lifetime of the d-th enclosing binder)
+#let lbound(d, i) = $chevron.l #d, #i chevron.r$
+
+/// Opening a binder: replace the lifetimes bound by the outermost binder with
+/// the given lifetimes: open(β⃗, τ)
+#let topen(bs, t) = $#kw("open") (#bs, #t)$
+
+/// Closing a binder (dual of open): replace the given free lifetimes with the
+/// lifetimes bound by a new outermost binder: close(β⃗, τ)
+#let tclose(bs, t) = $#kw("close") (#bs, #t)$
+
+/// Freshness of a vector of free lifetimes: fresh(n, β⃗, X)
+#let pfreshv(n, bs, x) = $#box[#raw("fresh")$(#n, #bs, #x)$]$
+
+/// The elements of a list are pairwise distinct: nodup(β⃗)
+#let pnodup(bs) = $#box[#raw("nodup")$(#bs)$]$
+
+/// Extension of a lifetime context with live lifetimes (no constraints): Γ ∪ {β⃗}
+#let laddlivev(g, bs) = $#g union {#bs}$
+
+/// Local closure of a type under a stack of binder arities: closed_in(A⃗, τ)
+#let pclosedin(a, t) = $#box[#raw("closed_in")$(#a, #t)$]$
+
+/// Closed type (no dangling bound lifetimes): closed(τ)
+#let pclosed(t) = $#box[#raw("closed")$(#t)$]$
+
+/// Extension of a lifetime context with opened lifetimes and constraints: Γ ∪ {β⃗, C}
+#let lextend(g, bs, c) = $#g union {#bs, #c}$
+
+/// Ending the dead lifetimes of a set of lifetime constraints: end_Γ(C)
+#let pendc(g, c) = $#kw("end")_(#g) (#c)$
+
+/// Instantiated signature of a function: sig_𝒟(f, γ⃗, α⃗^?, τ⃗)
+#let tfnsig(dctx, f, bs, l, t) = $#kw("sig")_(#dctx) (#f, #bs, #l, #t)$
+
 
 /// Frozen lifetime: frozen(α)
 #let lfrozen(lifetime) = $#kw("frozen") (#lifetime)$
@@ -216,6 +250,8 @@
 
 /// Field of a type declaration: T_d.field
 #let dfield(decl, name) = $#decl.#kw(name)$
+/// The lifetime parameters of a declaration: T_d.lifetimes
+#let dlifetimes(decl) = $#decl.#kw("lifetimes")$
 
 /// Indexed field of a type declaration: T_d.field[i]
 #let dat(decl, name, i) = $#dfield(decl, name)#box[$bracket.l #i bracket.r$]$
@@ -271,8 +307,8 @@
 /// Function call: p := f⟨α⃗, τ⃗⟩(op⃗)
 #let ecall(p, f, l, t, ops) = $#p := #f chevron.l #l, #t chevron.r (#ops)$
 
-/// Function pointer call: p := op(op⃗)
-#let ecallptr(p, op, ops) = $#p := #op (#ops)$
+/// Function pointer call: p := op⟨α⃗⟩(op⃗)
+#let ecallptr(p, op, l, ops) = $#p := #op chevron.l #l chevron.r (#ops)$
 
 /// Function exit
 #let ereturn = kw("return")
@@ -359,8 +395,15 @@
 /// New allocation: new op
 #let enew(op) = $#kw("new") #op$
 
-/// Function pointer creation: f⟨α⃗, τ⃗⟩
-#let efnptr(f, l, t) = $#f chevron.l #l, #t chevron.r$
+/// Function pointer creation: for⟨n⟩ f⟨ℓ⃗, τ⃗⟩ (the comma is omitted when τ⃗ is empty)
+#let efnptr(f, n, l, t) = {
+  let empty = t == [] or (t.func() == math.equation and t.body == [])
+  if empty {
+    $#kw("for") chevron.l #n chevron.r thin #f chevron.l #l chevron.r$
+  } else {
+    $#kw("for") chevron.l #n chevron.r thin #f chevron.l #l, #t chevron.r$
+  }
+}
 
 // ── Operands (op) ───────────────────────────────────────────────────────────
 // op ::= ...
@@ -521,6 +564,7 @@
 /// compatible, ADTs and constructors have their declared layout, and every type
 /// variable is bound by Δ
 #let pwellformed(dctx, dvarctx, x) = $#box[#raw("well_formed")$(#dctx, #dvarctx, #x)$]$
+#let pwfvarlft(td, a, q) = $#box[#raw("lft_variance")$(#td, #a, #q)$]$
 
 /// endable(𝒟, Δ, Γ, Ω): every borrow dead in Γ can be ended
 #let pendable(dctx, delta, gamma, omega) = $#box[#raw("endable")$(#dctx, #delta, #gamma, #omega)$]$
@@ -699,8 +743,9 @@
 
 #let avbot(v, t) = $bot\(#v, #t\)$
 
-/// LLBCα function pointer: FnPtr f ⟨α⃗?, τ⃗⟩ τ (with its visible type τ)
-#let avfnptr(f, l, t, tau) = $#kw("FnPtr") thin #f thin chevron.l #l, #t chevron.r thin (#tau)$
+/// LLBCα function pointer: FnPtr f ⟨τ⃗⟩ (τ_fn,0, τ_fn) (with its pinned initial
+/// visible type τ_fn,0 and its visible type τ_fn)
+#let avfnptr(f, t, tau, tau0) = $#kw("FnPtr") thin #f thin chevron.l #t chevron.r thin (#tau0, #tau)$
 
 #let avvar(a, v) = $#kw("Var") thin #a thin #v$
 
@@ -958,6 +1003,10 @@
 /// bind injectively, away from Γ, from the lifetime arguments ᾱ, from the type
 /// arguments τ⃗ and from Ω
 #let psubstfresh(sigma, fd, gamma, alphas, taus, omega) = $#box[#raw("fresh_subst")$(#sigma, #fd, #gamma, #alphas, #taus, #omega)$]$
+
+/// τ' ∈ {∅ ↦ γ}^?(τ): τ' is a γ-instance of τ (every ∅ replaced by γ, except
+/// that ∅ endpoints of function-pointer constraints may be kept)
+#let pemptyinst(g, t, u) = $#u in {emptyset |-> #g}^?\(#t\)$
 
 /// lifetimes(x): the lifetimes occurring in a type, a value or an environment
 #let plfts(x) = $#box[#raw("lifetimes")$(#x)$]$

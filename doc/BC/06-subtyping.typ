@@ -259,16 +259,17 @@ gives us).
     grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-FnPtr],
+      $tau_"fn" = #tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)
+        quad tau'_"fn" = #tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'$)$,
       $#ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")
-        quad #ov($beta$).#kw("length") = n quad #ov($beta$) "fresh"$,
+        quad #pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($tau_"fn"$) union #plfts($tau'_"fn"$)$)$,
       $Gamma' = #lextend($Gamma$, $#ov($beta$)$, $#topen($#ov($beta$)$, $C'$)$)
         quad Gamma' tack.r #topen($#ov($beta$)$, $C$)$,
       $forall k. quad #jssubtype($cal(D)$, $Delta$, $Gamma'$,
           $#topen($#ov($beta$)$, $tau'_k$)$, $#topen($#ov($beta$)$, $tau_k$)$)$,
       $#jssubtype($cal(D)$, $Delta$, $Gamma'$,
           $#topen($#ov($beta$)$, $tau$)$, $#topen($#ov($beta$)$, $tau'$)$)$,
-      $#jssubtype($cal(D)$, $Delta$, $Gamma$,
-        $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$, $#tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'$)$)$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_"fn"$, $tau'_"fn"$)$,
     ) $),
     $ #nrule(
       name: [SharedSubtype-Symbolic-Elim],
@@ -532,16 +533,17 @@ p1 = &**p0;
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-FnPtr],
+      $tau_"fn" = #tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)
+        quad tau'_"fn" = #tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'$)$,
       $#ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")
-        quad #ov($beta$).#kw("length") = n quad #ov($beta$) "fresh"$,
+        quad #pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($tau_"fn"$) union #plfts($tau'_"fn"$)$)$,
       $Gamma' = #lextend($Gamma$, $#ov($beta$)$, $#topen($#ov($beta$)$, $C'$)$)
         quad Gamma' tack.r #topen($#ov($beta$)$, $C$)$,
       $forall k. quad #jsubtype($cal(D)$, $Delta$, $Gamma'$, $emptyset$,
           $#topen($#ov($beta$)$, $tau'_k$)$, $#topen($#ov($beta$)$, $tau_k$)$)$,
       $#jsubtype($cal(D)$, $Delta$, $Gamma'$, $emptyset$,
           $#topen($#ov($beta$)$, $tau$)$, $#topen($#ov($beta$)$, $tau'$)$)$,
-      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
-        $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$, $#tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'$)$)$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_"fn"$, $tau'_"fn"$)$,
     ) $),
     $ #nrule(
       name: [Subtype-Symbolic-Elim],

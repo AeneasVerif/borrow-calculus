@@ -38,7 +38,7 @@ $
     & #avbox($v$) && "box" \
     & #avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$) && "ADT (or constructor application)" \
     & #avbot($v^?$, $tau$) && "bottom (with an optional value)" \
-    & #avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau_"fn"$) && "function pointer" \
+    & #avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$) && "function pointer" \
     & #avite($s$, $b$, $v$, $tau_(i,0)$, $tau$) && "conditional value" \
 $
 
@@ -143,10 +143,33 @@ lifetime is temporary during lifetime-ending reorganization and is replaced
 by $emptyset$ before that phase completes.
 
 *Function pointers:*
-A function pointer $#avfnptr($f$, $#ov($alpha^?_i$)$, $#ov($tau_j$)$, $tau_"fn"$)$ stores the
-function $f$, the instantiation of its lifetime and type parameters (the
-lifetimes are optional: they are set to $emptyset$ when they end), and its
-visible type $tau_"fn"$ (the type BC sees).
+A function pointer $#avfnptr($f$, $#ov($tau_j$)$, $tau_"fn"$, $tau_("fn",0)$)$ stores the
+function $f$, its type arguments, its visible type $tau_"fn"$ (the BC type,
+which may bind lifetimes) and its pinned initial visible type $tau_("fn",0)$, which
+subtyping does not change and on which the shared views of the pointer are anchored
+(as the initial view $tau_0$ of a shared borrow). The lifetime parameters of $f$ are
+chosen when calling the pointer, so the value does not store lifetime arguments. We
+maintain that $tau_"fn"$ is a function-pointer type, that
+$cal(D), #tobc($Delta$), Gamma tack.r tau_("fn",0) ssubtype tau_"fn"$, and that
+$tau_("fn",0)$ is a shared supertype of the signature of $f$ instantiated with some lifetimes
+$#ov($kappa^?$)$ (free or $emptyset$ once ended), the fresh lifetimes $#ov($beta$)$ being
+bound by $tau_("fn",0)$:
+$exists #ov($beta$) #ov($kappa^?$). thin
+#pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#ov($tau_j$)$)$) and
+cal(D), #tobc($Delta$), Gamma tack.r
+#tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#ov($kappa^?$)$, $#ov($tau_j$)$) ssubtype tau_("fn",0)$
+where $n$ is the arity of the binder of $tau_("fn",0)$, and that this signature is callable
+(reading $emptyset$ as live in the type arguments). Finally, for
+every lifetime $gamma$ fresh for $Gamma$, added below every live lifetime of $Gamma$
+(giving $Gamma_gamma$),
+some well-formed $gamma$-instances $#pemptyinst($gamma$, $tau_j$, $tau'_j$)$ of the type
+arguments (see _Eval-CallPtr-Body-Return_) satisfy the move and forget clauses of
+$f$, as BC's _Eval-Call_ requires for a call of $f$ at these type arguments, the forget
+clauses being checked under
+$#lextend($Gamma_gamma$, $#ov($beta'$)$, $#topen($#ov($beta'$)$, $C_0$)$)$, where
+$tau_("fn",0) = #tfnptr($n$, $C_0$, $#ov($tau_k$)$, $tau$)$ and
+$#pfreshv($n$, $#ov($beta'$)$, $#plfts($Gamma_gamma$) union #plfts($tau_("fn",0)$) union #plfts($#ov($tau'_j$)$)$)$. The
+premises of _Rv-FnPtr_ establish these invariants.
 
 *Cyclic mutable borrows and loans:*
 Combining recursive ADTs with the possibility of moving values that contain
@@ -921,7 +944,7 @@ The function $#tobc($v$)$ converts an #llbca value to a BC type.
         $#ov($tau$)$, $#ov($upsilon$)$))$) $,
       $::=$, $ #tadt($Tau$, $[]$, $#ov($tau$)$) $,
     $ #tobc($(#avbot($v^?$, $tau$))$) $, $::=$, $ #tbot($tau$) $,
-    $ #tobc($(#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau_"fn"$))$) $, $::=$, $ tau_"fn" $,
+    $ #tobc($(#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$))$) $, $::=$, $ tau_"fn" $,
     $ #tobc($(#avite($s$, $#lltrue$, $v$, $tau_(i,0)$, $tau$))$) $, $::=$,
       $#tite($s$, $#tobc($v$)$, $tau$)$,
     $ #tobc($(#avite($s$, $#llfalse$, $v$, $tau_(i,0)$, $tau$))$) $, $::=$,
@@ -977,8 +1000,7 @@ $
   #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($#psharedcore($upsilon_i$)$)$) \
 #psharedcore($#avbot($#pnone$, $tau$)$) &::= #tbot($tau$) \
 #psharedcore($#avbot($#psome($v$)$, $tau$)$) &::= #psharedcore($v$) \
-#psharedcore($#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau_"fn"$)$) &::=
-  #dfield($#tfnsig($cal(D)$, $f$, $#ov($alpha^?$)$, $#ov($tau$)$)$, "type") \
+#psharedcore($#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$) &::= tau_("fn",0) \
 #psharedcore($#avite($s$, $#lltrue$, $v$, $tau_(i,0)$, $tau$)$) &::= #tite($s$, $#psharedcore($v$)$, $tau_(i,0)$) \
 #psharedcore($#avite($s$, $#llfalse$, $v$, $tau_(i,0)$, $tau$)$) &::= #tite($s$, $tau_(i,0)$, $#psharedcore($v$)$)
 $
@@ -1123,10 +1145,9 @@ live in $Gamma$.
     $#jallvalid($Gamma$, $#avbot($#pnone$, $tau$)$) ::= top$,
     $#jallvalid($Gamma$, $#avbot($#psome($v$)$, $tau$)$)
       ::= #jallvalid($Gamma$, $v$)$,
-    $& #jallvalid($Gamma$, $#avfnptr($f$, $#ov($alpha^?_i$)$, $#ov($tau_j$)$, $tau_"fn"$)$) \
-    & quad ::= (forall i. #plftvalid($Gamma$, $alpha^?_i$))
-      and (forall j. #jallvalid($Gamma$, $tau_j$))
-      and #jallvalid($Gamma$, $tau_"fn"$)$,
+    $& #jallvalid($Gamma$, $#avfnptr($f$, $#ov($tau_j$)$, $tau_"fn"$, $tau_("fn",0)$)$) \
+    & quad ::= (forall j. #jallvalid($Gamma$, $tau_j$))
+      and #jallvalid($Gamma$, $tau_"fn"$) and #jallvalid($Gamma$, $tau_("fn",0)$)$,
     $& #jallvalid($Gamma$, avadt($Tau$, $n$, $#kw("cons")$, $#pnone$, $#ov($tau$)$, $#ov($upsilon_k$)$)) \
     & quad ::= forall k. #jallvalid($Gamma$, $upsilon_k$)$,
     $& #jallvalid($Gamma$, avadt($Tau$, $n$, $#kw("cons")$, $(#psome($#ov($alpha^?_i$)$))$, $#ov($tau_j$)$, $#ov($upsilon_k$)$)) \
@@ -1393,10 +1414,10 @@ pinned initial type views; no rule looks up a matching loan.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-FnPtr],
-      $cal(D), #tobc($Delta$), Gamma tack.r
-        #dfield($#tfnsig($cal(D)$, $f$, $#ov($alpha^?$)$, $#ov($tau$)$)$, "type") ssubtype tau'$,
+      $tau' = #tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'_"out"$)
+        quad cal(D), #tobc($Delta$), Gamma tack.r tau_("fn",0) ssubtype tau'$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
-        $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau_"fn"$)$, $tau'$)$,
+        $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$, $tau'$)$,
     ) $),
     $ #nrule(
       name: [SharedSubtype-Bot-Bot],
@@ -1520,10 +1541,15 @@ $
       $tau :: tau_s$, $v_f$) ::= \
   & quad exists v', thin
       #jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)
-      and #tobc($v'$) = tau \
+      and #tobc($v'$) = tau
+      and (exists Gamma'. thin #jallvalid($Gamma'$, $v'$)) \
   & quad quad and #psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$,
       $Lambda union loansOf(v)$, $v'$, $tau_s$, $v_f$).
 $
+The intermediate values of a sequence are valid in _some_ lifetime context: the
+BC types they store are closed outside their layout annotations. They are not constrained otherwise; this is what lets
+shared views be transported along the sequence (the view of an intermediate
+value is composed with BC shared subtyping, which needs closed types).
 
 #[
   #show figure: set block(breakable: true)
@@ -1802,11 +1828,11 @@ $
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Subtype-FnPtr],
-      $tau'_"fn" = #tfnptr($#ov($tau'$)$, $tau'$)
+      $tau'_"fn" = #tfnptr($n'$, $C'$, $#ov($tau'$)$, $tau'$)
         quad cal(D), #tobc($Delta$), Gamma, emptyset tack.r tau_"fn" <= tau'_"fn"$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
-        $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau_"fn"$)$,
-        $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau'_"fn"$)$)$,
+        $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$,
+        $#avfnptr($f$, $#ov($tau$)$, $tau'_"fn"$, $tau_("fn",0)$)$)$,
     ) $),
     $ #nrule(
       name: [Subtype-Bot],
@@ -2116,7 +2142,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       name: [Forgettable-FnPtr],
       $$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau_"fn"$)$)$,
+        $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -2259,7 +2285,7 @@ $
   [$#poverwritable($Omega$, $#avdsb($alpha^?$, $tau_0$, $tau$)$)$],
     [$::=$], [$#kw("true")$],
   [$#poverwritable($Omega$, $#avbot($#pnone$, $tau$)$)$], [$::=$], [$#kw("true")$],
-  [$#poverwritable($Omega$, $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau_"fn"$)$)$], [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$)$], [$::=$], [$#kw("true")$],
   [$#poverwritable($Omega$, $#avbot($#psome($v$)$, $tau$)$)$], [$::=$],
     [$#poverwritable($Omega$, $v$)$],
   [$#poverwritable($Omega$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)$],
@@ -2287,8 +2313,9 @@ BC types with #llbca values. A value is copyable exactly when the `Copy`
 judgement below has a result. In particular, `Copy-SharedBorrow` requires a
 shared borrow with any optional current lifetime. `Copy-FnPtr` may change the
 visible type of the copied function pointer to any function pointer type above
-the type of its instantiated signature by shared subtyping: BC may copy a function pointer through a shared
-borrow, in which case the copy has the type given by the shared view.
+its pinned initial visible type by shared subtyping (the copy keeps the pinned type):
+BC may copy a function pointer through a shared borrow, in which case the copy has
+the type given by the shared view, which is anchored on the pinned type.
 
 The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
 
@@ -2375,11 +2402,10 @@ The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Copy-FnPtr],
-      $tau'_"fn" = #tfnptr($#ov($tau'$)$, $tau'$)
-        quad cal(D), #tobc($Delta$), Gamma tack.r
-          #dfield($#tfnsig($cal(D)$, $f$, $#ov($alpha^?$)$, $#ov($tau$)$)$, "type") ssubtype tau'_"fn"
+      $tau'_"fn" = #tfnptr($n$, $C'$, $#ov($tau'$)$, $tau'$)
+        quad cal(D), #tobc($Delta$), Gamma tack.r tau_("fn",0) ssubtype tau'_"fn"
         quad #jallvalid($Gamma$, $tau'_"fn"$)$,
-      $#jacopy($cal(D)$, $Delta$, $Gamma$, $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau_"fn"$)$, $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau'_"fn"$)$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$, $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$, $#avfnptr($f$, $#ov($tau$)$, $tau'_"fn"$, $tau_("fn",0)$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -2560,7 +2586,7 @@ definition.
     $ #nrule(
       name: [Moveable-FnPtr],
       $$,
-      $#pamoveable($cal(D)$, $Delta$, $Omega$, $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau_"fn"$)$)$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$, $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$)$,
     ) $,
   ),
   caption: [#llbca moveability rules],
@@ -2759,12 +2785,24 @@ judgement for both, there is no rule to state here.
     $ #nrule(
       name: [Rv-FnPtr],
       $#dlookup($cal(D)$, $f$) = f_d
-        quad #ov($alpha$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
+        quad #ov($kappa_i$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
         quad #ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
-      $forall j, thin #pwellformed($cal(D)$, $Delta$, $tau_j$)
-        quad tau_"fn" = #dfield($#tfnsig($cal(D)$, $f$, $#ov($alpha$)$, $#ov($tau_j$)$)$, "type")$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#efnptr($f$, $#ov($alpha$)$, $#ov($tau_j$)$)$,
-        $#avfnptr($f$, $#ov($alpha$)$, $#ov($tau_j$)$, $tau_"fn"$)$, $Omega$)$,
+      $#pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#ov($kappa_i$)$) union #plfts($#ov($tau_j$)$)$)$,
+      $tau_"fn" = #tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#topen($#ov($beta$)$, $#ov($kappa_i$)$)$, $#ov($tau_j$)$)
+        = #tfnptr($n$, $C$, $#ov($tau'_k$)$, $tau'$)$,
+      $forall i, thin #jlftlive($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $kappa_i$)$)
+        quad Gamma' = #lextend($Gamma$, $#ov($beta$)$, $#topen($#ov($beta$)$, $C$)$)$,
+      $forall j, thin #jalllive($Gamma$, $tau_j$)
+        quad forall j, thin #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
+      $forall j, thin #dat($f_d$, "move", $j$) arrow.r.double
+        #pmoveable($cal(D)$, $Delta$, $tau_j$)
+        quad forall j, thin #dat($f_d$, "forget", $j$) arrow.r.double
+        #jforgetbc($cal(D)$, $Delta$, $Gamma'$, $emptyset$, $#kw("false")$, $tau_j$)$,
+      $forall j, thin #dat($f_d$, "callable", $j$) arrow.r.double
+        #pcallable($cal(D)$, $Delta$, $Gamma$, $tau_j$)$,
+      $#pcallable($cal(D)$, $Delta$, $Gamma$, $tau_"fn"$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#efnptr($f$, $n$, $#ov($kappa_i$)$, $#ov($tau_j$)$)$,
+        $#avfnptr($f$, $#ov($tau_j$)$, $tau_"fn"$, $tau_"fn"$)$, $Omega$)$,
     ) $),
     $ #nrule(
       name: [Rv-BoolNeg],
@@ -2826,7 +2864,8 @@ $
     &quad and #pnolft($Gamma$, $tau$) \
   #pnolft($Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)
     &::= #plftvalid($Gamma$, $alpha^?$) and #plftvalid($Gamma$, $beta^?$) \
-    &quad and #pnolft($Gamma$, $tau_p$) and #pnolft($Gamma$, $tau_f$) \
+    &quad and #pnolft($Gamma$, $tau_p$) \
+    &quad and #pnolft($Gamma$, $tau_f$) \
   #pnolft($Gamma$, $#tmutl($alpha^?$, $tau$)$)
     &::= #plftvalid($Gamma$, $alpha^?$) \
     &quad and #pnolft($Gamma$, $tau$) \
@@ -2836,7 +2875,8 @@ $
   #pnolft($Gamma$,
       $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)
     &::= #plftvalid($Gamma$, $alpha^?$) and #plftvalid($Gamma$, $beta^?$) \
-    &quad and #pnolft($Gamma$, $tau_p$) and #pnolft($Gamma$, $tau_c$) \
+    &quad and #pnolft($Gamma$, $tau_p$) \
+    &quad and #pnolft($Gamma$, $tau_c$) \
     &quad and #pnolft($Gamma$, $tau_f$) \
   #pnolft($Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$)
     &::= forall i. thin #plftvalid($Gamma$, $alpha^?_i$) \
@@ -2844,11 +2884,17 @@ $
   #pnolft($Gamma$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$)
     &::= forall k. #pnolft($Gamma$, $upsilon_k$) \
   #pnolft($Gamma$, $#tbot($tau$)$) &::= top \
-  #pnolft($Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$)
-    &::= (forall k. #pnolft($Gamma$, $tau_k$)) and #pnolft($Gamma$, $tau$) \
   #pnolft($Gamma$, $#tsymb($s$, $tau_"lit"$)$) &::= top \
   #pnolft($Gamma$, $#tite($s$, $tau_0$, $tau_1$)$)
-    &::= #pnolft($Gamma$, $tau_0$) and #pnolft($Gamma$, $tau_1$).
+    &::= #pnolft($Gamma$, $tau_0$) and #pnolft($Gamma$, $tau_1$)
+$
+$
+  & #pnolft($Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) ::= exists #ov($beta$). \
+  & quad #pfreshv($n$, $#ov($beta$)$,
+        $#plfts($Gamma$) union #plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$) \
+  & quad and #jallvalid($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $C$)$) \
+  & quad and (forall k. #pnolft($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau_k$)$)) \
+  & quad and #pnolft($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau$)$).
 $
 ]
 
@@ -2938,7 +2984,7 @@ $
   #pnolft($Gamma$, $#avbot($#pnone$, $tau$)$) &::= top \
   #pnolft($Gamma$, $#avbot($#psome($v$)$, $tau$)$)
     &::= #pnolft($Gamma$, $v$) \
-  #pnolft($Gamma$, $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau_"fn"$)$)
+  #pnolft($Gamma$, $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$)
     &::= top \
   #pnolft($Gamma$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)
     &::= #pnolft($Gamma$, $v$).
@@ -2953,7 +2999,7 @@ there is nothing to reorganize, so the reorganization rules cannot eliminate the
 We therefore ignore them here and eliminate them later, in the lifetime-ending
 judgement (`EndValue-Adt` replaces by $emptyset$ every lifetime parameter that
 is dead in the supplied $Gamma$), exactly as we do for the BC types stored
-inside #llbca values. We do the same for the lifetimes of the instantiation of
+inside #llbca values. We do the same for the lifetimes of the type arguments of
 a function pointer (`EndValue-FnPtr`).
 ]
 
@@ -3176,10 +3222,7 @@ $#jend($cal(D)$, $Gamma$, $v$, $v'$)$ to also operate over #llbca values.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [EndValue-Adt],
-      $forall i. quad alpha'^?_i =
-        #kw("if") thin (Gamma tack.r #ldead($alpha^?_i$))
-        thin #kw("then") thin emptyset
-        thin #kw("else") thin alpha^?_i$,
+      $forall i. quad alpha'^?_i = #pendc($Gamma$, $alpha^?_i$)$,
       $forall j. quad #jend($cal(D)$, $Gamma$, $tau_j$, $rho_j$)$,
       $forall k. quad #jend($cal(D)$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
       $#jend($cal(D)$, $Gamma$, avadt($Tau$, $n$, $#llfalse$, $(#psome($#ov($alpha^?_i$)$))$, $#ov($tau_j$)$, $#ov($upsilon_k$)$),
@@ -3199,14 +3242,11 @@ $#jend($cal(D)$, $Gamma$, $v$, $v'$)$ to also operate over #llbca values.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [EndValue-FnPtr],
-      $forall i. quad alpha'^?_i =
-        #kw("if") thin (Gamma tack.r #ldead($alpha^?_i$))
-        thin #kw("then") thin emptyset
-        thin #kw("else") thin alpha^?_i$,
       $forall j. quad tau'_j = #tsubst(${beta |-> emptyset | Gamma tack.r #ldead($beta$)}$, $tau_j$)$,
-      $#jend($cal(D)$, $Gamma$, $tau_"fn"$, $tau'_"fn"$)$,
-      $#jend($cal(D)$, $Gamma$, $#avfnptr($f$, $#ov($alpha^?_i$)$, $#ov($tau_j$)$, $tau_"fn"$)$,
-        $#avfnptr($f$, $#ov($alpha'^?_i$)$, $#ov($tau'_j$)$, $tau'_"fn"$)$)$,
+      $#jend($cal(D)$, $Gamma$, $tau_"fn"$, $tau'_"fn"$)
+        quad #jend($cal(D)$, $Gamma$, $tau_("fn",0)$, $tau'_("fn",0)$)$,
+      $#jend($cal(D)$, $Gamma$, $#avfnptr($f$, $#ov($tau_j$)$, $tau_"fn"$, $tau_("fn",0)$)$,
+        $#avfnptr($f$, $#ov($tau'_j$)$, $tau'_"fn"$, $tau'_("fn",0)$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -3323,7 +3363,7 @@ $
     ::= #kw("true") \
   & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avbot($#psome($v$)$, $tau$)$)
     ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$) \
-  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau_"fn"$)$)
+  & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$)
     ::= #kw("true") \
   & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$)$) \
   & quad ::= forall k, thin #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $upsilon_k$) \
@@ -3426,8 +3466,8 @@ contents, and changes neither the BC view nor the LLBC view of $Omega$.
 For a function $sigma : #kw("Lifetime") arrow #kw("Lifetime")$, the notation
 $sigma(Gamma)$ maps $sigma$ over the live and frozen lifetime sets and over
 both endpoints of every constraint. The notation $sigma(v)$ recursively maps
-every lifetime stored directly in an #llbca value and in its embedded BC
-types. The notation $sigma(Omega)$ applies this operation to every bound value,
+every lifetime stored directly in an #llbca value and every free lifetime of its
+embedded BC types (bound lifetimes are left unchanged). The notation $sigma(Omega)$ applies this operation to every bound value,
 while preserving binders, frames and loan identifiers.
 
 #[
@@ -3867,8 +3907,7 @@ $emptyset$.
           $Alpha_l$, $pi_l$)$,
       $#psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha_l$,
         $#loansOf($Omega$)$, $v_p$, $tau_f :: tau_s$, $v_f$)$,
-      $beta'_l = #kw("if") thin (Gamma tack.r #ldead($beta_l$))
-        thin #kw("then") thin emptyset thin #kw("else") thin beta_l$,
+      $beta'_l = #pendc($Gamma$, $beta_l$)$,
       $v'_f = #kw("if") thin #kw("vis") thin #kw("then")
         thin #avfml($beta'_l$, $v_f$) thin #kw("else") thin v_f$,
       $#jwrite($Omega$, $pi_l$, $v'_f$, $Omega'$)$,
@@ -3887,10 +3926,8 @@ $emptyset$.
       name: [ReorgEnd-ActivatedReservedBorrow],
       $#jread($Omega$, $pi$,
         $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$)$,
-      $alpha'^? = #kw("if") thin (Gamma tack.r #ldead($alpha^?$))
-        thin #kw("then") thin emptyset thin #kw("else") thin alpha^?$,
-      $beta'^? = #kw("if") thin (Gamma tack.r #ldead($beta^?$))
-        thin #kw("then") thin emptyset thin #kw("else") thin beta^?$,
+      $alpha'^? = #pendc($Gamma$, $alpha^?$)$,
+      $beta'^? = #pendc($Gamma$, $beta^?$)$,
       $#jwrite($Omega$, $pi$,
         $#avarb($alpha'^?$, $tau_p$, $beta'^?$, $tau_f$, $v_b$)$, $Omega'$)$,
       $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
@@ -3910,10 +3947,8 @@ $emptyset$.
       name: [ReorgEnd-ActivatedReservedLoan],
       $#jread($Omega$, $pi$,
         $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$)$,
-      $alpha'^? = #kw("if") thin (Gamma tack.r #ldead($alpha^?$))
-        thin #kw("then") thin emptyset thin #kw("else") thin alpha^?$,
-      $beta'^? = #kw("if") thin (Gamma tack.r #ldead($beta^?$))
-        thin #kw("then") thin emptyset thin #kw("else") thin beta^?$,
+      $alpha'^? = #pendc($Gamma$, $alpha^?$)$,
+      $beta'^? = #pendc($Gamma$, $beta^?$)$,
       $#jwrite($Omega$, $pi$,
         $#avarl($alpha'^?$, $tau_p$, $tau_c$, $beta'^?$, $tau_f$, $v_l$)$, $Omega'$)$,
       $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
@@ -4187,8 +4222,8 @@ modulo the visibility of their shared loans.
       $ #nrule(
         name: [EqModComp-FnPtr],
         $#jcompat($cal(D)$, $tau_"fn"$, $tau'_"fn"$)$,
-        $#prawcyclicrepr($cal(D)$, $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau_"fn"$)$,
-          $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau'_"fn"$)$)$,
+        $#prawcyclicrepr($cal(D)$, $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$,
+          $#avfnptr($f$, $#ov($tau$)$, $tau'_"fn"$, $tau_("fn",0)$)$)$,
       ) $),
       $ #nrule(
         name: [EqModComp-Bottom],
@@ -4355,8 +4390,8 @@ $
   & #pexpand($s$, $b$, $#avadt($Tau$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($v$)$)$) ::= \
   & quad #avadt($Tau$, $n$, $#llfalse$, $#ov($alpha^?$)^?$, $#pexpand($s$, $b$, $#ov($tau$)$)$, $#pexpand($s$, $b$, $#ov($v$)$)$) \
   & #pexpand($s$, $b$, $#avbot($v^?$, $tau$)$) ::= #avbot($#pexpand($s$, $b$, $v^?$)$, $tau$) \
-  & #pexpand($s$, $b$, $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $tau_"fn"$)$) ::=
-    #avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau$)$, $#pexpand($s$, $b$, $tau_"fn"$)$) \
+  & #pexpand($s$, $b$, $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$) ::=
+    #avfnptr($f$, $#ov($tau$)$, $#pexpand($s$, $b$, $tau_"fn"$)$, $#pexpand($s$, $b$, $tau_("fn",0)$)$) \
   & #pexpand($s$, $b$, $#avite($s'$, $b'$, $v$, $tau_(i,0)$, $tau$)$) ::= \
   & quad #kw("if") thin s = s' thin #kw("then") thin #pexpand($s$, $b$, $v$) \
   & quad #kw("else") thin #avite($s'$, $b'$, $#pexpand($s$, $b$, $v$)$, $#pexpand($s$, $b$, $tau_(i,0)$)$, $#pexpand($s$, $b$, $tau$)$)
@@ -4438,17 +4473,27 @@ $
       and sigma(beta) in.not #plfts($Omega$))
 $
 
-Calling a function pointer $#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau_j$)$, $tau_"fn"$)$
-(#box[Eval-CallPtr-Body-Return]) is similar to a regular call, but some
-lifetimes of its instantiation may have ended (they are $emptyset$). We thus
+Calling a function pointer $#avfnptr($f$, $#ov($tau_j$)$, $tau_"fn"$, $tau_("fn",0)$)$
+(#box[Eval-CallPtr-Body-Return]) is similar to a regular call, but the lifetime
+parameters of $f$ are instantiated with any live lifetimes satisfying its constraints
+(the lifetimes $#ov($alpha_l$)$ of the statement are only used by BC), and some
+lifetimes of the type arguments may have ended (they are $emptyset$). We thus
 allow a reorganization before the call, to introduce the lifetimes and the
 constraints we need (in practice: a fresh lifetime $gamma$ which is shorter than
-all the live lifetimes), and we instantiate the function by replacing all the
-$emptyset$ lifetimes of the instantiation with $gamma$. After the call, we allow
+all the live lifetimes), and we replace the
+$emptyset$ lifetimes of the type arguments with $gamma$. After the call, we allow
 a reorganization to go back to the original lifetime context $Gamma$ (in
-practice: we end $gamma$). Note that $#tsubst(${emptyset |-> gamma}$, $tau_j$)$
-replaces all the occurrences of $emptyset$ in $tau_j$, including in its layout
-annotations.
+practice: we end $gamma$). The type arguments are instantiated with _$gamma$-instances_:
+$#pemptyinst($gamma$, $tau$, $tau'$)$ holds when $tau'$ is obtained from $tau$ by
+replacing every occurrence of $emptyset$ with $gamma$, except that an endpoint
+$emptyset$ of a constraint of a function-pointer type may also be kept, and that the
+layout annotations (the type of a bottom, the type arguments of a constructor
+application) only need to be equal up to lifetimes. No single choice works for every
+constraint: once a lifetime $ell$ has ended, a constraint $emptyset <= kappa$ may come
+from an ended constraint $ell <= kappa$ (which must become $gamma <= kappa$ for the
+promise of a mutable borrow to stay below its current type) or from a trivial
+constraint written as such (which must stay trivial for the same reason), and the
+two cannot be distinguished.
 
 #figure(
   grid(
@@ -4670,23 +4715,21 @@ annotations.
       name: [Eval-CallPtr-OutOfFuel],
       $$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $0$,
-        $#ecallptr($p$, $o p_f$, $#ov($o p$)$)$, $#ooutoffuel$)$,
+        $#ecallptr($p$, $o p_f$, $#ov($alpha$)$, $#ov($o p$)$)$, $#ooutoffuel$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Eval-CallPtr-Body-Return],
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma_0$, $Omega_r$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma_0$, $Omega_r$, $o p_f$,
-        $#avfnptr($f$, $#ov($alpha^?_i$)$, $#ov($tau_j$)$, $tau_"fn"$)$, $Omega_0$)
+        $#avfnptr($f$, $#ov($tau_j$)$, $tau_"fn"$, $tau_("fn",0)$)$, $Omega_0$)
         quad #jlftlive($Gamma_0$, $gamma$)$,
       $#dlookup($cal(D)$, $f$) = f_d
         quad m = #ov($o p_k$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
-      $#ov($alpha^?_i$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
-        quad #ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
-      $forall i, thin sigma(#dat($f_d$, "lifetimes", $i$)) =
-          #tsubst(${emptyset |-> gamma}$, $alpha^?_i$)
-        quad forall j, thin sigma(#dat($f_d$, "typeVars", $j$)) =
-          #tsubst(${emptyset |-> gamma}$, $tau_j$)$,
+      $#ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
+      $forall i, thin #jlftlive($Gamma_0$, $sigma(#dat($f_d$, "lifetimes", $i$))$)
+        quad forall j, thin #pemptyinst($gamma$, $tau_j$,
+          $sigma(#dat($f_d$, "typeVars", $j$))$)$,
       $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma_0$,
           $(\_ |-> v_(k-1), ..., \_ |-> v_0, Omega_k)$,
           $o p_k$, $v_k$,
@@ -4728,7 +4771,7 @@ annotations.
         quad Omega'_6 = #epushanon($Omega'_5$, $v_"dest"$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma_0$, $Omega'_6$, $Gamma$, $Omega''$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n + 1$,
-        $#ecallptr($p$, $o p_f$, $#ov($o p_k$)$)$,
+        $#ecallptr($p$, $o p_f$, $#ov($alpha_l$)$, $#ov($o p_k$)$)$,
         $#ostate($#runit$, $Gamma$, $Omega''$)$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -4736,16 +4779,14 @@ annotations.
       name: [Eval-CallPtr-Body-Stop],
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma_0$, $Omega_r$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma_0$, $Omega_r$, $o p_f$,
-        $#avfnptr($f$, $#ov($alpha^?_i$)$, $#ov($tau_j$)$, $tau_"fn"$)$, $Omega_0$)
+        $#avfnptr($f$, $#ov($tau_j$)$, $tau_"fn"$, $tau_("fn",0)$)$, $Omega_0$)
         quad #jlftlive($Gamma_0$, $gamma$)$,
       $#dlookup($cal(D)$, $f$) = f_d
         quad m = #ov($o p_k$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
-      $#ov($alpha^?_i$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
-        quad #ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
-      $forall i, thin sigma(#dat($f_d$, "lifetimes", $i$)) =
-          #tsubst(${emptyset |-> gamma}$, $alpha^?_i$)
-        quad forall j, thin sigma(#dat($f_d$, "typeVars", $j$)) =
-          #tsubst(${emptyset |-> gamma}$, $tau_j$)$,
+      $#ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
+      $forall i, thin #jlftlive($Gamma_0$, $sigma(#dat($f_d$, "lifetimes", $i$))$)
+        quad forall j, thin #pemptyinst($gamma$, $tau_j$,
+          $sigma(#dat($f_d$, "typeVars", $j$))$)$,
       $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma_0$,
           $(\_ |-> v_(k-1), ..., \_ |-> v_0, Omega_k)$,
           $o p_k$, $v_k$,
@@ -4765,7 +4806,7 @@ annotations.
         $#tsubst($sigma$, $#dfield($f_d$, "body")$)$, $o$)
         quad #oisabort($o$) or #oisoutoffuel($o$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n + 1$,
-        $#ecallptr($p$, $o p_f$, $#ov($o p_k$)$)$, $o$)$,
+        $#ecallptr($p$, $o p_f$, $#ov($alpha_l$)$, $#ov($o p_k$)$)$, $o$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(

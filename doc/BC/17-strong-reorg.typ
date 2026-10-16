@@ -13,7 +13,8 @@ $Gamma$, through a borrow or as an ADT lifetime argument (ADTs are opaque, so
 we conservatively treat their lifetime arguments as if they were used by a
 borrow). We ignore lifetimes used in loans (we can eliminate loans), and thus
 the activation lifetime $alpha^?$ of a reserved borrow (ending it activates the borrow)
-and the lifetimes of a reserved loan.
+and the lifetimes of a reserved loan. For function pointers, a constraint whose
+longer lifetime is dead (e.g. $emptyset$) also counts.
 #[
   #show math.equation: set block(breakable: true)
 $
@@ -34,8 +35,13 @@ $
 & #phasdeadborrow($Gamma$, $#tmutl($alpha^?$, $tau$)$) ::= #phasdeadborrow($Gamma$, $tau$) \
 & #phasdeadborrow($Gamma$, $#tshrl($alpha^?$, $tau$)$) ::= #phasdeadborrow($Gamma$, $tau$) \
 & #phasdeadborrow($Gamma$, $#tbot($tau$)$) ::= #kw("false") \
-& #phasdeadborrow($Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$) ::=
-  (exists k. thin #phasdeadborrow($Gamma$, $tau_k$)) or #phasdeadborrow($Gamma$, $tau$) \
+& #phasdeadborrow($Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) ::= \
+& quad quad exists #ov($beta$). thin
+  #pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$) and \
+& quad quad ((exists k. thin #phasdeadborrow($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau_k$)$))
+  or #phasdeadborrow($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau$)$) \
+& quad quad quad or (exists (gamma^? <= gamma'^?) in #topen($#ov($beta$)$, $C$). thin
+  #laddlivev($Gamma$, $#ov($beta$)$) tack.r #ldead($gamma'^?$))) \
 & #phasdeadborrow($Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) ::= \
 & quad quad (Gamma tack.r #ldead($beta^?$)) or #phasdeadborrow($Gamma$, $tau_p$)
   or #phasdeadborrow($Gamma$, $tau_f$) \
@@ -96,10 +102,12 @@ $
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tmutl($alpha^?$, $tau$)$) ::= #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau$) \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tshrl($alpha^?$, $tau$)$) ::= #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau$) \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tbot($tau$)$) ::= #kw("true") \
-& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$) ::= \
-& quad quad #kw("if") thin #phasdeadborrow($Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$) thin #kw("then") thin #kw("true") \
-& quad quad #kw("else") thin (forall k. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_k$))
-  and #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau$) \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) ::= \
+& quad quad #kw("if") thin #phasdeadborrow($Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) thin #kw("then") thin #kw("true") \
+& quad quad #kw("else") thin exists #ov($beta$). thin
+  #pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$) and \
+& quad quad quad (forall k. thin #pstrongendable($cal(D)$, $Delta$, $#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau_k$)$)) \
+& quad quad quad and #pstrongendable($cal(D)$, $Delta$, $#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau$)$) \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) ::= \
 & quad quad (Gamma tack.r alpha^? <= beta^?) and \
 & quad quad (#kw("if") thin (Gamma tack.r #ldead($alpha^?$)) thin #kw("then") \
@@ -295,21 +303,28 @@ using a lifetime dead in $Gamma$.
       $#jstrongend($cal(D)$, $Gamma$, $#tbot($tau$)$, $#tbot($tau'$)$)$,
     ) $,
     [],
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-FnPtr-Dead],
-      $#phasdeadborrow($Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$)$,
-      $#jcompat($cal(D)$, $tau_b$, $#tfnptr($#ov($tau_k$)$, $tau$)$)$,
-      $#jstrongend($cal(D)$, $Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$,
+      $#phasdeadborrow($Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$,
+      $#jcompat($cal(D)$, $tau_b$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$,
         $#tbot($tau_b$)$)$,
-    ) $,
+    ) $),
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-FnPtr-Live],
-      $not #phasdeadborrow($Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$)$,
-      $forall k. thin #jstrongend($cal(D)$, $Gamma$, $tau_k$, $tau'_k$)
-        quad #jstrongend($cal(D)$, $Gamma$, $tau$, $tau'$)$,
-      $#jstrongend($cal(D)$, $Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$,
-        $#tfnptr($#ov($tau'_k$)$, $tau'$)$)$,
-    ) $,
+      $not #phasdeadborrow($Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$,
+      $#pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$)$,
+      $Gamma' = #laddlivev($Gamma$, $#ov($beta$)$)$,
+      $forall k. thin #jstrongend($cal(D)$, $Gamma'$, $#topen($#ov($beta$)$, $tau_k$)$, $tau''_k$)
+        quad tau'_k = #tclose($#ov($beta$)$, $tau''_k$)$,
+      $#jstrongend($cal(D)$, $Gamma'$, $#topen($#ov($beta$)$, $tau$)$, $tau''$)
+        quad tau' = #tclose($#ov($beta$)$, $tau''$)$,
+      $C' = #tclose($#ov($beta$)$, $#pendc($Gamma'$, $#topen($#ov($beta$)$, $C$)$)$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$,
+        $#tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'$)$)$,
+    ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-Tuple],

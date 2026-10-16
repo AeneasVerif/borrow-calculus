@@ -115,7 +115,7 @@ $
   #layout($#vbot($tau$)$) &:= tau \
   #layout($#pvptr($pi$, $tau$)$) &:= tau \
   #layout($#vfnptr($f$, $#ov($tau$)$)$)
-    &:= #dfield($#tfnsig($cal(D)$, $f$, $#erased-args($f_d$)$, $#ov($tau$)$)$, "type")
+    &:= #tfnsig($cal(D)$, $f$, $#erased-args($f_d$)$, $#erased-args($f_d$)$, $#ov($tau$)$)
       quad ("where" #dlookup($cal(D)$, $f$) = f_d)
 $
 
@@ -295,9 +295,9 @@ Rvalues may allocate blocks, so their judgement update the state.
       $#eval($S$, $#tpbrw($p$)$, $#pvptr($pi$, $tau$)$, $S$)$) $,
     $ #nrule(name: [Rv-FnPtr],
       $#dlookup($cal(D)$, $f$) = f_d$,
-      $#ov($alpha$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")$,
+      $#ov($kappa$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")$,
       $#ov($tau$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
-      $#eval($S$, $#efnptr($f$, $#ov($alpha$)$, $#ov($tau$)$)$, $#vfnptr($f$, $#ov($tau$)$)$, $S$)$) $,
+      $#eval($S$, $#efnptr($f$, $n$, $#ov($kappa$)$, $#ov($tau$)$)$, $#vfnptr($f$, $#ov($tau$)$)$, $S$)$) $,
     $ #nrule(name: [Rv-New],
       $#evalop($S$, $o p$, $v$)
         quad id_"block" in.not #dom($#heap($S$)$)$,
@@ -523,7 +523,7 @@ pointer, then proceeds like a regular call:
   grid(columns: 1, row-gutter: 1.2em,
     $ #nrule(name: [Eval-CallPtr-OutOfFuel],
       $$,
-      $#stmt($S$, $0$, $#ecallptr($p$, $o p_f$, $#ov($o p$)$)$, $#ooutoffuel$)$) $,
+      $#stmt($S$, $0$, $#ecallptr($p$, $o p_f$, $#ov($alpha$)$, $#ov($o p$)$)$, $#ooutoffuel$)$) $,
     $ #nrule(name: [Eval-CallPtr-Body-Return],
       $#evalop($S$, $o p_f$, $#vfnptr($f$, $#ov($tau$)$)$)
         quad #dlookup($cal(D)$, $f$) = f_d$,
@@ -533,14 +533,14 @@ pointer, then proceeds like a regular call:
       $#pop($S_1$, $S_2$) quad #place($S_2$, $p$, $v_"dest"$, $pi$)$,
       $#compat($#layout($v_"out"$)$, $#layout($v_"dest"$)$)
         quad #swrite($S_2$, $pi$, $v_"out"$, $S_3$)$,
-      $#stmt($S$, $n + 1$, $#ecallptr($p$, $o p_f$, $#ov($o p$)$)$, $(#runit, S_3)$)$) $,
+      $#stmt($S$, $n + 1$, $#ecallptr($p$, $o p_f$, $#ov($alpha$)$, $#ov($o p$)$)$, $(#runit, S_3)$)$) $,
     $ #nrule(name: [Eval-CallPtr-Body-Stop],
       $#evalop($S$, $o p_f$, $#vfnptr($f$, $#ov($tau$)$)$)
         quad #dlookup($cal(D)$, $f$) = f_d$,
       $#callinit($S$, $f$, $#erased-args($f_d$)$, $#ov($tau$)$, $#ov($o p$)$, $S_e$, $b$)$,
       $#stmt($S_e$, $n$, $b$, $o$)
         quad o in {#oabort, #ooutoffuel}$,
-      $#stmt($S$, $n + 1$, $#ecallptr($p$, $o p_f$, $#ov($o p$)$)$, $o$)$) $,
+      $#stmt($S$, $n + 1$, $#ecallptr($p$, $o p_f$, $#ov($alpha$)$, $#ov($o p$)$)$, $o$)$) $,
   ),
   caption: [Function pointer calls],
 )

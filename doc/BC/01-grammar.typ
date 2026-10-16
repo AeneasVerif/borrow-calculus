@@ -25,10 +25,28 @@ where:
 $
   tau_"lit" ::= #tbool | #tu32 | #ti32 | ... | l i t \
   l i t ::= #ktrue | #kfalse | n_(sans("u32")) | n_(sans("i32")) | ... \
-  alpha, beta "lifetimes" \
-  alpha^?, beta^? ::= alpha | emptyset "optional lifetimes" \
-  s "symbolic identifier (distinct from program variables)"
+  alpha, beta ::= "free lifetimes" | #lbound($d$, $i$) "bound lifetime variables" \
+  alpha^?, beta^? ::= alpha | emptyset "optional lifetime variables" \
+  C ::= {#ov($alpha^? <= beta^?$)} "lifetime constraints (for function pointers)" \
+  s "symbolic identifier (distinct from program variables, used for drop flags)"
 $
+
+⚠ *Convention:* function pointers can locally bind lifetimes, meaning we need
+to handle both free lifetimes and bound lifetimes. In the grammar above,
+$alpha$ and $beta$ designate _lifetime variables_, that can be either free or bound,
+while $alpha^?$ and $beta^?$ designate optional lifetime variables.
+A bound lifetime is a pair #lbound($d$, $i$), where $d$ is a de Bruijn index
+identifying the binder group (the #kw("for") group) and $i$ identifies the
+lifetime index in this group. Everywhere else in the explanations afterwards
+(except in the syntax for function pointer creation, where the lifetime
+arguments $#ov($alpha$)$ can refer to lifetimes bound in the #kw("for"),
+in the definition of symbolic value expansion, which does not open binders,
+and in the definition of $#pwellformed($cal(D)$, $Delta$, $tau$)$, which checks that
+the lifetimes outside function-pointer binders are not bound),
+$alpha$ and $beta$ only designate
+_free_ lifetimes; all judgements and definitions are undefined on bound lifetimes,
+and we open (then eventually close) binders whenever we need to dive into a function pointer
+(see @sec-bound-lifetimes in particular).
 
 #info[The same symbolic id $s$ can be used at the same time for literals of
 different types (e.g., #tbool and #tu32): we consider that symbolic ids used for
@@ -59,6 +77,7 @@ The types specific to our system:
   $tau_p$ upon activation (when lifetime $alpha^?$ ends), at which point it turns
   into a #tmutl($beta^?$, $tau_f$).
 - #tbot($tau$): bottom, invalid value. For instance, a borrow that was ended or a value that was moved. We need bottom values to keep track of their type to prevent illegal transmuations (we musn't allow writing a `u32` to an uninitialized `bool`).
+- #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$): constructor. Note that the types #ov($tau$) are only used for layout information (and in contrast to folded ADTs, constructors do not receive lifetime parameters).
 - #tfnptr($n$, $C$, $#ov($tau$)$, $tau$): function pointer, with input types $#ov($tau$)$ and
   output type $tau$, binding $n$ lifetimes subject to the constraints $C$
   (@sec-bound-lifetimes).
@@ -66,7 +85,6 @@ The types specific to our system:
   to constraints: because ending a lifetime makes us loose information about the types,
   they can not manipulate arbitrary BC type, and can only be called when their type is _callable_ (@sec-callable)
   (note that callable subsumes all the types expressible in safe Rust today).
-- #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$): constructor Note that the types #ov($tau$) are only used for layout information (and in contrast with folded ADTs, constructors do not receive lifetime parameters).
 
 *Static lifetime*: it is straightforward to model the #lstatic lifetime by selecting a lifetime
 identifier that we mark as #lfrozen(lstatic) in the lifetime context for the duration of
@@ -124,7 +142,7 @@ $
     & #tpbrw($p$) && "reserved (two-phase) borrow" \
     & !o p | o p + o p | o p - o p | ... && "operators" \
     & #enew($o p$) && "new" \
-    & #efnptr($f$, $#ov($alpha$)$, $#ov($tau$)$) && "function pointer creation" \
+    & #efnptr($f$, $n$, $#ov($alpha$)$, $#ov($tau$)$) && "function pointer creation" \
 $
 
 *Statements:*
@@ -134,7 +152,7 @@ $
     & #eabort && "stop the execution of the program" \
     & #efree($p$) && "free a box" \
     & #ecall($p$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$) && "function call" \
-    & #ecallptr($p$, $o p$, $#ov($alpha^?$)$, $#ov($o p$)$) && "function pointer call" \
+    & #ecallptr($p$, $o p$, $#ov($alpha$)$, $#ov($o p$)$) && "function pointer call" \
     & #ereturn && "return" \
     & #ebreak($n$) && "break out of the " n "-th enclosing loop" \
     & #econtinue($n$) && "continue the " n "-th enclosing loop" \

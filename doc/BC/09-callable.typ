@@ -36,6 +36,9 @@ if the combination of lifetime ending and subtyping can not change it
 (or rather weaken it) too much. More specifically, we forbid the
 use of $bot$ (example above), loans, reserved borrows and loans,
 symbolic values, and conditional types. We also require all lifetimes to be live.
+In practice, upon using a function pointer (i.e., calling it) we check that
+it only manipulates callable types and that its lifetime constraints are
+satisfied.
 
 As ADTs use type variables in an opaque manner, an ADT may have an (optional)
 `Callable` marker: an ADT is `Callable` if and only if it has the marker, all its
@@ -95,9 +98,11 @@ $
 &#pcallable($cal(D)$, $Delta$, $Gamma$,
   tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)) =
   forall k. #pcallable($cal(D)$, $Delta$, $Gamma$, $upsilon_k$) \
-&#pcallable($cal(D)$, $Delta$, $Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$) =
-  (forall k. #pcallable($cal(D)$, $Delta$, $Gamma$, $tau_k$))
-  and #pcallable($cal(D)$, $Delta$, $Gamma$, $tau$) \
+&#pcallable($cal(D)$, $Delta$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) = \
+&quad exists #ov($beta$). thin
+  #pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$) and \
+&quad quad (forall k. #pcallable($cal(D)$, $Delta$, $#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau_k$)$))
+  and #pcallable($cal(D)$, $Delta$, $#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau$)$) \
 &#pcallable($cal(D)$, $Delta$, $Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) = #kw("false") \
 &#pcallable($cal(D)$, $Delta$, $Gamma$, $#tmutl($alpha^?$, $tau$)$) = #kw("false") \
 &#pcallable($cal(D)$, $Delta$, $Gamma$, $#tshrl($alpha^?$, $tau$)$) = #kw("false") \

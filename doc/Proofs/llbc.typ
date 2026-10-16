@@ -123,7 +123,7 @@ $
       quad ("where" #dlookup($cal(D)$, $Tau$) = T_d) \
   #layout($#vbot($tau$)$) &:= tau \
   #layout($#vfnptr($f$, $#ov($tau$)$)$)
-    &:= #dfield($#tfnsig($cal(D)$, $f$, $#erased-args($f_d$)$, $#ov($tau$)$)$, "type")
+    &:= #tfnsig($cal(D)$, $f$, $#erased-args($f_d$)$, $#erased-args($f_d$)$, $#ov($tau$)$)
       quad ("where" #dlookup($cal(D)$, $f$) = f_d)
 $
 
@@ -163,7 +163,7 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
     $ #nrule(
       name: [ToLLBC-FnPtr],
       $forall j. thin #kw("erase") (tau'_j) = #kw("erase") (#inst($tau_j$))$,
-      $#toLLBC($#avfnptr($f$, $#ov($alpha^?$)$, $#ov($tau_j$)$, $tau_"fn"$)$,
+      $#toLLBC($#avfnptr($f$, $#ov($tau_j$)$, $tau_"fn"$, $tau_("fn",0)$)$,
         $#vfnptr($f$, $#ov($tau'_j$)$)$)$,
     ) $,
     $ #nrule(
@@ -935,9 +935,9 @@ Operands are also rvalues.
     $ #nrule(
       name: [Rv-FnPtr],
       $#dlookup($cal(D)$, $f$) = f_d
-        quad #ov($alpha$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
+        quad #ov($kappa$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
         quad #ov($tau$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
-      $#jveval($Omega$, $#efnptr($f$, $#ov($alpha$)$, $#ov($tau$)$)$,
+      $#jveval($Omega$, $#efnptr($f$, $n$, $#ov($kappa$)$, $#ov($tau$)$)$,
         $#vfnptr($f$, $#ov($tau$)$)$, $Omega$)$,
     ) $,
     $ #nrule(
@@ -1377,7 +1377,7 @@ then end, the lifetimes needed to instantiate the function).
     $ #nrule(
       name: [Eval-CallPtr-OutOfFuel],
       $$,
-      $#jvstmt($Omega$, $0$, $#ecallptr($p$, $o p_f$, $#ov($o p$)$)$, $#ooutoffuel$)$,
+      $#jvstmt($Omega$, $0$, $#ecallptr($p$, $o p_f$, $#ov($alpha$)$, $#ov($o p$)$)$, $#ooutoffuel$)$,
     ) $,
     $ #nrule(
       name: [Eval-CallPtr-Body-Return],
@@ -1396,7 +1396,7 @@ then end, the lifetimes needed to instantiate the function).
       $#jwrite($Omega_3$, $pi$, $v_"out"$, $Omega_4$)
         quad Omega_5 = #epushanon($Omega_4$, $v_"dest"$)
         quad #jvreorg($Omega_5$, $Omega'$)$,
-      $#jvstmt($Omega$, $n + 1$, $#ecallptr($p$, $o p_f$, $#ov($o p$)$)$,
+      $#jvstmt($Omega$, $n + 1$, $#ecallptr($p$, $o p_f$, $#ov($alpha$)$, $#ov($o p$)$)$,
         $#vstate($#runit$, $Omega'$)$)$,
     ) $,
     $ #nrule(
@@ -1407,7 +1407,7 @@ then end, the lifetimes needed to instantiate the function).
       $#jcallinit($Omega_0$, $f$, $#erased-args($f_d$)$, $#ov($tau$)$, $#ov($o p$)$, $b$, $Omega_e$)$,
       $#jvblock($Omega_e$, $n$, $b$, $o$)
         quad o in {#oabort, #ooutoffuel}$,
-      $#jvstmt($Omega$, $n + 1$, $#ecallptr($p$, $o p_f$, $#ov($o p$)$)$, $o$)$,
+      $#jvstmt($Omega$, $n + 1$, $#ecallptr($p$, $o p_f$, $#ov($alpha$)$, $#ov($o p$)$)$, $o$)$,
     ) $,
   ),
   caption: [LLBC function pointer call evaluation rules],

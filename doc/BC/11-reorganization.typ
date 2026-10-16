@@ -19,6 +19,17 @@ $
     (#lkill($Gamma$, $Alpha$) tack.r #ldead($alpha$)).
 $
 
+*Definition ($#box[#raw("end")]$ on lifetimes and constraints):* $#pendc($Gamma$, $alpha^?$)$
+replaces $alpha^?$ by $emptyset$ if it is dead, and $#pendc($Gamma$, $C$)$ replaces the dead
+lifetimes of $C$ by $emptyset$ (note that it may introduce trivial constraints of the shape
+$emptyset <= beta^?$,
+that we keep them so that ending lifetimes does not otherwise modify the types):
+$
+  #pendc($Gamma$, $alpha^?$) &::= #kw("if") thin Gamma tack.r #ldead($alpha^?$)
+    thin #kw("then") thin emptyset thin #kw("else") thin alpha^? \
+  #pendc($Gamma$, $C$) &::= {#pendc($Gamma$, $alpha^?$) <= #pendc($Gamma$, $beta^?$) | (alpha^? <= beta^?) in C}
+$
+
 *Definition ($#box[#raw("end")]$ judgement):*
 The judgement $#jend($cal(D)$, $Gamma$, $tau$, $tau'$)$ replaces dead lifetimes
 in $tau$ with $emptyset$.
@@ -109,18 +120,21 @@ in $tau$ with $emptyset$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [End-FnPtr],
-      $forall k. quad #jend($cal(D)$, $Gamma$, $tau_k$, $tau'_k$)
-        quad #jend($cal(D)$, $Gamma$, $tau$, $tau'$)$,
-      $#jend($cal(D)$, $Gamma$, $#tfnptr($#ov($tau_k$)$, $tau$)$,
-        $#tfnptr($#ov($tau'_k$)$, $tau'$)$)$,
+      $#pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$)
+        quad Gamma' = #laddlivev($Gamma$, $#ov($beta$)$)$,
+      $forall k. quad #jend($cal(D)$, $Gamma'$, $#topen($#ov($beta$)$, $tau_k$)$, $tau''_k$)
+        quad tau'_k = #tclose($#ov($beta$)$, $tau''_k$)$,
+      $#jend($cal(D)$, $Gamma'$, $#topen($#ov($beta$)$, $tau$)$, $tau''$)
+        quad tau' = #tclose($#ov($beta$)$, $tau''$)
+        quad C' = #tclose($#ov($beta$)$, $#pendc($Gamma'$, $#topen($#ov($beta$)$, $C$)$)$)$,
+      $#jend($cal(D)$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$,
+        $#tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [End-ReservedBorrow],
-      $alpha'^? = #kw("if") thin (Gamma tack.r #ldead($alpha^?$))
-        thin #kw("then") thin emptyset thin #kw("else") thin alpha^?$,
-      $beta'^? = #kw("if") thin (Gamma tack.r #ldead($beta^?$))
-        thin #kw("then") thin emptyset thin #kw("else") thin beta^?$,
+      $alpha'^? = #pendc($Gamma$, $alpha^?$)$,
+      $beta'^? = #pendc($Gamma$, $beta^?$)$,
       $#jend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
         quad #jend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)$,
       $#jend($cal(D)$, $Gamma$,
@@ -130,10 +144,8 @@ in $tau$ with $emptyset$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [End-ReservedLoan],
-      $alpha'^? = #kw("if") thin (Gamma tack.r #ldead($alpha^?$))
-        thin #kw("then") thin emptyset thin #kw("else") thin alpha^?$,
-      $beta'^? = #kw("if") thin (Gamma tack.r #ldead($beta^?$))
-        thin #kw("then") thin emptyset thin #kw("else") thin beta^?$,
+      $alpha'^? = #pendc($Gamma$, $alpha^?$)$,
+      $beta'^? = #pendc($Gamma$, $beta^?$)$,
       $#jend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
         quad #jend($cal(D)$, $Gamma$, $tau_c$, $tau'_c$)
         quad #jend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)$,
@@ -150,10 +162,7 @@ in $tau$ with $emptyset$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [End-Adt],
-      $forall i. quad alpha'^?_i =
-        #kw("if") thin (Gamma tack.r #ldead($alpha^?_i$))
-        thin #kw("then") thin emptyset
-        thin #kw("else") thin alpha^?_i
+      $forall i. quad alpha'^?_i = #pendc($Gamma$, $alpha^?_i$)
         quad forall j. quad #jend($cal(D)$, $Gamma$, $tau_j$, $tau'_j$)$,
       $#jend($cal(D)$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$,
         $#tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$)$,
@@ -245,7 +254,7 @@ Note that we only explore current types: we do not recurse into promised types
           $#tbot($#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$))$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tbox($tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tbot($tau$)$)$], [$::=$], [$#kw("true")$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tfnptr($#ov($tau$)$, $tau$)$)$], [$::=$], [$#kw("true")$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tfnptr($n$, $C$, $#ov($tau$)$, $tau$)$)$], [$::=$], [$#kw("true")$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau_j$)$]$)$], [$::=$],
     [$exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and$
       #linebreak()
@@ -299,9 +308,9 @@ $
 The reorganization rules are:
 
 For a function $sigma : #kw("Lifetime") arrow #kw("Lifetime")$, the notation
-$sigma(Gamma)$ maps $sigma$ over the live and frozen lifetime sets and over
+$sigma(Gamma)$ maps $sigma$ over the live and frozen lifetime sets, and over
 the lifetimes constraints. The notation $sigma(tau)$ recursively
-maps every lifetime stored in $tau$, and $sigma(Omega)$ applies this operation
+maps every free lifetime stored in $tau$, and $sigma(Omega)$ applies this operation
 to every type in the environment.
 
 #figure(

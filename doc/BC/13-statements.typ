@@ -205,21 +205,27 @@ We give the rules for statement evaluation below.
     $ #nrule(
       name: [Eval-CallPtr],
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p_f$,
-        $#tfnptr($#ov($tau_k$)$, $tau_"out"$)$, $Omega_0$)
-        quad #pcallable($cal(D)$, $Delta$, $Gamma$, $#tfnptr($#ov($tau_k$)$, $tau_"out"$)$)$,
+        $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau_"out"$)$, $Omega_0$)
+        quad #ov($alpha_i$).#kw("length") = n
+        quad forall i. thin #jlftlive($Gamma$, $alpha_i$)$,
+      $forall k. thin tau'_k = #topen($#ov($alpha_i$)$, $tau_k$)
+        quad tau'_"out" = #topen($#ov($alpha_i$)$, $tau_"out"$)
+        quad Gamma tack.r #topen($#ov($alpha_i$)$, $C$)$,
+      $forall k. thin #pcallable($cal(D)$, $Delta$, $Gamma$, $tau'_k$)
+        quad #pcallable($cal(D)$, $Delta$, $Gamma$, $tau'_"out"$)$,
       $m = #ov($o p_k$).#kw("length") = #ov($tau_k$).#kw("length")$,
       $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
         $o p_k$, $upsilon_k$, $Omega_(k+1)$)
         quad forall k < m, thin #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$,
-        $upsilon_k$, $tau_k$)$,
+        $upsilon_k$, $tau'_k$)$,
       $#jplaceg($Gamma$, $Omega_m$, $p$, $#kmut$,
           $tau_"dest"$, $pi_"dest"$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$,
           $tau_"dest"$)
-        quad #jcompat($cal(D)$, $tau_"out"$, $tau_"dest"$)
-        quad #jwrite($Omega_m$, $pi_"dest"$, $tau_"out"$, $Omega'$)$,
+        quad #jcompat($cal(D)$, $tau'_"out"$, $tau_"dest"$)
+        quad #jwrite($Omega_m$, $pi_"dest"$, $tau'_"out"$, $Omega'$)$,
       $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega$,
-        $#ecallptr($p$, $o p_f$, $#ov($o p_k$)$)$,
+        $#ecallptr($p$, $o p_f$, $#ov($alpha_i$)$, $#ov($o p_k$)$)$,
         ${#oabort, #ostate($#runit$, $Gamma$, $Omega'$)}$)$,
     ) $),
   ),
@@ -245,10 +251,9 @@ declared by the function declaration.
 Every supplied type argument must also be well formed.
 A call has two outcomes: the callee either aborts, or returns an output of the expected type.
 
-When calling a function pointer (#link(<fig-statement-eval>)[_Eval-CallPtr_]),
-we require its type to be callable (@sec-callable). Note that the type parameters
-of function pointers are completely instantiated when the pointer is created
-(#link(<fig-rvalue-eval>)[_Rv-FnPtr_]).
+Calling a function pointer (#link(<fig-statement-eval>)[_Eval-CallPtr_])
+differs from regular function calls in that we require the input and output
+types to be callable (@sec-callable).
 
 #link(<fig-statement-eval>)[_Eval-Loop_] is checked against a *fixed point*
 $(Gamma_f, Omega_f)$: the entry state must be included in it
@@ -330,8 +335,8 @@ $
     &::= #tresl($alpha^?$, $tau'_p$, $tau'_c$, $beta^?$, $tau'_f$) \
   & quad "where" tau'_x = #pexpand($s$, $b$, $tau_x$) \
   #pexpand($s$, $b$, $#tbot($tau$)$) &::= #tbot($tau$) \
-  #pexpand($s$, $b$, $#tfnptr($#ov($tau$)$, $tau$)$)
-    &::= #tfnptr($#pexpand($s$, $b$, $#ov($tau$)$)$, $#pexpand($s$, $b$, $tau$)$) \
+  #pexpand($s$, $b$, $#tfnptr($n$, $C$, $#ov($tau$)$, $tau$)$)
+    &::= #tfnptr($n$, $C$, $#pexpand($s$, $b$, $#ov($tau$)$)$, $#pexpand($s$, $b$, $tau$)$) \
   #pexpand($s$, $b$, $#tsymb($s'$, $tau_"lit"$)$)
     &::= #tsymb($s'$, $tau_"lit"$) \
   #pexpand($s$, $b$, $#tite($s'$, $tau_0$, $tau_1$)$) &::= \

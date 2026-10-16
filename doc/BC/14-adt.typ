@@ -132,7 +132,7 @@ A type declaration
 $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$ is
 *consistent* when:
 
-- all the lifetimes and type variables referred to by the constructor fields and by
+- all the free lifetimes and type variables referred to by the constructor fields and by
   the clauses (including the lifetime constraints) are bound in
   $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$;
 - no empty lifetime appears in the constructor fields;
@@ -178,6 +178,21 @@ $
   #vcompose($#vinv$, $#kw("variance")$) &::= #vinv
 $
 
+We check that all lifetimes appearing in $T_d$ satisfy the variance at which they are
+declared. Note that when diving into a function pointer we open its bound lifetimes by
+introducing fresh lifetimes (_WfVariance-FnPtr_); we ignore these lifetimes (that are
+not bound by the ADT) when doing the variance check:
+$
+  #pwfvarlft($T_d$, $emptyset$, $q$) &::= top \
+  #pwfvarlft($T_d$, $alpha$, $q$) &::= alpha in.not #dfield($T_d$, "lifetimes")
+    or (exists i. thin #dat($T_d$, "lifetimes", $i$) = alpha^#kw("variance") and q <= #kw("variance"))
+$
+In the constraints of a function pointer, the longer lifetime of a constraint is
+checked at the polarity of the function pointer and the shorter one at the reverse
+polarity (_WfVariance-FnPtr_): the supertype of a function pointer may only
+strengthen its constraints (_Subtype-FnPtr_) (note that we tried not adding
+these variance constraints, but it proved to be incompatible with subtyping).
+
 The predicate $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau$)$ checks
 that the type $tau$ uses the binders of the declaration $T_d$ consistently with
 their declared variance. The boolean $#kw("shared")$ indicates whether we are inside
@@ -205,56 +220,54 @@ a shared borrow, and the variance $p$ is the current *polarity*.
     ) $,
     $ #nrule(
       name: [WfVariance-MutBorrow],
-      $#dat($T_d$, "lifetimes", $i$) = alpha^#kw("variance") quad p <= #kw("variance")$,
+      $#pwfvarlft($T_d$, $alpha^?$, $p$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $#vreverse($p$)$, $T_d$, $tau_p$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau_c$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$,
-        $#tmutb($alpha$, $tau_p$, $tau_c$)$)$,
+        $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-SharedBorrow],
-      $#dat($T_d$, "lifetimes", $i$) = alpha^#kw("variance") quad p <= #kw("variance")$,
+      $#pwfvarlft($T_d$, $alpha^?$, $p$)$,
       $#pwfvariance($cal(D)$, $#kw("true")$, $p$, $T_d$, $tau$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $#tshrb($alpha$, $tau$)$)$,
+      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $#tshrb($alpha^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-MutLoan],
-      $#dat($T_d$, "lifetimes", $i$) = alpha^#kw("variance") quad #vreverse($p$) <= #kw("variance")
+      $#pwfvarlft($T_d$, $alpha^?$, $#vreverse($p$)$)
         quad #pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $#tmutl($alpha$, $tau$)$)$,
+      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $#tmutl($alpha^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-ReservedBorrow],
-      $#dat($T_d$, "lifetimes", $i$) = alpha^(q_a)
-        quad #dat($T_d$, "lifetimes", $j$) = beta^(q_b)$,
-      $#vreverse($p$) <= q_a quad p <= q_b$,
+      $#pwfvarlft($T_d$, $alpha^?$, $#vreverse($p$)$)
+        quad #pwfvarlft($T_d$, $beta^?$, $p$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau_p$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $#vreverse($p$)$, $T_d$, $tau_f$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$,
-        $#tresb($alpha$, $tau_p$, $beta$, $tau_f$)$)$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-ReservedLoan],
-      $#dat($T_d$, "lifetimes", $i$) = alpha^(q_a)
-        quad #dat($T_d$, "lifetimes", $j$) = beta^(q_b)$,
-      $p <= q_a quad #vreverse($p$) <= q_b$,
+      $#pwfvarlft($T_d$, $alpha^?$, $p$)
+        quad #pwfvarlft($T_d$, $beta^?$, $#vreverse($p$)$)$,
       $#kw("shared") = #kw("false") arrow.r.double
         #pwfvariance($cal(D)$, $#kw("shared")$, $#vreverse($p$)$, $T_d$, $tau_p$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau_c$)
         quad #pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau_f$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$,
-        $#tresl($alpha$, $tau_p$, $tau_c$, $beta$, $tau_f$)$)$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-SharedLoan-Regular],
-      $#dat($T_d$, "lifetimes", $i$) = alpha^#kw("variance") quad #vreverse($p$) <= #kw("variance")
+      $#pwfvarlft($T_d$, $alpha^?$, $#vreverse($p$)$)
         quad #pwfvariance($cal(D)$, $#kw("false")$, $p$, $T_d$, $tau$)$,
-      $#pwfvariance($cal(D)$, $#kw("false")$, $p$, $T_d$, $#tshrl($alpha$, $tau$)$)$,
+      $#pwfvariance($cal(D)$, $#kw("false")$, $p$, $T_d$, $#tshrl($alpha^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-SharedLoan-Shared],
       $#pwfvariance($cal(D)$, $#kw("true")$, $p$, $T_d$, $tau$)$,
-      $#pwfvariance($cal(D)$, $#kw("true")$, $p$, $T_d$, $#tshrl($alpha$, $tau$)$)$,
+      $#pwfvariance($cal(D)$, $#kw("true")$, $p$, $T_d$, $#tshrl($alpha^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-Box],
@@ -264,14 +277,13 @@ a shared borrow, and the variance $p$ is the current *polarity*.
     $ #nrule(
       name: [WfVariance-Adt],
       $#dlookup($cal(D)$, $Upsilon$) = U_d$,
-      $#dfield($U_d$, "lifetimes").#kw("length") = #ov($alpha_i$).#kw("length")
+      $#dfield($U_d$, "lifetimes").#kw("length") = #ov($alpha^?_i$).#kw("length")
         quad #dfield($U_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length")$,
-      $forall i. quad exists l. quad #dat($T_d$, "lifetimes", $l$) = alpha_i^#kw("variance")
-        and #vcompose($p$, $#dvariance($U_d$, "lifetimes", $i$)$) <= #kw("variance")$,
+      $forall i. quad #pwfvarlft($T_d$, $alpha^?_i$, $#vcompose($p$, $#dvariance($U_d$, "lifetimes", $i$)$)$)$,
       $forall j. quad #pwfvariance($cal(D)$, $#kw("shared")$,
         $#vcompose($p$, $#dvariance($U_d$, "typeVars", $j$)$)$, $T_d$, $tau_j$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$,
-        $#tadt[$Upsilon$][$#ov($alpha_i$)$][$#ov($tau_j$)$]$)$,
+        $#tadt[$Upsilon$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-Cons],
@@ -281,9 +293,12 @@ a shared borrow, and the variance $p$ is the current *polarity*.
     ) $,
     $ #nrule(
       name: [WfVariance-FnPtr],
-      $forall k. quad #pwfvariance($cal(D)$, $#kw("shared")$, $#vreverse($p$)$, $T_d$, $tau_k$)
-        quad #pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau$)$,
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $#tfnptr($#ov($tau_k$)$, $tau$)$)$,
+      $#pfreshv($n$, $#ov($beta$)$, $#dfield($T_d$, "lifetimes") union #plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$)$,
+      $forall k. quad #pwfvariance($cal(D)$, $#kw("shared")$, $#vreverse($p$)$, $T_d$, $#topen($#ov($beta$)$, $tau_k$)$)$,
+      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $#topen($#ov($beta$)$, $tau$)$)$,
+      $forall (gamma^? <= gamma'^?) in #topen($#ov($beta$)$, $C$). quad #pwfvarlft($T_d$, $gamma^?$, $#vreverse($p$)$)
+        and #pwfvarlft($T_d$, $gamma'^?$, $p$)$,
+      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-Bottom],
@@ -296,8 +311,8 @@ a shared borrow, and the variance $p$ is the current *polarity*.
 
 A type declaration
 $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
-has *well-formed variance conditions* if for every constructor $#dcons($T_d$, $n$)$
-we have
+has _well-formed variance conditions_ if for every constructor $#dcons($T_d$, $n$)$
+we have:
 $
 #pwfvariance($cal(D)$, $#kw("false")$, $#vcovar$, $T_d$,
   tcons($Tau$, $n$, $#ov($a$)$, $#ov($tau$)$))

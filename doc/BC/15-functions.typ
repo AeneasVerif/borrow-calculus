@@ -15,7 +15,7 @@ $
 $
 
 where:
-- $#ov($alpha$)$: bound lifetime variables (can't be $emptyset$)
+- $#ov($alpha$)$: lifetime parameters (can't be $emptyset$)
 - $#ov($a$)$: bound type variables
 - $#ov($x$)_#kw("arg")$: inputs
 - $tau_#kw("out")$: output type
@@ -34,7 +34,9 @@ $
 $
 
 They must be discharged upon calling a function (#link(<sec-statements>)[_Eval-Call_])
-or creating a function pointer (#link(<fig-rvalue-eval>)[_Rv-FnPtr_]).
+or creating a function pointer (#link(<fig-rvalue-eval>)[_Rv-FnPtr_]) (with some
+nuances in the latter case: for instance, the lifetime constraints are only discharged
+when actually calling the pointer - see _Eval-CallPtr_).
 
 The output variable of a function is a distinguished variable named #xout: this variable
 must be assigned before reaching a $#ereturn$. It is not part of $#dfield($f_d$, "locals")$.
@@ -75,7 +77,7 @@ $#pwffundecl($cal(D)$, $f_d$)$ --- when:
 - the type variables it binds have pairwise distinct names;
 - its input and local variables have pairwise distinct names, all distinct from
   the reserved name $#xout$;
-- every lifetime and every type variable referred to in an input type or in the
+- every free lifetime and every type variable referred to in an input type or in the
   output type is bound in $f_d$;
 - every type variable referred to in the type of a local variable is bound in $f_d$;
 - every type variable referred to anywhere in its body, including type arguments

@@ -86,12 +86,48 @@ the formatting definitions they support. This exception applies only to
 helpers whose purpose is constructing or displaying formatted syntax; general
 semantic theorems still belong under `Proofs/`.
 
+`BC/Termination.lean` is a second, owner-approved exception: it defines the
+termination measure `Value.size` and the lemmas (e.g. "opening a binder
+preserves the size") that the well-founded definitions of the definition layer
+need in their `decreasing_by` proofs. Only termination lemmas go there.
+
 For every moved non-private named declaration, preserve its exact namespace
 and identifier unless the user explicitly approves a rename. A moved private
 declaration must remain private, retain its source identifier, and have every
 caller either co-moved into the destination module or explicitly rewritten.
 Move every anonymous `example` declaration under the corresponding
 `Proofs/Tests/` subtree by default.
+
+## Syntactic correspondence with the reference
+
+The Lean mechanization of a rule, judgement or definition must match the
+reference *syntactically*, not only semantically. Each premise in the reference
+corresponds to one premise in Lean, stated with the same notion, in the same
+form and the same orientation, and vice versa. Semantic equivalence is not
+enough.
+
+- Do not replace a reference premise by an equivalent formulation in Lean,
+  or the other way around. If the reference writes `|β⃗| = n` and
+  `{β⃗} ∩ L = ∅`, Lean writes `βs.length = n` and a disjointness premise; it
+  must not use `βs.Nodup` or `∀ β ∈ βs, β ∉ L` instead. If Lean needs
+  `βs.Nodup`, the reference must say "pairwise distinct" (or the equivalent
+  notation) too.
+- State the Lean premises in the same order as the reference premises (reading
+  the reference rule left to right, top to bottom). When the reference reorders
+  premises, reorder the Lean ones too. Lean-only artefacts (equality premises
+  for indices, `hlen`) go next to the premise they support.
+- Do not split, merge, or strengthen/weaken premises in only one of the two.
+- Do not encode a premise differently in Lean (e.g. cofinite quantification
+  `∀ βs ∉ L` against an existential "fresh" premise in the reference).
+- Lean-only artefacts are limited to what Lean forces: equality premises
+  replacing dependent indices (see "Inductive Judgements"), explicit length
+  hypotheses needed for indexing (`hlen`), and coercions. Mention any other
+  unavoidable difference in a comment next to the Lean declaration and in the
+  reference.
+
+When a mismatch is found, choose one formulation and update both sides (a rule
+change on either side follows "Reference-first rule changes" and the owner's
+approval policy).
 
 ## Rule names
 
@@ -223,7 +259,10 @@ other formal definition:
 4. Only then update the Lean mechanization to match the reviewed reference.
    Dispatch an independent reviewer for the *Lean* change too, whose task is to
    check that the mechanization is faithful to the reference: rule-by-rule
-   premises and conclusions, orientation of each premise, complete and
+   premises and conclusions, *syntactic* correspondence of each premise
+   (see "Syntactic correspondence with the reference"; semantically
+   equivalent reformulations are findings), orientation of each premise,
+   complete and
    consistent parameter threading, project conventions, DocGen annotations
    (`@[rules]`, `@[typst]` argument-list arity, `@[docRule]`,
    `DocGen/Sections.lean`), and any other declaration in the definition layer

@@ -140,9 +140,13 @@ end(x);
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Compat-FnPtr],
-      $#ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")
-        quad forall k. quad jcompat(cal(D), tau_k, tau'_k)
-        quad jcompat(cal(D), tau, tau')$,
+      $#ov($gamma$).#kw("length") = n
+        quad #ov($gamma'$).#kw("length") = n'
+        quad #ov($tau_k$).#kw("length") = #ov($tau'_k$).#kw("length")$,
+      $#pclosed($#topen($#ov($gamma$)$, $C$)$)
+        quad #pclosed($#topen($#ov($gamma'$)$, $C'$)$)$,
+      $forall k. quad jcompat(cal(D), #topen($#ov($gamma$)$, $tau_k$), #topen($#ov($gamma'$)$, $tau'_k$))
+        quad jcompat(cal(D), #topen($#ov($gamma$)$, $tau$), #topen($#ov($gamma'$)$, $tau'$))$,
       $jcompat(cal(D), #tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$), #tfnptr($n'$, $C'$, $#ov($tau'_k$)$, $tau'$))$,
     ) $),
     $ #nrule(

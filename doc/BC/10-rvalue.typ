@@ -7,20 +7,23 @@ We only show an excerpt of the rules for unary and binary operations.
 
 *Definition (instantiated signature):* given a function $f$ with
 $#dlookup($cal(D)$, $f$) = f_d$ and $#dfield($f_d$, "inputs") = #ov($(x_k, tau_k)$)$,
-and arguments $#ov($alpha^?_i$)$ and $#ov($tau'_j$)$ of the proper lengths, we
-write $#tfnsig($cal(D)$, $f$, $#ov($alpha^?_i$)$, $#ov($tau'_j$)$)$ for the signature of
-$f$ instantiated with these arguments. It gathers the type of a pointer to $f$
-instantiated with these arguments, and the instantiated lifetime constraints of $f$.
+(free) lifetimes $#ov($gamma$)$ to bind, lifetime arguments
+$#ov($alpha^?_i$)$, and type arguments $#ov($tau'_j$)$ of the proper lengths, we write
+$#tfnsig($cal(D)$, $f$, $#ov($gamma$)$, $#ov($alpha^?_i$)$, $#ov($tau'_j$)$)$ for the
+signature of $f$ instantiated with these arguments.
 Writing $sigma = {#dat($f_d$, "lifetimes", $i$) |-> alpha^?_i,
 #dat($f_d$, "typeVars", $j$) |-> tau'_j}$ for the substitution of the parameters of $f_d$
-by the lifetime and type arguments, we define:
+by the lifetime and type arguments, and
+$C = {#tsubst($sigma$, $alpha$) <= #tsubst($sigma$, $beta$) |
+  (alpha <= beta) in #dfield($f_d$, "lifetimeConstraints")}$, we define:
 $
-  #dfield($#tfnsig($cal(D)$, $f$, $#ov($alpha^?_i$)$, $#ov($tau'_j$)$)$, "type") &::=
-    #tfnptr($#ov($#tsubst($sigma$, $tau_k$)$)$, $#tsubst($sigma$, $#dfield($f_d$, "output")$)$) \
-  #dfield($#tfnsig($cal(D)$, $f$, $#ov($alpha^?_i$)$, $#ov($tau'_j$)$)$, "constraints") &::=
-    {#tsubst($sigma$, $alpha$) <= #tsubst($sigma$, $beta$) |
-      (alpha <= beta) in #dfield($f_d$, "lifetimeConstraints")}
+  & #tfnsig($cal(D)$, $f$, $#ov($gamma$)$, $#ov($alpha^?_i$)$, $#ov($tau'_j$)$) ::= \
+  & quad #tfnptr($n$, $#tclose($#ov($gamma$)$, $C$)$,
+      $#ov($#tclose($#ov($gamma$)$, $#tsubst($sigma$, $tau_k$)$)$)$,
+      $#tclose($#ov($gamma$)$, $#tsubst($sigma$, $#dfield($f_d$, "output")$)$)$)
 $
+where $n = #ov($gamma$).#kw("length")$.
+
 Given a set of constraints $C$ between optional lifetimes, we write
 $Gamma tack.r C$ when $Gamma tack.r alpha^? <= beta^?$ for every
 $(alpha^? <= beta^?) in C$.
@@ -90,21 +93,22 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
       $#dlookup($cal(D)$, $f$) = f_d
         quad #ov($alpha_i$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
         quad #ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
-      $s = #tfnsig($cal(D)$, $f$, $#ov($alpha_i$)$, $#ov($tau_j$)$)
-        quad tau_"fn" = #dfield($s$, "type")$,
-      $forall i, thin #jlftlive($Gamma$, $alpha_i$)
-        quad forall j, thin #jalllive($Gamma$, $tau_j$)
+      $#pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#ov($alpha_i$)$) union #plfts($#ov($tau_j$)$)$)$,
+      $tau_"fn" = #tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#topen($#ov($beta$)$, $#ov($alpha_i$)$)$, $#ov($tau_j$)$)
+        = #tfnptr($n$, $C$, $#ov($tau'_k$)$, $tau'$)$,
+      $forall i, thin #jlftlive($#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $alpha_i$)$)
+        quad Gamma' = #lextend($Gamma$, $#ov($beta$)$, $#topen($#ov($beta$)$, $C$)$)$,
+      $forall j, thin #jalllive($Gamma$, $tau_j$)
         quad forall j, thin #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
-      $Gamma tack.r #dfield($s$, "constraints")$,
       $forall j, thin #dat($f_d$, "move", $j$) arrow.r.double
         #pmoveable($cal(D)$, $Delta$, $tau_j$)
         quad forall j, thin #dat($f_d$, "forget", $j$) arrow.r.double
-        #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $tau_j$)$,
+        #jforgetbc($cal(D)$, $Delta$, $Gamma'$, $emptyset$, $#kw("false")$, $tau_j$)$,
       $forall j, thin #dat($f_d$, "callable", $j$) arrow.r.double
         #pcallable($cal(D)$, $Delta$, $Gamma$, $tau_j$)$,
       $#pcallable($cal(D)$, $Delta$, $Gamma$, $tau_"fn"$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$,
-        $#efnptr($f$, $#ov($alpha_i$)$, $#ov($tau_j$)$)$, $tau_"fn"$, $Omega$)$,
+        $#efnptr($f$, $n$, $#ov($alpha_i$)$, $#ov($tau_j$)$)$, $tau_"fn"$, $Omega$)$,
     ) $),
     $ #nrule(
       name: [Rv-BoolNeg],
@@ -126,9 +130,14 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
   caption: [Rvalue evaluation rules],
 ) <fig-rvalue-eval>
 
-Creating a function pointer (#link(<fig-rvalue-eval>)[_Rv-FnPtr_]) requires the
-same conditions as calling the function (_Eval-Call_, @sec-statements), except
-that the input and output types must be `Callable`.
+Creating a function pointer (#link(<fig-rvalue-eval>)[_Rv-FnPtr_]) is somewhat
+different from calling a function (_Eval-Call_, @sec-statements): we require
+the input and output types to be `Callable` and do not require the lifetime
+constraints declared in the #kw("where") clause to hold immediately (they only
+need to hold at the moment we call the function pointer); consequently,
+we check that the type parameters that
+should be forgettable are forgettable under the assumptions the lifetime constraints
+declared in the #kw("where") clause hold.
 
 #info[
 We used to allow creating shared reborrows from shared loans hidden inside shared borrows.
