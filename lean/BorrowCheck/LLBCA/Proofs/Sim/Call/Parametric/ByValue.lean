@@ -67,7 +67,7 @@ theorem parametric_sourceTransport
   case hw =>
     intro τ hτ
     obtain ⟨T, hT, rfl⟩ := hvar τ hτ
-    exact ⟨trivial, (BC.Value.WellFormedRec.var_iff).mpr (hnames T hT)⟩
+    exact ⟨trivial, (BC.Value.WellFormedL.var_iff).mpr (hnames T hT)⟩
   case hsym =>
     intro τ hτ
     obtain ⟨T, -, rfl⟩ := hvar τ hτ

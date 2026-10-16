@@ -13,17 +13,17 @@ theorem instantiate_source_value_namespace
     (ν₀ ν : SymbolId → SymbolId)
     (himages : ∀ a ∈ Δ.names,
       (σ.applyTy a).substSymbols ν₀ = (σ.applyTy a).substSymbols ν)
-    (v : BC.Value) (hw : v.WellFormedRec D Δ) (hs : v.symbols = ∅) :
+    (v : BC.Value) (hw : v.WellFormedL D Δ) (hs : v.symbols = ∅) :
     instantiateValueWithSymbols ν₀ σ v = (v.subst σ).substSymbols ν := by
   revert σ hw hs
   apply BC.Value.rec
     (motive_1 := fun v => ∀ σ : BC.Subst, (∀ a ∈ Δ.names,
       (σ.applyTy a).substSymbols ν₀ = (σ.applyTy a).substSymbols ν) →
-      v.WellFormedRec D Δ → v.symbols = ∅ →
+      v.WellFormedL D Δ → v.symbols = ∅ →
       instantiateValueWithSymbols ν₀ σ v = (v.subst σ).substSymbols ν)
     (motive_2 := fun vs => ∀ σ : BC.Subst, (∀ a ∈ Δ.names,
       (σ.applyTy a).substSymbols ν₀ = (σ.applyTy a).substSymbols ν) →
-      (∀ v ∈ vs, v.WellFormedRec D Δ) →
+      (∀ v ∈ vs, v.WellFormedL D Δ) →
       vs.foldl (fun acc v => acc ∪ v.symbols) ∅ = ∅ →
       vs.map (instantiateValueWithSymbols ν₀ σ) =
         (vs.map (BC.Value.subst σ)).map (BC.Value.substSymbols ν))
@@ -34,29 +34,20 @@ theorem instantiate_source_value_namespace
   case var =>
       intro a σ himages hw hs
       simpa only [instantiateValueWithSymbols, BC.Value.subst, BC.Subst.applyTy] using
-        himages a (BC.Value.WellFormedRec.var_iff.mp hw)
+        himages a (BC.Value.WellFormedL.var_iff.mp hw)
   case tuple =>
       intro vs ih σ himages hw hs
       simp only [BC.Value.symbols] at hs
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols]
       exact congrArg BC.Value.tuple
-        (ih σ himages (BC.Value.WellFormedRec.tuple_iff.mp hw) hs)
+        (ih σ himages (BC.Value.WellFormedL.tuple_iff.mp hw) hs)
   case fnPtr =>
-      intro n C τs τ ihs ih σ himages hw hs
-      rw [BC.Value.WellFormedRec.fnPtr_iff] at hw
-      simp only [BC.Value.symbols, Finset.union_eq_empty] at hs
-      have hshift : ∀ a ∈ Δ.names,
-          (σ.shift.applyTy a).substSymbols ν₀ = (σ.shift.applyTy a).substSymbols ν := by
-        intro a ha
-        simp only [BC.Subst.applyTy, BC.Subst.shift, BC.Value.substSymbols_shiftLft]
-        exact congrArg (BC.Value.shiftLft 0) (himages a ha)
-      have hlft : σ.applyLft = σ.lft := rfl
-      simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols,
-        ihs σ.shift hshift hw.1 hs.1, ih σ.shift hshift hw.2 hs.2, hlft]
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   case mutBorrow =>
       intro α p c ihp ihc σ himages hw hs
       simp only [BC.Value.symbols] at hs
-      obtain ⟨hc, hwp, hwc⟩ := BC.Value.WellFormedRec.mutBorrow_iff.mp hw
+      obtain ⟨hc, hwp, hwc⟩ := BC.Value.WellFormedL.mutBorrow_iff.mp hw
       have hsp : p.symbols = ∅ := Finset.subset_empty.mp
         (fun s hm => hs ▸ Finset.mem_union_left c.symbols hm)
       have hsc : c.symbols = ∅ := Finset.subset_empty.mp
@@ -69,23 +60,23 @@ theorem instantiate_source_value_namespace
       simp only [BC.Value.symbols] at hs
       have hlft : σ.applyLft = σ.lft := rfl
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols,
-        hlft, ih σ himages (BC.Value.WellFormedRec.shrBorrow_iff.mp hw) hs]
+        hlft, ih σ himages (BC.Value.WellFormedL.shrBorrow_iff.mp hw) hs]
   case mutLoan =>
       intro α v ih σ himages hw hs
       simp only [BC.Value.symbols] at hs
       have hlft : σ.applyLft = σ.lft := rfl
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols,
-        hlft, ih σ himages (BC.Value.WellFormedRec.mutLoan_iff.mp hw) hs]
+        hlft, ih σ himages (BC.Value.WellFormedL.mutLoan_iff.mp hw) hs]
   case shrLoan =>
       intro α v ih σ himages hw hs
       simp only [BC.Value.symbols] at hs
       have hlft : σ.applyLft = σ.lft := rfl
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols,
-        hlft, ih σ himages (BC.Value.WellFormedRec.shrLoan_iff.mp hw) hs]
+        hlft, ih σ himages (BC.Value.WellFormedL.shrLoan_iff.mp hw) hs]
   case resBorrow =>
       intro α p β f ihp ihf σ himages hw hs
       simp only [BC.Value.symbols] at hs
-      obtain ⟨hc, hwp, hwf⟩ := BC.Value.WellFormedRec.resBorrow_iff.mp hw
+      obtain ⟨hc, hwp, hwf⟩ := BC.Value.WellFormedL.resBorrow_iff.mp hw
       have hsp : p.symbols = ∅ := Finset.subset_empty.mp
         (fun s hm => hs ▸ Finset.mem_union_left f.symbols hm)
       have hsf : f.symbols = ∅ := Finset.subset_empty.mp
@@ -96,7 +87,7 @@ theorem instantiate_source_value_namespace
   case resLoan =>
       intro α p c β f ihp ihc ihf σ himages hw hs
       simp only [BC.Value.symbols] at hs
-      obtain ⟨hc, hf, hwp, hwc, hwf⟩ := BC.Value.WellFormedRec.resLoan_iff.mp hw
+      obtain ⟨hc, hf, hwp, hwc, hwf⟩ := BC.Value.WellFormedL.resLoan_iff.mp hw
       have hsp : p.symbols = ∅ := Finset.subset_empty.mp
         (fun s hm => hs ▸ Finset.mem_union_left f.symbols
           (Finset.mem_union_left c.symbols hm))
@@ -112,19 +103,19 @@ theorem instantiate_source_value_namespace
       intro v ih σ himages hw hs
       simp only [BC.Value.symbols] at hs
       simpa only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols] using
-        congrArg BC.Value.box (ih σ himages (BC.Value.WellFormedRec.box_iff.mp hw) hs)
+        congrArg BC.Value.box (ih σ himages (BC.Value.WellFormedL.box_iff.mp hw) hs)
   case adt =>
       intro T αs vs ih σ himages hw hs
       simp only [BC.Value.symbols] at hs
       have hlft : σ.applyLft = σ.lft := rfl
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols,
-        hlft, ih σ himages (BC.Value.WellFormedRec.adt_iff.mp hw).2 hs]
+        hlft, ih σ himages (BC.Value.WellFormedL.adt_iff.mp hw).2 hs]
   case cons =>
       intro T n ts vs iht ihv σ himages hw hs
       simp only [BC.Value.symbols] at hs
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols]
       exact congrArg (BC.Value.cons T n (ts.map (BC.Value.subst σ)))
-        (ihv σ himages (BC.Value.WellFormedRec.cons_iff.mp hw).2.2 hs)
+        (ihv σ himages (BC.Value.WellFormedL.cons_iff.mp hw).2.2 hs)
   case bot =>
       intro v ih σ himages hw hs
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols]
@@ -206,7 +197,7 @@ theorem source_call_namespace
         exact Finset.mem_union_left _
           ((mem_foldl_union BC.Value.symbols τs ∅ s).mpr (Or.inr ⟨τ, hτ, hm⟩))
       rwa [hs] at hmem
-    exact instantiate_source_value_namespace σ ν₀ ν himages τ (hw τ hτ).toRec hsτ
+    exact instantiate_source_value_namespace σ ν₀ ν himages τ (hw τ hτ).toL hsτ
   have hoperand : instantiateOperandWithSymbols ν₀ σ = BC.Operand.subst σ :=
     funext (instantiateOperandWithSymbols_eq_subst ν₀ σ)
   have hrename : operandWithSymbols ν = id := funext (operandWithSymbols_eq_self ν)

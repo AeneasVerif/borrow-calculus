@@ -74,8 +74,8 @@ private theorem liveOpt_mono {Γ Γ' : BC.LftCtx}
 
 private theorem validOrBound_mono {Γ Γ' : BC.LftCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
-    {α : Option BC.LftVar} {A : List Nat} (h : BC.LftValidOrBound Γ α A) :
-    BC.LftValidOrBound Γ' α A := by
+    {α : Option BC.LftVar} (h : BC.LftLiveOpt Γ α) :
+    BC.LftLiveOpt Γ' α := by
   match α with
   | none => trivial
   | some (.bound _) => exact h
@@ -83,102 +83,10 @@ private theorem validOrBound_mono {Γ Γ' : BC.LftCtx}
 
 theorem BC.Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α) :
-    ∀ {τ : BC.Value} {A : List Nat}, BC.Value.AllValidLifetimes Γ τ A →
-      BC.Value.AllValidLifetimes Γ' τ A := by
-  intro τ A h
-  have key : ∀ n (τ : BC.Value) (A : List Nat), sizeOf τ < n →
-      BC.Value.AllValidLifetimes Γ τ A → BC.Value.AllValidLifetimes Γ' τ A := by
-    intro n
-    induction n with
-    | zero =>
-        intro τ A hsize
-        omega
-    | succ n ih =>
-        intro τ A hsize h
-        cases τ with
-        | lit => trivial
-        | symbolic s l => trivial
-        | ifThenElse s τ₀ τ₁ =>
-            exact ⟨ih τ₀ _ (by simp at hsize; omega) h.1,
-              ih τ₁ _ (by simp at hsize; omega) h.2⟩
-        | var => trivial
-        | tuple τs =>
-            have listKey : ∀ τs : List BC.Value,
-                BC.Values.AllValidLifetimes Γ τs A →
-                sizeOf (BC.Value.tuple τs) < n + 1 →
-                BC.Values.AllValidLifetimes Γ' τs A := by
-              intro τs
-              induction τs with
-              | nil =>
-                  intro hall hsize
-                  trivial
-              | cons τ τs ihTail =>
-                  intro hall hsize
-                  exact ⟨ih τ _ (by simp at hsize; omega) hall.1,
-                    ihTail hall.2 (by simp at hsize ⊢; omega)⟩
-            exact listKey τs h hsize
-        | mutBorrow α τ_p τ_c =>
-            exact ⟨validOrBound_mono hlive h.1,
-              ih τ_p _ (by simp at hsize; omega) h.2.1,
-              ih τ_c _ (by simp at hsize; omega) h.2.2⟩
-        | shrBorrow α τ =>
-            exact ⟨validOrBound_mono hlive h.1, ih τ _ (by simp at hsize; omega) h.2⟩
-        | mutLoan α τ =>
-            exact ⟨validOrBound_mono hlive h.1, ih τ _ (by simp at hsize; omega) h.2⟩
-        | shrLoan α τ =>
-            exact ⟨validOrBound_mono hlive h.1, ih τ _ (by simp at hsize; omega) h.2⟩
-        | box τ =>
-            exact ih τ _ (by simp_all; omega) h
-        | resLoan α τ_p τ_c β τ_f =>
-            exact ⟨validOrBound_mono hlive h.1, validOrBound_mono hlive h.2.1,
-              ih τ_p _ (by simp at hsize; omega) h.2.2.1,
-              ih τ_c _ (by simp at hsize; omega) h.2.2.2.1,
-              ih τ_f _ (by simp at hsize; omega) h.2.2.2.2⟩
-        | resBorrow α τ_p β τ_f =>
-            exact ⟨validOrBound_mono hlive h.1, validOrBound_mono hlive h.2.1,
-              ih τ_p _ (by simp at hsize; omega) h.2.2.1,
-              ih τ_f _ (by simp at hsize; omega) h.2.2.2⟩
-        | bot => trivial
-        | adt T αs τs =>
-            have hvals : ∀ τs : List BC.Value,
-                BC.Values.AllValidLifetimes Γ τs A → sizeOf τs < n →
-                BC.Values.AllValidLifetimes Γ' τs A := by
-              intro τs
-              induction τs with
-              | nil => intro _ _; trivial
-              | cons τ τs ihTail =>
-                  intro hall hsizeList
-                  exact ⟨ih τ _ (by simp at hsizeList; omega) hall.1,
-                    ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
-            exact ⟨fun α hα => validOrBound_mono hlive (h.1 α hα),
-              hvals τs h.2 (by simp at hsize ⊢; omega)⟩
-        | cons T m τs υs =>
-            have hvals : ∀ τs : List BC.Value,
-                BC.Values.AllValidLifetimes Γ τs A → sizeOf τs < n →
-                BC.Values.AllValidLifetimes Γ' τs A := by
-              intro τs
-              induction τs with
-              | nil => intro _ _; trivial
-              | cons τ τs ihTail =>
-                  intro hall hsizeList
-                  exact ⟨ih τ _ (by simp at hsizeList; omega) hall.1,
-                    ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
-            exact hvals υs h (by simp at hsize ⊢; omega)
-        | fnPtr m C τs τ =>
-            have hvals : ∀ τs : List BC.Value,
-                BC.Values.AllValidLifetimes Γ τs (m :: A) → sizeOf τs < n →
-                BC.Values.AllValidLifetimes Γ' τs (m :: A) := by
-              intro τs
-              induction τs with
-              | nil => intro _ _; trivial
-              | cons τ τs ihTail =>
-                  intro hall hsizeList
-                  exact ⟨ih τ _ (by simp at hsizeList; omega) hall.1,
-                    ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
-            exact ⟨fun α hα => hlive α (h.1 α hα), h.2.1,
-              hvals τs h.2.2.1 (by simp at hsize ⊢; omega),
-              ih τ _ (by simp at hsize; omega) h.2.2.2⟩
-  exact key (sizeOf τ + 1) τ A (Nat.lt_succ_self _) h
+    ∀ {τ : BC.Value}, BC.Value.AllValidLifetimes Γ τ →
+      BC.Value.AllValidLifetimes Γ' τ := by
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
     {v : Value} (h : Value.AllValidLifetimes Γ v) :

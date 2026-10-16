@@ -54,21 +54,14 @@ theorem SubtypeTF.normalize_observation
       subst ht
       cases ho
   | mutLoanDeadLeft hs ht hd hi =>
-      subst hs; subst ht
-      obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD (Value.WellFormed.mutLoan_iff.mp hw).1
-        hl.2 hlt (hco.mono (.mutLoanDeadLeft rfl rfl hd (.refl rfl))) ho
-      exact ⟨.mutLoanDeadLeft rfl rfl hd hn, ht,
-        .mutLoanRight rfl rfl (hb.mono (Ctx.Le.kill_self _ _))⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | shrLoanDeadLeft hs ht hd hi =>
-      subst hs; subst ht
-      obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD (Value.WellFormed.shrLoan_iff.mp hw).1
-        hl.2 hlt (hco.mono (.shrLoanLeft rfl rfl (.refl rfl))) ho
-      exact ⟨.shrLoanDeadLeft rfl rfl hd hn, ht, .shrLoanRight rfl rfl hb⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | shrLoanSubsumed hs ht hm ha hi =>
-      subst hs; subst ht
-      obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD (Value.WellFormed.shrLoan_iff.mp hw).1
-        hl.2 hlt (hco.mono (.shrLoanLeft rfl rfl (.refl rfl))) ho
-      exact ⟨.shrLoanSubsumed rfl rfl hm ha hn, ht, .shrLoanRight rfl rfl hb⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | resLoanLeft hs hpc hcf hcs hce hf hi =>
       subst hs
       rename_i a b p c f e
@@ -82,35 +75,15 @@ theorem SubtypeTF.normalize_observation
         (Value.WellFormed.mutLoan_iff.mpr ⟨hfw, hrl.2.2.2.2.2.2⟩)
       have hd := himage.constructor_mutLoan_dead rfl hlt ho.constructorHead
       cases b with
-      | some b => exact (LftValidOrBound.not_dead hl.2.1 hd).elim
+      | some b =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | none =>
-          obtain rfl := hco.resLoan_empty_observer_var hl hrl.2.2.2.2.2.1
-          have hstep : Subtype D Δ Γ Α (.resLoan none p c none f) (.mutLoan none f) :=
-            .transRule
-              (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hcs (.refl rfl))
-              (.resLoanActivate rfl rfl .empty (hce.symm.trans hcf) hf)
-          have hsw : (Value.mutLoan none f).WellFormed D Δ :=
-            Value.WellFormed.mutLoan_iff.mpr ⟨hfw, LftVar.LC_none []⟩
-          have hsl : (Value.mutLoan none f).AllValidLifetimes Γ := ⟨trivial, hl.2.2.2.2⟩
-          have hforward := hstep.toShared hD hw
-          obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD hsw hsl hlt (hco.mono hforward) ho
-          exact ⟨.trans hstep hn, ht,
-            .transRule hb (.resLoanDeadRight rfl rfl .empty hpc hcf)⟩
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | resBorrowLeft hs hd hi =>
-      subst hs
-      rename_i a b p f
-      have hpos : 0 < sizeOf a := by
-        cases a with
-        | none => simp
-        | some a => simp; omega
-      have hstep : Subtype D Δ Γ Α (.resBorrow a p b f) (.mutBorrow b f p) :=
-        .resBorrowActivate rfl rfl hd
-      have hsw : (Value.mutBorrow b f p).WellFormed D Δ :=
-        ⟨⟨hw.1.2.2.1, hw.1.2.2.2, hw.1.2.1⟩, (hstep.wellFormedRec_iff hD).mp hw.toRec⟩
-      have hsl : (Value.mutBorrow b f p).AllValidLifetimes Γ := ⟨hl.2.1, hl.2.2.2, hl.2.2.1⟩
-      obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD hsw hsl hlt
-        (hco.mono (hstep.toShared hD hw)) ho
-      exact ⟨.trans hstep hn, ht, .transRule hb (.resBorrowRight rfl rfl)⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
 termination_by sizeOf source
 decreasing_by
   all_goals

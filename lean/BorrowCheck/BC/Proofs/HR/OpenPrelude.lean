@@ -38,32 +38,6 @@ theorem LftLe.bound_left {Γ : LftCtx} {α β : Option LftVar} (h : LftLe Γ α 
       subst hb
       cases hd
 
-/-- Lifetime maps do not change shapes. -/
-theorem Value.shape_mapOptLifetimes (g : Option Lifetime → Option Lifetime) :
-    ∀ τ : Value, (τ.mapOptLifetimes g).shape = τ.shape := by
-  intro τ
-  induction τ using Value.induct with
-  | lit | var | symbolic => simp only [Value.mapOptLifetimes, Value.shape]
-  | tuple τs ih =>
-      simp only [Value.mapOptLifetimes, Value.shape, List.map_map]
-      exact congrArg _ (List.map_congr_left ih)
-  | mutBorrow α τ_p τ_c ihp ihc => simp only [Value.mapOptLifetimes, Value.shape, ihp, ihc]
-  | shrBorrow α τ ih | mutLoan α τ ih | shrLoan α τ ih | box τ ih | bot τ ih =>
-      simp only [Value.mapOptLifetimes, Value.shape, ih]
-  | resLoan α p c β f ihp ihc ihf =>
-      simp only [Value.mapOptLifetimes, Value.shape, ihc]
-  | resBorrow α p β f ihp ihf => simp only [Value.mapOptLifetimes, Value.shape, ihp, ihf]
-  | adt T αs τs ih =>
-      simp only [Value.mapOptLifetimes, Value.shape, List.map_map]
-      exact congrArg _ (List.map_congr_left ih)
-  | cons T n τs υs ihτ ihυ =>
-      simp only [Value.mapOptLifetimes, Value.shape, List.map_map]
-      exact congrArg _ (List.map_congr_left ihτ)
-  | fnPtr n C τs τ ihs ih =>
-      simp only [Value.mapOptLifetimes, Value.shape, List.map_map, Function.comp_def, ih]
-      rw [List.map_congr_left ihs]
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Value.mapOptLifetimes, Value.shape, ih₀]
-
 /-- Shifting does not change a lifetime without bound part. -/
 @[simp] theorem LftVar.ofOpt_map_shift (c : Nat) (a : Option Lifetime) :
     (LftVar.ofOpt a).map (LftVar.shift c) = LftVar.ofOpt a := by
@@ -137,24 +111,24 @@ theorem Value.mapOptLifetimes_shiftLft (g : Option Lifetime → Option Lifetime)
     intro τ τs ih ihs c
     simp only [List.map_cons, ih, ihs]
 
-theorem Value.WellFormedRec.cons_transport {D : DeclCtx} {δ : TyVarCtx}
+theorem Value.WellFormedL.cons_transport {D : DeclCtx} {δ : TyVarCtx}
     {T : String} {n : Nat}
     {ts ts' vs vs' : List Value} (hD : D.WellFormed)
-    (hw : (Value.cons T n ts vs).WellFormedRec D δ)
+    (hw : (Value.cons T n ts vs).WellFormedL D δ)
     (hh : List.Forall₂ (Compat D) ts ts')
     (hv : List.Forall₂ (Compat D) vs vs') :
-    (Value.cons T n ts' vs').WellFormedRec D δ := by
+    (Value.cons T n ts' vs').WellFormedL D δ := by
   obtain ⟨hargs, ⟨T_d, hd, ht, hn, hlen, hfields⟩, hvalues⟩ :=
-    Value.WellFormedRec.cons_iff.mp hw
-  have hargs' : ∀ t ∈ ts', t.WellFormedRec D δ := by
+    Value.WellFormedL.cons_iff.mp hw
+  have hargs' : ∀ t ∈ ts', t.WellFormedL D δ := by
     intro t hm
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
     have hi' : i < ts.length := by simpa only [hh.length_eq] using hi
-    exact ((hh.get hi' hi).wellFormedRec_iff hD).mp (hargs _ (List.getElem_mem hi'))
-  have hheader : (Value.adt T (List.replicate T_d.lifetimes.length none) ts).WellFormedRec D δ :=
-    Value.WellFormedRec.adt_iff.mpr ⟨⟨T_d, hd, by simp, ht⟩, hargs⟩
-  have hheader' : (Value.adt T (List.replicate T_d.lifetimes.length none) ts').WellFormedRec D δ :=
-    Value.WellFormedRec.adt_iff.mpr ⟨⟨T_d, hd, by simp, ht.trans hh.length_eq⟩, hargs'⟩
+    exact ((hh.get hi' hi).wellFormedL_iff hD).mp (hargs _ (List.getElem_mem hi'))
+  have hheader : (Value.adt T (List.replicate T_d.lifetimes.length none) ts).WellFormedL D δ :=
+    Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, by simp, ht⟩, hargs⟩
+  have hheader' : (Value.adt T (List.replicate T_d.lifetimes.length none) ts').WellFormedL D δ :=
+    Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, by simp, ht.trans hh.length_eq⟩, hargs'⟩
   have hshape : ts.map Value.shape = ts'.map Value.shape := by
     apply List.ext_getElem
     · simpa only [List.length_map] using hh.length_eq
@@ -165,7 +139,7 @@ theorem Value.WellFormedRec.cons_transport {D : DeclCtx} {δ : TyVarCtx}
   have hlen' : (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts').length =
       vs'.length := by
     simpa only [TypeDecl.fieldTypes, List.length_map] using hlen.trans hv.length_eq
-  apply Value.WellFormedRec.cons_iff.mpr
+  apply Value.WellFormedL.cons_iff.mpr
   refine ⟨hargs', ⟨T_d, hd, ht.trans hh.length_eq, hn, hlen', ?_⟩, ?_⟩
   · intro i hi hi'
     have hiv : i < vs.length := by simpa only [hv.length_eq] using hi'
@@ -175,105 +149,15 @@ theorem Value.WellFormedRec.cons_transport {D : DeclCtx} {δ : TyVarCtx}
   · intro v hv'
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv'
     have hi₀ : i < vs.length := by simpa only [hv.length_eq] using hi
-    exact (Compat.wellFormedRec_iff hD (hv.get hi₀ hi)).mp
+    exact (Compat.wellFormedL_iff hD (hv.get hi₀ hi)).mp
       (hvalues _ (List.getElem_mem hi₀))
 
 /-- A lifetime map preserves compatibility. -/
 theorem Value.compat_mapOptLifetimesRec {D : DeclCtx} {δ : TyVarCtx}
     (hD : D.WellFormed) (σ : Option Lifetime → Option Lifetime) {τ : Value}
-    (hw : τ.WellFormedRec D δ) : Compat D τ (τ.mapOptLifetimes σ) := by
-  induction τ using Value.induct with
-  | lit l => exact .refl (by simp [Value.mapOptLifetimes])
-  | symbolic s l => exact .refl (by simp [Value.mapOptLifetimes])
-  | fnPtr m C ts t ihs ih =>
-      simp only [Value.WellFormedRec] at hw
-      simp only [Value.mapOptLifetimes]
-      refine .fnPtr rfl rfl (by simp) ?_ (ih hw.2)
-      intro i hi
-      simpa only [List.getElem_map] using ihs _ (List.getElem_mem hi) (hw.1 _ (List.getElem_mem hi))
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      have hw := Value.WellFormedRec.ifThenElse_iff.mp hw
-      have h₀ := ih₀ hw.2.1
-      have h₁ := ih₁ hw.2.2
-      simp only [Value.mapOptLifetimes]
-      exact (Compat.ifThenElse rfl h₀ (hw.1.symm.trans h₀)).trans
-        (Compat.ifThenElse rfl (.refl rfl)
-          (h₁.symm.trans (hw.1.symm.trans h₀))).symm
-  | var a => exact .refl (by simp [Value.mapOptLifetimes])
-  | tuple ts ih =>
-      simp only [Value.WellFormedRec] at hw
-      simp only [Value.mapOptLifetimes]
-      refine .tuple rfl rfl (by simp) ?_
-      intro i hi
-      simpa only [List.getElem_map] using ih _ (List.getElem_mem hi) (hw _ (List.getElem_mem hi))
-  | mutBorrow α p c ihp ihc =>
-      obtain ⟨hpc, hp, hc⟩ := Value.WellFormedRec.mutBorrow_iff.mp hw
-      simp only [Value.mapOptLifetimes]
-      exact .mutBorrow rfl rfl (ihp hp) (ihc hc)
-  | resBorrow α p β f ihp ihf =>
-      obtain ⟨hpf, hp, hf⟩ := Value.WellFormedRec.resBorrow_iff.mp hw
-      simp only [Value.mapOptLifetimes]
-      exact (Compat.resBorrow rfl (.mutBorrow rfl rfl (ihf hf) (ihp hp))).trans
-        (Compat.resBorrow rfl (.refl rfl)).symm
-  | resLoan α p c β f ihp ihc ihf =>
-      obtain ⟨hpc, hpf, hp, hc, hf⟩ := Value.WellFormedRec.resLoan_iff.mp hw
-      have hpc' := (ihp hp).symm.trans (hpc.trans (ihc hc))
-      have hcf := hpc.symm.trans hpf
-      have hcf' := (ihc hc).symm.trans (hcf.trans (ihf hf))
-      simp only [Value.mapOptLifetimes]
-      exact (Compat.resLoan rfl hpc hcf (ihc hc)).trans
-        (Compat.resLoan rfl hpc' hcf' (.refl rfl)).symm
-  | shrBorrow α τ ih =>
-      simp only [Value.WellFormedRec] at hw
-      simp only [Value.mapOptLifetimes]
-      exact .shrBorrow rfl rfl (ih hw)
-  | mutLoan α τ ih =>
-      simp only [Value.WellFormedRec] at hw
-      simp only [Value.mapOptLifetimes]
-      exact (Compat.mutLoan rfl (ih hw)).trans (Compat.mutLoan rfl (.refl rfl)).symm
-  | shrLoan α τ ih =>
-      simp only [Value.WellFormedRec] at hw
-      simp only [Value.mapOptLifetimes]
-      exact (Compat.shrLoan rfl (ih hw)).trans (Compat.shrLoan rfl (.refl rfl)).symm
-  | box τ ih =>
-      simp only [Value.WellFormedRec] at hw
-      simp only [Value.mapOptLifetimes]
-      exact .box rfl rfl (ih hw)
-  | adt T αs ts ih =>
-      have hargs := (Value.WellFormedRec.adt_iff.mp hw).2
-      simp only [Value.mapOptLifetimes]
-      refine .adt rfl rfl (by simp) (by simp) ?_
-      intro i hi
-      simpa only [List.getElem_map] using ih _ (List.getElem_mem hi) (hargs _ (List.getElem_mem hi))
-  | cons T n ts vs iht ihv =>
-      obtain ⟨hargs, hfields, hvalues⟩ := Value.WellFormedRec.cons_iff.mp hw
-      have hheader : List.Forall₂ (Compat D) ts (ts.map (Value.mapOptLifetimes σ)) := by
-        apply List.forall₂_of_length_eq_of_get (by simp)
-        intro i hi hi'
-        simpa only [List.get_eq_getElem, List.getElem_map] using
-          iht _ (List.getElem_mem hi) (hargs _ (List.getElem_mem hi))
-      have hv : List.Forall₂ (Compat D) vs (vs.map (Value.mapOptLifetimes σ)) := by
-        apply List.forall₂_of_length_eq_of_get (by simp)
-        intro i hi hi'
-        simpa only [List.get_eq_getElem, List.getElem_map] using
-          ihv _ (List.getElem_mem hi) (hvalues _ (List.getElem_mem hi))
-      have hw' := Value.WellFormedRec.cons_transport hD hw hheader hv
-      have hshape : (Value.cons T n ts vs).shape =
-          (Value.cons T n
-            (ts.map (Value.mapOptLifetimes σ)) (vs.map (Value.mapOptLifetimes σ))).shape := by
-        simp only [Value.shape]
-        congr 1
-        apply List.ext_getElem
-        · simp
-        · intro i hi hi'
-          have hit : i < ts.length := by simpa only [List.length_map] using hi
-          simpa only [List.getElem_map] using
-            (iht _ (List.getElem_mem hit) (hargs _ (List.getElem_mem hit))).toShape
-      simpa only [Value.mapOptLifetimes] using Compat.ofShapeRec hw hw' hshape
-  | bot τ ih =>
-      simp only [Value.WellFormedRec] at hw
-      simp only [Value.mapOptLifetimes]
-      exact (Compat.bot rfl (ih hw)).trans (Compat.bot rfl (.refl rfl)).symm
+    (hw : τ.WellFormedL D δ) : Compat D τ (τ.mapOptLifetimes σ) :=
+  Compat.ofShapeRec hw ((Value.WellFormedL.mapOptLifetimes_iff hD τ σ).mpr hw)
+    (Value.shape_mapOptLifetimes σ τ).symm
 
 end BorrowCheck.BC
 

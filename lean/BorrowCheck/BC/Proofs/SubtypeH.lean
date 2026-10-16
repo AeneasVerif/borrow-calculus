@@ -918,8 +918,8 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact ⟨_, .adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hlenn
         (fun k hk => hns k hk hk)⟩
   case fnPtr =>
-      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hlen L hsat hargs hres _ _
-      exact ⟨1, .fnPtr he₀ he₁ (.fnPtr he₀ he₁ hlen L hsat hargs hres)⟩
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hlen hfr hΓ' hsat hargs hres _ _
+      exact ⟨1, .fnPtr he₀ he₁ (.fnPtr he₀ he₁ hlen hfr hΓ' hsat hargs hres)⟩
   case covariant =>
       intro _ _ _ _ ih
       obtain ⟨n, hn⟩ := ih

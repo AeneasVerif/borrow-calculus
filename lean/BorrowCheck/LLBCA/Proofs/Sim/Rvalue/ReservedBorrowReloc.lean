@@ -58,6 +58,7 @@ private theorem Value.loanId_stable {v : Value} {ℓ : LoanId}
   · exact .inr ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩
   · exact .inl rfl
 
+
 /-- Fresh reservation creation retains the selected value under the new RL.
 All old links are transported by actual nested reads; the held RB supplies
 exactly the new fresh pair. -/

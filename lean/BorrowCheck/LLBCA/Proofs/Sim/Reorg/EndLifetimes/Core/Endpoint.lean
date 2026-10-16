@@ -8,14 +8,14 @@ namespace BorrowCheck.LLBCA
 
 private theorem endLifetime_coe_dead {Γ : BC.LftCtx} {α : Option Lifetime}
     (h : BC.LftDead Γ (do let a ← α; pure (BC.LftVar.free a))) :
-    BC.endLifetime Γ (do let a ← α; pure (BC.LftVar.free a)) = none := by
-  rw [BC.endLifetime, if_pos h]
+    BC.LftCtx.endLft Γ (do let a ← α; pure (BC.LftVar.free a)) = none := by
+  rw [BC.LftCtx.endLft, if_pos h]
 
 private theorem endLifetime_coe_live {Γ : BC.LftCtx} {α : Option Lifetime}
     (h : ¬ BC.LftDead Γ (do let a ← α; pure (BC.LftVar.free a))) :
-    BC.endLifetime Γ (do let a ← α; pure (BC.LftVar.free a)) =
+    BC.LftCtx.endLft Γ (do let a ← α; pure (BC.LftVar.free a)) =
       (do let a ← α; pure (BC.LftVar.free a)) := by
-  rw [BC.endLifetime, if_neg h]
+  rw [BC.LftCtx.endLft, if_neg h]
 
 private theorem Write.read_source
     {v new out : Value} {P : PathElems}
@@ -168,8 +168,8 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       by_cases hα : BC.LftDead Γ α
       · exact .mutBorrowDead rfl
           (by rw [endLifetime_coe_dead hα]) hα hp hc'
-      · exact .mutBorrowLive rfl
-          (by rw [endLifetime_coe_live hα]) hα hp hc'
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | cyclicMutBorrow hv hP hout hinner ih =>
       /- The retained value is hidden from BC, exactly as a dead mutable
          borrow's is, so the BC image does not move. -/
@@ -193,8 +193,8 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       by_cases hα : BC.LftDead Γ α
       · exact .mutLoanDead rfl
           (by rw [endLifetime_coe_dead hα]) hα hinnerEnd'
-      · exact .mutLoanLive rfl
-          (by rw [endLifetime_coe_live hα]) hα hinnerEnd'
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | bot hv hP hout hinner ih =>
       subst_vars
       simpa only [Value.toBC] using hend
@@ -219,9 +219,8 @@ theorem BC.Value.EndLifetimes.write_left_llbca
           by_cases hα : BC.LftDead Γ α
           · exact .shrLoanDead rfl
               (by rw [endLifetime_coe_dead hα]) hα hinnerEnd'
-          · exact .shrLoanLive rfl
-              (by rw [endLifetime_coe_live hα])
-              hα hinnerEnd'
+          · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+            sorry
   | @fieldTuple _ _ _ component target vs index
       _ Pi hv hlookup hP hout hinner ih =>
       subst_vars
@@ -394,21 +393,21 @@ theorem BC.Env.EndLifetimes.write_left_llbca
 /-- Ending a coerced LLBCα lifetime after it was already dropped to `∅` when
     dead gives the same result as ending it once. -/
 private theorem endLifetime_coe_endIf (Γ : BC.LftCtx) (α : Option Lifetime) :
-    BC.endLifetime Γ (do
+    BC.LftCtx.endLft Γ (do
       let a ← (if BC.LftDead Γ (do let a ← α; pure (BC.LftVar.free a)) then none else α)
       pure (BC.LftVar.free a)) =
-      BC.endLifetime Γ (do let a ← α; pure (BC.LftVar.free a)) := by
+      BC.LftCtx.endLft Γ (do let a ← α; pure (BC.LftVar.free a)) := by
   rcases α with _ | a
   · simp
   · by_cases h : BC.LftDead Γ (some (.free a))
-    · simp [BC.endLifetime, h]
+    · simp [BC.LftCtx.endLft, h]
     · simp [h]
 
 private theorem BC.Value.EndLifetimes.resLoan_observers {Γ : BC.LftCtx}
     {α α' β β' : Option BC.LftVar} {p c f target : BC.Value}
     (h : (BC.Value.resLoan α p c β f).EndLifetimes D Γ target)
-    (ha : BC.endLifetime Γ α' = BC.endLifetime Γ α)
-    (hb : BC.endLifetime Γ β' = BC.endLifetime Γ β) :
+    (ha : BC.LftCtx.endLft Γ α' = BC.LftCtx.endLft Γ α)
+    (hb : BC.LftCtx.endLft Γ β' = BC.LftCtx.endLft Γ β) :
     (BC.Value.resLoan α' p c β' f).EndLifetimes D Γ target := by
   cases h with
   | resLoan hs ht hα hβ hp hc hf =>
@@ -422,8 +421,8 @@ private theorem BC.Value.EndLifetimes.resLoan_observers {Γ : BC.LftCtx}
 private theorem BC.Value.EndLifetimes.resBorrow_observers {Γ : BC.LftCtx}
     {α α' β β' : Option BC.LftVar} {p f target : BC.Value}
     (h : (BC.Value.resBorrow α p β f).EndLifetimes D Γ target)
-    (ha : BC.endLifetime Γ α' = BC.endLifetime Γ α)
-    (hb : BC.endLifetime Γ β' = BC.endLifetime Γ β) :
+    (ha : BC.LftCtx.endLft Γ α' = BC.LftCtx.endLft Γ α)
+    (hb : BC.LftCtx.endLft Γ β' = BC.LftCtx.endLft Γ β) :
     (BC.Value.resBorrow α' p β' f).EndLifetimes D Γ target := by
   cases h with
   | resBorrow hs ht hα hβ hp hf =>
@@ -454,7 +453,7 @@ theorem DirectSimpleEnd.endTarget
           simp only [Value.toBC] at hold ⊢
           exact BC.Value.EndLifetimes.resLoan_observers hold
             (by simp only [BC.LftVar.monadLift_eq_ofOpt] at hdead ⊢
-                simp [BC.endLifetime, hdead, BC.LftDead.empty]) rfl
+                simp [BC.LftCtx.endLft, hdead, BC.LftDead.empty]) rfl
   | resBorrowKeep hr hd hl hw =>
       rename_i π res_b ℓ α₀ α p ts β₀ β f₀ f
       have hdead := BC.LftDead.iff_not_liveNonempty.mpr (fun h => hd h.valid)
@@ -469,7 +468,7 @@ theorem DirectSimpleEnd.endTarget
           simp only [Value.toBC] at hold ⊢
           exact BC.Value.EndLifetimes.resBorrow_observers hold rfl
             (by simp only [BC.LftVar.monadLift_eq_ofOpt] at hdead ⊢
-                simp [BC.endLifetime, hdead, BC.LftDead.empty])
+                simp [BC.LftCtx.endLft, hdead, BC.LftDead.empty])
   | cyclicResBorrowKeep hr hd hl hw =>
       have hdead := BC.LftDead.iff_not_liveNonempty.mpr (fun h => hd h.valid)
       refine BC.Env.EndLifetimes.write_left_llbca hend hr hw ?_

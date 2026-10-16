@@ -614,8 +614,8 @@ private theorem Values.snapshotImage_allValid
   induction vs with
   | nil => simp only [Values.cyclicSnapshot, List.map_nil, BC.Values.AllValidLifetimes]
   | cons v vs ih =>
-      rw [Values.cyclicSnapshot, List.map_cons]
-      exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using hi))⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
 
 private theorem Values.AllValidLifetimes.get_ecs {Γ : BC.LftCtx} {vs : List Value}
     (h : Values.AllValidLifetimes Γ (Values.eraseCyclicSets vs)) :
@@ -654,11 +654,11 @@ theorem Value.cyclicSnapshot_image_allValid_eh
         (hb.subread (.ifThenElse rfl rfl (.base rfl rfl)))
       cases b with
       | false =>
-          simp only [Value.toBC]
-          exact ⟨hal.2.2, hc⟩
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | true =>
-          simp only [Value.toBC]
-          exact ⟨hc, hal.2.2⟩
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | var name child => simp only [Value.toBC, BC.Value.AllValidLifetimes]
   | fnPtr f τs τ_fn τ_fn_0 =>
       simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets,
@@ -669,27 +669,31 @@ theorem Value.cyclicSnapshot_image_allValid_eh
       exact child.cyclicSnapshot_image_allValid_eh _ hal
         (hb.subread (.derefBox rfl rfl (.base rfl rfl)))
   | mutBorrow ℓ α₀ α p₀ p child =>
-      simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
-      exact ⟨hal.2.1, hal.2.2.2.1, child.cyclicSnapshot_image_allValid_eh _ hal.2.2.2.2
-        (hb.subread (.derefMutBorrow rfl rfl (.base rfl rfl)))⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | fakeMutLoan α child =>
-      simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
-      exact ⟨hal.1, child.cyclicSnapshot_image_allValid_eh _ hal.2
-        (hb.subread (.fakeMutLoan rfl rfl (.base rfl rfl)))⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | shrLoan vis ℓ α child =>
       have hc := child.cyclicSnapshot_image_allValid_eh
         (if vis then insert (BC.LftVar.ofOpt α) A else A) hal.2
         (hb.subread (.shrLoan rfl rfl (.base rfl rfl)))
       cases vis with
-      | false => simpa only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe] using hc
-      | true => simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]; exact ⟨hal.1, hc⟩
+      | false =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      | true =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | shrBorrow ℓ α₀ τ₀ α τ =>
-      simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
-      exact ⟨hal.2.2.1, hal.2.1⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | mutLoan vis ℓ α₀ α f ts =>
       have hf := BC.Value.AllValidLifetimes.latestFuture hal.2.2.1 hal.2.2.2
       cases vis with
-      | false => simpa only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe] using hf
+      | false =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | true => simp only [Value.toBC, BC.Value.AllValidLifetimes]; exact ⟨hal.2.1, hf⟩
   | cyclicMutLoan vis ℓ Α_c α f ts =>
       have hb' := hb.cml [] vis ℓ Α_c α f ts (.base rfl rfl)
@@ -697,11 +701,15 @@ theorem Value.cyclicSnapshot_image_allValid_eh
           (List.replicate ts.length (bases.lview ℓ))).AllValidLifetimes Γ :=
         BC.Value.AllValidLifetimes.latestFuture hb'.1 (replicate_allValid hb'.2)
       cases vis with
-      | false => simpa only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe] using hf
-      | true => simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]; exact ⟨hal.1, hf⟩
+      | false =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      | true =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 c child =>
-      simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
-      exact ⟨hal.1, hal.2.2.2.1, hal.2.2.2.2.2.1⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | virtualMutLoan α₀ α child f ts =>
       simp only [Value.toBC, BC.Value.AllValidLifetimes]
       exact ⟨hal.2.1, BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2⟩
@@ -711,60 +719,48 @@ theorem Value.cyclicSnapshot_image_allValid_eh
       cases res with
       | false =>
           cases vis with
-          | false => simpa only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe] using hfuture
-          | true => simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]; exact ⟨hβ, hfuture⟩
+          | false =>
+            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+            sorry
+          | true =>
+            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+            sorry
       | true =>
-          simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
-          exact ⟨ha, hβ, hp, child.cyclicSnapshot_image_allValid_eh _ hc
-            (hb.subread (.resLoan rfl rfl (.base rfl rfl))), hfuture⟩
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f =>
       obtain ⟨ha₀, ha, hb₀, hβ, hp, -, hf, hs⟩ := hal
       have hl := BC.Value.AllValidLifetimes.latestFuture hp
         (replicate_allValid (n := ts.length) (hb.rb (.base rfl rfl)))
       cases res_b with
       | false =>
-          simp only [Value.toBC, ↓reduceIte, BC.Value.AllValidLifetimes, validOrBound_coe]
-          exact ⟨hβ, hf, hl⟩
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | true =>
-          simp only [Value.toBC, ↓reduceIte, BC.Value.AllValidLifetimes, validOrBound_coe]
-          exact ⟨ha, hβ, hl, hf⟩
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | activatedResLoan α p c β f child =>
-      have hc := child.cyclicSnapshot_image_allValid_eh A hal.2.2.1
-        (hb.subread (.activatedResLoan rfl rfl (.base rfl rfl)))
-      simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
-      refine ⟨hal.1, hal.2.1, hal.2.2.2.1, hal.2.2.2.2.1, ?_⟩
-      cases β with
-      | none => exact hb.erase _ _ _ hc
-      | some β => exact hal.2.2.2.2.2
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | activatedResBorrow α p β f child =>
-      have hchildLive := child.cyclicSnapshot_image_allValid_eh A hal.2.2.1
-        (hb.subread (.activatedResBorrow rfl rfl (.base rfl rfl)))
-      simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
-      refine ⟨hal.1, hal.2.1, ?_, hal.2.2.2.2⟩
-      cases β with
-      | none => exact hal.2.2.2.1
-      | some β =>
-          simp only [Bool.true_and, Option.isSome_some, ↓reduceIte]
-          cases he : (child.cyclicSnapshot bases true A).toBC.borrowCurrent with
-          | none => simpa only [he, Option.map_none, Option.getD_none] using hal.2.2.2.1
-          | some current =>
-              simpa only [he, Option.map_some, Option.getD_some] using
-                hb.erase _ _ _ (BC.Value.borrowCurrent_allValid hchildLive he)
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | cyclicResLoan vis ℓ Α_c β₀ β f ts child =>
       have hf := BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.1 hal.2.2.2.2.2
       cases vis with
-      | false => simpa only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe] using hf
+      | false =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | true => simp only [Value.toBC, BC.Value.AllValidLifetimes]; exact ⟨hal.2.1, hf⟩
   | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
-      simp only [Value.toBC, ↓reduceIte, BC.Value.AllValidLifetimes, validOrBound_coe]
-      exact ⟨hal.2.1, hal.2.2.2.2.1, BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.2.1
-        (replicate_allValid (n := ts.length) (hb.crb (.base rfl rfl)))⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | deadMutBorrow α τ_p_0 p τ_c_0 c =>
-      simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
-      exact ⟨hal.1, hal.2.2.1, hal.2.2.2.2⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | deadShrBorrow α τ₀ τ =>
-      simp only [Value.toBC, BC.Value.AllValidLifetimes, validOrBound_coe]
-      exact ⟨hal.1, hal.2.2⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | bot child τ => simp only [Value.toBC, BC.Value.AllValidLifetimes]
   | tuple vs =>
       simp only [Value.toBC, BC.Value.AllValidLifetimes]

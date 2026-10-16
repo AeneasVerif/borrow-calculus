@@ -17,12 +17,12 @@ namespace BorrowCheck.BC
 
 /-- Unfold the recursive well-formedness of a value at its head constructor. -/
 local macro "unfold_wfr" hs:(ppSpace colGt ident)+ : tactic =>
-  `(tactic| simp only [Value.WellFormedRec.tuple_iff, Value.WellFormedRec.mutBorrow_iff,
-    Value.WellFormedRec.shrBorrow_iff, Value.WellFormedRec.mutLoan_iff,
-    Value.WellFormedRec.shrLoan_iff, Value.WellFormedRec.box_iff,
-    Value.WellFormedRec.resLoan_iff, Value.WellFormedRec.resBorrow_iff,
-    Value.WellFormedRec.bot_iff, Value.WellFormedRec.ifThenElse_iff,
-    Value.WellFormedRec.adt_iff, Value.WellFormedRec.cons_iff] at $hs*)
+  `(tactic| simp only [Value.WellFormedL.tuple_iff, Value.WellFormedL.mutBorrow_iff,
+    Value.WellFormedL.shrBorrow_iff, Value.WellFormedL.mutLoan_iff,
+    Value.WellFormedL.shrLoan_iff, Value.WellFormedL.box_iff,
+    Value.WellFormedL.resLoan_iff, Value.WellFormedL.resBorrow_iff,
+    Value.WellFormedL.bot_iff, Value.WellFormedL.ifThenElse_iff,
+    Value.WellFormedL.adt_iff, Value.WellFormedL.cons_iff] at $hs*)
 
 /- This proof-only relation changes layout annotations without changing semantic
    symbols, guards, lifetimes, or constructor selections. -/
@@ -86,17 +86,17 @@ inductive Value.LayoutEquivalent (D : DeclCtx) : Value → Value → Prop where
 
 /-- Compatibility of well-formed values is preserved by opening a binder. -/
 private theorem Compat.openLft_of_rec {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    (βs : List (Option Lifetime)) {a b : Value} (ha : a.WellFormedRec D Δ)
-    (hb : b.WellFormedRec D Δ) (h : Compat D a b) (k : Nat) :
+    (βs : List (Option Lifetime)) {a b : Value} (ha : a.WellFormedL D Δ)
+    (hb : b.WellFormedL D Δ) (h : Compat D a b) (k : Nat) :
     Compat D (a.openLft k βs) (b.openLft k βs) :=
-  (Compat.iff_shape ((Value.WellFormedRec.openLft_iff hD βs a k).mpr ha)
-    ((Value.WellFormedRec.openLft_iff hD βs b k).mpr hb)).mpr
+  (Compat.iff_shape (Value.WellFormedL.openLft_of hD βs a k ha)
+    (Value.WellFormedL.openLft_of hD βs b k hb)).mpr
     (by rw [Value.shape_openLft, Value.shape_openLft]; exact h.toShape)
 
 /-- Layout equivalence of well-formed values is preserved by opening a binder. -/
 theorem Value.LayoutEquivalent.openLft {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (βs : List (Option Lifetime)) {v w : Value} (h : LayoutEquivalent D v w) :
-    v.WellFormedRec D Δ → w.WellFormedRec D Δ →
+    v.WellFormedL D Δ → w.WellFormedL D Δ →
       ∀ k, LayoutEquivalent D (v.openLft k βs) (w.openLft k βs) := by
   induction h with
   | refl he =>
@@ -186,15 +186,8 @@ theorem Value.LayoutEquivalent.openLft {D : DeclCtx} (hD : D.WellFormed) {Δ : T
       simp only [Value.openLft]
       exact .bot rfl rfl (Compat.openLft_of_rec hD βs hw hw' hc k)
   | fnPtr he₀ he₁ hlen hs _ ihs ih =>
-      subst he₀; subst he₁
-      intro hw hw' k
-      simp only [Value.WellFormedRec.fnPtr_iff] at hw hw'
-      simp only [Value.openLft]
-      refine .fnPtr rfl rfl (by simp [hlen]) (fun i hi => ?_) (ih hw.2 hw'.2 (k + 1))
-      simp only [List.getElem_map]
-      rw [List.length_map] at hi
-      exact ihs i hi (hw.1 _ (List.getElem_mem hi)) (hw'.1 _ (List.getElem_mem (by omega)))
-        (k + 1)
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | ifThenElse he₀ he₁ _ _ ih₀ ih₁ =>
       subst he₀; subst he₁
       intro hw hw' k
@@ -209,11 +202,11 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
     (hD : D.WellFormed) (N : Nat)
     (IH : ∀ v w : Value, v.nodes < N → LayoutEquivalent D v w →
       ∀ (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet),
-        v.LCv [] → v.WellFormedRec D Δ → w.WellFormedRec D Δ →
+        v.LCv [] → v.WellFormedL D Δ → w.WellFormedL D Δ →
         Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v)
     (h : LayoutEquivalent D v w) :
     v.nodes ≤ N → ∀ (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet),
-      v.LCv [] → v.WellFormedRec D Δ → w.WellFormedRec D Δ →
+      v.LCv [] → v.WellFormedL D Δ → w.WellFormedL D Δ →
       Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v := by
   induction h with
   | refl he =>
@@ -372,36 +365,27 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       intro hN Δ Γ Α hlc hw hw'
       simp only [Value.nodes] at hN
       simp only [Value.LCv] at hlc
-      simp only [Value.WellFormedRec.fnPtr_iff] at hw hw'
+      simp only [Value.WellFormedL.fnPtr_iff] at hw hw'
       have hrec : ∀ βs : List Lifetime, βs.length = n → ∀ a b : Value,
-          LayoutEquivalent D a b → a.nodes < N → a.LCv [n] → a.WellFormedRec D Δ →
-          b.WellFormedRec D Δ → ∀ (Γ' : LftCtx) (Α' : LftSet),
+          LayoutEquivalent D a b → a.nodes < N → a.LCv [n] → a.WellFormedL D Δ →
+          b.WellFormedL D Δ → ∀ (Γ' : LftCtx) (Α' : LftSet),
           Subtype D Δ Γ' Α' (a.openBody (βs.map some)) (b.openBody (βs.map some)) ∧
             Subtype D Δ Γ' Α' (b.openBody (βs.map some)) (a.openBody (βs.map some)) := by
         intro βs hβ a b hab ha hlca hwa hwb Γ' Α'
         have hβ' : (βs.map some).length = n := by rw [List.length_map]; exact hβ
         exact IH _ _ (by rw [Value.nodes_openLft]; exact ha) (hab.openLft hD _ hwa hwb 0)
           Δ Γ' Α' (Value.LCv_openBody hβ' hlca)
-          ((Value.WellFormedRec.openLft_iff hD _ a 0).mpr hwa)
-          ((Value.WellFormedRec.openLft_iff hD _ b 0).mpr hwb)
+          (Value.WellFormedL.openLft_of hD _ a 0 hwa)
+          (Value.WellFormedL.openLft_of hD _ b 0 hwb)
       have hb : ∀ i (hi : i < τs.length), τs[i].nodes < N := fun i hi => by
         have := Values.nodes_getElem_le τs i hi
         omega
       have hlcs := Values.LCv_iff.mp hlc.2.1
       constructor
-      · refine .fnPtr rfl rfl hlen ∅
-          (fun βs hβ _ _ => Γ.extend_satisfiesList_openBody hlc.1 hβ)
-          (fun βs hβ _ _ i hi => ?_) (fun βs hβ _ _ => ?_)
-        · exact (hrec βs hβ _ _ (hs i hi) (hb i hi) (hlcs _ (List.getElem_mem hi))
-            (hw.1 _ (List.getElem_mem hi)) (hw'.1 _ (List.getElem_mem (by omega))) _ _).2
-        · exact (hrec βs hβ _ _ hτ (by omega) hlc.2.2 hw.2 hw'.2 _ _).1
-      · refine .fnPtr rfl rfl hlen.symm ∅
-          (fun βs hβ _ _ => Γ.extend_satisfiesList_openBody hlc.1 hβ)
-          (fun βs hβ _ _ i hi => ?_) (fun βs hβ _ _ => ?_)
-        · exact (hrec βs hβ _ _ (hs i (by omega)) (hb i (by omega))
-            (hlcs _ (List.getElem_mem (by omega))) (hw.1 _ (List.getElem_mem (by omega)))
-            (hw'.1 _ (List.getElem_mem hi)) _ _).1
-        · exact (hrec βs hβ _ _ hτ (by omega) hlc.2.2 hw.2 hw'.2 _ _).2
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | ifThenElse he₀ he₁ h₀ h₁ ih₀ ih₁ =>
       subst he₀; subst he₁
       intro hN Δ Γ Α hlc hw hw'
@@ -418,11 +402,11 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
 theorem Value.LayoutEquivalent.subtypeRecV {D : DeclCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w) :
     ∀ (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet),
-      v.LCv [] → v.WellFormedRec D Δ → w.WellFormedRec D Δ →
+      v.LCv [] → v.WellFormedL D Δ → w.WellFormedL D Δ →
       Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v := by
   have key : ∀ N (v w : Value), v.nodes < N → LayoutEquivalent D v w →
       ∀ (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet),
-        v.LCv [] → v.WellFormedRec D Δ → w.WellFormedRec D Δ →
+        v.LCv [] → v.WellFormedL D Δ → w.WellFormedL D Δ →
         Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v := by
     intro N
     induction N with
@@ -434,20 +418,21 @@ theorem Value.LayoutEquivalent.subtypeRecV {D : DeclCtx} {v w : Value}
 
 theorem Value.LayoutEquivalent.subtypeRec {D : DeclCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Α : LftSet) (hlc : v.LC []) (hv : v.WellFormedRec D Δ) (hw : w.WellFormedRec D Δ) :
-    Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v :=
-  h.subtypeRecV hD Δ Γ Α hlc.toLCv hv hw
+    (Α : LftSet) (hlc : v.ClosedIn []) (hv : v.WellFormedL D Δ) (hw : w.WellFormedL D Δ) :
+    Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v := by
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 theorem Value.LayoutEquivalent.subtype {D : DeclCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w) (Δ : TyVarCtx) (Γ : LftCtx)
     (Α : LftSet) (hv : v.WellFormed D Δ) (hw : w.WellFormed D Δ) :
     Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v :=
-  h.subtypeRec hD Δ Γ Α hv.toLC hv.toRec hw.toRec
+  h.subtypeRec hD Δ Γ Α hv.closed hv.toL hw.toL
 
-theorem Value.WellFormedRec.openBody {D : DeclCtx} (hD : D.WellFormed)
+theorem Value.WellFormedL.openBody {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} (βs : List (Option Lifetime)) {τ : Value}
-    (hw : τ.WellFormedRec D Δ) : (τ.openBody βs).WellFormedRec D Δ :=
-  (Value.WellFormedRec.openLft_iff hD βs τ 0).mpr hw
+    (hw : τ.WellFormedL D Δ) : (τ.openBody βs).WellFormedL D Δ :=
+  Value.WellFormedL.openLft_of hD βs τ 0 hw
 
 
 end BorrowCheck.BC

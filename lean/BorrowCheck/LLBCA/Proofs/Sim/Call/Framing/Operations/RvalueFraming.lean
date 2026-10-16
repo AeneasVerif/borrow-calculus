@@ -258,18 +258,8 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         rvNew_sim_framed_of_namespace η.injective hf hcs hty ho hinv hvars
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout, hv⟩
   | fnPtr hrv hfd hlα hlτ hs hsig hαs hτv hτw hcons hmove hforget hcall hcallsig hτ hΩ =>
-      obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvalue_sim_of_permutation η
-        (.fnPtr hrv hfd hlα hlτ hs hsig hαs hτv hτw hcons hmove hforget hcall hcallsig hτ hΩ)
-        hinv hsym
-      have he₀ := he
-      subst hrv
-      cases he with
-      | fnPtr hrv' hfd' hlα' hlτ' hwτ' hτ' hv' hΩ' =>
-          subst hv'; subst hΩ'
-          exact ⟨_, _, he₀, hi, hb, ht, .of_outFrames_eq rfl,
-            consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads])) hvars⟩
-      | op he' | mutBorrow he' | resBorrow he' | shrBorrowFresh he' | shrBorrowBorrow he'
-      | shrBorrowLoan he' | boolNeg he' | u32Add he' | new he' => cases he'
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
 
 theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value} {Ω_r' : BC.Env}

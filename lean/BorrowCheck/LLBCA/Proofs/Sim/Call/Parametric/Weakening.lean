@@ -263,12 +263,12 @@ theorem Forgettable.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     exact .cyclicResBorrow hv (hf.tyVarMono hΔ.forget)
 
 private theorem wfRec_ext {Δ Δ' : TyVarCtx} (hΔ : TyVarCtx.FreshExt Δ Δ') {τ : BC.Value}
-    (h : BC.Value.WellFormedRec D Δ.toBC τ) : BC.Value.WellFormedRec D Δ'.toBC τ :=
-  BC.Value.WellFormedRec.tyVarMono hΔ.names h
+    (h : BC.Value.WellFormedL D Δ.toBC τ) : BC.Value.WellFormedL D Δ'.toBC τ :=
+  BC.Value.WellFormedL.tyVarMono hΔ.names h
 
 private theorem wfRecs_ext {Δ Δ' : TyVarCtx} (hΔ : TyVarCtx.FreshExt Δ Δ')
-    {τs : List BC.Value} (h : ∀ τ ∈ τs, BC.Value.WellFormedRec D Δ.toBC τ) :
-    ∀ τ ∈ τs, BC.Value.WellFormedRec D Δ'.toBC τ :=
+    {τs : List BC.Value} (h : ∀ τ ∈ τs, BC.Value.WellFormedL D Δ.toBC τ) :
+    ∀ τ ∈ τs, BC.Value.WellFormedL D Δ'.toBC τ :=
   fun τ hτ => wfRec_ext hΔ (h τ hτ)
 
 /-- The function-pointer clause of `Value.WellFormed` only uses BC judgements,

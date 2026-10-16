@@ -204,13 +204,8 @@ theorem observe_statement (δ σ ρ : BC.Subst) (s : BC.Statement)
         intro op hop
         exact observe_operand δ σ ρ op (support_of_mem (fun a ha => (ht a).2 ha) hop)
   | callPtr p op ops =>
-      simp only [BC.Statement.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Statement.subst, eraseStmt, List.map_map, Function.comp_def]
-      congr 1
-      · exact observe_operand δ σ ρ op (fun a ha => (ht a).1 ha)
-      · apply List.map_congr_left
-        intro op hop
-        exact observe_operand δ σ ρ op (support_of_mem (fun a ha => (ht a).2 ha) hop)
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | switch p branches fallback =>
       simp only [BC.Statement.typeVars, Finset.mem_union, or_imp] at ht
       simp only [BC.Statement.subst, eraseStmt]

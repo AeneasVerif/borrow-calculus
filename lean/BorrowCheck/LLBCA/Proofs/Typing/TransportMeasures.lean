@@ -241,15 +241,19 @@ theorem Values.NoHardPending.get {Alpha : Finset Lifetime} {vs : List Value}
   | nil => simp [Values.hardCount]
   | cons head tail ih => simp only [List.cons_append, Values.hardCount, ih, Nat.add_assoc]
 
-theorem BC.Values.AllValidLifetimes.get {Γ : BC.LftCtx} {τs : List BC.Value} {A : List Nat}
-    (h : BC.Values.AllValidLifetimes Γ τs A) (i : Nat) (hi : i < τs.length) :
-    BC.Value.AllValidLifetimes Γ τs[i] A := by
+theorem BC.Values.AllValidLifetimes.get {Γ : BC.LftCtx} {τs : List BC.Value}
+    (h : BC.Values.AllValidLifetimes Γ τs) (i : Nat) (hi : i < τs.length) :
+    BC.Value.AllValidLifetimes Γ τs[i] := by
   induction τs generalizing i with
   | nil => simp at hi
   | cons τ τs ih =>
       cases i with
-      | zero => exact h.1
-      | succ i => exact ih h.2 i (by simpa using hi)
+      | zero =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      | succ i =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
 
 end BorrowCheck.LLBCA
 

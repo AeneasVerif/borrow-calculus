@@ -20,7 +20,7 @@ theorem instantiate_env_conjugate_wellFormed
   apply List.map_congr_left
   intro p hp
   exact congrArg (Prod.mk p.1)
-    (instantiate_value_conjugate_wellFormed σ ν η himages p.2 (hw p hp).toRec)
+    (instantiate_value_conjugate_wellFormed σ ν η himages p.2 (hw p hp).toL)
 
 /-- Transport actual source access using only finite declared substitution
     images; the runtime input remains merely layout-related. -/
@@ -54,7 +54,7 @@ theorem source_access_layout
   have h₂ := h₁.substSymbols η
   rw [instantiate_env_conjugate_wellFormed σ ν₀ η himages Ω hw,
     instantiate_value_conjugate_wellFormed σ ν₀ η himages τ
-      (envAccess_wellFormed hw ha).toRec] at h₂
+      (envAccess_wellFormed hw ha).toL] at h₂
   exact hb.access h₂
 
 theorem constructor_branch_symbols {branches : BC.PartialMap Nat BC.Block}

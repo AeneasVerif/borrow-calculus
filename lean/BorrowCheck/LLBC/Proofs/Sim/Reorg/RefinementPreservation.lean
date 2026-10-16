@@ -138,7 +138,7 @@ theorem Value.WeakWellFormed.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply Value.CyclicBaseShape.of_reads
   intro P vis ℓ A α τ ts hr
   have hw := h.read hr
-  exact (weak_latestFuture hw.1 hw.2).2.toShape.symm
+  exact (weak_latestFuture hw.1.toL (fun _x _hx => ⟨(hw.2 _x _hx).1.toL, (hw.2 _x _hx).2⟩)).2.toShape.symm
 
 theorem Value.CyclicBaseShape.write {v out new : Value} {P : PathElems}
     (hw : Write v P new out) (h : v.CyclicBaseShape) (hn : new.CyclicBaseShape) :

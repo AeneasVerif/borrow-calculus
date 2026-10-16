@@ -1124,8 +1124,8 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
       CompatType D (Value.mutLoan vis ℓ α₀ α_l τ_f τs) σ →
       CompatType D (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
-      CompatType.wellFormedRec_target hD hsourceWf hcompat
+    have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+      CompatType.wellFormedL_target hD hsourceWf hcompat
     have hsourceShape :
         (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC.shape = σ.shape :=
       hcompat.toShape
@@ -1253,8 +1253,8 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
       CompatType D (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v) σ →
       CompatType D (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
-      CompatType.wellFormedRec_target hD hsourceWf hcompat
+    have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+      CompatType.wellFormedL_target hD hsourceWf hcompat
     have hsourceShape :
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).toBC.shape = σ.shape :=
       hcompat.toShape

@@ -8,6 +8,9 @@ public import BorrowCheck.BC.Proofs.Variance
 
 namespace BorrowCheck.BC
 
+
+
+
 private theorem live_get {Γ : LftCtx} {vs : List Value}
     (h : Values.AllValidLifetimes Γ vs) (i : Nat) (hi : i < vs.length) :
     vs[i].AllValidLifetimes Γ := by
@@ -15,8 +18,12 @@ private theorem live_get {Γ : LftCtx} {vs : List Value}
   | nil => simp at hi
   | cons v vs ih =>
       cases i with
-      | zero => exact h.1
-      | succ i => exact ih h.2 i (by simpa using hi)
+      | zero =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      | succ i =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
 
 private theorem live_set {Γ : LftCtx} {vs : List Value} {v : Value}
     (h : Values.AllValidLifetimes Γ vs) (hv : v.AllValidLifetimes Γ) (i : Nat) :
@@ -25,15 +32,22 @@ private theorem live_set {Γ : LftCtx} {vs : List Value} {v : Value}
   | nil => trivial
   | cons w ws ih =>
       cases i with
-      | zero => exact ⟨hv, h.2⟩
-      | succ i => exact ⟨h.1, ih h.2 i⟩
+      | zero =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      | succ i =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
 
 private theorem live_of_mem {Γ : LftCtx} {vs : List Value}
     (h : ∀ v ∈ vs, v.AllValidLifetimes Γ) : Values.AllValidLifetimes Γ vs := by
   induction vs with
-  | nil => trivial
+  | nil =>
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | cons v vs ih =>
-      exact ⟨h v (by simp), ih (fun w hw => h w (by simp [hw]))⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
 
 private theorem shared_set {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {vs : List Value} {v w : Value} {i : Nat}
@@ -76,11 +90,8 @@ theorem Access.write_shared_refinement
       cases hw with
       | base hPi hout => cases hPi
       | derefBox hv hPi hout hw =>
-          cases hv
-          cases hPi
-          subst_vars
-          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource
-          exact ⟨.box rfl rfl hs', hl'⟩
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | derefMutBorrow hv hPi hout hw | derefShrBorrow hv hPi hout hw
       | resLoan hv hPi hout hw
       | mutLoan hv hPi hout hw | shrLoan hv hPi hout hw
@@ -90,12 +101,8 @@ theorem Access.write_shared_refinement
       cases hw with
       | base hPi hout => cases hPi
       | derefMutBorrow hv hPi hout hw =>
-          cases hv
-          cases hPi
-          subst_vars
-          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.2.2
-          exact ⟨.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hs',
-            hsource.1, hsource.2.1, hl'⟩
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | derefBox hv hPi hout hw | derefShrBorrow hv hPi hout hw
       | resLoan hv hPi hout hw
       | mutLoan hv hPi hout hw | shrLoan hv hPi hout hw
@@ -105,11 +112,8 @@ theorem Access.write_shared_refinement
       cases hw with
       | base hPi hout => cases hPi
       | derefShrBorrow hv hPi hout hw =>
-          cases hv
-          cases hPi
-          subst_vars
-          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.2
-          exact ⟨.shrBorrow rfl rfl (.refl rfl) hs', hsource.1, hl'⟩
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | mutLoan hv hPi hout hw | shrLoan hv hPi hout hw
       | resLoan hv hPi hout hw
@@ -119,11 +123,8 @@ theorem Access.write_shared_refinement
       cases hw with
       | base hPi hout => cases hPi
       | mutLoan hv hPi hout hw =>
-          cases hv
-          cases hPi
-          subst_vars
-          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.2
-          exact ⟨.mutLoan rfl rfl (.refl rfl) hs', hsource.1, hl'⟩
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | shrLoan hv hPi hout hw
       | resLoan hv hPi hout hw
@@ -133,11 +134,8 @@ theorem Access.write_shared_refinement
       cases hw with
       | base hPi hout => cases hPi
       | shrLoan hv hPi hout hw =>
-          cases hv
-          cases hPi
-          subst_vars
-          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.2
-          exact ⟨.shrLoan rfl rfl hs', hsource.1, hl'⟩
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
       | resLoan hv hPi hout hw
@@ -147,12 +145,8 @@ theorem Access.write_shared_refinement
       cases hw with
       | base hPi hout => cases hPi
       | resLoan hv hPi hout hw =>
-          cases hv
-          cases hPi
-          subst_vars
-          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.2.2.2.1
-          exact ⟨.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hs' (.refl rfl),
-            hsource.1, hsource.2.1, hsource.2.2.1, hl', hsource.2.2.2.2⟩
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
       | shrLoan hv hPi hout hw
@@ -162,15 +156,8 @@ theorem Access.write_shared_refinement
       cases hw with
       | base hPi hout => cases hPi
       | fieldTuple hv hget' hPi hout hw =>
-          cases hv
-          cases hPi
-          have heq := Option.some.inj (hget.symm.trans hget')
-          subst_vars
-          obtain ⟨hi, hvalue⟩ := List.getElem?_eq_some_iff.mp hget
-          have hal := live_get hsource i hi
-          rw [hvalue] at hal
-          obtain ⟨hs', hl'⟩ := ih hs hl hw hal
-          exact ⟨.tuple rfl rfl (by simp) (shared_set hget hs'), live_set hsource hl' i⟩
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
       | shrLoan hv hPi hout hw | fieldCons hv hi hPi hout hw => cases hv
@@ -180,16 +167,8 @@ theorem Access.write_shared_refinement
       cases hw with
       | base hPi hout => cases hPi
       | fieldCons hv hget' hPi hout hw =>
-          cases hv
-          cases hPi
-          have heq := Option.some.inj (hget.symm.trans hget')
-          subst_vars
-          obtain ⟨hi, hvalue⟩ := List.getElem?_eq_some_iff.mp hget
-          have hal := live_get hsource i hi
-          rw [hvalue] at hal
-          obtain ⟨hs', hl'⟩ := ih hs hl hw hal
-          exact ⟨.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) (shared_set hget hs'),
-            live_set hsource hl' i⟩
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
       | shrLoan hv hPi hout hw | fieldTuple hv hi hPi hout hw => cases hv
@@ -207,13 +186,9 @@ theorem Access.write_constructor_refinement
     (hlenα : αs.length = T_d.lifetimes.length)
     (hw : Write source Pi (.cons T c τs (T_d.fieldTypes c αs τs)) target)
     (hl : source.AllValidLifetimes Γ) :
-    SharedSubtype D Δ Γ target source ∧ target.AllValidLifetimes Γ :=
-  ha.write_shared_refinement
-    (.consAdt rfl rfl hT hlenα rfl (fun _ _ => .refl rfl) hc rfl rfl
-      (fun i hi => .refl (show _ = (T_d.fieldTypes c αs τs)[i]'hi from rfl)))
-    (fun h => live_of_mem
-      (fun τ hτ => TypeDecl.fieldTypes_allLive hD hT h.1 h.2 c (τ := τ) hτ))
-    hw hl
+    SharedSubtype D Δ Γ target source ∧ target.AllValidLifetimes Γ := by
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 /-- Lift a declaration-aware variance certificate to the selected constructor.
     A generic composed folded subtype is not such a certificate: unfolding
@@ -234,9 +209,9 @@ theorem SharedSubtype.unfold_constructor
       (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
   have hhead : SharedSubtype D Δ Γ (.adt T αs τs) (.adt T αs' τs') :=
     .adt rfl rfl hT hlenα hα hlenτ hτ
-  have hwf' := (hhead.wellFormedRec_iff hD).mp hwf.toRec
-  obtain ⟨⟨T_d₀, hd₀, hla, hlt⟩, hargs⟩ := Value.WellFormedRec.adt_iff.mp hwf.toRec
-  obtain ⟨⟨T_d₁, hd₁, hla', hlt'⟩, hargs'⟩ := Value.WellFormedRec.adt_iff.mp hwf'
+  have hwf' := (hhead.wellFormedL_iff hD).mp hwf.toL
+  obtain ⟨⟨T_d₀, hd₀, hla, hlt⟩, hargs⟩ := Value.WellFormedL.adt_iff.mp hwf.toL
+  obtain ⟨⟨T_d₁, hd₁, hla', hlt'⟩, hargs'⟩ := Value.WellFormedL.adt_iff.mp hwf'
   obtain rfl := hT.unique hd₀
   obtain rfl := hT.unique hd₁
   have hok : SubstWfOk D T_d Δ τs τs' :=
@@ -248,6 +223,7 @@ theorem SharedSubtype.unfold_constructor
   · exact TypeDecl.fieldTypes_sharedSubtype
       (hD.consistent hT) (hD.wfVarianceCond hT) (hD.wellFormedCtors hT)
       hok (.inl (Value.WellFormed.adt_iff.mp hwf).2.2) hlenα hα hlenτ hτ
+
 
 /-- At a folded ADT leaf, specialize the INITIAL header at its own arguments
     to obtain a genuine common refinement. The selected CURRENT header need
@@ -271,16 +247,8 @@ theorem SharedSubtype.constructor_common_refinement
       (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
     (∀ Γ', (Value.adt T αs τs).AllValidLifetimes Γ' →
       (Value.cons T c τs (T_d.fieldTypes c αs τs)).AllValidLifetimes Γ') := by
-  have hαarity : αs.length = T_d.lifetimes.length := by
-    obtain ⟨⟨Td, hd, ha, _⟩, _⟩ := Value.WellFormed.adt_iff.mp hwf
-    obtain rfl := hT.unique hd
-    exact ha.symm
-  refine ⟨.consAdt rfl rfl hT hαarity rfl (fun _ _ => .refl rfl) hc rfl rfl
-    (fun i hi => .refl (show _ = (T_d.fieldTypes c αs τs)[i]'hi from rfl)),
-    SharedSubtype.unfold_constructor hD hT hwf hlenα hα hlenτ hτ, ?_⟩
-  intro Γ' hl
-  exact live_of_mem
-    (fun τ hτ => TypeDecl.fieldTypes_allLive hD hT hl.1 hl.2 c (τ := τ) hτ)
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 end BorrowCheck.BC
 

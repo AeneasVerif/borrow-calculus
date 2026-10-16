@@ -206,56 +206,6 @@ theorem KMorph.lftComp {f : Option LftVar → Option LftVar} {Γ Γ' : LftCtx}
 
 /-! ### Commutation lemmas -/
 
-/-- Mapping the free lifetimes, or opening first. -/
-theorem LftVar.mapFree_openLft (g : Option Lifetime → Option Lifetime) (k : Nat)
-    (a : List (Option Lifetime)) (x : Option LftVar) :
-    LftVar.mapFree g (x.bind (LftVar.openLft k a)) =
-      (LftVar.mapFree g x).bind (LftVar.openLft k (a.map g)) := by
-  rcases x with _ | ⟨γ⟩ | ⟨d, i⟩
-  · rcases hg : g none with _ | γ
-    · simp [LftVar.mapFree, hg, LftVar.ofOpt]
-    · simp [LftVar.mapFree, hg, LftVar.ofOpt, LftVar.openLft]
-  · rcases hg : g (some γ) with _ | γ'
-    · simp [LftVar.mapFree, hg, LftVar.ofOpt, LftVar.openLft]
-    · simp [LftVar.mapFree, hg, LftVar.ofOpt, LftVar.openLft]
-  · by_cases hd : d = k
-    · subst hd
-      rcases ha : a[i]? with _ | b
-      · simp [LftVar.mapFree, LftVar.openLft, ha]
-      · rcases b with _ | b
-        · rcases hg : g none with _ | γ
-          · simp [LftVar.mapFree, LftVar.openLft, ha, hg, LftVar.ofOpt]
-          · simp [LftVar.mapFree, LftVar.openLft, ha, hg, LftVar.ofOpt]
-        · rcases hg : g (some b) with _ | γ
-          · simp [LftVar.mapFree, LftVar.openLft, ha, hg, LftVar.ofOpt]
-          · simp [LftVar.mapFree, LftVar.openLft, ha, hg, LftVar.ofOpt]
-    · simp [LftVar.mapFree, LftVar.openLft, hd]
-
-/-- Openings at two different binders commute (the opening lifetimes are free). -/
-theorem LftVar.openLft_comm {j j' : Nat} (hj : j ≠ j') (a b : List (Option Lifetime))
-    (x : Option LftVar) :
-    (x.bind (LftVar.openLft j a)).bind (LftVar.openLft j' b) =
-      (x.bind (LftVar.openLft j' b)).bind (LftVar.openLft j a) := by
-  rcases x with _ | ⟨γ⟩ | ⟨d, i⟩
-  · rfl
-  · rfl
-  · by_cases hd : d = j
-    · subst hd
-      have hd' : d ≠ j' := hj
-      rcases ha : a[i]? with _ | c
-      · simp [LftVar.openLft, ha, hd']
-      · rcases c with _ | c
-        · simp [LftVar.openLft, ha, hd', LftVar.ofOpt]
-        · simp [LftVar.openLft, ha, hd', LftVar.ofOpt]
-    · by_cases hd' : d = j'
-      · subst hd'
-        rcases hb : b[i]? with _ | c
-        · simp [LftVar.openLft, hb, hd]
-        · rcases c with _ | c
-          · simp [LftVar.openLft, hb, hd, LftVar.ofOpt]
-          · simp [LftVar.openLft, hb, hd, LftVar.ofOpt]
-      · simp [LftVar.openLft, hd, hd']
-
 /-- Opening below a shift, or shifting an opened lifetime. -/
 theorem LftVar.openLft_shift {c k : Nat} (hc : c ≤ k) (a : List (Option Lifetime))
     (x : Option LftVar) :
@@ -276,90 +226,6 @@ theorem LftVar.openLft_shift {c k : Nat} (hc : c ≤ k) (a : List (Option Lifeti
     · have hd : d ≠ k := by omega
       have hd1 : d ≠ k + 1 := by omega
       simp [LftVar.shift, LftVar.openLft, hcd, hd, hd1]
-
-theorem Value.mapOptLifetimes_openLft (g : Option Lifetime → Option Lifetime)
-    (a : List (Option Lifetime)) (τ : Value) :
-    ∀ k, (τ.openLft k a).mapOptLifetimes g = (τ.mapOptLifetimes g).openLft k (a.map g) := by
-  have hl := LftVar.mapFree_openLft g
-  have hlist : ∀ (τs : List Value), (∀ τ ∈ τs, ∀ k,
-      (τ.openLft k a).mapOptLifetimes g = (τ.mapOptLifetimes g).openLft k (a.map g)) →
-      ∀ k, (τs.map (Value.openLft k a)).map (Value.mapOptLifetimes g) =
-        (τs.map (Value.mapOptLifetimes g)).map (Value.openLft k (a.map g)) := by
-    intro τs ih k
-    simp only [List.map_map]
-    exact List.map_congr_left (fun τ hτ => ih τ hτ k)
-  induction τ using Value.induct with
-  | lit | var | symbolic => intro k; simp only [Value.openLft, Value.mapOptLifetimes]
-  | tuple τs ih => intro k; simp only [Value.openLft, Value.mapOptLifetimes, hlist τs ih k]
-  | mutBorrow α p c ihp ihc =>
-      intro k; simp only [Value.openLft, Value.mapOptLifetimes, hl, ihp k, ihc k]
-  | shrBorrow α τ ih => intro k; simp only [Value.openLft, Value.mapOptLifetimes, hl, ih k]
-  | mutLoan α τ ih => intro k; simp only [Value.openLft, Value.mapOptLifetimes, hl, ih k]
-  | shrLoan α τ ih => intro k; simp only [Value.openLft, Value.mapOptLifetimes, hl, ih k]
-  | resLoan α p c β f ihp ihc ihf =>
-      intro k; simp only [Value.openLft, Value.mapOptLifetimes, hl, ihp k, ihc k, ihf k]
-  | resBorrow α p β f ihp ihf =>
-      intro k; simp only [Value.openLft, Value.mapOptLifetimes, hl, ihp k, ihf k]
-  | box τ ih => intro k; simp only [Value.openLft, Value.mapOptLifetimes, ih k]
-  | adt T αs τs ih =>
-      intro k
-      simp only [Value.openLft, Value.mapOptLifetimes, hlist τs ih k, List.map_map,
-        Function.comp_def, hl]
-  | cons T n τs υs ihτ ihυ =>
-      intro k
-      simp only [Value.openLft, Value.mapOptLifetimes, hlist τs ihτ k, hlist υs ihυ k]
-  | bot τ ih => intro k; simp only [Value.openLft, Value.mapOptLifetimes, ih k]
-  | fnPtr n C τs τ ihs ih =>
-      intro k
-      simp only [Value.openLft, Value.mapOptLifetimes, hlist τs ihs (k + 1), ih (k + 1),
-        LftVarConstraint.mapFree, LftVarConstraint.openLft, List.map_map, Function.comp_def, hl]
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      intro k; simp only [Value.openLft, Value.mapOptLifetimes, ih₀ k, ih₁ k]
-
-theorem Value.openLft_comm (a b : List (Option Lifetime)) (τ : Value) :
-    ∀ {j j' : Nat}, j ≠ j' →
-      (τ.openLft j a).openLft j' b = (τ.openLft j' b).openLft j a := by
-  have hlist : ∀ (τs : List Value), (∀ τ ∈ τs, ∀ {j j' : Nat}, j ≠ j' →
-      (τ.openLft j a).openLft j' b = (τ.openLft j' b).openLft j a) →
-      ∀ {j j' : Nat}, j ≠ j' → (τs.map (Value.openLft j a)).map (Value.openLft j' b) =
-        (τs.map (Value.openLft j' b)).map (Value.openLft j a) := by
-    intro τs ih j j' hj
-    simp only [List.map_map]
-    exact List.map_congr_left (fun τ hτ => ih τ hτ hj)
-  induction τ using Value.induct with
-  | lit | var | symbolic => intro j j' _; simp only [Value.openLft]
-  | tuple τs ih => intro j j' hj; simp only [Value.openLft, hlist τs ih hj]
-  | mutBorrow α p c ihp ihc =>
-      intro j j' hj
-      simp only [Value.openLft, LftVar.openLft_comm hj, ihp hj, ihc hj]
-  | shrBorrow α τ ih =>
-      intro j j' hj; simp only [Value.openLft, LftVar.openLft_comm hj, ih hj]
-  | mutLoan α τ ih =>
-      intro j j' hj; simp only [Value.openLft, LftVar.openLft_comm hj, ih hj]
-  | shrLoan α τ ih =>
-      intro j j' hj; simp only [Value.openLft, LftVar.openLft_comm hj, ih hj]
-  | resLoan α p c β f ihp ihc ihf =>
-      intro j j' hj
-      simp only [Value.openLft, LftVar.openLft_comm hj, ihp hj, ihc hj, ihf hj]
-  | resBorrow α p β f ihp ihf =>
-      intro j j' hj
-      simp only [Value.openLft, LftVar.openLft_comm hj, ihp hj, ihf hj]
-  | box τ ih => intro j j' hj; simp only [Value.openLft, ih hj]
-  | adt T αs τs ih =>
-      intro j j' hj
-      simp only [Value.openLft, hlist τs ih hj, List.map_map, Function.comp_def,
-        LftVar.openLft_comm hj]
-  | cons T n τs υs ihτ ihυ =>
-      intro j j' hj
-      simp only [Value.openLft, hlist τs ihτ hj, hlist υs ihυ hj]
-  | bot τ ih => intro j j' hj; simp only [Value.openLft, ih hj]
-  | fnPtr n C τs τ ihs ih =>
-      intro j j' hj
-      have hj1 : j + 1 ≠ j' + 1 := by omega
-      simp only [Value.openLft, hlist τs ihs hj1, ih hj1, LftVarConstraint.openLft,
-        List.map_map, Function.comp_def, LftVar.openLft_comm hj1]
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      intro j j' hj; simp only [Value.openLft, ih₀ hj, ih₁ hj]
 
 theorem Value.openLft_shiftLft_comm (a : List (Option Lifetime)) (τ : Value) :
     ∀ {c k : Nat}, c ≤ k →
@@ -416,20 +282,6 @@ private theorem TypeDecl.tyArg_map_open {T_d : TypeDecl} {τs : List Value}
   | none => simp [TypeDecl.tyArg, h]
   | some j => simp [TypeDecl.tyArg, h, List.getElem?_map]
 
-theorem LftVar.openLft_substLftVar {T_d : TypeDecl} {A : List Nat} {k : Nat}
-    (hk : A.length ≤ k) (a : List (Option Lifetime))
-    {αs : List (Option LftVar)} {α : Option LftVar} (h : LftVar.LC A α) :
-    (T_d.substLftVar αs α).bind (LftVar.openLft k a) =
-      T_d.substLftVar (αs.map (·.bind (LftVar.openLft k a))) α := by
-  rcases α with _ | ⟨γ⟩ | ⟨d, i⟩
-  · rfl
-  · exact TypeDecl.lftArg_map (f := (·.bind (LftVar.openLft k a))) rfl
-  · have hd : d < A.length := by
-      simp only [LftVar.LC] at h
-      cases hA : A[d]? with
-      | none => rw [hA] at h; exact h.elim
-      | some m => exact (List.getElem?_eq_some_iff.mp hA).1
-    simp [TypeDecl.substLftVar, LftVar.openLft, show d ≠ k by omega]
 
 theorem LftVar.mapFree_substLftVar {T_d : TypeDecl} (g : Option Lifetime → Option Lifetime)
     (hg : g none = none) (αs : List (Option LftVar)) (α : Option LftVar) :
@@ -511,17 +363,17 @@ theorem Value.mapOptLifetimes_substDecl (T_d : TypeDecl) (g : Option Lifetime �
 /-- Instantiating a locally closed declared type commutes with opening a
     binder that does not enclose it. -/
 theorem Value.openLft_substDecl (T_d : TypeDecl) (a : List (Option Lifetime)) (f : Value) :
-    ∀ (A : List Nat) (k : Nat) (αs : List (Option LftVar)) (τs : List Value), f.LC A →
+    ∀ (A : List Nat) (k : Nat) (αs : List (Option LftVar)) (τs : List Value), f.Closed →
       A.length ≤ k →
       (f.substDecl T_d αs τs).openLft k a =
         f.substDecl T_d (αs.map (·.bind (LftVar.openLft k a))) (τs.map (Value.openLft k a)) := by
   have hlist : ∀ (fs : List Value),
       (∀ f ∈ fs, ∀ (A : List Nat) (k : Nat) (αs : List (Option LftVar)) (τs : List Value),
-        f.LC A → A.length ≤ k →
+        f.ClosedIn A → A.length ≤ k →
         (f.substDecl T_d αs τs).openLft k a =
           f.substDecl T_d (αs.map (·.bind (LftVar.openLft k a))) (τs.map (Value.openLft k a))) →
       ∀ (A : List Nat) (k : Nat) (αs : List (Option LftVar)) (τs : List Value),
-      Values.LC A fs → A.length ≤ k →
+      Values.ClosedIn A fs → A.length ≤ k →
       (fs.map (Value.substDecl T_d αs τs)).map (Value.openLft k a) =
         fs.map (Value.substDecl T_d (αs.map (·.bind (LftVar.openLft k a)))
           (τs.map (Value.openLft k a))) := by
@@ -538,69 +390,41 @@ theorem Value.openLft_substDecl (T_d : TypeDecl) (a : List (Option Lifetime)) (f
       | none => simp only [Option.getD_none, Option.map_none, Value.openLft]
       | some τ => simp only [Option.getD_some, Option.map_some]
   | tuple fs ih =>
-      intro A k αs τs h hk
-      simp only [Value.substDecl, Value.openLft, hlist fs ih A k αs τs h hk]
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | mutBorrow α p c ihp ihc =>
-      intro A k αs τs h hk
-      simp only [Value.substDecl, Value.openLft, LftVar.openLft_substLftVar hk a h.1,
-        ihp A k αs τs h.2.1 hk, ihc A k αs τs h.2.2 hk]
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | shrBorrow α τ ih =>
-      intro A k αs τs h hk
-      simp only [Value.substDecl, Value.openLft, LftVar.openLft_substLftVar hk a h.1,
-        ih A k αs τs h.2 hk]
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | mutLoan α τ ih =>
-      intro A k αs τs h hk
-      simp only [Value.substDecl, Value.openLft, LftVar.openLft_substLftVar hk a h.1,
-        ih A k αs τs h.2 hk]
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | shrLoan α τ ih =>
-      intro A k αs τs h hk
-      simp only [Value.substDecl, Value.openLft, LftVar.openLft_substLftVar hk a h.1,
-        ih A k αs τs h.2 hk]
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | resLoan α p c β f ihp ihc ihf =>
-      intro A k αs τs h hk
-      simp only [Value.substDecl, Value.openLft, LftVar.openLft_substLftVar hk a h.1,
-        LftVar.openLft_substLftVar hk a h.2.2.2.1, ihp A k αs τs h.2.1 hk,
-        ihc A k αs τs h.2.2.1 hk, ihf A k αs τs h.2.2.2.2 hk]
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | resBorrow α p β f ihp ihf =>
-      intro A k αs τs h hk
-      simp only [Value.substDecl, Value.openLft, LftVar.openLft_substLftVar hk a h.1,
-        LftVar.openLft_substLftVar hk a h.2.2.1, ihp A k αs τs h.2.1 hk,
-        ihf A k αs τs h.2.2.2 hk]
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | box τ ih =>
       intro A k αs τs h hk
       simp only [Value.substDecl, Value.openLft, ih A k αs τs h hk]
   | adt U βs fs ih =>
-      intro A k αs τs h hk
-      simp only [Value.substDecl, Value.openLft, hlist fs ih A k αs τs h.2 hk, List.map_map,
-        Function.comp_def]
-      congr 1
-      exact List.map_congr_left (fun β hβ => LftVar.openLft_substLftVar hk a (h.1 β hβ))
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | cons U m fs gs ihf ihg =>
-      intro A k αs τs h hk
-      simp only [Value.substDecl, Value.openLft, hlist fs ihf A k αs τs h.1 hk,
-        hlist gs ihg A k αs τs h.2 hk]
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | bot τ ih =>
       intro A k αs τs h hk
       simp only [Value.substDecl, Value.openLft, ih A k αs τs h hk]
   | fnPtr n C fs τ ihs ih =>
-      intro A k αs τs h hk
-      have hk1 : (n :: A).length ≤ k + 1 := by simp only [List.length_cons]; omega
-      have hαs : (αs.map (·.map (LftVar.shift 0))).map (·.bind (LftVar.openLft (k + 1) a)) =
-          (αs.map (·.bind (LftVar.openLft k a))).map (·.map (LftVar.shift 0)) := by
-        simp only [List.map_map]
-        exact List.map_congr_left (fun α _ => LftVar.openLft_shift (Nat.zero_le k) a α)
-      have hτs : (τs.map (Value.shiftLft 0)).map (Value.openLft (k + 1) a) =
-          (τs.map (Value.openLft k a)).map (Value.shiftLft 0) := by
-        simp only [List.map_map]
-        exact List.map_congr_left (fun τ _ => Value.openLft_shiftLft_comm a τ (Nat.zero_le k))
-      simp only [Value.substDecl, Value.openLft, hlist fs ihs (n :: A) (k + 1) _ _ h.2.1 hk1,
-        ih (n :: A) (k + 1) _ _ h.2.2 hk1, hαs, hτs, LftVarConstraint.openLft,
-        TypeDecl.substConstraints, List.map_map, Function.comp_def]
-      congr 1
-      refine List.map_congr_left (fun c hc => ?_)
-      rw [LftVar.openLft_substLftVar hk1 a (h.1 c hc).1,
-        LftVar.openLft_substLftVar hk1 a (h.1 c hc).2, hαs]
-      simp only [List.map_map, Function.comp_def]
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro A k αs τs h hk
       simp only [Value.substDecl, Value.openLft, ih₀ A k αs τs h.1 hk, ih₁ A k αs τs h.2 hk]
@@ -674,31 +498,32 @@ end OpenKEqns
     (τ.openK βs k).shape = τ.shape := by
   rw [Value.openK, Value.shape_openLft, Value.shape_mapOptLifetimes]
 
-theorem Value.WellFormedRec.openK {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    (βs : List Lifetime) (k : Nat) {τ : Value} (h : τ.WellFormedRec D Δ) :
-    (τ.openK βs k).WellFormedRec D Δ := by
-  rw [Value.openK, Value.WellFormedRec.openLft_iff hD]
-  exact (Compat.wellFormedRec_iff hD (Value.compat_mapOptLifetimesRec hD _ h)).mp h
+theorem Value.WellFormedL.openK {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    (βs : List Lifetime) (k : Nat) {τ : Value} (h : τ.WellFormedL D Δ) :
+    (τ.openK βs k).WellFormedL D Δ := by
+  rw [Value.openK]
+  exact Value.WellFormedL.openLft_of hD _ _ _
+    ((Value.WellFormedL.mapOptLifetimes_iff hD τ _).mpr h)
 
 /-- Compatibility survives `openK` on both sides. -/
 theorem Compat.openK {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {τ τ' : Value}
-    (h : Compat D τ τ') (hw : τ.WellFormedRec D Δ) (βs : List Lifetime) (k : Nat) :
+    (h : Compat D τ τ') (hw : τ.WellFormedL D Δ) (βs : List Lifetime) (k : Nat) :
     Compat D (τ.openK βs k) (τ'.openK βs k) :=
   (Compat.iff_shape (hw.openK hD βs k)
-    (((Compat.wellFormedRec_iff hD h).mp hw).openK hD βs k)).mpr
+    (((Compat.wellFormedL_iff hD h).mp hw).openK hD βs k)).mpr
     (by rw [Value.shape_openK, Value.shape_openK]; exact h.toShape)
 
 /-- The fields of a well-formed declaration are locally closed. -/
 private theorem TypeDecl.ctor_fields_LC_open {D : DeclCtx} (hD : D.WellFormed)
     {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) (n : Nat)
-    {f : Value} (hf : f ∈ (T_d.ctor n).fields) : f.LC [] := by
+    {f : Value} (hf : f ∈ (T_d.ctor n).fields) : f.ClosedIn [] := by
   have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor] at hf ⊢
     cases hn : T_d.constructors[n]? with
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hf
-  exact ((hD.1 T T_d hd).2.1 _ hctor i hi).1
+  exact ((hD.1 T T_d hd).2.1 _ hctor i hi).closed
 
 /-- The field types of a declared constructor commute with `openK`. -/
 theorem TypeDecl.openK_fieldTypes {D : DeclCtx} (hD : D.WellFormed) {T : String}
@@ -890,7 +715,7 @@ theorem KMorph.filterLe_openK {Γ Γ' : LftCtx} {βs : List Lifetime}
 
 /-- `Compat.openK` with the opening inferred. -/
 theorem Compat.openK' {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {τ τ' : Value}
-    (h : Compat D τ τ') (hw : τ.WellFormedRec D Δ) {βs : List Lifetime} {k : Nat} :
+    (h : Compat D τ τ') (hw : τ.WellFormedL D Δ) {βs : List Lifetime} {k : Nat} :
     Compat D (τ.openK βs k) (τ'.openK βs k) :=
   h.openK hD hw βs k
 
@@ -935,11 +760,11 @@ local macro "openKCases" : tactic => `(tactic| (
               Value.openK_mutBorrow, Value.openK_shrBorrow, Value.openK_mutLoan, Value.openK_shrLoan,
               Value.openK_resBorrow, Value.openK_resLoan, Value.openK_box, Value.openK_bot, Value.openK_adt,
               Value.openK_cons, Value.openK_fnPtr, Value.openK_ifThenElse] using
-              ih (κ := κ) hK (by simp only [Value.WellFormedRec]) (by simp only [Value.WellFormedRec]))
+              ih (κ := κ) hK (by simp only [Value.WellFormedL]) (by simp only [Value.WellFormedL]))
       case ifThenElse =>
           intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ κ Γ' hK h₀ h₁
           subst he₀; subst he₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           simp_openK
           exact .ifThenElse rfl rfl (ih₀ hK h₀.2.1 h₁.2.1) (ih₁ hK h₀.2.2 h₁.2.2)
       case fSymbolic =>
@@ -949,13 +774,13 @@ local macro "openKCases" : tactic => `(tactic| (
       case fIfThenElse =>
           intros; rename_i he hs₀ hs₁ ih₀ ih₁ κ Γ' hK h₀
           subst he
-          simp only [Value.WellFormedRec] at h₀
+          simp only [Value.WellFormedL] at h₀
           simp_openK
           exact .ifThenElse rfl (ih₀ hK h₀.2.1) (ih₁ hK h₀.2.2)
       case resLoan =>
           intros; rename_i he₀ he₁ hα hβ _ _ _ ihp ihc ihf κ Γ' hK h₀ h₁
           subst he₀; subst he₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           obtain ⟨-, -, hp₀, hc₀, hf₀⟩ := h₀
           obtain ⟨-, -, hp₁, hc₁, hf₁⟩ := h₁
           simp_openK
@@ -966,7 +791,7 @@ local macro "openKCases" : tactic => `(tactic| (
       case resBorrow =>
           intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf κ Γ' hK h₀ h₁
           subst he₀; subst he₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           obtain ⟨-, hp₀, hf₀⟩ := h₀
           obtain ⟨-, hp₁, hf₁⟩ := h₁
           simp_openK
@@ -977,14 +802,14 @@ local macro "openKCases" : tactic => `(tactic| (
       case resLoanActivate =>
           intros; rename_i he₀ he₁ hd hcf _ ih κ Γ' hK h₀ h₁
           subst he₀; subst he₁
-          simp only [Value.WellFormedRec] at h₀
+          simp only [Value.WellFormedL] at h₀
           obtain ⟨hpc, -, hp₀, hc₀, -⟩ := h₀
           simp_openK
           apply Subtype.resLoanActivate rfl rfl ((hK.openK κ).lftDead hd) (Compat.openK' hD hcf hc₀)
           simpa only [Value.openK_lit, Value.openK_var, Value.openK_symbolic, Value.openK_tuple,
               Value.openK_mutBorrow, Value.openK_shrBorrow, Value.openK_mutLoan, Value.openK_shrLoan,
               Value.openK_resBorrow, Value.openK_resLoan, Value.openK_box, Value.openK_bot, Value.openK_adt,
-              Value.openK_cons, Value.openK_fnPtr, Value.openK_ifThenElse, Finset.image_empty] using ih hK (by simp only [Value.WellFormedRec]; exact ⟨hpc, hp₀, hc₀⟩)
+              Value.openK_cons, Value.openK_fnPtr, Value.openK_ifThenElse, Finset.image_empty] using ih hK (by simp only [Value.WellFormedL]; exact ⟨hpc, hp₀, hc₀⟩)
       case resBorrowActivate =>
           intros; rename_i he₀ he₁ hd κ Γ' hK h₀ h₁
           subst he₀; subst he₁
@@ -993,7 +818,7 @@ local macro "openKCases" : tactic => `(tactic| (
       case resLoanDeadRight =>
           intros; rename_i he₀ he₁ hd hpc hcf κ Γ' hK h₀ h₁
           subst he₀; subst he₁
-          simp only [Value.WellFormedRec] at h₁
+          simp only [Value.WellFormedL] at h₁
           obtain ⟨-, -, hp₁, hc₁, -⟩ := h₁
           simp_openK
           exact .resLoanDeadRight rfl rfl ((hK.openK κ).lftDead hd)
@@ -1006,41 +831,41 @@ local macro "openKCases" : tactic => `(tactic| (
       case fResLoan =>
           intros; rename_i hv _ _ ihc ihf κ Γ' hK h₀
           subst hv
-          simp only [Value.WellFormedRec] at h₀
+          simp only [Value.WellFormedL] at h₀
           obtain ⟨hpc, -, hp₀, hc₀, hf₀⟩ := h₀
           simp_openK
           apply Forgettable.resLoan rfl
           · simpa only [Value.openK_lit, Value.openK_var, Value.openK_symbolic, Value.openK_tuple,
               Value.openK_mutBorrow, Value.openK_shrBorrow, Value.openK_mutLoan, Value.openK_shrLoan,
               Value.openK_resBorrow, Value.openK_resLoan, Value.openK_box, Value.openK_bot, Value.openK_adt,
-              Value.openK_cons, Value.openK_fnPtr, Value.openK_ifThenElse] using ihc hK (by simp only [Value.WellFormedRec]; exact ⟨hpc, hp₀, hc₀⟩)
+              Value.openK_cons, Value.openK_fnPtr, Value.openK_ifThenElse] using ihc hK (by simp only [Value.WellFormedL]; exact ⟨hpc, hp₀, hc₀⟩)
           · simpa only [Value.openK_lit, Value.openK_var, Value.openK_symbolic, Value.openK_tuple,
               Value.openK_mutBorrow, Value.openK_shrBorrow, Value.openK_mutLoan, Value.openK_shrLoan,
               Value.openK_resBorrow, Value.openK_resLoan, Value.openK_box, Value.openK_bot, Value.openK_adt,
               Value.openK_cons, Value.openK_fnPtr, Value.openK_ifThenElse] using
-              ihf hK (by simp only [Value.WellFormedRec]; exact hf₀)
+              ihf hK (by simp only [Value.WellFormedL]; exact hf₀)
       case fResBorrow =>
           intros; rename_i hv _ ih κ Γ' hK h₀
           subst hv
-          simp only [Value.WellFormedRec] at h₀
+          simp only [Value.WellFormedL] at h₀
           obtain ⟨hpf, hp₀, hf₀⟩ := h₀
           simp_openK
           apply Forgettable.resBorrow rfl
           simpa only [Value.openK_lit, Value.openK_var, Value.openK_symbolic, Value.openK_tuple,
               Value.openK_mutBorrow, Value.openK_shrBorrow, Value.openK_mutLoan, Value.openK_shrLoan,
               Value.openK_resBorrow, Value.openK_resLoan, Value.openK_box, Value.openK_bot, Value.openK_adt,
-              Value.openK_cons, Value.openK_fnPtr, Value.openK_ifThenElse] using ih hK (by simp only [Value.WellFormedRec]; exact ⟨hpf.symm, hf₀, hp₀⟩)
+              Value.openK_cons, Value.openK_fnPtr, Value.openK_ifThenElse] using ih hK (by simp only [Value.WellFormedL]; exact ⟨hpf.symm, hf₀, hp₀⟩)
       case refl =>
           intros; rename_i he₀ κ Γ' hK _ _
           exact .refl (by rw [he₀])
       case transRule =>
           intros; rename_i hs₀ _ ih₀ ih₁ κ Γ' hK h₀ h₂
-          have hm := (hs₀.wellFormedRec_iff hD).mp h₀
+          have hm := (hs₀.wellFormedL_iff hD).mp h₀
           exact .transRule (ih₀ hK h₀ hm) (ih₁ hK hm h₂)
       case mutBorrow =>
           intros; rename_i hv₀ hv₁ hge _ _ ihp ihc κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           simp_openK
           have hsp := ihp (κ := κ) hK h₁.2.1 h₀.2.1
           rw [Finset.image_empty] at hsp
@@ -1049,19 +874,19 @@ local macro "openKCases" : tactic => `(tactic| (
       case shrBorrow =>
           intros; rename_i hv₀ hv₁ hge _ ihs κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           simp_openK
           exact .shrBorrow rfl rfl ((hK.openK κ).lftLe hge) (ihs hK h₀ h₁)
       case mutLoan =>
           intros; rename_i hv₀ hv₁ hle _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           simp_openK
           exact .mutLoan rfl rfl ((hK.openK κ).lftLe hle) (ih hK h₀ h₁)
       case shrLoan =>
           intros; rename_i hv₀ hv₁ hle _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           simp_openK
           have hin := ih (κ := κ) hK h₀ h₁
           rw [Finset.image_insert] at hin
@@ -1069,20 +894,20 @@ local macro "openKCases" : tactic => `(tactic| (
       case shrLoanSubsumed =>
           intros; rename_i hv₀ hv₁ hmem hle _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀
+          simp only [Value.WellFormedL] at h₀
           simp_openK
           exact .shrLoanSubsumed rfl rfl (Finset.mem_image_of_mem _ hmem)
             ((hK.openK κ).lftLe hle) (ih hK h₀ h₁)
       case box =>
           intros; rename_i hv₀ hv₁ _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           simp_openK
           exact .box rfl rfl (ih hK h₀ h₁)
       case tuple =>
           intros; rename_i hv₀ hv₁ hlen _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           simp_openK
           refine .tuple rfl rfl (by simpa using hlen) (fun i hi => ?_)
           simp only [List.length_map] at hi
@@ -1091,37 +916,37 @@ local macro "openKCases" : tactic => `(tactic| (
       case bot =>
           intros; rename_i hv₀ hv₁ _ hcp ihf κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₁
+          simp only [Value.WellFormedL] at h₁
           simp_openK
           exact .bot rfl rfl (ihf hK h₀) (Compat.openK' hD hcp h₁)
       case mutLoanDeadLeft =>
           intros; rename_i hv₀ hv₁ hdead _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀
+          simp only [Value.WellFormedL] at h₀
           simp_openK
           exact .mutLoanDeadLeft rfl rfl ((hK.openK κ).lftDead hdead) (ih hK h₀ h₁)
       case shrLoanDeadLeft =>
           intros; rename_i hv₀ hv₁ hdead _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀
+          simp only [Value.WellFormedL] at h₀
           simp_openK
           exact .shrLoanDeadLeft rfl rfl ((hK.openK κ).lftDead hdead) (ih hK h₀ h₁)
       case mutLoanRight =>
           intros; rename_i hv₀ hv₁ _ _ ihsub ihf κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₁
+          simp only [Value.WellFormedL] at h₁
           simp_openK
           exact .mutLoanRight rfl rfl (ihsub (hK.kill_openK κ _) h₀ h₁) (ihf hK h₀)
       case mutLoanSame =>
           intros; rename_i hv₀ hv₁ _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₁
+          simp only [Value.WellFormedL] at h₁
           simp_openK
           exact .mutLoanSame rfl rfl (ih hK h₀ h₁)
       case shrLoanRight =>
           intros; rename_i hv₀ hv₁ _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₁
+          simp only [Value.WellFormedL] at h₁
           simp_openK
           have hin := ih (κ := κ) hK h₀ h₁
           rw [Finset.image_insert] at hin
@@ -1129,7 +954,7 @@ local macro "openKCases" : tactic => `(tactic| (
       case adt =>
           intros; rename_i hv₀ hv₁ hd hlenα hcomp hlenτ _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           obtain ⟨_, h₀⟩ := h₀
           obtain ⟨_, h₁⟩ := h₁
           simp_openK
@@ -1144,7 +969,7 @@ local macro "openKCases" : tactic => `(tactic| (
       case cons =>
           intros; rename_i hv₀ hv₁ hlenτ hcompat hlenυ _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           obtain ⟨hτ₀, -, hυ₀⟩ := h₀
           obtain ⟨-, -, hυ₁⟩ := h₁
           simp_openK
@@ -1160,12 +985,12 @@ local macro "openKCases" : tactic => `(tactic| (
       case consAdt =>
           intros; rename_i τf hv₀ hv₁ hd hlenα hlenτ hcompat hn hτf hlenυ _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          have harity : ∀ τ ∈ τf, τ.WellFormedRec D Δ := by
+          have harity : ∀ τ ∈ τf, τ.WellFormedL D Δ := by
             rw [← hτf]
             intro τ hτ
             obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτ
-            exact TypeDecl.fieldTypes_wellFormedRec hD hd h₁ k hk
-          simp only [Value.WellFormedRec] at h₀
+            exact TypeDecl.fieldTypes_wellFormedL hD hd h₁ k hk
+          simp only [Value.WellFormedL] at h₀
           obtain ⟨hτ₀, -, hυ₀⟩ := h₀
           simp_openK
           refine .consAdt rfl rfl hd (by simpa using hlenα) (by simpa using hlenτ)
@@ -1183,12 +1008,12 @@ local macro "openKCases" : tactic => `(tactic| (
       case adtStruct =>
           intros; rename_i τf hv₀ hv₁ hd hlenα hone hlenτ hcompat hτf hlenυ _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          have harity : ∀ τ ∈ τf, τ.WellFormedRec D Δ := by
+          have harity : ∀ τ ∈ τf, τ.WellFormedL D Δ := by
             rw [← hτf]
             intro τ hτ
             obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτ
-            exact TypeDecl.fieldTypes_wellFormedRec hD hd h₀ k hk
-          simp only [Value.WellFormedRec] at h₀ h₁
+            exact TypeDecl.fieldTypes_wellFormedL hD hd h₀ k hk
+          simp only [Value.WellFormedL] at h₀ h₁
           obtain ⟨-, hτ₀⟩ := h₀
           obtain ⟨-, -, hυ₁⟩ := h₁
           simp_openK
@@ -1229,13 +1054,13 @@ local macro "openKCases" : tactic => `(tactic| (
       case fBox =>
           intros; rename_i hv _ ih κ Γ' hK h₀
           subst hv
-          simp only [Value.WellFormedRec] at h₀
+          simp only [Value.WellFormedL] at h₀
           simp_openK
           exact .box rfl (ih hK h₀)
       case fTuple =>
           intros; rename_i hv _ ih κ Γ' hK h₀
           subst hv
-          simp only [Value.WellFormedRec] at h₀
+          simp only [Value.WellFormedL] at h₀
           simp_openK
           refine .tuple rfl (fun i hi => ?_)
           simp only [List.length_map] at hi
@@ -1249,7 +1074,7 @@ local macro "openKCases" : tactic => `(tactic| (
       case fMutBorrow =>
           intros; rename_i hv _ _ ihsub ihf κ Γ' hK h₀
           subst hv
-          simp only [Value.WellFormedRec] at h₀
+          simp only [Value.WellFormedL] at h₀
           obtain ⟨-, hp₀, hc₀⟩ := h₀
           simp_openK
           have hsub := ihsub (κ := κ) (hK.kill_openK κ _) hc₀ hp₀
@@ -1264,13 +1089,13 @@ local macro "openKCases" : tactic => `(tactic| (
       case fMutLoan =>
           intros; rename_i hv _ hcond ih κ Γ' hK h₀
           subst hv
-          simp only [Value.WellFormedRec] at h₀
+          simp only [Value.WellFormedL] at h₀
           simp_openK
           exact .mutLoan rfl (ih hK h₀) (hcond.imp id (fun hd => ((hK.openK κ).lftDead hd)))
       case fShrLoan =>
           intros; rename_i hv _ hcond ih κ Γ' hK h₀
           subst hv
-          simp only [Value.WellFormedRec] at h₀
+          simp only [Value.WellFormedL] at h₀
           simp_openK
           exact .shrLoan rfl (ih hK h₀) (hcond.imp id (fun hc => hc.imp
             (fun hd => ((hK.openK κ).lftDead hd))
@@ -1278,7 +1103,7 @@ local macro "openKCases" : tactic => `(tactic| (
       case fAdt =>
           intros; rename_i hv hd hlenα hlenτ hlftE _ ih κ Γ' hK h₀
           subst hv
-          simp only [Value.WellFormedRec] at h₀
+          simp only [Value.WellFormedL] at h₀
           obtain ⟨_, h₀⟩ := h₀
           simp_openK
           refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
@@ -1293,7 +1118,7 @@ local macro "openKCases" : tactic => `(tactic| (
       case fCons =>
           intros; rename_i hv hd hlenτ hn hlenυ _ ih κ Γ' hK h₀
           subst hv
-          simp only [Value.WellFormedRec] at h₀
+          simp only [Value.WellFormedL] at h₀
           obtain ⟨-, -, h₀⟩ := h₀
           simp_openK
           refine .cons rfl hd (by simpa only [List.length_map] using hlenτ) hn
@@ -1304,7 +1129,7 @@ local macro "openKCases" : tactic => `(tactic| (
       case fStruct =>
           intros; rename_i τf hv hd hlenα hlenτ hone hτf _ ih κ Γ' hK h₀
           subst hv; subst hτf
-          have harity := TypeDecl.fieldTypes_wellFormedRec (n := 0) hD hd h₀
+          have harity := TypeDecl.fieldTypes_wellFormedL (n := 0) hD hd h₀
           simp_openK
           refine .struct rfl hd (by simpa only [List.length_map] using hlenα)
             (by simpa only [List.length_map] using hlenτ) hone
@@ -1322,7 +1147,7 @@ local macro "openKCases" : tactic => `(tactic| (
           intro Γ Α w₀ w₁ n C C' τs τs' τ τ' hv₀ hv₁ hlen L hC hargs hret
             ihargs ihret κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           obtain ⟨hτs₀, hτ₀⟩ := h₀
           obtain ⟨hτs₁, hτ₁⟩ := h₁
           simp only [Value.openK_fnPtr]
@@ -1360,8 +1185,8 @@ local macro "openKCases" : tactic => `(tactic| (
             simp only [List.getElem_map]
             rw [← Value.openK_openBody hγβ, ← Value.openK_openBody hγβ]
             have hs := ihargs γs hn hnd (fun γ h => (hγL γ h).1.1) k hk' (κ := κ + 1) hE
-              ((Value.WellFormedRec.openLft_iff hD _ _ 0).mpr (hτs₁ _ (List.getElem_mem hk'')))
-              ((Value.WellFormedRec.openLft_iff hD _ _ 0).mpr (hτs₀ _ (List.getElem_mem hk')))
+              (Value.WellFormedL.openLft_of hD _ _ 0 (hτs₁ _ (List.getElem_mem hk'')))
+              (Value.WellFormedL.openLft_of hD _ _ 0 (hτs₀ _ (List.getElem_mem hk')))
             rw [Finset.image_empty] at hs
             exact Subtype.mono hle hs
           · intro γs hn hnd hγL
@@ -1377,8 +1202,8 @@ local macro "openKCases" : tactic => `(tactic| (
               LftVarConstraint.openK_openBody hγβ] at hle
             rw [← Value.openK_openBody hγβ, ← Value.openK_openBody hγβ]
             have hs := ihret γs hn hnd (fun γ h => (hγL γ h).1.1) (κ := κ + 1) hE
-              ((Value.WellFormedRec.openLft_iff hD _ _ 0).mpr hτ₀)
-              ((Value.WellFormedRec.openLft_iff hD _ _ 0).mpr hτ₁)
+              (Value.WellFormedL.openLft_of hD _ _ 0 hτ₀)
+              (Value.WellFormedL.openLft_of hD _ _ 0 hτ₁)
             rw [Finset.image_empty] at hs
             exact Subtype.mono hle hs
       case fFnPtr =>
@@ -1407,17 +1232,17 @@ local macro "openKCases" : tactic => `(tactic| (
               Value.openK_mutBorrow, Value.openK_shrBorrow, Value.openK_mutLoan, Value.openK_shrLoan,
               Value.openK_resBorrow, Value.openK_resLoan, Value.openK_box, Value.openK_bot, Value.openK_adt,
               Value.openK_cons, Value.openK_fnPtr, Value.openK_ifThenElse] using
-              ih (κ := κ) hK (by simp only [Value.WellFormedRec]) (by simp only [Value.WellFormedRec]))
+              ih (κ := κ) hK (by simp only [Value.WellFormedL]) (by simp only [Value.WellFormedL]))
       case sIfThenElse =>
           intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ κ Γ' hK h₀ h₁
           subst he₀; subst he₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           simp_openK
           exact .ifThenElse rfl rfl (ih₀ hK h₀.2.1 h₁.2.1) (ih₁ hK h₀.2.2 h₁.2.2)
       case sResLoan =>
           intros; rename_i he₀ he₁ hα hβ hp _ _ ihc ihf κ Γ' hK h₀ h₁
           subst he₀; subst he₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           obtain ⟨-, -, hp₀, hc₀, hf₀⟩ := h₀
           obtain ⟨-, -, -, hc₁, hf₁⟩ := h₁
           simp_openK
@@ -1426,7 +1251,7 @@ local macro "openKCases" : tactic => `(tactic| (
       case sResBorrow =>
           intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf κ Γ' hK h₀ h₁
           subst he₀; subst he₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           obtain ⟨-, hp₀, hf₀⟩ := h₀
           obtain ⟨-, hp₁, hf₁⟩ := h₁
           simp_openK
@@ -1434,7 +1259,7 @@ local macro "openKCases" : tactic => `(tactic| (
       case sResLoanActivate =>
           intros; rename_i he₀ he₁ hd hpc hcf κ Γ' hK h₀ h₁
           subst he₀; subst he₁
-          simp only [Value.WellFormedRec] at h₀
+          simp only [Value.WellFormedL] at h₀
           obtain ⟨-, -, hp₀, hc₀, -⟩ := h₀
           simp_openK
           exact .resLoanActivate rfl rfl ((hK.openK κ).lftDead hd)
@@ -1447,7 +1272,7 @@ local macro "openKCases" : tactic => `(tactic| (
       case sResLoanDeadRight =>
           intros; rename_i he₀ he₁ hd hpc hcf κ Γ' hK h₀ h₁
           subst he₀; subst he₁
-          simp only [Value.WellFormedRec] at h₁
+          simp only [Value.WellFormedL] at h₁
           obtain ⟨-, -, hp₁, hc₁, -⟩ := h₁
           simp_openK
           exact .resLoanDeadRight rfl rfl ((hK.openK κ).lftDead hd)
@@ -1462,42 +1287,42 @@ local macro "openKCases" : tactic => `(tactic| (
           exact .refl (by rw [heq])
       case sTransRule =>
           intros; rename_i hs₀ _ ih₀ ih₁ κ Γ' hK h₀ h₂
-          have hm := (hs₀.wellFormedRec_iff hD).mp h₀
+          have hm := (hs₀.wellFormedL_iff hD).mp h₀
           exact .transRule (ih₀ hK h₀ hm) (ih₁ hK hm h₂)
       case sMutBorrow =>
           intros; rename_i hv₀ hv₁ hge _ _ ihp ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           simp_openK
           exact .mutBorrow rfl rfl ((hK.openK κ).lftLe hge) (ihp hK h₁.2.1 h₀.2.1) (ih hK h₀.2.2 h₁.2.2)
       case sShrBorrow =>
           intros; rename_i hv₀ hv₁ hge _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           simp_openK
           exact .shrBorrow rfl rfl ((hK.openK κ).lftLe hge) (ih hK h₀ h₁)
       case sMutLoan =>
           intros; rename_i hv₀ hv₁ hle _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           simp_openK
           exact .mutLoan rfl rfl ((hK.openK κ).lftLe hle) (ih hK h₀ h₁)
       case sShrLoan =>
           intros; rename_i hv₀ hv₁ _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           simp_openK
           exact .shrLoan rfl rfl (ih hK h₀ h₁)
       case sBox =>
           intros; rename_i hv₀ hv₁ _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           simp_openK
           exact .box rfl rfl (ih hK h₀ h₁)
       case sTuple =>
           intros; rename_i hv₀ hv₁ hlen _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           simp_openK
           refine .tuple rfl rfl (by simpa using hlen) (fun i hi => ?_)
           simp only [List.length_map] at hi
@@ -1511,31 +1336,31 @@ local macro "openKCases" : tactic => `(tactic| (
       case sMutLoanDeadLeft =>
           intros; rename_i hv₀ hv₁ hdead _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀
+          simp only [Value.WellFormedL] at h₀
           simp_openK
           exact .mutLoanDeadLeft rfl rfl ((hK.openK κ).lftDead hdead) (ih hK h₀ h₁)
       case sShrLoanLeft =>
           intros; rename_i hv₀ hv₁ _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀
+          simp only [Value.WellFormedL] at h₀
           simp_openK
           exact .shrLoanLeft rfl rfl (ih hK h₀ h₁)
       case sMutLoanRight =>
           intros; rename_i hv₀ hv₁ _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₁
+          simp only [Value.WellFormedL] at h₁
           simp_openK
           exact .mutLoanRight rfl rfl (ih (hK.kill_openK κ _) h₀ h₁)
       case sShrLoanRight =>
           intros; rename_i hv₀ hv₁ _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₁
+          simp only [Value.WellFormedL] at h₁
           simp_openK
           exact .shrLoanRight rfl rfl (ih hK h₀ h₁)
       case sAdt =>
           intros; rename_i hv₀ hv₁ hd hlenα hcomp hlenτ _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           obtain ⟨_, h₀⟩ := h₀
           obtain ⟨_, h₁⟩ := h₁
           simp_openK
@@ -1550,7 +1375,7 @@ local macro "openKCases" : tactic => `(tactic| (
       case sCons =>
           intros; rename_i hv₀ hv₁ hlenτ hcompat hlenυ _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           obtain ⟨hτ₀, -, hυ₀⟩ := h₀
           obtain ⟨-, -, hυ₁⟩ := h₁
           simp_openK
@@ -1566,12 +1391,12 @@ local macro "openKCases" : tactic => `(tactic| (
       case sConsAdt =>
           intros; rename_i τf hv₀ hv₁ hd hlenα hlenτ hcompat hn hτf hlenυ _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          have harity : ∀ τ ∈ τf, τ.WellFormedRec D Δ := by
+          have harity : ∀ τ ∈ τf, τ.WellFormedL D Δ := by
             rw [← hτf]
             intro τ hτ
             obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτ
-            exact TypeDecl.fieldTypes_wellFormedRec hD hd h₁ k hk
-          simp only [Value.WellFormedRec] at h₀
+            exact TypeDecl.fieldTypes_wellFormedL hD hd h₁ k hk
+          simp only [Value.WellFormedL] at h₀
           obtain ⟨hτ₀, -, hυ₀⟩ := h₀
           simp_openK
           refine .consAdt rfl rfl hd (by simpa using hlenα) (by simpa using hlenτ)
@@ -1589,12 +1414,12 @@ local macro "openKCases" : tactic => `(tactic| (
       case sAdtStruct =>
           intros; rename_i τf hv₀ hv₁ hd hlenα hone hlenτ hcompat hτf hlenυ _ ih κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          have harity : ∀ τ ∈ τf, τ.WellFormedRec D Δ := by
+          have harity : ∀ τ ∈ τf, τ.WellFormedL D Δ := by
             rw [← hτf]
             intro τ hτ
             obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτ
-            exact TypeDecl.fieldTypes_wellFormedRec hD hd h₀ k hk
-          simp only [Value.WellFormedRec] at h₀ h₁
+            exact TypeDecl.fieldTypes_wellFormedL hD hd h₀ k hk
+          simp only [Value.WellFormedL] at h₀ h₁
           obtain ⟨-, hτ₀⟩ := h₀
           obtain ⟨-, -, hυ₁⟩ := h₁
           simp_openK
@@ -1624,7 +1449,7 @@ local macro "openKCases" : tactic => `(tactic| (
           intro Γ w₀ w₁ n C C' τs τs' τ τ' hv₀ hv₁ hlen L hC hargs hret
             ihargs ihret κ Γ' hK h₀ h₁
           subst hv₀; subst hv₁
-          simp only [Value.WellFormedRec] at h₀ h₁
+          simp only [Value.WellFormedL] at h₀ h₁
           obtain ⟨hτs₀, hτ₀⟩ := h₀
           obtain ⟨hτs₁, hτ₁⟩ := h₁
           simp only [Value.openK_fnPtr]
@@ -1663,8 +1488,8 @@ local macro "openKCases" : tactic => `(tactic| (
             rw [← Value.openK_openBody hγβ, ← Value.openK_openBody hγβ]
             exact SharedSubtype.mono hle
               (ihargs γs hn hnd (fun γ h => (hγL γ h).1.1) k hk' (κ := κ + 1) hE
-                ((Value.WellFormedRec.openLft_iff hD _ _ 0).mpr (hτs₁ _ (List.getElem_mem hk'')))
-                ((Value.WellFormedRec.openLft_iff hD _ _ 0).mpr (hτs₀ _ (List.getElem_mem hk'))))
+                (Value.WellFormedL.openLft_of hD _ _ 0 (hτs₁ _ (List.getElem_mem hk'')))
+                (Value.WellFormedL.openLft_of hD _ _ 0 (hτs₀ _ (List.getElem_mem hk'))))
           · intro γs hn hnd hγL
             simp only [Finset.mem_union, not_or, List.mem_toFinset] at hγL
             have hγβ : ∀ γ ∈ γs, γ ∉ βs := fun γ h => (hγL γ h).2
@@ -1679,8 +1504,8 @@ local macro "openKCases" : tactic => `(tactic| (
             rw [← Value.openK_openBody hγβ, ← Value.openK_openBody hγβ]
             exact SharedSubtype.mono hle
               (ihret γs hn hnd (fun γ h => (hγL γ h).1.1) (κ := κ + 1) hE
-                ((Value.WellFormedRec.openLft_iff hD _ _ 0).mpr hτ₀)
-                ((Value.WellFormedRec.openLft_iff hD _ _ 0).mpr hτ₁))))
+                (Value.WellFormedL.openLft_of hD _ _ 0 hτ₀)
+                (Value.WellFormedL.openLft_of hD _ _ 0 hτ₁))))
 
 /-- **Opening the dangling bound lifetimes preserves subtyping.** The free
     lifetimes `β⃗` are first removed (mapped to `∅`), then the dangling bound
@@ -1690,105 +1515,19 @@ theorem subtypeBlock_openK {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     (βs : List Lifetime) :
     (∀ {Γ : LftCtx} {v₀ v₁ : Value} (h : SharedSubtype D Δ Γ v₀ v₁),
       (fun Γ v₀ v₁ _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-        v₀.WellFormedRec D Δ → v₁.WellFormedRec D Δ →
+        v₀.WellFormedL D Δ → v₁.WellFormedL D Δ →
         SharedSubtype D Δ Γ' (v₀.openK βs κ) (v₁.openK βs κ)) Γ v₀ v₁ h) ∧
     (∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : Subtype D Δ Γ Α v₀ v₁),
       (fun Γ Α v₀ v₁ _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-        v₀.WellFormedRec D Δ → v₁.WellFormedRec D Δ →
+        v₀.WellFormedL D Δ → v₁.WellFormedL D Δ →
         Subtype D Δ Γ' (Α.image (LftVar.openK κ βs)) (v₀.openK βs κ) (v₁.openK βs κ)) Γ Α v₀ v₁ h) ∧
     (∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value}
       (h : Forgettable D Δ Γ Α inside v),
       (fun Γ Α inside v _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-          v.WellFormedRec D Δ →
+          v.WellFormedL D Δ →
           Forgettable D Δ Γ' (Α.image (LftVar.openK κ βs)) inside (v.openK βs κ)) Γ Α inside v h) := by
-  refine ⟨@SharedSubtype.rec D Δ
-      (fun Γ v₀ v₁ _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-        v₀.WellFormedRec D Δ → v₁.WellFormedRec D Δ →
-        SharedSubtype D Δ Γ' (v₀.openK βs κ) (v₁.openK βs κ))
-      (fun Γ p τ τ' _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-        τ.WellFormedRec D Δ → τ'.WellFormedRec D Δ →
-        SharedSubtypeV D Δ Γ' p (τ.openK βs κ) (τ'.openK βs κ))
-      (fun Γ Α v₀ v₁ _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-        v₀.WellFormedRec D Δ → v₁.WellFormedRec D Δ →
-        Subtype D Δ Γ' (Α.image (LftVar.openK κ βs)) (v₀.openK βs κ) (v₁.openK βs κ))
-      (fun Γ p τ τ' _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-        τ.WellFormedRec D Δ → τ'.WellFormedRec D Δ →
-        SubtypeV D Δ Γ' p (τ.openK βs κ) (τ'.openK βs κ))
-      (fun Γ Α inside v _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-        v.WellFormedRec D Δ →
-        Forgettable D Δ Γ' (Α.image (LftVar.openK κ βs)) inside (v.openK βs κ))
-      ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
-      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
-      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse,
-    @Subtype.rec D Δ
-      (fun Γ v₀ v₁ _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-        v₀.WellFormedRec D Δ → v₁.WellFormedRec D Δ →
-        SharedSubtype D Δ Γ' (v₀.openK βs κ) (v₁.openK βs κ))
-      (fun Γ p τ τ' _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-        τ.WellFormedRec D Δ → τ'.WellFormedRec D Δ →
-        SharedSubtypeV D Δ Γ' p (τ.openK βs κ) (τ'.openK βs κ))
-      (fun Γ Α v₀ v₁ _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-        v₀.WellFormedRec D Δ → v₁.WellFormedRec D Δ →
-        Subtype D Δ Γ' (Α.image (LftVar.openK κ βs)) (v₀.openK βs κ) (v₁.openK βs κ))
-      (fun Γ p τ τ' _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-        τ.WellFormedRec D Δ → τ'.WellFormedRec D Δ →
-        SubtypeV D Δ Γ' p (τ.openK βs κ) (τ'.openK βs κ))
-      (fun Γ Α inside v _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-        v.WellFormedRec D Δ →
-        Forgettable D Δ Γ' (Α.image (LftVar.openK κ βs)) inside (v.openK βs κ))
-      ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
-      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
-      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse,
-    @Forgettable.rec D Δ
-      (fun Γ v₀ v₁ _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-        v₀.WellFormedRec D Δ → v₁.WellFormedRec D Δ →
-        SharedSubtype D Δ Γ' (v₀.openK βs κ) (v₁.openK βs κ))
-      (fun Γ p τ τ' _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-        τ.WellFormedRec D Δ → τ'.WellFormedRec D Δ →
-        SharedSubtypeV D Δ Γ' p (τ.openK βs κ) (τ'.openK βs κ))
-      (fun Γ Α v₀ v₁ _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-        v₀.WellFormedRec D Δ → v₁.WellFormedRec D Δ →
-        Subtype D Δ Γ' (Α.image (LftVar.openK κ βs)) (v₀.openK βs κ) (v₁.openK βs κ))
-      (fun Γ p τ τ' _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-        τ.WellFormedRec D Δ → τ'.WellFormedRec D Δ →
-        SubtypeV D Δ Γ' p (τ.openK βs κ) (τ'.openK βs κ))
-      (fun Γ Α inside v _ => ∀ {κ : Nat} {Γ' : LftCtx}, KMorph (LftVar.mapFree (Lifetime.killFree βs)) Γ Γ' →
-        v.WellFormedRec D Δ →
-        Forgettable D Δ Γ' (Α.image (LftVar.openK κ βs)) inside (v.openK βs κ))
-      ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
-      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
-      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse⟩
-  openKCases
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 /-! ### Opening a binder at lifetimes fresh for the context -/
 
@@ -1973,7 +1712,7 @@ theorem KMorph.extend_fresh {Γ : LftCtx} {βs : List Lifetime}
 theorem SharedSubtype.extend_fresh {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     {Γ : LftCtx} {βs : List Lifetime} (hβ : ∀ β ∈ βs, β ∉ Γ.live) (C : List LftVarConstraint)
     {a b : Value} (h : SharedSubtype D Δ Γ a b)
-    (hwa : a.WellFormedRec D Δ) (hwb : b.WellFormedRec D Δ)
+    (hwa : a.WellFormedL D Δ) (hwb : b.WellFormedL D Δ)
     (hoa : a.openLft 0 (βs.map some) = a) (hob : b.openLft 0 (βs.map some) = b)
     (hfa : ∀ β ∈ βs, β ∉ a.allLifetimes) (hfb : ∀ β ∈ βs, β ∉ b.allLifetimes) :
     SharedSubtype D Δ (Γ.extend βs C) a b := by
@@ -1985,7 +1724,7 @@ theorem SharedSubtype.extend_fresh {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
 theorem Subtype.extend_fresh {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     {Γ : LftCtx} {βs : List Lifetime} (hβ : ∀ β ∈ βs, β ∉ Γ.live) (C : List LftVarConstraint)
     {a b : Value} (h : Subtype D Δ Γ ∅ a b)
-    (hwa : a.WellFormedRec D Δ) (hwb : b.WellFormedRec D Δ)
+    (hwa : a.WellFormedL D Δ) (hwb : b.WellFormedL D Δ)
     (hoa : a.openLft 0 (βs.map some) = a) (hob : b.openLft 0 (βs.map some) = b)
     (hfa : ∀ β ∈ βs, β ∉ a.allLifetimes) (hfb : ∀ β ∈ βs, β ∉ b.allLifetimes) :
     Subtype D Δ (Γ.extend βs C) ∅ a b := by

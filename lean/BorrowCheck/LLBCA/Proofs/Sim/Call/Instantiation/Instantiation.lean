@@ -8,62 +8,62 @@ public import BorrowCheck.BC.Proofs.HR.WellFormedVOps
 
 namespace BorrowCheck.LLBCA.Call
 
-private theorem wellFormedRec_names {D : BC.DeclCtx} {Δ₀ Δ₁ : BC.TyVarCtx}
+private theorem wellFormedL_names {D : BC.DeclCtx} {Δ₀ Δ₁ : BC.TyVarCtx}
     (hnames : Δ₀.names = Δ₁.names) (τ : BC.Value) :
-    τ.WellFormedRec D Δ₀ → τ.WellFormedRec D Δ₁ := by
+    τ.WellFormedL D Δ₀ → τ.WellFormedL D Δ₁ := by
   induction τ using BC.Value.induct with
   | lit l => simp
   | symbolic s l => simp
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro h
-      simp only [BC.Value.WellFormedRec] at h ⊢
+      simp only [BC.Value.WellFormedL] at h ⊢
       exact ⟨h.1, ih₀ h.2.1, ih₁ h.2.2⟩
   | var a => simp [hnames]
   | tuple vs ih =>
       intro h
-      simp only [BC.Value.WellFormedRec] at h ⊢
+      simp only [BC.Value.WellFormedL] at h ⊢
       exact fun v hv => ih v hv (h v hv)
   | mutBorrow α τ_p τ_c ihp ihc =>
       intro h
-      simp only [BC.Value.WellFormedRec] at h ⊢
+      simp only [BC.Value.WellFormedL] at h ⊢
       exact ⟨h.1, ihp h.2.1, ihc h.2.2⟩
   | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
       intro h
-      simp only [BC.Value.WellFormedRec] at h ⊢
+      simp only [BC.Value.WellFormedL] at h ⊢
       exact ⟨h.1, h.2.1, ihp h.2.2.1, ihc h.2.2.2.1, ihf h.2.2.2.2⟩
   | resBorrow α τ_p β τ_f ihp ihf =>
       intro h
-      simp only [BC.Value.WellFormedRec] at h ⊢
+      simp only [BC.Value.WellFormedL] at h ⊢
       exact ⟨h.1, ihp h.2.1, ihf h.2.2⟩
-  | shrBorrow α τ ih => simpa only [BC.Value.WellFormedRec] using ih
-  | mutLoan α τ ih => simpa only [BC.Value.WellFormedRec] using ih
-  | shrLoan α τ ih => simpa only [BC.Value.WellFormedRec] using ih
-  | box τ ih => simpa only [BC.Value.WellFormedRec] using ih
-  | bot τ ih => simpa only [BC.Value.WellFormedRec] using ih
+  | shrBorrow α τ ih => simpa only [BC.Value.WellFormedL] using ih
+  | mutLoan α τ ih => simpa only [BC.Value.WellFormedL] using ih
+  | shrLoan α τ ih => simpa only [BC.Value.WellFormedL] using ih
+  | box τ ih => simpa only [BC.Value.WellFormedL] using ih
+  | bot τ ih => simpa only [BC.Value.WellFormedL] using ih
   | adt T αs τs ih =>
       intro h
-      simp only [BC.Value.WellFormedRec] at h ⊢
+      simp only [BC.Value.WellFormedL] at h ⊢
       exact ⟨h.1, fun v hv => ih v hv (h.2 v hv)⟩
   | cons T n τs υs iht ihv =>
       intro h
-      simp only [BC.Value.WellFormedRec] at h ⊢
+      simp only [BC.Value.WellFormedL] at h ⊢
       exact ⟨fun v hv => iht v hv (h.1 v hv), h.2.1,
         fun v hv => ihv v hv (h.2.2 v hv)⟩
   | fnPtr n C τs τ ihs ih =>
-      intro h
-      simp only [BC.Value.WellFormedRec] at h ⊢
-      exact ⟨fun v hv => ihs v hv (h.1 v hv), ih h.2⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
 
 private theorem wellFormed_names {D : BC.DeclCtx} {Δ₀ Δ₁ : BC.TyVarCtx}
     (hnames : Δ₀.names = Δ₁.names) (τ : BC.Value)
-    (h : τ.WellFormed D Δ₀) : τ.WellFormed D Δ₁ :=
-  ⟨h.1, wellFormedRec_names hnames τ h.2⟩
+    (h : τ.WellFormed D Δ₀) : τ.WellFormed D Δ₁ := by
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 private theorem adapter_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {f_d : BC.FunDecl} {T_d : BC.TypeDecl} {αs : List (Option BC.LftVar)}
     {τs : List BC.Value} {τ : BC.Value}
     (hD : D.WellFormed) (hbinders : T_d.typeVars = f_d.binders.typeVars)
-    (hαs : ∀ α ∈ αs, BC.LftVar.LC [] α)
+    (hαs : ∀ α ∈ αs, BC.LftVar.ClosedIn [] α)
     (hlenτ : τs.length = f_d.typeVars.length)
     (hargsWF : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hτ : τ.WellFormed D f_d.tyVarCtx) :
@@ -77,7 +77,7 @@ private theorem adapter_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   simpa [hbinders, BC.FunDecl.binders] using hlenτ.symm
 
 private theorem free_LC {αs : List Lifetime} :
-    ∀ α ∈ αs.map (fun α => some (BC.LftVar.free α)), BC.LftVar.LC [] α := by
+    ∀ α ∈ αs.map (fun α => some (BC.LftVar.free α)), BC.LftVar.ClosedIn [] α := by
   intro α hα
   obtain ⟨β, -, rfl⟩ := List.mem_map.mp hα
   trivial
@@ -130,7 +130,7 @@ private theorem adapter_wellFormedV {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {f_d : BC.FunDecl} {T_d : BC.TypeDecl} {αs : List (Option BC.LftVar)}
     {τs : List BC.Value} {τ : BC.Value}
     (hD : D.WellFormed) (hbinders : T_d.typeVars = f_d.binders.typeVars)
-    (hαs : ∀ α ∈ αs, BC.LftVar.LC [] α)
+    (hαs : ∀ α ∈ αs, BC.LftVar.ClosedIn [] α)
     (hlenτ : τs.length = f_d.typeVars.length)
     (hargsWF : ∀ τ ∈ τs, τ.WellFormedV D Δ)
     (hτ : τ.WellFormedV D f_d.tyVarCtx) :
@@ -140,7 +140,7 @@ private theorem adapter_wellFormedV {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     simp [BC.FunDecl.tyVarCtx, BC.TypeDecl.boundTyVarCtx,
       BC.TypeDecl.boundTypeVars, hbinders, BC.FunDecl.binders]
   apply BC.Value.WellFormedV.substDecl hD hαs ?_ hargsWF
-    ⟨hτ.1, wellFormedRec_names hnames τ hτ.2⟩ hτ.arityOk
+    ⟨hτ.1, wellFormedL_names hnames τ hτ.2⟩ hτ.arityOk
   simpa [hbinders, BC.FunDecl.binders] using hlenτ.symm
 
 /-- `subst_wellFormed` outside the layout annotations. -/

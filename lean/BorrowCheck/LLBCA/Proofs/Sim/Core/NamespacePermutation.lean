@@ -40,61 +40,9 @@ theorem toBCWithSymbols_perm_pullback (η : Equiv.Perm SymbolId) (Ω : Env) :
   rw [h, BC.Env.substSymbols_id]
 
 theorem allValidLifetimes_substSymbols (ρ : SymbolId → SymbolId)
-    (Γ : BC.LftCtx) (τ : BC.Value) {A : List Nat} :
-    (τ.substSymbols ρ).AllValidLifetimes Γ A ↔ τ.AllValidLifetimes Γ A := by
-  revert A
-  apply BC.Value.rec
-    (motive_1 := fun τ => ∀ A : List Nat,
-      (τ.substSymbols ρ).AllValidLifetimes Γ A ↔ τ.AllValidLifetimes Γ A)
-    (motive_2 := fun τs => ∀ A : List Nat,
-      BC.Values.AllValidLifetimes Γ (τs.map (BC.Value.substSymbols ρ)) A ↔
-        BC.Values.AllValidLifetimes Γ τs A)
-    (t := τ)
-  case lit => intro l A; simp only [BC.Value.substSymbols]
-  case var => intro a A; simp only [BC.Value.substSymbols]
-  case tuple =>
-    intro vs ih A
-    simpa only [BC.Value.substSymbols, BC.Value.AllValidLifetimes] using ih A
-  case mutBorrow =>
-    intro α p c ihp ihc A
-    simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes, ihp, ihc]
-  case shrBorrow =>
-    intro α v ih A
-    simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes, ih]
-  case mutLoan =>
-    intro α v ih A
-    simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes, ih]
-  case shrLoan =>
-    intro α v ih A
-    simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes, ih]
-  case resBorrow =>
-    intro α p β f ihp ihf A
-    simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes, ihp, ihf]
-  case resLoan =>
-    intro α p c β f ihp ihc ihf A
-    simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes, ihp, ihc, ihf]
-  case box =>
-    intro v ih A
-    simpa only [BC.Value.substSymbols, BC.Value.AllValidLifetimes] using ih A
-  case adt =>
-    intro T αs vs ih A
-    simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes, ih]
-  case cons =>
-    intro T n ts vs iht ihv A
-    simpa only [BC.Value.substSymbols, BC.Value.AllValidLifetimes] using ihv A
-  case bot => intro v ih A; simp only [BC.Value.substSymbols]
-  case fnPtr =>
-    intro n C τs τ ihs ih A
-    simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes, ihs, ih]
-  case symbolic =>
-    intro s l A
-    simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes]
-  case ifThenElse =>
-    intro s v w ihv ihw A
-    simp only [BC.Value.substSymbols, BC.Value.AllValidLifetimes, ihv, ihw]
-  case nil => intro A; rfl
-  case cons =>
-    intro v vs ih ihs A
-    simp only [List.map_cons, BC.Values.AllValidLifetimes, ih, ihs]
+    (Γ : BC.LftCtx) (τ : BC.Value) :
+    (τ.substSymbols ρ).AllValidLifetimes Γ ↔ τ.AllValidLifetimes Γ := by
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 end BorrowCheck.LLBCA

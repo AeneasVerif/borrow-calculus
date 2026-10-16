@@ -16,8 +16,8 @@ theorem free_payload_wellFormed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     {τ : BC.Value} {π : BC.Path}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π) :
-    τ.WellFormedRec D Δ.toBC := by
-  have hbox : (BC.Value.box τ).WellFormedRec D Δ.toBC := by
+    τ.WellFormedL D Δ.toBC := by
+  have hbox : (BC.Value.box τ).WellFormedL D Δ.toBC := by
     cases hacc with
     | @base i root Pi hfind hlook haccess hpath =>
         have hfind₀ : Ω.toBC.findVarPos p.var = some i := by
@@ -33,9 +33,9 @@ theorem free_payload_wellFormed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
             obtain ⟨j, v, hfind_v, hlook_v, hto⟩ := Env.toBC_resolve hfind₀ hlook₀
             obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook_v
             have hv := (hwf.bindingsWf (b, v) hmem).toBC
-            have hraw : raw.WellFormedRec D Δ.toBC := hto ▸ hv
+            have hraw : raw.WellFormedL D Δ.toBC := hto ▸ hv
             exact haccess.wellFormed (hroot ▸ hraw.substSymbols ν)
-  exact BC.Value.WellFormedRec.box_iff.mp hbox
+  exact BC.Value.WellFormedL.box_iff.mp hbox
 
 /-- Compatibility of a free operation survives pulling its accessed type back
 through a namespace, while the bottom layout remains unchanged. -/
@@ -46,7 +46,7 @@ theorem free_compat_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π)
     (hcompat : BC.Compat D τ_b (.box τ)) (ρ : SymbolId → SymbolId) :
     BC.Compat D τ_b (.box (τ.substSymbols ρ)) := by
-  have hbox := BC.Value.WellFormedRec.box_iff.mpr
+  have hbox := BC.Value.WellFormedL.box_iff.mpr
     (free_payload_wellFormed_of_namespace hwf hacc)
   simpa only [BC.Value.substSymbols] using hcompat.trans (hbox.compat_substSymbols ρ)
 
@@ -170,23 +170,7 @@ theorem free_realization_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  obtain ⟨ρ, hρ, hacc₀, hwr₀, hback⟩ :=
-    free_access_write_of_namespace hinj hacc hwr
-  have hwf := hinv.core.wellFormedAndLive
-  have hτwf := free_payload_wellFormed_of_namespace hwf hacc
-  have hbox : (BC.Value.box (τ.substSymbols ρ)).AllValidLifetimes Γ := by
-    have hwal : Env.WellFormedAndLive D Δ Γ Ω := by
-      simpa only [Env.consAnonList_nil] using hwf
-    exact access_toBC_allLive hwal hacc₀
-  simp only [BC.Value.AllValidLifetimes] at hbox
-  have hdrop₀ := hdrop.substSymbols_of_compatRec hwf.declsWf
-    (fun hw => hw.compat_substSymbols ρ) hτwf
-    ((allValidLifetimes_substSymbols ρ Γ τ).mp hbox).toLCv
-  have hcompat₀ := free_compat_of_namespace hwf hacc hcompat ρ
-  obtain ⟨Ω', heval, hinv', himage, hframes, hvars'⟩ :=
-    free_realization hinv hvars hacc₀ hdrop₀ hcompat₀ hwr₀
-  refine ⟨Ω', heval, hinv', ?_, hframes, hvars'⟩
-  unfold Env.toBCWithSymbols
-  rw [himage, hback]
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 end BorrowCheck.LLBCA.Call

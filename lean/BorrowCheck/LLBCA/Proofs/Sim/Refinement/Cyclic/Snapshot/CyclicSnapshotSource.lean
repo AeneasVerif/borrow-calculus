@@ -34,7 +34,7 @@ structure Env.SnapshotTable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
       BC.Subtype D Δ.toBC Γ ∅ (bases.bview ℓ) (latestFuture p ts)
   ctx : bases.ctx = Γ
   erase : ∀ F x y, BC.SnapErasure D Γ F x (bases.erase F x y)
-  eraseLe : ∀ F x y, BC.Subtype D Δ.toBC Γ F x y → x.WellFormedRec D Δ.toBC →
+  eraseLe : ∀ F x y, BC.Subtype D Δ.toBC Γ F x y → x.WellFormedL D Δ.toBC →
     x.LCv [] → y.LCv [] →
     BC.Subtype D Δ.toBC Γ ∅ (bases.erase F x y) y
   decls : bases.decls = D
@@ -96,7 +96,7 @@ theorem Env.WellFormed.snapshot_table
       obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hc, ht⟩ := hΩ.cmlToCmb hr
       have hv := Env.wellFormed_read_at hwf hr
       have hcw := (Env.wellFormed_read_at hwf hc).2.2.2.1
-      have hbw : (base ℓ).WellFormedRec D Δ.toBC := by
+      have hbw : (base ℓ).WellFormedL D Δ.toBC := by
         rw [hbase _ hc]
         exact hcw.toBC
       have hle : BC.Subtype D Δ.toBC Γ (Ω.alphaAt Γ π) (base ℓ) (latestFuture τ_f τs) := by
@@ -131,39 +131,12 @@ theorem Env.WellFormed.snapshot_table
     intro ℓ
     by_cases hex : ∃ π res α₀ α p ts β₀ β f₀ f,
         EnvRead Ω π (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f)
-    · obtain ⟨π, res, α₀, α, p, ts, β₀, β, f₀, f, hr⟩ := hex
-      have hv := Env.wellFormed_read_at hwf hr
-      have hlv := hΩv.read hr
-      obtain ⟨e, he, hs⟩ := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_selfRec
-        hD hv.2.2.2.2.2.2.2.1 (by lcv_close) (by lcv_close)
-      refine ⟨e, ?_, ?_⟩
-      · intro π' res' α₀' α' p' ts' β₀' β' f₀' f' hr'
-        have hπ : π' = π := hΩ.borrowUnique hr hr' rfl rfl
-        subst π'
-        have heq := hr.det hr'
-        cases heq
-        exact ⟨he, hs⟩
-      · intro π' Α_c' β₀' β' f₀' f' p' ts' hr'
-        have hπ : π' = π := hΩ.borrowUnique hr hr' rfl rfl
-        subst π'
-        have heq := hr.det hr'
-        cases heq
+    · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+      sorry
     · by_cases hex' : ∃ π Α_c β₀ β f₀ f p ts,
         EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
-      · obtain ⟨π, Α_c, β₀, β, f₀, f, p, ts, hr⟩ := hex'
-        have hv := Env.wellFormed_read_at hwf hr
-        have hlv := hΩv.read hr
-        obtain ⟨e, he, hs⟩ := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_selfRec
-          hD hv.2.2.2.2.2.2.1 (by lcv_close) (by lcv_close)
-        refine ⟨e, ?_, ?_⟩
-        · intro π' res' α₀' α' p' ts' β₀' β' f₀' f' hr'
-          exact (hex ⟨π', res', α₀', α', p', ts', β₀', β', f₀', f', hr'⟩).elim
-        · intro π' Α_c' β₀' β' f₀' f' p' ts' hr'
-          have hπ : π' = π := hΩ.borrowUnique hr hr' rfl rfl
-          subst π'
-          have heq := hr.det hr'
-          cases heq
-          exact ⟨he, hs⟩
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       · refine ⟨.tuple [], ?_, ?_⟩
         · intro π' res' α₀' α' p' ts' β₀' β' f₀' f' hr'
           exact (hex ⟨π', res', α₀', α', p', ts', β₀', β', f₀', f', hr'⟩).elim

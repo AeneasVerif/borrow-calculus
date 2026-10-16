@@ -56,14 +56,14 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
       refine ⟨?_, ?_, hw⟩
       · simp only [BC.Operand.subst, BC.Literal.Val.toType, BC.Value.subst]
         exact .lit rfl rfl rfl
-      · exact ⟨trivial, by simp only [BC.Literal.Val.toType, BC.Value.WellFormedRec]⟩
+      · exact ⟨trivial, by simp only [BC.Literal.Val.toType, BC.Value.WellFormedL]⟩
   | literalValue hop hτ he =>
       subst hop; subst hτ; subst he
       intro hw
       refine ⟨?_, ?_, hw⟩
       · simp only [BC.Operand.subst, BC.Value.subst]
         exact .literalValue rfl rfl rfl
-      · exact ⟨trivial, by simp only [BC.Value.WellFormedRec]⟩
+      · exact ⟨trivial, by simp only [BC.Value.WellFormedL]⟩
   | tuple hop hτ henv hzero hlast htypes hs ih =>
       subst hop; subst hτ
       rename_i Ω Ω' ops τs Ωs
@@ -99,8 +99,8 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
         exact (ih k (by omega) (hstates k (by omega))).2.1
       have hfields : ∀ k (hk : k < υs.length), τf[k].ArityOk D := by
         intro k hk
-        exact BC.Value.WellFormedRec.arityOk
-          (((hcompat k hk).wellFormedRec_iff hD).mpr
+        exact BC.Value.WellFormedL.arityOk
+          (((hcompat k hk).wellFormedL_iff hD).mpr
             (hvals _ (List.getElem_mem hk)).2)
       refine ⟨?_, ?_, hlast ▸ hstates ops.length (by omega)⟩
       · simp only [BC.Operand.subst, BC.Value.subst, hL]
@@ -137,9 +137,9 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
           exact .consAdt rfl rfl hd (by simpa using hα.symm) rfl
             (fun j hj => .refl rfl) hn hf hlenf (fun k hk => (hcompat k hk).symm)
         refine ⟨BC.Values.LCv_iff.mpr (fun υ hυ => (hvals υ hυ).1), ?_⟩
-        apply (hfold.wellFormedRec_iff hD).mpr
-        simp only [BC.Value.WellFormedRec]
-        exact ⟨⟨T_d, hd, by simpa using hα, hty⟩, fun v hv => (hargsWF v hv).2⟩
+        apply (hfold.wellFormedL_iff hD).mpr
+        simp only [BC.Value.WellFormedL]
+        exact ⟨⟨T_d, hd, by simpa using hα, hty⟩, fun v hv => (hargsWF v hv).toL⟩
 
 end BorrowCheck.LLBCA.Call
 

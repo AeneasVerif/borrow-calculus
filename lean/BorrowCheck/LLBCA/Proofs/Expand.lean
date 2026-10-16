@@ -461,7 +461,7 @@ theorem Value.Frozen.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool) (v : Valu
 
 theorem Value.AllValidLifetimes.expand {Γ : BC.LftCtx} (s : SymbolId) (b : Bool)
     (v : Value) : v.AllValidLifetimes Γ → (v.expand s b).AllValidLifetimes Γ := by
-  have hτ := fun τ => BC.Value.AllValidLifetimes.expand (Γ := Γ) (A := []) s b τ
+  have hτ := fun τ => BC.Value.AllValidLifetimes.expand (Γ := Γ) s b τ
   have hτs : ∀ τs : List BC.Value, (∀ τ ∈ τs, τ.AllValidLifetimes Γ) →
       ∀ τ ∈ τs.map (BC.Value.expand s b), τ.AllValidLifetimes Γ :=
     fun τs h => forall_mem_map_of (fun τ _ => hτ τ) h

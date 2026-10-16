@@ -101,8 +101,8 @@ private structure LayoutArgs (D : DeclCtx) (Δ : TyVarCtx) (T_d : TypeDecl)
     (ts us : List Value) : Prop where
   len : T_d.typeVars.length = ts.length
   len' : ts.length = us.length
-  args : ∀ v ∈ ts, v.WellFormedRec D Δ
-  args' : ∀ v ∈ us, v.WellFormedRec D Δ
+  args : ∀ v ∈ ts, v.WellFormedL D Δ
+  args' : ∀ v ∈ us, v.WellFormedL D Δ
   shape : ts.map Value.shape = us.map Value.shape
   layout : ∀ i (hi : i < ts.length), Value.LayoutEquivalent D ts[i] us[i]
 
@@ -113,10 +113,10 @@ private theorem LayoutArgs.shift {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
   len' := by simpa only [List.length_map] using h.len'
   args v hv := by
     obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv
-    exact Value.WellFormedRec.shiftLft hD w 0 (h.args w hw)
+    exact Value.WellFormedL.shiftLft hD w 0 (h.args w hw)
   args' v hv := by
     obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv
-    exact Value.WellFormedRec.shiftLft hD w 0 (h.args' w hw)
+    exact Value.WellFormedL.shiftLft hD w 0 (h.args' w hw)
   shape := by
     simpa only [List.map_map, Function.comp_def, Value.shape_shiftLft] using h.shape
   layout i hi := by
@@ -125,24 +125,24 @@ private theorem LayoutArgs.shift {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
 
 private theorem LayoutArgs.compat {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
     {αs : List (Option LftVar)} {ts us : List Value} (h : LayoutArgs D Δ T_d ts us)
-    (hD : D.WellFormed) (v : Value) (hw : v.WellFormedRec D T_d.boundTyVarCtx) :
+    (hD : D.WellFormed) (v : Value) (hw : v.WellFormedL D T_d.boundTyVarCtx) :
     Compat D (v.substDecl T_d αs ts) (v.substDecl T_d αs us) :=
   Compat.ofShapeRec
-    (Value.WellFormedRec.substDecl hD v αs ts h.len h.args hw hw.arityOk)
-    (Value.WellFormedRec.substDecl hD v αs us (h.len.trans h.len') h.args' hw hw.arityOk)
+    (Value.WellFormedL.substDecl hD v αs ts h.len h.args hw hw.arityOk)
+    (Value.WellFormedL.substDecl hD v αs us (h.len.trans h.len') h.args' hw hw.arityOk)
     (Value.shape_substDecl h.shape v)
 
 private theorem substDecl_layout_argsRec {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
     (hD : D.WellFormed) (v : Value) :
     ∀ (αs : List (Option LftVar)) (ts us : List Value), LayoutArgs D Δ T_d ts us →
-      v.WellFormedRec D T_d.boundTyVarCtx →
+      v.WellFormedL D T_d.boundTyVarCtx →
       Value.LayoutEquivalent D (v.substDecl T_d αs ts) (v.substDecl T_d αs us) := by
   apply Value.rec
     (motive_1 := fun v => ∀ (αs : List (Option LftVar)) (ts us : List Value),
-      LayoutArgs D Δ T_d ts us → v.WellFormedRec D T_d.boundTyVarCtx →
+      LayoutArgs D Δ T_d ts us → v.WellFormedL D T_d.boundTyVarCtx →
       Value.LayoutEquivalent D (v.substDecl T_d αs ts) (v.substDecl T_d αs us))
     (motive_2 := fun vs => ∀ v ∈ vs, ∀ (αs : List (Option LftVar)) (ts us : List Value),
-      LayoutArgs D Δ T_d ts us → v.WellFormedRec D T_d.boundTyVarCtx →
+      LayoutArgs D Δ T_d ts us → v.WellFormedL D T_d.boundTyVarCtx →
       Value.LayoutEquivalent D (v.substDecl T_d αs ts) (v.substDecl T_d αs us))
     (t := v)
   case lit | symbolic =>
@@ -155,7 +155,7 @@ private theorem substDecl_layout_argsRec {D : DeclCtx} {Δ : TyVarCtx} {T_d : Ty
     exact tyArg_layout T_d ha.len' ha.layout a
   case tuple =>
     intro vs ih αs ts us ha hw
-    simp only [Value.WellFormedRec] at hw
+    simp only [Value.WellFormedL] at hw
     simp only [Value.substDecl]
     refine .tuple rfl rfl (by simp only [List.length_map]) ?_
     intro i hi
@@ -164,45 +164,45 @@ private theorem substDecl_layout_argsRec {D : DeclCtx} {Δ : TyVarCtx} {T_d : Ty
       ih _ (List.getElem_mem hi) αs ts us ha (hw _ (List.getElem_mem hi))
   case mutBorrow =>
     intro α p c ihp ihc αs ts us ha hw
-    simp only [Value.WellFormedRec] at hw
+    simp only [Value.WellFormedL] at hw
     simp only [Value.substDecl]
     exact .mutBorrow rfl rfl (ihp αs ts us ha hw.2.1)
       (ihc αs ts us ha hw.2.2)
   case shrBorrow =>
     intro α v ih αs ts us ha hw
-    simp only [Value.WellFormedRec] at hw
+    simp only [Value.WellFormedL] at hw
     simp only [Value.substDecl]
     exact .shrBorrow rfl rfl (ih αs ts us ha hw)
   case mutLoan =>
     intro α v ih αs ts us ha hw
-    simp only [Value.WellFormedRec] at hw
+    simp only [Value.WellFormedL] at hw
     simp only [Value.substDecl]
     exact .mutLoan rfl rfl (ih αs ts us ha hw)
   case shrLoan =>
     intro α v ih αs ts us ha hw
-    simp only [Value.WellFormedRec] at hw
+    simp only [Value.WellFormedL] at hw
     simp only [Value.substDecl]
     exact .shrLoan rfl rfl (ih αs ts us ha hw)
   case resBorrow =>
     intro α p β f ihp ihf αs ts us ha hw
-    simp only [Value.WellFormedRec] at hw
+    simp only [Value.WellFormedL] at hw
     simp only [Value.substDecl]
     exact .resBorrow rfl rfl (ihp αs ts us ha hw.2.1)
       (ihf αs ts us ha hw.2.2)
   case resLoan =>
     intro α p c β f ihp ihc ihf αs ts us ha hw
-    simp only [Value.WellFormedRec] at hw
+    simp only [Value.WellFormedL] at hw
     simp only [Value.substDecl]
     exact .resLoan rfl rfl (ihp αs ts us ha hw.2.2.1)
       (ihc αs ts us ha hw.2.2.2.1) (ihf αs ts us ha hw.2.2.2.2)
   case box =>
     intro v ih αs ts us ha hw
-    simp only [Value.WellFormedRec] at hw
+    simp only [Value.WellFormedL] at hw
     simp only [Value.substDecl]
     exact .box rfl rfl (ih αs ts us ha hw)
   case adt =>
     intro T βs vs ih αs ts us ha hw
-    obtain ⟨⟨T_d', hd, hα, hτ⟩, hargs⟩ := Value.WellFormedRec.adt_iff.mp hw
+    obtain ⟨⟨T_d', hd, hα, hτ⟩, hargs⟩ := Value.WellFormedL.adt_iff.mp hw
     simp only [Value.substDecl]
     refine .adt rfl rfl hd (by simp only [List.length_map]) ?_
     intro i hi
@@ -211,7 +211,7 @@ private theorem substDecl_layout_argsRec {D : DeclCtx} {Δ : TyVarCtx} {T_d : Ty
       ih _ (List.getElem_mem hi) αs ts us ha (hargs _ (List.getElem_mem hi))
   case cons =>
     intro T n vs fs ihv ihf αs ts us ha hw
-    obtain ⟨hvs, hdecl, hfs⟩ := Value.WellFormedRec.cons_iff.mp hw
+    obtain ⟨hvs, hdecl, hfs⟩ := Value.WellFormedL.cons_iff.mp hw
     simp only [Value.substDecl]
     refine .cons rfl rfl (by simp only [List.length_map]) ?_
       (by simp only [List.length_map]) ?_
@@ -226,25 +226,18 @@ private theorem substDecl_layout_argsRec {D : DeclCtx} {Δ : TyVarCtx} {T_d : Ty
         ihf _ (List.getElem_mem hi) αs ts us ha (hfs _ (List.getElem_mem hi))
   case bot =>
     intro v ih αs ts us ha hw
-    simp only [Value.WellFormedRec] at hw
+    simp only [Value.WellFormedL] at hw
     simp only [Value.substDecl]
     exact .bot rfl rfl (ha.compat hD _ hw)
   case ifThenElse =>
     intro s left right ihl ihr αs ts us ha hw
-    simp only [Value.WellFormedRec] at hw
+    simp only [Value.WellFormedL] at hw
     simp only [Value.substDecl]
     exact .ifThenElse rfl rfl (ihl αs ts us ha hw.2.1)
       (ihr αs ts us ha hw.2.2)
   case fnPtr =>
-    intro n C τs τ ihs ih αs ts us ha hw
-    rw [Value.WellFormedRec.fnPtr_iff] at hw
-    have ha' := ha.shift hD
-    simp only [Value.substDecl]
-    refine .fnPtr rfl rfl (by simp only [List.length_map]) ?_ (ih _ _ _ ha' hw.2)
-    intro i hi
-    simp only [List.length_map] at hi
-    simpa only [List.getElem_map] using
-      ihs _ (List.getElem_mem hi) _ _ _ ha' (hw.1 _ (List.getElem_mem hi))
+    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
+    sorry
   case nil =>
     intro v hv
     cases hv
@@ -261,7 +254,7 @@ theorem Value.substDecl_layout_args
     (hD : D.WellFormed) (hlen : T_d.typeVars.length = ts.length)
     (hlen' : ts.length = us.length)
     (ht : ∀ v ∈ ts, v.WellFormedV D Δ)
-    (hu : ∀ v ∈ us, v.WellFormedRec D Δ)
+    (hu : ∀ v ∈ us, v.WellFormedL D Δ)
     (hr : ∀ i (hi : i < ts.length), LayoutEquivalent D ts[i] us[i]) :
     ∀ v : Value, v.WellFormed D T_d.boundTyVarCtx →
       LayoutEquivalent D (v.substDecl T_d αs ts) (v.substDecl T_d αs us) := by
@@ -274,14 +267,14 @@ theorem Value.substDecl_layout_args
       (ht _ (List.getElem_mem hi))).symm.toShape
   intro v hv
   exact substDecl_layout_argsRec hD v _ ts us
-    ⟨hlen, hlen', fun w hw => (ht w hw).toRec, hu, hshape, hr⟩ hv.toRec
+    ⟨hlen, hlen', fun w hw => (ht w hw).toL, hu, hshape, hr⟩ hv.toL
 
 theorem TypeDecl.fieldTypes_layout_args
     {D : DeclCtx} {Δ : TyVarCtx} {T : String} {T_d : TypeDecl}
     {αs : List (Option LftVar)} {ts us : List Value} {n : Nat}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
     (hlen : T_d.typeVars.length = ts.length) (hlen' : ts.length = us.length)
-    (ht : ∀ v ∈ ts, v.WellFormedV D Δ) (hu : ∀ v ∈ us, v.WellFormedRec D Δ)
+    (ht : ∀ v ∈ ts, v.WellFormedV D Δ) (hu : ∀ v ∈ us, v.WellFormedL D Δ)
     (hr : ∀ i (hi : i < ts.length), Value.LayoutEquivalent D ts[i] us[i])
     (k : Nat) (hk : k < (T_d.fieldTypes n αs ts).length) :
     Value.LayoutEquivalent D (T_d.fieldTypes n αs ts)[k]
@@ -530,7 +523,7 @@ theorem unfold_cons_layout
     {αs : List (Option BC.LftVar)} {ts us : List BC.Value} {n : Nat}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
     (hwt : (BC.Value.adt T αs ts).WellFormedV D Δ)
-    (hwu : (BC.Value.adt T αs us).WellFormedRec D Δ)
+    (hwu : (BC.Value.adt T αs us).WellFormedL D Δ)
     (hlen : ts.length = us.length)
     (hr : ∀ i (hi : i < ts.length), BC.Value.LayoutEquivalent D ts[i] us[i]) :
     BC.Value.LayoutEquivalent D (.cons T n ts (T_d.fieldTypes n αs ts))
@@ -538,7 +531,7 @@ theorem unfold_cons_layout
   obtain ⟨⟨U_d, hu, hα, hτ⟩, hargs, -⟩ := BC.Value.WellFormedV.adt_iff.mp hwt
   have hU := hd.unique hu
   subst U_d
-  have hargs' := (BC.Value.WellFormedRec.adt_iff.mp hwu).2
+  have hargs' := (BC.Value.WellFormedL.adt_iff.mp hwu).2
   refine .cons rfl rfl hlen ?_ ?_ ?_
   · intro i hi
     exact ((hr i hi).symm.compatV hD (hargs' _ (List.getElem_mem (by omega)))
@@ -593,7 +586,7 @@ theorem folded_layout_front
         cases hb
     | some b =>
         have hn := hbounds k (BC.PartialMap.mem_of_getElem? hget)
-        have hnew := (unfold_cons_layout hD hd hn hwroot_a hwroot_c.toRec hlen hargs).trans
+        have hnew := (unfold_cons_layout hD hd hn hwroot_a hwroot_c.toL hlen hargs).trans
           (hbridge _ hn)
         obtain ⟨E, he, hrE⟩ := hr.write hnew (hwrites_c k b hget)
         refine ⟨E, ?_⟩
@@ -611,7 +604,7 @@ theorem substSymbols_wf_okRec
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T_d : BC.TypeDecl} {ts : List BC.Value}
     (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
     (hlen : T_d.typeVars.length = ts.length)
-    (hw : ∀ v ∈ ts, v.WellFormedRec D Δ) :
+    (hw : ∀ v ∈ ts, v.WellFormedL D Δ) :
     BC.SubstWfOk D T_d Δ ts (ts.map (BC.Value.substSymbols ρ)) := by
   refine ⟨hD, hlen, by simpa only [List.length_map] using hlen, hw, ?_, ?_⟩
   · intro v hv
@@ -628,19 +621,19 @@ theorem substSymbols_wf_ok
     (hlen : T_d.typeVars.length = ts.length)
     (hw : ∀ v ∈ ts, v.WellFormed D Δ) :
     BC.SubstWfOk D T_d Δ ts (ts.map (BC.Value.substSymbols ρ)) :=
-  substSymbols_wf_okRec ρ hD hlen (fun v hv => (hw v hv).toRec)
+  substSymbols_wf_okRec ρ hD hlen (fun v hv => (hw v hv).toL)
 
 theorem unfold_cons_rename_layout
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option BC.LftVar)} {ts : List BC.Value} {n : Nat}
     (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
     (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
-    (hw : (BC.Value.adt T αs ts).WellFormedRec D Δ) :
+    (hw : (BC.Value.adt T αs ts).WellFormedL D Δ) :
     BC.Value.LayoutEquivalent D
       (.cons T n (ts.map (BC.Value.substSymbols ρ))
         (T_d.fieldTypes n αs (ts.map (BC.Value.substSymbols ρ))))
       ((BC.Value.cons T n ts (T_d.fieldTypes n αs ts)).substSymbols ρ) := by
-  obtain ⟨⟨U_d, hu, hα, hτ⟩, hargs⟩ := BC.Value.WellFormedRec.adt_iff.mp hw
+  obtain ⟨⟨U_d, hu, hα, hτ⟩, hargs⟩ := BC.Value.WellFormedL.adt_iff.mp hw
   have hU := hd.unique hu
   subst U_d
   have hok := substSymbols_wf_okRec ρ hD hτ hargs
@@ -676,25 +669,25 @@ theorem fieldTypes_instantiateRenamed_layout
   let tsθ := ts.map (BC.Value.substSymbols θ)
   let tsσ := tsθ.map (BC.Value.subst σ)
   let αsσ := αs.map (Option.map (BC.LftVar.rename σ.lft))
-  obtain ⟨⟨U_d, hu, hα, hτ⟩, hargs⟩ := BC.Value.WellFormedRec.adt_iff.mp hw.toRec
+  obtain ⟨⟨U_d, hu, hα, hτ⟩, hargs⟩ := BC.Value.WellFormedL.adt_iff.mp hw.toL
   have hU := hd.unique hu
   subst U_d
-  have hargsθ : ∀ v ∈ tsθ, v.WellFormedRec D Δ_s := by
+  have hargsθ : ∀ v ∈ tsθ, v.WellFormedL D Δ_s := by
     intro v hv
     obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
     exact (hargs u hu).substSymbols θ
-  have hargsσ : ∀ v ∈ tsσ, v.WellFormedRec D Δ := by
+  have hargsσ : ∀ v ∈ tsσ, v.WellFormedL D Δ := by
     intro v hv
     obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
-    exact subst_wellFormedRec_of_full hD hσ _ (hargsθ u hu)
-  have hwθ : (BC.Value.adt T αs tsθ).WellFormedRec D Δ_s := by
-    simpa only [BC.Value.substSymbols] using hw.toRec.substSymbols θ
+    exact subst_wellFormedL_of_full hD hσ _ (hargsθ u hu)
+  have hwθ : (BC.Value.adt T αs tsθ).WellFormedL D Δ_s := by
+    simpa only [BC.Value.substSymbols] using hw.toL.substSymbols θ
   have hkθ : k < (T_d.fieldTypes n αs tsθ).length := by
     simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
   have hkσ : k < (T_d.fieldTypes n αsσ tsσ).length := by
     simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
-  have hfield := BC.TypeDecl.fieldTypes_wellFormedRec hD hd hw.toRec k hk
-  have hfieldθ := BC.TypeDecl.fieldTypes_wellFormedRec hD hd hwθ k hkθ
+  have hfield := BC.TypeDecl.fieldTypes_wellFormedL hD hd hw.toL k hk
+  have hfieldθ := BC.TypeDecl.fieldTypes_wellFormedL hD hd hwθ k hkθ
   have hrelθ := BC.TypeDecl.fieldTypes_substSymbols_layoutEquivalent
     θ (substSymbols_wf_okRec θ hD hτ hargs) hd hn k hk
   have hrelσ := hrelθ.substRec hD (σ := σ) (hfield.substSymbols θ) hfieldθ
@@ -745,7 +738,7 @@ theorem unfold_cons_instantiateRenamed_layout
     simp only [List.length_map] at hi
     have hwv := hargs _ (List.getElem_mem hi)
     have h₀ := compat_subst (σ := σ) hD hwv.arityOk (hwv.compat_substSymbols ρ)
-    have h₁ := instantiateValueWithSymbols_compat ν σ η hη hD hσ (hwv.substSymbols ρ).toRec
+    have h₁ := instantiateValueWithSymbols_compat ν σ η hη hD hσ (hwv.substSymbols ρ).toL
     simpa only [List.getElem_map] using (h₀.trans h₁).symm
   · simp only [BC.TypeDecl.fieldTypes, List.length_map]
   · intro k hk

@@ -82,12 +82,12 @@ private theorem BC.LftDead.of_not_valid
   | none => exact (hα trivial).elim
   | some α => exact .mem hα
 
-/-- `BC.endLifetime` on the optional free lifetimes stored in LLBCα values:
+/-- `BC.LftCtx.endLft` on the optional free lifetimes stored in LLBCα values:
     a dead lifetime becomes `∅`. -/
 noncomputable def endLftOpt (Γ : BC.LftCtx) (α : Option Lifetime) : Option Lifetime :=
   if BC.LftDead Γ α then none else α
 
-private theorem endLifetime_valid {Γ Γ' : BC.LftCtx} {α : Option Lifetime}
+private theorem LftCtx.endLft_valid {Γ Γ' : BC.LftCtx} {α : Option Lifetime}
     (h : BC.LftLiveOpt Γ' α) : BC.LftLiveOpt Γ' (endLftOpt Γ α) := by
   unfold endLftOpt
   split
@@ -349,7 +349,7 @@ theorem DirectSimpleEnd.allValid
   | activatedResLoan hr hd hw | activatedResBorrow hr hd hw =>
       have hs := hall.read hr
       apply hw.allValid hall hr
-      exact ⟨endLifetime_valid hs.1, endLifetime_valid hs.2.1, hs.2.2⟩
+      exact ⟨LftCtx.endLft_valid hs.1, LftCtx.endLft_valid hs.2.1, hs.2.2⟩
   | deadMutBorrow hread hmem hwrite =>
       rename_i π α τ_p_0 τ_p τ_c_0 τ_c
       have hold := hall.read hread
@@ -425,7 +425,7 @@ theorem DirectSimpleEnd.outerFramesFrozen
   | resBorrowKeep hr hd hl hw =>
       exact hfrozen.envWrite hr hw (fun hs => ⟨hs.1, hs.2.1, hs.2.2.1, trivial, hs.2.2.2.2⟩)
   | activatedResLoan hr hd hw | activatedResBorrow hr hd hw =>
-      exact hfrozen.envWrite hr hw (fun hs => ⟨endLifetime_valid hs.1, endLifetime_valid hs.2.1, hs.2.2⟩)
+      exact hfrozen.envWrite hr hw (fun hs => ⟨LftCtx.endLft_valid hs.1, LftCtx.endLft_valid hs.2.1, hs.2.2⟩)
   | deadMutBorrow hread hmem hwrite =>
       rename_i π α τ_p τ_c inner
       refine hfrozen.envWrite hread hwrite (fun hold => ?_)
@@ -628,7 +628,7 @@ private theorem Env.simpleEndStep
           (endLftOpt (Γ.killSet Alpha) β) f v)
       refine ⟨Ω', .activatedResLoan hread hd hw,
         hw.allValid hall hread ?_, hw.allNoHard hhard hread ?_, ?_⟩
-      · exact ⟨endLifetime_valid hvalid.1, endLifetime_valid hvalid.2.1, hvalid.2.2⟩
+      · exact ⟨LftCtx.endLft_valid hvalid.1, LftCtx.endLft_valid hvalid.2.1, hvalid.2.2⟩
       · simpa only [Value.NoHardPendingIn] using hnoHard
       · apply Env.pendingCount_write_lt hread hw
         have hp := observer_pair_pending_pos hd
@@ -643,7 +643,7 @@ private theorem Env.simpleEndStep
           (endLftOpt (Γ.killSet Alpha) β) f v)
       refine ⟨Ω', .activatedResBorrow hread hd hw,
         hw.allValid hall hread ?_, hw.allNoHard hhard hread ?_, ?_⟩
-      · exact ⟨endLifetime_valid hvalid.1, endLifetime_valid hvalid.2.1, hvalid.2.2⟩
+      · exact ⟨LftCtx.endLft_valid hvalid.1, LftCtx.endLft_valid hvalid.2.1, hvalid.2.2⟩
       · simpa only [Value.NoHardPendingIn] using hnoHard
       · apply Env.pendingCount_write_lt hread hw
         have hp := observer_pair_pending_pos hd

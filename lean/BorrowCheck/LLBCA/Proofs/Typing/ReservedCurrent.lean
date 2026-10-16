@@ -140,11 +140,11 @@ theorem SharedSubtype.live_reserved_source
 private theorem CurrentReservedRoot.toSharedSubtype
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {observer : Lifetime}
     {promise current future : Value} {futureLifetime : Option LftVar} :
-    ∀ {x : Value}, x.WellFormedRec D Δ →
+    ∀ {x : Value}, x.WellFormedL D Δ →
       CurrentReservedRoot D Δ Γ observer promise current futureLifetime future x →
       SharedSubtype D Δ Γ x (.resLoan (some observer) promise current futureLifetime future)
   | .resLoan α p c β f, hw, ho => by
-      have hh := Value.WellFormedRec.resLoan_iff.mp hw
+      have hh := Value.WellFormedL.resLoan_iff.mp hw
       rcases ho with ⟨_, hge, hβ, hp, hc, hf⟩ | ⟨hd, ho⟩
       · exact .resLoan rfl rfl hge hβ hp hc hf
       · have hweak : SharedSubtype D Δ Γ (.resLoan α p c β f) (.resLoan none p c β f) :=
@@ -154,10 +154,10 @@ private theorem CurrentReservedRoot.toSharedSubtype
           (.mutLoanDeadLeft rfl rfl hd (CurrentReservedRoot.toSharedSubtype hh.2.2.2.2 ho)))
   | .mutLoan _ c, hw, ho =>
       .mutLoanDeadLeft rfl rfl ho.1
-        (CurrentReservedRoot.toSharedSubtype (Value.WellFormedRec.mutLoan_iff.mp hw) ho.2)
+        (CurrentReservedRoot.toSharedSubtype (Value.WellFormedL.mutLoan_iff.mp hw) ho.2)
   | .shrLoan _ c, hw, ho =>
       .shrLoanLeft rfl rfl
-        (CurrentReservedRoot.toSharedSubtype (Value.WellFormedRec.shrLoan_iff.mp hw) ho)
+        (CurrentReservedRoot.toSharedSubtype (Value.WellFormedL.shrLoan_iff.mp hw) ho)
   | .lit _, _, ho | .var _, _, ho | .tuple _, _, ho | .box _, _, ho
   | .mutBorrow .., _, ho | .shrBorrow .., _, ho | .resBorrow .., _, ho | .adt .., _, ho
   | .cons .., _, ho | .bot _, _, ho | .fnPtr .., _, ho | .symbolic .., _, ho
@@ -172,7 +172,7 @@ theorem SharedSubtype.live_reserved_bound_future
     {β : Option LftVar} {p₀ c₀ f₀ p c f : Value}
     (h : SharedSubtype D Δ Γ (.resLoan (some (.bound b)) p₀ c₀ none f₀)
       (.resLoan (some a) p c β f))
-    (ha : LftLive Γ a) (hw : f₀.WellFormedRec D Δ) :
+    (ha : LftLive Γ a) (hw : f₀.WellFormedL D Δ) :
     SharedSubtype D Δ Γ f₀ (.resLoan (some a) p c β f) := by
   have ho := CurrentReservedRoot.backward h
     (.inl ⟨fun hd => hd.not_live ha, .refl rfl, .refl rfl, .refl rfl, .refl rfl, .refl rfl⟩)

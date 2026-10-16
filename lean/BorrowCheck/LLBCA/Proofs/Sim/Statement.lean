@@ -181,7 +181,7 @@ private theorem block_checking_of_layout
     | nil => exact ⟨.nil, fun p hp => (List.not_mem_nil hp).elim⟩
     | @cons p q ps qs hp hs ih =>
         obtain ⟨hw₀, hv₀⟩ := hw p (List.mem_cons_self ..)
-        have hw₁ := Call.layout_wellFormed hD hp.2 hw₀.toRec
+        have hw₁ := Call.layout_wellFormed hD hp.2 hw₀.toL
         obtain ⟨ht, hv⟩ := ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
         refine ⟨.cons ⟨hp.1, (hp.2.subtypeV hD Δ.toBC Γ ∅ hw₀ hw₁).1⟩ ht, ?_⟩
         intro p hm

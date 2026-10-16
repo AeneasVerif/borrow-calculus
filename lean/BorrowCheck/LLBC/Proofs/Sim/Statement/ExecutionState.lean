@@ -49,9 +49,9 @@ theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
   cases h with
   | move hop hp hm hc hw =>
       rename_i p π τ'
-      have ht : (Value.lit q lv).toBC.WellFormedRec D Δ.toBC :=
+      have ht : (Value.lit q lv).toBC.WellFormedL D Δ.toBC :=
         (hs.1.read hp.read_at_output).toBC
-      have ht' := (BC.Compat.wellFormedRec_iff hs.declsWf hc).mp ht
+      have ht' := (BC.Compat.wellFormedL_iff hs.declsWf hc).mp ht
       have hbot : BC.Compat D (Value.lit q lv).toBC (Value.bot none τ').toBC := by
         simp only [Value.toBC]
         exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm

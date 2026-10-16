@@ -28,7 +28,7 @@ theorem actual_source_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- A list of locally closed optional lifetimes consists of free lifetimes. -/
 theorem lftVars_ofOpt_of_LC {αs : List (Option BC.LftVar)}
-    (h : ∀ α ∈ αs, BC.LftVar.LC [] α) :
+    (h : ∀ α ∈ αs, BC.LftVar.ClosedIn [] α) :
     ∃ αs₀ : List (Option Lifetime), αs = αs₀.map BC.LftVar.ofOpt := by
   induction αs with
   | nil => exact ⟨[], rfl⟩

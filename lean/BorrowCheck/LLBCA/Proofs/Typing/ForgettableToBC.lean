@@ -302,7 +302,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
 
 /-- An LLBCα lifetime, read as a BC lifetime variable, is locally closed. -/
 theorem lftVar_LC_ofOpt (a : Option Lifetime) (A : List Nat) :
-    BC.LftVar.LC A (BC.LftVar.ofOpt a) := by
+    BC.LftVar.ClosedIn A (BC.LftVar.ofOpt a) := by
   cases a with
   | none => trivial
   | some _ => trivial
@@ -310,7 +310,7 @@ theorem lftVar_LC_ofOpt (a : Option Lifetime) (A : List Nat) :
 /-- An LLBCα lifetime, lifted monadically to a BC lifetime variable, is
     locally closed. -/
 theorem lftVar_LC_bind (a : Option Lifetime) (A : List Nat) :
-    BC.LftVar.LC A (do let x ← a; pure (BC.LftVar.free x)) := by
+    BC.LftVar.ClosedIn A (do let x ← a; pure (BC.LftVar.free x)) := by
   cases a with
   | none => trivial
   | some _ => trivial

@@ -22,8 +22,8 @@ private theorem Value.SharedTransform.box_sharedView {Δ : TyVarCtx}
       CompatType D (Value.box source) σ →
       CompatType D (Value.box target) σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
-      CompatType.wellFormedRec_target hD hsourceWf hcompat
+    have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+      CompatType.wellFormedL_target hD hsourceWf hcompat
     have hsourceShape :
         (Value.box source).toBC.shape = σ.shape :=
       hcompat.toShape
@@ -101,8 +101,8 @@ private theorem Value.SharedTransform.var_sharedView {Δ : TyVarCtx}
       CompatType D (Value.var name source) σ →
       CompatType D (Value.var name target) σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
-      CompatType.wellFormedRec_target hD hsourceWf hcompat
+    have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+      CompatType.wellFormedL_target hD hsourceWf hcompat
     have hsourceShape :
         (Value.var name source).toBC.shape = σ.shape :=
       hcompat.toShape
@@ -262,8 +262,8 @@ private theorem Value.SharedTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
       CompatType D (Value.fakeMutLoan α source) σ →
       CompatType D (Value.fakeMutLoan α target) σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
-      CompatType.wellFormedRec_target hD hsourceWf hcompat
+    have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+      CompatType.wellFormedL_target hD hsourceWf hcompat
     have hsourceShape :
         (Value.fakeMutLoan α source).toBC.shape = σ.shape :=
       hcompat.toShape
@@ -750,8 +750,8 @@ private theorem Value.SharedTransform.mutBorrow_sharedView {Δ : TyVarCtx}
       CompatType D (.mutBorrow ℓ α₀ α τ_p_0 τ_p source) σ →
       CompatType D (.mutBorrow ℓ α₀ α τ_p_0 τ_p target) σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
-      CompatType.wellFormedRec_target hD hsourceWf hcompat
+    have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+      CompatType.wellFormedL_target hD hsourceWf hcompat
     have hsourceShape :
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p source).toBC.shape =
           σ.shape :=
@@ -885,8 +885,8 @@ private theorem Value.SharedTransform.shrLoan_sharedView {Δ : TyVarCtx}
       CompatType D (.shrLoan vis ℓ α source) σ →
       CompatType D (.shrLoan vis ℓ α target) σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
-      CompatType.wellFormedRec_target hD hsourceWf hcompat
+    have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+      CompatType.wellFormedL_target hD hsourceWf hcompat
     have hsourceShape :
         (Value.shrLoan vis ℓ α source).toBC.shape = σ.shape :=
       hcompat.toShape
@@ -1047,8 +1047,8 @@ private theorem Value.SharedTransform.tuple_sharedView {Δ : TyVarCtx}
       CompatType D (.tuple vs) σ →
       CompatType D (.tuple (vs.set i target)) σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
-      CompatType.wellFormedRec_target hD hsourceWf hcompat
+    have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+      CompatType.wellFormedL_target hD hsourceWf hcompat
     have hsourceShape :
         (Value.tuple vs).toBC.shape = σ.shape :=
       hcompat.toShape
@@ -1236,8 +1236,8 @@ private theorem Value.SharedTransform.adt_sharedView {Δ : TyVarCtx}
       CompatType D (.adt T n? cons αs τs vs) σ →
       CompatType D (.adt T n? cons αs τs (vs.set i target)) σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
-      CompatType.wellFormedRec_target hD hsourceWf hcompat
+    have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+      CompatType.wellFormedL_target hD hsourceWf hcompat
     have hsourceShape :
         (Value.adt T n? cons αs τs vs).toBC.shape = σ.shape :=
       hcompat.toShape
@@ -1434,8 +1434,8 @@ private theorem Value.SharedTransform.tuples_sharedView {Δ : TyVarCtx}
       CompatType D (.tuple vs) σ →
       CompatType D (.tuple vs') σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
-      CompatType.wellFormedRec_target hD hsourceWf hcompat
+    have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+      CompatType.wellFormedL_target hD hsourceWf hcompat
     have hsourceShape :
         (Value.tuple vs).toBC.shape = σ.shape :=
       hcompat.toShape
@@ -1595,8 +1595,8 @@ private theorem Value.SharedTransform.adts_sharedView {Δ : TyVarCtx}
       CompatType D (.adt T n? cons αs τs vs) σ →
       CompatType D (.adt T n? cons αs τs vs') σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
-      CompatType.wellFormedRec_target hD hsourceWf hcompat
+    have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+      CompatType.wellFormedL_target hD hsourceWf hcompat
     have hsourceShape :
         (Value.adt T n? cons αs τs vs).toBC.shape = σ.shape :=
       hcompat.toShape
@@ -1751,7 +1751,7 @@ private theorem Value.SharedTransform.ifThenElse_sharedView {Δ : TyVarCtx}
   have compat : ∀ {σ}, CompatType D (.ifThenElse s b source other₀ other) σ →
       CompatType D (.ifThenElse s b target other₀ other) σ := by
     intro σ hc
-    exact BC.Compat.ofShapeRec ht.toBC (hc.wellFormedRec_target hD hs)
+    exact BC.Compat.ofShapeRec ht.toBC (hc.wellFormedL_target hD hs)
       ((h.ifThenElse_shape s b other₀ other).trans hc.toShape)
   cases hview with
   | ifThenElseTrue hv hτ hi hpin =>

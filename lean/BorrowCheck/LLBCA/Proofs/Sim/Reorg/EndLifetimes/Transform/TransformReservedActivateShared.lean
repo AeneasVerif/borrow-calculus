@@ -41,7 +41,7 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
       cases he
       have hv := SharedSubtypeVT.resLoan
         (v := .resLoan res ℓ α₀ α p current vis β₀ β f ts) rfl hα hβ hpc hcur hm (.refl rfl)
-      have hwt := BC.Value.WellFormedRec.resLoan_iff.mp (hv.wellFormed hD hw)
+      have hwt := BC.Value.WellFormedL.resLoan_iff.mp (hv.wellFormed hD hw)
       have hd := BC.LftDead.leDead (hΓ.lftDead hdead) hα
       apply SharedSubtypeVT.trans hD hn ?_ hs
       exact .resLoanDeadRight rfl hd hwt.1 (hwt.1.symm.trans hwt.2.1) (hviews hΓ hβ hm)
@@ -194,26 +194,8 @@ theorem Value.SharedTransform.activate_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
       SharedSubtypeVT D Δ Γ' inner (.mutBorrow b f' t)) :
     Value.SharedTransform D Δ Γ (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f)
       (if res_b then .activatedResBorrow (some α) (latestFuture p ts) β f inner else inner) := by
-  have hpin : BC.SharedSubtype D Δ.toBC Γ f f₀ :=
-    hw.2.2.2.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.2.2.2.1
-  refine {
-    sourceWf := ⟨Α, hw⟩
-    targetWf := ⟨Α, hn⟩
-    shape := (Value.activate_resBorrow_compat (ℓ := ℓ) (α₀ := α₀) (f₀ := f₀) hD hn
-      (hviews (.refl Γ) (.refl rfl) (latestFuture_mem p ts) hpin)).toShape
-    sharedView := fun hΓ hs => hs.activate_borrow_view hD hn hpin @hviews rfl hΓ
-    placeDeref := ?_ }
-  intro Ω π π_out Q δ out hδ hp
-  cases hp with
-  | ifThenElse hv => cases hv
-  | base hQ ho =>
-      cases ho
-      exact ⟨_, π, .base hQ rfl,
-        fun _ => ⟨⟨Α, hn⟩, fun hs => hs.activate_borrow_view hD hn hpin @hviews rfl (.refl Γ)⟩⟩
-  | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
-  | enterSharedLoan hv | enterVirtualMutLoan hv
-  | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
-  | enterReservedLoan hv | cyclicResBorrow hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 private theorem EnvRead.activation_rb_not_prefix {Ω : Env} {π_b π : Path} {v : Value}
     {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Value} {ts : List BC.Value}

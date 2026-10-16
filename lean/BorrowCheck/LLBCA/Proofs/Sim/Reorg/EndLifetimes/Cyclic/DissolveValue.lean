@@ -709,8 +709,8 @@ private theorem CompatType.ofSubtypeBack (hD : D.WellFormed) {Γ : LftCtx} {allo
     (hback : BC.Subtype D Δ.toBC Γ Α' target.toBC source.toBC)
     (hcompat : CompatType D source σ) :
     CompatType D target σ := by
-  have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
-    hcompat.wellFormedRec_target hD hsourceWf
+  have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+    hcompat.wellFormedL_target hD hsourceWf
   have hsourceShape : source.toBC.shape = σ.shape :=
     hcompat.toShape
   have hshape : target.toBC.shape = source.toBC.shape :=
@@ -1848,8 +1848,8 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
       have hsub := Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf
         hunique.toUnique ∅
-      have hwr := (hsub.wellFormedRec_iff hD).mpr hwf.toBC
-      exact .bot hτ (BC.Compat.ofShapeRec hwr (hcompat.wellFormedRec_target hD hwf)
+      have hwr := (hsub.wellFormedL_iff hD).mpr hwf.toBC
+      exact .bot hτ (BC.Compat.ofShapeRec hwr (hcompat.wellFormedL_target hD hwf)
         ((hsub.toCompatRec hD hwr).toShape.trans hcompat.toShape))
   | mutLoanRight hτ hinner ih =>
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩

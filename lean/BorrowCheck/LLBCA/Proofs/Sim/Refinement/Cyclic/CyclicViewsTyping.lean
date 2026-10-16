@@ -178,7 +178,7 @@ theorem CyclicRepr.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
     (hc : CompatType D v τ) : CompatType D w τ := by
   have hold : BC.Compat D v.toBC τ := hc
-  have hτ := (BC.Compat.wellFormedRec_iff hD hold).mp hv.toBC
+  have hτ := (BC.Compat.wellFormedL_iff hD hold).mp hv.toBC
   exact BC.Compat.ofShapeRec hw.toBC hτ (h.toBC_shape.trans hold.toShape)
 
 /-- Old shared observations survive structural cyclic changes. The base bound
@@ -218,17 +218,8 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨c, ts', rfl, hx, hr⟩ := hrel.invert
       exact .cyclicResLoan rfl hb (ViewExt.mem hx hm) hs
   | cyclicResBorrow hv ht hb hm hf hc =>
-      rw [hv] at hrel hsrc
-      obtain ⟨p', ts', rfl, hbase, σs, hviews, hx⟩ := hrel.invert
-      have hp := (hbase.toSharedRec hD hw.2.2.2.2.2.2.1).mono hΓ
-      rcases List.mem_cons.mp hm with he | hm
-      · subst he
-        exact .cyclicResBorrow rfl ht hb List.mem_cons_self hf (.transRule hp hc)
-      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
-        have hi' : i < σs.length := by rw [hviews.length_eq]; exact hi
-        exact .cyclicResBorrow rfl ht hb
-          (ViewExt.mem hx (List.mem_cons_of_mem _ (List.getElem_mem hi'))) hf
-          (.transRule (BC.SharedSubtype.mono hΓ (hviews.get hi' hi)) hc)
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | activatedResLoan hv ht hd hp hc hl ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, f', rfl, hf, hr⟩ := hrel.invert

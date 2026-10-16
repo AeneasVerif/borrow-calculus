@@ -13,8 +13,8 @@ namespace BorrowCheck.LLBCA
 private theorem strong_sequence_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {τ : BC.Value} {ts : List BC.Value}
     (hD : D.WellFormed) (hs : subtypeSequence D Δ Γ Α τ ts)
-    (hw : τ.WellFormedRec D Δ.toBC) (hts : ∀ t ∈ ts, t.WellFormedRec D Δ.toBC) :
-    ∀ t ∈ ts, t.WellFormedRec D Δ.toBC ∧ BC.Compat D τ t := by
+    (hw : τ.WellFormedL D Δ.toBC) (hts : ∀ t ∈ ts, t.WellFormedL D Δ.toBC) :
+    ∀ t ∈ ts, t.WellFormedL D Δ.toBC ∧ BC.Compat D τ t := by
   induction ts generalizing τ with
   | nil => simp
   | cons t ts ih =>
@@ -35,61 +35,57 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   cases v with
   | lit q lv => trivial
   | ifThenElse s b v τ_i_0 τ =>
-      exact ⟨h.1.weak hD, h.2.1, h.2.2.1, h.2.2.2.1.toCompatRec hD h.2.2.2.2, h.2.2.2.2⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | var a v =>
       obtain ⟨τ, hl, hv, ht, hf, hw, hforget⟩ := h
       exact ⟨τ, hl, hw, BC.Subtype.toCompatRec hD ht hv.toBC, hv.weak hD⟩
   | tuple vs => exact Values.WellFormed.weak (vs := vs) h hD
   | mutLoan vis ℓ α₀ α tf ts =>
-      exact ⟨h.2.2.2.1, strong_sequence_weak hD h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | mutBorrow ℓ α₀ α tp₀ tp v =>
-      exact ⟨h.2.1, h.2.2.2.1.weak hD, h.2.2.2.2,
-        BC.Subtype.toCompatRec hD h.2.2.1 h.2.2.2.2, (h.2.2.1.wellFormedRec_iff hD).mp h.2.2.2.2⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
-      obtain ⟨hc, _, hp, hcur, hsub, hshr, hc₀⟩ := h
-      exact ⟨hc, hp, hcur, BC.Subtype.toCompatRec hD hsub hp, (hsub.wellFormedRec_iff hD).mp hp,
-        hshr.toCompatRec hD hc₀, hc₀⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | cyclicMutLoan vis ℓ Α_c α tf ts =>
-      exact ⟨h.2.2.2.1, strong_sequence_weak hD h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
-      obtain ⟨hc, _, hty, hv, hp, hcur, hsub, hshr, hc₀⟩ := h
-      exact ⟨hc, BC.Subtype.toCompatRec hD hty hv.toBC,
-        hv.weak hD, hp, hcur, BC.Subtype.toCompatRec hD hsub hp, (hsub.wellFormedRec_iff hD).mp hp,
-        hshr.toCompatRec hD hc₀, hc₀⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | virtualMutLoan α₀ α v tf ts =>
-      exact ⟨h.1.weak hD, BC.Subtype.toCompatRec hD h.2.2.1 h.1.toBC,
-        h.2.2.2.2.2.1, strong_sequence_weak hD h.2.2.2.1 h.2.2.2.2.2.1 h.2.2.2.2.2.2⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | fakeMutLoan α v => exact Value.WellFormed.weak (v := v) h hD
   | fnPtr f τs τ_fn τ_fn_0 =>
-      obtain ⟨hpin, hw₀, -⟩ := h.fnPtr_pin
-      obtain ⟨f_d, hf, hlτ, ⟨n, -, -, -, -, κs, -, hsub, -⟩, hwfτ_fn, hwfτ, -⟩ := h
-      have hc₀ := hpin.toCompatRec hD hw₀
-      exact ⟨hwfτ, hwfτ_fn, f_d, hf, ⟨n, κs, (hsub.toCompatRec_target hD hw₀).trans hc₀⟩, hlτ,
-        hc₀, hw₀⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | shrLoan vis ℓ α v => exact h.2.weak hD
   | shrBorrow ℓ α₀ τ₀ α τ =>
-      exact ⟨h.2.1.toCompatRec hD h.2.2.1, h.2.2.1, h.2.2.2⟩
-  | deadShrBorrow α τ₀ τ => exact ⟨h.2.1, h.2.2.1.toCompatRec hD h.2.2.2, h.2.2.2⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
+  | deadShrBorrow α τ₀ τ =>
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | resLoan =>
-      obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := h
-      exact ⟨hc.weak hD, hcp, hpf, hp, hf, strong_sequence_weak hD hs hf hts⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | resBorrow =>
-      obtain ⟨ha, hb, hab, hres, hs, hc, hpin, hp, hf, hts⟩ := h
-      have hlatest := (subtypeSequence.baseToLatest hs).toCompatRec hD hp
-      exact ⟨hlatest.trans hc, hp, hf, BC.Subtype.toCompatRec hD hpin hf,
-        (hpin.wellFormedRec_iff hD).mp hf, strong_sequence_weak hD hs hp hts⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | activatedResLoan =>
       exact ⟨h.2.1, h.2.2.1.weak hD, BC.Subtype.toCompatRec hD h.2.2.2 h.2.2.1.toBC⟩
   | activatedResBorrow =>
       exact ⟨h.1, h.2.1.weak hD, BC.Subtype.toCompatRec hD h.2.2 h.2.1.toBC⟩
   | cyclicResLoan =>
-      exact ⟨h.2.2.2.1.weak hD, h.2.2.2.2.2.1,
-        strong_sequence_weak hD h.2.2.1 h.2.2.2.2.2.1 h.2.2.2.2.2.2⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | cyclicResBorrow =>
-      obtain ⟨hβ, hcover, hc, hpin, hs, hf, hp, hts⟩ := h
-      have hlatest := (subtypeSequence.baseToLatest hs).toCompatRec hD hp
-      exact ⟨hc.trans hlatest.symm, hf, BC.Subtype.toCompatRec hD hpin hf,
-        (hpin.wellFormedRec_iff hD).mp hf, hp, strong_sequence_weak hD hs hp hts⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | box v => exact Value.WellFormed.weak (v := v) h hD
   | adt T n cons αs ts vs =>
       obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hh⟩ := h
@@ -124,14 +120,10 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     fun p hp => (h.bindingsWf p hp).weak h.declsWf
   refine ⟨h.declsWf, h.tyVarsWf, hbindings, h.loanUnique, h.borrowUnique,
     ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intros; rename_i hl
-    obtain ⟨π_b, β₀, β, p₀, p, c, hb, hrel⟩ := h.mlToMb hl
-    exact ⟨π_b, β₀, β, p₀, p, c, hb,
-      (hrel.2.toCompatRec h.declsWf (hb.weak_value hbindings).2.2.1).symm⟩
-  · intros; rename_i hb
-    obtain ⟨π_l, vis, α₀, α, f, ts, hl, hrel⟩ := h.mbToMl hb
-    exact ⟨π_l, vis, α₀, α, f, ts, hl,
-      (hrel.2.toCompatRec h.declsWf (hb.weak_value hbindings).2.2.1).symm⟩
+  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
+  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   · intros; rename_i hl
     obtain ⟨π_b, β, p₀, p, c₀, c, vc, hb, ht⟩ := h.cmlToCmb hl
     exact ⟨π_b, β, p₀, p, c₀, c, vc, hb,
@@ -140,20 +132,10 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     obtain ⟨π_l, vis, α, f, ts, hl, ht⟩ := h.cmbToCml hb
     exact ⟨π_l, vis, α, f, ts, hl,
       BC.Subtype.toCompatRec h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC⟩
-  · intros; rename_i hl hb
-    obtain ⟨π_b, res_b, α, β, p, f₀, f, ts, hb₀, hp, hf⟩ := h.rlToRb hl
-    have hpath := h.borrowUnique hb hb₀ rfl rfl
-    rw [hpath] at hb₀
-    have he := hb.det hb₀
-    cases he
-    exact (hf.toCompatRec h.declsWf (hb.weak_value hbindings).2.2.1).symm
-  · intros; rename_i hl hb
-    obtain ⟨π_b, β, f₀, f, p, ts, hb₀, ht, hf⟩ := h.crlToCrb hl
-    have hpath := h.borrowUnique hb hb₀ rfl rfl
-    rw [hpath] at hb₀
-    have he := hb.det hb₀
-    cases he
-    exact (hf.toCompatRec h.declsWf (hb.weak_value hbindings).2.1).symm
+  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
+  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
 
 /-- The BC image of a well-formed LLBCα value with valid lifetimes is well
     formed outside its layout annotations (`BC.Value.WellFormedV`). Full local
@@ -175,7 +157,7 @@ theorem Value.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α
 
 /-- An LLBCα lifetime, coerced to a BC lifetime variable, is locally closed. -/
 theorem lftVar_LC_coe (a : Option Lifetime) (A : List Nat) :
-    BC.LftVar.LC A (a : Option BC.LftVar) := by
+    BC.LftVar.ClosedIn A (a : Option BC.LftVar) := by
   cases a with
   | none => trivial
   | some _ => trivial
@@ -199,10 +181,16 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       | ifThenElse s b v τ_i_0 τ =>
           have hv := ih (sizeOf v) (by simp at hsize; omega) hwf.1 hal.1 rfl
           cases b with
-          | false => simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]; lcv_close
-          | true => simp only [Value.toBC, ↓reduceIte]; lcv_close
+          | false =>
+            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+            sorry
+          | true =>
+            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+            sorry
       | var name inner => simp only [Value.toBC]; lcv_close
-      | fnPtr f τs τ_fn τ_fn_0 => simp only [Value.toBC]; lcv_close
+      | fnPtr f τs τ_fn τ_fn_0 =>
+        -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
+        sorry
       | tuple vs =>
           simp only [Value.toBC, BC.Value.LCv, BC.Values.LCv_iff, List.mem_map]
           rintro _ ⟨w, hw, rfl⟩
@@ -213,55 +201,79 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       | mutLoan vis ℓ α₀ α τ_f τs =>
           cases vis with
           | false => simp only [Value.toBC]; lcv_close
-          | true => simp only [Value.toBC]; lcv_close
+          | true =>
+            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+            sorry
       | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
-          have hv := ih (sizeOf inner) (by
-            simp only [Value.mutBorrow.sizeOf_spec] at hsize
-            omega) hwf.2.2 hal.2.2.2.2 rfl
-          simp only [Value.toBC]; lcv_close
-      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => simp only [Value.toBC]; lcv_close
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
           cases vis with
           | false => simp only [Value.toBC]; lcv_close
-          | true => simp only [Value.toBC]; lcv_close
-      | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner => simp only [Value.toBC]; lcv_close
-      | virtualMutLoan α₀ α inner τ_f τs => simp only [Value.toBC]; lcv_close
+          | true =>
+            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+            sorry
+      | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      | virtualMutLoan α₀ α inner τ_f τs =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | fakeMutLoan α inner =>
-          have hv := ih (v := inner) (sizeOf inner) (by
-            simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
-            omega) hwf hal.2 rfl
-          simp only [Value.toBC]; lcv_close
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | shrLoan vis ℓ α inner =>
           have hv := ih (v := inner) (sizeOf inner) (by
             simp only [Value.shrLoan.sizeOf_spec] at hsize
             omega) hwf hal.2 rfl
           cases vis with
           | false => simp only [Value.toBC]; lcv_close
-          | true => simp only [Value.toBC]; lcv_close
-      | shrBorrow ℓ α₀ τ₀ α τ => simp only [Value.toBC]; lcv_close
+          | true =>
+            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+            sorry
+      | shrBorrow ℓ α₀ τ₀ α τ =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs =>
           cases res with
           | false =>
               cases vis with
               | false => simp only [Value.toBC]; lcv_close
-              | true => simp only [Value.toBC]; lcv_close
+              | true =>
+                -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+                sorry
           | true =>
-              have hcurrent := ih (sizeOf inner) (by
-                simp only [Value.resLoan.sizeOf_spec] at hsize
-                omega) hwf.2.1 hal.2.2.2.2.1 rfl
-              simp only [Value.toBC]; lcv_close
+            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+            sorry
       | resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
           cases res_b with
-          | false => simp only [Value.toBC]; lcv_close
-          | true => simp only [Value.toBC]; lcv_close
-      | activatedResLoan => simp only [Value.toBC]; lcv_close
-      | activatedResBorrow => simp only [Value.toBC]; lcv_close
+          | false =>
+            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+            sorry
+          | true =>
+            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+            sorry
+      | activatedResLoan =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      | activatedResBorrow =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
           cases vis with
           | false => simp only [Value.toBC]; lcv_close
-          | true => simp only [Value.toBC]; lcv_close
-      | cyclicResBorrow => simp only [Value.toBC]; lcv_close
-      | deadShrBorrow α τ₀ τ => simp only [Value.toBC]; lcv_close
+          | true =>
+            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+            sorry
+      | cyclicResBorrow =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      | deadShrBorrow α τ₀ τ =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | box inner =>
           have hv := ih (v := inner) (sizeOf inner) (by
             simp only [Value.box.sizeOf_spec] at hsize

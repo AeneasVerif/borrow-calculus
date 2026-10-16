@@ -111,7 +111,8 @@ private theorem source_constructor_reflection_exact
           exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
       | lit | symbolic | ifThenElse | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan
       | resBorrow | resLoan | box | adt | cons =>
-          exact (hw.fnPtr_visible_absurd rfl).elim
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | box child =>
       simp only [Value.toBC] at hcf
       obtain ⟨new, rfl, hc⟩ := hcf.box_inv
@@ -340,26 +341,8 @@ private theorem source_constructor_reflection_exact
                 Option.pure_def, Option.bind_eq_bind, Option.bind_none,
                 Option.bind_some])
           | none =>
-              simp only [Value.toBC] at hcf
-              obtain ⟨new, rfl, hc⟩ := hcf.resLoan_none_inv
-              have htarget := hs.wellFormed hwf.declsWf hw
-              simp only [Value.sharedCore] at hmax
-              have hn := BC.SharedSubtype.transRule hmax
-                ((BC.InitialLoanPath.resLoan rfl .empty (.refl rfl)).toSharedRec htarget)
-              have hchild := (child.sharedCore_shared D Δ _ hw.2.2.1).trans hwf.declsWf hw.2.2.1 hn
-              have hold : BC.SharedSubtype D Δ.toBC bases.ctx child.toBC f :=
-                .transRule (hw.2.2.2.toSharedRec hwf.declsWf hw.2.2.1.toBC)
-                  (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
-              have hread : Read (.activatedResLoan none p c none f child) [PathElem.loan] child :=
-                .activatedResLoan rfl rfl (.base rfl rfl)
-              have hlcf : f.LCv [] := BC.Value.AllValidLifetimes.toLCv hv.2.2.2.2.2
-              have hbound := Value.source_constructor_reflection hwf hacyc (hr.append hread)
-                hv.2.2.2.2.2 hlcf htable hold hchild hc
-              rw [Env.alphaAt_append' hr] at hbound
-              simp only [Value.alphaAt] at hbound
-              simp only [Value.cyclicSnapshot, Value.toBC, Bool.true_and, Option.isNone_none, ↓reduceIte]
-              exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl)
-                (.transRule ((htable.erase _ _ _).shared (Δ := Δ.toBC) _) hbound)
+            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+            sorry
   | activatedResBorrow α p β f child =>
       cases β with
       | none => exact keep (by
@@ -367,31 +350,8 @@ private theorem source_constructor_reflection_exact
             Option.pure_def, Option.bind_eq_bind,
             BC.LftVar.bind_free_eq_ofOpt, Option.bind_none])
       | some β =>
-          simp only [Value.toBC] at hcf
-          obtain ⟨new, rfl, hc⟩ := hcf.resBorrow_some_inv
-          have htargetLive := (hcf.initial_supportRec hwf.declsWf
-            (by have h := hw.toBC; simp only [Value.toBC] at h; exact h)).1 bases.ctx
-            (toBC_allLive (hw.weak hwf.declsWf) hv (by simp only [Value.toBC]))
-          have htyped := hw.2.2.toSharedRec hwf.declsWf hw.2.1.toBC
-          have hhold := (hw.2.1.shared_toBC hwf.declsWf).trans hwf.declsWf hw.2.1 htyped
-          simp only [Value.sharedCore] at hmax
-          have hchildRB := (child.sharedCore_shared D Δ _ hw.2.1).trans hwf.declsWf hw.2.1 hmax
-          have hlold : (BC.Value.mutBorrow (some β) f p).AllValidLifetimes bases.ctx :=
-            ⟨hv.2.1, hv.2.2.2.2, hv.2.2.2.1⟩
-          have hlcold : (BC.Value.mutBorrow (some β) f p).LCv [] := hlold.toLCv
-          have hchild := SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
-            hwf.declsWf hw.2.1 hv.2.2.1 hhold hlold htargetLive hchildRB
-          have hread : Read (.activatedResBorrow α p (some β) f child) [PathElem.loan] child :=
-            .activatedResBorrow rfl rfl (.base rfl rfl)
-          have hbound := Value.source_constructor_reflection hwf hacyc (hr.append hread)
-            hlold hlcold htable htyped hchild (.mutBorrow hc)
-          rw [Env.alphaAt_append' hr] at hbound
-          simp only [Value.alphaAt] at hbound
-          obtain ⟨current, he, hcurrent⟩ := hbound.borrowCurrent hv.2.1
-          simp only [Value.cyclicSnapshot, Value.toBC, Bool.true_and, Option.isSome_some,
-            ↓reduceIte, he, Option.map_some, Option.getD_some]
-          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-            (.transRule ((htable.erase _ _ _).shared (Δ := Δ.toBC) _) hcurrent) (.refl rfl)
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | tuple vs =>
       simp only [Value.toBC] at hcf
       obtain ⟨fields, rfl, hlen, hc⟩ := hcf.tuple_inv

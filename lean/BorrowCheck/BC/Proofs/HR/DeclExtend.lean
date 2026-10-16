@@ -1,6 +1,7 @@
 module
 
-public import BorrowCheck.BC.Proofs.SubstDecl
+public import BorrowCheck.BC.Proofs.SubstDeclSyntax
+public import BorrowCheck.BC.Proofs.Subtyping
 
 /-!
 # Instantiating a declaration under a function-pointer binder

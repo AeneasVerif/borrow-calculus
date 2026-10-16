@@ -40,7 +40,7 @@ theorem lftSubst_map (σ : BC.Subst) (f_d : BC.FunDecl) (αs : List Lifetime) (�
 
 /-- A substitution whose types are closed is unchanged under a binder. -/
 theorem _root_.BorrowCheck.BC.Subst.shift_eq_of_LC {σ : BC.Subst}
-    (hσ : ∀ a, (σ.ty a).LC []) : σ.shift = σ := by
+    (hσ : ∀ a, (σ.ty a).ClosedIn []) : σ.shift = σ := by
   rcases σ with ⟨l, t⟩
   simp only [BC.Subst.shift, BC.Subst.mk.injEq, true_and]
   funext a
@@ -48,7 +48,7 @@ theorem _root_.BorrowCheck.BC.Subst.shift_eq_of_LC {σ : BC.Subst}
 
 /-- Opening a binder commutes with a substitution whose types are closed. -/
 theorem _root_.BorrowCheck.BC.Value.subst_openLft {σ : BC.Subst}
-    (hσ : ∀ a, (σ.ty a).LC []) (βs : List (Option Lifetime)) (τ : BC.Value) :
+    (hσ : ∀ a, (σ.ty a).ClosedIn []) (βs : List (Option Lifetime)) (τ : BC.Value) :
     ∀ k, (τ.openLft k βs).subst σ = (τ.subst σ).openLft k (βs.map (·.map σ.lft)) := by
   have hsh := BC.Subst.shift_eq_of_LC hσ
   apply BC.Value.rec

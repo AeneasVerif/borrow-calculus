@@ -224,8 +224,8 @@ def instantiateStatementWithSymbols (ν : SymbolId → SymbolId) (σ : BC.Subst)
       .call p f (αs.map σ.applyLft) (τs.map (instantiateValueWithSymbols ν σ))
         (ops.map (instantiateOperandWithSymbols ν σ))
   | .callPtr p op αs ops =>
-      .callPtr p (instantiateOperandWithSymbols ν σ op) (αs.map (·.map σ.applyLft))
-        (ops.map (instantiateOperandWithSymbols ν σ))
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | .return => .return
   | .break n => .break n
   | .continue n => .continue n

@@ -21,9 +21,9 @@ theorem Value.Endable.resLoan_dead {res vis : Bool} {ℓ : LoanId}
   cases res with
   | false => exact (hw.2.2.2.2.2.2.2.1 rfl).2
   | true =>
-      have hmb : (BC.Value.mutBorrow α p c.toBC).WellFormedRec D Δ.toBC :=
-        BC.Value.WellFormedRec.mutBorrow_iff.mpr
-          ⟨hw.2.2.2.2.1.symm, hw.2.2.2.2.2.2.2.2.2.1, hw.2.2.2.1.toBC⟩
+      have hmb : (BC.Value.mutBorrow α p c.toBC).WellFormedL D Δ.toBC :=
+        BC.Value.WellFormedL.mutBorrow_iff.mpr
+          ⟨hw.2.2.2.2.1.symm, hw.2.2.2.2.2.2.2.2.2.1.toL, hw.2.2.2.1.toBC⟩
       simp only [Value.Endable] at he
       have hmbc : (BC.Value.mutBorrow α p c.toBC).LCv [] :=
         ⟨lftVar_LC_bind α [], hval.2.2.2.2.2.1.toLCv,

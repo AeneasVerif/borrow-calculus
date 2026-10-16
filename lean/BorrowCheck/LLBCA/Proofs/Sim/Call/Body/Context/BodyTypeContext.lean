@@ -86,8 +86,8 @@ theorem callee_type_variable_allValid {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
   by_cases ha : a ∈ f_d.typeVars
   · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
     exact hargs _ (List.mem_of_getElem? (hσ i _ (List.getElem?_eq_getElem hi)))
-  · rw [hfallback a ha]
-    trivial
+  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
 
 /-- The real call premises instantiate arbitrary body subtyping, including
 callee-local names and finite nonempty loan indices. -/

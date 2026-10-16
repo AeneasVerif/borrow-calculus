@@ -85,20 +85,20 @@ theorem SharedVDTF.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Va
 
 theorem SubtypeDTF.toCompat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeDTF D Δ Γ Α v₀ v₁)
-    (h₀ : v₀.WellFormedRec D Δ) : Compat D v₀ v₁ :=
+    (h₀ : v₀.WellFormedL D Δ) : Compat D v₀ v₁ :=
   h.toSubtype.toCompatRec hD h₀
 
 /-- `SubtypeDTF.toCompat` read from the target. -/
 theorem SubtypeDTF.toCompat_target {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeDTF D Δ Γ Α v₀ v₁)
-    (h₁ : v₁.WellFormedRec D Δ) : Compat D v₀ v₁ :=
+    (h₁ : v₁.WellFormedL D Δ) : Compat D v₀ v₁ :=
   h.toSubtype.toCompatRec_target hD h₁
 
 /-- Trans-free subtyping preserves recursive well-formedness. -/
-theorem SubtypeDTF.wellFormedRec_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+theorem SubtypeDTF.wellFormedL_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeDTF D Δ Γ Α v₀ v₁) :
-    v₀.WellFormedRec D Δ ↔ v₁.WellFormedRec D Δ :=
-  h.toSubtype.wellFormedRec_iff hD
+    v₀.WellFormedL D Δ ↔ v₁.WellFormedL D Δ :=
+  h.toSubtype.wellFormedL_iff hD
 
 /-! ### The composition package carried at variance-indexed premises
 

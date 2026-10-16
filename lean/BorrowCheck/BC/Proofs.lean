@@ -5,10 +5,14 @@ public import BorrowCheck.BC.Proofs.Lifetime
 public import BorrowCheck.BC.Proofs.LftVar
 public import BorrowCheck.BC.Proofs.Binders
 public import BorrowCheck.BC.Proofs.Declarations
+public import BorrowCheck.BC.Proofs.SubtypingBase
+public import BorrowCheck.BC.Proofs.Rename
+public import BorrowCheck.BC.Proofs.SubtypingRename
 public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.WellFormed
 public import BorrowCheck.BC.Proofs.Path
 public import BorrowCheck.BC.Proofs.Reorganization
+public import BorrowCheck.BC.Proofs.SubstDeclSyntax
 public import BorrowCheck.BC.Proofs.SubstDecl
 public import BorrowCheck.BC.Proofs.Variance
 public import BorrowCheck.BC.Proofs.VarianceTransport
@@ -35,7 +39,6 @@ public import BorrowCheck.BC.Proofs.HR.ClosedRec
 public import BorrowCheck.BC.Proofs.HR.Desanitize
 public import BorrowCheck.BC.Proofs.HR.LCvSubst
 public import BorrowCheck.BC.Proofs.HR.Open
-public import BorrowCheck.BC.Proofs.HR.FOpen
 
 @[expose] public section
 

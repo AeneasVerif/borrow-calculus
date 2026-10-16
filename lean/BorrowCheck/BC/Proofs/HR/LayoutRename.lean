@@ -38,12 +38,12 @@ private theorem fix_foldl {k : Option Lifetime → Option Lifetime} {τs : List 
     only changes its layout annotations. -/
 theorem Value.layoutEquivalent_mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {k : Option Lifetime → Option Lifetime} (hk0 : k none = none) :
-    ∀ τ : Value, τ.WellFormedRec D Δ → (∀ x ∈ τ.lifetimes, k (some x) = some x) →
+    ∀ τ : Value, τ.WellFormedL D Δ → (∀ x ∈ τ.lifetimes, k (some x) = some x) →
       Value.LayoutEquivalent D τ (τ.mapOptLifetimes k) := by
   have hlist : ∀ τs : List Value,
-      (∀ τ ∈ τs, τ.WellFormedRec D Δ → (∀ x ∈ τ.lifetimes, k (some x) = some x) →
+      (∀ τ ∈ τs, τ.WellFormedL D Δ → (∀ x ∈ τ.lifetimes, k (some x) = some x) →
         Value.LayoutEquivalent D τ (τ.mapOptLifetimes k)) →
-      (∀ τ ∈ τs, τ.WellFormedRec D Δ) → (∀ τ ∈ τs, ∀ x ∈ τ.lifetimes, k (some x) = some x) →
+      (∀ τ ∈ τs, τ.WellFormedL D Δ) → (∀ τ ∈ τs, ∀ x ∈ τ.lifetimes, k (some x) = some x) →
       ∀ i (hi : i < τs.length) (hi' : i < (τs.map (Value.mapOptLifetimes k)).length),
         Value.LayoutEquivalent D τs[i] (τs.map (Value.mapOptLifetimes k))[i] := by
     intro τs ih hw hk i hi _
@@ -57,13 +57,13 @@ theorem Value.layoutEquivalent_mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed)
       exact .refl (by simp only [Value.mapOptLifetimes])
   | tuple τs ih =>
       intro hw hk
-      simp only [Value.WellFormedRec.tuple_iff] at hw
+      simp only [Value.WellFormedL.tuple_iff] at hw
       simp only [Value.lifetimes] at hk
       exact .tuple rfl (by simp only [Value.mapOptLifetimes]) (by simp)
         (fun i hi => hlist τs ih hw (fix_foldl hk) i hi (by simpa using hi))
   | mutBorrow α p c ihp ihc =>
       intro hw hk
-      simp only [Value.WellFormedRec.mutBorrow_iff] at hw
+      simp only [Value.WellFormedL.mutBorrow_iff] at hw
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
       rw [hfix α (fun x hx => hk x (Or.inl (Or.inl hx)))]
@@ -71,28 +71,28 @@ theorem Value.layoutEquivalent_mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed)
         (ihc hw.2.2 (fun x hx => hk x (Or.inr hx)))
   | shrBorrow α τ ih =>
       intro hw hk
-      simp only [Value.WellFormedRec.shrBorrow_iff] at hw
+      simp only [Value.WellFormedL.shrBorrow_iff] at hw
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
       rw [hfix α (fun x hx => hk x (Or.inl hx))]
       exact .shrBorrow rfl rfl (ih hw (fun x hx => hk x (Or.inr hx)))
   | mutLoan α τ ih =>
       intro hw hk
-      simp only [Value.WellFormedRec.mutLoan_iff] at hw
+      simp only [Value.WellFormedL.mutLoan_iff] at hw
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
       rw [hfix α (fun x hx => hk x (Or.inl hx))]
       exact .mutLoan rfl rfl (ih hw (fun x hx => hk x (Or.inr hx)))
   | shrLoan α τ ih =>
       intro hw hk
-      simp only [Value.WellFormedRec.shrLoan_iff] at hw
+      simp only [Value.WellFormedL.shrLoan_iff] at hw
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
       rw [hfix α (fun x hx => hk x (Or.inl hx))]
       exact .shrLoan rfl rfl (ih hw (fun x hx => hk x (Or.inr hx)))
   | resBorrow α p β f ihp ihf =>
       intro hw hk
-      simp only [Value.WellFormedRec.resBorrow_iff] at hw
+      simp only [Value.WellFormedL.resBorrow_iff] at hw
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
       rw [hfix α (fun x hx => hk x (Or.inl (Or.inl (Or.inl hx)))),
@@ -101,7 +101,7 @@ theorem Value.layoutEquivalent_mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed)
         (ihf hw.2.2 (fun x hx => hk x (Or.inr hx)))
   | resLoan α p c β f ihp ihc ihf =>
       intro hw hk
-      simp only [Value.WellFormedRec.resLoan_iff] at hw
+      simp only [Value.WellFormedL.resLoan_iff] at hw
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
       rw [hfix α (fun x hx => hk x (Or.inl (Or.inl (Or.inl (Or.inl hx))))),
@@ -112,12 +112,12 @@ theorem Value.layoutEquivalent_mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed)
         (ihf hw.2.2.2.2 (fun x hx => hk x (Or.inr hx)))
   | box τ ih =>
       intro hw hk
-      simp only [Value.WellFormedRec.box_iff] at hw
+      simp only [Value.WellFormedL.box_iff] at hw
       simp only [Value.lifetimes] at hk
       exact .box rfl (by simp only [Value.mapOptLifetimes]) (ih hw hk)
   | adt T αs τs ih =>
       intro hw hk
-      rw [Value.WellFormedRec.adt_iff] at hw
+      rw [Value.WellFormedL.adt_iff] at hw
       obtain ⟨⟨T_d, hd, _, _⟩, hws⟩ := hw
       simp only [Value.lifetimes, Finset.mem_union] at hk
       have hαs : αs.map (LftVar.mapFree k) = αs := by
@@ -131,7 +131,7 @@ theorem Value.layoutEquivalent_mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed)
           (by simpa using hi))
   | cons T n τs υs _ ihυ =>
       intro hw hk
-      rw [Value.WellFormedRec.cons_iff] at hw
+      rw [Value.WellFormedL.cons_iff] at hw
       simp only [Value.lifetimes] at hk
       simp only [Value.mapOptLifetimes]
       refine .cons rfl rfl (by simp) (fun i hi => ?_) (by simp)
@@ -140,30 +140,15 @@ theorem Value.layoutEquivalent_mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed)
       exact Value.compat_mapOptLifetimesRec hD k (hw.1 _ (List.getElem_mem hi))
   | bot τ _ =>
       intro hw _
-      simp only [Value.WellFormedRec.bot_iff] at hw
+      simp only [Value.WellFormedL.bot_iff] at hw
       exact .bot rfl (by simp only [Value.mapOptLifetimes])
         (Value.compat_mapOptLifetimesRec hD k hw)
   | fnPtr n C τs τ ihs ih =>
-      intro hw hk
-      simp only [Value.WellFormedRec.fnPtr_iff] at hw
-      simp only [Value.lifetimes, Finset.mem_union] at hk
-      have hC : LftVarConstraint.mapFree k C = C := by
-        refine (List.map_congr_left (g := id) (fun c hc => ?_)).trans (List.map_id C)
-        have hmem : ∀ x, x ∈ LftVar.freeLifetimes c.shorter ∨
-            x ∈ LftVar.freeLifetimes c.longer → x ∈ LftVarConstraint.lifetimes C := by
-          intro x hx
-          exact LftVarConstraint.mem_lifetimes_iff.mpr ⟨c, hc, hx⟩
-        rw [hfix c.shorter (fun x hx => hk x (Or.inl (Or.inl (hmem x (Or.inl hx))))),
-          hfix c.longer (fun x hx => hk x (Or.inl (Or.inl (hmem x (Or.inr hx)))))]
-        rfl
-      simp only [Value.mapOptLifetimes, hC]
-      exact .fnPtr rfl rfl (by simp)
-        (fun i hi => hlist τs ihs hw.1 (fix_foldl (fun x hx => hk x (Or.inl (Or.inr hx)))) i hi
-          (by simpa using hi))
-        (ih hw.2 (fun x hx => hk x (Or.inr hx)))
+    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
+    sorry
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro hw hk
-      simp only [Value.WellFormedRec.ifThenElse_iff] at hw
+      simp only [Value.WellFormedL.ifThenElse_iff] at hw
       simp only [Value.lifetimes, Finset.mem_union] at hk
       exact .ifThenElse rfl (by simp only [Value.mapOptLifetimes])
         (ih₀ hw.2.1 (fun x hx => hk x (Or.inl hx)))
@@ -268,7 +253,7 @@ theorem SubstOk.keep {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {F : Finset
 /-- `keepIn F` only renames the layout annotations of a type whose other
     lifetimes lie in `F`. -/
 theorem Value.layoutEquivalent_keepIn {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {F : Finset Lifetime} {τ : Value} (hw : τ.WellFormedRec D Δ) (hτ : τ.lifetimes ⊆ F) :
+    {F : Finset Lifetime} {τ : Value} (hw : τ.WellFormedL D Δ) (hτ : τ.lifetimes ⊆ F) :
     Value.LayoutEquivalent D τ (τ.mapOptLifetimes (keepIn F)) :=
   Value.layoutEquivalent_mapOptLifetimes hD rfl τ hw
     (fun x hx => by simp [keepIn, hτ hx])
@@ -280,17 +265,17 @@ theorem Subtype.keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (hdead : ∀ x ∈ F, x ∉ Γ.live → x ∉ Γ'.live)
     (hΑ : ∀ β, some (.free β) ∈ Α → β ∈ F)
     (h₀ : τ₀.lifetimes ⊆ F) (h₁ : τ₁.lifetimes ⊆ F)
-    (hw₀ : τ₀.WellFormedRec D Δ) (hlc₀ : τ₀.LCv []) (hlc₁ : τ₁.LCv [])
+    (hw₀ : τ₀.WellFormedL D Δ) (hlc₀ : τ₀.LCv []) (hlc₁ : τ₁.LCv [])
     (h : Subtype D Δ Γ Α τ₀ τ₁) :
     Subtype D Δ Γ' Α τ₀ τ₁ := by
-  have hw₁ : τ₁.WellFormedRec D Δ := (h.wellFormedRec_iff hD).mp hw₀
+  have hw₁ : τ₁.WellFormedL D Δ := (h.wellFormedL_iff hD).mp hw₀
   have hs := Subtype.substDecl hD h Γ' (SubstOk.keep (Δ := Δ) hF hcon hdead)
     hw₀.arityOk hw₁.arityOk
   rw [image_keepArgs hΑ, substDecl_keepArgs, substDecl_keepArgs] at hs
   have he₀ := Value.layoutEquivalent_keepIn hD hw₀ h₀
   have he₁ := Value.layoutEquivalent_keepIn hD hw₁ h₁
-  have hw₀' := (Compat.wellFormedRec_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₀)).mp hw₀
-  have hw₁' := (Compat.wellFormedRec_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₁)).mp hw₁
+  have hw₀' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₀)).mp hw₀
+  have hw₁' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₁)).mp hw₁
   exact .transRule (he₀.subtypeRecV hD Δ Γ' Α hlc₀ hw₀ hw₀').1
     (.transRule hs (he₁.subtypeRecV hD Δ Γ' Α hlc₁ hw₁ hw₁').2)
 
@@ -300,17 +285,17 @@ theorem SharedSubtype.keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (hF : Γ.live ⊆ F) (hcon : ∀ c ∈ Γ.constraints, c ∈ Γ'.constraints)
     (hdead : ∀ x ∈ F, x ∉ Γ.live → x ∉ Γ'.live)
     (h₀ : τ₀.lifetimes ⊆ F) (h₁ : τ₁.lifetimes ⊆ F)
-    (hw₀ : τ₀.WellFormedRec D Δ) (hlc₀ : τ₀.LCv []) (hlc₁ : τ₁.LCv [])
+    (hw₀ : τ₀.WellFormedL D Δ) (hlc₀ : τ₀.LCv []) (hlc₁ : τ₁.LCv [])
     (h : SharedSubtype D Δ Γ τ₀ τ₁) :
     SharedSubtype D Δ Γ' τ₀ τ₁ := by
-  have hw₁ : τ₁.WellFormedRec D Δ := (h.wellFormedRec_iff hD).mp hw₀
+  have hw₁ : τ₁.WellFormedL D Δ := (h.wellFormedL_iff hD).mp hw₀
   have hs := SharedSubtype.substDecl hD h Γ' (SubstOk.keep (Δ := Δ) hF hcon hdead)
     hw₀.arityOk hw₁.arityOk
   rw [substDecl_keepArgs, substDecl_keepArgs] at hs
   have he₀ := Value.layoutEquivalent_keepIn hD hw₀ h₀
   have he₁ := Value.layoutEquivalent_keepIn hD hw₁ h₁
-  have hw₀' := (Compat.wellFormedRec_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₀)).mp hw₀
-  have hw₁' := (Compat.wellFormedRec_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₁)).mp hw₁
+  have hw₀' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₀)).mp hw₀
+  have hw₁' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₁)).mp hw₁
   exact .transRule ((he₀.subtypeRecV hD Δ Γ' ∅ hlc₀ hw₀ hw₀').1.toSharedRec hD hw₀)
     (.transRule hs ((he₁.subtypeRecV hD Δ Γ' ∅ hlc₁ hw₁ hw₁').2.toSharedRec hD hw₁'))
 
@@ -320,13 +305,13 @@ theorem Forgettable.keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (hF : Γ.live ⊆ F) (hcon : ∀ c ∈ Γ.constraints, c ∈ Γ'.constraints)
     (hdead : ∀ x ∈ F, x ∉ Γ.live → x ∉ Γ'.live)
     (hΑ : ∀ β, some (.free β) ∈ Α → β ∈ F)
-    (hτ : τ.lifetimes ⊆ F) (hw : τ.WellFormedRec D Δ) (hlc : τ.LCv [])
+    (hτ : τ.lifetimes ⊆ F) (hw : τ.WellFormedL D Δ) (hlc : τ.LCv [])
     (h : Forgettable D Δ Γ Α inside τ) :
     Forgettable D Δ Γ' Α inside τ := by
   have hs := Forgettable.substDecl hD h Γ' (SubstOk.keep (Δ := Δ) hF hcon hdead) hw.arityOk
   rw [image_keepArgs hΑ, substDecl_keepArgs] at hs
   have he := Value.layoutEquivalent_keepIn hD hw hτ
-  have hw' := (Compat.wellFormedRec_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw)).mp hw
+  have hw' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw)).mp hw
   exact Forgettable.of_subtypeRecV hD hw hlc (he.subtypeRecV hD Δ Γ' Α hlc hw hw').1 hs
 
 end BorrowCheck.BC

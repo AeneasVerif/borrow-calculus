@@ -60,7 +60,7 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
           | false => simpa only [Value.toBC] using h.targetWf.toBC
           | true =>
               simpa only [Value.toBC] using
-                BC.Value.WellFormedRec.shrLoan_iff.mpr h.targetWf.toBC))
+                BC.Value.WellFormedL.shrLoan_iff.mpr h.targetWf.toBC))
         hsourceCompat
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>

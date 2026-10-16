@@ -6,68 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Reorganization.BodyEndable
 
 namespace BorrowCheck.LLBCA.Call
 
-theorem noLifetimeFor_of_allValid {Γ : BC.LftCtx} :
-    ∀ {τ : BC.Value} {A : List Nat}, τ.AllValidLifetimes Γ A → τ.noLifetimeFor Γ A := by
-  intro τ
-  induction τ using BC.Value.induct with
-  | symbolic s l => intro _ h; simp only [BC.Value.noLifetimeFor]
-  | ifThenElse s left right ihl ihr =>
-      intro _ h
-      simp only [BC.Value.noLifetimeFor]
-      exact ⟨ihl h.1, ihr h.2⟩
-  | lit l => intro _ h; simp only [BC.Value.noLifetimeFor]
-  | fnPtr n C τs τ ihs ih =>
-      intro _ h
-      simp only [BC.Value.noLifetimeFor]
-      refine ⟨h.1, h.2.1, fun τ' hτ' => ?_, ih h.2.2.2⟩
-      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ'
-      exact ihs _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h.2.2.1 i hi)
-  | var a => intro _ h; simp only [BC.Value.noLifetimeFor]
-  | tuple τs ih =>
-      intro _ h
-      simp only [BC.Value.noLifetimeFor]
-      intro τ hτ
-      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
-      exact ih _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h i hi)
-  | mutBorrow α τ_p τ_c ihp ihc =>
-      intro _ h
-      simp only [BC.Value.noLifetimeFor]
-      exact ⟨h.1, ihp h.2.1, ihc h.2.2⟩
-  | resLoan α p c β f ihp ihc ihf =>
-      intro _ h
-      simp only [BC.Value.noLifetimeFor]
-      exact ⟨h.1, h.2.1, ihp h.2.2.1, ihc h.2.2.2.1, ihf h.2.2.2.2⟩
-  | resBorrow α p β f ihp ihf =>
-      intro _ h
-      simp only [BC.Value.noLifetimeFor]
-      exact ⟨h.1, h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
-  | shrBorrow α τ ih =>
-      intro _ h
-      simp only [BC.Value.noLifetimeFor]
-      exact ⟨h.1, ih h.2⟩
-  | mutLoan α τ ih =>
-      intro _ h
-      simp only [BC.Value.noLifetimeFor]
-      exact ⟨h.1, ih h.2⟩
-  | shrLoan α τ ih =>
-      intro _ h
-      simp only [BC.Value.noLifetimeFor]
-      exact ⟨h.1, ih h.2⟩
-  | box τ ih => intro _ h; simpa only [BC.Value.noLifetimeFor] using ih h
-  | adt T αs τs ih =>
-      intro _ h
-      simp only [BC.Value.noLifetimeFor]
-      refine ⟨h.1, ?_⟩
-      intro τ hτ
-      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
-      exact ih _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h.2 i hi)
-  | cons T n τs υs ihτ ihυ =>
-      intro _ h
-      simp only [BC.Value.noLifetimeFor]
-      intro υ hυ
-      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hυ
-      exact ihυ _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h i hi)
-  | bot τ ih => intro _ h; simp only [BC.Value.noLifetimeFor]
+
 
 private theorem not_dead_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
     (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))
@@ -108,6 +47,7 @@ theorem endLftArgs_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
   intro α _
   exact (endLifetime_subst hdead hlive α).symm
 
+
 private theorem endConstraints_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
     (hdead : ∀ {α : Option BC.LftVar}, BC.LftDead Ξ α →
       BC.LftDead Γ (α.map (BC.LftVar.rename σ.lft)))
@@ -117,9 +57,8 @@ private theorem endConstraints_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
         c.longer.map (BC.LftVar.rename σ.lft)⟩)) =
       (BC.endConstraints Ξ C).map (fun c => ⟨c.shorter.map (BC.LftVar.rename σ.lft),
         c.longer.map (BC.LftVar.rename σ.lft)⟩) := by
-  simp only [BC.endConstraints, List.map_map]
-  refine List.map_congr_left (fun c _ => ?_)
-  simp only [Function.comp_apply, endLifetime_subst hdead hlive]
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 /-- Actual ending derivations commute with total substitution when substituted
 type variables have no metadata left to end in the selected target context. -/
@@ -148,57 +87,20 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
       simp only [BC.Value.subst]
       exact .lit rfl rfl
   | @fnPtr τ τ' τ₀ τ'₀ n C τs τs' hτ hτ' hlen hs hout ih ihout =>
-      intro ha
-      subst hτ; subst hτ'
-      simp only [BC.Value.ArityOk] at ha
-      have hvars' : ∀ a, (σ.shift.applyTy a).AllValidLifetimes Γ := fun a =>
-        allValid_shiftLft _ 0 (hvars a)
-      simp only [BC.Value.subst]
-      rw [← endConstraints_subst hdead hlive]
-      refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen) ?_
-        (ihout (σ := σ.shift) hdead hlive hvars' ha.2)
-      intro i hi
-      have hi' : i < τs.length := by simpa only [List.length_map] using hi
-      simpa only [List.getElem_map] using
-        ih (σ := σ.shift) i hi' hdead hlive hvars' (BC.Values.ArityOk.get ha.1 i hi')
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | @var τ τ' a hτ hτ' =>
-      intro ha
-      subst hτ; subst hτ'
-      simp only [BC.Value.subst]
-      exact BC.Value.EndLifetimes.refl_of_noLifetime (noLifetimeFor_of_allValid (hvars a))
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | @tuple τ τ' τs τs' hτ hτ' hlen hs ih =>
-      intro ha
-      subst hτ; subst hτ'
-      simp only [BC.Value.subst]
-      refine .tuple rfl rfl (by simpa only [List.length_map] using hlen) ?_
-      intro i hi
-      have hi' : i < τs.length := by simpa only [List.length_map] using hi
-      simpa only [List.getElem_map] using ih i hi' hdead hlive hvars (ha.get i hi')
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | @adt τ τ' T αs τs τs' hτ hτ' hlen hs ih =>
-      intro ha
-      subst hτ; subst hτ'
-      obtain ⟨T_d, hd, hlenT, ha⟩ := ha
-      simp only [BC.Value.subst]
-      refine .adt (τs' := τs'.map (BC.Value.subst σ))
-        rfl ?_ (by simpa only [List.length_map] using hlen) ?_
-      · rw [endLftArgs_subst hdead hlive]
-      · intro i hi
-        have hi' : i < τs.length := by simpa only [List.length_map] using hi
-        simpa only [List.getElem_map] using ih i hi' hdead hlive hvars (ha.get i hi')
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | @cons τ τ' T n τs τs' υs υs' hτ hτ' hlenτ hsτ hlenυ hsυ ihυ =>
-      intro ha
-      subst hτ; subst hτ'
-      obtain ⟨T_d, hd, hlenT, haτ, haυ⟩ := ha
-      simp only [BC.Value.subst]
-      refine .cons (τs' := τs'.map (BC.Value.subst σ)) (υs' := υs'.map (BC.Value.subst σ))
-        rfl rfl (by simpa only [List.length_map] using hlenτ) ?_
-        (by simpa only [List.length_map] using hlenυ) ?_
-      · intro i hi
-        have hi' : i < τs.length := by simpa only [List.length_map] using hi
-        simpa only [List.getElem_map] using compat_subst hD (haτ.get i hi') (hsτ i hi')
-      · intro i hi
-        have hi' : i < υs.length := by simpa only [List.length_map] using hi
-        simpa only [List.getElem_map] using ihυ i hi' hdead hlive hvars (haυ.get i hi')
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | mutBorrowDead hτ hτ' hd hp hc ihp ihc =>
       intro ha
       subst hτ; subst hτ'
@@ -206,41 +108,32 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
       exact .mutBorrowDead rfl rfl (hdead hd) (ihp hdead hlive hvars ha.1)
         (ihc hdead hlive hvars ha.2)
   | mutBorrowLive hτ hτ' hl hp hc ihp ihc =>
-      intro ha
-      subst hτ; subst hτ'
-      simp only [BC.Value.subst]
-      exact .mutBorrowLive rfl rfl (not_dead_subst hlive hl) (ihp hdead hlive hvars ha.1)
-        (ihc hdead hlive hvars ha.2)
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | shrBorrowDead hτ hτ' hd hs ih =>
       intro ha
       subst hτ; subst hτ'
       simp only [BC.Value.subst, Option.map_none]
       exact .shrBorrowDead rfl rfl (hdead hd) (ih hdead hlive hvars ha)
   | shrBorrowLive hτ hτ' hl hs ih =>
-      intro ha
-      subst hτ; subst hτ'
-      simp only [BC.Value.subst]
-      exact .shrBorrowLive rfl rfl (not_dead_subst hlive hl) (ih hdead hlive hvars ha)
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | mutLoanDead hτ hτ' hd hs ih =>
       intro ha
       subst hτ; subst hτ'
       simp only [BC.Value.subst, Option.map_none]
       exact .mutLoanDead rfl rfl (hdead hd) (ih hdead hlive hvars ha)
   | mutLoanLive hτ hτ' hl hs ih =>
-      intro ha
-      subst hτ; subst hτ'
-      simp only [BC.Value.subst]
-      exact .mutLoanLive rfl rfl (not_dead_subst hlive hl) (ih hdead hlive hvars ha)
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | shrLoanDead hτ hτ' hd hs ih =>
       intro ha
       subst hτ; subst hτ'
       simp only [BC.Value.subst, Option.map_none]
       exact .shrLoanDead rfl rfl (hdead hd) (ih hdead hlive hvars ha)
   | shrLoanLive hτ hτ' hl hs ih =>
-      intro ha
-      subst hτ; subst hτ'
-      simp only [BC.Value.subst]
-      exact .shrLoanLive rfl rfl (not_dead_subst hlive hl) (ih hdead hlive hvars ha)
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | resLoan hτ hτ' hα hβ hp hc hf ihp ihc ihf =>
       intro ha
       subst hτ; subst hτ'

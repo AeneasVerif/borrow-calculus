@@ -75,7 +75,7 @@ private theorem wf_latestFuture {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
     {Α : BC.LftSet} {allowDead : Bool}
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hread : Read v Q (.mutLoan vis ℓ α₀ α τ_f τs)) :
-    BC.Value.WellFormedRec D Δ.toBC (latestFuture τ_f τs) :=
+    BC.Value.WellFormedL D Δ.toBC (latestFuture τ_f τs) :=
   mutLoan_wf_view (hwf.read hread).choose_spec (latestFuture_mem τ_f τs)
 
 /-- Membership in the index a shared loan hands to its payload. -/

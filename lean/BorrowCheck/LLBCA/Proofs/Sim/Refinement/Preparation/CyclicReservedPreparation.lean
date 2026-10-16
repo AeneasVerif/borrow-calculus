@@ -87,6 +87,7 @@ theorem PlaceEval.crb_step
   | enterVirtualBottom hv | cyclicMutLoan hv | fieldTuple hv | fieldAdt hv
   | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
 
+
 theorem Call.SupportedMatchPreparation.finish_reserved_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     {pre π_l : Path} {ℓ : LoanId} {b₀ β_l : Lifetime} {β : Option Lifetime} {vis : Bool}
@@ -118,7 +119,7 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
   have himage : BC.SharedSubtype D Δ.toBC Γ w.toBC initial :=
     .transRule (htyped.toSharedRec hwf₁.declsWf hcurrentW.toBC)
       (.transRule (hbase₁.toSharedRec hwf₁.declsWf
-        (Env.wellFormed_read_at hwf₁.bindingsWf hr₁).2.2.2.2.2.2.1) hbase)
+        (Env.wellFormed_read_at hwf₁.bindingsWf hr₁).2.2.2.2.2.2.1.toL) hbase)
   obtain ⟨bases, hsnap, htable, hi₂⟩ := Call.SupportedMatchPreparation.snapshot_all hi₁
   have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
     hwread hli hlci htable himage hnew hcf

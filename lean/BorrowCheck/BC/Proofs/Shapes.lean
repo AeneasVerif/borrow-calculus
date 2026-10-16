@@ -182,9 +182,10 @@ theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Value} (h : Compat D v₀ v₁
       · simpa using hlen
       · intro j hj hj'
         simpa only [List.getElem_map] using ihArgs j (by simpa using hj)
-  | fnPtr he0 he1 hlen _ _ ihs ih =>
+  | fnPtr he0 he1 _ _ hlen _ _ _ _ ihs ih =>
       subst he0
       subst he1
+      simp only [Value.shape_openBody] at ihs ih
       simp only [Value.shape, Shape.fnPtr.injEq, ih, and_true]
       apply List.ext_getElem
       · simpa using hlen

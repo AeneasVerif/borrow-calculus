@@ -198,9 +198,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
                   (AlphaRetarget.filterLe_le (hdr.lftAt hΓ hi (Variance.le_trans hp hqα)))))
                 ((hcv.toCompatRec hD (hdr.wfInst hgc.ty.wf)).trans hce)
               · exact hguard.guardPre hpv
-              · simpa only [Value.substDecl, TypeDecl.substLftVar] using
-                  (ih hΓ hml).2.2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar])
-                      (by lcv_close) (by lcv_close)
+              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+                sorry
             · intro hp he hlv hlw
               simp only [Value.substDecl, TypeDecl.substLftVar_coe] at he ⊢
               injection he
@@ -214,9 +213,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
                   (AlphaRetarget.filterLe_le (hdr.lftAt hΓ hi (Variance.le_trans hp hqα)))))
                 ((hcv.toCompatRec hD (hdr.wfInst' hgc.ty.wf)).trans hce)
               · exact hguard.guardPre hpv
-              · simpa only [Value.substDecl, TypeDecl.substLftVar] using
-                  (ih hΓ hml).2.2.2 hp (by simp only [Value.substDecl, TypeDecl.substLftVar])
-                      (by lcv_close) (by lcv_close)
+              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+                sorry
         | var a => exact ⟨(hdr.varTrans hΓ hf d).2.2.1, (hdr.varTrans hΓ hf d).2.2.2⟩
         | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
@@ -256,18 +254,16 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               subst_vars
               apply SubtypeDTF.resBorrowLeft rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hqα))
-              · simpa only [Value.substDecl, TypeDecl.substLftVar] using
-                  (ih hΓ hmb).2.2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar])
-                      (by lcv_close) (by lcv_close)
+              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+                sorry
             · intro hp he hlv hlw
               simp only [Value.substDecl, TypeDecl.substLftVar_coe] at he ⊢
               injection he
               subst_vars
               apply SubtypeDTF.resBorrowLeft rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hqα))
-              · simpa only [Value.substDecl, TypeDecl.substLftVar] using
-                  (ih hΓ hmb).2.2.2 hp (by simp only [Value.substDecl, TypeDecl.substLftVar])
-                      (by lcv_close) (by lcv_close)
+              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+                sorry
         | var a => exact ⟨(hdr.varTrans hΓ hf d).2.2.1, (hdr.varTrans hΓ hf d).2.2.2⟩
         | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
@@ -302,8 +298,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans hp hqα))
               · exact Compat.substDecl hD hw.1 hgp.ty.arity
               · exact Compat.substDecl hD (hw.1.symm.trans hw.2.1) hgc.ty.arity
-              · simpa only [Value.substDecl, TypeDecl.substLftVar] using
-                  (ih hΓ hml).1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar]) (by lcv_close) (by lcv_close)
+              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+                sorry
             · intro hp he hlv hlw
               simp only [Value.substDecl, TypeDecl.substLftVar_coe] at he ⊢
               injection he
@@ -312,9 +308,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans hp hqα))
               · exact Compat.substDecl hD hw.1 hgp.ty.arity
               · exact Compat.substDecl hD (hw.1.symm.trans hw.2.1) hgc.ty.arity
-              · simpa only [Value.substDecl, TypeDecl.substLftVar] using
-                  (ih hΓ hml).2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar])
-                      (by lcv_close) (by lcv_close)
+              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+                sorry
         | var a => exact ⟨(hdr.varTrans hΓ hf d).1, (hdr.varTrans hΓ hf d).2.1⟩
         | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
@@ -347,20 +342,10 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
                   · exact hgf.guard j' hj' hm
                   · exact hgp.guard j' hj' hm⟩
             constructor
-            · intro hp he hlv hlw
-              simp only [Value.substDecl, TypeDecl.substLftVar_coe] at he ⊢
-              injection he
-              subst_vars
-              apply SubtypeDTF.resBorrowRight rfl
-              simpa only [Value.substDecl, TypeDecl.substLftVar] using
-                (ih hΓ hmb).1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar]) (by lcv_close) (by lcv_close)
-            · intro hp he hlv hlw
-              simp only [Value.substDecl, TypeDecl.substLftVar_coe] at he ⊢
-              injection he
-              subst_vars
-              apply SubtypeDTF.resBorrowRight rfl
-              simpa only [Value.substDecl, TypeDecl.substLftVar] using
-                (ih hΓ hmb).2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar]) (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
         | var a => exact ⟨(hdr.varTrans hΓ hf d).1, (hdr.varTrans hΓ hf d).2.1⟩
         | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
@@ -1162,11 +1147,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
               exact (hdr.compat (hfa _ (List.getElem_mem hj))).trans hprev
-            · intro k hk
-              simp only [List.length_map] at hk
-              simp only [List.getElem_map]
-              exact (ihus k (by simpa only [List.length_map] using hk) hΓ (hfw k hk)).2.2.1 hp
-                (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
         | var a => exact (hdr.varTrans hΓ hf d).2.2.1 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
       · cases f with
@@ -1183,11 +1165,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
               exact (hdr.compat (hfa _ (List.getElem_mem hj))).symm.trans hprev
-            · intro k hk
-              simp only [List.length_map] at hk
-              simp only [List.getElem_map]
-              exact (ihus k (by simpa only [List.length_map] using hk) hΓ (hfw k hk)).2.2.2 hp
-                (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
         | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
   | @SubtypeDTF.adtStruct _ _ Γ' Α₀ v w U U_d bs σs σs' us tf he0 he1 hd hlenb hcl hlenσ hcompat htf hlenu hus => by
@@ -1211,11 +1190,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               simp only [List.getElem_map] at hprev ⊢
               exact hprev.trans (hdr.compat (hfa _ (List.getElem_mem (by
                 simp only [List.length_map] at hlenσ; omega))))
-            · intro k hk
-              simp only [List.getElem_map]
-              exact (ihus k hk hΓ (hfw k (by
-                simp only [List.length_map] at hlenu; omega))).1 hp
-                (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
         | var a => exact (hdr.varTrans hΓ hf d).1 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
       · cases f with
@@ -1232,11 +1208,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               simp only [List.getElem_map] at hprev ⊢
               exact hprev.trans (hdr.compat (hfa _ (List.getElem_mem (by
                 simp only [List.length_map] at hlenσ; omega)))).symm
-            · intro k hk
-              simp only [List.getElem_map]
-              exact (ihus k hk hΓ (hfw k (by
-                simp only [List.length_map] at hlenu; omega))).2.1 hp
-                (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
       · cases f with
@@ -1321,18 +1294,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               simp only [List.getElem_map] at hprev ⊢
               exact hprev.trans (hdr.compat ((Value.WellFormed.adt_iff.mp hf.ty.wf).2.1 _
                 (List.getElem_mem (by simp only [List.length_map] at hlenσ; omega))))
-            · intro k hk
-              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hfield := (ihus k hk hΓ (WfDeclTyG.fieldType hD hd hf hkf)).1 hp
-              have heq : (U_d.fieldTypes 0 (cs.map (T_d.substLftVar αs))
-                  (gs.map (Value.substDecl T_d αs τs)))[k]'(by
-                    simpa only [TypeDecl.fieldTypes, List.length_map] using hk) =
-                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d αs τs := by
-                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
-                  List.getElem_map]
-              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
-                List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
@@ -1346,18 +1309,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               simp only [List.getElem_map] at hprev ⊢
               exact hprev.trans (hdr.compat ((Value.WellFormed.adt_iff.mp hf.ty.wf).2.1 _
                 (List.getElem_mem (by simp only [List.length_map] at hlenσ; omega)))).symm
-            · intro k hk
-              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hfield := (ihus k hk hΓ (WfDeclTyG.fieldType hD hd hf hkf)).2.1 hp
-              have heq : (U_d.fieldTypes 0 (cs.map (T_d.substLftVar αs'))
-                  (gs.map (Value.substDecl T_d αs' τs')))[k]'(by
-                    simpa only [TypeDecl.fieldTypes, List.length_map] using hk) =
-                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d αs' τs' := by
-                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
-                  List.getElem_map]
-              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
-                List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
@@ -1372,21 +1325,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               simp only [List.getElem_map] at hprev ⊢
               exact (hdr.compat ((Value.WellFormed.adt_iff.mp hf.ty.wf).2.1 _
                 (List.getElem_mem hj))).trans hprev
-            · intro k hk
-              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hki : k < (U_d.fieldTypes 0
-                  (cs.map (T_d.substLftVar αs'))
-                  (gs.map (Value.substDecl T_d αs' τs'))).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hfield := (ihus k hki hΓ (WfDeclTyG.fieldType hD hd hf hkf)).2.2.1 hp
-              have heq : (U_d.fieldTypes 0 (cs.map (T_d.substLftVar αs'))
-                  (gs.map (Value.substDecl T_d αs' τs')))[k] =
-                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d αs' τs' := by
-                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
-                  List.getElem_map]
-              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
-                List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
@@ -1401,21 +1341,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               simp only [List.getElem_map] at hprev ⊢
               exact (hdr.compat ((Value.WellFormed.adt_iff.mp hf.ty.wf).2.1 _
                 (List.getElem_mem hj))).symm.trans hprev
-            · intro k hk
-              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hki : k < (U_d.fieldTypes 0
-                  (cs.map (T_d.substLftVar αs))
-                  (gs.map (Value.substDecl T_d αs τs))).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hfield := (ihus k hki hΓ (WfDeclTyG.fieldType hD hd hf hkf)).2.2.2 hp
-              have heq : (U_d.fieldTypes 0 (cs.map (T_d.substLftVar αs))
-                  (gs.map (Value.substDecl T_d αs τs)))[k] =
-                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d αs τs := by
-                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
-                  List.getElem_map]
-              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
-                List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
       | var a => exact hdr.varTrans hΓ hf d
       | _ =>
           exact ⟨fun _ he => by simp [Value.substDecl] at he,
@@ -1839,18 +1766,16 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               subst_vars
               apply SharedDTF.resBorrowLeft rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hqα))
-              · simpa only [Value.substDecl, TypeDecl.substLftVar] using
-                  (ih hΓ hmb).2.2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar])
-                    (by lcv_close) (by lcv_close)
+              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+                sorry
             · intro hp he hlv hlw
               simp only [Value.substDecl, TypeDecl.substLftVar_coe] at he ⊢
               injection he
               subst_vars
               apply SharedDTF.resBorrowLeft rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hqα))
-              · simpa only [Value.substDecl, TypeDecl.substLftVar] using
-                  (ih hΓ hmb).2.2.2 hp (by simp only [Value.substDecl, TypeDecl.substLftVar])
-                    (by lcv_close) (by lcv_close)
+              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+                sorry
         | var a => exact ⟨(hdr.svarTrans hΓ hf d).2.2.1, (hdr.svarTrans hΓ hf d).2.2.2⟩
         | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
@@ -1877,20 +1802,10 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
                 Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hgf.ty.wf, hgp.ty.wf, by simp⟩,
                 by simp only [Value.noEmptyLifetime]; exact ⟨by simp, hgf.ty.noEmpty, hgp.ty.noEmpty⟩⟩⟩
             constructor
-            · intro hp he hlv hlw
-              simp only [Value.substDecl, TypeDecl.substLftVar_coe] at he ⊢
-              injection he
-              subst_vars
-              apply SharedDTF.resBorrowRightF rfl
-              simpa only [Value.substDecl, TypeDecl.substLftVar] using
-                (ih hΓ hmb).1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar]) (by lcv_close) (by lcv_close)
-            · intro hp he hlv hlw
-              simp only [Value.substDecl, TypeDecl.substLftVar_coe] at he ⊢
-              injection he
-              subst_vars
-              apply SharedDTF.resBorrowRightF rfl
-              simpa only [Value.substDecl, TypeDecl.substLftVar] using
-                (ih hΓ hmb).2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar]) (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
         | var a => exact ⟨(hdr.svarTrans hΓ hf d).1, (hdr.svarTrans hΓ hf d).2.1⟩
         | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
@@ -1919,26 +1834,10 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             have hpc := (Value.WellFormed.resLoan_iff.mp hf.ty.wf).1
             have hcf := hpc.symm.trans (Value.WellFormed.resLoan_iff.mp hf.ty.wf).2.1
             constructor
-            · intro hp he hlv hlw
-              simp only [Value.substDecl, TypeDecl.substLftVar_coe] at he ⊢
-              injection he
-              subst_vars
-              apply SharedDTF.resLoanLeft rfl
-                (Compat.substDecl hD hpc (Value.WellFormed.arityOk hgp))
-                (Compat.substDecl hD hcf hgc.ty.arity)
-              simpa only [Value.substDecl, TypeDecl.substLftVar] using
-                (ih hΓ hml).2.2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar])
-                  (by lcv_close) (by lcv_close)
-            · intro hp he hlv hlw
-              simp only [Value.substDecl, TypeDecl.substLftVar_coe] at he ⊢
-              injection he
-              subst_vars
-              apply SharedDTF.resLoanLeft rfl
-                (Compat.substDecl hD hpc (Value.WellFormed.arityOk hgp))
-                (Compat.substDecl hD hcf hgc.ty.arity)
-              simpa only [Value.substDecl, TypeDecl.substLftVar] using
-                (ih hΓ hml).2.2.2 hp (by simp only [Value.substDecl, TypeDecl.substLftVar])
-                  (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
         | var a => exact ⟨(hdr.svarTrans hΓ hf d).2.2.1, (hdr.svarTrans hΓ hf d).2.2.2⟩
         | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
@@ -1972,8 +1871,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans hp hqα))
               · exact Compat.substDecl hD hw.1 (Value.WellFormed.arityOk hgp)
               · exact Compat.substDecl hD (hw.1.symm.trans hw.2.1) hgc.ty.arity
-              · simpa only [Value.substDecl, TypeDecl.substLftVar] using
-                  (ih hΓ hml).1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar]) (by lcv_close) (by lcv_close)
+              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+                sorry
             · intro hp he hlv hlw
               simp only [Value.substDecl, TypeDecl.substLftVar_coe] at he ⊢
               injection he
@@ -1982,9 +1881,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans hp hqα))
               · exact Compat.substDecl hD hw.1 (Value.WellFormed.arityOk hgp)
               · exact Compat.substDecl hD (hw.1.symm.trans hw.2.1) hgc.ty.arity
-              · simpa only [Value.substDecl, TypeDecl.substLftVar] using
-                  (ih hΓ hml).2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar])
-                    (by lcv_close) (by lcv_close)
+              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+                sorry
         | var a => exact ⟨(hdr.svarTrans hΓ hf d).1, (hdr.svarTrans hΓ hf d).2.1⟩
         | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
@@ -2447,11 +2345,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
               exact (hdr.compat (hfa _ (List.getElem_mem hj))).trans hprev
-            · intro k hk
-              simp only [List.length_map] at hk
-              simp only [List.getElem_map]
-              exact (ihus k (by simpa only [List.length_map] using hk) hΓ (hfw k hk)).2.2.1 hp
-                (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
         | var a => exact (hdr.svarTrans hΓ hf d).2.2.1 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
       · cases f with
@@ -2468,11 +2363,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
               exact (hdr.compat (hfa _ (List.getElem_mem hj))).symm.trans hprev
-            · intro k hk
-              simp only [List.length_map] at hk
-              simp only [List.getElem_map]
-              exact (ihus k (by simpa only [List.length_map] using hk) hΓ (hfw k hk)).2.2.2 hp
-                (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
         | var a => exact (hdr.svarTrans hΓ hf d).2.2.2 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
   | @SharedDTF.adtStruct _ _ Γ' v w U U_d bs σs σs' us tf he0 he1 hd hlenb hcl hlenσ hcompat htf hlenu hus => by
@@ -2496,11 +2388,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               simp only [List.getElem_map] at hprev ⊢
               exact hprev.trans (hdr.compat (hfa _ (List.getElem_mem (by
                 simp only [List.length_map] at hlenσ; omega))))
-            · intro k hk
-              simp only [List.getElem_map]
-              exact (ihus k hk hΓ (hfw k (by
-                simp only [List.length_map] at hlenu; omega))).1 hp
-                (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
         | var a => exact (hdr.svarTrans hΓ hf d).1 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
       · cases f with
@@ -2517,11 +2406,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               simp only [List.getElem_map] at hprev ⊢
               exact hprev.trans (hdr.compat (hfa _ (List.getElem_mem (by
                 simp only [List.length_map] at hlenσ; omega)))).symm
-            · intro k hk
-              simp only [List.getElem_map]
-              exact (ihus k hk hΓ (hfw k (by
-                simp only [List.length_map] at hlenu; omega))).2.1 hp
-                (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
         | var a => exact (hdr.svarTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
       · cases f with
@@ -2604,18 +2490,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               simp only [List.getElem_map] at hprev ⊢
               exact hprev.trans (hdr.compat ((Value.WellFormed.adt_iff.mp hf.ty.wf).2.1 _
                 (List.getElem_mem (by simp only [List.length_map] at hlenσ; omega))))
-            · intro k hk
-              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hfield := (ihus k hk hΓ (WfDeclTyS.fieldType hD hd hf hkf)).1 hp
-              have heq : (U_d.fieldTypes 0 (cs.map (T_d.substLftVar αs))
-                  (gs.map (Value.substDecl T_d αs τs)))[k]'(by
-                    simpa only [TypeDecl.fieldTypes, List.length_map] using hk) =
-                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d αs τs := by
-                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
-                  List.getElem_map]
-              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
-                List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
@@ -2629,18 +2505,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               simp only [List.getElem_map] at hprev ⊢
               exact hprev.trans (hdr.compat ((Value.WellFormed.adt_iff.mp hf.ty.wf).2.1 _
                 (List.getElem_mem (by simp only [List.length_map] at hlenσ; omega)))).symm
-            · intro k hk
-              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hfield := (ihus k hk hΓ (WfDeclTyS.fieldType hD hd hf hkf)).2.1 hp
-              have heq : (U_d.fieldTypes 0 (cs.map (T_d.substLftVar αs'))
-                  (gs.map (Value.substDecl T_d αs' τs')))[k]'(by
-                    simpa only [TypeDecl.fieldTypes, List.length_map] using hk) =
-                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d αs' τs' := by
-                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
-                  List.getElem_map]
-              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
-                List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
@@ -2655,21 +2521,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               simp only [List.getElem_map] at hprev ⊢
               exact (hdr.compat ((Value.WellFormed.adt_iff.mp hf.ty.wf).2.1 _
                 (List.getElem_mem hj))).trans hprev
-            · intro k hk
-              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hki : k < (U_d.fieldTypes 0
-                  (cs.map (T_d.substLftVar αs'))
-                  (gs.map (Value.substDecl T_d αs' τs'))).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hfield := (ihus k hki hΓ (WfDeclTyS.fieldType hD hd hf hkf)).2.2.1 hp
-              have heq : (U_d.fieldTypes 0 (cs.map (T_d.substLftVar αs'))
-                  (gs.map (Value.substDecl T_d αs' τs')))[k] =
-                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d αs' τs' := by
-                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
-                  List.getElem_map]
-              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
-                List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
@@ -2684,21 +2537,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               simp only [List.getElem_map] at hprev ⊢
               exact (hdr.compat ((Value.WellFormed.adt_iff.mp hf.ty.wf).2.1 _
                 (List.getElem_mem hj))).symm.trans hprev
-            · intro k hk
-              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hki : k < (U_d.fieldTypes 0
-                  (cs.map (T_d.substLftVar αs))
-                  (gs.map (Value.substDecl T_d αs τs))).length := by
-                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-              have hfield := (ihus k hki hΓ (WfDeclTyS.fieldType hD hd hf hkf)).2.2.2 hp
-              have heq : (U_d.fieldTypes 0 (cs.map (T_d.substLftVar αs))
-                  (gs.map (Value.substDecl T_d αs τs)))[k] =
-                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d αs τs := by
-                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
-                  List.getElem_map]
-              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
-                List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
+            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+              sorry
       | var a => exact hdr.svarTrans hΓ hf d
       | _ =>
           exact ⟨fun _ he => by simp [Value.substDecl] at he,

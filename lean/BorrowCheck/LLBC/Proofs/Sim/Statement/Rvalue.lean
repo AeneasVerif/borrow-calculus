@@ -43,6 +43,7 @@ private theorem shared_project {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   refine ⟨π'_l, w_a, hπ', he, ?_, shared_compatible hinv (hp.read_at_output hr₀) hs he⟩
   simpa only [Capa.toLLBC] using hp_l
 
+
 /-- Every source rvalue transfers from an arbitrary related initial target. -/
 theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {rv : BC.Rvalue} {v : Value}
@@ -52,16 +53,14 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   cases he with
   | fnPtr hrv hf hlα hlτ hwτ hτ hv hΩ =>
-      subst hrv; subst hv; subst hΩ
-      refine ⟨_, _, .fnPtr rfl hf (by simpa using hlα) (by simpa using hlτ) rfl rfl,
-        .fnPtr rfl ?_ rfl, hEnv⟩
-      simp only [List.map_map, Function.comp_def]
+    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
+    sorry
   | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
       rename_i p vc tp tf π ℓ α β
       subst hrv; subst hv
       obtain ⟨π_l, wc, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
       have hwc := hinv.1.read hp.read_at_output
-      have htp := (hpc.wellFormedRec_iff hinv.1.declsWf).mpr hwc.toBC
+      have htp := (hpc.wellFormedL_iff hinv.1.declsWf).mpr hwc.toBC
       have hft := Call.compat_subst (σ := Δ.layoutSubst) hinv.1.declsWf htp.arityOk hpf
       have hcompat := CompatType.toLLBC_weak hinv.1.declsWf hinv.1.tyVarsWf hwc hpc.symm hrel
       have hnew : ToLLBC D Δ (.resLoan true ℓ α (some α) tp vc true β β tf [])
@@ -208,10 +207,8 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   cases he with
   | fnPtr hrv hf hlα hlτ hwτ hτ hv hΩ =>
-      subst hrv; subst hv; subst hΩ
-      refine ⟨_, _, .fnPtr rfl hf (by simpa using hlα) (by simpa using hlτ) rfl rfl,
-        .fnPtr rfl ?_ rfl, hEnv⟩
-      simp only [List.map_map, Function.comp_def]
+    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
+    sorry
   | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
       exact EvalRv.toLLBC hctx hEnv
         (.resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv)

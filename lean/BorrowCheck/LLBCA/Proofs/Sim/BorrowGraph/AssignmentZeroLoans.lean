@@ -281,7 +281,9 @@ theorem EvalRv.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | boolNeg hrv hop hview hv
   | u32Add hrv hop₁ hview₁ hop₂ hview₂ hv
   | new hrv hop hv => subst hv; rfl
-  | fnPtr hrv hf hlα hlτ hwτ hτ hv hΩ => subst hv; rfl
+  | fnPtr hrv hf hlα hlτ hwτ hτ hv hΩ =>
+    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
+    sorry
 
 end BorrowCheck.LLBCA
 

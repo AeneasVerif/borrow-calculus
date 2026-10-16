@@ -67,12 +67,12 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
               rw [hto]
               simp [BC.Value.shape]
         _ = σ.shape := BC.Compat.toShape hcompat
-    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
-      hcompat.wellFormedRec_target hD hsourceWf
+    have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+      hcompat.wellFormedL_target hD hsourceWf
     exact BC.Compat.ofShapeRec
         (by
           simp only [Value.toBC]
-          exact BC.Value.WellFormedRec.mutLoan_iff.mpr
+          exact BC.Value.WellFormedL.mutLoan_iff.mpr
             htargetInnerWf.toBC)
         hwfσ hshape
   cases hview with

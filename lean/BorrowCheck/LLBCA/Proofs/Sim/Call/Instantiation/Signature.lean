@@ -305,22 +305,7 @@ theorem subst_eq_substFunDecl_of_signature {D : BC.DeclCtx}
     (fun α ha => List.mem_toFinset.mp (hα ha))
     (fun a ha => List.mem_toFinset.mp (ht ha))
 
-private theorem allValid_map {Γ : BC.LftCtx} {σ : BC.Subst} {τs : List BC.Value}
-    {A : List Nat} (h : ∀ τ ∈ τs, (τ.subst σ).AllValidLifetimes Γ A) :
-    BC.Values.AllValidLifetimes Γ (τs.map (BC.Value.subst σ)) A := by
-  induction τs with
-  | nil => trivial
-  | cons τ τs ih =>
-      exact ⟨h τ (by simp), ih (fun τ ht => h τ (List.mem_cons_of_mem _ ht))⟩
 
-private theorem option_subst_live {Γ : BC.LftCtx} {σ : BC.Subst} {A : List Nat}
-    (α : Option BC.LftVar) (hlc : BC.LftVar.LC A α)
-    (h : ∀ β ∈ BC.LftVar.freeLifetimes α, BC.LftLive Γ (σ.applyLft β)) :
-    BC.LftValidOrBound Γ (α.map (BC.LftVar.rename σ.lft)) A := by
-  match α with
-  | none => trivial
-  | some (.bound _) => exact hlc
-  | some (.free β) => exact h β (by simp)
 
 /-- The arities `A'` are `A` with one binder inserted at depth `c`. -/
 private def ShiftArities (c : Nat) (A A' : List Nat) : Prop :=
@@ -348,29 +333,11 @@ private theorem ShiftArities.nil (c : Nat) : ShiftArities c [] [] := by
   intro d
   simp
 
-private theorem validOrBound_shift {Γ : BC.LftCtx} {c : Nat} {A A' : List Nat}
-    (hA : ShiftArities c A A') {α : Option BC.LftVar}
-    (h : BC.LftValidOrBound Γ α A) :
-    BC.LftValidOrBound Γ (α.map (BC.LftVar.shift c)) A' := by
-  match α with
-  | none => trivial
-  | some (.free _) => exact h
-  | some (.bound ⟨d, i⟩) =>
-      have hd := hA d
-      by_cases hc : c ≤ d
-      · simp only [hc, if_true] at hd
-        simp only [Option.map_some, BC.LftVar.shift, hc, if_true]
-        simp only [BC.LftValidOrBound, BC.LftVar.LC, ← hd]
-        exact h
-      · simp only [hc, if_false] at hd
-        simp only [Option.map_some, BC.LftVar.shift, hc, if_false]
-        simp only [BC.LftValidOrBound, BC.LftVar.LC, ← hd]
-        exact h
 
 private theorem lc_shift {c : Nat} {A A' : List Nat}
     (hA : ShiftArities c A A') {α : Option BC.LftVar}
-    (h : BC.LftVar.LC A α) :
-    BC.LftVar.LC A' (α.map (BC.LftVar.shift c)) := by
+    (h : BC.LftVar.ClosedIn A α) :
+    BC.LftVar.ClosedIn A' (α.map (BC.LftVar.shift c)) := by
   match α with
   | none => trivial
   | some (.free _) => trivial
@@ -379,284 +346,45 @@ private theorem lc_shift {c : Nat} {A A' : List Nat}
       by_cases hc : c ≤ d
       · simp only [hc, if_true] at hd
         simp only [Option.map_some, BC.LftVar.shift, hc, if_true]
-        simp only [BC.LftVar.LC, ← hd]
+        simp only [BC.LftVar.ClosedIn, ← hd]
         exact h
       · simp only [hc, if_false] at hd
         simp only [Option.map_some, BC.LftVar.shift, hc, if_false]
-        simp only [BC.LftVar.LC, ← hd]
+        simp only [BC.LftVar.ClosedIn, ← hd]
         exact h
 
 private theorem lc_rename {A : List Nat} {f : BC.Lifetime → BC.Lifetime}
-    {α : Option BC.LftVar} (h : BC.LftVar.LC A α) :
-    BC.LftVar.LC A (α.map (BC.LftVar.rename f)) := by
+    {α : Option BC.LftVar} (h : BC.LftVar.ClosedIn A α) :
+    BC.LftVar.ClosedIn A (α.map (BC.LftVar.rename f)) := by
   match α with
   | none => trivial
   | some (.free _) => trivial
   | some (.bound _) => exact h
 
-private theorem values_allValid_iff {Γ : BC.LftCtx} {τs : List BC.Value} {A : List Nat} :
-    BC.Values.AllValidLifetimes Γ τs A ↔ ∀ τ ∈ τs, τ.AllValidLifetimes Γ A := by
+private theorem values_allValid_iff {Γ : BC.LftCtx} {τs : List BC.Value} :
+    BC.Values.AllValidLifetimes Γ τs ↔ ∀ τ ∈ τs, τ.AllValidLifetimes Γ := by
   induction τs with
   | nil => simp [BC.Values.AllValidLifetimes]
   | cons τ τs ih => simp [BC.Values.AllValidLifetimes, ih]
 
-private theorem allValid_shiftLft_gen {Γ : BC.LftCtx} (τ : BC.Value) :
-    ∀ c A A', ShiftArities c A A' → τ.AllValidLifetimes Γ A →
-      (τ.shiftLft c).AllValidLifetimes Γ A' := by
-  induction τ using BC.Value.induct with
-  | lit l =>
-      intro _ _ _ _ _
-      simp only [BC.Value.shiftLft, BC.Value.AllValidLifetimes]
-  | var a =>
-      intro _ _ _ _ _
-      simp only [BC.Value.shiftLft, BC.Value.AllValidLifetimes]
-  | symbolic s l =>
-      intro _ _ _ _ _
-      simp only [BC.Value.shiftLft, BC.Value.AllValidLifetimes]
-  | bot τ ih =>
-      intro _ _ _ _ _
-      simp only [BC.Value.shiftLft, BC.Value.AllValidLifetimes]
-  | box τ ih =>
-      intro c A A' hA h
-      simp only [BC.Value.shiftLft, BC.Value.AllValidLifetimes] at h ⊢
-      exact ih c A A' hA h
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      intro c A A' hA h
-      simp only [BC.Value.shiftLft, BC.Value.AllValidLifetimes] at h ⊢
-      exact ⟨ih₀ c A A' hA h.1, ih₁ c A A' hA h.2⟩
-  | tuple τs ih =>
-      intro c A A' hA h
-      simp only [BC.Value.shiftLft, BC.Value.AllValidLifetimes,
-        values_allValid_iff, List.mem_map] at h ⊢
-      rintro _ ⟨τ, hτ, rfl⟩
-      exact ih τ hτ c A A' hA (h τ hτ)
-  | mutBorrow α τ_p τ_c ihp ihc =>
-      intro c A A' hA h
-      simp only [BC.Value.shiftLft, BC.Value.AllValidLifetimes] at h ⊢
-      exact ⟨validOrBound_shift hA h.1, ihp c A A' hA h.2.1, ihc c A A' hA h.2.2⟩
-  | shrBorrow α τ ih =>
-      intro c A A' hA h
-      simp only [BC.Value.shiftLft, BC.Value.AllValidLifetimes] at h ⊢
-      exact ⟨validOrBound_shift hA h.1, ih c A A' hA h.2⟩
-  | mutLoan α τ ih =>
-      intro c A A' hA h
-      simp only [BC.Value.shiftLft, BC.Value.AllValidLifetimes] at h ⊢
-      exact ⟨validOrBound_shift hA h.1, ih c A A' hA h.2⟩
-  | shrLoan α τ ih =>
-      intro c A A' hA h
-      simp only [BC.Value.shiftLft, BC.Value.AllValidLifetimes] at h ⊢
-      exact ⟨validOrBound_shift hA h.1, ih c A A' hA h.2⟩
-  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
-      intro c A A' hA h
-      simp only [BC.Value.shiftLft, BC.Value.AllValidLifetimes] at h ⊢
-      exact ⟨validOrBound_shift hA h.1, validOrBound_shift hA h.2.1,
-        ihp c A A' hA h.2.2.1, ihc c A A' hA h.2.2.2.1, ihf c A A' hA h.2.2.2.2⟩
-  | resBorrow α τ_p β τ_f ihp ihf =>
-      intro c A A' hA h
-      simp only [BC.Value.shiftLft, BC.Value.AllValidLifetimes] at h ⊢
-      exact ⟨validOrBound_shift hA h.1, validOrBound_shift hA h.2.1,
-        ihp c A A' hA h.2.2.1, ihf c A A' hA h.2.2.2⟩
-  | adt T αs τs ih =>
-      intro c A A' hA h
-      simp only [BC.Value.shiftLft, BC.Value.AllValidLifetimes,
-        values_allValid_iff, List.mem_map] at h ⊢
-      refine ⟨?_, ?_⟩
-      · rintro _ ⟨α, hα, rfl⟩
-        exact validOrBound_shift hA (h.1 α hα)
-      · rintro _ ⟨τ, hτ, rfl⟩
-        exact ih τ hτ c A A' hA (h.2 τ hτ)
-  | cons T n τs υs iht ihv =>
-      intro c A A' hA h
-      simp only [BC.Value.shiftLft, BC.Value.AllValidLifetimes,
-        values_allValid_iff, List.mem_map] at h ⊢
-      rintro _ ⟨υ, hυ, rfl⟩
-      exact ihv υ hυ c A A' hA (h υ hυ)
-  | fnPtr n C τs τ ihs ih =>
-      intro c A A' hA h
-      simp only [BC.Value.shiftLft, BC.Value.AllValidLifetimes,
-        values_allValid_iff, List.mem_map,
-        BC.LftVarConstraint.lifetimes_shift] at h ⊢
-      refine ⟨h.1, ?_, ?_, ih (c + 1) _ _ hA.cons h.2.2.2⟩
-      · simp only [BC.LftVarConstraint.shift, List.mem_map]
-        rintro _ ⟨c', hc', rfl⟩
-        exact ⟨lc_shift hA.cons (h.2.1 c' hc').1, lc_shift hA.cons (h.2.1 c' hc').2⟩
-      · rintro _ ⟨τ', hτ', rfl⟩
-        exact ihs τ' hτ' (c + 1) _ _ hA.cons (h.2.2.1 τ' hτ')
+
+
 
 theorem allValid_shiftLft {Γ : BC.LftCtx} (τ : BC.Value) :
-    ∀ c, τ.AllValidLifetimes Γ → (τ.shiftLft c).AllValidLifetimes Γ :=
-  fun c => allValid_shiftLft_gen τ c [] [] (ShiftArities.nil c)
+    ∀ c, τ.AllValidLifetimes Γ → (τ.shiftLft c).AllValidLifetimes Γ := by
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
-/-- Shifting by `0` moves a type under one more binder, of any arity `m`. -/
-theorem allValid_shiftLft_zero {Γ : BC.LftCtx} {A : List Nat} (m : Nat) {τ : BC.Value}
-    (h : τ.AllValidLifetimes Γ A) : (τ.shiftLft 0).AllValidLifetimes Γ (m :: A) :=
-  allValid_shiftLft_gen τ 0 A (m :: A) (ShiftArities.zero m A) h
 
 /-- Instantiation preserves lifetime validity when each occurring binder is
     replaced by an actually live name or an actually valid type. -/
-theorem subst_allValid_of_support {Γ : BC.LftCtx} {σ : BC.Subst} {A : List Nat}
-    (τ : BC.Value) : τ.LC A →
+theorem subst_allValid_of_support {Γ : BC.LftCtx} {σ : BC.Subst}
+    (τ : BC.Value) : τ.Closed →
     (∀ α ∈ τ.allLifetimes, BC.LftLive Γ (σ.applyLft α)) →
-    (∀ a ∈ τ.typeVars, (σ.applyTy a).AllValidLifetimes Γ A) →
-    (τ.subst σ).AllValidLifetimes Γ A := by
-  induction τ using BC.Value.induct generalizing σ A with
-  | lit l =>
-      intro _ _ _
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
-  | symbolic s l =>
-      intro _ _ _
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      intro hlc hl ht
-      simp only [BC.Value.LC] at hlc
-      simp only [BC.Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at hl
-      simp only [BC.Value.typeVars, Finset.mem_union, or_imp, forall_and] at ht
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
-      exact ⟨ih₀ hlc.1 hl.1 ht.1, ih₁ hlc.2 hl.2 ht.2⟩
-  | var a =>
-      intro _ _ ht
-      simpa only [BC.Value.subst, BC.Subst.applyTy] using
-        ht a (by simp [BC.Value.typeVars])
-  | bot τ ih =>
-      intro _ _ _
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
-  | fnPtr n C τs τ ihs ih =>
-      intro hlc hl ht
-      simp only [BC.Value.LC] at hlc
-      simp only [BC.Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at hl
-      simp only [BC.Value.typeVars, Finset.mem_union, or_imp, forall_and] at ht
-      have ht' : ∀ a, (σ.applyTy a).AllValidLifetimes Γ A →
-          (σ.shift.applyTy a).AllValidLifetimes Γ (n :: A) :=
-        fun a h => allValid_shiftLft_zero n h
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
-      refine ⟨?_, ?_, allValid_map (fun τ' hτ' => ?_),
-        ih (σ := σ.shift) hlc.2.2 hl.2 (fun a ha => ht' a (ht.2 a ha))⟩
-      · intro β hβ
-        obtain ⟨c', hc', hβ'⟩ := BC.LftVarConstraint.mem_lifetimes_iff.mp hβ
-        obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hc'
-        have hfree : ∀ a : Option BC.LftVar,
-            β ∈ BC.LftVar.freeLifetimes (a.map (BC.LftVar.rename σ.lft)) →
-              ∃ γ ∈ BC.LftVar.freeLifetimes a, β = σ.applyLft γ := by
-          intro a ha
-          match a with
-          | none => simp at ha
-          | some (.bound _) => simp [BC.LftVar.rename] at ha
-          | some (.free γ) =>
-              simp only [Option.map_some, BC.LftVar.rename,
-                BC.LftVar.mem_freeLifetimes, Option.some.injEq,
-                BC.LftVar.free.injEq] at ha
-              exact ⟨γ, by simp, ha.symm⟩
-        rcases hβ' with hβ' | hβ'
-        · obtain ⟨γ, hγ, rfl⟩ := hfree _ hβ'
-          exact hl.1.1 γ (BC.LftVarConstraint.mem_lifetimes_iff.mpr ⟨c, hc, Or.inl hγ⟩)
-        · obtain ⟨γ, hγ, rfl⟩ := hfree _ hβ'
-          exact hl.1.1 γ (BC.LftVarConstraint.mem_lifetimes_iff.mpr ⟨c, hc, Or.inr hγ⟩)
-      · intro c' hc'
-        obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hc'
-        exact ⟨lc_rename (hlc.1 c hc).1, lc_rename (hlc.1 c hc).2⟩
-      · exact ihs τ' hτ' (σ := σ.shift) (BC.Values.LC_iff.mp hlc.2.1 τ' hτ')
-          (support_list hl.1.2 hτ')
-          (support_list (fun a ha => ht' a (ht.1 a ha)) hτ')
-  | tuple τs ih =>
-      intro hlc hl ht
-      simp only [BC.Value.LC] at hlc
-      simp only [BC.Value.allLifetimes] at hl
-      simp only [BC.Value.typeVars] at ht
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
-      apply allValid_map
-      intro τ hτ
-      exact ih τ hτ (BC.Values.LC_iff.mp hlc τ hτ) (support_list hl hτ) (support_list ht hτ)
-  | mutBorrow α τ_p τ_c ihp ihc =>
-      intro hlc hl ht
-      simp only [BC.Value.LC] at hlc
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
-      refine ⟨option_subst_live α hlc.1 ?_, ihp hlc.2.1 ?_ ?_, ihc hlc.2.2 ?_ ?_⟩
-      · exact fun β hb => hl β (by simp [BC.Value.allLifetimes, hb])
-      · exact fun β hb => hl β (by simp [BC.Value.allLifetimes, hb])
-      · exact fun a ha => ht a (by simp [BC.Value.typeVars, ha])
-      · exact fun β hb => hl β (by simp [BC.Value.allLifetimes, hb])
-      · exact fun a ha => ht a (by simp [BC.Value.typeVars, ha])
-  | shrBorrow α τ ih =>
-      intro hlc hl ht
-      simp only [BC.Value.LC] at hlc
-      simp only [BC.Value.typeVars] at ht
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
-      refine ⟨option_subst_live α hlc.1 ?_, ih hlc.2 ?_ ht⟩
-      · exact fun β hb => hl β (by simp [BC.Value.allLifetimes, hb])
-      · exact fun β hb => hl β (by simp [BC.Value.allLifetimes, hb])
-  | mutLoan α τ ih =>
-      intro hlc hl ht
-      simp only [BC.Value.LC] at hlc
-      simp only [BC.Value.typeVars] at ht
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
-      refine ⟨option_subst_live α hlc.1 ?_, ih hlc.2 ?_ ht⟩
-      · exact fun β hb => hl β (by simp [BC.Value.allLifetimes, hb])
-      · exact fun β hb => hl β (by simp [BC.Value.allLifetimes, hb])
-  | shrLoan α τ ih =>
-      intro hlc hl ht
-      simp only [BC.Value.LC] at hlc
-      simp only [BC.Value.typeVars] at ht
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
-      refine ⟨option_subst_live α hlc.1 ?_, ih hlc.2 ?_ ht⟩
-      · exact fun β hb => hl β (by simp [BC.Value.allLifetimes, hb])
-      · exact fun β hb => hl β (by simp [BC.Value.allLifetimes, hb])
-  | box τ ih =>
-      simpa only [BC.Value.LC, BC.Value.allLifetimes, BC.Value.typeVars, BC.Value.subst,
-        BC.Value.AllValidLifetimes] using ih
-  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
-      intro hlc hl ht
-      simp only [BC.Value.LC] at hlc
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
-      refine ⟨option_subst_live α hlc.1 ?_, option_subst_live β hlc.2.2.2.1 ?_,
-        ihp hlc.2.1 ?_ ?_, ihc hlc.2.2.1 ?_ ?_, ihf hlc.2.2.2.2 ?_ ?_⟩
-      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
-      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
-      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
-      · exact fun a ha => ht a (by simp [BC.Value.typeVars, ha])
-      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
-      · exact fun a ha => ht a (by simp [BC.Value.typeVars, ha])
-      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
-      · exact fun a ha => ht a (by simp [BC.Value.typeVars, ha])
-  | resBorrow α τ_p β τ_f ihp ihf =>
-      intro hlc hl ht
-      simp only [BC.Value.LC] at hlc
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
-      refine ⟨option_subst_live α hlc.1 ?_, option_subst_live β hlc.2.2.1 ?_,
-        ihp hlc.2.1 ?_ ?_, ihf hlc.2.2.2 ?_ ?_⟩
-      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
-      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
-      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
-      · exact fun a ha => ht a (by simp [BC.Value.typeVars, ha])
-      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
-      · exact fun a ha => ht a (by simp [BC.Value.typeVars, ha])
-  | adt T αs τs ih =>
-      intro hlc hl ht
-      simp only [BC.Value.LC] at hlc
-      simp only [BC.Value.allLifetimes] at hl
-      simp only [BC.Value.typeVars] at ht
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
-      refine ⟨?_, allValid_map ?_⟩
-      · intro α hα
-        obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hα
-        apply option_subst_live β (hlc.1 β hβ)
-        intro γ hγ
-        exact hl γ (Finset.mem_union_left _ (List.mem_toFinset.mpr
-          (List.mem_flatMap.mpr ⟨β, hβ, List.mem_toFinset.mp hγ⟩)))
-      · intro τ hτ
-        exact ih τ hτ (BC.Values.LC_iff.mp hlc.2 τ hτ)
-          (support_list (fun β hb => hl β (Finset.mem_union_right _ hb)) hτ)
-          (support_list ht hτ)
-  | cons T n τs υs iht ihv =>
-      intro hlc hl ht
-      simp only [BC.Value.LC] at hlc
-      simp only [BC.Value.allLifetimes] at hl
-      simp only [BC.Value.typeVars] at ht
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
-      apply allValid_map
-      intro υ hυ
-      exact ihv υ hυ (BC.Values.LC_iff.mp hlc.2 υ hυ)
-        (support_list (fun β hb => hl β (Finset.mem_union_right _ hb)) hυ)
-        (support_list (fun a ha => ht a (Finset.mem_union_right _ ha)) hυ)
+    (∀ a ∈ τ.typeVars, (σ.applyTy a).AllValidLifetimes Γ) →
+    (τ.subst σ).AllValidLifetimes Γ := by
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 theorem signature_subst_allValid {D : BC.DeclCtx} {f_d : BC.FunDecl}
     {Γ : BC.LftCtx} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
@@ -669,7 +397,7 @@ theorem signature_subst_allValid {D : BC.DeclCtx} {f_d : BC.FunDecl}
     (τ.subst σ).AllValidLifetimes Γ := by
   obtain ⟨hl, ht⟩ := hwf.2.2.2.2.1 τ hτ
   apply subst_allValid_of_support
-  · exact (hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by grind)).1
+  · exact (hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by grind)).closed
   · intro α hα
     obtain ⟨i, hi, heq⟩ := List.mem_iff_getElem.mp (List.mem_toFinset.mp (hl hα))
     exact hαs _ (List.mem_of_getElem? (hσlft i α

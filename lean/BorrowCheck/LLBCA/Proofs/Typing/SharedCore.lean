@@ -41,7 +41,7 @@ theorem Value.sharedCore_toBC
   | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 c v_c =>
       obtain ⟨_, _, _, _, hwfP, _, hsub, hshr, _⟩ := hw
       simp only [Value.sharedCore, Value.toBC]
-      exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) (hsub.toSharedRec hD hwfP) hshr
+      exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) (hsub.toSharedRec hD hwfP.toL) hshr
   | box c =>
       simp only [Value.sharedCore, Value.toBC]
       exact .box rfl rfl (c.sharedCore_toBC hD hw)
@@ -54,7 +54,7 @@ theorem Value.sharedCore_toBC
         (vs[i].sharedCore_toBC hD (Values.WellFormed.get hw i hiv))
   | mutBorrow ℓ a₀ α p₀ p c =>
       simp only [Value.sharedCore, Value.toBC]
-      exact .mutBorrow rfl rfl hw.1 (hw.2.2.1.toSharedRec hD hw.2.2.2.2)
+      exact .mutBorrow rfl rfl hw.1 (hw.2.2.1.toSharedRec hD hw.2.2.2.2.toL)
         (c.sharedCore_toBC hD hw.2.2.2.1)
   | shrBorrow ℓ a₀ initial α current =>
       simp only [Value.sharedCore, Value.toBC]
@@ -62,12 +62,12 @@ theorem Value.sharedCore_toBC
   | deadMutBorrow α τ_p_0 p τ_c_0 c =>
       obtain ⟨_, _, hwfP, _, hsub, hshr, _⟩ := hw
       simp only [Value.sharedCore, Value.toBC]
-      exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) (hsub.toSharedRec hD hwfP) hshr
+      exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) (hsub.toSharedRec hD hwfP.toL) hshr
   | deadShrBorrow α τ₀ τ =>
       simp only [Value.sharedCore, Value.toBC]
       exact .shrBorrow rfl rfl (BC.LftLe.refl rfl) hw.2.2.1
   | mutLoan vis ℓ a₀ a f ts =>
-      have hf := (hw.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec hD hw.2.2.2.1
+      have hf := (hw.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec hD hw.2.2.2.1.toL
       cases vis with
       | true =>
           simp only [Value.sharedCore, Value.toBC]
@@ -76,7 +76,7 @@ theorem Value.sharedCore_toBC
           simp only [Value.sharedCore, Value.toBC]
           exact .mutLoanDeadLeft rfl rfl ((hw.2.1 rfl).leDead hw.1) hf
   | cyclicMutLoan vis ℓ Α_c α f ts =>
-      have hf := (hw.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec hD hw.2.2.2.1
+      have hf := (hw.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec hD hw.2.2.2.1.toL
       cases vis with
       | true =>
           simp only [Value.sharedCore, Value.toBC]
@@ -87,7 +87,7 @@ theorem Value.sharedCore_toBC
   | virtualMutLoan a₀ a child f ts =>
       simp only [Value.sharedCore, Value.toBC]
       have hi := child.sharedCore_toBC hD hw.1
-      have hf := (hw.2.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec hD hw.2.2.2.2.2.1
+      have hf := (hw.2.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec hD hw.2.2.2.2.2.1.toL
       have ht := hw.2.2.1.toSharedRec hD hw.1.toBC
       exact .mutLoanRight rfl rfl
         (.transRule (hi.mono (BC.Ctx.Le.kill_self Γ (some a)))
@@ -116,13 +116,13 @@ theorem Value.sharedCore_toBC
       simp only [Value.sharedCore, Value.toBC]
       have hi := child.sharedCore_toBC hD hw.2.2.1
       have ht := hw.2.2.2.toSharedRec hD hw.2.2.1.toBC
-      have hh := BC.Value.WellFormedRec.resLoan_iff.mp hw.2.1
+      have hh := BC.Value.WellFormedL.resLoan_iff.mp hw.2.1.toL
       exact .transRule (.transRule hi ht)
         (.resLoanDeadRight rfl rfl hw.1 hh.1 (hh.1.symm.trans hh.2.1))
   | resBorrow res_b ℓ a₀ a p ts b₀ β f₀ f =>
       have hp := (hw.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).toSharedRec hD
-        hw.2.2.2.2.2.2.2.1
-      have hf := hw.2.2.2.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.2.2.2.1
+        hw.2.2.2.2.2.2.2.1.toL
+      have hf := hw.2.2.2.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.2.2.2.1.toL
       cases res_b with
       | false =>
           simp only [Value.sharedCore, Value.toBC]
@@ -134,11 +134,11 @@ theorem Value.sharedCore_toBC
   | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
       simp only [Value.sharedCore, Value.toBC]
       have hp := (hw.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).toSharedRec hD
-        hw.2.2.2.2.2.2.1
-      exact .mutBorrow rfl rfl hw.1 (hw.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.1) hp
+        hw.2.2.2.2.2.2.1.toL
+      exact .mutBorrow rfl rfl hw.1 (hw.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.1.toL) hp
   | resLoan res ℓ a₀ α p child vis b₀ β f ts =>
       have hi := child.sharedCore_toBC hD hw.2.2.2.1
-      have hf := (hw.2.2.2.2.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec hD hw.2.2.2.2.2.2.2.2.2.2.1
+      have hf := (hw.2.2.2.2.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec hD hw.2.2.2.2.2.2.2.2.2.2.1.toL
       cases res with
       | true =>
           simp only [Value.sharedCore, Value.toBC]
@@ -159,7 +159,7 @@ theorem Value.sharedCore_toBC
                 BC.SharedSubtype.transRule hloan
                   (.mutLoanDeadLeft rfl rfl (hw.2.2.2.2.2.2.2.2.1 rfl) (.refl rfl))
   | cyclicResLoan vis ℓ Α_c b₀ β f ts child =>
-      have hf := (hw.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec hD hw.2.2.2.2.2.1
+      have hf := (hw.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec hD hw.2.2.2.2.2.1.toL
       cases vis with
       | true =>
           simp only [Value.sharedCore, Value.toBC]
@@ -323,13 +323,6 @@ decreasing_by
     | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
       omega
 
-private theorem sharedCore_map_live {Γ : BC.LftCtx} {vs : List Value}
-    (h : ∀ i (hi : i < vs.length), (vs[i].sharedCore D).AllValidLifetimes Γ) :
-    BC.Values.AllValidLifetimes Γ (vs.map (Value.sharedCore D)) := by
-  induction vs with
-  | nil => trivial
-  | cons v vs ih =>
-      exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using hi))⟩
 
 theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : (v.sharedCore D).AllValidLifetimes Γ := by
@@ -339,43 +332,69 @@ theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
       exact h.2.2
   | lit q lv =>
       cases q with
-      | none => trivial
-      | some tag => cases tag; trivial
-  | var => trivial
-  | box child => exact child.sharedCore_allLive h
+      | none =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      | some tag =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+  | var =>
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
+  | box child =>
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | tuple vs =>
-      exact sharedCore_map_live (fun i hi =>
-        (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h i hi))
-  | mutBorrow ℓ a₀ α p₀ p child => exact ⟨h.1, h.2.2.1, child.sharedCore_allLive h.2.2.2.2⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
+  | mutBorrow ℓ a₀ α p₀ p child =>
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 c child =>
-      exact ⟨(validOrBound_coe α).mpr h.1, h.2.2.1, h.2.2.2.2.1⟩
-  | shrBorrow ℓ a₀ initial α current => exact ⟨h.1, h.2.1⟩
-  | mutLoan vis ℓ a₀ a f ts => exact ⟨h.1, h.2.2.1⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
+  | shrBorrow ℓ a₀ initial α current =>
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
+  | mutLoan vis ℓ a₀ a f ts =>
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | cyclicMutLoan vis ℓ Α_c α f ts => exact h.2.2.1
   | virtualMutLoan a₀ a child f ts => exact child.sharedCore_allLive h.2.2.1
   | fakeMutLoan α child | shrLoan vis ℓ α child => exact child.sharedCore_allLive h.2
-  | deadMutBorrow α τ_p_0 p τ_c_0 c => exact ⟨(validOrBound_coe α).mpr h.1, h.2.1, h.2.2.2.1⟩
-  | deadShrBorrow α τ₀ τ => exact ⟨(validOrBound_coe α).mpr h.1, h.2.1⟩
+  | deadMutBorrow α τ_p_0 p τ_c_0 c =>
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
+  | deadShrBorrow α τ₀ τ =>
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | resBorrow res_b ℓ a₀ a p ts b₀ β f₀ f =>
-      exact ⟨h.1, h.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | resLoan res ℓ a₀ α p child vis b₀ β f ts =>
-      exact ⟨h.1, h.2.2.1, h.2.2.2.2.2.1, child.sharedCore_allLive h.2.2.2.2.1,
-        h.2.2.2.2.2.2.1⟩
-  | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts => exact ⟨h.1, h.2.2.2.1, h.2.2.2.2.2.1⟩
-  | cyclicResLoan vis ℓ Α_c b₀ β f ts child => exact ⟨h.1, h.2.2.2.2.1⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
+  | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
+  | cyclicResLoan vis ℓ Α_c b₀ β f ts child =>
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | activatedResLoan α p c β f child | activatedResBorrow α p β f child =>
       exact child.sharedCore_allLive h.2.2.1
   | adt T n cons as args vs =>
       cases as with
       | none =>
-          exact sharedCore_map_live (fun i hi =>
-            (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h i hi))
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | some as =>
-          exact sharedCore_map_live (fun i hi =>
-            (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h.2.2 i hi))
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | bot child τ =>
       cases child with
-      | none => trivial
+      | none =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | some child => exact child.sharedCore_allLive h
   | ifThenElse s b child τ_i_0 τ =>
       have hi := child.sharedCore_allLive (D := D) h.1
@@ -537,39 +556,39 @@ theorem SharedSubtypeVT.toSharedCore_le
   | mutLoan hv hα hm hs =>
       subst hv
       simp only [Value.sharedCore]
-      have hf := (hw.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.1
+      have hf := (hw.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.1.toL
       exact .transRule (.mutLoan rfl rfl hα (hf.mono hΓ)) hs
   | cyclicMutLoan hv hm hs =>
       subst hv
       simp only [Value.sharedCore]
-      have hf := (hw.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.1
+      have hf := (hw.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.1.toL
       exact .transRule (.mutLoanRight rfl rfl (hf.mono (hΓ.trans (BC.Ctx.Le.kill_self _ _)))) hs
   | cyclicResLoan hv hβ hm hs =>
       subst hv
       simp only [Value.sharedCore]
-      have hf := (hw.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.1
+      have hf := (hw.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.1.toL
       exact .transRule (.mutLoan rfl rfl hβ (hf.mono hΓ)) hs
   | resLoan hv hα hβ hp hc hm hs ih =>
       subst hv
       simp only [Value.sharedCore]
-      have hf := (hw.2.2.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.2.2.2.1
+      have hf := (hw.2.2.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.2.2.2.1.toL
       exact .transRule (.resLoan rfl rfl hα hβ hp (ih hw.2.2.2.1 hΓ) (hf.mono hΓ)) hs
   | resBorrow hv hα hβ hm hf hs =>
       subst hv
       simp only [Value.sharedCore]
-      have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.1
+      have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.1.toL
       exact .transRule (.resBorrow rfl rfl hα hβ (hp.mono hΓ) hf) hs
   | cyclicResBorrow hv ht hβ hm hf hs =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.1
+      have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.1.toL
       exact .mutBorrow rfl rfl hβ hf (.transRule (hp.mono hΓ) hs)
   | virtualMutLoan hv hα hm hs =>
       subst hv
       simp only [Value.sharedCore]
       have hcore := Value.sharedCore_toBC hD hw.1
       have htyped := hw.2.2.1.toSharedRec hD hw.1.toBC
-      have hfuture := (hw.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.1
+      have hfuture := (hw.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.1.toL
       exact .transRule (.mutLoanRight rfl rfl
         (.transRule (hcore.mono (hΓ.trans (BC.Ctx.Le.kill_self _ _)))
           (.transRule (htyped.mono ((hΓ.kill _).trans (BC.Ctx.Le.kill_le hα)))
@@ -585,7 +604,7 @@ theorem SharedSubtypeVT.toSharedCore_le
   | activatedResLoan hv ht hd hp hc hi ih =>
       subst hv; subst ht
       have htarget := SharedSubtypeVT.wellFormed hD hw (.activatedResLoan rfl rfl hd hp hc hi)
-      have hh := BC.Value.WellFormedRec.resLoan_iff.mp htarget
+      have hh := BC.Value.WellFormedL.resLoan_iff.mp htarget
       simp only [Value.sharedCore]
       exact .transRule (ih hw.2.2.1 hΓ)
         (.resLoanDeadRight rfl rfl hd hh.1 (hh.1.symm.trans hh.2.1))

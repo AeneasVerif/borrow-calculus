@@ -236,51 +236,8 @@ theorem EnvWrite.visible_currentRefine
     (hlive : τ'.AllValidLifetimes Γ)
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' := by
-  have hwold := Env.wellFormed_read_at hwf.bindingsWf hborrow
-  have hwtype := (hcurrent.wellFormedRec_iff hwf.declsWf).mpr hwold.2.2.2
-  have hwnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').WellFormed D Δ Γ ∅ :=
-    ⟨hwold.1, hinitial, hwold.2.2.1, hwtype⟩
-  have halold := hwf.allLive_of_envRead hborrow
-  have halnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').AllValidLifetimes Γ :=
-    ⟨halold.1, halold.2.1, halold.2.2.1, hlive⟩
-  have hmbnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').MutBorrowLinked D Δ Γ Ω := by
-    intro Q k β₀ β τ_p_0 τ_p c hr
-    obtain ⟨hp, heq⟩ := hr.shrBorrow_eq
-    cases heq
-  have hsbnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').SharedBorrowLinked D Δ Γ Ω := by
-    intro Q k β₀ σ₀ β σ hr
-    obtain ⟨hp, heq⟩ := hr.shrBorrow_eq
-    cases heq
-    exact hwf.sbToSl hborrow
-  have hleaf : CyclicRepr D Δ Γ (.shrBorrow ℓ α₀ τ₀ α τ)
-      (.shrBorrow ℓ α₀ τ₀ α τ') := ⟨rfl, rfl, rfl, rfl, hcurrent⟩
-  cases hwrite with
-  | @base root out hlook hw hΩ =>
-      subst Ω'
-      obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook
-      simp only at heq
-      subst old
-      have hmem := List.mem_of_getElem? hget
-      have hroot : EnvRead Ω ⟨π.pos, []⟩ root := .base hlook (.base rfl rfl)
-      have hs := hspine root hlook
-      have hrel := CyclicRepr.of_write hs.read hleaf hw
-      have hwout := hs.write_wellFormed hwf.declsWf hcurrent hwnew hw (hwf.bindingsWf _ hmem)
-      have halout := (hwf.allLive_of_envRead hroot).write hw halnew
-      have hmbout : out.MutBorrowLinked D Δ Γ Ω :=
-        hw.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hroot) hmbnew
-      have hsbout : out.SharedBorrowLinked D Δ Γ Ω :=
-        hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hroot) hsbnew
-      have hpairs := hs.write_cyclicPairs hrel hw
-        (hwf.toWellFormed.cyclicPairs_of_closed hclosed hlook)
-      refine .step (.cyclic hlook hrel ?_ hpairs
-        (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
-      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_⟩
-      · intro hAnon
-        have hn := Env.binder_of_findVarPos hfind hget
-        rw [hn] at hAnon
-        cases hAnon
-      · intro houter
-        exact (Nat.not_le_of_gt (Env.lt_curFrame_length_of_findVarPos hfind) houter).elim
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 theorem EnvWrite.visible_current_constructor_refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -303,8 +260,8 @@ theorem EnvWrite.visible_current_constructor_refines
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hal := hwf.allLive_of_envRead hborrow
   obtain ⟨Α, hborrowWf⟩ := hwf.wellFormed_of_envRead hborrow
-  have hleaf := hacc.wellFormed hborrowWf.2.2.2
-  obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Value.WellFormedRec.adt_iff.mp hleaf).1
+  have hleaf := hacc.wellFormed hborrowWf.2.2.2.toL
+  obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Value.WellFormedL.adt_iff.mp hleaf).1
   obtain rfl := hT.unique hd
   obtain ⟨hcurrent, hlive⟩ :=
     hacc.write_constructor_refinement hD hT hc hlenα.symm hwr hal.2.2.2

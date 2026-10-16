@@ -86,8 +86,8 @@ theorem Value.SharedTransform.compatType {Δ : TyVarCtx}
     CompatType D target τ := by
   obtain ⟨Α_s, hsourceWf⟩ := h.sourceWf
   obtain ⟨Α_t, htargetWf⟩ := h.targetWf
-  have hwfτ : BC.Value.WellFormedRec D Δ.toBC τ :=
-    hcompat.wellFormedRec_target hD hsourceWf
+  have hwfτ : BC.Value.WellFormedL D Δ.toBC τ :=
+    hcompat.wellFormedL_target hD hsourceWf
   have hsourceShape : source.toBC.shape = τ.shape :=
     hcompat.toShape
   exact BC.Compat.ofShapeRec htargetWf.toBC hwfτ
@@ -160,8 +160,8 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
       CompatType D
         (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
-      hcompat.wellFormedRec_target hD hsourceWf
+    have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+      hcompat.wellFormedL_target hD hsourceWf
     have hsourceShape :
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).toBC.shape =
           σ.shape :=
@@ -335,12 +335,12 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
     | false => rfl
   have hshape := hshapeGiven.trans hshapeTarget
   have hwfSourceBC :
-      BC.Value.WellFormedRec D Δ.toBC
+      BC.Value.WellFormedL D Δ.toBC
         (Value.mutLoan vis ℓ α₀ α τ_f τs).toBC := by
     cases vis with
     | true =>
         simp only [Value.toBC]
-        exact BC.Value.WellFormedRec.mutLoan_iff.mpr
+        exact BC.Value.WellFormedL.mutLoan_iff.mpr
           (hto ▸ htargetWf.toBC)
     | false =>
         simp only [Value.toBC]
@@ -350,8 +350,8 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
       CompatType D
         (if vis_l then Value.fakeMutLoan β target else target) σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
-      (hcompat.wellFormedRec_iff hD).mp hwfSourceBC
+    have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+      (hcompat.wellFormedL_iff hD).mp hwfSourceBC
     have hsourceShape :
         (Value.mutLoan vis ℓ α₀ α τ_f τs).toBC.shape =
           σ.shape :=
@@ -361,7 +361,7 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
         exact BC.Compat.ofShapeRec
             (by
               simp only [ite_true, Value.toBC]
-              exact BC.Value.WellFormedRec.mutLoan_iff.mpr htargetWf.toBC)
+              exact BC.Value.WellFormedL.mutLoan_iff.mpr htargetWf.toBC)
             hwfσ (hshape.trans hsourceShape)
     | false =>
         exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ
@@ -546,8 +546,8 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
       CompatType D (Value.shrBorrow ℓ α₀ τ₀ α τ_b) σ →
       CompatType D (Value.deadShrBorrow none τ₀ τ_b) σ := by
     intro σ hcompat
-    have hwfσ : BC.Value.WellFormedRec D Δ.toBC σ :=
-      hcompat.wellFormedRec_target hD hsourceWf
+    have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
+      hcompat.wellFormedL_target hD hsourceWf
     have hsourceShape :
         (Value.shrBorrow ℓ α₀ τ₀ α τ_b).toBC.shape =
           σ.shape :=

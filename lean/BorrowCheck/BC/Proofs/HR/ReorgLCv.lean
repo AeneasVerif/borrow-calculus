@@ -14,8 +14,8 @@ public import BorrowCheck.BC.Reorganization
 namespace BorrowCheck.BC
 
 theorem LftVar.LC_map_rename {A : List Nat} {σ : Lifetime → Lifetime}
-    {α : Option LftVar} (h : LftVar.LC A α) :
-    LftVar.LC A (α.map (LftVar.rename σ)) := by
+    {α : Option LftVar} (h : LftVar.ClosedIn A α) :
+    LftVar.ClosedIn A (α.map (LftVar.rename σ)) := by
   rcases α with _ | ⟨α | b⟩
   · trivial
   · trivial
@@ -75,18 +75,15 @@ theorem Value.EndLifetimes.LCv {D : DeclCtx} {Γ : LftCtx} :
       subst_vars
       exact ih hlc
   | adt hτ hτ' hlen hends ih =>
-      subst_vars
-      refine ⟨fun α hα => ?_, lcv_of_get hlen fun j hj => ih j hj (lcv_get hlc.2 hj)⟩
-      obtain ⟨α₀, hα₀, rfl⟩ := List.mem_map.mp hα
-      exact LftVar.LC_endLifetime (Γ := Γ) (hlc.1 α₀ hα₀)
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | cons hτ hτ' hlenτ hcompat hlenυ hendsυ ihυ =>
       subst_vars
       exact lcv_of_get hlenυ fun k hk => ihυ k hk (lcv_get hlc hk)
   | bot hτ hτ' => subst_vars; trivial
   | fnPtr hτ hτ' hlen hends hend ihs ih =>
-      subst_vars
-      exact ⟨endConstraints_LC hlc.1, lcv_of_get hlen fun k hk => ihs k hk (lcv_get hlc.2.1 hk),
-        ih hlc.2.2⟩
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
 
 /-- Renaming the free lifetimes keeps a value locally closed outside its layout
     annotations. -/

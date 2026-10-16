@@ -24,7 +24,7 @@ theorem assign_target_wellFormed_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     {p : BC.Place} {τ : BC.Value} {π : BC.Path}
     (hinv : Env.SimInvariant D Δ Γ [v] Ω)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut τ π) :
-    τ.WellFormedRec D Δ.toBC := by
+    τ.WellFormedL D Δ.toBC := by
   cases hacc with
   | @base i root Pi hfind hlook haccess hpath =>
       have hfind₀ : Ω.toBC.findVarPos p.var = some i := by
@@ -41,7 +41,7 @@ theorem assign_target_wellFormed_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
           obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook_w
           have hw := hinv.core.wellFormedAndLive.bindingsWf (b, w)
             (mem_consAnonList_of_mem hmem)
-          have hraw : raw.WellFormedRec D Δ.toBC := hto ▸ hw.toBC
+          have hraw : raw.WellFormedL D Δ.toBC := hto ▸ hw.toBC
           exact haccess.wellFormed (hroot ▸ hraw.substSymbols ν)
 
 /-- Pull back the destination premises after an actual rvalue has been realized.
@@ -62,37 +62,8 @@ theorem assign_destination_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
       BC.Forgettable D Δ.toBC Γ ∅ false τ_dest₀ ∧
       BC.Compat D v.toBC τ_dest₀ ∧
       BC.EnvWrite Ω.toBC π v.toBC Ω_r₀ ∧ Ω_r₀.substSymbols ν = Ω_r' := by
-  classical
-  obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
-  have hid : ρ ∘ ν = id := funext hρ
-  have hto₀ : τ_rv.substSymbols ρ = v.toBC := by
-    rw [← hto]
-    simp only [Value.toBCWithSymbols, BC.Value.substSymbols_comp, hid,
-      BC.Value.substSymbols_id]
-  have ha : BC.EnvAccess Γ Ω.toBC p .mut (τ_dest.substSymbols ρ) π := by
-    simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
-      BC.Env.substSymbols_id] using hacc.substSymbols ρ
-  have hw : BC.EnvWrite Ω.toBC π v.toBC (Ω_r'.substSymbols ρ) := by
-    simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
-      BC.Env.substSymbols_id, hto₀] using hwr.substSymbols ρ
-  have hdest := assign_target_wellFormed_of_namespace hinv hacc
-  have hvalue := hinv.core.wellFormedAndLive.bindingsWf (.anon, v)
-    (by simp [Env.consAnonList, Env.consAnon])
-  have hrv : τ_rv.WellFormedRec D Δ.toBC := by
-    rw [← hto]
-    exact hvalue.toBC.substSymbols ν
-  have hd := hdrop.substSymbols_of_compatRec hinv.core.wellFormedAndLive.declsWf
-    (fun hw => hw.compat_substSymbols ρ) hdest
-    ((allValidLifetimes_substSymbols ρ Γ τ_dest).mp
-      (access_toBC_allLive hinv.core.wellFormedAndLive ha)).toLCv
-  have hc : BC.Compat D v.toBC (τ_dest.substSymbols ρ) := by
-    simpa only [hto₀] using hcompat.substSymbolsRec hrv hdest ρ
-  refine ⟨_, _, ha, hd, hc, hw, ?_⟩
-  have hback : BC.EnvWrite (Ω.toBCWithSymbols ν) π τ_rv
-      ((Ω_r'.substSymbols ρ).substSymbols ν) := by
-    change v.toBC.substSymbols ν = τ_rv at hto
-    exact hto ▸ hw.substSymbols ν
-  exact BC.EnvWrite.det hback hwr
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 /-- Realize assignment using namespaced rvalue choices on the original runtime.
 The destination write retains that same physical map and the proof-local

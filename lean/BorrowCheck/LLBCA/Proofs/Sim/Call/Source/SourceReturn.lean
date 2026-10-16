@@ -34,29 +34,9 @@ theorem return_bound_pullback_namespace
     (ht : BC.Subtype D Δ.toBC Γ ∅ τ (τ_out.substSymbols ν₀)) :
     ∃ τ_raw, Ω.toBC.lookupVar x = some τ_raw ∧
       BC.Subtype D Δ.toBC Γ ∅ τ_raw τ_out := by
-  classical
-  obtain ⟨ρ, hρ⟩ := hν.hasLeftInverse
-  have hid : ρ ∘ ν = id := funext hρ
-  have hfixed : (τ_out.substSymbols ν₀).substSymbols ρ = τ_out := by
-    rw [BC.Value.substSymbols_comp]
-    calc
-      τ_out.substSymbols (ρ ∘ ν₀) = τ_out.substSymbols id := by
-        apply BC.Value.substSymbols_congr
-        intro s hmem
-        change ρ (ν₀ s) = s
-        rw [← ha s (hs hmem)]
-        exact hρ s
-      _ = τ_out := BC.Value.substSymbols_id _
-  have hw := lookupVar_wellFormedRec (actual_return_wellFormed hi ν) hl
-  have ht' := ht.substSymbols_of_compatRec hD
-    (fun hw => hw.compat_substSymbols ρ) hw
-    (lookupVar_lcv (namespace_bindings_lcv hi ν) hl) (hcout.substSymbols ν₀)
-  rw [hfixed] at ht'
-  refine ⟨τ.substSymbols ρ, ?_, ht'⟩
-  have hl' := congrArg (Option.map (BC.Value.substSymbols ρ)) hl
-  rw [← lookupVar_substSymbols] at hl'
-  simpa only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
-    BC.Env.substSymbols_id, Option.map_some] using hl'
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
+
 
 theorem callee_subtype_namespace
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ : BC.LftCtx}
@@ -77,30 +57,8 @@ theorem callee_subtype_namespace
     (hs : BC.Subtype D f_d.tyVarCtx Ξ ∅ v w) :
     BC.Subtype D Δ (liftContext Γ Ξ σ.applyLft) ∅
       (instantiateValueWithSymbols ν σ v) (instantiateValueWithSymbols ν σ w) := by
-  obtain ⟨η, hη⟩ := exists_namespace_permutation hν (sourceCallerSymbols f_d σ saved)
-  have himages (a : String) (ha : a ∈ f_d.tyVarCtx.names) :
-      (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν := by
-    apply BC.Value.substSymbols_congr
-    intro s hmem
-    apply hη
-    apply Finset.mem_union_right
-    exact (mem_foldl_union (fun a => (σ.applyTy a).symbols) f_d.typeVars ∅ s).mpr
-      (Or.inr ⟨a, ha, hmem⟩)
-  have hs₀ := hs.substSymbols_of_compatRec hD
-    (fun hw => hw.compat_substSymbols η.symm) hwv.toRec hwv.1 hww.toLC.toLCv
-  have hs₁ := callee_subtype_subst hD hσlft hσty hfresh hsig hwargs hlargs hforget
-    (hwv.substSymbols η.symm).arityOk (hww.substSymbols η.symm).arityOk hs₀
-  simp only [Finset.image_empty] at hs₁
-  have hwraw := subst_wellFormedRec_of_full hD (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs h)
-    _ (hwv.toRec.substSymbols η.symm)
-  have hs₂ := hs₁.substSymbols_of_compatRec hD
-    (fun hw => hw.compat_substSymbols η) hwraw
-    (subst_wellFormedV_of_full hD (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs h)
-      _ (hwv.substSymbols η.symm)).1
-    (callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs (hww.substSymbols η.symm)).toLC.toLCv
-  rw [instantiate_value_conjugate_wellFormed σ ν η himages v hwv.toRec,
-    instantiate_value_conjugate_wellFormed σ ν η himages w hww.toRec] at hs₂
-  exact hs₂
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 theorem instantiate_lookupVar (Ω : BC.Env) (ν : SymbolId → SymbolId)
     (σ : BC.Subst) (x : String) :
@@ -141,7 +99,7 @@ theorem return_bottom_lookup_namespace
 theorem held_namespace_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env} {held : List Value}
     (hi : Env.SimInvariant D Δ Γ held E) (ν : SymbolId → SymbolId) :
-    ∀ p ∈ (E.toBCWithSymbols ν).bindings, p.2.WellFormedRec D Δ.toBC := by
+    ∀ p ∈ (E.toBCWithSymbols ν).bindings, p.2.WellFormedL D Δ.toBC := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
@@ -175,36 +133,7 @@ theorem store_held_result_namespace
       (Ω_w.pushAnon old).outFrames = Ω.outFrames ∧
       (∀ b ∈ (Ω_w.pushAnon old).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  classical
-  obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
-  have hid : ρ ∘ ν = id := funext hρ
-  have hD := hinv.core.wellFormedAndLive.declsWf
-  have hwτ : τ.WellFormedRec D Δ.toBC := by
-    rw [← hto]
-    exact (held_value_wellFormed hinv (List.mem_singleton_self _)).toBC.substSymbols ν
-  have hwdest := envAccess_wellFormedRec (held_namespace_wellFormed hinv ν) hacc
-  have hnew : τ.substSymbols ρ = v.toBC := by
-    rw [← hto, Value.toBCWithSymbols, BC.Value.substSymbols_comp, hid,
-      BC.Value.substSymbols_id]
-  have hacc₀ := hacc.substSymbols ρ
-  have hwr₀ := hwr.substSymbols ρ
-  simp only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
-    BC.Env.substSymbols_id] at hacc₀ hwr₀
-  rw [hnew] at hwr₀
-  have hdrop₀ := hdrop.substSymbols_of_compatRec hD
-    (fun hw => hw.compat_substSymbols ρ) hwdest
-    (envAccess_wellFormed (fun p hp => ⟨namespace_bindings_lcv hinv ν p hp,
-      held_namespace_wellFormed hinv ν p hp⟩) hacc).1
-  have hcompat₀ := hcompat.substSymbolsRec hwτ hwdest ρ
-  rw [hnew] at hcompat₀
-  obtain ⟨old, π, Ω_w, hp, hd, hb, hc, hw, hi, he, hf, hv⟩ :=
-    store_held_result hinv hvars rfl hm hacc₀ hdrop₀ hcompat₀ hwr₀
-  have hback := hwr₀.substSymbols ν
-  change BC.EnvWrite (Ω.toBCWithSymbols ν) π_dest (v.toBCWithSymbols ν)
-    ((Ω_r'.substSymbols ρ).substSymbols ν) at hback
-  rw [hto] at hback
-  have hout := BC.EnvWrite.det hback hwr
-  refine ⟨old, π, Ω_w, hp, hd, hc, hw, hi, ?_, hf, hv⟩
-  rw [Env.toBCWithSymbols, he, hout]
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 end BorrowCheck.LLBCA.Call

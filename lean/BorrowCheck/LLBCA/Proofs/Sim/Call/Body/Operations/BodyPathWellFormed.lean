@@ -31,37 +31,37 @@ theorem envAccess_read {Γ : BC.LftCtx} {Ω : BC.Env} {p : BC.Place}
       subst π
       exact .base hl (access_read ha)
 
-theorem read_wellFormedRec {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+theorem read_wellFormedL {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {τ τ' : BC.Value} {Pi : BC.PathElems} (h : BC.Read τ Pi τ') :
-    τ.WellFormedRec D Δ → τ'.WellFormedRec D Δ := by
+    τ.WellFormedL D Δ → τ'.WellFormedL D Δ := by
   induction h with
   | base hp he => subst he; exact id
-  | derefBox hv hp hs ih => subst hv; simpa only [BC.Value.WellFormedRec] using ih
+  | derefBox hv hp hs ih => subst hv; simpa only [BC.Value.WellFormedL] using ih
   | derefMutBorrow hv hp hs ih =>
       subst hv
       intro hw
-      simp only [BC.Value.WellFormedRec] at hw
+      simp only [BC.Value.WellFormedL] at hw
       exact ih hw.2.2
-  | derefShrBorrow hv hp hs ih => subst hv; simpa only [BC.Value.WellFormedRec] using ih
-  | mutLoan hv hp hs ih => subst hv; simpa only [BC.Value.WellFormedRec] using ih
-  | shrLoan hv hp hs ih => subst hv; simpa only [BC.Value.WellFormedRec] using ih
+  | derefShrBorrow hv hp hs ih => subst hv; simpa only [BC.Value.WellFormedL] using ih
+  | mutLoan hv hp hs ih => subst hv; simpa only [BC.Value.WellFormedL] using ih
+  | shrLoan hv hp hs ih => subst hv; simpa only [BC.Value.WellFormedL] using ih
   | resLoan hv hp hs ih =>
       subst hv
       intro hw
-      exact ih (BC.Value.WellFormedRec.resLoan_iff.mp hw).2.2.2.1
+      exact ih (BC.Value.WellFormedL.resLoan_iff.mp hw).2.2.2.1
   | fieldTuple hv hg hp hs ih =>
       subst hv
       intro hw
-      simp only [BC.Value.WellFormedRec] at hw
+      simp only [BC.Value.WellFormedL] at hw
       exact ih (hw _ (List.mem_of_getElem? hg))
   | fieldCons hv hg hp hs ih =>
       subst hv
       intro hw
-      simp only [BC.Value.WellFormedRec] at hw
+      simp only [BC.Value.WellFormedL] at hw
       exact ih (hw.2.2 _ (List.mem_of_getElem? hg))
 
 theorem read_lc {τ τ' : BC.Value} {Pi : BC.PathElems} (h : BC.Read τ Pi τ') :
-    τ.LC [] → τ'.LC [] := by
+    τ.ClosedIn [] → τ'.ClosedIn [] := by
   induction h with
   | base hp he => subst he; exact id
   | derefBox hv hp hs ih => subst hv; exact ih
@@ -97,17 +97,17 @@ theorem read_lcv {τ τ' : BC.Value} {Pi : BC.PathElems} (h : BC.Read τ Pi τ')
 theorem read_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {τ τ' : BC.Value} {Pi : BC.PathElems} (h : BC.Read τ Pi τ')
     (hw : τ.WellFormedV D Δ) : τ'.WellFormedV D Δ :=
-  ⟨read_lcv h hw.1, read_wellFormedRec h hw.2⟩
+  ⟨read_lcv h hw.1, read_wellFormedL h hw.2⟩
 
 private theorem values_lc_set {τs : List BC.Value} {i : Nat} {τ' : BC.Value}
-    (hl : BC.Values.LC [] τs) (ht : τ'.LC []) : BC.Values.LC [] (τs.set i τ') := by
+    (hl : BC.Values.ClosedIn [] τs) (ht : τ'.ClosedIn []) : BC.Values.ClosedIn [] (τs.set i τ') := by
   refine BC.Values.LC_iff.mpr fun υ hυ => ?_
   rcases List.mem_or_eq_of_mem_set hυ with hυ | rfl
   · exact BC.Values.LC_iff.mp hl υ hυ
   · exact ht
 
 theorem write_lc {τ τ_n out : BC.Value} {Pi : BC.PathElems} (h : BC.Write τ Pi τ_n out)
-    (hn : τ_n.LC []) : τ.LC [] → out.LC [] := by
+    (hn : τ_n.ClosedIn []) : τ.ClosedIn [] → out.ClosedIn [] := by
   induction h with
   | base hp ho => subst ho; exact fun _ => hn
   | derefBox hv hp ho hs ih => subst hv; subst ho; exact fun hl => ih hn hl
@@ -180,10 +180,10 @@ theorem envAccess_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx
     τ.WellFormedV D Δ :=
   envRead_wellFormed hw (envAccess_read h)
 
-theorem envAccess_wellFormedRec {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+theorem envAccess_wellFormedL {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {Ω : BC.Env} {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedRec D Δ) (h : BC.EnvAccess Γ Ω p k τ π) :
-    τ.WellFormedRec D Δ := by
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedL D Δ) (h : BC.EnvAccess Γ Ω p k τ π) :
+    τ.WellFormedL D Δ := by
   cases envAccess_read h with
   | @base τ₀ hl hr =>
       cases hg : Ω.bindings[π.pos]? with
@@ -191,7 +191,7 @@ theorem envAccess_wellFormedRec {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.Lft
       | some q =>
           have he : q.2 = τ₀ := by
             simpa only [BC.Env.lookup, hg, Option.map_some, Option.some.injEq] using hl
-          exact read_wellFormedRec hr (he ▸ hw q (List.mem_of_getElem? hg))
+          exact read_wellFormedL hr (he ▸ hw q (List.mem_of_getElem? hg))
 
 theorem update_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ω : BC.Env} {i : Nat} {τ : BC.Value}
@@ -223,13 +223,13 @@ private theorem set_compat {D : BC.DeclCtx} {τs : List BC.Value} {i : Nat}
 
 private theorem cons_fields_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {T : String} {n : Nat} {τs υs υs' : List BC.Value}
-    (hw : (BC.Value.cons T n τs υs).WellFormedRec D Δ)
+    (hw : (BC.Value.cons T n τs υs).WellFormedL D Δ)
     (hlen : υs'.length = υs.length)
     (hc : ∀ j (hj : j < υs'.length),
       BC.Compat D υs'[j] (υs[j]'(by omega))) :
     BC.Compat D (.cons T n τs υs') (.cons T n τs υs) := by
   obtain ⟨hargs, ⟨T_d, hd, hτ, hn, hf, hfields⟩, hwfields⟩ :=
-    BC.Value.WellFormedRec.cons_iff.mp hw
+    BC.Value.WellFormedL.cons_iff.mp hw
   have hold : BC.Compat D (.cons T n τs υs)
       (.adt T (List.replicate T_d.lifetimes.length none) τs) := by
     refine .consAdt rfl rfl hd (by simp) rfl (fun j hj => .refl rfl) hn rfl hf.symm ?_
@@ -247,7 +247,7 @@ private theorem cons_fields_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 In particular, raw Write alone is not treated as a well-formedness guarantee. -/
 theorem write_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {τ τ_n out : BC.Value} {Pi : BC.PathElems} (h : BC.Write τ Pi τ_n out) :
-    ∀ {old : BC.Value}, BC.Read τ Pi old → τ.WellFormedRec D Δ →
+    ∀ {old : BC.Value}, BC.Read τ Pi old → τ.WellFormedL D Δ →
       BC.Compat D τ_n old → BC.Compat D out τ := by
   induction h with
   | base hp ho =>
@@ -259,37 +259,37 @@ theorem write_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | derefBox hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      simp only [BC.Value.WellFormedRec] at hw
+      simp only [BC.Value.WellFormedL] at hw
       have ht := BC.Read.tail_of_prefix (.derefBox rfl rfl (.base rfl rfl)) hr
       exact .box rfl rfl (ih ht hw hc)
   | derefMutBorrow hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      simp only [BC.Value.WellFormedRec] at hw
+      simp only [BC.Value.WellFormedL] at hw
       have ht := BC.Read.tail_of_prefix (.derefMutBorrow rfl rfl (.base rfl rfl)) hr
       exact .mutBorrow rfl rfl (.refl rfl) (ih ht hw.2.2 hc)
   | derefShrBorrow hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      simp only [BC.Value.WellFormedRec] at hw
+      simp only [BC.Value.WellFormedL] at hw
       have ht := BC.Read.tail_of_prefix (.derefShrBorrow rfl rfl (.base rfl rfl)) hr
       exact .shrBorrow rfl rfl (ih ht hw hc)
   | mutLoan hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      simp only [BC.Value.WellFormedRec] at hw
+      simp only [BC.Value.WellFormedL] at hw
       have ht := BC.Read.tail_of_prefix (.mutLoan rfl rfl (.base rfl rfl)) hr
       exact .mutLoan rfl (.trans (ih ht hw hc) (BC.Compat.mutLoan rfl (.refl rfl)).symm)
   | shrLoan hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      simp only [BC.Value.WellFormedRec] at hw
+      simp only [BC.Value.WellFormedL] at hw
       have ht := BC.Read.tail_of_prefix (.shrLoan rfl rfl (.base rfl rfl)) hr
       exact .shrLoan rfl (.trans (ih ht hw hc) (BC.Compat.shrLoan rfl (.refl rfl)).symm)
   | resLoan hv hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      have hw := BC.Value.WellFormedRec.resLoan_iff.mp hw
+      have hw := BC.Value.WellFormedL.resLoan_iff.mp hw
       have ht := BC.Read.tail_of_prefix (.resLoan rfl rfl (.base rfl rfl)) hr
       have hchild := ih ht hw.2.2.2.1 hc
       have hcf := hw.1.symm.trans hw.2.1
@@ -298,7 +298,7 @@ theorem write_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | fieldTuple hv hg hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      simp only [BC.Value.WellFormedRec] at hw
+      simp only [BC.Value.WellFormedL] at hw
       have ht := BC.Read.tail_of_prefix (.fieldTuple rfl hg rfl (.base rfl rfl)) hr
       have hchild := ih ht (hw _ (List.mem_of_getElem? hg)) hc
       refine .tuple rfl rfl List.length_set ?_
@@ -307,7 +307,7 @@ theorem write_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | fieldCons hv hg hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc
-      have hfields := (BC.Value.WellFormedRec.cons_iff.mp hw).2.2
+      have hfields := (BC.Value.WellFormedL.cons_iff.mp hw).2.2
       have ht := BC.Read.tail_of_prefix (.fieldCons rfl hg rfl (.base rfl rfl)) hr
       have hchild := ih ht (hfields _ (List.mem_of_getElem? hg)) hc
       exact cons_fields_compat hw List.length_set
@@ -318,7 +318,7 @@ theorem write_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
     (h : BC.Write τ Pi τ_n out) (hr : BC.Read τ Pi old)
     (hw : τ.WellFormedV D Δ) (hc : BC.Compat D τ_n old) (hn : τ_n.LCv []) :
     out.WellFormedV D Δ :=
-  ⟨write_lcv h hn hw.1, ((write_compat h hr hw.2 hc).wellFormedRec_iff hD).mpr hw.2⟩
+  ⟨write_lcv h hn hw.1, ((write_compat h hr hw.2 hc).wellFormedL_iff hD).mpr hw.2⟩
 
 theorem envWrite_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
     {Ω Ω' : BC.Env} {π : BC.Path} {τ old : BC.Value}

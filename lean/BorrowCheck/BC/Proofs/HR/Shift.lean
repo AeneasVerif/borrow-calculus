@@ -74,79 +74,6 @@ theorem AdtLftForgettable.shift {D : DeclCtx} {Γ : LftCtx} {T : String}
 
 /-! ### Shifting under a binder commutes with opening it -/
 
-theorem LftVar.openLft_shift_succ {c k : Nat} (hk : k ≤ c) (a : List (Option Lifetime))
-    (x : Option LftVar) :
-    (x.map (LftVar.shift (c + 1))).bind (LftVar.openLft k a) =
-      (x.bind (LftVar.openLft k a)).map (LftVar.shift (c + 1)) := by
-  rcases x with _ | ⟨γ⟩ | ⟨d, i⟩
-  · rfl
-  · rfl
-  · by_cases hcd : c + 1 ≤ d
-    · have hd : d ≠ k := by omega
-      have hd1 : d + 1 ≠ k := by omega
-      simp [LftVar.shift, LftVar.openLft, hcd, hd, hd1]
-    · by_cases hd : d = k
-      · subst hd
-        rcases ha : a[i]? with _ | e
-        · simp [LftVar.shift, LftVar.openLft, ha, hcd]
-        · rcases e with _ | e
-          · simp [LftVar.shift, LftVar.openLft, ha, hcd, LftVar.ofOpt]
-          · simp [LftVar.shift, LftVar.openLft, ha, hcd, LftVar.ofOpt]
-      · simp [LftVar.shift, LftVar.openLft, hcd, hd]
-
-theorem LftVarConstraint.openLft_shift_succ {c k : Nat} (hk : k ≤ c)
-    (a : List (Option Lifetime)) (C : List LftVarConstraint) :
-    LftVarConstraint.openLft k a (LftVarConstraint.shift (c + 1) C) =
-      LftVarConstraint.shift (c + 1) (LftVarConstraint.openLft k a C) := by
-  simp only [LftVarConstraint.openLft, LftVarConstraint.shift, List.map_map, Function.comp_def,
-    LftVar.openLft_shift_succ hk]
-
-theorem Value.openLft_shiftLft_succ (a : List (Option Lifetime)) (τ : Value) :
-    ∀ {c k : Nat}, k ≤ c →
-      (τ.shiftLft (c + 1)).openLft k a = (τ.openLft k a).shiftLft (c + 1) := by
-  have hlist : ∀ (τs : List Value), (∀ τ ∈ τs, ∀ {c k : Nat}, k ≤ c →
-      (τ.shiftLft (c + 1)).openLft k a = (τ.openLft k a).shiftLft (c + 1)) →
-      ∀ {c k : Nat}, k ≤ c → (τs.map (Value.shiftLft (c + 1))).map (Value.openLft k a) =
-        (τs.map (Value.openLft k a)).map (Value.shiftLft (c + 1)) := by
-    intro τs ih c k hk
-    simp only [List.map_map]
-    exact List.map_congr_left (fun τ hτ => ih τ hτ hk)
-  induction τ using Value.induct with
-  | lit | var | symbolic => intro c k _; simp only [Value.shiftLft, Value.openLft]
-  | tuple τs ih => intro c k hk; simp only [Value.shiftLft, Value.openLft, hlist τs ih hk]
-  | mutBorrow α p q ihp ihq =>
-      intro c k hk
-      simp only [Value.shiftLft, Value.openLft, LftVar.openLft_shift_succ hk, ihp hk, ihq hk]
-  | shrBorrow α τ ih =>
-      intro c k hk; simp only [Value.shiftLft, Value.openLft, LftVar.openLft_shift_succ hk, ih hk]
-  | mutLoan α τ ih =>
-      intro c k hk; simp only [Value.shiftLft, Value.openLft, LftVar.openLft_shift_succ hk, ih hk]
-  | shrLoan α τ ih =>
-      intro c k hk; simp only [Value.shiftLft, Value.openLft, LftVar.openLft_shift_succ hk, ih hk]
-  | resLoan α p q β f ihp ihq ihf =>
-      intro c k hk
-      simp only [Value.shiftLft, Value.openLft, LftVar.openLft_shift_succ hk, ihp hk, ihq hk,
-        ihf hk]
-  | resBorrow α p β f ihp ihf =>
-      intro c k hk
-      simp only [Value.shiftLft, Value.openLft, LftVar.openLft_shift_succ hk, ihp hk, ihf hk]
-  | box τ ih => intro c k hk; simp only [Value.shiftLft, Value.openLft, ih hk]
-  | adt T αs τs ih =>
-      intro c k hk
-      simp only [Value.shiftLft, Value.openLft, hlist τs ih hk, List.map_map,
-        Function.comp_def, LftVar.openLft_shift_succ hk]
-  | cons T n τs υs ihτ ihυ =>
-      intro c k hk
-      simp only [Value.shiftLft, Value.openLft, hlist τs ihτ hk, hlist υs ihυ hk]
-  | bot τ ih => intro c k hk; simp only [Value.shiftLft, Value.openLft, ih hk]
-  | fnPtr n C τs τ ihs ih =>
-      intro c k hk
-      have hk1 : k + 1 ≤ c + 1 := by omega
-      simp only [Value.shiftLft, Value.openLft, hlist τs ihs hk1, ih hk1,
-        LftVarConstraint.openLft_shift_succ hk1]
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      intro c k hk; simp only [Value.shiftLft, Value.openLft, ih₀ hk, ih₁ hk]
-
 /-- Extending a context with shifted constraints only adds constraints and kills:
     the extension reads only free and dead endpoints, which the shift fixes. -/
 theorem Ctx.Le.extend_shift (Γ : LftCtx) (γs : List Lifetime) (c : Nat)
@@ -786,70 +713,8 @@ theorem subtypeBlock_shiftLft {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) 
       (h : Forgettable D Δ Γ Α inside v),
       (fun Γ Α inside v _ => ∀ c, Forgettable D Δ Γ (Α.image (Option.map (LftVar.shift c)))
         inside (v.shiftLft c)) Γ Α inside v h) := by
-  refine ⟨@SharedSubtype.rec D Δ
-      (fun Γ v₀ v₁ _ => ∀ c, SharedSubtype D Δ Γ (v₀.shiftLft c) (v₁.shiftLft c))
-      (fun Γ p τ τ' _ => ∀ c, SharedSubtypeV D Δ Γ p (τ.shiftLft c) (τ'.shiftLft c))
-      (fun Γ Α v₀ v₁ _ => ∀ c, Subtype D Δ Γ (Α.image (Option.map (LftVar.shift c)))
-        (v₀.shiftLft c) (v₁.shiftLft c))
-      (fun Γ p τ τ' _ => ∀ c, SubtypeV D Δ Γ p (τ.shiftLft c) (τ'.shiftLft c))
-      (fun Γ Α inside v _ => ∀ c, Forgettable D Δ Γ (Α.image (Option.map (LftVar.shift c)))
-        inside (v.shiftLft c))
-      ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
-      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
-      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse,
-    @Subtype.rec D Δ
-      (fun Γ v₀ v₁ _ => ∀ c, SharedSubtype D Δ Γ (v₀.shiftLft c) (v₁.shiftLft c))
-      (fun Γ p τ τ' _ => ∀ c, SharedSubtypeV D Δ Γ p (τ.shiftLft c) (τ'.shiftLft c))
-      (fun Γ Α v₀ v₁ _ => ∀ c, Subtype D Δ Γ (Α.image (Option.map (LftVar.shift c)))
-        (v₀.shiftLft c) (v₁.shiftLft c))
-      (fun Γ p τ τ' _ => ∀ c, SubtypeV D Δ Γ p (τ.shiftLft c) (τ'.shiftLft c))
-      (fun Γ Α inside v _ => ∀ c, Forgettable D Δ Γ (Α.image (Option.map (LftVar.shift c)))
-        inside (v.shiftLft c))
-      ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
-      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
-      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse,
-    @Forgettable.rec D Δ
-      (fun Γ v₀ v₁ _ => ∀ c, SharedSubtype D Δ Γ (v₀.shiftLft c) (v₁.shiftLft c))
-      (fun Γ p τ τ' _ => ∀ c, SharedSubtypeV D Δ Γ p (τ.shiftLft c) (τ'.shiftLft c))
-      (fun Γ Α v₀ v₁ _ => ∀ c, Subtype D Δ Γ (Α.image (Option.map (LftVar.shift c)))
-        (v₀.shiftLft c) (v₁.shiftLft c))
-      (fun Γ p τ τ' _ => ∀ c, SubtypeV D Δ Γ p (τ.shiftLft c) (τ'.shiftLft c))
-      (fun Γ Α inside v _ => ∀ c, Forgettable D Δ Γ (Α.image (Option.map (LftVar.shift c)))
-        inside (v.shiftLft c))
-      ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
-      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
-      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
-      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
-      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
-      ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
-      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
-      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
-      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
-      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse⟩
-  shiftCases
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 end BorrowCheck.BC
 

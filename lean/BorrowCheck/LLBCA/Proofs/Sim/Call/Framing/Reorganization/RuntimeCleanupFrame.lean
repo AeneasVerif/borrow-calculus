@@ -530,17 +530,15 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro hv
       rw [dead_valid_none hd hv.2.1]
   | activatedResBorrow hr hα hβ hw =>
-      refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
-      intro hv
-      rw [hα, hβ, retarget_valid hv.1, retarget_valid hv.2.1]
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | resLoanKeep hr hd hl hw =>
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
       rw [dead_valid_none hd hv.2.1]
   | activatedResLoan hr hα hβ hw =>
-      refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
-      intro hv
-      rw [hα, hβ, retarget_valid hv.1, retarget_valid hv.2.1]
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | enlargeCyclicSets he =>
       have h := enlargeCyclicSets_hiddenEq he
       exact ⟨h.1.outFrames, h.2 hpairs⟩

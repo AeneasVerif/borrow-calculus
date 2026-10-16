@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WriteReadCases
 
 namespace BorrowCheck.LLBCA
 
+
 theorem EnvWrite.refine_cyclicBase_read
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π q : Path} {v : Value} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
@@ -30,7 +31,7 @@ theorem EnvWrite.refine_cyclicBase_read
       obtain ⟨binder, hmem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf _ hmem
       have hrel : CyclicRepr D Δ Γ root target := hw.refine_cyclicBase_repr hrroot
-        (hcf.subtypeRec hwf.declsWf (hroot.read_at hrroot).2.2.2.2.2.2.1)
+        (hcf.subtypeRec hwf.declsWf (hroot.read_at hrroot).2.2.2.2.2.2.1.toL)
       cases hq with
       | @base root' hlook' hread =>
           by_cases heq : π.pos = q.pos
@@ -133,6 +134,7 @@ theorem EnvWrite.rebase_cyclicBase_envRepr
             exact hr
       exact Env.CyclicRepr.update hget (hw.refine_cyclicBase_repr hrroot hs)
 
+
 theorem EnvWrite.refine_cyclicBase_envRepr
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
@@ -143,7 +145,7 @@ theorem EnvWrite.refine_cyclicBase_envRepr
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
     Env.CyclicRepr D Δ Γ Ω Ω' := by
   exact hw.rebase_cyclicBase_envRepr hr
-    (hcf.subtypeRec hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr).2.2.2.2.2.2.1)
+    (hcf.subtypeRec hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr).2.2.2.2.2.2.1.toL)
 
 theorem EnvWrite.rebase_cyclicBase_pairs
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -242,6 +244,7 @@ theorem EnvWrite.rebase_cyclicBase_pairs
         cases hlook'
         exact ⟨_, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf⟩
 
+
 theorem EnvWrite.refine_cyclicBase_pairs
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
@@ -256,7 +259,7 @@ theorem EnvWrite.refine_cyclicBase_pairs
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
     ∀ binding ∈ Ω'.bindings, CyclicPairs D Δ Γ binding.2 := by
   exact hw.rebase_cyclicBase_pairs hwf hclosed hr
-    (hcf.subtypeRec hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr).2.2.2.2.2.2.1)
+    (hcf.subtypeRec hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr).2.2.2.2.2.2.1.toL)
     howner
 
 end BorrowCheck.LLBCA

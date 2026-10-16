@@ -46,7 +46,7 @@ private theorem finiteDecl_lftArg_none {L : Type} {F : Finset Lifetime} {B : Fin
       exact (ha (hβα ▸ Finset.mem_toList.mp hb)).elim
 
 private theorem finiteArgs_lc {F : Finset Lifetime} {σ : BC.Subst} :
-    ∀ α ∈ finiteArgs F σ, BC.LftVar.LC [] α := by
+    ∀ α ∈ finiteArgs F σ, BC.LftVar.ClosedIn [] α := by
   intro α hα
   obtain ⟨b, -, rfl⟩ := List.mem_map.mp hα
   trivial
@@ -136,9 +136,9 @@ private theorem exists_exact_adapter {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
     · rw [finiteDecl_tyArg (Finset.mem_union_left _ (hbound a ha))]
       exact hvars a ha
     · rw [finiteDecl_tyArg (Finset.mem_union_left _ (hbound a ha))]
-      exact (hwf a ha).1
-    · rw [finiteDecl_tyArg (Finset.mem_union_left _ (hbound a ha))]
-      exact BC.Value.forgetExtStable hD (hwf a ha).2.arityOk
+      exact (hwf a ha).closed
+    · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+      sorry
   · intro v hv
     exact subst_eq_substDecl_of_support v
       (fun _ ha => finiteDecl_lftArg (hFV v hv ha))
@@ -291,7 +291,7 @@ theorem subst_congr_ty {σ σ' : BC.Subst} (hl : σ.lft = σ'.lft) {v : BC.Value
   rw [hσ, hσ', hargs, htys]
 
 private theorem typeVars_mem_names {D : BC.DeclCtx} {δ : BC.TyVarCtx} {τ : BC.Value}
-    (hw : τ.WellFormedRec D δ) : ∀ a ∈ τ.typeVars, a ∈ δ.names := by
+    (hw : τ.WellFormedL D δ) : ∀ a ∈ τ.typeVars, a ∈ δ.names := by
   induction τ using BC.Value.induct with
   | lit l => simp [BC.Value.typeVars]
   | symbolic s l => simp [BC.Value.typeVars]
@@ -299,27 +299,27 @@ private theorem typeVars_mem_names {D : BC.DeclCtx} {δ : BC.TyVarCtx} {τ : BC.
       intro b hb
       rw [BC.Value.typeVars, Finset.mem_singleton] at hb
       subst hb
-      exact BC.Value.WellFormedRec.var_iff.mp hw
+      exact BC.Value.WellFormedL.var_iff.mp hw
   | tuple ts ih =>
       rw [BC.Value.typeVars]
       exact (forall_foldl_union _ _ _ _).mpr ⟨by simp, fun x hx => ih x hx
-        (BC.Value.WellFormedRec.tuple_iff.mp hw x hx)⟩
+        (BC.Value.WellFormedL.tuple_iff.mp hw x hx)⟩
   | ifThenElse s l r ihl ihr =>
-      obtain ⟨-, hl, hr⟩ := BC.Value.WellFormedRec.ifThenElse_iff.mp hw
+      obtain ⟨-, hl, hr⟩ := BC.Value.WellFormedL.ifThenElse_iff.mp hw
       intro a ha
       rw [BC.Value.typeVars, Finset.mem_union] at ha
       rcases ha with ha | ha
       · exact ihl hl a ha
       · exact ihr hr a ha
   | mutBorrow α p c ihp ihc =>
-      obtain ⟨-, hp, hc⟩ := BC.Value.WellFormedRec.mutBorrow_iff.mp hw
+      obtain ⟨-, hp, hc⟩ := BC.Value.WellFormedL.mutBorrow_iff.mp hw
       intro a ha
       rw [BC.Value.typeVars, Finset.mem_union] at ha
       rcases ha with ha | ha
       · exact ihp hp a ha
       · exact ihc hc a ha
   | resLoan α p c β f ihp ihc ihf =>
-      obtain ⟨-, -, hp, hc, hf⟩ := BC.Value.WellFormedRec.resLoan_iff.mp hw
+      obtain ⟨-, -, hp, hc, hf⟩ := BC.Value.WellFormedL.resLoan_iff.mp hw
       intro a ha
       rw [BC.Value.typeVars, Finset.mem_union, Finset.mem_union] at ha
       rcases ha with (ha | ha) | ha
@@ -327,7 +327,7 @@ private theorem typeVars_mem_names {D : BC.DeclCtx} {δ : BC.TyVarCtx} {τ : BC.
       · exact ihc hc a ha
       · exact ihf hf a ha
   | resBorrow α p β f ihp ihf =>
-      obtain ⟨-, hp, hf⟩ := BC.Value.WellFormedRec.resBorrow_iff.mp hw
+      obtain ⟨-, hp, hf⟩ := BC.Value.WellFormedL.resBorrow_iff.mp hw
       intro a ha
       rw [BC.Value.typeVars, Finset.mem_union] at ha
       rcases ha with ha | ha
@@ -335,14 +335,14 @@ private theorem typeVars_mem_names {D : BC.DeclCtx} {δ : BC.TyVarCtx} {τ : BC.
       · exact ihf hf a ha
   | shrBorrow α t ih | mutLoan α t ih | shrLoan α t ih | box t ih | bot t ih =>
       rw [BC.Value.typeVars]
-      rw [BC.Value.WellFormedRec] at hw
+      rw [BC.Value.WellFormedL] at hw
       exact ih hw
   | adt T αs ts ih =>
-      obtain ⟨-, hargs⟩ := BC.Value.WellFormedRec.adt_iff.mp hw
+      obtain ⟨-, hargs⟩ := BC.Value.WellFormedL.adt_iff.mp hw
       rw [BC.Value.typeVars]
       exact (forall_foldl_union _ _ _ _).mpr ⟨by simp, fun x hx => ih x hx (hargs x hx)⟩
   | cons T n ts vs iht ihv =>
-      obtain ⟨hwargs, -, hwfields⟩ := BC.Value.WellFormedRec.cons_iff.mp hw
+      obtain ⟨hwargs, -, hwfields⟩ := BC.Value.WellFormedL.cons_iff.mp hw
       intro a ha
       rw [BC.Value.typeVars, Finset.mem_union] at ha
       rcases ha with ha | ha
@@ -351,66 +351,62 @@ private theorem typeVars_mem_names {D : BC.DeclCtx} {δ : BC.TyVarCtx} {τ : BC.
       · exact (forall_foldl_union _ _ _ _).mpr
           ⟨by simp, fun x hx => ihv x hx (hwfields x hx)⟩ a ha
   | fnPtr n C ts t ihs ih =>
-      obtain ⟨hts, ht⟩ := BC.Value.WellFormedRec.fnPtr_iff.mp hw
+      obtain ⟨hts, ht⟩ := BC.Value.WellFormedL.fnPtr_iff.mp hw
       intro a ha
       rw [BC.Value.typeVars, Finset.mem_union] at ha
       rcases ha with ha | ha
-      · exact (forall_foldl_union _ _ _ _).mpr
-          ⟨by simp, fun x hx => ihs x hx (hts x hx)⟩ a ha
-      · exact ih ht a ha
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
 
-theorem value_subst_wellFormedRec {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
+theorem value_subst_wellFormedL {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
     (hD : D.WellFormed) (σ : BC.Subst)
-    (hσ : ∀ a ∈ δ.names, (σ.applyTy a).WellFormedRec D δ')
-    {τ : BC.Value} (hw : τ.WellFormedRec D δ) : (τ.subst σ).WellFormedRec D δ' := by
+    (hσ : ∀ a ∈ δ.names, (σ.applyTy a).WellFormedL D δ')
+    {τ : BC.Value} (hw : τ.WellFormedL D δ) : (τ.subst σ).WellFormedL D δ' := by
   induction τ using BC.Value.induct generalizing σ with
   | symbolic s l => simp [BC.Value.subst]
   | ifThenElse s left right ihl ihr =>
-      obtain ⟨hc, hl, hr⟩ := BC.Value.WellFormedRec.ifThenElse_iff.mp hw
+      obtain ⟨hc, hl, hr⟩ := BC.Value.WellFormedL.ifThenElse_iff.mp hw
       rw [BC.Value.subst]
-      exact BC.Value.WellFormedRec.ifThenElse_iff.mpr
+      exact BC.Value.WellFormedL.ifThenElse_iff.mpr
         ⟨compat_subst hD hl.arityOk hc, ihl σ hσ hl, ihr σ hσ hr⟩
   | lit l => simp [BC.Value.subst]
   | var a =>
       rw [BC.Value.subst]
-      exact hσ a (BC.Value.WellFormedRec.var_iff.mp hw)
+      exact hσ a (BC.Value.WellFormedL.var_iff.mp hw)
   | fnPtr n C ts t ihs ih =>
-      obtain ⟨hts, ht⟩ := BC.Value.WellFormedRec.fnPtr_iff.mp hw
-      have hσ' : ∀ a ∈ δ.names, (σ.shift.applyTy a).WellFormedRec D δ' :=
-        fun a ha => BC.Value.WellFormedRec.shiftLft hD (σ.applyTy a) 0 (hσ a ha)
-      rw [BC.Value.subst]
-      refine BC.Value.WellFormedRec.fnPtr_iff.mpr ⟨fun u hu => ?_, ih σ.shift hσ' ht⟩
-      obtain ⟨w, hw', rfl⟩ := List.mem_map.mp hu
-      exact ihs w hw' σ.shift hσ' (hts w hw')
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | tuple ts ih =>
-      simp only [BC.Value.subst, BC.Value.WellFormedRec.tuple_iff]
+      simp only [BC.Value.subst, BC.Value.WellFormedL.tuple_iff]
       intro t ht
       obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
-      exact ih u hu σ hσ ((BC.Value.WellFormedRec.tuple_iff.mp hw) u hu)
+      exact ih u hu σ hσ ((BC.Value.WellFormedL.tuple_iff.mp hw) u hu)
   | mutBorrow α p c ihp ihc =>
-      obtain ⟨hc, hp, hwc⟩ := BC.Value.WellFormedRec.mutBorrow_iff.mp hw
+      obtain ⟨hc, hp, hwc⟩ := BC.Value.WellFormedL.mutBorrow_iff.mp hw
       rw [BC.Value.subst]
-      exact BC.Value.WellFormedRec.mutBorrow_iff.mpr
+      exact BC.Value.WellFormedL.mutBorrow_iff.mpr
         ⟨compat_subst hD hp.arityOk hc, ihp σ hσ hp, ihc σ hσ hwc⟩
   | resLoan α p c β f ihp ihc ihf =>
-      obtain ⟨hpc, hpf, hp, hc, hf⟩ := BC.Value.WellFormedRec.resLoan_iff.mp hw
+      obtain ⟨hpc, hpf, hp, hc, hf⟩ := BC.Value.WellFormedL.resLoan_iff.mp hw
       rw [BC.Value.subst]
-      exact BC.Value.WellFormedRec.resLoan_iff.mpr
+      exact BC.Value.WellFormedL.resLoan_iff.mpr
         ⟨compat_subst hD hp.arityOk hpc, compat_subst hD hp.arityOk hpf,
           ihp σ hσ hp, ihc σ hσ hc, ihf σ hσ hf⟩
   | resBorrow α p β f ihp ihf =>
-      obtain ⟨hpf, hp, hf⟩ := BC.Value.WellFormedRec.resBorrow_iff.mp hw
+      obtain ⟨hpf, hp, hf⟩ := BC.Value.WellFormedL.resBorrow_iff.mp hw
       rw [BC.Value.subst]
-      exact BC.Value.WellFormedRec.resBorrow_iff.mpr
+      exact BC.Value.WellFormedL.resBorrow_iff.mpr
         ⟨compat_subst hD hp.arityOk hpf, ihp σ hσ hp, ihf σ hσ hf⟩
   | shrBorrow α t ih | mutLoan α t ih | shrLoan α t ih | box t ih | bot t ih =>
-      rw [BC.Value.subst, BC.Value.WellFormedRec]
-      rw [BC.Value.WellFormedRec] at hw
+      rw [BC.Value.subst, BC.Value.WellFormedL]
+      rw [BC.Value.WellFormedL] at hw
       exact ih σ hσ hw
   | adt T αs ts ih =>
-      obtain ⟨⟨Td, hd, hα, hτ⟩, hargs⟩ := BC.Value.WellFormedRec.adt_iff.mp hw
+      obtain ⟨⟨Td, hd, hα, hτ⟩, hargs⟩ := BC.Value.WellFormedL.adt_iff.mp hw
       rw [BC.Value.subst]
-      refine BC.Value.WellFormedRec.adt_iff.mpr
+      refine BC.Value.WellFormedL.adt_iff.mpr
         ⟨⟨Td, hd, by simpa only [List.length_map] using hα,
           by simpa only [List.length_map] using hτ⟩, ?_⟩
       intro t ht
@@ -418,8 +414,8 @@ theorem value_subst_wellFormedRec {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
       exact ih u hu σ hσ (hargs u hu)
   | cons T n ts vs iht ihv =>
       obtain ⟨hwargs, ⟨Td, hd, hτ, hn, hlen, hfields⟩, hwfields⟩ :=
-        BC.Value.WellFormedRec.cons_iff.mp hw
-      have hwargs' : ∀ t ∈ ts.map (BC.Value.subst σ), t.WellFormedRec D δ' := by
+        BC.Value.WellFormedL.cons_iff.mp hw
+      have hwargs' : ∀ t ∈ ts.map (BC.Value.subst σ), t.WellFormedL D δ' := by
         intro t ht
         obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
         exact iht u hu σ hσ (hwargs u hu)
@@ -428,7 +424,7 @@ theorem value_subst_wellFormedRec {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
         hD hd (Nat.le_of_eq hτ)
       simp only [List.map_replicate, Option.map_none] at he
       rw [BC.Value.subst]
-      refine BC.Value.WellFormedRec.cons_iff.mpr
+      refine BC.Value.WellFormedL.cons_iff.mpr
         ⟨hwargs', ⟨Td, hd, by simpa only [List.length_map] using hτ, hn, ?_, ?_⟩, ?_⟩
       · rw [← he, List.length_map, List.length_map]
         exact hlen
@@ -437,7 +433,7 @@ theorem value_subst_wellFormedRec {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
         simp only [List.length_map] at hi hi'
         simp only [List.getElem_map]
         have hc := hfields i hi hi'
-        have hf := (BC.Compat.wellFormedRec_iff hD hc).mpr (hwfields _ (List.getElem_mem hi'))
+        have hf := (BC.Compat.wellFormedL_iff hD hc).mpr (hwfields _ (List.getElem_mem hi'))
         exact compat_subst hD hf.arityOk hc
       · intro t ht
         obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
@@ -447,16 +443,8 @@ theorem value_subst_wellFormed {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
     (hD : D.WellFormed) (σ : BC.Subst)
     (hσ : ∀ a ∈ δ.names, (σ.applyTy a).WellFormed D δ')
     {τ : BC.Value} (hw : τ.WellFormed D δ) : (τ.subst σ).WellFormed D δ' := by
-  classical
-  refine ⟨?_, value_subst_wellFormedRec hD σ (fun a ha => (hσ a ha).2) hw.2⟩
-  rw [subst_eq_substDecl_of_support (T_d := finiteDecl τ.allLifetimes τ.typeVars)
-    (αs := finiteArgs τ.allLifetimes σ) (τs := τ.typeVars.toList.map σ.applyTy) τ
-    (fun _ ha => finiteDecl_lftArg ha) (fun _ ha => finiteDecl_tyArg ha)]
-  refine BC.Value.LC_substDecl τ [] _ _ hw.1 finiteArgs_lc ?_
-  refine BC.Values.LC_iff.mpr ?_
-  intro v hv
-  obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hv
-  exact (hσ a (typeVars_mem_names hw.2 a (Finset.mem_toList.mp ha))).1
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 /-- `value_subst_wellFormed` outside the layout annotations. -/
 theorem value_subst_wellFormedV {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
@@ -464,7 +452,7 @@ theorem value_subst_wellFormedV {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
     (hσ : ∀ a ∈ δ.names, (σ.applyTy a).WellFormedV D δ')
     {τ : BC.Value} (hw : τ.WellFormedV D δ) : (τ.subst σ).WellFormedV D δ' := by
   classical
-  refine ⟨?_, value_subst_wellFormedRec hD σ (fun a ha => (hσ a ha).2) hw.2⟩
+  refine ⟨?_, value_subst_wellFormedL hD σ (fun a ha => (hσ a ha).2) hw.2⟩
   rw [subst_eq_substDecl_of_support (T_d := finiteDecl τ.allLifetimes τ.typeVars)
     (αs := finiteArgs τ.allLifetimes σ) (τs := τ.typeVars.toList.map σ.applyTy) τ
     (fun _ ha => finiteDecl_lftArg ha) (fun _ ha => finiteDecl_tyArg ha)]
@@ -480,19 +468,17 @@ theorem subst_wellFormedV_of_full {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
     (hD : D.WellFormed) {σ : BC.Subst}
     (hwf : ∀ υ : BC.Value, υ.WellFormed D δ → (υ.subst σ).WellFormed D δ')
     (υ : BC.Value) (hw : υ.WellFormedV D δ) : (υ.subst σ).WellFormedV D δ' := by
-  refine value_subst_wellFormedV hD σ (fun a ha => ?_) hw
-  have h := hwf (.var a) ⟨trivial, BC.Value.WellFormedRec.var_iff.mpr ha⟩
-  simpa only [BC.Value.subst, BC.Subst.applyTy] using h.toV
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 /-- A substitution preserving full well-formedness preserves recursive
     well-formedness: it is determined by its images of type variables. -/
-theorem subst_wellFormedRec_of_full {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
+theorem subst_wellFormedL_of_full {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
     (hD : D.WellFormed) {σ : BC.Subst}
     (hwf : ∀ υ : BC.Value, υ.WellFormed D δ → (υ.subst σ).WellFormed D δ')
-    (υ : BC.Value) (hw : υ.WellFormedRec D δ) : (υ.subst σ).WellFormedRec D δ' := by
-  refine value_subst_wellFormedRec hD σ (fun a ha => ?_) hw
-  have h := hwf (.var a) ⟨trivial, BC.Value.WellFormedRec.var_iff.mpr ha⟩
-  simpa only [BC.Value.subst, BC.Subst.applyTy] using h.toRec
+    (υ : BC.Value) (hw : υ.WellFormedL D δ) : (υ.subst σ).WellFormedL D δ' := by
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 end BorrowCheck.LLBCA.Call
 

@@ -68,6 +68,20 @@ theorem LftLiveNonempty.valid {Γ : LftCtx} {α : Option LftVar}
     (h : LftLiveNonempty Γ α) : LftLiveOpt Γ α :=
   LftLiveOpt.iff_none_or_liveNonempty.mpr (Or.inr h)
 
+/-- A valid nonempty lifetime is live. -/
+theorem LftLiveOpt.liveNonempty {Γ : LftCtx} {α : LftVar}
+    (h : LftLiveOpt Γ (some α)) : LftLiveNonempty Γ (some α) := by
+  rcases α with α | b
+  · exact h
+  · exact h.elim
+
+/-- A lifetime which is valid and not dead is live. -/
+theorem LftLiveOpt.liveNonempty_of_not_dead {Γ : LftCtx} {α : Option LftVar}
+    (h : LftLiveOpt Γ α) (hd : ¬ LftDead Γ α) : LftLiveNonempty Γ α := by
+  rcases α with _ | α
+  · exact (hd .empty).elim
+  · exact h.liveNonempty
+
 /-- A live lifetime is not bound. -/
 theorem LftLiveNonempty.ne_bound {Γ : LftCtx} {α : Option LftVar}
     (h : LftLiveNonempty Γ α) (b : BoundLft) : α ≠ some (.bound b) := by
@@ -372,6 +386,14 @@ theorem LftSet.validIn_eq_self {Γ : LftCtx} {Α : LftSet}
     (h : ∀ γ ∈ Α, LftLiveOpt Γ γ) : LftSet.validIn Γ Α = Α := by
   unfold LftSet.validIn
   exact Finset.filter_true_of_mem h
+
+
+theorem LftLiveNonempty.liveOpt {Γ : LftCtx} {α : Option LftVar}
+    (h : LftLiveNonempty Γ α) : LftLiveOpt Γ α := by
+  rcases α with _ | (a | b)
+  · exact h.elim
+  · exact h
+  · exact h.elim
 
 end BorrowCheck.BC
 

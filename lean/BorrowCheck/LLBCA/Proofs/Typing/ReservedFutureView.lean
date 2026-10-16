@@ -180,22 +180,7 @@ theorem ToLLBC.reservedFutureView {v : Value} {w : LLBC.Value}
   rw [activationCyclicResLoan, reservedFutureView_loans]
   rfl
 
-theorem Value.activationMutLoan_weakWellFormed
-    (h : BC.Value.WellFormedRec D Δ.toBC τ_f ∧
-      ∀ τ ∈ τs, BC.Value.WellFormedRec D Δ.toBC τ ∧ BC.Compat D τ_f τ) :
-    (activationMutLoan vis ℓ β₀ β τ_f τs).WeakWellFormed D Δ := by
-  unfold activationMutLoan
-  rw [reservedFutureView_weakWellFormed]
-  exact h
 
-theorem Value.activationCyclicResLoan_weakWellFormed {v_c : Value}
-    (hc : v_c.WeakWellFormed D Δ)
-    (h : BC.Value.WellFormedRec D Δ.toBC τ_f ∧
-      ∀ τ ∈ τs, BC.Value.WellFormedRec D Δ.toBC τ ∧ BC.Compat D τ_f τ) :
-    (activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).WeakWellFormed D Δ := by
-  unfold activationCyclicResLoan
-  rw [reservedFutureView_weakWellFormed]
-  exact ⟨hc, h⟩
 
 theorem Value.activationMutLoan_hardCountIn :
     (activationMutLoan vis ℓ β₀ β τ_f τs).hardCountIn Γ =
@@ -242,30 +227,7 @@ theorem activationFuture_live (h₀ : BC.LftLive Γ β₀) (h : BC.LftLiveOpt Γ
   | none => exact h₀
   | some β => exact h
 
-theorem Value.activationMutLoan_wellFormed
-    (hβ : BC.LftLe Γ (some β₀) β)
-    (hvis : vis = false → BC.LftDead Γ β)
-    (hs : subtypeSequence D Δ Γ Α τ_f τs)
-    (hf : BC.Value.WellFormedRec D Δ.toBC τ_f)
-    (hts : ∀ τ ∈ τs, BC.Value.WellFormedRec D Δ.toBC τ) :
-    (activationMutLoan vis ℓ β₀ β τ_f τs).WellFormed D Δ Γ Α allowDead := by
-  unfold activationMutLoan
-  rw [reservedFutureView_wellFormed]
-  exact ⟨activationFuture_bound hβ, activationFuture_hidden hβ hvis, hs, hf, hts⟩
 
-theorem Value.activationCyclicResLoan_wellFormed {v_c : Value}
-    (hβ : BC.LftLe Γ (some β₀) β)
-    (hvis : vis = false → BC.LftDead Γ β)
-    (hs : subtypeSequence D Δ Γ Α τ_f τs)
-    (hc : v_c.WellFormed D Δ Γ Α_c true)
-    (hforget : Forgettable D Δ Γ ∅ true v_c)
-    (hf : BC.Value.WellFormedRec D Δ.toBC τ_f)
-    (hts : ∀ τ ∈ τs, BC.Value.WellFormedRec D Δ.toBC τ) :
-    (activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).WellFormed D Δ Γ Α allowDead := by
-  unfold activationCyclicResLoan
-  rw [reservedFutureView_wellFormed]
-  exact ⟨activationFuture_bound hβ, activationFuture_hidden hβ hvis,
-    hs, hc, hforget, hf, hts⟩
 
 theorem Value.activationMutLoan_allValid
     (h₀ : BC.LftLive Γ β₀) (h : BC.LftLiveOpt Γ β)

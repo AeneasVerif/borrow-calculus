@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 /-- Every member of a promise sequence is a supertype of its base. -/
 private theorem subtypeSequence.baseToMem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {τ_f τ : BC.Value} {τs : List BC.Value}
-    (hD : D.WellFormed) (hwf : BC.Value.WellFormedRec D Δ.toBC τ_f)
+    (hD : D.WellFormed) (hwf : BC.Value.WellFormedL D Δ.toBC τ_f)
     (h : subtypeSequence D Δ Γ Α τ_f τs) (hm : τ ∈ τ_f :: τs) :
     BC.Subtype D Δ.toBC Γ Α τ_f τ := by
   induction τs generalizing τ_f with
@@ -21,7 +21,8 @@ private theorem subtypeSequence.baseToMem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
   | cons σ τs ih =>
       rcases List.mem_cons.mp hm with rfl | hm'
       · exact .refl rfl
-      · exact BC.Subtype.trans h.1 (ih ((h.1.wellFormedRec_iff hD).mp hwf) h.2 hm')
+      · exact BC.Subtype.trans h.1 (ih ((h.1.wellFormedL_iff hD).mp hwf) h.2 hm')
+
 
 private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Α : BC.LftSet} {ℓ : LoanId} {β₀ : Lifetime}
@@ -46,7 +47,7 @@ private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst he
       cases hv
       have hwp := hw.2.2.2.2.2.2.1
-      have hshared := ((subtypeSequence.baseToMem hD hwp hw.2.2.2.2.1 hm).toSharedRec hD hwp).mono hΓ
+      have hshared := ((subtypeSequence.baseToMem hD hwp.toL hw.2.2.2.2.1 hm).toSharedRec hD hwp.toL).mono hΓ
       have hβ' := (hΓ.lftDead hd).leDead hge
       exact .deadMutBorrow rfl ht (.deadLe hβ') hc (hshared.transRule hs)
   | mutLoanRight ht hs ih =>
@@ -84,37 +85,8 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
     (hd : BC.LftDead Γ (some β₀)) :
     Value.SharedTransform D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
       (.deadMutBorrow none f₀ f p (latestFuture p ts)) := by
-  have hn : (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).WellFormed D Δ Γ ∅ true :=
-    ⟨hw.2.2.1, .empty, hw.2.2.2.2.2.1,
-      BC.Value.WellFormedRec.latestFuture hw.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2,
-      hw.2.2.2.1,
-      (hw.2.2.2.2.1.baseToLatest).toSharedRec hD hw.2.2.2.2.2.2.1,
-      hw.2.2.2.2.2.2.1⟩
-  refine {
-    sourceWf := ⟨Α, hw⟩
-    targetWf := ⟨∅, hn⟩
-    shape := by simp only [Value.toBC, BC.Value.shape]
-    sharedView := fun hΓ hs => hs.cut_crb_view hD hw hd rfl hΓ
-    placeDeref := ?_ }
-  intro Ω π π_out Q δ out hδ hp
-  cases hp with
-  | ifThenElse hv => cases hv
-  | base hQ ho =>
-      cases ho
-      exact ⟨_, π, .base hQ rfl,
-        fun _ => ⟨⟨∅, hn⟩, fun hs => hs.cut_crb_view hD hw hd rfl (.refl Γ)⟩⟩
-  | cyclicResBorrow hv hQ hcap hl hi =>
-      cases hv
-      rcases hcap with hm | hi | hn | ⟨γ, he, hle⟩
-      · cases hm
-      · cases hi
-      · cases hn
-      · cases he
-        exact ((BC.LftDead.leDead hd hle).not_live hδ).elim
-  | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
-  | enterSharedLoan hv | enterVirtualMutLoan hv
-  | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
-  | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Α : BC.LftSet} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}

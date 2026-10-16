@@ -28,47 +28,47 @@ theorem SourceConstructorRefines.resBorrow_live_legacy
 theorem ConstructorRefines.subtypeRec
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {old new : Value}
     (h : ConstructorRefines D old new) (hD : D.WellFormed)
-    (hw : old.WellFormedRec D Δ) : Subtype D Δ Γ Α new old := by
+    (hw : old.WellFormedL D Δ) : Subtype D Δ Γ Α new old := by
   unfold ConstructorRefines at h
   split at h
   case h_1 =>
-      exact .box rfl rfl (h.subtypeRec hD (Value.WellFormedRec.box_iff.mp hw))
+      exact .box rfl rfl (h.subtypeRec hD (Value.WellFormedL.box_iff.mp hw))
   case h_2 =>
       obtain ⟨rfl, rfl, h⟩ := h
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (h.subtypeRec hD (Value.WellFormedRec.mutBorrow_iff.mp hw).2.2)
+        (h.subtypeRec hD (Value.WellFormedL.mutBorrow_iff.mp hw).2.2)
   case h_3 =>
       obtain ⟨rfl, h⟩ := h
-      exact .shrBorrow rfl rfl (.refl rfl) (h.sharedSubtypeRec hD (Value.WellFormedRec.shrBorrow_iff.mp hw))
+      exact .shrBorrow rfl rfl (.refl rfl) (h.sharedSubtypeRec hD (Value.WellFormedL.shrBorrow_iff.mp hw))
   case h_4 =>
-      exact .mutLoan rfl rfl (.refl rfl) (h.subtypeRec hD (Value.WellFormedRec.mutLoan_iff.mp hw))
+      exact .mutLoan rfl rfl (.refl rfl) (h.subtypeRec hD (Value.WellFormedL.mutLoan_iff.mp hw))
   case h_5 =>
       obtain ⟨rfl, h⟩ := h
-      exact .shrLoan rfl rfl (.refl rfl) (h.subtypeRec hD (Value.WellFormedRec.shrLoan_iff.mp hw))
+      exact .shrLoan rfl rfl (.refl rfl) (h.subtypeRec hD (Value.WellFormedL.shrLoan_iff.mp hw))
   case h_6 =>
       obtain ⟨hlen, h⟩ := h
       exact .tuple rfl rfl hlen.symm (fun i hi => (h i hi (by omega)).subtypeRec hD
-        ((Value.WellFormedRec.tuple_iff.mp hw) _ (List.getElem_mem (by omega))))
+        ((Value.WellFormedL.tuple_iff.mp hw) _ (List.getElem_mem (by omega))))
   case h_7 =>
       obtain ⟨rfl, rfl, rfl, hlen, h⟩ := h
       exact .cons rfl rfl rfl (fun _ _ => .refl rfl) hlen.symm
         (fun i hi => (h i hi (by omega)).subtypeRec hD
-          ((Value.WellFormedRec.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega))))
+          ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega))))
   case h_8 =>
       obtain ⟨rfl, rfl, Td, hT, hc, hlen, h⟩ := h
-      obtain ⟨⟨Td', hd, ha, hτ⟩, hargs⟩ := Value.WellFormedRec.adt_iff.mp hw
+      obtain ⟨⟨Td', hd, ha, hτ⟩, hargs⟩ := Value.WellFormedL.adt_iff.mp hw
       cases hT.unique hd
       exact .consAdt rfl rfl hT ha.symm rfl (fun _ _ => .refl rfl) hc rfl hlen.symm
         (fun i hi => (h i hi (by omega)).subtypeRec hD
-          (TypeDecl.fieldTypes_wellFormedRec hD hT hw i (by omega)))
+          (TypeDecl.fieldTypes_wellFormedL hD hT hw i (by omega)))
   case h_9 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl)
-        (h.subtypeRec hD (Value.WellFormedRec.resLoan_iff.mp hw).2.2.2.2)
+        (h.subtypeRec hD (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2)
   case h_10 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
       exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (h.subtypeRec hD (Value.WellFormedRec.resBorrow_iff.mp hw).2.1) (.refl rfl)
+        (h.subtypeRec hD (Value.WellFormedL.resBorrow_iff.mp hw).2.1) (.refl rfl)
   case h_11 =>
       subst new
       exact .refl rfl
@@ -97,50 +97,50 @@ private theorem subtype_set_left
 theorem SourceConstructorRefines.subtypeRec
     {D : DeclCtx} {Δ : TyVarCtx} {Γ Ξ : LftCtx} {Α : LftSet} {old new : Value}
     (h : SourceConstructorRefines D Γ old new) (hD : D.WellFormed)
-    (hw : old.WellFormedRec D Δ) : Subtype D Δ Ξ Α new old := by
+    (hw : old.WellFormedL D Δ) : Subtype D Δ Ξ Α new old := by
   induction h using SourceConstructorRefines.shapeRec generalizing Α with
   | legacy h => exact h.subtypeRec hD hw
   | resLoanCurrent ha hb h ih =>
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
-        (ih (Value.WellFormedRec.resLoan_iff.mp hw).2.2.2.1) (.refl rfl)
-  | box h ih => exact .box rfl rfl (ih (Value.WellFormedRec.box_iff.mp hw))
+        (ih (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.1) (.refl rfl)
+  | box h ih => exact .box rfl rfl (ih (Value.WellFormedL.box_iff.mp hw))
   | mutBorrow h ih =>
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (ih (Value.WellFormedRec.mutBorrow_iff.mp hw).2.2)
+        (ih (Value.WellFormedL.mutBorrow_iff.mp hw).2.2)
   | shrBorrow h ih =>
       exact .shrBorrow rfl rfl (.refl rfl)
-        ((ih (Α := ∅) (Value.WellFormedRec.shrBorrow_iff.mp hw)).toSharedRec hD
-          (((h.sharedSubtypeRec hD (Value.WellFormedRec.shrBorrow_iff.mp hw)).wellFormedRec_iff hD).mpr
-            (Value.WellFormedRec.shrBorrow_iff.mp hw)))
-  | mutLoan h ih => exact .mutLoan rfl rfl (.refl rfl) (ih (Value.WellFormedRec.mutLoan_iff.mp hw))
-  | shrLoan h ih => exact .shrLoan rfl rfl (.refl rfl) (ih (Value.WellFormedRec.shrLoan_iff.mp hw))
+        ((ih (Α := ∅) (Value.WellFormedL.shrBorrow_iff.mp hw)).toSharedRec hD
+          (((h.sharedSubtypeRec hD (Value.WellFormedL.shrBorrow_iff.mp hw)).wellFormedL_iff hD).mpr
+            (Value.WellFormedL.shrBorrow_iff.mp hw)))
+  | mutLoan h ih => exact .mutLoan rfl rfl (.refl rfl) (ih (Value.WellFormedL.mutLoan_iff.mp hw))
+  | shrLoan h ih => exact .shrLoan rfl rfl (.refl rfl) (ih (Value.WellFormedL.shrLoan_iff.mp hw))
   | tuple_at hi h ih =>
-      have hc := ih (Α := Α) ((Value.WellFormedRec.tuple_iff.mp hw) _ (List.getElem_mem hi))
+      have hc := ih (Α := Α) ((Value.WellFormedL.tuple_iff.mp hw) _ (List.getElem_mem hi))
       exact .tuple rfl rfl (by simp) (subtype_set_left hi hc)
   | cons_at hi h ih =>
-      have hc := ih (Α := Α) ((Value.WellFormedRec.cons_iff.mp hw).2.2 _ (List.getElem_mem hi))
+      have hc := ih (Α := Α) ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hi))
       exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) (subtype_set_left hi hc)
   | resLoanFuture h ih =>
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl)
-        (ih (Value.WellFormedRec.resLoan_iff.mp hw).2.2.2.2)
+        (ih (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2)
   | resBorrowCurrent h ih =>
       exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (ih (Value.WellFormedRec.resBorrow_iff.mp hw).2.1) (.refl rfl)
+        (ih (Value.WellFormedL.resBorrow_iff.mp hw).2.1) (.refl rfl)
   | trans h₀ h₁ ih₀ ih₁ =>
-      have hmid := ((h₀.sharedSubtypeRec hD hw).wellFormedRec_iff hD).mpr hw
+      have hmid := ((h₀.sharedSubtypeRec hD hw).wellFormedL_iff hD).mpr hw
       exact .trans (ih₁ hmid) (ih₀ hw)
 
 theorem ConstructorRefines.subtype
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {old new : Value}
     (h : ConstructorRefines D old new) (hD : D.WellFormed)
     (hw : old.WellFormed D Δ) : Subtype D Δ Γ Α new old :=
-  h.subtypeRec hD hw.toRec
+  h.subtypeRec hD hw.toL
 
 theorem SourceConstructorRefines.subtype
     {D : DeclCtx} {Δ : TyVarCtx} {Γ Ξ : LftCtx} {Α : LftSet} {old new : Value}
     (h : SourceConstructorRefines D Γ old new) (hD : D.WellFormed)
     (hw : old.WellFormed D Δ) : Subtype D Δ Ξ Α new old :=
-  h.subtypeRec hD hw.toRec
+  h.subtypeRec hD hw.toL
 
 end BorrowCheck.BC
 

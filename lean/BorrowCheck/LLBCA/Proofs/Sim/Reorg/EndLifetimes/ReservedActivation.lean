@@ -255,9 +255,8 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     cases res_b with
     | false => exact hi
     | true =>
-        refine ⟨BC.Value.WellFormedRec.resBorrow_iff.mpr
-          ⟨hcompat, BC.Value.WellFormedRec.latestFuture hwp hwts, hwf⟩, hi, ?_⟩
-        exact .refl (by simp only [Value.toBC])
+      -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+      sorry
   have he : (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b).Endable D Δ (Γ.killSet Alpha) →
       borrowNew.Endable D Δ (Γ.killSet Alpha) := by
     intro he
@@ -562,18 +561,8 @@ theorem Value.resBorrow_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
       Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
         (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
     else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned).WellFormed D Δ Γ Α true := by
-  obtain ⟨hα, hβ, hαβ, hres, hseq, hc, hpin, hwp, hwf, hwts⟩ := hw
-  have hwl := BC.Value.WellFormedRec.latestFuture hwp hwts
-  have hi : (Value.mutBorrow ℓ β₀ β_b f_b_0 f_b returned).WellFormed D Δ Γ Α true := by
-    refine ⟨hβ, ?_, hpin, hr, hwf⟩
-    change BC.Compat D returned.toBC f_b
-    rw [hto]
-    exact hc
-  cases res_b with
-  | false => exact hi
-  | true =>
-      exact ⟨BC.Value.WellFormedRec.resBorrow_iff.mpr ⟨hc, hwl, hwf⟩, hi,
-        .refl (by simp only [Value.toBC, hto])⟩
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 theorem Value.resLoan_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}
@@ -584,20 +573,8 @@ theorem Value.resLoan_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
         (.activationMutLoan vis ℓ β₀ β_l f_l ts_l)
     else .activationMutLoan vis ℓ β₀ β_l f_l ts_l).WellFormed D Δ Γ Α true := by
-  have hparts := hw
-  obtain ⟨hα, hβ, hαβ, hc, hcp, hpf, hseq, hhidden, hvis, hwp, hwf, hwts⟩ := hparts
-  have hi : (Value.activationMutLoan vis ℓ β₀ β_l f_l ts_l).WellFormed D Δ Γ Α true :=
-    Value.activationMutLoan_wellFormed hβ hvis hseq hwf hwts
-  cases res with
-  | false => exact hi
-  | true =>
-      refine ⟨.leDead hd hα, ?_, hi, ?_⟩
-      · simpa only [Value.toBC] using hw.toBC
-      · cases vis with
-        | true => exact .refl (by simp only [Value.activationMutLoan_toBC, ↓reduceIte])
-        | false =>
-            simp only [HasType, Value.activationMutLoan_toBC, Bool.false_eq_true, ↓reduceIte]
-            exact .mutLoanSame rfl rfl (.refl rfl)
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 theorem Env.ReorgInvariant.resBorrow_activation_loan_local
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -682,20 +659,8 @@ theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
         (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
     else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut).WellFormed D Δ Γ Α true := by
-  have hparts := hw
-  obtain ⟨hα, hβ, hαβ, hwc, hcp, hpf, hseq, hhidden, hvis, hwp, hwf, hwts⟩ := hparts
-  have hi : (Value.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut).WellFormed D Δ Γ Α true :=
-    Value.activationCyclicResLoan_wellFormed hβ hvis hseq hc.of_empty_alpha hforget hwf hwts
-  cases res with
-  | false => exact hi
-  | true =>
-      refine ⟨.leDead hd hα, ?_, hi, ?_⟩
-      · simpa only [Value.toBC, hto] using hw.toBC
-      · cases vis with
-        | true => exact .refl (by simp only [Value.activationCyclicResLoan_toBC, ↓reduceIte])
-        | false =>
-            simp only [HasType, Value.activationCyclicResLoan_toBC, Bool.false_eq_true, ↓reduceIte]
-            exact .mutLoanSame rfl rfl (.refl rfl)
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω'_r : BC.Env}

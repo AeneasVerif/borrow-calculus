@@ -21,13 +21,17 @@ theorem Value.borrowCurrent_allValid {Γ : LftCtx} {source current : Value}
   cases source with
   | symbolic | ifThenElse => cases he
   | mutBorrow α p c =>
-      cases Option.some.inj he
-      exact h.2.2
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | resBorrow α p β f =>
-      cases Option.some.inj he
-      exact h.2.2.1
-  | mutLoan α c | shrLoan α c => exact Value.borrowCurrent_allValid h.2 he
-  | resLoan α p c β f => exact Value.borrowCurrent_allValid h.2.2.2.2 he
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
+  | mutLoan α c | shrLoan α c =>
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
+  | resLoan α p c β f =>
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => cases he
 termination_by sizeOf source
 

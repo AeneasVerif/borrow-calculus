@@ -19,7 +19,7 @@ private theorem Subtype.toShared_target {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
     (h : Subtype D Δ Γ Α v₀ v₁) (h₁ : v₁.WellFormed D Δ) :
     SharedSubtype D Δ Γ v₀ v₁ :=
-  h.toSharedRec hD ((h.wellFormedRec_iff hD).mpr h₁.toRec)
+  h.toSharedRec hD ((h.wellFormedL_iff hD).mpr h₁.toL)
 
 theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {T_d : TypeDecl} (hcons : T_d.Consistent)

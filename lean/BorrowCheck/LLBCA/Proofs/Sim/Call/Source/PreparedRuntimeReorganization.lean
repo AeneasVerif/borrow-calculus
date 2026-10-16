@@ -101,7 +101,7 @@ theorem runtimeSource_lifetime_step
   have hctx := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hc hcaller
   have hfr := runtime_lifetime_framed S hi hν hf hv hcompat hfixed hsaved hretained hrt
   have hrel := hb.substLifetimes hD ρ'
-    (bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive ν) (fun p hp => (hw p hp).toRec)
+    (bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive ν) (fun p hp => (hw p hp).toL)
   rw [runtimeSource_lifetimes η θ Ω hc ht] at hrel
   rw [hctx] at hfr hbc
   exact ⟨_, .single hbc, hrel, hfr⟩
@@ -172,10 +172,10 @@ theorem callee_runtime_direct
           (liftContext Γ Ξ σ.applyLft) Ω_a' ν₀ S := by
     have hτw := envAccess_wellFormed hwΩ ha
     have hraw := (compat_subst (σ := σ) hD (hw'.substSymbols θ).arityOk
-      (hc.substSymbolsRec hτw.toRec hw'.toRec θ).symm).symm
+      (hc.substSymbolsRec hτw.toL hw'.toL θ).symm).symm
     have htw := subst_wellFormedV_of_full hD hσ _ (hτw.substSymbols θ)
     have htw' := hσ _ (hw'.substSymbols θ)
-    have hc' := hraw.substSymbolsRec htw.toRec htw'.toRec (↑η)
+    have hc' := hraw.substSymbolsRec htw.toL htw'.toL (↑η)
     have hl'θ := (allValidLifetimes_substSymbols θ Ξ τ').mpr hl'
     have hlift := callee_allValid_subst hσty hfallback hl hl'θ
     have hl'' := (allValidLifetimes_substSymbols η _ _).mpr hlift
@@ -186,7 +186,7 @@ theorem callee_runtime_direct
     obtain ⟨guard, hga, hguard⟩ := hb.access hg'
     obtain rfl := hguard.eq_of_symbolic_right
     obtain ⟨v, haa, hτ⟩ := hb.access ha'
-    have hcv := (hτ.compatV hD (envAccess_wellFormedRec hwa haa)
+    have hcv := (hτ.compatV hD (envAccess_wellFormedL hwa haa)
       (htw.substSymbols (↑η))).trans hc'
     have hwB := runtimeSource_write (σ := σ) (↑η) θ hwrite
     have hvalue : runtimeSourceValue η θ σ
@@ -401,7 +401,7 @@ theorem callee_runtime_direct
       rename_i Alpha
       have hwθ := env_wellFormed_substSymbols θ hwΩ
       have hgroup := liftContext_endable hσlft hfresh hsig hg
-      have hendθ := hend.substSymbolsRec hD (fun p hp => (hwΩ p hp).toRec)
+      have hendθ := hend.substSymbolsRec hD (fun p hp => (hwΩ p hp).toL)
         (fun p hp => (hwΩ p hp).1) θ
       have hendraw : BC.Endable D Δ.toBC
           ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
@@ -419,7 +419,7 @@ theorem callee_runtime_direct
             callee_endLifetimes_subst hD hσlft hσty hfallback hfresh hsig hg hl ha hs.2⟩)
           hfinishθ (fun p hp => (hwθ p hp).arityOk)
       have hendB := hendraw.substSymbolsRec hD
-        (fun p hp => (env_wellFormed_subst hD hσ hwθ p hp).toRec)
+        (fun p hp => (env_wellFormed_subst hD hσ hwθ p hp).toL)
         (fun p hp => (env_wellFormed_subst hD hσ hwθ p hp).1) (↑η)
       have hfinishB := hfinishraw.substSymbols (↑η)
       have hendactual := hb.symm.endable hD hws hwa hendB

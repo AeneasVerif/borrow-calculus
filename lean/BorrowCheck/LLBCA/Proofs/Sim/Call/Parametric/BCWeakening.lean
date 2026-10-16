@@ -320,75 +320,75 @@ theorem Forgettable.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {�
   (subtypeBlock_tyVarMono hf).2.2 h
 
 /-- Well-formedness is monotone in the names of `Δ`. -/
-theorem Value.WellFormedRec.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
+theorem Value.WellFormedL.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
     (hn : ∀ a, a ∈ Δ.names → a ∈ Δ'.names) :
-    ∀ {τ : Value}, τ.WellFormedRec D Δ → τ.WellFormedRec D Δ' := by
+    ∀ {τ : Value}, τ.WellFormedL D Δ → τ.WellFormedL D Δ' := by
   intro τ
   induction τ using Value.induct with
-  | lit _ => intro _; rw [Value.WellFormedRec.lit_iff]; trivial
+  | lit _ => intro _; rw [Value.WellFormedL.lit_iff]; trivial
   | var a =>
       intro h
-      rw [Value.WellFormedRec.var_iff] at h ⊢
+      rw [Value.WellFormedL.var_iff] at h ⊢
       exact hn a h
   | tuple τs ih =>
       intro h
-      rw [Value.WellFormedRec.tuple_iff] at h ⊢
+      rw [Value.WellFormedL.tuple_iff] at h ⊢
       exact fun w hw => ih w hw (h w hw)
   | mutBorrow _ τ_p τ_c ihp ihc =>
       intro h
-      rw [Value.WellFormedRec.mutBorrow_iff] at h ⊢
+      rw [Value.WellFormedL.mutBorrow_iff] at h ⊢
       exact ⟨h.1, ihp h.2.1, ihc h.2.2⟩
   | shrBorrow _ _ ih =>
       intro h
-      rw [Value.WellFormedRec.shrBorrow_iff] at h ⊢
+      rw [Value.WellFormedL.shrBorrow_iff] at h ⊢
       exact ih h
   | mutLoan _ _ ih =>
       intro h
-      rw [Value.WellFormedRec.mutLoan_iff] at h ⊢
+      rw [Value.WellFormedL.mutLoan_iff] at h ⊢
       exact ih h
   | shrLoan _ _ ih =>
       intro h
-      rw [Value.WellFormedRec.shrLoan_iff] at h ⊢
+      rw [Value.WellFormedL.shrLoan_iff] at h ⊢
       exact ih h
   | resLoan _ _ _ _ _ ihp ihc ihf =>
       intro h
-      rw [Value.WellFormedRec.resLoan_iff] at h ⊢
+      rw [Value.WellFormedL.resLoan_iff] at h ⊢
       exact ⟨h.1, h.2.1, ihp h.2.2.1, ihc h.2.2.2.1, ihf h.2.2.2.2⟩
   | resBorrow _ _ _ _ ihp ihf =>
       intro h
-      rw [Value.WellFormedRec.resBorrow_iff] at h ⊢
+      rw [Value.WellFormedL.resBorrow_iff] at h ⊢
       exact ⟨h.1, ihp h.2.1, ihf h.2.2⟩
   | box _ ih =>
       intro h
-      rw [Value.WellFormedRec.box_iff] at h ⊢
+      rw [Value.WellFormedL.box_iff] at h ⊢
       exact ih h
   | adt T αs τs ih =>
       intro h
-      rw [Value.WellFormedRec.adt_iff] at h ⊢
+      rw [Value.WellFormedL.adt_iff] at h ⊢
       exact ⟨h.1, fun w hw => ih w hw (h.2 w hw)⟩
   | cons T n τs υs ihτ ihυ =>
       intro h
-      rw [Value.WellFormedRec.cons_iff] at h ⊢
+      rw [Value.WellFormedL.cons_iff] at h ⊢
       exact ⟨fun w hw => ihτ w hw (h.1 w hw), h.2.1, fun w hw => ihυ w hw (h.2.2 w hw)⟩
   | bot _ ih =>
       intro h
-      rw [Value.WellFormedRec.bot_iff] at h ⊢
+      rw [Value.WellFormedL.bot_iff] at h ⊢
       exact ih h
   | fnPtr n C τs τ ihs ih =>
       intro h
-      rw [Value.WellFormedRec.fnPtr_iff] at h ⊢
+      rw [Value.WellFormedL.fnPtr_iff] at h ⊢
       exact ⟨fun w hw => ihs w hw (h.1 w hw), ih h.2⟩
-  | symbolic s l => intro _; rw [Value.WellFormedRec.symbolic_iff]; trivial
+  | symbolic s l => intro _; rw [Value.WellFormedL.symbolic_iff]; trivial
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro h
-      rw [Value.WellFormedRec.ifThenElse_iff] at h ⊢
+      rw [Value.WellFormedL.ifThenElse_iff] at h ⊢
       exact ⟨h.1, ih₀ h.2.1, ih₁ h.2.2⟩
 
 /-- Closed well-formedness is monotone in the names of `Δ`. -/
 theorem Value.WellFormed.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}
     (hn : ∀ a, a ∈ Δ.names → a ∈ Δ'.names) {τ : Value}
     (h : τ.WellFormed D Δ) : τ.WellFormed D Δ' :=
-  ⟨h.1, Value.WellFormedRec.tyVarMono hn h.2⟩
+  ⟨h.1, Value.WellFormedL.tyVarMono hn h.2⟩
 
 /-- Callability is monotone in the callable constraints of `Δ`. -/
 theorem Value.CallableAt.tyVarMono {D : DeclCtx} {Δ Δ' : TyVarCtx}

@@ -8,7 +8,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Translation.Erasure
 namespace BorrowCheck.LLBCA
 
 private theorem repr_annotation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {τ τ' τ_l : BC.Value} (hD : D.WellFormed) (hw : τ.WellFormedRec D Δ.toBC)
+    {τ τ' τ_l : BC.Value} (hD : D.WellFormed) (hw : τ.WellFormedL D Δ.toBC)
     (hc : BC.Compat D τ τ') (hr : BC.Compat D (τ.subst Δ.layoutSubst) τ_l) :
     BC.Compat D (τ'.subst Δ.layoutSubst) τ_l :=
   (Call.compat_subst hD hw.arityOk hc).symm.trans hr
@@ -27,11 +27,11 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
   | resBorrow hv hv' hp hf hs =>
       subst v; subst v'
       obtain ⟨τ, he, hc⟩ := ToLLBC.cases_iff.mp hr
-      exact .resBorrow rfl (repr_annotation hD hw.2.1 hp hc) he
+      exact .resBorrow rfl (repr_annotation hD hw.2.1.toL hp hc) he
   | cyclicResBorrow hv hv' hp hf hs =>
       subst v; subst v'
       obtain ⟨τ, he, hc⟩ := ToLLBC.cases_iff.mp hr
-      exact .cyclicResBorrow rfl (repr_annotation hD hw.2.2.2.2.1 hp hc) he
+      exact .cyclicResBorrow rfl (repr_annotation hD hw.2.2.2.2.1.toL hp hc) he
   | activatedResBorrow hv hv' hp hf he =>
       subst v; subst v'
       exact .activatedResBorrow rfl (he.toLLBC hD hw.2.1 (ToLLBC.cases_iff.mp hr))
@@ -42,12 +42,12 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v; subst v'
       obtain ⟨τ, wc, hew, hrc, hc⟩ := ToLLBC.cases_iff.mp hr
       exact .resLoan rfl (he.toLLBC hD hw.1 hrc)
-        (repr_annotation hD hw.2.2.2.2.1 hf hc) hew
+        (repr_annotation hD hw.2.2.2.2.1.toL hf hc) hew
   | cyclicResLoan hv hv' hf hs he =>
       subst v; subst v'
       obtain ⟨τ, wc, hew, hrc, hc⟩ := ToLLBC.cases_iff.mp hr
       exact .cyclicResLoan rfl (he.toLLBC hD hw.1 hrc)
-        (repr_annotation hD hw.2.1 hf hc) hew
+        (repr_annotation hD hw.2.1.toL hf hc) hew
   | lit hv hv' =>
       subst v; subst v'
       exact ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp hr)
@@ -77,7 +77,7 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨τ, he, hτ⟩ := hr
-      exact ⟨τ, he, repr_annotation hD hw.1 hc hτ⟩
+      exact ⟨τ, he, repr_annotation hD hw.1.toL hc hτ⟩
   | mutBorrow hv hp hc hv' =>
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢
@@ -87,19 +87,19 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨τ, he, hτ⟩ := hr
-      have htype : (BC.Value.mutBorrow α tp tc).WellFormedRec D Δ.toBC := by
+      have htype : (BC.Value.mutBorrow α tp tc).WellFormedL D Δ.toBC := by
         simpa only [Value.toBC] using hw.toBC
       exact ⟨τ, he, repr_annotation hD htype (.mutBorrow rfl rfl hp hc) hτ⟩
   | cyclicMutLoan hv hc ht hv' =>
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨τ, he, hτ⟩ := hr
-      exact ⟨τ, he, repr_annotation hD hw.1 hc hτ⟩
+      exact ⟨τ, he, repr_annotation hD hw.1.toL hc hτ⟩
   | @cyclicMutBorrow v v' vc vc' ℓ A α tp₀ tp tp' tc₀ tc tc' hv hp hc hchild hv' =>
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨τ, w, he, hτ, ht⟩ := hr
-      have htype : (BC.Value.mutBorrow α tp tc).WellFormedRec D Δ.toBC := by
+      have htype : (BC.Value.mutBorrow α tp tc).WellFormedL D Δ.toBC := by
         simpa only [Value.toBC] using hw.toBC
       exact ⟨τ, w, he, repr_annotation hD htype (.mutBorrow rfl rfl hp hc) hτ,
         hchild.toLLBC hD hw.2.2.1 ht⟩
@@ -120,12 +120,12 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨τ, he, hτ⟩ := hr
-      exact ⟨τ, he, repr_annotation hD hw.2.2 hc hτ⟩
+      exact ⟨τ, he, repr_annotation hD hw.2.2.toL hc hτ⟩
   | @deadShrBorrow v v' α τ₀ τ τ' hv hc hv' =>
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨τ_l, he, hτ⟩ := hr
-      have htype : (BC.Value.shrBorrow α τ).WellFormedRec D Δ.toBC := by
+      have htype : (BC.Value.shrBorrow α τ).WellFormedL D Δ.toBC := by
         simpa only [Value.toBC] using hw.toBC
       exact ⟨τ_l, he, repr_annotation hD htype
         (.shrBorrow rfl rfl hc) hτ⟩
@@ -139,7 +139,7 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       apply List.forall₂_of_length_eq_of_get (hlen.symm.trans ht.length_eq)
       intro i hi hil
       have his : i < ts.length := by omega
-      exact repr_annotation hD (hargs _ (List.getElem_mem his))
+      exact repr_annotation hD (hargs _ (List.getElem_mem his)).toL
         (hc i his) (ht.get his hil)
   | bot hv hc ho hv' =>
       subst v; subst v'
@@ -148,7 +148,7 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
           subst_vars
           rw [ToLLBC.cases_iff] at hr ⊢
           obtain ⟨τ, he, hτ⟩ := hr
-          exact ⟨τ, he, repr_annotation hD hw hc hτ⟩
+          exact ⟨τ, he, repr_annotation hD hw.toL hc hτ⟩
       | some hv hc hv' =>
           subst_vars
           rw [ToLLBC.cases_iff] at hr ⊢

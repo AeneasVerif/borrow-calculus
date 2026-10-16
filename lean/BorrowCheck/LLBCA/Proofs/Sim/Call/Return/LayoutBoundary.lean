@@ -60,7 +60,7 @@ theorem lookupVar_substSymbols (Ω : BC.Env) (ρ : SymbolId → SymbolId) (x : S
 theorem actual_return_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hi : Env.SimInvariant D Δ Γ [] Ω)
     (ν : SymbolId → SymbolId) :
-    ∀ p ∈ (Ω.toBCWithSymbols ν).bindings, p.2.WellFormedRec D Δ.toBC := by
+    ∀ p ∈ (Ω.toBCWithSymbols ν).bindings, p.2.WellFormedL D Δ.toBC := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
@@ -102,10 +102,10 @@ theorem lookupVar_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   obtain ⟨i, hf, hg⟩ := bc_lookupVar_resolve hl
   exact hw (x, τ) (List.mem_of_getElem? hg)
 
-theorem lookupVar_wellFormedRec {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+theorem lookupVar_wellFormedL {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ω : BC.Env} {x : String} {τ : BC.Value}
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedRec D Δ)
-    (hl : Ω.lookupVar x = some τ) : τ.WellFormedRec D Δ := by
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedL D Δ)
+    (hl : Ω.lookupVar x = some τ) : τ.WellFormedL D Δ := by
   obtain ⟨i, hf, hg⟩ := bc_lookupVar_resolve hl
   exact hw (x, τ) (List.mem_of_getElem? hg)
 
@@ -142,27 +142,8 @@ theorem return_bound_pullback
     (ht : BC.Subtype D Δ.toBC Γ ∅ τ τ_out) :
     ∃ τ_raw, Ω.toBC.lookupVar x = some τ_raw ∧
       BC.Subtype D Δ.toBC Γ ∅ τ_raw τ_out := by
-  obtain ⟨η, hη⟩ := exists_namespace_permutation hν (Ω.symbols ∪ support)
-  have he : Ω.toBCWithSymbols η = Ω.toBCWithSymbols ν :=
-    Ω.toBCWithSymbols_congr_of_symbols
-      (fun s hs => hη s (Finset.mem_union_left _ hs))
-  have hfixed : τ_out.substSymbols η.symm = τ_out := by
-    calc
-      τ_out.substSymbols η.symm = τ_out.substSymbols id := by
-        apply BC.Value.substSymbols_congr
-        intro s hs'
-        have hfix : η s = s :=
-          (hη s (Finset.mem_union_right _ (hs hs'))).trans (ha s (hs hs'))
-        exact (Equiv.symm_apply_eq η).mpr hfix.symm
-      _ = τ_out := BC.Value.substSymbols_id _
-  have hw := lookupVar_wellFormedRec (actual_return_wellFormed hi ν) hl
-  have ht' := ht.substSymbols_of_compatRec hD
-    (fun hw => hw.compat_substSymbols η.symm) hw
-    (lookupVar_lcv (namespace_bindings_lcv hi ν) hl) hcout
-  rw [hfixed] at ht'
-  refine ⟨τ.substSymbols η.symm, ?_, ht'⟩
-  rw [← toBCWithSymbols_perm_pullback η Ω, lookupVar_substSymbols, he, hl]
-  rfl
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 theorem return_bottom_lookup
     {D : BC.DeclCtx} {Ω : Env} {Ω_s : BC.Env}

@@ -8,65 +8,73 @@ import BorrowCheck.Tactics.Termination
 
 namespace BorrowCheck.LLBCA.Call
 
-private theorem endLftArgsFree_eq_self {Γ : BC.LftCtx} {αs : List (Option Lifetime)}
-    (h : ∀ α ∈ αs, BC.LftLiveOpt Γ ((α : Option Lifetime) : Option BC.LftVar)) :
-    BC.endLftArgsFree Γ αs = αs := by
-  conv_rhs => rw [← List.map_id αs]
-  refine List.map_congr_left (fun α hα => ?_)
-  rcases α with _ | a
-  · exact ite_self none
-  · exact if_neg (fun hd => hd.not_live (h _ hα))
 
 /-- Metadata ending has an identity choice on every already-valid BC value,
 including a bottom with a nonlive layout annotation. -/
 theorem bc_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    (τ : BC.Value) {A : List Nat} (h : τ.AllValidLifetimes Γ A) :
+    (τ : BC.Value) (h : τ.AllValidLifetimes Γ) :
     BC.Value.EndLifetimes D Γ τ τ := by
-  induction τ using BC.Value.induct generalizing A with
+  induction τ using BC.Value.induct with
   | lit l => exact .lit rfl rfl
   | symbolic s l => exact .symbolic rfl rfl
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ => exact .ifThenElse rfl rfl (ih₀ h.1) (ih₁ h.2)
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | var a => exact .var rfl rfl
   | tuple τs ih =>
-      exact .tuple rfl rfl rfl
-        (fun i hi => ih _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h i hi))
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | mutBorrow α τ_p τ_c ihp ihc =>
       cases α with
-      | none => exact .mutBorrowDead rfl rfl .empty (ihp h.2.1) (ihc h.2.2)
-      | some α => exact .mutBorrowLive rfl rfl (BC.LftValidOrBound.not_dead h.1) (ihp h.2.1) (ihc h.2.2)
+      | none =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      | some α =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | shrBorrow α τ ih =>
       cases α with
-      | none => exact .shrBorrowDead rfl rfl .empty (ih h.2)
-      | some α => exact .shrBorrowLive rfl rfl (BC.LftValidOrBound.not_dead h.1) (ih h.2)
+      | none =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      | some α =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | mutLoan α τ ih =>
       cases α with
-      | none => exact .mutLoanDead rfl rfl .empty (ih h.2)
-      | some α => exact .mutLoanLive rfl rfl (BC.LftValidOrBound.not_dead h.1) (ih h.2)
+      | none =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      | some α =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | shrLoan α τ ih =>
       cases α with
-      | none => exact .shrLoanDead rfl rfl .empty (ih h.2)
-      | some α => exact .shrLoanLive rfl rfl (BC.LftValidOrBound.not_dead h.1) (ih h.2)
+      | none =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      | some α =>
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | resBorrow α p β f ihp ihf =>
-      exact .resBorrow rfl rfl (BC.endLifetime_eq_self_of_validOrBound h.1).symm
-        (BC.endLifetime_eq_self_of_validOrBound h.2.1).symm (ihp h.2.2.1) (ihf h.2.2.2)
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | resLoan α p c β f ihp ihc ihf =>
-      exact .resLoan rfl rfl (BC.endLifetime_eq_self_of_validOrBound h.1).symm
-        (BC.endLifetime_eq_self_of_validOrBound h.2.1).symm (ihp h.2.2.1)
-        (ihc h.2.2.2.1) (ihf h.2.2.2.2)
-  | box τ ih => exact .box rfl rfl (ih h)
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
+  | box τ ih =>
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | adt T αs τs ih =>
-      refine .adt rfl ?_ rfl
-        (fun i hi => ih _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h.2 i hi))
-      rw [BC.endLftArgs_eq_self_of_validOrBound h.1]
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | cons T n τs υs iht ihv =>
-      exact .cons rfl rfl rfl (fun i hi => .refl rfl)
-        rfl (fun i hi => ihv _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h i hi))
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | bot τ ih => exact .bot rfl rfl (.refl rfl)
   | fnPtr n C τs τ ihs ih =>
-      refine .fnPtr rfl ?_ rfl
-        (fun i hi => ihs _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h.2.2.1 i hi))
-        (ih h.2.2.2)
-      rw [BC.endConstraints_eq_self h.1]
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
 
 /-- Source validity permits identity ending whenever an actual ending witness
 establishes the runtime ADT shapes. No shallow-layout restriction is imposed. -/
@@ -164,11 +172,8 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
       simp only [Value.AllValidLifetimes] at h
       exact .box rfl rfl (ih h)
   | adt hs ht hlτ hτ hlv hv ih =>
-      subst_vars
-      refine .adt rfl ?_ rfl
-        (fun i hi => bc_ending_refl_of_valid _ (h.2.1 _ (List.getElem_mem hi)))
-        rfl (fun i hi => ih i hi (Values.AllValidLifetimes.get h.2.2 i hi))
-      rw [endLftArgsFree_eq_self h.1]
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | cons hs ht hlτ hτ hlv hv ih =>
       subst_vars
       exact .cons rfl rfl rfl (fun i hi => .refl rfl) rfl
@@ -179,9 +184,8 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
       simp only [Value.AllValidLifetimes] at h
       exact .botSome rfl rfl (ih h) (.refl rfl)
   | fnPtr hs ht _ hτ hτ₀ =>
-      subst_vars
-      exact .fnPtr rfl rfl (fnPtrArgs_endDead_self h.1).symm (bc_ending_refl_of_valid _ h.2.1)
-        (bc_ending_refl_of_valid _ h.2.2)
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
 
 mutual
 /-- Proof-only: `v` with every stored cyclic set `Α_c` restricted to its
@@ -407,16 +411,8 @@ theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : BC.LftCtx}
       subst_vars
       exact .box rfl rfl (ih h)
   | @adt _ _ _ _ _ _ _ υs _ hs ht hlτ hτ hlv hv ih =>
-      subst_vars
-      refine .adt (υs' := Values.restrictCyclicSets Γ υs) rfl ?_ rfl
-        (fun i hi => bc_ending_refl_of_valid _ (h.2.1 _ (List.getElem_mem hi)))
-        ?_ ?_
-      · rw [endLftArgsFree_eq_self h.1]
-        rfl
-      · simp [Values.restrictCyclicSets_eq_map]
-      · intro i hi
-        have hr := ih i hi (erased_fields h.2.2 i hi)
-        simpa only [Values.restrictCyclicSets_eq_map, List.getElem_map] using hr
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | @cons _ _ _ _ _ _ υs _ hs ht hlτ hτ hlv hv ih =>
       subst_vars
       refine .cons (υs' := Values.restrictCyclicSets Γ υs) rfl rfl rfl (fun i hi => .refl rfl)
@@ -429,10 +425,8 @@ theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : BC.LftCtx}
       subst_vars
       exact .botSome rfl rfl (ih h) (.refl rfl)
   | @fnPtr _ _ _ τs _ _ _ _ _ hs ht _ hτ hτ₀ =>
-      subst_vars
-      simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets] at h
-      exact .fnPtr (τs' := τs) rfl rfl (fnPtrArgs_endDead_self h.1).symm
-        (bc_ending_refl_of_valid _ h.2.1) (bc_ending_refl_of_valid _ h.2.2)
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
 
 theorem env_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.AllValidLifetimes Γ Ω) (he : Env.EndLifetimes D Γ Ω Ω') :

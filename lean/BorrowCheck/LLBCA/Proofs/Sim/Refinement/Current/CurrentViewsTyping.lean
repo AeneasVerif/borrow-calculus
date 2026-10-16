@@ -16,7 +16,7 @@ theorem CurrentViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
     (hc : CompatType D v τ) : CompatType D w τ := by
   have hold : BC.Compat D v.toBC τ := hc
-  have hτ := (BC.Compat.wellFormedRec_iff hD hold).mp hv.toBC
+  have hτ := (BC.Compat.wellFormedL_iff hD hold).mp hv.toBC
   exact BC.Compat.ofShapeRec hw.toBC hτ (h.toBC_shape.trans hold.toShape)
 
 /-- All old shared typings survive checked current-view changes. The spine

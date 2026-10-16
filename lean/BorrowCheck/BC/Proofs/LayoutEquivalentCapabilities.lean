@@ -16,21 +16,21 @@ theorem Value.LayoutEquivalent.compat {D : DeclCtx} {Δ : TyVarCtx} {v w : Value
     well-formed and the source recursively well-formed. -/
 theorem Value.LayoutEquivalent.compatRec {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w)
-    (hv : v.WellFormedRec D Δ) (hw : w.WellFormed D Δ) : Compat D v w :=
-  ((h.symm.subtypeRec hD Δ .empty ∅ hw.toLC hw.toRec hv).1.toCompatRec hD hw.toRec).symm
+    (hv : v.WellFormedL D Δ) (hw : w.WellFormed D Δ) : Compat D v w :=
+  ((h.symm.subtypeRec hD Δ .empty ∅ hw.closed hw.toL hv).1.toCompatRec hD hw.toL).symm
 
 /-- `Value.LayoutEquivalent.compat` from well-formedness outside the layout
     annotations. -/
 theorem Value.LayoutEquivalent.compatV {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w)
-    (hv : v.WellFormedRec D Δ) (hw : w.WellFormedV D Δ) : Compat D v w :=
+    (hv : v.WellFormedL D Δ) (hw : w.WellFormedV D Δ) : Compat D v w :=
   ((h.symm.subtypeRecV hD Δ .empty ∅ hw.1 hw.2 hv).1.toCompatRec hD hw.2).symm
 
 /-- `Value.LayoutEquivalent.subtype` from well-formedness outside the layout
     annotations. -/
 theorem Value.LayoutEquivalent.subtypeV {D : DeclCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Α : LftSet) (hv : v.WellFormedV D Δ) (hw : w.WellFormedRec D Δ) :
+    (Α : LftSet) (hv : v.WellFormedV D Δ) (hw : w.WellFormedL D Δ) :
     Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v :=
   h.subtypeRecV hD Δ Γ Α hv.1 hv.2 hw
 
@@ -39,7 +39,7 @@ theorem Value.LayoutEquivalent.subtypeV {D : DeclCtx} {v w : Value}
 theorem Value.LayoutEquivalent.forgettableV {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w)
-    (hv : v.WellFormedV D Δ) (hw : w.WellFormedRec D Δ)
+    (hv : v.WellFormedV D Δ) (hw : w.WellFormedL D Δ)
     (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w :=
   Forgettable.of_subtypeRecV hD hw (h.lcv hv.1) (h.subtypeV hD Δ Γ Α hv hw).2 hf
@@ -48,7 +48,7 @@ theorem Value.LayoutEquivalent.forgettableV {D : DeclCtx} {Δ : TyVarCtx}
 theorem Env.LayoutEquivalent.subtype_left
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω_a Ω Ω' : Env}
     (hD : D.WellFormed) (h : LayoutEquivalent D Ω_a Ω)
-    (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedRec D Δ)
+    (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedL D Δ)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ)
     (hs : EnvSubtype D Δ Γ Ω Ω') : EnvSubtype D Δ Γ Ω_a Ω' := by
   unfold LayoutEquivalent EnvSubtype at *
@@ -62,7 +62,7 @@ theorem Env.LayoutEquivalent.subtype_left
       | cons hq hrest =>
           refine .cons ⟨hp.1.trans hq.1, ?_⟩ ?_
           · have hwq := hw q (List.mem_cons_self ..)
-            exact ((hp.2.symm.subtypeRec hD Δ Γ ∅ hwq.toLC hwq.toRec
+            exact ((hp.2.symm.subtypeRec hD Δ Γ ∅ hwq.closed hwq.toL
               (hwa p (List.mem_cons_self ..))).2).trans hq.2
           · exact ih _ (fun p hp => hwa p (List.mem_cons_of_mem _ hp))
               (fun q hq => hw q (List.mem_cons_of_mem _ hq)) hrest
@@ -72,7 +72,7 @@ theorem Env.LayoutEquivalent.subtype_left
 theorem Env.LayoutEquivalent.subtype_leftV
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω_a Ω Ω' : Env}
     (hD : D.WellFormed) (h : LayoutEquivalent D Ω_a Ω)
-    (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedRec D Δ)
+    (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedL D Δ)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
     (hs : EnvSubtype D Δ Γ Ω Ω') : EnvSubtype D Δ Γ Ω_a Ω' := by
   unfold LayoutEquivalent EnvSubtype at *

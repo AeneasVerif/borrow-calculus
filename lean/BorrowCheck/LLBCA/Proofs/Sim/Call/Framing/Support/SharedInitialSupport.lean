@@ -35,7 +35,7 @@ theorem prepare_initial_access_supported
     hwf.accessCoherent hinv.borrowDepAcyclic hr_p hv
   have hall := hwf.allLive_of_envRead hr
   obtain ⟨expanded, leaf, Pi₀, hb, he, ha₀, hs, hl, hf, hwriteRel⟩ :=
-    hw.2.1.initial_access hwf.declsWf hw.2.2.1 hall.2.1 hco hall.2.2.2 ha
+    hw.2.1.initial_access hwf.declsWf hw.2.2.1.toL hall.2.1 hco hall.2.2.2 ha
   have hv' := SharedSubtypeVT.trans hwf.declsWf
     (Env.wellFormed_read_at hwf.bindingsWf hr_p) hv he
   have hlink : (Value.shrBorrow ℓ α₀ expanded α σ).SharedBorrowLinked D Δ Γ Ω := by

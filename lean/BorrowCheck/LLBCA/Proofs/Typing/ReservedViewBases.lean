@@ -30,59 +30,7 @@ theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
   | adt he | cons he | symbolicElim he | symbolicSubtype he
   | ifThenElseTrue he | ifThenElseFalse he | fnPtr he => cases he
 
-theorem SharedSubtypeVT.pendingBorrow_initial_current
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
-    {ℓ : LoanId} {α₀ α β₀ γ : Lifetime} {β : Option Lifetime} {reservation : Option BC.LftVar}
-    {p f₀ f promise future : BC.Value} {ts : List BC.Value}
-    (hD : D.WellFormed)
-    (hw : (Value.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f).WellFormed D Δ Γ Α allow)
-    (hv : (Value.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f).AllValidLifetimes Γ)
-    (hγ : BC.LftLive Γ γ)
-    (h : SharedSubtypeVT D Δ Γ (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f)
-      (.resBorrow reservation promise (some γ) future)) :
-    BC.SharedSubtype D Δ.toBC Γ p promise := by
-  cases h with
-  | resBorrow he hα hβ hm hf hs =>
-      cases he
-      have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.1
-      exact .transRule hp (hs.resBorrow_components hγ).2.2.2
-  | resBorrowRight he hi =>
-      cases he
-      exact (hi.pendingBorrow_not_live_mutBorrow hv hγ).elim
-  | lit he | var he | mutBorrow he | cyclicMutBorrow he | deadMutBorrow he
-  | shrBorrow he | deadShrBorrow he
-  | mutLoan he | virtualMutLoan he | cyclicMutLoan he | fakeMutLoan he
-  | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | cyclicResBorrow he
-  | activatedResBorrow he | activatedResBorrowSkip he
-  | resLoan he | cyclicResLoan he | activatedResLoan he | activatedResLoanSkip he
-  | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
-  | shrLoanLeft he | mutLoanRight he | shrLoanRight he
-  | adt he | cons he | symbolicElim he | symbolicSubtype he
-  | ifThenElseTrue he | ifThenElseFalse he | fnPtr he => cases he
 
-theorem SharedSubtypeVT.cyclicBorrow_live_current
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
-    {ℓ : LoanId} {β₀ γ : Lifetime} {β : Option Lifetime}
-    {p f₀ f promise current : BC.Value} {ts : List BC.Value}
-    (hD : D.WellFormed)
-    (hw : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).WellFormed D Δ Γ Α allow)
-    (h : SharedSubtypeVT D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
-      (.mutBorrow (some γ) promise current)) :
-    BC.SharedSubtype D Δ.toBC Γ p current := by
-  cases h with
-  | cyclicResBorrow he ht hβ hm hf hs =>
-      cases he; cases ht
-      exact .transRule ((hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.1) hs
-  | lit he | var he | mutBorrow he | cyclicMutBorrow he | deadMutBorrow he
-  | shrBorrow he | deadShrBorrow he
-  | mutLoan he | virtualMutLoan he | cyclicMutLoan he | fakeMutLoan he
-  | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | resBorrow he
-  | activatedResBorrow he | activatedResBorrowSkip he | resBorrowRight he
-  | resLoan he | cyclicResLoan he | activatedResLoan he | activatedResLoanSkip he
-  | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | bot he
-  | shrLoanLeft he | mutLoanRight he | shrLoanRight he
-  | adt he | cons he | symbolicElim he | symbolicSubtype he
-  | ifThenElseTrue he | ifThenElseFalse he | fnPtr he => cases he
 
 end BorrowCheck.LLBCA
 

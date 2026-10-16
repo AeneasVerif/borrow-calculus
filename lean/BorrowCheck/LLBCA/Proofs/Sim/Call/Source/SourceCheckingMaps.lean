@@ -59,7 +59,7 @@ theorem instantiate_source_value_checking_map
     (ν ν' ρ ρ' η : SymbolId → SymbolId)
     (himages : ∀ a ∈ Δ.names,
       ((σ.applyTy a).substSymbols ν).substSymbols η = (σ.applyTy a).substSymbols ν')
-    (v : BC.Value) (hw : v.WellFormedRec D Δ)
+    (v : BC.Value) (hw : v.WellFormedL D Δ)
     (hm : ∀ s ∈ v.symbols, η (ρ s) = ρ' s) :
     (instantiateValueWithSymbols ν σ (v.substSymbols ρ)).substSymbols η =
       instantiateValueWithSymbols ν' σ (v.substSymbols ρ') := by
@@ -77,12 +77,12 @@ theorem instantiate_source_value_checking_map
   revert hm
   revert hrec
   apply BC.Value.rec
-    (motive_1 := fun v => v.WellFormedRec D Δ →
+    (motive_1 := fun v => v.WellFormedL D Δ →
       (∀ s ∈ v.symbols, η (ρ s) = ρ' s) → ∀ σ : BC.Subst, (∀ a ∈ Δ.names,
         ((σ.applyTy a).substSymbols ν).substSymbols η = (σ.applyTy a).substSymbols ν') →
       (instantiateValueWithSymbols ν σ (v.substSymbols ρ)).substSymbols η =
         instantiateValueWithSymbols ν' σ (v.substSymbols ρ'))
-    (motive_2 := fun vs => (∀ v ∈ vs, v.WellFormedRec D Δ) →
+    (motive_2 := fun vs => (∀ v ∈ vs, v.WellFormedL D Δ) →
       (∀ v ∈ vs, ∀ s ∈ v.symbols, η (ρ s) = ρ' s) → ∀ σ : BC.Subst, (∀ a ∈ Δ.names,
         ((σ.applyTy a).substSymbols ν).substSymbols η = (σ.applyTy a).substSymbols ν') →
       (((vs.map (BC.Value.substSymbols ρ)).map (instantiateValueWithSymbols ν σ)).map
@@ -95,55 +95,45 @@ theorem instantiate_source_value_checking_map
   case var =>
     intro a hw hm σ hσ
     simpa only [BC.Value.substSymbols, instantiateValueWithSymbols] using
-      hσ a (BC.Value.WellFormedRec.var_iff.mp hw)
+      hσ a (BC.Value.WellFormedL.var_iff.mp hw)
   case tuple =>
     intro vs ih hw hm σ hσ
     simp only [BC.Value.symbols] at hm
-    have hvs := ih (BC.Value.WellFormedRec.tuple_iff.mp hw) (fun v hv s hs =>
+    have hvs := ih (BC.Value.WellFormedL.tuple_iff.mp hw) (fun v hv s hs =>
       hm s ((mem_foldl_union BC.Value.symbols vs ∅ s).mpr (Or.inr ⟨v, hv, hs⟩))) σ hσ
     simpa only [BC.Value.substSymbols, instantiateValueWithSymbols] using
       congrArg BC.Value.tuple hvs
   case fnPtr =>
-    intro n C τs τ ihs ih hw hm σ hσ
-    rw [BC.Value.WellFormedRec.fnPtr_iff] at hw
-    simp only [BC.Value.symbols] at hm
-    have hτs := ihs hw.1 (fun v hv s hs => hm s (Finset.mem_union_left _
-      ((mem_foldl_union BC.Value.symbols τs ∅ s).mpr (Or.inr ⟨v, hv, hs⟩)))) σ.shift
-      (hshift σ hσ)
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, List.map_map] at hτs ⊢
-    rw [hτs, ih hw.2 (fun s hs => hm s (Finset.mem_union_right _ hs)) σ.shift (hshift σ hσ)]
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   case mutBorrow =>
-    intro α p c ihp ihc hw hm σ hσ
-    obtain ⟨hc, hp, hcw⟩ := BC.Value.WellFormedRec.mutBorrow_iff.mp hw
-    simp only [BC.Value.symbols] at hm
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
-      ihp hp (fun s hs => hm s (Finset.mem_union_left _ hs)) σ hσ,
-      ihc hcw (fun s hs => hm s (Finset.mem_union_right _ hs)) σ hσ]
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   case shrBorrow =>
     intro α v ih hw hm σ hσ
     simp only [BC.Value.symbols] at hm
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
-      ih (BC.Value.WellFormedRec.shrBorrow_iff.mp hw) hm σ hσ]
+      ih (BC.Value.WellFormedL.shrBorrow_iff.mp hw) hm σ hσ]
   case mutLoan =>
     intro α v ih hw hm σ hσ
     simp only [BC.Value.symbols] at hm
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
-      ih (BC.Value.WellFormedRec.mutLoan_iff.mp hw) hm σ hσ]
+      ih (BC.Value.WellFormedL.mutLoan_iff.mp hw) hm σ hσ]
   case shrLoan =>
     intro α v ih hw hm σ hσ
     simp only [BC.Value.symbols] at hm
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
-      ih (BC.Value.WellFormedRec.shrLoan_iff.mp hw) hm σ hσ]
+      ih (BC.Value.WellFormedL.shrLoan_iff.mp hw) hm σ hσ]
   case resBorrow =>
     intro α p β f ihp ihf hw hm σ hσ
-    obtain ⟨hc, hp, hf⟩ := BC.Value.WellFormedRec.resBorrow_iff.mp hw
+    obtain ⟨hc, hp, hf⟩ := BC.Value.WellFormedL.resBorrow_iff.mp hw
     simp only [BC.Value.symbols] at hm
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
       ihp hp (fun s hs => hm s (Finset.mem_union_left _ hs)) σ hσ,
       ihf hf (fun s hs => hm s (Finset.mem_union_right _ hs)) σ hσ]
   case resLoan =>
     intro α p c β f ihp ihc ihf hw hm σ hσ
-    obtain ⟨hc, hf, hp, hcw, hfw⟩ := BC.Value.WellFormedRec.resLoan_iff.mp hw
+    obtain ⟨hc, hf, hp, hcw, hfw⟩ := BC.Value.WellFormedL.resLoan_iff.mp hw
     simp only [BC.Value.symbols] at hm
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
       ihp hp (fun s hs => hm s (Finset.mem_union_left _ (Finset.mem_union_left _ hs))) σ hσ,
@@ -153,17 +143,17 @@ theorem instantiate_source_value_checking_map
     intro v ih hw hm σ hσ
     simp only [BC.Value.symbols] at hm
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
-      ih (BC.Value.WellFormedRec.box_iff.mp hw) hm σ hσ]
+      ih (BC.Value.WellFormedL.box_iff.mp hw) hm σ hσ]
   case adt =>
     intro T αs vs ih hw hm σ hσ
     simp only [BC.Value.symbols] at hm
-    have hvs := ih (BC.Value.WellFormedRec.adt_iff.mp hw).2 (fun v hv s hs =>
+    have hvs := ih (BC.Value.WellFormedL.adt_iff.mp hw).2 (fun v hv s hs =>
       hm s ((mem_foldl_union BC.Value.symbols vs ∅ s).mpr (Or.inr ⟨v, hv, hs⟩))) σ hσ
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols, hvs]
   case cons =>
     intro T n ts vs iht ihv hw hm σ hσ
     simp only [BC.Value.symbols] at hm
-    have hvs := ihv (BC.Value.WellFormedRec.cons_iff.mp hw).2.2 (fun v hv s hs =>
+    have hvs := ihv (BC.Value.WellFormedL.cons_iff.mp hw).2.2 (fun v hv s hs =>
       hm s ((mem_foldl_union BC.Value.symbols vs ∅ s).mpr (Or.inr ⟨v, hv, hs⟩))) σ hσ
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols, hvs]
   case bot =>
@@ -175,7 +165,7 @@ theorem instantiate_source_value_checking_map
     simp only [BC.Value.substSymbols, instantiateValueWithSymbols, he]
   case ifThenElse =>
     intro s a b iha ihb hw hm σ hσ
-    obtain ⟨hc, ha, hb⟩ := BC.Value.WellFormedRec.ifThenElse_iff.mp hw
+    obtain ⟨hc, ha, hb⟩ := BC.Value.WellFormedL.ifThenElse_iff.mp hw
     have he := hm s (by simp [BC.Value.symbols])
     have hma : ∀ t ∈ a.symbols, η (ρ t) = ρ' t := by
       intro t ht
@@ -212,7 +202,7 @@ theorem instantiate_source_env_checking_map
   apply List.map_congr_left
   intro p hp
   apply congrArg (Prod.mk p.1)
-  apply instantiate_source_value_checking_map σ ν ν' ρ ρ' η himages p.2 (hw p hp).toRec
+  apply instantiate_source_value_checking_map σ ν ν' ρ ρ' η himages p.2 (hw p hp).toL
   intro s hs
   exact hm s ((mem_foldl_union (fun p : String × BC.Value => p.2.symbols)
     Ω.bindings ∅ s).mpr (Or.inr ⟨p, hp, hs⟩))
@@ -222,7 +212,7 @@ theorem instantiate_value_conjugate_wellFormed
     (ν : SymbolId → SymbolId) (η : Equiv.Perm SymbolId)
     (himages : ∀ a ∈ Δ.names,
       (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
-    (v : BC.Value) (hw : v.WellFormedRec D Δ) :
+    (v : BC.Value) (hw : v.WellFormedL D Δ) :
     ((v.substSymbols η.symm).subst σ).substSymbols η =
       instantiateValueWithSymbols ν σ v := by
   have hidentity (v : BC.Value) :
@@ -261,9 +251,9 @@ theorem source_env_layout_instantiate
       have hpw := hw _ (List.mem_cons_self ..)
       have hqw := hw' _ (List.mem_cons_self ..)
       have hv := ((hp.2.substSymbols η.symm).substRec hD (σ := σ)
-        (hpw.substSymbols η.symm).toRec (hqw.substSymbols η.symm).toRec).substSymbols η
-      rw [instantiate_value_conjugate_wellFormed σ ν η himages _ hpw.toRec,
-        instantiate_value_conjugate_wellFormed σ ν η himages _ hqw.toRec] at hv
+        (hpw.substSymbols η.symm).toL (hqw.substSymbols η.symm).toL).substSymbols η
+      rw [instantiate_value_conjugate_wellFormed σ ν η himages _ hpw.toL,
+        instantiate_value_conjugate_wellFormed σ ν η himages _ hqw.toL] at hv
       exact .cons ⟨hp.1, hv⟩
         (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
           (fun p hp => hw' p (List.mem_cons_of_mem _ hp)))

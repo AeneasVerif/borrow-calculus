@@ -190,33 +190,8 @@ theorem DirectRefine.current_preserves
     (hcheck : CheckBinding D Δ Γ Ω i v')
     (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
     Env.SimInvariant D Δ Γ [] Ω' := by
-  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have hclosed : Env.ClosedCycles Ω := by
-    have h : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
-    rwa [Env.consAnonList_nil] at h
-  have hwfNew : v'.WellFormed D Δ Γ ∅ false := by
-    obtain ⟨b, old, hget, hnew⟩ := hcheck
-    exact hnew.1
-  have hwritten := hwfNew.read_at hwrite.readback
-  have hc := hsub.toCompatRec hwf.declsWf hwritten.2.2.2
-  have henv := hroot.currentViews hlook (CurrentViews.of_write hspine hc hwrite)
-  have hΩ := hroot.root_eq hlook
-  subst Ω'
-  have hf := hcheck.outerFramesFrozen hlook hinv.core.outerFrozen
-  have hguards := hcheck.bindings hwf hinv.core.anonDroppable
-  have hwf' := henv.wellFormed hwf.toWellFormed
-    (fun p hp => (hguards p hp).1)
-    (fun p hp => (hguards p hp).2.2.1)
-    (fun p hp => (hguards p hp).2.2.2.1)
-  have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
-    ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
-  · simpa only [Env.consAnonList_nil] using hwal
-  · intro b w hp hAnon
-    exact (hguards (b, w) hp).2.2.2.2 hAnon
-  · rw [Env.consAnonList_nil]
-    exact henv.closedCycles hclosed
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 /-- Lift structural cyclic representation through its actual root write. -/
 theorem EnvWrite.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

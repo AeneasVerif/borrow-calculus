@@ -294,11 +294,11 @@ theorem BCValueAllFrozenDeep.constructor
     {αs : List (Option BC.LftVar)} {τs : List BC.Value}
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
     (hc : c < T_d.constructors.length)
-    (hwf : (BC.Value.adt T αs τs).WellFormedRec D Δ)
+    (hwf : (BC.Value.adt T αs τs).WellFormedL D Δ)
     (hf : BCValueAllFrozenDeep Γ (.adt T αs τs)) :
     BCValueAllFrozenDeep Γ (.cons T c τs (T_d.fieldTypes c αs τs)) := by
   simp only [BCValueAllFrozenDeep] at hf ⊢
-  obtain ⟨⟨T_d', hT', hα, hτ⟩, hargs⟩ := BC.Value.WellFormedRec.adt_iff.mp hwf
+  obtain ⟨⟨T_d', hT', hα, hτ⟩, hargs⟩ := BC.Value.WellFormedL.adt_iff.mp hwf
   have heq := hT.unique hT'
   subst T_d'
   intro υ hυ

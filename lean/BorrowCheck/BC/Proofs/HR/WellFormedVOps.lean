@@ -21,7 +21,7 @@ theorem Value.WellFormedV.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {v : Value}
 
 theorem Value.WellFormedV.arityOk {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
     (h : τ.WellFormedV D Δ) : τ.ArityOk D :=
-  Value.WellFormedRec.arityOk h.2
+  Value.WellFormedL.arityOk h.2
 
 theorem Value.WellFormedV.compat_substSymbols {D : DeclCtx} {Δ : TyVarCtx}
     {v : Value} (hw : v.WellFormedV D Δ) (σ : SymbolId → SymbolId) :
@@ -31,13 +31,13 @@ theorem Value.WellFormedV.compat_substSymbols {D : DeclCtx} {Δ : TyVarCtx}
 theorem Value.WellFormedV.substDecl {D : DeclCtx} (hD : D.WellFormed)
     {T_d : TypeDecl} {Δ : TyVarCtx}
     {αs : List (Option LftVar)} {τs : List Value}
-    (hαs : ∀ α ∈ αs, LftVar.LC [] α)
+    (hαs : ∀ α ∈ αs, LftVar.ClosedIn [] α)
     (hlen : T_d.typeVars.length = τs.length)
     (hargs : ∀ τ ∈ τs, τ.WellFormedV D Δ) {τ : Value}
     (h : τ.WellFormedV D T_d.boundTyVarCtx) (ha : τ.ArityOk D) :
     (τ.substDecl T_d αs τs).WellFormedV D Δ :=
   ⟨Value.LCv_substDecl τ [] αs τs h.1 hαs (Values.LCv_iff.mpr (fun v hv => (hargs v hv).1)),
-    Value.WellFormedRec.substDecl hD τ αs τs hlen (fun v hv => (hargs v hv).2) h.2 ha⟩
+    Value.WellFormedL.substDecl hD τ αs τs hlen (fun v hv => (hargs v hv).2) h.2 ha⟩
 
 end BorrowCheck.BC
 

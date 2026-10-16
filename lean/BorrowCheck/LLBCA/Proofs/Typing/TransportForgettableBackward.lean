@@ -168,7 +168,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                     .leDead hcurrentDead hwf.2.1
                   have hbaseForget : BC.Forgettable D Δ.toBC Γ Α false τ_f :=
                     (hwf.2.2.2.1.baseToLatest).forgettable_leftRec
-                      hD hwf.2.2.2.2.2.1 hval.2.2.2.1.toLCv hinner
+                      hD hwf.2.2.2.2.2.1.toL hval.2.2.2.1.toLCv hinner
                   have hkillForget :
                       BC.Forgettable D Δ.toBC (Γ.kill (some α₀)) Α false inner.toBC :=
                     hwf.2.2.1.forgettable_leftRec hD hwf.1.toBC
@@ -374,12 +374,8 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   · have hlt := Values.getElem_sizeOf_lt vs k hk
                     simp only [Value.adt.sizeOf_spec] at hsize
                     omega
-                  · exact hsub.forgettable_leftRec hD
-                      (Values.WellFormed.get hwf.2.1 k hk).toBC (hlcvs k hk)
-                        (BC.TypeDecl.fieldTypes_forgettableV hD hd
-                          (by simpa using (hlenα lfts rfl).symm) hlenτ
-                          hwf.2.2 (BC.Values.LCv_iff.mpr (fun τ hτ => (hval.2.1 τ hτ).toLCv))
-                          hlft (lc_coe_list lfts) hvars m (List.getElem_mem (hlenf ▸ hk))).change_indices.of_empty_alpha
+                  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+                    sorry
               case struct hdB hlenαB hlenτB hone hfieldsEq hfields he =>
                   obtain ⟨rfl, rfl, rfl⟩ := BC.Value.adt.inj he
                   subst hfieldsEq

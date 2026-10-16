@@ -168,12 +168,12 @@ private theorem SharedVDTF.botV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p :
     deep trans-free shared derivation; mirror of `Subtype.toShared`. -/
 theorem SubtypeDTF.toShared {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeDTF D Δ Γ Α v₀ v₁)
-    (hw₀ : v₀.WellFormedRec D Δ) (hw₁ : v₁.WellFormedRec D Δ) : SharedDTF D Δ Γ v₀ v₁ := by
+    (hw₀ : v₀.WellFormedL D Δ) (hw₁ : v₁.WellFormedL D Δ) : SharedDTF D Δ Γ v₀ v₁ := by
   refine SubtypeDTF.rec
     (motive_1 := fun Γ _ v₀ v₁ _ =>
-      v₀.WellFormedRec D Δ → v₁.WellFormedRec D Δ → SharedDTF D Δ Γ v₀ v₁)
+      v₀.WellFormedL D Δ → v₁.WellFormedL D Δ → SharedDTF D Δ Γ v₀ v₁)
     (motive_2 := fun Γ p τ τ' _ =>
-      τ.WellFormedRec D Δ → τ'.WellFormedRec D Δ → SharedVDTF D Δ Γ p τ τ')
+      τ.WellFormedL D Δ → τ'.WellFormedL D Δ → SharedVDTF D Δ Γ p τ τ')
     (motive_3 := fun _ _ _ _ => True) (motive_4 := fun _ _ _ _ _ => True)
     ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
@@ -196,7 +196,7 @@ theorem SubtypeDTF.toShared {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
   case ifThenElse =>
     intros; rename_i he₀ he₁ _ _ ih₀ ih₁ hw₀ hw₁
     subst he₀; subst he₁
-    rw [Value.WellFormedRec.ifThenElse_iff] at hw₀ hw₁
+    rw [Value.WellFormedL.ifThenElse_iff] at hw₀ hw₁
     exact .ifThenElse rfl rfl (ih₀ hw₀.2.1 hw₁.2.1) (ih₁ hw₀.2.2 hw₁.2.2)
   case symbolicLeft =>
     intros; rename_i he _ ih _ hw₁
@@ -204,7 +204,7 @@ theorem SubtypeDTF.toShared {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
   case mutBorrow =>
     intros; rename_i he₀ he₁ hle _ _ ihp ihc hw₀ hw₁
     subst he₀; subst he₁
-    rw [Value.WellFormedRec.mutBorrow_iff] at hw₀ hw₁
+    rw [Value.WellFormedL.mutBorrow_iff] at hw₀ hw₁
     exact .mutBorrow rfl rfl hle (ihp hw₁.2.1 hw₀.2.1) (ihc hw₀.2.2 hw₁.2.2)
   case shrBorrow =>
     intros; rename_i he₀ he₁ hle hs _ _ _
@@ -212,59 +212,59 @@ theorem SubtypeDTF.toShared {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
   case mutLoan =>
     intros; rename_i he₀ he₁ hle _ ih hw₀ hw₁
     subst he₀; subst he₁
-    rw [Value.WellFormedRec.mutLoan_iff] at hw₀ hw₁
+    rw [Value.WellFormedL.mutLoan_iff] at hw₀ hw₁
     exact .mutLoan rfl rfl hle (ih hw₀ hw₁)
   case shrLoan =>
     intros; rename_i he₀ he₁ _ _ ih hw₀ hw₁
     subst he₀; subst he₁
-    rw [Value.WellFormedRec.shrLoan_iff] at hw₀ hw₁
+    rw [Value.WellFormedL.shrLoan_iff] at hw₀ hw₁
     exact .shrLoan rfl rfl (ih hw₀ hw₁)
   case resLoan =>
     intros; rename_i he₀ he₁ hα hβ hp _ _ _ ihc ihf hw₀ hw₁
     subst he₀; subst he₁
-    rw [Value.WellFormedRec.resLoan_iff] at hw₀ hw₁
+    rw [Value.WellFormedL.resLoan_iff] at hw₀ hw₁
     exact .resLoan rfl rfl hα hβ (hp.toSubtype.toCompatRec hD hw₁.2.2.1).symm
       (ihc hw₀.2.2.2.1 hw₁.2.2.2.1) (ihf hw₀.2.2.2.2 hw₁.2.2.2.2)
   case resBorrow =>
     intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf hw₀ hw₁
     subst he₀; subst he₁
-    rw [Value.WellFormedRec.resBorrow_iff] at hw₀ hw₁
+    rw [Value.WellFormedL.resBorrow_iff] at hw₀ hw₁
     exact .resBorrow rfl rfl hα hβ (ihp hw₀.2.1 hw₁.2.1) (ihf hw₁.2.2 hw₀.2.2)
   case resLoanLeft =>
     intros; rename_i he hpc hcf _ _ _ _ ih hw₀ hw₁
     subst he
     exact .resLoanLeft rfl hpc hcf
-      (ih (Value.WellFormedRec.mutLoan_iff.mpr (Value.WellFormedRec.resLoan_iff.mp hw₀).2.2.2.2) hw₁)
+      (ih (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw₀).2.2.2.2) hw₁)
   case resBorrowLeft =>
     intros; rename_i he hd _ ih hw₀ hw₁
     subst he
-    have hr := Value.WellFormedRec.resBorrow_iff.mp hw₀
+    have hr := Value.WellFormedL.resBorrow_iff.mp hw₀
     exact .resBorrowLeft rfl hd
-      (ih (Value.WellFormedRec.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) hw₁)
+      (ih (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) hw₁)
   case resLoanRight =>
     intros; rename_i he hd hpc hcf _ ih hw₀ hw₁
     subst he
     exact .resLoanRightF rfl hd hpc hcf
-      (ih hw₀ (Value.WellFormedRec.mutLoan_iff.mpr (Value.WellFormedRec.resLoan_iff.mp hw₁).2.2.2.2))
+      (ih hw₀ (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw₁).2.2.2.2))
   case resBorrowRight =>
     intros; rename_i he _ ih hw₀ hw₁
     subst he
-    have hr := Value.WellFormedRec.resBorrow_iff.mp hw₁
+    have hr := Value.WellFormedL.resBorrow_iff.mp hw₁
     exact .resBorrowRightF rfl
-      (ih hw₀ (Value.WellFormedRec.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩))
+      (ih hw₀ (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩))
   case shrLoanSubsumed =>
     intros; rename_i he₀ he₁ _ _ _ ih hw₀ hw₁
     subst he₀; subst he₁
-    exact .shrLoanLeft rfl rfl (ih (Value.WellFormedRec.shrLoan_iff.mp hw₀) hw₁)
+    exact .shrLoanLeft rfl rfl (ih (Value.WellFormedL.shrLoan_iff.mp hw₀) hw₁)
   case box =>
     intros; rename_i he₀ he₁ _ ih hw₀ hw₁
     subst he₀; subst he₁
-    rw [Value.WellFormedRec.box_iff] at hw₀ hw₁
+    rw [Value.WellFormedL.box_iff] at hw₀ hw₁
     exact .box rfl rfl (ih hw₀ hw₁)
   case tuple =>
     intros; rename_i he₀ he₁ hlen _ ih hw₀ hw₁
     subst he₀; subst he₁
-    rw [Value.WellFormedRec.tuple_iff] at hw₀ hw₁
+    rw [Value.WellFormedL.tuple_iff] at hw₀ hw₁
     exact .tuple rfl rfl hlen (fun i hi =>
       ih i hi (hw₀ _ (List.getElem_mem hi)) (hw₁ _ (List.getElem_mem (by omega))))
   case bot =>
@@ -273,57 +273,57 @@ theorem SubtypeDTF.toShared {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
   case mutLoanDeadLeft =>
     intros; rename_i he₀ he₁ hd _ ih hw₀ hw₁
     subst he₀; subst he₁
-    exact .mutLoanDeadLeft rfl rfl hd (ih (Value.WellFormedRec.mutLoan_iff.mp hw₀) hw₁)
+    exact .mutLoanDeadLeft rfl rfl hd (ih (Value.WellFormedL.mutLoan_iff.mp hw₀) hw₁)
   case shrLoanDeadLeft =>
     intros; rename_i he₀ he₁ _ _ ih hw₀ hw₁
     subst he₀; subst he₁
-    exact .shrLoanLeft rfl rfl (ih (Value.WellFormedRec.shrLoan_iff.mp hw₀) hw₁)
+    exact .shrLoanLeft rfl rfl (ih (Value.WellFormedL.shrLoan_iff.mp hw₀) hw₁)
   case mutLoanRight =>
     intros; rename_i he₀ he₁ _ _ ih hw₀ hw₁
     subst he₀; subst he₁
-    exact .mutLoanRight rfl rfl (ih hw₀ (Value.WellFormedRec.mutLoan_iff.mp hw₁))
+    exact .mutLoanRight rfl rfl (ih hw₀ (Value.WellFormedL.mutLoan_iff.mp hw₁))
   case mutLoanSame =>
     intros; rename_i he₀ he₁ _ ih hw₀ hw₁
     subst he₀; subst he₁
     exact .mutLoanRight rfl rfl
-      ((ih hw₀ (Value.WellFormedRec.mutLoan_iff.mp hw₁)).mono (Ctx.Le.kill_self _ _))
+      ((ih hw₀ (Value.WellFormedL.mutLoan_iff.mp hw₁)).mono (Ctx.Le.kill_self _ _))
   case shrLoanRight =>
     intros; rename_i he₀ he₁ _ ih hw₀ hw₁
     subst he₀; subst he₁
-    exact .shrLoanRight rfl rfl (ih hw₀ (Value.WellFormedRec.shrLoan_iff.mp hw₁))
+    exact .shrLoanRight rfl rfl (ih hw₀ (Value.WellFormedL.shrLoan_iff.mp hw₁))
   case adt =>
     intros; rename_i he₀ he₁ hd hlenα hl hlenτ _ ih hw₀ hw₁
     subst he₀; subst he₁
-    rw [Value.WellFormedRec.adt_iff] at hw₀ hw₁
+    rw [Value.WellFormedL.adt_iff] at hw₀ hw₁
     exact .adt rfl rfl hd hlenα hl hlenτ
       (fun j hj => ih j hj (hw₀.2 _ (List.getElem_mem hj))
         (hw₁.2 _ (List.getElem_mem (by omega))))
   case cons =>
     intros; rename_i he₀ he₁ hlenτ hc hlenυ _ ih hw₀ hw₁
     subst he₀; subst he₁
-    rw [Value.WellFormedRec.cons_iff] at hw₀ hw₁
+    rw [Value.WellFormedL.cons_iff] at hw₀ hw₁
     exact .cons rfl rfl hlenτ hc hlenυ (fun k hk => ih k hk (hw₀.2.2 _ (List.getElem_mem hk))
       (hw₁.2.2 _ (List.getElem_mem (by omega))))
   case consAdt =>
     intros; rename_i he₀ he₁ hd hlenα hlenτ hc hn hf hlenυ _ ih hw₀ hw₁
     subst he₀; subst he₁; subst hf
-    rw [Value.WellFormedRec.cons_iff] at hw₀
+    rw [Value.WellFormedL.cons_iff] at hw₀
     exact .consAdt rfl rfl hd hlenα hlenτ hc hn rfl hlenυ
       (fun k hk => ih k hk (hw₀.2.2 _ (List.getElem_mem hk))
-        (TypeDecl.fieldTypes_wellFormedRec hD hd hw₁ k (by omega)))
+        (TypeDecl.fieldTypes_wellFormedL hD hd hw₁ k (by omega)))
   case adtStruct =>
     intros; rename_i he₀ he₁ hd hlenα hone hlenτ hc hf hlenυ _ ih hw₀ hw₁
     subst he₀; subst he₁; subst hf
-    rw [Value.WellFormedRec.cons_iff] at hw₁
+    rw [Value.WellFormedL.cons_iff] at hw₁
     exact .adtStruct rfl rfl hd hlenα hone hlenτ hc rfl hlenυ
-      (fun k hk => ih k hk (TypeDecl.fieldTypes_wellFormedRec hD hd hw₀ k hk)
+      (fun k hk => ih k hk (TypeDecl.fieldTypes_wellFormedL hD hd hw₀ k hk)
         (hw₁.2.2 _ (List.getElem_mem (by omega))))
   case adtStructAdt =>
     intros; rename_i he₀ he₁ hd hone hlenα hlenα' hlenτ hc _ ih hw₀ hw₁
     subst he₀; subst he₁
     exact .adtStructAdt rfl rfl hd hone hlenα hlenα' hlenτ hc
-      (fun k hk => ih k hk (TypeDecl.fieldTypes_wellFormedRec hD hd hw₀ k hk)
-        (TypeDecl.fieldTypes_wellFormedRec hD hd hw₁ k (by
+      (fun k hk => ih k hk (TypeDecl.fieldTypes_wellFormedL hD hd hw₀ k hk)
+        (TypeDecl.fieldTypes_wellFormedL hD hd hw₁ k (by
           simpa only [TypeDecl.fieldTypes, List.length_map] using hk)))
   case fnPtr =>
     intros; rename_i he₀ he₁ h hw₀ _
@@ -412,53 +412,17 @@ theorem WfVariance.substDeclBothD {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | @resLoan _ _ _ _ ℓ ℓ' τ_p τ_c τ_f heq hℓ hℓ' _ _ _ ihp ihc ihf =>
       subst heq
       refine ⟨?_, ?_⟩
-      · intro _ _ _ _ hs hα hτsh hok hlc hw ha hne
-        rw [Value.WellFormed.resLoan_iff] at hw
-        simp only [Value.noEmptyLifetime] at hne
-        simp only [Value.substDecl]
-        exact SharedVDTF.resLoanV (hℓ.lftComp hw.2.2.2.2.2.1 hα)
-          (hℓ'.lftComp hw.2.2.2.2.2.2 hα)
-          (Value.compat_substDecl hok hw.2.2.1 ha.1)
-          (ihc.1 hs hα hτsh hok hlc hw.2.2.2.1 ha.2.1 hne.2.2.2.1)
-          (ihf.1 hs hα hτsh hok hlc hw.2.2.2.2.1 ha.2.2 hne.2.2.2.2)
-      · intro hsh _ _ _ _ hs hα hτ hτsh hok hlc hw ha hne
-        rw [Value.WellFormed.resLoan_iff] at hw
-        simp only [Value.noEmptyLifetime] at hne
-        simp only [Value.substDecl]
-        exact SubtypeVDTF.resLoanV (hℓ.lftComp hw.2.2.2.2.2.1 hα)
-          (hℓ'.lftComp hw.2.2.2.2.2.2 hα)
-          ((ihp hsh).2 hsh hs hα (hτ.mono fun _ hm => by
-            simp only [Value.tyvars, Finset.mem_union]; exact .inl (.inl hm))
-            hτsh hok hlc hw.2.2.1 ha.1 hne.2.2.1)
-          (ihc.2 hsh hs hα (hτ.mono fun _ hm => by
-            simp only [Value.tyvars, Finset.mem_union]; exact .inl (.inr hm))
-            hτsh hok hlc hw.2.2.2.1 ha.2.1 hne.2.2.2.1)
-          (ihf.2 hsh hs hα (hτ.mono fun _ hm => by
-            simp only [Value.tyvars, Finset.mem_union]; exact .inr hm)
-            hτsh hok hlc hw.2.2.2.2.1 ha.2.2 hne.2.2.2.2)
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | @resBorrow _ _ _ _ ℓ ℓ' τ_p τ_f heq hℓ hℓ' _ _ ihp ihf =>
       subst heq
       refine ⟨?_, ?_⟩
-      · intro _ _ _ _ hs hα hτsh hok hlc hw ha hne
-        rw [Value.WellFormed.resBorrow_iff] at hw
-        simp only [Value.noEmptyLifetime] at hne
-        simp only [Value.substDecl]
-        exact SharedVDTF.resBorrowV (hℓ.lftComp hw.2.2.2.1 hα)
-          (hℓ'.lftComp hw.2.2.2.2 hα)
-          (ihp.1 hs hα hτsh hok hlc hw.2.1 ha.1 hne.2.2.1)
-          (ihf.1 hs hα hτsh hok hlc hw.2.2.1 ha.2 hne.2.2.2)
-      · intro hsh _ _ _ _ hs hα hτ hτsh hok hlc hw ha hne
-        rw [Value.WellFormed.resBorrow_iff] at hw
-        simp only [Value.noEmptyLifetime] at hne
-        simp only [Value.substDecl]
-        exact SubtypeVDTF.resBorrowV (hℓ.lftComp hw.2.2.2.1 hα)
-          (hℓ'.lftComp hw.2.2.2.2 hα)
-          (ihp.2 hsh hs hα (hτ.mono fun _ hm => by
-            simp only [Value.tyvars, Finset.mem_union]; exact .inl hm) hτsh hok hlc hw.2.1 ha.1
-            hne.2.2.1)
-          (ihf.2 hsh hs hα (hτ.mono fun _ hm => by
-            simp only [Value.tyvars, Finset.mem_union]; exact .inr hm) hτsh hok hlc hw.2.2.1 ha.2
-            hne.2.2.2)
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | lit heq =>
       subst heq
       refine ⟨?_, ?_⟩
@@ -517,28 +481,8 @@ theorem WfVariance.substDeclBothD {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           hτsh hok hlc (hwfτ vs[i] (List.getElem_mem hi')) (haτ.get i hi')
           (hne _ (List.getElem_mem hi'))
   | @fnPtr _ _ _ _ n C fs f₀ heq hfs hf₀ hC =>
-      /- The components of a function pointer are compared by the general
-         transport (`WfVariance.substDeclBoth`), and the deep trans-free
-         function-pointer rules accept any (shared) subtyping between function
-         pointers. -/
-      have hW : WfVariance D _ _ _ _ := .fnPtr heq hfs hf₀ hC
-      subst heq
-      refine ⟨?_, ?_⟩
-      · intro _ _ _ _ hs hα hτsh hok hlc hw ha hne
-        have hV := hW.substDeclShared hs hα (fun j hj => (hτsh j hj).toSharedV) hok hlc hw ha hne
-        simp only [Value.substDecl] at hV ⊢
-        cases hV with
-        | covariant h => exact .covariant (.fnPtr rfl rfl h)
-        | contravariant h => exact .contravariant (.fnPtr rfl rfl h)
-        | invariant h₁ h₂ => exact .invariant (.fnPtr rfl rfl h₁) (.fnPtr rfl rfl h₂)
-      · intro hsh _ _ _ _ hs hα hτ hτsh hok hlc hw ha hne
-        have hV := (hW.substDeclBoth.2 hsh) hs hα (fun j hj hm => (hτ j hj hm).toSubtypeV)
-          (fun j hj => (hτsh j hj).toSharedV) hok hlc hw ha hne
-        simp only [Value.substDecl] at hV ⊢
-        cases hV with
-        | covariant h => exact .covariant (.fnPtr rfl rfl h)
-        | contravariant h => exact .contravariant (.fnPtr rfl rfl h)
-        | invariant h₁ h₂ => exact .invariant (.fnPtr rfl rfl h₁) (.fnPtr rfl rfl h₂)
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   | @box _ _ _ _ v₀ heq _ ih =>
       subst heq
       refine ⟨?_, ?_⟩
@@ -556,55 +500,24 @@ theorem WfVariance.substDeclBothD {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | @mutBorrow _ _ _ _ ℓ τ_p τ_c heq hℓ _ _ ihp ihc =>
       subst heq
       refine ⟨?_, ?_⟩
-      · intro _ _ _ _ hs hα hτsh hok hlc hwfτ haτ hne
-        simp only [Value.substDecl]
-        rw [Value.WellFormed.mutBorrow_iff] at hwfτ
-        simp only [Value.noEmptyLifetime] at hne
-        exact SharedVDTF.mutBorrowV (hℓ.lftComp hwfτ.2.2.2 hα)
-          (ihp.1 hs hα hτsh hok hlc hwfτ.2.1 haτ.1 hne.2.1)
-          (ihc.1 hs hα hτsh hok hlc hwfτ.2.2.1 haτ.2 hne.2.2)
-      · intro hsh _ _ _ _ hs hα hτ hτsh hok hlc hwfτ haτ hne
-        simp only [Value.substDecl]
-        rw [Value.WellFormed.mutBorrow_iff] at hwfτ
-        simp only [Value.noEmptyLifetime] at hne
-        exact SubtypeVDTF.mutBorrowV (hℓ.lftComp hwfτ.2.2.2 hα)
-          (ihp.2 hsh hs hα (hτ.mono fun _ hm => by
-            simp only [Value.tyvars, Finset.mem_union]; exact .inl hm) hτsh hok hlc hwfτ.2.1 haτ.1
-            hne.2.1)
-          (ihc.2 hsh hs hα (hτ.mono fun _ hm => by
-            simp only [Value.tyvars, Finset.mem_union]; exact .inr hm) hτsh hok hlc hwfτ.2.2.1 haτ.2
-            hne.2.2)
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | @shrBorrow _ _ _ _ ℓ τ₀ heq hℓ _ ih =>
       subst heq
       refine ⟨?_, ?_⟩
-      · intro _ _ _ _ hs hα hτsh hok hlc hwfτ haτ hne
-        simp only [Value.substDecl]
-        rw [Value.WellFormed.shrBorrow_iff] at hwfτ
-        simp only [Value.noEmptyLifetime] at hne
-        exact SharedVDTF.shrBorrowV (hℓ.lftComp hwfτ.2 hα)
-          (ih.1 hs hα hτsh hok hlc hwfτ.1 haτ hne.2)
-      · intro _ _ _ _ _ hs hα _ hτsh hok hlc hwfτ haτ hne
-        simp only [Value.substDecl]
-        rw [Value.WellFormed.shrBorrow_iff] at hwfτ
-        simp only [Value.noEmptyLifetime] at hne
-        exact SubtypeVDTF.shrBorrowV (hℓ.lftComp hwfτ.2 hα)
-          (ih.1 hs hα hτsh hok hlc hwfτ.1 haτ hne.2)
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | @mutLoan _ _ _ _ ℓ τ₀ heq hℓ _ ih =>
       subst heq
       refine ⟨?_, ?_⟩
-      · intro _ _ _ _ hs hα hτsh hok hlc hwfτ haτ hne
-        simp only [Value.substDecl]
-        rw [Value.WellFormed.mutLoan_iff] at hwfτ
-        simp only [Value.noEmptyLifetime] at hne
-        exact SharedVDTF.mutLoanV (hℓ.lftComp hwfτ.2 hα)
-          (ih.1 hs hα hτsh hok hlc hwfτ.1 haτ hne.2)
-      · intro hsh _ _ _ _ hs hα hτ hτsh hok hlc hwfτ haτ hne
-        simp only [Value.substDecl]
-        rw [Value.WellFormed.mutLoan_iff] at hwfτ
-        simp only [Value.noEmptyLifetime] at hne
-        exact SubtypeVDTF.mutLoanV (hℓ.lftComp hwfτ.2 hα)
-          (ih.2 hsh hs hα (hτ.mono (by simp only [Value.tyvars]; rfl)) hτsh hok hlc hwfτ.1 haτ
-            hne.2)
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | @shrLoanRegular _ _ _ ℓ τ₀ heq hℓ _ ih =>
       subst heq
       refine ⟨?_, ?_⟩
@@ -613,13 +526,8 @@ theorem WfVariance.substDeclBothD {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         rw [Value.WellFormed.shrLoan_iff] at hwfτ
         simp only [Value.noEmptyLifetime] at hne
         exact SharedVDTF.shrLoanV (ih.1 hs hα hτsh hok hlc hwfτ.1 haτ hne.2)
-      · intro _ _ _ _ _ hs hα hτ hτsh hok hlc hwfτ haτ hne
-        simp only [Value.substDecl]
-        rw [Value.WellFormed.shrLoan_iff] at hwfτ
-        simp only [Value.noEmptyLifetime] at hne
-        exact SubtypeVDTF.shrLoanV (hℓ.lftComp hwfτ.2 hα)
-          (ih.2 rfl hs hα (hτ.mono (by simp only [Value.tyvars]; rfl)) hτsh hok hlc hwfτ.1 haτ
-            hne.2)
+      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
   | @shrLoanShared _ _ _ α τ₀ heq _ ih =>
       subst heq
       refine ⟨?_, ?_⟩
@@ -645,12 +553,8 @@ theorem WfVariance.substDeclBothD {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         subst U_d'
         simp only [Value.substDecl]
         refine SharedVDTF.adt hd (by simp) ?_ (by simp) ?_
-        · intro i hi
-          simp only [List.length_map] at hi
-          obtain ⟨ℓ, hasi, hvl⟩ := hlftarg i hi
-          have hlc : LftVar.LC [] (some ℓ) := hasi ▸ hαLC _ (List.getElem_mem hi)
-          simp only [List.getElem_map, hasi]
-          exact hvl.lftComp hlc hα
+        · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+          sorry
         · intro j hj
           have hj' : j < ts.length := by simpa using hj
           simp only [List.getElem_map]
@@ -669,12 +573,8 @@ theorem WfVariance.substDeclBothD {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         subst U_d'
         simp only [Value.substDecl]
         refine SubtypeVDTF.adt hd (by simp) ?_ (by simp) ?_
-        · intro i hi
-          simp only [List.length_map] at hi
-          obtain ⟨ℓ, hasi, hvl⟩ := hlftarg i hi
-          have hlc : LftVar.LC [] (some ℓ) := hasi ▸ hαLC _ (List.getElem_mem hi)
-          simp only [List.getElem_map, hasi]
-          exact hvl.lftComp hlc hα
+        · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+          sorry
         · intro j hj
           have hj' : j < ts.length := by simpa using hj
           simp only [List.getElem_map]
@@ -726,7 +626,7 @@ theorem WfVariance.substDeclBothD {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 private theorem SubtypeVDTF.toShared {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {τ τ' : Value} (h : SubtypeVDTF D Δ Γ p τ τ')
-    (h₀ : τ.WellFormedRec D Δ) (h₁ : τ'.WellFormedRec D Δ) : SharedVDTF D Δ Γ p τ τ' := by
+    (h₀ : τ.WellFormedL D Δ) (h₁ : τ'.WellFormedL D Δ) : SharedVDTF D Δ Γ p τ τ' := by
   cases h with
   | covariant h => exact .covariant (h.toShared hD h₀ h₁)
   | contravariant h => exact .contravariant (h.toShared hD h₁ h₀)

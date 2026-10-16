@@ -8,10 +8,10 @@ public import BorrowCheck.BC.Proofs.StrongEnd.Transport
 `BC.Value.EndLifetimes.relatedRec` (StrongEnd/Transport.lean): its
 `Value.LCv []` premise cannot be dropped.
 
-`Value.WellFormedRec` alone does not inspect the constraints of a function
+`Value.WellFormedL` alone does not inspect the constraints of a function
 pointer. The type `τ` below carries the constraint
 `'⟨0,1⟩ ≤ ∅`, whose bound lifetime is out of range for a binder of arity 1:
-`Value.WellFormedRec` accepts it, `Value.LC []` (and `Value.LCv []`) rejects it.
+`Value.WellFormedL` accepts it, `Value.ClosedIn []` (and `Value.LCv []`) rejects it.
 `End-Bottom` gives `τ` two distinct endings `τ₀`, `τ₁`. They are not syntactically
 equal, so `Subtype-Refl` does not relate them, and `Subtype-FnPtr` needs the
 opened constraint `'⟨0,1⟩ ≤ ∅` to hold in some extended context — which no
@@ -37,8 +37,8 @@ noncomputable abbrev relatedRecCex.τ₁ (Ξ : LftCtx) (a : Lifetime) : Value :=
   .fnPtr 1 (endConstraints Ξ relatedRecCex.C)
     [.bot (.shrBorrow (some (.free a)) (.lit .u32))] (.lit .u32)
 
-example (D : DeclCtx) (Δ : TyVarCtx) : relatedRecCex.τ.WellFormedRec D Δ := by
-  simp [Value.WellFormedRec.fnPtr_iff]
+example (D : DeclCtx) (Δ : TyVarCtx) : relatedRecCex.τ.WellFormedL D Δ := by
+  simp [Value.WellFormedL.fnPtr_iff]
 
 example (D : DeclCtx) (Ξ : LftCtx) :
     relatedRecCex.τ.EndLifetimes D Ξ (relatedRecCex.τ₀ Ξ) :=

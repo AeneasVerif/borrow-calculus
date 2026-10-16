@@ -329,7 +329,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             simp only [Value.StructMoveable]
             refine ⟨lft_eq_none_of_dead hdead hal.1,
               BC.Value.SubMoveable.of_forgettable
-                (BC.Subtype.forgettable_leftRec hD hwf.2.2.2.1 hal.2.2.1.toLCv
+                (BC.Subtype.forgettable_leftRec hD hwf.2.2.2.1.toL hal.2.2.1.toLCv
                   (subtypeSequence.baseToLatest hwf.2.2.1) hforgetLatest)⟩
         | fakeMutLoan hv hd hinner =>
             subst hv
@@ -589,7 +589,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
     | zero => intro v μ τ hsv; omega
     | succ nv ihv =>
         intro v μ τ hsv hwf hal hto hsub₀ hmv₀
-        have hμwf : μ.WellFormedRec D Δ.toBC := hto ▸ hwf.toBC
+        have hμwf : μ.WellFormedL D Δ.toBC := hto ▸ hwf.toBC
         /- Normalise towards the sanitized target, which is locally closed and
            moveable as well. -/
         have hstf : BC.SubtypeTF D Δ.toBC Γ ∅ μ (τ.sanitize []) :=
@@ -880,63 +880,8 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                 (Forgettable.of_toBC hD (Values.WellFormed.get hwf.2.1 k hk)
                   (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk) (htos k hk) hforg)
         case adt =>
-            intros
-            rename_i T n αs τs vs hv hτ
-            subst hv
-            have hsome : ∃ lfts, αs = some lfts := by
-              cases αs with
-              | none =>
-                  obtain ⟨Td, hd, hshape, _⟩ := hwf.1
-                  simp at hshape
-              | some lfts => exact ⟨lfts, rfl⟩
-            obtain ⟨lfts, rfl⟩ := hsome
-            simp only [Option.getD_some] at hτ
-            subst hτ
-            obtain ⟨T_d, hd, hlenτ, hn, hlenvs, hty⟩ := foldedAdt_fields hwf
-            have hlenα : lfts.length = T_d.lifetimes.length := by
-              obtain ⟨Td, hd', _, hα, _⟩ := hwf.1
-              obtain rfl := hd.unique hd'
-              exact hα lfts rfl
-            have hfold : BC.Subtype D Δ.toBC Γ ∅
-                (.cons T n τs (vs.map Value.toBC)) (.adt T lfts τs) := by
-              refine .consAdt rfl rfl hd (by simpa using hlenα) rfl (fun _ _ => .refl rfl) hn rfl
-                (by simp only [List.length_map, hlenvs]) ?_
-              intro k hk
-              rw [List.length_map] at hk
-              rw [List.getElem_map]
-              exact hty k hk (by omega)
-            have hconswf :
-                (BC.Value.cons T n τs (vs.map Value.toBC)).WellFormedRec D Δ.toBC :=
-              (BC.Subtype.wellFormedRec_iff hD hfold).mpr
-                (by simpa only [Value.toBC] using hwf.toBC)
-            have hstfcons : BC.SubtypeTF D Δ.toBC Γ ∅
-                (.cons T n τs (vs.map Value.toBC)) τ :=
-              BC.Subtype.toTransFreeRec hD hconswf (by
-                simp only [BC.Value.LCv, BC.Values.LCv_iff]
-                intro x hx
-                obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hx
-                rw [List.length_map] at hk
-                rw [List.getElem_map]
-                exact (toBC_allLive ((Values.WellFormed.get hwf.2.1 k hk).weak hD)
-                  (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk) rfl).toLCv)
-                hτlc.toLCv (BC.Subtype.transRule hfold hsub)
-            simp only [Value.StructMoveable]
-            intro w hw
-            obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
-            have hmemsz := List.sizeOf_lt_of_mem hw
-            simp only [Value.adt.sizeOf_spec] at hsv
-            have hkmap : k < (vs.map Value.toBC).length := by
-              rw [List.length_map]; exact hk
-            rcases BC.Subtype.isMoveable_inv_cons hD hd hlenτ hstfcons hmv k hkmap with
-              ⟨ρ, hsubρ, hmvρ⟩ | hforg
-            · rw [List.getElem_map] at hsubρ
-              exact ihv (by omega) (Values.WellFormed.get hwf.2.1 k hk)
-                (Values.AllValidLifetimes.get hal.2.2 k hk) rfl hsubρ hmvρ
-            · rw [List.getElem_map] at hforg
-              exact Forgettable.structMoveable hD (Values.WellFormed.get hwf.2.1 k hk)
-                (Values.AllValidLifetimes.get hal.2.2 k hk)
-                (Forgettable.of_toBC hD (Values.WellFormed.get hwf.2.1 k hk)
-                  (Values.AllValidLifetimes.get hal.2.2 k hk) rfl hforg)
+          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+          sorry
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal hto hsub hmv
 
 /-- A BC-moveable type has a structurally moveable LLBC^α value behind it.

@@ -140,7 +140,7 @@ private theorem InitialBorrowView.realize
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {reservation : Option LftVar} {observer : Lifetime} {source future current : Value}
     (h : InitialBorrowView D Δ Γ reservation observer future current source)
-    (hw : source.WellFormedRec D Δ) :
+    (hw : source.WellFormedL D Δ) :
     SharedSubtype D Δ Γ source (.resBorrow reservation current (some observer) future) := by
   cases source with
   | symbolic => exact h.elim
@@ -153,12 +153,12 @@ private theorem InitialBorrowView.realize
       exact .resBorrow rfl rfl h.1 h.2.2.1 h.2.2.2.2 h.2.2.2.1
   | mutLoan α c =>
       exact .mutLoanDeadLeft rfl rfl h.1
-        (InitialBorrowView.realize h.2 (Value.WellFormedRec.mutLoan_iff.mp hw))
+        (InitialBorrowView.realize h.2 (Value.WellFormedL.mutLoan_iff.mp hw))
   | shrLoan α c =>
       exact .shrLoanLeft rfl rfl
-        (InitialBorrowView.realize h (Value.WellFormedRec.shrLoan_iff.mp hw))
+        (InitialBorrowView.realize h (Value.WellFormedL.shrLoan_iff.mp hw))
   | resLoan α p c β f =>
-      have hh := Value.WellFormedRec.resLoan_iff.mp hw
+      have hh := Value.WellFormedL.resLoan_iff.mp hw
       apply SharedSubtype.transRule
         (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl))
       exact .transRule (.resLoanActivate rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
@@ -171,7 +171,7 @@ termination_by sizeOf source
 theorem SharedSubtype.resBorrow_initial_projectionRec
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {α : Option LftVar} {β : Lifetime} {source p f : Value}
-    (hw : source.WellFormedRec D Δ) (hβ : LftLive Γ β)
+    (hw : source.WellFormedL D Δ) (hβ : LftLive Γ β)
     (h : SharedSubtype D Δ Γ source (.resBorrow α p (some β) f)) :
     ∃ c, source.borrowCurrent = some c ∧ SharedSubtype D Δ Γ c p ∧
       ∀ p', SharedSubtype D Δ Γ c p' →
@@ -189,7 +189,7 @@ theorem SharedSubtype.resBorrow_initial_projection
     ∃ c, source.borrowCurrent = some c ∧ SharedSubtype D Δ Γ c p ∧
       ∀ p', SharedSubtype D Δ Γ c p' →
         SharedSubtype D Δ Γ source (.resBorrow α p' (some β) f) :=
-  h.resBorrow_initial_projectionRec hw.toRec hβ
+  h.resBorrow_initial_projectionRec hw.toL hβ
 
 theorem SharedSubtype.resBorrow_components
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -206,12 +206,12 @@ theorem SharedSubtype.resLoan_resBorrow_future
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {α β reservation : Option LftVar} {observer : Lifetime}
     {p c f promise future : Value}
-    (hw : (Value.resLoan α p c β f).WellFormedRec D Δ) (hl : LftLive Γ observer)
+    (hw : (Value.resLoan α p c β f).WellFormedL D Δ) (hl : LftLive Γ observer)
     (h : SharedSubtype D Δ Γ (.resLoan α p c β f) (.resBorrow reservation promise (some observer) future)) :
     SharedSubtype D Δ Γ f (.resBorrow reservation promise (some observer) future) := by
   have ho := InitialBorrowView.backward h
     ⟨.refl rfl, fun hd => hd.not_live hl, .refl rfl, .refl rfl, .refl rfl⟩
-  exact ho.2.realize (Value.WellFormedRec.resLoan_iff.mp hw).2.2.2.2
+  exact ho.2.realize (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2
 
 theorem SharedSubtype.resBorrow_nonloan_source
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -261,7 +261,7 @@ private theorem InitialBorrowView.realize_mutBorrow
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {reservation : Option LftVar}
     {observer : Lifetime} {source future current : Value}
     (h : InitialBorrowView D Δ Γ reservation observer future current source)
-    (hr : source.BorrowReady Γ) (hw : source.WellFormedRec D Δ) :
+    (hr : source.BorrowReady Γ) (hw : source.WellFormedL D Δ) :
     SharedSubtype D Δ Γ source (.mutBorrow (some observer) future current) := by
   cases source with
   | symbolic => exact h.elim
@@ -272,12 +272,12 @@ private theorem InitialBorrowView.realize_mutBorrow
         (.mutBorrow rfl rfl h.2.2.1 h.2.2.2.1 h.2.2.2.2)
   | mutLoan α c =>
       exact .mutLoanDeadLeft rfl rfl h.1
-        (InitialBorrowView.realize_mutBorrow h.2 hr.2 (Value.WellFormedRec.mutLoan_iff.mp hw))
+        (InitialBorrowView.realize_mutBorrow h.2 hr.2 (Value.WellFormedL.mutLoan_iff.mp hw))
   | shrLoan α c =>
       exact .shrLoanLeft rfl rfl
-        (InitialBorrowView.realize_mutBorrow (source := c) h hr (Value.WellFormedRec.shrLoan_iff.mp hw))
+        (InitialBorrowView.realize_mutBorrow (source := c) h hr (Value.WellFormedL.shrLoan_iff.mp hw))
   | resLoan α p c β f =>
-      have hh := Value.WellFormedRec.resLoan_iff.mp hw
+      have hh := Value.WellFormedL.resLoan_iff.mp hw
       apply SharedSubtype.transRule
         (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl))
       exact .transRule (.resLoanActivate rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
@@ -289,7 +289,7 @@ theorem SharedSubtype.resBorrow_to_mutBorrow
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {reservation : Option LftVar}
     {observer oldObserver : Lifetime} {source promise future oldPromise oldCurrent : Value}
     (h : SharedSubtype D Δ Γ source (.resBorrow reservation promise (some observer) future))
-    (hw : source.WellFormedRec D Δ) (hl : LftLive Γ observer)
+    (hw : source.WellFormedL D Δ) (hl : LftLive Γ observer)
     (hold : SharedSubtype D Δ Γ source (.mutBorrow (some oldObserver) oldPromise oldCurrent))
     (hlold : LftLive Γ oldObserver) :
     SharedSubtype D Δ Γ source (.mutBorrow (some observer) future promise) := by

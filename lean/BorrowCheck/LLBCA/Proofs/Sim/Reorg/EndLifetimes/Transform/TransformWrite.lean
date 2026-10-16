@@ -57,7 +57,7 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
     exact BC.Compat.trans
       (hsub.toCompatRec hD (by
         simpa only [Value.toBC] using
-          BC.Value.WellFormedRec.box_iff.mpr h.targetWf.toBC)) hsourceCompat
+          BC.Value.WellFormedL.box_iff.mpr h.targetWf.toBC)) hsourceCompat
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
@@ -341,7 +341,7 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
     exact BC.Compat.trans
       (hsub.toCompatRec hD (by
         simpa only [Value.toBC] using
-          BC.Value.WellFormedRec.mutLoan_iff.mpr h.targetWf.toBC)) hsourceCompat
+          BC.Value.WellFormedL.mutLoan_iff.mpr h.targetWf.toBC)) hsourceCompat
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>

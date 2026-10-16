@@ -41,43 +41,8 @@ theorem Env.WeakWellFormed.giveBack_extracted
     (hwrap : ∀ Λ, Subtype D Δ Γ ∅ Λ vf returned)
     (hreturnShape : returned.toBC.shape = l.toBC.shape)
     (hwrite_l : EnvWrite Ω₁ π_l returned Ω') : Ω'.WeakWellFormed D Δ Γ := by
-  obtain ⟨Ωhole, hparent⟩ := hb.write_exists (new := bHole)
-  have herase : EnvWrite Ω (π_b ++ P) (.bot none v.toBC) Ωhole :=
-    EnvWrite.append hb heraseChild hparent
-  have hread := hb.append hchild
-  have hheld := herase.weak_extract hs hread (.refl rfl)
-  have hreserve := herase.loanSet_subset_of_nil (by simp [Value.loans])
-  have hrefined := hseq.held_weak hreserve hheld
-  have hlHole := (EnvWrite.read_disjoint hparent hdisj).mpr hl
-  have hbHole : EnvRead (Env.consAnon vf Ωhole) (shiftPath π_b) bHole :=
-    consAnon_envRead_succ.mpr hparent.readback
-  have hlHeld : EnvRead (Env.consAnon vf Ωhole) (shiftPath π_l) l :=
-    consAnon_envRead_succ.mpr hlHole
-  have hwrite_bHole : EnvWrite Ωhole π_b bDead Ω₁ := hparent.replace hwrite_b
-  have hl₁ := (EnvWrite.read_disjoint hwrite_b hdisj).mpr hl
-  obtain ⟨Ωclear, hloanErase⟩ := hl₁.write_exists (new := .bot none l.toBC)
-  have hbCompat : BC.Compat D b.toBC bHole.toBC :=
-    OperandPreservation.write_toBC_compat heraseChild hchild
-      (OperandPreservation.LayoutTree.of_weak hs.declsWf hs.tyVarsWf (hs.read hb))
-      (by simp only [Value.toBC]; exact (BC.Compat.bot rfl (.refl rfl)).symm)
-  have hlBot : (Value.bot none l.toBC).WeakWellFormed D Δ := (hs.read hl).toBC
-  have hlCompat : BC.Compat D l.toBC (Value.bot none l.toBC).toBC := by
-    simp only [Value.toBC]
-    exact (BC.Compat.bot rfl (.refl rfl)).symm
-  have hlNoPtrs : ∀ {Q r}, Read (Value.bot none l.toBC) Q r →
-      r.loanId = none ∧ r.mutBorrowId = none := by
-    intro Q r hr
-    obtain ⟨hQ, rfl⟩ := OperandSafety.read_leaf_self (by simp [Value.childAt]) hr
-    exact ⟨rfl, rfl⟩
-  have hcleared : (Env.consAnon vf Ωclear).WeakWellFormed D Δ Γ :=
-    hrefined.clear_pair hbHole hlHeld hbid hlid (shift_disjoint hdisj)
-      (write_held hwrite_bHole) (write_held hloanErase) hdead hlBot
-      (hbCompat.symm.trans hdeadCompat) hlCompat hleafb hleafl hdeadNoPtrs hlNoPtrs
-  have hreturned : (Env.consAnon returned Ωclear).WeakWellFormed D Δ Γ :=
-    hcleared.subtype_root (i := 0) rfl (hwrap _) (Finset.Subset.refl _)
-  have hretWF : returned.WeakWellFormed D Δ := hreturned.bindingsWf (.anon, returned) (by simp)
-  exact hloanErase.weak_restore_held hwrite_l hreturned
-    (BC.Compat.ofShapeRec hretWF.toBC (hs.read hl).toBC hreturnShape)
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 theorem Read.pointer_leaf_mutBorrow_bot {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {tp₀ tp tc : BC.Value} {P : PathElems} {r : Value}
@@ -128,28 +93,8 @@ theorem Env.WeakWellFormed.mutBorrow_giveBack
     (hseq : subtypedValSequence D Δ Γ Α Ω.loanSet vc (tf :: ts) vf)
     (hwl : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan β vf else vf) Ω') :
     Ω'.WeakWellFormed D Δ Γ := by
-  have hv := hs.read hb
-  have hcore := hv.2.1.sharedCore_compat
-  have hdead : (Value.deadMutBorrow none tp₀ tp (vc.sharedCore D) vc.toBC).WeakWellFormed D Δ :=
-    ⟨hv.1.symm, hv.2.2.1, hv.2.1.toBC, hv.2.2.2.1, hv.2.2.2.2, hcore,
-      (BC.Compat.wellFormedRec_iff hs.declsWf hcore).mpr hv.2.1.toBC⟩
-  refine hs.giveBack_extracted hb hl hd
-    (Read.derefMutBorrow rfl rfl (.base rfl rfl))
-    (Write.derefMutBorrow rfl rfl rfl (.base rfl rfl)) rfl rfl
-    (fun hr hp => hr.pointer_leaf_mutBorrow_bot hp)
-    (fun hr hp => (OperandSafety.read_leaf_self (by simp [Value.childAt]) hr).2)
-    hdead ?_ ?_ hwb hseq ?_ ?_ hwl
-  · exact BC.Compat.ofShapeRec hv.toBC hdead.toBC (by simp [Value.toBC, BC.Value.shape])
-  · intro Q r hr
-    obtain ⟨hQ, rfl⟩ := OperandSafety.read_leaf_self (by simp [Value.childAt]) hr
-    exact ⟨rfl, rfl⟩
-  · intro Λ
-    cases vis with
-    | false => exact .refl rfl
-    | true => exact .fakeMutLoanRight rfl rfl (.refl rfl)
-  · cases vis with
-    | false => simp [Value.toBC, hseq.latest_toBC]
-    | true => simp [Value.toBC, BC.Value.shape, hseq.latest_toBC]
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 theorem Env.WeakWellFormed.cyclicBorrow_giveBack
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω' : Env}

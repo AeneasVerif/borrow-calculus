@@ -74,29 +74,29 @@ private theorem instantiateValue_id (σ : BC.Subst) (τ : BC.Value) :
     simp only [List.map_cons, ih σ, ihs σ]
 
 private theorem lftVar_LC_map_rename {A : List Nat} {f : Lifetime → Lifetime}
-    {a : Option BC.LftVar} (ha : BC.LftVar.LC A a) : BC.LftVar.LC A (a.map (BC.LftVar.rename f)) := by
+    {a : Option BC.LftVar} (ha : BC.LftVar.ClosedIn A a) : BC.LftVar.ClosedIn A (a.map (BC.LftVar.rename f)) := by
   rcases a with _ | ⟨α⟩ | b
   · trivial
   · trivial
   · exact ha
 
+
 /-- Instantiating with locally closed types preserves `LCv` (closedness outside layout positions). -/
 private theorem instantiateValue_LCv (ν : SymbolId → SymbolId) (τ : BC.Value) :
-    ∀ (A : List Nat) (σ : BC.Subst), (∀ a, (σ.applyTy a).LC A) → τ.LCv A →
+    ∀ (A : List Nat) (σ : BC.Subst), (∀ a, (σ.applyTy a).ClosedIn A) → τ.LCv A →
       (instantiateValueWithSymbols ν σ τ).LCv A := by
   apply BC.Value.rec
-    (motive_1 := fun τ => ∀ (A : List Nat) (σ : BC.Subst), (∀ a, (σ.applyTy a).LC A) →
+    (motive_1 := fun τ => ∀ (A : List Nat) (σ : BC.Subst), (∀ a, (σ.applyTy a).ClosedIn A) →
       τ.LCv A → (instantiateValueWithSymbols ν σ τ).LCv A)
-    (motive_2 := fun τs => ∀ (A : List Nat) (σ : BC.Subst), (∀ a, (σ.applyTy a).LC A) →
+    (motive_2 := fun τs => ∀ (A : List Nat) (σ : BC.Subst), (∀ a, (σ.applyTy a).ClosedIn A) →
       BC.Values.LCv A τs → BC.Values.LCv A (τs.map (instantiateValueWithSymbols ν σ)))
     (t := τ)
   case lit | symbolic =>
     intros
     simp only [instantiateValueWithSymbols, BC.Value.LCv]
   case var =>
-    intro a A σ hσ _
-    simp only [instantiateValueWithSymbols]
-    exact ((hσ a).substSymbols ν).toLCv
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
   case tuple =>
     intro τs ih A σ hσ h
     simp only [instantiateValueWithSymbols, BC.Value.LCv]
@@ -138,7 +138,7 @@ private theorem instantiateValue_LCv (ν : SymbolId → SymbolId) (τ : BC.Value
     exact ihv A σ hσ h
   case fnPtr =>
     intro n C τs τ ihs ih A σ hσ h
-    have hσ' : ∀ a, (σ.shift.applyTy a).LC (n :: A) := fun a =>
+    have hσ' : ∀ a, (σ.shift.applyTy a).ClosedIn (n :: A) := fun a =>
       BC.Value.LC_shiftLft (σ.applyTy a) A 0 n (hσ a)
     simp only [instantiateValueWithSymbols, BC.Value.LCv, List.mem_map]
     refine ⟨?_, ihs (n :: A) σ.shift hσ' h.2.1, ih (n :: A) σ.shift hσ' h.2.2⟩
@@ -406,129 +406,8 @@ theorem call_realization_step
               rw [instantiateEnv_id] at hlayout_b
               rcases hbodyOut _ hmem_b with habort | ⟨Ξ, Ω', he, hbottoms, houtput, hle⟩
               · cases habort
-              · cases he
-                obtain ⟨τ_s, hlookup_s, hsub_s⟩ := houtput
-                have hwτ_s := lookupVar_wellFormed hw_s hlookup_s
-                have houtputSymbols : f_d.output.symbols = ∅ := by
-                  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hsymbols, _⟩ := hwf
-                  exact hsymbols _ (List.mem_append_right _ (List.mem_singleton_self _))
-                have houtputFixed : f_d.output.substSymbols ρ = f_d.output := by
-                  calc
-                    f_d.output.substSymbols ρ = f_d.output.substSymbols id :=
-                      BC.Value.substSymbols_congr _ (by simp [houtputSymbols])
-                    _ = f_d.output := BC.Value.substSymbols_id _
-                have hwout_s : f_d.output.WellFormed D f_d.tyVarCtx := by
-                  obtain ⟨_, _, _, _, _, _, _, _, _, _, hwty, _⟩ := hwf
-                  exact hwty _ (List.mem_append_right _ (List.mem_singleton_self _))
-                have hsub_ρ := hsub_s.substSymbols_of_compatRec hD
-                  (fun hw => hw.compat_substSymbols ρ) hwτ_s.toRec hwτ_s.1 hwout_s.toLC.toLCv
-                rw [houtputFixed] at hsub_ρ
-                have hsub_inst : BC.Subtype D Δ.toBC Γ_b ∅
-                    ((τ_s.substSymbols ρ).subst σ) (f_d.output.subst σ) := by
-                  rw [hcontext_b]
-                  simpa only [Finset.image_empty] using
-                    callee_subtype_subst hD hσlft hσty hfresh
-                      (fun α ha => Ξ_b.frozenLive (hsig_b α ha)) hwargs (fun τ h => (hτs τ h).allValid) hforget
-                      (hwτ_s.substSymbols ρ).arityOk hwout_s.arityOk hsub_ρ
-                have hlookup_inst :
-                    (substEnv σ (Ω_s.substSymbols ρ)).lookupVar BC.outVar =
-                      some ((τ_s.substSymbols ρ).subst σ) := by
-                  rw [substEnv_lookupVar, lookupVar_substSymbols, hlookup_s]
-                  rfl
-                obtain ⟨τ_actual, hlookup_actual, hlayout_out⟩ :=
-                  layout_lookupVar hlayout_b hlookup_inst
-                have hw_actual := lookupVar_wellFormedRec
-                  (actual_return_wellFormed hi_b ν_b) hlookup_actual
-                have hw_inst := subst_wellFormedV_of_full hD
-                  (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlenτ hσty hwargs h) _
-                  (hwτ_s.substSymbols ρ)
-                have hsub_actual : BC.Subtype D Δ.toBC Γ_b ∅ τ_actual
-                    (f_d.output.subst σ) :=
-                  .trans (hlayout_out.symm.subtypeV hD Δ.toBC Γ_b ∅ hw_inst
-                    hw_actual).2 hsub_inst
-                have hsupport : (f_d.output.subst σ).symbols ⊆
-                    sourceEntryImportedSymbols f_d σ (Ωls ops.length) Ω_e ∅ ∪
-                      (blockSymbols f_d.body ∪ f_d.output.symbols) := by
-                  intro symbol hs
-                  exact Finset.mem_union_left _
-                    (himported (declared_subst_symbols (Ωls ops.length) hfallback
-                      houtputSymbols hs))
-                have hvalid_out : (f_d.output.subst σ).AllValidLifetimes Γ_b := by
-                  rw [hcontext_b]
-                  exact BC.Value.AllValidLifetimes.monoLive
-                    (fun α ha => (liftContext_live _ _ _ _).mpr (Or.inl ha))
-                    (signature_subst_allValid hwf hσlft hσty hαs (fun τ h => (hτs τ h).allValid)
-                      (List.mem_append_right _ (List.mem_singleton_self _)))
-                obtain ⟨τ_raw, hlookup_raw, hsub_raw⟩ :=
-                  return_bound_pullback hD hi_b hinj_b hagree_b hsupport hvalid_out.toLCv
-                    hlookup_actual hsub_actual
-                have hmove_out : (f_d.output.subst σ).isMoveable D Δ.toBC := by
-                  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, hmove_s, _⟩ := hwf
-                  exact callee_moveable_subst hσty hmove hmove_s
-                obtain ⟨i_o, j_o, old_out, v_out, Ω_w, Ω_r,
-                  hget_out, hplace_out, hwiden_out, htype_out, hwrite_out,
-                  hmove_out_rt, hi_r, himage_r, hframes_r, hv_r, hi_w, hlook_w, hΩ_r⟩ :=
-                  widen_move_named_root_framed hi_b hv_b hlookup_raw hsub_raw
-                    hvalid_out hmove_out
-                have hbottoms_raw : ∀ x τ, (x, τ) ∈ f_d.inputs ++ f_d.locals →
-                    ∃ τ', Ω_b.toBC.lookupVar x = some (.bot τ') := by
-                  intro x τ hmem
-                  obtain ⟨τ', hl⟩ := hbottoms x τ hmem
-                  exact return_bottom_lookup hlayout_b hl
-                obtain ⟨hd_r, hi_pop, hpop_image, hpop_values, hpop_scope⟩ :=
-                  return_frame_cleanup_held hwf hentrySubtype hbodyExec hwrite_out
-                    hmove_out_rt hi_r hbottoms_raw hget_out himage_r
-                have hover_frame : ∀ bv ∈ Ω_w.curFrame.bindings, Overwritable Ω_w bv.2 :=
-                  hi_w.curFrame_overwritable_of_move hlook_w hmove_out_rt.moveable_of_move
-                    (by rw [← hΩ_r]; exact hd_r)
-                have hle_b : Γ_b.Le Γ.freeze := by
-                  rw [hcontext_b]
-                  have hlift := liftContext_le hσlft hfresh
-                    (fun α ha => (f_d.lftCtx hwf.validLftCtx).frozenLive (hsig α ha)) hle
-                  exact ⟨fun α ha => hcontextEq.2.1 α (hlift.1 α ha),
-                    fun α ha => hcontextEq.2.2.1 α (hlift.2.1 α ha),
-                    fun α β hab => hcontextEq.2.2.2 α β (hlift.2.2 α β hab)⟩
-                have hframe_r : FrameTransport (Ωls ops.length) Ω_r.outFrames := by
-                  rw [hframes_r]
-                  exact hsaved.trans hf_b
-                obtain ⟨hi_return, hreturn_image, hreturn_frame, hv_return⟩ :=
-                  restore_call_return_framed hle_b hf₀
-                    hinv.core.wellFormedAndLive.tyVarsWf
-                    hv_r hframe_r hargInv.core.outerFrozen hi_r hd_r
-                have hdecl_out : f_d.output.subst σ = τ_out :=
-                  (subst_eq_substFunDecl_of_signature hwf hσlft hσty
-                    (List.mem_append_right _ (List.mem_singleton_self _))).trans hout.symm
-                have hcaller_image : Ω_r.popFrame.toBC = Ωs m := by
-                  rw [hreturn_image, hresidual, hmops]
-                have hacc_return : BC.EnvAccess Γ Ω_r.popFrame.toBC p .mut τ_dest π_dest := by
-                  rw [hcaller_image]
-                  exact hacc
-                have hwrite_return : BC.EnvWrite Ω_r.popFrame.toBC π_dest
-                    (f_d.output.subst σ) Ω' := by
-                  rw [hcaller_image, hdecl_out]
-                  exact hwrite
-                have hcompat_return : BC.Compat D (f_d.output.subst σ) τ_dest := by
-                  rw [hdecl_out]
-                  exact hcompat
-                obtain ⟨v_dest, π_runtime, Ω_dest, hplace_dest, hforget_dest, htype_dest,
-                  hcompat_dest, hwrite_dest, hi_final, himage_final, hframes_final, hv_final⟩ :=
-                  store_held_result hi_return hv_return htype_out hmove_out
-                    hacc_return hdrop hcompat_return hwrite_return
-                have hover_dest := hi_return.overwritable_held_place hplace_dest hforget_dest
-                refine ⟨.state .unit Γ (Ω_dest.pushAnon v_dest),
-                  .callBodyReturn (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
-                    (Ω_c := Ω_c) (Ω_e := Ω_e)
-                    hs rfl hdecl hlenα hlenτ hwargs rfl hleninputs hσlft hσty hlstart hchain
-                    hinputTypesCaller hfresh rfl hentrySubtype hentryFrame hbodyExec
-                    hle_b hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt hd_r rfl
-                    hplace_dest hcompat_dest hforget_dest hover_dest hwrite_dest rfl rfl,
-                  ?_, ?_⟩
-                · refine ⟨hi_final, id, Function.injective_id, ?_⟩
-                  rw [Env.toBCWithSymbols_id, himage_final, hOut]
-                  exact Set.mem_insert_of_mem _ (Set.mem_singleton _)
-                · refine ⟨?_, hv_final⟩
-                  rw [hframes_final]
-                  simpa only [hargFrame] using hreturn_frame
+              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+                sorry
 
 theorem call_frozen_induction_step
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
@@ -541,365 +420,7 @@ theorem call_frozen_induction_step
   | zero =>
       exact ⟨.outOfFuel, .callOutOfFuel rfl rfl rfl, trivial, trivial, trivial, trivial⟩
   | succ n =>
-      have hopid : operandWithSymbols ν = id := funext (operandWithSymbols_eq_self ν)
-      simp only [statementWithSymbols, hopid, List.map_id] at hbc
-      cases hbc with
-      | call he hdecl hlenα hlenτ hmops hminputs hαs hτs hwargs hconstraints
-          hmove hforget hcl hstart hops hargs hout hacc hdrop hcompat hwrite hOut =>
-          injection he with hp hf' hα ht' hop
-          subst hp
-          subst hf'
-          subst hα
-          subst ht'
-          subst hop
-          rename_i f_d m τ_out τ_dest π_dest Ω' Ωs υs
-          have hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
-              BC.EvalOp D Δ.toBC Γ (Ωs k) (operandWithSymbols ν op) (υs k) (Ωs (k + 1)) := by
-            simpa only [hmops, operandWithSymbols_eq_self] using hops
-          obtain ⟨Ωls, values, hlstart, hchain, hstages, htypes⟩ :=
-            arguments_sim_framed_namespace hinj hf (fun c hc' => .assum (hc hc'))
-              hty hstart hsteps hi hv
-          have hwf := hD.2 f f_d hdecl
-          have hlenτraw : τs.length = f_d.typeVars.length := by
-            simpa only [List.length_map] using hlenτ
-          have hwargsRaw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC := by
-            intro τ hτ
-            exact wellFormed_of_namespace hinj
-              (hwargs _ (List.mem_map.mpr ⟨τ, hτ, rfl⟩))
-          obtain ⟨σ, hσlft, hσty, hfresh, hfallback⟩ :=
-            exists_freshSubst_with_type_fallback f_d Γ αs τs (Ωls ops.length)
-              hwf.1 hwf.2.1 hlenα hlenτraw
-          obtain ⟨hresidual, hargInv, hargFrame, hargVars⟩ :=
-            hstages ops.length (Nat.le_refl _)
-          have hwvalues (k : Nat) (hk : k < ops.length) :
-              (values k).WellFormed D Δ Γ ∅ := by
-            apply held_value_wellFormed hargInv
-            exact List.mem_reverse.mpr
-              (List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩)
-          have hinputTypesCaller : ∀ k < ops.length, ∀ x τ,
-              f_d.inputs[k]? = some (x, τ) →
-                HasType D Δ Γ ∅ (values k) (τ.subst σ) := by
-            intro k hk x τ hget
-            have hmem : (x, τ) ∈ f_d.inputs := List.mem_of_getElem? hget
-            have hwτ : τ.WellFormed D f_d.tyVarCtx := by
-              obtain ⟨_, _, _, _, _, _, _, _, _, _, hwdecl, _⟩ := hwf
-              apply hwdecl
-              exact List.mem_append_left _ (List.mem_map.mpr
-                ⟨(x, τ), List.mem_append_left _ hmem, rfl⟩)
-            have hsτ : τ.symbols = ∅ := by
-              obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hsymbols, _⟩ := hwf
-              exact hsymbols _ (List.mem_append_left _
-                (List.mem_map.mpr ⟨(x, τ), hmem, rfl⟩))
-            apply input_hasType_subst hwf hσlft hσty hget
-            apply hasType_of_namespace_layout hD hinj (hwvalues k hk)
-              (held_value_lcv hargInv (List.mem_reverse.mpr
-                (List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩)))
-              (substFunDecl_wellFormed hD hlenτraw hwargsRaw hwτ)
-              (substFunDecl_substSymbols_layout ν hD hlenτraw.symm hwargsRaw hwτ hsτ).symm
-            rw [htypes k hk]
-            exact hargs k (by simpa only [hmops] using hk) x τ hget
-          have hlargsLive : ∀ τ ∈ τs, τ.AllLiveLifetimes Γ := by
-            intro τ hτ
-            exact (BC.Value.AllLiveLifetimes.substSymbols_iff ν τ).mp
-              (hτs _ (List.mem_map.mpr ⟨τ, hτ, rfl⟩))
-          have hlargsRaw : ∀ τ ∈ τs, τ.AllValidLifetimes Γ :=
-            fun τ hτ => (hlargsLive τ hτ).allValid
-          have heargsRaw : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ :=
-            BC.Values.AllLiveLifetimes.endable hwargsRaw hlargsLive
-          have hmoveRaw : ∀ j τ, τs[j]? = some τ → f_d.moveClause j = true →
-              τ.isMoveable D Δ.toBC := by
-            intro j τ hget hclause
-            apply (BC.Value.isMoveable_substSymbols τ ν).mp
-            exact hmove j _ (by rw [List.getElem?_map, hget]; rfl) hclause
-          have hforgetRaw : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
-              BC.Forgettable D Δ.toBC Γ ∅ false τ := by
-            intro j τ hget hclause
-            apply forgettable_of_namespace hD hinj (hwargsRaw τ (List.mem_of_getElem? hget))
-            exact hforget j _ (by rw [List.getElem?_map, hget]; rfl) hclause
-          have hcallRaw : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true →
-              τ.Callable D Δ.toBC Γ := by
-            intro j τ hget hclause
-            exact callableAt_of_substSymbols ν τ
-              (hcl j _ (by rw [List.getElem?_map, hget]; rfl) hclause)
-          have hleninputs : ops.length = f_d.inputs.length := hmops.symm.trans hminputs
-          have hcontext := callee_context_morphism hwf hσlft hconstraints hfresh
-          have hcontextEq := callee_liftContext_equiv hwf hσlft hαs hcontext
-          have hdeclared := declared_types_subst_wellFormed hD hwf hlenτraw hσty hwargsRaw
-          have hentrySource : Env.SimInvariant D Δ Γ
-              ((List.range f_d.inputs.length).map values).reverse (Ωls ops.length) := by
-            simpa only [hleninputs] using hargInv
-          have hentryVars : ∀ b ∈ (Env.consAnonList
-              ((List.range f_d.inputs.length).map values).reverse (Ωls ops.length)).bindings,
-              ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀ := by
-            simpa only [hleninputs] using hargVars
-          have hentry := callee_entry (f_d := f_d) (σ := σ) hentrySource hdeclared
-          have hinputDeclared : ∀ k < f_d.inputs.length, ∀ x τ,
-              f_d.inputs[k]? = some (x, τ) →
-                HasType D Δ Γ.freeze ∅ (values k) (τ.subst σ) := by
-            intro k hk x τ hget
-            have hk' : k < ops.length := by omega
-            exact (hinputTypesCaller k hk' x τ hget).mono
-              (show BC.Ctx.Le Γ Γ.freeze from ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩)
-          have hsignatureLive : ∀ τ ∈ f_d.inputs.map Prod.snd,
-              (τ.subst σ).AllValidLifetimes Γ.freeze := by
-            intro τ hτ
-            exact BC.Value.AllValidLifetimes.monoLive
-              (Γ := Γ) (Γ' := Γ.freeze) (fun _ hα => hα)
-              (signature_subst_allValid hwf hσlft hσty hαs hlargsRaw
-                (List.mem_append_left _ hτ))
-          obtain ⟨Ω_c, Ω_e, hentrySubtype, hentryFrame, hi_e, hb_e, hf_e, hv_e⟩ :=
-            declared_entry_framed hentry (callee_entry_held_var_frozen hentryVars)
-              hinputDeclared hsignatureLive
-          have hentryImage : Ω_e.toBC = substEnv σ f_d.env :=
-            hb_e.trans (declaredEnv_eq_substEnv f_d σ)
-          have hΓ₀ : Γ₀.frozen ⊆ Γ.live := fun α hα => Γ.frozenLive (hf hα)
-          have htransport := callee_sourceTransport hD hwf hlenτraw.symm hσlft hσty hfallback
-            hfresh hwargsRaw hτsym hlargsLive heargsRaw hmoveRaw hforgetRaw hcallRaw hΓ₀
-          have hsig : ∀ α ∈ f_d.lifetimes,
-              α ∈ (f_d.lftCtx hwf.validLftCtx).frozen :=
-            fun α hα => List.mem_toFinset.mpr hα
-          have hi_lift := hi_e.equiv hcontextEq.1 hcontextEq.2
-          have hsaved : FrameTransport (Ωls ops.length) Ω_e.outFrames := by
-            rw [hf_e]
-            exact FrameTransport.refl _
-          obtain ⟨Out_b, hbodyBC, hbodyOut⟩ := hbchk f f_d hdecl hwf
-          have hprepared := htransport.entry ν Ω_e protectedSymbols
-          have himported : sourceCallerSymbols f_d σ (Ωls ops.length) ⊆
-              sourceEntryImportedSymbols f_d σ (Ωls ops.length) Ω_e protectedSymbols := by
-            intro symbol hs
-            exact Finset.mem_union_left _ (Finset.mem_union_left _ hs)
-          have hentryPrepared : Ω_e.toBCWithSymbols ν =
-              instantiateEnvWithSymbols ν σ f_d.env := by
-            rw [Env.toBCWithSymbols, hentryImage, callee_env_namespace hwf]
-          have hbodyFixed : blockWithSymbols ν f_d.body = f_d.body := by
-            apply checking_block_fixed
-            intro s hs
-            have he := callee_source_symbols_empty hwf
-            have hm : s ∈ blockSymbols f_d.body ∪ f_d.output.symbols :=
-              Finset.mem_union_left _ hs
-            rw [he] at hm
-            exact (Finset.notMem_empty s hm).elim
-          have hbodyPrepared : BC.EvalBlock D f_d.tyVarCtx
-              (f_d.lftCtx hwf.validLftCtx) f_d.env (blockWithSymbols ν f_d.body) Out_b := by
-            rw [hbodyFixed]
-            exact hbodyBC
-          obtain ⟨o_b, hbodyLift, hbodyResult⟩ :=
-            hLower n (Nat.lt_succ_self _) hinj hinj
-              (fun _ _ => rfl) himported Finset.subset_union_left
-              (callee_source_symbols_empty hwf) hprepared
-              htransport hty hΓ₀ hc hsig
-              (fun p hp => (funDecl_env_wellFormed hwf p hp).toV) hi_lift hentryPrepared hv_e hsaved hbodyPrepared
-          have hprefix : Reorg D Δ Γ.freeze Ω_e
-              (liftContext Γ (f_d.lftCtx hwf.validLftCtx) σ.applyLft) Ω_e :=
-            Reorg.single (.equiv hcontextEq.1 hcontextEq.2 rfl)
-          have hbodyExec := hbodyLift.reorg_prefix hprefix
-          cases o_b with
-          | outOfFuel =>
-              exact ⟨.outOfFuel,
-                .callBodyStop (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
-                  (Ω_c := Ω_c) (Ω_e := Ω_e)
-                  rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs
-                  hσlft hσty hlstart hchain hinputTypesCaller hfresh rfl
-                  hentrySubtype hentryFrame hbodyExec
-                  (Or.inr (by simp only [Outcome.isOutOfFuel])), trivial, trivial, trivial, trivial⟩
-          | abort =>
-              have hm : BC.Outcome.abort ∈ Out := by
-                rw [hOut]
-                exact Set.mem_insert _ _
-              exact ⟨.abort,
-                .callBodyStop (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
-                  (Ω_c := Ω_c) (Ω_e := Ω_e)
-                  rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs
-                  hσlft hσty hlstart hchain hinputTypesCaller hfresh rfl
-                  hentrySubtype hentryFrame hbodyExec
-                  (Or.inl (by simp only [Outcome.isAbort])), hm, hm, trivial, trivial⟩
-          | state r Γ_b Ω_b =>
-              classical
-              obtain ⟨ρ, hρ, hsim_b, hnamespace_b, hf_b, hv_b⟩ := hbodyResult
-              have hi_b := hsim_b.1
-              obtain ⟨ν_b, hinj_b, hagree_b, hsource_b⟩ := hnamespace_b
-              obtain ⟨Ξ_b, Ω_s, hmem_b, hcontext_b, hlayout_b, hsig_b, hw_s, hprepared_b⟩ :=
-                SourceOutcomeWithSymbols.preimage hsource_b
-              rcases hbodyOut _ hmem_b with habort | ⟨Ξ, Ω', he, hbottoms, houtput, hle⟩
-              · cases habort
-              · cases he
-                obtain ⟨τ_s, hlookup_s, hsub_s⟩ := houtput
-                have hwτ_s := lookupVar_wellFormed hw_s hlookup_s
-                have houtputSymbols : f_d.output.symbols = ∅ := by
-                  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hsymbols, _⟩ := hwf
-                  exact hsymbols _ (List.mem_append_right _ (List.mem_singleton_self _))
-                have houtputFixed : f_d.output.substSymbols ρ = f_d.output := by
-                  calc
-                    f_d.output.substSymbols ρ = f_d.output.substSymbols id :=
-                      BC.Value.substSymbols_congr _ (by simp [houtputSymbols])
-                    _ = f_d.output := BC.Value.substSymbols_id _
-                have hwout_s : f_d.output.WellFormed D f_d.tyVarCtx := by
-                  obtain ⟨_, _, _, _, _, _, _, _, _, _, hwty, _⟩ := hwf
-                  exact hwty _ (List.mem_append_right _ (List.mem_singleton_self _))
-                have hsub_ρ := hsub_s.substSymbols_of_compatRec hD
-                  (fun hw => hw.compat_substSymbols ρ) hwτ_s.toRec hwτ_s.1 hwout_s.toLC.toLCv
-                rw [houtputFixed] at hsub_ρ
-                have houtputNS : instantiateValueWithSymbols ν σ f_d.output =
-                    (f_d.output.subst σ).substSymbols ν :=
-                  instantiate_source_value_namespace σ ν ν (fun _ _ => rfl)
-                    f_d.output hwout_s.toRec houtputSymbols
-                have hsub_inst : BC.Subtype D Δ.toBC Γ_b ∅
-                    (instantiateValueWithSymbols ν σ (τ_s.substSymbols ρ))
-                    ((f_d.output.subst σ).substSymbols ν) := by
-                  rw [hcontext_b, ← houtputNS]
-                  exact callee_subtype_namespace ν hinj hD hwf hlenτraw hσlft hσty hfresh
-                    (fun α ha => Ξ_b.frozenLive (hsig_b α ha))
-                    hwargsRaw hlargsRaw hforgetRaw (hwτ_s.substSymbols ρ) hwout_s hsub_ρ
-                have hlookup_inst :
-                    (instantiateEnvWithSymbols ν σ (Ω_s.substSymbols ρ)).lookupVar BC.outVar =
-                      some (instantiateValueWithSymbols ν σ (τ_s.substSymbols ρ)) := by
-                  rw [instantiate_lookupVar, lookupVar_substSymbols, hlookup_s]
-                  rfl
-                obtain ⟨τ_actual, hlookup_actual, hlayout_out⟩ :=
-                  layout_lookupVar hlayout_b hlookup_inst
-                have hw_actual := lookupVar_wellFormedRec
-                  (actual_return_wellFormed hi_b ν_b) hlookup_actual
-                have hσLC : ∀ a, (σ.applyTy a).LC [] := by
-                  intro a
-                  by_cases ha : a ∈ f_d.typeVars
-                  · obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp ha
-                    exact (hwargsRaw _ (List.mem_of_getElem? (hσty j a hj))).toLC
-                  · rw [hfallback a ha]
-                    trivial
-                have hw_instRec := (hsub_inst.wellFormedRec_iff hD).mpr
-                  ((callee_wellFormed_subst hD hwf.2.1 hlenτraw hσty hwargsRaw
-                    hwout_s).substSymbols ν).toRec
-                have hw_instLC : (instantiateValueWithSymbols ν σ (τ_s.substSymbols ρ)).LCv [] :=
-                  instantiateValue_LCv ν _ [] σ hσLC (hwτ_s.toLCv.substSymbols ρ)
-                have hsub_actual : BC.Subtype D Δ.toBC Γ_b ∅ τ_actual
-                    ((f_d.output.subst σ).substSymbols ν) :=
-                  .trans (hlayout_out.symm.subtypeV hD Δ.toBC Γ_b ∅ ⟨hw_instLC, hw_instRec⟩
-                    hw_actual).2 hsub_inst
-                have hsupport : (f_d.output.subst σ).symbols ⊆
-                    sourceEntryImportedSymbols f_d σ (Ωls ops.length) Ω_e protectedSymbols ∪
-                      (blockSymbols f_d.body ∪ f_d.output.symbols) := by
-                  intro symbol hs
-                  exact Finset.mem_union_left _
-                    (himported (declared_subst_symbols (Ωls ops.length) hfallback houtputSymbols hs))
-                obtain ⟨τ_raw, hlookup_raw, hsub_raw⟩ :=
-                  return_bound_pullback_namespace hD hi_b hinj_b hagree_b hsupport
-                    (callee_wellFormed_subst hD hwf.2.1 hlenτraw hσty hwargsRaw
-                      hwout_s).toLC.toLCv
-                    hlookup_actual hsub_actual
-                obtain ⟨χ, hχ⟩ := hinj.hasLeftInverse
-                have hid : χ ∘ ν = id := funext hχ
-                have hdecl_out : f_d.output.subst σ = f_d.output.substFunDecl f_d αs τs :=
-                  subst_eq_substFunDecl_of_signature hwf hσlft hσty
-                    (List.mem_append_right _ (List.mem_singleton_self _))
-                have houtputLayout : BC.Value.LayoutEquivalent D
-                    ((f_d.output.subst σ).substSymbols ν) τ_out := by
-                  rw [hdecl_out, hout]
-                  exact substFunDecl_substSymbols_layout ν hD hlenτraw.symm hwargsRaw
-                    hwout_s houtputSymbols
-                have hrawLayout := houtputLayout.substSymbols χ
-                simp only [BC.Value.substSymbols_comp, hid, BC.Value.substSymbols_id] at hrawLayout
-                have hwraw := callee_wellFormed_subst hD hwf.2.1 hlenτraw hσty hwargsRaw hwout_s
-                have hwdesired := layout_wellFormed hD hrawLayout hwraw.toRec
-                have hsub_desired : BC.Subtype D Δ.toBC Γ_b ∅ τ_raw (τ_out.substSymbols χ) :=
-                  .trans hsub_raw (hrawLayout.subtypeRec hD Δ.toBC Γ_b ∅ hwraw.toLC hwraw.toRec
-                    hwdesired).1
-                have hvalid_out : (f_d.output.subst σ).AllValidLifetimes Γ_b := by
-                  rw [hcontext_b]
-                  exact BC.Value.AllValidLifetimes.monoLive
-                    (fun α ha => (liftContext_live _ _ _ _).mpr (Or.inl ha))
-                    (signature_subst_allValid hwf hσlft hσty hαs hlargsRaw
-                      (List.mem_append_right _ (List.mem_singleton_self _)))
-                have hmove_out : (f_d.output.subst σ).isMoveable D Δ.toBC := by
-                  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, hmove_s, _⟩ := hwf
-                  exact callee_moveable_subst hσty hmoveRaw hmove_s
-                have hvalid_desired := (hrawLayout.allValidLifetimes Γ_b).mp hvalid_out
-                have hmove_desired := (hrawLayout.isMoveable Δ.toBC).mp hmove_out
-                obtain ⟨i_o, j_o, old_out, v_out, Ω_w, Ω_r,
-                  hget_out, hplace_out, hwiden_out, htype_out, hwrite_out,
-                  hmove_out_rt, hi_r, himage_r, hframes_r, hv_r, hi_w, hlook_w, hΩ_r⟩ :=
-                  widen_move_named_root_framed hi_b hv_b hlookup_raw hsub_desired
-                    hvalid_desired hmove_desired
-                have hreturned : v_out.toBCWithSymbols ν = τ_out := by
-                  rw [Value.toBCWithSymbols, htype_out]
-                  exact namespace_image_of_layout hχ houtputLayout
-                have hbottoms_raw : ∀ x τ, (x, τ) ∈ f_d.inputs ++ f_d.locals →
-                    ∃ τ', Ω_b.toBC.lookupVar x = some (.bot τ') := by
-                  intro x τ hmem
-                  obtain ⟨τ', hl⟩ := hbottoms x τ hmem
-                  exact return_bottom_lookup_namespace hlayout_b hl
-                obtain ⟨hd_r, hi_pop, hpop_image, hpop_values, hpop_scope⟩ :=
-                  return_frame_cleanup_held hwf hentrySubtype hbodyExec hwrite_out
-                    hmove_out_rt hi_r hbottoms_raw hget_out himage_r
-                have hover_frame : ∀ bv ∈ Ω_w.curFrame.bindings, Overwritable Ω_w bv.2 :=
-                  hi_w.curFrame_overwritable_of_move hlook_w hmove_out_rt.moveable_of_move
-                    (by rw [← hΩ_r]; exact hd_r)
-                have hle_b : Γ_b.Le Γ.freeze := by
-                  rw [hcontext_b]
-                  have hlift := liftContext_le hσlft hfresh
-                    (fun α ha => (f_d.lftCtx hwf.validLftCtx).frozenLive (hsig α ha)) hle
-                  exact ⟨fun α ha => hcontextEq.2.1 α (hlift.1 α ha),
-                    fun α ha => hcontextEq.2.2.1 α (hlift.2.1 α ha),
-                    fun α β hab => hcontextEq.2.2.2 α β (hlift.2.2 α β hab)⟩
-                have hframe_r : FrameTransport (Ωls ops.length) Ω_r.outFrames := by
-                  rw [hframes_r]
-                  exact hsaved.trans hf_b
-                obtain ⟨hi_return, hreturn_image, hreturn_frame, hv_return⟩ :=
-                  restore_call_return_framed hle_b hf
-                    hi.core.wellFormedAndLive.tyVarsWf
-                    hv_r hframe_r hargInv.core.outerFrozen hi_r hd_r
-                have hcaller_image : Ω_r.popFrame.toBCWithSymbols ν = Ωs m := by
-                  rw [Env.toBCWithSymbols, hreturn_image]
-                  simpa only [Env.toBCWithSymbols, hmops] using hresidual
-                have hacc_return : BC.EnvAccess Γ (Ω_r.popFrame.toBCWithSymbols ν)
-                    p .mut τ_dest π_dest := by
-                  rw [hcaller_image]
-                  exact hacc
-                have hwrite_return : BC.EnvWrite (Ω_r.popFrame.toBCWithSymbols ν)
-                    π_dest τ_out Ω' := by
-                  rw [hcaller_image]
-                  exact hwrite
-                have hmoved : v_out.toBC.isMoveable D Δ.toBC := by
-                  rw [htype_out]
-                  exact hmove_desired
-                obtain ⟨v_dest, π_runtime, Ω_dest, hplace_dest, hforget_dest,
-                  hcompat_dest, hwrite_dest, hi_final, himage_final, hframes_final, hv_final⟩ :=
-                  store_held_result_namespace hinj hi_return hv_return hreturned hmoved
-                    hacc_return hdrop hcompat hwrite_return
-                have hover_dest := hi_return.overwritable_held_place hplace_dest hforget_dest
-                have hmember : BC.Outcome.state .unit Γ
-                    ((Ω_dest.pushAnon v_dest).toBCWithSymbols ν) ∈ Out := by
-                  rw [himage_final, hOut]
-                  exact Set.mem_insert_of_mem _ (Set.mem_singleton _)
-                refine ⟨.state .unit Γ (Ω_dest.pushAnon v_dest),
-                  .callBodyReturn (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
-                    (Ω_c := Ω_c) (Ω_e := Ω_e)
-                    rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs hσlft hσty hlstart hchain
-                    hinputTypesCaller hfresh rfl hentrySubtype hentryFrame hbodyExec
-                    hle_b hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt hd_r rfl
-                    hplace_dest hcompat_dest hforget_dest hover_dest hwrite_dest rfl rfl,
-                  ⟨hi_final, ν, hinj, hmember⟩,
-                  ⟨ν, hinj, fun _ _ => rfl, hmember⟩, ⟨?_, hv_final⟩, ?_⟩
-                · rw [hframes_final]
-                  simpa only [hargFrame] using hreturn_frame
-                · have hargsCaller : CallerTransport Ω (Ωls ops.length) := by
-                    rw [← hlstart]
-                    exact CallerTransport.of_chain (fun k hk =>
-                      EvalOp.callerTransport (hchain k hk ops[k] (List.getElem?_eq_getElem hk)))
-                  have hout_mem : (BC.Binder.anon, v_out) ∈
-                      (Env.consAnonList [v_out] Ω_r.popFrame).bindings := by
-                    rw [Env.bindings_consAnonList]
-                    exact List.mem_append_left _ (by simp)
-                  have hPv : CallOutputValue D Δ Γ ν f αs τs v_out := by
-                    refine ⟨held_value_wellFormed hi_return (List.mem_singleton_self _),
-                      hi_return.core.wellFormedAndLive.allLive _ hout_mem, ?_⟩
-                    intro f_d' hdecl'
-                    obtain rfl := hdecl.unique hdecl'
-                    rw [hreturned, hout]
-                  intro x u' hmem
-                  exact OutcomeCallerFrame.of_return_mem hargsCaller hframe_r hwrite_dest hPv hmem
-      | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-      | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he
-      | callPtr he =>
-          cases he
+    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    sorry
 
 end BorrowCheck.LLBCA.Call

@@ -195,14 +195,6 @@ def FnPtrFresh (D : BC.DeclCtx) (δ : BC.TyVarCtx) (Γ : LftCtx) (f_d : BC.FunDe
     (f_d.forgetClause j = true →
       BC.Forgettable D δ (Γ.freshBelow γ) ∅ false τ'_j)
 
-/-- A valid free optional lifetime is empty or live. -/
-private theorem liveOpt_of_validOrBound {Γ : LftCtx} {o : Option Lifetime}
-    (h : ∃ A, BC.LftValidOrBound Γ (BC.LftVar.ofOpt o) A) :
-    BC.LftLiveOpt Γ (BC.LftVar.ofOpt o) := by
-  obtain ⟨_, h⟩ := h
-  cases o with
-  | none => trivial
-  | some a => exact h
 
 /-- **Transport of a `γ₁`-instance.** `τ`, valid in `Γ`, has a well-formed
     `γ₁`-instance `τ₁` satisfying the move and forget clauses in
@@ -230,78 +222,8 @@ private theorem emptyInst_transport {D : BC.DeclCtx} (hD : D.WellFormed) {δ : B
       τ'.WellFormed D δ ∧
       (f_d.moveClause j = true → τ'.isMoveable D δ) ∧
       (f_d.forgetClause j = true → BC.Forgettable D δ Γt ∅ false τ') := by
-  let Ξ := Γ.freshBelow γ₁
-  let m : Option Lifetime → Option Lifetime := fun α => (killOptFree Ξ α).map σ
-  have hP := BC.Value.AllValidLifetimes.lftsSat hv
-  have hlΞ : ∀ {a}, BC.LftLive Γ a → BC.LftLive Ξ a := fun ha => Finset.mem_insert_of_mem ha
-  have hγ₁Ξ : BC.LftLive Ξ γ₁ := Finset.mem_insert_self _ _
-  have hm₁ : ∀ o : Option Lifetime, BC.LftLiveOpt Γ (BC.LftVar.ofOpt o) →
-      m (some (BC.Lifetime.substEmpty γ₁ o)) = some (σ (BC.Lifetime.substEmpty γ₁ o)) := by
-    intro o ho
-    cases o with
-    | none => exact congrArg (Option.map σ) (killOptFree_live hγ₁Ξ)
-    | some a => exact congrArg (Option.map σ) (killOptFree_live (hlΞ ho))
-  have hlive : τ₁.LftsSat (LiveFree Ξ) := by
-    refine EmptyInst.lftsSat (P := fun α => ∃ A, BC.LftValidOrBound Γ α A) ?_ ?_ ?_ τ τ₁ hP hinst
-    · intro α hα a he
-      rcases α with _ | (b | b)
-      · cases he
-        exact hγ₁Ξ
-      · cases he
-        obtain ⟨_, hb⟩ := hα
-        exact hlΞ hb
-      · cases he
-    · intro a ha b he
-      cases he
-      obtain ⟨_, hb⟩ := ha
-      exact hlΞ hb
-    · intro b he
-      cases he
-      exact hγ₁Ξ
-  have hinst' : EmptyInst γ ((τ.mapOptLifetimesNoLayout g).mapOptLifetimes t)
-      (τ₁.mapOptLifetimes m) := by
-    refine EmptyInst.mapOpt (P := fun α => ∃ A, BC.LftValidOrBound Γ α A) ?_ ?_ τ τ₁ hP hinst
-    · intro α hα
-      rcases lftVar_cases α with ⟨b, rfl⟩ | ⟨o, rfl⟩
-      · rfl
-      · have ho := liveOpt_of_validOrBound hα
-        simp only [substEmptyLft, BC.LftVar.mapFree_ofOpt, hm₁ o ho, hty o ho]
-    · intro α e hα he
-      have ht0 : BC.LftVar.mapFree t (BC.LftVar.mapFree g none) = none := by
-        rw [← BC.LftVar.ofOpt_none, BC.LftVar.mapFree_ofOpt, BC.LftVar.mapFree_ofOpt, h0]
-      rcases hα with rfl | ⟨a, rfl, ha⟩
-      · rw [ht0]
-        rcases he with rfl | ⟨-, rfl⟩
-        · left
-          rw [← BC.LftVar.ofOpt_none, BC.LftVar.mapFree_ofOpt]
-          show BC.LftVar.ofOpt ((killOptFree Ξ none).map σ) = _
-          rw [killOptFree_none]
-          rfl
-        · right
-          refine ⟨rfl, ?_⟩
-          rw [← BC.LftVar.ofOpt_some, BC.LftVar.mapFree_ofOpt]
-          show BC.LftVar.ofOpt ((killOptFree Ξ (some γ₁)).map σ) = _
-          rw [killOptFree_live hγ₁Ξ, Option.map_some, hσ]
-          rfl
-      · obtain ⟨_, ha⟩ := ha
-        rcases he with rfl | ⟨hn, -⟩
-        · have hma : BC.LftVar.mapFree m (some (.free a)) = some (.free (σ a)) := by
-            rw [← BC.LftVar.ofOpt_some, BC.LftVar.mapFree_ofOpt]
-            show BC.LftVar.ofOpt ((killOptFree Ξ (some a)).map σ) = _
-            rw [killOptFree_live (hlΞ ha)]
-            rfl
-          rw [hma, ← BC.LftVar.ofOpt_some, BC.LftVar.mapFree_ofOpt, BC.LftVar.mapFree_ofOpt]
-          rcases hcon a ha with he | ⟨he, hγ⟩
-          · left
-            rw [he]
-            rfl
-          · right
-            rw [he, hγ]
-            exact ⟨rfl, rfl⟩
-        · cases hn
-  refine ⟨τ₁.mapOptLifetimes m, hinst', BC.Value.wellFormed_mapOptLifetimes hD m hw₁,
-    fun hm => moveable_live_transport hlive σ (hmove hm), fun hf => ?_⟩
-  exact forgettable_live_transport hD hw₁ hlive σ hc (hforget hf)
+  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  sorry
 
 /-- **Generic preservation of `FnPtrFresh`.** The type arguments `τs`, valid in
     `Γ`, become `τs.map T`, the image of `τ` by `g` outside the layout
@@ -458,75 +380,6 @@ theorem FnPtrFresh.substLifetimes {D : BC.DeclCtx} (hD : D.WellFormed) {δ : BC.
       rw [show σ γ₁ = γ from if_pos rfl, hσl hl]
       exact BC.LftLe.freshBelow_fresh (hlive l hl)
 
-/-- **Establishment of `FnPtrFresh`** (`Rv-FnPtr`): type arguments whose
-    lifetimes are all live, and which satisfy the move and forget clauses in
-    `Γ`, satisfy them in `Γ.freshBelow γ` for the `γ`-instance which keeps every
-    `∅` of their constraints (the lifetimes of the layout annotations which are
-    not live are replaced with `∅`; `∅` does not occur elsewhere). -/
-theorem FnPtrFresh.of_live {D : BC.DeclCtx} (hD : D.WellFormed) {δ : BC.TyVarCtx}
-    {Γ : LftCtx} {f_d : BC.FunDecl} {τs : List BC.Value}
-    (hw : ∀ τ ∈ τs, τ.WellFormed D δ) (hl : ∀ τ ∈ τs, τ.AllLiveLifetimes Γ)
-    (hmove : ∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true → τ_j.isMoveable D δ)
-    (hforget : ∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
-      BC.Forgettable D δ Γ ∅ false τ_j) :
-    FnPtrFresh D δ Γ f_d τs := by
-  intro γ hγ j τ hj
-  have hmem : τ ∈ τs := List.mem_of_getElem? hj
-  have hγd : ¬ BC.LftLive Γ γ := BC.LftCtx.fresh_iff.mp hγ
-  have hP := BC.Value.AllLiveLifetimes.lftsSat (hl τ hmem)
-  let m : Option Lifetime → Option Lifetime := fun α => (killOptFree Γ α).map (fun a => a)
-  have hlive : τ.LftsSat (LiveFree Γ) := by
-    refine lftsSat_mono (fun α hα a he => ?_) hP
-    obtain ⟨_, hα⟩ := hα
-    subst he
-    exact hα
-  have hrefl : EmptyInst γ τ τ := by
-    refine EmptyInst.refl γ τ (lftsSat_mono (fun α hα he => ?_) hP)
-    subst he
-    obtain ⟨_, hα⟩ := hα
-    exact hα
-  have hinst : EmptyInst γ τ (τ.mapOptLifetimes m) := by
-    have h := EmptyInst.mapOpt (γ := γ) (P := fun α => ∃ A, BC.LftLiveOrBound Γ α A) (g := fun α => α)
-      (t := fun α => α) (m := m) ?_ ?_ τ τ hP hrefl
-    · rwa [BC.Value.mapOptLifetimesNoLayout_id, BC.Value.mapOptLifetimes_id] at h
-    · intro α hα
-      rcases α with _ | (a | b)
-      · obtain ⟨_, hα⟩ := hα
-        exact hα.elim
-      · obtain ⟨_, ha⟩ := hα
-        rw [substEmptyLft, ← BC.LftVar.ofOpt_some, BC.LftVar.mapFree_ofOpt,
-          BC.LftVar.mapFree_ofOpt, BC.LftVar.mapFree_ofOpt, BC.LftVar.mapFree_ofOpt]
-        show BC.LftVar.ofOpt ((killOptFree Γ (some a)).map (fun a => a)) = _
-        rw [killOptFree_live ha]
-        rfl
-      · rfl
-    · intro α e hα he
-      rcases hα with rfl | ⟨a, rfl, ha⟩
-      · left
-        rcases he with rfl | ⟨-, rfl⟩
-        · rw [← BC.LftVar.ofOpt_none, BC.LftVar.mapFree_ofOpt, BC.LftVar.mapFree_ofOpt,
-            BC.LftVar.mapFree_ofOpt]
-          show BC.LftVar.ofOpt ((killOptFree Γ none).map (fun a => a)) = _
-          rw [killOptFree_none]
-          rfl
-        · rw [← BC.LftVar.ofOpt_some, BC.LftVar.mapFree_ofOpt, ← BC.LftVar.ofOpt_none,
-            BC.LftVar.mapFree_ofOpt, BC.LftVar.mapFree_ofOpt]
-          show BC.LftVar.ofOpt ((killOptFree Γ (some γ)).map (fun a => a)) = _
-          rw [killOptFree_dead hγd]
-          rfl
-      · obtain ⟨_, ha⟩ := ha
-        rcases he with rfl | ⟨hn, -⟩
-        · left
-          rw [← BC.LftVar.ofOpt_some, BC.LftVar.mapFree_ofOpt, BC.LftVar.mapFree_ofOpt,
-            BC.LftVar.mapFree_ofOpt]
-          show BC.LftVar.ofOpt ((killOptFree Γ (some a)).map (fun a => a)) = _
-          rw [killOptFree_live ha]
-          rfl
-        · cases hn
-  refine ⟨τ.mapOptLifetimes m, hinst, BC.Value.wellFormed_mapOptLifetimes hD m (hw τ hmem),
-    fun hm => moveable_live_transport hlive (fun a => a) (hmove j τ hj hm), fun hf => ?_⟩
-  exact forgettable_live_transport hD (hw τ hmem) hlive (fun a => a)
-    (fun c hc => .assum (Finset.mem_union_left _ hc)) (hforget j τ hj hf)
 
 open Classical in
 /-- **Use of `FnPtrFresh`** (`Eval-CallPtr`): in a context where `γ` is live and

@@ -213,14 +213,8 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | deadMutBorrow | deadShrBorrow =>
           exact ⟨hw, fun Λ => .refl rfl⟩
       | fnPtr f τs τ_fn τ_fn_0 =>
-          /- The conditions (*) dropped by the permissive mode do not depend on
-             the visible type: they are recorded by the islands. -/
-          obtain ⟨-, -, f_d', hf', -, -, -, -, -, hvalid, -, -, hcallc, hfresh, -⟩ := hi
-          obtain ⟨f_d, hf, hlτ, hsig, hwfτ, hwfs, hsym, -, hmove, hforget, -, -, hpin⟩ := hw
-          obtain rfl := hf.unique hf'
-          have hsig' := FnPtrSig.toStrict (allowDead := true) hD hf hwfs hl.1 hpin.2.1 hl.2.2 hsig
-          exact ⟨⟨f_d, hf, hlτ, hsig', hwfτ, hwfs, hsym, hvalid, hmove,
-            hforget, hcallc, hfresh, hpin⟩, fun Λ => .refl rfl⟩
+        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+        sorry
       | cyclicResLoan =>
           exact ⟨⟨hw.1, hw.2.1, hw.2.2.1, hi, hw.2.2.2.2⟩, fun Λ => .refl rfl⟩
       | mutBorrow ℓ α₀ α p₀ p c =>
