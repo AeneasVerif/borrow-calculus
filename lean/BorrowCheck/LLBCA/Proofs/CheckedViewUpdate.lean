@@ -97,7 +97,7 @@ inductive UpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       {v v' w w' : Value} {P : Projs}
       {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {τ_n : BC.Value},
       v = .shrLoan vis ℓ α w →
-      UpdateView D Δ Γ (if vis then insert (BC.LftVar.ofOpt α) Α else Α) Λ w P τ_n w' →
+      UpdateView D Δ Γ (if vis then insert α Α else Α) Λ w P τ_n w' →
       v' = .shrLoan vis ℓ α w' →
       UpdateView D Δ Γ Α Λ v P τ_n v'
   /-- UpdateView-Enter-FakeMutableLoan: a fake mutable loan converts to a *mutable*

@@ -163,7 +163,7 @@ theorem BC.Value.eraseLifetimes_subst_mapOptNoLayout (ρ : Option Lifetime → O
 theorem BC.Value.WellFormedL.endDeadLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     (hD : D.WellFormed) {Γ : BC.LftCtx} {τ : BC.Value} (hw : τ.WellFormedL D δ) :
     (τ.endDeadLifetimes Γ).WellFormedL D δ :=
-  (BC.Compat.wellFormedL_iff hD (BC.Value.compat_mapOptLifetimesNoLayoutRec hD _ hw)).mp hw
+  (BC.Value.WellFormedL.mapOptLifetimesNoLayout_iff hD _ τ).mpr hw
 
 /-- Replacing dead lifetimes by `∅` preserves well-formedness. -/
 theorem BC.Value.WellFormed.endDeadLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}

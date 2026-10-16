@@ -876,7 +876,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               rw [Value.loanSet_shrLoan]
               exact Finset.mem_insert_of_mem hj)
           have hinnerSub :=
-            ih (Α := if visL then insert (BC.LftVar.ofOpt β) Α else Α)
+            ih (Α := if visL then insert β Α else Α)
               hreadInner hsub hvalidInner hfresh
               hfreshValue (by simpa using hnoBot)
               (by simpa using hnoVar) (hpath.tail rfl)

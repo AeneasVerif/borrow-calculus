@@ -296,7 +296,7 @@ theorem subtypedValSequence.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet}
       subst hseq
       exact Nat.le_refl _
   | cons τ τs ih =>
-      obtain ⟨v', hstep, _, hrest⟩ := hseq
+      obtain ⟨v', hstep, _, _, hrest⟩ := hseq
       exact Nat.le_trans (ih hrest) hstep.cmbCount_le
 
 /-! ### Write accounting -/

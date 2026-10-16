@@ -206,24 +206,24 @@ private theorem Values.noLifetimeFor_noHardPending_of
           omega) rfl
         by_cases! hα₀ : (¬ BC.LftLive Γ α₀)
         · simp [Value.pendingCount, Value.noLifetimeFor, hα₀]
-        · by_cases! hα : (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α))
+        · by_cases! hα : (¬ BC.LftLiveOpt Γ α)
           · simp [Value.pendingCount, Value.noLifetimeFor,
               hα₀, hα]
           · simp [Value.pendingCount, Value.noLifetimeFor,
               hα₀, hα, hi]
     | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-        by_cases! hα : (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α))
+        by_cases! hα : (¬ BC.LftLiveOpt Γ α)
         · simp [Value.pendingCount, Value.noLifetimeFor, hα]
         · simp [Value.pendingCount, Value.noLifetimeFor, hα]
     | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
-        by_cases! hα : (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α))
+        by_cases! hα : (¬ BC.LftLiveOpt Γ α)
         · simp [Value.pendingCount, Value.noLifetimeFor, hα]
         · simp [Value.pendingCount, Value.noLifetimeFor, hα]
     | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w =>
         have hi := ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) rfl
-        by_cases! hβ : (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt β))
+        by_cases! hβ : (¬ BC.LftLiveOpt Γ β)
         · simp [Value.pendingCount, Value.noLifetimeFor, hβ]
         · simp [Value.pendingCount, Value.noLifetimeFor, hβ, hi]
     | virtualMutLoan α₀ α w τ_f τs =>
@@ -242,7 +242,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
         have hi := ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) rfl
-        by_cases! hα : (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α))
+        by_cases! hα : (¬ BC.LftLiveOpt Γ α)
         · simp [Value.pendingCount, Value.noLifetimeFor, hα]
         · simp [Value.pendingCount, Value.noLifetimeFor,
             hα, hi]
@@ -250,20 +250,20 @@ private theorem Values.noLifetimeFor_noHardPending_of
         have hi := ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) rfl
-        by_cases! hα : (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α))
+        by_cases! hα : (¬ BC.LftLiveOpt Γ α)
         · simp [Value.pendingCount, Value.noLifetimeFor, hα]
         · simp [Value.pendingCount, Value.noLifetimeFor,
             hα, hi]
     | shrBorrow ℓ α₀ τ₀ α τ =>
         by_cases! hα₀ : (¬ BC.LftLive Γ α₀)
         · simp [Value.pendingCount, Value.noLifetimeFor, hα₀]
-        · by_cases! hα : (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α))
+        · by_cases! hα : (¬ BC.LftLiveOpt Γ α)
           · simp [Value.pendingCount, Value.noLifetimeFor,
               hα₀, hα]
           · simp [Value.pendingCount, Value.noLifetimeFor,
               hα₀, hα]
     | deadShrBorrow α τ₀ τ =>
-        by_cases! hα : (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α))
+        by_cases! hα : (¬ BC.LftLiveOpt Γ α)
         · simp [Value.pendingCount, Value.noLifetimeFor, hα]
         · simp [Value.pendingCount, Value.noLifetimeFor, hα]
     | box w =>
@@ -434,25 +434,24 @@ inductive Value.PendingHead
     (Γ : BC.LftCtx) (target : Value) : Prop where
   | resLoan :
       target = .resLoan res ℓ α₀ α p v vis β₀ β f ts →
-      ¬ (BC.LftLive Γ α₀ ∧ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α) ∧ BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ
-          (BC.LftVar.ofOpt β)) →
+      ¬ (BC.LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α ∧ BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β) →
       PendingHead Γ target
   | resBorrow :
       target = .resBorrow res ℓ α₀ α p ts β₀ β f₀ f →
-      ¬ (BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧ BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ (BC.LftVar.ofOpt β)) →
+      ¬ (BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧ BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β) →
       PendingHead Γ target
   | activatedResLoan :
       target = .activatedResLoan α p c β f v →
-      ¬ (BC.LftLiveOpt Γ (BC.LftVar.ofOpt α) ∧ BC.LftLiveOpt Γ (BC.LftVar.ofOpt β)) → PendingHead Γ target
+      ¬ (BC.LftLiveOpt Γ α ∧ BC.LftLiveOpt Γ β) → PendingHead Γ target
   | activatedResBorrow :
       target = .activatedResBorrow α p β f v →
-      ¬ (BC.LftLiveOpt Γ (BC.LftVar.ofOpt α) ∧ BC.LftLiveOpt Γ (BC.LftVar.ofOpt β)) → PendingHead Γ target
+      ¬ (BC.LftLiveOpt Γ α ∧ BC.LftLiveOpt Γ β) → PendingHead Γ target
   | cyclicResLoan :
       target = .cyclicResLoan vis ℓ Α_c β₀ β f ts v →
       ¬ (BC.LftLive Γ β₀ ∧ BC.LftLive Γ β) → PendingHead Γ target
   | cyclicResBorrow :
       target = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts →
-      ¬ (BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ (BC.LftVar.ofOpt β)) → PendingHead Γ target
+      ¬ (BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β) → PendingHead Γ target
   | mutLoanFixed : ∀ {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       target = .mutLoan vis ℓ α₀ α τ_f τs →
@@ -466,19 +465,19 @@ inductive Value.PendingHead
       (¬ BC.LftLive Γ α₀) → PendingHead Γ target
   | mutBorrowCurrent :
       target = .mutBorrow ℓ α₀ α τ_p_0 τ_p v →
-      (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α)) → PendingHead Γ target
+      (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
   | deadMutBorrow :
       target = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c →
-      (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α)) → PendingHead Γ target
+      (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
   /-- A cyclic mutable loan has a single, optional lifetime. -/
   | cyclicMutLoan :
       target = .cyclicMutLoan vis ℓ Α_c α τ_f τs →
-      (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α)) → PendingHead Γ target
+      (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
   /-- A cyclic mutable borrow is a dead borrow that still holds its value; its
       own lifetime can be pending, exactly as a dead mutable borrow's. -/
   | cyclicMutBorrow :
       target = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v →
-      (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt β)) → PendingHead Γ target
+      (¬ BC.LftLiveOpt Γ β) → PendingHead Γ target
   | virtualMutLoanFixed :
       target = .virtualMutLoan α₀ α v τ_f τs →
       (¬ BC.LftLive Γ α₀) → PendingHead Γ target
@@ -487,19 +486,19 @@ inductive Value.PendingHead
       (¬ BC.LftLive Γ α) → PendingHead Γ target
   | fakeMutLoan :
       target = .fakeMutLoan α v →
-      (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α)) → PendingHead Γ target
+      (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
   | shrLoan :
       target = .shrLoan vis ℓ α v →
-      (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α)) → PendingHead Γ target
+      (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
   | shrBorrowFixed :
       target = .shrBorrow ℓ α₀ τ₀ α τ →
       (¬ BC.LftLive Γ α₀) → PendingHead Γ target
   | shrBorrowCurrent :
       target = .shrBorrow ℓ α₀ τ₀ α τ →
-      (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α)) → PendingHead Γ target
+      (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
   | deadShrBorrow :
       target = .deadShrBorrow α τ₀ τ →
-      (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α)) → PendingHead Γ target
+      (¬ BC.LftLiveOpt Γ α) → PendingHead Γ target
 
 def Value.PendingHead.InnerFree
     (Γ : BC.LftCtx) : Value → Prop
@@ -650,17 +649,17 @@ private theorem Value.pendingCount_pos_ready_read
           by_cases! hα₀ : (¬ BC.LftLive Γ α₀)
           · exact ⟨[], _, .base rfl rfl,
               .mutBorrowFixed rfl hα₀, hw0⟩
-          · by_cases! hα : (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α))
+          · by_cases! hα : (¬ BC.LftLiveOpt Γ α)
             · exact ⟨[], _, .base rfl rfl,
                 .mutBorrowCurrent rfl hα, hw0⟩
             · simp [Value.pendingCount, hα₀, hα, hw0] at hpos
     | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-        by_cases! hα : (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α))
+        by_cases! hα : (¬ BC.LftLiveOpt Γ α)
         · exact ⟨[], _, .base rfl rfl,
             .deadMutBorrow rfl hα, trivial⟩
         · simp [Value.pendingCount, hα] at hpos
     | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
-        by_cases! hα : (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α))
+        by_cases! hα : (¬ BC.LftLiveOpt Γ α)
         · exact ⟨[], _, .base rfl rfl,
             .cyclicMutLoan rfl hα, trivial⟩
         · simp [Value.pendingCount, hα] at hpos
@@ -674,7 +673,7 @@ private theorem Value.pendingCount_pos_ready_read
             .cyclicMutBorrow rfl rfl hr, hp, hf⟩
         · have hw0 : w.pendingCount Γ = 0 :=
             Nat.eq_zero_of_not_pos hw
-          by_cases! hβ : (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt β))
+          by_cases! hβ : (¬ BC.LftLiveOpt Γ β)
           · exact ⟨[], _, .base rfl rfl,
               .cyclicMutBorrow rfl hβ, trivial⟩
           · simp [Value.pendingCount, hβ, hw0] at hpos
@@ -705,7 +704,7 @@ private theorem Value.pendingCount_pos_ready_read
             .fakeMutLoan rfl rfl hr, hp, hf⟩
         · have hw0 : w.pendingCount Γ = 0 :=
             Nat.eq_zero_of_not_pos hw
-          by_cases! hα : (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α))
+          by_cases! hα : (¬ BC.LftLiveOpt Γ α)
           · exact ⟨[], _, .base rfl rfl,
               .fakeMutLoan rfl hα, trivial⟩
           · simp [Value.pendingCount, hα, hw0] at hpos
@@ -719,7 +718,7 @@ private theorem Value.pendingCount_pos_ready_read
             .shrLoan rfl rfl hr, hp, hf⟩
         · have hw0 : w.pendingCount Γ = 0 :=
             Nat.eq_zero_of_not_pos hw
-          by_cases! hα : (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α))
+          by_cases! hα : (¬ BC.LftLiveOpt Γ α)
           · exact ⟨[], _, .base rfl rfl,
               .shrLoan rfl hα, trivial⟩
           · simp [Value.pendingCount, hα, hw0] at hpos
@@ -727,12 +726,12 @@ private theorem Value.pendingCount_pos_ready_read
         by_cases! hα₀ : (¬ BC.LftLive Γ α₀)
         · exact ⟨[], _, .base rfl rfl,
             .shrBorrowFixed rfl hα₀, trivial⟩
-        · by_cases! hα : (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α))
+        · by_cases! hα : (¬ BC.LftLiveOpt Γ α)
           · exact ⟨[], _, .base rfl rfl,
               .shrBorrowCurrent rfl hα, trivial⟩
           · simp [Value.pendingCount, hα₀, hα] at hpos
     | deadShrBorrow α τ₀ τ =>
-        by_cases! hα : (¬ BC.LftLiveOpt Γ (BC.LftVar.ofOpt α))
+        by_cases! hα : (¬ BC.LftLiveOpt Γ α)
         · exact ⟨[], _, .base rfl rfl,
             .deadShrBorrow rfl hα, trivial⟩
         · simp [Value.pendingCount, hα] at hpos

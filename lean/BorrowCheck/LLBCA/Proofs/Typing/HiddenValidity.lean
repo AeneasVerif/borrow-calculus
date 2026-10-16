@@ -214,11 +214,10 @@ end
 
 theorem liveOptH_mono {Γ Γ' : BC.LftCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
-    {α : Option BC.LftVar} (h : BC.LftLiveOpt Γ α) : BC.LftLiveOpt Γ' α := by
-  rcases α with _ | ⟨α⟩ | b
+    {α : Option Lifetime} (h : BC.LftLiveOpt Γ α) : BC.LftLiveOpt Γ' α := by
+  rcases α with _ | α
   · trivial
   · exact hlive α h
-  · exact h.elim
 
 private theorem bcMono {Γ Γ' : BC.LftCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α) {τ : BC.Value}

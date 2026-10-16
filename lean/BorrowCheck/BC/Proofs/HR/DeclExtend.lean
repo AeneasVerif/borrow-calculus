@@ -160,6 +160,22 @@ theorem TypeDecl.extendArgs_map_shift (T_d : TypeDecl) (αs : List (Option LftVa
   refine List.map_congr_left (fun i _ => ?_)
   cases αs[i]? <;> rfl
 
+/-- `TypeDecl.extendArgs` on optional free arguments. -/
+def TypeDecl.extendArgsOpt (T_d : TypeDecl) (αs : List (Option Lifetime))
+    (βs : List Lifetime) : List (Option Lifetime) :=
+  (List.range T_d.lifetimes.length).map (fun i => (αs[i]?).getD none) ++ βs.map some
+
+/-- The extension of optional free arguments is made of optional free
+    lifetimes. -/
+theorem TypeDecl.extendArgs_map_ofOpt (T_d : TypeDecl) (αs : List (Option Lifetime))
+    (βs : List Lifetime) :
+    T_d.extendArgs (αs.map LftVar.ofOpt) βs = (T_d.extendArgsOpt αs βs).map LftVar.ofOpt := by
+  simp only [TypeDecl.extendArgs, TypeDecl.extendArgsOpt, List.map_append, List.map_map,
+    Function.comp_def, List.getElem?_map]
+  congr 1
+  refine List.map_congr_left (fun i _ => ?_)
+  cases αs[i]? <;> rfl
+
 /-- **Instantiation commutes with opening at fresh lifetimes**, atom case. -/
 theorem TypeDecl.substLftVar_openLft_extend {T_d : TypeDecl} {βs : List Lifetime}
     (hT : ∀ β ∈ βs, β ∉ T_d.boundLifetimes) (k : Nat) (αs : List (Option LftVar))
@@ -399,22 +415,22 @@ open Classical in
     the orderings and dead lifetimes of `Γ_d` to those of `Γ`, whose images avoid
     the fresh `β⃗`, extends to a map `s` fixing `β⃗` that sends the orderings and
     dead lifetimes of `Γ_d ∪ {β⃗, C}` to those of `Γ ∪ {β⃗, s(C)}`. -/
-theorem LftCtx.extend_map {Γ_d Γ : LftCtx} {βs : List Lifetime} {C : List LftVarConstraint}
-    (s s₀ : Option LftVar → Option LftVar)
+theorem LftCtx.extend_map {Γ_d Γ : LftCtx} {βs : List Lifetime} {C : List LftOptConstraint}
+    (s s₀ : Option Lifetime → Option Lifetime)
     (hle : ∀ {a b}, LftLe Γ_d a b → LftLe Γ (s₀ a) (s₀ b))
     (hdead : ∀ {a}, LftDead Γ_d a → LftDead Γ (s₀ a))
-    (himg : ∀ a, ∀ β ∈ βs, s₀ a ≠ some (.free β))
-    (hagree : ∀ a, (∀ β ∈ βs, a ≠ some (.free β)) → s a = s₀ a)
-    (hfree : ∀ x, s (some (.free x)) = none ∨ ∃ y, s (some (.free x)) = some (.free y))
+    (himg : ∀ a, ∀ β ∈ βs, s₀ a ≠ some β)
+    (hagree : ∀ a, (∀ β ∈ βs, a ≠ some β) → s a = s₀ a)
+    (hfree : ∀ x, s (some x) = none ∨ ∃ y, s (some x) = some y)
     (hβd : ∀ β ∈ βs, β ∉ Γ_d.live) :
     (∀ {a b}, LftLe (Γ_d.extend βs C) a b →
       LftLe (Γ.extend βs (C.map (fun c => ⟨s c.shorter, s c.longer⟩))) (s a) (s b)) ∧
     (∀ {a}, LftDead (Γ_d.extend βs C) a →
       LftDead (Γ.extend βs (C.map (fun c => ⟨s c.shorter, s c.longer⟩))) (s a)) := by
-  set C' : List LftVarConstraint := C.map (fun c => ⟨s c.shorter, s c.longer⟩) with hC'
+  set C' : List LftOptConstraint := C.map (fun c => ⟨s c.shorter, s c.longer⟩) with hC'
   have hE := LftCtx.extend_eq_killSet Γ βs C'
   have hEd := LftCtx.extend_eq_killSet Γ_d βs C
-  have hdR : ∀ {a}, LftDead Γ a → (∀ β ∈ βs, a ≠ some (.free β)) →
+  have hdR : ∀ {a}, LftDead Γ a → (∀ β ∈ βs, a ≠ some β) →
       LftDead (Γ.extendPre βs C') a := by
     intro a hd hne
     cases hd with
@@ -423,7 +439,7 @@ theorem LftCtx.extend_map {Γ_d Γ : LftCtx} {βs : List Lifetime} {C : List Lft
           (fun hb => hne y hb rfl))
     | empty => exact .empty
   have hQd : ∀ {a}, LftDead (Γ_d.extendPre βs C) a →
-      LftDead Γ_d a ∧ ∀ β ∈ βs, a ≠ some (.free β) := by
+      LftDead Γ_d a ∧ ∀ β ∈ βs, a ≠ some β := by
     intro a hd
     cases hd with
     | @mem y hy =>
@@ -442,12 +458,12 @@ theorem LftCtx.extend_map {Γ_d Γ : LftCtx} {βs : List Lifetime} {C : List Lft
     intro a hd
     rw [hE]
     exact LftDead.killSet_mono _ (hdS hd)
-  have hcm : ∀ {c}, c ∈ C → (⟨s c.shorter, s c.longer⟩ : LftVarConstraint) ∈ C' :=
+  have hcm : ∀ {c}, c ∈ C → (⟨s c.shorter, s c.longer⟩ : LftOptConstraint) ∈ C' :=
     fun hc => List.mem_map.mpr ⟨_, hc, rfl⟩
   /- the source of a constraint whose target is dead is killed on the target side -/
-  have hkill : ∀ {c}, c ∈ C → ∀ {u}, c.shorter = some (.free u) →
+  have hkill : ∀ {c}, c ∈ C → ∀ {u}, c.shorter = some u →
       LftDead (Γ.extendPre βs C') (s c.longer) →
-      LftDead (Γ.extend βs C') (s (some (.free u))) := by
+      LftDead (Γ.extend βs C') (s (some u)) := by
     intro c hc u hcs hcl
     rcases hfree u with hu | ⟨y, hy⟩
     · rw [hu]; exact .empty
@@ -456,19 +472,19 @@ theorem LftCtx.extend_map {Γ_d Γ : LftCtx} {βs : List Lifetime} {C : List Lft
       · exact LftDead.killSet_mem _ (LftCtx.mem_extendKilled.mpr
           ⟨hyl, _, hcm hc, by rw [hcs, hy], hcl⟩)
       · exact LftDead.killSet_mono _ (.mem hyl)
-  have hiii : ∀ k ∈ Γ_d.extendKilled βs C, LftDead (Γ.extend βs C') (s (some (.free k))) := by
+  have hiii : ∀ k ∈ Γ_d.extendKilled βs C, LftDead (Γ.extend βs C') (s (some k)) := by
     intro k hk
     obtain ⟨_, c, hcC, hcs, hcl⟩ := LftCtx.mem_extendKilled.mp hk
     exact hkill hcC hcs (hdS hcl)
   have hi : ∀ u v, (⟨u, v⟩ : LftConstraint) ∈ (Γ_d.extendPre βs C).constraints →
-      LftLe (Γ.extend βs C') (s (some (.free u))) (s (some (.free v))) := by
+      LftLe (Γ.extend βs C') (s (some u)) (s (some v)) := by
     intro u v huv
     rcases LftCtx.mem_extendPre_constraints huv with hΓ | ⟨⟨c, hcC, hcs, hcl⟩, _, _⟩
     · have hul := (Γ_d.liveValid _ hΓ).1
       have hvl := (Γ_d.liveValid _ hΓ).2
-      have hnu : ∀ β ∈ βs, (some (.free u) : Option LftVar) ≠ some (.free β) := by
+      have hnu : ∀ β ∈ βs, (some u : Option Lifetime) ≠ some β := by
         rintro β hβ heq; cases heq; exact hβd _ hβ hul
-      have hnv : ∀ β ∈ βs, (some (.free v) : Option LftVar) ≠ some (.free β) := by
+      have hnv : ∀ β ∈ βs, (some v : Option Lifetime) ≠ some β := by
         rintro β hβ heq; cases heq; exact hβd _ hβ hvl
       rw [hagree _ hnu, hagree _ hnv]
       have hsub : Γ.constraints ⊆ (Γ.extendPre βs C').constraints :=
@@ -508,7 +524,7 @@ theorem LftCtx.extend_map {Γ_d Γ : LftCtx} {βs : List Lifetime} {C : List Lft
     | @mem x hx =>
         by_cases hxP : x ∈ (Γ_d.extendPre βs C).live
         · have hk : ∃ k ∈ Γ_d.extendKilled βs C,
-              LftLe (Γ_d.extendPre βs C) (some (.free x)) (some (.free k)) :=
+              LftLe (Γ_d.extendPre βs C) (some x) (some k) :=
             Classical.byContradiction fun hn => hx (Finset.mem_filter.mpr ⟨hxP, hn⟩)
           obtain ⟨k, hkK, hle'⟩ := hk
           exact LftDead.leDead (hiii k hkK) (hlift hle')

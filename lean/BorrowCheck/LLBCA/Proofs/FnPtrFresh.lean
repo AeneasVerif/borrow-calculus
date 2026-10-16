@@ -53,7 +53,7 @@ private theorem LftCtx.fresh_iff {Γ : LftCtx} {γ : Lifetime} : Γ.fresh γ ↔
     ⟨fun he => hγ (he ▸ (Γ.liveValid c hc).1), fun he => hγ (he ▸ (Γ.liveValid c hc).2)⟩⟩⟩
 
 /-- An ordering of `Γ` holds in `Γ.freshBelow γ` unless its lower end is dead. -/
-private theorem LftLe.freshBelow_or_dead {Γ : LftCtx} {γ : Lifetime} {α β : Option LftVar}
+private theorem LftLe.freshBelow_or_dead {Γ : LftCtx} {γ : Lifetime} {α β : Option Lifetime}
     (h : LftLe Γ α β) : LftDead Γ α ∨ LftLe (Γ.freshBelow γ) α β := by
   induction h with
   | refl he => exact Or.inr (.refl he)
@@ -90,12 +90,8 @@ open BorrowCheck.LLBCA.FrozenForget
 /-- Ending the lifetimes dead in `Ξ` is a morphism from `Ξ` to itself. -/
 private theorem killOptFree_self_morphism (Ξ : LftCtx) : LftMorphism (killOptFree Ξ) Ξ Ξ where
   empty := ite_self none
-  le := fun h => by
-    rw [mapFree_killOptFree, mapFree_killOptFree]
-    exact BC.LftLe.endLifetime h
-  dead := fun h => by
-    rw [mapFree_killOptFree]
-    exact BC.LftDead.endLifetime h
+  le := fun h => BC.LftLe.endLifetime h
+  dead := fun h => BC.LftDead.endLifetime h
 
 /-- An optional lifetime of a type is bound or an optional free lifetime. -/
 private theorem lftVar_cases (α : Option BC.LftVar) :
@@ -125,11 +121,11 @@ private theorem killOptFree_dead {Ξ : LftCtx} {a : Lifetime} (ha : ¬ BC.LftLiv
 /-- `killOptFree` produces `∅` or live lifetimes. -/
 private theorem killOptFree_live_of_eq {Ξ : LftCtx} {α : Option Lifetime} {a : Lifetime}
     (he : killOptFree Ξ α = some a) : BC.LftLive Ξ a := by
-  by_cases hd : BC.LftDead Ξ (BC.LftVar.ofOpt α)
-  · have he' : (if BC.LftDead Ξ (BC.LftVar.ofOpt α) then none else α) = some a := he
+  by_cases hd : BC.LftDead Ξ α
+  · have he' : (if BC.LftDead Ξ α then none else α) = some a := he
     rw [if_pos hd] at he'
     cases he'
-  · have he' : (if BC.LftDead Ξ (BC.LftVar.ofOpt α) then none else α) = some a := he
+  · have he' : (if BC.LftDead Ξ α then none else α) = some a := he
     rw [if_neg hd] at he'
     rw [he'] at hd
     by_contra hn
@@ -209,7 +205,7 @@ private theorem emptyInst_transport {D : BC.DeclCtx} (hD : D.WellFormed) {δ : B
     (g t : Option Lifetime → Option Lifetime) (σ : Lifetime → Lifetime)
     (hv : τ.AllValidLifetimes Γ)
     (hσ : σ γ₁ = γ) (h0 : t (g none) = none)
-    (hty : ∀ o : Option Lifetime, BC.LftLiveOpt Γ (BC.LftVar.ofOpt o) →
+    (hty : ∀ o : Option Lifetime, BC.LftLiveOpt Γ o →
       σ (BC.Lifetime.substEmpty γ₁ o) = BC.Lifetime.substEmpty γ (t (g o)))
     (hcon : ∀ a, BC.LftLive Γ a → t (g (some a)) = some (σ a) ∨
       (t (g (some a)) = none ∧ σ a = γ))
@@ -238,7 +234,7 @@ private theorem FnPtrFresh.transport {D : BC.DeclCtx} (hD : D.WellFormed) {δ : 
     (hT : ∀ τ ∈ τs, T τ = (τ.mapOptLifetimesNoLayout g).mapOptLifetimes t)
     (hv : ∀ τ ∈ τs, τ.AllValidLifetimes Γ) (h0 : t (g none) = none)
     (H : ∀ γ, Γ'.fresh γ → ∀ γ₁, Γ.fresh γ₁ → ∃ σ : Lifetime → Lifetime, σ γ₁ = γ ∧
-      (∀ o : Option Lifetime, BC.LftLiveOpt Γ (BC.LftVar.ofOpt o) →
+      (∀ o : Option Lifetime, BC.LftLiveOpt Γ o →
         σ (BC.Lifetime.substEmpty γ₁ o) = BC.Lifetime.substEmpty γ (t (g o))) ∧
       (∀ a, BC.LftLive Γ a → t (g (some a)) = some (σ a) ∨
         (t (g (some a)) = none ∧ σ a = γ)) ∧

@@ -152,10 +152,10 @@ private theorem subtypeBlock_mono {D : DeclCtx} {Δ : TyVarCtx} :
       intros; rename_i _ _ ih ih' _ hΓ
       exact .invariant (ih _ hΓ) (ih' _ hΓ)
   case sFnPtr =>
-      intro Γ Γ' v₀ v₁ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen hfr hΓ' hsat _ _ ihargs ihret
+      intro Γ Γ' v₀ v₁ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _ ihargs ihret
         Γ'' hle
       subst hv₀ hv₁ hΓ'
-      exact SharedSubtype.fnPtr_of_ctxLe hle hlen hfr hsat ihargs ihret
+      exact SharedSubtype.fnPtr_of_ctxLe hle hlen hfr hC' hC hsat ihargs ihret
   case literalValue => intros; exact .literalValue (by assumption) (by assumption)
   case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
   case symbolicSubtype =>
@@ -292,10 +292,10 @@ private theorem subtypeBlock_mono {D : DeclCtx} {Δ : TyVarCtx} :
       exact .struct hv hd hlenα hlenτ hone hτf (fun k hk => ih k hk _ hΓ)
   case fBot => intros; rename_i hv _ _; exact .bot hv
   case fnPtr =>
-      intro Γ Γ' Α v₀ v₁ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen hfr hΓ' hsat _ _ ihargs ihret
+      intro Γ Γ' Α v₀ v₁ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _ ihargs ihret
         Γ'' hle
       subst hv₀ hv₁ hΓ'
-      exact Subtype.fnPtr_of_ctxLe hle hlen hfr hsat ihargs ihret
+      exact Subtype.fnPtr_of_ctxLe hle hlen hfr hC' hC hsat ihargs ihret
   case fFnPtr => intros; exact .fnPtr (by assumption)
 
 /-- Shared subtyping is preserved by context weakening. -/
@@ -309,7 +309,7 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSe
   exact subtypeBlock_mono.2 h Γ' hΓΓ'
 
 theorem SharedSubtype.kill_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v₀ v₁ : Value} (α : Option LftVar)
+    {v₀ v₁ : Value} (α : Option Lifetime)
     (h : SharedSubtype D Δ Γ v₀ v₁) :
     SharedSubtype D Δ (Γ.kill α) v₀ v₁ :=
   h.mono (Ctx.Le.kill_self Γ α)
@@ -418,7 +418,7 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : L
   case fnPtr => intros; trivial
 
 theorem Subtype.kill_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (α : Option LftVar)
+    {v₀ v₁ : Value} (α : Option Lifetime)
     (h : Subtype D Δ Γ Α v₀ v₁) :
     Subtype D Δ (Γ.kill α) Α v₀ v₁ :=
   h.mono (Ctx.Le.kill_self Γ α)
@@ -603,15 +603,15 @@ theorem Subtype.relax_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case fStruct => intros; trivial
   case fBot => intros; trivial
   case fnPtr =>
-      intros; rename_i he₀ he₁ hlen hfr hΓ' hsat hs h _ _ _ _
-      exact .fnPtr he₀ he₁ hlen hfr hΓ' hsat hs h
+      intros; rename_i he₀ he₁ hlen hfr hC' hΓ' hC hsat hs h _ _ _ _
+      exact .fnPtr he₀ he₁ hlen hfr hC' hΓ' hC hsat hs h
   case fFnPtr => intros; trivial
 
 /-- Moving the innermost element of the index up the lifetime order: exactly
     what `Subtype-SharedLoan` and `Subtype-SharedLoan-Right` need once the
     target-side loan lifetime has been transported. -/
 theorem Subtype.relax_insert {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {β β' : Option LftVar} {v₀ v₁ : Value}
+    {β β' : Option Lifetime} {v₀ v₁ : Value}
     (h : Subtype D Δ Γ (insert β Α) v₀ v₁) (hle : LftLe Γ β β') :
     Subtype D Δ Γ (insert β' Α) v₀ v₁ :=
   h.relax_alpha (fun γ hγ => by
@@ -754,7 +754,7 @@ theorem Forgettable.mono_inside {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | true => rw [hle rfl]; exact h
 
 theorem loanAllowed_of_dead {Γ : LftCtx}
-    {β : Option LftVar} (inside : Bool)
+    {β : Option Lifetime} (inside : Bool)
     (hdead : LftDead Γ β) :
     inside = true ∨ LftDead Γ β := by
   cases inside with
@@ -763,7 +763,7 @@ theorem loanAllowed_of_dead {Γ : LftCtx}
 
 /-- Killing an already-dead lifetime is a weakening in the reverse direction: the killed
 context is below the original (they have the same dead lifetimes). -/
-theorem Ctx.Le.kill_dead {Γ : LftCtx} {β : Option LftVar}
+theorem Ctx.Le.kill_dead {Γ : LftCtx} {β : Option Lifetime}
     (h : LftDead Γ β) :
     Ctx.Le (Γ.kill β) Γ := by
   rw [LftCtx.kill_eq_of_dead h]
@@ -772,27 +772,22 @@ theorem Ctx.Le.kill_dead {Γ : LftCtx} {β : Option LftVar}
 /-- Killing a longer optional lifetime is a weakening of killing a shorter one
     that outlives it. -/
 theorem Ctx.Le.kill_le {Γ : LftCtx}
-    {α β : Option LftVar} (h : LftLe Γ β α) :
+    {α β : Option Lifetime} (h : LftLe Γ β α) :
     Ctx.Le (Γ.kill β) (Γ.kill α) := by
-  rcases β with _ | ⟨β⟩ | b
+  rcases β with _ | β
   · exact Ctx.Le.kill_self Γ α
-  · rcases α with _ | ⟨α⟩ | a
+  · rcases α with _ | α
     · exact Ctx.Le.kill_dead
         (LftDead.leDead LftDead.empty h)
     · refine ⟨fun c hc => (LftLe.assum (α := c.shorter)
-          (Finset.mem_filter.mp hc).1).kill_mono (some (.free α)),
+          (Finset.mem_filter.mp hc).1).kill_mono (some α),
         fun x hlive => ?_⟩
-      by_cases hx : LftLe Γ (some (.free x)) (some (.free β))
+      by_cases hx : LftLe Γ (some x) (some β)
       · exact LftDead.leDead (LftDead.killed Γ (some α))
-          ((LftLe.trans hx h).kill_mono (some (.free α)))
+          ((LftLe.trans hx h).kill_mono (some α))
       · have hdead : ¬ LftLive Γ x :=
           fun hlv => hlive (LftLive.kill_some_iff.mpr ⟨hlv, hx⟩)
-        exact (LftDead.mem hdead).kill_mono (some (.free α))
-    · have hdead : LftDead Γ (some (.free β)) :=
-        LftDead.of_not_liveNonempty (fun _ hb => by cases hb)
-          (fun hlv => hlv.not_le_bound h)
-      exact Ctx.Le.kill_dead hdead
-  · exact Ctx.Le.kill_self Γ α
+        exact (LftDead.mem hdead).kill_mono (some α)
 
 /-- Retarget the ghost type of a bottom on the right of shared subtyping. -/
 private theorem SharedSubtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a c : Value}
@@ -1153,11 +1148,11 @@ outside this module. -/
     without asserting that execution takes that branch. -/
 inductive DeadLoanPeel (Γ : LftCtx) : Value → Value → Prop where
   | refl : ∀ {v w : Value}, v = w → DeadLoanPeel Γ v w
-  | mutLoan : ∀ {v u w : Value} {α : Option LftVar},
+  | mutLoan : ∀ {v u w : Value} {α : Option Lifetime},
       v = .mutLoan α u → LftDead Γ α → DeadLoanPeel Γ u w → DeadLoanPeel Γ v w
-  | shrLoan : ∀ {v u w : Value} {α : Option LftVar},
+  | shrLoan : ∀ {v u w : Value} {α : Option Lifetime},
       v = .shrLoan α u → LftDead Γ α → DeadLoanPeel Γ u w → DeadLoanPeel Γ v w
-  | resLoan : ∀ {v w τ_p τ_c τ_f : Value} {α β : Option LftVar},
+  | resLoan : ∀ {v w τ_p τ_c τ_f : Value} {α β : Option Lifetime},
       v = .resLoan α τ_p τ_c β τ_f →
       LftDead Γ β → DeadLoanPeel Γ τ_f w → DeadLoanPeel Γ v w
   | ifThenElseLeft : ∀ {v w τ₀ τ₁ : Value} {s : SymbolId},
@@ -1270,7 +1265,8 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       | mutLoan he _ _ => simp at he
       | shrLoan he _ _ => simp at he
       | resLoan he hd hrest =>
-          injection he
+          injection he with hα hp hc hβ hf
+          rw [LftVar.monadLift_inj] at hα hβ
           subst_vars
           obtain ⟨σ, hp, hs⟩ := ihf hΓ hdeadΑ hrest
           exact ⟨σ, .resLoan rfl (LftDead.leDead hd (hΓ.lftLe hβ)) hp, hs⟩
@@ -1291,7 +1287,8 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       | shrLoan he _ _ => simp at he
       | resLoan he _ _ => simp at he
       | mutLoan he hd hrest =>
-          injection he
+          injection he with hα hu
+          rw [LftVar.monadLift_inj] at hα
           subst_vars
           exact ⟨_, .resLoan rfl hd hrest, .refl rfl⟩
       | ifThenElseLeft he _ => simp at he
@@ -1311,7 +1308,8 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       | mutLoan he _ _ => simp at he
       | shrLoan he _ _ => simp at he
       | resLoan he hd hrest =>
-          injection he
+          injection he with hα hp hc hβ hf
+          rw [LftVar.monadLift_inj] at hα hβ
           subst_vars
           exact ⟨_, .mutLoan rfl hd hrest, .refl rfl⟩
       | ifThenElseLeft he _ => simp at he
@@ -1343,6 +1341,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       | resLoan he _ _ => simp at he
       | mutLoan he hdead hrest =>
           injection he with hlft hu
+          rw [LftVar.monadLift_inj] at hlft
           subst hlft; subst hu
           obtain ⟨σ, hpeel₀, hs⟩ := ih hΓ hdeadΑ hrest
           exact ⟨σ, .mutLoan rfl (LftDead.leDead hdead (hΓ.lftLe hle)) hpeel₀, hs⟩
@@ -1357,6 +1356,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       | resLoan he _ _ => simp at he
       | shrLoan he hdead hrest =>
           injection he with hlft hu
+          rw [LftVar.monadLift_inj] at hlft
           subst hlft; subst hu
           have hdeadβ : ∀ γ ∈ insert β Α, LftDead Γ'' γ := by
             intro γ hγ
@@ -1407,6 +1407,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       | resLoan he _ _ => simp at he
       | mutLoan he hdead hrest =>
           injection he with hlft hu
+          rw [LftVar.monadLift_inj] at hlft
           subst hlft; subst hu
           exact ih ((hΓ.kill _).trans (Ctx.Le.kill_dead hdead)) hdeadΑ hrest
       | ifThenElseLeft he _ => simp at he
@@ -1420,6 +1421,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       | resLoan he _ _ => simp at he
       | mutLoan he _ hrest =>
           injection he with hlft hu
+          rw [LftVar.monadLift_inj] at hlft
           subst hlft; subst hu
           exact ih hΓ hdeadΑ hrest
       | ifThenElseLeft he _ => simp at he
@@ -1433,6 +1435,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       | resLoan he _ _ => simp at he
       | shrLoan he hdead hrest =>
           injection he with hlft hu
+          rw [LftVar.monadLift_inj] at hlft
           subst hlft; subst hu
           have hdeadα : ∀ γ ∈ insert α Α, LftDead Γ'' γ := by
             intro γ hγ
@@ -1464,7 +1467,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case fnPtr =>
       intros
-      rename_i he₁ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
+      rename_i he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case covariant | contravariant | invariant => intros; trivial

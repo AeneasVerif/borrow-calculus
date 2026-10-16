@@ -589,7 +589,7 @@ private theorem freshSymbolic_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
     bindingsWf := update_forall (P := fun v => Value.WellFormed D Δ Γ ∅ v)
-      hq hwf.bindingsWf houtWf
+      hq hwf.bindingsWf (houtWf hwf.declsWf)
     mlToMb := ?_
     mbToMl := ?_
     cmlToCmb := ?_
@@ -767,7 +767,9 @@ private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
                   simp only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols] at hbc ⊢
                   cases hbc with
                   | derefMutBorrow hv hp ho hb =>
-                      cases hv
+                      injection hv with hα hτp hτc
+                      rw [BC.LftVar.monadLift_inj] at hα
+                      subst hα hτp hτc
                       cases hp; subst τ
                       exact congrArg (BC.Value.mutBorrow _ _) (ih hw (hu.tail rfl) hP hb)
                   | base hp ho => cases hp
@@ -793,7 +795,9 @@ private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
                   simp only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols] at hbc ⊢
                   cases hbc with
                   | mutLoan hv hp ho hb =>
-                      cases hv
+                      injection hv with hα hτ
+                      rw [BC.LftVar.monadLift_inj] at hα
+                      subst hα hτ
                       cases hp; subst τ
                       exact congrArg (BC.Value.mutLoan _) (ih hw (hu.tail rfl) hP hb)
                   | base hp ho => cases hp
@@ -819,7 +823,9 @@ private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
                   simp only [Value.toBCWithSymbols, Value.toBC, BC.Value.substSymbols] at hbc ⊢
                   cases hbc with
                   | resLoan hv hp ho hb =>
-                      cases hv
+                      injection hv with hα hτp hτc hβ hτf
+                      rw [BC.LftVar.monadLift_inj] at hα hβ
+                      subst hα hτp hτc hβ hτf
                       cases hp; subst τ
                       exact congrArg (fun c => BC.Value.resLoan _ _ c _ _)
                         (ih hw (hu.tail rfl) hP hb)

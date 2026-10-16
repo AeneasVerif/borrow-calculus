@@ -29,7 +29,7 @@ def Value.activationCyclicResLoan (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet)
   (Value.cyclicResLoan (vis && β.isSome) ℓ Α_c β₀ (β.getD β₀) τ_f τs v_c).reservedFutureView vis β
 
 variable {v : Value} {vis : Bool} {β : Option Lifetime}
-  {res : Bool} {α : Option Lifetime} {p c f : BC.Value} {β₀ : Lifetime} {β' : Option BC.LftVar}
+  {res : Bool} {α : Option Lifetime} {p c f : BC.Value} {β₀ : Lifetime} {β' : Option Lifetime}
 
 theorem reservedFuturePath_cons (e : PathElem) (Q : PathElems) :
     reservedFuturePath vis β (e :: Q) = reservedFuturePath vis β [e] ++ Q := by

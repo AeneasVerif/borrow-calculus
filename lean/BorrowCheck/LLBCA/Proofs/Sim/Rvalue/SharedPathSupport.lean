@@ -48,7 +48,7 @@ theorem Value.HiddenPeel.closedCycles {v w : Value} {P : PathElems}
       subst hv
       exact ih (hc.child (e := .loan) trivial rfl)
 
-private theorem dead_not_nonempty {Γ : BC.LftCtx} {α : Option BC.LftVar}
+private theorem dead_not_nonempty {Γ : BC.LftCtx} {α : Option Lifetime}
     (hd : BC.LftDead Γ α) (hl : BC.LftLiveNonempty Γ α) : False := by
   cases hd with
   | empty => exact hl
@@ -82,7 +82,7 @@ theorem Value.ReservedImage.not_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   | deadShrBorrow | box | adt | bot | ifThenElse | fnPtr => simp [Value.ReservedImage] at h
 
 theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α : Option BC.LftVar} {f : BC.Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α : Option Lifetime} {f : BC.Value}
     (h : v.ReservedImage (.mutLoan α f)) (hw : v.WellFormed D Δ Γ Α)
     (hal : v.AllValidLifetimes Γ) (hd : BC.LftDead Γ α) : False := by
   cases v with
@@ -92,7 +92,8 @@ theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases vis with
           | false => exact (((hw.2.2.2.2.2.2.2.2.1 rfl).leDead hw.2.1).not_live hal.2.2.1).elim
           | true =>
-              simp only [Value.ReservedImage, Value.toBC, BC.Value.mutLoan.injEq] at h
+              simp only [Value.ReservedImage, Value.toBC, BC.Value.mutLoan.injEq,
+                BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at h
               rw [← h.1.1] at hd
               exact (hd.leDead hw.2.1).not_live hal.2.2.1
       | true => simp [Value.ReservedImage, Value.toBC] at h
@@ -100,7 +101,8 @@ theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases vis with
       | false => exact (hw.2.1 rfl).not_live hal.2.1
       | true =>
-          simp only [Value.ReservedImage, Value.toBC, BC.Value.mutLoan.injEq] at h
+          simp only [Value.ReservedImage, Value.toBC, BC.Value.mutLoan.injEq,
+            BC.LftVar.monadLift_eq_ofOpt, ← BC.LftVar.ofOpt_some, BC.LftVar.ofOpt_inj] at h
           rw [← h.1.1] at hd
           exact hd.not_live hal.2.1
   | resBorrow res =>
@@ -116,14 +118,14 @@ theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- An accessible exact RL image comes from a visible pending RL, not an
 activated annotation or an opaque retained future. -/
 theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α β : Option BC.LftVar}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α β : Option Lifetime}
     {p c f : BC.Value} (hw : v.WellFormed D Δ Γ Α)
     (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles)
     (hg : ∀ ℓ a w, v ≠ .shrLoan false ℓ a w)
     (he : v.toBC = .resLoan α p c β f) (ha : BC.LftLiveNonempty Γ α) :
-    ∃ a : Lifetime, α = some (.free a) ∧ ∃ ℓ a₀ current vis b₀, ∃ b : Lifetime, ∃ f₀ ts,
+    ∃ a : Lifetime, α = some a ∧ ∃ ℓ a₀ current vis b₀, ∃ b : Lifetime, ∃ f₀ ts,
       v = .resLoan true ℓ a₀ (some a) p current vis b₀ b f₀ ts ∧
-      β = some (.free b) ∧ current.toBC = c ∧ latestFuture f₀ ts = f := by
+      β = some b ∧ current.toBC = c ∧ latestFuture f₀ ts = f := by
   cases v with
   | resLoan res ℓ a₀ a p₀ current vis b₀ b f₀ ts =>
       obtain ⟨b, rfl, hbLive⟩ := LftLe.live_right_coe hw.2.1 b₀ rfl hal.2.2.1
@@ -133,13 +135,15 @@ theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
           | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hbLive).elim
           | true => simp [Value.toBC] at he
       | true =>
-          simp only [Value.toBC, BC.Value.resLoan.injEq, BC.LftVar.monadLift_eq_ofOpt] at he
+          simp only [Value.toBC, BC.Value.resLoan.injEq, BC.LftVar.monadLift_eq_ofOpt,
+            BC.LftVar.ofOpt_inj] at he
           obtain ⟨rfl, rfl, hcurrent, hb, hf⟩ := he
           rcases a with _ | a
           · exact ha.elim
           · exact ⟨a, rfl, ℓ, a₀, current, vis, b₀, b, f₀, ts, rfl, hb.symm, hcurrent, hf⟩
   | activatedResLoan a p₀ c₀ b f₀ l =>
-      simp only [Value.toBC, BC.Value.resLoan.injEq] at he
+      simp only [Value.toBC, BC.Value.resLoan.injEq, BC.LftVar.monadLift_eq_ofOpt,
+        BC.LftVar.ofOpt_inj] at he
       exact (dead_not_nonempty (he.1 ▸ hw.1) ha).elim
   | fnPtr f τs τ_fn =>
       simp only [Value.toBC] at he

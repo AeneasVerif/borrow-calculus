@@ -8,6 +8,7 @@ module
 public import BorrowCheck.BC.Proofs.HR.LCv
 public import BorrowCheck.BC.Proofs.EndContext
 public import BorrowCheck.BC.Reorganization
+public import BorrowCheck.BC.Proofs.ExpandFn
 
 @[expose] public section
 
@@ -217,12 +218,12 @@ theorem Value.EndLifetimes.LCv {D : DeclCtx} {Γ : LftCtx} :
       exact ⟨ih₀ hlc.1, ih₁ hlc.2⟩
   | resLoan hτ hτ' hα hβ _ _ _ ihp ihc ihf =>
       subst_vars
-      exact ⟨LftVar.LC_endLifetime hlc.1, ihp hlc.2.1, ihc hlc.2.2.1,
-        LftVar.LC_endLifetime hlc.2.2.2.1, ihf hlc.2.2.2.2⟩
+      exact ⟨LftVar.closedIn_bind_free _ _, ihp hlc.2.1, ihc hlc.2.2.1,
+        LftVar.closedIn_bind_free _ _, ihf hlc.2.2.2.2⟩
   | resBorrow hτ hτ' hα hβ _ _ ihp ihf =>
       subst_vars
-      exact ⟨LftVar.LC_endLifetime hlc.1, ihp hlc.2.1,
-        LftVar.LC_endLifetime hlc.2.2.1, ihf hlc.2.2.2⟩
+      exact ⟨LftVar.closedIn_bind_free _ _, ihp hlc.2.1,
+        LftVar.closedIn_bind_free _ _, ihf hlc.2.2.2⟩
   | lit hτ hτ' => subst_vars; trivial
   | var hτ hτ' => subst_vars; trivial
   | tuple hτ hτ' hlen hends ih =>
@@ -250,28 +251,24 @@ theorem Value.EndLifetimes.LCv {D : DeclCtx} {Γ : LftCtx} :
   | @adt _ _ _ _ αs αs' τs τs' hτ hτ' hlenα hα hlen hends ih =>
       subst_vars
       refine ⟨fun α hαm => ?_, lcv_of_get hlen fun j hj => ih j hj (lcv_get hlc.2 hj)⟩
-      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hαm
-      rw [hα i (by omega)]
-      exact LftVar.LC_endLifetime (hlc.1 _ (List.getElem_mem (by omega)))
+      obtain ⟨a, -, rfl⟩ := List.mem_map.mp hαm
+      exact LftVar.closedIn_ofOpt _ _
   | cons hτ hτ' hlenτ hcompat hlenυ hendsυ ihυ =>
       subst_vars
       exact lcv_of_get hlenυ fun k hk => ihυ k hk (lcv_get hlc hk)
   | bot hτ hτ' => subst_vars; trivial
   | @fnPtr Γ₀ Γ' τ τ' τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs he₀ he₁ hfr hΓ' hlen hlen' _ hcl _
-      hcl₀ hC ihs ih =>
+      hcl₀ _ hC ihs ih =>
       subst he₀; subst he₁; subst hC
       simp only [Value.LCv] at hlc ⊢
       have hk : (n :: A)[0]? = some βs.length := by simp [hfr.1]
       refine ⟨?_, lcv_of_get hlen' fun k hk' => ?_, ?_⟩
       · intro c hc
-        simp only [LftVarConstraint.closeBody, LftVarConstraint.closeLft, endConstraints,
-          LftVarConstraint.openBody, LftVarConstraint.openLft, List.map_map, List.mem_map,
-          Function.comp_apply] at hc
-        obtain ⟨c₀, hc₀, rfl⟩ := hc
-        exact ⟨LftVar.closedIn_map_closeLft
-            (LftVar.LC_endLifetime (LftVar.closedIn_bind_openLft (hlc.1 c₀ hc₀).1 0 _)) hk,
-          LftVar.closedIn_map_closeLft
-            (LftVar.LC_endLifetime (LftVar.closedIn_bind_openLft (hlc.1 c₀ hc₀).2 0 _)) hk⟩
+        simp only [LftOptConstraint.closeBody, LftVarConstraint.closeBody,
+          LftVarConstraint.closeLft, List.map_map, List.mem_map, Function.comp_apply] at hc
+        obtain ⟨c₀, -, rfl⟩ := hc
+        exact ⟨LftVar.closedIn_map_closeLft (LftVar.closedIn_ofOpt _ _) hk,
+          LftVar.closedIn_map_closeLft (LftVar.closedIn_ofOpt _ _) hk⟩
       · rw [hcl k hk', Value.closeBody]
         exact Value.LCv_closeLft_any βs _ (n :: A) 0 hk
           (ihs k hk' (Value.LCv_openLft_any _ (n :: A) 0 _ (lcv_get hlc.2.1 hk')))
@@ -333,69 +330,69 @@ theorem Value.LCv_substLifetimes (σ : Lifetime → Lifetime) {τ : Value} {A : 
 /-- Expanding a symbol preserves local closedness outside the layout
     annotations. -/
 theorem Value.LCv_expand' (gs : SymbolId) (gb : Bool) (v : Value) :
-    ∀ (A : List Nat), v.LCv A → (v.expand gs gb).LCv A := by
+    ∀ (A : List Nat), v.LCv A → (v.expandFn gs gb).LCv A := by
   apply Value.rec
-    (motive_1 := fun v => ∀ (A : List Nat), v.LCv A → (v.expand gs gb).LCv A)
+    (motive_1 := fun v => ∀ (A : List Nat), v.LCv A → (v.expandFn gs gb).LCv A)
     (motive_2 := fun vs => ∀ (A : List Nat), Values.LCv A vs →
-      Values.LCv A (vs.map (Value.expand gs gb)))
+      Values.LCv A (vs.map (Value.expandFn gs gb)))
     (t := v)
   case lit | var | symbolic | bot =>
     intros
-    simp only [Value.expand, Value.LCv]
+    simp only [Value.expandFn, Value.LCv]
   case tuple =>
     intro vs ih A h
     rw [Value.LCv] at h
-    rw [Value.expand, Value.LCv]
+    rw [Value.expandFn, Value.LCv]
     exact ih _ h
   case mutBorrow =>
     intro α p c ihp ihc A h
     rw [Value.LCv] at h
-    rw [Value.expand, Value.LCv]
+    rw [Value.expandFn, Value.LCv]
     exact ⟨h.1, ihp _ h.2.1, ihc _ h.2.2⟩
   case shrBorrow =>
     intro α v ih A h
     rw [Value.LCv] at h
-    rw [Value.expand, Value.LCv]
+    rw [Value.expandFn, Value.LCv]
     exact ⟨h.1, ih _ h.2⟩
   case mutLoan =>
     intro α v ih A h
     rw [Value.LCv] at h
-    rw [Value.expand, Value.LCv]
+    rw [Value.expandFn, Value.LCv]
     exact ⟨h.1, ih _ h.2⟩
   case shrLoan =>
     intro α v ih A h
     rw [Value.LCv] at h
-    rw [Value.expand, Value.LCv]
+    rw [Value.expandFn, Value.LCv]
     exact ⟨h.1, ih _ h.2⟩
   case resBorrow =>
     intro α p β f ihp ihf A h
     rw [Value.LCv] at h
-    rw [Value.expand, Value.LCv]
+    rw [Value.expandFn, Value.LCv]
     exact ⟨h.1, ihp _ h.2.1, h.2.2.1, ihf _ h.2.2.2⟩
   case resLoan =>
     intro α p c β f ihp ihc ihf A h
     rw [Value.LCv] at h
-    rw [Value.expand, Value.LCv]
+    rw [Value.expandFn, Value.LCv]
     exact ⟨h.1, ihp _ h.2.1, ihc _ h.2.2.1, h.2.2.2.1, ihf _ h.2.2.2.2⟩
   case box =>
     intro v ih A h
     rw [Value.LCv] at h
-    rw [Value.expand, Value.LCv]
+    rw [Value.expandFn, Value.LCv]
     exact ih _ h
   case adt =>
     intro T αs vs ih A h
     rw [Value.LCv] at h
-    rw [Value.expand, Value.LCv]
+    rw [Value.expandFn, Value.LCv]
     exact ⟨h.1, ih _ h.2⟩
   case cons =>
     intro T n ts vs _ ihv A h
     rw [Value.LCv] at h
-    rw [Value.expand, Value.LCv]
+    rw [Value.expandFn, Value.LCv]
     exact ihv _ h
   case fnPtr =>
     intro n C τs τ ihs ih A h
     rw [Value.LCv] at h
-    rw [Value.expand, Value.LCv]
+    rw [Value.expandFn, Value.LCv]
     exact ⟨h.1, ihs _ h.2.1, ih _ h.2.2⟩
   case ifThenElse =>
     intro s a b iha ihb A h
@@ -404,9 +401,9 @@ theorem Value.LCv_expand' (gs : SymbolId) (gb : Bool) (v : Value) :
     · subst s
       cases gb with
       | false =>
-          simpa only [Value.expand, ↓reduceIte, Bool.false_eq_true] using ihb _ h.2
-      | true => simpa only [Value.expand, ↓reduceIte] using iha _ h.1
-    · simp only [Value.expand, hs, ↓reduceIte, Value.LCv]
+          simpa only [Value.expandFn, ↓reduceIte, Bool.false_eq_true] using ihb _ h.2
+      | true => simpa only [Value.expandFn, ↓reduceIte] using iha _ h.1
+    · simp only [Value.expandFn, hs, ↓reduceIte, Value.LCv]
       exact ⟨iha _ h.1, ihb _ h.2⟩
   case nil =>
     intro A h
@@ -417,8 +414,8 @@ theorem Value.LCv_expand' (gs : SymbolId) (gb : Bool) (v : Value) :
     rw [List.map_cons, Values.LCv]
     exact ⟨ih _ h.1, iht _ h.2⟩
 
-theorem Value.LCv.expand (gs : SymbolId) (gb : Bool) {A : List Nat} {v : Value}
-    (hv : v.LCv A) : (v.expand gs gb).LCv A :=
+theorem Value.LCv.expandFn (gs : SymbolId) (gb : Bool) {A : List Nat} {v : Value}
+    (hv : v.LCv A) : (v.expandFn gs gb).LCv A :=
   Value.LCv_expand' gs gb v A hv
 
 end BorrowCheck.BC

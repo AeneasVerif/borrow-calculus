@@ -20,7 +20,7 @@ theorem subtypedValSequence.subtypeSteps {Δ : TyVarCtx}
   | cons τ views ih =>
       simp only [subtypedValSequence] at hseq
       obtain ⟨next, hsub, hto, hrest⟩ := hseq
-      exact .trans (.step hsub) (ih hrest)
+      exact .trans (.step hsub) (ih hrest.2)
 
 theorem subtypedValSequence.sharedLoanUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -36,7 +36,7 @@ theorem subtypedValSequence.sharedLoanUnique {Δ : TyVarCtx}
   | cons τ views ih =>
       simp only [subtypedValSequence] at hseq
       obtain ⟨next, hsub, hto, hrest⟩ := hseq
-      exact ih hrest (hsub.sharedLoanUnique_of_retarget huniq)
+      exact ih hrest.2 (hsub.sharedLoanUnique_of_retarget huniq)
 
 /-- Well-formedness along a chain of subtyping steps, under a context
     weakening.

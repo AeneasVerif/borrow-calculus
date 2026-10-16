@@ -211,13 +211,13 @@ theorem Subtype.toSharedRec {D : DeclCtx} (hD : D.WellFormed)
   case fBot => intros; trivial
   case fFnPtr => intros; trivial
   case fnPtr =>
-      intro _ _ _ _ _ n _ _ _ _ _ _ βs he₀ he₁ hlen hfresh hΓ' hsat _ _ ihs ih hw₀ hw₁
+      intro _ _ _ _ _ n _ _ _ _ _ _ βs he₀ he₁ hlen hfresh hC' hΓ' hC hsat _ _ ihs ih hw₀ hw₁
       subst he₀; subst he₁
       have hβ : (βs.map some).length = n := by
         simp only [List.length_map]; exact hfresh.1
       obtain ⟨-, hτs₀, hτ₀⟩ := hw₀.fnPtr_open hD _ hβ
       obtain ⟨-, hτs₁, hτ₁⟩ := hw₁.fnPtr_open hD _ hβ
-      exact .fnPtr rfl rfl hlen hfresh hΓ' hsat
+      exact .fnPtr rfl rfl hlen hfresh hC' hΓ' hC hsat
         (fun k hk => ihs k hk (hτs₁ _ (List.getElem_mem (by omega)))
           (hτs₀ _ (List.getElem_mem hk)))
         (ih hτ₀ hτ₁)

@@ -32,7 +32,7 @@ private theorem bc_valid_get {Γ : LftCtx}
     or the explicitly supported reserved-current step. (Local copy of the
     pre-open-binders `SharedReservedRoot.access`, removed upstream.) -/
 private theorem SharedReservedRoot.accessSim {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {observe : Bool} {observer : Option BC.LftVar}
+    {observe : Bool} {observer : Option Lifetime}
     {current σ τ : BC.Value} {P : BC.Projs} {Pi : BC.PathElems}
     {k : BC.Capa} {n : Nat} (hr : SharedReservedRoot D Δ Γ observe observer current σ)
     (hal : σ.AllValidLifetimes Γ) (hacc : AccessFuel Γ n σ P k τ Pi) :
@@ -55,6 +55,7 @@ private theorem SharedReservedRoot.accessSim {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
         .shrLoanLeft rfl rfl (.refl rfl)⟩)
   | enterReservedLoan hv hl hk hp hi hs =>
       subst hv; subst hp
+      simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift] at hr
       rcases hr.1 with hd | ⟨ho, hc, hbound⟩
       · exact (hl.not_dead hd).elim
       · refine Or.inr (Or.inr ⟨_, _, _, Nat.lt_succ_self _, hs, hal.unfoldStep.2.2.2.1, ho, hc, ?_⟩)
@@ -65,7 +66,8 @@ private theorem SharedReservedRoot.accessSim {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
         · exact Or.inr (Or.inr (Or.inr ⟨γ, hk, BC.LftLe.trans hγ hbound⟩))
   | derefMutBorrow hv hp hi ha hs | derefSharedBorrow hv hp hi ha hs =>
       subst hv
-      exact (hr.not_live hal.unfoldStep.1).elim
+      exact ((hr : BC.LftDead Γ (some _)).not_live
+        (BC.LftLiveOptV_free.mp hal.unfoldStep.1)).elim
   | derefBox hv hp hi hs | fieldTuple hv hg hp hi hs | fieldCons hv hg hp hi hs =>
       subst hv
       simp only [SharedReservedRoot] at hr
@@ -119,7 +121,9 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           subst P₀; subst τ
           exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
       | enterReservedLoan hs hl =>
-          cases hs
+          injection hs with hα
+          rw [BC.LftVar.monadLift_inj] at hα
+          subst hα
           cases hd with
           | empty => cases hl
           | mem hn => exact (hn hl).elim
@@ -205,7 +209,9 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           subst P₀; subst τ
           exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
       | enterReservedLoan hv hl hk hp hPi hi =>
-          cases hv
+          injection hv with hα
+          rw [BC.LftVar.monadLift_inj] at hα
+          subst hα
           exact (hl.not_dead hd).elim
       | _ => simp only [reduceCtorEq] at *
   | activatedResBorrow hv ht hl ih =>
@@ -222,7 +228,9 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           subst P₀; subst τ
           exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
       | derefMutBorrow hv hp hPi hk hi =>
-          cases hv
+          injection hv with hβ hvp hvc
+          rw [BC.LftVar.monadLift_eq_some_free] at hβ
+          subst hβ hvp hvc
           obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, hty, hf⟩ := hwf.crbToCrl hread
           obtain ⟨Α, hwb⟩ := hwf.wellFormed_of_envRead hread
           have hrc := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))
@@ -326,6 +334,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             .mutBorrow rfl rfl hge hc hcur, hal⟩
       | derefMutBorrow hv hP hPi hallow hinner =>
           injection hv with e₁ e₂ e₃
+          simp only [BC.LftVar.monadLift_inj, BC.LftVar.monadLift_eq_some_free,
+            BC.LftVar.some_free_eq_monadLift] at e₁
           subst e₁; subst e₂; subst e₃; subst hP; subst hPi
           obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
             decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
@@ -368,6 +378,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           ps P_inner psout Pi_inner cap
           hv hP hPi hallow hacc_inner =>
           injection hv with e₁ e₂
+          simp only [BC.LftVar.monadLift_inj, BC.LftVar.monadLift_eq_some_free,
+            BC.LftVar.some_free_eq_monadLift] at e₁
           subst e₁; subst e₂
           obtain ⟨π_l, vis_l, γ, v_l, hloan, hα₀γ, hprefixRel⟩ :=
             hwf.sbToSl hread
@@ -409,6 +421,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             .shrLoan rfl rfl hinner, hal⟩
       | enterSharedLoan hv hk hP hPi hacc_inner =>
           injection hv with e₁ e₂
+          simp only [BC.LftVar.monadLift_inj, BC.LftVar.monadLift_eq_some_free,
+            BC.LftVar.some_free_eq_monadLift] at e₁
           subst e₁; subst e₂; subst hP; subst hPi
           obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
             decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
@@ -501,6 +515,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             .shrLoanRight rfl hinner, hal⟩
       | enterSharedLoan hv hk hP hPi hacc_inner =>
           injection hv with e₁ e₂
+          simp only [BC.LftVar.monadLift_inj, BC.LftVar.monadLift_eq_some_free,
+            BC.LftVar.some_free_eq_monadLift] at e₁
           subst e₁; subst e₂; subst hP; subst hPi
           exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
             hwf hacyc hVempty hCardEmpty hacc_inner hcap v_inner hinner P₀ rfl τ' rfl
@@ -520,13 +536,13 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
       | derefMutBorrow hv hP hPi hallow hinner =>
           injection hv with hα hτp hτc
-          subst_vars
+          subst_free
           obtain ⟨_, hsourceWf⟩ := hwf.wellFormed_of_envRead hread
           have hnone :=
             hsourceWf.deadMutBorrow_lifetime_eq_none
               hal
           subst hnone
-          exact (hge.not_le_none halσ.unfoldStep.1).elim
+          exact (hge.not_le_none (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -546,10 +562,10 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
       | derefMutBorrow hv hP hPi hallow hinner =>
           injection hv with hα hτp hτc
-          subst_vars
+          subst_free
           obtain ⟨_, hsourceWf⟩ := hwf.wellFormed_of_envRead hread
           exact (LftCtxWellFormed.not_live_of_dead
-            (BC.LftDead.leDead hsourceWf.2.1 hge) halσ.unfoldStep.1).elim
+            (BC.LftDead.leDead hsourceWf.2.1 hge) (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *

@@ -86,6 +86,75 @@ theorem Value.substSymbols_shiftLft (ρ : SymbolId → SymbolId) (τ : Value) :
     intro v vs ih ihs c
     simp only [List.map_cons, ih, ihs]
 
+/-- Namespace substitution keeps a value locally closed. -/
+theorem Value.closedIn_substSymbols (ρ : SymbolId → SymbolId) (τ : Value) :
+    ∀ A, τ.ClosedIn A → (τ.substSymbols ρ).ClosedIn A := by
+  apply Value.rec
+    (motive_1 := fun τ => ∀ A, τ.ClosedIn A → (τ.substSymbols ρ).ClosedIn A)
+    (motive_2 := fun vs => ∀ A, Values.ClosedIn A vs →
+      Values.ClosedIn A (vs.map (Value.substSymbols ρ)))
+    (t := τ)
+  case lit => intro _ A _; simp only [Value.substSymbols, Value.ClosedIn]
+  case var => intro _ A _; simp only [Value.substSymbols, Value.ClosedIn]
+  case symbolic => intro _ _ A _; simp only [Value.substSymbols, Value.ClosedIn]
+  case tuple =>
+    intro vs ih A h
+    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    exact ih A h
+  case mutBorrow =>
+    intro α p q ihp ihq A h
+    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    exact ⟨h.1, ihp A h.2.1, ihq A h.2.2⟩
+  case shrBorrow =>
+    intro α v ih A h
+    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    exact ⟨h.1, ih A h.2⟩
+  case mutLoan =>
+    intro α v ih A h
+    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    exact ⟨h.1, ih A h.2⟩
+  case shrLoan =>
+    intro α v ih A h
+    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    exact ⟨h.1, ih A h.2⟩
+  case resBorrow =>
+    intro α p β f ihp ihf A h
+    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    exact ⟨h.1, ihp A h.2.1, h.2.2.1, ihf A h.2.2.2⟩
+  case resLoan =>
+    intro α p q β f ihp ihq ihf A h
+    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    exact ⟨h.1, ihp A h.2.1, ihq A h.2.2.1, h.2.2.2.1, ihf A h.2.2.2.2⟩
+  case box =>
+    intro v ih A h
+    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    exact ih A h
+  case adt =>
+    intro T αs vs ih A h
+    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    exact ⟨h.1, ih A h.2⟩
+  case cons =>
+    intro T n vs ws _ ihw A h
+    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    exact ⟨h.1, ihw A h.2⟩
+  case bot =>
+    intro v _ A h
+    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    exact h
+  case fnPtr =>
+    intro n C vs v ihs ih A h
+    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    exact ⟨h.1, ihs (n :: A) h.2.1, ih (n :: A) h.2.2⟩
+  case ifThenElse =>
+    intro s v w ihv ihw A h
+    simp only [Value.substSymbols, Value.ClosedIn] at h ⊢
+    exact ⟨ihv A h.1, ihw A h.2⟩
+  case nil => intro _ h; exact h
+  case cons =>
+    intro v vs ih ihs A h
+    simp only [List.map_cons, Values.ClosedIn] at h ⊢
+    exact ⟨ih A h.1, ihs A h.2⟩
+
 private theorem SubstWfOk.shiftLft {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx}
     {τs : List Value} {ρ : SymbolId → SymbolId}
     (hok : SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ))) (c : Nat) :
@@ -95,7 +164,7 @@ private theorem SubstWfOk.shiftLft {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx
       (τs.map (Value.substSymbols ρ)).map (Value.shiftLft c) := by
     simp only [List.map_map, Function.comp_def, Value.substSymbols_shiftLft]
   rw [hcomm]
-  refine ⟨hok.decls, by simpa using hok.len, by simpa using hok.len', ?_, ?_, ?_⟩
+  refine ⟨hok.decls, by simpa using hok.len, by simpa using hok.len', ?_, ?_, ?_, ?_, ?_⟩
   · intro v hv
     obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
     exact Value.WellFormedL.shiftLft hok.decls u c (hok.args u hu)
@@ -104,115 +173,138 @@ private theorem SubstWfOk.shiftLft {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx
     exact Value.WellFormedL.shiftLft hok.decls u c (hok.args' u hu)
   · simp only [List.map_map, Function.comp_def, Value.shape_shiftLft]
     simpa only [List.map_map, Function.comp_def] using hok.shape
+  · intro v hv
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
+    rw [Value.shiftLft_of_LC u [] c (hok.closed u hu) (Nat.zero_le _)]
+    exact hok.closed u hu
+  · intro v hv
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
+    rw [Value.shiftLft_of_LC u [] c (hok.closed' u hu) (Nat.zero_le _)]
+    exact hok.closed' u hu
 
 theorem SubstWfOk.compat {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx}
-    {τs τs' : List Value} (hok : SubstWfOk D T_d Δ τs τs') {αs : List (Option LftVar)}
-    {τ : Value} (hwf : τ.WellFormedL D T_d.boundTyVarCtx) :
-    Compat D (τ.substDecl T_d αs τs) (τ.substDecl T_d αs τs') :=
+    {τs τs' : List Value} (hok : SubstWfOk D T_d Δ τs τs') {αs : List (Option Lifetime)}
+    {τ : Value} (hwf : τ.WellFormedL D T_d.boundTyVarCtx) (hτc : τ.Closed) :
+    Compat D (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
+      (τ.substDecl T_d (αs.map LftVar.ofOpt) τs') :=
   Compat.ofShapeRec
-    (Value.WellFormedL.substDecl hok.decls τ αs τs hok.len hok.args hwf hwf.arityOk)
-    (Value.WellFormedL.substDecl hok.decls τ αs τs' hok.len' hok.args' hwf hwf.arityOk)
+    (Value.WellFormedL.substDecl hok.decls τ _ τs hok.len hok.args hwf hwf.arityOk)
+    (Value.WellFormedL.substDecl hok.decls τ _ τs' hok.len' hok.args' hwf hwf.arityOk)
+    (Value.LC_substDecl τ [] _ τs hτc (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα)
+      (Values.LC_iff.mpr hok.closed))
+    (Value.LC_substDecl τ [] _ τs' hτc (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα)
+      (Values.LC_iff.mpr hok.closed'))
     (Value.shape_substDecl hok.shape τ)
 
 /-- Namespace substitution commutes with declaration instantiation up to
     compatible layout annotations, not as literal equality. -/
 theorem Value.substDecl_substSymbols_layoutEquivalent
     {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx}
-    {αs : List (Option LftVar)} {τs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value}
     (ρ : SymbolId → SymbolId)
     (hok : SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ)))
-    {τ : Value} (hw : τ.WellFormedL D T_d.boundTyVarCtx)
+    {τ : Value} (hw : τ.WellFormedL D T_d.boundTyVarCtx) (hc : τ.Closed)
     (hs : τ.symbols = ∅) :
-    LayoutEquivalent D ((τ.substDecl T_d αs τs).substSymbols ρ)
-      (τ.substDecl T_d αs (τs.map (Value.substSymbols ρ))) := by
-  suffices key : ∀ τ : Value, ∀ (αs : List (Option LftVar)) (τs : List Value),
+    LayoutEquivalent D ((τ.substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbols ρ)
+      (τ.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Value.substSymbols ρ))) := by
+  suffices key : ∀ τ : Value, ∀ (αs : List (Option Lifetime)) (τs : List Value),
       SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ)) →
-      τ.WellFormedL D T_d.boundTyVarCtx → τ.symbols = ∅ →
-      LayoutEquivalent D ((τ.substDecl T_d αs τs).substSymbols ρ)
-        (τ.substDecl T_d αs (τs.map (Value.substSymbols ρ))) from
-    key τ αs τs hok hw hs
+      τ.WellFormedL D T_d.boundTyVarCtx → τ.Closed → τ.symbols = ∅ →
+      LayoutEquivalent D ((τ.substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbols ρ)
+        (τ.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Value.substSymbols ρ))) from
+    key τ αs τs hok hw hc hs
   intro τ
   apply Value.rec
-    (motive_1 := fun τ => ∀ (αs : List (Option LftVar)) (τs : List Value),
+    (motive_1 := fun τ => ∀ (αs : List (Option Lifetime)) (τs : List Value),
       SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ)) →
-      τ.WellFormedL D T_d.boundTyVarCtx → τ.symbols = ∅ →
-      LayoutEquivalent D ((τ.substDecl T_d αs τs).substSymbols ρ)
-        (τ.substDecl T_d αs (τs.map (Value.substSymbols ρ))))
-    (motive_2 := fun vs => ∀ v ∈ vs, ∀ (αs : List (Option LftVar)) (τs : List Value),
+      τ.WellFormedL D T_d.boundTyVarCtx → τ.Closed → τ.symbols = ∅ →
+      LayoutEquivalent D ((τ.substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbols ρ)
+        (τ.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Value.substSymbols ρ))))
+    (motive_2 := fun vs => ∀ v ∈ vs, ∀ (αs : List (Option Lifetime)) (τs : List Value),
       SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ)) →
-      v.WellFormedL D T_d.boundTyVarCtx → v.symbols = ∅ →
-      LayoutEquivalent D ((v.substDecl T_d αs τs).substSymbols ρ)
-        (v.substDecl T_d αs (τs.map (Value.substSymbols ρ))))
+      v.WellFormedL D T_d.boundTyVarCtx → v.Closed → v.symbols = ∅ →
+      LayoutEquivalent D ((v.substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbols ρ)
+        (v.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Value.substSymbols ρ))))
     (t := τ)
   case lit =>
-    intro l αs τs hok hw hs
+    intro l αs τs hok hw hc hs
     simp only [Value.substDecl, Value.substSymbols]
     exact .refl rfl
   case var =>
-    intro a αs τs hok hw hs
+    intro a αs τs hok hw hc hs
     simp only [Value.substDecl, tyArg_substSymbols]
     exact .refl rfl
   case symbolic =>
-    intro s l αs τs hok hw hs
+    intro s l αs τs hok hw hc hs
     simp [Value.symbols] at hs
   case tuple =>
-    intro vs ih αs τs hok hw hs
+    intro vs ih αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols] at hs
+    simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
     simp only [Value.substDecl, Value.substSymbols]
     refine .tuple rfl rfl (by simp) ?_
     intro i hi
     simp only [List.length_map] at hi
     simpa only [List.getElem_map] using
       ih vs[i] (List.getElem_mem hi) _ _ hok (hw _ (List.getElem_mem hi))
-        (symbols_empty_of_mem hs (List.getElem_mem hi))
+        (hc _ (List.getElem_mem hi)) (symbols_empty_of_mem hs (List.getElem_mem hi))
   case mutBorrow =>
-    intro α p c ihp ihc αs τs hok hw hs
+    intro α p c ihp ihc αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols, Finset.union_eq_empty] at hs
+    simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.substDecl, Value.substSymbols]
-    exact .mutBorrow rfl rfl (ihp _ _ hok hw.2.1 hs.1) (ihc _ _ hok hw.2.2 hs.2)
+    exact .mutBorrow rfl rfl (ihp _ _ hok hw.2.1 hc.2.1 hs.1) (ihc _ _ hok hw.2.2 hc.2.2 hs.2)
   case shrBorrow =>
-    intro α v ih αs τs hok hw hs
+    intro α v ih αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols] at hs
+    simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.substDecl, Value.substSymbols]
-    exact .shrBorrow rfl rfl (ih _ _ hok hw hs)
+    exact .shrBorrow rfl rfl (ih _ _ hok hw hc.2 hs)
   case mutLoan =>
-    intro α v ih αs τs hok hw hs
+    intro α v ih αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols] at hs
+    simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.substDecl, Value.substSymbols]
-    exact .mutLoan rfl rfl (ih _ _ hok hw hs)
+    exact .mutLoan rfl rfl (ih _ _ hok hw hc.2 hs)
   case shrLoan =>
-    intro α v ih αs τs hok hw hs
+    intro α v ih αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols] at hs
+    simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.substDecl, Value.substSymbols]
-    exact .shrLoan rfl rfl (ih _ _ hok hw hs)
+    exact .shrLoan rfl rfl (ih _ _ hok hw hc.2 hs)
   case resBorrow =>
-    intro α p β f ihp ihf αs τs hok hw hs
+    intro α p β f ihp ihf αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols, Finset.union_eq_empty] at hs
+    simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.substDecl, Value.substSymbols]
-    exact .resBorrow rfl rfl (ihp _ _ hok hw.2.1 hs.1) (ihf _ _ hok hw.2.2 hs.2)
+    exact .resBorrow rfl rfl (ihp _ _ hok hw.2.1 hc.2.1 hs.1)
+      (ihf _ _ hok hw.2.2 hc.2.2.2 hs.2)
   case resLoan =>
-    intro α p c β f ihp ihc ihf αs τs hok hw hs
+    intro α p c β f ihp ihc ihf αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols, Finset.union_eq_empty] at hs
+    simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.substDecl, Value.substSymbols]
-    exact .resLoan rfl rfl (ihp _ _ hok hw.2.2.1 hs.1.1) (ihc _ _ hok hw.2.2.2.1 hs.1.2)
-      (ihf _ _ hok hw.2.2.2.2 hs.2)
+    exact .resLoan rfl rfl (ihp _ _ hok hw.2.2.1 hc.2.1 hs.1.1)
+      (ihc _ _ hok hw.2.2.2.1 hc.2.2.1 hs.1.2) (ihf _ _ hok hw.2.2.2.2 hc.2.2.2.2 hs.2)
   case box =>
-    intro v ih αs τs hok hw hs
+    intro v ih αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols] at hs
+    simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.substDecl, Value.substSymbols]
-    exact .box rfl rfl (ih _ _ hok hw hs)
+    exact .box rfl rfl (ih _ _ hok hw hc hs)
   case adt =>
-    intro T βs vs ih αs τs hok hw hs
+    intro T βs vs ih αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols] at hs
+    simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
     obtain ⟨⟨U_d, hd, hα, hτ⟩, hw⟩ := hw
     simp only [Value.substDecl, Value.substSymbols]
     refine .adt rfl rfl hd (by simp) ?_
@@ -220,32 +312,34 @@ theorem Value.substDecl_substSymbols_layoutEquivalent
     simp only [List.length_map] at hi
     simpa only [List.getElem_map] using
       ih vs[i] (List.getElem_mem hi) _ _ hok (hw _ (List.getElem_mem hi))
-        (symbols_empty_of_mem hs (List.getElem_mem hi))
+        (hc.2 _ (List.getElem_mem hi)) (symbols_empty_of_mem hs (List.getElem_mem hi))
   case cons =>
-    intro T n vs ws ihv ihw αs τs hok hw hs
+    intro T n vs ws ihv ihw αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols] at hs
+    simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
     simp only [Value.substDecl, Value.substSymbols]
     refine .cons rfl rfl (by simp) ?_ (by simp) ?_
     · intro i hi
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
-      exact hok.compat (hw.1 _ (List.getElem_mem hi))
+      exact hok.compat (hw.1 _ (List.getElem_mem hi)) (hc.1 _ (List.getElem_mem hi))
     · intro i hi
       simp only [List.length_map] at hi
       simpa only [List.getElem_map] using
         ihw ws[i] (List.getElem_mem hi) _ _ hok (hw.2.2 _ (List.getElem_mem hi))
-          (symbols_empty_of_mem hs (List.getElem_mem hi))
+          (hc.2 _ (List.getElem_mem hi)) (symbols_empty_of_mem hs (List.getElem_mem hi))
   case bot =>
-    intro v ih αs τs hok hw hs
+    intro v ih αs τs hok hw hc hs
     unfold_wfr hw
+    simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.substDecl, Value.substSymbols]
-    exact .bot rfl rfl (hok.compat hw)
+    exact .bot rfl rfl (hok.compat hw hc)
   case fnPtr =>
     -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
     sorry
   case ifThenElse =>
-    intro s v w ihv ihw αs τs hok hw hs
+    intro s v w ihv ihw αs τs hok hw hc hs
     simp [Value.symbols] at hs
   case nil =>
     intro v hv
@@ -258,7 +352,7 @@ theorem Value.substDecl_substSymbols_layoutEquivalent
 
 theorem TypeDecl.fieldTypes_substSymbols_layoutEquivalent
     {D : DeclCtx} {T : String} {T_d : TypeDecl} {Δ : TyVarCtx}
-    {αs : List (Option LftVar)} {τs : List Value} {n : Nat}
+    {αs : List (Option Lifetime)} {τs : List Value} {n : Nat}
     (ρ : SymbolId → SymbolId)
     (hok : SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ)))
     (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
@@ -277,14 +371,14 @@ theorem TypeDecl.fieldTypes_substSymbols_layoutEquivalent
     hconsistent
   have hs' := hs _ hctor _ (List.getElem_mem hk')
   simpa only [TypeDecl.fieldTypes, List.getElem_map] using
-    Value.substDecl_substSymbols_layoutEquivalent ρ hok hw.toL hs'
+    Value.substDecl_substSymbols_layoutEquivalent ρ hok hw.toL hw.closed hs'
 
 /-- The struct case may replace a renamed instantiated field with the field
     instantiated at renamed arguments; layout annotations need not coincide. -/
 theorem TypeDecl.fieldTypes_substSymbols_forgettable
     {D : DeclCtx} {T : String} {T_d : TypeDecl} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : LftSet} {inside : Bool}
-    {αs : List (Option LftVar)} {τs : List Value} {n : Nat}
+    {αs : List (Option Lifetime)} {τs : List Value} {n : Nat}
     (ρ : SymbolId → SymbolId)
     (hok : SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ)))
     (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
@@ -388,9 +482,9 @@ private theorem namespace_compat {Δ : TyVarCtx} {v w : Value}
 
 private theorem namespace_substWfOk {Δ : TyVarCtx} {T_d : TypeDecl}
     {τs : List Value} (hlen : T_d.typeVars.length = τs.length)
-    (hw : ∀ τ ∈ τs, τ.WellFormedL D Δ) :
+    (hw : ∀ τ ∈ τs, τ.WellFormedL D Δ) (hc : ∀ τ ∈ τs, τ.Closed) :
     SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ)) := by
-  refine ⟨hD, hlen, by simpa using hlen, hw, ?_, ?_⟩
+  refine ⟨hD, hlen, by simpa using hlen, hw, ?_, ?_, hc, ?_⟩
   · intro τ hτ
     obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
     exact namespace_wellFormedL hD hρ (hw v hv)
@@ -398,12 +492,15 @@ private theorem namespace_substWfOk {Δ : TyVarCtx} {T_d : TypeDecl}
     apply List.map_congr_left
     intro v hv
     exact (hρ (hw v hv)).toShape
+  · intro τ hτ
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
+    exact Value.closedIn_substSymbols ρ v [] (hc v hv)
 
 
 private theorem namespace_field_subtypes {Δ : TyVarCtx} {T : String}
-    {T_d : TypeDecl} {αs : List (Option LftVar)} {τs : List Value}
-    (hd : D.HasTypeDecl T T_d) (hlc : (Value.adt T αs τs).ClosedIn [])
-    (hwr : (Value.adt T αs τs).WellFormedL D Δ)
+    {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Value}
+    (hd : D.HasTypeDecl T T_d) (hlc : (Value.adt T (αs.map LftVar.ofOpt) τs).ClosedIn [])
+    (hwr : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
     {n : Nat} (hn : n < T_d.constructors.length)
     (k : Nat) (hk : k < (T_d.fieldTypes n αs τs).length)
     (Γ : LftCtx) (Α : LftSet) :
@@ -411,13 +508,14 @@ private theorem namespace_field_subtypes {Δ : TyVarCtx} {T : String}
     let w := (T_d.fieldTypes n αs (τs.map (Value.substSymbols ρ)))[k]'(by
       simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
     Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v := by
-  have hw : (Value.adt T αs τs).WellFormed D Δ := hwr.toWF hlc
+  have hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormed D Δ := hwr.toWF hlc
   obtain ⟨⟨U_d, hu, hlenα, hlenτ⟩, hargs, -⟩ := Value.WellFormed.adt_iff.mp hw
   have heq := hd.unique hu
   subst U_d
   have hok := namespace_substWfOk hD hρ hlenτ (fun v hv => (hargs v hv).toL)
+    (fun v hv => (hargs v hv).closed)
   have hfield := TypeDecl.fieldTypes_wellFormed hD hd hw k hk
-  have hw' : (Value.adt T αs (τs.map (Value.substSymbols ρ))).WellFormedL D Δ :=
+  have hw' : (Value.adt T (αs.map LftVar.ofOpt) (τs.map (Value.substSymbols ρ))).WellFormedL D Δ :=
     Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, hlenα, hok.len'⟩, hok.args'⟩
   have hfield' := TypeDecl.fieldTypes_wellFormedL hD hd hw' k
     (by simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
@@ -482,11 +580,11 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       SharedSubtype D Δ Γ ((v.sanitize []).substSymbols ρ) ((w.sanitize []).substSymbols ρ)) ∧
     (∀ {Γ : LftCtx} {Α : LftSet} {v w : Value}, Subtype D Δ Γ Α v w →
       v.WellFormedL D Δ → w.WellFormedL D Δ →
-      Subtype D Δ Γ (Α.image (LftVar.sanitize [])) ((v.sanitize []).substSymbols ρ)
+      Subtype D Δ Γ Α ((v.sanitize []).substSymbols ρ)
         ((w.sanitize []).substSymbols ρ)) ∧
     (∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value},
       Forgettable D Δ Γ Α inside v → v.WellFormedL D Δ →
-      Forgettable D Δ Γ (Α.image (LftVar.sanitize [])) inside
+      Forgettable D Δ Γ Α inside
         ((v.sanitize []).substSymbols ρ)) := by
   refine subtypeBlock_closedRec (Δ := Δ) hD
       (fun Γ v w => SharedSubtype D Δ Γ (v.substSymbols ρ) (w.substSymbols ρ))
@@ -494,7 +592,6 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       (fun Γ Α v w => Subtype D Δ Γ Α (v.substSymbols ρ) (w.substSymbols ρ))
       (fun Γ p v w => SubtypeV D Δ Γ p (v.substSymbols ρ) (w.substSymbols ρ))
       (fun Γ Α inside v => Forgettable D Δ Γ Α inside (v.substSymbols ρ))
-      (fun hΓ h => h.mono hΓ) (fun hΓ h => h.mono hΓ) (fun hΑ h => h.change_alpha hΑ)
       (fun _ _ _ _ _ _ h₀ h₁ => .transRule h₀ h₁) (fun _ _ _ _ _ _ h₀ h₁ => .transRule h₀ h₁)
       ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
       ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
@@ -754,14 +851,16 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     intro Γ v w h₀ h₁ ih₀ ih₁ hw hw' hc hc'
     exact .invariant (ih₀ hw hw' hc hc') (ih₁ hw' hw hc' hc)
   case sFnPtr =>
-    intro Γ Γ' v w n C C' τs τs' τ τ' βs he₀ he₁ hlen hfr hΓ' hsat hs h ihs ih hw hw' hc hc'
+    intro Γ Γ' v w n C C' τs τs' τ τ' βs he₀ he₁ hlen hfr hC'cl hΓ' hCcl hsat hs h ihs ih
+      hw hw' hc hc'
     subst he₀; subst he₁
     have hβ : (βs.map some).length = n := by rw [List.length_map]; exact hfr.1
     obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw
     obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw'
     simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
     simp only [Value.substSymbols]
-    refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen) ?_ hΓ' hsat ?_ ?_
+    refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen) ?_ hC'cl hΓ'
+      hCcl hsat ?_ ?_
     · have he : ∀ (C : List LftVarConstraint) (τs : List Value) (τ : Value),
           Value.fnPtr n C (τs.map (Value.substSymbols ρ)) (τ.substSymbols ρ) =
             (Value.fnPtr n C τs τ).substSymbols ρ := fun _ _ _ => by
@@ -1138,6 +1237,7 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     subst he; subst hefields
     have hargs := (Value.WellFormedL.adt_iff.mp hw).2
     have hok := namespace_substWfOk hD hρ hlenτ hargs
+      (fun v hv => by simp only [Value.ClosedIn, Values.LC_iff] at hc; exact hc.2 v hv)
     have hn : 0 < T_d.constructors.length := by omega
     simp only [Value.substSymbols]
     refine .struct rfl hd hlenα (by simpa using hlenτ) hone rfl ?_
@@ -1166,14 +1266,16 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     simp only [Value.substSymbols]
     exact .ifThenElse rfl (ih₀ hw.2.1 hc.1) (ih₁ hw.2.2 hc.2)
   case fnPtr =>
-    intro Γ Γ' Α v w n C C' τs τs' τ τ' βs he₀ he₁ hlen hfr hΓ' hsat hs h ihs ih hw hw' hc hc'
+    intro Γ Γ' Α v w n C C' τs τs' τ τ' βs he₀ he₁ hlen hfr hC'cl hΓ' hCcl hsat hs h ihs ih
+      hw hw' hc hc'
     subst he₀; subst he₁
     have hβ : (βs.map some).length = n := by rw [List.length_map]; exact hfr.1
     obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw
     obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw'
     simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
     simp only [Value.substSymbols]
-    refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen) ?_ hΓ' hsat ?_ ?_
+    refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen) ?_ hC'cl hΓ'
+      hCcl hsat ?_ ?_
     · have he : ∀ (C : List LftVarConstraint) (τs : List Value) (τ : Value),
           Value.fnPtr n C (τs.map (Value.substSymbols ρ)) (τ.substSymbols ρ) =
             (Value.fnPtr n C τs τ).substSymbols ρ := fun _ _ _ => by
@@ -1204,7 +1306,7 @@ private theorem substSymbols_bridge {Δ : TyVarCtx} (Γ : LftCtx) (Α : LftSet) 
   rw [Value.substSymbols_sanitize]
   have hwe := namespace_wellFormedL hD hρ hw
   exact (Value.layoutEquivalent_sanitize hD _ [] (hc.substSymbols ρ) hwe).subtypeRecV hD Δ Γ Α
-    (hc.substSymbols ρ) hwe ((Value.WellFormedL.sanitize_iff hD _ []).mpr hwe)
+    (hc.substSymbols ρ) hwe (Value.WellFormedL.sanitize hD _ [] hwe)
 
 theorem SharedSubtype.substSymbols_of_compatRec
     {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
@@ -1215,7 +1317,7 @@ theorem SharedSubtype.substSymbols_of_compatRec
   have hmain := (subtypeBlock_substSymbols hD hρ).1 h hw hw'
   have hbv := substSymbols_bridge hD hρ Γ ∅ hw hcv
   have hbw := substSymbols_bridge hD hρ Γ ∅ hw' hcw
-  have hws' := namespace_wellFormedL hD hρ ((Value.WellFormedL.sanitize_iff hD w []).mpr hw')
+  have hws' := namespace_wellFormedL hD hρ (Value.WellFormedL.sanitize hD w [] hw')
   exact .transRule (hbv.1.toSharedRec hD (namespace_wellFormedL hD hρ hw))
     (.transRule hmain (hbw.2.toSharedRec hD hws'))
 
@@ -1225,8 +1327,7 @@ theorem Subtype.substSymbols_of_compatRec
     (hcv : v.LCv []) (hcw : w.LCv []) :
     Subtype D Δ Γ Α (v.substSymbols ρ) (w.substSymbols ρ) := by
   have hw' := (h.wellFormedL_iff hD).mp hw
-  have hmain := ((subtypeBlock_substSymbols hD hρ).2.1 h hw hw').change_alpha
-    (LftSet.image_sanitize_sub Γ Α)
+  have hmain := (subtypeBlock_substSymbols hD hρ).2.1 h hw hw'
   exact .transRule (substSymbols_bridge hD hρ Γ Α hw hcv).1
     (.transRule hmain (substSymbols_bridge hD hρ Γ Α hw' hcw).2)
 
@@ -1234,9 +1335,7 @@ theorem Forgettable.substSymbols_of_compatRec
     {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value}
     (h : Forgettable D Δ Γ Α inside v) (hw : v.WellFormedL D Δ) (hc : v.LCv []) :
     Forgettable D Δ Γ Α inside (v.substSymbols ρ) := by
-  have hmain := ((subtypeBlock_substSymbols hD hρ).2.2 h hw).change_alpha (Α' := Α)
-    (fun β hβ => (LftSet.image_sanitize_sub Γ Α β hβ).elim
-      (fun h => Or.inr (Or.inr ⟨β, h, LftLe.refl rfl⟩)) (fun h => Or.inr (Or.inl h)))
+  have hmain := (subtypeBlock_substSymbols hD hρ).2.2 h hw
   exact Forgettable.of_subtypeRecV hD (namespace_wellFormedL hD hρ hw) (hc.substSymbols ρ)
     (substSymbols_bridge hD hρ Γ Α hw hc).1 hmain
 

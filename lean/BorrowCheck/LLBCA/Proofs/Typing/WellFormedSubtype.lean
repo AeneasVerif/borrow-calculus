@@ -41,7 +41,7 @@ private theorem Values.WellFormed.of_get {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.
           simp only [List.getElem_cons_succ])⟩
 
 /-- Retargeting extends to a common inserted lifetime. -/
-private theorem retarget_insert {Γ : LftCtx} {α : Option BC.LftVar} {Α Αw : BC.LftSet}
+private theorem retarget_insert {Γ : LftCtx} {α : Option Lifetime} {Α Αw : BC.LftSet}
     (hret : ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Αw, BC.LftLe Γ β γ) :
     ∀ β ∈ insert α Α, BC.LftDead Γ β ∨ ∃ γ ∈ insert α Αw, BC.LftLe Γ β γ := by
   intro β hβ
@@ -52,7 +52,7 @@ private theorem retarget_insert {Γ : LftCtx} {α : Option BC.LftVar} {Α Αw : 
     · exact Or.inr ⟨γ, Finset.mem_insert_of_mem hγ, hle⟩
 
 /-- A justification against `Α` retargets to one against `Αw`. -/
-private theorem retarget_through {Γ : LftCtx} {α : Option BC.LftVar} {Α Αw : BC.LftSet}
+private theorem retarget_through {Γ : LftCtx} {α : Option Lifetime} {Α Αw : BC.LftSet}
     (hret : ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Αw, BC.LftLe Γ β γ)
     (h : BC.LftDead Γ α ∨ ∃ γ ∈ Α, BC.LftLe Γ α γ) :
     BC.LftDead Γ α ∨ ∃ γ ∈ Αw, BC.LftLe Γ α γ := by
@@ -63,7 +63,7 @@ private theorem retarget_through {Γ : LftCtx} {α : Option BC.LftVar} {Α Αw :
     · exact Or.inr ⟨δ, hδ, BC.LftLe.trans hle hle'⟩
 
 /-- Retargeting survives killing a lifetime. -/
-private theorem retarget_kill {Γ : LftCtx} {μ : Option BC.LftVar} {Α Αw : BC.LftSet}
+private theorem retarget_kill {Γ : LftCtx} {μ : Option Lifetime} {Α Αw : BC.LftSet}
     (hret : ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Αw, BC.LftLe Γ β γ) :
     ∀ β ∈ Α, BC.LftDead (Γ.kill μ) β ∨ ∃ γ ∈ Αw, BC.LftLe (Γ.kill μ) β γ := by
   intro β hβ
@@ -76,7 +76,7 @@ private theorem retarget_kill {Γ : LftCtx} {μ : Option BC.LftVar} {Α Αw : BC
     `Αw` makes the derivation's filter in `Γ` retarget to the well-formedness
     filter in `Γ'`. -/
 theorem BC.LftSet.filterLe_ctxLe_retarget_to {Γ Γ' : LftCtx} (hΓ : BC.Ctx.Le Γ Γ')
-    {μ : Option BC.LftVar} {Α Αw : BC.LftSet}
+    {μ : Option Lifetime} {Α Αw : BC.LftSet}
     (hret : ∀ β ∈ Α, BC.LftDead Γ' β ∨ ∃ γ ∈ Αw, BC.LftLe Γ' β γ) :
     ∀ β ∈ BC.LftSet.filterLe Γ μ Α,
       BC.LftDead Γ' β ∨ ∃ γ ∈ BC.LftSet.filterLe Γ' μ Αw, BC.LftLe Γ' β γ := by

@@ -34,7 +34,7 @@ theorem callee_context_morphism {D : BC.DeclCtx} {f_d : BC.FunDecl}
   have hΓ : BC.Ctx.Le Γ Γ.freeze :=
     ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
   have hdead : ∀ {β}, BC.LftDead (f_d.lftCtx hwf.validLftCtx) β →
-      BC.LftDead Γ.freeze (BC.LftVar.mapFree (Option.map σ.applyLft) β) := by
+      BC.LftDead Γ.freeze (Option.map σ.applyLft β) := by
     intro β hd
     cases hd with
     | @mem b hb =>

@@ -107,7 +107,7 @@ private theorem bc_ending_refl_core {D : BC.DeclCtx} :
       obtain ⟨ihτs, ihτ⟩ := ihopen 0 (βs.map some)
       rw [BC.Values.allValid_iff] at hτs
       have hCend : BC.endConstraints (Γ.addLives βs)
-          (BC.LftVarConstraint.openBody (βs.map some) C) =
+          (BC.LftVarConstraint.openFree (βs.map some) C) =
           BC.LftVarConstraint.openBody (βs.map some) C := by
         change List.map _ _ = _
         conv_rhs => rw [← List.map_id (BC.LftVarConstraint.openBody (βs.map some) C)]
@@ -136,13 +136,13 @@ theorem bc_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
 
 private theorem endLftFree_list_eq_self {Γ : BC.LftCtx} {αs : List (Option Lifetime)}
     (h : ∀ α ∈ αs, BC.LftLiveOpt Γ ((α : Option Lifetime) : Option BC.LftVar)) :
-    ∀ i (hi : i < αs.length), αs[i] = Γ.endLftFree αs[i] := by
+    ∀ i (hi : i < αs.length), αs[i] = Γ.endLft αs[i] := by
   intro i hi
   have hα := h _ (List.getElem_mem hi)
   rcases hγ : αs[i] with _ | a
-  · simp [BC.LftCtx.endLftFree]
+  · simp [BC.LftCtx.endLft]
   · rw [hγ] at hα
-    unfold BC.LftCtx.endLftFree
+    unfold BC.LftCtx.endLft
     exact (if_neg (fun hd => hd.not_live hα)).symm
 
 /-- Source validity permits identity ending whenever an actual ending witness

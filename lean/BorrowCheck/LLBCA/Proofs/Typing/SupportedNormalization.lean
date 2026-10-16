@@ -85,59 +85,23 @@ theorem SharedEndCtx.of_liveSubset {Γ Ξ : BC.LftCtx} (hlive : Γ.live ⊆ Ξ.l
 
 theorem BC.Value.AllValidLifetimes.noLifetimeFor {Γ : BC.LftCtx} {v : BC.Value}
     (h : BC.Value.AllValidLifetimes Γ v) : v.noLifetimeFor Γ := by
-  induction v using BC.Value.induct_open generalizing Γ with
-  | symbolic => simp only [BC.Value.noLifetimeFor]
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      rw [BC.Value.AllValidLifetimes] at h
-      simp only [BC.Value.noLifetimeFor]
-      exact ⟨ih₀ h.1, ih₁ h.2⟩
-  | lit | var | bot => simp only [BC.Value.noLifetimeFor]
-  | tuple vs ih =>
-      rw [BC.Value.AllValidLifetimes, BC.Values.allValid_iff] at h
-      simp only [BC.Value.noLifetimeFor]
-      exact fun v hv => ih v hv (h v hv)
-  | cons T n ts vs _ ih =>
-      rw [BC.Value.AllValidLifetimes, BC.Values.allValid_iff] at h
-      simp only [BC.Value.noLifetimeFor]
-      exact fun v hv => ih v hv (h v hv)
-  | mutBorrow α p c ihp ihc =>
-      rw [BC.Value.AllValidLifetimes] at h
-      simp only [BC.Value.noLifetimeFor]
-      exact ⟨h.1, ihp h.2.1, ihc h.2.2⟩
-  | shrBorrow α p ih =>
-      rw [BC.Value.AllValidLifetimes] at h
-      simp only [BC.Value.noLifetimeFor]
-      exact ⟨h.1, ih h.2⟩
-  | mutLoan α p ih =>
-      rw [BC.Value.AllValidLifetimes] at h
-      simp only [BC.Value.noLifetimeFor]
-      exact ⟨h.1, ih h.2⟩
-  | shrLoan α p ih =>
-      rw [BC.Value.AllValidLifetimes] at h
-      simp only [BC.Value.noLifetimeFor]
-      exact ⟨h.1, ih h.2⟩
-  | resLoan α p c β f ihp ihc ihf =>
-      rw [BC.Value.AllValidLifetimes] at h
-      simp only [BC.Value.noLifetimeFor]
-      exact ⟨h.1, h.2.1, ihp h.2.2.1, ihc h.2.2.2.1, ihf h.2.2.2.2⟩
-  | resBorrow α p β f ihp ihf =>
-      rw [BC.Value.AllValidLifetimes] at h
-      simp only [BC.Value.noLifetimeFor]
-      exact ⟨h.1, h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
-  | box p ih =>
-      rw [BC.Value.AllValidLifetimes] at h
-      simpa only [BC.Value.noLifetimeFor] using ih h
-  | fnPtr n C ts t _ _ ihopen =>
-      rw [BC.Value.AllValidLifetimes] at h
-      obtain ⟨βs, hfresh, hC, hts, ht⟩ := h
-      rw [BC.Value.noLifetimeFor]
-      rw [BC.Values.allValid_iff] at hts
-      refine ⟨βs, hfresh, hC, fun v hv => ?_, (ihopen 0 (βs.map some)).2 ht⟩
-      exact (ihopen 0 (βs.map some)).1 v hv (hts _ (List.mem_map_of_mem hv))
-  | adt T αs ts ih =>
-      rw [BC.Value.AllValidLifetimes, BC.Values.allValid_iff] at h
-      simp only [BC.Value.noLifetimeFor]
-      exact ⟨h.1, fun t ht => ih t ht (h.2 t ht)⟩
+  induction h with
+  | lit he => exact .lit he
+  | var he => exact .var he
+  | tuple he _ ih => exact .tuple he ih
+  | mutBorrow he hl _ _ ihp ihc => exact .mutBorrow he hl ihp ihc
+  | shrBorrow he hl _ ih => exact .shrBorrow he hl ih
+  | mutLoan he hl _ ih => exact .mutLoan he hl ih
+  | shrLoan he hl _ ih => exact .shrLoan he hl ih
+  | resBorrow he hl hl' _ _ ihp ihf => exact .resBorrow he hl hl' ihp ihf
+  | resLoan he hl hl' _ _ _ ihp ihc ihf => exact .resLoan he hl hl' ihp ihc ihf
+  | box he _ ih => exact .box he ih
+  | adt he hαs _ ih => exact .adt he hαs ih
+  | cons he _ ih => exact .cons he ih
+  | bot he => exact .bot he
+  | symbolic he => exact .symbolic he
+  | ifThenElse he _ _ ih₀ ih₁ => exact .ifThenElse he ih₀ ih₁
+  | fnPtr he hfr hC _ _ ihs ih => exact .fnPtr he hfr hC ihs ih
 
 private theorem bc_end_self {D : BC.DeclCtx} {Ξ : BC.LftCtx} {τ : BC.Value}
     (h : BC.Value.AllValidLifetimes Ξ τ) : τ.EndLifetimes D Ξ τ :=
@@ -228,10 +192,10 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
               have he := hw.1.choose_spec.2.1.mpr rfl
               cases he
           | some αs =>
-              have hargs : ∀ i (hi : i < αs.length), αs[i] = Ξ.endLftFree αs[i] := by
+              have hargs : ∀ i (hi : i < αs.length), αs[i] = Ξ.endLft αs[i] := by
                 intro i hi
                 have hlive := hl.1 αs[i] (List.getElem_mem hi)
-                unfold BC.LftCtx.endLftFree
+                unfold BC.LftCtx.endLft
                 cases hα : αs[i] with
                 | none => exact (ite_self none).symm
                 | some a =>

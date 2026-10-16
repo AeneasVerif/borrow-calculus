@@ -605,7 +605,7 @@ private theorem BC.AdtLftForgettable.addLive_killOpt {Γ Ξ : BC.LftCtx}
 private theorem BC.SharedSubtype.sanBridge {Δb : BC.TyVarCtx} (hD : D.WellFormed)
     (Γ : BC.LftCtx) {a : BC.Value} (hw : a.WellFormedL D Δb) (hc : a.LCv []) :
     BC.SharedSubtype D Δb Γ a (a.sanitize []) ∧ BC.SharedSubtype D Δb Γ (a.sanitize []) a := by
-  have hws := (BC.Value.WellFormedL.sanitize_iff hD a []).mpr hw
+  have hws := BC.Value.WellFormedL.sanitize hD a [] hw
   have h := (BC.Value.layoutEquivalent_sanitize hD a [] hc hw).subtypeRecV hD Δb Γ ∅ hc hw hws
   exact ⟨h.1.toSharedRec hD hw, h.2.toSharedRec hD hws⟩
 
@@ -1863,7 +1863,7 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
             cases vis with
             | true =>
                 refine ⟨fun hvis => absurd hvis (by simp), ?_⟩
-                refine ih v (insert (BC.LftVar.ofOpt β) Α) _ hsz ?_ hal.2 h.2
+                refine ih v (insert β Α) _ hsz ?_ hal.2 h.2
                 intro δ hδ
                 rcases Finset.mem_insert.mp hδ with rfl | hδ'
                 · simpa only [BC.LftVar.monadLift_eq_ofOpt] using hne

@@ -213,7 +213,8 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   | @shrBorrow _ _ _ ℓ α₀ τ₀ α targetα τ_b τ'
       hv hτ hge hinner =>
       subst hv
-      injection (htarget.trans hτ)
+      injection (htarget.trans hτ) with hβ
+      simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hβ
       subst_vars
       obtain ⟨ρ_b, hread_b⟩ := hpl.envRead
       obtain ⟨π_l, vis, γ, v_l, hEl, hα₀γ, hrel_a⟩ := hwf.sbToSl hread_b
@@ -244,7 +245,8 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
         (hzr.elem (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
   | deadShrBorrow hv hτ hge hshared =>
       subst hv
-      injection (htarget.trans hτ)
+      injection (htarget.trans hτ) with hβ
+      simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hβ
       subst_vars
       obtain ⟨ρ_b, hread_b⟩ := hpl.envRead
       obtain ⟨_, hsourceWf⟩ := hwf.wellFormed_of_envRead hread_b

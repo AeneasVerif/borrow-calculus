@@ -162,7 +162,7 @@ theorem WriteRelated.box {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   exact .box rfl rfl (h hwInner hwInner' hs)
 
 theorem WriteRelated.mutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {source current promise promise' : Value} {α β : Option LftVar} {Pi Pi' : PathElems}
+    {source current promise promise' : Value} {α β : Option Lifetime} {Pi Pi' : PathElems}
     (hle : LftGe Γ α β) (hc : SharedSubtype D Δ Γ promise' promise)
     (h : WriteRelated D Δ Γ source Pi current Pi') :
     WriteRelated D Δ Γ (.mutBorrow α promise source) (.deref :: Pi)
@@ -173,7 +173,7 @@ theorem WriteRelated.mutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   exact .mutBorrow rfl rfl hle hc (h hwInner hwInner' hs)
 
 theorem WriteRelated.shrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {source current : Value} {α β : Option LftVar} {Pi Pi' : PathElems}
+    {source current : Value} {α β : Option Lifetime} {Pi Pi' : PathElems}
     (hle : LftGe Γ α β) (h : WriteRelated D Δ Γ source Pi current Pi') :
     WriteRelated D Δ Γ (.shrBorrow α source) (.deref :: Pi)
       (.shrBorrow β current) (.deref :: Pi') := by
@@ -185,7 +185,7 @@ theorem WriteRelated.shrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- Read-only reserved descent preserves both wrappers rather than treating
     a live reservation as an erasable or freely introducible loan. -/
 theorem WriteRelated.resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {source current p p' f f' : Value} {α α' β β' : Option LftVar}
+    {source current p p' f f' : Value} {α α' β β' : Option Lifetime}
     {Pi Pi' : PathElems}
     (ha : LftGe Γ α α') (hb : LftLe Γ β β')
     (hp : Compat D p p') (hf : SharedSubtype D Δ Γ f f')
@@ -198,7 +198,7 @@ theorem WriteRelated.resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   exact .resLoan rfl rfl ha hb hp (h hi hi' hs) hf
 
 theorem WriteRelated.source_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {source current : Value} {α : Option LftVar} {Pi Pi' : PathElems}
+    {source current : Value} {α : Option Lifetime} {Pi Pi' : PathElems}
     (hd : LftDead Γ α) (h : WriteRelated D Δ Γ source Pi current Pi') :
     WriteRelated D Δ Γ (.mutLoan α source) (.loan :: Pi) current Pi' := by
   intro new new' out out' hw hw' hs
@@ -206,7 +206,7 @@ theorem WriteRelated.source_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   exact .mutLoanDeadLeft rfl rfl hd (h hwInner hw' hs)
 
 theorem WriteRelated.source_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {source current : Value} {α : Option LftVar} {Pi Pi' : PathElems}
+    {source current : Value} {α : Option Lifetime} {Pi Pi' : PathElems}
     (h : WriteRelated D Δ Γ source Pi current Pi') :
     WriteRelated D Δ Γ (.shrLoan α source) (.loan :: Pi) current Pi' := by
   intro new new' out out' hw hw' hs
@@ -214,7 +214,7 @@ theorem WriteRelated.source_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   exact .shrLoanLeft rfl rfl (h hwInner hw' hs)
 
 theorem WriteRelated.target_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {source current : Value} {α : Option LftVar} {Pi Pi' : PathElems}
+    {source current : Value} {α : Option Lifetime} {Pi Pi' : PathElems}
     (h : WriteRelated D Δ Γ source Pi current Pi') :
     WriteRelated D Δ Γ source Pi (.mutLoan α current) (.loan :: Pi') := by
   intro new new' out out' hw hw' hs
@@ -222,7 +222,7 @@ theorem WriteRelated.target_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   exact .mutLoanRight rfl rfl ((h hw hwInner' hs).mono (Ctx.Le.kill_self _ _))
 
 theorem WriteRelated.target_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {source current : Value} {α : Option LftVar} {Pi Pi' : PathElems}
+    {source current : Value} {α : Option Lifetime} {Pi Pi' : PathElems}
     (h : WriteRelated D Δ Γ source Pi current Pi') :
     WriteRelated D Δ Γ source Pi (.shrLoan α current) (.loan :: Pi') := by
   intro new new' out out' hw hw' hs

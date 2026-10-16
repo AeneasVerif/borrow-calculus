@@ -6,7 +6,7 @@
   Both languages evaluate the selected branch `c` on `expand(s, c, Ω)`. The
   simulation composes guard agreement (`Env.WellFormed.guardsAgree_of_tag`):
   every conditional guarded by the switched symbol selects the observed value,
-  with `Env.SimInvariant.expand` (ExpandInvariant.lean) and
+  with `Env.SimInvariant.expandFn` (ExpandInvariant.lean) and
   `Env.toBCWithSymbols_expand` (Proofs/Expand.lean).
 -/
 module
@@ -40,18 +40,18 @@ theorem symbolic_switch_branch_state {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hinj : Function.Injective ν)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hplace : Place Γ Ω p .immut (.lit (some (s, vis)) ⟨transparent, .bool c⟩) π_v) :
-    Env.SimInvariant D Δ Γ [] (Ω.expand s c) ∧
-      (Ω.expand s c).toBCWithSymbols ν = (Ω.toBCWithSymbols ν).expand (ν s) c ∧
+    Env.SimInvariant D Δ Γ [] (Ω.expandFn s c) ∧
+      (Ω.expandFn s c).toBCWithSymbols ν = (Ω.toBCWithSymbols ν).expandFn (ν s) c ∧
       Ω.GuardsAgree s c ∧
       ∀ Γ₀ : LftCtx,
         (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
-        ∀ q ∈ (Ω.expand s c).bindings, ∀ {P name w},
+        ∀ q ∈ (Ω.expandFn s c).bindings, ∀ {P name w},
           Read q.2 P (.var name w) → w.Frozen Γ₀ := by
   have hwf : Env.WellFormed D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive.toWellFormed
   obtain ⟨ρ, hρ⟩ := hplace.envRead
   have hguards : Ω.GuardsAgree s c := hwf.guardsAgree_of_tag hρ
-  refine ⟨hinv.expand hguards, Env.toBCWithSymbols_expand hinj hguards, hguards, ?_⟩
+  refine ⟨hinv.expandFn hguards, Env.toBCWithSymbols_expand hinj hguards, hguards, ?_⟩
   intro Γ₀ hv
   exact Env.varPayloads_expand hv
 

@@ -42,6 +42,7 @@ module
 public import BorrowCheck.BC.Proofs.Substitution
 public import BorrowCheck.BC.Proofs.HR.ClosedRec
 public import BorrowCheck.BC.Proofs.HR.Desanitize
+public import BorrowCheck.Tactics.SubstFree
 
 @[expose] public section
 
@@ -107,13 +108,13 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
     (∀ {Γ : LftCtx} {Α : LftSet} {a b : Value}, Subtype D Δ Γ Α a b →
       a.WellFormedL D Δ → b.WellFormedL D Δ →
       ∀ {Γ' : LftCtx} {Α' : LftSet} {ins : Bool}, Ctx.Le Γ Γ' →
-        (∀ β ∈ Α.image (LftVar.sanitize []), ins = true ∨ LftDead Γ' β ∨
+        (∀ β ∈ Α, ins = true ∨ LftDead Γ' β ∨
           ∃ γ ∈ Α', LftLe Γ' β γ) →
         Forgettable D Δ Γ' Α' ins (b.sanitize []) →
         Forgettable D Δ Γ' Α' ins (a.sanitize [])) ∧
     (∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value},
       Forgettable D Δ Γ Α inside v → v.WellFormedL D Δ → True) := by
-  have hempty : ∀ {Γ' : LftCtx} {Α' : LftSet} {ins : Bool} (β : Option LftVar),
+  have hempty : ∀ {Γ' : LftCtx} {Α' : LftSet} {ins : Bool} (β : Option Lifetime),
       β ∈ (∅ : LftSet) →
         ins = true ∨ LftDead Γ' β ∨ ∃ γ ∈ Α', LftLe Γ' β γ := by simp
   refine subtypeBlock_closedRec (Δ := Δ) hD
@@ -123,12 +124,6 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
         Forgettable D Δ Γ' Α' ins b → Forgettable D Δ Γ' Α' ins a)
       (fun Γ q a b => SubtypeV.ForgetComp D Δ Γ q a b)
       (fun _ _ _ _ => True)
-      (fun _ _ => trivial)
-      (fun hΓ h _ _ _ hΓ' hΑ hb => h (hΓ.trans hΓ') hΑ hb)
-      (fun hΑ h _ _ _ hΓ' hΑ' hb => h hΓ' (fun β hβ => by
-        rcases hΑ β hβ with hmem | hdead
-        · exact hΑ' β hmem
-        · exact Or.inr (Or.inl (hΓ'.lftDead hdead))) hb)
       (fun _ _ _ _ _ _ _ _ => trivial)
       (fun _ _ _ _ _ _ h₀ h₁ _ _ _ hΓ hΑ hc => h₀ hΓ hΑ (h₁ hΓ hΑ hc))
       ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
@@ -176,13 +171,13 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       cases hb with
       | resLoan he hcurrent hfuture =>
           injection he
-          subst_vars
+          subst_free
           refine .resLoan rfl ?current ?future
           case future =>
             cases hfuture with
             | mutLoan he hfg hallow =>
                 injection he
-                subst_vars
+                subst_free
                 exact .mutLoan rfl (ihf hw.2.2.2.2 hw'.2.2.2.2 hca.2.2.2.2 hcb.2.2.2.2 hΓ hΑ hfg)
                   (hallow.imp_right fun hd => LftDead.leDead hd (hΓ.lftLe hβ))
             | _ => simp only [reduceCtorEq] at *
@@ -190,7 +185,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
             cases hcurrent with
             | mutBorrow he hpc hfg =>
                 injection he
-                subst_vars
+                subst_free
                 exact .mutBorrow rfl
                   (.transRule
                     (.transRule
@@ -210,12 +205,12 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       cases hb with
       | resBorrow he hcurrent =>
           injection he
-          subst_vars
+          subst_free
           apply Forgettable.resBorrow rfl
           cases hcurrent with
           | mutBorrow he hpc hfg =>
               injection he
-              subst_vars
+              subst_free
               exact .mutBorrow rfl
                 (.transRule
                   (.transRule
@@ -240,7 +235,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       cases hb with
       | resLoan he _ hfuture =>
           injection he
-          subst_vars
+          subst_free
           exact hfuture
       | _ => simp only [reduceCtorEq] at *
   case resBorrowRight =>
@@ -249,7 +244,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       cases hb with
       | resBorrow he hcurrent =>
           injection he
-          subst_vars
+          subst_free
           exact hcurrent
       | _ => simp only [reduceCtorEq] at *
   case fResLoan => intros; intros; trivial
@@ -267,7 +262,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       cases hb with
       | mutBorrow hb' hpc hcurrent =>
           injection hb'
-          subst_vars
+          subst_free
           exact .mutBorrow rfl
             (.transRule
               (.transRule (((hc.mono hΓ).mono (Ctx.Le.kill_self Γ' α)).kill_filterLe hΓ.lftLe)
@@ -292,7 +287,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       cases hb with
       | mutLoan hb' hforget hallow =>
           injection hb'
-          subst_vars
+          subst_free
           exact .mutLoan rfl (ih hwi hwi' hca.2 hcb.2 hΓ hΑ hforget)
             (hallow.imp_right fun hdead => LftDead.leDead hdead (hΓ.lftLe hle))
       | _ => simp only [reduceCtorEq] at *
@@ -305,7 +300,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       cases hb with
       | shrLoan hb' hforget hallow =>
           injection hb'
-          subst_vars
+          subst_free
           refine .shrLoan rfl (ih hwi hwi' hca.2 hcb.2 hΓ ?_ hforget) ?_
           · /- The target's own `Forgettable-SharedLoan` premise is exactly the
                justification the index needs for the lifetime
@@ -341,7 +336,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       cases hb with
       | box hb' hforget =>
           injection hb'
-          subst_vars
+          subst_free
           exact .box rfl (ih hwi hwi' hca hcb hΓ (fun _ _ => Or.inl rfl) hforget)
       | _ => simp only [reduceCtorEq] at *
   case tuple =>
@@ -383,7 +378,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       cases hb with
       | mutLoan hb' hforget hallow =>
           injection hb'
-          subst_vars
+          subst_free
           rcases hallow with rfl | hdead
           · /- Inside a mutable borrow the forgettability index is inert. -/
             exact (hsource.mono hΓ).change_alpha_inside
@@ -399,7 +394,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       cases hb with
       | mutLoan hb' hforget _ =>
           injection hb'
-          subst_vars
+          subst_free
           simp only [Value.ClosedIn] at hcb
           exact ih hwa (Value.WellFormedL.mutLoan_iff.mp hwb) hca hcb.2 hΓ hΑ hforget
       | _ => simp only [reduceCtorEq] at *
@@ -409,7 +404,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       cases hb with
       | shrLoan hb' hforget hallow =>
           injection hb'
-          subst_vars
+          subst_free
           simp only [Value.ClosedIn] at hcb
           refine ih hwa (Value.WellFormedL.shrLoan_iff.mp hwb) hca hcb.2 hΓ ?_ hforget
           /- As in `Subtype-SharedLoan`: the target loan the rule introduces is
@@ -440,9 +435,10 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       cases hb with
       | adt hb2 hdb _ _ hent hfg =>
           injection hb2 with hT hα2 hτ2
+          rw [LftVar.map_ofOpt_inj] at hα2
           subst hT; subst hα2; subst hτ2
           rw [hdb.unique hd] at hfg
-          refine .adt rfl hd hlenαd hlenτd
+          refine .adt rfl hd (by simpa using hlenαd) hlenτd
             (AdtLftForgettable.ofComp hd hlenα
               (fun i hi => LftComp.mono hΓ (hα i hi)) hent) ?_
           intro j hj hvj
@@ -458,6 +454,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
             (hfg j (by omega) hvj)
       | struct hb2 hdb _ _ hone hτf2 hfg =>
           injection hb2 with hT hα2 hτ2
+          rw [LftVar.map_ofOpt_inj] at hα2
           subst hT; subst hα2; subst hτ2
           rw [hdb.unique hd] at hone hτf2
           subst hτf2
@@ -471,9 +468,9 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
               List.ext_getElem (by simp [hlenτ]) (fun i h₀ h₁ => by
                 simp only [List.length_map] at h₀ h₁
                 simp only [List.getElem_map]
-                exact (hτ i h₀).toShape)⟩
+                exact (hτ i h₀).toShape), hca.2, hcb.2⟩
           have hdr : SubstHdrT D Δ Γ₀ T_d αs αs' τs τs' :=
-            SubstHdrT.ofPositional hD hndl hndt hsubwf (.inl hca.1) hlenα hα hlenτ hτ
+            SubstHdrT.ofPositional hD hndl hndt hsubwf hlenα hα hlenτ hτ
               (fun j hj hp _ _ _ hΓ' hs =>
                 .transRule hs (((hτ j hj).of_le hp).out_cov.mono hΓ').of_empty_alpha)
               (fun j hj hp _ _ _ hΓ' hs =>
@@ -486,7 +483,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
                 (hIH j hj).1 hp (hwτs _ (List.getElem_mem hj)) hΓ' hf)
               (fun j hj hp _ _ _ hΓ' hf =>
                 (hIH j hj).2 hp (hwτs' _ (List.getElem_mem (by omega))) hΓ' hf)
-          refine .struct rfl hd hlenαd hlenτd hone rfl ?_
+          refine .struct rfl hd (by simpa using hlenαd) hlenτd hone rfl ?_
           intro k hk
           have hk' : k < (T_d.ctor 0).fields.length := by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk
@@ -538,6 +535,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
         cases hb with
         | adt hb2 hdb _ _ hent hfg =>
             injection hb2 with hT hα hτ
+            rw [LftVar.map_ofOpt_inj] at hα
             subst hT; subst hα; subst hτ
             rw [hdb.unique hd] at hfg
             /- The induction is on derivations between locally closed values,
@@ -545,9 +543,10 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
                `TypeDecl.fieldTypes_forgettableLC` needs. -/
             intro τ hτmem
             exact (TypeDecl.fieldTypes_forgettableLC hD hd hlenτ'.symm
-              hwτs' hcb.2 hent hcb.1 hfg n hτmem).change_indices.of_empty_alpha
+              hwτs' hcb.2 hent hfg n hτmem).change_indices.of_empty_alpha
         | struct hb2 hdb _ _ hone hτf2 hfg =>
             injection hb2 with hT hα hτ
+            rw [LftVar.map_ofOpt_inj] at hα
             subst hT; subst hα; subst hτ
             rw [hdb.unique hd] at hone hτf2
             subst hτf2
@@ -586,7 +585,7 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
       | cons hb2 _ _ _ _ hfg =>
           injection hb2 with hT hn2 _ hυ
           subst hT; subst hn2; subst hυ
-          refine .struct rfl hd hlenα hlenτ hone rfl ?_
+          refine .struct rfl hd (by simpa using hlenα) hlenτ hone rfl ?_
           intro k hk
           have hfield := TypeDecl.fieldTypes_wellFormed hD hd (hwa.toWF hca) k hk
           exact ihfields k hk hfield.toL (hwυ' _ (List.getElem_mem (by omega)))
@@ -645,13 +644,7 @@ theorem Forgettable.of_subtypeRecLC {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have has := (forgettable_backward_closedRec hD).2.1 h hwa hwb (Ctx.Le.refl Γ)
     (fun β hβ => Or.inr (Or.inr ⟨β, hβ, LftLe.refl rfl⟩)) hbs
   rw [Value.sanitize_of_LC a [] hlc] at has
-  refine has.change_alpha (fun β hβ => ?_)
-  obtain ⟨β₀, hβ₀, rfl⟩ := Finset.mem_image.mp hβ
-  rcases β₀ with _ | ⟨x⟩ | b
-  · exact Or.inr (Or.inr ⟨none, hβ₀, LftLe.refl rfl⟩)
-  · exact Or.inr (Or.inr ⟨some (.free x), hβ₀, LftLe.refl rfl⟩)
-  · rw [LftVar.sanitize_nil_bound]
-    exact Or.inr (Or.inl .empty)
+  exact has
 
 /-- **Forgettability is preserved backwards along subtyping**, for a source
     closed outside its layout annotations. The source is compared with its
@@ -662,7 +655,7 @@ theorem Forgettable.of_subtypeRecV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (h : Subtype D Δ Γ Α a b)
     (hb : Forgettable D Δ Γ Α inside b) :
     Forgettable D Δ Γ Α inside a := by
-  have hwas := (Value.WellFormedL.sanitize_iff hD a []).mpr hwa
+  have hwas := Value.WellFormedL.sanitize hD a [] hwa
   have hback := (Value.sanitize_subtypes hD (Γ := Γ) (Α := Α) hlc hwa).2
   exact Forgettable.of_sanitize hD hlc hwa
     (Forgettable.of_subtypeRecLC hD hwas (Value.closedIn_sanitize a []) (.transRule hback h) hb)

@@ -283,7 +283,7 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       | refl he => subst he; exact hright.erase
       | resLoan he₀ he hα hβ gp gc gf =>
           injection he
-          subst_vars
+          subst_free
           have hr := Value.WellFormedL.resLoan_iff.mp hw
           have gc' := gc.erase.toSubtype
           refine .resLoanLeft rfl hr.1 (hr.1.symm.trans hr.2.1)
@@ -293,7 +293,7 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
               (Value.WellFormedL.mutLoan_iff.mpr hr.2.2.2.2) focus)
       | resLoanRight he hd hpc hcf g =>
           injection he
-          subst_vars
+          subst_free
           exact SubtypeDTFH.cut hD g h hw focus
       | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
@@ -332,7 +332,7 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       | refl he => subst he; exact hright.erase
       | resBorrow he₀ he hα hβ gp gf =>
           injection he
-          subst_vars
+          subst_free
           have hr := Value.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl (LftDead.leDead hd hα)
             (SubtypeDTFH.cut hD
@@ -340,7 +340,7 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
               (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | resBorrowRight he g =>
           injection he
-          subst_vars
+          subst_free
           exact SubtypeDTFH.cut hD g h hw focus
       | resLoanLeft he hpc hcf hs hce hf g =>
           subst he
@@ -381,7 +381,7 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       | refl he => subst he; exact hright.erase
       | resLoan he₀ he gα gβ gp gc gf =>
           injection he
-          subst_vars
+          subst_free
           have hr := Value.WellFormedL.resLoan_iff.mp hw
           have hz := Value.WellFormedL.resLoan_iff.mp hfinal
           exact .resLoan rfl rfl (.trans hα gα) (.trans gβ hβ)
@@ -391,7 +391,7 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
             (SubtypeDTFH.cut hD gf hf hr.2.2.2.2 focus)
       | resLoanRight he hd hpc hcf g =>
           injection he
-          subst_vars
+          subst_free
           have hz := Value.WellFormedL.resLoan_iff.mp hfinal
           exact .resLoanRight rfl (LftDead.leDead hd hα) hz.1 (hz.1.symm.trans hz.2.1)
             (SubtypeDTFH.cut hD g (.mutLoan rfl rfl hβ hf) hw focus)
@@ -434,7 +434,7 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       | refl he => subst he; exact hright.erase
       | resBorrow he₀ he gα gβ gp gf =>
           injection he
-          subst_vars
+          subst_free
           have hr := Value.WellFormedL.resBorrow_iff.mp hw
           have hz := Value.WellFormedL.resBorrow_iff.mp hfinal
           exact .resBorrow rfl rfl (.trans gα hα) (.trans hβ gβ)
@@ -442,7 +442,7 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
             (SubtypeDTFH.cut hD hf gf hz.2.2 (!focus))
       | resBorrowRight he g =>
           injection he
-          subst_vars
+          subst_free
           exact .resBorrowRight rfl
             (SubtypeDTFH.cut hD g (.mutBorrow rfl rfl hβ hf hp) hw focus)
       | resLoanLeft he hpc hcf hs hce hf g =>
@@ -501,8 +501,8 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
             (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | refl he => subst he; exact right
       | mutBorrow he₀ he hl gp gc =>
-          cases he
-          subst he₀; subst he₁
+          injection he
+          subst_free
           exact .mutBorrow rfl rfl (LftLe.trans hle hl)
             (SubtypeDTFH.cut hD hp gp (Value.WellFormedL.mutBorrow_iff.mp hfinal).2.1 (!focus))
             (SubtypeDTFH.cut hD gc (hc.retarget (AlphaRetarget.filterLe_le hl))
@@ -563,9 +563,9 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       | refl he => subst he; exact right
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow he₀ he hl g =>
-          cases he
-          subst he₀
-          exact .shrBorrow rfl he₁ (LftLe.trans hle hl)
+          injection he
+          subst_free
+          exact .shrBorrow rfl rfl (LftLe.trans hle hl)
             (SharedDTFH.cut hD g hs (Value.WellFormedL.shrBorrow_iff.mp hw) focus)
       | mutLoan _ he _ _ => cases he
       | shrLoan _ he _ _ => cases he
@@ -621,9 +621,9 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow _ he _ _ => cases he
       | mutLoan he₀ he hl g =>
-          cases he
-          subst he₀
-          exact .mutLoan rfl he₁ (LftLe.trans hl hle)
+          injection he
+          subst_free
+          exact .mutLoan rfl rfl (LftLe.trans hl hle)
             (SubtypeDTFH.cut hD g h (Value.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoan _ he _ _ => cases he
       | shrLoanSubsumed he₀ he hm hl g =>
@@ -642,17 +642,17 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           exact .shrLoanDeadLeft rfl rfl hd
             (SubtypeDTFH.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRight he₀ he g hf =>
-          cases he
-          subst he₀
-          exact .mutLoanRight rfl he₁
+          injection he
+          subst_free
+          exact .mutLoanRight rfl rfl
             (SubtypeDTFH.cut hD
               (g.transport (Nat.le_refl _) (Ctx.Le.kill_le hle) AlphaRetarget.same)
               (h.transport (Nat.le_refl _) (Ctx.Le.kill_self Γ _) AlphaRetarget.same)
               hw focus) hf
       | mutLoanSame he₀ he g =>
-          cases he
-          subst he₀
-          exact .mutLoanSame rfl he₁ (SubtypeDTFH.cut hD g h hw focus)
+          injection he
+          subst_free
+          exact .mutLoanSame rfl rfl (SubtypeDTFH.cut hD g h hw focus)
       | shrLoanRight _ he _ => cases he
       | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
@@ -686,9 +686,9 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       | shrBorrow _ he _ _ => cases he
       | mutLoan _ he _ _ => cases he
       | shrLoan he₀ he hl g =>
-          cases he
-          subst he₀
-          exact .shrLoan rfl he₁ (LftLe.trans hl hle)
+          injection he
+          subst_free
+          exact .shrLoan rfl rfl (LftLe.trans hl hle)
             (SubtypeDTFH.cut hD
               (g.transport (Nat.le_refl _) (Ctx.Le.refl Γ) (AlphaRetarget.same.insert_le hle))
               h (Value.WellFormedL.shrLoan_iff.mp hw) focus)
@@ -710,9 +710,9 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       | mutLoanRight _ he _ _ => cases he
       | mutLoanSame _ he _ => cases he
       | shrLoanRight he₀ he g =>
-          cases he
-          subst he₀
-          exact .shrLoanRight rfl he₁
+          injection he
+          subst_free
+          exact .shrLoanRight rfl rfl
             (SubtypeDTFH.cut hD
               (g.transport (Nat.le_refl _) (Ctx.Le.refl Γ) (AlphaRetarget.same.insert_le hle))
               h hw focus)
@@ -748,9 +748,9 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       | shrBorrow _ he _ _ => cases he
       | mutLoan _ he _ _ => cases he
       | shrLoan he₀ he hl g =>
-          cases he
-          subst he₀
-          exact .shrLoanSubsumed rfl he₁ hm (LftLe.trans hl hle)
+          injection he
+          subst_free
+          exact .shrLoanSubsumed rfl rfl hm (LftLe.trans hl hle)
             (SubtypeDTFH.cut hD
               (g.transport (Nat.le_refl _) (Ctx.Le.refl Γ)
                 (AlphaRetarget.same.insert_head (Or.inr ⟨_, hm, hle⟩)))
@@ -773,8 +773,8 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       | mutLoanRight _ he _ _ => cases he
       | mutLoanSame _ he _ => cases he
       | shrLoanRight he₀ he g =>
-          cases he
-          subst he₀; subst he₁
+          injection he
+          subst_free
           exact SubtypeDTFH.cut hD
             (g.transport (Nat.le_refl _) (Ctx.Le.refl Γ)
               (AlphaRetarget.same.insert_head (Or.inr ⟨_, hm, hle⟩)))
@@ -982,9 +982,9 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow _ he _ _ => cases he
       | mutLoan he₀ he hl g =>
-          cases he
-          subst he₀
-          exact .mutLoanDeadLeft rfl he₁ (LftDead.leDead hd hl)
+          injection he
+          subst_free
+          exact .mutLoanDeadLeft rfl rfl (LftDead.leDead hd hl)
             (SubtypeDTFH.cut hD g h (Value.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoan _ he _ _ => cases he
       | shrLoanSubsumed he₀ he hm hl g =>
@@ -1003,13 +1003,13 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           exact .shrLoanDeadLeft rfl rfl hd'
             (SubtypeDTFH.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRight he₀ he g hf =>
-          cases he
-          subst he₀; subst he₁
+          injection he
+          subst_free
           exact SubtypeDTFH.cut hD
             (g.transport (Nat.le_refl _) (Ctx.Le.kill_dead hd) AlphaRetarget.same) h hw focus
       | mutLoanSame he₀ he g =>
-          cases he
-          subst he₀; subst he₁
+          injection he
+          subst_free
           exact SubtypeDTFH.cut hD g h hw focus
       | shrLoanRight _ he _ => cases he
       | adt _ he _ _ _ _ _ => cases he
@@ -1044,9 +1044,9 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       | shrBorrow _ he _ _ => cases he
       | mutLoan _ he _ _ => cases he
       | shrLoan he₀ he hl g =>
-          cases he
-          subst he₀
-          exact .shrLoanDeadLeft rfl he₁ (LftDead.leDead hd hl)
+          injection he
+          subst_free
+          exact .shrLoanDeadLeft rfl rfl (LftDead.leDead hd hl)
             (SubtypeDTFH.cut hD
               (g.transport (Nat.le_refl _) (Ctx.Le.refl Γ) (AlphaRetarget.same.insert_dead hd))
               h (Value.WellFormedL.shrLoan_iff.mp hw) focus)
@@ -1068,8 +1068,8 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       | mutLoanRight _ he _ _ => cases he
       | mutLoanSame _ he _ => cases he
       | shrLoanRight he₀ he g =>
-          cases he
-          subst he₀; subst he₁
+          injection he
+          subst_free
           exact SubtypeDTFH.cut hD
             (g.transport (Nat.le_refl _) (Ctx.Le.refl Γ) (AlphaRetarget.same.insert_dead hd))
             h hw focus
@@ -1151,16 +1151,16 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           | mutLoanSame _ he _ => cases he
           | shrLoanRight _ he _ => cases he
           | adt he₀ he hd' hnα' hl' hnσ g =>
-              cases he
-              subst he₀
+              injection he
+              subst_free
               have hc := SubtypeDTF.adt_comp_of_smaller hD small (by omega)
                 hd' hw hnα' hl' hnσ g
               exact hc.1 Variance.le_refl (Ctx.Le.refl Γ) (by lcv_close) (by lcv_close) hright.erase
           | cons _ he _ _ _ _ => cases he
           | consAdt he₀ he hd' hnα' hnσ hc hi hf hnυ g =>
-              cases he
+              injection he
+              subst_free
               obtain rfl := hd'.unique hd
-              subst he₀; subst hf
               refine .consAdt rfl rfl hd (by omega) (hnσ.trans hnτ) ?_ hi rfl ?_ ?_
               · intro j hj
                 exact (hc j hj).trans ((hτ j (by omega)).erase.compat hD
@@ -1170,9 +1170,9 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
                 sorry
           | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
           | adtStructAdt he₀ he hd' hone hnα₀ hnα₁ hnσ hc g =>
-              cases he
+              injection he
+              subst_free
               obtain rfl := hd'.unique hd
-              subst he₀
               refine .adtStructAdt rfl rfl hd hone hnα₀ (by omega) (hnσ.trans hnτ) ?_ ?_
               · intro j hj
                 exact (hc j hj).trans ((hτ j (by omega)).erase.compat hD
@@ -1290,9 +1290,9 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       | mutLoanSame _ he _ => cases he
       | shrLoanRight _ he _ => cases he
       | adt he₀ he hd' hnα₀ hl hnσ g =>
-          cases he
+          injection he
+          subst_free
           obtain rfl := hd'.unique hd
-          subst he₀
           cases focus with
           | true =>
               simp only [↓reduceIte] at small
@@ -1301,7 +1301,7 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
                   (by lcv_close) (by lcv_close) hright.erase
           | false =>
               simp only [Bool.false_eq_true, ↓reduceIte] at small
-              refine .adtStructAdt rfl he₁ hd hone (by omega) hnα' (hnσ.trans hnτ) ?_ ?_
+              refine .adtStructAdt rfl rfl hd hone (by omega) hnα' (hnσ.trans hnτ) ?_ ?_
               · intro j hj
                 exact ((g j hj).erase.compat hD
                   ((Value.WellFormedL.adt_iff.mp hw).2 _ (List.getElem_mem hj))).trans
@@ -1310,12 +1310,12 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
                 sorry
       | cons _ he _ _ _ _ => cases he
       | consAdt he₀ he hd' hnα₀ hnσ hg hi htf hnυ g =>
-          cases he
+          injection he
+          subst_free
           obtain rfl := hd'.unique hd
           have hi0 := Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ (hone ▸ hi))
           subst hi0
-          subst he₀; subst htf
-          refine .consAdt rfl he₁ hd hnα' (hnσ.trans hnτ)
+          refine .consAdt rfl rfl hd hnα' (hnσ.trans hnτ)
             (fun j hj => (hg j hj).trans (hc j (by omega))) (by omega) rfl ?_ ?_
           · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
           · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
@@ -1551,14 +1551,14 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | refl he => subst he; exact hright.erase
       | resLoan he₀ he _ hβ _ _ gf =>
           injection he
-          subst_vars
+          subst_free
           have hr := Value.WellFormedL.resLoan_iff.mp hw
           exact .resLoanLeft rfl hr.1 (hr.1.symm.trans hr.2.1)
             (SharedDTFH.cut hD (.mutLoan rfl rfl hβ gf) h
               (Value.WellFormedL.mutLoan_iff.mpr hr.2.2.2.2) focus)
       | resLoanRightF he hd hpc hcf g =>
           injection he
-          subst_vars
+          subst_free
           exact SharedDTFH.cut hD g h hw focus
       | resLoanLeft he hpc hcf g =>
           subst he
@@ -1593,7 +1593,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | refl he => subst he; exact hright.erase
       | resBorrow he₀ he hα hβ gp gf =>
           injection he
-          subst_vars
+          subst_free
           have hr := Value.WellFormedL.resBorrow_iff.mp hw
           exact .resBorrowLeft rfl (LftDead.leDead hd hα)
             (SharedDTFH.cut hD
@@ -1601,7 +1601,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
               (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | resBorrowRightF he g =>
           injection he
-          subst_vars
+          subst_free
           exact SharedDTFH.cut hD g h hw focus
       | resLoanLeft he hpc hcf g =>
           subst he
@@ -1638,7 +1638,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | refl he => subst he; exact hright.erase
       | resLoan he₀ he gα gβ gp gc gf =>
           injection he
-          subst_vars
+          subst_free
           have hr := Value.WellFormedL.resLoan_iff.mp hw
           exact .resLoan rfl rfl (.trans hα gα) (.trans gβ hβ)
             (gp.trans hp)
@@ -1646,7 +1646,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
             (SharedDTFH.cut hD gf hf hr.2.2.2.2 focus)
       | resLoanRightF he hd hpc hcf g =>
           injection he
-          subst_vars
+          subst_free
           have hz := Value.WellFormedL.resLoan_iff.mp hfinal
           exact .resLoanRightF rfl (LftDead.leDead hd hα) hz.1 (hz.1.symm.trans hz.2.1)
             (SharedDTFH.cut hD g (.mutLoan rfl rfl hβ hf) hw focus)
@@ -1685,7 +1685,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | refl he => subst he; exact hright.erase
       | resBorrow he₀ he gα gβ gp gf =>
           injection he
-          subst_vars
+          subst_free
           have hr := Value.WellFormedL.resBorrow_iff.mp hw
           have hz := Value.WellFormedL.resBorrow_iff.mp hfinal
           exact .resBorrow rfl rfl (.trans gα hα) (.trans hβ gβ)
@@ -1693,7 +1693,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
             (SharedDTFH.cut hD hf gf hz.2.2 (!focus))
       | resBorrowRightF he g =>
           injection he
-          subst_vars
+          subst_free
           exact .resBorrowRightF rfl
             (SharedDTFH.cut hD g (.mutBorrow rfl rfl hβ hf hp) hw focus)
       | resLoanLeft he hpc hcf g =>
@@ -1748,8 +1748,8 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
             (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | refl he => subst he; exact right
       | mutBorrow he₀ he hl gp gc =>
-          cases he
-          subst he₀; subst he₁
+          injection he
+          subst_free
           exact .mutBorrow rfl rfl (LftLe.trans hle hl)
             (SharedDTFH.cut hD hp gp (Value.WellFormedL.mutBorrow_iff.mp hfinal).2.1 (!focus))
             (SharedDTFH.cut hD gc hc (Value.WellFormedL.mutBorrow_iff.mp hw).2.2 focus)
@@ -1803,9 +1803,9 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | refl he => subst he; exact right
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow he₀ he hl g =>
-          cases he
-          subst he₀
-          exact .shrBorrow rfl he₁ (LftLe.trans hle hl)
+          injection he
+          subst_free
+          exact .shrBorrow rfl rfl (LftLe.trans hle hl)
             (SharedDTFH.cut hD g hs (Value.WellFormedL.shrBorrow_iff.mp hw) focus)
       | mutLoan _ he _ _ => cases he
       | shrLoan _ he _ => cases he
@@ -1855,9 +1855,9 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow _ he _ _ => cases he
       | mutLoan he₀ he hl g =>
-          cases he
-          subst he₀
-          exact .mutLoan rfl he₁ (LftLe.trans hl hle)
+          injection he
+          subst_free
+          exact .mutLoan rfl rfl (LftLe.trans hl hle)
             (SharedDTFH.cut hD g h (Value.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoan _ he _ => cases he
       | box _ he _ => cases he
@@ -1872,9 +1872,9 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           exact .shrLoanLeft rfl rfl
             (SharedDTFH.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRight he₀ he g =>
-          cases he
-          subst he₀
-          exact .mutLoanRight rfl he₁
+          injection he
+          subst_free
+          exact .mutLoanRight rfl rfl
             (SharedDTFH.cut hD
               (g.transport (Nat.le_refl _) (Ctx.Le.kill_le hle))
               (h.transport (Nat.le_refl _) (Ctx.Le.kill_self Γ _))
@@ -1912,9 +1912,9 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | shrBorrow _ he _ _ => cases he
       | mutLoan _ he _ _ => cases he
       | shrLoan he₀ he g =>
-          cases he
-          subst he₀
-          exact .shrLoan rfl he₁
+          injection he
+          subst_free
+          exact .shrLoan rfl rfl
             (SharedDTFH.cut hD g h (Value.WellFormedL.shrLoan_iff.mp hw) focus)
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
@@ -1929,9 +1929,9 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
             (SharedDTFH.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRight _ he _ => cases he
       | shrLoanRight he₀ he g =>
-          cases he
-          subst he₀
-          exact .shrLoanRight rfl he₁ (SharedDTFH.cut hD g h hw focus)
+          injection he
+          subst_free
+          exact .shrLoanRight rfl rfl (SharedDTFH.cut hD g h hw focus)
       | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
       | consAdt _ he _ _ _ _ _ _ _ _ => cases he
@@ -2117,9 +2117,9 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow _ he _ _ => cases he
       | mutLoan he₀ he hl g =>
-          cases he
-          subst he₀
-          exact .mutLoanDeadLeft rfl he₁ (LftDead.leDead hd hl)
+          injection he
+          subst_free
+          exact .mutLoanDeadLeft rfl rfl (LftDead.leDead hd hl)
             (SharedDTFH.cut hD g h (Value.WellFormedL.mutLoan_iff.mp hw) focus)
       | shrLoan _ he _ => cases he
       | box _ he _ => cases he
@@ -2134,8 +2134,8 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           exact .shrLoanLeft rfl rfl
             (SharedDTFH.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRight he₀ he g =>
-          cases he
-          subst he₀; subst he₁
+          injection he
+          subst_free
           exact SharedDTFH.cut hD
             (g.transport (Nat.le_refl _) (Ctx.Le.kill_dead hd)) h hw focus
       | shrLoanRight _ he _ => cases he
@@ -2171,9 +2171,9 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | shrBorrow _ he _ _ => cases he
       | mutLoan _ he _ _ => cases he
       | shrLoan he₀ he g =>
-          cases he
-          subst he₀
-          exact .shrLoanLeft rfl he₁
+          injection he
+          subst_free
+          exact .shrLoanLeft rfl rfl
             (SharedDTFH.cut hD g h (Value.WellFormedL.shrLoan_iff.mp hw) focus)
       | box _ he _ => cases he
       | tuple _ he _ _ => cases he
@@ -2188,8 +2188,8 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
             (SharedDTFH.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
       | mutLoanRight _ he _ => cases he
       | shrLoanRight he₀ he g =>
-          cases he
-          subst he₀; subst he₁
+          injection he
+          subst_free
           exact SharedDTFH.cut hD g h hw focus
       | adt _ he _ _ _ _ _ => cases he
       | cons _ he _ _ _ _ => cases he
@@ -2256,17 +2256,17 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           | mutLoanRight _ he _ => cases he
           | shrLoanRight _ he _ => cases he
           | adt he₀ he hd' hnα' hl' hnσ gs =>
-              cases he
-              subst he₀
+              injection he
+              subst_free
               have hc := SharedDTF.adt_comp_of_smaller hD small (by omega)
                 hd' hw hnα' hl' hnσ gs
               exact hc.1 Variance.le_refl (Ctx.Le.refl Γ)
                 (by lcv_close) (by lcv_close) hright.erase
           | cons _ he _ _ _ _ => cases he
           | consAdt he₀ he hd' hnα' hnσ hc hi hf hnυ g =>
-              cases he
+              injection he
+              subst_free
               obtain rfl := hd'.unique hd
-              subst he₀; subst hf
               refine .consAdt rfl rfl hd (by omega) (hnσ.trans hnτ) ?_ hi rfl ?_ ?_
               · intro j hj
                 exact (hc j hj).trans (SharedDTF.adtArgCompat hD hnτ (fun j hj => (hτs j hj).erase) hargs j (by omega))
@@ -2275,9 +2275,9 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
                 sorry
           | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
           | adtStructAdt he₀ he hd' hone hnα₀ hnα₁ hnσ hc g =>
-              cases he
+              injection he
+              subst_free
               obtain rfl := hd'.unique hd
-              subst he₀
               refine .adtStructAdt rfl rfl hd hone hnα₀ (by omega) (hnσ.trans hnτ) ?_ ?_
               · intro j hj
                 exact (hc j hj).trans (SharedDTF.adtArgCompat hD hnτ (fun j hj => (hτs j hj).erase) hargs j (by omega))
@@ -2424,9 +2424,9 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
       | adt he₀ he hd' hnα' hl hnσ gs =>
-          cases he
+          injection he
+          subst_free
           obtain rfl := hd'.unique hd
-          subst he₀
           cases focus with
           | true =>
               simp only [↓reduceIte] at small
@@ -2435,7 +2435,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
                 (by lcv_close) (by lcv_close) hright.erase
           | false =>
               simp only [Bool.false_eq_true, ↓reduceIte] at small
-              refine .adtStruct rfl he₁ hd (by omega) hone (hnσ.trans hnτ) ?_ rfl ?_ ?_
+              refine .adtStruct rfl rfl hd (by omega) hone (hnσ.trans hnτ) ?_ rfl ?_ ?_
               · intro j hj
                 exact (SharedDTF.adtArgCompat hD hnσ (fun j hj => (gs j hj).erase)
                   (Value.WellFormedL.adt_iff.mp hw).2 j hj).trans (hc j (by omega))
@@ -2444,21 +2444,21 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
                 sorry
       | cons _ he _ _ _ _ => cases he
       | consAdt he₀ he hd' hnα' hnσ hg hi htf hnᵥ g =>
-          cases he
+          injection he
+          subst_free
           obtain rfl := hd'.unique hd
           have hi0 := Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ (hone ▸ hi))
           subst hi0
-          subst he₀; subst htf
-          exact .cons rfl he₁ (hnσ.trans hnτ)
+          exact .cons rfl rfl (hnσ.trans hnτ)
             (fun j hj => (hg j hj).trans (hc j (by omega))) (hnᵥ.trans hnυ)
             (fun k hk => SharedDTFH.cut hD (g k hk) (hυ k (by omega))
               ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus)
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
       | adtStructAdt he₀ he hd' hone' hnα₀ hnα₁ hnσ hg g =>
-          cases he
+          injection he
+          subst_free
           obtain rfl := hd'.unique hd
-          subst he₀
-          refine .adtStruct rfl he₁ hd hnα₀ hone (hnσ.trans hnτ)
+          refine .adtStruct rfl rfl hd hnα₀ hone (hnσ.trans hnτ)
             (fun j hj => (hg j hj).trans (hc j (by omega))) rfl ?_ ?_
           · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
           · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
@@ -2505,9 +2505,9 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | mutLoanRight _ he _ => cases he
       | shrLoanRight _ he _ => cases he
       | adt he₀ he hd' hnα₀ hl hnσ gs =>
-          cases he
+          injection he
+          subst_free
           obtain rfl := hd'.unique hd
-          subst he₀
           cases focus with
           | true =>
               simp only [↓reduceIte] at small
@@ -2516,7 +2516,7 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
                 (by lcv_close) (by lcv_close) hright.erase
           | false =>
               simp only [Bool.false_eq_true, ↓reduceIte] at small
-              refine .adtStructAdt rfl he₁ hd hone (by omega) hnα' (hnσ.trans hnτ) ?_ ?_
+              refine .adtStructAdt rfl rfl hd hone (by omega) hnα' (hnσ.trans hnτ) ?_ ?_
               · intro j hj
                 exact (SharedDTF.adtArgCompat hD hnσ (fun j hj => (gs j hj).erase)
                   (Value.WellFormedL.adt_iff.mp hw).2 j hj).trans (hc j (by omega))
@@ -2524,12 +2524,12 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
                 sorry
       | cons _ he _ _ _ _ => cases he
       | consAdt he₀ he hd' hnα₀ hnσ hg hi htf hnυ g =>
-          cases he
+          injection he
+          subst_free
           obtain rfl := hd'.unique hd
           have hi0 := Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ (hone ▸ hi))
           subst hi0
-          subst he₀; subst htf
-          refine .consAdt rfl he₁ hd hnα' (hnσ.trans hnτ)
+          refine .consAdt rfl rfl hd hnα' (hnσ.trans hnτ)
             (fun j hj => (hg j hj).trans (hc j (by omega))) (by omega) rfl ?_ ?_
           · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
           · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).

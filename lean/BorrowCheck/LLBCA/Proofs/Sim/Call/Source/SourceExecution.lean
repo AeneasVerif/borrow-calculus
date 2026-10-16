@@ -294,7 +294,7 @@ private theorem source_statement_step
             intro hm
             exact hnotImported (himported (Finset.mem_union_left _ hm))
           have hselect : ∃ Out_c,
-              BC.EvalBlock D f_d.tyVarCtx Ξ (Ω_s.expand s c)
+              BC.EvalBlock D f_d.tyVarCtx Ξ (Ω_s.expandFn s c)
                 (if c then b_true else b_false) Out_c ∧ Out_c ⊆ Out := by
             cases c with
             | true => exact ⟨_, htrue, fun o ho => hout (Or.inl ho)⟩
@@ -313,29 +313,29 @@ private theorem source_statement_step
             symbolic_switch_branch_state hinj hinv hplace
           rw [hguard] at himage
           have hb' : BC.Env.LayoutEquivalent D
-              ((E.expand s_r c).toBCWithSymbols ν)
-              (instantiateEnvWithSymbols ν₀ σ (Ω_s.expand s c)) := by
+              ((E.expandFn s_r c).toBCWithSymbols ν)
+              (instantiateEnvWithSymbols ν₀ σ (Ω_s.expandFn s c)) := by
             rw [himage, instantiateEnvWithSymbols_expand c havoid hw]
-            exact hb.expand s c
+            exact hb.expandFn s c
           have hw' := BC.Env.expand_wellFormed hD s c hw
-          have hsubset : (Ω_s.expand s c).symbols ⊆ Ω_s.symbols :=
+          have hsubset : (Ω_s.expandFn s c).symbols ⊆ Ω_s.symbols :=
             BC.Env.symbols_expand_subset s c _
           have hp' : PreparedSourceNamespace (imported.image ν₀)
-              ((∅ : Finset SymbolId).image ν₀) (Ω_s.expand s c) := by
+              ((∅ : Finset SymbolId).image ν₀) (Ω_s.expandFn s c) := by
             unfold PreparedSourceNamespace at hprepared ⊢
             exact hprepared.mono_left (Finset.union_subset_union hsubset (Finset.Subset.refl _))
           have hguardsOut : ∀ q ∈ E.outFrames.bindings, q.2.GuardsAgree s_r c :=
             fun q hq => hagreeE.outFrames hq
           have hnotOut := hsaved.toBC_symbols_not_mem hnotSaved
-          have hsaved' : FrameTransport saved (E.expand s_r c).outFrames := by
+          have hsaved' : FrameTransport saved (E.expandFn s_r c).outFrames := by
             rw [Env.expand_outFrames]
             have hnot : ∀ q ∈ saved.bindings, s_r ∉ q.2.toBC.symbols :=
               fun q hq hm => hnotSaved (Env.symbols_of_mem hq
                 (Value.toBC_symbols_subset q.2 hm))
-            exact hsaved.expand hnot hguardsOut
-          have hf' : FrameTransport E.outFrames (E.expand s_r c).outFrames := by
+            exact hsaved.expandFn hnot hguardsOut
+          have hf' : FrameTransport E.outFrames (E.expandFn s_r c).outFrames := by
             rw [Env.expand_outFrames]
-            exact (FrameTransport.refl _).expand hnotOut hguardsOut
+            exact (FrameTransport.refl _).expandFn hnotOut hguardsOut
           have hget_c : branches[BC.Literal.Val.bool c]? = some (if c then b_true else b_false) := by
             cases c with
             | true => exact hget_true

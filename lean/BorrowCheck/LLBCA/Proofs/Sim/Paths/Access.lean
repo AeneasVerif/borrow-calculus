@@ -19,20 +19,7 @@ private theorem BC.Values.AllValidLifetimes.of_getElem?
     (hal : BC.Values.AllValidLifetimes Γ τs)
     (hget : τs[i]? = some τ) :
     τ.AllValidLifetimes Γ := by
-  induction τs generalizing i with
-  | nil => simp at hget
-  | cons head tail ih =>
-      cases i with
-      | zero =>
-          simp only [List.getElem?_cons_zero,
-            Option.some.injEq] at hget
-          subst head
-          rw [BC.Values.AllValidLifetimes] at hal
-          exact hal.1
-      | succ i =>
-          simp only [List.getElem?_cons_succ] at hget
-          rw [BC.Values.AllValidLifetimes] at hal
-          exact ih hal.2 hget
+  exact hal τ (List.mem_of_getElem? hget)
 
 /-- **Under `Env.ClosedCycles`, BC can never reach a cyclic mutable loan.**
 
@@ -216,17 +203,23 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hP
       subst hPi
       rcases toBC_mutLoan_inv hwf.fnPtrShaped hto with
-        ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨ℓ, Α_c, α, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨α', v_inner, rfl, rfl, hto_inner⟩ | hhidden
-      · exact (hdead.not_live hal.2.1).elim
+        ⟨ℓ, α₀, α, τ_f, τs, rfl, hα, hlatest⟩ |
+        ⟨ℓ, Α_c, α, τ_f, τs, rfl, -, hlatest⟩ |
+        ⟨α₀, α, v_inner, τ_f, τs, rfl, hα, hlatest⟩ |
+        ⟨α', v_inner, rfl, hα, hto_inner⟩ | hhidden
+      · rw [BC.LftVar.monadLift_eq_some_free] at hα
+        subst hα
+        exact (hdead.not_live hal.2.1).elim
       · /- A *visible* cyclic mutable loan cannot be refuted by the dead/live
            clash — its lifetime is optional — but `Env.ClosedCycles` puts it
            inside its own cyclic mutable borrow, which BC cannot enter. -/
         exact (hclosed.cyclicMutLoan_absurd hnc hread).elim
-      · exact (hdead.not_live hal.2.1).elim
-      · obtain ⟨v', hpe, hto', hup, hrd⟩ :=
+      · rw [BC.LftVar.monadLift_eq_some_free] at hα
+        subst hα
+        exact (hdead.not_live hal.2.1).elim
+      · rw [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hα
+        subst hα
+        obtain ⟨v', hpe, hto', hup, hrd⟩ :=
           ih hk v_inner (pre ++ [PathElem.loan])
             (by
               obtain ⟨pos, projs⟩ := pre
@@ -246,9 +239,10 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
           · cases he
           · cases he
           · injection he with ha hf
-            subst ha
-            rw [BC.Value.AllValidLifetimes] at hl
-            exact (BC.LftLiveOpt.not_dead hl.1 hdead).elim
+            rw [BC.Value.AllValidLifetimes_mutLoan] at hl
+            cases hdead with
+            | empty => cases ha
+            | mem hnot => exact (BC.LftDead.not_live (.mem hnot) (by simpa using hl.1)).elim
           · cases he
   | enterSharedLoan _ hkne _ _ _ _ =>
       intro hk
@@ -262,7 +256,8 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       case resLoanReserved =>
         intro ℓ α₀ α p current vis β₀ β f ts he ht
         subst v
-        cases ht
+        injection ht with _ _ hc _ _
+        subst hc
         obtain ⟨v', hpe, hto', hup, hrd⟩ := ih hk current (pre ++ [PathElem.loan])
           (hread.append (.resLoan rfl rfl (.base rfl rfl)))
           (by simpa using hnc) (by simpa using hwf.2.2.2.1) hal.2.2.2.2.1
@@ -273,7 +268,8 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       case activatedResLoan =>
         intros; rename_i he ht
         subst v
-        cases ht
+        injection ht with ha
+        subst_free
         exact (BC.LftDead.iff_not_liveNonempty.mp hwf.1 hlive).elim
       case mutLoanHidden =>
         intros; rename_i he ht
@@ -503,36 +499,36 @@ theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value}
       exact hal
   | derefBox hv hP hPi _ ih =>
       subst hv; subst hP; subst hPi
-      rw [BC.Value.AllValidLifetimes] at hal
+      rw [BC.Value.AllValidLifetimes_box] at hal
       exact ih hal
   | derefMutBorrow hv hP hPi _ _ ih =>
       subst hv; subst hP; subst hPi
-      rw [BC.Value.AllValidLifetimes] at hal
+      rw [BC.Value.AllValidLifetimes_mutBorrow] at hal
       exact ih hal.2.2
   | derefSharedBorrow hv hP hPi _ _ ih =>
       subst hv; subst hP; subst hPi
-      rw [BC.Value.AllValidLifetimes] at hal
+      rw [BC.Value.AllValidLifetimes_shrBorrow] at hal
       exact ih hal.2
   | enterMutableLoan hv hdead hP hPi _ ih =>
       subst hv; subst hP; subst hPi
-      rw [BC.Value.AllValidLifetimes] at hal
+      rw [BC.Value.AllValidLifetimes_mutLoan] at hal
       exact ih hal.2
   | enterSharedLoan hv hk hP hPi _ ih =>
       subst hv; subst hP; subst hPi
-      rw [BC.Value.AllValidLifetimes] at hal
+      rw [BC.Value.AllValidLifetimes_shrLoan] at hal
       exact ih hal.2
   | enterReservedLoan hv hl hk hP hPi _ ih =>
       subst hv; subst hP; subst hPi
-      rw [BC.Value.AllValidLifetimes] at hal
+      rw [BC.Value.AllValidLifetimes_resLoan] at hal
       exact ih hal.2.2.2.1
   | fieldTuple hv hlookup hP hPi _ ih =>
       rename_i component target types index rest pi capa
       subst hv; subst hP; subst hPi
-      rw [BC.Value.AllValidLifetimes] at hal
+      rw [BC.Value.AllValidLifetimes_tuple] at hal
       exact ih (BC.Values.AllValidLifetimes.of_getElem? hal hlookup)
   | fieldCons hv hlookup hP hPi _ ih =>
       subst hv; subst hP; subst hPi
-      simp only [BC.Value.AllValidLifetimes] at hal
+      rw [BC.Value.AllValidLifetimes_cons] at hal
       exact ih (BC.Values.AllValidLifetimes.of_getElem? hal hlookup)
 
 theorem access_toBC_allLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}

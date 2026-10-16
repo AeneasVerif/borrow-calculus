@@ -121,27 +121,18 @@ theorem Value.TrivEquivalent.subtypeRec {D : DeclCtx} {v w : Value}
 
 /-- `killOpt` is the identity on a valid lifetime. -/
 private theorem LftCtx.killOpt_eq_self' {Γ' : LftCtx} {α : Option LftVar}
-    (h : LftLiveOpt Γ' α) : Γ'.killOpt α = α :=
-  LftCtx.endLft_eq_self h
+    (h : LftLiveOptV Γ' α) : Γ'.killOpt α = α := by
+  obtain ⟨a, rfl, ha⟩ := h
+  rw [LftCtx.killOpt_ofOpt, LftCtx.endLft_eq_self ha]
 
 /-- `killOpt` is the identity on a list of valid lifetimes. -/
-private theorem LftCtx.map_killOpt_eq_self' {Γ' : LftCtx} {αs : List (Option LftVar)} (h : ∀ α ∈ αs, LftLiveOpt Γ' α) : αs.map Γ'.killOpt = αs := by
+private theorem LftCtx.map_killOpt_eq_self' {Γ' : LftCtx} {αs : List (Option LftVar)}
+    (h : ∀ α ∈ αs, LftLiveOptV Γ' α) : αs.map Γ'.killOpt = αs := by
   induction αs with
   | nil => rfl
   | cons α αs ih =>
       rw [List.map_cons, LftCtx.killOpt_eq_self' (h α (by simp)),
         ih (fun a ha => h a (by simp [ha]))]
-
-/-- `Values.AllValidLifetimes`, pointwise. -/
-private theorem Values.allValidLifetimes_mem {Γ' : LftCtx} :
-    ∀ {τs : List Value}, Values.AllValidLifetimes Γ' τs →
-      ∀ τ ∈ τs, τ.AllValidLifetimes Γ'
-  | [], _, _, hτ => by simp at hτ
-  | _ :: _, h, τ, hτ => by
-      simp only [Values.AllValidLifetimes] at h
-      rcases List.mem_cons.mp hτ with rfl | hτ
-      · exact h.1
-      · exact Values.allValidLifetimes_mem h.2 τ hτ
 
 /-- Lists related by `KillRels` have the same length. -/
 private theorem KillRels.length_eq {Γ' : LftCtx} :
@@ -180,119 +171,130 @@ private theorem shape_getElem_of_map_eq {as bs : List Value}
 theorem Value.TrivEquivalent.of_killRel {D : DeclCtx} {Δ : TyVarCtx} {Γ' : LftCtx}
     (a : Value) :
     ∀ {b : Value}, KillRel Γ' a b → a.AllValidLifetimes Γ' →
-      a.WellFormedL D Δ → b.WellFormedL D Δ → TrivEquivalent D a b := by
+      a.WellFormedL D Δ → b.WellFormedL D Δ → a.Closed → b.Closed →
+        TrivEquivalent D a b := by
   induction a using Value.induct with
   | lit l =>
-      intro b h _ _ _
+      intro b h _ _ _ _ _
       match b, h with
       | .lit _, h =>
           simp only [KillRel] at h
           exact .refl (congrArg Value.lit h)
   | var x =>
-      intro b h _ _ _
+      intro b h _ _ _ _ _
       match b, h with
       | .var _, h =>
           simp only [KillRel] at h
           exact .refl (congrArg Value.var h)
   | tuple as ih =>
-      intro b h hv hw hw'
+      intro b h hv hw hw' hca hcb
       match b, h with
       | .tuple bs, h =>
           simp only [KillRel] at h
-          simp only [Value.AllValidLifetimes] at hv
+          rw [Value.AllValidLifetimes_tuple] at hv
           unfold_wfr hw hw'
+          simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hca hcb
           have hlen := KillRels.length_eq h
           refine .tuple rfl rfl hlen (fun i hi => ?_)
           exact ih _ (List.getElem_mem hi) (KillRels.getElem h i hi (by omega))
-            (Values.allValidLifetimes_mem hv _ (List.getElem_mem hi))
+            (hv _ (List.getElem_mem hi))
             (hw _ (List.getElem_mem hi)) (hw' _ (List.getElem_mem (by omega)))
+            (hca _ (List.getElem_mem hi)) (hcb _ (List.getElem_mem (by omega)))
   | mutBorrow α p c ihp ihc =>
-      intro b h hv hw hw'
+      intro b h hv hw hw' hca hcb
       match b, h with
       | .mutBorrow _ _ _, h =>
           simp only [KillRel] at h
-          simp only [Value.AllValidLifetimes] at hv
+          rw [Value.AllValidLifetimes_mutBorrow] at hv
           unfold_wfr hw hw'
+          simp only [Value.Closed, Value.ClosedIn] at hca hcb
           obtain ⟨hα, hp, hc⟩ := h
           rw [LftCtx.killOpt_eq_self' hv.1] at hα
           subst hα
-          exact .mutBorrow rfl rfl (ihp hp hv.2.1 hw.2.1 hw'.2.1)
-            (ihc hc hv.2.2 hw.2.2 hw'.2.2)
+          exact .mutBorrow rfl rfl (ihp hp hv.2.1 hw.2.1 hw'.2.1 hca.2.1 hcb.2.1)
+            (ihc hc hv.2.2 hw.2.2 hw'.2.2 hca.2.2 hcb.2.2)
   | shrBorrow α t ih =>
-      intro b h hv hw hw'
+      intro b h hv hw hw' hca hcb
       match b, h with
       | .shrBorrow _ _, h =>
           simp only [KillRel] at h
-          simp only [Value.AllValidLifetimes] at hv
+          rw [Value.AllValidLifetimes_shrBorrow] at hv
           unfold_wfr hw hw'
+          simp only [Value.Closed, Value.ClosedIn] at hca hcb
           obtain ⟨hα, ht⟩ := h
           rw [LftCtx.killOpt_eq_self' hv.1] at hα
           subst hα
-          exact .shrBorrow rfl rfl (ih ht hv.2 hw hw')
+          exact .shrBorrow rfl rfl (ih ht hv.2 hw hw' hca.2 hcb.2)
   | mutLoan α t ih =>
-      intro b h hv hw hw'
+      intro b h hv hw hw' hca hcb
       match b, h with
       | .mutLoan _ _, h =>
           simp only [KillRel] at h
-          simp only [Value.AllValidLifetimes] at hv
+          rw [Value.AllValidLifetimes_mutLoan] at hv
           unfold_wfr hw hw'
+          simp only [Value.Closed, Value.ClosedIn] at hca hcb
           obtain ⟨hα, ht⟩ := h
           rw [LftCtx.killOpt_eq_self' hv.1] at hα
           subst hα
-          exact .mutLoan rfl rfl (ih ht hv.2 hw hw')
+          exact .mutLoan rfl rfl (ih ht hv.2 hw hw' hca.2 hcb.2)
   | shrLoan α t ih =>
-      intro b h hv hw hw'
+      intro b h hv hw hw' hca hcb
       match b, h with
       | .shrLoan _ _, h =>
           simp only [KillRel] at h
-          simp only [Value.AllValidLifetimes] at hv
+          rw [Value.AllValidLifetimes_shrLoan] at hv
           unfold_wfr hw hw'
+          simp only [Value.Closed, Value.ClosedIn] at hca hcb
           obtain ⟨hα, ht⟩ := h
           rw [LftCtx.killOpt_eq_self' hv.1] at hα
           subst hα
-          exact .shrLoan rfl rfl (ih ht hv.2 hw hw')
+          exact .shrLoan rfl rfl (ih ht hv.2 hw hw' hca.2 hcb.2)
   | resLoan α p c β f ihp ihc ihf =>
-      intro b h hv hw hw'
+      intro b h hv hw hw' hca hcb
       match b, h with
       | .resLoan _ _ _ _ _, h =>
           simp only [KillRel] at h
-          simp only [Value.AllValidLifetimes] at hv
+          rw [Value.AllValidLifetimes_resLoan] at hv
           unfold_wfr hw hw'
+          simp only [Value.Closed, Value.ClosedIn] at hca hcb
           obtain ⟨hα, hβ, hp, hc, hf⟩ := h
           rw [LftCtx.killOpt_eq_self' hv.1] at hα
           rw [LftCtx.killOpt_eq_self' hv.2.1] at hβ
           subst hα; subst hβ
-          exact .resLoan rfl rfl (ihp hp hv.2.2.1 hw.2.2.1 hw'.2.2.1)
-            (ihc hc hv.2.2.2.1 hw.2.2.2.1 hw'.2.2.2.1)
-            (ihf hf hv.2.2.2.2 hw.2.2.2.2 hw'.2.2.2.2)
+          exact .resLoan rfl rfl (ihp hp hv.2.2.1 hw.2.2.1 hw'.2.2.1 hca.2.1 hcb.2.1)
+            (ihc hc hv.2.2.2.1 hw.2.2.2.1 hw'.2.2.2.1 hca.2.2.1 hcb.2.2.1)
+            (ihf hf hv.2.2.2.2 hw.2.2.2.2 hw'.2.2.2.2 hca.2.2.2.2 hcb.2.2.2.2)
   | resBorrow α p β f ihp ihf =>
-      intro b h hv hw hw'
+      intro b h hv hw hw' hca hcb
       match b, h with
       | .resBorrow _ _ _ _, h =>
           simp only [KillRel] at h
-          simp only [Value.AllValidLifetimes] at hv
+          rw [Value.AllValidLifetimes_resBorrow] at hv
           unfold_wfr hw hw'
+          simp only [Value.Closed, Value.ClosedIn] at hca hcb
           obtain ⟨hα, hβ, hp, hf⟩ := h
           rw [LftCtx.killOpt_eq_self' hv.1] at hα
           rw [LftCtx.killOpt_eq_self' hv.2.1] at hβ
           subst hα; subst hβ
-          exact .resBorrow rfl rfl (ihp hp hv.2.2.1 hw.2.1 hw'.2.1)
-            (ihf hf hv.2.2.2 hw.2.2 hw'.2.2)
+          exact .resBorrow rfl rfl (ihp hp hv.2.2.1 hw.2.1 hw'.2.1 hca.2.1 hcb.2.1)
+            (ihf hf hv.2.2.2 hw.2.2 hw'.2.2 hca.2.2.2 hcb.2.2.2)
   | box t ih =>
-      intro b h hv hw hw'
+      intro b h hv hw hw' hca hcb
       match b, h with
       | .box _, h =>
           simp only [KillRel] at h
-          simp only [Value.AllValidLifetimes] at hv
+          rw [Value.AllValidLifetimes_box] at hv
           unfold_wfr hw hw'
-          exact .box rfl rfl (ih h hv hw hw')
+          simp only [Value.Closed, Value.ClosedIn] at hca hcb
+          exact .box rfl rfl (ih h hv hw hw' hca hcb)
   | adt T αs as ih =>
-      intro b h hv hw hw'
+      intro b h hv hw hw' hca hcb
       match b, h with
       | .adt _ _ bs, h =>
           simp only [KillRel] at h
-          simp only [Value.AllValidLifetimes] at hv
+          rw [Value.AllValidLifetimes_adt] at hv
           unfold_wfr hw hw'
+          simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hca hcb
           obtain ⟨hT, hαs, hs⟩ := h
           rw [LftCtx.map_killOpt_eq_self' hv.1] at hαs
           subst hT; subst hαs
@@ -300,40 +302,45 @@ theorem Value.TrivEquivalent.of_killRel {D : DeclCtx} {Δ : TyVarCtx} {Γ' : Lft
           have hlen := KillRels.length_eq hs
           refine .adt rfl rfl hd hlen (fun i hi => ?_)
           exact ih _ (List.getElem_mem hi) (KillRels.getElem hs i hi (by omega))
-            (Values.allValidLifetimes_mem hv.2 _ (List.getElem_mem hi))
+            (hv.2 _ (List.getElem_mem hi))
             (hw.2 _ (List.getElem_mem hi)) (hw'.2 _ (List.getElem_mem (by omega)))
+            (hca.2 _ (List.getElem_mem hi)) (hcb.2 _ (List.getElem_mem (by omega)))
   | cons T n ts us iht ihu =>
-      intro b h hv hw hw'
+      intro b h hv hw hw' hca hcb
       match b, h with
       | .cons _ _ ts' us', h =>
           simp only [KillRel] at h
-          simp only [Value.AllValidLifetimes] at hv
+          rw [Value.AllValidLifetimes_cons] at hv
           unfold_wfr hw hw'
+          simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hca hcb
           obtain ⟨hT, hn, hts, hs⟩ := h
           subst hT; subst hn
           obtain ⟨hlent, hts'⟩ := shape_getElem_of_map_eq hts
           have hlen := KillRels.length_eq hs
           refine .cons rfl rfl hlent (fun i hi => ?_) hlen (fun i hi => ?_)
           · exact Compat.ofShapeRec (hw.1 _ (List.getElem_mem hi))
-              (hw'.1 _ (List.getElem_mem (by omega))) (hts' i hi (by omega))
+              (hw'.1 _ (List.getElem_mem (by omega))) (hca.1 _ (List.getElem_mem hi))
+              (hcb.1 _ (List.getElem_mem (by omega))) (hts' i hi (by omega))
           · exact ihu _ (List.getElem_mem hi) (KillRels.getElem hs i hi (by omega))
-              (Values.allValidLifetimes_mem hv _ (List.getElem_mem hi))
+              (hv _ (List.getElem_mem hi))
               (hw.2.2 _ (List.getElem_mem hi)) (hw'.2.2 _ (List.getElem_mem (by omega)))
+              (hca.2 _ (List.getElem_mem hi)) (hcb.2 _ (List.getElem_mem (by omega)))
   | bot t _ =>
-      intro b h _ hw hw'
+      intro b h _ hw hw' hca hcb
       match b, h with
       | .bot _, h =>
           simp only [KillRel] at h
           unfold_wfr hw hw'
-          exact .bot rfl rfl (Compat.ofShapeRec hw hw' h)
+          simp only [Value.Closed, Value.ClosedIn] at hca hcb
+          exact .bot rfl rfl (Compat.ofShapeRec hw hw' hca hcb h)
   | fnPtr n C as t ihs ih =>
-      intro b h hv hw hw'
+      intro b h hv hw hw' hca hcb
       match b, h with
       | .fnPtr _ _ bs _, h =>
         -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
         sorry
   | symbolic s l =>
-      intro b h _ _ _
+      intro b h _ _ _ _ _
       match b, h with
       | .symbolic _ _, h =>
           simp only [KillRel] at h
@@ -341,25 +348,19 @@ theorem Value.TrivEquivalent.of_killRel {D : DeclCtx} {Δ : TyVarCtx} {Γ' : Lft
           subst hs; subst hl
           exact .refl rfl
   | ifThenElse s t₀ t₁ ih₀ ih₁ =>
-      intro b h hv hw hw'
+      intro b h hv hw hw' hca hcb
       match b, h with
       | .ifThenElse _ _ _, h =>
           simp only [KillRel] at h
-          simp only [Value.AllValidLifetimes] at hv
+          rw [Value.AllValidLifetimes_ifThenElse] at hv
           unfold_wfr hw hw'
+          simp only [Value.Closed, Value.ClosedIn] at hca hcb
           obtain ⟨hs, h₀, h₁⟩ := h
           subst hs
-          exact .ifThenElse rfl rfl (ih₀ h₀ hv.1 hw.2.1 hw'.2.1) (ih₁ h₁ hv.2 hw.2.2 hw'.2.2)
+          exact .ifThenElse rfl rfl (ih₀ h₀ hv.1 hw.2.1 hw'.2.1 hca.1 hcb.1)
+            (ih₁ h₁ hv.2 hw.2.2 hw'.2.2 hca.2 hcb.2)
 
 /-! ### Endings of types without dead lifetimes -/
-
-/-- A valid lifetime that is dead is `∅`. -/
-private theorem LftValidOrBound.eq_none_of_dead {Γ : LftCtx} {α : Option LftVar} (h : LftLiveOpt Γ α) (hd : LftDead Γ α) : α = none := by
-  rcases α with _ | α
-  · rfl
-  · exact absurd hd (LftLiveOpt.not_dead h)
-
-
 
 /-- **An ending of a type without lifetimes of the ending context is a subtyping
     equivalent of it** (it only changes layout annotations). -/

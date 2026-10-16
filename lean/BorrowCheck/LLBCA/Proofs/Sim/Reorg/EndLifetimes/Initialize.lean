@@ -58,7 +58,7 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen)
     (hDeadBack : allowDead = false →
-      ∀ α : Option BC.LftVar, BC.LftDead Γ' α → BC.LftDead Γ α)
+      ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
     (hTyFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ')
     (hTyForget : ∀ {name : String},

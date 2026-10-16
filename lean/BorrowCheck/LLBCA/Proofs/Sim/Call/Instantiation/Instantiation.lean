@@ -139,7 +139,8 @@ private theorem adapter_wellFormedV {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     ext a
     simp [BC.FunDecl.tyVarCtx, BC.TypeDecl.boundTyVarCtx,
       BC.TypeDecl.boundTypeVars, hbinders, BC.FunDecl.binders]
-  apply BC.Value.WellFormedV.substDecl hD hαs ?_ hargsWF
+  rw [← BC.LftVar.map_ofOpt_toFree?_of_closed hαs]
+  apply BC.Value.WellFormedV.substDecl hD ?_ hargsWF
     ⟨hτ.1, wellFormedL_names hnames τ hτ.2⟩ hτ.arityOk
   simpa [hbinders, BC.FunDecl.binders] using hlenτ.symm
 

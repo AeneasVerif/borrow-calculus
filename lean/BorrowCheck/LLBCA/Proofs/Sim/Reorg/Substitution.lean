@@ -2,7 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Reorganization
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubstCompat
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubstExtend
+public import BorrowCheck.BC.Proofs.HR.Ctx
+public import BorrowCheck.BC.Proofs.Symbols
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fresh
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OpenBinders
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
@@ -79,26 +80,26 @@ private theorem ToBC.substLifetimes
                       Value.toBC, latestFuture_substLifetimes]
               | true =>
                   simp only [Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-                      BC.LftVar.ofOpt_map_rename, Value.toBC, BC.Value.substLifetimes,
+                      BC.LftVar.map_rename_ofOpt, Value.toBC, BC.Value.substLifetimes,
                     latestFuture_substLifetimes]
           | true =>
               have hc := ih (sizeOf c) (by simp at hsize; omega) rfl
               simp only [Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-                  BC.LftVar.ofOpt_map_rename, Value.toBC, BC.Value.substLifetimes,
+                  BC.LftVar.map_rename_ofOpt, Value.toBC, BC.Value.substLifetimes,
                 latestFuture_substLifetimes, hc]
       | resBorrow res =>
           cases res with
           | false =>
               simp only [Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-                  BC.LftVar.ofOpt_map_rename, Value.toBC, BC.Value.substLifetimes,
+                  BC.LftVar.map_rename_ofOpt, Value.toBC, BC.Value.substLifetimes,
                 latestFuture_substLifetimes]
           | true =>
               simp only [Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-                  BC.LftVar.ofOpt_map_rename, BC.LftVar.rename, Value.toBC, BC.Value.substLifetimes,
+                  BC.LftVar.map_rename_ofOpt, BC.LftVar.rename, Value.toBC, BC.Value.substLifetimes,
                 latestFuture_substLifetimes, Option.map_some]
       | activatedResLoan | activatedResBorrow =>
           simp only [Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-              BC.LftVar.ofOpt_map_rename, Value.toBC, BC.Value.substLifetimes]
+              BC.LftVar.map_rename_ofOpt, Value.toBC, BC.Value.substLifetimes]
       | cyclicResLoan vis =>
           cases vis with
           | false | true =>
@@ -107,7 +108,7 @@ private theorem ToBC.substLifetimes
                 latestFuture_substLifetimes, Option.map_some]
       | cyclicResBorrow =>
           simp only [Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-              BC.LftVar.ofOpt_map_rename, Value.toBC, BC.Value.substLifetimes, latestFuture_substLifetimes]
+              BC.LftVar.map_rename_ofOpt, Value.toBC, BC.Value.substLifetimes, latestFuture_substLifetimes]
       | lit q lv =>
           cases q with
           | none =>
@@ -157,16 +158,16 @@ private theorem ToBC.substLifetimes
                   Value.toBC, latestFuture_substLifetimes]
           | true =>
               simp only [Value.substLifetimes,
-                  BC.LftVar.ofOpt_map_rename, Value.toBC, BC.Value.substLifetimes,
+                  BC.LftVar.map_rename_ofOpt, Value.toBC, BC.Value.substLifetimes,
                 Option.map_some, latestFuture_substLifetimes]
       | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
           have hi := ih (sizeOf inner) (by
             simp only [Value.mutBorrow.sizeOf_spec] at hsize
             omega) rfl
           simp only [Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-              BC.LftVar.ofOpt_map_rename, Value.toBC, BC.Value.substLifetimes, hi]
+              BC.LftVar.map_rename_ofOpt, Value.toBC, BC.Value.substLifetimes, hi]
       | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => simp only [Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-              BC.LftVar.ofOpt_map_rename, Value.toBC, BC.Value.substLifetimes]
+              BC.LftVar.map_rename_ofOpt, Value.toBC, BC.Value.substLifetimes]
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
           cases vis with
           | false =>
@@ -174,11 +175,11 @@ private theorem ToBC.substLifetimes
                   Value.toBC, latestFuture_substLifetimes]
           | true =>
               simp only [Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-                  BC.LftVar.ofOpt_map_rename, Value.toBC, BC.Value.substLifetimes,
+                  BC.LftVar.map_rename_ofOpt, Value.toBC, BC.Value.substLifetimes,
                 latestFuture_substLifetimes]
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
           simp only [Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-              BC.LftVar.ofOpt_map_rename, Value.toBC, BC.Value.substLifetimes]
+              BC.LftVar.map_rename_ofOpt, Value.toBC, BC.Value.substLifetimes]
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.substLifetimes,
               BC.LftVar.rename, Value.toBC, BC.Value.substLifetimes,
@@ -188,7 +189,7 @@ private theorem ToBC.substLifetimes
             simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
             omega) rfl
           simp only [Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-              BC.LftVar.ofOpt_map_rename, Value.toBC, BC.Value.substLifetimes, hi]
+              BC.LftVar.map_rename_ofOpt, Value.toBC, BC.Value.substLifetimes, hi]
       | shrLoan vis ℓ α inner =>
           have hi := ih (sizeOf inner) (by
             simp only [Value.shrLoan.sizeOf_spec] at hsize
@@ -197,12 +198,12 @@ private theorem ToBC.substLifetimes
           | false => simp only [Value.substLifetimes,
                   Value.toBC, hi]
           | true => simp only [Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-                  BC.LftVar.ofOpt_map_rename, Value.toBC, BC.Value.substLifetimes, hi]
+                  BC.LftVar.map_rename_ofOpt, Value.toBC, BC.Value.substLifetimes, hi]
       | shrBorrow ℓ α₀ τ₀ α τ =>
           simp only [Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-              BC.LftVar.ofOpt_map_rename, Value.toBC, BC.Value.substLifetimes]
+              BC.LftVar.map_rename_ofOpt, Value.toBC, BC.Value.substLifetimes]
       | deadShrBorrow α τ₀ τ => simp only [Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-              BC.LftVar.ofOpt_map_rename, Value.toBC, BC.Value.substLifetimes]
+              BC.LftVar.map_rename_ofOpt, Value.toBC, BC.Value.substLifetimes]
       | box inner =>
           have hi := ih (sizeOf inner) (by
             simp only [Value.box.sizeOf_spec] at hsize
@@ -1487,17 +1488,17 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     rw [BC.LftCtx.substLifetimesTight_kill σ, ← ToBC.substLifetimes σ (v := c) rfl] at ht'
     simp only [Value.substLifetimes]
     exact .resLoan rfl
-      (by simpa only [Finset.image_empty, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_map_rename] using ht')
+      (by simpa only [Finset.image_empty, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.map_rename_ofOpt] using ht')
       (by simpa only [Finset.image_empty] using ih)
       (by simpa only [BC.Value.substLifetimes, latestFuture_substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-          BC.LftVar.ofOpt_map_rename] using hf')
+          BC.LftVar.map_rename_ofOpt] using hf')
   case resBorrow =>
     intro Α inside res_b v ℓ a₀ α b₀ β p f₀ f ts hv hf
     subst hv
     simp only [Value.substLifetimes]
     exact .resBorrow rfl (by
       simpa only [BC.Value.substLifetimes, latestFuture_substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-          BC.LftVar.ofOpt_map_rename] using
+          BC.LftVar.map_rename_ofOpt] using
         BC.Forgettable.substLifetimes σ hf)
   case cyclicResLoan =>
     intro Α inside v c vis ℓ A b₀ β f ts hv hf
@@ -1513,21 +1514,21 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     simp only [Value.substLifetimes]
     exact .cyclicResBorrow rfl (by
       simpa only [BC.Value.substLifetimes, latestFuture_substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-          BC.LftVar.ofOpt_map_rename] using
+          BC.LftVar.map_rename_ofOpt] using
         BC.Forgettable.substLifetimes σ hf)
   case activatedResLoan =>
     intro Α inside v c α β p t f hv hf hc ih
     subst hv
     simp only [Value.substLifetimes]
     exact .activatedResLoan rfl
-      (by simpa only [BC.Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_map_rename] using
+      (by simpa only [BC.Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.map_rename_ofOpt] using
         BC.Forgettable.substLifetimes σ hf) ih
   case activatedResBorrow =>
     intro Α inside v c α β p f hv hf hc ih
     subst hv
     simp only [Value.substLifetimes]
     exact .activatedResBorrow rfl
-      (by simpa only [BC.Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_map_rename] using
+      (by simpa only [BC.Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.map_rename_ofOpt] using
         BC.Forgettable.substLifetimes σ hf) ih
   case refl => intros; trivial
   case transRule => intros; trivial
@@ -1580,14 +1581,14 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     simp only [Finset.image_empty] at ih
     simp only [Value.substLifetimes]
     exact .mutBorrow rfl (by simpa only [Finset.image_empty, BC.LftVar.monadLift_eq_ofOpt,
-        BC.LftVar.ofOpt_map_rename] using hsub') ih
+        BC.LftVar.map_rename_ofOpt] using hsub') ih
   case deadMutBorrow =>
     intro Α inside v β τ_p_0 τ_p τ_c_0 τ_c hv hforget
     subst hv
     have hforget' := BC.Forgettable.substLifetimes σ hforget
     simp only [Value.substLifetimes]
     exact .deadMutBorrow rfl (by simpa only [BC.Value.substLifetimes, BC.LftVar.monadLift_eq_ofOpt,
-        BC.LftVar.ofOpt_map_rename] using hforget')
+        BC.LftVar.map_rename_ofOpt] using hforget')
   case mutLoan =>
     intro Α inside v vis ℓ β₀ β τ_f τs hv hforget
     subst hv
@@ -1627,7 +1628,7 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     exact .fakeMutLoan rfl
       (hallow.imp_right (fun hd => by
         simpa only [BC.LftVar.monadLift_eq_ofOpt,
-            BC.LftVar.ofOpt_map_rename] using BC.LftDead.substLifetimesTight σ hd)) ih
+            BC.LftVar.map_rename_ofOpt] using BC.LftDead.substLifetimesTight σ hd)) ih
   case shrLoan =>
     /- Forgettable-SharedLoan: the subsumption disjunct travels with the index,
        as in the BC-side case. -/
@@ -1639,11 +1640,11 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     · exact Or.inl hin
     · exact Or.inr (Or.inl (by
         simpa only [BC.LftVar.monadLift_eq_ofOpt,
-            BC.LftVar.ofOpt_map_rename] using BC.LftDead.substLifetimesTight σ hdead))
+            BC.LftVar.map_rename_ofOpt] using BC.LftDead.substLifetimesTight σ hdead))
     · exact Or.inr (Or.inr
         ⟨γ.map (BC.LftVar.rename σ), Finset.mem_image_of_mem (Option.map (BC.LftVar.rename σ)) hγ,
           by simpa only [BC.LftVar.monadLift_eq_ofOpt,
-              BC.LftVar.ofOpt_map_rename] using BC.LftLe.substLifetimesTight σ hle⟩)
+              BC.LftVar.map_rename_ofOpt] using BC.LftLe.substLifetimesTight σ hle⟩)
   case shrBorrow =>
     intro Α inside v ℓ β₀ τ₀ β τ hv
     subst hv
@@ -2685,7 +2686,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2⟩
         | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
             simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
-              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+              ← BC.LftVar.map_rename_ofOpt] at h ⊢
             refine ⟨BC.LftLe.substLifetimesTight σ h.1,
               BC.LftLe.substLifetimesTight σ h.2.1,
               BC.LftLe.substLifetimesTight σ h.2.2.1, ?_,
@@ -2707,7 +2708,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               exact BC.Value.WellFormed.renameLifetimes σ (h.2.2.2.2.2.2.2.2.2.2.2 t hmem)
         | resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f =>
             simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
-              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+              ← BC.LftVar.map_rename_ofOpt] at h ⊢
             refine ⟨BC.LftLe.substLifetimesTight σ h.1,
               BC.LftLe.substLifetimesTight σ h.2.1,
               BC.LftLe.substLifetimesTight σ h.2.2.1,
@@ -2725,7 +2726,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               exact BC.Value.WellFormed.renameLifetimes σ (h.2.2.2.2.2.2.2.2.2 t hmem)
         | activatedResLoan α p c β f l =>
             simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
-              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+              ← BC.LftVar.map_rename_ofOpt] at h ⊢
             refine ⟨BC.LftDead.substLifetimesTight σ h.1, ?_,
               ih l Α allowDead (by simp at hsize; omega) h.2.2.1,
               ?_⟩
@@ -2735,7 +2736,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
                 HasType.substLifetimes σ h.2.2.2
         | activatedResBorrow α p β f b =>
             simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
-              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+              ← BC.LftVar.map_rename_ofOpt] at h ⊢
             refine ⟨?_, ih b Α allowDead (by simp at hsize; omega) h.2.1,
               ?_⟩
             · simpa only [BC.Value.substLifetimes] using
@@ -2756,7 +2757,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               exact BC.Value.WellFormed.renameLifetimes σ (h.2.2.2.2.2.2 t hmem)
         | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
             simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
-              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+              ← BC.LftVar.map_rename_ofOpt] at h ⊢
             refine ⟨BC.LftLe.substLifetimesTight σ h.1,
               (CyclicCover.substLifetimes σ h.2.1).retarget
                 (BC.LftSet.filterLe_image_subst_retarget σ), ?_, ?_, ?_,
@@ -2836,7 +2837,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
             exact BC.Value.WellFormed.renameLifetimes σ (h.2.2.2.2 w hw)
         | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
             simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
-              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+              ← BC.LftVar.map_rename_ofOpt] at h ⊢
             have hinner := (ih v _ _ (by simp_all; omega) h.2.2.2.1).change_alpha
               (BC.LftSet.filterLe_image_subst_retarget σ)
             exact ⟨BC.LftLe.substLifetimesTight σ h.1,
@@ -2847,7 +2848,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2⟩
         | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
             simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
-              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+              ← BC.LftVar.map_rename_ofOpt] at h ⊢
             exact ⟨BC.Compat.substLifetimes σ h.1,
               BC.LftDead.substLifetimesTight σ h.2.1,
               BC.Value.WellFormed.renameLifetimes σ h.2.2.1,
@@ -2858,7 +2859,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.2⟩
         | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
             simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
-              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+              ← BC.LftVar.map_rename_ofOpt] at h ⊢
             refine ⟨fun hhidden =>
                 BC.LftDead.substLifetimesTight σ (h.1 hhidden),
               CyclicCover.substLifetimes σ h.2.1,
@@ -2869,7 +2870,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
             exact BC.Value.WellFormed.renameLifetimes σ (h.2.2.2.2 w hw)
         | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
             simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
-              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+              ← BC.LftVar.map_rename_ofOpt] at h ⊢
             have hty := HasType.substLifetimes σ h.2.2.1
             have hinner := ih v Α_c _ (by simp_all; omega) h.2.2.2.1
             simp only [Finset.image_empty] at hty
@@ -2909,8 +2910,8 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
             /- The hidden-loan justification travels with the index; the payload
                index grows by the loan's lifetime exactly when it is visible. -/
             simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
-              ← BC.LftVar.ofOpt_map_rename] at h ⊢
-            have hinner := ih v (if vis then insert (BC.LftVar.ofOpt α) Α else Α) allowDead
+              ← BC.LftVar.map_rename_ofOpt] at h ⊢
+            have hinner := ih v (if vis then insert α Α else Α) allowDead
               (by simp_all; omega) h.2
             refine ⟨fun hhidden => ?_, ?_⟩
             · rcases h.1 hhidden with ⟨had, hdead⟩ | ⟨γ, hγ, hle, hnd⟩
@@ -2925,14 +2926,14 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               | true => simpa [Finset.image_insert] using hinner
         | shrBorrow ℓ α₀ τ₀ α τ =>
             simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
-              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+              ← BC.LftVar.map_rename_ofOpt] at h ⊢
             exact ⟨BC.LftLe.substLifetimesTight σ h.1,
               BC.SharedSubtype.substLifetimes σ h.2.1,
               BC.Value.WellFormed.renameLifetimes σ h.2.2.1,
               BC.Value.WellFormed.renameLifetimes σ h.2.2.2⟩
         | deadShrBorrow α τ₀ τ =>
             simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
-              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+              ← BC.LftVar.map_rename_ofOpt] at h ⊢
             exact ⟨BC.LftDead.substLifetimesTight σ h.1,
               BC.Value.WellFormed.renameLifetimes σ h.2.1,
               BC.SharedSubtype.substLifetimes σ h.2.2.1,

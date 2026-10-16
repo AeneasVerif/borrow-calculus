@@ -254,7 +254,7 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     (hstart₁ : Ω₁.toBCWithSymbols ν = Ωs 1)
     (hop : BC.EvalOp D Δ.toBC Γ (Ωs 0) op (.fnPtr n C τs τ_fnout) (Ωs 1))
     (hαlen : αs.length = n) (hαlive : ∀ α ∈ αs, BC.LftLiveOpt Γ α)
-    (hsat : Γ.SatisfiesList (BC.LftVarConstraint.openBody αs C))
+    (hsat : Γ.SatisfiesList (BC.LftVarConstraint.openFree αs C))
     (hlen' : τs'.length = τs.length)
     (hτs' : ∀ (k : Nat) (τ_k : BC.Value), τs[k]? = some τ_k →
       τs'[k]? = some (BC.Value.openBody αs τ_k))

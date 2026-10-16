@@ -21,7 +21,7 @@ theorem subtypedValSequence.reservedRecords {Δ : TyVarCtx}
   | cons τ views ih =>
       simp only [subtypedValSequence] at hseq
       obtain ⟨next, hsub, hto, hrest⟩ := hseq
-      exact ReservedRecords.rel_trans hsub.reservedRecords (ih hrest)
+      exact ReservedRecords.rel_trans hsub.reservedRecords (ih hrest.2)
 
 structure SequenceLinks
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Λ : Finset LoanId)

@@ -30,10 +30,8 @@ def tyDDTF (T_d : TypeDecl) (τs : List Value) (j : Nat)
 
 /-- Header data relating two instantiations of `T_d`, for the deep forms. -/
 structure SubstHdrD (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
-    (αs αs' : List (Option LftVar)) (τs τs' : List Value) (G : Nat → Bool) : Prop where
+    (αs αs' : List (Option Lifetime)) (τs τs' : List Value) (G : Nat → Bool) : Prop where
   wf : SubstWfOk D T_d Δ τs τs'
-  /-- the lifetime arguments of one side are locally closed (`SubstArgsLC`) -/
-  lc : SubstArgsLC αs αs'
   lft : ∀ l (hl : l < T_d.lifetimes.length),
     LftComp Γ (T_d.lifetimes[l]).variance
       (T_d.lftArg αs (T_d.lifetimes[l]).name)
@@ -113,7 +111,7 @@ structure WfDeclTyS (D : DeclCtx) (p : Variance) (T_d : TypeDecl) (f : Value) : 
 section Hdr
 
 variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
-  {αs αs' : List (Option LftVar)} {τs τs' : List Value} {G : Nat → Bool}
+  {αs αs' : List (Option Lifetime)} {τs τs' : List Value} {G : Nat → Bool}
 
 theorem SubstHdrD.lftAt (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {Γ' : LftCtx}
     (hΓ : Ctx.Le Γ Γ') {i : Nat} (hi : i < T_d.lifetimes.length) {q : Variance}
@@ -124,62 +122,62 @@ theorem SubstHdrD.lftAt (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {Γ' :
 
 theorem SubstHdrD.compat (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {g : Value}
     (hg : g.WellFormed D T_d.boundTyVarCtx) :
-    Compat D (g.substDecl T_d αs τs) (g.substDecl T_d αs' τs') :=
+    Compat D (g.substDecl T_d (αs.map LftVar.ofOpt) τs) (g.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
   Value.compat_substDecl hdr.wf hg (Value.WellFormed.arityOk hg)
 
 theorem SubstHdrD.wfInst (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {g : Value}
-    (hg : g.WellFormed D T_d.boundTyVarCtx) : (g.substDecl T_d αs τs).WellFormedL D Δ :=
+    (hg : g.WellFormed D T_d.boundTyVarCtx) : (g.substDecl T_d (αs.map LftVar.ofOpt) τs).WellFormedL D Δ :=
   Value.WellFormedL.substDecl hdr.wf.decls g αs τs hdr.wf.len hdr.wf.args hg.toL
     (Value.WellFormed.arityOk hg)
 
 theorem SubstHdrD.wfInst' (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {g : Value}
-    (hg : g.WellFormed D T_d.boundTyVarCtx) : (g.substDecl T_d αs' τs').WellFormedL D Δ :=
+    (hg : g.WellFormed D T_d.boundTyVarCtx) : (g.substDecl T_d (αs'.map LftVar.ofOpt) τs').WellFormedL D Δ :=
   Value.WellFormedL.substDecl hdr.wf.decls g αs' τs' hdr.wf.len' hdr.wf.args' hg.toL
     (Value.WellFormed.arityOk hg)
 
 /-- The header's regular variance transport. -/
 theorem SubstHdrD.transport (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {Γ' : LftCtx}
     (hΓ : Ctx.Le Γ Γ') {p : Variance} {f : Value} (hf : WfDeclTyG D G p T_d f) :
-    SubtypeVDTF D Δ Γ' p (f.substDecl T_d αs τs) (f.substDecl T_d αs' τs') :=
+    SubtypeVDTF D Δ Γ' p (f.substDecl T_d (αs.map LftVar.ofOpt) τs) (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
   (hf.ty.variance.substDeclBothD.2 rfl) hdr.wf.shape
     (fun l hl => (hdr.lft l hl).mono hΓ)
     (fun j hj hm => (hdr.tyV j hj (hf.guard j hj hm)).mono hΓ)
     (fun j hj => (hdr.styV j hj).mono hΓ)
-    hdr.wf hdr.lc hf.ty.wf hf.ty.arity hf.ty.noEmpty
+    hdr.wf hf.ty.wf hf.ty.arity hf.ty.noEmpty
 
 /-- The header's shared variance transport. -/
 theorem SubstHdrD.stransport (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {Γ' : LftCtx}
     (hΓ : Ctx.Le Γ Γ') {p : Variance} {f : Value} (hf : WfDeclTyS D p T_d f) :
-    SharedVDTF D Δ Γ' p (f.substDecl T_d αs τs) (f.substDecl T_d αs' τs') :=
+    SharedVDTF D Δ Γ' p (f.substDecl T_d (αs.map LftVar.ofOpt) τs) (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
   hf.ty.variance.substDeclBothD.1 hdr.wf.shape
     (fun l hl => (hdr.lft l hl).mono hΓ)
     (fun j hj => (hdr.styV j hj).mono hΓ)
-    hdr.wf hdr.lc hf.ty.wf hf.ty.arity hf.ty.noEmpty
+    hdr.wf hf.ty.wf hf.ty.arity hf.ty.noEmpty
 
 /-- The `f = .var a` case of the regular transport. -/
 theorem SubstHdrD.varTrans (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {Γ' : LftCtx}
     (hΓ : Ctx.Le Γ Γ') {p : Variance} {a : String} (hf : WfDeclTyG D G p T_d (.var a))
     {Α : LftSet} {v w : Value} (d : SubtypeDTF D Δ Γ' Α v w) :
-    (.covariant ≤ p → w = (Value.var a).substDecl T_d αs τs →
-       v.LCv [] → ((Value.var a).substDecl T_d αs' τs').LCv [] →
-       SubtypeDTF D Δ Γ' Α v ((Value.var a).substDecl T_d αs' τs')) ∧
-    (.contravariant ≤ p → w = (Value.var a).substDecl T_d αs' τs' →
-       v.LCv [] → ((Value.var a).substDecl T_d αs τs).LCv [] →
-       SubtypeDTF D Δ Γ' Α v ((Value.var a).substDecl T_d αs τs)) ∧
-    (.covariant ≤ p → v = (Value.var a).substDecl T_d αs' τs' →
-       ((Value.var a).substDecl T_d αs τs).LCv [] → w.LCv [] →
-       SubtypeDTF D Δ Γ' Α ((Value.var a).substDecl T_d αs τs) w) ∧
-    (.contravariant ≤ p → v = (Value.var a).substDecl T_d αs τs →
-       ((Value.var a).substDecl T_d αs' τs').LCv [] → w.LCv [] →
-       SubtypeDTF D Δ Γ' Α ((Value.var a).substDecl T_d αs' τs') w) := by
+    (.covariant ≤ p → w = (Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs →
+       v.LCv [] → ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] →
+       SubtypeDTF D Δ Γ' Α v ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
+    (.contravariant ≤ p → w = (Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs' →
+       v.LCv [] → ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] →
+       SubtypeDTF D Δ Γ' Α v ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
+    (.covariant ≤ p → v = (Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs' →
+       ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] → w.LCv [] →
+       SubtypeDTF D Δ Γ' Α ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
+    (.contravariant ≤ p → v = (Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs →
+       ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] → w.LCv [] →
+       SubtypeDTF D Δ Γ' Α ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
   have hguard := hf.guard
   cases hf.ty.variance with
   | @var _ _ _ _ _ i hi heq hname hle =>
       injection heq with ha
       subst ha
       have hG : G i = true := hguard i hi (by simp [Value.tyvars, hname])
-      have hsub : ∀ (βs : List (Option LftVar)) (ρs : List Value),
-          (Value.var a).substDecl T_d βs ρs = tyDDTF T_d ρs i hi := by
+      have hsub : ∀ (βs : List (Option Lifetime)) (ρs : List Value),
+          (Value.var a).substDecl T_d (βs.map LftVar.ofOpt) ρs = tyDDTF T_d ρs i hi := by
         intro _ _
         simp only [Value.substDecl, tyDDTF, hname]
       simp only [hsub]
@@ -193,24 +191,24 @@ theorem SubstHdrD.varTrans (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {Γ
 theorem SubstHdrD.svarTrans (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {Γ' : LftCtx}
     (hΓ : Ctx.Le Γ Γ') {p : Variance} {a : String} (hf : WfDeclTyS D p T_d (.var a))
     {v w : Value} (d : SharedDTF D Δ Γ' v w) :
-    (.covariant ≤ p → w = (Value.var a).substDecl T_d αs τs →
-       v.LCv [] → ((Value.var a).substDecl T_d αs' τs').LCv [] →
-       SharedDTF D Δ Γ' v ((Value.var a).substDecl T_d αs' τs')) ∧
-    (.contravariant ≤ p → w = (Value.var a).substDecl T_d αs' τs' →
-       v.LCv [] → ((Value.var a).substDecl T_d αs τs).LCv [] →
-       SharedDTF D Δ Γ' v ((Value.var a).substDecl T_d αs τs)) ∧
-    (.covariant ≤ p → v = (Value.var a).substDecl T_d αs' τs' →
-       ((Value.var a).substDecl T_d αs τs).LCv [] → w.LCv [] →
-       SharedDTF D Δ Γ' ((Value.var a).substDecl T_d αs τs) w) ∧
-    (.contravariant ≤ p → v = (Value.var a).substDecl T_d αs τs →
-       ((Value.var a).substDecl T_d αs' τs').LCv [] → w.LCv [] →
-       SharedDTF D Δ Γ' ((Value.var a).substDecl T_d αs' τs') w) := by
+    (.covariant ≤ p → w = (Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs →
+       v.LCv [] → ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] →
+       SharedDTF D Δ Γ' v ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
+    (.contravariant ≤ p → w = (Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs' →
+       v.LCv [] → ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] →
+       SharedDTF D Δ Γ' v ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
+    (.covariant ≤ p → v = (Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs' →
+       ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] → w.LCv [] →
+       SharedDTF D Δ Γ' ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
+    (.contravariant ≤ p → v = (Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs →
+       ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] → w.LCv [] →
+       SharedDTF D Δ Γ' ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
   cases hf.ty.variance with
   | @var _ _ _ _ _ i hi heq hname hle =>
       injection heq with ha
       subst ha
-      have hsub : ∀ (βs : List (Option LftVar)) (ρs : List Value),
-          (Value.var a).substDecl T_d βs ρs = tyDDTF T_d ρs i hi := by
+      have hsub : ∀ (βs : List (Option Lifetime)) (ρs : List Value),
+          (Value.var a).substDecl T_d (βs.map LftVar.ofOpt) ρs = tyDDTF T_d ρs i hi := by
         intro _ _
         simp only [Value.substDecl, tyDDTF, hname]
       simp only [hsub]
@@ -389,17 +387,17 @@ private theorem Value.tyvars_shiftLft :
 
 /-- The type-variable statement of `Value.tyvars_substDecl`, at a fixed value. -/
 private def TyvarsSubstStmt (D : DeclCtx) (U_d : TypeDecl) (g : Value) : Prop :=
-  ∀ (βs : List (Option LftVar)) (υs : List Value) (hlen : U_d.typeVars.length ≤ υs.length),
+  ∀ (βs : List (Option Lifetime)) (υs : List Value) (hlen : U_d.typeVars.length ≤ υs.length),
     g.WellFormedL D U_d.boundTyVarCtx →
-      ∀ x ∈ (g.substDecl U_d βs υs).tyvars,
+      ∀ x ∈ (g.substDecl U_d (βs.map LftVar.ofOpt) υs).tyvars,
         ∃ j, ∃ hj : j < U_d.typeVars.length,
           (U_d.typeVars[j]).name ∈ g.tyvars ∧ x ∈ (υs[j]'(by omega)).tyvars
 
 private theorem TyvarsSubstStmt.list {D : DeclCtx} {U_d : TypeDecl} {gs : List Value}
-    (ih : ∀ g ∈ gs, TyvarsSubstStmt D U_d g) (βs : List (Option LftVar)) (υs : List Value)
+    (ih : ∀ g ∈ gs, TyvarsSubstStmt D U_d g) (βs : List (Option Lifetime)) (υs : List Value)
     (hlen : U_d.typeVars.length ≤ υs.length)
     (hw : ∀ g ∈ gs, g.WellFormedL D U_d.boundTyVarCtx) :
-    ∀ x ∈ (gs.map (Value.substDecl U_d βs υs)).foldl (fun acc τ => acc ∪ τ.tyvars) ∅,
+    ∀ x ∈ (gs.map (Value.substDecl U_d (βs.map LftVar.ofOpt) υs)).foldl (fun acc τ => acc ∪ τ.tyvars) ∅,
       ∃ j, ∃ hj : j < U_d.typeVars.length,
         (U_d.typeVars[j]).name ∈ gs.foldl (fun acc τ => acc ∪ τ.tyvars) ∅ ∧
           x ∈ (υs[j]'(by omega)).tyvars := by
@@ -411,11 +409,11 @@ private theorem TyvarsSubstStmt.list {D : DeclCtx} {U_d : TypeDecl} {gs : List V
     exact ⟨j, hj, foldl_union_mem.mpr (.inr ⟨g, hg, hn⟩), hx⟩
 
 private theorem TyvarsSubstStmt.sub {U_d : TypeDecl} {g g' : Value}
-    {βs : List (Option LftVar)} {υs : List Value}
+    {βs : List (Option Lifetime)} {υs : List Value}
     (hlen : U_d.typeVars.length ≤ υs.length) (hgg' : g.tyvars ⊆ g'.tyvars)
-    (h : ∀ x ∈ (g.substDecl U_d βs υs).tyvars, ∃ j, ∃ hj : j < U_d.typeVars.length,
+    (h : ∀ x ∈ (g.substDecl U_d (βs.map LftVar.ofOpt) υs).tyvars, ∃ j, ∃ hj : j < U_d.typeVars.length,
       (U_d.typeVars[j]).name ∈ g.tyvars ∧ x ∈ (υs[j]'(by omega)).tyvars) :
-    ∀ x ∈ (g.substDecl U_d βs υs).tyvars, ∃ j, ∃ hj : j < U_d.typeVars.length,
+    ∀ x ∈ (g.substDecl U_d (βs.map LftVar.ofOpt) υs).tyvars, ∃ j, ∃ hj : j < U_d.typeVars.length,
       (U_d.typeVars[j]).name ∈ g'.tyvars ∧ x ∈ (υs[j]'(by omega)).tyvars := by
   intro x hx
   obtain ⟨j, hj, hn, hx⟩ := h x hx
@@ -507,18 +505,18 @@ private theorem Value.tyvarsSubstStmt {D : DeclCtx} {U_d : TypeDecl} :
 /-- Every type variable of an instantiated declared type is a type variable of
     the argument at a binder used by the declared type. -/
 theorem Value.tyvars_substDecl {D : DeclCtx} {U_d : TypeDecl}
-    {βs : List (Option LftVar)} {υs : List Value}
+    {βs : List (Option Lifetime)} {υs : List Value}
     (hlen : U_d.typeVars.length ≤ υs.length) :
     ∀ g : Value, g.WellFormedL D U_d.boundTyVarCtx →
-      ∀ x ∈ (g.substDecl U_d βs υs).tyvars,
+      ∀ x ∈ (g.substDecl U_d (βs.map LftVar.ofOpt) υs).tyvars,
         ∃ j, ∃ hj : j < U_d.typeVars.length,
           (U_d.typeVars[j]).name ∈ g.tyvars ∧ x ∈ (υs[j]'(by omega)).tyvars :=
   fun g => Value.tyvarsSubstStmt g βs υs hlen
 
 /-- An instantiated field of an ADT walked by the regular transport. -/
 theorem WfDeclTyG.fieldType (hD : D.WellFormed) {U : String} {U_d : TypeDecl}
-    {βs : List (Option LftVar)} {υs : List Value} (hd : D.HasTypeDecl U U_d)
-    (hadt : WfDeclTyG D G p T_d (.adt U βs υs)) {n k : Nat}
+    {βs : List (Option Lifetime)} {υs : List Value} (hd : D.HasTypeDecl U U_d)
+    (hadt : WfDeclTyG D G p T_d (.adt U (βs.map LftVar.ofOpt) υs)) {n k : Nat}
     (hk : k < (U_d.fieldTypes n βs υs).length) :
     WfDeclTyG D G p T_d ((U_d.fieldTypes n βs υs)[k]) := by
   refine ⟨WfDeclTy.fieldType_false hD hd hadt.ty hk, fun j hj hm => hadt.guard j hj ?_⟩
@@ -621,8 +619,8 @@ theorem WfDeclTyS.adt_inv {U : String} {U_d : TypeDecl}
 
 /-- An instantiated field of an ADT walked by the shared transport. -/
 theorem WfDeclTyS.fieldType (hD : D.WellFormed) {U : String} {U_d : TypeDecl}
-    {βs : List (Option LftVar)} {υs : List Value} (hd : D.HasTypeDecl U U_d)
-    (hadt : WfDeclTyS D p T_d (.adt U βs υs)) {n k : Nat}
+    {βs : List (Option Lifetime)} {υs : List Value} (hd : D.HasTypeDecl U U_d)
+    (hadt : WfDeclTyS D p T_d (.adt U (βs.map LftVar.ofOpt) υs)) {n k : Nat}
     (hk : k < (U_d.fieldTypes n βs υs).length) :
     WfDeclTyS D p T_d ((U_d.fieldTypes n βs υs)[k]) :=
   ⟨WfDeclTy.fieldType hD hd hadt.ty hk⟩
@@ -638,8 +636,8 @@ theorem SubstHdrD.ofPositional {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d 
     {G : Nat → Bool}
     (hndl : (T_d.lifetimes.map LftBinder.name).Nodup)
     (hndt : (T_d.typeVars.map TyVarBinder.name).Nodup)
-    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
-    (hwf : SubstWfOk D T_d Δ τs τs') (hlc : SubstArgsLC αs αs')
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (hwf : SubstWfOk D T_d Δ τs τs')
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
@@ -687,7 +685,7 @@ theorem SubstHdrD.ofPositional {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d 
   have hvar : ∀ j (hj : j < T_d.typeVars.length) (hlt : j < τs.length),
       (T_d.typeVars[j]).variance = T_d.tyVarVariance j :=
     fun j hj _ => (TypeDecl.tyVarVariance_getElem hj).symm
-  refine ⟨hwf, hlc, TypeDecl.lftArg_bridge hndl hlenα hα, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+  refine ⟨hwf, TypeDecl.lftArg_bridge hndl hlenα hα, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     ?_⟩
   · intro j hj hG
     by_cases hlt : j < τs.length

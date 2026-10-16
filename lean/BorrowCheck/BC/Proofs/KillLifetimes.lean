@@ -29,7 +29,6 @@ module
 public import Mathlib.Data.Finset.Image
 public import BorrowCheck.BC.Proofs.SubstDecl
 public import BorrowCheck.BC.Proofs.Reorganization
-public import BorrowCheck.BC.Proofs.SubtypeH
 
 @[expose] public section
 
@@ -40,33 +39,43 @@ open scoped Classical
 /-! ### Nullifying lifetimes -/
 
 /-- `Γ'.killOpt α?` keeps `α?` when it is live in `Γ'` (or bound) and returns
-    the empty lifetime otherwise: it is `LftCtx.endLft Γ'`, so that `KillRel`
-    mirrors `Value.EndLifetimes` (see `LLBCA/Proofs/Sim/Environment/KillRelEnding`). -/
+    the empty lifetime otherwise: it is `LftCtx.endLft Γ'` on the free part, so
+    that `KillRel` mirrors `Value.EndLifetimes` (see
+    `LLBCA/Proofs/Sim/Environment/KillRelEnding`). -/
 noncomputable def LftCtx.killOpt (Γ' : LftCtx) (α : Option LftVar) : Option LftVar :=
-  LftCtx.endLft Γ' α
+  LftVar.mapFree (LftCtx.endLft Γ') α
 
-@[simp] theorem LftCtx.killOpt_none (Γ' : LftCtx) : Γ'.killOpt none = none :=
-  LftCtx.endLft_none Γ'
+@[simp] theorem LftCtx.killOpt_none (Γ' : LftCtx) : Γ'.killOpt none = none := by
+  simp only [LftCtx.killOpt, LftVar.mapFree, LftCtx.endLft_none, LftVar.ofOpt_none]
 
 @[simp] theorem LftCtx.killOpt_bound (Γ' : LftCtx) (b : BoundLft) :
-    Γ'.killOpt (some (.bound b)) = some (.bound b) :=
-  LftCtx.endLft_bound Γ' b
+    Γ'.killOpt (some (.bound b)) = some (.bound b) := rfl
+
+@[simp] theorem LftCtx.killOpt_ofOpt (Γ' : LftCtx) (a : Option Lifetime) :
+    Γ'.killOpt (LftVar.ofOpt a) = LftVar.ofOpt (Γ'.endLft a) := by
+  rcases a with _ | a
+  · simp only [LftVar.ofOpt_none, LftCtx.killOpt_none, LftCtx.endLft_none]
+  · rfl
 
 private theorem LftCtx.killOpt_some_of_live {Γ' : LftCtx} {α : Lifetime}
-    (h : LftLive Γ' α) : Γ'.killOpt (some (.free α)) = some (.free α) :=
-  LftCtx.endLft_eq_self h
+    (h : LftLive Γ' α) : Γ'.killOpt (some (.free α)) = some (.free α) := by
+  simp only [LftCtx.killOpt, LftVar.mapFree, LftCtx.endLft_eq_self (α := some α) h]
+  rfl
 
 private theorem LftCtx.killOpt_some_of_not_live {Γ' : LftCtx} {α : Lifetime}
     (h : ¬ LftLive Γ' α) : Γ'.killOpt (some (.free α)) = none := by
-  simp only [LftCtx.killOpt, LftCtx.endLft, if_pos (LftDead.mem h)]
+  simp only [LftCtx.killOpt, LftVar.mapFree, LftCtx.endLft, if_pos (LftDead.mem h),
+    LftVar.ofOpt_none]
 
 /-- `killOpt` is the identity on a valid lifetime. -/
 private theorem LftCtx.killOpt_eq_self {Γ' : LftCtx} {α : Option LftVar}
-    (h : LftLiveOpt Γ' α) : Γ'.killOpt α = α :=
-  LftCtx.endLft_eq_self h
+    (h : LftLiveOptV Γ' α) : Γ'.killOpt α = α := by
+  obtain ⟨a, rfl, ha⟩ := h
+  rw [LftCtx.killOpt_ofOpt, LftCtx.endLft_eq_self ha]
 
 /-- `killOpt` is the identity on a list of valid lifetimes. -/
-private theorem LftCtx.map_killOpt_eq_self {Γ' : LftCtx} {αs : List (Option LftVar)} (h : ∀ α ∈ αs, LftLiveOpt Γ' α) : αs.map Γ'.killOpt = αs := by
+private theorem LftCtx.map_killOpt_eq_self {Γ' : LftCtx} {αs : List (Option LftVar)}
+    (h : ∀ α ∈ αs, LftLiveOptV Γ' α) : αs.map Γ'.killOpt = αs := by
   induction αs with
   | nil => rfl
   | cons α αs ih =>
@@ -98,7 +107,8 @@ noncomputable def Value.killOutside (Γ' : LftCtx) : Value → Value
      records, so recursing into it would break `killOutside_eq_self`. -/
   | .bot τ => .bot τ
   | .fnPtr n C τs τ =>
-      .fnPtr n (endConstraints Γ' C) (τs.map (Value.killOutside Γ')) (τ.killOutside Γ')
+      .fnPtr n (LftVarConstraint.mapFree (LftCtx.endLft Γ') C) (τs.map (Value.killOutside Γ'))
+        (τ.killOutside Γ')
   | .symbolic s l => .symbolic s l
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s (τ₀.killOutside Γ') (τ₁.killOutside Γ')
 
@@ -114,6 +124,19 @@ private theorem LftCtx.killOpt_eq_self_of_free {Γ' : LftCtx} {α : Option LftVa
   · exact LftCtx.killOpt_none Γ'
   · exact LftCtx.killOpt_some_of_live (h a (by simp [LftVar.freeLifetimes, LftVar.toFree?]))
   · exact LftCtx.killOpt_bound Γ' b
+
+/-- Ending the free lifetimes of constraints whose free lifetimes are live is the
+    identity. -/
+theorem LftVarConstraint.mapFree_endLft_eq_self {Γ' : LftCtx} {C : List LftVarConstraint}
+    (h : ∀ x ∈ LftVarConstraint.lifetimes C, LftLive Γ' x) :
+    LftVarConstraint.mapFree (LftCtx.endLft Γ') C = C := by
+  refine (List.map_congr_left (fun c hc => ?_)).trans (List.map_id C)
+  rw [← LftCtx.killOpt, ← LftCtx.killOpt,
+    LftCtx.killOpt_eq_self_of_free (fun x hx => h x
+      (LftVarConstraint.mem_lifetimes_iff.mpr ⟨c, hc, Or.inl hx⟩)),
+    LftCtx.killOpt_eq_self_of_free (fun x hx => h x
+      (LftVarConstraint.mem_lifetimes_iff.mpr ⟨c, hc, Or.inr hx⟩))]
+  rfl
 
 /-- `killOutside` is the identity on a type all of whose free lifetimes are live. -/
 private theorem Value.killOutside_eq_self_of_lifetimes {Γ' : LftCtx} :
@@ -188,7 +211,8 @@ private theorem Value.killOutside_eq_self_of_lifetimes {Γ' : LftCtx} :
   | fnPtr _ C τs τ ihs ih =>
       intro h
       simp only [Value.lifetimes, Finset.mem_union] at h
-      simp only [Value.killOutside, endConstraints_eq_self (fun x hx => h x (Or.inl (Or.inl hx))),
+      simp only [Value.killOutside, LftVarConstraint.mapFree_endLft_eq_self
+          (fun x hx => h x (Or.inl (Or.inl hx))),
         hlist τs ihs (fun x hx => h x (Or.inl (Or.inr hx))), ih (fun x hx => h x (Or.inr hx))]
   | ifThenElse _ _ _ ih₀ ih₁ =>
       intro h
@@ -231,17 +255,25 @@ theorem LftCtx.UpClosed.killSet {Γ : LftCtx} (Alpha : Finset Lifetime)
     LftCtx.UpClosed (Γ.killSet Alpha) Γ :=
   fun α β hα hmem => hwf α β hα (.assum (Finset.mem_filter.mp hmem).1)
 
+private theorem LftCtx.endLft_some_of_live {Γ' : LftCtx} {α : Lifetime}
+    (h : LftLive Γ' α) : Γ'.endLft (some α) = some α :=
+  LftCtx.endLft_eq_self (α := some α) h
+
+private theorem LftCtx.endLft_some_of_not_live {Γ' : LftCtx} {α : Lifetime}
+    (h : ¬ LftLive Γ' α) : Γ'.endLft (some α) = none := by
+  simp only [LftCtx.endLft, if_pos (LftDead.mem h)]
+
 private theorem LftLe.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
-    {a b : Option LftVar} (h : LftLe Γ a b) :
-    LftLe Γ (Γ'.killOpt a) (Γ'.killOpt b) := by
+    {a b : Option Lifetime} (h : LftLe Γ a b) :
+    LftLe Γ (Γ'.endLft a) (Γ'.endLft b) := by
   induction h with
   | refl he => exact .refl (he ▸ rfl)
   | @assum α β hmem =>
       by_cases hα : LftLive Γ' α
       · have hβ : LftLive Γ' β := hclosed α β hα hmem
-        rw [LftCtx.killOpt_some_of_live hα, LftCtx.killOpt_some_of_live hβ]
+        rw [LftCtx.endLft_some_of_live hα, LftCtx.endLft_some_of_live hβ]
         exact .assum hmem
-      · rw [LftCtx.killOpt_some_of_not_live hα]
+      · rw [LftCtx.endLft_some_of_not_live hα]
         exact .deadLe .empty
   | trans h₁ h₂ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe hd =>
@@ -249,18 +281,18 @@ private theorem LftLe.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed �
       cases hd with
       | @mem α hnot =>
           by_cases hα : LftLive Γ' α
-          · rw [LftCtx.killOpt_some_of_live hα]; exact .mem hnot
-          · rw [LftCtx.killOpt_some_of_not_live hα]; exact .empty
-      | empty => rw [LftCtx.killOpt_none]; exact .empty
+          · rw [LftCtx.endLft_some_of_live hα]; exact .mem hnot
+          · rw [LftCtx.endLft_some_of_not_live hα]; exact .empty
+      | empty => rw [LftCtx.endLft_none]; exact .empty
 
 private theorem LftDead.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
-    {a : Option LftVar} (h : LftDead Γ a) : LftDead Γ (Γ'.killOpt a) :=
-  .leDead .empty (LftCtx.killOpt_none (Γ' := Γ') ▸
+    {a : Option Lifetime} (h : LftDead Γ a) : LftDead Γ (Γ'.endLft a) :=
+  .leDead .empty (LftCtx.endLft_none (Γ := Γ') ▸
     LftLe.killOutside hclosed (.deadLe h : LftLe Γ a none))
 
 private theorem LftComp.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
-    {q : Variance} {a b : Option LftVar} (h : LftComp Γ q a b) :
-    LftComp Γ q (Γ'.killOpt a) (Γ'.killOpt b) := by
+    {q : Variance} {a b : Option Lifetime} (h : LftComp Γ q a b) :
+    LftComp Γ q (Γ'.endLft a) (Γ'.endLft b) := by
   cases q with
   | covariant => exact LftLe.killOutside hclosed h
   | contravariant => exact LftLe.killOutside hclosed h
@@ -311,19 +343,10 @@ private theorem Value.shape_killOutside (Γ' : LftCtx) :
 
 /-- The lifetime map applied by `killOutside`. Proof-only. -/
 noncomputable def LftCtx.killFree (Γ' : LftCtx) (a : Option Lifetime) : Option Lifetime :=
-  if LftDead Γ' (LftVar.ofOpt a) then none else a
+  Γ'.endLft a
 
 private theorem LftCtx.killOpt_eq_mapFree (Γ' : LftCtx) (x : Option LftVar) :
-    Γ'.killOpt x = LftVar.mapFree Γ'.killFree x := by
-  rcases x with _ | ⟨α⟩ | b
-  · simp [LftCtx.killOpt, LftCtx.endLft, LftCtx.killFree, LftVar.mapFree, LftVar.ofOpt,
-      LftDead.empty]
-  · by_cases hd : LftDead Γ' (some (.free α))
-    · simp [LftCtx.killOpt, LftCtx.endLft, LftCtx.killFree, LftVar.mapFree, LftVar.ofOpt, hd]
-    · simp [LftCtx.killOpt, LftCtx.endLft, LftCtx.killFree, LftVar.mapFree, LftVar.ofOpt, hd]
-  · simp [LftCtx.killOpt, LftCtx.endLft, LftVar.mapFree]
-    intro hd
-    cases hd
+    Γ'.killOpt x = LftVar.mapFree Γ'.killFree x := rfl
 
 /-- `killOutside` is a lifetime map outside the layout annotations. -/
 theorem Value.killOutside_eq_mapOptLifetimesNoLayout (Γ' : LftCtx) (τ : Value) :
@@ -350,16 +373,12 @@ theorem Value.killOutside_eq_mapOptLifetimesNoLayout (Γ' : LftCtx) (τ : Value)
   | box τ ih => simp only [Value.killOutside, Value.mapOptLifetimesNoLayout, ih]
   | adt T αs τs ih =>
       simp only [Value.killOutside, Value.mapOptLifetimesNoLayout, hlist τs ih]
-      congr 1
-      exact List.map_congr_left fun α _ => hk α
+      rfl
   | cons T n τs υs _ ihυ =>
       simp only [Value.killOutside, Value.mapOptLifetimesNoLayout, hlist υs ihυ]
   | fnPtr n C τs τ ihs ih =>
       simp only [Value.killOutside, Value.mapOptLifetimesNoLayout, hlist τs ihs, ih]
-      congr 1
-      simp only [endConstraints, LftVarConstraint.mapFree]
-      exact List.map_congr_left fun c _ => by
-        rw [← LftCtx.killOpt, ← LftCtx.killOpt, hk, hk]
+      rfl
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Value.killOutside, Value.mapOptLifetimesNoLayout, ih₀, ih₁]
 
@@ -424,7 +443,8 @@ def KillRel (Γ' : LftCtx) : Value → Value → Prop
         KillRels Γ' us vs
   | .bot a, .bot b => a.shape = b.shape
   | .fnPtr n C as a, .fnPtr m C' bs b =>
-      n = m ∧ C' = endConstraints Γ' C ∧ KillRels Γ' as bs ∧ KillRel Γ' a b
+      n = m ∧ C' = LftVarConstraint.mapFree (LftCtx.endLft Γ') C ∧ KillRels Γ' as bs ∧
+        KillRel Γ' a b
   | .symbolic s l, .symbolic s' l' => s = s' ∧ l = l'
   | .ifThenElse s a b, .ifThenElse s' c d =>
       s = s' ∧ KillRel Γ' a c ∧ KillRel Γ' b d
@@ -572,7 +592,7 @@ theorem KillRel.of_lifetimes_live {Γ' : LftCtx} :
       simpa only [Value.lifetimes] using Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨_, hw, hx⟩)
   | fnPtr _ C τs τ ihs ih =>
       intro h
-      refine ⟨rfl, (endConstraints_eq_self (fun x hx => h x ?_)).symm,
+      refine ⟨rfl, (LftVarConstraint.mapFree_endLft_eq_self (fun x hx => h x ?_)).symm,
         KillRels.of_forall (fun w hw => ihs w hw (fun x hx => h x ?_)),
         ih (fun x hx => h x ?_)⟩
       · simp only [Value.lifetimes]
@@ -690,47 +710,37 @@ theorem KillRels.get {Γ' : LftCtx} {as bs : List Value} (h : KillRels Γ' as bs
     head uniformly instead, and `KillRel` preserves shapes. -/
 theorem KillRel.toCompat {D : DeclCtx} {Δ : TyVarCtx} {Γ' : LftCtx}
     {a b : Value} (hwa : a.WellFormedL D Δ) (hwb : b.WellFormedL D Δ)
+    (hca : a.Closed) (hcb : b.Closed)
     (h : KillRel Γ' a b) : Compat D a b :=
-  Compat.ofShapeRec hwa hwb h.shape
+  Compat.ofShapeRec hwa hwb hca hcb h.shape
 
 /-- Transport a `Compat` along `KillRel` on both sides. -/
 theorem Compat.killRel {D : DeclCtx} {Δ : TyVarCtx} {Γ' : LftCtx}
     {a b a' b' : Value} (hwa : a.WellFormedL D Δ) (hwb : b.WellFormedL D Δ)
     (hwa' : a'.WellFormedL D Δ) (hwb' : b'.WellFormedL D Δ)
+    (hca : a.Closed) (hcb : b.Closed) (hca' : a'.Closed) (hcb' : b'.Closed)
     (hra : KillRel Γ' a a') (hrb : KillRel Γ' b b') (h : Compat D a b) :
     Compat D a' b' :=
-  Compat.trans (Compat.symm (KillRel.toCompat hwa hwa' hra))
-    (Compat.trans h (KillRel.toCompat hwb hwb' hrb))
+  Compat.trans (Compat.symm (KillRel.toCompat hwa hwa' hca hca' hra))
+    (Compat.trans h (KillRel.toCompat hwb hwb' hcb hcb' hrb))
 
 /-! ### Nullified ADT lifetime arguments -/
 
-/-- Nullifying a declaration's lifetime arguments commutes with looking one up. -/
-private theorem TypeDecl.lftArg_killOpt {T_d : TypeDecl} {Γ' : LftCtx}
-    {αs : List (Option LftVar)} (α : Lifetime) :
-    T_d.lftArg (αs.map Γ'.killOpt) α = Γ'.killOpt (T_d.lftArg αs α) := by
-  simp only [TypeDecl.lftArg]
-  cases T_d.lifetimes.findIdx? (fun b => b.name = α) with
-  | none => simp only [LftCtx.killOpt_none]
-  | some i =>
-      simp only [List.getElem?_map]
-      cases hg : αs[i]? with
-      | none => simp only [Option.map_none, Option.getD_none, LftCtx.killOpt_none]
-      | some a => simp only [Option.map_some, Option.getD_some]
-
 /-- `AdtLftForgettable` survives nullifying the lifetime arguments. -/
 theorem AdtLftForgettable.killOutside {D : DeclCtx} {Γ Γ' : LftCtx} {T : String}
-    (hclosed : LftCtx.UpClosed Γ Γ') {αs : List (Option LftVar)}
+    (hclosed : LftCtx.UpClosed Γ Γ') {αs : List (Option Lifetime)}
     (h : AdtLftForgettable D Γ T αs) :
-    AdtLftForgettable D Γ T (αs.map Γ'.killOpt) := by
+    AdtLftForgettable D Γ T (αs.map Γ'.endLft) := by
   obtain ⟨T_d, hd, αs', hlen, hcomp, hcons⟩ := h
-  refine ⟨T_d, hd, αs'.map Γ'.killOpt,
+  refine ⟨T_d, hd, αs'.map Γ'.endLft,
     by simp only [List.length_map]; exact hlen, ?_, ?_⟩
   · intro i hi
     simp only [List.length_map] at hi
     simp only [List.getElem_map]
     exact LftComp.killOutside hclosed (hcomp i hi)
   · intro c hc
-    simp only [TypeDecl.lftArg_killOpt]
+    rw [← TypeDecl.lftArg_map (LftCtx.endLft_none Γ'),
+      ← TypeDecl.lftArg_map (LftCtx.endLft_none Γ')]
     exact LftLe.killOutside hclosed (hcons c hc)
 
 end BorrowCheck.BC

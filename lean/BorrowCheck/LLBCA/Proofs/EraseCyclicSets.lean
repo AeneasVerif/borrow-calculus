@@ -136,50 +136,50 @@ variable (s : SymbolId) (b : Bool)
 mutual
 /-- Erasing the stored cyclic sets commutes with conditional simplification. -/
 theorem Value.eraseCyclicSets_expand :
-    ∀ v : Value, (v.expand s b).eraseCyclicSets =
-      v.eraseCyclicSets.expand s b
+    ∀ v : Value, (v.expandFn s b).eraseCyclicSets =
+      v.eraseCyclicSets.expandFn s b
   | .lit .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow ..
   | .cyclicResBorrow .. | .deadMutBorrow _ _ _ _ _ | .deadShrBorrow _ _ _
-  | .bot none _ | .fnPtr .. => by simp only [Value.expand, Value.eraseCyclicSets]
+  | .bot none _ | .fnPtr .. => by simp only [Value.expandFn, Value.eraseCyclicSets]
   | .var _ v => by
-      simp only [Value.expand, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
+      simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
   | .tuple vs => by
-      simp only [Value.expand, Value.eraseCyclicSets, Values.eraseCyclicSets_expand vs]
+      simp only [Value.expandFn, Value.eraseCyclicSets, Values.eraseCyclicSets_expand vs]
   | .mutBorrow _ _ _ _ _ v => by
-      simp only [Value.expand, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
+      simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => by
-      simp only [Value.expand, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
+      simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
   | .virtualMutLoan _ _ v _ _ => by
-      simp only [Value.expand, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
+      simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
   | .fakeMutLoan _ v => by
-      simp only [Value.expand, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
+      simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
   | .shrLoan _ _ _ v => by
-      simp only [Value.expand, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
+      simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
   | .activatedResBorrow _ _ _ _ v => by
-      simp only [Value.expand, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
+      simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
   | .resLoan _ _ _ _ _ v _ _ _ _ _ => by
-      simp only [Value.expand, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
+      simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
   | .activatedResLoan _ _ _ _ _ v => by
-      simp only [Value.expand, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
+      simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
   | .cyclicResLoan _ _ _ _ _ _ _ v => by
-      simp only [Value.expand, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
+      simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
   | .box v => by
-      simp only [Value.expand, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
+      simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
   | .adt _ _ _ _ _ vs => by
-      simp only [Value.expand, Value.eraseCyclicSets, Values.eraseCyclicSets_expand vs]
+      simp only [Value.expandFn, Value.eraseCyclicSets, Values.eraseCyclicSets_expand vs]
   | .bot (some v) _ => by
-      simp only [Value.expand, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
+      simp only [Value.expandFn, Value.eraseCyclicSets, Value.eraseCyclicSets_expand v]
   | .ifThenElse s' _ v _ _ => by
       by_cases h : s = s'
       · subst h
-        simp only [Value.expand, Value.eraseCyclicSets, ↓reduceIte,
+        simp only [Value.expandFn, Value.eraseCyclicSets, ↓reduceIte,
           Value.eraseCyclicSets_expand v]
-      · simp only [Value.expand, Value.eraseCyclicSets, h, ↓reduceIte,
+      · simp only [Value.expandFn, Value.eraseCyclicSets, h, ↓reduceIte,
           Value.eraseCyclicSets_expand v]
 
 theorem Values.eraseCyclicSets_expand :
-    ∀ vs : List Value, Values.eraseCyclicSets (vs.map (Value.expand s b)) =
-      (Values.eraseCyclicSets vs).map (Value.expand s b)
+    ∀ vs : List Value, Values.eraseCyclicSets (vs.map (Value.expandFn s b)) =
+      (Values.eraseCyclicSets vs).map (Value.expandFn s b)
   | [] => rfl
   | v :: vs => by
       simp only [List.map_cons, Values.eraseCyclicSets, Value.eraseCyclicSets_expand v,

@@ -52,7 +52,7 @@ inductive SubtypeDTFH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTFH D Δ n Γ Α (.lit τ_lit) w →
       SubtypeDTFH D Δ (n + 1) Γ Α v w
   | mutBorrow : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ'_p τ_c τ'_c : Value},
+      {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
       v₀ = .mutBorrow α τ_p τ_c →
       v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
@@ -60,28 +60,28 @@ inductive SubtypeDTFH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTFH D Δ n Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | shrBorrow : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ τ' : Value},
+      {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrBorrow α τ →
       v₁ = .shrBorrow β τ' →
       LftGe Γ α β →
       SharedDTFH D Δ n Γ τ τ' →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | mutLoan : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ τ' : Value},
+      {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .mutLoan α τ →
       v₁ = .mutLoan β τ' →
       LftLe Γ α β →
       SubtypeDTFH D Δ n Γ Α τ τ' →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | shrLoan : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ τ' : Value},
+      {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ →
       v₁ = .shrLoan β τ' →
       LftLe Γ α β →
       SubtypeDTFH D Δ n Γ (insert β Α) τ τ' →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | resLoan : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α α' β β' : Option LftVar} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value},
+      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftGe Γ α α' → LftLe Γ β β' →
@@ -90,7 +90,7 @@ inductive SubtypeDTFH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTFH D Δ n Γ Α τ_f τ'_f →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | resBorrow : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α α' β β' : Option LftVar} {τ_p τ'_p τ_f τ'_f : Value},
+      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value},
       v₀ = .resBorrow α τ_p β τ_f →
       v₁ = .resBorrow α' τ'_p β' τ'_f →
       LftLe Γ α α' → LftGe Γ β β' →
@@ -98,7 +98,7 @@ inductive SubtypeDTFH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTFH D Δ n Γ ∅ τ'_f τ_f →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | resLoanLeft : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ_c τ_f e : Value},
+      {α β : Option Lifetime} {τ_p τ_c τ_f e : Value},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       Compat D τ_p τ_c → Compat D τ_c τ_f →
       Subtype D Δ Γ (LftSet.filterLe Γ α Α) τ_c e → Compat D τ_c e →
@@ -106,24 +106,24 @@ inductive SubtypeDTFH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTFH D Δ n Γ Α (.mutLoan β τ_f) v₁ →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | resBorrowLeft : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ_f : Value},
+      {α β : Option Lifetime} {τ_p τ_f : Value},
       v₀ = .resBorrow α τ_p β τ_f →
       LftDead Γ α →
       SubtypeDTFH D Δ n Γ Α (.mutBorrow β τ_f τ_p) v₁ →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | resLoanRight : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ_c τ_f : Value},
+      {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
       v₁ = .resLoan α τ_p τ_c β τ_f →
       LftDead Γ α → Compat D τ_p τ_c → Compat D τ_c τ_f →
       SubtypeDTFH D Δ n Γ Α v₀ (.mutLoan β τ_f) →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | resBorrowRight : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ_f : Value},
+      {α β : Option Lifetime} {τ_p τ_f : Value},
       v₁ = .resBorrow α τ_p β τ_f →
       SubtypeDTFH D Δ n Γ Α v₀ (.mutBorrow β τ_f τ_p) →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | shrLoanSubsumed : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ τ' : Value},
+      {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ →
       v₁ = τ' →
       β ∈ Α →
@@ -149,43 +149,43 @@ inductive SubtypeDTFH (D : DeclCtx) (Δ : TyVarCtx) :
       Compat D τ_b τ →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | mutLoanDeadLeft : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option LftVar} {τ τ' : Value},
+      {α : Option Lifetime} {τ τ' : Value},
       v₀ = .mutLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
       SubtypeDTFH D Δ n Γ Α τ τ' →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | shrLoanDeadLeft : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option LftVar} {τ τ' : Value},
+      {α : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
       SubtypeDTFH D Δ n Γ Α τ τ' →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | mutLoanRight : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option LftVar} {τ τ' : Value},
+      {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
       SubtypeDTFH D Δ n (Γ.kill α) Α τ τ' →
       Forgettable D Δ Γ Α true τ →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | mutLoanSame : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option LftVar} {τ τ' : Value},
+      {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
       SubtypeDTFH D Δ n Γ Α τ τ' →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | shrLoanRight : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option LftVar} {τ τ' : Value},
+      {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .shrLoan α τ' →
       SubtypeDTFH D Δ n Γ (insert α Α) τ τ' →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | adt : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
-      {αs αs' : List (Option LftVar)} {τs τs' : List Value},
-      v₀ = .adt T αs τs →
-      v₁ = .adt T αs' τs' →
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      v₀ = .adt T (αs.map LftVar.ofOpt) τs →
+      v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
       (hlenα : αs.length = αs'.length) →
       (∀ i (hi : i < αs.length),
@@ -206,9 +206,9 @@ inductive SubtypeDTFH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | consAdt : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl} {i : Nat}
-      {αs' : List (Option LftVar)} {τs τs' υs τf : List Value},
+      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
       v₀ = .cons T i τs υs →
-      v₁ = .adt T αs' τs' →
+      v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
       αs'.length = T_d.lifetimes.length →
       (hlenτ : τs.length = τs'.length) →
@@ -220,8 +220,8 @@ inductive SubtypeDTFH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | adtStruct : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
-      {αs : List (Option LftVar)} {τs τs' υs τf : List Value},
-      v₀ = .adt T αs τs →
+      {αs : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      v₀ = .adt T (αs.map LftVar.ofOpt) τs →
       v₁ = .cons T 0 τs' υs →
       D.HasTypeDecl T T_d →
       αs.length = T_d.lifetimes.length →
@@ -234,9 +234,9 @@ inductive SubtypeDTFH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
   | adtStructAdt : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
-      {αs αs' : List (Option LftVar)} {τs τs' : List Value},
-      v₀ = .adt T αs τs →
-      v₁ = .adt T αs' τs' →
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      v₀ = .adt T (αs.map LftVar.ofOpt) τs →
+      v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
       T_d.constructors.length = 1 →
       αs.length = T_d.lifetimes.length →
@@ -273,29 +273,29 @@ inductive SharedDTFH (D : DeclCtx) (Δ : TyVarCtx) : Nat → LftCtx → Value �
   | literalValue : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {lit : Literal.Val},
       v₀ = .lit (.val lit) → v₁ = lit.toType → SharedDTFH D Δ (n + 1) Γ v₀ v₁
   | mutBorrow : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ'_p τ_c τ'_c : Value},
+      {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
       v₀ = .mutBorrow α τ_p τ_c → v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
       SharedDTFH D Δ n Γ τ'_p τ_p →
       SharedDTFH D Δ n Γ τ_c τ'_c →
       SharedDTFH D Δ (n + 1) Γ v₀ v₁
-  | shrBorrow : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {α β : Option LftVar} {τ τ' : Value},
+  | shrBorrow : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrBorrow α τ → v₁ = .shrBorrow β τ' →
       LftGe Γ α β → SharedDTFH D Δ n Γ τ τ' → SharedDTFH D Δ (n + 1) Γ v₀ v₁
-  | mutLoan : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {α β : Option LftVar} {τ τ' : Value},
+  | mutLoan : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .mutLoan α τ → v₁ = .mutLoan β τ' →
       LftLe Γ α β → SharedDTFH D Δ n Γ τ τ' → SharedDTFH D Δ (n + 1) Γ v₀ v₁
-  | shrLoan : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {α β : Option LftVar} {τ τ' : Value},
+  | shrLoan : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ → v₁ = .shrLoan β τ' →
       SharedDTFH D Δ n Γ τ τ' → SharedDTFH D Δ (n + 1) Γ v₀ v₁
   | resBorrow : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α α' β β' : Option LftVar} {τ_p τ'_p τ_f τ'_f : Value},
+      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value},
       v₀ = .resBorrow α τ_p β τ_f → v₁ = .resBorrow α' τ'_p β' τ'_f →
       LftLe Γ α α' → LftGe Γ β β' →
       SharedDTFH D Δ n Γ τ_p τ'_p → SharedDTFH D Δ n Γ τ'_f τ_f →
       SharedDTFH D Δ (n + 1) Γ v₀ v₁
   | resLoan : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α α' β β' : Option LftVar} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value},
+      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value},
       v₀ = .resLoan α τ_p τ_c β τ_f → v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftGe Γ α α' → LftLe Γ β β' →
       Compat D τ_p τ'_p →
@@ -305,19 +305,19 @@ inductive SharedDTFH (D : DeclCtx) (Δ : TyVarCtx) : Nat → LftCtx → Value �
       v = .symbolic s τ_lit →
       SharedDTFH D Δ n Γ (.lit τ_lit) w → SharedDTFH D Δ (n + 1) Γ v w
   | resBorrowLeft : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ_f : Value},
+      {α β : Option Lifetime} {τ_p τ_f : Value},
       v₀ = .resBorrow α τ_p β τ_f → LftDead Γ α →
       SharedDTFH D Δ n Γ (.mutBorrow β τ_f τ_p) v₁ → SharedDTFH D Δ (n + 1) Γ v₀ v₁
   | resBorrowRightF : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ_f : Value},
+      {α β : Option Lifetime} {τ_p τ_f : Value},
       v₁ = .resBorrow α τ_p β τ_f →
       SharedDTFH D Δ n Γ v₀ (.mutBorrow β τ_f τ_p) → SharedDTFH D Δ (n + 1) Γ v₀ v₁
   | resLoanLeft : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ_c τ_f : Value},
+      {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
       v₀ = .resLoan α τ_p τ_c β τ_f → Compat D τ_p τ_c → Compat D τ_c τ_f →
       SharedDTFH D Δ n Γ (.mutLoan β τ_f) v₁ → SharedDTFH D Δ (n + 1) Γ v₀ v₁
   | resLoanRightF : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ_c τ_f : Value},
+      {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
       v₁ = .resLoan α τ_p τ_c β τ_f → LftDead Γ α →
       Compat D τ_p τ_c → Compat D τ_c τ_f →
       SharedDTFH D Δ n Γ v₀ (.mutLoan β τ_f) → SharedDTFH D Δ (n + 1) Γ v₀ v₁
@@ -330,21 +330,21 @@ inductive SharedDTFH (D : DeclCtx) (Δ : TyVarCtx) : Nat → LftCtx → Value �
       SharedDTFH D Δ (n + 1) Γ v₀ v₁
   | bot : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ τ τ_p : Value},
       v₀ = τ → v₁ = .bot τ_p → Compat D τ τ_p → SharedDTFH D Δ (n + 1) Γ v₀ v₁
-  | mutLoanDeadLeft : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {α : Option LftVar} {τ τ' : Value},
+  | mutLoanDeadLeft : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value},
       v₀ = .mutLoan α τ → v₁ = τ' → LftDead Γ α →
       SharedDTFH D Δ n Γ τ τ' → SharedDTFH D Δ (n + 1) Γ v₀ v₁
-  | shrLoanLeft : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {α : Option LftVar} {τ τ' : Value},
+  | shrLoanLeft : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ → v₁ = τ' →
       SharedDTFH D Δ n Γ τ τ' → SharedDTFH D Δ (n + 1) Γ v₀ v₁
-  | mutLoanRight : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {α : Option LftVar} {τ τ' : Value},
+  | mutLoanRight : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ → v₁ = .mutLoan α τ' →
       SharedDTFH D Δ n (Γ.kill α) τ τ' → SharedDTFH D Δ (n + 1) Γ v₀ v₁
-  | shrLoanRight : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {α : Option LftVar} {τ τ' : Value},
+  | shrLoanRight : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ → v₁ = .shrLoan α τ' →
       SharedDTFH D Δ n Γ τ τ' → SharedDTFH D Δ (n + 1) Γ v₀ v₁
   | adt : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl}
-      {αs αs' : List (Option LftVar)} {τs τs' : List Value},
-      v₀ = .adt T αs τs → v₁ = .adt T αs' τs' →
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      v₀ = .adt T (αs.map LftVar.ofOpt) τs → v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
       (hlenα : αs.length = αs'.length) →
       (∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
@@ -361,8 +361,8 @@ inductive SharedDTFH (D : DeclCtx) (Δ : TyVarCtx) : Nat → LftCtx → Value �
       (∀ k (hk : k < υs.length), SharedDTFH D Δ n Γ υs[k] υs'[k]) →
       SharedDTFH D Δ (n + 1) Γ v₀ v₁
   | consAdt : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl} {i : Nat}
-      {αs' : List (Option LftVar)} {τs τs' υs τf : List Value},
-      v₀ = .cons T i τs υs → v₁ = .adt T αs' τs' →
+      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      v₀ = .cons T i τs υs → v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
       αs'.length = T_d.lifetimes.length →
       (hlenτ : τs.length = τs'.length) →
@@ -373,8 +373,8 @@ inductive SharedDTFH (D : DeclCtx) (Δ : TyVarCtx) : Nat → LftCtx → Value �
       (∀ k (hk : k < υs.length), SharedDTFH D Δ n Γ υs[k] τf[k]) →
       SharedDTFH D Δ (n + 1) Γ v₀ v₁
   | adtStruct : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl}
-      {αs : List (Option LftVar)} {τs τs' υs τf : List Value},
-      v₀ = .adt T αs τs → v₁ = .cons T 0 τs' υs →
+      {αs : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      v₀ = .adt T (αs.map LftVar.ofOpt) τs → v₁ = .cons T 0 τs' υs →
       D.HasTypeDecl T T_d →
       αs.length = T_d.lifetimes.length →
       T_d.constructors.length = 1 →
@@ -385,8 +385,8 @@ inductive SharedDTFH (D : DeclCtx) (Δ : TyVarCtx) : Nat → LftCtx → Value �
       (∀ k (hk : k < τf.length), SharedDTFH D Δ n Γ τf[k] υs[k]) →
       SharedDTFH D Δ (n + 1) Γ v₀ v₁
   | adtStructAdt : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl}
-      {αs αs' : List (Option LftVar)} {τs τs' : List Value},
-      v₀ = .adt T αs τs → v₁ = .adt T αs' τs' →
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      v₀ = .adt T (αs.map LftVar.ofOpt) τs → v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
       T_d.constructors.length = 1 →
       αs.length = T_d.lifetimes.length →

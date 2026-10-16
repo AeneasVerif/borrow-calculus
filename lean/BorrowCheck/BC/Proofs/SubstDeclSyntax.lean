@@ -791,17 +791,25 @@ theorem Value.mem_substDecl_lifetimes {T_d : TypeDecl}
     renaming. Like `Value.substDecl_substLifetimes`, this needs no hypothesis:
     in particular neither the declared arity of `ᾱ?` nor `𝒟.WellFormed`. -/
 theorem TypeDecl.fieldTypes_substLifetimes {T_d : TypeDecl}
-    {n : Nat} {αs : List (Option LftVar)} {τs τf : List Value}
+    {n : Nat} {αs : List (Option Lifetime)} {τs τf : List Value}
     {σ : Lifetime → Lifetime}
     (h : T_d.fieldTypes n αs τs = τf) :
-    T_d.fieldTypes n (αs.map (Option.map (LftVar.rename σ)))
+    T_d.fieldTypes n (αs.map (Option.map σ))
         (τs.map (Value.substLifetimes σ)) =
       τf.map (Value.substLifetimes σ) := by
   subst h
-  simp only [TypeDecl.fieldTypes, List.map_map]
+  have hα : (αs.map (Option.map σ)).map LftVar.ofOpt =
+      (αs.map LftVar.ofOpt).map (Option.map (LftVar.rename σ)) := by
+    simp only [List.map_map]
+    refine List.map_congr_left fun a _ => ?_
+    rcases a with _ | a
+    · rfl
+    · rfl
+  unfold TypeDecl.fieldTypes
+  rw [hα]
+  conv_rhs => rw [List.map_map]
   refine (List.map_congr_left ?_).symm
   intro τ _
-  simp only [Function.comp_apply]
   exact Value.substDecl_substLifetimes (τs := τs) τ
 
 /-! ### Composing two instantiations
@@ -984,20 +992,51 @@ theorem Value.substituteDecl_comp {U_d T_d : TypeDecl}
         (υs.map (Value.substDecl T_d αs τs)) :=
   Value.substDecl_substDecl_aux τ βs υs αs τs hυ hscope
 
+/-- Instantiating a free lifetime with free lifetime arguments gives a free
+    lifetime. -/
+theorem TypeDecl.substLftVar_ofOpt (T_d : TypeDecl) (αs : List (Option Lifetime))
+    (b : Option Lifetime) :
+    T_d.substLftVar (αs.map LftVar.ofOpt) (LftVar.ofOpt b) =
+      LftVar.ofOpt (b.bind (T_d.lftArg αs)) := by
+  rcases b with _ | x
+  · rfl
+  · exact (TypeDecl.lftArg_map (f := LftVar.ofOpt) rfl).symm
+
+/-- `TypeDecl.substLftVar_ofOpt` keeping the coercion in the do-form produced by
+    the elaboration of the rules. -/
+theorem TypeDecl.substLftVar_bind (T_d : TypeDecl) (αs : List (Option Lifetime))
+    (b : Option Lifetime) :
+    T_d.substLftVar (αs.map LftVar.ofOpt) (b >>= fun β => pure (LftVar.free β)) =
+      ((b.bind (T_d.lftArg αs)) >>= fun β => pure (LftVar.free β)) := by
+  rw [LftVar.monadLift_eq_ofOpt, LftVar.monadLift_eq_ofOpt, TypeDecl.substLftVar_ofOpt]
+
+/-- `TypeDecl.substLftVar_ofOpt` on a list of lifetime arguments. -/
+theorem TypeDecl.map_substLftVar_ofOpt (T_d : TypeDecl) (αs βs : List (Option Lifetime)) :
+    (βs.map LftVar.ofOpt).map (T_d.substLftVar (αs.map LftVar.ofOpt)) =
+      (βs.map (fun b => b.bind (T_d.lftArg αs))).map LftVar.ofOpt := by
+  simp only [List.map_map]
+  exact List.map_congr_left fun b _ => TypeDecl.substLftVar_ofOpt T_d αs b
+
 /-- **The instantiated field types of a constructor compose.** -/
 theorem TypeDecl.fieldTypes_substDecl {D : DeclCtx} (hD : D.WellFormed)
     {T_d : TypeDecl} {U : String} {U_d : TypeDecl} {n : Nat}
-    {βs : List (Option LftVar)} {υs : List Value}
-    {αs : List (Option LftVar)} {τs : List Value}
+    {βs : List (Option Lifetime)} {υs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value}
     (hd : D.HasTypeDecl U U_d)
     (hυ : U_d.typeVars.length ≤ υs.length) :
-    (U_d.fieldTypes n βs υs).map (Value.substDecl T_d αs τs) =
+    (U_d.fieldTypes n βs υs).map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs) =
       U_d.fieldTypes n
-        (βs.map (T_d.substLftVar αs))
-        (υs.map (Value.substDecl T_d αs τs)) := by
-  simp only [TypeDecl.fieldTypes, List.map_map]
+        (βs.map (fun b => b.bind (T_d.lftArg αs)))
+        (υs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)) := by
+  have hβ : (βs.map (fun b => b.bind (T_d.lftArg αs))).map LftVar.ofOpt =
+      (βs.map LftVar.ofOpt).map (T_d.substLftVar (αs.map LftVar.ofOpt)) := by
+    simp only [List.map_map]
+    exact List.map_congr_left fun b _ => (TypeDecl.substLftVar_ofOpt T_d αs b).symm
+  unfold TypeDecl.fieldTypes
+  rw [hβ]
+  conv_lhs => rw [List.map_map]
   refine List.map_congr_left (fun τ hτ => ?_)
-  exact Value.substDecl_substDecl_aux τ βs υs αs τs hυ (hD.ctor_typeVars hd n hτ)
+  exact Value.substDecl_substDecl_aux τ _ υs _ τs hυ (hD.ctor_typeVars hd n hτ)
 
 /-- Mapping the free lifetimes, or opening first. -/
 theorem LftVar.mapFree_openLft (g : Option Lifetime → Option Lifetime) (k : Nat)

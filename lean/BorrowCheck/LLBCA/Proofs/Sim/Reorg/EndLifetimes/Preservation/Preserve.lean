@@ -415,7 +415,7 @@ theorem ForgetSide.descend_insert {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
       source.Frozen (Γ.killSet Alpha) → child.Frozen (Γ.killSet Alpha))
     (hα : inside = true ∨ BC.LftDead (Γ.killSet Alpha) α ∨
       ∃ γ ∈ Α', BC.LftLe (Γ.killSet Alpha) α γ) :
-    ForgetSide Γ Alpha (insert (BC.LftVar.ofOpt α) Α) Α' inside child := by
+    ForgetSide Γ Alpha (insert α Α) Α' inside child := by
   rcases hα with hins | hα
   · exact Or.inl hins
   rcases h with h | h | h

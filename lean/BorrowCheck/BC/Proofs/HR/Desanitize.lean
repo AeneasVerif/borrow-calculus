@@ -31,7 +31,7 @@ theorem Value.sanitize_subtypes {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     {Γ : LftCtx} {Α : LftSet} {v : Value} (hlc : v.LCv []) (hw : v.WellFormedL D Δ) :
     Subtype D Δ Γ Α v (v.sanitize []) ∧ Subtype D Δ Γ Α (v.sanitize []) v :=
   (Value.layoutEquivalent_sanitize hD v [] hlc hw).subtypeRecV hD Δ Γ Α hlc hw
-    ((Value.WellFormedL.sanitize_iff hD v []).mpr hw)
+    (Value.WellFormedL.sanitize hD v [] hw)
 
 /-- Layout equivalence preserves local closure outside the layout annotations. -/
 theorem Value.LayoutEquivalent.lcv {D : DeclCtx} {v w : Value}
@@ -176,21 +176,27 @@ theorem Forgettable.of_sanitize {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     cases v with
     | mutBorrow β₀ p₀ c₀ =>
         simp only [Value.sanitize, Value.mutBorrow.injEq] at he
-        obtain ⟨rfl, rfl, rfl⟩ := he
+        obtain ⟨hβ, rfl, rfl⟩ := he
         simp only [Value.LCv] at hlc
         obtain ⟨hlα, hlp, hlc'⟩ := hlc
+        rw [LftVar.sanitize_of_LC hlα] at hβ
+        subst hβ
         have hwi := Value.WellFormedL.mutBorrow_iff.mp hw
-        rw [LftVar.sanitize_of_LC hlα] at hs
         exact .mutBorrow rfl
           (.transRule (.transRule (Value.sanitize_subtypes hD hlc' hwi.2.2).1 hs)
             (Value.sanitize_subtypes hD hlp hwi.2.1).2)
           (ih c₀ rfl hlc' hwi.2.2)
     | _ => simp [Value.sanitize] at he
   case fShrBorrow =>
-    intro Γ Α ins w β τ hv v he _ _
+    intro Γ Α ins w β τ hv v he hlc _
     subst hv
     cases v with
-    | shrBorrow β₀ τ₀ => exact .shrBorrow rfl
+    | shrBorrow β₀ τ₀ =>
+        simp only [Value.sanitize, Value.shrBorrow.injEq] at he
+        simp only [Value.LCv] at hlc
+        rw [LftVar.sanitize_of_LC hlc.1] at he
+        rw [← he.1]
+        exact .shrBorrow rfl
     | _ => simp [Value.sanitize] at he
   case fMutLoan =>
     intro Γ Α ins w β τ hv _ hallow ih v he hlc hw
@@ -198,9 +204,10 @@ theorem Forgettable.of_sanitize {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     cases v with
     | mutLoan β₀ τ₀ =>
         simp only [Value.sanitize, Value.mutLoan.injEq] at he
-        obtain ⟨rfl, rfl⟩ := he
+        obtain ⟨hβ, rfl⟩ := he
         simp only [Value.LCv] at hlc
-        rw [LftVar.sanitize_of_LC hlc.1] at hallow
+        rw [LftVar.sanitize_of_LC hlc.1] at hβ
+        subst hβ
         exact .mutLoan rfl (ih τ₀ rfl hlc.2 (Value.WellFormedL.mutLoan_iff.mp hw)) hallow
     | _ => simp [Value.sanitize] at he
   case fShrLoan =>
@@ -209,9 +216,10 @@ theorem Forgettable.of_sanitize {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     cases v with
     | shrLoan β₀ τ₀ =>
         simp only [Value.sanitize, Value.shrLoan.injEq] at he
-        obtain ⟨rfl, rfl⟩ := he
+        obtain ⟨hβ, rfl⟩ := he
         simp only [Value.LCv] at hlc
-        rw [LftVar.sanitize_of_LC hlc.1] at hallow
+        rw [LftVar.sanitize_of_LC hlc.1] at hβ
+        subst hβ
         exact .shrLoan rfl (ih τ₀ rfl hlc.2 (Value.WellFormedL.shrLoan_iff.mp hw)) hallow
     | _ => simp [Value.sanitize] at he
   case fResBorrow =>
@@ -220,11 +228,14 @@ theorem Forgettable.of_sanitize {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     cases v with
     | resBorrow α₀ p₀ β₀ f₀ =>
         simp only [Value.sanitize, Value.resBorrow.injEq] at he
-        obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+        obtain ⟨hα, rfl, hβ, rfl⟩ := he
         simp only [Value.LCv] at hlc
-        obtain ⟨-, hlp, hlβ, hlf⟩ := hlc
+        obtain ⟨hlα, hlp, hlβ, hlf⟩ := hlc
+        rw [LftVar.sanitize_of_LC hlα] at hα
+        rw [LftVar.sanitize_of_LC hlβ] at hβ
+        subst hα hβ
         have hwi := Value.WellFormedL.resBorrow_iff.mp hw
-        exact .resBorrow rfl (ih (.mutBorrow β₀ f₀ p₀) (by simp [Value.sanitize])
+        exact .resBorrow rfl (ih (.mutBorrow β f₀ p₀) (by simp [Value.sanitize])
           (by simp only [Value.LCv]; exact ⟨hlβ, hlf, hlp⟩)
           (Value.WellFormedL.mutBorrow_iff.mpr ⟨hwi.1.symm, hwi.2.2, hwi.2.1⟩))
     | _ => simp [Value.sanitize] at he
@@ -234,15 +245,18 @@ theorem Forgettable.of_sanitize {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     cases v with
     | resLoan α₀ p₀ c₀ β₀ f₀ =>
         simp only [Value.sanitize, Value.resLoan.injEq] at he
-        obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := he
+        obtain ⟨hα, rfl, rfl, hβ, rfl⟩ := he
         simp only [Value.LCv] at hlc
         obtain ⟨hlα, hlp, hlc', hlβ, hlf⟩ := hlc
+        rw [LftVar.sanitize_of_LC hlα] at hα
+        rw [LftVar.sanitize_of_LC hlβ] at hβ
+        subst hα hβ
         have hwi := Value.WellFormedL.resLoan_iff.mp hw
         exact .resLoan rfl
-          (ihb (.mutBorrow α₀ p₀ c₀) (by simp [Value.sanitize])
+          (ihb (.mutBorrow α p₀ c₀) (by simp [Value.sanitize])
             (by simp only [Value.LCv]; exact ⟨hlα, hlp, hlc'⟩)
             (Value.WellFormedL.mutBorrow_iff.mpr ⟨hwi.1, hwi.2.2.1, hwi.2.2.2.1⟩))
-          (ihl (.mutLoan β₀ f₀) (by simp [Value.sanitize])
+          (ihl (.mutLoan β f₀) (by simp [Value.sanitize])
             (by simp only [Value.LCv]; exact ⟨hlβ, hlf⟩)
             (Value.WellFormedL.mutLoan_iff.mpr hwi.2.2.2.2))
     | _ => simp [Value.sanitize] at he
@@ -252,9 +266,10 @@ theorem Forgettable.of_sanitize {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     cases v with
     | adt T₀ αs₀ τs₀ =>
         simp only [Value.sanitize, Value.adt.injEq] at he
-        obtain ⟨rfl, rfl, rfl⟩ := he
+        obtain ⟨rfl, hαs, rfl⟩ := he
         simp only [Value.LCv, Values.LCv_iff] at hlc
-        rw [map_sanitize_of_LC hlc.1] at hlft hlenα
+        rw [map_sanitize_of_LC hlc.1] at hαs
+        subst hαs
         have hwi := (Value.WellFormedL.adt_iff.mp hw).2
         refine .adt rfl hd hlenα (by simpa using hlenτ) hlft (fun j hj hvj => ?_)
         have hj' : j < (τs₀.map (Value.sanitize [])).length := by simpa using hj
@@ -281,17 +296,18 @@ theorem Forgettable.of_sanitize {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     cases v with
     | adt T₀ αs₀ τs₀ =>
         simp only [Value.sanitize, Value.adt.injEq] at he
-        obtain ⟨rfl, rfl, rfl⟩ := he
+        obtain ⟨rfl, hαs, rfl⟩ := he
         simp only [Value.LCv] at hlc
-        have hτf' : τf = (T_d.fieldTypes 0 αs₀ τs₀).map (Value.sanitize []) := by
+        rw [map_sanitize_of_LC hlc.1] at hαs
+        subst hαs
+        have hτf' : τf = (T_d.fieldTypes 0 αs τs₀).map (Value.sanitize []) := by
           rw [← hτf, TypeDecl.sanitize_fieldTypes hD hd]
         subst hτf'
-        rw [map_sanitize_of_LC hlc.1] at hlenα
         refine .struct rfl hd hlenα (by simpa using hlenτ) hone rfl (fun k hk => ?_)
-        have hk' : k < ((T_d.fieldTypes 0 αs₀ τs₀).map (Value.sanitize [])).length := by
+        have hk' : k < ((T_d.fieldTypes 0 αs τs₀).map (Value.sanitize [])).length := by
           simpa using hk
         exact ih k hk' _ (by simp)
-          (TypeDecl.fieldTypes_LCv hD hd hlc.1 hlc.2 k hk)
+          (TypeDecl.fieldTypes_LCv hD hd hlc.2 k hk)
           (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk)
     | _ => simp [Value.sanitize] at he
   case fBot =>
@@ -332,28 +348,23 @@ theorem Forgettable.of_sanitize {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     desanitized. -/
 theorem TypeDecl.fieldTypes_forgettableV {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {T_d : TypeDecl}
-    {αs : List (Option LftVar)} {τs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value}
     (hd : D.HasTypeDecl T T_d)
     (hlenα : T_d.lifetimes.length = αs.length)
     (hlen : τs.length = T_d.typeVars.length)
     (hargs : ∀ v ∈ τs, v.WellFormedL D Δ)
     (hτlc : Values.LCv [] τs)
     (hlft : AdtLftForgettable D Γ T αs)
-    (hαlc : ∀ α ∈ αs, LftVar.ClosedIn [] α)
     (hvars : ∀ j (hj : j < τs.length),
       T_d.forget[j]? = some true → Forgettable D Δ Γ ∅ false τs[j])
     (n : Nat) {τ : Value} (hτ : τ ∈ T_d.fieldTypes n αs τs) :
     Forgettable D Δ Γ ∅ false τ := by
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτ
-  have hwadt : (Value.adt T αs τs).WellFormedL D Δ :=
-    Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, hlenα, hlen.symm⟩, hargs⟩
+  have hwadt : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ :=
+    Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, by simpa using hlenα, hlen.symm⟩, hargs⟩
   have hwk := TypeDecl.fieldTypes_wellFormedL (n := n) hD hd hwadt k hk
-  have hlck := TypeDecl.fieldTypes_LCv (n := n) hD hd hαlc hτlc k hk
-  have hαs : αs.map (LftVar.sanitize []) = αs := by
-    conv_rhs => rw [← List.map_id αs]
-    exact List.map_congr_left (fun α hα => LftVar.sanitize_of_LC (hαlc α hα))
+  have hlck := TypeDecl.fieldTypes_LCv (n := n) hD hd hτlc k hk
   have hsan := TypeDecl.sanitize_fieldTypes hD hd n αs τs
-  rw [hαs] at hsan
   have hks : k < (T_d.fieldTypes n αs (τs.map (Value.sanitize []))).length := by
     rw [← hsan, List.length_map]; exact hk
   have hmem : (T_d.fieldTypes n αs τs)[k].sanitize [] ∈
@@ -366,16 +377,16 @@ theorem TypeDecl.fieldTypes_forgettableV {D : DeclCtx} (hD : D.WellFormed)
   have hfs := TypeDecl.fieldTypes_forgettableLC hD hd (by rw [List.length_map]; exact hlen)
     (fun v hv => by
       obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv
-      exact (Value.WellFormedL.sanitize_iff hD w []).mpr (hargs w hw))
+      exact Value.WellFormedL.sanitize hD w [] (hargs w hw))
     (fun v hv => by
       obtain ⟨w, -, rfl⟩ := List.mem_map.mp hv
       exact Value.closedIn_sanitize w [])
-    hlft hαlc
+    hlft
     (fun j hj hf => by
       have hj' : j < τs.length := by simpa only [List.length_map] using hj
       have hs := (subtypeBlock_sanitize hD).2.2 (hvars j hj' hf)
         (hargs _ (List.getElem_mem hj'))
-      simpa only [Finset.image_empty, List.getElem_map] using hs)
+      simpa only [List.getElem_map] using hs)
     n hmem
   exact Forgettable.of_sanitize hD hlck hwk hfs
 

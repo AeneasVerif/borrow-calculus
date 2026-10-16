@@ -175,29 +175,20 @@ theorem length_coe (αs : List (Option Lifetime)) :
         List.singleton_append, List.length_cons] at ih ⊢
       omega
 
-theorem lc_coe_list (αs : List (Option Lifetime)) :
-    ∀ α ∈ (αs : List (Option BC.LftVar)), BC.LftVar.ClosedIn [] α := by
-  intro α hα
-  simp only [List.bind_eq_flatMap, List.mem_flatMap, List.pure_def,
-    List.mem_singleton] at hα
-  obtain ⟨a, -, rfl⟩ := hα
-  exact BC.LftVar.LC_ofOpt [] a
-
 /-- A list given pointwise as the image of another one. -/
 theorem list_eq_map_of_getElem {α β : Type} {f : α → β} {xs : List α} {ys : List β}
     (hlen : xs.length = ys.length) (h : ∀ j (hj : j < xs.length), ys[j] = f xs[j]) :
     ys = xs.map f :=
   List.ext_getElem (by simp [hlen]) (fun j hj _ => by simp [h j (by omega)])
 
-/-- A closed lifetime which is not dead is live (a bound lifetime is neither). -/
-theorem liveNonempty_of_closed_not_dead {Ξ : BC.LftCtx} {α : Option BC.LftVar}
-    (hc : BC.LftVar.Closed α) (hd : ¬ BC.LftDead Ξ α) : BC.LftLiveNonempty Ξ α := by
-  rcases α with _ | ⟨γ⟩ | ⟨d, i⟩
+/-- A lifetime which is not dead is live and nonempty. -/
+theorem liveNonempty_of_not_dead {Ξ : BC.LftCtx} {α : Option Lifetime}
+    (hd : ¬ BC.LftDead Ξ α) : BC.LftLiveNonempty Ξ α := by
+  rcases α with _ | γ
   · exact absurd .empty hd
   · show γ ∈ Ξ.live
     by_contra h
     exact hd (.mem h)
-  · simp [BC.LftVar.Closed, BC.LftVar.ClosedIn] at hc
 
 /-- The coercion of a list of optional free lifetimes is `LftVar.ofOpt`, pointwise. -/
 theorem coeLft_eq_map (αs : List (Option Lifetime)) :
@@ -209,17 +200,6 @@ theorem coeLft_eq_map (αs : List (Option Lifetime)) :
       simp only [List.bind_eq_flatMap, List.flatMap_cons, List.pure_def,
         List.singleton_append, List.map_cons] at ih ⊢
       rw [ih]
-
-/-- Ending a coerced optional free lifetime is ending it as a free lifetime. -/
-theorem endLft_ofOpt (Ξ : BC.LftCtx) (a : Option Lifetime) :
-    Ξ.endLft (BC.LftVar.ofOpt a) = BC.LftVar.ofOpt (Ξ.endLftFree a) := by
-  unfold BC.LftCtx.endLft BC.LftCtx.endLftFree
-  cases a with
-  | none => simp [BC.LftDead.empty, BC.LftVar.ofOpt]
-  | some a =>
-      by_cases hd : BC.LftDead Ξ (some (BC.LftVar.free a))
-      · simp [BC.LftVar.ofOpt, hd]
-      · simp [BC.LftVar.ofOpt, hd]
 
 theorem replicate_coe (n : Nat) :
     (do let a ← List.replicate n (none : Option Lifetime); pure (BC.LftVar.ofOpt a)) =
@@ -365,7 +345,6 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
           subst αs
           simp only [Option.getD_none] at hfields
           obtain ⟨hlen, hcompat⟩ := hfields _ rfl
-          simp only [replicate_coe] at hlen hcompat
           simp only [Value.toBC, BC.Value.WellFormedL.cons_iff]
           refine ⟨fun _x _hx => (hargs _x _hx).toL, ⟨Td, hd, ht.symm, hn, ?_, ?_⟩, ?_⟩
           · simpa only [List.length_map] using hlen.symm
@@ -642,7 +621,7 @@ theorem Values.WeakWellFormed.set {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Va
   · exact h.mem hu
   · exact hv
 
-private theorem compat_mutLoan_inner {D : BC.DeclCtx} {α : Option BC.LftVar} {τ : BC.Value} :
+private theorem compat_mutLoan_inner {D : BC.DeclCtx} {α : Option Lifetime} {τ : BC.Value} :
     BC.Compat D τ (.mutLoan α τ) :=
   .symm (.mutLoan rfl (.refl rfl))
 
@@ -685,12 +664,12 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
   | mutLoan vis ℓ α₀ α τ ts =>
       obtain ⟨ht, hs⟩ := h
       have hcore : BC.Compat D (.mutLoan (some α₀) τ) (latestFuture τ ts) :=
-        .mutLoan rfl (weak_latestFuture ht.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)).2
+        .mutLoan (α := some α₀) rfl (weak_latestFuture ht.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)).2
       cases vis with
       | false => simpa only [Value.sharedCore, Value.toBC] using hcore
       | true =>
           simp only [Value.sharedCore, Value.toBC]
-          exact hcore.trans compat_mutLoan_inner
+          exact hcore.trans (compat_mutLoan_inner (α := some α))
   | cyclicMutLoan vis ℓ Α_c α τ ts =>
       obtain ⟨ht, hs⟩ := h
       have hcore := (weak_latestFuture ht.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)).2
@@ -702,7 +681,7 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
   | mutBorrow ℓ α₀ α τ₀ τ v =>
       obtain ⟨-, hv, -, hpin, -⟩ := h
       simp only [Value.sharedCore, Value.toBC]
-      exact .mutBorrow rfl rfl hpin.symm (Value.WeakWellFormed.sharedCore_compat hv)
+      exact .mutBorrow (α := some α₀) rfl rfl hpin.symm (Value.WeakWellFormed.sharedCore_compat hv)
   | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
       obtain ⟨-, -, -, hpin, -, hcur, -⟩ := h
       simp only [Value.sharedCore, Value.toBC]
@@ -715,7 +694,7 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
       obtain ⟨hv, hc, ht, hs⟩ := h
       simp only [Value.sharedCore, Value.toBC]
       exact (Value.WeakWellFormed.sharedCore_compat hv).trans
-        (hc.trans ((weak_latestFuture ht.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)).2.trans compat_mutLoan_inner))
+        (hc.trans ((weak_latestFuture ht.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)).2.trans (compat_mutLoan_inner (α := some α))))
   | fakeMutLoan α v =>
       simp only [Value.WeakWellFormed] at h
       simp only [Value.sharedCore, Value.toBC]
@@ -730,7 +709,7 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
           exact hv.trans (.symm (.shrLoan rfl (.refl rfl)))
   | shrBorrow ℓ α₀ τ₀ α τ =>
       simp only [Value.sharedCore, Value.toBC]
-      exact .shrBorrow rfl rfl h.1
+      exact .shrBorrow (α := some α₀) rfl rfl h.1
   | deadShrBorrow α τ₀ τ =>
       simp only [Value.sharedCore, Value.toBC]
       exact .shrBorrow rfl rfl h.2.1
@@ -738,12 +717,12 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
       obtain ⟨-, hp, -, hfpin, -, hs⟩ := h
       have hcore : BC.Compat D (.resBorrow (some α₀) τ_p (some β₀) τ_f_0)
           (.mutBorrow β τ_f (latestFuture τ_p ts)) :=
-        .resBorrow rfl (.mutBorrow rfl rfl hfpin.symm (weak_latestFuture hp.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)).2)
+        .resBorrow (α := some α₀) (β := some β₀) rfl (.mutBorrow rfl rfl hfpin.symm (weak_latestFuture hp.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)).2)
       cases res with
       | false => simpa only [Value.sharedCore, Value.toBC] using hcore
       | true =>
           simp only [Value.sharedCore, Value.toBC]
-          exact hcore.trans (.symm (.resBorrow rfl (.refl rfl)))
+          exact hcore.trans (.symm (.resBorrow (α := some α) rfl (.refl rfl)))
   | activatedResBorrow α τ_p β τ_f v_b =>
       obtain ⟨-, hv, hc⟩ := h
       simp only [Value.sharedCore, Value.toBC]
@@ -752,7 +731,7 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
   | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p ts =>
       obtain ⟨-, -, hfpin, -, hp, hs⟩ := h
       simp only [Value.sharedCore, Value.toBC]
-      exact .mutBorrow rfl rfl hfpin.symm (weak_latestFuture hp.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)).2
+      exact .mutBorrow (α := some β₀) rfl rfl hfpin.symm (weak_latestFuture hp.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)).2
   | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f ts =>
       obtain ⟨hv, hcp, hpf, -, hf, hs⟩ := h
       have hcore := Value.WeakWellFormed.sharedCore_compat hv
@@ -760,7 +739,7 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
       have hsf : BC.Compat D (v_c.sharedCore D) τ_f := hcore.trans (hcp.trans hpf)
       have hres : BC.Compat D (.resLoan (some α₀) τ_p (v_c.sharedCore D) (some β₀) τ_f)
           (v_c.sharedCore D) :=
-        .resLoan rfl (hcp.symm.trans hcore.symm) hsf (.refl rfl)
+        .resLoan (α := some α₀) (β := some β₀) rfl (hcp.symm.trans hcore.symm) hsf (.refl rfl)
       cases res with
       | true =>
           simp only [Value.sharedCore, Value.toBC]
@@ -787,12 +766,12 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
   | cyclicResLoan vis ℓ Α_c β₀ β τ_f ts v_c =>
       obtain ⟨-, hf, hs⟩ := h
       have hcore : BC.Compat D (.mutLoan (some β₀) τ_f) (latestFuture τ_f ts) :=
-        .mutLoan rfl (weak_latestFuture hf.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)).2
+        .mutLoan (α := some β₀) rfl (weak_latestFuture hf.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)).2
       cases vis with
       | false => simpa only [Value.sharedCore, Value.toBC] using hcore
       | true =>
           simp only [Value.sharedCore, Value.toBC]
-          exact hcore.trans compat_mutLoan_inner
+          exact hcore.trans (compat_mutLoan_inner (α := some β))
   | box v =>
       simp only [Value.WeakWellFormed] at h
       simp only [Value.sharedCore, Value.toBC]
@@ -808,7 +787,7 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
               simp only [Option.getD_some] at hfields
               obtain ⟨hlen, hcompat⟩ := hfields _ rfl
               simp only [Value.sharedCore, Value.toBC]
-              refine .consAdt rfl rfl hd ((length_coe αs).trans (hα αs rfl)) rfl (fun _ _ => .refl rfl) hn rfl
+              refine .consAdt (αs' := αs) rfl (by rw [coeLft_eq_map]) hd (hα αs rfl) rfl (fun _ _ => .refl rfl) hn rfl
                 (by simpa only [List.length_map] using hlen) ?_
               intro k hk
               have hk' : k < vs.length := by simpa only [List.length_map] using hk
@@ -819,11 +798,11 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
           subst αs
           simp only [Option.getD_none] at hfields
           obtain ⟨hlen, hcompat⟩ := hfields _ rfl
-          simp only [replicate_coe] at hlen hcompat
           simp only [Value.sharedCore, Value.toBC]
           have hcore : BC.Compat D (.cons T n ts (vs.map (Value.sharedCore D)))
               (.adt T (List.replicate Td.lifetimes.length none) ts) := by
-            refine .consAdt rfl rfl hd (by simp) rfl (fun _ _ => .refl rfl) hn rfl
+            refine .consAdt (αs' := List.replicate Td.lifetimes.length none) rfl
+              (by simp [List.map_replicate, BC.LftVar.ofOpt]) hd (by simp) rfl (fun _ _ => .refl rfl) hn rfl
               (by simpa only [List.length_map] using hlen) ?_
             intro k hk
             have hk' : k < vs.length := by simpa only [List.length_map] using hk
@@ -831,7 +810,8 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
               (hfc vs[k] (List.getElem_mem hk')).trans (hcompat k hk' (by omega))
           have himage : BC.Compat D (.cons T n ts (vs.map Value.toBC))
               (.adt T (List.replicate Td.lifetimes.length none) ts) := by
-            refine .consAdt rfl rfl hd (by simp) rfl (fun _ _ => .refl rfl) hn rfl
+            refine .consAdt (αs' := List.replicate Td.lifetimes.length none) rfl
+              (by simp [List.map_replicate, BC.LftVar.ofOpt]) hd (by simp) rfl (fun _ _ => .refl rfl) hn rfl
               (by simpa only [List.length_map] using hlen) ?_
             intro k hk
             have hk' : k < vs.length := by simpa only [List.length_map] using hk

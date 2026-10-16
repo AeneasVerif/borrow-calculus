@@ -245,7 +245,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       | false => simpa only [Value.toBC] using hbc
       | true =>
           simp only [Value.toBC]
-          exact .resBorrow rfl hbc
+          exact .resBorrow (α := some α) rfl hbc
   case activatedResLoan =>
       intros
       subst_vars
@@ -298,7 +298,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
           -- carries the BC judgement for exactly that type
           obtain ⟨lfts, hsome, _, hbc⟩ := hclause rfl
           subst αs
-          simpa only [Value.toBC] using hbc
+          simpa only [Value.toBC, coeLft_eq_map] using hbc
 
 /-- An LLBCα lifetime, read as a BC lifetime variable, is locally closed. -/
 theorem lftVar_LC_ofOpt (a : Option Lifetime) (A : List Nat) :

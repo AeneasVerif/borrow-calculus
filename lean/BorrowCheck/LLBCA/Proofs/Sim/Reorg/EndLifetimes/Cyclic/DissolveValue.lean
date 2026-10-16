@@ -1439,7 +1439,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           | true =>
               have hinner := ihw (sizeOf inner)
                 (by simp at hsize ⊢; omega)
-                (w := inner) (Α₀ := insert (BC.LftVar.ofOpt α) Α) (by simpa using hwf.2)
+                (w := inner) (Α₀ := insert α Α) (by simpa using hwf.2)
                 (fun hread => hunique (.shrLoan rfl rfl hread)) rfl hval.2
               refine ⟨⟨hwf.1, by simpa using hinner.1⟩, ?_⟩
               simp only [Value.dissolveAt, Value.toBC, BC.LftVar.monadLift_eq_ofOpt]

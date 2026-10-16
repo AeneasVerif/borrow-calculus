@@ -66,20 +66,10 @@ preserved by every reorganization step that only grows the lifetime context. -/
 
 private theorem liveOpt_mono {Γ Γ' : BC.LftCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
-    {α : Option BC.LftVar} (h : BC.LftLiveOpt Γ α) : BC.LftLiveOpt Γ' α := by
+    {α : Option BC.Lifetime} (h : BC.LftLiveOpt Γ α) : BC.LftLiveOpt Γ' α := by
   match α with
   | none => trivial
-  | some (.bound _) => exact h.elim
-  | some (.free α) => exact hlive α h
-
-private theorem validOrBound_mono {Γ Γ' : BC.LftCtx}
-    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
-    {α : Option BC.LftVar} (h : BC.LftLiveOpt Γ α) :
-    BC.LftLiveOpt Γ' α := by
-  match α with
-  | none => trivial
-  | some (.bound _) => exact h
-  | some (.free α) => exact hlive α h
+  | some α => exact hlive α h
 
 theorem BC.Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α) :

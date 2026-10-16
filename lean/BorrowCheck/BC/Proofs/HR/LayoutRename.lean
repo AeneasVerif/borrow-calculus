@@ -35,90 +35,106 @@ private theorem fix_foldl {k : Option Lifetime → Option Lifetime} {τs : List 
   fun τ hτ x hx => hk x ((mem_foldl_union _ _ _ _).mpr (Or.inr ⟨τ, hτ, hx⟩))
 
 /-- A lifetime map fixing the lifetimes of `τ` outside the layout annotations
-    only changes its layout annotations. -/
+    only changes its layout annotations. The type is closed: compatibility only
+    relates free lifetimes. -/
 theorem Value.layoutEquivalent_mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {k : Option Lifetime → Option Lifetime} (hk0 : k none = none) :
-    ∀ τ : Value, τ.WellFormedL D Δ → (∀ x ∈ τ.lifetimes, k (some x) = some x) →
+    ∀ τ : Value, τ.WellFormedL D Δ → τ.Closed → (∀ x ∈ τ.lifetimes, k (some x) = some x) →
       Value.LayoutEquivalent D τ (τ.mapOptLifetimes k) := by
   have hlist : ∀ τs : List Value,
-      (∀ τ ∈ τs, τ.WellFormedL D Δ → (∀ x ∈ τ.lifetimes, k (some x) = some x) →
+      (∀ τ ∈ τs, τ.WellFormedL D Δ → τ.Closed → (∀ x ∈ τ.lifetimes, k (some x) = some x) →
         Value.LayoutEquivalent D τ (τ.mapOptLifetimes k)) →
-      (∀ τ ∈ τs, τ.WellFormedL D Δ) → (∀ τ ∈ τs, ∀ x ∈ τ.lifetimes, k (some x) = some x) →
+      (∀ τ ∈ τs, τ.WellFormedL D Δ) → (∀ τ ∈ τs, τ.Closed) →
+      (∀ τ ∈ τs, ∀ x ∈ τ.lifetimes, k (some x) = some x) →
       ∀ i (hi : i < τs.length) (hi' : i < (τs.map (Value.mapOptLifetimes k)).length),
         Value.LayoutEquivalent D τs[i] (τs.map (Value.mapOptLifetimes k))[i] := by
-    intro τs ih hw hk i hi _
+    intro τs ih hw hc hk i hi _
     simp only [List.getElem_map]
-    exact ih _ (List.getElem_mem hi) (hw _ (List.getElem_mem hi)) (hk _ (List.getElem_mem hi))
+    exact ih _ (List.getElem_mem hi) (hw _ (List.getElem_mem hi)) (hc _ (List.getElem_mem hi))
+      (hk _ (List.getElem_mem hi))
+  have hcompat : ∀ τ : Value, τ.WellFormedL D Δ → τ.Closed →
+      Compat D τ (τ.mapOptLifetimes k) := fun τ hw hc =>
+    Value.compat_mapOptLifetimesRec hD k hw hc (Value.LC_mapOptLifetimes k τ hc)
   have hfix := fun α hα => LftVar.mapFree_eq_self (k := k) hk0 (α := α) hα
   intro τ
   induction τ using Value.induct with
   | lit | var | symbolic =>
-      intro _ _
+      intro _ _ _
       exact .refl (by simp only [Value.mapOptLifetimes])
   | tuple τs ih =>
-      intro hw hk
+      intro hw hc hk
       simp only [Value.WellFormedL.tuple_iff] at hw
+      simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
       simp only [Value.lifetimes] at hk
       exact .tuple rfl (by simp only [Value.mapOptLifetimes]) (by simp)
-        (fun i hi => hlist τs ih hw (fix_foldl hk) i hi (by simpa using hi))
+        (fun i hi => hlist τs ih hw hc (fix_foldl hk) i hi (by simpa using hi))
   | mutBorrow α p c ihp ihc =>
-      intro hw hk
+      intro hw hc hk
       simp only [Value.WellFormedL.mutBorrow_iff] at hw
+      simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
       rw [hfix α (fun x hx => hk x (Or.inl (Or.inl hx)))]
-      exact .mutBorrow rfl rfl (ihp hw.2.1 (fun x hx => hk x (Or.inl (Or.inr hx))))
-        (ihc hw.2.2 (fun x hx => hk x (Or.inr hx)))
+      exact .mutBorrow rfl rfl (ihp hw.2.1 hc.2.1 (fun x hx => hk x (Or.inl (Or.inr hx))))
+        (ihc hw.2.2 hc.2.2 (fun x hx => hk x (Or.inr hx)))
   | shrBorrow α τ ih =>
-      intro hw hk
+      intro hw hc hk
       simp only [Value.WellFormedL.shrBorrow_iff] at hw
+      simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
       rw [hfix α (fun x hx => hk x (Or.inl hx))]
-      exact .shrBorrow rfl rfl (ih hw (fun x hx => hk x (Or.inr hx)))
+      exact .shrBorrow rfl rfl (ih hw hc.2 (fun x hx => hk x (Or.inr hx)))
   | mutLoan α τ ih =>
-      intro hw hk
+      intro hw hc hk
       simp only [Value.WellFormedL.mutLoan_iff] at hw
+      simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
       rw [hfix α (fun x hx => hk x (Or.inl hx))]
-      exact .mutLoan rfl rfl (ih hw (fun x hx => hk x (Or.inr hx)))
+      exact .mutLoan rfl rfl (ih hw hc.2 (fun x hx => hk x (Or.inr hx)))
   | shrLoan α τ ih =>
-      intro hw hk
+      intro hw hc hk
       simp only [Value.WellFormedL.shrLoan_iff] at hw
+      simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
       rw [hfix α (fun x hx => hk x (Or.inl hx))]
-      exact .shrLoan rfl rfl (ih hw (fun x hx => hk x (Or.inr hx)))
+      exact .shrLoan rfl rfl (ih hw hc.2 (fun x hx => hk x (Or.inr hx)))
   | resBorrow α p β f ihp ihf =>
-      intro hw hk
+      intro hw hc hk
       simp only [Value.WellFormedL.resBorrow_iff] at hw
+      simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
       rw [hfix α (fun x hx => hk x (Or.inl (Or.inl (Or.inl hx)))),
         hfix β (fun x hx => hk x (Or.inl (Or.inr hx)))]
-      exact .resBorrow rfl rfl (ihp hw.2.1 (fun x hx => hk x (Or.inl (Or.inl (Or.inr hx)))))
-        (ihf hw.2.2 (fun x hx => hk x (Or.inr hx)))
+      exact .resBorrow rfl rfl
+        (ihp hw.2.1 hc.2.1 (fun x hx => hk x (Or.inl (Or.inl (Or.inr hx)))))
+        (ihf hw.2.2 hc.2.2.2 (fun x hx => hk x (Or.inr hx)))
   | resLoan α p c β f ihp ihc ihf =>
-      intro hw hk
+      intro hw hc hk
       simp only [Value.WellFormedL.resLoan_iff] at hw
+      simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
       rw [hfix α (fun x hx => hk x (Or.inl (Or.inl (Or.inl (Or.inl hx))))),
         hfix β (fun x hx => hk x (Or.inl (Or.inr hx)))]
       exact .resLoan rfl rfl
-        (ihp hw.2.2.1 (fun x hx => hk x (Or.inl (Or.inl (Or.inl (Or.inr hx))))))
-        (ihc hw.2.2.2.1 (fun x hx => hk x (Or.inl (Or.inl (Or.inr hx)))))
-        (ihf hw.2.2.2.2 (fun x hx => hk x (Or.inr hx)))
+        (ihp hw.2.2.1 hc.2.1 (fun x hx => hk x (Or.inl (Or.inl (Or.inl (Or.inr hx))))))
+        (ihc hw.2.2.2.1 hc.2.2.1 (fun x hx => hk x (Or.inl (Or.inl (Or.inr hx)))))
+        (ihf hw.2.2.2.2 hc.2.2.2.2 (fun x hx => hk x (Or.inr hx)))
   | box τ ih =>
-      intro hw hk
+      intro hw hc hk
       simp only [Value.WellFormedL.box_iff] at hw
+      simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.lifetimes] at hk
-      exact .box rfl (by simp only [Value.mapOptLifetimes]) (ih hw hk)
+      exact .box rfl (by simp only [Value.mapOptLifetimes]) (ih hw hc hk)
   | adt T αs τs ih =>
-      intro hw hk
+      intro hw hc hk
       rw [Value.WellFormedL.adt_iff] at hw
       obtain ⟨⟨T_d, hd, _, _⟩, hws⟩ := hw
+      simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
       simp only [Value.lifetimes, Finset.mem_union] at hk
       have hαs : αs.map (LftVar.mapFree k) = αs := by
         refine (List.map_congr_left (g := id) (fun α hα => hfix α (fun x hx => hk x (Or.inl ?_)))).trans
@@ -127,32 +143,34 @@ theorem Value.layoutEquivalent_mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed)
         exact ⟨α, hα, by simpa [LftVar.freeLifetimes] using hx⟩
       simp only [Value.mapOptLifetimes, hαs]
       exact .adt rfl rfl hd (by simp)
-        (fun i hi => hlist τs ih hws (fix_foldl (fun x hx => hk x (Or.inr hx))) i hi
+        (fun i hi => hlist τs ih hws hc.2 (fix_foldl (fun x hx => hk x (Or.inr hx))) i hi
           (by simpa using hi))
   | cons T n τs υs _ ihυ =>
-      intro hw hk
+      intro hw hc hk
       rw [Value.WellFormedL.cons_iff] at hw
+      simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
       simp only [Value.lifetimes] at hk
       simp only [Value.mapOptLifetimes]
       refine .cons rfl rfl (by simp) (fun i hi => ?_) (by simp)
-        (fun i hi => hlist υs ihυ hw.2.2 (fix_foldl hk) i hi (by simpa using hi))
+        (fun i hi => hlist υs ihυ hw.2.2 hc.2 (fix_foldl hk) i hi (by simpa using hi))
       simp only [List.getElem_map]
-      exact Value.compat_mapOptLifetimesRec hD k (hw.1 _ (List.getElem_mem hi))
+      exact hcompat _ (hw.1 _ (List.getElem_mem hi)) (hc.1 _ (List.getElem_mem hi))
   | bot τ _ =>
-      intro hw _
+      intro hw hc _
       simp only [Value.WellFormedL.bot_iff] at hw
-      exact .bot rfl (by simp only [Value.mapOptLifetimes])
-        (Value.compat_mapOptLifetimesRec hD k hw)
+      simp only [Value.Closed, Value.ClosedIn] at hc
+      exact .bot rfl (by simp only [Value.mapOptLifetimes]) (hcompat τ hw hc)
   | fnPtr n C τs τ ihs ih =>
     -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
     sorry
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      intro hw hk
+      intro hw hc hk
       simp only [Value.WellFormedL.ifThenElse_iff] at hw
+      simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.lifetimes, Finset.mem_union] at hk
       exact .ifThenElse rfl (by simp only [Value.mapOptLifetimes])
-        (ih₀ hw.2.1 (fun x hx => hk x (Or.inl hx)))
-        (ih₁ hw.2.2 (fun x hx => hk x (Or.inr hx)))
+        (ih₀ hw.2.1 hc.1 (fun x hx => hk x (Or.inl hx)))
+        (ih₁ hw.2.2 hc.2 (fun x hx => hk x (Or.inr hx)))
 
 /-! ### Transport along a context agreeing on finitely many lifetimes
 
@@ -168,45 +186,42 @@ noncomputable def keepIn (F : Finset Lifetime) (o : Option Lifetime) : Option Li
   o.bind (fun x => if x ∈ F then some x else none)
 
 /-- The arguments instantiating `lftDecl F` at the identity. -/
-noncomputable def keepArgs (F : Finset Lifetime) : List (Option LftVar) :=
-  F.toList.map (fun β => some (LftVar.free β))
-
-private theorem keepArgs_shift (F : Finset Lifetime) :
-    (keepArgs F).map (·.map (LftVar.shift 0)) = keepArgs F := by
-  simp only [keepArgs, List.map_map, Function.comp_def, Option.map_some, LftVar.shift]
+noncomputable def keepArgs (F : Finset Lifetime) : List (Option Lifetime) :=
+  F.toList.map (fun β => some β)
 
 private theorem lftArg_keepArgs {F : Finset Lifetime} {a : Lifetime} :
-    (lftDecl F).lftArg (keepArgs F) a = if a ∈ F then some (.free a) else none := by
+    (lftDecl F).lftArg (keepArgs F) a = if a ∈ F then some a else none := by
   split
   · exact lftDecl_lftArg (σ := fun β => β) ‹_›
   · exact lftDecl_lftArg_none ‹_›
 
 private theorem substLftVar_keepArgs {F : Finset Lifetime} (x : Option LftVar) :
-    (lftDecl F).substLftVar (keepArgs F) (LftVar.mapFree (fun a => a) x) =
+    (lftDecl F).substLftVar ((keepArgs F).map LftVar.ofOpt) (LftVar.mapFree (fun a => a) x) =
       LftVar.mapFree (keepIn F) x := by
   rcases x with _ | (a | b)
   · rfl
-  · simp only [LftVar.mapFree, LftVar.ofOpt, Option.map_some, TypeDecl.substLftVar,
-      lftArg_keepArgs, keepIn, Option.bind_some]
+  · simp only [LftVar.mapFree, LftVar.ofOpt, Option.map_some, TypeDecl.substLftVar]
+    rw [← TypeDecl.lftArg_map (f := LftVar.ofOpt) rfl, lftArg_keepArgs]
+    simp only [keepIn, Option.bind_some]
     split
     · rfl
     · rfl
   · rfl
 
 private theorem substDecl_keepArgs {F : Finset Lifetime} (τ : Value) :
-    τ.substDecl (lftDecl F) (keepArgs F) [] = τ.mapOptLifetimes (keepIn F) := by
-  have h := mapOptLifetimes_substDecl (keepArgs_shift F) substLftVar_keepArgs τ
+    τ.substDecl (lftDecl F) ((keepArgs F).map LftVar.ofOpt) [] = τ.mapOptLifetimes (keepIn F) := by
+  have h := mapOptLifetimes_substDecl (LftVar.map_map_ofOpt_shift 0 (keepArgs F))
+    substLftVar_keepArgs τ
   rwa [Value.mapOptLifetimes_id] at h
 
 private theorem image_keepArgs {F : Finset Lifetime} {Α : LftSet}
-    (hΑ : ∀ β, some (.free β) ∈ Α → β ∈ F) :
-    Α.image ((lftDecl F).substLftVar (keepArgs F)) = Α := by
-  have hpoint : ∀ β ∈ Α, (lftDecl F).substLftVar (keepArgs F) β = β := by
+    (hΑ : ∀ β, some β ∈ Α → β ∈ F) :
+    Α.image (·.bind ((lftDecl F).lftArg (keepArgs F))) = Α := by
+  have hpoint : ∀ β ∈ Α, β.bind ((lftDecl F).lftArg (keepArgs F)) = β := by
     intro β hβ
-    rcases β with _ | (b | b)
+    rcases β with _ | b
     · rfl
-    · simp only [TypeDecl.substLftVar, lftArg_keepArgs, if_pos (hΑ b hβ)]
-    · rfl
+    · simp only [Option.bind_some, lftArg_keepArgs, if_pos (hΑ b hβ)]
   ext β
   simp only [Finset.mem_image]
   constructor
@@ -222,40 +237,38 @@ theorem SubstOk.keep {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {F : Finset
     (hF : Γ.live ⊆ F) (hcon : ∀ c ∈ Γ.constraints, c ∈ Γ'.constraints)
     (hdead : ∀ x ∈ F, x ∉ Γ.live → x ∉ Γ'.live) :
     SubstOk D Δ Δ (lftDecl F) (keepArgs F) [] Γ Γ' := by
-  have hdead' : ∀ {α}, LftDead Γ α → LftDead Γ' ((lftDecl F).substLftVar (keepArgs F) α) := by
+  have hdead' : ∀ {α : Option Lifetime}, LftDead Γ α →
+      LftDead Γ' (α.bind ((lftDecl F).lftArg (keepArgs F))) := by
     intro α hα
     cases hα with
     | empty => exact .empty
     | @mem a hn =>
-        simp only [TypeDecl.substLftVar, lftArg_keepArgs]
+        show LftDead Γ' ((lftDecl F).lftArg (keepArgs F) a)
+        rw [lftArg_keepArgs]
         split
         · exact .mem (hdead a ‹_› hn)
         · exact .empty
   have hlft : LftSubstOk (lftDecl F) (keepArgs F) Γ Γ' := by
-    refine ⟨?_, hdead', fun γ b he => ?_⟩
-    · intro α β hl
-      induction hl with
-      | refl he => exact .refl (congrArg ((lftDecl F).substLftVar (keepArgs F)) he)
-      | @assum a b hc =>
-          simp only [TypeDecl.substLftVar, lftArg_keepArgs,
-            if_pos (hF (Γ.liveValid ⟨a, b⟩ hc).1), if_pos (hF (Γ.liveValid ⟨a, b⟩ hc).2)]
-          exact .assum (hcon _ hc)
-      | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
-      | deadLe hd => exact .deadLe (hdead' hd)
-    · rw [lftArg_keepArgs] at he
-      split at he
-      · cases he
-      · cases he
-  exact ⟨hlft, fun a hfa => by rw [lftDecl_tyArg]; exact .var rfl hfa,
-    fun a _ => by rw [lftDecl_tyArg]; trivial,
-    fun a hfa => by rw [lftDecl_tyArg]; exact fun _ _ _ _ _ => .var rfl hfa⟩
+    refine ⟨?_, hdead'⟩
+    intro α β hl
+    induction hl with
+    | refl he => exact .refl (congrArg (·.bind ((lftDecl F).lftArg (keepArgs F))) he)
+    | @assum a b hc =>
+        show LftLe Γ' ((lftDecl F).lftArg (keepArgs F) a) ((lftDecl F).lftArg (keepArgs F) b)
+        rw [lftArg_keepArgs, lftArg_keepArgs,
+          if_pos (hF (Γ.liveValid ⟨a, b⟩ hc).1), if_pos (hF (Γ.liveValid ⟨a, b⟩ hc).2)]
+        exact .assum (hcon _ hc)
+    | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
+    | deadLe hd => exact .deadLe (hdead' hd)
+  exact ⟨hlft, fun a hfa => by rw [lftDecl_tyArg]; exact .var rfl hfa⟩
 
 /-- `keepIn F` only renames the layout annotations of a type whose other
     lifetimes lie in `F`. -/
 theorem Value.layoutEquivalent_keepIn {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {F : Finset Lifetime} {τ : Value} (hw : τ.WellFormedL D Δ) (hτ : τ.lifetimes ⊆ F) :
+    {F : Finset Lifetime} {τ : Value} (hw : τ.WellFormedL D Δ) (hc : τ.Closed)
+    (hτ : τ.lifetimes ⊆ F) :
     Value.LayoutEquivalent D τ (τ.mapOptLifetimes (keepIn F)) :=
-  Value.layoutEquivalent_mapOptLifetimes hD rfl τ hw
+  Value.layoutEquivalent_mapOptLifetimes hD rfl τ hw hc
     (fun x hx => by simp [keepIn, hτ hx])
 
 /-- Subtyping, transported along `lftDecl F`. -/
@@ -263,19 +276,23 @@ theorem Subtype.keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {F : Finset Lifetime} {Α : LftSet} {τ₀ τ₁ : Value}
     (hF : Γ.live ⊆ F) (hcon : ∀ c ∈ Γ.constraints, c ∈ Γ'.constraints)
     (hdead : ∀ x ∈ F, x ∉ Γ.live → x ∉ Γ'.live)
-    (hΑ : ∀ β, some (.free β) ∈ Α → β ∈ F)
+    (hΑ : ∀ β, some β ∈ Α → β ∈ F)
     (h₀ : τ₀.lifetimes ⊆ F) (h₁ : τ₁.lifetimes ⊆ F)
-    (hw₀ : τ₀.WellFormedL D Δ) (hlc₀ : τ₀.LCv []) (hlc₁ : τ₁.LCv [])
+    (hw₀ : τ₀.WellFormedL D Δ) (hc₀ : τ₀.Closed) (hc₁ : τ₁.Closed)
     (h : Subtype D Δ Γ Α τ₀ τ₁) :
     Subtype D Δ Γ' Α τ₀ τ₁ := by
   have hw₁ : τ₁.WellFormedL D Δ := (h.wellFormedL_iff hD).mp hw₀
   have hs := Subtype.substDecl hD h Γ' (SubstOk.keep (Δ := Δ) hF hcon hdead)
     hw₀.arityOk hw₁.arityOk
   rw [image_keepArgs hΑ, substDecl_keepArgs, substDecl_keepArgs] at hs
-  have he₀ := Value.layoutEquivalent_keepIn hD hw₀ h₀
-  have he₁ := Value.layoutEquivalent_keepIn hD hw₁ h₁
-  have hw₀' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₀)).mp hw₀
-  have hw₁' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₁)).mp hw₁
+  have hlc₀ : τ₀.LCv [] := Value.ClosedIn.toLCv hc₀
+  have hlc₁ : τ₁.LCv [] := Value.ClosedIn.toLCv hc₁
+  have he₀ := Value.layoutEquivalent_keepIn hD hw₀ hc₀ h₀
+  have he₁ := Value.layoutEquivalent_keepIn hD hw₁ hc₁ h₁
+  have hw₀' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₀ hc₀
+    (Value.LC_mapOptLifetimes _ τ₀ hc₀))).mp hw₀
+  have hw₁' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₁ hc₁
+    (Value.LC_mapOptLifetimes _ τ₁ hc₁))).mp hw₁
   exact .transRule (he₀.subtypeRecV hD Δ Γ' Α hlc₀ hw₀ hw₀').1
     (.transRule hs (he₁.subtypeRecV hD Δ Γ' Α hlc₁ hw₁ hw₁').2)
 
@@ -285,17 +302,21 @@ theorem SharedSubtype.keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (hF : Γ.live ⊆ F) (hcon : ∀ c ∈ Γ.constraints, c ∈ Γ'.constraints)
     (hdead : ∀ x ∈ F, x ∉ Γ.live → x ∉ Γ'.live)
     (h₀ : τ₀.lifetimes ⊆ F) (h₁ : τ₁.lifetimes ⊆ F)
-    (hw₀ : τ₀.WellFormedL D Δ) (hlc₀ : τ₀.LCv []) (hlc₁ : τ₁.LCv [])
+    (hw₀ : τ₀.WellFormedL D Δ) (hc₀ : τ₀.Closed) (hc₁ : τ₁.Closed)
     (h : SharedSubtype D Δ Γ τ₀ τ₁) :
     SharedSubtype D Δ Γ' τ₀ τ₁ := by
   have hw₁ : τ₁.WellFormedL D Δ := (h.wellFormedL_iff hD).mp hw₀
   have hs := SharedSubtype.substDecl hD h Γ' (SubstOk.keep (Δ := Δ) hF hcon hdead)
     hw₀.arityOk hw₁.arityOk
   rw [substDecl_keepArgs, substDecl_keepArgs] at hs
-  have he₀ := Value.layoutEquivalent_keepIn hD hw₀ h₀
-  have he₁ := Value.layoutEquivalent_keepIn hD hw₁ h₁
-  have hw₀' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₀)).mp hw₀
-  have hw₁' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₁)).mp hw₁
+  have hlc₀ : τ₀.LCv [] := Value.ClosedIn.toLCv hc₀
+  have hlc₁ : τ₁.LCv [] := Value.ClosedIn.toLCv hc₁
+  have he₀ := Value.layoutEquivalent_keepIn hD hw₀ hc₀ h₀
+  have he₁ := Value.layoutEquivalent_keepIn hD hw₁ hc₁ h₁
+  have hw₀' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₀ hc₀
+    (Value.LC_mapOptLifetimes _ τ₀ hc₀))).mp hw₀
+  have hw₁' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₁ hc₁
+    (Value.LC_mapOptLifetimes _ τ₁ hc₁))).mp hw₁
   exact .transRule ((he₀.subtypeRecV hD Δ Γ' ∅ hlc₀ hw₀ hw₀').1.toSharedRec hD hw₀)
     (.transRule hs ((he₁.subtypeRecV hD Δ Γ' ∅ hlc₁ hw₁ hw₁').2.toSharedRec hD hw₁'))
 
@@ -304,14 +325,16 @@ theorem Forgettable.keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {F : Finset Lifetime} {Α : LftSet} {inside : Bool} {τ : Value}
     (hF : Γ.live ⊆ F) (hcon : ∀ c ∈ Γ.constraints, c ∈ Γ'.constraints)
     (hdead : ∀ x ∈ F, x ∉ Γ.live → x ∉ Γ'.live)
-    (hΑ : ∀ β, some (.free β) ∈ Α → β ∈ F)
-    (hτ : τ.lifetimes ⊆ F) (hw : τ.WellFormedL D Δ) (hlc : τ.LCv [])
+    (hΑ : ∀ β, some β ∈ Α → β ∈ F)
+    (hτ : τ.lifetimes ⊆ F) (hw : τ.WellFormedL D Δ) (hc : τ.Closed)
     (h : Forgettable D Δ Γ Α inside τ) :
     Forgettable D Δ Γ' Α inside τ := by
   have hs := Forgettable.substDecl hD h Γ' (SubstOk.keep (Δ := Δ) hF hcon hdead) hw.arityOk
   rw [image_keepArgs hΑ, substDecl_keepArgs] at hs
-  have he := Value.layoutEquivalent_keepIn hD hw hτ
-  have hw' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw)).mp hw
+  have hlc : τ.LCv [] := Value.ClosedIn.toLCv hc
+  have he := Value.layoutEquivalent_keepIn hD hw hc hτ
+  have hw' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw hc
+    (Value.LC_mapOptLifetimes _ τ hc))).mp hw
   exact Forgettable.of_subtypeRecV hD hw hlc (he.subtypeRecV hD Δ Γ' Α hlc hw hw').1 hs
 
 end BorrowCheck.BC

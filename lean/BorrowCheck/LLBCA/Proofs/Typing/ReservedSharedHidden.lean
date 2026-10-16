@@ -34,7 +34,7 @@ theorem SharedSubtypeVT.resLoan_hidden_future
   have hcompat := hpf.trans (BC.Subtype.toCompatRec hD hsub hf.toL)
   have hcurrent : SharedSubtypeVT D Δ Γ v_c (.bot τ_p) := .bot rfl hcp
   have hactivate : BC.SharedSubtype D Δ.toBC Γ
-      (.resLoan ((none : Option Lifetime) : Option BC.LftVar) τ_p (.bot τ_p) β τ_view)
+      (.resLoan (none : Option Lifetime) τ_p (.bot τ_p) β τ_view)
       (.mutLoan β τ_view) :=
     .resLoanActivate rfl rfl .empty
       (BC.Compat.bot rfl (.refl rfl)).symm (BC.Compat.bot rfl hcompat)
@@ -57,7 +57,7 @@ theorem SharedSubtypeVT.resBorrow_mutable_view
      future below the pin, `τ_f ≤ τ_f_0`. -/
   have hpin : BC.SharedSubtype D Δ.toBC Γ τ_f τ_f_0 :=
     hw.2.2.2.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.2.2.2.1.toL
-  have hdead : BC.LftDead Γ ((some α : Option Lifetime) : Option BC.LftVar) := hw.2.2.2.1 rfl
+  have hdead : BC.LftDead Γ (some α) := hw.2.2.2.1 rfl
   exact .resBorrow rfl hw.1 hw.2.1 (latestFuture_mem τ_p τs) hpin
     (.resBorrowActivate rfl rfl hdead)
 

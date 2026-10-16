@@ -326,46 +326,6 @@ end CallWF
 
 
 
-/-! ### Folded structure comparison in the core judgements -/
-
-/-- The proof-only `adtStructAdt` comparison is derivable in core subtyping (an
-    unfold/refold round trip). -/
-private theorem Subtype.adtStructAdt_core {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} {T : String} {T_d : TypeDecl} {αs αs' : List (Option LftVar)}
-    {τs τs' : List Value} (he₀ : v₀ = .adt T αs τs) (he₁ : v₁ = .adt T αs' τs')
-    (hd : D.HasTypeDecl T T_d) (hone : T_d.constructors.length = 1)
-    (hlenα : αs.length = T_d.lifetimes.length) (hlenα' : αs'.length = T_d.lifetimes.length)
-    (hlenτ : τs.length = τs'.length) (hc : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
-    (h : ∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
-      Subtype D Δ Γ Α (T_d.fieldTypes 0 αs τs)[k]
-        ((T_d.fieldTypes 0 αs' τs')[k]'(by
-          simpa only [TypeDecl.fieldTypes, List.length_map] using hk))) :
-    Subtype D Δ Γ Α v₀ v₁ := by
-  have hu : Subtype D Δ Γ Α v₀ (.cons T 0 τs (T_d.fieldTypes 0 αs τs)) :=
-    .adtStruct he₀ rfl hd hlenα hone rfl (fun _ _ => .refl rfl) rfl rfl (fun _ _ => .refl rfl)
-  have hn : 0 < T_d.constructors.length := by omega
-  have hlenf : (T_d.fieldTypes 0 αs τs).length = (T_d.fieldTypes 0 αs' τs').length := by
-    simp only [TypeDecl.fieldTypes, List.length_map]
-  exact .transRule hu (.consAdt rfl he₁ hd hlenα' hlenτ hc hn rfl hlenf h)
-
-/-- `Subtype.adtStructAdt_core` for shared subtyping. -/
-private theorem SharedSubtype.adtStructAdt_core {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v₀ v₁ : Value} {T : String} {T_d : TypeDecl} {αs αs' : List (Option LftVar)}
-    {τs τs' : List Value} (he₀ : v₀ = .adt T αs τs) (he₁ : v₁ = .adt T αs' τs')
-    (hd : D.HasTypeDecl T T_d) (hone : T_d.constructors.length = 1)
-    (hlenα : αs.length = T_d.lifetimes.length) (hlenα' : αs'.length = T_d.lifetimes.length)
-    (hlenτ : τs.length = τs'.length) (hc : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
-    (h : ∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
-      SharedSubtype D Δ Γ (T_d.fieldTypes 0 αs τs)[k]
-        ((T_d.fieldTypes 0 αs' τs')[k]'(by
-          simpa only [TypeDecl.fieldTypes, List.length_map] using hk))) :
-    SharedSubtype D Δ Γ v₀ v₁ := by
-  have hu : SharedSubtype D Δ Γ v₀ (.cons T 0 τs (T_d.fieldTypes 0 αs τs)) :=
-    .adtStruct he₀ rfl hd hlenα hone rfl (fun _ _ => .refl rfl) rfl rfl (fun _ _ => .refl rfl)
-  have hn : 0 < T_d.constructors.length := by omega
-  have hlenf : (T_d.fieldTypes 0 αs τs).length = (T_d.fieldTypes 0 αs' τs').length := by
-    simp only [TypeDecl.fieldTypes, List.length_map]
-  exact .transRule hu (.consAdt rfl he₁ hd hlenα' hlenτ hc hn rfl hlenf h)
 /-! ### Shared subtyping between callable types is regular subtyping -/
 
 

@@ -10,12 +10,15 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelectedCycles
 namespace BorrowCheck.LLBCA
 
 private theorem bc_forgettable_mutLoan_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {α : Option BC.LftVar} {τ : BC.Value}
-    (h : BC.Forgettable D Δ Γ Α false (.mutLoan α τ)) : BC.LftDead Γ α := by
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {α : Option BC.Lifetime} {τ : BC.Value}
+    (h : BC.Forgettable D Δ Γ Α false (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) τ)) :
+    BC.LftDead Γ α := by
   cases h with
   | resLoan he | resBorrow he => cases he
   | mutLoan he hf hd =>
-      cases he
+      injection he with hα _
+      rw [BC.LftVar.monadLift_inj] at hα
+      subst hα
       rcases hd with hfalse | hdead
       · cases hfalse
       · exact hdead

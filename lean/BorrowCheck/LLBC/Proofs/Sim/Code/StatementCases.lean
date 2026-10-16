@@ -218,7 +218,7 @@ theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
     (htrue : branches[BC.Literal.Val.bool true]? = some b_true)
     (hfalse : branches[BC.Literal.Val.bool false]? = some b_false)
     (hp : Place Γ Ω p .immut (.lit q ⟨transparent, .bool c⟩) π)
-    (ih : BlockCodeSimulation D Δ Γ (Ω.expand symbol c) n
+    (ih : BlockCodeSimulation D Δ Γ (Ω.expandFn symbol c) n
       (if c then b_true else b_false) o) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
   subst s
@@ -241,7 +241,7 @@ theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolId}
   obtain ⟨bl, hbl, hbodyCode⟩ := branch_get hbMap hb
   have hExpanded := SymbolicExpansion.envToLLBC hs.declsWf hs.1.bindingsWf
     hEnv symbol c
-  have hstate : ExecutionState D Δ Γ (Ω.expand symbol c) :=
+  have hstate : ExecutionState D Δ Γ (Ω.expandFn symbol c) :=
     ⟨SymbolicExpansion.env_weakWellFormed hs.1 _ _,
       SymbolicExpansion.env_closedCycles hs.2 _ _⟩
   obtain ⟨o_l, hbody, ho, hout⟩ := ih bl hbodyCode hstate Ω_l hExpanded

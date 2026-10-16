@@ -13,8 +13,8 @@ theorem Access.toRead {Γ : LftCtx} {τ τ' : Value}
   induction h with
   | base hp he hPi => exact .base hPi he
   | derefBox hv hp hPi hs ih => exact .derefBox hv hPi ih
-  | derefMutBorrow hv hp hPi hk hs ih => exact .derefMutBorrow hv hPi ih
-  | derefSharedBorrow hv hp hPi hk hs ih => exact .derefShrBorrow hv hPi ih
+  | derefMutBorrow hv hp hPi hk hs ih => exact .derefMutBorrow (α := some _) hv hPi ih
+  | derefSharedBorrow hv hp hPi hk hs ih => exact .derefShrBorrow (α := some _) hv hPi ih
   | enterMutableLoan hv hd hp hPi hs ih => exact .mutLoan hv hPi ih
   | enterSharedLoan hv hk hp hPi hs ih => exact .shrLoan hv hPi ih
   | enterReservedLoan hv hl hk hp hPi hs ih => exact .resLoan hv hPi ih

@@ -48,6 +48,15 @@ namespace BorrowCheck.BC
   · intro h
     rw [h]
 
+@[simp] theorem LftVar.monadLift_inj {a b : Option Lifetime} :
+    ((a >>= fun α => pure (LftVar.free α)) = (b >>= fun α => pure (LftVar.free α))) ↔
+      a = b := by
+  rw [LftVar.monadLift_eq_ofOpt, LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj]
+
+@[simp] theorem LftVar.map_ofOpt_inj {as bs : List (Option Lifetime)} :
+    as.map LftVar.ofOpt = bs.map LftVar.ofOpt ↔ as = bs :=
+  List.map_inj_right fun _ _ => LftVar.ofOpt_inj.mp
+
 @[simp] theorem LftVar.ofOpt_eq_none {a : Option Lifetime} :
     LftVar.ofOpt a = none ↔ a = none := by
   cases a with
@@ -97,6 +106,188 @@ namespace BorrowCheck.BC
   · simp
   · simp [eq_comm]
   · simp
+
+@[simp] theorem LftVar.map_shift_ofOpt (c : Nat) (a : Option Lifetime) :
+    (LftVar.ofOpt a).map (LftVar.shift c) = LftVar.ofOpt a := by
+  cases a with
+  | none => rfl
+  | some α => rfl
+
+theorem LftVar.map_shift_bind (c : Nat) (a : Option Lifetime) :
+    (a >>= fun α => pure (LftVar.free α)).map (LftVar.shift c) =
+      (a >>= fun α => pure (LftVar.free α)) := by
+  cases a with
+  | none => rfl
+  | some α => rfl
+
+@[simp] theorem LftVar.map_map_ofOpt_shift (c : Nat) (αs : List (Option Lifetime)) :
+    (αs.map LftVar.ofOpt).map (·.map (LftVar.shift c)) = αs.map LftVar.ofOpt := by
+  simp only [List.map_map]
+  apply List.map_congr_left
+  intro a _
+  exact LftVar.map_shift_ofOpt c a
+
+/-- An optional lifetime of a type is closed (not bound) exactly when it is an
+    optional free lifetime. -/
+theorem LftVar.closed_iff_exists_ofOpt {α : Option LftVar} :
+    LftVar.Closed α ↔ ∃ a, α = LftVar.ofOpt a := by
+  rcases α with _ | ⟨a⟩ | ⟨d, i⟩
+  · exact ⟨fun _ => ⟨none, rfl⟩, fun _ => trivial⟩
+  · exact ⟨fun _ => ⟨some a, rfl⟩, fun _ => trivial⟩
+  · constructor
+    · intro h
+      simp [LftVar.Closed, LftVar.ClosedIn] at h
+    · rintro ⟨a, ha⟩
+      exact (LftVar.ofOpt_ne_some_bound ha.symm).elim
+
+@[simp] theorem LftVar.closedIn_ofOpt (A : List Nat) (a : Option Lifetime) :
+    LftVar.ClosedIn A (LftVar.ofOpt a) := by
+  cases a with
+  | none => trivial
+  | some α => trivial
+
+@[simp] theorem LftVar.closedIn_bind_free (A : List Nat) (a : Option Lifetime) :
+    LftVar.ClosedIn A (a >>= fun α => pure (LftVar.free α)) := by
+  cases a with
+  | none => trivial
+  | some α => trivial
+
+@[simp] theorem LftVar.closed_ofOpt (a : Option Lifetime) : LftVar.Closed (LftVar.ofOpt a) :=
+  LftVar.closed_iff_exists_ofOpt.mpr ⟨a, rfl⟩
+
+theorem LftVar.Closed.ofOpt_toFree? {α : Option LftVar} (h : LftVar.Closed α) :
+    LftVar.ofOpt (LftVar.toFree? α) = α := by
+  obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp h
+  rw [LftVar.toFree?_ofOpt]
+
+/-- A list of closed optional lifetimes is the image of its free parts. -/
+theorem LftVar.map_ofOpt_toFree?_of_closed {αs : List (Option LftVar)}
+    (h : ∀ α ∈ αs, LftVar.Closed α) :
+    (αs.map LftVar.toFree?).map LftVar.ofOpt = αs := by
+  rw [List.map_map]
+  conv_rhs => rw [← List.map_id αs]
+  apply List.map_congr_left
+  intro α hα
+  exact (h α hα).ofOpt_toFree?
+
+theorem LftVar.closed_of_mem_map_ofOpt {αs : List (Option Lifetime)} {α : Option LftVar}
+    (h : α ∈ αs.map LftVar.ofOpt) : LftVar.Closed α := by
+  obtain ⟨a, -, rfl⟩ := List.mem_map.mp h
+  exact LftVar.closed_ofOpt a
+
+/-- Validity of an optional lifetime of a type: it is an optional *free*
+    lifetime (`LftVar.ofOpt`) which is valid. This is how the inductive
+    judgements whose lifetime metavariables are optional free lifetimes see the
+    lifetimes stored in a type (a bound lifetime is not valid). -/
+def LftLiveOptV (Γ : LftCtx) (α : Option LftVar) : Prop :=
+  ∃ a, α = LftVar.ofOpt a ∧ LftLiveOpt Γ a
+
+/-- Liveness of an optional lifetime of a type (see `LftLiveOptV`). -/
+def LftLiveNonemptyV (Γ : LftCtx) (α : Option LftVar) : Prop :=
+  ∃ a, α = LftVar.ofOpt a ∧ LftLiveNonempty Γ a
+
+@[simp] theorem LftLiveOptV_ofOpt {Γ : LftCtx} {a : Option Lifetime} :
+    LftLiveOptV Γ (LftVar.ofOpt a) ↔ LftLiveOpt Γ a := by
+  constructor
+  · rintro ⟨b, hb, h⟩
+    rw [LftVar.ofOpt_inj] at hb
+    exact hb ▸ h
+  · intro h
+    exact ⟨a, rfl, h⟩
+
+@[simp] theorem LftLiveNonemptyV_ofOpt {Γ : LftCtx} {a : Option Lifetime} :
+    LftLiveNonemptyV Γ (LftVar.ofOpt a) ↔ LftLiveNonempty Γ a := by
+  constructor
+  · rintro ⟨b, hb, h⟩
+    rw [LftVar.ofOpt_inj] at hb
+    exact hb ▸ h
+  · intro h
+    exact ⟨a, rfl, h⟩
+
+@[simp] theorem LftLiveOptV_none {Γ : LftCtx} : LftLiveOptV Γ none :=
+  ⟨none, rfl, trivial⟩
+
+@[simp] theorem LftLiveOptV_free {Γ : LftCtx} {α : Lifetime} :
+    LftLiveOptV Γ (some (.free α)) ↔ LftLive Γ α :=
+  LftLiveOptV_ofOpt (a := some α)
+
+@[simp] theorem LftLiveOptV_bound {Γ : LftCtx} {b : BoundLft} :
+    ¬ LftLiveOptV Γ (some (.bound b)) := by
+  rintro ⟨a, ha, -⟩
+  exact LftVar.ofOpt_ne_some_bound ha.symm
+
+@[simp] theorem LftLiveNonemptyV_none {Γ : LftCtx} : ¬ LftLiveNonemptyV Γ none := by
+  rintro ⟨a, ha, h⟩
+  rw [eq_comm, LftVar.ofOpt_eq_none] at ha
+  subst ha
+  exact h
+
+@[simp] theorem LftLiveNonemptyV_free {Γ : LftCtx} {α : Lifetime} :
+    LftLiveNonemptyV Γ (some (.free α)) ↔ LftLive Γ α :=
+  LftLiveNonemptyV_ofOpt (a := some α)
+
+@[simp] theorem LftLiveNonemptyV_bound {Γ : LftCtx} {b : BoundLft} :
+    ¬ LftLiveNonemptyV Γ (some (.bound b)) := by
+  rintro ⟨a, ha, -⟩
+  exact LftVar.ofOpt_ne_some_bound ha.symm
+
+theorem LftLiveOptV.toFree? {Γ : LftCtx} {α : Option LftVar} (h : LftLiveOptV Γ α) :
+    LftLiveOpt Γ (LftVar.toFree? α) := by
+  obtain ⟨a, rfl, h⟩ := h
+  rw [LftVar.toFree?_ofOpt]
+  exact h
+
+theorem LftLiveNonemptyV.toFree? {Γ : LftCtx} {α : Option LftVar}
+    (h : LftLiveNonemptyV Γ α) : LftLiveNonempty Γ (LftVar.toFree? α) := by
+  obtain ⟨a, rfl, h⟩ := h
+  rw [LftVar.toFree?_ofOpt]
+  exact h
+
+theorem LftLiveOptV.closed {Γ : LftCtx} {α : Option LftVar} (h : LftLiveOptV Γ α) :
+    LftVar.Closed α := by
+  obtain ⟨a, rfl, -⟩ := h
+  exact LftVar.closed_ofOpt a
+
+theorem LftLiveNonemptyV.closed {Γ : LftCtx} {α : Option LftVar} (h : LftLiveNonemptyV Γ α) :
+    LftVar.Closed α := by
+  obtain ⟨a, rfl, -⟩ := h
+  exact LftVar.closed_ofOpt a
+
+
+/-- Opening a binder does not change an optional free lifetime. -/
+@[simp] theorem LftVar.bind_openLft_ofOpt (k : Nat) (βs : List (Option Lifetime))
+    (a : Option Lifetime) : (LftVar.ofOpt a).bind (LftVar.openLft k βs) = LftVar.ofOpt a := by
+  cases a with
+  | none => rfl
+  | some α => rfl
+
+/-- `LftVar.bind_openLft_ofOpt` for the coercion of a rule metavariable. -/
+@[simp] theorem LftVar.bind_openLft_monadLift (k : Nat) (βs : List (Option Lifetime))
+    (a : Option Lifetime) :
+    (a >>= fun α => pure (LftVar.free α)).bind (LftVar.openLft k βs) =
+      (a >>= fun α => pure (LftVar.free α)) := by
+  cases a with
+  | none => rfl
+  | some α => rfl
+
+/-- `LftVar.bind_openLft_ofOpt` on a list. -/
+@[simp] theorem LftVar.map_bind_openLft_map_ofOpt (k : Nat) (βs : List (Option Lifetime))
+    (αs : List (Option Lifetime)) :
+    (αs.map LftVar.ofOpt).map (·.bind (LftVar.openLft k βs)) = αs.map LftVar.ofOpt := by
+  simp only [List.map_map, Function.comp_def, LftVar.bind_openLft_ofOpt]
+
+
+/-- A closed optional lifetime is the coercion of a rule metavariable. -/
+theorem LftVar.exists_monadLift_of_closed {α : Option LftVar} (h : LftVar.Closed α) :
+    ∃ a : Option Lifetime, α = (a >>= fun x => pure (LftVar.free x)) := by
+  obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp h
+  exact ⟨a, (LftVar.monadLift_eq_ofOpt a).symm⟩
+
+/-- A list of closed optional lifetimes is the coercion of a list of optional
+    free lifetimes. -/
+theorem LftVar.exists_map_ofOpt_of_closed {αs : List (Option LftVar)}
+    (h : ∀ α ∈ αs, LftVar.Closed α) : ∃ αs' : List (Option Lifetime), αs = αs'.map LftVar.ofOpt :=
+  ⟨αs.map LftVar.toFree?, (LftVar.map_ofOpt_toFree?_of_closed h).symm⟩
 
 end BorrowCheck.BC
 

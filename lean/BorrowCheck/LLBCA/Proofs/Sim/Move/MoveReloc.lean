@@ -391,7 +391,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
     (hnt : nt.WellFormed D Δ Γ ∅)
     (hshape : nt.toBC.shape = old.toBC.shape)
     (hnoBot : PathElem.bot ∉ P)
-    (hpath : w.UnfoldedPath P) :
+    (hpath : w.UnfoldedPath P) (hD : D.WellFormed) :
     w'.WellFormed D Δ Γ Α := by
   induction hwrite generalizing old Α with
   | ifThenElse hv hp ho hi ih =>
@@ -420,7 +420,8 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
             (by simpa using hnoBot) (hpath.tail rfl)
           have hshapeCurrent := hinner.toBC_shape hreadInner.toRead hshape
           exact ⟨hwf.1, hwf.2.1, hwf.2.2.1, hwfInner,
-            (BC.Compat.ofShapeRec hwfInner.toBC hwf.2.2.2.1.toBC hshapeCurrent).trans hwf.2.2.2.2.1,
+            (BC.Compat.ofShapeRec hwfInner.toBC hwf.2.2.2.1.toBC (hwfInner.weak hD).toBC_closed
+              (hwf.2.2.2.1.weak hD).toBC_closed hshapeCurrent).trans hwf.2.2.2.2.1,
             hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1, by simp, hwf.2.2.2.2.2.2.2.2⟩
       | base hp he => cases hp
       | derefBox hv' | derefMutBorrow hv' | fakeMutLoan hv' | virtualBottom hv'
@@ -465,7 +466,8 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
             hinner.toBC_shape hreadInner.toRead hshape
           refine ⟨hwf.1, ?_, hwf.2.2.1, hwfInner, hwf.2.2.2.2⟩
           exact BC.Compat.trans
-            (BC.Compat.ofShapeRec hwfInner.toBC hwf.2.2.2.1.toBC hshapeCurrent) hwf.2.1
+            (BC.Compat.ofShapeRec hwfInner.toBC hwf.2.2.2.1.toBC (hwfInner.weak hD).toBC_closed
+              (hwf.2.2.2.1.weak hD).toBC_closed hshapeCurrent) hwf.2.1
       | _ => simp_all
   | cyclicMutBorrow hv hP hout hinner ih =>
       cases hread with
@@ -568,7 +570,8 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
             rw [hget] at hμc
             rw [List.getElem_set_self]
             exact BC.Compat.trans
-              (BC.Compat.ofShapeRec hwf'.toBC hwf_f.toBC hinnerShape) hμc
+              (BC.Compat.ofShapeRec hwf'.toBC hwf_f.toBC (hwf'.weak hD).toBC_closed
+                (hwf_f.weak hD).toBC_closed hinnerShape) hμc
           · rw [List.getElem_set_ne (Ne.symm hkf)]
             exact hcompat k (by simpa using hk) hk'
       | _ => simp_all
@@ -1660,19 +1663,19 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
           have hwfτ_hL : BC.Value.WellFormedL D Δ.toBC τ_h :=
             (BC.Compat.wellFormedL_iff hwf.declsWf hcompat).mpr
               (hto ▸ hwfMoved.toBC)
-          have hwfτ_h : BC.Value.WellFormed D Δ.toBC τ_h := by
-            /- RULE-CHANGE REQUEST R-B2 (see reports/par-B-journal.md): the invariant now requires the
-               bottom annotation `τ_h` to be closed, but `τ_h` is only known to be
-               compatible with the moved value's view, and compatibility ignores
-               borrow lifetimes. Only this closedness is missing. -/
-            sorry
+          /- Compatibility only relates free lifetimes, so the annotation is as
+             closed as the moved value's view. -/
+          have hwfτ_h : BC.Value.WellFormed D Δ.toBC τ_h :=
+            BC.Value.WellFormed.iff_closed_L.mpr
+              ⟨(BC.Compat.closed_iff hwf.declsWf hcompat).mpr
+                (by rw [← hto]; exact (hwfMoved.weak hwf.declsWf).toBC_closed), hwfτ_hL⟩
           have hwfOut : out.WellFormed D Δ Γ ∅ :=
             hwfOld.write_pres hwrite hreadV hwfτ_h
               (by
                 rw [← hto] at hcompat
                 simpa only [Value.toBC, BC.Value.shape] using
                   hcompat.toShape)
-              hnoBot (hpath old hlook)
+              hnoBot (hpath old hlook) hwf.declsWf
           have halOut : out.AllValidLifetimes Γ :=
             Value.AllValidLifetimes.write halOld hwrite (by trivial)
           refine {

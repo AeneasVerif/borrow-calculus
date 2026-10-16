@@ -316,90 +316,90 @@ theorem Value.LayoutEquivalent.adt_right
   | shrLoan hv hw | resBorrow hv hw | resLoan hv hw | box hv hw | cons hv hw
   | bot hv hw | ifThenElse hv hw | fnPtr hv hw => cases hw
 
-theorem Value.LayoutEquivalent.expand
+theorem Value.LayoutEquivalent.expandFn
     {D : DeclCtx} {v w : Value} (h : LayoutEquivalent D v w) (symbol : SymbolId) (b : Bool) :
-    LayoutEquivalent D (v.expand symbol b) (w.expand symbol b) := by
+    LayoutEquivalent D (v.expandFn symbol b) (w.expandFn symbol b) := by
   induction h with
-  | refl he => exact .refl (congrArg (Value.expand symbol b) he)
+  | refl he => exact .refl (congrArg (Value.expandFn symbol b) he)
   | tuple hv hw hlen hs ih =>
       subst hv; subst hw
-      simp only [Value.expand]
+      simp only [Value.expandFn]
       refine .tuple rfl rfl (by simpa only [List.length_map] using hlen) ?_
       intro i hi
       simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi)
   | mutBorrow hv hw hp hc ihp ihc =>
       subst hv; subst hw
-      simp only [Value.expand]
+      simp only [Value.expandFn]
       exact .mutBorrow rfl rfl ihp ihc
   | shrBorrow hv hw h ih =>
       subst hv; subst hw
-      simp only [Value.expand]
+      simp only [Value.expandFn]
       exact .shrBorrow rfl rfl ih
   | mutLoan hv hw h ih =>
       subst hv; subst hw
-      simp only [Value.expand]
+      simp only [Value.expandFn]
       exact .mutLoan rfl rfl ih
   | shrLoan hv hw h ih =>
       subst hv; subst hw
-      simp only [Value.expand]
+      simp only [Value.expandFn]
       exact .shrLoan rfl rfl ih
   | resBorrow hv hw hp hf ihp ihf =>
       subst hv; subst hw
-      simp only [Value.expand]
+      simp only [Value.expandFn]
       exact .resBorrow rfl rfl ihp ihf
   | resLoan hv hw hp hc hf ihp ihc ihf =>
       subst hv; subst hw
-      simp only [Value.expand]
+      simp only [Value.expandFn]
       exact .resLoan rfl rfl ihp ihc ihf
   | box hv hw h ih =>
       subst hv; subst hw
-      simp only [Value.expand]
+      simp only [Value.expandFn]
       exact .box rfl rfl ih
   | adt hv hw hd hlen hs ih =>
       subst hv; subst hw
-      simp only [Value.expand]
+      simp only [Value.expandFn]
       refine .adt rfl rfl hd (by simpa only [List.length_map] using hlen) ?_
       intro i hi
       simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi)
   | cons hv hw hlent ht hlen hs ih =>
       subst hv; subst hw
-      simp only [Value.expand]
+      simp only [Value.expandFn]
       refine .cons rfl rfl hlent ht (by simpa only [List.length_map] using hlen) ?_
       intro i hi
       simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi)
   | bot hv hw hc =>
       subst hv; subst hw
-      simp only [Value.expand]
+      simp only [Value.expandFn]
       exact .bot rfl rfl hc
   | @ifThenElse v w s a b' c d hv hw ha hb iha ihb =>
       subst hv; subst hw
       by_cases hs : symbol = s
       · subst s
         cases b with
-        | false => simpa only [Value.expand, ↓reduceIte, Bool.false_eq_true] using ihb
-        | true => simpa only [Value.expand, ↓reduceIte] using iha
-      · simp only [Value.expand, hs, ↓reduceIte]
+        | false => simpa only [Value.expandFn, ↓reduceIte, Bool.false_eq_true] using ihb
+        | true => simpa only [Value.expandFn, ↓reduceIte] using iha
+      · simp only [Value.expandFn, hs, ↓reduceIte]
         exact .ifThenElse rfl rfl iha ihb
   | fnPtr hv hw hlen hs h ihs ih =>
       subst hv; subst hw
-      simp only [Value.expand]
+      simp only [Value.expandFn]
       refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen) ?_ ih
       intro i hi
       simpa only [List.getElem_map] using ihs i (by simpa only [List.length_map] using hi)
 
-theorem Env.LayoutEquivalent.expand
+theorem Env.LayoutEquivalent.expandFn
     {D : DeclCtx} {Ω Ω' : Env} (h : LayoutEquivalent D Ω Ω') (symbol : SymbolId) (b : Bool) :
-    LayoutEquivalent D (Ω.expand symbol b) (Ω'.expand symbol b) := by
-  unfold LayoutEquivalent Env.expand at *
+    LayoutEquivalent D (Ω.expandFn symbol b) (Ω'.expandFn symbol b) := by
+  unfold LayoutEquivalent Env.expandFn at *
   generalize Ω.bindings = ps, Ω'.bindings = qs at *
   induction h with
   | nil => exact .nil
-  | cons hp hs ih => exact .cons ⟨hp.1, hp.2.expand symbol b⟩ ih
+  | cons hp hs ih => exact .cons ⟨hp.1, hp.2.expandFn symbol b⟩ ih
 
 theorem Env.expand_wellFormed
     {D : DeclCtx} {Δ : TyVarCtx} {Ω : Env} (hD : D.WellFormed) (symbol : SymbolId) (b : Bool)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) :
-    ∀ p ∈ (Ω.expand symbol b).bindings, p.2.WellFormedV D Δ :=
+    ∀ p ∈ (Ω.expandFn symbol b).bindings, p.2.WellFormedV D Δ :=
   LLBCA.Call.expand_wellFormed hD symbol b Ω hw
 
 end BorrowCheck.BC
@@ -413,59 +413,59 @@ theorem instantiateRenamed_expand
     (ν ρ : SymbolId → SymbolId) (σ : BC.Subst) (hρ : Function.Injective ρ)
     (havoid : ∀ s a, ρ s ∉ ((σ.applyTy a).substSymbols ν).symbols)
     (s : SymbolId) (b : Bool) (v : BC.Value) :
-    (instantiateValueWithSymbols ν σ (v.substSymbols ρ)).expand (ρ s) b =
-      instantiateValueWithSymbols ν σ ((v.expand s b).substSymbols ρ) := by
+    (instantiateValueWithSymbols ν σ (v.substSymbols ρ)).expandFn (ρ s) b =
+      instantiateValueWithSymbols ν σ ((v.expandFn s b).substSymbols ρ) := by
   revert σ havoid
   apply BC.Value.rec
     (motive_1 := fun v => ∀ σ : BC.Subst,
       (∀ s a, ρ s ∉ ((σ.applyTy a).substSymbols ν).symbols) →
-      (instantiateValueWithSymbols ν σ (v.substSymbols ρ)).expand (ρ s) b =
-        instantiateValueWithSymbols ν σ ((v.expand s b).substSymbols ρ))
+      (instantiateValueWithSymbols ν σ (v.substSymbols ρ)).expandFn (ρ s) b =
+        instantiateValueWithSymbols ν σ ((v.expandFn s b).substSymbols ρ))
     (motive_2 := fun vs => ∀ σ : BC.Subst,
       (∀ s a, ρ s ∉ ((σ.applyTy a).substSymbols ν).symbols) →
       (((vs.map (BC.Value.substSymbols ρ)).map (instantiateValueWithSymbols ν σ)).map
-        (BC.Value.expand (ρ s) b)) =
-      (((vs.map (BC.Value.expand s b)).map (BC.Value.substSymbols ρ)).map
+        (BC.Value.expandFn (ρ s) b)) =
+      (((vs.map (BC.Value.expandFn s b)).map (BC.Value.substSymbols ρ)).map
         (instantiateValueWithSymbols ν σ)))
     (t := v)
   case lit | symbolic | bot =>
     intros
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand]
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expandFn]
   case var =>
     intro a σ havoid
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand]
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expandFn]
     exact expand_eq_of_not_mem _ _ _ (havoid s a)
   case tuple =>
     intro vs ih σ havoid
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expandFn,
       ih σ havoid]
   case mutBorrow =>
     intro α p c ihp ihc σ havoid
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expandFn,
       ihp σ havoid, ihc σ havoid]
   case shrBorrow | mutLoan | shrLoan =>
     intro α v ih σ havoid
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expandFn,
       ih σ havoid]
   case resBorrow =>
     intro α p β f ihp ihf σ havoid
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expandFn,
       ihp σ havoid, ihf σ havoid]
   case resLoan =>
     intro α p c β f ihp ihc ihf σ havoid
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expandFn,
       ihp σ havoid, ihc σ havoid, ihf σ havoid]
   case box =>
     intro v ih σ havoid
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expandFn,
       ih σ havoid]
   case adt =>
     intro T αs vs ih σ havoid
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expandFn,
       ih σ havoid]
   case cons =>
     intro T n ts vs iht ihv σ havoid
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expandFn,
       ihv σ havoid]
   case fnPtr =>
     intro n C τs τ ihs ih σ havoid
@@ -473,7 +473,7 @@ theorem instantiateRenamed_expand
       intro s a
       simpa only [BC.Subst.applyTy, BC.Subst.shift, BC.Value.substSymbols_shiftLft,
         BC.Value.symbols_shiftLft] using havoid s a
-    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expandFn,
       ihs σ.shift hshift, ih σ.shift hshift]
   case ifThenElse =>
     intro t left right ihl ihr σ havoid
@@ -482,12 +482,12 @@ theorem instantiateRenamed_expand
       cases b with
       | false =>
           simpa only [BC.Value.substSymbols, instantiateValueWithSymbols,
-            BC.Value.expand, ↓reduceIte, Bool.false_eq_true] using ihr σ havoid
+            BC.Value.expandFn, ↓reduceIte, Bool.false_eq_true] using ihr σ havoid
       | true =>
           simpa only [BC.Value.substSymbols, instantiateValueWithSymbols,
-            BC.Value.expand, ↓reduceIte] using ihl σ havoid
+            BC.Value.expandFn, ↓reduceIte] using ihl σ havoid
     · have hne : ρ s ≠ ρ t := fun he => hs (hρ he)
-      simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expand,
+      simp only [BC.Value.substSymbols, instantiateValueWithSymbols, BC.Value.expandFn,
         hs, hne, ↓reduceIte, ihl σ havoid, ihr σ havoid]
   case nil => intros; rfl
   case cons =>
@@ -498,9 +498,9 @@ theorem instantiateRenamedEnv_expand
     (ν ρ : SymbolId → SymbolId) (σ : BC.Subst) (hρ : Function.Injective ρ)
     (havoid : ∀ s a, ρ s ∉ ((σ.applyTy a).substSymbols ν).symbols)
     (s : SymbolId) (b : Bool) (Ω : BC.Env) :
-    (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ)).expand (ρ s) b =
-      instantiateEnvWithSymbols ν σ ((Ω.expand s b).substSymbols ρ) := by
-  simp only [instantiateEnvWithSymbols, BC.Env.expand, BC.Env.substSymbols, List.map_map]
+    (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ)).expandFn (ρ s) b =
+      instantiateEnvWithSymbols ν σ ((Ω.expandFn s b).substSymbols ρ) := by
+  simp only [instantiateEnvWithSymbols, BC.Env.expandFn, BC.Env.substSymbols, List.map_map]
   congr 1
   apply List.map_congr_left
   intro p hp

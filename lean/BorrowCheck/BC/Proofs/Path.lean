@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.BC.Path
+public import BorrowCheck.BC.Proofs.LftVar
 
 @[expose] public section
 
@@ -141,7 +142,8 @@ private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : Pat
       | base hp' _ => simp at hp'
       | derefBox he0' _ _ _ => simp at he0'
       | derefMutBorrow he0' hp' ho hw₀' =>
-          injection he0' with hα hpr hcur; injection hp' with _ hP; subst_vars
+          injection he0' with hα hpr hcur; injection hp' with _ hP
+          simp only [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hα; subst_vars
           exact Write.derefMutBorrow rfl rfl rfl (ih hw₁ hw₀')
       | derefShrBorrow he0' _ _ _ => simp at he0'
       | mutLoan _ hp' _ _ => simp at hp'
@@ -156,7 +158,8 @@ private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : Pat
       | derefBox he0' _ _ _ => simp at he0'
       | derefMutBorrow he0' _ _ _ => simp at he0'
       | derefShrBorrow he0' hp' ho hw₀' =>
-          injection he0' with hα hcur; injection hp' with _ hP; subst_vars
+          injection he0' with hα hcur; injection hp' with _ hP
+          simp only [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hα; subst_vars
           exact Write.derefShrBorrow rfl rfl rfl (ih hw₁ hw₀')
       | mutLoan _ hp' _ _ => simp at hp'
       | shrLoan _ hp' _ _ => simp at hp'
@@ -171,7 +174,8 @@ private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : Pat
       | derefMutBorrow _ hp' _ _ => simp at hp'
       | derefShrBorrow _ hp' _ _ => simp at hp'
       | mutLoan he0' hp' ho hw₀' =>
-          injection he0' with hα ht; injection hp' with _ hP; subst_vars
+          injection he0' with hα ht; injection hp' with _ hP
+          simp only [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hα; subst_vars
           exact Write.mutLoan rfl rfl rfl (ih hw₁ hw₀')
       | shrLoan he0' _ _ _ => simp at he0'
       | resLoan he0' _ _ _ => simp at he0'
@@ -186,7 +190,8 @@ private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : Pat
       | derefShrBorrow _ hp' _ _ => simp at hp'
       | mutLoan he0' _ _ _ => simp at he0'
       | shrLoan he0' hp' ho hw₀' =>
-          injection he0' with hα ht; injection hp' with _ hP; subst_vars
+          injection he0' with hα ht; injection hp' with _ hP
+          simp only [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hα; subst_vars
           exact Write.shrLoan rfl rfl rfl (ih hw₁ hw₀')
       | resLoan he0' _ _ _ => simp at he0'
       | fieldTuple _ _ hp' _ _ => simp at hp'
@@ -246,7 +251,8 @@ private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : Pat
       | mutLoan he0' _ _ _ => simp at he0'
       | shrLoan he0' _ _ _ => simp at he0'
       | resLoan he0' hp' ho hw₀' =>
-          injection he0'
+          injection he0' with hα hτp hτc hβ hτf
+          simp only [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hα hβ
           injection hp' with _ hP
           subst_vars
           exact Write.resLoan rfl rfl rfl (ih hw₁ hw₀')
@@ -455,7 +461,8 @@ private theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h'
     | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | resLoan he0' hp' hread' =>
         rw [he0] at he0'
-        injection he0'
+        injection he0' with hα hτp hτc hβ hτf
+        simp only [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hα hβ
         rw [hp] at hp'
         injection hp' with _ hP
         subst_vars
@@ -510,6 +517,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
     | derefMutBorrow he0' hp' ho' hw' =>
         rw [he0] at he0'; rw [hp] at hp'
         injection he0' with hα hpr hcur; injection hp' with _ hP
+        simp only [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hα
         subst_vars; rw [ih hw']
     | derefShrBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | mutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -526,6 +534,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
     | derefShrBorrow he0' hp' ho' hw' =>
         rw [he0] at he0'; rw [hp] at hp'
         injection he0' with hα hcur; injection hp' with _ hP
+        simp only [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hα
         subst_vars; rw [ih hw']
     | mutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -542,6 +551,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
     | mutLoan he0' hp' ho' hw' =>
         rw [he0] at he0'; rw [hp] at hp'
         injection he0' with hα ht; injection hp' with _ hP
+        simp only [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hα
         subst_vars; rw [ih hw']
     | shrLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | resLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
@@ -558,6 +568,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
     | shrLoan he0' hp' ho' hw' =>
         rw [he0] at he0'; rw [hp] at hp'
         injection he0' with hα ht; injection hp' with _ hP
+        simp only [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hα
         subst_vars; rw [ih hw']
     | resLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -619,7 +630,8 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
     | shrLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | resLoan he0' hp' ho' hw' =>
         rw [he0] at he0'
-        injection he0'
+        injection he0' with hα hτp hτc hβ hτf
+        simp only [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hα hβ
         rw [hp] at hp'
         injection hp' with _ hP
         subst_vars
@@ -708,15 +720,41 @@ private theorem EnvWrite.read_append {nt r : Value} {π π' : PathElems} {pos : 
       · intro hr
         exact EnvRead.base (Env.lookup_update_self hl) ((Write.readback hwrite).append hr)
 
+/-- The lifetime is bound: the path rules, whose lifetime metavariables are
+    optional free lifetimes, do not apply to it. -/
+def LftVar.isBound : Option LftVar → Bool
+  | some (.bound _) => true
+  | _ => false
+
+@[simp] theorem LftVar.isBound_ofOpt (a : Option Lifetime) :
+    LftVar.isBound (LftVar.ofOpt a) = false := by
+  cases a with
+  | none => rfl
+  | some α => rfl
+
+@[simp] theorem LftVar.isBound_monadLift (a : Option Lifetime) :
+    LftVar.isBound (a >>= fun α => pure (LftVar.free α)) = false := by
+  cases a with
+  | none => rfl
+  | some α => rfl
+
+theorem LftVar.eq_ofOpt_of_not_isBound {a : Option LftVar} (h : LftVar.isBound a = false) :
+    ∃ a' : Option Lifetime, a = LftVar.ofOpt a' := by
+  rcases a with _ | ⟨α⟩ | b
+  · exact ⟨none, rfl⟩
+  · exact ⟨some α, rfl⟩
+  · simp [LftVar.isBound] at h
+
 /-- The child of a value selected by a single path element (`none` if the element does not
 apply to the value's shape). Used to characterise single-step reads. -/
 def Value.childAt : Value → PathElem → Option Value
   | .box t, .deref => some t
-  | .mutBorrow _ _ c, .deref => some c
-  | .shrBorrow _ c, .deref => some c
-  | .mutLoan _ t, .loan => some t
-  | .shrLoan _ t, .loan => some t
-  | .resLoan _ _ τ_c _ _, .loan => some τ_c
+  | .mutBorrow α _ c, .deref => if LftVar.isBound α then none else some c
+  | .shrBorrow α c, .deref => if LftVar.isBound α then none else some c
+  | .mutLoan α t, .loan => if LftVar.isBound α then none else some t
+  | .shrLoan α t, .loan => if LftVar.isBound α then none else some t
+  | .resLoan α _ τ_c β _, .loan =>
+      if LftVar.isBound α || LftVar.isBound β then none else some τ_c
   | .tuple τs, .field i => τs[i]?
   | .cons _ _ _ υs, .field f => υs[f]?
   | _, _ => none
@@ -736,11 +774,21 @@ private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     cases h with
     | base hp _ => simp at hp
     | derefBox he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
-    | derefMutBorrow he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
-    | derefShrBorrow he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
-    | mutLoan he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
-    | shrLoan he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
-    | resLoan he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
+    | derefMutBorrow he0 hp hr =>
+        subst he0; injection hp with he hQ; subst he; subst hQ
+        exact ⟨_, by simp [Value.childAt], hr⟩
+    | derefShrBorrow he0 hp hr =>
+        subst he0; injection hp with he hQ; subst he; subst hQ
+        exact ⟨_, by simp [Value.childAt], hr⟩
+    | mutLoan he0 hp hr =>
+        subst he0; injection hp with he hQ; subst he; subst hQ
+        exact ⟨_, by simp [Value.childAt], hr⟩
+    | shrLoan he0 hp hr =>
+        subst he0; injection hp with he hQ; subst he; subst hQ
+        exact ⟨_, by simp [Value.childAt], hr⟩
+    | resLoan he0 hp hr =>
+        subst he0; injection hp with he hQ; subst he; subst hQ
+        exact ⟨_, by simp [Value.childAt], hr⟩
     | fieldTuple he0 hlookup hp hr =>
         subst he0
         injection hp with he hQ
@@ -758,14 +806,26 @@ private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     | deref =>
         cases v with
         | box _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.derefBox rfl rfl hr
-        | mutBorrow _ _ _ =>
-            simp only [Value.childAt, Option.some.injEq] at hc
-            subst hc
-            exact Read.derefMutBorrow rfl rfl hr
-        | shrBorrow _ _ =>
-            simp only [Value.childAt, Option.some.injEq] at hc
-            subst hc
-            exact Read.derefShrBorrow rfl rfl hr
+        | mutBorrow a _ _ =>
+            cases hb : LftVar.isBound a with
+            | true => simp [Value.childAt, hb] at hc
+            | false =>
+                simp only [Value.childAt, hb, Bool.false_eq_true, if_false,
+                  Option.some.injEq] at hc
+                subst hc
+                obtain ⟨a', rfl⟩ := LftVar.eq_ofOpt_of_not_isBound hb
+                rw [← LftVar.monadLift_eq_ofOpt a']
+                exact Read.derefMutBorrow rfl rfl hr
+        | shrBorrow a _ =>
+            cases hb : LftVar.isBound a with
+            | true => simp [Value.childAt, hb] at hc
+            | false =>
+                simp only [Value.childAt, hb, Bool.false_eq_true, if_false,
+                  Option.some.injEq] at hc
+                subst hc
+                obtain ⟨a', rfl⟩ := LftVar.eq_ofOpt_of_not_isBound hb
+                rw [← LftVar.monadLift_eq_ofOpt a']
+                exact Read.derefShrBorrow rfl rfl hr
         | lit _ => simp [Value.childAt] at hc
         | var _ => simp [Value.childAt] at hc
         | tuple _ => simp [Value.childAt] at hc
@@ -781,12 +841,38 @@ private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | fnPtr _ _ => simp [Value.childAt] at hc
     | loan =>
         cases v with
-        | mutLoan _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.mutLoan rfl rfl hr
-        | shrLoan _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.shrLoan rfl rfl hr
-        | resLoan _ _ _ _ _ =>
-            simp only [Value.childAt, Option.some.injEq] at hc
-            subst hc
-            exact Read.resLoan rfl rfl hr
+        | mutLoan a _ =>
+            cases hb : LftVar.isBound a with
+            | true => simp [Value.childAt, hb] at hc
+            | false =>
+                simp only [Value.childAt, hb, Bool.false_eq_true, if_false,
+                  Option.some.injEq] at hc
+                subst hc
+                obtain ⟨a', rfl⟩ := LftVar.eq_ofOpt_of_not_isBound hb
+                rw [← LftVar.monadLift_eq_ofOpt a']
+                exact Read.mutLoan rfl rfl hr
+        | shrLoan a _ =>
+            cases hb : LftVar.isBound a with
+            | true => simp [Value.childAt, hb] at hc
+            | false =>
+                simp only [Value.childAt, hb, Bool.false_eq_true, if_false,
+                  Option.some.injEq] at hc
+                subst hc
+                obtain ⟨a', rfl⟩ := LftVar.eq_ofOpt_of_not_isBound hb
+                rw [← LftVar.monadLift_eq_ofOpt a']
+                exact Read.shrLoan rfl rfl hr
+        | resLoan a _ _ b _ =>
+            cases hb : (LftVar.isBound a || LftVar.isBound b) with
+            | true => simp [Value.childAt, hb] at hc
+            | false =>
+                simp only [Value.childAt, hb, Bool.false_eq_true, if_false,
+                  Option.some.injEq] at hc
+                subst hc
+                simp only [Bool.or_eq_false_iff] at hb
+                obtain ⟨a', rfl⟩ := LftVar.eq_ofOpt_of_not_isBound hb.1
+                obtain ⟨b', rfl⟩ := LftVar.eq_ofOpt_of_not_isBound hb.2
+                rw [← LftVar.monadLift_eq_ofOpt a', ← LftVar.monadLift_eq_ofOpt b']
+                exact Read.resLoan rfl rfl hr
         | resBorrow _ _ _ _ => simp [Value.childAt] at hc
         | lit _ => simp [Value.childAt] at hc
         | var _ => simp [Value.childAt] at hc
@@ -834,7 +920,8 @@ private theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathEle
           cases e' with
           | deref =>
               have hd2 := PathElems.disjoint_cons hd
-              simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
+              simp only [Value.childAt, Option.some.injEq, exists_eq_left']
+              exact ih hd2
           | loan => simp [Value.childAt]
           | field _ => simp [Value.childAt]
   | derefMutBorrow he0 hp ho hw' ih =>
@@ -846,7 +933,9 @@ private theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathEle
           cases e' with
           | deref =>
               have hd2 := PathElems.disjoint_cons hd
-              simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
+              simp only [Value.childAt, LftVar.isBound_monadLift, Bool.false_eq_true, if_false,
+                Option.some.injEq, exists_eq_left']
+              exact ih hd2
           | loan => simp [Value.childAt]
           | field _ => simp [Value.childAt]
   | derefShrBorrow he0 hp ho hw' ih =>
@@ -858,7 +947,9 @@ private theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathEle
           cases e' with
           | deref =>
               have hd2 := PathElems.disjoint_cons hd
-              simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
+              simp only [Value.childAt, LftVar.isBound_monadLift, Bool.false_eq_true, if_false,
+                Option.some.injEq, exists_eq_left']
+              exact ih hd2
           | loan => simp [Value.childAt]
           | field _ => simp [Value.childAt]
   | mutLoan he0 hp ho hw' ih =>
@@ -870,7 +961,9 @@ private theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathEle
           cases e' with
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
-              simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
+              simp only [Value.childAt, LftVar.isBound_monadLift, Bool.false_eq_true, if_false,
+                Option.some.injEq, exists_eq_left']
+              exact ih hd2
           | deref => simp [Value.childAt]
           | field _ => simp [Value.childAt]
   | shrLoan he0 hp ho hw' ih =>
@@ -882,7 +975,9 @@ private theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathEle
           cases e' with
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
-              simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
+              simp only [Value.childAt, LftVar.isBound_monadLift, Bool.false_eq_true, if_false,
+                Option.some.injEq, exists_eq_left']
+              exact ih hd2
           | deref => simp [Value.childAt]
           | field _ => simp [Value.childAt]
   | fieldTuple he0 hlookup hp ho hw' ih =>
@@ -942,7 +1037,8 @@ private theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathEle
           cases e' with
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
-              simp only [Value.childAt, Option.some.injEq, exists_eq_left']
+              simp only [Value.childAt, LftVar.isBound_monadLift, Bool.or_false,
+                Bool.false_eq_true, if_false, Option.some.injEq, exists_eq_left']
               exact ih hd2
           | deref => simp [Value.childAt]
           | field _ => simp [Value.childAt]

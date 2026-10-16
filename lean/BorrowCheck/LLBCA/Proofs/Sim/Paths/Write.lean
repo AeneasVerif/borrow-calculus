@@ -606,8 +606,10 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       intro old_l new_l read_l Pi_l hguard hto_old hread hwl hreal
       have himage := hreal.imageStep hguard
       obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
-      obtain ⟨ℓ, α₀, α_l, v_c, vis, β₀, β_l, f_l, ts, rfl, rfl, rfl, hto_c, hto_f⟩ :=
+      obtain ⟨ℓ, α₀, α_l, v_c, vis, β₀, β_l, f_l, ts, rfl, hα, hβ, hto_c, hto_f⟩ :=
         imageStep_resLoan_inv himage hto_old
+      rw [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hα hβ
+      subst hα hβ
       simp only [BC.PathElem.toLLBCA, Value.childAt, Option.some.injEq] at hchild
       subst hchild
       cases hwl with
@@ -616,7 +618,10 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
           subst ho
           cases hwr with
           | resLoan hv hp ho hb =>
-              cases hv; cases hp
+              injection hv with h1 h2 h3 h4 h5
+              rw [BC.LftVar.monadLift_inj] at h1 h4
+              subst h1 h2 h3 h4 h5
+              cases hp
               subst ho
               have he := ih hk hto_c hread.resLoan_inv hw hb hrealInner
               simp only [Value.toBC, he, hto_f, BC.LftVar.monadLift_eq_ofOpt]
@@ -716,10 +721,10 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
       rcases toBC_mutLoan_inv (.of_childAt hchild) hto_old with
-        ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨ℓ, Α_c, α, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨α', v_inner, rfl, rfl, hto_inner⟩ | hhidden
+        ⟨ℓ, α₀, α, τ_f, τs, rfl, -, hlatest⟩ |
+        ⟨ℓ, Α_c, α, τ_f, τs, rfl, -, hlatest⟩ |
+        ⟨α₀, α, v_inner, τ_f, τs, rfl, -, hlatest⟩ |
+        ⟨α', v_inner, rfl, hα', hto_inner⟩ | hhidden
       · cases hread with
         | ifThenElse hv => cases hv
         | resLoan hv | activatedResLoan hv | activatedResBorrow hv => cases hv
@@ -753,7 +758,9 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
         | fieldTuple hv hlookup hPi hinner => simp only [reduceCtorEq] at *
         | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
-      · simp only [Value.childAt, Option.some.injEq] at hchild
+      · rw [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hα'
+        subst hα'
+        simp only [Value.childAt, Option.some.injEq] at hchild
         subst hchild
         cases hwl with
         | fakeMutLoan hvl hpL hout hwl' =>
@@ -766,6 +773,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
             cases hwr with
             | mutLoan hvr hpR hout hwr' =>
                 injection hvr with hα hτ
+                rw [BC.LftVar.monadLift_inj] at hα
                 subst hα
                 subst hτ
                 injection hpR with _ hPiR
@@ -811,6 +819,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
             | resLoan hv => cases hv
             | derefMutBorrow hvr hpr hout hwr' =>
                 injection hvr with hαR hpR hcR
+                rw [BC.LftVar.some_free_eq_monadLift] at hαR
                 subst hαR
                 subst hpR
                 subst hcR
@@ -890,9 +899,11 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         have himage := hreal.imageStep hguard
         obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
         simp only [BC.PathElem.toLLBCA] at hchild hread hwl
-        obtain ⟨α', rfl, ℓ, v_inner, rfl, hto_inner⟩ :=
+        obtain ⟨α', hα', ℓ, v_inner, rfl, hto_inner⟩ :=
           (toBC_shrLoan_inv_lftVar (.of_childAt hchild) hto_old).resolve_right
             (fun hhidden => writeRead_hidden_elim hguard hhidden hread himage trivial)
+        rw [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_inj] at hα'
+        subst hα'
         simp only [Value.childAt, Option.some.injEq] at hchild
         subst hchild
         cases hwl with
@@ -912,6 +923,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
             | resLoan hv => cases hv
             | shrLoan hvr hpR hout hwr' =>
                 injection hvr with hα hτ
+                rw [BC.LftVar.monadLift_inj] at hα
                 subst hα
                 subst hτ
                 injection hpR with _ hPiR

@@ -64,9 +64,9 @@ theorem fnPtr_sig_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx}
     {f : String} {f_d : BC.FunDecl} {κs : List BC.LftVar} {τs : List BC.Value}
     {βs : List Lifetime} (hD : D.WellFormed) (hf : D.HasFunDecl f f_d)
     (hlα : κs.length = f_d.lifetimes.length) (hlτ : τs.length = f_d.typeVars.length)
-    (hκ : ∀ κ ∈ κs, BC.LftLiveNonempty Γ' (BC.LftVar.openBody (βs.map some) κ))
+    (hκ : ∀ κ ∈ κs, BC.LftLiveNonempty Γ' (BC.LftVar.openFree (βs.map some) κ))
     (hwτ : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) :
-    (f_d.sig βs (BC.LftVar.openBodyList (βs.map some) κs) τs).WellFormed D Δ.toBC := by
+    (f_d.sig βs (BC.LftVar.openFreeList (βs.map some) κs) τs).WellFormed D Δ.toBC := by
   /- TODO(fnptr): needs the signature lemmas for the closed-binder `FunDecl.sig`
      (well-formedness and closedness of `closeBody` of `substDecl`), not available yet
      (journal: missing fnPtr-core infrastructure). -/
@@ -180,7 +180,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       hwτ _ _ _ _ hv hΩ =>
       subst hv hΩ
       have hc : BC.Compat D
-          (f_d.sig βs (BC.LftVar.openBodyList (List.map some βs) κs) τs) τ_fn := by
+          (f_d.sig βs (BC.LftVar.openFreeList (List.map some βs) κs) τs) τ_fn := by
         rw [hsig, BC.DeclCtx.HasFunDecl.fnSig_eq hf]
         exact .refl rfl
       have hwfn : τ_fn.WellFormed D Δ.toBC := by

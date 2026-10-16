@@ -371,22 +371,21 @@ private theorem state_of_lift {o : Outcome} (h : o.lift = some (.state r Γ Ω))
               cases h
               exact ⟨.continue (n + 1), rfl⟩
 
-theorem scope_expand (s : SymbolId) (b : Bool) (Ω : Env) :
-    envScope (Ω.expand s b) = envScope Ω := by
+theorem scope_expand {s : SymbolId} {b : Bool} {Ω Ω' : Env} (h : Env.Expand s b Ω Ω') :
+    envScope Ω' = envScope Ω := by
   cases Ω with
   | mk es =>
-      induction es with
-      | nil => rfl
-      | cons e es ih =>
-          cases e with
-          | frame =>
-              simpa [envScope, Env.expand, elementScope] using
-                congrArg (none :: ·) ih
-          | binding binder v =>
-              change envScope ⟨.binding binder (v.expand s b) ::
-                ((⟨es⟩ : Env).expand s b).elems⟩ = _
-              rw [scope_cons_binding, scope_cons_binding]
-              exact congrArg ((binderScope binder).toList ++ ·) ih
+      cases Ω' with
+      | mk es' =>
+          unfold Env.Expand at h
+          simp only at h
+          induction h with
+          | nil => rfl
+          | cons he _ ih =>
+              rcases he with ⟨rfl, rfl⟩ | ⟨binder, v, v', rfl, rfl, _⟩
+              · simpa [envScope, elementScope] using congrArg (none :: ·) ih
+              · rw [scope_cons_binding, scope_cons_binding]
+                exact congrArg ((binderScope binder).toList ++ ·) ih
 
 mutual
 
@@ -426,12 +425,12 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact scope_block heval hout
   | switchFallback hs hop hb heval =>
       exact scope_block heval hout
-  | switchSymbolic hs hdom htrue hfalse hbc hp heval =>
+  | switchSymbolic hs hdom htrue hfalse hbc hp hexp heval =>
       split at heval
       case isTrue hc =>
-          exact (scope_block heval hout).trans (scope_expand _ _ _)
+          exact (scope_block heval hout).trans (scope_expand hexp)
       case isFalse hc =>
-          exact (scope_block heval hout).trans (scope_expand _ _ _)
+          exact (scope_block heval hout).trans (scope_expand hexp)
   | «match» hs hp hb hr heval =>
       exact (scope_block heval hout).trans (scope_rawRefine hr)
   | loopOutOfFuel hs hn ho => simp [ho] at hout

@@ -64,12 +64,13 @@ theorem Values.LC_iff {A : List Nat} {τs : List Value} :
   | nil => simp [Values.ClosedIn]
   | cons τ τs ih => simp [Values.ClosedIn, ih]
 
-/-- A valid lifetime is closed. -/
-theorem LftLiveOpt.closedIn {Γ : LftCtx} :
-    ∀ {α : Option LftVar}, LftLiveOpt Γ α → LftVar.Closed α
-  | none, _ => trivial
-  | some (.free _), _ => trivial
-  | some (.bound _), h => h.elim
+/-- A closed lifetime is the optional free lifetime it denotes. -/
+theorem LftVar.ofOpt_toFree?_of_closed {a : Option LftVar} (h : LftVar.Closed a) :
+    LftVar.ofOpt (LftVar.toFree? a) = a := by
+  rcases a with _ | ⟨α⟩ | b
+  · rfl
+  · rfl
+  · exact (LftVar.LC_nil_iff.mp h b rfl).elim
 
 /-! ### Opening and closedness -/
 

@@ -2641,8 +2641,8 @@ theorem PlaceEval.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
     lifetime, the only ones a place evaluation inspects. -/
 theorem PlaceEval.mono_capa {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {k : Capa}
-    (hΓΓ' : ∀ {γ : Lifetime} {α : Option BC.LftVar}, k = .deref γ →
-      BC.LftLe Γ (some (.free γ)) α → BC.LftLe Γ' (some (.free γ)) α)
+    (hΓΓ' : ∀ {γ : Lifetime} {α : Option Lifetime}, k = .deref γ →
+      BC.LftLe Γ (some γ) α → BC.LftLe Γ' (some γ) α)
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval Γ' Ω π v P k v' π' := by
   induction h with

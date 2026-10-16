@@ -23,7 +23,13 @@ namespace BorrowCheck.BC
     the pointer is called (as `LLBCA.LftFrozenOrBound`). -/
 def LftFrozenOptOrBound (Γ : LftCtx) : Option LftVar → Prop
   | some (.bound _) => True
-  | α => LftFrozenOpt Γ α
+  | α => LftFrozenOpt Γ (LftVar.toFree? α)
+
+@[simp] theorem LftFrozenOptOrBound_ofOpt {Γ : LftCtx} {a : Option Lifetime} :
+    LftFrozenOptOrBound Γ (LftVar.ofOpt a) ↔ LftFrozenOpt Γ a := by
+  cases a with
+  | none => rfl
+  | some α => rfl
 
 /-- Every semantically inspected lifetime is frozen; constructor layout
     arguments are not inspected. -/

@@ -317,84 +317,77 @@ theorem Value.LCv_of_openLft {n : Nat} {βs : List (Option Lifetime)}
     exact ⟨ih A h.1, ihs A h.2⟩
 
 theorem Values.allValid_iff {Γ : LftCtx} {τs : List Value} :
-    Values.AllValidLifetimes Γ τs ↔ ∀ τ ∈ τs, τ.AllValidLifetimes Γ := by
-  induction τs with
-  | nil => simp [Values.AllValidLifetimes]
-  | cons τ τs ih => simp [Values.AllValidLifetimes, ih]
+    Values.AllValidLifetimes Γ τs ↔ ∀ τ ∈ τs, τ.AllValidLifetimes Γ :=
+  Iff.rfl
 
 theorem Values.allLive_iff {Γ : LftCtx} {τs : List Value} :
-    Values.AllLiveLifetimes Γ τs ↔ ∀ τ ∈ τs, τ.AllLiveLifetimes Γ := by
-  induction τs with
-  | nil => simp [Values.AllLiveLifetimes]
-  | cons τ τs ih => simp [Values.AllLiveLifetimes, ih]
+    Values.AllLiveLifetimes Γ τs ↔ ∀ τ ∈ τs, τ.AllLiveLifetimes Γ :=
+  Iff.rfl
 
 /-- `Γ ⊢ valid(τ)` makes `τ` closed outside the layout annotations. -/
 theorem Value.AllValidLifetimes.toLCv {Γ : LftCtx} :
-    (τ : Value) → τ.AllValidLifetimes Γ → τ.LCv []
-  | .lit _, _ => by simp only [Value.LCv]
-  | .var _, _ => by simp only [Value.LCv]
-  | .symbolic _ _, _ => by simp only [Value.LCv]
-  | .bot _, _ => by simp only [Value.LCv]
-  | .tuple τs, h => by
-      rw [Value.AllValidLifetimes, Values.allValid_iff] at h
-      simp only [Value.LCv, Values.LCv_iff]
-      exact fun τ hτ => Value.AllValidLifetimes.toLCv τ (h τ hτ)
-  | .mutBorrow α τ_p τ_c, h => by
-      rw [Value.AllValidLifetimes] at h
-      exact ⟨LftLiveOpt.closedIn h.1, Value.AllValidLifetimes.toLCv τ_p h.2.1,
-        Value.AllValidLifetimes.toLCv τ_c h.2.2⟩
-  | .shrBorrow α τ, h => by
-      rw [Value.AllValidLifetimes] at h
-      exact ⟨LftLiveOpt.closedIn h.1, Value.AllValidLifetimes.toLCv τ h.2⟩
-  | .mutLoan α τ, h => by
-      rw [Value.AllValidLifetimes] at h
-      exact ⟨LftLiveOpt.closedIn h.1, Value.AllValidLifetimes.toLCv τ h.2⟩
-  | .shrLoan α τ, h => by
-      rw [Value.AllValidLifetimes] at h
-      exact ⟨LftLiveOpt.closedIn h.1, Value.AllValidLifetimes.toLCv τ h.2⟩
-  | .resBorrow α τ_p β τ_f, h => by
-      rw [Value.AllValidLifetimes] at h
-      exact ⟨LftLiveOpt.closedIn h.1, Value.AllValidLifetimes.toLCv τ_p h.2.2.1,
-        LftLiveOpt.closedIn h.2.1, Value.AllValidLifetimes.toLCv τ_f h.2.2.2⟩
-  | .resLoan α τ_p τ_c β τ_f, h => by
-      rw [Value.AllValidLifetimes] at h
-      exact ⟨LftLiveOpt.closedIn h.1, Value.AllValidLifetimes.toLCv τ_p h.2.2.1,
-        Value.AllValidLifetimes.toLCv τ_c h.2.2.2.1, LftLiveOpt.closedIn h.2.1,
-        Value.AllValidLifetimes.toLCv τ_f h.2.2.2.2⟩
-  | .box τ, h => by
-      rw [Value.AllValidLifetimes] at h
-      exact Value.AllValidLifetimes.toLCv τ h
-  | .adt T αs τs, h => by
-      rw [Value.AllValidLifetimes, Values.allValid_iff] at h
-      simp only [Value.LCv, Values.LCv_iff]
-      exact ⟨fun α hα => LftLiveOpt.closedIn (h.1 α hα),
-        fun τ hτ => Value.AllValidLifetimes.toLCv τ (h.2 τ hτ)⟩
-  | .cons T m τs υs, h => by
-      rw [Value.AllValidLifetimes, Values.allValid_iff] at h
-      simp only [Value.LCv, Values.LCv_iff]
-      exact fun υ hυ => Value.AllValidLifetimes.toLCv υ (h υ hυ)
-  | .ifThenElse _ τ₀ τ₁, h => by
-      rw [Value.AllValidLifetimes] at h
-      exact ⟨Value.AllValidLifetimes.toLCv τ₀ h.1, Value.AllValidLifetimes.toLCv τ₁ h.2⟩
-  | .fnPtr n C τs τ, h => by
-      rw [Value.AllValidLifetimes] at h
-      obtain ⟨βs, ⟨hlen, -, -⟩, hC, hτs, hτ⟩ := h
-      rw [Values.allValid_iff] at hτs
-      have hlen' : (βs.map some).length = n := by simp [hlen]
-      simp only [LftVarConstraint.AllValid, LftVarConstraint.openBody,
-        LftVarConstraint.openLft, List.forall_mem_map] at hC
-      refine ⟨fun c hc => ⟨LftVar.closedIn_of_openLft hlen'
-          (LftLiveOpt.closedIn (hC c hc).1),
-        LftVar.closedIn_of_openLft hlen' (LftLiveOpt.closedIn (hC c hc).2)⟩,
-        ?_, Value.LCv_of_openLft hlen' τ []
-          (Value.AllValidLifetimes.toLCv (τ.openBody (βs.map some)) hτ)⟩
-      rw [Values.LCv_iff]
+    (τ : Value) → τ.AllValidLifetimes Γ → τ.LCv [] := by
+  intro τ h
+  induction h with
+  | lit heq => subst heq; simp only [Value.LCv]
+  | var heq => subst heq; simp only [Value.LCv]
+  | tuple heq _ ih =>
+    subst heq
+    simp only [Value.LCv, Values.LCv_iff, List.forall_mem_iff_forall_getElem]
+    exact ih
+  | mutBorrow heq _ _ _ ihp ihc =>
+    subst heq
+    exact ⟨LftVar.monadLift_eq_ofOpt _ ▸ LftVar.closed_ofOpt _, ihp, ihc⟩
+  | shrBorrow heq _ _ ih =>
+    subst heq
+    exact ⟨LftVar.monadLift_eq_ofOpt _ ▸ LftVar.closed_ofOpt _, ih⟩
+  | mutLoan heq _ _ ih =>
+    subst heq
+    exact ⟨LftVar.monadLift_eq_ofOpt _ ▸ LftVar.closed_ofOpt _, ih⟩
+  | shrLoan heq _ _ ih =>
+    subst heq
+    exact ⟨LftVar.monadLift_eq_ofOpt _ ▸ LftVar.closed_ofOpt _, ih⟩
+  | resBorrow heq _ _ _ _ ihp ihf =>
+    subst heq
+    exact ⟨LftVar.monadLift_eq_ofOpt _ ▸ LftVar.closed_ofOpt _, ihp,
+      LftVar.monadLift_eq_ofOpt _ ▸ LftVar.closed_ofOpt _, ihf⟩
+  | resLoan heq _ _ _ _ _ ihp ihc ihf =>
+    subst heq
+    exact ⟨LftVar.monadLift_eq_ofOpt _ ▸ LftVar.closed_ofOpt _, ihp, ihc,
+      LftVar.monadLift_eq_ofOpt _ ▸ LftVar.closed_ofOpt _, ihf⟩
+  | box heq _ ih => subst heq; exact ih
+  | adt heq _ _ ih =>
+    subst heq
+    simp only [Value.LCv, Values.LCv_iff, List.forall_mem_iff_forall_getElem]
+    exact ⟨fun i hi => by
+      simp only [List.getElem_map]
+      exact LftVar.closed_ofOpt _, ih⟩
+  | cons heq _ ih =>
+    subst heq
+    simp only [Value.LCv, Values.LCv_iff, List.forall_mem_iff_forall_getElem]
+    exact ih
+  | bot heq => subst heq; simp only [Value.LCv]
+  | symbolic heq => subst heq; simp only [Value.LCv]
+  | ifThenElse heq _ _ ih₀ ih₁ => subst heq; exact ⟨ih₀, ih₁⟩
+  | @fnPtr Γ v n C τs τ βs heq hfresh hC _ _ ihs ih =>
+    subst heq
+    have hlen' : (βs.map some).length = n := by simp [hfresh.1]
+    refine ⟨fun c hc => ?_, ?_, Value.LCv_of_openLft hlen' τ [] ih⟩
+    · obtain ⟨a, b, hab, -, -⟩ := hC _ (List.mem_map_of_mem hc)
+      injection hab with ha hb
+      have ha' : LftVar.ClosedIn [] (c.shorter.bind (LftVar.openLft ([] : List Nat).length (βs.map some))) := by
+        rw [List.length_nil, ha]
+        simp only [LftVar.monadLift_eq_ofOpt]
+        exact LftVar.closed_ofOpt a
+      have hb' : LftVar.ClosedIn [] (c.longer.bind (LftVar.openLft ([] : List Nat).length (βs.map some))) := by
+        rw [List.length_nil, hb]
+        simp only [LftVar.monadLift_eq_ofOpt]
+        exact LftVar.closed_ofOpt b
+      exact ⟨LftVar.closedIn_of_openLft hlen' ha', LftVar.closedIn_of_openLft hlen' hb'⟩
+    · rw [Values.LCv_iff]
       intro τ' hτ'
-      exact Value.LCv_of_openLft hlen' τ' []
-        (Value.AllValidLifetimes.toLCv (τ'.openBody (βs.map some))
-          (hτs _ (List.mem_map_of_mem hτ')))
-  termination_by τ => τ.size
-  decreasing_by value_size_decreasing
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ'
+      exact Value.LCv_of_openLft hlen' _ [] (ihs i hi)
 
 theorem Value.ClosedIn.toLCv {τ : Value} (h : τ.Closed) : τ.LCv A :=
   Value.ClosedIn.toLCv' τ A h

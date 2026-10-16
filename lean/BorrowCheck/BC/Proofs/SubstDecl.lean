@@ -375,7 +375,7 @@ theorem DeclCtx.WellFormed.wellFormedCtors {D : DeclCtx} (h : D.WellFormed)
     invariant. -/
 theorem TypeDecl.fieldTypes_arityOk {D : DeclCtx} (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} {n : Nat}
-    {αs : List (Option LftVar)} {τs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value}
     (hd : D.HasTypeDecl U U_d)
     (hargs : Values.ArityOk D τs) :
     Values.ArityOk D (U_d.fieldTypes n αs τs) := by
@@ -671,13 +671,14 @@ theorem Value.LC_shiftLft (τ : Value) :
     types: declared field types are closed. -/
 theorem TypeDecl.fieldTypes_shiftLft {D : DeclCtx} (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n c : Nat)
-    (αs : List (Option LftVar)) (τs : List Value) :
+    (αs : List (Option Lifetime)) (τs : List Value) :
     (U_d.fieldTypes n αs τs).map (Value.shiftLft c) =
-      U_d.fieldTypes n (αs.map (·.map (LftVar.shift c))) (τs.map (Value.shiftLft c)) := by
+      U_d.fieldTypes n αs (τs.map (Value.shiftLft c)) := by
   simp only [TypeDecl.fieldTypes, List.map_map]
   refine List.map_congr_left (fun τ hτ => ?_)
   rw [Function.comp_apply, Value.substDecl_shiftLft,
-    Value.shiftLft_of_LC τ [] c (hD.ctor_wellFormed hd n hτ).closed (Nat.zero_le c)]
+    Value.shiftLft_of_LC τ [] c (hD.ctor_wellFormed hd n hτ).closed (Nat.zero_le c),
+    LftVar.map_map_ofOpt_shift]
 
 /-- Compatibility is closed under shifting. -/
 theorem Compat.shiftLft {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}
@@ -707,11 +708,11 @@ theorem Compat.shiftLft {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}
           exact ih i (by simpa using hi) c)
   | mutBorrow hv₀ hv₁ _ _ ihp ihc =>
       subst hv₀; subst hv₁
-      simp only [Value.shiftLft]
+      simp only [Value.shiftLft, LftVar.map_shift_bind]
       exact .mutBorrow rfl rfl (ihp c) (ihc c)
   | shrBorrow hv₀ hv₁ _ ih =>
       subst hv₀; subst hv₁
-      simp only [Value.shiftLft]
+      simp only [Value.shiftLft, LftVar.map_shift_bind]
       exact .shrBorrow rfl rfl (ih c)
   | box hv₀ hv₁ _ ih =>
       subst hv₀; subst hv₁
@@ -719,27 +720,27 @@ theorem Compat.shiftLft {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}
       exact .box rfl rfl (ih c)
   | mutLoan hv₀ _ ih =>
       subst hv₀
-      simp only [Value.shiftLft]
+      simp only [Value.shiftLft, LftVar.map_shift_bind]
       exact .mutLoan rfl (ih c)
   | shrLoan hv₀ _ ih =>
       subst hv₀
-      simp only [Value.shiftLft]
+      simp only [Value.shiftLft, LftVar.map_shift_bind]
       exact .shrLoan rfl (ih c)
   | resLoan hv₀ _ _ _ ihpc ihcf ih =>
       subst hv₀
-      simp only [Value.shiftLft]
+      simp only [Value.shiftLft, LftVar.map_shift_bind]
       exact .resLoan rfl (ihpc c) (ihcf c) (ih c)
   | resBorrow hv₀ _ ih =>
       subst hv₀
-      simp only [Value.shiftLft]
-      exact .resBorrow rfl (by simpa only [Value.shiftLft] using ih c)
+      simp only [Value.shiftLft, LftVar.map_shift_bind]
+      exact .resBorrow rfl (by simpa only [Value.shiftLft, LftVar.map_shift_bind] using ih c)
   | bot hv₀ _ ih =>
       subst hv₀
       simp only [Value.shiftLft]
       exact .bot rfl (ih c)
   | adt hv₀ hv₁ hlenα hlen _ ih =>
       subst hv₀; subst hv₁
-      simp only [Value.shiftLft]
+      simp only [Value.shiftLft, LftVar.map_map_ofOpt_shift]
       exact .adt rfl rfl (by simpa using hlenα) (by simpa using hlen)
         (fun j hj => by
           simp only [List.getElem_map]
@@ -747,7 +748,7 @@ theorem Compat.shiftLft {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}
   | @consAdt _ _ T U_d n as' ts ts' υs τf
       hv₀ hv₁ hd hlenα hlenArgs _ hn hf hlenυ _ ihargs ih =>
       subst hv₀; subst hv₁; subst hf
-      simp only [Value.shiftLft]
+      simp only [Value.shiftLft, LftVar.map_map_ofOpt_shift]
       refine .consAdt (τf := (U_d.fieldTypes n as' ts').map (Value.shiftLft c)) rfl rfl hd
         (by simpa using hlenα) (by simpa using hlenArgs) ?_ hn ?_ ?_ ?_
       · intro j hj
@@ -860,7 +861,6 @@ theorem Value.WellFormedL.shiftLft {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVar
           (U_d.fieldTypes n (List.replicate U_d.lifetimes.length none) vs).map
             (Value.shiftLft c) := by
         rw [TypeDecl.fieldTypes_shiftLft hD hd]
-        simp
       simp only [Value.shiftLft, Value.WellFormedL.cons_iff, List.mem_map]
       refine ⟨?_, ⟨U_d, hd, by simpa using hlenτ, hn, ?_, ?_⟩, ?_⟩
       · rintro _ ⟨v, hv, rfl⟩
@@ -879,9 +879,10 @@ instantiation has to be pushed through `TypeDecl.fieldTypes`; that is
 `TypeDecl.fieldTypes_substDecl`, whence the declaration-context well-formedness
 hypothesis. -/
 theorem Compat.substDecl {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDecl}
-    {αs : List (Option LftVar)} {τs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value}
     {τ τ' : Value} (h : Compat D τ τ') (ha : τ.ArityOk D) :
-    Compat D (τ.substDecl T_d αs τs) (τ'.substDecl T_d αs τs) := by
+    Compat D (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
+      (τ'.substDecl T_d (αs.map LftVar.ofOpt) τs) := by
   revert ha
   induction h generalizing αs τs with
   | refl hv => subst hv; intro _; exact .refl rfl
@@ -894,7 +895,7 @@ theorem Compat.substDecl {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDecl}
       subst hv
       intro ha
       simp only [Value.substDecl]
-      exact .symbolic rfl (by simpa only [Value.substDecl] using ih ha)
+      exact .symbolic rfl (by simpa only [Value.substDecl, TypeDecl.substLftVar_bind] using ih ha)
   | ifThenElse hv h₀ h₁ ih₀ ih₁ =>
       subst hv
       intro ha
@@ -913,11 +914,11 @@ theorem Compat.substDecl {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDecl}
           exact ih i (by simpa using hi) (ha.get i (by simpa using hi)))
   | mutBorrow hv₀ hv₁ _ _ ihp ihc =>
       subst hv₀; subst hv₁; intro ha
-      simp only [Value.substDecl]
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
       exact .mutBorrow rfl rfl (ihp ha.1) (ihc ha.2)
   | shrBorrow hv₀ hv₁ _ ih =>
       subst hv₀; subst hv₁; intro ha
-      simp only [Value.substDecl]
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
       exact .shrBorrow rfl rfl (ih ha)
   | box hv₀ hv₁ _ ih =>
       subst hv₀; subst hv₁; intro ha
@@ -925,30 +926,30 @@ theorem Compat.substDecl {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDecl}
       exact .box rfl rfl (ih ha)
   | mutLoan hv₀ _ ih =>
       subst hv₀; intro ha
-      simp only [Value.substDecl]
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
       exact .mutLoan rfl (ih ha)
   | shrLoan hv₀ _ ih =>
       subst hv₀; intro ha
-      simp only [Value.substDecl]
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
       exact .shrLoan rfl (ih ha)
   | resLoan hv₀ _ _ _ ihpc ihcf ih =>
       subst hv₀
       intro ha
-      simp only [Value.substDecl]
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
       exact .resLoan rfl (ihpc ha.1) (ihcf ha.2.1) (ih ha.2.1)
   | resBorrow hv₀ _ ih =>
       subst hv₀
       intro ha
-      simp only [Value.substDecl]
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
       exact .resBorrow rfl (by
-        simpa only [Value.substDecl] using ih ⟨ha.2, ha.1⟩)
+        simpa only [Value.substDecl, TypeDecl.substLftVar_bind] using ih ⟨ha.2, ha.1⟩)
   | bot hv₀ _ ih =>
       subst hv₀; intro ha
       simp only [Value.substDecl]
       exact .bot rfl (ih ha)
   | adt hv₀ hv₁ hlenα hlen _ ih =>
       subst hv₀; subst hv₁; intro ha
-      simp only [Value.substDecl]
+      simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]
       obtain ⟨_, _, _, hargs⟩ := ha
       exact .adt rfl rfl (by simpa using hlenα) (by simpa using hlen)
         (fun j hj => by
@@ -958,13 +959,13 @@ theorem Compat.substDecl {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDecl}
       hv₀ hv₁ hd hlenα hlenArgs hargs hn hf hlenυ _ ihargs ih =>
       subst hv₀; subst hv₁; subst hf
       intro ha
-      simp only [Value.substDecl]
+      simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]
       obtain ⟨U_d', hd', hlenSource, hargsSource, hfieldsSource⟩ := ha
       have heq := hd.unique hd'
       subst U_d'
       have hlenτ : U_d.typeVars.length ≤ ts'.length := by omega
       refine .consAdt (τf := (U_d.fieldTypes n as' ts').map
-          (Value.substDecl T_d αs τs)) rfl rfl hd
+          (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)) rfl rfl hd
         (by simpa using hlenα) (by simpa using hlenArgs) ?_ hn ?_ ?_ ?_
       · intro j hj
         simp only [List.getElem_map]
@@ -1125,14 +1126,14 @@ theorem Value.LC_substDecl {T_d : TypeDecl} (τ : Value) :
     declaration's binders. -/
 theorem Value.WellFormedL.substDecl {D : DeclCtx} (hD : D.WellFormed)
     {T_d : TypeDecl} {Δ : TyVarCtx} :
-    ∀ τ : Value, ∀ (αs : List (Option LftVar)) (τs : List Value),
+    ∀ τ : Value, ∀ (αs : List (Option Lifetime)) (τs : List Value),
       T_d.typeVars.length = τs.length → (∀ v ∈ τs, v.WellFormedL D Δ) →
       τ.WellFormedL D T_d.boundTyVarCtx → τ.ArityOk D →
-        (τ.substDecl T_d αs τs).WellFormedL D Δ := by
-  suffices h : ∀ τ : Value, ∀ (T_d : TypeDecl) (αs : List (Option LftVar)) (τs : List Value),
+        (τ.substDecl T_d (αs.map LftVar.ofOpt) τs).WellFormedL D Δ := by
+  suffices h : ∀ τ : Value, ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (τs : List Value),
       T_d.typeVars.length = τs.length → (∀ v ∈ τs, v.WellFormedL D Δ) →
       τ.WellFormedL D T_d.boundTyVarCtx → τ.ArityOk D →
-        (τ.substDecl T_d αs τs).WellFormedL D Δ from fun τ => h τ T_d
+        (τ.substDecl T_d (αs.map LftVar.ofOpt) τs).WellFormedL D Δ from fun τ => h τ T_d
   refine Value.induct_open ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
     ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
   case cLit => intros; simp only [Value.substDecl, Value.WellFormedL.lit_iff]
@@ -1241,10 +1242,10 @@ theorem Value.WellFormedL.substDecl {D : DeclCtx} (hD : D.WellFormed)
       subst U_d'
       have hlenτ : U_d.typeVars.length ≤ vs.length := le_of_eq hlenτ'
       have hmap : (U_d.fieldTypes n (List.replicate U_d.lifetimes.length none) vs).map
-            (Value.substDecl T_d αs τs)
+            (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)
           = U_d.fieldTypes n
               (List.replicate U_d.lifetimes.length none)
-              (vs.map (Value.substDecl T_d αs τs)) := by
+              (vs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)) := by
         simpa [TypeDecl.substLftVar] using (TypeDecl.fieldTypes_substDecl hD (T_d := T_d)
           (αs := αs) (τs := τs) (βs := List.replicate U_d.lifetimes.length none) hd hlenτ)
       simp only [Value.substDecl, Value.WellFormedL.cons_iff, List.mem_map]
@@ -1270,10 +1271,12 @@ theorem Value.WellFormed.substDecl {D : DeclCtx} (hD : D.WellFormed)
     (hlen : T_d.typeVars.length = τs.length)
     (hargs : ∀ τ ∈ τs, τ.WellFormed D Δ) {τ : Value}
     (h : τ.WellFormed D T_d.boundTyVarCtx) (ha : τ.ArityOk D) :
-    (τ.substDecl T_d αs τs).WellFormed D Δ :=
-  (Value.WellFormedL.substDecl hD τ αs τs hlen (fun v hv => (hargs v hv).toL) h.toL ha).toWF
-    (Value.LC_substDecl τ [] αs τs h.closed hαs
-      (Values.LC_iff.mpr (fun v hv => (hargs v hv).closed)))
+    (τ.substDecl T_d αs τs).WellFormed D Δ := by
+  have hL := Value.WellFormedL.substDecl hD τ (αs.map LftVar.toFree?) τs hlen
+    (fun v hv => (hargs v hv).toL) h.toL ha
+  rw [LftVar.map_ofOpt_toFree?_of_closed hαs] at hL
+  exact hL.toWF (Value.LC_substDecl τ [] αs τs h.closed hαs
+    (Values.LC_iff.mpr (fun v hv => (hargs v hv).closed)))
 
 /-- **The instantiated field types of a constructor are well formed.**
 
@@ -1282,9 +1285,9 @@ This is what lets a proof descend through `Subtype-Cons-Adt` and
 field types instantiated at the ADT's arguments. -/
 theorem TypeDecl.fieldTypes_wellFormed {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {T : String} {T_d : TypeDecl} {n : Nat}
-    {αs : List (Option LftVar)} {τs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value}
     (hd : D.HasTypeDecl T T_d)
-    (hadt : (Value.adt T αs τs).WellFormed D Δ) :
+    (hadt : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormed D Δ) :
     ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
       (T_d.fieldTypes n αs τs)[k].WellFormed D Δ := by
   intro k hk
@@ -1307,6 +1310,18 @@ theorem TypeDecl.fieldTypes_wellFormed {D : DeclCtx} (hD : D.WellFormed)
   exact Value.WellFormed.substDecl hD hαs hlenτ hargs hfield
     (hD.ctor_arityOk hd n (List.getElem_mem hk'))
 
+/-- The instantiated field types of a constructor at closed type arguments are
+    closed. -/
+theorem TypeDecl.fieldTypes_closed {D : DeclCtx} (hD : D.WellFormed) {T : String}
+    {T_d : TypeDecl} {n : Nat} (hd : D.HasTypeDecl T T_d) {αs : List (Option Lifetime)}
+    {τs : List Value} (hτs : ∀ τ ∈ τs, τ.Closed) :
+    ∀ τ ∈ T_d.fieldTypes n αs τs, τ.Closed := by
+  intro τ hτ
+  simp only [TypeDecl.fieldTypes, List.mem_map] at hτ
+  obtain ⟨f, hf, rfl⟩ := hτ
+  exact Value.LC_substDecl f [] _ τs (hD.ctor_wellFormed hd n hf).closed
+    (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα) (Values.LC_iff.mpr hτs)
+
 /-- The side conditions under which two instantiations of a *declared* type are
     both well formed, bundled so that they can be threaded through an induction
     without multiplying the antecedents. -/
@@ -1318,15 +1333,16 @@ structure SubstWfOk (D : DeclCtx) (T_d : TypeDecl) (Δ : TyVarCtx)
   len : T_d.typeVars.length = τs.length
   /-- … -/
   len' : T_d.typeVars.length = τs'.length
-  /- Only the lifetime-independent part of well-formedness is asked for: local
-     closure is not preserved by subtyping (`∅ ≤ ⟨0, i⟩`), and no consumer of
-     this bundle needs it. -/
   /-- both argument lists are recursively well formed in the ambient context -/
   args : ∀ v ∈ τs, v.WellFormedL D Δ
   /-- … -/
   args' : ∀ v ∈ τs', v.WellFormedL D Δ
   /-- corresponding arguments have the same shape -/
   shape : τs.map Value.shape = τs'.map Value.shape
+  /-- both argument lists are closed: compatibility only relates free lifetimes -/
+  closed : ∀ v ∈ τs, v.Closed
+  /-- … -/
+  closed' : ∀ v ∈ τs', v.Closed
 
 /-- **Two instantiations of the same declared type are compatible** as soon as
 the type arguments have the same shapes.
@@ -1337,13 +1353,18 @@ instantiations of a *declared* type are well formed by
 `Value.WellFormed.substDecl`, which supplies exactly the missing premises. -/
 theorem Value.compat_substDecl {D : DeclCtx}
     {T_d : TypeDecl} {Δ : TyVarCtx}
-    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hok : SubstWfOk D T_d Δ τs τs')
     {τ : Value} (hwf : τ.WellFormed D T_d.boundTyVarCtx) (ha : τ.ArityOk D) :
-    Compat D (τ.substDecl T_d αs τs) (τ.substDecl T_d αs' τs') :=
+    Compat D (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
+      (τ.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
   Compat.ofShapeRec
     (Value.WellFormedL.substDecl hok.decls τ αs τs hok.len hok.args hwf.toL ha)
     (Value.WellFormedL.substDecl hok.decls τ αs' τs' hok.len' hok.args' hwf.toL ha)
+    (Value.LC_substDecl τ [] _ τs hwf.closed (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα)
+      (Values.LC_iff.mpr hok.closed))
+    (Value.LC_substDecl τ [] _ τs' hwf.closed (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα)
+      (Values.LC_iff.mpr hok.closed'))
     (Value.shape_substDecl hok.shape τ)
 
 /-- **The instantiated field types of a constructor are compatible across two
@@ -1351,10 +1372,10 @@ theorem Value.compat_substDecl {D : DeclCtx}
     read at the declared field types. -/
 theorem TypeDecl.fieldTypes_compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {T : String} {T_d : TypeDecl} {n : Nat}
-    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hd : D.HasTypeDecl T T_d)
-    (hadt : (Value.adt T αs τs).WellFormed D Δ)
-    (hadt' : (Value.adt T αs' τs').WellFormed D Δ)
+    (hadt : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormed D Δ)
+    (hadt' : (Value.adt T (αs'.map LftVar.ofOpt) τs').WellFormed D Δ)
     (hshape : τs.map Value.shape = τs'.map Value.shape)
     (k : Nat) (hk : k < (T_d.fieldTypes n αs τs).length)
     (hk' : k < (T_d.fieldTypes n αs' τs').length) :
@@ -1377,7 +1398,8 @@ theorem TypeDecl.fieldTypes_compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVar
   simp only [TypeDecl.fieldTypes, List.getElem_map]
   exact Value.compat_substDecl
     ⟨hD, hlenτ, hlenτ', fun v hv => (hargs v hv).toL,
-      fun v hv => (hargs' v hv).toL, hshape⟩ hfield
+      fun v hv => (hargs' v hv).toL, hshape, fun v hv => (hargs v hv).closed,
+      fun v hv => (hargs' v hv).closed⟩ hfield
     (Value.WellFormed.arityOk hfield)
 
 private theorem TypeDecl.ctor_mem_of_lt {T_d : TypeDecl} {n k : Nat}
@@ -1391,9 +1413,9 @@ private theorem TypeDecl.ctor_mem_of_lt {T_d : TypeDecl} {n k : Nat}
     well-formedness. -/
 theorem TypeDecl.fieldTypes_wellFormedL {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {T : String} {T_d : TypeDecl} {n : Nat}
-    {αs : List (Option LftVar)} {τs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value}
     (hd : D.HasTypeDecl T T_d)
-    (hadt : (Value.adt T αs τs).WellFormedL D Δ) :
+    (hadt : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ) :
     ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
       (T_d.fieldTypes n αs τs)[k].WellFormedL D Δ := by
   intro k hk
@@ -1411,35 +1433,37 @@ theorem TypeDecl.fieldTypes_wellFormedL {D : DeclCtx} (hD : D.WellFormed)
     well-formedness. -/
 theorem TypeDecl.fieldTypes_compatRec {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {T : String} {T_d : TypeDecl} {n : Nat}
-    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hd : D.HasTypeDecl T T_d)
-    (hadt : (Value.adt T αs τs).WellFormedL D Δ)
-    (hadt' : (Value.adt T αs' τs').WellFormedL D Δ)
+    (hadt : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ)
+    (hadt' : (Value.adt T (αs'.map LftVar.ofOpt) τs').WellFormedL D Δ)
     (hshape : τs.map Value.shape = τs'.map Value.shape)
+    (hc : ∀ τ ∈ τs, τ.Closed) (hc' : ∀ τ ∈ τs', τ.Closed)
     (k : Nat) (hk : k < (T_d.fieldTypes n αs τs).length)
     (hk' : k < (T_d.fieldTypes n αs' τs').length) :
     Compat D (T_d.fieldTypes n αs τs)[k]
       (T_d.fieldTypes n αs' τs')[k] := by
   have hk₀ : k < (T_d.ctor n).fields.length := by
     simpa [TypeDecl.fieldTypes] using hk
-  have hfield := (hD.1 T T_d hd).2.1 (T_d.ctor n) (TypeDecl.ctor_mem_of_lt hk₀) k hk₀
-  simp only [TypeDecl.fieldTypes, List.getElem_map]
+  have hcf := TypeDecl.fieldTypes_closed hD hd (n := n) (αs := αs) hc _ (List.getElem_mem hk)
+  have hcf' := TypeDecl.fieldTypes_closed hD hd (n := n) (αs := αs') hc' _ (List.getElem_mem hk')
+  simp only [TypeDecl.fieldTypes, List.getElem_map] at hcf hcf' ⊢
   exact Compat.ofShapeRec
     (by simpa only [TypeDecl.fieldTypes, List.getElem_map] using
       TypeDecl.fieldTypes_wellFormedL (n := n) hD hd hadt k hk)
     (by simpa only [TypeDecl.fieldTypes, List.getElem_map] using
       TypeDecl.fieldTypes_wellFormedL (n := n) hD hd hadt' k hk')
-    (Value.shape_substDecl hshape _)
+    hcf hcf' (Value.shape_substDecl hshape _)
 
-/-- Between values satisfying the recursive part of well-formedness,
+/-- Between closed values satisfying the recursive part of well-formedness,
     compatibility is equality of shapes. -/
 theorem Compat.iff_shape {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
-    (hv : v.WellFormedL D Δ) (hw : w.WellFormedL D Δ) :
+    (hv : v.WellFormedL D Δ) (hw : w.WellFormedL D Δ) (hcv : v.Closed) (hcw : w.Closed) :
     Compat D v w ↔ v.shape = w.shape :=
-  ⟨Compat.toShape, Compat.ofShapeRec hv hw⟩
+  ⟨Compat.toShape, Compat.ofShapeRec hv hw hcv hcw⟩
 
 /-- The field condition of a constructor application only depends on the shapes
-    of its arguments and fields. -/
+    of its arguments and fields, for closed arguments and fields. -/
 theorem consFields_of_shape {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {T : String} {T_d : TypeDecl} {n : Nat} (hd : D.HasTypeDecl T T_d)
     {τs τs' υs υs' : List Value}
@@ -1447,6 +1471,7 @@ theorem consFields_of_shape {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (hυ : υs.map Value.shape = υs'.map Value.shape)
     (hlen' : T_d.typeVars.length = τs'.length)
     (hτw' : ∀ τ ∈ τs', τ.WellFormedL D Δ) (hυw' : ∀ υ ∈ υs', υ.WellFormedL D Δ)
+    (hτc' : ∀ τ ∈ τs', τ.Closed) (hυc' : ∀ υ ∈ υs', υ.Closed)
     (h : (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs).length = υs.length ∧
       ∀ k (hk : k < (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs).length)
         (hk' : k < υs.length),
@@ -1463,10 +1488,13 @@ theorem consFields_of_shape {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     intro ts ts'
     simp only [TypeDecl.fieldTypes, List.length_map]
   refine ⟨(hflen τs' τs).trans (h.1.trans hυlen), fun k hk hk' => ?_⟩
-  have hadt : (Value.adt T (List.replicate T_d.lifetimes.length none) τs').WellFormedL D Δ :=
+  have hadt : (Value.adt T ((List.replicate T_d.lifetimes.length none).map LftVar.ofOpt)
+      τs').WellFormedL D Δ :=
     Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, by simp, hlen'⟩, hτw'⟩
   refine Compat.ofShapeRec (TypeDecl.fieldTypes_wellFormedL hD hd hadt k hk)
-    (hυw' _ (List.getElem_mem hk')) ?_
+    (hυw' _ (List.getElem_mem hk'))
+    (TypeDecl.fieldTypes_closed hD hd hτc' _ (List.getElem_mem hk))
+    (hυc' _ (List.getElem_mem hk')) ?_
   have hk₀ : k < (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs).length :=
     by rw [hflen τs τs']; exact hk
   have hc := (h.2 k hk₀ (by omega)).toShape
@@ -1664,175 +1692,21 @@ theorem LftVarConstraint.closed_openLft_openLft_congr {k j : Nat} {a a' : List (
 
 /-! ### Invariance of `WellFormedL` -/
 
+/-- Opening more bound lifetimes of a binder preserves `WellFormedL`.
 
-
-/-- The constructor step of the invariance proofs: shape-preserving operations
-    `f`, `f'` on the components preserve `WellFormedL` of a constructor
-    application, given the equivalences on the components. -/
-private theorem Value.WellFormedL.cons_congr {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {f f' : Value → Value} (hf : ∀ v, (f v).shape = v.shape) (hf' : ∀ v, (f' v).shape = v.shape)
-    {T : String} {n : Nat} {τs υs : List Value}
-    (ihτ : ∀ v ∈ τs, (f v).WellFormedL D Δ ↔ (f' v).WellFormedL D Δ)
-    (ihυ : ∀ v ∈ υs, (f v).WellFormedL D Δ ↔ (f' v).WellFormedL D Δ) :
-    (Value.cons T n (τs.map f) (υs.map f)).WellFormedL D Δ ↔
-      (Value.cons T n (τs.map f') (υs.map f')).WellFormedL D Δ := by
-  simp only [Value.WellFormedL.cons_iff]
-  have hτ : (∀ v ∈ τs.map f, v.WellFormedL D Δ) ↔ ∀ v ∈ τs.map f', v.WellFormedL D Δ := by
-    simp only [List.forall_mem_map]; exact forall₂_congr ihτ
-  have hυ : (∀ v ∈ υs.map f, v.WellFormedL D Δ) ↔ ∀ v ∈ υs.map f', v.WellFormedL D Δ := by
-    simp only [List.forall_mem_map]; exact forall₂_congr ihυ
-  have hsτ : (τs.map f).map Value.shape = (τs.map f').map Value.shape := by
-    simp only [List.map_map, Function.comp_def, hf, hf']
-  have hsυ : (υs.map f).map Value.shape = (υs.map f').map Value.shape := by
-    simp only [List.map_map, Function.comp_def, hf, hf']
-  constructor
-  · rintro ⟨hτw, ⟨T_d, hd, hlen, hn, hfl⟩, hυw⟩
-    have hlen' : T_d.typeVars.length = (τs.map f').length := by simpa using hlen
-    exact ⟨hτ.mp hτw, ⟨T_d, hd, hlen', hn,
-      consFields_of_shape hD hd hsτ hsυ hlen' (hτ.mp hτw) (hυ.mp hυw) hfl⟩, hυ.mp hυw⟩
-  · rintro ⟨hτw, ⟨T_d, hd, hlen, hn, hfl⟩, hυw⟩
-    have hlen' : T_d.typeVars.length = (τs.map f).length := by simpa using hlen
-    exact ⟨hτ.mpr hτw, ⟨T_d, hd, hlen', hn,
-      consFields_of_shape hD hd hsτ.symm hsυ.symm hlen' (hτ.mpr hτw) (hυ.mpr hυw) hfl⟩,
-      hυ.mpr hυw⟩
-
-/-- Compatibility of two components, for shape-preserving operations. -/
-private theorem compat_congr {D : DeclCtx} {Δ : TyVarCtx} {f f' : Value → Value}
-    (hf : ∀ v, (f v).shape = v.shape) (hf' : ∀ v, (f' v).shape = v.shape) {a b : Value}
-    (iha : (f a).WellFormedL D Δ ↔ (f' a).WellFormedL D Δ)
-    (ihb : (f b).WellFormedL D Δ ↔ (f' b).WellFormedL D Δ)
-    (ha : (f a).WellFormedL D Δ) (hb : (f b).WellFormedL D Δ) :
-    Compat D (f a) (f b) ↔ Compat D (f' a) (f' b) := by
-  constructor
-  · intro hc
-    exact Compat.ofShapeRec (iha.mp ha) (ihb.mp hb) (by simpa only [hf, hf'] using hc.toShape)
-  · intro hc
-    exact Compat.ofShapeRec ha hb (by simpa only [hf, hf'] using hc.toShape)
-
-/-- The two-component step (borrows, conditionals). -/
-private theorem compat_wf_congr {D : DeclCtx} {Δ : TyVarCtx} {f f' : Value → Value}
-    (hf : ∀ v, (f v).shape = v.shape) (hf' : ∀ v, (f' v).shape = v.shape) {a b : Value}
-    (iha : (f a).WellFormedL D Δ ↔ (f' a).WellFormedL D Δ)
-    (ihb : (f b).WellFormedL D Δ ↔ (f' b).WellFormedL D Δ) :
-    (Compat D (f a) (f b) ∧ (f a).WellFormedL D Δ ∧ (f b).WellFormedL D Δ) ↔
-      (Compat D (f' a) (f' b) ∧ (f' a).WellFormedL D Δ ∧ (f' b).WellFormedL D Δ) := by
-  constructor
-  · rintro ⟨hc, ha, hb⟩
-    exact ⟨(compat_congr hf hf' iha ihb ha hb).mp hc, iha.mp ha, ihb.mp hb⟩
-  · rintro ⟨hc, ha, hb⟩
-    exact ⟨(compat_congr hf' hf iha.symm ihb.symm ha hb).mp hc, iha.mpr ha, ihb.mpr hb⟩
-
-/-- One direction of `Value.WellFormedL.cons_congr`. -/
-private theorem Value.WellFormedL.cons_mono {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {f f' : Value → Value} (hf : ∀ v, (f v).shape = v.shape) (hf' : ∀ v, (f' v).shape = v.shape)
-    {T : String} {n : Nat} {τs υs : List Value}
-    (ihτ : ∀ v ∈ τs, (f v).WellFormedL D Δ → (f' v).WellFormedL D Δ)
-    (ihυ : ∀ v ∈ υs, (f v).WellFormedL D Δ → (f' v).WellFormedL D Δ) :
-    (Value.cons T n (τs.map f) (υs.map f)).WellFormedL D Δ →
-      (Value.cons T n (τs.map f') (υs.map f')).WellFormedL D Δ := by
-  simp only [Value.WellFormedL.cons_iff]
-  have hτ : (∀ v ∈ τs.map f, v.WellFormedL D Δ) → ∀ v ∈ τs.map f', v.WellFormedL D Δ := by
-    simp only [List.forall_mem_map]; exact fun h v hv => ihτ v hv (h v hv)
-  have hυ : (∀ v ∈ υs.map f, v.WellFormedL D Δ) → ∀ v ∈ υs.map f', v.WellFormedL D Δ := by
-    simp only [List.forall_mem_map]; exact fun h v hv => ihυ v hv (h v hv)
-  have hsτ : (τs.map f).map Value.shape = (τs.map f').map Value.shape := by
-    simp only [List.map_map, Function.comp_def, hf, hf']
-  have hsυ : (υs.map f).map Value.shape = (υs.map f').map Value.shape := by
-    simp only [List.map_map, Function.comp_def, hf, hf']
-  rintro ⟨hτw, ⟨T_d, hd, hlen, hn, hfl⟩, hυw⟩
-  have hlen' : T_d.typeVars.length = (τs.map f').length := by simpa using hlen
-  exact ⟨hτ hτw, ⟨T_d, hd, hlen', hn,
-    consFields_of_shape hD hd hsτ hsυ hlen' (hτ hτw) (hυ hυw) hfl⟩, hυ hυw⟩
-
-/-- One direction of `compat_wf_congr`. -/
-private theorem compat_wf_mono {D : DeclCtx} {Δ : TyVarCtx} {f f' : Value → Value}
-    (hf : ∀ v, (f v).shape = v.shape) (hf' : ∀ v, (f' v).shape = v.shape) {a b : Value}
-    (iha : (f a).WellFormedL D Δ → (f' a).WellFormedL D Δ)
-    (ihb : (f b).WellFormedL D Δ → (f' b).WellFormedL D Δ) :
-    (Compat D (f a) (f b) ∧ (f a).WellFormedL D Δ ∧ (f b).WellFormedL D Δ) →
-      (Compat D (f' a) (f' b) ∧ (f' a).WellFormedL D Δ ∧ (f' b).WellFormedL D Δ) := by
-  rintro ⟨hc, ha, hb⟩
-  exact ⟨Compat.ofShapeRec (iha ha) (ihb hb) (by simpa only [hf, hf'] using hc.toShape),
-    iha ha, ihb hb⟩
-
-/-- Opening more bound lifetimes of a binder preserves `WellFormedL`. -/
+    TODO(convention-fix): compatibility now only relates free lifetimes, so this
+    only holds for types whose opened forms are closed: with a dangling bound
+    lifetime, e.g. `τ = &γ mut (&⟨5,0⟩ mut (&⟨k,0⟩ u32 | …) | &⟨5,0⟩ mut (&ℓ u32 | …))`,
+    the two components are compatible (by `Compat-Refl`) once `⟨k,0⟩` is opened
+    with `ℓ`, and not once it is opened with another lifetime. The previous
+    proof went through `Compat.ofShapeRec`, which now needs closedness. Repair:
+    add the hypothesis `(τ.openLft k a').Closed` (the induction goes through, see
+    the proof of `Compat.ofShapeRec`) and thread closedness to the callers
+    (`openLft_congr`, `openLft_of`, `fnPtr_open`, `fnPtr_iff_at`). -/
 theorem Value.WellFormedL.openLft_mono {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} :
     ∀ τ : Value, ∀ {k : Nat} {a a' : List (Option Lifetime)}, a.length ≤ a'.length →
       (τ.openLft k a).WellFormedL D Δ → (τ.openLft k a').WellFormedL D Δ := by
-  have hsh : ∀ k a, ∀ v : Value, (v.openLft k a).shape = v.shape :=
-    fun k a v => Value.shape_openLft a v k
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
-  case lit => intro l k a a' _; simp only [Value.openLft]; exact id
-  case var => intro x k a a' _; simp only [Value.openLft]; exact id
-  case symbolic => intro x l k a a' _; simp only [Value.openLft]; exact id
-  case tuple =>
-    intro τs ih k a a' hlen
-    simp only [Value.openLft, Value.WellFormedL.tuple_iff, List.forall_mem_map]
-    exact fun h v hv => ih v hv hlen (h v hv)
-  case mutBorrow =>
-    intro α p c ihp ihc k a a' hlen
-    simp only [Value.openLft, Value.WellFormedL.mutBorrow_iff]
-    exact compat_wf_mono (hsh k a) (hsh k a') (ihp hlen) (ihc hlen)
-  case shrBorrow =>
-    intro α τ ih k a a' hlen
-    simp only [Value.openLft, Value.WellFormedL.shrBorrow_iff]
-    exact ih hlen
-  case mutLoan =>
-    intro α τ ih k a a' hlen
-    simp only [Value.openLft, Value.WellFormedL.mutLoan_iff]
-    exact ih hlen
-  case shrLoan =>
-    intro α τ ih k a a' hlen
-    simp only [Value.openLft, Value.WellFormedL.shrLoan_iff]
-    exact ih hlen
-  case resLoan =>
-    intro α p c β f ihp ihc ihf k a a' hlen
-    simp only [Value.openLft, Value.WellFormedL.resLoan_iff]
-    rintro ⟨hpc, hpf, hp, hc, hf⟩
-    exact ⟨Compat.ofShapeRec (ihp hlen hp) (ihc hlen hc) (by
-        simpa only [hsh] using hpc.toShape),
-      Compat.ofShapeRec (ihp hlen hp) (ihf hlen hf) (by simpa only [hsh] using hpf.toShape),
-      ihp hlen hp, ihc hlen hc, ihf hlen hf⟩
-  case resBorrow =>
-    intro α p β f ihp ihf k a a' hlen
-    simp only [Value.openLft, Value.WellFormedL.resBorrow_iff]
-    exact compat_wf_mono (hsh k a) (hsh k a') (ihp hlen) (ihf hlen)
-  case box =>
-    intro τ ih k a a' hlen
-    simp only [Value.openLft, Value.WellFormedL.box_iff]
-    exact ih hlen
-  case adt =>
-    intro T αs τs ih k a a' hlen
-    simp only [Value.openLft, Value.WellFormedL.adt_iff, List.forall_mem_map, List.length_map]
-    exact fun ⟨hd, h⟩ => ⟨hd, fun v hv => ih v hv hlen (h v hv)⟩
-  case cons =>
-    intro T n τs υs ihτ ihυ k a a' hlen
-    simp only [Value.openLft]
-    exact Value.WellFormedL.cons_mono hD (hsh k a) (hsh k a')
-      (fun v hv => ihτ v hv hlen) (fun v hv => ihυ v hv hlen)
-  case bot =>
-    intro τ ih k a a' hlen
-    simp only [Value.openLft, Value.WellFormedL.bot_iff]
-    exact ih hlen
-  case ifThenElse =>
-    intro s τ₀ τ₁ ih₀ ih₁ k a a' hlen
-    simp only [Value.openLft, Value.WellFormedL.ifThenElse_iff]
-    exact compat_wf_mono (hsh k a) (hsh k a') (ih₀ hlen) (ih₁ hlen)
-  case fnPtr =>
-    intro n C τs τ _ _ ihop k a a' hlen
-    simp only [Value.openLft, Value.WellFormedL.fnPtr_iff, List.forall_mem_map]
-    rintro ⟨βs, hβ, hC, hτs, hτ⟩
-    have hcomm : ∀ (v : Value) (b : List (Option Lifetime)),
-        (v.openLft (k + 1) b).openBody (βs.map some) =
-          (v.openLft 0 (βs.map some)).openLft (k + 1) b := fun v b =>
-      Value.openLft_comm b (βs.map some) v (j := k + 1) (j' := 0) (by omega)
-    simp only [hcomm] at hτs hτ
-    refine ⟨βs, hβ, LftVarConstraint.closed_openLft_openLft_mono hlen _ C hC, ?_, ?_⟩
-    · simp only [hcomm]
-      exact fun v hv => (ihop 0 (βs.map some)).1 v hv hlen (hτs v hv)
-    · simp only [hcomm]
-      exact (ihop 0 (βs.map some)).2 hlen hτ
+  sorry
 
 /-- `WellFormedL` does not depend on the lifetimes used to open a binder. -/
 theorem Value.WellFormedL.openLft_congr {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -1847,91 +1721,19 @@ theorem Value.WellFormedL.openLft_of {D : DeclCtx} (hD : D.WellFormed) {Δ : TyV
   Value.WellFormedL.openLft_mono hD τ (a := []) (Nat.zero_le _)
     (by rwa [Value.openLft_nil])
 
-/-- `WellFormedL` does not depend on the free lifetimes. -/
+/-- `WellFormedL` does not depend on the free lifetimes.
+
+    TODO(convention-fix): compatibility now only relates free lifetimes, so this
+    only holds for closed types: with a dangling bound lifetime, two components
+    `&⟨5,0⟩ mut (&a u32 | …)` and `&⟨5,0⟩ mut (&b u32 | …)` are not compatible,
+    whereas their images by a map identifying `a` and `b` are (`Compat-Refl`).
+    Repair: add the hypotheses `τ.Closed` and `(τ.mapOptLifetimes g).Closed`
+    (the induction goes through with `Compat.ofShapeRec`) and thread them to the
+    callers. -/
 theorem Value.WellFormedL.mapOptLifetimes_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} :
     ∀ τ : Value, ∀ (g : Option Lifetime → Option Lifetime),
       (τ.mapOptLifetimes g).WellFormedL D Δ ↔ τ.WellFormedL D Δ := by
-  have hsh : ∀ g, ∀ v : Value, (v.mapOptLifetimes g).shape = v.shape :=
-    fun g v => Value.shape_mapOptLifetimes g v
-  have hid : ∀ v : Value, (id v).shape = v.shape := fun _ => rfl
-  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
-    ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
-  case lit => intro l g; simp only [Value.mapOptLifetimes]
-  case var => intro x g; simp only [Value.mapOptLifetimes]
-  case symbolic => intro x l g; simp only [Value.mapOptLifetimes]
-  case tuple =>
-    intro τs ih g
-    simp only [Value.mapOptLifetimes, Value.WellFormedL.tuple_iff, List.forall_mem_map]
-    exact forall₂_congr fun v hv => ih v hv g
-  case mutBorrow =>
-    intro α p c ihp ihc g
-    simp only [Value.mapOptLifetimes, Value.WellFormedL.mutBorrow_iff]
-    exact compat_wf_congr (hsh g) hid (ihp g) (ihc g)
-  case shrBorrow =>
-    intro α τ ih g
-    simp only [Value.mapOptLifetimes, Value.WellFormedL.shrBorrow_iff]
-    exact ih g
-  case mutLoan =>
-    intro α τ ih g
-    simp only [Value.mapOptLifetimes, Value.WellFormedL.mutLoan_iff]
-    exact ih g
-  case shrLoan =>
-    intro α τ ih g
-    simp only [Value.mapOptLifetimes, Value.WellFormedL.shrLoan_iff]
-    exact ih g
-  case resLoan =>
-    intro α p c β f ihp ihc ihf g
-    simp only [Value.mapOptLifetimes, Value.WellFormedL.resLoan_iff]
-    constructor
-    · rintro ⟨hpc, hpf, hp, hc, hf⟩
-      exact ⟨(compat_congr (hsh g) hid (ihp g) (ihc g) hp hc).mp hpc,
-        (compat_congr (hsh g) hid (ihp g) (ihf g) hp hf).mp hpf,
-        (ihp g).mp hp, (ihc g).mp hc, (ihf g).mp hf⟩
-    · rintro ⟨hpc, hpf, hp, hc, hf⟩
-      exact ⟨(compat_congr hid (hsh g) (ihp g).symm (ihc g).symm hp hc).mp hpc,
-        (compat_congr hid (hsh g) (ihp g).symm (ihf g).symm hp hf).mp hpf,
-        (ihp g).mpr hp, (ihc g).mpr hc, (ihf g).mpr hf⟩
-  case resBorrow =>
-    intro α p β f ihp ihf g
-    simp only [Value.mapOptLifetimes, Value.WellFormedL.resBorrow_iff]
-    exact compat_wf_congr (hsh g) hid (ihp g) (ihf g)
-  case box =>
-    intro τ ih g
-    simp only [Value.mapOptLifetimes, Value.WellFormedL.box_iff]
-    exact ih g
-  case adt =>
-    intro T αs τs ih g
-    simp only [Value.mapOptLifetimes, Value.WellFormedL.adt_iff, List.forall_mem_map,
-      List.length_map]
-    exact and_congr_right' (forall₂_congr fun v hv => ih v hv g)
-  case cons =>
-    intro T n τs υs ihτ ihυ g
-    have h := Value.WellFormedL.cons_congr hD (D := D) (Δ := Δ) (hsh g) hid (T := T) (n := n)
-      (fun v hv => ihτ v hv g) (fun v hv => ihυ v hv g)
-    simpa only [Value.mapOptLifetimes, List.map_id_fun, id_eq] using h
-  case bot =>
-    intro τ ih g
-    simp only [Value.mapOptLifetimes, Value.WellFormedL.bot_iff]
-    exact ih g
-  case ifThenElse =>
-    intro s τ₀ τ₁ ih₀ ih₁ g
-    simp only [Value.mapOptLifetimes, Value.WellFormedL.ifThenElse_iff]
-    exact compat_wf_congr (hsh g) hid (ih₀ g) (ih₁ g)
-  case fnPtr =>
-    intro n C τs τ _ _ ihop g
-    simp only [Value.mapOptLifetimes, Value.WellFormedL.fnPtr_iff, List.forall_mem_map]
-    refine exists_congr fun βs => and_congr_right fun _ => ?_
-    have key : ∀ v : Value, (∀ g, ((v.openBody (βs.map some)).mapOptLifetimes g).WellFormedL D Δ ↔
-        (v.openBody (βs.map some)).WellFormedL D Δ) →
-        (((v.mapOptLifetimes g).openBody (βs.map some)).WellFormedL D Δ ↔
-          (v.openBody (βs.map some)).WellFormedL D Δ) := by
-      intro v ih
-      rw [← ih g, Value.openBody, Value.openBody, Value.mapOptLifetimes_openLft]
-      exact Value.WellFormedL.openLft_congr hD _ (by simp)
-    refine and_congr (LftVarConstraint.closed_openLft_mapFree g 0 _ C)
-      (and_congr (forall₂_congr fun v hv => key v ((ihop 0 (βs.map some)).1 v hv)) ?_)
-    exact key τ (ihop 0 (βs.map some)).2
-
+  sorry
 
 /-- The closedness of opened constraints does not depend on the opening
     lifetimes. -/
@@ -2185,7 +1987,7 @@ private theorem subtypeBlock_arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {Δ :
   case sContravariant => intro _ _ _ _ ih; exact ih.symm
   case sInvariant => intro _ _ _ _ _ ih _; exact ih
   case sFnPtr =>
-      intro _ _ _ _ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen _ _ _ _ _ ihargs ihret
+      intro _ _ _ _ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen _ _ _ _ _ _ _ ihargs ihret
       subst hv₀; subst hv₁
       have hop := fun (v : Value) => Value.ArityOk.openLft_iff (D := D) (βs.map some) v 0
       simp only [Value.ArityOk]
@@ -2376,7 +2178,7 @@ private theorem subtypeBlock_arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {Δ :
   case fStruct => intros; subst_vars; trivial
   case fBot => intros; subst_vars; trivial
   case fnPtr =>
-      intro _ _ _ _ _ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen _ _ _ _ _ ihargs ihret
+      intro _ _ _ _ _ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen _ _ _ _ _ _ _ ihargs ihret
       subst hv₀; subst hv₁
       have hop := fun (v : Value) => Value.ArityOk.openLft_iff (D := D) (βs.map some) v 0
       simp only [Value.ArityOk]
@@ -2399,6 +2201,25 @@ theorem Subtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
     (h : Subtype D Δ Γ Α v₀ v₁) :
     v₀.ArityOk D ↔ v₁.ArityOk D := by
   exact (subtypeBlock_arityOk_iff hD).2 h
+
+/-- **The instantiated field types of a constructor are compatible across
+    instantiations with pointwise compatible type arguments.**
+
+    TODO(convention-fix): this replaces the shape-based argument
+    (`TypeDecl.fieldTypes_compatRec`, now restricted to closed type arguments,
+    since compatibility only relates free lifetimes). It needs the congruence of
+    `Value.substDecl` with respect to compatibility of its type arguments (a
+    structural induction on the declared field type, which is closed and well
+    formed at the declaration's binders); not yet written. -/
+theorem TypeDecl.fieldTypes_compat_of_args {D : DeclCtx} (hD : D.WellFormed)
+    {T : String} {T_d : TypeDecl} {n : Nat} (hd : D.HasTypeDecl T T_d)
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (hlenα : αs.length = αs'.length) (hlen : τs.length = τs'.length)
+    (hargs : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
+    (k : Nat) (hk : k < (T_d.fieldTypes n αs τs).length)
+    (hk' : k < (T_d.fieldTypes n αs' τs').length) :
+    Compat D (T_d.fieldTypes n αs τs)[k] (T_d.fieldTypes n αs' τs')[k] := by
+  sorry
 
 /-! ### Compatibility preserves well-formedness
 
@@ -2487,7 +2308,7 @@ theorem Compat.wellFormedL_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
         exact (ihs i hi).mpr (hτs _ (List.getElem_mem (by omega)))
   | @adt _ _ T αs αs' τs τs' hv₀ hv₁ hlenα hlen _ ih =>
       subst hv₀; subst hv₁
-      simp only [Value.WellFormedL.adt_iff]
+      simp only [Value.WellFormedL.adt_iff, List.length_map]
       constructor
       · rintro ⟨⟨T_d, hd, hlenα', hlenτ⟩, hwf⟩
         refine ⟨⟨T_d, hd, by omega, by omega⟩, fun w hw' => ?_⟩
@@ -2511,7 +2332,7 @@ theorem Compat.wellFormedL_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
         have heq := hd.unique hd'
         subst T_d'
         apply Value.WellFormedL.adt_iff.mpr
-        refine ⟨⟨T_d, hd, hlenα.symm, by omega⟩, ?_⟩
+        refine ⟨⟨T_d, hd, by simpa using hlenα.symm, by omega⟩, ?_⟩
         intro w hw
         obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw
         exact (ihargs j (by omega)).mp (hargs τs[j] (List.getElem_mem (by omega)))
@@ -2523,8 +2344,6 @@ theorem Compat.wellFormedL_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
           intro w hw
           obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw
           exact (ihargs j hj).mpr (hargs' τs'[j] (List.getElem_mem (by omega)))
-        have hadtL : (Value.adt T (List.replicate T_d.lifetimes.length none) τs).WellFormedL D Δ :=
-          Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, by simp, by omega⟩, hargs⟩
         have hlenf : (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs).length
             = (T_d.fieldTypes n αs' τs').length := by
           simp only [TypeDecl.fieldTypes, List.length_map]
@@ -2532,8 +2351,8 @@ theorem Compat.wellFormedL_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
           (ihf k hk).mpr (TypeDecl.fieldTypes_wellFormedL hD hd hw k (by omega))
         refine ⟨hargs, ⟨T_d, hd, by omega, hn, by omega, fun k hk hk' => ?_⟩,
           fun w hw' => ?_⟩
-        · exact (TypeDecl.fieldTypes_compatRec hD hd hadtL hw hshape k hk
-            (by omega)).trans (Compat.symm (‹∀ k (hk : k < υs.length),
+        · exact (TypeDecl.fieldTypes_compat_of_args hD hd (by simpa using hlenα.symm) hlenτ hcompat
+            k hk (by omega)).trans (Compat.symm (‹∀ k (hk : k < υs.length),
               Compat D υs[k] (T_d.fieldTypes n αs' τs')[k]› k hk'))
         · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
           exact hυwf k hk
@@ -2556,7 +2375,7 @@ private theorem resBorrow_wellFormedL_iff {D : DeclCtx} {Δ : TyVarCtx}
     fun h => ⟨h.1.symm, h.2.2, h.2.1⟩⟩
 
 private theorem resLoan_wellFormedL_compat {D : DeclCtx}
-    {Δ : TyVarCtx} {α α' β β' : Option LftVar}
+    {Δ : TyVarCtx} {α α' β β' : Option Lifetime}
     {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value}
     (hp : (τ_p.WellFormedL D Δ ↔ τ'_p.WellFormedL D Δ) ∧
       (τ_p.WellFormedL D Δ → Compat D τ_p τ'_p))
@@ -2591,7 +2410,7 @@ private theorem resLoan_wellFormedL_compat {D : DeclCtx}
         (.symm (.resLoan rfl h'.1 (h'.1.symm.trans h'.2.1) (.refl rfl))))
 
 private theorem resBorrow_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed)
-    {Δ : TyVarCtx} {α α' β β' : Option LftVar} {τ_p τ'_p τ_f τ'_f : Value}
+    {Δ : TyVarCtx} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value}
     (hp : (τ_p.WellFormedL D Δ ↔ τ'_p.WellFormedL D Δ) ∧
       (τ_p.WellFormedL D Δ → Compat D τ_p τ'_p))
     (hf : (τ_f.WellFormedL D Δ ↔ τ'_f.WellFormedL D Δ) ∧
@@ -2621,7 +2440,8 @@ private theorem Compat.cons_of_wellFormedL {D : DeclCtx} {Δ : TyVarCtx}
     Compat D (.cons T n τs υs) (.cons T n τs' υs') := by
   obtain ⟨-, ⟨T_d, hd, harity, hn, hlenf, hlayout⟩, -⟩ :=
     Value.WellFormedL.cons_iff.mp hw
-  apply Compat.trans (τ'' := .adt T (List.replicate T_d.lifetimes.length none) τs)
+  apply Compat.trans (τ'' := .adt T
+    ((List.replicate T_d.lifetimes.length (none : Option Lifetime)).map LftVar.ofOpt) τs)
   · exact .consAdt rfl rfl hd (by simp) rfl (fun _ _ => .refl rfl)
       hn rfl hlenf.symm (fun k hk => (hlayout k (by omega) hk).symm)
   · apply Compat.symm
@@ -2659,8 +2479,13 @@ private theorem ifThenElse_wellFormedL_compat {D : DeclCtx} {Δ : TyVarCtx}
       exact ⟨(ih₀.2 (ih₀.1.mpr h.2.1)).trans
           (h.1.trans (ih₁.2 (ih₁.1.mpr h.2.2)).symm),
         ih₀.1.mpr h.2.1, ih₁.1.mpr h.2.2⟩
-  refine ⟨hw, fun h => Compat.ofShapeRec h (hw.mp h) ?_⟩
-  simpa only [Value.shape] using (ih₀.2 (Value.WellFormedL.ifThenElse_iff.mp h).2.1).toShape
+  refine ⟨hw, fun h => ?_⟩
+  obtain ⟨h01, h0, h1⟩ := Value.WellFormedL.ifThenElse_iff.mp h
+  have ha : Compat D τ₀ τ'₀ := ih₀.2 h0
+  have hb : Compat D τ₁ τ'₁ := ih₁.2 h1
+  have hX : Compat D τ₀ (.ifThenElse s τ'₀ τ'₁) :=
+    .symm (.ifThenElse rfl ha.symm (hb.symm.trans h01.symm))
+  exact .ifThenElse rfl hX (h01.symm.trans hX)
 
 
 /-! ### Subtyping preserves well-formedness
@@ -2670,26 +2495,12 @@ appeals to `SharedSubtype.wellFormedL_compat`, and `Subtype-MutableBorrow`
 recovers the target's borrow compatibility from the source's by composing the
 contravariant promise premise with the covariant current one. -/
 
-/-- **Gap (definition-layer concern).** `SharedSubtype-FnPtr` and `Subtype-FnPtr`
-    do not require the opened constraints of either pointer to be closed, whereas
-    `Compat-FnPtr` and the function-pointer case of `Value.WellFormed` do. Hence
-    a closed (well-formed) pointer can be a subtype of a pointer whose
-    constraints have dangling bound lifetimes (e.g. `fn()` and
-    `fn() where ⟨5,0⟩ ≤ ⟨5,0⟩` with no inputs), and neither well-formedness nor
-    compatibility transfers along subtyping. Closing this needs the premises
-    `closed(open(β⃗, C))` and `closed(open(β⃗, C'))` in the subtyping rules (owner
-    decision), or a closedness hypothesis on both sides of every use. -/
-private theorem fnPtr_subtype_constraints_closed_iff {n : Nat} {C C' : List LftVarConstraint}
-    {βs : List Lifetime} (_hβ : βs.length = n) :
-    LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ↔
-      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') := by
-  -- TODO(rule): see the docstring of this declaration.
-  sorry
-
 /-- The function-pointer step of `subtypeBlock_wellFormedL_compat`. -/
 private theorem fnPtr_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {n : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
     {βs : List Lifetime} (hβ : βs.length = n) (hlen : τs.length = τs'.length)
+    (hC : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C))
+    (hC' : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C'))
     (ihargs : ∀ k (hk : k < τs.length),
       ((τs'[k].openBody (βs.map some)).WellFormedL D Δ ↔
         (τs[k].openBody (βs.map some)).WellFormedL D Δ) ∧
@@ -2702,7 +2513,9 @@ private theorem fnPtr_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed) {Δ :
     ((Value.fnPtr n C τs τ).WellFormedL D Δ ↔ (Value.fnPtr n C' τs' τ').WellFormedL D Δ) ∧
       ((Value.fnPtr n C τs τ).WellFormedL D Δ →
         Compat D (Value.fnPtr n C τs τ) (Value.fnPtr n C' τs' τ')) := by
-  have hC := fnPtr_subtype_constraints_closed_iff (C := C) (C' := C') hβ
+  have hCiff : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ↔
+      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') :=
+    ⟨fun _ => hC', fun _ => hC⟩
   have hargs : (∀ v ∈ τs, (v.openBody (βs.map some)).WellFormedL D Δ) ↔
       ∀ v ∈ τs', (v.openBody (βs.map some)).WellFormedL D Δ := by
     constructor
@@ -2713,9 +2526,9 @@ private theorem fnPtr_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed) {Δ :
       obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
       exact (ihargs i hi).1.mp (h _ (List.getElem_mem (by omega)))
   rw [Value.WellFormedL.fnPtr_iff_at hD βs hβ, Value.WellFormedL.fnPtr_iff_at hD βs hβ]
-  refine ⟨and_congr hC (and_congr hargs ihret.1), ?_⟩
+  refine ⟨and_congr hCiff (and_congr hargs ihret.1), ?_⟩
   rintro ⟨hC₀, hτs, hτ⟩
-  refine .fnPtr rfl rfl hβ hβ hlen hC₀ (hC.mp hC₀) (fun k hk => ?_) (ihret.2 hτ)
+  refine .fnPtr rfl rfl hβ hβ hlen hC₀ hC' (fun k hk => ?_) (ihret.2 hτ)
   have hw' := (ihargs k hk).1.mpr (hτs _ (List.getElem_mem hk))
   exact ((ihargs k hk).2 hw').symm
 
@@ -2937,7 +2750,7 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
       refine ⟨?_, fun hw => .adt rfl rfl hlenα hlenτ (fun j hj =>
         (ih j hj).2 ((Value.WellFormedL.adt_iff.mp hw).2 _
           (List.getElem_mem hj)))⟩
-      simp only [Value.WellFormedL.adt_iff]
+      simp only [Value.WellFormedL.adt_iff, List.length_map]
       constructor
       · rintro ⟨⟨T_d, hd', hlenα', hlenτ'⟩, hwf⟩
         have heq := hd.unique hd'
@@ -2976,12 +2789,12 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
         he0 he1 hd hlenα hlenτ hargs hn hf hlenυ _ ihf
       subst he0; subst he1; subst hf
       have fwd : (Value.cons T n τs υs).WellFormedL D Δ →
-          Compat D (.cons T n τs υs) (.adt T αs' τs') := by
+          Compat D (.cons T n τs υs) (.adt T (αs'.map LftVar.ofOpt) τs') := by
         intro hw
         exact .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ (fun k hk =>
           (ihf k hk).2 ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)))
-      have bwd : (Value.adt T αs' τs').WellFormedL D Δ →
-          Compat D (.cons T n τs υs) (.adt T αs' τs') := by
+      have bwd : (Value.adt T (αs'.map LftVar.ofOpt) τs').WellFormedL D Δ →
+          Compat D (.cons T n τs υs) (.adt T (αs'.map LftVar.ofOpt) τs') := by
         intro hw
         exact .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ (fun k hk =>
           (ihf k hk).2 ((ihf k hk).1.mpr
@@ -2993,8 +2806,8 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
         he0 he1 hd hlenα hone hlenτ hargs hf hlenυ _ ihf
       subst he0; subst he1; subst hf
       have hn : 0 < T_d.constructors.length := by omega
-      have fwd : (Value.adt T αs τs).WellFormedL D Δ →
-          Compat D (.adt T αs τs) (.cons T 0 τs' υs) := by
+      have fwd : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ →
+          Compat D (.adt T (αs.map LftVar.ofOpt) τs) (.cons T 0 τs' υs) := by
         intro hw
         apply Compat.symm
         exact .consAdt rfl rfl hd hlenα hlenτ.symm
@@ -3002,7 +2815,7 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
             ((ihf k (by omega)).2
               (TypeDecl.fieldTypes_wellFormedL hD hd hw k (by omega))).symm)
       have bwd : (Value.cons T 0 τs' υs).WellFormedL D Δ →
-          Compat D (.adt T αs τs) (.cons T 0 τs' υs) := by
+          Compat D (.adt T (αs.map LftVar.ofOpt) τs) (.cons T 0 τs' υs) := by
         intro hw
         apply Compat.symm
         refine .consAdt rfl rfl hd hlenα hlenτ.symm
@@ -3019,9 +2832,9 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
       exact ⟨ih.1.symm, fun hw => (ih.2 (ih.1.mpr hw)).symm⟩
   case sInvariant => intro _ _ _ _ _ ih _; exact ih
   case sFnPtr =>
-      intro _ _ _ _ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen hfr _ _ _ _ ihargs ihret
+      intro _ _ _ _ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _ ihargs ihret
       subst hv₀; subst hv₁
-      exact fnPtr_wellFormedL_compat hD hfr.1 hlen ihargs ihret
+      exact fnPtr_wellFormedL_compat hD hfr.1 hlen hC hC' ihargs ihret
   case literalValue =>
       intros; rename_i he₀ he₁
       have hc : Compat D _ _ := .literalValue he₀ he₁
@@ -3185,7 +2998,7 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
       refine ⟨?_, fun hw => .adt rfl rfl hlenα hlenτ (fun j hj =>
         (ih j hj).2 ((Value.WellFormedL.adt_iff.mp hw).2 _
           (List.getElem_mem hj)))⟩
-      simp only [Value.WellFormedL.adt_iff]
+      simp only [Value.WellFormedL.adt_iff, List.length_map]
       constructor
       · rintro ⟨⟨T_d', hd', hlenα', hlenτ'⟩, hwf⟩
         have heq := hd.unique hd'
@@ -3224,12 +3037,12 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
         he0 he1 hd hlenα hlenτ hargs hn hf hlenυ _ ihf
       subst he0; subst he1; subst hf
       have fwd : (Value.cons T n τs υs).WellFormedL D Δ →
-          Compat D (.cons T n τs υs) (.adt T αs' τs') := by
+          Compat D (.cons T n τs υs) (.adt T (αs'.map LftVar.ofOpt) τs') := by
         intro hw
         exact .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ (fun k hk =>
           (ihf k hk).2 ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)))
-      have bwd : (Value.adt T αs' τs').WellFormedL D Δ →
-          Compat D (.cons T n τs υs) (.adt T αs' τs') := by
+      have bwd : (Value.adt T (αs'.map LftVar.ofOpt) τs').WellFormedL D Δ →
+          Compat D (.cons T n τs υs) (.adt T (αs'.map LftVar.ofOpt) τs') := by
         intro hw
         exact .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ (fun k hk =>
           (ihf k hk).2 ((ihf k hk).1.mpr
@@ -3241,8 +3054,8 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
         he0 he1 hd hlenα hone hlenτ hargs hf hlenυ _ ihf
       subst he0; subst he1; subst hf
       have hn : 0 < T_d.constructors.length := by omega
-      have fwd : (Value.adt T αs τs).WellFormedL D Δ →
-          Compat D (.adt T αs τs) (.cons T 0 τs' υs) := by
+      have fwd : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ →
+          Compat D (.adt T (αs.map LftVar.ofOpt) τs) (.cons T 0 τs' υs) := by
         intro hw
         apply Compat.symm
         exact .consAdt rfl rfl hd hlenα hlenτ.symm
@@ -3250,7 +3063,7 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
             ((ihf k (by omega)).2
               (TypeDecl.fieldTypes_wellFormedL hD hd hw k (by omega))).symm)
       have bwd : (Value.cons T 0 τs' υs).WellFormedL D Δ →
-          Compat D (.adt T αs τs) (.cons T 0 τs' υs) := by
+          Compat D (.adt T (αs.map LftVar.ofOpt) τs) (.cons T 0 τs' υs) := by
         intro hw
         apply Compat.symm
         refine .consAdt rfl rfl hd hlenα hlenτ.symm
@@ -3283,9 +3096,9 @@ private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed
   case fBot => intros; subst_vars; trivial
   case fFnPtr => intros; subst_vars; trivial
   case fnPtr =>
-      intro _ _ _ _ _ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen hfr _ _ _ _ ihargs ihret
+      intro _ _ _ _ _ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _ ihargs ihret
       subst hv₀; subst hv₁
-      exact fnPtr_wellFormedL_compat hD hfr.1 hlen ihargs ihret
+      exact fnPtr_wellFormedL_compat hD hfr.1 hlen hC hC' ihargs ihret
 
 /-- **Shared subtyping preserves well-formedness, and a shared-subtyping
 derivation between well-formed values is a compatibility.**

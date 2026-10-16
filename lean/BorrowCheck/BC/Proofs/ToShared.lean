@@ -25,8 +25,8 @@ theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {T_d : TypeDecl} (hcons : T_d.Consistent)
     (hvar : T_d.WfVarianceCond D)
     (hctors : T_d.WellFormedCtors D)
-    {n : Nat} {αs αs' : List (Option LftVar)} {τs τs' : List Value}
-    (hok : SubstWfOk D T_d Δ τs τs') (hlc : SubstArgsLC αs αs')
+    {n : Nat} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (hok : SubstWfOk D T_d Δ τs τs')
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
@@ -60,7 +60,7 @@ theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (TypeDecl.tyArg_bridge hcons.2.2.2.2.1 hlenτ hτ)
     (TypeDecl.tyArg_bridgeShared hcons.2.2.2.2.1 hlenτ (fun j hj =>
       (hτ j hj).toSharedRec hok.decls (hok.args _ (List.getElem_mem hj))))
-    rfl hok hlc hwff
+    rfl hok hwff
     (Value.WellFormed.arityOk hwff)
     (hcons.2.1 _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk))).out_cov.of_empty_alpha
 

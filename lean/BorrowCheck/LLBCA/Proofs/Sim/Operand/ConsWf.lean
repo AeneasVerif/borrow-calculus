@@ -243,7 +243,7 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       (Value.adt T n true none τargs vs).WellFormed D Δ Γ ∅ := by
     have hτargsRec : ∀ τ ∈ τargs, BC.Value.WellFormedL D Δ.toBC τ :=
       fun τ hτ => (hτargsWf τ hτ).toL
-    have hadtWf : BC.Value.WellFormedL D Δ.toBC (.adt T αs τargs) :=
+    have hadtWf : BC.Value.WellFormedL D Δ.toBC (.adt T (αs.map BC.LftVar.ofOpt) τargs) :=
       BC.Value.WellFormedL.adt_iff.mpr
         ⟨⟨T_d, hd, by simpa using hlenα, hlenτ⟩, hτargsRec⟩
     rw [← hfieldTypes] at hlenf hcompat
@@ -260,7 +260,8 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     exact (hcompat k hk hlenk).trans
       (BC.TypeDecl.fieldTypes_compatRec hwf.declsWf hd hadtWf
         (BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, by simp, hlenτ⟩, hτargsRec⟩)
-        rfl k hlenk hk')
+        rfl (fun τ hτ => BC.Value.WellFormed.closed _ (hτargsWf τ hτ))
+        (fun τ hτ => BC.Value.WellFormed.closed _ (hτargsWf τ hτ)) k hlenk hk')
   have hvalueLive :
       (Value.adt T n true none τargs vs).AllValidLifetimes Γ := hvsLive
   have hpairs : (Env.consAnon (Value.adt T n true none τargs vs) Ω).ReservedPairs D Δ Γ := by

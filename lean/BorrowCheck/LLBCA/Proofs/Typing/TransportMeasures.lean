@@ -243,14 +243,8 @@ theorem Values.NoHardPending.get {Alpha : Finset Lifetime} {vs : List Value}
 
 theorem BC.Values.AllValidLifetimes.get {Γ : BC.LftCtx} {τs : List BC.Value}
     (h : BC.Values.AllValidLifetimes Γ τs) (i : Nat) (hi : i < τs.length) :
-    BC.Value.AllValidLifetimes Γ τs[i] := by
-  induction τs generalizing i with
-  | nil => simp at hi
-  | cons τ τs ih =>
-      rw [BC.Values.AllValidLifetimes] at h
-      cases i with
-      | zero => exact h.1
-      | succ i => exact ih h.2 i (by simpa using hi)
+    BC.Value.AllValidLifetimes Γ τs[i] :=
+  h _ (List.getElem_mem hi)
 
 end BorrowCheck.LLBCA
 

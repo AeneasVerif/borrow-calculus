@@ -1,0 +1,51 @@
+module
+
+public import BorrowCheck.BC.Env
+
+/-!
+# Symbolic value expansion as a function
+
+The reference defines `expand(s, b, τ)` (`doc/BC/13-statements.typ`, symbolic
+value expansion) as a function; the definition layer mechanizes it as a relation
+(`Value.Expand`, which opens the binder of a function pointer with fresh
+lifetimes). Expansion does not touch lifetimes, so the relation is the graph of
+the structural function below (`Value.Expand.iff_eq_expandFn`, in
+`BorrowCheck.BC.Proofs.Expand`): the proofs reason about the function.
+-/
+
+@[expose] public section
+
+namespace BorrowCheck.BC
+
+/-- `expand(s, b, τ)` computed structurally (the binder of a function pointer is
+    traversed without being opened). -/
+def Value.expandFn (s : SymbolId) (b : Bool) : Value → Value
+  | .lit τ => .lit τ
+  | .var a => .var a
+  | .tuple τs => .tuple (τs.map (expandFn s b))
+  | .mutBorrow α τ_p τ_c => .mutBorrow α (expandFn s b τ_p) (expandFn s b τ_c)
+  | .shrBorrow α τ => .shrBorrow α (expandFn s b τ)
+  | .mutLoan α τ => .mutLoan α (expandFn s b τ)
+  | .shrLoan α τ => .shrLoan α (expandFn s b τ)
+  | .resBorrow α τ_p β τ_f => .resBorrow α (expandFn s b τ_p) β (expandFn s b τ_f)
+  | .resLoan α τ_p τ_c β τ_f =>
+      .resLoan α (expandFn s b τ_p) (expandFn s b τ_c) β (expandFn s b τ_f)
+  | .box τ => .box (expandFn s b τ)
+  | .adt T αs τs => .adt T αs (τs.map (expandFn s b))
+  | .cons T n τs υs => .cons T n τs (υs.map (expandFn s b))
+  | .bot τ => .bot τ
+  | .fnPtr n C τs τ => .fnPtr n C (τs.map (expandFn s b)) (expandFn s b τ)
+  | .symbolic s' τ => .symbolic s' τ
+  | .ifThenElse s' τ₀ τ₁ =>
+      if s = s' then
+        if b then expandFn s b τ₀ else expandFn s b τ₁
+      else
+        .ifThenElse s' (expandFn s b τ₀) (expandFn s b τ₁)
+
+/-- `expand(s, b, Ω)` computed structurally (`Value.expandFn`). -/
+def Env.expandFn (s : SymbolId) (b : Bool) (Ω : Env) : Env :=
+  ⟨Ω.bindings.map fun (x, τ) => (x, τ.expandFn s b)⟩
+
+end BorrowCheck.BC
+
+end

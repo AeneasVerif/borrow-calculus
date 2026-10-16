@@ -97,6 +97,37 @@ theorem LftVar.rename_comp (f g : Lifetime → Lifetime) (α : LftVar) :
   · rfl
   · rfl
 
+@[simp] theorem LftVar.map_rename_ofOpt (f : Lifetime → Lifetime) (a : Option Lifetime) :
+    (LftVar.ofOpt a).map (LftVar.rename f) = LftVar.ofOpt (a.map f) := by
+  cases a with
+  | none => rfl
+  | some α => rfl
+
+@[simp] theorem LftVar.map_rename_monadLift (f : Lifetime → Lifetime) (a : Option Lifetime) :
+    (a >>= fun α => pure (LftVar.free α)).map (LftVar.rename f) = LftVar.ofOpt (a.map f) := by
+  cases a with
+  | none => rfl
+  | some α => rfl
+
+/-- `LftVar.map_rename_monadLift` keeping the coercion in the do-form produced by
+    the elaboration of the rules, so that `exact Rule rfl …` applies after
+    rewriting. -/
+theorem LftVar.map_rename_bind (f : Lifetime → Lifetime) (a : Option Lifetime) :
+    (a >>= fun α => pure (LftVar.free α)).map (LftVar.rename f) =
+      (a.map f >>= fun α => pure (LftVar.free α)) := by
+  cases a with
+  | none => rfl
+  | some α => rfl
+
+@[simp] theorem LftVar.map_map_ofOpt_rename (f : Lifetime → Lifetime)
+    (αs : List (Option Lifetime)) :
+    (αs.map LftVar.ofOpt).map (fun α => α.map (LftVar.rename f)) =
+      (αs.map (Option.map f)).map LftVar.ofOpt := by
+  simp only [List.map_map]
+  apply List.map_congr_left
+  intro a _
+  exact LftVar.map_rename_ofOpt f a
+
 /-- Renaming the free lifetimes of a value composes. -/
 theorem Value.substLifetimes_comp (f g : Lifetime → Lifetime) (τ : Value) :
     (τ.substLifetimes g).substLifetimes f = τ.substLifetimes (f ∘ g) := by
@@ -190,6 +221,19 @@ theorem LftVarConstraint.mem_substLifetimes {σ : Lifetime → Lifetime}
     c ∈ LftVarConstraint.substLifetimes σ C ↔
       ∃ c₀ ∈ C, c = ⟨c₀.shorter.map (LftVar.rename σ), c₀.longer.map (LftVar.rename σ)⟩ := by
   simp only [LftVarConstraint.substLifetimes, List.mem_map]
+  exact ⟨fun ⟨c₀, h, e⟩ => ⟨c₀, h, e.symm⟩, fun ⟨c₀, h, e⟩ => ⟨c₀, h, e.symm⟩⟩
+
+/-- Renaming the lifetimes of constraints between optional free lifetimes.
+    Proof-only. -/
+def LftOptConstraint.substLifetimes (σ : Lifetime → Lifetime) (C : List LftOptConstraint) :
+    List LftOptConstraint :=
+  C.map (fun c => ⟨c.shorter.map σ, c.longer.map σ⟩)
+
+theorem LftOptConstraint.mem_substLifetimes {σ : Lifetime → Lifetime}
+    {C : List LftOptConstraint} {c : LftOptConstraint} :
+    c ∈ LftOptConstraint.substLifetimes σ C ↔
+      ∃ c₀ ∈ C, c = ⟨c₀.shorter.map σ, c₀.longer.map σ⟩ := by
+  simp only [LftOptConstraint.substLifetimes, List.mem_map]
   exact ⟨fun ⟨c₀, h, e⟩ => ⟨c₀, h, e.symm⟩, fun ⟨c₀, h, e⟩ => ⟨c₀, h, e.symm⟩⟩
 
 /-- Renaming a lifetime only depends on its free lifetime. -/
@@ -381,6 +425,25 @@ theorem LftVarConstraint.substLifetimes_openBody (f : Lifetime → Lifetime) (β
   rw [LftVarConstraint.openLft_rename]
   simp only [List.map_map, Function.comp_def, Option.map_some]
 
+theorem LftVar.toFree?_map_rename (f : Lifetime → Lifetime) (α : Option LftVar) :
+    LftVar.toFree? (α.map (LftVar.rename f)) = (LftVar.toFree? α).map f := by
+  rcases α with _ | ⟨a⟩ | b
+  · rfl
+  · rfl
+  · rfl
+
+/-- Renaming commutes with opening constraints as constraints between optional
+    free lifetimes. -/
+theorem LftVarConstraint.substLifetimes_openFree (f : Lifetime → Lifetime) (βs : List Lifetime)
+    (C : List LftVarConstraint) :
+    LftOptConstraint.substLifetimes f (LftVarConstraint.openFree (βs.map some) C) =
+      LftVarConstraint.openFree ((βs.map f).map some) (LftVarConstraint.substLifetimes f C) := by
+  simp only [LftVarConstraint.openFree, ← LftVarConstraint.substLifetimes_openBody]
+  simp only [LftOptConstraint.substLifetimes, LftVarConstraint.substLifetimes, List.map_map]
+  apply List.map_congr_left
+  intro c _
+  simp [LftVarConstraint.toFree, LftVar.toFree?_map_rename]
+
 theorem LftVar.closedIn_map_rename {f : Lifetime → Lifetime} {A : List Nat}
     {α : Option LftVar} : LftVar.ClosedIn A (α.map (LftVar.rename f)) ↔ LftVar.ClosedIn A α := by
   rcases α with _ | ⟨a⟩ | b
@@ -568,15 +631,15 @@ theorem LftLive.substLifetimes_iff {Γ : LftCtx} {α : Lifetime} :
   · exact fun h => ⟨α, h, rfl⟩
 
 /-- Renaming along a permutation preserves dead lifetimes. -/
-theorem LftDead.substLifetimes {Γ : LftCtx} {a : Option LftVar} (h : LftDead Γ a) :
-    LftDead (Γ.substLifetimes ρ) (a.map (LftVar.rename ρ)) := by
+theorem LftDead.substLifetimes {Γ : LftCtx} {a : Option Lifetime} (h : LftDead Γ a) :
+    LftDead (Γ.substLifetimes ρ) (a.map ρ) := by
   cases h with
   | mem hn => exact .mem (fun hl => hn ((LftLive.substLifetimes_iff ρ).mp hl))
   | empty => exact .empty
 
 /-- Renaming along a permutation preserves the lifetime ordering. -/
-theorem LftLe.substLifetimes {Γ : LftCtx} {a b : Option LftVar} (h : LftLe Γ a b) :
-    LftLe (Γ.substLifetimes ρ) (a.map (LftVar.rename ρ)) (b.map (LftVar.rename ρ)) := by
+theorem LftLe.substLifetimes {Γ : LftCtx} {a b : Option Lifetime} (h : LftLe Γ a b) :
+    LftLe (Γ.substLifetimes ρ) (a.map ρ) (b.map ρ) := by
   induction h with
   | refl heq => exact .refl (congrArg _ heq)
   | assum hc =>
@@ -599,15 +662,15 @@ theorem LftLe.substLifetimes {Γ : LftCtx} {a b : Option LftVar} (h : LftLe Γ a
   · rfl
   · simp
 
-theorem LftLe.substLifetimes_iff {Γ : LftCtx} {a b : Option LftVar} :
-    LftLe (Γ.substLifetimes ρ) (a.map (LftVar.rename ρ)) (b.map (LftVar.rename ρ)) ↔
+theorem LftLe.substLifetimes_iff {Γ : LftCtx} {a b : Option Lifetime} :
+    LftLe (Γ.substLifetimes ρ) (a.map ρ) (b.map ρ) ↔
       LftLe Γ a b := by
   refine ⟨fun h => ?_, LftLe.substLifetimes ρ⟩
   have := h.substLifetimes ρ.symm
   simpa [Option.map_map] using this
 
-theorem LftDead.substLifetimes_iff {Γ : LftCtx} {a : Option LftVar} :
-    LftDead (Γ.substLifetimes ρ) (a.map (LftVar.rename ρ)) ↔ LftDead Γ a := by
+theorem LftDead.substLifetimes_iff {Γ : LftCtx} {a : Option Lifetime} :
+    LftDead (Γ.substLifetimes ρ) (a.map ρ) ↔ LftDead Γ a := by
   refine ⟨fun h => ?_, LftDead.substLifetimes ρ⟩
   have := h.substLifetimes ρ.symm
   simpa [Option.map_map] using this
@@ -615,9 +678,9 @@ theorem LftDead.substLifetimes_iff {Γ : LftCtx} {a : Option LftVar} :
 /-- Killing a set of lifetimes commutes with renaming along a permutation. -/
 theorem LftCtx.killSet_substLifetimes (Γ : LftCtx) (A : Finset Lifetime) :
     (Γ.killSet A).substLifetimes ρ = (Γ.substLifetimes ρ).killSet (A.image ρ) := by
-  have hle : ∀ x y : Lifetime, LftLe (Γ.substLifetimes ρ) (some (.free (ρ x)))
-      (some (.free (ρ y))) ↔ LftLe Γ (some (.free x)) (some (.free y)) :=
-    fun x y => LftLe.substLifetimes_iff ρ (a := some (.free x)) (b := some (.free y))
+  have hle : ∀ x y : Lifetime, LftLe (Γ.substLifetimes ρ) (some (ρ x))
+      (some (ρ y)) ↔ LftLe Γ (some x) (some y) :=
+    fun x y => LftLe.substLifetimes_iff ρ (a := some x) (b := some y)
   ext x
   · simp only [LftCtx.substLifetimes_live', LftCtx.killSet, Finset.mem_image, Finset.mem_filter]
     constructor
@@ -652,14 +715,13 @@ theorem LftCtx.killSet_substLifetimes (Γ : LftCtx) (A : Finset Lifetime) :
       · exact Or.inr ((hle c.longer z).mpr h)
 
 /-- Killing a lifetime commutes with renaming along a permutation. -/
-theorem LftCtx.kill_substLifetimes (Γ : LftCtx) (a : Option LftVar) :
-    (Γ.kill a).substLifetimes ρ = (Γ.substLifetimes ρ).kill (a.map (LftVar.rename ρ)) := by
-  rcases a with _ | ⟨α⟩ | b
+theorem LftCtx.kill_substLifetimes (Γ : LftCtx) (a : Option Lifetime) :
+    (Γ.kill a).substLifetimes ρ = (Γ.substLifetimes ρ).kill (a.map ρ) := by
+  rcases a with _ | α
   · rfl
-  · simp only [LftCtx.kill, Option.map_some, LftVar.rename]
+  · simp only [LftCtx.kill, Option.map_some]
     rw [LftCtx.killSet_substLifetimes]
     simp
-  · rfl
 
 /-- The lifetimes of a renamed context. -/
 theorem LftCtx.lifetimes_substLifetimes (Γ : LftCtx) :
@@ -726,10 +788,10 @@ theorem Fresh.substLifetimes {n : Nat} {βs : List Lifetime} {X : Finset Lifetim
 
 
 theorem LftCtx.mem_extendPre_constraints_iff {Γ : LftCtx} {βs : List Lifetime}
-    {C : List LftVarConstraint} {u v : Lifetime} :
+    {C : List LftOptConstraint} {u v : Lifetime} :
     (⟨u, v⟩ : LftConstraint) ∈ (Γ.extendPre βs C).constraints ↔
       ⟨u, v⟩ ∈ Γ.constraints ∨
-        ((∃ c ∈ C, c.shorter = some (.free u) ∧ c.longer = some (.free v)) ∧
+        ((∃ c ∈ C, c.shorter = some u ∧ c.longer = some v) ∧
           u ∈ (Γ.extendPre βs C).live ∧ v ∈ (Γ.extendPre βs C).live) := by
   constructor
   · exact LftCtx.mem_extendPre_constraints
@@ -738,20 +800,19 @@ theorem LftCtx.mem_extendPre_constraints_iff {Γ : LftCtx} {βs : List Lifetime}
       exact Or.inl h
     · exact LftCtx.mem_extendPre_constraints_of hc hu hv hul hvl
 
-theorem LftVar.map_rename_eq_free {a : Option LftVar} {x : Lifetime} :
-    a.map (LftVar.rename ρ) = some (.free (ρ x)) ↔ a = some (.free x) := by
-  rcases a with _ | ⟨y⟩ | b
+theorem Option.map_perm_eq_some {a : Option Lifetime} {x : Lifetime} :
+    a.map ρ = some (ρ x) ↔ a = some x := by
+  rcases a with _ | y
   · simp
-  · simp only [Option.map_some, LftVar.rename, Option.some.injEq, LftVar.free.injEq]
+  · simp only [Option.map_some, Option.some.injEq]
     exact ⟨fun h => by rw [ρ.injective h], fun h => by rw [h]⟩
-  · simp [LftVar.rename]
 
 theorem LftCtx.extendPre_substLifetimes (Γ : LftCtx) (βs : List Lifetime)
-    (C : List LftVarConstraint) :
+    (C : List LftOptConstraint) :
     (Γ.extendPre βs C).substLifetimes ρ =
-      (Γ.substLifetimes ρ).extendPre (βs.map ρ) (LftVarConstraint.substLifetimes ρ C) := by
+      (Γ.substLifetimes ρ).extendPre (βs.map ρ) (LftOptConstraint.substLifetimes ρ C) := by
   have hlive : ∀ x, ρ x ∈ ((Γ.substLifetimes ρ).extendPre (βs.map ρ)
-      (LftVarConstraint.substLifetimes ρ C)).live ↔ x ∈ (Γ.extendPre βs C).live := by
+      (LftOptConstraint.substLifetimes ρ C)).live ↔ x ∈ (Γ.extendPre βs C).live := by
     intro x
     simp only [LftCtx.mem_extendPre_live, LftCtx.substLifetimes_live', Finset.mem_image,
       List.mem_map, EmbeddingLike.apply_eq_iff_eq, exists_eq_right]
@@ -777,24 +838,24 @@ theorem LftCtx.extendPre_substLifetimes (Γ : LftCtx) (βs : List Lifetime)
       obtain ⟨rfl, rfl⟩ := he
       rcases LftCtx.mem_extendPre_constraints hc with h | ⟨⟨c, hcC, hu, hv⟩, hul, hvl⟩
       · exact Or.inl ⟨⟨u₀, v₀⟩, h, rfl⟩
-      · refine Or.inr ⟨⟨_, LftVarConstraint.mem_substLifetimes.mpr ⟨c, hcC, rfl⟩, ?_, ?_⟩,
+      · refine Or.inr ⟨⟨_, LftOptConstraint.mem_substLifetimes.mpr ⟨c, hcC, rfl⟩, ?_, ?_⟩,
           hul, hvl⟩
-        · simp [hu, LftVar.rename]
-        · simp [hv, LftVar.rename]
+        · simp [hu]
+        · simp [hv]
     · rintro (⟨⟨u₀, v₀⟩, hc, he⟩ | ⟨⟨c, hcC, hu, hv⟩, hul, hvl⟩)
       · refine ⟨⟨u₀, v₀⟩, ?_, he⟩
         simp only [LftCtx.extendPre, Finset.mem_union]
         exact Or.inl hc
-      · obtain ⟨c₀, hc₀, rfl⟩ := LftVarConstraint.mem_substLifetimes.mp hcC
+      · obtain ⟨c₀, hc₀, rfl⟩ := LftOptConstraint.mem_substLifetimes.mp hcC
         refine ⟨⟨u, v⟩, LftCtx.mem_extendPre_constraints_of hc₀
-          ((LftVar.map_rename_eq_free ρ).mp hu) ((LftVar.map_rename_eq_free ρ).mp hv) hul hvl,
+          ((Option.map_perm_eq_some ρ).mp hu) ((Option.map_perm_eq_some ρ).mp hv) hul hvl,
           rfl⟩
 
 /-- Extending a context commutes with renaming along a permutation. -/
 theorem LftCtx.extend_substLifetimes (Γ : LftCtx) (βs : List Lifetime)
-    (C : List LftVarConstraint) :
+    (C : List LftOptConstraint) :
     (Γ.extend βs C).substLifetimes ρ =
-      (Γ.substLifetimes ρ).extend (βs.map ρ) (LftVarConstraint.substLifetimes ρ C) := by
+      (Γ.substLifetimes ρ).extend (βs.map ρ) (LftOptConstraint.substLifetimes ρ C) := by
   rw [LftCtx.extend_eq_killSet, LftCtx.extend_eq_killSet, LftCtx.killSet_substLifetimes,
     LftCtx.extendPre_substLifetimes]
   congr 1
@@ -804,16 +865,16 @@ theorem LftCtx.extend_substLifetimes (Γ : LftCtx) (βs : List Lifetime)
   · rintro ⟨y, ⟨hy, c, hc, hs, hd⟩, rfl⟩
     rw [← LftCtx.extendPre_substLifetimes]
     refine ⟨by rw [LftCtx.substLifetimes_live']; exact Finset.mem_image.mpr ⟨y, hy, rfl⟩, _,
-      LftVarConstraint.mem_substLifetimes.mpr ⟨c, hc, rfl⟩, by simp [hs, LftVar.rename], ?_⟩
+      LftOptConstraint.mem_substLifetimes.mpr ⟨c, hc, rfl⟩, by simp [hs], ?_⟩
     exact hd.substLifetimes ρ
   · rintro ⟨hx, c', hc', hs, hd⟩
     rw [← LftCtx.extendPre_substLifetimes] at hx hd
-    obtain ⟨c, hc, rfl⟩ := LftVarConstraint.mem_substLifetimes.mp hc'
+    obtain ⟨c, hc, rfl⟩ := LftOptConstraint.mem_substLifetimes.mp hc'
     refine ⟨ρ.symm x, ⟨?_, c, hc, ?_, ?_⟩, by simp⟩
     · rw [LftCtx.substLifetimes_live', Finset.mem_image] at hx
       obtain ⟨a, ha, rfl⟩ := hx
       simpa using ha
-    · rw [← LftVar.map_rename_eq_free ρ]
+    · rw [← Option.map_perm_eq_some ρ]
       simpa using hs
     · exact (LftDead.substLifetimes_iff ρ).mp hd
 

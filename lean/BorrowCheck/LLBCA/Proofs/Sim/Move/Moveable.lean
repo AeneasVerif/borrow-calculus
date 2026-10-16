@@ -45,14 +45,16 @@ open BorrowCheck.BC (LftCtx LftLive LftLiveOpt LftDead)
 /-- A BC mutable loan that is forgettable outside a mutable borrow or box has a dead
     lifetime, and its inner type is itself forgettable. -/
 private theorem bcForgettable_mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {α : Option BC.LftVar} {τ : BC.Value}
-    (h : BC.Forgettable D Δ.toBC Γ Α false (.mutLoan α τ)) :
+    {Α : BC.LftSet} {α : Option Lifetime} {τ : BC.Value}
+    (h : BC.Forgettable D Δ.toBC Γ Α false
+      (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) τ)) :
     LftDead Γ α ∧ BC.Forgettable D Δ.toBC Γ Α false τ := by
   cases h with
   | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | mutLoan hv hinner hd =>
       injection hv with hα hτ
+      rw [BC.LftVar.monadLift_inj] at hα
       subst hα
       subst hτ
       rcases hd with hin | hdead
@@ -71,34 +73,6 @@ private theorem bcForgettable_mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | bot hv => simp at hv
   | fnPtr hv => simp at hv
 
-/-- A BC shared loan forgettable outside a mutable borrow or box has a dead lifetime. -/
-private theorem bcForgettable_shrLoan_dead {Δ : TyVarCtx} {Γ : LftCtx}
-    {α : Option Lifetime} {τ : BC.Value}
-    (h : BC.Forgettable D Δ.toBC Γ ∅ false (.shrLoan α τ)) :
-    LftDead Γ α := by
-  cases h with
-  | symbolic hv | ifThenElse hv => cases hv
-  | resLoan hv | resBorrow hv => cases hv
-  | shrLoan hv _ hd =>
-      injection hv with hα _
-      subst hα
-      rcases hd with hin | hdead | ⟨γ, hγ, -⟩
-      · simp at hin
-      · exact hdead
-      · simp at hγ
-  | var hv _ => simp at hv
-  | box hv _ => simp at hv
-  | tuple hv _ => simp at hv
-  | lit hv => simp at hv
-  | mutBorrow hv _ _ => simp at hv
-  | shrBorrow hv => simp at hv
-  | mutLoan hv _ _ => simp at hv
-  | adt hv _ _ _ _ _ => simp at hv
-  | cons hv _ _ _ _ _ => simp at hv
-  | struct hv _ _ _ _ _ => simp at hv
-  | bot hv => simp at hv
-  | fnPtr hv => simp at hv
-
 /-- The two ways `BC.Subtype.isMoveable_inv_*` certifies a loan's lifetime — it
     is empty, or it is dead — are both deadness, `∅` being dead. -/
 private theorem lftDead_of_none_or_dead {Γ : LftCtx} {α : Option Lifetime}
@@ -111,21 +85,6 @@ private theorem lftDead_of_none_or_dead {Γ : LftCtx} {α : Option Lifetime}
 private theorem lft_eq_none_of_dead {Γ : LftCtx}
     {α : Option Lifetime} (hdead : LftDead Γ α) (hlive : LftLiveOpt Γ α) :
     α = none := by
-  cases α with
-  | none => rfl
-  | some a => exact absurd hlive hdead.not_live
-
-/-- `lftDead_of_none_or_dead`, with the lifetime embedded by `LftVar.ofOpt`. -/
-private theorem lftDead_of_none_or_dead_ofOpt {Γ : LftCtx} {α : Option Lifetime}
-    (h : α = none ∨ LftDead Γ (BC.LftVar.ofOpt α)) : LftDead Γ (BC.LftVar.ofOpt α) := by
-  rcases h with rfl | hdead
-  · exact .empty
-  · exact hdead
-
-/-- `lft_eq_none_of_dead`, with the lifetime embedded by `LftVar.ofOpt`. -/
-private theorem lft_eq_none_of_dead_ofOpt {Γ : LftCtx}
-    {α : Option Lifetime} (hdead : LftDead Γ (BC.LftVar.ofOpt α))
-    (hlive : LftLiveOpt Γ α) : α = none := by
   cases α with
   | none => rfl
   | some a => exact absurd hlive hdead.not_live
@@ -158,7 +117,7 @@ def BC.Value.SubMoveable (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : LftCtx)
 private theorem BC.Value.SubMoveable.of_forgettable {Δ : BC.TyVarCtx} {Γ : LftCtx}
     {τ : BC.Value} (h : BC.Forgettable D Δ Γ ∅ false τ) :
     BC.Value.SubMoveable D Δ Γ τ :=
-  ⟨.bot τ, .bot rfl rfl h (BC.Compat.refl rfl), by simp only [BC.Value.isMoveable]⟩
+  ⟨.bot τ, .bot rfl rfl h (BC.Compat.refl rfl), .bot rfl⟩
 
 def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
   | .lit _ _ => True
@@ -404,73 +363,24 @@ private theorem foldedAdt_fields {Δ : TyVarCtx} {Γ : LftCtx}
 private theorem bcIsMoveable_mono {Δ Δ' : BC.TyVarCtx}
     (hsub : Δ.constraints ⊆ Δ'.constraints) :
     ∀ {τ : BC.Value}, τ.isMoveable D Δ → τ.isMoveable D Δ' := by
-  have key : ∀ n, ∀ {τ : BC.Value}, sizeOf τ < n →
-      τ.isMoveable D Δ → τ.isMoveable D Δ' := by
-    intro n
-    induction n with
-    | zero => intro τ hs; omega
-    | succ n ih =>
-        intro τ hs h
-        have listKey : ∀ (τs : List BC.Value), sizeOf τs < n →
-            BC.Values.isMoveable D Δ τs → BC.Values.isMoveable D Δ' τs := by
-          intro τs
-          induction τs with
-          | nil => intro _ _; trivial
-          | cons σ σs ihTail =>
-              intro hsz hσs
-              exact ⟨ih (by simp at hsz; omega) hσs.1,
-                ihTail (by simp at hsz; omega) hσs.2⟩
-        have selKey : ∀ (τs : List BC.Value) (C : List Bool), sizeOf τs < n →
-            BC.Values.isMoveableSel D Δ τs C →
-            BC.Values.isMoveableSel D Δ' τs C := by
-          intro τs
-          induction τs with
-          | nil => intro C _ _; trivial
-          | cons σ σs ihTail =>
-              intro C hsz hσs
-              cases C with
-              | nil => trivial
-              | cons b bs =>
-                  exact ⟨fun hb => ih (by simp at hsz; omega) (hσs.1 hb),
-                    ihTail bs (by simp at hsz; omega) hσs.2⟩
-        cases τ with
-        | fnPtr => simp only [BC.Value.isMoveable]
-        | symbolic => simp only [BC.Value.isMoveable]
-        | ifThenElse s τ₀ τ₁ =>
-            simp only [BC.Value.isMoveable] at h ⊢
-            exact ⟨ih (by simp only [BC.Value.ifThenElse.sizeOf_spec] at hs; omega) h.1,
-              ih (by simp only [BC.Value.ifThenElse.sizeOf_spec] at hs; omega) h.2⟩
-        | resLoan α p c β f =>
-            simp only [BC.Value.isMoveable] at h ⊢
-            exact ⟨h.1, h.2.1, ih (by simp only [BC.Value.resLoan.sizeOf_spec] at hs; omega) h.2.2⟩
-        | resBorrow => simp only [BC.Value.isMoveable]
-        | lit _ => simp only [BC.Value.isMoveable]
-        | var a =>
-            simp only [BC.Value.isMoveable, BC.TyVarMove] at h ⊢
-            exact hsub h
-        | tuple τs =>
-            simp only [BC.Value.isMoveable] at h ⊢
-            exact listKey τs (by simp only [BC.Value.tuple.sizeOf_spec] at hs; omega) h
-        | mutBorrow _ _ _ => simp only [BC.Value.isMoveable]
-        | shrBorrow _ _ => simp only [BC.Value.isMoveable]
-        | box _ => simp only [BC.Value.isMoveable]
-        | mutLoan α σ =>
-            simp only [BC.Value.isMoveable] at h ⊢
-            exact ⟨h.1, ih (by simp only [BC.Value.mutLoan.sizeOf_spec] at hs; omega) h.2⟩
-        | shrLoan α σ =>
-            simp only [BC.Value.isMoveable] at h ⊢
-            exact ⟨h.1, ih (by simp only [BC.Value.shrLoan.sizeOf_spec] at hs; omega) h.2⟩
-        | adt T αs τs =>
-            simp only [BC.Value.isMoveable] at h ⊢
-            obtain ⟨T_d, C, hd, hmove, hsel⟩ := h
-            exact ⟨T_d, C, hd, hmove,
-              selKey τs C (by simp only [BC.Value.adt.sizeOf_spec] at hs; omega) hsel⟩
-        | cons T n τs υs =>
-            simp only [BC.Value.isMoveable] at h ⊢
-            exact listKey υs (by simp only [BC.Value.cons.sizeOf_spec] at hs; omega) h
-        | bot _ => simp only [BC.Value.isMoveable]
   intro τ h
-  exact key (sizeOf τ + 1) (Nat.lt_succ_self _) h
+  induction h with
+  | lit hv => exact .lit hv
+  | var hv hm => exact .var hv (hsub hm)
+  | mutBorrow hv => exact .mutBorrow hv
+  | shrBorrow hv => exact .shrBorrow hv
+  | resBorrow hv => exact .resBorrow hv
+  | box hv => exact .box hv
+  | bot hv => exact .bot hv
+  | fnPtr hv => exact .fnPtr hv
+  | tuple hv _ ih => exact .tuple hv ih
+  | adt hv hd hmove _ ih => exact .adt hv hd hmove ih
+  | cons hv _ ih => exact .cons hv ih
+  | mutLoan hv hα _ ih => exact .mutLoan hv hα ih
+  | shrLoan hv hα _ ih => exact .shrLoan hv hα ih
+  | resLoan hv hα hβ _ ih => exact .resLoan hv hα hβ ih
+  | symbolic hv => exact .symbolic hv
+  | ifThenElse hv _ _ ih₀ ih₁ => exact .ifThenElse hv ih₀ ih₁
 
 /-- The `Move` constraints of `Δ` agree with the concretizations: this is the
     `tyVarsWf.move` field of `Env.WellFormed`, which is where the moveability lemmas
@@ -487,6 +397,11 @@ theorem Forgettable.structMoveable_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
     (hal : Value.AllValidLifetimes Γ v)
     (h : Forgettable D Δ Γ ∅ false v) : v.StructMoveable D Δ Γ :=
   h.structMoveable hD hwf hal
+
+private theorem option_sizeOf_pos {β : Type} [SizeOf β] (o : Option β) : 0 < sizeOf o := by
+  cases o with
+  | none => simp only [Option.none.sizeOf_spec]; omega
+  | some a => simp only [Option.some.sizeOf_spec]; omega
 
 /-- Conditional source inversion retains a genuine moveable target for each
     branch unless the whole source is forgettable. -/
@@ -511,42 +426,46 @@ private theorem bcMoveable_ifThenElse_inv {Δ : BC.TyVarCtx} {Γ : LftCtx}
         | fnPtr hv => cases hv
         | refl he =>
             cases he
+            rw [BC.Value.isMoveable_ifThenElse] at hm
             exact Or.inr ⟨⟨τ₀, .refl rfl, hm.1⟩, ⟨τ₁, .refl rfl, hm.2⟩⟩
         | ifThenElse hv ht h₀ h₁ =>
             cases hv; subst ht
+            rw [BC.Value.isMoveable_ifThenElse] at hm
             exact Or.inr ⟨⟨_, h₀.toSubtype, hm.1⟩, ⟨_, h₁.toSubtype, hm.2⟩⟩
         | bot hv ht hf hc => cases hv; exact Or.inl hf
         | mutLoanRight hv ht hi hf =>
             cases hv; subst ht
-            simp only [BC.Value.isMoveable] at hm
+            simp only [BC.Value.isMoveable_mutLoan, BC.LftVar.monadLift_eq_ofOpt,
+              BC.LftVar.ofOpt_eq_none] at hm
             obtain ⟨rfl, hmove⟩ := hm
             simp only [BC.LftCtx.kill] at hi
             exact ih (by simp only [BC.Value.mutLoan.sizeOf_spec] at hs; omega) hi hmove
         | mutLoanSame hv ht hi =>
             cases hv; subst ht
-            exact ih (by simp only [BC.Value.mutLoan.sizeOf_spec] at hs; omega) hi hm.2
+            exact ih (by simp only [BC.Value.mutLoan.sizeOf_spec] at hs; omega) hi
+              (BC.Value.isMoveable_mutLoan.mp hm).2
         | shrLoanRight hv ht hi =>
             cases hv; subst ht
-            simp only [BC.Value.isMoveable] at hm
+            simp only [BC.Value.isMoveable_shrLoan, BC.LftVar.monadLift_eq_ofOpt,
+              BC.LftVar.ofOpt_eq_none] at hm
             obtain ⟨rfl, hmove⟩ := hm
             exact ih (by simp only [BC.Value.shrLoan.sizeOf_spec] at hs; omega)
               (hi.retarget_alpha (BC.AlphaRetarget.same.insert_dead BC.LftDead.empty)) hmove
         | @resLoanRight Γ Α v w α β p c f ht hd hpc hcf hi =>
             subst ht
             have hsmall : sizeOf (BC.Value.mutLoan β f) < n := by
+              have := option_sizeOf_pos (α >>= fun a => pure (BC.LftVar.free a))
               simp only [BC.Value.mutLoan.sizeOf_spec, BC.Value.resLoan.sizeOf_spec] at hs ⊢
-              cases α with
-              | none => simp only [Option.none.sizeOf_spec] at hs; omega
-              | some α => simp only [Option.some.sizeOf_spec] at hs; omega
-            exact ih hsmall hi ⟨hm.2.1, hm.2.2⟩
+              omega
+            rw [BC.Value.isMoveable_resLoan] at hm
+            exact ih hsmall hi (BC.Value.isMoveable_mutLoan.mpr ⟨hm.2.1, hm.2.2⟩)
         | @resBorrowRight Γ Α v w α β p f ht hi =>
             subst ht
             have hsmall : sizeOf (BC.Value.mutBorrow β f p) < n := by
+              have := option_sizeOf_pos (α >>= fun a => pure (BC.LftVar.free a))
               simp only [BC.Value.mutBorrow.sizeOf_spec, BC.Value.resBorrow.sizeOf_spec] at hs ⊢
-              cases α with
-              | none => simp only [Option.none.sizeOf_spec] at hs; omega
-              | some α => simp only [Option.some.sizeOf_spec] at hs; omega
-            exact ih hsmall hi (by simp only [BC.Value.isMoveable])
+              omega
+            exact ih hsmall hi (.mutBorrow rfl)
         | literalValue hv | symbolicElim hv | symbolicSubtype hv | symbolicLeft hv
         | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv | box hv | tuple hv
         | resLoan hv | resBorrow hv | resLoanLeft hv | resBorrowLeft hv
@@ -639,8 +558,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             rcases BC.Subtype.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hd, hm⟩
             · exact hescape hf
             · rcases hd with he | hd
-              · simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_eq_none] at he
-                subst he
+              · subst he
                 exact ((BC.LftDead.empty.leDead hwf.2.1).not_live hal.2.2.1).elim
               · exact ((hd.leDead hwf.2.1).not_live hal.2.2.1).elim
         case resLoanHidden =>
@@ -664,11 +582,11 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             subst hv; subst he
             simp only [Value.StructMoveable]
             exact ihv (v := inner) (by simp at hsv ⊢; omega) hwf.2.1 hal.2.2.1 rfl
-              hwf.2.2 (by simp only [BC.Value.isMoveable])
+              hwf.2.2 (.mutBorrow rfl)
         case cyclicResLoanVisible =>
             intro ℓ Α_c β₀ β f ts inner hv he
             subst hv; subst he
-            rcases BC.Subtype.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hd, hm⟩
+            rcases BC.Subtype.isMoveable_inv_mutLoan (α := some _) hstf hmv with hf | ⟨hd, hm⟩
             · exact hescape hf
             · rcases hd with he | hd
               · cases he
@@ -718,7 +636,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             /- `toBC`'s visible-ML case: BC sees the loan wrapper, so the BC
                moveability inversion for a mutable loan applies. -/
             subst hv; subst hτ
-            rcases BC.Subtype.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hβ, _⟩
+            rcases BC.Subtype.isMoveable_inv_mutLoan (α := some _) hstf hmv with hf | ⟨hβ, _⟩
             · exact hescape hf
             · rcases hβ with hnone | hdead
               · simp at hnone
@@ -735,7 +653,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             intros
             rename_i hv hτ
             subst hv; subst hτ
-            rcases BC.Subtype.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hβ, _⟩
+            rcases BC.Subtype.isMoveable_inv_mutLoan (α := some _) hstf hmv with hf | ⟨hβ, _⟩
             · exact hescape hf
             · rcases hβ with hnone | hdead
               · simp at hnone
@@ -757,13 +675,12 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             rcases BC.Subtype.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hβ, ρcert⟩
             · exact hescape hf
             · obtain ⟨ρ, hsubρ, hmvρ⟩ := ρcert
-              simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_eq_none] at hβ
               simp only [Value.StructMoveable]
               refine ⟨?_, ρ, BC.Subtype.transRule
                 (subtypeSequence.baseToLatest hwf.2.2.1) hsubρ, hmvρ⟩
               rcases hβ with hnone | hdead
               · exact hnone
-              · exact lft_eq_none_of_dead_ofOpt hdead hal.1
+              · exact lft_eq_none_of_dead hdead hal.1
         case cyclicMutLoanHidden =>
             intros
             rename_i hv hτ
@@ -802,13 +719,12 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             rcases BC.Subtype.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hβ, ρcert⟩
             · exact hescape hf
             · obtain ⟨ρ, hsubρ, hmvρ⟩ := ρcert
-              simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_eq_none] at hβ
               simp only [Value.StructMoveable]
               simp only [Value.fakeMutLoan.sizeOf_spec] at hsv
               refine ⟨?_, ihv (by omega) hwf hal.2 htoi hsubρ hmvρ⟩
               rcases hβ with hnone | hdead
               · exact hnone
-              · exact lft_eq_none_of_dead_ofOpt hdead hal.1
+              · exact lft_eq_none_of_dead hdead hal.1
         case shrLoanVisible =>
             intros
             rename_i hv htoi hτ
@@ -820,11 +736,10 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             rcases BC.Subtype.isMoveable_inv_shrLoan hstf hmv with hf | ⟨hβ, ρcert⟩
             · exact hescape hf
             · obtain ⟨ρ, hsubρ, hmvρ⟩ := ρcert
-              simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_eq_none] at hβ
-              have hdead := lftDead_of_none_or_dead_ofOpt hβ
+              have hdead := lftDead_of_none_or_dead hβ
               simp only [Value.StructMoveable]
               simp only [Value.shrLoan.sizeOf_spec] at hsv
-              refine ⟨lft_eq_none_of_dead_ofOpt hdead hal.1,
+              refine ⟨lft_eq_none_of_dead hdead hal.1,
                 ihv (by omega) (hwf.2.to_empty_alpha (fun γ hγ => ?_))
                   hal.2 htoi hsubρ hmvρ⟩
               simp only [reduceIte, Finset.mem_insert] at hγ
@@ -898,7 +813,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
               obtain rfl := hd.unique hd'
               exact hα lfts rfl
             have hfold : BC.Subtype D Δ.toBC Γ ∅
-                (.cons T n τs (vs.map Value.toBC)) (.adt T lfts τs) := by
+                (.cons T n τs (vs.map Value.toBC)) (.adt T (lfts.map BC.LftVar.ofOpt) τs) := by
               refine .consAdt rfl rfl hd (by simpa using hlenα) rfl (fun _ _ => .refl rfl) hn rfl
                 (by simp only [List.length_map, hlenvs]) ?_
               intro k hk
@@ -908,7 +823,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             have hconswf :
                 (BC.Value.cons T n τs (vs.map Value.toBC)).WellFormedL D Δ.toBC :=
               (BC.Subtype.wellFormedL_iff hD hfold).mpr
-                (by simpa only [Value.toBC] using hwf.toBC)
+                (by simpa only [Value.toBC, coeLft_eq_map] using hwf.toBC)
             have hstfcons : BC.SubtypeTF D Δ.toBC Γ ∅
                 (.cons T n τs (vs.map Value.toBC)) τ :=
               BC.Subtype.toTransFreeRec hD hconswf (by
@@ -919,7 +834,8 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                 rw [List.getElem_map]
                 exact (toBC_allLive ((Values.WellFormed.get hwf.2.1 k hk).weak hD)
                   (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk) rfl).toLCv)
-                (BC.Value.ClosedIn.toLCv hτlc) (BC.Subtype.transRule hfold hsub)
+                (BC.Value.ClosedIn.toLCv hτlc)
+                (BC.Subtype.transRule hfold (by rwa [coeLft_eq_map] at hsub))
             simp only [Value.StructMoveable]
             intro w hw
             obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw

@@ -103,7 +103,7 @@ noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
   | .fakeMutLoan α v => .fakeMutLoan α (v.cyclicSnapshot bases hidden A)
   | .shrLoan vis ℓ α v =>
       .shrLoan vis ℓ α
-        (v.cyclicSnapshot bases hidden (if vis then insert (BC.LftVar.ofOpt α) A else A))
+        (v.cyclicSnapshot bases hidden (if vis then insert α A else A))
   | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow ℓ α₀ τ₀ α (if hidden then τ₀ else τ)
   | .deadShrBorrow α τ₀ τ =>
       .deadShrBorrow α τ₀ τ

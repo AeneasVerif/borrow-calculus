@@ -149,7 +149,8 @@ theorem Value.sharedCore_toBC
           have hloan : BC.SharedSubtype D Δ.toBC Γ
               (.resLoan (some a₀) p (child.sharedCore D) (some b₀) f)
               (.mutLoan β (latestFuture f ts)) := .transRule
-            (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hi (.refl rfl))
+            (.resLoan (α := some a₀) (β := some b₀) rfl rfl (.deadLe .empty) (.refl rfl)
+              (.refl rfl) hi (.refl rfl))
             (.transRule (.resLoanActivate rfl rfl .empty hp.symm (hp.trans hpf))
               (.mutLoan rfl rfl hw.2.1 hf))
           cases vis with
@@ -185,6 +186,7 @@ theorem Value.sharedCore_toBC
               obtain ⟨hlen, hcompat, htyped⟩ := hfields (Td.fieldTypes n as args) rfl
               simp only [Value.sharedCore, Value.toBC]
               apply BC.SharedSubtype.transRule hcore
+              rw [coeLft_eq_map]
               refine .consAdt rfl rfl hT (by simpa [List.bind_eq_flatMap, List.pure_def] using hαs as rfl) rfl
                 (fun _ _ => .refl rfl) hc rfl (by simpa using hlen) ?_
               intro i hi
@@ -248,12 +250,12 @@ theorem Value.sharedCore_shared
       simpa only [List.getElem_map] using
         vs[i].sharedCore_shared D Δ Γ (Values.WellFormed.get hw i hi)
   | mutBorrow ℓ a₀ α p₀ p child =>
-      exact .mutBorrow rfl (by simp only [Value.sharedCore]) (.refl rfl) (.refl rfl)
+      exact .mutBorrow rfl (by simp only [Value.sharedCore]; rfl) (.refl rfl) (.refl rfl)
         (child.sharedCore_shared D Δ Γ hw.2.2.2.1)
   | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 c child =>
       exact .cyclicMutBorrow rfl (by simp only [Value.sharedCore]) (.refl rfl) (.refl rfl) (.refl rfl)
   | shrBorrow ℓ a₀ initial α current =>
-      exact .shrBorrow rfl (by simp only [Value.sharedCore]) (.refl rfl) (.refl rfl)
+      exact .shrBorrow rfl (by simp only [Value.sharedCore]; rfl) (.refl rfl) (.refl rfl)
   | deadMutBorrow α τ_p_0 p τ_c_0 c =>
       exact .deadMutBorrow rfl (by simp only [Value.sharedCore]) (.refl rfl) (.refl rfl) (.refl rfl)
   | deadShrBorrow α τ₀ τ =>
@@ -269,23 +271,23 @@ theorem Value.sharedCore_shared
         SharedSubtypeVT.shrLoanLeft rfl (child.sharedCore_shared D Δ Γ hw.2)
   | mutLoan vis ℓ a₀ a f ts =>
       exact .mutLoan rfl (.refl rfl) List.mem_cons_self
-        (.refl (by simp only [Value.sharedCore]))
+        (.refl (by simp only [Value.sharedCore]; rfl))
   | cyclicMutLoan vis ℓ Α_c α f ts =>
       exact .cyclicMutLoan (β := none) rfl List.mem_cons_self
         (.mutLoanDeadLeft rfl (by simp only [Value.sharedCore]) .empty (.refl rfl))
   | resBorrow res_b ℓ a₀ a p ts b₀ β f₀ f =>
       exact .resBorrow rfl (.refl rfl) (.refl rfl) List.mem_cons_self (.refl rfl)
-        (.refl (by simp only [Value.sharedCore]))
+        (.refl (by simp only [Value.sharedCore]; rfl))
   | resLoan res ℓ a₀ α p child vis b₀ β f ts =>
       exact .resLoan rfl (.refl rfl) (.refl rfl) (.refl rfl)
         (child.sharedCore_shared D Δ Γ hw.2.2.2.1) List.mem_cons_self
-        (.refl (by simp only [Value.sharedCore]))
+        (.refl (by simp only [Value.sharedCore]; rfl))
   | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
-      exact .cyclicResBorrow rfl (by simp only [Value.sharedCore]) (.refl rfl)
+      exact .cyclicResBorrow rfl (by simp only [Value.sharedCore]; rfl) (.refl rfl)
         List.mem_cons_self (.refl rfl) (.refl rfl)
   | cyclicResLoan vis ℓ Α_c b₀ β f ts child =>
       exact .cyclicResLoan rfl (.refl rfl) List.mem_cons_self
-        (.refl (by simp only [Value.sharedCore]))
+        (.refl (by simp only [Value.sharedCore]; rfl))
   | activatedResLoan α p c β f child =>
       simpa only [Value.sharedCore] using
         SharedSubtypeVT.activatedResLoanSkip rfl (child.sharedCore_shared D Δ Γ hw.2.2.1)
@@ -327,11 +329,10 @@ decreasing_by
 private theorem sharedCore_map_live {Γ : BC.LftCtx} {vs : List Value}
     (h : ∀ i (hi : i < vs.length), (vs[i].sharedCore D).AllValidLifetimes Γ) :
     BC.Values.AllValidLifetimes Γ (vs.map (Value.sharedCore D)) := by
-  induction vs with
-  | nil => rw [List.map_nil, BC.Values.AllValidLifetimes]; trivial
-  | cons v vs ih =>
-      rw [List.map_cons, BC.Values.AllValidLifetimes]
-      exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using hi))⟩
+  intro τ hτ
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
+  rw [List.length_map] at hi
+  simpa only [List.getElem_map] using h i hi
 
 theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : (v.sharedCore D).AllValidLifetimes Γ := by
@@ -341,56 +342,79 @@ theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
       exact h.2.2
   | lit q lv =>
       cases q with
-      | none => dsimp only; rw [BC.Value.AllValidLifetimes]; trivial
-      | some tag => cases tag; dsimp only; rw [BC.Value.AllValidLifetimes]; trivial
-  | var => dsimp only; rw [BC.Value.AllValidLifetimes]; trivial
-  | box child => dsimp only; rw [BC.Value.AllValidLifetimes]; exact child.sharedCore_allLive h
+      | none => exact .lit rfl
+      | some tag => cases tag; exact .symbolic rfl
+  | var => exact .var rfl
+  | box child =>
+      dsimp only
+      exact BC.Value.AllValidLifetimes_box.mpr (child.sharedCore_allLive h)
   | tuple vs =>
-      dsimp only; rw [BC.Value.AllValidLifetimes]
-      exact sharedCore_map_live (fun i hi =>
-        (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h i hi))
-  | mutBorrow ℓ a₀ α p₀ p child => dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.2.1, child.sharedCore_allLive h.2.2.2.2⟩
+      dsimp only
+      exact BC.Value.AllValidLifetimes_tuple.mpr (sharedCore_map_live (fun i hi =>
+        (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h i hi)))
+  | mutBorrow ℓ a₀ α p₀ p child =>
+      dsimp only
+      exact BC.Value.AllValidLifetimes_mutBorrow.mpr
+        ⟨by simpa using h.1, h.2.2.1, child.sharedCore_allLive h.2.2.2.2⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 c child =>
-      dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.2.1, h.2.2.2.2.1⟩
-  | shrBorrow ℓ a₀ initial α current => dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.1⟩
-  | mutLoan vis ℓ a₀ a f ts => dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.2.1⟩
+      dsimp only
+      exact BC.Value.AllValidLifetimes_mutBorrow.mpr ⟨by simpa using h.1, h.2.2.1, h.2.2.2.2.1⟩
+  | shrBorrow ℓ a₀ initial α current =>
+      dsimp only
+      exact BC.Value.AllValidLifetimes_shrBorrow.mpr ⟨by simpa using h.1, h.2.1⟩
+  | mutLoan vis ℓ a₀ a f ts =>
+      dsimp only
+      exact BC.Value.AllValidLifetimes_mutLoan.mpr ⟨by simpa using h.1, h.2.2.1⟩
   | cyclicMutLoan vis ℓ Α_c α f ts => exact h.2.2.1
   | virtualMutLoan a₀ a child f ts => exact child.sharedCore_allLive h.2.2.1
   | fakeMutLoan α child | shrLoan vis ℓ α child => exact child.sharedCore_allLive h.2
-  | deadMutBorrow α τ_p_0 p τ_c_0 c => dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.1, h.2.2.2.1⟩
-  | deadShrBorrow α τ₀ τ => dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.1⟩
+  | deadMutBorrow α τ_p_0 p τ_c_0 c =>
+      dsimp only
+      exact BC.Value.AllValidLifetimes_mutBorrow.mpr ⟨by simpa using h.1, h.2.1, h.2.2.2.1⟩
+  | deadShrBorrow α τ₀ τ =>
+      dsimp only
+      exact BC.Value.AllValidLifetimes_shrBorrow.mpr ⟨by simpa using h.1, h.2.1⟩
   | resBorrow res_b ℓ a₀ a p ts b₀ β f₀ f =>
-      dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩
+      dsimp only
+      exact BC.Value.AllValidLifetimes_resBorrow.mpr
+        ⟨by simpa using h.1, by simpa using h.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩
   | resLoan res ℓ a₀ α p child vis b₀ β f ts =>
-      dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.2.1, h.2.2.2.2.2.1, child.sharedCore_allLive h.2.2.2.2.1,
-        h.2.2.2.2.2.2.1⟩
-  | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts => dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.2.2.1, h.2.2.2.2.2.1⟩
-  | cyclicResLoan vis ℓ Α_c b₀ β f ts child => dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.2.2.2.1⟩
+      dsimp only
+      exact BC.Value.AllValidLifetimes_resLoan.mpr
+        ⟨by simpa using h.1, by simpa using h.2.2.1, h.2.2.2.2.2.1,
+          child.sharedCore_allLive h.2.2.2.2.1, h.2.2.2.2.2.2.1⟩
+  | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
+      dsimp only
+      exact BC.Value.AllValidLifetimes_mutBorrow.mpr
+        ⟨by simpa using h.1, h.2.2.2.1, h.2.2.2.2.2.1⟩
+  | cyclicResLoan vis ℓ Α_c b₀ β f ts child =>
+      dsimp only
+      exact BC.Value.AllValidLifetimes_mutLoan.mpr ⟨by simpa using h.1, h.2.2.2.2.1⟩
   | activatedResLoan α p c β f child | activatedResBorrow α p β f child =>
       exact child.sharedCore_allLive h.2.2.1
   | adt T n cons as args vs =>
       cases as with
       | none =>
-          dsimp only; rw [BC.Value.AllValidLifetimes]
-          exact sharedCore_map_live (fun i hi =>
-            (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h i hi))
+          dsimp only
+          exact BC.Value.AllValidLifetimes_cons.mpr (sharedCore_map_live (fun i hi =>
+            (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h i hi)))
       | some as =>
-          dsimp only; rw [BC.Value.AllValidLifetimes]
-          exact sharedCore_map_live (fun i hi =>
-            (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h.2.2 i hi))
+          dsimp only
+          exact BC.Value.AllValidLifetimes_cons.mpr (sharedCore_map_live (fun i hi =>
+            (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h.2.2 i hi)))
   | bot child τ =>
       cases child with
-      | none => dsimp only; rw [BC.Value.AllValidLifetimes]; trivial
+      | none => exact .bot rfl
       | some child => exact child.sharedCore_allLive h
   | ifThenElse s b child τ_i_0 τ =>
       have hi := child.sharedCore_allLive (D := D) h.1
       cases b with
       | false =>
-          simp only [Bool.false_eq_true, if_false, BC.Value.AllValidLifetimes]
-          exact ⟨h.2.1, hi⟩
+          simp only [Bool.false_eq_true, if_false]
+          exact BC.Value.AllValidLifetimes_ifThenElse.mpr ⟨h.2.1, hi⟩
       | true =>
-          simp only [if_true, BC.Value.AllValidLifetimes]
-          exact ⟨hi, h.2.1⟩
+          simp only [if_true]
+          exact BC.Value.AllValidLifetimes_ifThenElse.mpr ⟨hi, h.2.1⟩
 termination_by sizeOf v
 decreasing_by
   all_goals

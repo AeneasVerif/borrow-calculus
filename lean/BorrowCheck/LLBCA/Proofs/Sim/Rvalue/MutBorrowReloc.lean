@@ -1072,7 +1072,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               hcompat.toShape
           have hwfOut : out.WellFormed D Δ Γ ∅ :=
             hwfOld.write_pres hwriteValue hreadV
-              hwfLoan hshape hnoBot (hpath old hlook)
+              hwfLoan hshape hnoBot (hpath old hlook) hwf.declsWf
           have halOut : out.AllValidLifetimes Γ :=
             Value.AllValidLifetimes.write halOld hwriteValue halLoan
           have hwfHead :

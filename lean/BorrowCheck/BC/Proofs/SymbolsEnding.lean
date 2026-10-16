@@ -30,13 +30,13 @@ theorem Value.EndLifetimes.substSymbols {D : DeclCtx} {Γ : LftCtx}
       refine .tuple rfl rfl (by simpa only [List.length_map] using hlen) ?_
       intro i hi
       simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi)
-  | @fnPtr Γ Γ' τ τ' τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs hv hw hfr hΓ' hlen hlen' _ hcl _ hcl₀ hC
+  | @fnPtr Γ Γ' τ τ' τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs hv hw hfr hΓ' hlen hlen' _ hcl _ hcl₀ hclC hC
       ihs ih =>
       subst hv; subst hw
       simp only [Value.substSymbols]
       refine .fnPtr (τs'' := τs''.map (Value.substSymbols ρ)) (τ''₀ := τ''₀.substSymbols ρ) rfl rfl ?_ hΓ'
         (by simpa only [List.length_map] using hlen)
-        (by simpa only [List.length_map] using hlen') ?_ ?_ ?_ ?_ hC
+        (by simpa only [List.length_map] using hlen') ?_ ?_ ?_ ?_ hclC hC
       · have he : Value.fnPtr n C (τs.map (Value.substSymbols ρ)) (τ₀.substSymbols ρ) =
             (Value.fnPtr n C τs τ₀).substSymbols ρ := by simp only [Value.substSymbols]
         rw [he, Value.allLifetimes_substSymbols]
@@ -126,107 +126,127 @@ theorem Env.EndLifetimes.substSymbols {D : DeclCtx} {Γ : LftCtx}
   | nil => exact .nil
   | cons hp hs ih => exact .cons ⟨hp.1, hp.2.substSymbols ρ⟩ ih
 
-private theorem endableAll_map {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {vs : List Value} (ρ : SymbolId → SymbolId)
-    (ih : ∀ v ∈ vs, v.Endable D Δ Γ → (v.substSymbols ρ).Endable D Δ Γ)
-    (h : Values.EndableAll D Δ Γ vs) :
-    Values.EndableAll D Δ Γ (vs.map (Value.substSymbols ρ)) := by
-  induction vs with
-  | nil => trivial
-  | cons v vs iht =>
-      exact ⟨ih v (List.mem_cons_self ..) h.1,
-        iht (fun w hw => ih w (List.mem_cons_of_mem _ hw)) h.2⟩
-
-private theorem endableSel_map {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {vs : List Value} {bs : List Bool} (ρ : SymbolId → SymbolId)
-    (ih : ∀ v ∈ vs, v.Endable D Δ Γ → (v.substSymbols ρ).Endable D Δ Γ)
-    (h : Values.EndableSel D Δ Γ vs bs) :
-    Values.EndableSel D Δ Γ (vs.map (Value.substSymbols ρ)) bs := by
-  induction vs generalizing bs with
-  | nil => trivial
-  | cons v vs iht =>
-      cases bs with
-      | nil => trivial
-      | cons b bs =>
-          exact ⟨fun hb => ih v (List.mem_cons_self ..) (h.1 hb),
-            iht (fun w hw => ih w (List.mem_cons_of_mem _ hw)) h.2⟩
-
 theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} (h : v.Endable D Δ Γ) (hD : D.WellFormed)
     (hw : v.WellFormedL D Δ) (hc : v.LCv []) (ρ : SymbolId → SymbolId) :
     (v.substSymbols ρ).Endable D Δ Γ := by
-  induction v using Value.induct with
-  | lit | var | symbolic | bot | shrBorrow | fnPtr =>
-      simp only [Value.substSymbols, Value.Endable]
-  | tuple vs ih =>
-      simp only [Value.substSymbols, Value.Endable]
+  /- TODO(convention-fix): the namespace transports of `SymbolsSubtyping` assume
+     `Compat D τ (τ.substSymbols ρ)` for every `WellFormedL` type `τ`, but
+     `Value.WellFormedL.compat_substSymbols` now also needs `τ.LCv []` (`Compat`
+     only relates free lifetimes). Repair: weaken the section hypothesis `hρ` of
+     `SymbolsSubtyping.NamespaceTransport` to `LCv []` types and thread it. -/
+  have hρ : ∀ {Δ : TyVarCtx} {τ : Value}, τ.WellFormedL D Δ → Compat D τ (τ.substSymbols ρ) := by
+    sorry
+  induction h with
+  | lit hv =>
+      subst hv
+      simp only [Value.substSymbols]
+      exact .lit rfl
+  | var hv =>
+      subst hv
+      simp only [Value.substSymbols]
+      exact .var rfl
+  | @tuple v τs hv hs ih =>
+      subst hv
       simp only [Value.WellFormedL.tuple_iff] at hw
       simp only [Value.LCv, Values.LCv_iff] at hc
-      exact endableAll_map ρ (fun v hv he => ih v hv he (hw v hv) (hc v hv)) h
-  | mutBorrow α p c ihp ihc =>
-      simp only [Value.substSymbols, Value.Endable]
+      simp only [Value.substSymbols]
+      refine .tuple rfl fun i hi => ?_
+      have hi' : i < τs.length := by simpa only [List.length_map] using hi
+      simpa only [List.getElem_map] using
+        ih i hi' (hw _ (List.getElem_mem hi')) (hc _ (List.getElem_mem hi'))
+  | mutBorrow hv hd hs ih =>
+      subst hv
       simp only [Value.WellFormedL.mutBorrow_iff] at hw
       simp only [Value.LCv] at hc
-      exact ⟨fun hd => (h.1 hd).substSymbols_of_compatRec hD
-        (fun hw => hw.compat_substSymbols ρ) hw.2.2 hc.2.2 hc.2.1, ihc h.2 hw.2.2 hc.2.2⟩
-  | mutLoan α v ih =>
-      simp only [Value.substSymbols, Value.Endable]
+      simp only [Value.substSymbols]
+      exact .mutBorrow rfl
+        (fun hdead => (hd hdead).substSymbols_of_compatRec hD hρ hw.2.2 hc.2.2 hc.2.1)
+        (ih hw.2.2 hc.2.2)
+  | shrBorrow hv =>
+      subst hv
+      simp only [Value.substSymbols]
+      exact .shrBorrow rfl
+  | mutLoan hv hs ih =>
+      subst hv
       simp only [Value.WellFormedL.mutLoan_iff] at hw
       simp only [Value.LCv] at hc
-      exact ih h hw hc.2
-  | shrLoan α v ih =>
-      simp only [Value.substSymbols, Value.Endable]
+      simp only [Value.substSymbols]
+      exact .mutLoan rfl (ih hw hc.2)
+  | shrLoan hv hs ih =>
+      subst hv
       simp only [Value.WellFormedL.shrLoan_iff] at hw
       simp only [Value.LCv] at hc
-      exact ih h hw hc.2
-  | box v ih =>
-      simp only [Value.substSymbols, Value.Endable]
-      simp only [Value.WellFormedL.box_iff] at hw
-      simp only [Value.LCv] at hc
-      exact ih h hw hc
-  | resBorrow α p β f ihp ihf =>
-      simp only [Value.substSymbols, Value.Endable]
+      simp only [Value.substSymbols]
+      exact .shrLoan rfl (ih hw hc.2)
+  | resBorrow hv hp hd ih =>
+      subst hv
       simp only [Value.WellFormedL.resBorrow_iff] at hw
       simp only [Value.LCv] at hc
-      exact ⟨ihp h.1 hw.2.1 hc.2.1, fun hd => (h.2 hd).substSymbols_of_compatRec hD
-        (fun hw => hw.compat_substSymbols ρ) hw.2.1 hc.2.1 hc.2.2.2⟩
-  | resLoan α p c β f ihp ihc ihf =>
-      simp only [Value.substSymbols, Value.Endable]
+      simp only [Value.substSymbols]
+      exact .resBorrow rfl (ih hw.2.1 hc.2.1)
+        (fun hdead => (hd hdead).substSymbols_of_compatRec hD hρ hw.2.1 hc.2.1 hc.2.2.2)
+  | @resLoan v α β τ_p τ_c τ_f hv hsc hsf hd ihc ihf =>
+      subst hv
       simp only [Value.WellFormedL.resLoan_iff] at hw
       simp only [Value.LCv] at hc
-      refine ⟨ihc h.1 hw.2.2.2.1 hc.2.2.1, ihf h.2.1 hw.2.2.2.2 hc.2.2.2.2, ?_⟩
-      intro hd
-      have hwm : (Value.mutBorrow α p c).WellFormedL D Δ :=
+      simp only [Value.substSymbols]
+      refine .resLoan rfl (ihc hw.2.2.2.1 hc.2.2.1) (ihf hw.2.2.2.2 hc.2.2.2.2) ?_
+      intro hdead
+      have hwm : (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c).WellFormedL D Δ :=
         Value.WellFormedL.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩
-      have hcm : (Value.mutBorrow α p c).LCv [] := by
+      have hcm : (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c).LCv [] := by
         simp only [Value.LCv]
         exact ⟨hc.1, hc.2.1, hc.2.2.1⟩
-      have hf := Forgettable.of_subtypeRecV (inside := false) hD hwm hcm (h.2.2 hd) (.bot rfl)
-      have hf' := hf.substSymbols_of_compatRec hD (fun hw => hw.compat_substSymbols ρ) hwm hcm
+      have hf := Forgettable.of_subtypeRecV (inside := false) hD hwm hcm (hd hdead) (.bot rfl)
+      have hf' := hf.substSymbols_of_compatRec hD hρ hwm hcm
       simp only [Value.substSymbols] at hf'
       exact .bot rfl rfl hf' (.refl rfl)
-  | adt T αs vs ih =>
-      simp only [Value.substSymbols, Value.Endable]
-      obtain ⟨T_d, hT, he⟩ := h
-      refine ⟨T_d, hT, ?_⟩
-      by_cases hp : AdtLftPending Γ αs
-      · simp only [if_pos hp] at he ⊢
-        simpa only [Value.substSymbols] using
-          he.substSymbols_of_compatRec hD (fun hw => hw.compat_substSymbols ρ) hw hc
-      · simp only [if_neg hp] at he ⊢
-        exact endableSel_map ρ
-          (fun v hv he => ih v hv he ((Value.WellFormedL.adt_iff.mp hw).2 v hv)
-            (Values.LCv_iff.mp hc.2 v hv)) he
-  | cons T n ts vs iht ihv =>
-      simp only [Value.substSymbols, Value.Endable]
-      exact endableAll_map ρ
-        (fun v hv he => ihv v hv he ((Value.WellFormedL.cons_iff.mp hw).2.2 v hv)
-          (Values.LCv_iff.mp hc v hv)) h
-  | ifThenElse s t f iht ihf =>
-      simp only [Value.substSymbols, Value.Endable]
+  | box hv hs ih =>
+      subst hv
+      simp only [Value.WellFormedL.box_iff] at hw
+      simp only [Value.LCv] at hc
+      simp only [Value.substSymbols]
+      exact .box rfl (ih hw hc)
+  | bot hv =>
+      subst hv
+      simp only [Value.substSymbols]
+      exact .bot rfl
+  | fnPtr hv =>
+      subst hv
+      simp only [Value.substSymbols]
+      exact .fnPtr rfl
+  | adtPending hv hd hp hf =>
+      subst hv
+      simp only [Value.substSymbols]
+      exact .adtPending rfl hd hp (by
+        simpa only [Value.substSymbols] using hf.substSymbols_of_compatRec hD hρ hw hc)
+  | @adt v T T_d αs τs hv hd hnp hsel ih =>
+      subst hv
+      simp only [Value.substSymbols]
+      refine .adt rfl hd hnp fun j hj hfj => ?_
+      have hj' : j < τs.length := by simpa only [List.length_map] using hj
+      simpa only [List.getElem_map] using
+        ih j hj' hfj ((Value.WellFormedL.adt_iff.mp hw).2 _ (List.getElem_mem hj'))
+          (Values.LCv_iff.mp hc.2 _ (List.getElem_mem hj'))
+  | @cons v T n τs υs hv hs ih =>
+      subst hv
+      simp only [Value.substSymbols]
+      refine .cons rfl fun k hk => ?_
+      have hk' : k < υs.length := by simpa only [List.length_map] using hk
+      simpa only [List.getElem_map] using
+        ih k hk' ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk'))
+          (Values.LCv_iff.mp hc _ (List.getElem_mem hk'))
+  | symbolic hv =>
+      subst hv
+      simp only [Value.substSymbols]
+      exact .symbolic rfl
+  | ifThenElse hv h₀ h₁ ih₀ ih₁ =>
+      subst hv
       simp only [Value.WellFormedL.ifThenElse_iff] at hw
       simp only [Value.LCv] at hc
-      exact ⟨iht h.1 hw.2.1 hc.1, ihf h.2 hw.2.2 hc.2⟩
+      simp only [Value.substSymbols]
+      exact .ifThenElse rfl (ih₀ hw.2.1 hc.1) (ih₁ hw.2.2 hc.2)
 
 theorem Value.Endable.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} (h : v.Endable D Δ Γ) (hD : D.WellFormed)

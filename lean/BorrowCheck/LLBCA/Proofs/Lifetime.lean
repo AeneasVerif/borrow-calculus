@@ -56,8 +56,8 @@ theorem UsableSharedLifetime.not_dead
   exact fun hdead => hdead.not_live hβ
 
 /-- A lifetime above a live free lifetime is not dead. -/
-theorem not_dead_of_live_le {Γ : LftCtx} {α₀ : Lifetime} {β : Option BC.LftVar}
-    (hα₀ : BC.LftLive Γ α₀) (hle : BC.LftLe Γ (some (.free α₀)) β) :
+theorem not_dead_of_live_le {Γ : LftCtx} {α₀ : Lifetime} {β : Option Lifetime}
+    (hα₀ : BC.LftLive Γ α₀) (hle : BC.LftLe Γ (some α₀) β) :
     ¬ BC.LftDead Γ β := by
   obtain ⟨β', rfl, hl⟩ := hle.live_right α₀ rfl hα₀
   exact fun hdead => hdead.not_live hl
@@ -70,17 +70,11 @@ theorem UsableSharedLifetime.trans
   obtain ⟨α₀, hα₀, hle₀⟩ := husable
   exact ⟨α₀, hα₀, .trans hle₀ hle⟩
 
-/-- `BC.LftLe.live_right` for a free upper bound given as an optional LLBCα lifetime. -/
-theorem LftLe.live_right_coe {Γ : LftCtx} {a : Option BC.LftVar} {β : Option Lifetime}
-    (h : LftLe Γ a (do let x ← β; pure (BC.LftVar.free x))) (α : Lifetime)
-    (ha : a = some (.free α)) (hα : LftLive Γ α) :
-    ∃ β', β = some β' ∧ LftLive Γ β' := by
-  obtain ⟨β', hβ', hl⟩ := h.live_right α ha hα
-  cases β with
-  | none => cases hβ'
-  | some b =>
-      cases hβ'
-      exact ⟨_, rfl, hl⟩
+/-- `BC.LftLe.live_right` for an upper bound given as an optional LLBCα lifetime. -/
+theorem LftLe.live_right_coe {Γ : LftCtx} {a β : Option Lifetime}
+    (h : LftLe Γ a β) (α : Lifetime) (ha : a = some α) (hα : LftLive Γ α) :
+    ∃ β', β = some β' ∧ LftLive Γ β' :=
+  h.live_right α ha hα
 
 end BorrowCheck.LLBCA
 

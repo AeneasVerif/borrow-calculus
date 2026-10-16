@@ -21,12 +21,12 @@ theorem EqModCompOpt.optionRel {D : BC.DeclCtx} {v w : Option Value}
   | none hv hw => subst v; subst w; exact .none
   | some hv h hw => subst v; subst w; exact .some h
 
-private theorem repr_loan_compat {D : BC.DeclCtx} {α β : Option BC.LftVar}
+private theorem repr_loan_compat {D : BC.DeclCtx} {α β : Option Lifetime}
     {τ τ' : BC.Value} (h : BC.Compat D τ τ') :
     BC.Compat D (.mutLoan α τ) (.mutLoan β τ') :=
   (BC.Compat.mutLoan rfl h).trans (BC.Compat.mutLoan rfl (.refl rfl)).symm
 
-private theorem repr_shrLoan_compat {D : BC.DeclCtx} {α β : Option BC.LftVar}
+private theorem repr_shrLoan_compat {D : BC.DeclCtx} {α β : Option Lifetime}
     {τ τ' : BC.Value} (h : BC.Compat D τ τ') :
     BC.Compat D (.shrLoan α τ) (.shrLoan β τ') :=
   (BC.Compat.shrLoan rfl h).trans (BC.Compat.shrLoan rfl (.refl rfl)).symm
@@ -78,7 +78,8 @@ private theorem repr_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Option.getD_none] at hf ⊢
       obtain ⟨hlen, hf⟩ := hf _ rfl
       simp only [Value.toBC]
-      refine .consAdt rfl rfl hd (by simp) rfl (fun _ _ => .refl rfl) hn rfl ?_ ?_
+      refine .consAdt (αs' := List.replicate Td.lifetimes.length none) rfl
+        (by rw [coeLft_eq_map]) hd (by simp) rfl (fun _ _ => .refl rfl) hn rfl ?_ ?_
       · simpa only [List.length_map] using hlen
       · intro i hi
         simp only [List.length_map] at hi

@@ -22,12 +22,12 @@ open Classical in
 /-- `Γ.extend βs C` before its final kill: `βs` made live and the free–free
     constraints of `C` between live lifetimes added. -/
 noncomputable def LftCtx.extendPre (Γ : LftCtx) (βs : List Lifetime)
-    (C : List LftVarConstraint) : LftCtx :=
+    (C : List LftOptConstraint) : LftCtx :=
   let live₁ := Γ.live ∪ βs.toFinset
   let added : Finset LftConstraint :=
     (C.filterMap (fun c =>
       match c.shorter, c.longer with
-      | some (.free γ), some (.free γ') => some (⟨γ, γ'⟩ : LftConstraint)
+      | some γ, some γ' => some (⟨γ, γ'⟩ : LftConstraint)
       | _, _ => none)).toFinset.filter (fun c => c.shorter ∈ live₁ ∧ c.longer ∈ live₁)
   { live := live₁
     frozen := Γ.frozen
@@ -45,32 +45,32 @@ noncomputable def LftCtx.extendPre (Γ : LftCtx) (βs : List Lifetime)
 open Classical in
 /-- The lifetimes `Γ.extend βs C` kills. -/
 noncomputable def LftCtx.extendKilled (Γ : LftCtx) (βs : List Lifetime)
-    (C : List LftVarConstraint) : Finset Lifetime :=
+    (C : List LftOptConstraint) : Finset Lifetime :=
   (Γ.extendPre βs C).live.filter (fun γ =>
-    ∃ c ∈ C, c.shorter = some (.free γ) ∧ LftDead (Γ.extendPre βs C) c.longer)
+    ∃ c ∈ C, c.shorter = some γ ∧ LftDead (Γ.extendPre βs C) c.longer)
 
 theorem LftCtx.extend_eq_killSet (Γ : LftCtx) (βs : List Lifetime)
-    (C : List LftVarConstraint) :
+    (C : List LftOptConstraint) :
     Γ.extend βs C = (Γ.extendPre βs C).killSet (Γ.extendKilled βs C) := rfl
 
 theorem LftCtx.mem_extendPre_live {Γ : LftCtx} {βs : List Lifetime}
-    {C : List LftVarConstraint} {x : Lifetime} :
+    {C : List LftOptConstraint} {x : Lifetime} :
     x ∈ (Γ.extendPre βs C).live ↔ x ∈ Γ.live ∨ x ∈ βs := by
   simp only [LftCtx.extendPre, Finset.mem_union, List.mem_toFinset]
 
 theorem LftCtx.mem_extendKilled {Γ : LftCtx} {βs : List Lifetime}
-    {C : List LftVarConstraint} {x : Lifetime} :
+    {C : List LftOptConstraint} {x : Lifetime} :
     x ∈ Γ.extendKilled βs C ↔ x ∈ (Γ.extendPre βs C).live ∧
-      ∃ c ∈ C, c.shorter = some (.free x) ∧ LftDead (Γ.extendPre βs C) c.longer := by
+      ∃ c ∈ C, c.shorter = some x ∧ LftDead (Γ.extendPre βs C) c.longer := by
   simp only [LftCtx.extendKilled, Finset.mem_filter]
 
 /-- A stored constraint of `extendPre` is either an ambient one, or a free–free
     constraint of `C` between live lifetimes. -/
 theorem LftCtx.mem_extendPre_constraints {Γ : LftCtx} {βs : List Lifetime}
-    {C : List LftVarConstraint} {u v : Lifetime}
+    {C : List LftOptConstraint} {u v : Lifetime}
     (h : (⟨u, v⟩ : LftConstraint) ∈ (Γ.extendPre βs C).constraints) :
     ⟨u, v⟩ ∈ Γ.constraints ∨
-      ((∃ c ∈ C, c.shorter = some (.free u) ∧ c.longer = some (.free v)) ∧
+      ((∃ c ∈ C, c.shorter = some u ∧ c.longer = some v) ∧
         u ∈ (Γ.extendPre βs C).live ∧ v ∈ (Γ.extendPre βs C).live) := by
   simp only [LftCtx.extendPre, Finset.mem_union, Finset.mem_filter, List.mem_toFinset,
     List.mem_filterMap] at h ⊢
@@ -85,8 +85,8 @@ theorem LftCtx.mem_extendPre_constraints {Γ : LftCtx} {βs : List Lifetime}
 
 /-- Conversely, a free–free constraint of `C` between live lifetimes is stored. -/
 theorem LftCtx.mem_extendPre_constraints_of {Γ : LftCtx} {βs : List Lifetime}
-    {C : List LftVarConstraint} {c : LftVarConstraint} (hc : c ∈ C) {u v : Lifetime}
-    (hu : c.shorter = some (.free u)) (hv : c.longer = some (.free v))
+    {C : List LftOptConstraint} {c : LftOptConstraint} (hc : c ∈ C) {u v : Lifetime}
+    (hu : c.shorter = some u) (hv : c.longer = some v)
     (hul : u ∈ (Γ.extendPre βs C).live) (hvl : v ∈ (Γ.extendPre βs C).live) :
     (⟨u, v⟩ : LftConstraint) ∈ (Γ.extendPre βs C).constraints := by
   rw [LftCtx.mem_extendPre_live] at hul hvl
@@ -97,7 +97,7 @@ theorem LftCtx.mem_extendPre_constraints_of {Γ : LftCtx} {βs : List Lifetime}
 /-- A derivable ordering survives adding constraints, unless its source was dead
     to begin with (a dead intermediate may come back to life). -/
 theorem LftLe.dead_or_of_constraints_subset {Γ Γ' : LftCtx}
-    (hsub : Γ.constraints ⊆ Γ'.constraints) {a b : Option LftVar} (h : LftLe Γ a b) :
+    (hsub : Γ.constraints ⊆ Γ'.constraints) {a b : Option Lifetime} (h : LftLe Γ a b) :
     LftDead Γ a ∨ LftLe Γ' a b := by
   induction h with
   | refl heq => exact Or.inr (.refl heq)
@@ -114,9 +114,9 @@ theorem LftLe.dead_or_of_constraints_subset {Γ Γ' : LftCtx}
     non-live lifetime. -/
 private theorem LftLe.lift {Q R : LftCtx}
     (hedge : ∀ u v, (⟨u, v⟩ : LftConstraint) ∈ Q.constraints →
-      LftLe R (some (.free u)) (some (.free v)))
-    (hdead : ∀ x, x ∉ Q.live → LftDead R (some (.free x)))
-    {a b : Option LftVar} (h : LftLe Q a b) : LftLe R a b := by
+      LftLe R (some u) (some v))
+    (hdead : ∀ x, x ∉ Q.live → LftDead R (some x))
+    {a b : Option Lifetime} (h : LftLe Q a b) : LftLe R a b := by
   induction h with
   | refl heq => exact .refl heq
   | assum hc => exact hedge _ _ hc
@@ -131,13 +131,13 @@ open Classical in
     (it derives every stored constraint of `Γ` and kills every lifetime `Γ` does
     not keep live), then `Γ'.extend βs C` weakens `Γ.extend βs C`, for `βs`
     fresh in `Γ`. This is `Ctx.Le.extend`, stated unfolded. -/
-theorem LftCtx.extend_le {Γ Γ' : LftCtx} {βs : List Lifetime} {C : List LftVarConstraint}
-    (hc : ∀ c ∈ Γ.constraints, LftLe Γ' (some (.free c.shorter)) (some (.free c.longer)))
-    (hd : ∀ x, ¬ LftLive Γ x → LftDead Γ' (some (.free x)))
+theorem LftCtx.extend_le {Γ Γ' : LftCtx} {βs : List Lifetime} {C : List LftOptConstraint}
+    (hc : ∀ c ∈ Γ.constraints, LftLe Γ' (some c.shorter) (some c.longer))
+    (hd : ∀ x, ¬ LftLive Γ x → LftDead Γ' (some x))
     (hfresh : ∀ β ∈ βs, β ∉ Γ.live) :
     (∀ c ∈ (Γ.extend βs C).constraints,
-        LftLe (Γ'.extend βs C) (some (.free c.shorter)) (some (.free c.longer))) ∧
-      (∀ x, ¬ LftLive (Γ.extend βs C) x → LftDead (Γ'.extend βs C) (some (.free x))) := by
+        LftLe (Γ'.extend βs C) (some c.shorter) (some c.longer)) ∧
+      (∀ x, ¬ LftLive (Γ.extend βs C) x → LftDead (Γ'.extend βs C) (some x)) := by
   have hE' := LftCtx.extend_eq_killSet Γ' βs C
   have hsubl : ∀ x, x ∈ Γ'.live → x ∈ Γ.live :=
     fun x hx => Classical.byContradiction fun hn => (hd x hn).not_live hx
@@ -146,14 +146,14 @@ theorem LftCtx.extend_le {Γ Γ' : LftCtx} {βs : List Lifetime} {C : List LftVa
     rw [LftCtx.mem_extendPre_live] at hx ⊢
     exact hx.imp_left (hsubl x)
   have hdP' : ∀ x, x ∉ (Γ'.extendPre βs C).live →
-      LftDead (Γ'.extend βs C) (some (.free x)) := by
+      LftDead (Γ'.extend βs C) (some x) := by
     intro x hx
     rw [hE']
     exact LftDead.killSet_mono _ (.mem hx)
   have hii : ∀ x, x ∉ (Γ.extendPre βs C).live →
-      LftDead (Γ'.extend βs C) (some (.free x)) :=
+      LftDead (Γ'.extend βs C) (some x) :=
     fun x hx => hdP' x fun hx' => hx (hpre x hx')
-  have hiii : ∀ k ∈ Γ.extendKilled βs C, LftDead (Γ'.extend βs C) (some (.free k)) := by
+  have hiii : ∀ k ∈ Γ.extendKilled βs C, LftDead (Γ'.extend βs C) (some k) := by
     intro k hk
     obtain ⟨_, c, hcC, hcs, hcl⟩ := LftCtx.mem_extendKilled.mp hk
     by_cases hk' : k ∈ (Γ'.extendPre βs C).live
@@ -165,7 +165,7 @@ theorem LftCtx.extend_le {Γ Γ' : LftCtx} {βs : List Lifetime} {C : List LftVa
       | empty => exact .empty
     · exact hdP' k hk'
   have hi : ∀ u v, (⟨u, v⟩ : LftConstraint) ∈ (Γ.extendPre βs C).constraints →
-      LftLe (Γ'.extend βs C) (some (.free u)) (some (.free v)) := by
+      LftLe (Γ'.extend βs C) (some u) (some v) := by
     intro u v huv
     rcases LftCtx.mem_extendPre_constraints huv with hΓ | ⟨⟨c, hcC, hcs, hcl⟩, _, _⟩
     · have hsub : Γ'.constraints ⊆ (Γ'.extendPre βs C).constraints :=
@@ -192,7 +192,7 @@ theorem LftCtx.extend_le {Γ Γ' : LftCtx} {βs : List Lifetime} {C : List LftVa
   refine ⟨fun c hcm => hi _ _ (Finset.mem_filter.mp hcm).1, fun x hx => ?_⟩
   by_cases hxP : x ∈ (Γ.extendPre βs C).live
   · have hk : ∃ k ∈ Γ.extendKilled βs C,
-        LftLe (Γ.extendPre βs C) (some (.free x)) (some (.free k)) :=
+        LftLe (Γ.extendPre βs C) (some x) (some k) :=
       Classical.byContradiction fun hn => hx (Finset.mem_filter.mpr ⟨hxP, hn⟩)
     obtain ⟨k, hkK, hle⟩ := hk
     exact LftDead.leDead (hiii k hkK) (LftLe.lift hi hii hle)
@@ -200,66 +200,22 @@ theorem LftCtx.extend_le {Γ Γ' : LftCtx} {βs : List Lifetime} {C : List LftVa
 
 /-! ### Self-entailment of opened constraints -/
 
-/-- Opening a lifetime that is locally closed under one binder of arity `n`
-    with `n` lifetimes leaves no bound lifetime. -/
-theorem LftVar.openLft_zero_ne_bound {n : Nat} {βs : List (Option Lifetime)}
-    (hlen : βs.length = n) {α : Option LftVar} (h : LftVar.ClosedIn [n] α) (b : BoundLft) :
-    α.bind (LftVar.openLft 0 βs) ≠ some (.bound b) := by
-  rcases α with _ | ⟨a | ⟨d, i⟩⟩
-  · simp
-  · simp [LftVar.openLft]
-  · rcases d with _ | d
-    · have hi : i < βs.length := by simpa [LftVar.ClosedIn, hlen] using h
-      simp only [Option.bind_some, LftVar.openLft, List.getElem?_eq_getElem hi]
-      cases βs[i] <;> simp [LftVar.ofOpt]
-    · simp [LftVar.ClosedIn] at h
-
 open Classical in
-/-- **Opened constraints entail themselves.** A constraint list without bound
-    lifetimes holds in the context it extends: live–live constraints are added,
-    a constraint with a dead longer end kills its shorter end, and a dead
-    shorter end is below everything. -/
-theorem LftCtx.extend_satisfiesList_self (Γ : LftCtx) (βs : List Lifetime)
-    {C : List LftVarConstraint}
-    (hC : ∀ c ∈ C,
-      (∀ b, c.shorter ≠ some (.bound b)) ∧ (∀ b, c.longer ≠ some (.bound b))) :
-    (Γ.extend βs C).SatisfiesList C := by
-  intro c hc
-  rw [LftCtx.extend_eq_killSet]
-  obtain ⟨hs, hl⟩ := hC c hc
-  rcases hcs : c.shorter with _ | ⟨u | b⟩
-  · exact .deadLe .empty
-  · by_cases hu : u ∈ ((Γ.extendPre βs C).killSet (Γ.extendKilled βs C)).live
-    · have huP : u ∈ (Γ.extendPre βs C).live := (Finset.mem_filter.mp hu).1
-      have hnk : u ∉ Γ.extendKilled βs C :=
-        fun hk => (Finset.mem_filter.mp hu).2 ⟨u, hk, .refl rfl⟩
-      rcases hcl : c.longer with _ | ⟨v | b⟩
-      · exact (hnk (LftCtx.mem_extendKilled.mpr
-          ⟨huP, c, hc, hcs, by rw [hcl]; exact .empty⟩)).elim
-      · by_cases hv : v ∈ (Γ.extendPre βs C).live
-        · exact (LftLe.assum
-            (LftCtx.mem_extendPre_constraints_of hc hcs hcl huP hv)).killSet_mono _
-        · exact (hnk (LftCtx.mem_extendKilled.mpr
-            ⟨huP, c, hc, hcs, by rw [hcl]; exact .mem hv⟩)).elim
-      · exact (hl b hcl).elim
-    · exact .deadLe (.mem hu)
-  · exact (hs b hcs).elim
-
-open Classical in
-/-- A constraint without bound lifetimes holds in the context extended with the
-    constraints it belongs to (see `LftCtx.extend_satisfiesList_self`). -/
+/-- **Constraints entail themselves.** A list of constraints holds in the
+    context it extends: live–live constraints are added, a constraint with a
+    dead longer end kills its shorter end, and a dead shorter end is below
+    everything. -/
 theorem LftCtx.extend_satisfies_of_mem (Γ : LftCtx) (βs : List Lifetime)
-    {C : List LftVarConstraint} {c : LftVarConstraint} (hc : c ∈ C)
-    (hs : ∀ b, c.shorter ≠ some (.bound b)) (hl : ∀ b, c.longer ≠ some (.bound b)) :
+    {C : List LftOptConstraint} {c : LftOptConstraint} (hc : c ∈ C) :
     LftLe (Γ.extend βs C) c.shorter c.longer := by
   rw [LftCtx.extend_eq_killSet]
-  rcases hcs : c.shorter with _ | ⟨u | b⟩
+  rcases hcs : c.shorter with _ | u
   · exact .deadLe .empty
   · by_cases hu : u ∈ ((Γ.extendPre βs C).killSet (Γ.extendKilled βs C)).live
     · have huP : u ∈ (Γ.extendPre βs C).live := (Finset.mem_filter.mp hu).1
       have hnk : u ∉ Γ.extendKilled βs C :=
         fun hk => (Finset.mem_filter.mp hu).2 ⟨u, hk, .refl rfl⟩
-      rcases hcl : c.longer with _ | ⟨v | b⟩
+      rcases hcl : c.longer with _ | v
       · exact (hnk (LftCtx.mem_extendKilled.mpr
           ⟨huP, c, hc, hcs, by rw [hcl]; exact .empty⟩)).elim
       · by_cases hv : v ∈ (Γ.extendPre βs C).live
@@ -267,25 +223,13 @@ theorem LftCtx.extend_satisfies_of_mem (Γ : LftCtx) (βs : List Lifetime)
             (LftCtx.mem_extendPre_constraints_of hc hcs hcl huP hv)).killSet_mono _
         · exact (hnk (LftCtx.mem_extendKilled.mpr
             ⟨huP, c, hc, hcs, by rw [hcl]; exact .mem hv⟩)).elim
-      · exact (hl b hcl).elim
     · exact .deadLe (.mem hu)
-  · exact (hs b hcs).elim
 
-/-- The constraints of a locally closed function pointer, opened with fresh
-    lifetimes, hold in the context they extend. -/
-theorem LftCtx.extend_satisfiesList_openBody (Γ : LftCtx) {n : Nat}
-    {C : List LftVarConstraint}
-    (hC : ∀ c ∈ C, LftVar.ClosedIn [n] c.shorter ∧ LftVar.ClosedIn [n] c.longer)
-    {βs : List Lifetime} (hlen : βs.length = n) :
-    (Γ.extend βs (LftVarConstraint.openBody (βs.map some) C)).SatisfiesList
-      (LftVarConstraint.openBody (βs.map some) C) := by
-  have hlen' : (βs.map some).length = n := by rw [List.length_map]; exact hlen
-  apply LftCtx.extend_satisfiesList_self
-  intro c hc
-  simp only [LftVarConstraint.openBody, LftVarConstraint.openLft, List.mem_map] at hc
-  obtain ⟨c₀, hc₀, rfl⟩ := hc
-  exact ⟨LftVar.openLft_zero_ne_bound hlen' (hC c₀ hc₀).1,
-    LftVar.openLft_zero_ne_bound hlen' (hC c₀ hc₀).2⟩
+/-- `LftCtx.extend_satisfies_of_mem`, for the whole list. -/
+theorem LftCtx.extend_satisfiesList_self (Γ : LftCtx) (βs : List Lifetime)
+    (C : List LftOptConstraint) :
+    (Γ.extend βs C).SatisfiesList C :=
+  fun _ hc => LftCtx.extend_satisfies_of_mem Γ βs hc
 
 /-! ### Opening and local closure -/
 

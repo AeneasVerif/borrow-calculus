@@ -14,47 +14,47 @@ open BorrowCheck.BC (LftCtx)
 
 private theorem BC.LftLe.toEnded
     {Γ : LftCtx}
-    (α : Option BC.LftVar) :
+    (α : Option Lifetime) :
     BC.LftLe Γ α (BC.LftCtx.endLft Γ α) :=
   (BorrowCheck.BC.LftEq.endLifetime Γ α).1
 
 private theorem BC.LftLe.fromEnded
     {Γ : LftCtx}
-    (α : Option BC.LftVar) :
+    (α : Option Lifetime) :
     BC.LftLe Γ (BC.LftCtx.endLft Γ α) α :=
   (BorrowCheck.BC.LftEq.endLifetime Γ α).2
 
 
 private theorem reservedLoan_end_inv {D : BC.DeclCtx} {Γ : LftCtx}
-    {α β : Option BC.LftVar} {p c f out : BC.Value}
+    {α β : Option Lifetime} {p c f out : BC.Value}
     (h : BC.Value.EndLifetimes D Γ (.resLoan α p c β f) out) :
     ∃ p' c' f', out = .resLoan (BC.LftCtx.endLft Γ α) p' c'
         (BC.LftCtx.endLft Γ β) f' ∧
       BC.Value.EndLifetimes D Γ p p' ∧ BC.Value.EndLifetimes D Γ c c' ∧
       BC.Value.EndLifetimes D Γ f f' := by
   cases h with
-  | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv ho ha hb hp hc hf =>
-      cases hv
-      exact ⟨_, _, _, by simpa only [ha, hb, BC.LftCtx.endLft] using ho, hp, hc, hf⟩
-  | lit hv | var hv | tuple hv | mutBorrowDead hv | mutBorrowLive hv
-  | shrBorrowDead hv | shrBorrowLive hv | mutLoanDead hv | mutLoanLive hv
+      injection hv
+      subst_free
+      exact ⟨_, _, _, rfl, hp, hc, hf⟩
+  | symbolic hv | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrowDead hv
+  | mutBorrowLive hv | shrBorrowDead hv | shrBorrowLive hv | mutLoanDead hv | mutLoanLive hv
   | shrLoanDead hv | shrLoanLive hv | resBorrow hv | box hv | adt hv | cons hv | bot hv
   | fnPtr hv =>
       cases hv
 
 private theorem reservedBorrow_end_inv {D : BC.DeclCtx} {Γ : LftCtx}
-    {α β : Option BC.LftVar} {p f out : BC.Value}
+    {α β : Option Lifetime} {p f out : BC.Value}
     (h : BC.Value.EndLifetimes D Γ (.resBorrow α p β f) out) :
     ∃ p' f', out = .resBorrow (BC.LftCtx.endLft Γ α) p' (BC.LftCtx.endLft Γ β) f' ∧
       BC.Value.EndLifetimes D Γ p p' ∧ BC.Value.EndLifetimes D Γ f f' := by
   cases h with
-  | symbolic hv | ifThenElse hv => cases hv
   | resBorrow hv ho ha hb hp hf =>
-      cases hv
-      exact ⟨_, _, by simpa only [ha, hb, BC.LftCtx.endLft] using ho, hp, hf⟩
-  | lit hv | var hv | tuple hv | mutBorrowDead hv | mutBorrowLive hv
-  | shrBorrowDead hv | shrBorrowLive hv | mutLoanDead hv | mutLoanLive hv
+      injection hv
+      subst_free
+      exact ⟨_, _, rfl, hp, hf⟩
+  | symbolic hv | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrowDead hv
+  | mutBorrowLive hv | shrBorrowDead hv | shrBorrowLive hv | mutLoanDead hv | mutLoanLive hv
   | shrLoanDead hv | shrLoanLive hv | resLoan hv | box hv | adt hv | cons hv | bot hv
   | fnPtr hv =>
       cases hv
@@ -144,8 +144,8 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
   | var hsource hout hinner ih =>
       subst_vars
       simp only [Value.toBC] at hbc
-      simpa only [Value.toBC] using
-        ((BC.Value.EndLifetimes.var rfl rfl).relatedRec hD (by simpa only [Value.toBC] using hwf) (by lcv_close) hbc).1
+      simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using
+        ((BC.Value.EndLifetimes.var rfl rfl).relatedRec hD (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf) (by lcv_close) hbc).1
   | tuple hsource hout hlen hends ih =>
       rename_i source ended
       subst_vars
@@ -165,7 +165,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
             rw [List.getElem_map] at hb
             simpa only [List.getElem_map] using ih i hiSource
               (BC.Value.WellFormedL.tuple_iff.mp
-                (by simpa only [Value.toBC] using hwf)
+                (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf)
                 source[i].toBC
                 (List.mem_map.mpr
                   ⟨source[i], List.getElem_mem hiSource, rfl⟩)) (by lcv_close) hb)
@@ -180,22 +180,22 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases vis with
       | false =>
           simp only [Value.toBC] at hbc ⊢
-          exact (hlatest.relatedRec hD (by simpa only [Value.toBC] using hwf) (by lcv_close) hbc).1
+          exact (hlatest.relatedRec hD (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf) (by lcv_close) hbc).1
       | true =>
-          simp only [Value.toBC] at hbc
+          simp only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] at hbc
           obtain ⟨τ_inner, houtBC, hinner⟩ := hbc.mutLoan_inv
           rw [houtBC]
-          exact .mutLoan (by simp only [Value.toBC]) rfl
+          exact .mutLoan (by simp only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt]) rfl
             (BC.LftLe.toEnded _)
             (hlatest.relatedRec hD (BC.Value.WellFormedL.mutLoan_iff.mp
-                (by simpa only [Value.toBC] using hwf)) (by lcv_close) hinner).1
+                (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf)) (by lcv_close) hinner).1
   | mutBorrow hsource hout _ hp hc ih =>
       subst_vars
       simp only [Value.toBC] at hbc
       obtain ⟨τ_p', τ_c', houtBC, hpBC, hcBC⟩ := hbc.mutBorrow_inv
       rw [houtBC]
       have hwfb := BC.Value.WellFormedL.mutBorrow_iff.mp
-        (by simpa only [Value.toBC] using hwf)
+        (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf)
       exact .mutBorrow (by simp only [Value.toBC]) rfl
         (BC.LftLe.fromEnded _)
         (hpBC.relatedRec hD hwfb.2.1 (by lcv_close) hp).1 (ih hwfb.2.2 (by lcv_close) hcBC).of_empty_alpha
@@ -205,7 +205,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨τ_p', τ_c', houtBC, hpBC, hcBC⟩ := hbc.mutBorrow_inv
       rw [houtBC]
       have hwfb := BC.Value.WellFormedL.mutBorrow_iff.mp
-        (by simpa only [Value.toBC] using hwf)
+        (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf)
       exact .mutBorrow (by simp only [Value.toBC]) rfl
         (BC.LftLe.fromEnded _)
         (hpBC.relatedRec hD hwfb.2.1 (by lcv_close) hp).1
@@ -219,7 +219,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases vis with
       | false =>
           simp only [Value.toBC] at hbc ⊢
-          exact (hlatest.relatedRec hD (by simpa only [Value.toBC] using hwf) (by lcv_close) hbc).1
+          exact (hlatest.relatedRec hD (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf) (by lcv_close) hbc).1
       | true =>
           simp only [Value.toBC] at hbc
           obtain ⟨τ_inner, houtBC, hinner⟩ := hbc.mutLoan_inv
@@ -227,7 +227,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact .mutLoan (by simp only [Value.toBC]) rfl
             (BC.LftLe.toEnded _)
             (hlatest.relatedRec hD (BC.Value.WellFormedL.mutLoan_iff.mp
-                (by simpa only [Value.toBC] using hwf)) (by lcv_close) hinner).1
+                (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf)) (by lcv_close) hinner).1
   | cyclicMutBorrow hsource hout hp₀ hp hc₀ hc hinner ih =>
       subst_vars
       /- A cyclic mutable borrow converts like a dead one: BC never sees the
@@ -236,7 +236,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨τ_p', τ_c', houtBC, hpBC, hcBC⟩ := hbc.mutBorrow_inv
       rw [houtBC]
       have hwfb := BC.Value.WellFormedL.mutBorrow_iff.mp
-        (by simpa only [Value.toBC] using hwf)
+        (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf)
       exact .mutBorrow (by simp only [Value.toBC]) rfl
         (BC.LftLe.fromEnded _)
         (hpBC.relatedRec hD hwfb.2.1 (by lcv_close) hp).1
@@ -245,12 +245,12 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst_vars
       simp only [Value.toBC] at hbc
       have hlatest := latestFuture.endLifetimes hf hlen hs
-      obtain ⟨τ_inner, houtBC, hinnerBC⟩ := hbc.mutLoan_inv
+      obtain ⟨τ_inner, houtBC, hinnerBC⟩ := BC.Value.EndLifetimes.mutLoan_inv (α := some _) hbc
       rw [houtBC]
-      exact .mutLoan (by simp only [Value.toBC]) rfl
+      exact .mutLoan (α := some _) (by simp only [Value.toBC]; rfl) rfl
         (BC.LftLe.toEnded _)
         (hlatest.relatedRec hD (BC.Value.WellFormedL.mutLoan_iff.mp
-            (by simpa only [Value.toBC] using hwf)) (by lcv_close) hinnerBC).1
+            (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf)) (by lcv_close) hinnerBC).1
   | resLoan hsource hout hp hc hf hlen hs ih =>
       subst_vars
       rename_i v_c v'_c res vis ℓ α₀ β₀ α β τ_p τ'_p τ_f τ'_f τs τs'
@@ -290,9 +290,9 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       | true =>
           simp only [Value.toBC, BC.Value.WellFormedL.resBorrow_iff] at hwf
           simp only [Value.toBC] at hbc ⊢
-          obtain ⟨ep, ef, ho, hep, hef⟩ := reservedBorrow_end_inv hbc
+          obtain ⟨ep, ef, ho, hep, hef⟩ := reservedBorrow_end_inv (α := some _) hbc
           rw [ho]
-          exact .resBorrow rfl rfl (BC.LftLe.toEnded _) (BC.LftLe.fromEnded _)
+          exact .resBorrow (α := some _) rfl rfl (BC.LftLe.toEnded _) (BC.LftLe.fromEnded _)
             ((latestFuture.endLifetimes hp hlen hs).relatedRec hD hwf.2.1 (by lcv_close) hep).1.of_empty_alpha
             (hef.relatedRec hD hwf.2.2 (by lcv_close) hf).1
   | activatedResLoan hsource hout hp hc hf hi ih =>
@@ -324,9 +324,9 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       | true =>
           simp only [Value.toBC, BC.Value.WellFormedL.mutLoan_iff] at hwf
           simp only [Value.toBC] at hbc ⊢
-          obtain ⟨τ_inner, ho, hi⟩ := hbc.mutLoan_inv
+          obtain ⟨τ_inner, ho, hi⟩ := BC.Value.EndLifetimes.mutLoan_inv (α := some _) hbc
           rw [ho]
-          exact .mutLoan rfl rfl (BC.LftLe.toEnded _) (hlatest.relatedRec hD hwf (by lcv_close) hi).1
+          exact .mutLoan (α := some _) rfl rfl (BC.LftLe.toEnded _) (hlatest.relatedRec hD hwf (by lcv_close) hi).1
   | cyclicResBorrow hsource hout hp hlen hs _ hf =>
       subst_vars
       simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff] at hwf
@@ -344,7 +344,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .mutLoan (by simp only [Value.toBC]) rfl
         (BC.LftLe.toEnded _)
         (ih (BC.Value.WellFormedL.mutLoan_iff.mp
-          (by simpa only [Value.toBC] using hwf)) (by lcv_close) hinnerBC)
+          (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf)) (by lcv_close) hinnerBC)
   | shrLoan hsource hout hinner ih =>
       subst_vars
       rename_i vis ℓ α
@@ -354,7 +354,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases vis with
       | false =>
           simp only [Value.toBC] at hbc ⊢
-          exact ih (by simpa only [Value.toBC] using hwf) (by lcv_close) hbc
+          exact ih (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf) (by lcv_close) hbc
       | true =>
           simp only [Value.toBC] at hbc
           obtain ⟨τ_inner, houtBC, hinnerBC⟩ := hbc.shrLoan_inv
@@ -362,7 +362,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact .shrLoan (by simp only [Value.toBC]) rfl
             (BC.LftLe.toEnded _)
             ((ih (BC.Value.WellFormedL.shrLoan_iff.mp
-              (by simpa only [Value.toBC] using hwf)) (by lcv_close)
+              (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf)) (by lcv_close)
               hinnerBC).of_empty_alpha)
   | shrBorrow hsource hout h₀ hb =>
       subst_vars
@@ -372,7 +372,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .shrBorrow (by simp only [Value.toBC]) rfl
         (BC.LftLe.fromEnded _)
         (hb.relatedRec hD (BC.Value.WellFormedL.shrBorrow_iff.mp
-            (by simpa only [Value.toBC] using hwf)) (by lcv_close) hinnerBC).2.2.1
+            (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf)) (by lcv_close) hinnerBC).2.2.1
   | deadShrBorrow hsource hout hb₀ hb =>
       subst_vars
       simp only [Value.toBC] at hbc
@@ -381,7 +381,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .shrBorrow (by simp only [Value.toBC]) rfl
         (BC.LftLe.fromEnded _)
         (hb.relatedRec hD (BC.Value.WellFormedL.shrBorrow_iff.mp
-            (by simpa only [Value.toBC] using hwf)) (by lcv_close) hinnerBC).2.2.1
+            (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf)) (by lcv_close) hinnerBC).2.2.1
   | box hsource hout hinner ih =>
       subst_vars
       simp only [Value.toBC] at hbc
@@ -391,7 +391,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
         subst_vars
         exact .box (by simp only [Value.toBC]) rfl
           (ih (BC.Value.WellFormedL.box_iff.mp
-            (by simpa only [Value.toBC] using hwf)) (by lcv_close) hinnerBC)
+            (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf)) (by lcv_close) hinnerBC)
       | lit hsource _ => cases hsource
       | var hsource _ => cases hsource
       | tuple hsource _ _ _ => cases hsource
@@ -411,13 +411,11 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       | fnPtr hsource _ _ _ _ => cases hsource
   | adt hsource hout hlenα hαs hlenτ hendsτ hlenυ hendsυ ih =>
       subst_vars
-      simp only [Value.toBC] at hwf hl hbc ⊢
+      simp only [Value.toBC, coeLft_eq_map] at hwf hl hbc ⊢
       refine ((BC.Value.EndLifetimes.adt rfl rfl ?_ ?_ hlenτ hendsτ).relatedRec hD hwf hl hbc).1
-      · simp only [coeLft_eq_map, List.length_map, hlenα]
+      · exact hlenα
       · intro i hi
-        simp only [coeLft_eq_map, List.getElem_map]
-        simp only [coeLft_eq_map, List.length_map] at hi
-        rw [hαs i hi, endLft_ofOpt]
+        exact hαs i hi
   | cons hsource hout hlenτ hcompτ hlenυ hendsυ ih =>
       rename_i T n τs ρs υs υs'
       subst_vars
@@ -434,7 +432,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [List.getElem_map] at hb
       simpa only [List.getElem_map] using ih k hkυ
         ((BC.Value.WellFormedL.cons_iff.mp
-          (by simpa only [Value.toBC] using hwf)).2.2
+          (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf)).2.2
           υs[k].toBC
           (List.mem_map.mpr ⟨υs[k], List.getElem_mem hkυ, rfl⟩)) (by lcv_close) hb
   | fnPtr hsource hout _ _ hτ =>
@@ -444,20 +442,19 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
   | botNone hsource hout hc =>
       subst_vars
       simp only [Value.toBC] at hbc
-      simpa only [Value.toBC] using
+      simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using
         ((BC.Value.EndLifetimes.bot rfl rfl hc).relatedRec hD
-          (by simpa only [Value.toBC] using hwf) (by lcv_close) hbc).1
+          (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf) (by lcv_close) hbc).1
   | botSome hsource hout hinner hc ih =>
       subst_vars
       simp only [Value.toBC] at hbc
-      simpa only [Value.toBC] using
+      simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using
         ((BC.Value.EndLifetimes.bot rfl rfl hc).relatedRec hD
-          (by simpa only [Value.toBC] using hwf) (by lcv_close) hbc).1
+          (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf) (by lcv_close) hbc).1
 
 theorem BC.Value.existsEndLifetimes
-    (Ξ : LftCtx) :
-    ∀ τ : BC.Value, ∃ τ', τ.EndLifetimes D Ξ τ' :=
-  BC.Value.exists_endLifetimes Ξ
+    (Ξ : LftCtx) (τ : BC.Value) (hl : τ.LCv []) : ∃ τ', τ.EndLifetimes D Ξ τ' :=
+  BC.Value.exists_endLifetimes Ξ τ hl
 
 /-- LLBCα typing is preserved when a lifetime group is ended in the
     observed BC type.
@@ -474,7 +471,7 @@ private theorem HasType.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hend : τ.EndLifetimes D (Γ.killSet Alpha) τ') (hl : v.toBC.LCv []) (hlτ : τ.LCv []) :
     HasType D Δ (Γ.killSet Alpha) ∅ v' τ' := by
   obtain ⟨τ'_v, hendSource⟩ :=
-    BC.Value.existsEndLifetimes (Γ.killSet Alpha) v.toBC
+    BC.Value.existsEndLifetimes (Γ.killSet Alpha) v.toBC hl
   have hsubv : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v'.toBC τ'_v :=
     hendv.toBCSubtype hD hwf hl hendSource
   exact BC.Subtype.trans hsubv

@@ -16,7 +16,7 @@ private theorem subtypedValSequence.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
   | nil => cases h; exact ⟨rfl, id⟩
   | cons τ views ih =>
       obtain ⟨u, hsub, htype, htail⟩ := h
-      obtain ⟨hz, hb⟩ := ih htail
+      obtain ⟨hz, hb⟩ := ih htail.2
       exact ⟨hz.trans hsub.zeroLoans, fun h => hb (hsub.borrowBound h)⟩
 
 /-- Giving back a subtyped payload contracts zero edges through its borrow id.

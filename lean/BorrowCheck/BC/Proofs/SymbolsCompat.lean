@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BC.Proofs.Symbols
 public import BorrowCheck.BC.Proofs.WellFormed
+public import BorrowCheck.BC.Proofs.HR.LCv
 
 @[expose] public section
 
@@ -106,116 +107,144 @@ theorem Value.allLifetimes_substSymbols (σ : SymbolId → SymbolId) (v : Value)
   | ifThenElse s a b iha ihb => simp only [Value.substSymbols, Value.allLifetimes, iha, ihb]
 
 /-- Symbol interpretation preserves the layout of a value whose lifetime-insensitive
-part is well formed, including unchanged bottom and constructor layout annotations. -/
+part is well formed and whose lifetimes outside the layout annotations are not
+bound, including unchanged bottom and constructor layout annotations. -/
 theorem Value.WellFormedL.compat_substSymbols {D : DeclCtx} {Δ : TyVarCtx}
-    {v : Value} (hw : v.WellFormedL D Δ) (σ : SymbolId → SymbolId) :
+    {v : Value} (hw : v.WellFormedL D Δ) (hcl : v.LCv []) (σ : SymbolId → SymbolId) :
     Compat D v (v.substSymbols σ) := by
-  revert hw
+  revert hw hcl
   induction v using Value.induct_open with
-  | lit l => intro _; simp only [Value.substSymbols]; exact .refl rfl
-  | var a => intro _; simp only [Value.substSymbols]; exact .refl rfl
+  | lit l => intro _ _; simp only [Value.substSymbols]; exact .refl rfl
+  | var a => intro _ _; simp only [Value.substSymbols]; exact .refl rfl
   | tuple vs ih =>
-      intro hw
+      intro hw hcl
       simp only [Value.substSymbols]
       rw [Value.WellFormedL.tuple_iff] at hw
+      simp only [Value.LCv, Values.LCv_iff] at hcl
       apply Compat.tuple rfl rfl (List.length_map ..).symm
       intro i hi
-      simpa only [List.getElem_map] using ih vs[i] (List.getElem_mem hi) (hw _ (List.getElem_mem hi))
+      simpa only [List.getElem_map] using ih vs[i] (List.getElem_mem hi)
+        (hw _ (List.getElem_mem hi)) (hcl _ (List.getElem_mem hi))
   | mutBorrow α p c ihp ihc =>
-      intro hw
+      intro hw hcl
       simp only [Value.substSymbols]
       rw [Value.WellFormedL.mutBorrow_iff] at hw
-      exact .mutBorrow rfl rfl (ihp hw.2.1) (ihc hw.2.2)
+      obtain ⟨α', rfl⟩ := LftVar.LC_nil_exists hcl.1
+      rw [← LftVar.monadLift_eq_ofOpt]
+      exact .mutBorrow rfl rfl (ihp hw.2.1 hcl.2.1) (ihc hw.2.2 hcl.2.2)
   | shrBorrow α v ih =>
-      intro hw
+      intro hw hcl
       simp only [Value.substSymbols]
       rw [Value.WellFormedL.shrBorrow_iff] at hw
-      exact .shrBorrow rfl rfl (ih hw)
+      obtain ⟨α', rfl⟩ := LftVar.LC_nil_exists hcl.1
+      rw [← LftVar.monadLift_eq_ofOpt]
+      exact .shrBorrow rfl rfl (ih hw hcl.2)
   | mutLoan α v ih =>
-      intro hw
+      intro hw hcl
       simp only [Value.substSymbols]
       rw [Value.WellFormedL.mutLoan_iff] at hw
-      exact (Compat.mutLoan rfl (ih hw)).trans (Compat.mutLoan rfl (.refl rfl)).symm
+      obtain ⟨α', rfl⟩ := LftVar.LC_nil_exists hcl.1
+      rw [← LftVar.monadLift_eq_ofOpt]
+      exact (Compat.mutLoan rfl (ih hw hcl.2)).trans (Compat.mutLoan rfl (.refl rfl)).symm
   | shrLoan α v ih =>
-      intro hw
+      intro hw hcl
       simp only [Value.substSymbols]
       rw [Value.WellFormedL.shrLoan_iff] at hw
-      exact (Compat.shrLoan rfl (ih hw)).trans (Compat.shrLoan rfl (.refl rfl)).symm
+      obtain ⟨α', rfl⟩ := LftVar.LC_nil_exists hcl.1
+      rw [← LftVar.monadLift_eq_ofOpt]
+      exact (Compat.shrLoan rfl (ih hw hcl.2)).trans (Compat.shrLoan rfl (.refl rfl)).symm
   | resBorrow α p β f ihp ihf =>
-      intro hw
+      intro hw hcl
       simp only [Value.substSymbols]
       rw [Value.WellFormedL.resBorrow_iff] at hw
-      exact (Compat.resBorrow rfl (.mutBorrow rfl rfl (ihf hw.2.2) (ihp hw.2.1))).trans
-        (Compat.resBorrow rfl (.refl rfl)).symm
+      obtain ⟨α', rfl⟩ := LftVar.LC_nil_exists hcl.1
+      obtain ⟨β', rfl⟩ := LftVar.LC_nil_exists hcl.2.2.1
+      rw [← LftVar.monadLift_eq_ofOpt, ← LftVar.monadLift_eq_ofOpt]
+      exact (Compat.resBorrow rfl (.mutBorrow rfl rfl (ihf hw.2.2 hcl.2.2.2)
+        (ihp hw.2.1 hcl.2.1))).trans (Compat.resBorrow rfl (.refl rfl)).symm
   | resLoan α p c β f ihp ihc ihf =>
-      intro hw
+      intro hw hcl
       simp only [Value.substSymbols]
       rw [Value.WellFormedL.resLoan_iff] at hw
-      have hp := ihp hw.2.2.1
-      have hc := ihc hw.2.2.2.1
-      have hf := ihf hw.2.2.2.2
+      obtain ⟨α', rfl⟩ := LftVar.LC_nil_exists hcl.1
+      obtain ⟨β', rfl⟩ := LftVar.LC_nil_exists hcl.2.2.2.1
+      have hp := ihp hw.2.2.1 hcl.2.1
+      have hc := ihc hw.2.2.2.1 hcl.2.2.1
+      have hf := ihf hw.2.2.2.2 hcl.2.2.2.2
       have hpc := hp.symm.trans (hw.1.trans hc)
       have hcf := hc.symm.trans (hw.1.symm.trans (hw.2.1.trans hf))
+      rw [← LftVar.monadLift_eq_ofOpt, ← LftVar.monadLift_eq_ofOpt]
       exact (Compat.resLoan rfl hw.1 (hw.1.symm.trans hw.2.1) hc).trans
         (Compat.resLoan rfl hpc hcf (.refl rfl)).symm
   | box v ih =>
-      intro hw
+      intro hw hcl
       simp only [Value.substSymbols]
       rw [Value.WellFormedL.box_iff] at hw
-      exact .box rfl rfl (ih hw)
+      exact .box rfl rfl (ih hw hcl)
   | adt T αs vs ih =>
-      intro hw
+      intro hw hcl
       simp only [Value.substSymbols]
       rw [Value.WellFormedL.adt_iff] at hw
+      have hcl₂ := Values.LCv_iff.mp hcl.2
+      have hfree : αs = (αs.map LftVar.toFree?).map LftVar.ofOpt := by
+        rw [List.map_map]
+        conv_lhs => rw [← List.map_id αs]
+        exact List.map_congr_left fun α hαm =>
+          (LftVar.ofOpt_toFree?_of_closed (hcl.1 α hαm)).symm
+      rw [hfree]
       apply Compat.adt rfl rfl rfl (List.length_map ..).symm
       intro i hi
       simpa only [List.getElem_map] using
-        ih vs[i] (List.getElem_mem hi) (hw.2 _ (List.getElem_mem hi))
+        ih vs[i] (List.getElem_mem hi) (hw.2 _ (List.getElem_mem hi)) (hcl₂ _ (List.getElem_mem hi))
   | cons T n ts vs iht ihv =>
-      intro hw
+      intro hw hcl
       simp only [Value.substSymbols]
       obtain ⟨hargs, ⟨T_d, hd, hlen, hn, hfields, hcompat⟩, hvalues⟩ :=
         Value.WellFormedL.cons_iff.mp hw
-      let αs : List (Option LftVar) := List.replicate T_d.lifetimes.length none
-      have hfold : Compat D (.cons T n ts vs) (.adt T αs ts) := by
+      let αs : List (Option Lifetime) := List.replicate T_d.lifetimes.length none
+      have hcl' := Values.LCv_iff.mp hcl
+      have hfold : Compat D (.cons T n ts vs) (.adt T (αs.map LftVar.ofOpt) ts) := by
         refine .consAdt rfl rfl hd (List.length_replicate ..) rfl
           (fun _ _ => .refl rfl) hn rfl hfields.symm ?_
         intro i hi
         exact (hcompat i (by omega) hi).symm
       have hrenamed : Compat D (.cons T n ts (vs.map (Value.substSymbols σ)))
-          (.adt T αs ts) := by
+          (.adt T (αs.map LftVar.ofOpt) ts) := by
         refine .consAdt rfl rfl hd (List.length_replicate ..) rfl
           (fun _ _ => .refl rfl) hn rfl ?_ ?_
         · simpa only [List.length_map] using hfields.symm
         · intro i hi
           have hiv : i < vs.length := by simpa only [List.length_map] using hi
           have hvi := ihv vs[i] (List.getElem_mem hiv) (hvalues vs[i] (List.getElem_mem hiv))
+            (hcl' vs[i] (List.getElem_mem hiv))
           simpa only [List.getElem_map] using hvi.symm.trans
             (hcompat i (by omega) hiv).symm
       exact hfold.trans hrenamed.symm
-  | bot v _ => intro _; simp only [Value.substSymbols]; exact .refl rfl
+  | bot v _ => intro _ _; simp only [Value.substSymbols]; exact .refl rfl
   | fnPtr n C τs τ _ _ ihopen =>
-      intro hw
+      intro hw hcl
       simp only [Value.substSymbols]
       rw [Value.WellFormedL.fnPtr_iff] at hw
       obtain ⟨βs, hlen, hC, hτs, hτ⟩ := hw
+      have hlen' : (βs.map some).length = n := by simp [hlen]
+      have hτsc := Values.LCv_iff.mp hcl.2.1
       refine Compat.fnPtr rfl rfl hlen hlen (List.length_map ..).symm hC hC ?_ ?_
       · intro k hk
         have h := (ihopen 0 (βs.map some)).1 τs[k] (List.getElem_mem hk)
-          (hτs _ (List.getElem_mem hk))
+          (hτs _ (List.getElem_mem hk)) (Value.LCv_openBody hlen' (hτsc _ (List.getElem_mem hk)))
         simpa only [List.getElem_map, Value.openBody, Value.substSymbols_openLft] using h
-      · have h := (ihopen 0 (βs.map some)).2 hτ
+      · have h := (ihopen 0 (βs.map some)).2 hτ (Value.LCv_openBody hlen' hcl.2.2)
         simpa only [Value.openBody, Value.substSymbols_openLft] using h
   | symbolic s l =>
-      intro _
+      intro _ _
       simp only [Value.substSymbols]
       exact (Compat.symbolic rfl (.refl rfl)).trans (Compat.symbolic rfl (.refl rfl)).symm
   | ifThenElse s a b iha ihb =>
-      intro hw
+      intro hw hcl
       simp only [Value.substSymbols]
       rw [Value.WellFormedL.ifThenElse_iff] at hw
-      have ha := iha hw.2.1
-      have hb := ihb hw.2.2
+      have ha := iha hw.2.1 hcl.1
+      have hb := ihb hw.2.2 hcl.2
       exact (Compat.ifThenElse rfl ha (hw.1.symm.trans ha)).trans
         (Compat.ifThenElse rfl (.refl rfl) (hb.symm.trans (hw.1.symm.trans ha))).symm
 
@@ -223,7 +252,7 @@ theorem Value.WellFormedL.compat_substSymbols {D : DeclCtx} {Δ : TyVarCtx}
 theorem Value.WellFormed.compat_substSymbols {D : DeclCtx} {Δ : TyVarCtx}
     {v : Value} (hw : v.WellFormed D Δ) (σ : SymbolId → SymbolId) :
     Compat D v (v.substSymbols σ) :=
-  hw.toL.compat_substSymbols σ
+  hw.toL.compat_substSymbols (Value.ClosedIn.toLCv hw.closed) σ
 
 theorem Compat.substSymbols_right {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
     (h : Compat D v w) (hw : w.WellFormed D Δ) (σ : SymbolId → SymbolId) :
@@ -237,9 +266,9 @@ theorem Compat.substSymbols_left {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
 
 theorem Compat.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
     (h : Compat D v w) (hv : v.WellFormedL D Δ) (hw : w.WellFormedL D Δ)
-    (σ : SymbolId → SymbolId) :
+    (hcv : v.LCv []) (hcw : w.LCv []) (σ : SymbolId → SymbolId) :
     Compat D (v.substSymbols σ) (w.substSymbols σ) :=
-  (hv.compat_substSymbols σ).symm.trans (h.trans (hw.compat_substSymbols σ))
+  (hv.compat_substSymbols hcv σ).symm.trans (h.trans (hw.compat_substSymbols hcw σ))
 
 theorem Compat.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
     (h : Compat D v w) (hv : v.WellFormed D Δ) (hw : w.WellFormed D Δ)
@@ -340,57 +369,61 @@ theorem Value.ClosedIn.substSymbols (σ : SymbolId → SymbolId) {A : List Nat} 
 /-- Symbol interpretation preserves the lifetime-insensitive part of
     well-formedness. -/
 theorem Value.WellFormedL.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {v : Value}
-    (hw : v.WellFormedL D Δ) (σ : SymbolId → SymbolId) :
+    (hw : v.WellFormedL D Δ) (hcl : v.LCv []) (σ : SymbolId → SymbolId) :
     (v.substSymbols σ).WellFormedL D Δ := by
-  revert hw
+  revert hw hcl
   induction v using Value.induct_open with
-  | lit l => intro hw; simpa only [Value.substSymbols] using hw
-  | var a => intro hw; simpa only [Value.substSymbols] using hw
+  | lit l => intro hw _; simpa only [Value.substSymbols] using hw
+  | var a => intro hw _; simpa only [Value.substSymbols] using hw
   | tuple vs ih =>
-      intro hw
+      intro hw hcl
       rw [Value.substSymbols, Value.WellFormedL.tuple_iff]
       rw [Value.WellFormedL.tuple_iff] at hw
+      simp only [Value.LCv, Values.LCv_iff] at hcl
       intro w hmem
       obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hmem
-      exact ih v hv (hw v hv)
+      exact ih v hv (hw v hv) (hcl v hv)
   | mutBorrow α p c ihp ihc =>
-      intro hw
+      intro hw hcl
       rw [Value.WellFormedL.mutBorrow_iff] at hw
       rw [Value.substSymbols, Value.WellFormedL.mutBorrow_iff]
-      exact ⟨Compat.substSymbolsRec hw.1 hw.2.1 hw.2.2 σ, ihp hw.2.1, ihc hw.2.2⟩
+      exact ⟨Compat.substSymbolsRec hw.1 hw.2.1 hw.2.2 hcl.2.1 hcl.2.2 σ, ihp hw.2.1 hcl.2.1,
+        ihc hw.2.2 hcl.2.2⟩
   | shrBorrow α v ih =>
-      intro hw
+      intro hw hcl
       rw [Value.WellFormedL.shrBorrow_iff] at hw
       rw [Value.substSymbols, Value.WellFormedL.shrBorrow_iff]
-      exact ih hw
+      exact ih hw hcl.2
   | mutLoan α v ih =>
-      intro hw
+      intro hw hcl
       rw [Value.WellFormedL.mutLoan_iff] at hw
       rw [Value.substSymbols, Value.WellFormedL.mutLoan_iff]
-      exact ih hw
+      exact ih hw hcl.2
   | shrLoan α v ih =>
-      intro hw
+      intro hw hcl
       rw [Value.WellFormedL.shrLoan_iff] at hw
       rw [Value.substSymbols, Value.WellFormedL.shrLoan_iff]
-      exact ih hw
+      exact ih hw hcl.2
   | resBorrow α p β f ihp ihf =>
-      intro hw
+      intro hw hcl
       rw [Value.WellFormedL.resBorrow_iff] at hw
       rw [Value.substSymbols, Value.WellFormedL.resBorrow_iff]
-      exact ⟨Compat.substSymbolsRec hw.1 hw.2.1 hw.2.2 σ, ihp hw.2.1, ihf hw.2.2⟩
+      exact ⟨Compat.substSymbolsRec hw.1 hw.2.1 hw.2.2 hcl.2.1 hcl.2.2.2 σ, ihp hw.2.1 hcl.2.1,
+        ihf hw.2.2 hcl.2.2.2⟩
   | resLoan α p c β f ihp ihc ihf =>
-      intro hw
+      intro hw hcl
       rw [Value.WellFormedL.resLoan_iff] at hw
       rw [Value.substSymbols, Value.WellFormedL.resLoan_iff]
-      exact ⟨Compat.substSymbolsRec hw.1 hw.2.2.1 hw.2.2.2.1 σ,
-        Compat.substSymbolsRec hw.2.1 hw.2.2.1 hw.2.2.2.2 σ,
-        ihp hw.2.2.1, ihc hw.2.2.2.1, ihf hw.2.2.2.2⟩
+      exact ⟨Compat.substSymbolsRec hw.1 hw.2.2.1 hw.2.2.2.1 hcl.2.1 hcl.2.2.1 σ,
+        Compat.substSymbolsRec hw.2.1 hw.2.2.1 hw.2.2.2.2 hcl.2.1 hcl.2.2.2.2 σ,
+        ihp hw.2.2.1 hcl.2.1, ihc hw.2.2.2.1 hcl.2.2.1, ihf hw.2.2.2.2 hcl.2.2.2.2⟩
   | box v ih =>
-      intro hw
+      intro hw hcl
       rw [Value.substSymbols, Value.WellFormedL.box_iff]
-      exact ih (Value.WellFormedL.box_iff.mp hw)
+      exact ih (Value.WellFormedL.box_iff.mp hw) hcl
   | adt T αs vs ih =>
-      intro hw
+      intro hw hcl
+      have hcl₂ := Values.LCv_iff.mp hcl.2
       rw [Value.WellFormedL.adt_iff] at hw
       rw [Value.substSymbols, Value.WellFormedL.adt_iff]
       obtain ⟨⟨T_d, hd, hα, hτ⟩, hargs⟩ := hw
@@ -398,9 +431,10 @@ theorem Value.WellFormedL.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {v : Value}
       · simpa only [List.length_map] using hτ
       · intro w hmem
         obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hmem
-        exact ih v hv (hargs v hv)
+        exact ih v hv (hargs v hv) (hcl₂ v hv)
   | cons T n ts vs iht ihv =>
-      intro hw
+      intro hw hcl
+      have hcl' := Values.LCv_iff.mp hcl
       rw [Value.WellFormedL.cons_iff] at hw
       rw [Value.substSymbols, Value.WellFormedL.cons_iff]
       obtain ⟨hargs, ⟨T_d, hd, hlen, hn, hfields, hcompat⟩, hvalues⟩ := hw
@@ -409,35 +443,40 @@ theorem Value.WellFormedL.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {v : Value}
       · intro i hi hiv
         have hiv' : i < vs.length := by simpa only [List.length_map] using hiv
         simpa only [List.getElem_map] using
-          (hcompat i hi hiv').trans ((hvalues vs[i] (List.getElem_mem hiv')).compat_substSymbols σ)
+          (hcompat i hi hiv').trans ((hvalues vs[i] (List.getElem_mem hiv')).compat_substSymbols
+            (hcl' vs[i] (List.getElem_mem hiv')) σ)
       · intro w hmem
         obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hmem
-        exact ihv v hv (hvalues v hv)
-  | bot v _ => intro hw; simpa only [Value.substSymbols] using hw
+        exact ihv v hv (hvalues v hv) (hcl' v hv)
+  | bot v _ => intro hw _; simpa only [Value.substSymbols] using hw
   | fnPtr n C τs τ _ _ ihopen =>
-      intro hw
+      intro hw hcl
       rw [Value.WellFormedL.fnPtr_iff] at hw
       rw [Value.substSymbols, Value.WellFormedL.fnPtr_iff]
       obtain ⟨βs, hlen, hC, hτs, hτ⟩ := hw
+      have hlen' : (βs.map some).length = n := by simp [hlen]
+      have hτsc := Values.LCv_iff.mp hcl.2.1
       refine ⟨βs, hlen, hC, ?_, ?_⟩
       · intro w hmem
         obtain ⟨τ', hτ', rfl⟩ := List.mem_map.mp hmem
         have h := (ihopen 0 (βs.map some)).1 τ' hτ' (hτs τ' hτ')
+          (Value.LCv_openBody hlen' (hτsc τ' hτ'))
         simpa only [Value.openBody, Value.substSymbols_openLft] using h
-      · have h := (ihopen 0 (βs.map some)).2 hτ
+      · have h := (ihopen 0 (βs.map some)).2 hτ (Value.LCv_openBody hlen' hcl.2.2)
         simpa only [Value.openBody, Value.substSymbols_openLft] using h
-  | symbolic s l => intro _; simp only [Value.substSymbols, Value.WellFormedL.symbolic_iff]
+  | symbolic s l => intro _ _; simp only [Value.substSymbols, Value.WellFormedL.symbolic_iff]
   | ifThenElse s a b iha ihb =>
-      intro hw
+      intro hw hcl
       rw [Value.WellFormedL.ifThenElse_iff] at hw
       rw [Value.substSymbols, Value.WellFormedL.ifThenElse_iff]
-      exact ⟨Compat.substSymbolsRec hw.1 hw.2.1 hw.2.2 σ, iha hw.2.1, ihb hw.2.2⟩
+      exact ⟨Compat.substSymbolsRec hw.1 hw.2.1 hw.2.2 hcl.1 hcl.2 σ, iha hw.2.1 hcl.1,
+        ihb hw.2.2 hcl.2⟩
 
 /-- Symbol interpretation preserves well-formedness. -/
 theorem Value.WellFormed.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {v : Value}
     (hw : v.WellFormed D Δ) (σ : SymbolId → SymbolId) :
     (v.substSymbols σ).WellFormed D Δ :=
-  (hw.toL.substSymbols σ).toWF (hw.closed.substSymbols σ)
+  (hw.toL.substSymbols (Value.ClosedIn.toLCv hw.closed) σ).toWF (hw.closed.substSymbols σ)
 
 end BorrowCheck.BC
 

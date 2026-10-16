@@ -100,14 +100,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact Finset.mem_union.mpr (Or.inl (Finset.mem_union.mpr
             (Or.inl (hr_i.loanSet_subset hℓ))))
         have hal_i : BC.Value.AllValidLifetimes Γ targetTypes[i] :=
-          BC.TypeDecl.fieldTypes_allLive hD hT (fun α hα => by
-              simp only [List.bind_eq_flatMap, List.pure_def, List.mem_flatMap,
-                List.mem_singleton] at hα
-              obtain ⟨a, ha, rfl⟩ := hα
-              have hlive := hal.1 a ha
-              cases a with
-              | none => exact hlive
-              | some a => exact hlive)
+          BC.TypeDecl.fieldTypes_allLive hD hT (fun α hα => hal.1 α hα)
             (BC.Values.AllValidLifetimes.of_mem hal.2.1) c (List.getElem_mem hiTarget)
         obtain ⟨target, hsubTarget, htoTarget, halTarget,
             hwfTarget, -, hmutTarget, hsharedTarget⟩ :=
@@ -146,10 +139,11 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact congrArg (BC.Value.cons T c τs)
       (Values.toBC_map_eq hlenTarget (fun i hi =>
         (hgood i (by omega) (by omega) (by omega) hi).2.1))
-  have hheader : (BC.Value.adt T αs τs).WellFormedL D Δ.toBC :=
+  have hheader : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedL D Δ.toBC :=
     BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hT, by simp [hαs αs rfl], hτs.symm⟩, (fun _x _hx => (hhead _x _hx).toL)⟩
   have hlayout :
-      (BC.Value.adt T (List.replicate T_d.lifetimes.length none) τs).WellFormedL D Δ.toBC :=
+      (BC.Value.adt T ((List.replicate T_d.lifetimes.length none).map BC.LftVar.ofOpt) τs).WellFormedL
+        D Δ.toBC :=
     BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hT, by simp, hτs.symm⟩, (fun _x _hx => (hhead _x _hx).toL)⟩
   have hlenLayout : targetTypes.length =
       (T_d.fieldTypes c (List.replicate T_d.lifetimes.length none) τs).length := by
@@ -161,14 +155,14 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     dsimp only
     intro τf hτf
     subst τf
-    simp only [Option.getD_none, List.bind_eq_flatMap, List.pure_def, List.flatMap_replicate,
-      BC.LftVar.ofOpt_none, List.flatten_replicate_singleton]
+    simp only [Option.getD_none]
     refine ⟨hlenTarget.trans hlenLayout, ?_, by simp⟩
     intro k hk hk'
     show BC.Compat D outs[k].toBC
       (T_d.fieldTypes c (List.replicate T_d.lifetimes.length none) τs)[k]
     rw [(hgood k (by omega) (by omega) (by omega) hk).2.1]
-    exact BC.TypeDecl.fieldTypes_compatRec hD hT hheader hlayout rfl k (by
+    have hcl : ∀ τ ∈ τs, τ.Closed := fun τ hτ => (hhead τ hτ).closed _
+    exact BC.TypeDecl.fieldTypes_compatRec hD hT hheader hlayout rfl hcl hcl k (by
       change k < targetTypes.length
       omega) hk'
   refine ⟨.adt T c true none τs outs,

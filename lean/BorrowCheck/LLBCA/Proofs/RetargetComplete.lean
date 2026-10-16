@@ -43,7 +43,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     exact hσ ▸ hal'
   obtain ⟨w, hsteps, he, hw, hl, hcount⟩ :=
     transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwt hto hal htargets hseq
-  obtain ⟨u, hsu, heu, htail⟩ := hsteps
+  obtain ⟨u, hsu, heu, -, htail⟩ := hsteps
   change u = w at htail
   subst u
   cases allowDead with

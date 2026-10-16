@@ -721,8 +721,8 @@ private theorem BC.Value.AllValidLifetimes.endLifetimes
           · exact BC.LftLive.addLives_iff.mpr (Or.inl (hmap α ha hb))
           · exact BC.LftLive.addLives_iff.mpr (Or.inr hb)
         · exact BC.LftLive.addLives_iff.mpr (Or.inr ha)
-      set X := BC.Value.fnPtr n (BC.LftVarConstraint.closeBody βs
-          (BC.endConstraints (Ξ₀.addLives βs) (BC.LftVarConstraint.openBody (βs.map some) C)))
+      set X := BC.Value.fnPtr n (BC.LftOptConstraint.closeBody βs
+          (BC.endConstraints (Ξ₀.addLives βs) (BC.LftVarConstraint.openFree (βs.map some) C)))
           τs' (τ''₀.closeBody βs) with hX
       obtain ⟨δs, hδlen, hδnd, hδout⟩ := BorrowCheck.BC.Lifetime.exists_fresh_list
         (Γ'.lifetimes ∪ X.allLifetimes) n
@@ -1197,7 +1197,7 @@ private theorem Value.AllValidLifetimes.endLifetimes
       refine ⟨fun α hα => ?_, ?_, ?_⟩
       · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hα
         rw [hαs i (by omega)]
-        unfold BorrowCheck.BC.LftCtx.endLftFree
+        unfold BorrowCheck.BC.LftCtx.endLft
         split
         · trivial
         · rename_i hd
@@ -2106,7 +2106,7 @@ private theorem Value.Frozen.endLifetimes
         rcases hγ : βs[i] with _ | γ
         · rw [hγ] at hfz; exact hfz.elim
         · rw [hγ] at hfz
-          unfold BorrowCheck.BC.LftCtx.endLftFree
+          unfold BorrowCheck.BC.LftCtx.endLft
           exact if_neg (fun hd => BC.LftDead.not_live (α := γ) hd (havoid γ hfz))
       refine ⟨βs', rfl, ?_, ?_⟩
       · rw [hfix]
@@ -2595,7 +2595,7 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
             intro i hi
             simp only [hm, List.length_map] at hi ⊢
             simp only [List.getElem_map, hαs i hi]
-            simp only [BC.LftCtx.endLftFree, BC.LftCtx.endLft]
+            simp only [BC.LftCtx.endLft, BC.LftCtx.endLft]
             split_ifs <;> simp_all [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt]
           · intro k hk
             have hkSource : k < υs.length := by omega

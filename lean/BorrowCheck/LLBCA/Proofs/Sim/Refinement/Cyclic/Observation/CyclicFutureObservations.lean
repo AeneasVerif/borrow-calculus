@@ -21,7 +21,7 @@ private theorem lower_member {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- Recover any old chosen future observation. This does not assert target
     ordinary-chain validity or retained-payload typing. -/
 theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {β : Option BC.LftVar}
+    {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {β : Option Lifetime}
     {τ_f τ'_f τ_view τ : BC.Value} {τs τs' xs : List BC.Value}
     (hbase : BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f)
     (hseq : List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) τs' τs)

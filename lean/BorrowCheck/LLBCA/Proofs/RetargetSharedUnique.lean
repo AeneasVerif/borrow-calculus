@@ -186,11 +186,11 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
   case shrLoan =>
     intro Α Λ source target inner inner' vis vis' ℓ α β
       hsource htarget hle hguard hinner ih Α' hΑ
-    have hinsert : (if vis' then insert (BC.LftVar.ofOpt β) Α else Α) ⊆
-        (if vis' then insert (BC.LftVar.ofOpt β) Α' else Α') := by
+    have hinsert : (if vis' then insert β Α else Α) ⊆
+        (if vis' then insert β Α' else Α') := by
       cases vis' with
       | false => simpa using hΑ
-      | true => simpa using Finset.insert_subset_insert (BC.LftVar.ofOpt β) hΑ
+      | true => simpa using Finset.insert_subset_insert β hΑ
     refine .shrLoan hsource htarget hle ?_ (ih _ hinsert)
     intro hvis
     rcases hguard hvis with hdead | ⟨γ, hγ, hγle⟩
@@ -251,11 +251,11 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
   case shrLoanRight =>
     intro Α Λ source target inner inner' vis ℓ α
       hsource htarget hfresh hfreshSource hguard hinner ih Α' hΑ
-    have hinsert : (if vis then insert (BC.LftVar.ofOpt α) Α else Α) ⊆
-        (if vis then insert (BC.LftVar.ofOpt α) Α' else Α') := by
+    have hinsert : (if vis then insert α Α else Α) ⊆
+        (if vis then insert α Α' else Α') := by
       cases vis with
       | false => simpa using hΑ
-      | true => simpa using Finset.insert_subset_insert (BC.LftVar.ofOpt α) hΑ
+      | true => simpa using Finset.insert_subset_insert α hΑ
     refine .shrLoanRight hsource htarget hfresh hfreshSource ?_
       (ih _ hinsert)
     intro hvis
@@ -295,8 +295,8 @@ theorem subtypedValSequence.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
   induction τs generalizing Λ v with
   | nil => exact h
   | cons τ τs ih =>
-      obtain ⟨v', hsub, hto, hrest⟩ := h
-      exact ⟨v', hsub.mono_alpha hΑ, hto, ih hrest⟩
+      obtain ⟨v', hsub, hto, hval, hrest⟩ := h
+      exact ⟨v', hsub.mono_alpha hΑ, hto, hval, ih hrest⟩
 
 /-- Align a well-formedness hypothesis and a subtyping step that carry
     *unrelated* enclosing-shared-loan sets, by relaxing both to their union. -/
@@ -710,7 +710,7 @@ theorem Value.SharedLoanTargets.chain {Δ : TyVarCtx}
     `Α = ∅` witness that stops them at `false` is
     `SL true ℓ none (SL false ℓ' none 42)` (`CAMPAIGN-STATE.md` §2.3). -/
 private theorem shrLoan_alpha_cases {Α : BC.LftSet} {vis : Bool}
-    {α γ : Option BC.LftVar} (hγ : γ ∈ (if vis then insert α Α else Α)) :
+    {α γ : Option Lifetime} (hγ : γ ∈ (if vis then insert α Α else Α)) :
     γ = α ∨ γ ∈ Α := by
   cases vis with
   | false => exact Or.inr (by simpa using hγ)
@@ -721,7 +721,7 @@ private theorem shrLoan_alpha_cases {Α : BC.LftSet} {vis : Bool}
 /-- `Subtype-SharedLoan`: the payload moves from the source loan's index to the
     target loan's. -/
 private theorem wf_shrLoan_step {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-    {allowDead vis vis' : Bool} {α β : Option BC.LftVar} {v : Value}
+    {allowDead vis vis' : Bool} {α β : Option Lifetime} {v : Value}
     (hle : BC.LftLe Γ α β)
     (hguard : vis' = false → BC.LftDead Γ β ∨ ∃ γ ∈ Α, BC.LftLe Γ β γ)
     (hwf : v.WellFormed D Δ Γ (if vis then insert α Α else Α) allowDead) :
@@ -743,7 +743,7 @@ private theorem wf_shrLoan_step {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
 /-- `Subtype-SharedLoan-Dead-Left`: a dead loan is dropped, so its lifetime
     leaves the index. -/
 private theorem wf_shrLoan_drop {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-    {allowDead vis : Bool} {α : Option BC.LftVar} {v : Value}
+    {allowDead vis : Bool} {α : Option Lifetime} {v : Value}
     (hdead : BC.LftDead Γ α)
     (hwf : v.WellFormed D Δ Γ (if vis then insert α Α else Α) allowDead) :
     v.WellFormed D Δ Γ Α allowDead := by
@@ -756,7 +756,7 @@ private theorem wf_shrLoan_drop {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
 /-- `Subtype-SharedLoan-Right`: a fresh loan is introduced above the payload,
     which only grows the index. -/
 private theorem wf_shrLoan_intro {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-    {vis : Bool} {allowDead : Bool} {α : Option BC.LftVar} {v : Value}
+    {vis : Bool} {allowDead : Bool} {α : Option Lifetime} {v : Value}
     (hwf : v.WellFormed D Δ Γ Α allowDead) :
     v.WellFormed D Δ Γ (if vis then insert α Α else Α) allowDead := by
   cases vis with
@@ -1113,7 +1113,6 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
       hsource htarget hle hguard hinner ih hwfS
     subst source
     subst target
-    simp only [BC.LftVar.monadLift_eq_ofOpt] at hle hguard
     have ih := ih (wf_shrLoan_step hle hguard hwfS.2)
     constructor
     intro Q ℓ α₀ τ₀ γ τ hread
@@ -1144,7 +1143,6 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     intro Α Λ source target inner vis k α
       hsource hdead hinner ih hwfS
     subst source
-    simp only [BC.LftVar.monadLift_eq_ofOpt] at hdead
     have ih := ih (wf_shrLoan_drop hdead hwfS.2)
     constructor
     intro Q ℓ α₀ τ₀ γ τ hread

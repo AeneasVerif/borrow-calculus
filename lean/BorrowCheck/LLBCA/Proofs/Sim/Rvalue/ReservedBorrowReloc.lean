@@ -245,7 +245,7 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
           subst old
           have hroot := hwf.bindingsWf (b, root) (List.mem_of_getElem? hget)
           have hout := hroot.write_pres hw hcut hloanWf
-            (by simp only [Value.toBC, BC.Value.shape]) hnoBot hpath
+            (by simp only [Value.toBC, BC.Value.shape]) hnoBot hpath hwf.declsWf
           exact update_forall (P := fun w => w.WellFormed D Δ Γ ∅)
             hget hwf.bindingsWf hout entry hmem
   · intro π vis k a₀ a f ts hr

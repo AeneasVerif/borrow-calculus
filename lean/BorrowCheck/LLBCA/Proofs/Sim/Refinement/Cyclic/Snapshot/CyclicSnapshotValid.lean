@@ -679,7 +679,7 @@ theorem Value.cyclicSnapshot_image_allValid_eh
         (hb.subread (.fakeMutLoan rfl rfl (.base rfl rfl)))⟩
   | shrLoan vis ℓ α child =>
       have hc := child.cyclicSnapshot_image_allValid_eh
-        (if vis then insert (BC.LftVar.ofOpt α) A else A) hal.2
+        (if vis then insert α A else A) hal.2
         (hb.subread (.shrLoan rfl rfl (.base rfl rfl)))
       cases vis with
       | false => simpa only [Value.toBC, BC.Value.AllValidLifetimes] using hc

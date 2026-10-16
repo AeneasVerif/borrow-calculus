@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BC.Reorganization
 public import BorrowCheck.BC.Proofs.Transitivity
+public import BorrowCheck.Tactics.SubstFree
 
 @[expose] public section
 
@@ -22,21 +23,27 @@ theorem Subtype.mutBorrow_selfBot_current {α : Option Lifetime} {p c : Value}
     Subtype D Δ (Γ.kill α) ∅ c p ∧ Forgettable D Δ Γ ∅ true c := by
   have hf := (Subtype.selfBot_iff_forgettable hD hw).mp hs
   cases hf with
-  | mutBorrow he ht hc => cases he; exact ⟨ht, hc⟩
+  | mutBorrow he ht hc =>
+    injection he
+    subst_free
+    exact ⟨ht, hc⟩
   | lit he | var he | tuple he | box he | shrBorrow he | mutLoan he | shrLoan he
   | resBorrow he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he => cases he
   | symbolic he => cases he
   | ifThenElse he => cases he
 
 /-- `Subtype.mutBorrow_selfBot_current` under structural well-formedness only. -/
-theorem Subtype.mutBorrow_selfBot_currentRec {α : Option LftVar} {p c : Value}
+theorem Subtype.mutBorrow_selfBot_currentRec {α : Option Lifetime} {p c : Value}
     (hD : D.WellFormed) (hw : (Value.mutBorrow α p c).WellFormedL D Δ)
     (hlc : (Value.mutBorrow α p c).LCv [])
     (hs : Subtype D Δ Γ ∅ (.mutBorrow α p c) (.bot (.mutBorrow α p c))) :
     Subtype D Δ (Γ.kill α) ∅ c p ∧ Forgettable D Δ Γ ∅ true c := by
   have hf := Forgettable.of_subtypeRecV (inside := false) hD hw hlc hs (.bot rfl)
   cases hf with
-  | mutBorrow he ht hc => cases he; exact ⟨ht, hc⟩
+  | mutBorrow he ht hc =>
+    injection he
+    subst_free
+    exact ⟨ht, hc⟩
   | lit he | var he | tuple he | box he | shrBorrow he | mutLoan he | shrLoan he
   | resBorrow he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he => cases he
   | symbolic he => cases he
@@ -60,6 +67,17 @@ theorem Subtype.selfBot_of_subtypeRec {a b : Value}
     Subtype D Δ Γ Α a (.bot a) :=
   .bot rfl rfl (Forgettable.of_subtypeRecV hD hw hlc (.transRule hs hg) (.bot rfl)) (.refl rfl)
 
+/-- The obligation `Endable-ReservedLoan` puts on a dead reserved loan. -/
+theorem Value.Endable.resLoan_bot {α β : Option Lifetime} {p c f : Value}
+    (he : (Value.resLoan α p c β f).Endable D Δ Γ) (hd : LftDead Γ α) :
+    Subtype D Δ Γ ∅ (.mutBorrow α p c) (.bot (.mutBorrow α p c)) := by
+  cases he with
+  | resLoan heq _ _ hdead =>
+    injection heq
+    subst_free
+    exact hdead hd
+  | _ => simp only [reduceCtorEq] at *
+
 theorem Value.Endable.resLoan_dead {α β : Option Lifetime} {p c f : Value}
     (hD : D.WellFormed) (hw : (Value.resLoan α p c β f).WellFormed D Δ)
     (he : (Value.resLoan α p c β f).Endable D Δ Γ) (hd : LftDead Γ α) :
@@ -67,11 +85,11 @@ theorem Value.Endable.resLoan_dead {α β : Option Lifetime} {p c f : Value}
   obtain ⟨hpc, -, hp, hc, -, hα, -⟩ := Value.WellFormed.resLoan_iff.mp hw
   have hb : (Value.mutBorrow α p c).WellFormed D Δ :=
     Value.WellFormed.mutBorrow_iff.mpr ⟨hpc, hp, hc, hα⟩
-  obtain ⟨ht, hforget⟩ := (he.2.2 hd).mutBorrow_selfBot_current hD hb
+  obtain ⟨ht, hforget⟩ := (he.resLoan_bot hd).mutBorrow_selfBot_current hD hb
   exact ⟨by simpa only [LftCtx.kill_eq_of_dead hd] using ht, hforget⟩
 
 /-- `Value.Endable.resLoan_dead` under structural well-formedness only. -/
-theorem Value.Endable.resLoan_deadRec {α β : Option LftVar} {p c f : Value}
+theorem Value.Endable.resLoan_deadRec {α β : Option Lifetime} {p c f : Value}
     (hD : D.WellFormed) (hw : (Value.resLoan α p c β f).WellFormedL D Δ)
     (hlc : (Value.resLoan α p c β f).LCv [])
     (he : (Value.resLoan α p c β f).Endable D Δ Γ) (hd : LftDead Γ α) :
@@ -80,7 +98,7 @@ theorem Value.Endable.resLoan_deadRec {α β : Option LftVar} {p c f : Value}
   have hb : (Value.mutBorrow α p c).WellFormedL D Δ :=
     Value.WellFormedL.mutBorrow_iff.mpr ⟨hpc, hp, hc⟩
   have hblc : (Value.mutBorrow α p c).LCv [] := ⟨hlc.1, hlc.2.1, hlc.2.2.1⟩
-  obtain ⟨ht, hforget⟩ := (he.2.2 hd).mutBorrow_selfBot_currentRec hD hb hblc
+  obtain ⟨ht, hforget⟩ := (he.resLoan_bot hd).mutBorrow_selfBot_currentRec hD hb hblc
   exact ⟨by simpa only [LftCtx.kill_eq_of_dead hd] using ht, hforget⟩
 
 end BorrowCheck.BC

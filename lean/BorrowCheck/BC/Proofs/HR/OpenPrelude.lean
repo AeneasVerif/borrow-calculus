@@ -1,8 +1,6 @@
 /-
-  BorrowCheck.BC.Proofs.HR.OpenPrelude — the lemmas about lifetime maps, shifting
-  and bound lifetimes that `HR/Open.lean` needs, kept upstream of
-  `BC.Proofs.Variance` so that the variance-soundness proof can open
-  function-pointer binders (`subtypeBlock_openK`). Proof-only.
+  BorrowCheck.BC.Proofs.HR.OpenPrelude — lemmas about lifetime maps, shifting
+  and bound lifetimes, kept upstream of `BC.Proofs.Variance`. Proof-only.
 -/
 module
 
@@ -12,46 +10,13 @@ public import BorrowCheck.BC.Proofs.SubstDecl
 
 namespace BorrowCheck.BC
 
-/-- Only a bound lifetime itself or a dead lifetime is below a bound lifetime. -/
-theorem LftLe.bound_right {Γ : LftCtx} {α β : Option LftVar} (h : LftLe Γ α β) :
-    ∀ {b : BoundLft}, β = some (.bound b) → α = some (.bound b) ∨ LftDead Γ α := by
-  induction h with
-  | refl heq => exact fun hb => .inl (heq.trans hb)
-  | assum => exact fun hb => by cases hb
-  | trans _ _ ih₁ ih₂ =>
-      intro b hb
-      rcases ih₂ hb with hmid | hdead
-      · exact ih₁ hmid
-      · rename_i h₁ _
-        exact .inr (hdead.leDead h₁)
-  | deadLe hd => exact fun _ => .inr hd
-
-/-- A bound lifetime is only below itself. -/
-theorem LftLe.bound_left {Γ : LftCtx} {α β : Option LftVar} (h : LftLe Γ α β) :
-    ∀ {b : BoundLft}, α = some (.bound b) → β = some (.bound b) := by
-  induction h with
-  | refl heq => exact fun hb => heq ▸ hb
-  | assum => exact fun hb => by cases hb
-  | trans _ _ ih₁ ih₂ => exact fun hb => ih₂ (ih₁ hb)
-  | deadLe hd =>
-      intro b hb
-      subst hb
-      cases hd
-
-/-- Shifting does not change a lifetime without bound part. -/
-@[simp] theorem LftVar.ofOpt_map_shift (c : Nat) (a : Option Lifetime) :
-    (LftVar.ofOpt a).map (LftVar.shift c) = LftVar.ofOpt a := by
-  rcases a with _ | a
-  · rfl
-  · rfl
-
 /-- Mapping the free part of a lifetime commutes with shifting its bound part. -/
 theorem LftVar.mapFree_map_shift (g : Option Lifetime → Option Lifetime) (c : Nat)
     (a : Option LftVar) :
     LftVar.mapFree g (a.map (LftVar.shift c)) = (LftVar.mapFree g a).map (LftVar.shift c) := by
   rcases a with _ | (a | ⟨d, i⟩)
-  · exact (LftVar.ofOpt_map_shift c _).symm
-  · exact (LftVar.ofOpt_map_shift c _).symm
+  · exact (LftVar.map_shift_ofOpt c _).symm
+  · exact (LftVar.map_shift_ofOpt c _).symm
   · by_cases h : c ≤ d
     · simp [LftVar.shift, h, LftVar.mapFree]
     · simp [LftVar.shift, h, LftVar.mapFree]
@@ -125,17 +90,6 @@ theorem Value.WellFormedL.cons_transport {D : DeclCtx} {δ : TyVarCtx}
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
     have hi' : i < ts.length := by simpa only [hh.length_eq] using hi
     exact ((hh.get hi' hi).wellFormedL_iff hD).mp (hargs _ (List.getElem_mem hi'))
-  have hheader : (Value.adt T (List.replicate T_d.lifetimes.length none) ts).WellFormedL D δ :=
-    Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, by simp, ht⟩, hargs⟩
-  have hheader' : (Value.adt T (List.replicate T_d.lifetimes.length none) ts').WellFormedL D δ :=
-    Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, by simp, ht.trans hh.length_eq⟩, hargs'⟩
-  have hshape : ts.map Value.shape = ts'.map Value.shape := by
-    apply List.ext_getElem
-    · simpa only [List.length_map] using hh.length_eq
-    · intro i hi hi'
-      simpa only [List.getElem_map, List.get_eq_getElem] using
-        (hh.get (by simpa only [List.length_map] using hi)
-          (by simpa only [List.length_map] using hi')).toShape
   have hlen' : (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts').length =
       vs'.length := by
     simpa only [TypeDecl.fieldTypes, List.length_map] using hlen.trans hv.length_eq
@@ -144,7 +98,8 @@ theorem Value.WellFormedL.cons_transport {D : DeclCtx} {δ : TyVarCtx}
   · intro i hi hi'
     have hiv : i < vs.length := by simpa only [hv.length_eq] using hi'
     have hif : i < (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts).length := by omega
-    have ht := TypeDecl.fieldTypes_compatRec hD hd hheader hheader' hshape i hif hi
+    have ht := TypeDecl.fieldTypes_compat_of_args hD hd rfl hh.length_eq
+      (fun j hj => hh.get hj (by rw [← hh.length_eq]; exact hj)) i hif hi
     exact ht.symm.trans ((hfields i hif hiv).trans (hv.get hiv hi'))
   · intro v hv'
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv'
@@ -152,11 +107,13 @@ theorem Value.WellFormedL.cons_transport {D : DeclCtx} {δ : TyVarCtx}
     exact (Compat.wellFormedL_iff hD (hv.get hi₀ hi)).mp
       (hvalues _ (List.getElem_mem hi₀))
 
-/-- A lifetime map preserves compatibility. -/
+/-- A lifetime map preserves compatibility, for closed types (compatibility only
+    relates free lifetimes). -/
 theorem Value.compat_mapOptLifetimesRec {D : DeclCtx} {δ : TyVarCtx}
     (hD : D.WellFormed) (σ : Option Lifetime → Option Lifetime) {τ : Value}
-    (hw : τ.WellFormedL D δ) : Compat D τ (τ.mapOptLifetimes σ) :=
-  Compat.ofShapeRec hw ((Value.WellFormedL.mapOptLifetimes_iff hD τ σ).mpr hw)
+    (hw : τ.WellFormedL D δ) (hc : τ.Closed) (hc' : (τ.mapOptLifetimes σ).Closed) :
+    Compat D τ (τ.mapOptLifetimes σ) :=
+  Compat.ofShapeRec hw ((Value.WellFormedL.mapOptLifetimes_iff hD τ σ).mpr hw) hc hc'
     (Value.shape_mapOptLifetimes σ τ).symm
 
 end BorrowCheck.BC

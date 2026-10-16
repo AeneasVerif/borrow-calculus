@@ -181,7 +181,8 @@ private theorem killOpt_eq_self_of {Ξ : LftCtx} {x : Option LftVar}
     (h : ∀ a, x = some (.free a) → LftLive Ξ a) : Ξ.killOpt x = x := by
   rcases x with _ | (a | b)
   · exact LftCtx.killOpt_none Ξ
-  · exact LftCtx.endLft_eq_self (h a rfl)
+  · simp only [LftCtx.killOpt, LftVar.mapFree, LftCtx.endLft_eq_self (α := some a) (h a rfl)]
+    rfl
   · exact LftCtx.killOpt_bound Ξ b
 
 /-- Two lifetime images of `τ` are related by `KillRel Ξ` when, on the lifetimes
@@ -293,7 +294,7 @@ theorem killRel_mapOpt {Ξ : LftCtx} {P : Option LftVar → Prop}
         rcases hm with hm | hm
         · exact (hgood c hc _ (Or.inl rfl)).1 a (LftVar.mem_freeLifetimes.mp hm)
         · exact (hgood c hc _ (Or.inr rfl)).1 a (LftVar.mem_freeLifetimes.mp hm)
-      rw [endConstraints_eq_self hlive]
+      rw [LftVarConstraint.mapFree_endLft_eq_self hlive]
       simp only [LftVarConstraint.mapFree, List.map_map]
       refine List.map_congr_left (fun c hc => ?_)
       simp only [Function.comp_apply, (hgood c hc _ (Or.inl rfl)).2,
@@ -558,79 +559,92 @@ theorem Value.isMoveable_mapOpt_transport {D : DeclCtx} {Δ : TyVarCtx}
       (LftVar.mapFree f α = none ↔ LftVar.mapFree h (LftVar.mapFree g α) = none)) :
     ∀ τ : Value, τ.LftsSat P → (τ.mapOptLifetimes f).isMoveable D Δ →
       ((τ.mapOptLifetimesNoLayout g).mapOptLifetimes h).isMoveable D Δ := by
-  let F : Value → Value := fun τ => τ.mapOptLifetimes f
-  let G : Value → Value := fun τ => (τ.mapOptLifetimesNoLayout g).mapOptLifetimes h
-  have hall : ∀ τs : List Value, (∀ τ ∈ τs, (F τ).isMoveable D Δ → (G τ).isMoveable D Δ) →
-      Values.isMoveable D Δ (τs.map F) → Values.isMoveable D Δ (τs.map G) := by
-    intro τs ih hm
-    induction τs with
-    | nil => trivial
-    | cons τ τs ihτs =>
-        exact ⟨ih τ (by simp) hm.1, ihτs (fun σ hσ => ih σ (by simp [hσ])) hm.2⟩
-  have hsel : ∀ (τs : List Value) (bs : List Bool),
-      (∀ τ ∈ τs, (F τ).isMoveable D Δ → (G τ).isMoveable D Δ) →
-      Values.isMoveableSel D Δ (τs.map F) bs → Values.isMoveableSel D Δ (τs.map G) bs := by
-    intro τs
-    induction τs with
-    | nil => intro _ _ _; trivial
-    | cons τ τs ihτs =>
-        intro bs ih hm
-        cases bs with
-        | nil => trivial
-        | cons b bs =>
-            exact ⟨fun hb => ih τ (by simp) (hm.1 hb),
-              ihτs bs (fun σ hσ => ih σ (by simp [hσ])) hm.2⟩
+  have hcl : ∀ α : Option LftVar, LftVar.Closed (LftVar.mapFree f α) →
+      LftVar.Closed (LftVar.mapFree h (LftVar.mapFree g α)) := fun α hα =>
+    LftVar.LC_mapFree h (LftVar.LC_mapFree g (LftVar.LC_of_mapFree f hα))
   intro τ
   induction τ using Value.induct with
-  | lit | mutBorrow | shrBorrow | resBorrow | box | bot | fnPtr | symbolic =>
+  | lit l =>
       intro _ _
-      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, Value.isMoveable]
+      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, Value.isMoveable_lit]
+  | box τ _ =>
+      intro _ _
+      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, Value.isMoveable_box]
+  | bot τ _ =>
+      intro _ _
+      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, Value.isMoveable_bot]
+  | fnPtr n C τs τ _ _ =>
+      intro _ _
+      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, Value.isMoveable_fnPtr]
+  | symbolic s l =>
+      intro _ _
+      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout,
+        Value.isMoveable_symbolic]
+  | mutBorrow α τ_p τ_c _ _ =>
+      intro _ hm
+      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout,
+        Value.isMoveable_mutBorrow] at hm ⊢
+      exact hcl α hm
+  | shrBorrow α τ _ =>
+      intro _ hm
+      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout,
+        Value.isMoveable_shrBorrow] at hm ⊢
+      exact hcl α hm
+  | resBorrow α p β f' _ _ =>
+      intro _ hm
+      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout,
+        Value.isMoveable_resBorrow] at hm ⊢
+      exact ⟨hcl α hm.1, hcl β hm.2⟩
   | var a =>
       intro _ hm
       simpa only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout,
-        Value.isMoveable] using hm
+        Value.isMoveable_var] using hm
   | tuple τs ih =>
       intro hP hm
       rw [Value.LftsSat, Values.lftsSat_iff] at hP
-      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, Value.isMoveable,
-        List.map_map] at hm ⊢
-      exact hall τs (fun τ hτ => ih τ hτ (hP τ hτ)) hm
+      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, Value.isMoveable_tuple,
+        List.map_map, List.forall_mem_map, Function.comp_apply] at hm ⊢
+      exact fun τ hτ => ih τ hτ (hP τ hτ) (hm τ hτ)
   | mutLoan α τ ih =>
       intro hP hm
       simp only [Value.LftsSat] at hP
       simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout,
-        Value.isMoveable] at hm ⊢
+        Value.isMoveable_mutLoan] at hm ⊢
       exact ⟨(hfgh α hP.1).mp hm.1, ih hP.2 hm.2⟩
   | shrLoan α τ ih =>
       intro hP hm
       simp only [Value.LftsSat] at hP
       simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout,
-        Value.isMoveable] at hm ⊢
+        Value.isMoveable_shrLoan] at hm ⊢
       exact ⟨(hfgh α hP.1).mp hm.1, ih hP.2 hm.2⟩
   | resLoan α p c β f' _ _ ihf =>
       intro hP hm
       simp only [Value.LftsSat] at hP
       simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout,
-        Value.isMoveable] at hm ⊢
+        Value.isMoveable_resLoan] at hm ⊢
       exact ⟨(hfgh α hP.1).mp hm.1, (hfgh β hP.2.1).mp hm.2.1, ihf hP.2.2.2.2 hm.2.2⟩
   | adt T αs τs ih =>
       intro hP hm
       rw [Value.LftsSat, Values.lftsSat_iff] at hP
-      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, Value.isMoveable,
-        List.map_map] at hm ⊢
-      obtain ⟨T_d, C, hd, hC, hs⟩ := hm
-      exact ⟨T_d, C, hd, hC, hsel τs C (fun τ hτ => ih τ hτ (hP.2 τ hτ)) hs⟩
+      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, Value.isMoveable_adt,
+        List.map_map, List.forall_mem_map, Function.comp_apply] at hm ⊢
+      obtain ⟨hαs, T_d, C, hd, hC, hs⟩ := hm
+      refine ⟨fun α hα => hcl α (hαs α hα), T_d, C, hd, hC, fun j hj hCj => ?_⟩
+      have hj' : j < τs.length := by simpa only [List.length_map] using hj
+      have hF := hs j (by simpa only [List.length_map] using hj') hCj
+      simp only [List.getElem_map, Function.comp_apply] at hF ⊢
+      exact ih _ (List.getElem_mem hj') (hP.2 _ (List.getElem_mem hj')) hF
   | cons T n τs υs _ ihυ =>
       intro hP hm
       rw [Value.LftsSat, Values.lftsSat_iff] at hP
-      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, Value.isMoveable,
-        List.map_map] at hm ⊢
-      exact hall υs (fun υ hυ => ihυ υ hυ (hP υ hυ)) hm
+      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, Value.isMoveable_cons,
+        List.map_map, List.forall_mem_map, Function.comp_apply] at hm ⊢
+      exact fun υ hυ => ihυ υ hυ (hP υ hυ) (hm υ hυ)
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro hP hm
       simp only [Value.LftsSat] at hP
       simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout,
-        Value.isMoveable] at hm ⊢
+        Value.isMoveable_ifThenElse] at hm ⊢
       exact ⟨ih₀ hP.1 hm.1, ih₁ hP.2 hm.2⟩
 
 /-! ### Forgettability along a lifetime map -/
@@ -681,55 +695,50 @@ theorem Forgettable.mapLive {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Ξ Γ : LftCtx} {inside : Bool} {τ : Value}
     (g : Option Lifetime → Option Lifetime) (σ : Lifetime → Lifetime)
     (hg : ∀ α a, g α = some a → LftLive Ξ a)
-    (hc : ∀ c ∈ Ξ.constraints,
-      LftLe Γ (some (.free (σ c.shorter))) (some (.free (σ c.longer))))
+    (hc : ∀ c ∈ Ξ.constraints, LftLe Γ (some (σ c.shorter)) (some (σ c.longer)))
     (ha : (τ.mapOptLifetimes g).ArityOk D)
     (h : Forgettable D Δ Ξ ∅ inside (τ.mapOptLifetimes g)) :
     Forgettable D Δ Γ ∅ inside (τ.mapOptLifetimes (fun α => (g α).map σ)) := by
   let F := Ξ.live
-  let αs : List (Option LftVar) := F.toList.map (fun β => some (LftVar.free (σ β)))
-  have hdead : ∀ {α}, LftDead Ξ α → LftDead Γ ((lftDecl F).substLftVar αs α) := by
+  let αs : List (Option Lifetime) := F.toList.map (fun β => some (σ β))
+  have hdead : ∀ {α : Option Lifetime}, LftDead Ξ α →
+      LftDead Γ (α.bind ((lftDecl F).lftArg αs)) := by
     intro α hα
     cases hα with
     | empty => exact .empty
     | @mem a hn =>
-        simp only [TypeDecl.substLftVar]
+        show LftDead Γ ((lftDecl F).lftArg αs a)
         rw [lftDecl_lftArg_none hn]
         exact .empty
   have hlft : LftSubstOk (lftDecl F) αs Ξ Γ := by
-    refine ⟨?_, hdead, fun γ b he => ?_⟩
-    · intro α β hl
-      induction hl with
-      | refl he => exact .refl (congrArg ((lftDecl F).substLftVar αs) he)
-      | @assum a b hcon =>
-          simp only [TypeDecl.substLftVar]
-          rw [lftDecl_lftArg (σ := σ) (Ξ.liveValid ⟨a, b⟩ hcon).1,
-            lftDecl_lftArg (σ := σ) (Ξ.liveValid ⟨a, b⟩ hcon).2]
-          exact hc _ hcon
-      | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
-      | deadLe hd => exact .deadLe (hdead hd)
-    · by_cases hγ : γ ∈ F
-      · rw [lftDecl_lftArg hγ] at he
-        cases he
-      · rw [lftDecl_lftArg_none hγ] at he
-        cases he
+    refine ⟨?_, hdead⟩
+    intro α β hl
+    induction hl with
+    | refl he => exact .refl (congrArg (·.bind ((lftDecl F).lftArg αs)) he)
+    | @assum a b hcon =>
+        show LftLe Γ ((lftDecl F).lftArg αs a) ((lftDecl F).lftArg αs b)
+        rw [lftDecl_lftArg (σ := σ) (Ξ.liveValid ⟨a, b⟩ hcon).1,
+          lftDecl_lftArg (σ := σ) (Ξ.liveValid ⟨a, b⟩ hcon).2]
+        exact hc _ hcon
+    | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
+    | deadLe hd => exact .deadLe (hdead hd)
   have hok : SubstOk D Δ Δ (lftDecl F) αs [] Ξ Γ :=
-    ⟨hlft, fun a hfa => by rw [lftDecl_tyArg]; exact .var rfl hfa,
-      fun a _ => by rw [lftDecl_tyArg]; trivial,
-      fun a hfa => by rw [lftDecl_tyArg]; exact fun _ _ _ _ _ => .var rfl hfa⟩
+    ⟨hlft, fun a hfa => by rw [lftDecl_tyArg]; exact .var rfl hfa⟩
   have hs := Forgettable.substDecl (T_d := lftDecl F) (αs := αs) (ρs := []) hD h Γ hok ha
-  have hαs : αs.map (·.map (LftVar.shift 0)) = αs := by
-    simp only [αs, List.map_map, Function.comp_def, Option.map_some, LftVar.shift]
-  have hk : ∀ x, (lftDecl F).substLftVar αs (LftVar.mapFree g x) =
+  have hαs : (αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0)) = αs.map LftVar.ofOpt :=
+    LftVar.map_map_ofOpt_shift 0 αs
+  have hk : ∀ x, (lftDecl F).substLftVar (αs.map LftVar.ofOpt) (LftVar.mapFree g x) =
       LftVar.mapFree (fun α => (g α).map σ) x := by
     have hval : ∀ o : Option Lifetime, (∀ a, o = some a → LftLive Ξ a) →
-        (lftDecl F).substLftVar αs (LftVar.ofOpt o) = LftVar.ofOpt (o.map σ) := by
+        (lftDecl F).substLftVar (αs.map LftVar.ofOpt) (LftVar.ofOpt o) =
+          LftVar.ofOpt (o.map σ) := by
       intro o ho
       cases o with
       | none => rfl
       | some a =>
           simp only [LftVar.ofOpt, TypeDecl.substLftVar, Option.map_some]
-          exact lftDecl_lftArg (ho a rfl)
+          rw [← TypeDecl.lftArg_map (f := LftVar.ofOpt) rfl, lftDecl_lftArg (ho a rfl)]
+          rfl
     intro x
     rcases x with _ | (a | b)
     · exact hval (g none) (hg none)

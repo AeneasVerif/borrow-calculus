@@ -27,6 +27,7 @@ public import BorrowCheck.BC.Proofs.Transitivity
 public import BorrowCheck.BC.Proofs.VarianceTransport
 public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.BC.Proofs.EndableSubst
+public import BorrowCheck.Tactics.SubstFree
 
 @[expose] public section
 
@@ -34,7 +35,7 @@ namespace BorrowCheck.BC
 
 /-- `δ` is subsumed at the index `F`: the side condition of
     Subtype-SharedLoan-Subsumed, as a predicate. -/
-def LftSubsumed (Γ : LftCtx) (F : LftSet) (δ : Option LftVar) : Prop :=
+def LftSubsumed (Γ : LftCtx) (F : LftSet) (δ : Option Lifetime) : Prop :=
   ∃ γ ∈ F, LftLe Γ δ γ
 
 /-- `A` is covered by `F ∪ G` up to subsumption: every member of `A` lies below
@@ -48,23 +49,23 @@ inductive SnapErasure (D : DeclCtx) (Γ : LftCtx) : LftSet → Value → Value �
   | tuple : ∀ {F : LftSet} {xs xs' : List Value} (hlen : xs.length = xs'.length),
       (∀ i (hi : i < xs.length), SnapErasure D Γ F xs[i] xs'[i]) →
       SnapErasure D Γ F (.tuple xs) (.tuple xs')
-  | mutBorrow : ∀ {F : LftSet} {α : Option LftVar} {p c c' : Value},
+  | mutBorrow : ∀ {F : LftSet} {α : Option Lifetime} {p c c' : Value},
       SnapErasure D Γ (LftSet.filterLe Γ α F) c c' →
       SnapErasure D Γ F (.mutBorrow α p c) (.mutBorrow α p c')
-  | mutLoan : ∀ {F : LftSet} {α : Option LftVar} {τ τ' : Value},
+  | mutLoan : ∀ {F : LftSet} {α : Option Lifetime} {τ τ' : Value},
       SnapErasure D Γ F τ τ' →
       SnapErasure D Γ F (.mutLoan α τ) (.mutLoan α τ')
-  | shrLoanKeep : ∀ {F : LftSet} {δ : Option LftVar} {τ τ' : Value},
+  | shrLoanKeep : ∀ {F : LftSet} {δ : Option Lifetime} {τ τ' : Value},
       SnapErasure D Γ F τ τ' →
       SnapErasure D Γ F (.shrLoan δ τ) (.shrLoan δ τ')
-  | shrLoanDrop : ∀ {F : LftSet} {δ : Option LftVar} {τ τ' : Value},
+  | shrLoanDrop : ∀ {F : LftSet} {δ : Option Lifetime} {τ τ' : Value},
       LftSubsumed Γ F δ →
       SnapErasure D Γ F τ τ' →
       SnapErasure D Γ F (.shrLoan δ τ) τ'
-  | resBorrow : ∀ {F : LftSet} {α β : Option LftVar} {p p' f : Value},
+  | resBorrow : ∀ {F : LftSet} {α β : Option Lifetime} {p p' f : Value},
       SnapErasure D Γ (LftSet.filterLe Γ β F) p p' →
       SnapErasure D Γ F (.resBorrow α p β f) (.resBorrow α p' β f)
-  | resLoan : ∀ {F : LftSet} {α β : Option LftVar} {p c c' f f' : Value},
+  | resLoan : ∀ {F : LftSet} {α β : Option Lifetime} {p c c' f f' : Value},
       SnapErasure D Γ (LftSet.filterLe Γ α F) c c' →
       SnapErasure D Γ F f f' →
       SnapErasure D Γ F (.resLoan α p c β f) (.resLoan α p c' β f')
@@ -72,14 +73,14 @@ inductive SnapErasure (D : DeclCtx) (Γ : LftCtx) : LftSet → Value → Value �
       SnapErasure D Γ F τ τ' →
       SnapErasure D Γ F (.box τ) (.box τ')
   | unfold : ∀ {F : LftSet} {T : String} {T_d : TypeDecl}
-      {αs : List (Option LftVar)} {τs υs : List Value},
+      {αs : List (Option Lifetime)} {τs υs : List Value},
       D.HasTypeDecl T T_d →
       T_d.constructors.length = 1 →
       αs.length = T_d.lifetimes.length →
       (hlen : (T_d.fieldTypes 0 αs τs).length = υs.length) →
       (∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
         SnapErasure D Γ F (T_d.fieldTypes 0 αs τs)[k] υs[k]) →
-      SnapErasure D Γ F (.adt T αs τs) (.cons T 0 τs υs)
+      SnapErasure D Γ F (.adt T (αs.map LftVar.ofOpt) τs) (.cons T 0 τs υs)
   | cons : ∀ {F : LftSet} {T : String} {n : Nat} {τs υs υs' : List Value}
       (hlen : υs.length = υs'.length),
       (∀ k (hk : k < υs.length), SnapErasure D Γ F υs[k] υs'[k]) →
@@ -172,8 +173,8 @@ theorem compat (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Value}
   (h.sound (Δ := Δ)).toCompat hD hx
 
 private theorem fieldTypes_LC (hD : D.WellFormed) {T : String} {T_d : TypeDecl} {n : Nat}
-    {αs : List (Option LftVar)} {τs : List Value} (hd : D.HasTypeDecl T T_d)
-    (hα : ∀ α ∈ αs, LftVar.ClosedIn [] α) (hτ : Values.ClosedIn [] τs) :
+    {αs : List (Option Lifetime)} {τs : List Value} (hd : D.HasTypeDecl T T_d)
+    (hτ : Values.ClosedIn [] τs) :
     ∀ k (hk : k < (T_d.fieldTypes n αs τs).length), (T_d.fieldTypes n αs τs)[k].ClosedIn [] := by
   intro k hk
   have hk' : k < (T_d.ctor n).fields.length := by
@@ -185,7 +186,8 @@ private theorem fieldTypes_LC (hD : D.WellFormed) {T : String} {T_d : TypeDecl} 
     | some C => simpa using List.mem_of_getElem? hn
   have hfield := (hD.1 T T_d hd).2.1 (T_d.ctor n) hmem k hk'
   simp only [TypeDecl.fieldTypes, List.getElem_map]
-  exact Value.LC_substDecl _ [] αs τs hfield.closed hα hτ
+  exact Value.LC_substDecl _ [] (αs.map LftVar.ofOpt) τs hfield.closed
+    (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα) hτ
 
 /-- An erasure of a value is compatible with it (lifetime-independent part). -/
 theorem compatRec (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Value}
@@ -222,7 +224,7 @@ theorem lc (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Value}
       rw [Values.LC_iff]
       intro y hy
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hy
-      exact ih k (by omega) (fieldTypes_LC hD hd hx.1 hx.2 k (by omega))
+      exact ih k (by omega) (fieldTypes_LC hD hd hx.2 k (by omega))
   | cons hlen _ ih =>
       intro hx
       refine ⟨hx.1, ?_⟩
@@ -258,7 +260,7 @@ theorem lcv (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Value}
       rw [Values.LCv_iff]
       intro y hy
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hy
-      exact ih k (by omega) (TypeDecl.fieldTypes_LCv hD hd hx.1 hx.2 k (by omega))
+      exact ih k (by omega) (TypeDecl.fieldTypes_LCv hD hd hx.2 k (by omega))
   | cons hlen _ ih =>
       intro hx
       have hυ := Values.LCv_iff.mp hx
@@ -286,7 +288,7 @@ theorem exists_list {n : Nat} {P : Nat → Value → Prop} (h : ∀ i, i < n →
   exact Classical.choose_spec (h i (by simpa using hi))
 
 /-- Filtering below a longer lifetime preserves subsumption. -/
-theorem filterLe_subsumed {Γ : LftCtx} {μ₁ μ₂ : Option LftVar} {F₁ F₂ : LftSet}
+theorem filterLe_subsumed {Γ : LftCtx} {μ₁ μ₂ : Option Lifetime} {F₁ F₂ : LftSet}
     (hμ : LftLe Γ μ₁ μ₂) (h : ∀ a ∈ F₁, LftSubsumed Γ F₂ a) :
     ∀ a ∈ LftSet.filterLe Γ μ₁ F₁, LftSubsumed Γ (LftSet.filterLe Γ μ₂ F₂) a := by
   intro a ha
@@ -299,7 +301,7 @@ theorem subsumed_self {Γ : LftCtx} {F : LftSet} : ∀ a ∈ F, LftSubsumed Γ F
 
 end SnapErasure
 
-theorem LftCovers.filterLe {Γ : LftCtx} {A F G : LftSet} (μ : Option LftVar)
+theorem LftCovers.filterLe {Γ : LftCtx} {A F G : LftSet} (μ : Option Lifetime)
     (h : LftCovers Γ A F G) :
     LftCovers Γ (LftSet.filterLe Γ μ A) (LftSet.filterLe Γ μ F)
       (LftSet.filterLe Γ μ G) := by
@@ -309,7 +311,7 @@ theorem LftCovers.filterLe {Γ : LftCtx} {A F G : LftSet} (μ : Option LftVar)
   · exact Or.inl ⟨a, LftSet.mem_filterLe.mpr ⟨hv, hle, c, hc, .trans hab hbc⟩, .refl rfl⟩
   · exact Or.inr ⟨a, LftSet.mem_filterLe.mpr ⟨hv, hle, c, hc, .trans hab hbc⟩, .refl rfl⟩
 
-theorem LftCovers.insert_keep {Γ : LftCtx} {A F G : LftSet} (β : Option LftVar)
+theorem LftCovers.insert_keep {Γ : LftCtx} {A F G : LftSet} (β : Option Lifetime)
     (h : LftCovers Γ A F G) : LftCovers Γ (insert β A) F (insert β G) := by
   intro a ha
   rcases Finset.mem_insert.mp ha with rfl | ha
@@ -318,7 +320,7 @@ theorem LftCovers.insert_keep {Γ : LftCtx} {A F G : LftSet} (β : Option LftVar
     · exact Or.inl hF
     · exact Or.inr ⟨c, Finset.mem_insert_of_mem hc, hac⟩
 
-theorem LftCovers.insert_drop {Γ : LftCtx} {A F G : LftSet} {β : Option LftVar}
+theorem LftCovers.insert_drop {Γ : LftCtx} {A F G : LftSet} {β : Option Lifetime}
     (hβ : LftSubsumed Γ F β) (h : LftCovers Γ A F G) : LftCovers Γ (insert β A) F G := by
   intro a ha
   rcases Finset.mem_insert.mp ha with rfl | ha
@@ -329,43 +331,39 @@ theorem LftCovers.empty {Γ : LftCtx} {F G : LftSet} : LftCovers Γ ∅ F G := b
   intro a ha
   simp at ha
 
-theorem LftCovers.kill {Γ : LftCtx} {A F G : LftSet} (α : Option LftVar)
+theorem LftCovers.kill {Γ : LftCtx} {A F G : LftSet} (α : Option Lifetime)
     (h : LftCovers Γ A F G) : LftCovers (Γ.kill α) A F G := by
   intro a ha
   rcases h a ha with ⟨c, hc, hac⟩ | ⟨c, hc, hac⟩
   · exact Or.inl ⟨c, hc, hac.kill_mono α⟩
   · exact Or.inr ⟨c, hc, hac.kill_mono α⟩
 
-theorem LftLe.kill_live_inv {Γ : LftCtx} {α a b : Option LftVar}
+theorem LftLe.kill_live_inv {Γ : LftCtx} {α a b : Option Lifetime}
     (h : LftLe (Γ.kill α) a b) (hlive : LftLiveNonempty (Γ.kill α) a) : LftLe Γ a b := by
-  rcases α with _ | ⟨α⟩ | c
+  rcases α with _ | α
   · exact h
   · exact h.killSet_live_inv hlive
-  · exact h
 
-theorem LftLiveNonempty.of_kill {Γ : LftCtx} {α a : Option LftVar}
+theorem LftLiveNonempty.of_kill {Γ : LftCtx} {α a : Option Lifetime}
     (h : LftLiveNonempty (Γ.kill α) a) : LftLiveNonempty Γ a := by
-  rcases a with _ | ⟨a⟩ | c
+  rcases a with _ | a
   · exact h.elim
-  · rcases α with _ | ⟨α⟩ | c
+  · rcases α with _ | α
     · exact h
     · exact (LftLive.kill_some_iff.mp h).1
-    · exact h
-  · exact h.elim
 
 /-- A lifetime live in `Γ` and not dead in `Γ'` is live in `Γ'`. -/
-theorem LftLiveNonempty.of_not_dead_of_live {Γ Γ' : LftCtx} {a : Option LftVar}
+theorem LftLiveNonempty.of_not_dead_of_live {Γ Γ' : LftCtx} {a : Option Lifetime}
     (hla : LftLiveNonempty Γ a) (hd : ¬ LftDead Γ' a) : LftLiveNonempty Γ' a := by
   by_contra hn
-  exact hd (LftDead.of_not_liveNonempty (hla.ne_bound) hn)
+  exact hd (LftDead.of_not_liveNonempty hn)
 
 /-- `LftLe.kill_live_inv` for a source that is not dead in the killed context. -/
-theorem LftLe.kill_not_dead_inv {Γ : LftCtx} {α a b : Option LftVar}
+theorem LftLe.kill_not_dead_inv {Γ : LftCtx} {α a b : Option Lifetime}
     (h : LftLe (Γ.kill α) a b) (hd : ¬ LftDead (Γ.kill α) a) : LftLe Γ a b := by
-  rcases a with _ | ⟨a⟩ | c
+  rcases a with _ | a
   · exact (hd .empty).elim
   · exact h.kill_live_inv (by_contra fun hn => hd (.mem hn))
-  · exact .refl (h.bound_left rfl).symm
 
 namespace SnapErasure
 
@@ -397,7 +395,7 @@ theorem mono {Γ : LftCtx} {F₁ : LftSet} {x y : Value} (h : SnapErasure D Γ F
   | ifThenElse _ _ ih₀ ih₁ => exact fun hF => .ifThenElse (ih₀ hF) (ih₁ hF)
 
 /-- Lifting an erasure below a shorter lifetime to a longer one. -/
-theorem lift {Γ : LftCtx} {F : LftSet} {μ₁ μ₂ : Option LftVar} {x y : Value}
+theorem lift {Γ : LftCtx} {F : LftSet} {μ₁ μ₂ : Option Lifetime} {x y : Value}
     (hμ : LftLe Γ μ₁ μ₂) (h : SnapErasure D Γ (LftSet.filterLe Γ μ₁ F) x y) :
     SnapErasure D Γ (LftSet.filterLe Γ μ₂ F) x y :=
   h.mono (filterLe_subsumed hμ subsumed_self)
@@ -412,78 +410,13 @@ theorem union_right {Γ : LftCtx} {F G : LftSet} {x y : Value} (h : SnapErasure 
     SnapErasure D Γ (F ∪ G) x y :=
   h.mono fun a ha => ⟨a, Finset.mem_union_right _ ha, .refl rfl⟩
 
-private theorem filterLe_union {Γ : LftCtx} {μ : Option LftVar} {F G : LftSet} {x y : Value}
+private theorem filterLe_union {Γ : LftCtx} {μ : Option Lifetime} {F G : LftSet} {x y : Value}
     (h : SnapErasure D Γ (LftSet.filterLe Γ μ F ∪ LftSet.filterLe Γ μ G) x y) :
     SnapErasure D Γ (LftSet.filterLe Γ μ (F ∪ G)) x y := by
   refine h.mono fun a ha => ⟨a, ?_, .refl rfl⟩
   rcases Finset.mem_union.mp ha with ha | ha
   · exact LftSet.filterLe_mono Finset.subset_union_left ha
   · exact LftSet.filterLe_mono Finset.subset_union_right ha
-
-/-- Two successive erasures compose into one erasure at the union index. -/
-theorem trans {Γ : LftCtx} {F : LftSet} {x y : Value} (h₁ : SnapErasure D Γ F x y) :
-    ∀ {G : LftSet} {z : Value}, SnapErasure D Γ G y z → SnapErasure D Γ (F ∪ G) x z := by
-  induction h₁ with
-  | refl => exact fun h₂ => h₂.union_right
-  | tuple hlen _ ih =>
-      intro G z h₂
-      cases h₂ with
-      | refl => exact .tuple hlen fun i hi => ih i hi .refl
-      | tuple hlen₂ h₂ =>
-          exact .tuple (hlen.trans hlen₂) fun i hi => ih i hi (h₂ i (by omega))
-  | mutBorrow _ ih =>
-      intro G z h₂
-      cases h₂ with
-      | refl => exact .mutBorrow (filterLe_union (ih .refl))
-      | mutBorrow h₂ => exact .mutBorrow (filterLe_union (ih h₂))
-  | mutLoan _ ih =>
-      intro G z h₂
-      cases h₂ with
-      | refl => exact .mutLoan (ih .refl)
-      | mutLoan h₂ => exact .mutLoan (ih h₂)
-  | shrLoanKeep _ ih =>
-      intro G z h₂
-      cases h₂ with
-      | refl => exact .shrLoanKeep (ih .refl)
-      | shrLoanKeep h₂ => exact .shrLoanKeep (ih h₂)
-      | shrLoanDrop hs h₂ =>
-          obtain ⟨γ, hγ, hle⟩ := hs
-          exact .shrLoanDrop ⟨γ, Finset.mem_union_right _ hγ, hle⟩ (ih h₂)
-  | shrLoanDrop hs _ ih =>
-      intro G z h₂
-      obtain ⟨γ, hγ, hle⟩ := hs
-      exact .shrLoanDrop ⟨γ, Finset.mem_union_left _ hγ, hle⟩ (ih h₂)
-  | resBorrow _ ih =>
-      intro G z h₂
-      cases h₂ with
-      | refl => exact .resBorrow (filterLe_union (ih .refl))
-      | resBorrow h₂ => exact .resBorrow (filterLe_union (ih h₂))
-  | resLoan _ _ ihc ihf =>
-      intro G z h₂
-      cases h₂ with
-      | refl => exact .resLoan (filterLe_union (ihc .refl)) (ihf .refl)
-      | resLoan hc₂ hf₂ => exact .resLoan (filterLe_union (ihc hc₂)) (ihf hf₂)
-  | box _ ih =>
-      intro G z h₂
-      cases h₂ with
-      | refl => exact .box (ih .refl)
-      | box h₂ => exact .box (ih h₂)
-  | unfold hd hone hlenα hlen _ ih =>
-      intro G z h₂
-      cases h₂ with
-      | refl => exact .unfold hd hone hlenα hlen fun k hk => ih k hk .refl
-      | cons hlen₂ h₂ =>
-          exact .unfold hd hone hlenα (hlen.trans hlen₂) fun k hk => ih k hk (h₂ k (by omega))
-  | cons hlen _ ih =>
-      intro G z h₂
-      cases h₂ with
-      | refl => exact .cons hlen fun k hk => ih k hk .refl
-      | cons hlen₂ h₂ => exact .cons (hlen.trans hlen₂) fun k hk => ih k hk (h₂ k (by omega))
-  | ifThenElse _ _ ih₀ ih₁ =>
-      intro G z h₂
-      cases h₂ with
-      | refl => exact .ifThenElse (ih₀ .refl) (ih₁ .refl)
-      | ifThenElse h₀ h₁ => exact .ifThenElse (ih₀ h₀) (ih₁ h₁)
 
 /-! ### Inversion on the head of the erased value -/
 
@@ -503,29 +436,41 @@ theorem inv_symbolic {Γ : LftCtx} {F : LftSet} {s : SymbolId} {t : Literal.Ty} 
   cases h with
   | refl => rfl
 
-theorem inv_shrBorrow {Γ : LftCtx} {F : LftSet} {α : Option LftVar} {τ y : Value}
+theorem inv_shrBorrow {Γ : LftCtx} {F : LftSet} {α : Option Lifetime} {τ y : Value}
     (h : SnapErasure D Γ F (.shrBorrow α τ) y) : y = .shrBorrow α τ := by
+  generalize hx : (Value.shrBorrow α τ) = x at h
   cases h with
   | refl => rfl
+  | _ => simp only [reduceCtorEq] at hx
 
 theorem inv_bot {Γ : LftCtx} {F : LftSet} {τ y : Value}
     (h : SnapErasure D Γ F (.bot τ) y) : y = .bot τ := by
   cases h with
   | refl => rfl
 
-theorem inv_mutBorrow {Γ : LftCtx} {F : LftSet} {α : Option LftVar} {p c y : Value}
+theorem inv_mutBorrow {Γ : LftCtx} {F : LftSet} {α : Option Lifetime} {p c y : Value}
     (h : SnapErasure D Γ F (.mutBorrow α p c) y) :
     ∃ c', y = .mutBorrow α p c' ∧ SnapErasure D Γ (LftSet.filterLe Γ α F) c c' := by
+  generalize hx : (Value.mutBorrow α p c) = x at h
   cases h with
-  | refl => exact ⟨c, rfl, .refl⟩
-  | mutBorrow h => exact ⟨_, rfl, h⟩
+  | refl => subst hx; exact ⟨c, rfl, .refl⟩
+  | mutBorrow h =>
+    injection hx
+    subst_free
+    exact ⟨_, rfl, h⟩
+  | _ => simp only [reduceCtorEq] at hx
 
-theorem inv_mutLoan {Γ : LftCtx} {F : LftSet} {α : Option LftVar} {τ y : Value}
+theorem inv_mutLoan {Γ : LftCtx} {F : LftSet} {α : Option Lifetime} {τ y : Value}
     (h : SnapErasure D Γ F (.mutLoan α τ) y) :
     ∃ τ', y = .mutLoan α τ' ∧ SnapErasure D Γ F τ τ' := by
+  generalize hx : (Value.mutLoan α τ) = x at h
   cases h with
-  | refl => exact ⟨τ, rfl, .refl⟩
-  | mutLoan h => exact ⟨_, rfl, h⟩
+  | refl => subst hx; exact ⟨τ, rfl, .refl⟩
+  | mutLoan h =>
+    injection hx
+    subst_free
+    exact ⟨_, rfl, h⟩
+  | _ => simp only [reduceCtorEq] at hx
 
 theorem inv_box {Γ : LftCtx} {F : LftSet} {τ y : Value}
     (h : SnapErasure D Γ F (.box τ) y) : ∃ τ', y = .box τ' ∧ SnapErasure D Γ F τ τ' := by
@@ -533,29 +478,47 @@ theorem inv_box {Γ : LftCtx} {F : LftSet} {τ y : Value}
   | refl => exact ⟨τ, rfl, .refl⟩
   | box h => exact ⟨_, rfl, h⟩
 
-theorem inv_shrLoan {Γ : LftCtx} {F : LftSet} {δ : Option LftVar} {τ y : Value}
+theorem inv_shrLoan {Γ : LftCtx} {F : LftSet} {δ : Option Lifetime} {τ y : Value}
     (h : SnapErasure D Γ F (.shrLoan δ τ) y) :
     (∃ τ', y = .shrLoan δ τ' ∧ SnapErasure D Γ F τ τ') ∨
       (LftSubsumed Γ F δ ∧ SnapErasure D Γ F τ y) := by
+  generalize hx : (Value.shrLoan δ τ) = x at h
   cases h with
-  | refl => exact Or.inl ⟨τ, rfl, .refl⟩
-  | shrLoanKeep h => exact Or.inl ⟨_, rfl, h⟩
-  | shrLoanDrop hs h => exact Or.inr ⟨hs, h⟩
+  | refl => subst hx; exact Or.inl ⟨τ, rfl, .refl⟩
+  | shrLoanKeep h =>
+    injection hx
+    subst_free
+    exact Or.inl ⟨_, rfl, h⟩
+  | shrLoanDrop hs h =>
+    injection hx
+    subst_free
+    exact Or.inr ⟨hs, h⟩
+  | _ => simp only [reduceCtorEq] at hx
 
-theorem inv_resBorrow {Γ : LftCtx} {F : LftSet} {α β : Option LftVar} {p f y : Value}
+theorem inv_resBorrow {Γ : LftCtx} {F : LftSet} {α β : Option Lifetime} {p f y : Value}
     (h : SnapErasure D Γ F (.resBorrow α p β f) y) :
     ∃ p', y = .resBorrow α p' β f ∧ SnapErasure D Γ (LftSet.filterLe Γ β F) p p' := by
+  generalize hx : (Value.resBorrow α p β f) = x at h
   cases h with
-  | refl => exact ⟨p, rfl, .refl⟩
-  | resBorrow h => exact ⟨_, rfl, h⟩
+  | refl => subst hx; exact ⟨p, rfl, .refl⟩
+  | resBorrow h =>
+    injection hx
+    subst_free
+    exact ⟨_, rfl, h⟩
+  | _ => simp only [reduceCtorEq] at hx
 
-theorem inv_resLoan {Γ : LftCtx} {F : LftSet} {α β : Option LftVar} {p c f y : Value}
+theorem inv_resLoan {Γ : LftCtx} {F : LftSet} {α β : Option Lifetime} {p c f y : Value}
     (h : SnapErasure D Γ F (.resLoan α p c β f) y) :
     ∃ c' f', y = .resLoan α p c' β f' ∧
       SnapErasure D Γ (LftSet.filterLe Γ α F) c c' ∧ SnapErasure D Γ F f f' := by
+  generalize hx : (Value.resLoan α p c β f) = x at h
   cases h with
-  | refl => exact ⟨c, f, rfl, .refl, .refl⟩
-  | resLoan hc hf => exact ⟨_, _, rfl, hc, hf⟩
+  | refl => subst hx; exact ⟨c, f, rfl, .refl, .refl⟩
+  | resLoan hc hf =>
+    injection hx
+    subst_free
+    exact ⟨_, _, rfl, hc, hf⟩
+  | _ => simp only [reduceCtorEq] at hx
 
 theorem inv_ifThenElse {Γ : LftCtx} {F : LftSet} {s : SymbolId} {τ₀ τ₁ y : Value}
     (h : SnapErasure D Γ F (.ifThenElse s τ₀ τ₁) y) :
@@ -581,17 +544,81 @@ theorem inv_cons {Γ : LftCtx} {F : LftSet} {T : String} {n : Nat} {τs υs : Li
   | refl => exact ⟨υs, rfl, rfl, fun _ _ => .refl⟩
   | cons hlen h => exact ⟨_, rfl, hlen, h⟩
 
-theorem inv_adt {Γ : LftCtx} {F : LftSet} {T : String} {αs : List (Option LftVar)}
-    {τs : List Value} {y : Value} (h : SnapErasure D Γ F (.adt T αs τs) y) :
-    y = .adt T αs τs ∨
+theorem inv_adt {Γ : LftCtx} {F : LftSet} {T : String} {αs : List (Option Lifetime)}
+    {τs : List Value} {y : Value} (h : SnapErasure D Γ F (.adt T (αs.map LftVar.ofOpt) τs) y) :
+    y = .adt T (αs.map LftVar.ofOpt) τs ∨
       ∃ T_d υs, D.HasTypeDecl T T_d ∧ T_d.constructors.length = 1 ∧
         αs.length = T_d.lifetimes.length ∧ y = .cons T 0 τs υs ∧
         ∃ hlen : (T_d.fieldTypes 0 αs τs).length = υs.length,
           ∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
             SnapErasure D Γ F (T_d.fieldTypes 0 αs τs)[k] υs[k] := by
+  generalize hx : Value.adt T (αs.map LftVar.ofOpt) τs = x at h
   cases h with
-  | refl => exact Or.inl rfl
-  | unfold hd hone hlenα hlen h => exact Or.inr ⟨_, _, hd, hone, hlenα, rfl, hlen, h⟩
+  | refl => subst hx; exact Or.inl rfl
+  | unfold hd hone hlenα hlen h =>
+    injection hx
+    subst_free
+    exact Or.inr ⟨_, _, hd, hone, hlenα, rfl, hlen, h⟩
+  | _ => simp only [reduceCtorEq] at hx
+
+/-- Two successive erasures compose into one erasure at the union index. -/
+theorem trans {Γ : LftCtx} {F : LftSet} {x y : Value} (h₁ : SnapErasure D Γ F x y) :
+    ∀ {G : LftSet} {z : Value}, SnapErasure D Γ G y z → SnapErasure D Γ (F ∪ G) x z := by
+  induction h₁ with
+  | refl => exact fun h₂ => h₂.union_right
+  | tuple hlen _ ih =>
+      intro G z h₂
+      cases h₂ with
+      | refl => exact .tuple hlen fun i hi => ih i hi .refl
+      | tuple hlen₂ h₂ =>
+          exact .tuple (hlen.trans hlen₂) fun i hi => ih i hi (h₂ i (by omega))
+  | mutBorrow _ ih =>
+      intro G z h₂
+      obtain ⟨c'', rfl, h₂'⟩ := inv_mutBorrow h₂
+      exact .mutBorrow (filterLe_union (ih h₂'))
+  | mutLoan _ ih =>
+      intro G z h₂
+      obtain ⟨τ'', rfl, h₂'⟩ := inv_mutLoan h₂
+      exact .mutLoan (ih h₂')
+  | shrLoanKeep _ ih =>
+      intro G z h₂
+      rcases inv_shrLoan h₂ with ⟨τ'', rfl, h₂'⟩ | ⟨hs, h₂'⟩
+      · exact .shrLoanKeep (ih h₂')
+      · obtain ⟨γ, hγ, hle⟩ := hs
+        exact .shrLoanDrop ⟨γ, Finset.mem_union_right _ hγ, hle⟩ (ih h₂')
+  | shrLoanDrop hs _ ih =>
+      intro G z h₂
+      obtain ⟨γ, hγ, hle⟩ := hs
+      exact .shrLoanDrop ⟨γ, Finset.mem_union_left _ hγ, hle⟩ (ih h₂)
+  | resBorrow _ ih =>
+      intro G z h₂
+      obtain ⟨p'', rfl, h₂'⟩ := inv_resBorrow h₂
+      exact .resBorrow (filterLe_union (ih h₂'))
+  | resLoan _ _ ihc ihf =>
+      intro G z h₂
+      obtain ⟨c'', f'', rfl, hc₂, hf₂⟩ := inv_resLoan h₂
+      exact .resLoan (filterLe_union (ihc hc₂)) (ihf hf₂)
+  | box _ ih =>
+      intro G z h₂
+      cases h₂ with
+      | refl => exact .box (ih .refl)
+      | box h₂ => exact .box (ih h₂)
+  | unfold hd hone hlenα hlen _ ih =>
+      intro G z h₂
+      cases h₂ with
+      | refl => exact .unfold hd hone hlenα hlen fun k hk => ih k hk .refl
+      | cons hlen₂ h₂ =>
+          exact .unfold hd hone hlenα (hlen.trans hlen₂) fun k hk => ih k hk (h₂ k (by omega))
+  | cons hlen _ ih =>
+      intro G z h₂
+      cases h₂ with
+      | refl => exact .cons hlen fun k hk => ih k hk .refl
+      | cons hlen₂ h₂ => exact .cons (hlen.trans hlen₂) fun k hk => ih k hk (h₂ k (by omega))
+  | ifThenElse _ _ ih₀ ih₁ =>
+      intro G z h₂
+      cases h₂ with
+      | refl => exact .ifThenElse (ih₀ .refl) (ih₁ .refl)
+      | ifThenElse h₀ h₁ => exact .ifThenElse (ih₀ h₀) (ih₁ h₁)
 
 /-! ### Transfer across a change of lifetime context -/
 
@@ -599,14 +626,14 @@ theorem inv_adt {Γ : LftCtx} {F : LftSet} {T : String} {αs : List (Option LftV
     every shared loan whose lifetime is dead in `Γ'`; at `Γ'` the latter is below
     the former. -/
 theorem transfer {Γ₁ Γ₂ Γ' : LftCtx}
-    (hle : ∀ {a b : Option LftVar}, LftLe Γ₁ a b → ¬ LftDead Γ' a → LftLe Γ₂ a b)
-    (hdead : ∀ {a b : Option LftVar}, LftLe Γ₁ a b → LftDead Γ' b → LftDead Γ' a)
-    (hlive : ∀ {a : Option LftVar}, LftLiveNonempty Γ₁ a → ¬ LftDead Γ' a →
+    (hle : ∀ {a b : Option Lifetime}, LftLe Γ₁ a b → ¬ LftDead Γ' a → LftLe Γ₂ a b)
+    (hdead : ∀ {a b : Option Lifetime}, LftLe Γ₁ a b → LftDead Γ' b → LftDead Γ' a)
+    (hlive : ∀ {a : Option Lifetime}, LftLiveNonempty Γ₁ a → ¬ LftDead Γ' a →
       LftLiveNonempty Γ₂ a)
     {F₁ : LftSet} {x y : Value} (h : SnapErasure D Γ₁ F₁ x y) :
     ∀ {F₂ : LftSet}, (∀ a ∈ F₁, LftSubsumed Γ₂ F₂ a ∨ LftDead Γ' a) →
       ∃ y', SnapErasure D Γ₂ F₂ x y' ∧ ∀ G, Subtype D Δ Γ' G y' y := by
-  have hfl : ∀ {μ : Option LftVar} {F₁ F₂ : LftSet},
+  have hfl : ∀ {μ : Option Lifetime} {F₁ F₂ : LftSet},
       (∀ a ∈ F₁, LftSubsumed Γ₂ F₂ a ∨ LftDead Γ' a) →
       ∀ a ∈ LftSet.filterLe Γ₁ μ F₁,
         LftSubsumed Γ₂ (LftSet.filterLe Γ₂ μ F₂) a ∨ LftDead Γ' a := by
@@ -697,7 +724,7 @@ theorem transfer {Γ₁ Γ₂ Γ' : LftCtx}
       exact ⟨_, .ifThenElse h₀ h₁, fun G => .ifThenElse rfl rfl (hs₀ G) (hs₁ G)⟩
 
 /-- Re-erasure into a killed context. -/
-theorem transfer_kill {Γ : LftCtx} (α : Option LftVar) {F : LftSet} {x y : Value}
+theorem transfer_kill {Γ : LftCtx} (α : Option Lifetime) {F : LftSet} {x y : Value}
     (h : SnapErasure D Γ F x y) :
     ∃ y', SnapErasure D (Γ.kill α) F x y' ∧ ∀ G, Subtype D Δ (Γ.kill α) G y' y :=
   h.transfer (fun hab _ => hab.kill_mono α) (fun hab hdb => hdb.leDead (hab.kill_mono α))
@@ -705,7 +732,7 @@ theorem transfer_kill {Γ : LftCtx} (α : Option LftVar) {F : LftSet} {x y : Val
     (fun a ha => Or.inl (subsumed_self a ha))
 
 /-- Re-erasure out of a killed context. -/
-theorem transfer_unkill {Γ : LftCtx} (α : Option LftVar) {F : LftSet} {x y : Value}
+theorem transfer_unkill {Γ : LftCtx} (α : Option Lifetime) {F : LftSet} {x y : Value}
     (h : SnapErasure D (Γ.kill α) F x y) :
     ∃ y', SnapErasure D Γ F x y' ∧ ∀ G, Subtype D Δ (Γ.kill α) G y' y :=
   h.transfer (fun hab hd => hab.kill_not_dead_inv hd)
@@ -885,28 +912,29 @@ declaration. The induction is therefore on the erasure, not on the type. -/
     instantiation, read positionally. -/
 theorem TypeDecl.fieldTypes_substDecl_getElem {D : DeclCtx} (hD : D.WellFormed)
     {T_d : TypeDecl} {U : String} {U_d : TypeDecl} {n : Nat}
-    {βs : List (Option LftVar)} {υs : List Value}
-    {αs : List (Option LftVar)} {τs : List Value}
+    {βs : List (Option Lifetime)} {υs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value}
     (hd : D.HasTypeDecl U U_d) (hυ : U_d.typeVars.length ≤ υs.length)
     {k : Nat} (hk : k < (U_d.fieldTypes n βs υs).length) :
-    ((U_d.fieldTypes n βs υs)[k]).substDecl T_d αs τs =
-      (U_d.fieldTypes n (βs.map (T_d.substLftVar αs))
-        (υs.map (Value.substDecl T_d αs τs)))[k]'(by
+    ((U_d.fieldTypes n βs υs)[k]).substDecl T_d (αs.map LftVar.ofOpt) τs =
+      (U_d.fieldTypes n (βs.map (fun b => b.bind (T_d.lftArg αs)))
+        (υs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)))[k]'(by
           simpa only [TypeDecl.fieldTypes, List.length_map] using hk) := by
   simp only [← TypeDecl.fieldTypes_substDecl (T_d := T_d) (αs := αs) (τs := τs) hD hd hυ,
     List.getElem_map]
 
 /-- The type-variable case of `SnapErasure.pullback_substDecl`. -/
 theorem SnapErasure.pullback_var {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {T_d : TypeDecl} {αs αs' : List (Option LftVar)} {τs τs' : List Value}
+    {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hargs : ∀ j (hj : j < T_d.typeVars.length), .covariant ≤ (T_d.typeVars[j]).variance →
       ∀ (F G : LftSet) (b' : Value), SnapErasure D Γ F (tyD T_d τs' j hj) b' →
       ∃ a', SnapErasure D Γ F (tyD T_d τs j hj) a' ∧ Subtype D Δ Γ G a' b')
     {F₁ : LftSet} {t t' : Value} (E : SnapErasure D Γ F₁ t t')
     {i : Nat} (hi : i < T_d.typeVars.length) (hle : .covariant ≤ (T_d.typeVars[i]).variance)
-    (hf : (Value.var (T_d.typeVars[i]).name).substDecl T_d αs' τs' = t)
+    (hf : (Value.var (T_d.typeVars[i]).name).substDecl T_d (αs'.map LftVar.ofOpt) τs' = t)
     {F₂ : LftSet} (hF : ∀ a ∈ F₁, LftSubsumed Γ F₂ a) (G : LftSet) :
-    ∃ e, SnapErasure D Γ F₂ ((Value.var (T_d.typeVars[i]).name).substDecl T_d αs τs) e ∧
+    ∃ e, SnapErasure D Γ F₂
+        ((Value.var (T_d.typeVars[i]).name).substDecl T_d (αs.map LftVar.ofOpt) τs) e ∧
       Subtype D Δ Γ G e t' := by
   subst hf
   simp only [tyD] at hargs
@@ -919,331 +947,41 @@ theorem SnapErasure.pullback_var {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     the covariantly used type arguments, an erasure of the target instantiation
     of a declared type `f` lifts to an erasure of its source instantiation. -/
 theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {T_d : TypeDecl} {αs αs' : List (Option LftVar)} {τs τs' : List Value}
+    {Γ : LftCtx} {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hok : SubstWfOk D T_d Δ τs τs')
     (hlft : ∀ l (hl : l < T_d.lifetimes.length),
       LftComp Γ (T_d.lifetimes[l]).variance
         (T_d.lftArg αs (T_d.lifetimes[l]).name) (T_d.lftArg αs' (T_d.lifetimes[l]).name))
     (hsub : ∀ {p : Variance} {f : Value}, WfDeclTy D false p T_d f →
-      SubtypeV D Δ Γ p (f.substDecl T_d αs τs) (f.substDecl T_d αs' τs'))
+      SubtypeV D Δ Γ p (f.substDecl T_d (αs.map LftVar.ofOpt) τs)
+        (f.substDecl T_d (αs'.map LftVar.ofOpt) τs'))
     (hargs : ∀ j (hj : j < T_d.typeVars.length), .covariant ≤ (T_d.typeVars[j]).variance →
       ∀ (F G : LftSet) (b' : Value), SnapErasure D Γ F (tyD T_d τs' j hj) b' →
       ∃ a', SnapErasure D Γ F (tyD T_d τs j hj) a' ∧ Subtype D Δ Γ G a' b')
     {F₁ : LftSet} {t t' : Value} (E : SnapErasure D Γ F₁ t t') :
-    ∀ {f : Value}, f.substDecl T_d αs' τs' = t → WfDeclTy D false .covariant T_d f →
+    ∀ {f : Value}, f.substDecl T_d (αs'.map LftVar.ofOpt) τs' = t →
+      WfDeclTy D false .covariant T_d f →
       ∀ {F₂ : LftSet}, (∀ a ∈ F₁, LftSubsumed Γ F₂ a) → ∀ (G : LftSet),
-      ∃ e, SnapErasure D Γ F₂ (f.substDecl T_d αs τs) e ∧ Subtype D Δ Γ G e t' := by
-  induction E with
-  | refl =>
-      intro f hf hv F₂ _ G
-      subst hf
-      exact ⟨_, .refl, (hsub hv).out_cov.of_empty_alpha⟩
-  | @tuple F₁ xs xs' hlen h ih =>
-      intro f hf hv F₂ hF G
-      have hvv := hv.variance
-      cases hvv with
-      | var hi heq hname hle =>
-          subst heq hname
-          exact SnapErasure.pullback_var hargs (.tuple hlen h) hi hle hf hF G
-      | @tuple _ _ _ _ fs heq hfs =>
-          subst heq
-          simp only [Value.substDecl, Value.tuple.injEq] at hf
-          subst hf
-          have hw := Value.WellFormed.tuple_iff.mp hv.wf
-          obtain ⟨es, hes, hP⟩ := SnapErasure.exists_list (n := fs.length)
-            (P := fun k e => ∀ hk : k < fs.length,
-              SnapErasure D Γ F₂ (fs[k].substDecl T_d αs τs) e ∧
-              Subtype D Δ Γ G e (xs'[k]'(by simp at hlen; omega)))
-            (fun k hk => by
-              obtain ⟨e, he, hs⟩ := ih k (by simpa using hk) (List.getElem_map ..).symm
-                ⟨hfs k hk, hw _ (List.getElem_mem hk), (by
-                    have hne := hv.noEmpty
-                    simp only [Value.noEmptyLifetime] at hne
-                    exact hne _ (List.getElem_mem hk))⟩ hF G
-              exact ⟨e, fun _ => ⟨he, hs⟩⟩)
-          simp only [Value.substDecl]
-          refine ⟨.tuple es, .tuple (by simpa using hes.symm) (fun k hk => ?_),
-            .tuple rfl rfl (by simp at hlen; omega) (fun k hk => ?_)⟩
-          · simp only [List.length_map] at hk
-            simp only [List.getElem_map]
-            exact (hP k (by omega) hk).1
-          · exact (hP k (by omega) (by omega)).2
-      | _ => subst_vars; simp [Value.substDecl] at hf
-  | @mutBorrow F₁ αt pt ct ct' hc ih =>
-      intro f hf hv F₂ hF G
-      have hvv := hv.variance
-      cases hvv with
-      | var hi heq hname hle =>
-          subst heq hname
-          exact SnapErasure.pullback_var hargs (.mutBorrow hc) hi hle hf hF G
-      | @mutBorrow _ _ _ _ ℓ fp fc heq hℓ hfp hfc =>
-        subst heq
-        have hw := Value.WellFormed.mutBorrow_iff.mp hv.wf
-        obtain ⟨ℓ', rfl⟩ := Option.ne_none_iff_exists'.mp (by have hne := hv.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.1)
-        obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2.2.2
-        simp only [Value.substDecl, TypeDecl.substLftVar, Value.mutBorrow.injEq] at hf
-        obtain ⟨rfl, rfl, rfl⟩ := hf
-        have hα : LftLe Γ (T_d.lftArg αs' (T_d.lifetimes[i]).name)
-            (T_d.lftArg αs (T_d.lifetimes[i]).name) := LftComp.of_le hle (hlft i hi)
-        obtain ⟨e, he, hs⟩ := ih rfl ⟨hfc, hw.2.2.1, (by
-            have hne := hv.noEmpty
-            simp only [Value.noEmptyLifetime] at hne
-            exact hne.2.2)⟩ (SnapErasure.filterLe_subsumed hα hF)
-          (LftSet.filterLe Γ (T_d.lftArg αs (T_d.lifetimes[i]).name) G)
-        simp only [Value.substDecl, TypeDecl.substLftVar]
-        exact ⟨_, .mutBorrow he,
-          .mutBorrow rfl rfl hα (hsub ⟨hfp, hw.2.1, (by
-              have hne := hv.noEmpty
-              simp only [Value.noEmptyLifetime] at hne
-              exact hne.2.1)⟩).out_contra hs⟩
-      | _ => subst_vars; simp [Value.substDecl] at hf
-  | @mutLoan F₁ αt τt τt' h ih =>
-      intro f hf hv F₂ hF G
-      have hvv := hv.variance
-      cases hvv with
-      | var hi heq hname hle =>
-          subst heq hname
-          exact SnapErasure.pullback_var hargs (.mutLoan h) hi hle hf hF G
-      | @mutLoan _ _ _ _ ℓ f₀ heq hℓ hf₀ =>
-        subst heq
-        have hw := Value.WellFormed.mutLoan_iff.mp hv.wf
-        obtain ⟨ℓ', rfl⟩ := Option.ne_none_iff_exists'.mp (by have hne := hv.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.1)
-        obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2
-        simp only [Value.substDecl, TypeDecl.substLftVar, Value.mutLoan.injEq] at hf
-        obtain ⟨rfl, rfl⟩ := hf
-        obtain ⟨e, he, hs⟩ := ih rfl ⟨hf₀, hw.1, (by
-            have hne := hv.noEmpty
-            simp only [Value.noEmptyLifetime] at hne
-            exact hne.2)⟩ hF G
-        simp only [Value.substDecl, TypeDecl.substLftVar]
-        exact ⟨_, .mutLoan he, .mutLoan rfl rfl (LftComp.of_le hle (hlft i hi)) hs⟩
-      | _ => subst_vars; simp [Value.substDecl] at hf
-  | @shrLoanKeep F₁ δt τt τt' h ih =>
-      intro f hf hv F₂ hF G
-      have hvv := hv.variance
-      cases hvv with
-      | var hi heq hname hle =>
-          subst heq hname
-          exact SnapErasure.pullback_var hargs (.shrLoanKeep h) hi hle hf hF G
-      | @shrLoanRegular _ _ _ ℓ f₀ heq hℓ hf₀ =>
-        subst heq
-        have hw := Value.WellFormed.shrLoan_iff.mp hv.wf
-        obtain ⟨ℓ', rfl⟩ := Option.ne_none_iff_exists'.mp (by have hne := hv.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.1)
-        obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2
-        simp only [Value.substDecl, TypeDecl.substLftVar, Value.shrLoan.injEq] at hf
-        obtain ⟨rfl, rfl⟩ := hf
-        obtain ⟨e, he, hs⟩ := ih rfl ⟨hf₀, hw.1, (by
-            have hne := hv.noEmpty
-            simp only [Value.noEmptyLifetime] at hne
-            exact hne.2)⟩ hF
-          (insert (T_d.lftArg αs' (T_d.lifetimes[i]).name) G)
-        simp only [Value.substDecl, TypeDecl.substLftVar]
-        exact ⟨_, .shrLoanKeep he, .shrLoan rfl rfl (LftComp.of_le hle (hlft i hi)) hs⟩
-      | _ => subst_vars; simp [Value.substDecl] at hf
-  | @shrLoanDrop F₁ δt τt τt' hδ h ih =>
-      intro f hf hv F₂ hF G
-      have hvv := hv.variance
-      cases hvv with
-      | var hi heq hname hle =>
-          subst heq hname
-          exact SnapErasure.pullback_var hargs (.shrLoanDrop hδ h) hi hle hf hF G
-      | @shrLoanRegular _ _ _ ℓ f₀ heq hℓ hf₀ =>
-        subst heq
-        have hw := Value.WellFormed.shrLoan_iff.mp hv.wf
-        obtain ⟨ℓ', rfl⟩ := Option.ne_none_iff_exists'.mp (by have hne := hv.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.1)
-        obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2
-        simp only [Value.substDecl, TypeDecl.substLftVar, Value.shrLoan.injEq] at hf
-        obtain ⟨rfl, rfl⟩ := hf
-        obtain ⟨e, he, hs⟩ := ih rfl ⟨hf₀, hw.1, (by
-            have hne := hv.noEmpty
-            simp only [Value.noEmptyLifetime] at hne
-            exact hne.2)⟩ hF G
-        obtain ⟨γ, hγ, hδγ⟩ := hδ
-        obtain ⟨γ', hγ', hγγ'⟩ := hF γ hγ
-        have hle' : LftLe Γ (T_d.lftArg αs (T_d.lifetimes[i]).name)
-            (T_d.lftArg αs' (T_d.lifetimes[i]).name) := LftComp.of_le hle (hlft i hi)
-        simp only [Value.substDecl, TypeDecl.substLftVar]
-        exact ⟨e, .shrLoanDrop ⟨γ', hγ', (hle'.trans hδγ).trans hγγ'⟩ he, hs⟩
-      | _ => subst_vars; simp [Value.substDecl] at hf
-  | @resBorrow F₁ αt βt pt pt' ft hp ih =>
-      intro f hf hv F₂ hF G
-      have hvv := hv.variance
-      cases hvv with
-      | var hi heq hname hle =>
-          subst heq hname
-          exact SnapErasure.pullback_var hargs (.resBorrow hp) hi hle hf hF G
-      | @resBorrow _ _ _ _ a b fp ff heq hαℓ hβℓ hfp hff =>
-        subst heq
-        have hw := Value.WellFormed.resBorrow_iff.mp hv.wf
-        obtain ⟨a', rfl⟩ := Option.ne_none_iff_exists'.mp (by have hne := hv.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.1)
-        obtain ⟨i, hi, rfl, hαle⟩ := hαℓ.free_of_LC hw.2.2.2.1
-        obtain ⟨b', rfl⟩ := Option.ne_none_iff_exists'.mp (by have hne := hv.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2.1)
-        obtain ⟨j, hj, rfl, hβle⟩ := hβℓ.free_of_LC hw.2.2.2.2
-        simp only [Value.substDecl, TypeDecl.substLftVar, Value.resBorrow.injEq] at hf
-        obtain ⟨rfl, rfl, rfl, rfl⟩ := hf
-        have hβ : LftLe Γ (T_d.lftArg αs' (T_d.lifetimes[j]).name)
-            (T_d.lftArg αs (T_d.lifetimes[j]).name) := LftComp.of_le hβle (hlft j hj)
-        obtain ⟨e, he, hs⟩ := ih rfl ⟨hfp, hw.2.1, (by
-            have hne := hv.noEmpty
-            simp only [Value.noEmptyLifetime] at hne
-            exact hne.2.2.1)⟩ (SnapErasure.filterLe_subsumed hβ hF)
-          (LftSet.filterLe Γ (T_d.lftArg αs (T_d.lifetimes[j]).name) G)
-        simp only [Value.substDecl, TypeDecl.substLftVar]
-        exact ⟨_, .resBorrow he, .resBorrow rfl rfl (LftComp.of_le hαle (hlft i hi)) hβ hs
-          (hsub ⟨hff, hw.2.2.1, (by
-              have hne := hv.noEmpty
-              simp only [Value.noEmptyLifetime] at hne
-              exact hne.2.2.2)⟩).out_contra⟩
-      | _ => subst_vars; simp [Value.substDecl] at hf
-  | @resLoan F₁ αt βt pt ct ct' ft ft' hc hf' ihc ihf =>
-      intro f hf hv F₂ hF G
-      have hvv := hv.variance
-      cases hvv with
-      | var hi heq hname hle =>
-          subst heq hname
-          exact SnapErasure.pullback_var hargs (.resLoan hc hf') hi hle hf hF G
-      | @resLoan _ _ _ _ a b fp fc ff heq hαℓ hβℓ hfp hfc hff =>
-        subst heq
-        have hw := Value.WellFormed.resLoan_iff.mp hv.wf
-        obtain ⟨a', rfl⟩ := Option.ne_none_iff_exists'.mp (by have hne := hv.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.1)
-        obtain ⟨i, hi, rfl, hαle⟩ := hαℓ.free_of_LC hw.2.2.2.2.2.1
-        obtain ⟨b', rfl⟩ := Option.ne_none_iff_exists'.mp (by have hne := hv.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2.1)
-        obtain ⟨j, hj, rfl, hβle⟩ := hβℓ.free_of_LC hw.2.2.2.2.2.2
-        simp only [Value.substDecl, TypeDecl.substLftVar, Value.resLoan.injEq] at hf
-        obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hf
-        have hα : LftLe Γ (T_d.lftArg αs' (T_d.lifetimes[i]).name)
-            (T_d.lftArg αs (T_d.lifetimes[i]).name) := LftComp.of_le hαle (hlft i hi)
-        obtain ⟨ec, hec, hsc⟩ := ihc rfl ⟨hfc, hw.2.2.2.1, (by
-            have hne := hv.noEmpty
-            simp only [Value.noEmptyLifetime] at hne
-            exact hne.2.2.2.1)⟩
-          (SnapErasure.filterLe_subsumed hα hF)
-          (LftSet.filterLe Γ (T_d.lftArg αs (T_d.lifetimes[i]).name) G)
-        obtain ⟨ef, hef, hsf⟩ := ihf rfl ⟨hff, hw.2.2.2.2.1, (by
-            have hne := hv.noEmpty
-            simp only [Value.noEmptyLifetime] at hne
-            exact hne.2.2.2.2)⟩ hF G
-        simp only [Value.substDecl, TypeDecl.substLftVar]
-        exact ⟨_, .resLoan hec hef, .resLoan rfl rfl hα (LftComp.of_le hβle (hlft j hj))
-          (hsub ⟨hfp rfl, hw.2.2.1, (by
-              have hne := hv.noEmpty
-              simp only [Value.noEmptyLifetime] at hne
-              exact hne.2.2.1)⟩).out_contra hsc hsf⟩
-      | _ => subst_vars; simp [Value.substDecl] at hf
-  | @box F₁ τt τt' h ih =>
-      intro f hf hv F₂ hF G
-      have hvv := hv.variance
-      cases hvv with
-      | var hi heq hname hle =>
-          subst heq hname
-          exact SnapErasure.pullback_var hargs (.box h) hi hle hf hF G
-      | @box _ _ _ _ f₀ heq hf₀ =>
-          subst heq
-          simp only [Value.substDecl, Value.box.injEq] at hf
-          subst hf
-          have hw := Value.WellFormed.box_iff.mp hv.wf
-          obtain ⟨e, he, hs⟩ := ih rfl ⟨hf₀, hw, (by
-              have hne := hv.noEmpty
-              simp only [Value.noEmptyLifetime] at hne
-              exact hne)⟩ hF G
-          simp only [Value.substDecl]
-          exact ⟨_, .box he, .box rfl rfl hs⟩
-      | _ => subst_vars; simp [Value.substDecl] at hf
-  | @unfold F₁ U U_d βt υt ws hd hone hlenα hlen h ih =>
-      intro f hf hv F₂ hF G
-      have hvv := hv.variance
-      cases hvv with
-      | var hi heq hname hle =>
-          subst heq hname
-          exact SnapErasure.pullback_var hargs (.unfold hd hone hlenα hlen h) hi hle hf hF G
-      | @adt _ _ _ _ U₀ U_d₀ βs₀ υs₀ heq hd₀ hlenα₀ _ hlenτ₀ _ =>
-        subst heq
-        simp only [Value.substDecl, Value.adt.injEq] at hf
-        obtain ⟨rfl, rfl, rfl⟩ := hf
-        obtain rfl := hd.unique hd₀
-        have hυ : U_d.typeVars.length ≤ υs₀.length := by omega
-        have hlf : ∀ (βs : List (Option LftVar)) (υs : List Value),
-            (U_d.fieldTypes 0 βs υs).length = (U_d.ctor 0).fields.length := by
-          simp [TypeDecl.fieldTypes]
-        obtain ⟨es, hes, hP⟩ := SnapErasure.exists_list
-          (n := (U_d.fieldTypes 0 βs₀ υs₀).length)
-          (P := fun k e => ∀ hk : k < (U_d.fieldTypes 0 βs₀ υs₀).length,
-            SnapErasure D Γ F₂ ((U_d.fieldTypes 0 βs₀ υs₀)[k].substDecl T_d αs τs) e ∧
-            Subtype D Δ Γ G e (ws[k]'(by rw [← hlen, hlf]; rw [hlf] at hk; exact hk)))
-          (fun k hk => by
-            obtain ⟨e, he, hs⟩ := ih k (by rw [hlf]; rw [hlf] at hk; exact hk)
-              (TypeDecl.fieldTypes_substDecl_getElem hD hd hυ hk)
-              (WfDeclTy.fieldType_false hD hd hv hk) hF G
-            exact ⟨e, fun _ => ⟨he, hs⟩⟩)
-        have hwα := Value.WellFormed.adt_iff.mp hv.wf
-        simp only [Value.substDecl]
-        refine ⟨.cons U₀ 0 (υs₀.map (Value.substDecl T_d αs τs)) es,
-          .unfold hd hone (by simp only [List.length_map]; exact hlenα₀.symm)
-            (by simp only [hes, hlf]) (fun k hk => ?_),
-          .cons rfl rfl (by simp) (fun j hj => ?_) (by simp only [hes, hlf, ← hlen])
-            (fun k hk => (hP k (by omega) (by omega)).2)⟩
-        · have hk' : k < (U_d.fieldTypes 0 βs₀ υs₀).length := by
-            rw [hlf]; rw [hlf] at hk; exact hk
-          rw [← TypeDecl.fieldTypes_substDecl_getElem hD hd hυ hk']
-          exact (hP k (by omega) hk').1
-        · simp only [List.length_map] at hj
-          simp only [List.getElem_map]
-          have hwj := hwα.2.1 _ (List.getElem_mem hj)
-          exact Value.compat_substDecl hok hwj (Value.WellFormed.arityOk hwj)
-      | _ => subst_vars; simp [Value.substDecl] at hf
-  | @cons F₁ U n υt ws ws' hlen h ih =>
-      intro f hf hv F₂ hF G
-      have hvv := hv.variance
-      cases hvv with
-      | var hi heq hname hle =>
-          subst heq hname
-          exact SnapErasure.pullback_var hargs (.cons hlen h) hi hle hf hF G
-      | @cons _ _ _ _ U₀ n₀ us fs heq hfs =>
-          subst heq
-          simp only [Value.substDecl, Value.cons.injEq] at hf
-          obtain ⟨rfl, rfl, rfl, rfl⟩ := hf
-          have hw := Value.WellFormed.cons_iff.mp hv.wf
-          obtain ⟨es, hes, hP⟩ := SnapErasure.exists_list (n := fs.length)
-            (P := fun k e => ∀ hk : k < fs.length,
-              SnapErasure D Γ F₂ (fs[k].substDecl T_d αs τs) e ∧
-              Subtype D Δ Γ G e (ws'[k]'(by simp at hlen; omega)))
-            (fun k hk => by
-              obtain ⟨e, he, hs⟩ := ih k (by simpa using hk) (List.getElem_map ..).symm
-                ⟨hfs k hk, hw.2.2 _ (List.getElem_mem hk),
-                  (by
-                      have hne := hv.noEmpty
-                      simp only [Value.noEmptyLifetime] at hne
-                      exact hne.2 _ (List.getElem_mem hk))⟩ hF G
-              exact ⟨e, fun _ => ⟨he, hs⟩⟩)
-          simp only [Value.substDecl]
-          refine ⟨.cons U₀ n₀ (us.map (Value.substDecl T_d αs τs)) es,
-            .cons (by simpa using hes.symm) (fun k hk => ?_),
-            .cons rfl rfl (by simp) (fun j hj => ?_) (by simp at hlen; omega)
-              (fun k hk => (hP k (by omega) (by omega)).2)⟩
-          · simp only [List.length_map] at hk
-            simp only [List.getElem_map]
-            exact (hP k (by omega) hk).1
-          · simp only [List.length_map] at hj
-            simp only [List.getElem_map]
-            have hwj := hw.1 _ (List.getElem_mem hj)
-            exact Value.compat_substDecl hok hwj (Value.WellFormed.arityOk hwj)
-      | _ => subst_vars; simp [Value.substDecl] at hf
-  | @ifThenElse F₁ s τ₀ τ₁ τ₀' τ₁' h₀ h₁ _ _ =>
-      intro f hf hv F₂ hF G
-      have hvv := hv.variance
-      cases hvv with
-      | var hi heq hname hle =>
-          subst heq hname
-          exact SnapErasure.pullback_var hargs (.ifThenElse h₀ h₁) hi hle hf hF G
-      | _ => subst_vars; simp [Value.substDecl] at hf
+      ∃ e, SnapErasure D Γ F₂ (f.substDecl T_d (αs.map LftVar.ofOpt) τs) e ∧
+        Subtype D Δ Γ G e t' := by
+  /- TODO(convention-fix): the induction on the erasure (one case per
+     `SnapErasure` rule, inverting `WfVariance` on the declared type `f`) has to
+     be re-done for the free lifetime metavariables of `WfVariance`/`Subtype`:
+     the lifetimes of `f` are now `Option Lifetime` binders (`ℓ.bind (lftArg αs)`
+     after instantiation, `TypeDecl.substLftVar_bind`) instead of `LftVar`s
+     inverted through `WfVarLft.free_of_LC`. -/
+  sorry
 
 /-- Inversion of `Forgettable-MutableBorrow`. -/
 private theorem Forgettable.mutBorrow_inv' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {inside : Bool} {β : Option LftVar} {p c : Value}
+    {Α : LftSet} {inside : Bool} {β : Option Lifetime} {p c : Value}
     (h : Forgettable D Δ Γ Α inside (.mutBorrow β p c)) :
     Subtype D Δ (Γ.kill β) ∅ c p ∧ Forgettable D Δ Γ ∅ true c := by
   cases h with
-  | mutBorrow he hs hf => cases he; exact ⟨hs, hf⟩
+  | mutBorrow he hs hf =>
+    injection he
+    subst_free
+    exact ⟨hs, hf⟩
   | var he | box he | tuple he | lit he | shrBorrow he | mutLoan he | shrLoan he
   | resBorrow he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he
   | symbolic he | ifThenElse he => cases he
@@ -1280,7 +1018,8 @@ theorem SnapErasure.forgettable {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
       intro A ins hw hl hf
       cases hf with
       | mutLoan he hfτ hd =>
-          cases he
+          injection he
+          subst_free
           exact .mutLoan rfl (ih (Value.WellFormedL.mutLoan_iff.mp hw) hl.2 hfτ) hd
       | var he | box he | tuple he | lit he | mutBorrow he | shrBorrow he | shrLoan he
       | resBorrow he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he
@@ -1289,7 +1028,8 @@ theorem SnapErasure.forgettable {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
       intro A ins hw hl hf
       cases hf with
       | shrLoan he hfτ hd =>
-          cases he
+          injection he
+          subst_free
           exact .shrLoan rfl (ih (Value.WellFormedL.shrLoan_iff.mp hw) hl.2 hfτ) hd
       | var he | box he | tuple he | lit he | mutBorrow he | shrBorrow he | mutLoan he
       | resBorrow he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he
@@ -1298,7 +1038,8 @@ theorem SnapErasure.forgettable {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
       intro A ins hw hl hf
       cases hf with
       | shrLoan he hfτ _ =>
-          cases he
+          injection he
+          subst_free
           exact ih (Value.WellFormedL.shrLoan_iff.mp hw) hl.2 hfτ
       | var he | box he | tuple he | lit he | mutBorrow he | shrBorrow he | mutLoan he
       | resBorrow he | resLoan he | adt he | cons he | struct he | bot he | fnPtr he
@@ -1308,7 +1049,8 @@ theorem SnapErasure.forgettable {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
       have hwp := (Value.WellFormedL.resBorrow_iff.mp hw).2.1
       cases hf with
       | resBorrow he hfm =>
-          cases he
+          injection he
+          subst_free
           obtain ⟨hs, hfp⟩ := hfm.mutBorrow_inv'
           exact .resBorrow rfl
             (.mutBorrow rfl ((hpe.le (Δ := Δ) _ _).trans hs) (ih hwp hl.2.1 hfp))
@@ -1320,13 +1062,15 @@ theorem SnapErasure.forgettable {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
       have hw' := Value.WellFormedL.resLoan_iff.mp hw
       cases hf with
       | resLoan he hfm hfl =>
-          cases he
+          injection he
+          subst_free
           obtain ⟨hs, hfc⟩ := hfm.mutBorrow_inv'
           refine .resLoan rfl
             (.mutBorrow rfl ((hce.le (Δ := Δ) _ _).trans hs) (ihc hw'.2.2.2.1 hl.2.2.1 hfc)) ?_
           cases hfl with
           | mutLoan he' hfτ hd =>
-              cases he'
+              injection he'
+              subst_free
               exact .mutLoan rfl (ihf hw'.2.2.2.2 hl.2.2.2.2 hfτ) hd
           | var he' | box he' | tuple he' | lit he' | mutBorrow he' | shrBorrow he' | shrLoan he'
           | resBorrow he' | resLoan he' | adt he' | cons he' | struct he' | bot he' | fnPtr he'
@@ -1350,15 +1094,16 @@ theorem SnapErasure.forgettable {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
           Forgettable D Δ Γ A ins (T_d.fieldTypes 0 αs τs)[k] := by
         cases hf with
         | adt he hd' hlenα' hlenτ' hlft hfg =>
-            cases he
+            injection he
+            subst_free
             obtain rfl := hd.unique hd'
             intro k hk
             exact (TypeDecl.fieldTypes_forgettableV hD hd hlenα' hlenτ'.symm hwa.2 hl.2 hlft
-              hl.1 hfg 0 (List.getElem_mem hk)).change_indices.of_empty_alpha
+              hfg 0 (List.getElem_mem hk)).change_indices.of_empty_alpha
         | struct he hd' _ _ _ hτf hall =>
-            cases he
+            injection he
+            subst_free
             obtain rfl := hd.unique hd'
-            subst hτf
             exact hall
         | var he | box he | tuple he | lit he | mutBorrow he | shrBorrow he | mutLoan he
         | shrLoan he | resBorrow he | resLoan he | cons he | bot he | fnPtr he | symbolic he
@@ -1368,7 +1113,7 @@ theorem SnapErasure.forgettable {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
       refine .cons rfl hd hlenτd (by omega) (by rw [← hlen]; simp [TypeDecl.fieldTypes])
         fun k hk => ?_
       exact ih k (by omega) (TypeDecl.fieldTypes_wellFormedL hD hd hw k (by omega))
-        (TypeDecl.fieldTypes_LCv hD hd hl.1 hl.2 k (by omega)) (hfields k (by omega))
+        (TypeDecl.fieldTypes_LCv hD hd hl.2 k (by omega)) (hfields k (by omega))
   | cons hlen _ ih =>
       intro A ins hw hl hf
       have hwc := (Value.WellFormedL.cons_iff.mp hw).2.2
@@ -1417,7 +1162,7 @@ private abbrev PullUpV (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance
   p ≠ .contravariant → ∀ (Γ₂ : LftCtx), Ctx.Le Γ Γ₂ → ∀ (F G : LftSet) (b' : Value),
     SnapErasure D Γ₂ F y b' → ∃ a', SnapErasure D Γ₂ F x a' ∧ Subtype D Δ Γ₂ G a' b'
 
-private theorem pullUp_filterLe {Γ Γ₂ : LftCtx} {μ : Option LftVar} {A A₂ : LftSet}
+private theorem pullUp_filterLe {Γ Γ₂ : LftCtx} {μ : Option Lifetime} {A A₂ : LftSet}
     (hΓ : Ctx.Le Γ Γ₂) (hA : ∀ a ∈ A, a ∈ A₂ ∨ LftDead Γ₂ a) :
     ∀ a ∈ LftSet.filterLe Γ μ A, a ∈ LftSet.filterLe Γ₂ μ A₂ ∨ LftDead Γ₂ a := by
   intro a ha
@@ -1428,7 +1173,7 @@ private theorem pullUp_filterLe {Γ Γ₂ : LftCtx} {μ : Option LftVar} {A A₂
     · exact Or.inr (hdγ.leDead haγ)
   · exact Or.inr hd
 
-private theorem pullUp_insert {Γ₂ : LftCtx} {β : Option LftVar} {A A₂ : LftSet}
+private theorem pullUp_insert {Γ₂ : LftCtx} {β : Option Lifetime} {A A₂ : LftSet}
     (hA : ∀ a ∈ A, a ∈ A₂ ∨ LftDead Γ₂ a) :
     ∀ a ∈ insert β A, a ∈ insert β A₂ ∨ LftDead Γ₂ a := by
   intro a ha
@@ -1436,7 +1181,7 @@ private theorem pullUp_insert {Γ₂ : LftCtx} {β : Option LftVar} {A A₂ : Lf
   · exact Or.inl (Finset.mem_insert_self _ _)
   · exact (hA a ha).imp Finset.mem_insert_of_mem id
 
-private theorem pullUp_kill {Γ₂ : LftCtx} (α : Option LftVar) {A A₂ : LftSet}
+private theorem pullUp_kill {Γ₂ : LftCtx} (α : Option Lifetime) {A A₂ : LftSet}
     (hA : ∀ a ∈ A, a ∈ A₂ ∨ LftDead Γ₂ a) :
     ∀ a ∈ A, a ∈ A₂ ∨ LftDead (Γ₂.kill α) a :=
   fun a ha => (hA a ha).imp id (Ctx.Le.kill_self Γ₂ α).lftDead
@@ -1456,16 +1201,12 @@ set_option maxHeartbeats 1000000 in
 private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {A : LftSet} {x y : Value} (h : Subtype D Δ Γ A x y)
     (hw : x.WellFormedL D Δ) (hw' : y.WellFormedL D Δ) :
-    PullUp D Δ Γ (A.image (LftVar.sanitize [])) (x.sanitize []) (y.sanitize []) := by
+    PullUp D Δ Γ A (x.sanitize []) (y.sanitize []) := by
   refine (subtypeBlock_closedRec (Δ := Δ) hD
       (fun _ _ _ => True) (fun _ _ _ _ => True)
       (fun Γ A v w => PullUp D Δ Γ A v w)
       (fun Γ p v w => PullUpV D Δ Γ p v w)
       (fun _ _ _ _ => True)
-      (fun _ _ => trivial)
-      (fun hΓ h Γ₂ A₂ hΓ₂ hA => h Γ₂ A₂ (hΓ.trans hΓ₂) hA)
-      (fun hΑ h Γ₂ A₂ hΓ₂ hA => h Γ₂ A₂ hΓ₂ fun a ha =>
-        (hΑ a ha).elim (fun h' => hA a h') (fun hd => Or.inr (hΓ₂.lftDead hd)))
       (fun _ _ _ _ _ _ _ _ => trivial)
       (fun _ _ _ _ _ _ h₀ h₁ Γ₂ A₂ hΓ hA F G y' hcov hE => by
         obtain ⟨m', hm, hs₂⟩ := h₁ Γ₂ A₂ hΓ hA F G y' hcov hE
@@ -1739,16 +1480,16 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
           simp only [List.getElem_map]
           exact (hargs j (by simpa using hj)).toShape
         have hok : SubstWfOk D T_d Δ τs τs' :=
-          ⟨hD, hlenτd, by omega, hwa.2, hwa'.2, hshape⟩
+          ⟨hD, hlenτd, by omega, hwa.2, hwa'.2, hshape, hc.2, hc'.2⟩
         have hlftB := TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hlft₂
-        have hlcA : SubstArgsLC αs αs' := .inl hc.1
         have hsub : ∀ {p : Variance} {f : Value}, WfDeclTy D false p T_d f →
-            SubtypeV D Δ Γ₂ p (f.substDecl T_d αs τs) (f.substDecl T_d αs' τs') :=
+            SubtypeV D Δ Γ₂ p (f.substDecl T_d (αs.map LftVar.ofOpt) τs)
+              (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
           fun hv => hv.variance.substDecl hshape hlftB
             (TypeDecl.tyArg_bridge hcons.2.2.2.2.1 hlenτ hargs₂)
             (TypeDecl.tyArg_bridgeShared hcons.2.2.2.2.1 hlenτ (fun j hj =>
               (hargs₂ j hj).toSharedRec hok.decls (hok.args _ (List.getElem_mem hj))))
-            rfl hok hlcA hv.wf hv.arity hv.noEmpty
+            rfl hok hv.wf hv.arity hv.noEmpty
         have hargsD : ∀ j (hj : j < T_d.typeVars.length),
             .covariant ≤ (T_d.typeVars[j]).variance →
             ∀ (F G : LftSet) (b' : Value), SnapErasure D Γ₂ F (tyD T_d τs' j hj) b' →
@@ -1764,12 +1505,13 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
           rw [hq] at hle
           exact (Variance.le_elim hle).elim (fun h => nomatch h) (fun h => nomatch h)
         have hn : 0 < T_d.constructors.length := by omega
-        have hlf : ∀ (βs : List (Option LftVar)) (υs : List Value),
+        have hlf : ∀ (βs : List (Option Lifetime)) (υs : List Value),
             (T_d.fieldTypes 0 βs υs).length = (T_d.ctor 0).fields.length := by
           simp [TypeDecl.fieldTypes]
         obtain ⟨xs, hxs, hP⟩ := SnapErasure.exists_list (n := (T_d.ctor 0).fields.length)
           (P := fun k x => ∀ hk : k < (T_d.ctor 0).fields.length,
-            SnapErasure D Γ₂ F (((T_d.ctor 0).fields[k]).substDecl T_d αs τs) x ∧
+            SnapErasure D Γ₂ F
+              (((T_d.ctor 0).fields[k]).substDecl T_d (αs.map LftVar.ofOpt) τs) x ∧
             Subtype D Δ Γ₂ G x (υs[k]'(by rw [← hlen, hlf]; exact hk)))
           (fun k hk => by
             have hv : WfDeclTy D false .covariant T_d ((T_d.ctor 0).fields[k]) :=
@@ -1787,7 +1529,8 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
           simp only [TypeDecl.fieldTypes, List.getElem_map]
           exact (hP k (by omega) hk).1
         · exact Compat.ofShapeRec (hwa.2 _ (List.getElem_mem hj))
-            (hwa'.2 _ (List.getElem_mem _)) (hargs j hj).toShape
+            (hwa'.2 _ (List.getElem_mem _)) (hc.2 _ (List.getElem_mem hj))
+            (hc'.2 _ (List.getElem_mem _)) (hargs j hj).toShape
   case cons =>
       intros; intros
       rename_i T n τs τs' υs υs' he0 he1 hlenτ hargs hlenυ _ ihυ hw hw' hc hc'
@@ -1870,11 +1613,13 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
         .unfold hd hone hlenα hxs.symm (fun k hk => (hP k (by omega) hk).1),
         .cons rfl rfl hlenτ hargs (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
   case fnPtr =>
-      intros; intros; rename_i he₀ he₁ hlen hfr hΓ' hsat hin hout _ _ _ _ _ _
+      intros; intros
+      rename_i he₀ he₁ hlen hfr hC'cl hΓ' hCcl hsat hin hout _ _ _ _ _ _
       subst he₁
       intro Γ₂ A₂ hΓ _ F G y' _ hE
       rw [hE.inv_fnPtr]
-      exact ⟨_, .refl, (Subtype.fnPtr (Α := G) he₀ rfl hlen hfr hΓ' hsat hin hout).mono hΓ⟩
+      exact ⟨_, .refl,
+        (Subtype.fnPtr (Α := G) he₀ rfl hlen hfr hC'cl hΓ' hCcl hsat hin hout).mono hΓ⟩
   case covariant =>
       intros; intros; rename_i ih hw hw' hc hc'
       intro _ Γ₂ hΓ F G b' hE
@@ -1904,31 +1649,27 @@ theorem SnapErasure.sanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {F 
       exact ih i (by simpa using hi) (hl _ (List.getElem_mem _))
   | mutBorrow _ ih =>
       intro hl
-      simp only [Value.sanitize]
-      rw [LftVar.sanitize_of_LC hl.1]
+      simp only [Value.sanitize, LftVar.sanitize_bind_free]
       exact .mutBorrow (ih hl.2.2)
   | mutLoan _ ih =>
       intro hl
-      simp only [Value.sanitize]
+      simp only [Value.sanitize, LftVar.sanitize_bind_free]
       exact .mutLoan (ih hl.2)
   | shrLoanKeep _ ih =>
       intro hl
-      simp only [Value.sanitize]
+      simp only [Value.sanitize, LftVar.sanitize_bind_free]
       exact .shrLoanKeep (ih hl.2)
   | shrLoanDrop hs _ ih =>
       intro hl
-      simp only [Value.sanitize]
-      rw [LftVar.sanitize_of_LC hl.1]
+      simp only [Value.sanitize, LftVar.sanitize_bind_free]
       exact .shrLoanDrop hs (ih hl.2)
   | resBorrow _ ih =>
       intro hl
-      simp only [Value.sanitize]
-      rw [LftVar.sanitize_of_LC hl.2.2.1]
+      simp only [Value.sanitize, LftVar.sanitize_bind_free]
       exact .resBorrow (ih hl.2.1)
   | resLoan _ _ ihc ihf =>
       intro hl
-      simp only [Value.sanitize]
-      rw [LftVar.sanitize_of_LC hl.1]
+      simp only [Value.sanitize, LftVar.sanitize_bind_free]
       exact .resLoan (ihc hl.2.2.1) (ihf hl.2.2.2.2)
   | box _ ih =>
       intro hl
@@ -1936,18 +1677,18 @@ theorem SnapErasure.sanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {F 
       exact .box (ih hl)
   | @unfold F T T_d αs τs υs hd hone hlenα hlen _ ih =>
       intro hl
-      simp only [Value.sanitize]
+      simp only [Value.sanitize, LftVar.map_sanitize_ofOpt]
       have hfs := TypeDecl.sanitize_fieldTypes hD hd 0 αs τs
       refine .unfold hd hone (by simpa using hlenα) (by rw [← hfs]; simpa using hlen)
         fun k hk => ?_
       have hk' : k < (T_d.fieldTypes 0 αs τs).length := by
         rw [← hfs] at hk
         simpa using hk
-      have hx : (T_d.fieldTypes 0 (αs.map (LftVar.sanitize [])) (τs.map (Value.sanitize [])))[k]
+      have hx : (T_d.fieldTypes 0 αs (τs.map (Value.sanitize [])))[k]
           = ((T_d.fieldTypes 0 αs τs)[k]).sanitize [] := by
         simp only [← hfs, List.getElem_map]
       rw [hx, List.getElem_map]
-      exact ih k hk' (TypeDecl.fieldTypes_LCv hD hd hl.1 hl.2 k hk')
+      exact ih k hk' (TypeDecl.fieldTypes_LCv hD hd hl.2 k hk')
   | cons hlen _ ih =>
       intro hl
       have hυ := Values.LCv_iff.mp hl
@@ -1999,8 +1740,8 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
           rw [LftVar.sanitize_of_LC hl.1] at ha
           subst ha
           obtain ⟨c₁, hc₁, hce⟩ := ih hl.2.2 hc
-          refine ⟨.mutBorrow a p₀ c₁, .mutBorrow hc₁, ?_⟩
-          simp only [Value.sanitize, LftVar.sanitize_of_LC hl.1, hp, hce]
+          refine ⟨.mutBorrow α p₀ c₁, .mutBorrow hc₁, ?_⟩
+          simp only [Value.sanitize, LftVar.sanitize_bind_free, hp, hce]
       | lit | var | tuple | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box | adt
       | cons | bot | fnPtr | symbolic | ifThenElse => simp [Value.sanitize] at hs
   | @mutLoan F α τ τ' _ ih =>
@@ -2009,9 +1750,11 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
       | mutLoan a t =>
           simp only [Value.sanitize, Value.mutLoan.injEq] at hs
           obtain ⟨ha, ht⟩ := hs
+          rw [LftVar.sanitize_of_LC hl.1] at ha
+          subst ha
           obtain ⟨t₁, ht₁, hte⟩ := ih hl.2 ht
-          refine ⟨.mutLoan a t₁, .mutLoan ht₁, ?_⟩
-          simp only [Value.sanitize, ha, hte]
+          refine ⟨.mutLoan α t₁, .mutLoan ht₁, ?_⟩
+          simp only [Value.sanitize, LftVar.sanitize_bind_free, hte]
       | lit | var | tuple | mutBorrow | shrBorrow | shrLoan | resBorrow | resLoan | box | adt
       | cons | bot | fnPtr | symbolic | ifThenElse => simp [Value.sanitize] at hs
   | @shrLoanKeep F δ τ τ' _ ih =>
@@ -2020,9 +1763,11 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
       | shrLoan a t =>
           simp only [Value.sanitize, Value.shrLoan.injEq] at hs
           obtain ⟨ha, ht⟩ := hs
+          rw [LftVar.sanitize_of_LC hl.1] at ha
+          subst ha
           obtain ⟨t₁, ht₁, hte⟩ := ih hl.2 ht
-          refine ⟨.shrLoan a t₁, .shrLoanKeep ht₁, ?_⟩
-          simp only [Value.sanitize, ha, hte]
+          refine ⟨.shrLoan δ t₁, .shrLoanKeep ht₁, ?_⟩
+          simp only [Value.sanitize, LftVar.sanitize_bind_free, hte]
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | resBorrow | resLoan | box | adt
       | cons | bot | fnPtr | symbolic | ifThenElse => simp [Value.sanitize] at hs
   | @shrLoanDrop F δ τ τ' hsub _ ih =>
@@ -2043,11 +1788,12 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
       | resBorrow a p₀ b f₀ =>
           simp only [Value.sanitize, Value.resBorrow.injEq] at hs
           obtain ⟨ha, hp, hb, hf⟩ := hs
+          rw [LftVar.sanitize_of_LC hl.1] at ha
           rw [LftVar.sanitize_of_LC hl.2.2.1] at hb
-          subst hb
+          subst ha hb
           obtain ⟨p₁, hp₁, hpe⟩ := ih hl.2.1 hp
-          refine ⟨.resBorrow a p₁ b f₀, .resBorrow hp₁, ?_⟩
-          simp only [Value.sanitize, LftVar.sanitize_of_LC hl.2.2.1, ha, hpe, hf]
+          refine ⟨.resBorrow α p₁ β f₀, .resBorrow hp₁, ?_⟩
+          simp only [Value.sanitize, LftVar.sanitize_bind_free, hpe, hf]
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan | box | adt
       | cons | bot | fnPtr | symbolic | ifThenElse => simp [Value.sanitize] at hs
   | @resLoan F α β p c c' f f' _ _ ihc ihf =>
@@ -2057,11 +1803,12 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
           simp only [Value.sanitize, Value.resLoan.injEq] at hs
           obtain ⟨ha, hp, hc, hb, hf⟩ := hs
           rw [LftVar.sanitize_of_LC hl.1] at ha
-          subst ha
+          rw [LftVar.sanitize_of_LC hl.2.2.2.1] at hb
+          subst ha hb
           obtain ⟨c₁, hc₁, hce⟩ := ihc hl.2.2.1 hc
           obtain ⟨f₁, hf₁, hfe⟩ := ihf hl.2.2.2.2 hf
-          refine ⟨.resLoan a p₀ c₁ b f₁, .resLoan hc₁ hf₁, ?_⟩
-          simp only [Value.sanitize, LftVar.sanitize_of_LC hl.1, hp, hce, hb, hfe]
+          refine ⟨.resLoan α p₀ c₁ β f₁, .resLoan hc₁ hf₁, ?_⟩
+          simp only [Value.sanitize, LftVar.sanitize_bind_free, hp, hce, hfe]
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | box | adt
       | cons | bot | fnPtr | symbolic | ifThenElse => simp [Value.sanitize] at hs
   | @box F τ τ' _ ih =>
@@ -2079,21 +1826,26 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
       | adt T₀ as ts =>
           simp only [Value.sanitize, Value.adt.injEq] at hs
           obtain ⟨rfl, has, hts⟩ := hs
-          have hfs := TypeDecl.sanitize_fieldTypes hD hd 0 as ts
-          rw [has, hts] at hfs
-          have hlf : (T_d.fieldTypes 0 as ts).length = (T_d.fieldTypes 0 αs τs).length := by
+          have has' : as = αs.map LftVar.ofOpt := by
+            rw [← has]
+            exact ((List.map_congr_left (g := id)
+              fun α hα => LftVar.sanitize_of_LC (hl.1 α hα)).trans (List.map_id _)).symm
+          subst has'
+          have hfs := TypeDecl.sanitize_fieldTypes hD hd 0 αs ts
+          rw [hts] at hfs
+          have hlf : (T_d.fieldTypes 0 αs ts).length = (T_d.fieldTypes 0 αs τs).length := by
             rw [← hfs, List.length_map]
           obtain ⟨us, hus, hP⟩ := SnapErasure.exists_list
-            (n := (T_d.fieldTypes 0 as ts).length)
-            (P := fun k u => ∀ hk : k < (T_d.fieldTypes 0 as ts).length,
-              SnapErasure D Γ F (T_d.fieldTypes 0 as ts)[k] u ∧
+            (n := (T_d.fieldTypes 0 αs ts).length)
+            (P := fun k u => ∀ hk : k < (T_d.fieldTypes 0 αs ts).length,
+              SnapErasure D Γ F (T_d.fieldTypes 0 αs ts)[k] u ∧
                 u.sanitize [] = υs[k]'(by omega))
             (fun k hk => by
               obtain ⟨u, hu, hue⟩ := ih k (by omega)
-                (TypeDecl.fieldTypes_LCv hD hd hl.1 hl.2 k hk)
+                (TypeDecl.fieldTypes_LCv hD hd hl.2 k hk)
                 (by simp only [← hfs, List.getElem_map])
               exact ⟨u, fun _ => ⟨hu, hue⟩⟩)
-          refine ⟨.cons T₀ 0 ts us, .unfold hd hone (by rw [← has] at hlenα; simpa using hlenα)
+          refine ⟨.cons T₀ 0 ts us, .unfold hd hone hlenα
             (by omega) fun k hk => (hP k (by omega) hk).1, ?_⟩
           simp only [Value.sanitize, Value.cons.injEq, true_and]
           refine ⟨hts, List.ext_getElem (by simp only [List.length_map]; omega)
@@ -2151,20 +1903,14 @@ theorem Subtype.erasure_pullbackRec {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVa
   have hly' := hE.lcv hD hl₁
   have hwy' := hE.wellFormedL (Δ := Δ) hD hw₁
   obtain ⟨e, he, hse⟩ := Subtype.erasure_pullbackSanitized hD h hw hw₁ Γ A (Ctx.Le.refl Γ)
-    (fun β hβ => by
-      obtain ⟨β₀, hβ₀, rfl⟩ := Finset.mem_image.mp hβ
-      rcases β₀ with _ | ⟨b⟩ | b
-      · exact Or.inl hβ₀
-      · exact Or.inl hβ₀
-      · rw [LftVar.sanitize_nil_bound]
-        exact Or.inr .empty) F G _ hc (hE.sanitize hD hl₁)
+    (fun β hβ => Or.inl hβ) F G _ hc (hE.sanitize hD hl₁)
   obtain ⟨x', hx', rfl⟩ := he.desanitize hD hl₀ rfl
   have hlx' := hx'.lcv hD hl₀
   have hwx' := hx'.wellFormedL (Δ := Δ) hD hw
   have hsx := (Value.layoutEquivalent_sanitize hD x' [] hlx' hwx').subtypeRecV hD Δ Γ G hlx'
-    hwx' ((Value.WellFormedL.sanitize_iff hD x' []).mpr hwx')
+    hwx' (Value.WellFormedL.sanitize hD x' [] hwx')
   have hsy := (Value.layoutEquivalent_sanitize hD y' [] hly' hwy').subtypeRecV hD Δ Γ G hly'
-    hwy' ((Value.WellFormedL.sanitize_iff hD y' []).mpr hwy')
+    hwy' (Value.WellFormedL.sanitize hD y' [] hwy')
   exact ⟨x', hx', hsx.1.transRule (hse.transRule hsy.2)⟩
 
 /-- `Subtype.erasure_pullbackRec` for a fully well-formed source. -/
@@ -2199,51 +1945,53 @@ theorem SnapErasure.allValidLifetimes {D : DeclCtx} (hD : D.WellFormed) {Γ : Lf
   | refl => exact fun _ hv => hv
   | tuple hlen _ ih =>
       intro Γ' hv
-      simp only [Value.AllValidLifetimes] at hv ⊢
+      rw [Value.AllValidLifetimes_tuple] at hv ⊢
       exact Values.allValidLifetimes_of_getElem hlen (fun i hi => ih i hi Γ') hv
   | mutBorrow _ ih =>
       intro Γ' hv
-      simp only [Value.AllValidLifetimes] at hv ⊢
+      rw [Value.AllValidLifetimes_mutBorrow] at hv ⊢
       exact ⟨hv.1, hv.2.1, ih Γ' hv.2.2⟩
   | mutLoan _ ih =>
       intro Γ' hv
-      simp only [Value.AllValidLifetimes] at hv ⊢
+      rw [Value.AllValidLifetimes_mutLoan] at hv ⊢
       exact ⟨hv.1, ih Γ' hv.2⟩
   | shrLoanKeep _ ih =>
       intro Γ' hv
-      simp only [Value.AllValidLifetimes] at hv ⊢
+      rw [Value.AllValidLifetimes_shrLoan] at hv ⊢
       exact ⟨hv.1, ih Γ' hv.2⟩
   | shrLoanDrop _ _ ih =>
       intro Γ' hv
-      simp only [Value.AllValidLifetimes] at hv
+      rw [Value.AllValidLifetimes_shrLoan] at hv
       exact ih Γ' hv.2
   | resBorrow _ ih =>
       intro Γ' hv
-      simp only [Value.AllValidLifetimes] at hv ⊢
+      rw [Value.AllValidLifetimes_resBorrow] at hv ⊢
       exact ⟨hv.1, hv.2.1, ih Γ' hv.2.2.1, hv.2.2.2⟩
   | resLoan _ _ ihc ihf =>
       intro Γ' hv
-      simp only [Value.AllValidLifetimes] at hv ⊢
+      rw [Value.AllValidLifetimes_resLoan] at hv ⊢
       exact ⟨hv.1, hv.2.1, hv.2.2.1, ihc Γ' hv.2.2.2.1, ihf Γ' hv.2.2.2.2⟩
   | box _ ih =>
       intro Γ' hv
-      simp only [Value.AllValidLifetimes] at hv ⊢
+      rw [Value.AllValidLifetimes_box] at hv ⊢
       exact ih Γ' hv
   | unfold hd _ _ hlen _ ih =>
       intro Γ' hv
-      simp only [Value.AllValidLifetimes] at hv ⊢
-      rw [Values.allValidLifetimes_iff]
+      rw [Value.AllValidLifetimes_adt] at hv
+      rw [Value.AllValidLifetimes_cons]
       intro y hy
       obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hy
       exact ih k (by omega) Γ'
-        (TypeDecl.fieldTypes_allLive hD hd hv.1 hv.2 0 (List.getElem_mem _))
+        (TypeDecl.fieldTypes_allLive hD hd
+          (fun α hα => LftLiveOptV_ofOpt.mp (hv.1 _ (List.mem_map_of_mem hα))) hv.2 0
+          (List.getElem_mem _))
   | cons hlen _ ih =>
       intro Γ' hv
-      simp only [Value.AllValidLifetimes] at hv ⊢
+      rw [Value.AllValidLifetimes_cons] at hv ⊢
       exact Values.allValidLifetimes_of_getElem hlen (fun i hi => ih i hi Γ') hv
   | ifThenElse _ _ ih₀ ih₁ =>
       intro Γ' hv
-      simp only [Value.AllValidLifetimes] at hv ⊢
+      rw [Value.AllValidLifetimes_ifThenElse] at hv ⊢
       exact ⟨ih₀ Γ' hv.1, ih₁ Γ' hv.2⟩
 
 /-! ### The common form of L and GL, and its two readings -/

@@ -61,7 +61,7 @@ inductive SubtypeDTF (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTF D Δ Γ Α v w
   /-- Subtype-MutableBorrow -/
   | mutBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ'_p τ_c τ'_c : Value},
+      {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
       v₀ = .mutBorrow α τ_p τ_c →
       v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
@@ -70,7 +70,7 @@ inductive SubtypeDTF (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTF D Δ Γ Α v₀ v₁
   /-- Subtype-SharedBorrow -/
   | shrBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ τ' : Value},
+      {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrBorrow α τ →
       v₁ = .shrBorrow β τ' →
       LftGe Γ α β →
@@ -78,7 +78,7 @@ inductive SubtypeDTF (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTF D Δ Γ Α v₀ v₁
   /-- Subtype-MutableLoan -/
   | mutLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ τ' : Value},
+      {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .mutLoan α τ →
       v₁ = .mutLoan β τ' →
       LftLe Γ α β →
@@ -86,14 +86,14 @@ inductive SubtypeDTF (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTF D Δ Γ Α v₀ v₁
   /-- Subtype-SharedLoan -/
   | shrLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ τ' : Value},
+      {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ →
       v₁ = .shrLoan β τ' →
       LftLe Γ α β →
       SubtypeDTF D Δ Γ (insert β Α) τ τ' →
       SubtypeDTF D Δ Γ Α v₀ v₁
   | resLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α α' β β' : Option LftVar} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value},
+      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftGe Γ α α' → LftLe Γ β β' →
@@ -102,7 +102,7 @@ inductive SubtypeDTF (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTF D Δ Γ Α τ_f τ'_f →
       SubtypeDTF D Δ Γ Α v₀ v₁
   | resBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α α' β β' : Option LftVar} {τ_p τ'_p τ_f τ'_f : Value},
+      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value},
       v₀ = .resBorrow α τ_p β τ_f →
       v₁ = .resBorrow α' τ'_p β' τ'_f →
       LftLe Γ α α' → LftGe Γ β β' →
@@ -113,7 +113,7 @@ inductive SubtypeDTF (D : DeclCtx) (Δ : TyVarCtx) :
       is first relaxed (core `Subtype`, at the reservation's filter) to an
       intermediate `e`, which carries the activation guard. -/
   | resLoanLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ_c τ_f e : Value},
+      {α β : Option Lifetime} {τ_p τ_c τ_f e : Value},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       Compat D τ_p τ_c → Compat D τ_c τ_f →
       Subtype D Δ Γ (LftSet.filterLe Γ α Α) τ_c e → Compat D τ_c e →
@@ -121,26 +121,26 @@ inductive SubtypeDTF (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTF D Δ Γ Α (.mutLoan β τ_f) v₁ →
       SubtypeDTF D Δ Γ Α v₀ v₁
   | resBorrowLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ_f : Value},
+      {α β : Option Lifetime} {τ_p τ_f : Value},
       v₀ = .resBorrow α τ_p β τ_f →
       LftDead Γ α →
       SubtypeDTF D Δ Γ Α (.mutBorrow β τ_f τ_p) v₁ →
       SubtypeDTF D Δ Γ Α v₀ v₁
   | resLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ_c τ_f : Value},
+      {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
       v₁ = .resLoan α τ_p τ_c β τ_f →
       LftDead Γ α → Compat D τ_p τ_c → Compat D τ_c τ_f →
       SubtypeDTF D Δ Γ Α v₀ (.mutLoan β τ_f) →
       SubtypeDTF D Δ Γ Α v₀ v₁
   /-- Reverse at none, followed by the permitted increase of reservation α. -/
   | resBorrowRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ_f : Value},
+      {α β : Option Lifetime} {τ_p τ_f : Value},
       v₁ = .resBorrow α τ_p β τ_f →
       SubtypeDTF D Δ Γ Α v₀ (.mutBorrow β τ_f τ_p) →
       SubtypeDTF D Δ Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Subsumed -/
   | shrLoanSubsumed : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ τ' : Value},
+      {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ →
       v₁ = τ' →
       β ∈ Α →
@@ -170,7 +170,7 @@ inductive SubtypeDTF (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTF D Δ Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Dead-Left -/
   | mutLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option LftVar} {τ τ' : Value},
+      {α : Option Lifetime} {τ τ' : Value},
       v₀ = .mutLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
@@ -178,7 +178,7 @@ inductive SubtypeDTF (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTF D Δ Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Dead-Left -/
   | shrLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option LftVar} {τ τ' : Value},
+      {α : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
@@ -186,7 +186,7 @@ inductive SubtypeDTF (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTF D Δ Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Right -/
   | mutLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option LftVar} {τ τ' : Value},
+      {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
       SubtypeDTF D Δ (Γ.kill α) Α τ τ' →
@@ -194,14 +194,14 @@ inductive SubtypeDTF (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeDTF D Δ Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Same -/
   | mutLoanSame : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option LftVar} {τ τ' : Value},
+      {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
       SubtypeDTF D Δ Γ Α τ τ' →
       SubtypeDTF D Δ Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Right -/
   | shrLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {α : Option LftVar} {τ τ' : Value},
+      {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .shrLoan α τ' →
       SubtypeDTF D Δ Γ (insert α Α) τ τ' →
@@ -209,9 +209,9 @@ inductive SubtypeDTF (D : DeclCtx) (Δ : TyVarCtx) :
   /-- Subtype-Adt -/
   | adt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
-      {αs αs' : List (Option LftVar)} {τs τs' : List Value},
-      v₀ = .adt T αs τs →
-      v₁ = .adt T αs' τs' →
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      v₀ = .adt T (αs.map LftVar.ofOpt) τs →
+      v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
       (hlenα : αs.length = αs'.length) →
       (∀ i (hi : i < αs.length),
@@ -234,9 +234,9 @@ inductive SubtypeDTF (D : DeclCtx) (Δ : TyVarCtx) :
   /-- Subtype-Cons-Adt -/
   | consAdt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl} {n : Nat}
-      {αs' : List (Option LftVar)} {τs τs' υs τf : List Value},
+      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
       v₀ = .cons T n τs υs →
-      v₁ = .adt T αs' τs' →
+      v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
       αs'.length = T_d.lifetimes.length →
       (hlenτ : τs.length = τs'.length) →
@@ -249,8 +249,8 @@ inductive SubtypeDTF (D : DeclCtx) (Δ : TyVarCtx) :
   /-- Subtype-Adt-Struct -/
   | adtStruct : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
-      {αs : List (Option LftVar)} {τs τs' υs τf : List Value},
-      v₀ = .adt T αs τs →
+      {αs : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      v₀ = .adt T (αs.map LftVar.ofOpt) τs →
       v₁ = .cons T 0 τs' υs →
       D.HasTypeDecl T T_d →
       αs.length = T_d.lifetimes.length →
@@ -265,9 +265,9 @@ inductive SubtypeDTF (D : DeclCtx) (Δ : TyVarCtx) :
       Metadata is compatible; instantiated fields carry the recursive comparison. -/
   | adtStructAdt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
-      {αs αs' : List (Option LftVar)} {τs τs' : List Value},
-      v₀ = .adt T αs τs →
-      v₁ = .adt T αs' τs' →
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      v₀ = .adt T (αs.map LftVar.ofOpt) τs →
+      v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
       T_d.constructors.length = 1 →
       αs.length = T_d.lifetimes.length →
@@ -323,34 +323,34 @@ inductive SharedDTF (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value → Value �
       v₀ = .lit (.val lit) → v₁ = lit.toType → SharedDTF D Δ Γ v₀ v₁
   /-- SharedSubtype-MutableBorrow -/
   | mutBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ'_p τ_c τ'_c : Value},
+      {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
       v₀ = .mutBorrow α τ_p τ_c → v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
       SharedDTF D Δ Γ τ'_p τ_p →
       SharedDTF D Δ Γ τ_c τ'_c →
       SharedDTF D Δ Γ v₀ v₁
   /-- SharedSubtype-SharedBorrow -/
-  | shrBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Option LftVar} {τ τ' : Value},
+  | shrBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrBorrow α τ → v₁ = .shrBorrow β τ' →
       LftGe Γ α β → SharedDTF D Δ Γ τ τ' → SharedDTF D Δ Γ v₀ v₁
   /-- SharedSubtype-MutableLoan -/
-  | mutLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Option LftVar} {τ τ' : Value},
+  | mutLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .mutLoan α τ → v₁ = .mutLoan β τ' →
       LftLe Γ α β → SharedDTF D Δ Γ τ τ' → SharedDTF D Δ Γ v₀ v₁
   /-- SharedSubtype-SharedLoan -/
-  | shrLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Option LftVar} {τ τ' : Value},
+  | shrLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ → v₁ = .shrLoan β τ' →
       SharedDTF D Δ Γ τ τ' → SharedDTF D Δ Γ v₀ v₁
   /-- SharedSubtype-ReservedBorrow -/
   | resBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
-      {α α' β β' : Option LftVar} {τ_p τ'_p τ_f τ'_f : Value},
+      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value},
       v₀ = .resBorrow α τ_p β τ_f → v₁ = .resBorrow α' τ'_p β' τ'_f →
       LftLe Γ α α' → LftGe Γ β β' →
       SharedDTF D Δ Γ τ_p τ'_p → SharedDTF D Δ Γ τ'_f τ_f →
       SharedDTF D Δ Γ v₀ v₁
   /-- SharedSubtype-ReservedLoan -/
   | resLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
-      {α α' β β' : Option LftVar} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value},
+      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value},
       v₀ = .resLoan α τ_p τ_c β τ_f → v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftGe Γ α α' → LftLe Γ β β' →
       Compat D τ_p τ'_p →
@@ -362,23 +362,23 @@ inductive SharedDTF (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value → Value �
       SharedDTF D Δ Γ (.lit τ_lit) w → SharedDTF D Δ Γ v w
   /-- Focused activation of a reserved borrow, followed by a continuation. -/
   | resBorrowLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ_f : Value},
+      {α β : Option Lifetime} {τ_p τ_f : Value},
       v₀ = .resBorrow α τ_p β τ_f → LftDead Γ α →
       SharedDTF D Δ Γ (.mutBorrow β τ_f τ_p) v₁ → SharedDTF D Δ Γ v₀ v₁
   /-- Focused reversal to a reserved borrow, preceded by a continuation. -/
   | resBorrowRightF : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ_f : Value},
+      {α β : Option Lifetime} {τ_p τ_f : Value},
       v₁ = .resBorrow α τ_p β τ_f →
       SharedDTF D Δ Γ v₀ (.mutBorrow β τ_f τ_p) → SharedDTF D Δ Γ v₀ v₁
   /-- Focused activation of a reserved loan (after shortening its reservation to
       `∅`), followed by a continuation. -/
   | resLoanLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ_c τ_f : Value},
+      {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
       v₀ = .resLoan α τ_p τ_c β τ_f → Compat D τ_p τ_c → Compat D τ_c τ_f →
       SharedDTF D Δ Γ (.mutLoan β τ_f) v₁ → SharedDTF D Δ Γ v₀ v₁
   /-- Focused `SharedSubtype-ReservedLoan-Dead-Right`, preceded by a continuation. -/
   | resLoanRightF : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
-      {α β : Option LftVar} {τ_p τ_c τ_f : Value},
+      {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
       v₁ = .resLoan α τ_p τ_c β τ_f → LftDead Γ α →
       Compat D τ_p τ_c → Compat D τ_c τ_f →
       SharedDTF D Δ Γ v₀ (.mutLoan β τ_f) → SharedDTF D Δ Γ v₀ v₁
@@ -395,25 +395,25 @@ inductive SharedDTF (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value → Value �
   | bot : ∀ {Γ : LftCtx} {v₀ v₁ τ τ_p : Value},
       v₀ = τ → v₁ = .bot τ_p → Compat D τ τ_p → SharedDTF D Δ Γ v₀ v₁
   /-- SharedSubtype-MutableLoan-Dead-Left -/
-  | mutLoanDeadLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Option LftVar} {τ τ' : Value},
+  | mutLoanDeadLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value},
       v₀ = .mutLoan α τ → v₁ = τ' → LftDead Γ α →
       SharedDTF D Δ Γ τ τ' → SharedDTF D Δ Γ v₀ v₁
   /-- SharedSubtype-SharedLoan-Left -/
-  | shrLoanLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Option LftVar} {τ τ' : Value},
+  | shrLoanLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ → v₁ = τ' →
       SharedDTF D Δ Γ τ τ' → SharedDTF D Δ Γ v₀ v₁
   /-- SharedSubtype-MutableLoan-Right -/
-  | mutLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Option LftVar} {τ τ' : Value},
+  | mutLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ → v₁ = .mutLoan α τ' →
       SharedDTF D Δ (Γ.kill α) τ τ' → SharedDTF D Δ Γ v₀ v₁
   /-- SharedSubtype-SharedLoan-Right -/
-  | shrLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Option LftVar} {τ τ' : Value},
+  | shrLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ → v₁ = .shrLoan α τ' →
       SharedDTF D Δ Γ τ τ' → SharedDTF D Δ Γ v₀ v₁
   /-- SharedSubtype-Adt, with deep premises. -/
   | adt : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl}
-      {αs αs' : List (Option LftVar)} {τs τs' : List Value},
-      v₀ = .adt T αs τs → v₁ = .adt T αs' τs' →
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      v₀ = .adt T (αs.map LftVar.ofOpt) τs → v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
       (hlenα : αs.length = αs'.length) →
       (∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
@@ -432,8 +432,8 @@ inductive SharedDTF (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value → Value �
       SharedDTF D Δ Γ v₀ v₁
   /-- SharedSubtype-Cons-Adt -/
   | consAdt : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl} {n : Nat}
-      {αs' : List (Option LftVar)} {τs τs' υs τf : List Value},
-      v₀ = .cons T n τs υs → v₁ = .adt T αs' τs' →
+      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      v₀ = .cons T n τs υs → v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
       αs'.length = T_d.lifetimes.length →
       (hlenτ : τs.length = τs'.length) →
@@ -445,8 +445,8 @@ inductive SharedDTF (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value → Value �
       SharedDTF D Δ Γ v₀ v₁
   /-- SharedSubtype-Adt-Struct -/
   | adtStruct : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl}
-      {αs : List (Option LftVar)} {τs τs' υs τf : List Value},
-      v₀ = .adt T αs τs → v₁ = .cons T 0 τs' υs →
+      {αs : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      v₀ = .adt T (αs.map LftVar.ofOpt) τs → v₁ = .cons T 0 τs' υs →
       D.HasTypeDecl T T_d →
       αs.length = T_d.lifetimes.length →
       T_d.constructors.length = 1 →
@@ -458,8 +458,8 @@ inductive SharedDTF (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value → Value �
       SharedDTF D Δ Γ v₀ v₁
   /-- Proof-only folded comparison via a structure's unfold/refold round trip. -/
   | adtStructAdt : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl}
-      {αs αs' : List (Option LftVar)} {τs τs' : List Value},
-      v₀ = .adt T αs τs → v₁ = .adt T αs' τs' →
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      v₀ = .adt T (αs.map LftVar.ofOpt) τs → v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
       T_d.constructors.length = 1 →
       αs.length = T_d.lifetimes.length →

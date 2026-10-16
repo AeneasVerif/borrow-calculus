@@ -100,7 +100,7 @@ private theorem endLifetime_pending_zero (Γ : BC.LftCtx) (α : Option Lifetime)
   | none => simp [endLftOpt, BC.LftLiveOpt]
   | some α =>
       by_cases hl : BC.LftLive Γ α
-      · have hd : ¬ BC.LftDead Γ (some (.free α)) := fun hd => hd.not_live hl
+      · have hd : ¬ BC.LftDead Γ (some α) := fun hd => hd.not_live hl
         rw [show endLftOpt Γ (some α) = some α from if_neg hd]
         simp [BC.LftLiveOpt, hl]
       · have hd := BC.LftDead.of_not_valid (α := some α) hl
@@ -565,7 +565,6 @@ private theorem Env.simpleEndStep
   have hnoHard := hhard.read hread
   cases hpending with
   | resLoan hr hd =>
-      simp only [← BC.LftVar.monadLift_eq_ofOpt] at hd
       rename_i res ℓ α₀ α p c vis β₀ β f ts
       subst hr
       have hobs : ¬ BC.LftLiveOpt (Γ.killSet Alpha) α :=
@@ -583,7 +582,6 @@ private theorem Env.simpleEndStep
         rw [if_pos hobs, if_neg h0]
         omega
   | resBorrow hr hd =>
-      simp only [← BC.LftVar.monadLift_eq_ofOpt] at hd
       rename_i res_b ℓ α₀ α p ts β₀ β f₀ f
       subst hr
       have hobs : ¬ BC.LftLiveOpt (Γ.killSet Alpha) β :=
@@ -604,7 +602,6 @@ private theorem Env.simpleEndStep
       subst hr
       exact (hd ⟨hnoHard.1, hnoHard.2.1⟩).elim
   | cyclicResBorrow hr hd =>
-      simp only [← BC.LftVar.monadLift_eq_ofOpt] at hd
       rename_i ℓ Α_c β₀ β f₀ f p ts
       subst hr
       have hobs : ¬ BC.LftLiveOpt (Γ.killSet Alpha) β := fun hb => hd ⟨hnoHard, hb⟩
@@ -620,7 +617,6 @@ private theorem Env.simpleEndStep
         rw [if_pos hobs, if_neg h0]
         omega
   | activatedResLoan hr hd =>
-      simp only [← BC.LftVar.monadLift_eq_ofOpt] at hd
       rename_i α p c β f v
       subst hr
       obtain ⟨Ω', hw⟩ := hread.write_exists
@@ -635,7 +631,6 @@ private theorem Env.simpleEndStep
         simp only [Value.pendingCount, endLifetime_pending_zero]
         omega
   | activatedResBorrow hr hd =>
-      simp only [← BC.LftVar.monadLift_eq_ofOpt] at hd
       rename_i α p β f v
       subst hr
       obtain ⟨Ω', hw⟩ := hread.write_exists
@@ -659,7 +654,6 @@ private theorem Env.simpleEndStep
       subst hr
       exact (hα hnoHard.1).elim
   | mutBorrowCurrent hr hα =>
-      simp only [← BC.LftVar.monadLift_eq_ofOpt] at hα
       rename_i ℓ α₀ α τ_p_0 τ_p v
       subst hr
       obtain ⟨Ω', hwrite⟩ :=
@@ -690,7 +684,6 @@ private theorem Env.simpleEndStep
               rw [if_neg h0, if_pos h1]
               omega)⟩
   | deadMutBorrow hr hα =>
-      simp only [← BC.LftVar.monadLift_eq_ofOpt] at hα
       rename_i α τ_p_0 τ_p τ_c_0 τ_c
       subst hr
       obtain ⟨Ω', hwrite⟩ :=
@@ -719,11 +712,9 @@ private theorem Env.simpleEndStep
               rw [if_neg h0, if_pos h1]
               omega)⟩
   | cyclicMutLoan hr hα =>
-      simp only [← BC.LftVar.monadLift_eq_ofOpt] at hα
       subst hr
       exact (hα hnoHard).elim
   | cyclicMutBorrow hr hα =>
-      simp only [← BC.LftVar.monadLift_eq_ofOpt] at hα
       /- ReorgEnd-CyclicMutableBorrow-Keep: a cyclic mutable borrow is a dead
          borrow, so its retained lifetime may simply be dropped to `∅`, exactly
          as `ReorgEnd-DeadMutableBorrow` does. -/
@@ -760,7 +751,6 @@ private theorem Env.simpleEndStep
       subst hr
       exact (hα hnoHard.2.1).elim
   | fakeMutLoan hr hα =>
-      simp only [← BC.LftVar.monadLift_eq_ofOpt] at hα
       rename_i α v
       subst hr
       obtain ⟨Ω', hwrite⟩ :=
@@ -788,7 +778,6 @@ private theorem Env.simpleEndStep
               rw [if_neg h0, if_pos h1]
               omega)⟩
   | shrLoan hr hα =>
-      simp only [← BC.LftVar.monadLift_eq_ofOpt] at hα
       rename_i vis ℓ α v
       subst hr
       obtain ⟨Ω', hwrite⟩ :=
@@ -819,7 +808,6 @@ private theorem Env.simpleEndStep
       subst hr
       exact (hα hnoHard).elim
   | shrBorrowCurrent hr hα =>
-      simp only [← BC.LftVar.monadLift_eq_ofOpt] at hα
       rename_i ℓ α₀ τ₀ α τ
       subst hr
       obtain ⟨Ω', hwrite⟩ :=
@@ -850,7 +838,6 @@ private theorem Env.simpleEndStep
               rw [if_neg h0, if_pos h1]
               omega)⟩
   | deadShrBorrow hr hα =>
-      simp only [← BC.LftVar.monadLift_eq_ofOpt] at hα
       rename_i α τ₀ τ
       subst hr
       obtain ⟨Ω', hwrite⟩ :=

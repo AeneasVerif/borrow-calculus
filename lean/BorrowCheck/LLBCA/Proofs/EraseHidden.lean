@@ -11,6 +11,7 @@ public import BorrowCheck.LLBCA.Path
 public import BorrowCheck.LLBCA.Env
 public import BorrowCheck.LLBCA.WeakWellFormed
 public import BorrowCheck.LLBCA.Proofs.Path
+public import BorrowCheck.LLBCA.Proofs.ExpandFn
 
 @[expose] public section
 
@@ -140,50 +141,50 @@ variable (s : SymbolId) (b : Bool)
 mutual
 /-- Erasing hidden-loan lifetimes commutes with conditional simplification. -/
 theorem Value.eraseHidden_expand :
-    ∀ v : Value, (v.expand s b).eraseHiddenLoanLifetimes =
-      v.eraseHiddenLoanLifetimes.expand s b
+    ∀ v : Value, (v.expandFn s b).eraseHiddenLoanLifetimes =
+      v.eraseHiddenLoanLifetimes.expandFn s b
   | .lit .. | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .resBorrow ..
   | .cyclicResBorrow .. | .deadMutBorrow _ _ _ _ _ | .deadShrBorrow _ _ _
-  | .bot none _ | .fnPtr .. => by simp only [Value.expand, Value.eraseHiddenLoanLifetimes]
+  | .bot none _ | .fnPtr .. => by simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes]
   | .var _ v => by
-      simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
+      simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .tuple vs => by
-      simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Values.eraseHidden_expand vs]
+      simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Values.eraseHidden_expand vs]
   | .mutBorrow _ _ _ _ _ v => by
-      simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
+      simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => by
-      simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
+      simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .virtualMutLoan _ _ v _ _ => by
-      simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
+      simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .fakeMutLoan _ v => by
-      simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
+      simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .shrLoan _ _ _ v => by
-      simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
+      simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .activatedResBorrow _ _ _ _ v => by
-      simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
+      simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .resLoan _ _ _ _ _ v _ _ _ _ _ => by
-      simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
+      simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .activatedResLoan _ _ _ _ _ v => by
-      simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
+      simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .cyclicResLoan _ _ _ _ _ _ _ v => by
-      simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
+      simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .box v => by
-      simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
+      simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .adt _ _ _ _ _ vs => by
-      simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Values.eraseHidden_expand vs]
+      simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Values.eraseHidden_expand vs]
   | .bot (some v) _ => by
-      simp only [Value.expand, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
+      simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .ifThenElse s' _ v _ _ => by
       by_cases h : s = s'
       · subst h
-        simp only [Value.expand, Value.eraseHiddenLoanLifetimes, ↓reduceIte,
+        simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, ↓reduceIte,
           Value.eraseHidden_expand v]
-      · simp only [Value.expand, Value.eraseHiddenLoanLifetimes, h, ↓reduceIte,
+      · simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, h, ↓reduceIte,
           Value.eraseHidden_expand v]
 
 theorem Values.eraseHidden_expand :
-    ∀ vs : List Value, Values.eraseHiddenLoanLifetimes (vs.map (Value.expand s b)) =
-      (Values.eraseHiddenLoanLifetimes vs).map (Value.expand s b)
+    ∀ vs : List Value, Values.eraseHiddenLoanLifetimes (vs.map (Value.expandFn s b)) =
+      (Values.eraseHiddenLoanLifetimes vs).map (Value.expandFn s b)
   | [] => rfl
   | v :: vs => by
       simp only [List.map_cons, Values.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v,

@@ -154,12 +154,12 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       | false =>
           obtain ⟨⟨T_d, hd, hcons, hα, hτ, hn, hfields⟩, hvs, hargs⟩ := hlocal
           obtain ⟨hlen, hcomp, htyped⟩ := hfields _ rfl
-          have hdecl : (BC.Value.adt T (αs.getD
-              (List.replicate T_d.lifetimes.length none)) τs).WellFormedL
+          have hdecl : (BC.Value.adt T ((αs.getD
+              (List.replicate T_d.lifetimes.length none)).map BC.LftVar.ofOpt) τs).WellFormedL
               D BC.TyVarCtx.empty := by
             cases αs with
             | none => simp at hcons
-            | some αs => simpa only [Value.toBC, Option.getD_some] using hw
+            | some αs => simpa only [Value.toBC, Option.getD_some, coeLft_eq_map] using hw
           have hf := BC.TypeDecl.fieldTypes_wellFormedL h.declsWf (n := n) hd hdecl i (by omega)
           exact ih hchild ((hcomp i hk (by omega)).wellFormedL_iff h.declsWf |>.mpr hf)
 

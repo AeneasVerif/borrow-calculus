@@ -320,11 +320,11 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
     ∃ symbol_a,
       BC.EnvAccess (κ Ξ) Ω_a p .immut (.symbolic symbol_a .bool) π ∧
       ∀ b : Bool,
-        BC.Env.LayoutEquivalent D (Ω_a.expand symbol_a b)
-          (Φ (Ω.expand symbol b)) ∧
-        (∀ p ∈ (Ω_a.expand symbol_a b).bindings,
+        BC.Env.LayoutEquivalent D (Ω_a.expandFn symbol_a b)
+          (Φ (Ω.expandFn symbol b)) ∧
+        (∀ p ∈ (Ω_a.expandFn symbol_a b).bindings,
           p.2.WellFormedV D Δ) ∧
-        (∀ p ∈ (Ω.expand symbol b).bindings,
+        (∀ p ∈ (Ω.expandFn symbol b).bindings,
           p.2.WellFormedV D f_d.tyVarCtx)
 
 theorem literalBranchSymbols_get {bs : BC.PartialMap BC.Literal.Val BC.Block}

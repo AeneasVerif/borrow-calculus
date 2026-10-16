@@ -281,7 +281,7 @@ theorem sequence_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   induction τs generalizing Λ v with
   | nil => exact congrArg varPayloads h.symm
   | cons τ τs ih =>
-      obtain ⟨w, hs, ht, hrest⟩ := h
+      obtain ⟨w, hs, ht, -, hrest⟩ := h
       exact (ih hrest).trans (subtype_varPayloads hs)
 
 /-- Subtyping cannot manufacture opaque-payload frozenness merely by

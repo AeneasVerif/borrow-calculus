@@ -7,14 +7,11 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.Cleanup
 namespace BorrowCheck.LLBCA
 
 private theorem endLifetime_coe_dead {Γ : BC.LftCtx} {α : Option Lifetime}
-    (h : BC.LftDead Γ (do let a ← α; pure (BC.LftVar.free a))) :
-    BC.LftCtx.endLft Γ (do let a ← α; pure (BC.LftVar.free a)) = none := by
+    (h : BC.LftDead Γ α) : BC.LftCtx.endLft Γ α = none := by
   rw [BC.LftCtx.endLft, if_pos h]
 
 private theorem endLifetime_coe_live {Γ : BC.LftCtx} {α : Option Lifetime}
-    (h : ¬ BC.LftDead Γ (do let a ← α; pure (BC.LftVar.free a))) :
-    BC.LftCtx.endLft Γ (do let a ← α; pure (BC.LftVar.free a)) =
-      (do let a ← α; pure (BC.LftVar.free a)) := by
+    (h : ¬ BC.LftDead Γ α) : BC.LftCtx.endLft Γ α = α := by
   rw [BC.LftCtx.endLft, if_neg h]
 
 private theorem Write.read_source
@@ -118,7 +115,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
           cases hend with
           | resLoan hs ht hα hβ he_p he_c he_f =>
               injection hs
-              subst_vars
+              subst_free
               exact .resLoan rfl rfl rfl rfl he_p (ih he_c (hread.after_child rfl) hsame) he_f
           | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
           | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
@@ -167,7 +164,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       rename_i v_n ℓ α₀ α τ_p_0 τ_p current current' Pi
       by_cases hα : BC.LftDead Γ α
       · exact .mutBorrowDead rfl
-          (by rw [endLifetime_coe_dead hα]) hα hp hc'
+          (by rw [endLifetime_coe_dead hα]; rfl) hα hp hc'
       · exact .mutBorrowLive rfl
           (by rw [endLifetime_coe_live hα])
           (BC.LftLiveNonempty.of_not_dead (by simpa using hα)) hp hc'
@@ -193,7 +190,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       rename_i v_n inner out α Pi
       by_cases hα : BC.LftDead Γ α
       · exact .mutLoanDead rfl
-          (by rw [endLifetime_coe_dead hα]) hα hinnerEnd'
+          (by rw [endLifetime_coe_dead hα]; rfl) hα hinnerEnd'
       · exact .mutLoanLive rfl
           (by rw [endLifetime_coe_live hα])
           (BC.LftLiveNonempty.of_not_dead (by simpa using hα)) hinnerEnd'
@@ -220,7 +217,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
             ih hinnerEnd hread₀ hsame
           by_cases hα : BC.LftDead Γ α
           · exact .shrLoanDead rfl
-              (by rw [endLifetime_coe_dead hα]) hα hinnerEnd'
+              (by rw [endLifetime_coe_dead hα]; rfl) hα hinnerEnd'
           · exact .shrLoanLive rfl
               (by rw [endLifetime_coe_live hα])
               (BC.LftLiveNonempty.of_not_dead (by simpa using hα)) hinnerEnd'
@@ -393,28 +390,25 @@ theorem BC.Env.EndLifetimes.write_left_llbca
             rw [Env.curFrame_bindings_update_of_none Ω π.pos root' hnone]
             exact hend
 
-/-- Ending a coerced LLBCα lifetime after it was already dropped to `∅` when
-    dead gives the same result as ending it once. -/
+/-- Ending a lifetime after it was already dropped to `∅` when dead gives the
+    same result as ending it once. -/
 private theorem endLifetime_coe_endIf (Γ : BC.LftCtx) (α : Option Lifetime) :
-    BC.LftCtx.endLft Γ (do
-      let a ← (if BC.LftDead Γ (do let a ← α; pure (BC.LftVar.free a)) then none else α)
-      pure (BC.LftVar.free a)) =
-      BC.LftCtx.endLft Γ (do let a ← α; pure (BC.LftVar.free a)) := by
-  rcases α with _ | a
-  · simp
-  · by_cases h : BC.LftDead Γ (some (.free a))
-    · simp [BC.LftCtx.endLft, h]
-    · simp [h]
+    BC.LftCtx.endLft Γ (if BC.LftDead Γ α then none else α) = BC.LftCtx.endLft Γ α := by
+  by_cases h : BC.LftDead Γ α
+  · rw [if_pos h, BC.LftCtx.endLft, if_pos BC.LftDead.empty, BC.LftCtx.endLft, if_pos h]
+  · rw [if_neg h]
 
 private theorem BC.Value.EndLifetimes.resLoan_observers {Γ : BC.LftCtx}
-    {α α' β β' : Option BC.LftVar} {p c f target : BC.Value}
+    {α α' β β' : Option Lifetime} {p c f target : BC.Value}
     (h : (BC.Value.resLoan α p c β f).EndLifetimes D Γ target)
     (ha : BC.LftCtx.endLft Γ α' = BC.LftCtx.endLft Γ α)
     (hb : BC.LftCtx.endLft Γ β' = BC.LftCtx.endLft Γ β) :
     (BC.Value.resLoan α' p c β' f).EndLifetimes D Γ target := by
   cases h with
   | resLoan hs ht hα hβ hp hc hf =>
-      cases hs
+      injection hs with h1 h2 h3 h4 h5
+      rw [BC.LftVar.monadLift_inj] at h1 h4
+      subst h1 h2 h3 h4 h5
       exact .resLoan rfl ht (hα.trans ha.symm) (hβ.trans hb.symm) hp hc hf
   | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs | mutBorrowLive hs
   | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs | mutLoanLive hs
@@ -422,14 +416,16 @@ private theorem BC.Value.EndLifetimes.resLoan_observers {Γ : BC.LftCtx}
   | symbolic hs | ifThenElse hs | fnPtr hs => cases hs
 
 private theorem BC.Value.EndLifetimes.resBorrow_observers {Γ : BC.LftCtx}
-    {α α' β β' : Option BC.LftVar} {p f target : BC.Value}
+    {α α' β β' : Option Lifetime} {p f target : BC.Value}
     (h : (BC.Value.resBorrow α p β f).EndLifetimes D Γ target)
     (ha : BC.LftCtx.endLft Γ α' = BC.LftCtx.endLft Γ α)
     (hb : BC.LftCtx.endLft Γ β' = BC.LftCtx.endLft Γ β) :
     (BC.Value.resBorrow α' p β' f).EndLifetimes D Γ target := by
   cases h with
   | resBorrow hs ht hα hβ hp hf =>
-      cases hs
+      injection hs with h1 h2 h3 h4
+      rw [BC.LftVar.monadLift_inj] at h1 h3
+      subst h1 h2 h3 h4
       exact .resBorrow rfl ht (hα.trans ha.symm) (hβ.trans hb.symm) hp hf
   | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs | mutBorrowLive hs
   | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs | mutLoanLive hs
@@ -455,8 +451,7 @@ theorem DirectSimpleEnd.endTarget
       | true =>
           simp only [Value.toBC] at hold ⊢
           exact BC.Value.EndLifetimes.resLoan_observers hold
-            (by simp only [BC.LftVar.monadLift_eq_ofOpt] at hdead ⊢
-                simp [BC.LftCtx.endLft, hdead, BC.LftDead.empty]) rfl
+            (by simp [BC.LftCtx.endLft, hdead, BC.LftDead.empty]) rfl
   | resBorrowKeep hr hd hl hw =>
       rename_i π res_b ℓ α₀ α p ts β₀ β f₀ f
       have hdead := BC.LftDead.iff_not_liveNonempty.mpr (fun h => hd h.valid)
@@ -466,19 +461,18 @@ theorem DirectSimpleEnd.endTarget
       | false =>
           simp only [Value.toBC] at hold ⊢
           obtain ⟨p, c, rfl, hp, hc⟩ := hold.mutBorrow_inv
-          exact .mutBorrowDead rfl (by rw [endLifetime_coe_dead hdead]) .empty hp hc
+          exact .mutBorrowDead rfl (by rw [endLifetime_coe_dead hdead]; rfl) .empty hp hc
       | true =>
           simp only [Value.toBC] at hold ⊢
-          exact BC.Value.EndLifetimes.resBorrow_observers hold rfl
-            (by simp only [BC.LftVar.monadLift_eq_ofOpt] at hdead ⊢
-                simp [BC.LftCtx.endLft, hdead, BC.LftDead.empty])
+          exact BC.Value.EndLifetimes.resBorrow_observers (α := some α) hold rfl
+            (by simp [BC.LftCtx.endLft, hdead, BC.LftDead.empty])
   | cyclicResBorrowKeep hr hd hl hw =>
       have hdead := BC.LftDead.iff_not_liveNonempty.mpr (fun h => hd h.valid)
       refine BC.Env.EndLifetimes.write_left_llbca hend hr hw ?_
       intro target hold
       simp only [Value.toBC] at hold ⊢
       obtain ⟨p, c, rfl, hp, hc⟩ := hold.mutBorrow_inv
-      exact .mutBorrowDead rfl (by rw [endLifetime_coe_dead hdead]) .empty hp hc
+      exact .mutBorrowDead rfl (by rw [endLifetime_coe_dead hdead]; rfl) .empty hp hc
   | activatedResLoan hr hd hw =>
       refine BC.Env.EndLifetimes.write_left_llbca hend hr hw ?_
       intro target hold
@@ -502,7 +496,7 @@ theorem DirectSimpleEnd.endTarget
         obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ :=
           hold.mutBorrow_inv
         exact .mutBorrowDead rfl
-          (by rw [endLifetime_coe_dead hdead]) .empty hp hc)
+          (by rw [endLifetime_coe_dead hdead]; rfl) .empty hp hc)
   | cyclicMutBorrowKeep hread hmem hwrite =>
       /- A cyclic mutable borrow's BC image is a mutable borrow at its stored
          lifetime, so dropping that lifetime to `∅` is the same BC move as for a
@@ -515,7 +509,7 @@ theorem DirectSimpleEnd.endTarget
         obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ :=
           hold.mutBorrow_inv
         exact .mutBorrowDead rfl
-          (by rw [endLifetime_coe_dead hdead]) .empty hp hc)
+          (by rw [endLifetime_coe_dead hdead]; rfl) .empty hp hc)
   | deadShrBorrow hread hmem hwrite =>
       have hdead := BC.LftDead.iff_not_liveNonempty.mpr (fun h => hmem h.valid)
       exact BC.Env.EndLifetimes.write_left_llbca
@@ -524,7 +518,7 @@ theorem DirectSimpleEnd.endTarget
         simp only [Value.toBC] at hold ⊢
         obtain ⟨τ', rfl, hτ⟩ := hold.shrBorrow_inv
         exact .shrBorrowDead rfl
-          (by rw [endLifetime_coe_dead hdead]) .empty hτ)
+          (by rw [endLifetime_coe_dead hdead]; rfl) .empty hτ)
   | shrBorrowKeep hread hmem hdead hlive hwrite =>
       exact BC.Env.EndLifetimes.write_left_llbca
         hend hread hwrite (by
@@ -532,7 +526,7 @@ theorem DirectSimpleEnd.endTarget
         simp only [Value.toBC] at hold ⊢
         obtain ⟨τ', rfl, hτ⟩ := hold.shrBorrow_inv
         exact .shrBorrowDead rfl
-          (by rw [endLifetime_coe_dead hdead]) .empty hτ)
+          (by rw [endLifetime_coe_dead hdead]; rfl) .empty hτ)
   | @shrLoan π vis ℓ α v hread hmem hdead hwrite =>
       /- A hidden shared loan has no BC node, so its BC image does not move; a
          visible one is a BC shared loan at `α`. -/
@@ -545,7 +539,7 @@ theorem DirectSimpleEnd.endTarget
             simp only [Value.toBC] at hold ⊢
             obtain ⟨τ', rfl, hτ⟩ := hold.shrLoan_inv
             exact .shrLoanDead rfl
-              (by rw [endLifetime_coe_dead hdead]) .empty hτ)
+              (by rw [endLifetime_coe_dead hdead]; rfl) .empty hτ)
   | mutBorrowKeep hread hmem hdead hlive hwrite =>
       exact BC.Env.EndLifetimes.write_left_llbca
         hend hread hwrite (by
@@ -554,7 +548,7 @@ theorem DirectSimpleEnd.endTarget
         obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ :=
           hold.mutBorrow_inv
         exact .mutBorrowDead rfl
-          (by rw [endLifetime_coe_dead hdead]) .empty hp hc)
+          (by rw [endLifetime_coe_dead hdead]; rfl) .empty hp hc)
   | fakeMutLoan hread hmem hdead hwrite =>
       exact BC.Env.EndLifetimes.write_left_llbca
         hend hread hwrite (by
@@ -562,7 +556,7 @@ theorem DirectSimpleEnd.endTarget
         simp only [Value.toBC] at hold ⊢
         obtain ⟨τ', rfl, hτ⟩ := hold.mutLoan_inv
         exact .mutLoanDead rfl
-          (by rw [endLifetime_coe_dead hdead]) .empty hτ)
+          (by rw [endLifetime_coe_dead hdead]; rfl) .empty hτ)
   | @cyclicMutLoan π vis ℓ Α_c α τ_f τs hread hmem hdead hwrite =>
       /- A hidden cyclic mutable loan has no BC lifetime at all, so its BC image
          does not move; a visible one is a BC mutable loan at `α`. -/
@@ -575,7 +569,7 @@ theorem DirectSimpleEnd.endTarget
             simp only [Value.toBC] at hold ⊢
             obtain ⟨τ', rfl, hτ⟩ := hold.mutLoan_inv
             exact .mutLoanDead rfl
-              (by rw [endLifetime_coe_dead hdead]) .empty hτ)
+              (by rw [endLifetime_coe_dead hdead]; rfl) .empty hτ)
 
 theorem SimpleReorgEnd.endTarget
     {Γ : BC.LftCtx}

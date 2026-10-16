@@ -121,7 +121,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     {source target : Value}
     (hD : D.WellFormed)
     (vis : Bool) (ℓ : LoanId) (α : Option Lifetime)
-    (h : Value.EndTransform D Δ Γ (if vis then insert (BC.LftVar.ofOpt α) Α else Α) Λ
+    (h : Value.EndTransform D Δ Γ (if vis then insert α Α else Α) Λ
       source target)
     (hℓ : ℓ ∈ Λ)
     (hsourceWf : (Value.shrLoan vis ℓ α source).WellFormed D Δ Γ Α true)

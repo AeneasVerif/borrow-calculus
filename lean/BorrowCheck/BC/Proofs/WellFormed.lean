@@ -17,46 +17,183 @@ public import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
-/-! ### Unfolding lemmas
+/-! ### Inversion lemmas
 
-`Value.WellFormed` is defined by well-founded recursion on `Value.size`. These
-lemmas expose its recursive equations. The lifetimes stored in a value are not
-bound (`LftVar.Closed`); this is recorded by a last conjunct. A function pointer
+`Value.WellFormed` is an inductive judgement with one constructor per equation
+of `well_formed` (`doc/BC/12-well-formed.typ`), whose lifetime metavariables are
+optional free lifetimes. These lemmas expose it as equations on the stored
+lifetimes: a stored lifetime is free exactly when it is not bound
+(`LftVar.ClosedIn []`), which is recorded by a last conjunct. A function pointer
 is well formed when its bodies, opened with some lifetimes, are well formed
 (`Value.WellFormed.fnPtr_iff`). -/
 
+/-- A stored lifetime which is not bound, as an optional free lifetime. -/
+private theorem LftVar.closed_ofOpt_iff {α : Option LftVar} :
+    LftVar.ClosedIn [] α ↔ ∃ α' : Option Lifetime, α = LftVar.ofOpt α' :=
+  ⟨LftVar.LC_nil_exists, fun ⟨α', h⟩ => h ▸ LftVar.LC_ofOpt [] α'⟩
+
 @[simp] theorem Value.WellFormed.tuple_iff {D : DeclCtx} {Δ : TyVarCtx} {τs : List Value} :
     (Value.tuple τs).WellFormed D Δ ↔ ∀ τ ∈ τs, τ.WellFormed D Δ := by
-  rw [Value.WellFormed]
+  constructor
+  · intro h
+    cases h with
+    | tuple hv hτs => cases hv; exact hτs
+    | lit hv => cases hv
+    | var hv => cases hv
+    | adt hv => cases hv
+    | cons hv => cases hv
+    | box hv => cases hv
+    | mutBorrow hv => cases hv
+    | shrBorrow hv => cases hv
+    | mutLoan hv => cases hv
+    | shrLoan hv => cases hv
+    | resBorrow hv => cases hv
+    | resLoan hv => cases hv
+    | bot hv => cases hv
+    | symbolic hv => cases hv
+    | ifThenElse hv => cases hv
+    | fnPtr hv => cases hv
+  · exact Value.WellFormed.tuple rfl
 
 @[simp] theorem Value.WellFormed.mutBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
     {τ_p τ_c : Value} :
     (Value.mutBorrow α τ_p τ_c).WellFormed D Δ ↔
       Compat D τ_p τ_c ∧ τ_p.WellFormed D Δ ∧ τ_c.WellFormed D Δ ∧ LftVar.ClosedIn [] α := by
-  rw [Value.WellFormed, LftVar.Closed]
-  tauto
+  constructor
+  · intro h
+    cases h with
+    | mutBorrow hv hcomp hp hc =>
+        injection hv with hα hτp hτc
+        subst hα hτp hτc
+        exact ⟨hcomp, hp, hc, by simp⟩
+    | lit hv => cases hv
+    | var hv => cases hv
+    | tuple hv => cases hv
+    | adt hv => cases hv
+    | cons hv => cases hv
+    | box hv => cases hv
+    | shrBorrow hv => cases hv
+    | mutLoan hv => cases hv
+    | shrLoan hv => cases hv
+    | resBorrow hv => cases hv
+    | resLoan hv => cases hv
+    | bot hv => cases hv
+    | symbolic hv => cases hv
+    | ifThenElse hv => cases hv
+    | fnPtr hv => cases hv
+  · rintro ⟨hcomp, hp, hc, hα⟩
+    obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
+    exact Value.WellFormed.mutBorrow (α := α') (by simp) hcomp hp hc
 
 @[simp] theorem Value.WellFormed.shrBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
     {τ : Value} :
     (Value.shrBorrow α τ).WellFormed D Δ ↔ τ.WellFormed D Δ ∧ LftVar.ClosedIn [] α := by
-  rw [Value.WellFormed, LftVar.Closed]
-  tauto
+  constructor
+  · intro h
+    cases h with
+    | shrBorrow hv hτ =>
+        injection hv with hα hτ'
+        subst hα hτ'
+        exact ⟨hτ, by simp⟩
+    | lit hv => cases hv
+    | var hv => cases hv
+    | tuple hv => cases hv
+    | adt hv => cases hv
+    | cons hv => cases hv
+    | box hv => cases hv
+    | mutBorrow hv => cases hv
+    | mutLoan hv => cases hv
+    | shrLoan hv => cases hv
+    | resBorrow hv => cases hv
+    | resLoan hv => cases hv
+    | bot hv => cases hv
+    | symbolic hv => cases hv
+    | ifThenElse hv => cases hv
+    | fnPtr hv => cases hv
+  · rintro ⟨hτ, hα⟩
+    obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
+    exact Value.WellFormed.shrBorrow (α := α') (by simp) hτ
 
 @[simp] theorem Value.WellFormed.mutLoan_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
     {τ : Value} :
     (Value.mutLoan α τ).WellFormed D Δ ↔ τ.WellFormed D Δ ∧ LftVar.ClosedIn [] α := by
-  rw [Value.WellFormed, LftVar.Closed]
-  tauto
+  constructor
+  · intro h
+    cases h with
+    | mutLoan hv hτ =>
+        injection hv with hα hτ'
+        subst hα hτ'
+        exact ⟨hτ, by simp⟩
+    | lit hv => cases hv
+    | var hv => cases hv
+    | tuple hv => cases hv
+    | adt hv => cases hv
+    | cons hv => cases hv
+    | box hv => cases hv
+    | mutBorrow hv => cases hv
+    | shrBorrow hv => cases hv
+    | shrLoan hv => cases hv
+    | resBorrow hv => cases hv
+    | resLoan hv => cases hv
+    | bot hv => cases hv
+    | symbolic hv => cases hv
+    | ifThenElse hv => cases hv
+    | fnPtr hv => cases hv
+  · rintro ⟨hτ, hα⟩
+    obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
+    exact Value.WellFormed.mutLoan (α := α') (by simp) hτ
 
 @[simp] theorem Value.WellFormed.shrLoan_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
     {τ : Value} :
     (Value.shrLoan α τ).WellFormed D Δ ↔ τ.WellFormed D Δ ∧ LftVar.ClosedIn [] α := by
-  rw [Value.WellFormed, LftVar.Closed]
-  tauto
+  constructor
+  · intro h
+    cases h with
+    | shrLoan hv hτ =>
+        injection hv with hα hτ'
+        subst hα hτ'
+        exact ⟨hτ, by simp⟩
+    | lit hv => cases hv
+    | var hv => cases hv
+    | tuple hv => cases hv
+    | adt hv => cases hv
+    | cons hv => cases hv
+    | box hv => cases hv
+    | mutBorrow hv => cases hv
+    | shrBorrow hv => cases hv
+    | mutLoan hv => cases hv
+    | resBorrow hv => cases hv
+    | resLoan hv => cases hv
+    | bot hv => cases hv
+    | symbolic hv => cases hv
+    | ifThenElse hv => cases hv
+    | fnPtr hv => cases hv
+  · rintro ⟨hτ, hα⟩
+    obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
+    exact Value.WellFormed.shrLoan (α := α') (by simp) hτ
 
 @[simp] theorem Value.WellFormed.box_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Value} :
     (Value.box τ).WellFormed D Δ ↔ τ.WellFormed D Δ := by
-  rw [Value.WellFormed]
+  constructor
+  · intro h
+    cases h with
+    | box hv hτ => cases hv; exact hτ
+    | lit hv => cases hv
+    | var hv => cases hv
+    | tuple hv => cases hv
+    | adt hv => cases hv
+    | cons hv => cases hv
+    | mutBorrow hv => cases hv
+    | shrBorrow hv => cases hv
+    | mutLoan hv => cases hv
+    | shrLoan hv => cases hv
+    | resBorrow hv => cases hv
+    | resLoan hv => cases hv
+    | bot hv => cases hv
+    | symbolic hv => cases hv
+    | ifThenElse hv => cases hv
+    | fnPtr hv => cases hv
+  · exact Value.WellFormed.box rfl
 
 @[simp] theorem Value.WellFormed.resLoan_iff {D : DeclCtx} {Δ : TyVarCtx}
     {α β : Option LftVar} {τ_p τ_c τ_f : Value} :
@@ -64,20 +201,87 @@ is well formed when its bodies, opened with some lifetimes, are well formed
       Compat D τ_p τ_c ∧ Compat D τ_p τ_f ∧
         τ_p.WellFormed D Δ ∧ τ_c.WellFormed D Δ ∧ τ_f.WellFormed D Δ ∧
           LftVar.ClosedIn [] α ∧ LftVar.ClosedIn [] β := by
-  rw [Value.WellFormed, LftVar.Closed, LftVar.Closed]
-  tauto
+  constructor
+  · intro h
+    cases h with
+    | resLoan hv hpc hpf hp hc hf =>
+        injection hv with hα hτp hτc hβ hτf
+        subst hα hτp hτc hβ hτf
+        exact ⟨hpc, hpf, hp, hc, hf, by simp, by simp⟩
+    | lit hv => cases hv
+    | var hv => cases hv
+    | tuple hv => cases hv
+    | adt hv => cases hv
+    | cons hv => cases hv
+    | box hv => cases hv
+    | mutBorrow hv => cases hv
+    | shrBorrow hv => cases hv
+    | mutLoan hv => cases hv
+    | shrLoan hv => cases hv
+    | resBorrow hv => cases hv
+    | bot hv => cases hv
+    | symbolic hv => cases hv
+    | ifThenElse hv => cases hv
+    | fnPtr hv => cases hv
+  · rintro ⟨hpc, hpf, hp, hc, hf, hα, hβ⟩
+    obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
+    obtain ⟨β', rfl⟩ := LftVar.closed_ofOpt_iff.mp hβ
+    exact Value.WellFormed.resLoan (α := α') (β := β') (by simp) hpc hpf hp hc hf
 
 @[simp] theorem Value.WellFormed.resBorrow_iff {D : DeclCtx} {Δ : TyVarCtx}
     {α β : Option LftVar} {τ_p τ_f : Value} :
     (Value.resBorrow α τ_p β τ_f).WellFormed D Δ ↔
       Compat D τ_p τ_f ∧ τ_p.WellFormed D Δ ∧ τ_f.WellFormed D Δ ∧
         LftVar.ClosedIn [] α ∧ LftVar.ClosedIn [] β := by
-  rw [Value.WellFormed, LftVar.Closed, LftVar.Closed]
-  tauto
+  constructor
+  · intro h
+    cases h with
+    | resBorrow hv hpf hp hf =>
+        injection hv with hα hτp hβ hτf
+        subst hα hτp hβ hτf
+        exact ⟨hpf, hp, hf, by simp, by simp⟩
+    | lit hv => cases hv
+    | var hv => cases hv
+    | tuple hv => cases hv
+    | adt hv => cases hv
+    | cons hv => cases hv
+    | box hv => cases hv
+    | mutBorrow hv => cases hv
+    | shrBorrow hv => cases hv
+    | mutLoan hv => cases hv
+    | shrLoan hv => cases hv
+    | resLoan hv => cases hv
+    | bot hv => cases hv
+    | symbolic hv => cases hv
+    | ifThenElse hv => cases hv
+    | fnPtr hv => cases hv
+  · rintro ⟨hpf, hp, hf, hα, hβ⟩
+    obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
+    obtain ⟨β', rfl⟩ := LftVar.closed_ofOpt_iff.mp hβ
+    exact Value.WellFormed.resBorrow (α := α') (β := β') (by simp) hpf hp hf
 
 @[simp] theorem Value.WellFormed.bot_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Value} :
     (Value.bot τ).WellFormed D Δ ↔ τ.WellFormed D Δ := by
-  rw [Value.WellFormed]
+  constructor
+  · intro h
+    cases h with
+    | bot hv hτ => cases hv; exact hτ
+    | lit hv => cases hv
+    | var hv => cases hv
+    | tuple hv => cases hv
+    | adt hv => cases hv
+    | cons hv => cases hv
+    | box hv => cases hv
+    | mutBorrow hv => cases hv
+    | shrBorrow hv => cases hv
+    | mutLoan hv => cases hv
+    | shrLoan hv => cases hv
+    | resBorrow hv => cases hv
+    | resLoan hv => cases hv
+    | symbolic hv => cases hv
+    | ifThenElse hv => cases hv
+    | fnPtr hv => cases hv
+  · exact Value.WellFormed.bot rfl
 
 /-- A function pointer is well formed when its constraints and bodies, opened
     with some lifetimes, are closed and well formed. -/
@@ -88,26 +292,91 @@ is well formed when its bodies, opened with some lifetimes, are well formed
         LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
         (∀ τ' ∈ τs, (τ'.openBody (βs.map some)).WellFormed D Δ) ∧
         (τ.openBody (βs.map some)).WellFormed D Δ := by
-  rw [Value.WellFormed]
+  constructor
+  · intro h
+    cases h with
+    | fnPtr hv hlen hC hτs hτ =>
+        injection hv with hn hC' hτs' hτ'
+        subst hn hC' hτs' hτ'
+        exact ⟨_, hlen, hC, hτs, hτ⟩
+    | lit hv => cases hv
+    | var hv => cases hv
+    | tuple hv => cases hv
+    | adt hv => cases hv
+    | cons hv => cases hv
+    | box hv => cases hv
+    | mutBorrow hv => cases hv
+    | shrBorrow hv => cases hv
+    | mutLoan hv => cases hv
+    | shrLoan hv => cases hv
+    | resBorrow hv => cases hv
+    | resLoan hv => cases hv
+    | bot hv => cases hv
+    | symbolic hv => cases hv
+    | ifThenElse hv => cases hv
+  · rintro ⟨βs, hlen, hC, hτs, hτ⟩
+    exact Value.WellFormed.fnPtr rfl hlen hC hτs hτ
 
 @[simp] theorem Value.WellFormed.lit_iff {D : DeclCtx} {Δ : TyVarCtx} {l : Literal.Ty} :
-    (Value.lit l).WellFormed D Δ ↔ True := by
-  rw [Value.WellFormed]
+    (Value.lit l).WellFormed D Δ ↔ True :=
+  ⟨fun _ => trivial, fun _ => Value.WellFormed.lit rfl⟩
 
 @[simp] theorem Value.WellFormed.var_iff {D : DeclCtx} {Δ : TyVarCtx} {a : String} :
     (Value.var a).WellFormed D Δ ↔ a ∈ Δ.names := by
-  rw [Value.WellFormed]
+  constructor
+  · intro h
+    cases h with
+    | var hv ha => cases hv; exact ha
+    | lit hv => cases hv
+    | tuple hv => cases hv
+    | adt hv => cases hv
+    | cons hv => cases hv
+    | box hv => cases hv
+    | mutBorrow hv => cases hv
+    | shrBorrow hv => cases hv
+    | mutLoan hv => cases hv
+    | shrLoan hv => cases hv
+    | resBorrow hv => cases hv
+    | resLoan hv => cases hv
+    | bot hv => cases hv
+    | symbolic hv => cases hv
+    | ifThenElse hv => cases hv
+    | fnPtr hv => cases hv
+  · exact Value.WellFormed.var rfl
 
 @[simp] theorem Value.WellFormed.symbolic_iff {D : DeclCtx} {Δ : TyVarCtx}
     {s : SymbolId} {l : Literal.Ty} :
-    (Value.symbolic s l).WellFormed D Δ ↔ True := by
-  rw [Value.WellFormed]
+    (Value.symbolic s l).WellFormed D Δ ↔ True :=
+  ⟨fun _ => trivial, fun _ => Value.WellFormed.symbolic rfl⟩
 
 @[simp] theorem Value.WellFormed.ifThenElse_iff {D : DeclCtx} {Δ : TyVarCtx}
     {s : SymbolId} {τ₀ τ₁ : Value} :
     (Value.ifThenElse s τ₀ τ₁).WellFormed D Δ ↔
       Compat D τ₀ τ₁ ∧ τ₀.WellFormed D Δ ∧ τ₁.WellFormed D Δ := by
-  rw [Value.WellFormed]
+  constructor
+  · intro h
+    cases h with
+    | ifThenElse hv hc h₀ h₁ =>
+        injection hv with hs h₀' h₁'
+        subst hs h₀' h₁'
+        exact ⟨hc, h₀, h₁⟩
+    | lit hv => cases hv
+    | var hv => cases hv
+    | tuple hv => cases hv
+    | adt hv => cases hv
+    | cons hv => cases hv
+    | box hv => cases hv
+    | mutBorrow hv => cases hv
+    | shrBorrow hv => cases hv
+    | mutLoan hv => cases hv
+    | shrLoan hv => cases hv
+    | resBorrow hv => cases hv
+    | resLoan hv => cases hv
+    | bot hv => cases hv
+    | symbolic hv => cases hv
+    | fnPtr hv => cases hv
+  · rintro ⟨hc, h₀, h₁⟩
+    exact Value.WellFormed.ifThenElse rfl hc h₀ h₁
 
 theorem Value.WellFormed.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
     {αs : List (Option LftVar)} {τs : List Value} :
@@ -116,13 +385,39 @@ theorem Value.WellFormed.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
         T_d.lifetimes.length = αs.length ∧
         T_d.typeVars.length = τs.length) ∧
       (∀ τ ∈ τs, τ.WellFormed D Δ) ∧ ∀ α ∈ αs, LftVar.ClosedIn [] α := by
-  rw [Value.WellFormed]
-  simp only [LftVar.Closed]
   constructor
-  · rintro ⟨T_d, hD, hα, hαc, hτ, hτs⟩
-    exact ⟨⟨T_d, hD, hα, hτ⟩, hτs, hαc⟩
+  · intro h
+    cases h with
+    | adt hv hD hα hτ hτs =>
+        injection hv with hT hαs hτs'
+        subst hT hαs hτs'
+        refine ⟨⟨_, hD, by simp [hα], hτ⟩, hτs, ?_⟩
+        intro α hαm
+        obtain ⟨α', -, rfl⟩ := List.mem_map.mp hαm
+        simp
+    | lit hv => cases hv
+    | var hv => cases hv
+    | tuple hv => cases hv
+    | cons hv => cases hv
+    | box hv => cases hv
+    | mutBorrow hv => cases hv
+    | shrBorrow hv => cases hv
+    | mutLoan hv => cases hv
+    | shrLoan hv => cases hv
+    | resBorrow hv => cases hv
+    | resLoan hv => cases hv
+    | bot hv => cases hv
+    | symbolic hv => cases hv
+    | ifThenElse hv => cases hv
+    | fnPtr hv => cases hv
   · rintro ⟨⟨T_d, hD, hα, hτ⟩, hτs, hαc⟩
-    exact ⟨T_d, hD, hα, hαc, hτ, hτs⟩
+    have hfree : αs = (αs.map LftVar.toFree?).map LftVar.ofOpt := by
+      rw [List.map_map]
+      conv_lhs => rw [← List.map_id αs]
+      exact List.map_congr_left fun α hαm =>
+        (LftVar.ofOpt_toFree?_of_closed (hαc α hαm)).symm
+    rw [hfree]
+    exact Value.WellFormed.adt rfl hD (by simp [hα]) hτ hτs
 
 theorem Value.WellFormed.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
     {τs υs : List Value} :
@@ -136,7 +431,31 @@ theorem Value.WellFormed.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n 
         ∀ k (hk : k < (T_d.fieldTypes n αs τs).length) (hk' : k < υs.length),
           Compat D (T_d.fieldTypes n αs τs)[k] υs[k]) ∧
       (∀ υ ∈ υs, υ.WellFormed D Δ) := by
-  conv_lhs => rw [Value.WellFormed]
+  constructor
+  · intro h
+    cases h with
+    | cons hv hτs hD hτ hn hυ hcomp hυs =>
+        injection hv with hT hn' hτs' hυs'
+        subst hT hn' hτs' hυs'
+        exact ⟨hτs, ⟨_, hD, hτ, hn, by simpa [TypeDecl.fieldTypes] using hυ, hcomp⟩, hυs⟩
+    | lit hv => cases hv
+    | var hv => cases hv
+    | tuple hv => cases hv
+    | adt hv => cases hv
+    | box hv => cases hv
+    | mutBorrow hv => cases hv
+    | shrBorrow hv => cases hv
+    | mutLoan hv => cases hv
+    | shrLoan hv => cases hv
+    | resBorrow hv => cases hv
+    | resLoan hv => cases hv
+    | bot hv => cases hv
+    | symbolic hv => cases hv
+    | ifThenElse hv => cases hv
+    | fnPtr hv => cases hv
+  · rintro ⟨hτs, ⟨T_d, hD, hτ, hn, hυ, hcomp⟩, hυs⟩
+    exact Value.WellFormed.cons rfl hτs hD hτ hn (by simpa [TypeDecl.fieldTypes] using hυ)
+      hcomp hυs
 
 /-- A well-formed constructor's layout arguments give a well-formed folded ADT
     at any lifetime vector of the declared arity. -/

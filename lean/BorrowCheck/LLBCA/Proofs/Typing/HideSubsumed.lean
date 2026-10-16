@@ -125,7 +125,7 @@ theorem Value.WellFormed.hideSubsumed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     (hα : HiddenJustified Γ Α allowDead α) :
     (Value.shrLoan false ℓ α v).WellFormed D Δ Γ Α allowDead := by
   refine ⟨fun _ => hα, ?_⟩
-  have hv : v.WellFormed D Δ Γ (insert (BC.LftVar.ofOpt α) Α) allowDead := by
+  have hv : v.WellFormed D Δ Γ (insert α Α) allowDead := by
     simpa only [Value.WellFormed, if_true] using h.2
   simpa only [if_false, Bool.false_eq_true] using
     hv.retarget (BC.AlphaRetarget.insert_covered (by
@@ -140,7 +140,7 @@ theorem Value.WellFormed.reveal {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   refine ⟨fun hf => Bool.noConfusion hf, ?_⟩
   have hv : v.WellFormed D Δ Γ Α allowDead := by
     simpa only [Value.WellFormed, if_false, Bool.false_eq_true] using h.2
-  simpa only [if_true] using hv.mono_alpha (Finset.subset_insert (BC.LftVar.ofOpt α) Α)
+  simpa only [if_true] using hv.mono_alpha (Finset.subset_insert α Α)
 
 /-! ### BC image -/
 

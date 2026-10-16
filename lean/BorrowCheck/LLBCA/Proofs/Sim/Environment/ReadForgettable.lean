@@ -194,7 +194,8 @@ theorem Env.WellFormed.crb_base_forgettable_of_closed
       cases hf with
       | symbolic hv | ifThenElse hv => cases hv
       | mutBorrow hv hs hc =>
-          cases hv
+          injection hv
+          subst_free
           have hp := hw.2.2.2.2.1.baseToLatest
           exact (BC.Forgettable.of_subtypeRecV hwf.declsWf hw.2.2.2.2.2.2.1.toL
             (hval.read hb).2.2.2.2.2.1.toLCv hp

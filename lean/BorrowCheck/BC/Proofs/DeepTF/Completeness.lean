@@ -47,6 +47,7 @@ theorem Value.LayoutEquivalent.subtypeDTF {D : DeclCtx} {v w : Value}
       subst he₀; subst he₁
       intro Δ Γ Α hlc hw hw'
       simp only [Value.LCv] at hlc
+      obtain ⟨_, rfl⟩ := LftVar.exists_monadLift_of_closed hlc.1
       rw [Value.WellFormedL.mutBorrow_iff] at hw hw'
       have hp' := ihp (Γ := Γ) (Α := ∅) hlc.2.1 hw.2.1 hw'.2.1
       exact ⟨.mutBorrow rfl rfl (.refl rfl) hp'.2 (ihc hlc.2.2 hw.2.2 hw'.2.2).1,
@@ -55,6 +56,7 @@ theorem Value.LayoutEquivalent.subtypeDTF {D : DeclCtx} {v w : Value}
       subst he₀; subst he₁
       intro Δ Γ Α hlc hw hw'
       simp only [Value.LCv] at hlc
+      obtain ⟨_, rfl⟩ := LftVar.exists_monadLift_of_closed hlc.1
       rw [Value.WellFormedL.shrBorrow_iff] at hw hw'
       have hh := ih (Γ := Γ) (Α := ∅) hlc.2 hw hw'
       exact ⟨.shrBorrow rfl rfl (.refl rfl) (hh.1.toShared hD hw hw'),
@@ -63,6 +65,7 @@ theorem Value.LayoutEquivalent.subtypeDTF {D : DeclCtx} {v w : Value}
       subst he₀; subst he₁
       intro Δ Γ Α hlc hw hw'
       simp only [Value.LCv] at hlc
+      obtain ⟨_, rfl⟩ := LftVar.exists_monadLift_of_closed hlc.1
       rw [Value.WellFormedL.mutLoan_iff] at hw hw'
       have hh := ih (Γ := Γ) (Α := Α) hlc.2 hw hw'
       exact ⟨.mutLoan rfl rfl (.refl rfl) hh.1, .mutLoan rfl rfl (.refl rfl) hh.2⟩
@@ -70,6 +73,7 @@ theorem Value.LayoutEquivalent.subtypeDTF {D : DeclCtx} {v w : Value}
       subst he₀; subst he₁
       intro Δ Γ Α hlc hw hw'
       simp only [Value.LCv] at hlc
+      obtain ⟨_, rfl⟩ := LftVar.exists_monadLift_of_closed hlc.1
       rw [Value.WellFormedL.shrLoan_iff] at hw hw'
       exact ⟨.shrLoan rfl rfl (.refl rfl) (ih hlc.2 hw hw').1,
         .shrLoan rfl rfl (.refl rfl) (ih hlc.2 hw hw').2⟩
@@ -77,6 +81,8 @@ theorem Value.LayoutEquivalent.subtypeDTF {D : DeclCtx} {v w : Value}
       subst he₀; subst he₁
       intro Δ Γ Α hlc hw hw'
       simp only [Value.LCv] at hlc
+      obtain ⟨_, rfl⟩ := LftVar.exists_monadLift_of_closed hlc.1
+      obtain ⟨_, rfl⟩ := LftVar.exists_monadLift_of_closed hlc.2.2.1
       rw [Value.WellFormedL.resBorrow_iff] at hw hw'
       have hf' := ihf (Γ := Γ) (Α := ∅) hlc.2.2.2 hw.2.2 hw'.2.2
       exact ⟨.resBorrow rfl rfl (.refl rfl) (.refl rfl) (ihp hlc.2.1 hw.2.1 hw'.2.1).1 hf'.2,
@@ -85,6 +91,8 @@ theorem Value.LayoutEquivalent.subtypeDTF {D : DeclCtx} {v w : Value}
       subst he₀; subst he₁
       intro Δ Γ Α hlc hw hw'
       simp only [Value.LCv] at hlc
+      obtain ⟨_, rfl⟩ := LftVar.exists_monadLift_of_closed hlc.1
+      obtain ⟨_, rfl⟩ := LftVar.exists_monadLift_of_closed hlc.2.2.2.1
       rw [Value.WellFormedL.resLoan_iff] at hw hw'
       have hp' := ihp (Γ := Γ) (Α := ∅) hlc.2.1 hw.2.2.1 hw'.2.2.1
       have hf' := ihf (Γ := Γ) (Α := Α) hlc.2.2.2.2 hw.2.2.2.2 hw'.2.2.2.2
@@ -103,6 +111,7 @@ theorem Value.LayoutEquivalent.subtypeDTF {D : DeclCtx} {v w : Value}
       subst he₀; subst he₁
       intro Δ Γ Α hlc hw hw'
       simp only [Value.LCv] at hlc
+      obtain ⟨αs, rfl⟩ := LftVar.exists_map_ofOpt_of_closed hlc.1
       have hwv := (Value.WellFormedL.adt_iff.mp hw).2
       have hww := (Value.WellFormedL.adt_iff.mp hw').2
       have hv : ∀ i (hi : i < vs.length), ∀ p, SubtypeVDTF D Δ Γ p vs[i] ws[i] := by
@@ -113,7 +122,7 @@ theorem Value.LayoutEquivalent.subtypeDTF {D : DeclCtx} {v w : Value}
         | covariant => exact .covariant hh.1
         | contravariant => exact .contravariant hh.2
         | invariant => exact .invariant hh.1 hh.2
-      have hl : ∀ p α, LftComp Γ p α α := by
+      have hl : ∀ p (α : Option Lifetime), LftComp Γ p α α := by
         intro p α
         cases p with
         | covariant => exact .refl rfl

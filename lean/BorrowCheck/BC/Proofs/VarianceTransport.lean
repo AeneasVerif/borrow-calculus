@@ -30,8 +30,8 @@ variable {D : DeclCtx} {Δ : TyVarCtx}
 
 
 /-- A locally closed lifetime accepted by `wf_var_lft` is a binder of `T_d`. -/
-theorem WfVarLft.free_of_LC {T_d : TypeDecl} {ℓ : LftVar} {q : Variance}
-    (h : WfVarLft T_d ℓ q) (hlc : LftVar.ClosedIn [] (some ℓ)) :
+theorem WfVarLft.free_of_LC {T_d : TypeDecl} {ℓ : Lifetime} {q : Variance}
+    (h : WfVarLft T_d (some ℓ) q) :
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
       ℓ = (T_d.lifetimes[i]).name ∧ q ≤ (T_d.lifetimes[i]).variance := by
   -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
@@ -60,7 +60,7 @@ private theorem WfVariance.shared_mono {T_d : TypeDecl} {p : Variance} {sh : Boo
   | box he _ ih => exact .box he ih
   | adt he hd hlα hlτ hα _ ih => exact .adt he hd hlα hlτ hα ih
   | cons he _ ih => exact .cons he ih
-  | fnPtr he hfr _ _ hC ihs ih => exact .fnPtr he hfr ihs ih hC
+  | fnPtr he hfr _ _ hcl hC ihs ih => exact .fnPtr he hfr ihs ih hcl hC
   | bot he => exact .bot he
 
 /-- A `shared = false` derivation is available at any flag. -/
@@ -307,7 +307,7 @@ theorem Value.noEmptyLifetime_substDecl {T_d : TypeDecl}
 
 theorem TypeDecl.fieldTypes_noEmptyLifetime {D : DeclCtx} (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d)
-    {βs : List (Option LftVar)} {υs : List Value}
+    {βs : List (Option Lifetime)} {υs : List Value}
     (hlen : U_d.lifetimes.length = βs.length)
     (hβ : ∀ β ∈ βs, β ≠ none) (hυ : ∀ υ ∈ υs, υ.noEmptyLifetime)
     {n : Nat} {f : Value} (hf : f ∈ U_d.fieldTypes n βs υs) :
@@ -318,9 +318,11 @@ theorem TypeDecl.fieldTypes_noEmptyLifetime {D : DeclCtx} (hD : D.WellFormed)
     cases hn : U_d.constructors[n]? with
     | none => rw [hn] at hg; simp at hg
     | some Ctor => simpa using List.mem_of_getElem? hn
-  exact Value.noEmptyLifetime_substDecl hlen hβ hυ
-    ((hD.1 U U_d hd).1.2.1 _ hctor g hg)
-    (fun a ha => ((hD.1 U U_d hd).1.1 _ hctor g hg).1 ha)
+  refine Value.noEmptyLifetime_substDecl (by simpa using hlen) (fun b hb => ?_) hυ
+    ((hD.1 U U_d hd).1.2.1 _ hctor g hg) ?_
+  · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb
+    simpa using hβ a ha
+  · exact fun a ha => ((hD.1 U U_d hd).1.1 _ hctor g hg).1 ha
 
 /-- A *declared* type together with the side conditions every declared field
     type satisfies: it is well varianced for `T_d`'s binders and well formed at
@@ -343,10 +345,8 @@ theorem WfDeclTy.arity {shared p} {T_d : TypeDecl} {f : Value}
 /-- The header data relating the two instantiations `(αs, τs)` and `(αs', τs')` of
     `T_d`, with the type-argument premises already composed and Γ-generalized. -/
 structure SubstHdr (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
-    (αs αs' : List (Option LftVar)) (τs τs' : List Value) : Prop where
+    (αs αs' : List (Option Lifetime)) (τs τs' : List Value) : Prop where
   wf : SubstWfOk D T_d Δ τs τs'
-  /-- the lifetime arguments of one side are locally closed (`SubstArgsLC`) -/
-  lc : SubstArgsLC αs αs'
   lft : ∀ l (hl : l < T_d.lifetimes.length),
     LftComp Γ (T_d.lifetimes[l]).variance
       (T_d.lftArg αs (T_d.lifetimes[l]).name)
@@ -379,7 +379,7 @@ structure SubstHdr (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
     wants them, recovered by feeding `SharedSubtype.refl` to the composed forms.
     These supply the variance comparison composed by `substDeclTrans`. -/
 theorem SubstHdr.tyV {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs') :
     ∀ j (hj : j < T_d.typeVars.length),
       SharedSubtypeV D Δ Γ (T_d.typeVars[j]).variance
@@ -400,7 +400,7 @@ theorem SubstHdr.tyV {Γ : LftCtx} {T_d : TypeDecl}
 /-- The two argument lists have equal shapes: this is what
     `WfVariance.substDeclShared` asks for. -/
 theorem SubstHdr.shape {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs') :
     τs.map Value.shape = τs'.map Value.shape :=
   hdr.wf.shape
@@ -411,42 +411,42 @@ theorem SubstHdr.shape {Γ : LftCtx} {T_d : TypeDecl}
     shape equality alone does not suffice — well-formedness of the declared
     type supplies the missing premises. -/
 theorem SubstHdr.compat {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs') {g : Value}
     (hg : g.WellFormed D T_d.boundTyVarCtx) :
-    Compat D (g.substDecl T_d αs τs) (g.substDecl T_d αs' τs') :=
+    Compat D (g.substDecl T_d (αs.map LftVar.ofOpt) τs) (g.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
   Value.compat_substDecl hdr.wf hg (Value.WellFormed.arityOk hg)
 
 /-- Either instantiation of a well-formed declared type is recursively well
     formed in the ambient context. -/
 theorem SubstHdr.wfInst {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs')
     {g : Value} (hg : g.WellFormed D T_d.boundTyVarCtx) :
-    (g.substDecl T_d αs τs).WellFormedL D Δ :=
+    (g.substDecl T_d (αs.map LftVar.ofOpt) τs).WellFormedL D Δ :=
   Value.WellFormedL.substDecl hdr.wf.decls g αs τs hdr.wf.len hdr.wf.args hg.toL
     (Value.WellFormed.arityOk hg)
 
 /-- `SubstHdr.wfInst` for the second instantiation. -/
 theorem SubstHdr.wfInst' {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs')
     {g : Value} (hg : g.WellFormed D T_d.boundTyVarCtx) :
-    (g.substDecl T_d αs' τs').WellFormedL D Δ :=
+    (g.substDecl T_d (αs'.map LftVar.ofOpt) τs').WellFormedL D Δ :=
   Value.WellFormedL.substDecl hdr.wf.decls g αs' τs' hdr.wf.len' hdr.wf.args' hg.toL
     (Value.WellFormed.arityOk hg)
 
 /-- The header's variance transport itself: the two instantiations of any
     well-varianced declared type are related at the polarity `p`. -/
 theorem SubstHdr.transport {Γ Γ' : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {f : Value} (hf : WfDeclTy D true p T_d f) :
-    SharedSubtypeV D Δ Γ' p (f.substDecl T_d αs τs) (f.substDecl T_d αs' τs') :=
+    SharedSubtypeV D Δ Γ' p (f.substDecl T_d (αs.map LftVar.ofOpt) τs) (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
   hf.variance.substDeclShared hdr.shape
     (fun l hl => (hdr.lft l hl).mono hΓ)
     (fun j hj => (hdr.tyV j hj).mono hΓ)
-    hdr.wf hdr.lc hf.wf hf.arity hf.noEmpty
+    hdr.wf hf.wf hf.arity hf.noEmpty
 
 /-! ### Inverting `WfVariance` at a known head
 
@@ -470,41 +470,44 @@ private theorem WfVariance.tuple_inv {shared p} {T_d : TypeDecl} {gs : List Valu
   | _ => simp only [reduceCtorEq] at *
 
 private theorem WfVariance.mutBorrow_inv {shared p} {T_d : TypeDecl}
-    {α : Option LftVar} {gp gc : Value}
+    {α : Option Lifetime} {gp gc : Value}
     (h : WfVariance D shared p T_d (.mutBorrow α gp gc)) :
     WfVarLft T_d α p ∧ WfVariance D shared p T_d gc := by
   cases h with
   | mutBorrow heq hℓ _ h =>
       injection heq with hα _ hc
+      rw [LftVar.monadLift_inj] at hα
       subst hα; subst hc
       exact ⟨hℓ, h⟩
   | _ => simp only [reduceCtorEq] at *
 
 private theorem WfVariance.shrBorrow_inv {shared p} {T_d : TypeDecl}
-    {α : Option LftVar} {g : Value}
+    {α : Option Lifetime} {g : Value}
     (h : WfVariance D shared p T_d (.shrBorrow α g)) :
     WfVarLft T_d α p ∧ WfVariance D true p T_d g := by
   cases h with
   | shrBorrow heq hℓ h =>
       injection heq with hα hg
+      rw [LftVar.monadLift_inj] at hα
       subst hα; subst hg
       exact ⟨hℓ, h⟩
   | _ => simp only [reduceCtorEq] at *
 
 private theorem WfVariance.mutLoan_inv {shared p} {T_d : TypeDecl}
-    {α : Option LftVar} {g : Value}
+    {α : Option Lifetime} {g : Value}
     (h : WfVariance D shared p T_d (.mutLoan α g)) :
     WfVarLft T_d α p.reverse ∧ WfVariance D shared p T_d g := by
   cases h with
   | mutLoan heq hℓ h =>
       injection heq with hα hg
+      rw [LftVar.monadLift_inj] at hα
       subst hα; subst hg
       exact ⟨hℓ, h⟩
   | _ => simp only [reduceCtorEq] at *
 
 /-- At `shared = true` a shared loan carries no lifetime condition at all. -/
 private theorem WfVariance.shrLoan_inv {p} {T_d : TypeDecl}
-    {α : Option LftVar} {g : Value}
+    {α : Option Lifetime} {g : Value}
     (h : WfVariance D true p T_d (.shrLoan α g)) : WfVariance D true p T_d g := by
   cases h with
   | shrLoanShared heq h => injection heq with _ hg; exact hg ▸ h
@@ -514,7 +517,7 @@ private theorem WfVariance.shrLoan_inv {p} {T_d : TypeDecl}
     `mutBorrow_inv` drops that premise; `Subtype-MutableBorrow` and
     `SharedSubtype-MutableBorrow` have a real contravariant premise and need it. -/
 private theorem WfVariance.mutBorrow_inv_promise {shared p} {T_d : TypeDecl}
-    {α : Option LftVar} {gp gc : Value}
+    {α : Option Lifetime} {gp gc : Value}
     (h : WfVariance D shared p T_d (.mutBorrow α gp gc)) :
     WfVariance D shared p.reverse T_d gp := by
   cases h with
@@ -527,21 +530,22 @@ private theorem WfVariance.mutBorrow_inv_promise {shared p} {T_d : TypeDecl}
 /-- At `shared = false` a shared loan carries the same lifetime condition as a
     mutable loan. -/
 private theorem WfVariance.shrLoanRegular_inv {p} {T_d : TypeDecl}
-    {α : Option LftVar} {g : Value}
+    {α : Option Lifetime} {g : Value}
     (h : WfVariance D false p T_d (.shrLoan α g)) :
     WfVarLft T_d α p.reverse ∧ WfVariance D false p T_d g := by
   cases h with
   | shrLoanRegular heq hℓ h =>
       injection heq with hα hg
+      rw [LftVar.monadLift_inj] at hα
       subst hα; subst hg
       exact ⟨hℓ, h⟩
   | _ => simp only [reduceCtorEq] at *
 
 private theorem WfVariance.adt_inv {shared p} {T_d : TypeDecl} {U : String}
     {U_d : TypeDecl}
-    {cs : List (Option LftVar)} {gs : List Value}
+    {cs : List (Option Lifetime)} {gs : List Value}
     (hd : D.HasTypeDecl U U_d)
-    (h : WfVariance D shared p T_d (.adt U cs gs)) :
+    (h : WfVariance D shared p T_d (.adt U (cs.map LftVar.ofOpt) gs)) :
     cs.length = U_d.lifetimes.length ∧
       (∀ i (hi : i < cs.length), WfVarLft T_d cs[i] (p.compose (U_d.lftVariance i))) ∧
       gs.length = U_d.typeVars.length ∧
@@ -550,6 +554,7 @@ private theorem WfVariance.adt_inv {shared p} {T_d : TypeDecl} {U : String}
   cases h with
   | adt heq hd' hlα hl hlτ hg =>
       injection heq with hU hc hgs
+      rw [LftVar.map_ofOpt_inj] at hc
       subst hU; subst hc; subst hgs
       have he := hd.unique hd'
       subst he
@@ -591,23 +596,38 @@ private theorem WfDeclTy.promise_wf {shared p} {T_d : TypeDecl} {α : Option Lft
     gp.WellFormed D T_d.boundTyVarCtx :=
   (Value.WellFormed.mutBorrow_iff.mp h.wf).2.1
 
+/-- A non-empty optional free lifetime is a lifetime. -/
+theorem exists_of_ofOpt_ne_none {α : Option Lifetime}
+    (h : LftVar.ofOpt α ≠ none) : ∃ ℓ, α = some ℓ := by
+  cases α with
+  | none => exact absurd rfl h
+  | some ℓ => exact ⟨ℓ, rfl⟩
+
+/-- A lifetime of a well-formed type at a borrow or loan, accepted by
+    `wf_var_lft` and non-empty, is a binder of `T_d` (`WfVarLft.free_of_LC`). -/
+theorem WfVarLft.binder_of_ofOpt {T_d : TypeDecl} {a : Option Lifetime} {q : Variance}
+    (hℓ : WfVarLft T_d a q) (hne : LftVar.ofOpt a ≠ none) :
+    ∃ i, ∃ hi : i < T_d.lifetimes.length,
+      LftVar.ofOpt a = some (T_d.lifetimes[i]).name ∧ q ≤ (T_d.lifetimes[i]).variance := by
+  obtain ⟨ℓ, rfl⟩ := exists_of_ofOpt_ne_none hne
+  obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC
+  exact ⟨i, hi, rfl, hle⟩
+
 theorem WfDeclTy.mutBorrow_inv {shared p} {T_d : TypeDecl}
     {α : Option LftVar} {gp gc : Value}
     (h : WfDeclTy D shared p T_d (.mutBorrow α gp gc)) :
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
       α = some (T_d.lifetimes[i]).name ∧ p ≤ (T_d.lifetimes[i]).variance ∧
         WfDeclTy D shared p T_d gc := by
-  obtain ⟨hℓ, hg⟩ := h.variance.mutBorrow_inv
   have hw := Value.WellFormed.mutBorrow_iff.mp h.wf
-  obtain ⟨ℓ, rfl⟩ := Option.ne_none_iff_exists'.mp (by
-    have hne := h.noEmpty
-    simp only [Value.noEmptyLifetime] at hne
-    exact hne.1)
-  obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2.2.2
-  exact ⟨i, hi, rfl, hle, ⟨hg, hw.2.2.1, (by
-      have hne := h.noEmpty
-      simp only [Value.noEmptyLifetime] at hne
-      exact hne.2.2)⟩⟩
+  have hne := h.noEmpty
+  simp only [Value.noEmptyLifetime] at hne
+  obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2.2.2
+  have hv := h.variance
+  rw [← LftVar.monadLift_eq_ofOpt] at hv
+  obtain ⟨hℓ, hg⟩ := hv.mutBorrow_inv
+  obtain ⟨i, hi, hα, hle⟩ := hℓ.binder_of_ofOpt hne.1
+  exact ⟨i, hi, hα, hle, ⟨hg, hw.2.2.1, hne.2.2⟩⟩
 
 theorem WfDeclTy.shrBorrow_inv {shared p} {T_d : TypeDecl}
     {α : Option LftVar} {g : Value}
@@ -615,14 +635,15 @@ theorem WfDeclTy.shrBorrow_inv {shared p} {T_d : TypeDecl}
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
       α = some (T_d.lifetimes[i]).name ∧ p ≤ (T_d.lifetimes[i]).variance ∧
         WfDeclTy D true p T_d g := by
-  obtain ⟨hℓ, hg⟩ := h.variance.shrBorrow_inv
   have hw := Value.WellFormed.shrBorrow_iff.mp h.wf
-  obtain ⟨ℓ, rfl⟩ := Option.ne_none_iff_exists'.mp (by
-    have hne := h.noEmpty
-    simp only [Value.noEmptyLifetime] at hne
-    exact hne.1)
-  obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2
-  exact ⟨i, hi, rfl, hle, ⟨hg, hw.1, (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2)⟩⟩
+  have hne := h.noEmpty
+  simp only [Value.noEmptyLifetime] at hne
+  obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2
+  have hv := h.variance
+  rw [← LftVar.monadLift_eq_ofOpt] at hv
+  obtain ⟨hℓ, hg⟩ := hv.shrBorrow_inv
+  obtain ⟨i, hi, hα, hle⟩ := hℓ.binder_of_ofOpt hne.1
+  exact ⟨i, hi, hα, hle, ⟨hg, hw.1, hne.2⟩⟩
 
 theorem WfDeclTy.mutLoan_inv {shared p} {T_d : TypeDecl}
     {α : Option LftVar} {g : Value}
@@ -630,19 +651,25 @@ theorem WfDeclTy.mutLoan_inv {shared p} {T_d : TypeDecl}
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
       α = some (T_d.lifetimes[i]).name ∧ p.reverse ≤ (T_d.lifetimes[i]).variance ∧
         WfDeclTy D shared p T_d g := by
-  obtain ⟨hℓ, hg⟩ := h.variance.mutLoan_inv
   have hw := Value.WellFormed.mutLoan_iff.mp h.wf
-  obtain ⟨ℓ, rfl⟩ := Option.ne_none_iff_exists'.mp (by
-    have hne := h.noEmpty
-    simp only [Value.noEmptyLifetime] at hne
-    exact hne.1)
-  obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2
-  exact ⟨i, hi, rfl, hle, ⟨hg, hw.1, (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2)⟩⟩
+  have hne := h.noEmpty
+  simp only [Value.noEmptyLifetime] at hne
+  obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2
+  have hv := h.variance
+  rw [← LftVar.monadLift_eq_ofOpt] at hv
+  obtain ⟨hℓ, hg⟩ := hv.mutLoan_inv
+  obtain ⟨i, hi, hα, hle⟩ := hℓ.binder_of_ofOpt hne.1
+  exact ⟨i, hi, hα, hle, ⟨hg, hw.1, hne.2⟩⟩
 
 theorem WfDeclTy.shrLoan_inv {p} {T_d : TypeDecl} {α : Option LftVar} {g : Value}
-    (h : WfDeclTy D true p T_d (.shrLoan α g)) : WfDeclTy D true p T_d g :=
-  ⟨h.variance.shrLoan_inv, (Value.WellFormed.shrLoan_iff.mp h.wf).1,
-    (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2)⟩
+    (h : WfDeclTy D true p T_d (.shrLoan α g)) : WfDeclTy D true p T_d g := by
+  have hw := Value.WellFormed.shrLoan_iff.mp h.wf
+  have hne := h.noEmpty
+  simp only [Value.noEmptyLifetime] at hne
+  obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2
+  have hv := h.variance
+  rw [← LftVar.monadLift_eq_ofOpt] at hv
+  exact ⟨hv.shrLoan_inv, hw.1, hne.2⟩
 
 theorem WfDeclTy.shrLoanRegular_inv {p} {T_d : TypeDecl}
     {α : Option LftVar} {g : Value}
@@ -650,23 +677,27 @@ theorem WfDeclTy.shrLoanRegular_inv {p} {T_d : TypeDecl}
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
       α = some (T_d.lifetimes[i]).name ∧ p.reverse ≤ (T_d.lifetimes[i]).variance ∧
         WfDeclTy D false p T_d g := by
-  obtain ⟨hℓ, hg⟩ := h.variance.shrLoanRegular_inv
   have hw := Value.WellFormed.shrLoan_iff.mp h.wf
-  obtain ⟨ℓ, rfl⟩ := Option.ne_none_iff_exists'.mp (by
-    have hne := h.noEmpty
-    simp only [Value.noEmptyLifetime] at hne
-    exact hne.1)
-  obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2
-  exact ⟨i, hi, rfl, hle, ⟨hg, hw.1, (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2)⟩⟩
+  have hne := h.noEmpty
+  simp only [Value.noEmptyLifetime] at hne
+  obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2
+  have hv := h.variance
+  rw [← LftVar.monadLift_eq_ofOpt] at hv
+  obtain ⟨hℓ, hg⟩ := hv.shrLoanRegular_inv
+  obtain ⟨i, hi, hα, hle⟩ := hℓ.binder_of_ofOpt hne.1
+  exact ⟨i, hi, hα, hle, ⟨hg, hw.1, hne.2⟩⟩
 
 theorem WfDeclTy.mutBorrow_inv_promise {shared p} {T_d : TypeDecl}
     {α : Option LftVar} {gp gc : Value}
     (h : WfDeclTy D shared p T_d (.mutBorrow α gp gc)) :
-    WfDeclTy D shared p.reverse T_d gp :=
-  ⟨h.variance.mutBorrow_inv_promise, h.promise_wf, (by
-      have hne := h.noEmpty
-      simp only [Value.noEmptyLifetime] at hne
-      exact hne.2.1)⟩
+    WfDeclTy D shared p.reverse T_d gp := by
+  have hw := Value.WellFormed.mutBorrow_iff.mp h.wf
+  have hne := h.noEmpty
+  simp only [Value.noEmptyLifetime] at hne
+  obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2.2.2
+  have hv := h.variance
+  rw [← LftVar.monadLift_eq_ofOpt] at hv
+  exact ⟨hv.mutBorrow_inv_promise, hw.2.1, hne.2.1⟩
 
 theorem WfDeclTy.adt_inv {shared p} {T_d : TypeDecl} {U : String}
     {U_d : TypeDecl}
@@ -680,21 +711,23 @@ theorem WfDeclTy.adt_inv {shared p} {T_d : TypeDecl} {U : String}
       gs.length = U_d.typeVars.length ∧
       ∀ j (hj : j < gs.length),
         WfDeclTy D shared (p.compose (U_d.tyVarVariance j)) T_d gs[j] := by
-  obtain ⟨hlα, hcl, hlτ, hgl⟩ := h.variance.adt_inv hd
   have hw := Value.WellFormed.adt_iff.mp h.wf
+  have hne := h.noEmpty
+  simp only [Value.noEmptyLifetime] at hne
+  have hcs := LftVar.map_ofOpt_toFree?_of_closed hw.2.2
+  have hv := h.variance
+  rw [← hcs] at hv
+  obtain ⟨hlα, hcl, hlτ, hgl⟩ := hv.adt_inv hd
+  simp only [List.length_map] at hlα hcl
   refine ⟨hlα, fun i hi => ?_, hlτ, fun j hj =>
-    ⟨hgl j hj, hw.2.1 gs[j] (List.getElem_mem hj), (by
-        have hne := h.noEmpty
-        simp only [Value.noEmptyLifetime] at hne
-        exact hne.2 gs[j] (List.getElem_mem hj))⟩⟩
-  obtain ⟨ℓ, hcs⟩ := Option.ne_none_iff_exists'.mp (by
-    have hne := h.noEmpty
-    simp only [Value.noEmptyLifetime] at hne
-    exact hne.1 _ (List.getElem_mem hi))
-  have hℓ := hcl i hi
-  rw [hcs] at hℓ
-  obtain ⟨l, hl, rfl, hle⟩ := hℓ.free_of_LC (hcs ▸ hw.2.2 _ (List.getElem_mem hi))
-  exact ⟨l, hl, hcs, hle⟩
+    ⟨hgl j hj, hw.2.1 gs[j] (List.getElem_mem hj), hne.2 gs[j] (List.getElem_mem hj)⟩⟩
+  have hi' : i < (cs.map LftVar.toFree?).length := by simpa using hi
+  have heq : cs[i] = LftVar.ofOpt (cs.map LftVar.toFree?)[i] := by
+    rw [List.getElem_map]
+    exact (LftVar.Closed.ofOpt_toFree? (hw.2.2 _ (List.getElem_mem hi))).symm
+  obtain ⟨l, hl, hα, hle⟩ := (hcl i hi).binder_of_ofOpt
+    (heq ▸ hne.1 _ (List.getElem_mem hi))
+  exact ⟨l, hl, heq.trans hα, hle⟩
 
 theorem WfDeclTy.cons_inv {shared p} {T_d : TypeDecl} {U : String} {n : Nat}
     {gs ws : List Value}
@@ -777,9 +810,9 @@ theorem DeclCtx.WellFormed.ctor_noEmptyLifetime (hD : D.WellFormed)
     type is well formed at `T_d`'s binders because the ADT it comes from is. -/
 theorem WfDeclTy.fieldType (hD : D.WellFormed) {shared : Bool} {T_d : TypeDecl}
     {p : Variance} {U : String} {U_d : TypeDecl}
-    {βs : List (Option LftVar)} {υs : List Value}
+    {βs : List (Option Lifetime)} {υs : List Value}
     (hd : D.HasTypeDecl U U_d)
-    (hadt : WfDeclTy D shared p T_d (.adt U βs υs)) {n k : Nat}
+    (hadt : WfDeclTy D shared p T_d (.adt U (βs.map LftVar.ofOpt) υs)) {n k : Nat}
     (hk : k < (U_d.fieldTypes n βs υs).length) :
     WfDeclTy D true p T_d ((U_d.fieldTypes n βs υs)[k]) := by
   -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
@@ -797,9 +830,9 @@ theorem DeclCtx.WellFormed.ctor_wfDeclTy (hD : D.WellFormed)
 /-- The `shared = false` companion of `WfDeclTy.fieldType`. -/
 theorem WfDeclTy.fieldType_false (hD : D.WellFormed) {T_d : TypeDecl}
     {p : Variance} {U : String} {U_d : TypeDecl}
-    {βs : List (Option LftVar)} {υs : List Value}
+    {βs : List (Option Lifetime)} {υs : List Value}
     (hd : D.HasTypeDecl U U_d)
-    (hadt : WfDeclTy D false p T_d (.adt U βs υs)) {n k : Nat}
+    (hadt : WfDeclTy D false p T_d (.adt U (βs.map LftVar.ofOpt) υs)) {n k : Nat}
     (hk : k < (U_d.fieldTypes n βs υs).length) :
     WfDeclTy D false p T_d ((U_d.fieldTypes n βs υs)[k]) := by
   -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
@@ -808,7 +841,7 @@ theorem WfDeclTy.fieldType_false (hD : D.WellFormed) {T_d : TypeDecl}
 /-- The header comparison for a lifetime binder, read at the polarity the
     position demands. -/
 theorem SubstHdr.lftAt {Γ Γ' : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {i : Nat} (hi : i < T_d.lifetimes.length) {q : Variance}
     (hq : q ≤ (T_d.lifetimes[i]).variance) :
@@ -836,8 +869,8 @@ receives `.var` on both sides, where all four transports are the identity. -/
 theorem SubstHdr.ofPositional {Γ : LftCtx} {T_d : TypeDecl}
     (hndl : (T_d.lifetimes.map LftBinder.name).Nodup)
     (hndt : (T_d.typeVars.map TyVarBinder.name).Nodup)
-    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
-    (hwf : SubstWfOk D T_d Δ τs τs') (hlc : SubstArgsLC αs αs')
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (hwf : SubstWfOk D T_d Δ τs τs')
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
@@ -875,7 +908,7 @@ theorem SubstHdr.ofPositional {Γ : LftCtx} {T_d : TypeDecl}
   have hvar : ∀ j (hj : j < T_d.typeVars.length) (hlt : j < τs.length),
       (T_d.typeVars[j]).variance = T_d.tyVarVariance j :=
     fun j hj _ => (TypeDecl.tyVarVariance_getElem hj).symm
-  refine ⟨hwf, hlc, TypeDecl.lftArg_bridge hndl hlenα hα, ?_, ?_, ?_, ?_⟩
+  refine ⟨hwf, TypeDecl.lftArg_bridge hndl hlenα hα, ?_, ?_, ?_, ?_⟩
   · intro j hj hp Γ' w hΓ h
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).2]
@@ -906,18 +939,18 @@ theorem SubstHdr.ofPositional {Γ : LftCtx} {T_d : TypeDecl}
     `WfVariance-Var` premise `p ≤ variance` upgrades the polarity side condition
     to the declared variance the header is stated at. -/
 private theorem SubstHdr.varTrans {Γ Γ' : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {a : String} (hf : WfDeclTy D true p T_d (.var a))
     {v w : Value} (d : SharedSubtype D Δ Γ' v w) :
-    (.covariant ≤ p → w = (Value.var a).substDecl T_d αs τs →
-       SharedSubtype D Δ Γ' v ((Value.var a).substDecl T_d αs' τs')) ∧
-    (.contravariant ≤ p → w = (Value.var a).substDecl T_d αs' τs' →
-       SharedSubtype D Δ Γ' v ((Value.var a).substDecl T_d αs τs)) ∧
-    (.covariant ≤ p → v = (Value.var a).substDecl T_d αs' τs' →
-       SharedSubtype D Δ Γ' ((Value.var a).substDecl T_d αs τs) w) ∧
-    (.contravariant ≤ p → v = (Value.var a).substDecl T_d αs τs →
-       SharedSubtype D Δ Γ' ((Value.var a).substDecl T_d αs' τs') w) := by
+    (.covariant ≤ p → w = (Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs →
+       SharedSubtype D Δ Γ' v ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
+    (.contravariant ≤ p → w = (Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs' →
+       SharedSubtype D Δ Γ' v ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
+    (.covariant ≤ p → v = (Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs' →
+       SharedSubtype D Δ Γ' ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
+    (.contravariant ≤ p → v = (Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs →
+       SharedSubtype D Δ Γ' ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
   cases hf.variance with
   | @var _ _ _ _ _ i hi heq hname hle =>
       injection heq with ha
@@ -948,18 +981,18 @@ shared transitivity supplies all four compositions without inspecting the
 arbitrary derivation. -/
 theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
     {Γ : LftCtx} {T_d : TypeDecl}
-    {αs αs' : List (Option LftVar)} {τs τs' : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs')
     {Γ₀ : LftCtx} {v₀ w₀ : Value} (d : SharedSubtype D Δ Γ₀ v₀ w₀) :
     Ctx.Le Γ Γ₀ → ∀ {p : Variance} {f : Value}, WfDeclTy D true p T_d f →
-      (.covariant ≤ p → w₀ = f.substDecl T_d αs τs →
-         SharedSubtype D Δ Γ₀ v₀ (f.substDecl T_d αs' τs')) ∧
-      (.contravariant ≤ p → w₀ = f.substDecl T_d αs' τs' →
-         SharedSubtype D Δ Γ₀ v₀ (f.substDecl T_d αs τs)) ∧
-      (.covariant ≤ p → v₀ = f.substDecl T_d αs' τs' →
-         SharedSubtype D Δ Γ₀ (f.substDecl T_d αs τs) w₀) ∧
-      (.contravariant ≤ p → v₀ = f.substDecl T_d αs τs →
-         SharedSubtype D Δ Γ₀ (f.substDecl T_d αs' τs') w₀) := by
+      (.covariant ≤ p → w₀ = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
+         SharedSubtype D Δ Γ₀ v₀ (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
+      (.contravariant ≤ p → w₀ = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
+         SharedSubtype D Δ Γ₀ v₀ (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
+      (.covariant ≤ p → v₀ = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
+         SharedSubtype D Δ Γ₀ (f.substDecl T_d (αs.map LftVar.ofOpt) τs) w₀) ∧
+      (.contravariant ≤ p → v₀ = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
+         SharedSubtype D Δ Γ₀ (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w₀) := by
   let hdr := { hdr with wf := { hdr.wf with decls := hD } }
   intro hΓ p f hf
   have ht := hdr.transport hΓ hf

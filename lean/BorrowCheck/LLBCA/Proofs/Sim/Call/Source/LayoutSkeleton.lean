@@ -111,42 +111,50 @@ theorem BC.Value.allValid_skel :
   | lit | var | symbolic => intro Γ; simp only [BC.Value.skel]
   | bot =>
       intro Γ; simp only [BC.Value.skel]
-      rw [BorrowCheck.BC.Value.AllValidLifetimes, BorrowCheck.BC.Value.AllValidLifetimes]
+      rw [BC.Value.AllValidLifetimes_bot, BC.Value.AllValidLifetimes_bot]
   | tuple τs ih =>
       intro Γ; simp only [BC.Value.skel]
-      rw [BorrowCheck.BC.Value.AllValidLifetimes, BorrowCheck.BC.Value.AllValidLifetimes]
+      rw [BC.Value.AllValidLifetimes_tuple, BC.Value.AllValidLifetimes_tuple]
       exact hlist ih
   | mutBorrow α p c ihp ihc =>
       intro Γ; simp only [BC.Value.skel]
-      rw [BorrowCheck.BC.Value.AllValidLifetimes, BorrowCheck.BC.Value.AllValidLifetimes]
+      rw [BC.Value.AllValidLifetimes_mutBorrow, BC.Value.AllValidLifetimes_mutBorrow]
       exact and_congr Iff.rfl (and_congr ihp ihc)
-  | shrBorrow α p ih | mutLoan α p ih | shrLoan α p ih =>
+  | shrBorrow α p ih =>
       intro Γ; simp only [BC.Value.skel]
-      rw [BorrowCheck.BC.Value.AllValidLifetimes, BorrowCheck.BC.Value.AllValidLifetimes]
+      rw [BC.Value.AllValidLifetimes_shrBorrow, BC.Value.AllValidLifetimes_shrBorrow]
+      exact and_congr Iff.rfl ih
+  | mutLoan α p ih =>
+      intro Γ; simp only [BC.Value.skel]
+      rw [BC.Value.AllValidLifetimes_mutLoan, BC.Value.AllValidLifetimes_mutLoan]
+      exact and_congr Iff.rfl ih
+  | shrLoan α p ih =>
+      intro Γ; simp only [BC.Value.skel]
+      rw [BC.Value.AllValidLifetimes_shrLoan, BC.Value.AllValidLifetimes_shrLoan]
       exact and_congr Iff.rfl ih
   | resLoan α p c β f ihp ihc ihf =>
       intro Γ; simp only [BC.Value.skel]
-      rw [BorrowCheck.BC.Value.AllValidLifetimes, BorrowCheck.BC.Value.AllValidLifetimes]
+      rw [BC.Value.AllValidLifetimes_resLoan, BC.Value.AllValidLifetimes_resLoan]
       exact and_congr Iff.rfl (and_congr Iff.rfl (and_congr ihp (and_congr ihc ihf)))
   | resBorrow α p β f ihp ihf =>
       intro Γ; simp only [BC.Value.skel]
-      rw [BorrowCheck.BC.Value.AllValidLifetimes, BorrowCheck.BC.Value.AllValidLifetimes]
+      rw [BC.Value.AllValidLifetimes_resBorrow, BC.Value.AllValidLifetimes_resBorrow]
       exact and_congr Iff.rfl (and_congr Iff.rfl (and_congr ihp ihf))
   | box p ih =>
       intro Γ; simp only [BC.Value.skel]
-      rw [BorrowCheck.BC.Value.AllValidLifetimes, BorrowCheck.BC.Value.AllValidLifetimes]
+      rw [BC.Value.AllValidLifetimes_box, BC.Value.AllValidLifetimes_box]
       exact ih
   | adt T αs τs ih =>
       intro Γ; simp only [BC.Value.skel]
-      rw [BorrowCheck.BC.Value.AllValidLifetimes, BorrowCheck.BC.Value.AllValidLifetimes]
+      rw [BC.Value.AllValidLifetimes_adt, BC.Value.AllValidLifetimes_adt]
       exact and_congr Iff.rfl (hlist ih)
   | cons T n τs υs _ ihυ =>
       intro Γ; simp only [BC.Value.skel]
-      rw [BorrowCheck.BC.Value.AllValidLifetimes, BorrowCheck.BC.Value.AllValidLifetimes]
+      rw [BC.Value.AllValidLifetimes_cons, BC.Value.AllValidLifetimes_cons]
       exact hlist ihυ
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro Γ; simp only [BC.Value.skel]
-      rw [BorrowCheck.BC.Value.AllValidLifetimes, BorrowCheck.BC.Value.AllValidLifetimes]
+      rw [BC.Value.AllValidLifetimes_ifThenElse, BC.Value.AllValidLifetimes_ifThenElse]
       exact and_congr ih₀ ih₁
   | fnPtr n C τs τ _ _ ihopen =>
       intro Γ

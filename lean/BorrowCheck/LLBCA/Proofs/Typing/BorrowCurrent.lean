@@ -2,6 +2,9 @@ module
 
 public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.LLBCA.Frozen
+public import BorrowCheck.BC.Proofs.AllValid
+public import BorrowCheck.BC.Proofs.Callable
+public import BorrowCheck.Tactics.SubstFree
 
 @[expose] public section
 
@@ -22,20 +25,20 @@ theorem Value.borrowCurrent_allValid {Γ : LftCtx} {source current : Value}
   | .symbolic .. | .ifThenElse .. => cases he
   | .mutBorrow α p c =>
       cases Option.some.inj he
-      rw [Value.AllValidLifetimes] at h
+      rw [Value.AllValidLifetimes_mutBorrow] at h
       exact h.2.2
   | .resBorrow α p β f =>
       cases Option.some.inj he
-      rw [Value.AllValidLifetimes] at h
+      rw [Value.AllValidLifetimes_resBorrow] at h
       exact h.2.2.1
   | .mutLoan α c =>
-      rw [Value.AllValidLifetimes] at h
+      rw [Value.AllValidLifetimes_mutLoan] at h
       exact Value.borrowCurrent_allValid h.2 he
   | .shrLoan α c =>
-      rw [Value.AllValidLifetimes] at h
+      rw [Value.AllValidLifetimes_shrLoan] at h
       exact Value.borrowCurrent_allValid h.2 he
   | .resLoan α p c β f =>
-      rw [Value.AllValidLifetimes] at h
+      rw [Value.AllValidLifetimes_resLoan] at h
       exact Value.borrowCurrent_allValid h.2.2.2.2 he
   | .lit .. | .var .. | .tuple .. | .box .. | .shrBorrow .. | .adt .. | .cons .. | .bot ..
   | .fnPtr .. => cases he
@@ -88,7 +91,9 @@ theorem SubtypeTF.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact ⟨.refl rfl, .refl rfl⟩
   | mutBorrow hs ho hl hp hc ihp ihc =>
       subst hs
-      cases ht.trans ho
+      have hx := ht.trans ho
+      injection hx
+      subst_free
       cases Option.some.inj hproj
       refine ⟨.mutBorrow rfl rfl hl hp (.refl rfl), hc.retarget_alpha ?_⟩
       intro γ hγ
@@ -138,8 +143,8 @@ theorem Subtype.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     compared with the current of a live mutable borrow type: the filter by the
     head's own lifetime, under the type-level loans peeled by `Value.borrowCurrent`. -/
 noncomputable def Value.currentIdx (Γ : LftCtx) (Α : LftSet) : Value → LftSet
-  | .mutBorrow α _ _ => LftSet.filterLe Γ α Α
-  | .resBorrow _ _ β _ => LftSet.filterLe Γ β Α
+  | .mutBorrow α _ _ => LftSet.filterLe Γ (LftVar.toFree? α) Α
+  | .resBorrow _ _ β _ => LftSet.filterLe Γ (LftVar.toFree? β) Α
   | .mutLoan _ c | .shrLoan _ c => c.currentIdx Γ Α
   | .resLoan _ _ _ _ f => f.currentIdx Γ Α
   | _ => Α
@@ -171,8 +176,11 @@ theorem SubtypeTF.borrowCurrent_idx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact ⟨.refl rfl, fun c' hc' => .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hc'⟩
   | mutBorrow hs ho hl hp hc ihp ihc =>
       subst hs
-      cases ht.trans ho
+      have hx := ht.trans ho
+      injection hx
+      subst_free
       cases Option.some.inj hproj
+      simp only [Value.currentIdx, LftVar.toFree?_monadLift]
       exact ⟨hc.toSubtype, fun c' hc' => .mutBorrow rfl rfl hl hp.toSubtype hc'⟩
   | resLoanLeft hs hpc hcf hcs hce hf hi ih =>
       subst hs
@@ -220,21 +228,24 @@ theorem Subtype.borrowCurrent_idx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   (h.toTransFree hD hw hl).borrowCurrent_idx hβ hproj
 
 private def CurrentObservation (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (observer : LftVar) (promise current : Value) : Value → Prop
+    (observer : Lifetime) (promise current : Value) : Value → Prop
   | .mutBorrow α p c =>
-      ¬ LftDead Γ α ∧ LftGe Γ α (some observer) ∧ SharedSubtype D Δ Γ promise p ∧
-        SharedSubtype D Δ Γ c current
+      ¬ LftDead Γ (LftVar.toFree? α) ∧ LftGe Γ (LftVar.toFree? α) (some observer) ∧
+        SharedSubtype D Δ Γ promise p ∧ SharedSubtype D Δ Γ c current
   | .resBorrow α p β f =>
-      LftDead Γ α ∧ ¬ LftDead Γ β ∧ LftGe Γ β (some observer) ∧
+      LftDead Γ (LftVar.toFree? α) ∧ ¬ LftDead Γ (LftVar.toFree? β) ∧
+        LftGe Γ (LftVar.toFree? β) (some observer) ∧
         SharedSubtype D Δ Γ promise f ∧ SharedSubtype D Δ Γ p current
-  | .mutLoan α c => LftDead Γ α ∧ CurrentObservation D Δ Γ observer promise current c
+  | .mutLoan α c =>
+      LftDead Γ (LftVar.toFree? α) ∧ CurrentObservation D Δ Γ observer promise current c
   | .shrLoan _ c => CurrentObservation D Δ Γ observer promise current c
-  | .resLoan _ _ _ β f => LftDead Γ β ∧ CurrentObservation D Δ Γ observer promise current f
+  | .resLoan _ _ _ β f =>
+      LftDead Γ (LftVar.toFree? β) ∧ CurrentObservation D Δ Γ observer promise current f
   | _ => False
 
 private theorem CurrentObservation.backward
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target promise current : Value}
-    {observer : LftVar}
+    {observer : Lifetime}
     (h : SharedSubtype D Δ Γ source target)
     (ho : CurrentObservation D Δ Γ observer promise current target) :
     CurrentObservation D Δ Γ observer promise current source := by
@@ -254,41 +265,49 @@ private theorem CurrentObservation.backward
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ho => ih₀ (ih₁ ho)
   | mutBorrow hs ht hl hc hi ihc ih =>
       subst hs; subst ht
+      simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨fun hd => ho.1 (hd.leDead hl), .trans ho.2.1 hl,
         .transRule ho.2.2.1 hc, .transRule hi ho.2.2.2⟩
   | resBorrow hs ht hα hβ hp hf ihp ihf =>
       subst hs; subst ht
+      simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨ho.1.leDead hα, fun hd => ho.2.1 (hd.leDead hβ),
         .trans ho.2.2.1 hβ, .transRule ho.2.2.2.1 hf, .transRule hp ho.2.2.2.2⟩
   | mutLoan hs ht hl hi ih =>
       subst hs; subst ht
+      simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨ho.1.leDead hl, ih ho.2⟩
   | shrLoan hs ht hi ih =>
       subst hs; subst ht
       exact ih
   | resLoan hs ht hα hβ hp hc hf ihc ihf =>
       subst hs; subst ht
+      simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨ho.1.leDead hβ, ihf ho.2⟩
   | resLoanActivate hs ht hd hp hf =>
       subst hs; subst ht
       exact id
   | resBorrowActivate hs ht hd =>
       subst hs; subst ht
+      simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨hd, ho⟩
   | resLoanDeadRight hs ht hd hp hf =>
       subst hs; subst ht
       exact id
   | resBorrowRight hs ht =>
       subst hs; subst ht
+      simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ho.2
   | mutLoanDeadLeft hs ht hd hi ih =>
       subst hs; subst ht
+      simp only [CurrentObservation, LftVar.toFree?_monadLift]
       exact fun ho => ⟨hd, ih ho⟩
   | shrLoanLeft hs ht hi ih =>
       subst hs; subst ht
       exact ih
   | mutLoanRight hs ht hi ih =>
       subst hs; subst ht
+      simp only [CurrentObservation, LftVar.toFree?_monadLift]
       intro ho
       rw [LftCtx.kill_eq_of_dead ho.1] at ih
       exact ih ho.2
@@ -305,7 +324,7 @@ private theorem CurrentObservation.backward
 
 private theorem CurrentObservation.project
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source promise current : Value}
-    {observer : LftVar} (h : CurrentObservation D Δ Γ observer promise current source) :
+    {observer : Lifetime} (h : CurrentObservation D Δ Γ observer promise current source) :
     ∃ c, source.borrowCurrent = some c ∧ SharedSubtype D Δ Γ c current := by
   cases source with
   | symbolic => exact h.elim
@@ -327,7 +346,7 @@ theorem SharedSubtype.borrowCurrent
     ⟨fun hd => hd.not_live hβ, .refl rfl, .refl rfl, .refl rfl⟩)
 
 theorem SharedSubtype.resBorrow_view
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α β : Option LftVar} {γ : Lifetime}
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α β : Option Lifetime} {γ : Lifetime}
     {p f promise current : Value}
     (h : SharedSubtype D Δ Γ (.resBorrow α p β f) (.mutBorrow (some γ) promise current))
     (hγ : LftLive Γ γ) :
@@ -335,47 +354,51 @@ theorem SharedSubtype.resBorrow_view
       SharedSubtype D Δ Γ p current := by
   have ho := CurrentObservation.backward h
     ⟨fun hd => hd.not_live hγ, .refl rfl, .refl rfl, .refl rfl⟩
+  simp only [CurrentObservation, LftVar.toFree?_monadLift] at ho
   exact ⟨ho.1, ho.2.2⟩
 
-/-- `SharedSubtype.borrowCurrent` for a possibly bound observer that is not dead. -/
+/-- `SharedSubtype.borrowCurrent` for an observer that is not dead. -/
 theorem SharedSubtype.borrowCurrentVar
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source promise current : Value} {β : LftVar}
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source promise current : Value} {β : Lifetime}
     (h : SharedSubtype D Δ Γ source (.mutBorrow (some β) promise current))
     (hβ : ¬ LftDead Γ (some β)) :
     ∃ c, source.borrowCurrent = some c ∧ SharedSubtype D Δ Γ c current :=
   CurrentObservation.project (CurrentObservation.backward h
     ⟨hβ, .refl rfl, .refl rfl, .refl rfl⟩)
 
-/-- `SharedSubtype.resBorrow_view` for a possibly bound observer that is not dead. -/
+/-- `SharedSubtype.resBorrow_view` for an observer that is not dead. -/
 theorem SharedSubtype.resBorrow_viewVar
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α β : Option LftVar} {γ : LftVar}
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α β : Option Lifetime} {γ : Lifetime}
     {p f promise current : Value}
     (h : SharedSubtype D Δ Γ (.resBorrow α p β f) (.mutBorrow (some γ) promise current))
     (hγ : ¬ LftDead Γ (some γ)) :
     LftDead Γ α ∧ LftGe Γ β (some γ) ∧ SharedSubtype D Δ Γ promise f ∧
       SharedSubtype D Δ Γ p current := by
   have ho := CurrentObservation.backward h ⟨hγ, .refl rfl, .refl rfl, .refl rfl⟩
+  simp only [CurrentObservation, LftVar.toFree?_monadLift] at ho
   exact ⟨ho.1, ho.2.2⟩
 
 /-- A live mutable-borrow view of a mutable borrow: the source lifetime is live
     and outlives the observer, the view's promise is below the source promise,
     and the source current is below the view's current. -/
 theorem SharedSubtype.mutBorrow_view
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Option LftVar} {γ : Lifetime}
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {γ : Lifetime}
     {p c promise current : Value}
     (h : SharedSubtype D Δ Γ (.mutBorrow α p c) (.mutBorrow (some γ) promise current))
     (hγ : LftLive Γ γ) :
     ¬ LftDead Γ α ∧ LftGe Γ α (some γ) ∧ SharedSubtype D Δ Γ promise p ∧
-      SharedSubtype D Δ Γ c current :=
-  CurrentObservation.backward h
+      SharedSubtype D Δ Γ c current := by
+  have ho := CurrentObservation.backward h
     ⟨fun hd => hd.not_live hγ, .refl rfl, .refl rfl, .refl rfl⟩
+  simp only [CurrentObservation, LftVar.toFree?_monadLift] at ho
+  exact ho
 
 def Value.BorrowReady (Γ : LftCtx) : Value → Prop
-  | .mutBorrow α _ _ => ¬ LftDead Γ α
-  | .resBorrow α _ β _ => LftDead Γ α ∧ ¬ LftDead Γ β
-  | .mutLoan α c => LftDead Γ α ∧ c.BorrowReady Γ
+  | .mutBorrow α _ _ => ¬ LftDead Γ (LftVar.toFree? α)
+  | .resBorrow α _ β _ => LftDead Γ (LftVar.toFree? α) ∧ ¬ LftDead Γ (LftVar.toFree? β)
+  | .mutLoan α c => LftDead Γ (LftVar.toFree? α) ∧ c.BorrowReady Γ
   | .shrLoan _ c => c.BorrowReady Γ
-  | .resLoan _ _ _ β f => LftDead Γ β ∧ f.BorrowReady Γ
+  | .resLoan _ _ _ β f => LftDead Γ (LftVar.toFree? β) ∧ f.BorrowReady Γ
   | .ifThenElse _ a b => a.BorrowReady Γ ∧ b.BorrowReady Γ
   | _ => False
 

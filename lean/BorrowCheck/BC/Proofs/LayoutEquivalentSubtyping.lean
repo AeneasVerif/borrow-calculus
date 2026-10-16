@@ -10,6 +10,7 @@ public import BorrowCheck.BC.Proofs.SymbolsCompat
 public import BorrowCheck.BC.Proofs.SubstDecl
 public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.BC.Proofs.HR.LCv
+public import BorrowCheck.BC.Proofs.HR.Open
 
 @[expose] public section
 
@@ -84,15 +85,6 @@ inductive Value.LayoutEquivalent (D : DeclCtx) : Value → Value → Prop where
       LayoutEquivalent D v₀ w₀ → LayoutEquivalent D v₁ w₁ →
       LayoutEquivalent D v w
 
-/-- Compatibility of well-formed values is preserved by opening a binder. -/
-private theorem Compat.openLft_of_rec {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    (βs : List (Option Lifetime)) {a b : Value} (ha : a.WellFormedL D Δ)
-    (hb : b.WellFormedL D Δ) (h : Compat D a b) (k : Nat) :
-    Compat D (a.openLft k βs) (b.openLft k βs) :=
-  (Compat.iff_shape (Value.WellFormedL.openLft_of hD βs a k ha)
-    (Value.WellFormedL.openLft_of hD βs b k hb)).mpr
-    (by rw [Value.shape_openLft, Value.shape_openLft]; exact h.toShape)
-
 /-- Opening a binder fixes a closed lifetime. -/
 private theorem LftVar.bind_openLft_of_closed {y : Option LftVar} (h : LftVar.ClosedIn [] y)
     (j : Nat) (a : List (Option Lifetime)) : y.bind (LftVar.openLft j a) = y := by
@@ -133,15 +125,15 @@ private theorem TypeDecl.ctor_fields_closed {D : DeclCtx} (hD : D.WellFormed)
 
 /-- The field types of a declared constructor commute with opening a binder. -/
 theorem TypeDecl.openLft_fieldTypes {D : DeclCtx} (hD : D.WellFormed) {T : String}
-    {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) (n : Nat) (αs : List (Option LftVar))
+    {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) (n : Nat) (αs : List (Option Lifetime))
     (τs : List Value) (βs : List (Option Lifetime)) (k : Nat) :
     (T_d.fieldTypes n αs τs).map (Value.openLft k βs) =
-      T_d.fieldTypes n (αs.map (·.bind (LftVar.openLft k βs))) (τs.map (Value.openLft k βs)) := by
+      T_d.fieldTypes n αs (τs.map (Value.openLft k βs)) := by
   simp only [TypeDecl.fieldTypes, List.map_map]
   refine List.map_congr_left (fun f hf => ?_)
   simp only [Function.comp_apply]
-  exact Value.openLft_substDecl T_d βs f [] k αs τs (TypeDecl.ctor_fields_closed hD hd n hf)
-    (Nat.zero_le k)
+  rw [Value.openLft_substDecl T_d βs f [] k _ τs (TypeDecl.ctor_fields_closed hD hd n hf)
+    (Nat.zero_le k), LftVar.map_bind_openLft_map_ofOpt]
 
 /-- Compatibility is preserved by opening a binder. -/
 theorem Compat.openLft' {D : DeclCtx} (hD : D.WellFormed) {a b : Value} (h : Compat D a b) :
@@ -173,12 +165,12 @@ theorem Compat.openLft' {D : DeclCtx} (hD : D.WellFormed) {a b : Value} (h : Com
   | mutBorrow he₀ he₁ _ _ ihp ihc =>
       subst he₀; subst he₁
       intro k βs
-      simp only [Value.openLft]
+      simp only [Value.openLft, LftVar.bind_openLft_monadLift, LftVar.bind_openLft_monadLift]
       exact .mutBorrow rfl rfl (ihp k βs) (ihc k βs)
   | shrBorrow he₀ he₁ _ ih =>
       subst he₀; subst he₁
       intro k βs
-      simp only [Value.openLft]
+      simp only [Value.openLft, LftVar.bind_openLft_monadLift, LftVar.bind_openLft_monadLift]
       exact .shrBorrow rfl rfl (ih k βs)
   | box he₀ he₁ _ ih =>
       subst he₀; subst he₁
@@ -188,22 +180,22 @@ theorem Compat.openLft' {D : DeclCtx} (hD : D.WellFormed) {a b : Value} (h : Com
   | mutLoan he₀ _ ih =>
       subst he₀
       intro k βs
-      simp only [Value.openLft]
+      simp only [Value.openLft, LftVar.bind_openLft_monadLift, LftVar.bind_openLft_monadLift]
       exact .mutLoan rfl (ih k βs)
   | shrLoan he₀ _ ih =>
       subst he₀
       intro k βs
-      simp only [Value.openLft]
+      simp only [Value.openLft, LftVar.bind_openLft_monadLift, LftVar.bind_openLft_monadLift]
       exact .shrLoan rfl (ih k βs)
   | resBorrow he₀ _ ih =>
       subst he₀
       intro k βs
-      simp only [Value.openLft]
-      exact .resBorrow rfl (by simpa only [Value.openLft] using ih k βs)
+      simp only [Value.openLft, LftVar.bind_openLft_monadLift, LftVar.bind_openLft_monadLift]
+      exact .resBorrow rfl (by simpa only [Value.openLft, LftVar.bind_openLft_monadLift, LftVar.map_bind_openLft_map_ofOpt, LftVar.bind_openLft_monadLift, LftVar.map_bind_openLft_map_ofOpt] using ih k βs)
   | resLoan he₀ _ _ _ ih₁ ih₂ ih₃ =>
       subst he₀
       intro k βs
-      simp only [Value.openLft]
+      simp only [Value.openLft, LftVar.bind_openLft_monadLift, LftVar.bind_openLft_monadLift]
       exact .resLoan rfl (ih₁ k βs) (ih₂ k βs) (ih₃ k βs)
   | bot he₀ _ ih =>
       subst he₀
@@ -213,7 +205,7 @@ theorem Compat.openLft' {D : DeclCtx} (hD : D.WellFormed) {a b : Value} (h : Com
   | adt he₀ he₁ hlenα hlen _ ih =>
       subst he₀; subst he₁
       intro k βs
-      simp only [Value.openLft]
+      simp only [Value.openLft, LftVar.map_bind_openLft_map_ofOpt, LftVar.map_bind_openLft_map_ofOpt]
       refine .adt rfl rfl (by simpa only [List.length_map] using hlenα)
         (by simpa only [List.length_map] using hlen) (fun j hj => ?_)
       simp only [List.getElem_map]
@@ -222,7 +214,7 @@ theorem Compat.openLft' {D : DeclCtx} (hD : D.WellFormed) {a b : Value} (h : Com
       subst he₀; subst he₁; subst hf
       intro k βs
       have hfo := TypeDecl.openLft_fieldTypes hD hd n αs' τs' βs k
-      simp only [Value.openLft]
+      simp only [Value.openLft, LftVar.map_bind_openLft_map_ofOpt, LftVar.map_bind_openLft_map_ofOpt]
       refine .consAdt rfl rfl hd (by simpa only [List.length_map] using hlα)
         (by simpa only [List.length_map] using hlenτ) (fun j hj => ?_) hn rfl ?_ (fun j hj => ?_)
       · simp only [List.getElem_map]
@@ -231,7 +223,7 @@ theorem Compat.openLft' {D : DeclCtx} (hD : D.WellFormed) {a b : Value} (h : Com
         exact hlenυ
       · have hj' : j < υs.length := by simpa only [List.length_map] using hj
         have hj'' : j < (T_d.fieldTypes n αs' τs').length := hlenυ ▸ hj'
-        have hget : (T_d.fieldTypes n (αs'.map (·.bind (LftVar.openLft k βs)))
+        have hget : (T_d.fieldTypes n αs'
             (τs'.map (Value.openLft k βs)))[j]'(by rw [← hfo, List.length_map]; exact hj'') =
             (T_d.fieldTypes n αs' τs')[j].openLft k βs := by
           simp only [← hfo, List.getElem_map]
@@ -257,7 +249,7 @@ theorem Compat.openLft' {D : DeclCtx} (hD : D.WellFormed) {a b : Value} (h : Com
       subst he₀
       intro k βs
       simp only [Value.openLft]
-      exact .symbolic rfl (by simpa only [Value.openLft] using ih k βs)
+      exact .symbolic rfl (by simpa only [Value.openLft, LftVar.bind_openLft_monadLift, LftVar.map_bind_openLft_map_ofOpt, LftVar.bind_openLft_monadLift, LftVar.map_bind_openLft_map_ofOpt] using ih k βs)
   | ifThenElse he₀ _ _ ih₀ ih₁ =>
       subst he₀
       intro k βs
@@ -398,6 +390,8 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       intro hN Δ Γ Α hlc hw hw'
       simp only [Value.nodes] at hN
       simp only [Value.LCv] at hlc
+      obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
+      rw [← LftVar.monadLift_eq_ofOpt]
       unfold_wfr hw hw'
       have hp' := ihp (by omega) Δ Γ ∅ hlc.2.1 hw.2.1 hw'.2.1
       exact ⟨.mutBorrow rfl rfl (.refl rfl) hp'.2
@@ -408,6 +402,8 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       intro hN Δ Γ Α hlc hw hw'
       simp only [Value.nodes] at hN
       simp only [Value.LCv] at hlc
+      obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
+      rw [← LftVar.monadLift_eq_ofOpt]
       unfold_wfr hw hw'
       have hh := ih (by omega) Δ Γ ∅ hlc.2 hw hw'
       exact ⟨.shrBorrow rfl rfl (.refl rfl) (hh.1.toSharedRec hD hw),
@@ -417,6 +413,8 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       intro hN Δ Γ Α hlc hw hw'
       simp only [Value.nodes] at hN
       simp only [Value.LCv] at hlc
+      obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
+      rw [← LftVar.monadLift_eq_ofOpt]
       unfold_wfr hw hw'
       exact ⟨.mutLoan rfl rfl (.refl rfl) (ih (by omega) Δ Γ Α hlc.2 hw hw').1,
         .mutLoan rfl rfl (.refl rfl) (ih (by omega) Δ Γ Α hlc.2 hw hw').2⟩
@@ -425,6 +423,8 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       intro hN Δ Γ Α hlc hw hw'
       simp only [Value.nodes] at hN
       simp only [Value.LCv] at hlc
+      obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
+      rw [← LftVar.monadLift_eq_ofOpt]
       unfold_wfr hw hw'
       exact ⟨.shrLoan rfl rfl (.refl rfl) (ih (by omega) Δ Γ _ hlc.2 hw hw').1,
         .shrLoan rfl rfl (.refl rfl) (ih (by omega) Δ Γ _ hlc.2 hw hw').2⟩
@@ -433,6 +433,9 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       intro hN Δ Γ Α hlc hw hw'
       simp only [Value.nodes] at hN
       simp only [Value.LCv] at hlc
+      obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
+      obtain ⟨b, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.2.2.1
+      rw [← LftVar.monadLift_eq_ofOpt a, ← LftVar.monadLift_eq_ofOpt b]
       unfold_wfr hw hw'
       have hf' := ihf (by omega) Δ Γ ∅ hlc.2.2.2 hw.2.2 hw'.2.2
       exact ⟨.resBorrow rfl rfl (.refl rfl) (.refl rfl)
@@ -444,6 +447,9 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
       intro hN Δ Γ Α hlc hw hw'
       simp only [Value.nodes] at hN
       simp only [Value.LCv] at hlc
+      obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.1
+      obtain ⟨b, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hlc.2.2.2.1
+      rw [← LftVar.monadLift_eq_ofOpt a, ← LftVar.monadLift_eq_ofOpt b]
       unfold_wfr hw hw'
       have hp' := ihp (by omega) Δ Γ ∅ hlc.2.1 hw.2.2.1 hw'.2.2.1
       have hf' := ihf (by omega) Δ Γ Α hlc.2.2.2.2 hw.2.2.2.2 hw'.2.2.2.2
@@ -467,6 +473,7 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
         have := Values.nodes_getElem_le vs i hi
         omega
       simp only [Value.LCv] at hlc
+      rw [← LftVar.map_ofOpt_toFree?_of_closed hlc.1]
       unfold_wfr hw hw'
       have hv : ∀ i (hi : i < vs.length), ∀ p,
           SubtypeV D Δ Γ p vs[i] ws[i] := by
@@ -557,7 +564,13 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
         omega
       have hbτ : τ.nodes < N := by omega
       have hlcs := Values.LCv_iff.mp hlc.2.1
-      have hsat := LftCtx.extend_satisfiesList_openBody Γ hlc.1 hlenβ
+      have hCcl : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) := by
+        intro c hc
+        obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+        exact ⟨LftVar.LC_openLft (A := []) hβ' (hlc.1 c₀ hc₀).1,
+          LftVar.LC_openLft (A := []) hβ' (hlc.1 c₀ hc₀).2⟩
+      have hsat := LftCtx.extend_satisfiesList_self Γ βs
+        (LftVarConstraint.openFree (βs.map some) C)
       have hcomp : ∀ k (hk : k < τs.length), ∀ (Γ' : LftCtx) (Α' : LftSet),
           Subtype D Δ Γ' Α' (τs[k].openBody (βs.map some)) (τs'[k].openBody (βs.map some)) ∧
             Subtype D Δ Γ' Α' (τs'[k].openBody (βs.map some))
@@ -567,9 +580,9 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
           (hwo β₁ hβ₁ _ (hτs₁ _ (List.getElem_mem (hlen ▸ hk)))) Γ' Α'
       have hret := hrec _ _ hτ hbτ hlc.2.2 (hwo β₀ hβ₀ _ hτ₀) (hwo β₁ hβ₁ _ hτ₁)
       constructor
-      · refine .fnPtr (βs := βs) rfl rfl hlen (hmk _ (fun x hx => hx)) rfl hsat
+      · refine .fnPtr (βs := βs) rfl rfl hlen (hmk _ (fun x hx => hx)) hCcl rfl hCcl hsat
           (fun k hk => (hcomp k hk _ ∅).2) (hret _ ∅).1
-      · refine .fnPtr (βs := βs) rfl rfl hlen.symm (hmk _ (fun x hx => ?_)) rfl hsat
+      · refine .fnPtr (βs := βs) rfl rfl hlen.symm (hmk _ (fun x hx => ?_)) hCcl rfl hCcl hsat
           (fun k hk => (hcomp k (hlen ▸ hk) _ ∅).1) (hret _ ∅).2
         simp only [Finset.mem_union] at hx ⊢
         rcases hx with (hx | hx) | hx

@@ -60,7 +60,7 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       hwτ _ _ _ _ hv hΩ =>
       subst hv hΩ
       have hc : BC.Compat D
-          (f_d.sig βs (BC.LftVar.openBodyList (List.map some βs) κs) τs) τ_fn := by
+          (f_d.sig βs (BC.LftVar.openFreeList (List.map some βs) κs) τs) τ_fn := by
         rw [hsig, BC.DeclCtx.HasFunDecl.fnSig_eq hf]
         exact .refl rfl
       have hws : τ_fn.WellFormed D Δ.toBC := by

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BC.Proofs.LayoutEquivalentWrite
 public import BorrowCheck.BC.Proofs.HR.WellFormedV
+public import BorrowCheck.BC.Proofs.Moveable
 
 @[expose] public section
 
@@ -94,21 +95,22 @@ theorem Env.LayoutEquivalent.subtype_leftV
 private theorem moveable_lists {D : DeclCtx} {Δ : TyVarCtx} {vs ws : List Value}
     (hlen : vs.length = ws.length)
     (h : ∀ i (hi : i < vs.length), vs[i].isMoveable D Δ ↔ ws[i].isMoveable D Δ) :
-    (Values.isMoveable D Δ vs ↔ Values.isMoveable D Δ ws) ∧
-      ∀ C, Values.isMoveableSel D Δ vs C ↔ Values.isMoveableSel D Δ ws C := by
-  have hs : List.Forall₂ (fun v w => v.isMoveable D Δ ↔ w.isMoveable D Δ) vs ws :=
-    List.forall₂_of_length_eq_of_get hlen (fun i hi _ => h i hi)
-  clear h hlen
-  induction hs with
-  | nil =>
-      exact ⟨Iff.rfl, fun C => Iff.rfl⟩
-  | cons hv hs ih =>
-      refine ⟨and_congr hv ih.1, ?_⟩
-      intro C
-      cases C with
-      | nil => rfl
-      | cons b bs =>
-          exact and_congr (imp_congr_right fun hb => hv) (ih.2 bs)
+    ((∀ v ∈ vs, v.isMoveable D Δ) ↔ ∀ w ∈ ws, w.isMoveable D Δ) ∧
+      ∀ C : List Bool,
+        (∀ j (hj : j < vs.length), C[j]? = some true → vs[j].isMoveable D Δ) ↔
+          ∀ j (hj : j < ws.length), C[j]? = some true → ws[j].isMoveable D Δ := by
+  refine ⟨?_, fun C => ?_⟩
+  · simp only [List.forall_mem_iff_getElem]
+    constructor
+    · intro hv j hj
+      exact (h j (by omega)).mp (hv j (by omega))
+    · intro hw j hj
+      exact (h j hj).mpr (hw j (by omega))
+  · constructor
+    · intro hv j hj hc
+      exact (h j (by omega)).mp (hv j (by omega) hc)
+    · intro hw j hj hc
+      exact (h j hj).mpr (hw j (by omega) hc)
 
 theorem Value.LayoutEquivalent.isMoveable {D : DeclCtx} {v w : Value}
     (h : LayoutEquivalent D v w) (Δ : TyVarCtx) :
@@ -117,43 +119,51 @@ theorem Value.LayoutEquivalent.isMoveable {D : DeclCtx} {v w : Value}
   | refl he => subst he; rfl
   | tuple hv hw hlen hs ih =>
       subst hv; subst hw
-      simpa only [Value.isMoveable] using (moveable_lists hlen ih).1
+      rw [Value.isMoveable_tuple, Value.isMoveable_tuple]
+      exact (moveable_lists hlen ih).1
   | mutBorrow hv hw hp hc ihp ihc =>
       subst hv; subst hw
-      simp only [Value.isMoveable]
+      simp only [Value.isMoveable_mutBorrow]
   | fnPtr hv hw hlen hs h ihs ih =>
       subst hv; subst hw
-      simp only [Value.isMoveable]
+      simp only [Value.isMoveable_fnPtr]
   | shrBorrow hv hw h ih =>
       subst hv; subst hw
-      simp only [Value.isMoveable]
+      simp only [Value.isMoveable_shrBorrow]
   | mutLoan hv hw h ih =>
       subst hv; subst hw
-      simpa only [Value.isMoveable] using and_congr Iff.rfl ih
+      rw [Value.isMoveable_mutLoan, Value.isMoveable_mutLoan]
+      exact and_congr Iff.rfl ih
   | shrLoan hv hw h ih =>
       subst hv; subst hw
-      simpa only [Value.isMoveable] using and_congr Iff.rfl ih
+      rw [Value.isMoveable_shrLoan, Value.isMoveable_shrLoan]
+      exact and_congr Iff.rfl ih
   | resBorrow hv hw hp hf ihp ihf =>
       subst hv; subst hw
-      simp only [Value.isMoveable]
+      simp only [Value.isMoveable_resBorrow]
   | resLoan hv hw hp hc hf ihp ihc ihf =>
       subst hv; subst hw
-      simpa only [Value.isMoveable] using and_congr Iff.rfl (and_congr Iff.rfl ihf)
+      rw [Value.isMoveable_resLoan, Value.isMoveable_resLoan]
+      exact and_congr Iff.rfl (and_congr Iff.rfl ihf)
   | box hv hw h ih =>
       subst hv; subst hw
-      simp only [Value.isMoveable]
+      simp only [Value.isMoveable_box]
   | adt hv hw hd hlen hs ih =>
       subst hv; subst hw
-      simp only [Value.isMoveable, (moveable_lists hlen ih).2]
+      rw [Value.isMoveable_adt, Value.isMoveable_adt]
+      exact and_congr Iff.rfl (exists_congr fun T_d => exists_congr fun C =>
+        and_congr Iff.rfl (and_congr Iff.rfl ((moveable_lists hlen ih).2 C)))
   | cons hv hw hlent ht hlen hs ih =>
       subst hv; subst hw
-      simpa only [Value.isMoveable] using (moveable_lists hlen ih).1
+      rw [Value.isMoveable_cons, Value.isMoveable_cons]
+      exact (moveable_lists hlen ih).1
   | bot hv hw hc =>
       subst hv; subst hw
-      simp only [Value.isMoveable]
+      simp only [Value.isMoveable_bot]
   | ifThenElse hv hw ha hb iha ihb =>
       subst hv; subst hw
-      simpa only [Value.isMoveable] using and_congr iha ihb
+      rw [Value.isMoveable_ifThenElse, Value.isMoveable_ifThenElse]
+      exact and_congr iha ihb
 
 theorem Value.LayoutEquivalent.copy {D : DeclCtx} {v w : Value}
     (h : LayoutEquivalent D v w) {Δ : TyVarCtx} {τ : Value}
