@@ -204,13 +204,12 @@ def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
     the binder of a function pointer), or is a lifetime parameter of `T_d` whose
     declared variance accommodates `q` (`doc/BC/14-adt.typ`). -/
 @[typst "pwfvarlft" [true, true, true] false]
-def WfVarLft (T_d : TypeDecl) : Option LftVar → Variance → Prop
+def WfVarLft (T_d : TypeDecl) : Option Lifetime → Variance → Prop
   | none, _ => True
-  | some (.free α), q =>
+  | some α, q =>
       α ∉ T_d.boundLifetimes ∨
         ∃ i, ∃ hi : i < T_d.lifetimes.length,
           (T_d.lifetimes[i]).name = α ∧ q ≤ (T_d.lifetimes[i]).variance
-  | some (.bound _), _ => False
 
 /-- `wf_variance(𝒟, shared, polarity, T_d, τ)`: `τ` uses the binders of `T_d`
     consistently with their declared variance. `shared` records whether we are
@@ -245,7 +244,7 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       (∀ i (hi : i < τs.length), WfVariance D shared p T_d τs[i]) →
       WfVariance D shared p T_d τ
   /-- WfVariance-MutBorrow -/
-  | mutBorrow : ∀ {D shared p T_d} {τ : Value} {α : Option LftVar}
+  | mutBorrow : ∀ {D shared p T_d} {τ : Value} {α : Option Lifetime}
       {τ_p τ_c : Value},
       τ = .mutBorrow α τ_p τ_c →
       WfVarLft T_d α p →
@@ -253,19 +252,19 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       WfVariance D shared p T_d τ_c →
       WfVariance D shared p T_d τ
   /-- WfVariance-SharedBorrow -/
-  | shrBorrow : ∀ {D shared p T_d} {τ : Value} {α : Option LftVar} {τ₀ : Value},
+  | shrBorrow : ∀ {D shared p T_d} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
       τ = .shrBorrow α τ₀ →
       WfVarLft T_d α p →
       WfVariance D true p T_d τ₀ →
       WfVariance D shared p T_d τ
   /-- WfVariance-MutLoan -/
-  | mutLoan : ∀ {D shared p T_d} {τ : Value} {α : Option LftVar} {τ₀ : Value},
+  | mutLoan : ∀ {D shared p T_d} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
       τ = .mutLoan α τ₀ →
       WfVarLft T_d α p.reverse →
       WfVariance D shared p T_d τ₀ →
       WfVariance D shared p T_d τ
   /-- WfVariance-ReservedBorrow -/
-  | resBorrow : ∀ {D shared p T_d} {τ : Value} {α β : Option LftVar}
+  | resBorrow : ∀ {D shared p T_d} {τ : Value} {α β : Option Lifetime}
       {τ_p τ_f : Value},
       τ = .resBorrow α τ_p β τ_f →
       WfVarLft T_d α p.reverse →
@@ -274,7 +273,7 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       WfVariance D shared p.reverse T_d τ_f →
       WfVariance D shared p T_d τ
   /-- WfVariance-ReservedLoan -/
-  | resLoan : ∀ {D shared p T_d} {τ : Value} {α β : Option LftVar}
+  | resLoan : ∀ {D shared p T_d} {τ : Value} {α β : Option Lifetime}
       {τ_p τ_c τ_f : Value},
       τ = .resLoan α τ_p τ_c β τ_f →
       WfVarLft T_d α p →
@@ -284,13 +283,13 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       WfVariance D shared p T_d τ_f →
       WfVariance D shared p T_d τ
   /-- WfVariance-SharedLoan-Regular -/
-  | shrLoanRegular : ∀ {D p T_d} {τ : Value} {α : Option LftVar} {τ₀ : Value},
+  | shrLoanRegular : ∀ {D p T_d} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
       τ = .shrLoan α τ₀ →
       WfVarLft T_d α p.reverse →
       WfVariance D false p T_d τ₀ →
       WfVariance D false p T_d τ
   /-- WfVariance-SharedLoan-Shared -/
-  | shrLoanShared : ∀ {D p T_d} {τ : Value} {α : Option LftVar} {τ₀ : Value},
+  | shrLoanShared : ∀ {D p T_d} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
       τ = .shrLoan α τ₀ →
       WfVariance D true p T_d τ₀ →
       WfVariance D true p T_d τ
@@ -301,8 +300,8 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       WfVariance D shared p T_d τ
   /-- WfVariance-Adt -/
   | adt : ∀ {D shared p T_d} {τ : Value} {U : String} {U_d : TypeDecl}
-      {αs : List (Option LftVar)} {τs : List Value},
-      τ = .adt U αs τs →
+      {αs : List (Option Lifetime)} {τs : List Value},
+      τ = .adt U (αs.map LftVar.ofOpt) τs →
       D.HasTypeDecl U U_d →
       (hlenα : U_d.lifetimes.length = αs.length) →
       (hlenτ : U_d.typeVars.length = τs.length) →
@@ -322,7 +321,11 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       checked at the reversed polarity, the output at the current one. In every
       constraint `γ? ≤ γ'?` the longer lifetime is checked at the current
       polarity and the shorter one at the reversed polarity: the supertype of a
-      function pointer may only strengthen its constraints (Subtype-FnPtr). -/
+      function pointer may only strengthen its constraints (Subtype-FnPtr).
+      The premise `closed(open(β⃗, C))` is a Lean-only artefact: the
+      constraints `γ? ≤ γ'?` of `open(β⃗, C)` range over optional free lifetimes
+      (`doc/BC/01-grammar.typ`, ⚠ Convention), to which `open` converts them
+      (`LftVarConstraint.openFree`). -/
   | fnPtr : ∀ {D shared p T_d} {τ : Value} {n : Nat} {C : List LftVarConstraint}
       {τs : List Value} {τ₀ : Value} {βs : List Lifetime},
       τ = .fnPtr n C τs τ₀ →
@@ -330,7 +333,8 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       (∀ k (hk : k < τs.length),
         WfVariance D shared p.reverse T_d (τs[k].openBody (βs.map some))) →
       WfVariance D shared p T_d (τ₀.openBody (βs.map some)) →
-      (∀ c ∈ LftVarConstraint.openBody (βs.map some) C,
+      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) →
+      (∀ c ∈ LftVarConstraint.openFree (βs.map some) C,
         WfVarLft T_d c.shorter p.reverse ∧ WfVarLft T_d c.longer p) →
       WfVariance D shared p T_d τ
   /-- WfVariance-Bottom -/

@@ -22,7 +22,10 @@
 = Values and environments
 
 LLBC defines the concrete semantics of a language with borrows.
-All BC types $tau$ are used _only for layout_.
+All BC types $tau$ are used _only for layout_. As in BC (see the ⚠ convention of the BC grammar), the notations $alpha$, $beta$
+(resp. $alpha^?$, $beta^?$), with or without decorations, designate free lifetimes
+(resp. optional free lifetimes), except in the syntax for function pointer creation;
+bound lifetimes only appear inside the BC types.
 $v_(l i t)$ denotes the concrete value of the literal $l i t$;
 $v_"lit"$ ranges over these values, with corresponding BC type $tau_"lit"$.
 
@@ -137,7 +140,7 @@ so when an LLBC value needs a BC type we allow picking any layout compatible typ
 The function $sigma_Delta$ substitutes $Delta[a]$ for each type variable $a$
 in the type annotation while leaving lifetimes unchanged.
 Type variables outside the domain of $Delta$ are left unchanged. The type arguments of a function pointer are converted up to lifetimes
-($#kw("erase") (tau)$ replaces all the lifetimes of $tau$ with $emptyset$)
+($#kw("erase") (tau)$ replaces all the free lifetimes of $tau$ with $emptyset$)
 (and not up to compatibility, as for ADTs), because they are substituted in the
 body of the function when calling it.
 For simulation, $sigma_Delta$ instantiates free type variables in the shared

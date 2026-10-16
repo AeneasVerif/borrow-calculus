@@ -146,10 +146,10 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Match-Adt: refine an exact folded ADT view in every branch. -/
   | matchAdt : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
-      {p π T αs τs T_d branches}
+      {p π T τs T_d branches} {αs : List (Option Lifetime)}
       {Ωs : Nat → Env} {outs : Nat → Set Outcome},
       s = .match p branches →
-      EnvAccess Γ Ω p .immut (.adt T αs τs) π →
+      EnvAccess Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π →
       D.HasTypeDecl T T_d →
       (∀ k ∈ branches, k < T_d.constructors.length) →
       (∀ n < T_d.constructors.length, n ∈ branches) →
@@ -207,7 +207,11 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
   /-- Eval-CallPtr: evaluate the operand giving the function pointer, then the
       arguments. The call instantiates the lifetimes bound by the pointer type
       with the live lifetimes `α⃗`, which must satisfy its constraints, and the
-      instantiated input and output types must be callable. -/
+      instantiated input and output types must be callable. The premise
+      `closed(open(α⃗, C))` is a Lean-only artefact: `Γ ⊢ C` is only defined on
+      constraints between optional free lifetimes (`doc/BC/01-grammar.typ`,
+      ⚠ Convention), to which `open` converts them
+      (`LftVarConstraint.openFree`). -/
   | callPtr : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
       {p op ops m τ_out τ'_out τ_dest π_dest Ω'} {n : Nat}
       {C : List LftVarConstraint} {αs : List Lifetime}
@@ -221,7 +225,8 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       (∀ (k : Nat) (τ_k : Value), τs[k]? = some τ_k →
         τs'[k]? = some (Value.openBody (αs.map some) τ_k)) →
       τ'_out = τ_out.openBody (αs.map some) →
-      Γ.SatisfiesList (LftVarConstraint.openBody (αs.map some) C) →
+      LftVarConstraint.Closed (LftVarConstraint.openBody (αs.map some) C) →
+      Γ.SatisfiesList (LftVarConstraint.openFree (αs.map some) C) →
       (∀ τ'_k ∈ τs', τ'_k.Callable D Δ Γ) →
       τ'_out.Callable D Δ Γ →
       m = ops.length →
@@ -240,14 +245,16 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
   | switchSymbolic : ∀ {Γ : LftCtx} {Ω : Env} {stmt : Statement} {Out : Set Outcome}
       {p : Place} {π : Path} {s : SymbolId}
       {branches : PartialMap Literal.Val Block}
-      {b_true b_false : Block} {Out_true Out_false : Set Outcome},
+      {b_true b_false : Block} {Ω_true Ω_false : Env} {Out_true Out_false : Set Outcome},
       stmt = .switch p branches none →
       branches.dom = {.bool true, .bool false} →
       branches[Literal.Val.bool true]? = some b_true →
       branches[Literal.Val.bool false]? = some b_false →
       EnvAccess Γ Ω p .immut (.symbolic s .bool) π →
-      EvalBlock D Δ Γ (Ω.expand s true) b_true Out_true →
-      EvalBlock D Δ Γ (Ω.expand s false) b_false Out_false →
+      Env.Expand s true Ω Ω_true →
+      EvalBlock D Δ Γ Ω_true b_true Out_true →
+      Env.Expand s false Ω Ω_false →
+      EvalBlock D Δ Γ Ω_false b_false Out_false →
       Out_true ∪ Out_false ⊆ Out →
       EvalStmt D Δ Γ Ω stmt Out
 

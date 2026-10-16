@@ -481,7 +481,10 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       forget clauses are checked assuming the constraints recorded in the
       pointer type. The function pointer records the function, its type
       instantiation and its visible type (also pinned as its initial visible
-      type), but not the lifetime arguments. -/
+      type), but not the lifetime arguments. As in BC's `Rv-FnPtr`, the opened
+      lifetime arguments and constraints are seen as optional free lifetimes
+      (`BC.LftVar.openFreeList`, `BC.LftVar.openFree`,
+      `BC.LftVarConstraint.openFree`), which is exact. -/
   | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω rv v Ω'} {f : String}
       {f_d : BC.FunDecl} {n : Nat} {κs : List BC.LftVar} {τs : List BC.Value}
       {βs : List Lifetime} {τ_fn : BC.Value} {C : List BC.LftVarConstraint}
@@ -491,10 +494,10 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       κs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
       BC.Fresh n βs (Γ.lifetimes ∪ BC.LftVar.lifetimesOf κs ∪ BC.Values.allLifetimes τs) →
-      τ_fn = D.fnSig f βs (BC.LftVar.openBodyList (βs.map some) κs) τs →
+      τ_fn = D.fnSig f βs (BC.LftVar.openFreeList (βs.map some) κs) τs →
       τ_fn = .fnPtr n C τs' τ' →
-      (∀ κ ∈ κs, BC.LftLiveNonempty (Γ.addLives βs) (BC.LftVar.openBody (βs.map some) κ)) →
-      Γ' = Γ.extend βs (BC.LftVarConstraint.openBody (βs.map some) C) →
+      (∀ κ ∈ κs, BC.LftLiveNonempty (Γ.addLives βs) (BC.LftVar.openFree (βs.map some) κ)) →
+      Γ' = Γ.extend βs (BC.LftVarConstraint.openFree (βs.map some) C) →
       (∀ τ_j ∈ τs, BC.Value.AllLiveLifetimes Γ τ_j) →
       (∀ τ_j ∈ τs, BC.Value.WellFormed D Δ.toBC τ_j) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →

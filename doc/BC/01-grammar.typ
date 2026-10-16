@@ -37,16 +37,15 @@ $alpha$ and $beta$ designate _lifetime variables_, that can be either free or bo
 while $alpha^?$ and $beta^?$ designate optional lifetime variables.
 A bound lifetime is a pair #lbound($d$, $i$), where $d$ is a de Bruijn index
 identifying the binder group (the #kw("for") group) and $i$ identifies the
-lifetime index in this group. Everywhere else in the explanations afterwards
-(except in the syntax for function pointer creation, where the lifetime
-arguments $#ov($alpha$)$ can refer to lifetimes bound in the #kw("for"),
-in the definition of symbolic value expansion, which does not open binders,
-and in the definition of $#pwellformed($cal(D)$, $Delta$, $tau$)$, which checks that
-the lifetimes outside function-pointer binders are not bound),
-$alpha$ and $beta$ only designate
-_free_ lifetimes; all judgements and definitions are undefined on bound lifetimes,
-and we open (then eventually close) binders whenever we need to dive into a function pointer
-(see @sec-bound-lifetimes in particular).
+lifetime index in this group. Except in the grammar above and in the syntax for
+function pointer creation (where the lifetime arguments $#ov($alpha$)$ can refer to
+lifetimes bound by the #kw("for")), the notation $alpha$ (and $beta$, etc.)
+designates a _free_ lifetime and the notation $alpha^?$ (and $beta^?$, etc.) an
+optional _free_ lifetime: they can not designate bound lifetimes. Bound lifetimes
+are written explicitly #lbound($d$, $i$) (or $ell^?$, when an optional lifetime may
+be bound, see @sec-bound-lifetimes); in the definitions we fully formalize in this
+document, we always open (then eventually close) binders
+whenever we need to dive into a function pointer for that purpose.
 
 #info[The same symbolic id $s$ can be used at the same time for literals of
 different types (e.g., #tbool and #tu32): we consider that symbolic ids used for

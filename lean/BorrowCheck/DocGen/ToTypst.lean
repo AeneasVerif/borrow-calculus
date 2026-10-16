@@ -130,8 +130,7 @@ def explicitArgs (fn : Name) (args : Array Expr) : MetaM (Array Expr) := do
 
 /-- For each explicit argument of `fn`, whether it is an optional parameter
     (`(x : T := d)`) instantiated with its closed default `d`. The reference
-    leaves such arguments implicit (e.g. the binder-arity list `A := []` of
-    `AllValidLifetimes`), so they are not rendered. -/
+    leaves such arguments implicit, so they are not rendered. -/
 def defaultedExplicitArgs (fn : Name) (args : Array Expr) : MetaM (Array Bool) := do
   let info ← getConstInfo fn
   forallTelescopeReducing info.type fun params _ => do
@@ -663,6 +662,12 @@ def estWidth (s : String) : Nat :=
     ("#pexpand(", "expand"),
     ("#symbof(", "symbols"),
     ("#phasdeadborrow(", "has_dead_borrow"),
+    ("#pfreshv(", "fresh"),
+    ("#plftvalid(", "lft_valid"),
+    ("#pnolft(", "no_lifetime_for"),
+    ("#pmoveable(", "moveable"),
+    ("#pendable(", "endable"),
+    ("#pcallable(", "callable"),
     ("#psharedcore(", "sharedCore"),
     ("#pwfvariance(", "wf_variance"),
     ("#vreverse(", "reverse"),

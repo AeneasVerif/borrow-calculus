@@ -24,7 +24,7 @@ def FunDecl.erasedArgs (f_d : BC.FunDecl) : List BC.Lifetime :=
     lifetime parameter of `f_d`, used as the lifetime arguments of the layout of
     a function pointer. -/
 @[typst "erased-args" [true] false]
-def FunDecl.erasedLayoutArgs (f_d : BC.FunDecl) : List (Option BC.LftVar) :=
+def FunDecl.erasedLayoutArgs (f_d : BC.FunDecl) : List (Option BC.Lifetime) :=
   List.replicate f_d.lifetimes.length none
 
 /-- Layout is undefined for an undeclared ADT, including inside a tuple. -/
@@ -51,12 +51,14 @@ def Value.HasLayout (D : BC.DeclCtx) (v : Value) (τ : BC.Value) : Prop :=
 def Value.Compatible (D : BC.DeclCtx) (v : Value) (τ : BC.Value) : Prop :=
   ∃ τ', v.HasLayout D τ' ∧ BC.Compat D τ' τ
 
+/-- `is_pointer_of(𝒟, τ_ptr, τ)`. The lifetimes of the pointer types are optional
+    free lifetimes (`doc/BC/01-grammar.typ`, ⚠ Convention). -/
 @[typst "plIsPointerOf" [true, true, true] false,
   equations "PL pointer types"]
 def IsPointerOf (D : BC.DeclCtx) (τ_ptr τ : BC.Value) : Prop :=
-  (∃ α τ_p, BC.Compat D τ_ptr (.mutBorrow α τ_p τ)) ∨
-  (∃ α, BC.Compat D τ_ptr (.shrBorrow α τ)) ∨
-  (∃ α β τ_f, BC.Compat D τ_ptr (.resBorrow α τ β τ_f)) ∨
+  (∃ (α : Option BC.Lifetime) (τ_p : BC.Value), BC.Compat D τ_ptr (.mutBorrow α τ_p τ)) ∨
+  (∃ α : Option BC.Lifetime, BC.Compat D τ_ptr (.shrBorrow α τ)) ∨
+  (∃ (α β : Option BC.Lifetime) (τ_f : BC.Value), BC.Compat D τ_ptr (.resBorrow α τ β τ_f)) ∨
   BC.Compat D τ_ptr (.box τ)
 
 @[typst "llbcValuesCompatible" [true, true, true] false]

@@ -214,7 +214,7 @@ def optionalLifetimeSet : Option Lifetime → Finset Lifetime
 
 /-- The lifetimes occurring in a lifetime set (its `none` members contribute nothing). -/
 def lftSetLifetimes (Α : BC.LftSet) : Finset Lifetime :=
-  Α.biUnion BC.LftVar.freeLifetimes
+  Α.biUnion optionalLifetimeSet
 
 /-- Lifetimes occurring in an LLBC^α value, ignoring bottom and constructor layout annotations. -/
 def Value.lifetimes : Value → Finset Lifetime
@@ -427,60 +427,218 @@ def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
   | .ifThenElse s b v τ_i_0 τ =>
       .ifThenElse (σ s) b (v.substSymbols σ) (τ_i_0.substSymbols σ) (τ.substSymbols σ)
 
-/-- `expand(s, b, v)`: simplify the conditional values and types on `s`, including
-    hidden payloads and non-layout types. -/
-@[typst "pexpand" [true, true, true] false]
-def Value.expand (s : SymbolId) (b : Bool) : Value → Value
-  | .lit q v_lit => .lit q v_lit
-  | .var a v => .var a (expand s b v)
-  | .tuple vs => .tuple (vs.map (expand s b))
-  | .mutLoan vis ℓ α₀ α τ_f τs =>
-      .mutLoan vis ℓ α₀ α (τ_f.expand s b) (τs.map (BC.Value.expand s b))
-  | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
-      .mutBorrow ℓ α₀ α (τ_p_0.expand s b) (τ_p.expand s b) (expand s b v)
-  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-      .deadMutBorrow α (τ_p_0.expand s b) (τ_p.expand s b) (τ_c_0.expand s b) (τ_c.expand s b)
-  | .cyclicMutLoan vis ℓ Α_c α τ_f τs =>
-      .cyclicMutLoan vis ℓ Α_c α (τ_f.expand s b) (τs.map (BC.Value.expand s b))
-  | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v =>
-      .cyclicMutBorrow ℓ Α_c α (τ_p_0.expand s b) (τ_p.expand s b) (τ_c_0.expand s b)
-        (τ_c.expand s b) (expand s b v)
-  | .virtualMutLoan α₀ α v τ_f τs =>
-      .virtualMutLoan α₀ α (expand s b v) (τ_f.expand s b)
-        (τs.map (BC.Value.expand s b))
-  | .fakeMutLoan α v => .fakeMutLoan α (expand s b v)
-  | .shrLoan vis ℓ α v => .shrLoan vis ℓ α (expand s b v)
-  | .shrBorrow ℓ α₀ τ₀ α τ =>
-      .shrBorrow ℓ α₀ (τ₀.expand s b) α (τ.expand s b)
-  | .deadShrBorrow α τ₀ τ => .deadShrBorrow α (τ₀.expand s b) (τ.expand s b)
-  | .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
-      .resBorrow res ℓ α₀ α (τ_p.expand s b) (τs.map (BC.Value.expand s b))
-        β₀ β (τ_f_0.expand s b) (τ_f.expand s b)
-  | .activatedResBorrow α τ_p β τ_f v =>
-      .activatedResBorrow α (τ_p.expand s b) β (τ_f.expand s b) (expand s b v)
-  | .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
-      .cyclicResBorrow ℓ Α_c β₀ β (τ_f_0.expand s b) (τ_f.expand s b) (τ_p.expand s b)
-        (τs.map (BC.Value.expand s b))
-  | .resLoan res ℓ α₀ α τ_p v vis β₀ β τ_f τs =>
-      .resLoan res ℓ α₀ α (τ_p.expand s b) (expand s b v)
-        vis β₀ β (τ_f.expand s b) (τs.map (BC.Value.expand s b))
-  | .activatedResLoan α τ_p τ_c β τ_f v =>
-      .activatedResLoan α (τ_p.expand s b) (τ_c.expand s b) β
-        (τ_f.expand s b) (expand s b v)
-  | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v =>
-      .cyclicResLoan vis ℓ Α_c β₀ β (τ_f.expand s b) (τs.map (BC.Value.expand s b))
-        (expand s b v)
-  | .box v => .box (expand s b v)
-  | .adt T n cons αs τs vs =>
-      .adt T n cons αs (if cons then τs else τs.map (BC.Value.expand s b))
-        (vs.map (expand s b))
-  | .bot none τ => .bot none τ
-  | .bot (some v) τ => .bot (some (expand s b v)) τ
-  | .fnPtr f τs τ_fn τ_fn_0 =>
-      .fnPtr f τs (τ_fn.expand s b) (τ_fn_0.expand s b)
-  | .ifThenElse s' b' v τ_i_0 τ =>
-      if s = s' then expand s b v
-      else .ifThenElse s' b' (expand s b v) (τ_i_0.expand s b) (τ.expand s b)
+/-- `v' = expand(s, b, v)`: simplify the conditional values and types on `s`,
+    including hidden payloads and the types which are not used for layout
+    information, which are expanded with BC's expansion (`BC.Value.Expand`,
+    lifted pointwise to lists with `BC.Values.Expand`)
+    (`doc/Proofs/llbca.typ`, § Statement evaluation). The reference defines
+    `expand` as a function; as BC's expansion, it is mechanized as a relation,
+    with one constructor per clause, except for the clauses on bottoms (whose
+    optional payload is expanded pointwise: one constructor per case of the
+    option) and on conditional values (one constructor per branch of the
+    conditional). -/
+@[typst "jexpand" [true, true, true, true] false]
+inductive Value.Expand (s : SymbolId) (b : Bool) : Value → Value → Prop where
+  | lit : ∀ {v v' : Value} {q : Option (SymbolId × Bool)} {v_lit : Literal},
+      v = .lit q v_lit →
+      v' = .lit q v_lit →
+      Expand s b v v'
+  | var : ∀ {v v' : Value} {a : String} {v₀ v'₀ : Value},
+      v = .var a v₀ →
+      v' = .var a v'₀ →
+      Expand s b v₀ v'₀ →
+      Expand s b v v'
+  | tuple : ∀ {v v' : Value} {vs vs' : List Value},
+      v = .tuple vs →
+      v' = .tuple vs' →
+      (hlen : vs.length = vs'.length) →
+      (∀ i (hi : i < vs.length), Expand s b vs[i] vs'[i]) →
+      Expand s b v v'
+  | mutLoan : ∀ {v v' : Value} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
+      {τ_f τ'_f : BC.Value} {τ_s τ'_s : List BC.Value},
+      v = .mutLoan vis ℓ α₀ α τ_f τ_s →
+      v' = .mutLoan vis ℓ α₀ α τ'_f τ'_s →
+      BC.Value.Expand s b τ_f τ'_f →
+      BC.Values.Expand s b τ_s τ'_s →
+      Expand s b v v'
+  | mutBorrow : ∀ {v v' : Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+      {τ_p_0 τ'_p_0 τ_p τ'_p : BC.Value} {v_c v'_c : Value},
+      v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
+      v' = .mutBorrow ℓ α₀ α τ'_p_0 τ'_p v'_c →
+      BC.Value.Expand s b τ_p_0 τ'_p_0 →
+      BC.Value.Expand s b τ_p τ'_p →
+      Expand s b v_c v'_c →
+      Expand s b v v'
+  | deadMutBorrow : ∀ {v v' : Value} {α : Option Lifetime}
+      {τ_p_0 τ'_p_0 τ_p τ'_p τ_c_0 τ'_c_0 τ_c τ'_c : BC.Value},
+      v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c →
+      v' = .deadMutBorrow α τ'_p_0 τ'_p τ'_c_0 τ'_c →
+      BC.Value.Expand s b τ_p_0 τ'_p_0 →
+      BC.Value.Expand s b τ_p τ'_p →
+      BC.Value.Expand s b τ_c_0 τ'_c_0 →
+      BC.Value.Expand s b τ_c τ'_c →
+      Expand s b v v'
+  | cyclicMutLoan : ∀ {v v' : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+      {α : Option Lifetime} {τ_f τ'_f : BC.Value} {τ_s τ'_s : List BC.Value},
+      v = .cyclicMutLoan vis ℓ Α_c α τ_f τ_s →
+      v' = .cyclicMutLoan vis ℓ Α_c α τ'_f τ'_s →
+      BC.Value.Expand s b τ_f τ'_f →
+      BC.Values.Expand s b τ_s τ'_s →
+      Expand s b v v'
+  | cyclicMutBorrow : ∀ {v v' : Value} {ℓ : LoanId} {Α_c : BC.LftSet}
+      {α : Option Lifetime} {τ_p_0 τ'_p_0 τ_p τ'_p τ_c_0 τ'_c_0 τ_c τ'_c : BC.Value}
+      {v_c v'_c : Value},
+      v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
+      v' = .cyclicMutBorrow ℓ Α_c α τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c →
+      BC.Value.Expand s b τ_p_0 τ'_p_0 →
+      BC.Value.Expand s b τ_p τ'_p →
+      BC.Value.Expand s b τ_c_0 τ'_c_0 →
+      BC.Value.Expand s b τ_c τ'_c →
+      Expand s b v_c v'_c →
+      Expand s b v v'
+  | virtualMutLoan : ∀ {v v' : Value} {α₀ α : Lifetime} {v_l v'_l : Value}
+      {τ_f τ'_f : BC.Value} {τ_s τ'_s : List BC.Value},
+      v = .virtualMutLoan α₀ α v_l τ_f τ_s →
+      v' = .virtualMutLoan α₀ α v'_l τ'_f τ'_s →
+      Expand s b v_l v'_l →
+      BC.Value.Expand s b τ_f τ'_f →
+      BC.Values.Expand s b τ_s τ'_s →
+      Expand s b v v'
+  | fakeMutLoan : ∀ {v v' : Value} {α : Option Lifetime} {v_l v'_l : Value},
+      v = .fakeMutLoan α v_l →
+      v' = .fakeMutLoan α v'_l →
+      Expand s b v_l v'_l →
+      Expand s b v v'
+  | shrLoan : ∀ {v v' : Value} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+      {v_l v'_l : Value},
+      v = .shrLoan vis ℓ α v_l →
+      v' = .shrLoan vis ℓ α v'_l →
+      Expand s b v_l v'_l →
+      Expand s b v v'
+  | shrBorrow : ∀ {v v' : Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+      {τ₀ τ'₀ τ τ' : BC.Value},
+      v = .shrBorrow ℓ α₀ τ₀ α τ →
+      v' = .shrBorrow ℓ α₀ τ'₀ α τ' →
+      BC.Value.Expand s b τ₀ τ'₀ →
+      BC.Value.Expand s b τ τ' →
+      Expand s b v v'
+  | deadShrBorrow : ∀ {v v' : Value} {α : Option Lifetime} {τ₀ τ'₀ τ τ' : BC.Value},
+      v = .deadShrBorrow α τ₀ τ →
+      v' = .deadShrBorrow α τ'₀ τ' →
+      BC.Value.Expand s b τ₀ τ'₀ →
+      BC.Value.Expand s b τ τ' →
+      Expand s b v v'
+  | resBorrow : ∀ {v v' : Value} {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
+      {β : Option Lifetime} {τ_p τ'_p τ_f_0 τ'_f_0 τ_f τ'_f : BC.Value}
+      {τ_s τ'_s : List BC.Value},
+      v = .resBorrow res ℓ α₀ α τ_p τ_s β₀ β τ_f_0 τ_f →
+      v' = .resBorrow res ℓ α₀ α τ'_p τ'_s β₀ β τ'_f_0 τ'_f →
+      BC.Value.Expand s b τ_p τ'_p →
+      BC.Values.Expand s b τ_s τ'_s →
+      BC.Value.Expand s b τ_f_0 τ'_f_0 →
+      BC.Value.Expand s b τ_f τ'_f →
+      Expand s b v v'
+  | activatedResBorrow : ∀ {v v' : Value} {α β : Option Lifetime}
+      {τ_p τ'_p τ_f τ'_f : BC.Value} {v_c v'_c : Value},
+      v = .activatedResBorrow α τ_p β τ_f v_c →
+      v' = .activatedResBorrow α τ'_p β τ'_f v'_c →
+      BC.Value.Expand s b τ_p τ'_p →
+      BC.Value.Expand s b τ_f τ'_f →
+      Expand s b v_c v'_c →
+      Expand s b v v'
+  | cyclicResBorrow : ∀ {v v' : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
+      {β : Option Lifetime} {τ_f_0 τ'_f_0 τ_f τ'_f τ_p τ'_p : BC.Value}
+      {τ_s τ'_s : List BC.Value},
+      v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τ_s →
+      v' = .cyclicResBorrow ℓ Α_c β₀ β τ'_f_0 τ'_f τ'_p τ'_s →
+      BC.Value.Expand s b τ_f_0 τ'_f_0 →
+      BC.Value.Expand s b τ_f τ'_f →
+      BC.Value.Expand s b τ_p τ'_p →
+      BC.Values.Expand s b τ_s τ'_s →
+      Expand s b v v'
+  | resLoan : ∀ {v v' : Value} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
+      {α β : Option Lifetime} {τ_p τ'_p τ_f τ'_f : BC.Value} {v_c v'_c : Value}
+      {τ_s τ'_s : List BC.Value},
+      v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τ_s →
+      v' = .resLoan res ℓ α₀ α τ'_p v'_c vis β₀ β τ'_f τ'_s →
+      BC.Value.Expand s b τ_p τ'_p →
+      Expand s b v_c v'_c →
+      BC.Value.Expand s b τ_f τ'_f →
+      BC.Values.Expand s b τ_s τ'_s →
+      Expand s b v v'
+  | activatedResLoan : ∀ {v v' : Value} {α β : Option Lifetime}
+      {τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Value} {v_c v'_c : Value},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_c →
+      v' = .activatedResLoan α τ'_p τ'_c β τ'_f v'_c →
+      BC.Value.Expand s b τ_p τ'_p →
+      BC.Value.Expand s b τ_c τ'_c →
+      BC.Value.Expand s b τ_f τ'_f →
+      Expand s b v_c v'_c →
+      Expand s b v v'
+  | cyclicResLoan : ∀ {v v' : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+      {β₀ β : Lifetime} {τ_f τ'_f : BC.Value} {τ_s τ'_s : List BC.Value}
+      {v_c v'_c : Value},
+      v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c →
+      v' = .cyclicResLoan vis ℓ Α_c β₀ β τ'_f τ'_s v'_c →
+      BC.Value.Expand s b τ_f τ'_f →
+      BC.Values.Expand s b τ_s τ'_s →
+      Expand s b v_c v'_c →
+      Expand s b v v'
+  | box : ∀ {v v' v₀ v'₀ : Value},
+      v = .box v₀ →
+      v' = .box v'₀ →
+      Expand s b v₀ v'₀ →
+      Expand s b v v'
+  /-- An unfolded ADT: its type arguments record layout only. -/
+  | adtCons : ∀ {v v' : Value} {T : String} {n : Nat}
+      {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs vs' : List Value},
+      v = .adt T n true αs τs vs →
+      v' = .adt T n true αs τs vs' →
+      (hlen : vs.length = vs'.length) →
+      (∀ k (hk : k < vs.length), Expand s b vs[k] vs'[k]) →
+      Expand s b v v'
+  /-- A folded ADT. -/
+  | adt : ∀ {v v' : Value} {T : String} {n : Nat}
+      {αs : Option (List (Option Lifetime))} {τs τs' : List BC.Value} {vs vs' : List Value},
+      v = .adt T n false αs τs vs →
+      v' = .adt T n false αs τs' vs' →
+      BC.Values.Expand s b τs τs' →
+      (hlen : vs.length = vs'.length) →
+      (∀ k (hk : k < vs.length), Expand s b vs[k] vs'[k]) →
+      Expand s b v v'
+  /-- A real bottom (`v? = ∅`). -/
+  | botNone : ∀ {v v' : Value} {τ : BC.Value},
+      v = .bot none τ →
+      v' = .bot none τ →
+      Expand s b v v'
+  /-- A value viewed at bottom type (`v? = v₀`). -/
+  | botSome : ∀ {v v' v₀ v'₀ : Value} {τ : BC.Value},
+      v = .bot (some v₀) τ →
+      v' = .bot (some v'₀) τ →
+      Expand s b v₀ v'₀ →
+      Expand s b v v'
+  | fnPtr : ∀ {v v' : Value} {f : String} {τs : List BC.Value}
+      {τ_fn τ'_fn τ_fn_0 τ'_fn_0 : BC.Value},
+      v = .fnPtr f τs τ_fn τ_fn_0 →
+      v' = .fnPtr f τs τ'_fn τ'_fn_0 →
+      BC.Value.Expand s b τ_fn τ'_fn →
+      BC.Value.Expand s b τ_fn_0 τ'_fn_0 →
+      Expand s b v v'
+  /-- `if s = s' then expand(s, b, v₀)`. -/
+  | ifThenElseSame : ∀ {v v' : Value} {b' : Bool} {v₀ : Value} {τ_i_0 τ : BC.Value},
+      v = .ifThenElse s b' v₀ τ_i_0 τ →
+      Expand s b v₀ v' →
+      Expand s b v v'
+  /-- `… else ite(s', b', expand(s, b, v₀), expand(s, b, τ_(i,0)), expand(s, b, τ))`. -/
+  | ifThenElseOther : ∀ {v v' : Value} {s' : SymbolId} {b' : Bool} {v₀ v'₀ : Value}
+      {τ_i_0 τ'_i_0 τ τ' : BC.Value},
+      v = .ifThenElse s' b' v₀ τ_i_0 τ →
+      s ≠ s' →
+      v' = .ifThenElse s' b' v'₀ τ'_i_0 τ' →
+      Expand s b v₀ v'₀ →
+      BC.Value.Expand s b τ_i_0 τ'_i_0 →
+      BC.Value.Expand s b τ τ' →
+      Expand s b v v'
 
 /-- `is_shared_loan(v)`: `v` is a shared loan.
 
@@ -544,11 +702,16 @@ def Env.substSymbols (σ : SymbolId → SymbolId) (Ω : Env) : Env :=
     | .binding binder v => .binding binder (v.substSymbols σ)
     | .frame => .frame⟩
 
-@[typst "pexpand" [true, true, true] false]
-def Env.expand (s : SymbolId) (b : Bool) (Ω : Env) : Env :=
-  ⟨Ω.elems.map fun
-    | .binding binder v => .binding binder (v.expand s b)
-    | .frame => .frame⟩
+/-- `Ω' = expand(s, b, Ω)`: symbolic value expansion lifted pointwise to the
+    bindings of an environment (`Value.Expand`); the frames are kept. -/
+@[typst "jexpand" [true, true, true, true] false]
+def Env.Expand (s : SymbolId) (b : Bool) (Ω Ω' : Env) : Prop :=
+  List.Forall₂
+    (fun e e' =>
+      (e = .frame ∧ e' = .frame) ∨
+      ∃ binder v v', e = .binding binder v ∧ e' = .binding binder v' ∧
+        Value.Expand s b v v')
+    Ω.elems Ω'.elems
 
 /-- `Ω_cur`: the prefix of `Ω` up to, and not including, its first `Frame` — the
     *current frame*. -/

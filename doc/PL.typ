@@ -43,7 +43,10 @@
 = Values and states
 
 PL operates on the same AST and declaration context $cal(D)$ as BC, but defines a
-different semantics that models borrows as pointers and ignores lifetimes.
+different semantics that models borrows as pointers and ignores lifetimes. As in BC (see the ⚠ convention of the BC grammar), the notations $alpha$, $beta$
+(resp. $alpha^?$, $beta^?$), with or without decorations, designate free lifetimes
+(resp. optional free lifetimes), except in the syntax for function pointer creation;
+bound lifetimes only appear inside the BC types.
 We reuse BC types for layout information - we directly reuse the BC types as they
 are used for type declarations, function signatures, and type annotations (in
 function calls for instance).

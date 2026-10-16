@@ -501,7 +501,7 @@ inductive OuterSharedLoans (Γ : BC.LftCtx) (Ω : Env) :
   | enterSharedLoan : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v₀ : Value}
       {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {P : Projs},
       v = .shrLoan vis ℓ α v₀ →
-      OuterSharedLoans Γ Ω (if vis then insert (BC.LftVar.ofOpt α) Α else Α)
+      OuterSharedLoans Γ Ω (if vis then insert α Α else Α)
         (π ++ [PathElem.loan]) v₀ P Α' π' →
       OuterSharedLoans Γ Ω Α π v P Α' π'
   | enterVirtualMutLoan : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v₀ : Value}

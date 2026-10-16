@@ -334,11 +334,20 @@ def Value.substDecl (T_d : TypeDecl) :
 
 /-- The instantiated types of the fields of the `n`-th constructor of `T_d`,
     under the arguments `αs`/`τs`: `σ(T_d.C_n.fields)`. Total, as
-    `TypeDecl.ctor`. -/
+    `TypeDecl.ctor`. The arguments `αs` are optional free lifetimes
+    (`doc/BC/01-grammar.typ`, ⚠ Convention). -/
 @[typst "dfieldtypes" [true, true, true, true]]
 def TypeDecl.fieldTypes (T_d : TypeDecl) (n : Nat)
-    (αs : List (Option LftVar)) (τs : List Value) : List Value :=
-  (T_d.ctor n).fields.map (fun τ => τ.substDecl T_d αs τs)
+    (αs : List (Option Lifetime)) (τs : List Value) : List Value :=
+  (T_d.ctor n).fields.map (fun τ => τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
+
+/-- The lifetime arguments `∅⃗` instantiating every lifetime parameter of `T_d`
+    with `∅`: the instantiation used to compare the fields of a constructor
+    application with its declaration (`σ = {T_d.lifetimes_i ↦ ∅, …}` in
+    `well_formed`, `doc/BC/12-well-formed.typ`). -/
+@[typst "dlftemptyargs" [true] false]
+def TypeDecl.emptyLftArgs (T_d : TypeDecl) : List (Option Lifetime) :=
+  List.replicate T_d.lifetimes.length none
 
 /-- The finite support of successful lifetime-binder instantiations. -/
 def TypeDecl.instLifetimes (T_d : TypeDecl)
@@ -401,8 +410,8 @@ def Value.substFunDecl (f_d : FunDecl) (αs : List Lifetime) (τs : List Value)
 /-- `C`: the declared lifetime constraints of `f_d`, instantiated with the
     lifetime arguments `αs`, in declaration order
     (`doc/BC/10-rvalue.typ`, Definition (instantiated signature)). -/
-def FunDecl.instConstraints (f_d : FunDecl) (αs : List (Option LftVar)) :
-    List LftVarConstraint :=
+def FunDecl.instConstraints (f_d : FunDecl) (αs : List (Option Lifetime)) :
+    List LftOptConstraint :=
   f_d.lifetimeConstraints.map (fun c₀ =>
     ⟨f_d.binders.lftArg αs c₀.shorter, f_d.binders.lftArg αs c₀.longer⟩)
 
@@ -412,7 +421,8 @@ def FunDecl.instConstraints (f_d : FunDecl) (αs : List (Option LftVar)) :
     (`doc/BC/10-rvalue.typ`, Definition (instantiated signature)):
     `for<n> fn(close(γ⃗, σ(τ⃗_k))) → close(γ⃗, σ(f_d.output)) where close(γ⃗, C)`,
     where `n = |γ⃗|`, `σ = {f_d.lifetimes[i] ↦ α?_i, f_d.typeVars[j] ↦ τ_j}` and
-    `C = {σ(α) ≤ σ(β) | (α ≤ β) ∈ f_d.lifetimeConstraints}`.
+    `C = {σ(α) ≤ σ(β) | (α ≤ β) ∈ f_d.lifetimeConstraints}`. The arguments
+    `αs` are optional free lifetimes (`doc/BC/01-grammar.typ`, ⚠ Convention).
 
     As for `Value.substFunDecl`, `σ` is `Value.substDecl` (resp.
     `TypeDecl.lftArg`) at `f_d.binders`, so a lifetime that `f_d` does not bind
@@ -420,11 +430,12 @@ def FunDecl.instConstraints (f_d : FunDecl) (αs : List (Option LftVar)) :
     signature. The signature is a function of the declaration rather than of
     the name: the lookup `𝒟[f] = f_d` is a separate premise of the rules that
     use it. -/
-def FunDecl.sig (f_d : FunDecl) (γs : List Lifetime) (αs : List (Option LftVar))
+def FunDecl.sig (f_d : FunDecl) (γs : List Lifetime) (αs : List (Option Lifetime))
     (τs : List Value) : Value :=
-  .fnPtr γs.length (LftVarConstraint.closeBody γs (f_d.instConstraints αs))
-    (f_d.inputs.map (fun p => (p.2.substDecl f_d.binders αs τs).closeBody γs))
-    ((f_d.output.substDecl f_d.binders αs τs).closeBody γs)
+  .fnPtr γs.length (LftOptConstraint.closeBody γs (f_d.instConstraints αs))
+    (f_d.inputs.map (fun p =>
+      (p.2.substDecl f_d.binders (αs.map LftVar.ofOpt) τs).closeBody γs))
+    ((f_d.output.substDecl f_d.binders (αs.map LftVar.ofOpt) τs).closeBody γs)
 
 /-- `sig_𝒟(f, γ⃗, α?⃗, τ⃗)`: the instantiated signature of the function `f`
     declared in `𝒟` (`FunDecl.sig`). The lookup is total: an undeclared function
@@ -432,7 +443,7 @@ def FunDecl.sig (f_d : FunDecl) (γs : List Lifetime) (αs : List (Option LftVar
     declaration exists, so the default is never observed. -/
 @[typst "tfnsig" [true, true, true, true, true] false]
 def DeclCtx.fnSig (D : DeclCtx) (f : String) (γs : List Lifetime)
-    (αs : List (Option LftVar)) (τs : List Value) : Value :=
+    (αs : List (Option Lifetime)) (τs : List Value) : Value :=
   match D.funs f with
   | some f_d => f_d.sig γs αs τs
   | none => default

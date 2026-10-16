@@ -106,7 +106,10 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
       -- the signature at some lifetime arguments is layout-compatible with the
       -- visible type
       ∃ f_d, D.HasFunDecl f f_d ∧
-        (∃ βs κs, BC.Compat D (f_d.sig βs κs τs) τ_fn) ∧
+        (∃ (βs : List BC.Lifetime) (κs : List (Option BC.Lifetime)),
+          -- the vector `κ^?⃗` instantiates every lifetime parameter of `f`
+          κs.length = f_d.lifetimes.length ∧
+          BC.Compat D (f_d.sig βs κs τs) τ_fn) ∧
         -- the type instantiation has the proper length
         τs.length = f_d.typeVars.length ∧
         -- the pinned initial visible type has the layout of the visible type

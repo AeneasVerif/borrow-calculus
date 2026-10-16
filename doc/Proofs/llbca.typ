@@ -49,7 +49,10 @@ $
 
 where $ell$ is a unique loan identifier, $alpha_0, alpha$ are lifetimes, and
 $alpha^? ::= alpha | emptyset$ is an optional lifetime. Both VML lifetime
-fields are concrete lifetimes.
+fields are concrete lifetimes. As in BC (see the ⚠ convention of the BC grammar), the notations $alpha$, $beta$
+(resp. $alpha^?$, $beta^?$), with or without decorations, designate free lifetimes
+(resp. optional free lifetimes), except in the syntax for function pointer creation;
+bound lifetimes only appear inside the BC types.
 
 Here $l i t$ is a concrete literal and $#kw("transparent")$ is a boolean:
 BC sees the singleton $l i t$ when it is true, and the ordinary scalar type
@@ -156,6 +159,7 @@ $#ov($kappa^?$)$ (free or $emptyset$ once ended), the fresh lifetimes $#ov($beta
 bound by $tau_("fn",0)$:
 $exists #ov($beta$) #ov($kappa^?$). thin
 #pfreshv($n$, $#ov($beta$)$, $#plfts($Gamma$) union #plfts($#ov($tau_j$)$)$) and
+#ov($kappa^?$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length") and
 cal(D), #tobc($Delta$), Gamma tack.r
 #tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#ov($kappa^?$)$, $#ov($tau_j$)$) ssubtype tau_("fn",0)$
 where $n$ is the arity of the binder of $tau_("fn",0)$, and that this signature is callable
@@ -4816,8 +4820,8 @@ two cannot be distinguished.
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
         $#avliteral($#kw("transparent")$, $c$, symbol: $(s', #kw("vis"))^?$)$, $pi$)
         quad c in {#lltrue, #llfalse}$,
-      $#jevalblockfuel($cal(D)$, $Delta$, $Gamma$,
-        $#pexpand($s$, $c$, $Omega$)$, $n$, $b_c$, $o$)$,
+      $Omega_c = #pexpand($s$, $c$, $Omega$)
+        quad #jevalblockfuel($cal(D)$, $Delta$, $Gamma$, $Omega_c$, $n$, $b_c$, $o$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
         $#eswitch($p$, $#lltrue arrow.r b_"true" | #llfalse arrow.r b_"false"$,
           $$)$, $o$)$,

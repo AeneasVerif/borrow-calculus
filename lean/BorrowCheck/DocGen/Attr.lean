@@ -134,9 +134,9 @@ initialize docRuleExt : SimplePersistentEnvExtension DocRuleEntry (Array DocRule
 
     An attribute on a recursive definition is applied to the compiler's
     companions as well as to the definition itself. Those companions do not
-    share its interface: a well-founded recursion such as
-    `Value.StrongEndable`'s may produce a `_unary` companion that packs
-    arguments together and exposes fewer explicit arguments. Only the user-facing declaration is
+    share its interface: a well-founded recursion may produce a `_unary`
+    companion that packs arguments together and exposes fewer explicit
+    arguments. Only the user-facing declaration is
     ever rendered, so the companions are ignored. -/
 private def isEqnCompilerAux : Name → Bool
   | .str _ s => s.startsWith "_"

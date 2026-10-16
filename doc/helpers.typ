@@ -86,6 +86,12 @@
 #let tsymb(s, t) = $#s : #t$
 #let tite(s, t0, t1) = $sans("if") thin #s thin sans("then") thin #t0 thin sans("else") thin #t1$
 #let pexpand(s, b, t) = $#kw("expand") (#s, #b, #t)$
+// `t2 = expand(s, b, t)`, the (relational) symbolic value expansion of the mechanization.
+#let jexpand(s, b, t, t2) = $#t2 = #pexpand(s, b, t)$
+// The lifetime arguments instantiating every lifetime parameter of a type declaration with ∅.
+#let dlftemptyargs(td) = $#ov($emptyset$)$
+// The free lifetime denoted by a lifetime of a type: an implicit coercion.
+#let lftfree(a) = a
 #let symbof(t) = $#kw("symbols") (#t)$
 
 /// Simple mutable borrow: &α mut τ

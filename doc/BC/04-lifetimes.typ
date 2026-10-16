@@ -258,8 +258,8 @@ closed (@sec-well-formed):
 $
   #pclosed($tau$) ::= #pclosedin($[]$, $tau$)
 $
-We define $#pclosed($dot$)$ on (optional) lifetimes, and $#pclosedin($A$, $dot$)$ and
-$#pclosed($dot$)$ on lifetime constraints, in the obvious manner.
+We define $#pclosedin($A$, $dot$)$ and $#pclosed($dot$)$ on lifetime constraints
+in the obvious manner.
 
 *Opening/closing:* $#topen($#ov($beta^?_i$)$, $tau$)$ opens bound variables
 in $tau$ by replacing them with $#ov($beta^?_i$)$; this definition is the standard

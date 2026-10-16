@@ -482,14 +482,16 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
   | switchSymbolic : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {stmt : Statement}
       {o : Outcome} {p : BC.Place} {π_BC : BC.Path} {π : Path}
       {s : SymbolId} {q : Option (SymbolId × Bool)} {transparent c : Bool}
-      {branches : BC.PartialMap BC.Literal.Val Block} {b_true b_false : Block},
+      {branches : BC.PartialMap BC.Literal.Val Block} {b_true b_false : Block}
+      {Ω_c : Env},
       stmt = .switch p branches none →
       branches.dom = {.bool true, .bool false} →
       branches[BC.Literal.Val.bool true]? = some b_true →
       branches[BC.Literal.Val.bool false]? = some b_false →
       BC.EnvAccess Γ Ω.toBC p .immut (.symbolic s .bool) π_BC →
       Place Γ Ω p .immut (.lit q ⟨transparent, .bool c⟩) π →
-      EvalBlock D Δ Γ (Ω.expand s c) n (if c then b_true else b_false) o →
+      Env.Expand s c Ω Ω_c →
+      EvalBlock D Δ Γ Ω_c n (if c then b_true else b_false) o →
       EvalStmt D Δ Γ Ω n stmt o
 
 /-- Block evaluation judgement: `𝒟, Δ, Γ, Ω ⊢_n b ⇓ o`. -/

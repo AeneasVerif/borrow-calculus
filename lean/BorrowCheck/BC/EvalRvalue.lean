@@ -55,7 +55,7 @@ inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → Path
       Access Γ v ps k τ' ps'
   /-- PlaceProj-Enter-MutableLoan: a dead mutable loan is transparent and
       records a loan path element. -/
-  | enterMutableLoan : ∀ {v τ' τ : Value} {α : Option LftVar}
+  | enterMutableLoan : ∀ {v τ' τ : Value} {α : Option Lifetime}
       {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
       v = .mutLoan α τ →
       LftDead Γ α →
@@ -65,7 +65,7 @@ inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → Path
       Access Γ v ps k τ' ps'
   /-- PlaceProj-Enter-SharedLoan (transparent for any non-mut capability). The reference writes
       the loan lifetime `ρ` (a don't-care here), unlike the shared-borrow rules which use `α`. -/
-  | enterSharedLoan : ∀ {v τ' τ : Value} {ρ : Option LftVar}
+  | enterSharedLoan : ∀ {v τ' τ : Value} {ρ : Option Lifetime}
       {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
       v = .shrLoan ρ τ →
       k ≠ .mut →
@@ -74,7 +74,7 @@ inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → Path
       Access Γ τ P k τ' Pi →
       Access Γ v ps k τ' ps'
   /-- PlaceProj-Enter-ReservedLoan -/
-  | enterReservedLoan : ∀ {v τ' τ_p τ_c τ_f : Value} {α β : Option LftVar}
+  | enterReservedLoan : ∀ {v τ' τ_p τ_c τ_f : Value} {α β : Option Lifetime}
       {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
       v = .resLoan α τ_p τ_c β τ_f →
       LftLiveNonempty Γ α →
@@ -150,7 +150,7 @@ inductive Copyable : TyVarCtx → Value → Prop where
       (∀ i (hi : i < τs.length), Copyable Δ τs[i]) →
       Copyable Δ v
   | shrLoan : ∀ {Δ : TyVarCtx} {v : Value}
-      {α : Option LftVar} {τ : Value},
+      {α : Option Lifetime} {τ : Value},
       v = .shrLoan α τ → Copyable Δ τ → Copyable Δ v
   | symbolic : ∀ {Δ : TyVarCtx} {v : Value} {s : SymbolId} {τ_lit : Literal.Ty},
       v = .symbolic s τ_lit →
@@ -186,7 +186,7 @@ inductive Copy : TyVarCtx → Value → Value → Prop where
         Copy Δ τs[i] τs'[i]) →
       Copy Δ v v'
   | shrLoan : ∀ {Δ : TyVarCtx} {v v' : Value}
-      {α : Option LftVar} {τ : Value},
+      {α : Option Lifetime} {τ : Value},
       v = .shrLoan α τ → Copy Δ τ v' → Copy Δ v v'
   | symbolic : ∀ {Δ : TyVarCtx} {v v' : Value} {s : SymbolId} {τ_lit : Literal.Ty},
       v = .symbolic s τ_lit →
@@ -296,7 +296,7 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       EvalOp D Δ Γ Ω op τ Ω' →
       EvalRv D Δ Γ Ω rv τ Ω'
   /-- Rv-MutableBorrow -/
-  | mutBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' p τ_c τ_p π α β},
+  | mutBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' p τ_c τ_p π} {α β : Lifetime},
       rv = .mutBorrow p →
       EnvAccess Γ Ω p .mut τ_c π →
       Compat D τ_p τ_c →
@@ -324,7 +324,7 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       the shared subtyping is taken directly from it, exactly as in `Rv-SharedBorrow-Borrow`
       and `Rv-SharedBorrow-Loan`. To create the loan at a strictly larger type, raise the
       type at the place with `Reorg-Subtype` first. -/
-  | shrBorrowFresh : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' p τ_a τ_c π α β},
+  | shrBorrowFresh : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' p τ_a τ_c π} {α β : Lifetime},
       rv = .shrBorrow p →
       EnvAccess Γ Ω p .noShrDeref τ_a π →
       LftLive Γ β →
@@ -335,7 +335,8 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       τ = .shrBorrow (some β) τ_c →
       EvalRv D Δ Γ Ω rv τ Ω'
   /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. -/
-  | shrBorrowBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' p α β τ_l τ_a τ_c π_b Pi P},
+  | shrBorrowBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' p τ_l τ_a τ_c π_b Pi P}
+      {α β : Lifetime},
       rv = .shrBorrow (p ++ .deref :: P) →
       EnvAccess Γ Ω p .immut (.shrBorrow (some α) τ_l) π_b →
       LftLive Γ β →
@@ -385,7 +386,15 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       lifetime constraints of `f` are recorded in the pointer type `τ_fn` and
       checked when calling it; the forget clauses are thus checked assuming
       them. The reference names the resulting type `τ_fn`; it is also bound
-      through the result-type index `τ`. -/
+      through the result-type index `τ`.
+
+      The opened lifetime arguments and constraints are seen as optional free
+      lifetimes (`LftVar.openFreeList`, `LftVar.openFree`,
+      `LftVarConstraint.openFree`), as the reference only applies `sig`,
+      liveness and `Γ ∪ {β⃗, C}` to free lifetimes (`doc/BC/01-grammar.typ`,
+      ⚠ Convention). This is exact: an opened argument which remains bound is
+      seen as `∅`, which is not live, and the constraints `C` of the signature
+      are closed by construction (they are closed from free constraints). -/
   | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω rv τ Ω'} {f : String}
       {f_d : FunDecl} {n : Nat} {αs : List LftVar} {τs : List Value}
       {βs : List Lifetime} {τ_fn : Value} {C : List LftVarConstraint}
@@ -395,10 +404,10 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       αs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
       Fresh n βs (Γ.lifetimes ∪ LftVar.lifetimesOf αs ∪ Values.allLifetimes τs) →
-      τ_fn = D.fnSig f βs (LftVar.openBodyList (βs.map some) αs) τs →
+      τ_fn = D.fnSig f βs (LftVar.openFreeList (βs.map some) αs) τs →
       τ_fn = .fnPtr n C τs' τ' →
-      (∀ α ∈ αs, LftLiveNonempty (Γ.addLives βs) (LftVar.openBody (βs.map some) α)) →
-      Γ' = Γ.extend βs (LftVarConstraint.openBody (βs.map some) C) →
+      (∀ α ∈ αs, LftLiveNonempty (Γ.addLives βs) (LftVar.openFree (βs.map some) α)) →
+      Γ' = Γ.extend βs (LftVarConstraint.openFree (βs.map some) C) →
       (∀ τ_j ∈ τs, Value.AllLiveLifetimes Γ τ_j) →
       (∀ τ_j ∈ τs, Value.WellFormed D Δ τ_j) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →

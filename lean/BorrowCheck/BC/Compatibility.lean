@@ -9,7 +9,8 @@ namespace BorrowCheck.BC
 
 /-- Compatibility: checks that two types have the same memory layout, ignoring
     lifetimes. This is an equivalence relation (`Compat-Refl`, `Compat-Symm`,
-    `Compat-Trans`).
+    `Compat-Trans`). Its lifetime metavariables are optional *free* lifetimes
+    (`doc/BC/01-grammar.typ`, ⚠ Convention).
 
     The ADT-shaped rules mirror the corresponding subtyping rules: `Compat-Adt`
     requires matching argument-list lengths and compares them pointwise, and
@@ -40,7 +41,7 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       v₁ = lit.toType →
       Compat D v₀ v₁
   /-- Compat-MutableBorrow -/
-  | mutBorrow : ∀ {D : DeclCtx} {v₀ v₁ : Value} {α β : Option LftVar}
+  | mutBorrow : ∀ {D : DeclCtx} {v₀ v₁ : Value} {α β : Option Lifetime}
       {τ₁ τ'₁ τ₂ τ'₂ : Value},
       v₀ = .mutBorrow α τ₁ τ₂ →
       v₁ = .mutBorrow β τ'₁ τ'₂ →
@@ -48,7 +49,7 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       Compat D τ₂ τ'₂ →
       Compat D v₀ v₁
   /-- Compat-SharedBorrow -/
-  | shrBorrow : ∀ {D : DeclCtx} {v₀ v₁ : Value} {α β : Option LftVar}
+  | shrBorrow : ∀ {D : DeclCtx} {v₀ v₁ : Value} {α β : Option Lifetime}
       {τ τ' : Value},
       v₀ = .shrBorrow α τ →
       v₁ = .shrBorrow β τ' →
@@ -61,23 +62,23 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       Compat D τ τ' →
       Compat D v₀ v₁
   /-- Compat-MutableLoan: a mutable loan is compatible with its inner type -/
-  | mutLoan : ∀ {D : DeclCtx} {v₀ τ' : Value} {α : Option LftVar} {τ : Value},
+  | mutLoan : ∀ {D : DeclCtx} {v₀ τ' : Value} {α : Option Lifetime} {τ : Value},
       v₀ = .mutLoan α τ →
       Compat D τ τ' →
       Compat D v₀ τ'
   /-- Compat-SharedLoan: a shared loan is compatible with its inner type -/
-  | shrLoan : ∀ {D : DeclCtx} {v₀ τ' : Value} {α : Option LftVar} {τ : Value},
+  | shrLoan : ∀ {D : DeclCtx} {v₀ τ' : Value} {α : Option Lifetime} {τ : Value},
       v₀ = .shrLoan α τ →
       Compat D τ τ' →
       Compat D v₀ τ'
   /-- Compat-ReservedBorrow -/
-  | resBorrow : ∀ {D : DeclCtx} {v₀ τ : Value} {α β : Option LftVar}
+  | resBorrow : ∀ {D : DeclCtx} {v₀ τ : Value} {α β : Option Lifetime}
       {τ_p τ_f : Value},
       v₀ = .resBorrow α τ_p β τ_f →
       Compat D (.mutBorrow β τ_f τ_p) τ →
       Compat D v₀ τ
   /-- Compat-ReservedLoan -/
-  | resLoan : ∀ {D : DeclCtx} {v₀ τ : Value} {α β : Option LftVar}
+  | resLoan : ∀ {D : DeclCtx} {v₀ τ : Value} {α β : Option Lifetime}
       {τ_p τ_c τ_f : Value},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       Compat D τ_p τ_c →
@@ -91,18 +92,18 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       Compat D v₀ τ'
   /-- Compat-Adt -/
   | adt : ∀ {D : DeclCtx} {v₀ v₁ : Value} {T : String}
-      {αs αs' : List (Option LftVar)} {τs τs' : List Value},
-      v₀ = .adt T αs τs →
-      v₁ = .adt T αs' τs' →
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      v₀ = .adt T (αs.map LftVar.ofOpt) τs →
+      v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       (hlenα : αs.length = αs'.length) →
       (hlen : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       Compat D v₀ v₁
   /-- Compat-Cons-Adt: a constructor application is compatible with the folded ADT -/
   | consAdt : ∀ {D : DeclCtx} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl} {n : Nat}
-      {αs' : List (Option LftVar)} {τs τs' υs τf : List Value},
+      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
       v₀ = .cons T n τs υs →
-      v₁ = .adt T αs' τs' →
+      v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
       D.HasTypeDecl T T_d →
       αs'.length = T_d.lifetimes.length →
       (hlenτ : τs.length = τs'.length) →

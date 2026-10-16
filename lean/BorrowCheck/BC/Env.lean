@@ -194,32 +194,6 @@ def Value.substSymbols (σ : SymbolId → SymbolId) : Value → Value
   | .symbolic s τ => .symbolic (σ s) τ
   | .ifThenElse s τ₀ τ₁ => .ifThenElse (σ s) (substSymbols σ τ₀) (substSymbols σ τ₁)
 
-/-- `expand(s, b, τ)`: simplify the conditional types on `s`; symbolic literals and
-    layouts are unchanged. -/
-@[typst "pexpand" [true, true, true] false]
-def Value.expand (s : SymbolId) (b : Bool) : Value → Value
-  | .lit τ => .lit τ
-  | .var a => .var a
-  | .tuple τs => .tuple (τs.map (expand s b))
-  | .mutBorrow α τ_p τ_c => .mutBorrow α (expand s b τ_p) (expand s b τ_c)
-  | .shrBorrow α τ => .shrBorrow α (expand s b τ)
-  | .mutLoan α τ => .mutLoan α (expand s b τ)
-  | .shrLoan α τ => .shrLoan α (expand s b τ)
-  | .resBorrow α τ_p β τ_f => .resBorrow α (expand s b τ_p) β (expand s b τ_f)
-  | .resLoan α τ_p τ_c β τ_f =>
-      .resLoan α (expand s b τ_p) (expand s b τ_c) β (expand s b τ_f)
-  | .box τ => .box (expand s b τ)
-  | .adt T αs τs => .adt T αs (τs.map (expand s b))
-  | .cons T n τs υs => .cons T n τs (υs.map (expand s b))
-  | .bot τ => .bot τ
-  | .fnPtr n C τs τ => .fnPtr n C (τs.map (expand s b)) (expand s b τ)
-  | .symbolic s' τ => .symbolic s' τ
-  | .ifThenElse s' τ₀ τ₁ =>
-      if s = s' then
-        if b then expand s b τ₀ else expand s b τ₁
-      else
-        .ifThenElse s' (expand s b τ₀) (expand s b τ₁)
-
 /-! ### Bound lifetimes: shifting, opening and local closure
 
 See `doc/BC/04-lifetimes.typ`, § Bound lifetimes and function-pointer binders. -/
@@ -322,6 +296,19 @@ def LftVarConstraint.openBody (βs : List (Option Lifetime)) (C : List LftVarCon
     List LftVarConstraint :=
   LftVarConstraint.openLft 0 βs C
 
+/-- `open(β?⃗, C)` seen as constraints between optional free lifetimes
+    (`LftVarConstraint.toFree`): the opened constraints of a function pointer, as
+    used by `Γ ∪ {β⃗, C}`, `Γ ⊢ C` and `end_Γ(C)`, which the reference only
+    defines on optional free lifetimes (`doc/BC/01-grammar.typ`, ⚠ Convention).
+    The conversion is only exact when the opened constraints are closed
+    (`LftVarConstraint.Closed (LftVarConstraint.openBody βs C)`, which the rules
+    using it require or which holds by construction): a remaining bound endpoint
+    is mapped to `∅`. -/
+@[typst "topen" [true, true] false]
+def LftVarConstraint.openFree (βs : List (Option Lifetime)) (C : List LftVarConstraint) :
+    List LftOptConstraint :=
+  (LftVarConstraint.openBody βs C).map LftVarConstraint.toFree
+
 /-- `close(β⃗, τ)`: close the free lifetimes `β⃗` of `τ`, which become the
     lifetimes bound by a new outermost binder. -/
 @[typst "tclose" [true, true] false]
@@ -333,6 +320,14 @@ def Value.closeBody (βs : List Lifetime) (τ : Value) : Value :=
 def LftVarConstraint.closeBody (βs : List Lifetime) (C : List LftVarConstraint) :
     List LftVarConstraint :=
   LftVarConstraint.closeLft 0 βs C
+
+/-- `close(β⃗, C)` on constraints between optional free lifetimes: the
+    constraints become those of a function-pointer type (`LftOptConstraint.toVar`)
+    whose free lifetimes `β⃗` are bound by a new outermost binder. -/
+@[typst "tclose" [true, true] false]
+def LftOptConstraint.closeBody (βs : List Lifetime) (C : List LftOptConstraint) :
+    List LftVarConstraint :=
+  LftVarConstraint.closeBody βs (C.map LftOptConstraint.toVar)
 
 mutual
 /-- `closed_in(A, τ)`: every bound lifetime of `τ` (including those of the layout
@@ -386,6 +381,133 @@ def LftVarConstraint.ClosedIn (A : List Nat) (C : List LftVarConstraint) : Prop 
 def LftVarConstraint.Closed (C : List LftVarConstraint) : Prop :=
   LftVarConstraint.ClosedIn [] C
 
+/-- `τ' = expand(s, b, τ)`: simplify the conditional types on `s`; symbolic
+    literals and layouts are unchanged (`doc/BC/13-statements.typ`, symbolic value
+    expansion). The reference defines `expand` as a function; it is mechanized as
+    a relation, with one constructor per clause (the conditional clause is split
+    in three), so that its lifetime metavariables range over *free* lifetimes
+    (`doc/BC/01-grammar.typ`, ⚠ Convention) and the binder of a function pointer
+    is opened with fresh lifetimes. The relation is lifted pointwise to lists
+    (`hlen` and a pointwise premise). -/
+@[typst "jexpand" [true, true, true, true] false]
+inductive Value.Expand (s : SymbolId) (b : Bool) : Value → Value → Prop where
+  | lit : ∀ {τ τ' : Value} {τ_lit : Literal.Ty},
+      τ = .lit τ_lit →
+      τ' = .lit τ_lit →
+      Expand s b τ τ'
+  | var : ∀ {τ τ' : Value} {a : String},
+      τ = .var a →
+      τ' = .var a →
+      Expand s b τ τ'
+  | tuple : ∀ {τ τ' : Value} {τs τs' : List Value},
+      τ = .tuple τs →
+      τ' = .tuple τs' →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length), Expand s b τs[i] τs'[i]) →
+      Expand s b τ τ'
+  | mutBorrow : ∀ {τ τ' : Value} {α : Option Lifetime} {τ_p τ_c τ'_p τ'_c : Value},
+      τ = .mutBorrow α τ_p τ_c →
+      τ' = .mutBorrow α τ'_p τ'_c →
+      Expand s b τ_p τ'_p →
+      Expand s b τ_c τ'_c →
+      Expand s b τ τ'
+  | shrBorrow : ∀ {τ τ' : Value} {α : Option Lifetime} {τ₀ τ'₀ : Value},
+      τ = .shrBorrow α τ₀ →
+      τ' = .shrBorrow α τ'₀ →
+      Expand s b τ₀ τ'₀ →
+      Expand s b τ τ'
+  | resBorrow : ∀ {τ τ' : Value} {α β : Option Lifetime} {τ_p τ_f τ'_p τ'_f : Value},
+      τ = .resBorrow α τ_p β τ_f →
+      τ' = .resBorrow α τ'_p β τ'_f →
+      Expand s b τ_p τ'_p →
+      Expand s b τ_f τ'_f →
+      Expand s b τ τ'
+  | box : ∀ {τ τ' τ₀ τ'₀ : Value},
+      τ = .box τ₀ →
+      τ' = .box τ'₀ →
+      Expand s b τ₀ τ'₀ →
+      Expand s b τ τ'
+  | adt : ∀ {τ τ' : Value} {T : String} {αs : List (Option Lifetime)} {τs τs' : List Value},
+      τ = .adt T (αs.map LftVar.ofOpt) τs →
+      τ' = .adt T (αs.map LftVar.ofOpt) τs' →
+      (hlen : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Expand s b τs[j] τs'[j]) →
+      Expand s b τ τ'
+  | cons : ∀ {τ τ' : Value} {T : String} {n : Nat} {τs υs υs' : List Value},
+      τ = .cons T n τs υs →
+      τ' = .cons T n τs υs' →
+      (hlen : υs.length = υs'.length) →
+      (∀ k (hk : k < υs.length), Expand s b υs[k] υs'[k]) →
+      Expand s b τ τ'
+  | mutLoan : ∀ {τ τ' : Value} {α : Option Lifetime} {τ₀ τ'₀ : Value},
+      τ = .mutLoan α τ₀ →
+      τ' = .mutLoan α τ'₀ →
+      Expand s b τ₀ τ'₀ →
+      Expand s b τ τ'
+  | shrLoan : ∀ {τ τ' : Value} {α : Option Lifetime} {τ₀ τ'₀ : Value},
+      τ = .shrLoan α τ₀ →
+      τ' = .shrLoan α τ'₀ →
+      Expand s b τ₀ τ'₀ →
+      Expand s b τ τ'
+  | resLoan : ∀ {τ τ' : Value} {α β : Option Lifetime}
+      {τ_p τ_c τ_f τ'_p τ'_c τ'_f : Value},
+      τ = .resLoan α τ_p τ_c β τ_f →
+      τ' = .resLoan α τ'_p τ'_c β τ'_f →
+      Expand s b τ_p τ'_p →
+      Expand s b τ_c τ'_c →
+      Expand s b τ_f τ'_f →
+      Expand s b τ τ'
+  | bot : ∀ {τ τ' τ₀ : Value},
+      τ = .bot τ₀ →
+      τ' = .bot τ₀ →
+      Expand s b τ τ'
+  /-- The binder is opened with fresh lifetimes and closed back. As in
+      `End-FnPtr`, `τ'_k = close(β⃗, expand(s, b, open(β⃗, τ_k)))` is split in two
+      premises (through the intermediate `τ''_k`): Lean does not accept the
+      relation nested inside an equation. -/
+  | fnPtr : ∀ {τ τ' : Value} {n : Nat} {C : List LftVarConstraint}
+      {τs τs' τs'' : List Value} {τ₀ τ'₀ τ''₀ : Value} {βs : List Lifetime},
+      τ = .fnPtr n C τs τ₀ →
+      τ' = .fnPtr n C τs' τ'₀ →
+      Fresh n βs τ.allLifetimes →
+      (hlen : τs.length = τs''.length) →
+      (hlen' : τs.length = τs'.length) →
+      (∀ k (hk : k < τs.length), Expand s b (τs[k].openBody (βs.map some)) τs''[k]) →
+      (∀ k (hk : k < τs.length), τs'[k] = τs''[k].closeBody βs) →
+      Expand s b (τ₀.openBody (βs.map some)) τ''₀ →
+      τ'₀ = τ''₀.closeBody βs →
+      Expand s b τ τ'
+  | symbolic : ∀ {τ τ' : Value} {s' : SymbolId} {τ_lit : Literal.Ty},
+      τ = .symbolic s' τ_lit →
+      τ' = .symbolic s' τ_lit →
+      Expand s b τ τ'
+  /-- `if s = s' then (if b then expand(s, b, τ₀) …)`, the `true` branch. -/
+  | ifThenElseTrue : ∀ {τ τ' τ₀ τ₁ : Value},
+      τ = .ifThenElse s τ₀ τ₁ →
+      b = true →
+      Expand s b τ₀ τ' →
+      Expand s b τ τ'
+  /-- `if s = s' then (… else expand(s, b, τ₁))`, the `false` branch. -/
+  | ifThenElseFalse : ∀ {τ τ' τ₀ τ₁ : Value},
+      τ = .ifThenElse s τ₀ τ₁ →
+      b = false →
+      Expand s b τ₁ τ' →
+      Expand s b τ τ'
+  /-- `… else ite(s', expand(s, b, τ₀), expand(s, b, τ₁))`. -/
+  | ifThenElseOther : ∀ {τ τ' τ₀ τ₁ τ'₀ τ'₁ : Value} {s' : SymbolId},
+      τ = .ifThenElse s' τ₀ τ₁ →
+      s ≠ s' →
+      τ' = .ifThenElse s' τ'₀ τ'₁ →
+      Expand s b τ₀ τ'₀ →
+      Expand s b τ₁ τ'₁ →
+      Expand s b τ τ'
+
+/-- `τs' = expand(s, b, τs)`: symbolic value expansion lifted pointwise to lists
+    of types (`Value.Expand`). -/
+@[typst "jexpand" [true, true, true, true] false]
+def Values.Expand (s : SymbolId) (b : Bool) (τs τs' : List Value) : Prop :=
+  List.Forall₂ (Value.Expand s b) τs τs'
+
 /-- A variable binder for the pointer languages (LLBC / LLBCA): either a named variable
     or an anonymous temporary. The Borrow Calculus itself only uses named bindings — its
     environments map variable names (`String`) directly — so `BC.Env` does not use this
@@ -414,9 +536,12 @@ def Env.symbols (Ω : Env) : Finset SymbolId :=
 def Env.substSymbols (σ : SymbolId → SymbolId) (Ω : Env) : Env :=
   ⟨Ω.bindings.map fun (x, τ) => (x, τ.substSymbols σ)⟩
 
-@[typst "pexpand" [true, true, true] false]
-def Env.expand (s : SymbolId) (b : Bool) (Ω : Env) : Env :=
-  ⟨Ω.bindings.map fun (x, τ) => (x, τ.expand s b)⟩
+/-- `Ω' = expand(s, b, Ω) ::= [(x, expand(s, b, τ)) | (x, τ) ∈ Ω]`: symbolic
+    value expansion lifted pointwise to environments (`Value.Expand`). -/
+@[typst "jexpand" [true, true, true, true] false]
+def Env.Expand (s : SymbolId) (b : Bool) (Ω Ω' : Env) : Prop :=
+  List.Forall₂ (fun p p' => p.1 = p'.1 ∧ Value.Expand s b p.2 p'.2)
+    Ω.bindings Ω'.bindings
 
 @[typst "elookup" [true, true] false]
 def Env.lookup (env : Env) (i : Nat) : Option Value :=

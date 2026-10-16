@@ -24,7 +24,7 @@ def FunDecl.erasedArgs (f_d : BC.FunDecl) : List BC.Lifetime :=
     lifetime parameter of `f_d`, used as the lifetime arguments of the layout of
     a function pointer. -/
 @[typst "erased-args" [true] false]
-def FunDecl.erasedLayoutArgs (f_d : BC.FunDecl) : List (Option BC.LftVar) :=
+def FunDecl.erasedLayoutArgs (f_d : BC.FunDecl) : List (Option BC.Lifetime) :=
   List.replicate f_d.lifetimes.length none
 
 /-- An erased lifetime used only in layout witnesses. It renders as `'_`, like

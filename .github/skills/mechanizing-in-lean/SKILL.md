@@ -124,6 +124,30 @@ enough.
   hypotheses needed for indexing (`hlen`), and coercions. Mention any other
   unavoidable difference in a comment next to the Lean declaration and in the
   reference.
+- This applies to every definition that appears in the reference (judgements,
+  predicates, functions such as `endable`, `strong_endable`, `well_formed`,
+  `all_valid`, …): the Lean must match it exactly, clause by clause.
+- **Cases undefined in the reference → use an inductive.** The typical source is
+  a definition by matching on a type whose reference clauses do not cover every
+  Lean value: outside the explicitly listed exceptions of the ⚠ Convention in
+  `doc/BC/01-grammar.typ`, `α`, `β`, `α^?`, … designate *free* lifetimes, so a
+  clause such as `endable(&α^? mut (τ_p | τ_c)) ::= …` says nothing about a
+  borrow carrying a bound lifetime. Do not mechanize such a definition as a Lean
+  function or recursive predicate matching over the full Lean type: it has to
+  decide something on the undefined cases (e.g. an extra `closed(α^?)`
+  conjunct, or treating a bound lifetime as `∅`), which either shows up as a
+  premise absent from the reference or silently changes the meaning. Use an
+  inductive judgement instead, with one constructor per reference clause (one
+  per disjunct of a disjunction, no constructor for `false` clauses), whose
+  metavariables have the restricted type (`Lifetime` / `Option Lifetime`,
+  coerced into `Value`), so the undefined cases are simply not derivable.
+  (Technical consequence only: a clause `if c then A else B` whose branches
+  mention the judgement itself cannot stay an `if` in a constructor premise, as
+  Lean rejects the nested occurrence; split it into one constructor with premise
+  `c` and one with `¬ c`, as in `has_dead_borrow` and `strong_endable`.)
+  Register the inductive with `@[rules]`, `@[docRule]` and
+  `DocGen/Sections.lean`, and record its generated rule names in
+  `scripts/check-doc-allow.txt` when the reference states it as equations.
 
 When a mismatch is found, choose one formulation and update both sides (a rule
 change on either side follows "Reference-first rule changes" and the owner's

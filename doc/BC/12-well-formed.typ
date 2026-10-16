@@ -19,7 +19,6 @@ $
 #pwellformed($cal(D)$, $Delta$, $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$) &::=
   exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
   & quad #dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?_i$).#kw("length") and \
-  & quad (forall i. thin #pclosed($alpha^?_i$)) and \
   & quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length") and \
   & quad forall j. thin #pwellformed($cal(D)$, $Delta$, $tau_j$) \
 #pwellformed($cal(D)$, $Delta$, $#tcons($Tau$, $n$, $#ov($tau_j$)$, $#ov($upsilon_k$)$)$) &::=
@@ -35,22 +34,22 @@ $
   & quad forall k. thin #pwellformed($cal(D)$, $Delta$, $upsilon_k$) \
 #pwellformed($cal(D)$, $Delta$, $#tbox($tau$)$) &::= #pwellformed($cal(D)$, $Delta$, $tau$) \
 #pwellformed($cal(D)$, $Delta$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) &::=
-  #pclosed($alpha^?$) and #jcompat($cal(D)$, $tau_p$, $tau_c$) and \
+  #jcompat($cal(D)$, $tau_p$, $tau_c$) and \
   & quad #pwellformed($cal(D)$, $Delta$, $tau_p$) and #pwellformed($cal(D)$, $Delta$, $tau_c$) \
 #pwellformed($cal(D)$, $Delta$, $#tshrb($alpha^?$, $tau$)$) &::=
-  #pclosed($alpha^?$) and #pwellformed($cal(D)$, $Delta$, $tau$) \
+  #pwellformed($cal(D)$, $Delta$, $tau$) \
 #pwellformed($cal(D)$, $Delta$, $#tmutl($alpha^?$, $tau$)$) &::=
-  #pclosed($alpha^?$) and #pwellformed($cal(D)$, $Delta$, $tau$) \
+  #pwellformed($cal(D)$, $Delta$, $tau$) \
 #pwellformed($cal(D)$, $Delta$, $#tshrl($alpha^?$, $tau$)$) &::=
-  #pclosed($alpha^?$) and #pwellformed($cal(D)$, $Delta$, $tau$) \
+  #pwellformed($cal(D)$, $Delta$, $tau$) \
 #pwellformed($cal(D)$, $Delta$,
   $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) &::=
-  #pclosed($alpha^?$) and #pclosed($beta^?$) and #jcompat($cal(D)$, $tau_p$, $tau_f$) and \
+  #jcompat($cal(D)$, $tau_p$, $tau_f$) and \
   &quad #pwellformed($cal(D)$, $Delta$, $tau_p$) and
     #pwellformed($cal(D)$, $Delta$, $tau_f$) \
 #pwellformed($cal(D)$, $Delta$,
   $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$) &::=
-  #pclosed($alpha^?$) and #pclosed($beta^?$) and #jcompat($cal(D)$, $tau_p$, $tau_c$) and \
+  #jcompat($cal(D)$, $tau_p$, $tau_c$) and \
   &quad #jcompat($cal(D)$, $tau_p$, $tau_f$) and \
   &quad #pwellformed($cal(D)$, $Delta$, $tau_p$) and \
   & quad #pwellformed($cal(D)$, $Delta$, $tau_c$) and \

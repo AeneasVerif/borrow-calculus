@@ -28,16 +28,18 @@ def documentSections : List (String × List Lean.Name) :=
   [ ("Borrow Calculus (BC)",
       [ ``BC.TyVarCopy,
         ``BC.LftLe, ``BC.LftDead,
+        ``BC.Value.AllValidLifetimes, ``BC.Value.AllLiveLifetimes,
         /- `BC.SharedSubtypeV` and `BC.SubtypeV` are deliberately omitted: the
            reference only introduces them as abbreviations. -/
         ``BC.Compat, ``BC.SharedSubtype, ``BC.Subtype, ``BC.Forgettable,
         ``BC.Read, ``BC.Write,
         ``BC.Access,
-        ``BC.Copyable, ``BC.Copy,
-        ``BC.EvalOp, ``BC.EvalRv, ``BC.EvalStmt, ``BC.EvalBlock,
-        ``BC.Value.EndLifetimes, ``BC.Value.StrongEndLifetimes,
+        ``BC.Copyable, ``BC.Copy, ``BC.Value.isMoveable,
+        ``BC.EvalOp, ``BC.Value.CallableAt, ``BC.EvalRv, ``BC.EvalStmt, ``BC.EvalBlock,
+        ``BC.Value.EndLifetimes, ``BC.Value.Endable, ``BC.Value.StrongEndLifetimes,
         ``BC.Value.HasDeadBorrow, ``BC.Value.StrongEndable,
         ``BC.DirectReorg,
+        ``BC.Value.WellFormed,
         ``BC.WfVariance ])
   , ("Low-Level Borrow Calculus (LLBC)",
       [ ``LLBCA.ToLLBC, ``LLBCA.EnvToLLBC, ``LLBCA.OutcomeToLLBC,
@@ -58,6 +60,7 @@ def documentSections : List (String × List Lean.Name) :=
         ``LLBCA.Moveable,
         ``LLBCA.EqModComp, ``LLBCA.RawRefine,
         ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.EvalStmt, ``LLBCA.EvalBlock,
+        ``BC.Value.noLifetimeFor,
         ``LLBCA.Value.EndLifetimes,
         ``LLBCA.DirectEnlargeCyclicSets,
         ``LLBCA.DirectReorg, ``LLBCA.DirectReorgEnd ])

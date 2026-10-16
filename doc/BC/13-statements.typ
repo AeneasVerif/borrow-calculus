@@ -291,11 +291,11 @@ which it is undefined simply do not contribute to $#kw("Out")'$.
       name: [Eval-Switch-Symbolic],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
         $#tsymb($s$, $#tbool$)$, $pi$)$,
-      $#jevalblock($cal(D)$, $Delta$, $Gamma$,
-        $#pexpand($s$, $#ktrue$, $Omega$)$,
+      $Omega_"true" = #pexpand($s$, $#ktrue$, $Omega$)
+        quad #jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega_"true"$,
         $b_"true"$, $#kw("Out")_"true"$)$,
-      $#jevalblock($cal(D)$, $Delta$, $Gamma$,
-        $#pexpand($s$, $#kfalse$, $Omega$)$,
+      $Omega_"false" = #pexpand($s$, $#kfalse$, $Omega$)
+        quad #jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega_"false"$,
         $b_"false"$, $#kw("Out")_"false"$)$,
       $#kw("Out")_"true" union #kw("Out")_"false" subset.eq #kw("Out")$,
       $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega$,
@@ -335,8 +335,11 @@ $
     &::= #tresl($alpha^?$, $tau'_p$, $tau'_c$, $beta^?$, $tau'_f$) \
   & quad "where" tau'_x = #pexpand($s$, $b$, $tau_x$) \
   #pexpand($s$, $b$, $#tbot($tau$)$) &::= #tbot($tau$) \
-  #pexpand($s$, $b$, $#tfnptr($n$, $C$, $#ov($tau$)$, $tau$)$)
-    &::= #tfnptr($n$, $C$, $#pexpand($s$, $b$, $#ov($tau$)$)$, $#pexpand($s$, $b$, $tau$)$) \
+  #pexpand($s$, $b$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)
+    &::= #tfnptr($n$, $C$, $#ov($tau'_k$)$, $tau'$) quad "where" \
+  & quad #pfreshv($n$, $#ov($beta$)$, $#plfts($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$)$) \
+  & quad tau'_k = #tclose($#ov($beta$)$, $#pexpand($s$, $b$, $#topen($#ov($beta$)$, $tau_k$)$)$) \
+  & quad tau' = #tclose($#ov($beta$)$, $#pexpand($s$, $b$, $#topen($#ov($beta$)$, $tau$)$)$) \
   #pexpand($s$, $b$, $#tsymb($s'$, $tau_"lit"$)$)
     &::= #tsymb($s'$, $tau_"lit"$) \
   #pexpand($s$, $b$, $#tite($s'$, $tau_0$, $tau_1$)$) &::= \

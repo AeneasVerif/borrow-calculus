@@ -18,13 +18,10 @@ mutual
 
     Besides the LLBCα-specific obligations, every BC type an LLBCα value carries
     (loan and borrow annotations, the type arguments of an ADT, the
-    type recorded by a bottom, the visible type of a function pointer) is
-    required to be well formed in BC, without closedness
-    (`BC.Value.WellFormed`): these views evolve by subtyping and
-    compatibility, which do not preserve closedness w.r.t. bound lifetimes.
-    The type a type variable stands for and the type arguments of a function
-    pointer never evolve, and are required to be closed
-    (`BC.Value.WellFormed`). -/
+    type recorded by a bottom, the visible type of a function pointer, the type a
+    type variable stands for, the type arguments of a function pointer) is
+    required to be well formed in BC (`BC.Value.WellFormed`, which only admits
+    free lifetimes outside function-pointer binders). -/
 @[typst "plocalwf" [true, true, true, true, true, true] false]
 def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (v : Value) (allowDead : Bool := false) : Prop :=
@@ -119,7 +116,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       (vis = false →
         (allowDead ∧ BC.LftDead Γ α) ∨
         ∃ γ ∈ Α, BC.LftLe Γ α γ ∧ ¬ BC.LftDead Γ γ) ∧
-      v.WellFormed D Δ Γ (if vis then insert (BC.LftVar.ofOpt α) Α else Α) allowDead
+      v.WellFormed D Δ Γ (if vis then insert α Α else Α) allowDead
   | .shrBorrow _ α₀ τ₀ α τ =>
       BC.LftLe Γ α (some α₀) ∧ BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧
       BC.Value.WellFormed D Δ.toBC τ₀ ∧ BC.Value.WellFormed D Δ.toBC τ
@@ -234,7 +231,12 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
      callability conditions, `∅` counts as live. The forget clauses are checked
      assuming the constraints `C₀` (opened with fresh lifetimes), which are
      checked when calling the pointer. The shared views of the pointer are
-     anchored on `τ_fn,0`. -/
+     anchored on `τ_fn,0`. The lifetime arguments `κ^?⃗` are optional free
+     lifetimes, one per lifetime parameter of `f` (`κs.length =
+     f_d.lifetimes.length`, the reference's vector notation). The constraints
+     `C₀` are opened as constraints between optional free lifetimes
+     (`BC.LftVarConstraint.openFree`), which is exact as `τ_fn,0` is well
+     formed (its opened constraints are closed). -/
   | .fnPtr f τs τ_fn τ_fn_0 =>
       let τs' := if allowDead then τs.map (BC.Value.endDeadLifetimes Γ) else τs
       ∃ f_d, D.HasFunDecl f f_d ∧
@@ -245,13 +247,14 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
         ∃ n C₀ τs_fn τ', τ_fn_0 = .fnPtr n C₀ τs_fn τ' ∧
           -- … and a shared supertype of the signature at some arguments `κ^?⃗`,
           -- the fresh lifetimes `β⃗` being bound by `τ_fn,0`
-          (∃ (βs : List BC.Lifetime) (κs : List (Option BC.LftVar)),
+          (∃ (βs : List BC.Lifetime) (κs : List (Option BC.Lifetime)),
             BC.Fresh n βs (Γ.lifetimes ∪ BC.Values.allLifetimes τs) ∧
-            (∀ κ ∈ κs, κ = none ∨ ∃ α, κ = some (.free α)) ∧
+            -- the vector `κ^?⃗` instantiates every lifetime parameter of `f`
+            κs.length = f_d.lifetimes.length ∧
             BC.SharedSubtype D Δ.toBC Γ (f_d.sig βs κs τs) τ_fn_0 ∧
             -- (*) the signature is callable, considering `∅` as live
             (f_d.sig βs (if allowDead then κs.map Γ.endLft else κs) τs').CallableAt
-              D Δ.toBC BC.LftLiveOpt Γ) ∧
+              (live := BC.LftLiveOpt) D Δ.toBC Γ) ∧
           BC.Value.WellFormed D Δ.toBC τ_fn ∧
           -- the conditions of `Rv-FnPtr` (BC) on the type arguments that survive
           -- the end of lifetimes
@@ -266,11 +269,11 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
             ∃ βs' : List BC.Lifetime,
               BC.Fresh n βs' (Γ.lifetimes ∪ τ_fn_0.allLifetimes ∪ BC.Values.allLifetimes τs) ∧
               BC.Forgettable D Δ.toBC
-                (Γ.extend βs' (BC.LftVarConstraint.openBody (βs'.map some) C₀)) ∅ false τ_j) ∧
+                (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀)) ∅ false τ_j) ∧
           /- (*) the type arguments marked as callable are callable, considering `∅`
              as live -/
           (∀ j τ_j, τs'[j]? = some τ_j → f_d.callableClause j = true →
-            τ_j.CallableAt D Δ.toBC BC.LftLiveOpt Γ) ∧
+            τ_j.CallableAt (live := BC.LftLiveOpt) D Δ.toBC Γ) ∧
           /- (*) for every fresh lifetime `γ` added below every live lifetime, the
              move and forget clauses of `f_d` hold for some well-formed
              `γ`-instances `τ'_j ∈ {∅ ↦ γ}^?(τ_j)` of the type arguments, the
@@ -283,7 +286,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
                 BC.Fresh n βs'
                   ((Γ.freshBelow γ).lifetimes ∪ τ_fn_0.allLifetimes ∪ τ'_j.allLifetimes) ∧
                 BC.Forgettable D Δ.toBC
-                  ((Γ.freshBelow γ).extend βs' (BC.LftVarConstraint.openBody (βs'.map some) C₀))
+                  ((Γ.freshBelow γ).extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀))
                   ∅ false τ'_j)) ∧
           -- the visible type is a function-pointer type above the (well-formed)
           -- pinned initial visible type

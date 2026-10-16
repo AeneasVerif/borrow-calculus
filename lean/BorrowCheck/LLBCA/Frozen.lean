@@ -8,46 +8,53 @@ namespace BorrowCheck.LLBCA
 
 /-! Frozen payload checks for call framing. -/
 
-/-- A lifetime of a BC type is frozen, or bound by an enclosing function-pointer
-    binder (bound lifetimes are not part of `Γ`, and are instantiated with
-    frozen lifetimes when the pointer is called). -/
-def LftFrozenOrBound (Γ : BC.LftCtx) : Option BC.LftVar → Prop
-  | some (.bound _) => True
-  | α => BC.LftFrozenOpt Γ α
-
 /-- Every inspected lifetime in a BC type is concrete and frozen. Bottom and
     unfolded constructor annotations are layout-only, so their lifetimes are ignored, as in
-    `BC.Value.AllFrozen`, `BC.Value.AllValidLifetimes` and `Value.noLifetimeFor`. -/
+    `BC.Value.AllFrozen`, `BC.Value.AllValidLifetimes` and `Value.noLifetimeFor`.
+
+    Frozenness is only defined on optional free lifetimes (`doc/BC/01-grammar.typ`,
+    ⚠ Convention): a lifetime is seen as an optional free lifetime
+    (`BC.LftVar.toFree?`), a bound lifetime being seen as `∅`, which is not
+    frozen. The binder of a function pointer is opened with fresh lifetimes,
+    which are frozen in the extended context (`BC.LftCtx.addFrozen`): they are
+    instantiated with frozen lifetimes when the pointer is called. -/
 def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
   | .lit _ => True
   | .var _ => True
   | .tuple τs => ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
   | .mutBorrow α τ_p τ_c =>
-      LftFrozenOrBound Γ α ∧
+      BC.LftFrozenOpt Γ (BC.LftVar.toFree? α) ∧
       BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_c
   | .shrBorrow α τ =>
-      LftFrozenOrBound Γ α ∧ BCValueAllFrozenDeep Γ τ
+      BC.LftFrozenOpt Γ (BC.LftVar.toFree? α) ∧ BCValueAllFrozenDeep Γ τ
   | .mutLoan α τ =>
-      LftFrozenOrBound Γ α ∧ BCValueAllFrozenDeep Γ τ
+      BC.LftFrozenOpt Γ (BC.LftVar.toFree? α) ∧ BCValueAllFrozenDeep Γ τ
   | .shrLoan α τ =>
-      LftFrozenOrBound Γ α ∧ BCValueAllFrozenDeep Γ τ
+      BC.LftFrozenOpt Γ (BC.LftVar.toFree? α) ∧ BCValueAllFrozenDeep Γ τ
   | .resBorrow α τ_p β τ_f =>
-      LftFrozenOrBound Γ α ∧ LftFrozenOrBound Γ β ∧
+      BC.LftFrozenOpt Γ (BC.LftVar.toFree? α) ∧ BC.LftFrozenOpt Γ (BC.LftVar.toFree? β) ∧
         BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_f
   | .resLoan α τ_p τ_c β τ_f =>
-      LftFrozenOrBound Γ α ∧ LftFrozenOrBound Γ β ∧
+      BC.LftFrozenOpt Γ (BC.LftVar.toFree? α) ∧ BC.LftFrozenOpt Γ (BC.LftVar.toFree? β) ∧
         BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_c ∧
         BCValueAllFrozenDeep Γ τ_f
   | .box τ => BCValueAllFrozenDeep Γ τ
   | .adt _ αs τs =>
-      (∀ α ∈ αs, LftFrozenOrBound Γ α) ∧ (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
+      (∀ α ∈ αs, BC.LftFrozenOpt Γ (BC.LftVar.toFree? α)) ∧ (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
   | .cons _ _ _ υs => ∀ υ ∈ υs, BCValueAllFrozenDeep Γ υ
   | .bot _ => True
-  | .fnPtr _ C τs τ =>
-      (∀ α ∈ BC.LftVarConstraint.lifetimes C, α ∈ Γ.frozen) ∧
-        (∀ τ' ∈ τs, BCValueAllFrozenDeep Γ τ') ∧ BCValueAllFrozenDeep Γ τ
+  | .fnPtr n C τs τ =>
+      ∃ βs : List Lifetime,
+        BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) ∧
+        BC.LftVarConstraint.Closed (BC.LftVarConstraint.openBody (βs.map some) C) ∧
+        (∀ α ∈ BC.LftVarConstraint.lifetimes (BC.LftVarConstraint.openBody (βs.map some) C),
+          α ∈ (Γ.addFrozen βs).frozen) ∧
+        (∀ τ' ∈ τs, BCValueAllFrozenDeep (Γ.addFrozen βs) (τ'.openBody (βs.map some))) ∧
+        BCValueAllFrozenDeep (Γ.addFrozen βs) (τ.openBody (βs.map some))
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => BCValueAllFrozenDeep Γ τ₀ ∧ BCValueAllFrozenDeep Γ τ₁
+  termination_by τ => τ.size
+  decreasing_by value_size_decreasing
 
 mutual
 /-- Every inspected lifetime in an LLBCα value is concrete and frozen.

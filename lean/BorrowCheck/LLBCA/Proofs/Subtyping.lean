@@ -282,7 +282,7 @@ theorem subtypedValSequence.exists_chain {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨[v], by simp, by simp⟩
   | cons τ τ_seq ih =>
       simp only [subtypedValSequence] at h
-      obtain ⟨v', hle, hto, hrest⟩ := h
+      obtain ⟨v', hle, hto, _hvalid, hrest⟩ := h
       obtain ⟨vl, hlen, hfirst, hlast, hles, htos⟩ := ih hrest
       refine ⟨v :: vl, ?_, ?_, ?_, ?_, ?_⟩
       · simp [hlen]
