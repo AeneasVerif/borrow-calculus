@@ -317,8 +317,22 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
         | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv
         | fnPtr hv => cases hv
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · intro he
+        have hbc : (BC.Value.resLoan α p c β f).Endable D Δ.toBC (Γ.killSet Alpha) := by
+          simpa only [Value.Endable] using he
+        simp only [Value.Endable, BC.Value.Endable, endLftOpt_coe, normalize_dead] at he ⊢
+        refine ⟨he.1, he.2.1, ?_⟩
+        intro hd
+        obtain ⟨hpc, -, hp, hc, -⟩ := BC.Value.WellFormedL.resLoan_iff.mp hw₀.2.1.toL
+        have hlcv : (BC.Value.resLoan α p c β f).LCv [] := by
+          have h := (toBC_allLive (hw₀.weak hinv.wellFormed.declsWf)
+            (hinv.allValid.read hread) rfl).toLCv
+          simpa only [Value.toBC] using h
+        obtain ⟨ht, hf⟩ := (hbc.2.2 hd).mutBorrow_selfBot_currentRec hinv.wellFormed.declsWf
+          (BC.Value.WellFormedL.mutBorrow_iff.mpr ⟨hpc, hp, hc⟩)
+          ⟨hlcv.1, hlcv.2.1, hlcv.2.2.1⟩
+        rw [BC.LftCtx.kill_eq_of_dead hd] at ht
+        exact .bot rfl rfl (.mutBorrow rfl (ht.mono (BC.Ctx.Le.kill_self _ _)) hf) (.refl rfl)
       · intro hf
         exact (hmem ⟨frozenOpt_valid hf.1, frozenOpt_valid hf.2.1⟩).elim
       · simp only [Value.toBC]

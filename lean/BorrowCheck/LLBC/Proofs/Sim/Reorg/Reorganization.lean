@@ -742,8 +742,62 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst π'
       exact ⟨Ω'_l, .resBorrowCyclic hll hrb hwriteCut hw, hrel, htargetMemory⟩
   | cyclicResBorrowMutReturn hl hb hd hcut hsp hsrc houter hsf hβ hv hwrite =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      rename_i π_l π_src P vis ℓ Α_c β₀ β_l β_b β' f b₀ b p ts ps current cut vp vf result source
+        Psrc Α
+      subst hv
+      obtain ⟨π_l_l, wl, hπl, hll, hrl⟩ := hl.toLLBC hEnv
+      obtain ⟨τ_l, wc, rfl, hrc, hAnnL⟩ := ToLLBC.cases_iff.mp hrl
+      obtain ⟨Q, wb, hQ, hrb, hrelB⟩ := hb.toLLBC hrc
+      obtain ⟨τ_b, rfl, hAnnB⟩ := ToLLBC.cases_iff.mp hrelB
+      have hwc := (hweakEnv.read hl).1
+      have hwb := hwc.read hb
+      have hlatest := weak_latestFutureWF hwb.2.2.2.2.1 hwb.2.2.2.2.2
+      have hbot : (Value.deadMutBorrow none b₀ b p (latestFuture p ps)).WeakWellFormed D Δ :=
+        ⟨hwb.1.trans hlatest.2, hwb.2.1, hlatest.1, hwb.2.2.1, hwb.2.2.2.1, hlatest.2,
+          hwb.2.2.2.2.1⟩
+      have hcutCompat : BC.Compat D (Value.cyclicResBorrow ℓ Α_c β₀ β_b b₀ b p ps).toBC
+          (Value.deadMutBorrow none b₀ b p (latestFuture p ps)).toBC := by
+        simp only [Value.toBC]
+        exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+      have hwcut := hcut.weakWellFormed hm.declsWf hweakEnv.tyVarsWf hwc hbot hb hcutCompat
+      have hbf := Call.compat_subst (σ := Δ.layoutSubst) hm.declsWf hwb.2.1.arityOk hwb.1
+      have hbp := Call.compat_subst (σ := Δ.layoutSubst) hm.declsWf hwb.2.2.2.2.1.arityOk
+        hlatest.2
+      have hcutRel : ToLLBC D Δ (.deadMutBorrow none b₀ b p (latestFuture p ps))
+          (.bot (.mutBorrow none τ_b τ_b)) := by
+        refine .deadMutBorrow rfl ?_ rfl
+        simp only [BC.Value.subst]
+        exact .mutBorrow rfl rfl (hbf.trans hAnnB) (hbp.symm.trans hAnnB)
+      obtain ⟨Q', wcut, hQ', hcut_l, hrCut⟩ := hcut.toLLBC hrc hcutRel
+      have heQ := Option.some.inj (hQ'.symm.trans hQ)
+      subst Q'
+      have hmcut := Value.MemoryWf.of_weak hm.declsWf hweakEnv.tyVarsWf hwcut
+      obtain ⟨wp, hrP, hcP, hmP⟩ := subtyped_sequence_value hm.declsWf hsp hmcut hrCut hwcut
+      have hwp := hsp.weak_value hm.declsWf hwcut
+      obtain ⟨wf, hrF, hcF, hmF⟩ := subtyped_sequence_value hm.declsWf hsf hmP hrP hwp
+      obtain ⟨C, hC, hpath⟩ := EnvContext.of_read hll
+      have hcutWrite : LLBC.EnvWrite Ω_l π_l_l wcut (C.plug wcut) := by
+        simpa only [hC, hpath] using C.write (.cyclicResLoan ℓ τ_l wc) wcut
+      have hnative : LLBC.Reorg D Ω_l (C.plug wcut) :=
+        .cyclicResBorrowEnd hll hrb
+          (by simp [LLBC.Value.HasLayout, LLBC.Value.layout, LLBC.erasedLifetime])
+          hcut_l hcutWrite
+      have hallowed : C.Allowed Ω.loanSet := by
+        apply EnvContext.allowed_of_cover (w := .cyclicResLoan ℓ τ_l wc)
+        simpa only [hC] using covers_related hEnv
+      have hfinalRel : ToLLBC D Δ (if vis then .fakeMutLoan β' vf else vf) wf := by
+        cases vis with
+        | false => exact hrF
+        | true => exact .fakeMutLoan rfl hrF
+      obtain ⟨π', Ω'_l, hπ', hw, hrel⟩ := hwrite.toLLBC hEnv hfinalRel
+      have heπ := Option.some.inj (hπ'.symm.trans hπl)
+      subst π'
+      have hwCtx : LLBC.EnvWrite Ω_l π_l_l wf (C.plug wf) := by
+        simpa only [hC, hpath] using C.write (.cyclicResLoan ℓ τ_l wc) wf
+      have he := target_env_write_det hw hwCtx
+      subst Ω'_l
+      exact ⟨_, hnative.trans ((hcP.trans hcF (Finset.Subset.refl _)).contextual C hallowed),
+        hrel, htargetMemory⟩
   | deadMutBorrow hr hw =>
       rename_i π α τ_p_0 τ_p τ_c_0 τ_c
       have hweak := hweakEnv.read hr
@@ -884,11 +938,19 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
         exact ⟨_, .lit rfl rfl, ValueChange.refl D Ω.loanSet _,
           Value.MemoryWf.of_weak hm.declsWf hweak.tyVarsWf (by trivial)⟩
   | addIfThenElseTrue hf hp hc hl ht hw hΓ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      apply value_write_transfer hm hEnv hp.read_at_output hw
+        (by simp [Value.toBC, BC.Value.shape])
+      intro w hv
+      exact ⟨w, .ifThenElse rfl hv, ValueChange.refl D Ω.loanSet w,
+        Value.MemoryWf.of_weak hm.declsWf hweak.tyVarsWf
+          ⟨hweak.read hp.read_at_output, ht, hc, .refl rfl, ht⟩⟩
   | addIfThenElseFalse hf hp hc hl ht hw hΓ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      apply value_write_transfer hm hEnv hp.read_at_output hw
+        (by simpa [Value.toBC, BC.Value.shape] using hc.toShape)
+      intro w hv
+      exact ⟨w, .ifThenElse rfl hv, ValueChange.refl D Ω.loanSet w,
+        Value.MemoryWf.of_weak hm.declsWf hweak.tyVarsWf
+          ⟨hweak.read hp.read_at_output, ht, hc, .refl rfl, ht⟩⟩
   | subtype hΓ hs hvalid => exact envSubtype_transfer hm hs hEnv hweak.bindingsWf
   | equiv hle hge hΩ =>
       subst Ω'
@@ -946,13 +1008,14 @@ private theorem ConditionalPath.functional {cut source target target' : Path}
     target = target' := by
   rcases h with ⟨hn, he⟩ | ⟨Q, hs, ht⟩
   · rcases h' with ⟨hn', he'⟩ | ⟨Q, hs, ht⟩
-    · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+    · exact he.trans he'.symm
     · exact (hn (hs ▸ ⟨rfl, List.prefix_append _ _⟩)).elim
   · rcases h' with ⟨hn, he⟩ | ⟨Q', hs', ht'⟩
     · exact (hn (hs ▸ ⟨rfl, List.prefix_append _ _⟩)).elim
-    · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+    · have he := congrArg Path.projs (hs.symm.trans hs')
+      have hQ : Q = Q' := List.append_cancel_left he
+      subst Q'
+      exact ht.trans ht'.symm
 
 theorem conditional_write_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {cut : Path} {s : SymbolId}
@@ -961,8 +1024,62 @@ theorem conditional_write_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : EnvWrite Ω cut (.ifThenElse s b v τ τ) Ω')
     (ht : τ.WellFormed D Δ.toBC) (hc : BC.Compat D v.toBC τ) :
     Ω'.WeakWellFormed D Δ Γ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  have hnew : (Value.ifThenElse s b v τ τ).WeakWellFormed D Δ :=
+    ⟨hs.read hr, ht, hc, .refl rfl, ht⟩
+  have hshape : v.toBC.shape = (Value.ifThenElse s b v τ τ).toBC.shape := by
+    cases b with
+    | false => simpa [Value.toBC, BC.Value.shape] using hc.toShape
+    | true => simp [Value.toBC, BC.Value.shape]
+  have hcompat := BC.Compat.ofShapeRec (hs.read hr).toBC hnew.toBC hshape
+  have hbindings := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hnew hr hcompat
+  apply hs.relocate_heads hbindings (ConditionalPath cut)
+  · intro π u hu hhead
+    by_cases hunder : cut.IsPrefix π
+    · obtain ⟨Q, hQ⟩ := PathElems.isPrefix_exists_append hunder.2
+      have hπ : π = cut ++ Q := congrArg₂ Path.mk hunder.1.symm hQ
+      subst π
+      obtain ⟨mid, hmid, hchild⟩ := hu.split
+      have he := hmid.det hr
+      subst mid
+      exact ⟨cut ++ (.ifThenElse :: Q), u,
+        hw.readback.append (.ifThenElse rfl rfl hchild),
+        .inr ⟨Q, rfl, rfl⟩, rfl, rfl⟩
+    · obtain ⟨u', hu', hloan, hborrow⟩ :=
+        hw.weak_heads_outside hs.declsWf hs.tyVarsWf hbindings hr hcompat hu hunder
+      exact ⟨π, u', hu', .inl ⟨hunder, rfl⟩, hloan, hborrow⟩
+  · intro ρ u hu hhead
+    rcases hw.read_cases hu with ⟨hd, hold⟩ | ⟨Q, he, hread⟩ |
+      ⟨Q, he, hn, old, hold, hwrite⟩
+    · exact ⟨ρ, u, hold, .inl ⟨hd.1, rfl⟩, rfl, rfl⟩
+    · subst ρ
+      cases Q with
+      | nil =>
+          have he := hread.det (.base rfl rfl)
+          subst u
+          simp [Value.loanId, Value.mutBorrowId] at hhead
+      | cons e Q =>
+          obtain ⟨child, hchild, hrest⟩ := Read.cons_iff.mp hread
+          cases e with
+          | ifThenElse =>
+              simp only [Value.childAt, Option.some.injEq] at hchild
+              subst child
+              exact ⟨cut ++ Q, u, hr.append hrest, .inr ⟨Q, rfl, rfl⟩, rfl, rfl⟩
+          | var | deref | loan | bot | cycle | field =>
+              simp [Value.childAt] at hchild
+    · have hinner := EnvRead.inside_from_prefix hold hr he
+      have hheads := hwrite.weak_heads_ancestor hs.declsWf hs.tyVarsWf
+        hinner hn (hs.read hold) hcompat
+      have houtside : ¬ cut.IsPrefix ρ := by
+        intro hp
+        have hlen := List.IsPrefix.length_le hp.2
+        have heq := congrArg (fun p : Path => p.projs.length) he
+        change cut.projs.length = (ρ.projs ++ Q).length at heq
+        simp only [List.length_append] at heq
+        have hnon := List.length_pos_iff.mpr hn
+        omega
+      exact ⟨ρ, old, hold, .inl ⟨houtside, rfl⟩, hheads⟩
+  · intro π ρ ρ' u u' hR hR' hu hu' hbot hbot'
+    exact (ConditionalPath.functional hR hR').symm
 
 theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} (he : DirectReorg D Δ Γ Ω Γ' Ω')

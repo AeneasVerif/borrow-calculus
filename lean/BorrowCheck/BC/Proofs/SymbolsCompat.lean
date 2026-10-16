@@ -39,6 +39,72 @@ theorem Value.substSymbols_openLft (σ : SymbolId → SymbolId)
   | symbolic s l => simp only [Value.openLft, Value.substSymbols]
   | ifThenElse s a b iha ihb => simp only [Value.openLft, Value.substSymbols, iha, ihb]
 
+/-- Renaming symbols commutes with closing a binder. -/
+theorem Value.substSymbols_closeLft (σ : SymbolId → SymbolId)
+    (βs : List Lifetime) (v : Value) (k : Nat) :
+    (v.closeLft k βs).substSymbols σ = (v.substSymbols σ).closeLft k βs := by
+  induction v using Value.induct generalizing k with
+  | lit => simp only [Value.closeLft, Value.substSymbols]
+  | var => simp only [Value.closeLft, Value.substSymbols]
+  | tuple vs ih =>
+      simp only [Value.closeLft, Value.substSymbols, List.map_map, Value.tuple.injEq]
+      exact List.map_congr_left fun v hv => ih v hv k
+  | mutBorrow α p c ihp ihc => simp only [Value.closeLft, Value.substSymbols, ihp, ihc]
+  | shrBorrow α v ih => simp only [Value.closeLft, Value.substSymbols, ih]
+  | mutLoan α v ih => simp only [Value.closeLft, Value.substSymbols, ih]
+  | shrLoan α v ih => simp only [Value.closeLft, Value.substSymbols, ih]
+  | resBorrow α p β f ihp ihf => simp only [Value.closeLft, Value.substSymbols, ihp, ihf]
+  | resLoan α p c β f ihp ihc ihf =>
+      simp only [Value.closeLft, Value.substSymbols, ihp, ihc, ihf]
+  | box v ih => simp only [Value.closeLft, Value.substSymbols, ih]
+  | adt T αs vs ih =>
+      simp only [Value.closeLft, Value.substSymbols, List.map_map, Value.adt.injEq, true_and]
+      exact List.map_congr_left fun v hv => ih v hv k
+  | cons T n ts vs iht ihv =>
+      simp only [Value.closeLft, Value.substSymbols, List.map_map, Value.cons.injEq, true_and]
+      exact List.map_congr_left fun v hv => ihv v hv k
+  | bot v _ => simp only [Value.closeLft, Value.substSymbols]
+  | fnPtr n C τs τ ihs ih =>
+      simp only [Value.closeLft, Value.substSymbols, List.map_map, Value.fnPtr.injEq, true_and,
+        ih]
+      exact ⟨List.map_congr_left fun v hv => ihs v hv (k + 1), trivial⟩
+  | symbolic s l => simp only [Value.closeLft, Value.substSymbols]
+  | ifThenElse s a b iha ihb => simp only [Value.closeLft, Value.substSymbols, iha, ihb]
+
+theorem Value.substSymbols_closeBody (σ : SymbolId → SymbolId)
+    (βs : List Lifetime) (v : Value) :
+    (v.closeBody βs).substSymbols σ = (v.substSymbols σ).closeBody βs :=
+  Value.substSymbols_closeLft σ βs v 0
+
+/-- Renaming symbols does not change the lifetimes of a value. -/
+theorem Value.allLifetimes_substSymbols (σ : SymbolId → SymbolId) (v : Value) :
+    (v.substSymbols σ).allLifetimes = v.allLifetimes := by
+  have hlist : ∀ τs : List Value,
+      (∀ τ ∈ τs, (τ.substSymbols σ).allLifetimes = τ.allLifetimes) →
+      (τs.map (Value.substSymbols σ)).foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ =
+        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ := by
+    intro τs ih
+    rw [List.foldl_map]
+    exact List.foldl_ext _ _ _ (fun acc τ hτ => by rw [ih τ hτ])
+  induction v using Value.induct with
+  | lit => simp only [Value.substSymbols]
+  | var => simp only [Value.substSymbols]
+  | tuple vs ih => simp only [Value.substSymbols, Value.allLifetimes, hlist vs ih]
+  | mutBorrow α p c ihp ihc => simp only [Value.substSymbols, Value.allLifetimes, ihp, ihc]
+  | shrBorrow α v ih => simp only [Value.substSymbols, Value.allLifetimes, ih]
+  | mutLoan α v ih => simp only [Value.substSymbols, Value.allLifetimes, ih]
+  | shrLoan α v ih => simp only [Value.substSymbols, Value.allLifetimes, ih]
+  | resBorrow α p β f ihp ihf => simp only [Value.substSymbols, Value.allLifetimes, ihp, ihf]
+  | resLoan α p c β f ihp ihc ihf =>
+      simp only [Value.substSymbols, Value.allLifetimes, ihp, ihc, ihf]
+  | box v ih => simp only [Value.substSymbols, Value.allLifetimes, ih]
+  | adt T αs vs ih => simp only [Value.substSymbols, Value.allLifetimes, hlist vs ih]
+  | cons T n ts vs iht ihv => simp only [Value.substSymbols, Value.allLifetimes, hlist vs ihv]
+  | bot v _ => simp only [Value.substSymbols]
+  | fnPtr n C τs τ ihs ih => simp only [Value.substSymbols, Value.allLifetimes, hlist τs ihs, ih]
+  | symbolic s l => simp only [Value.substSymbols, Value.allLifetimes]
+  | ifThenElse s a b iha ihb => simp only [Value.substSymbols, Value.allLifetimes, iha, ihb]
+
 /-- Symbol interpretation preserves the layout of a value whose lifetime-insensitive
 part is well formed, including unchanged bottom and constructor layout annotations. -/
 theorem Value.WellFormedL.compat_substSymbols {D : DeclCtx} {Δ : TyVarCtx}

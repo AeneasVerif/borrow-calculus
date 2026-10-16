@@ -20,8 +20,12 @@ theorem Env.ReservedRecordsRel.weak_rlRbCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hl : EnvRead Ω' π_l (.resLoan res ℓ α_l₀ α_l p_l vc vis β_l₀ β_l f_l ts_l))
     (hb : EnvRead Ω' π_b (.resBorrow res_b ℓ α_b₀ α_b p_b ts_b β_b₀ β_b f_b_0 f_b)) :
     BC.Compat D f_l f_b := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  obtain ⟨ρ_l, res₀, vis₀, a₀, p₀, c₀, b₀, ts₀, hl₀, hp, hpos, htrace⟩ :=
+    h.resLoan_origin hl
+  obtain ⟨ρ_b, res_b₀, a₁, ts₁, b₁, g₁, f₁, hb₀, hf, hpos', htrace'⟩ :=
+    h.resBorrow_origin hb
+  have hfb := (hb.weak_value hw).2.2.1
+  exact (hs.rlRbCompat hl₀ hb₀).trans (hf.toCompatRec hs.declsWf hfb.toL).symm
 
 theorem Env.ReservedRecordsRel.weak_crlCrbCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
@@ -33,8 +37,10 @@ theorem Env.ReservedRecordsRel.weak_crlCrbCompat {D : BC.DeclCtx} {Δ : TyVarCtx
     (hl : EnvRead Ω' π_l (.cyclicResLoan vis ℓ Α_c β_l₀ β_l f_l ts_l vc))
     (hb : EnvRead Ω' π_b (.cyclicResBorrow ℓ Α_c β_b₀ β_b f_b_0 f_b p ts_b)) :
     BC.Compat D f_l f_b := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  obtain ⟨ρ_l, vis₀, b₀, ts₀, hl₀, hpos, htrace⟩ := h.cyclicResLoan_origin hl
+  obtain ⟨ρ_b, b₁, ts₁, g₁, f₁, hb₀, hf, hpos', htrace'⟩ := h.cyclicResBorrow_origin hb
+  have hfb := (hb.weak_value hw).2.1
+  exact (hs.crlCrbCompat hl₀ hb₀).trans (hf.toCompatRec hs.declsWf hfb.toL).symm
 
 theorem EnvSubtypeAux.lookup_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Λ : Finset LoanId} {es es' : List EnvElem} {i : Nat} {v : Value}
@@ -42,9 +48,7 @@ theorem EnvSubtypeAux.lookup_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     ∃ v' Λ', (Env.mk es').lookup i = some v' ∧ Λ ⊆ Λ' ∧
       Subtype D Δ Γ ∅ Λ' v v' := by
   induction es generalizing Λ es' i with
-  | nil =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | nil => simp [Env.lookup, Env.bindings] at hl
   | cons e es ih =>
       cases es' with
       | nil =>

@@ -3,6 +3,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.RetargetComplete
 public import BorrowCheck.BC.Proofs.EndableSubst
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 @[expose] public section
 
@@ -36,12 +37,9 @@ private theorem BC.Values.AllValidLifetimes.of_mem {Γ : LftCtx}
     {τs : List BC.Value} (h : ∀ τ ∈ τs, BC.Value.AllValidLifetimes Γ τ) :
     BC.Values.AllValidLifetimes Γ τs := by
   induction τs with
-  | nil =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | nil => exact BC.Values.AllValidLifetimes.ofUnfoldStep trivial
   | cons τ τs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact (BC.Values.AllValidLifetimes.ofUnfoldStep ⟨h τ (by simp), ih (fun σ hσ => h σ (by simp [hσ]))⟩)
 
 /-- A physically reached folded ADT can be unfolded to its declared constructor
     at exactly the index supplied by its local well-formedness proof.

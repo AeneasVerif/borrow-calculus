@@ -142,8 +142,8 @@ theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.toBC, BC.Value.resLoan.injEq] at he
       exact (dead_not_nonempty (he.1 ▸ hw.1) ha).elim
   | fnPtr f τs τ_fn =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.toBC] at he
+      exact (Value.WellFormed.visibleFnPtr_foreign_absurd hw (by rw [he]; rfl)).elim
   | mutLoan vis =>
       cases vis with
       | false => exact ((hw.2.1 rfl).not_live hal.2.1).elim

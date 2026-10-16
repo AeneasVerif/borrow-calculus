@@ -171,15 +171,21 @@ private theorem write_valid {Ξ : BC.LftCtx} {v new out : BC.Value} {P : BC.Path
     -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
     sorry
   | derefMutBorrow hv₀ hp ho h ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv₀; subst ho
+      have hv_u := hv
+      rw [BC.Value.AllValidLifetimes] at hv_u
+      exact (by rw [BC.Value.AllValidLifetimes]; exact ⟨hv_u.1, hv_u.2.1, ih hv_u.2.2 hn⟩)
   | derefShrBorrow hv₀ hp ho h ih
   | mutLoan hv₀ hp ho h ih | shrLoan hv₀ hp ho h ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv₀; subst ho
+      have hv_u := hv
+      rw [BC.Value.AllValidLifetimes] at hv_u
+      exact (by rw [BC.Value.AllValidLifetimes]; exact ⟨hv_u.1, ih hv_u.2 hn⟩)
   | resLoan hv₀ hp ho h ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv₀; subst ho
+      have hv_u := hv
+      rw [BC.Value.AllValidLifetimes] at hv_u
+      exact (by rw [BC.Value.AllValidLifetimes]; exact ⟨hv_u.1, hv_u.2.1, hv_u.2.2.1, ih hv_u.2.2.2.1 hn, hv_u.2.2.2.2⟩)
   | fieldTuple hv₀ hg hp ho h ih | fieldCons hv₀ hg hp ho h ih =>
       subst hv₀; subst ho
       rw [BC.Value.AllValidLifetimes, values_valid_iff] at hv ⊢
@@ -598,8 +604,7 @@ private theorem direct_symbolic_collision {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | addIfThenElseTrue hg ha hc hl hv hw hΓ =>
       subst Ξ'
       rcases hstate with hvalid | ⟨hs, hn⟩
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · exact Or.inl (envWrite_valid hw hvalid (by rw [BC.Value.AllValidLifetimes]; exact ⟨envAccess_valid ha hvalid, hl⟩))
       · have hm := envWrite_symbols hw (envAccess_read ha)
           (by intro x hx; simp only [BC.Value.symbols, Finset.mem_union]; exact Or.inl (Or.inr hx))
         refine Or.inr ⟨hm hs, ?_⟩
@@ -610,8 +615,7 @@ private theorem direct_symbolic_collision {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | addIfThenElseFalse hg ha hc hl hv hw hΓ =>
       subst Ξ'
       rcases hstate with hvalid | ⟨hs, hn⟩
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · exact Or.inl (envWrite_valid hw hvalid (by rw [BC.Value.AllValidLifetimes]; exact ⟨hl, envAccess_valid ha hvalid⟩))
       · have hm := envWrite_symbols hw (envAccess_read ha)
           (by intro x hx; simp only [BC.Value.symbols, Finset.mem_union]; exact Or.inr hx)
         refine Or.inr ⟨hm hs, ?_⟩

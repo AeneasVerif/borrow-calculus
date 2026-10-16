@@ -977,8 +977,25 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           subst heq hname
           exact SnapErasure.pullback_var hargs (.mutBorrow hc) hi hle hf hF G
       | @mutBorrow _ _ _ _ ℓ fp fc heq hℓ hfp hfc =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+        subst heq
+        have hw := Value.WellFormed.mutBorrow_iff.mp hv.wf
+        obtain ⟨ℓ', rfl⟩ := Option.ne_none_iff_exists'.mp (by have hne := hv.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.1)
+        obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2.2.2
+        simp only [Value.substDecl, TypeDecl.substLftVar, Value.mutBorrow.injEq] at hf
+        obtain ⟨rfl, rfl, rfl⟩ := hf
+        have hα : LftLe Γ (T_d.lftArg αs' (T_d.lifetimes[i]).name)
+            (T_d.lftArg αs (T_d.lifetimes[i]).name) := LftComp.of_le hle (hlft i hi)
+        obtain ⟨e, he, hs⟩ := ih rfl ⟨hfc, hw.2.2.1, (by
+            have hne := hv.noEmpty
+            simp only [Value.noEmptyLifetime] at hne
+            exact hne.2.2)⟩ (SnapErasure.filterLe_subsumed hα hF)
+          (LftSet.filterLe Γ (T_d.lftArg αs (T_d.lifetimes[i]).name) G)
+        simp only [Value.substDecl, TypeDecl.substLftVar]
+        exact ⟨_, .mutBorrow he,
+          .mutBorrow rfl rfl hα (hsub ⟨hfp, hw.2.1, (by
+              have hne := hv.noEmpty
+              simp only [Value.noEmptyLifetime] at hne
+              exact hne.2.1)⟩).out_contra hs⟩
       | _ => subst_vars; simp [Value.substDecl] at hf
   | @mutLoan F₁ αt τt τt' h ih =>
       intro f hf hv F₂ hF G
@@ -988,8 +1005,18 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           subst heq hname
           exact SnapErasure.pullback_var hargs (.mutLoan h) hi hle hf hF G
       | @mutLoan _ _ _ _ ℓ f₀ heq hℓ hf₀ =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+        subst heq
+        have hw := Value.WellFormed.mutLoan_iff.mp hv.wf
+        obtain ⟨ℓ', rfl⟩ := Option.ne_none_iff_exists'.mp (by have hne := hv.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.1)
+        obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2
+        simp only [Value.substDecl, TypeDecl.substLftVar, Value.mutLoan.injEq] at hf
+        obtain ⟨rfl, rfl⟩ := hf
+        obtain ⟨e, he, hs⟩ := ih rfl ⟨hf₀, hw.1, (by
+            have hne := hv.noEmpty
+            simp only [Value.noEmptyLifetime] at hne
+            exact hne.2)⟩ hF G
+        simp only [Value.substDecl, TypeDecl.substLftVar]
+        exact ⟨_, .mutLoan he, .mutLoan rfl rfl (LftComp.of_le hle (hlft i hi)) hs⟩
       | _ => subst_vars; simp [Value.substDecl] at hf
   | @shrLoanKeep F₁ δt τt τt' h ih =>
       intro f hf hv F₂ hF G
@@ -999,8 +1026,19 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           subst heq hname
           exact SnapErasure.pullback_var hargs (.shrLoanKeep h) hi hle hf hF G
       | @shrLoanRegular _ _ _ ℓ f₀ heq hℓ hf₀ =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+        subst heq
+        have hw := Value.WellFormed.shrLoan_iff.mp hv.wf
+        obtain ⟨ℓ', rfl⟩ := Option.ne_none_iff_exists'.mp (by have hne := hv.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.1)
+        obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2
+        simp only [Value.substDecl, TypeDecl.substLftVar, Value.shrLoan.injEq] at hf
+        obtain ⟨rfl, rfl⟩ := hf
+        obtain ⟨e, he, hs⟩ := ih rfl ⟨hf₀, hw.1, (by
+            have hne := hv.noEmpty
+            simp only [Value.noEmptyLifetime] at hne
+            exact hne.2)⟩ hF
+          (insert (T_d.lftArg αs' (T_d.lifetimes[i]).name) G)
+        simp only [Value.substDecl, TypeDecl.substLftVar]
+        exact ⟨_, .shrLoanKeep he, .shrLoan rfl rfl (LftComp.of_le hle (hlft i hi)) hs⟩
       | _ => subst_vars; simp [Value.substDecl] at hf
   | @shrLoanDrop F₁ δt τt τt' hδ h ih =>
       intro f hf hv F₂ hF G
@@ -1010,8 +1048,22 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           subst heq hname
           exact SnapErasure.pullback_var hargs (.shrLoanDrop hδ h) hi hle hf hF G
       | @shrLoanRegular _ _ _ ℓ f₀ heq hℓ hf₀ =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+        subst heq
+        have hw := Value.WellFormed.shrLoan_iff.mp hv.wf
+        obtain ⟨ℓ', rfl⟩ := Option.ne_none_iff_exists'.mp (by have hne := hv.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.1)
+        obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2
+        simp only [Value.substDecl, TypeDecl.substLftVar, Value.shrLoan.injEq] at hf
+        obtain ⟨rfl, rfl⟩ := hf
+        obtain ⟨e, he, hs⟩ := ih rfl ⟨hf₀, hw.1, (by
+            have hne := hv.noEmpty
+            simp only [Value.noEmptyLifetime] at hne
+            exact hne.2)⟩ hF G
+        obtain ⟨γ, hγ, hδγ⟩ := hδ
+        obtain ⟨γ', hγ', hγγ'⟩ := hF γ hγ
+        have hle' : LftLe Γ (T_d.lftArg αs (T_d.lifetimes[i]).name)
+            (T_d.lftArg αs' (T_d.lifetimes[i]).name) := LftComp.of_le hle (hlft i hi)
+        simp only [Value.substDecl, TypeDecl.substLftVar]
+        exact ⟨e, .shrLoanDrop ⟨γ', hγ', (hle'.trans hδγ).trans hγγ'⟩ he, hs⟩
       | _ => subst_vars; simp [Value.substDecl] at hf
   | @resBorrow F₁ αt βt pt pt' ft hp ih =>
       intro f hf hv F₂ hF G
@@ -1021,8 +1073,27 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           subst heq hname
           exact SnapErasure.pullback_var hargs (.resBorrow hp) hi hle hf hF G
       | @resBorrow _ _ _ _ a b fp ff heq hαℓ hβℓ hfp hff =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+        subst heq
+        have hw := Value.WellFormed.resBorrow_iff.mp hv.wf
+        obtain ⟨a', rfl⟩ := Option.ne_none_iff_exists'.mp (by have hne := hv.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.1)
+        obtain ⟨i, hi, rfl, hαle⟩ := hαℓ.free_of_LC hw.2.2.2.1
+        obtain ⟨b', rfl⟩ := Option.ne_none_iff_exists'.mp (by have hne := hv.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2.1)
+        obtain ⟨j, hj, rfl, hβle⟩ := hβℓ.free_of_LC hw.2.2.2.2
+        simp only [Value.substDecl, TypeDecl.substLftVar, Value.resBorrow.injEq] at hf
+        obtain ⟨rfl, rfl, rfl, rfl⟩ := hf
+        have hβ : LftLe Γ (T_d.lftArg αs' (T_d.lifetimes[j]).name)
+            (T_d.lftArg αs (T_d.lifetimes[j]).name) := LftComp.of_le hβle (hlft j hj)
+        obtain ⟨e, he, hs⟩ := ih rfl ⟨hfp, hw.2.1, (by
+            have hne := hv.noEmpty
+            simp only [Value.noEmptyLifetime] at hne
+            exact hne.2.2.1)⟩ (SnapErasure.filterLe_subsumed hβ hF)
+          (LftSet.filterLe Γ (T_d.lftArg αs (T_d.lifetimes[j]).name) G)
+        simp only [Value.substDecl, TypeDecl.substLftVar]
+        exact ⟨_, .resBorrow he, .resBorrow rfl rfl (LftComp.of_le hαle (hlft i hi)) hβ hs
+          (hsub ⟨hff, hw.2.2.1, (by
+              have hne := hv.noEmpty
+              simp only [Value.noEmptyLifetime] at hne
+              exact hne.2.2.2)⟩).out_contra⟩
       | _ => subst_vars; simp [Value.substDecl] at hf
   | @resLoan F₁ αt βt pt ct ct' ft ft' hc hf' ihc ihf =>
       intro f hf hv F₂ hF G
@@ -1032,8 +1103,32 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           subst heq hname
           exact SnapErasure.pullback_var hargs (.resLoan hc hf') hi hle hf hF G
       | @resLoan _ _ _ _ a b fp fc ff heq hαℓ hβℓ hfp hfc hff =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+        subst heq
+        have hw := Value.WellFormed.resLoan_iff.mp hv.wf
+        obtain ⟨a', rfl⟩ := Option.ne_none_iff_exists'.mp (by have hne := hv.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.1)
+        obtain ⟨i, hi, rfl, hαle⟩ := hαℓ.free_of_LC hw.2.2.2.2.2.1
+        obtain ⟨b', rfl⟩ := Option.ne_none_iff_exists'.mp (by have hne := hv.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2.1)
+        obtain ⟨j, hj, rfl, hβle⟩ := hβℓ.free_of_LC hw.2.2.2.2.2.2
+        simp only [Value.substDecl, TypeDecl.substLftVar, Value.resLoan.injEq] at hf
+        obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hf
+        have hα : LftLe Γ (T_d.lftArg αs' (T_d.lifetimes[i]).name)
+            (T_d.lftArg αs (T_d.lifetimes[i]).name) := LftComp.of_le hαle (hlft i hi)
+        obtain ⟨ec, hec, hsc⟩ := ihc rfl ⟨hfc, hw.2.2.2.1, (by
+            have hne := hv.noEmpty
+            simp only [Value.noEmptyLifetime] at hne
+            exact hne.2.2.2.1)⟩
+          (SnapErasure.filterLe_subsumed hα hF)
+          (LftSet.filterLe Γ (T_d.lftArg αs (T_d.lifetimes[i]).name) G)
+        obtain ⟨ef, hef, hsf⟩ := ihf rfl ⟨hff, hw.2.2.2.2.1, (by
+            have hne := hv.noEmpty
+            simp only [Value.noEmptyLifetime] at hne
+            exact hne.2.2.2.2)⟩ hF G
+        simp only [Value.substDecl, TypeDecl.substLftVar]
+        exact ⟨_, .resLoan hec hef, .resLoan rfl rfl hα (LftComp.of_le hβle (hlft j hj))
+          (hsub ⟨hfp rfl, hw.2.2.1, (by
+              have hne := hv.noEmpty
+              simp only [Value.noEmptyLifetime] at hne
+              exact hne.2.2.1)⟩).out_contra hsc hsf⟩
       | _ => subst_vars; simp [Value.substDecl] at hf
   | @box F₁ τt τt' h ih =>
       intro f hf hv F₂ hF G
@@ -1062,8 +1157,39 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           subst heq hname
           exact SnapErasure.pullback_var hargs (.unfold hd hone hlenα hlen h) hi hle hf hF G
       | @adt _ _ _ _ U₀ U_d₀ βs₀ υs₀ heq hd₀ hlenα₀ _ hlenτ₀ _ =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+        subst heq
+        simp only [Value.substDecl, Value.adt.injEq] at hf
+        obtain ⟨rfl, rfl, rfl⟩ := hf
+        obtain rfl := hd.unique hd₀
+        have hυ : U_d.typeVars.length ≤ υs₀.length := by omega
+        have hlf : ∀ (βs : List (Option LftVar)) (υs : List Value),
+            (U_d.fieldTypes 0 βs υs).length = (U_d.ctor 0).fields.length := by
+          simp [TypeDecl.fieldTypes]
+        obtain ⟨es, hes, hP⟩ := SnapErasure.exists_list
+          (n := (U_d.fieldTypes 0 βs₀ υs₀).length)
+          (P := fun k e => ∀ hk : k < (U_d.fieldTypes 0 βs₀ υs₀).length,
+            SnapErasure D Γ F₂ ((U_d.fieldTypes 0 βs₀ υs₀)[k].substDecl T_d αs τs) e ∧
+            Subtype D Δ Γ G e (ws[k]'(by rw [← hlen, hlf]; rw [hlf] at hk; exact hk)))
+          (fun k hk => by
+            obtain ⟨e, he, hs⟩ := ih k (by rw [hlf]; rw [hlf] at hk; exact hk)
+              (TypeDecl.fieldTypes_substDecl_getElem hD hd hυ hk)
+              (WfDeclTy.fieldType_false hD hd hv hk) hF G
+            exact ⟨e, fun _ => ⟨he, hs⟩⟩)
+        have hwα := Value.WellFormed.adt_iff.mp hv.wf
+        simp only [Value.substDecl]
+        refine ⟨.cons U₀ 0 (υs₀.map (Value.substDecl T_d αs τs)) es,
+          .unfold hd hone (by simp only [List.length_map]; exact hlenα₀.symm)
+            (by simp only [hes, hlf]) (fun k hk => ?_),
+          .cons rfl rfl (by simp) (fun j hj => ?_) (by simp only [hes, hlf, ← hlen])
+            (fun k hk => (hP k (by omega) (by omega)).2)⟩
+        · have hk' : k < (U_d.fieldTypes 0 βs₀ υs₀).length := by
+            rw [hlf]; rw [hlf] at hk; exact hk
+          rw [← TypeDecl.fieldTypes_substDecl_getElem hD hd hυ hk']
+          exact (hP k (by omega) hk').1
+        · simp only [List.length_map] at hj
+          simp only [List.getElem_map]
+          have hwj := hwα.2.1 _ (List.getElem_mem hj)
+          exact Value.compat_substDecl hok hwj (Value.WellFormed.arityOk hwj)
       | _ => subst_vars; simp [Value.substDecl] at hf
   | @cons F₁ U n υt ws ws' hlen h ih =>
       intro f hf hv F₂ hF G
@@ -1557,8 +1683,18 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
         Γ₂ A₂ hΓ hA F G y' hcov hE
       exact ⟨_, .shrLoanKeep hx, .shrLoanDeadLeft rfl rfl (hΓ.lftDead hdead) hs⟩
   case mutLoanRight =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    /- The source is closed, so its erasure stays forgettable. -/
+    intros; intros; rename_i Γ' A' _ _ α τ τ' he₀ he₁ _ hfg ih _ hw hw' hc hc'
+    subst he₀ he₁
+    intro Γ₂ A₂ hΓ hA F G y' hcov hE
+    obtain ⟨τ'', rfl, he⟩ := hE.inv_mutLoan
+    obtain ⟨τ₁, he₁, hs₁⟩ := he.transfer_kill (Δ := Δ) α
+    obtain ⟨x₁, hx₁, hs⟩ := ih hw (Value.WellFormedL.mutLoan_iff.mp hw') hc hc'.2
+      (Γ₂.kill α) A₂ (hΓ.kill α) (pullUp_kill α hA) F G τ₁ (hcov.kill α) he₁
+    obtain ⟨x', hx', hs'⟩ := hx₁.transfer_unkill (Δ := Δ) α
+    have hfx : Forgettable D Δ Γ₂ G true x' :=
+      hx'.forgettable hD hw (Value.ClosedIn.toLCv hc) (hfg.mono hΓ).change_alpha_inside
+    exact ⟨x', hx', .mutLoanRight rfl rfl ((hs' G).transRule (hs.transRule (hs₁ G))) hfx⟩
   case mutLoanSame =>
       intros; intros; rename_i he₀ he₁ _ ih hw hw' hc hc'
       subst he₀ he₁
@@ -1672,14 +1808,73 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       exact ⟨.cons T n τs xs, .cons hxs.symm (fun k hk => (hP k (by omega) hk).1),
         .cons rfl rfl hlenτ hargs (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
   case consAdt =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intros; intros
+    rename_i T T_d n αs' τs τs' υs τf he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ
+      hw hw' hc hc'
+    subst he0 he1 hfields
+    intro Γ₂ A₂ hΓ hA F G y' hcov hE
+    have hwυ := (Value.WellFormedL.cons_iff.mp hw).2.2
+    have hwadt := hw'.toWF hc'
+    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
+    have hfw : ∀ k (hk : k < (T_d.fieldTypes n αs' τs').length),
+        ((T_d.fieldTypes n αs' τs')[k]).WellFormedL D Δ ∧
+          ((T_d.fieldTypes n αs' τs')[k]).ClosedIn [] := fun k hk =>
+      ⟨TypeDecl.fieldTypes_wellFormedL hD hd hw' k hk,
+        (TypeDecl.fieldTypes_wellFormed hD hd hwadt k hk).closed⟩
+    rcases hE.inv_adt with rfl | ⟨T_d', ys, hd', hone, hlenα', rfl, hlen, he⟩
+    · obtain ⟨xs, hxs, hP⟩ := SnapErasure.exists_list (n := υs.length)
+        (P := fun k x => ∀ hk : k < υs.length, SnapErasure D Γ₂ F υs[k] x ∧
+          Subtype D Δ Γ₂ G x ((T_d.fieldTypes n αs' τs')[k]'(by omega)))
+        (fun k hk => by
+          obtain ⟨x, hx, hs⟩ := ihυ k hk (hwυ _ (List.getElem_mem hk))
+            (hfw k (by omega)).1 (hc.2 _ (List.getElem_mem hk)) (hfw k (by omega)).2
+            Γ₂ A₂ hΓ hA F G _ hcov .refl
+          exact ⟨x, fun _ => ⟨hx, hs⟩⟩)
+      exact ⟨.cons T n τs xs, .cons hxs.symm (fun k hk => (hP k (by omega) hk).1),
+        .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl (by omega)
+          (fun k hk => (hP k hk (by omega)).2)⟩
+    · obtain rfl := hd.unique hd'
+      obtain rfl : n = 0 := by omega
+      obtain ⟨xs, hxs, hP⟩ := SnapErasure.exists_list (n := υs.length)
+        (P := fun k x => ∀ hk : k < υs.length, SnapErasure D Γ₂ F υs[k] x ∧
+          Subtype D Δ Γ₂ G x (ys[k]'(by omega)))
+        (fun k hk => by
+          obtain ⟨x, hx, hs⟩ := ihυ k hk (hwυ _ (List.getElem_mem hk))
+            (hfw k (by omega)).1 (hc.2 _ (List.getElem_mem hk)) (hfw k (by omega)).2
+            Γ₂ A₂ hΓ hA F G _ hcov (he k (by omega))
+          exact ⟨x, fun _ => ⟨hx, hs⟩⟩)
+      exact ⟨.cons T 0 τs xs, .cons hxs.symm (fun k hk => (hP k (by omega) hk).1),
+        .cons rfl rfl hlenτ hargs (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
   case adtStruct =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intros; intros
+      rename_i T T_d αs τs τs' υs τf he0 he1 hd hlenα hone hlenτ hargs hf hlenυ _ ihυ
+        hw hw' hc hc'
+      subst he0 he1 hf
+      intro Γ₂ A₂ hΓ hA F G y' hcov hE
+      obtain ⟨ys, rfl, hlen', he⟩ := hE.inv_cons
+      have hwυ' := (Value.WellFormedL.cons_iff.mp hw').2.2
+      have hwadt := hw.toWF hc
+      simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
+      obtain ⟨xs, hxs, hP⟩ := SnapErasure.exists_list
+        (n := (T_d.fieldTypes 0 αs τs).length)
+        (P := fun k x => ∀ hk : k < (T_d.fieldTypes 0 αs τs).length,
+          SnapErasure D Γ₂ F (T_d.fieldTypes 0 αs τs)[k] x ∧
+          Subtype D Δ Γ₂ G x (ys[k]'(by omega)))
+        (fun k hk => by
+          obtain ⟨x, hx, hs⟩ := ihυ k hk (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk)
+            (hwυ' _ (List.getElem_mem (by omega)))
+            (TypeDecl.fieldTypes_wellFormed hD hd hwadt k hk).closed
+            (hc'.2 _ (List.getElem_mem (by omega))) Γ₂ A₂ hΓ hA F G _ hcov (he k (by omega))
+          exact ⟨x, fun _ => ⟨hx, hs⟩⟩)
+      exact ⟨.cons T 0 τs xs,
+        .unfold hd hone hlenα hxs.symm (fun k hk => (hP k (by omega) hk).1),
+        .cons rfl rfl hlenτ hargs (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
   case fnPtr =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intros; intros; rename_i he₀ he₁ hlen hfr hΓ' hsat hin hout _ _ _ _ _ _
+      subst he₁
+      intro Γ₂ A₂ hΓ _ F G y' _ hE
+      rw [hE.inv_fnPtr]
+      exact ⟨_, .refl, (Subtype.fnPtr (Α := G) he₀ rfl hlen hfr hΓ' hsat hin hout).mono hΓ⟩
   case covariant =>
       intros; intros; rename_i ih hw hw' hc hc'
       intro _ Γ₂ hΓ F G b' hE
@@ -1977,17 +2172,10 @@ theorem Subtype.erasure_pullback {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
     {Γ : LftCtx} {A : LftSet} {x y : Value} (h : Subtype D Δ Γ A x y)
     (hw : x.WellFormed D Δ) (hl₁ : y.LCv []) {F G : LftSet} {y' : Value}
     (hc : LftCovers Γ A F G) (hE : SnapErasure D Γ F y y') :
-    ∃ x', SnapErasure D Γ F x x' ∧ Subtype D Δ Γ G x' y' := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+    ∃ x', SnapErasure D Γ F x x' ∧ Subtype D Δ Γ G x' y' :=
+  h.erasure_pullbackRec hD hw.toL (Value.ClosedIn.toLCv hw.closed) hl₁ hc hE
 
 /-! ### Validity of lifetimes -/
-
-theorem Values.allValidLifetimes_iff {Γ : LftCtx} {τs : List Value} :
-    Values.AllValidLifetimes Γ τs ↔ ∀ τ ∈ τs, τ.AllValidLifetimes Γ := by
-  induction τs with
-  | nil => simp [Values.AllValidLifetimes]
-  | cons τ τs ih => simp [Values.AllValidLifetimes, ih]
 
 /-- Pointwise transport of `Values.AllValidLifetimes` between two lists of equal
     length. -/

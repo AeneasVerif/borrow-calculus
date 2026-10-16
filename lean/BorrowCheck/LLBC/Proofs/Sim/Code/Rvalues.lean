@@ -23,9 +23,15 @@ theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨w, Ω'_l, hop_l, hv, hrel, hevol⟩ :=
         OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hs hEnv
       exact ⟨w, Ω'_l, .op rfl hop_l, hv, hrel⟩
-  | fnPtr hrv hf hlα hlτ hwτ hτ hv hΩ =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+      subst hrv; subst hv; subst hΩ
+      rw [BC.Rvalue.subst] at hcode
+      obtain ⟨βs, ts', rfl, hlen, hts⟩ := Program.rvalue_erasure_inv hcode
+      have hlenτ := congrArg List.length hts
+      simp only [List.length_map] at hlen hlenτ
+      refine ⟨_, Ω_l, .fnPtr rfl hf (hlen.symm.trans hlα) (hlenτ.symm.trans hlτ) rfl rfl,
+        .fnPtr rfl ?_ rfl, hEnv⟩
+      simpa only [List.map_map, Function.comp_def] using hts.symm
   | mutBorrow hrv | resBorrow hrv | shrBorrowFresh hrv | shrBorrowBorrow hrv | shrBorrowLoan hrv =>
       subst hrv
       rw [BC.Rvalue.subst] at hcode

@@ -56,19 +56,63 @@ private theorem weak_heads_except
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr (.inr (by rw [hid]; simp))
     obtain ⟨v₁, h₁, he₁, hb₁⟩ := hback hr' (.inr (by rw [hid']; simp))
     exact hs.borrowUnique h₀ h₁ ((heads_ids he₀ hb₀).2.trans hid) ((heads_ids he₁ hb₁).2.trans hid')
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · intro π vis ℓ α₀ α tf ts hr
+    have hne : ℓ ≠ k := by intro he; subst ℓ; exact (hgone hr).1 rfl
+    obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr (.inl (by simp [Value.loanId]))
+    obtain ⟨vis₀, γ₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.mutLoan he₀
+    obtain ⟨π_b, β₀, β, tp₀, tp, vc, hbr, hc⟩ := hs.mlToMb h₀
+    obtain ⟨v', hbr', hl', hb'⟩ := hforward hbr (.inr (by simp [Value.mutBorrowId]))
+      (by simp [Value.loanId]) (by simpa [Value.mutBorrowId] using hne)
+    obtain ⟨δ₀, δ, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
+    exact ⟨π_b, δ₀, δ, tp₀', tp', vc', hbr',
+      BC.Compat.ofShapeRec (hr.weak_value hb).1.toL (hbr'.weak_value hb).2.2.1.toL
+        (hf.symm.trans (hc.toShape.trans hp.symm))⟩
+  · intro π ℓ β₀ β pin tp vc hr
+    have hne : ℓ ≠ k := by intro he; subst ℓ; exact (hgone hr).2 rfl
+    obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
+    obtain ⟨γ₀, γ, pin₀, tp₀, vc₀, rfl, hp⟩ := WeakHeads.mutBorrow hb₀
+    obtain ⟨π_l, vis, α₀, α, tf, ts, hl, hc⟩ := hs.mbToMl h₀
+    obtain ⟨v', hl', hloan, hborrow⟩ := hforward hl (.inl (by simp [Value.loanId]))
+      (by simpa [Value.loanId] using hne) (by simp [Value.mutBorrowId])
+    obtain ⟨vis', δ₀, δ, tf', ts', rfl, hf⟩ := WeakHeads.mutLoan hloan.symm
+    exact ⟨π_l, vis', δ₀, δ, tf', ts', hl',
+      BC.Compat.ofShapeRec (hl'.weak_value hb).1.toL (hr.weak_value hb).2.2.1.toL
+        (hf.trans (hc.toShape.trans hp))⟩
+  · intro π vis ℓ A α tf ts hr
+    have hne : ℓ ≠ k := by intro he; subst ℓ; exact (hgone hr).1 rfl
+    obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr (.inl (by simp [Value.loanId]))
+    obtain ⟨vis₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.cyclicLoan he₀
+    obtain ⟨π_b, β, tp₀, tp, tc₀, tc, vc, hbr, hc⟩ := hs.cmlToCmb h₀
+    obtain ⟨v', hbr', hl', hb'⟩ := hforward hbr (.inr (by simp [Value.mutBorrowId]))
+      (by simp [Value.loanId]) (by simpa [Value.mutBorrowId] using hne)
+    obtain ⟨δ, tp'₀, tp', tc'₀, tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
+    exact ⟨π_b, δ, tp'₀, tp', tc'₀, tc', vc', hbr',
+      BC.Compat.ofShapeRec (hbr'.weak_value hb).2.2.1.toBC ((hr.weak_value hb).1).toL
+        (hp.trans (hc.toShape.trans hf))⟩
+  · intro π ℓ A β tp₀ tp tc₀ tc vc hr
+    have hne : ℓ ≠ k := by intro he; subst ℓ; exact (hgone hr).2 rfl
+    obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
+    obtain ⟨γ, sp₀, sp, sc₀, sc, vc₀, rfl, hp⟩ := WeakHeads.cyclicBorrow hb₀
+    obtain ⟨π_l, vis, α, tf, ts, hl, hc⟩ := hs.cmbToCml h₀
+    obtain ⟨v', hl', hloan, hborrow⟩ := hforward hl (.inl (by simp [Value.loanId]))
+      (by simpa [Value.loanId] using hne) (by simp [Value.mutBorrowId])
+    obtain ⟨vis', δ, tf', ts', rfl, hf⟩ := WeakHeads.cyclicLoan hloan.symm
+    exact ⟨π_l, vis', δ, tf', ts', hl',
+      BC.Compat.ofShapeRec (hr.weak_value hb).2.2.1.toBC ((hl'.weak_value hb).1).toL
+        (hp.symm.trans (hc.toShape.trans hf.symm))⟩
 
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · intros; rename_i hl hr
+    obtain ⟨vl, hl₀, he_l, hm_l⟩ := hback hl (.inl (by simp [Value.loanId]))
+    obtain ⟨vr, hr₀, he_r, hm_r⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
+    have hwl := hl.weak_value hb
+    have hwr := hr.weak_value hb
+    exact hs.reserved_heads hl₀ hr₀ he_l hm_r hwl.2.2.2.2.1.toL hwr.1 hwr.2.2.1.toL
+  · intros; rename_i hl hr
+    obtain ⟨vl, hl₀, he_l, hm_l⟩ := hback hl (.inl (by simp [Value.loanId]))
+    obtain ⟨vr, hr₀, he_r, hm_r⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
+    have hwl := hl.weak_value hb
+    have hwr := hr.weak_value hb
+    exact hs.cyclic_reserved_heads hl₀ hr₀ he_l hm_r hwl.2.1.toL hwr.1 hwr.2.1.toL
 
 theorem Env.WeakWellFormed.clear_pair
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}

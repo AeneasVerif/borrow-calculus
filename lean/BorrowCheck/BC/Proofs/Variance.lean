@@ -650,6 +650,39 @@ def SubstDeclBothStmt (D : DeclCtx) (Δ : TyVarCtx) (τ : Value) : Prop :=
     SubstDeclSharedStmt D Δ Γ T_d p τ ∧ (shared = false → SubstDeclStmt D Δ Γ T_d p τ)
 
 
+/-- A lifetime of a declared type at a position of polarity `q` is compared at
+    `q` by the instantiations of the header: it is empty, not a binder of `T_d`
+    (both instantiations send it to `∅`), or a binder whose declared variance
+    accommodates `q`. -/
+theorem WfVarLft.lftComp {Γ : LftCtx} {T_d : TypeDecl} {α : Option LftVar}
+    {q : Variance} {αs αs' : List (Option LftVar)} (h : WfVarLft T_d α q)
+    (hα : ∀ l (hl : l < T_d.lifetimes.length),
+      LftComp Γ (T_d.lifetimes[l]).variance
+        (T_d.lftArg αs (T_d.lifetimes[l]).name)
+        (T_d.lftArg αs' (T_d.lifetimes[l]).name)) :
+    LftComp Γ q (T_d.substLftVar αs α) (T_d.substLftVar αs' α) := by
+  rcases α with _ | ⟨a⟩ | b
+  · exact LftComp.refl_self
+  · simp only [WfVarLft] at h
+    rcases h with ha | ⟨i, hi, hname, hle⟩
+    · have hnone : ∀ (ls : List (Option LftVar)), T_d.lftArg ls a = none := by
+        intro ls
+        simp only [TypeDecl.lftArg]
+        have : T_d.lifetimes.findIdx? (fun b => b.name = a) = none := by
+          rw [List.findIdx?_eq_none_iff]
+          intro x hx
+          rw [decide_eq_false_iff_not]
+          intro hxa
+          apply ha
+          simp only [TypeDecl.boundLifetimes, List.mem_toFinset, List.mem_map]
+          exact ⟨x, hx, hxa⟩
+        rw [this]
+      simp only [TypeDecl.substLftVar, hnone]
+      exact LftComp.refl_self
+    · subst hname
+      exact LftComp.of_le hle (hα i hi)
+  · exact h.elim
+
 /-! #### Function pointers
 
 The components of a function pointer are compared once its binder is opened at
@@ -971,20 +1004,56 @@ private theorem WfVariance.substDeclBoth_nodes {D : DeclCtx} {Δ : TyVarCtx} :
       have ihc := IH τ_c (by omega) (Γ := Γ) hc
       have ihf := IH τ_f (by omega) (Γ := Γ) hf
       refine ⟨?_, ?_⟩
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · intro _ _ _ _ hs hα hτsh hok hlc hw ha hne
+        rw [Value.WellFormed.resLoan_iff] at hw
+        simp only [Value.noEmptyLifetime] at hne
+        simp only [Value.substDecl]
+        exact SharedSubtypeV.resLoanV (hℓ.lftComp hα)
+          (hℓ'.lftComp hα)
+          (Value.compat_substDecl hok hw.2.2.1 ha.1)
+          (ihc.1 hs hα hτsh hok hlc hw.2.2.2.1 ha.2.1 hne.2.2.2.1)
+          (ihf.1 hs hα hτsh hok hlc hw.2.2.2.2.1 ha.2.2 hne.2.2.2.2)
+      · intro hsh _ _ _ _ hs hα hτ hτsh hok hlc hw ha hne
+        rw [Value.WellFormed.resLoan_iff] at hw
+        simp only [Value.noEmptyLifetime] at hne
+        simp only [Value.substDecl]
+        exact SubtypeV.resLoanV (hℓ.lftComp hα)
+          (hℓ'.lftComp hα)
+          ((ihp hsh).2 hsh hs hα (hτ.mono fun _ hm => by
+            simp only [Value.tyvars, Finset.mem_union]; exact .inl (.inl hm))
+            hτsh hok hlc hw.2.2.1 ha.1 hne.2.2.1)
+          (ihc.2 hsh hs hα (hτ.mono fun _ hm => by
+            simp only [Value.tyvars, Finset.mem_union]; exact .inl (.inr hm))
+            hτsh hok hlc hw.2.2.2.1 ha.2.1 hne.2.2.2.1)
+          (ihf.2 hsh hs hα (hτ.mono fun _ hm => by
+            simp only [Value.tyvars, Finset.mem_union]; exact .inr hm)
+            hτsh hok hlc hw.2.2.2.2.1 ha.2.2 hne.2.2.2.2)
   | @resBorrow _ _ _ _ ℓ ℓ' τ_p τ_f heq hℓ hℓ' hp hf =>
       subst heq
       simp only [Value.nodes] at hN
       have ihp := IH τ_p (by omega) (Γ := Γ) hp
       have ihf := IH τ_f (by omega) (Γ := Γ) hf
       refine ⟨?_, ?_⟩
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · intro _ _ _ _ hs hα hτsh hok hlc hw ha hne
+        rw [Value.WellFormed.resBorrow_iff] at hw
+        simp only [Value.noEmptyLifetime] at hne
+        simp only [Value.substDecl]
+        exact SharedSubtypeV.resBorrowV (hℓ.lftComp hα)
+          (hℓ'.lftComp hα)
+          (ihp.1 hs hα hτsh hok hlc hw.2.1 ha.1 hne.2.2.1)
+          (ihf.1 hs hα hτsh hok hlc hw.2.2.1 ha.2 hne.2.2.2)
+      · intro hsh _ _ _ _ hs hα hτ hτsh hok hlc hw ha hne
+        rw [Value.WellFormed.resBorrow_iff] at hw
+        simp only [Value.noEmptyLifetime] at hne
+        simp only [Value.substDecl]
+        exact SubtypeV.resBorrowV (hℓ.lftComp hα)
+          (hℓ'.lftComp hα)
+          (ihp.2 hsh hs hα (hτ.mono fun _ hm => by
+            simp only [Value.tyvars, Finset.mem_union]; exact .inl hm) hτsh hok hlc hw.2.1 ha.1
+            hne.2.2.1)
+          (ihf.2 hsh hs hα (hτ.mono fun _ hm => by
+            simp only [Value.tyvars, Finset.mem_union]; exact .inr hm) hτsh hok hlc hw.2.2.1 ha.2
+            hne.2.2.2)
   | lit heq =>
       subst heq
       refine ⟨?_, ?_⟩
@@ -1070,28 +1139,59 @@ private theorem WfVariance.substDeclBoth_nodes {D : DeclCtx} {Δ : TyVarCtx} :
       have ihp := IH τ_p (by omega) (Γ := Γ) hp
       have ihc := IH τ_c (by omega) (Γ := Γ) hc
       refine ⟨?_, ?_⟩
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · intro _ _ _ _ hs hα hτsh hok hlc hwfτ haτ hne
+        simp only [Value.substDecl]
+        rw [Value.WellFormed.mutBorrow_iff] at hwfτ
+        simp only [Value.noEmptyLifetime] at hne
+        exact SharedSubtypeV.mutBorrowV (hℓ.lftComp hα)
+          (ihp.1 hs hα hτsh hok hlc hwfτ.2.1 haτ.1 hne.2.1)
+          (ihc.1 hs hα hτsh hok hlc hwfτ.2.2.1 haτ.2 hne.2.2)
+      · intro hsh _ _ _ _ hs hα hτ hτsh hok hlc hwfτ haτ hne
+        simp only [Value.substDecl]
+        rw [Value.WellFormed.mutBorrow_iff] at hwfτ
+        simp only [Value.noEmptyLifetime] at hne
+        exact SubtypeV.mutBorrowV (hℓ.lftComp hα)
+          (ihp.2 hsh hs hα (hτ.mono fun _ hm => by
+            simp only [Value.tyvars, Finset.mem_union]; exact .inl hm) hτsh hok hlc hwfτ.2.1
+            haτ.1 hne.2.1)
+          (ihc.2 hsh hs hα (hτ.mono fun _ hm => by
+            simp only [Value.tyvars, Finset.mem_union]; exact .inr hm) hτsh hok hlc hwfτ.2.2.1
+            haτ.2 hne.2.2)
   | @shrBorrow _ _ _ _ ℓ τ₀ heq hℓ h₀ =>
       subst heq
       simp only [Value.nodes] at hN
       have ih := IH τ₀ (by omega) (Γ := Γ) h₀
       refine ⟨?_, ?_⟩
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · intro _ _ _ _ hs hα hτsh hok hlc hwfτ haτ hne
+        simp only [Value.substDecl]
+        rw [Value.WellFormed.shrBorrow_iff] at hwfτ
+        simp only [Value.noEmptyLifetime] at hne
+        exact SharedSubtypeV.shrBorrowV (hℓ.lftComp hα)
+          (ih.1 hs hα hτsh hok hlc hwfτ.1 haτ hne.2)
+      · intro _ _ _ _ _ hs hα _ hτsh hok hlc hwfτ haτ hne
+        simp only [Value.substDecl]
+        rw [Value.WellFormed.shrBorrow_iff] at hwfτ
+        simp only [Value.noEmptyLifetime] at hne
+        exact SubtypeV.shrBorrowV (hℓ.lftComp hα)
+          (ih.1 hs hα hτsh hok hlc hwfτ.1 haτ hne.2)
   | @mutLoan _ _ _ _ ℓ τ₀ heq hℓ h₀ =>
       subst heq
       simp only [Value.nodes] at hN
       have ih := IH τ₀ (by omega) (Γ := Γ) h₀
       refine ⟨?_, ?_⟩
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · intro _ _ _ _ hs hα hτsh hok hlc hwfτ haτ hne
+        simp only [Value.substDecl]
+        rw [Value.WellFormed.mutLoan_iff] at hwfτ
+        simp only [Value.noEmptyLifetime] at hne
+        exact SharedSubtypeV.mutLoanV (hℓ.lftComp hα)
+          (ih.1 hs hα hτsh hok hlc hwfτ.1 haτ hne.2)
+      · intro hsh _ _ _ _ hs hα hτ hτsh hok hlc hwfτ haτ hne
+        simp only [Value.substDecl]
+        rw [Value.WellFormed.mutLoan_iff] at hwfτ
+        simp only [Value.noEmptyLifetime] at hne
+        exact SubtypeV.mutLoanV (hℓ.lftComp hα)
+          (ih.2 hsh hs hα (hτ.mono (by simp only [Value.tyvars]; rfl)) hτsh hok hlc hwfτ.1 haτ
+            hne.2)
   | @shrLoanRegular _ _ _ ℓ τ₀ heq hℓ h₀ =>
       subst heq
       simp only [Value.nodes] at hN
@@ -1102,8 +1202,13 @@ private theorem WfVariance.substDeclBoth_nodes {D : DeclCtx} {Δ : TyVarCtx} :
         rw [Value.WellFormed.shrLoan_iff] at hwfτ
         simp only [Value.noEmptyLifetime] at hne
         exact SharedSubtypeV.shrLoanV (ih.1 hs hα hτsh hok hlc hwfτ.1 haτ hne.2)
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · intro _ _ _ _ _ hs hα hτ hτsh hok hlc hwfτ haτ hne
+        simp only [Value.substDecl]
+        rw [Value.WellFormed.shrLoan_iff] at hwfτ
+        simp only [Value.noEmptyLifetime] at hne
+        exact SubtypeV.shrLoanV (hℓ.lftComp hα)
+          (ih.2 rfl hs hα (hτ.mono (by simp only [Value.tyvars]; rfl)) hτsh hok hlc hwfτ.1 haτ
+            hne.2)
   | @shrLoanShared _ _ _ α τ₀ heq h₀ =>
       subst heq
       simp only [Value.nodes] at hN
@@ -1116,7 +1221,7 @@ private theorem WfVariance.substDeclBoth_nodes {D : DeclCtx} {Δ : TyVarCtx} :
         exact SharedSubtypeV.shrLoanV (ih.1 hs hα hτsh hok hlc hwfτ.1 haτ hne.2)
       · intro hsh
         exact absurd hsh (by simp)
-  | @adt _ _ _ _ U U_d as ts heq hd _ hlftarg _ hts =>
+  | @adt _ _ _ _ U U_d as ts heq hd _ _ hlftarg hts =>
       subst heq
       simp only [Value.nodes] at hN
       have ihf : ∀ j (hj : j < ts.length), _ := fun j hj =>
@@ -1134,8 +1239,10 @@ private theorem WfVariance.substDeclBoth_nodes {D : DeclCtx} {Δ : TyVarCtx} :
         subst U_d'
         simp only [Value.substDecl]
         refine SharedSubtypeV.adt hd (by simp) ?_ (by simp) ?_
-        · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+        · intro i hi
+          simp only [List.length_map] at hi
+          simp only [List.getElem_map]
+          exact (hlftarg i hi).lftComp hα
         · intro j hj
           have hj' : j < ts.length := by simpa using hj
           simp only [List.getElem_map]
@@ -1154,8 +1261,10 @@ private theorem WfVariance.substDeclBoth_nodes {D : DeclCtx} {Δ : TyVarCtx} :
         subst U_d'
         simp only [Value.substDecl]
         refine SubtypeV.adt hd (by simp) ?_ (by simp) ?_
-        · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+        · intro i hi
+          simp only [List.length_map] at hi
+          simp only [List.getElem_map]
+          exact (hlftarg i hi).lftComp hα
         · intro j hj
           have hj' : j < ts.length := by simpa using hj
           simp only [List.getElem_map]

@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorIn
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorRefinesDefs
 public import BorrowCheck.BC.Proofs.HR.WellFormedV
 public import BorrowCheck.BC.Proofs.HR.LayoutRename
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 @[expose] public section
 
@@ -254,9 +255,10 @@ decreasing_by
 theorem ConstructorRefines.wellFormed
     {D : DeclCtx} {Δ : TyVarCtx} {old new : Value}
     (h : ConstructorRefines D old new) (hD : D.WellFormed)
-    (hw : old.WellFormed D Δ) : new.WellFormed D Δ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+    (hw : old.WellFormed D Δ) : new.WellFormed D Δ :=
+  BC.Value.WellFormedL.toWF
+    (((h.sharedSubtypeRec (Γ := .empty) hD hw.toL).wellFormedL_iff hD).mpr hw.toL)
+    (h.closedIn hD hw)
 
 /-- `ConstructorRefines.wellFormed` outside the layout annotations. -/
 theorem ConstructorRefines.wellFormedV
@@ -314,9 +316,7 @@ theorem ConstructorRefines.mutLoan
       change ConstructorRefines D (.mutLoan none old) (.mutLoan none new)
       rw [ConstructorRefines]
       exact h
-  | some α =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | some α => exact (hd.not_live hl.unfoldStep.1).elim
 
 theorem ConstructorRefines.resLoan_future
     {D : DeclCtx} {α : Option LftVar} {p c old new : Value}

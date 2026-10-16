@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.TypeInversion
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Helpers
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 public import BorrowCheck.BC.Proofs.Subtyping
 
 @[expose] public section
@@ -675,6 +676,23 @@ private theorem hasType_bot_bot {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
   simp only [HasType, Value.toBC]
   exact BC.Subtype.bot rfl rfl (.bot rfl)
     (BC.Compat.symm (BC.Compat.bot rfl (hsub.toCompat hD hwf)))
+
+/-- The heads a function-pointer visible type cannot have: everything but a
+    function-pointer type. -/
+def visibleFnPtrForeignHead : BC.Value → Bool
+  | .fnPtr .. => false
+  | _ => true
+
+/-- A well-formed function pointer is never seen by BC through a structural,
+    borrow, loan, literal, symbolic or conditional type: its visible type is a
+    function-pointer type. -/
+theorem Value.WellFormed.visibleFnPtr_foreign_absurd {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {f : String}
+    {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+    (h : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead)
+    (hhead : visibleFnPtrForeignHead τ_fn = true) : False := by
+  obtain ⟨n, C, τs', τ', rfl⟩ := h.fnPtr_shape
+  simp [visibleFnPtrForeignHead] at hhead
 
 end BorrowCheck.LLBCA
 

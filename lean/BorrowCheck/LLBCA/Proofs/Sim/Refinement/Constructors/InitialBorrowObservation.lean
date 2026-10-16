@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorObservation
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedViewBases
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 @[expose] public section
 
@@ -27,8 +28,8 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
   | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
       cases ht
   | resBorrow he ha hb hm hf hs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst v
+      exact (hold.pendingBorrow_not_live_mutBorrow hv hlold.unfoldStep.1).elim
   | resBorrowRight he hs =>
       cases he
       exact hs
@@ -53,14 +54,18 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
       have hl := hv.read (Value.preparationChild_read rfl)
       exact (SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hc hl hold' hlold hlnew hs).preparation_parent rfl
   | cyclicMutLoan he hm hs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst v
+      have hbaseOld := hold.cml_constructor_base rfl hw hD hlold trivial
+      have hbaseNew := hwhole.cml_constructor_base rfl hw hD hlnew trivial
+      have hbase := hbaseNew.resBorrow_to_mutBorrow hw.2.2.2.1.toL hlnew.unfoldStep.2.1 hbaseOld hlold.unfoldStep.1
+      exact .cyclicMutLoan (β := none) rfl (List.mem_cons_self)
+        (.mutLoanDeadLeft rfl rfl .empty hbase)
   | mutLoan he hle hm hs | virtualMutLoan he hle hm hs | cyclicResLoan he hle hm hs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst v
+      exact (((hs.mutLoan_to_resBorrow_dead hlnew.unfoldStep.2.1).leDead hle).not_live hv.1).elim
   | resLoan he hge hle hc hi hm hs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst v
+      exact (((hs.resLoan_to_resBorrow_dead hlnew.unfoldStep.2.1).leDead hle).not_live hv.2.2.1).elim
   | lit he ht => cases ht
   | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
   | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
@@ -91,8 +96,33 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
   cases β with
   | none => cases hβ
   | some β =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      have hold : SharedSubtypeVT D Δ Γ child (.mutBorrow (some β) f p) :=
+        SharedSubtypeVT.trans hD hw.2.1 (hw.2.1.shared_toBC hD)
+          (hw.2.2.toSharedRec hD hw.2.1.toBC)
+      have hlold : (BC.Value.mutBorrow (some β) f p).AllValidLifetimes Γ :=
+        (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hv.2.1, hv.2.2.2.2, hv.2.2.2.1⟩)
+      cases h with
+      | symbolicElim he | symbolicSubtype he | ifThenElseTrue he | ifThenElseFalse he => cases he
+      | activatedResBorrow he htarget hc => cases he; cases htarget; exact hc
+      | activatedResBorrowSkip he hc =>
+          cases he
+          exact SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hw.2.1 hv.2.2.1 hold hlold ht hc
+      | resBorrowRight he hc =>
+          cases he
+          exact hc.activatedResBorrow_constructor (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨ht.unfoldStep.2.1, ht.unfoldStep.2.2.2, ht.unfoldStep.2.2.1⟩)
+            trivial (hc.wellFormed hD hw)
+      | lit he htarget => cases htarget
+      | var he htarget | mutBorrow he htarget | cyclicMutBorrow he htarget
+      | deadMutBorrow he htarget | shrBorrow he htarget | deadShrBorrow he htarget
+      | fakeMutLoan he htarget | shrLoan he htarget | cyclicResBorrow he htarget
+      | activatedResLoan he htarget | box he htarget | tuple he htarget
+      | botBot he htarget | adt he htarget | cons he htarget => cases htarget
+      | fnPtr he htarget => cases he
+      | resBorrow he | resLoan he | cyclicResLoan he | cyclicMutLoan he
+      | mutLoan he | virtualMutLoan he | activatedResLoanSkip he
+      | virtualMutLoanSkip he
+      | fakeMutLoanSkip he | botEnter he | shrLoanLeft he => cases he
+      | resLoanDeadRight he | bot he | mutLoanRight he | shrLoanRight he => cases he
 
 end BorrowCheck.LLBCA
 

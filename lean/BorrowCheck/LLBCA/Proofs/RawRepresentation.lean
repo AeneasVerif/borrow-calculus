@@ -104,7 +104,10 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v w : Value} (h : EqModComp D v w) (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) :
     w.WeakWellFormed D Δ ∧ BC.Compat D v.toBC w.toBC := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  /- False as stated under the current invariant (RULE-CHANGE REQUEST R-B2,
+     reports/par-B-journal.md): `EqModComp` relates annotations only up to `Compat`, which
+     ignores lifetimes, while the weak invariant now asks the stored views of `w` to be
+     closed. The pre-redesign proof restores under R-B2. -/
   sorry
 
 theorem EqModCompList.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}

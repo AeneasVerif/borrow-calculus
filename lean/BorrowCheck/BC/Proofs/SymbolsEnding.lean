@@ -30,12 +30,32 @@ theorem Value.EndLifetimes.substSymbols {D : DeclCtx} {Γ : LftCtx}
       refine .tuple rfl rfl (by simpa only [List.length_map] using hlen) ?_
       intro i hi
       simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi)
-  | fnPtr hv hw hlen hs h ihs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | adt hv hw hlen hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | @fnPtr Γ Γ' τ τ' τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs hv hw hfr hΓ' hlen hlen' _ hcl _ hcl₀ hC
+      ihs ih =>
+      subst hv; subst hw
+      simp only [Value.substSymbols]
+      refine .fnPtr (τs'' := τs''.map (Value.substSymbols ρ)) (τ''₀ := τ''₀.substSymbols ρ) rfl rfl ?_ hΓ'
+        (by simpa only [List.length_map] using hlen)
+        (by simpa only [List.length_map] using hlen') ?_ ?_ ?_ ?_ hC
+      · have he : Value.fnPtr n C (τs.map (Value.substSymbols ρ)) (τ₀.substSymbols ρ) =
+            (Value.fnPtr n C τs τ₀).substSymbols ρ := by simp only [Value.substSymbols]
+        rw [he, Value.allLifetimes_substSymbols]
+        exact hfr
+      · intro k hk
+        have hk' : k < τs.length := by simpa only [List.length_map] using hk
+        simpa only [List.getElem_map, Value.substSymbols_openBody] using ihs k hk'
+      · intro k hk
+        have hk' : k < τs.length := by simpa only [List.length_map] using hk
+        simp only [List.getElem_map, hcl k hk', Value.substSymbols_closeBody]
+      · simpa only [Value.substSymbols_openBody] using ih
+      · rw [hcl₀, Value.substSymbols_closeBody]
+  | @adt _ _ _ _ _ _ τs τs' hv hw hlenα hα hlen hs ih =>
+      subst hv; subst hw
+      simp only [Value.substSymbols]
+      refine .adt rfl rfl hlenα hα (by simpa only [List.length_map] using hlen) ?_
+      intro j hj
+      have hj' : j < τs.length := by simpa only [List.length_map] using hj
+      simpa only [List.getElem_map] using ih j hj'
   | cons hv hw hlenτ hc hlenυ hs ih =>
       subst hv; subst hw
       simp only [Value.substSymbols]
@@ -144,8 +164,11 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       simp only [Value.LCv, Values.LCv_iff] at hc
       exact endableAll_map ρ (fun v hv he => ih v hv he (hw v hv) (hc v hv)) h
   | mutBorrow α p c ihp ihc =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.substSymbols, Value.Endable]
+      simp only [Value.WellFormedL.mutBorrow_iff] at hw
+      simp only [Value.LCv] at hc
+      exact ⟨fun hd => (h.1 hd).substSymbols_of_compatRec hD
+        (fun hw => hw.compat_substSymbols ρ) hw.2.2 hc.2.2 hc.2.1, ihc h.2 hw.2.2 hc.2.2⟩
   | mutLoan α v ih =>
       simp only [Value.substSymbols, Value.Endable]
       simp only [Value.WellFormedL.mutLoan_iff] at hw
@@ -162,18 +185,34 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       simp only [Value.LCv] at hc
       exact ih h hw hc
   | resBorrow α p β f ihp ihf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.substSymbols, Value.Endable]
+      simp only [Value.WellFormedL.resBorrow_iff] at hw
+      simp only [Value.LCv] at hc
+      exact ⟨ihp h.1 hw.2.1 hc.2.1, fun hd => (h.2 hd).substSymbols_of_compatRec hD
+        (fun hw => hw.compat_substSymbols ρ) hw.2.1 hc.2.1 hc.2.2.2⟩
   | resLoan α p c β f ihp ihc ihf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.substSymbols, Value.Endable]
+      simp only [Value.WellFormedL.resLoan_iff] at hw
+      simp only [Value.LCv] at hc
+      refine ⟨ihc h.1 hw.2.2.2.1 hc.2.2.1, ihf h.2.1 hw.2.2.2.2 hc.2.2.2.2, ?_⟩
+      intro hd
+      have hwm : (Value.mutBorrow α p c).WellFormedL D Δ :=
+        Value.WellFormedL.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩
+      have hcm : (Value.mutBorrow α p c).LCv [] := by
+        simp only [Value.LCv]
+        exact ⟨hc.1, hc.2.1, hc.2.2.1⟩
+      have hf := Forgettable.of_subtypeRecV (inside := false) hD hwm hcm (h.2.2 hd) (.bot rfl)
+      have hf' := hf.substSymbols_of_compatRec hD (fun hw => hw.compat_substSymbols ρ) hwm hcm
+      simp only [Value.substSymbols] at hf'
+      exact .bot rfl rfl hf' (.refl rfl)
   | adt T αs vs ih =>
       simp only [Value.substSymbols, Value.Endable]
       obtain ⟨T_d, hT, he⟩ := h
       refine ⟨T_d, hT, ?_⟩
       by_cases hp : AdtLftPending Γ αs
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · simp only [if_pos hp] at he ⊢
+        simpa only [Value.substSymbols] using
+          he.substSymbols_of_compatRec hD (fun hw => hw.compat_substSymbols ρ) hw hc
       · simp only [if_neg hp] at he ⊢
         exact endableSel_map ρ
           (fun v hv he => ih v hv he ((Value.WellFormedL.adt_iff.mp hw).2 v hv)
@@ -192,9 +231,8 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 theorem Value.Endable.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} (h : v.Endable D Δ Γ) (hD : D.WellFormed)
     (hw : v.WellFormed D Δ) (ρ : SymbolId → SymbolId) :
-    (v.substSymbols ρ).Endable D Δ Γ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+    (v.substSymbols ρ).Endable D Δ Γ :=
+  h.substSymbolsRec hD hw.toL (Value.ClosedIn.toLCv hw.closed) ρ
 
 theorem Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (h : Endable D Δ Γ Ω) (hD : D.WellFormed)

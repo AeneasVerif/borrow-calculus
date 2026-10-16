@@ -16,129 +16,8 @@ open private repr_futures repr_loan_compat repr_shrLoan_compat repr_bot_compat r
 theorem metadata_compat {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     (symbol : BC.SymbolId) (b : Bool) (v : BC.Value)
     (hw : v.WellFormedL D δ) :
-    BC.Compat D (v.expand symbol b) v := by
-  revert hw
-  apply BC.Value.rec
-    (motive_1 := fun v => v.WellFormedL D δ →
-      BC.Compat D (v.expand symbol b) v)
-    (motive_2 := fun vs => ∀ i (hi : i < vs.length),
-      vs[i].WellFormedL D δ → BC.Compat D (vs[i].expand symbol b) vs[i])
-    (t := v)
-  case lit | var | bot | symbolic =>
-    intros
-    simp only [BC.Value.expand]
-    exact .refl rfl
-  case tuple =>
-    intro vs ih hw
-    simp only [BC.Value.WellFormedL] at hw
-    simp only [BC.Value.expand]
-    refine .tuple rfl rfl (List.length_map ..) ?_
-    intro i hi
-    simpa only [List.getElem_map] using
-      ih i (by simpa using hi) (hw _ (List.getElem_mem (by simpa using hi)))
-  case mutBorrow =>
-    intro α p c ihp ihc hw
-    simp only [BC.Value.WellFormedL] at hw
-    simp only [BC.Value.expand]
-    exact .mutBorrow rfl rfl (ihp hw.2.1) (ihc hw.2.2)
-  case shrBorrow =>
-    intro α v ih hw
-    simp only [BC.Value.WellFormedL] at hw
-    simp only [BC.Value.expand]
-    exact .shrBorrow rfl rfl (ih hw)
-  case mutLoan =>
-    intro α v ih hw
-    simp only [BC.Value.WellFormedL] at hw
-    simp only [BC.Value.expand]
-    exact (BC.Compat.mutLoan rfl (ih hw)).trans
-      (BC.Compat.mutLoan rfl (.refl rfl)).symm
-  case shrLoan =>
-    intro α v ih hw
-    simp only [BC.Value.WellFormedL] at hw
-    simp only [BC.Value.expand]
-    exact (BC.Compat.shrLoan rfl (ih hw)).trans
-      (BC.Compat.shrLoan rfl (.refl rfl)).symm
-  case resBorrow =>
-    intro α p β f ihp ihf hw
-    simp only [BC.Value.WellFormedL] at hw
-    simp only [BC.Value.expand]
-    exact (BC.Compat.resBorrow rfl
-      (.mutBorrow rfl rfl (ihf hw.2.2) (ihp hw.2.1))).trans
-      (BC.Compat.resBorrow rfl (.refl rfl)).symm
-  case resLoan =>
-    intro α p c β f ihp ihc ihf hw
-    simp only [BC.Value.WellFormedL] at hw
-    simp only [BC.Value.expand]
-    have hp := ihp hw.2.2.1
-    have hc := ihc hw.2.2.2.1
-    have hf := ihf hw.2.2.2.2
-    exact (BC.Compat.resLoan rfl
-      (hp.trans (hw.1.trans hc.symm))
-      (hc.trans (hw.1.symm.trans (hw.2.1.trans hf.symm))) hc).trans
-      (BC.Compat.resLoan rfl hw.1 (hw.1.symm.trans hw.2.1) (.refl rfl)).symm
-  case box =>
-    intro v ih hw
-    simp only [BC.Value.WellFormedL] at hw
-    simp only [BC.Value.expand]
-    exact .box rfl rfl (ih hw)
-  case adt =>
-    intro T αs vs ih hw
-    simp only [BC.Value.WellFormedL] at hw
-    simp only [BC.Value.expand]
-    refine .adt rfl rfl rfl (List.length_map ..) ?_
-    intro i hi
-    simpa only [List.getElem_map] using
-      ih i (by simpa using hi) (hw.2 _ (List.getElem_mem (by simpa using hi)))
-  case cons =>
-    intro T n ts vs iht ihv hw
-    simp only [BC.Value.expand]
-    obtain ⟨hargs, ⟨T_d, hd, hτ, hn, hf, hfields⟩, hwfields⟩ :=
-      BC.Value.WellFormedL.cons_iff.mp hw
-    have hold : BC.Compat D (.cons T n ts vs)
-        (.adt T (List.replicate T_d.lifetimes.length none) ts) := by
-      refine .consAdt rfl rfl hd (by simp) rfl (fun j hj => .refl rfl) hn rfl hf.symm ?_
-      intro j hj
-      exact (hfields j (by omega) hj).symm
-    have hnew : BC.Compat D (.cons T n ts (vs.map (BC.Value.expand symbol b)))
-        (.adt T (List.replicate T_d.lifetimes.length none) ts) := by
-      refine .consAdt rfl rfl hd (by simp) rfl (fun j hj => .refl rfl)
-        hn rfl ((List.length_map ..).trans hf.symm) ?_
-      intro j hj
-      simp only [List.getElem_map]
-      exact (ihv j (by simpa using hj)
-        (hwfields _ (List.getElem_mem (by simpa using hj)))).trans
-        (hfields j (by simpa only [hf, List.length_map] using hj)
-          (by simpa using hj)).symm
-    exact hnew.trans hold.symm
-  case fnPtr =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
-  case ifThenElse =>
-    intro s left right ihl ihr hw
-    simp only [BC.Value.WellFormedL] at hw
-    have hl := ihl hw.2.1
-    have hr := ihr hw.2.2
-    by_cases hs : symbol = s
-    · subst s
-      cases b with
-      | false =>
-          simp only [BC.Value.expand, ↓reduceIte, Bool.false_eq_true]
-          exact hr.trans (BC.Compat.ifThenElse rfl hw.1 (.refl rfl)).symm
-      | true =>
-          simp only [BC.Value.expand, ↓reduceIte]
-          exact hl.trans (BC.Compat.ifThenElse rfl (.refl rfl) hw.1.symm).symm
-    · simp only [BC.Value.expand, hs, ↓reduceIte]
-      exact .ifThenElse rfl
-        (hl.trans (BC.Compat.ifThenElse rfl (.refl rfl) hw.1.symm).symm)
-        (hr.trans (BC.Compat.ifThenElse rfl hw.1 (.refl rfl)).symm)
-  case nil =>
-    intro i hi
-    simp at hi
-  case cons =>
-    intro v vs ih iht i hi hw
-    cases i with
-    | zero => exact ih hw
-    | succ i => exact iht i (by simpa using hi) hw
+    BC.Compat D (v.expand symbol b) v :=
+  BC.Value.compat_expandRec symbol b v hw
 
 /-- Instantiate the compatible layouts, rather than commuting instantiation
     with expansion (which need not commute on type-variable images). -/
@@ -172,22 +51,42 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
       simp only [List.getElem_map]
       exact ih i (by simpa using hi) (hw.mem (List.getElem_mem (by simpa using hi)))
   | mutLoan hv hc he =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      simp only [Value.WeakWellFormed] at hw
+      simp only [Value.expand]
+      exact .mutLoan rfl (metadata_layout hD hw.1.toL hc s b) he
   | mutBorrow hv hc he ih =>
       subst hv
       simp only [Value.WeakWellFormed] at hw
       simp only [Value.expand]
       exact .mutBorrow rfl (ih hw.2.1) he
   | deadMutBorrow hv hc he =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      rename_i α τ_p_0 τ_p τ_c_0 τ_c τ
+      simp only [Value.WeakWellFormed] at hw
+      have htype : (BC.Value.mutBorrow α τ_p τ_c).WellFormedL D Δ.toBC := by
+        simp only [BC.Value.WellFormedL]
+        exact ⟨hw.1, hw.2.1.toL, hw.2.2.1.toL⟩
+      have hcompat := metadata_layout hD htype hc s b
+      simp only [BC.Value.expand] at hcompat
+      simp only [Value.expand]
+      exact .deadMutBorrow rfl hcompat he
   | cyclicMutLoan hv hc he =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      simp only [Value.WeakWellFormed] at hw
+      simp only [Value.expand]
+      exact .cyclicMutLoan rfl (metadata_layout hD hw.1.toL hc s b) he
   | cyclicMutBorrow hv ht hc he ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      rename_i v_c w w_c ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c τ
+      simp only [Value.WeakWellFormed] at hw
+      have htype : (BC.Value.mutBorrow α τ_p τ_c).WellFormedL D Δ.toBC := by
+        simp only [BC.Value.WellFormedL]
+        exact ⟨hw.1, hw.2.2.2.1.toL, hw.2.2.2.2.1.toL⟩
+      have hcompat := metadata_layout hD htype ht s b
+      simp only [BC.Value.expand] at hcompat
+      simp only [Value.expand]
+      exact .cyclicMutBorrow rfl hcompat (ih hw.2.2.1) he
   | virtualMutLoan hv hc ih =>
       subst hv
       simp only [Value.WeakWellFormed] at hw
@@ -204,33 +103,51 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
       simp only [Value.expand]
       exact .shrLoan rfl (ih hw) he
   | shrBorrow hv hc he =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      simp only [Value.WeakWellFormed] at hw
+      simp only [Value.expand]
+      exact .shrBorrow rfl (metadata_layout hD hw.2.2.toL hc s b) he
   | deadShrBorrow hv hc he =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      rename_i α τ₀ τ τ'
+      simp only [Value.WeakWellFormed] at hw
+      have htype : (BC.Value.shrBorrow α τ).WellFormedL D Δ.toBC := by
+        simp only [BC.Value.WellFormedL]
+        exact (hw.1).toL
+      have hcompat := metadata_layout hD htype hc s b
+      simp only [BC.Value.expand] at hcompat
+      simp only [Value.expand]
+      exact .deadShrBorrow rfl hcompat he
   | resBorrow hv hc he =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      simp only [Value.WeakWellFormed] at hw
+      simp only [Value.expand]
+      exact .resBorrow rfl (metadata_layout hD hw.2.1.toL hc s b) he
   | activatedResBorrow hv hc ih =>
       subst hv
       simp only [Value.WeakWellFormed] at hw
       simp only [Value.expand]
       exact .activatedResBorrow rfl (ih hw.2.1)
   | cyclicResBorrow hv hc he =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      simp only [Value.WeakWellFormed] at hw
+      simp only [Value.expand]
+      exact .cyclicResBorrow rfl (metadata_layout hD hw.2.2.2.2.1.toL hc s b) he
   | resLoan hv hc ht he ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      simp only [Value.WeakWellFormed] at hw
+      simp only [Value.expand]
+      exact .resLoan rfl (ih hw.1) (metadata_layout hD hw.2.2.2.2.1.toL ht s b) he
   | activatedResLoan hv hc ih =>
       subst hv
       simp only [Value.WeakWellFormed] at hw
       simp only [Value.expand]
       exact .activatedResLoan rfl (ih hw.2.1)
   | cyclicResLoan hv hc ht he ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      simp only [Value.WeakWellFormed] at hw
+      simp only [Value.expand]
+      exact .cyclicResLoan rfl (ih hw.1) (metadata_layout hD hw.2.1.toL ht s b) he
   | box hv hc he ih =>
       subst hv
       simp only [Value.WeakWellFormed] at hw
@@ -249,8 +166,13 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
         exact ih k (by simpa using hk) (hw.2.1.mem (List.getElem_mem (by simpa using hk)))
       cases cons with
       | false =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Bool.false_eq_true, ↓reduceIte]
+          refine .adt rfl ((List.length_map ..).trans htypes)
+            ((List.length_map ..).trans hvalues) ?_ hchildren he
+          intro j hj
+          simp only [List.getElem_map]
+          exact metadata_layout hD ((hw.2.2 _ (List.getElem_mem (by simpa using hj)))).toL
+            (ht j (by simpa using hj)) s b
       | true =>
           simp only [↓reduceIte]
           exact .adt rfl htypes ((List.length_map ..).trans hvalues) ht hchildren he
@@ -303,18 +225,22 @@ theorem envToLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {Ω_l : LLBC.Env}
 
 private theorem futures_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {τ : BC.Value} {ts : List BC.Value} (hD : D.WellFormed)
-    (hw : τ.WellFormedL D Δ.toBC ∧
-      ∀ t ∈ ts, t.WellFormedL D Δ.toBC ∧ BC.Compat D τ t) (s : SymbolId) (b : Bool) :
-    ((τ.expand s b).WellFormedL D Δ.toBC ∧
+    (hw : τ.WellFormed D Δ.toBC ∧
+      ∀ t ∈ ts, t.WellFormed D Δ.toBC ∧ BC.Compat D τ t) (s : SymbolId) (b : Bool) :
+    ((τ.expand s b).WellFormed D Δ.toBC ∧
       ∀ t ∈ ts.map (BC.Value.expand s b),
-        t.WellFormedL D Δ.toBC ∧ BC.Compat D (τ.expand s b) t) ∧
+        t.WellFormed D Δ.toBC ∧ BC.Compat D (τ.expand s b) t) ∧
     BC.Compat D (latestFuture τ ts)
       (latestFuture (τ.expand s b) (ts.map (BC.Value.expand s b))) := by
-  apply repr_futures hD (metadata_compat s b τ hw.1).symm ?_ hw
-  intro t ht
+  have hL := repr_futures hD (metadata_compat s b τ hw.1.toL).symm (by
+      intro t ht
+      obtain ⟨t₀, ht₀, rfl⟩ := List.mem_map.mp ht
+      exact (metadata_compat s b τ hw.1.toL).trans
+        ((hw.2 t₀ ht₀).2.trans (metadata_compat s b t₀ (hw.2 t₀ ht₀).1.toL).symm))
+    ⟨hw.1.toL, fun t ht => ⟨(hw.2 t ht).1.toL, (hw.2 t ht).2⟩⟩
+  refine ⟨⟨wellFormed_expand hD s b hw.1, fun t ht => ⟨?_, (hL.1.2 t ht).2⟩⟩, hL.2⟩
   obtain ⟨t₀, ht₀, rfl⟩ := List.mem_map.mp ht
-  exact (metadata_compat s b τ hw.1).trans
-    ((hw.2 t₀ ht₀).2.trans (metadata_compat s b t₀ (hw.2 t₀ ht₀).1).symm)
+  exact wellFormed_expand hD s b (hw.2 t₀ ht₀).1
 
 private theorem adt_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
@@ -323,12 +249,51 @@ private theorem adt_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hlen : ts.length = ts'.length)
     (hargs : ∀ i (hi : i < ts.length), BC.Compat D ts[i] ts'[i])
     (hchildren : Values.WeakWellFormed D Δ ws)
-    (hcomp : List.Forall₂ (BC.Compat D) (vs.map Value.toBC) (ws.map Value.toBC)) :
+    (hcomp : List.Forall₂ (BC.Compat D) (vs.map Value.toBC) (ws.map Value.toBC))
+    (hargsW' : ∀ τ ∈ ts', τ.WellFormed D Δ.toBC) :
     (Value.adt T n cons αs ts' ws).WeakWellFormed D Δ ∧
       BC.Compat D (Value.adt T n cons αs ts vs).toBC
         (Value.adt T n cons αs ts' ws).toBC := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hargsWf⟩ := hw
+  have hchoose : (αs.getD (List.replicate Td.lifetimes.length none)).length =
+      Td.lifetimes.length := by
+    cases αs with
+    | none => simp
+    | some αs => exact hα αs rfl
+  have hheader : BC.Compat D
+      (.adt T (αs.getD (List.replicate Td.lifetimes.length none)) ts)
+      (.adt T (αs.getD (List.replicate Td.lifetimes.length none)) ts') :=
+    .adt rfl rfl rfl hlen hargs
+  have hheaderSrc : BC.Value.WellFormedL D Δ.toBC
+      (.adt T (αs.getD (List.replicate Td.lifetimes.length none)) ts) :=
+    BC.Value.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, ((length_coe _).trans hchoose).symm, ht.symm⟩, (fun _x _hx => (hargsWf _x _hx).toL)⟩
+  have hheaderWf := (BC.Compat.wellFormedL_iff hD hheader).mp hheaderSrc
+  have hshapes : ts.map BC.Value.shape = ts'.map BC.Value.shape := by
+    have hs := hheader.toShape
+    simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using hs
+  have hnew : (Value.adt T n cons αs ts' ws).WeakWellFormed D Δ := by
+    refine ⟨⟨Td, hd, hshape, hα, hlen.symm.trans ht, hn, ?_⟩, hchildren, hargsW'⟩
+    dsimp only
+    intro fields he
+    subst fields
+    obtain ⟨hlenf, hf⟩ := hf _ rfl
+    have hlenf' :
+        (Td.fieldTypes n (αs.getD (List.replicate Td.lifetimes.length none)) ts).length =
+        (Td.fieldTypes n (αs.getD (List.replicate Td.lifetimes.length none)) ts').length := by
+      simp [BC.TypeDecl.fieldTypes]
+    have hlenv : vs.length = ws.length := by simpa using hcomp.length_eq
+    refine ⟨by omega, ?_⟩
+    intro i hi hif
+    have hiv : i < vs.length := by omega
+    have hif' : i < (Td.fieldTypes n
+        (αs.getD (List.replicate Td.lifetimes.length none)) ts).length := by omega
+    have hfield := BC.TypeDecl.fieldTypes_compatRec hD hd hheaderSrc hheaderWf hshapes i hif' hif
+    have hchild := hcomp.get (by simpa using hiv) (by simpa using hi)
+    simp only [List.get_eq_getElem, List.getElem_map] at hchild
+    exact hchild.symm.trans ((hf i hiv hif').trans hfield)
+  have hold : (Value.adt T n cons αs ts vs).WeakWellFormed D Δ :=
+    ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hargsWf⟩
+  exact ⟨hnew, (repr_adt_fold hd hold).trans (hheader.trans (repr_adt_fold hd hnew).symm)⟩
 
 mutual
 
@@ -343,8 +308,13 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       simp only [Value.expand]
       exact ⟨hw, .refl rfl⟩
   | fnPtr f τs τ_fn τ_fn_0 =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
+      obtain ⟨hwτs, hwτ, f_d, hf, ⟨n, κs, hcs⟩, hlτ, hc₀, hw₀⟩ := hw
+      have hc := metadata_compat s b τ_fn hwτ.toL
+      have hc0 := metadata_compat s b τ_fn_0 hw₀.toL
+      simp only [Value.expand, Value.toBC]
+      exact ⟨⟨hwτs, wellFormed_expand hD s b hwτ, f_d, hf,
+        ⟨n, κs, hcs.trans hc.symm⟩, hlτ, hc0.trans (hc₀.trans hc.symm),
+        wellFormed_expand hD s b hw₀⟩, hc.symm⟩
   | var a v =>
       obtain ⟨τ, hl, ht, hc, hv⟩ := hw
       obtain ⟨hnew, hcomp⟩ := weak_compat hD s b v hv
@@ -361,23 +331,62 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       simp only [Value.expand, Value.toBC]
       exact ⟨hnew, .box rfl rfl hcomp⟩
   | mutLoan vis ℓ α₀ α tf ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hnew, hcomp⟩ := futures_weak_compat hD hw s b
+      simp only [Value.expand]
+      refine ⟨hnew, ?_⟩
+      cases vis with
+      | false => simpa only [Value.toBC] using hcomp
+      | true => simpa only [Value.toBC] using
+          repr_loan_compat hcomp
   | cyclicMutLoan vis ℓ Α_c α tf ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hnew, hcomp⟩ := futures_weak_compat hD hw s b
+      simp only [Value.expand]
+      refine ⟨hnew, ?_⟩
+      cases vis with
+      | false => simpa only [Value.toBC] using hcomp
+      | true => simpa only [Value.toBC] using repr_loan_compat hcomp
   | mutBorrow ℓ α₀ α tp₀ tp v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hnew, hcomp⟩ := weak_compat hD s b v hw.2.1
+      have hp := (metadata_compat s b tp hw.2.2.1.toL).symm
+      have hp₀ := (metadata_compat s b tp₀ hw.2.2.2.2.toL).symm
+      simp only [Value.expand, Value.toBC]
+      exact ⟨⟨hcomp.symm.trans (hw.1.trans hp), hnew,
+        wellFormed_expand hD s b hw.2.2.1, hp.symm.trans (hw.2.2.2.1.trans hp₀),
+        wellFormed_expand hD s b hw.2.2.2.2⟩, .mutBorrow rfl rfl hp hcomp⟩
   | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hpc, hwp, hwc, hpp₀, hwp₀, hc₀c, hwc₀⟩ := hw
+      have hp := (metadata_compat s b tp hwp.toL).symm
+      have hc := (metadata_compat s b tc hwc.toL).symm
+      have hp₀ := (metadata_compat s b τ_p_0 hwp₀.toL).symm
+      have hc₀ := (metadata_compat s b τ_c_0 hwc₀.toL).symm
+      simp only [Value.expand, Value.toBC]
+      exact ⟨⟨hp.symm.trans (hpc.trans hc),
+        wellFormed_expand hD s b hwp,
+        wellFormed_expand hD s b hwc,
+        hp.symm.trans (hpp₀.trans hp₀), wellFormed_expand hD s b hwp₀,
+        hc₀.symm.trans (hc₀c.trans hc), wellFormed_expand hD s b hwc₀⟩,
+        .mutBorrow rfl rfl hp hc⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hpc, hvc, hwv, hwp, hwc, hpp₀, hwp₀, hc₀c, hwc₀⟩ := hw
+      have hp := (metadata_compat s b tp hwp.toL).symm
+      have hc := (metadata_compat s b tc hwc.toL).symm
+      have hp₀ := (metadata_compat s b τ_p_0 hwp₀.toL).symm
+      have hc₀ := (metadata_compat s b τ_c_0 hwc₀.toL).symm
+      obtain ⟨hnew, hchild⟩ := weak_compat hD s b v hwv
+      simp only [Value.expand, Value.toBC]
+      exact ⟨⟨hp.symm.trans (hpc.trans hc), hchild.symm.trans (hvc.trans hc),
+        hnew, wellFormed_expand hD s b hwp,
+        wellFormed_expand hD s b hwc,
+        hp.symm.trans (hpp₀.trans hp₀), wellFormed_expand hD s b hwp₀,
+        hc₀.symm.trans (hc₀c.trans hc), wellFormed_expand hD s b hwc₀⟩,
+        .mutBorrow rfl rfl hp hc⟩
   | virtualMutLoan α₀ α v tf ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hnew, hchild⟩ := weak_compat hD s b v hw.1
+      have hc := (metadata_compat s b tf hw.2.2.1.toL).symm
+      obtain ⟨hfuture, hcomp⟩ := futures_weak_compat hD hw.2.2 s b
+      simp only [Value.expand, Value.toBC]
+      exact ⟨⟨hnew, hchild.symm.trans (hw.2.1.trans hc), hfuture⟩,
+        repr_loan_compat hcomp⟩
   | fakeMutLoan α v =>
       obtain ⟨hnew, hcomp⟩ := weak_compat hD s b v hw
       simp only [Value.expand, Value.toBC]
@@ -390,39 +399,132 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | false => simpa only [Value.toBC] using hcomp
       | true => simpa only [Value.toBC] using repr_shrLoan_compat hcomp
   | shrBorrow ℓ α₀ τ₀ α τ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      have h₀ := (metadata_compat s b τ₀ hw.2.1.toL).symm
+      have hc := (metadata_compat s b τ hw.2.2.toL).symm
+      simp only [Value.expand, Value.toBC]
+      exact ⟨⟨h₀.symm.trans (hw.1.trans hc),
+        wellFormed_expand hD s b hw.2.1,
+        wellFormed_expand hD s b hw.2.2⟩, .shrBorrow rfl rfl hc⟩
   | deadShrBorrow α τ₀ τ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hwτ, h₀c, hw₀⟩ := hw
+      have hc := (metadata_compat s b τ hwτ.toL).symm
+      have h₀ := (metadata_compat s b τ₀ hw₀.toL).symm
+      simp only [Value.expand, Value.toBC]
+      exact ⟨⟨wellFormed_expand hD s b hwτ, h₀.symm.trans (h₀c.trans hc),
+        wellFormed_expand hD s b hw₀⟩, .shrBorrow rfl rfl hc⟩
   | resLoan res ℓ α₀ α tp v vis β₀ β tf ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      have hbc := hw.toBC
+      obtain ⟨hc, hcp, hpf, hwp, hwf, hts⟩ := hw
+      have hp := (metadata_compat s b tp hwp.toL).symm
+      have hf := (metadata_compat s b tf hwf.toL).symm
+      obtain ⟨hcurrent, hchild⟩ := weak_compat hD s b v hc
+      obtain ⟨hfuture, hcomp⟩ := futures_weak_compat hD ⟨hwf, hts⟩ s b
+      have hnew : (Value.resLoan res ℓ α₀ α (tp.expand s b) (v.expand s b)
+          vis β₀ β (tf.expand s b) (ts.map (BC.Value.expand s b))).WeakWellFormed D Δ :=
+        ⟨hcurrent, hchild.symm.trans (hcp.trans hp), hp.symm.trans (hpf.trans hf),
+          wellFormed_expand hD s b hwp, hfuture⟩
+      simp only [Value.expand]
+      refine ⟨hnew, BC.Compat.ofShapeRec hbc hnew.toBC ?_⟩
+      cases res with
+      | false =>
+          cases vis with
+          | false => simpa only [Value.toBC] using hcomp.toShape
+          | true => simpa only [Value.toBC, BC.Value.shape] using hcomp.toShape
+      | true => simpa only [Value.toBC, BC.Value.shape] using hchild.toShape
   | resBorrow res ℓ α₀ α tp ts β₀ β tf₀ tf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      have hbc := hw.toBC
+      obtain ⟨hpf, hwp, hwf, hfpin, hwfpin, hts⟩ := hw
+      have hp := (metadata_compat s b tp hwp.toL).symm
+      have hf := (metadata_compat s b tf hwf.toL).symm
+      have hf₀ := (metadata_compat s b tf₀ hwfpin.toL).symm
+      obtain ⟨hcurrent, hcomp⟩ := futures_weak_compat hD ⟨hwp, hts⟩ s b
+      have hnew : (Value.resBorrow res ℓ α₀ α (tp.expand s b)
+          (ts.map (BC.Value.expand s b)) β₀ β (tf₀.expand s b) (tf.expand s b)).WeakWellFormed
+          D Δ :=
+        ⟨hp.symm.trans (hpf.trans hf), hcurrent.1,
+          wellFormed_expand hD s b hwf, hf.symm.trans (hfpin.trans hf₀),
+          wellFormed_expand hD s b hwfpin, hcurrent.2⟩
+      simp only [Value.expand]
+      refine ⟨hnew, BC.Compat.ofShapeRec hbc hnew.toBC ?_⟩
+      cases res with
+      | false =>
+          simp only [Value.toBC, BC.Value.shape]
+          exact congrArg₂ BC.Shape.mutBorrow hf.toShape hcomp.toShape
+      | true =>
+          simp only [Value.toBC, BC.Value.shape]
+          exact congrArg₂ BC.Shape.mutBorrow hf.toShape hcomp.toShape
   | activatedResLoan α tp tc β tf v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      have hbc := hw.toBC
+      obtain ⟨hpc₀, hpf₀, hwp₀, hwc₀, hwf₀, hα₀, hβ₀⟩ := BC.Value.WellFormed.resLoan_iff.mp hw.1
+      have hp := (metadata_compat s b tp hwp₀.toL).symm
+      have hc := (metadata_compat s b tc hwc₀.toL).symm
+      have hf := (metadata_compat s b tf hwf₀.toL).symm
+      obtain ⟨hcurrent, hchild⟩ := weak_compat hD s b v hw.2.1
+      have hnewBC : (BC.Value.resLoan α (tp.expand s b) (tc.expand s b)
+          β (tf.expand s b)).WellFormed D Δ.toBC :=
+        BC.Value.WellFormed.resLoan_iff.mpr
+          ⟨hp.symm.trans (hpc₀.trans hc), hp.symm.trans (hpf₀.trans hf),
+            wellFormed_expand hD s b hwp₀, wellFormed_expand hD s b hwc₀,
+            wellFormed_expand hD s b hwf₀, hα₀, hβ₀⟩
+      have hnew : (Value.activatedResLoan α (tp.expand s b) (tc.expand s b)
+          β (tf.expand s b) (v.expand s b)).WeakWellFormed D Δ :=
+        ⟨hnewBC, hcurrent, hchild.symm.trans (hw.2.2.trans (repr_loan_compat hf))⟩
+      simp only [Value.expand]
+      refine ⟨hnew, BC.Compat.ofShapeRec hbc hnew.toBC ?_⟩
+      simpa only [Value.toBC, BC.Value.shape] using hc.toShape
   | activatedResBorrow α tp β tf v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      have hbc := hw.toBC
+      obtain ⟨hpf₀, hwp₀, hwf₀, hα₀, hβ₀⟩ := BC.Value.WellFormed.resBorrow_iff.mp hw.1
+      have hp := (metadata_compat s b tp hwp₀.toL).symm
+      have hf := (metadata_compat s b tf hwf₀.toL).symm
+      obtain ⟨hcurrent, hchild⟩ := weak_compat hD s b v hw.2.1
+      have hnewBC : (BC.Value.resBorrow α (tp.expand s b)
+          β (tf.expand s b)).WellFormed D Δ.toBC :=
+        BC.Value.WellFormed.resBorrow_iff.mpr
+          ⟨hp.symm.trans (hpf₀.trans hf), wellFormed_expand hD s b hwp₀,
+            wellFormed_expand hD s b hwf₀, hα₀, hβ₀⟩
+      have hnew : (Value.activatedResBorrow α (tp.expand s b)
+          β (tf.expand s b) (v.expand s b)).WeakWellFormed D Δ :=
+        ⟨hnewBC, hcurrent, hchild.symm.trans (hw.2.2.trans (.mutBorrow rfl rfl hf hp))⟩
+      simp only [Value.expand]
+      refine ⟨hnew, BC.Compat.ofShapeRec hbc hnew.toBC ?_⟩
+      simp only [Value.toBC, BC.Value.shape]
+      exact congrArg₂ BC.Shape.mutBorrow hf.toShape hp.toShape
   | cyclicResLoan vis ℓ Α_c β₀ β tf ts v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hcurrent, hchild⟩ := weak_compat hD s b v hw.1
+      obtain ⟨hfuture, hcomp⟩ := futures_weak_compat hD hw.2 s b
+      simp only [Value.expand]
+      refine ⟨⟨hcurrent, hfuture⟩, ?_⟩
+      cases vis with
+      | false => simpa only [Value.toBC] using hcomp
+      | true => simpa only [Value.toBC] using
+          repr_loan_compat hcomp
   | cyclicResBorrow ℓ Α_c β₀ β tf₀ tf tp ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      have hf := (metadata_compat s b tf hw.2.1.toL).symm
+      have hf₀ := (metadata_compat s b tf₀ hw.2.2.2.1.toL).symm
+      have hp := (metadata_compat s b tp hw.2.2.2.2.1.toL).symm
+      obtain ⟨hcurrent, hcomp⟩ := futures_weak_compat hD hw.2.2.2.2 s b
+      simp only [Value.expand, Value.toBC]
+      exact ⟨⟨hf.symm.trans (hw.1.trans hp),
+        wellFormed_expand hD s b hw.2.1, hf.symm.trans (hw.2.2.1.trans hf₀),
+        wellFormed_expand hD s b hw.2.2.2.1, hcurrent⟩,
+        .mutBorrow rfl rfl hf hcomp⟩
   | adt T n cons αs ts vs =>
       obtain ⟨hnew, hcomp⟩ := values_weak_compat hD s b vs hw.2.1
       simp only [Value.expand]
       cases cons with
       | false =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Bool.false_eq_true, ↓reduceIte]
+          refine adt_weak_compat hD hw (List.length_map ..).symm ?_ hnew hcomp ?_
+          · intro i hi
+            simp only [List.getElem_map]
+            exact (metadata_compat s b _ ((hw.2.2 _ (List.getElem_mem hi))).toL).symm
+          · intro τ hτ
+            obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.mp hτ
+            exact wellFormed_expand hD s b (hw.2.2 τ₀ h₀)
       | true =>
           simp only [↓reduceIte]
-          exact adt_weak_compat hD hw rfl (fun _ _ => .refl rfl) hnew hcomp
+          exact adt_weak_compat hD hw rfl (fun _ _ => .refl rfl) hnew hcomp hw.2.2
   | bot ov τ =>
       cases ov with
       | none =>
@@ -433,8 +535,35 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           simp only [Value.expand, Value.toBC]
           exact ⟨⟨hchild.symm.trans hw.1, hnew, hw.2.2⟩, .refl rfl⟩
   | ifThenElse symbol bit v τ_i_0 τ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hnew, hchild⟩ := weak_compat hD s b v hw.1
+      have hc := (metadata_compat s b τ hw.2.1.toL).symm
+      have hi := (metadata_compat s b τ_i_0 hw.2.2.2.2.toL).symm
+      have hview : BC.Compat D (Value.ifThenElse symbol bit v τ_i_0 τ).toBC v.toBC := by
+        cases bit with
+        | false =>
+            simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
+            exact .ifThenElse rfl hw.2.2.1.symm (.refl rfl)
+        | true =>
+            simp only [Value.toBC, ↓reduceIte]
+            exact .ifThenElse rfl (.refl rfl) hw.2.2.1.symm
+      simp only [Value.expand]
+      split
+      · exact ⟨hnew, hview.trans hchild⟩
+      · have hnewView : (Value.ifThenElse symbol bit (v.expand s b)
+            (τ_i_0.expand s b) (τ.expand s b)).WeakWellFormed D Δ :=
+          ⟨hnew, wellFormed_expand hD s b hw.2.1,
+            hchild.symm.trans (hw.2.2.1.trans hc),
+            hi.symm.trans (hw.2.2.2.1.trans hc), wellFormed_expand hD s b hw.2.2.2.2⟩
+        have hout : BC.Compat D (Value.ifThenElse symbol bit (v.expand s b)
+            (τ_i_0.expand s b) (τ.expand s b)).toBC (v.expand s b).toBC := by
+          cases bit with
+          | false =>
+              simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
+              exact .ifThenElse rfl hnewView.2.2.1.symm (.refl rfl)
+          | true =>
+              simp only [Value.toBC, ↓reduceIte]
+              exact .ifThenElse rfl (.refl rfl) hnewView.2.2.1.symm
+        exact ⟨hnewView, hview.trans (hchild.trans hout.symm)⟩
 termination_by sizeOf v
 
 theorem values_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
@@ -632,27 +761,33 @@ theorem heads {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       WeakHeads.borrow v = WeakHeads.borrow (v.expand s b) := by
   cases v with
   | mutLoan vis ℓ α₀ α τ ts | cyclicMutLoan vis ℓ Α_c α τ ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.expand, WeakHeads.loan, WeakHeads.borrow,
+        (metadata_compat s b τ hw.1.toL).toShape]
+      trivial
   | mutBorrow ℓ α₀ α τ₀ τ v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.expand, WeakHeads.loan, WeakHeads.borrow,
+        (metadata_compat s b τ hw.2.2.1.toL).toShape]
+      trivial
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
       have hc := (weak_compat hD s b v hw.2.2.1).2.toShape
       simp only [Value.expand, WeakHeads.loan, WeakHeads.borrow, ← hc]
       trivial
   | resBorrow res ℓ α₀ α τ ts β₀ β tf₀ tf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.expand, WeakHeads.loan, WeakHeads.borrow,
+        (metadata_compat s b τ hw.2.1.toL).toShape]
+      trivial
   | cyclicResBorrow ℓ Α_c β₀ β tf₀ tf τ ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.expand, WeakHeads.loan, WeakHeads.borrow,
+        (metadata_compat s b τ hw.2.2.2.2.1.toL).toShape]
+      trivial
   | resLoan res ℓ α₀ α tp v vis β₀ β τ ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.expand, WeakHeads.loan, WeakHeads.borrow,
+        (metadata_compat s b τ hw.2.2.2.2.1.toL).toShape]
+      trivial
   | cyclicResLoan vis ℓ Α_c β₀ β τ ts v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.expand, WeakHeads.loan, WeakHeads.borrow,
+        (metadata_compat s b τ hw.2.1.toL).toShape]
+      trivial
   | ifThenElse symbol bit child τ_i_0 τ =>
       have hne : s ≠ symbol := by simpa only [selected, beq_eq_false_iff_ne] using hs
       simp [Value.expand, hne, WeakHeads.loan, WeakHeads.borrow]

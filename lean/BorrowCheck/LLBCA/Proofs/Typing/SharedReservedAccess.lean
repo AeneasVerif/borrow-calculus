@@ -94,15 +94,17 @@ theorem SharedReservedRoot.copy {D : BC.DeclCtx} {Δ Δc : BC.TyVarCtx} {Γ : BC
     (hal : σ.AllValidLifetimes Γ) (hcp : BC.Copy Δc σ τ) : False := by
   induction hcp with
   | shrLoan hv hi ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      rw [BC.Value.AllValidLifetimes] at hal
+      exact ih hr hal.2
   | lit hv ho | var hv ho ht | tuple hv ho hn hi ih
   | symbolic hv ho | ifThenElse hv ho hi₀ hi₁ ih₀ ih₁ | fnPtr hv ho =>
       subst hv
       simp only [SharedReservedRoot] at hr
   | shrBorrow hv ho =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      rw [BC.Value.AllValidLifetimes] at hal
+      exact (hr.not_live hal.1).elim
 
 theorem SharedReservedRoot.no_adt_access {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {current σ : BC.Value} {T : String} {αs : List (Option BC.LftVar)} {τs : List BC.Value}
@@ -114,19 +116,22 @@ theorem SharedReservedRoot.no_adt_access {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ
   induction ha with
   | base hp hv hi => rw [hv] at ht; rw [← ht] at hr; exact hr
   | enterMutableLoan hv hd hp hi ha ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      rw [BC.Value.AllValidLifetimes] at hal
+      exact ih (hr hd) hal.2 ht
   | enterSharedLoan hv hk hp hi ha ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      rw [BC.Value.AllValidLifetimes] at hal
+      exact ih hr hal.2 ht
   | enterReservedLoan hv hl hk hp hi ha ih =>
       subst hv
       rcases hr.1 with hd | ⟨ho, hc, hbound⟩
       · exact hl.not_dead hd
       · cases ho
   | derefMutBorrow hv hp hi hc ha ih | derefSharedBorrow hv hp hi hc ha ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      rw [BC.Value.AllValidLifetimes] at hal
+      exact hr.not_live hal.1
   | derefBox hv hp hi ha ih | fieldTuple hv hg hp hi ha ih | fieldCons hv hg hp hi ha ih =>
       subst hv
       exact hr

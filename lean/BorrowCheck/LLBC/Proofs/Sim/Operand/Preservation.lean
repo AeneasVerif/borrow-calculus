@@ -367,8 +367,9 @@ theorem LayoutFacts.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have ht : τ = τ' := Option.some.inj (hl.symm.trans hl')
   subst τ'
   refine ⟨hw.toBC, hc.symm.trans hc', ?_, ?_, ?_⟩
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · intro ℓ α₀ τ₀ α τ heq
+    subst v
+    exact ⟨hw.2.2.1.toL, hw.2.1.toCompatRec hD hw.2.2.1.toL⟩
   · intros; rename_i heq
     subst v
     have hw' := hw.weak hD
@@ -394,8 +395,9 @@ theorem LayoutFacts.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have ht : τ = τ' := Option.some.inj (hl.symm.trans hl')
   subst τ'
   refine ⟨hw.toBC, hc.symm.trans hc', ?_, ?_, ?_⟩
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · intro ℓ α₀ τ₀ α τ heq
+    subst v
+    exact ⟨hw.2.1.toL, hw.1⟩
   · intros; rename_i heq
     subst v
     exact hw.2.1.trans hw.2.2.1
@@ -1010,11 +1012,20 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · intro P u hr
         cases P with
         | nil =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            obtain rfl := hr.det (.base rfl rfl)
+            refine ⟨by simpa only [Value.toBC] using hwτ'.toL, ?_, ?_, ?_, ?_⟩
+            · simp only [Value.operandLayout, Value.toBC]
+              exact .refl rfl
+            · intro ℓ α₀ τ₀ α τ he
+              cases he
+            · intro res vis ℓ α₀ α p c β₀ β f ts he
+              cases he
+            · intro f' τs' τ_fn' τ_fn_0' he
+              cases he
+              exact ⟨hwk, hΔ⟩
         | cons e P =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            obtain ⟨c, hc, _⟩ := Read.cons_iff.mp hr
+            simp [Value.childAt] at hc
       · simp only [Value.operandLayout]
         exact Call.compat_subst hD hwτ.arityOk hcomp
       · intro w he

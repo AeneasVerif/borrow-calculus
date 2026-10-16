@@ -85,13 +85,6 @@ theorem LftVar.mapFree_id_fun : LftVar.mapFree (fun a => a) = id :=
   simp only [LftVarConstraint.mapFree, LftVar.mapFree_id]
   exact List.map_id' C
 
-/-- Maps on the free lifetimes of constraints compose. -/
-theorem LftVarConstraint.mapFree_comp (g₁ g₂ : Option Lifetime → Option Lifetime)
-    (C : List LftVarConstraint) :
-    LftVarConstraint.mapFree g₂ (LftVarConstraint.mapFree g₁ C) =
-      LftVarConstraint.mapFree (fun α => g₂ (g₁ α)) C := by
-  simp only [LftVarConstraint.mapFree, List.map_map, Function.comp_def, LftVar.mapFree_mapFree]
-
 /-- The identity lifetime map changes nothing. -/
 theorem Value.mapOptLifetimes_id : ∀ τ : Value, τ.mapOptLifetimes (fun α => α) = τ := by
   intro τ
@@ -543,57 +536,10 @@ theorem Value.LC_mapOptLifetimesNoLayout (g : Option Lifetime → Option Lifetim
 /-- Lifetime maps preserve well-formedness. -/
 theorem Value.wellFormed_mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (g : Option Lifetime → Option Lifetime) {τ : Value} (hw : τ.WellFormed D Δ) :
-    (τ.mapOptLifetimes g).WellFormed D Δ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
-
-/-- Mapping the free lifetimes outside the layout annotations, then erasing every
-    free lifetime, is erasing every free lifetime. -/
-theorem Value.mapOptLifetimes_const_mapOptLifetimesNoLayout (g : Option Lifetime → Option Lifetime) :
-    ∀ τ : Value, (τ.mapOptLifetimesNoLayout g).mapOptLifetimes (fun _ => none) =
-      τ.mapOptLifetimes (fun _ => none) := by
-  intro τ
-  induction τ using Value.induct with
-  | lit | var | symbolic => simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout]
-  | tuple τs ih =>
-      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, List.map_map]
-      exact congrArg _ (List.map_congr_left ih)
-  | mutBorrow α τ_p τ_c ihp ihc =>
-      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, LftVar.mapFree_mapFree, Function.comp_def,
-        ihp, ihc]
-  | shrBorrow α τ ih | mutLoan α τ ih | shrLoan α τ ih =>
-      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, LftVar.mapFree_mapFree, Function.comp_def, ih]
-  | box τ ih => simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, ih]
-  | bot τ ih => simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout]
-  | resLoan α p c β f ihp ihc ihf =>
-      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, LftVar.mapFree_mapFree, Function.comp_def,
-        ihp, ihc, ihf]
-  | resBorrow α p β f ihp ihf =>
-      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, LftVar.mapFree_mapFree, Function.comp_def,
-        ihp, ihf]
-  | adt T αs τs ih =>
-      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, List.map_map,
-        Function.comp_def, LftVar.mapFree_mapFree, Function.comp_def]
-      rw [List.map_congr_left ih]
-  | cons T n τs υs ihτ ihυ =>
-      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, List.map_map,
-        Function.comp_def]
-      rw [List.map_congr_left ihυ]
-  | fnPtr n C τs τ ihs ih =>
-      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, List.map_map,
-        Function.comp_def, ih, LftVarConstraint.mapFree_comp]
-      rw [List.map_congr_left ihs]
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [Value.mapOptLifetimes, Value.mapOptLifetimesNoLayout, ih₀, ih₁]
-
-/-- `Value.WellFormedL.mapOptLifetimes_iff` for the map outside the layout
-    annotations: both have the same erasure of their free lifetimes. -/
-theorem Value.WellFormedL.mapOptLifetimesNoLayout_iff {D : DeclCtx} (hD : D.WellFormed)
-    {Δ : TyVarCtx} (g : Option Lifetime → Option Lifetime) (τ : Value) :
-    (τ.mapOptLifetimesNoLayout g).WellFormedL D Δ ↔ τ.WellFormedL D Δ := by
-  rw [← Value.WellFormedL.mapOptLifetimes_iff hD (τ.mapOptLifetimesNoLayout g) (fun _ => none),
-    Value.mapOptLifetimes_const_mapOptLifetimesNoLayout,
-    Value.WellFormedL.mapOptLifetimes_iff hD]
+    (τ.mapOptLifetimes g).WellFormed D Δ :=
+  Value.WellFormed.iff_closed_L.mpr
+    ⟨Value.LC_mapOptLifetimes g τ hw.closed,
+      (Value.WellFormedL.mapOptLifetimes_iff hD τ g).mpr hw.toL⟩
 
 /-- Lifetime maps outside the layout annotations preserve well-formedness. -/
 theorem Value.wellFormed_mapOptLifetimesNoLayout {D : DeclCtx} (hD : D.WellFormed)

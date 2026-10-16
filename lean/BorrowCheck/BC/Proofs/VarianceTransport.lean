@@ -44,8 +44,24 @@ theorem WfVarLft.free_of_LC {T_d : TypeDecl} {ℓ : LftVar} {q : Variance}
     `WfVariance-SharedLoan-Shared`, whose lifetime premise is simply absent. -/
 private theorem WfVariance.shared_mono {T_d : TypeDecl} {p : Variance} {sh : Bool} :
     ∀ {τ : Value}, WfVariance D sh p T_d τ → WfVariance D true p T_d τ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  intro τ h
+  induction h with
+  | lit he => exact .lit he
+  | var hi he hn hle => exact .var hi he hn hle
+  | tuple he _ ih => exact .tuple he ih
+  | mutBorrow he hℓ _ _ ihp ihc => exact .mutBorrow he hℓ ihp ihc
+  | shrBorrow he hℓ h _ => exact .shrBorrow he hℓ h
+  | mutLoan he hℓ _ ih => exact .mutLoan he hℓ ih
+  | resBorrow he hα hβ _ _ ihp ihf => exact .resBorrow he hα hβ ihp ihf
+  | resLoan he hα hβ _ _ _ ihp ihc ihf =>
+      exact .resLoan he hα hβ (fun h => Bool.noConfusion h) ihc ihf
+  | shrLoanRegular he _ _ ih => exact .shrLoanShared he ih
+  | shrLoanShared he h _ => exact .shrLoanShared he h
+  | box he _ ih => exact .box he ih
+  | adt he hd hlα hlτ hα _ ih => exact .adt he hd hlα hlτ hα ih
+  | cons he _ ih => exact .cons he ih
+  | fnPtr he hfr _ _ hC ihs ih => exact .fnPtr he hfr ihs ih hC
+  | bot he => exact .bot he
 
 /-- A `shared = false` derivation is available at any flag. -/
 private theorem WfVariance.any_flag {T_d : TypeDecl} {p : Variance} {τ : Value}
@@ -456,31 +472,34 @@ private theorem WfVariance.tuple_inv {shared p} {T_d : TypeDecl} {gs : List Valu
 private theorem WfVariance.mutBorrow_inv {shared p} {T_d : TypeDecl}
     {α : Option LftVar} {gp gc : Value}
     (h : WfVariance D shared p T_d (.mutBorrow α gp gc)) :
-    ∃ ℓ, α = some ℓ ∧ WfVarLft T_d ℓ p ∧ WfVariance D shared p T_d gc := by
+    WfVarLft T_d α p ∧ WfVariance D shared p T_d gc := by
   cases h with
   | mutBorrow heq hℓ _ h =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      injection heq with hα _ hc
+      subst hα; subst hc
+      exact ⟨hℓ, h⟩
   | _ => simp only [reduceCtorEq] at *
 
 private theorem WfVariance.shrBorrow_inv {shared p} {T_d : TypeDecl}
     {α : Option LftVar} {g : Value}
     (h : WfVariance D shared p T_d (.shrBorrow α g)) :
-    ∃ ℓ, α = some ℓ ∧ WfVarLft T_d ℓ p ∧ WfVariance D true p T_d g := by
+    WfVarLft T_d α p ∧ WfVariance D true p T_d g := by
   cases h with
   | shrBorrow heq hℓ h =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      injection heq with hα hg
+      subst hα; subst hg
+      exact ⟨hℓ, h⟩
   | _ => simp only [reduceCtorEq] at *
 
 private theorem WfVariance.mutLoan_inv {shared p} {T_d : TypeDecl}
     {α : Option LftVar} {g : Value}
     (h : WfVariance D shared p T_d (.mutLoan α g)) :
-    ∃ ℓ, α = some ℓ ∧ WfVarLft T_d ℓ p.reverse ∧ WfVariance D shared p T_d g := by
+    WfVarLft T_d α p.reverse ∧ WfVariance D shared p T_d g := by
   cases h with
   | mutLoan heq hℓ h =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      injection heq with hα hg
+      subst hα; subst hg
+      exact ⟨hℓ, h⟩
   | _ => simp only [reduceCtorEq] at *
 
 /-- At `shared = true` a shared loan carries no lifetime condition at all. -/
@@ -489,9 +508,7 @@ private theorem WfVariance.shrLoan_inv {p} {T_d : TypeDecl}
     (h : WfVariance D true p T_d (.shrLoan α g)) : WfVariance D true p T_d g := by
   cases h with
   | shrLoanShared heq h => injection heq with _ hg; exact hg ▸ h
-  | _ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | _ => simp only [reduceCtorEq] at *
 
 /-- The promise type of a mutable borrow is checked at the reversed polarity.
     `mutBorrow_inv` drops that premise; `Subtype-MutableBorrow` and
@@ -502,8 +519,9 @@ private theorem WfVariance.mutBorrow_inv_promise {shared p} {T_d : TypeDecl}
     WfVariance D shared p.reverse T_d gp := by
   cases h with
   | mutBorrow heq _ hprom _ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      injection heq with _ hp _
+      subst hp
+      exact hprom
   | _ => simp only [reduceCtorEq] at *
 
 /-- At `shared = false` a shared loan carries the same lifetime condition as a
@@ -511,11 +529,12 @@ private theorem WfVariance.mutBorrow_inv_promise {shared p} {T_d : TypeDecl}
 private theorem WfVariance.shrLoanRegular_inv {p} {T_d : TypeDecl}
     {α : Option LftVar} {g : Value}
     (h : WfVariance D false p T_d (.shrLoan α g)) :
-    ∃ ℓ, α = some ℓ ∧ WfVarLft T_d ℓ p.reverse ∧ WfVariance D false p T_d g := by
+    WfVarLft T_d α p.reverse ∧ WfVariance D false p T_d g := by
   cases h with
   | shrLoanRegular heq hℓ h =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      injection heq with hα hg
+      subst hα; subst hg
+      exact ⟨hℓ, h⟩
   | _ => simp only [reduceCtorEq] at *
 
 private theorem WfVariance.adt_inv {shared p} {T_d : TypeDecl} {U : String}
@@ -524,15 +543,17 @@ private theorem WfVariance.adt_inv {shared p} {T_d : TypeDecl} {U : String}
     (hd : D.HasTypeDecl U U_d)
     (h : WfVariance D shared p T_d (.adt U cs gs)) :
     cs.length = U_d.lifetimes.length ∧
-      (∀ i (hi : i < cs.length),
-        ∃ ℓ, cs[i] = some ℓ ∧ WfVarLft T_d ℓ (p.compose (U_d.lftVariance i))) ∧
+      (∀ i (hi : i < cs.length), WfVarLft T_d cs[i] (p.compose (U_d.lftVariance i))) ∧
       gs.length = U_d.typeVars.length ∧
       ∀ j (hj : j < gs.length),
         WfVariance D shared (p.compose (U_d.tyVarVariance j)) T_d gs[j] := by
   cases h with
   | adt heq hd' hlα hl hlτ hg =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      injection heq with hU hc hgs
+      subst hU; subst hc; subst hgs
+      have he := hd.unique hd'
+      subst he
+      exact ⟨hlα.symm, hlτ, hl.symm, hg⟩
   | _ => simp only [reduceCtorEq] at *
 
 private theorem WfVariance.cons_inv {shared p} {T_d : TypeDecl} {U : String} {n : Nat}
@@ -553,9 +574,9 @@ inductions below must carry the well-formedness of the declared type they walk
 down. `WfDeclTy` bundles the two, and these are the inversions at each head. -/
 
 theorem WfDeclTy.box_inv {shared p} {T_d : TypeDecl} {g : Value}
-    (h : WfDeclTy D shared p T_d (.box g)) : WfDeclTy D shared p T_d g := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+    (h : WfDeclTy D shared p T_d (.box g)) : WfDeclTy D shared p T_d g :=
+  ⟨h.variance.box_inv, Value.WellFormed.box_iff.mp h.wf,
+    (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne)⟩
 
 theorem WfDeclTy.tuple_inv {shared p} {T_d : TypeDecl} {gs : List Value}
     (h : WfDeclTy D shared p T_d (.tuple gs)) :
@@ -576,8 +597,12 @@ theorem WfDeclTy.mutBorrow_inv {shared p} {T_d : TypeDecl}
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
       α = some (T_d.lifetimes[i]).name ∧ p ≤ (T_d.lifetimes[i]).variance ∧
         WfDeclTy D shared p T_d gc := by
-  obtain ⟨ℓ, rfl, hℓ, hg⟩ := h.variance.mutBorrow_inv
+  obtain ⟨hℓ, hg⟩ := h.variance.mutBorrow_inv
   have hw := Value.WellFormed.mutBorrow_iff.mp h.wf
+  obtain ⟨ℓ, rfl⟩ := Option.ne_none_iff_exists'.mp (by
+    have hne := h.noEmpty
+    simp only [Value.noEmptyLifetime] at hne
+    exact hne.1)
   obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2.2.2
   exact ⟨i, hi, rfl, hle, ⟨hg, hw.2.2.1, (by
       have hne := h.noEmpty
@@ -590,8 +615,12 @@ theorem WfDeclTy.shrBorrow_inv {shared p} {T_d : TypeDecl}
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
       α = some (T_d.lifetimes[i]).name ∧ p ≤ (T_d.lifetimes[i]).variance ∧
         WfDeclTy D true p T_d g := by
-  obtain ⟨ℓ, rfl, hℓ, hg⟩ := h.variance.shrBorrow_inv
+  obtain ⟨hℓ, hg⟩ := h.variance.shrBorrow_inv
   have hw := Value.WellFormed.shrBorrow_iff.mp h.wf
+  obtain ⟨ℓ, rfl⟩ := Option.ne_none_iff_exists'.mp (by
+    have hne := h.noEmpty
+    simp only [Value.noEmptyLifetime] at hne
+    exact hne.1)
   obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2
   exact ⟨i, hi, rfl, hle, ⟨hg, hw.1, (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2)⟩⟩
 
@@ -601,8 +630,12 @@ theorem WfDeclTy.mutLoan_inv {shared p} {T_d : TypeDecl}
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
       α = some (T_d.lifetimes[i]).name ∧ p.reverse ≤ (T_d.lifetimes[i]).variance ∧
         WfDeclTy D shared p T_d g := by
-  obtain ⟨ℓ, rfl, hℓ, hg⟩ := h.variance.mutLoan_inv
+  obtain ⟨hℓ, hg⟩ := h.variance.mutLoan_inv
   have hw := Value.WellFormed.mutLoan_iff.mp h.wf
+  obtain ⟨ℓ, rfl⟩ := Option.ne_none_iff_exists'.mp (by
+    have hne := h.noEmpty
+    simp only [Value.noEmptyLifetime] at hne
+    exact hne.1)
   obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2
   exact ⟨i, hi, rfl, hle, ⟨hg, hw.1, (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2)⟩⟩
 
@@ -617,8 +650,12 @@ theorem WfDeclTy.shrLoanRegular_inv {p} {T_d : TypeDecl}
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
       α = some (T_d.lifetimes[i]).name ∧ p.reverse ≤ (T_d.lifetimes[i]).variance ∧
         WfDeclTy D false p T_d g := by
-  obtain ⟨ℓ, rfl, hℓ, hg⟩ := h.variance.shrLoanRegular_inv
+  obtain ⟨hℓ, hg⟩ := h.variance.shrLoanRegular_inv
   have hw := Value.WellFormed.shrLoan_iff.mp h.wf
+  obtain ⟨ℓ, rfl⟩ := Option.ne_none_iff_exists'.mp (by
+    have hne := h.noEmpty
+    simp only [Value.noEmptyLifetime] at hne
+    exact hne.1)
   obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC hw.2
   exact ⟨i, hi, rfl, hle, ⟨hg, hw.1, (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2)⟩⟩
 
@@ -650,7 +687,12 @@ theorem WfDeclTy.adt_inv {shared p} {T_d : TypeDecl} {U : String}
         have hne := h.noEmpty
         simp only [Value.noEmptyLifetime] at hne
         exact hne.2 gs[j] (List.getElem_mem hj))⟩⟩
-  obtain ⟨ℓ, hcs, hℓ⟩ := hcl i hi
+  obtain ⟨ℓ, hcs⟩ := Option.ne_none_iff_exists'.mp (by
+    have hne := h.noEmpty
+    simp only [Value.noEmptyLifetime] at hne
+    exact hne.1 _ (List.getElem_mem hi))
+  have hℓ := hcl i hi
+  rw [hcs] at hℓ
   obtain ⟨l, hl, rfl, hle⟩ := hℓ.free_of_LC (hcs ▸ hw.2.2 _ (List.getElem_mem hi))
   exact ⟨l, hl, hcs, hle⟩
 

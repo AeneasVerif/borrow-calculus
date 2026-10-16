@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedReorganization
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.LayoutSkeleton
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
 
@@ -38,79 +39,9 @@ local macro "unfold_wfr" hs:(ppSpace colGt ident)+ : tactic =>
     Value.WellFormedL.bot_iff, Value.WellFormedL.ifThenElse_iff,
     Value.WellFormedL.adt_iff] at $hs*)
 
-private theorem values_valid_layout {Γ : LftCtx}
-    {vs ws : List Value} (hlen : vs.length = ws.length)
-    (h : ∀ i (hi : i < vs.length),
-      vs[i].AllValidLifetimes Γ ↔ ws[i].AllValidLifetimes Γ) :
-    Values.AllValidLifetimes Γ vs ↔ Values.AllValidLifetimes Γ ws := by
-  have hs : List.Forall₂
-      (fun v w => v.AllValidLifetimes Γ ↔ w.AllValidLifetimes Γ) vs ws :=
-    List.forall₂_of_length_eq_of_get hlen (fun i hi _ => h i hi)
-  clear h hlen
-  induction hs with
-  | nil => rfl
-  | cons hv hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-
 theorem Value.LayoutEquivalent.allValidLifetimes
-    {D : DeclCtx} {v w : Value} (h : LayoutEquivalent D v w) (Γ : LftCtx) : v.AllValidLifetimes Γ ↔ w.AllValidLifetimes Γ := by
-  induction h with
-  | refl he => subst he; rfl
-  | tuple hv hw hlen hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | mutBorrow hv hw hp hc ihp ihc =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | shrBorrow hv hw h ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | mutLoan hv hw h ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | shrLoan hv hw h ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | resBorrow hv hw hp hf ihp ihf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | resLoan hv hw hp hc hf ihp ihc ihf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | box hv hw h ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | adt hv hw hα hlen hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | cons hv hw hlent ht hlen hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | bot hv hw hc =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | ifThenElse hv hw ha hb iha ihb =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | fnPtr hv hw hlen hs h ihs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-
-private theorem forall_mem_iff_of_get {P Q : Value → Prop}
-    {vs ws : List Value} (hlen : vs.length = ws.length)
-    (h : ∀ i (hi : i < vs.length), P vs[i] ↔ Q ws[i]) :
-    (∀ v ∈ vs, P v) ↔ (∀ w ∈ ws, Q w) := by
-  have hs : List.Forall₂ (fun v w => P v ↔ Q w) vs ws :=
-    List.forall₂_of_length_eq_of_get hlen (fun i hi _ => h i hi)
-  clear h hlen
-  induction hs with
-  | nil => simp
-  | cons hv hs ih => simp only [List.mem_cons, forall_eq_or_imp, hv, ih]
-
-
-
-
+    {D : DeclCtx} {v w : Value} (h : LayoutEquivalent D v w) (Γ : LftCtx) : v.AllValidLifetimes Γ ↔ w.AllValidLifetimes Γ :=
+  LLBCA.BC.Value.LayoutEquivalent.allValid_iff h Γ
 
 theorem Value.LayoutEquivalent.callable
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value} (h : LayoutEquivalent D v w) :
@@ -218,9 +149,9 @@ theorem Value.LayoutEquivalent.endLifetimes_left
   | adt hv hw hd hlen hs ih =>
       subst hv; subst hw
       cases he with
-      | adt he hu hl hh =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      | adt he hu hlα hαs hl hh =>
+          cases he
+          exact .adt rfl hu hlα hαs (hlen.trans hl) (fun i hi => ih i hi (hh i (by omega)))
       | lit he | var he | tuple he | cons he
       | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
       | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
@@ -1651,8 +1582,7 @@ theorem abort_state_pair_env_eq {r : BC.Result} {Γ : BC.LftCtx} {Ω Ω' : BC.En
     exact Set.mem_insert_of_mem _ (Set.mem_singleton _)
   rcases Set.mem_insert_iff.mp hm with he | he
   · cases he
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · exact (BC.Outcome.state.inj (Set.mem_singleton_iff.mp he)).2.2
 
 theorem evalCall_instantiateRenamed_layout
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx}

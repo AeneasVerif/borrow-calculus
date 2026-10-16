@@ -19,8 +19,11 @@ theorem sharedSubtype_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
       a'.WellFormed D Δ → b'.WellFormed D Δ →
       BC.KillRel Ξ a a' → BC.KillRel Ξ b b' →
       BC.SharedSubtype D Δ Γ_f a' b' := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb
+  exact h.endLifetimesRec hD hm.endCtx hwa.toL
+    (killRel_endLifetimes hD hwa hwa' hra) (killRel_endLifetimes hD hwb hwb' hrb)
+    (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hwa))
+    (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hwb))
 
 /-- The ambient index is transported by the same optional-lifetime map used
     by the relational endpoints. -/
@@ -32,8 +35,12 @@ theorem subtype_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
       a'.WellFormed D Δ → b'.WellFormed D Δ →
       BC.KillRel Ξ a a' → BC.KillRel Ξ b b' →
       BC.Subtype D Δ Γ_f (Α.image Ξ.killOpt) a' b' := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb
+  have he : Ξ.killOpt = BC.LftCtx.endLft Ξ := funext (killOpt_eq_endLifetime Ξ)
+  simpa only [he] using h.endLifetimesCtx_imageRec hD hm.endCtx hwa.toL
+    (killRel_endLifetimes hD hwa hwa' hra) (killRel_endLifetimes hD hwb hwb' hrb)
+    (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hwa))
+    (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hwb))
 
 /-- The forgettability projection uses the same checked ending bridge. -/
 theorem forgettable_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
@@ -46,7 +53,7 @@ theorem forgettable_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
   intro Γ_f hm σ hwτ hwσ hr
   have he : Ξ.killOpt = BC.LftCtx.endLft Ξ := funext (killOpt_eq_endLifetime Ξ)
   simpa only [he] using h.endLifetimesCtx_image hD hm.endCtx hwτ
-    (killRel_endLifetimes hwτ hwσ hr)
+    (killRel_endLifetimes hD hwτ hwσ hr)
 
 /-- `sharedSubtype_morphism` under structural well-formedness only. -/
 theorem sharedSubtypeRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
@@ -59,7 +66,7 @@ theorem sharedSubtypeRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
       BC.SharedSubtype D Δ Γ_f a' b' := by
   intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb hla hlb
   exact h.endLifetimesRec hD hm.endCtx hwa
-    (killRel_endLifetimesRec hwa hwa' hra) (killRel_endLifetimesRec hwb hwb' hrb) hla hlb
+    (killRel_endLifetimesRec hD hwa hwa' hra hla) (killRel_endLifetimesRec hD hwb hwb' hrb hlb) hla hlb
 
 /-- `subtype_morphism` under structural well-formedness only. -/
 theorem subtypeRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
@@ -73,7 +80,7 @@ theorem subtypeRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
   intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb hla hlb
   have he : Ξ.killOpt = BC.LftCtx.endLft Ξ := funext (killOpt_eq_endLifetime Ξ)
   simpa only [he] using h.endLifetimesCtx_imageRec hD hm.endCtx hwa
-    (killRel_endLifetimesRec hwa hwa' hra) (killRel_endLifetimesRec hwb hwb' hrb) hla hlb
+    (killRel_endLifetimesRec hD hwa hwa' hra hla) (killRel_endLifetimesRec hD hwb hwb' hrb hlb) hla hlb
 
 /-- `forgettable_morphism` under structural well-formedness only. -/
 theorem forgettableRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
@@ -86,7 +93,7 @@ theorem forgettableRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
   intro Γ_f hm σ hwτ hwσ hr hl
   have he : Ξ.killOpt = BC.LftCtx.endLft Ξ := funext (killOpt_eq_endLifetime Ξ)
   simpa only [he] using h.endLifetimesCtx_imageRec hD hm.endCtx hwτ
-    (killRel_endLifetimesRec hwτ hwσ hr) hl
+    (killRel_endLifetimesRec hD hwτ hwσ hr hl) hl
 
 private theorem killRels_self {Ξ : BC.LftCtx} {τs : List BC.Value}
     (h : ∀ τ ∈ τs, BC.KillRel Ξ τ τ) : BC.KillRels Ξ τs τs := by

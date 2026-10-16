@@ -18,21 +18,27 @@ def Value.borrowCurrent : Value → Option Value
 theorem Value.borrowCurrent_allValid {Γ : LftCtx} {source current : Value}
     (h : source.AllValidLifetimes Γ) (he : source.borrowCurrent = some current) :
     current.AllValidLifetimes Γ := by
-  cases source with
-  | symbolic | ifThenElse => cases he
-  | mutBorrow α p c =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | resBorrow α p β f =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | mutLoan α c | shrLoan α c =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | resLoan α p c β f =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => cases he
+  match source with
+  | .symbolic .. | .ifThenElse .. => cases he
+  | .mutBorrow α p c =>
+      cases Option.some.inj he
+      rw [Value.AllValidLifetimes] at h
+      exact h.2.2
+  | .resBorrow α p β f =>
+      cases Option.some.inj he
+      rw [Value.AllValidLifetimes] at h
+      exact h.2.2.1
+  | .mutLoan α c =>
+      rw [Value.AllValidLifetimes] at h
+      exact Value.borrowCurrent_allValid h.2 he
+  | .shrLoan α c =>
+      rw [Value.AllValidLifetimes] at h
+      exact Value.borrowCurrent_allValid h.2 he
+  | .resLoan α p c β f =>
+      rw [Value.AllValidLifetimes] at h
+      exact Value.borrowCurrent_allValid h.2.2.2.2 he
+  | .lit .. | .var .. | .tuple .. | .box .. | .shrBorrow .. | .adt .. | .cons .. | .bot ..
+  | .fnPtr .. => cases he
 termination_by sizeOf source
 
 theorem Value.borrowCurrent_frozen {Γ : LftCtx} {source current : Value}

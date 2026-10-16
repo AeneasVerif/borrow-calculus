@@ -49,11 +49,28 @@ theorem Write.initial_wellFormed
       have hrel := InitialViews.of_write hr hsub hw
       exact ⟨ih hr hsrc.1 rfl, hsrc.2.1, hrel.compatType_exact hsrc.2.2.1, hsrc.2.2.2⟩
   | base hPi hout =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst_vars
+      have heq := hread.det (.base rfl rfl)
+      rw [← heq] at hsrc
+      have hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀ := by
+        refine BC.Value.WellFormedL.toWF ((hsub.wellFormedL_iff hD).mpr hsrc.2.2.1.toL) ?_
+        -- CLOSEDNESS GAP (open binders): the new initial view `τ'₀` is only known to be a
+        -- shared subtype of the closed view `τ₀`; shared subtyping does not preserve
+        -- closedness (e.g. the annotation of `SharedSubtype-Bot` is arbitrary up to
+        -- compatibility), while the LLBCα invariant stores closed (`BC.Value.WellFormed`)
+        -- views. Needs `τ'₀.Closed` from the caller.
+        sorry
+      exact ⟨hsrc.1, BC.SharedSubtype.transRule hsub hsrc.2.1,
+        hnewwf, hsrc.2.2.2⟩
   | var hv hPi hout hw ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst_vars
+      have hr := hread.after_child rfl
+      have hrel := InitialViews.of_write hr hsub hw
+      obtain ⟨σ, hσ, hchild, ht, hf, hσwf, hforget⟩ := hsrc
+      have hf' := hf.write hr hw
+        (fun h => ⟨h.1, hfrozen h.2.1, h.2.2⟩)
+      exact ⟨σ, hσ, ih hr hchild rfl, hrel.hasType_exact ht, hf', hσwf,
+        fun hi => hrel.forgettable (hforget hi)⟩
   | derefBox hv hPi hout hw ih | fakeMutLoan hv hPi hout hw ih =>
       subst_vars
       exact ih (hread.after_child rfl) hsrc rfl

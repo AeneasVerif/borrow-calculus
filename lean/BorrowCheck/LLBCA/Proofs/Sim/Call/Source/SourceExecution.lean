@@ -649,8 +649,17 @@ private theorem source_block_step
   | nil =>
       cases hbc with
       | empty he hreorg hOut =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          subst Out
+          obtain ⟨ρ, hρ, hsource, hchecking,
+            ⟨Ω_a', hactual, hlayout, E', ν', hr, hi', hinj', hagree', hb', hv', hf'⟩,
+            hs', hw', hp'⟩ :=
+            ht.reorg ν₀ ν imported protectedSymbols _ _ _ _ E hinj₀ hinj hagree
+              himported hprepared hprotectedEmpty hsig hw hinv hb hv hsaved hreorg
+          have hresult := hlayout
+          rw [← hb'] at hresult
+          exact ⟨_, .empty rfl hr rfl,
+            (source_state_result hρ hinj' hagree' hp' hi' hresult hv'
+              (Set.mem_singleton _) hs' hw').prepend hf'⟩
       | seq he => cases he
   | cons s tail =>
       subst protectedSymbols

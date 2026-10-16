@@ -231,14 +231,18 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCt
       subst hs
       exact fun _ hb => hb
   | shrBorrow hs ht =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hs
+      exact fun hal hb => by
+        rw [BC.Value.AllValidLifetimes] at hal
+        exact hb.not_live hal.1
   | shrLoan hs hc ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hs
+      exact fun hal hb => by
+        rw [BC.Value.AllValidLifetimes] at hal
+        exact ih hal.2 hb
   | symbolic hs ht | ifThenElse hs ht hc₀ hc₁ ih₀ ih₁ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hs
+      exact fun _ hb => hb
   | fnPtr hs ht =>
       subst hs
       exact fun _ hb => hb
@@ -269,14 +273,18 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       subst hv
       simp only [sharedAccessBlocked, sharedAccessBlockedAux] at hb
   | derefMutBorrow hv hp hi ha hs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      rw [BC.Value.AllValidLifetimes] at hall
+      exact (hb.not_live hall.1).elim
   | derefSharedBorrow hv hp hi ha hs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      rw [BC.Value.AllValidLifetimes] at hall
+      exact (hb.not_live hall.1).elim
   | enterMutableLoan hv hd hp hi hs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      subst hp
+      exact Or.inr ⟨_, _, _, Or.inr rfl, hi, hs,
+        .transRule hshared (.mutLoanDeadLeft rfl rfl hd (.refl rfl))⟩
   | enterSharedLoan hv hk hp hi hs =>
       subst hv
       subst hp
@@ -299,10 +307,12 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan_base {Δ : TyVa
     exact ⟨hP, hshared⟩
   · have hallInner : BC.Value.AllValidLifetimes Γ σ_inner := by
       rcases hσ with hσ | hσ
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · rw [hσ] at hall
+        rw [BC.Value.AllValidLifetimes] at hall
+        exact hall.2
+      · rw [hσ] at hall
+        rw [BC.Value.AllValidLifetimes] at hall
+        exact hall.2
     exact hinner.access_usableMutLoan_base
       hnotDead hallInner haccInner
 termination_by sizeOf σ

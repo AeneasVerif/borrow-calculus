@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
 public import BorrowCheck.LLBCA.Proofs.Typing.InitialLoanPath
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedCurrent
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 @[expose] public section
 
@@ -27,9 +28,7 @@ theorem AccessCoherent.resLoan_empty_observer
     (hl : (Value.resLoan α p c none f).AllValidLifetimes Γ) : α = none := by
   cases α with
   | none => rfl
-  | some α =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | some α => exact (h hl (.refl rfl) (.base rfl rfl rfl) hl.unfoldStep.1).elim
 
 /-- `AccessCoherent.resLoan_empty_observer` for a locally closed `Option LftVar` lifetime. -/
 theorem AccessCoherent.resLoan_empty_observer_var
@@ -39,42 +38,42 @@ theorem AccessCoherent.resLoan_empty_observer_var
     α = none := by
   rcases α with _ | ⟨a⟩ | b
   · rfl
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · exact (h hl (.refl rfl) (.base rfl rfl rfl) hl.unfoldStep.1).elim
   · exact (LftVar.LC_nil_iff.mp hlc b rfl).elim
 
 theorem AccessCoherent.box {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {c : Value}
     (h : AccessCoherent D Δ Γ (.box c)) : AccessCoherent D Δ Γ c := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
-
-
-
-
+  intro σ P Pi α p c' f hl hs ha hα
+  exact h (σ := .box σ) (BC.Value.AllValidLifetimes.ofUnfoldStep hl) (.box rfl rfl hs) (.derefBox rfl rfl rfl ha) hα
 
 theorem AccessCoherent.mutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {a : Lifetime} {p c : Value}
     (h : AccessCoherent D Δ Γ (.mutBorrow (some a) p c))
     (hl : (Value.mutBorrow (some a) p c).AllValidLifetimes Γ) :
     AccessCoherent D Δ Γ c := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  intro σ P Pi α p' c' f hlσ hs ha hα
+  exact h (σ := .mutBorrow (some a) p σ) (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hlσ⟩)
+    (.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hs)
+    (.derefMutBorrow rfl rfl rfl (.inr (.inl rfl)) ha) hα
 
 theorem AccessCoherent.shrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {a : Lifetime} {c : Value}
     (h : AccessCoherent D Δ Γ (.shrBorrow (some a) c))
     (hl : (Value.shrBorrow (some a) c).AllValidLifetimes Γ) :
     AccessCoherent D Δ Γ c := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  intro σ P Pi α p c' f hlσ hs ha hα
+  exact h (σ := .shrBorrow (some a) σ) (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hlσ⟩) (.shrBorrow rfl rfl (.refl rfl) hs)
+    (.derefSharedBorrow rfl rfl rfl (.inl rfl) ha) hα
 
 theorem AccessCoherent.resLoan_current {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {a : Lifetime} {β : Option LftVar} {p c f : Value}
     (h : AccessCoherent D Δ Γ (.resLoan (some a) p c β f))
     (hl : (Value.resLoan (some a) p c β f).AllValidLifetimes Γ) :
     AccessCoherent D Δ Γ c := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  intro σ P Pi α p' c' f' hlσ hs ha hα
+  exact h (σ := .resLoan (some a) p σ β f) (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hl.unfoldStep.2.2.1, hlσ, hl.unfoldStep.2.2.2.2⟩)
+    (.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hs (.refl rfl))
+    (.enterReservedLoan rfl hl.unfoldStep.1 (.inr (.inl rfl)) rfl rfl ha) hα
 
 private theorem coherent_live_set {Γ : LftCtx} {vs : List Value} {v : Value}
     (h : Values.AllValidLifetimes Γ vs) (hv : v.AllValidLifetimes Γ) (i : Nat) :
@@ -83,12 +82,8 @@ private theorem coherent_live_set {Γ : LftCtx} {vs : List Value} {v : Value}
   | nil => trivial
   | cons w ws ih =>
       cases i with
-      | zero =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
-      | succ i =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      | zero => exact (BC.Values.AllValidLifetimes.ofUnfoldStep ⟨hv, h.unfoldStep.2⟩)
+      | succ i => exact (BC.Values.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, ih h.unfoldStep.2 i⟩)
 
 private theorem coherent_shared_set {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {vs : List Value} {i : Nat} {v : Value} (hi : i < vs.length)
@@ -102,7 +97,25 @@ private theorem coherent_shared_set {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   · simp only [List.getElem_set, if_neg (Ne.symm he)]
     exact .refl rfl
 
+theorem AccessCoherent.tuple_field {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {vs : List Value} {i : Nat} (hi : i < vs.length)
+    (h : AccessCoherent D Δ Γ (.tuple vs)) (hl : Values.AllValidLifetimes Γ vs) :
+    AccessCoherent D Δ Γ vs[i] := by
+  intro σ P Pi α p c f hlσ hs ha hα
+  exact h (σ := .tuple (vs.set i σ))
+    (BC.Value.AllValidLifetimes.ofUnfoldStep (coherent_live_set hl hlσ i))
+    (.tuple rfl rfl (by simp) (coherent_shared_set hi hs))
+    (.fieldTuple (i := i) rfl (by simp [hi]) rfl rfl ha) hα
 
+theorem AccessCoherent.cons_field {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {T : String} {n : Nat} {args vs : List Value} {i : Nat} (hi : i < vs.length)
+    (h : AccessCoherent D Δ Γ (.cons T n args vs)) (hl : Values.AllValidLifetimes Γ vs) :
+    AccessCoherent D Δ Γ vs[i] := by
+  intro σ P Pi α p c f hlσ hs ha hα
+  exact h (σ := .cons T n args (vs.set i σ))
+    (BC.Value.AllValidLifetimes.ofUnfoldStep (coherent_live_set hl hlσ i))
+    (.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) (coherent_shared_set hi hs))
+    (.fieldCons (f := i) rfl (by simp [hi]) rfl rfl ha) hα
 
 end BorrowCheck.BC
 

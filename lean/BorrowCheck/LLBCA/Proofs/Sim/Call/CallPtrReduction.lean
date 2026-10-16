@@ -155,11 +155,17 @@ theorem copy_allValid {Γ : BC.LftCtx} {Δ : BC.TyVarCtx} {τ τ' : BC.Value}
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
       exact ih i (by omega) (hw _ (List.getElem_mem _))
   | shrLoan hv _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      intro hw
+      have hw_u := hw
+      rw [BC.Value.AllValidLifetimes] at hw_u
+      exact ih hw_u.2
   | ifThenElse hv hv' _ _ ih₀ ih₁ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv hv'
+      intro hw
+      have hw_u := hw
+      rw [BC.Value.AllValidLifetimes] at hw_u
+      exact (by rw [BC.Value.AllValidLifetimes]; exact ⟨ih₀ hw_u.1, ih₁ hw_u.2⟩)
 
 /-- An operand evaluated in a valid environment has a valid value. -/
 theorem evalOp_value_allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} :
@@ -175,11 +181,15 @@ theorem evalOp_value_allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
       intro hΩ
       exact copy_allValid hc (envAccess_allValid hΩ hacc)
   | lit hop hτ hΩ' =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro _
+      subst hτ
+      rw [BorrowCheck.BC.Value.AllValidLifetimes.eq_def]
+      trivial
   | literalValue hop hτ hΩ' =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro _
+      subst hτ
+      rw [BorrowCheck.BC.Value.AllValidLifetimes.eq_def]
+      trivial
   | tuple hop hτ henvs h0 hlast htypes hsteps ih =>
       intro hΩ
       rename_i Ωs

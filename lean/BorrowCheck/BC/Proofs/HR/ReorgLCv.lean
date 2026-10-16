@@ -32,6 +32,179 @@ private theorem lcv_of_get {A : List Nat} {τs τs' : List Value}
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
   exact h i (by omega)
 
+/-- Opening keeps a lifetime closed under the same binders. -/
+theorem LftVar.closedIn_bind_openLft {B : List Nat} {x : Option LftVar} (h : LftVar.ClosedIn B x)
+    (k : Nat) (bs : List (Option Lifetime)) : LftVar.ClosedIn B (x.bind (LftVar.openLft k bs)) := by
+  rcases x with _ | ⟨γ⟩ | ⟨d, i⟩
+  · trivial
+  · trivial
+  · simp only [Option.bind_some, LftVar.openLft]
+    by_cases hd : d = k
+    · rw [if_pos hd]
+      cases hb : bs[i]? with
+      | none => exact h
+      | some β =>
+          cases β with
+          | none => trivial
+          | some β => trivial
+    · rw [if_neg hd]; exact h
+
+theorem LftVar.closedIn_map_closeLft {B : List Nat} {x : Option LftVar} (h : LftVar.ClosedIn B x)
+    {k : Nat} {βs : List Lifetime} (hk : B[k]? = some βs.length) :
+    LftVar.ClosedIn B (x.map (LftVar.closeLft k βs)) := by
+  rcases x with _ | ⟨γ⟩ | ⟨d, i⟩
+  · trivial
+  · simp only [Option.map_some, LftVar.closeLft]
+    cases hi : βs.idxOf? γ with
+    | none => trivial
+    | some i =>
+        obtain ⟨hlt, -, -⟩ := List.idxOf?_eq_some_iff.mp hi
+        simp [LftVar.ClosedIn, hk, hlt]
+  · exact h
+
+theorem Value.LCv_openLft_any (τ : Value) :
+    ∀ (B : List Nat) (k : Nat) (bs : List (Option Lifetime)), τ.LCv B →
+      (τ.openLft k bs).LCv B := by
+  have hlist : ∀ (τs : List Value), (∀ τ ∈ τs, ∀ (B : List Nat) (k : Nat)
+      (bs : List (Option Lifetime)), τ.LCv B → (τ.openLft k bs).LCv B) →
+      ∀ (B : List Nat) (k : Nat) (bs : List (Option Lifetime)), Values.LCv B τs →
+        Values.LCv B (τs.map (Value.openLft k bs)) := by
+    intro τs ih B k bs h
+    rw [Values.LCv_iff] at h ⊢
+    intro v hv
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
+    exact ih u hu B k bs (h u hu)
+  induction τ using Value.induct with
+  | lit | var | symbolic => intro B k bs _; simp only [Value.openLft, Value.LCv]
+  | bot v _ => intro B k bs _; simp only [Value.openLft, Value.LCv]
+  | tuple vs ih =>
+      intro B k bs h
+      simp only [Value.openLft, Value.LCv] at h ⊢
+      exact hlist vs ih B k bs h
+  | mutBorrow α p c ihp ihc =>
+      intro B k bs h
+      simp only [Value.openLft, Value.LCv] at h ⊢
+      exact ⟨LftVar.closedIn_bind_openLft h.1 k bs, ihp B k bs h.2.1, ihc B k bs h.2.2⟩
+  | shrBorrow α v ih =>
+      intro B k bs h
+      simp only [Value.openLft, Value.LCv] at h ⊢
+      exact ⟨LftVar.closedIn_bind_openLft h.1 k bs, ih B k bs h.2⟩
+  | mutLoan α v ih =>
+      intro B k bs h
+      simp only [Value.openLft, Value.LCv] at h ⊢
+      exact ⟨LftVar.closedIn_bind_openLft h.1 k bs, ih B k bs h.2⟩
+  | shrLoan α v ih =>
+      intro B k bs h
+      simp only [Value.openLft, Value.LCv] at h ⊢
+      exact ⟨LftVar.closedIn_bind_openLft h.1 k bs, ih B k bs h.2⟩
+  | resBorrow α p β f ihp ihf =>
+      intro B k bs h
+      simp only [Value.openLft, Value.LCv] at h ⊢
+      exact ⟨LftVar.closedIn_bind_openLft h.1 k bs, ihp B k bs h.2.1,
+        LftVar.closedIn_bind_openLft h.2.2.1 k bs, ihf B k bs h.2.2.2⟩
+  | resLoan α p c β f ihp ihc ihf =>
+      intro B k bs h
+      simp only [Value.openLft, Value.LCv] at h ⊢
+      exact ⟨LftVar.closedIn_bind_openLft h.1 k bs, ihp B k bs h.2.1, ihc B k bs h.2.2.1,
+        LftVar.closedIn_bind_openLft h.2.2.2.1 k bs, ihf B k bs h.2.2.2.2⟩
+  | box v ih =>
+      intro B k bs h
+      simp only [Value.openLft, Value.LCv] at h ⊢
+      exact ih B k bs h
+  | adt T αs vs ih =>
+      intro B k bs h
+      simp only [Value.openLft, Value.LCv, List.mem_map] at h ⊢
+      refine ⟨?_, hlist vs ih B k bs h.2⟩
+      rintro _ ⟨a, ha, rfl⟩
+      exact LftVar.closedIn_bind_openLft (h.1 a ha) k bs
+  | cons T n ts vs _ ihv =>
+      intro B k bs h
+      simp only [Value.openLft, Value.LCv] at h ⊢
+      exact hlist vs ihv B k bs h
+  | fnPtr n C τs τ ihs ih =>
+      intro B k bs h
+      simp only [Value.openLft, Value.LCv, LftVarConstraint.openLft, List.mem_map] at h ⊢
+      refine ⟨?_, hlist τs ihs (n :: B) (k + 1) bs h.2.1, ih (n :: B) (k + 1) bs h.2.2⟩
+      rintro _ ⟨c, hc, rfl⟩
+      exact ⟨LftVar.closedIn_bind_openLft (h.1 c hc).1 (k + 1) bs,
+        LftVar.closedIn_bind_openLft (h.1 c hc).2 (k + 1) bs⟩
+  | ifThenElse s a b iha ihb =>
+      intro B k bs h
+      simp only [Value.openLft, Value.LCv] at h ⊢
+      exact ⟨iha B k bs h.1, ihb B k bs h.2⟩
+
+theorem Value.LCv_closeLft_any (βs : List Lifetime) (τ : Value) :
+    ∀ (B : List Nat) (k : Nat), B[k]? = some βs.length → τ.LCv B →
+      (τ.closeLft k βs).LCv B := by
+  have hlist : ∀ (τs : List Value), (∀ τ ∈ τs, ∀ (B : List Nat) (k : Nat),
+      B[k]? = some βs.length → τ.LCv B → (τ.closeLft k βs).LCv B) →
+      ∀ (B : List Nat) (k : Nat), B[k]? = some βs.length → Values.LCv B τs →
+        Values.LCv B (τs.map (Value.closeLft k βs)) := by
+    intro τs ih B k hk h
+    rw [Values.LCv_iff] at h ⊢
+    intro v hv
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
+    exact ih u hu B k hk (h u hu)
+  induction τ using Value.induct with
+  | lit | var | symbolic => intro B k _ _; simp only [Value.closeLft, Value.LCv]
+  | bot v _ => intro B k _ _; simp only [Value.closeLft, Value.LCv]
+  | tuple vs ih =>
+      intro B k hk h
+      simp only [Value.closeLft, Value.LCv] at h ⊢
+      exact hlist vs ih B k hk h
+  | mutBorrow α p c ihp ihc =>
+      intro B k hk h
+      simp only [Value.closeLft, Value.LCv] at h ⊢
+      exact ⟨LftVar.closedIn_map_closeLft h.1 hk, ihp B k hk h.2.1, ihc B k hk h.2.2⟩
+  | shrBorrow α v ih =>
+      intro B k hk h
+      simp only [Value.closeLft, Value.LCv] at h ⊢
+      exact ⟨LftVar.closedIn_map_closeLft h.1 hk, ih B k hk h.2⟩
+  | mutLoan α v ih =>
+      intro B k hk h
+      simp only [Value.closeLft, Value.LCv] at h ⊢
+      exact ⟨LftVar.closedIn_map_closeLft h.1 hk, ih B k hk h.2⟩
+  | shrLoan α v ih =>
+      intro B k hk h
+      simp only [Value.closeLft, Value.LCv] at h ⊢
+      exact ⟨LftVar.closedIn_map_closeLft h.1 hk, ih B k hk h.2⟩
+  | resBorrow α p β f ihp ihf =>
+      intro B k hk h
+      simp only [Value.closeLft, Value.LCv] at h ⊢
+      exact ⟨LftVar.closedIn_map_closeLft h.1 hk, ihp B k hk h.2.1,
+        LftVar.closedIn_map_closeLft h.2.2.1 hk, ihf B k hk h.2.2.2⟩
+  | resLoan α p c β f ihp ihc ihf =>
+      intro B k hk h
+      simp only [Value.closeLft, Value.LCv] at h ⊢
+      exact ⟨LftVar.closedIn_map_closeLft h.1 hk, ihp B k hk h.2.1, ihc B k hk h.2.2.1,
+        LftVar.closedIn_map_closeLft h.2.2.2.1 hk, ihf B k hk h.2.2.2.2⟩
+  | box v ih =>
+      intro B k hk h
+      simp only [Value.closeLft, Value.LCv] at h ⊢
+      exact ih B k hk h
+  | adt T αs vs ih =>
+      intro B k hk h
+      simp only [Value.closeLft, Value.LCv, List.mem_map] at h ⊢
+      refine ⟨?_, hlist vs ih B k hk h.2⟩
+      rintro _ ⟨a, ha, rfl⟩
+      exact LftVar.closedIn_map_closeLft (h.1 a ha) hk
+  | cons T n ts vs _ ihv =>
+      intro B k hk h
+      simp only [Value.closeLft, Value.LCv] at h ⊢
+      exact hlist vs ihv B k hk h
+  | fnPtr n C τs τ ihs ih =>
+      intro B k hk h
+      have hk' : (n :: B)[k + 1]? = some βs.length := by simpa using hk
+      simp only [Value.closeLft, Value.LCv, LftVarConstraint.closeLft, List.mem_map] at h ⊢
+      refine ⟨?_, hlist τs ihs (n :: B) (k + 1) hk' h.2.1, ih (n :: B) (k + 1) hk' h.2.2⟩
+      rintro _ ⟨c, hc, rfl⟩
+      exact ⟨LftVar.closedIn_map_closeLft (h.1 c hc).1 hk',
+        LftVar.closedIn_map_closeLft (h.1 c hc).2 hk'⟩
+  | ifThenElse s a b iha ihb =>
+      intro B k hk h
+      simp only [Value.closeLft, Value.LCv] at h ⊢
+      exact ⟨iha B k hk h.1, ihb B k hk h.2⟩
+
 /-- Ending lifetimes keeps a value locally closed outside its layout
     annotations. -/
 theorem Value.EndLifetimes.LCv {D : DeclCtx} {Γ : LftCtx} :
@@ -74,16 +247,37 @@ theorem Value.EndLifetimes.LCv {D : DeclCtx} {Γ : LftCtx} :
   | box hτ hτ' hinner ih =>
       subst_vars
       exact ih hlc
-  | adt hτ hτ' hlen hends ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | @adt _ _ _ _ αs αs' τs τs' hτ hτ' hlenα hα hlen hends ih =>
+      subst_vars
+      refine ⟨fun α hαm => ?_, lcv_of_get hlen fun j hj => ih j hj (lcv_get hlc.2 hj)⟩
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hαm
+      rw [hα i (by omega)]
+      exact LftVar.LC_endLifetime (hlc.1 _ (List.getElem_mem (by omega)))
   | cons hτ hτ' hlenτ hcompat hlenυ hendsυ ihυ =>
       subst_vars
       exact lcv_of_get hlenυ fun k hk => ihυ k hk (lcv_get hlc hk)
   | bot hτ hτ' => subst_vars; trivial
-  | fnPtr hτ hτ' hlen hends hend ihs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | @fnPtr Γ₀ Γ' τ τ' τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs he₀ he₁ hfr hΓ' hlen hlen' _ hcl _
+      hcl₀ hC ihs ih =>
+      subst he₀; subst he₁; subst hC
+      simp only [Value.LCv] at hlc ⊢
+      have hk : (n :: A)[0]? = some βs.length := by simp [hfr.1]
+      refine ⟨?_, lcv_of_get hlen' fun k hk' => ?_, ?_⟩
+      · intro c hc
+        simp only [LftVarConstraint.closeBody, LftVarConstraint.closeLft, endConstraints,
+          LftVarConstraint.openBody, LftVarConstraint.openLft, List.map_map, List.mem_map,
+          Function.comp_apply] at hc
+        obtain ⟨c₀, hc₀, rfl⟩ := hc
+        exact ⟨LftVar.closedIn_map_closeLft
+            (LftVar.LC_endLifetime (LftVar.closedIn_bind_openLft (hlc.1 c₀ hc₀).1 0 _)) hk,
+          LftVar.closedIn_map_closeLft
+            (LftVar.LC_endLifetime (LftVar.closedIn_bind_openLft (hlc.1 c₀ hc₀).2 0 _)) hk⟩
+      · rw [hcl k hk', Value.closeBody]
+        exact Value.LCv_closeLft_any βs _ (n :: A) 0 hk
+          (ihs k hk' (Value.LCv_openLft_any _ (n :: A) 0 _ (lcv_get hlc.2.1 hk')))
+      · rw [hcl₀, Value.closeBody]
+        exact Value.LCv_closeLft_any βs _ (n :: A) 0 hk
+          (ih (Value.LCv_openLft_any _ (n :: A) 0 _ hlc.2.2))
 
 /-- Renaming the free lifetimes keeps a value locally closed outside its layout
     annotations. -/

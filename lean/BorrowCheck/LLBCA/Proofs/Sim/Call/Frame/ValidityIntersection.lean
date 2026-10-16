@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OpenBinders
 import BorrowCheck.Tactics.Termination
 
 @[expose] public section
@@ -28,11 +29,10 @@ private theorem var_live_intersection {Γ Ξ : BC.LftCtx} {α : Option BC.LftVar
   · exact hΓ.elim
 
 
-private theorem bc_values_valid_iff {Γ : BC.LftCtx} {τs : List BC.Value} :
-    BC.Values.AllValidLifetimes Γ τs ↔ ∀ τ ∈ τs, τ.AllValidLifetimes Γ := by
-  induction τs with
-  | nil => simp [BC.Values.AllValidLifetimes]
-  | cons τ τs ih => simp [BC.Values.AllValidLifetimes, ih]
+theorem bc_valid_intersection {Γ Ξ : BC.LftCtx} {τ : BC.Value}
+    (hΓ : τ.AllValidLifetimes Γ) (hΞ : τ.AllValidLifetimes Ξ) :
+    τ.AllValidLifetimes (liveIntersection Γ Ξ) :=
+  BC.Value.AllValidLifetimes.of_both τ (fun _ h₁ h₂ => live_intersection h₁ h₂) hΓ hΞ
 
 
 private theorem values_valid_iff {Γ : BC.LftCtx} {vs : List Value} :
@@ -46,62 +46,92 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
     v.AllValidLifetimes (liveIntersection Γ Ξ) := by
   cases v with
   | ifThenElse s b child τ_i_0 τ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨runtime_valid_intersection child hΓ.1 hΞ.1,
+        bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2 hΞ.2.2⟩
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨live_intersection hΓ.1 hΞ.1, var_live_intersection hΓ.2.1 hΞ.2.1,
+        live_intersection hΓ.2.2.1 hΞ.2.2.1, var_live_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        runtime_valid_intersection c hΓ.2.2.2.2.1 hΞ.2.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.2.1 hΞ.2.2.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.2.2.1 hΞ.2.2.2.2.2.2.1,
+        fun t ht => bc_valid_intersection (hΓ.2.2.2.2.2.2.2 t ht) (hΞ.2.2.2.2.2.2.2 t ht)⟩
   | resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨live_intersection hΓ.1 hΞ.1, live_intersection hΓ.2.1 hΞ.2.1,
+        live_intersection hΓ.2.2.1 hΞ.2.2.1, var_live_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.2.1 hΞ.2.2.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.2.2.1 hΞ.2.2.2.2.2.2.1,
+        fun t ht => bc_valid_intersection (hΓ.2.2.2.2.2.2.2 t ht) (hΞ.2.2.2.2.2.2.2 t ht)⟩
   | activatedResLoan α p c β f l =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨var_live_intersection hΓ.1 hΞ.1, var_live_intersection hΓ.2.1 hΞ.2.1,
+        runtime_valid_intersection l hΓ.2.2.1 hΞ.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.2 hΞ.2.2.2.2.2⟩
   | activatedResBorrow α p β f b =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨var_live_intersection hΓ.1 hΞ.1, var_live_intersection hΓ.2.1 hΞ.2.1,
+        runtime_valid_intersection b hΓ.2.2.1 hΞ.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2 hΞ.2.2.2.2⟩
   | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨live_intersection hΓ.1 hΞ.1, live_intersection hΓ.2.1 hΞ.2.1,
+        fun γ hγ => var_live_intersection (hΓ.2.2.1 γ hγ) (hΞ.2.2.1 γ hγ),
+        runtime_valid_intersection c hΓ.2.2.2.1 hΞ.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1,
+        fun t ht => bc_valid_intersection (hΓ.2.2.2.2.2 t ht) (hΞ.2.2.2.2.2 t ht)⟩
   | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨live_intersection hΓ.1 hΞ.1, var_live_intersection hΓ.2.1 hΞ.2.1,
+        fun γ hγ => var_live_intersection (hΓ.2.2.1 γ hγ) (hΞ.2.2.1 γ hγ),
+        bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.2.1 hΞ.2.2.2.2.2.1,
+        fun t ht => bc_valid_intersection (hΓ.2.2.2.2.2.2 t ht) (hΞ.2.2.2.2.2.2 t ht)⟩
   | lit q l => trivial
   | fnPtr f τs τ_fn τ_fn_0 =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨fun τ ht => bc_valid_intersection (hΓ.1 τ ht) (hΞ.1 τ ht),
+        bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2 hΞ.2.2⟩
   | var name v => exact runtime_valid_intersection v hΓ hΞ
   | tuple vs =>
       exact values_valid_iff.mpr (fun v hv => runtime_valid_intersection v
         (values_valid_iff.mp hΓ v hv) (values_valid_iff.mp hΞ v hv))
   | mutLoan vis ℓ α₀ α τf τs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨live_intersection hΓ.1 hΞ.1, live_intersection hΓ.2.1 hΞ.2.1,
+        bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+        fun τ ht => bc_valid_intersection (hΓ.2.2.2 τ ht) (hΞ.2.2.2 τ ht)⟩
   | mutBorrow ℓ α₀ α τp_0 τp v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨live_intersection hΓ.1 hΞ.1, var_live_intersection hΓ.2.1 hΞ.2.1,
+        bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        runtime_valid_intersection v hΓ.2.2.2.2 hΞ.2.2.2.2⟩
   | deadMutBorrow α τ_p_0 τp τ_c_0 τc =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨var_live_intersection hΓ.1 hΞ.1,
+        bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1, bc_valid_intersection hΓ.2.2.2.2 hΞ.2.2.2.2⟩
   | cyclicMutLoan vis ℓ Α_c α τf τs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨var_live_intersection hΓ.1 hΞ.1,
+        fun γ hγ => var_live_intersection (hΓ.2.1 γ hγ) (hΞ.2.1 γ hγ),
+        bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+        fun τ ht => bc_valid_intersection (hΓ.2.2.2 τ ht) (hΞ.2.2.2 τ ht)⟩
   | cyclicMutBorrow ℓ Α_c β τ_p_0 τp τ_c_0 τc v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨var_live_intersection hΓ.1 hΞ.1,
+        fun γ hγ => var_live_intersection (hΓ.2.1 γ hγ) (hΞ.2.1 γ hγ),
+        bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1, bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1, bc_valid_intersection hΓ.2.2.2.2.2.1 hΞ.2.2.2.2.2.1,
+        runtime_valid_intersection v hΓ.2.2.2.2.2.2 hΞ.2.2.2.2.2.2⟩
   | virtualMutLoan α₀ α v τf τs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨var_live_intersection hΓ.1 hΞ.1, var_live_intersection hΓ.2.1 hΞ.2.1,
+        runtime_valid_intersection v hΓ.2.2.1 hΞ.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        fun τ ht => bc_valid_intersection (hΓ.2.2.2.2 τ ht) (hΞ.2.2.2.2 τ ht)⟩
   | fakeMutLoan α v =>
       exact ⟨var_live_intersection hΓ.1 hΞ.1, runtime_valid_intersection v hΓ.2 hΞ.2⟩
   | shrLoan vis ℓ α v =>
       exact ⟨var_live_intersection hΓ.1 hΞ.1, runtime_valid_intersection v hΓ.2 hΞ.2⟩
   | shrBorrow ℓ α₀ τ₀ α τ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2.1 hΞ.2.1,
+        var_live_intersection hΓ.2.2.1 hΞ.2.2.1, bc_valid_intersection hΓ.2.2.2 hΞ.2.2.2⟩
   | deadShrBorrow α τ₀ τ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨var_live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2 hΞ.2.2⟩
   | box v => exact runtime_valid_intersection v hΓ hΞ
   | adt T n cons αs τs vs =>
       cases αs with
@@ -109,8 +139,10 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
           exact values_valid_iff.mpr (fun v hv => runtime_valid_intersection v
             (values_valid_iff.mp hΓ v hv) (values_valid_iff.mp hΞ v hv))
       | some αs =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          exact ⟨fun α ha => var_live_intersection (hΓ.1 α ha) (hΞ.1 α ha),
+            fun τ ht => bc_valid_intersection (hΓ.2.1 τ ht) (hΞ.2.1 τ ht),
+            values_valid_iff.mpr (fun v hv => runtime_valid_intersection v
+              (values_valid_iff.mp hΓ.2.2 v hv) (values_valid_iff.mp hΞ.2.2 v hv))⟩
   | bot v τ =>
       cases v with
       | none => trivial

@@ -98,7 +98,11 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     (hwf : v.WellFormed D Δ Γ' Αw true)
     (hsub : Subtype D Δ Γ Α Λ v v') :
     v'.WellFormed D Δ Γ' Αw true := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  /- False as stated under the current invariant (RULE-CHANGE REQUEST R-B2,
+     reports/par-B-journal.md): LLBCα `Subtype-Bot*` choose annotations up to `Compat`,
+     so `v'` may store a non-closed view (counterexample
+     `LLBCA/Proofs/Typing/SubtypeClosednessCounterexample.lean`). The pre-redesign proof
+     restores under R-B2. -/
   sorry
 
 /-- **LLBCα subtyping preserves well-formedness, in the permissive mode.**

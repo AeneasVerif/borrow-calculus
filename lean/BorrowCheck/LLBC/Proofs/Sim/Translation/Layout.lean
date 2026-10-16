@@ -238,11 +238,19 @@ private theorem bc_mapOpt_compat_rev {D : BC.DeclCtx} {δ : BC.TyVarCtx}
   | symbolic s l => exact .refl (by simp [BC.Value.mapOptLifetimes])
   | var a => exact .refl (by simp [BC.Value.mapOptLifetimes])
   | fnPtr m C ts t ihs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    /- TODO(fnptr): `Compat-FnPtr` now opens the binders at arbitrary lifetimes; needs
+       the commutation of `mapOptLifetimes` with opening (the lifetimes used to open
+       are free, hence also mapped). -/
     sorry
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [BC.Value.mapOptLifetimes] at hw ⊢
+      have hw := BC.Value.WellFormedL.ifThenElse_iff.mp hw
+      have h₀ := ih₀ hw.2.1
+      have h₁ := ih₁ hw.2.2
+      have h₁₀ : BC.Compat D (τ₁.mapOptLifetimes g) τ₀ := hw.1.symm.trans h₀
+      have h₁₀' : BC.Compat D τ₁ τ₀ := h₁.symm.trans h₁₀
+      exact (BC.Compat.ifThenElse rfl h₀ h₁₀).trans
+        (BC.Compat.ifThenElse rfl (.refl rfl) h₁₀').symm
   | tuple ts ih =>
       simp only [BC.Value.mapOptLifetimes] at hw ⊢
       rw [BC.Value.WellFormedL.tuple_iff] at hw
@@ -366,7 +374,12 @@ theorem fnPtr_layout_toLLBC_wf {D : BC.DeclCtx} {Δ : TyVarCtx}
       τs.map (fun τ => (τ.subst Δ.layoutSubst).eraseLifetimes)) :
     ∃ τ_l, LLBC.Value.HasLayout D (.fnPtr f τs') τ_l ∧
       BC.Compat D τ_l (τ_fn.subst Δ.layoutSubst) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  /- TODO(fnptr): the layout of a function pointer is its signature at the erased
+     lifetime arguments `FunDecl.erasedArgs`/`erasedLayoutArgs` (`LLBC.Value.layout`);
+     relating it by compatibility to the visible type needs the compatibility of
+     signatures at different lifetime arguments and binder lifetimes (the former
+     `fnPtr_layout_toLLBC_core`, to be redone with `Compat-FnPtr` opening both
+     binders). -/
   sorry
 
 mutual
@@ -720,7 +733,12 @@ theorem fnPtr_layout_toLLBC_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       τs.map (fun τ => (τ.subst Δ.layoutSubst).eraseLifetimes)) :
     ∃ τ_l, LLBC.Value.HasLayout D (.fnPtr f τs') τ_l ∧
       BC.Compat D τ_l (τ_fn.subst Δ.layoutSubst) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  /- TODO(fnptr): the layout of a function pointer is its signature at the erased
+     lifetime arguments `FunDecl.erasedArgs`/`erasedLayoutArgs` (`LLBC.Value.layout`);
+     relating it by compatibility to the visible type needs the compatibility of
+     signatures at different lifetime arguments and binder lifetimes (the former
+     `fnPtr_layout_toLLBC_core`, to be redone with `Compat-FnPtr` opening both
+     binders). -/
   sorry
 
 mutual
@@ -733,8 +751,17 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       BC.Compat D τ_l (v.toBC.subst Δ.layoutSubst) := by
   cases v with
   | ifThenElse s b child τ_i_0 other =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨τ_l, hl, hc⟩ :=
+        Value.WeakWellFormed.layout_toLLBC hD hΔ hw.1 (ToLLBC.cases_iff.mp he)
+      have ho := weak_compat_layout hD hw.1 hw.2.2.1
+      refine ⟨τ_l, hl, ?_⟩
+      cases b with
+      | false =>
+          simp only [Value.toBC, Bool.false_eq_true, if_false, BC.Value.subst]
+          exact (BC.Compat.ifThenElse rfl (ho.symm.trans hc.symm) hc.symm).symm
+      | true =>
+          simp only [Value.toBC, if_true, BC.Value.subst]
+          exact (BC.Compat.ifThenElse rfl hc.symm (ho.symm.trans hc.symm)).symm
   | lit tag lv =>
       rw [ToLLBC.cases_iff] at he
       subst w

@@ -52,9 +52,11 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∃ w Ω'_l, LLBC.EvalRv D Ω_l (rv.subst Δ.layoutSubst) w Ω'_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   cases he with
-  | fnPtr hrv hf hlα hlτ hwτ hτ hv hΩ =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+      subst hrv; subst hv; subst hΩ
+      refine ⟨_, _, .fnPtr rfl hf (by simpa using hlα) (by simpa using hlτ) rfl rfl,
+        .fnPtr rfl ?_ rfl, hEnv⟩
+      simp only [List.map_map, Function.comp_def]
   | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
       rename_i p vc tp tf π ℓ α β
       subst hrv; subst hv
@@ -206,9 +208,11 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∃ w Ω'_l, LLBC.EvalRv D Ω_l (rv.subst Δ.layoutSubst) w Ω'_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   cases he with
-  | fnPtr hrv hf hlα hlτ hwτ hτ hv hΩ =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
+  | fnPtr hrv hf hlα hlτ _ _ _ _ _ _ _ _ _ _ _ hv hΩ =>
+      subst hrv; subst hv; subst hΩ
+      refine ⟨_, _, .fnPtr rfl hf (by simpa using hlα) (by simpa using hlτ) rfl rfl,
+        .fnPtr rfl ?_ rfl, hEnv⟩
+      simp only [List.map_map, Function.comp_def]
   | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
       exact EvalRv.toLLBC hctx hEnv
         (.resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv)

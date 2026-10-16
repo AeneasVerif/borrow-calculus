@@ -131,12 +131,41 @@ theorem Env.WellFormed.snapshot_table
     intro ℓ
     by_cases hex : ∃ π res α₀ α p ts β₀ β f₀ f,
         EnvRead Ω π (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f)
-    · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+    · obtain ⟨π, res, α₀, α, p, ts, β₀, β, f₀, f, hr⟩ := hex
+      have hv := Env.wellFormed_read_at hwf hr
+      have hlv := hΩv.read hr
+      obtain ⟨e, he, hs⟩ := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_selfRec
+        hD hv.2.2.2.2.2.2.2.1.toL
+        (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hv.2.2.2.2.2.2.2.1)) (by lcv_close)
+      refine ⟨e, ?_, ?_⟩
+      · intro π' res' α₀' α' p' ts' β₀' β' f₀' f' hr'
+        have hπ : π' = π := hΩ.borrowUnique hr hr' rfl rfl
+        subst π'
+        have heq := hr.det hr'
+        cases heq
+        exact ⟨he, hs⟩
+      · intro π' Α_c' β₀' β' f₀' f' p' ts' hr'
+        have hπ : π' = π := hΩ.borrowUnique hr hr' rfl rfl
+        subst π'
+        have heq := hr.det hr'
+        cases heq
     · by_cases hex' : ∃ π Α_c β₀ β f₀ f p ts,
         EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · obtain ⟨π, Α_c, β₀, β, f₀, f, p, ts, hr⟩ := hex'
+        have hv := Env.wellFormed_read_at hwf hr
+        have hlv := hΩv.read hr
+        obtain ⟨e, he, hs⟩ := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_selfRec
+          hD hv.2.2.2.2.2.2.1.toL
+          (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hv.2.2.2.2.2.2.1)) (by lcv_close)
+        refine ⟨e, ?_, ?_⟩
+        · intro π' res' α₀' α' p' ts' β₀' β' f₀' f' hr'
+          exact (hex ⟨π', res', α₀', α', p', ts', β₀', β', f₀', f', hr'⟩).elim
+        · intro π' Α_c' β₀' β' f₀' f' p' ts' hr'
+          have hπ : π' = π := hΩ.borrowUnique hr hr' rfl rfl
+          subst π'
+          have heq := hr.det hr'
+          cases heq
+          exact ⟨he, hs⟩
       · refine ⟨.tuple [], ?_, ?_⟩
         · intro π' res' α₀' α' p' ts' β₀' β' f₀' f' hr'
           exact (hex ⟨π', res', α₀', α', p', ts', β₀', β', f₀', f', hr'⟩).elim

@@ -504,10 +504,24 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
         vis, α_l₀, α_l, τ_f, τs,
         (consAnon_envRead_succ (v := head)).mpr hloan,
         hrelated⟩
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · intro π_l vis k A α τ_f τs hread
+    rcases consAnon_shrBorrow_read hread with
+      hzero | ⟨ρ, hpath, hsource⟩
+    · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
+    · subst π_l
+      obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ :=
+        hwf.cmlToCmb hsource
+      exact ⟨⟨π_b.pos + 1, π_b.projs⟩, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c,
+        (consAnon_envRead_succ (v := head)).mpr hborrow, htype⟩
+  · intro π_b k A β τ_p_0 τ_p τ_c_0 τ_c v_c hread
+    rcases consAnon_shrBorrow_read hread with
+      hzero | ⟨ρ, hpath, hsource⟩
+    · exact absurd (read_shrBorrow_self rfl hzero.2) (by simp)
+    · subst π_b
+      obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ :=
+        hwf.cmbToCml hsource
+      exact ⟨⟨π_l.pos + 1, π_l.projs⟩, vis, α, τ_f, τs,
+        (consAnon_envRead_succ (v := head)).mpr hloan, htype⟩
   · intro π π' k u u' hread hread' hid hid'
     rcases consAnon_shrBorrow_read hread with
       hzero | ⟨ρ, hpath, hsource⟩
@@ -1341,6 +1355,33 @@ private theorem bcCopy_wf_shape {Δ : BC.TyVarCtx} {a b : BC.Value}
           (he₀.trans (hcompat.toShape.trans he₁.symm)), hw'₀, hw'₁⟩,
         by simpa only [BC.Value.shape] using he₀⟩
 
+private theorem bcCopy_wf {Δ : BC.TyVarCtx} {a b : BC.Value}
+    (hc : BC.Copy Δ a b) (hw : a.WellFormed D Δ) : b.WellFormed D Δ := by
+  induction hc with
+  | lit hs ht | var hs ht | shrBorrow hs ht | symbolic hs ht | fnPtr hs ht =>
+      subst hs; subst ht
+      exact hw
+  | shrLoan hs hc ih =>
+      subst hs
+      exact ih (BC.Value.WellFormed.shrLoan_iff.mp hw).1
+  | @tuple a b vs ws hs ht hl hc ih =>
+      subst hs; subst ht
+      have hparts := BC.Value.WellFormed.tuple_iff.mp hw
+      refine BC.Value.WellFormed.tuple_iff.mpr ?_
+      intro w hm
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+      exact ih i (by omega) (hparts _ (List.getElem_mem (by omega)))
+  | ifThenElse hs ht h₀ h₁ ih₀ ih₁ =>
+      subst hs; subst ht
+      obtain ⟨hcompat, hw₀, hw₁⟩ := BC.Value.WellFormed.ifThenElse_iff.mp hw
+      have hs₀ := (bcCopy_wf_shape h₀ hw₀.toL).2
+      have hs₁ := (bcCopy_wf_shape h₁ hw₁.toL).2
+      have hw'₀ := ih₀ hw₀
+      have hw'₁ := ih₁ hw₁
+      exact BC.Value.WellFormed.ifThenElse_iff.mpr
+        ⟨BC.Compat.ofShapeRec hw'₀.toL hw'₁.toL
+          (hs₀.trans (hcompat.toShape.trans hs₁.symm)), hw'₀, hw'₁⟩
+
 private theorem bcCopy_live_frozen {Δ : BC.TyVarCtx} {a b : BC.Value}
     (hc : BC.Copy Δ a b) :
     (∀ Γ, a.AllValidLifetimes Γ → b.AllValidLifetimes Γ) ∧
@@ -1350,13 +1391,30 @@ private theorem bcCopy_live_frozen {Δ : BC.TyVarCtx} {a b : BC.Value}
       rw [hs, ht]
       exact ⟨fun _ h => h, fun _ h => h⟩
   | shrLoan hs hc ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hs
+      refine ⟨fun Γ h => ih.1 Γ h.unfoldStep.2, ?_⟩
+      intro Γ h
+      rw [BCValueAllFrozenDeep] at h
+      exact ih.2 Γ h.2
   | @tuple a b vs ws hs ht hl hc ih =>
       subst hs; subst ht
       constructor
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · intro Γ h
+        have ofGet : ∀ us : List BC.Value,
+            (∀ i (hi : i < us.length), us[i].AllValidLifetimes Γ) →
+            BC.Values.AllValidLifetimes Γ us := by
+          intro us
+          induction us with
+          | nil =>
+              intro _
+              exact BC.Values.AllValidLifetimes.ofUnfoldStep trivial
+          | cons u us ih =>
+              intro h
+              exact BC.Values.AllValidLifetimes.ofUnfoldStep
+                ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using hi))⟩
+        refine BC.Value.AllValidLifetimes.ofUnfoldStep ?_
+        exact ofGet ws (fun i hi => (ih i (by omega)).1 Γ
+          (BC.Values.AllValidLifetimes.get h.unfoldStep i (by omega)))
       · intro Γ h
         rw [BCValueAllFrozenDeep] at h ⊢
         intro w hm
@@ -1365,8 +1423,9 @@ private theorem bcCopy_live_frozen {Δ : BC.TyVarCtx} {a b : BC.Value}
   | ifThenElse hs ht h₀ h₁ ih₀ ih₁ =>
       subst hs; subst ht
       constructor
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · intro Γ h
+        exact BC.Value.AllValidLifetimes.ofUnfoldStep
+          ⟨ih₀.1 Γ h.unfoldStep.1, ih₁.1 Γ h.unfoldStep.2⟩
       · intro Γ h
         simp only [BCValueAllFrozenDeep] at h ⊢
         exact ⟨ih₀.2 Γ h.1, ih₁.2 Γ h.2⟩
@@ -1516,8 +1575,32 @@ private theorem Value.ExactCopyFrozenResult.ifThenElse
     (hi : Value.ExactCopyFrozenResult D Δ Γ Ω inner τ_c') :
     Value.ExactCopyFrozenResult D Δ Γ Ω (.ifThenElse s b inner τ_i_0 τ)
       (if b then .ifThenElse s τ_c' τ' else .ifThenElse s τ' τ_c') := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  obtain ⟨out, hcopy, hto, hf, hw⟩ := hi
+  obtain ⟨Α, hsource⟩ := hwf.wellFormed_of_envRead hread
+  have hsourceLive := hwf.allLive_of_envRead hread
+  have houtWf := hw.bindingsWf (.anon, out) (by simp [Env.consAnon])
+  have houtLive := hw.allLive (.anon, out) (by simp [Env.consAnon])
+  have hother := bcCopy_wf_shape hcOther hsource.2.1.toL
+  have hactual := bcCopy_wf_shape hc hsource.1.toBC
+  have hwrap : (Value.ifThenElse s b out τ' τ').WellFormed D Δ Γ ∅ := by
+    have hwτ' := bcCopy_wf hcOther hsource.2.1
+    refine ⟨houtWf, hwτ', BC.Compat.ofShapeRec houtWf.toBC hother.1 ?_, .refl rfl, hwτ'⟩
+    rw [hto]
+    exact hactual.2.trans (hsource.2.2.1.toShape.trans hother.2.symm)
+  have hliveτ := (bcCopy_live_frozen hcOther).1 Γ hsourceLive.2.2
+  have hlive : (Value.ifThenElse s b out τ' τ').AllValidLifetimes Γ :=
+    ⟨houtLive, hliveτ, hliveτ⟩
+  refine ⟨.ifThenElse s b out τ' τ',
+    .ifThenElse rfl rfl hcopy
+      (BC.Compat.ofShapeRec hsource.2.1.toL hother.1 hother.2.symm) hliveτ, ?_, ?_,
+    wf_consAnon_ifThenElse hw hwrap hlive
+      ⟨shiftPath ρ, inner, τ_i_0, τ, consAnon_envRead_succ.mpr hread⟩⟩
+  · cases b with
+    | false => simp only [Value.toBC, Bool.false_eq_true, if_false, hto]
+    | true => simp only [Value.toBC, if_true, hto]
+  · intro hfr
+    have hfrτ := (bcCopy_live_frozen hcOther).2 Γ hfr.2.2
+    exact ⟨hf hfr.1, hfrτ, hfrτ⟩
 
 /-- Copying an LLBCα value at its *own* BC type.
 
@@ -1547,8 +1630,10 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hs; subst ht
       apply Value.toBC_cases hto
       case fnPtr =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          intro _ _ _ _ hv he
+          subst hv
+          obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hread
+          exact (Value.WellFormed.visibleFnPtr_foreign_absurd hw (by simp [← he, visibleFnPtrForeignHead])).elim
       case litVisible =>
           intro s lv hv he
           subst hv
@@ -1600,8 +1685,10 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
         .ifThenElse rfl (copyable_of_copy hc₀) (copyable_of_copy hc₁)
       apply Value.toBC_cases hto
       case fnPtr =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          intro _ _ _ _ hv he
+          subst hv
+          obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hread
+          exact (Value.WellFormed.visibleFnPtr_foreign_absurd hw (by simp [← he, visibleFnPtrForeignHead])).elim
       case ifThenElseTrue =>
           intro s' inner τ_inner τ_i_0 τ_other hv hi he
           cases he
@@ -1661,8 +1748,10 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hτ'
       apply Value.toBC_cases hto
       case fnPtr =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          intro _ _ _ _ hv he
+          subst hv
+          obtain ⟨_, hw⟩ := hwf.wellFormed_of_envRead hread
+          exact (Value.WellFormed.visibleFnPtr_foreign_absurd hw (by simp [← he, visibleFnPtrForeignHead])).elim
       case resLoanReserved | resLoanVisible | resBorrowReserved | resBorrowMutable
       | activatedResLoan | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
           intros
@@ -1815,8 +1904,92 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           obtain ⟨Α, hw⟩ := hwf.wellFormed_of_envRead hread
           exact ((hw.2.1 rfl).not_live (hwf.allLive_of_envRead hread).2.1).elim
       case var =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          intros
+          rename_i hv hresult
+          rename_i innerName inner
+          injection hresult with hname
+          subst innerName
+          have hsourceEq := hv
+          rw [hsourceEq] at hread
+          have hwrapWf :=
+            hwf.wellFormed_of_envRead hread
+          obtain ⟨Α_w, τ_c, hlookup, hwfInner, htype,
+              hfrozen, hwfτc⟩ := hwrapWf
+          have hsub := htype
+          obtain ⟨τ_c', hlookup', hcopyable⟩ :=
+            hwf.tyVarsWf.copy hconstraint
+          have hτc : τ_c' = τ_c :=
+            Option.some.inj (hlookup'.symm.trans hlookup)
+          subst τ_c'
+          have hsourceFrozen :=
+            ToBC.frozenDeep (v := inner) rfl hfrozen
+          have hcopyableSource :=
+            BC.Copyable.of_subtype hsourceFrozen
+              (hwf.tyVarsWf.frozen hlookup) hsub hcopyable
+          obtain ⟨τ_v', hcopyBC, hback⟩ :=
+            BC.Copyable.copyResult (Γ := Γ) hcopyableSource
+          have hreadInner := hread.append
+            (Read.var rfl rfl (Read.base rfl rfl))
+          have hdecrease :
+              sizeOf inner < sizeOf (Value.var name inner) := by
+            simp only [Value.var.sizeOf_spec]
+            omega
+          have hrankDecrease : sizeOf inner + 1 < rank := by
+            have hsourceSize :
+                sizeOf (Value.var name inner) = sizeOf v :=
+              congrArg sizeOf hsourceEq.symm
+            have hbound :
+                sizeOf inner + 1 ≤
+                  sizeOf (Value.var name inner) := by
+              simp only [Value.var.sizeOf_spec]
+              omega
+            omega
+          obtain ⟨targetInner, hcopyInner, htoTarget,
+              htargetFrozen, htargetInv⟩ :=
+            recurse (sizeOf inner + 1) hrankDecrease hwf hclosed hacyc
+              hreadInner rfl hcopyBC (Nat.lt_succ_self _)
+          have htargetInnerWf : targetInner.WellFormed D Δ Γ ∅ :=
+            htargetInv.bindingsWf
+              (.anon, targetInner)
+              (by simp [Env.consAnon])
+          /- The composite `τ_v' ≤_{Α_w} τ_c` runs at the index the environment
+             read supplies, but a *binding* must be well formed at `∅`. The copy
+             type `τ_v'` is shared-loan free and `τ_c` is copyable and frozen, so
+             `Α` is inert here. -/
+          have htargetType : HasType D Δ Γ ∅ targetInner τ_c := by
+            simpa only [HasType, htoTarget] using
+              BC.Subtype.alpha_free_of_copy hD
+                (BC.Subtype.trans hback.of_empty_alpha hsub)
+                (htoTarget ▸ htargetInnerWf.toBC)
+                (toBC_allLive (htargetInnerWf.weak hD)
+                  (htargetInv.allLive (.anon, targetInner) (by simp [Env.consAnon]))
+                  htoTarget).toLCv
+                (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hwfτc.1))
+                (BC.Copy.copyShape hcopyBC) hcopyable
+                (hwf.tyVarsWf.frozen hlookup)
+          have htargetForget : TyVarForget Δ name →
+              Forgettable D Δ Γ ∅ false targetInner := by
+            intro hconstraint
+            have hbcSrc := (hwfτc.2 hconstraint).toBC hwfInner
+            have htargetVal : targetInner.AllValidLifetimes Γ :=
+              htargetInv.allLive (.anon, targetInner) (by simp [Env.consAnon])
+            exact Forgettable.of_toBC hD htargetInnerWf htargetVal htoTarget
+              (BC.Subtype.forgettable_leftRec hD
+                (htoTarget ▸ htargetInnerWf.toBC)
+                (htoTarget ▸ (toBC_allLive (htargetInnerWf.weak hD) htargetVal rfl).toLCv)
+                hback hbcSrc)
+          have htargetWf :
+              (Value.var name targetInner).WellFormed D Δ Γ ∅ :=
+            ⟨τ_c, hlookup, htargetInnerWf.to_allowDead,
+              htargetType, htargetFrozen hfrozen, hwfτc.1, htargetForget⟩
+          exact ⟨.var name targetInner,
+            .var hsourceEq rfl hconstraint hcopyInner,
+            (by simp only [Value.toBC]),
+            fun hsource => by
+              rw [hsourceEq] at hsource
+              simp only [Value.Frozen] at hsource ⊢
+              exact htargetFrozen hsource,
+            wf_consAnon_var htargetWf htargetInv⟩
       case litUntagged | litHidden =>
           intros
           rename_i hv hresult
@@ -2270,14 +2443,26 @@ private theorem Value.ExactCopyResult.ifThenElse
     {s : SymbolId} {b : Bool} {inner : Value} {τ_i_0 τ τ' τ_c' : BC.Value}
     (hread : EnvRead Ω ρ (.ifThenElse s b inner τ_i_0 τ))
     (hcOther : BC.Compat D τ τ')
-    (hwOther : τ'.WellFormedL D Δ.toBC)
+    (hwOther : τ'.WellFormed D Δ.toBC)
     (hlOther : τ'.AllValidLifetimes Γ)
     (hcompat : BC.Compat D τ_c' τ')
     (hi : Value.ExactCopyResult D Δ Γ Ω inner τ_c') :
     Value.ExactCopyResult D Δ Γ Ω (.ifThenElse s b inner τ_i_0 τ)
       (if b then .ifThenElse s τ_c' τ' else .ifThenElse s τ' τ_c') := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  obtain ⟨out, hc, hto, hw⟩ := hi
+  have houtWf := hw.bindingsWf (.anon, out) (by simp [Env.consAnon])
+  have houtLive := hw.allLive (.anon, out) (by simp [Env.consAnon])
+  have hcompat' : CompatType D out τ' := by
+    simpa only [CompatType, hto] using hcompat
+  have hwrap : (Value.ifThenElse s b out τ' τ').WellFormed D Δ Γ ∅ :=
+    ⟨houtWf, hwOther, hcompat', .refl rfl, hwOther⟩
+  refine ⟨.ifThenElse s b out τ' τ',
+    .ifThenElse rfl rfl hc hcOther hlOther, ?_,
+    wf_consAnon_ifThenElse hw hwrap ⟨houtLive, hlOther, hlOther⟩
+      ⟨shiftPath ρ, inner, τ_i_0, τ, consAnon_envRead_succ.mpr hread⟩⟩
+  cases b with
+  | false => simp only [Value.toBC, Bool.false_eq_true, if_false, hto]
+  | true => simp only [Value.toBC, if_true, hto]
 
 /-- Copying a value **through a shared view**.
 
@@ -2324,8 +2509,25 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
         (hpin.toCompatRec hD hsourceWf.2.2.2.2.toL)
       cases hcp with
       | ifThenElse hs ho hc₀ hc₁ =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases hs
+          subst ho
+          have hwcopy := (bcCopy_wf_shape (.ifThenElse rfl rfl hc₀ hc₁) hviewWf).1
+          simp only [BC.Value.WellFormedL.ifThenElse_iff] at hwcopy hviewWf
+          have hcOther := hother.trans
+            (BC.Compat.ofShapeRec hviewWf.2.2 hwcopy.2.2
+              (bcCopy_wf_shape hc₁ hviewWf.2.2).2.symm)
+          exact Value.ExactCopyResult.ifThenElse hread hcOther
+            (BC.Value.WellFormedL.toWF hwcopy.2.2 (by
+                -- TODO(open-binders): needs the closedness of the copied shared view. A shared
+                -- view is only `WellFormedL` (`SharedSubtype-Bot` allows unclosed annotations),
+                -- while the LLBCα invariant now stores closed (`BC.Value.WellFormed`) views.
+                -- `Value.sharedCopy` lacks a hypothesis `τ.Closed` on the copied view.
+                sorry))
+            ((bcCopy_live_frozen hc₁).1 Γ halτ.unfoldStep.2) hwcopy.1
+            (recurse hwf hclosed hacyc
+              (hread.append (.ifThenElse rfl rfl (.base rfl rfl)))
+              hal.1 hinner halτ.unfoldStep.1 hc₀
+              (by apply Prod.Lex.left; simp; omega))
       | lit hs | var hs | shrBorrow hs | tuple hs | shrLoan hs | symbolic hs | fnPtr hs => cases hs
   | ifThenElseFalse hv ht hpin hinner =>
       subst hv
@@ -2334,8 +2536,25 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
         (hpin.toCompatRec hD hsourceWf.2.2.2.2.toL)
       cases hcp with
       | ifThenElse hs ho hc₀ hc₁ =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases hs
+          subst ho
+          have hwcopy := (bcCopy_wf_shape (.ifThenElse rfl rfl hc₀ hc₁) hviewWf).1
+          simp only [BC.Value.WellFormedL.ifThenElse_iff] at hwcopy hviewWf
+          have hcOther := hother.trans
+            (BC.Compat.ofShapeRec hviewWf.2.1 hwcopy.2.1
+              (bcCopy_wf_shape hc₀ hviewWf.2.1).2.symm)
+          exact Value.ExactCopyResult.ifThenElse hread hcOther
+            (BC.Value.WellFormedL.toWF hwcopy.2.1 (by
+                -- TODO(open-binders): needs the closedness of the copied shared view. A shared
+                -- view is only `WellFormedL` (`SharedSubtype-Bot` allows unclosed annotations),
+                -- while the LLBCα invariant now stores closed (`BC.Value.WellFormed`) views.
+                -- `Value.sharedCopy` lacks a hypothesis `τ.Closed` on the copied view.
+                sorry))
+            ((bcCopy_live_frozen hc₀).1 Γ halτ.unfoldStep.1) hwcopy.1.symm
+            (recurse hwf hclosed hacyc
+              (hread.append (.ifThenElse rfl rfl (.base rfl rfl)))
+              hal.1 hinner halτ.unfoldStep.2 hc₁
+              (by apply Prod.Lex.left; simp; omega))
       | lit hs | var hs | shrBorrow hs | tuple hs | shrLoan hs | symbolic hs | fnPtr hs => cases hs
   | symbolicElim hv ht hinner =>
       subst hv
@@ -2517,8 +2736,64 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
                 exact ⟨[], rfl, (fun _ hj _ => by omega),
                   (fun _ hj _ => by omega), by simpa using hwf⟩
             | succ i ihi =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                have hiVs : i < vs.length := by omega
+                obtain ⟨outs, hlenOut, hcopyOut, htoOut, hwfOut⟩ :=
+                  ihi (by omega)
+                have hreadComp : EnvRead Ω
+                    ⟨ρ.pos, ρ.projs ++ [.field i]⟩ vs[i] :=
+                  hread.append
+                    (Read.fieldTuple rfl
+                      (List.getElem?_eq_getElem hiVs) rfl
+                      (Read.base rfl rfl))
+                have hreadHeld : EnvRead
+                    (Env.consAnonList outs.reverse Ω)
+                    ⟨outs.length + ρ.pos,
+                      ρ.projs ++ [.field i]⟩ vs[i] := by
+                  simpa only [List.length_reverse] using
+                    (consAnonList_envRead_shift
+                      (held := outs.reverse) (Ω := Ω)
+                      (k := ρ.pos) (P := ρ.projs ++ [.field i])
+                      (r := vs[i])).2 hreadComp
+                have hclosedOut :
+                    Env.ClosedCycles (Env.consAnonList outs.reverse Ω) :=
+                  Env.ClosedCycles.consAnonList hclosed (by
+                    intro w hw
+                    obtain ⟨j, hj, rfl⟩ :=
+                      List.mem_iff_getElem.mp (List.mem_reverse.mp hw)
+                    exact (hcopyOut j (by omega) hj).closedCycles)
+                have hacycOut :
+                    Env.BorrowDepAcyclic (Env.consAnonList outs.reverse Ω) :=
+                  hacyc.consAnonList_noMutOrCyclicBorrow (by
+                    intro w hw
+                    obtain ⟨j, hj, rfl⟩ :=
+                      List.mem_iff_getElem.mp (List.mem_reverse.mp hw)
+                    exact (hcopyOut j (by omega) hj).noMutOrCyclicBorrow)
+                obtain ⟨out, hcopyOne, htoOne, hwfOne⟩ :=
+                  recurse hwfOut hclosedOut hacycOut hreadHeld
+                    (Values.AllValidLifetimes.get hal i hiVs)
+                    (hrels i hiVs)
+                    (BC.Values.AllValidLifetimes.get halτ.unfoldStep i (by omega))
+                    (hcopies i (by omega))
+                    (by apply Prod.Lex.left; have hs := Values.getElem_sizeOf_lt vs i hiVs; simp; omega)
+                refine ⟨outs ++ [out], by simp [hlenOut],
+                  ?_, ?_, ?_⟩
+                · intro j hj hjOut
+                  by_cases hji : j < i
+                  · convert hcopyOut j hji (by omega) using 1
+                    simp only [List.get_eq_getElem]
+                    exact List.getElem_append_left (by omega)
+                  · have hjiEq : j = i := by omega
+                    subst j
+                    simpa [hlenOut] using hcopyOne
+                · intro j hj hjOut
+                  by_cases hji : j < i
+                  · convert htoOut j hji (by omega) using 1
+                    simp only [List.get_eq_getElem]
+                    exact congrArg Value.toBC (List.getElem_append_left (by omega))
+                  · have hjiEq : j = i := by omega
+                    subst j
+                    simpa [hlenOut] using htoOne
+                · simpa [List.reverse_append, Env.consAnonList] using hwfOne
           obtain ⟨outs, hlenOut, hcopyOut, htoOut, hwfOut⟩ :=
             build vs.length (by omega)
           exact ⟨.tuple outs,
@@ -2541,8 +2816,49 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | fnPtr hsource _ => cases hsource
       | var hsource htarget hconstraint => simp only [reduceCtorEq] at *
       | @shrBorrow _ _ δ τ hsource htarget =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          subst τ'
+          injection hsource
+          subst_vars
+          let copied :=
+            Value.shrBorrow ℓ δ τ (some δ) τ
+          have hcopy : Copy D Δ Γ
+              (.shrBorrow ℓ α₀ τ₀ α τ_b) copied :=
+            .shrBorrow rfl rfl hshared hge
+          have hwfτb :
+              BC.Value.WellFormed D Δ.toBC τ := by
+            obtain ⟨_, hwfv⟩ := hwf.wellFormed_of_envRead hread
+            refine BC.Value.WellFormedL.toWF ((hshared.wellFormedL_iff hD).mp hwfv.2.2.1.toL) ?_
+            -- TODO(open-binders): needs the closedness of the copied shared view. A shared
+            -- view is only `WellFormedL` (`SharedSubtype-Bot` allows unclosed annotations),
+            -- while the LLBCα invariant now stores closed (`BC.Value.WellFormed`) views.
+            -- `Value.sharedCopy` lacks a hypothesis `τ.Closed` on the copied view.
+            sorry
+          have hwtCopied : copied.WellFormed D Δ Γ ∅ :=
+            ⟨.refl rfl, .refl rfl, hwfτb, hwfτb⟩
+          have halCopied : copied.AllValidLifetimes Γ :=
+            ⟨by
+                have h := halτ.unfoldStep.1
+                change BC.LftLive Γ δ at h
+                exact h,
+              halτ.unfoldStep.2,
+              by
+                have h := halτ.unfoldStep.1
+                change BC.LftLive Γ δ at h
+                exact h,
+              halτ.unfoldStep.2⟩
+          obtain ⟨π_l, visL, γ, v_l, hloan, hα₀γ, hrel₀⟩ :=
+            hwf.sbToSl hread
+          have hrootLoan := hloan.append
+            (Read.shrLoan rfl rfl (Read.base rfl rfl))
+          obtain ⟨Α_o, hwfOut⟩ :=
+            hwf.wellFormed_of_envRead hrootLoan
+          have hrel' : SharedSubtypeVT D Δ Γ v_l τ :=
+            SharedSubtypeVT.trans hwf.declsWf hwfOut hrel₀ hshared
+          exact ⟨copied, hcopy, (by simp only [copied, Value.toBC]; rfl),
+            wf_consAnon_shrBorrow_existing
+              hwf hwtCopied halCopied
+              ⟨π_l, visL, γ, v_l, hloan,
+                .trans hge hα₀γ, hrel'⟩⟩
       | symbolic hsource | ifThenElse hsource => cases hsource
       | lit hsource htarget => simp at hsource
       | tuple hsource htarget hlen hcomponents => simp at hsource
@@ -2555,8 +2871,15 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | fnPtr hsource _ => cases hsource
       | var hsource htarget hconstraint => simp only [reduceCtorEq] at *
       | shrLoan hsource hcpInner =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          injection hsource
+          subst_vars
+          have hreadInner := hread.append
+            (Read.shrLoan rfl rfl (Read.base rfl rfl))
+          obtain ⟨target, hcopy, htoTarget, hinvariant⟩ :=
+            recurse hwf hclosed hacyc hreadInner hal.2 hinner halτ.unfoldStep.2 hcpInner
+              (by apply Prod.Lex.left; simp; omega)
+          exact ⟨target, .shrLoan rfl hcopy,
+            htoTarget, hinvariant⟩
       | symbolic hsource | ifThenElse hsource => cases hsource
       | lit hsource htarget => simp at hsource
       | shrBorrow hsource htarget => simp at hsource
@@ -2603,8 +2926,12 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | fnPtr hsource _ => cases hsource
       | var hsource htarget hconstraint => simp only [reduceCtorEq] at *
       | shrLoan hsource hcpInner =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          injection hsource
+          subst_vars
+          obtain ⟨target, hcopy, htoTarget, hinvariant⟩ :=
+            recurse hwf hclosed hacyc hread hal hinner halτ.unfoldStep.2 hcpInner
+              (by apply Prod.Lex.right; simp; omega)
+          exact ⟨target, hcopy, htoTarget, hinvariant⟩
       | symbolic hsource | ifThenElse hsource => cases hsource
       | lit hsource htarget => simp at hsource
       | shrBorrow hsource htarget => simp at hsource
@@ -2616,8 +2943,17 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | fnPtr hsource _ => cases hsource
       | var hsource htarget hconstraint => simp only [reduceCtorEq] at *
       | shrBorrow hsource htarget =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          injection hsource
+          subst_vars
+          obtain ⟨Α_d, hwt⟩ := hwf.wellFormed_of_envRead hread
+          have hnone :=
+            hwt.deadShrBorrow_lifetime_eq_none hal
+          subst hnone
+          exact (LftCtxWellFormed.not_le_none
+            (by
+              have h := halτ.unfoldStep.1
+              change BC.LftLive _ _ at h
+              exact h) hge).elim
       | symbolic hsource | ifThenElse hsource => cases hsource
       | lit hsource htarget => simp at hsource
       | tuple hsource htarget hlen hcomponents => simp at hsource

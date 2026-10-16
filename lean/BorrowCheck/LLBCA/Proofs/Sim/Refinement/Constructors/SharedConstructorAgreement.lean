@@ -45,11 +45,13 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
       constructorTag D w = some n → constructorTag D v = some n)
     (motive_2 := fun _ _ _ _ _ => True)
   case fnPtr =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intro Γ Γ' v₀ v₁ n C C' τs τs' τ τ' βs hv₀ hv₁ _ _ _ _ _ _ _ _ hD _ k hk
+    subst hv₁
+    simp [constructorTag] at hk
   case refl =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intros
+    subst_vars
+    assumption
   case transRule =>
     intro Γ v mid w hs ht ihs iht hD hw n hn
     exact ihs hD hw n (iht hD ((hs.wellFormedL_iff hD).mp hw) n hn)

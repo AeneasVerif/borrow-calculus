@@ -247,13 +247,10 @@ theorem BC.Values.AllValidLifetimes.get {Γ : BC.LftCtx} {τs : List BC.Value}
   induction τs generalizing i with
   | nil => simp at hi
   | cons τ τs ih =>
+      rw [BC.Values.AllValidLifetimes] at h
       cases i with
-      | zero =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
-      | succ i =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
 
 end BorrowCheck.LLBCA
 

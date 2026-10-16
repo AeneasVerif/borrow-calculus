@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Reorganization
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubstCompat
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubstExtend
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fresh
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OpenBinders
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ReorgBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
@@ -335,79 +336,8 @@ private theorem BC.LftDead.substLifetimesTight_inv
 private theorem BC.Compat.substLifetimes
     (σ : Lifetime → Lifetime) {τ τ' : BC.Value}
     (h : BC.Compat D τ τ') :
-    BC.Compat D (τ.substLifetimes σ) (τ'.substLifetimes σ) := by
-  induction h with
-  | literalValue hs ht =>
-      subst hs; subst ht
-      simpa [BC.Value.substLifetimes, BC.Literal.Val.toType] using
-        (BC.Compat.literalValue (D := D) rfl rfl)
-  | symbolic hv hc ih =>
-      subst hv
-      simp only [BC.Value.substLifetimes] at ih ⊢
-      exact .symbolic rfl ih
-  | ifThenElse hv h₀ h₁ ih₀ ih₁ =>
-      subst hv
-      simpa only [BC.Value.substLifetimes] using BC.Compat.ifThenElse rfl ih₀ ih₁
-  | resLoan hv hpc hcf hc ihpc ihcf ih =>
-      subst_vars
-      simp only [BC.Value.substLifetimes]
-      exact .resLoan rfl ihpc ihcf ih
-  | resBorrow hv hc ih =>
-      subst_vars
-      simp only [BC.Value.substLifetimes] at ih ⊢
-      exact .resBorrow rfl ih
-  | refl h => subst h; exact .refl rfl
-  | symm _ ih => exact .symm ih
-  | trans _ _ ih₀ ih₁ => exact .trans ih₀ ih₁
-  | tuple h₀ h₁ hlen hcomponents ih =>
-      subst_vars
-      simp only [BC.Value.substLifetimes]
-      exact .tuple rfl rfl (by simpa) (fun i hi => by
-        have hcomponent := ih i (by simpa using hi)
-        simpa only [List.getElem_map] using hcomponent)
-  | fnPtr h₀ h₁ hlen hcomps hτ ihs ih =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
-  | mutBorrow h₀ h₁ _ _ ih₀ ih₁ =>
-      subst_vars
-      simp only [BC.Value.substLifetimes]
-      exact .mutBorrow rfl rfl ih₀ ih₁
-  | shrBorrow h₀ h₁ _ ih =>
-      subst_vars
-      simp only [BC.Value.substLifetimes]
-      exact .shrBorrow rfl rfl ih
-  | box h₀ h₁ _ ih =>
-      subst_vars
-      simp only [BC.Value.substLifetimes]
-      exact .box rfl rfl ih
-  | mutLoan h₀ _ ih =>
-      subst_vars
-      simp only [BC.Value.substLifetimes]
-      exact .mutLoan rfl ih
-  | shrLoan h₀ _ ih =>
-      subst_vars
-      simp only [BC.Value.substLifetimes]
-      exact .shrLoan rfl ih
-  | bot h₀ _ ih =>
-      subst_vars
-      simp only [BC.Value.substLifetimes]
-      exact .bot rfl ih
-  | adt h₀ h₁ hlenα hlen hargs ih =>
-      subst_vars
-      simp only [BC.Value.substLifetimes]
-      exact .adt rfl rfl (by simpa) (by simpa) (fun j hj => by
-        have harg := ih j (by simpa using hj)
-        simpa only [List.getElem_map] using harg)
-  | consAdt h₀ h₁ hd hα hlenτ hargs hn hτf hlenυ hfields ihargs ihfields =>
-      subst_vars
-      simp only [BC.Value.substLifetimes]
-      refine .consAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
-        (fun j hj => ?_) hn
-        (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) rfl)
-        (by simpa) (fun k hk => ?_)
-      · simpa only [List.getElem_map] using ihargs j (by simpa using hj)
-      · have hfield := ihfields k (by simpa using hk)
-        simpa only [List.getElem_map] using hfield
+    BC.Compat D (τ.substLifetimes σ) (τ'.substLifetimes σ) :=
+  BorrowCheck.BC.Compat.substLifetimes σ h
 
 /-- Renaming lifetimes preserves BC well-formedness: the predicate only
     constrains type variables, declared arities and the compatibility of the
@@ -417,7 +347,7 @@ theorem BC.Value.WellFormedL.substLifetimes {Δ : BC.TyVarCtx}
     (h : BC.Value.WellFormedL D Δ τ) :
     BC.Value.WellFormedL D Δ (τ.substLifetimes σ) := by
   have key : ∀ n, ∀ {τ : BC.Value}, BC.Value.WellFormedL D Δ τ →
-      sizeOf τ < n → BC.Value.WellFormedL D Δ (τ.substLifetimes σ) := by
+      τ.size < n → BC.Value.WellFormedL D Δ (τ.substLifetimes σ) := by
     intro n
     induction n with
     | zero => intro τ _ hsize; omega
@@ -425,32 +355,48 @@ theorem BC.Value.WellFormedL.substLifetimes {Δ : BC.TyVarCtx}
         intro τ h hsize
         have listKey : ∀ (τs : List BC.Value),
             (∀ υ ∈ τs, BC.Value.WellFormedL D Δ υ) →
-            sizeOf τs < n + 1 →
+            BC.Values.size τs < n + 1 →
             ∀ υ ∈ τs.map (BC.Value.substLifetimes σ),
               BC.Value.WellFormedL D Δ υ := by
           intro τs hall hsz υ hυ
           obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
-          have hmem := List.sizeOf_lt_of_mem hw
+          have hmem := BC.Values.size_lt_of_mem hw
           exact ih (hall w hw) (by omega)
         cases τ with
         | symbolic => simpa only [BC.Value.substLifetimes] using h
         | ifThenElse s τ₀ τ₁ =>
             simp only [BC.Value.substLifetimes, BC.Value.WellFormedL] at h ⊢
             exact ⟨BC.Compat.substLifetimes σ h.1,
-              ih h.2.1 (by simp at hsize; omega), ih h.2.2 (by simp at hsize; omega)⟩
+              ih h.2.1 (by simp only [BC.Value.size] at hsize; omega), ih h.2.2 (by simp only [BC.Value.size] at hsize; omega)⟩
         | resLoan α p c β f =>
             simp only [BC.Value.substLifetimes, BC.Value.WellFormedL] at h ⊢
             exact ⟨BC.Compat.substLifetimes σ h.1, BC.Compat.substLifetimes σ h.2.1,
-              ih h.2.2.1 (by simp at hsize; omega),
-              ih h.2.2.2.1 (by simp at hsize; omega), ih h.2.2.2.2 (by simp at hsize; omega)⟩
+              ih h.2.2.1 (by simp only [BC.Value.size] at hsize; omega),
+              ih h.2.2.2.1 (by simp only [BC.Value.size] at hsize; omega), ih h.2.2.2.2 (by simp only [BC.Value.size] at hsize; omega)⟩
         | resBorrow α p β f =>
             simp only [BC.Value.substLifetimes, BC.Value.WellFormedL] at h ⊢
             exact ⟨BC.Compat.substLifetimes σ h.1,
-              ih h.2.1 (by simp at hsize; omega), ih h.2.2 (by simp at hsize; omega)⟩
+              ih h.2.1 (by simp only [BC.Value.size] at hsize; omega), ih h.2.2 (by simp only [BC.Value.size] at hsize; omega)⟩
         | lit l => simp only [BC.Value.substLifetimes, BC.Value.WellFormedL.lit_iff]
         | fnPtr m C τs τ =>
-          -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-          sorry
+            obtain ⟨βs, hlen, hC, hτs, hτ⟩ := BC.Value.WellFormedL.fnPtr_iff.mp h
+            simp only [BC.Value.size] at hsize
+            have hopen : ∀ υ : BC.Value,
+                (υ.substLifetimes σ).openBody ((βs.map σ).map some) =
+                  (υ.openBody (βs.map some)).substLifetimes σ := fun υ =>
+              (BorrowCheck.BC.Value.substLifetimes_openBody σ βs υ).symm
+            rw [BorrowCheck.BC.Value.substLifetimes_fnPtr]
+            refine BC.Value.WellFormedL.fnPtr_iff.mpr ⟨βs.map σ, by simpa using hlen, ?_, ?_, ?_⟩
+            · rw [← BorrowCheck.BC.LftVarConstraint.substLifetimes_openBody]
+              exact (BorrowCheck.BC.LftVarConstraint.closed_substLifetimes_iff).mpr hC
+            · intro υ hυ
+              obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
+              rw [hopen]
+              exact ih (hτs w hw) (by
+                have := BC.Values.size_lt_of_mem hw
+                rw [BorrowCheck.BC.Value.size_openBody]; omega)
+            · rw [hopen]
+              exact ih hτ (by rw [BorrowCheck.BC.Value.size_openBody]; omega)
         | var name =>
             simpa only [BC.Value.substLifetimes,
               BC.Value.WellFormedL.var_iff] using h
@@ -458,40 +404,40 @@ theorem BC.Value.WellFormedL.substLifetimes {Δ : BC.TyVarCtx}
             simp only [BC.Value.substLifetimes,
               BC.Value.WellFormedL.tuple_iff] at h ⊢
             exact listKey τs h (by
-              simp only [BC.Value.tuple.sizeOf_spec] at hsize; omega)
+              simp only [BC.Value.size] at hsize; omega)
         | mutBorrow α τ_p τ_c =>
             simp only [BC.Value.substLifetimes,
               BC.Value.WellFormedL] at h ⊢
             exact ⟨BC.Compat.substLifetimes σ h.1,
               ih h.2.1 (by
-                simp only [BC.Value.mutBorrow.sizeOf_spec] at hsize; omega),
+                simp only [BC.Value.size] at hsize; omega),
               ih h.2.2 (by
-                simp only [BC.Value.mutBorrow.sizeOf_spec] at hsize; omega)⟩
+                simp only [BC.Value.size] at hsize; omega)⟩
         | shrBorrow α τ_b =>
             simp only [BC.Value.substLifetimes,
               BC.Value.WellFormedL] at h ⊢
             exact ih h (by
-              simp only [BC.Value.shrBorrow.sizeOf_spec] at hsize; omega)
+              simp only [BC.Value.size] at hsize; omega)
         | mutLoan α τ_i =>
             simp only [BC.Value.substLifetimes,
               BC.Value.WellFormedL] at h ⊢
             exact ih h (by
-              simp only [BC.Value.mutLoan.sizeOf_spec] at hsize; omega)
+              simp only [BC.Value.size] at hsize; omega)
         | shrLoan α τ_i =>
             simp only [BC.Value.substLifetimes,
               BC.Value.WellFormedL] at h ⊢
             exact ih h (by
-              simp only [BC.Value.shrLoan.sizeOf_spec] at hsize; omega)
+              simp only [BC.Value.size] at hsize; omega)
         | box τ_i =>
             simp only [BC.Value.substLifetimes,
               BC.Value.WellFormedL.box_iff] at h ⊢
             exact ih h (by
-              simp only [BC.Value.box.sizeOf_spec] at hsize; omega)
+              simp only [BC.Value.size] at hsize; omega)
         | bot τ_i =>
             simp only [BC.Value.substLifetimes,
               BC.Value.WellFormedL.bot_iff] at h ⊢
             exact ih h (by
-              simp only [BC.Value.bot.sizeOf_spec] at hsize; omega)
+              simp only [BC.Value.size] at hsize; omega)
         | adt T αs τs =>
             obtain ⟨⟨T_d, hd, hlenα, hlenτ⟩, hargs⟩ :=
               BC.Value.WellFormedL.adt_iff.mp h
@@ -499,7 +445,7 @@ theorem BC.Value.WellFormedL.substLifetimes {Δ : BC.TyVarCtx}
             refine BC.Value.WellFormedL.adt_iff.mpr
               ⟨⟨T_d, hd, by simpa using hlenα, by simpa using hlenτ⟩, ?_⟩
             exact listKey τs hargs (by
-              simp only [BC.Value.adt.sizeOf_spec] at hsize; omega)
+              simp only [BC.Value.size] at hsize; omega)
         | cons T m τs υs =>
             obtain ⟨hargs, ⟨T_d, hd, hlenτ, hm, hlenf, hcompat⟩, hυs⟩ :=
               BC.Value.WellFormedL.cons_iff.mp h
@@ -516,7 +462,7 @@ theorem BC.Value.WellFormedL.substLifetimes {Δ : BC.TyVarCtx}
             simp only [BC.Value.substLifetimes]
             refine BC.Value.WellFormedL.cons_iff.mpr
               ⟨listKey τs hargs (by
-                  simp only [BC.Value.cons.sizeOf_spec] at hsize; omega),
+                  simp only [BC.Value.size] at hsize; omega),
                 ⟨T_d, hd, by simpa using hlenτ, hm, ?_, ?_⟩, ?_⟩
             · rw [hfields]; simpa using hlenf
             · intro k hk hk'
@@ -528,16 +474,16 @@ theorem BC.Value.WellFormedL.substLifetimes {Δ : BC.TyVarCtx}
               simp only [List.getElem_map]
               exact BC.Compat.substLifetimes σ (hcompat k hkk hkυ)
             · exact listKey υs hυs (by
-                simp only [BC.Value.cons.sizeOf_spec] at hsize; omega)
-  exact key (sizeOf τ + 1) h (Nat.lt_succ_self _)
+                simp only [BC.Value.size] at hsize; omega)
+  exact key (τ.size + 1) h (Nat.lt_succ_self _)
 
 /-- Renaming lifetimes preserves BC well-formedness. -/
 private theorem BC.Value.WellFormed.substLifetimes {Δ : BC.TyVarCtx}
     (σ : Lifetime → Lifetime) {τ : BC.Value}
     (h : BC.Value.WellFormed D Δ τ) :
     BC.Value.WellFormed D Δ (τ.substLifetimes σ) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  rw [BorrowCheck.BC.Value.WellFormed.iff_closed_L] at h ⊢
+  exact ⟨BC.Value.ClosedIn.substLifetimes σ τ h.1, BC.Value.WellFormedL.substLifetimes σ h.2⟩
 
 theorem BC.Value.WellFormed.renameLifetimes {Δ : BC.TyVarCtx}
     (σ : Lifetime → Lifetime) {τ : BC.Value} (h : BC.Value.WellFormed D Δ τ) :
@@ -2731,22 +2677,60 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
         intro v Α allowDead hsize h
         cases v with
         | ifThenElse s b inner τ_i_0 τ =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
+            exact ⟨ih inner Α allowDead (by simp at hsize; omega) h.1,
+              BC.Value.WellFormed.renameLifetimes σ h.2.1,
+              CompatType.substLifetimes σ h.2.2.1,
+              BC.SharedSubtype.substLifetimes σ h.2.2.2.1,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2⟩
         | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
+              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+            refine ⟨BC.LftLe.substLifetimesTight σ h.1,
+              BC.LftLe.substLifetimesTight σ h.2.1,
+              BC.LftLe.substLifetimesTight σ h.2.2.1, ?_,
+              CompatType.substLifetimes σ h.2.2.2.2.1,
+              BC.Compat.substLifetimes σ h.2.2.2.2.2.1,
+              subtypeSequence.substLifetimes σ h.2.2.2.2.2.2.1, ?_,
+              (fun hv => BC.LftDead.substLifetimesTight σ (h.2.2.2.2.2.2.2.2.1 hv)),
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.2.2.2.2.1,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.2.2.2.2.2.1, ?_⟩
+            · exact (ih c _ allowDead (by simp at hsize; omega) h.2.2.2.1).change_alpha
+                (BC.LftSet.filterLe_image_subst_retarget σ)
+            · intro he
+              obtain ⟨hd, ht, hf⟩ := h.2.2.2.2.2.2.2.1 he
+              refine ⟨BC.LftDead.substLifetimesTight σ hd, ?_, ?_⟩
+              · simpa only [Finset.image_empty] using HasType.substLifetimes σ ht
+              · simpa only [Finset.image_empty] using Forgettable.substLifetimes σ hf
+            · intro t ht
+              obtain ⟨t, hmem, rfl⟩ := List.mem_map.mp ht
+              exact BC.Value.WellFormed.renameLifetimes σ (h.2.2.2.2.2.2.2.2.2.2.2 t hmem)
         | resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
+              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+            refine ⟨BC.LftLe.substLifetimesTight σ h.1,
+              BC.LftLe.substLifetimesTight σ h.2.1,
+              BC.LftLe.substLifetimesTight σ h.2.2.1,
+              fun hr => BC.LftDead.substLifetimesTight σ (h.2.2.2.1 hr), ?_, ?_, ?_,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.2.2.1,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.2.2.2.1, ?_⟩
+            · exact (subtypeSequence.substLifetimes σ h.2.2.2.2.1).retarget_alpha
+                (BC.LftSet.filterLe_image_subst_retarget σ)
+            · simpa only [latestFuture_substLifetimes] using
+                BC.Compat.substLifetimes σ h.2.2.2.2.2.1
+            · simpa only [Finset.image_empty] using
+                BC.Subtype.substLifetimes σ h.2.2.2.2.2.2.1
+            · intro t ht
+              obtain ⟨t, hmem, rfl⟩ := List.mem_map.mp ht
+              exact BC.Value.WellFormed.renameLifetimes σ (h.2.2.2.2.2.2.2.2.2 t hmem)
         | activatedResLoan α p c β f l =>
             simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
               ← BC.LftVar.ofOpt_map_rename] at h ⊢
             refine ⟨BC.LftDead.substLifetimesTight σ h.1, ?_,
               ih l Α allowDead (by simp at hsize; omega) h.2.2.1,
               ?_⟩
-            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+            · simpa only [BC.Value.substLifetimes] using
+                BC.Value.WellFormed.renameLifetimes σ h.2.1
             · simpa only [BC.Value.substLifetimes] using
                 HasType.substLifetimes σ h.2.2.2
         | activatedResBorrow α p β f b =>
@@ -2754,16 +2738,39 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               ← BC.LftVar.ofOpt_map_rename] at h ⊢
             refine ⟨?_, ih b Α allowDead (by simp at hsize; omega) h.2.1,
               ?_⟩
-            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+            · simpa only [BC.Value.substLifetimes] using
+                BC.Value.WellFormed.renameLifetimes σ h.1
             · simpa only [BC.Value.substLifetimes] using
                 HasType.substLifetimes σ h.2.2
         | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
+            refine ⟨BC.LftLe.substLifetimesTight σ h.1,
+              fun he => BC.LftDead.substLifetimesTight σ (h.2.1 he),
+              subtypeSequence.substLifetimes σ h.2.2.1, ?_, ?_,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.1, ?_⟩
+            · exact ih c Α_c true (by simp at hsize; omega) h.2.2.2.1
+            · simpa only [Finset.image_empty] using
+                Forgettable.substLifetimes σ h.2.2.2.2.1
+            · intro t ht
+              obtain ⟨t, hmem, rfl⟩ := List.mem_map.mp ht
+              exact BC.Value.WellFormed.renameLifetimes σ (h.2.2.2.2.2.2 t hmem)
         | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
+              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+            refine ⟨BC.LftLe.substLifetimesTight σ h.1,
+              (CyclicCover.substLifetimes σ h.2.1).retarget
+                (BC.LftSet.filterLe_image_subst_retarget σ), ?_, ?_, ?_,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.1,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.2.1, ?_⟩
+            · simpa only [latestFuture_substLifetimes] using
+                BC.Compat.substLifetimes σ h.2.2.1
+            · simpa only [Finset.image_empty] using
+                BC.Subtype.substLifetimes σ h.2.2.2.1
+            · exact (subtypeSequence.substLifetimes σ h.2.2.2.2.1).retarget_alpha
+                (BC.LftSet.filterLe_image_subst_retarget σ)
+            · intro t ht
+              obtain ⟨t, hmem, rfl⟩ := List.mem_map.mp ht
+              exact BC.Value.WellFormed.renameLifetimes σ (h.2.2.2.2.2.2.2 t hmem)
         | lit =>
             simp only [Value.substLifetimes, Value.WellFormed]
         | fnPtr f τs τ_fn τ_fn_0 =>
@@ -2818,23 +2825,83 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
                     ihTail hwf.2 (by simp at hsize ⊢; omega)⟩
             exact listKey vs h hsize
         | mutLoan vis ℓ α₀ α τ_f τs =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
+            refine ⟨BC.LftLe.substLifetimesTight σ h.1,
+              fun hhidden =>
+                BC.LftDead.substLifetimesTight σ (h.2.1 hhidden),
+              subtypeSequence.substLifetimes σ h.2.2.1,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2.1, ?_⟩
+            intro υ hυ
+            obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
+            exact BC.Value.WellFormed.renameLifetimes σ (h.2.2.2.2 w hw)
         | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
+              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+            have hinner := (ih v _ _ (by simp_all; omega) h.2.2.2.1).change_alpha
+              (BC.LftSet.filterLe_image_subst_retarget σ)
+            exact ⟨BC.LftLe.substLifetimesTight σ h.1,
+              CompatType.substLifetimes σ h.2.1,
+              by simpa only [Finset.image_empty] using
+                BC.Subtype.substLifetimes σ h.2.2.1,
+              hinner,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2⟩
         | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
+              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+            exact ⟨BC.Compat.substLifetimes σ h.1,
+              BC.LftDead.substLifetimesTight σ h.2.1,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.1,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2.1,
+              by simpa only [Finset.image_empty] using
+                BC.Subtype.substLifetimes σ h.2.2.2.2.1,
+              BC.SharedSubtype.substLifetimes σ h.2.2.2.2.2.1,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.2⟩
         | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
+              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+            refine ⟨fun hhidden =>
+                BC.LftDead.substLifetimesTight σ (h.1 hhidden),
+              CyclicCover.substLifetimes σ h.2.1,
+              subtypeSequence.substLifetimes σ h.2.2.1,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2.1, ?_⟩
+            intro υ hυ
+            obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
+            exact BC.Value.WellFormed.renameLifetimes σ (h.2.2.2.2 w hw)
         | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
+              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+            have hty := HasType.substLifetimes σ h.2.2.1
+            have hinner := ih v Α_c _ (by simp_all; omega) h.2.2.2.1
+            simp only [Finset.image_empty] at hty
+            exact ⟨BC.Compat.substLifetimes σ h.1,
+              BC.LftDead.substLifetimesTight σ h.2.1,
+              hty,
+              hinner,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.1,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.1,
+              by simpa only [Finset.image_empty] using
+                BC.Subtype.substLifetimes σ h.2.2.2.2.2.2.1,
+              BC.SharedSubtype.substLifetimes σ h.2.2.2.2.2.2.2.1,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.2.2.2⟩
         | virtualMutLoan α₀ α v τ_f τs =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
+            have hty :=
+              HasType.substLifetimes σ h.2.2.1
+            rw [BC.LftCtx.substLifetimesTight_kill σ] at hty
+            have hforgetInner :=
+              Forgettable.substLifetimes σ h.2.2.2.2.1
+            simp only [Finset.image_empty] at hforgetInner
+            refine ⟨ih v Α _ (by simp_all; omega) h.1,
+              BC.LftLe.substLifetimesTight σ h.2.1,
+              hty,
+              subtypeSequence.substLifetimes σ
+                h.2.2.2.1,
+              hforgetInner,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.1, ?_⟩
+            intro υ hυ
+            obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
+            exact BC.Value.WellFormed.renameLifetimes σ
+              (h.2.2.2.2.2.2 w hw)
         | fakeMutLoan α v =>
             simp only [Value.substLifetimes]
             exact ih v Α _ (by simp_all; omega) h
@@ -2857,22 +2924,33 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               | false => simpa using hinner
               | true => simpa [Finset.image_insert] using hinner
         | shrBorrow ℓ α₀ τ₀ α τ =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
+              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+            exact ⟨BC.LftLe.substLifetimesTight σ h.1,
+              BC.SharedSubtype.substLifetimes σ h.2.1,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.1,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2⟩
         | deadShrBorrow α τ₀ τ =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.substLifetimes, Value.WellFormed, BC.LftVar.monadLift_eq_ofOpt,
+              ← BC.LftVar.ofOpt_map_rename] at h ⊢
+            exact ⟨BC.LftDead.substLifetimesTight σ h.1,
+              BC.Value.WellFormed.renameLifetimes σ h.2.1,
+              BC.SharedSubtype.substLifetimes σ h.2.2.1,
+              BC.Value.WellFormed.renameLifetimes σ h.2.2.2⟩
         | box v =>
             simp only [Value.substLifetimes]
             exact ih v Α _ (by simp_all; omega) h
         | bot inner τ =>
             cases inner with
             | none =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
+                exact BC.Value.WellFormed.renameLifetimes σ h
             | some v =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
+                exact ⟨Forgettable.substLifetimes σ h.1,
+                  CompatType.substLifetimes σ h.2.1,
+                  ih v Α _ (by simp_all; omega) h.2.2.1,
+                  BC.Value.WellFormed.renameLifetimes σ h.2.2.2⟩
         | adt T nn cns αs τs vs =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
             obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnlt, hf⟩,
@@ -2924,8 +3002,9 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
                 have htk := HasType.substLifetimes σ
                   (htyped hcns k (by simpa using hk) (by simpa using hk'))
                 simpa only [List.getElem_map] using htk
-            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+            · intro τ hτ
+              obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
+              exact BC.Value.WellFormed.renameLifetimes σ (hvals.2 τ₀ hτ₀)
   exact key (sizeOf v + 1) v Α allowDead (Nat.lt_succ_self _) h
 
 private theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
@@ -5708,31 +5787,64 @@ theorem Value.WeakWellFormed.renameLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : v.WeakWellFormed D Δ) : (v.substLifetimes σ).WeakWellFormed D Δ := by
   cases v with
   | ifThenElse s b inner τ_i_0 τ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.substLifetimes, Value.WeakWellFormed] at hw ⊢
+      exact ⟨Value.WeakWellFormed.renameLifetimes hD σ hw.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.1, CompatType.substLifetimes σ hw.2.2.1,
+        BC.Compat.substLifetimes σ hw.2.2.2.1, BC.Value.WellFormed.renameLifetimes σ hw.2.2.2.2⟩
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.substLifetimes, Value.WeakWellFormed]
+      refine ⟨Value.WeakWellFormed.renameLifetimes hD σ hw.1,
+        CompatType.substLifetimes σ hw.2.1, BC.Compat.substLifetimes σ hw.2.2.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.2.2.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.2.2.2.1, ?_⟩
+      intro t ht
+      obtain ⟨t, hm, rfl⟩ := List.mem_map.mp ht
+      exact ⟨BC.Value.WellFormed.renameLifetimes σ (hw.2.2.2.2.2 t hm).1,
+        BC.Compat.substLifetimes σ (hw.2.2.2.2.2 t hm).2⟩
   | resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.substLifetimes, Value.WeakWellFormed]
+      refine ⟨BC.Compat.substLifetimes σ hw.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.2.1,
+        BC.Compat.substLifetimes σ hw.2.2.2.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.2.2.2.1, ?_⟩
+      intro t ht
+      obtain ⟨t, hm, rfl⟩ := List.mem_map.mp ht
+      exact ⟨BC.Value.WellFormed.renameLifetimes σ (hw.2.2.2.2.2 t hm).1,
+        BC.Compat.substLifetimes σ (hw.2.2.2.2.2 t hm).2⟩
   | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.substLifetimes, Value.WeakWellFormed]
+      refine ⟨BC.Compat.substLifetimes σ hw.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.1,
+        BC.Compat.substLifetimes σ hw.2.2.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.2.2.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.2.2.2.1, ?_⟩
+      intro t ht
+      obtain ⟨t, hm, rfl⟩ := List.mem_map.mp ht
+      exact ⟨BC.Value.WellFormed.renameLifetimes σ (hw.2.2.2.2.2 t hm).1,
+        BC.Compat.substLifetimes σ (hw.2.2.2.2.2 t hm).2⟩
   | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.substLifetimes, Value.WeakWellFormed]
+      refine ⟨Value.WeakWellFormed.renameLifetimes hD σ hw.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.1, ?_⟩
+      intro t ht
+      obtain ⟨t, hm, rfl⟩ := List.mem_map.mp ht
+      exact ⟨BC.Value.WellFormed.renameLifetimes σ (hw.2.2 t hm).1,
+        BC.Compat.substLifetimes σ (hw.2.2 t hm).2⟩
   | activatedResLoan α p c β f l | activatedResBorrow α p β f l =>
       simp only [Value.substLifetimes, Value.WeakWellFormed]
       refine ⟨?_, Value.WeakWellFormed.renameLifetimes hD σ hw.2.1, ?_⟩
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · simpa only [BC.Value.substLifetimes, bindFree_map_rename] using
+          BC.Value.WellFormed.renameLifetimes σ hw.1
       · simpa only [BC.Value.substLifetimes, bindFree_map_rename] using
           CompatType.substLifetimes σ hw.2.2
   | lit lv => simp [Value.substLifetimes, Value.WeakWellFormed]
   | fnPtr f τs τ_fn τ_fn_0 =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
+      -- TODO(open-binders): needs `Compat (sig β⃗ κ⃗ (σ τ⃗)) (σ τ_fn)` from
+      -- `Compat (sig β⃗ κ⃗ τ⃗) τ_fn`; `sig` closes its body at `β⃗`, so it does not
+      -- commute with a non-injective `σ`: needs a shape-level argument
+      -- (well-formedness of the instantiated signature), not yet available.
+      sorry
   | var a v =>
       simp only [Value.substLifetimes, Value.WeakWellFormed]
       obtain ⟨τ, hl, ht, hc, hv⟩ := hw
@@ -5745,34 +5857,67 @@ theorem Value.WeakWellFormed.renameLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.substLifetimes, Value.WeakWellFormed]
       exact Value.WeakWellFormed.renameLifetimes hD σ (v := v) hw
   | mutLoan vis ℓ α₀ α τ ts | cyclicMutLoan vis ℓ Α_c α τ ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.substLifetimes, Value.WeakWellFormed]
+      refine ⟨BC.Value.WellFormed.renameLifetimes σ hw.1, ?_⟩
+      intro t ht
+      obtain ⟨t₀, ht₀, rfl⟩ := List.mem_map.mp ht
+      exact ⟨BC.Value.WellFormed.renameLifetimes σ (hw.2 t₀ ht₀).1,
+        BC.Compat.substLifetimes σ (hw.2 t₀ ht₀).2⟩
   | mutBorrow ℓ α₀ α τ_0 τ v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.substLifetimes, Value.WeakWellFormed]
+      exact ⟨CompatType.substLifetimes σ hw.1,
+        Value.WeakWellFormed.renameLifetimes hD σ hw.2.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.2.1,
+        BC.Compat.substLifetimes σ hw.2.2.2.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.2.2.2⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.substLifetimes, Value.WeakWellFormed]
+      refine ⟨BC.Compat.substLifetimes σ hw.1, ?_,
+        Value.WeakWellFormed.renameLifetimes hD σ hw.2.2.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.2.2.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.2.2.2.1,
+        BC.Compat.substLifetimes σ hw.2.2.2.2.2.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.2.2.2.2.2.1,
+        BC.Compat.substLifetimes σ hw.2.2.2.2.2.2.2.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.2.2.2.2.2.2.2⟩
+      simpa only [BC.Value.substLifetimes] using CompatType.substLifetimes σ hw.2.1
   | virtualMutLoan α₀ α v τ ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.substLifetimes, Value.WeakWellFormed]
+      refine ⟨Value.WeakWellFormed.renameLifetimes hD σ hw.1,
+        CompatType.substLifetimes σ hw.2.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.2.1, ?_⟩
+      intro t ht
+      obtain ⟨t₀, ht₀, rfl⟩ := List.mem_map.mp ht
+      exact ⟨BC.Value.WellFormed.renameLifetimes σ (hw.2.2.2 t₀ ht₀).1,
+        BC.Compat.substLifetimes σ (hw.2.2.2 t₀ ht₀).2⟩
   | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.substLifetimes, Value.WeakWellFormed]
+      exact ⟨BC.Compat.substLifetimes σ hw.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.2.1,
+        BC.Compat.substLifetimes σ hw.2.2.2.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.2.2.2.1,
+        BC.Compat.substLifetimes σ hw.2.2.2.2.2.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.2.2.2.2.2⟩
   | deadShrBorrow α τ₀ τ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.substLifetimes, Value.WeakWellFormed]
+      exact ⟨BC.Value.WellFormed.renameLifetimes σ hw.1,
+        BC.Compat.substLifetimes σ hw.2.1, BC.Value.WellFormed.renameLifetimes σ hw.2.2⟩
   | bot ov τ =>
       cases ov with
       | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.substLifetimes, Value.WeakWellFormed]
+          exact BC.Value.WellFormed.renameLifetimes σ hw
       | some v =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.substLifetimes, Value.WeakWellFormed]
+          exact ⟨CompatType.substLifetimes σ hw.1,
+            Value.WeakWellFormed.renameLifetimes hD σ hw.2.1,
+            BC.Value.WellFormed.renameLifetimes σ hw.2.2⟩
   | shrBorrow ℓ α₀ τ₀ α τ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.substLifetimes, Value.WeakWellFormed]
+      exact ⟨BC.Compat.substLifetimes σ hw.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.1,
+        BC.Value.WellFormed.renameLifetimes σ hw.2.2⟩
   | adt T n cons αs ts vs =>
       simp only [Value.substLifetimes, Value.WeakWellFormed]
       obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hargs⟩ := hw
@@ -5805,8 +5950,9 @@ theorem Value.WeakWellFormed.renameLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
         have hc := CompatType.substLifetimes σ
           (hfields i (by simpa using hi) (by simpa using hif))
         simpa only [List.getElem_map] using hc
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · intro τ hτ
+        obtain ⟨sourceTy, hsourceTy, rfl⟩ := List.mem_map.mp hτ
+        exact BC.Value.WellFormed.renameLifetimes σ (hargs sourceTy hsourceTy)
 termination_by sizeOf v
 
 theorem Values.WeakWellFormed.renameLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}

@@ -62,6 +62,12 @@ private theorem adt_shape {T : String} {n : Nat} {cons : Bool}
       | none => simp only [Value.toBC, BC.Value.shape]
       | some as => simp only [Value.toBC, BC.Value.shape]
 
+/- NOTE (RULE-CHANGE REQUEST R-B2, reports/par-B-journal.md): `Subtype.weak_compat` is false
+   as stated under the current weak invariant (LLBCα `Subtype-Bot*` and the copy/layout rules
+   choose annotations up to `Compat`; see
+   `LLBCA/Proofs/Typing/SubtypeClosednessCounterexample.lean`), so its cases stay unproved;
+   the pre-redesign proof restores under R-B2. -/
+
 /-- Source annotation consistency is propagated together with compatibility,
     so a transitive derivation never applies shape reflection to an unchecked
     intermediate reserved view. -/

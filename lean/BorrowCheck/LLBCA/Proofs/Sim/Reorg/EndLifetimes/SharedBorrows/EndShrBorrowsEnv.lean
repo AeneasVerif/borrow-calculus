@@ -494,8 +494,30 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
         simpa only [Value.endHardShrBorrows, Value.Endable] using hend
     | fnPtr => simp only [Value.endHardShrBorrows, Value.Endable]
     | resLoan res ℓ α₀ α p current vis β₀ β f ts =>
-      -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+        simp only [Value.endHardShrBorrows, Value.Endable] at hend ⊢
+        refine ⟨hend.1, ?_⟩
+        intro hv
+        have hc := (hend.2 hv).1
+        have hcurrent := ih (sizeOf current) (by simp at hsize ⊢; omega)
+          hwf.2.2.2.1 hval.2.2.2.2.1 hc rfl
+        have hresult := Value.endHardShrBorrows_result hD hdead hwf.2.2.2.1 hval.2.2.2.2.1
+        refine ⟨hcurrent, ?_⟩
+        intro hd
+        have hmb : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
+            (.mutBorrow α p (current.endHardShrBorrows (Γ.killSet Alpha)).toBC)
+            (.mutBorrow α p current.toBC) :=
+          .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+            (hresult.subtypeBack.mono_alpha (Finset.empty_subset _))
+        have hwmb : (BC.Value.mutBorrow α p current.toBC).WellFormedL D Δ.toBC :=
+          BC.Value.WellFormedL.mutBorrow_iff.mpr
+            ⟨hwf.2.2.2.2.1.symm, hwf.2.2.2.2.2.2.2.2.2.1.toL, hwf.2.2.2.1.toBC⟩
+        have hmbc : (BC.Value.mutBorrow α p
+            (current.endHardShrBorrows (Γ.killSet Alpha)).toBC).LCv [] :=
+          ⟨lftVar_LC_bind α [], hval.2.2.2.2.2.1.toLCv,
+            (toBC_allLive (hresult.wellFormed.weak hD)
+              (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.2.1) rfl).toLCv⟩
+        exact hmb.selfBot_of_subtypeRec hD ((BC.Subtype.wellFormedL_iff hD hmb).mpr hwmb)
+          hmbc ((hend.2 hv).2 hd)
     | lit =>
         trivial
     | var name inner =>

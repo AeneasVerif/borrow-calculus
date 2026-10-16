@@ -351,9 +351,27 @@ private theorem weak_cons {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hf : ∀ i (hi : i < vs.length) (hif : i < fs.length), CompatType D vs[i] fs[i])
     (hvs : Values.WeakWellFormed D Δ vs) :
     (Value.adt T n true none ts vs).WeakWellFormed D Δ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
-
+  have hargsR : ∀ t ∈ ts, t.WellFormedL D Δ.toBC := fun t ht => (hargs t ht).toL
+  have hh : (BC.Value.adt T (αs.map some) ts).WellFormedL D Δ.toBC :=
+    BC.Value.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, by simpa using ha, ht⟩, hargsR⟩
+  have hh' : (BC.Value.adt T (List.replicate Td.lifetimes.length (none : Option BC.LftVar))
+      ts).WellFormedL
+      D Δ.toBC :=
+    BC.Value.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, by simp, ht⟩, hargsR⟩
+  refine ⟨⟨Td, hd, by simp, by simp, ht.symm, hn, ?_⟩, hvs, hargs⟩
+  dsimp only
+  intro fs' he'
+  simp only [Option.getD_none] at he'
+  rw [coe_replicate_none] at he'
+  have hlenf : fs.length = fs'.length := by
+    rw [← he, ← he']
+    simp only [BC.TypeDecl.fieldTypes, List.length_map]
+  refine ⟨hlen.trans hlenf, ?_⟩
+  intro i hi hi'
+  have hif : i < fs.length := by omega
+  have hc := BC.TypeDecl.fieldTypes_compatRec (n := n) hD hd hh hh' rfl i
+    (by simpa only [he] using hif) (by simpa only [he'] using hi')
+  exact (hf i hi hif).trans (by simpa only [he, he'] using hc)
 
 theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
@@ -361,8 +379,43 @@ theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     (hΔ : TyVarCtx.WellFormed D Δ Γ)
     (hb : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) :
     ∀ p ∈ (Env.consAnon v Ω').bindings, p.2.WeakWellFormed D Δ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  induction h with
+  | @move Ω op v Ω' p π τBot hop hp hm hcompat hw =>
+      have hold := hp.read_at_output.weak_value hb
+      have hbot : (Value.bot none τBot).WeakWellFormed D Δ := by
+        show BC.Value.WellFormed D Δ.toBC τBot
+        /- RULE-CHANGE REQUEST R-B2 (reports/par-B-journal.md): `τBot` is only known to be compatible
+           with the moved value's view (hence `WellFormedL`); the weak invariant now
+           also requires it to be closed. -/
+        sorry
+      have hcomp : BC.Compat D v.toBC (Value.bot none τBot).toBC := by
+        simp only [Value.toBC]
+        exact hcompat.trans (BC.Compat.bot rfl (.refl rfl)).symm
+      exact WeakOperands.bindings_cons (hw.weak_bindings hD hΔ hb hbot hp.read_at_output hcomp) hold
+  | copy hop hp hc he =>
+      subst he
+      exact WeakOperands.bindings_cons hb (hc.weak_preserves_value hD (hp.read_at_output.weak_value hb)).1
+  | lit hop hv he | literalValue hop hv he =>
+      subst hv; subst he
+      exact WeakOperands.bindings_cons hb trivial
+  | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
+      subst hv
+      have h₀ : ∀ p ∈ Ωs[0].bindings, p.2.WeakWellFormed D Δ := hstart ▸ hb
+      have hstack := operand_sequence_preserves
+        (S := fun Ω => ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) henvs hvalues h₀ ih
+      rw [hend] at hstack
+      exact WeakOperands.bindings_cons (WeakOperands.bindings_tail hstack)
+        (Values.WeakWellFormed.of_mem (fun v hv => WeakOperands.bindings_held hstack hv))
+  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs Td
+      hop hv hd hn hα hτ hl hargs henvs hstart hend hvalues hsteps heq hlen hf ih =>
+      subst hv
+      have h₀ : ∀ p ∈ Ωs[0].bindings, p.2.WeakWellFormed D Δ := hstart ▸ hb
+      have hstack := operand_sequence_preserves
+        (S := fun Ω => ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) henvs hvalues h₀ ih
+      rw [hend] at hstack
+      apply WeakOperands.bindings_cons (WeakOperands.bindings_tail hstack)
+      exact weak_cons hD hd hn hα hτ hargs heq hlen (fun i hi hi' => hf i hi)
+        (Values.WeakWellFormed.of_mem (fun v hv => WeakOperands.bindings_held hstack hv))
 
 theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
@@ -382,8 +435,17 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hv; subst hΩ
       exact (WeakOperands.cons_lit hs _).1
   | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      have h₀ : LLBC.SimInv D Δ Γ Ωs[0] := hstart ▸ hs
+      have hstack : LLBC.SimInv D Δ Γ (Env.consAnonList vs.reverse Ωs[ops.length]) :=
+        operand_sequence_preserves henvs hvalues h₀
+          (fun i hi hcur => ⟨ih i hi hcur, (hsteps i hi).closed_preserves hcur.2⟩)
+      rw [hend] at hstack
+      have hagg : (Value.tuple vs).WeakWellFormed D Δ :=
+        Values.WeakWellFormed.of_mem (fun v hv => hstack.1.held hv)
+      apply hstack.1.pack hagg rfl rfl
+        (hfields := fun i hi => .fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
+        (hback := fun hr hn => envRead_tuple_to_stack' hr hn)
   | @cons Ω op v Ω' T n αs τs ops vs τf Ωs Td
       hop hv hd hn hα hτ hl hargs henvs hstart hend hvalues hsteps heq hlen hf ih =>
       subst hv

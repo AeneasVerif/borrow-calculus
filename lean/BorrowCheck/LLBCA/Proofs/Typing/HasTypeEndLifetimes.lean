@@ -409,18 +409,44 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       | cons hsource _ _ _ _ _ => cases hsource
       | bot hsource _ => cases hsource
       | fnPtr hsource _ _ _ _ => cases hsource
-  | adt hsource hout hlenτ hendsτ hlenυ hendsυ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | adt hsource hout hlenα hαs hlenτ hendsτ hlenυ hendsυ ih =>
+      subst_vars
+      simp only [Value.toBC] at hwf hl hbc ⊢
+      refine ((BC.Value.EndLifetimes.adt rfl rfl ?_ ?_ hlenτ hendsτ).relatedRec hD hwf hl hbc).1
+      · simp only [coeLft_eq_map, List.length_map, hlenα]
+      · intro i hi
+        simp only [coeLft_eq_map, List.getElem_map]
+        simp only [coeLft_eq_map, List.length_map] at hi
+        rw [hαs i hi, endLft_ofOpt]
   | cons hsource hout hlenτ hcompτ hlenυ hendsυ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | fnPtr hsource hout _ hτ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      rename_i T n τs ρs υs υs'
+      subst_vars
+      simp only [Value.toBC] at hbc
+      obtain ⟨σs, ws, rfl, hlenBC, hlenυBC, hcompBC, hendsυBC⟩ := hbc.cons_inv
+      refine .cons (τs := ρs) (υs := υs'.map Value.toBC)
+        (by simp only [Value.toBC]) rfl (hlenτ.symm.trans hlenBC)
+        (fun j hj => (hcompτ j (by omega)).symm.trans (hcompBC j (by omega)))
+        (by simp only [List.length_map] at hlenυBC ⊢; omega) ?_
+      intro k hk
+      simp only [List.length_map] at hk
+      have hkυ : k < υs.length := by omega
+      have hb := hendsυBC k (by simpa only [List.length_map] using hkυ)
+      rw [List.getElem_map] at hb
+      simpa only [List.getElem_map] using ih k hkυ
+        ((BC.Value.WellFormedL.cons_iff.mp
+          (by simpa only [Value.toBC] using hwf)).2.2
+          υs[k].toBC
+          (List.mem_map.mpr ⟨υs[k], List.getElem_mem hkυ, rfl⟩)) (by lcv_close) hb
+  | fnPtr hsource hout _ _ hτ =>
+      subst_vars
+      simp only [Value.toBC] at hwf hl hbc ⊢
+      exact (hτ.relatedRec hD hwf hl hbc).1
   | botNone hsource hout hc =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst_vars
+      simp only [Value.toBC] at hbc
+      simpa only [Value.toBC] using
+        ((BC.Value.EndLifetimes.bot rfl rfl hc).relatedRec hD
+          (by simpa only [Value.toBC] using hwf) (by lcv_close) hbc).1
   | botSome hsource hout hinner hc ih =>
       subst_vars
       simp only [Value.toBC] at hbc

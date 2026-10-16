@@ -369,7 +369,7 @@ theorem TypeDecl.fieldTypes_forgettableV {D : DeclCtx} (hD : D.WellFormed)
       exact (Value.WellFormedL.sanitize_iff hD w []).mpr (hargs w hw))
     (fun v hv => by
       obtain ⟨w, -, rfl⟩ := List.mem_map.mp hv
-      exact Value.LC_sanitize w [])
+      exact Value.closedIn_sanitize w [])
     hlft hαlc
     (fun j hj hf => by
       have hj' : j < τs.length := by simpa only [List.length_map] using hj

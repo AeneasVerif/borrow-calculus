@@ -31,8 +31,9 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
       subst_vars
       exact .shrBorrowDead rfl rfl .empty hinner
   | shrBorrowLive hsource htarget hnot hinner =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      injection hsource
+      subst_vars
+      exact (hnot.not_dead hdead).elim
   | lit hsource htarget => cases hsource
   | fnPtr hsource => cases hsource
   | tuple hsource htarget hlen hcomponents => cases hsource
@@ -66,8 +67,9 @@ private theorem BC.Value.EndLifetimes.mutLoan_none_left
       subst_vars
       exact .mutLoanDead rfl rfl .empty hinner
   | mutLoanLive hsource htarget hnot hinner =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      injection hsource
+      subst_vars
+      exact (hnot.not_dead hdead).elim
   | lit hsource htarget => cases hsource
   | fnPtr hsource => cases hsource
   | tuple hsource htarget hlen hcomponents => cases hsource
@@ -101,8 +103,9 @@ theorem BC.Value.EndLifetimes.mutBorrow_none_left
       subst_vars
       exact .mutBorrowDead rfl rfl .empty hp hc
   | mutBorrowLive hsource htarget hnot hp hc =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      injection hsource
+      subst_vars
+      exact (hnot.not_dead hdead).elim
   | lit hsource htarget => cases hsource
   | fnPtr hsource => cases hsource
   | tuple hsource htarget hlen hcomponents => cases hsource

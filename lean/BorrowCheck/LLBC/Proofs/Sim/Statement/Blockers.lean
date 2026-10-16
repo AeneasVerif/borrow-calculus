@@ -24,35 +24,57 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
       exact ((EvalRv.resBorrow rfl hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv).resBorrow_weak_preserves hs).1
   | shrBorrowFresh hrv hp hβ hα hview hvalid hfresh hw hv =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      have hva := hs.1.read hp.read_at_output
+      have hτ := hview.wellFormed_weak_gap hs.1.declsWf hva
+      have hs' := FreshShared.weak_insert hs.1 hp.read_at_output hw hfresh
+      exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
   | shrBorrowBorrow hrv he hp hr hβ hα hproj hview hvalid hfresh hw hv =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      have hs := Env.ClosedCycles.enlargeCyclicSets he hs
+      have hread := hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
+      have hva := hs.1.read hread
+      have hτ := hview.wellFormed_weak_gap hs.1.declsWf hva
+      have hs' := FreshShared.weak_insert hs.1 hread hw hfresh
+      exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
   | shrBorrowLoan hrv he hp hβ hα hproj hview hvalid hfresh hw hv =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      have hs := Env.ClosedCycles.enlargeCyclicSets he hs
+      have hr := hp.read_at_output
+      have hread := hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
+      have hva := hs.1.read hread
+      have hτ := hview.wellFormed_weak_gap hs.1.declsWf hva
+      have hs' := FreshShared.weak_insert hs.1 hread hw hfresh
+      exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
   | boolNeg hrv hop hscalar hv =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop.weak_preserves hs).1) _).1
   | u32Add hrv hop₁ hscalar₁ hop₂ hscalar₂ hv =>
       subst hv
       have hs₁ := WeakOperands.tail_lit (hop₁.weak_preserves hs).1
       exact (WeakOperands.cons_lit (WeakOperands.tail_lit (hop₂.weak_preserves hs₁).1) _).1
   | new hrv hop hv =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | fnPtr hrv hf hlα hlτ hwτ hτ hv hΩ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      exact (ExecutionState.box (hop.weak_preserves hs).1).1
+  | @fnPtr Γ' _ _ _ _ f f_d n κs τs βs τ_fn C τs' τ' hrv hf hlα hlτ hfresh hsig hτ hκ _ _
+      hwτ _ _ _ _ hv hΩ =>
+      subst hv hΩ
+      have hc : BC.Compat D
+          (f_d.sig βs (BC.LftVar.openBodyList (List.map some βs) κs) τs) τ_fn := by
+        rw [hsig, BC.DeclCtx.HasFunDecl.fnSig_eq hf]
+        exact .refl rfl
+      have hws : τ_fn.WellFormed D Δ.toBC := by
+        rw [hsig, BC.DeclCtx.HasFunDecl.fnSig_eq hf]
+        exact fnPtr_sig_wellFormed hs.1.declsWf hf hlα hlτ hκ hwτ
+      exact (WeakOperands.cons_fnPtr hs ⟨hwτ, hws, f_d, hf, ⟨_, _, hc⟩, hlτ,
+        .refl rfl, hws⟩).1
 
 theorem ExecutionState.store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v old : Value}
     (hs : ExecutionState D Δ Γ (Env.consAnon v Ω)) (hp : Place Γ Ω p .mut old π)
     (hc : Compat D v old) (hw : EnvWrite Ω π v Ω') :
-    ExecutionState D Δ Γ (Ω'.pushAnon old) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+    ExecutionState D Δ Γ (Ω'.pushAnon old) :=
+  EnvWrite.weak_store hs hp hc hw
 
 theorem ExecutionState.free {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ τ_b : BC.Value}

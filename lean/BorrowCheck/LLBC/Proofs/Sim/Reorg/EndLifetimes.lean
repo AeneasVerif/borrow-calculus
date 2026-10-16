@@ -234,9 +234,18 @@ theorem Value.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       intro w ha hr
       subst hv; subst hv'
       exact hr
-  | fnPtr hv hv' hτs hτ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | fnPtr hv hv' hlen hτs hτ =>
+      intro w ha hr
+      subst hv; subst hv'
+      obtain rfl := list_eq_map_of_getElem hlen hτs
+      cases hr with
+      | fnPtr hv₀ hargs hw₀ =>
+          cases hv₀
+          refine .fnPtr rfl ?_ hw₀
+          rw [hargs, List.map_map]
+          exact List.map_congr_left (fun τ _ =>
+            (BC.Value.eraseLifetimes_subst_mapOptNoLayout _ _ τ).symm)
+      | _ => simp only [reduceCtorEq] at *
   | var hv hv' he ih =>
       intro w ha hr
       subst hv; subst hv'
@@ -340,9 +349,22 @@ theorem Value.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       rw [ToLLBC.cases_iff] at hr
       obtain ⟨id_box, wc, rfl, hr⟩ := hr
       exact .box rfl (ih ha hr) rfl
-  | @adt v v' T tag αs ts ts' vs vs' hv hv' hlenτ hts hlenv hvs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | @adt v v' T tag αs αs' ts ts' vs vs' hv hv' hlenα hαs hlenτ hts hlenv hvs ih =>
+      intro w ha hr
+      subst hv; subst hv'
+      simp only [Value.AnnotationsWf] at ha
+      rw [ToLLBC.cases_iff] at hr
+      obtain ⟨ts_l, ws, rfl, hAnn, hvals⟩ := hr
+      rw [ToLLBC.cases_iff]
+      refine ⟨ts_l, ws, rfl, ?_, ?_⟩
+      · apply List.forall₂_of_length_eq_of_get (hlenτ.symm.trans hAnn.length_eq)
+        intro i hi' hil
+        have hi : i < ts.length := by omega
+        exact (end_compat hD (ha.1 _ (List.getElem_mem hi)) (hts i hi)).symm.trans (hAnn.get hi hil)
+      · apply List.forall₂_of_length_eq_of_get (hlenv.symm.trans hvals.length_eq)
+        intro i hi' hil
+        have hi : i < vs.length := by omega
+        exact ih i hi (ha.2 _ (List.getElem_mem hi)) (hvals.get hi hil)
   | @cons v v' T tag ts ts' vs vs' hv hv' hlenτ hts hlenv hvs ih =>
       intro w ha hr
       subst hv; subst hv'
@@ -418,9 +440,7 @@ private theorem end_mutBorrow_stable {D : BC.DeclCtx} {Γ : BC.LftCtx}
     (BC.Value.mutBorrow α p c).EndLifetimes D Γ (.mutBorrow α p' c') := by
   cases α with
   | none => exact .mutBorrowDead rfl rfl .empty hp hc
-  | some α =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | some α => exact .mutBorrowLive rfl rfl h hp hc
 
 private theorem end_shrBorrow_stable {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {α : Option Lifetime} {τ τ' : BC.Value} (h : BC.LftLiveOpt Γ α)
@@ -428,9 +448,7 @@ private theorem end_shrBorrow_stable {D : BC.DeclCtx} {Γ : BC.LftCtx}
     (BC.Value.shrBorrow α τ).EndLifetimes D Γ (.shrBorrow α τ') := by
   cases α with
   | none => exact .shrBorrowDead rfl rfl .empty ht
-  | some α =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | some α => exact .shrBorrowLive rfl rfl h ht
 
 private theorem end_mutLoan_stable {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {α : Option Lifetime} {τ τ' : BC.Value} (h : BC.LftLiveOpt Γ α)
@@ -438,9 +456,7 @@ private theorem end_mutLoan_stable {D : BC.DeclCtx} {Γ : BC.LftCtx}
     (BC.Value.mutLoan α τ).EndLifetimes D Γ (.mutLoan α τ') := by
   cases α with
   | none => exact .mutLoanDead rfl rfl .empty ht
-  | some α =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | some α => exact .mutLoanLive rfl rfl h ht
 
 private theorem end_shrLoan_stable {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {α : Option Lifetime} {τ τ' : BC.Value} (h : BC.LftLiveOpt Γ α)
@@ -448,9 +464,7 @@ private theorem end_shrLoan_stable {D : BC.DeclCtx} {Γ : BC.LftCtx}
     (BC.Value.shrLoan α τ).EndLifetimes D Γ (.shrLoan α τ') := by
   cases α with
   | none => exact .shrLoanDead rfl rfl .empty ht
-  | some α =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | some α => exact .shrLoanLive rfl rfl h ht
 
 private theorem latest_end {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {τ τ' : BC.Value} {ts ts' : List BC.Value}
@@ -567,12 +581,11 @@ theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
         (List.forall₂_of_length_eq_of_get hlen (fun i hi hj => hs i hi))
       cases vis with
       | false => simpa only [Value.toBC] using hf'
-      | true =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
-  | fnPtr hv hv' _ hτ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      | true => simp only [Value.toBC]; exact .mutLoanLive rfl rfl h.2.1 hf'
+  | fnPtr hv hv' _ _ hτ =>
+      intro h
+      subst hv; subst hv'
+      simpa only [Value.toBC] using hτ
   | lit hv hv' =>
       intro h
       subst hv; subst hv'
@@ -614,8 +627,8 @@ theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
       cases vis with
       | false => simpa only [Value.toBC] using ht
       | true =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_some] using
+            BC.Value.EndLifetimes.mutLoanLive (α := some α) rfl rfl h.2 ht
   | mutBorrow hv hv' hpin hp hc ih =>
       intro h
       subst hv; subst hv'
@@ -642,8 +655,15 @@ theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
       simp only [Value.noLifetimeFor] at h
       simpa only [Value.toBC] using end_mutBorrow_stable h.1 hp hc
   | virtualMutLoan hv hv' he ht hlen hes ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro h
+      subst hv; subst hv'
+      rename_i v₀ v'₀ α₀ α τ_f τ'_f ts ts'
+      simp only [Value.noLifetimeFor] at h
+      have hs : List.Forall₂ (BC.Value.EndLifetimes D Γ) _ _ :=
+        List.forall₂_of_length_eq_of_get hlen (fun i hi hi' => hes i hi)
+      simpa only [Value.toBC] using
+        BC.Value.EndLifetimes.mutLoanLive (α := some α) rfl rfl h.2.1
+          (latest_end ht hs)
   | fakeMutLoan hv hv' he ih =>
       intro h
       subst hv; subst hv'
@@ -671,9 +691,16 @@ theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
       subst hv; subst hv'
       simp only [Value.noLifetimeFor] at h
       simpa only [Value.toBC] using BC.Value.EndLifetimes.box rfl rfl (ih h)
-  | adt hv hv' hlenτ hts hlenv hvs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | adt hv hv' hlenα hαs hlenτ hts hlenv hvs ih =>
+      intro h
+      subst hv; subst hv'
+      simp only [Value.toBC]
+      refine .adt rfl rfl ?_ ?_ hlenτ hts
+      · simp only [coeLft_eq_map, List.length_map, hlenα]
+      · intro i hi
+        simp only [coeLft_eq_map, List.getElem_map]
+        simp only [coeLft_eq_map, List.length_map] at hi
+        rw [hαs i hi, endLft_ofOpt]
   | @cons v v' T tag ts ts' vs vs' hv hv' hlenτ hts hlenv hvs ih =>
       intro h
       subst hv; subst hv'
@@ -738,9 +765,12 @@ theorem Value.EndLifetimes.annotationsWf {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ
       exact ⟨(hf.wellFormedL_compat hD).1.mp h.1, annotation_list_end hD hlen hs h.2.1,
         ih h.2.2⟩
   | lit hv hv' => intro h; subst hv'; simp [Value.AnnotationsWf]
-  | fnPtr hv hv' hτs hτ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | fnPtr hv hv' hlen hτs hτ =>
+      intro h
+      subst hv; subst hv'
+      obtain rfl := list_eq_map_of_getElem hlen hτs
+      simp only [Value.AnnotationsWf, List.forall_mem_map] at h ⊢
+      exact fun σ hσ => BC.Value.WellFormedL.endDeadLifetimes hD (h σ hσ)
   | var hv hv' he ih =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
@@ -798,9 +828,14 @@ theorem Value.EndLifetimes.annotationsWf {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
       exact ih h
-  | @adt v v' T tag αs ts ts' vs vs' hv hv' hlenτ hts hlenv hvs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | @adt v v' T tag αs αs' ts ts' vs vs' hv hv' hlenα hαs hlenτ hts hlenv hvs ih =>
+      intro h; subst hv; subst hv'
+      simp only [Value.AnnotationsWf] at h ⊢
+      refine ⟨annotation_list_end hD hlenτ hts h.1, ?_⟩
+      intro u hu
+      obtain ⟨i, hi', rfl⟩ := List.getElem_of_mem hu
+      have hi : i < vs.length := by omega
+      exact ih i hi (h.2 _ (List.getElem_mem hi))
   | @cons v v' T tag ts ts' vs vs' hv hv' hlenτ hts hlenv hvs ih =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
@@ -852,7 +887,7 @@ private theorem ending_child {D : BC.DeclCtx} {Γ : BC.LftCtx}
           exact ⟨_, rfl, he⟩
       | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at hg
   | lit hv hv' => subst hv'; simp [Value.childAt] at hg
-  | fnPtr hv hv' _ hτ => subst hv'; simp [Value.childAt] at hg
+  | fnPtr hv hv' _ _ hτ => subst hv'; simp [Value.childAt] at hg
   | var hv hv' he =>
       subst hv; subst hv'
       rename_i vi vi' name
@@ -914,10 +949,34 @@ private theorem ending_child {D : BC.DeclCtx} {Γ : BC.LftCtx}
       have hh : e = .deref ∧ u' = vi' := by unfold Value.childAt at hg; grind
       obtain ⟨rfl, rfl⟩ := hh
       exact ⟨vi, rfl, he⟩
-  | @adt v₀ v₁ T tag αs ts ts' vs vs' hv hv' hlenτ hts hlenv hvs
+  | @adt v₀ v₁ T tag αs αs' ts ts' vs vs' hv hv' _ _ hlenτ hts hlenv hvs =>
+      subst hv; subst hv'
+      cases e with
+      | deref => simp [Value.childAt] at hg
+      | loan => simp [Value.childAt] at hg
+      | bot => simp [Value.childAt] at hg
+      | var => simp [Value.childAt] at hg
+      | cycle => simp [Value.childAt] at hg
+      | ifThenElse => simp [Value.childAt] at hg
+      | field i =>
+          simp only [Value.childAt] at hg
+          obtain ⟨hi', hget⟩ := List.getElem?_eq_some_iff.mp hg
+          have hi : i < vs.length := by omega
+          exact ⟨vs[i], List.getElem?_eq_getElem hi, hget ▸ hvs i hi⟩
   | @cons v₀ v₁ T tag ts ts' vs vs' hv hv' hlenτ hts hlenv hvs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv; subst hv'
+      cases e with
+      | deref => simp [Value.childAt] at hg
+      | loan => simp [Value.childAt] at hg
+      | bot => simp [Value.childAt] at hg
+      | var => simp [Value.childAt] at hg
+      | cycle => simp [Value.childAt] at hg
+      | ifThenElse => simp [Value.childAt] at hg
+      | field i =>
+          simp only [Value.childAt] at hg
+          obtain ⟨hi', hget⟩ := List.getElem?_eq_some_iff.mp hg
+          have hi : i < vs.length := by omega
+          exact ⟨vs[i], List.getElem?_eq_getElem hi, hget ▸ hvs i hi⟩
   | botNone hv hv' hc => subst hv'; simp [Value.childAt] at hg
   | botSome hv hv' he hc =>
       subst hv; subst hv'
@@ -963,9 +1022,22 @@ theorem Value.EndLifetimes.ctorWf {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ : BC.L
   | shrBorrow hv hv' he₀ he => subst hv'; cases hvalue
   | deadShrBorrow hv hv' he₀ he => subst hv'; cases hvalue
   | box hv hv' he => subst hv'; cases hvalue
-  | @adt v₀ v₁ T₀ tag₀ αs₀ ts₀ ts₁ vs₀ vs₁ hv hv' hlenτ hts hlenv hvs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | @adt v₀ v₁ T₀ tag₀ αs₀ αs₁ ts₀ ts₁ vs₀ vs₁ hv hv' _ _ hlenτ hts hlenv hvs =>
+      subst hv; subst hv'
+      injection hvalue with hT htag hcons hα hts' hvs'
+      subst T; subst tag; subst cons; subst αs; subst ts; subst vs
+      have hctor := hc rfl
+      simp only [Value.noLifetimeFor] at hn
+      have hector : (BC.Value.cons T₀ tag₀ ts₀ (vs₀.map Value.toBC)).EndLifetimes D Γ
+          (.cons T₀ tag₀ ts₁ (vs₁.map Value.toBC)) := by
+        refine .cons rfl rfl hlenτ ?_ (by simpa only [List.length_map] using hlenv) ?_
+        · intro i hi
+          exact ((hts i hi).wellFormedL_compat hD).2
+            ((BC.Value.WellFormedL.cons_iff.mp hctor).1 _ (List.getElem_mem hi))
+        · intro i hi
+          have hiv : i < vs₀.length := by simpa only [List.length_map] using hi
+          simpa only [List.getElem_map] using (hvs i hiv).toBC (hn _ (List.getElem_mem hiv))
+      exact (hector.wellFormedL_compat hD).1.mp hctor
   | @cons v₀ v₁ T₀ tag₀ ts₀ ts₁ vs₀ vs₁ hv hv' hlenτ hts hlenv hvs =>
       subst hv; subst hv'
       injection hvalue with hT htag hcons hα hts' hvs'
@@ -1015,7 +1087,7 @@ private theorem ending_copyView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       exact ⟨(he₀.wellFormedL_compat hD).1.mp hτ₀, hc₀.symm.trans (hc.trans hc₁)⟩
   | deadShrBorrow hv hv' he₀ he => subst hv'; cases hvalue
   | box hv hv' he => subst hv'; cases hvalue
-  | adt hv hv' hlenτ hts hlenv hvs => subst hv'; cases hvalue
+  | adt hv hv' hlenα hαs hlenτ hts hlenv hvs => subst hv'; cases hvalue
   | cons hv hv' hlenτ hts hlenv hvs => subst hv'; cases hvalue
   | botNone hv hv' hc => subst hv'; cases hvalue
   | botSome hv hv' he hc => subst hv'; cases hvalue
@@ -1043,9 +1115,12 @@ theorem Value.EndLifetimes.ctorDeclared {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | shrBorrow hv hv' he₀ he => subst hv'; cases hvalue
   | deadShrBorrow hv hv' he₀ he => subst hv'; cases hvalue
   | box hv hv' he => subst hv'; cases hvalue
-  | adt hv hv' hlenτ hts hlenv hvs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | adt hv hv' hlenα hαs hlenτ hts hlenv hvs =>
+      subst hv; subst hv'
+      cases hvalue
+      obtain ⟨Td, hTd, ha⟩ := hd rfl
+      refine ⟨Td, hTd, ?_⟩
+      simpa only [Value.operandLifetimes, Option.getD_some, ← hlenα] using ha
   | cons hv hv' hlenτ hts hlenv hvs =>
       subst hv; subst hv'
       cases hvalue
@@ -1071,9 +1146,10 @@ theorem Value.EndLifetimes.fnPtr_target {D : BC.DeclCtx} {Γ : BC.LftCtx} {u : V
       τs = τs₀.map (BC.Value.endDeadLifetimes Γ) ∧ BC.Value.EndLifetimes D Γ τ_fn₀ τ_fn ∧
       BC.Value.EndLifetimes D Γ τ_fn_00 τ_fn_0 := by
   cases he with
-  | fnPtr hv hv' hτs hτ hτ₀ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | fnPtr hv hv' hlen hτs hτ hτ₀ =>
+      injection hv' with hf hτs' hτ' hτ₀'
+      subst hv hf hτs' hτ' hτ₀'
+      exact ⟨_, _, _, rfl, list_eq_map_of_getElem hlen hτs, hτ, hτ₀⟩
   | ifThenElse hv hv' => cases hv'
   | resBorrow hv hv' | activatedResBorrow hv hv' | cyclicResBorrow hv hv'
   | resLoan hv hv' | activatedResLoan hv hv' | cyclicResLoan hv hv' => cases hv'
@@ -1092,7 +1168,10 @@ theorem Value.WeakWellFormed.fnPtr_endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hτ : BC.Value.EndLifetimes D Γ τ_fn τ'_fn)
     (hτ₀ : BC.Value.EndLifetimes D Γ τ_fn_0 τ'_fn_0) :
     (Value.fnPtr f (τs.map (BC.Value.endDeadLifetimes Γ)) τ'_fn τ'_fn_0).WeakWellFormed D Δ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  /- TODO(fnptr): needs (1) the compatibility of instantiated signatures at type
+     arguments with the same shapes (signature lemmas for the closed-binder
+     `FunDecl.sig`, not yet available), and (2) the closedness of the ended visible
+     types, which `End-Bottom` does not preserve (RULE-CHANGE REQUEST R-B2, reports/par-B-journal.md). -/
   sorry
 
 theorem Value.EndLifetimes.fnDeclared {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -1613,12 +1692,12 @@ private theorem bc_lifetime_wf {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     (τ.substLifetimes σ).WellFormedL D δ :=
   (BC.Compat.wellFormedL_iff hD (bc_lifetime_compat hD σ hw)).mp hw
 
-
 private theorem bc_lifetime_wfFull {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     (hD : D.WellFormed) (σ : Lifetime → Lifetime) {τ : BC.Value} (hw : τ.WellFormed D δ) :
     (τ.substLifetimes σ).WellFormed D δ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  refine BC.Value.WellFormed.iff_closed_L.mpr ⟨?_, bc_lifetime_wf hD σ hw.toL⟩
+  rw [BC.Value.substLifetimes_eq_mapOpt]
+  exact BC.Value.LC_mapOptLifetimes _ τ (BC.Value.WellFormed.closed _ hw)
 
 private theorem annotations_map {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     (hD : D.WellFormed) (σ : Lifetime → Lifetime) {ts : List BC.Value}
@@ -1659,8 +1738,9 @@ theorem Value.AnnotationsWf.substLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
       simp only [Value.substLifetimes, Value.AnnotationsWf]
       exact ⟨bc_lifetime_wf hD σ h.1, annotations_map hD σ h.2.1, h.2.2.substLifetimes hD σ⟩
   | fnPtr f τs τ_fn τ_fn_0 =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.AnnotationsWf] at h
+      simp only [Value.substLifetimes, Value.AnnotationsWf]
+      exact annotations_map hD σ h
   | lit tag l => simp [Value.substLifetimes, Value.AnnotationsWf]
   | var a v =>
       simp only [Value.AnnotationsWf] at h
@@ -1878,7 +1958,10 @@ theorem Value.WeakWellFormed.fnPtr_substLifetimes {D : BC.DeclCtx} {Δ : TyVarCt
     {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (hw : (Value.fnPtr f τs τ_fn τ_fn_0).WeakWellFormed D Δ) :
     ((Value.fnPtr f τs τ_fn τ_fn_0).substLifetimes σ).WeakWellFormed D Δ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  /- TODO(fnptr): needs the compatibility of instantiated signatures at type
+     arguments with the same shapes (signature lemmas for the closed-binder
+     `FunDecl.sig`, not yet available); the renamed views stay well formed
+     (`bc_lifetime_wfFull`). -/
   sorry
 
 theorem OperandPreservation.FnDeclared.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -1985,6 +2068,36 @@ theorem EnvToLLBC.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hmem : Ω_r.bindings[i].2.MemoryWf D Δ := hm.binding (List.getElem_mem hiv)
     simpa only [List.get_eq_getElem, List.getElem_map] using
       And.intro hbind (hvalue.substLifetimes hm.declsWf hmem σ)
+
+/-- **Gap (RULE-CHANGE REQUEST R-B2, journal `reports/par-B-journal.md`).** BC lifetime
+    ending preserves `WellFormedL` (`wellFormedL_compat`), but not closedness: `End-Bottom`
+    and `End-Cons` only relate annotations up to `Compat`, which ignores lifetimes, so the
+    ended annotation may contain a dangling bound lifetime. This lemma is therefore not
+    provable as stated; it isolates the uses where the LLBCα invariants (which now store
+    closed `BC.Value.WellFormed` views) need closedness after ending. It disappears if the
+    stored views go back to `WellFormedL` (proposal R-B2). -/
+theorem endLifetimes_wellFormed_gap {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Γ : BC.LftCtx} {τ τ' : BC.Value} (hD : D.WellFormed) (h : τ.EndLifetimes D Γ τ')
+    (hw : τ.WellFormed D Δ) : τ'.WellFormed D Δ :=
+  BC.Value.WellFormed.iff_closed_L.mpr
+    ⟨sorry, (h.wellFormedL_compat hD).1.mp hw.toL⟩
+
+/-- **Gap (RULE-CHANGE REQUEST R-B2).** `Compat` ignores lifetimes, so it does not transport
+    closedness: the annotations chosen up to `Compat` by `EndValue-Bottom-*`, `EndValue-Cons`
+    and the corresponding LLBCα subtyping rules may contain dangling bound lifetimes (see
+    `LLBCA/Proofs/Typing/SubtypeClosednessCounterexample.lean`). Not provable as stated; isolates the uses
+    where the LLBCα invariants need a closed view of such an annotation. -/
+theorem compat_wellFormed_gap {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ τ' : BC.Value}
+    (hD : D.WellFormed) (h : BC.Compat D τ τ') (hw : τ.WellFormed D Δ) :
+    τ'.WellFormed D Δ :=
+  BC.Value.WellFormed.iff_closed_L.mpr
+    ⟨sorry, (BC.Compat.wellFormedL_iff hD h).mp hw.toL⟩
+
+/-- The shared core of a weakly well-formed value is well formed, closedness included. -/
+theorem Value.WeakWellFormed.sharedCoreWF {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
+    (h : v.WeakWellFormed D Δ) (hD : D.WellFormed) : (v.sharedCore D).WellFormed D Δ.toBC :=
+  BC.Value.WellFormed.iff_closed_L.mpr
+    ⟨h.sharedCore_closed, (BC.Compat.wellFormedL_iff hD h.sharedCore_compat).mpr h.toBC⟩
 
 end BorrowCheck.LLBCA
 

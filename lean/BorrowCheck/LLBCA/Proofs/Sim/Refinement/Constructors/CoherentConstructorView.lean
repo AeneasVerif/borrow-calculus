@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.CoherentInitialProjection
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorObservation
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 @[expose] public section
 
@@ -22,21 +23,36 @@ theorem SharedSubtype.coherent_cons_view
       (Value.cons T n sourceArgs sourceFields).AllValidLifetimes Γ := by
   classical
   by_cases hm : ∃ α c, source = .mutLoan α c
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · obtain ⟨α, c, rfl⟩ := hm
+    have hd := hs.constructor_mutLoan_dead rfl htl trivial
+    have hi : SharedSubtype D Δ Γ c (.mutLoan α c) := .mutLoanRight rfl rfl (.refl rfl)
+    have he : SharedSubtype D Δ Γ (.mutLoan α c) c := .mutLoanDeadLeft rfl rfl hd (.refl rfl)
+    obtain ⟨as, fs, hf, hb, hl⟩ := coherent_cons_view hD (Value.WellFormed.mutLoan_iff.mp hw).1
+      hl.unfoldStep.2 (hco.mono he) htl (.transRule hi hs)
+    exact ⟨as, fs, .transRule he hf, .transRule hb hi, hl⟩
   by_cases hsl : ∃ α c, source = .shrLoan α c
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · obtain ⟨α, c, rfl⟩ := hsl
+    have hi : SharedSubtype D Δ Γ c (.shrLoan α c) := .shrLoanRight rfl rfl (.refl rfl)
+    have he : SharedSubtype D Δ Γ (.shrLoan α c) c := .shrLoanLeft rfl rfl (.refl rfl)
+    obtain ⟨as, fs, hf, hb, hl⟩ := coherent_cons_view hD (Value.WellFormed.shrLoan_iff.mp hw).1
+      hl.unfoldStep.2 (hco.mono he) htl (.transRule hi hs)
+    exact ⟨as, fs, .transRule he hf, .transRule hb hi, hl⟩
   by_cases hrl : ∃ α p c β f, source = .resLoan α p c β f
   · obtain ⟨α, p, c, β, f, rfl⟩ := hrl
     have hd := hs.constructor_resLoan_dead rfl htl trivial
     cases β with
-    | some β =>
-      -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+    | some β => exact (LftLiveOpt.not_dead hl.unfoldStep.2.1 hd).elim
     | none =>
-      -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+        have hh := Value.WellFormed.resLoan_iff.mp hw
+        obtain rfl := hco.resLoan_empty_observer_var hl hh.2.2.2.2.2.1
+        have he : SharedSubtype D Δ Γ (.resLoan none p c none f) f :=
+          (InitialLoanPath.resLoan rfl .empty (.refl rfl)).toShared hw
+        have hi : SharedSubtype D Δ Γ f (.resLoan none p c none f) :=
+          .transRule (.mutLoanRight rfl rfl (.refl rfl))
+            (.resLoanDeadRight rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
+        obtain ⟨as, fs, hf, hb, hl⟩ := coherent_cons_view hD hh.2.2.2.2.1
+          hl.unfoldStep.2.2.2.2 (hco.mono he) htl (.transRule hi hs)
+        exact ⟨as, fs, .transRule he hf, .transRule hb hi, hl⟩
   rcases hs.cons_source_head (by simpa only [not_exists] using hm)
     (by simpa only [not_exists] using hsl) with hadt | hcons | hreserved
   · obtain ⟨U, as, ts, rfl⟩ := hadt
@@ -76,21 +92,41 @@ theorem SharedSubtype.coherent_cons_viewRec
       (Value.cons T n sourceArgs sourceFields).AllValidLifetimes Γ := by
   classical
   by_cases hm : ∃ α c, source = .mutLoan α c
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · obtain ⟨α, c, rfl⟩ := hm
+    have hd := hs.constructor_mutLoan_dead rfl htl trivial
+    have hi : SharedSubtype D Δ Γ c (.mutLoan α c) := .mutLoanRight rfl rfl (.refl rfl)
+    have he : SharedSubtype D Δ Γ (.mutLoan α c) c := .mutLoanDeadLeft rfl rfl hd (.refl rfl)
+    obtain ⟨as, fs, hf, hb, hl⟩ := coherent_cons_viewRec hD (Value.WellFormedL.mutLoan_iff.mp hw)
+      hl.unfoldStep.2 (hco.mono he) htl (.transRule hi hs)
+    exact ⟨as, fs, .transRule he hf, .transRule hb hi, hl⟩
   by_cases hsl : ∃ α c, source = .shrLoan α c
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · obtain ⟨α, c, rfl⟩ := hsl
+    have hi : SharedSubtype D Δ Γ c (.shrLoan α c) := .shrLoanRight rfl rfl (.refl rfl)
+    have he : SharedSubtype D Δ Γ (.shrLoan α c) c := .shrLoanLeft rfl rfl (.refl rfl)
+    obtain ⟨as, fs, hf, hb, hl⟩ := coherent_cons_viewRec hD (Value.WellFormedL.shrLoan_iff.mp hw)
+      hl.unfoldStep.2 (hco.mono he) htl (.transRule hi hs)
+    exact ⟨as, fs, .transRule he hf, .transRule hb hi, hl⟩
   by_cases hrl : ∃ α p c β f, source = .resLoan α p c β f
   · obtain ⟨α, p, c, β, f, rfl⟩ := hrl
     have hd := hs.constructor_resLoan_dead rfl htl trivial
     cases β with
-    | some β =>
-      -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+    | some β => exact (LftLiveOpt.not_dead hl.unfoldStep.2.1 hd).elim
     | none =>
-      -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+        have hh := Value.WellFormedL.resLoan_iff.mp hw
+        have hαn : α = none := by
+          rcases α with _ | ⟨α⟩ | α
+          · rfl
+          · exact hco.resLoan_empty_observer_var hl (LftVar.LC_free [] α)
+          · exact hl.unfoldStep.1.elim
+        subst hαn
+        have he : SharedSubtype D Δ Γ (.resLoan none p c none f) f :=
+          (InitialLoanPath.resLoan rfl .empty (.refl rfl)).toSharedRec hw
+        have hi : SharedSubtype D Δ Γ f (.resLoan none p c none f) :=
+          .transRule (.mutLoanRight rfl rfl (.refl rfl))
+            (.resLoanDeadRight rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
+        obtain ⟨as, fs, hf, hb, hl⟩ := coherent_cons_viewRec hD hh.2.2.2.2
+          hl.unfoldStep.2.2.2.2 (hco.mono he) htl (.transRule hi hs)
+        exact ⟨as, fs, .transRule he hf, .transRule hb hi, hl⟩
   rcases hs.cons_source_head (by simpa only [not_exists] using hm)
     (by simpa only [not_exists] using hsl) with hadt | hcons | hreserved
   · obtain ⟨U, as, ts, rfl⟩ := hadt

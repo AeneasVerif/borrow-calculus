@@ -89,190 +89,24 @@ inductive Value.TrivEquivalent (D : DeclCtx) : Value → Value → Prop where
       TrivEquivalent D v₀ w₀ → TrivEquivalent D v₁ w₁ →
       TrivEquivalent D v w
 
-/-- Compatibility of well-formed values is preserved by opening a binder. -/
-private theorem Compat.openLft_of_rec' {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    (βs : List (Option Lifetime)) {a b : Value} (ha : a.WellFormedL D Δ)
-    (hb : b.WellFormedL D Δ) (h : Compat D a b) (k : Nat) :
-    Compat D (a.openLft k βs) (b.openLft k βs) :=
-  (Compat.iff_shape (Value.WellFormedL.openLft_of hD βs a k ha)
-    (Value.WellFormedL.openLft_of hD βs b k hb)).mpr
-    (by rw [Value.shape_openLft, Value.shape_openLft]; exact h.toShape)
-
-private theorem Value.TrivEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value}
-    (hD : D.WellFormed) (N : Nat)
-    (IH : ∀ v w : Value, v.nodes < N → TrivEquivalent D v w →
-      ∀ (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet),
-        v.LCv [] → v.WellFormedL D Δ → w.WellFormedL D Δ →
-        Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v)
-    (h : TrivEquivalent D v w) :
-    v.nodes ≤ N → ∀ (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet),
-      v.LCv [] → v.WellFormedL D Δ → w.WellFormedL D Δ →
-      Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v := by
+/-- `TrivEquivalent` is layout equivalence. -/
+theorem Value.TrivEquivalent.toLayout {D : DeclCtx} {v w : Value}
+    (h : TrivEquivalent D v w) : LayoutEquivalent D v w := by
   induction h with
-  | refl he =>
-      subst he
-      intro _ Δ Γ Α _ _ _
-      exact ⟨.refl rfl, .refl rfl⟩
-  | @tuple v w vs ws he₀ he₁ hlen hs ih =>
-      subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hw hw'
-      simp only [Value.nodes] at hN
-      have hb : ∀ i (hi : i < vs.length), vs[i].nodes ≤ N := fun i hi => by
-        have := Values.nodes_getElem_le vs i hi
-        omega
-      simp only [Value.LCv] at hlc
-      unfold_wfr hw hw'
-      constructor
-      · refine .tuple rfl rfl hlen ?_
-        intro i hi
-        exact (ih i hi (hb i hi) Δ Γ Α (Values.LCv_iff.mp hlc _ (List.getElem_mem hi))
-          (hw _ (List.getElem_mem hi)) (hw' _ (List.getElem_mem (by omega)))).1
-      · refine .tuple rfl rfl hlen.symm ?_
-        intro i hi
-        exact (ih i (by omega) (hb i (by omega)) Δ Γ Α
-          (Values.LCv_iff.mp hlc _ (List.getElem_mem (by omega)))
-          (hw _ (List.getElem_mem (by omega))) (hw' _ (List.getElem_mem hi))).2
-  | mutBorrow he₀ he₁ hp hc ihp ihc =>
-      subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hw hw'
-      simp only [Value.nodes] at hN
-      simp only [Value.LCv] at hlc
-      unfold_wfr hw hw'
-      have hp' := ihp (by omega) Δ Γ ∅ hlc.2.1 hw.2.1 hw'.2.1
-      exact ⟨.mutBorrow rfl rfl (.refl rfl) hp'.2
-          (ihc (by omega) Δ Γ _ hlc.2.2 hw.2.2 hw'.2.2).1,
-        .mutBorrow rfl rfl (.refl rfl) hp'.1 (ihc (by omega) Δ Γ _ hlc.2.2 hw.2.2 hw'.2.2).2⟩
-  | shrBorrow he₀ he₁ hv ih =>
-      subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hw hw'
-      simp only [Value.nodes] at hN
-      simp only [Value.LCv] at hlc
-      unfold_wfr hw hw'
-      have hh := ih (by omega) Δ Γ ∅ hlc.2 hw hw'
-      exact ⟨.shrBorrow rfl rfl (.refl rfl) (hh.1.toSharedRec hD hw),
-        .shrBorrow rfl rfl (.refl rfl) (hh.2.toSharedRec hD hw')⟩
-  | mutLoan he₀ he₁ hv ih =>
-      subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hw hw'
-      simp only [Value.nodes] at hN
-      simp only [Value.LCv] at hlc
-      unfold_wfr hw hw'
-      exact ⟨.mutLoan rfl rfl (.refl rfl) (ih (by omega) Δ Γ Α hlc.2 hw hw').1,
-        .mutLoan rfl rfl (.refl rfl) (ih (by omega) Δ Γ Α hlc.2 hw hw').2⟩
-  | shrLoan he₀ he₁ hv ih =>
-      subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hw hw'
-      simp only [Value.nodes] at hN
-      simp only [Value.LCv] at hlc
-      unfold_wfr hw hw'
-      exact ⟨.shrLoan rfl rfl (.refl rfl) (ih (by omega) Δ Γ _ hlc.2 hw hw').1,
-        .shrLoan rfl rfl (.refl rfl) (ih (by omega) Δ Γ _ hlc.2 hw hw').2⟩
-  | resBorrow he₀ he₁ hp hf ihp ihf =>
-      subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hw hw'
-      simp only [Value.nodes] at hN
-      simp only [Value.LCv] at hlc
-      unfold_wfr hw hw'
-      have hf' := ihf (by omega) Δ Γ ∅ hlc.2.2.2 hw.2.2 hw'.2.2
-      exact ⟨.resBorrow rfl rfl (.refl rfl) (.refl rfl)
-          (ihp (by omega) Δ Γ _ hlc.2.1 hw.2.1 hw'.2.1).1 hf'.2,
-        .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-          (ihp (by omega) Δ Γ _ hlc.2.1 hw.2.1 hw'.2.1).2 hf'.1⟩
-  | resLoan he₀ he₁ hp hc hf ihp ihc ihf =>
-      subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hw hw'
-      simp only [Value.nodes] at hN
-      simp only [Value.LCv] at hlc
-      unfold_wfr hw hw'
-      have hp' := ihp (by omega) Δ Γ ∅ hlc.2.1 hw.2.2.1 hw'.2.2.1
-      have hf' := ihf (by omega) Δ Γ Α hlc.2.2.2.2 hw.2.2.2.2 hw'.2.2.2.2
-      exact ⟨.resLoan rfl rfl (.refl rfl) (.refl rfl)
-          hp'.2 (ihc (by omega) Δ Γ _ hlc.2.2.1 hw.2.2.2.1 hw'.2.2.2.1).1 hf'.1,
-        .resLoan rfl rfl (.refl rfl) (.refl rfl)
-          hp'.1 (ihc (by omega) Δ Γ _ hlc.2.2.1 hw.2.2.2.1 hw'.2.2.2.1).2 hf'.2⟩
-  | box he₀ he₁ hv ih =>
-      subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hw hw'
-      simp only [Value.nodes] at hN
-      simp only [Value.LCv] at hlc
-      unfold_wfr hw hw'
-      exact ⟨.box rfl rfl (ih (by omega) Δ Γ Α hlc hw hw').1,
-        .box rfl rfl (ih (by omega) Δ Γ Α hlc hw hw').2⟩
-  | @adt v w T T_d αs vs ws he₀ he₁ hd hlen hs ih =>
-      subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hw hw'
-      simp only [Value.nodes] at hN
-      have hb : ∀ i (hi : i < vs.length), vs[i].nodes ≤ N := fun i hi => by
-        have := Values.nodes_getElem_le vs i hi
-        omega
-      simp only [Value.LCv] at hlc
-      unfold_wfr hw hw'
-      have hv : ∀ i (hi : i < vs.length), ∀ p,
-          SubtypeV D Δ Γ p vs[i] ws[i] := by
-        intro i hi p
-        have hh := ih i hi (hb i hi) Δ Γ ∅ (Values.LCv_iff.mp hlc.2 _ (List.getElem_mem hi))
-          (hw.2 _ (List.getElem_mem hi)) (hw'.2 _ (List.getElem_mem (by omega)))
-        cases p with
-        | covariant => exact .covariant hh.1
-        | contravariant => exact .contravariant hh.2
-        | invariant => exact .invariant hh.1 hh.2
-      have hl : ∀ p α, LftComp Γ p α α := by
-        intro p α
-        cases p with
-        | covariant => exact .refl rfl
-        | contravariant => exact .refl rfl
-        | invariant => exact ⟨.refl rfl, .refl rfl⟩
-      constructor
-      · exact .adt rfl rfl hd rfl (fun i hi => hl _ _)
-          hlen (fun i hi => hv i hi _)
-      · apply Subtype.adt rfl rfl hd rfl (fun i hi => hl _ _) hlen.symm
-        intro i hi
-        have hh := ih i (by omega) (hb i (by omega)) Δ Γ ∅
-          (Values.LCv_iff.mp hlc.2 _ (List.getElem_mem (by omega)))
-          (hw.2 _ (List.getElem_mem (by omega))) (hw'.2 _ (List.getElem_mem hi))
-        cases T_d.tyVarVariance i with
-        | covariant => exact .covariant hh.2
-        | contravariant => exact .contravariant hh.1
-        | invariant => exact .invariant hh.2 hh.1
-  | @cons v w T n ts us vs ws he₀ he₁ hlent ht hlenv hv ih =>
-      subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hw hw'
-      simp only [Value.nodes] at hN
-      have hb : ∀ i (hi : i < vs.length), vs[i].nodes ≤ N := fun i hi => by
-        have := Values.nodes_getElem_le vs i hi
-        omega
-      simp only [Value.LCv] at hlc
-      unfold_wfr hw hw'
-      constructor
-      · refine .cons rfl rfl hlent ht
-          hlenv ?_
-        intro i hi
-        exact (ih i hi (hb i hi) Δ Γ Α (Values.LCv_iff.mp hlc _ (List.getElem_mem hi))
-          (hw.2.2 _ (List.getElem_mem hi)) (hw'.2.2 _ (List.getElem_mem (by omega)))).1
-      · refine .cons rfl rfl hlent.symm
-          (fun i hi => (ht i (by omega)).symm) hlenv.symm ?_
-        intro i hi
-        exact (ih i (by omega) (hb i (by omega)) Δ Γ Α
-          (Values.LCv_iff.mp hlc _ (List.getElem_mem (by omega)))
-          (hw.2.2 _ (List.getElem_mem (by omega))) (hw'.2.2 _ (List.getElem_mem hi))).2
-  | bot he₀ he₁ hc =>
-      subst he₀; subst he₁
-      intro _ Δ Γ Α _ _ _
-      exact ⟨.bot rfl rfl (.bot rfl) (.symm (.bot rfl hc)),
-        .bot rfl rfl (.bot rfl) (.symm (.bot rfl hc.symm))⟩
-  | @fnPtr v w n C τs τs' τ τ' he₀ he₁ hlen hs hτ =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
-  | ifThenElse he₀ he₁ h₀ h₁ ih₀ ih₁ =>
-      subst he₀; subst he₁
-      intro hN Δ Γ Α hlc hw hw'
-      simp only [Value.nodes] at hN
-      simp only [Value.LCv] at hlc
-      unfold_wfr hw hw'
-      have hh₀ := ih₀ (by omega) Δ Γ Α hlc.1 hw.2.1 hw'.2.1
-      have hh₁ := ih₁ (by omega) Δ Γ Α hlc.2 hw.2.2 hw'.2.2
-      exact ⟨.ifThenElse rfl rfl hh₀.1 hh₁.1,
-        .ifThenElse rfl rfl hh₀.2 hh₁.2⟩
+  | refl he => exact .refl he
+  | tuple he₀ he₁ hlen _ ih => exact .tuple he₀ he₁ hlen ih
+  | mutBorrow he₀ he₁ _ _ ihp ihc => exact .mutBorrow he₀ he₁ ihp ihc
+  | shrBorrow he₀ he₁ _ ih => exact .shrBorrow he₀ he₁ ih
+  | mutLoan he₀ he₁ _ ih => exact .mutLoan he₀ he₁ ih
+  | shrLoan he₀ he₁ _ ih => exact .shrLoan he₀ he₁ ih
+  | resBorrow he₀ he₁ _ _ ihp ihf => exact .resBorrow he₀ he₁ ihp ihf
+  | resLoan he₀ he₁ _ _ _ ihp ihc ihf => exact .resLoan he₀ he₁ ihp ihc ihf
+  | box he₀ he₁ _ ih => exact .box he₀ he₁ ih
+  | adt he₀ he₁ hd hlen _ ih => exact .adt he₀ he₁ hd hlen ih
+  | cons he₀ he₁ hlenτ ht hlen _ ih => exact .cons he₀ he₁ hlenτ ht hlen ih
+  | bot he₀ he₁ hc => exact .bot he₀ he₁ hc
+  | fnPtr he₀ he₁ hlen _ _ ihs ih => exact .fnPtr he₀ he₁ hlen ihs ih
+  | ifThenElse he₀ he₁ _ _ ih₀ ih₁ => exact .ifThenElse he₀ he₁ ih₀ ih₁
 
 /-- **Layout annotations do not matter to subtyping.** `TrivEquivalent` types
     are subtypes of each other, in every context. -/
@@ -280,18 +114,8 @@ theorem Value.TrivEquivalent.subtypeRec {D : DeclCtx} {v w : Value}
     (hD : D.WellFormed) (h : TrivEquivalent D v w) :
     ∀ (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet),
       v.LCv [] → v.WellFormedL D Δ → w.WellFormedL D Δ →
-      Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v := by
-  have key : ∀ N (v w : Value), v.nodes < N → TrivEquivalent D v w →
-      ∀ (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet),
-        v.LCv [] → v.WellFormedL D Δ → w.WellFormedL D Δ →
-        Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v := by
-    intro N
-    induction N with
-    | zero => intro v _ hv; omega
-    | succ N ih =>
-        intro v w hv hvw
-        exact Value.TrivEquivalent.subtypeRec_aux hD N ih hvw (by omega)
-  exact key _ v w (Nat.lt_succ_self _) h
+      Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v :=
+  h.toLayout.subtypeRecV hD
 
 /-! ### `KillRel` images of valid types -/
 

@@ -46,11 +46,30 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.toBC]
       exact (hi.trans hw.2.2).trans (BC.Compat.resBorrow rfl (.refl rfl)).symm
   | enterActivatedResLoan hv hp ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      have hw := hs.read hr
+      have hi := ih (hr.append (.activatedResLoan rfl rfl (.base rfl rfl))) hP
+      obtain ⟨hpc, hpf, hp, hc, hf⟩ := BC.Value.WellFormedL.resLoan_iff.mp hw.1.toL
+      have hcf := hpc.symm.trans hpf
+      simp only [Value.toBC]
+      exact (hi.trans hw.2.2).trans
+        (BC.Compat.resLoan rfl hpc hcf (BC.Compat.mutLoan rfl hcf.symm).symm).symm
   | @enterReservedLoan π π' v vc v' res vis ℓ α₀ β₀ α β p f ts P k hv hcap hp ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      have hw := hs.read hr
+      have hi := ih (hr.append (.resLoan rfl rfl (.base rfl rfl))) hP
+      have hcf := hw.2.1.trans hw.2.2.1
+      have hf := (weak_latestFuture hw.2.2.2.2.1.toL (fun _x _hx => ⟨(hw.2.2.2.2.2 _x _hx).1.toL, (hw.2.2.2.2.2 _x _hx).2⟩)).2
+      cases res with
+      | false =>
+          cases vis with
+          | false => simpa only [Value.toBC] using hi.trans (hcf.trans hf)
+          | true =>
+              simp only [Value.toBC]
+              exact hi.trans (BC.Compat.mutLoan rfl (hcf.trans hf).symm).symm
+      | true =>
+          simp only [Value.toBC]
+          exact hi.trans (BC.Compat.resLoan rfl hw.2.1.symm (hcf.trans hf) (.refl rfl)).symm
   | @enterSharedLoan π π' v v₀ v' vis ℓ α P k hv hc hp ih =>
       subst hv
       have hi := ih (hr.append (.shrLoan rfl rfl (.base rfl rfl))) hP
@@ -60,16 +79,31 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           simp only [Value.toBC]
           exact hi.trans (BC.Compat.shrLoan rfl (.refl rfl)).symm
   | enterVirtualMutLoan hv hc hp ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      have hw := hs.read hr
+      have hi := ih (hr.append (.virtualMutLoan rfl rfl (.base rfl rfl))) hP
+      have hf := (weak_latestFuture hw.2.2.1.toL (fun _x _hx => ⟨(hw.2.2.2 _x _hx).1.toL, (hw.2.2.2 _x _hx).2⟩)).2
+      simp only [Value.toBC]
+      exact (hi.trans hw.2.1).trans (BC.Compat.mutLoan rfl hf.symm).symm
   | enterFakeMutLoan hv hp ih =>
       subst hv
       have hi := ih (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl))) hP
       simp only [Value.toBC]
       exact hi.trans (BC.Compat.mutLoan rfl (.refl rfl)).symm
   | @cyclicMutLoan π π_b π' v v_c v' vis ℓ A α β tp₀ tp tc₀ tc tf ts P k hv hb hp ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      obtain ⟨π_b, β₀, tp₀₀, tp₀, tc₀₀, tc₀, vc₀, hb₀, hc⟩ := hs.cmlToCmb hr
+      have he := hs.borrowUnique hb₀ hb rfl rfl
+      subst π_b
+      cases hb₀.det hb
+      have hw := hs.read hr
+      have hi := ih (hb.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))) hP
+      have hf := (weak_latestFuture hw.1.toL (fun _x _hx => ⟨(hw.2 _x _hx).1.toL, (hw.2 _x _hx).2⟩)).2
+      cases vis with
+      | false => simpa only [Value.toBC] using (hi.trans hc).trans hf
+      | true =>
+          simp only [Value.toBC]
+          exact (hi.trans hc).trans (BC.Compat.mutLoan rfl hf.symm).symm
   | enterVirtualBottom hv hp ih =>
       subst hv
       have hw := hs.read hr

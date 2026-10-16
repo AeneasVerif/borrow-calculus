@@ -107,76 +107,101 @@ noncomputable abbrev Values.killOutside (Γ' : LftCtx) (τs : List Value) :
     List Value :=
   τs.map (Value.killOutside Γ')
 
-mutual
+/-- `killOpt` is the identity on a lifetime whose free part is live. -/
+private theorem LftCtx.killOpt_eq_self_of_free {Γ' : LftCtx} {α : Option LftVar}
+    (h : ∀ x ∈ LftVar.freeLifetimes α, LftLive Γ' x) : Γ'.killOpt α = α := by
+  rcases α with _ | (a | b)
+  · exact LftCtx.killOpt_none Γ'
+  · exact LftCtx.killOpt_some_of_live (h a (by simp [LftVar.freeLifetimes, LftVar.toFree?]))
+  · exact LftCtx.killOpt_bound Γ' b
+
+/-- `killOutside` is the identity on a type all of whose free lifetimes are live. -/
+private theorem Value.killOutside_eq_self_of_lifetimes {Γ' : LftCtx} :
+    ∀ (τ : Value), (∀ x ∈ τ.lifetimes, LftLive Γ' x) → τ.killOutside Γ' = τ := by
+  have hlist : ∀ (τs : List Value), (∀ τ ∈ τs, (∀ x ∈ τ.lifetimes, LftLive Γ' x) →
+      τ.killOutside Γ' = τ) → (∀ x ∈ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅, LftLive Γ' x) →
+      τs.map (Value.killOutside Γ') = τs := fun τs ih h =>
+    (List.map_congr_left fun τ hτ => ih τ hτ fun x hx =>
+      h x (Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨τ, hτ, hx⟩))).trans (List.map_id _)
+  intro τ
+  induction τ using Value.induct with
+  | lit _ => intro _; simp only [Value.killOutside]
+  | var _ => intro _; simp only [Value.killOutside]
+  | bot _ _ => intro _; simp only [Value.killOutside]
+  | symbolic _ _ => intro _; simp only [Value.killOutside]
+  | tuple τs ih =>
+      intro h
+      simp only [Value.lifetimes] at h
+      simp only [Value.killOutside, hlist τs ih h]
+  | mutBorrow _ _ _ ihp ihc =>
+      intro h
+      simp only [Value.lifetimes, Finset.mem_union] at h
+      simp only [Value.killOutside, LftCtx.killOpt_eq_self_of_free (fun x hx => h x (Or.inl (Or.inl hx))),
+        ihp (fun x hx => h x (Or.inl (Or.inr hx))), ihc (fun x hx => h x (Or.inr hx))]
+  | shrBorrow _ _ ih =>
+      intro h
+      simp only [Value.lifetimes, Finset.mem_union] at h
+      simp only [Value.killOutside, LftCtx.killOpt_eq_self_of_free (fun x hx => h x (Or.inl hx)),
+        ih (fun x hx => h x (Or.inr hx))]
+  | mutLoan _ _ ih =>
+      intro h
+      simp only [Value.lifetimes, Finset.mem_union] at h
+      simp only [Value.killOutside, LftCtx.killOpt_eq_self_of_free (fun x hx => h x (Or.inl hx)),
+        ih (fun x hx => h x (Or.inr hx))]
+  | shrLoan _ _ ih =>
+      intro h
+      simp only [Value.lifetimes, Finset.mem_union] at h
+      simp only [Value.killOutside, LftCtx.killOpt_eq_self_of_free (fun x hx => h x (Or.inl hx)),
+        ih (fun x hx => h x (Or.inr hx))]
+  | resLoan _ _ _ _ _ ihp ihc ihf =>
+      intro h
+      simp only [Value.lifetimes, Finset.mem_union] at h
+      simp only [Value.killOutside, LftCtx.killOpt_eq_self_of_free (fun x hx => h x (Or.inl (Or.inl (Or.inl (Or.inl hx))))),
+        LftCtx.killOpt_eq_self_of_free (fun x hx => h x (Or.inl (Or.inr hx))),
+        ihp (fun x hx => h x (Or.inl (Or.inl (Or.inl (Or.inr hx))))),
+        ihc (fun x hx => h x (Or.inl (Or.inl (Or.inr hx)))),
+        ihf (fun x hx => h x (Or.inr hx))]
+  | resBorrow _ _ _ _ ihp ihf =>
+      intro h
+      simp only [Value.lifetimes, Finset.mem_union] at h
+      simp only [Value.killOutside, LftCtx.killOpt_eq_self_of_free (fun x hx => h x (Or.inl (Or.inl (Or.inl hx)))),
+        LftCtx.killOpt_eq_self_of_free (fun x hx => h x (Or.inl (Or.inr hx))),
+        ihp (fun x hx => h x (Or.inl (Or.inl (Or.inr hx)))),
+        ihf (fun x hx => h x (Or.inr hx))]
+  | box _ ih =>
+      intro h
+      simp only [Value.lifetimes] at h
+      simp only [Value.killOutside, ih h]
+  | adt _ αs τs ih =>
+      intro h
+      simp only [Value.lifetimes, Finset.mem_union] at h
+      simp only [Value.killOutside, hlist τs ih (fun x hx => h x (Or.inr hx))]
+      congr 1
+      refine (List.map_congr_left (fun β hβ => ?_)).trans (List.map_id αs)
+      refine LftCtx.killOpt_eq_self_of_free (fun x hx => h x (Or.inl ?_))
+      simp only [List.mem_toFinset, List.mem_flatMap]
+      exact ⟨β, hβ, by simpa [LftVar.freeLifetimes] using hx⟩
+  | cons _ _ _ υs _ ihυ =>
+      intro h
+      simp only [Value.lifetimes] at h
+      simp only [Value.killOutside, hlist υs ihυ h]
+  | fnPtr _ C τs τ ihs ih =>
+      intro h
+      simp only [Value.lifetimes, Finset.mem_union] at h
+      simp only [Value.killOutside, endConstraints_eq_self (fun x hx => h x (Or.inl (Or.inl hx))),
+        hlist τs ihs (fun x hx => h x (Or.inl (Or.inr hx))), ih (fun x hx => h x (Or.inr hx))]
+  | ifThenElse _ _ _ ih₀ ih₁ =>
+      intro h
+      simp only [Value.lifetimes, Finset.mem_union] at h
+      simp only [Value.killOutside, ih₀ (fun x hx => h x (Or.inl hx)),
+        ih₁ (fun x hx => h x (Or.inr hx))]
+
 /-- `killOutside` is the identity on a type all of whose lifetimes are live. -/
 private theorem Value.killOutside_eq_self {Γ' : LftCtx} {τ : Value}
     (h : Value.AllValidLifetimes Γ' τ) :
-    τ.killOutside Γ' = τ := by
-  match τ with
-  | .resLoan α τ_p τ_c β τ_f =>
-      simp only [Value.AllValidLifetimes] at h
-      simp only [Value.killOutside, LftCtx.killOpt_eq_self h.1,
-        LftCtx.killOpt_eq_self h.2.1, Value.killOutside_eq_self h.2.2.1,
-        Value.killOutside_eq_self h.2.2.2.1,
-        Value.killOutside_eq_self h.2.2.2.2]
-  | .resBorrow α τ_p β τ_f =>
-      simp only [Value.AllValidLifetimes] at h
-      simp only [Value.killOutside, LftCtx.killOpt_eq_self h.1,
-        LftCtx.killOpt_eq_self h.2.1, Value.killOutside_eq_self h.2.2.1,
-        Value.killOutside_eq_self h.2.2.2]
-  | .lit _ => simp only [Value.killOutside]
-  | .var _ => simp only [Value.killOutside]
-  | .tuple τs =>
-      simp only [Value.AllValidLifetimes] at h
-      simp only [Value.killOutside, Values.killOutside_eq_self h]
-  | .mutBorrow α τ_p τ_c =>
-      simp only [Value.AllValidLifetimes] at h
-      simp only [Value.killOutside, LftCtx.killOpt_eq_self h.1,
-        Value.killOutside_eq_self h.2.1, Value.killOutside_eq_self h.2.2]
-  | .shrBorrow α τ =>
-      simp only [Value.AllValidLifetimes] at h
-      simp only [Value.killOutside, LftCtx.killOpt_eq_self h.1,
-        Value.killOutside_eq_self h.2]
-  | .mutLoan α τ =>
-      simp only [Value.AllValidLifetimes] at h
-      simp only [Value.killOutside, LftCtx.killOpt_eq_self h.1,
-        Value.killOutside_eq_self h.2]
-  | .shrLoan α τ =>
-      simp only [Value.AllValidLifetimes] at h
-      simp only [Value.killOutside, LftCtx.killOpt_eq_self h.1,
-        Value.killOutside_eq_self h.2]
-  | .box τ =>
-      simp only [Value.AllValidLifetimes] at h
-      simp only [Value.killOutside, Value.killOutside_eq_self h]
-  | .adt T αs τs =>
-      simp only [Value.AllValidLifetimes] at h
-      simp only [Value.killOutside, Values.killOutside_eq_self h.2,
-        LftCtx.map_killOpt_eq_self h.1]
-  | .cons T n τs υs =>
-      simp only [Value.AllValidLifetimes] at h
-      simp only [Value.killOutside, Values.killOutside_eq_self h]
-  | .bot _ => simp only [Value.killOutside]
-  | .fnPtr n C τs τ =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
-  | .symbolic _ _ => simp only [Value.killOutside]
-  | .ifThenElse s τ₀ τ₁ =>
-      simp only [Value.AllValidLifetimes] at h
-      simp only [Value.killOutside, Value.killOutside_eq_self h.1,
-        Value.killOutside_eq_self h.2]
+    τ.killOutside Γ' = τ :=
+  Value.killOutside_eq_self_of_lifetimes τ (Value.lifetimes_allLive h)
 
-private theorem Values.killOutside_eq_self {Γ' : LftCtx} {τs : List Value}
-    (h : Values.AllValidLifetimes Γ' τs) :
-    Values.killOutside Γ' τs = τs := by
-  match τs with
-  | [] => rfl
-  | τ :: τs =>
-      simp only [Values.AllValidLifetimes] at h
-      simp only [Values.killOutside, List.map_cons] at *
-      rw [Value.killOutside_eq_self h.1]
-      congr 1
-      exact Values.killOutside_eq_self h.2
-end
 
 /-! ### The lifetime judgements survive -/
 
@@ -284,113 +309,68 @@ private theorem Value.shape_killOutside (Γ' : LftCtx) :
 
 
 
+/-- The lifetime map applied by `killOutside`. Proof-only. -/
+noncomputable def LftCtx.killFree (Γ' : LftCtx) (a : Option Lifetime) : Option Lifetime :=
+  if LftDead Γ' (LftVar.ofOpt a) then none else a
+
+private theorem LftCtx.killOpt_eq_mapFree (Γ' : LftCtx) (x : Option LftVar) :
+    Γ'.killOpt x = LftVar.mapFree Γ'.killFree x := by
+  rcases x with _ | ⟨α⟩ | b
+  · simp [LftCtx.killOpt, LftCtx.endLft, LftCtx.killFree, LftVar.mapFree, LftVar.ofOpt,
+      LftDead.empty]
+  · by_cases hd : LftDead Γ' (some (.free α))
+    · simp [LftCtx.killOpt, LftCtx.endLft, LftCtx.killFree, LftVar.mapFree, LftVar.ofOpt, hd]
+    · simp [LftCtx.killOpt, LftCtx.endLft, LftCtx.killFree, LftVar.mapFree, LftVar.ofOpt, hd]
+  · simp [LftCtx.killOpt, LftCtx.endLft, LftVar.mapFree]
+    intro hd
+    cases hd
+
+/-- `killOutside` is a lifetime map outside the layout annotations. -/
+theorem Value.killOutside_eq_mapOptLifetimesNoLayout (Γ' : LftCtx) (τ : Value) :
+    τ.killOutside Γ' = τ.mapOptLifetimesNoLayout Γ'.killFree := by
+  have hk := LftCtx.killOpt_eq_mapFree Γ'
+  have hlist : ∀ (τs : List Value), (∀ τ ∈ τs, τ.killOutside Γ' =
+      τ.mapOptLifetimesNoLayout Γ'.killFree) →
+      τs.map (Value.killOutside Γ') = τs.map (Value.mapOptLifetimesNoLayout Γ'.killFree) :=
+    fun τs ih => List.map_congr_left ih
+  induction τ using Value.induct with
+  | lit _ | var _ | symbolic _ _ => simp only [Value.killOutside, Value.mapOptLifetimesNoLayout]
+  | bot _ _ => simp only [Value.killOutside, Value.mapOptLifetimesNoLayout]
+  | tuple τs ih =>
+      simp only [Value.killOutside, Value.mapOptLifetimesNoLayout, hlist τs ih]
+  | mutBorrow α p c ihp ihc =>
+      simp only [Value.killOutside, Value.mapOptLifetimesNoLayout, hk, ihp, ihc]
+  | shrBorrow α τ ih => simp only [Value.killOutside, Value.mapOptLifetimesNoLayout, hk, ih]
+  | mutLoan α τ ih => simp only [Value.killOutside, Value.mapOptLifetimesNoLayout, hk, ih]
+  | shrLoan α τ ih => simp only [Value.killOutside, Value.mapOptLifetimesNoLayout, hk, ih]
+  | resLoan α p c β f ihp ihc ihf =>
+      simp only [Value.killOutside, Value.mapOptLifetimesNoLayout, hk, ihp, ihc, ihf]
+  | resBorrow α p β f ihp ihf =>
+      simp only [Value.killOutside, Value.mapOptLifetimesNoLayout, hk, ihp, ihf]
+  | box τ ih => simp only [Value.killOutside, Value.mapOptLifetimesNoLayout, ih]
+  | adt T αs τs ih =>
+      simp only [Value.killOutside, Value.mapOptLifetimesNoLayout, hlist τs ih]
+      congr 1
+      exact List.map_congr_left fun α _ => hk α
+  | cons T n τs υs _ ihυ =>
+      simp only [Value.killOutside, Value.mapOptLifetimesNoLayout, hlist υs ihυ]
+  | fnPtr n C τs τ ihs ih =>
+      simp only [Value.killOutside, Value.mapOptLifetimesNoLayout, hlist τs ihs, ih]
+      congr 1
+      simp only [endConstraints, LftVarConstraint.mapFree]
+      exact List.map_congr_left fun c _ => by
+        rw [← LftCtx.killOpt, ← LftCtx.killOpt, hk, hk]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      simp only [Value.killOutside, Value.mapOptLifetimesNoLayout, ih₀, ih₁]
+
 /-- Well-formedness survives `killOutside`: the only lifetime-sensitive parts of
     `Value.WellFormed` are its `Compat` premises, and those are shape-based. -/
 theorem Value.wellFormedL_killOutside {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ' : LftCtx} :
     ∀ {τ : Value}, τ.WellFormedL D Δ → (τ.killOutside Γ').WellFormedL D Δ := by
-  intro τ
-  induction τ using Value.induct with
-  | resLoan _ _ _ _ _ ihp ihc ihf =>
-      intro h
-      rw [Value.WellFormedL.resLoan_iff] at h
-      simp only [Value.killOutside, Value.WellFormedL.resLoan_iff]
-      refine ⟨?_, ?_, ihp h.2.2.1, ihc h.2.2.2.1, ihf h.2.2.2.2⟩
-      · apply Compat.ofShapeRec (ihp h.2.2.1) (ihc h.2.2.2.1)
-        rw [Value.shape_killOutside, Value.shape_killOutside]
-        exact h.1.toShape
-      · apply Compat.ofShapeRec (ihp h.2.2.1) (ihf h.2.2.2.2)
-        rw [Value.shape_killOutside, Value.shape_killOutside]
-        exact h.2.1.toShape
-  | resBorrow _ _ _ _ ihp ihf =>
-      intro h
-      rw [Value.WellFormedL.resBorrow_iff] at h
-      simp only [Value.killOutside, Value.WellFormedL.resBorrow_iff]
-      refine ⟨?_, ihp h.2.1, ihf h.2.2⟩
-      apply Compat.ofShapeRec (ihp h.2.1) (ihf h.2.2)
-      rw [Value.shape_killOutside, Value.shape_killOutside]
-      exact h.1.toShape
-  | lit _ => intro h; simpa only [Value.killOutside] using h
-  | symbolic s l => intro h; simp [Value.killOutside]
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      intro h
-      rw [Value.WellFormedL.ifThenElse_iff] at h
-      simp only [Value.killOutside, Value.WellFormedL.ifThenElse_iff]
-      refine ⟨?_, ih₀ h.2.1, ih₁ h.2.2⟩
-      apply Compat.ofShapeRec (ih₀ h.2.1) (ih₁ h.2.2)
-      rw [Value.shape_killOutside, Value.shape_killOutside]
-      exact h.1.toShape
-  | var a =>
-      intro h
-      simpa only [Value.killOutside, Value.WellFormedL.var_iff] using h
-  | tuple τs ih =>
-      intro h
-      rw [Value.WellFormedL.tuple_iff] at h
-      simp only [Value.killOutside, Value.WellFormedL.tuple_iff]
-      intro w hw
-      obtain ⟨τ', hτ', rfl⟩ := List.mem_map.mp hw
-      exact ih τ' hτ' (h τ' hτ')
-  | fnPtr _ _ τs τ ihs ih =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
-  | mutBorrow _ τ_p τ_c ihp ihc =>
-      intro h
-      rw [Value.WellFormedL.mutBorrow_iff] at h
-      simp only [Value.killOutside, Value.WellFormedL.mutBorrow_iff]
-      refine ⟨?_, ihp h.2.1, ihc h.2.2⟩
-      refine Compat.ofShapeRec (ihp h.2.1) (ihc h.2.2) ?_
-      rw [Value.shape_killOutside, Value.shape_killOutside]
-      exact h.1.toShape
-  | shrBorrow _ _ ih =>
-      intro h
-      rw [Value.WellFormedL.shrBorrow_iff] at h
-      simpa only [Value.killOutside, Value.WellFormedL.shrBorrow_iff] using ih h
-  | mutLoan _ _ ih =>
-      intro h
-      rw [Value.WellFormedL.mutLoan_iff] at h
-      simpa only [Value.killOutside, Value.WellFormedL.mutLoan_iff] using ih h
-  | shrLoan _ _ ih =>
-      intro h
-      rw [Value.WellFormedL.shrLoan_iff] at h
-      simpa only [Value.killOutside, Value.WellFormedL.shrLoan_iff] using ih h
-  | box _ ih =>
-      intro h
-      rw [Value.WellFormedL.box_iff] at h
-      simpa only [Value.killOutside, Value.WellFormedL.box_iff] using ih h
-  | adt T αs τs ih =>
-      intro h
-      rw [Value.WellFormedL.adt_iff] at h
-      simp only [Value.killOutside, Value.WellFormedL.adt_iff]
-      obtain ⟨T_d, hd, hlenα, hlenτ⟩ := h.1
-      refine ⟨⟨T_d, hd, by simpa using hlenα, by simpa using hlenτ⟩, ?_⟩
-      intro w hw
-      obtain ⟨τ', hτ', rfl⟩ := List.mem_map.mp hw
-      exact ih τ' hτ' (h.2 τ' hτ')
-  | cons T n τs υs ihτ ihυ =>
-      intro h
-      rw [Value.WellFormedL.cons_iff] at h
-      obtain ⟨hargs, ⟨T_d, hd, hlenτ, hn, hlen, hfields⟩, hυ⟩ := h
-      have hadt : (Value.adt T (List.replicate T_d.lifetimes.length none) τs).WellFormedL D Δ :=
-        Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, by simp, hlenτ⟩, hargs⟩
-      simp only [Value.killOutside, Value.WellFormedL.cons_iff]
-      refine ⟨hargs, ⟨_, hd, hlenτ, hn, ?_, ?_⟩, ?_⟩
-      · simpa only [List.length_map] using hlen
-      · intro k hk hk'
-        simp only [List.length_map] at hk'
-        simp only [List.getElem_map]
-        refine Compat.ofShapeRec
-          (TypeDecl.fieldTypes_wellFormedL hD hd hadt k hk)
-          (ihυ _ (List.getElem_mem hk') (hυ _ (List.getElem_mem hk'))) ?_
-        rw [Value.shape_killOutside]
-        exact (hfields k hk (by omega)).toShape
-      · intro w hw
-        obtain ⟨υ, hυ', rfl⟩ := List.mem_map.mp hw
-        exact ihυ υ hυ' (hυ υ hυ')
-  | bot _ _ =>
-      intro _
-      simp only [Value.killOutside]
-      assumption
-
+  intro τ h
+  rw [Value.killOutside_eq_mapOptLifetimesNoLayout]
+  exact (Value.WellFormedL.mapOptLifetimesNoLayout_iff hD _ τ).mpr h
 
 /-! ### `KillRel`: semantic nullification with shape-only layout metadata
 
@@ -510,77 +490,8 @@ private theorem KillRels.killOutside (Γ' : LftCtx) :
       exact ⟨KillRel.killOutside Γ' a, KillRels.killOutside Γ' as⟩
 end
 
-mutual
-/-- A type all of whose lifetimes are already live is related to itself. -/
-theorem KillRel.of_allLive {Γ' : LftCtx} :
-    ∀ {a : Value}, Value.AllValidLifetimes Γ' a →
-      KillRel Γ' a a := by
-  intro a h
-  match a with
-  | .resLoan α p c β f =>
-      simp only [Value.AllValidLifetimes] at h
-      exact ⟨(LftCtx.killOpt_eq_self h.1).symm, (LftCtx.killOpt_eq_self h.2.1).symm,
-        KillRel.of_allLive h.2.2.1, KillRel.of_allLive h.2.2.2.1,
-        KillRel.of_allLive h.2.2.2.2⟩
-  | .resBorrow α p β f =>
-      simp only [Value.AllValidLifetimes] at h
-      exact ⟨(LftCtx.killOpt_eq_self h.1).symm, (LftCtx.killOpt_eq_self h.2.1).symm,
-        KillRel.of_allLive h.2.2.1, KillRel.of_allLive h.2.2.2⟩
-  | .lit _ => show _ = _; rfl
-  | .var _ => show _ = _; rfl
-  | .tuple as =>
-      simp only [Value.AllValidLifetimes] at h
-      show KillRels Γ' as as
-      exact KillRels.of_allLive h
-  | .mutBorrow α a b =>
-      simp only [Value.AllValidLifetimes] at h
-      exact ⟨(LftCtx.killOpt_eq_self h.1).symm, KillRel.of_allLive h.2.1,
-        KillRel.of_allLive h.2.2⟩
-  | .shrBorrow α a =>
-      simp only [Value.AllValidLifetimes] at h
-      exact ⟨(LftCtx.killOpt_eq_self h.1).symm, KillRel.of_allLive h.2⟩
-  | .mutLoan α a =>
-      simp only [Value.AllValidLifetimes] at h
-      exact ⟨(LftCtx.killOpt_eq_self h.1).symm, KillRel.of_allLive h.2⟩
-  | .shrLoan α a =>
-      simp only [Value.AllValidLifetimes] at h
-      exact ⟨(LftCtx.killOpt_eq_self h.1).symm, KillRel.of_allLive h.2⟩
-  | .box a =>
-      simp only [Value.AllValidLifetimes] at h
-      show KillRel Γ' a a
-      exact KillRel.of_allLive h
-  | .adt _ αs as =>
-      simp only [Value.AllValidLifetimes] at h
-      exact ⟨rfl, (LftCtx.map_killOpt_eq_self h.1).symm,
-        KillRels.of_allLive h.2⟩
-  | .cons _ _ as us =>
-      simp only [Value.AllValidLifetimes] at h
-      exact ⟨rfl, rfl, rfl, KillRels.of_allLive h⟩
-  | .bot _ => show _ = _; rfl
-  | .fnPtr _ C as a =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
-  | .symbolic _ _ => exact ⟨rfl, rfl⟩
-  | .ifThenElse s a b =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-
-private theorem KillRels.of_allLive {Γ' : LftCtx} :
-    ∀ {as : List Value}, Values.AllValidLifetimes Γ' as →
-      KillRels Γ' as as := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
-end
 
 
-
-/-- `killOpt` is the identity on a lifetime whose free part is live. -/
-private theorem LftCtx.killOpt_eq_self_of_free {Γ' : LftCtx} {α : Option LftVar}
-    (h : ∀ x ∈ LftVar.freeLifetimes α, LftLive Γ' x) : Γ'.killOpt α = α := by
-  rcases α with _ | (a | b)
-  · exact LftCtx.killOpt_none Γ'
-  · exact LftCtx.killOpt_some_of_live (h a (by simp [LftVar.freeLifetimes, LftVar.toFree?]))
-  · exact LftCtx.killOpt_bound Γ' b
 
 private theorem KillRels.of_forall {Γ' : LftCtx} :
     ∀ {as : List Value}, (∀ a ∈ as, KillRel Γ' a a) → KillRels Γ' as as
@@ -675,6 +586,17 @@ theorem KillRel.of_lifetimes_live {Γ' : LftCtx} :
       intro h
       exact ⟨rfl, ih₀ (fun x hx => h x (by simp [Value.lifetimes, hx])),
         ih₁ (fun x hx => h x (by simp [Value.lifetimes, hx]))⟩
+
+/-- A type all of whose lifetimes are already live is related to itself. -/
+theorem KillRel.of_allLive {Γ' : LftCtx} :
+    ∀ {a : Value}, Value.AllValidLifetimes Γ' a →
+      KillRel Γ' a a := fun h =>
+  KillRel.of_lifetimes_live _ (Value.lifetimes_allLive h)
+
+private theorem KillRels.of_allLive {Γ' : LftCtx} :
+    ∀ {as : List Value}, Values.AllValidLifetimes Γ' as →
+      KillRels Γ' as as := fun h =>
+  KillRels.of_forall fun a ha => KillRel.of_allLive (Values.allValidLifetimes_iff.mp h a ha)
 
 mutual
 /-- Related types have the same shape. -/

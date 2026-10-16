@@ -25,9 +25,8 @@ def Value.WellFormedV (D : DeclCtx) (Δ : TyVarCtx) (τ : Value) : Prop :=
   τ.LCv [] ∧ τ.WellFormedL D Δ
 
 theorem Value.WellFormed.toV {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
-    (h : τ.WellFormed D Δ) : τ.WellFormedV D Δ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+    (h : τ.WellFormed D Δ) : τ.WellFormedV D Δ :=
+  ⟨Value.ClosedIn.toLCv h.closed, h.toL⟩
 
 theorem Value.WellFormedV.toL {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
     (h : τ.WellFormedV D Δ) : τ.WellFormedL D Δ := h.2

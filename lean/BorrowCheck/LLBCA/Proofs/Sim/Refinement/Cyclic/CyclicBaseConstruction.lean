@@ -123,8 +123,22 @@ theorem cyclicResBorrow_refine_local
         (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix).toBC) ∧
       (∀ Ξ, BCValueAllFrozenDeep Ξ old → BCValueAllFrozenDeep Ξ new) ∧
       (∀ Ξ, old.AllValidLifetimes Ξ → new.AllValidLifetimes Ξ) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  have hnewW := hcf.wellFormed hD hw.2.2.2.2.2.2.1
+  have hseq := hw.2.2.2.2.1.strengthen_base (hcf.subtypeRec hD hw.2.2.2.2.2.2.1.toL)
+  have hback (Ξ : BC.LftCtx) (Α' : BC.LftSet) :
+      BC.Subtype D Δ.toBC Ξ Α' (latestFuture new suffix) (latestFuture old suffix) := by
+    cases suffix with
+    | nil => exact hcf.subtypeRec hD hw.2.2.2.2.2.2.1.toL
+    | cons head tail => exact .refl rfl
+  have hlastW := ((hw.2.2.2.2.1.mem_subtype (latestFuture_mem old suffix)).wellFormedL_iff hD).mp
+    hw.2.2.2.2.2.2.1.toL
+  have hcomp := (hback Γ ∅).toCompatRec hD (((hback Γ ∅).wellFormedL_iff hD).mpr hlastW)
+  obtain ⟨hl, hf⟩ := hcf.initial_supportRec hD hw.2.2.2.2.2.2.1.toL
+  refine ⟨⟨hw.1, hw.2.1, hw.2.2.1.trans hcomp.symm, hw.2.2.2.1, hseq, hw.2.2.2.2.2.1, hnewW,
+    hw.2.2.2.2.2.2.2⟩, ?_, hf, hl⟩
+  intro Ξ Α'
+  simp only [Value.toBC]
+  exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hback Ξ _)
 
 theorem Write.refine_cyclicBase_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
@@ -151,8 +165,26 @@ theorem cyclicResBorrow_rebase_local
       (∀ Α', BC.Subtype D Δ.toBC Γ Α'
         (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix).toBC
         (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix).toBC) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  have hnewW : new.WellFormed D Δ.toBC := by
+    refine BC.Value.WellFormedL.toWF ((hs.wellFormedL_iff hD).mpr hw.2.2.2.2.2.2.1.toL) ?_
+    -- CLOSEDNESS GAP (open binders): `new` is only a subtype of the closed `old`;
+    -- subtyping does not preserve closedness, while the LLBCα invariant stores closed
+    -- views. See reports/par-C-journal.md.
+    sorry
+  have hseq := hw.2.2.2.2.1.strengthen_base (BC.Subtype.of_empty_alpha hs)
+  have hback : BC.Subtype D Δ.toBC Γ ∅
+      (latestFuture new suffix) (latestFuture old suffix) := by
+    cases suffix with
+    | nil => exact hs
+    | cons head tail => exact .refl rfl
+  have hlastW := ((hw.2.2.2.2.1.mem_subtype (latestFuture_mem old suffix)).wellFormedL_iff hD).mp
+    hw.2.2.2.2.2.2.1.toL
+  have hcomp := hback.toCompatRec hD ((hback.wellFormedL_iff hD).mpr hlastW)
+  refine ⟨⟨hw.1, hw.2.1, hw.2.2.1.trans hcomp.symm, hw.2.2.2.1, hseq, hw.2.2.2.2.2.1, hnewW,
+    hw.2.2.2.2.2.2.2⟩, ?_⟩
+  intro Α'
+  simp only [Value.toBC]
+  exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hback.mono_alpha (Finset.empty_subset _))
 
 theorem Write.rebase_cyclicBase_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -168,9 +200,7 @@ theorem Write.rebase_cyclicBase_image
   apply BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
   cases suffix with
   | nil => exact hs.mono_alpha (Finset.empty_subset _)
-  | cons head tail =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | cons head tail => exact .refl rfl
 
 /-- Inversion of `Forgettable-MutableBorrow`. -/
 private theorem forgettable_mutBorrow_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -178,13 +208,9 @@ private theorem forgettable_mutBorrow_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {�
     (h : BC.Forgettable D Δ Γ Α inside (.mutBorrow β p c)) :
     BC.Subtype D Δ (Γ.kill β) ∅ c p ∧ BC.Forgettable D Δ Γ ∅ true c := by
   cases h with
-  | mutBorrow he hs hf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | mutBorrow he hs hf => cases he; exact ⟨hs, hf⟩
   | ifThenElse he => cases he
-  | var he =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | var he => cases he
   | box he => cases he
   | tuple he => cases he
   | lit he => cases he
@@ -227,8 +253,10 @@ theorem Write.rebase_cyclicBase_forgettable
           cases suffix with
           | cons head tail => exact hfb
           | nil =>
-            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-            sorry
+              obtain ⟨hsub, hi⟩ := forgettable_mutBorrow_inv hfb
+              have hnewW := (hs.wellFormedL_iff hD).mpr hsource.2.2.2.2.2.2.1.toL
+              exact .mutBorrow rfl ((hs.mono (BC.Ctx.Le.kill_self Γ _)).trans hsub)
+                (BC.Forgettable.of_subtypeRecV hD hnewW hnl hs hi)
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
@@ -259,8 +287,8 @@ theorem Write.rebase_cyclicBase_forgettable
       cases hf with
       | ifThenElse hv => cases hv
       | fakeMutLoan hv ha hi =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases hv
+          exact .fakeMutLoan rfl ha (ih (hread.after_child rfl) hsource htarget hi rfl)
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | shrLoan hv | box hv | adt hv | bot hv

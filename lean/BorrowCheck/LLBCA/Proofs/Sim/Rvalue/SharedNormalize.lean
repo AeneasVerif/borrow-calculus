@@ -282,8 +282,37 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       · injection (htarget.trans hσ) with hα hτ
         subst hα
         exact absurd hβlive hdeadb.not_live
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · /- `SharedSubtype-MutableLoan-Dead-Left`: the loan is transparent at the
+           BC level, so the `PlaceProj-CyclicMutableLoan` jump is forced with
+           nothing consumed on the BC side. `Env.ZeroReach` plus
+           `Env.BorrowDepAcyclic` pay for it: `ℓ` cannot already be in `V`, so
+           `|Ω.loanSet| - |V|` strictly decreases. -/
+        have hloanId :
+            (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ :=
+          rfl
+        obtain ⟨ρ_l, hread_l⟩ := hpl.envRead
+        obtain ⟨_, hcmlWf⟩ := hwf.wellFormed_of_envRead hread_l
+        obtain ⟨π_b, β_b, τ_bp_0, τ_bp, τ_bc_0, τ_bc, v_c, hborrow, hty⟩ :=
+          hwf.cmlToCmb hread_l
+        have hreadC := hborrow.append
+          (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp_0 τ_bp τ_bc_0 τ_bc v_c)
+            rfl rfl (Read.base rfl rfl))
+        have halC := hwf.allLive_read hreadC
+        obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
+        have hviewC :=
+          HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.2.1.toL hcmlWf.2.2.1 hmem hty
+        have hrelC := SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub
+        have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
+        have hmemΩ : ℓ ∈ Ω.loanSet :=
+          hread_l.loanSet_subset
+            (by simpa [Value.loanSet] using
+              Value.toMutOrCyclicLoan_mem_loans hloanId)
+        exact decrV _ (lt_of_lt_of_le
+            (Env.ZeroReach.card_lt hVsub hmemΩ hnotMem) hVcard)
+          hwf hacyc (Env.ZeroReach.insert_subset hVsub hread_l hloanId)
+          (le_refl _) (hpl.enter_output_cyclicMutLoan hborrow)
+          (htarget ▸ hrelC) halC hβlive
+          (Env.ZeroReach.jump hzr hborrow rfl hloanId)
       · exact absurd (htarget.trans hσ) (by simp)
       · exact absurd (htarget.trans hσ) (by simp)
   | symbolicElim hv ht hs ih | symbolicSubtype hv ht hs ih

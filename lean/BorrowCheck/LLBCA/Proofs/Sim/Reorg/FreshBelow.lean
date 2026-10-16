@@ -151,26 +151,19 @@ theorem Env.EndLifetimes.refl_of_noLifetime {D : DeclCtx} {Γ : LftCtx}
 
 private theorem Values.allValid_get {Γ : LftCtx} :
     ∀ {τs : List Value} {i : Nat} {τ : Value}, Values.AllValidLifetimes Γ τs →
-      τs[i]? = some τ → τ.AllValidLifetimes Γ
-  | [], _, _, _, hi => by simp at hi
-  | _ :: _, 0, _, h, hi =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | _ :: _, _ + 1, _, h, hi =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      τs[i]? = some τ → τ.AllValidLifetimes Γ := by
+  intro τs i τ h hi
+  exact Values.allValid_iff.mp h τ (List.mem_of_getElem? hi)
 
 private theorem Values.allValid_set {Γ : LftCtx} {τ : Value}
-    (hτ : τ.AllValidLifetimes Γ) :
-    ∀ {τs : List Value} {i : Nat}, Values.AllValidLifetimes Γ τs →
-      Values.AllValidLifetimes Γ (τs.set i τ)
-  | [], _, _ => by simp [Values.AllValidLifetimes]
-  | _ :: _, 0, h =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | _ :: _, _ + 1, h =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    (hτ : τ.AllValidLifetimes Γ) {τs : List Value} {i : Nat}
+    (h : Values.AllValidLifetimes Γ τs) :
+    Values.AllValidLifetimes Γ (τs.set i τ) := by
+  rw [Values.allValid_iff] at h ⊢
+  intro σ hσ
+  rcases List.mem_or_eq_of_mem_set hσ with hσ | rfl
+  · exact h σ hσ
+  · exact hτ
 
 theorem Write.allValid {Γ : LftCtx} :
     ∀ {τ : Value} {P : PathElems} {τ_n out : Value}, Write τ P τ_n out →
@@ -179,23 +172,45 @@ theorem Write.allValid {Γ : LftCtx} :
   induction h with
   | base _ hout => intro hn _; subst hout; exact hn
   | derefBox hv _ hout _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hn hτ
+      subst hv hout
+      rw [Value.AllValidLifetimes] at hτ ⊢
+      exact ih hn hτ
   | derefMutBorrow hv _ hout _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | mutLoan hv _ hout _ ih | derefShrBorrow hv _ hout _ ih | shrLoan hv _ hout _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hn hτ
+      subst hv hout
+      rw [Value.AllValidLifetimes] at hτ ⊢
+      exact ⟨hτ.1, hτ.2.1, ih hn hτ.2.2⟩
+  | mutLoan hv _ hout _ ih =>
+      intro hn hτ
+      subst hv hout
+      rw [Value.AllValidLifetimes] at hτ ⊢
+      exact ⟨hτ.1, ih hn hτ.2⟩
+  | derefShrBorrow hv _ hout _ ih =>
+      intro hn hτ
+      subst hv hout
+      rw [Value.AllValidLifetimes] at hτ ⊢
+      exact ⟨hτ.1, ih hn hτ.2⟩
+  | shrLoan hv _ hout _ ih =>
+      intro hn hτ
+      subst hv hout
+      rw [Value.AllValidLifetimes] at hτ ⊢
+      exact ⟨hτ.1, ih hn hτ.2⟩
   | resLoan hv _ hout _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hn hτ
+      subst hv hout
+      rw [Value.AllValidLifetimes] at hτ ⊢
+      exact ⟨hτ.1, hτ.2.1, hτ.2.2.1, ih hn hτ.2.2.2.1, hτ.2.2.2.2⟩
   | fieldTuple hv hget _ hout _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hn hτ
+      subst hv hout
+      rw [Value.AllValidLifetimes] at hτ ⊢
+      exact Values.allValid_set (ih hn (Values.allValid_get hτ hget)) hτ
   | fieldCons hv hget _ hout _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hn hτ
+      subst hv hout
+      rw [Value.AllValidLifetimes] at hτ ⊢
+      exact Values.allValid_set (ih hn (Values.allValid_get hτ hget)) hτ
 
 private theorem Env.allValid_lookup {Γ : LftCtx} {Ω : Env} {i : Nat} {τ : Value}
     (hΩ : Env.AllValidLifetimes Γ Ω) (hl : Ω.lookup i = some τ) : τ.AllValidLifetimes Γ := by
@@ -235,29 +250,58 @@ theorem Access.freshBelow {Γ : LftCtx} {γ : Lifetime} :
   induction h with
   | base h₁ h₂ h₃ => intro _ _; exact .base h₁ h₂ h₃
   | derefBox hv h₁ h₂ _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hk hτ
+      subst hv
+      rw [Value.AllValidLifetimes] at hτ
+      exact .derefBox rfl h₁ h₂ (ih hk hτ)
   | derefMutBorrow hv h₁ h₂ _ _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hk hτ
+      subst hv
+      rw [Value.AllValidLifetimes] at hτ
+      refine .derefMutBorrow rfl h₁ h₂ ?_ (ih hk hτ.2.2)
+      rcases hk with rfl | rfl
+      · exact Or.inl rfl
+      · exact Or.inr (Or.inl rfl)
   | derefSharedBorrow hv h₁ h₂ hcap _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hk hτ
+      subst hv
+      rw [Value.AllValidLifetimes] at hτ
+      refine .derefSharedBorrow rfl h₁ h₂ ?_ (ih hk hτ.2)
+      rcases hk with rfl | rfl
+      · rcases hcap with h | ⟨β, h, -⟩
+        · cases h
+        · cases h
+      · exact Or.inl rfl
   | enterMutableLoan hv hdead h₁ h₂ _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hk hτ
+      subst hv
+      rw [Value.AllValidLifetimes] at hτ
+      have hnone := LftDead.eq_none_of_valid hdead hτ.1
+      subst hnone
+      exact .enterMutableLoan rfl .empty h₁ h₂ (ih hk hτ.2)
   | enterSharedLoan hv hne h₁ h₂ _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hk hτ
+      subst hv
+      rw [Value.AllValidLifetimes] at hτ
+      exact .enterSharedLoan rfl hne h₁ h₂ (ih hk hτ.2)
   | enterReservedLoan hv hlive _ h₁ h₂ _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hk hτ
+      subst hv
+      rw [Value.AllValidLifetimes] at hτ
+      refine .enterReservedLoan rfl hlive.freshBelow ?_ h₁ h₂ (ih hk hτ.2.2.2.1)
+      rcases hk with rfl | rfl
+      · exact Or.inl rfl
+      · exact Or.inr (Or.inl rfl)
   | fieldTuple hv hget h₁ h₂ _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hk hτ
+      subst hv
+      rw [Value.AllValidLifetimes] at hτ
+      exact .fieldTuple rfl hget h₁ h₂ (ih hk (Values.allValid_get hτ hget))
   | fieldCons hv hget h₁ h₂ _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hk hτ
+      subst hv
+      rw [Value.AllValidLifetimes] at hτ
+      exact .fieldCons rfl hget h₁ h₂ (ih hk (Values.allValid_get hτ hget))
 
 theorem EnvAccess.freshBelow {Γ : LftCtx} {γ : Lifetime} {Ω : Env} {p : Place} {k : Capa}
     {τ' : Value} {π : Path} (hk : k = .mut ∨ k = .immut) (h : EnvAccess Γ Ω p k τ' π)
@@ -272,8 +316,9 @@ theorem EvalOp.freshBelow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ : Life
   intro Ω op τ Ω' h
   induction h with
   | move hop hacc hm hw =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hΩ
+      exact ⟨.move hop (EnvAccess.freshBelow (Or.inl rfl) hacc hΩ) hm hw,
+        hw.allValid hΩ (by rw [Value.AllValidLifetimes]; trivial)⟩
   | copy hop hacc hc hΩ' =>
       intro hΩ
       subst hΩ'

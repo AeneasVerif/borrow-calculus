@@ -228,14 +228,63 @@ private theorem mem_constraints_foldl {C : List LftVarConstraint} {acc : Finset 
         · exact Finset.mem_union_right _ hb
       · exact ih hc
 
+/-- Ending a lifetime commutes with opening at lifetimes made live. -/
+private theorem LftCtx.endLft_bind_openLft {Ξ Ξ' : LftCtx} {βs : List Lifetime}
+    (hlive : ∀ a, a ∈ Ξ'.live ↔ a ∈ Ξ.live ∨ a ∈ βs) (k : Nat) (x : Option LftVar)
+    (hx : ∀ β ∈ βs, β ∉ LftVar.freeLifetimes x) :
+    Ξ'.endLft (x.bind (LftVar.openLft k (βs.map some))) =
+      (Ξ.endLft x).bind (LftVar.openLft k (βs.map some)) := by
+  have hbound : ∀ (Γ : LftCtx) b, ¬ LftDead Γ (some (.bound b)) := by
+    intro Γ b h
+    cases h
+  have hfree : ∀ (Γ : LftCtx) α, LftDead Γ (some (.free α)) ↔ α ∉ Γ.live := by
+    intro Γ α
+    constructor
+    · intro h
+      cases h with
+      | mem h => exact h
+    · exact LftDead.mem
+  rcases x with _ | ⟨α⟩ | ⟨d, i⟩
+  · simp [LftCtx.endLft, LftDead.empty]
+  · have hα : α ∉ βs := fun h => hx α h (by simp [LftVar.freeLifetimes, LftVar.toFree?])
+    have hiff : α ∈ Ξ'.live ↔ α ∈ Ξ.live := by
+      rw [hlive]; exact ⟨fun h => h.resolve_right hα, Or.inl⟩
+    simp only [Option.bind_some, LftVar.openLft, LftCtx.endLft, hfree, hiff]
+    by_cases h : α ∈ Ξ.live
+    · simp [h, LftVar.openLft]
+    · simp [h]
+  · have h1 : Ξ.endLft (some (.bound ⟨d, i⟩)) = some (.bound ⟨d, i⟩) := by
+      simp only [LftCtx.endLft, if_neg (hbound Ξ _)]
+    rw [h1]
+    simp only [LftCtx.endLft]
+    rw [if_neg]
+    intro hdead
+    simp only [Option.bind_some, LftVar.openLft] at hdead
+    by_cases hdk : d = k
+    · rw [if_pos hdk] at hdead
+      rw [List.getElem?_map] at hdead
+      cases hb : βs[i]? with
+      | none => rw [hb] at hdead; exact hbound _ _ hdead
+      | some β =>
+          rw [hb] at hdead
+          simp only [Option.map_some, LftVar.ofOpt] at hdead
+          have hβ : β ∈ βs := List.mem_of_getElem? hb
+          exact (hfree _ _).mp hdead ((hlive β).mpr (Or.inr hβ))
+    · rw [if_neg hdk] at hdead
+      exact hbound _ _ hdead
 /-- Ending constraints commutes with opening at lifetimes made live. -/
 private theorem endConstraints_openLft {Ξ Ξ' : LftCtx} {βs : List Lifetime}
     (hlive : ∀ a, a ∈ Ξ'.live ↔ a ∈ Ξ.live ∨ a ∈ βs) (k : Nat) {C : List LftVarConstraint}
     (hC : ∀ β ∈ βs, β ∉ LftVarConstraint.lifetimes C) :
     endConstraints Ξ' (LftVarConstraint.openLft k (βs.map some) C) =
       LftVarConstraint.openLft k (βs.map some) (endConstraints Ξ C) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  simp only [endConstraints, LftVarConstraint.openLft, List.map_map]
+  refine List.map_congr_left (fun c hc => ?_)
+  simp only [Function.comp_apply]
+  rw [LftCtx.endLft_bind_openLft hlive k c.shorter (fun β hβ hm =>
+      hC β hβ (LftVarConstraint.mem_lifetimes_iff.mpr ⟨c, hc, .inl hm⟩)),
+    LftCtx.endLft_bind_openLft hlive k c.longer (fun β hβ hm =>
+      hC β hβ (LftVarConstraint.mem_lifetimes_iff.mpr ⟨c, hc, .inr hm⟩))]
 
 /-- Ending ADT lifetime arguments commutes with opening at lifetimes made live. -/
 private theorem endLftArgs_openLft {Ξ Ξ' : LftCtx} {βs : List Lifetime}
@@ -806,8 +855,9 @@ private theorem fieldTypes_LC_of {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
     {τs τf : List Value} (hd : D.HasTypeDecl T T_d) (hl : (Value.adt T αs τs).ClosedIn [])
     (hw : (Value.adt T αs τs).WellFormedL D Δ) (hf : T_d.fieldTypes n αs τs = τf) :
     ∀ k (hk : k < τf.length), τf[k].ClosedIn [] := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  subst hf
+  intro k hk
+  exact (TypeDecl.fieldTypes_wellFormed hD hd (hw.toWF hl) k hk).closed
 
 set_option hygiene false in
 /-- The well-formedness of the target-side component of a premise, read from
@@ -1975,8 +2025,10 @@ theorem Subtype.endLifetimesCtx_alpha {D : DeclCtx} (hD : D.WellFormed)
     (h₀ : τ₀.EndLifetimes D Ξ τ'₀)
     (h₁ : τ₁.EndLifetimes D Ξ τ'₁) (hl₁ : τ₁.LCv [] := by lcv_close) :
     Subtype D Δ Γ' Α τ'₀ τ'₁ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  have hs := h.endTransport hD hctx hw.toL (Value.ClosedIn.toLCv hw.closed) hl₁ h₀ h₁
+  have himg : Α.image (LftCtx.endLft Ξ) = Α := by
+    rw [Finset.image_congr (g := id) (fun β hβ => hΑ β hβ), Finset.image_id]
+  rwa [himg] at hs
 
 /-- `Subtype.endLifetimesCtx` under structural well-formedness only. -/
 theorem Subtype.endLifetimesCtxRec {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -2025,9 +2077,8 @@ theorem Forgettable.endLifetimesCtx_image {D : DeclCtx} (hD : D.WellFormed)
     (hctx : EndCtx Γ Γ' Ξ) {inside : Bool} {τ τ' : Value}
     (h : Forgettable D Δ Γ Α inside τ) (hw : τ.WellFormed D Δ)
     (hend : τ.EndLifetimes D Ξ τ') :
-    Forgettable D Δ Γ' (Α.image (LftCtx.endLft Ξ)) inside τ' := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+    Forgettable D Δ Γ' (Α.image (LftCtx.endLft Ξ)) inside τ' :=
+  endForget hD h hctx hw.toL (Value.ClosedIn.toLCv hw.closed) hend
 
 /-- The forgettable half of `Subtype.endLifetimesCtx_alpha`. -/
 theorem Forgettable.endLifetimesCtx_alpha {D : DeclCtx} (hD : D.WellFormed)
@@ -2038,8 +2089,10 @@ theorem Forgettable.endLifetimesCtx_alpha {D : DeclCtx} (hD : D.WellFormed)
     (h : Forgettable D Δ Γ Α inside τ) (hw : τ.WellFormed D Δ)
     (hend : τ.EndLifetimes D Ξ τ') :
     Forgettable D Δ Γ' Α inside τ' := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  have hs := endForget hD h hctx hw.toL (Value.ClosedIn.toLCv hw.closed) hend
+  have himg : Α.image (LftCtx.endLft Ξ) = Α := by
+    rw [Finset.image_congr (g := id) (fun β hβ => hΑ β hβ), Finset.image_id]
+  rwa [himg] at hs
 
 theorem Forgettable.endLifetimesCtx {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ξ : LftCtx}
@@ -2211,8 +2264,10 @@ private theorem Value.hasDeadBorrow_resLoan_dead {Γ : LftCtx} {α β : Option L
     regular ending. -/
 private theorem endLftArgs_of_noDead {Γ : LftCtx} {αs : List (Option LftVar)}
     (h : ∀ i (hi : i < αs.length), ¬ LftDead Γ αs[i]) : endLftArgs Γ αs = αs := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  simp only [endLftArgs]
+  refine (List.map_congr_left (fun α hα => ?_)).trans (List.map_id αs)
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hα
+  simp only [LftCtx.endLft, if_neg (h i hi), id]
 
 private theorem endLftArgs_of_clean {Γ : LftCtx} {T : String}
     {αs : List (Option LftVar)} {τs : List Value}

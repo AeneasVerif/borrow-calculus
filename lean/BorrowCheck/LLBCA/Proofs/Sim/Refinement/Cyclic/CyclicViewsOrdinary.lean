@@ -341,20 +341,54 @@ theorem CyclicRepr.toBC_sharedSubtype
       | false => exact .ifThenElse rfl rfl hτ' hc
       | true => exact .ifThenElse rfl rfl hc hτ'
   | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨d, ts', rfl, ⟨xs, -, hx⟩, hr⟩ := h.invert
+      have hlw : (latestFuture f ts').WellFormedL D Δ.toBC :=
+        BC.Value.WellFormedL.latestFuture hw.2.2.2.2.2.2.2.2.2.2.1.toL
+          (fun _x _hx => (hw.2.2.2.2.2.2.2.2.2.2.2 _x _hx).toL)
+      have hxs := hx.toSharedRec hD hlw
+      cases res with
+      | false =>
+          cases vis with
+          | false =>
+              simp only [Value.toBC]
+              exact hxs
+          | true =>
+              simp only [Value.toBC]
+              exact .mutLoan rfl rfl (.refl rfl) hxs
+      | true =>
+          have hc := hr.toBC_sharedSubtype hD hv.2.2.2.1 hw.2.2.2.1
+          simp only [Value.toBC]
+          exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hc hxs
   | resBorrow res ℓ a₀ α p ts b₀ β f₀ f =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨ts', rfl, σs, hviews, xs, -, hx⟩ := h.invert
+      have hlw : (latestFuture p ts').WellFormedL D Δ.toBC :=
+        BC.Value.WellFormedL.latestFuture hw.2.2.2.2.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2.2.2.2.2.2 _x _hx).toL)
+      have hl := BC.SharedSubtype.transRule (hx.toSharedRec hD hlw)
+        (latestFuture_sharedSubtype (τ := p) (.refl rfl) hviews)
+      cases res with
+      | false =>
+          simp only [Value.toBC]
+          exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hl
+      | true =>
+          simp only [Value.toBC]
+          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) hl (.refl rfl)
   | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨p', ts', rfl, hp, σs, hviews, xs, -, hx⟩ := h.invert
+      have hp' := hp.toSharedRec hD hw.2.2.2.2.2.2.1.toL
+      have hlw : (latestFuture p' ts').WellFormedL D Δ.toBC :=
+        BC.Value.WellFormedL.latestFuture hw.2.2.2.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2.2.2.2 _x _hx).toL)
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (.transRule (hx.toSharedRec hD hlw) (latestFuture_sharedSubtype hp' hviews))
   | activatedResLoan α p c β f v =>
       obtain ⟨d, f', rfl, hf, hr⟩ := h.invert
       rcases hf with rfl | hf
       · exact .refl (by simp only [Value.toBC])
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · have hsub : BC.Subtype D Δ.toBC Γ Α (.resLoan α p c β f')
+            (.resLoan α p c β f) :=
+          .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hf.of_empty_alpha
+        simp only [Value.toBC]
+        exact hsub.toSharedRec hD hw.2.1.toL
   | activatedResBorrow α p β f v =>
       obtain ⟨d, p', rfl, hp, hr⟩ := h.invert
       have hsub : BC.Subtype D Δ.toBC Γ Α (.resBorrow α p' β f) (.resBorrow α p β f) :=
@@ -362,17 +396,33 @@ theorem CyclicRepr.toBC_sharedSubtype
       simp only [Value.toBC]
       exact hsub.toSharedRec hD hw.1.toL
   | cyclicResLoan vis ℓ Α_c b₀ β f ts c =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨d, ts', rfl, ⟨xs, -, hx⟩, hr⟩ := h.invert
+      have hxs := hx.toSharedRec hD
+        (BC.Value.WellFormedL.latestFuture hw.2.2.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2.2.2 _x _hx).toL))
+      cases vis with
+      | false =>
+          simp only [Value.toBC]
+          exact hxs
+      | true =>
+          simp only [Value.toBC]
+          exact .mutLoan rfl rfl (.refl rfl) hxs
   | lit l =>
       rw [h.invert]
       exact .refl rfl
   | fnPtr f τs τ_fn =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      rw [h.invert]
+      exact .refl rfl
   | mutLoan vis ℓ α₀ α τ_f τs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨τs', rfl, xs, -, hx⟩ := h.invert
+      have hxs := hx.toSharedRec hD
+        (BC.Value.WellFormedL.latestFuture hw.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2 _x _hx).toL))
+      cases vis with
+      | false =>
+          simp only [Value.toBC]
+          exact hxs
+      | true =>
+          simp only [Value.toBC]
+          exact .mutLoan rfl rfl (.refl rfl) hxs
   | var name c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
@@ -382,11 +432,14 @@ theorem CyclicRepr.toBC_sharedSubtype
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (.refl rfl) hs
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.toBC]
+      exact .refl rfl
   | virtualMutLoan α₀ α c τ_f τs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨d, τs', rfl, ⟨xs, -, hx⟩, hr⟩ := h.invert
+      simp only [Value.toBC]
+      exact .mutLoan rfl rfl (.refl rfl) (hx.toSharedRec hD
+        (BC.Value.WellFormedL.latestFuture hw.2.2.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2.2.2 _x _hx).toL)))
   | deadMutBorrow α τ_p τ_c c | deadShrBorrow α τ c | bot c τ =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
@@ -401,8 +454,9 @@ theorem CyclicRepr.toBC_sharedSubtype
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hc
   | fakeMutLoan α c =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      simp only [Value.toBC]
+      exact .mutLoan rfl rfl (.refl rfl) (hr.toBC_sharedSubtype hD hv hw)
   | shrLoan vis ℓ α c =>
       obtain ⟨vis', d, rfl, hvis, hr⟩ := h.invert
       have hc := hr.toBC_sharedSubtype hD hv.2 hw.2
@@ -416,11 +470,25 @@ theorem CyclicRepr.toBC_sharedSubtype
           simp only [Value.toBC]
           exact hc
       | true =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases vis' with
+          | false =>
+              simp only [Value.toBC]
+              exact .shrLoanRight rfl rfl hc
+          | true =>
+              simp only [Value.toBC]
+              exact .shrLoan rfl rfl hc
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨τ'_f, τ's, rfl, hf, σs, hviews, xs, -, hx⟩ := h.invert
+      have hl := BC.SharedSubtype.transRule
+        (hx.toSharedRec hD (BC.Value.WellFormedL.latestFuture hw.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2 _x _hx).toL)))
+        (latestFuture_sharedSubtype hf hviews)
+      cases vis with
+      | false =>
+          simp only [Value.toBC]
+          exact hl
+      | true =>
+          simp only [Value.toBC]
+          exact .mutLoan rfl rfl (.refl rfl) hl
   | tuple cs =>
       obtain ⟨ds, rfl, hr⟩ := h.invert
       have hlen := hr.forall₂.length_eq
@@ -434,8 +502,59 @@ theorem CyclicRepr.toBC_sharedSubtype
         (hr.forall₂.get hi₀ hi').toBC_sharedSubtype hD
           (Values.WellFormed.get hv i hi₀) (Values.WellFormed.get hw i hi')
   | adt T c cons αs τs cs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨cons', αs', ds, rfl, hflag, hr⟩ := h.invert
+      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hc, hfields⟩, hcs, hhead⟩ := hv
+      have hlen := hr.forall₂.length_eq
+      have hsubfields : ∀ i (hi : i < ds.length) (hi₀ : i < cs.length),
+          BC.SharedSubtype D Δ.toBC Γ ds[i].toBC cs[i].toBC := by
+        intro i hi hi₀
+        have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
+        exact (hr.forall₂.get hi₀ hi).toBC_sharedSubtype hD
+          (Values.WellFormed.get hcs i hi₀) (Values.WellFormed.get hw.2.1 i hi)
+      cases cons with
+      | true =>
+          have hflag' : cons' = true := by
+            rcases hflag with ⟨he, _⟩ | ⟨he, _⟩
+            · exact he
+            · cases he
+          subst cons'
+          simp only [Value.toBC]
+          refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp [hlen]) ?_
+          intro i hi
+          simpa only [List.getElem_map] using
+            hsubfields i (by simpa using hi) (by simpa [hlen] using hi)
+      | false =>
+          cases cons' with
+          | false =>
+              have he : αs' = αs := by
+                rcases hflag with ⟨_, he⟩ | ⟨_, he, _⟩
+                · exact he
+                · cases he
+              subst αs'
+              cases αs with
+              | none => exact .refl (by simp only [Value.toBC])
+              | some αs => exact .refl (by simp only [Value.toBC])
+          | true =>
+              have hnone : αs' = none := by
+                rcases hflag with ⟨he, _⟩ | ⟨_, _, he⟩
+                · cases he
+                · exact he
+              subst αs'
+              cases αs with
+              | none => have he := hshape.mpr rfl; cases he
+              | some αs =>
+                  simp only [Option.getD_some] at hfields
+                  obtain ⟨hl, hcompat, htyped⟩ := hfields (T_d.fieldTypes c αs τs) rfl
+                  simp only [Value.toBC]
+                  refine .consAdt rfl rfl hT (by simpa [List.bind_eq_flatMap, List.pure_def] using hαs αs rfl) rfl
+                    (fun _ _ => .refl rfl) hc rfl (by simp [← hlen, hl]) ?_
+                  intro i hi
+                  have hi' : i < ds.length := by simpa using hi
+                  have hi₀ : i < cs.length := by omega
+                  have hcw := (Values.WellFormed.get hcs i hi₀).toBC
+                  simpa only [List.getElem_map] using
+                    BC.SharedSubtype.transRule (hsubfields i hi' hi₀)
+                      ((htyped trivial i hi₀ (by omega)).toSharedRec hD hcw)
 termination_by sizeOf v
 decreasing_by
   all_goals

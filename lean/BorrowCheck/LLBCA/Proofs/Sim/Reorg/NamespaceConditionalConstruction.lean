@@ -629,10 +629,16 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π', vis, b₀, b, f, fs, hr', hrel⟩ := hwf.mbToMl hr₀
     obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
     exact ⟨ρ, vis, b₀, b, f, fs, hr'', hrel⟩
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · intro π vis ℓ A a f fs hr
+    obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
+    obtain ⟨π', b, p₀, p, c₀, c, v, hr', hty⟩ := hwf.cmlToCmb hr₀
+    obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
+    exact ⟨ρ, b, p₀, p, c₀, c, v, hr'', hty⟩
+  · intro π ℓ A b p₀ p c₀ c v hr
+    obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
+    obtain ⟨π', vis, a, f, fs, hr', hty⟩ := hwf.cmbToCml hr₀
+    obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
+    exact ⟨ρ, vis, a, f, fs, hr'', hty⟩
   · intro π res vis ℓ a₀ b₀ b a p f fs c hr
     obtain ⟨π₀, c₀, _, hr₀⟩ := backRl hr
     obtain ⟨π', res', a', b', p', f₀', f', fs', hr', hp, hf⟩ := hwf.rlToRb hr₀
@@ -643,10 +649,16 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π', res', vis, a', b', p', f', fs', c, hr', hp, hf⟩ := hwf.rbToRl hr₀
     obtain ⟨ρ, c', _, hr''⟩ := forwardRl hr'
     exact ⟨ρ, res', vis, a', b', p', f', fs', c', hr'', hp, hf⟩
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · intro π vis ℓ A b₀ b f fs c hr
+    obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
+    obtain ⟨π', b', f₀', f', p, fs', hr', hty, hf⟩ := hwf.crlToCrb hr₀
+    obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
+    exact ⟨ρ, b', f₀', f', p, fs', hr'', hty, hf⟩
+  · intro π ℓ A b₀ b f₀ f p fs hr
+    obtain ⟨π₀, _, hr₀⟩ := back rfl (by simp) hr
+    obtain ⟨π', vis, b', f', fs', c, hr', hty, hf⟩ := hwf.crbToCrl hr₀
+    obtain ⟨ρ, _, hr''⟩ := forward rfl hr'
+    exact ⟨ρ, vis, b', f', fs', c, hr'', hty, hf⟩
   · intro π π' ℓ v v' hr hr' hi hi'
     obtain ⟨π₀, v₀, hrel₀, hr₀, hi₀⟩ := backLoan hr hi
     obtain ⟨π₁, v₁, hrel₁, hr₁, hi₁⟩ := backLoan hr' hi'

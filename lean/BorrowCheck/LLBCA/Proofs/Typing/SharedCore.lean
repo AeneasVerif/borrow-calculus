@@ -324,6 +324,15 @@ decreasing_by
       omega
 
 
+private theorem sharedCore_map_live {Γ : BC.LftCtx} {vs : List Value}
+    (h : ∀ i (hi : i < vs.length), (vs[i].sharedCore D).AllValidLifetimes Γ) :
+    BC.Values.AllValidLifetimes Γ (vs.map (Value.sharedCore D)) := by
+  induction vs with
+  | nil => rw [List.map_nil, BC.Values.AllValidLifetimes]; trivial
+  | cons v vs ih =>
+      rw [List.map_cons, BC.Values.AllValidLifetimes]
+      exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using hi))⟩
+
 theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : (v.sharedCore D).AllValidLifetimes Γ := by
   rw [Value.sharedCore.eq_def]
@@ -332,69 +341,46 @@ theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
       exact h.2.2
   | lit q lv =>
       cases q with
-      | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
-      | some tag =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
-  | var =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | box child =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      | none => dsimp only; rw [BC.Value.AllValidLifetimes]; trivial
+      | some tag => cases tag; dsimp only; rw [BC.Value.AllValidLifetimes]; trivial
+  | var => dsimp only; rw [BC.Value.AllValidLifetimes]; trivial
+  | box child => dsimp only; rw [BC.Value.AllValidLifetimes]; exact child.sharedCore_allLive h
   | tuple vs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | mutBorrow ℓ a₀ α p₀ p child =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      dsimp only; rw [BC.Value.AllValidLifetimes]
+      exact sharedCore_map_live (fun i hi =>
+        (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h i hi))
+  | mutBorrow ℓ a₀ α p₀ p child => dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.2.1, child.sharedCore_allLive h.2.2.2.2⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 c child =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | shrBorrow ℓ a₀ initial α current =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | mutLoan vis ℓ a₀ a f ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.2.1, h.2.2.2.2.1⟩
+  | shrBorrow ℓ a₀ initial α current => dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.1⟩
+  | mutLoan vis ℓ a₀ a f ts => dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.2.1⟩
   | cyclicMutLoan vis ℓ Α_c α f ts => exact h.2.2.1
   | virtualMutLoan a₀ a child f ts => exact child.sharedCore_allLive h.2.2.1
   | fakeMutLoan α child | shrLoan vis ℓ α child => exact child.sharedCore_allLive h.2
-  | deadMutBorrow α τ_p_0 p τ_c_0 c =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | deadShrBorrow α τ₀ τ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | deadMutBorrow α τ_p_0 p τ_c_0 c => dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.1, h.2.2.2.1⟩
+  | deadShrBorrow α τ₀ τ => dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.1⟩
   | resBorrow res_b ℓ a₀ a p ts b₀ β f₀ f =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩
   | resLoan res ℓ a₀ α p child vis b₀ β f ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | cyclicResLoan vis ℓ Α_c b₀ β f ts child =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.2.1, h.2.2.2.2.2.1, child.sharedCore_allLive h.2.2.2.2.1,
+        h.2.2.2.2.2.2.1⟩
+  | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts => dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.2.2.1, h.2.2.2.2.2.1⟩
+  | cyclicResLoan vis ℓ Α_c b₀ β f ts child => dsimp only; rw [BC.Value.AllValidLifetimes]; exact ⟨h.1, h.2.2.2.2.1⟩
   | activatedResLoan α p c β f child | activatedResBorrow α p β f child =>
       exact child.sharedCore_allLive h.2.2.1
   | adt T n cons as args vs =>
       cases as with
       | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          dsimp only; rw [BC.Value.AllValidLifetimes]
+          exact sharedCore_map_live (fun i hi =>
+            (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h i hi))
       | some as =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          dsimp only; rw [BC.Value.AllValidLifetimes]
+          exact sharedCore_map_live (fun i hi =>
+            (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h.2.2 i hi))
   | bot child τ =>
       cases child with
-      | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      | none => dsimp only; rw [BC.Value.AllValidLifetimes]; trivial
       | some child => exact child.sharedCore_allLive h
   | ifThenElse s b child τ_i_0 τ =>
       have hi := child.sharedCore_allLive (D := D) h.1

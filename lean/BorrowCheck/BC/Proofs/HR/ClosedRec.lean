@@ -45,11 +45,11 @@ private theorem fin₂ (hD : D.WellFormed) {v w : Value}
       (v.sanitize []).ClosedIn [] ∧ (w.sanitize []).ClosedIn [] :=
   ⟨(Value.WellFormedL.sanitize_iff hD v []).mpr hv,
     (Value.WellFormedL.sanitize_iff hD w []).mpr hw,
-    Value.LC_sanitize v [], Value.LC_sanitize w []⟩
+    Value.closedIn_sanitize v [], Value.closedIn_sanitize w []⟩
 
 private theorem fin₁ (hD : D.WellFormed) {v : Value} (hv : v.WellFormedL D Δ) :
     (v.sanitize []).WellFormedL D Δ ∧ (v.sanitize []).ClosedIn [] :=
-  ⟨(Value.WellFormedL.sanitize_iff hD v []).mpr hv, Value.LC_sanitize v []⟩
+  ⟨(Value.WellFormedL.sanitize_iff hD v []).mpr hv, Value.closedIn_sanitize v []⟩
 
 private theorem ssan (hD : D.WellFormed) {Γ : LftCtx} {v w : Value}
     (h : SharedSubtype D Δ Γ v w) (hv : v.WellFormedL D Δ) (hw : w.WellFormedL D Δ) :
@@ -463,8 +463,47 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       simp only [List.getElem_map]
       exact fun _ _ _ _ => ih k hk (harity k hk) (hwv _ (List.getElem_mem (hlenv ▸ hk)))
   case sFnPtr =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intro Γ Γ' v w n C C' τs τs' τ τ' βs he₀ he₁ hlen hfr hΓ' hsat hs h ihs ih hw hw'
+    subst he₀; subst he₁; subst hΓ'
+    have hβ : (βs.map some).length = n := by simpa only [List.length_map] using hfr.1
+    obtain ⟨-, hτs₀, hτ₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw
+    obtain ⟨-, hτs₁, hτ₁⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw'
+    have hsan : ∀ (C : List LftVarConstraint) (τs : List Value) (τ : Value),
+        Value.fnPtr n (LftVarConstraint.sanitize [n] C) (τs.map (Value.sanitize [n]))
+          (τ.sanitize [n]) = (Value.fnPtr n C τs τ).sanitize [] := fun _ _ _ => by
+      simp only [Value.sanitize]
+    fin2
+    refine m_sFnPtr (βs := βs) rfl rfl (by simpa only [List.length_map] using hlen) ?_ rfl ?_ ?_ ?_
+      ?_ ?_ hws hws' hls hls'
+    · rw [hsan, hsan, Value.allLifetimes_sanitize, Value.allLifetimes_sanitize]
+      exact hfr
+    · rw [← LftVarConstraint.sanitize_openBody hβ, ← LftVarConstraint.sanitize_openBody hβ]
+      intro c hc
+      rw [LftVarConstraint.sanitize_eq_map] at hc
+      obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+      exact ((Ctx.Le.extend_sanitize Γ βs _).lftLe (hsat c₀ hc₀)).sanitize_nil
+    · intro k hk
+      have hk' : k < τs.length := by simpa only [List.length_map] using hk
+      simp only [List.getElem_map]
+      rw [← LftVarConstraint.sanitize_openBody hβ, ← Value.sanitize_openBody hβ,
+        ← Value.sanitize_openBody hβ]
+      exact SharedSubtype.mono (Ctx.Le.extend_sanitize Γ βs _)
+        (ssan hD (hs k hk') (hτs₁ _ (List.getElem_mem (hlen ▸ hk'))) (hτs₀ _ (List.getElem_mem hk')))
+    · rw [← LftVarConstraint.sanitize_openBody hβ, ← Value.sanitize_openBody hβ,
+        ← Value.sanitize_openBody hβ]
+      exact SharedSubtype.mono (Ctx.Le.extend_sanitize Γ βs _) (ssan hD h hτ₀ hτ₁)
+    · intro k hk
+      have hk' : k < τs.length := by simpa only [List.length_map] using hk
+      have ih' := ihs k hk' (hτs₁ _ (List.getElem_mem (hlen ▸ hk'))) (hτs₀ _ (List.getElem_mem hk'))
+      simp only [List.getElem_map]
+      rw [← LftVarConstraint.sanitize_openBody hβ, ← Value.sanitize_openBody hβ,
+        ← Value.sanitize_openBody hβ]
+      exact fun _ _ _ _ => hΓ₁ (Ctx.Le.extend_sanitize Γ βs _) ih'
+    · have ih' := ih hτ₀ hτ₁
+      beta_reduce
+      rw [← LftVarConstraint.sanitize_openBody hβ, ← Value.sanitize_openBody hβ,
+        ← Value.sanitize_openBody hβ]
+      exact fun _ _ _ _ => hΓ₁ (Ctx.Le.extend_sanitize Γ βs _) ih'
   case sSymbolicElim =>
     intro Γ v w s l he₀ he₁ hw hw'
     subst he₀; subst he₁
@@ -773,8 +812,49 @@ theorem subtypeBlock_closedRec {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       simp only [List.getElem_map]
       exact fun _ _ _ _ => ih k hk (harity k hk) (hwv _ (List.getElem_mem (hlenv ▸ hk)))
   case fnPtr =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intro Γ Γ' Α v w n C C' τs τs' τ τ' βs he₀ he₁ hlen hfr hΓ' hsat hs h ihs ih hw hw'
+    subst he₀; subst he₁; subst hΓ'
+    have hβ : (βs.map some).length = n := by simpa only [List.length_map] using hfr.1
+    obtain ⟨-, hτs₀, hτ₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw
+    obtain ⟨-, hτs₁, hτ₁⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw'
+    have hsan : ∀ (C : List LftVarConstraint) (τs : List Value) (τ : Value),
+        Value.fnPtr n (LftVarConstraint.sanitize [n] C) (τs.map (Value.sanitize [n]))
+          (τ.sanitize [n]) = (Value.fnPtr n C τs τ).sanitize [] := fun _ _ _ => by
+      simp only [Value.sanitize]
+    fin2
+    refine m_fnPtr (βs := βs) rfl rfl (by simpa only [List.length_map] using hlen) ?_ rfl ?_ ?_ ?_
+      ?_ ?_ hws hws' hls hls'
+    · rw [hsan, hsan, Value.allLifetimes_sanitize, Value.allLifetimes_sanitize]
+      exact hfr
+    · rw [← LftVarConstraint.sanitize_openBody hβ, ← LftVarConstraint.sanitize_openBody hβ]
+      intro c hc
+      rw [LftVarConstraint.sanitize_eq_map] at hc
+      obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+      exact ((Ctx.Le.extend_sanitize Γ βs _).lftLe (hsat c₀ hc₀)).sanitize_nil
+    · intro k hk
+      have hk' : k < τs.length := by simpa only [List.length_map] using hk
+      simp only [List.getElem_map]
+      rw [← LftVarConstraint.sanitize_openBody hβ, ← Value.sanitize_openBody hβ,
+        ← Value.sanitize_openBody hβ]
+      exact Subtype.mono (Ctx.Le.extend_sanitize Γ βs _)
+        (tsan₀ hD (hs k hk') (hτs₁ _ (List.getElem_mem (hlen ▸ hk'))) (hτs₀ _ (List.getElem_mem hk')))
+    · rw [← LftVarConstraint.sanitize_openBody hβ, ← Value.sanitize_openBody hβ,
+        ← Value.sanitize_openBody hβ]
+      exact Subtype.mono (Ctx.Le.extend_sanitize Γ βs _) (tsan₀ hD h hτ₀ hτ₁)
+    · intro k hk
+      have hk' : k < τs.length := by simpa only [List.length_map] using hk
+      have ih' := ihs k hk' (hτs₁ _ (List.getElem_mem (hlen ▸ hk'))) (hτs₀ _ (List.getElem_mem hk'))
+      rw [Finset.image_empty] at ih'
+      simp only [List.getElem_map]
+      rw [← LftVarConstraint.sanitize_openBody hβ, ← Value.sanitize_openBody hβ,
+        ← Value.sanitize_openBody hβ]
+      exact fun _ _ _ _ => hΓ₃ (Ctx.Le.extend_sanitize Γ βs _) ih'
+    · have ih' := ih hτ₀ hτ₁
+      rw [Finset.image_empty] at ih'
+      beta_reduce
+      rw [← LftVarConstraint.sanitize_openBody hβ, ← Value.sanitize_openBody hβ,
+        ← Value.sanitize_openBody hβ]
+      exact fun _ _ _ _ => hΓ₃ (Ctx.Le.extend_sanitize Γ βs _) ih'
   case symbolicElim =>
     intro Γ Α v w s l he₀ he₁ hw hw'
     subst he₀; subst he₁

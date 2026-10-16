@@ -349,8 +349,20 @@ private theorem WfDeclTy.resLoan_components {p : Variance} {T_d : TypeDecl}
   obtain ⟨hv, hw, hne⟩ := h
   cases hv with
   | resLoan he hα hβ hp hc hf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      injection he
+      subst_vars
+      rw [Value.WellFormed.resLoan_iff] at hw
+      simp only [Value.noEmptyLifetime] at hne
+      obtain ⟨a, rfl⟩ := Option.ne_none_iff_exists'.mp hne.1
+      obtain ⟨i, hi, hname, hαle⟩ := hα.free_of_LC hw.2.2.2.2.2.1
+      exact ⟨_, hi, by subst hname; rfl, hαle,
+        ⟨.mutBorrow rfl hα (hp rfl) hc,
+          Value.WellFormed.mutBorrow_iff.mpr
+            ⟨hw.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.2.1⟩,
+          by simp only [Value.noEmptyLifetime]; exact ⟨hne.1, hne.2.2.1, hne.2.2.2.1⟩⟩,
+        ⟨.mutLoan rfl hβ hf,
+          Value.WellFormed.mutLoan_iff.mpr ⟨hw.2.2.2.2.1, hw.2.2.2.2.2.2⟩,
+          by simp only [Value.noEmptyLifetime]; exact ⟨hne.2.1, hne.2.2.2.2⟩⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
 private theorem WfDeclTy.resBorrow_component {p : Variance} {T_d : TypeDecl}

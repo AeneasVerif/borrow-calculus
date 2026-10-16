@@ -615,8 +615,9 @@ private theorem subtype_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · intro T tag cons αs ts vs he
     subst v'
     exact OperandPreservation.Declared.of_weak hw' (.base rfl rfl)
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · intro ℓ α₀ τ₀ α τ he
+    subst v'
+    exact ⟨hw'.2.1.toL, hw'.1⟩
   · intros; rename_i he
     subst v'
     exact hw'.2.1.trans hw'.2.2.1

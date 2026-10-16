@@ -29,8 +29,9 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
       subst_vars
       exact .shrBorrowDead rfl rfl .empty hinner
   | shrBorrowLive hsource htarget hnot hinner =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      injection hsource
+      subst_vars
+      exact (hnot.not_dead hdead).elim
   | _ => simp only [reduceCtorEq] at *
 
 private theorem BC.Value.EndLifetimes.conditional_inv
@@ -166,8 +167,10 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
             BC.LftCtx.endLft, hα] using
             BC.Value.EndLifetimes.mutBorrowDead
               rfl rfl hα hendPromise hendCurrent'
-        · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+        · simpa [Value.endHardShrBorrows, Value.toBC,
+            BC.LftCtx.endLft, hα] using
+            BC.Value.EndLifetimes.mutBorrowLive
+              rfl rfl (BC.LftLiveNonempty.of_not_dead (by simpa using hα)) hendPromise hendCurrent'
     | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c => exact hend
     | virtualMutLoan =>
         simpa [Value.endHardShrBorrows, Value.toBC] using hend
@@ -187,8 +190,10 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
             BC.LftCtx.endLft, hα] using
             BC.Value.EndLifetimes.mutLoanDead
               rfl rfl hα hendCurrent'
-        · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+        · simpa [Value.endHardShrBorrows, Value.toBC,
+            BC.LftCtx.endLft, hα] using
+            BC.Value.EndLifetimes.mutLoanLive
+              rfl rfl (BC.LftLiveNonempty.of_not_dead (by simpa using hα)) hendCurrent'
     | shrLoan vis ℓ α current =>
         cases vis with
         | false =>
@@ -220,8 +225,10 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
                 BC.LftCtx.endLft, hα] using
                 BC.Value.EndLifetimes.shrLoanDead
                   rfl rfl hα hendCurrent'
-            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+            · simpa [Value.endHardShrBorrows, Value.toBC,
+                BC.LftCtx.endLft, hα] using
+                BC.Value.EndLifetimes.shrLoanLive
+                  rfl rfl (BC.LftLiveNonempty.of_not_dead (by simpa using hα)) hendCurrent'
     | shrBorrow ℓ α₀ τ₀ α τ =>
         by_cases! hα₀ : ¬ BC.LftLive (Γ.killSet Alpha) α₀
         · have hαDead : BC.LftDead (Γ.killSet Alpha) α :=

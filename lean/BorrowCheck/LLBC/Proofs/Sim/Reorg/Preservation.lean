@@ -38,16 +38,107 @@ def Value.AnnotationsWf (D : BC.DeclCtx) (δ : BC.TyVarCtx) : Value → Prop
       τ.WellFormedL D δ ∧ ∀ v, ov = some v → v.AnnotationsWf D δ
   | .adt _ _ _ _ ts vs =>
       (∀ τ ∈ ts, τ.WellFormedL D δ) ∧ ∀ v ∈ vs, v.AnnotationsWf D δ
-  | .fnPtr _ τs _ _ =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
+  | .fnPtr _ τs _ _ => ∀ τ ∈ τs, τ.WellFormedL D δ
 termination_by v => sizeOf v
 
 theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (h : v.WellFormed D Δ Γ Α allowDead) : v.AnnotationsWf D Δ.toBC := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  cases v with
+  | ifThenElse s b child τ_i_0 other =>
+      simp only [Value.AnnotationsWf]
+      exact ⟨Value.WellFormed.annotationsWf h.1, h.2.1.toL⟩
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f =>
+      obtain ⟨hle, hβ, hαβ, hres, hs, hpf, -, hp, hf, hts⟩ := h
+      simp only [Value.AnnotationsWf]
+      exact ⟨hp.toL, hf.toL, (fun _x _hx => (hts _x _hx).toL)⟩
+  | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
+      obtain ⟨hle, -, hfp, -, hs, hf, hp, hts⟩ := h
+      simp only [Value.AnnotationsWf]
+      exact ⟨hp.toL, hf.toL, (fun _x _hx => (hts _x _hx).toL)⟩
+  | activatedResBorrow α p β f v =>
+      obtain ⟨hmeta, hwv, ht⟩ := h
+      obtain ⟨hpf, hp, hf⟩ := BC.Value.WellFormedL.resBorrow_iff.mp hmeta.toL
+      simp only [Value.AnnotationsWf]
+      exact ⟨hp, hf, hwv.annotationsWf⟩
+  | resLoan res ℓ α₀ α p v vis β₀ β f ts =>
+      obtain ⟨hle, hβ, hαβ, hwv, hcp, hpf, hs, hhidden, hvis, hp, hf, hts⟩ := h
+      simp only [Value.AnnotationsWf]
+      exact ⟨hp.toL, hf.toL, (fun _x _hx => (hts _x _hx).toL), hwv.annotationsWf⟩
+  | activatedResLoan α p c β f v =>
+      obtain ⟨hd, hmeta, hwv, ht⟩ := h
+      obtain ⟨hpc, hpf, hp, hc, hf⟩ := BC.Value.WellFormedL.resLoan_iff.mp hmeta.toL
+      simp only [Value.AnnotationsWf]
+      exact ⟨hp, hc, hf, hwv.annotationsWf⟩
+  | cyclicResLoan vis ℓ Α_c β₀ β f ts v =>
+      obtain ⟨hle, hhidden, hs, hwv, hforget, hf, hts⟩ := h
+      simp only [Value.AnnotationsWf]
+      exact ⟨hf.toL, (fun _x _hx => (hts _x _hx).toL), hwv.annotationsWf⟩
+  | lit tag lv => simp [Value.AnnotationsWf]
+  | fnPtr f τs τ_fn τ_fn_0 =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, hwfτ, _⟩ := h
+      simp only [Value.AnnotationsWf]
+      exact fun τ hm => (hwfτ τ hm).toL
+  | var a v =>
+      obtain ⟨τ, hlookup, hw, htype, hfrozen, hτ, hforget⟩ := h
+      simp only [Value.AnnotationsWf]
+      exact hw.annotationsWf
+  | tuple vs =>
+      simp only [Value.AnnotationsWf]
+      intro v hv
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
+      exact (Values.WellFormed.get h i hi).annotationsWf
+  | mutLoan vis ℓ α₀ α τ ts =>
+      simp only [Value.AnnotationsWf]
+      exact ⟨h.2.2.2.1.toL, (fun _x _hx => (h.2.2.2.2 _x _hx).toL)⟩
+  | mutBorrow ℓ α₀ α τ_0 τ v =>
+      simp only [Value.AnnotationsWf]
+      exact ⟨h.2.2.2.2.toL, h.2.2.2.1.annotationsWf⟩
+  | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
+      simp only [Value.AnnotationsWf]
+      exact ⟨h.2.2.1.toL, h.2.2.2.1.toL⟩
+  | cyclicMutLoan vis ℓ Α_c α τ ts =>
+      simp only [Value.AnnotationsWf]
+      exact ⟨h.2.2.2.1.toL, (fun _x _hx => (h.2.2.2.2 _x _hx).toL)⟩
+  | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
+      simp only [Value.AnnotationsWf]
+      exact ⟨h.2.2.2.2.1.toL, h.2.2.2.2.2.1.toL, h.2.2.2.1.annotationsWf⟩
+  | virtualMutLoan α₀ α v τ ts =>
+      simp only [Value.AnnotationsWf]
+      exact ⟨h.1.annotationsWf, h.2.2.2.2.2.1.toL, (fun _x _hx => (h.2.2.2.2.2.2 _x _hx).toL)⟩
+  | fakeMutLoan α v =>
+      simp only [Value.WellFormed] at h
+      simp only [Value.AnnotationsWf]
+      exact h.annotationsWf
+  | shrLoan vis ℓ α v =>
+      simp only [Value.AnnotationsWf]
+      exact h.2.annotationsWf
+  | shrBorrow ℓ α₀ τ₀ α τ =>
+      simp only [Value.AnnotationsWf]
+      exact ⟨h.2.2.1.toL, h.2.2.2.toL⟩
+  | deadShrBorrow α τ₀ τ =>
+      simp only [Value.AnnotationsWf]
+      exact (h.2.1).toL
+  | box v =>
+      simp only [Value.WellFormed] at h
+      simp only [Value.AnnotationsWf]
+      exact h.annotationsWf
+  | adt T tag cons αs ts vs =>
+      have hargs := h.2.2
+      simp only [Value.AnnotationsWf]
+      refine ⟨(fun _x _hx => (hargs _x _hx).toL), ?_⟩
+      intro v hv
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
+      exact (Values.WellFormed.get h.2.1 i hi).annotationsWf
+  | bot ov τ =>
+      cases ov with
+      | none =>
+          simp only [Value.AnnotationsWf]
+          exact ⟨(show BC.Value.WellFormed D Δ.toBC τ from h).toL, fun v he => by cases he⟩
+      | some v =>
+          simp only [Value.AnnotationsWf]
+          exact ⟨h.2.2.2.toL, fun u he => Option.some.inj he ▸ h.2.2.1.annotationsWf⟩
+termination_by sizeOf v
 
 theorem Value.WeakWellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v : Value} (h : v.WeakWellFormed D Δ) : v.AnnotationsWf D Δ.toBC := by
@@ -56,65 +147,84 @@ theorem Value.WeakWellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.AnnotationsWf]
       exact ⟨Value.WeakWellFormed.annotationsWf h.1, h.2.1.toL⟩
   | resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hpf, hp, hf, hfpin, hwfpin, hs⟩ := h
+      simp only [Value.AnnotationsWf]
+      exact ⟨hp.toL, hf.toL, fun t ht => ((hs t ht).1).toL⟩
   | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hfp, hf, hfpin, hwfpin, hp, hs⟩ := h
+      simp only [Value.AnnotationsWf]
+      exact ⟨hp.toL, hf.toL, fun t ht => ((hs t ht).1).toL⟩
   | activatedResBorrow α p β f v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hmeta, hwv, ht⟩ := h
+      obtain ⟨hpf, hp, hf⟩ := BC.Value.WellFormedL.resBorrow_iff.mp hmeta.toL
+      simp only [Value.AnnotationsWf]
+      exact ⟨hp, hf, hwv.annotationsWf⟩
   | resLoan res ℓ α₀ α p v vis β₀ β f ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hwv, hcp, hpf, hp, hf, hs⟩ := h
+      simp only [Value.AnnotationsWf]
+      exact ⟨hp.toL, hf.toL, (fun t ht => ((hs t ht).1).toL), hwv.annotationsWf⟩
   | activatedResLoan α p c β f v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hmeta, hwv, ht⟩ := h
+      obtain ⟨hpc, hpf, hp, hc, hf⟩ := BC.Value.WellFormedL.resLoan_iff.mp hmeta.toL
+      simp only [Value.AnnotationsWf]
+      exact ⟨hp, hc, hf, hwv.annotationsWf⟩
   | cyclicResLoan vis ℓ Α_c β₀ β f ts v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hwv, hf, hs⟩ := h
+      simp only [Value.AnnotationsWf]
+      exact ⟨hf.toL, (fun t ht => ((hs t ht).1).toL), hwv.annotationsWf⟩
   | lit tag lv => simp only [Value.AnnotationsWf]
   | fnPtr f τs τ_fn τ_fn_0 =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.AnnotationsWf]
+      exact fun τ hm => (h.1 τ hm).toL
   | var a v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨τ, hl, ht, hc, hv⟩ := h
+      simp only [Value.AnnotationsWf]
+      exact hv.annotationsWf
   | tuple vs =>
       simp only [Value.AnnotationsWf]
       intro v hv
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
       exact (Values.WeakWellFormed.get h (List.getElem?_eq_getElem hi)).annotationsWf
   | mutLoan vis ℓ α₀ α τ ts | cyclicMutLoan vis ℓ Α_c α τ ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.AnnotationsWf]
+      exact ⟨h.1.toL, fun t ht => ((h.2 t ht).1).toL⟩
   | mutBorrow ℓ α₀ α τ_0 τ v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.AnnotationsWf]
+      exact ⟨h.2.2.1.toL, h.2.1.annotationsWf⟩
   | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.AnnotationsWf]
+      exact ⟨h.2.1.toL, h.2.2.1.toL⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.AnnotationsWf]
+      exact ⟨h.2.2.2.1.toL, h.2.2.2.2.1.toL, h.2.2.1.annotationsWf⟩
   | virtualMutLoan α₀ α v τ ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.AnnotationsWf]
+      exact ⟨h.1.annotationsWf, h.2.2.1.toL, fun t ht => ((h.2.2.2 t ht).1).toL⟩
   | fakeMutLoan α v | shrLoan vis ℓ α v | box v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.WeakWellFormed] at h
+      simp only [Value.AnnotationsWf]
+      exact Value.WeakWellFormed.annotationsWf h
   | shrBorrow ℓ α₀ τ₀ α τ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.AnnotationsWf]
+      exact ⟨h.2.1.toL, h.2.2.toL⟩
   | deadShrBorrow α τ₀ τ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.AnnotationsWf]
+      exact (h.1).toL
   | adt T tag cons αs ts vs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      have hargs := h.2.2
+      simp only [Value.AnnotationsWf]
+      refine ⟨(fun _x _hx => (hargs _x _hx).toL), ?_⟩
+      intro v hv
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
+      exact (Values.WeakWellFormed.get h.2.1 (List.getElem?_eq_getElem hi)).annotationsWf
   | bot ov τ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      cases ov with
+      | none =>
+          simp only [Value.AnnotationsWf]
+          exact ⟨(show BC.Value.WellFormed D Δ.toBC τ from h).toL, fun v he => by cases he⟩
+      | some v =>
+          simp only [Value.AnnotationsWf]
+          exact ⟨h.2.2.toL, fun u he => Option.some.inj he ▸ h.2.1.annotationsWf⟩
 termination_by sizeOf v
 
 theorem Value.AnnotationsWf.read {D : BC.DeclCtx} {δ : BC.TyVarCtx}
@@ -184,13 +294,62 @@ def Value.CtorWf (D : BC.DeclCtx) (δ : BC.TyVarCtx) (v : Value) : Prop :=
 theorem Value.WellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (h : v.WellFormed D Δ Γ Α allowDead) (hD : D.WellFormed) : v.CtorWf D Δ.toBC := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  intro T tag cons αs ts vs he
+  subst v
+  obtain ⟨⟨T_d, hd, hshape, hα, hτ, hn, hfields⟩, hvalues, hargs⟩ := h
+  obtain ⟨hlen, hcompat, htyped⟩ := hfields _ rfl
+  have ha : ((αs.getD (List.replicate T_d.lifetimes.length none) :
+      List (Option BC.LftVar))).length = T_d.lifetimes.length := by
+    simp only [coeLfts_eq_map, List.length_map]
+    cases αs with
+    | none => simp
+    | some as => exact hα as rfl
+  have hheader : (BC.Value.adt T (αs.getD (List.replicate T_d.lifetimes.length none)) ts).WellFormedL D Δ.toBC :=
+    BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, ha.symm, hτ.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
+  have hheader' : (BC.Value.adt T (List.replicate T_d.lifetimes.length none) ts).WellFormedL D Δ.toBC :=
+    BC.Value.WellFormedL.adt_iff.mpr
+      ⟨⟨T_d, hd, by simp, hτ.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
+  refine BC.Value.WellFormedL.cons_iff.mpr ⟨(fun _x _hx => (hargs _x _hx).toL), ⟨T_d, hd, hτ.symm, hn, ?_, ?_⟩, ?_⟩
+  · simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hlen.symm
+  · intro i hi hi'
+    have hiv : i < vs.length := by simpa only [List.length_map] using hi'
+    have hif : i < (T_d.fieldTypes tag (αs.getD (List.replicate T_d.lifetimes.length none)) ts).length := by
+      simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hi
+    have hc := BC.TypeDecl.fieldTypes_compatRec hD hd hheader hheader' rfl i hif hi
+    simpa only [List.getElem_map] using hc.symm.trans (hcompat i hiv hif).symm
+  · intro μ hm
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+    exact (Values.WellFormed.get hvalues i hi).toBC
 
 theorem Value.WeakWellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : v.WeakWellFormed D Δ) (hD : D.WellFormed) : v.CtorWf D Δ.toBC := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  intro T tag cons αs ts vs he
+  subst v
+  obtain ⟨⟨T_d, hd, hshape, hα, hτ, hn, hfields⟩, hvalues, hargs⟩ := h
+  obtain ⟨hlen, hcompat⟩ := hfields _ rfl
+  have ha : ((αs.getD (List.replicate T_d.lifetimes.length none) :
+      List (Option BC.LftVar))).length = T_d.lifetimes.length := by
+    simp only [coeLfts_eq_map, List.length_map]
+    cases αs with
+    | none => simp
+    | some as => exact hα as rfl
+  have hheader : (BC.Value.adt T (αs.getD (List.replicate T_d.lifetimes.length none)) ts).WellFormedL D Δ.toBC :=
+    BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, ha.symm, hτ.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
+  have hheader' : (BC.Value.adt T (List.replicate T_d.lifetimes.length none) ts).WellFormedL D Δ.toBC :=
+    BC.Value.WellFormedL.adt_iff.mpr
+      ⟨⟨T_d, hd, by simp, hτ.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
+  refine BC.Value.WellFormedL.cons_iff.mpr ⟨(fun _x _hx => (hargs _x _hx).toL), ⟨T_d, hd, hτ.symm, hn, ?_, ?_⟩, ?_⟩
+  · simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hlen.symm
+  · intro i hi hi'
+    have hiv : i < vs.length := by simpa only [List.length_map] using hi'
+    have hif : i < (T_d.fieldTypes tag (αs.getD (List.replicate T_d.lifetimes.length none)) ts).length := by
+      simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hi
+    have hc := BC.TypeDecl.fieldTypes_compatRec hD hd hheader hheader' rfl i hif hi
+    simpa only [List.getElem_map] using hc.symm.trans (hcompat i hiv hif).symm
+  · intro μ hm
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
+    exact (hvalues.mem hu).toBC
 
 structure MemoryFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop where
   layout : OperandPreservation.LayoutFacts D Δ v

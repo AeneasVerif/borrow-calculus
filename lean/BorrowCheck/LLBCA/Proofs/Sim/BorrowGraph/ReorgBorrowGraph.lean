@@ -337,9 +337,10 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
       rw [ih.1] at hmem
       exact hb.1 ℓ hmem
   | tuple hv hw hlen hfields ih
-  | adt hv hw hlenτ htypes hlen hfields ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | adt hv hw _ _ hlenτ htypes hlen hfields ih =>
+      subst hv
+      subst hw
+      exact Values.borrowGraph_transport hlen ih
   | cons hv hw hlenτ hcompat hlen hfields ih =>
       subst hv
       subst hw

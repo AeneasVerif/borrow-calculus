@@ -65,12 +65,16 @@ private theorem BC.Values.AllValidLifetimes.of_get {Γ : LftCtx}
     (h : ∀ i (hi : i < τs.length), τs[i].AllValidLifetimes Γ) :
     BC.Values.AllValidLifetimes Γ τs := by
   induction τs with
-  | nil =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | nil => simp [BC.Values.AllValidLifetimes]
   | cons τ τs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      rw [BC.Values.AllValidLifetimes]
+      exact ⟨by
+          convert h 0 (by simp) using 1
+          simp only [List.getElem_cons_zero],
+        ih (fun i hi => by
+          convert h (i + 1)
+            (by simpa using Nat.succ_lt_succ hi) using 1
+          simp only [List.getElem_cons_succ])⟩
 
 /-- Conversion preserves liveness for structurally well-formed values.
     Weak WF supplies cons/list consistency throughout recursive conversion,
@@ -121,28 +125,34 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [Value.toBC, BC.Value.AllValidLifetimes]
               exact ⟨hal.2.1, hfuture⟩
       | mutBorrow ℓ α₀ α τ_p_0 τ_p inner =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          have hv := ih (sizeOf inner) (by
+            simp only [Value.mutBorrow.sizeOf_spec] at hsize
+            omega) hwf.2.1 hal.2.2.2.2 rfl
+          simp only [Value.toBC, BC.Value.AllValidLifetimes]
+          exact ⟨hal.2.1, hal.2.2.2.1, hv⟩
       | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC, BC.Value.AllValidLifetimes]
+          exact ⟨hal.1, hal.2.2.1, hal.2.2.2.2⟩
       | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
           have hfuture := BC.Value.AllValidLifetimes.latestFuture hal.2.2.1 hal.2.2.2
           cases vis with
           | false => simpa only [Value.toBC] using hfuture
           | true =>
-            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-            sorry
+              simp only [Value.toBC, BC.Value.AllValidLifetimes]
+              exact ⟨hal.1, hfuture⟩
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC, BC.Value.AllValidLifetimes]
+          exact ⟨hal.1, hal.2.2.2.1, hal.2.2.2.2.2.1⟩
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC, BC.Value.AllValidLifetimes]
           exact ⟨hal.2.1,
             BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2⟩
       | fakeMutLoan α inner =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          have hv := ih (v := inner) (sizeOf inner) (by
+            simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
+            omega) hwf hal.2 rfl
+          simp only [Value.toBC, BC.Value.AllValidLifetimes]
+          exact ⟨hal.1, hv⟩
       | shrLoan vis ℓ α inner =>
           have hv := ih (v := inner) (sizeOf inner) (by
             simp only [Value.shrLoan.sizeOf_spec] at hsize
@@ -150,11 +160,11 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases vis with
           | false => simpa only [Value.toBC] using hv
           | true =>
-            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-            sorry
+              simp only [Value.toBC, BC.Value.AllValidLifetimes]
+              exact ⟨hal.1, hv⟩
       | shrBorrow ℓ α₀ τ₀ α τ =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC, BC.Value.AllValidLifetimes]
+          exact ⟨hal.2.2.1, hal.2.2.2⟩
       | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs =>
           obtain ⟨ha₀, ha, hb₀, hb, hc, hp, hf, hs⟩ := hal
           have hfuture := BC.Value.AllValidLifetimes.latestFuture hf hs
@@ -163,26 +173,29 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
               cases vis with
               | false => simpa only [Value.toBC] using hfuture
               | true =>
-                -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
+                  simp only [Value.toBC, BC.Value.AllValidLifetimes]
+                  exact ⟨hb, hfuture⟩
           | true =>
-            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-            sorry
+              have hcurrent := ih (sizeOf inner) (by
+                simp only [Value.resLoan.sizeOf_spec] at hsize
+                omega) hwf.1 hc rfl
+              simp only [Value.toBC, BC.Value.AllValidLifetimes]
+              exact ⟨ha, hb, hp, hcurrent, hfuture⟩
       | resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
           obtain ⟨ha₀, ha, hb₀, hb, hp, _, hf, hs⟩ := hal
           cases res_b with
           | false =>
-            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-            sorry
+              simp only [Value.toBC, BC.Value.AllValidLifetimes]
+              exact ⟨hb, hf, BC.Value.AllValidLifetimes.latestFuture hp hs⟩
           | true =>
-            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-            sorry
+              simp only [Value.toBC, BC.Value.AllValidLifetimes]
+              exact ⟨ha, hb, BC.Value.AllValidLifetimes.latestFuture hp hs, hf⟩
       | activatedResLoan =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC, BC.Value.AllValidLifetimes]
+          exact ⟨hal.1, hal.2.1, hal.2.2.2⟩
       | activatedResBorrow =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC, BC.Value.AllValidLifetimes]
+          exact ⟨hal.1, hal.2.1, hal.2.2.2⟩
       | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
           have hfuture :=
             BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.1 hal.2.2.2.2.2
@@ -192,11 +205,12 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [Value.toBC, BC.Value.AllValidLifetimes]
               exact ⟨hal.2.1, hfuture⟩
       | cyclicResBorrow =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC, BC.Value.AllValidLifetimes]
+          exact ⟨hal.2.1, hal.2.2.2.2.1,
+            BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.2.1 hal.2.2.2.2.2.2⟩
       | deadShrBorrow α τ₀ τ =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC, BC.Value.AllValidLifetimes]
+          exact ⟨hal.1, hal.2.2⟩
       | box inner =>
           simp only [Value.toBC, BC.Value.AllValidLifetimes]
           exact ih (sizeOf inner) (by

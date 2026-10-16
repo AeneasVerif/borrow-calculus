@@ -25,8 +25,10 @@ theorem layout_compat_of_wellFormed
     -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
     sorry
   | mutBorrow hv hw' hp hc ihp ihc =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv
+      subst hw'
+      simp only [BC.Value.WellFormedL] at hw
+      exact .mutBorrow rfl rfl (ihp hw.2.1) (ihc hw.2.2)
   | shrBorrow hv hw' h ih =>
       subst hv
       subst hw'

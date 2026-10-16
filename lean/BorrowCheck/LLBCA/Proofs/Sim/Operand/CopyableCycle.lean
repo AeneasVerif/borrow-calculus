@@ -109,11 +109,11 @@ private theorem bcValues_allValid_get {Γ : LftCtx} :
       intro h i hi
       cases i with
       | zero =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          rw [BC.Values.AllValidLifetimes] at h
+          exact h.1
       | succ i =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          rw [BC.Values.AllValidLifetimes] at h
+          exact ih h.2 i (by simpa using hi)
 
 /-- The *live* bridge from `BC.Copyable` to `BC.Value.CopyableD`. The two
     predicates differ only on a shared borrow, where `Copyable` demands
@@ -127,8 +127,14 @@ private theorem copyableD_of_copyable_live {Γ : LftCtx} {Δ₀ : BC.TyVarCtx} :
   | lit heq => subst heq; trivial
   | var heq hcopy => subst heq; exact hcopy
   | shrBorrow heq =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      rename_i b _
+      subst heq
+      simp only [BC.Value.CopyableD]
+      refine ⟨fun hdead => ?_, fun _ h => by cases h⟩
+      have hlive : BC.LftLive Γ b := by
+        rw [BC.Value.AllValidLifetimes] at hal
+        simpa [BC.LftLiveOpt] using hal.1
+      exact hdead.not_live hlive
   | tuple heq _ ih =>
       subst heq
       simp only [BC.Value.CopyableD]
@@ -136,14 +142,18 @@ private theorem copyableD_of_copyable_live {Γ : LftCtx} {Δ₀ : BC.TyVarCtx} :
       exact BC.Values.CopyableD_of_get
         (fun i hi => ih i hi (bcValues_allValid_get hal i hi))
   | shrLoan heq _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst heq
+      simp only [BC.Value.CopyableD]
+      rw [BC.Value.AllValidLifetimes] at hal
+      exact ih hal.2
   | symbolic heq =>
       subst heq
       trivial
   | ifThenElse heq h₀ h₁ ih₀ ih₁ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst heq
+      simp only [BC.Value.CopyableD]
+      rw [BC.Value.AllValidLifetimes] at hal
+      exact ⟨ih₀ hal.1, ih₁ hal.2⟩
   | fnPtr heq =>
       subst heq
       trivial

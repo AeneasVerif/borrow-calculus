@@ -23,8 +23,96 @@ private theorem Env.resolveReserved_identity_weak
     (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b_0 f_b current) Ω₂) :
     Ω₂.WeakWellFormed D Δ Γ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  have hlinks := identity_links D Δ Γ Ω.loanSet current
+  have hlwf := hs.read hl
+  have hbw := hs.read hb
+  have hlatest := weak_latestFuture hbw.2.2.2.2.1.toL (fun _x _hx => ⟨(hbw.2.2.2.2.2 _x _hx).1.toL, (hbw.2.2.2.2.2 _x _hx).2⟩)
+  have hcurrent : CompatType D current f_b := by
+    change BC.Compat D current.toBC f_b
+    rw [hto]
+    exact hlatest.2.symm.trans hbw.1.symm
+  have hnLoan : (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).WeakWellFormed D Δ := hlwf.2
+  have hcLoan : BC.Compat D
+      (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC
+      (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).toBC := by
+    cases vis with
+    | false => exact .refl (by simp only [Value.toBC])
+    | true => exact .refl (by simp only [Value.toBC]; rfl)
+  have hnBorrow : (Value.mutBorrow ℓ β₀ β_b f_b_0 f_b current).WeakWellFormed D Δ :=
+    ⟨hcurrent, hlwf.1, hbw.2.1, hbw.2.2.1, hbw.2.2.2.1⟩
+  have hcBorrow : BC.Compat D (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b).toBC
+      (Value.mutBorrow ℓ β₀ β_b f_b_0 f_b current).toBC :=
+    .refl (by simp only [Value.toBC, hto])
+  have hb₁ := (hwl.read_disjoint hdisj).mpr hb
+  have hbindings₁ := hwl.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hnLoan hl hcLoan
+  have hbindings₂ := hwb.weak_bindings hs.declsWf hs.tyVarsWf hbindings₁ hnBorrow hb₁ hcBorrow
+  have hfuture := hs.crlCrbCompat hl hb
+  refine ⟨hs.declsWf, hs.tyVarsWf, hbindings₂,
+    Env.resolveReserved_loanUnique hs.loanUnique hl hdisj hwl hwb
+      (views := []) (Αs := ∅) rfl hlinks,
+    Env.resolveReserved_borrowUnique hs.borrowUnique hl hb hdisj hwl hwb hlinks,
+    ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro π visible k a₀ a future suffix hr
+    rcases Env.resolveReserved_mutLoan_origin hl hwl hwb hlinks hr with ⟨hpath, he⟩ |
+      ⟨π₀, visible₀, a₁, suffix₀, ho⟩
+    · cases he
+      exact ⟨π_b, β₀, β_b, f_b_0, f_b, current, hwb.readback, hfuture⟩
+    · obtain ⟨ρ, b₀, b, p₀, p', c, hbr, hc⟩ := hs.mlToMb ho
+      obtain ⟨ρ', b', p'', c', hbr', hp⟩ :=
+        Env.resolveReserved_mutBorrow_target hl hb hdisj hwl hwb hlinks hbr
+      exact ⟨ρ', b₀, b', p₀, p'', c', hbr',
+        hc.trans (hp.toCompatRec hs.declsWf ((hbr'.weak_value hbindings₂).2.2.1).toL).symm⟩
+  · intro π k b₀ b p₀ p' c hr
+    rcases Env.resolveReserved_mutBorrow_origin hl hwl hwb hlinks hr with ⟨hpath, he⟩ |
+      ⟨π₀, b', p'', c', ho, hp⟩
+    · cases he
+      exact ⟨π_l, vis, β₀, β_l, f_l, ts_l,
+        (hwb.read_disjoint hdisj.symm).mpr hwl.readback, hfuture⟩
+    · obtain ⟨ρ, visible, a₀, a, future, suffix, hl', hc⟩ := hs.mbToMl ho
+      obtain ⟨ρ', visible', a', suffix', hl''⟩ :=
+        Env.resolveReserved_mutLoan_target hl hb hdisj hwl hwb hlinks hl'
+      exact ⟨ρ', visible', a₀, a', future, suffix', hl'',
+        hc.trans (hp.toCompatRec hs.declsWf ((hr.weak_value hbindings₂).2.2.1).toL).symm⟩
+  · intro π visible k A a future suffix hr
+    obtain ⟨π₀, visible₀, a₀, suffix₀, ho⟩ :=
+      Env.resolveReserved_cml_origin hl hwl hwb hlinks hr
+    obtain ⟨ρ, b, p'₀, p', c₀, c, body, hbr, hc⟩ := hs.cmlToCmb ho
+    obtain ⟨ρ', b', p''₀, p'', c'₀, c', body', hbr', ht⟩ :=
+      Env.resolveReserved_cmb_target hl hb hdisj hwl hwb hto hlinks hbr
+    exact ⟨ρ', b', p''₀, p'', c'₀, c', body', hbr',
+      (ht.toCompatRec hs.declsWf (hbr'.weak_value hbindings₂).2.2.1.toBC).trans hc⟩
+  · intro π k A b p'₀ p' c₀ c body hr
+    obtain ⟨π₀, b₀, q₀, q, d₀, d, body₀, ho, ht⟩ :=
+      Env.resolveReserved_cmb_origin hl hb hdisj hwl hwb hto hlinks hr
+    obtain ⟨ρ, visible, a, future, suffix, hl', hc⟩ := hs.cmbToCml ho
+    obtain ⟨ρ', visible', a', suffix', hl''⟩ :=
+      Env.resolveReserved_cml_target hl hb hdisj hwl hwb hlinks hl'
+    exact ⟨ρ', visible', a', future, suffix', hl'',
+      (ht.toCompatRec hs.declsWf (hr.weak_value hbindings₂).2.2.1.toBC).trans hc⟩
+  · intros; rename_i hl' hb'
+    obtain ⟨ρ_l, vl, dl, hl₀, hdl, hrel_l, hne_l⟩ :=
+      Env.resolveReserved_reserved_origin hs.loanUnique hs.borrowUnique
+        hl hb hdisj hwl hwb hto hlinks hl' rfl
+    obtain ⟨ρ_b, vb, db, hb₀, hdb, hrel_b, hne_b⟩ :=
+      Env.resolveReserved_reserved_origin hs.loanUnique hs.borrowUnique
+        hl hb hdisj hwl hwb hto hlinks hb' rfl
+    have hheads_l := WeakHeads.reserved_transport hdl hrel_l.1 hrel_l.2.2.2
+    have hheads_b := WeakHeads.reserved_transport hdb hrel_b.1 hrel_b.2.2.2
+    have hwl' := hl'.weak_value hbindings₂
+    have hwb' := hb'.weak_value hbindings₂
+    exact hs.reserved_heads hl₀ hb₀ hheads_l.1 hheads_b.2 hwl'.2.2.2.2.1.toL hwb'.1 hwb'.2.2.1.toL
+  · intros; rename_i hl' hb'
+    obtain ⟨ρ_l, vl, dl, hl₀, hdl, hrel_l, hne_l⟩ :=
+      Env.resolveReserved_reserved_origin hs.loanUnique hs.borrowUnique
+        hl hb hdisj hwl hwb hto hlinks hl' rfl
+    obtain ⟨ρ_b, vb, db, hb₀, hdb, hrel_b, hne_b⟩ :=
+      Env.resolveReserved_reserved_origin hs.loanUnique hs.borrowUnique
+        hl hb hdisj hwl hwb hto hlinks hb' rfl
+    have hheads_l := WeakHeads.reserved_transport hdl hrel_l.1 hrel_l.2.2.2
+    have hheads_b := WeakHeads.reserved_transport hdb hrel_b.1 hrel_b.2.2.2
+    have hwl' := hl'.weak_value hbindings₂
+    have hwb' := hb'.weak_value hbindings₂
+    exact hs.cyclic_reserved_heads hl₀ hb₀ hheads_l.1 hheads_b.2 hwl'.2.1.toL hwb'.1 hwb'.2.1.toL
 
 theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω')
@@ -64,8 +152,14 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hsource := hs.read hr
       have hnew : (Value.activatedResBorrow α' p β' f vb).WeakWellFormed D Δ := by
         refine ⟨?_, hsource.2.1, ?_⟩
-        · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+        · obtain ⟨h₁, h₂, h₃, -, -⟩ := BC.Value.WellFormed.resBorrow_iff.mp hsource.1
+          refine BC.Value.WellFormed.resBorrow_iff.mpr ⟨h₁, h₂, h₃, ?_, ?_⟩
+          · cases α' with
+            | none => trivial
+            | some _ => trivial
+          · cases β' with
+            | none => trivial
+            | some _ => trivial
         · exact hsource.2.2.trans (.mutBorrow rfl rfl (.refl rfl) (.refl rfl))
       apply hw.weak_runtime_metadata hr hs hnew
       · simp only [Value.toBC]
@@ -98,8 +192,14 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hsource := hs.read hr
       have hnew : (Value.activatedResLoan α' p c β' f vl).WeakWellFormed D Δ := by
         refine ⟨?_, hsource.2.1, ?_⟩
-        · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+        · obtain ⟨h₁, h₂, h₃, h₄, h₅, -, -⟩ := BC.Value.WellFormed.resLoan_iff.mp hsource.1
+          refine BC.Value.WellFormed.resLoan_iff.mpr ⟨h₁, h₂, h₃, h₄, h₅, ?_, ?_⟩
+          · cases α' with
+            | none => trivial
+            | some _ => trivial
+          · cases β' with
+            | none => trivial
+            | some _ => trivial
         · exact hsource.2.2.trans
             ((BC.Compat.mutLoan rfl (.refl rfl)).trans (BC.Compat.mutLoan rfl (.refl rfl)).symm)
       apply hw.weak_runtime_metadata hr hs hnew

@@ -223,8 +223,9 @@ theorem Value.WellFormed.fnPtr_visible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (h : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead) :
     BC.Value.WellFormedL D Δ.toBC τ_fn := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  obtain ⟨f_d, hf, hlen, n, C₀, τs_fn, τ', heq, hsig, hwfn, hwτ, hsym, hval, hmove, hforget,
+    hcall, hγ, hss, hw₀, hshape⟩ := h
+  exact hwfn.toL
 
 /-- The pinned initial visible type of a well-formed function pointer is a
     well-formed shared subtype of its visible type. -/
@@ -234,8 +235,9 @@ theorem Value.WellFormed.fnPtr_pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     (h : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead) :
     BC.SharedSubtype D Δ.toBC Γ τ_fn_0 τ_fn ∧ BC.Value.WellFormedL D Δ.toBC τ_fn_0 ∧
       ∃ n C τs_0 τ'_0, τ_fn_0 = .fnPtr n C τs_0 τ'_0 := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  obtain ⟨f_d, hf, hlen, n, C₀, τs_fn, τ', heq, hsig, hwfn, hwτ, hsym, hval, hmove, hforget,
+    hcall, hγ, hss, hw₀, hshape⟩ := h
+  exact ⟨hss, hw₀.toL, n, C₀, τs_fn, τ', heq⟩
 
 /-- The visible type of a well-formed function pointer is a function-pointer
     type. -/
@@ -244,8 +246,26 @@ theorem Value.WellFormed.fnPtr_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (h : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead) :
     ∃ n C τs' τ', τ_fn = .fnPtr n C τs' τ' := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  obtain ⟨f_d, hf, hlen, n, C₀, τs_fn, τ', heq, hsig, hwfn, hwτ, hsym, hval, hmove, hforget,
+    hcall, hγ, hss, hw₀, hshape⟩ := h
+  exact hshape
+
+/-- The heads a function-pointer visible type cannot have: everything but a
+    function-pointer type, a bottom, or a type variable. -/
+def fnPtrForeignHead : BC.Value → Bool
+  | .fnPtr .. | .bot _ | .var _ => false
+  | _ => true
+
+/-- A well-formed function pointer is never seen by BC through a structural,
+    borrow, loan, literal, symbolic or conditional type: its visible type is a
+    function-pointer type. -/
+theorem Value.WellFormed.fnPtr_visible_absurd {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {f : String}
+    {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+    (h : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead)
+    (hhead : fnPtrForeignHead τ_fn = true) : False := by
+  obtain ⟨n, C, τs', τ', rfl⟩ := h.fnPtr_shape
+  simp [fnPtrForeignHead] at hhead
 
 /-- Ending the dead lifetimes of a type whose lifetimes are valid changes
     nothing (layout annotations are left alone). -/
@@ -304,13 +324,14 @@ theorem endLftArgs_eq_mapFree (Ξ : LftCtx) (κs : List (Option BC.LftVar)) :
   refine List.map_congr_left (fun κ _ => ?_)
   rcases κ with _ | (a | b)
   · simp [BC.LftVar.mapFree, BC.LftDead.empty]
-  · by_cases hd : BC.LftDead Ξ (some (BC.LftVar.free a))
-    · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
-    · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · have hc : ((some a : Option Lifetime) : Option BC.LftVar) = some (BC.LftVar.free a) := rfl
+    by_cases hd : BC.LftDead Ξ (some (BC.LftVar.free a))
+    · simp only [BC.LftCtx.endLft, BC.LftVar.mapFree, hc, hd, if_true]
+      rfl
+    · simp only [BC.LftCtx.endLft, BC.LftVar.mapFree, hc, hd, if_false]
+      rfl
+  · have hnd : ¬ BC.LftDead Ξ (some (BC.LftVar.bound b)) := fun h => by cases h
+    simp only [BC.LftCtx.endLft, BC.LftVar.mapFree, hnd, if_false]
 
 
 
@@ -1005,9 +1026,7 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         Forgettable D Δ Γ Α' inside v)
   case literalValue => intros; trivial
   case symbolicElim => intros; trivial
-  case symbolicSubtype =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
   case fnPtr => intros; trivial
   case fnPtr => intros; exact .fnPtr (by assumption)
@@ -1714,8 +1733,20 @@ theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
               omega
             omega
         | tuple vs =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            have listKey : ∀ vs : List Value,
+                Values.Frozen Γ vs →
+                sizeOf (Value.tuple vs) < n + 1 →
+                Values.Frozen Γ' vs := by
+              intro vs
+              induction vs with
+              | nil =>
+                  intro h hsize
+                  trivial
+              | cons v vs ihTail =>
+                  intro h hsize
+                  exact ⟨ih h.1 (by simp at hsize; omega),
+                    ihTail h.2 (by simp at hsize ⊢; omega)⟩
+            exact listKey vs h hsize
         | mutLoan _ _ _ _ _ _ =>
             exact ⟨hΓΓ' h.1, hΓΓ' h.2.1,
               BCValueAllFrozenDeep.mono hΓΓ' h.2.2.1,
@@ -2427,11 +2458,11 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             have hv := ih hwf.1 (by simp at hsize; omega)
             cases b with
             | false =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.WellFormedL.ifThenElse_iff]
+                exact ⟨hwf.2.2.1.symm, hwf.2.1.toL, hv⟩
             | true =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                simp only [Value.toBC, ↓reduceIte, BC.Value.WellFormedL.ifThenElse_iff]
+                exact ⟨hwf.2.2.1, hv, hwf.2.1.toL⟩
         | var name v =>
             obtain ⟨τ, hlookup, _⟩ := hwf
             simpa only [Value.toBC, BC.Value.WellFormedL.var_iff,
@@ -2461,10 +2492,8 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                images are well formed for the same reason. -/
             have hlatest : BC.Value.WellFormedL D Δ.toBC (latestFuture τ_f τs) := by
               rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
+              · rw [heq]; exact (hwf.2.2.2.1).toL
+              · exact (hwf.2.2.2.2 _ hmem).toL
             cases vis with
             | false =>
                 simp only [Value.toBC]
@@ -2473,21 +2502,21 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 simp only [Value.toBC, BC.Value.WellFormedL.mutLoan_iff]
                 exact hlatest
         | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            have hcompat := hwf.2.1
+            simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff]
+            refine ⟨?_, hwf.2.2.2.2.toL, ih hwf.2.2.2.1 (by simp_all; omega)⟩
+            exact hcompat.symm
         | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff]
+            exact ⟨hwf.1, hwf.2.2.1.toL, hwf.2.2.2.1.toL⟩
         | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
             /- Exactly as for `mutLoan`: the visible image is the BC mutable
                loan over the latest future view, the hidden image is that view
                itself. -/
             have hlatest : BC.Value.WellFormedL D Δ.toBC (latestFuture τ_f τs) := by
               rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
+              · rw [heq]; exact (hwf.2.2.2.1).toL
+              · exact (hwf.2.2.2.2 _ hmem).toL
             cases vis with
             | false =>
                 simp only [Value.toBC]
@@ -2496,15 +2525,15 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 simp only [Value.toBC, BC.Value.WellFormedL.mutLoan_iff]
                 exact hlatest
         | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            /- A cyclic mutable borrow converts like a dead one: BC sees the
+               stored promise/current pair only. -/
+            simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff]
+            exact ⟨hwf.1, hwf.2.2.2.2.1.toL, hwf.2.2.2.2.2.1.toL⟩
         | virtualMutLoan α₀ α v τ_f τs =>
             simp only [Value.toBC, BC.Value.WellFormedL.mutLoan_iff]
             rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
-            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
-            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+            · rw [heq]; exact (hwf.2.2.2.2.2.1).toL
+            · exact (hwf.2.2.2.2.2.2 _ hmem).toL
         | fakeMutLoan α v =>
             change v.WellFormed D Δ Γ Α allowDead at hwf
             simp only [Value.toBC, BC.Value.WellFormedL.mutLoan_iff]
@@ -2527,61 +2556,59 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 simp only [Value.toBC, BC.Value.WellFormedL.shrLoan_iff]
                 exact hinner
         | shrBorrow ℓ α₀ τ₀ α τ =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.toBC, BC.Value.WellFormedL.shrBorrow_iff]
+            exact (hwf.2.2.2).toL
         | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
             obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := hwf
             have hlatest : (latestFuture τ_f τs).WellFormedL D Δ.toBC := by
               rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
+              · rw [heq]; exact (hf).toL
+              · exact (hts _ hmem).toL
             cases res with
             | false =>
                 cases vis with
                 | false => simpa only [Value.toBC] using hlatest
                 | true => simpa only [Value.toBC, BC.Value.WellFormedL.mutLoan_iff] using hlatest
             | true =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                simp only [Value.toBC, BC.Value.WellFormedL.resLoan_iff]
+                have hfl := BC.Compat.ofShapeRec hf.toL hlatest hs.latestFuture_shape.symm
+                exact ⟨hcp.symm, hpf.trans hfl, hp.toL, ih hc (by simp at hsize; omega), hlatest⟩
         | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
             obtain ⟨ha, hb, hab, hres, hs, hc, hpin, hp, hf, hts⟩ := hwf
             have hlatest : (latestFuture τ_p τs).WellFormedL D Δ.toBC := by
               rcases List.mem_cons.mp (latestFuture_mem τ_p τs) with heq | hmem
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
+              · rw [heq]; exact (hp).toL
+              · exact (hts _ hmem).toL
             cases res with
             | false =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                simp only [Value.toBC,
+              BC.Value.WellFormedL.mutBorrow_iff]
+                exact ⟨hc.symm, hf.toL, hlatest⟩
             | true =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                simp only [Value.toBC, BC.Value.WellFormedL.resBorrow_iff]
+                exact ⟨hc, hlatest, hf.toL⟩
         | activatedResLoan =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simpa only [Value.toBC] using hwf.2.1.toL
         | activatedResBorrow =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simpa only [Value.toBC] using hwf.1.toL
         | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
             have hlatest : (latestFuture τ_f τs).WellFormedL D Δ.toBC := by
               rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
+              · rw [heq]; exact (hwf.2.2.2.2.2.1).toL
+              · exact (hwf.2.2.2.2.2.2 _ hmem).toL
             cases vis with
             | false => simpa only [Value.toBC] using hlatest
             | true => simpa only [Value.toBC, BC.Value.WellFormedL.mutLoan_iff] using hlatest
         | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.toBC,
+              BC.Value.WellFormedL.mutBorrow_iff]
+            refine ⟨hwf.2.2.1, hwf.2.2.2.2.2.1.toL, ?_⟩
+            rcases List.mem_cons.mp (latestFuture_mem τ_p τs) with heq | hmem
+            · rw [heq]; exact (hwf.2.2.2.2.2.2.1).toL
+            · exact (hwf.2.2.2.2.2.2.2 _ hmem).toL
         | deadShrBorrow α τ₀ τ =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.toBC, BC.Value.WellFormedL.shrBorrow_iff]
+            exact (hwf.2.1).toL
         | box v =>
             change v.WellFormed D Δ Γ Α allowDead at hwf
             simp only [Value.toBC, BC.Value.WellFormedL.box_iff]
@@ -2591,14 +2618,46 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         | bot v_inner τ =>
             cases v_inner with
             | none =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                simp only [Value.toBC, BC.Value.WellFormedL.bot_iff]
+                exact (show BC.Value.WellFormed D Δ.toBC τ from hwf).toL
             | some v =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                simp only [Value.toBC, BC.Value.WellFormedL.bot_iff]
+                exact (hwf.2.2.2).toL
         | adt T n? cons αs τs vs =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hmatch⟩, hvs, hwfa⟩ := hwf
+            have hfields : ∀ k (hk : k < vs.length),
+                BC.Value.WellFormedL D Δ.toBC vs[k].toBC := by
+              intro k hk
+              refine ih (Values.WellFormed.get hvs k hk) ?_
+              have hcomponent := Values.getElem_sizeOf_lt vs k hk
+              simp only [Value.adt.sizeOf_spec] at hsize
+              omega
+            cases cons with
+            | true =>
+                have hnone := hshape.mp rfl
+                subst αs
+                simp only [Option.getD_none] at hmatch
+                obtain ⟨hmlt, hrest⟩ := hmatch
+                obtain ⟨hlenf, hcompat, _⟩ := hrest _ rfl
+                simp only [Value.toBC]
+                refine BC.Value.WellFormedL.cons_iff.mpr
+                  ⟨fun τ hτ => (hwfa τ hτ).toL, ⟨T_d, hd, hlenτ.symm, hmlt, ?_, ?_⟩, ?_⟩
+                · simpa [List.length_map] using (replicate_coe T_d.lifetimes.length ▸ hlenf).symm
+                · intro k hk hk'
+                  simp only [List.length_map] at hk'
+                  have hc := hcompat k hk' (by omega)
+                  simpa only [List.getElem_map, replicate_coe] using hc.symm
+                · intro υ hυ
+                  obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
+                  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
+                  exact hfields k hk
+            | false =>
+                cases αs with
+                | none => simp at hshape
+                | some αs =>
+                    simp only [Value.toBC, BC.Value.WellFormedL.adt_iff]
+                    exact ⟨⟨T_d, hd, (length_coe αs).trans (hlenα αs rfl) |>.symm, hlenτ.symm⟩,
+                      fun τ hτ => (hwfa τ hτ).toL⟩
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 /-- The BC type a well-formed LLBCα value is compatible with satisfies the
@@ -2620,11 +2679,23 @@ theorem deadMutBorrow_wf_inv {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value}
     (h : (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c).WellFormed D Δ Γ Α allowDead) :
     BC.Compat D τ_p τ_c ∧ BC.Value.WellFormedL D Δ.toBC τ_p ∧
-      BC.Value.WellFormedL D Δ.toBC τ_c := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+      BC.Value.WellFormedL D Δ.toBC τ_c :=
+  ⟨h.1, h.2.2.1.toL, h.2.2.2.1.toL⟩
 
+theorem deadShrBorrow_wf_inv {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+    {allowDead : Bool}
+    {α : Option Lifetime} {τ_b_0 τ_b : BC.Value}
+    (h : (Value.deadShrBorrow α τ_b_0 τ_b).WellFormed D Δ Γ Α allowDead) :
+    BC.Value.WellFormedL D Δ.toBC τ_b :=
+  h.2.1.toL
 
+theorem bot_wf_inv {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+    {allowDead : Bool} {τ₀ : BC.Value} {v? : Option Value}
+    (h : (Value.bot v? τ₀).WellFormed D Δ Γ Α allowDead) :
+    BC.Value.WellFormedL D Δ.toBC τ₀ := by
+  cases v? with
+  | none => exact (show BC.Value.WellFormed D Δ.toBC τ₀ from h).toL
+  | some _ => exact (h.2.2.2).toL
 
 
 /-- Every stored future view of a well-formed concrete mutable loan is a well
@@ -2635,10 +2706,34 @@ theorem mutLoan_wf_view {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {vis : Bo
     (h : (Value.mutLoan vis ℓ α₀ α τ_f τs).WellFormed D Δ Γ Α allowDead)
     (hmem : τ_view ∈ τ_f :: τs) :
     BC.Value.WellFormedL D Δ.toBC τ_view := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  rcases List.mem_cons.mp hmem with heq | hmem'
+  · rw [heq]; exact (h.2.2.2.1).toL
+  · exact (h.2.2.2.2 _ hmem').toL
 
+/-- Every stored future view of a well-formed cyclic mutable loan is a well
+    formed BC type. -/
+theorem cyclicMutLoan_wf_view {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+    {vis : Bool} {allowDead : Bool}
+    {ℓ : LoanId} {α : Option Lifetime} {τ_f τ_view : BC.Value}
+    {τs : List BC.Value}
+    (h : (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).WellFormed D Δ Γ Α allowDead)
+    (hmem : τ_view ∈ τ_f :: τs) :
+    BC.Value.WellFormedL D Δ.toBC τ_view := by
+  rcases List.mem_cons.mp hmem with heq | hmem'
+  · rw [heq]; exact (h.2.2.2.1).toL
+  · exact (h.2.2.2.2 _ hmem').toL
 
+/-- Every stored future view of a well-formed virtual mutable loan is a well
+    formed BC type. -/
+theorem virtualMutLoan_wf_view {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+    {allowDead : Bool}
+    {α₀ α : Lifetime} {v : Value} {τ_f τ_view : BC.Value} {τs : List BC.Value}
+    (h : (Value.virtualMutLoan α₀ α v τ_f τs).WellFormed D Δ Γ Α allowDead)
+    (hmem : τ_view ∈ τ_f :: τs) :
+    BC.Value.WellFormedL D Δ.toBC τ_view := by
+  rcases List.mem_cons.mp hmem with heq | hmem'
+  · rw [heq]; exact (h.2.2.2.2.2.1).toL
+  · exact (h.2.2.2.2.2.2 _ hmem').toL
 
 /-! ### The lifetime-context-independent part of `Value.WellFormed`
 
@@ -2665,8 +2760,8 @@ def Value.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → Prop
       BC.Value.WellFormedL D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormedL D Δ.toBC τ
   | .mutBorrow _ _ _ _ τ_p v =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      CompatType D v τ_p ∧
+      BC.Value.WellFormedL D Δ.toBC τ_p ∧ v.BCWellFormed D Δ
   | .deadMutBorrow _ _ τ_p τ_c_0 τ_c =>
       BC.Compat D τ_p τ_c ∧
       BC.Value.WellFormedL D Δ.toBC τ_p ∧ BC.Value.WellFormedL D Δ.toBC τ_c ∧
@@ -2687,8 +2782,7 @@ def Value.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → Prop
       BC.Value.WellFormedL D Δ.toBC τ_fn ∧ ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .shrLoan _ _ _ v => v.BCWellFormed D Δ
   | .shrBorrow _ _ τ₀ _ τ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      BC.Value.WellFormedL D Δ.toBC τ₀ ∧ BC.Value.WellFormedL D Δ.toBC τ
   | .deadShrBorrow _ τ₀ τ => BC.Value.WellFormedL D Δ.toBC τ ∧ BC.Value.WellFormedL D Δ.toBC τ₀
   | v@(.resLoan _ _ _ _ τ_p v_c _ _ _ τ_f τs) =>
       v.toBC.WellFormedL D Δ.toBC ∧ v_c.BCWellFormed D Δ ∧
@@ -2700,16 +2794,16 @@ def Value.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → Prop
       τ_p.WellFormedL D Δ.toBC ∧ τ_f.WellFormedL D Δ.toBC ∧
       ∀ τ ∈ τs, τ.WellFormedL D Δ.toBC
   | v@(.activatedResLoan _ _ _ _ _ v_l) =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      v.toBC.WellFormedL D Δ.toBC ∧ v_l.BCWellFormed D Δ
   | v@(.activatedResBorrow _ _ _ _ v_b) =>
       v.toBC.WellFormedL D Δ.toBC ∧ v_b.BCWellFormed D Δ
   | v@(.cyclicResLoan _ _ _ _ _ τ_f τs v_c) =>
       v.toBC.WellFormedL D Δ.toBC ∧ v_c.BCWellFormed D Δ ∧
       τ_f.WellFormedL D Δ.toBC ∧ ∀ τ ∈ τs, τ.WellFormedL D Δ.toBC
   | v@(.cyclicResBorrow _ _ _ _ _ τ_f τ_p τs) =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      v.toBC.WellFormedL D Δ.toBC ∧
+      τ_f.WellFormedL D Δ.toBC ∧ τ_p.WellFormedL D Δ.toBC ∧
+      ∀ τ ∈ τs, τ.WellFormedL D Δ.toBC
   | .box v => v.BCWellFormed D Δ
   | .adt T n cons αs? τs vs =>
       (∃ T_d, D.HasTypeDecl T T_d ∧
@@ -2771,12 +2865,11 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
                 ihTail hws.2 (by simp at hsz; omega)⟩
         cases v with
         | fnPtr f τs τ_fn =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            obtain ⟨_, _, _, _, _, _, _, _, _, hvis, hwfτ, _⟩ := hwf
+            exact ⟨hvis.toL, hwfτ⟩
         | lit q lv => simp only [Value.BCWellFormed]
         | ifThenElse s b v τ_i_0 τ =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            exact ⟨ih hwf.1 (by simp at hsize; omega), hwf.2.1.toL, hwf.2.2.1, hwf.2.2.2.2.toL⟩
         | var name w =>
             obtain ⟨τ, hlookup, hw, _, _, hwfτ, _⟩ := hwf
             simp only [Value.BCWellFormed]
@@ -2787,23 +2880,29 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
             exact listKey vs hwf (by
               simp only [Value.tuple.sizeOf_spec] at hsize; omega)
         | mutLoan vis ℓ α₀ α τ_f τs =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.BCWellFormed]
+            exact ⟨hwf.2.2.2.1.toL, fun τ hτ => (hwf.2.2.2.2 τ hτ).toL⟩
         | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.BCWellFormed]
+            exact ⟨hwf.2.1, hwf.2.2.2.2.toL, ih hwf.2.2.2.1 (by
+              simp only [Value.mutBorrow.sizeOf_spec] at hsize; omega)⟩
         | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.BCWellFormed]
+            exact ⟨hwf.1, hwf.2.2.1.toL, hwf.2.2.2.1.toL, hwf.2.2.2.2.2.2.toL⟩
         | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.BCWellFormed]
+            exact ⟨hwf.2.2.2.1.toL, fun τ hτ => (hwf.2.2.2.2 τ hτ).toL⟩
         | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.BCWellFormed]
+            exact ⟨hwf.1, hwf.2.2.2.2.1.toL, hwf.2.2.2.2.2.1.toL,
+              ih hwf.2.2.2.1 (by
+                simp only [Value.cyclicMutBorrow.sizeOf_spec] at hsize
+                omega), hwf.2.2.2.2.2.2.2.2.toL⟩
         | virtualMutLoan α₀ α w τ_f τs =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.BCWellFormed]
+            exact ⟨ih hwf.1 (by
+                simp only [Value.virtualMutLoan.sizeOf_spec] at hsize; omega),
+              hwf.2.2.2.2.2.1.toL, fun τ hτ => (hwf.2.2.2.2.2.2 τ hτ).toL⟩
         | fakeMutLoan α w =>
             change w.WellFormed D Δ Γ Α allowDead at hwf
             simp only [Value.BCWellFormed]
@@ -2814,44 +2913,50 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
             exact ih hwf.2 (by
               simp only [Value.shrLoan.sizeOf_spec] at hsize; omega)
         | shrBorrow ℓ α₀ τ₀ α τ =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.BCWellFormed]
+            exact ⟨hwf.2.2.1.toL, hwf.2.2.2.toL⟩
         | resLoan =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            have hbc := hwf.toBC
+            obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := hwf
+            simp only [Value.BCWellFormed]
+            exact ⟨hbc, ih hc (by simp at hsize; omega), hcp, hpf, hp.toL, hf.toL, fun τ hτ => (hts τ hτ).toL⟩
         | resBorrow =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            exact ⟨hwf.toBC, hwf.2.2.2.2.2.2.2.1.toL, hwf.2.2.2.2.2.2.2.2.1.toL,
+              fun τ hτ => (hwf.2.2.2.2.2.2.2.2.2 τ hτ).toL⟩
         | activatedResLoan =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            exact ⟨hwf.toBC, ih hwf.2.2.1 (by simp at hsize; omega)⟩
         | activatedResBorrow =>
             exact ⟨hwf.toBC, ih hwf.2.1 (by simp at hsize; omega)⟩
         | cyclicResLoan =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            exact ⟨hwf.toBC, ih hwf.2.2.2.1 (by simp at hsize; omega), hwf.2.2.2.2.2.1.toL,
+              fun τ hτ => (hwf.2.2.2.2.2.2 τ hτ).toL⟩
         | cyclicResBorrow =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
-        | deadShrBorrow α τ₀ τ =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            exact ⟨hwf.toBC, hwf.2.2.2.2.2.1.toL, hwf.2.2.2.2.2.2.1.toL,
+              fun τ hτ => (hwf.2.2.2.2.2.2.2 τ hτ).toL⟩
+        | deadShrBorrow α τ₀ τ => simp only [Value.BCWellFormed]; exact ⟨hwf.2.1.toL, hwf.2.2.2.toL⟩
         | box w =>
             change w.WellFormed D Δ Γ Α allowDead at hwf
             simp only [Value.BCWellFormed]
             exact ih hwf (by
               simp only [Value.box.sizeOf_spec] at hsize; omega)
         | adt T n cns αs τs vs =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnlt, hrest⟩, hvs, hwfa⟩ := hwf
+            simp only [Value.BCWellFormed]
+            refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnlt, fun τf hτf =>
+                ⟨(hrest τf hτf).1, (hrest τf hτf).2.1⟩⟩, fun τ hτ => (hwfa τ hτ).toL,
+              listKey vs hvs (by
+                simp only [Value.adt.sizeOf_spec] at hsize; omega)⟩
         | bot inner τ =>
             cases inner with
             | none =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                simp only [Value.BCWellFormed]
+                exact (show BC.Value.WellFormed D Δ.toBC τ from hwf).toL
             | some w =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                simp only [Value.BCWellFormed]
+                exact ⟨hwf.2.2.2.toL, ih hwf.2.2.1 (by
+                  simp only [Value.bot.sizeOf_spec,
+                    Option.some.sizeOf_spec] at hsize
+                  omega)⟩
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 /-- **The BC conversion of a value whose embedded BC types are well formed is a
@@ -2893,8 +2998,24 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
             simpa only [Value.toBC, BC.Value.WellFormedL.var_iff,
               TyVarCtx.toBC] using ⟨τ, hlookup⟩
         | tuple vs =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            have listKey : ∀ vs : List Value,
+                Values.BCWellFormed D Δ vs →
+                sizeOf vs < n + 1 →
+                ∀ w ∈ vs, BC.Value.WellFormedL D Δ.toBC w.toBC := by
+              intro vs
+              induction vs with
+              | nil => intro _ _ w hw; simp at hw
+              | cons w ws ihTail =>
+                  intro hws hsz u hu
+                  rcases List.mem_cons.mp hu with rfl | hmem
+                  · exact ih hws.1 (by simp at hsz; omega)
+                  · exact ihTail hws.2 (by simp at hsz; omega) u hmem
+            simp only [Value.toBC, BC.Value.WellFormedL.tuple_iff]
+            intro τ hτ
+            obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hτ
+            exact listKey vs hwf (by
+              simp only [Value.tuple.sizeOf_spec] at hsize
+              omega) w hw
         | mutLoan vis ℓ α₀ α τ_f τs =>
             /- `toBC`'s visible-ML case and `toBC`'s hidden-ML case differ only by the
                BC mutable-loan wrapper, which carries no BC type of its own. -/
@@ -2904,20 +3025,32 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
               · exact hwf.2 _ hmem
             cases vis with
             | false =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                simp only [Value.toBC]
+                exact hlatest
             | true =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                simp only [Value.toBC, BC.Value.WellFormedL.mutLoan_iff]
+                exact hlatest
         | mutBorrow ℓ α₀ α τ_p w =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            have hcompat := hwf.1
+            simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff]
+            refine ⟨?_, hwf.2.1, ih hwf.2.2 (by
+              simp only [Value.mutBorrow.sizeOf_spec] at hsize; omega)⟩
+            exact hcompat.symm
         | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff]
+            exact ⟨hwf.1, hwf.2.1, hwf.2.2.1⟩
         | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            have hlatest : BC.Value.WellFormedL D Δ.toBC (latestFuture τ_f τs) := by
+              rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
+              · rw [heq]; exact hwf.1
+              · exact hwf.2 _ hmem
+            cases vis with
+            | false =>
+                simp only [Value.toBC]
+                exact hlatest
+            | true =>
+                simp only [Value.toBC, BC.Value.WellFormedL.mutLoan_iff]
+                exact hlatest
         | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c w =>
             simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff]
             exact ⟨hwf.1, hwf.2.1, hwf.2.2.1⟩
@@ -2925,35 +3058,83 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
             simp only [Value.toBC, BC.Value.WellFormedL.mutLoan_iff]
             rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
             · rw [heq]; exact hwf.2.1
-            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+            · exact hwf.2.2 _ hmem
         | fakeMutLoan α w =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            change w.BCWellFormed D Δ at hwf
+            simp only [Value.toBC, BC.Value.WellFormedL.mutLoan_iff]
+            exact ih hwf (by
+              simp only [Value.fakeMutLoan.sizeOf_spec] at hsize; omega)
         | shrLoan vis ℓ α w =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            /- As in `Value.WellFormed.toBC`: the visible image is the BC shared
+               loan over the converted content, the hidden image is that content
+               itself. -/
+            change w.BCWellFormed D Δ at hwf
+            have hinner : BC.Value.WellFormedL D Δ.toBC w.toBC :=
+              ih hwf (by
+                simp only [Value.shrLoan.sizeOf_spec] at hsize; omega)
+            cases vis with
+            | false =>
+                simp only [Value.toBC]
+                exact hinner
+            | true =>
+                simp only [Value.toBC, BC.Value.WellFormedL.shrLoan_iff]
+                exact hinner
         | shrBorrow ℓ α₀ τ₀ α τ =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.toBC, BC.Value.WellFormedL.shrBorrow_iff]
+            exact hwf.2
         | resLoan | resBorrow | activatedResLoan | activatedResBorrow
         | cyclicResLoan | cyclicResBorrow =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            exact hwf.1
         | deadShrBorrow α τ₀ τ =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            simp only [Value.toBC, BC.Value.WellFormedL.shrBorrow_iff]
+            exact hwf.1
         | box w =>
             change w.BCWellFormed D Δ at hwf
             simp only [Value.toBC, BC.Value.WellFormedL.box_iff]
             exact ih hwf (by
               simp only [Value.box.sizeOf_spec] at hsize; omega)
         | bot inner τ =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            cases inner with
+            | none =>
+                simp only [Value.toBC, BC.Value.WellFormedL.bot_iff]
+                exact hwf
+            | some w =>
+                simp only [Value.toBC, BC.Value.WellFormedL.bot_iff]
+                exact hwf.1
         | adt T n cns αs τs vs =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            obtain ⟨hmatch, hwfa, hvs⟩ := hwf
+            obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hmlt, hrest⟩ := hmatch
+            have hfields : ∀ k (hk : k < vs.length),
+                BC.Value.WellFormedL D Δ.toBC vs[k].toBC := by
+              intro k hk
+              refine ih (Values.BCWellFormed.get hvs k hk) ?_
+              have hcomponent := Values.getElem_sizeOf_lt vs k hk
+              simp only [Value.adt.sizeOf_spec] at hsize
+              omega
+            cases cns with
+            | true =>
+                have hnone := hshape.mp rfl
+                subst αs
+                simp only [Option.getD_none] at hrest
+                obtain ⟨hlenf, hcompat⟩ := hrest _ rfl
+                simp only [Value.toBC]
+                refine BC.Value.WellFormedL.cons_iff.mpr
+                  ⟨hwfa, ⟨T_d, hd, hlenτ.symm, hmlt, ?_, ?_⟩, ?_⟩
+                · simpa [List.length_map] using (replicate_coe T_d.lifetimes.length ▸ hlenf).symm
+                · intro k hk hk'
+                  simp only [List.length_map] at hk'
+                  have hc := hcompat k hk' (by omega)
+                  simpa only [List.getElem_map, replicate_coe] using hc.symm
+                · intro υ hυ
+                  obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
+                  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
+                  exact hfields k hk
+            | false =>
+                cases αs with
+                | none => simp at hshape
+                | some αs =>
+                    simp only [Value.toBC, BC.Value.WellFormedL.adt_iff]
+                    exact ⟨⟨T_d, hd, (length_coe αs).trans (hlenα αs rfl) |>.symm, hlenτ.symm⟩, hwfa⟩
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 /-- A free (or absent) lifetime is frozen-or-bound exactly when it is frozen. -/
@@ -2961,12 +3142,8 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     LftFrozenOrBound Γ (do let x ← a; pure (BC.LftVar.free x)) ↔
       BC.LftFrozenOpt Γ (do let x ← a; pure (BC.LftVar.free x)) := by
   cases a with
-  | none =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | some α =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | none => exact Iff.rfl
+  | some α => exact Iff.rfl
 
 
 private theorem latestFuture_allFrozenDeep

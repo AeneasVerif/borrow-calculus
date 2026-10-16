@@ -201,23 +201,31 @@ theorem HiddenJustified.of_subsumed {Γ : LftCtx} {F Α : BC.LftSet} {α : Optio
     · exact Or.inl ⟨rfl, hxd.leDead (hle.trans hγx)⟩
     · exact Or.inr ⟨x, hx, hle.trans hγx, hxd⟩
 
+/-- The latest view of a well-formed view sequence is well formed. -/
+theorem latestFuture_bcWellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {b : BC.Value}
+    {τs : List BC.Value} (hb : b.WellFormed D Δ) (hτs : ∀ τ ∈ τs, τ.WellFormed D Δ) :
+    (latestFuture b τs).WellFormed D Δ := by
+  rcases List.mem_cons.mp (latestFuture_mem b τs) with h | h
+  · rw [h]; exact hb
+  · exact hτs _ h
+
 /-- Appending an erasure of the latest view to a well-formed view sequence. -/
 theorem SuffixStep.realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α F : BC.LftSet} {b e : BC.Value} {τs : List BC.Value}
     (hD : D.WellFormed) (hseq : subtypeSequence D Δ Γ Α b τs)
-    (hb : b.WellFormedL D Δ.toBC) (hτs : ∀ τ ∈ τs, τ.WellFormedL D Δ.toBC)
+    (hb : b.WellFormed D Δ.toBC) (hτs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hFA : BC.AlphaRetarget Γ F Α) (he : BC.SnapErasure D Γ F (latestFuture b τs) e) :
     SuffixStep D Γ b τs (τs ++ [e]) ∧ subtypeSequence D Δ Γ Α b (τs ++ [e]) ∧
-      (∀ τ ∈ τs ++ [e], τ.WellFormedL D Δ.toBC) ∧
+      (∀ τ ∈ τs ++ [e], τ.WellFormed D Δ.toBC) ∧
       BC.Compat D (latestFuture b τs) e := by
-  have hl := BC.Value.WellFormedL.latestFuture hb hτs
+  have hl := latestFuture_bcWellFormed hb hτs
   refine ⟨Or.inr ⟨e, rfl, F, he⟩, hseq.snoc ((he.sound (Δ := Δ.toBC)).retarget_alpha hFA),
-    ?_, he.compatRec hD hl⟩
+    ?_, he.compatRec hD hl.toL⟩
   intro τ hτ
   rcases List.mem_append.mp hτ with hτ | hτ
   · exact hτs τ hτ
   · rw [List.mem_singleton.mp hτ]
-    exact he.wellFormedL hD hl
+    exact he.wellFormed hD hl
 
 /-- A realized value lies below the erasure it realizes; with well-formed images this
     makes it compatible with the source image. -/
@@ -259,9 +267,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       simp only [Value.toBC] at he ⊢
       cases he with
       | refl => exact .refl rfl
-      | _ =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      | _ => exact (Value.WellFormed.visibleFnPtr_foreign_absurd hs rfl).elim
   | shrBorrow ℓ α₀ τ₀ α τ =>
       refine ⟨_, .refl rfl, ?_, hs⟩
       simp only [Value.toBC] at he ⊢
@@ -291,53 +297,128 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
         ((hc.sound (Δ := Δ.toBC)).retarget_alpha (BC.AlphaRetarget.filterLe_dead hs.2.1))
   | activatedResLoan α p c β f u =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hdead, hbc, hu, ht⟩ := hs
+      simp only [Value.toBC] at he
+      obtain ⟨c', f', rfl, hc, hf⟩ := he.inv_resLoan
+      rw [BC.Value.WellFormed.resLoan_iff] at hbc
+      obtain ⟨hpc, hpf, hpw, hcw, hfw, hα, hβ⟩ := hbc
+      refine ⟨.activatedResLoan α p c β f' u, .activatedResLoan rfl rfl ⟨F, hf⟩, ?_, ?_⟩
+      · simp only [Value.toBC]
+        exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
+          ((hc.sound (Δ := Δ.toBC)).retarget_alpha (BC.AlphaRetarget.filterLe_dead hdead))
+          (.refl rfl)
+      · refine ⟨hdead, ?_, hu, ?_⟩
+        · exact BC.Value.WellFormed.resLoan_iff.mpr
+            ⟨hpc, hpf.trans (hf.compatRec hD hfw.toL), hpw, hcw, hf.wellFormed hD hfw, hα, hβ⟩
+        · exact .transRule ht (.mutLoan rfl rfl (.refl rfl)
+            ((hf.sound (Δ := Δ.toBC)).retarget_alpha hFA))
   | activatedResBorrow α p β f u =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hbc, hu, ht⟩ := hs
+      simp only [Value.toBC] at he
+      obtain ⟨p', rfl, hp⟩ := he.inv_resBorrow
+      rw [BC.Value.WellFormed.resBorrow_iff] at hbc
+      obtain ⟨hpf, hpw, hfw, hα, hβ⟩ := hbc
+      refine ⟨.activatedResBorrow α p' β f u, .activatedResBorrow rfl rfl ⟨_, hp⟩, ?_, ?_⟩
+      · simp only [Value.toBC]
+        exact .refl rfl
+      · refine ⟨?_, hu, ?_⟩
+        · exact BC.Value.WellFormed.resBorrow_iff.mpr
+            ⟨(hp.compatRec hD hpw.toL).symm.trans hpf, hp.wellFormed hD hpw, hfw, hα, hβ⟩
+        · exact .transRule ht (.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+            ((hp.sound (Δ := Δ.toBC)).retarget_alpha hFA.filterLe))
   | mutLoan vis ℓ α₀ α τ_f τs =>
       obtain ⟨hα, hvis, hseq, hfw, hτs⟩ := hs
       cases vis with
       | false =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC] at he
+          obtain ⟨hstep, hseq', hτs', -⟩ := SuffixStep.realize hD hseq hfw hτs hFA he
+          refine ⟨_, .mutLoan rfl rfl hstep, ?_, ⟨hα, hvis, hseq', hfw, hτs'⟩⟩
+          simp only [Value.toBC, latestFuture_append_one]
+          exact .refl rfl
       | true =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC] at he
+          obtain ⟨e', rfl, he'⟩ := he.inv_mutLoan
+          obtain ⟨hstep, hseq', hτs', -⟩ := SuffixStep.realize hD hseq hfw hτs hFA he'
+          refine ⟨_, .mutLoan rfl rfl hstep, ?_, ⟨hα, hvis, hseq', hfw, hτs'⟩⟩
+          simp only [Value.toBC, latestFuture_append_one]
+          exact .refl rfl
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       obtain ⟨hvis, hcov, hseq, hfw, hτs⟩ := hs
       cases vis with
       | false =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC] at he
+          obtain ⟨hstep, hseq', hτs', -⟩ := SuffixStep.realize hD hseq hfw hτs hFA he
+          refine ⟨_, .cyclicMutLoan rfl rfl hstep, ?_, ⟨hvis, hcov, hseq', hfw, hτs'⟩⟩
+          simp only [Value.toBC, latestFuture_append_one]
+          exact .refl rfl
       | true =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC] at he
+          obtain ⟨e', rfl, he'⟩ := he.inv_mutLoan
+          obtain ⟨hstep, hseq', hτs', -⟩ := SuffixStep.realize hD hseq hfw hτs hFA he'
+          refine ⟨_, .cyclicMutLoan rfl rfl hstep, ?_, ⟨hvis, hcov, hseq', hfw, hτs'⟩⟩
+          simp only [Value.toBC, latestFuture_append_one]
+          exact .refl rfl
   | virtualMutLoan α₀ α c τ_f τs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hc, hα, ht, hseq, hforget, hfw, hτs⟩ := hs
+      simp only [Value.toBC] at he
+      obtain ⟨e', rfl, he'⟩ := he.inv_mutLoan
+      obtain ⟨hstep, hseq', hτs', -⟩ := SuffixStep.realize hD hseq hfw hτs hFA he'
+      refine ⟨_, .virtualMutLoan rfl rfl hstep, ?_, ⟨hc, hα, ht, hseq', hforget, hfw, hτs'⟩⟩
+      simp only [Value.toBC, latestFuture_append_one]
+      exact .refl rfl
   | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
       obtain ⟨hβ, hvis, hseq, hc, hforget, hfw, hτs⟩ := hs
       cases vis with
       | false =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC] at he
+          obtain ⟨hstep, hseq', hτs', -⟩ := SuffixStep.realize hD hseq hfw hτs hFA he
+          refine ⟨_, .cyclicResLoan rfl rfl hstep, ?_, ⟨hβ, hvis, hseq', hc, hforget, hfw, hτs'⟩⟩
+          simp only [Value.toBC, latestFuture_append_one]
+          exact .refl rfl
       | true =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC] at he
+          obtain ⟨e', rfl, he'⟩ := he.inv_mutLoan
+          obtain ⟨hstep, hseq', hτs', -⟩ := SuffixStep.realize hD hseq hfw hτs hFA he'
+          refine ⟨_, .cyclicResLoan rfl rfl hstep, ?_, ⟨hβ, hvis, hseq', hc, hforget, hfw, hτs'⟩⟩
+          simp only [Value.toBC, latestFuture_append_one]
+          exact .refl rfl
   | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hβ, hcov, hcompat, hpin, hseq, hfw, hpw, hτs⟩ := hs
+      simp only [Value.toBC] at he
+      obtain ⟨e', rfl, he'⟩ := he.inv_mutBorrow
+      obtain ⟨hstep, hseq', hτs', hc'⟩ := SuffixStep.realize hD hseq hpw hτs
+        (hFA.filterLe.trans (BC.AlphaRetarget.filterLe_le hβ)) he'
+      refine ⟨_, .cyclicResBorrow rfl rfl hstep, ?_,
+        ⟨hβ, hcov, ?_, hpin, hseq', hfw, hpw, hτs'⟩⟩
+      · simp only [Value.toBC, latestFuture_append_one]
+        exact .refl rfl
+      · rw [latestFuture_append_one]
+        exact hcompat.trans hc'
   | resBorrow res ℓ α₀ α p ts β₀ β f₀ f =>
       obtain ⟨hα, hβ, hαβ, hres, hseq, hcompat, hpin, hpw, hfw, hτs⟩ := hs
       cases res with
       | false =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC] at he
+          obtain ⟨e', rfl, he'⟩ := he.inv_mutBorrow
+          obtain ⟨hstep, hseq', hτs', hc'⟩ := SuffixStep.realize hD hseq hpw hτs
+            (hFA.filterLe.trans (BC.AlphaRetarget.filterLe_le hβ)) he'
+          refine ⟨_, .resBorrow rfl rfl hstep, ?_,
+            ⟨hα, hβ, hαβ, hres, hseq', ?_, hpin, hpw, hfw, hτs'⟩⟩
+          · simp only [Value.toBC, latestFuture_append_one]
+            exact .refl rfl
+          · rw [latestFuture_append_one]
+            exact hc'.symm.trans hcompat
       | true =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC] at he
+          obtain ⟨e', rfl, he'⟩ := he.inv_resBorrow
+          obtain ⟨hstep, hseq', hτs', hc'⟩ := SuffixStep.realize hD hseq hpw hτs
+            (hFA.filterLe.trans (BC.AlphaRetarget.filterLe_le hβ)) he'
+          refine ⟨_, .resBorrow rfl rfl hstep, ?_,
+            ⟨hα, hβ, hαβ, hres, hseq', ?_, hpin, hpw, hfw, hτs'⟩⟩
+          · simp only [Value.toBC, latestFuture_append_one]
+            exact .refl rfl
+          · rw [latestFuture_append_one]
+            exact hc'.symm.trans hcompat
   | box c =>
       simp only [Value.toBC] at he
       obtain ⟨c', rfl, hc⟩ := he.inv_box
@@ -346,8 +427,12 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       simp only [Value.toBC]
       exact .box rfl rfl hle
   | fakeMutLoan α c =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.toBC] at he
+      obtain ⟨c', rfl, hc⟩ := he.inv_mutLoan
+      obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hs hx hFA hc
+      refine ⟨.fakeMutLoan α d, .fakeMutLoan rfl rfl hr, ?_, hw⟩
+      simp only [Value.toBC]
+      exact .mutLoan rfl rfl (.refl rfl) hle
   | mutBorrow ℓ α₀ α τ_p_0 τ_p c =>
       obtain ⟨hα, hcompat, hpin, hc, hpw⟩ := hs
       simp only [Value.toBC] at he
@@ -359,31 +444,90 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hle.of_empty_alpha
       · exact (realize_compat hD hle he' hc.toBC hw.toBC).trans hcompat
   | shrLoan vis ℓ α c =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hvis, hc⟩ := hs
+      cases vis with
+      | false =>
+          simp only [Value.toBC] at he
+          simp only [Bool.false_eq_true, ↓reduceIte] at hc
+          obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx hFA he
+          refine ⟨.shrLoan false ℓ α d, .shrLoan rfl rfl (Or.inl rfl) hr, ?_, ⟨hvis, ?_⟩⟩
+          · simpa only [Value.toBC] using hle
+          · simpa only [Bool.false_eq_true, ↓reduceIte] using hw
+      | true =>
+          simp only [↓reduceIte] at hc
+          simp only [Value.toBC] at he
+          rcases he.inv_shrLoan with ⟨c', rfl, he'⟩ | ⟨hsub, he'⟩
+          · obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx (hFA.insert_right (BC.LftVar.ofOpt α)) he'
+            refine ⟨.shrLoan true ℓ α d, .shrLoan rfl rfl (Or.inl rfl) hr, ?_, ⟨hvis, ?_⟩⟩
+            · simp only [Value.toBC]
+              exact .shrLoan rfl rfl (.refl rfl) hle.of_empty_alpha
+            · simpa only [↓reduceIte] using hw
+          · obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx (hFA.insert_right (BC.LftVar.ofOpt α)) he'
+            refine ⟨.shrLoan false ℓ α d, .shrLoan rfl rfl (Or.inr rfl) hr, ?_, ?_⟩
+            · simpa only [Value.toBC] using hle
+            · refine Value.WellFormed.hideSubsumed ?_ (HiddenJustified.of_subsumed hsub hFA)
+              simp only [Value.WellFormed, ↓reduceIte]
+              exact ⟨(by intro h; cases h), hw⟩
   | ifThenElse σ b c τ_i_0 τ =>
       obtain ⟨hc, hτw, hcompat, hpin, hpinw⟩ := hs
       cases b with
       | false =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte] at he
+          obtain ⟨τ', c', rfl, hτ, he'⟩ := he.inv_ifThenElse
+          obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx hFA he'
+          have hsub : BC.SharedSubtype D Δ.toBC Γ τ τ' :=
+            (hτ.sound (Δ := Δ.toBC)).toSharedRec hD hτw.toL
+          refine ⟨.ifThenElse σ false d τ_i_0 τ', .ifThenElse rfl rfl hr ⟨F, hτ⟩, ?_,
+            ⟨hw, hτ.wellFormed hD hτw, ?_, BC.SharedSubtype.transRule hpin hsub, hpinw⟩⟩
+          · simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
+            exact .ifThenElse rfl rfl (.refl rfl) hle
+          · exact (realize_compat hD hle he' hc.toBC hw.toBC).trans
+              (hcompat.trans (hτ.compatRec hD hτw.toL))
       | true =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC, ↓reduceIte] at he
+          obtain ⟨c', τ', rfl, he', hτ⟩ := he.inv_ifThenElse
+          obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx hFA he'
+          have hsub : BC.SharedSubtype D Δ.toBC Γ τ τ' :=
+            (hτ.sound (Δ := Δ.toBC)).toSharedRec hD hτw.toL
+          refine ⟨.ifThenElse σ true d τ_i_0 τ', .ifThenElse rfl rfl hr ⟨F, hτ⟩, ?_,
+            ⟨hw, hτ.wellFormed hD hτw, ?_, BC.SharedSubtype.transRule hpin hsub, hpinw⟩⟩
+          · simp only [Value.toBC, ↓reduceIte]
+            exact .ifThenElse rfl rfl hle (.refl rfl)
+          · exact (realize_compat hD hle he' hc.toBC hw.toBC).trans
+              (hcompat.trans (hτ.compatRec hD hτw.toL))
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       obtain ⟨hα, hβ, hαβ, hc, hcompat, hpf, hseq, hres, hvis, hpw, hfw, hτs⟩ := hs
       cases res with
       | false =>
           cases vis with
           | false =>
-            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-            sorry
+              simp only [Value.toBC] at he
+              obtain ⟨hstep, hseq', hτs', -⟩ := SuffixStep.realize hD hseq hfw hτs hFA he
+              refine ⟨_, .resLoan rfl rfl (.refl rfl) hstep, ?_,
+                ⟨hα, hβ, hαβ, hc, hcompat, hpf, hseq', hres, hvis, hpw, hfw, hτs'⟩⟩
+              simp only [Value.toBC, latestFuture_append_one]
+              exact .refl rfl
           | true =>
-            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-            sorry
+              simp only [Value.toBC] at he
+              obtain ⟨e', rfl, he'⟩ := he.inv_mutLoan
+              obtain ⟨hstep, hseq', hτs', -⟩ := SuffixStep.realize hD hseq hfw hτs hFA he'
+              refine ⟨_, .resLoan rfl rfl (.refl rfl) hstep, ?_,
+                ⟨hα, hβ, hαβ, hc, hcompat, hpf, hseq', hres, hvis, hpw, hfw, hτs'⟩⟩
+              simp only [Value.toBC, latestFuture_append_one]
+              exact .refl rfl
       | true =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC] at he
+          obtain ⟨c', f', rfl, hce, hfe⟩ := he.inv_resLoan
+          obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx
+            (hFA.filterLe.trans (BC.AlphaRetarget.filterLe_le hα)) hce
+          obtain ⟨hstep, hseq', hτs', -⟩ := SuffixStep.realize hD hseq hfw hτs hFA hfe
+          refine ⟨.resLoan true ℓ α₀ α p d vis β₀ β f (ts ++ [f']), .resLoan rfl rfl hr hstep,
+            ?_, ⟨hα, hβ, hαβ, hw, ?_, hpf, hseq', (by intro h; cases h), hvis, hpw, hfw,
+              hτs'⟩⟩
+          · simp only [Value.toBC, latestFuture_append_one]
+            exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hle.of_empty_alpha
+              (.refl rfl)
+          · exact (realize_compat hD hle hce hc.toBC hw.toBC).trans hcompat
   | tuple cs =>
       simp only [Value.toBC] at he
       obtain ⟨es, rfl, hlen, hes⟩ := he.inv_tuple
@@ -411,8 +555,45 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         simpa only [List.getElem_map] using (hds i hi').2.1
       · exact Values.WellFormed.of_forall_get (fun i hi => (hds i hi).2.2)
   | adt T n cons αs τs cs =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hcons, hxs⟩ := hx
+      subst hcons
+      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hn, hfields⟩, hcs, hhead⟩ := hs
+      simp only [Value.toBC] at he
+      obtain ⟨es, rfl, hlen, hes⟩ := he.inv_cons
+      have hlen' : cs.length = es.length := by simpa using hlen
+      have hall : ∀ i, i < cs.length → ∃ d, ∀ hi : i < cs.length,
+          Value.Realized D Γ cs[i] d ∧
+          BC.Subtype D Δ.toBC Γ ∅ d.toBC (es[i]'(hlen' ▸ hi)) ∧
+          d.WellFormed D Δ Γ Α true := by
+        intro i hi
+        have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+        have hei := hes i (by simpa using hi)
+        simp only [List.getElem_map] at hei
+        obtain ⟨d, hd⟩ := cs[i].exists_realize hD (Values.WellFormed.get hcs i hi)
+          (Values.Exposed.get hxs i hi) hFA hei
+        exact ⟨d, fun _ => hd⟩
+      obtain ⟨ds, hdlen, hds'⟩ := List.exists_of_forall_lt hall
+      have hds := fun i (hi : i < ds.length) => hds' i hi (by omega)
+      refine ⟨.adt T n true αs τs ds, .adt rfl rfl hdlen.symm ?_, ?_, ?_⟩
+      · intro i hi
+        exact (hds i (by omega)).1
+      · simp only [Value.toBC]
+        refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp [hdlen, hlen']) ?_
+        intro i hi
+        have hi' : i < ds.length := by simpa using hi
+        simpa only [List.getElem_map] using (hds i hi').2.1
+      · refine ⟨⟨T_d, hT, hshape, hαs, hτs, hn, ?_⟩, Values.WellFormed.of_forall_get fun i hi =>
+          (hds i hi).2.2, hhead⟩
+        intro _ τf hτf
+        obtain ⟨hl, hcompat, -⟩ := hfields τf hτf
+        refine ⟨by omega, ?_, (by intro h; cases h)⟩
+        intro k hk hk'
+        have hk₀ : k < cs.length := by omega
+        have hek := hes k (by simpa using hk₀)
+        simp only [List.getElem_map] at hek
+        have h := (hds k hk).2.1
+        exact (realize_compat hD h hek (Values.WellFormed.get hcs k hk₀).toBC
+          (hds k hk).2.2.toBC).trans (hcompat k hk₀ hk')
 termination_by sizeOf s
 decreasing_by
   all_goals

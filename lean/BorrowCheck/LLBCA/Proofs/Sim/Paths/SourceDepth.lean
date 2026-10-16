@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.CoherentReservedCurrent
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.SourceConstructorInversion
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 @[expose] public section
 
@@ -51,16 +52,16 @@ theorem Value.sourceDepth_succ
       cases a with
       | some a => simp only [Value.sourceDepth, reduceCtorEq] at hd
       | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          obtain ⟨a, p, c', b, f, hp, hc, hv⟩ := c.sourceDepth_succ hl.unfoldStep.2 hd
+          exact ⟨a, p, c', b, f, .mutLoan rfl .empty hp, hc, hv⟩
   | shrLoan a c =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨a', p, c', b, f, hp, hc, hv⟩ := c.sourceDepth_succ hl.unfoldStep.2 hd
+      exact ⟨a', p, c', b, f, .shrLoan rfl hp, hc, hv⟩
   | resLoan a p c b f =>
       cases b with
       | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          obtain ⟨a', p', c', b', f', hp, hc, hv⟩ := f.sourceDepth_succ hl.unfoldStep.2.2.2.2 hd
+          exact ⟨a', p', c', b', f', .resLoan rfl .empty hp, hc, hv⟩
       | some b =>
           cases a with
           | none => simp only [Value.sourceDepth, reduceCtorEq] at hd
@@ -81,6 +82,82 @@ theorem Value.sourceDepth_succ
   | lit | var | tuple | box | adt | cons | bot | fnPtr => simp [Value.sourceDepth] at hd
 termination_by sizeOf v
 
+/-- Coherent reserved current view, for a source that is only `WellFormedL` (the
+    LLBCα shared core is not closed in general). Local replacement of the
+    pre-open-binders `SharedSubtype.coherent_reserved_currentRec`, removed upstream.
+    A source `resLoan (bound b) p c ∅ f` is handled like the empty loan lifetime: a
+    bound lifetime is never above the live observer, so the target's root lies in
+    `f` (`SharedSubtype.live_reserved_bound_future`). -/
+theorem SharedSubtype.coherent_reserved_currentL
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source p c f : Value}
+    {a : Lifetime} {b : Option LftVar}
+    (hD : D.WellFormed) (hw : source.WellFormedL D Δ)
+    (hl : source.AllValidLifetimes Γ) (hco : AccessCoherent D Δ Γ source)
+    (ha : LftLive Γ a)
+    (hs : SharedSubtype D Δ Γ source (.resLoan (some a) p c b f)) :
+    ∃ current, source.reservedCurrent = some current ∧
+      source.sourceDepth = current.sourceDepth.map Nat.succ ∧ current.WellFormedL D Δ ∧
+      current.AllValidLifetimes Γ ∧ AccessCoherent D Δ Γ current ∧
+      SharedSubtype D Δ Γ current c ∧
+      ∀ c', SharedSubtype D Δ Γ current c' →
+        SharedSubtype D Δ Γ source (.resLoan (some a) p c' b f) := by
+  classical
+  rcases hs.live_reserved_source ha with ⟨α, p₀, c₀, β, f₀, rfl⟩ | hml | hsl
+  · have hh := Value.WellFormedL.resLoan_iff.mp hw
+    have hl' := hl.unfoldStep
+    rcases β with _ | β
+    · have forward : SharedSubtype D Δ Γ (.resLoan α p₀ c₀ none f₀) f₀ :=
+        .transRule (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl))
+          (.transRule (.resLoanActivate rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
+            (.mutLoanDeadLeft rfl rfl .empty (.refl rfl)))
+      have hsf : SharedSubtype D Δ Γ f₀ (.resLoan (some a) p c b f) := by
+        rcases α with _ | ⟨α⟩ | α
+        · exact .transRule (.transRule (.mutLoanRight rfl rfl (.refl rfl))
+            (.resLoanDeadRight rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))) hs
+        · cases hco.resLoan_empty_observer_var hl (LftVar.LC_free [] α)
+        · exact hs.live_reserved_bound_future ha hh.2.2.2.2
+      obtain ⟨current, he, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
+        coherent_reserved_currentL hD hh.2.2.2.2 hl'.2.2.2.2 (hco.mono forward) ha hsf
+      exact ⟨current, he, hdepth, hwc, hlc, hcc, hsc,
+        fun c' hc => .transRule forward (rebuild c' hc)⟩
+    · obtain ⟨hα, hβ, hp, hc, hf⟩ :=
+        hs.live_reserved_current ha (LftLiveOpt.not_dead hl'.2.1)
+      rcases α with _ | α
+      · exact ((LftDead.empty.leDead hα).not_live ha).elim
+      · obtain ⟨α, rfl⟩ := hα.free_of_live ha
+        exact ⟨c₀, rfl, rfl, hh.2.2.2.1,
+          hl'.2.2.2.1, hco.resLoan_current hl, hc,
+          fun c' hc' => .resLoan rfl rfl hα hβ hp hc' hf⟩
+  · obtain ⟨α, child, rfl⟩ := hml
+    have hi : SharedSubtype D Δ Γ child (.mutLoan α child) := .mutLoanRight rfl rfl (.refl rfl)
+    have hd : LftDead Γ α := by
+      by_contra hn
+      have blocked : LLBCA.SharedReservedRoot D Δ Γ false none (.tuple []) (.mutLoan α child) :=
+        fun hd => (hn hd).elim
+      have hout := LLBCA.SharedReservedRoot.transport hs blocked
+      rcases hout.1 with hd | hobs
+      · exact hd.not_live ha
+      · cases hobs.1
+    have he : SharedSubtype D Δ Γ (.mutLoan α child) child :=
+      .mutLoanDeadLeft rfl rfl hd (.refl rfl)
+    rcases α with _ | ⟨α⟩ | α
+    · obtain ⟨current, heq, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
+        coherent_reserved_currentL hD (Value.WellFormedL.mutLoan_iff.mp hw) hl.unfoldStep.2
+          (hco.mono he) ha (.transRule hi hs)
+      exact ⟨current, heq, hdepth, hwc, hlc, hcc, hsc,
+        fun c' hc => .mutLoanDeadLeft rfl rfl hd (rebuild c' hc)⟩
+    · exact (hd.not_live hl.unfoldStep.1).elim
+    · cases hd
+  · obtain ⟨α, child, rfl⟩ := hsl
+    have hi : SharedSubtype D Δ Γ child (.shrLoan α child) := .shrLoanRight rfl rfl (.refl rfl)
+    have he : SharedSubtype D Δ Γ (.shrLoan α child) child := .shrLoanLeft rfl rfl (.refl rfl)
+    obtain ⟨current, heq, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
+      coherent_reserved_currentL hD (Value.WellFormedL.shrLoan_iff.mp hw) hl.unfoldStep.2
+        (hco.mono he) ha (.transRule hi hs)
+    exact ⟨current, heq, hdepth, hwc, hlc, hcc, hsc,
+      fun c' hc => .shrLoanLeft rfl rfl (rebuild c' hc)⟩
+termination_by sizeOf source
+
 /-- The target's lifetimes are valid: a bound lifetime at the root of its
     reserved loan would not be valid at depth `[]`, and the coherence argument
     below needs a live (hence free) reservation lifetime. -/
@@ -96,8 +173,18 @@ theorem SharedSubtype.sourceDepth
       exact (source.sourceDepth_zero_iff).mpr
         (hs.constructor_head hls hlt ((target.sourceDepth_zero_iff).mp hd))
   | succ n ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨a, p, c, b, f, hp, hc, hlroot⟩ := target.sourceDepth_succ hlt hd
+      obtain ⟨a, rfl⟩ : ∃ a', a = .free a' := by
+        rcases a with a | k
+        · exact ⟨a, rfl⟩
+        · exact hlroot.unfoldStep.1.elim
+      have hwt := (hs.wellFormedL_iff hD).mp hw
+      have hview := SharedSubtype.transRule hs (hp.toSharedRec hwt)
+      obtain ⟨current, he, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
+        hview.coherent_reserved_currentL hD hw hls hco hlroot.unfoldStep.1
+      have hcurrent := ih hwc hlc hlroot.unfoldStep.2.2.2.1 hcc hsc hc
+      rw [hdepth, hcurrent]
+      rfl
 
 theorem SourceConstructorRefines.sourceDepth_of_ne
     {D : DeclCtx} {Γ : LftCtx} {old new : Value}

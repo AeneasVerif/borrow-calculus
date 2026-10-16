@@ -16,17 +16,18 @@ private theorem weak_sequence_end {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ : BC.L
     {t t' : BC.Value} {ts ts' : List BC.Value}
     (hD : D.WellFormed) (he : t.EndLifetimes D Γ t') (hlen : ts.length = ts'.length)
     (hes : ∀ i (hi : i < ts.length), ts[i].EndLifetimes D Γ ts'[i])
-    (hw : t.WellFormedL D δ)
-    (hs : ∀ s ∈ ts, s.WellFormedL D δ ∧ BC.Compat D t s) :
-    t'.WellFormedL D δ ∧ ∀ s ∈ ts', s.WellFormedL D δ ∧ BC.Compat D t' s := by
+    (hw : t.WellFormed D δ)
+    (hs : ∀ s ∈ ts, s.WellFormed D δ ∧ BC.Compat D t s) :
+    t'.WellFormed D δ ∧ ∀ s ∈ ts', s.WellFormed D δ ∧ BC.Compat D t' s := by
   have ht := he.wellFormedL_compat (Δ := δ) hD
-  refine ⟨ht.1.mp hw, ?_⟩
+  refine ⟨endLifetimes_wellFormed_gap hD he hw, ?_⟩
   intro s hmem
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
   have hi₀ : i < ts.length := by omega
   obtain ⟨hwi, hci⟩ := hs _ (List.getElem_mem hi₀)
   have hei := (hes i hi₀).wellFormedL_compat (Δ := δ) hD
-  exact ⟨hei.1.mp hwi, (ht.2 hw).symm.trans (hci.trans (hei.2 hwi))⟩
+  exact ⟨endLifetimes_wellFormed_gap hD (hes i hi₀) hwi,
+    (ht.2 hw.toL).symm.trans (hci.trans (hei.2 hwi.toL))⟩
 
 private theorem coeLfts_eq_map (as : List (Option Lifetime)) :
     (do let a ← as; pure (BC.LftVar.ofOpt a)) = as.map BC.LftVar.ofOpt := by
@@ -43,10 +44,45 @@ private theorem weak_adt_from_ctor {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) (hc : (BC.Value.cons T n ts (vs.map Value.toBC)).WellFormedL D Δ.toBC)
     (hshape : cons = true ↔ αs = none)
     (hdecl : (Value.adt T n cons αs ts vs).CtorDeclared D)
-    (hvs : Values.WeakWellFormed D Δ vs) :
+    (hvs : Values.WeakWellFormed D Δ vs)
+    (hargsW : ∀ τ ∈ ts, BC.Value.WellFormed D Δ.toBC τ) :
     (Value.adt T n cons αs ts vs).WeakWellFormed D Δ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  obtain ⟨hargs, ⟨Td, hd, ht, hn, hlen, hfields⟩, hfieldsWF⟩ :=
+    BC.Value.WellFormedL.cons_iff.mp hc
+  obtain ⟨Td', hd', ha⟩ := hdecl rfl
+  cases hd.unique hd'
+  have hlookup : D.types T = some Td := hd
+  have ha' : (αs.getD (List.replicate Td.lifetimes.length none)).length = Td.lifetimes.length := by
+    simpa only [Value.operandLifetimes, hlookup, Option.map_some, Option.getD_some] using ha
+  have hh : (BC.Value.adt T (List.replicate Td.lifetimes.length none) ts).WellFormedL D Δ.toBC :=
+    hc.ofCons hd (by simp)
+  have hh' : (BC.Value.adt T (αs.getD (List.replicate Td.lifetimes.length none)) ts).WellFormedL D Δ.toBC :=
+    BC.Value.WellFormedL.adt_iff.mpr
+      ⟨⟨Td, hd, by simpa only [coeLfts_eq_map, List.length_map] using ha'.symm, ht⟩, hargs⟩
+  refine ⟨⟨Td, hd, hshape, ?_, ht.symm, hn, ?_⟩, hvs, hargsW⟩
+  · intro as he
+    simpa only [he, Option.getD_some] using ha'
+  · dsimp only
+    intro fs he
+    subst fs
+    refine ⟨?_, ?_⟩
+    · simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hlen.symm
+    · intro i hi hif
+      have hi₀ : i < (Td.fieldTypes n (List.replicate Td.lifetimes.length none) ts).length := by
+        simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hif
+      have hf := hfields i hi₀ (by simpa only [List.length_map] using hi)
+      have hf' := BC.TypeDecl.fieldTypes_compatRec hD hd hh hh' rfl i hi₀ hif
+      change BC.Compat D vs[i].toBC _
+      simpa only [List.getElem_map] using hf.symm.trans hf'
+
+/-- `wellFormedL_compat`, plus closedness preservation through the documented gap
+    `endLifetimes_wellFormed_gap` (RULE-CHANGE REQUEST R-B2). -/
+private theorem endLifetimes_wf3 {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {τ τ' : BC.Value} (hD : D.WellFormed) (h : τ.EndLifetimes D Γ τ') :
+    (τ.WellFormedL D Δ ↔ τ'.WellFormedL D Δ) ∧ (τ.WellFormedL D Δ → BC.Compat D τ τ') ∧
+      (τ.WellFormed D Δ → τ'.WellFormed D Δ) :=
+  ⟨(h.wellFormedL_compat hD).1, (h.wellFormedL_compat hD).2,
+    endLifetimes_wellFormed_gap hD h⟩
 
 theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : Value.EndLifetimes D Γ v w) (hD : D.WellFormed)
@@ -54,34 +90,94 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     w.WeakWellFormed D Δ := by
   revert hw hn
   induction h with
-  | fnPtr hv hw hτs hτ hτ₀ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | fnPtr hv hw hlen hτs hτ hτ₀ =>
+      rintro hweak -
+      subst hv; subst hw
+      rw [list_eq_map_of_getElem hlen hτs]
+      exact hweak.fnPtr_endLifetimes hD hτ hτ₀
   | resBorrow hv hw hp hlen hs hf₀ hf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hweak hno
+      subst hv; subst hw
+      obtain ⟨hpf, hwp, hwf, hfpin, hwfpin, hts⟩ := hweak
+      obtain ⟨hwp', hts'⟩ := weak_sequence_end hD hp hlen hs hwp hts
+      have hcp := (hp.wellFormedL_compat hD).2 hwp.toL
+      have hcf := (hf.wellFormedL_compat hD).2 hwf.toL
+      have hcf₀ := (hf₀.wellFormedL_compat hD).2 hwfpin.toL
+      exact ⟨hcp.symm.trans (hpf.trans hcf), hwp', endLifetimes_wellFormed_gap hD hf hwf,
+        hcf.symm.trans (hfpin.trans hcf₀), endLifetimes_wellFormed_gap hD hf₀ hwfpin, hts'⟩
   | cyclicResBorrow hv hw hp hlen hs hf₀ hf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hweak hno
+      subst hv; subst hw
+      obtain ⟨hfp, hwf, hfpin, hwfpin, hwp, hts⟩ := hweak
+      obtain ⟨hwp', hts'⟩ := weak_sequence_end hD hp hlen hs hwp hts
+      have hcp := (hp.wellFormedL_compat hD).2 hwp.toL
+      have hcf := (hf.wellFormedL_compat hD).2 hwf.toL
+      have hcf₀ := (hf₀.wellFormedL_compat hD).2 hwfpin.toL
+      exact ⟨hcf.symm.trans (hfp.trans hcp), endLifetimes_wellFormed_gap hD hf hwf,
+        hcf.symm.trans (hfpin.trans hcf₀), endLifetimes_wellFormed_gap hD hf₀ hwfpin, hwp', hts'⟩
   | activatedResBorrow hv hw hp hf he ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      obtain ⟨hmeta, hwc, htype⟩ := hweak
+      obtain ⟨hpf, hwp, hwf, hα, hβ⟩ := BC.Value.WellFormed.resBorrow_iff.mp hmeta
+      have hp' := endLifetimes_wf3 (Δ := Δ.toBC) hD hp
+      have hf' := endLifetimes_wf3 (Δ := Δ.toBC) hD hf
+      have hcp := hp'.2.1 hwp.toL
+      have hcf := hf'.2.1 hwf.toL
+      exact ⟨BC.Value.WellFormed.resBorrow_iff.mpr
+          ⟨hcp.symm.trans (hpf.trans hcf), hp'.2.2 hwp, hf'.2.2 hwf, hα, hβ⟩,
+        ih hwc hno.2.2, (he.weak_compat hD hwc hno.2.2).symm.trans
+          (htype.trans (.mutBorrow rfl rfl hcf hcp))⟩
   | resLoan hv hw hp he hf hlen hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      obtain ⟨hwc, hcp, hpf, hwp, hwf, hts⟩ := hweak
+      obtain ⟨hwf', hts'⟩ := weak_sequence_end hD hf hlen hs hwf hts
+      have hp' := endLifetimes_wf3 (Δ := Δ.toBC) hD hp
+      have hpc := hp'.2.1 hwp.toL
+      have hfc := (hf.wellFormedL_compat hD).2 hwf.toL
+      exact ⟨ih hwc hno.2.2.2.2,
+        (he.weak_compat hD hwc hno.2.2.2.2).symm.trans (hcp.trans hpc),
+        hpc.symm.trans (hpf.trans hfc), hp'.2.2 hwp, hwf', hts'⟩
   | activatedResLoan hv hw hp hc hf he ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      obtain ⟨hmeta, hwv, htype⟩ := hweak
+      obtain ⟨hpc, hpf, hwp, hwc, hwf, hα, hβ⟩ := BC.Value.WellFormed.resLoan_iff.mp hmeta
+      have hp' := endLifetimes_wf3 (Δ := Δ.toBC) hD hp
+      have hc' := endLifetimes_wf3 (Δ := Δ.toBC) hD hc
+      have hf' := endLifetimes_wf3 (Δ := Δ.toBC) hD hf
+      exact ⟨BC.Value.WellFormed.resLoan_iff.mpr
+          ⟨(hp'.2.1 hwp.toL).symm.trans (hpc.trans (hc'.2.1 hwc.toL)),
+            (hp'.2.1 hwp.toL).symm.trans (hpf.trans (hf'.2.1 hwf.toL)),
+            hp'.2.2 hwp, hc'.2.2 hwc, hf'.2.2 hwf, hα, hβ⟩,
+        ih hwv hno.2.2, (he.weak_compat hD hwv hno.2.2).symm.trans
+          (htype.trans ((BC.Compat.mutLoan rfl (hf'.2.1 hwf.toL)).trans
+            (BC.Compat.mutLoan rfl (.refl rfl)).symm))⟩
   | cyclicResLoan hv hw hf hlen hs he ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      obtain ⟨hwc, hwf, hts⟩ := hweak
+      exact ⟨ih hwc hno.2.2, weak_sequence_end hD hf hlen hs hwf hts⟩
   | lit hv hw =>
       intro hweak hno
       subst hv; subst hw
       trivial
   | ifThenElse hv hw he hi₀ ht ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      have hτ := endLifetimes_wf3 (Δ := Δ.toBC) hD ht
+      have hi := endLifetimes_wf3 (Δ := Δ.toBC) hD hi₀
+      exact ⟨ih hweak.1 hno, hτ.2.2 hweak.2.1,
+        (he.weak_compat hD hweak.1 hno).symm.trans
+          (hweak.2.2.1.trans (hτ.2.1 hweak.2.1.toL)),
+        (hi.2.1 hweak.2.2.2.2.toL).symm.trans (hweak.2.2.2.1.trans (hτ.2.1 hweak.2.1.toL)),
+        hi.2.2 hweak.2.2.2.2⟩
   | var hv hw he ih =>
       intro hweak hno
       subst hv; subst hw
@@ -99,42 +195,128 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       exact ih i hiv (hweak.get (List.getElem?_eq_getElem hiv))
         (hno _ (List.getElem_mem hiv))
   | @mutLoan v w vis ℓ α₀ α tf tf' ts ts' hv hw hf hlen hts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hweak hno
+      subst hv; subst hw
+      have htf := endLifetimes_wf3 (Δ := Δ.toBC) hD hf
+      refine ⟨htf.2.2 hweak.1, ?_⟩
+      intro t ht
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
+      have hi₀ : i < ts.length := by omega
+      obtain ⟨hti, hci⟩ := hweak.2 _ (List.getElem_mem hi₀)
+      have hei := (hts i hi₀).wellFormedL_compat (Δ := Δ.toBC) hD
+      exact ⟨endLifetimes_wellFormed_gap hD (hts i hi₀) hti, (htf.2.1 hweak.1.toL).symm.trans (hci.trans (hei.2 hti.toL))⟩
   | mutBorrow hv hw hpin hp he ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      have htp := endLifetimes_wf3 (Δ := Δ.toBC) hD hp
+      have htp₀ := endLifetimes_wf3 (Δ := Δ.toBC) hD hpin
+      exact ⟨(he.weak_compat hD hweak.2.1 hno.2.2).symm.trans
+          (hweak.1.trans (htp.2.1 hweak.2.2.1.toL)),
+        ih hweak.2.1 hno.2.2, htp.2.2 hweak.2.2.1,
+        (htp.2.1 hweak.2.2.1.toL).symm.trans (hweak.2.2.2.1.trans (htp₀.2.1 hweak.2.2.2.2.toL)),
+        htp₀.2.2 hweak.2.2.2.2⟩
   | deadMutBorrow hv hw hp₀ hp hc₀ hc =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hweak hno
+      subst hv; subst hw
+      obtain ⟨hpc, hwp, hwc, hpp, hwp₀, hcc, hwc₀⟩ := hweak
+      have hp' := endLifetimes_wf3 (Δ := Δ.toBC) hD hp
+      have hc' := endLifetimes_wf3 (Δ := Δ.toBC) hD hc
+      have hp₀' := endLifetimes_wf3 (Δ := Δ.toBC) hD hp₀
+      have hc₀' := endLifetimes_wf3 (Δ := Δ.toBC) hD hc₀
+      exact ⟨(hp'.2.1 hwp.toL).symm.trans (hpc.trans (hc'.2.1 hwc.toL)),
+        hp'.2.2 hwp, hc'.2.2 hwc,
+        (hp'.2.1 hwp.toL).symm.trans (hpp.trans (hp₀'.2.1 hwp₀.toL)), hp₀'.2.2 hwp₀,
+        (hc₀'.2.1 hwc₀.toL).symm.trans (hcc.trans (hc'.2.1 hwc.toL)), hc₀'.2.2 hwc₀⟩
   | @cyclicMutLoan v w vis ℓ A α tf tf' ts ts' hv hw hf hlen hts =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hweak hno
+      subst hv; subst hw
+      have htf := endLifetimes_wf3 (Δ := Δ.toBC) hD hf
+      refine ⟨htf.2.2 hweak.1, ?_⟩
+      intro t ht
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
+      have hi₀ : i < ts.length := by omega
+      obtain ⟨hti, hci⟩ := hweak.2 _ (List.getElem_mem hi₀)
+      have hei := (hts i hi₀).wellFormedL_compat (Δ := Δ.toBC) hD
+      exact ⟨endLifetimes_wellFormed_gap hD (hts i hi₀) hti, (htf.2.1 hweak.1.toL).symm.trans (hci.trans (hei.2 hti.toL))⟩
   | cyclicMutBorrow hv hw hp₀ hp hc₀ hc he ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      obtain ⟨hpc, hvc, hwv, hwp, hwc, hpp, hwp₀, hcc, hwc₀⟩ := hweak
+      have hp' := endLifetimes_wf3 (Δ := Δ.toBC) hD hp
+      have hc' := endLifetimes_wf3 (Δ := Δ.toBC) hD hc
+      have hp₀' := endLifetimes_wf3 (Δ := Δ.toBC) hD hp₀
+      have hc₀' := endLifetimes_wf3 (Δ := Δ.toBC) hD hc₀
+      have hpromise := hp'.2.1 hwp.toL
+      have hcurrent := hc'.2.1 hwc.toL
+      exact ⟨hpromise.symm.trans (hpc.trans hcurrent),
+        (he.weak_compat hD hwv hno.2).symm.trans (hvc.trans hcurrent),
+        ih hwv hno.2, hp'.2.2 hwp, hc'.2.2 hwc,
+        hpromise.symm.trans (hpp.trans (hp₀'.2.1 hwp₀.toL)), hp₀'.2.2 hwp₀,
+        (hc₀'.2.1 hwc₀.toL).symm.trans (hcc.trans hcurrent), hc₀'.2.2 hwc₀⟩
   | @virtualMutLoan v w vi wi α₀ α tf tf' ts ts' hv hw he hf hlen hts ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      have htf := endLifetimes_wf3 (Δ := Δ.toBC) hD hf
+      refine ⟨ih hweak.1 hno.2.2,
+        (he.weak_compat hD hweak.1 hno.2.2).symm.trans
+          (hweak.2.1.trans (htf.2.1 hweak.2.2.1.toL)), htf.2.2 hweak.2.2.1, ?_⟩
+      intro t ht
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
+      have hi₀ : i < ts.length := by omega
+      obtain ⟨hti, hci⟩ := hweak.2.2.2 _ (List.getElem_mem hi₀)
+      have hei := (hts i hi₀).wellFormedL_compat (Δ := Δ.toBC) hD
+      exact ⟨endLifetimes_wellFormed_gap hD (hts i hi₀) hti, (htf.2.1 hweak.2.2.1.toL).symm.trans (hci.trans (hei.2 hti.toL))⟩
   | fakeMutLoan hv hw he ih | shrLoan hv hw he ih =>
       intro hweak hno
       subst hv; subst hw
       simp only [Value.noLifetimeFor] at hno
       exact ih hweak hno.2
   | shrBorrow hv hw h₀ he =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hweak hno
+      subst hv; subst hw
+      have hi := endLifetimes_wf3 (Δ := Δ.toBC) hD h₀
+      have hc := endLifetimes_wf3 (Δ := Δ.toBC) hD he
+      exact ⟨(hi.2.1 hweak.2.1.toL).symm.trans (hweak.1.trans (hc.2.1 hweak.2.2.toL)),
+        hi.2.2 hweak.2.1, hc.2.2 hweak.2.2⟩
   | deadShrBorrow hv hw h₀ he =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hweak hno
+      subst hv; subst hw
+      obtain ⟨hwτ, hcomp, hw₀⟩ := hweak
+      have hc := endLifetimes_wf3 (Δ := Δ.toBC) hD he
+      have hi := endLifetimes_wf3 (Δ := Δ.toBC) hD h₀
+      exact ⟨hc.2.2 hwτ, (hi.2.1 hw₀.toL).symm.trans (hcomp.trans (hc.2.1 hwτ.toL)), hi.2.2 hw₀⟩
   | box hv hw he ih =>
       intro hweak hno
       subst hv; subst hw
       simp only [Value.noLifetimeFor] at hno
       exact ih hweak hno
-  | @adt v w T n αs ts ts' vs vs' hv hw hlenτ het hlenv hev ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | @adt v w T n αs αs' ts ts' vs vs' hv hw hlenα hα hlenτ het hlenv hev ih =>
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      have hwhole : Value.EndLifetimes D Γ (.adt T n false (some αs) ts vs)
+          (.adt T n false (some αs') ts' vs') :=
+        .adt rfl rfl hlenα hα hlenτ het hlenv hev
+      have hc := hwhole.ctorWf hD (hweak.ctorWf hD)
+        (by simpa only [Value.noLifetimeFor] using hno) rfl
+      have hd : (Value.adt T n false (some αs') ts' vs').CtorDeclared D := by
+        intro T' tag cons as ts'' vs'' he
+        exact hwhole.declared (OperandPreservation.Declared.of_weak hweak) (.base rfl he.symm)
+      refine weak_adt_from_ctor hD hc (by simp) hd ?_ ?_
+      rotate_left
+      · intro τ hτ
+        obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+        have hj₀ : j < ts.length := by omega
+        exact endLifetimes_wellFormed_gap hD (het j hj₀) (hweak.2.2 _ (List.getElem_mem hj₀))
+      apply Values.WeakWellFormed.of_mem
+      intro u hu
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+      have hi₀ : i < vs.length := by omega
+      exact ih i hi₀ (hweak.2.1.get (List.getElem?_eq_getElem hi₀))
+        (hno _ (List.getElem_mem hi₀))
   | @cons v w T n ts ts' vs vs' hv hw hlenτ het hlenv hev ih =>
       intro hweak hno
       subst hv; subst hw
@@ -146,7 +328,12 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       have hd : (Value.adt T n true none ts' vs').CtorDeclared D := by
         intro T' tag cons as ts'' vs'' he
         exact hwhole.declared (OperandPreservation.Declared.of_weak hweak) (.base rfl he.symm)
-      apply weak_adt_from_ctor hD hc (by simp) hd
+      refine weak_adt_from_ctor hD hc (by simp) hd ?_ ?_
+      rotate_left
+      · intro τ hτ
+        obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+        have hj₀ : j < ts.length := by omega
+        exact compat_wellFormed_gap hD (het j hj₀) (hweak.2.2 _ (List.getElem_mem hj₀))
       apply Values.WeakWellFormed.of_mem
       intro u hu
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
@@ -154,11 +341,15 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       exact ih i hi₀ (hweak.2.1.get (List.getElem?_eq_getElem hi₀))
         (hno _ (List.getElem_mem hi₀))
   | botNone hv hw hc =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hweak hno
+      subst hv; subst hw
+      exact compat_wellFormed_gap hD hc hweak
   | botSome hv hw he hc ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      exact ⟨(he.weak_compat hD hweak.2.1 hno).symm.trans (hweak.1.trans hc),
+        ih hweak.2.1 hno, compat_wellFormed_gap hD hc hweak.2.2⟩
 
 theorem Value.EndLifetimes.childAt {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : Value.EndLifetimes D Γ v w) (e : PathElem) :
@@ -219,10 +410,19 @@ theorem Value.EndLifetimes.childAt {D : BC.DeclCtx} {Γ : BC.LftCtx}
             simp [Value.childAt, List.getElem?_eq_none (by omega : vs.length ≤ i),
               List.getElem?_eq_none (by omega : ws.length ≤ i)]
       | var | deref | loan | bot | cycle | ifThenElse => simp [Value.childAt]
-  | @adt v w T n αs ts ts' vs ws hv hw hlenτ het hlen hes
+  | @adt v w T n αs αs' ts ts' vs ws hv hw _ _ hlenτ het hlen hes
   | @cons v w T n ts ts' vs ws hv hw hlenτ het hlen hes =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv; subst hw
+      cases e with
+      | field i =>
+          by_cases hi : i < vs.length
+          · have hi' : i < ws.length := by omega
+            simpa only [Value.childAt, List.getElem?_eq_getElem hi,
+              List.getElem?_eq_getElem hi'] using Option.Rel.some (hes i hi)
+          · have hi' : ¬ i < ws.length := by omega
+            simp [Value.childAt, List.getElem?_eq_none (by omega : vs.length ≤ i),
+              List.getElem?_eq_none (by omega : ws.length ≤ i)]
+      | var | deref | loan | bot | cycle | ifThenElse => simp [Value.childAt]
 
 theorem Value.EndLifetimes.read {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {v w u : Value} {P : PathElems} (h : Value.EndLifetimes D Γ v w) (hr : Read v P u) :
@@ -423,14 +623,44 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
     obtain ⟨v₁, h₁, he₁⟩ := h.read_inv hr'
     exact hs.borrowUnique h₀ h₁ (he₀.ids.2.trans hid) (he₁.ids.2.trans hid')
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · intro π vis ℓ α₀ α tf ts hr
+    obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
+    obtain ⟨tf₀, ts₀, rfl, htf⟩ := he₀.mutable_heads_back
+    obtain ⟨π_b, β₀, β, tp₀, tp, vc, hb, hc⟩ := hs.mlToMb h₀
+    obtain ⟨vb, hb', heb⟩ := h.read hb
+    obtain ⟨tp₀', tp', vc', rfl, htp, hvc⟩ := heb.mutable_heads
+    have hcf := (htf.wellFormedL_compat hs.declsWf).2 ((hs.read h₀).1).toL
+    have hcp := (htp.wellFormedL_compat hs.declsWf).2 ((hs.read hb).2.2.1).toL
+    exact ⟨π_b, β₀, β, tp₀', tp', vc', hb', hcf.symm.trans (hc.trans hcp)⟩
+  · intro π ℓ β₀ β pin tp vc hr
+    obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
+    obtain ⟨pin₀, tp₀, vc₀, rfl, htp, hvc⟩ := he₀.mutable_heads_back
+    obtain ⟨π_l, vis, α₀, α, tf, ts, hl, hc⟩ := hs.mbToMl h₀
+    obtain ⟨vl, hl', hel⟩ := h.read hl
+    obtain ⟨tf', ts', rfl, htf⟩ := hel.mutable_heads
+    have hcf := (htf.wellFormedL_compat hs.declsWf).2 ((hs.read hl).1).toL
+    have hcp := (htp.wellFormedL_compat hs.declsWf).2 ((hs.read h₀).2.2.1).toL
+    exact ⟨π_l, vis, α₀, α, tf', ts', hl', hcf.symm.trans (hc.trans hcp)⟩
+  · intro π vis ℓ A α tf ts hr
+    obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
+    obtain ⟨A₀, tf₀, ts₀, rfl, rfl, htf⟩ := he₀.mutable_heads_back
+    obtain ⟨π_b, β, tp₀, tp, tc₀, tc, vc, hb, hc⟩ := hs.cmlToCmb h₀
+    obtain ⟨vb, hb', heb⟩ := h.read hb
+    obtain ⟨tp'₀, tp', tc'₀, tc', vc', rfl, hvc⟩ := heb.mutable_heads
+    have hcf := (htf.wellFormedL_compat hs.declsWf).2 ((hs.read h₀).1).toL
+    have hcc := hvc.weak_compat hs.declsWf (hs.read hb).2.2.1
+      (hn.read (hb.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))))
+    exact ⟨π_b, β, tp'₀, tp', tc'₀, tc', vc', hb', hcc.symm.trans (hc.trans hcf)⟩
+  · intro π ℓ A β tp₀ tp tc₀ tc vc hr
+    obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
+    obtain ⟨A₀, sp₀, sp, sc₀, sc, vc₀, rfl, rfl, hvc⟩ := he₀.mutable_heads_back
+    obtain ⟨π_l, vis, α, tf, ts, hl, hc⟩ := hs.cmbToCml h₀
+    obtain ⟨vl, hl', hel⟩ := h.read hl
+    obtain ⟨tf', ts', rfl, htf⟩ := hel.mutable_heads
+    have hcf := (htf.wellFormedL_compat hs.declsWf).2 ((hs.read hl).1).toL
+    have hcc := hvc.weak_compat hs.declsWf (hs.read h₀).2.2.1
+      (hn.read (h₀.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))))
+    exact ⟨π_l, vis, α, tf', ts', hl', hcc.symm.trans (hc.trans hcf)⟩
 
   · intros; rename_i hl hb
     obtain ⟨vl, hl₀, hel⟩ := h.read_inv hl
@@ -441,8 +671,11 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         cases ht
         cases heb with
         | resBorrow hv ht hp' hn' hts' hf₀' hf' =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            subst vb
+            cases ht
+            have hfl := (hf.wellFormedL_compat hs.declsWf).2 ((hs.read hl₀).2.2.2.2.1).toL
+            have hfb := (hf'.wellFormedL_compat hs.declsWf).2 ((hs.read hb₀).2.2.1).toL
+            exact hfl.symm.trans ((hs.rlRbCompat hl₀ hb₀).trans hfb)
         | lit hv ht | ifThenElse hv ht
         | var hv ht | tuple hv ht | mutLoan hv ht | mutBorrow hv ht
         | deadMutBorrow hv ht | cyclicMutLoan hv ht
@@ -468,8 +701,21 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         cases ht
         cases heb with
         | cyclicResBorrow hv ht hp hn' hts' hf₀' hf' =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            subst vb
+            injection ht with hℓ hA hβ₀ hβ hf₀₁ hf₁ hp₁ hts₁
+            subst hℓ hβ₀ hβ hf₀₁ hf₁ hp₁ hts₁
+            /- The pre-state pair shares its stored set: the closed cycle of the
+               borrow reaches a cyclic reserved loan with the borrow's set, which
+               is the loan read above by loan uniqueness. -/
+            obtain ⟨π_l', _, _, _, _, _, hl', _⟩ := hcl.2 hb₀
+            have hpath := hs.loanUnique hl₀ hl' rfl rfl
+            subst hpath
+            have hAeq := hl₀.det hl'
+            injection hAeq with _ _ hAeq
+            subst hAeq
+            have hfl := (hf.wellFormedL_compat hs.declsWf).2 ((hs.read hl₀).2.1).toL
+            have hfb := (hf'.wellFormedL_compat hs.declsWf).2 ((hs.read hb₀).2.1).toL
+            exact hfl.symm.trans ((hs.crlCrbCompat hl₀ hb₀).trans hfb)
         | lit hv ht | ifThenElse hv ht
         | var hv ht | tuple hv ht | mutLoan hv ht | mutBorrow hv ht
         | deadMutBorrow hv ht | cyclicMutLoan hv ht

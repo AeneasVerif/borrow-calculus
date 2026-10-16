@@ -81,8 +81,17 @@ theorem Env.WellFormed.cml_payload_view
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v))
     (hm : τ_view ∈ τ_f :: τs) :
     BC.SharedSubtype D Δ.toBC Γ v.toBC τ_view := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  obtain ⟨Α, hlw⟩ := hΩ.wellFormed_read hl
+  obtain ⟨π_b', β', τ_p'_0, τ_p', τ_c'_0, τ_c', v', hb', ht⟩ := hΩ.cmlToCmb hl
+  have hπ := hΩ.cmbUnique hb hb'
+  subst π_b'
+  have heq := hb.det hb'
+  cases heq
+  obtain ⟨Α_c, hcw⟩ := hΩ.wellFormed_read
+    (hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)))
+  exact BC.SharedSubtype.transRule
+    (BC.Subtype.toSharedRec hD ht hcw.toBC)
+    ((hlw.2.2.1.mem_subtype hm).toSharedRec hD hlw.2.2.2.1.toL)
 
 private theorem PlaceEval.snapshot_constructor_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -150,11 +159,65 @@ private theorem PlaceEval.snapshot_constructor_aux
             SharedReservedRoot.resLoan (fun hd => hd.not_live hvr.2.1) hs
           exact hfalse.elim
       | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          have hhead := BC.Value.WellFormedL.resLoan_iff.mp hwr.2.1.toL
+          have hchildType := hwr.2.2.2.toSharedRec hΩ.declsWf hwr.2.2.1.toBC
+          have hchildView : BC.SharedSubtype D Δ.toBC Γ child.toBC (.adt T αs' τs') :=
+            .transRule hchildType (.transRule
+              (.resLoanDeadRight rfl rfl hwr.1 hhead.1 (hhead.1.symm.trans hhead.2.1)) hs)
+          have hchildRead := hr.append (.activatedResLoan rfl rfl (.base rfl rfl))
+          have hhchild : PathElem.cycle ∈ (pre ++ [PathElem.loan]).projs :=
+            List.mem_append_left _ hh
+          obtain ⟨tables, w, ht, hwread, hobs⟩ := ih ho hn hchildRead hhchild hT hchildView
+          obtain ⟨href, hi, hbc⟩ := ht.refines hinv
+          have hwf : Env.WellFormedAndLive D Δ Γ (Ω.cyclicSnapshots tables) := by
+            simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
+          obtain ⟨bases, htable⟩ := hwf.toWellFormed.snapshot_table hwf.allLive
+          obtain ⟨f₁, u, hroot⟩ := hr.cyclicSnapshots_activatedResLoan tables
+          have hu := (hroot.append (Read.activatedResLoan rfl rfl (.base rfl rfl))).det hwread
+          subst hu
+          have hpost := Env.wellFormed_read_at hwf.bindingsWf hwread
+          have hbounds := hwf.toWellFormed.snapshot_bounds_read htable hwread
+            (hwf.allLive_of_envRead hwread) hwf.allLive
+          have hidx : (Ω.cyclicSnapshots tables).alphaAt Γ (pre ++ [PathElem.loan]) =
+              (Ω.cyclicSnapshots tables).alphaAt Γ pre := by
+            rw [Env.alphaAt_append hroot]
+            rfl
+          rw [hidx] at hpost hbounds
+          have hnew := Value.cyclicSnapshot_wellFormed u true hΩ.declsWf hpost.to_allowDead
+            hbounds (fun _ => rfl)
+          have hrepr := Value.cyclicSnapshot_repr u true hΩ.declsWf hpost hbounds
+          have hdec := hrepr.toBC_sharedSubtype hΩ.declsWf hpost hnew
+          have hobs' := BC.SharedSubtype.transRule hdec hobs
+          obtain ⟨r, hrr, hstar⟩ := hroot.cyclicSnapshot bases
+          rw [hroot.snapshotPathMode_of_cycle hh, htable.ctx, htable.decls] at hstar
+          simp only [Value.cyclicSnapshot, Option.isNone, Bool.true_and, ↓reduceIte] at hstar
+          obtain ⟨f', rfl, hf'⟩ := Value.RealizedStar.inv_activatedResLoan hstar
+          have ht' := ht.snoc htable
+          obtain ⟨href', hi', hbc'⟩ := ht'.refines hinv
+          have hwf' : Env.WellFormedAndLive D Δ Γ (Ω.cyclicSnapshots (tables ++ [bases])) := by
+            simpa only [Env.consAnonList_nil] using hi'.core.wellFormedAndLive
+          rw [← Env.cyclicSnapshots_snoc] at hrr
+          have hnewRoot := Env.wellFormed_read_at hwf'.bindingsWf hrr
+          refine ⟨tables ++ [bases], _, ht', hrr, ?_⟩
+          have hnewHead := BC.Value.WellFormedL.resLoan_iff.mp hnewRoot.2.1.toL
+          simp only [Value.toBC]
+          apply BC.SharedSubtype.transRule (.resLoanActivate rfl rfl hnewRoot.1 hnewHead.1
+            (hnewHead.1.symm.trans hnewHead.2.1))
+          apply BC.SharedSubtype.mutLoanDeadLeft rfl rfl .empty
+          exact .transRule (hf' _ _)
+            (.transRule ((htable.erase _ _ _).shared (Δ := Δ.toBC) Γ) hobs')
   | base hP hout =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      subst_vars
+      obtain ⟨bases, htable⟩ := hΩ.toWellFormed.snapshot_table hΩ.allLive
+      have hw := Env.wellFormed_read_at hΩ.bindingsWf hr
+      have hb := hΩ.toWellFormed.snapshot_bounds_read htable hr (hΩ.allLive_of_envRead hr)
+        hΩ.allLive
+      have hsnap := Value.cyclicSnapshot_constructor hΩ.declsWf hT hw hb hs
+      obtain ⟨r, hrr, hstar⟩ := hr.cyclicSnapshot bases
+      rw [hr.snapshotPathMode_of_cycle hh, htable.ctx, htable.decls] at hstar
+      exact ⟨[bases], r, .cons rfl htable (.nil rfl), hrr,
+        .transRule (Value.RealizedStar.toBC_shared hstar _ _) hsnap⟩
   | derefBox hv hP hp ih
   | derefMutBorrow hv hP hk hp ih
   | derefMutBorrowDerefCapa hv hP hk hle hp ih

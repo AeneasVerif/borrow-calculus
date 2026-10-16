@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ObservationImage
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 public import BorrowCheck.BC.Proofs.HR.LCv
 @[expose] public section
@@ -91,22 +92,30 @@ private theorem Value.constructorHead_of_observed
   | mutLoan α c =>
       cases α with
       | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          apply Value.constructorHead_of_observed hl.unfoldStep.2
+          simpa only [LLBCA.sharedAdtHead, decide_eq_true LftDead.empty,
+            Bool.true_and, accessFields, if_pos LftDead.empty] using hh
       | some α =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          have hd : ¬ LftDead Γ (some α) := LftLiveOpt.not_dead hl.unfoldStep.1
+          rcases hh with hh | ⟨kind, β, vs, hh⟩
+          · simp only [LLBCA.sharedAdtHead, decide_eq_false hd, Bool.false_and,
+              Bool.false_eq_true] at hh
+          · simp only [accessFields, if_neg hd, reduceCtorEq] at hh
   | shrLoan α c =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      apply Value.constructorHead_of_observed (v := c) hl.unfoldStep.2
+      simpa only [LLBCA.sharedAdtHead, accessFields] using hh
   | resLoan α p c β f =>
       cases β with
       | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          apply Value.constructorHead_of_observed (v := f) hl.unfoldStep.2.2.2.2
+          simpa only [LLBCA.sharedAdtHead, decide_eq_true LftDead.empty,
+            Bool.true_and, accessFields, if_pos LftDead.empty] using hh
       | some β =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          have hd : ¬ LftDead Γ (some β) := LftLiveOpt.not_dead hl.unfoldStep.2.1
+          rcases hh with hh | ⟨kind, γ, vs, hh⟩
+          · simp only [LLBCA.sharedAdtHead, decide_eq_false hd, Bool.false_and,
+              Bool.false_eq_true] at hh
+          · simp only [accessFields, if_neg hd, reduceCtorEq] at hh
   | resBorrow α p β f =>
       cases β with
       | some => trivial
@@ -130,24 +139,26 @@ private theorem Value.constructorHead_observed
   | mutLoan α c =>
       cases α with
       | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simpa only [LLBCA.sharedAdtHead, decide_eq_true LftDead.empty,
+            Bool.true_and, accessFields, if_pos LftDead.empty] using
+            Value.constructorHead_observed hl.unfoldStep.2 hh
       | some => exact hh.elim
   | shrLoan α c =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simpa only [LLBCA.sharedAdtHead, accessFields] using
+        Value.constructorHead_observed hl.unfoldStep.2 hh
   | resLoan α p c β f =>
       cases β with
       | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simpa only [LLBCA.sharedAdtHead, decide_eq_true LftDead.empty,
+            Bool.true_and, accessFields, if_pos LftDead.empty] using
+            Value.constructorHead_observed (v := f) hl.unfoldStep.2.2.2.2 hh
       | some => exact hh.elim
   | resBorrow α p β f =>
       cases β with
       | none => exact hh.elim
       | some β =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          have hd : ¬ LftDead Γ (some β) := LftLiveOpt.not_dead hl.unfoldStep.2.1
+          exact .inr ⟨2, some β, [p], by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
   | lit | var | tuple | mutBorrow | shrBorrow | box | adt | cons | bot | symbolic | ifThenElse | fnPtr =>
       exact (SharedSubtype.refl (D := .empty) (Δ := .empty) rfl).observed_head hh hl
 termination_by sizeOf v
@@ -261,19 +272,22 @@ theorem SharedSubtypeVT.constructor_child
       cases ht
       rename_i α inner
       cases α with
-      | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      | none => exact .mutLoanRight rfl (ih hdesc hw hvl htl.unfoldStep.2 hh)
       | some α => simp only [BC.Value.ConstructorHead, BC.Value.ObservationHead] at hh
   | shrLoanRight ht hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro Α allow e child hdesc hw hvl htl hh
+      cases ht
+      exact .shrLoanRight rfl (ih hdesc hw hvl htl.unfoldStep.2 hh)
   | resLoanDeadRight ht hd hpc hcf hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro Α allow e child hdesc hw hvl htl hh
+      cases ht
+      exact .resLoanDeadRight rfl hd hpc hcf
+        (ih hdesc hw hvl (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨htl.unfoldStep.2.1, htl.unfoldStep.2.2.2.2⟩) hh.resLoan_inner)
   | resBorrowRight ht hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro Α allow e child hdesc hw hvl htl hh
+      cases ht
+      exact .resBorrowRight rfl
+        (ih hdesc hw hvl (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨htl.unfoldStep.2.1, htl.unfoldStep.2.2.2, htl.unfoldStep.2.2.1⟩) hh.resBorrow_inner)
   | botBot hv ht hc | bot ht hc =>
       intro Α allow e child hdesc hw hvl htl hh
       cases ht
@@ -324,19 +338,23 @@ theorem SharedSubtypeVT.cml_constructor_base
       cases ht
       rename_i β inner
       cases β with
-      | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      | none => exact .mutLoanRight rfl rfl (ih he hw hD hl.unfoldStep.2 hh)
       | some β => exact hh.elim
   | shrLoanRight ht hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
+      cases ht
+      exact .shrLoanRight rfl rfl (ih he hw hD hl.unfoldStep.2 hh)
   | resLoanDeadRight ht hd hpc hcf hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
+      cases ht
+      exact .transRule (ih he hw hD (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2.2⟩) hh.resLoan_inner)
+        (.resLoanDeadRight rfl rfl hd hpc hcf)
   | resBorrowRight ht hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
+      cases ht
+      exact .transRule (ih he hw hD (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2, hl.unfoldStep.2.2.1⟩) hh.resBorrow_inner)
+        (.transRule (.resBorrowRight rfl rfl)
+          (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
   | bot ht hc =>
       intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
       cases ht
@@ -414,19 +432,23 @@ theorem SharedSubtypeVT.reserved_constructor_base
       cases ht
       rename_i β inner
       cases β with
-      | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      | none => exact .mutLoanRight rfl rfl (ih he hw hD hl.unfoldStep.2 hh)
       | some β => exact hh.elim
   | shrLoanRight ht hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro base Α allow he hw hD hl hh
+      cases ht
+      exact .shrLoanRight rfl rfl (ih he hw hD hl.unfoldStep.2 hh)
   | resLoanDeadRight ht hd hpc hcf hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro base Α allow he hw hD hl hh
+      cases ht
+      exact .transRule (ih he hw hD (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2.2⟩) hh.resLoan_inner)
+        (.resLoanDeadRight rfl rfl hd hpc hcf)
   | resBorrowRight ht hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro base Α allow he hw hD hl hh
+      cases ht
+      exact .transRule (ih he hw hD (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2, hl.unfoldStep.2.2.1⟩) hh.resBorrow_inner)
+        (.transRule (.resBorrowRight rfl rfl)
+          (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
   | bot ht hc =>
       intro base Α allow he hw hD hl hh
       cases ht
@@ -480,13 +502,13 @@ private theorem SharedSubtypeVT.constructor_reserved_child
       cases ht
       rename_i α inner
       cases α with
-      | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      | none => exact .mutLoanRight rfl (ih he hvl htl.unfoldStep.2 hh
+          (BC.Value.WellFormedL.mutLoan_iff.mp htw))
       | some => exact hh.elim
   | shrLoanRight ht hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro child he hvl htl hh htw
+      cases ht
+      exact .shrLoanRight rfl (ih he hvl htl.unfoldStep.2 hh (BC.Value.WellFormedL.shrLoan_iff.mp htw))
   | activatedResLoan hv ht hd hc hs hp ih =>
       intro child he hvl htl hh htw
       cases hv
@@ -500,11 +522,19 @@ private theorem SharedSubtypeVT.constructor_reserved_child
       cases Option.some.inj he
       exact .resBorrowRight ht hs
   | resLoanDeadRight ht hd hpc hcf hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro child he hvl htl hh htw
+      cases ht
+      simp only [BC.Value.WellFormedL] at htw
+      exact .resLoanDeadRight rfl hd hpc hcf
+        (ih he hvl (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨htl.unfoldStep.2.1, htl.unfoldStep.2.2.2.2⟩) hh.resLoan_inner
+          (BC.Value.WellFormedL.mutLoan_iff.mpr htw.2.2.2.2))
   | resBorrowRight ht hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro child he hvl htl hh htw
+      cases ht
+      simp only [BC.Value.WellFormedL] at htw
+      exact .resBorrowRight rfl
+        (ih he hvl (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨htl.unfoldStep.2.1, htl.unfoldStep.2.2.2, htl.unfoldStep.2.2.1⟩) hh.resBorrow_inner
+          (BC.Value.WellFormedL.mutBorrow_iff.mpr ⟨htw.1.symm, htw.2.2, htw.2.1⟩))
   | bot ht hc =>
       intro child he hvl htl hh htw
       cases ht
@@ -540,19 +570,22 @@ private theorem SharedSubtypeVT.conditional_constructor_child
       cases ht
       rename_i α inner
       cases α with
-      | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      | none => exact .mutLoanRight rfl (ih he hl.unfoldStep.2 hh)
       | some α => exact hh.elim
   | shrLoanRight ht hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro s b child pin other he hl hh
+      cases ht
+      exact .shrLoanRight rfl (ih he hl.unfoldStep.2 hh)
   | resLoanDeadRight ht hd hpc hcf hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro s b child pin other he hl hh
+      cases ht
+      exact .resLoanDeadRight rfl hd hpc hcf
+        (ih he (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2.2⟩) hh.resLoan_inner)
   | resBorrowRight ht hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro s b child pin other he hl hh
+      cases ht
+      exact .resBorrowRight rfl
+        (ih he (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2, hl.unfoldStep.2.2.1⟩) hh.resBorrow_inner)
   | bot ht hc =>
       intro s b child pin other he hl hh
       cases ht
@@ -1014,15 +1047,9 @@ decreasing_by
 theorem Value.accessHead_allLive {Γ : LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : (accessHead v).AllValidLifetimes Γ := by
   cases v with
-  | mutLoan α c | shrLoan α c =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | resLoan α p c β f =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | resBorrow α p β f =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | mutLoan α c | shrLoan α c => exact accessHead_allLive (v := c) h.unfoldStep.2
+  | resLoan α p c β f => exact accessHead_allLive (v := f) h.unfoldStep.2.2.2.2
+  | resBorrow α p β f => exact (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.2.1, h.unfoldStep.2.2.2, h.unfoldStep.2.2.1⟩)
   | lit | var | tuple | mutBorrow | shrBorrow | box | adt | cons | bot
   | symbolic | ifThenElse | fnPtr => exact h
 termination_by sizeOf v
@@ -1071,15 +1098,11 @@ private theorem constructorHead_ready {Γ : LftCtx} {v : Value}
   | mutBorrow α p c =>
       cases α with
       | none => exact hh.elim
-      | some α =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      | some α => exact .inr ⟨2, rfl, LftLiveOpt.not_dead hl.unfoldStep.1⟩
   | shrBorrow α c =>
       cases α with
       | none => exact hh.elim
-      | some α =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      | some α => exact .inr ⟨3, rfl, LftLiveOpt.not_dead hl.unfoldStep.1⟩
   | adt | cons => exact .inl rfl
   | lit | var | resBorrow | resLoan | mutLoan | shrLoan | bot | symbolic | ifThenElse | fnPtr => exact hh.elim
 
@@ -1131,23 +1154,30 @@ private theorem SharedSubtypeVT.activated_child
       cases Option.some.inj he
       exact .resBorrowRight ht hs
   | resLoanDeadRight ht hd hpc hcf hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro child he hl hh htw
+      cases ht
+      simp only [BC.Value.WellFormedL] at htw
+      exact .resLoanDeadRight rfl hd hpc hcf
+        (ih he (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2.2⟩) hh.resLoan_inner
+          (BC.Value.WellFormedL.mutLoan_iff.mpr htw.2.2.2.2))
   | resBorrowRight ht hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro child he hl hh htw
+      cases ht
+      simp only [BC.Value.WellFormedL] at htw
+      exact .resBorrowRight rfl
+        (ih he (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2, hl.unfoldStep.2.2.1⟩) hh.resBorrow_inner
+          (BC.Value.WellFormedL.mutBorrow_iff.mpr ⟨htw.1.symm, htw.2.2, htw.2.1⟩))
   | mutLoanRight ht hs ih =>
       intro child he hl hh htw
       cases ht
       rename_i α current
       cases α with
-      | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      | none => exact .mutLoanRight rfl (ih he hl.unfoldStep.2 hh (BC.Value.WellFormedL.mutLoan_iff.mp htw))
       | some α => exact hh.elim
   | shrLoanRight ht hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro child he hl hh htw
+      cases ht
+      exact .shrLoanRight rfl (ih he hl.unfoldStep.2 hh (BC.Value.WellFormedL.shrLoan_iff.mp htw))
   | bot ht hc =>
       intro child he hl hh htw
       cases ht

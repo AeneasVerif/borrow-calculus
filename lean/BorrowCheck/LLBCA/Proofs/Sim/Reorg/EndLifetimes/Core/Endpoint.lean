@@ -168,8 +168,9 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       by_cases hα : BC.LftDead Γ α
       · exact .mutBorrowDead rfl
           (by rw [endLifetime_coe_dead hα]) hα hp hc'
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · exact .mutBorrowLive rfl
+          (by rw [endLifetime_coe_live hα])
+          (BC.LftLiveNonempty.of_not_dead (by simpa using hα)) hp hc'
   | cyclicMutBorrow hv hP hout hinner ih =>
       /- The retained value is hidden from BC, exactly as a dead mutable
          borrow's is, so the BC image does not move. -/
@@ -193,8 +194,9 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       by_cases hα : BC.LftDead Γ α
       · exact .mutLoanDead rfl
           (by rw [endLifetime_coe_dead hα]) hα hinnerEnd'
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · exact .mutLoanLive rfl
+          (by rw [endLifetime_coe_live hα])
+          (BC.LftLiveNonempty.of_not_dead (by simpa using hα)) hinnerEnd'
   | bot hv hP hout hinner ih =>
       subst_vars
       simpa only [Value.toBC] using hend
@@ -219,8 +221,9 @@ theorem BC.Value.EndLifetimes.write_left_llbca
           by_cases hα : BC.LftDead Γ α
           · exact .shrLoanDead rfl
               (by rw [endLifetime_coe_dead hα]) hα hinnerEnd'
-          · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-            sorry
+          · exact .shrLoanLive rfl
+              (by rw [endLifetime_coe_live hα])
+              (BC.LftLiveNonempty.of_not_dead (by simpa using hα)) hinnerEnd'
   | @fieldTuple _ _ _ component target vs index
       _ Pi hv hlookup hP hout hinner ih =>
       subst_vars

@@ -91,19 +91,57 @@ theorem Env.WeakWellFormed.relocate_ordinary_heads
     · intro ov τ he
       rw [he] at hid'
       cases hid'
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · intro π vis ℓ α₀ α tf ts hr
+    obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inl (by simp [Value.loanId]))
+    obtain ⟨vis₀, γ₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.mutLoan he₀
+    obtain ⟨π_b, β₀, β, tp₀, tp, vc, hbr, hc⟩ := hs.mlToMb h₀
+    obtain ⟨ρ, v', hbr', hR', hl', hb'⟩ :=
+      hforward hbr trivial
+    obtain ⟨δ₀, δ, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
+    exact ⟨ρ, δ₀, δ, tp₀', tp', vc', hbr',
+      BC.Compat.ofShapeRec (hr.weak_value hb).1.toL (hbr'.weak_value hb).2.2.1.toL
+        (hf.symm.trans (hc.toShape.trans hp.symm))⟩
+  · intro π ℓ β₀ β pin tp vc hr
+    obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
+    obtain ⟨γ₀, γ, pin₀, tp₀, vc₀, rfl, hp⟩ := WeakHeads.mutBorrow hb₀
+    obtain ⟨π_l, vis, α₀, α, tf, ts, hl, hc⟩ := hs.mbToMl h₀
+    obtain ⟨ρ, v', hl', hR', hloan, hborrow⟩ := hforward hl trivial
+    obtain ⟨vis', δ₀, δ, tf', ts', rfl, hf⟩ := WeakHeads.mutLoan hloan.symm
+    exact ⟨ρ, vis', δ₀, δ, tf', ts', hl',
+      BC.Compat.ofShapeRec (hl'.weak_value hb).1.toL (hr.weak_value hb).2.2.1.toL
+        (hf.trans (hc.toShape.trans hp))⟩
+  · intro π vis ℓ A α tf ts hr
+    obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inl (by simp [Value.loanId]))
+    obtain ⟨vis₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.cyclicLoan he₀
+    obtain ⟨π_b, β, tp₀, tp, tc₀, tc, vc, hbr, hc⟩ := hs.cmlToCmb h₀
+    obtain ⟨ρ, v', hbr', hR', hl', hb'⟩ :=
+      hforward hbr trivial
+    obtain ⟨δ, tp'₀, tp', tc'₀, tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
+    exact ⟨ρ, δ, tp'₀, tp', tc'₀, tc', vc', hbr',
+      BC.Compat.ofShapeRec (hbr'.weak_value hb).2.2.1.toBC ((hr.weak_value hb).1).toL
+        (hp.trans (hc.toShape.trans hf))⟩
+  · intro π ℓ A β tp₀ tp tc₀ tc vc hr
+    obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
+    obtain ⟨γ, sp₀, sp, sc₀, sc, vc₀, rfl, hp⟩ := WeakHeads.cyclicBorrow hb₀
+    obtain ⟨π_l, vis, α, tf, ts, hl, hc⟩ := hs.cmbToCml h₀
+    obtain ⟨ρ, v', hl', hR', hloan, hborrow⟩ := hforward hl trivial
+    obtain ⟨vis', δ, tf', ts', rfl, hf⟩ := WeakHeads.cyclicLoan hloan.symm
+    exact ⟨ρ, vis', δ, tf', ts', hl',
+      BC.Compat.ofShapeRec (hr.weak_value hb).2.2.1.toBC ((hl'.weak_value hb).1).toL
+        (hp.symm.trans (hc.toShape.trans hf.symm))⟩
 
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · intros; rename_i hl hr
+    obtain ⟨π_l, vl, hl₀, hRl, he_l, hm_l⟩ := hback hl (.inl (by simp [Value.loanId]))
+    obtain ⟨π_r, vr, hr₀, hRr, he_r, hm_r⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
+    have hwl := hl.weak_value hb
+    have hwr := hr.weak_value hb
+    exact hs.reserved_heads hl₀ hr₀ he_l hm_r hwl.2.2.2.2.1.toL hwr.1 hwr.2.2.1.toL
+  · intros; rename_i hl hr
+    obtain ⟨π_l, vl, hl₀, hRl, he_l, hm_l⟩ := hback hl (.inl (by simp [Value.loanId]))
+    obtain ⟨π_r, vr, hr₀, hRr, he_r, hm_r⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
+    have hwl := hl.weak_value hb
+    have hwr := hr.weak_value hb
+    exact hs.cyclic_reserved_heads hl₀ hr₀ he_l hm_r hwl.2.1.toL hwr.1 hwr.2.1.toL
 
 theorem Env.WeakWellFormed.relocate_heads
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -222,8 +260,36 @@ theorem EnvWrite.weak_extract
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v)
     (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω') :
     (Env.consAnon v Ω').WeakWellFormed D Δ Γ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  have hv := hs.read hr
+  have hτ : BC.Value.WellFormed D Δ.toBC τ := BC.Value.WellFormed.iff_closed_L.mpr
+    ⟨by
+      /- GAP (RULE-CHANGE REQUEST R-B2, reports/par-B-journal.md): the left-behind
+         annotation `τ` is only `Compat` with the moved value, which says nothing about
+         its lifetimes, so it may contain a dangling bound lifetime; the weak invariant
+         now asks it to be closed. -/
+      sorry, (BC.Compat.wellFormedL_iff hs.declsWf hc).mp hv.toBC⟩
+  have hcompat : BC.Compat D v.toBC (Value.bot none τ).toBC := by
+    simp only [Value.toBC]
+    exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
+  have hb := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hτ hr hcompat
+  cases π with
+  | mk i Pi =>
+      cases hw with
+      | @base root out hl hwrite hΩ =>
+          subst Ω'
+          cases hr with
+          | @base root' hl' hread =>
+              have he := Option.some.inj (hl'.symm.trans hl)
+              subst root'
+              apply hs.relocate_heads (WeakOperands.bindings_cons hb hv) (Relocated i Pi)
+              · intro π u hreadRoot hptr
+                exact extract_heads_forward hs.declsWf hs.tyVarsWf hs.bindingsWf
+                  hl hread hwrite hc hreadRoot
+              · intro ρ u hreadRoot hptr
+                exact extract_heads_back hs.declsWf hs.tyVarsWf hs.bindingsWf
+                  hl hread hwrite hc hreadRoot hptr
+              · intro π ρ ρ' u u' hR hR' hu hu' hn hn'
+                exact (reloc_read_inj hl hwrite hR hR' hu hu' hn hn').symm
 
 theorem Env.WeakWellFormed.restore_read
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

@@ -518,8 +518,56 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
               hΓ hΑ (hfg k (by omega)))
       | _ => simp only [reduceCtorEq] at *
   case consAdt =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro _ _ _ _ T T_d n αs' τs τs' υs _ ha hb' hd hlenα hlenArgs hcompat hn hτf hlenυ hfields
+        ihfields hwa hwb₀ hca hcb Γ' Α' ins hΓ hΑ hb
+      subst ha; subst hb'; subst hτf
+      obtain ⟨_, ⟨T_dc, hdc, hlenτ, _, hlenf, _⟩, hwυ⟩ :=
+        Value.WellFormedL.cons_iff.mp hwa
+      rw [hdc.unique hd] at hlenf hlenτ
+      have hwb := ((Subtype.consAdt rfl rfl hd hlenα hlenArgs hcompat hn rfl
+        hlenυ hfields).wellFormedL_iff hD).mp hwa
+      obtain ⟨⟨T_dw', hdw', _, hlenτ'⟩, hwτs'⟩ := Value.WellFormedL.adt_iff.mp hwb
+      rw [hdw'.unique hd] at hlenτ'
+      have hcb₀ := hcb
+      simp only [Value.ClosedIn, Values.LC_iff] at hca hcb
+      /- The target's forgettability hands down to the *declared* field types
+         instantiated at the target's arguments; the source's fields are below
+         those by `Subtype-Cons-Adt`'s premise. -/
+      have hff : ∀ τ ∈ T_d.fieldTypes n αs' τs',
+          Forgettable D Δ Γ' Α' ins τ := by
+        cases hb with
+        | adt hb2 hdb _ _ hent hfg =>
+            injection hb2 with hT hα hτ
+            subst hT; subst hα; subst hτ
+            rw [hdb.unique hd] at hfg
+            /- The induction is on derivations between locally closed values,
+               so the target's arguments are closed, as
+               `TypeDecl.fieldTypes_forgettableLC` needs. -/
+            intro τ hτmem
+            exact (TypeDecl.fieldTypes_forgettableLC hD hd hlenτ'.symm
+              hwτs' hcb.2 hent hcb.1 hfg n hτmem).change_indices.of_empty_alpha
+        | struct hb2 hdb _ _ hone hτf2 hfg =>
+            injection hb2 with hT hα hτ
+            subst hT; subst hα; subst hτ
+            rw [hdb.unique hd] at hone hτf2
+            subst hτf2
+            have hn0 : n = 0 := by omega
+            subst hn0
+            intro τ hτmem
+            obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτmem
+            exact hfg k hk
+        | _ => simp only [reduceCtorEq] at *
+      refine .cons rfl hd hlenτ hn
+        (by simp only [TypeDecl.fieldTypes, List.length_map] at hlenf; omega) ?_
+      intro k hk
+      have hk' : k < (T_d.fieldTypes n αs' τs').length := by
+        simp only [TypeDecl.fieldTypes, List.length_map] at hlenf ⊢
+        omega
+      have hfield := TypeDecl.fieldTypes_wellFormed hD hd (hwb.toWF hcb₀)
+        k hk'
+      exact ihfields k hk (hwυ _ (List.getElem_mem hk)) hfield.toL
+        (hca.2 _ (List.getElem_mem hk)) hfield.closed hΓ hΑ
+        (hff _ (List.getElem_mem (by omega)))
   case adtStruct =>
       intro _ _ _ _ T T_d αs τs τs' υs τf he₀ he₁ hd hlenSource hone hlenArgs hcompat hτf hlenυ _
         ihfields hwa hwb hca hcb Γ' _ ins hΓ hΑ hb
@@ -536,8 +584,14 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
          `T⟨ᾱ⟩⟨τ̄⟩` from those same field types — no header transport needed. -/
       cases hb with
       | cons hb2 _ _ _ _ hfg =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          injection hb2 with hT hn2 _ hυ
+          subst hT; subst hn2; subst hυ
+          refine .struct rfl hd hlenα hlenτ hone rfl ?_
+          intro k hk
+          have hfield := TypeDecl.fieldTypes_wellFormed hD hd (hwa.toWF hca) k hk
+          exact ihfields k hk hfield.toL (hwυ' _ (List.getElem_mem (by omega)))
+            hfield.closed (hcb.2 _ (List.getElem_mem (by omega))) hΓ hΑ
+            (hfg k (by omega))
       | _ => simp only [reduceCtorEq] at *
   case covariant =>
       intro _ _ _ _ ih hw hw' hc hc'
@@ -611,7 +665,85 @@ theorem Forgettable.of_subtypeRecV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hwas := (Value.WellFormedL.sanitize_iff hD a []).mpr hwa
   have hback := (Value.sanitize_subtypes hD (Γ := Γ) (Α := Α) hlc hwa).2
   exact Forgettable.of_sanitize hD hlc hwa
-    (Forgettable.of_subtypeRecLC hD hwas (Value.LC_sanitize a []) (.transRule hback h) hb)
+    (Forgettable.of_subtypeRecLC hD hwas (Value.closedIn_sanitize a []) (.transRule hback h) hb)
+
+/-- Layout equivalence preserves closedness outside the layout annotations. -/
+theorem Value.LayoutEquivalent.LCv {D : DeclCtx} {v w : Value} (h : LayoutEquivalent D v w) :
+    ∀ {A : List Nat}, v.LCv A → w.LCv A := by
+  have hlist : ∀ {A : List Nat} {vs ws : List Value} (hlen : vs.length = ws.length),
+      (∀ i (hi : i < vs.length), ∀ {A : List Nat}, vs[i].LCv A → (ws[i]'(hlen ▸ hi)).LCv A) →
+      Values.LCv A vs → Values.LCv A ws := by
+    intro A vs ws hlen ih hv
+    rw [Values.LCv_iff] at hv ⊢
+    intro w hw
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+    exact ih i (hlen ▸ hi) (hv _ (List.getElem_mem _))
+  induction h with
+  | refl he => subst he; intro A hv; exact hv
+  | tuple he₀ he₁ hlen _ ih =>
+      subst he₀; subst he₁
+      intro A hv
+      simp only [Value.LCv] at hv ⊢
+      exact hlist hlen (fun i hi _ h => ih i hi h) hv
+  | mutBorrow he₀ he₁ _ _ ihp ihc =>
+      subst he₀; subst he₁
+      intro A hv
+      simp only [Value.LCv] at hv ⊢
+      exact ⟨hv.1, ihp hv.2.1, ihc hv.2.2⟩
+  | shrBorrow he₀ he₁ _ ih =>
+      subst he₀; subst he₁
+      intro A hv
+      simp only [Value.LCv] at hv ⊢
+      exact ⟨hv.1, ih hv.2⟩
+  | mutLoan he₀ he₁ _ ih =>
+      subst he₀; subst he₁
+      intro A hv
+      simp only [Value.LCv] at hv ⊢
+      exact ⟨hv.1, ih hv.2⟩
+  | shrLoan he₀ he₁ _ ih =>
+      subst he₀; subst he₁
+      intro A hv
+      simp only [Value.LCv] at hv ⊢
+      exact ⟨hv.1, ih hv.2⟩
+  | resBorrow he₀ he₁ _ _ ihp ihf =>
+      subst he₀; subst he₁
+      intro A hv
+      simp only [Value.LCv] at hv ⊢
+      exact ⟨hv.1, ihp hv.2.1, hv.2.2.1, ihf hv.2.2.2⟩
+  | resLoan he₀ he₁ _ _ _ ihp ihc ihf =>
+      subst he₀; subst he₁
+      intro A hv
+      simp only [Value.LCv] at hv ⊢
+      exact ⟨hv.1, ihp hv.2.1, ihc hv.2.2.1, hv.2.2.2.1, ihf hv.2.2.2.2⟩
+  | box he₀ he₁ _ ih =>
+      subst he₀; subst he₁
+      intro A hv
+      simp only [Value.LCv] at hv ⊢
+      exact ih hv
+  | adt he₀ he₁ _ hlen _ ih =>
+      subst he₀; subst he₁
+      intro A hv
+      simp only [Value.LCv] at hv ⊢
+      exact ⟨hv.1, hlist hlen (fun i hi _ h => ih i hi h) hv.2⟩
+  | cons he₀ he₁ _ _ hlen _ ih =>
+      subst he₀; subst he₁
+      intro A hv
+      simp only [Value.LCv] at hv ⊢
+      exact hlist hlen (fun i hi _ h => ih i hi h) hv
+  | bot he₀ he₁ _ =>
+      subst he₀; subst he₁
+      intro A _
+      simp only [Value.LCv]
+  | fnPtr he₀ he₁ hlen _ _ ihs ih =>
+      subst he₀; subst he₁
+      intro A hv
+      simp only [Value.LCv] at hv ⊢
+      exact ⟨hv.1, hlist hlen (fun i hi _ h => ihs i hi h) hv.2.1, ih hv.2.2⟩
+  | ifThenElse he₀ he₁ _ _ ih₀ ih₁ =>
+      subst he₀; subst he₁
+      intro A hv
+      simp only [Value.LCv] at hv ⊢
+      exact ⟨ih₀ hv.1, ih₁ hv.2⟩
 
 theorem Value.LayoutEquivalent.forgettable {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v w : Value}
@@ -619,8 +751,9 @@ theorem Value.LayoutEquivalent.forgettable {D : DeclCtx} {Δ : TyVarCtx}
     (hv : v.WellFormed D Δ) (hw : w.WellFormedL D Δ)
     (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  have hlv : v.LCv [] := Value.ClosedIn.toLCv hv.closed
+  exact Forgettable.of_subtypeRecV hD hw (h.LCv hlv)
+    (h.subtypeRecV hD Δ Γ Α hlv hv.toL hw).2 hf
 
 /-- `Forgettable.of_subtypeRecV` for a well-formed source. -/
 theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

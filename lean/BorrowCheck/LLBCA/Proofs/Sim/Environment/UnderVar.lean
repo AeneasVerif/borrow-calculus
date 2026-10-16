@@ -100,8 +100,14 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
           simp only [Value.toBC, BC.Value.WellFormedL.resLoan_iff] at hw
           exact ih hchild hw.2.2.2.1
       | false =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          have hs := hlocal.2.2.2.2.2.2.1.baseToLatest
+          have hc := hlocal.2.2.2.2.1.trans (hlocal.2.2.2.2.2.1.trans
+            (hs.toCompatRec h.declsWf hlocal.2.2.2.2.2.2.2.2.2.2.1.toL))
+          have hlatest : (latestFuture τ_f τ_s).WellFormedL D BC.TyVarCtx.empty := by
+            cases vis with
+            | false => simpa only [Value.toBC] using hw
+            | true => simpa only [Value.toBC, BC.Value.WellFormedL.mutLoan_iff] using hw
+          exact ih hchild ((hc.wellFormedL_iff h.declsWf).mpr hlatest)
   | @cyclicResLoan v w inner vis ℓ Α_c β₀ β τ_f τ_s Q P hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
@@ -235,8 +241,25 @@ theorem Env.WellFormed.cyclicResPairsUnderVar_of_closed {D : BC.DeclCtx} {Δ : T
   · intro hm
     rw [hp]
     exact List.mem_append_left _ (List.mem_append_left _ hm)
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · intro hm
+    obtain ⟨ρ_b, β', f'₀, f', p, ts', hborrow, ht, hf⟩ := h.crlToCrb hl
+    have hpath := h.borrowUnique hb hborrow rfl rfl
+    subst ρ_b
+    have heq := hb.det hborrow
+    cases heq
+    obtain ⟨Α_l, hw_l⟩ := h.wellFormed_read hl
+    obtain ⟨Α_b, hw_b⟩ := h.wellFormed_read hb
+    have he := h.read_emptyWf_of_underVar hb hm
+    simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff] at he
+    have hs := hw_b.2.2.2.2.1.baseToLatest
+    have hpEmpty :=
+      ((hs.toCompatRec h.declsWf hw_b.2.2.2.2.2.2.1.toL).wellFormedL_iff h.declsWf).mpr he.2.2
+    have hcurrent := emptyWf_of_hasType h.declsWf hw_l.2.2.2.1.toBC ht hpEmpty
+    have hn := h.read_no_var_of_emptyWf hchild hcurrent hi
+    rw [hp] at hm
+    change PathElem.var ∈ (π_l.projs ++ [PathElem.loan]) ++ P at hm
+    simpa only [List.mem_append, List.mem_singleton, reduceCtorEq,
+      or_false, or_iff_left hn] using hm
 
 theorem Env.WellFormed.no_nested_var {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}

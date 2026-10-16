@@ -380,6 +380,7 @@ private theorem namespace_wellFormedL {Δ : TyVarCtx} {τ : Value}
     (hw : τ.WellFormedL D Δ) : (τ.substSymbols ρ).WellFormedL D Δ :=
   (Compat.wellFormedL_iff hD (hρ hw)).mp hw
 
+omit hD in
 private theorem namespace_compat {Δ : TyVarCtx} {v w : Value}
     (hv : v.WellFormedL D Δ) (hw : w.WellFormedL D Δ)
     (hc : Compat D v w) : Compat D (v.substSymbols ρ) (w.substSymbols ρ) :=
@@ -399,6 +400,32 @@ private theorem namespace_substWfOk {Δ : TyVarCtx} {T_d : TypeDecl}
     exact (hρ (hw v hv)).toShape
 
 
+private theorem namespace_field_subtypes {Δ : TyVarCtx} {T : String}
+    {T_d : TypeDecl} {αs : List (Option LftVar)} {τs : List Value}
+    (hd : D.HasTypeDecl T T_d) (hlc : (Value.adt T αs τs).ClosedIn [])
+    (hwr : (Value.adt T αs τs).WellFormedL D Δ)
+    {n : Nat} (hn : n < T_d.constructors.length)
+    (k : Nat) (hk : k < (T_d.fieldTypes n αs τs).length)
+    (Γ : LftCtx) (Α : LftSet) :
+    let v := (T_d.fieldTypes n αs τs)[k].substSymbols ρ
+    let w := (T_d.fieldTypes n αs (τs.map (Value.substSymbols ρ)))[k]'(by
+      simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
+    Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v := by
+  have hw : (Value.adt T αs τs).WellFormed D Δ := hwr.toWF hlc
+  obtain ⟨⟨U_d, hu, hlenα, hlenτ⟩, hargs, -⟩ := Value.WellFormed.adt_iff.mp hw
+  have heq := hd.unique hu
+  subst U_d
+  have hok := namespace_substWfOk hD hρ hlenτ (fun v hv => (hargs v hv).toL)
+  have hfield := TypeDecl.fieldTypes_wellFormed hD hd hw k hk
+  have hw' : (Value.adt T αs (τs.map (Value.substSymbols ρ))).WellFormedL D Δ :=
+    Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, hlenα, hok.len'⟩, hok.args'⟩
+  have hfield' := TypeDecl.fieldTypes_wellFormedL hD hd hw' k
+    (by simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
+  have hv := hfield.substSymbols ρ
+  exact (TypeDecl.fieldTypes_substSymbols_layoutEquivalent ρ hok hd hn k hk).subtypeRec
+    hD Δ Γ Α hv.closed hv.toL hfield'
+
+omit hD hρ in
 /-- Namespace substitution commutes with sanitizing. -/
 theorem Value.substSymbols_sanitize (ρ : SymbolId → SymbolId) (τ : Value) :
     ∀ A, (τ.sanitize A).substSymbols ρ = (τ.substSymbols ρ).sanitize A := by
@@ -449,10 +476,7 @@ theorem Value.substSymbols_sanitize (ρ : SymbolId → SymbolId) (τ : Value) :
 /-- Proven together: the two judgements are mutually defined. The induction is
     on derivations between locally closed values (`subtypeBlock_closedRec`):
     the bridge between instantiated field types needs local closure. -/
-private theorem subtypeBlock_substSymbols (hD : D.WellFormed)
-    (hρ : ∀ {Δ : TyVarCtx} {τ : Value},
-      τ.WellFormedL D Δ → Compat D τ (τ.substSymbols ρ))
-    {Δ : TyVarCtx} :
+private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     (∀ {Γ : LftCtx} {v w : Value}, SharedSubtype D Δ Γ v w →
       v.WellFormedL D Δ → w.WellFormedL D Δ →
       SharedSubtype D Δ Γ ((v.sanitize []).substSymbols ρ) ((w.sanitize []).substSymbols ρ)) ∧
@@ -550,14 +574,31 @@ private theorem subtypeBlock_substSymbols (hD : D.WellFormed)
     simp only [Value.substSymbols]
     exact .resBorrowRight rfl rfl
   case sResLoan =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intro Γ v w α α' β β' p p' c c' f f' he₀ he₁ hl₀ hl₁ hp hc₀ hf ihc ihf hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn] at hc hc'
+    simp only [Value.substSymbols]
+    exact .resLoan rfl rfl hl₀ hl₁
+      (namespace_compat hρ hw.2.2.1 hw'.2.2.1 hp)
+      (ihc hw.2.2.2.1 hw'.2.2.2.1 hc.2.2.1 hc'.2.2.1)
+      (ihf hw.2.2.2.2 hw'.2.2.2.2 hc.2.2.2.2 hc'.2.2.2.2)
   case sResLoanActivate =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intro Γ v w α β p c f he₀ he₁ hd hpc hcf hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw
+    simp only [Value.substSymbols]
+    exact .resLoanActivate rfl rfl hd
+      (namespace_compat hρ hw.2.2.1 hw.2.2.2.1 hpc)
+      (namespace_compat hρ hw.2.2.2.1 hw.2.2.2.2 hcf)
   case sResLoanDeadRight =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intro Γ v w α β p c f he₀ he₁ hd hpc hcf hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw'
+    simp only [Value.substSymbols]
+    exact .resLoanDeadRight rfl rfl hd
+      (namespace_compat hρ hw'.2.2.1 hw'.2.2.2.1 hpc)
+      (namespace_compat hρ hw'.2.2.2.1 hw'.2.2.2.2 hcf)
   case sBox =>
     intro Γ v w τ τ' he₀ he₁ ht ih hw hw' hc hc'
     subst he₀; subst he₁
@@ -649,8 +690,15 @@ private theorem subtypeBlock_substSymbols (hD : D.WellFormed)
       simp only [List.getElem_map]
       exact (ht i hi).trans (hρ (hargs _ (List.getElem_mem (by omega))))
     · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
-    · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+    · intro i hi
+      simp only [List.length_map] at hi
+      have hk : i < (T_d.fieldTypes n αs us).length := by omega
+      have hfield := TypeDecl.fieldTypes_wellFormed hD hd (hw'.toWF hc') i hk
+      have hren := ih i hi (hvals _ (List.getElem_mem hi)) hfield.toL
+        (hlcv _ (List.getElem_mem hi)) hfield.closed
+      have hbridge := (namespace_field_subtypes hD hρ hd hc' hw' hn i hk Γ ∅).1
+      have hshared := hbridge.toSharedRec hD (namespace_wellFormedL hD hρ hfield.toL)
+      simpa only [List.getElem_map] using SharedSubtype.transRule hren hshared
   case sAdtStruct =>
     intro Γ v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih
       hw hw' hc hc'
@@ -668,8 +716,17 @@ private theorem subtypeBlock_substSymbols (hD : D.WellFormed)
       simp only [List.getElem_map]
       exact (hρ (hargs _ (List.getElem_mem hi))).symm.trans (ht i hi)
     · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
-    · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+    · intro i hi
+      have hk : i < (T_d.fieldTypes 0 αs ts).length := by
+        simpa only [TypeDecl.fieldTypes, List.length_map] using hi
+      have hfield := TypeDecl.fieldTypes_wellFormed hD hd (hw.toWF hc) i hk
+      have hren := ih i hk hfield.toL (hvals _ (List.getElem_mem (by omega))) hfield.closed
+        (hlcv _ (List.getElem_mem (by omega)))
+      have hbridge := (namespace_field_subtypes hD hρ hd hc hw hn i hk Γ ∅).2
+      have hfield' := (hbridge.wellFormedL_iff hD).mpr
+        (namespace_wellFormedL hD hρ hfield.toL)
+      have hshared := hbridge.toSharedRec hD hfield'
+      simpa only [List.getElem_map] using SharedSubtype.transRule hshared hren
   case sSymbolicElim =>
     intro Γ v w s l he₀ he₁ hw hw' hc hc'
     subst he₀; subst he₁
@@ -697,8 +754,29 @@ private theorem subtypeBlock_substSymbols (hD : D.WellFormed)
     intro Γ v w h₀ h₁ ih₀ ih₁ hw hw' hc hc'
     exact .invariant (ih₀ hw hw' hc hc') (ih₁ hw' hw hc' hc)
   case sFnPtr =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intro Γ Γ' v w n C C' τs τs' τ τ' βs he₀ he₁ hlen hfr hΓ' hsat hs h ihs ih hw hw' hc hc'
+    subst he₀; subst he₁
+    have hβ : (βs.map some).length = n := by rw [List.length_map]; exact hfr.1
+    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw
+    obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw'
+    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
+    simp only [Value.substSymbols]
+    refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen) ?_ hΓ' hsat ?_ ?_
+    · have he : ∀ (C : List LftVarConstraint) (τs : List Value) (τ : Value),
+          Value.fnPtr n C (τs.map (Value.substSymbols ρ)) (τ.substSymbols ρ) =
+            (Value.fnPtr n C τs τ).substSymbols ρ := fun _ _ _ => by
+        simp only [Value.substSymbols]
+      rw [he, he, Value.allLifetimes_substSymbols, Value.allLifetimes_substSymbols]
+      exact hfr
+    · intro k hk
+      simp only [List.length_map] at hk
+      have hk' : k < τs'.length := by omega
+      simp only [List.getElem_map, ← Value.substSymbols_openBody ρ]
+      exact ihs k hk (hwf' _ (List.getElem_mem hk')) (hwf _ (List.getElem_mem hk))
+        (Value.LC_openBody hβ (hc'.2.1 _ (List.getElem_mem hk')))
+        (Value.LC_openBody hβ (hc.2.1 _ (List.getElem_mem hk)))
+    · simp only [← Value.substSymbols_openBody ρ]
+      exact ih hw₀ hw₀' (Value.LC_openBody hβ hc.2.2) (Value.LC_openBody hβ hc'.2.2)
   case refl =>
     intro Γ Α v w he hw hw' hc hc'
     subst he
@@ -774,11 +852,24 @@ private theorem subtypeBlock_substSymbols (hD : D.WellFormed)
       (ihp hw'.2.2.1 hw.2.2.1 hc'.2.1 hc.2.1) (ihc hw.2.2.2.1 hw'.2.2.2.1 hc.2.2.1 hc'.2.2.1)
       (ihf hw.2.2.2.2 hw'.2.2.2.2 hc.2.2.2.2 hc'.2.2.2.2)
   case resLoanActivate =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intro Γ Α v w α β p c f he₀ he₁ hd hcf hf ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw
+    simp only [Value.ClosedIn] at hc
+    have hf' := ih
+      (Value.WellFormedL.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩)
+      (by simp only [Value.ClosedIn]; exact ⟨hc.1, hc.2.1, hc.2.2.1⟩)
+    simp only [Value.substSymbols] at hf' ⊢
+    exact .resLoanActivate rfl rfl hd
+      (namespace_compat hρ hw.2.2.2.1 hw.2.2.2.2 hcf) hf'
   case resLoanDeadRight =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intro Γ Α v w α β p c f he₀ he₁ hd hpc hcf hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw'
+    simp only [Value.substSymbols]
+    exact .resLoanDeadRight rfl rfl hd
+      (namespace_compat hρ hw'.2.2.1 hw'.2.2.2.1 hpc)
+      (namespace_compat hρ hw'.2.2.2.1 hw'.2.2.2.2 hcf)
   case shrLoanSubsumed =>
     intro Γ Α v w α β τ τ' he₀ he₁ hmem hl ht ih hw hw' hc hc'
     subst he₀; subst he₁
@@ -885,8 +976,14 @@ private theorem subtypeBlock_substSymbols (hD : D.WellFormed)
       simp only [List.getElem_map]
       exact (ht i hi).trans (hρ (hargs _ (List.getElem_mem (by omega))))
     · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
-    · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+    · intro i hi
+      simp only [List.length_map] at hi
+      have hk : i < (T_d.fieldTypes n αs us).length := by omega
+      have hfield := TypeDecl.fieldTypes_wellFormed hD hd (hw'.toWF hc') i hk
+      have hren := ih i hi (hvals _ (List.getElem_mem hi)) hfield.toL
+        (hlcv _ (List.getElem_mem hi)) hfield.closed
+      have hbridge := (namespace_field_subtypes hD hρ hd hc' hw' hn i hk Γ Α).1
+      simpa only [List.getElem_map] using Subtype.transRule hren hbridge
   case adtStruct =>
     intro Γ Α v w T T_d αs ts us vs fs
       he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hw hw' hc hc'
@@ -904,8 +1001,14 @@ private theorem subtypeBlock_substSymbols (hD : D.WellFormed)
       simp only [List.getElem_map]
       exact (hρ (hargs _ (List.getElem_mem hi))).symm.trans (ht i hi)
     · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
-    · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+    · intro i hi
+      have hk : i < (T_d.fieldTypes 0 αs ts).length := by
+        simpa only [TypeDecl.fieldTypes, List.length_map] using hi
+      have hfield := TypeDecl.fieldTypes_wellFormed hD hd (hw.toWF hc) i hk
+      have hren := ih i hk hfield.toL (hvals _ (List.getElem_mem (by omega))) hfield.closed
+        (hlcv _ (List.getElem_mem (by omega)))
+      have hbridge := (namespace_field_subtypes hD hρ hd hc hw hn i hk Γ Α).2
+      simpa only [List.getElem_map] using Subtype.transRule hbridge hren
   case symbolicElim =>
     intro Γ Α v w s l he₀ he₁ hw hw' hc hc'
     subst he₀; subst he₁
@@ -1031,8 +1134,20 @@ private theorem subtypeBlock_substSymbols (hD : D.WellFormed)
     simpa only [List.getElem_map] using
       ih i hi (hw.2.2 _ (List.getElem_mem hi)) (hc.2 _ (List.getElem_mem hi))
   case fStruct =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intro Γ Α inside v T T_d αs ts fs he hd hlenα hlenτ hone hefields hf ih hw hc
+    subst he; subst hefields
+    have hargs := (Value.WellFormedL.adt_iff.mp hw).2
+    have hok := namespace_substWfOk hD hρ hlenτ hargs
+    have hn : 0 < T_d.constructors.length := by omega
+    simp only [Value.substSymbols]
+    refine .struct rfl hd hlenα (by simpa using hlenτ) hone rfl ?_
+    intro i hi
+    have hk : i < (T_d.fieldTypes 0 αs ts).length := by
+      simpa only [TypeDecl.fieldTypes, List.length_map] using hi
+    have hfieldWf := TypeDecl.fieldTypes_wellFormed hD hd (hw.toWF hc) i hk
+    have hren := ih i hk hfieldWf.toL hfieldWf.closed
+    exact TypeDecl.fieldTypes_substSymbols_forgettable ρ hok hd hn i hk
+      (hfieldWf.substSymbols ρ) hren
   case fBot =>
     intro Γ Α inside v τ he hw hc
     subst he
@@ -1051,67 +1166,87 @@ private theorem subtypeBlock_substSymbols (hD : D.WellFormed)
     simp only [Value.substSymbols]
     exact .ifThenElse rfl (ih₀ hw.2.1 hc.1) (ih₁ hw.2.2 hc.2)
   case fnPtr =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intro Γ Γ' Α v w n C C' τs τs' τ τ' βs he₀ he₁ hlen hfr hΓ' hsat hs h ihs ih hw hw' hc hc'
+    subst he₀; subst he₁
+    have hβ : (βs.map some).length = n := by rw [List.length_map]; exact hfr.1
+    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw
+    obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw'
+    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
+    simp only [Value.substSymbols]
+    refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen) ?_ hΓ' hsat ?_ ?_
+    · have he : ∀ (C : List LftVarConstraint) (τs : List Value) (τ : Value),
+          Value.fnPtr n C (τs.map (Value.substSymbols ρ)) (τ.substSymbols ρ) =
+            (Value.fnPtr n C τs τ).substSymbols ρ := fun _ _ _ => by
+        simp only [Value.substSymbols]
+      rw [he, he, Value.allLifetimes_substSymbols, Value.allLifetimes_substSymbols]
+      exact hfr
+    · intro k hk
+      simp only [List.length_map] at hk
+      have hk' : k < τs'.length := by omega
+      simp only [List.getElem_map, ← Value.substSymbols_openBody ρ]
+      exact ihs k hk (hwf' _ (List.getElem_mem hk')) (hwf _ (List.getElem_mem hk))
+        (Value.LC_openBody hβ (hc'.2.1 _ (List.getElem_mem hk')))
+        (Value.LC_openBody hβ (hc.2.1 _ (List.getElem_mem hk)))
+    · simp only [← Value.substSymbols_openBody ρ]
+      exact ih hw₀ hw₀' (Value.LC_openBody hβ hc.2.2) (Value.LC_openBody hβ hc'.2.2)
   case fFnPtr =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
+    intro Γ Α inside v n C τs τ he hw hc
+    subst he
+    simp only [Value.substSymbols]
+    exact .fnPtr rfl
 
 /-- A value closed outside its layout annotations is a subtype, both ways, of
     the namespace substitution of its sanitized form. -/
-private theorem substSymbols_bridge (hD : D.WellFormed)
-    (hρ : ∀ {Δ : TyVarCtx} {τ : Value},
-      τ.WellFormedL D Δ → Compat D τ (τ.substSymbols ρ))
-    {Δ : TyVarCtx} (Γ : LftCtx) (Α : LftSet) {v : Value}
+private theorem substSymbols_bridge {Δ : TyVarCtx} (Γ : LftCtx) (Α : LftSet) {v : Value}
     (hw : v.WellFormedL D Δ) (hc : v.LCv []) :
     Subtype D Δ Γ Α (v.substSymbols ρ) ((v.sanitize []).substSymbols ρ) ∧
       Subtype D Δ Γ Α ((v.sanitize []).substSymbols ρ) (v.substSymbols ρ) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  rw [Value.substSymbols_sanitize]
+  have hwe := namespace_wellFormedL hD hρ hw
+  exact (Value.layoutEquivalent_sanitize hD _ [] (hc.substSymbols ρ) hwe).subtypeRecV hD Δ Γ Α
+    (hc.substSymbols ρ) hwe ((Value.WellFormedL.sanitize_iff hD _ []).mpr hwe)
 
 theorem SharedSubtype.substSymbols_of_compatRec
-    (hD : D.WellFormed)
-    (hρ : ∀ {Δ : TyVarCtx} {τ : Value},
-      τ.WellFormedL D Δ → Compat D τ (τ.substSymbols ρ))
     {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
     (h : SharedSubtype D Δ Γ v w) (hw : v.WellFormedL D Δ)
     (hcv : v.LCv []) (hcw : w.LCv []) :
     SharedSubtype D Δ Γ (v.substSymbols ρ) (w.substSymbols ρ) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  have hw' := (h.wellFormedL_iff hD).mp hw
+  have hmain := (subtypeBlock_substSymbols hD hρ).1 h hw hw'
+  have hbv := substSymbols_bridge hD hρ Γ ∅ hw hcv
+  have hbw := substSymbols_bridge hD hρ Γ ∅ hw' hcw
+  have hws' := namespace_wellFormedL hD hρ ((Value.WellFormedL.sanitize_iff hD w []).mpr hw')
+  exact .transRule (hbv.1.toSharedRec hD (namespace_wellFormedL hD hρ hw))
+    (.transRule hmain (hbw.2.toSharedRec hD hws'))
 
 theorem Subtype.substSymbols_of_compatRec
-    (hD : D.WellFormed)
-    (hρ : ∀ {Δ : TyVarCtx} {τ : Value},
-      τ.WellFormedL D Δ → Compat D τ (τ.substSymbols ρ))
     {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v w : Value}
     (h : Subtype D Δ Γ Α v w) (hw : v.WellFormedL D Δ)
     (hcv : v.LCv []) (hcw : w.LCv []) :
     Subtype D Δ Γ Α (v.substSymbols ρ) (w.substSymbols ρ) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  have hw' := (h.wellFormedL_iff hD).mp hw
+  have hmain := ((subtypeBlock_substSymbols hD hρ).2.1 h hw hw').change_alpha
+    (LftSet.image_sanitize_sub Γ Α)
+  exact .transRule (substSymbols_bridge hD hρ Γ Α hw hcv).1
+    (.transRule hmain (substSymbols_bridge hD hρ Γ Α hw' hcw).2)
 
 theorem Forgettable.substSymbols_of_compatRec
-    (hD : D.WellFormed)
-    (hρ : ∀ {Δ : TyVarCtx} {τ : Value},
-      τ.WellFormedL D Δ → Compat D τ (τ.substSymbols ρ))
     {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value}
     (h : Forgettable D Δ Γ Α inside v) (hw : v.WellFormedL D Δ) (hc : v.LCv []) :
     Forgettable D Δ Γ Α inside (v.substSymbols ρ) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  have hmain := ((subtypeBlock_substSymbols hD hρ).2.2 h hw).change_alpha (Α' := Α)
+    (fun β hβ => (LftSet.image_sanitize_sub Γ Α β hβ).elim
+      (fun h => Or.inr (Or.inr ⟨β, h, LftLe.refl rfl⟩)) (fun h => Or.inr (Or.inl h)))
+  exact Forgettable.of_subtypeRecV hD (namespace_wellFormedL hD hρ hw) (hc.substSymbols ρ)
+    (substSymbols_bridge hD hρ Γ Α hw hc).1 hmain
 
 
 
 theorem Forgettable.substSymbols_of_compat
-    (hD : D.WellFormed)
-    (hρ : ∀ {Δ : TyVarCtx} {τ : Value},
-      τ.WellFormedL D Δ → Compat D τ (τ.substSymbols ρ))
     {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value}
     (h : Forgettable D Δ Γ Α inside v) (hw : v.WellFormed D Δ) :
-    Forgettable D Δ Γ Α inside (v.substSymbols ρ) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+    Forgettable D Δ Γ Α inside (v.substSymbols ρ) :=
+  h.substSymbols_of_compatRec hD hρ hw.toL (Value.ClosedIn.toLCv hw.closed)
 
 end NamespaceTransport
 

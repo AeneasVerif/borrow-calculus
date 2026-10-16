@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.RuntimePreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.AccessPullback
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 @[expose] public section
 
@@ -32,14 +33,14 @@ theorem SharedSubtype.observed_head
         cases α with
         | none => cases ho
         | some α =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            have hd : ¬ LftDead Γ (some α) := hl.unfoldStep.1.not_dead
+            exact Or.inr ⟨2, some α, [τ], by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
     | shrBorrow α τ =>
         cases α with
         | none => cases ho
         | some α =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            have hd : ¬ LftDead Γ (some α) := hl.unfoldStep.1.not_dead
+            exact Or.inr ⟨3, some α, [τ], by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
     | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow | symbolic | ifThenElse | fnPtr => cases ho
   rcases ht with ht | ⟨kind, β, bs, ht⟩
   · exact Or.inl (LLBCA.sharedAdtHead_back h ht)
@@ -120,8 +121,9 @@ theorem SharedSubtype.preserves_promiseField
     (motive_1 := fun Γ v w _ => PromiseFieldBelow D Δ Γ (promiseField Γ v) (promiseField Γ w))
     (motive_2 := fun _ _ _ _ _ => True)
   case fnPtr =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro Γ Γ' v₀ v₁ n C C' τs τs' τ τ' βs hv hw
+      intros
+      exact promiseFieldBelow_none (by simp only [hw, promiseField])
   case literalValue =>
       intro Γ v₀ v₁ lit hv hw
       exact promiseFieldBelow_none (by simp [hw, Literal.Val.toType, promiseField])
@@ -274,11 +276,28 @@ theorem SharedSubtype.structural_componentsRec
       rcases ha with ⟨rfl, rfl⟩
       exact hs.get (i := 0) (by simp) (by simp)
   case h_2 α p σ β q τ hw hl h =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      have hdβ : ¬ LftDead Γ (some β) := hl.unfoldStep.1.not_dead
+      have hdα := h.observation_source (by trivial) hl
+      obtain ⟨γ, as, ha, hge, hs⟩ := h.preserves_accessFields 2 (some β) [τ]
+        (by simp only [accessFields, ↓reduceIte, if_neg hdβ])
+      simp only [accessFields, ↓reduceIte, if_neg hdα, Option.some.injEq,
+        Prod.mk.injEq] at ha
+      rcases ha with ⟨rfl, rfl⟩
+      have hw' := (h.wellFormedL_iff hD).mp hw
+      have hshape := h.toShape
+      simp only [Value.shape, Shape.mutBorrow.injEq] at hshape
+      exact ⟨hge, Compat.ofShapeRec (Value.WellFormedL.mutBorrow_iff.mp hw).2.1
+        (Value.WellFormedL.mutBorrow_iff.mp hw').2.1 hshape.1,
+        hs.get (i := 0) (by simp) (by simp)⟩
   case h_3 α σ β τ hw hl h =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      have hdβ : ¬ LftDead Γ (some β) := hl.unfoldStep.1.not_dead
+      have hdα := h.observation_source (by trivial) hl
+      obtain ⟨γ, as, ha, hge, hs⟩ := h.preserves_accessFields 3 (some β) [τ]
+        (by simp only [accessFields, ↓reduceIte, if_neg hdβ])
+      simp only [accessFields, ↓reduceIte, if_neg hdα, Option.some.injEq,
+        Prod.mk.injEq] at ha
+      rcases ha with ⟨rfl, rfl⟩
+      exact ⟨hge, hs.get (i := 0) (by simp) (by simp)⟩
   case h_4 vs ws hw hl h =>
       obtain ⟨α, as, ha, _, hs⟩ := h.preserves_accessFields 1 none ws rfl
       simp only [accessFields, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at ha
@@ -338,9 +357,7 @@ theorem Value.no_opaque_observation
           | mutBorrow α p c | shrBorrow α c =>
               cases α with
               | none => cases ho
-              | some a =>
-                -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
+              | some a => exact hl.unfoldStep.1.not_dead hh
           | box | tuple | adt | cons => exact hh
           | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow | symbolic | ifThenElse | fnPtr => cases ho
   | cyclicResLoan vis ℓ Α_c b₀ β f ts current =>

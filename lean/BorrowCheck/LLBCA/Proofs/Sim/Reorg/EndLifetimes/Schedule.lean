@@ -413,14 +413,8 @@ private def BCValueEndableSource
 
 private theorem BC.Values.AllValidLifetimes.of_forall {Γ : BC.LftCtx}
     {τs : List BC.Value} (h : ∀ τ ∈ τs, τ.AllValidLifetimes Γ) :
-    BC.Values.AllValidLifetimes Γ τs := by
-  induction τs with
-  | nil =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | cons τ τs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    BC.Values.AllValidLifetimes Γ τs :=
+  BC.Values.allValid_iff.mpr h
 
 private theorem Values.Endable.get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -709,48 +703,75 @@ private theorem endable_live_childSources {Δ : TyVarCtx}
       | symbolic => trivial
       | fnPtr => trivial
       | ifThenElse s τ₀ τ₁ =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          rw [BC.Value.AllValidLifetimes] at hlive
+          exact ⟨BCValueEndableSource_of_endable hend.1 hlive.1,
+            BCValueEndableSource_of_endable hend.2 hlive.2⟩
       | resLoan α p c β f =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          rw [BC.Value.AllValidLifetimes] at hlive
+          exact ⟨BCValueEndableSource_of_endable hend.1 hlive.2.2.2.1,
+            fun _ => BCValueEndableSource_of_endable hend.2.1 hlive.2.2.2.2⟩
       | resBorrow α p β f =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          rw [BC.Value.AllValidLifetimes] at hlive
+          exact BCValueEndableSource_of_endable hend.1 hlive.2.2.1
       | lit =>
           trivial
       | var =>
           trivial
       | tuple τs =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          rw [BC.Value.AllValidLifetimes] at hlive
+          simp only [BC.Value.Endable] at hend
+          intro i hi
+          exact Or.inl ⟨∅, τs[i], .refl rfl,
+            BC.Values.EndableAll.get hend i hi,
+            BC.Values.AllValidLifetimes.get hlive i hi⟩
       | mutBorrow α τ_p τ_c =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          rw [BC.Value.AllValidLifetimes] at hlive
+          /- The recursion into the current type is unconditional, so the
+             `endable-source` disjunct is available whether or not the borrow is
+             pending. -/
+          simp only [BC.Value.Endable] at hend
+          exact Or.inl
+            ⟨∅, τ_c, .refl rfl, hend.2, hlive.2.2⟩
       | shrBorrow =>
           trivial
       | mutLoan α τ =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          rw [BC.Value.AllValidLifetimes] at hlive
+          simp only [BC.Value.Endable] at hend
+          exact Or.inl ⟨∅, τ, .refl rfl, hend, hlive.2⟩
       | shrLoan α τ =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          rw [BC.Value.AllValidLifetimes] at hlive
+          simp only [BC.Value.Endable] at hend
+          exact Or.inl ⟨∅, τ, .refl rfl, hend, hlive.2⟩
       | box τ =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          rw [BC.Value.AllValidLifetimes] at hlive
+          simp only [BC.Value.Endable] at hend
+          exact Or.inl ⟨∅, τ, .refl rfl, hend, hlive⟩
       | bot =>
           trivial
       | adt T αs τs =>
+          rw [BC.Value.AllValidLifetimes] at hlive
           simp only [BC.Value.Endable] at hend
           obtain ⟨T_de, hde, hend⟩ := hend
           by_cases hp : BC.AdtLftPending (Γ.killSet Alpha) αs
           · rw [if_pos hp] at hend
             exact BCValueChildSources_of_forgettable hD hwfS hend
-          · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-            sorry
+          · rw [if_neg hp] at hend
+            obtain ⟨⟨T_dw, hdw, hlenα, hlenτ⟩, _⟩ :=
+              BC.Value.WellFormedL.adt_iff.mp hwfS
+            obtain rfl := hde.unique hdw
+            rintro - T_d hd n k hk
+            obtain rfl := hde.unique hd
+            obtain ⟨τ', heq, he, hl⟩ :=
+              BC.TypeDecl.fieldTypes_endable_equiv hD hd hlenα hlenτ hp hend
+                hlive.1 hlive.2 n (List.getElem_mem hk)
+            exact Or.inl ⟨∅, τ', heq.1, he, hl⟩
       | cons T n τs υs =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          rw [BC.Value.AllValidLifetimes] at hlive
+          simp only [BC.Value.Endable] at hend
+          intro k hk
+          exact Or.inl ⟨∅, υs[k], .refl rfl,
+            BC.Values.EndableAll.get hend k hk,
+            BC.Values.AllValidLifetimes.get hlive k hk⟩
 
 /-! ### Closing `BCValueChildSources` under loan unwrapping
 
@@ -814,8 +835,14 @@ private theorem endable_live_deepSources {Δ : TyVarCtx}
   intro τ
   induction τ using BC.Value.induct with
   | resLoan α p c β f ihp ihc ihf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hwf hend hlive
+      have hlive_u := hlive
+      rw [BC.Value.AllValidLifetimes] at hlive_u
+      have hwf_f : BC.Value.WellFormedL D Δ.toBC f := by
+        simp only [BC.Value.WellFormedL] at hwf
+        exact hwf.2.2.2.2
+      exact ⟨endable_live_childSources hD hwf hend hlive,
+        fun _ => ihf hwf_f hend.2.1 hlive_u.2.2.2.2⟩
   | resBorrow α p β f ihp ihf =>
       intro hwf hend hlive
       exact endable_live_childSources hD hwf hend hlive
@@ -1035,8 +1062,11 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
       · intro hd
         exact BCValueEndableSource_mono hD hw.2.2.2.2 hf.toSubtype
           (hds.1.2 (.leDead hd ha))
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · intro hd
+        have hval_u := hval
+        rw [BC.Value.AllValidLifetimes] at hval_u
+        exact ihf rfl hval_u.2.2.2.2 (hds.1.2 (.leDead hd ha)) (hds.2 (.leDead hd ha))
+          hw.2.2.2.2 (by lcv_close)
   case resBorrow =>
       intro Γ₀ Α v w α α' β β' p p' f f' hs ht ha hb hp hf ihp ihf hctx hval hes hds hw hlS
       subst Γ₀; subst v; subst w
@@ -1059,11 +1089,25 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
         (((BC.Subtype.resBorrowActivate (Α := ∅) rfl rfl hd).wellFormedL_iff hD).mp hw)
         (by lcv_close)
   case resLoanRight =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro Γ₀ Α v w α β p c f ht hd hpc hcf hrest ih hctx hval hes hds hw hlS
+      subst Γ₀; subst w
+      have hwfM := (hrest.toSubtype.wellFormedL_iff hD).mp hw
+      have hval_u := hval
+      rw [BC.Value.AllValidLifetimes] at hval_u
+      exact ih rfl (by rw [BC.Value.AllValidLifetimes]; exact ⟨hval_u.2.1, hval_u.2.2.2.2⟩)
+        (BCValueEndableSource_mono hD hwfM
+          (BC.Subtype.resLoanDeadRight (Α := ∅) rfl rfl hd hpc hcf) hes)
+        ⟨hds.1.2 hd, hds.2 hd⟩ hw hlS
   case resBorrowRight =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro Γ₀ Α v w α β p f ht hrest ih hctx hval hes hds hw hlS
+      subst Γ₀; subst w
+      have hwfM := (hrest.toSubtype.wellFormedL_iff hD).mp hw
+      have hval_u := hval
+      rw [BC.Value.AllValidLifetimes] at hval_u
+      exact ih rfl (by rw [BC.Value.AllValidLifetimes]; exact ⟨hval_u.2.1, hval_u.2.2.2, hval_u.2.2.1⟩)
+        (BCValueEndableSource_mono hD hwfM
+          (BC.Subtype.resBorrowRight (Α := ∅) rfl rfl) hes)
+        hds hw hlS
   case mutBorrow =>
       intro Γ₀ Α₀ source target α β τ_p τ'_p τ_c τ'_c
         hsource htarget hle hpromise hcurrent
@@ -1074,11 +1118,27 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
       rw [BC.Value.WellFormedL.mutBorrow_iff] at hwfS
       exact BCValueEndableSource_mono hD hwfS.2.2 hcurrent.toSubtype hcs
   case mutLoan =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro Γ₀ Α₀ source target α β τ τ' hsource htarget hle hinner ih
+        hctx hval hes hds hwfS hlS
+      subst Γ₀; subst source; subst target
+      obtain ⟨hcs, hdeep⟩ := hds
+      have hval_u := hval
+      rw [BC.Value.AllValidLifetimes] at hval_u
+      simp only [BCValueChildSources] at hcs
+      rw [BC.Value.WellFormedL.mutLoan_iff] at hwfS
+      exact ⟨BCValueEndableSource_mono hD hwfS hinner.toSubtype hcs,
+        ih rfl hval_u.2 hcs hdeep hwfS (by lcv_close)⟩
   case shrLoan =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro Γ₀ Α₀ source target α β τ τ' hsource htarget hle hinner ih
+        hctx hval hes hds hwfS hlS
+      subst Γ₀; subst source; subst target
+      obtain ⟨hcs, hdeep⟩ := hds
+      have hval_u := hval
+      rw [BC.Value.AllValidLifetimes] at hval_u
+      simp only [BCValueChildSources] at hcs
+      rw [BC.Value.WellFormedL.shrLoan_iff] at hwfS
+      exact ⟨BCValueEndableSource_mono hD hwfS hinner.toSubtype hcs,
+        ih rfl hval_u.2 hcs hdeep hwfS (by lcv_close)⟩
   case shrLoanSubsumed =>
       intro Γ₀ Α₀ v₀ v₁ α β τ τ' hsource htarget hmem hle hinner ih
         hctx hval hes hds hwfS hlS
@@ -1129,14 +1189,63 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
       exact ⟨BCValueEndableSource_mono hD hwfS hinner.toSubtype hes,
         ih rfl hval hes hds hwfS (by lcv_close)⟩
   case mutLoanSame =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro Γ₀ Α₀ source target α τ τ' hsource htarget hinner ih
+        hctx hval hes hds hwfS hlS
+      subst Γ₀; subst source; subst target
+      obtain ⟨hcs, hdeep⟩ := hds
+      have hval_u := hval
+      rw [BC.Value.AllValidLifetimes] at hval_u
+      simp only [BCValueChildSources] at hcs
+      exact ih rfl hval_u.2 hcs hdeep hwfS (by lcv_close)
   case shrLoanRight =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro Γ₀ Α₀ source target α τ τ' hsource htarget hinner ih
+        hctx hval hes hds hwfS hlS
+      subst Γ₀; subst source; subst target
+      obtain ⟨hcs, hdeep⟩ := hds
+      have hval_u := hval
+      rw [BC.Value.AllValidLifetimes] at hval_u
+      simp only [BCValueChildSources] at hcs
+      exact ih rfl hval_u.2 hcs hdeep hwfS (by lcv_close)
   case adt =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro Γ₀ Α₀ source target T T_d αs αs' τs τs' hsource htarget hdB hlenα
+        hlft hlenτ hargsTF ihArgs hctx hval hes hds hwfS hlS
+      subst_vars
+      have hcs := hds.childSources
+      simp only [BCValueChildSources] at hcs
+      have hargs : ∀ j (hj : j < τs.length),
+          BC.SubtypeV D Δ.toBC (Γ.killSet Alpha) (T_d.tyVarVariance j) τs[j]
+            (τs'[j]'(hlenτ ▸ hj)) :=
+        fun j hj => (hargsTF j hj).toSubtypeV
+      have hview : BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α₀
+          (.adt T αs τs) (.adt T αs' τs') :=
+        .adt rfl rfl hdB hlenα hlft hlenτ hargs
+      have hwfTarget : BC.Value.WellFormedL D Δ.toBC (.adt T αs' τs') :=
+        (hview.wellFormedL_iff hD).mp hwfS
+      obtain ⟨⟨T_dw, hdw, _, hlenτd⟩, hargsWf⟩ :=
+        BC.Value.WellFormedL.adt_iff.mp hwfS
+      obtain rfl := hdB.unique hdw
+      obtain ⟨⟨T_dw', hdw', hlenαd', hlenτd'⟩, hargsWf'⟩ :=
+        BC.Value.WellFormedL.adt_iff.mp hwfTarget
+      obtain rfl := hdB.unique hdw'
+      have hok : BC.SubstWfOk D T_d Δ.toBC τs τs' :=
+        ⟨hD, hlenτd, hlenτd', hargsWf, hargsWf',
+          List.ext_getElem (by simpa using hlenτ) (fun j h₀ h₁ => by
+            simp only [List.length_map] at h₀ h₁
+            simp only [List.getElem_map]
+            exact (hargs j h₀).toShape)⟩
+      intro hαlc T_dg hdg n k hk
+      obtain rfl := hdg.unique hdB
+      have hk' : k < (T_dg.fieldTypes n αs' τs').length := by
+        simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
+      have hlS' := hlS
+      simp only [BC.Value.LCv] at hlS'
+      exact BCValueEndableSource_mono hD
+        (hl₀ := BC.TypeDecl.fieldTypes_LCv hD hdg hlS'.1 hlS'.2 k hk)
+        (BC.TypeDecl.fieldTypes_wellFormedL hD hdg hwfS k hk)
+        (BC.TypeDecl.fieldTypes_subtype (Α := ∅)
+          (hD.consistent hdg) (hD.wfVarianceCond hdg)
+          (hD.wellFormedCtors hdg) hok (.inl hlS.adt_lft) hlenα hlft hlenτ hargs k hk)
+        (hcs hval.toLCv T_dg hdg n k hk')
   case cons =>
       intro Γ₀ Α₀ source target T n τs τs' υs υs' hsource htarget
         hlenτ hcompat hlen hcomponents ihComponents hctx hval hes hds hwfS hlS
@@ -1169,8 +1278,14 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
       rintro - T_dg hdg n k hk
       obtain rfl := hdB.unique hdg
       by_cases hn0 : n = 0
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · subst hn0
+        have hkυ : k < υs.length := by omega
+        have hlS' := hlS
+        simp only [BC.Value.LCv] at hlS'
+        exact BCValueEndableSource_mono hD
+          (hl₀ := BC.TypeDecl.fieldTypes_LCv hD hdB hlS'.1 hlS'.2 k hk)
+          (BC.TypeDecl.fieldTypes_wellFormedL hD hdB hwfS k hk)
+          (hcomponents k hk).toSubtype (hcs k hkυ)
       · rw [fieldTypes_eq_nil (by omega)] at hk
         exact absurd hk (by simp)
   case adtStructAdt =>
@@ -1182,8 +1297,16 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
       rintro - T_dg hdg n k hk
       obtain rfl := hdB.unique hdg
       by_cases hn0 : n = 0
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · subst hn0
+        have hk' : k < (T_d.fieldTypes 0 αs' τs').length := by
+          simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
+        have hlS' := hlS
+        simp only [BC.Value.LCv] at hlS'
+        exact BCValueEndableSource_mono hD
+          (hl₀ := BC.TypeDecl.fieldTypes_LCv hD hdB hlS'.1 hlS'.2 k hk)
+          (BC.TypeDecl.fieldTypes_wellFormedL hD hdB hwfS k hk)
+          (hfields k hk).toSubtype
+          (hcs hval.toLCv T_d hdB 0 k hk')
       · rw [fieldTypes_eq_nil (by omega)] at hk
         exact absurd hk (by simp)
   case covariant | contravariant | invariant => intros; trivial
@@ -1257,8 +1380,11 @@ private theorem endable_live_deadBorrow {Δ : TyVarCtx}
   intro τ
   induction τ using BC.Value.induct with
   | resLoan α p c β f ihp ihc ihf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hw hend hlive
+      have hlive_u := hlive
+      rw [BC.Value.AllValidLifetimes] at hlive_u
+      exact ⟨BC.Value.Endable.resLoan_deadRec hD hw hlive.toLCv hend,
+        fun _ => ihf (BC.Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2 hend.2.1 hlive_u.2.2.2.2⟩
   | resBorrow α p β f ihp ihf =>
       intro hw hend hlive
       exact hend.2
@@ -1562,8 +1688,16 @@ private theorem Value.EndableEvidence.targetFact {D : BC.DeclCtx} {Δ : TyVarCtx
     exact BCValueEndableSource_pending_mutBorrow hD (by simpa only [Value.toBC] using hwf.toBC)
       (by simpa only [Value.toBC] using Value.toBC_LCv hD hwf hvalid) hd
       (by simpa only [Value.toBC] using hs)
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · have hs := hevidence.toSource hD hwf hvalid
+    have hlatest : BCValueEndableSource D Δ Γ Alpha (latestFuture f ts) := by
+      cases vis with
+      | false => simpa only [Value.toBC] using hs
+      | true =>
+          simpa only [Value.toBC, BCValueChildSources] using
+            BCValueEndableSource_childSources hD hwf.toBC (by lcv_close) hs
+    refine .inr ⟨vis, α₀, α, f, ts, rfl, ?_⟩
+    exact BCValueEndableSource_mono hD hwf.2.2.2.1.toL
+      (hwf.2.2.1.baseToLatest) hlatest
 
 /-- A folded ADT's field inherits its declared field type's endable-source
     evidence, using the actual local typing of that physical field. -/
@@ -1579,8 +1713,19 @@ private theorem BCValueEndableSource_foldedAdt_field {Δ : TyVarCtx}
     (hsource : BCValueEndableSource D Δ Γ Alpha (.adt T αs τs))
     (hτlc : BC.Values.LCv [] τs) {Γv : BC.LftCtx} (hvs : Values.AllValidLifetimes Γv vs) :
     BCValueEndableSource D Δ Γ Alpha vs[i].toBC := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  obtain ⟨⟨T_d, hd, _, hα, hτ, _, hfields⟩, hwfvs, hwfArgs⟩ := hwf
+  have hwfAdt : BC.Value.WellFormedL D Δ.toBC (.adt T αs τs) :=
+    BC.Value.WellFormedL.adt_iff.mpr
+      ⟨⟨T_d, hd, (hα αs rfl).symm.trans (length_coe αs).symm, hτ.symm⟩,
+        fun τ hτ => (hwfArgs τ hτ).toL⟩
+  obtain ⟨hlenf, _, hhas⟩ := hfields (T_d.fieldTypes n αs τs) rfl
+  have hiField : i < (T_d.fieldTypes n αs τs).length := by
+    rw [← hlenf]; exact hi
+  refine BCValueEndableSource_mono hD
+    (Values.WellFormed.get hwfvs i hi).toBC (hhas hcons i hi hiField) ?_
+    (Value.toBC_LCv hD (Values.WellFormed.get hwfvs i hi) (Values.AllValidLifetimes.get hvs i hi))
+  exact BCValueEndableSource_childSources hD hwfAdt ⟨coeList_LC αs, hτlc⟩ hsource
+    ⟨coeList_LC αs, hτlc⟩ T_d hd n i hiField
 
 /-! ### Carrying the endable evidence down a read
 
@@ -1640,8 +1785,18 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
       exact ih henv' hwf.2.2.2.1 hvalid.2.2.2.1
         (.forgettable rfl (hinv.wellFormed.crlCurrentForgettable henv))
   | @activatedResLoan source result current α β p c f P Q hv hP hi ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst_vars
+      have henv' := henv.append (.activatedResLoan rfl rfl (.base rfl rfl))
+      have hs := hevidence.toSource hinv.wellFormed.declsWf hwf hvalid
+      have hm := hwf.2.1
+      simp only [BC.Value.WellFormed] at hm
+      have hbc : BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α
+          (.mutLoan β f) (.resLoan α p c β f) :=
+        .resLoanDeadRight rfl rfl hwf.1 hm.2.2.1 (hm.2.2.1.symm.trans hm.2.2.2.1)
+      exact ih henv' hwf.2.2.1 hvalid.2.2.1
+        (.of_hasType hinv.wellFormed.declsWf hwf.2.2.1 hwf.2.2.2 hbc
+          (by simpa only [Value.toBC] using hs)
+          (Value.toBC_LCv hDw hwf.2.2.1 hvalid.2.2.1))
   | @activatedResBorrow source result current α β p f P Q hv hP hi ih =>
       subst_vars
       have henv' := henv.append (.activatedResBorrow rfl rfl (.base rfl rfl))
@@ -1902,8 +2057,43 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
               heq.symm ▸ hend
             cases consFlag with
             | false =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                simp only [Value.Endable] at hendAdt
+                obtain ⟨lfts, he, hendBC⟩ := hendAdt
+                subst αs
+                obtain ⟨⟨T_d, hd, _, hα, hτ, _, hfields⟩, _, hwτs⟩ := hwf
+                have hlenβ := (hα lfts rfl).symm
+                have hlenτ := hτ.symm
+                have hfieldData := hfields
+                  (T_d.fieldTypes n lfts τs) rfl
+                have hiField :
+                    index < (T_d.fieldTypes n lfts τs).length := by
+                  rw [← hfieldData.1]
+                  exact hi
+                have htype :=
+                  hfieldData.2.2 rfl index hi hiField
+                rw [hget] at htype
+                have hwheader : BC.Value.WellFormedL D Δ.toBC (.adt T lfts τs) :=
+                  BC.Value.WellFormedL.adt_iff.mpr
+                    ⟨⟨T_d, hd, hlenβ.trans (length_coe lfts).symm, hlenτ⟩,
+                      fun τ hτ => (hwτs τ hτ).toL⟩
+                have hvalid_u := hvalid
+                simp only [Value.AllValidLifetimes] at hvalid_u
+                have hlive : (BC.Value.adt T lfts τs).AllValidLifetimes Γ := by
+                  rw [BC.Value.AllValidLifetimes]
+                  refine ⟨fun α hα => ?_, BC.Values.AllValidLifetimes.of_forall hvalid_u.2.1⟩
+                  simp only [List.bind_eq_flatMap, List.mem_flatMap, List.pure_def,
+                    List.mem_singleton] at hα
+                  obtain ⟨a, ha, rfl⟩ := hα
+                  have h := hvalid_u.1 a ha
+                  cases a <;> exact h
+                have hsourceField :=
+                  endable_live_childSources hinv.wellFormed.declsWf hwheader hendBC hlive
+                    ⟨coeList_LC lfts,
+                      BC.Values.LCv_iff.mpr (fun τ hτ => (hvalid_u.2.1 τ hτ).toLCv)⟩
+                    T_d hd n index hiField
+                exact Value.EndableEvidence.of_hasType
+                  hinv.wellFormed.declsWf hwfComponent htype
+                  (.refl rfl) hsourceField (by lcv_close)
             | true =>
                 simp only [Value.Endable] at hendAdt
                 exact .endable rfl

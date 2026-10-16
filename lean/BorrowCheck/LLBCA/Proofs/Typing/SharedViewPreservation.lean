@@ -178,8 +178,12 @@ private theorem activatedLoan_payload_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {p c f : BC.Value} {v : Value}
     (hw : (Value.activatedResLoan α p c β f v).WellFormed D Δ Γ Α ad) :
     BC.Compat D v.toBC (Value.activatedResLoan α p c β f v).toBC := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  have hr := BC.Value.WellFormedL.resLoan_iff.mp hw.2.1.toL
+  apply BC.Compat.ofShapeRec hw.2.2.1.toBC hw.toBC
+  have he := hw.2.2.2.toShape
+  simp only [BC.Value.shape] at he
+  simpa only [Value.toBC, BC.Value.shape] using
+    he.trans (hr.1.symm.trans hr.2.1).toShape.symm
 
 private theorem activatedBorrow_payload_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {ad : Bool} {α β : Option Lifetime}
@@ -2249,8 +2253,14 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               exact .resBorrowRight ht
                 (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hWfΓ' Αw hret hwf hi)
           | resLoan hv ha₀ hb₀ hp₀ hcurrent hmem hview =>
-            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-            sorry
+              cases hv
+              have hpwf := (hp.wellFormedL_iff hD).mpr hwf.2.2.2.2.2.2.2.2.2.1.toL
+              have hmem' := List.mem_cons.mpr (show _ = f ∨ _ ∈ ts' from
+                (List.mem_cons.mp hmem).imp_right (fun hm => hpre.sublist.subset hm))
+              exact .resLoan rfl ha₀ hb₀ ((hp.toCompatRec hD hpwf).trans hp₀)
+                (ih (sizeOf _ + 1) Γ' _ (Nat.lt_succ_self _) hΓΓ' hWfΓ'
+                  _ (BC.LftSet.filterLe_ctxLe_retarget_to hΓwf hret) hwf.2.2.2.1 hcurrent)
+                hmem' hview
           | bot hτ hc => exact .bot hτ (hc.subtype_of_le hD hΓwf hret hstep hwf)
           | mutLoanRight hτ hinner =>
               refine .mutLoanRight hτ ?_

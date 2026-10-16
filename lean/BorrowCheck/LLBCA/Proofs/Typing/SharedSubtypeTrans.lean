@@ -277,12 +277,58 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
         | covariant h ih => trivial
         | contravariant h ih => trivial
         | invariant h₀₁ h₁₀ ih₀₁ ih₁₀ => trivial
-        | fnPtr hsource htarget hlen L hC hargs hres =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+        | fnPtr hsource htarget hlen hfresh hΓ' hC hargs hres =>
+            intro Γ hΓ h
+            have hstep :=
+              (BC.SharedSubtype.fnPtr hsource htarget hlen hfresh hΓ' hC hargs hres).mono hΓ
+            subst hsource; subst htarget
+            cases h with
+            | fnPtr hv hτ hs' =>
+                cases hτ
+                exact .fnPtr hv rfl (.transRule hs' hstep)
+            | lit hv ht hs => cases ht
+            | symbolicElim hv ht hi => cases ht
+            | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht => cases ht
+            | mutLoan hv ha hm hs => exact .mutLoan hv ha hm (.transRule hs hstep)
+            | virtualMutLoan hv ha hm hs => exact .virtualMutLoan hv ha hm (.transRule hs hstep)
+            | cyclicMutLoan hv hm hs => exact .cyclicMutLoan hv hm (.transRule hs hstep)
+            | resLoan hv ha hb hp hc hm hs => exact .resLoan hv ha hb hp hc hm (.transRule hs hstep)
+            | resBorrow hv ha hb hm hf hs => exact .resBorrow hv ha hb hm hf (.transRule hs hstep)
+            | cyclicResLoan hv hb hm hs => exact .cyclicResLoan hv hb hm (.transRule hs hstep)
+            | virtualMutLoanSkip hv hi =>
+                subst v
+                exact .virtualMutLoanSkip rfl (ihv hwf.1 hi hstep (by
+                  simp only [Value.virtualMutLoan.sizeOf_spec]; omega))
+            | fakeMutLoanSkip hv hi =>
+                subst v
+                exact .fakeMutLoanSkip rfl (ihv hwf hi hstep (by
+                  simp only [Value.fakeMutLoan.sizeOf_spec]; omega))
+            | activatedResLoanSkip hv hi =>
+                subst v
+                exact .activatedResLoanSkip rfl (ihv hwf.2.2.1 hi hstep (by
+                  simp only [Value.activatedResLoan.sizeOf_spec]; omega))
+            | activatedResBorrowSkip hv hi =>
+                subst v
+                exact .activatedResBorrowSkip rfl (ihv hwf.2.1 hi hstep (by
+                  simp only [Value.activatedResBorrow.sizeOf_spec]; omega))
+            | shrLoanLeft hv hi =>
+                subst v
+                exact .shrLoanLeft rfl (ihv hwf.2 hi hstep (by
+                  simp only [Value.shrLoan.sizeOf_spec]; omega))
+            | botEnter hv hi =>
+                subst v
+                exact .botEnter rfl (ihv hwf.2.2.1 hi hstep (by
+                  simp only [Value.bot.sizeOf_spec, Option.some.sizeOf_spec]; omega))
+            | var hv ht | tuple hv ht | mutBorrow hv ht | deadMutBorrow hv ht
+            | cyclicMutBorrow hv ht | shrBorrow hv ht | deadShrBorrow hv ht
+            | fakeMutLoan hv ht | cyclicResBorrow hv ht | activatedResLoan hv ht
+            | activatedResBorrow hv ht | shrLoan hv ht | box hv ht | botBot hv ht
+            | adt hv ht | cons hv ht => cases ht
+            | bot ht | mutLoanRight ht | shrLoanRight ht
+            | resLoanDeadRight ht | resBorrowRight ht => cases ht
         | transRule h₀₁ h₁₂ ih₀₁ ih₁₂ =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            intro Γ hΓ h
+            exact ih₁₂ hΓ (ih₀₁ hΓ h)
         | refl heq =>
             intro Γ hΓ h
             subst heq
@@ -2261,14 +2307,19 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                 exact .mutLoan rfl hwf.1 (latestFuture_mem τ_f τs)
                   (BC.SharedSubtype.refl (Δ := Δ.toBC) (by simp only [Value.toBC]; rfl))
         | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            exact .mutBorrow rfl (by simp only [Value.toBC])
+              hwf.1 (hwf.2.2.1.toSharedRec hD hwf.2.2.2.2.toL)
+              (ih hwf.2.2.2.1 (by simp_all; omega))
         | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            obtain ⟨_, _, hwfP, _, hsub, hshr, _⟩ := hwf
+            exact .deadMutBorrow rfl (by simp only [Value.toBC])
+              (BC.LftLe.refl rfl) (hsub.toSharedRec hD hwfP.toL) hshr
         | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            /- A cyclic mutable borrow is a dead borrow, so its shared view is
+               its stored lifetime and stored types, bounded by its pins. -/
+            obtain ⟨_, _, _, _, hwfP, _, hsub, hshr, _⟩ := hwf
+            exact .cyclicMutBorrow rfl (by simp only [Value.toBC])
+              (BC.LftLe.refl rfl) (hsub.toSharedRec hD hwfP.toL) hshr
         | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
             cases vis with
             | false =>
@@ -2301,10 +2352,9 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
               omega)
             have hwlatest : (latestFuture τ_f τs).WellFormedL D Δ.toBC := by
               rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with he | hm
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
+              · rw [he]
+                exact (hwf).toL
+              · exact (hts _ hm).toL
             cases res with
             | true =>
                 exact .resLoan rfl hα hβ (.refl rfl) hview
@@ -2312,19 +2362,24 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
             | false =>
                 cases vis with
                 | false =>
-                  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                  sorry
+                    simpa only [Value.toBC] using
+                      SharedSubtypeVT.resLoan_hidden_future hD hsource (hvis rfl)
+                        (latestFuture_mem τ_f τs) (BC.SharedSubtype.refl rfl)
                 | true =>
-                  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                  sorry
+                    have hcf := BC.Compat.ofShapeRec hc.toBC hwlatest
+                      (hcp.toShape.trans (hpf.toShape.trans hs.latestFuture_shape.symm))
+                    exact .resLoan rfl hα hβ (.refl rfl) hview
+                      (latestFuture_mem τ_f τs)
+                      (.resLoanActivate rfl (by simp only [Value.toBC])
+                        (hh rfl).1 hcp.symm hcf)
         | resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
             cases res_b with
             | false =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                simpa only [Value.toBC] using SharedSubtypeVT.resBorrow_mutable_view hD hwf
             | true =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                exact .resBorrow rfl hwf.1 hwf.2.1 (latestFuture_mem τ_p τs)
+                  (hwf.2.2.2.2.2.2.1.toSharedRec hD hwf.2.2.2.2.2.2.2.2.1.toL)
+                  (.refl (by simp only [Value.toBC]))
         | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
             cases vis with
             | true =>
@@ -2335,8 +2390,9 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                   (.mutLoanDeadLeft rfl (by simp only [Value.toBC])
                     (hwf.2.1 rfl) (.refl rfl))
         | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            exact .cyclicResBorrow rfl (by simp only [Value.toBC]) hwf.1
+              (latestFuture_mem τ_p τs) (hwf.2.2.2.1.toSharedRec hD hwf.2.2.2.2.2.1.toL)
+              (.refl rfl)
         | activatedResLoan α τ_p τ_c β τ_f v_l =>
             have hi := ih hwf.2.2.1 (by
               simp only [Value.activatedResLoan.sizeOf_spec] at hsize
@@ -2392,8 +2448,10 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
               omega
             cases cons with
             | true =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                refine .cons (μs := vs.map Value.toBC)
+                  rfl (by simp only [Value.toBC]) rfl (fun _ _ => BC.Compat.refl rfl)
+                  (by simp) (fun k hk => ?_)
+                simpa only [List.getElem_map] using hfields k hk
             | false =>
                 have hsome : ∃ lfts, αs = some lfts := by
                   cases αs with

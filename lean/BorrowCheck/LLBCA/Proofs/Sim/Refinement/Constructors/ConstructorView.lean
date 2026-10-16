@@ -3,6 +3,7 @@ module
 public import BorrowCheck.BC.EvalRvalue
 public import BorrowCheck.BC.Proofs.EndableSubst
 public import BorrowCheck.BC.Proofs.Variance
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 @[expose] public section
 
@@ -18,12 +19,8 @@ private theorem live_get {Γ : LftCtx} {vs : List Value}
   | nil => simp at hi
   | cons v vs ih =>
       cases i with
-      | zero =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
-      | succ i =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      | zero => exact h.unfoldStep.1
+      | succ i => exact ih h.unfoldStep.2 i (by simpa using hi)
 
 private theorem live_set {Γ : LftCtx} {vs : List Value} {v : Value}
     (h : Values.AllValidLifetimes Γ vs) (hv : v.AllValidLifetimes Γ) (i : Nat) :
@@ -32,22 +29,15 @@ private theorem live_set {Γ : LftCtx} {vs : List Value} {v : Value}
   | nil => trivial
   | cons w ws ih =>
       cases i with
-      | zero =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
-      | succ i =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      | zero => exact (BC.Values.AllValidLifetimes.ofUnfoldStep ⟨hv, h.unfoldStep.2⟩)
+      | succ i => exact (BC.Values.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, ih h.unfoldStep.2 i⟩)
 
 private theorem live_of_mem {Γ : LftCtx} {vs : List Value}
     (h : ∀ v ∈ vs, v.AllValidLifetimes Γ) : Values.AllValidLifetimes Γ vs := by
   induction vs with
-  | nil =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | nil => exact BC.Values.AllValidLifetimes.ofUnfoldStep trivial
   | cons v vs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact (BC.Values.AllValidLifetimes.ofUnfoldStep ⟨h v (by simp), ih (fun w hw => h w (by simp [hw]))⟩)
 
 private theorem shared_set {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {vs : List Value} {v w : Value} {i : Nat}
@@ -90,8 +80,11 @@ theorem Access.write_shared_refinement
       cases hw with
       | base hPi hout => cases hPi
       | derefBox hv hPi hout hw =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases hv
+          cases hPi
+          subst_vars
+          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep
+          exact ⟨.box rfl rfl hs', BC.Value.AllValidLifetimes.ofUnfoldStep hl'⟩
       | derefMutBorrow hv hPi hout hw | derefShrBorrow hv hPi hout hw
       | resLoan hv hPi hout hw
       | mutLoan hv hPi hout hw | shrLoan hv hPi hout hw
@@ -101,8 +94,13 @@ theorem Access.write_shared_refinement
       cases hw with
       | base hPi hout => cases hPi
       | derefMutBorrow hv hPi hout hw =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases hv
+          cases hPi
+          subst_vars
+          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2.2
+          exact ⟨.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hs',
+            BC.Value.AllValidLifetimes.ofUnfoldStep
+              ⟨hsource.unfoldStep.1, hsource.unfoldStep.2.1, hl'⟩⟩
       | derefBox hv hPi hout hw | derefShrBorrow hv hPi hout hw
       | resLoan hv hPi hout hw
       | mutLoan hv hPi hout hw | shrLoan hv hPi hout hw
@@ -112,8 +110,12 @@ theorem Access.write_shared_refinement
       cases hw with
       | base hPi hout => cases hPi
       | derefShrBorrow hv hPi hout hw =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases hv
+          cases hPi
+          subst_vars
+          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2
+          exact ⟨.shrBorrow rfl rfl (.refl rfl) hs',
+            BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hsource.unfoldStep.1, hl'⟩⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | mutLoan hv hPi hout hw | shrLoan hv hPi hout hw
       | resLoan hv hPi hout hw
@@ -123,8 +125,12 @@ theorem Access.write_shared_refinement
       cases hw with
       | base hPi hout => cases hPi
       | mutLoan hv hPi hout hw =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases hv
+          cases hPi
+          subst_vars
+          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2
+          exact ⟨.mutLoan rfl rfl (.refl rfl) hs',
+            BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hsource.unfoldStep.1, hl'⟩⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | shrLoan hv hPi hout hw
       | resLoan hv hPi hout hw
@@ -134,8 +140,12 @@ theorem Access.write_shared_refinement
       cases hw with
       | base hPi hout => cases hPi
       | shrLoan hv hPi hout hw =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases hv
+          cases hPi
+          subst_vars
+          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2
+          exact ⟨.shrLoan rfl rfl hs',
+            BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hsource.unfoldStep.1, hl'⟩⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
       | resLoan hv hPi hout hw
@@ -145,8 +155,14 @@ theorem Access.write_shared_refinement
       cases hw with
       | base hPi hout => cases hPi
       | resLoan hv hPi hout hw =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases hv
+          cases hPi
+          subst_vars
+          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.unfoldStep.2.2.2.1
+          exact ⟨.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hs' (.refl rfl),
+            BC.Value.AllValidLifetimes.ofUnfoldStep
+              ⟨hsource.unfoldStep.1, hsource.unfoldStep.2.1, hsource.unfoldStep.2.2.1, hl',
+                hsource.unfoldStep.2.2.2.2⟩⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
       | shrLoan hv hPi hout hw
@@ -156,8 +172,15 @@ theorem Access.write_shared_refinement
       cases hw with
       | base hPi hout => cases hPi
       | fieldTuple hv hget' hPi hout hw =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases hv
+          cases hPi
+          have heq := Option.some.inj (hget.symm.trans hget')
+          subst_vars
+          obtain ⟨hi, hvalue⟩ := List.getElem?_eq_some_iff.mp hget
+          have hal := live_get hsource.unfoldStep i hi
+          rw [hvalue] at hal
+          obtain ⟨hs', hl'⟩ := ih hs hl hw hal
+          exact ⟨.tuple rfl rfl (by simp) (shared_set hget hs'), BC.Value.AllValidLifetimes.ofUnfoldStep (live_set hsource.unfoldStep hl' i)⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
       | shrLoan hv hPi hout hw | fieldCons hv hi hPi hout hw => cases hv
@@ -167,8 +190,16 @@ theorem Access.write_shared_refinement
       cases hw with
       | base hPi hout => cases hPi
       | fieldCons hv hget' hPi hout hw =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases hv
+          cases hPi
+          have heq := Option.some.inj (hget.symm.trans hget')
+          subst_vars
+          obtain ⟨hi, hvalue⟩ := List.getElem?_eq_some_iff.mp hget
+          have hal := live_get hsource.unfoldStep i hi
+          rw [hvalue] at hal
+          obtain ⟨hs', hl'⟩ := ih hs hl hw hal
+          exact ⟨.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) (shared_set hget hs'),
+            BC.Value.AllValidLifetimes.ofUnfoldStep (live_set hsource.unfoldStep hl' i)⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
       | shrLoan hv hPi hout hw | fieldTuple hv hi hPi hout hw => cases hv
@@ -186,9 +217,13 @@ theorem Access.write_constructor_refinement
     (hlenα : αs.length = T_d.lifetimes.length)
     (hw : Write source Pi (.cons T c τs (T_d.fieldTypes c αs τs)) target)
     (hl : source.AllValidLifetimes Γ) :
-    SharedSubtype D Δ Γ target source ∧ target.AllValidLifetimes Γ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+    SharedSubtype D Δ Γ target source ∧ target.AllValidLifetimes Γ :=
+  ha.write_shared_refinement
+    (.consAdt rfl rfl hT hlenα rfl (fun _ _ => .refl rfl) hc rfl rfl
+      (fun i hi => .refl (show _ = (T_d.fieldTypes c αs τs)[i]'hi from rfl)))
+    (fun h => BC.Value.AllValidLifetimes.ofUnfoldStep (live_of_mem
+      (fun τ hτ => TypeDecl.fieldTypes_allLive hD hT h.unfoldStep.1 h.unfoldStep.2 c (τ := τ) hτ)))
+    hw hl
 
 /-- Lift a declaration-aware variance certificate to the selected constructor.
     A generic composed folded subtype is not such a certificate: unfolding
@@ -247,8 +282,16 @@ theorem SharedSubtype.constructor_common_refinement
       (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
     (∀ Γ', (Value.adt T αs τs).AllValidLifetimes Γ' →
       (Value.cons T c τs (T_d.fieldTypes c αs τs)).AllValidLifetimes Γ') := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  have hαarity : αs.length = T_d.lifetimes.length := by
+    obtain ⟨⟨Td, hd, ha, _⟩, _⟩ := Value.WellFormed.adt_iff.mp hwf
+    obtain rfl := hT.unique hd
+    exact ha.symm
+  refine ⟨.consAdt rfl rfl hT hαarity rfl (fun _ _ => .refl rfl) hc rfl rfl
+    (fun i hi => .refl (show _ = (T_d.fieldTypes c αs τs)[i]'hi from rfl)),
+    SharedSubtype.unfold_constructor hD hT hwf hlenα hα hlenτ hτ, ?_⟩
+  intro Γ' hl
+  exact BC.Value.AllValidLifetimes.ofUnfoldStep (live_of_mem
+    (fun τ hτ => TypeDecl.fieldTypes_allLive hD hT hl.unfoldStep.1 hl.unfoldStep.2 c (τ := τ) hτ))
 
 end BorrowCheck.BC
 

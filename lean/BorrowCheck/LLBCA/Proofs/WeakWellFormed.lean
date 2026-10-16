@@ -183,6 +183,44 @@ theorem lc_coe_list (αs : List (Option Lifetime)) :
   obtain ⟨a, -, rfl⟩ := hα
   exact BC.LftVar.LC_ofOpt [] a
 
+/-- A list given pointwise as the image of another one. -/
+theorem list_eq_map_of_getElem {α β : Type} {f : α → β} {xs : List α} {ys : List β}
+    (hlen : xs.length = ys.length) (h : ∀ j (hj : j < xs.length), ys[j] = f xs[j]) :
+    ys = xs.map f :=
+  List.ext_getElem (by simp [hlen]) (fun j hj _ => by simp [h j (by omega)])
+
+/-- A closed lifetime which is not dead is live (a bound lifetime is neither). -/
+theorem liveNonempty_of_closed_not_dead {Ξ : BC.LftCtx} {α : Option BC.LftVar}
+    (hc : BC.LftVar.Closed α) (hd : ¬ BC.LftDead Ξ α) : BC.LftLiveNonempty Ξ α := by
+  rcases α with _ | ⟨γ⟩ | ⟨d, i⟩
+  · exact absurd .empty hd
+  · show γ ∈ Ξ.live
+    by_contra h
+    exact hd (.mem h)
+  · simp [BC.LftVar.Closed, BC.LftVar.ClosedIn] at hc
+
+/-- The coercion of a list of optional free lifetimes is `LftVar.ofOpt`, pointwise. -/
+theorem coeLft_eq_map (αs : List (Option Lifetime)) :
+    (do let a ← αs; pure (BC.LftVar.ofOpt a) : List (Option BC.LftVar)) =
+      αs.map BC.LftVar.ofOpt := by
+  induction αs with
+  | nil => rfl
+  | cons a αs ih =>
+      simp only [List.bind_eq_flatMap, List.flatMap_cons, List.pure_def,
+        List.singleton_append, List.map_cons] at ih ⊢
+      rw [ih]
+
+/-- Ending a coerced optional free lifetime is ending it as a free lifetime. -/
+theorem endLft_ofOpt (Ξ : BC.LftCtx) (a : Option Lifetime) :
+    Ξ.endLft (BC.LftVar.ofOpt a) = BC.LftVar.ofOpt (Ξ.endLftFree a) := by
+  unfold BC.LftCtx.endLft BC.LftCtx.endLftFree
+  cases a with
+  | none => simp [BC.LftDead.empty, BC.LftVar.ofOpt]
+  | some a =>
+      by_cases hd : BC.LftDead Ξ (some (BC.LftVar.free a))
+      · simp [BC.LftVar.ofOpt, hd]
+      · simp [BC.LftVar.ofOpt, hd]
+
 theorem replicate_coe (n : Nat) :
     (do let a ← List.replicate n (none : Option Lifetime); pure (BC.LftVar.ofOpt a)) =
       (List.replicate n none : List (Option BC.LftVar)) := by
@@ -211,11 +249,11 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       have hw := Value.WeakWellFormed.toBC h.1
       cases b with
       | false =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.WellFormedL.ifThenElse_iff]
+          exact ⟨h.2.2.1.symm, h.2.1.toL, hw⟩
       | true =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.toBC, ↓reduceIte, BC.Value.WellFormedL.ifThenElse_iff]
+          exact ⟨h.2.2.1, hw, h.2.1.toL⟩
   | var name v =>
       obtain ⟨τ, hl, ht, hc, hv⟩ := h
       simp only [Value.toBC, BC.Value.WellFormedL.var_iff, TyVarCtx.toBC, Set.mem_ofPred_eq,
@@ -263,11 +301,12 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
           simp only [Value.toBC, BC.Value.WellFormedL.shrLoan_iff]
           exact Value.WeakWellFormed.toBC h
   | shrBorrow ℓ α₀ τ₀ α τ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨hc, hτ₀, hτ⟩ := h
+      simp only [Value.toBC, BC.Value.WellFormedL.shrBorrow_iff]
+      exact hτ.toL
   | deadShrBorrow α τ₀ τ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simp only [Value.toBC, BC.Value.WellFormedL.shrBorrow_iff]
+      exact h.1.toL
   | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f ts =>
       obtain ⟨hc, hcp, hpf, hp, hf, hs⟩ := h
       obtain ⟨hfuture, hfc⟩ := weak_latestFuture hf.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)
@@ -293,11 +332,9 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
           simp only [Value.toBC, BC.Value.WellFormedL.resBorrow_iff]
           exact ⟨hpc.symm.trans hpf, hcurrent, hf.toL⟩
   | activatedResLoan α τ_p τ_c β τ_f v_l =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simpa only [Value.toBC] using h.1.toL
   | activatedResBorrow α τ_p β τ_f v_b =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simpa only [Value.toBC] using h.1.toL
   | cyclicResLoan vis ℓ Α_c β₀ β τ_f ts v_c =>
       obtain ⟨hc, hf, hs⟩ := h
       have hfuture := (weak_latestFuture hf.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)).1
@@ -324,19 +361,30 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
               simp only [Value.toBC, BC.Value.WellFormedL.adt_iff]
               exact ⟨⟨Td, hd, (hα αs rfl).symm.trans (length_coe αs).symm, ht.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
       | true =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          have hnone := hshape.mp rfl
+          subst αs
+          simp only [Option.getD_none] at hfields
+          obtain ⟨hlen, hcompat⟩ := hfields _ rfl
+          simp only [replicate_coe] at hlen hcompat
+          simp only [Value.toBC, BC.Value.WellFormedL.cons_iff]
+          refine ⟨fun _x _hx => (hargs _x _hx).toL, ⟨Td, hd, ht.symm, hn, ?_, ?_⟩, ?_⟩
+          · simpa only [List.length_map] using hlen.symm
+          · intro k hk hk'
+            have hv : k < vs.length := by simpa only [List.length_map] using hk'
+            simpa only [List.getElem_map] using (weak_compat_view (hcompat k hv hk)).symm
+          · intro τ hτ
+            obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
+            exact Values.WeakWellFormed.toBC hvs v hv
   | bot ov τ =>
       cases ov with
       | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [Value.WeakWellFormed] at h
+          simpa only [Value.toBC, BC.Value.WellFormedL.bot_iff] using h.toL
       | some v =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          obtain ⟨hc, hv, hτ⟩ := h
+          simpa only [Value.toBC, BC.Value.WellFormedL.bot_iff] using hτ.toL
   | fnPtr f τs τ_fn =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      simpa only [Value.toBC] using h.2.1.toL
 termination_by sizeOf v
 
 theorem Values.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}
@@ -354,6 +402,229 @@ theorem Values.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List V
 termination_by sizeOf vs
 
 end
+
+private theorem lftClosed_coe (α : Option Lifetime) :
+    BC.LftVar.ClosedIn [] (do let a ← α; pure (BC.LftVar.free a)) := by
+  cases α with
+  | none => trivial
+  | some a => trivial
+
+private theorem lftClosed_coes (αs : List (Option Lifetime)) :
+    ∀ x ∈ (do let a ← αs; pure (BC.LftVar.ofOpt a)), BC.LftVar.ClosedIn [] x := by
+  intro x hx
+  simp only [List.bind_eq_flatMap, List.pure_def, List.mem_flatMap, List.mem_singleton] at hx
+  obtain ⟨a, -, rfl⟩ := hx
+  cases a with
+  | none => trivial
+  | some a => trivial
+
+private theorem latestFuture_closed {τ_f : BC.Value} {τs : List BC.Value}
+    (hf : τ_f.Closed) (hs : ∀ τ ∈ τs, τ.Closed) : (latestFuture τ_f τs).Closed := by
+  induction τs generalizing τ_f with
+  | nil => exact hf
+  | cons τ τs ih =>
+      exact ih (hs τ (by simp)) (fun t ht => hs t (List.mem_cons_of_mem _ ht))
+
+theorem weak_latestFuture_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {τ_f : BC.Value} {τs : List BC.Value} (hf : τ_f.WellFormed D Δ.toBC)
+    (hs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC ∧ BC.Compat D τ_f τ) :
+    (latestFuture τ_f τs).Closed :=
+  latestFuture_closed (hf.closed) (fun τ hτ => (hs τ hτ).1.closed)
+
+/-- `weak_latestFuture` for closed well-formedness. -/
+theorem weak_latestFutureWF {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {τ_f : BC.Value} {τs : List BC.Value} (hf : τ_f.WellFormed D Δ.toBC)
+    (hs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC ∧ BC.Compat D τ_f τ) :
+    (latestFuture τ_f τs).WellFormed D Δ.toBC ∧ BC.Compat D τ_f (latestFuture τ_f τs) :=
+  have h := weak_latestFuture hf.toL (fun τ hτ => ⟨(hs τ hτ).1.toL, (hs τ hτ).2⟩)
+  ⟨BC.Value.WellFormed.iff_closed_L.mpr ⟨weak_latestFuture_closed hf hs, h.1⟩, h.2⟩
+
+private theorem values_closedIn_of_mem {τs : List BC.Value}
+    (h : ∀ τ ∈ τs, τ.Closed) : BC.Values.ClosedIn [] τs := by
+  induction τs with
+  | nil => trivial
+  | cons τ τs ih =>
+      exact ⟨h τ (by simp), ih (fun t ht => h t (List.mem_cons_of_mem _ ht))⟩
+
+mutual
+
+/-- The BC type of a weakly well-formed value is closed: its stored views are closed and
+    its own lifetimes are free. -/
+theorem Value.WeakWellFormed.toBC_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
+    (h : v.WeakWellFormed D Δ) : v.toBC.Closed := by
+  cases v with
+  | lit q lv =>
+      cases q with
+      | none => simp [Value.toBC, BC.Value.Closed, BC.Value.ClosedIn]
+      | some tag =>
+          rcases tag with ⟨s, vis⟩
+          cases vis with
+          | false => simp [Value.toBC, BC.Value.Closed, BC.Value.ClosedIn]
+          | true => simp [Value.toBC, BC.Value.Closed, BC.Value.ClosedIn]
+  | ifThenElse s b v τ_i_0 τ =>
+      have hw := Value.WeakWellFormed.toBC_closed h.1
+      cases b with
+      | false =>
+          simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
+          dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          exact ⟨h.2.1.closed, hw⟩
+      | true =>
+          simp only [Value.toBC, ↓reduceIte]
+          dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          exact ⟨hw, h.2.1.closed⟩
+  | var name v => simp [Value.toBC, BC.Value.Closed, BC.Value.ClosedIn]
+  | tuple vs =>
+      simp only [Value.WeakWellFormed] at h
+      simp only [Value.toBC, BC.Value.Closed, BC.Value.ClosedIn]
+      exact values_closedIn_of_mem (fun τ ht => by
+        obtain ⟨v, hv, rfl⟩ := List.mem_map.mp ht
+        exact Values.WeakWellFormed.toBC_closed h v hv)
+  | mutLoan vis ℓ α₀ α τ ts =>
+      obtain ⟨ht, hs⟩ := h
+      have hf := weak_latestFuture_closed ht hs
+      cases vis with
+      | false => simpa only [Value.toBC] using hf
+      | true => 
+          simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          exact ⟨lftClosed_coe α, hf⟩
+  | cyclicMutLoan vis ℓ Α_c α τ ts =>
+      obtain ⟨ht, hs⟩ := h
+      have hf := weak_latestFuture_closed ht hs
+      cases vis with
+      | false => simpa only [Value.toBC] using hf
+      | true => 
+          simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          exact ⟨lftClosed_coe α, hf⟩
+  | mutBorrow ℓ α₀ α τ₀ τ v =>
+      obtain ⟨hc, hv, ht, hpin, hwpin⟩ := h
+      simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨lftClosed_coe α, ht.closed, Value.WeakWellFormed.toBC_closed hv⟩
+  | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
+      obtain ⟨hc, hp, hcur, _⟩ := h
+      simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨lftClosed_coe α, hp.closed, hcur.closed⟩
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
+      obtain ⟨hc, hv, hw, hp, hcur, _⟩ := h
+      simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨lftClosed_coe α, hp.closed, hcur.closed⟩
+  | virtualMutLoan α₀ α v τ ts =>
+      obtain ⟨hv, hc, ht, hs⟩ := h
+      simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨trivial, weak_latestFuture_closed ht hs⟩
+  | fakeMutLoan α v =>
+      simp only [Value.WeakWellFormed] at h
+      simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨lftClosed_coe α, Value.WeakWellFormed.toBC_closed h⟩
+  | shrLoan vis ℓ α v =>
+      simp only [Value.WeakWellFormed] at h
+      cases vis with
+      | false => simpa only [Value.toBC] using Value.WeakWellFormed.toBC_closed h
+      | true => 
+          simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          exact ⟨lftClosed_coe α, Value.WeakWellFormed.toBC_closed h⟩
+  | shrBorrow ℓ α₀ τ₀ α τ =>
+      obtain ⟨hc, hτ₀, hτ⟩ := h
+      simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨lftClosed_coe α, hτ.closed⟩
+  | deadShrBorrow α τ₀ τ =>
+      simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨lftClosed_coe α, h.1.closed⟩
+  | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f ts =>
+      obtain ⟨hc, hcp, hpf, hp, hf, hs⟩ := h
+      have hfuture := weak_latestFuture_closed hf hs
+      cases res with
+      | false =>
+          cases vis with
+          | false => simpa only [Value.toBC] using hfuture
+          | true => 
+              simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+              exact ⟨lftClosed_coe β, hfuture⟩
+      | true =>
+          simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          exact ⟨lftClosed_coe α, hp.closed, Value.WeakWellFormed.toBC_closed hc,
+            lftClosed_coe β, hfuture⟩
+  | resBorrow res ℓ α₀ α τ_p ts β₀ β τ_f_0 τ_f =>
+      obtain ⟨hpf, hp, hf, hfpin, hwfpin, hs⟩ := h
+      have hcurrent := weak_latestFuture_closed hp hs
+      cases res with
+      | false => 
+          simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          exact ⟨lftClosed_coe β, hf.closed, hcurrent⟩
+      | true => 
+          simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          exact ⟨trivial, hcurrent, lftClosed_coe β, hf.closed⟩
+  | activatedResLoan α τ_p τ_c β τ_f v_l =>
+      simpa only [Value.toBC] using h.1.closed
+  | activatedResBorrow α τ_p β τ_f v_b =>
+      simpa only [Value.toBC] using h.1.closed
+  | cyclicResLoan vis ℓ Α_c β₀ β τ_f ts v_c =>
+      obtain ⟨hc, hf, hs⟩ := h
+      have hfuture := weak_latestFuture_closed hf hs
+      cases vis with
+      | false => simpa only [Value.toBC] using hfuture
+      | true => 
+          simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          exact ⟨trivial, hfuture⟩
+  | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p ts =>
+      obtain ⟨hfp, hf, hfpin, hwfpin, hp, hs⟩ := h
+      simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨lftClosed_coe β, hf.closed, weak_latestFuture_closed hp hs⟩
+  | box v =>
+      simp only [Value.WeakWellFormed] at h
+      simpa only [Value.toBC, BC.Value.Closed, BC.Value.ClosedIn] using
+        Value.WeakWellFormed.toBC_closed h
+  | adt T tag cons αs ts vs =>
+      obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hfields⟩, hvs, hargs⟩ := h
+      cases cons with
+      | false =>
+          cases αs with
+          | none =>
+              simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+              exact ⟨fun _ h => (List.not_mem_nil h).elim,
+                values_closedIn_of_mem (fun τ hτ => (hargs τ hτ).closed)⟩
+          | some αs =>
+              simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+              exact ⟨lftClosed_coes αs,
+                values_closedIn_of_mem (fun τ hτ => (hargs τ hτ).closed)⟩
+      | true =>
+          simp only [Value.toBC]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          refine ⟨values_closedIn_of_mem (fun τ hτ => (hargs τ hτ).closed),
+            values_closedIn_of_mem ?_⟩
+          intro τ hτ
+          obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
+          exact Values.WeakWellFormed.toBC_closed hvs v hv
+  | bot ov τ =>
+      cases ov with
+      | none =>
+          simp only [Value.WeakWellFormed] at h
+          simpa only [Value.toBC, BC.Value.Closed, BC.Value.ClosedIn] using h.closed
+      | some v =>
+          obtain ⟨hc, hv, hτ⟩ := h
+          simpa only [Value.toBC, BC.Value.Closed, BC.Value.ClosedIn] using hτ.closed
+  | fnPtr f τs τ_fn =>
+      simpa only [Value.toBC] using h.2.1.closed
+termination_by sizeOf v
+
+theorem Values.WeakWellFormed.toBC_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}
+    (h : Values.WeakWellFormed D Δ vs) : ∀ v ∈ vs, v.toBC.Closed := by
+  cases vs with
+  | nil => simp
+  | cons v vs =>
+      simp only [Values.WeakWellFormed] at h
+      intro u hu
+      simp only [List.mem_cons] at hu
+      rcases hu with hu | hu
+      · rw [hu]
+        exact Value.WeakWellFormed.toBC_closed h.1
+      · exact Values.WeakWellFormed.toBC_closed h.2 u hu
+termination_by sizeOf vs
+
+end
+
+/-- The BC type of a weakly well-formed value is well formed, closedness included. -/
+theorem Value.WeakWellFormed.toBCWF {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
+    (h : v.WeakWellFormed D Δ) : v.toBC.WellFormed D Δ.toBC :=
+  BC.Value.WellFormed.iff_closed_L.mpr ⟨h.toBC_closed, h.toBC⟩
 
 theorem Values.WeakWellFormed.of_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}
     (h : ∀ v ∈ vs, v.WeakWellFormed D Δ) : Values.WeakWellFormed D Δ vs := by
@@ -607,6 +878,132 @@ theorem Values.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       · rw [hu]
         exact Value.WeakWellFormed.sharedCore_compat h.1
       · exact Values.WeakWellFormed.sharedCore_compat h.2 u hu
+termination_by sizeOf vs
+
+end
+
+mutual
+
+/-- The shared core of a weakly well-formed value is closed: the pinned views it is
+    built from are closed and its own lifetimes are free. -/
+theorem Value.WeakWellFormed.sharedCore_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
+    (h : v.WeakWellFormed D Δ) : (v.sharedCore D).Closed := by
+  cases v with
+  | lit q lv =>
+      cases q with
+      | none => simp [Value.sharedCore, BC.Value.Closed, BC.Value.ClosedIn]
+      | some tag =>
+          rcases tag with ⟨s, vis⟩
+          simp [Value.sharedCore, BC.Value.Closed, BC.Value.ClosedIn]
+  | var name v => simp [Value.sharedCore, BC.Value.Closed, BC.Value.ClosedIn]
+  | tuple vs =>
+      simp only [Value.WeakWellFormed] at h
+      simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact values_closedIn_of_mem (fun τ ht => by
+        obtain ⟨v, hv, rfl⟩ := List.mem_map.mp ht
+        exact Values.WeakWellFormed.sharedCore_closed h v hv)
+  | box v =>
+      simp only [Value.WeakWellFormed] at h
+      simpa only [Value.sharedCore, BC.Value.Closed, BC.Value.ClosedIn] using
+        Value.WeakWellFormed.sharedCore_closed h
+  | mutBorrow ℓ α₀ α τ₀ τ v =>
+      obtain ⟨hc, hv, ht, hpin, hwpin⟩ := h
+      simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨trivial, hwpin.closed, Value.WeakWellFormed.sharedCore_closed hv⟩
+  | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
+      obtain ⟨hc, hp, hcur, hpp, hwp₀, hcc, hwc₀⟩ := h
+      simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨lftClosed_coe α, hwp₀.closed, hwc₀.closed⟩
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
+      obtain ⟨hpc, hvc, hwv, hwp, hwc, hpp, hwp₀, hcc, hwc₀⟩ := h
+      simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨lftClosed_coe α, hwp₀.closed, hwc₀.closed⟩
+  | shrBorrow ℓ α₀ τ₀ α τ =>
+      obtain ⟨hc, hτ₀, hτ⟩ := h
+      simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨trivial, hτ₀.closed⟩
+  | deadShrBorrow α τ₀ τ =>
+      obtain ⟨hτ, hc, hτ₀⟩ := h
+      simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨lftClosed_coe α, hτ₀.closed⟩
+  | mutLoan vis ℓ α₀ α τ ts =>
+      simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨trivial, h.1.closed⟩
+  | cyclicMutLoan vis ℓ Α_c α τ ts =>
+      simpa only [Value.sharedCore] using h.1.closed
+  | resBorrow res ℓ α₀ α τ_p ts β₀ β τ_f_0 τ_f =>
+      obtain ⟨hpf, hp, hf, hfpin, hwfpin, hs⟩ := h
+      simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨trivial, hp.closed, trivial, hwfpin.closed⟩
+  | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p ts =>
+      obtain ⟨hfp, hf, hfpin, hwfpin, hp, hs⟩ := h
+      simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨trivial, hwfpin.closed, hp.closed⟩
+  | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f ts =>
+      obtain ⟨hc, hcp, hpf, hp, hf, hs⟩ := h
+      simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨trivial, hp.closed, Value.WeakWellFormed.sharedCore_closed hc, trivial, hf.closed⟩
+  | cyclicResLoan vis ℓ Α_c β₀ β τ_f ts v_c =>
+      obtain ⟨hc, hf, hs⟩ := h
+      simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      exact ⟨trivial, hf.closed⟩
+  | virtualMutLoan α₀ α v τ ts =>
+      simpa only [Value.sharedCore] using Value.WeakWellFormed.sharedCore_closed h.1
+  | fakeMutLoan α v =>
+      simp only [Value.WeakWellFormed] at h
+      simpa only [Value.sharedCore] using Value.WeakWellFormed.sharedCore_closed h
+  | shrLoan vis ℓ α v =>
+      simp only [Value.WeakWellFormed] at h
+      simpa only [Value.sharedCore] using Value.WeakWellFormed.sharedCore_closed h
+  | activatedResBorrow α τ_p β τ_f v =>
+      simpa only [Value.sharedCore] using Value.WeakWellFormed.sharedCore_closed h.2.1
+  | activatedResLoan α τ_p τ_c β τ_f v =>
+      simpa only [Value.sharedCore] using Value.WeakWellFormed.sharedCore_closed h.2.1
+  | adt T tag cons αs ts vs =>
+      obtain ⟨-, hvs, hargs⟩ := h
+      simp only [Value.sharedCore]; dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+      refine ⟨values_closedIn_of_mem (fun τ hτ => (hargs τ hτ).closed),
+        values_closedIn_of_mem ?_⟩
+      intro τ hτ
+      obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
+      exact Values.WeakWellFormed.sharedCore_closed hvs v hv
+  | bot ov τ =>
+      cases ov with
+      | none =>
+          simp only [Value.WeakWellFormed] at h
+          simpa only [Value.sharedCore, BC.Value.Closed, BC.Value.ClosedIn] using h.closed
+      | some v =>
+          simpa only [Value.sharedCore] using Value.WeakWellFormed.sharedCore_closed h.2.1
+  | fnPtr f τs τ_fn τ_fn_0 =>
+      obtain ⟨-, -, -, -, -, -, hw₀⟩ := h
+      simpa only [Value.sharedCore] using hw₀.2.closed
+  | ifThenElse s b v τ_i_0 τ =>
+      obtain ⟨hv, hτ, hc, hic, hwi⟩ := h
+      have hcore := Value.WeakWellFormed.sharedCore_closed hv
+      cases b with
+      | false =>
+          simp only [Value.sharedCore, Bool.false_eq_true, ↓reduceIte]
+          dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          exact ⟨hwi.closed, hcore⟩
+      | true =>
+          simp only [Value.sharedCore, ↓reduceIte]
+          dsimp only [BC.Value.Closed, BC.Value.ClosedIn]
+          exact ⟨hcore, hwi.closed⟩
+termination_by sizeOf v
+
+theorem Values.WeakWellFormed.sharedCore_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {vs : List Value} (h : Values.WeakWellFormed D Δ vs) :
+    ∀ v ∈ vs, (v.sharedCore D).Closed := by
+  cases vs with
+  | nil => simp
+  | cons v vs =>
+      simp only [Values.WeakWellFormed] at h
+      intro u hu
+      simp only [List.mem_cons] at hu
+      rcases hu with hu | hu
+      · rw [hu]
+        exact Value.WeakWellFormed.sharedCore_closed h.1
+      · exact Values.WeakWellFormed.sharedCore_closed h.2 u hu
 termination_by sizeOf vs
 
 end

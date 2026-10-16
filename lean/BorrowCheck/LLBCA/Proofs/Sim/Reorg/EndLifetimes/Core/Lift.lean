@@ -24,8 +24,10 @@ private theorem Value.EndLifetimes.exists {Δ : TyVarCtx}
     ∃ v', v.EndLifetimes D Ξ v' := by
   cases v with
   | fnPtr f τs τ_fn τ_fn_0 =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      obtain ⟨τ', hτ⟩ := BC.Value.existsEndLifetimes Ξ τ_fn
+      obtain ⟨τ'₀, hτ₀⟩ := BC.Value.existsEndLifetimes Ξ τ_fn_0
+      exact ⟨.fnPtr f (τs.map (BC.Value.endDeadLifetimes Ξ)) τ' τ'₀,
+        .fnPtr rfl rfl (by simp) (fun j hj => by simp) hτ hτ₀⟩
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       obtain ⟨p', hp⟩ := BC.Value.existsEndLifetimes Ξ p
       obtain ⟨c', hc⟩ := Value.EndLifetimes.exists Ξ c hwf.1
@@ -97,8 +99,12 @@ private theorem Value.EndLifetimes.exists {Δ : TyVarCtx}
           cases αs with
           | none => simp at hshape
           | some αs =>
-            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-            sorry
+              obtain ⟨ts', ht⟩ := bc_endings Ξ ts
+              exact ⟨.adt T tag false (some (αs.map Ξ.endLftFree)) ts' vs',
+                .adt rfl rfl (by simp) (fun i hi => by simp)
+                  ht.length_eq
+                  (fun j hj => ht.get hj (by simpa only [← ht.length_eq] using hj))
+                  he.length_eq (fun i hi => he.get hi (by simpa only [← he.length_eq] using hi))⟩
   | mutLoan vis ℓ α₀ α tf ts =>
       obtain ⟨tf', hf⟩ := BC.Value.existsEndLifetimes Ξ tf
       obtain ⟨ts', hs⟩ := bc_endings Ξ ts
@@ -187,9 +193,9 @@ private theorem Value.EndLifetimes.toBCAux
     (hnone : v.noLifetimeFor Ξ) :
     BC.Value.EndLifetimes D Ξ v.toBC v'.toBC := by
   induction hend with
-  | fnPtr hs ho _ hτ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | fnPtr hs ho _ _ hτ =>
+      subst hs; subst ho
+      simpa only [Value.toBC] using hτ
   | ifThenElse hs ho hi hi₀ ht ih =>
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
@@ -373,9 +379,16 @@ private theorem Value.EndLifetimes.toBCAux
       simp only [Value.noLifetimeFor] at hnone
       simp only [Value.toBC]
       exact .bot rfl rfl hc
-  | adt hsource htarget hlenτ hendsτ hlenυ hendsυ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | adt hsource htarget hlenα hendsα hlenτ hendsτ hlenυ hendsυ ih =>
+      subst_vars
+      simp only [Value.toBC]
+      refine .adt rfl rfl (by simp [hlenα]) (fun i hi => ?_) hlenτ hendsτ
+      simp only [List.bind_eq_flatMap, List.pure_def, ← List.map_eq_flatMap,
+        List.getElem_map]
+      rw [hendsα i (by simpa using hi)]
+      simp only [BorrowCheck.BC.LftCtx.endLftFree, BorrowCheck.BC.LftCtx.endLft]
+      rw [BC.LftVar.monadLift_eq_ofOpt]
+      exact apply_ite BC.LftVar.ofOpt _ _ _
   | cons hsource htarget hlenτ hcompτ hlenυ hendsυ ih =>
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
@@ -528,8 +541,11 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx}
     intro τ' hwf hnone hend
     cases v with
     | fnPtr f τs τ_fn τ_fn_0 =>
-      -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+        simp only [Value.toBC] at hend
+        obtain ⟨τ'₀, hτ₀⟩ := BC.Value.existsEndLifetimes Ξ τ_fn_0
+        exact ⟨.fnPtr f (τs.map (BC.Value.endDeadLifetimes Ξ)) τ' τ'₀,
+          .fnPtr rfl rfl (by simp) (fun j hj => by simp) hend hτ₀,
+          by simp only [Value.toBC]⟩
     | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
         simp only [Value.noLifetimeFor] at hnone
         cases res with
@@ -943,8 +959,31 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx}
                 (fun k hk => hzs k hk (by omega)),
               by simp [Value.toBC, hzseq]⟩
         | false =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            have hsome : ∃ lfts, αs = some lfts := by
+              cases αs with
+              | none => simp at hshape
+              | some lfts => exact ⟨lfts, rfl⟩
+            obtain ⟨lfts, rfl⟩ := hsome
+            simp only [Value.toBC] at hend
+            obtain ⟨τe, hout, hlenτ, hendsτ⟩ :=
+              BC.Value.EndLifetimes.adt_inv hend
+            subst hout
+            obtain ⟨zs, hzs⟩ :=
+              Values.EndLifetimes.existsList Ξ vs hwf.2.1
+            refine ⟨.adt T m false (some (lfts.map Ξ.endLftFree)) τe zs,
+              .adt rfl rfl (by simp) (fun i hi => by simp) hlenτ hendsτ hzs.length_eq
+                (fun k hk => by
+                  have hk' : k < zs.length := by
+                    rw [← hzs.length_eq]; exact hk
+                  simpa only [List.get_eq_getElem] using hzs.get hk hk'), ?_⟩
+            simp only [Value.toBC, BC.endLftArgs, List.bind_eq_flatMap, List.pure_def,
+              ← List.map_eq_flatMap, List.map_map]
+            congr 1
+            refine List.map_congr_left fun a _ => ?_
+            simp only [Function.comp_apply, BorrowCheck.BC.LftCtx.endLftFree,
+              BorrowCheck.BC.LftCtx.endLft]
+            rw [BC.LftVar.monadLift_eq_ofOpt]
+            exact apply_ite BC.LftVar.ofOpt _ _ _
 
 private theorem Value.endLifetimes_lift {Δ : TyVarCtx}
     (Ξ : BC.LftCtx) :

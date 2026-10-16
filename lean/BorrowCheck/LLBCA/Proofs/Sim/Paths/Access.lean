@@ -24,11 +24,15 @@ private theorem BC.Values.AllValidLifetimes.of_getElem?
   | cons head tail ih =>
       cases i with
       | zero =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [List.getElem?_cons_zero,
+            Option.some.injEq] at hget
+          subst head
+          rw [BC.Values.AllValidLifetimes] at hal
+          exact hal.1
       | succ i =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          simp only [List.getElem?_cons_succ] at hget
+          rw [BC.Values.AllValidLifetimes] at hal
+          exact ih hal.2 hget
 
 /-- **Under `Env.ClosedCycles`, BC can never reach a cyclic mutable loan.**
 
@@ -241,8 +245,10 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
             ⟨β, f, he⟩ | ⟨_, _, _, he⟩
           · cases he
           · cases he
-          · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-            sorry
+          · injection he with ha hf
+            subst ha
+            rw [BC.Value.AllValidLifetimes] at hl
+            exact (BC.LftLiveOpt.not_dead hl.1 hdead).elim
           · cases he
   | enterSharedLoan _ hkne _ _ _ _ =>
       intro hk
@@ -289,8 +295,9 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         intros; rename_i he ht
         simp only [reduceCtorEq] at ht
       case fnPtr =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+        intros; rename_i he ht
+        subst v
+        exact (Value.WellFormed.visibleFnPtr_foreign_absurd hwf (by rw [← ht]; rfl)).elim
       case var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
         | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
         | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanVisible
@@ -495,27 +502,34 @@ theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value}
       subst hP; subst hτ; subst hPi
       exact hal
   | derefBox hv hP hPi _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv; subst hP; subst hPi
+      rw [BC.Value.AllValidLifetimes] at hal
+      exact ih hal
   | derefMutBorrow hv hP hPi _ _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv; subst hP; subst hPi
+      rw [BC.Value.AllValidLifetimes] at hal
+      exact ih hal.2.2
   | derefSharedBorrow hv hP hPi _ _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv; subst hP; subst hPi
+      rw [BC.Value.AllValidLifetimes] at hal
+      exact ih hal.2
   | enterMutableLoan hv hdead hP hPi _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv; subst hP; subst hPi
+      rw [BC.Value.AllValidLifetimes] at hal
+      exact ih hal.2
   | enterSharedLoan hv hk hP hPi _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv; subst hP; subst hPi
+      rw [BC.Value.AllValidLifetimes] at hal
+      exact ih hal.2
   | enterReservedLoan hv hl hk hP hPi _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv; subst hP; subst hPi
+      rw [BC.Value.AllValidLifetimes] at hal
+      exact ih hal.2.2.2.1
   | fieldTuple hv hlookup hP hPi _ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-
+      rename_i component target types index rest pi capa
+      subst hv; subst hP; subst hPi
+      rw [BC.Value.AllValidLifetimes] at hal
+      exact ih (BC.Values.AllValidLifetimes.of_getElem? hal hlookup)
   | fieldCons hv hlookup hP hPi _ ih =>
       subst hv; subst hP; subst hPi
       simp only [BC.Value.AllValidLifetimes] at hal

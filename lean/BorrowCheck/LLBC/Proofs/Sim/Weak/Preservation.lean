@@ -141,8 +141,124 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hs : LLBC.SimInv D Δ Γ Ω) (hp : Place Γ Ω p .mut v π)
     (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω') :
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  have hv := hs.1.read hp.read_at_output
+  have hbot : (Value.bot none τ).WeakWellFormed D Δ := by
+    show BC.Value.WellFormed D Δ.toBC τ
+    /- RULE-CHANGE REQUEST R-B2 (reports/par-B-journal.md): `τ` is only known to be compatible with the
+       moved value's view (`(BC.Compat.wellFormedL_iff …).mp hv.toBC` gives
+       `WellFormedL`); the weak invariant now also requires it to be closed. -/
+    sorry
+  have hcomp : BC.Compat D v.toBC (Value.bot none τ).toBC := by
+    simp only [Value.toBC]
+    exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
+  have hb := hw.weak_bindings hs.1.declsWf hs.1.tyVarsWf hs.1.bindingsWf
+    hbot hp.read_at_output hcomp
+  have hb' : ∀ p ∈ (Env.consAnon v Ω').bindings, p.2.WeakWellFormed D Δ := by
+    intro p he
+    simp only [Env.bindings_consAnon, List.mem_cons] at he
+    rcases he with rfl | he
+    · exact hv
+    · exact hb p he
+  constructor
+  · refine ⟨hs.1.declsWf, hs.1.tyVarsWf, hb', ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · intro π₀ π₁ ℓ r₀ r₁ hr₀ hr₁ hid₀ hid₁
+      obtain ⟨ρ₀, u₀, hrel₀, hs₀, hi₀⟩ :=
+        RawRelocation.backward (K := fun u => u.loanId = some ℓ) hp.read_at_output hw hr₀ hid₀
+          (by simp [Value.loanId]) OperandSafety.write_loan_origin
+      obtain ⟨ρ₁, u₁, hrel₁, hs₁, hi₁⟩ :=
+        RawRelocation.backward (K := fun u => u.loanId = some ℓ) hp.read_at_output hw hr₁ hid₁
+          (by simp [Value.loanId]) OperandSafety.write_loan_origin
+      have he := hs.1.loanUnique hs₀ hs₁ hi₀ hi₁
+      subst ρ₁
+      apply (OperandPreservation.relocated_read_injective hw hrel₀ hrel₁ hr₀ hr₁ ?_ ?_).symm
+      · intro he; subst r₀; simp [Value.loanId] at hid₀
+      · intro he; subst r₁; simp [Value.loanId] at hid₁
+    · intro π₀ π₁ ℓ r₀ r₁ hr₀ hr₁ hid₀ hid₁
+      obtain ⟨ρ₀, u₀, hrel₀, hs₀, hi₀⟩ :=
+        RawRelocation.backward (K := fun u => u.mutBorrowId = some ℓ) hp.read_at_output hw hr₀ hid₀
+          (by simp [Value.mutBorrowId]) RawRelocation.write_borrowId
+      obtain ⟨ρ₁, u₁, hrel₁, hs₁, hi₁⟩ :=
+        RawRelocation.backward (K := fun u => u.mutBorrowId = some ℓ) hp.read_at_output hw hr₁ hid₁
+          (by simp [Value.mutBorrowId]) RawRelocation.write_borrowId
+      have he := hs.1.borrowUnique hs₀ hs₁ hi₀ hi₁
+      subst ρ₁
+      apply (OperandPreservation.relocated_read_injective hw hrel₀ hrel₁ hr₀ hr₁ ?_ ?_).symm
+      · intro he; subst r₀; simp [Value.mutBorrowId] at hid₀
+      · intro he; subst r₁; simp [Value.mutBorrowId] at hid₁
+    · intro π_l vis ℓ α₀ α tf ts hl
+      obtain ⟨ρ_l, before, hrel, hsource, he⟩ :=
+        RawRelocation.backward (K := fun u => u = .mutLoan vis ℓ α₀ α tf ts)
+          hp.read_at_output hw hl rfl (by intro he; cases he)
+          (fun hwrite he => (RawRelocation.write_mutLoan_backward hwrite he).elim)
+      subst before
+      obtain ⟨ρ_b, β₀, β, tp₀, tp, vc, hs_b, ht⟩ := hs.1.mlToMb hsource
+      obtain ⟨π_b, u, hb, vc', he⟩ :=
+        RawRelocation.forward (K := fun u => ∃ c, u = .mutBorrow ℓ β₀ β tp₀ tp c)
+          hp.read_at_output hw hs_b ⟨vc, rfl⟩ RawRelocation.write_mutBorrow_forward
+      subst u
+      exact ⟨π_b, β₀, β, tp₀, tp, vc', hb, ht⟩
+    · intro π_b ℓ β₀ β tp₀ tp vc hb
+      obtain ⟨ρ_b, before, hrel, hsource, vc₀, he⟩ :=
+        RawRelocation.backward (K := fun u => ∃ c, u = .mutBorrow ℓ β₀ β tp₀ tp c)
+          hp.read_at_output hw hb ⟨vc, rfl⟩ (by rintro ⟨c, he⟩; cases he)
+          RawRelocation.write_mutBorrow_backward
+      subst before
+      obtain ⟨ρ_l, vis, α₀, α, tf, ts, hs_l, ht⟩ := hs.1.mbToMl hsource
+      obtain ⟨π_l, hl⟩ := RawRelocation.mutLoan_forward hp.read_at_output hw hs_l
+      exact ⟨π_l, vis, α₀, α, tf, ts, hl, ht⟩
+    · intro π_l vis ℓ Α_c α tf ts hl
+      obtain ⟨ρ_l, before, hrel, hsource, he⟩ :=
+        RawRelocation.backward (K := fun u => u = .cyclicMutLoan vis ℓ Α_c α tf ts)
+          hp.read_at_output hw hl rfl (by intro he; cases he)
+          (fun hwrite he => (RawRelocation.write_cyclicMutLoan_backward hwrite he).elim)
+      subst before
+      obtain ⟨ρ_b, β, tp₀, tp, tc₀, tc, vc, hs_b, ht⟩ := hs.1.cmlToCmb hsource
+      obtain ⟨π_b, u, hb, vc', he⟩ :=
+        RawRelocation.forward (K := fun u => ∃ c, u = .cyclicMutBorrow ℓ Α_c β tp₀ tp tc₀ tc c)
+          hp.read_at_output hw hs_b ⟨vc, rfl⟩ RawRelocation.write_cyclicMutBorrow_forward
+      subst u
+      have hbefore := hs.1.read hs_b
+      have hafter := hb.weak_value hb'
+      exact ⟨π_b, β, tp₀, tp, tc₀, tc, vc', hb, hafter.2.1.trans (hbefore.2.1.symm.trans ht)⟩
+    · intro π_b ℓ Α_c β tp₀ tp tc₀ tc vc hb
+      obtain ⟨ρ_b, before, hrel, hsource, vc₀, he⟩ :=
+        RawRelocation.backward (K := fun u => ∃ c, u = .cyclicMutBorrow ℓ Α_c β tp₀ tp tc₀ tc c)
+          hp.read_at_output hw hb ⟨vc, rfl⟩ (by rintro ⟨c, he⟩; cases he)
+          RawRelocation.write_cyclicMutBorrow_backward
+      subst before
+      obtain ⟨ρ_l, vis, α, tf, ts, hs_l, ht⟩ := hs.1.cmbToCml hsource
+      obtain ⟨π_l, hl⟩ := RawRelocation.cyclicMutLoan_forward hp.read_at_output hw hs_l
+      have hbefore := hs.1.read hsource
+      have hafter := hb.weak_value hb'
+      exact ⟨π_l, vis, α, tf, ts, hl, hafter.2.1.trans (hbefore.2.1.symm.trans ht)⟩
+    · intro π_l π_b res res_b vis ℓ α_l₀ α_b₀ α_b β_l₀ β_b₀ α_l β_b β_l
+        p_l p_b f_l f_b_0 f_b ts_l ts_b vc hl hb
+      obtain ⟨ρ_l, before_l, hrel_l, hl₀, c₀, he_l⟩ :=
+        RawRelocation.backward
+          (K := fun u => ∃ c, u = .resLoan res ℓ α_l₀ α_l p_l c vis β_l₀ β_l f_l ts_l)
+          hp.read_at_output hw hl ⟨vc, rfl⟩ (by rintro ⟨c, he⟩; cases he)
+          RawRelocation.write_resLoan_backward
+      obtain ⟨ρ_b, before_b, hrel_b, hb₀, he_b⟩ :=
+        RawRelocation.backward
+          (K := fun u => u = .resBorrow res_b ℓ α_b₀ α_b p_b ts_b β_b₀ β_b f_b_0 f_b)
+          hp.read_at_output hw hb rfl (by intro he; cases he)
+          (fun hwrite he => (RawRelocation.write_resBorrow_backward hwrite he).elim)
+      subst before_l; subst before_b
+      exact hs.1.rlRbCompat hl₀ hb₀
+    · intro π_l π_b vis ℓ Α_c β_l₀ β_b₀ β_l β_b f_l f_b_0 f_b p ts_l ts_b vc hl hb
+      obtain ⟨ρ_l, before_l, hrel_l, hl₀, c₀, he_l⟩ :=
+        RawRelocation.backward
+          (K := fun u => ∃ c, u = .cyclicResLoan vis ℓ Α_c β_l₀ β_l f_l ts_l c)
+          hp.read_at_output hw hl ⟨vc, rfl⟩ (by rintro ⟨c, he⟩; cases he)
+          RawRelocation.write_cyclicResLoan_backward
+      obtain ⟨ρ_b, before_b, hrel_b, hb₀, he_b⟩ :=
+        RawRelocation.backward
+          (K := fun u => u = .cyclicResBorrow ℓ Α_c β_b₀ β_b f_b_0 f_b p ts_b)
+          hp.read_at_output hw hb rfl (by intro he; cases he)
+          (fun hwrite he => (RawRelocation.write_cyclicResBorrow_backward hwrite he).elim)
+      subst before_l; subst before_b
+      exact hs.1.crlCrbCompat hl₀ hb₀
+  · exact Env.ClosedCycles.move_operand hs.2 hp hw
 
 theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v v' : Value} (h : Copy D Δ Γ v v') (hD : D.WellFormed)

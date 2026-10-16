@@ -1359,10 +1359,32 @@ theorem Env.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
     rw [Env.expand_bindings] at hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact Value.WellFormed.expand hD hsym s c (hwf.bindingsWf q hq) (hal q hq) (hg.mem hq)
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · intro π_l vis ℓ α_l₀ α_l τ_f τs hr
+    obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+    obtain ⟨τ_f₀, τs₀, rfl, rfl, rfl⟩ := Value.expand_eq_mutLoan hx.symm hy
+    obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur, hrb, hrel⟩ := hwf.mlToMb hry
+    have hwb := hrd hrb
+    simp only [Value.WellFormed] at hwb
+    have hvb := hvr hrb
+    have hvl := hvr hry
+    simp only [Value.AllValidLifetimes] at hvb hvl
+    refine ⟨Env.trPath s Ω π_b, α_b₀, α_b, τ_p_0.expand s c, τ_p.expand s c,
+      v_cur.expand s c, ?_, hrel.1,
+      hrel.2.expandRec hD s c hwb.2.2.2.2.toL hvb.2.2.2.1.toLCv hvl.2.2.1.toLCv⟩
+    simpa only [Value.expand] using hrb.expand (s := s) (c := c)
+  · intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hr
+    obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+    obtain ⟨τ_p_00, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
+    obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hrl, hrel⟩ := hwf.mbToMl hry
+    have hwb := hrd hry
+    simp only [Value.WellFormed] at hwb
+    have hvb := hvr hry
+    have hvl := hvr hrl
+    simp only [Value.AllValidLifetimes] at hvb hvl
+    refine ⟨Env.trPath s Ω π_l, vis, α_l₀, α_l, τ_f.expand s c,
+      τs.map (BC.Value.expand s c), ?_, hrel.1,
+      hrel.2.expandRec hD s c hwb.2.2.2.2.toL hvb.2.2.2.1.toLCv hvl.2.2.1.toLCv⟩
+    simpa only [Value.expand] using hrl.expand (s := s) (c := c)
   · intro π_l vis ℓ Α_c α τ_f τs hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_f₀, τs₀, rfl, rfl, rfl⟩ := Value.expand_eq_cyclicMutLoan hx.symm hy
@@ -1394,14 +1416,76 @@ theorem Env.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
       refine HasType.expand hD s c (hwb.2.2.2.1.weak hD) hvb.2.2.2.2.2.2 ?_
         (Value.GuardsAgree.child (hg.read hry) (e := .cycle) rfl) hty
       exact hvl.2.2.1.toLCv
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · intro π_l res vis ℓ α₀ β₀ β_l α_l τ_p_l τ_f_l τ_s_l v_c hr
+    obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+    obtain ⟨τ_p₀, v₀, τ_f₀, τs₀, rfl, rfl, rfl, rfl, rfl⟩ :=
+      Value.expand_eq_resLoan hx.symm hy
+    obtain ⟨π_b, res_b, α_b, β_b, τ_p_b, τ_f_b_0, τ_f_b, τ_s_b, hrb, hp, hf⟩ :=
+      hwf.rlToRb hry
+    have hwl := hrd hry
+    have hwb := hrd hrb
+    simp only [Value.WellFormed] at hwl hwb
+    have hvl := hvr hry
+    have hvb := hvr hrb
+    simp only [Value.AllValidLifetimes] at hvb hvl
+    refine ⟨Env.trPath s Ω π_b, res_b, α_b, β_b, τ_p_b.expand s c,
+      τ_f_b_0.expand s c, τ_f_b.expand s c, τ_s_b.map (BC.Value.expand s c), ?_,
+      hp.expandRec hD s c hwl.2.2.2.2.2.2.2.2.2.1.toL hvl.2.2.2.2.2.1.toLCv hvb.2.2.2.2.1.toLCv,
+      hf.expandRec hD s c hwb.2.2.2.2.2.2.2.2.1.toL hvb.2.2.2.2.2.2.1.toLCv
+        hvl.2.2.2.2.2.2.1.toLCv⟩
+    simpa only [Value.expand] using hrb.expand (s := s) (c := c)
+  · intro π_b res_b ℓ α₀ α_b β₀ β_b τ_p_b τ_f_b_0 τ_f_b τ_s_b hr
+    obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+    obtain ⟨τ_p₀, τs₀, τ_f_00, τ_f₀, rfl, rfl, rfl, rfl, rfl⟩ :=
+      Value.expand_eq_resBorrow hx.symm hy
+    obtain ⟨π_l, res, vis, α_l, β_l, τ_p_l, τ_f_l, τ_s_l, v_c, hrl, hp, hf⟩ := hwf.rbToRl hry
+    have hwl := hrd hrl
+    have hwb := hrd hry
+    simp only [Value.WellFormed] at hwl hwb
+    have hvl := hvr hrl
+    have hvb := hvr hry
+    simp only [Value.AllValidLifetimes] at hvb hvl
+    refine ⟨Env.trPath s Ω π_l, res, vis, α_l, β_l, τ_p_l.expand s c,
+      τ_f_l.expand s c, τ_s_l.map (BC.Value.expand s c), v_c.expand s c, ?_,
+      hp.expandRec hD s c hwl.2.2.2.2.2.2.2.2.2.1.toL hvl.2.2.2.2.2.1.toLCv hvb.2.2.2.2.1.toLCv,
+      hf.expandRec hD s c hwb.2.2.2.2.2.2.2.2.1.toL hvb.2.2.2.2.2.2.1.toLCv
+        hvl.2.2.2.2.2.2.1.toLCv⟩
+    simpa only [Value.expand] using hrl.expand (s := s) (c := c)
+  · intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
+    obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+    obtain ⟨τ_f₀, τs₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_cyclicResLoan hx.symm hy
+    obtain ⟨π_b, β_b, τ_f_b_0, τ_f_b, τ_p, τ_s_b, hrb, hty, hf⟩ := hwf.crlToCrb hry
+    have hwl := hrd hry
+    have hwb := hrd hrb
+    simp only [Value.WellFormed] at hwl hwb
+    have hvl := hvr hry
+    have hvb := hvr hrb
+    simp only [Value.AllValidLifetimes] at hvb hvl
+    refine ⟨Env.trPath s Ω π_b, β_b, τ_f_b_0.expand s c, τ_f_b.expand s c, τ_p.expand s c,
+      τ_s_b.map (BC.Value.expand s c), ?_, ?_,
+      hf.expandRec hD s c hwb.2.2.2.2.2.1.toL hvb.2.2.2.2.1.toLCv hvl.2.2.2.2.1.toLCv⟩
+    · simpa only [Value.expand] using hrb.expand (s := s) (c := c)
+    · refine HasType.expand hD s c (hwl.2.2.2.1.weak hD) hvl.2.2.2.1 ?_
+        (Value.GuardsAgree.child (hg.read hry) (e := .loan) rfl) hty
+      exact hvb.2.2.2.2.2.1.toLCv
+  · intro π_b ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b hr
+    obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
+    obtain ⟨τ_f_00, τ_f₀, τ_p₀, τs₀, rfl, rfl, rfl, rfl, rfl⟩ :=
+      Value.expand_eq_cyclicResBorrow hx.symm hy
+    obtain ⟨π_l, vis, β_l, τ_f_l, τ_s_l, v_c, hrl, hty, hf⟩ := hwf.crbToCrl hry
+    have hwl := hrd hrl
+    have hwb := hrd hry
+    simp only [Value.WellFormed] at hwl hwb
+    have hvl := hvr hrl
+    have hvb := hvr hry
+    simp only [Value.AllValidLifetimes] at hvb hvl
+    refine ⟨Env.trPath s Ω π_l, vis, β_l, τ_f_l.expand s c,
+      τ_s_l.map (BC.Value.expand s c), v_c.expand s c, ?_, ?_,
+      hf.expandRec hD s c hwb.2.2.2.2.2.1.toL hvb.2.2.2.2.1.toLCv hvl.2.2.2.2.1.toLCv⟩
+    · simpa only [Value.expand] using hrl.expand (s := s) (c := c)
+    · refine HasType.expand hD s c (hwl.2.2.2.1.weak hD) hvl.2.2.2.1 ?_
+        (Value.GuardsAgree.child (hg.read hrl) (e := .loan) rfl) hty
+      exact hvb.2.2.2.2.2.1.toLCv
   · intro π π' ℓ v v' hr hr' hl hl'
     obtain ⟨π₀, y, hry, rfl, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨π₀', y', hry', rfl, hy', rfl⟩ := EnvRead.of_expand hr'
@@ -1423,8 +1507,10 @@ theorem Env.WellFormed.expand {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
     have hstart : EnvRead Ω (π_l ++ [PathElem.loan]) v_l := hrl.step rfl
     refine ⟨Env.trPath s Ω π_l, vis, β, v_l.expand s c, ?_, hle, ?_⟩
     · simpa only [Value.expand] using hrl.expand (s := s) (c := c)
-    · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+    · have hvb := hvr hry
+      simp only [Value.AllValidLifetimes] at hvb
+      exact hvt.expand hD hsym s c (hrd hstart) hwsb.2.2.1.toL hvb.2.1.toLCv (hvr hstart)
+        (hg.read hstart)
   · intro π π' s' vis vis' v_lit v'_lit hr hr'
     obtain ⟨π₀, y, hry, hx, hy, -⟩ := EnvRead.of_expand hr
     obtain ⟨π₀', y', hry', hx', hy', -⟩ := EnvRead.of_expand hr'

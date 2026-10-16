@@ -107,8 +107,12 @@ theorem instantiate_source_value_checking_map
     -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
     sorry
   case mutBorrow =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intro α p c ihp ihc hw hm σ hσ
+    obtain ⟨hc, hp, hcw⟩ := BC.Value.WellFormedL.mutBorrow_iff.mp hw
+    simp only [BC.Value.symbols] at hm
+    simp only [BC.Value.substSymbols, instantiateValueWithSymbols,
+      ihp hp (fun s hs => hm s (Finset.mem_union_left _ hs)) σ hσ,
+      ihc hcw (fun s hs => hm s (Finset.mem_union_right _ hs)) σ hσ]
   case shrBorrow =>
     intro α v ih hw hm σ hσ
     simp only [BC.Value.symbols] at hm

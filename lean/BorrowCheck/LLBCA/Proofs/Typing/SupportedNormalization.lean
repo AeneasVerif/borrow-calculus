@@ -13,65 +13,40 @@ theorem Value.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : 
     (h : v.WeakWellFormed D Δ) : v.BCWellFormed D Δ := by
   cases v with
   | ifThenElse s b v τ_i_0 τ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨Value.WeakWellFormed.bcWellFormed h.1, h.2.1.toL, h.2.2.1, h.2.2.2.2.toL⟩
   | lit => trivial
-  | fnPtr =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
+  | fnPtr => exact ⟨h.2.1.toL, h.1⟩
   | var name v =>
       obtain ⟨τ, hl, hw, hc, hv⟩ := h
       exact ⟨⟨τ, hl, hw⟩, Value.WeakWellFormed.bcWellFormed hv⟩
   | tuple vs => exact Values.WeakWellFormed.bcWellFormed h
   | box v | fakeMutLoan α v | shrLoan vis ℓ α v =>
       exact Value.WeakWellFormed.bcWellFormed (v := v) h
-  | mutLoan | cyclicMutLoan =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | mutBorrow =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | deadMutBorrow α τ_p_0 p τ_c_0 c =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | mutLoan | cyclicMutLoan => exact ⟨h.1.toL, fun t ht => ((h.2 t ht).1).toL⟩
+  | mutBorrow => exact ⟨h.1, h.2.2.1.toL, Value.WeakWellFormed.bcWellFormed h.2.1⟩
+  | deadMutBorrow α τ_p_0 p τ_c_0 c => exact ⟨h.1, h.2.1.toL, h.2.2.1.toL, h.2.2.2.2.2.2.toL⟩
   | cyclicMutBorrow =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨h.1, h.2.2.2.1.toL, h.2.2.2.2.1.toL, Value.WeakWellFormed.bcWellFormed h.2.2.1,
+        h.2.2.2.2.2.2.2.2.toL⟩
   | virtualMutLoan =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | shrBorrow =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | deadShrBorrow α τ₀ p =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨Value.WeakWellFormed.bcWellFormed h.1, h.2.2.1.toL, fun t ht => ((h.2.2.2 t ht).1).toL⟩
+  | shrBorrow => exact ⟨h.2.1.toL, h.2.2.toL⟩
+  | deadShrBorrow α τ₀ p => exact ⟨h.1.toL, h.2.2.toL⟩
   | resLoan =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | resBorrow =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨h.toBC, Value.WeakWellFormed.bcWellFormed h.1, h.2.1, h.2.2.1,
+        h.2.2.2.1.toL, h.2.2.2.2.1.toL, fun t ht => ((h.2.2.2.2.2 t ht).1).toL⟩
+  | resBorrow => exact ⟨h.toBC, h.2.1.toL, h.2.2.1.toL, fun t ht => ((h.2.2.2.2.2 t ht).1).toL⟩
   | activatedResLoan | activatedResBorrow =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨h.toBC, Value.WeakWellFormed.bcWellFormed h.2.1⟩
   | cyclicResLoan =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨h.toBC, Value.WeakWellFormed.bcWellFormed h.1, h.2.1.toL, fun t ht => ((h.2.2 t ht).1).toL⟩
   | cyclicResBorrow =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | adt =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact ⟨h.toBC, h.2.1.toL, h.2.2.2.2.1.toL, fun t ht => ((h.2.2.2.2.2 t ht).1).toL⟩
+  | adt => exact ⟨h.1, (fun _x _hx => (h.2.2 _x _hx).toL), Values.WeakWellFormed.bcWellFormed h.2.1⟩
   | bot inner τ =>
       cases inner with
-      | none =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
-      | some v =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      | none => exact (show BC.Value.WellFormed D Δ.toBC τ from h).toL
+      | some v => exact ⟨h.2.2.toL, Value.WeakWellFormed.bcWellFormed h.2.1⟩
 termination_by sizeOf v
 
 theorem Values.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}
@@ -108,39 +83,61 @@ theorem SharedEndCtx.of_liveSubset {Γ Ξ : BC.LftCtx} (hlive : Γ.live ⊆ Ξ.l
     · simpa only [BC.LftCtx.endLft, if_pos ha] using (BC.LftDead.empty (Γ := Γ))
     · simpa only [BC.LftCtx.endLft, if_neg ha] using hd
 
-
 theorem BC.Value.AllValidLifetimes.noLifetimeFor {Γ : BC.LftCtx} {v : BC.Value}
     (h : BC.Value.AllValidLifetimes Γ v) : v.noLifetimeFor Γ := by
-  induction v using BC.Value.induct with
+  induction v using BC.Value.induct_open generalizing Γ with
   | symbolic => simp only [BC.Value.noLifetimeFor]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      rw [BC.Value.AllValidLifetimes] at h
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨ih₀ h.1, ih₁ h.2⟩
   | lit | var | bot => simp only [BC.Value.noLifetimeFor]
-  | tuple vs ih | cons T n ts vs iht ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | tuple vs ih =>
+      rw [BC.Value.AllValidLifetimes, BC.Values.allValid_iff] at h
+      simp only [BC.Value.noLifetimeFor]
+      exact fun v hv => ih v hv (h v hv)
+  | cons T n ts vs _ ih =>
+      rw [BC.Value.AllValidLifetimes, BC.Values.allValid_iff] at h
+      simp only [BC.Value.noLifetimeFor]
+      exact fun v hv => ih v hv (h v hv)
   | mutBorrow α p c ihp ihc =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | shrBorrow α p ih | mutLoan α p ih | shrLoan α p ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      rw [BC.Value.AllValidLifetimes] at h
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨h.1, ihp h.2.1, ihc h.2.2⟩
+  | shrBorrow α p ih =>
+      rw [BC.Value.AllValidLifetimes] at h
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨h.1, ih h.2⟩
+  | mutLoan α p ih =>
+      rw [BC.Value.AllValidLifetimes] at h
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨h.1, ih h.2⟩
+  | shrLoan α p ih =>
+      rw [BC.Value.AllValidLifetimes] at h
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨h.1, ih h.2⟩
   | resLoan α p c β f ihp ihc ihf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      rw [BC.Value.AllValidLifetimes] at h
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨h.1, h.2.1, ihp h.2.2.1, ihc h.2.2.2.1, ihf h.2.2.2.2⟩
   | resBorrow α p β f ihp ihf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      rw [BC.Value.AllValidLifetimes] at h
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨h.1, h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
   | box p ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | fnPtr n C ts t ihs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      rw [BC.Value.AllValidLifetimes] at h
+      simpa only [BC.Value.noLifetimeFor] using ih h
+  | fnPtr n C ts t _ _ ihopen =>
+      rw [BC.Value.AllValidLifetimes] at h
+      obtain ⟨βs, hfresh, hC, hts, ht⟩ := h
+      rw [BC.Value.noLifetimeFor]
+      rw [BC.Values.allValid_iff] at hts
+      refine ⟨βs, hfresh, hC, fun v hv => ?_, (ihopen 0 (βs.map some)).2 ht⟩
+      exact (ihopen 0 (βs.map some)).1 v hv (hts _ (List.mem_map_of_mem hv))
   | adt T αs ts ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      rw [BC.Value.AllValidLifetimes, BC.Values.allValid_iff] at h
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨h.1, fun t ht => ih t ht (h.2 t ht)⟩
 
 private theorem bc_end_self {D : BC.DeclCtx} {Ξ : BC.LftCtx} {τ : BC.Value}
     (h : BC.Value.AllValidLifetimes Ξ τ) : τ.EndLifetimes D Ξ τ :=
@@ -156,8 +153,12 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
         (bc_end_self hl.2.1) (bc_end_self hl.2.2)
   | lit => exact .lit rfl rfl
   | fnPtr f τs τ_fn τ_fn_0 =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      have hτs := fnPtrArgs_endDead_self hl.1
+      refine .fnPtr rfl rfl rfl (fun j hj => ?_) (bc_end_self hl.2.1) (bc_end_self hl.2.2)
+      have h := congrArg (fun l => l[j]?) hτs
+      simp only [List.getElem?_map, List.getElem?_eq_getElem hj, Option.map_some,
+        Option.some.injEq] at h
+      exact h.symm
   | var name v =>
       obtain ⟨τ, ht, hτ, hc, hv⟩ := hw
       exact .var rfl rfl (Value.EndLifetimes.refl_of_valid hv hl)
@@ -227,8 +228,19 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
               have he := hw.1.choose_spec.2.1.mpr rfl
               cases he
           | some αs =>
-            -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-            sorry
+              have hargs : ∀ i (hi : i < αs.length), αs[i] = Ξ.endLftFree αs[i] := by
+                intro i hi
+                have hlive := hl.1 αs[i] (List.getElem_mem hi)
+                unfold BC.LftCtx.endLftFree
+                cases hα : αs[i] with
+                | none => exact (ite_self none).symm
+                | some a =>
+                    rw [hα] at hlive
+                    exact (if_neg (fun hd => hd.not_live hlive)).symm
+              have hs := Values.EndLifetimes.refl_of_valid hw.2.1 hl.2.2
+              exact .adt rfl rfl rfl hargs rfl
+                (fun i hi => bc_end_self (hl.2.1 _ (List.getElem_mem hi))) rfl
+                (fun i hi => hs.get hi hi)
   | bot inner τ =>
       cases inner with
       | none => exact .botNone rfl rfl (.refl rfl)

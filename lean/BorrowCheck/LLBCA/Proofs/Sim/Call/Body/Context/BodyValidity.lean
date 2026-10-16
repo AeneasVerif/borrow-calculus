@@ -2,55 +2,29 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyEnvironment
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Instantiation
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OpenBinders
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
 
 
-private theorem mem_lifetimes_rename {f : Lifetime → Lifetime}
-    {C : List BC.LftVarConstraint} {β : Lifetime}
-    (hβ : β ∈ BC.LftVarConstraint.lifetimes (C.map (fun c =>
-      (⟨c.shorter.map (BC.LftVar.rename f), c.longer.map (BC.LftVar.rename f)⟩ :
-        BC.LftVarConstraint)))) :
-    ∃ γ ∈ BC.LftVarConstraint.lifetimes C, β = f γ := by
-  obtain ⟨c', hc', hβ'⟩ := BC.LftVarConstraint.mem_lifetimes_iff.mp hβ
-  obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hc'
-  have hfree : ∀ a : Option BC.LftVar,
-      β ∈ BC.LftVar.freeLifetimes (a.map (BC.LftVar.rename f)) →
-        ∃ γ ∈ BC.LftVar.freeLifetimes a, β = f γ := by
-    intro a ha
-    match a with
-    | none => simp at ha
-    | some (.bound _) => simp [BC.LftVar.rename] at ha
-    | some (.free γ) =>
-        simp only [Option.map_some, BC.LftVar.rename,
-          BC.LftVar.mem_freeLifetimes, Option.some.injEq,
-          BC.LftVar.free.injEq] at ha
-        exact ⟨γ, by simp, ha.symm⟩
-  rcases hβ' with hβ' | hβ'
-  · obtain ⟨γ, hγ, rfl⟩ := hfree _ hβ'
-    exact ⟨γ, BC.LftVarConstraint.mem_lifetimes_iff.mpr ⟨c, hc, Or.inl hγ⟩, rfl⟩
-  · obtain ⟨γ, hγ, rfl⟩ := hfree _ hβ'
-    exact ⟨γ, BC.LftVarConstraint.mem_lifetimes_iff.mpr ⟨c, hc, Or.inr hγ⟩, rfl⟩
+private theorem opt_rename_valid {Ξ Γ : BC.LftCtx} {f : Lifetime → Lifetime}
+    (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (f α)) {α : Option BC.LftVar}
+    (h : BC.LftLiveOpt Ξ α) : BC.LftLiveOpt Γ (α.map (BC.LftVar.rename f)) := by
+  rcases α with _ | (β | b)
+  · exact h
+  · exact hlive β h
+  · exact h.elim
 
-/-- Renaming the free lifetimes of constraints preserves their local closure. -/
-private theorem constraints_LC_rename {A : List Nat} {f : Lifetime → Lifetime}
-    {C : List BC.LftVarConstraint}
-    (h : ∀ c ∈ C, BC.LftVar.ClosedIn A c.shorter ∧ BC.LftVar.ClosedIn A c.longer) :
-    ∀ c ∈ C.map (fun c => (⟨c.shorter.map (BC.LftVar.rename f),
-        c.longer.map (BC.LftVar.rename f)⟩ : BC.LftVarConstraint)),
-      BC.LftVar.ClosedIn A c.shorter ∧ BC.LftVar.ClosedIn A c.longer := by
-  have hren : ∀ {a : Option BC.LftVar}, BC.LftVar.ClosedIn A a →
-      BC.LftVar.ClosedIn A (a.map (BC.LftVar.rename f)) := by
-    rintro (_ | ⟨α⟩ | b) ha
-    · trivial
-    · trivial
-    · exact ha
-  intro c hc
-  obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
-  exact ⟨hren (h c₀ hc₀).1, hren (h c₀ hc₀).2⟩
-
+private theorem list_subst_valid {Ξ Γ : BC.LftCtx} {σ : BC.Subst} {τs : List BC.Value}
+    (h : ∀ τ ∈ τs, τ.AllValidLifetimes Ξ → (τ.subst σ).AllValidLifetimes Γ)
+    (ha : BC.Values.AllValidLifetimes Ξ τs) :
+    BC.Values.AllValidLifetimes Γ (τs.map (BC.Value.subst σ)) := by
+  rw [BC.Values.allValid_iff] at ha ⊢
+  intro υ hυ
+  obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hυ
+  exact h τ hτ (ha τ hτ)
 
 private theorem allValid_subst_gen {Ξ Γ : BC.LftCtx} (τ : BC.Value) :
     ∀ (σ : BC.Subst), (∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α)) →
@@ -58,53 +32,72 @@ private theorem allValid_subst_gen {Ξ Γ : BC.LftCtx} (τ : BC.Value) :
       τ.AllValidLifetimes Ξ → (τ.subst σ).AllValidLifetimes Γ := by
   induction τ using BC.Value.induct with
   | symbolic s l =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ _ _ _
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
   | ifThenElse s left right ihl ihr =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      exact ⟨ihl σ hlive hvars h.1, ihr σ hlive hvars h.2⟩
   | lit l =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ _ _ _
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
   | fnPtr n C τs τ ihs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      -- TODO(open-binders): `subst` goes under the binder with `σ.shift`; opening the
+      -- substituted body commutes with `σ` only for closed `σ`-types
+      -- (`BC.Value.subst_openLft`), while the hypothesis only gives `Γ ⊢ valid/live(σ(a))`,
+      -- which ignores the layout annotations (where `shift` may act).
+      sorry
   | var a =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ _ hvars _
+      simpa only [BC.Value.subst, BC.Subst.applyTy] using hvars a
   | tuple τs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      exact list_subst_valid (fun τ' hτ' => ih τ' hτ' σ hlive hvars) h
   | mutBorrow α τ_p τ_c ihp ihc =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      exact ⟨opt_rename_valid hlive h.1, ihp σ hlive hvars h.2.1, ihc σ hlive hvars h.2.2⟩
   | resLoan α p c β f ihp ihc ihf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      exact ⟨opt_rename_valid hlive h.1, opt_rename_valid hlive h.2.1,
+        ihp σ hlive hvars h.2.2.1, ihc σ hlive hvars h.2.2.2.1, ihf σ hlive hvars h.2.2.2.2⟩
   | resBorrow α p β f ihp ihf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      exact ⟨opt_rename_valid hlive h.1, opt_rename_valid hlive h.2.1,
+        ihp σ hlive hvars h.2.2.1, ihf σ hlive hvars h.2.2.2⟩
   | shrBorrow α τ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      exact ⟨opt_rename_valid hlive h.1, ih σ hlive hvars h.2⟩
   | mutLoan α τ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      exact ⟨opt_rename_valid hlive h.1, ih σ hlive hvars h.2⟩
   | shrLoan α τ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      exact ⟨opt_rename_valid hlive h.1, ih σ hlive hvars h.2⟩
   | box τ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      exact ih σ hlive hvars h
   | adt T αs τs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      refine ⟨?_, list_subst_valid (fun τ' hτ' => ih τ' hτ' σ hlive hvars) h.2⟩
+      intro α ha
+      obtain ⟨β, hb, rfl⟩ := List.mem_map.mp ha
+      exact opt_rename_valid hlive (h.1 β hb)
   | cons T n τs υs ihτ ihυ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      exact list_subst_valid (fun υ hυ => ihυ υ hυ σ hlive hvars) h
   | bot τ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ _ _ _
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
 
 theorem allValid_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
     (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))
@@ -117,59 +110,95 @@ theorem allValid_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
 
 
 
+private theorem opt_rename_live {Ξ Γ : BC.LftCtx} {f : Lifetime → Lifetime}
+    (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (f α)) {α : Option BC.LftVar}
+    (h : BC.LftLiveNonempty Ξ α) : BC.LftLiveNonempty Γ (α.map (BC.LftVar.rename f)) := by
+  rcases α with _ | (β | b)
+  · exact h
+  · exact hlive β h
+  · exact h.elim
+
+private theorem list_subst_live {Ξ Γ : BC.LftCtx} {σ : BC.Subst} {τs : List BC.Value}
+    (h : ∀ τ ∈ τs, τ.AllLiveLifetimes Ξ → (τ.subst σ).AllLiveLifetimes Γ)
+    (ha : BC.Values.AllLiveLifetimes Ξ τs) :
+    BC.Values.AllLiveLifetimes Γ (τs.map (BC.Value.subst σ)) := by
+  rw [BC.Values.allLive_iff] at ha ⊢
+  intro υ hυ
+  obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hυ
+  exact h τ hτ (ha τ hτ)
+
 private theorem allLive_subst_gen {Ξ Γ : BC.LftCtx} (τ : BC.Value) :
     ∀ (σ : BC.Subst), (∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α)) →
       (∀ a, (σ.applyTy a).AllLiveLifetimes Γ) →
       τ.AllLiveLifetimes Ξ → (τ.subst σ).AllLiveLifetimes Γ := by
   induction τ using BC.Value.induct with
   | symbolic s l =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ _ _ _
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes]
   | ifThenElse s left right ihl ihr =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      exact ⟨ihl σ hlive hvars h.1, ihr σ hlive hvars h.2⟩
   | lit l =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ _ _ _
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes]
   | fnPtr n C τs τ ihs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      -- TODO(open-binders): `subst` goes under the binder with `σ.shift`; opening the
+      -- substituted body commutes with `σ` only for closed `σ`-types
+      -- (`BC.Value.subst_openLft`), while the hypothesis only gives `Γ ⊢ valid/live(σ(a))`,
+      -- which ignores the layout annotations (where `shift` may act).
+      sorry
   | var a =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ _ hvars _
+      simpa only [BC.Value.subst, BC.Subst.applyTy] using hvars a
   | tuple τs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      exact list_subst_live (fun τ' hτ' => ih τ' hτ' σ hlive hvars) h
   | mutBorrow α τ_p τ_c ihp ihc =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      exact ⟨opt_rename_live hlive h.1, ihp σ hlive hvars h.2.1, ihc σ hlive hvars h.2.2⟩
   | resLoan α p c β f ihp ihc ihf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      exact ⟨opt_rename_live hlive h.1, opt_rename_live hlive h.2.1,
+        ihp σ hlive hvars h.2.2.1, ihc σ hlive hvars h.2.2.2.1, ihf σ hlive hvars h.2.2.2.2⟩
   | resBorrow α p β f ihp ihf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      exact ⟨opt_rename_live hlive h.1, opt_rename_live hlive h.2.1,
+        ihp σ hlive hvars h.2.2.1, ihf σ hlive hvars h.2.2.2⟩
   | shrBorrow α τ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      exact ⟨opt_rename_live hlive h.1, ih σ hlive hvars h.2⟩
   | mutLoan α τ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      exact ⟨opt_rename_live hlive h.1, ih σ hlive hvars h.2⟩
   | shrLoan α τ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      exact ⟨opt_rename_live hlive h.1, ih σ hlive hvars h.2⟩
   | box τ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      exact ih σ hlive hvars h
   | adt T αs τs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      refine ⟨?_, list_subst_live (fun τ' hτ' => ih τ' hτ' σ hlive hvars) h.2⟩
+      intro α ha
+      obtain ⟨β, hb, rfl⟩ := List.mem_map.mp ha
+      exact opt_rename_live hlive (h.1 β hb)
   | cons T n τs υs ihτ ihυ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ hlive hvars h
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      exact list_subst_live (fun υ hυ => ihυ υ hυ σ hlive hvars) h
   | bot τ ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro σ _ _ _
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes]
 
 theorem allLive_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
     (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))
@@ -193,7 +222,7 @@ private theorem fold_union_forall {A B : Type*} [DecidableEq B] {P : B → Prop}
 private theorem wellFormedL_typeVars {D : BC.DeclCtx} {Δ : BC.TyVarCtx} :
     ∀ {τ : BC.Value}, τ.WellFormedL D Δ → ∀ a ∈ τ.typeVars, a ∈ Δ.names := by
   intro τ
-  induction τ using BC.Value.induct with
+  induction τ using BC.Value.induct_open with
   | symbolic s l => intro h; simp [BC.Value.typeVars]
   | ifThenElse s left right ihl ihr =>
       intro h a ha
@@ -203,16 +232,20 @@ private theorem wellFormedL_typeVars {D : BC.DeclCtx} {Δ : BC.TyVarCtx} :
       · exact ihl h.2.1 a ha
       · exact ihr h.2.2 a ha
   | lit l => intro h; simp [BC.Value.typeVars]
-  | fnPtr n C τs τ ihs ih =>
+  | fnPtr n C τs τ ihs ih ihopen =>
       intro h
       rw [BC.Value.WellFormedL.fnPtr_iff] at h
+      obtain ⟨βs, -, -, hτs, hτ⟩ := h
+      obtain ⟨ihopens, ihopen⟩ := ihopen 0 (βs.map some)
       simp only [BC.Value.typeVars]
       intro a ha
       rcases Finset.mem_union.mp ha with ha | ha
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · refine fold_union_forall (by simp) (fun τ' hτ' b hb => ?_) a ha
+        have := ihopens τ' hτ' (hτs τ' hτ')
+        rw [← BC.Value.typeVars_openBody (βs.map some) τ'] at hb
+        exact this b hb
+      · rw [← BC.Value.typeVars_openBody (βs.map some) τ] at ha
+        exact ihopen hτ a ha
   | var x =>
       intro h a ha
       have he : a = x := by simpa only [BC.Value.typeVars, Finset.mem_singleton] using ha
@@ -318,10 +351,12 @@ theorem callee_allLive_subst {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
   refine allLive_subst (fun α ha => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩))
     (fun a => ?_) h
   by_cases ha : a ∈ f_d.typeVars
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  · -- TODO(open-binders): needs the monotonicity of `Γ ⊢ live(τ)` in the live set
+    -- (the `AllLiveLifetimes` analogue of `BC.Value.AllValidLifetimes.mapOpt`), which is
+    -- not available upstream (REQUEST in reports/par-D-journal.md).
     sorry
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · rw [hfallback a ha, BC.Value.AllLiveLifetimes]
+    trivial
 
 theorem env_allValid_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst} {Ω : BC.Env}
     (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))

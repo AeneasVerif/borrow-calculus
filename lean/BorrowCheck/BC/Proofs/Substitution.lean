@@ -844,54 +844,8 @@ macro_rules
           simp only [Value.substDecl]
           exact .bot rfl
       case fnPtr =>
-          intro Γ_d Α_d w₀ w₁ n C C' τs τs' τ τ' hv₀ hv₁ hlen L hC hargs hret
-            ihargs ihret T_d αs ρs Γ hΓ h₀ h₁
-          subst hv₀; subst hv₁
-          have hA₀ : Values.ArityOk D τs ∧ τ.ArityOk D := by simpa only [Value.ArityOk] using h₀
-          have hA₁ : Values.ArityOk D τs' ∧ τ'.ArityOk D := by
-            simpa only [Value.ArityOk] using h₁
-          simp only [Value.substDecl]
-          refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen)
-            (L ∪ Γ_d.live ∪ T_d.boundLifetimes ∪
-              (αs.flatMap (fun α => (LftVar.toFree? α).toList)).toFinset ∪
-              ρs.foldl (fun acc ρ => acc ∪ ρ.allLifetimes) ∅ ∪
-              (Value.fnPtr n C τs τ).allLifetimes ∪ (Value.fnPtr n C' τs' τ').allLifetimes)
-            ?_ ?_ ?_
-          · intro βs hn hnd hβ
-            obtain ⟨hβL, hβd, hT, himg, hρ, hC₀, hC₁, -, -, -, -⟩ := fnPtr_fresh hβ
-            have hΓ' := hΓ.extend (LftVarConstraint.openLft 0 (βs.map some) C') himg hβd hρ
-            simp only [LftVarConstraint.openBody]
-            rw [TypeDecl.substConstraints_openLft_extend hT 0 αs hC₀,
-              TypeDecl.substConstraints_openLft_extend hT 0 αs hC₁]
-            intro c hc
-            obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
-            exact hΓ'.lft.1 (hC βs hn hnd hβL c₀ hc₀)
-          · intro βs hn hnd hβ k hk
-            obtain ⟨hβL, hβd, hT, himg, hρ, -, hC₁, hτs, hτs', -, -⟩ := fnPtr_fresh hβ
-            have hΓ' := hΓ.extend (LftVarConstraint.openLft 0 (βs.map some) C') himg hβd hρ
-            have hk' : k < τs.length := by simpa only [List.length_map] using hk
-            have hk'' : k < τs'.length := hlen ▸ hk'
-            simp only [LftVarConstraint.openBody, Value.openBody, List.getElem_map]
-            rw [TypeDecl.substConstraints_openLft_extend hT 0 αs hC₁,
-              Value.substDecl_openLft_extend hT (τs'[k]'hk'') 0 αs ρs
-                (hτs' _ (List.getElem_mem hk'')),
-              Value.substDecl_openLft_extend hT (τs[k]'hk') 0 αs ρs
-                (hτs _ (List.getElem_mem hk'))]
-            have hs := ihargs βs hn hnd hβL k hk' _ _ _ _ hΓ'
-              ((Value.ArityOk.openLft_iff _ _ 0).mpr (hA₁.1.get k hk''))
-              ((Value.ArityOk.openLft_iff _ _ 0).mpr (hA₀.1.get k hk'))
-            rwa [Finset.image_empty] at hs
-          · intro βs hn hnd hβ
-            obtain ⟨hβL, hβd, hT, himg, hρ, -, hC₁, -, -, hτ, hτ'⟩ := fnPtr_fresh hβ
-            have hΓ' := hΓ.extend (LftVarConstraint.openLft 0 (βs.map some) C') himg hβd hρ
-            simp only [LftVarConstraint.openBody, Value.openBody]
-            rw [TypeDecl.substConstraints_openLft_extend hT 0 αs hC₁,
-              Value.substDecl_openLft_extend hT τ 0 αs ρs hτ,
-              Value.substDecl_openLft_extend hT τ' 0 αs ρs hτ']
-            have hs := ihret βs hn hnd hβL _ _ _ _ hΓ'
-              ((Value.ArityOk.openLft_iff _ _ 0).mpr hA₀.2)
-              ((Value.ArityOk.openLft_iff _ _ 0).mpr hA₁.2)
-            rwa [Finset.image_empty] at hs
+          -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
+          sorry
       case fFnPtr =>
           intros; rename_i hv T_d αs ρs Γ hΓ h₀
           subst hv
@@ -1104,54 +1058,8 @@ macro_rules
           intros; rename_i _ _ ih₀ ih₁ T_d αs ρs Γ hΓ h₀ h₁
           exact .invariant (ih₀ T_d αs ρs Γ hΓ h₀ h₁) (ih₁ T_d αs ρs Γ hΓ h₁ h₀)
       case sFnPtr =>
-          intro Γ_d w₀ w₁ n C C' τs τs' τ τ' hv₀ hv₁ hlen L hC hargs hret
-            ihargs ihret T_d αs ρs Γ hΓ h₀ h₁
-          subst hv₀; subst hv₁
-          have hA₀ : Values.ArityOk D τs ∧ τ.ArityOk D := by simpa only [Value.ArityOk] using h₀
-          have hA₁ : Values.ArityOk D τs' ∧ τ'.ArityOk D := by
-            simpa only [Value.ArityOk] using h₁
-          simp only [Value.substDecl]
-          refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen)
-            (L ∪ Γ_d.live ∪ T_d.boundLifetimes ∪
-              (αs.flatMap (fun α => (LftVar.toFree? α).toList)).toFinset ∪
-              ρs.foldl (fun acc ρ => acc ∪ ρ.allLifetimes) ∅ ∪
-              (Value.fnPtr n C τs τ).allLifetimes ∪ (Value.fnPtr n C' τs' τ').allLifetimes)
-            ?_ ?_ ?_
-          · intro βs hn hnd hβ
-            obtain ⟨hβL, hβd, hT, himg, hρ, hC₀, hC₁, -, -, -, -⟩ := fnPtr_fresh hβ
-            have hΓ' := hΓ.extend (LftVarConstraint.openLft 0 (βs.map some) C') himg hβd hρ
-            simp only [LftVarConstraint.openBody]
-            rw [TypeDecl.substConstraints_openLft_extend hT 0 αs hC₀,
-              TypeDecl.substConstraints_openLft_extend hT 0 αs hC₁]
-            intro c hc
-            obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
-            exact hΓ'.lft.1 (hC βs hn hnd hβL c₀ hc₀)
-          · intro βs hn hnd hβ k hk
-            obtain ⟨hβL, hβd, hT, himg, hρ, -, hC₁, hτs, hτs', -, -⟩ := fnPtr_fresh hβ
-            have hΓ' := hΓ.extend (LftVarConstraint.openLft 0 (βs.map some) C') himg hβd hρ
-            have hk' : k < τs.length := by simpa only [List.length_map] using hk
-            have hk'' : k < τs'.length := hlen ▸ hk'
-            simp only [LftVarConstraint.openBody, Value.openBody, List.getElem_map]
-            rw [TypeDecl.substConstraints_openLft_extend hT 0 αs hC₁,
-              Value.substDecl_openLft_extend hT (τs'[k]'hk'') 0 αs ρs
-                (hτs' _ (List.getElem_mem hk'')),
-              Value.substDecl_openLft_extend hT (τs[k]'hk') 0 αs ρs
-                (hτs _ (List.getElem_mem hk'))]
-            have hs := ihargs βs hn hnd hβL k hk' _ _ _ _ hΓ'
-              ((Value.ArityOk.openLft_iff _ _ 0).mpr (hA₁.1.get k hk''))
-              ((Value.ArityOk.openLft_iff _ _ 0).mpr (hA₀.1.get k hk'))
-            exact hs
-          · intro βs hn hnd hβ
-            obtain ⟨hβL, hβd, hT, himg, hρ, -, hC₁, -, -, hτ, hτ'⟩ := fnPtr_fresh hβ
-            have hΓ' := hΓ.extend (LftVarConstraint.openLft 0 (βs.map some) C') himg hβd hρ
-            simp only [LftVarConstraint.openBody, Value.openBody]
-            rw [TypeDecl.substConstraints_openLft_extend hT 0 αs hC₁,
-              Value.substDecl_openLft_extend hT τ 0 αs ρs hτ,
-              Value.substDecl_openLft_extend hT τ' 0 αs ρs hτ']
-            have hs := ihret βs hn hnd hβL _ _ _ _ hΓ'
-              ((Value.ArityOk.openLft_iff _ _ 0).mpr hA₀.2)
-              ((Value.ArityOk.openLft_iff _ _ 0).mpr hA₁.2)
-            exact hs))
+          -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
+          sorry))
 end
 
 /-- **Shared subtyping is preserved by instantiating a declaration's binders.**
@@ -1167,8 +1075,48 @@ theorem SharedSubtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDe
     ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
       v₀.ArityOk D → v₁.ArityOk D →
       SharedSubtype D Δ Γ (v₀.substDecl T_d αs ρs) (v₁.substDecl T_d αs ρs) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  revert T_d αs ρs
+  refine @SharedSubtype.rec D Δ_d
+    (fun Γ_d w₀ w₁ _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option LftVar)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+        w₀.ArityOk D → w₁.ArityOk D →
+        SharedSubtype D Δ Γ (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
+    (fun Γ_d var w₀ w₁ _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option LftVar)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+        w₀.ArityOk D → w₁.ArityOk D →
+        SharedSubtypeV D Δ Γ var (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
+    (fun Γ_d Α_d w₀ w₁ _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option LftVar)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+        w₀.ArityOk D → w₁.ArityOk D →
+        Subtype D Δ Γ (Α_d.image (T_d.substLftVar αs))
+          (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
+    (fun Γ_d p w₀ w₁ _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option LftVar)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+        w₀.ArityOk D → w₁.ArityOk D →
+        SubtypeV D Δ Γ p (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
+    (fun Γ_d Α_d ins w _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option LftVar)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.ArityOk D →
+        Forgettable D Δ Γ (Α_d.image (T_d.substLftVar αs)) ins
+          (w.substDecl T_d αs ρs))
+    ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
+    ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
+    ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
+    ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
+    ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
+    ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
+    ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
+    ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+    ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
+    ?fSymbolic ?fIfThenElse (t := h)
+  substDeclCases
 
 /-- Public access to the declaration-substitution induction. -/
 theorem SharedSubtype.substituteDecl {D : DeclCtx} {Δ_d Δ : TyVarCtx} {T_d : TypeDecl}
@@ -1191,8 +1139,48 @@ theorem Subtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
       w₀.ArityOk D → w₁.ArityOk D →
       Subtype D Δ Γ (Α_d.image (T_d.substLftVar αs))
         (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  revert T_d αs ρs
+  refine @Subtype.rec D Δ_d
+    (fun Γ_d w₀ w₁ _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option LftVar)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+        w₀.ArityOk D → w₁.ArityOk D →
+        SharedSubtype D Δ Γ (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
+    (fun Γ_d var w₀ w₁ _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option LftVar)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+        w₀.ArityOk D → w₁.ArityOk D →
+        SharedSubtypeV D Δ Γ var (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
+    (fun Γ_d Α_d w₀ w₁ _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option LftVar)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+        w₀.ArityOk D → w₁.ArityOk D →
+        Subtype D Δ Γ (Α_d.image (T_d.substLftVar αs))
+          (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
+    (fun Γ_d p w₀ w₁ _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option LftVar)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+        w₀.ArityOk D → w₁.ArityOk D →
+        SubtypeV D Δ Γ p (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
+    (fun Γ_d Α_d ins w _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option LftVar)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.ArityOk D →
+        Forgettable D Δ Γ (Α_d.image (T_d.substLftVar αs)) ins
+          (w.substDecl T_d αs ρs))
+    ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
+    ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
+    ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
+    ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
+    ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
+    ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
+    ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
+    ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+    ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
+    ?fSymbolic ?fIfThenElse (t := h)
+  substDeclCases
 
 /-- `Subtype.substDecl` read at the empty index: `∅` is a fixed point of the
     declaration's lifetime renaming, so a derivation with no enclosing
@@ -1226,8 +1214,48 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
     ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → v.ArityOk D →
       Forgettable D Δ Γ (Α_d.image (T_d.substLftVar αs)) inside
         (v.substDecl T_d αs ρs) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  revert T_d αs ρs
+  refine @Forgettable.rec D Δ_d
+    (fun Γ_d w₀ w₁ _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option LftVar)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+        w₀.ArityOk D → w₁.ArityOk D →
+        SharedSubtype D Δ Γ (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
+    (fun Γ_d var w₀ w₁ _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option LftVar)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+        w₀.ArityOk D → w₁.ArityOk D →
+        SharedSubtypeV D Δ Γ var (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
+    (fun Γ_d Α_d w₀ w₁ _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option LftVar)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+        w₀.ArityOk D → w₁.ArityOk D →
+        Subtype D Δ Γ (Α_d.image (T_d.substLftVar αs))
+          (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
+    (fun Γ_d p w₀ w₁ _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option LftVar)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+        w₀.ArityOk D → w₁.ArityOk D →
+        SubtypeV D Δ Γ p (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
+    (fun Γ_d Α_d ins w _ =>
+      ∀ (T_d : TypeDecl) (αs : List (Option LftVar)) (ρs : List Value) (Γ : LftCtx),
+        SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.ArityOk D →
+        Forgettable D Δ Γ (Α_d.image (T_d.substLftVar αs)) ins
+          (w.substDecl T_d αs ρs))
+    ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
+    ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
+    ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
+    ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
+    ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
+    ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
+    ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
+    ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+    ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
+    ?fSymbolic ?fIfThenElse (t := h)
+  substDeclCases
 
 /-- `Forgettable.substDecl` read at the empty index: `∅` is a fixed point of the
     declaration's lifetime renaming, so a derivation with no enclosing

@@ -377,8 +377,40 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       rw [← htarget] at hshared
       exact (hnotDead hshared.mutLoan_adt_dead).elim
   | @cyclicMutLoan _ _ _ vis ℓ Α_c α β_v τ_f τ_view τ_seq hv hmem hshared =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      /- A *cyclic* mutable loan has no live anchor, so
+         `SharedSubtype-MutableLoan-Dead-Left` survives and forces the
+         `PlaceProj-CyclicMutableLoan` jump, which consumes nothing on the BC
+         side. `Env.ZeroReach` plus `Env.BorrowDepAcyclic` pay for it. -/
+      subst hv
+      rw [← htarget] at hshared
+      have hsub := hshared.mutLoan_adt_inv.2
+      have hloanId :
+          (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ :=
+        rfl
+      obtain ⟨ρ_l, hread_l⟩ := hpl.outputEnvRead hroot
+      obtain ⟨_, hcmlWf⟩ := hwf.wellFormed_of_envRead hread_l
+      obtain ⟨π_b, β_b, τ_bp_0, τ_bp, τ_bc_0, τ_bc, v_c, hborrow, hty⟩ :=
+        hwf.cmlToCmb hread_l
+      have hreadC := hborrow.append
+        (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp_0 τ_bp τ_bc_0 τ_bc v_c)
+          rfl rfl (Read.base rfl rfl))
+      have halC := hwf.allLive_read hreadC
+      obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
+      have hviewC :=
+        HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.2.1.toL hcmlWf.2.2.1 hmem hty
+      have hrelC := SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub
+      have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
+      have hmemΩ : ℓ ∈ Ω.loanSet :=
+        hread_l.loanSet_subset
+          (by simpa [Value.loanSet] using
+            Value.toMutOrCyclicLoan_mem_loans hloanId)
+      exact decrV _ (lt_of_lt_of_le
+          (Env.ZeroReach.card_lt hVsub hmemΩ hnotMem) hVcard)
+        hwf hacyc (Env.ZeroReach.insert_subset hVsub hread_l hloanId)
+        (le_refl _) hT hcap hroot
+        (hpl.then_empty (.cyclicMutLoan rfl hborrow (.base rfl rfl)))
+        hrelC halC
+        (Env.ZeroReach.jump hzr hborrow rfl hloanId)
   | activatedResLoan | activatedResBorrow | cyclicResBorrow
   | resLoanDeadRight | resBorrowRight =>
       simp_all only [reduceCtorEq]
@@ -515,8 +547,33 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         rw [← htarget] at hs
         exact (hn (bcSharedSubtype_mutLoan_cons hs).1).elim
     | @cyclicMutLoan Γ v target vis ℓ Α_c α β_v τ_f τ_view τ_seq hv hmem hs =>
-      -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+        subst v
+        rw [← htarget] at hs
+        have hsub := (bcSharedSubtype_mutLoan_cons hs).2
+        have hloanId :
+            (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ := rfl
+        obtain ⟨ρ_l, hread_l⟩ := hpl.outputEnvRead hroot
+        obtain ⟨Α, hcmlWf⟩ := hwf.wellFormed_of_envRead hread_l
+        obtain ⟨π_b, β_b, τ_bp_0, τ_bp, τ_bc_0, τ_bc, v_c, hborrow, hty⟩ :=
+          hwf.cmlToCmb hread_l
+        have hreadC := hborrow.append
+          (Read.cyclicMutBorrow
+            (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp_0 τ_bp τ_bc_0 τ_bc v_c) rfl rfl (.base rfl rfl))
+        have halC := hwf.allLive_read hreadC
+        obtain ⟨Α_c, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
+        have hviewC :=
+          HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.2.1.toL hcmlWf.2.2.1 hmem hty
+        have hrelC := SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub
+        have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
+        have hmemΩ : ℓ ∈ Ω.loanSet :=
+          hread_l.loanSet_subset
+            (by simpa [Value.loanSet] using Value.toMutOrCyclicLoan_mem_loans hloanId)
+        exact decrV _ (lt_of_lt_of_le
+            (Env.ZeroReach.card_lt hVsub hmemΩ hnotMem) hVcard)
+          hwf hacyc (Env.ZeroReach.insert_subset hVsub hread_l hloanId)
+          (le_refl _) hcap hroot
+          (hpl.then_empty (.cyclicMutLoan rfl hborrow (.base rfl rfl)))
+          hrelC halC (Env.ZeroReach.jump hzr hborrow rfl hloanId)
     | lit =>
         clear decrV
         grind [BC.Literal.Val.toType]

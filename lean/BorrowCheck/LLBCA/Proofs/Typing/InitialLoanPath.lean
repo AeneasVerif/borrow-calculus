@@ -267,8 +267,8 @@ theorem InitialLoanPath.project_observationRec
             refine ⟨fun hd => ?_, .refl rfl⟩
             cases α with
             | free α =>
-              -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+                rw [Value.AllValidLifetimes] at hl
+                exact hd.not_live hl.1
             | bound b => cases hd
     | lit | var | mutLoan | shrLoan | resLoan | resBorrow | bot | fnPtr => cases ho
   exact (FutureObservation.along hp (FutureObservation.backward h ht)).toShared
@@ -536,8 +536,8 @@ theorem SharedSubtype.resLoan_future_lensRec
     exact .transRule (.mutLoanRight rfl rfl (hs.mono (Ctx.Le.kill_self Γ none)))
       (.resLoanDeadRight rfl rfl .empty hh.1
         ((hh.1.symm.trans hh.2.1).trans hcomp.symm))
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · obtain ⟨f, hp, hf, rebuild⟩ := h.resLoan_initial_lensRec hw (by rw [Value.AllValidLifetimes] at hl; exact hl.1)
+    exact ⟨f, hp, hf, fun f' _ hh => rebuild f' hh⟩
   · exact (LftVar.LC_nil_iff.mp (Value.WellFormedV.resLoan_iff.mp hi).2.2.2.2.2.1 b rfl).elim
 
 theorem SharedSubtype.resLoan_future_lens

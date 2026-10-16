@@ -93,8 +93,11 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   induction τ using BC.Value.induct with
   | symbolic s τ => intro hw hl he; trivial
   | ifThenElse s left right ihl ihr =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro hw hl he
+      have hl_u := hl
+      rw [BC.Value.AllValidLifetimes] at hl_u
+      replace hw := BC.Value.WellFormed.ifThenElse_iff.mp hw
+      exact ⟨ihl hw.2.1 hl_u.1 he.1, ihr hw.2.2 hl_u.2 he.2⟩
   | resLoan α p c β f ihp ihc ihf =>
     -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
     sorry

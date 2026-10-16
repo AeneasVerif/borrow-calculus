@@ -205,8 +205,8 @@ theorem Env.activateCyclic_wellFormed
       | true =>
         -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
         sorry
-    · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+    · intro Γ' b t f' hΓ hge hm hc
+      exact .cyclicResBorrow rfl rfl hge hm hc (.refl rfl)
   have hforgetCut := transportForgettableBackward hD hwCut hlCut hto (hforget.toBC hwCurrent)
   have hnRoot := Value.resLoan_cyclic_wf (Α_c := Α_c) hwLoan hdead hwCut hto hforgetCut
   have hrootImage :

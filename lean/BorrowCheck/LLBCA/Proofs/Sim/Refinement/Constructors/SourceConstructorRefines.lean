@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorSupport
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.CoherentInitialProjection
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.CurrentConstructorStep
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 @[expose] public section
 
@@ -162,20 +163,30 @@ theorem SourceConstructorRefines.of_currentStep
       rw [hwrite.nil_inv]
       exact .legacy (.fold hT hc)
   | derefBox hv hQ hPi ha ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv; subst hPi
+      obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
+      exact .box (ih hl.unfoldStep hco.box hw hleaf hcap)
   | derefMutBorrow hv hQ hPi hk ha ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv; subst hPi
+      obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
+      exact .mutBorrow (ih hl.unfoldStep.2.2 (hco.mutBorrow hl) hw hleaf hcap)
   | derefSharedBorrow hv hQ hPi hk ha ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv; subst hPi
+      obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
+      exact .shrBorrow (ih hl.unfoldStep.2 (hco.shrBorrow hl) hw hleaf hcap)
   | enterMutableLoan hv hd hQ hPi ha ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv; subst hPi
+      rename_i leaf child α P Q Pi k
+      rcases α with _ | (α | k)
+      · obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
+        exact .mutLoan (ih hl.unfoldStep.2
+          (hco.mono (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))) hw hleaf hcap)
+      · exact (hd.not_live hl.unfoldStep.1).elim
+      · cases hd
   | enterSharedLoan hv hk hQ hPi ha ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv; subst hPi
+      obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
+      exact .shrLoan (ih hl.unfoldStep.2 (hco.mono (.shrLoanLeft rfl rfl (.refl rfl))) hw hleaf hcap)
   | enterReservedLoan hv ha hk hQ hPi hacc ih =>
       subst hv; subst hPi
       rename_i leaf p current f a b P Q Pi k
@@ -184,15 +195,24 @@ theorem SourceConstructorRefines.of_currentStep
       · cases b with
         | none => cases hco.resLoan_empty_observer (α := some a) hl
         | some b =>
-          -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-          sorry
+            obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
+            exact .resLoanCurrent ha hl.unfoldStep.2.1
+              (ih hl.unfoldStep.2.2.2.1 (hco.resLoan_current hl) hw hleaf hcap)
       · exact ha.elim
   | fieldTuple hv hi hQ hPi ha ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv; subst hPi
+      obtain ⟨old, out, hi', rfl, hw⟩ := hwrite.cons_inv
+      cases Option.some.inj (hi.symm.trans hi')
+      obtain ⟨hindex, rfl⟩ := List.getElem?_eq_some_iff.mp hi
+      exact .tuple_at hindex (ih (Values.AllValidLifetimes.getElem hl.unfoldStep _ hindex)
+        (hco.tuple_field hindex hl.unfoldStep) hw hleaf hcap)
   | fieldCons hv hi hQ hPi ha ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv; subst hPi
+      obtain ⟨old, out, hi', rfl, hw⟩ := hwrite.cons_inv
+      cases Option.some.inj (hi.symm.trans hi')
+      obtain ⟨hindex, rfl⟩ := List.getElem?_eq_some_iff.mp hi
+      exact .cons_at hindex (ih (Values.AllValidLifetimes.getElem hl.unfoldStep _ hindex)
+        (hco.cons_field hindex hl.unfoldStep) hw hleaf hcap)
 
 private theorem shared_set_left
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {i : Nat}
@@ -203,16 +223,42 @@ private theorem shared_set_left
   by_cases he : i = j
   · subst j
     simpa only [List.getElem_set_self] using h
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · simp only [List.getElem_set, if_neg he]
+    exact .refl rfl
 
 theorem SourceConstructorRefines.sharedSubtypeRec
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
     (h : SourceConstructorRefines D Γ old new)
     (hD : D.WellFormed) (hw : old.WellFormedL D Δ) :
     SharedSubtype D Δ Γ new old := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  induction h using SourceConstructorRefines.shapeRec with
+  | legacy h => exact h.sharedSubtypeRec hD hw
+  | resLoanCurrent ha hb h ih =>
+      exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
+        (ih (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.1) (.refl rfl)
+  | box h ih => exact .box rfl rfl (ih (Value.WellFormedL.box_iff.mp hw))
+  | mutBorrow h ih =>
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (ih (Value.WellFormedL.mutBorrow_iff.mp hw).2.2)
+  | shrBorrow h ih =>
+      exact .shrBorrow rfl rfl (.refl rfl) (ih (Value.WellFormedL.shrBorrow_iff.mp hw))
+  | mutLoan h ih => exact .mutLoan rfl rfl (.refl rfl) (ih (Value.WellFormedL.mutLoan_iff.mp hw))
+  | shrLoan h ih => exact .shrLoan rfl rfl (ih (Value.WellFormedL.shrLoan_iff.mp hw))
+  | tuple_at hi h ih =>
+      have hc := ih ((Value.WellFormedL.tuple_iff.mp hw) _ (List.getElem_mem hi))
+      exact .tuple rfl rfl (by simp) (shared_set_left hi hc)
+  | cons_at hi h ih =>
+      have hc := ih ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hi))
+      exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) (shared_set_left hi hc)
+  | resLoanFuture h ih =>
+      exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl)
+        (ih (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2)
+  | resBorrowCurrent h ih =>
+      exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (ih (Value.WellFormedL.resBorrow_iff.mp hw).2.1) (.refl rfl)
+  | trans h₀ h₁ ih₀ ih₁ =>
+      have hs₀ := ih₀ hw
+      exact .transRule (ih₁ ((hs₀.wellFormedL_iff hD).mpr hw)) hs₀
 
 theorem SourceConstructorRefines.initial_supportRec
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
@@ -462,9 +508,7 @@ theorem SourceConstructorRefines.mutLoan_of_dead
     SourceConstructorRefines D Γ (.mutLoan a old) (.mutLoan a new) := by
   cases a with
   | none => exact .mutLoan h
-  | some a =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | some a => exact (LftLiveOpt.not_dead hl.unfoldStep.1 hd).elim
 
 theorem SourceConstructorRefines.tuple_set
     {D : DeclCtx} {Γ : LftCtx} {vs : List Value} {i : Nat} {new : Value}
