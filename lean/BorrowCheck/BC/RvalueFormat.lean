@@ -104,7 +104,7 @@ def Rvalue.fmt : Rvalue → String
   | .new o => s!"Box::new({o.fmt})"
   | .fnPtr f n ℓs τs =>
       let args := (ℓs.map toString) ++ (τs.map Value.fmt)
-      s!"{f}⟨for<{n}>; {String.intercalate ", " args}⟩"
+      s!"for<{n}> {f}⟨{String.intercalate ", " args}⟩"
 
 instance : Repr Rvalue where
   reprPrec r _ := r.fmt

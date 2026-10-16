@@ -166,7 +166,8 @@ def Value.noEmptyLifetime : Value → Prop
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => τ₀.noEmptyLifetime ∧ τ₁.noEmptyLifetime
 
-/-- The set of lifetimes bound by a type declaration. -/
+/-- `T_d.lifetimes`: the set of lifetimes bound by a type declaration. -/
+@[typst "dlifetimes" [true] false]
 def TypeDecl.boundLifetimes (T_d : TypeDecl) : Finset Lifetime :=
   (T_d.lifetimes.map LftBinder.name).toFinset
 
@@ -198,14 +199,18 @@ def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
 
 /-! ### Well-formed variance conditions -/
 
-/-- `wf_var_lft(T_d, ℓ, q)`: the lifetime `ℓ`, appearing at polarity `q`, is
-    bound by a function pointer, or is a lifetime of `T_d` whose declared variance
-    accommodates `q` (`doc/BC/14-adt.typ`). -/
+/-- `lft_variance(T_d, α?, q)`: the lifetime `α?`, appearing at polarity `q`,
+    is empty, is not a lifetime parameter of `T_d` (it was introduced by opening
+    the binder of a function pointer), or is a lifetime parameter of `T_d` whose
+    declared variance accommodates `q` (`doc/BC/14-adt.typ`). -/
 @[typst "pwfvarlft" [true, true, true] false]
-def WfVarLft (T_d : TypeDecl) (ℓ : LftVar) (q : Variance) : Prop :=
-  (∃ d i, ℓ = .bound ⟨d, i⟩) ∨
-    (∃ i, ∃ hi : i < T_d.lifetimes.length,
-      (T_d.lifetimes[i]).name = ℓ ∧ q ≤ (T_d.lifetimes[i]).variance)
+def WfVarLft (T_d : TypeDecl) : Option LftVar → Variance → Prop
+  | none, _ => True
+  | some (.free α), q =>
+      α ∉ T_d.boundLifetimes ∨
+        ∃ i, ∃ hi : i < T_d.lifetimes.length,
+          (T_d.lifetimes[i]).name = α ∧ q ≤ (T_d.lifetimes[i]).variance
+  | some (.bound _), _ => False
 
 /-- `wf_variance(𝒟, shared, polarity, T_d, τ)`: `τ` uses the binders of `T_d`
     consistently with their declared variance. `shared` records whether we are
@@ -240,53 +245,53 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       (∀ i (hi : i < τs.length), WfVariance D shared p T_d τs[i]) →
       WfVariance D shared p T_d τ
   /-- WfVariance-MutBorrow -/
-  | mutBorrow : ∀ {D shared p T_d} {τ : Value} {ℓ : LftVar}
+  | mutBorrow : ∀ {D shared p T_d} {τ : Value} {α : Option LftVar}
       {τ_p τ_c : Value},
-      τ = .mutBorrow (some ℓ) τ_p τ_c →
-      WfVarLft T_d ℓ p →
+      τ = .mutBorrow α τ_p τ_c →
+      WfVarLft T_d α p →
       WfVariance D shared p.reverse T_d τ_p →
       WfVariance D shared p T_d τ_c →
       WfVariance D shared p T_d τ
   /-- WfVariance-SharedBorrow -/
-  | shrBorrow : ∀ {D shared p T_d} {τ : Value} {ℓ : LftVar} {τ₀ : Value},
-      τ = .shrBorrow (some ℓ) τ₀ →
-      WfVarLft T_d ℓ p →
+  | shrBorrow : ∀ {D shared p T_d} {τ : Value} {α : Option LftVar} {τ₀ : Value},
+      τ = .shrBorrow α τ₀ →
+      WfVarLft T_d α p →
       WfVariance D true p T_d τ₀ →
       WfVariance D shared p T_d τ
   /-- WfVariance-MutLoan -/
-  | mutLoan : ∀ {D shared p T_d} {τ : Value} {ℓ : LftVar} {τ₀ : Value},
-      τ = .mutLoan (some ℓ) τ₀ →
-      WfVarLft T_d ℓ p.reverse →
+  | mutLoan : ∀ {D shared p T_d} {τ : Value} {α : Option LftVar} {τ₀ : Value},
+      τ = .mutLoan α τ₀ →
+      WfVarLft T_d α p.reverse →
       WfVariance D shared p T_d τ₀ →
       WfVariance D shared p T_d τ
   /-- WfVariance-ReservedBorrow -/
-  | resBorrow : ∀ {D shared p T_d} {τ : Value} {ℓ ℓ' : LftVar}
+  | resBorrow : ∀ {D shared p T_d} {τ : Value} {α β : Option LftVar}
       {τ_p τ_f : Value},
-      τ = .resBorrow (some ℓ) τ_p (some ℓ') τ_f →
-      WfVarLft T_d ℓ p.reverse →
-      WfVarLft T_d ℓ' p →
+      τ = .resBorrow α τ_p β τ_f →
+      WfVarLft T_d α p.reverse →
+      WfVarLft T_d β p →
       WfVariance D shared p T_d τ_p →
       WfVariance D shared p.reverse T_d τ_f →
       WfVariance D shared p T_d τ
   /-- WfVariance-ReservedLoan -/
-  | resLoan : ∀ {D shared p T_d} {τ : Value} {ℓ ℓ' : LftVar}
+  | resLoan : ∀ {D shared p T_d} {τ : Value} {α β : Option LftVar}
       {τ_p τ_c τ_f : Value},
-      τ = .resLoan (some ℓ) τ_p τ_c (some ℓ') τ_f →
-      WfVarLft T_d ℓ p →
-      WfVarLft T_d ℓ' p.reverse →
+      τ = .resLoan α τ_p τ_c β τ_f →
+      WfVarLft T_d α p →
+      WfVarLft T_d β p.reverse →
       (shared = false → WfVariance D shared p.reverse T_d τ_p) →
       WfVariance D shared p T_d τ_c →
       WfVariance D shared p T_d τ_f →
       WfVariance D shared p T_d τ
   /-- WfVariance-SharedLoan-Regular -/
-  | shrLoanRegular : ∀ {D p T_d} {τ : Value} {ℓ : LftVar} {τ₀ : Value},
-      τ = .shrLoan (some ℓ) τ₀ →
-      WfVarLft T_d ℓ p.reverse →
+  | shrLoanRegular : ∀ {D p T_d} {τ : Value} {α : Option LftVar} {τ₀ : Value},
+      τ = .shrLoan α τ₀ →
+      WfVarLft T_d α p.reverse →
       WfVariance D false p T_d τ₀ →
       WfVariance D false p T_d τ
   /-- WfVariance-SharedLoan-Shared -/
-  | shrLoanShared : ∀ {D p T_d} {τ : Value} {ℓ : LftVar} {τ₀ : Value},
-      τ = .shrLoan (some ℓ) τ₀ →
+  | shrLoanShared : ∀ {D p T_d} {τ : Value} {α : Option LftVar} {τ₀ : Value},
+      τ = .shrLoan α τ₀ →
       WfVariance D true p T_d τ₀ →
       WfVariance D true p T_d τ
   /-- WfVariance-Box -/
@@ -296,17 +301,13 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       WfVariance D shared p T_d τ
   /-- WfVariance-Adt -/
   | adt : ∀ {D shared p T_d} {τ : Value} {U : String} {U_d : TypeDecl}
-      {ℓs : List (Option LftVar)} {τs : List Value},
-      τ = .adt U ℓs τs →
+      {αs : List (Option LftVar)} {τs : List Value},
+      τ = .adt U αs τs →
       D.HasTypeDecl U U_d →
-      (hlenα : ℓs.length = U_d.lifetimes.length) →
-      -- every lifetime argument is bound by a function pointer, or is a binder
-      -- of `T_d` whose declared variance subsumes the composition of the
-      -- current polarity with the variance declared for the corresponding
-      -- binder of `U`
-      (∀ i (hi : i < ℓs.length),
-        ∃ ℓ, ℓs[i] = some ℓ ∧ WfVarLft T_d ℓ (p.compose (U_d.lftVariance i))) →
-      (hlenτ : τs.length = U_d.typeVars.length) →
+      (hlenα : U_d.lifetimes.length = αs.length) →
+      (hlenτ : U_d.typeVars.length = τs.length) →
+      (∀ i (hi : i < αs.length),
+        WfVarLft T_d αs[i] (p.compose (U_d.lftVariance i))) →
       (∀ j (hj : j < τs.length),
         WfVariance D shared
           (p.compose (U_d.tyVarVariance j)) T_d τs[j]) →
@@ -317,19 +318,20 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       τ = .cons U n τs υs →
       (∀ k (hk : k < υs.length), WfVariance D shared p T_d υs[k]) →
       WfVariance D shared p T_d τ
-  /-- WfVariance-FnPtr: the inputs are checked at the reversed polarity, the
-      output at the current one (function pointers are compared with the
-      shared subtyping judgement under a shared borrow). In every constraint
-      `ℓ ≤ ℓ'` the longer lifetime is checked at the current polarity and the
-      shorter one at the reversed polarity: the supertype of a function pointer
-      may only strengthen its constraints (Subtype-FnPtr). -/
+  /-- WfVariance-FnPtr: the binder is opened with fresh lifetimes; the inputs are
+      checked at the reversed polarity, the output at the current one. In every
+      constraint `γ? ≤ γ'?` the longer lifetime is checked at the current
+      polarity and the shorter one at the reversed polarity: the supertype of a
+      function pointer may only strengthen its constraints (Subtype-FnPtr). -/
   | fnPtr : ∀ {D shared p T_d} {τ : Value} {n : Nat} {C : List LftVarConstraint}
-      {τs : List Value} {τ₀ : Value},
+      {τs : List Value} {τ₀ : Value} {βs : List Lifetime},
       τ = .fnPtr n C τs τ₀ →
-      (∀ k (hk : k < τs.length), WfVariance D shared p.reverse T_d τs[k]) →
-      WfVariance D shared p T_d τ₀ →
-      (∀ c ∈ C, ∀ ℓ ℓ', c.shorter = some ℓ → c.longer = some ℓ' →
-        WfVarLft T_d ℓ p.reverse ∧ WfVarLft T_d ℓ' p) →
+      Fresh n βs (T_d.boundLifetimes ∪ τ.allLifetimes) →
+      (∀ k (hk : k < τs.length),
+        WfVariance D shared p.reverse T_d (τs[k].openBody (βs.map some))) →
+      WfVariance D shared p T_d (τ₀.openBody (βs.map some)) →
+      (∀ c ∈ LftVarConstraint.openBody (βs.map some) C,
+        WfVarLft T_d c.shorter p.reverse ∧ WfVarLft T_d c.longer p) →
       WfVariance D shared p T_d τ
   /-- WfVariance-Bottom -/
   | bot : ∀ {D shared p T_d} {τ τ₀ : Value},

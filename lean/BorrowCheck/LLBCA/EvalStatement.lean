@@ -360,7 +360,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-CallPtr-OutOfFuel -/
   | callPtrOutOfFuel : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand} {αs : List (Option Lifetime)},
+      {o : Outcome} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand} {αs : List Lifetime},
       s = .callPtr p op αs ops →
       n = 0 →
       o = .outOfFuel →
@@ -388,7 +388,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       {p op f f_d n' σ Γ₀ Ω_r Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
        v_dest π_dest Ω'₅ Ω'₆ Ω''} {γ : Lifetime} {m : Nat} {Ω_c Ω_e : Env}
       {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
-      {ops : List BC.Operand} {αs : List (Option Lifetime)} {Ωs : Nat → Env} {υs : Nat → Value},
+      {ops : List BC.Operand} {αs : List Lifetime} {Ωs : Nat → Env} {υs : Nat → Value},
       s = .callPtr p op αs ops →
       n = n' + 1 →
       Reorg D Δ Γ Ω Γ₀ Ω_r →
@@ -445,7 +445,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
   | callPtrBodyStop : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome} {p op f f_d n' σ Γ₀ Ω_r Γ₁} {γ : Lifetime} {m : Nat}
       {Ω_c Ω_e : Env} {τs : List BC.Value}
-      {τ_fn τ_fn_0 : BC.Value} {ops : List BC.Operand} {αs : List (Option Lifetime)}
+      {τ_fn τ_fn_0 : BC.Value} {ops : List BC.Operand} {αs : List Lifetime}
       {Ωs : Nat → Env} {υs : Nat → Value},
       s = .callPtr p op αs ops →
       n = n' + 1 →

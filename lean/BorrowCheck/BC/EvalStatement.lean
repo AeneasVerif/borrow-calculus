@@ -206,23 +206,24 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-CallPtr: evaluate the operand giving the function pointer, then the
       arguments. The call instantiates the lifetimes bound by the pointer type
-      with the valid lifetimes `α?⃗`, which must satisfy its constraints, and the
-      instantiated signature must be callable. The reference names the output
-      type of the pointer type `τ_fn,out`; it is named `τ_fnout` here. -/
+      with the live lifetimes `α⃗`, which must satisfy its constraints, and the
+      instantiated input and output types must be callable. -/
   | callPtr : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
-      {p op ops m τ_out τ_fnout τ_dest π_dest Ω'} {n : Nat}
-      {C : List LftVarConstraint} {αs : List (Option Lifetime)}
+      {p op ops m τ_out τ'_out τ_dest π_dest Ω'} {n : Nat}
+      {C : List LftVarConstraint} {αs : List Lifetime}
       {τs τs' : List Value} {Ωs : Nat → Env} {υs : Nat → Value},
       s = .callPtr p op αs ops →
       Ωs 0 = Ω →
-      EvalOp D Δ Γ (Ωs 0) op (.fnPtr n C τs τ_fnout) (Ωs 1) →
+      EvalOp D Δ Γ (Ωs 0) op (.fnPtr n C τs τ_out) (Ωs 1) →
       αs.length = n →
-      (∀ α ∈ αs, LftLiveOpt Γ α) →
-      Γ.SatisfiesList (LftVarConstraint.openBody αs C) →
+      (∀ α ∈ αs, LftLive Γ α) →
       τs'.length = τs.length →
-      (∀ (k : Nat) (τ_k : Value), τs[k]? = some τ_k → τs'[k]? = some (Value.openBody αs τ_k)) →
-      τ_out = τ_fnout.openBody αs →
-      (Value.fnPtr 0 [] τs' τ_out).Callable D Δ Γ →
+      (∀ (k : Nat) (τ_k : Value), τs[k]? = some τ_k →
+        τs'[k]? = some (Value.openBody (αs.map some) τ_k)) →
+      τ'_out = τ_out.openBody (αs.map some) →
+      Γ.SatisfiesList (LftVarConstraint.openBody (αs.map some) C) →
+      (∀ τ'_k ∈ τs', τ'_k.Callable D Δ Γ) →
+      τ'_out.Callable D Δ Γ →
       m = ops.length →
       m = τs.length →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
@@ -231,8 +232,8 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
         Subtype D Δ Γ ∅ (υs k) τ'_k) →
       EnvAccess Γ (Ωs (m + 1)) p .mut τ_dest π_dest →
       Forgettable D Δ Γ ∅ false τ_dest →
-      Compat D τ_out τ_dest →
-      EnvWrite (Ωs (m + 1)) π_dest τ_out Ω' →
+      Compat D τ'_out τ_dest →
+      EnvWrite (Ωs (m + 1)) π_dest τ'_out Ω' →
       Out = {.abort, .state .unit Γ Ω'} →
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Switch-Symbolic: simplify the conditional types on the symbolic value. -/

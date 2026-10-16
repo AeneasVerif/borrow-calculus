@@ -287,10 +287,11 @@ def TypeDecl.substConstraints (T_d : TypeDecl) (αs : List (Option LftVar))
 
 /-- `σ(τ)`: instantiate the binders of `T_d` inside a declared type.
 
-    The substitution avoids captures (`doc/BC/04-lifetimes.typ`, § Bound
-    lifetimes, *Substitution*): when it goes under a function-pointer binder,
-    the bound lifetimes of the substituted lifetimes and types are shifted.
-    Only free lifetimes and type variables are replaced. -/
+    Only free lifetimes and type variables are replaced. The substitution avoids
+    captures: when it goes under a function-pointer binder, the bound lifetimes
+    of the substituted lifetimes and types are shifted (the reference only
+    substitutes free lifetimes and closed types, for which shifting is the
+    identity). -/
 @[typst "tsubst" [true, true] false]
 def Value.substDecl (T_d : TypeDecl) :
     List (Option LftVar) → List Value → Value → Value
@@ -397,61 +398,21 @@ def Value.substFunDecl (f_d : FunDecl) (αs : List Lifetime) (τs : List Value)
     (τ : Value) : Value :=
   τ.substDecl f_d.binders (αs.map (fun α => some (.free α))) τs
 
-/-- The signature of a function instantiated with lifetime and type arguments
-    (`doc/BC/10-rvalue.typ`, Definition (instantiated signature)): the type of
-    a pointer to the function, and its instantiated lifetime constraints which
-    do not involve bound lifetimes. -/
-structure FnSig where
-  /-- `s.type`: the type of a pointer to the instantiated function. -/
-  type : Value
-  /-- `s.constraints`: the instantiated lifetime constraints, between optional
-      lifetimes, which have no bound endpoint. -/
-  constraints : Set LftVarConstraint
-
-attribute [typst "fnsigtype" [true] false] FnSig.type
-attribute [typst "fnsigconstraints" [true] false] FnSig.constraints
-
-/-- `Γ ⊢ C`: every constraint `α? ≤ β?` of `C` holds in `Γ`
+/-- `C`: the declared lifetime constraints of `f_d`, instantiated with the
+    lifetime arguments `αs`, in declaration order
     (`doc/BC/10-rvalue.typ`, Definition (instantiated signature)). -/
-@[typst "lftsatisfies" [true, true] false]
-def LftCtx.Satisfies (Γ : LftCtx) (C : Set LftVarConstraint) : Prop :=
-  ∀ c ∈ C, LftLe Γ c.shorter c.longer
-
-/-- An optional lifetime is bound. -/
-def LftVar.isBound : Option LftVar → Bool
-  | some (.bound _) => true
-  | _ => false
-
-/-- A constraint has a bound endpoint. -/
-def LftVarConstraint.hasBound (c : LftVarConstraint) : Bool :=
-  LftVar.isBound c.shorter || LftVar.isBound c.longer
-
-/-- `C_σ`: the declared lifetime constraints of `f_d`, instantiated with the
-    lifetime arguments `ℓs`, in declaration order. -/
-def FunDecl.instConstraints (f_d : FunDecl) (ℓs : List (Option LftVar)) :
+def FunDecl.instConstraints (f_d : FunDecl) (αs : List (Option LftVar)) :
     List LftVarConstraint :=
   f_d.lifetimeConstraints.map (fun c₀ =>
-    ⟨f_d.binders.lftArg ℓs c₀.shorter, f_d.binders.lftArg ℓs c₀.longer⟩)
+    ⟨f_d.binders.lftArg αs c₀.shorter, f_d.binders.lftArg αs c₀.longer⟩)
 
-/-- `C_b`: the constraints of `C_σ` with a bound endpoint, as the list recorded in
-    the function-pointer type (in declaration order). -/
-def FunDecl.boundConstraints (f_d : FunDecl) (ℓs : List (Option LftVar)) :
-    List LftVarConstraint :=
-  (f_d.instConstraints ℓs).filter (·.hasBound)
-
-/-- `sig_𝒟(f, n, ℓ⃗, τ⃗)` for `𝒟[f] = f_d`: the signature of `f` instantiated
-    with the lifetime arguments `ℓs` (free lifetimes, or lifetimes `⟨0, m⟩`
-    bound by the pointer type, `m < n`) and the type arguments `τs`
-    (`doc/BC/10-rvalue.typ`, Definition (instantiated signature)). The lifetime
-    arguments are optional, so that PL and LLBC can compute the layout of a
-    function pointer with erased (`∅`) lifetime arguments (`'_` in the
-    reference)
+/-- `sig_𝒟(f, γ⃗, α?⃗, τ⃗)` for `𝒟[f] = f_d`: the type of a pointer to `f`
+    instantiated with the (free) lifetime arguments `αs` and the type arguments
+    `τs`, the lifetimes `γs` being bound by the pointer type
     (`doc/BC/10-rvalue.typ`, Definition (instantiated signature)):
-    `.type ::= for<n> fn(σ(τ⃗_k)) → σ(f_d.output) where C_b` and
-    `.constraints ::= C_σ \ C_b`, where
-    `σ = {f_d.lifetimes[i] ↦ ℓ_i, f_d.typeVars[j] ↦ τ_j}`,
-    `C_σ = {σ(α) ≤ σ(β) | (α ≤ β) ∈ f_d.lifetimeConstraints}` and `C_b` is the
-    set of the constraints of `C_σ` with a bound endpoint.
+    `for<n> fn(close(γ⃗, σ(τ⃗_k))) → close(γ⃗, σ(f_d.output)) where close(γ⃗, C)`,
+    where `n = |γ⃗|`, `σ = {f_d.lifetimes[i] ↦ α?_i, f_d.typeVars[j] ↦ τ_j}` and
+    `C = {σ(α) ≤ σ(β) | (α ≤ β) ∈ f_d.lifetimeConstraints}`.
 
     As for `Value.substFunDecl`, `σ` is `Value.substDecl` (resp.
     `TypeDecl.lftArg`) at `f_d.binders`, so a lifetime that `f_d` does not bind
@@ -459,24 +420,22 @@ def FunDecl.boundConstraints (f_d : FunDecl) (ℓs : List (Option LftVar)) :
     signature. The signature is a function of the declaration rather than of
     the name: the lookup `𝒟[f] = f_d` is a separate premise of the rules that
     use it. -/
-def FunDecl.sig (f_d : FunDecl) (n : Nat) (ℓs : List (Option LftVar))
-    (τs : List Value) : FnSig where
-  type := .fnPtr n (f_d.boundConstraints ℓs)
-    (f_d.inputs.map (fun p => p.2.substDecl f_d.binders ℓs τs))
-    (f_d.output.substDecl f_d.binders ℓs τs)
-  constraints := { c | c ∈ (f_d.instConstraints ℓs).filter (fun c => !c.hasBound) }
+def FunDecl.sig (f_d : FunDecl) (γs : List Lifetime) (αs : List (Option LftVar))
+    (τs : List Value) : Value :=
+  .fnPtr γs.length (LftVarConstraint.closeBody γs (f_d.instConstraints αs))
+    (f_d.inputs.map (fun p => (p.2.substDecl f_d.binders αs τs).closeBody γs))
+    ((f_d.output.substDecl f_d.binders αs τs).closeBody γs)
 
-/-- `sig_𝒟(f, n, ℓ⃗, τ⃗)`: the signature of the function `f` declared in `𝒟`,
-    instantiated with `n`, `ℓ⃗` and `τ⃗` (`FunDecl.sig`). The lookup is total: an
-    undeclared function yields the default type and no constraints. The rules
-    using it only apply it to functions whose declaration exists (well-formed
-    function pointers), so the default is never observed. -/
+/-- `sig_𝒟(f, γ⃗, α?⃗, τ⃗)`: the instantiated signature of the function `f`
+    declared in `𝒟` (`FunDecl.sig`). The lookup is total: an undeclared function
+    yields the default type. The rules using it only apply it to functions whose
+    declaration exists, so the default is never observed. -/
 @[typst "tfnsig" [true, true, true, true, true] false]
-def DeclCtx.fnSig (D : DeclCtx) (f : String) (n : Nat) (ℓs : List (Option LftVar))
-    (τs : List Value) : FnSig :=
+def DeclCtx.fnSig (D : DeclCtx) (f : String) (γs : List Lifetime)
+    (αs : List (Option LftVar)) (τs : List Value) : Value :=
   match D.funs f with
-  | some f_d => f_d.sig n ℓs τs
-  | none => { type := default, constraints := ∅ }
+  | some f_d => f_d.sig γs αs τs
+  | none => default
 
 /-- `σ(α)`: the actual lifetime argument substituted for a lifetime bound by
     `f_d`. A lifetime that `f_d` does not bind is mapped to `∅`; `FunDecl.WellFormed`

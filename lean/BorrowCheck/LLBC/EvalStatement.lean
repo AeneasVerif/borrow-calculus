@@ -48,19 +48,6 @@ def FunDecl.envCall (f_d : BC.FunDecl) (σ : BC.Subst) (vs : List Value) : Env :
       (fun p => EnvElem.binding (.named p.1.1) p.2)).reverse ++
     [EnvElem.binding (.named BC.outVar) (.bot (f_d.output.subst σ))]⟩
 
-/-- The erased lifetime argument `'_` passed to `Call-Init` when calling a
-    function pointer. The reference allows "any lifetime" for an erased
-    lifetime; `Call-Init` takes concrete lifetimes, so we pick a fixed one.
-    It renders as `'_`, like the layout lifetime `LLBC.erasedLifetime`, and is
-    duplicated in PL as `PL.erasedLifetimeArg`. -/
-@[typst "lerased"]
-def erasedLifetimeArg : BC.Lifetime := ⟨"'_"⟩
-
-/-- `erased-args(f_d)`: one erased lifetime per lifetime parameter of `f_d`. -/
-@[typst "erased-args" [true] false]
-def FunDecl.erasedArgs (f_d : BC.FunDecl) : List BC.Lifetime :=
-  List.replicate f_d.lifetimes.length erasedLifetimeArg
-
 @[rules "LLBC call initialization", "Call",
   typst "llbcCallInit" [true, true, true, true, true, true, true, true] false]
 inductive CallInit (D : BC.DeclCtx) :
@@ -188,12 +175,12 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       (o = .abort ∨ o = .outOfFuel) →
       EvalStmt D Ω n s o
   | callPtrOutOfFuel : ∀ {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
-      {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand} {αs : List (Option BC.Lifetime)},
+      {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand} {αs : List BC.Lifetime},
       s = .callPtr p op αs ops → n = 0 → o = .outOfFuel →
       EvalStmt D Ω n s o
   | callPtrBodyReturn : ∀ {Ω Ω'₀ Ω₀ Ω_e Ω₁ Ω₂ Ω₃ Ω₄ Ω₅ Ω' : Env} {n n' : Nat}
       {s : BC.Statement} {o : Outcome} {p : BC.Place} {op : BC.Operand}
-      {ops : List BC.Operand} {αs : List (Option BC.Lifetime)} {f : String} {f_d : BC.FunDecl}
+      {ops : List BC.Operand} {αs : List BC.Lifetime} {f : String} {f_d : BC.FunDecl}
       {τs : List BC.Value} {b : BC.Block} {v_out v_dest : Value} {π : Path},
       s = .callPtr p op αs ops → n = n' + 1 →
       Reorg D Ω Ω'₀ →
@@ -213,7 +200,7 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       o = .state .unit Ω' →
       EvalStmt D Ω n s o
   | callPtrBodyStop : ∀ {Ω Ω'₀ Ω₀ Ω_e : Env} {n n' : Nat} {s : BC.Statement}
-      {o : Outcome} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand} {αs : List (Option BC.Lifetime)}
+      {o : Outcome} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand} {αs : List BC.Lifetime}
       {f : String} {f_d : BC.FunDecl} {τs : List BC.Value} {b : BC.Block},
       s = .callPtr p op αs ops → n = n' + 1 →
       Reorg D Ω Ω'₀ →

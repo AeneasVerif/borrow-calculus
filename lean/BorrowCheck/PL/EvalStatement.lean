@@ -28,19 +28,6 @@ def Outcome.lift : Outcome → Option Outcome
   | .state (.continue 0) _ => none
   | .state (.continue (m + 1)) S => some (.state (.continue m) S)
 
-/-- The erased lifetime argument `'_` passed to `Call-Init` when calling a
-    function pointer. The reference allows any lifetime for an erased lifetime;
-    `Call-Init` takes concrete lifetimes, so we pick a fixed one. Duplicate of
-    `LLBC.erasedLifetimeArg`; see also the layout
-    lifetime `LLBC.erasedLifetime`, which also renders as `'_`. -/
-@[typst "lerased"]
-def erasedLifetimeArg : BC.Lifetime := ⟨"'_"⟩
-
-/-- `erased-args(f_d)`: one erased lifetime per lifetime parameter of `f_d`. -/
-@[typst "erased-args" [true] false]
-def FunDecl.erasedArgs (f_d : BC.FunDecl) : List BC.Lifetime :=
-  List.replicate f_d.lifetimes.length erasedLifetimeArg
-
 mutual
 
 @[rules "PL statement evaluation rules", "Eval",
@@ -131,12 +118,12 @@ inductive EvalStmt (D : BC.DeclCtx) : State → Nat → BC.Statement → Outcome
       EvalBlock D S_e n' b o → (o = .abort ∨ o = .outOfFuel) →
       EvalStmt D S n s o
   | callPtrOutOfFuel : ∀ {S : State} {n : Nat} {s : BC.Statement} {o : Outcome}
-      {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand} {αs : List (Option BC.Lifetime)},
+      {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand} {αs : List BC.Lifetime},
       s = .callPtr p op αs ops → n = 0 → o = .outOfFuel →
       EvalStmt D S n s o
   | callPtrBodyReturn : ∀ {S S_e S₁ S₂ S₃ : State} {n n' : Nat}
       {s : BC.Statement} {o : Outcome} {p : BC.Place} {op : BC.Operand}
-      {ops : List BC.Operand} {αs : List (Option BC.Lifetime)} {f : String} {f_d : BC.FunDecl}
+      {ops : List BC.Operand} {αs : List BC.Lifetime} {f : String} {f_d : BC.FunDecl}
       {τs : List BC.Value} {b : BC.Block} {v_out v_dest : Value} {π : Path},
       s = .callPtr p op αs ops → n = n' + 1 →
       EvalOp D S op (.fnPtr f τs) →
@@ -149,7 +136,7 @@ inductive EvalStmt (D : BC.DeclCtx) : State → Nat → BC.Statement → Outcome
       StateWrite D S₂ π v_out S₃ →
       o = .state .unit S₃ → EvalStmt D S n s o
   | callPtrBodyStop : ∀ {S S_e : State} {n n' : Nat} {s : BC.Statement}
-      {o : Outcome} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand} {αs : List (Option BC.Lifetime)}
+      {o : Outcome} {p : BC.Place} {op : BC.Operand} {ops : List BC.Operand} {αs : List BC.Lifetime}
       {f : String} {f_d : BC.FunDecl} {τs : List BC.Value} {b : BC.Block},
       s = .callPtr p op αs ops → n = n' + 1 →
       EvalOp D S op (.fnPtr f τs) →

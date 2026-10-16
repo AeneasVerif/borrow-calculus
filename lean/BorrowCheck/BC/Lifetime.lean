@@ -57,8 +57,9 @@ def LftVar.toFree? : Option LftVar → Option Lifetime
   | _ => none
 
 /-- Shift a lifetime of a type when going under a function-pointer binder: the
-    bound lifetimes `⟨d, i⟩` with `d ≥ c` become `⟨d + 1, i⟩`
-    (`doc/BC/04-lifetimes.typ`, § Bound lifetimes, *Substitution*). -/
+    bound lifetimes `⟨d, i⟩` with `d ≥ c` become `⟨d + 1, i⟩`. Used by the
+    capture-avoiding substitutions (`Value.subst`, `Value.substDecl`), which only
+    replace free lifetimes and type variables. -/
 def LftVar.shift (c : Nat) : LftVar → LftVar
   | .free α => .free α
   | .bound ⟨d, i⟩ => if c ≤ d then .bound ⟨d + 1, i⟩ else .bound ⟨d, i⟩
@@ -74,6 +75,33 @@ def LftVar.openLft (k : Nat) (βs : List (Option Lifetime)) : LftVar → Option 
         | some β => LftVar.ofOpt β
         | none => some (.bound ⟨d, i⟩)
       else some (.bound ⟨d, i⟩)
+
+/-- Close a lifetime of a type at the binder `k` (the dual of `LftVar.openLft`):
+    the free lifetime `βs[i]` becomes the bound lifetime `⟨k, i⟩`; the other
+    lifetimes are left unchanged. -/
+def LftVar.closeLft (k : Nat) (βs : List Lifetime) : LftVar → LftVar
+  | .free α =>
+      match βs.idxOf? α with
+      | some i => .bound ⟨k, i⟩
+      | none => .free α
+  | .bound b => .bound b
+
+/-- `open(β?⃗, α)`: open a lifetime variable occurring directly under the binder
+    (see `LftVar.openLft`). -/
+@[typst "topen" [true, true] false]
+def LftVar.openBody (βs : List (Option Lifetime)) (α : LftVar) : Option LftVar :=
+  LftVar.openLft 0 βs α
+
+/-- `open(β?⃗, α⃗)`: open a list of lifetime variables (see `LftVar.openBody`). -/
+@[typst "topen" [true, true] false]
+def LftVar.openBodyList (βs : List (Option Lifetime)) (αs : List LftVar) :
+    List (Option LftVar) :=
+  αs.map (LftVar.openBody βs)
+
+/-- `lifetimes(α⃗)`: the free lifetimes of a list of lifetime variables. -/
+@[typst "plfts" [true] false]
+def LftVar.lifetimesOf (αs : List LftVar) : Finset Lifetime :=
+  (αs.filterMap (fun α => LftVar.toFree? (some α))).toFinset
 
 /-- Map the free part of an optional lifetime of a type (including `∅`),
     leaving a bound lifetime unchanged. -/
@@ -92,15 +120,20 @@ def LftVar.rename (f : Lifetime → Lifetime) : LftVar → LftVar
 def LftVar.freeLifetimes (α : Option LftVar) : Finset Lifetime :=
   (LftVar.toFree? α).toList.toFinset
 
-/-- Local closure of a lifetime (`lc(A, ℓ^?)`): a bound lifetime `⟨d, i⟩` refers
-    to an existing binder `d`, of arity greater than `i`, given the arities `A`
-    of the enclosing binders (innermost first). -/
-def LftVar.LC (A : List Nat) : Option LftVar → Prop
+/-- `closed_in(A, ℓ^?)`: a bound lifetime `⟨d, i⟩` refers to an existing binder
+    `d`, of arity greater than `i`, given the arities `A` of the enclosing
+    binders (innermost first) (`doc/BC/04-lifetimes.typ`, § Bound lifetimes). -/
+@[typst "pclosedin" [true, true] false]
+def LftVar.ClosedIn (A : List Nat) : Option LftVar → Prop
   | some (.bound ⟨d, i⟩) =>
       match A[d]? with
       | some m => i < m
       | none => False
   | _ => True
+
+/-- `closed(α?) ::= closed_in([], α?)`: the optional lifetime is not bound. -/
+@[typst "pclosed" [true] false]
+def LftVar.Closed (α : Option LftVar) : Prop := LftVar.ClosedIn [] α
 
 /-- A constraint `ℓ^? ≤ ℓ'^?` between optional (free or bound) lifetimes, as
     recorded in a function-pointer type (`C` in `doc/BC/01-grammar.typ`). -/
@@ -119,6 +152,12 @@ def LftVarConstraint.lifetimes (C : List LftVarConstraint) : Finset Lifetime :=
 def LftVarConstraint.shift (c : Nat) (C : List LftVarConstraint) :
     List LftVarConstraint :=
   C.map (fun γ => ⟨γ.shorter.map (LftVar.shift c), γ.longer.map (LftVar.shift c)⟩)
+
+/-- Close the constraints `C` at the binder `k` (see `LftVar.closeLft`). -/
+def LftVarConstraint.closeLft (k : Nat) (βs : List Lifetime)
+    (C : List LftVarConstraint) : List LftVarConstraint :=
+  C.map (fun γ =>
+    ⟨γ.shorter.map (LftVar.closeLft k βs), γ.longer.map (LftVar.closeLft k βs)⟩)
 
 /-- Open the constraints `C` at the binder `k` (see `LftVar.openLft`). -/
 def LftVarConstraint.openLft (k : Nat) (βs : List (Option Lifetime))
@@ -205,6 +244,24 @@ def LftCtx.empty : LftCtx :=
     constraints := ∅
     frozenLive := by grind
     liveValid := by grind }
+
+/-- `lifetimes(C)`: the lifetimes occurring in stored constraints. -/
+@[typst "plfts" [true] false]
+def LftConstraint.lifetimes (C : Finset LftConstraint) : Finset Lifetime :=
+  C.image LftConstraint.shorter ∪ C.image LftConstraint.longer
+
+/-- `lifetimes(Γ) ::= Γ.live ∪ Γ.frozen ∪ lifetimes(Γ.constraints)`
+    (`doc/BC/04-lifetimes.typ`, § Bound lifetimes, *Lifetimes of a type*). -/
+@[typst "plfts" [true] false]
+def LftCtx.lifetimes (Γ : LftCtx) : Finset Lifetime :=
+  Γ.live ∪ Γ.frozen ∪ LftConstraint.lifetimes Γ.constraints
+
+/-- `fresh(n, β⃗, X) ::= |β⃗| = n ∧ nodup(β⃗) ∧ {β⃗} ∩ X = ∅`: `β⃗` are `n` pairwise
+    distinct lifetimes which do not occur in `X`
+    (`doc/BC/04-lifetimes.typ`, § Bound lifetimes, *Freshness*). -/
+@[typst "pfreshv" [true, true, true] false]
+def Fresh (n : Nat) (βs : List Lifetime) (X : Finset Lifetime) : Prop :=
+  βs.length = n ∧ βs.Nodup ∧ βs.toFinset ∩ X = ∅
 
 /-- `freeze(Γ)`: `Γ` with all its lifetimes frozen.
 
@@ -338,15 +395,28 @@ def LftCtx.SatisfiesList (Γ : LftCtx) (C : List LftVarConstraint) : Prop :=
   ∀ c ∈ C, LftLe Γ c.shorter c.longer
 
 open Classical in
-/-- `end_Γ(C)`: replace the dead lifetimes of the constraints `C` by `∅`. The
-    resulting trivial constraints `∅ ≤ β?` are kept, so that ending lifetimes
-    does not otherwise modify the types
-    (`doc/BC/04-lifetimes.typ`, § Bound lifetimes, *Ending constraints*). -/
+/-- `end_Γ(α?) ::= if Γ ⊢ dead(α?) then ∅ else α?`
+    (`doc/BC/11-reorganization.typ`, *Definition (end on lifetimes and
+    constraints)*). -/
+@[typst "pendc" [true, true] false]
+noncomputable def LftCtx.endLft (Γ : LftCtx) (α : Option LftVar) : Option LftVar :=
+  if LftDead Γ α then none else α
+
+open Classical in
+/-- `end_Γ(α?)` on an optional free lifetime (the lifetimes of LLBCα values). -/
+@[typst "pendc" [true, true] false]
+noncomputable def LftCtx.endLftFree (Γ : LftCtx) (α : Option Lifetime) : Option Lifetime :=
+  if LftDead Γ α then none else α
+
+/-- `end_Γ(C) ::= {end_Γ(α?) ≤ end_Γ(β?) | (α? ≤ β?) ∈ C}`: replace the dead
+    lifetimes of the constraints `C` by `∅`. The resulting trivial constraints
+    `∅ ≤ β?` are kept, so that ending lifetimes does not otherwise modify the
+    types (`doc/BC/11-reorganization.typ`, *Definition (end on lifetimes and
+    constraints)*). -/
 @[typst "pendc" [true, true] false]
 noncomputable def endConstraints (Γ : LftCtx) (C : List LftVarConstraint) :
     List LftVarConstraint :=
-  let e : Option LftVar → Option LftVar := fun γ => if LftDead Γ γ then none else γ
-  C.map (fun c => (⟨e c.shorter, e c.longer⟩ : LftVarConstraint))
+  C.map (fun c => (⟨Γ.endLft c.shorter, Γ.endLft c.longer⟩ : LftVarConstraint))
 
 def Lifetime.isFrozen (Γ : LftCtx) (α : Lifetime) : Prop := α ∈ Γ.frozen
 

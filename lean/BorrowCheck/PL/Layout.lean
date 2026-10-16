@@ -7,6 +7,26 @@ public import BorrowCheck.BC.Compatibility
 
 namespace BorrowCheck.PL
 
+/-- The erased lifetime argument `'_` passed to `Call-Init` when calling a
+    function pointer. The reference allows any lifetime for an erased lifetime;
+    `Call-Init` takes concrete lifetimes, so we pick a fixed one. Duplicate of
+    `LLBC.erasedLifetimeArg`; see also the layout
+    lifetime `LLBC.erasedLifetime`, which also renders as `'_`. -/
+@[typst "lerased"]
+def erasedLifetimeArg : BC.Lifetime := ⟨"'_"⟩
+
+/-- `erased-args(f_d)`: one erased lifetime per lifetime parameter of `f_d`. -/
+@[typst "erased-args" [true] false]
+def FunDecl.erasedArgs (f_d : BC.FunDecl) : List BC.Lifetime :=
+  List.replicate f_d.lifetimes.length erasedLifetimeArg
+
+/-- `erased-args(f_d)`, as optional lifetimes: one erased (`∅`) lifetime per
+    lifetime parameter of `f_d`, used as the lifetime arguments of the layout of
+    a function pointer. -/
+@[typst "erased-args" [true] false]
+def FunDecl.erasedLayoutArgs (f_d : BC.FunDecl) : List (Option BC.LftVar) :=
+  List.replicate f_d.lifetimes.length none
+
 /-- Layout is undefined for an undeclared ADT, including inside a tuple. -/
 @[typst "llbcLayout" [true, true] false]
 def Value.layout (D : BC.DeclCtx) : Value → Option BC.Value
@@ -20,7 +40,7 @@ def Value.layout (D : BC.DeclCtx) : Value → Option BC.Value
   | .bot τ | .ptr _ τ => some τ
   | .fnPtr f τs => do
       let f_d ← D.funs f
-      return (f_d.sig 0 (List.replicate f_d.lifetimes.length none) τs).type
+      return f_d.sig (FunDecl.erasedArgs f_d) (FunDecl.erasedLayoutArgs f_d) τs
 
 @[typst "llbcHasLayout" [true, true, true] false]
 def Value.HasLayout (D : BC.DeclCtx) (v : Value) (τ : BC.Value) : Prop :=

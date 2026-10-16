@@ -380,30 +380,31 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       EvalOp D Δ Γ Ω op τ_inner Ω' →
       τ = .box τ_inner →
       EvalRv D Δ Γ Ω rv τ Ω'
-  /-- Rv-FnPtr: creating a function pointer requires the same conditions as
-      calling the function (`Eval-Call`), except for the conditions on the
-      arguments; only the type arguments marked by the callable clause of `f`,
-      plus the resulting function pointer type, must be callable. The
-      reference names the resulting type `τ_fn`; it is bound here through the
-      result-type index `τ`. The reference writes the lifetime arguments `λ⃗`
-      (`ℓ` being reserved for loan identifiers in LLBC); `λ` is a Lean keyword, so
-      they are named `ℓs` here. -/
-  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω'} {f : String} {f_d : FunDecl}
-      {n : Nat} {ℓs : List LftVar} {τs : List Value} {s : FnSig} {τ_fn : Value},
-      rv = .fnPtr f n ℓs τs →
+  /-- Rv-FnPtr: the binder of the resulting pointer type is opened with fresh
+      lifetimes `β⃗`; the lifetime arguments `α⃗`, opened, must be live. The
+      lifetime constraints of `f` are recorded in the pointer type `τ_fn` and
+      checked when calling it; the forget clauses are thus checked assuming
+      them. The reference names the resulting type `τ_fn`; it is also bound
+      through the result-type index `τ`. -/
+  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω rv τ Ω'} {f : String}
+      {f_d : FunDecl} {n : Nat} {αs : List LftVar} {τs : List Value}
+      {βs : List Lifetime} {τ_fn : Value} {C : List LftVarConstraint}
+      {τs' : List Value} {τ' : Value},
+      rv = .fnPtr f n αs τs →
       D.HasFunDecl f f_d →
-      ℓs.length = f_d.lifetimes.length →
+      αs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
-      s = D.fnSig f n (ℓs.map some) τs →
-      τ_fn = s.type →
-      (∀ ℓ ∈ ℓs, (∃ α, ℓ = .free α ∧ LftLive Γ α) ∨ (∃ m < n, ℓ = .bound ⟨0, m⟩)) →
+      Fresh n βs (Γ.lifetimes ∪ LftVar.lifetimesOf αs ∪ Values.allLifetimes τs) →
+      τ_fn = D.fnSig f βs (LftVar.openBodyList (βs.map some) αs) τs →
+      τ_fn = .fnPtr n C τs' τ' →
+      (∀ α ∈ αs, LftLiveNonempty (Γ.addLives βs) (LftVar.openBody (βs.map some) α)) →
+      Γ' = Γ.extend βs (LftVarConstraint.openBody (βs.map some) C) →
       (∀ τ_j ∈ τs, Value.AllLiveLifetimes Γ τ_j) →
       (∀ τ_j ∈ τs, Value.WellFormed D Δ τ_j) →
-      Γ.Satisfies s.constraints →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
         τ_j.isMoveable D Δ) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
-        Forgettable D Δ Γ ∅ false τ_j) →
+        Forgettable D Δ Γ' ∅ false τ_j) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
         τ_j.Callable D Δ Γ) →
       τ_fn.Callable D Δ Γ →

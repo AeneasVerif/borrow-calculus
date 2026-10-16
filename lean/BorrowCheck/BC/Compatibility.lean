@@ -112,14 +112,20 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       (hlenυ : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), Compat D υs[k] τf[k]) →
       Compat D v₀ v₁
-  /-- Compat-FnPtr: function pointers are compared pointwise. -/
+  /-- Compat-FnPtr: function pointers are compared pointwise, after opening each
+      binder with arbitrary lifetimes; the opened constraints must be closed. -/
   | fnPtr : ∀ {D : DeclCtx} {v₀ v₁ : Value} {n n' : Nat} {C C' : List LftVarConstraint}
-      {τs τs' : List Value} {τ τ' : Value},
+      {τs τs' : List Value} {τ τ' : Value} {γs γs' : List Lifetime},
       v₀ = .fnPtr n C τs τ →
       v₁ = .fnPtr n' C' τs' τ' →
+      γs.length = n →
+      γs'.length = n' →
       (hlen : τs.length = τs'.length) →
-      (∀ k (hk : k < τs.length), Compat D τs[k] τs'[k]) →
-      Compat D τ τ' →
+      LftVarConstraint.Closed (LftVarConstraint.openBody (γs.map some) C) →
+      LftVarConstraint.Closed (LftVarConstraint.openBody (γs'.map some) C') →
+      (∀ k (hk : k < τs.length),
+        Compat D (τs[k].openBody (γs.map some)) (τs'[k].openBody (γs'.map some))) →
+      Compat D (τ.openBody (γs.map some)) (τ'.openBody (γs'.map some)) →
       Compat D v₀ v₁
   /-- Compat-Symbolic: symbolic identity does not affect memory layout. -/
   | symbolic : ∀ {D : DeclCtx} {v₀ τ : Value} {s : SymbolId} {τ_lit : Literal.Ty},

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BC.Compatibility
 public import BorrowCheck.BC.TypeVariable
+public import BorrowCheck.BC.Termination
 public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
@@ -57,6 +58,12 @@ noncomputable def LftCtx.extend (Γ : LftCtx) (βs : List Lifetime)
         · exact (Finset.mem_filter.mp hc).2 }
   Γ₁.killSet (Γ₁.live.filter (fun γ =>
     ∃ c ∈ C, c.shorter = some (.free γ) ∧ LftDead Γ₁ c.longer))
+
+/-- `Γ ∪ {β⃗} ::= Γ ∪ {β⃗, {}}`: extend `Γ` with the live lifetimes `β⃗`
+    (`doc/BC/04-lifetimes.typ`, § Bound lifetimes). -/
+@[typst "laddlivev" [true, true] false]
+noncomputable def LftCtx.addLives (Γ : LftCtx) (βs : List Lifetime) : LftCtx :=
+  Γ.extend βs []
 
 /-- A set of (optional) lifetimes.
 
@@ -345,25 +352,18 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-FnPtr: inputs are compared contravariantly and the output
       covariantly, with the shared subtyping judgement. -/
-  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
+  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ : Value}
       {n : Nat} {C C' : List LftVarConstraint}
-      {τs τs' : List Value} {τ τ' : Value},
+      {τs τs' : List Value} {τ τ' : Value} {βs : List Lifetime},
       v₀ = .fnPtr n C τs τ →
       v₁ = .fnPtr n C' τs' τ' →
       (hlen : τs.length = τs'.length) →
-      -- Both binders are opened with the same fresh lifetimes `β⃗`, quantified
-      -- cofinitely (outside the finite set `L`).
-      (L : Finset Lifetime) →
-      (∀ βs : List Lifetime, βs.length = n → βs.Nodup → (∀ β ∈ βs, β ∉ L) →
-        (Γ.extend βs (LftVarConstraint.openBody (βs.map some) C')).SatisfiesList
-          (LftVarConstraint.openBody (βs.map some) C)) →
-      (∀ βs : List Lifetime, βs.length = n → βs.Nodup → (∀ β ∈ βs, β ∉ L) →
-        ∀ k (hk : k < τs.length),
-          SharedSubtype D Δ (Γ.extend βs (LftVarConstraint.openBody (βs.map some) C'))
-            (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some))) →
-      (∀ βs : List Lifetime, βs.length = n → βs.Nodup → (∀ β ∈ βs, β ∉ L) →
-        SharedSubtype D Δ (Γ.extend βs (LftVarConstraint.openBody (βs.map some) C'))
-          (τ.openBody (βs.map some)) (τ'.openBody (βs.map some))) →
+      Fresh n βs (Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+      Γ' = Γ.extend βs (LftVarConstraint.openBody (βs.map some) C') →
+      Γ'.SatisfiesList (LftVarConstraint.openBody (βs.map some) C) →
+      (∀ k (hk : k < τs.length),
+        SharedSubtype D Δ Γ' (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some))) →
+      SharedSubtype D Δ Γ' (τ.openBody (βs.map some)) (τ'.openBody (βs.map some)) →
       SharedSubtype D Δ Γ v₀ v₁
   | symbolicElim : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
@@ -639,25 +639,18 @@ inductive Subtype :
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-FnPtr: inputs are compared contravariantly and the output
       covariantly, at `Α = ∅`. -/
-  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+  | fnPtr : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {n : Nat} {C C' : List LftVarConstraint}
-      {τs τs' : List Value} {τ τ' : Value},
+      {τs τs' : List Value} {τ τ' : Value} {βs : List Lifetime},
       v₀ = .fnPtr n C τs τ →
       v₁ = .fnPtr n C' τs' τ' →
       (hlen : τs.length = τs'.length) →
-      -- Both binders are opened with the same fresh lifetimes `β⃗`, quantified
-      -- cofinitely (outside the finite set `L`).
-      (L : Finset Lifetime) →
-      (∀ βs : List Lifetime, βs.length = n → βs.Nodup → (∀ β ∈ βs, β ∉ L) →
-        (Γ.extend βs (LftVarConstraint.openBody (βs.map some) C')).SatisfiesList
-          (LftVarConstraint.openBody (βs.map some) C)) →
-      (∀ βs : List Lifetime, βs.length = n → βs.Nodup → (∀ β ∈ βs, β ∉ L) →
-        ∀ k (hk : k < τs.length),
-          Subtype D Δ (Γ.extend βs (LftVarConstraint.openBody (βs.map some) C')) ∅
-            (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some))) →
-      (∀ βs : List Lifetime, βs.length = n → βs.Nodup → (∀ β ∈ βs, β ∉ L) →
-        Subtype D Δ (Γ.extend βs (LftVarConstraint.openBody (βs.map some) C')) ∅
-          (τ.openBody (βs.map some)) (τ'.openBody (βs.map some))) →
+      Fresh n βs (Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+      Γ' = Γ.extend βs (LftVarConstraint.openBody (βs.map some) C') →
+      Γ'.SatisfiesList (LftVarConstraint.openBody (βs.map some) C) →
+      (∀ k (hk : k < τs.length),
+        Subtype D Δ Γ' ∅ (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some))) →
+      Subtype D Δ Γ' ∅ (τ.openBody (βs.map some)) (τ'.openBody (βs.map some)) →
       Subtype D Δ Γ Α v₀ v₁
   | symbolicElim : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
       {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
@@ -844,104 +837,109 @@ def EquivType (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ₁ τ₂ : Value) 
 
 
 
-/-- `lft_valid(Γ, α?)`, where a bound lifetime `⟨d, i⟩` counts as valid if and
-    only if it refers to an enclosing binder (`lc(A, ⟨d, i⟩)`), `A` being the
-    arities of the function-pointer binders enclosing the lifetime (innermost
-    first). At top level (`A = []`), a bound lifetime is not valid. -/
-def LftValidOrBound (Γ : LftCtx) : Option LftVar → (A : List Nat := []) → Prop
-  | some (.bound b), A => LftVar.LC A (some (.bound b))
-  | α, _ => LftLiveOpt Γ α
+/-- `valid(C)`: the endpoints of the lifetime constraints `C` are valid
+    (`doc/BC/04-lifetimes.typ`, *Definition (valid lifetimes constraints)*). -/
+@[typst "jallvalid" [true, true]]
+def LftVarConstraint.AllValid (Γ : LftCtx) (C : List LftVarConstraint) : Prop :=
+  ∀ c ∈ C, LftLiveOpt Γ c.shorter ∧ LftLiveOpt Γ c.longer
 
-/-- `Γ ⊢ α?`, where a bound lifetime counts as live if and only if it refers to
-    an enclosing binder (see `LftValidOrBound`). -/
-def LftLiveOrBound (Γ : LftCtx) : Option LftVar → (A : List Nat := []) → Prop
-  | some (.bound b), A => LftVar.LC A (some (.bound b))
-  | α, _ => LftLiveNonempty Γ α
+/-- `Γ ⊢ live(C)`: the endpoints of the lifetime constraints `C` are live
+    (`doc/BC/04-lifetimes.typ`, § Liveness, validity, and types with all-valid
+    lifetimes). -/
+@[typst "jalllive" [true, true]]
+def LftVarConstraint.AllLive (Γ : LftCtx) (C : List LftVarConstraint) : Prop :=
+  ∀ c ∈ C, LftLiveNonempty Γ c.shorter ∧ LftLiveNonempty Γ c.longer
 
 mutual
-/-- `Γ ⊢ valid(τ)` — every lifetime occurrence inspected in `τ` is empty or live
-    under `Γ`. Bottom and unfolded constructor layout annotations are ignored.
-
-    Function pointers: the free lifetimes of the constraints `C` must be live,
-    and their bound lifetimes must refer to an enclosing binder.
-    The binder is not opened: the predicate carries the list `A` of the arities
-    of the binders it went through (initially `[]`, extended with `n` when
-    entering `fnPtr n C τs τ`), and a bound lifetime is valid if and only if it
-    refers to an enclosing binder (`LftValidOrBound`).
+/-- `Γ ⊢ valid(τ)` — every lifetime occurring in `τ` is empty or live under `Γ`.
+    Bottom and unfolded constructor layout annotations are ignored. The binder of
+    a function pointer is opened with fresh lifetimes, made live.
     See `doc/BC/04-lifetimes.typ`. -/
 @[typst "jallvalid" [true, true]]
-def Value.AllValidLifetimes (Γ : LftCtx) : Value → (A : List Nat := []) → Prop
-  | .lit _, _ => True
-  | .var _, _ => True
-  | .tuple τs, A => Values.AllValidLifetimes Γ τs A
-  | .mutBorrow α τ_p τ_c, A =>
-      LftValidOrBound Γ α A ∧ Value.AllValidLifetimes Γ τ_p A ∧
-        Value.AllValidLifetimes Γ τ_c A
-  | .shrBorrow α τ, A => LftValidOrBound Γ α A ∧ Value.AllValidLifetimes Γ τ A
-  | .mutLoan α τ, A => LftValidOrBound Γ α A ∧ Value.AllValidLifetimes Γ τ A
-  | .shrLoan α τ, A => LftValidOrBound Γ α A ∧ Value.AllValidLifetimes Γ τ A
-  | .resBorrow α τ_p β τ_f, A =>
-      LftValidOrBound Γ α A ∧ LftValidOrBound Γ β A ∧
-        τ_p.AllValidLifetimes Γ A ∧ τ_f.AllValidLifetimes Γ A
-  | .resLoan α τ_p τ_c β τ_f, A =>
-      LftValidOrBound Γ α A ∧ LftValidOrBound Γ β A ∧
-        τ_p.AllValidLifetimes Γ A ∧ τ_c.AllValidLifetimes Γ A ∧ τ_f.AllValidLifetimes Γ A
-  | .box τ, A => Value.AllValidLifetimes Γ τ A
-  | .adt _ αs τs, A =>
-      (∀ α ∈ αs, LftValidOrBound Γ α A) ∧ Values.AllValidLifetimes Γ τs A
-  | .cons _ _ _ υs, A => Values.AllValidLifetimes Γ υs A
-  | .bot _, _ => True
-  | .fnPtr n C τs τ, A =>
-      (∀ α ∈ LftVarConstraint.lifetimes C, LftLive Γ α) ∧
-        (∀ c ∈ C, LftVar.LC (n :: A) c.shorter ∧ LftVar.LC (n :: A) c.longer) ∧
-        Values.AllValidLifetimes Γ τs (n :: A) ∧ τ.AllValidLifetimes Γ (n :: A)
-  | .symbolic _ _, _ => True
-  | .ifThenElse _ τ₀ τ₁, A => τ₀.AllValidLifetimes Γ A ∧ τ₁.AllValidLifetimes Γ A
+def Value.AllValidLifetimes (Γ : LftCtx) : Value → Prop
+  | .lit _ => True
+  | .var _ => True
+  | .tuple τs => Values.AllValidLifetimes Γ τs
+  | .mutBorrow α τ_p τ_c =>
+      LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ τ_p ∧ Value.AllValidLifetimes Γ τ_c
+  | .shrBorrow α τ => LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ τ
+  | .mutLoan α τ => LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ τ
+  | .shrLoan α τ => LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ τ
+  | .resBorrow α τ_p β τ_f =>
+      LftLiveOpt Γ α ∧ LftLiveOpt Γ β ∧
+        τ_p.AllValidLifetimes Γ ∧ τ_f.AllValidLifetimes Γ
+  | .resLoan α τ_p τ_c β τ_f =>
+      LftLiveOpt Γ α ∧ LftLiveOpt Γ β ∧
+        τ_p.AllValidLifetimes Γ ∧ τ_c.AllValidLifetimes Γ ∧ τ_f.AllValidLifetimes Γ
+  | .box τ => Value.AllValidLifetimes Γ τ
+  | .adt _ αs τs => (∀ α ∈ αs, LftLiveOpt Γ α) ∧ Values.AllValidLifetimes Γ τs
+  | .cons _ _ _ υs => Values.AllValidLifetimes Γ υs
+  | .bot _ => True
+  | .symbolic _ _ => True
+  | .ifThenElse _ τ₀ τ₁ => τ₀.AllValidLifetimes Γ ∧ τ₁.AllValidLifetimes Γ
+  | .fnPtr n C τs τ =>
+      ∃ βs : List Lifetime,
+        Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes) ∧
+        LftVarConstraint.AllValid (Γ.addLives βs)
+          (LftVarConstraint.openBody (βs.map some) C) ∧
+        Values.AllValidLifetimes (Γ.addLives βs) (τs.map (·.openBody (βs.map some))) ∧
+        (τ.openBody (βs.map some)).AllValidLifetimes (Γ.addLives βs)
+  termination_by τ => τ.size
+  decreasing_by value_size_decreasing
 
-def Values.AllValidLifetimes (Γ : LftCtx) : List Value → (A : List Nat := []) → Prop
-  | [], _ => True
-  | τ :: τs, A => Value.AllValidLifetimes Γ τ A ∧ Values.AllValidLifetimes Γ τs A
+/-- `Γ ⊢ valid(τ⃗)`, pointwise. -/
+@[typst "jallvalid" [true, true]]
+def Values.AllValidLifetimes (Γ : LftCtx) : List Value → Prop
+  | [] => True
+  | τ :: τs => Value.AllValidLifetimes Γ τ ∧ Values.AllValidLifetimes Γ τs
+  termination_by τs => Values.size τs
+  decreasing_by value_size_decreasing
 end
 
 mutual
 /-- `Γ ⊢ live(τ)` — like `Value.AllValidLifetimes`, except that every lifetime
-    occurrence inspected in `τ` must be *live* (in particular, not `∅`) under `Γ`.
-    See `doc/BC/04-lifetimes.typ`. As for `Value.AllValidLifetimes`, the bodies
-    of function pointers are inspected without opening the binder, a bound
-    lifetime counting as live if and only if it refers to an enclosing binder
-    (`LftLiveOrBound`). -/
+    occurring in `τ` must be *live* (in particular, not `∅`) under `Γ`, including
+    the lifetimes of the constraints of function pointers.
+    See `doc/BC/04-lifetimes.typ`. -/
 @[typst "jalllive" [true, true]]
-def Value.AllLiveLifetimes (Γ : LftCtx) : Value → (A : List Nat := []) → Prop
-  | .lit _, _ => True
-  | .var _, _ => True
-  | .tuple τs, A => Values.AllLiveLifetimes Γ τs A
-  | .mutBorrow α τ_p τ_c, A =>
-      LftLiveOrBound Γ α A ∧ Value.AllLiveLifetimes Γ τ_p A ∧
-        Value.AllLiveLifetimes Γ τ_c A
-  | .shrBorrow α τ, A => LftLiveOrBound Γ α A ∧ Value.AllLiveLifetimes Γ τ A
-  | .mutLoan α τ, A => LftLiveOrBound Γ α A ∧ Value.AllLiveLifetimes Γ τ A
-  | .shrLoan α τ, A => LftLiveOrBound Γ α A ∧ Value.AllLiveLifetimes Γ τ A
-  | .resBorrow α τ_p β τ_f, A =>
-      LftLiveOrBound Γ α A ∧ LftLiveOrBound Γ β A ∧
-        τ_p.AllLiveLifetimes Γ A ∧ τ_f.AllLiveLifetimes Γ A
-  | .resLoan α τ_p τ_c β τ_f, A =>
-      LftLiveOrBound Γ α A ∧ LftLiveOrBound Γ β A ∧
-        τ_p.AllLiveLifetimes Γ A ∧ τ_c.AllLiveLifetimes Γ A ∧ τ_f.AllLiveLifetimes Γ A
-  | .box τ, A => Value.AllLiveLifetimes Γ τ A
-  | .adt _ αs τs, A =>
-      (∀ α ∈ αs, LftLiveOrBound Γ α A) ∧ Values.AllLiveLifetimes Γ τs A
-  | .cons _ _ _ υs, A => Values.AllLiveLifetimes Γ υs A
-  | .bot _, _ => True
-  | .fnPtr n C τs τ, A =>
-      (∀ α ∈ LftVarConstraint.lifetimes C, LftLive Γ α) ∧
-        (∀ c ∈ C, LftVar.LC (n :: A) c.shorter ∧ LftVar.LC (n :: A) c.longer) ∧
-        Values.AllLiveLifetimes Γ τs (n :: A) ∧ τ.AllLiveLifetimes Γ (n :: A)
-  | .symbolic _ _, _ => True
-  | .ifThenElse _ τ₀ τ₁, A => τ₀.AllLiveLifetimes Γ A ∧ τ₁.AllLiveLifetimes Γ A
+def Value.AllLiveLifetimes (Γ : LftCtx) : Value → Prop
+  | .lit _ => True
+  | .var _ => True
+  | .tuple τs => Values.AllLiveLifetimes Γ τs
+  | .mutBorrow α τ_p τ_c =>
+      LftLiveNonempty Γ α ∧ Value.AllLiveLifetimes Γ τ_p ∧ Value.AllLiveLifetimes Γ τ_c
+  | .shrBorrow α τ => LftLiveNonempty Γ α ∧ Value.AllLiveLifetimes Γ τ
+  | .mutLoan α τ => LftLiveNonempty Γ α ∧ Value.AllLiveLifetimes Γ τ
+  | .shrLoan α τ => LftLiveNonempty Γ α ∧ Value.AllLiveLifetimes Γ τ
+  | .resBorrow α τ_p β τ_f =>
+      LftLiveNonempty Γ α ∧ LftLiveNonempty Γ β ∧
+        τ_p.AllLiveLifetimes Γ ∧ τ_f.AllLiveLifetimes Γ
+  | .resLoan α τ_p τ_c β τ_f =>
+      LftLiveNonempty Γ α ∧ LftLiveNonempty Γ β ∧
+        τ_p.AllLiveLifetimes Γ ∧ τ_c.AllLiveLifetimes Γ ∧ τ_f.AllLiveLifetimes Γ
+  | .box τ => Value.AllLiveLifetimes Γ τ
+  | .adt _ αs τs => (∀ α ∈ αs, LftLiveNonempty Γ α) ∧ Values.AllLiveLifetimes Γ τs
+  | .cons _ _ _ υs => Values.AllLiveLifetimes Γ υs
+  | .bot _ => True
+  | .symbolic _ _ => True
+  | .ifThenElse _ τ₀ τ₁ => τ₀.AllLiveLifetimes Γ ∧ τ₁.AllLiveLifetimes Γ
+  | .fnPtr n C τs τ =>
+      ∃ βs : List Lifetime,
+        Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes) ∧
+        LftVarConstraint.AllLive (Γ.addLives βs)
+          (LftVarConstraint.openBody (βs.map some) C) ∧
+        Values.AllLiveLifetimes (Γ.addLives βs) (τs.map (·.openBody (βs.map some))) ∧
+        (τ.openBody (βs.map some)).AllLiveLifetimes (Γ.addLives βs)
+  termination_by τ => τ.size
+  decreasing_by value_size_decreasing
 
-def Values.AllLiveLifetimes (Γ : LftCtx) : List Value → (A : List Nat := []) → Prop
-  | [], _ => True
-  | τ :: τs, A => Value.AllLiveLifetimes Γ τ A ∧ Values.AllLiveLifetimes Γ τs A
+/-- `Γ ⊢ live(τ⃗)`, pointwise. -/
+@[typst "jalllive" [true, true]]
+def Values.AllLiveLifetimes (Γ : LftCtx) : List Value → Prop
+  | [] => True
+  | τ :: τs => Value.AllLiveLifetimes Γ τ ∧ Values.AllLiveLifetimes Γ τs
+  termination_by τs => Values.size τs
+  decreasing_by value_size_decreasing
 end
 
 /-- `frozen_lifetimes(Γ, τ)` — every lifetime occurrence of `τ` is empty or

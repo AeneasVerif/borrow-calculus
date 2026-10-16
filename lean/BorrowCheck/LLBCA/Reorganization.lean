@@ -269,10 +269,12 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
         BC.Value.EndLifetimes D Γ τs[i] τs'[i]) →
       EndLifetimes D Γ v v'
   | adt : ∀ {v v' : Value} {T : String} {n : Nat}
-      {αs : List (Option Lifetime)} {τs ρs : List BC.Value}
+      {αs αs' : List (Option Lifetime)} {τs ρs : List BC.Value}
       {υs υs' : List Value},
       v = .adt T n false (some αs) τs υs →
-      v' = .adt T n false (some (BC.endLftArgsFree Γ αs)) ρs υs' →
+      v' = .adt T n false (some αs') ρs υs' →
+      (hlenα : αs.length = αs'.length) →
+      (∀ i (hi : i < αs.length), αs'[i] = Γ.endLftFree αs[i]) →
       (hlenτ : τs.length = ρs.length) →
       (∀ j (hj : j < τs.length), BC.Value.EndLifetimes D Γ τs[j] ρs[j]) →
       (hlenυ : υs.length = υs'.length) →
@@ -294,7 +296,8 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       {τs τs' : List BC.Value} {τ_fn τ'_fn τ_fn_0 τ'_fn_0 : BC.Value},
       v = .fnPtr f τs τ_fn τ_fn_0 →
       v' = .fnPtr f τs' τ'_fn τ'_fn_0 →
-      τs' = τs.map (BC.Value.endDeadLifetimes Γ) →
+      (hlen : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), τs'[j] = τs[j].endDeadLifetimes Γ) →
       BC.Value.EndLifetimes D Γ τ_fn τ'_fn →
       BC.Value.EndLifetimes D Γ τ_fn_0 τ'_fn_0 →
       EndLifetimes D Γ v v'
@@ -735,7 +738,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvRead Ω π_src v_src →
       OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_l π_l →
       subtypedValSequence D Δ Γ Α_l Ω.loanSet v_p (τ_f :: τs) v_f →
-      β'_l = (if LftDead Γ (some β_l) then none else some β_l) →
+      β'_l = Γ.endLftFree (some β_l) →
       v'_f = (if vis then .fakeMutLoan β'_l v_f else v_f) →
       EnvWrite Ω π_l v'_f Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
@@ -748,8 +751,8 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | activatedResBorrow : ∀ {π : Path} {α α' β β' : Option Lifetime}
       {τ_p τ_f : BC.Value} {v_b : Value},
       EnvRead Ω π (.activatedResBorrow α τ_p β τ_f v_b) →
-      α' = (if LftDead Γ α then none else α) →
-      β' = (if LftDead Γ β then none else β) →
+      α' = Γ.endLftFree α →
+      β' = Γ.endLftFree β →
       EnvWrite Ω π (.activatedResBorrow α' τ_p β' τ_f v_b) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
   | resLoanKeep : ∀ {π : Path} {res vis : Bool} {ℓ : LoanId}
@@ -762,8 +765,8 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | activatedResLoan : ∀ {π : Path} {α α' β β' : Option Lifetime}
       {τ_p τ_c τ_f : BC.Value} {v_l : Value},
       EnvRead Ω π (.activatedResLoan α τ_p τ_c β τ_f v_l) →
-      α' = (if LftDead Γ α then none else α) →
-      β' = (if LftDead Γ β then none else β) →
+      α' = Γ.endLftFree α →
+      β' = Γ.endLftFree β →
       EnvWrite Ω π (.activatedResLoan α' τ_p τ_c β' τ_f v_l) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
   /-- ReorgEnd-EnlargeCyclicSets: enlarge the sets stored in cyclic values while

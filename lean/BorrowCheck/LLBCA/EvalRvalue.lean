@@ -476,19 +476,34 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       EvalOp D Δ Γ Ω o v_inner Ω' →
       v = .box v_inner →
       EvalRv D Δ Γ Ω rv v Ω'
-  /-- Rv-FnPtr: the remaining conditions on the instantiation are checked by
-      BC (`Rv-FnPtr`); the function pointer records the function, its type
+  /-- Rv-FnPtr: as in BC, the binder of the pointer type is opened with fresh
+      lifetimes `β⃗`, the lifetime arguments `κ⃗`, opened, must be live, and the
+      forget clauses are checked assuming the constraints recorded in the
+      pointer type. The function pointer records the function, its type
       instantiation and its visible type (also pinned as its initial visible
-      type), but not the lifetime arguments `κs` (written `λ⃗` in the
-      reference). -/
-  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω'} {f : String} {f_d : BC.FunDecl}
-      {n : Nat} {κs : List BC.LftVar} {τs : List BC.Value} {τ_fn : BC.Value},
+      type), but not the lifetime arguments. -/
+  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω rv v Ω'} {f : String}
+      {f_d : BC.FunDecl} {n : Nat} {κs : List BC.LftVar} {τs : List BC.Value}
+      {βs : List Lifetime} {τ_fn : BC.Value} {C : List BC.LftVarConstraint}
+      {τs' : List BC.Value} {τ' : BC.Value},
       rv = .fnPtr f n κs τs →
       D.HasFunDecl f f_d →
       κs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
-      (∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) →
-      τ_fn = (D.fnSig f n (κs.map some) τs).type →
+      BC.Fresh n βs (Γ.lifetimes ∪ BC.LftVar.lifetimesOf κs ∪ BC.Values.allLifetimes τs) →
+      τ_fn = D.fnSig f βs (BC.LftVar.openBodyList (βs.map some) κs) τs →
+      τ_fn = .fnPtr n C τs' τ' →
+      (∀ κ ∈ κs, BC.LftLiveNonempty (Γ.addLives βs) (BC.LftVar.openBody (βs.map some) κ)) →
+      Γ' = Γ.extend βs (BC.LftVarConstraint.openBody (βs.map some) C) →
+      (∀ τ_j ∈ τs, BC.Value.AllLiveLifetimes Γ τ_j) →
+      (∀ τ_j ∈ τs, BC.Value.WellFormed D Δ.toBC τ_j) →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
+        τ_j.isMoveable D Δ.toBC) →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
+        BC.Forgettable D Δ.toBC Γ' ∅ false τ_j) →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
+        τ_j.Callable D Δ.toBC Γ) →
+      τ_fn.Callable D Δ.toBC Γ →
       v = .fnPtr f τs τ_fn τ_fn →
       Ω' = Ω →
       EvalRv D Δ Γ Ω rv v Ω'

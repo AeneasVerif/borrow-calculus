@@ -60,8 +60,9 @@ def Subst.shift (σ : Subst) : Subst where
 
 /-- `σ(τ)`: apply `σ` inside a BC type. Only free lifetimes and type variables are
     replaced, and the substitution avoids captures: under a function-pointer
-    binder, the bound lifetimes of the substituted types are shifted
-    (`doc/BC/04-lifetimes.typ`, § Bound lifetimes, *Substitution*). -/
+    binder, the bound lifetimes of the substituted types are shifted (the
+    reference only substitutes closed types, for which shifting is the
+    identity). -/
 @[typst "tsubst" [true, true] false]
 def Value.subst : Subst → Value → Value
   | _, .lit l => .lit l
@@ -208,7 +209,7 @@ def Statement.subst (σ : Subst) : Statement → Statement
       .call p f (αs.map σ.lft) (τs.map (Value.subst σ))
         (ops.map (Operand.subst σ))
   | .callPtr p op αs ops =>
-      .callPtr p (op.subst σ) (αs.map (·.map σ.lft)) (ops.map (Operand.subst σ))
+      .callPtr p (op.subst σ) (αs.map σ.lft) (ops.map (Operand.subst σ))
   | .return => .return
   | .break n => .break n
   | .continue n => .continue n

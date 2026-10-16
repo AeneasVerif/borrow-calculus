@@ -154,6 +154,11 @@ def Value.allLifetimes : Value → Finset Lifetime
   | .symbolic _ _ => ∅
   | .ifThenElse _ τ₀ τ₁ => τ₀.allLifetimes ∪ τ₁.allLifetimes
 
+/-- `lifetimes(τ⃗)`: the lifetimes of a list of types. -/
+@[typst "plfts" [true] false]
+def Values.allLifetimes (τs : List Value) : Finset Lifetime :=
+  τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
+
 /-- Symbolic identifiers occurring outside layout annotations. -/
 @[typst "symbof" [true] false]
 def Value.symbols : Value → Finset SymbolId
@@ -276,6 +281,35 @@ def Value.openLft (k : Nat) (βs : List (Option Lifetime)) : Value → Value
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s (openLft k βs τ₀) (openLft k βs τ₁)
 
+/-- Close a type at the binder `k` (the dual of `Value.openLft`): replace every
+    free lifetime `βs[i]` by the bound lifetime `⟨k, i⟩` (`k` is incremented under
+    every function-pointer binder, and the constraints are closed as well). -/
+def Value.closeLft (k : Nat) (βs : List Lifetime) : Value → Value
+  | .lit τ => .lit τ
+  | .var a => .var a
+  | .tuple τs => .tuple (τs.map (closeLft k βs))
+  | .mutBorrow α τ_p τ_c =>
+      .mutBorrow (α.map (LftVar.closeLft k βs)) (closeLft k βs τ_p) (closeLft k βs τ_c)
+  | .shrBorrow α τ => .shrBorrow (α.map (LftVar.closeLft k βs)) (closeLft k βs τ)
+  | .mutLoan α τ => .mutLoan (α.map (LftVar.closeLft k βs)) (closeLft k βs τ)
+  | .shrLoan α τ => .shrLoan (α.map (LftVar.closeLft k βs)) (closeLft k βs τ)
+  | .resBorrow α τ_p β τ_f =>
+      .resBorrow (α.map (LftVar.closeLft k βs)) (closeLft k βs τ_p)
+        (β.map (LftVar.closeLft k βs)) (closeLft k βs τ_f)
+  | .resLoan α τ_p τ_c β τ_f =>
+      .resLoan (α.map (LftVar.closeLft k βs)) (closeLft k βs τ_p) (closeLft k βs τ_c)
+        (β.map (LftVar.closeLft k βs)) (closeLft k βs τ_f)
+  | .box τ => .box (closeLft k βs τ)
+  | .adt T αs τs =>
+      .adt T (αs.map (·.map (LftVar.closeLft k βs))) (τs.map (closeLft k βs))
+  | .cons T n τs υs => .cons T n (τs.map (closeLft k βs)) (υs.map (closeLft k βs))
+  | .bot τ => .bot (closeLft k βs τ)
+  | .fnPtr n C τs τ =>
+      .fnPtr n (LftVarConstraint.closeLft (k + 1) βs C)
+        (τs.map (closeLft (k + 1) βs)) (closeLft (k + 1) βs τ)
+  | .symbolic s τ => .symbolic s τ
+  | .ifThenElse s τ₀ τ₁ => .ifThenElse s (closeLft k βs τ₀) (closeLft k βs τ₁)
+
 /-- `open(β?⃗, τ)`: open the body `τ` of a function pointer with the optional
     free lifetimes `β?⃗`. -/
 @[typst "topen" [true, true] false]
@@ -288,44 +322,69 @@ def LftVarConstraint.openBody (βs : List (Option Lifetime)) (C : List LftVarCon
     List LftVarConstraint :=
   LftVarConstraint.openLft 0 βs C
 
+/-- `close(β⃗, τ)`: close the free lifetimes `β⃗` of `τ`, which become the
+    lifetimes bound by a new outermost binder. -/
+@[typst "tclose" [true, true] false]
+def Value.closeBody (βs : List Lifetime) (τ : Value) : Value :=
+  τ.closeLft 0 βs
+
+/-- `close(β⃗, C)`: close the free lifetimes `β⃗` of the constraints `C`. -/
+@[typst "tclose" [true, true] false]
+def LftVarConstraint.closeBody (βs : List Lifetime) (C : List LftVarConstraint) :
+    List LftVarConstraint :=
+  LftVarConstraint.closeLft 0 βs C
+
 mutual
-/-- `lc(A, τ)`: every bound lifetime of `τ` (including those of the layout
+/-- `closed_in(A, τ)`: every bound lifetime of `τ` (including those of the layout
     annotations and of the constraints of its function pointers) refers to an
     existing binder, the arities of the binders enclosing `τ` being `A`
-    (innermost first). -/
-@[typst "plc" [true, true] false]
-def Value.LC (A : List Nat) : Value → Prop
+    (innermost first) (`doc/BC/04-lifetimes.typ`, § Bound lifetimes). -/
+@[typst "pclosedin" [true, true] false]
+def Value.ClosedIn (A : List Nat) : Value → Prop
   | .lit _ => True
   | .var _ => True
-  | .tuple τs => Values.LC A τs
-  | .mutBorrow α τ_p τ_c => LftVar.LC A α ∧ Value.LC A τ_p ∧ Value.LC A τ_c
-  | .shrBorrow α τ => LftVar.LC A α ∧ Value.LC A τ
-  | .mutLoan α τ => LftVar.LC A α ∧ Value.LC A τ
-  | .shrLoan α τ => LftVar.LC A α ∧ Value.LC A τ
+  | .tuple τs => Values.ClosedIn A τs
+  | .mutBorrow α τ_p τ_c => LftVar.ClosedIn A α ∧ Value.ClosedIn A τ_p ∧ Value.ClosedIn A τ_c
+  | .shrBorrow α τ => LftVar.ClosedIn A α ∧ Value.ClosedIn A τ
+  | .mutLoan α τ => LftVar.ClosedIn A α ∧ Value.ClosedIn A τ
+  | .shrLoan α τ => LftVar.ClosedIn A α ∧ Value.ClosedIn A τ
   | .resBorrow α τ_p β τ_f =>
-      LftVar.LC A α ∧ Value.LC A τ_p ∧ LftVar.LC A β ∧ Value.LC A τ_f
+      LftVar.ClosedIn A α ∧ Value.ClosedIn A τ_p ∧ LftVar.ClosedIn A β ∧ Value.ClosedIn A τ_f
   | .resLoan α τ_p τ_c β τ_f =>
-      LftVar.LC A α ∧ Value.LC A τ_p ∧ Value.LC A τ_c ∧
-        LftVar.LC A β ∧ Value.LC A τ_f
-  | .box τ => Value.LC A τ
-  | .adt _ αs τs => (∀ α ∈ αs, LftVar.LC A α) ∧ Values.LC A τs
-  | .cons _ _ τs υs => Values.LC A τs ∧ Values.LC A υs
-  | .bot τ => Value.LC A τ
+      LftVar.ClosedIn A α ∧ Value.ClosedIn A τ_p ∧ Value.ClosedIn A τ_c ∧
+        LftVar.ClosedIn A β ∧ Value.ClosedIn A τ_f
+  | .box τ => Value.ClosedIn A τ
+  | .adt _ αs τs => (∀ α ∈ αs, LftVar.ClosedIn A α) ∧ Values.ClosedIn A τs
+  | .cons _ _ τs υs => Values.ClosedIn A τs ∧ Values.ClosedIn A υs
+  | .bot τ => Value.ClosedIn A τ
   | .fnPtr n C τs τ =>
-      (∀ c ∈ C, LftVar.LC (n :: A) c.shorter ∧ LftVar.LC (n :: A) c.longer) ∧
-        Values.LC (n :: A) τs ∧ Value.LC (n :: A) τ
+      (∀ c ∈ C, LftVar.ClosedIn (n :: A) c.shorter ∧ LftVar.ClosedIn (n :: A) c.longer) ∧
+        Values.ClosedIn (n :: A) τs ∧ Value.ClosedIn (n :: A) τ
   | .symbolic _ _ => True
-  | .ifThenElse _ τ₀ τ₁ => Value.LC A τ₀ ∧ Value.LC A τ₁
+  | .ifThenElse _ τ₀ τ₁ => Value.ClosedIn A τ₀ ∧ Value.ClosedIn A τ₁
 
-/-- `lc(A, τ⃗)`, pointwise. -/
-@[typst "plc" [true, true] false]
-def Values.LC (A : List Nat) : List Value → Prop
+/-- `closed_in(A, τ⃗)`, pointwise. -/
+@[typst "pclosedin" [true, true] false]
+def Values.ClosedIn (A : List Nat) : List Value → Prop
   | [] => True
-  | τ :: τs => Value.LC A τ ∧ Values.LC A τs
+  | τ :: τs => Value.ClosedIn A τ ∧ Values.ClosedIn A τs
 end
 
-/-- A type is *closed* when it is locally closed under no binder: `lc([], τ)`. -/
-def Value.Closed (τ : Value) : Prop := τ.LC []
+/-- `closed(τ) ::= closed_in([], τ)`: `τ` has no dangling bound lifetimes. -/
+@[typst "pclosed" [true] false]
+def Value.Closed (τ : Value) : Prop := τ.ClosedIn []
+
+/-- `closed_in(A, C)`: the bound lifetimes of the constraints `C` refer to
+    existing binders. -/
+@[typst "pclosedin" [true, true] false]
+def LftVarConstraint.ClosedIn (A : List Nat) (C : List LftVarConstraint) : Prop :=
+  ∀ c ∈ C, LftVar.ClosedIn A c.shorter ∧ LftVar.ClosedIn A c.longer
+
+/-- `closed(C) ::= closed_in([], C)`: the constraints `C` have no dangling bound
+    lifetimes. -/
+@[typst "pclosed" [true] false]
+def LftVarConstraint.Closed (C : List LftVarConstraint) : Prop :=
+  LftVarConstraint.ClosedIn [] C
 
 /-- A variable binder for the pointer languages (LLBC / LLBCA): either a named variable
     or an anonymous temporary. The Borrow Calculus itself only uses named bindings — its

@@ -364,12 +364,12 @@ theorem VInv.pushFnPtr {Hv : Heap} {Ω_p : Env} {Ω : LLBC.Env} (h : VInv D S tm
       (.binding tmp φ :: Ω_p) (Ω.cons (.named tmp) (.fnPtr f τs)) := by
   obtain ⟨σ, hn⟩ := h.nInv
   have hlr : (LLBC.Value.fnPtr f τs).layout D =
-      some (f_d.sig 0 (List.replicate f_d.lifetimes.length none) τs).type := by
+      some (f_d.sig (LLBC.FunDecl.erasedArgs f_d) (LLBC.FunDecl.erasedLayoutArgs f_d) τs) := by
     simp only [LLBC.Value.layout]
     rw [hf]
     rfl
   have hll : (Value.fnPtr f τs).layout D =
-      some (f_d.sig 0 (List.replicate f_d.lifetimes.length none) τs).type := by
+      some (f_d.sig (LLBC.FunDecl.erasedArgs f_d) (LLBC.FunDecl.erasedLayoutArgs f_d) τs) := by
     simp only [Value.layout]
     rw [hf]
     rfl

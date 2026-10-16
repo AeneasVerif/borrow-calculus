@@ -54,7 +54,7 @@ inductive Rvalue where
   | binOp : BinOp → Operand → Operand → Rvalue
   | unOp : UnOp → Operand → Rvalue
   | new : Operand → Rvalue
-  /-- `f⟨for<n>; ℓ⃗; τ⃗⟩`: create a pointer to the function `f`, binding `n`
+  /-- `for<n> f⟨ℓ⃗, τ⃗⟩`: create a pointer to the function `f`, binding `n`
       lifetimes, instantiated with the lifetime arguments `ℓ⃗` (free lifetimes,
       or lifetimes `⟨0, m⟩` bound by the pointer type, with `m < n`) and the
       type arguments `τ⃗`. -/
