@@ -43,11 +43,11 @@ theorem source_match_folded
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl}
-    {αs : List (Option BC.LftVar)} {τs : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
     (S : Finset SymbolId) (hD : D.WellFormed)
     (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut (.adt T αs τs) π)
+    (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut (.adt T (αs.map BC.LftVar.ofOpt) τs) π)
     (hd : D.HasTypeDecl T T_d) :
     ∃ (c : Nat) (cons : Bool) (αs' : Option (List (Option Lifetime)))
       (τs' : List BC.Value) (vs : List Value) (π_v : Path),
@@ -60,15 +60,13 @@ theorem source_match_folded
           BC.Env.LayoutEquivalent D (E'.toBCWithSymbols η) Ω_r ∧
           (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
           FrameTransport E.outFrames E'.outFrames := by
-  obtain ⟨αs₀, rfl⟩ := lftVars_ofOpt_of_LC
-    (BC.Value.WellFormedV.adt_iff.mp (envAccess_wellFormed (actual_source_wellFormed hi ν) ha)).2.2
   obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hinj S
   rw [← hinput] at ha
   have ha₀ := ha.substSymbols η.symm
   simp only [toBCWithSymbols_perm_pullback, BC.Value.substSymbols] at ha₀
-  have hco : (do let a ← αs₀; pure (BC.LftVar.ofOpt a)) = αs₀.map BC.LftVar.ofOpt := by
+  have hco : (do let a ← αs; pure (BC.LftVar.ofOpt a)) = αs.map BC.LftVar.ofOpt := by
     clear ha ha₀
-    induction αs₀ with
+    induction αs with
     | nil => rfl
     | cons a l ih =>
         simp only [List.map_cons, ← ih]
@@ -83,7 +81,6 @@ theorem source_match_folded
   have hnew := unfold_cons_rename_layout η.symm hD hd hc
     (access_toBCWithSymbols_wellFormed η hi.core.wellFormedAndLive ha)
   obtain ⟨Ω_c, hwrite, hlayout⟩ := (BC.Env.LayoutEquivalent.refl E.toBC).write hnew hw₀
-  rw [← hco] at hwrite
   obtain ⟨E', href, hi', hb', hv', hf'⟩ :=
     refinePlace_frameTransport hD hi hv ha₀ hd hp hwrite
   have hout := env_layout_substSymbols hlayout η

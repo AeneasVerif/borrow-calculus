@@ -30,9 +30,9 @@ open BorrowCheck.LLBCA.FrozenForget
 theorem freshBelow_morphism {Γ : BC.LftCtx} {γ : Lifetime} :
     LftMorphism (killOptFree Γ) Γ (Γ.freshBelow γ) := by
   have hdead : ∀ {α}, BC.LftDead Γ α →
-      BC.LftDead (Γ.freshBelow γ) (BC.LftVar.mapFree (killOptFree Γ) α) := by
+      BC.LftDead (Γ.freshBelow γ) (killOptFree Γ α) := by
     intro α hd
-    rw [mapFree_killOptFree, killOpt_eq_endLifetime, BC.LftCtx.endLft, if_pos hd]
+    rw [killOptFree, if_pos hd]
     exact .empty
   have hle : ∀ {α β}, BC.LftLe Γ α β →
       BC.LftDead Γ α ∨ BC.LftLe (Γ.freshBelow γ) α β := by
@@ -54,8 +54,7 @@ theorem freshBelow_morphism {Γ : BC.LftCtx} {γ : Lifetime} :
   · have hβ : ¬ BC.LftDead Γ β := fun hd => hα (hd.leDead h)
     rcases hle h with hd | h'
     · exact absurd hd hα
-    · rw [mapFree_killOptFree, mapFree_killOptFree, killOpt_eq_endLifetime,
-        killOpt_eq_endLifetime, BC.LftCtx.endLft, if_neg hα, BC.LftCtx.endLft, if_neg hβ]
+    · rw [killOptFree, killOptFree, if_neg hα, if_neg hβ]
       exact h'
 
 /-- Valid lifetimes are fixed by ending the lifetimes dead in `Γ`. -/
@@ -87,41 +86,41 @@ theorem read_allValid {Γ : BC.LftCtx} {τ τ' : BC.Value} {Pi : BC.PathElems}
     (h : BC.Read τ Pi τ') : τ.AllValidLifetimes Γ → τ'.AllValidLifetimes Γ := by
   induction h with
   | base hp he => subst he; exact id
-  | derefBox hv hp hs ih => subst hv; simpa only [BC.Value.AllValidLifetimes] using ih
+  | derefBox hv hp hs ih => subst hv; simpa only [BC.Value.AllValidLifetimes_box] using ih
   | derefMutBorrow hv hp hs ih =>
       subst hv
       intro hw
-      simp only [BC.Value.AllValidLifetimes] at hw
+      rw [BC.Value.AllValidLifetimes_mutBorrow] at hw
       exact ih hw.2.2
   | derefShrBorrow hv hp hs ih =>
       subst hv
       intro hw
-      simp only [BC.Value.AllValidLifetimes] at hw
+      rw [BC.Value.AllValidLifetimes_shrBorrow] at hw
       exact ih hw.2
   | mutLoan hv hp hs ih =>
       subst hv
       intro hw
-      simp only [BC.Value.AllValidLifetimes] at hw
+      rw [BC.Value.AllValidLifetimes_mutLoan] at hw
       exact ih hw.2
   | shrLoan hv hp hs ih =>
       subst hv
       intro hw
-      simp only [BC.Value.AllValidLifetimes] at hw
+      rw [BC.Value.AllValidLifetimes_shrLoan] at hw
       exact ih hw.2
   | resLoan hv hp hs ih =>
       subst hv
       intro hw
-      simp only [BC.Value.AllValidLifetimes] at hw
+      rw [BC.Value.AllValidLifetimes_resLoan] at hw
       exact ih hw.2.2.2.1
   | fieldTuple hv hg hp hs ih =>
       subst hv
       intro hw
-      rw [BC.Value.AllValidLifetimes, BC.Values.allValid_iff] at hw
+      rw [BC.Value.AllValidLifetimes_tuple] at hw
       exact ih (hw _ (List.mem_of_getElem? hg))
   | fieldCons hv hg hp hs ih =>
       subst hv
       intro hw
-      rw [BC.Value.AllValidLifetimes, BC.Values.allValid_iff] at hw
+      rw [BC.Value.AllValidLifetimes_cons] at hw
       exact ih (hw _ (List.mem_of_getElem? hg))
 
 /-- A value accessed in a valid environment is valid. -/
@@ -150,22 +149,19 @@ theorem copy_allValid {Γ : BC.LftCtx} {Δ : BC.TyVarCtx} {τ τ' : BC.Value}
   | tuple hv hv' hlen _ ih =>
       subst hv hv'
       intro hw
-      rw [BC.Value.AllValidLifetimes, BC.Values.allValid_iff] at hw ⊢
+      rw [BC.Value.AllValidLifetimes_tuple] at hw ⊢
       intro τ hτ
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
       exact ih i (by omega) (hw _ (List.getElem_mem _))
   | shrLoan hv _ ih =>
       subst hv
       intro hw
-      have hw_u := hw
-      rw [BC.Value.AllValidLifetimes] at hw_u
-      exact ih hw_u.2
+      exact ih (BC.Value.AllValidLifetimes_shrLoan.mp hw).2
   | ifThenElse hv hv' _ _ ih₀ ih₁ =>
       subst hv hv'
       intro hw
-      have hw_u := hw
-      rw [BC.Value.AllValidLifetimes] at hw_u
-      exact (by rw [BC.Value.AllValidLifetimes]; exact ⟨ih₀ hw_u.1, ih₁ hw_u.2⟩)
+      have hw_u := BC.Value.AllValidLifetimes_ifThenElse.mp hw
+      exact BC.Value.AllValidLifetimes_ifThenElse.mpr ⟨ih₀ hw_u.1, ih₁ hw_u.2⟩
 
 /-- An operand evaluated in a valid environment has a valid value. -/
 theorem evalOp_value_allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} :
@@ -183,13 +179,11 @@ theorem evalOp_value_allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
   | lit hop hτ hΩ' =>
       intro _
       subst hτ
-      rw [BorrowCheck.BC.Value.AllValidLifetimes.eq_def]
-      trivial
+      exact BC.Value.AllValidLifetimes_lit.mpr trivial
   | literalValue hop hτ hΩ' =>
       intro _
       subst hτ
-      rw [BorrowCheck.BC.Value.AllValidLifetimes.eq_def]
-      trivial
+      simp
   | tuple hop hτ henvs h0 hlast htypes hsteps ih =>
       intro hΩ
       rename_i Ωs
@@ -202,7 +196,7 @@ theorem evalOp_value_allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
             intro hi
             exact (BC.EvalOp.freshBelow (γ := ⟨""⟩) (hsteps i (by omega))
               (ihi (by omega))).2
-      rw [BC.Value.AllValidLifetimes, BC.Values.allValid_iff]
+      rw [BC.Value.AllValidLifetimes_tuple]
       intro τ hτ
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
       exact ih i (by omega) (hvalid i (by omega))
@@ -218,7 +212,7 @@ theorem evalOp_value_allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
             intro hi
             exact (BC.EvalOp.freshBelow (γ := ⟨""⟩) (hsteps i (by omega))
               (ihi (by omega))).2
-      rw [BC.Value.AllValidLifetimes, BC.Values.allValid_iff]
+      rw [BC.Value.AllValidLifetimes_cons]
       intro τ hτ
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
       exact ih i (by omega) (hvalid i (by omega))
@@ -305,6 +299,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarC
       | derefMutBorrow hv' hp' ho' hinner' =>
             subst hv hp ho
             injection hv' with hα hτp hτc
+            rw [BC.LftVar.monadLift_inj] at hα
             injection hp' with _ hPi
             subst hα hτp hτc hPi ho'
             intro hwo Α
@@ -327,6 +322,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarC
       | mutLoan hv' hp' ho' hinner' =>
             subst hv hp ho
             injection hv' with hα hτ
+            rw [BC.LftVar.monadLift_inj] at hα
             injection hp' with _ hPi
             subst hα hτ hPi ho'
             intro hwo Α
@@ -349,6 +345,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarC
       | derefShrBorrow hv' hp' ho' hinner' =>
             subst hv hp ho
             injection hv' with hα hτ
+            rw [BC.LftVar.monadLift_inj] at hα
             injection hp' with _ hPi
             subst hα hτ hPi ho'
             intro hwo Α
@@ -371,6 +368,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarC
       | shrLoan hv' hp' ho' hinner' =>
             subst hv hp ho
             injection hv' with hα hτ
+            rw [BC.LftVar.monadLift_inj] at hα
             injection hp' with _ hPi
             subst hα hτ hPi ho'
             intro hwo Α
@@ -393,6 +391,7 @@ theorem write_subtype_congr {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarC
       | resLoan hv' hp' ho' hinner' =>
             subst hv hp ho
             injection hv' with hα hτp hτc hβ hτf
+            rw [BC.LftVar.monadLift_inj] at hα hβ
             injection hp' with _ hPi
             subst hα hτp hτc hβ hτf hPi ho'
             intro hwo Α

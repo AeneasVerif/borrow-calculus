@@ -9,15 +9,15 @@ public import BorrowCheck.BC.Proofs.SymbolsSubtyping
 namespace BorrowCheck.LLBCA.Call
 
 /-- The payload type read by a namespaced free operation is well formed in
-the original declaration and type-variable contexts. -/
+the original declaration and type-variable contexts, and closed. -/
 theorem free_payload_wellFormed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx}
     {Ω : Env} {ν : SymbolId → SymbolId} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π) :
-    τ.WellFormedL D Δ.toBC := by
-  have hbox : (BC.Value.box τ).WellFormedL D Δ.toBC := by
+    τ.WellFormedL D Δ.toBC ∧ τ.Closed := by
+  have hbox : (BC.Value.box τ).WellFormedL D Δ.toBC ∧ (BC.Value.box τ).Closed := by
     cases hacc with
     | @base i root Pi hfind hlook haccess hpath =>
         have hfind₀ : Ω.toBC.findVarPos p.var = some i := by
@@ -34,8 +34,11 @@ theorem free_payload_wellFormed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
             obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook_v
             have hv := (hwf.bindingsWf (b, v) hmem).toBC
             have hraw : raw.WellFormedL D Δ.toBC := hto ▸ hv
-            exact haccess.wellFormed (hroot ▸ hraw.substSymbols ν)
-  exact BC.Value.WellFormedL.box_iff.mp hbox
+            have hrawc : raw.Closed :=
+              hto ▸ ((hwf.bindingsWf (b, v) hmem).weak hwf.declsWf).toBC_closed
+            exact ⟨haccess.wellFormed (hroot ▸ hraw.substSymbols (BC.Value.ClosedIn.toLCv hrawc) ν),
+              haccess.closed (hroot ▸ BC.Value.ClosedIn.substSymbols ν hrawc)⟩
+  exact ⟨BC.Value.WellFormedL.box_iff.mp hbox.1, hbox.2⟩
 
 /-- Compatibility of a free operation survives pulling its accessed type back
 through a namespace, while the bottom layout remains unchanged. -/
@@ -46,9 +49,10 @@ theorem free_compat_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut (.box τ) π)
     (hcompat : BC.Compat D τ_b (.box τ)) (ρ : SymbolId → SymbolId) :
     BC.Compat D τ_b (.box (τ.substSymbols ρ)) := by
-  have hbox := BC.Value.WellFormedL.box_iff.mpr
-    (free_payload_wellFormed_of_namespace hwf hacc)
-  simpa only [BC.Value.substSymbols] using hcompat.trans (hbox.compat_substSymbols ρ)
+  obtain ⟨hτw, hτc⟩ := free_payload_wellFormed_of_namespace hwf hacc
+  have hbox := BC.Value.WellFormedL.box_iff.mpr hτw
+  simpa only [BC.Value.substSymbols] using
+    hcompat.trans (hbox.compat_substSymbols (BC.Value.ClosedIn.toLCv hτc) ρ)
 
 /-- The actual free operation retains the box contents anonymously, without
 altering any caller frame or any original opaque payload. -/

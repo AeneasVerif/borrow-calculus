@@ -1554,57 +1554,93 @@ theorem Value.WellFormed.fnPtr_mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.L
     sorry
 
 /-- Deep frozen BC types remain frozen when the frozen set grows. -/
-private theorem BCValueAllFrozenDeep.mono {Γ Γ' : LftCtx} {τ : BC.Value}
-    (hΓΓ' : Γ.frozen ⊆ Γ'.frozen)
-    (h : BCValueAllFrozenDeep Γ τ) :
-    BCValueAllFrozenDeep Γ' τ := by
-  have hopt : ∀ {α : Option Lifetime}, BC.LftFrozenOpt Γ α → BC.LftFrozenOpt Γ' α := by
-    intro α hα
+private theorem BCValueAllFrozenDeep.mono_core :
+    ∀ (τ : BC.Value) {Γ Γ' : LftCtx}, Γ.frozen ⊆ Γ'.frozen →
+      BCValueAllFrozenDeep Γ τ → BCValueAllFrozenDeep Γ' τ := by
+  have hopt : ∀ {Γ Γ' : LftCtx} {α : Option Lifetime}, Γ.frozen ⊆ Γ'.frozen →
+      BC.LftFrozenOpt Γ α → BC.LftFrozenOpt Γ' α := by
+    intro Γ Γ' α hΓΓ' hα
     rcases α with _ | a
     · exact hα.elim
     · exact hΓΓ' hα
-  induction τ using BC.Value.induct with
-  | symbolic s l => simp only [BCValueAllFrozenDeep]
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [BCValueAllFrozenDeep] at h ⊢
-      exact ⟨ih₀ h.1, ih₁ h.2⟩
-  | lit => simp only [BCValueAllFrozenDeep]
-  | var => simp only [BCValueAllFrozenDeep]
-  | tuple τs ihs =>
-      simp only [BCValueAllFrozenDeep] at h ⊢
-      intro τ hmem
-      exact ihs τ hmem (h τ hmem)
-  | mutBorrow α τ_p τ_c ihp ihc =>
-      simp only [BCValueAllFrozenDeep] at h ⊢
-      exact ⟨hopt h.1, ihp h.2.1, ihc h.2.2⟩
-  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
-      simp only [BCValueAllFrozenDeep] at h ⊢
-      exact ⟨hopt h.1, hopt h.2.1, ihp h.2.2.1, ihc h.2.2.2.1, ihf h.2.2.2.2⟩
-  | resBorrow α τ_p β τ_f ihp ihf =>
-      simp only [BCValueAllFrozenDeep] at h ⊢
-      exact ⟨hopt h.1, hopt h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
-  | shrBorrow α τ ih
-  | mutLoan α τ ih
-  | shrLoan α τ ih =>
-      simp only [BCValueAllFrozenDeep] at h ⊢
-      exact ⟨hopt h.1, ih h.2⟩
-  | box τ ih =>
-      simp only [BCValueAllFrozenDeep] at h ⊢
-      exact ih h
-  | bot τ ih =>
-      simp only [BCValueAllFrozenDeep]
-  | adt _ αs τs ihs =>
-      simp only [BCValueAllFrozenDeep] at h ⊢
-      exact ⟨fun α hα => hopt (h.1 α hα), fun τ hτ => ihs τ hτ (h.2 τ hτ)⟩
-  | cons _ _ τs υs ihτ ihυ =>
-      simp only [BCValueAllFrozenDeep] at h ⊢
-      exact fun υ hυ => ihυ υ hυ (h υ hυ)
-  | fnPtr _ C τs τ ihs ih =>
-      -- TODO(convention-fix): the binder is opened at lifetimes fresh for `Γ`, which
-      -- need not be fresh for `Γ'`; re-choosing them needs the invariance of
-      -- `BCValueAllFrozenDeep` under renaming along a permutation (as
-      -- `BC.Value.AllValidLifetimes.fnPtr_forall` in `BC/Proofs/Equivariance`).
-      sorry
+  refine BC.Value.induct_open (motive := fun τ => ∀ {Γ Γ' : LftCtx}, Γ.frozen ⊆ Γ'.frozen →
+      BCValueAllFrozenDeep Γ τ → BCValueAllFrozenDeep Γ' τ) ?lit ?var ?tuple ?mutBorrow
+    ?shrBorrow ?mutLoan ?shrLoan ?resLoan ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic
+    ?ifThenElse
+  case lit => intros; simp only [BCValueAllFrozenDeep]
+  case var => intros; simp only [BCValueAllFrozenDeep]
+  case bot => intros; simp only [BCValueAllFrozenDeep]
+  case symbolic => intros; simp only [BCValueAllFrozenDeep]
+  case ifThenElse =>
+    intro s τ₀ τ₁ ih₀ ih₁ Γ Γ' hΓΓ' h
+    simp only [BCValueAllFrozenDeep] at h ⊢
+    exact ⟨ih₀ hΓΓ' h.1, ih₁ hΓΓ' h.2⟩
+  case tuple =>
+    intro τs ihs Γ Γ' hΓΓ' h
+    simp only [BCValueAllFrozenDeep] at h ⊢
+    exact fun τ hmem => ihs τ hmem hΓΓ' (h τ hmem)
+  case mutBorrow =>
+    intro α τ_p τ_c ihp ihc Γ Γ' hΓΓ' h
+    simp only [BCValueAllFrozenDeep] at h ⊢
+    exact ⟨hopt hΓΓ' h.1, ihp hΓΓ' h.2.1, ihc hΓΓ' h.2.2⟩
+  case resLoan =>
+    intro α τ_p τ_c β τ_f ihp ihc ihf Γ Γ' hΓΓ' h
+    simp only [BCValueAllFrozenDeep] at h ⊢
+    exact ⟨hopt hΓΓ' h.1, hopt hΓΓ' h.2.1, ihp hΓΓ' h.2.2.1, ihc hΓΓ' h.2.2.2.1,
+      ihf hΓΓ' h.2.2.2.2⟩
+  case resBorrow =>
+    intro α τ_p β τ_f ihp ihf Γ Γ' hΓΓ' h
+    simp only [BCValueAllFrozenDeep] at h ⊢
+    exact ⟨hopt hΓΓ' h.1, hopt hΓΓ' h.2.1, ihp hΓΓ' h.2.2.1, ihf hΓΓ' h.2.2.2⟩
+  case shrBorrow =>
+    intro α τ ih Γ Γ' hΓΓ' h
+    simp only [BCValueAllFrozenDeep] at h ⊢
+    exact ⟨hopt hΓΓ' h.1, ih hΓΓ' h.2⟩
+  case mutLoan =>
+    intro α τ ih Γ Γ' hΓΓ' h
+    simp only [BCValueAllFrozenDeep] at h ⊢
+    exact ⟨hopt hΓΓ' h.1, ih hΓΓ' h.2⟩
+  case shrLoan =>
+    intro α τ ih Γ Γ' hΓΓ' h
+    simp only [BCValueAllFrozenDeep] at h ⊢
+    exact ⟨hopt hΓΓ' h.1, ih hΓΓ' h.2⟩
+  case box =>
+    intro τ ih Γ Γ' hΓΓ' h
+    simp only [BCValueAllFrozenDeep] at h ⊢
+    exact ih hΓΓ' h
+  case adt =>
+    intro T αs τs ihs Γ Γ' hΓΓ' h
+    simp only [BCValueAllFrozenDeep] at h ⊢
+    exact ⟨fun α hα => hopt hΓΓ' (h.1 α hα), fun τ hτ => ihs τ hτ hΓΓ' (h.2 τ hτ)⟩
+  case cons =>
+    intro T n τs υs _ ihυ Γ Γ' hΓΓ' h
+    simp only [BCValueAllFrozenDeep] at h ⊢
+    exact fun υ hυ => ihυ υ hυ hΓΓ' (h υ hυ)
+  case fnPtr =>
+    intro n C τs τ _ _ ihop Γ Γ' hΓΓ' h
+    obtain ⟨βs, hfr⟩ := BC.Fresh.exists
+      (Γ.lifetimes ∪ Γ'.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) n
+    obtain ⟨hC, hfz, hτs, hτ⟩ := h.fnPtr_forall (hfr.mono (by
+      intro x hx
+      simp only [Finset.mem_union] at hx ⊢
+      tauto))
+    have hmono : (Γ.addFrozen βs).frozen ⊆ (Γ'.addFrozen βs).frozen := by
+      intro x hx
+      simp only [BC.LftCtx.addFrozen, Finset.mem_union] at hx ⊢
+      exact hx.imp_left (fun h => hΓΓ' h)
+    simp only [BCValueAllFrozenDeep]
+    refine ⟨βs, hfr.mono (by
+      intro x hx
+      simp only [Finset.mem_union] at hx ⊢
+      tauto), hC, fun α hα => hmono (hfz α hα), fun τ' hτ' => ?_, ?_⟩
+    · exact (ihop 0 (βs.map some)).1 τ' hτ' hmono (hτs τ' hτ')
+    · exact (ihop 0 (βs.map some)).2 hmono hτ
+
+private theorem BCValueAllFrozenDeep.mono {Γ Γ' : LftCtx} {τ : BC.Value}
+    (hΓΓ' : Γ.frozen ⊆ Γ'.frozen)
+    (h : BCValueAllFrozenDeep Γ τ) :
+    BCValueAllFrozenDeep Γ' τ :=
+  BCValueAllFrozenDeep.mono_core τ hΓΓ' h
 
 /-- Frozen LLBCα values remain frozen when the frozen set grows. -/
 theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}

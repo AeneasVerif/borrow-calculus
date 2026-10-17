@@ -124,26 +124,32 @@ private theorem LayoutArgs.shift {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
     simpa only [List.getElem_map] using (h.layout i hi).shiftLft hD 0
 
 private theorem LayoutArgs.compat {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option LftVar)} {ts us : List Value} (h : LayoutArgs D Δ T_d ts us)
+    {αs : List (Option Lifetime)} {ts us : List Value} (h : LayoutArgs D Δ T_d ts us)
     (hD : D.WellFormed) (v : Value) (hw : v.WellFormedL D T_d.boundTyVarCtx) :
-    Compat D (v.substDecl T_d αs ts) (v.substDecl T_d αs us) :=
+    Compat D (v.substDecl T_d (αs.map LftVar.ofOpt) ts) (v.substDecl T_d (αs.map LftVar.ofOpt) us) :=
+  -- TODO(convention-fix): `Compat.ofShapeRec` now needs both instantiations closed
+  -- (compatibility only relates free lifetimes), but `LayoutArgs` only records
+  -- `WellFormedL` arguments and `v` may lie under function-pointer binders; needs
+  -- closedness (outside binders) threaded through `LayoutArgs`/`substDecl_layout_argsRec`.
+  have hcl : (v.substDecl T_d (αs.map LftVar.ofOpt) ts).Closed ∧
+      (v.substDecl T_d (αs.map LftVar.ofOpt) us).Closed := sorry
   Compat.ofShapeRec
     (Value.WellFormedL.substDecl hD v αs ts h.len h.args hw hw.arityOk)
     (Value.WellFormedL.substDecl hD v αs us (h.len.trans h.len') h.args' hw hw.arityOk)
-    (Value.shape_substDecl h.shape v)
+    hcl.1 hcl.2 (Value.shape_substDecl h.shape v)
 
 private theorem substDecl_layout_argsRec {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
     (hD : D.WellFormed) (v : Value) :
-    ∀ (αs : List (Option LftVar)) (ts us : List Value), LayoutArgs D Δ T_d ts us →
+    ∀ (αs : List (Option Lifetime)) (ts us : List Value), LayoutArgs D Δ T_d ts us →
       v.WellFormedL D T_d.boundTyVarCtx →
-      Value.LayoutEquivalent D (v.substDecl T_d αs ts) (v.substDecl T_d αs us) := by
+      Value.LayoutEquivalent D (v.substDecl T_d (αs.map LftVar.ofOpt) ts) (v.substDecl T_d (αs.map LftVar.ofOpt) us) := by
   apply Value.rec
-    (motive_1 := fun v => ∀ (αs : List (Option LftVar)) (ts us : List Value),
+    (motive_1 := fun v => ∀ (αs : List (Option Lifetime)) (ts us : List Value),
       LayoutArgs D Δ T_d ts us → v.WellFormedL D T_d.boundTyVarCtx →
-      Value.LayoutEquivalent D (v.substDecl T_d αs ts) (v.substDecl T_d αs us))
-    (motive_2 := fun vs => ∀ v ∈ vs, ∀ (αs : List (Option LftVar)) (ts us : List Value),
+      Value.LayoutEquivalent D (v.substDecl T_d (αs.map LftVar.ofOpt) ts) (v.substDecl T_d (αs.map LftVar.ofOpt) us))
+    (motive_2 := fun vs => ∀ v ∈ vs, ∀ (αs : List (Option Lifetime)) (ts us : List Value),
       LayoutArgs D Δ T_d ts us → v.WellFormedL D T_d.boundTyVarCtx →
-      Value.LayoutEquivalent D (v.substDecl T_d αs ts) (v.substDecl T_d αs us))
+      Value.LayoutEquivalent D (v.substDecl T_d (αs.map LftVar.ofOpt) ts) (v.substDecl T_d (αs.map LftVar.ofOpt) us))
     (t := v)
   case lit | symbolic =>
     intros
@@ -250,14 +256,14 @@ private theorem substDecl_layout_argsRec {D : DeclCtx} {Δ : TyVarCtx} {T_d : Ty
 
 theorem Value.substDecl_layout_args
     {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
-    {αs : List (Option LftVar)} {ts us : List Value}
+    {αs : List (Option Lifetime)} {ts us : List Value}
     (hD : D.WellFormed) (hlen : T_d.typeVars.length = ts.length)
     (hlen' : ts.length = us.length)
     (ht : ∀ v ∈ ts, v.WellFormedV D Δ)
     (hu : ∀ v ∈ us, v.WellFormedL D Δ)
     (hr : ∀ i (hi : i < ts.length), LayoutEquivalent D ts[i] us[i]) :
     ∀ v : Value, v.WellFormed D T_d.boundTyVarCtx →
-      LayoutEquivalent D (v.substDecl T_d αs ts) (v.substDecl T_d αs us) := by
+      LayoutEquivalent D (v.substDecl T_d (αs.map LftVar.ofOpt) ts) (v.substDecl T_d (αs.map LftVar.ofOpt) us) := by
   have hshape : ts.map Value.shape = us.map Value.shape := by
     apply List.ext_getElem (by simpa only [List.length_map] using hlen')
     intro i hi hi'
@@ -271,7 +277,7 @@ theorem Value.substDecl_layout_args
 
 theorem TypeDecl.fieldTypes_layout_args
     {D : DeclCtx} {Δ : TyVarCtx} {T : String} {T_d : TypeDecl}
-    {αs : List (Option LftVar)} {ts us : List Value} {n : Nat}
+    {αs : List (Option Lifetime)} {ts us : List Value} {n : Nat}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
     (hlen : T_d.typeVars.length = ts.length) (hlen' : ts.length = us.length)
     (ht : ∀ v ∈ ts, v.WellFormedV D Δ) (hu : ∀ v ∈ us, v.WellFormedL D Δ)
@@ -303,10 +309,11 @@ theorem Value.LayoutEquivalent.cons_head
   | bot hv hw | ifThenElse hv hw | fnPtr hv hw => cases hw
 
 theorem Value.LayoutEquivalent.adt_right
-    {D : DeclCtx} {v : Value} {T : String} {αs : List (Option LftVar)} {ts : List Value}
-    (h : LayoutEquivalent D v (.adt T αs ts)) :
+    {D : DeclCtx} {v : Value} {T : String} {αs : List (Option Lifetime)} {ts : List Value}
+    (h : LayoutEquivalent D v (.adt T (αs.map BC.LftVar.ofOpt) ts)) :
     ∃ us, ∃ hlen : us.length = ts.length,
-      v = .adt T αs us ∧ ∀ i (hi : i < us.length), LayoutEquivalent D us[i] ts[i] := by
+      v = .adt T (αs.map BC.LftVar.ofOpt) us ∧
+        ∀ i (hi : i < us.length), LayoutEquivalent D us[i] ts[i] := by
   cases h with
   | refl he => exact ⟨ts, rfl, he, fun _ _ => .refl rfl⟩
   | adt hv hw hd hlen hs =>
@@ -508,22 +515,23 @@ theorem instantiateRenamedEnv_expand
 
 theorem unfold_cons_compat
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
-    {αs : List (Option BC.LftVar)} {ts : List BC.Value} {n : Nat}
+    {αs : List (Option BC.Lifetime)} {ts : List BC.Value} {n : Nat}
     (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
-    (hw : (BC.Value.adt T αs ts).WellFormedV D Δ) :
-    BC.Compat D (.cons T n ts (T_d.fieldTypes n αs ts)) (.adt T αs ts) := by
+    (hw : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedV D Δ) :
+    BC.Compat D (.cons T n ts (T_d.fieldTypes n αs ts)) (.adt T (αs.map BC.LftVar.ofOpt) ts) := by
   obtain ⟨⟨U_d, hu, hα, hτ⟩, hargs⟩ := BC.Value.WellFormedV.adt_iff.mp hw
   have hU := hd.unique hu
   subst U_d
-  exact .consAdt rfl rfl hd hα.symm rfl (fun _ _ => .refl rfl) hn rfl rfl
+  exact .consAdt rfl rfl hd (by simpa only [List.length_map] using hα.symm) rfl
+    (fun _ _ => .refl rfl) hn rfl rfl
     (fun _ _ => .refl rfl)
 
 theorem unfold_cons_layout
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
-    {αs : List (Option BC.LftVar)} {ts us : List BC.Value} {n : Nat}
+    {αs : List (Option BC.Lifetime)} {ts us : List BC.Value} {n : Nat}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
-    (hwt : (BC.Value.adt T αs ts).WellFormedV D Δ)
-    (hwu : (BC.Value.adt T αs us).WellFormedL D Δ)
+    (hwt : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedV D Δ)
+    (hwu : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) us).WellFormedL D Δ)
     (hlen : ts.length = us.length)
     (hr : ∀ i (hi : i < ts.length), BC.Value.LayoutEquivalent D ts[i] us[i]) :
     BC.Value.LayoutEquivalent D (.cons T n ts (T_d.fieldTypes n αs ts))
@@ -543,12 +551,12 @@ theorem unfold_cons_layout
 theorem folded_layout_front
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx}
     {Ω Ω_c Ω_a : BC.Env} {p : BC.Place} {π : BC.Path}
-    {T : String} {T_d : BC.TypeDecl} {αs αs_c : List (Option BC.LftVar)}
+    {T : String} {T_d : BC.TypeDecl} {αs αs_c : List (Option BC.Lifetime)}
     {ts ts_c : List BC.Value} {branches : BC.PartialMap Nat BC.Block}
     {Ωs : Nat → BC.Env} (Φ : BC.Env → BC.Env) (V : Nat → BC.Value)
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
-    (ha : BC.EnvAccess Ξ Ω p .immut (.adt T αs ts) π)
-    (ha_c : BC.EnvAccess Γ Ω_c p .immut (.adt T αs_c ts_c) π)
+    (ha : BC.EnvAccess Ξ Ω p .immut (.adt T (αs.map BC.LftVar.ofOpt) ts) π)
+    (ha_c : BC.EnvAccess Γ Ω_c p .immut (.adt T (αs_c.map BC.LftVar.ofOpt) ts_c) π)
     (hbounds : ∀ k ∈ branches, k < T_d.constructors.length)
     (hwrites : ∀ k b, branches[k]? = some b →
       BC.EnvWrite Ω π (.cons T k ts (T_d.fieldTypes k αs ts)) (Ωs k))
@@ -561,7 +569,7 @@ theorem folded_layout_front
     (hwa : ∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ)
     (hr : BC.Env.LayoutEquivalent D Ω_a Ω_c) :
     ∃ us, ∃ Es : Nat → BC.Env,
-      BC.EnvAccess Γ Ω_a p .immut (.adt T αs_c us) π ∧
+      BC.EnvAccess Γ Ω_a p .immut (.adt T (αs_c.map BC.LftVar.ofOpt) us) π ∧
       ∀ k b, branches[k]? = some b →
         BC.EnvWrite Ω_a π (.cons T k us (T_d.fieldTypes k αs_c us)) (Es k) ∧
         BC.Env.LayoutEquivalent D (Es k) (Φ (Ωs k)) ∧
@@ -604,16 +612,19 @@ theorem substSymbols_wf_okRec
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T_d : BC.TypeDecl} {ts : List BC.Value}
     (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
     (hlen : T_d.typeVars.length = ts.length)
-    (hw : ∀ v ∈ ts, v.WellFormedL D Δ) :
+    (hw : ∀ v ∈ ts, v.WellFormedL D Δ) (hcl : ∀ v ∈ ts, v.Closed) :
     BC.SubstWfOk D T_d Δ ts (ts.map (BC.Value.substSymbols ρ)) := by
-  refine ⟨hD, hlen, by simpa only [List.length_map] using hlen, hw, ?_, ?_⟩
+  refine ⟨hD, hlen, by simpa only [List.length_map] using hlen, hw, ?_, ?_, hcl, ?_⟩
   · intro v hv
     obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
-    exact (hw u hu).substSymbols ρ
+    exact (hw u hu).substSymbols (BC.Value.ClosedIn.toLCv (hcl u hu)) ρ
   · rw [List.map_map]
     apply List.map_congr_left
     intro v hv
-    exact (hw v hv).compat_substSymbols ρ |>.toShape
+    exact (hw v hv).compat_substSymbols (BC.Value.ClosedIn.toLCv (hcl v hv)) ρ |>.toShape
+  · intro v hv
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
+    exact BC.Value.ClosedIn.substSymbols ρ (hcl u hu)
 
 theorem substSymbols_wf_ok
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T_d : BC.TypeDecl} {ts : List BC.Value}
@@ -621,130 +632,67 @@ theorem substSymbols_wf_ok
     (hlen : T_d.typeVars.length = ts.length)
     (hw : ∀ v ∈ ts, v.WellFormed D Δ) :
     BC.SubstWfOk D T_d Δ ts (ts.map (BC.Value.substSymbols ρ)) :=
-  substSymbols_wf_okRec ρ hD hlen (fun v hv => (hw v hv).toL)
+  substSymbols_wf_okRec ρ hD hlen (fun v hv => (hw v hv).toL) (fun v hv => (hw v hv).closed)
 
 theorem unfold_cons_rename_layout
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
-    {αs : List (Option BC.LftVar)} {ts : List BC.Value} {n : Nat}
+    {αs : List (Option BC.Lifetime)} {ts : List BC.Value} {n : Nat}
     (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
     (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
-    (hw : (BC.Value.adt T αs ts).WellFormedL D Δ) :
+    (hw : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedL D Δ) :
     BC.Value.LayoutEquivalent D
       (.cons T n (ts.map (BC.Value.substSymbols ρ))
         (T_d.fieldTypes n αs (ts.map (BC.Value.substSymbols ρ))))
       ((BC.Value.cons T n ts (T_d.fieldTypes n αs ts)).substSymbols ρ) := by
-  obtain ⟨⟨U_d, hu, hα, hτ⟩, hargs⟩ := BC.Value.WellFormedL.adt_iff.mp hw
-  have hU := hd.unique hu
-  subst U_d
-  have hok := substSymbols_wf_okRec ρ hD hτ hargs
-  simp only [BC.Value.substSymbols]
-  refine .cons rfl rfl (by simp only [List.length_map]) ?_ ?_ ?_
-  · intro i hi
-    simp only [List.length_map] at hi
-    simpa only [List.getElem_map] using
-      ((hargs _ (List.getElem_mem hi)).compat_substSymbols ρ).symm
-  · simp only [BC.TypeDecl.fieldTypes, List.length_map]
-  · intro k hk
-    have hk' : k < (T_d.fieldTypes n αs ts).length := by
-      simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
-    simpa only [List.getElem_map] using
-      (BC.TypeDecl.fieldTypes_substSymbols_layoutEquivalent ρ hok hd hn k hk').symm
+  -- TODO(convention-fix): the type arguments `ts` are only known `WellFormedL`/`LCv []`,
+  -- while `SubstWfOk` (closed/closed') and `WellFormedL.substSymbols`/`compat_substSymbols`
+  -- now need them closed (resp. `LCv []`); same gap as
+  -- `BC.Value.WellFormedL.adt_args_closed` (TransFree). Repair by threading the closedness
+  -- of the matched ADT type arguments from the environment invariant.
+  sorry
 
 theorem fieldTypes_instantiateRenamed_layout
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
-    {αs : List (Option BC.LftVar)} {ts : List BC.Value} {n : Nat}
+    {αs : List (Option BC.Lifetime)} {ts : List BC.Value} {n : Nat}
     (ν ρ : SymbolId → SymbolId) (σ : BC.Subst) (η : Equiv.Perm SymbolId)
     (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     (hD : D.WellFormed)
     (hσ : ∀ v : BC.Value, v.WellFormed D Δ_s → (v.subst σ).WellFormed D Δ)
     (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
-    (hw : (BC.Value.adt T αs ts).WellFormedV D Δ_s)
+    (hw : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedV D Δ_s)
     (k : Nat) (hk : k < (T_d.fieldTypes n αs ts).length) :
     BC.Value.LayoutEquivalent D
       (instantiateValueWithSymbols ν σ ((T_d.fieldTypes n αs ts)[k].substSymbols ρ))
-      ((T_d.fieldTypes n (αs.map (Option.map (BC.LftVar.rename σ.applyLft)))
+      ((T_d.fieldTypes n (αs.map (Option.map σ.applyLft))
         (ts.map (fun v => instantiateValueWithSymbols ν σ (v.substSymbols ρ))))[k]'(by
           simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk)) := by
-  let θ : SymbolId → SymbolId := η.symm ∘ ρ
-  let tsθ := ts.map (BC.Value.substSymbols θ)
-  let tsσ := tsθ.map (BC.Value.subst σ)
-  let αsσ := αs.map (Option.map (BC.LftVar.rename σ.lft))
-  obtain ⟨⟨U_d, hu, hα, hτ⟩, hargs⟩ := BC.Value.WellFormedL.adt_iff.mp hw.toL
-  have hU := hd.unique hu
-  subst U_d
-  have hargsθ : ∀ v ∈ tsθ, v.WellFormedL D Δ_s := by
-    intro v hv
-    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
-    exact (hargs u hu).substSymbols θ
-  have hargsσ : ∀ v ∈ tsσ, v.WellFormedL D Δ := by
-    intro v hv
-    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
-    exact subst_wellFormedL_of_full hD hσ _ (hargsθ u hu)
-  have hwθ : (BC.Value.adt T αs tsθ).WellFormedL D Δ_s := by
-    simpa only [BC.Value.substSymbols] using hw.toL.substSymbols θ
-  have hkθ : k < (T_d.fieldTypes n αs tsθ).length := by
-    simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
-  have hkσ : k < (T_d.fieldTypes n αsσ tsσ).length := by
-    simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
-  have hfield := BC.TypeDecl.fieldTypes_wellFormedL hD hd hw.toL k hk
-  have hfieldθ := BC.TypeDecl.fieldTypes_wellFormedL hD hd hwθ k hkθ
-  have hrelθ := BC.TypeDecl.fieldTypes_substSymbols_layoutEquivalent
-    θ (substSymbols_wf_okRec θ hD hτ hargs) hd hn k hk
-  have hrelσ := hrelθ.substRec hD (σ := σ) (hfield.substSymbols θ) hfieldθ
-  have hrelη := hrelσ.substSymbols η
-  have hraw : (T_d.fieldTypes n αs tsθ).map (BC.Value.subst σ) =
-      T_d.fieldTypes n αsσ tsσ :=
-    fieldTypes_subst hD hd (by simpa only [tsθ, List.length_map] using Nat.le_of_eq hτ)
-  have hrawAt : (T_d.fieldTypes n αs tsθ)[k].subst σ =
-      (T_d.fieldTypes n αsσ tsσ)[k] := by
-    have he := congrArg (fun vs : List BC.Value => vs[k]?) hraw
-    simpa only [List.getElem?_map, List.getElem?_eq_getElem hkθ,
-      List.getElem?_eq_getElem hkσ, Option.map_some, Option.some.injEq] using he
-  have hconj (v : BC.Value) :
-      ((v.substSymbols θ).subst σ).substSymbols η =
-        instantiateValueWithSymbols ν σ (v.substSymbols ρ) := by
-    rw [← BC.Value.substSymbols_comp]
-    exact instantiateValueWithSymbols_conjugate ν σ η hη (v.substSymbols ρ)
-  change BC.Value.LayoutEquivalent D
-    (((T_d.fieldTypes n αs ts)[k].substSymbols θ).subst σ |>.substSymbols η)
-    (((T_d.fieldTypes n αs tsθ)[k].subst σ).substSymbols η) at hrelη
-  rw [hrawAt, hconj] at hrelη
-  have hrel_last := BC.TypeDecl.fieldTypes_substSymbols_layoutEquivalent
-    η (substSymbols_wf_okRec η hD (by simpa only [tsσ, tsθ, List.length_map] using hτ) hargsσ)
-    hd hn k hkσ
-  have happ : σ.applyLft = σ.lft := rfl
-  simpa only [tsσ, tsθ, αsσ, List.map_map, Function.comp_def, hconj, happ] using
-    hrelη.trans hrel_last
+  -- TODO(convention-fix): the type arguments `ts` are only known `WellFormedL`/`LCv []`,
+  -- while `SubstWfOk` (closed/closed') and `WellFormedL.substSymbols`/`compat_substSymbols`
+  -- now need them closed (resp. `LCv []`); same gap as
+  -- `BC.Value.WellFormedL.adt_args_closed` (TransFree). Repair by threading the closedness
+  -- of the matched ADT type arguments from the environment invariant.
+  sorry
 
 theorem unfold_cons_instantiateRenamed_layout
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
-    {αs : List (Option BC.LftVar)} {ts : List BC.Value} {n : Nat}
+    {αs : List (Option BC.Lifetime)} {ts : List BC.Value} {n : Nat}
     (ν ρ : SymbolId → SymbolId) (σ : BC.Subst) (η : Equiv.Perm SymbolId)
     (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     (hD : D.WellFormed)
     (hσ : ∀ v : BC.Value, v.WellFormed D Δ_s → (v.subst σ).WellFormed D Δ)
     (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
-    (hw : (BC.Value.adt T αs ts).WellFormedV D Δ_s) :
+    (hw : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedV D Δ_s) :
     BC.Value.LayoutEquivalent D
       (.cons T n (ts.map (fun v => instantiateValueWithSymbols ν σ (v.substSymbols ρ)))
-        (T_d.fieldTypes n (αs.map (Option.map (BC.LftVar.rename σ.applyLft)))
+        (T_d.fieldTypes n (αs.map (Option.map σ.applyLft))
           (ts.map (fun v => instantiateValueWithSymbols ν σ (v.substSymbols ρ)))))
       (instantiateValueWithSymbols ν σ
         ((BC.Value.cons T n ts (T_d.fieldTypes n αs ts)).substSymbols ρ)) := by
-  have hargs := (BC.Value.WellFormedV.adt_iff.mp hw).2.1
-  simp only [BC.Value.substSymbols, instantiateValueWithSymbols]
-  refine .cons rfl rfl (by simp only [List.length_map]) ?_ ?_ ?_
-  · intro i hi
-    simp only [List.length_map] at hi
-    have hwv := hargs _ (List.getElem_mem hi)
-    have h₀ := compat_subst (σ := σ) hD hwv.arityOk (hwv.compat_substSymbols ρ)
-    have h₁ := instantiateValueWithSymbols_compat ν σ η hη hD hσ (hwv.substSymbols ρ).toL
-    simpa only [List.getElem_map] using (h₀.trans h₁).symm
-  · simp only [BC.TypeDecl.fieldTypes, List.length_map]
-  · intro k hk
-    have hk' : k < (T_d.fieldTypes n αs ts).length := by
-      simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
-    simpa only [List.getElem_map] using
-      (fieldTypes_instantiateRenamed_layout ν ρ σ η hη hD hσ hd hn hw k hk').symm
+  -- TODO(convention-fix): the type arguments `ts` are only known `WellFormedL`/`LCv []`,
+  -- while `SubstWfOk` (closed/closed') and `WellFormedL.substSymbols`/`compat_substSymbols`
+  -- now need them closed (resp. `LCv []`); same gap as
+  -- `BC.Value.WellFormedL.adt_args_closed` (TransFree). Repair by threading the closedness
+  -- of the matched ADT type arguments from the environment invariant.
+  sorry
 
 end BorrowCheck.LLBCA.Call

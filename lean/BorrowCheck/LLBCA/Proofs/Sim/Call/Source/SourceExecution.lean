@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceLayout
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSwitch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSymbolicSwitch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCalls
+public import BorrowCheck.LLBCA.Proofs.ExpandGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtr
 
 @[expose] public section
@@ -270,10 +271,12 @@ private theorem source_statement_step
                 · simp only [BC.Statement.subst, substLitBranches_eq_map,
                     substFallback_eq_map, Option.map_some]
                 · exact hbranch
-      | switchSymbolic he hdom hget_true hget_false hacc htrue hfalse hout =>
+      | switchSymbolic he hdom hget_true hget_false hacc hexp_true htrue hexp_false hfalse hout =>
           injection he with hp hbranches hfall
           subst hp; subst hbranches; subst hfall
-          rename_i π s b_true b_false Out_true Out_false
+          rename_i π s b_true b_false Ω_true Ω_false Out_true Out_false
+          rw [BC.Env.Expand.eq_expandFn hexp_true] at htrue
+          rw [BC.Env.Expand.eq_expandFn hexp_false] at hfalse
           obtain ⟨τ_a, hacc_a, hlayout⟩ :=
             source_access_layout ht hinj₀ hsig hw hb hacc
           simp only [substCapa, instantiateValueWithSymbols] at hacc_a hlayout
@@ -368,7 +371,11 @@ private theorem source_statement_step
           rw [hsubst] at hebody
           refine ⟨out, .switchSymbolic (branches := branches.map (BC.Block.subst σ))
             (b_true := BC.Block.subst σ b_true) (b_false := BC.Block.subst σ b_false)
-            ?_ ?_ ?_ ?_ hrawAccess hplace hebody, hfinal.prepend hf'⟩
+            ?_ ?_ ?_ ?_ hrawAccess hplace
+            (Env.Expand.expandFn _ _ E (fun q hq =>
+              (hinv.core.wellFormedAndLive.toWellFormed.bindingsWf q
+                (by simpa only [Env.consAnonList_nil] using hq)).weak hD))
+            hebody, hfinal.prepend hf'⟩
           · simp only [BC.Statement.subst, substLitBranches_eq_map,
               substFallback_eq_map, Option.map_none]
           · rw [BC.PartialMap.map_dom]
@@ -420,10 +427,17 @@ private theorem source_statement_step
           injection he with hp hbranches
           subst hp
           subst hbranches
-          rename_i π T αs ts T_d Ωs outs
+          rename_i π T ts T_d αs Ωs outs
           obtain ⟨τ_a, hacc_a, hlayout⟩ :=
             source_access_layout ht hinj₀ hsig hw hb hacc
           simp only [substCapa, instantiateValueWithSymbols] at hacc_a hlayout
+          have hαs : (αs.map BC.LftVar.ofOpt).map (Option.map (BC.LftVar.rename σ.applyLft)) =
+              (αs.map (Option.map σ.applyLft)).map BC.LftVar.ofOpt := by
+            simp only [List.map_map]
+            apply List.map_congr_left
+            intro a _
+            exact BC.LftVar.map_rename_ofOpt _ a
+          rw [hαs] at hlayout
           obtain ⟨ts_a, hlen, rfl, hargs⟩ := hlayout.adt_right
           obtain ⟨c, cons, αs', τs', vs, π_v, hc, hplace, hbranch⟩ :=
             source_match_folded (imported ∪ ∅) hD hinj hinv hv hacc_a hdecl

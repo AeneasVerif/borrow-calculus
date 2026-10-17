@@ -17,19 +17,44 @@ private noncomputable def finiteDecl (F : Finset Lifetime) (B : Finset String) :
     forget := B.toList.map (fun _ => false)
     lifetimeConstraints := ∅ }
 
-/-- The argument list of `finiteDecl F B` that renames along `σ`. -/
-private noncomputable def finiteArgs (F : Finset Lifetime) (σ : BC.Subst) : List (Option BC.LftVar) :=
-  F.toList.map (fun β => some (.free (σ.applyLft β)))
+/-- The lifetime arguments of `finiteDecl F B` that rename along `σ`. -/
+private noncomputable def finiteArgsL (F : Finset Lifetime) (σ : BC.Subst) :
+    List (Option Lifetime) :=
+  F.toList.map (fun β => some (σ.applyLft β))
 
-private theorem finiteDecl_lftArg {F : Finset Lifetime} {B : Finset String} {σ : BC.Subst}
+/-- `finiteArgsL`, as lifetimes of types. -/
+private noncomputable abbrev finiteArgs (F : Finset Lifetime) (σ : BC.Subst) :
+    List (Option BC.LftVar) :=
+  (finiteArgsL F σ).map BC.LftVar.ofOpt
+
+/-- Instantiating at mapped arguments maps the instantiated argument. -/
+private theorem lftArg_map {L L' : Type} {T_d : BC.TypeDecl} {f : Option L → Option L'}
+    (hf : f none = none) (αs : List (Option L)) (α : Lifetime) :
+    T_d.lftArg (αs.map f) α = f (T_d.lftArg αs α) := by
+  unfold BC.TypeDecl.lftArg
+  cases T_d.lifetimes.findIdx? (fun b => b.name = α) with
+  | none => exact hf.symm
+  | some i =>
+      simp only [List.getElem?_map]
+      cases αs[i]? with
+      | none => exact hf.symm
+      | some a => rfl
+
+private theorem finiteDecl_lftArgL {F : Finset Lifetime} {B : Finset String} {σ : BC.Subst}
     {α : Lifetime} (ha : α ∈ F) :
-    (finiteDecl F B).lftArg (finiteArgs F σ) α = some (.free (σ.applyLft α)) := by
+    (finiteDecl F B).lftArg (finiteArgsL F σ) α = some (σ.applyLft α) := by
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp (Finset.mem_toList.mpr ha)
   have hn : ((finiteDecl F B).lifetimes.map BC.LftBinder.name).Nodup := by
     simpa [finiteDecl, Function.comp_def] using Finset.nodup_toList F
   have hi' : i < (finiteDecl F B).lifetimes.length := by simpa [finiteDecl] using hi
-  have hl := BC.TypeDecl.lftArg_getElem (αs := finiteArgs F σ) hn hi'
-  simpa [finiteDecl, finiteArgs, List.getElem?_eq_getElem hi] using hl
+  have hl := BC.TypeDecl.lftArg_getElem (αs := finiteArgsL F σ) hn hi'
+  simpa [finiteDecl, finiteArgsL, List.getElem?_eq_getElem hi] using hl
+
+private theorem finiteDecl_lftArg {F : Finset Lifetime} {B : Finset String} {σ : BC.Subst}
+    {α : Lifetime} (ha : α ∈ F) :
+    (finiteDecl F B).lftArg (finiteArgs F σ) α = some (.free (σ.applyLft α)) := by
+  rw [lftArg_map rfl, finiteDecl_lftArgL ha]
+  rfl
 
 private theorem finiteDecl_lftArg_none {L : Type} {F : Finset Lifetime} {B : Finset String}
     {αs : List (Option L)} {α : Lifetime} (ha : α ∉ F) :
@@ -49,7 +74,7 @@ private theorem finiteArgs_lc {F : Finset Lifetime} {σ : BC.Subst} :
     ∀ α ∈ finiteArgs F σ, BC.LftVar.ClosedIn [] α := by
   intro α hα
   obtain ⟨b, -, rfl⟩ := List.mem_map.mp hα
-  trivial
+  exact BC.LftVar.LC_ofOpt _ _
 
 /-- On a lifetime of a type whose free part is in `F`, the declaration
     substitution of `finiteDecl F B` is the renaming along `σ`. -/
@@ -75,28 +100,28 @@ private theorem finiteDecl_lftSubstOk {F : Finset Lifetime} {B : Finset String}
     {σ : BC.Subst} {Ξ Γ : BC.LftCtx}
     (hsupport : Ξ.live ⊆ F)
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ Γ) :
-    BC.LftSubstOk (finiteDecl F B) (finiteArgs F σ) Ξ Γ := by
-  have hd : ∀ {α}, BC.LftDead Ξ α →
-      BC.LftDead Γ ((finiteDecl F B).substLftVar (finiteArgs F σ) α) := by
+    BC.LftSubstOk (finiteDecl F B) (finiteArgsL F σ) Ξ Γ := by
+  have hd : ∀ {α : Option Lifetime}, BC.LftDead Ξ α →
+      BC.LftDead Γ (α.bind ((finiteDecl F B).lftArg (finiteArgsL F σ))) := by
     intro α ha
     cases ha with
     | empty => exact .empty
     | @mem α hn =>
-        simp only [BC.TypeDecl.substLftVar]
+        simp only [Option.bind_some]
         by_cases ha : α ∈ F
-        · rw [finiteDecl_lftArg ha]
+        · rw [finiteDecl_lftArgL ha]
           exact hm.dead (.mem hn)
         · rw [finiteDecl_lftArg_none ha]
           exact .empty
-  refine ⟨?_, hd, BC.TypeDecl.lftArg_ne_bound finiteArgs_lc⟩
+  refine ⟨?_, hd⟩
   intro α β hl
   induction hl with
   | refl he =>
-      exact .refl (congrArg ((finiteDecl F B).substLftVar (finiteArgs F σ)) he)
+      exact .refl (congrArg (·.bind ((finiteDecl F B).lftArg (finiteArgsL F σ))) he)
   | @assum α β hc =>
-      simp only [BC.TypeDecl.substLftVar,
-        finiteDecl_lftArg (hsupport (Ξ.liveValid ⟨α, β⟩ hc).1),
-        finiteDecl_lftArg (hsupport (Ξ.liveValid ⟨α, β⟩ hc).2)]
+      simp only [Option.bind_some,
+        finiteDecl_lftArgL (hsupport (Ξ.liveValid ⟨α, β⟩ hc).1),
+        finiteDecl_lftArgL (hsupport (Ξ.liveValid ⟨α, β⟩ hc).2)]
       exact hm.le (.assum hc)
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe ha => exact .deadLe (hd ha)
@@ -105,19 +130,18 @@ private theorem finiteDecl_lftSubstOk {F : Finset Lifetime} {B : Finset String}
 name. Erasure outside it is confined to the auxiliary substitution derivation;
 the observable values and index are exactly the total substitution. -/
 private theorem exists_exact_adapter {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
-    {Ξ Γ : BC.LftCtx} {σ : BC.Subst} (hD : D.WellFormed) (B : Finset String) (Α : BC.LftSet)
+    {Ξ Γ : BC.LftCtx} {σ : BC.Subst} (B : Finset String) (Α : BC.LftSet)
     (vs : List BC.Value)
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ Γ)
     (hbound : ∀ a, BC.TyVarForget Δ_d a → a ∈ B)
     (hvars : ∀ a, BC.TyVarForget Δ_d a →
-      BC.Forgettable D Δ Γ ∅ false (σ.applyTy a))
-    (hwf : ∀ a, BC.TyVarForget Δ_d a → (σ.applyTy a).WellFormed D Δ) :
+      BC.Forgettable D Δ Γ ∅ false (σ.applyTy a)) :
     ∃ T_d αs τs,
       BC.SubstOk D Δ Δ_d T_d αs τs Ξ Γ ∧
-      (∀ v ∈ vs, v.subst σ = v.substDecl T_d αs τs) ∧
-      Α.image (T_d.substLftVar αs) = Α.image (Option.map (BC.LftVar.rename σ.lft)) := by
+      (∀ v ∈ vs, v.subst σ = v.substDecl T_d (αs.map BC.LftVar.ofOpt) τs) ∧
+      Α.image (·.bind (T_d.lftArg αs)) = Α.image (Option.map σ.applyLft) := by
   classical
-  let F := Ξ.live ∪ Α.biUnion BC.LftVar.freeLifetimes ∪
+  let F := Ξ.live ∪ Α.biUnion (fun γ => γ.toList.toFinset) ∪
     vs.toFinset.biUnion BC.Value.allLifetimes
   let B' := B ∪ vs.toFinset.biUnion BC.Value.typeVars
   have hsupport : Ξ.live ⊆ F :=
@@ -130,23 +154,21 @@ private theorem exists_exact_adapter {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
     intro v hv a ha
     exact Finset.mem_union_right _
       (Finset.mem_biUnion.mpr ⟨v, List.mem_toFinset.mpr hv, ha⟩)
-  refine ⟨finiteDecl F B', finiteArgs F σ, B'.toList.map σ.applyTy, ?_, ?_, ?_⟩
-  · refine ⟨finiteDecl_lftSubstOk hsupport hm, fun a ha => ?_, fun a ha => ?_,
-      fun a ha => ?_⟩
-    · rw [finiteDecl_tyArg (Finset.mem_union_left _ (hbound a ha))]
-      exact hvars a ha
-    · rw [finiteDecl_tyArg (Finset.mem_union_left _ (hbound a ha))]
-      exact (hwf a ha).closed
-    · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+  refine ⟨finiteDecl F B', finiteArgsL F σ, B'.toList.map σ.applyTy, ?_, ?_, ?_⟩
+  · refine ⟨finiteDecl_lftSubstOk hsupport hm, fun a ha => ?_⟩
+    rw [finiteDecl_tyArg (Finset.mem_union_left _ (hbound a ha))]
+    exact hvars a ha
   · intro v hv
     exact subst_eq_substDecl_of_support v
       (fun _ ha => finiteDecl_lftArg (hFV v hv ha))
       (fun _ ha => finiteDecl_tyArg (hBV v hv ha))
   · apply Finset.image_congr
-    intro α ha
-    exact finiteDecl_substLftVar (fun _ hb => Finset.mem_union_left _ (Finset.mem_union_right _
-      (Finset.mem_biUnion.mpr ⟨α, ha, hb⟩)))
+    intro γ hγ
+    cases γ with
+    | none => rfl
+    | some a =>
+        exact finiteDecl_lftArgL (Finset.mem_union_left _ (Finset.mem_union_right _
+          (Finset.mem_biUnion.mpr ⟨some a, hγ, by simp⟩)))
 
 /-- Reuse declaration substitution without erasing any lifetime or type
 variable in either actual endpoint, including bottom metadata. -/
@@ -157,12 +179,12 @@ theorem subtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC.LftCt
     (hbound : ∀ x, BC.TyVarForget Δ_d x → x ∈ B)
     (hvars : ∀ x, BC.TyVarForget Δ_d x →
       BC.Forgettable D Δ Γ ∅ false (σ.applyTy x))
-    (hwf : ∀ x, BC.TyVarForget Δ_d x → (σ.applyTy x).WellFormed D Δ)
+    (_hwf : ∀ x, BC.TyVarForget Δ_d x → (σ.applyTy x).WellFormed D Δ)
     (ha : a.ArityOk D) (hb : b.ArityOk D) (h : BC.Subtype D Δ_d Ξ Α a b) :
-    BC.Subtype D Δ Γ (Α.image (Option.map (BC.LftVar.rename σ.lft))) (a.subst σ)
+    BC.Subtype D Δ Γ (Α.image (Option.map σ.applyLft)) (a.subst σ)
       (b.subst σ) := by
   obtain ⟨T_d, αs, τs, hok, he, hi⟩ :=
-    exists_exact_adapter hD B Α [a, b] hm hbound hvars hwf
+    exists_exact_adapter (Δ := Δ) (D := D) B Α [a, b] hm hbound hvars
   have hs := BC.Subtype.substDecl (T_d := T_d) (αs := αs) (ρs := τs) hD h Γ hok ha hb
   rw [hi, ← he a (by simp), ← he b (by simp)] at hs
   exact hs
@@ -174,12 +196,12 @@ theorem forgettable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC.L
     (hbound : ∀ x, BC.TyVarForget Δ_d x → x ∈ B)
     (hvars : ∀ x, BC.TyVarForget Δ_d x →
       BC.Forgettable D Δ Γ ∅ false (σ.applyTy x))
-    (hwf : ∀ x, BC.TyVarForget Δ_d x → (σ.applyTy x).WellFormed D Δ)
+    (_hwf : ∀ x, BC.TyVarForget Δ_d x → (σ.applyTy x).WellFormed D Δ)
     (ha : a.ArityOk D) (h : BC.Forgettable D Δ_d Ξ Α inside a) :
-    BC.Forgettable D Δ Γ (Α.image (Option.map (BC.LftVar.rename σ.lft))) inside
+    BC.Forgettable D Δ Γ (Α.image (Option.map σ.applyLft)) inside
       (a.subst σ) := by
   obtain ⟨T_d, αs, τs, hok, he, hi⟩ :=
-    exists_exact_adapter hD B Α [a] hm hbound hvars hwf
+    exists_exact_adapter (Δ := Δ) (D := D) B Α [a] hm hbound hvars
   have hs := BC.Forgettable.substDecl (T_d := T_d) (αs := αs) (ρs := τs) hD h Γ hok ha
   rw [hi, ← he a (by simp)] at hs
   exact hs
@@ -211,27 +233,28 @@ theorem sharedSubtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC
     (hbound : ∀ x, BC.TyVarForget Δ_d x → x ∈ B)
     (hvars : ∀ x, BC.TyVarForget Δ_d x →
       BC.Forgettable D Δ Γ ∅ false (σ.applyTy x))
-    (hwf : ∀ x, BC.TyVarForget Δ_d x → (σ.applyTy x).WellFormed D Δ)
+    (_hwf : ∀ x, BC.TyVarForget Δ_d x → (σ.applyTy x).WellFormed D Δ)
     (ha : a.ArityOk D) (hb : b.ArityOk D) (h : BC.SharedSubtype D Δ_d Ξ a b) :
     BC.SharedSubtype D Δ Γ (a.subst σ) (b.subst σ) := by
   obtain ⟨T_d, αs, τs, hok, he, _⟩ :=
-    exists_exact_adapter hD B ∅ [a, b] hm hbound hvars hwf
+    exists_exact_adapter (Δ := Δ) (D := D) B ∅ [a, b] hm hbound hvars
   have hs := BC.SharedSubtype.substDecl (T_d := T_d) (αs := αs) (ρs := τs) hD h Γ hok ha hb
   rw [← he a (by simp), ← he b (by simp)] at hs
   exact hs
 
 private theorem exists_value_adapter (σ : BC.Subst) (vs : List BC.Value)
     (αs : List (Option BC.LftVar)) :
-    ∃ S βs υs,
-      (∀ v ∈ vs, v.subst σ = v.substDecl S βs υs) ∧
-      αs.map (S.substLftVar βs) = αs.map (Option.map (BC.LftVar.rename σ.lft)) := by
+    ∃ S, ∃ βs : List (Option Lifetime), ∃ υs,
+      (∀ v ∈ vs, v.subst σ = v.substDecl S (βs.map BC.LftVar.ofOpt) υs) ∧
+      αs.map (S.substLftVar (βs.map BC.LftVar.ofOpt)) =
+        αs.map (Option.map (BC.LftVar.rename σ.lft)) := by
   classical
   let F := vs.toFinset.biUnion BC.Value.allLifetimes ∪
     αs.toFinset.biUnion BC.LftVar.freeLifetimes
   let B := vs.toFinset.biUnion BC.Value.typeVars
-  let βs := finiteArgs F σ
+  let βs := finiteArgsL F σ
   let υs := B.toList.map σ.applyTy
-  have he : ∀ v ∈ vs, v.subst σ = v.substDecl (finiteDecl F B) βs υs := by
+  have he : ∀ v ∈ vs, v.subst σ = v.substDecl (finiteDecl F B) (βs.map BC.LftVar.ofOpt) υs := by
     intro v hv
     exact subst_eq_substDecl_of_support v
       (fun _ ha => finiteDecl_lftArg (Finset.mem_union_left _
@@ -247,19 +270,26 @@ private theorem exists_value_adapter (σ : BC.Subst) (vs : List BC.Value)
 /-- Constructor instantiation commutes exactly with total body substitution,
 including field bottom metadata and actual type arguments. -/
 theorem fieldTypes_subst {D : BC.DeclCtx} {σ : BC.Subst} {T : String}
-    {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option BC.LftVar)} {τs : List BC.Value}
+    {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option Lifetime)} {τs : List BC.Value}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
     (hlen : T_d.typeVars.length ≤ τs.length) :
     (T_d.fieldTypes n αs τs).map (BC.Value.subst σ) =
-      T_d.fieldTypes n (αs.map (Option.map (BC.LftVar.rename σ.lft)))
-        (τs.map (BC.Value.subst σ)) := by
-  obtain ⟨S, βs, υs, he, hl⟩ := exists_value_adapter σ (T_d.fieldTypes n αs τs ++ τs) αs
-  have hv : τs.map (BC.Value.subst σ) = τs.map (BC.Value.substDecl S βs υs) :=
+      T_d.fieldTypes n (αs.map (Option.map σ.lft)) (τs.map (BC.Value.subst σ)) := by
+  obtain ⟨S, βs, υs, he, hl⟩ :=
+    exists_value_adapter σ (T_d.fieldTypes n αs τs ++ τs) (αs.map BC.LftVar.ofOpt)
+  have hv : τs.map (BC.Value.subst σ) = τs.map (BC.Value.substDecl S (βs.map BC.LftVar.ofOpt) υs) :=
     List.map_congr_left (fun v hv => he v (List.mem_append_right _ hv))
   have hf : (T_d.fieldTypes n αs τs).map (BC.Value.subst σ) =
-      (T_d.fieldTypes n αs τs).map (BC.Value.substDecl S βs υs) :=
+      (T_d.fieldTypes n αs τs).map (BC.Value.substDecl S (βs.map BC.LftVar.ofOpt) υs) :=
     List.map_congr_left (fun v hv => he v (List.mem_append_left _ hv))
-  rw [hf, BC.TypeDecl.fieldTypes_substDecl hD hd hlen, hl, ← hv]
+  have hlL : αs.map (fun b => b.bind (S.lftArg βs)) = αs.map (Option.map σ.lft) := by
+    rw [BC.TypeDecl.map_substLftVar_ofOpt] at hl
+    have hl' : (αs.map (fun b => b.bind (S.lftArg βs))).map BC.LftVar.ofOpt =
+        (αs.map (Option.map σ.lft)).map BC.LftVar.ofOpt := by
+      rw [hl, List.map_map, List.map_map]
+      exact List.map_congr_left fun a _ => BC.LftVar.map_rename_ofOpt σ.lft a
+    exact List.map_injective_iff.mpr (fun _ _ h => BC.LftVar.ofOpt_inj.mp h) hl'
+  rw [hf, BC.TypeDecl.fieldTypes_substDecl hD hd hlen, hlL, ← hv]
 
 theorem substDecl_subst {σ : BC.Subst} {T_d : BC.TypeDecl}
     {αs : List (Option BC.LftVar)} {τs : List BC.Value} {τ : BC.Value}
@@ -268,7 +298,8 @@ theorem substDecl_subst {σ : BC.Subst} {T_d : BC.TypeDecl}
       τ.substDecl T_d (αs.map (Option.map (BC.LftVar.rename σ.lft)))
         (τs.map (BC.Value.subst σ)) := by
   obtain ⟨S, βs, υs, he, hl⟩ := exists_value_adapter σ (τ.substDecl T_d αs τs :: τs) αs
-  have hv : τs.map (BC.Value.subst σ) = τs.map (BC.Value.substDecl S βs υs) :=
+  have hv : τs.map (BC.Value.subst σ) =
+      τs.map (BC.Value.substDecl S (βs.map BC.LftVar.ofOpt) υs) :=
     List.map_congr_left (fun v hv => he v (List.mem_cons_of_mem _ hv))
   rw [he _ (List.mem_cons_self ..), BC.Value.substituteDecl_comp hlen hscope, hl, ← hv]
 
@@ -285,7 +316,7 @@ theorem subst_congr_ty {σ σ' : BC.Subst} (hl : σ.lft = σ'.lft) {v : BC.Value
     (τs := v.typeVars.toList.map σ'.applyTy) v (fun _ ha => finiteDecl_lftArg ha)
     (fun _ ha => finiteDecl_tyArg ha)
   have hargs : finiteArgs v.allLifetimes σ = finiteArgs v.allLifetimes σ' := by
-    simp only [finiteArgs, BC.Subst.applyLft, hl]
+    simp only [finiteArgs, finiteArgsL, BC.Subst.applyLft, hl]
   have htys : v.typeVars.toList.map σ.applyTy = v.typeVars.toList.map σ'.applyTy :=
     List.map_congr_left (fun a ha => ht a (Finset.mem_toList.mp ha))
   rw [hσ, hσ', hargs, htys]

@@ -10,35 +10,25 @@ public import BorrowCheck.BC.Proofs.HR.TrivEq
 namespace BorrowCheck.LLBCA.Call
 
 
-private theorem killOpt_dead {Γ Ξ : BC.LftCtx} {α : Option BC.LftVar}
-    (h : BC.LftDead Γ α) : BC.LftDead Ξ (Γ.killOpt α) := by
-  cases h with
-  | empty =>
-      rw [BC.LftCtx.killOpt_none]
-      exact .empty
-  | @mem α hn =>
-      simpa only [BC.LftCtx.killOpt, BC.LftCtx.endLft, if_pos (BC.LftDead.mem hn)] using
-        (BC.LftDead.empty (Γ := Ξ))
+private theorem killOptFree_dead {Γ Ξ : BC.LftCtx} {α : Option Lifetime}
+    (h : BC.LftDead Γ α) : BC.LftDead Ξ (FrozenForget.killOptFree Γ α) := by
+  simp only [FrozenForget.killOptFree, if_pos h]
+  exact .empty
 
 private theorem caller_lifetime_morphism {Γ Ξ : BC.LftCtx}
     (horder : ∀ c ∈ Γ.constraints, BC.LftLe Ξ (some c.shorter) (some c.longer)) :
     FrozenForget.LftMorphism (FrozenForget.killOptFree Γ) Γ Ξ := by
   refine ⟨by simp only [FrozenForget.killOptFree, ite_self], ?_, ?_⟩
   · intro α β h
-    rw [FrozenForget.mapFree_killOptFree, FrozenForget.mapFree_killOptFree]
     induction h with
-    | refl he => exact .refl (congrArg Γ.killOpt he)
+    | refl he => exact .refl (congrArg _ he)
     | @assum α β hc =>
       -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
       sorry
     | trans h₁ h₂ ih₁ ih₂ => exact .trans ih₁ ih₂
-    | deadLe hd => exact .deadLe (killOpt_dead hd)
+    | deadLe hd => exact .deadLe (killOptFree_dead hd)
   · intro α h
-    rw [FrozenForget.mapFree_killOptFree]
-    exact killOpt_dead h
-
-
-
+    exact killOptFree_dead h
 
 /-- Transport of a caller subtyping obligation whose lifetimes are all valid
     to a context related by a kill morphism. -/
@@ -62,20 +52,6 @@ private theorem forgettable_transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
   sorry
 
-private theorem endable_selected_transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {τs : List BC.Value} {bs : List Bool}
-    (h : ∀ τ ∈ τs, τ.Endable D Δ Γ → τ.Endable D Δ Ξ)
-    (he : BC.Values.EndableSel D Δ Γ τs bs) :
-    BC.Values.EndableSel D Δ Ξ τs bs := by
-  induction τs generalizing bs with
-  | nil => trivial
-  | cons τ τs ih =>
-      cases bs with
-      | nil => trivial
-      | cons b bs =>
-          exact ⟨fun hb => h τ (List.mem_cons_self ..) (he.1 hb),
-            ih (fun υ hυ => h υ (List.mem_cons_of_mem _ hυ)) he.2⟩
-
 /-- Caller-context endability remains valid during callee-local ending:
 the caller's live lifetimes stay frozen, and its constraints remain entailed.
 No new give-back obligation is imposed on a live caller borrow. -/
@@ -89,90 +65,114 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   have hmk : FrozenForget.LftMorphism (FrozenForget.killOptFree Γ) Γ (Ξ.killSet Alpha) :=
     caller_lifetime_morphism
       (fun c hc => (BC.Ctx.Le.killSet_self Ξ Alpha).lftLe (horder c hc))
-  intro τ
-  induction τ using BC.Value.induct with
-  | symbolic s τ => intro hw hl he; trivial
-  | ifThenElse s left right ihl ihr =>
-      intro hw hl he
-      have hl_u := hl
-      rw [BC.Value.AllValidLifetimes] at hl_u
-      replace hw := BC.Value.WellFormed.ifThenElse_iff.mp hw
-      exact ⟨ihl hw.2.1 hl_u.1 he.1, ihr hw.2.2 hl_u.2 he.2⟩
-  | resLoan α p c β f ihp ihc ihf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | resBorrow α p β f ihp ihf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | lit l => intro hw hl he; trivial
-  | var a => intro hw hl he; trivial
-  | tuple τs ih =>
-      intro hw hl he
-      replace hw := BC.Value.WellFormed.tuple_iff.mp hw
-      simp only [BC.Value.AllValidLifetimes] at hl
-      apply BC.Values.EndableAll.of_mem
-      intro τ ht
-      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ht
-      exact ih _ (List.getElem_mem hi) (hw _ (List.getElem_mem hi))
-        (BC.Values.AllValidLifetimes.get hl i hi) (BC.Values.EndableAll.get he i hi)
-  | mutBorrow α τ_p τ_c ihp ihc =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | shrBorrow α τ ih => intro hw hl he; trivial
-  | mutLoan α τ ih =>
-      intro hw hl he
-      simp only [BC.Value.AllValidLifetimes] at hl
-      exact ih (BC.Value.WellFormed.mutLoan_iff.mp hw).1 hl.2 he
-  | shrLoan α τ ih =>
-      intro hw hl he
-      simp only [BC.Value.AllValidLifetimes] at hl
-      exact ih (BC.Value.WellFormed.shrLoan_iff.mp hw).1 hl.2 he
-  | box τ ih =>
-      intro hw hl he
-      simp only [BC.Value.AllValidLifetimes] at hl
-      exact ih (BC.Value.WellFormed.box_iff.mp hw) hl he
-  | adt T αs τs ih =>
-      intro hw hl he
-      simp only [BC.Value.AllValidLifetimes] at hl
-      obtain ⟨T_d, hd, he⟩ := he
-      refine ⟨T_d, hd, ?_⟩
+  -- A lifetime valid in `Γ` dies in the ending context only if it is `∅`.
+  have hback : ∀ {α : Option Lifetime}, BC.LftLiveOpt Γ α →
+      BC.LftDead (Ξ.killSet Alpha) α → BC.LftDead Γ α := by
+    intro α hlive hd
+    cases α with
+    | none => exact .empty
+    | some a => exact (hd.not_live (hgroup.frozen_live (hfrozen hlive))).elim
+  have hliveOf : ∀ {α : Option Lifetime},
+      BC.LftLiveOptV Γ (α >>= fun a => pure (BC.LftVar.free a)) → BC.LftLiveOpt Γ α := by
+    intro α h
+    rwa [BC.LftVar.monadLift_eq_ofOpt, BC.LftLiveOptV_ofOpt] at h
+  intro τ hw hl he
+  revert hw hl
+  induction he with
+  | lit hv => intro _ _; exact .lit hv
+  | var hv => intro _ _; exact .var hv
+  | shrBorrow hv => intro _ _; exact .shrBorrow hv
+  | bot hv => intro _ _; exact .bot hv
+  | fnPtr hv => intro _ _; exact .fnPtr hv
+  | symbolic hv => intro _ _; exact .symbolic hv
+  | tuple hv _ ih =>
+      intro hw hl
+      subst hv
+      have hws := BC.Value.WellFormed.tuple_iff.mp hw
+      have hls := BC.Value.AllValidLifetimes_tuple.mp hl
+      exact .tuple rfl (fun i hi => ih i hi (hws _ (List.getElem_mem hi))
+        (hls _ (List.getElem_mem hi)))
+  | ifThenElse hv _ _ ih₀ ih₁ =>
+      intro hw hl
+      subst hv
+      have hws := BC.Value.WellFormed.ifThenElse_iff.mp hw
+      have hls := BC.Value.AllValidLifetimes_ifThenElse.mp hl
+      exact .ifThenElse rfl (ih₀ hws.2.1 hls.1) (ih₁ hws.2.2 hls.2)
+  | mutBorrow hv hsub _ ih =>
+      intro hw hl
+      subst hv
+      obtain ⟨_, hwp, hwc, _⟩ := BC.Value.WellFormed.mutBorrow_iff.mp hw
+      obtain ⟨hα, hlp, hlc⟩ := BC.Value.AllValidLifetimes_mutBorrow.mp hl
+      exact .mutBorrow rfl
+        (fun hd => subtype_transport hD hmk (hsub (hback (hliveOf hα) hd)) hwc hwp hlc hlp)
+        (ih hwc hlc)
+  | mutLoan hv _ ih =>
+      intro hw hl
+      subst hv
+      exact .mutLoan rfl (ih (BC.Value.WellFormed.mutLoan_iff.mp hw).1
+        (BC.Value.AllValidLifetimes_mutLoan.mp hl).2)
+  | shrLoan hv _ ih =>
+      intro hw hl
+      subst hv
+      exact .shrLoan rfl (ih (BC.Value.WellFormed.shrLoan_iff.mp hw).1
+        (BC.Value.AllValidLifetimes_shrLoan.mp hl).2)
+  | box hv _ ih =>
+      intro hw hl
+      subst hv
+      exact .box rfl (ih (BC.Value.WellFormed.box_iff.mp hw)
+        (BC.Value.AllValidLifetimes_box.mp hl))
+  | resBorrow hv _ hsub ih =>
+      intro hw hl
+      subst hv
+      obtain ⟨_, hwp, hwf, _⟩ := BC.Value.WellFormed.resBorrow_iff.mp hw
+      obtain ⟨_, hβ, hlp, hlf⟩ := BC.Value.AllValidLifetimes_resBorrow.mp hl
+      exact .resBorrow rfl (ih hwp hlp)
+        (fun hd => subtype_transport hD hmk (hsub (hback (hliveOf hβ) hd)) hwp hwf hlp hlf)
+  | resLoan hv _ _ hsub ihc ihf =>
+      intro hw hl
+      subst hv
+      obtain ⟨hpc, _, hwp, hwc, hwf, hαc, _⟩ := BC.Value.WellFormed.resLoan_iff.mp hw
+      obtain ⟨hα, _, hlp, hlc, hlf⟩ := BC.Value.AllValidLifetimes_resLoan.mp hl
+      have hwm := BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hpc, hwp, hwc, hαc⟩
+      exact .resLoan rfl (ihc hwc hlc) (ihf hwf hlf)
+        (fun hd => subtype_transport hD hmk (hsub (hback (hliveOf hα) hd)) hwm
+          (BC.Value.WellFormed.bot_iff.mpr hwm)
+          (BC.Value.AllValidLifetimes_mutBorrow.mpr ⟨hα, hlp, hlc⟩)
+          (BC.Value.AllValidLifetimes_bot.mpr trivial))
+  | @adtPending _ T T_d αs τs hv hd hpend hforg =>
+      intro hw hl
+      subst hv
+      by_cases hp : BC.AdtLftPending (Ξ.killSet Alpha) αs
+      · exact .adtPending rfl hd hp (forgettable_transport hD hmk hforg hw hl)
+      · -- a pending argument in `Γ` is `∅` (the arguments are valid), hence pending after ending
+        obtain ⟨i, hi, hdi⟩ := hpend
+        have hαs := (BC.Value.AllValidLifetimes_adt.mp hl).1
+        have hlive : BC.LftLiveOpt Γ αs[i] :=
+          BC.LftLiveOptV_ofOpt.mp (hαs _ (List.mem_map_of_mem (List.getElem_mem hi)))
+        exact (hp ⟨i, hi, by
+          cases hα : αs[i] with
+          | none => exact .empty
+          | some a =>
+              rw [hα] at hdi hlive
+              cases hdi with
+              | mem hn => exact (hn hlive).elim⟩).elim
+  | @adt _ T T_d αs τs hv hd hnp _ ih =>
+      intro hw hl
+      subst hv
       by_cases hp : BC.AdtLftPending (Ξ.killSet Alpha) αs
       · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
         sorry
-      · rw [if_neg hp]
-        have hp' : ¬ BC.AdtLftPending Γ αs := by
-          rintro ⟨i, hi, hd⟩
-          have hnone : αs[i] = none := by
-            cases hα : αs[i] with
-            | none => rfl
-            | some α =>
-                rw [hα] at hd
-                have hαvalid := hl.1 _ (List.getElem_mem hi)
-                rw [hα] at hαvalid
-                cases hd with
-                | mem hn => exact (hn hαvalid).elim
-          apply hp
-          refine ⟨i, hi, ?_⟩
-          rw [hnone]
-          exact .empty
-        rw [if_neg hp'] at he
-        apply endable_selected_transport ?_ he
-        intro τ hτ
-        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
-        exact ih _ (List.getElem_mem hi)
-          ((BC.Value.WellFormed.adt_iff.mp hw).2.1 _ (List.getElem_mem hi))
-          (BC.Values.AllValidLifetimes.get hl.2 i hi)
-  | cons T n τs υs ihτ ihυ =>
-      intro hw hl he
-      replace hw := BC.Value.WellFormed.cons_iff.mp hw
-      simp only [BC.Value.AllValidLifetimes] at hl
-      apply BC.Values.EndableAll.of_mem
-      intro υ hυ
-      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hυ
-      exact ihυ _ (List.getElem_mem hi) (hw.2.2 _ (List.getElem_mem hi))
-        (BC.Values.AllValidLifetimes.get hl i hi) (BC.Values.EndableAll.get he i hi)
-  | bot τ ih => intro hw hl he; trivial
-  | fnPtr n C τs τ ihs ih => intro hw hl he; trivial
+      · have hws := (BC.Value.WellFormed.adt_iff.mp hw).2.1
+        have hls := (BC.Value.AllValidLifetimes_adt.mp hl).2
+        exact .adt rfl hd hp (fun j hj hsel => ih j hj hsel (hws _ (List.getElem_mem hj))
+          (hls _ (List.getElem_mem hj)))
+  | cons hv _ ih =>
+      intro hw hl
+      subst hv
+      have hws := (BC.Value.WellFormed.cons_iff.mp hw).2.2
+      have hls := BC.Value.AllValidLifetimes_cons.mp hl
+      exact .cons rfl (fun k hk => ih k hk (hws _ (List.getElem_mem hk))
+        (hls _ (List.getElem_mem hk)))
 
 theorem type_argument_endable_freeze {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {τ : BC.Value} (hD : D.WellFormed)

@@ -38,18 +38,18 @@ theorem AlphaRetarget.trans {Γ : LftCtx} {Α Α' Α'' : LftSet}
     · exact Or.inr ⟨δ, hδ, hβγ.trans hγδ⟩
 
 /-- Inserting a lifetime covered by `Α` does not grow `Α` in the cover preorder. -/
-theorem AlphaRetarget.insert_covered {Γ : LftCtx} {Α : LftSet} {α : Option LftVar}
+theorem AlphaRetarget.insert_covered {Γ : LftCtx} {Α : LftSet} {α : Option Lifetime}
     (hα : LftDead Γ α ∨ ∃ γ ∈ Α, LftLe Γ α γ) :
     AlphaRetarget Γ (insert α Α) Α :=
   AlphaRetarget.same.insert_head hα
 
 /-- Conversely, `Α` is always below `insert α Α`. -/
-theorem AlphaRetarget.self_insert {Γ : LftCtx} {Α : LftSet} {α : Option LftVar} :
+theorem AlphaRetarget.self_insert {Γ : LftCtx} {Α : LftSet} {α : Option Lifetime} :
     AlphaRetarget Γ Α (insert α Α) :=
   AlphaRetarget.of_subset (Finset.subset_insert α Α)
 
 /-- Inserting the same lifetime on both sides is monotone. -/
-theorem AlphaRetarget.insert_both {Γ : LftCtx} {Α Α' : LftSet} {α : Option LftVar}
+theorem AlphaRetarget.insert_both {Γ : LftCtx} {Α Α' : LftSet} {α : Option Lifetime}
     (h : AlphaRetarget Γ Α Α') :
     AlphaRetarget Γ (insert α Α) (insert α Α') :=
   h.insert_le (LftLe.refl rfl)
@@ -111,7 +111,7 @@ theorem HiddenJustified.covered {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool
 
 /-- A justification by a live index member does not depend on the mode. -/
 theorem HiddenJustified.of_live {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool}
-    {α : Option Lifetime} {γ : Option BC.LftVar} (hγ : γ ∈ Α) (hle : BC.LftLe Γ α γ)
+    {α : Option Lifetime} {γ : Option Lifetime} (hγ : γ ∈ Α) (hle : BC.LftLe Γ α γ)
     (hlive : ¬ BC.LftDead Γ γ) : HiddenJustified Γ Α allowDead α :=
   Or.inr ⟨γ, hγ, hle, hlive⟩
 

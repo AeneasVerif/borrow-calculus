@@ -92,11 +92,11 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v P k out π) :
     ∀ {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-      {αs : Option (List (Option Lifetime))} {αs' : List (Option BC.LftVar)}
+      {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
       {τs τs' : List BC.Value} {vs : List Value},
       out = .adt T c cons αs τs vs →
       P = [] → EnvRead Ω pre v → D.HasTypeDecl T T_d →
-      SharedSubtypeVT D Δ Γ v (.adt T αs' τs') →
+      SharedSubtypeVT D Δ Γ v (.adt T (αs'.map BC.LftVar.ofOpt) τs') →
       ∃ (tables : List SnapTable) (w : Value),
         Ω.SnapshotTables D Δ Γ tables ∧ EnvRead (Ω.cyclicSnapshots tables) pre w ∧
         SharedSubtypeVT D Δ Γ w (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
@@ -236,12 +236,12 @@ theorem PlaceEval.snapshot_shared_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {αs' : List (Option BC.LftVar)}
+    {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
     {τs τs' : List BC.Value} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
     (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d)
-    (hs : SharedSubtypeVT D Δ Γ v (.adt T αs' τs')) :
+    (hs : SharedSubtypeVT D Δ Γ v (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
     ∃ (tables : List SnapTable) (w : Value),
       Ω.SnapshotTables D Δ Γ tables ∧ EnvRead (Ω.cyclicSnapshots tables) pre w ∧
       SharedSubtypeVT D Δ Γ w (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧

@@ -307,12 +307,12 @@ end unfold
 
 /-- Callable (with liveness predicate `P`, bound lifetimes being live) and well
     formed. -/
-abbrev CallWF (D : DeclCtx) (Δ : TyVarCtx) (P : Option LftVar → Prop) (x : Value) : Prop := by
+abbrev CallWF (D : DeclCtx) (Δ : TyVarCtx) (P : Option Lifetime → Prop) (x : Value) : Prop := by
   -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
   sorry
 
 section CallWF
-variable {D : DeclCtx} {Δ : TyVarCtx} {P : Option LftVar → Prop}
+variable {D : DeclCtx} {Δ : TyVarCtx} {P : Option Lifetime → Prop}
 
 
 

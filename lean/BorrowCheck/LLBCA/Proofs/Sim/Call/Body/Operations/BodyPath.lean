@@ -32,23 +32,23 @@ theorem read_subst {σ : BC.Subst} {τ τ' : BC.Value} {Pi : BC.PathElems}
       exact .derefBox rfl rfl ih
   | derefMutBorrow hv hp hs ih =>
       subst hv; subst hp
-      simp only [BC.Value.subst]
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
       exact .derefMutBorrow rfl rfl ih
   | derefShrBorrow hv hp hs ih =>
       subst hv; subst hp
-      simp only [BC.Value.subst]
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
       exact .derefShrBorrow rfl rfl ih
   | mutLoan hv hp hs ih =>
       subst hv; subst hp
-      simp only [BC.Value.subst]
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
       exact .mutLoan rfl rfl ih
   | shrLoan hv hp hs ih =>
       subst hv; subst hp
-      simp only [BC.Value.subst]
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
       exact .shrLoan rfl rfl ih
   | resLoan hv hp hs ih =>
       subst hv; subst hp
-      simp only [BC.Value.subst]
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
       exact .resLoan rfl rfl ih
   | fieldTuple hv hg hp hs ih =>
       subst hv; subst hp
@@ -70,23 +70,23 @@ theorem write_subst {σ : BC.Subst} {τ τ_n τ' : BC.Value} {Pi : BC.PathElems}
       exact .derefBox rfl rfl rfl ih
   | derefMutBorrow hv hp ho hs ih =>
       subst hv; subst hp; subst ho
-      simp only [BC.Value.subst]
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
       exact .derefMutBorrow rfl rfl rfl ih
   | derefShrBorrow hv hp ho hs ih =>
       subst hv; subst hp; subst ho
-      simp only [BC.Value.subst]
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
       exact .derefShrBorrow rfl rfl rfl ih
   | mutLoan hv hp ho hs ih =>
       subst hv; subst hp; subst ho
-      simp only [BC.Value.subst]
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
       exact .mutLoan rfl rfl rfl ih
   | shrLoan hv hp ho hs ih =>
       subst hv; subst hp; subst ho
-      simp only [BC.Value.subst]
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
       exact .shrLoan rfl rfl rfl ih
   | resLoan hv hp ho hs ih =>
       subst hv; subst hp; subst ho
-      simp only [BC.Value.subst]
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
       exact .resLoan rfl rfl rfl ih
   | fieldTuple hv hg hp ho hs ih =>
       subst hv; subst hp; subst ho
@@ -162,28 +162,24 @@ theorem access_subst {σ : BC.Subst} {Ξ Γ : BC.LftCtx}
       · exact Or.inr ⟨σ.applyLft β, rfl, hm.le hβ⟩
   | enterMutableLoan hv hd hp hPi hs ih =>
       subst hv; subst hp; subst hPi
-      simp only [BC.Value.subst, hL]
-      exact .enterMutableLoan rfl (by simpa only [BC.LftVar.mapFree_map] using hm.dead hd)
-        rfl rfl ih
+      simp only [BC.Value.subst, hL, BC.LftVar.map_rename_bind]
+      exact .enterMutableLoan rfl (hm.dead hd) rfl rfl ih
   | enterSharedLoan hv hk hp hPi hs ih =>
       subst hv; subst hp; subst hPi
-      simp only [BC.Value.subst]
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
       exact .enterSharedLoan rfl (substCapa_ne_mut hk) rfl rfl ih
   | @enterReservedLoan v target p c f α β ps P ps' Pi k hv hl hk hp hPi hs ih =>
       subst hv; subst hp; subst hPi
-      simp only [BC.Value.subst, hL]
+      simp only [BC.Value.subst, hL, BC.LftVar.map_rename_bind]
       refine .enterReservedLoan rfl ?_ ?_ rfl rfl ih
       · cases α with
         | none => exact hl.elim
-        | some α =>
-            cases α with
-            | free a => exact hlive a hl
-            | bound b => exact hl.elim
+        | some a => exact hlive a hl
       · rcases hk with rfl | rfl | rfl | ⟨γ, rfl, hγ⟩
         · exact .inl rfl
         · exact .inr (.inl rfl)
         · exact .inr (.inr (.inl rfl))
-        · exact .inr (.inr (.inr ⟨σ.applyLft γ, rfl, by simpa [BC.LftVar.rename] using hm.le hγ⟩))
+        · exact .inr (.inr (.inr ⟨σ.applyLft γ, rfl, hm.le hγ⟩))
   | fieldTuple hv hg hp hPi hs ih =>
       subst hv; subst hp; subst hPi
       simp only [BC.Value.subst]

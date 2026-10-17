@@ -114,7 +114,7 @@ private partial def lcvProve (fuel : Nat) (atoms : Array (Expr × Expr)) (goal :
     if ← withReducible (isDefEq ty goal) then return some e
   -- `LftVar.Closed α` is `LftVar.ClosedIn [] α`
   if goal.isAppOfArity `BorrowCheck.BC.LftVar.Closed 1 && fuel > 0 then
-    let nil := mkApp (mkConst ``List.nil [levelZero]) (mkConst ``Nat)
+    let nil := mkApp (mkConst ``List.nil [Lean.Level.zero]) (mkConst ``Nat)
     let g' := mkAppN (mkConst `BorrowCheck.BC.LftVar.ClosedIn) #[nil, goal.appArg!]
     if let some p ← lcvProve (fuel - 1) atoms g' then return some p
   -- lifetimes may be written through coercions that only unfold by reduction

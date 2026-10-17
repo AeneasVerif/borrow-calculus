@@ -26,7 +26,7 @@ private theorem BC.Subtype.wrapShrLoans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ 
   | empty => exact fun hsub hend => ⟨_, hsub, hend⟩
   | insert a S _ ih =>
       intro τ T hsub hend
-      exact ih (.shrLoanRight rfl rfl hsub) (by simpa only [BC.Value.Endable] using hend)
+      exact ih (.shrLoanRight rfl rfl hsub) (.shrLoan rfl hend)
 
 /-- An endable source of the existential form of the scheduling machinery is an
     `endable_source` at any enclosing set `Α`. -/
@@ -185,7 +185,7 @@ private theorem Value.endableDying_of_read
         | true =>
             simp only [Value.toBC, BCValueChildSources] at hc
             exact EndableSource.of_source
-              (hc.2 (.leDead (.leDead hd hwf.2.2.1) hwf.1))
+              (hc.2 (by rw [BC.LftVar.toFree?_monadLift]; exact .leDead (.leDead hd hwf.2.2.1) hwf.1))
         | false =>
             cases vis with
             | true =>

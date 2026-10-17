@@ -159,12 +159,17 @@ private theorem BC.Value.EndLifetimes.normalized_mutLoan_left
   cases h with
   | symbolic hv | ifThenElse hv => cases hv
   | mutLoanDead hv ht hd hi =>
-      cases hv
+      injection hv with hα hf
+      rw [BC.LftVar.some_free_eq_monadLift] at hα
+      subst hα hf
       rw [if_pos hd]
-      exact .mutLoanDead rfl ht .empty hi
+      exact .mutLoanDead (α := none) rfl ht .empty hi
   | mutLoanLive hv ht hl hi =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      injection hv with hα hf
+      rw [BC.LftVar.some_free_eq_monadLift] at hα
+      subst hα hf
+      rw [if_neg hl.not_dead]
+      exact .mutLoanLive (α := some β) rfl ht hl hi
   | var hv | lit hv | tuple hv | mutBorrowDead hv | mutBorrowLive hv | shrBorrowDead hv
   | shrBorrowLive hv | shrLoanDead hv | shrLoanLive hv | resBorrow hv | resLoan hv
   | box hv | adt hv | cons hv | bot hv | fnPtr hv => cases hv
@@ -303,7 +308,11 @@ private theorem Forgettable.cyclicResLoan_future {D : BC.DeclCtx} {Δ : TyVarCtx
       cases hv
       cases hf with
       | symbolic hv | ifThenElse hv => cases hv
-      | mutLoan hv hi ha => cases hv; exact ⟨hi, ha⟩
+      | mutLoan hv hi ha =>
+          injection hv with hβ hτ
+          rw [BC.LftVar.some_free_eq_monadLift] at hβ
+          subst hβ hτ
+          exact ⟨hi, ha⟩
       | var hv | box hv | tuple hv | lit hv | mutBorrow hv | shrBorrow hv | shrLoan hv
       | resBorrow hv | resLoan hv | adt hv | cons hv | struct hv | bot hv | fnPtr hv => cases hv
   | var hv | tuple hv | lit hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv

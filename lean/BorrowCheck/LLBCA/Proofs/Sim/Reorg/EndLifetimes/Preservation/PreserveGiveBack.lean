@@ -79,7 +79,7 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- Inversion of BC's `Forgettable-MutableLoan`. -/
 private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
-    {β : Option BC.LftVar} {τ : BC.Value}
+    {β : Option Lifetime} {τ : BC.Value}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
     BC.Forgettable D Δ Γ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
   cases h with
@@ -87,6 +87,7 @@ private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
   | resLoan hv | resBorrow hv => cases hv
   | mutLoan htarget hinner hallow =>
       injection htarget with hβ hτ
+      rw [BC.LftVar.monadLift_inj] at hβ
       subst hβ
       subst hτ
       exact ⟨hinner, hallow⟩

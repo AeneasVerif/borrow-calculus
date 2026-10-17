@@ -144,7 +144,7 @@ theorem CyclicRepr.toBC_subtype_empty
           exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hl.of_empty_alpha
       | true =>
           simp only [Value.toBC]
-          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) hl.of_empty_alpha (.refl rfl)
+          exact .resBorrow (α := some _) (α' := some _) rfl rfl (.refl rfl) (.refl rfl) hl.of_empty_alpha (.refl rfl)
   | cyclicResBorrow ℓ Α_c b₀ β f p ts =>
       obtain ⟨p', ts', rfl, -, -⟩ := h.invert
       simp only [Value.toBC]
@@ -167,7 +167,7 @@ theorem CyclicRepr.toBC_subtype_empty
           exact hx
       | true =>
           simp only [Value.toBC]
-          exact .mutLoan rfl rfl (.refl rfl) hx
+          exact .mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl) hx
   | lit l =>
       rw [h.invert]
       exact .refl rfl
@@ -182,7 +182,7 @@ theorem CyclicRepr.toBC_subtype_empty
           exact hx
       | true =>
           simp only [Value.toBC]
-          exact .mutLoan rfl rfl (.refl rfl) hx
+          exact .mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl) hx
   | var name c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
@@ -198,7 +198,7 @@ theorem CyclicRepr.toBC_subtype_empty
   | virtualMutLoan α₀ α c τ_f τs =>
       obtain ⟨d, τs', rfl, ⟨xs, -, hx⟩, hr⟩ := h.invert
       simp only [Value.toBC]
-      exact .mutLoan rfl rfl (.refl rfl) hx
+      exact .mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl) hx
   | deadMutBorrow α τ_p τ_c c | deadShrBorrow α τ c | bot c τ =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
@@ -371,7 +371,7 @@ theorem CyclicRepr.toBC_sharedSubtype
           exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hl
       | true =>
           simp only [Value.toBC]
-          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) hl (.refl rfl)
+          exact .resBorrow (α := some _) (α' := some _) rfl rfl (.refl rfl) (.refl rfl) hl (.refl rfl)
   | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
       obtain ⟨p', ts', rfl, hp, σs, hviews, xs, -, hx⟩ := h.invert
       have hp' := hp.toSharedRec hD hw.2.2.2.2.2.2.1.toL
@@ -405,7 +405,7 @@ theorem CyclicRepr.toBC_sharedSubtype
           exact hxs
       | true =>
           simp only [Value.toBC]
-          exact .mutLoan rfl rfl (.refl rfl) hxs
+          exact .mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl) hxs
   | lit l =>
       rw [h.invert]
       exact .refl rfl
@@ -422,7 +422,7 @@ theorem CyclicRepr.toBC_sharedSubtype
           exact hxs
       | true =>
           simp only [Value.toBC]
-          exact .mutLoan rfl rfl (.refl rfl) hxs
+          exact .mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl) hxs
   | var name c =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       simp only [Value.toBC]
@@ -438,7 +438,7 @@ theorem CyclicRepr.toBC_sharedSubtype
   | virtualMutLoan α₀ α c τ_f τs =>
       obtain ⟨d, τs', rfl, ⟨xs, -, hx⟩, hr⟩ := h.invert
       simp only [Value.toBC]
-      exact .mutLoan rfl rfl (.refl rfl) (hx.toSharedRec hD
+      exact .mutLoan (α := some _) (β := some _) rfl rfl (.refl rfl) (hx.toSharedRec hD
         (BC.Value.WellFormedL.latestFuture hw.2.2.2.2.2.1.toL (fun _x _hx => (hw.2.2.2.2.2.2 _x _hx).toL)))
   | deadMutBorrow α τ_p τ_c c | deadShrBorrow α τ c | bot c τ =>
       obtain ⟨d, rfl, hr⟩ := h.invert
@@ -545,7 +545,7 @@ theorem CyclicRepr.toBC_sharedSubtype
               | some αs =>
                   simp only [Option.getD_some] at hfields
                   obtain ⟨hl, hcompat, htyped⟩ := hfields (T_d.fieldTypes c αs τs) rfl
-                  simp only [Value.toBC]
+                  simp only [Value.toBC, coeLft_eq_map]
                   refine .consAdt rfl rfl hT (by simpa [List.bind_eq_flatMap, List.pure_def] using hαs αs rfl) rfl
                     (fun _ _ => .refl rfl) hc rfl (by simp [← hlen, hl]) ?_
                   intro i hi

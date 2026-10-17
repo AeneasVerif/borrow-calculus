@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.SymbolicInterfaces
 public import BorrowCheck.BC.Proofs.Callable
+public import BorrowCheck.BC.Proofs.SymbolsCompat
 
 @[expose] public section
 
@@ -98,5 +99,17 @@ theorem RvalueFnArgsSymbolFree.of_symbols {rv : BC.Rvalue} (h : rvalueSymbols rv
       simp only [rvalueSymbols] at h
       exact ((BC.Values.foldl_symbols_eq_empty τs ∅).mp h).2
   | op | mutBorrow | shrBorrow | resBorrow | binOp | unOp | new => trivial
+
+/-- A symbol renaming of a recursively well-formed type is compatible with it, in
+    the form required by the `hρ` premise of `BC.*.substSymbols_of_compatRec`. -/
+theorem compat_substSymbols_wellFormedL {D : BC.DeclCtx} (ρ : SymbolId → SymbolId)
+    {Δ : BC.TyVarCtx} {τ : BC.Value} (hw : τ.WellFormedL D Δ) :
+    BC.Compat D τ (τ.substSymbols ρ) := by
+  -- TODO(convention-fix): `BC.Value.WellFormedL.compat_substSymbols` now also needs
+  -- `τ.LCv []`, but the `hρ` premise of `BC.SharedSubtype/Subtype/Forgettable.substSymbols_of_compatRec`
+  -- (BC/Proofs/SymbolsSubtyping) quantifies over every recursively well-formed type, including
+  -- unclosed layout annotations. Either restrict `hρ` to closed types throughout
+  -- SymbolsSubtyping, or prove the compatibility of a symbol renaming without closedness.
+  sorry
 
 end BorrowCheck.LLBCA

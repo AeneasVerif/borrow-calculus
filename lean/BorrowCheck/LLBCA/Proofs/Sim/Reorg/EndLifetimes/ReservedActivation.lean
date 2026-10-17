@@ -264,10 +264,12 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro he
     cases res_b with
     | false =>
-        simp only [borrowNew, Bool.false_eq_true, ↓reduceIte, Value.Endable, BC.Value.Endable] at he ⊢
-        exact he.symm
+        simp only [borrowNew, Bool.false_eq_true, ↓reduceIte, Value.Endable,
+          BC.LftVar.monadLift_eq_ofOpt] at he ⊢
+        exact BC.Value.Endable_mutBorrow.mpr he.symm
     | true =>
-        simpa only [borrowNew, ↓reduceIte, Value.Endable, BC.Value.Endable] using he
+        simp only [borrowNew, ↓reduceIte, Value.Endable, BC.LftVar.monadLift_eq_ofOpt] at he ⊢
+        exact BC.Value.Endable_resBorrow.mpr he
   have hf : (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b).Frozen (Γ.killSet Alpha) →
       borrowNew.Frozen (Γ.killSet Alpha) := by
     intro hf

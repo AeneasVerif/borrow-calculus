@@ -60,18 +60,6 @@ theorem envSubtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
   simpa only [Finset.image_empty] using
     subtype_subst hD B hm hbound hvars hwf ha ((hs.arityOk_iff hD).mp ha) hs
 
-theorem env_endLifetimes_subst {D : BC.DeclCtx} {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
-    {Ω Ω' : BC.Env} (hD : D.WellFormed)
-    (hdead : ∀ {α : Option BC.LftVar}, BC.LftDead Ξ α →
-      BC.LftDead Γ (α.map (BC.LftVar.rename σ.lft)))
-    (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))
-    (hvars : ∀ a, (σ.applyTy a).AllValidLifetimes Γ)
-    (ha : ∀ p ∈ Ω.bindings, p.2.ArityOk D) (h : BC.Env.EndLifetimes D Ξ Ω Ω') :
-    BC.Env.EndLifetimes D Γ (substEnv σ Ω) (substEnv σ Ω') := by
-  unfold BC.Env.EndLifetimes at h ⊢
-  exact subst_bindings_relation
-    (fun _ _ hs ha => endLifetimes_subst hD hdead hlive hvars hs ha) h ha
-
 /-- The actual source ending rule is instantiated as an actual target rule,
 with both guards and the exact resulting context/environment proved. -/
 theorem callee_reorg_end {D : BC.DeclCtx} {Δ : BC.TyVarCtx}

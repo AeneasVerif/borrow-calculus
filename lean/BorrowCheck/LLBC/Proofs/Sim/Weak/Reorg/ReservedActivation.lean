@@ -199,7 +199,8 @@ theorem Env.activateReserved_identity_weak
       obtain ⟨b', p'₀, p', c'₀, c', body', rfl, hshape⟩ :=
         WeakHeads.cyclicBorrow (hbm.trans hbt).symm
       exact ⟨π, b', p'₀, p', c'₀, c', body', ht,
-        BC.Compat.ofShapeRec (ht.weak_value hb₂).2.2.1.toBC (hs.read hr).2.2.1.toBC hshape⟩
+        BC.Compat.ofShapeRec (ht.weak_value hb₂).2.2.1.toBC (hs.read hr).2.2.1.toBC
+          (ht.weak_value hb₂).2.2.1.toBC_closed (hs.read hr).2.2.1.toBC_closed hshape⟩
   refine ⟨hs.declsWf, hs.tyVarsWf, hb₂,
     Env.activateReserved_loanUnique_of_unique hloan hdisj hlinks hwLoan hwBorrow hs.loanUnique hshared,
     Env.activateReserved_borrowUnique_of_unique hloan hborrow hdisj hlinks hwLoan hwBorrow hs.borrowUnique,
@@ -240,7 +241,8 @@ theorem Env.activateReserved_identity_weak
     obtain ⟨ρ', visible', a', suffix', hl'⟩ :=
       Env.activateReserved_cml_target hloan hborrow hdisj hlinks hwLoan hwBorrow hl
     have hwbody := (hr.weak_value hb₂).2.2.1
-    have hcomp := BC.Compat.ofShapeRec hwbody.toBC (hs.read ho).2.2.1.toBC hshape.symm
+    have hcomp := BC.Compat.ofShapeRec hwbody.toBC (hs.read ho).2.2.1.toBC
+      hwbody.toBC_closed (hs.read ho).2.2.1.toBC_closed hshape.symm
     exact ⟨ρ', visible', a', future, suffix', hl', hcomp.trans hc⟩
 
   · intros; rename_i hl hb
@@ -250,7 +252,7 @@ theorem Env.activateReserved_identity_weak
       (by simp [WeakHeads.borrow]) (by simp [WeakHeads.loan]) (by simp [WeakHeads.borrow])
     have hwl := hl.weak_value hb₂
     have hwb := hb.weak_value hb₂
-    exact hs.reserved_heads hl₀ hb₀ hheads_l hheads_b hwl.2.2.2.2.1.toL hwb.1 hwb.2.2.1.toL
+    exact hs.reserved_heads hl₀ hb₀ hheads_l hheads_b hwl.2.2.2.2.1 hwb.1 hwb.2.2.1
   · intros; rename_i hl hb
     obtain ⟨ρ_l, vl, hl₀, hheads_l, hborrow_l⟩ := hback hl
       (by simp [WeakHeads.loan]) (by simp [WeakHeads.loan]) (by simp [WeakHeads.borrow])
@@ -258,7 +260,7 @@ theorem Env.activateReserved_identity_weak
       (by simp [WeakHeads.borrow]) (by simp [WeakHeads.loan]) (by simp [WeakHeads.borrow])
     have hwl := hl.weak_value hb₂
     have hwb := hb.weak_value hb₂
-    exact hs.cyclic_reserved_heads hl₀ hb₀ hheads_l hheads_b hwl.2.1.toL hwb.1 hwb.2.1.toL
+    exact hs.cyclic_reserved_heads hl₀ hb₀ hheads_l hheads_b hwl.2.1 hwb.1 hwb.2.1
 
 theorem Env.activateReserved_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
@@ -293,7 +295,8 @@ theorem Env.activateReserved_weak
     rw [← hlast]
     exact hwalk _ (by omega)
   have hcomp : BC.Compat D current.toBC returned.toBC :=
-    BC.Compat.ofShapeRec hwc.toBC hwret.toBC (hseq.toBC_shape hs.declsWf hwc)
+    BC.Compat.ofShapeRec hwc.toBC hwret.toBC
+      hwc.toBC_closed hwret.toBC_closed (hseq.toBC_shape hs.declsWf hwc)
   have hcurrent : BC.Compat D current.toBC (latestFuture p_b ts_b) := by
     simpa only [hseq.latest_toBC] using hcomp
   have hborrow₁ := (hwLoan.read_disjoint hdisj).mpr hborrow

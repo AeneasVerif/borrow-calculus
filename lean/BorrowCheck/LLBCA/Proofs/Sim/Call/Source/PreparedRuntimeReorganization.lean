@@ -172,10 +172,11 @@ theorem callee_runtime_direct
           (liftContext Γ Ξ σ.applyLft) Ω_a' ν₀ S := by
     have hτw := envAccess_wellFormed hwΩ ha
     have hraw := (compat_subst (σ := σ) hD (hw'.substSymbols θ).arityOk
-      (hc.substSymbolsRec hτw.toL hw'.toL θ).symm).symm
+      (hc.substSymbolsRec hτw.toL hw'.toL hτw.1 (BC.Value.ClosedIn.toLCv hw'.closed) θ).symm).symm
     have htw := subst_wellFormedV_of_full hD hσ _ (hτw.substSymbols θ)
     have htw' := hσ _ (hw'.substSymbols θ)
-    have hc' := hraw.substSymbolsRec htw.toL htw'.toL (↑η)
+    have hc' := hraw.substSymbolsRec htw.toL htw'.toL htw.1
+      (BC.Value.ClosedIn.toLCv htw'.closed) (↑η)
     have hl'θ := (allValidLifetimes_substSymbols θ Ξ τ').mpr hl'
     have hlift := callee_allValid_subst hσty hfallback hl hl'θ
     have hl'' := (allValidLifetimes_substSymbols η _ _).mpr hlift

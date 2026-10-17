@@ -27,9 +27,9 @@ theorem ambient_to_copyContext {Γ₀ Γ : BC.LftCtx} (hf : Γ₀.frozen ⊆ Γ.
 
 private theorem live_order_transport {Γ₀ Γ : BC.LftCtx}
     (hcs : ∀ c ∈ Γ₀.constraints,
-      BC.LftLe Γ (some (.free c.shorter)) (some (.free c.longer)))
-    {a b : Option BC.LftVar} (h : BC.LftLe Γ₀ a b) :
-    ∀ α, a = some (.free α) → BC.LftLive Γ₀ α → BC.LftLe Γ a b := by
+      BC.LftLe Γ (some c.shorter) (some c.longer))
+    {a b : Option BC.Lifetime} (h : BC.LftLe Γ₀ a b) :
+    ∀ α, a = some α → BC.LftLive Γ₀ α → BC.LftLe Γ a b := by
   induction h with
   | refl he => exact fun _ _ _ => .refl he
   | assum hc => exact fun _ _ _ => hcs _ hc

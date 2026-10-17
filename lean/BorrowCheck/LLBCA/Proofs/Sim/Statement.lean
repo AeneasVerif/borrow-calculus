@@ -181,7 +181,7 @@ private theorem block_checking_of_layout
     | nil => exact ⟨.nil, fun p hp => (List.not_mem_nil hp).elim⟩
     | @cons p q ps qs hp hs ih =>
         obtain ⟨hw₀, hv₀⟩ := hw p (List.mem_cons_self ..)
-        have hw₁ := Call.layout_wellFormed hD hp.2 hw₀.toL
+        have hw₁ := Call.layout_wellFormed hD hp.2 hw₀.toL hw₀.1
         obtain ⟨ht, hv⟩ := ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
         refine ⟨.cons ⟨hp.1, (hp.2.subtypeV hD Δ.toBC Γ ∅ hw₀ hw₁).1⟩ ht, ?_⟩
         intro p hm
@@ -339,10 +339,12 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                 obtain ⟨out, heval, hresult⟩ := block_sim hD hbchk hbsy ν hinj hinv _ hbody
                 exact ⟨out, .switchFallback rfl hplace hbranch heval,
                   hresult.mono (hfout b hfall)⟩
-      | switchSymbolic he hdom hget_true hget_false hacc htrue hfalse hout =>
+      | switchSymbolic he hdom hget_true hget_false hacc hexp_true htrue hexp_false hfalse hout =>
           injection he with hp hbranches hfall
           subst hp; subst hbranches; subst hfall
-          rename_i π s b_true b_false Out_true Out_false
+          rename_i π s b_true b_false Ω_true Ω_false Out_true Out_false
+          rw [BC.Env.Expand.eq_expandFn hexp_true] at htrue
+          rw [BC.Env.Expand.eq_expandFn hexp_false] at hfalse
           obtain ⟨s_r, vis, transparent, c, π_v, hguard, hrawAccess, hplace⟩ :=
             Call.source_symbolicPlace_tagged hinj hinv hacc
           subst hguard
@@ -370,8 +372,11 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           obtain ⟨hi', himage, -⟩ := symbolic_switch_branch_state hinj hinv hplace
           rw [← himage, ← hbfixed] at hbody
           obtain ⟨out, heval, hresult⟩ := block_sim hD hbchk hbsy ν hinj hi' _ hbody
-          exact ⟨out, .switchSymbolic rfl hdom hget_true hget_false hrawAccess hplace heval,
-            hresult.mono hsub⟩
+          exact ⟨out, .switchSymbolic rfl hdom hget_true hget_false hrawAccess hplace
+            (Env.Expand.expandFn _ _ Ω (fun q hq =>
+              (hinv.core.wellFormedAndLive.toWellFormed.bindingsWf q
+                (by simpa only [Env.consAnonList_nil] using hq)).weak hD))
+            heval, hresult.mono hsub⟩
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | free he | matchCons he | matchAdt he | loop he | call he | callPtr he => cases he
   | «match» p branches =>

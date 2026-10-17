@@ -15,8 +15,8 @@ theorem access_read {Γ : BC.LftCtx} {τ τ' : BC.Value}
   induction h with
   | base hp he hPi => exact .base hPi he
   | derefBox hv hp hPi hs ih => exact .derefBox hv hPi ih
-  | derefMutBorrow hv hp hPi hk hs ih => exact .derefMutBorrow hv hPi ih
-  | derefSharedBorrow hv hp hPi hk hs ih => exact .derefShrBorrow hv hPi ih
+  | derefMutBorrow hv hp hPi hk hs ih => exact .derefMutBorrow (α := some _) hv hPi ih
+  | derefSharedBorrow hv hp hPi hk hs ih => exact .derefShrBorrow (α := some _) hv hPi ih
   | enterMutableLoan hv hd hp hPi hs ih => exact .mutLoan hv hPi ih
   | enterSharedLoan hv hk hp hPi hs ih => exact .shrLoan hv hPi ih
   | enterReservedLoan hv hl hk hp hPi hs ih => exact .resLoan hv hPi ih
@@ -232,12 +232,12 @@ private theorem cons_fields_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     BC.Value.WellFormedL.cons_iff.mp hw
   have hold : BC.Compat D (.cons T n τs υs)
       (.adt T (List.replicate T_d.lifetimes.length none) τs) := by
-    refine .consAdt rfl rfl hd (by simp) rfl (fun j hj => .refl rfl) hn rfl hf.symm ?_
+    refine .consAdt rfl (by simp only [List.map_replicate, BC.LftVar.ofOpt_none]) hd (by simp) rfl (fun j hj => .refl rfl) hn rfl hf.symm ?_
     intro j hj
     exact (hfields j (by omega) hj).symm
   have hnew : BC.Compat D (.cons T n τs υs')
       (.adt T (List.replicate T_d.lifetimes.length none) τs) := by
-    refine .consAdt rfl rfl hd (by simp) rfl (fun j hj => .refl rfl)
+    refine .consAdt rfl (by simp only [List.map_replicate, BC.LftVar.ofOpt_none]) hd (by simp) rfl (fun j hj => .refl rfl)
       hn rfl (hlen.trans hf.symm) ?_
     intro j hj
     exact .trans (hc j hj) (hfields j (by omega) (by omega)).symm
@@ -339,14 +339,14 @@ theorem envWrite_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellForm
 /-- Unfolding an ADT type closed outside the layout annotations into one of
     its constructors gives a type closed outside the layout annotations. -/
 theorem adt_unfold_lcv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
-    {T : String} {T_d : BC.TypeDecl} {αs : List (Option BC.LftVar)} {τs : List BC.Value}
+    {T : String} {T_d : BC.TypeDecl} {αs : List (Option Lifetime)} {τs : List BC.Value}
     {n : Nat} (hd : D.HasTypeDecl T T_d)
-    (hw : (BC.Value.adt T αs τs).WellFormedV D Δ) :
+    (hw : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedV D Δ) :
     (BC.Value.cons T n τs (T_d.fieldTypes n αs τs)).LCv [] := by
-  obtain ⟨hα, hτ⟩ := hw.1
+  obtain ⟨-, hτ⟩ := hw.1
   refine BC.Values.LCv_iff.mpr fun υ hυ => ?_
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
-  exact BC.TypeDecl.fieldTypes_LCv hD hd hα hτ k hk
+  exact BC.TypeDecl.fieldTypes_LCv hD hd hτ k hk
 
 end BorrowCheck.LLBCA.Call
 

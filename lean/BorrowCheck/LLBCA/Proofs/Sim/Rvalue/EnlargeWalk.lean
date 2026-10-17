@@ -37,7 +37,7 @@ theorem HiddenWrapSite.alphaAt {Γ : LftCtx} {Ω : Env} {β : Lifetime} {π : Pa
 
 private theorem insert_live {Γ : LftCtx} {β : Lifetime} (hβ : BC.LftLive Γ β)
     {Α : BC.LftSet} (hΑ : ∀ γ ∈ Α, BC.LftLiveOpt Γ γ) :
-    ∀ γ ∈ insert (some (BC.LftVar.free β)) Α, BC.LftLiveOpt Γ γ := by
+    ∀ γ ∈ insert (some β) Α, BC.LftLiveOpt Γ γ := by
   intro γ hγ
   rcases Finset.mem_insert.mp hγ with h | h
   · subst h
@@ -46,7 +46,7 @@ private theorem insert_live {Γ : LftCtx} {β : Lifetime} (hβ : BC.LftLive Γ �
 
 private theorem insert_cover {Γ : LftCtx} {β : Lifetime} {Α X : BC.LftSet}
     (hcov : ∃ x ∈ X, BC.LftLe Γ (some β) x ∧ ¬ BC.LftDead Γ x) :
-    ∀ γ, some γ ∈ insert (some (BC.LftVar.free β)) Α → some γ ∉ Α →
+    ∀ γ, some γ ∈ insert (some β) Α → some γ ∉ Α →
       ∃ x ∈ X, BC.LftLe Γ (some γ) x ∧ ¬ BC.LftDead Γ x := by
   intro γ hγ hn
   rcases Finset.mem_insert.mp hγ with h | h
@@ -56,7 +56,7 @@ private theorem insert_cover {Γ : LftCtx} {β : Lifetime} {Α X : BC.LftSet}
 
 private theorem insert_site {Γ : LftCtx} {β : Lifetime} (hβ : BC.LftLive Γ β)
     {Α : BC.LftSet} :
-    ∃ γ ∈ insert (some (BC.LftVar.free β)) Α, BC.LftLe Γ (some β) γ ∧ ¬ BC.LftDead Γ γ :=
+    ∃ γ ∈ insert (some β) Α, BC.LftLe Γ (some β) γ ∧ ¬ BC.LftDead Γ γ :=
   ⟨some β, Finset.mem_insert_self _ _, BC.LftLe.refl rfl,
     hiddenWrap_notDead (BC.LftLe.refl rfl) hβ⟩
 
@@ -82,16 +82,16 @@ theorem enlargeWalk_mutStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β_b τ_p_0 τ_p τ_c_0 τ_c v_c))
     (hcov : ∃ x ∈ Ω.alphaAt Γ π_l, BC.LftLe Γ (some β) x ∧ ¬ BC.LftDead Γ x) :
     ∃ Ω' v'_c, DirectEnlargeCyclicSets Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
-      EnvRead Ω' π_b (.cyclicMutBorrow ℓ (insert (some (BC.LftVar.free β)) Α_c) β_b τ_p_0 τ_p τ_c_0 τ_c v'_c) ∧
+      EnvRead Ω' π_b (.cyclicMutBorrow ℓ (insert (some β) Α_c) β_b τ_p_0 τ_p τ_c_0 τ_c v'_c) ∧
       v_c.eraseCyclicSets = v'_c.eraseCyclicSets := by
   have hwf := hinv.wellFormedAndLive
   have hvalid := insert_live hβ (hwf.allLive_of_envRead hl).2.1
-  have hsub : Α_c ⊆ insert (some (BC.LftVar.free β)) Α_c := Finset.subset_insert _ _
+  have hsub : Α_c ⊆ insert (some β) Α_c := Finset.subset_insert _ _
   obtain ⟨Ω₁, hwb⟩ := hb.write_exists
-    (new := .cyclicMutBorrow ℓ (insert (some (BC.LftVar.free β)) Α_c) β_b τ_p_0 τ_p τ_c_0 τ_c v_c)
+    (new := .cyclicMutBorrow ℓ (insert (some β) Α_c) β_b τ_p_0 τ_p τ_c_0 τ_c v_c)
   have hl₁ := hwb.enlargeMut_loan_read hb hl
   obtain ⟨Ω', hwl⟩ := hl₁.write_exists
-    (new := .cyclicMutLoan vis ℓ (insert (some (BC.LftVar.free β)) Α_c) α τ_f τ_s)
+    (new := .cyclicMutLoan vis ℓ (insert (some β) Α_c) α τ_f τ_s)
   obtain ⟨hinv', -⟩ := DirectEnlargeCyclicSets.mutable_preserves_simInvariant
     hb hl hsub hvalid hwb hwl hinv (insert_cover hcov)
   have hd := DirectEnlargeCyclicSets.mutable hb hl hsub hvalid hwb hwl
@@ -115,16 +115,16 @@ theorem enlargeWalk_resStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
     (hcov : ∃ x ∈ BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b),
       BC.LftLe Γ (some β) x ∧ ¬ BC.LftDead Γ x) :
     ∃ Ω' v'_c, DirectEnlargeCyclicSets Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
-      EnvRead Ω' π_l (.cyclicResLoan vis ℓ (insert (some (BC.LftVar.free β)) Α_c) β₀ βl τ_f τ_s v'_c) ∧
+      EnvRead Ω' π_l (.cyclicResLoan vis ℓ (insert (some β) Α_c) β₀ βl τ_f τ_s v'_c) ∧
       v_c.eraseCyclicSets = v'_c.eraseCyclicSets := by
   have hwf := hinv.wellFormedAndLive
   have hvalid := insert_live hβ (hwf.allLive_of_envRead hb).2.2.1
-  have hsub : Α_c ⊆ insert (some (BC.LftVar.free β)) Α_c := Finset.subset_insert _ _
+  have hsub : Α_c ⊆ insert (some β) Α_c := Finset.subset_insert _ _
   obtain ⟨Ω₁, hwl⟩ := hl.write_exists
-    (new := .cyclicResLoan vis ℓ (insert (some (BC.LftVar.free β)) Α_c) β₀ βl τ_f τ_s v_c)
+    (new := .cyclicResLoan vis ℓ (insert (some β) Α_c) β₀ βl τ_f τ_s v_c)
   have hb₁ := hwl.enlargeRes_borrow_read hl hb
   obtain ⟨Ω', hwb⟩ := hb₁.write_exists
-    (new := .cyclicResBorrow ℓ (insert (some (BC.LftVar.free β)) Α_c) β₀ β_b τ_b_0 τ_b τ_p τ'_s)
+    (new := .cyclicResBorrow ℓ (insert (some β) Α_c) β₀ β_b τ_b_0 τ_b τ_p τ'_s)
   obtain ⟨hinv', -⟩ := DirectEnlargeCyclicSets.reserved_preserves_simInvariant
     hl hb hsub hvalid hwl hwb hinv (insert_cover hcov)
   have hd := DirectEnlargeCyclicSets.reserved hl hb hsub hvalid hwl hwb

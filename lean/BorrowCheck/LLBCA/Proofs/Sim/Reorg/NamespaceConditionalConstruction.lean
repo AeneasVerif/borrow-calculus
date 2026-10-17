@@ -770,7 +770,9 @@ theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hcompat₀ : BC.Compat D v.toBC (τ'.substSymbols η.symm) := by
     rw [hto]
     exact hcompat.substSymbolsRec
-      (access_toBCWithSymbols_wellFormed η hinv.core.wellFormedAndLive hplace) hwf.toL η.symm
+      (access_toBCWithSymbols_wellFormed η hinv.core.wellFormedAndLive hplace) hwf.toL
+      (access_toBCWithSymbols_valid η hinv.core.wellFormedAndLive hplace).toLCv
+      (BC.Value.ClosedIn.toLCv hwf.closed) η.symm
   have hlive₀ := (allValidLifetimes_substSymbols η.symm Γ τ').mpr hlive
   have hwf₀ := hwf.substSymbols η.symm
   obtain ⟨Ω', hwrite₀⟩ :=

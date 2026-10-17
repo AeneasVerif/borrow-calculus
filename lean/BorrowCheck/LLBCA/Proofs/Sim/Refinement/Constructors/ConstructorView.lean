@@ -224,7 +224,7 @@ theorem Access.write_constructor_refinement
       (fun i hi => .refl (show _ = (T_d.fieldTypes c αs τs)[i]'hi from rfl)))
     (fun h => BC.Value.AllValidLifetimes.ofUnfoldStep (live_of_mem
       (fun τ hτ => TypeDecl.fieldTypes_allLive hD hT
-        (fun α hα => LftLiveOptV_ofOpt.mp (h.unfoldStep.1 _ (List.mem_map_of_mem hα)))
+        (fun _ hα => LftLiveOptV_ofOpt.mp (h.unfoldStep.1 _ (List.mem_map_of_mem hα)))
         h.unfoldStep.2 c (τ := τ) hτ)))
     hw hl
 

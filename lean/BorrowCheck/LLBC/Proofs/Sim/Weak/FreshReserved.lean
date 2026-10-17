@@ -189,7 +189,8 @@ theorem Env.freshReserved_weak
     obtain ⟨q_b', after, hbr', hR', hl', hb'⟩ := hforward hbr
     obtain ⟨d₀, d, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
     exact ⟨q_b', d₀, d, tp₀', tp', vc', hbr', BC.Compat.ofShapeRec (hu.weak_value hbindings).1.toL
-      (hbr'.weak_value hbindings).2.2.1.toL (ht.symm.trans (hc.toShape.trans hp.symm))⟩
+      (hbr'.weak_value hbindings).2.2.1.toL
+      (hu.weak_value hbindings).1.closed (hbr'.weak_value hbindings).2.2.1.closed (ht.symm.trans (hc.toShape.trans hp.symm))⟩
   · intro ρ k b₀ b pin tp vc hu
     obtain ⟨q, r, hq, hR, hl, hb⟩ := hregularBack hu trivial
     obtain ⟨c₀, c, pin₀, tp₀, vc₀, rfl, hp⟩ := WeakHeads.mutBorrow hb
@@ -197,7 +198,8 @@ theorem Env.freshReserved_weak
     obtain ⟨q_l', after, hlr', hR', hl', hb'⟩ := hforward hlr
     obtain ⟨vis', d₀, d, tf', ss', rfl, ht⟩ := WeakHeads.mutLoan hl'.symm
     exact ⟨q_l', vis', d₀, d, tf', ss', hlr', BC.Compat.ofShapeRec (hlr'.weak_value hbindings).1.toL
-      (hu.weak_value hbindings).2.2.1.toL (ht.trans (hc.toShape.trans hp))⟩
+      (hu.weak_value hbindings).2.2.1.toL
+      (hlr'.weak_value hbindings).1.closed (hu.weak_value hbindings).2.2.1.closed (ht.trans (hc.toShape.trans hp))⟩
   · intro ρ vis k A a tf ss hu
     obtain ⟨q, r, hq, hR, hl, hb⟩ := hregularBack hu trivial
     obtain ⟨vis₀, c, tf₀, ss₀, rfl, ht⟩ := WeakHeads.cyclicLoan hl
@@ -205,7 +207,8 @@ theorem Env.freshReserved_weak
     obtain ⟨q_b', after, hbr', hR', hl', hb'⟩ := hforward hbr
     obtain ⟨d, tp'₀, tp', tc'₀, tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
     exact ⟨q_b', d, tp'₀, tp', tc'₀, tc', vc', hbr', BC.Compat.ofShapeRec (hbr'.weak_value hbindings).2.2.1.toBC
-      (hu.weak_value hbindings).1.toL (hp.trans (hc.toShape.trans ht))⟩
+      (hu.weak_value hbindings).1.toL
+      (hbr'.weak_value hbindings).2.2.1.toBC_closed (hu.weak_value hbindings).1.closed (hp.trans (hc.toShape.trans ht))⟩
   · intro ρ k A b tp₀ tp tc₀ tc vc hu
     obtain ⟨q, r, hq, hR, hl, hb⟩ := hregularBack hu trivial
     obtain ⟨c, sp₀, sp, sc₀, sc, vc₀, rfl, hp⟩ := WeakHeads.cyclicBorrow hb
@@ -213,7 +216,8 @@ theorem Env.freshReserved_weak
     obtain ⟨q_l', after, hlr', hR', hl', hb'⟩ := hforward hlr
     obtain ⟨vis', d, tf', ss', rfl, ht⟩ := WeakHeads.cyclicLoan hl'.symm
     exact ⟨q_l', vis', d, tf', ss', hlr', BC.Compat.ofShapeRec (hu.weak_value hbindings).2.2.1.toBC
-      (hlr'.weak_value hbindings).1.toL (hp.symm.trans (hc.toShape.trans ht.symm))⟩
+      (hlr'.weak_value hbindings).1.toL
+      (hu.weak_value hbindings).2.2.1.toBC_closed (hlr'.weak_value hbindings).1.closed (hp.symm.trans (hc.toShape.trans ht.symm))⟩
 
   · intros; rename_i hl hb
     rcases hback hl with ⟨hpath, he⟩ | ⟨hpath, he⟩ | ⟨ρ_l, vl, hl₀, hRl, he_l, hm_l⟩
@@ -239,7 +243,7 @@ theorem Env.freshReserved_weak
       · simp only [loan, reduceCtorEq] at he
       · have hwl := hl.weak_value hbindings
         have hwb := hb.weak_value hbindings
-        exact hs.reserved_heads hl₀ hb₀ he_l hm_b hwl.2.2.2.2.1.toL hwb.1 hwb.2.2.1.toL
+        exact hs.reserved_heads hl₀ hb₀ he_l hm_b hwl.2.2.2.2.1 hwb.1 hwb.2.2.1
   · intros; rename_i hl hb
     rcases hback hl with ⟨hpath, he⟩ | ⟨hpath, he⟩ | ⟨ρ_l, vl, hl₀, hRl, he_l, hm_l⟩
     · simp only [borrow, reduceCtorEq] at he
@@ -249,7 +253,7 @@ theorem Env.freshReserved_weak
       · simp only [loan, reduceCtorEq] at he
       · have hwl := hl.weak_value hbindings
         have hwb := hb.weak_value hbindings
-        exact hs.cyclic_reserved_heads hl₀ hb₀ he_l hm_b hwl.2.1.toL hwb.1 hwb.2.1.toL
+        exact hs.cyclic_reserved_heads hl₀ hb₀ he_l hm_b hwl.2.1 hwb.1 hwb.2.1
 
 theorem Env.freshMutable_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -291,7 +295,7 @@ theorem Env.freshMutable_weak
       (harl.replace hw).consAnonList (held := [arb])
   have hcLoan : BC.Compat D arl.toBC (Value.mutLoan true ℓ α α p []).toBC := by
     simp only [arl, Value.toBC, latestFuture]
-    exact .resLoan rfl hpc hpc.symm (BC.Compat.mutLoan rfl hpc).symm
+    exact .resLoan rfl hpc hpc.symm (BC.Compat.mutLoan (α := some α) rfl hpc).symm
   have hsLoan := hwriteLoan.unwrap_loan_weak hsActivated hloan hcLoan
     (hsActivated.read hloan).2.1
     (by intro e; cases e with | var | deref | loan | bot | cycle | field | ifThenElse => rfl) trivial

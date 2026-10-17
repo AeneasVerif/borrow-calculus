@@ -31,7 +31,7 @@ theorem EnvWrite.refine_cyclicBase_read
       obtain ⟨binder, hmem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf _ hmem
       have hrel : CyclicRepr D Δ Γ root target := hw.refine_cyclicBase_repr hrroot
-        (hcf.subtypeRec hwf.declsWf (hroot.read_at hrroot).2.2.2.2.2.2.1.toL)
+        (hcf.subtypeRec hwf.declsWf (hroot.read_at hrroot).2.2.2.2.2.2.1.toV)
       cases hq with
       | @base root' hlook' hread =>
           by_cases heq : π.pos = q.pos
@@ -145,7 +145,7 @@ theorem EnvWrite.refine_cyclicBase_envRepr
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
     Env.CyclicRepr D Δ Γ Ω Ω' := by
   exact hw.rebase_cyclicBase_envRepr hr
-    (hcf.subtypeRec hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr).2.2.2.2.2.2.1.toL)
+    (hcf.subtypeRec hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr).2.2.2.2.2.2.1.toV)
 
 theorem EnvWrite.rebase_cyclicBase_pairs
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -259,7 +259,7 @@ theorem EnvWrite.refine_cyclicBase_pairs
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
     ∀ binding ∈ Ω'.bindings, CyclicPairs D Δ Γ binding.2 := by
   exact hw.rebase_cyclicBase_pairs hwf hclosed hr
-    (hcf.subtypeRec hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr).2.2.2.2.2.2.1.toL)
+    (hcf.subtypeRec hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr).2.2.2.2.2.2.1.toV)
     howner
 
 end BorrowCheck.LLBCA

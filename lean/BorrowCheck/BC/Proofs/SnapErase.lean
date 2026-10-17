@@ -354,7 +354,7 @@ theorem LftLiveNonempty.of_kill {Γ : LftCtx} {α a : Option Lifetime}
 
 /-- A lifetime live in `Γ` and not dead in `Γ'` is live in `Γ'`. -/
 theorem LftLiveNonempty.of_not_dead_of_live {Γ Γ' : LftCtx} {a : Option Lifetime}
-    (hla : LftLiveNonempty Γ a) (hd : ¬ LftDead Γ' a) : LftLiveNonempty Γ' a := by
+    (_hla : LftLiveNonempty Γ a) (hd : ¬ LftDead Γ' a) : LftLiveNonempty Γ' a := by
   by_contra hn
   exact hd (LftDead.of_not_liveNonempty hn)
 

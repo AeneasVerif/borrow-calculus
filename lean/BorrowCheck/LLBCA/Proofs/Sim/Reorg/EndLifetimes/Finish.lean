@@ -649,27 +649,33 @@ private theorem Env.EndLifetimes.read_right
 
 private theorem BC.LftLiveOpt.endLft_of_map {Γ Γ' Ξ : BC.LftCtx}
     (hmap : ∀ α, BC.LftLive Γ α → BC.LftLive Ξ α → BC.LftLive Γ' α)
-    {α : Option BC.LftVar} (h : BC.LftLiveOpt Γ α) :
+    {α : Option Lifetime} (h : BC.LftLiveOpt Γ α) :
     BC.LftLiveOpt Γ' (Ξ.endLft α) := by
   unfold BorrowCheck.BC.LftCtx.endLft
   split
   · trivial
   · rename_i hnd
-    rcases α with _ | (a | b)
+    rcases α with _ | a
     · trivial
     · exact hmap a h (by
         by_contra hl
         exact hnd (.mem hl))
-    · exact h.elim
 
 private theorem BC.LftLiveOpt.of_map_nonempty {Γ Γ' Ξ : BC.LftCtx}
     (hmap : ∀ α, BC.LftLive Γ α → BC.LftLive Ξ α → BC.LftLive Γ' α)
-    {α : Option BC.LftVar} (h : BC.LftLiveOpt Γ α) (hn : BC.LftLiveNonempty Ξ α) :
+    {α : Option Lifetime} (h : BC.LftLiveOpt Γ α) (hn : BC.LftLiveNonempty Ξ α) :
     BC.LftLiveOpt Γ' α := by
-  rcases α with _ | (a | b)
+  rcases α with _ | a
   · trivial
   · exact hmap a h hn
-  · exact h.elim
+
+private theorem lvOfLift {Γ : BC.LftCtx} {α : Option Lifetime} (h : BC.LftLiveOptV Γ ↑α) :
+    BC.LftLiveOpt Γ α := by
+  simpa only [BC.LftVar.monadLift_eq_ofOpt, BC.LftLiveOptV_ofOpt] using h
+
+private theorem lvToLift {Γ : BC.LftCtx} {α : Option Lifetime} (h : BC.LftLiveOpt Γ α) :
+    BC.LftLiveOptV Γ ↑α := by
+  simpa only [BC.LftVar.monadLift_eq_ofOpt, BC.LftLiveOptV_ofOpt] using h
 
 private theorem bcValues_allValid_of_get {Γ : BC.LftCtx} {τs : List BC.Value}
     (h : ∀ i (hi : i < τs.length), τs[i].AllValidLifetimes Γ) :
@@ -689,28 +695,30 @@ private theorem BC.Value.AllValidLifetimes.endLifetimes
   induction hend generalizing Γ Γ' with
   | symbolic hs ht =>
       subst_vars
-      rw [BC.Value.AllValidLifetimes]
-      trivial
+      simp
   | ifThenElse hs ht hleft hright ihl ihr =>
       subst_vars
-      rw [BC.Value.AllValidLifetimes] at hall ⊢
+      rw [BC.Value.AllValidLifetimes_ifThenElse] at hall ⊢
       exact ⟨ihl hmap hall.1, ihr hmap hall.2⟩
   | resLoan hs ht ha hb hp hc hf ihp ihc ihf =>
       subst_vars
-      rw [BC.Value.AllValidLifetimes] at hall ⊢
-      exact ⟨BC.LftLiveOpt.endLft_of_map hmap hall.1, BC.LftLiveOpt.endLft_of_map hmap hall.2.1,
-        ihp hmap hall.2.2.1, ihc hmap hall.2.2.2.1, ihf hmap hall.2.2.2.2⟩
+      have hall := BC.Value.AllValidLifetimes_resLoan.mp hall
+      exact BC.Value.AllValidLifetimes_resLoan.mpr
+        ⟨lvToLift (BC.LftLiveOpt.endLft_of_map hmap (lvOfLift hall.1)),
+          lvToLift (BC.LftLiveOpt.endLft_of_map hmap (lvOfLift hall.2.1)),
+          ihp hmap hall.2.2.1, ihc hmap hall.2.2.2.1, ihf hmap hall.2.2.2.2⟩
   | resBorrow hs ht ha hb hp hf ihp ihf =>
       subst_vars
-      rw [BC.Value.AllValidLifetimes] at hall ⊢
-      exact ⟨BC.LftLiveOpt.endLft_of_map hmap hall.1, BC.LftLiveOpt.endLft_of_map hmap hall.2.1,
-        ihp hmap hall.2.2.1, ihf hmap hall.2.2.2⟩
+      have hall := BC.Value.AllValidLifetimes_resBorrow.mp hall
+      exact BC.Value.AllValidLifetimes_resBorrow.mpr
+        ⟨lvToLift (BC.LftLiveOpt.endLft_of_map hmap (lvOfLift hall.1)),
+          lvToLift (BC.LftLiveOpt.endLft_of_map hmap (lvOfLift hall.2.1)),
+          ihp hmap hall.2.2.1, ihf hmap hall.2.2.2⟩
   | lit hsource htarget =>
       subst_vars
-      rw [BC.Value.AllValidLifetimes]
-      trivial
+      simp
   | @fnPtr Ξ₀ Ξ' _ _ τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs hτ hτ' hfr hΞ' hlen hlen' _ hτs' _
-      hτ'₀ hC ihτs ihτ₀ =>
+      hτ'₀ hCl hC ihτs ihτ₀ =>
       subst hτ hτ' hΞ' hτ'₀ hC
       obtain ⟨hC₁, hτs₁, hτ₁⟩ := BC.Value.AllValidLifetimes.fnPtr_at hall hfr.1
       have hmapβ : ∀ α, BC.LftLive (Γ.addLives βs) α → BC.LftLive (Ξ₀.addLives βs) α →
@@ -748,10 +756,10 @@ private theorem BC.Value.AllValidLifetimes.endLifetimes
           exact BC.LftLive.addLives_iff.mpr (Or.inr (List.getElem_mem hi))
       refine BC.Value.AllValidLifetimes.fnPtr_intro hδ ⟨?_, ?_, ?_⟩
       · refine BC.LftVarConstraint.AllValid.closeOpen hβδ hmapc 0 ?_
-        intro c hc
-        obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
-        exact ⟨BC.LftLiveOpt.endLft_of_map hmapβ (hC₁ c₀ hc₀).1,
-          BC.LftLiveOpt.endLft_of_map hmapβ (hC₁ c₀ hc₀).2⟩
+        refine BC.LftVarConstraint.allValid_map_toVar fun e he => ?_
+        obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp he
+        have hv := BC.LftVarConstraint.AllValid.openFree hC₁ c₀ hc₀
+        exact ⟨BC.LftLiveOpt.endLft_of_map hmapβ hv.1, BC.LftLiveOpt.endLft_of_map hmapβ hv.2⟩
       · refine bcValues_allValid_of_get fun i hi => ?_
         simp only [List.length_map] at hi
         simp only [List.getElem_map]
@@ -764,75 +772,77 @@ private theorem BC.Value.AllValidLifetimes.endLifetimes
       · exact BC.Value.AllValidLifetimes.closeOpen hβδ _ 0 hmapc (ihτ₀ hmapβ hτ₁)
   | var hsource htarget =>
       subst_vars
-      rw [BC.Value.AllValidLifetimes]
-      trivial
+      simp
   | tuple hsource htarget hlen hcomponents ih =>
       rename_i τs τs'
       subst_vars
-      rw [BC.Value.AllValidLifetimes] at hall ⊢
+      rw [BC.Value.AllValidLifetimes_tuple] at hall ⊢
       exact bcValues_allValid_of_get (fun i hiTarget => by
         have hiSource : i < τs.length := by omega
         exact ih i hiSource hmap
           (BC.Values.AllValidLifetimes.get hall i hiSource))
   | mutBorrowDead hsource htarget hmem hp hc ihp ihc =>
       subst_vars
-      rw [BC.Value.AllValidLifetimes] at hall ⊢
-      exact ⟨trivial, ihp hmap hall.2.1, ihc hmap hall.2.2⟩
+      have hall := BC.Value.AllValidLifetimes_mutBorrow.mp hall
+      exact BC.Value.AllValidLifetimes_mutBorrow.mpr
+        ⟨BC.LftLiveOptV_none, ihp hmap hall.2.1, ihc hmap hall.2.2⟩
   | mutBorrowLive hsource htarget hnot hp hc ihp ihc =>
       subst_vars
-      rw [BC.Value.AllValidLifetimes] at hall ⊢
-      refine ⟨?_, ihp hmap hall.2.1, ihc hmap hall.2.2⟩
-      exact BC.LftLiveOpt.of_map_nonempty hmap hall.1 hnot
+      have hall := BC.Value.AllValidLifetimes_mutBorrow.mp hall
+      exact BC.Value.AllValidLifetimes_mutBorrow.mpr
+        ⟨lvToLift (BC.LftLiveOpt.of_map_nonempty hmap (lvOfLift hall.1) hnot),
+          ihp hmap hall.2.1, ihc hmap hall.2.2⟩
   | shrBorrowDead hsource htarget hmem hinner ih =>
       subst_vars
-      rw [BC.Value.AllValidLifetimes] at hall ⊢
-      exact ⟨trivial, ih hmap hall.2⟩
+      have hall := BC.Value.AllValidLifetimes_shrBorrow.mp hall
+      exact BC.Value.AllValidLifetimes_shrBorrow.mpr ⟨BC.LftLiveOptV_none, ih hmap hall.2⟩
   | shrBorrowLive hsource htarget hnot hinner ih =>
       subst_vars
-      rw [BC.Value.AllValidLifetimes] at hall ⊢
-      refine ⟨?_, ih hmap hall.2⟩
-      exact BC.LftLiveOpt.of_map_nonempty hmap hall.1 hnot
+      have hall := BC.Value.AllValidLifetimes_shrBorrow.mp hall
+      exact BC.Value.AllValidLifetimes_shrBorrow.mpr
+        ⟨lvToLift (BC.LftLiveOpt.of_map_nonempty hmap (lvOfLift hall.1) hnot), ih hmap hall.2⟩
   | mutLoanDead hsource htarget hmem hinner ih =>
       subst_vars
-      rw [BC.Value.AllValidLifetimes] at hall ⊢
-      exact ⟨trivial, ih hmap hall.2⟩
+      have hall := BC.Value.AllValidLifetimes_mutLoan.mp hall
+      exact BC.Value.AllValidLifetimes_mutLoan.mpr ⟨BC.LftLiveOptV_none, ih hmap hall.2⟩
   | mutLoanLive hsource htarget hnot hinner ih =>
       subst_vars
-      rw [BC.Value.AllValidLifetimes] at hall ⊢
-      refine ⟨?_, ih hmap hall.2⟩
-      exact BC.LftLiveOpt.of_map_nonempty hmap hall.1 hnot
+      have hall := BC.Value.AllValidLifetimes_mutLoan.mp hall
+      exact BC.Value.AllValidLifetimes_mutLoan.mpr
+        ⟨lvToLift (BC.LftLiveOpt.of_map_nonempty hmap (lvOfLift hall.1) hnot), ih hmap hall.2⟩
   | shrLoanDead hsource htarget hmem hinner ih =>
       subst_vars
-      rw [BC.Value.AllValidLifetimes] at hall ⊢
-      exact ⟨trivial, ih hmap hall.2⟩
+      have hall := BC.Value.AllValidLifetimes_shrLoan.mp hall
+      exact BC.Value.AllValidLifetimes_shrLoan.mpr ⟨BC.LftLiveOptV_none, ih hmap hall.2⟩
   | shrLoanLive hsource htarget hnot hinner ih =>
       subst_vars
-      rw [BC.Value.AllValidLifetimes] at hall ⊢
-      refine ⟨?_, ih hmap hall.2⟩
-      exact BC.LftLiveOpt.of_map_nonempty hmap hall.1 hnot
+      have hall := BC.Value.AllValidLifetimes_shrLoan.mp hall
+      exact BC.Value.AllValidLifetimes_shrLoan.mpr
+        ⟨lvToLift (BC.LftLiveOpt.of_map_nonempty hmap (lvOfLift hall.1) hnot), ih hmap hall.2⟩
   | box hsource htarget hinner ih =>
       subst_vars
-      rw [BC.Value.AllValidLifetimes] at hall ⊢
+      rw [BC.Value.AllValidLifetimes_box] at hall ⊢
       exact ih hmap hall
   | bot hsource htarget =>
       subst_vars
-      rw [BC.Value.AllValidLifetimes]
-      trivial
+      simp
   | cons hsource htarget hlenτ hτ hlenυ hυ ihυ =>
       rename_i υs υs'
       subst_vars
-      rw [BC.Value.AllValidLifetimes] at hall ⊢
+      rw [BC.Value.AllValidLifetimes_cons] at hall ⊢
       refine bcValues_allValid_of_get (fun k hkTarget => ?_)
       have hkSource : k < υs.length := by omega
       exact ihυ k hkSource hmap (BC.Values.AllValidLifetimes.get hall k hkSource)
   | adt hsource htarget hlenα hαs hlen hargs ih =>
       rename_i T αs αs' τs τs'
       subst_vars
-      rw [BC.Value.AllValidLifetimes] at hall ⊢
+      rw [BC.Value.AllValidLifetimes_adt] at hall ⊢
       refine ⟨fun α hα => ?_, bcValues_allValid_of_get (fun j hjTarget => ?_)⟩
-      · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hα
+      · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hα
+        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
         rw [hαs i (by omega)]
-        exact BC.LftLiveOpt.endLft_of_map hmap (hall.1 _ (List.getElem_mem _))
+        exact BC.LftLiveOptV_ofOpt.mpr (BC.LftLiveOpt.endLft_of_map hmap
+          (BC.LftLiveOptV_ofOpt.mp (hall.1 _ (List.mem_map_of_mem (List.getElem_mem _)))))
       · have hjSource : j < τs.length := by omega
         exact ih j hjSource hmap (BC.Values.AllValidLifetimes.get hall.2 j hjSource)
 
@@ -921,10 +931,7 @@ private theorem BC.LftSet.validIn_allLive {Γ Γ' Ξ : BC.LftCtx}
   obtain ⟨hmem, hlive⟩ := BC.LftSet.mem_validIn.mp hγ
   cases γ with
   | none => trivial
-  | some a =>
-      rcases a with a | b
-      · exact hmap a (h _ hmem) hlive
-      · exact hlive.elim
+  | some a => exact hmap a (h _ hmem) hlive
 
 private theorem Value.AllValidLifetimes.endLifetimes
     {Γ Γ' Ξ : BC.LftCtx}
@@ -1492,7 +1499,7 @@ private theorem Value.EndLifetimes.eraseCyclicSets {Ξ : BC.LftCtx} {v v' : Valu
     the index; that member is fixed by the ending and stays live. -/
 private theorem CyclicCover.endLifetimes {Ξ Γ' : BC.LftCtx}
     (hctx : BC.EndCtx Ξ Γ' Ξ)
-    (hback : ∀ a : Option BC.LftVar, BC.LftDead Γ' a → BC.LftDead Ξ a)
+    (hback : ∀ a : Option Lifetime, BC.LftDead Γ' a → BC.LftDead Ξ a)
     {Α Α' Α_c : BC.LftSet} {allowDead : Bool}
     (hfix : ∀ x ∈ Α, BC.LftCtx.endLft Ξ x = x)
     (hidx : ∀ x ∈ Α, ¬ BC.LftDead Ξ x → x ∈ Α')
@@ -1501,9 +1508,7 @@ private theorem CyclicCover.endLifetimes {Ξ Γ' : BC.LftCtx}
   intro γ hγ
   have hlive := BC.LftSet.liveOpt_of_mem_validIn hγ
   rcases hcov γ (BC.LftSet.validIn_subset hγ) with hdead | ⟨x, hx, hle, hnd⟩
-  · rcases γ with a | b
-    · exact absurd hlive hdead.2.not_live
-    · exact hlive.elim
+  · exact absurd hlive hdead.2.not_live
   · have hl := hctx.lftLe hle
     rw [BC.LftCtx.endLft_eq_self hlive, hfix x hx] at hl
     exact Or.inr ⟨x, hidx x hx hnd, hl, fun hd => hnd (hback x hd)⟩
@@ -1600,60 +1605,21 @@ private theorem Values.Frozen.of_get
       exact ⟨h 0 (by simp),
         ih (fun i hi => h (i + 1) (by simpa using hi))⟩
 
-/-- A frozen-preserving lifetime map that fixes `∅` keeps a lifetime frozen or
-    bound. -/
-private theorem LftFrozenOrBound.mapFree {Γ : BC.LftCtx}
+/-- A frozen-preserving lifetime map keeps the free view of a lifetime frozen. -/
+private theorem frozenOpt_mapFree {Γ : BC.LftCtx}
     {g : Option Lifetime → Option Lifetime}
-    (hg : ∀ α : Option Lifetime,
-      BC.LftFrozenOpt Γ (BC.LftVar.ofOpt α) → BC.LftFrozenOpt Γ (BC.LftVar.ofOpt (g α)))
-    {x : Option BC.LftVar} (hx : LftFrozenOrBound Γ x) :
-    LftFrozenOrBound Γ (BC.LftVar.mapFree g x) := by
-  rcases x with _ | a | b
+    (hg : ∀ α : Option Lifetime, BC.LftFrozenOpt Γ α → BC.LftFrozenOpt Γ (g α))
+    {x : Option BC.LftVar} (hx : BC.LftFrozenOpt Γ (BC.LftVar.toFree? x)) :
+    BC.LftFrozenOpt Γ (BC.LftVar.toFree? (BC.LftVar.mapFree g x)) := by
+  rcases x with _ | (a | b)
   · exact hx.elim
-  · have h := hg (some a) hx
-    simp only [BC.LftVar.mapFree]
-    rcases hga : g (some a) with _ | c
-    · rw [hga] at h
-      exact h.elim
-    · rw [hga] at h
-      exact h
-  · trivial
-
-/-- The free lifetimes of the constraints stay frozen under a frozen-preserving
-    lifetime map that fixes `∅`. -/
-private theorem LftVarConstraint.frozen_mapFree {Γ : BC.LftCtx}
-    {g : Option Lifetime → Option Lifetime}
-    (hg : ∀ α : Option Lifetime,
-      BC.LftFrozenOpt Γ (BC.LftVar.ofOpt α) → BC.LftFrozenOpt Γ (BC.LftVar.ofOpt (g α)))
-    (hg0 : g none = none)
-    {C : List BC.LftVarConstraint}
-    (hC : ∀ α ∈ BC.LftVarConstraint.lifetimes C, α ∈ Γ.frozen) :
-    ∀ α ∈ BC.LftVarConstraint.lifetimes (BC.LftVarConstraint.mapFree g C), α ∈ Γ.frozen := by
-  have hx : ∀ x : Option BC.LftVar, (∀ β ∈ BC.LftVar.freeLifetimes x, β ∈ Γ.frozen) →
-      ∀ α ∈ BC.LftVar.freeLifetimes (BC.LftVar.mapFree g x), α ∈ Γ.frozen := by
-    intro x hfx α hα
-    rcases x with _ | a | b
-    · simp [BC.LftVar.mapFree, hg0] at hα
-    · have h := hg (some a) (hfx a (by simp))
-      simp only [BC.LftVar.mapFree, BC.LftVar.mem_freeLifetimes,
-        BC.LftVar.ofOpt_eq_some_free] at hα
-      rw [hα] at h
-      exact h
-    · simp [BC.LftVar.mapFree] at hα
-  intro α hα
-  obtain ⟨c, hc, hm⟩ := BC.LftVarConstraint.mem_lifetimes_iff.mp hα
-  obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
-  rcases hm with hm | hm
-  · exact hx _ (fun β hβ =>
-      hC β (BC.LftVarConstraint.mem_lifetimes_iff.mpr ⟨c₀, hc₀, Or.inl hβ⟩)) α hm
-  · exact hx _ (fun β hβ =>
-      hC β (BC.LftVarConstraint.mem_lifetimes_iff.mpr ⟨c₀, hc₀, Or.inr hβ⟩)) α hm
+  · simp only [BC.LftVar.mapFree, BC.LftVar.toFree?_ofOpt]
+    exact hg (some a) hx
+  · exact hx.elim
 
 private theorem BCValueAllFrozenDeep.mapOptNoLayout {Γ : BC.LftCtx}
     {g : Option Lifetime → Option Lifetime}
-    (hg : ∀ α : Option Lifetime,
-      BC.LftFrozenOpt Γ (BC.LftVar.ofOpt α) → BC.LftFrozenOpt Γ (BC.LftVar.ofOpt (g α)))
-    (hg0 : g none = none) :
+    (hg : ∀ α : Option Lifetime, BC.LftFrozenOpt Γ α → BC.LftFrozenOpt Γ (g α)) :
     ∀ (τ : BC.Value), BCValueAllFrozenDeep Γ τ →
       BCValueAllFrozenDeep Γ (τ.mapOptLifetimesNoLayout g) := by
   intro τ
@@ -1669,28 +1635,28 @@ private theorem BCValueAllFrozenDeep.mapOptNoLayout {Γ : BC.LftCtx}
   | mutBorrow α τ_p τ_c ihp ihc =>
       intro h
       simp only [BC.Value.mapOptLifetimesNoLayout, BCValueAllFrozenDeep] at h ⊢
-      exact ⟨LftFrozenOrBound.mapFree hg h.1, ihp h.2.1, ihc h.2.2⟩
+      exact ⟨frozenOpt_mapFree hg h.1, ihp h.2.1, ihc h.2.2⟩
   | shrBorrow α τ ih =>
       intro h
       simp only [BC.Value.mapOptLifetimesNoLayout, BCValueAllFrozenDeep] at h ⊢
-      exact ⟨LftFrozenOrBound.mapFree hg h.1, ih h.2⟩
+      exact ⟨frozenOpt_mapFree hg h.1, ih h.2⟩
   | mutLoan α τ ih =>
       intro h
       simp only [BC.Value.mapOptLifetimesNoLayout, BCValueAllFrozenDeep] at h ⊢
-      exact ⟨LftFrozenOrBound.mapFree hg h.1, ih h.2⟩
+      exact ⟨frozenOpt_mapFree hg h.1, ih h.2⟩
   | shrLoan α τ ih =>
       intro h
       simp only [BC.Value.mapOptLifetimesNoLayout, BCValueAllFrozenDeep] at h ⊢
-      exact ⟨LftFrozenOrBound.mapFree hg h.1, ih h.2⟩
+      exact ⟨frozenOpt_mapFree hg h.1, ih h.2⟩
   | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
       intro h
       simp only [BC.Value.mapOptLifetimesNoLayout, BCValueAllFrozenDeep] at h ⊢
-      exact ⟨LftFrozenOrBound.mapFree hg h.1, LftFrozenOrBound.mapFree hg h.2.1, ihp h.2.2.1, ihc h.2.2.2.1,
+      exact ⟨frozenOpt_mapFree hg h.1, frozenOpt_mapFree hg h.2.1, ihp h.2.2.1, ihc h.2.2.2.1,
           ihf h.2.2.2.2⟩
   | resBorrow α τ_p β τ_f ihp ihf =>
       intro h
       simp only [BC.Value.mapOptLifetimesNoLayout, BCValueAllFrozenDeep] at h ⊢
-      exact ⟨LftFrozenOrBound.mapFree hg h.1, LftFrozenOrBound.mapFree hg h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
+      exact ⟨frozenOpt_mapFree hg h.1, frozenOpt_mapFree hg h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
   | box τ ih =>
       intro h
       simp only [BC.Value.mapOptLifetimesNoLayout, BCValueAllFrozenDeep] at h ⊢
@@ -1700,7 +1666,7 @@ private theorem BCValueAllFrozenDeep.mapOptNoLayout {Γ : BC.LftCtx}
       simp only [BC.Value.mapOptLifetimesNoLayout, BCValueAllFrozenDeep] at h ⊢
       refine ⟨fun α hα => ?_, fun τ hτ => ?_⟩
       · obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hα
-        exact LftFrozenOrBound.mapFree hg (h.1 β hβ)
+        exact frozenOpt_mapFree hg (h.1 β hβ)
       · obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp hτ
         exact ih σ hσ (h.2 σ hσ)
   | cons T n τs υs _ ihυ =>
@@ -1711,11 +1677,12 @@ private theorem BCValueAllFrozenDeep.mapOptNoLayout {Γ : BC.LftCtx}
       exact ihυ σ hσ (h σ hσ)
   | bot => intro _; simp only [BC.Value.mapOptLifetimesNoLayout, BCValueAllFrozenDeep]
   | fnPtr n C τs τ ihs ih =>
-      intro h
-      simp only [BC.Value.mapOptLifetimesNoLayout, BCValueAllFrozenDeep] at h ⊢
-      refine ⟨LftVarConstraint.frozen_mapFree hg hg0 h.1, fun τ' hτ' => ?_, ih h.2.2⟩
-      obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp hτ'
-      exact ihs σ hσ (h.2.1 σ hσ)
+      /- TODO(convention-fix): the `fnPtr` clause of `BCValueAllFrozenDeep` is now an
+         existential over a fresh opening `βs`; transporting it along
+         `mapOptLifetimesNoLayout g` needs fresh lifetimes for the image (which `g` may
+         enlarge) and a renaming argument. -/
+      intro _
+      sorry
   | symbolic => intro _; simp only [BC.Value.mapOptLifetimesNoLayout, BCValueAllFrozenDeep]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro h
@@ -1723,13 +1690,12 @@ private theorem BCValueAllFrozenDeep.mapOptNoLayout {Γ : BC.LftCtx}
       exact ⟨ih₀ h.1, ih₁ h.2⟩
 
 private theorem LftFrozenOrBound.not_dead {Γ Ξ : BC.LftCtx}
-    (havoid : ∀ α ∈ Γ.frozen, BC.LftLive Ξ α) {α : Option BC.LftVar}
-    (hα : LftFrozenOrBound Γ α) : ¬ BC.LftDead Ξ α := by
+    (havoid : ∀ α ∈ Γ.frozen, BC.LftLive Ξ α) {α : Option Lifetime}
+    (hα : BC.LftFrozenOpt Γ α) : ¬ BC.LftDead Ξ α := by
   intro hmem
-  rcases α with _ | a | b
+  rcases α with _ | a
   · exact hα
   · exact hmem.not_live (havoid a hα)
-  · cases hmem
 
 private theorem BCValueAllFrozenDeep.endLifetimes_core :
     ∀ {Ξ : BC.LftCtx} {τ τ' : BC.Value}, BC.Value.EndLifetimes D Ξ τ τ' →
@@ -1749,14 +1715,14 @@ private theorem BCValueAllFrozenDeep.endLifetimes_core :
   | resLoan hs ht ha hb hp hc hf ihp ihc ihf =>
       subst_vars
       intro Γ havoid h
-      simp only [BCValueAllFrozenDeep] at h ⊢
+      simp only [BCValueAllFrozenDeep, BC.LftVar.toFree?_monadLift] at h ⊢
       rw [BorrowCheck.BC.LftCtx.endLft, if_neg (LftFrozenOrBound.not_dead havoid h.1),
         BorrowCheck.BC.LftCtx.endLft, if_neg (LftFrozenOrBound.not_dead havoid h.2.1)]
       exact ⟨h.1, h.2.1, ihp havoid h.2.2.1, ihc havoid h.2.2.2.1, ihf havoid h.2.2.2.2⟩
   | resBorrow hs ht ha hb hp hf ihp ihf =>
       subst_vars
       intro Γ havoid h
-      simp only [BCValueAllFrozenDeep] at h ⊢
+      simp only [BCValueAllFrozenDeep, BC.LftVar.toFree?_monadLift] at h ⊢
       rw [BorrowCheck.BC.LftCtx.endLft, if_neg (LftFrozenOrBound.not_dead havoid h.1),
         BorrowCheck.BC.LftCtx.endLft, if_neg (LftFrozenOrBound.not_dead havoid h.2.1)]
       exact ⟨h.1, h.2.1, ihp havoid h.2.2.1, ihf havoid h.2.2.2⟩
@@ -1764,28 +1730,12 @@ private theorem BCValueAllFrozenDeep.endLifetimes_core :
       subst_vars
       intro _ _ _
       trivial
-  | @fnPtr Ξ Ξ' τ τ' τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs hsource htarget hfresh hΞ' hlen hlen'
-      hends hclose hend₀ hτ'₀ hC' ihs ih =>
-      subst_vars
-      intro Γ havoid h
-      simp only [BCValueAllFrozenDeep] at h ⊢
-      have havoid' : ∀ α ∈ (BC.LftCtx.freezeWith Γ βs).frozen,
-          BC.LftLive (Ξ.addLives βs) α := by
-        intro α hα
-        rcases Finset.mem_union.mp hα with hα | hα
-        · exact BC.LftLive.addLives_iff.mpr (Or.inl (havoid α hα))
-        · exact BC.LftLive.addLives_iff.mpr (Or.inr (List.mem_toFinset.mp hα))
-      refine ⟨fun α hα => ?_, fun σ hσ => ?_,
-        BCValueAllFrozenDeep.closeLft _ 0 (ih havoid' (BCValueAllFrozenDeep.openLft τ₀ 0 h.2.2))⟩
-      · obtain ⟨hα, hn⟩ := BC.LftVarConstraint.lifetimes_closeLft hα
-        have hα := BC.endConstraints_lifetimes_subset hα
-        rcases BC.LftVarConstraint.lifetimes_openLft hα with hα | hα
-        · exact h.1 α hα
-        · exact (hn hα).elim
-      · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hσ
-        rw [hclose k (by omega)]
-        exact BCValueAllFrozenDeep.closeLft _ 0 (ihs k (by omega) havoid'
-          (BCValueAllFrozenDeep.openLft _ 0 (h.2.1 _ (List.getElem_mem (by omega)))))
+  | fnPtr =>
+      /- TODO(convention-fix): the `fnPtr` clause of `BCValueAllFrozenDeep` is now an
+         existential over a fresh opening; transporting it through `End-FnPtr` needs to
+         relate that opening to the rule's own fresh `βs` (renaming argument). -/
+      intros
+      sorry
   | var hsource htarget =>
       subst_vars
       intro _ _ _
@@ -1804,9 +1754,12 @@ private theorem BCValueAllFrozenDeep.endLifetimes_core :
       intro Γ havoid hfrozen
       simp only [BCValueAllFrozenDeep] at hfrozen ⊢
       refine ⟨fun α hα => ?_, fun σ hσ => ?_⟩
-      · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hα
-        rw [hαs i (by omega)]
-        have hfz := hfrozen.1 _ (List.getElem_mem (by omega : i < αs.length))
+      · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hα
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ha
+        rw [BC.LftVar.toFree?_ofOpt, hαs i (by omega)]
+        have hfz := hfrozen.1 _
+          (List.mem_map_of_mem (List.getElem_mem (by omega : i < αs.length)))
+        rw [BC.LftVar.toFree?_ofOpt] at hfz
         rw [BorrowCheck.BC.LftCtx.endLft, if_neg (LftFrozenOrBound.not_dead havoid hfz)]
         exact hfz
       · obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hσ
@@ -1821,42 +1774,42 @@ private theorem BCValueAllFrozenDeep.endLifetimes_core :
   | mutBorrowDead hsource htarget hmem hp hc ihp ihc =>
       subst_vars
       intro Γ havoid hfrozen
-      simp only [BCValueAllFrozenDeep] at hfrozen
+      simp only [BCValueAllFrozenDeep, BC.LftVar.toFree?_monadLift] at hfrozen
       exact absurd hmem (LftFrozenOrBound.not_dead havoid hfrozen.1)
   | mutBorrowLive hsource htarget hmem hp hc ihp ihc =>
       subst_vars
       intro Γ havoid hfrozen
-      simp only [BCValueAllFrozenDeep] at hfrozen ⊢
+      simp only [BCValueAllFrozenDeep, BC.LftVar.toFree?_monadLift] at hfrozen ⊢
       exact ⟨hfrozen.1, ihp havoid hfrozen.2.1, ihc havoid hfrozen.2.2⟩
   | shrBorrowDead hsource htarget hmem hinner ih =>
       subst_vars
       intro Γ havoid hfrozen
-      simp only [BCValueAllFrozenDeep] at hfrozen
+      simp only [BCValueAllFrozenDeep, BC.LftVar.toFree?_monadLift] at hfrozen
       exact absurd hmem (LftFrozenOrBound.not_dead havoid hfrozen.1)
   | mutLoanDead hsource htarget hmem hinner ih =>
       subst_vars
       intro Γ havoid hfrozen
-      simp only [BCValueAllFrozenDeep] at hfrozen
+      simp only [BCValueAllFrozenDeep, BC.LftVar.toFree?_monadLift] at hfrozen
       exact absurd hmem (LftFrozenOrBound.not_dead havoid hfrozen.1)
   | shrLoanDead hsource htarget hmem hinner ih =>
       subst_vars
       intro Γ havoid hfrozen
-      simp only [BCValueAllFrozenDeep] at hfrozen
+      simp only [BCValueAllFrozenDeep, BC.LftVar.toFree?_monadLift] at hfrozen
       exact absurd hmem (LftFrozenOrBound.not_dead havoid hfrozen.1)
   | shrBorrowLive hsource htarget hmem hinner ih =>
       subst_vars
       intro Γ havoid hfrozen
-      simp only [BCValueAllFrozenDeep] at hfrozen ⊢
+      simp only [BCValueAllFrozenDeep, BC.LftVar.toFree?_monadLift] at hfrozen ⊢
       exact ⟨hfrozen.1, ih havoid hfrozen.2⟩
   | mutLoanLive hsource htarget hmem hinner ih =>
       subst_vars
       intro Γ havoid hfrozen
-      simp only [BCValueAllFrozenDeep] at hfrozen ⊢
+      simp only [BCValueAllFrozenDeep, BC.LftVar.toFree?_monadLift] at hfrozen ⊢
       exact ⟨hfrozen.1, ih havoid hfrozen.2⟩
   | shrLoanLive hsource htarget hmem hinner ih =>
       subst_vars
       intro Γ havoid hfrozen
-      simp only [BCValueAllFrozenDeep] at hfrozen ⊢
+      simp only [BCValueAllFrozenDeep, BC.LftVar.toFree?_monadLift] at hfrozen ⊢
       exact ⟨hfrozen.1, ih havoid hfrozen.2⟩
   | box hsource htarget hinner ih =>
       subst_vars
@@ -1970,14 +1923,10 @@ private theorem Value.Frozen.endLifetimes
         BCValueAllFrozenDeep.endLifetimes havoid hτ₀ hfrozen.2.2⟩
       obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hσ
       rw [hτs j (by omega)]
-      refine BCValueAllFrozenDeep.mapOptNoLayout (fun α hα => ?_) (by simp) _
+      refine BCValueAllFrozenDeep.mapOptNoLayout (fun α hα => ?_) _
         (hfrozen.1 _ (List.getElem_mem (by omega)))
-      have hnd : ¬ BC.LftDead Ξ (BC.LftVar.ofOpt α) := by
-        intro hmem
-        cases α with
-        | none => exact hα
-        | some β => exact hmem.not_live (havoid β hα)
-      simp only [BC.LftVar.monadLift_eq_ofOpt, hnd, if_false]
+      have hnd : ¬ BC.LftDead Ξ α := LftFrozenOrBound.not_dead havoid hα
+      simp only [hnd, if_false]
       exact hα
   | var hsource htarget hinner ih =>
       subst_vars
@@ -2173,19 +2122,6 @@ private theorem BC.endLifetime_eq_self'
     BC.LftCtx.endLft Ξ α = α :=
   BorrowCheck.BC.LftCtx.endLft_eq_self hα
 
-private theorem BC.endLifetime_free_eq_self
-    {Ξ : BC.LftCtx} {a : Lifetime}
-    (h : BC.LftLive Ξ a) :
-    BC.LftCtx.endLft Ξ (some (BC.LftVar.free a)) = some (BC.LftVar.free a) :=
-  BorrowCheck.BC.LftCtx.endLft_eq_self h
-
-private theorem BC.endLifetime_ofOpt_eq_self
-    {Ξ : BC.LftCtx} {α : Option Lifetime}
-    (h : BC.LftLiveOpt Ξ (do let a ← α; pure (BC.LftVar.free a))) :
-    BC.LftCtx.endLft Ξ (BC.LftVar.ofOpt α) = BC.LftVar.ofOpt α := by
-  rw [BC.LftVar.monadLift_eq_ofOpt] at h
-  exact BorrowCheck.BC.LftCtx.endLft_eq_self h
-
 private theorem SharedEndCtx.terminal
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hctx : BC.EndCtx (Γ.killSet Alpha)
@@ -2323,7 +2259,7 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
           have hlw := BC.Value.WellFormedL.latestFuture hwf.2.2.1 hwf.2.2.2
           exact .cyclicResLoan rfl (Forgettable.endLifetimesCtx_alphaRec hD hctx hΑ hbc
             (BC.Value.WellFormedL.mutLoan_iff.mpr hlw)
-            (.mutLoan_valid hnone.2.1 (latestFuture.endLifetimes hf hn hseq)))
+            (.mutLoan_valid (α := some _) hnone.2.1 (latestFuture.endLifetimes hf hn hseq)))
       | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv
       | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
       | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv | activatedResLoan hv
@@ -2575,7 +2511,8 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
           obtain ⟨lfts, he, hα, hbc⟩ := hcons rfl
           have he' : αs = lfts := Option.some.inj he
           subst lfts
-          have hwfHeader : BC.Value.WellFormedL D Δ.toBC (.adt T αs τs) := by
+          have hwfHeader :
+              BC.Value.WellFormedL D Δ.toBC (.adt T (αs.map BC.LftVar.ofOpt) τs) := by
             obtain ⟨Td, hd', _, hα', ht, _⟩ := hwf.1
             exact BC.Value.WellFormedL.adt_iff.mpr
               ⟨⟨Td, hd', by simpa using (hα' αs rfl).symm, ht.symm⟩, hwf.2.1⟩
@@ -2585,18 +2522,10 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
             refine ⟨αs', rfl, by rw [← hlenα]; exact hα, ?_⟩
             refine Forgettable.endLifetimesCtx_alphaRec hD hctx hΑ hbc hwfHeader
               (BC.Value.EndLifetimes.adt rfl rfl (by simpa using hlenα) ?_ hlenτ hτ)
-              (lcv_adt_coe (f := BC.LftVar.ofOpt) (fun a => lftVar_LC_ofOpt a []) hvv.2.1)
-            have hm : ∀ {β : Type} (f : Option Lifetime → β) (l : List (Option Lifetime)),
-                (l >>= fun a => pure (f a)) = l.map f := by
-              intro β f l
-              induction l with
-              | nil => rfl
-              | cons a l ih => rw [List.map_cons, ← ih]; rfl
-            intro i hi
-            simp only [hm, List.length_map] at hi ⊢
-            simp only [List.getElem_map, hαs i hi]
-            simp only [BC.LftCtx.endLft, BC.LftCtx.endLft]
-            split_ifs <;> simp_all [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt]
+              (by
+                simpa only [coeLft_eq_map] using
+                  lcv_adt_coe (f := BC.LftVar.ofOpt) (fun a => lftVar_LC_ofOpt a []) hvv.2.1)
+            exact hαs
           · intro k hk
             have hkSource : k < υs.length := by omega
             exact ih k hkSource (hfields k hkSource)
@@ -2655,28 +2584,6 @@ private theorem BC.Ctx.Le.endLifetimes_killSet {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} :
     BC.Ctx.Le (Γ.endLifetimes Alpha) (Γ.killSet Alpha) :=
   BC.Ctx.Le.refl (Γ.killSet Alpha)
-
-/-- A set without bound members is covered by its members valid in `Γ`, up to
-    dead lifetimes. -/
-private theorem BC.LftSet.dead_or_le_validIn (Γ : BC.LftCtx) {Α : BC.LftSet}
-    (hΑ : ∀ β ∈ Α, ∀ b, β ≠ some (BC.LftVar.bound b)) :
-    ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ BC.LftSet.validIn Γ Α, BC.LftLe Γ β γ := by
-  intro β hβ
-  by_cases hl : BC.LftLiveOpt Γ β
-  case pos => exact .inr ⟨β, BC.LftSet.mem_validIn.mpr ⟨hβ, hl⟩, BC.LftLe.refl rfl⟩
-  case neg =>
-    rcases β with _ | a | b
-    · exact (hl trivial).elim
-    · exact .inl (.mem hl)
-    · exact (hΑ _ hβ b rfl).elim
-
-/-- A set of lifetimes valid in some context has no bound member. -/
-private theorem BC.LftSet.unbound_of_liveOpt {Γ : BC.LftCtx} {Α : BC.LftSet}
-    (h : ∀ γ ∈ Α, BC.LftLiveOpt Γ γ) : ∀ β ∈ Α, ∀ b, β ≠ some (BC.LftVar.bound b) := by
-  intro β hβ b hb
-  subst hb
-  exact h _ hβ
-
 
 /-- Ending lifetimes preserves the well-formedness of a function pointer: the
     context is unchanged (`Γ.endLifetimes Alpha` is `Γ.killSet Alpha`), the type
@@ -3364,8 +3271,8 @@ private theorem PlaceEval.endLifetimes
           have hle' := hctx.lftLe hle
           have hγ : BC.LftLiveOpt (Γ.killSet Alpha) (some γ) := hk
           have hα₀ : BC.LftLiveOpt (Γ.killSet Alpha) (some α₀) := hnone.1
-          rw [BC.endLifetime_ofOpt_eq_self (α := some γ) hγ,
-            BC.endLifetime_ofOpt_eq_self (α := some α₀) hα₀] at hle'
+          rw [BC.endLifetime_eq_self' (α := some γ) hγ,
+            BC.endLifetime_eq_self' (α := some α₀) hα₀] at hle'
           obtain ⟨out', hpe', hendOut⟩ :=
             ih hcurrent hnone.2.2 hk
           exact ⟨out',
@@ -3398,8 +3305,8 @@ private theorem PlaceEval.endLifetimes
                   subst hkγ
                   exact hk
                 have hα₀ : BC.LftLiveOpt (Γ.killSet Alpha) (some α₀) := hnone.1
-                rw [BC.endLifetime_ofOpt_eq_self (α := some γ) hγ,
-                  BC.endLifetime_ofOpt_eq_self (α := some α₀) hα₀] at hle'
+                rw [BC.endLifetime_eq_self' (α := some γ) hγ,
+                  BC.endLifetime_eq_self' (α := some α₀) hα₀] at hle'
                 exact Or.inr ⟨γ, hkγ, hle'⟩
             have hloanNone :=
               Env.noLifetimeFor_read hnoneEnv hloan

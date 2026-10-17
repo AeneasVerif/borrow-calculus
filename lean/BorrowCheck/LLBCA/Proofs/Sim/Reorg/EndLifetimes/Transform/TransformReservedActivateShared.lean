@@ -123,7 +123,7 @@ private theorem Value.activate_resBorrow_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
   cases res_b with
   | false =>
       simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC]
-      exact (hv.toCompat hD hn).trans (.mutBorrow rfl rfl (.refl rfl) (.refl rfl))
+      exact (hv.toCompat hD hn).trans (.mutBorrow (α := some _) rfl rfl (.refl rfl) (.refl rfl))
   | true => exact .refl (by simp only [↓reduceIte, Value.toBC]; rfl)
 
 private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVarCtx}

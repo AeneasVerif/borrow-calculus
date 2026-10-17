@@ -74,7 +74,7 @@ theorem callee_type_variable_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
     exact hargs _ (List.mem_of_getElem? (hσ i _ (List.getElem?_eq_getElem hi)))
   · rw [hfallback a ha]
-    trivial
+    exact .var rfl
 
 theorem callee_type_variable_allValid {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     {σ : BC.Subst} {τs : List BC.Value}
@@ -86,8 +86,8 @@ theorem callee_type_variable_allValid {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
   by_cases ha : a ∈ f_d.typeVars
   · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha
     exact hargs _ (List.mem_of_getElem? (hσ i _ (List.getElem?_eq_getElem hi)))
-  · rw [hfallback a ha, BC.Value.AllValidLifetimes]
-    trivial
+  · rw [hfallback a ha]
+    exact BC.Value.AllValidLifetimes_var.mpr trivial
 
 /-- The real call premises instantiate arbitrary body subtyping, including
 callee-local names and finite nonempty loan indices. -/
@@ -107,7 +107,7 @@ theorem callee_subtype_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (ha : a.ArityOk D) (hb : b.ArityOk D)
     (h : BC.Subtype D f_d.tyVarCtx Ξ Α a b) :
     BC.Subtype D Δ (liftContext Γ Ξ σ.applyLft)
-      (Α.image (Option.map (BC.LftVar.rename σ.lft))) (a.subst σ) (b.subst σ) :=
+      (Α.image (Option.map σ.applyLft)) (a.subst σ) (b.subst σ) :=
   subtype_subst hD f_d.typeVars.toFinset (liftContext_source_morphism hσlft hfresh hsig)
     (type_variable_forget_support f_d)
     (callee_type_variable_forgettable hD hσty hw hl hf

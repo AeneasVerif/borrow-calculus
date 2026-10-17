@@ -42,7 +42,9 @@ theorem assign_target_wellFormed_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
           have hw := hinv.core.wellFormedAndLive.bindingsWf (b, w)
             (mem_consAnonList_of_mem hmem)
           have hraw : raw.WellFormedL D Δ.toBC := hto ▸ hw.toBC
-          exact haccess.wellFormed (hroot ▸ hraw.substSymbols ν)
+          have hrawc : raw.LCv [] := hto ▸ BC.Value.ClosedIn.toLCv
+            (hw.weak hinv.core.wellFormedAndLive.declsWf).toBC_closed
+          exact haccess.wellFormed (hroot ▸ hraw.substSymbols hrawc ν)
 
 /-- Pull back the destination premises after an actual rvalue has been realized.
 The replacement is its raw image; write determinism recovers the exact checking
@@ -78,17 +80,22 @@ theorem assign_destination_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
   have hdest := assign_target_wellFormed_of_namespace hinv hacc
   have hvalue := hinv.core.wellFormedAndLive.bindingsWf (.anon, v)
     (by simp [Env.consAnonList, Env.consAnon])
+  have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
+  have hvc : v.toBC.LCv [] := BC.Value.ClosedIn.toLCv (hvalue.weak hD).toBC_closed
   have hrv : τ_rv.WellFormedL D Δ.toBC := by
     rw [← hto]
-    exact hvalue.toBC.substSymbols ν
-  have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
+    exact hvalue.toBC.substSymbols hvc ν
+  have hrvc : τ_rv.LCv [] := by
+    rw [← hto]
+    exact hvc.substSymbols ν
   have hρc : ∀ {Δ : BC.TyVarCtx} {τ : BC.Value}, τ.WellFormedL D Δ →
-      BC.Compat D τ (τ.substSymbols ρ) := fun hw => hw.compat_substSymbols ρ
-  have hd := BC.Forgettable.substSymbols_of_compatRec hD hρc hdrop hdest
-    (BC.Value.AllValidLifetimes.toLCv τ_dest ((allValidLifetimes_substSymbols ρ Γ τ_dest).mp
-      (access_toBC_allLive hinv.core.wellFormedAndLive ha)))
+      BC.Compat D τ (τ.substSymbols ρ) := fun hw => compat_substSymbols_wellFormedL ρ hw
+  have hdestc : τ_dest.LCv [] :=
+    BC.Value.AllValidLifetimes.toLCv τ_dest ((allValidLifetimes_substSymbols ρ Γ τ_dest).mp
+      (access_toBC_allLive hinv.core.wellFormedAndLive ha))
+  have hd := BC.Forgettable.substSymbols_of_compatRec hD hρc hdrop hdest hdestc
   have hc : BC.Compat D v.toBC (τ_dest.substSymbols ρ) := by
-    simpa only [hto₀] using hcompat.substSymbolsRec hrv hdest ρ
+    simpa only [hto₀] using hcompat.substSymbolsRec hrv hdest hrvc hdestc ρ
   refine ⟨_, _, ha, hd, hc, hw, ?_⟩
   have hback : BC.EnvWrite (Ω.toBCWithSymbols ν) π τ_rv
       ((Ω_r'.substSymbols ρ).substSymbols ν) := by

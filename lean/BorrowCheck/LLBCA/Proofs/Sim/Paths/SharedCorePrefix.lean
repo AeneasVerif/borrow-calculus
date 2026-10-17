@@ -46,7 +46,7 @@ theorem SharedCorePrefix.depth_le
       simp only [Value.sourceDepth] at hd
       obtain ⟨k, hk, hkn⟩ := Option.map_eq_some_iff.mp hd
       obtain ⟨m, hm, hmk⟩ := ih (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.1
-        hl.unfoldStep.2.2.2.1 (hc.resLoan_current hl) hk
+        hl.unfoldStep.2.2.2.1 (hc.resLoan_current (β := some _) hl) hk
       exact ⟨m, hm, by omega⟩
   | @conditional source target child other s b he hp ih =>
       subst source
@@ -71,7 +71,7 @@ theorem SharedCorePrefix.toShared_of_equal_depth
       simp only [Value.sourceDepth] at hds
       obtain ⟨k, hk, hkn⟩ := Option.map_eq_some_iff.mp hds
       obtain ⟨m, hm, hmk⟩ := hp.depth_le hD
-        (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.1 hl.unfoldStep.2.2.2.1 (hc.resLoan_current hl) hk
+        (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.1 hl.unfoldStep.2.2.2.1 (hc.resLoan_current (β := some _) hl) hk
       have heq := Option.some.inj (hm.symm.trans hdt)
       omega
   | @conditional source target child other s b he hp ih =>

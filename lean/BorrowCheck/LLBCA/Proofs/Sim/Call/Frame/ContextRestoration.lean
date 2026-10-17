@@ -19,7 +19,7 @@ private theorem values_wf_of_get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
 
 /-- Weakening the context only drops members of a lifetime filter that became dead. -/
 private theorem filterLe_ctx_restore {Γ Γ' : BC.LftCtx} (hΓ : BC.Ctx.Le Γ Γ')
-    {μ : Option BC.LftVar} {Α : BC.LftSet} :
+    {μ : Option Lifetime} {Α : BC.LftSet} :
     ∀ β ∈ BC.LftSet.filterLe Γ μ Α,
       BC.LftDead Γ' β ∨ ∃ γ ∈ BC.LftSet.filterLe Γ' μ Α, BC.LftLe Γ' β γ := by
   intro β hβ

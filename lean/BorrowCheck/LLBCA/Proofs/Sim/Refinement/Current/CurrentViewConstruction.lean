@@ -211,11 +211,13 @@ theorem EnvWrite.current_constructor_refines
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hal := hwf.allLive_of_envRead hborrow
   obtain ⟨Α, hborrowWf⟩ := hwf.wellFormed_of_envRead hborrow
+  rw [coeLft_eq_map] at hacc
   have hleaf := hacc.wellFormed hborrowWf.2.2.2.toL
   obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Value.WellFormedL.adt_iff.mp hleaf).1
   obtain rfl := hT.unique hd
   obtain ⟨hcurrent, hlive⟩ :=
-    hacc.write_constructor_refinement hD hT hc hlenα.symm hwr hal.2.2.2
+    hacc.write_constructor_refinement hD hT hc
+      (by simpa only [List.length_map] using hlenα.symm) hwr hal.2.2.2
   have href := hwrite.currentRefine hwf hfind hborrow hspine hnonempty
     hprepared hcurrent hlive
   exact ⟨href, href.preserves hinv⟩

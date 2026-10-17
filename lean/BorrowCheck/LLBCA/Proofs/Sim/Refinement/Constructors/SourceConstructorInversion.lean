@@ -328,9 +328,9 @@ theorem SourceConstructorRefines.adt_inv
     (h : SourceConstructorRefines D Γ (.adt T as args) target) :
     target = .adt T as args ∨ ∃ n fields Td, target = .cons T n args fields ∧
       D.HasTypeDecl T Td ∧ n < Td.constructors.length ∧
-      (Td.fieldTypes n as args).length = fields.length ∧
-      ∀ i (hi : i < (Td.fieldTypes n as args).length) (hi' : i < fields.length),
-        SourceConstructorRefines D Γ (Td.fieldTypes n as args)[i] fields[i] := by
+      (Td.fieldTypes n (as.map LftVar.toFree?) args).length = fields.length ∧
+      ∀ i (hi : i < (Td.fieldTypes n (as.map LftVar.toFree?) args).length) (hi' : i < fields.length),
+        SourceConstructorRefines D Γ (Td.fieldTypes n (as.map LftVar.toFree?) args)[i] fields[i] := by
   generalize he : Value.adt T as args = source at h
   induction h using SourceConstructorRefines.shapeRec generalizing T as args with
   | legacy h =>

@@ -305,15 +305,17 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       have hlocalW := hpeel.closedCycles hlocal
       have htoW := hpeel.toBC hto
       rcases toBC_mutLoan_inv hwfW.fnPtrShaped htoW with
-        ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨ℓ, A, α, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨α', v_inner, rfl, rfl, htoInner⟩ | hhidden
-      · exact (hdead.not_live halW.2.1).elim
+        ⟨ℓ, α₀, α, τ_f, τs, rfl, hα, hlatest⟩ |
+        ⟨ℓ, A, α, τ_f, τs, rfl, -, hlatest⟩ |
+        ⟨α₀, α, v_inner, τ_f, τs, rfl, hα, hlatest⟩ |
+        ⟨α', v_inner, rfl, -, htoInner⟩ | hhidden
+      · obtain rfl := BC.LftVar.monadLift_eq_some_free.mp hα
+        exact (hdead.not_live halW.2.1).elim
       · /- A *visible* cyclic mutable loan has an optional lifetime, so the
            dead/live clash is unavailable; WF-CYCLE refutes it instead. -/
         exact (hclosed.cyclicMutLoan_absurd hncW hrdW).elim
-      · exact (hdead.not_live halW.2.1).elim
+      · obtain rfl := BC.LftVar.monadLift_eq_some_free.mp hα
+        exact (hdead.not_live halW.2.1).elim
       · obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
           ih rfl v_inner ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.loan])
             (hrdW.append (Read.fakeMutLoan rfl rfl (.base rfl rfl)))
@@ -386,7 +388,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       have halW := hpeel.allValidLifetimes hal
       have hlocalW := hpeel.closedCycles hlocal
       have htoW := hpeel.toBC hto
-      obtain ⟨α', rfl, k, inner, rfl, htoInner⟩ :=
+      obtain ⟨α', -, k, inner, rfl, htoInner⟩ :=
         (toBC_shrLoan_inv_lftVar hwfW.fnPtrShaped htoW).resolve_right
           (fun hhidden =>
             hidden_absurd_peeled hclosed hncW hrdW hwfW halW

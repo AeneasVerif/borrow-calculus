@@ -28,7 +28,8 @@ theorem AccessCoherent.resLoan_empty_observer
     (hl : (Value.resLoan α p c none f).AllValidLifetimes Γ) : α = none := by
   cases α with
   | none => rfl
-  | some α => exact (h hl (.refl rfl) (.base rfl rfl rfl) hl.unfoldStep.1).elim
+  | some α =>
+      exact (h hl (.refl rfl) (.base rfl rfl rfl) (BC.LftLiveOptV_free.mp hl.unfoldStep.1)).elim
 
 /-- `AccessCoherent.resLoan_empty_observer` for a locally closed `Option LftVar` lifetime. -/
 theorem AccessCoherent.resLoan_empty_observer_var
@@ -38,7 +39,7 @@ theorem AccessCoherent.resLoan_empty_observer_var
     α = none := by
   rcases α with _ | ⟨a⟩ | b
   · rfl
-  · exact (h hl (.refl rfl) (.base rfl rfl rfl) hl.unfoldStep.1).elim
+  · exact (h hl (.refl rfl) (.base rfl rfl rfl) (BC.LftLiveOptV_free.mp hl.unfoldStep.1)).elim
   · exact (LftVar.LC_nil_iff.mp hlc b rfl).elim
 
 theorem AccessCoherent.box {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {c : Value}
@@ -53,7 +54,7 @@ theorem AccessCoherent.mutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     AccessCoherent D Δ Γ c := by
   intro σ P Pi α p' c' f hlσ hs ha hα
   exact h (σ := .mutBorrow (some a) p σ) (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hlσ⟩)
-    (.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hs)
+    (.mutBorrow (α := some _) (β := some _) rfl rfl (.refl rfl) (.refl rfl) hs)
     (.derefMutBorrow rfl rfl rfl (.inr (.inl rfl)) ha) hα
 
 theorem AccessCoherent.shrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -62,18 +63,20 @@ theorem AccessCoherent.shrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hl : (Value.shrBorrow (some a) c).AllValidLifetimes Γ) :
     AccessCoherent D Δ Γ c := by
   intro σ P Pi α p c' f hlσ hs ha hα
-  exact h (σ := .shrBorrow (some a) σ) (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hlσ⟩) (.shrBorrow rfl rfl (.refl rfl) hs)
+  exact h (σ := .shrBorrow (some a) σ) (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hlσ⟩) (.shrBorrow (α := some _) (β := some _) rfl rfl (.refl rfl) hs)
     (.derefSharedBorrow rfl rfl rfl (.inl rfl) ha) hα
 
 theorem AccessCoherent.resLoan_current {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {a : Lifetime} {β : Option LftVar} {p c f : Value}
-    (h : AccessCoherent D Δ Γ (.resLoan (some a) p c β f))
-    (hl : (Value.resLoan (some a) p c β f).AllValidLifetimes Γ) :
+    {a : Lifetime} {β : Option Lifetime} {p c f : Value}
+    (h : AccessCoherent D Δ Γ (.resLoan (some a) p c ↑β f))
+    (hl : (Value.resLoan (some a) p c ↑β f).AllValidLifetimes Γ) :
     AccessCoherent D Δ Γ c := by
   intro σ P Pi α p' c' f' hlσ hs ha hα
-  exact h (σ := .resLoan (some a) p σ β f) (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hl.unfoldStep.2.2.1, hlσ, hl.unfoldStep.2.2.2.2⟩)
-    (.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hs (.refl rfl))
-    (.enterReservedLoan rfl hl.unfoldStep.1 (.inr (.inl rfl)) rfl rfl ha) hα
+  exact h (σ := .resLoan (some a) p σ ↑β f) (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hl.unfoldStep.2.2.1, hlσ, hl.unfoldStep.2.2.2.2⟩)
+    (.resLoan (α := some _) (α' := some _) rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hs
+      (.refl rfl))
+    (.enterReservedLoan (α := some _) rfl (BC.LftLiveOptV_free.mp hl.unfoldStep.1)
+      (.inr (.inl rfl)) rfl rfl ha) hα
 
 private theorem coherent_live_set {Γ : LftCtx} {vs : List Value} {v : Value}
     (h : Values.AllValidLifetimes Γ vs) (hv : v.AllValidLifetimes Γ) (i : Nat) :
@@ -140,14 +143,18 @@ private theorem no_live_reserved_empty_future
       · exact (hd.leDead hb).not_live hv.2.2.1
   | mutLoan he hl hm hs | virtualMutLoan he hl hm hs | cyclicResLoan he hl hm hs =>
       subst v
-      exact ((hs.live_reserved_mutLoan_dead hα).leDead hl).not_live hv.1
+      exact ((hs.live_reserved_mutLoan_dead (b := none) hα).leDead hl).not_live hv.1
   | resBorrow he ha hb hm hf hs =>
-      exact hs.resBorrow_not_live_resLoan hα
+      exact hs.resBorrow_not_live_resLoan (b := none) hα
   | activatedResLoan he htarget hd hp hc hi =>
-      cases htarget
+      injection htarget with hα'
+      rw [BC.LftVar.some_free_eq_monadLift] at hα'
+      subst hα'
       exact hd.not_live hα
   | resLoanDeadRight htarget hd hp hf hi =>
-      cases htarget
+      injection htarget with hα'
+      rw [BC.LftVar.some_free_eq_monadLift] at hα'
+      subst hα'
       exact hd.not_live hα
   | virtualMutLoanSkip he hi =>
       subst v

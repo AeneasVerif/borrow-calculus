@@ -30,7 +30,7 @@ theorem PlaceEval.cml_step
 
 theorem Env.WellFormed.cml_payload_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
-    {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime} {γ : Option BC.LftVar}
+    {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime} {γ : Option Lifetime}
     {future view promise₀ promise current₀ current target : BC.Value} {suffix : List BC.Value}
     {child : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allow) (hD : D.WellFormed)

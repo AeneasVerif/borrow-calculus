@@ -121,19 +121,14 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
         · intro k hk
           simpa only [List.getElem_map] using
             (ih k (by simpa using hk) (hstates k (by simpa using Nat.le_of_lt hk))).1
-        · have he := fieldTypes_subst (σ := σ) (n := n) (αs := αs.map some)
-            hD hd (Nat.le_of_eq hty)
-          have hf' := hf
-          simp only [List.bind_eq_flatMap, List.pure_def, List.map_flatMap, List.map_cons,
-            List.map_nil] at hf'
-          simpa only [List.map_map, Function.comp_def, Option.map_some, hf',
-            List.bind_eq_flatMap, List.pure_def, List.flatMap_map, List.map_flatMap,
-            List.map_cons, List.map_nil, BC.LftVar.rename, hL] using he.symm
+        · rw [← hf, fieldTypes_subst (σ := σ) (n := n) hD hd (Nat.le_of_eq hty), List.map_map,
+            List.map_map]
+          rfl
         · intro k hk
           simpa only [List.getElem_map] using
             compat_subst hD (hfields k (by simpa using hk)) (hcompat k (by simpa using hk))
       · have hfold : BC.Compat D (.cons T n τargs υs)
-            (.adt T (αs.map some) τargs) := by
+            (.adt T ((αs.map some).map BC.LftVar.ofOpt) τargs) := by
           exact .consAdt rfl rfl hd (by simpa using hα.symm) rfl
             (fun j hj => .refl rfl) hn hf hlenf (fun k hk => (hcompat k hk).symm)
         refine ⟨BC.Values.LCv_iff.mpr (fun υ hυ => (hvals υ hυ).1), ?_⟩

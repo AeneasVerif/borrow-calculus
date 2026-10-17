@@ -124,16 +124,16 @@ theorem cyclicResBorrow_refine_local
       (∀ Ξ, BCValueAllFrozenDeep Ξ old → BCValueAllFrozenDeep Ξ new) ∧
       (∀ Ξ, old.AllValidLifetimes Ξ → new.AllValidLifetimes Ξ) := by
   have hnewW := hcf.wellFormed hD hw.2.2.2.2.2.2.1
-  have hseq := hw.2.2.2.2.1.strengthen_base (hcf.subtypeRec hD hw.2.2.2.2.2.2.1.toL)
+  have hseq := hw.2.2.2.2.1.strengthen_base (hcf.subtypeRec hD hw.2.2.2.2.2.2.1.toV)
   have hback (Ξ : BC.LftCtx) (Α' : BC.LftSet) :
       BC.Subtype D Δ.toBC Ξ Α' (latestFuture new suffix) (latestFuture old suffix) := by
     cases suffix with
-    | nil => exact hcf.subtypeRec hD hw.2.2.2.2.2.2.1.toL
+    | nil => exact hcf.subtypeRec hD hw.2.2.2.2.2.2.1.toV
     | cons head tail => exact .refl rfl
   have hlastW := ((hw.2.2.2.2.1.mem_subtype (latestFuture_mem old suffix)).wellFormedL_iff hD).mp
     hw.2.2.2.2.2.2.1.toL
   have hcomp := (hback Γ ∅).toCompatRec hD (((hback Γ ∅).wellFormedL_iff hD).mpr hlastW)
-  obtain ⟨hl, hf⟩ := hcf.initial_supportRec hD hw.2.2.2.2.2.2.1.toL
+  obtain ⟨hl, hf⟩ := hcf.initial_supportRec hD hw.2.2.2.2.2.2.1.toV
   refine ⟨⟨hw.1, hw.2.1, hw.2.2.1.trans hcomp.symm, hw.2.2.2.1, hseq, hw.2.2.2.2.2.1, hnewW,
     hw.2.2.2.2.2.2.2⟩, ?_, hf, hl⟩
   intro Ξ Α'
@@ -204,11 +204,15 @@ theorem Write.rebase_cyclicBase_image
 
 /-- Inversion of `Forgettable-MutableBorrow`. -/
 private theorem forgettable_mutBorrow_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {inside : Bool} {β : Option BC.LftVar} {p c : BC.Value}
+    {Α : BC.LftSet} {inside : Bool} {β : Option BC.Lifetime} {p c : BC.Value}
     (h : BC.Forgettable D Δ Γ Α inside (.mutBorrow β p c)) :
     BC.Subtype D Δ (Γ.kill β) ∅ c p ∧ BC.Forgettable D Δ Γ ∅ true c := by
   cases h with
-  | mutBorrow he hs hf => cases he; exact ⟨hs, hf⟩
+  | mutBorrow he hs hf =>
+      injection he with h₁ h₂ h₃
+      rw [BC.LftVar.monadLift_inj] at h₁
+      subst h₁ h₂ h₃
+      exact ⟨hs, hf⟩
   | ifThenElse he => cases he
   | var he => cases he
   | box he => cases he
@@ -476,7 +480,7 @@ theorem Write.refine_cyclicBase_forgettable
     (hf : Forgettable D Δ Γ Α inside source) :
     Forgettable D Δ Γ Α inside target := by
   exact hwrite.rebase_cyclicBase_forgettable hD hread
-    (hcf.subtypeRec hD (hsource.read_at hread).2.2.2.2.2.2.1.toL) hnl hsource htarget hf
+    (hcf.subtypeRec hD (hsource.read_at hread).2.2.2.2.2.2.1.toV) hnl hsource htarget hf
 
 theorem Write.rebase_cyclicBase_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -641,11 +645,11 @@ theorem Write.refine_cyclicBase_wellFormed
     target.WellFormed D Δ Γ Α allow := by
   have hlocal := hsource.read_at hread
   apply hwrite.rebase_cyclicBase_wellFormed hD hread
-    (hcf.subtypeRec hD hlocal.2.2.2.2.2.2.1.toL) hnl ?_ hsource
+    (hcf.subtypeRec hD hlocal.2.2.2.2.2.2.1.toV) hnl ?_ hsource
   intro hvar
   obtain ⟨Q, S, name, payload, hprefix, htail, hpath⟩ := hread.var_ancestor hvar
   obtain ⟨τ, hτ, hchild, htyped, hpayload, hτwf, hforget⟩ := hsource.read_at hprefix
-  exact (hcf.initial_supportRec hD hlocal.2.2.2.2.2.2.1.toL).2 Γ
+  exact (hcf.initial_supportRec hD hlocal.2.2.2.2.2.2.1.toV).2 Γ
     (hpayload.read htail).2.2.2.2.1
 
 theorem Write.toBC_eq_of_same

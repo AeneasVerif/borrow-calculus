@@ -311,7 +311,7 @@ private theorem Forgettable.adtValue_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       vs.length = (T_d.ctor n).fields.length ∧
       (cons = false →
         ∃ lfts, αs = some lfts ∧ T_d.lifetimes.length = lfts.length ∧
-          BC.Forgettable D Δ.toBC Γ Α inside (.adt T lfts τs)) ∧
+          BC.Forgettable D Δ.toBC Γ Α inside (.adt T (lfts.map BC.LftVar.ofOpt) τs)) ∧
       (∀ k (hk : k < vs.length), Forgettable D Δ Γ Α inside vs[k]) := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
@@ -1787,7 +1787,9 @@ private theorem Value.EndTransform.compatType {Δ : TyVarCtx}
       target.toBC.shape = τ.shape :=
     (h.subtypeBack.toCompatRec hD h.targetWf.toBC).toShape.trans
       hcompat.toShape
-  exact BC.Compat.ofShapeRec h.targetWf.toBC hwfτ hshape
+  have hcl : τ.Closed :=
+    (BC.Compat.closed_iff hD hcompat).mp (h.sourceWf.weak hD).toBC_closed
+  exact BC.Compat.ofShapeRec h.targetWf.toBC hwfτ (h.targetWf.weak hD).toBC_closed hcl hshape
 
 /-- An end-transform preserves BC typing: `subtypeBack` gives
     `target.toBC ≤ source.toBC`, and BC subtyping is transitive. -/

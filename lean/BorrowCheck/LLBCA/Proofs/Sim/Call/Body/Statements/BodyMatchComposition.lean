@@ -8,12 +8,12 @@ namespace BorrowCheck.LLBCA.Call
 
 theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     {Γ Ξ : BC.LftCtx} {σ : BC.Subst} {Ω : BC.Env} {p : BC.Place} {π : BC.Path}
-    {T : String} {T_d : BC.TypeDecl} {αs : List (Option BC.LftVar)} {τs : List BC.Value}
+    {T : String} {T_d : BC.TypeDecl} {αs : List (Option BC.Lifetime)} {τs : List BC.Value}
     {branches : BC.PartialMap Nat BC.Block} {Ωs : Nat → BC.Env} {Out : Set BC.Outcome}
     (hD : D.WellFormed)
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ (liftContext Γ Ξ σ.applyLft))
     (hw : ∀ q ∈ Ω.bindings, q.2.WellFormedV D f_d.tyVarCtx)
-    (ha : BC.EnvAccess Ξ Ω p .immut (.adt T αs τs) π)
+    (ha : BC.EnvAccess Ξ Ω p .immut (.adt T (αs.map BC.LftVar.ofOpt) τs) π)
     (hd : D.HasTypeDecl T T_d)
     (hbounds : ∀ k ∈ branches, k < T_d.constructors.length)
     (hcover : ∀ n < T_d.constructors.length, n ∈ branches)
@@ -38,7 +38,7 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     intro k b hb
     have hk := hbounds k (BC.PartialMap.mem_of_getElem? hb)
     exact envWrite_wellFormed hD (hwrites k b hb) (envAccess_read ha) hw
-      (.consAdt rfl rfl hd hl.symm rfl (fun j hj => .refl rfl) hk rfl rfl
+      (.consAdt rfl rfl hd (by simpa using hl.symm) rfl (fun j hj => .refl rfl) hk rfl rfl
         (fun _ _ => .refl rfl))
       (adt_unfold_lcv hD hd hwadt)
   have hchoices : ∀ k : Nat, ∃ C : Set BC.Outcome,
@@ -63,7 +63,7 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
         exact he
   choose outs hevals hwitnesses using hchoices
   have ha' := envAccess_subst_lift hm ha
-  simp only [substCapa, BC.Value.subst, hL] at ha'
+  simp only [substCapa, BC.Value.subst, hL, BC.LftVar.map_map_ofOpt_rename] at ha'
   refine ⟨{o | ∃ k, o ∈ outs k}, ?_, ?_⟩
   · refine .matchAdt (Ωs := fun k => substEnv σ (Ωs k)) (outs := outs)
       rfl ha' hd ?_ ?_ ?_ ?_ ?_

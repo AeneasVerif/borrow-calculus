@@ -8,8 +8,9 @@ public import BorrowCheck.BC.Proofs.ExpandFn
 
 The definition layer mechanizes `expand(s, b, v)` (`doc/Proofs/llbca.typ`,
 § Statement evaluation) as a relation (`Value.Expand`, `Env.Expand`). It is
-the graph of the structural function below (`Value.Expand.iff_eq_expandFn`,
-in `BorrowCheck.LLBCA.Proofs.Expand`), which the proofs reason about.
+contained in the graph of the structural function below
+(`Value.Expand.eq_expandFn`, in `BorrowCheck.LLBCA.Proofs.ExpandGraph`), which
+the proofs reason about.
 -/
 
 @[expose] public section

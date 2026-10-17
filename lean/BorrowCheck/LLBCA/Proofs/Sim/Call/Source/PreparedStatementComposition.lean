@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatements
 public import BorrowCheck.BC.Proofs.PartialMap
 public import BorrowCheck.BC.Proofs.StatementRank
+public import BorrowCheck.BC.Proofs.ExpandGraph
 
 @[expose] public section
 
@@ -293,9 +294,9 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
     (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
     BC.Env.LayoutEquivalent D Ω_a (Φ Ω) →
     ∃ τs_a υs_a, BC.EnvAccess (κ Ξ) Ω_a p .immut (.cons T n τs_a υs_a) π
-  folded : ∀ Ξ Ω Ω_a p π T αs τs T_d, ∀ (branches : BC.PartialMap Nat BC.Block)
-      (Ωs : Nat → BC.Env),
-    BC.EnvAccess Ξ Ω p .immut (.adt T αs τs) π →
+  folded : ∀ Ξ Ω Ω_a p π T (αs : List (Option BC.Lifetime)) τs T_d,
+      ∀ (branches : BC.PartialMap Nat BC.Block) (Ωs : Nat → BC.Env),
+    BC.EnvAccess Ξ Ω p .immut (.adt T (αs.map BC.LftVar.ofOpt) τs) π →
     D.HasTypeDecl T T_d →
     (∀ k ∈ branches, k < T_d.constructors.length) →
     (∀ k b, branches[k]? = some b →
@@ -304,8 +305,8 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
     (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
     BC.Env.LayoutEquivalent D Ω_a (Φ Ω) →
-    ∃ αs_a τs_a, ∃ Es : Nat → BC.Env,
-      BC.EnvAccess (κ Ξ) Ω_a p .immut (.adt T αs_a τs_a) π ∧
+    ∃ αs_a : List (Option BC.Lifetime), ∃ τs_a, ∃ Es : Nat → BC.Env,
+      BC.EnvAccess (κ Ξ) Ω_a p .immut (.adt T (αs_a.map BC.LftVar.ofOpt) τs_a) π ∧
       ∀ k b, branches[k]? = some b →
         BC.EnvWrite Ω_a π (.cons T k τs_a (T_d.fieldTypes k αs_a τs_a)) (Es k) ∧
         BC.Env.LayoutEquivalent D (Es k) (Φ (Ωs k)) ∧
@@ -430,9 +431,12 @@ theorem CheckingBodyMap.statement
         · intro b hb o ho
           obtain ⟨b_s, hb_s, rfl⟩ := Option.map_eq_some_iff.mp hb
           exact (hother b_s hb_s).2 o ho
-    | @switchSymbolic Ξ Ω s Out p π symbol branches b_true b_false
-        Out_true Out_false hs hdom htrue hfalse ha hbody_true hbody_false hsubset =>
+    | @switchSymbolic Ξ Ω s Out p π symbol branches b_true b_false Ω_true Ω_false
+        Out_true Out_false hs hdom htrue hfalse ha hexp_true hbody_true hexp_false hbody_false
+        hsubset =>
         subst s
+        rw [BC.Env.Expand.eq_expandFn hexp_true] at hbody_true
+        rw [BC.Env.Expand.eq_expandFn hexp_false] at hbody_false
         simp only [statementSymbols, Finset.union_eq_empty] at hsym
         obtain ⟨symbol_a, ha_a, hbranch⟩ :=
           M.symbolic Ξ Ω Ω_a p π symbol ha hsig hw hwa hr
@@ -445,8 +449,10 @@ theorem CheckingBodyMap.statement
           _ hw_false hr_false
         refine ⟨C_true ∪ C_false, ?_, ?_⟩
         · rw [M.switch_eq]
+          have hlc : ∀ q ∈ Ω_a.bindings, q.2.LCv [] := fun q hq => (hwa q hq).1
           refine .switchSymbolic (b_true := B b_true) (b_false := B b_false) rfl ?_ ?_ ?_
-            ha_a he_true he_false (fun _ h => h)
+            ha_a (BC.Env.Expand.expandFn _ true Ω_a hlc) he_true
+            (BC.Env.Expand.expandFn _ false Ω_a hlc) he_false (fun _ h => h)
           · rw [BC.PartialMap.map_dom]
             exact hdom
           · exact BC.PartialMap.getElem?_map_of_getElem? htrue
@@ -467,7 +473,7 @@ theorem CheckingBodyMap.statement
         rw [M.match_eq]
         refine .matchCons rfl ha_a ?_ heval (fun _ h => h)
         exact BC.PartialMap.getElem?_map_of_getElem? hget
-    | @matchAdt Ξ Ω s Out p π T αs τs T_d branches Ωs outs
+    | @matchAdt Ξ Ω s Out p π T τs T_d branches αs Ωs outs
         hs ha hd hbounds hcover hwrites hbranches hsubsets =>
         subst s
         obtain ⟨αs_a, τs_a, Es, ha_a, hEs⟩ := M.folded Ξ Ω Ω_a p π T αs τs T_d

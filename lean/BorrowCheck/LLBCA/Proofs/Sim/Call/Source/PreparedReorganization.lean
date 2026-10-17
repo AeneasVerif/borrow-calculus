@@ -161,14 +161,14 @@ theorem directReorg_renameSymbols
   | @addIfThenElseTrue s p p' π π' τ τ' hg ha hc hl hw' hwrite hΓ =>
       have hva := envAccess_wellFormed hw ha
       refine .addIfThenElseTrue (s := ρ s) (p := p) (π := π) ?_ (ha.substSymbols ρ)
-        (hc.substSymbolsRec hva.2 hw'.toL ρ) ?_ (hw'.substSymbols ρ) ?_ hΓ
+        (hc.substSymbolsRec hva.2 hw'.toL hva.1 (BC.Value.ClosedIn.toLCv hw'.closed) ρ) ?_ (hw'.substSymbols ρ) ?_ hΓ
       · simpa only [BC.Value.substSymbols] using hg.substSymbols ρ
       · exact (allValidLifetimes_substSymbols ρ _ _).mpr hl
       · simpa only [BC.Value.substSymbols] using hwrite.substSymbols ρ
   | @addIfThenElseFalse s p p' π π' τ τ' hg ha hc hl hw' hwrite hΓ =>
       have hva := envAccess_wellFormed hw ha
       refine .addIfThenElseFalse (s := ρ s) (p := p) (π := π) ?_ (ha.substSymbols ρ)
-        (hc.substSymbolsRec hva.2 hw'.toL ρ) ?_ (hw'.substSymbols ρ) ?_ hΓ
+        (hc.substSymbolsRec hva.2 hw'.toL hva.1 (BC.Value.ClosedIn.toLCv hw'.closed) ρ) ?_ (hw'.substSymbols ρ) ?_ hΓ
       · simpa only [BC.Value.substSymbols] using hg.substSymbols ρ
       · exact (allValidLifetimes_substSymbols ρ _ _).mpr hl
       · simpa only [BC.Value.substSymbols] using hwrite.substSymbols ρ
@@ -379,7 +379,8 @@ theorem callee_directReorg
           envWrite_subst (σ := σ) (hwrite.substSymbols θ)
   | @addIfThenElseTrue s p p' π π' τ τ' hg ha hc hl' hw' hwrite hΓ =>
       subst Ξ'
-      have hcθ := hc.substSymbolsRec (envAccess_wellFormed hwΩ ha).2 hw'.toL θ
+      have hcθ := hc.substSymbolsRec (envAccess_wellFormed hwΩ ha).2 hw'.toL
+        (envAccess_wellFormed hwΩ ha).1 (BC.Value.ClosedIn.toLCv hw'.closed) θ
       have hw'θ := hw'.substSymbols θ
       have hl'θ := (allValidLifetimes_substSymbols θ _ _).mpr hl'
       refine .addIfThenElseTrue (s := θ s) (p := p) (π := π)
@@ -393,7 +394,8 @@ theorem callee_directReorg
           envWrite_subst (σ := σ) (hwrite.substSymbols θ)
   | @addIfThenElseFalse s p p' π π' τ τ' hg ha hc hl' hw' hwrite hΓ =>
       subst Ξ'
-      have hcθ := hc.substSymbolsRec (envAccess_wellFormed hwΩ ha).2 hw'.toL θ
+      have hcθ := hc.substSymbolsRec (envAccess_wellFormed hwΩ ha).2 hw'.toL
+        (envAccess_wellFormed hwΩ ha).1 (BC.Value.ClosedIn.toLCv hw'.closed) θ
       have hw'θ := hw'.substSymbols θ
       have hl'θ := (allValidLifetimes_substSymbols θ _ _).mpr hl'
       refine .addIfThenElseFalse (s := θ s) (p := p) (π := π)

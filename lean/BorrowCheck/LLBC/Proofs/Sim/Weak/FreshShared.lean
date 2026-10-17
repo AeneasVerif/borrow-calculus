@@ -643,7 +643,7 @@ termination_by sizeOf v
 theorem compatible_erased {D : BC.DeclCtx} {Δ : TyVarCtx} {ℓ : LoanId} {v w : Value}
     (hv : v.WeakWellFormed D Δ) (hw : w.WeakWellFormed D Δ) (he : erase ℓ w = v) :
     BC.Compat D w.toBC v.toBC := by
-  apply BC.Compat.ofShapeRec hw.toBC hv.toBC
+  apply BC.Compat.ofShapeRec hw.toBC hv.toBC hw.toBC_closed hv.toBC_closed
   exact (erase_shape ℓ w).symm.trans (congrArg (fun v : Value => v.toBC.shape) he)
 
 private theorem path_assoc (π : Path) (P Q : PathElems) :

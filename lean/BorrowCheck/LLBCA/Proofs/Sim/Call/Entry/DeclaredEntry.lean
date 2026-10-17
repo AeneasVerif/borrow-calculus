@@ -51,9 +51,9 @@ theorem declaredEnv_allValid {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
   intro p hp
   simp only [List.mem_append, List.mem_reverse, List.mem_map, List.mem_singleton] at hp
   rcases hp with (⟨q, hq, rfl⟩ | ⟨q, hq, rfl⟩) | rfl
-  · simp only [BC.Value.AllValidLifetimes]
+  · exact BC.Value.AllValidLifetimes_bot.mpr trivial
   · exact h q.2 (List.mem_map.mpr ⟨q, hq, rfl⟩)
-  · simp only [BC.Value.AllValidLifetimes]
+  · exact BC.Value.AllValidLifetimes_bot.mpr trivial
 
 private theorem afterCurFrame_push {Ω_c Ω : Env}
     (h : EnvElem.frame ∉ Ω_c.elems) :

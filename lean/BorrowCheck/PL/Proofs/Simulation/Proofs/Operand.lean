@@ -72,6 +72,13 @@ theorem fresh_string (L : List String) : ∃ s : String, s ∉ L := by
 
 /-- For a field type whose lifetimes and type variables are bound by `T_d`, the
     PL instantiation of `Op-Cons` agrees with the LLBC one. -/
+private theorem map_some_flatMap_free (αs : List BC.Lifetime) :
+    List.map some (List.flatMap (fun a => [BC.LftVar.free a]) αs) =
+      αs.map (fun x => some (BC.LftVar.free x)) := by
+  induction αs with
+  | nil => rfl
+  | cons a t ih => simp [List.flatMap_cons, ih]
+
 theorem operandSubst_eq_substDecl {T_d : BC.TypeDecl} {αs : List BC.Lifetime}
     {τs : List BC.Value} (hα : αs.length = T_d.lifetimes.length)
     (hτ : τs.length = T_d.typeVars.length) {τ : BC.Value}
@@ -474,7 +481,7 @@ theorem EvalOp.simV (hD : D.WellFormed)
         rw [hsub]
         have hft : (T_d.fieldTypes n (αs.map some) τs)[k]'(by omega) =
             (T_d.ctor n).fields[k].substDecl T_d (αs.map some) τs := by
-          simp [BC.TypeDecl.fieldTypes]
+          simp [BC.TypeDecl.fieldTypes, Function.comp_def, BC.LftVar.ofOpt, map_some_flatMap_free]
         rw [← hft]
         exact .trans hc₁ hc₂
       obtain ⟨φ, hφ, hvi''⟩ := VInv.merge hvi' (hl.trans hvs.symm) (hφl.trans hvs.symm) hfr hnd

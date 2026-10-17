@@ -19,120 +19,6 @@ open private cons_fields_compat
 open private BC.Env.lookup_update_self BC.Env.lookup_update_ne
   from BorrowCheck.BC.Proofs.Path
 
-private theorem expand_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    (symbol : BC.SymbolId) (b : Bool) (v : BC.Value)
-    (hw : v.WellFormedL D Δ) :
-    BC.Compat D (v.expandFn symbol b) v := by
-  revert hw
-  apply BC.Value.rec
-    (motive_1 := fun v => v.WellFormedL D Δ →
-      BC.Compat D (v.expandFn symbol b) v)
-    (motive_2 := fun vs => ∀ i (hi : i < vs.length),
-      vs[i].WellFormedL D Δ → BC.Compat D (vs[i].expandFn symbol b) vs[i])
-    (t := v)
-  case lit | var | bot | symbolic =>
-    intros
-    simp only [BC.Value.expandFn]
-    exact .refl rfl
-  case tuple =>
-    intro vs ih hw
-    simp only [BC.Value.WellFormedL] at hw
-    simp only [BC.Value.expandFn]
-    refine .tuple rfl rfl (List.length_map ..) ?_
-    intro i hi
-    simpa only [List.getElem_map] using
-      ih i (by simpa using hi) (hw _ (List.getElem_mem (by simpa using hi)))
-  case mutBorrow =>
-    intro α p c ihp ihc hw
-    simp only [BC.Value.WellFormedL] at hw
-    simp only [BC.Value.expandFn]
-    exact .mutBorrow rfl rfl (ihp hw.2.1) (ihc hw.2.2)
-  case shrBorrow =>
-    intro α v ih hw
-    simp only [BC.Value.WellFormedL] at hw
-    simp only [BC.Value.expandFn]
-    exact .shrBorrow rfl rfl (ih hw)
-  case mutLoan =>
-    intro α v ih hw
-    simp only [BC.Value.WellFormedL] at hw
-    simp only [BC.Value.expandFn]
-    exact (BC.Compat.mutLoan rfl (ih hw)).trans
-      (BC.Compat.mutLoan rfl (.refl rfl)).symm
-  case shrLoan =>
-    intro α v ih hw
-    simp only [BC.Value.WellFormedL] at hw
-    simp only [BC.Value.expandFn]
-    exact (BC.Compat.shrLoan rfl (ih hw)).trans
-      (BC.Compat.shrLoan rfl (.refl rfl)).symm
-  case resBorrow =>
-    intro α p β f ihp ihf hw
-    simp only [BC.Value.WellFormedL] at hw
-    simp only [BC.Value.expandFn]
-    exact (BC.Compat.resBorrow rfl
-      (.mutBorrow rfl rfl (ihf hw.2.2) (ihp hw.2.1))).trans
-      (BC.Compat.resBorrow rfl (.refl rfl)).symm
-  case resLoan =>
-    intro α p c β f ihp ihc ihf hw
-    simp only [BC.Value.WellFormedL] at hw
-    have hp := ihp hw.2.2.1
-    have hc := ihc hw.2.2.2.1
-    have hf := ihf hw.2.2.2.2
-    simp only [BC.Value.expandFn]
-    exact (BC.Compat.resLoan rfl
-      (hp.trans (hw.1.trans hc.symm))
-      (hc.trans (hw.1.symm.trans (hw.2.1.trans hf.symm))) hc).trans
-      (BC.Compat.resLoan rfl hw.1 (hw.1.symm.trans hw.2.1) (.refl rfl)).symm
-  case box =>
-    intro v ih hw
-    simp only [BC.Value.WellFormedL] at hw
-    simp only [BC.Value.expandFn]
-    exact .box rfl rfl (ih hw)
-  case adt =>
-    intro T αs vs ih hw
-    simp only [BC.Value.WellFormedL] at hw
-    simp only [BC.Value.expandFn]
-    refine .adt rfl rfl rfl (List.length_map ..) ?_
-    intro i hi
-    simpa only [List.getElem_map] using
-      ih i (by simpa using hi) (hw.2 _ (List.getElem_mem (by simpa using hi)))
-  case cons =>
-    intro T n ts vs iht ihv hw
-    have hwf := BC.Value.WellFormedL.cons_iff.mp hw
-    simp only [BC.Value.expandFn]
-    apply cons_fields_compat hw (List.length_map ..)
-    intro i hi
-    simpa only [List.getElem_map] using
-      ihv i (by simpa using hi) (hwf.2.2 _ (List.getElem_mem (by simpa using hi)))
-  case fnPtr =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  case ifThenElse =>
-    intro s left right ihl ihr hw
-    simp only [BC.Value.WellFormedL] at hw
-    have hl := ihl hw.2.1
-    have hr := ihr hw.2.2
-    by_cases hs : symbol = s
-    · subst s
-      cases b with
-      | false =>
-          simp only [BC.Value.expandFn, ↓reduceIte, Bool.false_eq_true]
-          exact hr.trans (BC.Compat.ifThenElse rfl hw.1 (.refl rfl)).symm
-      | true =>
-          simp only [BC.Value.expandFn, ↓reduceIte]
-          exact hl.trans (BC.Compat.ifThenElse rfl (.refl rfl) hw.1.symm).symm
-    · simp only [BC.Value.expandFn, hs, ↓reduceIte]
-      exact .ifThenElse rfl
-        (hl.trans (BC.Compat.ifThenElse rfl (.refl rfl) hw.1.symm).symm)
-        (hr.trans (BC.Compat.ifThenElse rfl hw.1 (.refl rfl)).symm)
-  case nil =>
-    intro i hi
-    simp at hi
-  case cons =>
-    intro v vs ih iht i hi hw
-    cases i with
-    | zero => exact ih hw
-    | succ i => exact iht i (by simpa using hi) hw
-
 private theorem expand_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hD : D.WellFormed) (symbol : BC.SymbolId) (b : Bool) (Ω : BC.Env)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) :
@@ -140,14 +26,9 @@ private theorem expand_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   exact ⟨(hw q hq).1.expandFn symbol b,
-    (BC.Compat.wellFormedL_iff hD (expand_compat symbol b q.2 (hw q hq).toL)).mpr
+    (BC.Compat.wellFormedL_iff hD
+      (BC.Value.compat_expandRec symbol b q.2 (hw q hq).toL (hw q hq).1)).mpr
       (hw q hq).toL⟩
-
-private theorem values_valid_iff (Ξ : BC.LftCtx) (vs : List BC.Value) :
-    BC.Values.AllValidLifetimes Ξ vs ↔ ∀ v ∈ vs, v.AllValidLifetimes Ξ := by
-  induction vs with
-  | nil => simp [BC.Values.AllValidLifetimes]
-  | cons v vs ih => simp [BC.Values.AllValidLifetimes, ih]
 
 private theorem forall_mem_set {α : Type} {P : α → Prop} {xs : List α}
     {y : α} (hy : P y) (hx : ∀ x ∈ xs, P x) (i : Nat) :
@@ -168,27 +49,37 @@ private theorem write_valid {Ξ : BC.LftCtx} {v new out : BC.Value} {P : BC.Path
   induction hw with
   | base hp ho => subst ho; exact hn
   | derefBox hv₀ hp ho h ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hv₀; subst ho
+      exact BC.Value.AllValidLifetimes_box.mpr (ih (BC.Value.AllValidLifetimes_box.mp hv) hn)
   | derefMutBorrow hv₀ hp ho h ih =>
       subst hv₀; subst ho
-      have hv_u := hv
-      rw [BC.Value.AllValidLifetimes] at hv_u
-      exact (by rw [BC.Value.AllValidLifetimes]; exact ⟨hv_u.1, hv_u.2.1, ih hv_u.2.2 hn⟩)
-  | derefShrBorrow hv₀ hp ho h ih
-  | mutLoan hv₀ hp ho h ih | shrLoan hv₀ hp ho h ih =>
+      have hv_u := BC.Value.AllValidLifetimes_mutBorrow.mp hv
+      exact BC.Value.AllValidLifetimes_mutBorrow.mpr ⟨hv_u.1, hv_u.2.1, ih hv_u.2.2 hn⟩
+  | derefShrBorrow hv₀ hp ho h ih =>
       subst hv₀; subst ho
-      have hv_u := hv
-      rw [BC.Value.AllValidLifetimes] at hv_u
-      exact (by rw [BC.Value.AllValidLifetimes]; exact ⟨hv_u.1, ih hv_u.2 hn⟩)
+      have hv_u := BC.Value.AllValidLifetimes_shrBorrow.mp hv
+      exact BC.Value.AllValidLifetimes_shrBorrow.mpr ⟨hv_u.1, ih hv_u.2 hn⟩
+  | mutLoan hv₀ hp ho h ih =>
+      subst hv₀; subst ho
+      have hv_u := BC.Value.AllValidLifetimes_mutLoan.mp hv
+      exact BC.Value.AllValidLifetimes_mutLoan.mpr ⟨hv_u.1, ih hv_u.2 hn⟩
+  | shrLoan hv₀ hp ho h ih =>
+      subst hv₀; subst ho
+      have hv_u := BC.Value.AllValidLifetimes_shrLoan.mp hv
+      exact BC.Value.AllValidLifetimes_shrLoan.mpr ⟨hv_u.1, ih hv_u.2 hn⟩
   | resLoan hv₀ hp ho h ih =>
       subst hv₀; subst ho
-      have hv_u := hv
-      rw [BC.Value.AllValidLifetimes] at hv_u
-      exact (by rw [BC.Value.AllValidLifetimes]; exact ⟨hv_u.1, hv_u.2.1, hv_u.2.2.1, ih hv_u.2.2.2.1 hn, hv_u.2.2.2.2⟩)
-  | fieldTuple hv₀ hg hp ho h ih | fieldCons hv₀ hg hp ho h ih =>
+      have hv_u := BC.Value.AllValidLifetimes_resLoan.mp hv
+      exact BC.Value.AllValidLifetimes_resLoan.mpr
+        ⟨hv_u.1, hv_u.2.1, hv_u.2.2.1, ih hv_u.2.2.2.1 hn, hv_u.2.2.2.2⟩
+  | fieldTuple hv₀ hg hp ho h ih =>
       subst hv₀; subst ho
-      rw [BC.Value.AllValidLifetimes, values_valid_iff] at hv ⊢
+      rw [BC.Value.AllValidLifetimes_tuple] at hv ⊢
+      exact forall_mem_set (P := fun v => BC.Value.AllValidLifetimes Ξ v)
+        (ih (hv _ (List.mem_of_getElem? hg)) hn) hv _
+  | fieldCons hv₀ hg hp ho h ih =>
+      subst hv₀; subst ho
+      rw [BC.Value.AllValidLifetimes_cons] at hv ⊢
       exact forall_mem_set (P := fun v => BC.Value.AllValidLifetimes Ξ v)
         (ih (hv _ (List.mem_of_getElem? hg)) hn) hv _
 
@@ -215,21 +106,29 @@ private theorem read_valid {Ξ : BC.LftCtx} {v out : BC.Value} {P : BC.PathElems
   induction h with
   | base hp he => subst he; exact hv
   | derefBox he hp hr ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | derefMutBorrow he hp hr ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | derefShrBorrow he hp hr ih | mutLoan he hp hr ih | shrLoan he hp hr ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | resLoan he hp hr ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | fieldTuple he hg hp hr ih | fieldCons he hg hp hr ih =>
       subst he
-      rw [BC.Value.AllValidLifetimes, values_valid_iff] at hv
-      exact ih (hv _ (List.mem_of_getElem? hg))
+      exact ih (BC.Value.AllValidLifetimes_box.mp hv)
+  | derefMutBorrow he hp hr ih =>
+      subst he
+      exact ih (BC.Value.AllValidLifetimes_mutBorrow.mp hv).2.2
+  | derefShrBorrow he hp hr ih =>
+      subst he
+      exact ih (BC.Value.AllValidLifetimes_shrBorrow.mp hv).2
+  | mutLoan he hp hr ih =>
+      subst he
+      exact ih (BC.Value.AllValidLifetimes_mutLoan.mp hv).2
+  | shrLoan he hp hr ih =>
+      subst he
+      exact ih (BC.Value.AllValidLifetimes_shrLoan.mp hv).2
+  | resLoan he hp hr ih =>
+      subst he
+      exact ih (BC.Value.AllValidLifetimes_resLoan.mp hv).2.2.2.1
+  | fieldTuple he hg hp hr ih =>
+      subst he
+      exact ih (BC.Value.AllValidLifetimes_tuple.mp hv _ (List.mem_of_getElem? hg))
+  | fieldCons he hg hp hr ih =>
+      subst he
+      exact ih (BC.Value.AllValidLifetimes_cons.mp hv _ (List.mem_of_getElem? hg))
 
 private theorem envAccess_valid {Ξ : BC.LftCtx} {Ω : BC.Env} {p : BC.Place}
     {k : BC.Capa} {v : BC.Value} {π : BC.Path}
@@ -448,7 +347,7 @@ private theorem env_ending_valid {D : BC.DeclCtx} {Ξ Ξ₀ : BC.LftCtx} {Ω Ω'
           | cons hh ht ih =>
               intro p hp
               rcases List.mem_cons.mp hp with rfl | hp
-              · exact hh.2.allValid_right_of_valid (hv _ List.mem_cons_self)
+              · exact hh.2.allValid_right
               · exact ih (fun q hq => hv q (List.mem_cons_of_mem _ hq)) p hp
 
 /-- Pointwise equal symbols give equal folded symbols. -/
@@ -604,7 +503,7 @@ private theorem direct_symbolic_collision {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | addIfThenElseTrue hg ha hc hl hv hw hΓ =>
       subst Ξ'
       rcases hstate with hvalid | ⟨hs, hn⟩
-      · exact Or.inl (envWrite_valid hw hvalid (by rw [BC.Value.AllValidLifetimes]; exact ⟨envAccess_valid ha hvalid, hl⟩))
+      · exact Or.inl (envWrite_valid hw hvalid (BC.Value.AllValidLifetimes_ifThenElse.mpr ⟨envAccess_valid ha hvalid, hl⟩))
       · have hm := envWrite_symbols hw (envAccess_read ha)
           (by intro x hx; simp only [BC.Value.symbols, Finset.mem_union]; exact Or.inl (Or.inr hx))
         refine Or.inr ⟨hm hs, ?_⟩
@@ -615,7 +514,7 @@ private theorem direct_symbolic_collision {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | addIfThenElseFalse hg ha hc hl hv hw hΓ =>
       subst Ξ'
       rcases hstate with hvalid | ⟨hs, hn⟩
-      · exact Or.inl (envWrite_valid hw hvalid (by rw [BC.Value.AllValidLifetimes]; exact ⟨hl, envAccess_valid ha hvalid⟩))
+      · exact Or.inl (envWrite_valid hw hvalid (BC.Value.AllValidLifetimes_ifThenElse.mpr ⟨hl, envAccess_valid ha hvalid⟩))
       · have hm := envWrite_symbols hw (envAccess_read ha)
           (by intro x hx; simp only [BC.Value.symbols, Finset.mem_union]; exact Or.inr hx)
         refine Or.inr ⟨hm hs, ?_⟩
@@ -642,21 +541,6 @@ private theorem reorg_symbolic_collision {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     | tail hp hl ih => exact direct_symbolic_collision hl ih
   exact (hstate (Ξ', Ω') h).elim id (fun h => False.elim (h.2 he))
 
-
-/-- The universal source-WF interface includes environments with nonlive
-    annotations. Such a binding prevents erasure/reconstruction from hiding
-    a collision introduced by a type image. -/
-private theorem type_image_symbols_of_transport
-    {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ξ Ξ' : BC.LftCtx} {σ : BC.Subst}
-    (hdead : ∀ α : Lifetime, BC.LftDead Ξ (some (.free α)) →
-      BC.LftDead Ξ' (some (.free (σ.applyLft α))))
-    (htransport : ∀ Ω Ω' : BC.Env,
-      (∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) →
-      BC.Reorg D Δ Ξ Ω Ξ Ω' →
-      BC.Reorg D Δ' Ξ' (substEnv σ Ω) Ξ' (substEnv σ Ω'))
-    (a : String) (ha : a ∈ Δ.names) : (σ.applyTy a).symbols = ∅ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
 
 private theorem expand_eq_of_not_mem (s : BC.SymbolId) (b : Bool) (v : BC.Value) :
     s ∉ v.symbols → v.expandFn s b = v := by

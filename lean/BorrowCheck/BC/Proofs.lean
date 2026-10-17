@@ -32,6 +32,7 @@ public import BorrowCheck.BC.Proofs.EndableSubst
 public import BorrowCheck.BC.Proofs.SnapErase
 public import BorrowCheck.BC.Proofs.Frozen
 public import BorrowCheck.BC.Proofs.Symbols
+public import BorrowCheck.BC.Proofs.ExpandGraph
 public import BorrowCheck.BC.Proofs.StatementRank
 public import BorrowCheck.BC.Proofs.PartialMap
 public import BorrowCheck.BC.Proofs.HR.Closing

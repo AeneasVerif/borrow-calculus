@@ -10,6 +10,15 @@ namespace BorrowCheck.LLBCA
 
 
 
+private theorem resBorrow_observer_inj {α : Option BC.LftVar} {p f q g : BC.Value}
+    {β : Lifetime} {α' β' : Option Lifetime}
+    (h : BC.Value.resBorrow α p (some (.free β)) f =
+      .resBorrow (α' >>= fun a => pure (BC.LftVar.free a)) q
+        (β' >>= fun a => pure (BC.LftVar.free a)) g) :
+    q = p ∧ β' = some β ∧ g = f := by
+  injection h with h₁ h₂ h₃ h₄
+  exact ⟨h₂.symm, (BC.LftVar.some_free_eq_monadLift.mp h₃).symm, h₄.symm⟩
+
 /-- A reserved view can be observed as a mutable-borrow view when this actual
     value already supports a live mutable-borrow observation. -/
 theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
@@ -23,18 +32,22 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
     (hlnew : (BC.Value.resBorrow α p (some β) f).AllValidLifetimes Γ)
     (hnew : SharedSubtypeVT D Δ Γ v (.resBorrow α p (some β) f)) :
     SharedSubtypeVT D Δ Γ v (.mutBorrow (some β) f p) := by
+  obtain ⟨a, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hlnew.unfoldStep.1.closed
+  have hβl : BC.LftLive Γ β := BC.LftLiveOptV_free.mp hlnew.unfoldStep.2.1
   have hwhole := hnew
   cases hnew with
   | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
       cases ht
   | resBorrow he ha hb hm hf hs =>
       subst v
-      exact (hold.pendingBorrow_not_live_mutBorrow hv hlold.unfoldStep.1).elim
+      exact (hold.pendingBorrow_not_live_mutBorrow hv
+        (BC.LftLiveOptV_free.mp hlold.unfoldStep.1)).elim
   | resBorrowRight he hs =>
-      cases he
+      obtain ⟨rfl, rfl, rfl⟩ := resBorrow_observer_inj he
       exact hs
   | activatedResBorrow he ht hs =>
-      subst v; cases ht
+      subst v
+      obtain ⟨rfl, rfl, rfl⟩ := resBorrow_observer_inj ht
       exact .activatedResBorrowSkip rfl hs
   | activatedResBorrowSkip he hs =>
       subst v
@@ -57,15 +70,17 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
       subst v
       have hbaseOld := hold.cml_constructor_base rfl hw hD hlold trivial
       have hbaseNew := hwhole.cml_constructor_base rfl hw hD hlnew trivial
-      have hbase := hbaseNew.resBorrow_to_mutBorrow hw.2.2.2.1.toL hlnew.unfoldStep.2.1 hbaseOld hlold.unfoldStep.1
+      have hbase := hbaseNew.resBorrow_to_mutBorrow hw.2.2.2.1.toL
+        (BC.Value.ClosedIn.toLCv hw.2.2.2.1.closed) hβl hbaseOld
+        (BC.LftLiveOptV_free.mp hlold.unfoldStep.1)
       exact .cyclicMutLoan (β := none) rfl (List.mem_cons_self)
         (.mutLoanDeadLeft rfl rfl .empty hbase)
   | mutLoan he hle hm hs | virtualMutLoan he hle hm hs | cyclicResLoan he hle hm hs =>
       subst v
-      exact (((hs.mutLoan_to_resBorrow_dead hlnew.unfoldStep.2.1).leDead hle).not_live hv.1).elim
+      exact (((hs.mutLoan_to_resBorrow_dead hβl).leDead hle).not_live hv.1).elim
   | resLoan he hge hle hc hi hm hs =>
       subst v
-      exact (((hs.resLoan_to_resBorrow_dead hlnew.unfoldStep.2.1).leDead hle).not_live hv.2.2.1).elim
+      exact (((hs.resLoan_to_resBorrow_dead hβl).leDead hle).not_live hv.2.2.1).elim
   | lit he ht => cases ht
   | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
   | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
@@ -100,15 +115,19 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
         SharedSubtypeVT.trans hD hw.2.1 (hw.2.1.shared_toBC hD)
           (hw.2.2.toSharedRec hD hw.2.1.toBC)
       have hlold : (BC.Value.mutBorrow (some β) f p).AllValidLifetimes Γ :=
-        (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hv.2.1, hv.2.2.2.2, hv.2.2.2.1⟩)
+        (BC.Value.AllValidLifetimes.ofUnfoldStep
+          ⟨BC.LftLiveOptV_free.mpr hv.2.1, hv.2.2.2.2, hv.2.2.2.1⟩)
       cases h with
       | symbolicElim he | symbolicSubtype he | ifThenElseTrue he | ifThenElseFalse he => cases he
-      | activatedResBorrow he htarget hc => cases he; cases htarget; exact hc
+      | activatedResBorrow he htarget hc =>
+          cases he
+          obtain ⟨rfl, rfl, rfl⟩ := resBorrow_observer_inj htarget
+          exact hc
       | activatedResBorrowSkip he hc =>
           cases he
           exact SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hw.2.1 hv.2.2.1 hold hlold ht hc
       | resBorrowRight he hc =>
-          cases he
+          obtain ⟨rfl, rfl, rfl⟩ := resBorrow_observer_inj he
           exact hc.activatedResBorrow_constructor (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨ht.unfoldStep.2.1, ht.unfoldStep.2.2.2, ht.unfoldStep.2.2.1⟩)
             trivial (hc.wellFormed hD hw)
       | lit he htarget => cases htarget

@@ -181,7 +181,10 @@ theorem runtime_conditional_framed
   have hc₀ : BC.Compat D v.toBC (τ'.substSymbols η.symm) := by
     rw [hto]
     exact hc.substSymbolsRec
-      (access_toBCWithSymbols_wellFormed η hi.core.wellFormedAndLive ha) ht.toL η.symm
+      (access_toBCWithSymbols_wellFormed η hi.core.wellFormedAndLive ha) ht.toL
+      (BC.Value.ClosedIn.toLCv
+        ((BC.Compat.closed_iff hi.core.wellFormedAndLive.declsWf hc).mpr ht.closed))
+      (BC.Value.ClosedIn.toLCv ht.closed) η.symm
   have hl₀ := (allValidLifetimes_substSymbols η.symm Γ τ').mpr hl
   have ht₀ := ht.substSymbols η.symm
   obtain ⟨E', hwrite⟩ :=

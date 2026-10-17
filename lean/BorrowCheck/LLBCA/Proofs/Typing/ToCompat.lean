@@ -484,20 +484,6 @@ private theorem compatFwd (hD : D.WellFormed) {Δ : BC.TyVarCtx} {a b : BC.Value
     b.WellFormedL D Δ ∧ b.Closed :=
   ⟨(BC.Compat.wellFormedL_iff hD hc).mp h.1, (BC.Compat.closed_iff hD hc).mp h.2⟩
 
-/-- The pinned view of a well-formed value is closed.
-
-    TODO(convention-fix): not derivable from the LLBCα invariant. A pin (`τ_p,0` of
-    a mutable borrow, `τ_f,0` of a reserved borrow) is only related to a closed
-    stored view `τ` by `BC.Subtype … τ τ_pin`, and BC subtyping does not preserve
-    closedness: `Subtype-ReservedLoan-Activate` leaves the promise of the activated
-    loan unconstrained, and may be used under the contravariant promise position
-    of `Subtype-MutableBorrow`. The well-formedness (closedness) of the pins has to
-    be recorded in `Value.WellFormed` (rule-change request R-B1,
-    `reports/par-B-journal.md`) — an owner decision. -/
-private theorem pin_closed {Δ : BC.TyVarCtx} {Γ : LftCtx} {τ τ_pin : BC.Value}
-    (_hsub : BC.Subtype D Δ Γ ∅ τ τ_pin) (_hτ : τ.Closed) : τ_pin.Closed := by
-  sorry
-
 /-- The stored type of a well-formed bottom value is well formed. -/
 private theorem bot_wf_full {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {allowDead : Bool} {τ₀ : BC.Value} {v? : Option Value}
@@ -569,9 +555,10 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
   | mutBorrow hv hτ hα hpromise hcurrent ih =>
       intro hwf
       subst_vars
+      have hwk := Value.WellFormed.weak hwf hD
       obtain ⟨_, hvc, hsub, hwfv, hwfp⟩ := hwf
       have hpin : _ ∧ _ := ⟨(hsub.wellFormedL_iff hD).mp hwfp.toL,
-        pin_closed hsub (BC.Value.WellFormed.closed _ hwfp)⟩
+        BC.Value.WellFormed.closed _ hwk.2.2.2.2⟩
       have hp := sharedBwd hD hpromise hpin
       have hc := ih hwfv
       refine ⟨BC.Value.WellFormedL.mutBorrow_iff.mpr
@@ -582,9 +569,10 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
   | deadMutBorrow hv hτ hα hpromise hcurrent =>
       intro hwf
       subst_vars
+      have hwk := Value.WellFormed.weak hwf hD
       obtain ⟨hpc, _, hwfp, _, hsub, hshr, hwfc₀⟩ := hwf
       have hpin : _ ∧ _ := ⟨(hsub.wellFormedL_iff hD).mp hwfp.toL,
-        pin_closed hsub (BC.Value.WellFormed.closed _ hwfp)⟩
+        BC.Value.WellFormed.closed _ hwk.2.2.2.2.1⟩
       have hp := sharedBwd hD hpromise hpin
       have hc := sharedFwd hD hcurrent (wfc hwfc₀)
       exact ⟨BC.Value.WellFormedL.mutBorrow_iff.mpr
@@ -597,9 +585,10 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       subst_vars
       /- Same argument as `deadMutBorrow`: the pinned views bound the two stored
          types, which are compatible, and BC sees nothing else. -/
+      have hwk := Value.WellFormed.weak hwf hD
       obtain ⟨hpc, _, _, _, hwfp, _, hsub, hshr, hwfc₀⟩ := hwf
       have hpin : _ ∧ _ := ⟨(hsub.wellFormedL_iff hD).mp hwfp.toL,
-        pin_closed hsub (BC.Value.WellFormed.closed _ hwfp)⟩
+        BC.Value.WellFormed.closed _ hwk.2.2.2.2.2.2.1⟩
       have hp := sharedBwd hD hpromise hpin
       have hc := sharedFwd hD hcurrent (wfc hwfc₀)
       exact ⟨BC.Value.WellFormedL.mutBorrow_iff.mpr
@@ -630,13 +619,14 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       rename_i Γ₀ v₀ τ₀ τ_p τ_f₀ τ_f τ'_f τ_view τs res ℓ α₀ α β₀ α' β β'
       intro hwf
       subst_vars
+      have hwk := Value.WellFormed.weak hwf hD
       obtain ⟨ha₀, hb₀, hab, hres, hs, hc, hpin, hp, hwf, hts⟩ := hwf
       have hwview : τ_view.WellFormedL D Δ.toBC ∧ τ_view.Closed := by
         rcases List.mem_cons.mp hmem with rfl | hm
         · exact wfc hp
         · exact wfc (hts _ hm)
       have hpin' : _ ∧ _ := ⟨(hpin.wellFormedL_iff hD).mp hwf.toL,
-        pin_closed hpin (BC.Value.WellFormed.closed _ hwf)⟩
+        BC.Value.WellFormed.closed _ hwk.2.2.2.2.1⟩
       have hwf' := sharedBwd hD hf hpin'
       have hguard : (BC.Value.resBorrow α' τ_view β' τ'_f).WellFormedL D Δ.toBC := by
         rw [BC.Value.WellFormedL.resBorrow_iff]
@@ -658,11 +648,12 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
   | cyclicResBorrow hv hτ hb hmem hf hcurrent =>
       intro hwf
       subst_vars
+      have hwk := Value.WellFormed.weak hwf hD
       obtain ⟨_, _, hcl, hsub, hseq, hwff, hwfp, hts⟩ := hwf
       have hwview : ∀ t ∈ _ :: _, BC.Value.WellFormedL D Δ.toBC t ∧ t.Closed :=
         List.forall_mem_cons.mpr ⟨wfc hwfp, fun t ht => wfc (hts t ht)⟩
       have hpin : _ ∧ _ := ⟨(hsub.wellFormedL_iff hD).mp hwff.toL,
-        pin_closed hsub (BC.Value.WellFormed.closed _ hwff)⟩
+        BC.Value.WellFormed.closed _ hwk.2.2.2.1⟩
       have hwf' := sharedBwd hD hf hpin
       have hwc' := sharedFwd hD hcurrent (hwview _ hmem)
       exact ⟨BC.Value.WellFormedL.mutBorrow_iff.mpr

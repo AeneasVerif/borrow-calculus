@@ -77,7 +77,8 @@ theorem Env.WeakWellFormed.giveBack_extracted
     hcleared.subtype_root (i := 0) rfl (hwrap _) (Finset.Subset.refl _)
   have hretWF : returned.WeakWellFormed D Δ := hreturned.bindingsWf (.anon, returned) (by simp)
   exact hloanErase.weak_restore_held hwrite_l hreturned
-    (BC.Compat.ofShapeRec hretWF.toBC (hs.read hl).toBC hreturnShape)
+    (BC.Compat.ofShapeRec hretWF.toBC (hs.read hl).toBC
+      hretWF.toBC_closed (hs.read hl).toBC_closed hreturnShape)
 
 theorem Read.pointer_leaf_mutBorrow_bot {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {tp₀ tp tc : BC.Value} {P : PathElems} {r : Value}
@@ -140,7 +141,8 @@ theorem Env.WeakWellFormed.mutBorrow_giveBack
     (fun hr hp => hr.pointer_leaf_mutBorrow_bot hp)
     (fun hr hp => (OperandSafety.read_leaf_self (by simp [Value.childAt]) hr).2)
     hdead ?_ ?_ hwb hseq ?_ ?_ hwl
-  · exact BC.Compat.ofShapeRec hv.toBC hdead.toBC (by simp [Value.toBC, BC.Value.shape])
+  · exact BC.Compat.ofShapeRec hv.toBC hdead.toBC hv.toBC_closed hdead.toBC_closed
+      (by simp [Value.toBC, BC.Value.shape])
   · intro Q r hr
     obtain ⟨hQ, rfl⟩ := OperandSafety.read_leaf_self (by simp [Value.childAt]) hr
     exact ⟨rfl, rfl⟩
@@ -173,7 +175,8 @@ theorem Env.WeakWellFormed.cyclicBorrow_giveBack
     (fun hr hp => hr.pointer_leaf_cyclicBorrow_bot hp)
     (fun hr hp => (OperandSafety.read_leaf_self (by simp [Value.childAt]) hr).2)
     hdead ?_ ?_ hwb hseq ?_ ?_ hwl
-  · exact BC.Compat.ofShapeRec hv.toBC hdead.toBC (by simp [Value.toBC, BC.Value.shape])
+  · exact BC.Compat.ofShapeRec hv.toBC hdead.toBC hv.toBC_closed hdead.toBC_closed
+      (by simp [Value.toBC, BC.Value.shape])
   · intro Q r hr
     obtain ⟨hQ, rfl⟩ := OperandSafety.read_leaf_self (by simp [Value.childAt]) hr
     exact ⟨rfl, rfl⟩

@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA.Call
 
 private theorem live_of_upClosed {Γ Ξ : BC.LftCtx}
     (hsub : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ α)
-    (hclosed : BC.LftCtx.UpClosed Γ Ξ) {a b : Option BC.LftVar}
+    (hclosed : BC.LftCtx.UpClosed Γ Ξ) {a b : Option Lifetime}
     (h : BC.LftLe Γ a b) :
     BC.LftLiveNonempty Ξ a → BC.LftLiveNonempty Ξ b := by
   induction h with

@@ -19,23 +19,23 @@ private theorem dead_of_invalid {Γ : BC.LftCtx} {α : Option Lifetime}
   | none => exact .empty
   | some a => exact .mem h
 
-private theorem normalize_le {Γ : BC.LftCtx} (α : Option BC.LftVar) :
+private theorem normalize_le {Γ : BC.LftCtx} (α : Option Lifetime) :
     BC.LftLe Γ (BC.LftCtx.endLft Γ α) α := by
   by_cases hd : BC.LftDead Γ α
   · simpa only [BC.LftCtx.endLft, if_pos hd] using (BC.LftLe.deadLe (β := α) .empty)
   · simpa only [BC.LftCtx.endLft, if_neg hd] using (BC.LftLe.refl (α := α) rfl)
 
-private theorem le_normalize {Γ : BC.LftCtx} (α : Option BC.LftVar) :
+private theorem le_normalize {Γ : BC.LftCtx} (α : Option Lifetime) :
     BC.LftLe Γ α (BC.LftCtx.endLft Γ α) := by
   by_cases hd : BC.LftDead Γ α
   · simpa only [BC.LftCtx.endLft, if_pos hd] using (BC.LftLe.deadLe (β := none) hd)
   · simpa only [BC.LftCtx.endLft, if_neg hd] using (BC.LftLe.refl (α := α) rfl)
 
-private theorem normalize_dead {Γ : BC.LftCtx} {α : Option BC.LftVar} :
+private theorem normalize_dead {Γ : BC.LftCtx} {α : Option Lifetime} :
     BC.LftDead Γ (BC.LftCtx.endLft Γ α) ↔ BC.LftDead Γ α :=
   ⟨fun hd => .leDead hd (le_normalize α), fun hd => .leDead hd (normalize_le α)⟩
 
-private theorem kill_normalize (Γ : BC.LftCtx) (α : Option BC.LftVar) :
+private theorem kill_normalize (Γ : BC.LftCtx) (α : Option Lifetime) :
     Γ.kill (BC.LftCtx.endLft Γ α) = Γ.kill α := by
   by_cases hd : BC.LftDead Γ α
   · rw [BC.LftCtx.endLft, if_pos hd, BC.LftCtx.kill_eq_of_dead hd]
@@ -43,66 +43,69 @@ private theorem kill_normalize (Γ : BC.LftCtx) (α : Option BC.LftVar) :
   · rw [BC.LftCtx.endLft, if_neg hd]
 
 private theorem endLftOpt_coe (Γ : BC.LftCtx) (α : Option Lifetime) :
-    ((endLftOpt Γ α : Option Lifetime) : Option BC.LftVar) = BC.LftCtx.endLft Γ α := by
-  unfold endLftOpt BC.LftCtx.endLft
-  by_cases hd : BC.LftDead Γ α
-  · rw [if_pos hd, if_pos hd]
-    rfl
-  · rw [if_neg hd, if_neg hd]
+    endLftOpt Γ α = BC.LftCtx.endLft Γ α := rfl
 
 private theorem normalizeL_le {Γ : BC.LftCtx} (α : Option Lifetime) :
-    BC.LftLe Γ (endLftOpt Γ α : Option Lifetime) α := by
-  rw [endLftOpt_coe]
-  exact normalize_le _
+    BC.LftLe Γ (endLftOpt Γ α) α :=
+  normalize_le α
 
 private theorem le_normalizeL {Γ : BC.LftCtx} (α : Option Lifetime) :
-    BC.LftLe Γ α (endLftOpt Γ α : Option Lifetime) := by
-  rw [endLftOpt_coe]
-  exact le_normalize _
+    BC.LftLe Γ α (endLftOpt Γ α) :=
+  le_normalize α
 
-private theorem bcForgettable_normalize_borrow {D Δ Γ Α inside α p c}
+private theorem bcForgettable_normalize_borrow {D Δ Γ Α inside} {α : Option Lifetime} {p c}
     (h : BC.Forgettable D Δ Γ Α inside (.mutBorrow α p c)) :
     BC.Forgettable D Δ Γ Α inside (.mutBorrow (BC.LftCtx.endLft Γ α) p c) := by
   cases h with
   | symbolic hv | ifThenElse hv => cases hv
   | mutBorrow hv hs hf =>
-      cases hv
+      injection hv with hα hp hc
+      rw [BC.LftVar.monadLift_inj] at hα
+      subst hα hp hc
       exact .mutBorrow rfl (by simpa only [kill_normalize] using hs) hf
   | lit hv | var hv | tuple hv | shrBorrow hv | mutLoan hv | shrLoan hv
   | resLoan hv | resBorrow hv | box hv | bot hv | adt hv | cons hv | struct hv | fnPtr hv => cases hv
 
-private theorem bcForgettable_normalize_loan {D Δ Γ Α inside α f}
+private theorem bcForgettable_normalize_loan {D Δ Γ Α inside} {α : Option Lifetime} {f}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan α f)) :
     BC.Forgettable D Δ Γ Α inside (.mutLoan (BC.LftCtx.endLft Γ α) f) := by
   cases h with
   | symbolic hv | ifThenElse hv => cases hv
   | mutLoan hv hf hs =>
-      cases hv
+      injection hv with hα hf'
+      rw [BC.LftVar.monadLift_inj] at hα
+      subst hα hf'
       exact .mutLoan rfl hf (hs.imp_right normalize_dead.mpr)
   | lit hv | var hv | tuple hv | shrBorrow hv | mutBorrow hv | shrLoan hv
   | resLoan hv | resBorrow hv | box hv | bot hv | adt hv | cons hv | struct hv | fnPtr hv => cases hv
 
-private theorem bcForgettable_normalize_reservedLoan {D Δ Γ Α inside α β p c f}
+private theorem bcForgettable_normalize_reservedLoan {D Δ Γ Α inside} {α β : Option Lifetime}
+    {p c f}
     (h : BC.Forgettable D Δ Γ Α inside (.resLoan α p c β f)) :
     BC.Forgettable D Δ Γ Α inside
       (.resLoan (BC.LftCtx.endLft Γ α) p c (BC.LftCtx.endLft Γ β) f) := by
   cases h with
   | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv hb hl =>
-      cases hv
+      injection hv with hα hp hc hβ hf
+      rw [BC.LftVar.monadLift_inj] at hα hβ
+      subst hα hp hc hβ hf
       exact .resLoan rfl (bcForgettable_normalize_borrow hb)
         (bcForgettable_normalize_loan hl)
   | lit hv | var hv | tuple hv | shrBorrow hv | mutBorrow hv | shrLoan hv
   | mutLoan hv | resBorrow hv | box hv | bot hv | adt hv | cons hv | struct hv | fnPtr hv => cases hv
 
-private theorem bcForgettable_normalize_reservedBorrow {D Δ Γ Α inside α β p f}
+private theorem bcForgettable_normalize_reservedBorrow {D Δ Γ Α inside} {α β : Option Lifetime}
+    {p f}
     (h : BC.Forgettable D Δ Γ Α inside (.resBorrow α p β f)) :
     BC.Forgettable D Δ Γ Α inside
       (.resBorrow (BC.LftCtx.endLft Γ α) p (BC.LftCtx.endLft Γ β) f) := by
   cases h with
   | symbolic hv | ifThenElse hv => cases hv
   | resBorrow hv hb =>
-      cases hv
+      injection hv with hα hp hβ hf
+      rw [BC.LftVar.monadLift_inj] at hα hβ
+      subst hα hp hβ hf
       exact .resBorrow rfl (bcForgettable_normalize_borrow hb)
   | lit hv | var hv | tuple hv | shrBorrow hv | mutBorrow hv | shrLoan hv
   | mutLoan hv | resLoan hv | box hv | bot hv | adt hv | cons hv | struct hv | fnPtr hv => cases hv
@@ -132,6 +135,7 @@ private theorem bcForgettable_mutBorrow_inv {Δ' : BC.TyVarCtx}
   cases h with
   | mutBorrow htarget hsub hinner =>
       injection htarget with hβ hp hc
+      rw [BC.LftVar.monadLift_inj] at hβ
       subst hβ
       subst hp
       subst hc
@@ -147,6 +151,7 @@ private theorem bcForgettable_mutLoan_inv {Δ' : BC.TyVarCtx}
   cases h with
   | mutLoan htarget hinner _ =>
       injection htarget with hβ hτ
+      rw [BC.LftVar.monadLift_inj] at hβ
       subst hβ
       subst hτ
       exact hinner
@@ -318,17 +323,19 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv
         | fnPtr hv => cases hv
       · intro he
-        have hbc : (BC.Value.resLoan α p c β f).Endable D Δ.toBC (Γ.killSet Alpha) := by
-          simpa only [Value.Endable] using he
-        simp only [Value.Endable, BC.Value.Endable, endLftOpt_coe, normalize_dead] at he ⊢
-        refine ⟨he.1, he.2.1, ?_⟩
-        intro hd
+        simp only [Value.Endable, endLftOpt_coe] at he ⊢
+        have he' := he
+        rw [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.monadLift_eq_ofOpt] at he'
+        obtain ⟨hc', hf', hdα⟩ := BC.Value.Endable_resLoan.mp he'
+        rw [← BC.LftVar.monadLift_eq_ofOpt] at hdα
+        refine .resLoan rfl hc' hf' (fun hd => ?_)
+        rw [normalize_dead] at hd
         obtain ⟨hpc, -, hp, hc, -⟩ := BC.Value.WellFormedL.resLoan_iff.mp hw₀.2.1.toL
         have hlcv : (BC.Value.resLoan α p c β f).LCv [] := by
           have h := (toBC_allLive (hw₀.weak hinv.wellFormed.declsWf)
             (hinv.allValid.read hread) rfl).toLCv
           simpa only [Value.toBC] using h
-        obtain ⟨ht, hf⟩ := (hbc.2.2 hd).mutBorrow_selfBot_currentRec hinv.wellFormed.declsWf
+        obtain ⟨ht, hf⟩ := (hdα hd).mutBorrow_selfBot_currentRec hinv.wellFormed.declsWf
           (BC.Value.WellFormedL.mutBorrow_iff.mpr ⟨hpc, hp, hc⟩)
           ⟨hlcv.1, hlcv.2.1, hlcv.2.2.1⟩
         rw [BC.LftCtx.kill_eq_of_dead hd] at ht
@@ -368,7 +375,10 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv | activatedResLoan hv
         | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv | fnPtr hv => cases hv
       · intro he
-        simpa only [Value.Endable, BC.Value.Endable, endLftOpt_coe, normalize_dead] using he
+        simp only [Value.Endable, endLftOpt_coe] at he ⊢
+        rw [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.monadLift_eq_ofOpt] at he ⊢
+        obtain ⟨hp', hdβ⟩ := BC.Value.Endable_resBorrow.mp he
+        exact BC.Value.Endable_resBorrow.mpr ⟨hp', fun hd => hdβ (normalize_dead.mp hd)⟩
       · intro hf
         exact (hmem ⟨frozenOpt_valid hf.1, frozenOpt_valid hf.2.1⟩).elim
       · simp only [Value.toBC]
@@ -440,10 +450,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | resBorrow hv hb =>
             cases hv
             apply Forgettable.resBorrow rfl
-            have hd' : BC.LftDead (Γ.killSet Alpha) (BC.LftVar.ofOpt β) := by
-              simpa only [BC.LftVar.monadLift_eq_ofOpt] using hd
-            simpa only [BC.LftCtx.endLft, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_none, if_pos hd'] using
-              bcForgettable_normalize_borrow hb
+            simpa only [BC.LftCtx.endLft, if_pos hd, BC.LftVar.monadLift_eq_ofOpt,
+              BC.LftVar.ofOpt_none] using bcForgettable_normalize_borrow hb
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | activatedResLoan hv
@@ -460,7 +468,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)
         | true =>
             simp only [Value.toBC]
-            exact .resBorrow rfl rfl
+            exact .resBorrow (α := some α) (α' := some α) rfl rfl
               (.refl rfl) (.deadLe hd) (.refl rfl) (.refl rfl)
   | cyclicResBorrowKeep hread hmem hlive hwrite =>
       rename_i π ℓ Α_c β₀ β f₀ f p ts
@@ -481,17 +489,16 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | cyclicResBorrow hv hb =>
             cases hv
             apply Forgettable.cyclicResBorrow rfl
-            have hd' : BC.LftDead (Γ.killSet Alpha) (BC.LftVar.ofOpt β) := by
-              simpa only [BC.LftVar.monadLift_eq_ofOpt] using hd
-            simpa only [BC.LftCtx.endLft, BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_none, if_pos hd'] using
-              bcForgettable_normalize_borrow hb
+            simpa only [BC.LftCtx.endLft, if_pos hd, BC.LftVar.monadLift_eq_ofOpt,
+              BC.LftVar.ofOpt_none] using bcForgettable_normalize_borrow hb
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv | activatedResLoan hv
         | activatedResBorrow hv | cyclicResLoan hv | box hv | adt hv | bot hv | fnPtr hv => cases hv
       · intro he
-        simp only [Value.Endable, BC.Value.Endable] at he ⊢
-        exact ⟨fun _ => he.1 hd, he.2⟩
+        simp only [Value.Endable, BC.LftVar.monadLift_eq_ofOpt] at he ⊢
+        obtain ⟨hdβ, hc⟩ := BC.Value.Endable_mutBorrow.mp he
+        exact BC.Value.Endable_mutBorrow.mpr ⟨fun _ => hdβ hd, hc⟩
       · intro hf
         exact (frozenOpt_not_dead hf.2.1 hd).elim
       · simp only [Value.toBC]
@@ -529,8 +536,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
            makes the give-back check unconditional, and it is available because
            the old lifetime was pending. -/
         intro holdEnd
-        simp only [Value.Endable, BC.Value.Endable] at holdEnd ⊢
-        exact ⟨fun _ => holdEnd.1 hdead, holdEnd.2⟩
+        simp only [Value.Endable, BC.LftVar.monadLift_eq_ofOpt] at holdEnd ⊢
+        obtain ⟨hdβ, hc⟩ := BC.Value.Endable_mutBorrow.mp holdEnd
+        exact BC.Value.Endable_mutBorrow.mpr ⟨fun _ => hdβ hdead, hc⟩
       have hsub : ∀ {Α : BC.LftSet},
           (Value.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c).WellFormed
               D Δ (Γ.killSet Alpha) Α true →
@@ -804,8 +812,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c current).Endable
             D Δ (Γ.killSet Alpha) := by
         intro holdEnd
-        simp only [Value.Endable, BC.Value.Endable] at holdEnd ⊢
-        exact ⟨fun _ => holdEnd.1 hdead, holdEnd.2⟩
+        simp only [Value.Endable, BC.LftVar.monadLift_eq_ofOpt] at holdEnd ⊢
+        obtain ⟨hdβ, hc⟩ := BC.Value.Endable_mutBorrow.mp holdEnd
+        exact BC.Value.Endable_mutBorrow.mpr ⟨fun _ => hdβ hdead, hc⟩
       have hsub : ∀ {Α : BC.LftSet},
           (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current).WellFormed
               D Δ (Γ.killSet Alpha) Α true →
@@ -933,8 +942,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.cyclicMutLoan hread hmem hdead hwrite)
         hnewWf hnewForget hnewEnd
-        (fun _ => by simp only [Value.NoHardPendingIn, BC.LftLiveOpt, BC.LftVar.monadLift_eq_ofOpt,
-            BC.LftVar.ofOpt_none]) hnewFrozen hsub hback
+        (fun _ => by simp only [Value.NoHardPendingIn, BC.LftLiveOpt]) hnewFrozen hsub hback
 
 theorem SimpleReorgEnd.preserve {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

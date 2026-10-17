@@ -15,7 +15,7 @@ namespace BorrowCheck.LLBCA
 open scoped Classical
 
 private theorem BC.Value.EndLifetimes.shrBorrow_none_left
-    {Ξ : BC.LftCtx} {α : Option BC.LftVar}
+    {Ξ : BC.LftCtx} {α : Option Lifetime}
     {τ target : BC.Value}
     (hdead : BC.LftDead Ξ α)
     (h : BC.Value.EndLifetimes D Ξ
@@ -26,13 +26,15 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
   | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | var hsource htarget => cases hsource
-  | shrBorrowDead hsource htarget hmem' hinner =>
-      injection hsource
-      subst_vars
-      exact .shrBorrowDead rfl rfl .empty hinner
+  | shrBorrowDead hsource htarget hdead' hinner =>
+      injection hsource with hα hτ
+      rw [BC.LftVar.monadLift_inj] at hα
+      subst hα hτ htarget
+      exact .shrBorrowDead (α := none) rfl rfl .empty hinner
   | shrBorrowLive hsource htarget hnot hinner =>
-      injection hsource
-      subst_vars
+      injection hsource with hα
+      rw [BC.LftVar.monadLift_inj] at hα
+      subst hα
       exact (hnot.not_dead hdead).elim
   | lit hsource htarget => cases hsource
   | fnPtr hsource => cases hsource
@@ -51,7 +53,7 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
       simp only [reduceCtorEq] at *
 
 private theorem BC.Value.EndLifetimes.mutLoan_none_left
-    {Ξ : BC.LftCtx} {α : Option BC.LftVar}
+    {Ξ : BC.LftCtx} {α : Option Lifetime}
     {τ target : BC.Value}
     (hdead : BC.LftDead Ξ α)
     (h : BC.Value.EndLifetimes D Ξ
@@ -62,13 +64,15 @@ private theorem BC.Value.EndLifetimes.mutLoan_none_left
   | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | var hsource htarget => cases hsource
-  | mutLoanDead hsource htarget hmem' hinner =>
-      injection hsource
-      subst_vars
-      exact .mutLoanDead rfl rfl .empty hinner
+  | mutLoanDead hsource htarget hdead' hinner =>
+      injection hsource with hα hτ
+      rw [BC.LftVar.monadLift_inj] at hα
+      subst hα hτ htarget
+      exact .mutLoanDead (α := none) rfl rfl .empty hinner
   | mutLoanLive hsource htarget hnot hinner =>
-      injection hsource
-      subst_vars
+      injection hsource with hα
+      rw [BC.LftVar.monadLift_inj] at hα
+      subst hα
       exact (hnot.not_dead hdead).elim
   | lit hsource htarget => cases hsource
   | fnPtr hsource => cases hsource
@@ -87,7 +91,7 @@ private theorem BC.Value.EndLifetimes.mutLoan_none_left
       simp only [reduceCtorEq] at *
 
 theorem BC.Value.EndLifetimes.mutBorrow_none_left
-    {Ξ : BC.LftCtx} {α : Option BC.LftVar}
+    {Ξ : BC.LftCtx} {α : Option Lifetime}
     {τ_p τ_c target : BC.Value}
     (hdead : BC.LftDead Ξ α)
     (h : BC.Value.EndLifetimes D Ξ
@@ -98,13 +102,15 @@ theorem BC.Value.EndLifetimes.mutBorrow_none_left
   | symbolic hv | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv => cases hv
   | var hsource htarget => cases hsource
-  | mutBorrowDead hsource htarget hmem' hp hc =>
-      injection hsource
-      subst_vars
-      exact .mutBorrowDead rfl rfl .empty hp hc
+  | mutBorrowDead hsource htarget hdead' hp hc =>
+      injection hsource with hα hτp hτc
+      rw [BC.LftVar.monadLift_inj] at hα
+      subst hα hτp hτc htarget
+      exact .mutBorrowDead (α := none) rfl rfl .empty hp hc
   | mutBorrowLive hsource htarget hnot hp hc =>
-      injection hsource
-      subst_vars
+      injection hsource with hα
+      rw [BC.LftVar.monadLift_inj] at hα
+      subst hα
       exact (hnot.not_dead hdead).elim
   | lit hsource htarget => cases hsource
   | fnPtr hsource => cases hsource
@@ -571,7 +577,7 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
-    {β : Option BC.LftVar} {τ : BC.Value}
+    {β : Option Lifetime} {τ : BC.Value}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
     BC.Forgettable D Δ Γ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
   cases h with
@@ -579,8 +585,8 @@ private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
   | resLoan hv | resBorrow hv => cases hv
   | mutLoan htarget hinner hallow =>
       injection htarget with hβ hτ
-      subst hβ
-      subst hτ
+      rw [BC.LftVar.monadLift_inj] at hβ
+      subst hβ hτ
       exact ⟨hinner, hallow⟩
   | var htarget _ => simp at htarget
   | box htarget _ => simp at htarget
@@ -837,7 +843,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
           (Value.fakeMutLoan α' v_r) := by
       intro Α' inside hside hf
       obtain ⟨hbc, _⟩ := Forgettable.virtualMutLoan_inv hf
-      obtain ⟨hbcInner, _⟩ := BC.Forgettable.mutLoan_inv hbc
+      obtain ⟨hbcInner, _⟩ := BC.Forgettable.mutLoan_inv (β := some α) hbc
       exact .fakeMutLoan rfl (Or.inr .empty) (hforget_r hside hbcInner)
     /- The BC step back is read off the two `toBC` images directly: both are
        mutable loans of the same future type, and the new one's lifetime is
@@ -848,7 +854,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
           (Value.virtualMutLoan α₀ α v τ_f τs).toBC := by
       simp only [Value.toBC]
       rw [hto_r]
-      exact .mutLoan rfl rfl (BC.LftLe.deadLe .empty) (.refl rfl)
+      exact .mutLoan (β := some α) rfl rfl (BC.LftLe.deadLe .empty) (.refl rfl)
     obtain ⟨hinv₁, hnosb₁⟩ :=
       hinv.preserve_end_write hnosb hread hwrite hstep
         (fun _ => hlocalTransform) hnewForget hback hendable_r
@@ -936,7 +942,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
           (Value.fakeMutLoan α' v_r) := by
       intro Α' inside hside hf
       obtain ⟨hbc, _⟩ := Forgettable.virtualMutLoan_inv hf
-      obtain ⟨hbcInner, hallow⟩ := BC.Forgettable.mutLoan_inv hbc
+      obtain ⟨hbcInner, hallow⟩ := BC.Forgettable.mutLoan_inv (β := some α) hbc
       exact .fakeMutLoan rfl hallow (hforget_r hside hbcInner)
     have hback :
         BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅

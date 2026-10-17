@@ -14,6 +14,15 @@ def Value.ObservationHead : Value → Prop
   | .mutBorrow (some _) _ _ | .shrBorrow (some _) _ => True
   | _ => False
 
+/-- A valid lifetime of a type that is present is not dead. -/
+theorem LftLiveOptV.not_dead_toFree {Γ : LftCtx} {α : Option LftVar}
+    (h : LftLiveOptV Γ α) (hne : α ≠ none) : ¬ LftDead Γ (LftVar.toFree? α) := by
+  obtain ⟨b, rfl, hb⟩ := h
+  rw [LftVar.toFree?_ofOpt]
+  cases b with
+  | none => exact absurd rfl hne
+  | some b => exact fun hd => hd.not_live hb
+
 theorem SharedSubtype.observed_head
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
     (ho : target.ObservationHead)
@@ -33,14 +42,18 @@ theorem SharedSubtype.observed_head
         cases α with
         | none => cases ho
         | some α =>
-            have hd : ¬ LftDead Γ (some α) := hl.unfoldStep.1.not_dead
-            exact Or.inr ⟨2, some α, [τ], by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
+            have hd : ¬ LftDead Γ (LftVar.toFree? (some α)) :=
+              LftLiveOptV.not_dead_toFree hl.unfoldStep.1 (by simp)
+            exact Or.inr ⟨2, LftVar.toFree? (some α), [τ],
+              by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
     | shrBorrow α τ =>
         cases α with
         | none => cases ho
         | some α =>
-            have hd : ¬ LftDead Γ (some α) := hl.unfoldStep.1.not_dead
-            exact Or.inr ⟨3, some α, [τ], by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
+            have hd : ¬ LftDead Γ (LftVar.toFree? (some α)) :=
+              LftLiveOptV.not_dead_toFree hl.unfoldStep.1 (by simp)
+            exact Or.inr ⟨3, LftVar.toFree? (some α), [τ],
+              by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
     | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow | symbolic | ifThenElse | fnPtr => cases ho
   rcases ht with ht | ⟨kind, β, bs, ht⟩
   · exact Or.inl (LLBCA.sharedAdtHead_back h ht)
@@ -54,21 +67,19 @@ theorem SharedSubtype.observation_source
     (ho : target.ObservationHead)
     (hl : target.AllValidLifetimes Γ) (h : SharedSubtype D Δ Γ source target) :
     match source with
-    | .mutLoan α σ => LftDead Γ α ∧ SharedSubtype D Δ Γ σ target
-    | .mutBorrow α _ _ | .shrBorrow α _ => ¬ LftDead Γ α
+    | .mutLoan α _ => LftDead Γ (LftVar.toFree? α)
+    | .mutBorrow α _ _ | .shrBorrow α _ => ¬ LftDead Γ (LftVar.toFree? α)
     | .bot _ => False
     | _ => True := by
   classical
   have hv := h.observed_head ho hl
   cases source with
   | mutLoan α σ =>
-      have hd : LftDead Γ α := by
-        by_contra hn
-        rcases hv with hv | ⟨kind, β, bs, hv⟩
-        · simp only [LLBCA.sharedAdtHead, decide_eq_false hn, Bool.false_and,
-            Bool.false_eq_true] at hv
-        · simp only [accessFields, if_neg hn, reduceCtorEq] at hv
-      exact ⟨hd, .transRule (.mutLoanRight rfl rfl (.refl rfl)) h⟩
+      by_contra hn
+      rcases hv with hv | ⟨kind, β, bs, hv⟩
+      · simp only [LLBCA.sharedAdtHead, decide_eq_false hn, Bool.false_and,
+          Bool.false_eq_true] at hv
+      · simp only [accessFields, if_neg hn, reduceCtorEq] at hv
   | mutBorrow α p τ =>
       intro hd
       rcases hv with hv | ⟨kind, β, bs, hv⟩
@@ -89,11 +100,11 @@ open Classical in
 /-- The promise slot of a live mutable-borrow view (possibly seen through
     ended loans), with reserved borrows viewed as their activation. -/
 noncomputable def promiseField (Γ : LftCtx) : Value → Option Value
-  | .mutBorrow α p _ => if LftDead Γ α then none else some p
-  | .resBorrow _ _ β f => if LftDead Γ β then none else some f
-  | .mutLoan α v => if LftDead Γ α then promiseField Γ v else none
+  | .mutBorrow α p _ => if LftDead Γ (LftVar.toFree? α) then none else some p
+  | .resBorrow _ _ β f => if LftDead Γ (LftVar.toFree? β) then none else some f
+  | .mutLoan α v => if LftDead Γ (LftVar.toFree? α) then promiseField Γ v else none
   | .shrLoan _ v => promiseField Γ v
-  | .resLoan _ _ _ β f => if LftDead Γ β then promiseField Γ f else none
+  | .resLoan _ _ _ β f => if LftDead Γ (LftVar.toFree? β) then promiseField Γ f else none
   | _ => none
 
 /-- Promise slots are related contravariantly along shared subtyping. -/
@@ -141,18 +152,18 @@ theorem SharedSubtype.preserves_promiseField
       subst hv; subst hw
       by_cases hd : LftDead Γ β'
       · have hd₀ := LftDead.leDead hd hb
-        simpa only [promiseField, if_pos hd, if_pos hd₀] using ihf
-      · exact promiseFieldBelow_none (by simp only [promiseField, if_neg hd])
+        simpa only [promiseField, LftVar.toFree?_monadLift, if_pos hd, if_pos hd₀] using ihf
+      · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd])
   case resBorrow =>
       intro Γ v w α α' β β' p p' f f' hv hw ha hb hp hf ih ihf
       subst hv; subst hw
       by_cases hd : LftDead Γ β'
-      · exact promiseFieldBelow_none (by simp only [promiseField, if_pos hd])
+      · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_pos hd])
       · have hd₀ : ¬ LftDead Γ β := fun h => hd (LftDead.leDead h hb)
         intro q hq
-        simp only [promiseField, if_neg hd, Option.some.injEq] at hq
+        simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd, Option.some.injEq] at hq
         subst hq
-        exact ⟨f, by simp only [promiseField, if_neg hd₀], hf⟩
+        exact ⟨f, by simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd₀], hf⟩
   case resLoanActivate | resLoanDeadRight | resBorrowActivate | resBorrowRight =>
       intros
       subst_vars
@@ -170,12 +181,12 @@ theorem SharedSubtype.preserves_promiseField
       intro Γ v w α β p p' a b he₀ he₁ hl hp hs ihp ih
       subst he₀; subst he₁
       by_cases hd : LftDead Γ β
-      · exact promiseFieldBelow_none (by simp only [promiseField, if_pos hd])
+      · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_pos hd])
       · have hdα : ¬ LftDead Γ α := fun h => hd (LftDead.leDead h hl)
         intro q hq
-        simp only [promiseField, if_neg hd, Option.some.injEq] at hq
+        simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd, Option.some.injEq] at hq
         subst hq
-        exact ⟨p, by simp only [promiseField, if_neg hdα], hp⟩
+        exact ⟨p, by simp only [promiseField, LftVar.toFree?_monadLift, if_neg hdα], hp⟩
   case shrBorrow =>
       intro Γ v w α β a b he₀ he₁ hl hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
@@ -184,8 +195,8 @@ theorem SharedSubtype.preserves_promiseField
       subst he₀; subst he₁
       by_cases hd : LftDead Γ β
       · have hdα := LftDead.leDead hd hl
-        simpa only [promiseField, if_pos hd, if_pos hdα] using ih
-      · exact promiseFieldBelow_none (by simp only [promiseField, if_neg hd])
+        simpa only [promiseField, LftVar.toFree?_monadLift, if_pos hd, if_pos hdα] using ih
+      · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd])
   case shrLoan =>
       intro Γ v w α β a b he₀ he₁ hs ih
       simpa only [he₀, he₁, promiseField] using ih
@@ -200,7 +211,7 @@ theorem SharedSubtype.preserves_promiseField
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case mutLoanDeadLeft =>
       intro Γ v w α a b he₀ he₁ hd hs ih
-      simpa only [he₀, he₁, promiseField, if_pos hd] using ih
+      simpa only [he₀, he₁, promiseField, LftVar.toFree?_monadLift, if_pos hd] using ih
   case shrLoanLeft =>
       intro Γ v w α a b he₀ he₁ hs ih
       simpa only [he₀, he₁, promiseField] using ih
@@ -208,8 +219,8 @@ theorem SharedSubtype.preserves_promiseField
       intro Γ v w α a b he₀ he₁ hs ih
       subst he₀; subst he₁
       by_cases hd : LftDead Γ α
-      · simpa only [promiseField, if_pos hd, LftCtx.kill_eq_of_dead hd] using ih
-      · exact promiseFieldBelow_none (by simp only [promiseField, if_neg hd])
+      · simpa only [promiseField, LftVar.toFree?_monadLift, if_pos hd, LftCtx.kill_eq_of_dead hd] using ih
+      · exact promiseFieldBelow_none (by simp only [promiseField, LftVar.toFree?_monadLift, if_neg hd])
   case shrLoanRight =>
       intro Γ v w α a b he₀ he₁ hs ih
       simpa only [he₀, he₁, promiseField] using ih
@@ -233,13 +244,13 @@ theorem SharedSubtype.preserves_promiseField
     promise. -/
 theorem SharedSubtype.mutBorrow_promise
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Option LftVar} {β : LftVar}
-    {p q σ τ : Value} (hβ : ¬ LftDead Γ (some β))
+    {p q σ τ : Value} (hβ : ¬ LftDead Γ (LftVar.toFree? (some β)))
     (h : SharedSubtype D Δ Γ (.mutBorrow α p σ) (.mutBorrow (some β) q τ)) :
     SharedSubtype D Δ Γ q p := by
   classical
   obtain ⟨p', hp', hqp⟩ := h.preserves_promiseField q
     (by simp only [promiseField, if_neg hβ])
-  by_cases hα : LftDead Γ α
+  by_cases hα : LftDead Γ (LftVar.toFree? α)
   · simp only [promiseField, if_pos hα, reduceCtorEq] at hp'
   · simp only [promiseField, if_neg hα, Option.some.injEq] at hp'
     subst hp'
@@ -249,15 +260,16 @@ theorem SharedSubtype.mutBorrow_promise
     lifetimes exclude the dead-right rules for nonempty borrow views. -/
 theorem SharedSubtype.structural_componentsRec
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
-    (hD : D.WellFormed) (hw : source.WellFormedL D Δ)
+    (hD : D.WellFormed) (hw : source.WellFormedL D Δ) (hcl : source.Closed)
     (hl : target.AllValidLifetimes Γ)
     (h : SharedSubtype D Δ Γ source target) :
     match source, target with
     | .box σ, .box τ => SharedSubtype D Δ Γ σ τ
     | .mutBorrow α p σ, .mutBorrow (some β) q τ =>
-        LftGe Γ α (some β) ∧ Compat D p q ∧ SharedSubtype D Δ Γ σ τ
+        LftGe Γ (LftVar.toFree? α) (LftVar.toFree? (some β)) ∧ Compat D p q ∧
+          SharedSubtype D Δ Γ σ τ
     | .shrBorrow α σ, .shrBorrow (some β) τ =>
-        LftGe Γ α (some β) ∧ SharedSubtype D Δ Γ σ τ
+        LftGe Γ (LftVar.toFree? α) (LftVar.toFree? (some β)) ∧ SharedSubtype D Δ Γ σ τ
     | .tuple vs, .tuple ws =>
         ∃ hlen : vs.length = ws.length,
           ∀ i (hi : i < vs.length), SharedSubtype D Δ Γ vs[i] ws[i]
@@ -270,41 +282,41 @@ theorem SharedSubtype.structural_componentsRec
     | _, _ => True := by
   classical
   split
-  case h_1 σ τ hw hl h =>
+  case h_1 σ τ hw hcl hl h =>
       obtain ⟨α, as, ha, _, hs⟩ := h.preserves_accessFields 0 none [τ] rfl
       simp only [accessFields, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at ha
       rcases ha with ⟨rfl, rfl⟩
       exact hs.get (i := 0) (by simp) (by simp)
-  case h_2 α p σ β q τ hw hl h =>
-      have hdβ : ¬ LftDead Γ (some β) := hl.unfoldStep.1.not_dead
+  case h_2 α p σ β q τ hw hcl hl h =>
+      have hdβ : ¬ LftDead Γ (LftVar.toFree? (some β)) :=
+        LftLiveOptV.not_dead_toFree hl.unfoldStep.1 (by simp)
       have hdα := h.observation_source (by trivial) hl
-      obtain ⟨γ, as, ha, hge, hs⟩ := h.preserves_accessFields 2 (some β) [τ]
+      obtain ⟨γ, as, ha, hge, hs⟩ := h.preserves_accessFields 2 (LftVar.toFree? (some β)) [τ]
         (by simp only [accessFields, ↓reduceIte, if_neg hdβ])
       simp only [accessFields, ↓reduceIte, if_neg hdα, Option.some.injEq,
         Prod.mk.injEq] at ha
       rcases ha with ⟨rfl, rfl⟩
       have hw' := (h.wellFormedL_iff hD).mp hw
-      have hshape := h.toShape
-      simp only [Value.shape, Shape.mutBorrow.injEq] at hshape
-      exact ⟨hge, Compat.ofShapeRec (Value.WellFormedL.mutBorrow_iff.mp hw).2.1
-        (Value.WellFormedL.mutBorrow_iff.mp hw').2.1 hshape.1,
+      have hqp := h.mutBorrow_promise hdβ
+      exact ⟨hge, (hqp.toCompatRec hD (Value.WellFormedL.mutBorrow_iff.mp hw').2.1).symm,
         hs.get (i := 0) (by simp) (by simp)⟩
-  case h_3 α σ β τ hw hl h =>
-      have hdβ : ¬ LftDead Γ (some β) := hl.unfoldStep.1.not_dead
+  case h_3 α σ β τ hw hcl hl h =>
+      have hdβ : ¬ LftDead Γ (LftVar.toFree? (some β)) :=
+        LftLiveOptV.not_dead_toFree hl.unfoldStep.1 (by simp)
       have hdα := h.observation_source (by trivial) hl
-      obtain ⟨γ, as, ha, hge, hs⟩ := h.preserves_accessFields 3 (some β) [τ]
+      obtain ⟨γ, as, ha, hge, hs⟩ := h.preserves_accessFields 3 (LftVar.toFree? (some β)) [τ]
         (by simp only [accessFields, ↓reduceIte, if_neg hdβ])
       simp only [accessFields, ↓reduceIte, if_neg hdα, Option.some.injEq,
         Prod.mk.injEq] at ha
       rcases ha with ⟨rfl, rfl⟩
       exact ⟨hge, hs.get (i := 0) (by simp) (by simp)⟩
-  case h_4 vs ws hw hl h =>
+  case h_4 vs ws hw hcl hl h =>
       obtain ⟨α, as, ha, _, hs⟩ := h.preserves_accessFields 1 none ws rfl
       simp only [accessFields, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at ha
       rcases ha with ⟨rfl, rfl⟩
       exact ⟨hs.length_eq, fun i hi => hs.get hi (by simpa only [hs.length_eq] using hi)⟩
-  case h_5 T n τs vs U m σs ws hw hl h =>
-      obtain ⟨hT, hn, hargs, hfields⟩ := h.cons_components hD hw
+  case h_5 T n τs vs U m σs ws hw hcl hl h =>
+      obtain ⟨hT, hn, hargs, hfields⟩ := h.cons_components hD hw hcl
       exact ⟨hT.symm, hn.symm, hargs.length_eq,
         fun j hj => hargs.get hj (by simpa only [hargs.length_eq] using hj),
         hfields.length_eq,
@@ -314,6 +326,10 @@ theorem SharedSubtype.structural_componentsRec
 end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
+
+private theorem obs_dead {Γ : BC.LftCtx} {α : Option BC.LftVar} {a : Option Lifetime}
+    (he : BC.LftVar.toFree? α = a) (h : BC.LftDead Γ (BC.LftVar.toFree? α)) : BC.LftDead Γ a :=
+  he ▸ h
 
 /-- Opaque ended values and live ordinary loans cannot have an image below
     a live observable head, even if they admit other shared observations. -/
@@ -338,14 +354,15 @@ theorem Value.no_opaque_observation
           | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).leDead hw.2.1).not_live hv.2.2.1
           | true =>
               simp only [Value.toBC] at hs
-              exact ((hs.observation_source ho hl).1.leDead hw.2.1).not_live hv.2.2.1
+              exact ((obs_dead (by simp) (hs.observation_source ho hl)).leDead hw.2.1).not_live hv.2.2.1
       | true =>
           simp only [Value.toBC] at hs
           have hh := hs.observed_head ho hl
           have hd : ¬ BC.LftDead Γ β := fun hd => (hd.leDead hw.2.1).not_live hv.2.2.1
           rcases hh with hh | ⟨kind, a, values, hh⟩
-          · simp only [sharedAdtHead, decide_eq_false hd, Bool.false_and, Bool.false_eq_true] at hh
-          · simp only [BC.accessFields, if_neg hd, reduceCtorEq] at hh
+          · simp only [sharedAdtHead, BC.LftVar.toFree?_monadLift, decide_eq_false hd,
+              Bool.false_and, Bool.false_eq_true] at hh
+          · simp only [BC.accessFields, BC.LftVar.toFree?_monadLift, if_neg hd, reduceCtorEq] at hh
   | resBorrow res_b ℓ a₀ α p ts b₀ β f =>
       cases res_b with
       | false => exact (hw.2.2.2.1 rfl).not_live hv.2.1
@@ -357,7 +374,7 @@ theorem Value.no_opaque_observation
           | mutBorrow α p c | shrBorrow α c =>
               cases α with
               | none => cases ho
-              | some a => exact hl.unfoldStep.1.not_dead hh
+              | some a => exact BC.LftLiveOptV.not_dead_toFree hl.unfoldStep.1 (by simp) hh
           | box | tuple | adt | cons => exact hh
           | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow | symbolic | ifThenElse | fnPtr => cases ho
   | cyclicResLoan vis ℓ Α_c b₀ β f ts current =>
@@ -365,7 +382,7 @@ theorem Value.no_opaque_observation
       | false => exact (hw.2.1 rfl).not_live hv.2.1
       | true =>
           simp only [Value.toBC] at hs
-          exact (hs.observation_source ho hl).1.not_live hv.2.1
+          exact (obs_dead rfl (hs.observation_source ho hl)).not_live hv.2.1
   | lit l | var x c | tuple cs | box c | mutBorrow ℓ α₀ α p c
   | shrBorrow ℓ α₀ τ₀ α τ | cyclicMutLoan vis ℓ Α_c α τ_f τs
   | fakeMutLoan α c | shrLoan vis ℓ α c | adt T n cons αs τs cs | fnPtr => trivial
@@ -374,19 +391,19 @@ theorem Value.no_opaque_observation
       | false => exact (hw.2.1 rfl).not_live hv.2.1
       | true =>
           simp only [Value.toBC] at hs
-          exact (hs.observation_source ho hl).1.not_live hv.2.1
+          exact (obs_dead rfl (hs.observation_source ho hl)).not_live hv.2.1
   | virtualMutLoan α₀ α c τ_f τs =>
       simp only [Value.toBC] at hs
-      exact (hs.observation_source ho hl).1.not_live hv.2.1
+      exact (obs_dead rfl (hs.observation_source ho hl)).not_live hv.2.1
   | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 c inner =>
       simp only [Value.toBC] at hs
-      exact (hs.observation_source ho hl) hw.2.1
+      exact (hs.observation_source ho hl) (by simpa using hw.2.1)
   | deadMutBorrow α τ_p_0 p τ_c_0 c =>
       simp only [Value.toBC] at hs
-      exact (hs.observation_source ho hl) hw.2.1
+      exact (hs.observation_source ho hl) (by simpa using hw.2.1)
   | deadShrBorrow α τ₀ τ =>
       simp only [Value.toBC] at hs
-      exact (hs.observation_source ho hl) hw.1
+      exact (hs.observation_source ho hl) (by simpa using hw.1)
   | bot inner τ =>
       simp only [Value.toBC] at hs
       exact hs.observation_source ho hl
@@ -431,7 +448,8 @@ theorem Value.preparationChild_image
   case h_2 =>
       cases hr
       simp only [Value.toBC] at hs
-      obtain ⟨hd, hc⟩ := hs.observation_source ho hl
+      have hd := obs_dead (BC.LftVar.toFree?_monadLift _) (hs.observation_source ho hl)
+      have hc := BC.SharedSubtype.transRule (.mutLoanRight rfl rfl (.refl rfl)) hs
       refine ⟨hc, ?_⟩
       intro η hη
       simp only [Value.cyclicSnapshot, Value.toBC]
@@ -439,7 +457,7 @@ theorem Value.preparationChild_image
   case h_3 =>
       cases hr
       simp only [Value.toBC] at hs
-      obtain ⟨hd, hc⟩ := hs.observation_source ho hl
+      have hd := obs_dead rfl (hs.observation_source ho hl)
       exact (hd.not_live hv.2.1).elim
   case h_4 =>
       cases hr

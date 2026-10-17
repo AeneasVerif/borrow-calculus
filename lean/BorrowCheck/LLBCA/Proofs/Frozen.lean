@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Frozen
 public import BorrowCheck.BC.Proofs.Frozen
 public import BorrowCheck.LLBCA.Proofs.Env
 public import BorrowCheck.DocGen.Attr
+public import BorrowCheck.BC.Proofs.Equivariance
 
 @[expose] public section
 
@@ -349,6 +350,158 @@ theorem Env.OuterFramesFrozen.pushAnon {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.OuterFramesFrozen Γ Ω) (v : Value) :
     Env.OuterFramesFrozen Γ (Ω.pushAnon v) := h
 
+
+/-! ### `BCValueAllFrozenDeep` and the opening lifetimes of function pointers
+
+`BCValueAllFrozenDeep` opens the binder of a function pointer with *some* fresh
+lifetimes; it holds at every fresh choice, by invariance under renaming along a
+permutation. -/
+
+end BorrowCheck.LLBCA
+
+namespace BorrowCheck.BC
+
+/-- Opening with frozen lifetimes commutes with renaming along a permutation. -/
+theorem LftCtx.addFrozen_substLifetimes (ρ : Equiv.Perm Lifetime) (Γ : LftCtx)
+    (βs : List Lifetime) :
+    (Γ.addFrozen βs).substLifetimes ρ = (Γ.substLifetimes ρ).addFrozen (βs.map ρ) := by
+  ext x
+  · simp [LftCtx.addFrozen, LftCtx.substLifetimes, Finset.image_union]
+  · simp [LftCtx.addFrozen, LftCtx.substLifetimes, Finset.image_union]
+  · simp [LftCtx.addFrozen, LftCtx.substLifetimes]
+
+end BorrowCheck.BC
+
+namespace BorrowCheck.LLBCA
+
+/-- `BCValueAllFrozenDeep` is invariant under renaming along a permutation. -/
+theorem BCValueAllFrozenDeep.substLifetimes_perm (ρ : Equiv.Perm Lifetime) :
+    ∀ (τ : BC.Value) {Γ : BC.LftCtx}, BCValueAllFrozenDeep Γ τ →
+      BCValueAllFrozenDeep (Γ.substLifetimes ρ) (τ.substLifetimes ρ) := by
+  have hopt : ∀ {Γ : BC.LftCtx} {α : Option BC.LftVar},
+      BC.LftFrozenOpt Γ (BC.LftVar.toFree? α) →
+      BC.LftFrozenOpt (Γ.substLifetimes ρ) (BC.LftVar.toFree? (α.map (BC.LftVar.rename ρ))) := by
+    intro Γ α h
+    rw [BC.LftVar.toFree?_map_rename]
+    cases hα : BC.LftVar.toFree? α with
+    | none => rw [hα] at h; exact h.elim
+    | some a =>
+        rw [hα] at h
+        exact Finset.mem_image_of_mem ρ h
+  refine BC.Value.induct_open (motive := fun τ => ∀ {Γ : BC.LftCtx}, BCValueAllFrozenDeep Γ τ →
+      BCValueAllFrozenDeep (Γ.substLifetimes ρ) (τ.substLifetimes ρ)) ?lit ?var ?tuple ?mutBorrow
+    ?shrBorrow ?mutLoan ?shrLoan ?resLoan ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic
+    ?ifThenElse
+  case lit => intros; simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
+  case var => intros; simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
+  case bot => intros; simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
+  case symbolic => intros; simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
+  case tuple =>
+    intro τs ih Γ h
+    simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep, List.forall_mem_map] at h ⊢
+    exact fun τ hτ => ih τ hτ (h τ hτ)
+  case mutBorrow =>
+    intro α p c ihp ihc Γ h
+    simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep] at h ⊢
+    exact ⟨hopt h.1, ihp h.2.1, ihc h.2.2⟩
+  case shrBorrow =>
+    intro α τ ih Γ h
+    simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep] at h ⊢
+    exact ⟨hopt h.1, ih h.2⟩
+  case mutLoan =>
+    intro α τ ih Γ h
+    simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep] at h ⊢
+    exact ⟨hopt h.1, ih h.2⟩
+  case shrLoan =>
+    intro α τ ih Γ h
+    simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep] at h ⊢
+    exact ⟨hopt h.1, ih h.2⟩
+  case resLoan =>
+    intro α p c β f ihp ihc ihf Γ h
+    simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep] at h ⊢
+    exact ⟨hopt h.1, hopt h.2.1, ihp h.2.2.1, ihc h.2.2.2.1, ihf h.2.2.2.2⟩
+  case resBorrow =>
+    intro α p β f ihp ihf Γ h
+    simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep] at h ⊢
+    exact ⟨hopt h.1, hopt h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
+  case box =>
+    intro τ ih Γ h
+    simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep] at h ⊢
+    exact ih h
+  case adt =>
+    intro T αs τs ih Γ h
+    simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep, List.forall_mem_map] at h ⊢
+    exact ⟨fun α hα => hopt (h.1 α hα), fun τ hτ => ih τ hτ (h.2 τ hτ)⟩
+  case cons =>
+    intro T n τs υs _ ihυ Γ h
+    simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep, List.forall_mem_map] at h ⊢
+    exact fun υ hυ => ihυ υ hυ (h υ hυ)
+  case ifThenElse =>
+    intro s τ₀ τ₁ ih₀ ih₁ Γ h
+    simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep] at h ⊢
+    exact ⟨ih₀ h.1, ih₁ h.2⟩
+  case fnPtr =>
+    intro n C τs τ _ _ ihop Γ h
+    simp only [BCValueAllFrozenDeep] at h
+    obtain ⟨βs, hfr, hC, hfz, hτs, hτ⟩ := h
+    have hfr' := BC.Fresh.substLifetimes_fnPtr ρ (τ := BC.Value.fnPtr n C τs τ) hfr
+    simp only [BC.Value.substLifetimes] at hfr'
+    simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
+    refine ⟨βs.map ρ, hfr', ?_, ?_, ?_, ?_⟩
+    · change BC.LftVarConstraint.Closed (BC.LftVarConstraint.openBody ((βs.map ρ).map some)
+        (BC.LftVarConstraint.substLifetimes ρ C))
+      rw [← BC.LftVarConstraint.substLifetimes_openBody' ρ βs C]
+      exact BC.LftVarConstraint.closed_substLifetimes_iff.mpr hC
+    · intro α hα
+      change α ∈ BC.LftVarConstraint.lifetimes (BC.LftVarConstraint.openBody ((βs.map ρ).map some)
+        (BC.LftVarConstraint.substLifetimes ρ C)) at hα
+      rw [← BC.LftVarConstraint.substLifetimes_openBody' ρ βs C,
+        BC.LftVarConstraint.lifetimes_substLifetimes] at hα
+      obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hα
+      rw [← BC.LftCtx.addFrozen_substLifetimes]
+      exact Finset.mem_image_of_mem ρ (hfz a ha)
+    · intro τ' hτ'
+      obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp hτ'
+      have := (ihop 0 (βs.map some)).1 σ hσ (hτs σ hσ)
+      rwa [BC.LftCtx.addFrozen_substLifetimes, ← BC.Value.openBody,
+        BC.Value.substLifetimes_openBody] at this
+    · have := (ihop 0 (βs.map some)).2 hτ
+      rwa [BC.LftCtx.addFrozen_substLifetimes, ← BC.Value.openBody,
+        BC.Value.substLifetimes_openBody] at this
+
+/-- `BCValueAllFrozenDeep` of a function pointer holds at every fresh choice of
+    opening lifetimes. -/
+theorem BCValueAllFrozenDeep.fnPtr_forall {Γ : BC.LftCtx} {n : Nat}
+    {C : List BC.LftVarConstraint} {τs : List BC.Value} {τ : BC.Value}
+    (h : BCValueAllFrozenDeep Γ (.fnPtr n C τs τ)) {βs' : List Lifetime}
+    (hfr' : BC.Fresh n βs' (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes)) :
+    BC.LftVarConstraint.Closed (BC.LftVarConstraint.openBody (βs'.map some) C) ∧
+      (∀ α ∈ BC.LftVarConstraint.lifetimes (BC.LftVarConstraint.openBody (βs'.map some) C),
+        α ∈ (Γ.addFrozen βs').frozen) ∧
+      (∀ τ' ∈ τs, BCValueAllFrozenDeep (Γ.addFrozen βs') (τ'.openBody (βs'.map some))) ∧
+      BCValueAllFrozenDeep (Γ.addFrozen βs') (τ.openBody (βs'.map some)) := by
+  simp only [BCValueAllFrozenDeep] at h
+  obtain ⟨βs, hfr, hC, hfz, hτs, hτ⟩ := h
+  obtain ⟨ρ, hβ, hΓ, hCρ, hτsρ, hτρ⟩ := BC.fnPtr_fresh_swap hfr hfr'
+  have hctx : (Γ.addFrozen βs).substLifetimes ρ = Γ.addFrozen βs' := by
+    rw [BC.LftCtx.addFrozen_substLifetimes, hΓ, hβ]
+  have hopen : ∀ σ : BC.Value, σ.substLifetimes ρ = σ →
+      (σ.openBody (βs.map some)).substLifetimes ρ = σ.openBody (βs'.map some) := by
+    intro σ hσ
+    rw [BC.Value.substLifetimes_openBody, hσ, hβ]
+  refine ⟨?_, ?_, fun τ' hτ' => ?_, ?_⟩
+  · rw [← BC.fnPtr_fresh_swap_constraints hβ hCρ]
+    exact BC.LftVarConstraint.closed_substLifetimes_iff.mpr hC
+  · intro α hα
+    rw [← BC.fnPtr_fresh_swap_constraints hβ hCρ,
+      BC.LftVarConstraint.lifetimes_substLifetimes] at hα
+    obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hα
+    rw [← hctx]
+    exact Finset.mem_image_of_mem ρ (hfz a ha)
+  · have := BCValueAllFrozenDeep.substLifetimes_perm ρ _ (hτs τ' hτ')
+    rwa [hctx, hopen τ' (hτsρ τ' hτ')] at this
+  · have := BCValueAllFrozenDeep.substLifetimes_perm ρ _ hτ
+    rwa [hctx, hopen τ hτρ] at this
 
 end BorrowCheck.LLBCA
 

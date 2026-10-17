@@ -209,7 +209,6 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutBorrow hrv hacc hcompat hwfτ hβ hαβ hwr hτ =>
       subst hrv
       subst hτ
-      obtain ⟨a, rfl⟩ := BC.LftGe.free_of_live hβ hαβ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
         rvMutBorrow_sim_of_permutation η hinv hacc hcompat hwfτ hβ hαβ hwr
       obtain ⟨hout, hv⟩ := mut_borrow_framed hw hc hvars he
@@ -217,7 +216,6 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
   | shrBorrowFresh hrv hacc hβ hαβ hss hal_c hwr hτ =>
       subst hrv
       subst hτ
-      obtain ⟨a, rfl⟩ := BC.LftGe.free_of_live hβ hαβ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
         rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ hss hal_c hwr
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hc hvars he
@@ -226,7 +224,6 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hrv
       subst hτ
       subst hΩ
-      obtain ⟨a, rfl⟩ := BC.LftGe.free_of_live hβ hαβ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
         rvShrBorrowBorrow_sim_of_permutation η hinv hacc hβ hαβ hproj hss hal_c
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hc hvars he

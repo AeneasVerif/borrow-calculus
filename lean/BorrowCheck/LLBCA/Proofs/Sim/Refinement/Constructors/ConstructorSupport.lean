@@ -41,82 +41,89 @@ private theorem list_initial_support {old new : List Value}
 theorem ConstructorRefines.initial_supportRec
     {D : DeclCtx} {Δ : TyVarCtx} {old new : Value}
     (h : ConstructorRefines D old new) (hD : D.WellFormed)
-    (hw : old.WellFormedL D Δ) :
+    (hw : old.WellFormedV D Δ) :
     (∀ Γ, old.AllValidLifetimes Γ → new.AllValidLifetimes Γ) ∧
     (∀ Γ, BCValueAllFrozenDeep Γ old → BCValueAllFrozenDeep Γ new) := by
   unfold ConstructorRefines at h
   split at h
   case h_1 =>
-      simpa only [Value.AllValidLifetimes, BCValueAllFrozenDeep] using
-        h.initial_supportRec hD (Value.WellFormedL.box_iff.mp hw)
+      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedV.box_iff.mp hw)
+      exact ⟨fun Γ h => Value.AllValidLifetimes_box.mpr (hl Γ (Value.AllValidLifetimes_box.mp h)),
+        fun Γ h => by simp only [BCValueAllFrozenDeep] at h ⊢; exact hf Γ h⟩
   case h_2 =>
       obtain ⟨rfl, rfl, h⟩ := h
-      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedL.mutBorrow_iff.mp hw).2.2
+      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedV.mutBorrow_iff.mp hw).2.2.1
       refine ⟨fun Γ h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, h.unfoldStep.2.1, hl Γ h.unfoldStep.2.2⟩), ?_⟩
       intro Γ h
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact ⟨h.1, h.2.1, hf Γ h.2.2⟩
   case h_3 =>
       obtain ⟨rfl, h⟩ := h
-      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedL.shrBorrow_iff.mp hw)
+      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedV.shrBorrow_iff.mp hw).1
       refine ⟨fun Γ h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hl Γ h.unfoldStep.2⟩), ?_⟩
       intro Γ h
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact ⟨h.1, hf Γ h.2⟩
   case h_4 =>
-      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedL.mutLoan_iff.mp hw)
+      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedV.mutLoan_iff.mp hw).1
       refine ⟨fun Γ h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hl Γ h.unfoldStep.2⟩), ?_⟩
       intro Γ h
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact ⟨h.1, hf Γ h.2⟩
   case h_5 =>
       obtain ⟨rfl, h⟩ := h
-      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedL.shrLoan_iff.mp hw)
+      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedV.shrLoan_iff.mp hw).1
       refine ⟨fun Γ h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hl Γ h.unfoldStep.2⟩), ?_⟩
       intro Γ h
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact ⟨h.1, hf Γ h.2⟩
   case h_6 =>
       obtain ⟨hlen, h⟩ := h
-      simpa only [Value.AllValidLifetimes, BCValueAllFrozenDeep] using
-        list_initial_support hlen (fun i hi hi' =>
+      obtain ⟨hl, hf⟩ := list_initial_support hlen (fun i hi hi' =>
           (h i hi hi').initial_supportRec hD
-            ((Value.WellFormedL.tuple_iff.mp hw) _ (List.getElem_mem hi')))
+            ((Value.WellFormedV.tuple_iff.mp hw) _ (List.getElem_mem hi')))
+      exact ⟨fun Γ h => Value.AllValidLifetimes_tuple.mpr (hl Γ (Value.AllValidLifetimes_tuple.mp h)),
+        fun Γ h => by simp only [BCValueAllFrozenDeep] at h ⊢; exact hf Γ h⟩
   case h_7 =>
       obtain ⟨rfl, rfl, rfl, hlen, h⟩ := h
       obtain ⟨hl, hf⟩ := list_initial_support hlen (fun i hi hi' =>
         (h i hi hi').initial_supportRec hD
-          ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hi')))
+          ((Value.WellFormedV.cons_iff.mp hw).2.2 _ (List.getElem_mem hi')))
       refine ⟨fun Γ h => BC.Value.AllValidLifetimes.ofUnfoldStep (hl Γ h.unfoldStep), ?_⟩
       intro Γ h
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact hf Γ h
   case h_8 =>
       obtain ⟨rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
+      obtain ⟨αs, rfl⟩ := LftVar.exists_map_ofOpt_of_closed (Value.WellFormedV.adt_iff.mp hw).2.2
+      simp only [List.map_map, Function.comp_def, LftVar.toFree?_ofOpt, List.map_id'] at h hlen
       obtain ⟨hl, hf⟩ := list_initial_support hlen (fun i hi hi' =>
-        (h i hi hi').initial_supportRec hD (TypeDecl.fieldTypes_wellFormedL hD hT hw i hi'))
+        (h i hi hi').initial_supportRec hD
+          ⟨TypeDecl.fieldTypes_LCv_of_wellFormedV hD hT hw i hi',
+            TypeDecl.fieldTypes_wellFormedL hD hT hw.toL i hi'⟩)
       refine ⟨?_, ?_⟩
       · intro Γ hv
         refine BC.Value.AllValidLifetimes.ofUnfoldStep ?_
         apply hl Γ
         apply live_of_getElem
         intro i hi
-        exact TypeDecl.fieldTypes_allLive hD hT hv.unfoldStep.1 hv.unfoldStep.2 _
-          (List.getElem_mem hi)
+        exact TypeDecl.fieldTypes_allLive hD hT
+          (fun α hα => LftLiveOptV_ofOpt.mp (hv.unfoldStep.1 _ (List.mem_map_of_mem hα)))
+          hv.unfoldStep.2 _ (List.getElem_mem hi)
       · intro Γ hfr
-        have hfr' := hfr.constructor hD hT hc hw
+        have hfr' := hfr.constructor hD hT hc hw.toL
         simp only [BCValueAllFrozenDeep] at hfr' ⊢
         exact hf Γ hfr'
   case h_9 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
-      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2
+      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedV.resLoan_iff.mp hw).2.2.2.2.1
       refine ⟨fun Γ h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, h.unfoldStep.2.1, h.unfoldStep.2.2.1, h.unfoldStep.2.2.2.1, hl Γ h.unfoldStep.2.2.2.2⟩), ?_⟩
       intro Γ h
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, hf Γ h.2.2.2.2⟩
   case h_10 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
-      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedL.resBorrow_iff.mp hw).2.1
+      obtain ⟨hl, hf⟩ := h.initial_supportRec hD (Value.WellFormedV.resBorrow_iff.mp hw).2.1
       refine ⟨fun Γ h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, h.unfoldStep.2.1, hl Γ h.unfoldStep.2.2.1, h.unfoldStep.2.2.2⟩), ?_⟩
       intro Γ h
       simp only [BCValueAllFrozenDeep] at h ⊢
@@ -140,7 +147,7 @@ theorem ConstructorRefines.initial_support
     (hw : old.WellFormed D Δ) :
     (∀ Γ, old.AllValidLifetimes Γ → new.AllValidLifetimes Γ) ∧
     (∀ Γ, BCValueAllFrozenDeep Γ old → BCValueAllFrozenDeep Γ new) :=
-  h.initial_supportRec hD hw.toL
+  h.initial_supportRec hD hw.toV
 
 end BorrowCheck.BC
 

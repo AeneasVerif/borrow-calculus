@@ -64,13 +64,13 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
     exact BC.Compat.trans (hback.toCompatRec hD htargetWf.toBC) hcompat
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
+      have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (h.tuple_sharedView hD hlookup htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
+      have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl
@@ -636,13 +636,13 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
     exact BC.Compat.trans (hback.toCompatRec hD htargetWf.toBC) hcompat
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
+      have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (h.adt_sharedView hD hlookup htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
+      have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl

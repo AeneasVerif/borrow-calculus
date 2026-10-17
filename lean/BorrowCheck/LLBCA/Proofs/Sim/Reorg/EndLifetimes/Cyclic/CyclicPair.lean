@@ -1129,17 +1129,19 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hsourceShape :
         (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC.shape = σ.shape :=
       hcompat.toShape
-    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (hshape.trans hsourceShape)
+    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (htargetWf.weak hD).toBC_closed
+      ((BC.Compat.closed_iff hD hcompat).mp (hsourceWf.weak hD).toBC_closed)
+      (hshape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
+      have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (Value.cycleMutLoan_sharedView hD hsourceWf htargetWf hshape hi)
   | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
+      have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl
@@ -1258,17 +1260,19 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
     have hsourceShape :
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).toBC.shape = σ.shape :=
       hcompat.toShape
-    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (hshape.trans hsourceShape)
+    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (htargetWf.weak hD).toBC_closed
+      ((BC.Compat.closed_iff hD hcompat).mp (hsourceWf.weak hD).toBC_closed)
+      (hshape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
+      have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (Value.cyclicPairBorrow_sharedView hD hfixed hcore hsourceWf htargetWf hshape hΓΓ' hi)
   | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
+      have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl

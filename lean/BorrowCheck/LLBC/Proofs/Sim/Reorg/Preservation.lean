@@ -298,24 +298,27 @@ theorem Value.WellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   subst v
   obtain ⟨⟨T_d, hd, hshape, hα, hτ, hn, hfields⟩, hvalues, hargs⟩ := h
   obtain ⟨hlen, hcompat, htyped⟩ := hfields _ rfl
-  have ha : ((αs.getD (List.replicate T_d.lifetimes.length none) :
-      List (Option BC.LftVar))).length = T_d.lifetimes.length := by
-    simp only [coeLfts_eq_map, List.length_map]
+  have ha : ((αs.getD (List.replicate T_d.lifetimes.length none)).map
+      BC.LftVar.ofOpt).length = T_d.lifetimes.length := by
+    simp only [List.length_map]
     cases αs with
     | none => simp
     | some as => exact hα as rfl
-  have hheader : (BC.Value.adt T (αs.getD (List.replicate T_d.lifetimes.length none)) ts).WellFormedL D Δ.toBC :=
+  have hheader : (BC.Value.adt T ((αs.getD (List.replicate T_d.lifetimes.length none)).map
+      BC.LftVar.ofOpt) ts).WellFormedL D Δ.toBC :=
     BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, ha.symm, hτ.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
-  have hheader' : (BC.Value.adt T (List.replicate T_d.lifetimes.length none) ts).WellFormedL D Δ.toBC :=
+  have hheader' : (BC.Value.adt T ((List.replicate T_d.lifetimes.length none).map
+      BC.LftVar.ofOpt) ts).WellFormedL D Δ.toBC :=
     BC.Value.WellFormedL.adt_iff.mpr
       ⟨⟨T_d, hd, by simp, hτ.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
+  have hcl : ∀ τ ∈ ts, τ.Closed := fun τ h => (hargs τ h).closed
   refine BC.Value.WellFormedL.cons_iff.mpr ⟨(fun _x _hx => (hargs _x _hx).toL), ⟨T_d, hd, hτ.symm, hn, ?_, ?_⟩, ?_⟩
   · simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hlen.symm
   · intro i hi hi'
     have hiv : i < vs.length := by simpa only [List.length_map] using hi'
     have hif : i < (T_d.fieldTypes tag (αs.getD (List.replicate T_d.lifetimes.length none)) ts).length := by
       simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hi
-    have hc := BC.TypeDecl.fieldTypes_compatRec hD hd hheader hheader' rfl i hif hi
+    have hc := BC.TypeDecl.fieldTypes_compatRec hD hd hheader hheader' rfl hcl hcl i hif hi
     simpa only [List.getElem_map] using hc.symm.trans (hcompat i hiv hif).symm
   · intro μ hm
     obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
@@ -328,24 +331,27 @@ theorem Value.WeakWellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
   subst v
   obtain ⟨⟨T_d, hd, hshape, hα, hτ, hn, hfields⟩, hvalues, hargs⟩ := h
   obtain ⟨hlen, hcompat⟩ := hfields _ rfl
-  have ha : ((αs.getD (List.replicate T_d.lifetimes.length none) :
-      List (Option BC.LftVar))).length = T_d.lifetimes.length := by
-    simp only [coeLfts_eq_map, List.length_map]
+  have ha : ((αs.getD (List.replicate T_d.lifetimes.length none)).map
+      BC.LftVar.ofOpt).length = T_d.lifetimes.length := by
+    simp only [List.length_map]
     cases αs with
     | none => simp
     | some as => exact hα as rfl
-  have hheader : (BC.Value.adt T (αs.getD (List.replicate T_d.lifetimes.length none)) ts).WellFormedL D Δ.toBC :=
+  have hheader : (BC.Value.adt T ((αs.getD (List.replicate T_d.lifetimes.length none)).map
+      BC.LftVar.ofOpt) ts).WellFormedL D Δ.toBC :=
     BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, ha.symm, hτ.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
-  have hheader' : (BC.Value.adt T (List.replicate T_d.lifetimes.length none) ts).WellFormedL D Δ.toBC :=
+  have hheader' : (BC.Value.adt T ((List.replicate T_d.lifetimes.length none).map
+      BC.LftVar.ofOpt) ts).WellFormedL D Δ.toBC :=
     BC.Value.WellFormedL.adt_iff.mpr
       ⟨⟨T_d, hd, by simp, hτ.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
+  have hcl : ∀ τ ∈ ts, τ.Closed := fun τ h => (hargs τ h).closed
   refine BC.Value.WellFormedL.cons_iff.mpr ⟨(fun _x _hx => (hargs _x _hx).toL), ⟨T_d, hd, hτ.symm, hn, ?_, ?_⟩, ?_⟩
   · simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hlen.symm
   · intro i hi hi'
     have hiv : i < vs.length := by simpa only [List.length_map] using hi'
     have hif : i < (T_d.fieldTypes tag (αs.getD (List.replicate T_d.lifetimes.length none)) ts).length := by
       simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hi
-    have hc := BC.TypeDecl.fieldTypes_compatRec hD hd hheader hheader' rfl i hif hi
+    have hc := BC.TypeDecl.fieldTypes_compatRec hD hd hheader hheader' rfl hcl hcl i hif hi
     simpa only [List.getElem_map] using hc.symm.trans (hcompat i hiv hif).symm
   · intro μ hm
     obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
@@ -608,7 +614,14 @@ theorem MemoryFacts.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨ν, hν, hview'⟩ := OperandPreservation.layout_of_related hD hdecl hfn hr'
   have he : μ = ν := Option.some.inj (hμ.symm.trans (hl.trans hν))
   subst ν
-  have hcomp := BC.Compat.ofShapeRec h.root.layout.bcWf hw hshape
+  have hcl : v.toBC.Closed ∧ v'.toBC.Closed := by
+    -- TODO(convention-fix): `Compat` now only relates free lifetimes, so `ofShapeRec` needs
+    -- both BC images closed. `MemoryWf`/`MemoryFacts` record `WellFormedL` (not closedness)
+    -- of the BC images; either add closedness to `LayoutFacts` (an invariant change, owner
+    -- decision) or derive it from the layout alignment (`operandLayout` is closed and
+    -- `Compat.closed_iff`, plus reflection of closedness through `subst Δ.layoutSubst`).
+    sorry
+  have hcomp := BC.Compat.ofShapeRec h.root.layout.bcWf hw hcl.1 hcl.2 hshape
   have hsubst := Call.compat_subst (σ := Δ.layoutSubst) hD h.root.layout.bcWf.arityOk hcomp
   exact ⟨⟨hw, hview'.symm.trans (hview.trans hsubst), hcopy, hreserved,
     fun heq => hfn (.base rfl heq.symm)⟩, ha, hctor⟩
@@ -740,7 +753,7 @@ theorem Value.MemoryWf.fakeMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply Value.MemoryWf.of_children
   · refine ⟨⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩, ?_, ?_⟩
     · simpa only [Value.toBC, BC.Value.WellFormedL] using hv.root.layout.bcWf
-    · simp only [Value.operandLayout, Value.toBC, BC.Value.subst]
+    · simp only [Value.operandLayout, Value.toBC, BC.Value.subst, layout_rename]
       exact hv.root.layout.aligned.trans (BC.Compat.mutLoan rfl (.refl rfl)).symm
     · intro ℓ α₀ τ₀ α τ he
       cases he

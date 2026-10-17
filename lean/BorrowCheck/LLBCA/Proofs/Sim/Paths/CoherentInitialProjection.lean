@@ -31,16 +31,12 @@ theorem InitialLoanPath.reverse_of_coherent
       exact .shrLoanRight rfl rfl (ih (Value.WellFormed.shrLoan_iff.mp hw).1 hl.unfoldStep.2 hchild)
   | resLoan he hd hp ih =>
       subst he
-      rename_i c projected α p current β
+      rename_i c projected p current α β
       have hh := Value.WellFormed.resLoan_iff.mp hw
       cases hd with
-      | mem hn => exact (hn hl.unfoldStep.2.1).elim
+      | mem hn => exact (hn (LftLiveOptV_free.mp hl.unfoldStep.2.1)).elim
       | empty =>
-          obtain ⟨a, rfl⟩ := LftVar.LC_nil_exists hh.2.2.2.2.2.1
-          obtain rfl : a = none := by
-            cases a with
-            | some a => cases AccessCoherent.resLoan_empty_observer (α := some a) hc hl
-            | none => rfl
+          obtain rfl := AccessCoherent.resLoan_empty_observer hc hl
           have hforward : SharedSubtype D Δ Γ (.resLoan none p current none c) c :=
             .transRule (.resLoanActivate rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
               (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))

@@ -74,17 +74,22 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
           simp only [Value.toBC]
           exact BC.Value.WellFormedL.mutLoan_iff.mpr
             htargetInnerWf.toBC)
-        hwfσ hshape
+        hwfσ
+        (by
+          simp only [Value.toBC]
+          exact ⟨by simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.LC_ofOpt],
+            (htargetInnerWf.weak hD).toBC_closed⟩)
+        ((BC.Compat.closed_iff hD hcompat).mp (hsourceWf.weak hD).toBC_closed) hshape
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
+      have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (Value.virtualMutLoan_fakeMutLoan_sharedView
           hD hsourceWf htargetWf hseq hto hΓΓ' hi)
   | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
+      have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl

@@ -114,7 +114,7 @@ theorem value_wf_of_erasure {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Value}
     (hD : D.WellFormed) (hv : v.WellFormed D δ)
     (he : v.eraseLifetimes = w.eraseLifetimes) : w.WellFormed D δ := by
   refine BC.Value.WellFormed.iff_closed_L.mpr ⟨BC.Value.LC_of_mapOptLifetimes (fun _ => none) w ?_,
-    (compat_of_eraseLifetimes hD hv.toL he.symm).1⟩
+    (compat_of_eraseLifetimes hD hv.toL hv.closed he.symm).1⟩
   have hlc : v.eraseLifetimes.ClosedIn [] := BC.Value.LC_mapOptLifetimes (fun _ => none) v hv.closed
   rw [he] at hlc
   exact hlc
@@ -122,7 +122,7 @@ theorem value_wf_of_erasure {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Value}
 theorem value_compat_of_erasure {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Value}
     (hD : D.WellFormed) (hv : v.WellFormed D δ)
     (he : v.eraseLifetimes = w.eraseLifetimes) : BC.Compat D v w :=
-  (compat_of_eraseLifetimes hD hv.toL he.symm).2.symm
+  (compat_of_eraseLifetimes hD hv.toL hv.closed he.symm).2.symm
 
 theorem value_shape_of_erasure {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Value}
     (hD : D.WellFormed) (hv : v.WellFormed D δ)

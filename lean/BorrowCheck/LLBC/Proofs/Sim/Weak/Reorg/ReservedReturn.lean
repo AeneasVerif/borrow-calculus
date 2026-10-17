@@ -79,7 +79,8 @@ theorem EnvWrite.clear_reservedBorrow_weak
     obtain ⟨after, hborrow', hl', hb'⟩ := hforward hborrow (by intro he; cases he)
     obtain ⟨d₀, d, tp₀', tp', vc', rfl, htp⟩ := WeakHeads.mutBorrow hb'
     exact ⟨π_b, d₀, d, tp₀', tp', vc', hborrow', BC.Compat.ofShapeRec (hv.weak_value hb).1.toL
-      (hborrow'.weak_value hb).2.2.1.toL (htf.symm.trans (hc.toShape.trans htp.symm))⟩
+      (hborrow'.weak_value hb).2.2.1.toL
+      (hv.weak_value hb).1.closed (hborrow'.weak_value hb).2.2.1.closed (htf.symm.trans (hc.toShape.trans htp.symm))⟩
   · intro π k b₀ b pin tp vc hv
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inr (by simp [Value.mutBorrowId]))
     obtain ⟨c₀, c, pin₀, tp₀, vc₀, rfl, htp⟩ := WeakHeads.mutBorrow hb₀
@@ -87,7 +88,8 @@ theorem EnvWrite.clear_reservedBorrow_weak
     obtain ⟨after, hloan', hl', hb'⟩ := hforward hloan (by intro he; cases he)
     obtain ⟨vis', d₀, d, tf', ss', rfl, htf⟩ := WeakHeads.mutLoan hl'
     exact ⟨π_l, vis', d₀, d, tf', ss', hloan', BC.Compat.ofShapeRec (hloan'.weak_value hb).1.toL
-      (hv.weak_value hb).2.2.1.toL (htf.trans (hc.toShape.trans htp))⟩
+      (hv.weak_value hb).2.2.1.toL
+      (hloan'.weak_value hb).1.closed (hv.weak_value hb).2.2.1.closed (htf.trans (hc.toShape.trans htp))⟩
   · intro π vis k A a tf ss hv
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inl (by simp [Value.loanId]))
     obtain ⟨vis₀, c, tf₀, ss₀, rfl, htf⟩ := WeakHeads.cyclicLoan hl
@@ -95,7 +97,8 @@ theorem EnvWrite.clear_reservedBorrow_weak
     obtain ⟨after, hborrow', hl', hb'⟩ := hforward hborrow (by intro he; cases he)
     obtain ⟨d, tp'₀, tp', tc'₀, tc', vc', rfl, htc⟩ := WeakHeads.cyclicBorrow hb'
     exact ⟨π_b, d, tp'₀, tp', tc'₀, tc', vc', hborrow', BC.Compat.ofShapeRec (hborrow'.weak_value hb).2.2.1.toBC
-      (hv.weak_value hb).1.toL (htc.trans (hc.toShape.trans htf))⟩
+      (hv.weak_value hb).1.toL
+      (hborrow'.weak_value hb).2.2.1.toBC_closed (hv.weak_value hb).1.closed (htc.trans (hc.toShape.trans htf))⟩
   · intro π k A b tp₀ tp tc₀ tc vc hv
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inr (by simp [Value.mutBorrowId]))
     obtain ⟨c, sp₀, sp, sc₀, sc, vc₀, rfl, htc⟩ := WeakHeads.cyclicBorrow hb₀
@@ -103,20 +106,21 @@ theorem EnvWrite.clear_reservedBorrow_weak
     obtain ⟨after, hloan', hl', hb'⟩ := hforward hloan (by intro he; cases he)
     obtain ⟨vis', d, tf', ss', rfl, htf⟩ := WeakHeads.cyclicLoan hl'
     exact ⟨π_l, vis', d, tf', ss', hloan', BC.Compat.ofShapeRec (hv.weak_value hb).2.2.1.toBC
-      (hloan'.weak_value hb).1.toL (htc.symm.trans (hc.toShape.trans htf.symm))⟩
+      (hloan'.weak_value hb).1.toL
+      (hv.weak_value hb).2.2.1.toBC_closed (hloan'.weak_value hb).1.closed (htc.symm.trans (hc.toShape.trans htf.symm))⟩
 
   · intros; rename_i hl hr
     obtain ⟨vl, hl₀, he_l, hm_l⟩ := hback hl (.inl (by simp [Value.loanId]))
     obtain ⟨vr, hr₀, he_r, hm_r⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
     have hwl := hl.weak_value hb
     have hwr := hr.weak_value hb
-    exact hs.reserved_heads hl₀ hr₀ he_l hm_r hwl.2.2.2.2.1.toL hwr.1 hwr.2.2.1.toL
+    exact hs.reserved_heads hl₀ hr₀ he_l hm_r hwl.2.2.2.2.1 hwr.1 hwr.2.2.1
   · intros; rename_i hl hr
     obtain ⟨vl, hl₀, he_l, hm_l⟩ := hback hl (.inl (by simp [Value.loanId]))
     obtain ⟨vr, hr₀, he_r, hm_r⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
     have hwl := hl.weak_value hb
     have hwr := hr.weak_value hb
-    exact hs.cyclic_reserved_heads hl₀ hr₀ he_l hm_r hwl.2.1.toL hwr.1 hwr.2.1.toL
+    exact hs.cyclic_reserved_heads hl₀ hr₀ he_l hm_r hwl.2.1 hwr.1 hwr.2.1
 
 theorem EnvWrite.unwrap_loan_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π_l : Path}
@@ -233,15 +237,17 @@ theorem Env.reservedReturn_weak
   have hwCut := (hsCut.read hrootCut.readback).1
   have hwp := hsp.weak_value hs.declsWf hwCut
   have hwf := hsf.weak_value hs.declsWf hwp
-  have hcp := BC.Compat.ofShapeRec hwCut.toBC hwp.toBC (hsp.toBC_shape hs.declsWf hwCut)
-  have hcf := BC.Compat.ofShapeRec hwp.toBC hwf.toBC (hsf.toBC_shape hs.declsWf hwp)
+  have hcp := BC.Compat.ofShapeRec hwCut.toBC hwp.toBC
+    hwCut.toBC_closed hwp.toBC_closed (hsp.toBC_shape hs.declsWf hwCut)
+  have hcf := BC.Compat.ofShapeRec hwp.toBC hwf.toBC
+    hwp.toBC_closed hwf.toBC_closed (hsf.toBC_shape hs.declsWf hwp)
   have hcfuture : BC.Compat D cut.toBC (latestFuture f ts) := by
     simpa only [hsf.latest_toBC] using hcp.trans hcf
   obtain ⟨Ωbare, hbare⟩ := hrootCut.readback.write_exists (new := cut)
   have hrootCompat : BC.Compat D (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f ts cut).toBC cut.toBC := by
     cases vis with
     | false => simpa only [Value.toBC] using hcfuture.symm
-    | true => simp only [Value.toBC]; exact .mutLoan rfl hcfuture.symm
+    | true => simp only [Value.toBC]; exact .mutLoan (α := some β_l) rfl hcfuture.symm
   have hsBare := hbare.unwrap_reservedLoan_weak hsCut hrootCut.readback hrootCompat
   have hcutCover : Ωcut.loanSet ⊆ Ω.loanSet := by
     apply hcutEnv.loanSet_cover (Finset.Subset.refl _)

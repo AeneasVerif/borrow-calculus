@@ -36,17 +36,17 @@ private theorem type_list_fixed {ρ : Lifetime → Lifetime} {τs : List BC.Valu
 
 private theorem lftSet_fixed {ρ : Lifetime → Lifetime} {Α : BC.LftSet}
     (h : ∀ α ∈ lftSetLifetimes Α, ρ α = α) :
-    Α.image (Option.map (BC.LftVar.rename ρ)) = Α := by
+    Α.image (Option.map ρ) = Α := by
   conv_rhs => rw [← Finset.image_id (s := Α)]
   apply Finset.image_congr
   intro o ho
-  rcases o with _ | a | b
-  · rfl
-  · have ha : a ∈ lftSetLifetimes Α :=
-      Finset.mem_biUnion.mpr ⟨some (.free a), ho, by
-        simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?]⟩
-    simp only [Option.map_some, BC.LftVar.rename, id_eq, h a ha]
-  · rfl
+  cases o with
+  | none => rfl
+  | some a =>
+      have ha : a ∈ lftSetLifetimes Α :=
+        Finset.mem_biUnion.mpr ⟨some a, ho, by simp only [optionalLifetimeSet,
+          Finset.mem_singleton]⟩
+      simp only [Option.map_some, id_eq, h a ha]
 
 /-- Fixing full runtime support fixes the value itself, including bottom
 layouts, opaque payloads, stored initial views and ghost wrappers. -/

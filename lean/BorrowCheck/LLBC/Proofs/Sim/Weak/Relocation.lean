@@ -100,6 +100,7 @@ theorem Env.WeakWellFormed.relocate_ordinary_heads
     obtain ⟨δ₀, δ, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
     exact ⟨ρ, δ₀, δ, tp₀', tp', vc', hbr',
       BC.Compat.ofShapeRec (hr.weak_value hb).1.toL (hbr'.weak_value hb).2.2.1.toL
+        (hr.weak_value hb).1.closed (hbr'.weak_value hb).2.2.1.closed
         (hf.symm.trans (hc.toShape.trans hp.symm))⟩
   · intro π ℓ β₀ β pin tp vc hr
     obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
@@ -109,6 +110,7 @@ theorem Env.WeakWellFormed.relocate_ordinary_heads
     obtain ⟨vis', δ₀, δ, tf', ts', rfl, hf⟩ := WeakHeads.mutLoan hloan.symm
     exact ⟨ρ, vis', δ₀, δ, tf', ts', hl',
       BC.Compat.ofShapeRec (hl'.weak_value hb).1.toL (hr.weak_value hb).2.2.1.toL
+        (hl'.weak_value hb).1.closed (hr.weak_value hb).2.2.1.closed
         (hf.trans (hc.toShape.trans hp))⟩
   · intro π vis ℓ A α tf ts hr
     obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inl (by simp [Value.loanId]))
@@ -119,6 +121,7 @@ theorem Env.WeakWellFormed.relocate_ordinary_heads
     obtain ⟨δ, tp'₀, tp', tc'₀, tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
     exact ⟨ρ, δ, tp'₀, tp', tc'₀, tc', vc', hbr',
       BC.Compat.ofShapeRec (hbr'.weak_value hb).2.2.1.toBC ((hr.weak_value hb).1).toL
+        (hbr'.weak_value hb).2.2.1.toBC_closed ((hr.weak_value hb).1).closed
         (hp.trans (hc.toShape.trans hf))⟩
   · intro π ℓ A β tp₀ tp tc₀ tc vc hr
     obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
@@ -128,6 +131,7 @@ theorem Env.WeakWellFormed.relocate_ordinary_heads
     obtain ⟨vis', δ, tf', ts', rfl, hf⟩ := WeakHeads.cyclicLoan hloan.symm
     exact ⟨ρ, vis', δ, tf', ts', hl',
       BC.Compat.ofShapeRec (hr.weak_value hb).2.2.1.toBC ((hl'.weak_value hb).1).toL
+        (hr.weak_value hb).2.2.1.toBC_closed ((hl'.weak_value hb).1).closed
         (hp.symm.trans (hc.toShape.trans hf.symm))⟩
 
   · intros; rename_i hl hr
@@ -135,13 +139,13 @@ theorem Env.WeakWellFormed.relocate_ordinary_heads
     obtain ⟨π_r, vr, hr₀, hRr, he_r, hm_r⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
     have hwl := hl.weak_value hb
     have hwr := hr.weak_value hb
-    exact hs.reserved_heads hl₀ hr₀ he_l hm_r hwl.2.2.2.2.1.toL hwr.1 hwr.2.2.1.toL
+    exact hs.reserved_heads hl₀ hr₀ he_l hm_r hwl.2.2.2.2.1 hwr.1 hwr.2.2.1
   · intros; rename_i hl hr
     obtain ⟨π_l, vl, hl₀, hRl, he_l, hm_l⟩ := hback hl (.inl (by simp [Value.loanId]))
     obtain ⟨π_r, vr, hr₀, hRr, he_r, hm_r⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
     have hwl := hl.weak_value hb
     have hwr := hr.weak_value hb
-    exact hs.cyclic_reserved_heads hl₀ hr₀ he_l hm_r hwl.2.1.toL hwr.1 hwr.2.1.toL
+    exact hs.cyclic_reserved_heads hl₀ hr₀ he_l hm_r hwl.2.1 hwr.1 hwr.2.1
 
 theorem Env.WeakWellFormed.relocate_heads
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

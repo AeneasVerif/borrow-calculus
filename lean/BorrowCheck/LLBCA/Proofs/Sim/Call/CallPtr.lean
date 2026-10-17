@@ -326,7 +326,8 @@ private theorem image_bindings_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
   | named x =>
       simp only [Option.some.injEq] at he
       subst q
-      exact ((hv.weak hw.declsWf).toBC).substSymbols σ
+      exact ((hv.weak hw.declsWf).toBC).substSymbols
+        (BC.Value.ClosedIn.toLCv (hv.weak hw.declsWf).toBC_closed) σ
 
 private theorem image_bindings_lcv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
@@ -360,15 +361,17 @@ private theorem envSubtype_substSymbols' {D : BC.DeclCtx}
     sorry
 
 /-- Every BC environment has an ending image. -/
-private theorem bcEnv_exists_endLifetimes {D : BC.DeclCtx} (Ξ : BC.LftCtx) (Ω : BC.Env) :
+private theorem bcEnv_exists_endLifetimes {D : BC.DeclCtx} (Ξ : BC.LftCtx) (Ω : BC.Env)
+    (hl : ∀ p ∈ Ω.bindings, p.2.LCv []) :
     ∃ Ω', BC.Env.EndLifetimes D Ξ Ω Ω' := by
   cases Ω with
   | mk bs =>
       induction bs with
       | nil => exact ⟨⟨[]⟩, .nil⟩
       | cons p ps ih =>
-          obtain ⟨⟨qs⟩, hqs⟩ := ih
+          obtain ⟨⟨qs⟩, hqs⟩ := ih (fun q hq => hl q (List.mem_cons_of_mem _ hq))
           obtain ⟨τ', hτ'⟩ := BC.Value.existsEndLifetimes (D := D) Ξ p.2
+            (hl p (List.mem_cons_self ..))
           exact ⟨⟨(p.1, τ') :: qs⟩, .cons ⟨rfl, hτ'⟩ hqs⟩
 
 /-- Ending the lifetimes of `Ξ` transports an environment widening whose target
@@ -396,6 +399,7 @@ private theorem envSubtype_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
           /- `q.2` mentions no lifetime of `Ξ`, so its ending only changes layout
              annotations and is a subtyping equivalent of it. -/
           obtain ⟨q', hq⟩ := BC.Value.existsEndLifetimes (D := D) Ξ q.2
+            (hl' q (List.mem_cons_self ..))
           have hwq := (hp.2.wellFormedL_iff hD).mp (hw p (List.mem_cons_self ..))
           have h := BC.Subtype.endLifetimesCtx_imageRec hD hctx hp.2
             (hw p (List.mem_cons_self ..)) hr.2 hq (hl p (List.mem_cons_self ..))
@@ -445,6 +449,8 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
   have hk := BC.LftCtx.killSet_freshBelow hfresh.1
   obtain ⟨Ω_end, hend⟩ :=
     bcEnv_exists_endLifetimes (D := D) ((Γ.freshBelow γ).killSet {γ}) Ω''.toBC
+      (by simpa only [Env.toBCWithSymbols_id, Env.consAnonList_nil] using
+        image_bindings_lcv hi.core.wellFormedAndLive id)
   obtain ⟨Ω_e, hre, hie, htoe, hve, hfe⟩ :=
     reorganization_endLifetimes_frameTransport_of (Γ₀ := Γ₀) (Γ := Γ.freshBelow γ) hf hi
       (BC.LftCtx.endableLifetimeCtx_freshBelow hfresh.1) (by rw [hk]; exact hL1) hend hv

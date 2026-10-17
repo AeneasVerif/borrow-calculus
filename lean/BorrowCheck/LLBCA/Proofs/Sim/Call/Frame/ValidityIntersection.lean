@@ -20,13 +20,12 @@ private theorem live_intersection {Γ Ξ : BC.LftCtx} {α : Lifetime}
     (hΓ : BC.LftLive Γ α) (hΞ : BC.LftLive Ξ α) :
     BC.LftLive (liveIntersection Γ Ξ) α := Finset.mem_inter.mpr ⟨hΓ, hΞ⟩
 
-private theorem var_live_intersection {Γ Ξ : BC.LftCtx} {α : Option BC.LftVar}
+private theorem var_live_intersection {Γ Ξ : BC.LftCtx} {α : Option Lifetime}
     (hΓ : BC.LftLiveOpt Γ α) (hΞ : BC.LftLiveOpt Ξ α) :
     BC.LftLiveOpt (liveIntersection Γ Ξ) α := by
-  rcases α with _ | (α | k)
+  rcases α with _ | α
   · trivial
   · exact live_intersection hΓ hΞ
-  · exact hΓ.elim
 
 
 theorem bc_valid_intersection {Γ Ξ : BC.LftCtx} {τ : BC.Value}
@@ -119,7 +118,7 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
         bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1, bc_valid_intersection hΓ.2.2.2.2.2.1 hΞ.2.2.2.2.2.1,
         runtime_valid_intersection v hΓ.2.2.2.2.2.2 hΞ.2.2.2.2.2.2⟩
   | virtualMutLoan α₀ α v τf τs =>
-      exact ⟨var_live_intersection hΓ.1 hΞ.1, var_live_intersection hΓ.2.1 hΞ.2.1,
+      exact ⟨live_intersection hΓ.1 hΞ.1, live_intersection hΓ.2.1 hΞ.2.1,
         runtime_valid_intersection v hΓ.2.2.1 hΞ.2.2.1,
         bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
         fun τ ht => bc_valid_intersection (hΓ.2.2.2.2 τ ht) (hΞ.2.2.2.2 τ ht)⟩

@@ -1201,7 +1201,7 @@ theorem localOK (h : RbSetup D Ω_s Ω' tmp π ℓ v_c τ) {S : State} {φ : Blo
     subst hq'
     refine ⟨_, _, hrd₂, .base rfl (Heap.lookup_update_self _ _ _) (.empty rfl rfl), ?_, ?_⟩
     · exact ⟨.mutBorrow none τ_p τ_p, .mutBorrow LLBC.erasedLifetime τ τ,
-        by simp [Value.layout], by simp [LLBC.Value.layout], .mutBorrow rfl rfl hpτ hpτ⟩
+        by simp [Value.layout], by simp [LLBC.Value.layout], .mutBorrow (α := none) rfl rfl hpτ hpτ⟩
     · exact ⟨π_p, _, v_p, rfl, hσℓ, (HeapRead.update_ne hpπ).mpr hvp, ⟨τ_p, hτp, hpτ⟩,
         shift π, v_c, τ, h.newRL.shift⟩
   · have hh₀ : HeapRead S.heap q v_l := (HeapRead.update_ne hq).mp hh₁
@@ -1320,7 +1320,7 @@ theorem VInv.resBorrowStep {S : State} {tmp : String} {Ω Ω' : LLBC.Env} (hcl :
         cases hx
         exact .intro hvp ⟨τ_p, hτp, hpτ⟩ (.zero rfl))
       ⟨.shrBorrow none τ_p, .shrBorrow LLBC.erasedLifetime τ, by simp [Value.layout],
-        by simp [LLBC.Value.layout], .shrBorrow rfl rfl hpτ⟩)
+        by simp [LLBC.Value.layout], .shrBorrow (α := none) rfl rfl hpτ⟩)
     (fun X ℓ' τ' hX ρ_l x hx hlo => by
       obtain ⟨rfl, rfl⟩ := hsb hX
       obtain ⟨_, rfl⟩ := hsl _ _ hx hlo

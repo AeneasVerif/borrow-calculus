@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 
 theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_adt_inv
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {α : Option BC.LftVar} {σ : BC.Value} {T : String}
+    {α : Option Lifetime} {σ : BC.Value} {T : String}
     {αs : List (Option BC.LftVar)} {τs : List BC.Value}
     (h : BC.SharedSubtype D Δ Γ (.mutLoan α σ) (.adt T αs τs)) :
     BC.LftDead Γ α ∧ BC.SharedSubtype D Δ Γ σ (.adt T αs τs) := by
@@ -18,11 +18,11 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_adt_inv
 
 private theorem _root_.BorrowCheck.BC.SharedSubtype.shrLoan_adt_inv
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {α : Option BC.LftVar} {σ : BC.Value} {T : String}
+    {α : Option Lifetime} {σ : BC.Value} {T : String}
     {αs : List (Option BC.LftVar)} {τs : List BC.Value}
     (h : BC.SharedSubtype D Δ Γ (.shrLoan α σ) (.adt T αs τs)) :
-    BC.SharedSubtype D Δ Γ σ (.adt T αs τs) := by
-  exact .transRule (.shrLoanRight rfl rfl (.refl rfl)) h
+    BC.SharedSubtype D Δ Γ σ (.adt T αs τs) :=
+  .transRule (.shrLoanRight rfl rfl (.refl rfl)) h
 
 private theorem _root_.BorrowCheck.BC.SharedSubtype.not_adt_mutBorrow
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -52,13 +52,13 @@ theorem Value.cyclicSnapshot_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {αs' : List (Option BC.LftVar)}
+    {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
     {τs τs' : List BC.Value} {vs : List Value}
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
     (hw : (Value.adt T c cons αs τs vs).WellFormed D Δ Γ Α allow)
     (hb : (Value.adt T c cons αs τs vs).SnapshotBounds D Δ Γ Α bases)
     (hs : BC.SharedSubtype D Δ.toBC Γ
-      (Value.adt T c cons αs τs vs).toBC (.adt T αs' τs')) :
+      (Value.adt T c cons αs τs vs).toBC (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
     BC.SharedSubtype D Δ.toBC Γ
       ((Value.adt T c cons αs τs vs).cyclicSnapshot bases true Α).toBC
       (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
@@ -68,7 +68,8 @@ theorem Value.cyclicSnapshot_constructor
   have hfold := BC.SharedSubtype.transRule hd hs
   simp only [Value.cyclicSnapshot, Bool.or_true, Value.toBC] at hfold ⊢
   exact hfold.constructor_target hD hT (by
-    simpa only [Value.cyclicSnapshot, Bool.or_true, Value.toBC] using hw'.toBC)
+    simpa only [Value.cyclicSnapshot, Bool.or_true, Value.toBC] using hw'.toBC) (by
+    simpa only [Value.cyclicSnapshot, Bool.or_true, Value.toBC] using (hw'.weak hD).toBC_closed)
 
 /-- Source retained typing and the actual indexed future chain recover every
     selected future as a shared bound on the retained BC image. -/
@@ -99,13 +100,13 @@ private theorem PlaceEval.snapshot_constructor_aux
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v P k out π) :
     ∀ {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-      {αs : Option (List (Option Lifetime))} {αs' : List (Option BC.LftVar)}
+      {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
       {τs τs' : List BC.Value} {vs : List Value},
       out = .adt T c cons αs τs vs →
       P = [] →
       EnvRead Ω pre v → PathElem.cycle ∈ pre.projs →
       D.HasTypeDecl T T_d →
-      BC.SharedSubtype D Δ.toBC Γ v.toBC (.adt T αs' τs') →
+      BC.SharedSubtype D Δ.toBC Γ v.toBC (.adt T (αs'.map BC.LftVar.ofOpt) τs') →
       ∃ (tables : List SnapTable) (w : Value),
         Ω.SnapshotTables D Δ Γ tables ∧ EnvRead (Ω.cyclicSnapshots tables) pre w ∧
         BC.SharedSubtype D Δ.toBC Γ w.toBC (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
@@ -161,7 +162,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       | none =>
           have hhead := BC.Value.WellFormedL.resLoan_iff.mp hwr.2.1.toL
           have hchildType := hwr.2.2.2.toSharedRec hΩ.declsWf hwr.2.2.1.toBC
-          have hchildView : BC.SharedSubtype D Δ.toBC Γ child.toBC (.adt T αs' τs') :=
+          have hchildView : BC.SharedSubtype D Δ.toBC Γ child.toBC (.adt T (αs'.map BC.LftVar.ofOpt) τs') :=
             .transRule hchildType (.transRule
               (.resLoanDeadRight rfl rfl hwr.1 hhead.1 (hhead.1.symm.trans hhead.2.1)) hs)
           have hchildRead := hr.append (.activatedResLoan rfl rfl (.base rfl rfl))
@@ -238,7 +239,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
       subst hv
       simp only [Value.toBC] at hs
-      have hd := hs.mutLoan_adt_inv.1
+      have hd := (BC.SharedSubtype.mutLoan_adt_inv (α := some _) hs).1
       exact (hd.not_live (hΩ.allLive_of_envRead hr).2.1).elim
   | @enterSharedLoan pre endPath source child out vis ℓ α P k hv hk hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
@@ -291,7 +292,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       have hlatest := hΩ.toWellFormed.cml_payload_view hΩ.declsWf hr hborrow
         (latestFuture_mem τ_f τs)
       have hfuture : BC.SharedSubtype D Δ.toBC Γ (latestFuture τ_f τs)
-          (.adt T αs' τsTarget) := by
+          (.adt T (αs'.map BC.LftVar.ofOpt) τsTarget) := by
         cases vis with
         | false =>
             simpa only [Value.toBC] using hs
@@ -346,13 +347,13 @@ theorem PlaceEval.snapshot_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {αs' : List (Option BC.LftVar)}
+    {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
     {τs τs' : List BC.Value} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
     (hr : EnvRead Ω pre v) (hh : PathElem.cycle ∈ pre.projs)
     (hT : D.HasTypeDecl T T_d)
-    (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC (.adt T αs' τs')) :
+    (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
     ∃ (tables : List SnapTable) (w : Value),
       Ω.SnapshotTables D Δ Γ tables ∧ EnvRead (Ω.cyclicSnapshots tables) pre w ∧
       BC.SharedSubtype D Δ.toBC Γ w.toBC (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧

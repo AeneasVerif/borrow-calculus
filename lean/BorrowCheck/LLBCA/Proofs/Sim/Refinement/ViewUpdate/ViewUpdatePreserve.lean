@@ -264,7 +264,7 @@ theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases vis with
       | false => simpa only [Value.toBC] using hb Α
       | true =>
-          simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]
+          simp only [Value.toBC]
           exact .shrLoan rfl rfl (.refl rfl) (hb (insert α Α))
   | fieldTuple hv hget hP hout hinner ih =>
       subst_vars

@@ -26,7 +26,7 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   | shrBorrowFresh hrv hp hβ hα hview hvalid hfresh hw hv =>
       subst hv
       have hva := hs.1.read hp.read_at_output
-      have hτ := hview.wellFormed_weak_gap hs.1.declsWf hva
+      have hτ := hview.wellFormed_weak hs.1.declsWf hva
       have hs' := FreshShared.weak_insert hs.1 hp.read_at_output hw hfresh
       exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
   | shrBorrowBorrow hrv he hp hr hβ hα hproj hview hvalid hfresh hw hv =>
@@ -34,7 +34,7 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       have hs := Env.ClosedCycles.enlargeCyclicSets he hs
       have hread := hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
       have hva := hs.1.read hread
-      have hτ := hview.wellFormed_weak_gap hs.1.declsWf hva
+      have hτ := hview.wellFormed_weak hs.1.declsWf hva
       have hs' := FreshShared.weak_insert hs.1 hread hw hfresh
       exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
   | shrBorrowLoan hrv he hp hβ hα hproj hview hvalid hfresh hw hv =>
@@ -43,7 +43,7 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       have hr := hp.read_at_output
       have hread := hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
       have hva := hs.1.read hread
-      have hτ := hview.wellFormed_weak_gap hs.1.declsWf hva
+      have hτ := hview.wellFormed_weak hs.1.declsWf hva
       have hs' := FreshShared.weak_insert hs.1 hread hw hfresh
       exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
   | boolNeg hrv hop hscalar hv =>
@@ -66,7 +66,8 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       have hws : τ_fn.WellFormed D Δ.toBC := by
         rw [hsig, BC.DeclCtx.HasFunDecl.fnSig_eq hf]
         exact fnPtr_sig_wellFormed hs.1.declsWf hf hlα hlτ hκ hwτ
-      exact (WeakOperands.cons_fnPtr hs ⟨hwτ, hws, f_d, hf, ⟨_, _, hc⟩, hlτ,
+      exact (WeakOperands.cons_fnPtr hs ⟨hwτ, hws, f_d, hf,
+        ⟨_, _, by simpa only [BC.LftVar.openFreeList, List.length_map] using hlα, hc⟩, hlτ,
         .refl rfl, hws⟩).1
 
 theorem ExecutionState.store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

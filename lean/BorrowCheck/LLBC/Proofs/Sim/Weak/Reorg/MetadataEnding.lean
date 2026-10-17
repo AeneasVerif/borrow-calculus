@@ -29,15 +29,6 @@ private theorem weak_sequence_end {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ : BC.L
   exact ⟨endLifetimes_wellFormed_gap hD (hes i hi₀) hwi,
     (ht.2 hw.toL).symm.trans (hci.trans (hei.2 hwi.toL))⟩
 
-private theorem coeLfts_eq_map (as : List (Option Lifetime)) :
-    (do let a ← as; pure (BC.LftVar.ofOpt a)) = as.map BC.LftVar.ofOpt := by
-  induction as with
-  | nil => rfl
-  | cons a as ih =>
-      simp only [List.bind_eq_flatMap, List.pure_def, List.flatMap_cons,
-        List.singleton_append, List.map_cons] at ih ⊢
-      rw [ih]
-
 private theorem weak_adt_from_ctor {D : BC.DeclCtx} {Δ : TyVarCtx}
     {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
     {ts : List BC.Value} {vs : List Value}
@@ -54,11 +45,14 @@ private theorem weak_adt_from_ctor {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hlookup : D.types T = some Td := hd
   have ha' : (αs.getD (List.replicate Td.lifetimes.length none)).length = Td.lifetimes.length := by
     simpa only [Value.operandLifetimes, hlookup, Option.map_some, Option.getD_some] using ha
-  have hh : (BC.Value.adt T (List.replicate Td.lifetimes.length none) ts).WellFormedL D Δ.toBC :=
+  have hh : (BC.Value.adt T ((List.replicate Td.lifetimes.length none).map BC.LftVar.ofOpt)
+      ts).WellFormedL D Δ.toBC :=
     hc.ofCons hd (by simp)
-  have hh' : (BC.Value.adt T (αs.getD (List.replicate Td.lifetimes.length none)) ts).WellFormedL D Δ.toBC :=
+  have hh' : (BC.Value.adt T
+      ((αs.getD (List.replicate Td.lifetimes.length none)).map BC.LftVar.ofOpt)
+      ts).WellFormedL D Δ.toBC :=
     BC.Value.WellFormedL.adt_iff.mpr
-      ⟨⟨Td, hd, by simpa only [coeLfts_eq_map, List.length_map] using ha'.symm, ht⟩, hargs⟩
+      ⟨⟨Td, hd, by simpa only [List.length_map] using ha'.symm, ht⟩, hargs⟩
   refine ⟨⟨Td, hd, hshape, ?_, ht.symm, hn, ?_⟩, hvs, hargsW⟩
   · intro as he
     simpa only [he, Option.getD_some] using ha'
@@ -71,7 +65,8 @@ private theorem weak_adt_from_ctor {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hi₀ : i < (Td.fieldTypes n (List.replicate Td.lifetimes.length none) ts).length := by
         simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hif
       have hf := hfields i hi₀ (by simpa only [List.length_map] using hi)
-      have hf' := BC.TypeDecl.fieldTypes_compatRec hD hd hh hh' rfl i hi₀ hif
+      have hcl : ∀ τ ∈ ts, τ.Closed := fun τ hτ => (hargsW τ hτ).closed
+      have hf' := BC.TypeDecl.fieldTypes_compatRec hD hd hh hh' rfl hcl hcl i hi₀ hif
       change BC.Compat D vs[i].toBC _
       simpa only [List.getElem_map] using hf.symm.trans hf'
 

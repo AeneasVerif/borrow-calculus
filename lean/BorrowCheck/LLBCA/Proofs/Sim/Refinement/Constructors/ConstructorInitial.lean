@@ -831,11 +831,11 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_adt_dead
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {α : Option BC.Lifetime} {v : BC.Value} {T : String}
     {αs : List (Option BC.LftVar)} {τs : List BC.Value}
-    (h : BC.SharedSubtype D Δ Γ (.mutLoan (BC.LftVar.ofOpt α) v) (.adt T αs τs)) :
+    (h : BC.SharedSubtype D Δ Γ (.mutLoan α v) (.adt T αs τs)) :
     BC.LftDead Γ α := by
   have hh := sharedAdtHead_back h (by simp only [sharedAdtHead])
   have ht : BC.LftDead Γ α ∧ sharedAdtHead Γ v = true := by
-    simpa only [sharedAdtHead, Bool.and_eq_true, decide_eq_true_eq, BC.LftVar.toFree?_ofOpt]
+    simpa only [sharedAdtHead, Bool.and_eq_true, decide_eq_true_eq, BC.LftVar.toFree?_monadLift]
       using hh
   exact ht.1
 
@@ -843,11 +843,11 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_cons_dead
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {α : Option BC.Lifetime} {v : BC.Value} {T : String} {n : Nat}
     {τs fields : List BC.Value}
-    (h : BC.SharedSubtype D Δ Γ (.mutLoan (BC.LftVar.ofOpt α) v) (.cons T n τs fields)) :
+    (h : BC.SharedSubtype D Δ Γ (.mutLoan α v) (.cons T n τs fields)) :
     BC.LftDead Γ α := by
   have hh := sharedAdtHead_back h (by simp only [sharedAdtHead])
   have ht : BC.LftDead Γ α ∧ sharedAdtHead Γ v = true := by
-    simpa only [sharedAdtHead, Bool.and_eq_true, decide_eq_true_eq, BC.LftVar.toFree?_ofOpt]
+    simpa only [sharedAdtHead, Bool.and_eq_true, decide_eq_true_eq, BC.LftVar.toFree?_monadLift]
       using hh
   exact ht.1
 

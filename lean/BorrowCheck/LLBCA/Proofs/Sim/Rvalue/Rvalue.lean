@@ -399,7 +399,8 @@ theorem access_toBCWithSymbols_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : En
     τ.WellFormedL D Δ.toBC := by
   have ha₀ : BC.EnvAccess Γ Ω.toBC p k (τ.substSymbols η.symm) π := by
     simpa only [toBCWithSymbols_perm_pullback] using ha.substSymbols η.symm
-  have ht := (access_toBC_wellFormed hw ha₀).substSymbols η
+  have ht := (access_toBC_wellFormed hw ha₀).substSymbols
+    (access_toBC_allLive hw ha₀).toLCv η
   simpa only [substSymbols_perm_symm] using ht
 
 /-- The type accessed in the namespace-renamed image of an environment whose
@@ -675,10 +676,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
     access_shared hwf hacyc hacc
   have halAccess := access_toBC_allLive hwf hacc
-  have hαlive : LftLive Γ α := by
-    have h := halAccess.unfoldStep.1
-    change LftLive Γ α at h
-    exact h
+  have hαlive : LftLive Γ α := BC.LftLiveOptV_free.mp halAccess.unfoldStep.1
   obtain ⟨ℓ, α₀, τ₀, currentα, τ_b, π_b', ρ_b, π_l, vis, γ, v_l,
       hpl, -, hα₀α, -, hloan, hγα, hrel_l⟩ :=
     hpl₀.normalize_sharedBorrow hwf hacyc hrel₀ hal₀ hαlive
@@ -891,7 +889,8 @@ theorem rvMutBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
       hwr.substSymbols η.symm
   have hl₀ := (allValidLifetimes_substSymbols η.symm Γ τ_p).mpr hwfτ
   obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvMutBorrow_sim hinv ha₀
-    (hcompat.substSymbolsRec hwp hwc η.symm) hl₀ hβ hαβ hwr₀
+    (hcompat.substSymbolsRec hwp hwc hwfτ.toLCv (access_toBCWithSymbols_valid η hw hacc).toLCv
+      η.symm) hl₀ hβ hαβ hwr₀
   refine ⟨Ω', v, he, hi, ?_, ?_⟩
   · exact (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..)
   · simpa only [Value.toBCWithSymbols, BC.Value.substSymbols, substSymbols_perm_symm] using
@@ -922,7 +921,8 @@ theorem rvResBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     simpa only [toBCWithSymbols_perm_pullback, BC.Value.substSymbols] using
       hwr.substSymbols η.symm
   obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvResBorrow_sim hinv ha₀ hα hβ hab
-    (hpc.substSymbolsRec hwp hwc η.symm) (hpf.substSymbolsRec hwp hwf η.symm)
+    (hpc.substSymbolsRec hwp hwc halp.toLCv (access_toBCWithSymbols_valid η hw hacc).toLCv η.symm)
+    (hpf.substSymbolsRec hwp hwf halp.toLCv half.toLCv η.symm)
     ((allValidLifetimes_substSymbols η.symm Γ τ_p).mpr halp)
     ((allValidLifetimes_substSymbols η.symm Γ τ_f).mpr half) hwr₀
   refine ⟨Ω', v, he, hi, ?_, ?_⟩
@@ -952,7 +952,7 @@ theorem rvShrBorrowFresh_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
       hwr.substSymbols η.symm
   have hs₀ := (BC.SharedSubtype.substSymbols_of_compatRec (h := hss) (hw := hwa)
     (hcv := (access_toBCWithSymbols_valid η hw hacc).toLCv) (hcw := hal_c.toLCv))
-    hw.declsWf (fun hw => hw.compat_substSymbols η.symm)
+    hw.declsWf (fun hw => compat_substSymbols_wellFormedL η.symm hw)
   obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvShrBorrowFresh_sim hinv ha₀ hβ hαβ hs₀
     ((allValidLifetimes_substSymbols η.symm Γ τ_c).mpr hal_c) hwr₀ hw.declsWf
   refine ⟨Ω', v, he, hi, ?_, ?_⟩
@@ -984,11 +984,11 @@ theorem rvShrBorrowBorrow_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     simpa only [toBCWithSymbols_perm_pullback, BC.Value.substSymbols] using
       hacc.substSymbols η.symm
   have hvl := access_toBCWithSymbols_valid η hw hacc
-  simp only [BC.Value.AllValidLifetimes] at hvl
+  replace hvl := BC.Value.AllValidLifetimes_shrBorrow.mp hvl
   have hs₀ := (BC.SharedSubtype.substSymbols_of_compatRec (h := hss) (hw := hwa)
     (hcv := (bcAccess_allLive hproj hvl.2).toLCv)
     (hcw := hal_c.toLCv))
-    hw.declsWf (fun hw => hw.compat_substSymbols η.symm)
+    hw.declsWf (fun hw => compat_substSymbols_wellFormedL η.symm hw)
   obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvShrBorrowBorrow_sim hinv ha₀ hβ hαβ
     (hproj.substSymbols η.symm) hs₀
     ((allValidLifetimes_substSymbols η.symm Γ τ_c).mpr hal_c)
@@ -1020,11 +1020,11 @@ theorem rvShrBorrowLoan_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
     simpa only [toBCWithSymbols_perm_pullback, BC.Value.substSymbols] using
       hacc.substSymbols η.symm
   have hvl := access_toBCWithSymbols_valid η hw hacc
-  simp only [BC.Value.AllValidLifetimes] at hvl
+  replace hvl := BC.Value.AllValidLifetimes_shrLoan.mp hvl
   have hs₀ := (BC.SharedSubtype.substSymbols_of_compatRec (h := hss) (hw := hwa)
     (hcv := (bcAccess_allLive hproj hvl.2).toLCv)
     (hcw := hal_c.toLCv))
-    hw.declsWf (fun hw => hw.compat_substSymbols η.symm)
+    hw.declsWf (fun hw => compat_substSymbols_wellFormedL η.symm hw)
   obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvShrBorrowLoan_sim hinv ha₀ hβ hαβ
     (hproj.substSymbols η.symm) hs₀
     ((allValidLifetimes_substSymbols η.symm Γ τ_c).mpr hal_c)
@@ -1144,7 +1144,7 @@ private theorem closeLft_symbols_empty (τ : BC.Value) :
 /-- The instantiated signature of a well-formed function at symbol-free type
     arguments is symbol free. -/
 private theorem FunDecl.sig_symbols_empty {D : BC.DeclCtx} {f_d : BC.FunDecl}
-    (hwf : f_d.WellFormed D) {βs : List Lifetime} {αs : List (Option BC.LftVar)}
+    (hwf : f_d.WellFormed D) {βs : List Lifetime} {αs : List (Option Lifetime)}
     {τs : List BC.Value} (hτs : ∀ τ ∈ τs, τ.symbols = ∅) :
     (f_d.sig βs αs τs).symbols = ∅ := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, hdecl, -⟩ := hwf
@@ -1232,15 +1232,12 @@ theorem rvalue_sim_of_permutation {Δ : TyVarCtx} {Γ : LftCtx}
       exact ⟨Ω', v, .op rfl he, hi, hb, ht⟩
   | mutBorrow hrv hacc hcompat hwfτ hβ hαβ hwr hτ =>
       subst hrv; subst hτ
-      obtain ⟨a, rfl⟩ := BC.LftGe.free_of_live hβ hαβ
       exact rvMutBorrow_sim_of_permutation η hinv hacc hcompat hwfτ hβ hαβ hwr
   | shrBorrowFresh hrv hacc hβ hαβ hss hal_c hwr hτ =>
       subst hrv; subst hτ
-      obtain ⟨a, rfl⟩ := BC.LftGe.free_of_live hβ hαβ
       exact rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ hss hal_c hwr
   | shrBorrowBorrow hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
       subst hrv; subst hτ; subst hΩ
-      obtain ⟨a, rfl⟩ := BC.LftGe.free_of_live hβ hαβ
       exact rvShrBorrowBorrow_sim_of_permutation η hinv hacc hβ hαβ hproj hss hal_c
   | shrBorrowLoan hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
       subst hrv; subst hτ; subst hΩ
@@ -1280,19 +1277,16 @@ theorem rvalue_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
   | mutBorrow hrv hacc hcompat hwfτ hβ hαβ hwr hτ =>
       subst hrv
       subst hτ
-      obtain ⟨a, rfl⟩ := BC.LftGe.free_of_live hβ hαβ
       exact rvMutBorrow_sim hinv hacc hcompat hwfτ hβ hαβ hwr
   | shrBorrowFresh hrv hacc hβ hαβ hss hal_c hwr hτ =>
       subst hrv
       subst hτ
-      obtain ⟨a, rfl⟩ := BC.LftGe.free_of_live hβ hαβ
       exact rvShrBorrowFresh_sim hinv hacc hβ hαβ
         hss hal_c hwr hD
   | shrBorrowBorrow hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
       subst hrv
       subst hτ
       subst hΩ
-      obtain ⟨a, rfl⟩ := BC.LftGe.free_of_live hβ hαβ
       exact rvShrBorrowBorrow_sim hinv hacc hβ hαβ hproj hss hal_c
   | shrBorrowLoan hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
       subst hrv

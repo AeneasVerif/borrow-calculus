@@ -155,7 +155,7 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     · cases wrapped with
       | false | true =>
           simp [Env.AllValidLifetimes, conditionalFixtureEnv, Env.bindings,
-            conditionalFixtureHead, Value.AllValidLifetimes, BC.Value.AllValidLifetimes]
+            conditionalFixtureHead, Value.AllValidLifetimes]
   refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_⟩
   · intro binder v hm he
     subst binder

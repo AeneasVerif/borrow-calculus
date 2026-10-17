@@ -273,7 +273,7 @@ theorem VInv.shrBorrowStep {S : State} {tmp : String} {Ω Ω' : LLBC.Env} (hcl :
         cases hx
         exact .intro hvp ⟨τ_p, hτp, hpτ⟩ (.zero rfl))
       ⟨.shrBorrow none τ_p, .shrBorrow LLBC.erasedLifetime τ, by simp [Value.layout],
-        by simp [LLBC.Value.layout], .shrBorrow rfl rfl hpτ⟩)
+        by simp [LLBC.Value.layout], .shrBorrow (α := none) rfl rfl hpτ⟩)
     (fun X ℓ' τ' hX ρ_l x hx hlo => by
       obtain ⟨rfl, rfl⟩ := hsb hX
       obtain ⟨_, rfl⟩ := hsl _ _ hx hlo

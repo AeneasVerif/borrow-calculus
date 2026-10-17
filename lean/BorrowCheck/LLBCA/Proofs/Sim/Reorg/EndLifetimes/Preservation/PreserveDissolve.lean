@@ -87,8 +87,8 @@ private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
   cases h with
   | mutLoan htarget hinner hallow =>
       injection htarget with hβ hτ
-      subst hβ
-      subst hτ
+      rw [BC.LftVar.monadLift_inj] at hβ
+      subst hβ hτ
       exact ⟨hinner, hallow⟩
   | _ => simp_all
 
@@ -140,7 +140,8 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).Endable D Δ (Γ.killSet Alpha) →
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).Endable D Δ (Γ.killSet Alpha) := by
     intro hborrowEnd
-    simp only [Value.Endable, BC.Value.Endable] at hborrowEnd ⊢
+    simp only [Value.Endable, BC.LftVar.monadLift_eq_ofOpt] at hborrowEnd ⊢
+    rw [BC.Value.Endable_mutBorrow] at hborrowEnd ⊢
     exact ⟨fun _ => hborrowEnd.1 hβPending, hborrowEnd.2⟩
   have hborrowBack :
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
@@ -579,7 +580,9 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
         cases hf with
         | symbolic hv | ifThenElse hv => cases hv
         | mutBorrow hv hs hc =>
-            cases hv
+            injection hv with hβ hp hc'
+            rw [BC.LftVar.monadLift_inj] at hβ
+            subst hβ hp hc'
             apply Forgettable.mutBorrow rfl
             · simpa only [HasType, hto] using hs
             · exact (transportForgettableBackward hD hwout houtVal hto
@@ -592,7 +595,8 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
     | cyclicResLoan hv | fnPtr hv => cases hv
   · intro he
-    simp only [Value.Endable, BC.Value.Endable] at he ⊢
+    simp only [Value.Endable, BC.LftVar.monadLift_eq_ofOpt] at he ⊢
+    rw [BC.Value.Endable_mutBorrow] at he
     refine ⟨?_, Value.Endable.of_toBC hto ?_ hwout hinv.group he.2⟩
     · intro hd
       simpa only [HasType, hto] using he.1 hd

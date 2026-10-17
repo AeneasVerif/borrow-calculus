@@ -715,7 +715,8 @@ private theorem CompatType.ofSubtypeBack (hD : D.WellFormed) {Γ : LftCtx} {allo
     hcompat.toShape
   have hshape : target.toBC.shape = source.toBC.shape :=
     (hback.toCompatRec hD htargetWf.toBC).toShape
-  exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ
+  exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (htargetWf.weak hD).toBC_closed
+    ((BC.Compat.closed_iff hD hcompat).mp (hsourceWf.weak hD).toBC_closed)
     (hshape.trans hsourceShape)
 
 /-- `HasType.ofSubtypeBack` with the backward subtyping step taken at the
@@ -862,6 +863,7 @@ private theorem BC.Forgettable.mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | resLoan hv | resBorrow hv => cases hv
   | mutLoan htarget hinner hallow =>
       injection htarget with hβ hτ
+      rw [BC.LftVar.monadLift_inj] at hβ
       subst hβ
       subst hτ
       exact ⟨hinner, hallow⟩
@@ -1442,7 +1444,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                 (w := inner) (Α₀ := insert α Α) (by simpa using hwf.2)
                 (fun hread => hunique (.shrLoan rfl rfl hread)) rfl hval.2
               refine ⟨⟨hwf.1, by simpa using hinner.1⟩, ?_⟩
-              simp only [Value.dissolveAt, Value.toBC, BC.LftVar.monadLift_eq_ofOpt]
+              simp only [Value.dissolveAt, Value.toBC]
               exact BC.Subtype.shrLoan rfl rfl (.refl rfl) hinner.2
       | shrBorrow ℓ α₀ τ₀ α τ => exact ⟨hwf, .refl rfl⟩
       | deadShrBorrow α τ₀ τ => exact ⟨hwf, .refl rfl⟩
@@ -1849,8 +1851,7 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       have hsub := Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf
         hunique.toUnique ∅
       have hwr := (hsub.wellFormedL_iff hD).mpr hwf.toBC
-      exact .bot hτ (BC.Compat.ofShapeRec hwr (hcompat.wellFormedL_target hD hwf)
-        ((hsub.toCompatRec hD hwr).toShape.trans hcompat.toShape))
+      exact .bot hτ ((hsub.toCompatRec hD hwr).trans hcompat)
   | mutLoanRight hτ hinner ih =>
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
       exact .mutLoanRight hτ

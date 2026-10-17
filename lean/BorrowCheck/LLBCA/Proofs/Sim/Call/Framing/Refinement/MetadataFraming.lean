@@ -10,132 +10,15 @@ import BorrowCheck.Tactics.Termination
 namespace BorrowCheck.LLBCA.Call
 
 
-private theorem bc_liveOpt_nonempty {Γ : BC.LftCtx} {α : BC.LftVar}
-    (h : BC.LftLiveOpt Γ (some α)) : BC.LftLiveNonempty Γ (some α) := by
-  rcases α with a | b
-  · exact h
-  · exact h.elim
-
-private theorem bc_ending_refl_core {D : BC.DeclCtx} :
-    ∀ (τ : BC.Value) {Γ : BC.LftCtx}, τ.AllValidLifetimes Γ →
-      BC.Value.EndLifetimes D Γ τ τ := by
-  intro τ
-  induction τ using BC.Value.induct_open with
-  | lit l => intro Γ _; exact .lit rfl rfl
-  | symbolic s l => intro Γ _; exact .symbolic rfl rfl
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      intro Γ h
-      rw [BC.Value.AllValidLifetimes] at h
-      exact .ifThenElse rfl rfl (ih₀ h.1) (ih₁ h.2)
-  | var a => intro Γ _; exact .var rfl rfl
-  | tuple τs ih =>
-      intro Γ h
-      rw [BC.Value.AllValidLifetimes, BC.Values.allValid_iff] at h
-      exact .tuple rfl rfl rfl
-        (fun i hi => ih _ (List.getElem_mem hi) (h _ (List.getElem_mem hi)))
-  | mutBorrow α τ_p τ_c ihp ihc =>
-      intro Γ h
-      rw [BC.Value.AllValidLifetimes] at h
-      cases α with
-      | none => exact .mutBorrowDead rfl rfl .empty (ihp h.2.1) (ihc h.2.2)
-      | some α => exact .mutBorrowLive rfl rfl (bc_liveOpt_nonempty h.1) (ihp h.2.1) (ihc h.2.2)
-  | shrBorrow α τ ih =>
-      intro Γ h
-      rw [BC.Value.AllValidLifetimes] at h
-      cases α with
-      | none => exact .shrBorrowDead rfl rfl .empty (ih h.2)
-      | some α => exact .shrBorrowLive rfl rfl (bc_liveOpt_nonempty h.1) (ih h.2)
-  | mutLoan α τ ih =>
-      intro Γ h
-      rw [BC.Value.AllValidLifetimes] at h
-      cases α with
-      | none => exact .mutLoanDead rfl rfl .empty (ih h.2)
-      | some α => exact .mutLoanLive rfl rfl (bc_liveOpt_nonempty h.1) (ih h.2)
-  | shrLoan α τ ih =>
-      intro Γ h
-      rw [BC.Value.AllValidLifetimes] at h
-      cases α with
-      | none => exact .shrLoanDead rfl rfl .empty (ih h.2)
-      | some α => exact .shrLoanLive rfl rfl (bc_liveOpt_nonempty h.1) (ih h.2)
-  | resBorrow α p β f ihp ihf =>
-      intro Γ h
-      rw [BC.Value.AllValidLifetimes] at h
-      exact .resBorrow rfl rfl (BC.LftCtx.endLft_eq_self h.1).symm
-        (BC.LftCtx.endLft_eq_self h.2.1).symm (ihp h.2.2.1) (ihf h.2.2.2)
-  | resLoan α p c β f ihp ihc ihf =>
-      intro Γ h
-      rw [BC.Value.AllValidLifetimes] at h
-      exact .resLoan rfl rfl (BC.LftCtx.endLft_eq_self h.1).symm
-        (BC.LftCtx.endLft_eq_self h.2.1).symm (ihp h.2.2.1)
-        (ihc h.2.2.2.1) (ihf h.2.2.2.2)
-  | box τ ih =>
-      intro Γ h
-      rw [BC.Value.AllValidLifetimes] at h
-      exact .box rfl rfl (ih h)
-  | adt T αs τs ih =>
-      intro Γ h
-      rw [BC.Value.AllValidLifetimes, BC.Values.allValid_iff] at h
-      exact .adt rfl rfl rfl (fun i hi => (BC.LftCtx.endLft_eq_self (h.1 _ (List.getElem_mem hi))).symm)
-        rfl (fun i hi => ih _ (List.getElem_mem hi) (h.2 _ (List.getElem_mem hi)))
-  | cons T n τs υs iht ihv =>
-      intro Γ h
-      rw [BC.Value.AllValidLifetimes, BC.Values.allValid_iff] at h
-      exact .cons rfl rfl rfl (fun i hi => .refl rfl)
-        rfl (fun i hi => ihv _ (List.getElem_mem hi) (h _ (List.getElem_mem hi)))
-  | bot τ ih => intro Γ _; exact .bot rfl rfl (.refl rfl)
-  | fnPtr n C τs τ _ _ ihopen =>
-      intro Γ h
-      obtain ⟨βs, hβlen, hβnd, hβout⟩ := BorrowCheck.BC.Lifetime.exists_fresh_list
-        (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) n
-      have hβ : BC.Fresh n βs (Γ.lifetimes ∪ (BC.Value.fnPtr n C τs τ).allLifetimes) :=
-        ⟨hβlen, hβnd, Finset.eq_empty_of_forall_notMem fun x hx => by
-          obtain ⟨hxβ, hxX⟩ := Finset.mem_inter.mp hx
-          exact hβout x (List.mem_toFinset.mp hxβ) hxX⟩
-      have hfreshτ : ∀ σ ∈ τ :: τs, ∀ β ∈ βs, β ∉ σ.allLifetimes := by
-        intro σ hσ β hβ' hm
-        refine hβout β hβ' (Finset.mem_union_right _ ?_)
-        simp only [BC.Value.allLifetimes, Finset.mem_union]
-        rcases List.mem_cons.mp hσ with rfl | hσ
-        · exact Or.inr hm
-        · exact Or.inl (Or.inr (BC.Values.mem_foldl_allLifetimes hσ hm))
-      have hfreshC : ∀ β ∈ βs, β ∉ BC.LftVarConstraint.lifetimes C := by
-        intro β hβ' hm
-        refine hβout β hβ' (Finset.mem_union_right _ ?_)
-        simp only [BC.Value.allLifetimes, Finset.mem_union]
-        exact Or.inl (Or.inl hm)
-      obtain ⟨hC, hτs, hτ⟩ := BC.Value.AllValidLifetimes.fnPtr_at h hβlen
-      obtain ⟨ihτs, ihτ⟩ := ihopen 0 (βs.map some)
-      rw [BC.Values.allValid_iff] at hτs
-      have hCend : BC.endConstraints (Γ.addLives βs)
-          (BC.LftVarConstraint.openFree (βs.map some) C) =
-          BC.LftVarConstraint.openBody (βs.map some) C := by
-        change List.map _ _ = _
-        conv_rhs => rw [← List.map_id (BC.LftVarConstraint.openBody (βs.map some) C)]
-        refine List.map_congr_left fun c hc => ?_
-        rw [BC.LftCtx.endLft_eq_self (hC c hc).1, BC.LftCtx.endLft_eq_self (hC c hc).2]
-        rfl
-      refine .fnPtr (τs'' := τs.map (·.openBody (βs.map some))) (βs := βs) rfl rfl hβ rfl
-        (by simp) rfl
-        (fun k hk => by
-          simp only [List.getElem_map]
-          exact ihτs _ (List.getElem_mem hk) (hτs _ (List.mem_map_of_mem (List.getElem_mem hk))))
-        (fun k hk => by
-          simp only [List.getElem_map]
-          exact (BC.Value.closeBody_openBody hβnd
-            (hfreshτ _ (List.mem_cons_of_mem _ (List.getElem_mem hk)))).symm)
-        (ihτ hτ)
-        (BC.Value.closeBody_openBody hβnd (hfreshτ τ List.mem_cons_self)).symm
-        (by rw [hCend, BC.LftVarConstraint.closeBody_openBody hβnd hfreshC])
-
 /-- Metadata ending has an identity choice on every already-valid BC value,
 including a bottom with a nonlive layout annotation. -/
 theorem bc_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
     (τ : BC.Value) (h : τ.AllValidLifetimes Γ) :
     BC.Value.EndLifetimes D Γ τ τ :=
-  bc_ending_refl_core τ h
+  BC.Value.EndLifetimes.refl_of_noLifetime h.noLifetimeFor
 
 private theorem endLftFree_list_eq_self {Γ : BC.LftCtx} {αs : List (Option Lifetime)}
-    (h : ∀ α ∈ αs, BC.LftLiveOpt Γ ((α : Option Lifetime) : Option BC.LftVar)) :
+    (h : ∀ α ∈ αs, BC.LftLiveOpt Γ α) :
     ∀ i (hi : i < αs.length), αs[i] = Γ.endLft αs[i] := by
   intro i hi
   have hα := h _ (List.getElem_mem hi)

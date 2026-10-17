@@ -15,15 +15,8 @@ theorem fieldTypes_operand_subst {D : BC.DeclCtx} {σ : BC.Subst} {T : String}
     (hlen : T_d.typeVars.length ≤ τs.length) :
     (T_d.fieldTypes n (αs.map some) τs).map (BC.Value.subst σ) =
       T_d.fieldTypes n ((αs.map σ.lft).map some) (τs.map (BC.Value.subst σ)) := by
-  have h := Call.fieldTypes_subst (σ := σ) (n := n)
-    (αs := (αs.map some : List (Option BC.LftVar))) hD hd hlen
-  convert h using 2
-  clear h
-  induction αs with
-  | nil => rfl
-  | cons a l ih =>
-      simp only [List.map_cons] at ih ⊢
-      exact congrArg (List.cons _) ih
+  rw [Call.fieldTypes_subst hD hd hlen, List.map_map, List.map_map]
+  rfl
 
 private theorem rename_id_opt (α : Option BC.LftVar) : α.map (BC.LftVar.rename id) = α := by
   cases α with
@@ -32,6 +25,17 @@ private theorem rename_id_opt (α : Option BC.LftVar) : α.map (BC.LftVar.rename
       cases a with
       | free a => rfl
       | bound b => rfl
+
+/-- The layout substitution leaves lifetimes unchanged. -/
+theorem layout_rename (Δ : TyVarCtx) (α : Option BC.LftVar) :
+    α.map (BC.LftVar.rename Δ.layoutSubst.lft) = α :=
+  rename_id_opt α
+
+/-- Pointwise closedness of a list of types. -/
+theorem values_closedIn_of_forall {A : List Nat} :
+    ∀ {τs : List BC.Value}, (∀ τ ∈ τs, τ.ClosedIn A) → BC.Values.ClosedIn A τs
+  | [], _ => trivial
+  | τ :: τs, h => ⟨h τ (by simp), values_closedIn_of_forall fun t ht => h t (by simp [ht])⟩
 
 private theorem map_subst_eq_self {σ : BC.Subst} {τs : List BC.Value}
     (h : ∀ τ ∈ τs, τ.subst σ = τ) :
@@ -222,127 +226,35 @@ theorem cons_wf_transport {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     (BC.Value.cons T n ts' vs').WellFormedL D δ :=
   BC.Value.WellFormedL.cons_transport hD hw hh hv
 
-/-- A lifetime map preserves compatibility. -/
+/-- A lifetime map preserves compatibility of a closed type. -/
 theorem bc_mapOpt_compat {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     (hD : D.WellFormed) (σ : Option Lifetime → Option Lifetime) {τ : BC.Value}
-    (hw : τ.WellFormedL D δ) : BC.Compat D τ (τ.mapOptLifetimes σ) :=
-  BC.Value.compat_mapOptLifetimesRec hD σ hw
+    (hw : τ.WellFormedL D δ) (hc : τ.Closed) : BC.Compat D τ (τ.mapOptLifetimes σ) :=
+  BC.Value.compat_mapOptLifetimesRec hD σ hw hc (BC.Value.LC_mapOptLifetimes σ τ hc)
 
-/-- Mapping the lifetimes of a type is reversible up to compatibility, reading
+/-- Mapping the lifetimes of a closed type is reversible up to compatibility, reading
     the well-formedness of the *mapped* type. -/
 private theorem bc_mapOpt_compat_rev {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     (hD : D.WellFormed) (g : Option Lifetime → Option Lifetime) {τ : BC.Value}
-    (hw : (τ.mapOptLifetimes g).WellFormedL D δ) : BC.Compat D (τ.mapOptLifetimes g) τ := by
-  induction τ using BC.Value.induct with
-  | lit l => exact .refl (by simp [BC.Value.mapOptLifetimes])
-  | symbolic s l => exact .refl (by simp [BC.Value.mapOptLifetimes])
-  | var a => exact .refl (by simp [BC.Value.mapOptLifetimes])
-  | fnPtr m C ts t ihs ih =>
-    /- TODO(fnptr): `Compat-FnPtr` now opens the binders at arbitrary lifetimes; needs
-       the commutation of `mapOptLifetimes` with opening (the lifetimes used to open
-       are free, hence also mapped). -/
-    sorry
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [BC.Value.mapOptLifetimes] at hw ⊢
-      have hw := BC.Value.WellFormedL.ifThenElse_iff.mp hw
-      have h₀ := ih₀ hw.2.1
-      have h₁ := ih₁ hw.2.2
-      have h₁₀ : BC.Compat D (τ₁.mapOptLifetimes g) τ₀ := hw.1.symm.trans h₀
-      have h₁₀' : BC.Compat D τ₁ τ₀ := h₁.symm.trans h₁₀
-      exact (BC.Compat.ifThenElse rfl h₀ h₁₀).trans
-        (BC.Compat.ifThenElse rfl (.refl rfl) h₁₀').symm
-  | tuple ts ih =>
-      simp only [BC.Value.mapOptLifetimes] at hw ⊢
-      rw [BC.Value.WellFormedL.tuple_iff] at hw
-      refine .tuple rfl rfl (by simp) ?_
-      intro i hi
-      have hi' : i < ts.length := by simpa using hi
-      simpa only [List.getElem_map] using
-        ih _ (List.getElem_mem hi') (hw _ (List.mem_map_of_mem (List.getElem_mem hi')))
-  | mutBorrow α p c ihp ihc =>
-      simp only [BC.Value.mapOptLifetimes] at hw ⊢
-      obtain ⟨-, hp, hc⟩ := BC.Value.WellFormedL.mutBorrow_iff.mp hw
-      exact .mutBorrow rfl rfl (ihp hp) (ihc hc)
-  | resBorrow α p β f ihp ihf =>
-      simp only [BC.Value.mapOptLifetimes] at hw ⊢
-      obtain ⟨-, hp, hf⟩ := BC.Value.WellFormedL.resBorrow_iff.mp hw
-      exact (BC.Compat.resBorrow rfl (.mutBorrow rfl rfl (ihf hf) (ihp hp))).trans
-        (BC.Compat.resBorrow rfl (.refl rfl)).symm
-  | resLoan α p c β f ihp ihc ihf =>
-      simp only [BC.Value.mapOptLifetimes] at hw ⊢
-      obtain ⟨hpc, hpf, hp, hc, hf⟩ := BC.Value.WellFormedL.resLoan_iff.mp hw
-      have hpc' := (ihp hp).symm.trans (hpc.trans (ihc hc))
-      have hcf := hpc.symm.trans hpf
-      have hcf' := (ihc hc).symm.trans (hcf.trans (ihf hf))
-      exact (BC.Compat.resLoan rfl hpc hcf (ihc hc)).trans
-        (BC.Compat.resLoan rfl hpc' hcf' (.refl rfl)).symm
-  | shrBorrow α τ ih =>
-      simp only [BC.Value.mapOptLifetimes] at hw ⊢
-      rw [BC.Value.WellFormedL.shrBorrow_iff] at hw
-      exact .shrBorrow rfl rfl (ih hw)
-  | mutLoan α τ ih =>
-      simp only [BC.Value.mapOptLifetimes] at hw ⊢
-      rw [BC.Value.WellFormedL.mutLoan_iff] at hw
-      exact (BC.Compat.mutLoan rfl (ih hw)).trans (BC.Compat.mutLoan rfl (.refl rfl)).symm
-  | shrLoan α τ ih =>
-      simp only [BC.Value.mapOptLifetimes] at hw ⊢
-      rw [BC.Value.WellFormedL.shrLoan_iff] at hw
-      exact (BC.Compat.shrLoan rfl (ih hw)).trans (BC.Compat.shrLoan rfl (.refl rfl)).symm
-  | box τ ih =>
-      simp only [BC.Value.mapOptLifetimes] at hw ⊢
-      rw [BC.Value.WellFormedL.box_iff] at hw
-      exact .box rfl rfl (ih hw)
-  | bot τ ih =>
-      simp only [BC.Value.mapOptLifetimes] at hw ⊢
-      rw [BC.Value.WellFormedL.bot_iff] at hw
-      exact (BC.Compat.bot rfl (ih hw)).trans (BC.Compat.bot rfl (.refl rfl)).symm
-  | adt T αs ts ih =>
-      simp only [BC.Value.mapOptLifetimes] at hw ⊢
-      have hargs := (BC.Value.WellFormedL.adt_iff.mp hw).2
-      refine .adt rfl rfl (by simp) (by simp) ?_
-      intro i hi
-      have hi' : i < ts.length := by simpa using hi
-      simpa only [List.getElem_map] using
-        ih _ (List.getElem_mem hi') (hargs _ (List.mem_map_of_mem (List.getElem_mem hi')))
-  | cons T n ts vs iht ihv =>
-      simp only [BC.Value.mapOptLifetimes] at hw ⊢
-      obtain ⟨hargs, -, hvalues⟩ := BC.Value.WellFormedL.cons_iff.mp hw
-      have hheader : List.Forall₂ (BC.Compat D) (ts.map (BC.Value.mapOptLifetimes g)) ts := by
-        apply List.forall₂_of_length_eq_of_get (by simp)
-        intro i hi hi'
-        simpa only [List.get_eq_getElem, List.getElem_map] using
-          iht _ (List.getElem_mem hi') (hargs _ (List.mem_map_of_mem (List.getElem_mem hi')))
-      have hv : List.Forall₂ (BC.Compat D) (vs.map (BC.Value.mapOptLifetimes g)) vs := by
-        apply List.forall₂_of_length_eq_of_get (by simp)
-        intro i hi hi'
-        simpa only [List.get_eq_getElem, List.getElem_map] using
-          ihv _ (List.getElem_mem hi') (hvalues _ (List.mem_map_of_mem (List.getElem_mem hi')))
-      have hw' := cons_wf_transport hD hw hheader hv
-      have hshape : (BC.Value.cons T n
-            (ts.map (BC.Value.mapOptLifetimes g)) (vs.map (BC.Value.mapOptLifetimes g))).shape =
-          (BC.Value.cons T n ts vs).shape := by
-        simp only [BC.Value.shape]
-        congr 1
-        apply List.ext_getElem
-        · simp
-        · intro i hi hi'
-          have hi₁ : i < ts.length := by simpa using hi'
-          have hget := (hheader.get (by simpa using hi₁) hi₁).toShape
-          simp only [List.get_eq_getElem, List.getElem_map] at hget
-          simpa only [List.getElem_map, List.map_map, Function.comp_apply] using hget
-      exact BC.Compat.ofShapeRec hw hw' hshape
+    (hw : (τ.mapOptLifetimes g).WellFormedL D δ) (hc : (τ.mapOptLifetimes g).Closed) :
+    BC.Compat D (τ.mapOptLifetimes g) τ :=
+  (bc_mapOpt_compat hD g ((BC.Value.WellFormedL.mapOptLifetimes_iff hD τ g).mp hw)
+    (BC.Value.LC_of_mapOptLifetimes g τ hc)).symm
 
 /-- Types equal up to lifetimes are compatible, reading the well-formedness of
     one side. -/
 theorem compat_of_eraseLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
-    (hD : D.WellFormed) {τ τ' : BC.Value} (hw : τ.WellFormedL D δ)
+    (hD : D.WellFormed) {τ τ' : BC.Value} (hw : τ.WellFormedL D δ) (hcl : τ.Closed)
     (he : τ'.eraseLifetimes = τ.eraseLifetimes) :
     τ'.WellFormedL D δ ∧ BC.Compat D τ' τ := by
-  have hc : BC.Compat D τ τ.eraseLifetimes := bc_mapOpt_compat hD _ hw
+  have hc : BC.Compat D τ τ.eraseLifetimes := bc_mapOpt_compat hD _ hw hcl
   have hwe : τ'.eraseLifetimes.WellFormedL D δ := by
     rw [he]
     exact (BC.Compat.wellFormedL_iff hD hc).mp hw
-  have hc' : BC.Compat D τ'.eraseLifetimes τ' := bc_mapOpt_compat_rev hD _ hwe
+  have hce : τ'.eraseLifetimes.Closed := by
+    rw [he]
+    exact BC.Value.LC_mapOptLifetimes _ τ hcl
+  have hc' : BC.Compat D τ'.eraseLifetimes τ' := bc_mapOpt_compat_rev hD _ hwe hce
   refine ⟨(BC.Compat.wellFormedL_iff hD hc').mp hwe, ?_⟩
   rw [he] at hc'
   exact hc'.symm.trans hc.symm
@@ -454,8 +366,8 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       · cases vis with
         | false => simpa only [Value.toBC] using hc
         | true =>
-            simp only [Value.toBC, BC.Value.subst]
-            exact BC.Compat.symm (BC.Compat.mutLoan rfl hc.symm)
+            simp only [Value.toBC, BC.Value.subst, layout_rename]
+            exact BC.Compat.symm (BC.Compat.mutLoan (α := some α) rfl hc.symm)
   | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨w_c, rfl, he⟩ := he
@@ -466,8 +378,8 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [LLBC.Value.HasLayout] at hl
       refine ⟨.mutBorrow none τ_l τ_l, ?_, ?_⟩
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout, hl, LLBC.erasedLifetime]
-      · simp only [Value.toBC, BC.Value.subst]
-        exact .mutBorrow rfl rfl (hc.trans hp) hc
+      · simp only [Value.toBC, BC.Value.subst, layout_rename]
+        exact .mutBorrow (α := none) rfl rfl (hc.trans hp) hc
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ_l, rfl, hAnn⟩ := he
@@ -485,7 +397,7 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       · cases vis with
         | false => simpa only [Value.toBC] using hc
         | true =>
-            simp only [Value.toBC, BC.Value.subst]
+            simp only [Value.toBC, BC.Value.subst, layout_rename]
             exact BC.Compat.symm (BC.Compat.mutLoan rfl hc.symm)
   | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
       rw [ToLLBC.cases_iff] at he
@@ -502,13 +414,13 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         LLBC.erasedLifetime], ?_⟩
       cases res_b with
       | false =>
-          simp only [Value.toBC, BC.Value.subst]
-          exact (BC.Compat.mutBorrow rfl rfl
+          simp only [Value.toBC, BC.Value.subst, layout_rename]
+          exact (BC.Compat.mutBorrow (α := β) (β := none) rfl rfl
             (hpf'.symm.trans (hc.symm.trans hAnn)) (hc.symm.trans hAnn)).symm
       | true =>
-          simp only [Value.toBC, BC.Value.subst]
-          exact (BC.Compat.resBorrow rfl
-            (.mutBorrow rfl rfl (hpf'.symm.trans (hc.symm.trans hAnn)) (hc.symm.trans hAnn))).symm
+          simp only [Value.toBC, BC.Value.subst, layout_rename]
+          exact (BC.Compat.resBorrow (α := some α) (β := β) rfl
+            (BC.Compat.mutBorrow (α := β) (β := none) rfl rfl (hpf'.symm.trans (hc.symm.trans hAnn)) (hc.symm.trans hAnn))).symm
   | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
       obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp he
       obtain ⟨hle, -, hfp, -, hs, hf, hp, hts⟩ := hw
@@ -516,8 +428,8 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hfp' := Call.compat_subst (σ := Δ.layoutSubst) hD hf.arityOk hfp
       refine ⟨.mutBorrow none τ τ, by simp [LLBC.Value.HasLayout, LLBC.Value.layout,
         LLBC.erasedLifetime], ?_⟩
-      simp only [Value.toBC, BC.Value.subst]
-      exact .mutBorrow rfl rfl (hAnn.symm.trans (hc.trans hfp'.symm)) (hAnn.symm.trans hc)
+      simp only [Value.toBC, BC.Value.subst, layout_rename]
+      exact .mutBorrow (α := none) rfl rfl (hAnn.symm.trans (hc.trans hfp'.symm)) (hAnn.symm.trans hc)
   | activatedResBorrow α p β f v =>
       have hsource := hw.toBC
       simp only [Value.toBC] at hsource ⊢
@@ -566,8 +478,8 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases vis with
       | false => simpa only [Value.toBC] using hc
       | true =>
-          simp only [Value.toBC, BC.Value.subst]
-          exact (BC.Compat.mutLoan rfl hc.symm).symm
+          simp only [Value.toBC, BC.Value.subst, layout_rename]
+          exact (BC.Compat.mutLoan (α := some β) rfl hc.symm).symm
   | virtualMutLoan α₀ α v τ_f τs =>
       rw [ToLLBC.cases_iff] at he
       simp only [Value.WellFormed] at hw
@@ -577,15 +489,15 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hseq := sequence_layout_compat hD hbase.toL hs
       refine ⟨τ_l, ?_, ?_⟩
       · exact hl
-      · simp only [Value.toBC, BC.Value.subst]
-        exact BC.Compat.symm (BC.Compat.mutLoan rfl (hc.trans (hlink.trans hseq)).symm)
+      · simp only [Value.toBC, BC.Value.subst, layout_rename]
+        exact BC.Compat.symm (BC.Compat.mutLoan (α := some α) rfl (hc.trans (hlink.trans hseq)).symm)
   | fakeMutLoan α v =>
       rw [ToLLBC.cases_iff] at he
       simp only [Value.WellFormed] at hw
       obtain ⟨τ_l, hl, hc⟩ := Value.WellFormed.layout_toLLBC hD hΔ hw he
       refine ⟨τ_l, ?_, ?_⟩
       · exact hl
-      · simp only [Value.toBC, BC.Value.subst]
+      · simp only [Value.toBC, BC.Value.subst, layout_rename]
         exact BC.Compat.symm (BC.Compat.mutLoan rfl hc.symm)
   | shrLoan vis ℓ α v =>
       rw [ToLLBC.cases_iff] at he
@@ -598,15 +510,15 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       · cases vis with
         | false => simpa only [Value.toBC] using hc
         | true =>
-            simp only [Value.toBC, BC.Value.subst]
+            simp only [Value.toBC, BC.Value.subst, layout_rename]
             exact BC.Compat.symm (BC.Compat.shrLoan rfl hc.symm)
   | shrBorrow ℓ α₀ τ₀ α τ =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ', rfl, hAnn⟩ := he
       refine ⟨.shrBorrow none τ', ?_, ?_⟩
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout, LLBC.erasedLifetime]
-      · simp only [Value.toBC, BC.Value.subst]
-        exact .shrBorrow rfl rfl hAnn.symm
+      · simp only [Value.toBC, BC.Value.subst, layout_rename]
+        exact .shrBorrow (α := none) rfl rfl hAnn.symm
   | deadShrBorrow α τ₀ τ =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ_l, rfl, hAnn⟩ := he
@@ -627,15 +539,19 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τs', ws, rfl, hAnn, he⟩ := he
       have hwBC := hw.toBC
+      have hcl := (hw.weak hD).toBC_closed
       simp only [Value.WellFormed] at hw
       obtain ⟨⟨T_d, hd, hshape, hα, hτ, hvalid, hfields⟩, hvs, hwargs⟩ := hw
       have hfoldWF : BC.Value.WellFormedL D Δ.toBC
           (.adt T (List.replicate T_d.lifetimes.length none) τs) :=
         BC.Value.WellFormedL.adt_iff.mpr
           ⟨⟨T_d, hd, by simp, hτ.symm⟩, (fun _x _hx => (hwargs _x _hx).toL)⟩
+      have hfoldCl : (BC.Value.adt T (List.replicate T_d.lifetimes.length none) τs).Closed :=
+        ⟨fun α hα => by rw [List.eq_of_mem_replicate hα]; trivial,
+          values_closedIn_of_forall fun τ hτ => (hwargs τ hτ).closed⟩
       have hfold : BC.Compat D (Value.adt T n cons αs τs vs).toBC
           (.adt T (List.replicate T_d.lifetimes.length none) τs) := by
-        apply BC.Compat.ofShapeRec hwBC hfoldWF
+        apply BC.Compat.ofShapeRec hwBC hfoldWF hcl hfoldCl
         cases cons with
         | false =>
             cases αs with
@@ -648,8 +564,12 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
             τs')
           ((BC.Value.adt T (List.replicate T_d.lifetimes.length none) τs).subst Δ.layoutSubst) := by
         simp only [BC.Value.subst]
-        refine .adt rfl rfl ?_ ?_ ?_
-        · simp only [List.length_replicate, List.length_map]
+        refine .adt (αs := List.replicate T_d.lifetimes.length LLBC.erasedLifetime)
+          (αs' := List.replicate T_d.lifetimes.length none) (T := T) (τs := τs')
+          (τs' := τs.map (BC.Value.subst Δ.layoutSubst)) ?_ ?_ ?_ ?_ ?_
+        · simp only [List.map_replicate, BC.LftVar.monadLift_eq_ofOpt]
+        · simp only [List.map_replicate, BC.LftVar.ofOpt_none, Option.map_none]
+        · simp only [List.length_replicate]
         · simpa only [List.length_map] using hAnn.length_eq.symm
         · intro j hj
           have hi : j < τs.length := by simpa only [hAnn.length_eq] using hj
@@ -808,8 +728,8 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       · cases vis with
         | false => simpa only [Value.toBC] using hc
         | true =>
-            simp only [Value.toBC, BC.Value.subst]
-            exact (BC.Compat.mutLoan rfl hc.symm).symm
+            simp only [Value.toBC, BC.Value.subst, layout_rename]
+            exact (BC.Compat.mutLoan (α := α) rfl hc.symm).symm
   | mutBorrow ℓ α₀ α τ_0 τ v =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨w_c, rfl, he⟩ := he
@@ -819,8 +739,8 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [LLBC.Value.HasLayout] at hl
       refine ⟨.mutBorrow none τ_l τ_l, ?_, ?_⟩
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout, hl, LLBC.erasedLifetime]
-      · simp only [Value.toBC, BC.Value.subst]
-        exact .mutBorrow rfl rfl (hc.trans hp) hc
+      · simp only [Value.toBC, BC.Value.subst, layout_rename]
+        exact .mutBorrow (α := none) rfl rfl (hc.trans hp) hc
   | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ_l, rfl, hAnn⟩ := he
@@ -842,13 +762,13 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         LLBC.erasedLifetime], ?_⟩
       cases res_b with
       | false =>
-          simp only [Value.toBC, BC.Value.subst]
-          exact (BC.Compat.mutBorrow rfl rfl
+          simp only [Value.toBC, BC.Value.subst, layout_rename]
+          exact (BC.Compat.mutBorrow (α := β) (β := none) rfl rfl
             (hpf'.symm.trans hAnn) (hc.symm.trans hAnn)).symm
       | true =>
-          simp only [Value.toBC, BC.Value.subst]
-          exact (BC.Compat.resBorrow rfl
-            (.mutBorrow rfl rfl (hpf'.symm.trans hAnn) (hc.symm.trans hAnn))).symm
+          simp only [Value.toBC, BC.Value.subst, layout_rename]
+          exact (BC.Compat.resBorrow (α := some α) (β := β) rfl
+            (BC.Compat.mutBorrow (α := β) (β := none) rfl rfl (hpf'.symm.trans hAnn) (hc.symm.trans hAnn))).symm
   | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
       obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp he
       obtain ⟨hfp, hf, hfpin, hwfpin, hp, hs⟩ := hw
@@ -856,8 +776,8 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hfp' := Call.compat_subst (σ := Δ.layoutSubst) hD hf.arityOk hfp
       refine ⟨.mutBorrow none τ τ, by simp [LLBC.Value.HasLayout, LLBC.Value.layout,
         LLBC.erasedLifetime], ?_⟩
-      simp only [Value.toBC, BC.Value.subst]
-      exact .mutBorrow rfl rfl (hAnn.symm.trans hfp'.symm) (hAnn.symm.trans hc)
+      simp only [Value.toBC, BC.Value.subst, layout_rename]
+      exact .mutBorrow (α := none) rfl rfl (hAnn.symm.trans hfp'.symm) (hAnn.symm.trans hc)
   | activatedResBorrow α p β f v =>
       have hsource := hw.toBC
       simp only [Value.toBC] at hsource ⊢
@@ -906,8 +826,8 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases vis with
       | false => simpa only [Value.toBC] using hc
       | true =>
-          simp only [Value.toBC, BC.Value.subst]
-          exact (BC.Compat.mutLoan rfl hc.symm).symm
+          simp only [Value.toBC, BC.Value.subst, layout_rename]
+          exact (BC.Compat.mutLoan (α := some β) rfl hc.symm).symm
   | virtualMutLoan α₀ α v τ ts =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨hwv, ht, hbase, htail⟩ := hw
@@ -915,14 +835,14 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hlink := weak_compat_layout hD hwv ht
       have hseq := weak_sequence_layout hD hbase.toL (fun _x _hx => ⟨(htail _x _hx).1.toL, (htail _x _hx).2⟩)
       refine ⟨τ_l, hl, ?_⟩
-      simp only [Value.toBC, BC.Value.subst]
-      exact (BC.Compat.mutLoan rfl (hc.trans (hlink.trans hseq)).symm).symm
+      simp only [Value.toBC, BC.Value.subst, layout_rename]
+      exact (BC.Compat.mutLoan (α := some α) rfl (hc.trans (hlink.trans hseq)).symm).symm
   | fakeMutLoan α v =>
       rw [ToLLBC.cases_iff] at he
       simp only [Value.WeakWellFormed] at hw
       obtain ⟨τ_l, hl, hc⟩ := Value.WeakWellFormed.layout_toLLBC hD hΔ hw he
       refine ⟨τ_l, hl, ?_⟩
-      simp only [Value.toBC, BC.Value.subst]
+      simp only [Value.toBC, BC.Value.subst, layout_rename]
       exact (BC.Compat.mutLoan rfl hc.symm).symm
   | shrLoan vis ℓ α v =>
       rw [ToLLBC.cases_iff] at he
@@ -934,15 +854,15 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       · cases vis with
         | false => simpa only [Value.toBC] using hc
         | true =>
-            simp only [Value.toBC, BC.Value.subst]
+            simp only [Value.toBC, BC.Value.subst, layout_rename]
             exact (BC.Compat.shrLoan rfl hc.symm).symm
   | shrBorrow ℓ α₀ τ₀ α τ =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ', rfl, hAnn⟩ := he
       refine ⟨.shrBorrow none τ', ?_, ?_⟩
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout, LLBC.erasedLifetime]
-      · simp only [Value.toBC, BC.Value.subst]
-        exact .shrBorrow rfl rfl hAnn.symm
+      · simp only [Value.toBC, BC.Value.subst, layout_rename]
+        exact .shrBorrow (α := none) rfl rfl hAnn.symm
   | deadShrBorrow α τ₀ τ =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ_l, rfl, hAnn⟩ := he
@@ -963,14 +883,18 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [ToLLBC.cases_iff] at he
       obtain ⟨ts', ws, rfl, hAnn, he⟩ := he
       have hwBC := hw.toBC
+      have hcl := hw.toBC_closed
       obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hfields⟩, hvs, hwargs⟩ := hw
       have hheader : BC.Value.WellFormedL D Δ.toBC
           (.adt T (List.replicate Td.lifetimes.length none) ts) :=
         BC.Value.WellFormedL.adt_iff.mpr
           ⟨⟨Td, hd, by simp, ht.symm⟩, (fun _x _hx => (hwargs _x _hx).toL)⟩
+      have hfoldCl : (BC.Value.adt T (List.replicate Td.lifetimes.length none) ts).Closed :=
+        ⟨fun α hα => by rw [List.eq_of_mem_replicate hα]; trivial,
+          values_closedIn_of_forall fun τ hτ => (hwargs τ hτ).closed⟩
       have hfold : BC.Compat D (Value.adt T tag cons αs ts vs).toBC
           (.adt T (List.replicate Td.lifetimes.length none) ts) := by
-        apply BC.Compat.ofShapeRec hwBC hheader
+        apply BC.Compat.ofShapeRec hwBC hheader hcl hfoldCl
         cases cons with
         | false =>
             cases αs with
@@ -981,8 +905,12 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hhead : BC.Compat D (.adt T (List.replicate Td.lifetimes.length LLBC.erasedLifetime) ts')
           ((BC.Value.adt T (List.replicate Td.lifetimes.length none) ts).subst Δ.layoutSubst) := by
         simp only [BC.Value.subst]
-        refine .adt rfl rfl ?_ ?_ ?_
-        · simp only [List.length_replicate, List.length_map]
+        refine .adt (αs := List.replicate Td.lifetimes.length LLBC.erasedLifetime)
+          (αs' := List.replicate Td.lifetimes.length none) (T := T) (τs := ts')
+          (τs' := ts.map (BC.Value.subst Δ.layoutSubst)) ?_ ?_ ?_ ?_ ?_
+        · simp only [List.map_replicate, BC.LftVar.monadLift_eq_ofOpt]
+        · simp only [List.map_replicate, BC.LftVar.ofOpt_none, Option.map_none]
+        · simp only [List.length_replicate]
         · simpa only [List.length_map] using hAnn.length_eq.symm
         · intro j hj
           have hj' : j < ts.length := by simpa only [hAnn.length_eq] using hj

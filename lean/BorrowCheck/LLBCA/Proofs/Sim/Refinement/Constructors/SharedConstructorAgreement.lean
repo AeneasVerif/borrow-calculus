@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA
 
 private theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_cons_inv
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {α : Option BC.LftVar} {σ : BC.Value} {T : String} {n : Nat}
+    {α : Option Lifetime} {σ : BC.Value} {T : String} {n : Nat}
     {τs fields : List BC.Value}
     (h : BC.SharedSubtype D Δ Γ (.mutLoan α σ) (.cons T n τs fields)) :
     BC.LftDead Γ α ∧ BC.SharedSubtype D Δ Γ σ (.cons T n τs fields) :=
@@ -16,7 +16,7 @@ private theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_cons_inv
 
 private theorem _root_.BorrowCheck.BC.SharedSubtype.shrLoan_cons_inv
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {α : Option BC.LftVar} {σ : BC.Value} {T : String} {n : Nat}
+    {α : Option Lifetime} {σ : BC.Value} {T : String} {n : Nat}
     {τs fields : List BC.Value}
     (h : BC.SharedSubtype D Δ Γ (.shrLoan α σ) (.cons T n τs fields)) :
     BC.SharedSubtype D Δ Γ σ (.cons T n τs fields) :=
@@ -45,7 +45,7 @@ private theorem constructorTag_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
       constructorTag D w = some n → constructorTag D v = some n)
     (motive_2 := fun _ _ _ _ _ => True)
   case fnPtr =>
-    intro Γ Γ' v₀ v₁ n C C' τs τs' τ τ' βs hv₀ hv₁ _ _ _ _ _ _ _ _ hD _ k hk
+    intro Γ Γ' v₀ v₁ n C C' τs τs' τ τ' βs hv₀ hv₁ _ _ _ _ _ _ _ _ _ _ hD _ k hk
     subst hv₁
     simp [constructorTag] at hk
   case refl =>

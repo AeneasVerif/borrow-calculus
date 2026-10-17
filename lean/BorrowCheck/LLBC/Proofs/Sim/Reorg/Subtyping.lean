@@ -520,31 +520,12 @@ theorem fields_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Λ : Finset LoanId}
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
     exact (hproperties i (by omega)).2.2
 
-private theorem header_args {D : BC.DeclCtx} {δ : BC.TyVarCtx}
-    {T : String} {αs αs' : List (Option BC.LftVar)} {ts ts' : List BC.Value}
-    (h₀ : (BC.Value.adt T αs ts).WellFormedL D δ)
-    (h₁ : (BC.Value.adt T αs' ts').WellFormedL D δ)
-    (hc : BC.Compat D (.adt T αs ts) (.adt T αs' ts')) :
-    List.Forall₂ (BC.Compat D) ts ts' := by
-  have hshape : ts.map BC.Value.shape = ts'.map BC.Value.shape := by
-    simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using hc.toShape
-  have hlen : ts.length = ts'.length := by simpa only [List.length_map] using congrArg List.length hshape
-  apply List.forall₂_of_length_eq_of_get hlen
-  intro i hi hi'
-  have he : ts[i].shape = ts'[i].shape := by
-    have hget := congrArg (fun xs : List BC.Shape => xs[i]?) hshape
-    simpa [List.getElem?_eq_getElem, hi, hi'] using hget
-  exact BC.Compat.ofShapeRec ((BC.Value.WellFormedL.adt_iff.mp h₀).2 _ (List.getElem_mem hi))
-    ((BC.Value.WellFormedL.adt_iff.mp h₁).2 _ (List.getElem_mem hi')) he
-
 private theorem header_annotations {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {T : String} {αs αs' : List (Option BC.LftVar)} {ts ts' ts_l : List BC.Value}
+    {T : String} {αs : List (Option BC.LftVar)} {ts ts' ts_l : List BC.Value}
     (hD : D.WellFormed) (hw : (BC.Value.adt T αs ts).WellFormedL D Δ.toBC)
-    (hc : BC.Compat D (.adt T αs ts) (.adt T αs' ts'))
+    (hargs : List.Forall₂ (BC.Compat D) ts ts')
     (hr : List.Forall₂ (fun τ τ_l => BC.Compat D (τ.subst Δ.layoutSubst) τ_l) ts ts_l) :
     List.Forall₂ (fun τ τ_l => BC.Compat D (τ.subst Δ.layoutSubst) τ_l) ts' ts_l := by
-  have hw' := (BC.Compat.wellFormedL_iff hD hc).mp hw
-  have hargs := header_args hw hw' hc
   apply List.forall₂_of_length_eq_of_get (hargs.length_eq.symm.trans hr.length_eq)
   intro i hi' hil
   have hi : i < ts.length := by simpa only [hargs.length_eq] using hi'
@@ -1142,7 +1123,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hσ := Call.compat_subst (σ := Δ.layoutSubst) hD ha.arityOk hc
     have hfull : BC.Compat D ((BC.Value.shrBorrow α τ).subst Δ.layoutSubst)
         ((BC.Value.shrBorrow β τ').subst Δ.layoutSubst) := by
-      simp only [BC.Value.subst]
+      simp only [BC.Value.subst, layout_rename]
       exact .shrBorrow rfl rfl hσ
     have hr' : ToLLBC D Δ (.deadShrBorrow β τ₀ τ') w := by
       rw [ToLLBC.cases_iff] at hr
@@ -1343,8 +1324,10 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       hctor₀.ofCons hd (by simp)
     have hheadComp : BC.Compat D
         (.adt T (List.replicate Td.lifetimes.length none) ts)
-        (.adt T (αs'.getD (List.replicate Td.lifetimes.length none)) ts') :=
-      .adt rfl rfl (by rw [List.length_replicate, length_coe]; exact ha'.symm) hlents hargs
+        (.adt T ((αs'.getD (List.replicate Td.lifetimes.length none)).map BC.LftVar.ofOpt) ts') :=
+      .adt (αs := List.replicate Td.lifetimes.length none)
+        (by simp only [List.map_replicate, BC.LftVar.ofOpt_none]) rfl
+        (by rw [List.length_replicate]; exact ha'.symm) hlents hargs
     have hhead₁ := (hheadComp.wellFormedL_iff hD).mp hhead₀
     have hargList : List.Forall₂ (BC.Compat D) ts ts' := by
       apply List.forall₂_of_length_eq_of_get hlents
@@ -1363,7 +1346,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hOld := hr
     rw [ToLLBC.cases_iff] at hr
     obtain ⟨ts_l, ws, rfl, hAnn, hvals⟩ := hr
-    have hAnn' := header_annotations hD hhead₀ hheadComp hAnn
+    have hAnn' := header_annotations hD hhead₀ hargList hAnn
     obtain ⟨ws', hr', hc, hmems'⟩ :=
       fields_transfer (Λ := Λ) (.adt T tag ts_l) hlen hvals hmems
         (fun i hi {wi} hmi hri => ih i hi hmi hri (hweak.2.1.get (List.getElem?_eq_getElem hi)))
@@ -1372,9 +1355,8 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intro i hi hi'
       have hiv : i < vs.length := by simpa only [List.length_map] using hi
       have hiv' : i < vs'.length := by simpa only [List.length_map] using hi'
-      have hcomp := BC.Compat.ofShapeRec (hmems _ (List.getElem_mem hiv)).root.layout.bcWf
-        (hmems' _ (List.getElem_mem hiv')).root.layout.bcWf
-        ((hsubs i hiv).toBC_shape hD (hweak.2.1.get (List.getElem?_eq_getElem hiv)))
+      have hcomp :=
+        ((hsubs i hiv).weak_compat hD (hweak.2.1.get (List.getElem?_eq_getElem hiv))).2
       simpa only [List.get_eq_getElem, List.getElem_map] using hcomp
     have hctor₁ := cons_wf_transport hD hctor₀ hargList hfields
     have hrel : ToLLBC D Δ (.adt T tag cons' αs' ts' vs') (.adt T tag ts_l ws') := by
@@ -1388,7 +1370,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | false =>
           cases αs' with
           | none => cases hshape'.mpr rfl
-          | some as => simpa only [Value.toBC, Option.getD_some] using hhead₁
+          | some as => simpa only [Value.toBC, Option.getD_some, coeLft_eq_map] using hhead₁
       | true => simpa only [Value.toBC] using hctor₁
     · simp only [Value.AnnotationsWf]
       exact ⟨(BC.Value.WellFormedL.adt_iff.mp hhead₁).2, fun u hu => (hmems' u hu).root.annotations⟩
@@ -1436,7 +1418,7 @@ theorem subtyped_sequence_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       subst v'
       exact ⟨w, hr, ValueChange.refl D Λ w, hm⟩
   | cons τ ts ih =>
-      obtain ⟨vi, hsub, hto, hrest⟩ := hs
+      obtain ⟨vi, hsub, hto, -, hrest⟩ := hs
       obtain ⟨wi, hri, hci, hmi⟩ := subtype_value hsub hD hm hr hweak
       obtain ⟨w', hr', hc', hm'⟩ := ih hrest hmi hri (hsub.weak_compat hD hweak).1
       exact ⟨w', hr', hci.trans hc' Finset.subset_union_left, hm'⟩

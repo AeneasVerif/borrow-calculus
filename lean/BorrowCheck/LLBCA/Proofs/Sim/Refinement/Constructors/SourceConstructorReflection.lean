@@ -9,6 +9,10 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 namespace BorrowCheck.LLBCA
 
+@[simp] private theorem map_toFree?_map_ofOpt (αs : List (Option Lifetime)) :
+    (αs.map BC.LftVar.ofOpt).map BC.LftVar.toFree? = αs := by
+  simp only [List.map_map, Function.comp_def, BC.LftVar.toFree?_ofOpt, List.map_id']
+
 private theorem source_refines_symbolic_or_conditional_eq
     {D : BC.DeclCtx} {Γ : BC.LftCtx} {old new : BC.Value}
     (h : BC.SourceConstructorRefines D Γ old new)
@@ -220,7 +224,8 @@ private theorem source_constructor_reflection_exact
               obtain ⟨new, rfl, hc⟩ := hcf.resLoan_some_inv
               simp only [Value.sharedCore] at hmax
               have hbn : ¬ BC.LftDead bases.ctx (some b₀) := fun hd => hd.not_live hv.2.2.1
-              obtain ⟨hα, hβ, hp, hcurrent, hf⟩ := hmax.live_reserved_current hv.2.1 hbn
+              obtain ⟨hα, hβ, hp, hcurrent, hf⟩ :=
+                hmax.live_reserved_current (α := some a₀) (β := some b₀) (β' := some β) hv.2.1 hbn
               have hchild := (child.sharedCore_shared D Δ _ hw.2.2.2.1).trans
                 hwf.declsWf hw.2.2.2.1 hcurrent
               have hread : Read (.resLoan true ℓ a₀ (some α) p child true b₀ β f ts) [PathElem.loan] child :=
@@ -243,9 +248,10 @@ private theorem source_constructor_reflection_exact
               simp only [Value.toBC] at hcf
               obtain ⟨new, rfl, hc⟩ := hcf.resBorrow_some_inv
               simp only [Value.sharedCore] at hmax
-              obtain ⟨hα, hβ, hf, hcurrent⟩ := hmax.resBorrow_components hv.2.2.2.1
+              obtain ⟨hα, hβ, hf, hcurrent⟩ :=
+                hmax.resBorrow_components (α := some a₀) (β := some b₀) (α' := some a) hv.2.2.2.1
               simp only [Value.cyclicSnapshot, Value.toBC, ↓reduceIte]
-              exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+              exact .resBorrow (α' := some a) (β' := some β) rfl rfl (.refl rfl) (.refl rfl)
                 (latestFuture_replicate_shared _
                   ((hb.rb (.base rfl rfl)).1.shared bases.ctx) hcurrent)
                 (.refl rfl)
@@ -371,14 +377,19 @@ private theorem source_constructor_reflection_exact
           simp only [Value.toBC] at hcf
           obtain ⟨new, rfl, hc⟩ := hcf.resBorrow_some_inv
           have htargetLive := (hcf.initial_supportRec hwf.declsWf
-            (by have h := hw.toBC; simp only [Value.toBC] at h; exact h)).1 bases.ctx
+            (by
+              have h := hw.toBC
+              have hc : BC.Value.LCv [] _ := BC.Value.ClosedIn.toLCv (hw.weak hwf.declsWf).toBC_closed
+              simp only [Value.toBC] at h hc
+              exact ⟨hc, h⟩)).1 bases.ctx
             (toBC_allLive (hw.weak hwf.declsWf) hv (by simp only [Value.toBC]))
           have htyped := hw.2.2.toSharedRec hwf.declsWf hw.2.1.toBC
           have hhold := (hw.2.1.shared_toBC hwf.declsWf).trans hwf.declsWf hw.2.1 htyped
           simp only [Value.sharedCore] at hmax
           have hchildRB := (child.sharedCore_shared D Δ _ hw.2.1).trans hwf.declsWf hw.2.1 hmax
           have hlold : (BC.Value.mutBorrow (some β) f p).AllValidLifetimes bases.ctx :=
-            (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hv.2.1, hv.2.2.2.2, hv.2.2.2.1⟩)
+            (BC.Value.AllValidLifetimes.ofUnfoldStep
+              ⟨BC.LftLiveOptV_free.mpr hv.2.1, hv.2.2.2.2, hv.2.2.2.1⟩)
           have hlcold : (BC.Value.mutBorrow (some β) f p).LCv [] := hlold.toLCv
           have hchild := SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
             hwf.declsWf hw.2.1 hv.2.2.1 hhold hlold htargetLive hchildRB
@@ -426,12 +437,13 @@ private theorem source_constructor_reflection_exact
   | adt T n cons as args vs =>
       have hcoreW := ((Value.adt T n cons as args vs).sharedCore_shared D Δ _ hw).wellFormed
         hwf.declsWf hw
-      simp only [Value.sharedCore] at hmax hcoreW
+      have hcoreCl := (hw.weak hwf.declsWf).sharedCore_closed
+      simp only [Value.sharedCore] at hmax hcoreW hcoreCl
       cases cons with
       | true =>
           simp only [Value.toBC] at hcf
           obtain ⟨fields, rfl, hlen, hc⟩ := hcf.cons_inv
-          obtain ⟨_, _, hargs, hfields⟩ := hmax.cons_components hwf.declsWf hcoreW
+          obtain ⟨_, _, hargs, hfields⟩ := hmax.cons_components hwf.declsWf hcoreW hcoreCl
           have hn : vs.length = fields.length := by simpa only [List.length_map] using hlen
           simp only [Value.cyclicSnapshot, Value.toBC, Bool.true_or, Bool.not_true, Bool.false_and,
             SnapTable.realizeFields_of_not bases _ (.inl rfl)]
@@ -463,16 +475,17 @@ private theorem source_constructor_reflection_exact
               obtain ⟨⟨Td, hT, hshape, hrest⟩, htail⟩ := hw
               cases hshape.mpr rfl
           | some as =>
-              simp only [Value.toBC] at hcf
-              simp only [Value.toBC, BC.Value.AllValidLifetimes] at htov
+              simp only [Value.toBC, coeLft_eq_map] at hcf
+              simp only [Value.toBC, coeLft_eq_map] at htov
               rcases hcf.adt_inv with he | ⟨c, fields, Td, he, hT, hidx, hlen, hc⟩
               · rw [he]
-                simpa only [Value.toBC] using snapshot_source_bound hwf.declsWf hw hv hb
+                simpa only [Value.toBC, coeLft_eq_map] using snapshot_source_bound hwf.declsWf hw hv hb
               · subst η
-                obtain ⟨_, hn, hargs, hfields⟩ := hmax.cons_components hwf.declsWf hcoreW
+                obtain ⟨_, hn, hargs, hfields⟩ := hmax.cons_components hwf.declsWf hcoreW hcoreCl
                 subst c
+                simp only [map_toFree?_map_ofOpt] at hlen hc
                 have hadtW := hw.toBC_V hwf.declsWf hv
-                simp only [Value.toBC] at hadtW
+                simp only [Value.toBC, coeLft_eq_map] at hadtW
                 obtain ⟨⟨Td', hT', hshape, hαs, hτs, hidx', htyped⟩, hvalues, hhead⟩ := hw
                 cases hT.unique hT'
                 obtain ⟨hlenV, hcompat, htypes⟩ := htyped (Td.fieldTypes n as args) rfl
@@ -494,8 +507,10 @@ private theorem source_constructor_reflection_exact
                   hwf.declsWf (Values.WellFormed.get hvalues i hiv) hcurrent
                 have hold := (htypes rfl i hiv hib).toSharedRec hwf.declsWf
                   (Values.WellFormed.get hvalues i hiv).toBC
-                have hlfield := BC.TypeDecl.fieldTypes_allLive hwf.declsWf hT htov.1 htov.2 _
-                  (List.getElem_mem hib)
+                have htov' := BC.Value.AllValidLifetimes_adt.mp htov
+                have hlfield := BC.TypeDecl.fieldTypes_allLive hwf.declsWf hT
+                  (fun α hα => BC.LftLiveOptV_ofOpt.mp (htov'.1 _ (List.mem_map_of_mem hα)))
+                  htov'.2 _ (List.getElem_mem hib)
                 have hread : Read (.adt T n false (some as) args vs) [PathElem.field i] vs[i] :=
                   .fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl (.base rfl rfl)
                 have hbound := Value.source_constructor_reflection hwf hacyc (hr.append hread)

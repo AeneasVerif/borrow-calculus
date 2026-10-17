@@ -6,79 +6,76 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Operations.BodyPathWellForm
 
 namespace BorrowCheck.LLBCA.Call
 
-private theorem moveable_map {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx}
-    {σ : BC.Subst} {vs : List BC.Value}
-    (h : ∀ v ∈ vs, v.isMoveable D Δ → (v.subst σ).isMoveable D Δ') :
-    BC.Values.isMoveable D Δ vs →
-      BC.Values.isMoveable D Δ' (vs.map (BC.Value.subst σ)) := by
-  induction vs with
-  | nil => intro hm; trivial
-  | cons v vs ih =>
-      intro hm
-      exact ⟨h v (List.mem_cons_self ..) hm.1,
-        ih (fun w hw => h w (List.mem_cons_of_mem _ hw)) hm.2⟩
-
-private theorem moveableSel_map {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx}
-    {σ : BC.Subst} {vs : List BC.Value}
-    (h : ∀ v ∈ vs, v.isMoveable D Δ → (v.subst σ).isMoveable D Δ') :
-    ∀ C, BC.Values.isMoveableSel D Δ vs C →
-      BC.Values.isMoveableSel D Δ' (vs.map (BC.Value.subst σ)) C := by
-  induction vs with
-  | nil => intro C hm; trivial
-  | cons v vs ih =>
-      intro C hm
-      cases C with
-      | nil => trivial
-      | cons b bs =>
-          exact ⟨fun hb => h v (List.mem_cons_self ..) (hm.1 hb),
-            ih (fun w hw => h w (List.mem_cons_of_mem _ hw)) bs hm.2⟩
-
 theorem moveable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.Subst}
     (hvars : ∀ a, BC.TyVarMove Δ a → (σ.applyTy a).isMoveable D Δ') :
     ∀ {v : BC.Value}, v.isMoveable D Δ → (v.subst σ).isMoveable D Δ' := by
-  intro v
-  induction v using BC.Value.induct with
-  | lit l => intro h; simp only [BC.Value.subst, BC.Value.isMoveable]
-  | symbolic s l => intro h; simp only [BC.Value.subst, BC.Value.isMoveable]
-  | ifThenElse s v₀ v₁ ih₀ ih₁ =>
-      intro h
-      simp only [BC.Value.subst, BC.Value.isMoveable]
-      exact ⟨ih₀ h.1, ih₁ h.2⟩
-  | var a => intro h; simpa only [BC.Value.subst, BC.Subst.applyTy] using hvars a h
-  | tuple vs ih =>
-      intro h
-      simp only [BC.Value.subst, BC.Value.isMoveable]
-      exact moveable_map ih h
-  | mutBorrow α p c ihp ihc => intro h; simp only [BC.Value.subst, BC.Value.isMoveable]
-  | shrBorrow α τ ih => intro h; simp only [BC.Value.subst, BC.Value.isMoveable]
-  | resBorrow α p β f ihp ihf => intro h; simp only [BC.Value.subst, BC.Value.isMoveable]
-  | resLoan α p c β f ihp ihc ihf =>
-      intro h
-      obtain ⟨rfl, rfl, hf⟩ := h
-      simp only [BC.Value.subst, BC.Value.isMoveable, Option.map_none, true_and]
-      exact ihf hf
-  | mutLoan α τ ih =>
-      intro h
-      obtain ⟨rfl, hm⟩ := h
-      simp only [BC.Value.subst, BC.Value.isMoveable, Option.map_none]
-      exact ⟨trivial, ih hm⟩
-  | shrLoan α τ ih =>
-      intro h
-      obtain ⟨rfl, hm⟩ := h
-      simp only [BC.Value.subst, BC.Value.isMoveable, Option.map_none]
-      exact ⟨trivial, ih hm⟩
-  | box τ ih => intro h; simp only [BC.Value.subst, BC.Value.isMoveable]
-  | adt T αs τs ih =>
-      intro h
-      obtain ⟨T_d, C, hd, hm, hs⟩ := h
-      simp only [BC.Value.subst, BC.Value.isMoveable]
-      exact ⟨T_d, C, hd, hm, moveableSel_map ih C hs⟩
-  | cons T n τs υs ihτ ihυ =>
-      intro h
-      simp only [BC.Value.subst, BC.Value.isMoveable]
-      exact moveable_map ihυ h
-  | bot τ ih => intro h; simp only [BC.Value.subst, BC.Value.isMoveable]
-  | fnPtr τs τ ihs ih => intro h; simp only [BC.Value.subst, BC.Value.isMoveable]
+  intro v h
+  induction h with
+  | lit hv => subst hv; simp only [BC.Value.subst]; exact .lit rfl
+  | var hv ha =>
+      subst hv
+      simpa only [BC.Value.subst, BC.Subst.applyTy] using hvars _ ha
+  | symbolic hv => subst hv; simp only [BC.Value.subst]; exact .symbolic rfl
+  | mutBorrow hv =>
+      subst hv
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
+      exact .mutBorrow rfl
+  | shrBorrow hv =>
+      subst hv
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
+      exact .shrBorrow rfl
+  | resBorrow hv =>
+      subst hv
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
+      exact .resBorrow rfl
+  | box hv => subst hv; simp only [BC.Value.subst]; exact .box rfl
+  | bot hv => subst hv; simp only [BC.Value.subst]; exact .bot rfl
+  | fnPtr hv => subst hv; simp only [BC.Value.subst]; exact .fnPtr rfl
+  | ifThenElse hv _ _ ih₀ ih₁ =>
+      subst hv
+      simp only [BC.Value.subst]
+      exact .ifThenElse rfl ih₀ ih₁
+  | tuple hv _ ih =>
+      subst hv
+      simp only [BC.Value.subst]
+      refine .tuple rfl fun i hi => ?_
+      simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi)
+  | cons hv _ ih =>
+      subst hv
+      simp only [BC.Value.subst]
+      refine .cons rfl fun k hk => ?_
+      simpa only [List.getElem_map] using ih k (by simpa only [List.length_map] using hk)
+  | adt hv hd hm _ ih =>
+      subst hv
+      simp only [BC.Value.subst, map_ofOpt_rename]
+      refine .adt rfl hd hm fun j hj hC => ?_
+      have hj' := hj
+      simp only [List.length_map] at hj'
+      simpa only [List.getElem_map] using ih j hj' hC
+  | @mutLoan _ α τ hv hα _ ih =>
+      subst hv
+      cases α with
+      | none =>
+          simp only [BC.Value.subst, BC.LftVar.map_rename_bind, Option.map_none]
+          exact .mutLoan (α := none) rfl rfl ih
+      | some a => cases hα
+  | @shrLoan _ α τ hv hα _ ih =>
+      subst hv
+      cases α with
+      | none =>
+          simp only [BC.Value.subst, BC.LftVar.map_rename_bind, Option.map_none]
+          exact .shrLoan (α := none) rfl rfl ih
+      | some a => cases hα
+  | @resLoan _ α β τ_p τ_c τ_f hv hα hβ _ ih =>
+      subst hv
+      cases α with
+      | none =>
+          cases β with
+          | none =>
+              simp only [BC.Value.subst, BC.LftVar.map_rename_bind, Option.map_none]
+              exact .resLoan (α := none) (β := none) rfl rfl rfl ih
+          | some b => cases hβ
+      | some a => cases hα
 
 theorem callee_moveable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {v : BC.Value}
@@ -141,7 +138,7 @@ theorem callee_copy_subst {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
       simpa only [List.getElem_map] using ih i (by simpa using hi)
   | shrLoan hv hs ih =>
       subst hv
-      simp only [BC.Value.subst]
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
       exact .shrLoan rfl ih
   | fnPtr hv ho =>
       subst hv; subst ho

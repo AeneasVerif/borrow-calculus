@@ -11,17 +11,17 @@ namespace BorrowCheck.LLBCA.Call
 
 private theorem opt_rename_valid {Ξ Γ : BC.LftCtx} {f : Lifetime → Lifetime}
     (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (f α)) {α : Option BC.LftVar}
-    (h : BC.LftLiveOpt Ξ α) : BC.LftLiveOpt Γ (α.map (BC.LftVar.rename f)) := by
-  rcases α with _ | (β | b)
-  · exact h
-  · exact hlive β h
-  · exact h.elim
+    (h : BC.LftLiveOptV Ξ α) : BC.LftLiveOptV Γ (α.map (BC.LftVar.rename f)) := by
+  obtain ⟨a, rfl, ha⟩ := h
+  refine ⟨a.map f, BC.LftVar.map_rename_ofOpt f a, ?_⟩
+  cases a with
+  | none => trivial
+  | some β => exact hlive β ha
 
 private theorem list_subst_valid {Ξ Γ : BC.LftCtx} {σ : BC.Subst} {τs : List BC.Value}
     (h : ∀ τ ∈ τs, τ.AllValidLifetimes Ξ → (τ.subst σ).AllValidLifetimes Γ)
-    (ha : BC.Values.AllValidLifetimes Ξ τs) :
-    BC.Values.AllValidLifetimes Γ (τs.map (BC.Value.subst σ)) := by
-  rw [BC.Values.allValid_iff] at ha ⊢
+    (ha : ∀ τ ∈ τs, τ.AllValidLifetimes Ξ) :
+    ∀ υ ∈ τs.map (BC.Value.subst σ), υ.AllValidLifetimes Γ := by
   intro υ hυ
   obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hυ
   exact h τ hτ (ha τ hτ)
@@ -33,14 +33,14 @@ private theorem allValid_subst_gen {Ξ Γ : BC.LftCtx} (τ : BC.Value) :
   induction τ using BC.Value.induct with
   | symbolic s l =>
       intro σ _ _ _
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes_symbolic]
   | ifThenElse s left right ihl ihr =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes_ifThenElse] at h ⊢
       exact ⟨ihl σ hlive hvars h.1, ihr σ hlive hvars h.2⟩
   | lit l =>
       intro σ _ _ _
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes_lit]
   | fnPtr n C τs τ ihs ih =>
       -- TODO(open-binders): `subst` goes under the binder with `σ.shift`; opening the
       -- substituted body commutes with `σ` only for closed `σ`-types
@@ -52,52 +52,52 @@ private theorem allValid_subst_gen {Ξ Γ : BC.LftCtx} (τ : BC.Value) :
       simpa only [BC.Value.subst, BC.Subst.applyTy] using hvars a
   | tuple τs ih =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes_tuple] at h ⊢
       exact list_subst_valid (fun τ' hτ' => ih τ' hτ' σ hlive hvars) h
   | mutBorrow α τ_p τ_c ihp ihc =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes_mutBorrow] at h ⊢
       exact ⟨opt_rename_valid hlive h.1, ihp σ hlive hvars h.2.1, ihc σ hlive hvars h.2.2⟩
   | resLoan α p c β f ihp ihc ihf =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes_resLoan] at h ⊢
       exact ⟨opt_rename_valid hlive h.1, opt_rename_valid hlive h.2.1,
         ihp σ hlive hvars h.2.2.1, ihc σ hlive hvars h.2.2.2.1, ihf σ hlive hvars h.2.2.2.2⟩
   | resBorrow α p β f ihp ihf =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes_resBorrow] at h ⊢
       exact ⟨opt_rename_valid hlive h.1, opt_rename_valid hlive h.2.1,
         ihp σ hlive hvars h.2.2.1, ihf σ hlive hvars h.2.2.2⟩
   | shrBorrow α τ ih =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes_shrBorrow] at h ⊢
       exact ⟨opt_rename_valid hlive h.1, ih σ hlive hvars h.2⟩
   | mutLoan α τ ih =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes_mutLoan] at h ⊢
       exact ⟨opt_rename_valid hlive h.1, ih σ hlive hvars h.2⟩
   | shrLoan α τ ih =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes_shrLoan] at h ⊢
       exact ⟨opt_rename_valid hlive h.1, ih σ hlive hvars h.2⟩
   | box τ ih =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes_box] at h ⊢
       exact ih σ hlive hvars h
   | adt T αs τs ih =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes_adt] at h ⊢
       refine ⟨?_, list_subst_valid (fun τ' hτ' => ih τ' hτ' σ hlive hvars) h.2⟩
       intro α ha
       obtain ⟨β, hb, rfl⟩ := List.mem_map.mp ha
       exact opt_rename_valid hlive (h.1 β hb)
   | cons T n τs υs ihτ ihυ =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes_cons] at h ⊢
       exact list_subst_valid (fun υ hυ => ihυ υ hυ σ hlive hvars) h
   | bot τ ih =>
       intro σ _ _ _
-      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes_bot]
 
 theorem allValid_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
     (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))
@@ -105,24 +105,19 @@ theorem allValid_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
     ∀ {τ : BC.Value}, τ.AllValidLifetimes Ξ → (τ.subst σ).AllValidLifetimes Γ :=
   fun {τ} h => allValid_subst_gen τ σ hlive hvars h
 
-
-
-
-
-
 private theorem opt_rename_live {Ξ Γ : BC.LftCtx} {f : Lifetime → Lifetime}
     (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (f α)) {α : Option BC.LftVar}
-    (h : BC.LftLiveNonempty Ξ α) : BC.LftLiveNonempty Γ (α.map (BC.LftVar.rename f)) := by
-  rcases α with _ | (β | b)
-  · exact h
-  · exact hlive β h
-  · exact h.elim
+    (h : BC.LftLiveNonemptyV Ξ α) : BC.LftLiveNonemptyV Γ (α.map (BC.LftVar.rename f)) := by
+  obtain ⟨a, rfl, ha⟩ := h
+  refine ⟨a.map f, BC.LftVar.map_rename_ofOpt f a, ?_⟩
+  cases a with
+  | none => exact ha.elim
+  | some β => exact hlive β ha
 
 private theorem list_subst_live {Ξ Γ : BC.LftCtx} {σ : BC.Subst} {τs : List BC.Value}
     (h : ∀ τ ∈ τs, τ.AllLiveLifetimes Ξ → (τ.subst σ).AllLiveLifetimes Γ)
-    (ha : BC.Values.AllLiveLifetimes Ξ τs) :
-    BC.Values.AllLiveLifetimes Γ (τs.map (BC.Value.subst σ)) := by
-  rw [BC.Values.allLive_iff] at ha ⊢
+    (ha : ∀ τ ∈ τs, τ.AllLiveLifetimes Ξ) :
+    ∀ υ ∈ τs.map (BC.Value.subst σ), υ.AllLiveLifetimes Γ := by
   intro υ hυ
   obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hυ
   exact h τ hτ (ha τ hτ)
@@ -134,14 +129,14 @@ private theorem allLive_subst_gen {Ξ Γ : BC.LftCtx} (τ : BC.Value) :
   induction τ using BC.Value.induct with
   | symbolic s l =>
       intro σ _ _ _
-      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes]
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes_symbolic]
   | ifThenElse s left right ihl ihr =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes_ifThenElse] at h ⊢
       exact ⟨ihl σ hlive hvars h.1, ihr σ hlive hvars h.2⟩
   | lit l =>
       intro σ _ _ _
-      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes]
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes_lit]
   | fnPtr n C τs τ ihs ih =>
       -- TODO(open-binders): `subst` goes under the binder with `σ.shift`; opening the
       -- substituted body commutes with `σ` only for closed `σ`-types
@@ -153,52 +148,52 @@ private theorem allLive_subst_gen {Ξ Γ : BC.LftCtx} (τ : BC.Value) :
       simpa only [BC.Value.subst, BC.Subst.applyTy] using hvars a
   | tuple τs ih =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes_tuple] at h ⊢
       exact list_subst_live (fun τ' hτ' => ih τ' hτ' σ hlive hvars) h
   | mutBorrow α τ_p τ_c ihp ihc =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes_mutBorrow] at h ⊢
       exact ⟨opt_rename_live hlive h.1, ihp σ hlive hvars h.2.1, ihc σ hlive hvars h.2.2⟩
   | resLoan α p c β f ihp ihc ihf =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes_resLoan] at h ⊢
       exact ⟨opt_rename_live hlive h.1, opt_rename_live hlive h.2.1,
         ihp σ hlive hvars h.2.2.1, ihc σ hlive hvars h.2.2.2.1, ihf σ hlive hvars h.2.2.2.2⟩
   | resBorrow α p β f ihp ihf =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes_resBorrow] at h ⊢
       exact ⟨opt_rename_live hlive h.1, opt_rename_live hlive h.2.1,
         ihp σ hlive hvars h.2.2.1, ihf σ hlive hvars h.2.2.2⟩
   | shrBorrow α τ ih =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes_shrBorrow] at h ⊢
       exact ⟨opt_rename_live hlive h.1, ih σ hlive hvars h.2⟩
   | mutLoan α τ ih =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes_mutLoan] at h ⊢
       exact ⟨opt_rename_live hlive h.1, ih σ hlive hvars h.2⟩
   | shrLoan α τ ih =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes_shrLoan] at h ⊢
       exact ⟨opt_rename_live hlive h.1, ih σ hlive hvars h.2⟩
   | box τ ih =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes_box] at h ⊢
       exact ih σ hlive hvars h
   | adt T αs τs ih =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes_adt] at h ⊢
       refine ⟨?_, list_subst_live (fun τ' hτ' => ih τ' hτ' σ hlive hvars) h.2⟩
       intro α ha
       obtain ⟨β, hb, rfl⟩ := List.mem_map.mp ha
       exact opt_rename_live hlive (h.1 β hb)
   | cons T n τs υs ihτ ihυ =>
       intro σ hlive hvars h
-      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes] at h ⊢
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes_cons] at h ⊢
       exact list_subst_live (fun υ hυ => ihυ υ hυ σ hlive hvars) h
   | bot τ ih =>
       intro σ _ _ _
-      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes]
+      simp only [BC.Value.subst, BC.Value.AllLiveLifetimes_bot]
 
 theorem allLive_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
     (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))
@@ -355,8 +350,8 @@ theorem callee_allLive_subst {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     -- (the `AllLiveLifetimes` analogue of `BC.Value.AllValidLifetimes.mapOpt`), which is
     -- not available upstream (REQUEST in reports/par-D-journal.md).
     sorry
-  · rw [hfallback a ha, BC.Value.AllLiveLifetimes]
-    trivial
+  · rw [hfallback a ha]
+    exact BC.Value.AllLiveLifetimes_var.mpr trivial
 
 theorem env_allValid_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst} {Ω : BC.Env}
     (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))

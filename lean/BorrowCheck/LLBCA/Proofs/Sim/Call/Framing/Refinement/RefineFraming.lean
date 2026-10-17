@@ -38,7 +38,8 @@ theorem physical_view_frameTransport
       BC.Subtype D Δ.toBC Ξ Α w.toBC v.toBC := by
     intro Ξ Α
     rw [htow, hto]
-    exact .consAdt rfl rfl hT hα.symm rfl (fun j hj => .refl rfl)
+    exact .consAdt rfl (by rw [coeLft_eq_map]) hT
+      (by simpa only [coeLft_eq_map, List.length_map] using hα.symm) rfl (fun j hj => .refl rfl)
       hc rfl rfl (fun i hi => .refl rfl)
   have hi :=
     hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb
@@ -188,7 +189,7 @@ theorem refinePlace_frameTransport
         (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) σ) :=
       .shrBorrow rfl rfl (.refl rfl) hlocal.2.1
     have hal_w : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) σ) :=
-      (by rw [BC.Value.AllValidLifetimes]; exact ⟨hal.1, hal.2.2.2⟩)
+      (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨BC.LftLiveOptV_free.mpr hal.1, hal.2.2.2⟩)
     obtain ⟨v, π', hpe, hview, hlv⟩ :=
       placeEval_shared_subtype hwf hinv.borrowDepAcyclic hacc_w (.immut rfl rfl) _
         hview_w (.deref :: Q) rfl (.shrBorrow (some α₀) σ) rfl
@@ -203,18 +204,18 @@ theorem refinePlace_frameTransport
         (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) τ₀) :=
       .shrBorrow rfl rfl (.refl rfl) (.refl rfl)
     have hal_i : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) τ₀) :=
-      (by rw [BC.Value.AllValidLifetimes]; exact ⟨hal.1, hal.2.1⟩)
+      (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨BC.LftLiveOptV_free.mpr hal.1, hal.2.1⟩)
     have hw_i : BC.Value.WellFormedV D Δ.toBC (.shrBorrow (some α₀) τ₀) :=
       ⟨hal_i.toLCv, BC.Value.WellFormedL.shrBorrow_iff.mpr hlocal.2.2.1.toL⟩
     have hbelow : BC.SharedSubtype D Δ.toBC Γ
         (.shrBorrow (some α₀) τ₀) (.shrBorrow (some α₀) σ) :=
-      .shrBorrow rfl rfl (.refl rfl) hlocal.2.1
+      .shrBorrow (α := some α₀) (β := some α₀) rfl rfl (.refl rfl) hlocal.2.1
     have hwrite_w : BC.Write (.shrBorrow (some α₀) σ) (.deref :: Pi_b)
         (.cons T c τs (T_d.fieldTypes c αs τs)) (.shrBorrow (some α₀) σ') :=
-      .derefShrBorrow rfl rfl rfl hwr_b
+      .derefShrBorrow (α := some α₀) rfl rfl rfl hwr_b
     obtain ⟨Ω₁, w, η, hprep, hrw, hvw, hη₀, hη, hvalid, hfrozen, hctor⟩ :=
       shared_access_preparation_supported hinv hread hview_i hw_i hal_i hal_w
-        hbelow hacc_w hT hc hpe' hwrite_w
+        hbelow (by rw [← coeLft_eq_map]; exact hacc_w) hT hc hpe' hwrite_w
     obtain ⟨τ₁, hr₁, hs₁, hbelow₁⟩ :=
       hprep.preparation.visible_shared_spine hread hspine
     have heq := hrw.det hr₁

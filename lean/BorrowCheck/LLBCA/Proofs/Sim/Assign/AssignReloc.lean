@@ -1258,7 +1258,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     Value.WellFormed.write_pres hwf_w' hreverse
       hreadBot hwf_v
       (by simpa [Value.toBC, BC.Value.shape] using hvShape)
-      hnoBot (Value.UnfoldedPath.write hwrite hpath)
+      hnoBot (Value.UnfoldedPath.write hwrite hpath) hwf.declsWf
   have hal_w : w.AllValidLifetimes Γ :=
     Value.AllValidLifetimes.write hal_w' hreverse hal_v
   have hbindingsWf :

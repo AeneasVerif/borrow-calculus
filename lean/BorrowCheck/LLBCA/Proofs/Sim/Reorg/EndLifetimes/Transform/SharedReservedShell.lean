@@ -110,6 +110,7 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
   have hc : ∀ {σ}, CompatType D (s.wrap source) σ → CompatType D (s.wrap target) σ := by
     intro σ hc
     exact BC.Compat.ofShapeRec ht.toBC (hc.wellFormedL_target hD hs)
+      (ht.weak hD).toBC_closed ((BC.Compat.closed_iff hD hc).mp (hs.weak hD).toBC_closed)
       ((s.shape h).trans hc.toShape)
   cases hv with
   | resLoan he ha hb hp hi hm hsub =>
@@ -155,12 +156,12 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
   | shrLoanRight hτ hi =>
       exact .shrLoanRight hτ (s.sharedView hD h hs ht hΓ hi)
   | resLoanDeadRight hτ hd hp hf hi =>
-      have hsmall := resLoanRight_rank hτ
+      have hsmall := resLoanRight_rank_ofOpt hτ
       simp only [hτ, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst hτ
       exact .resLoanDeadRight rfl hd hp hf (s.sharedView hD h hs ht hΓ hi)
   | resBorrowRight hτ hi =>
-      have hsmall := resBorrowRight_rank hτ
+      have hsmall := resBorrowRight_rank_ofOpt hτ
       simp only [hτ, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst hτ
       exact .resBorrowRight rfl (s.sharedView hD h hs ht hΓ hi)

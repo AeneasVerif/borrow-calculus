@@ -84,7 +84,7 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hi := ih (hr.append (.virtualMutLoan rfl rfl (.base rfl rfl))) hP
       have hf := (weak_latestFuture hw.2.2.1.toL (fun _x _hx => ⟨(hw.2.2.2 _x _hx).1.toL, (hw.2.2.2 _x _hx).2⟩)).2
       simp only [Value.toBC]
-      exact (hi.trans hw.2.1).trans (BC.Compat.mutLoan rfl hf.symm).symm
+      exact (hi.trans hw.2.1).trans (BC.Compat.mutLoan (α := some _) rfl hf.symm).symm
   | enterFakeMutLoan hv hp ih =>
       subst hv
       have hi := ih (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl))) hP

@@ -171,7 +171,8 @@ private theorem bcWrite_mutBorrow_inv {α : Option Lifetime}
   cases h with
   | derefMutBorrow hv hprojs hout hinner =>
       injection hv with hα hτp hσ
-      subst hα; subst hτp; subst hσ
+      rw [BC.LftVar.monadLift_inj] at hα
+      subst hα hτp hσ
       injection hprojs with _ hPi
       subst hPi
       exact ⟨_, hout, hinner⟩
@@ -185,7 +186,8 @@ private theorem bcWrite_shrBorrow_inv {α : Option Lifetime}
   cases h with
   | derefShrBorrow hv hprojs hout hinner =>
       injection hv with hα hσ
-      subst hα; subst hσ
+      rw [BC.LftVar.monadLift_inj] at hα
+      subst hα hσ
       injection hprojs with _ hPi
       subst hPi
       exact ⟨_, hout, hinner⟩
@@ -199,7 +201,8 @@ private theorem bcWrite_mutLoan_inv {α : Option Lifetime}
   cases h with
   | mutLoan hv hprojs hout hinner =>
       injection hv with hα hσ
-      subst hα; subst hσ
+      rw [BC.LftVar.monadLift_inj] at hα
+      subst hα hσ
       injection hprojs with _ hPi
       subst hPi
       exact ⟨_, hout, hinner⟩
@@ -213,7 +216,8 @@ private theorem bcWrite_shrLoan_inv {α : Option Lifetime}
   cases h with
   | shrLoan hv hprojs hout hinner =>
       injection hv with hα hσ
-      subst hα; subst hσ
+      rw [BC.LftVar.monadLift_inj] at hα
+      subst hα hσ
       injection hprojs with _ hPi
       subst hPi
       exact ⟨_, hout, hinner⟩
@@ -296,14 +300,15 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | h m decrV =>
   intro Γ Ω V pre ρ root P k v π T T_d αs τs hwf hacyc hVsub hVcard hT hcap hroot hpl hrel hal hzr
   generalize htarget : BC.Value.adt T αs τs = target at hrel
+  rw [coeLft_eq_map] at htarget
   induction hrel generalizing pre ρ root P k π with
   | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
       cases htarget.trans ht
   | adt hv hτ hT' hlenα hlenτ hcompat hm' hfields hlen htyping ih =>
       subst hv
       injection (htarget.trans hτ) with hTT hα hτs
-      subst hTT
-      cases hα
+      rw [BC.LftVar.map_ofOpt_inj] at hα
+      subst hTT hα
       cases hτs
       obtain rfl := BC.DeclCtx.HasTypeDecl.unique hT' hT
       refine ⟨_, _, _, _, _, π, hm', hpl,
@@ -409,7 +414,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         hwf hacyc (Env.ZeroReach.insert_subset hVsub hread_l hloanId)
         (le_refl _) hT hcap hroot
         (hpl.then_empty (.cyclicMutLoan rfl hborrow (.base rfl rfl)))
-        hrelC halC
+        (by rw [coeLft_eq_map]; exact hrelC) halC
         (Env.ZeroReach.jump hzr hborrow rfl hloanId)
   | activatedResLoan | activatedResBorrow | cyclicResBorrow
   | resLoanDeadRight | resBorrowRight =>
@@ -447,7 +452,7 @@ private theorem Place.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 private theorem bcSharedSubtype_mutLoan_cons
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {α : Option BC.LftVar} {σ : BC.Value} {T : String} {c : Nat}
+    {α : Option Lifetime} {σ : BC.Value} {T : String} {c : Nat}
     {τs fields : List BC.Value}
     (h : BC.SharedSubtype D Δ.toBC Γ (.mutLoan α σ) (.cons T c τs fields)) :
     BC.LftDead Γ α ∧ BC.SharedSubtype D Δ.toBC Γ σ (.cons T c τs fields) :=
@@ -742,8 +747,8 @@ private theorem UpdateViewOutcome.map {D : BC.DeclCtx} {Δ : TyVarCtx}
 private def _root_.BorrowCheck.BC.Value.BlockedAdtAccess (Γ : LftCtx) : BC.Value → Prop
   | .lit _ | .var _ | .bot _ | .resBorrow .. => True
   | .mutBorrow none _ _ | .shrBorrow none _ => True
-  | .mutLoan α _ => ¬ BC.LftDead Γ α
-  | .resLoan α .. => BC.LftDead Γ α
+  | .mutLoan α _ => ¬ BC.LftDead Γ (BC.LftVar.toFree? α)
+  | .resLoan α .. => BC.LftDead Γ (BC.LftVar.toFree? α)
   | _ => False
 
 private theorem _root_.BorrowCheck.BC.Access.not_from_blocked
@@ -753,9 +758,13 @@ private theorem _root_.BorrowCheck.BC.Access.not_from_blocked
     (hb : source.BlockedAdtAccess Γ) : False := by
   cases ha with
   | base hp ht hPi => subst source; exact hb
-  | enterMutableLoan hv hd hp hPi hi => subst hv; exact hb hd
+  | enterMutableLoan hv hd hp hPi hi =>
+      subst hv
+      simp only [BC.Value.BlockedAdtAccess, BC.LftVar.toFree?_monadLift] at hb
+      exact hb hd
   | enterReservedLoan hv hl hk hp hPi hi =>
       subst hv
+      simp only [BC.Value.BlockedAdtAccess, BC.LftVar.toFree?_monadLift] at hb
       exact hl.not_dead hb
   | derefBox hv hp hPi hi | derefMutBorrow hv hp hPi hk hi
   | derefSharedBorrow hv hp hPi hk hi | enterSharedLoan hv hk hp hPi hi
@@ -780,7 +789,10 @@ private theorem bcWrite_resLoan_inv {a b : Option Lifetime} {p c f value out : B
     ∃ current, out = .resLoan a p current b f ∧ BC.Write c Pi value current := by
   cases h with
   | resLoan hv hp hout hi =>
-      cases hv; cases hp; subst hout
+      injection hv with ha' hp' hc' hb' hf'
+      rw [BC.LftVar.monadLift_inj] at ha' hb'
+      subst ha' hp' hc' hb' hf'
+      cases hp; subst hout
       exact ⟨_, rfl, hi⟩
   | base hp hout => cases hp
   | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | mutLoan hv | shrLoan hv
@@ -851,18 +863,19 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
             exact fun hd => hd.not_live hl.2.1)).elim
   | virtualMutLoan a₀ a child f ts =>
       exact (ha.not_from_blocked (by
-        simp only [Value.toBC, BC.Value.BlockedAdtAccess]
+        simp only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.toFree?.eq_1]
         exact fun hd => hd.not_live hl.2.1)).elim
   | cyclicResLoan vis ℓ Α_c b₀ b f ts child =>
       cases vis with
       | false => exact ((hw.2.1 rfl).not_live hl.2.1).elim
       | true =>
           exact (ha.not_from_blocked (by
-            simp only [Value.toBC, BC.Value.BlockedAdtAccess]
+            simp only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.toFree?.eq_1]
             exact fun hd => hd.not_live hl.2.1)).elim
   | activatedResLoan a p c b f child =>
       exact (ha.not_from_blocked (by
-        simpa only [Value.toBC, BC.Value.BlockedAdtAccess] using hw.1)).elim
+        simpa only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.toFree?_monadLift]
+          using hw.1)).elim
   | deadMutBorrow a τ_p_0 p τ_c_0 c =>
       have hd : BC.LftDead Γ a := hw.2.1
       have hla : BC.LftLiveOpt Γ a := hl.1
@@ -952,13 +965,15 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases res with
           | false =>
               exact (ha.not_from_blocked (by
-                simp only [Value.toBC, BC.Value.BlockedAdtAccess]
+                simp only [Value.toBC, BC.Value.BlockedAdtAccess, BC.LftVar.toFree?_monadLift]
                 exact fun hd => (hd.leDead hw.2.1).not_live hl.2.2.1)).elim
           | true =>
               simp only [Value.toBC] at ha hwrite
               cases ha with
               | enterReservedLoan hv hα hk hP hPi ha =>
-                  cases hv; subst P; subst Pi
+                  injection hv with ha' hp' hc' hb' hf'
+                  rw [BC.LftVar.monadLift_inj] at ha' hb'
+                  subst ha' hp' hc' hb' hf'; subst P; subst Pi
                   obtain ⟨out, rfl, hchildWrite⟩ := bcWrite_resLoan_inv hwrite
                   have hresult := updateView_of_access hD hw.2.2.2.1 hl.2.2.2.2.1
                     (hclosed.child (e := .loan) trivial rfl) rfl ha hchildWrite
@@ -984,7 +999,9 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
           simp only [Value.toBC] at ha hwrite
           cases ha with
           | enterSharedLoan hv hk hP hPi ha =>
-              cases hv; subst P; subst Pi
+              injection hv with ha' hc'
+              rw [BC.LftVar.monadLift_inj] at ha'
+              subst ha' hc'; subst P; subst Pi
               obtain ⟨out, rfl, hchildWrite⟩ := bcWrite_shrLoan_inv hwrite
               have hresult := updateView_of_access hD hw.2 hl.2
                 (hclosed.child (e := .loan) trivial rfl) rfl ha hchildWrite
@@ -1000,7 +1017,9 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.toBC] at ha hwrite
       cases ha with
       | enterMutableLoan hv hd hP hPi ha =>
-          cases hv; subst P; subst Pi
+          injection hv with ha' hc'
+          rw [BC.LftVar.monadLift_inj] at ha'
+          subst ha' hc'; subst P; subst Pi
           obtain ⟨out, rfl, hchildWrite⟩ := bcWrite_mutLoan_inv hwrite
           have hresult := updateView_of_access (v := child) hD hw hl.2
             (hclosed.child (e := .loan) trivial rfl) rfl ha hchildWrite
@@ -1406,7 +1425,8 @@ theorem PhysicalViewUpdatePlaceResult.refines
       BC.Subtype D Δ.toBC Γ' Α' w.toBC v.toBC := by
     intro Γ' Α'
     rw [htow, hto]
-    exact .consAdt rfl rfl hT ha.symm rfl (fun _ _ => .refl rfl)
+    exact .consAdt rfl (by rw [coeLft_eq_map]) hT
+      (by simpa only [coeLft_eq_map, List.length_map] using ha.symm) rfl (fun _ _ => .refl rfl)
       hc rfl rfl (fun i hi => .refl rfl)
   have hinv' :=
     hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb

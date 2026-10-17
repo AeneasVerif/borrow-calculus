@@ -288,8 +288,8 @@ private theorem bc_forget_loan_inner {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   cases h with
   | symbolic hv | ifThenElse hv => cases hv
   | mutLoan hv hi hd =>
-      injection hv with hα hτ
-      subst hα; subst hτ
+      injection hv with _ hτ
+      subst hτ
       exact hi
   | var hv => cases hv
   | box hv => cases hv

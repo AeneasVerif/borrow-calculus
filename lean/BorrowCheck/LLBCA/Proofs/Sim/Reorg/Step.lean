@@ -175,7 +175,7 @@ private theorem bindings_toBCWithSymbols_wellFormed
     ∀ p ∈ (Ω.toBCWithSymbols σ).bindings, p.2.WellFormedL D Δ.toBC := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-  exact (bindings_toBC_wellFormed hw q hq).substSymbols σ
+  exact (bindings_toBC_wellFormed hw q hq).substSymbols (bindings_toBC_lcv hw q hq) σ
 
 theorem reorganization_subtype_simWithSymbols {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}

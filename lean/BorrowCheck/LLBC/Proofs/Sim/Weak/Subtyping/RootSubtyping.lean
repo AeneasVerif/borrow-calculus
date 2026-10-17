@@ -134,7 +134,8 @@ theorem RootSubtypes.mutBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {�
       have hw := hs.read (EnvRead.base (π := ⟨π.pos, []⟩) hv (.base rfl rfl))
       have hw' := hw.subtype hs.declsWf hsub
       exact ⟨⟨π.pos, P⟩, β₀, β, σ₀, σ, w, .base hv hread,
-        BC.Compat.ofShapeRec (hw.read hread).2.2.1.toL (hw'.read hr).2.2.1.toL hshape⟩
+        BC.Compat.ofShapeRec (hw.read hread).2.2.1.toL (hw'.read hr).2.2.1.toL
+          (hw.read hread).2.2.1.closed (hw'.read hr).2.2.1.closed hshape⟩
 
 theorem RootSubtypes.mutBorrow_target_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
@@ -151,7 +152,8 @@ theorem RootSubtypes.mutBorrow_target_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {�
       have hw := hs.read (EnvRead.base (π := ⟨π.pos, []⟩) hl (.base rfl rfl))
       have hw' := hw.subtype hs.declsWf hsub
       exact ⟨⟨π.pos, P⟩, β₀, β, σ₀, σ, w, .base hv' hread,
-        BC.Compat.ofShapeRec (hw.read hr).2.2.1.toL (hw'.read hread).2.2.1.toL hshape.symm⟩
+        BC.Compat.ofShapeRec (hw.read hr).2.2.1.toL (hw'.read hread).2.2.1.toL
+          (hw.read hr).2.2.1.closed (hw'.read hread).2.2.1.closed hshape.symm⟩
 
 private theorem RootSubtypes.reservedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω') {π : Path} {v : Value}

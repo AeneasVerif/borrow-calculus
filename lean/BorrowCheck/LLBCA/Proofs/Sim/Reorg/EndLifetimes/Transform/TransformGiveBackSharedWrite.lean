@@ -32,18 +32,19 @@ private theorem Value.SharedTransform.box_sharedView {Δ : TyVarCtx}
           (Value.box source).toBC.shape := by
       simpa [Value.toBC, BC.Value.shape] using
         congrArg BC.Shape.box h.shape
-    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ
+    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (htargetWf.weak hD).toBC_closed
+      ((BC.Compat.closed_iff hD hcompat).mp (hsourceWf.weak hD).toBC_closed)
       (hwrapShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
+      have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.box_sharedView hD hsourceWf htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
+      have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl (h.box_sharedView hD hsourceWf htargetWf hΓΓ' hi)
@@ -110,18 +111,19 @@ private theorem Value.SharedTransform.var_sharedView {Δ : TyVarCtx}
         (Value.var name target).toBC.shape =
           (Value.var name source).toBC.shape := by
       simp [Value.toBC, BC.Value.shape]
-    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ
+    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (htargetWf.weak hD).toBC_closed
+      ((BC.Compat.closed_iff hD hcompat).mp (hsourceWf.weak hD).toBC_closed)
       (hwrapShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
+      have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.var_sharedView hD name htargetWf hsourceWf hΓΓ' hi)
   | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
+      have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl (h.var_sharedView hD name htargetWf hsourceWf hΓΓ' hi)
@@ -271,18 +273,19 @@ private theorem Value.SharedTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
         (Value.fakeMutLoan α target).toBC.shape =
           (Value.fakeMutLoan α source).toBC.shape := by
       simpa [Value.toBC, BC.Value.shape] using h.shape
-    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ
+    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (htargetWf.weak hD).toBC_closed
+      ((BC.Compat.closed_iff hD hcompat).mp (hsourceWf.weak hD).toBC_closed)
       (hwrapShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
+      have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.fakeMutLoan_sharedView hD α hsourceWf htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
+      have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl (h.fakeMutLoan_sharedView hD α hsourceWf htargetWf hΓΓ' hi)
@@ -399,13 +402,13 @@ private theorem Value.SharedTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
+      have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (h.cyclicMutBorrow_sharedView ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
+      have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl
@@ -515,12 +518,12 @@ private theorem Value.SharedTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
+      have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.virtualMutLoan_sharedView α₀ α τ_f τs htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
+      have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl (h.virtualMutLoan_sharedView α₀ α τ_f τs htargetWf hΓΓ' hi)
@@ -630,12 +633,12 @@ private theorem Value.SharedTransform.bot_sharedView {Δ : TyVarCtx}
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
+      have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.bot_sharedView τ_b hΓΓ' hi)
   | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
+      have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl (h.bot_sharedView τ_b hΓΓ' hi)
@@ -760,18 +763,19 @@ private theorem Value.SharedTransform.mutBorrow_sharedView {Δ : TyVarCtx}
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p target).toBC.shape =
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p source).toBC.shape := by
       simpa [Value.toBC, BC.Value.shape] using h.shape
-    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ
+    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (htargetWf.weak hD).toBC_closed
+      ((BC.Compat.closed_iff hD hcompat).mp (hsourceWf.weak hD).toBC_closed)
       (hwrapShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
+      have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hsourceWf htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
+      have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl (h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hsourceWf htargetWf hΓΓ' hi)
@@ -897,18 +901,19 @@ private theorem Value.SharedTransform.shrLoan_sharedView {Δ : TyVarCtx}
       cases vis with
       | false => simpa only [Value.toBC] using h.shape
       | true => simpa [Value.toBC, BC.Value.shape] using h.shape
-    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ
+    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (htargetWf.weak hD).toBC_closed
+      ((BC.Compat.closed_iff hD hcompat).mp (hsourceWf.weak hD).toBC_closed)
       (hwrapShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
+      have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.shrLoan_sharedView hD vis ℓ α hsourceWf htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
+      have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl (h.shrLoan_sharedView hD vis ℓ α hsourceWf htargetWf hΓΓ' hi)
@@ -1052,18 +1057,19 @@ private theorem Value.SharedTransform.tuple_sharedView {Δ : TyVarCtx}
     have hsourceShape :
         (Value.tuple vs).toBC.shape = σ.shape :=
       hcompat.toShape
-    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ
+    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (htargetWf.weak hD).toBC_closed
+      ((BC.Compat.closed_iff hD hcompat).mp (hsourceWf.weak hD).toBC_closed)
       (htupleShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
+      have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.tuple_sharedView hlookup hD hsourceWf htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
+      have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl (h.tuple_sharedView hlookup hD hsourceWf htargetWf hΓΓ' hi)
@@ -1241,18 +1247,19 @@ private theorem Value.SharedTransform.adt_sharedView {Δ : TyVarCtx}
     have hsourceShape :
         (Value.adt T n? cons αs τs vs).toBC.shape = σ.shape :=
       hcompat.toShape
-    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ
+    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (htargetWf.weak hD).toBC_closed
+      ((BC.Compat.closed_iff hD hcompat).mp (hsourceWf.weak hD).toBC_closed)
       (hadtShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
+      have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf (h.adt_sharedView hlookup hD hsourceWf htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
+      have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl (h.adt_sharedView hlookup hD hsourceWf htargetWf hΓΓ' hi)
@@ -1439,19 +1446,20 @@ private theorem Value.SharedTransform.tuples_sharedView {Δ : TyVarCtx}
     have hsourceShape :
         (Value.tuple vs).toBC.shape = σ.shape :=
       hcompat.toShape
-    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ
+    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (htargetWf.weak hD).toBC_closed
+      ((BC.Compat.closed_iff hD hcompat).mp (hsourceWf.weak hD).toBC_closed)
       (htupleShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
+      have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (Value.SharedTransform.tuples_sharedView hlen hcomponents hD hsourceWf htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
+      have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl
@@ -1600,19 +1608,20 @@ private theorem Value.SharedTransform.adts_sharedView {Δ : TyVarCtx}
     have hsourceShape :
         (Value.adt T n? cons αs τs vs).toBC.shape = σ.shape :=
       hcompat.toShape
-    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ
+    exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (htargetWf.weak hD).toBC_closed
+      ((BC.Compat.closed_iff hD hcompat).mp (hsourceWf.weak hD).toBC_closed)
       (htupleShape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
-      have hsmall := resLoanRight_rank ht
+      have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (Value.SharedTransform.adts_sharedView hlen hcomponents hD hsourceWf htargetWf hΓΓ' hi)
   | resBorrowRight ht hi =>
-      have hsmall := resBorrowRight_rank ht
+      have hsmall := resBorrowRight_rank_ofOpt ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
       exact .resBorrowRight rfl
@@ -1752,6 +1761,7 @@ private theorem Value.SharedTransform.ifThenElse_sharedView {Δ : TyVarCtx}
       CompatType D (.ifThenElse s b target other₀ other) σ := by
     intro σ hc
     exact BC.Compat.ofShapeRec ht.toBC (hc.wellFormedL_target hD hs)
+      (ht.weak hD).toBC_closed ((BC.Compat.closed_iff hD hc).mp (hs.weak hD).toBC_closed)
       ((h.ifThenElse_shape s b other₀ other).trans hc.toShape)
   cases hview with
   | ifThenElseTrue hv hτ hi hpin =>
@@ -1767,13 +1777,13 @@ private theorem Value.SharedTransform.ifThenElse_sharedView {Δ : TyVarCtx}
   | shrLoanRight hτ hi =>
       exact .shrLoanRight hτ (h.ifThenElse_sharedView hD s b other₀ other hs ht hΓ hi)
   | resLoanDeadRight hτ hd hp hf hi =>
-      have hsmall := resLoanRight_rank hτ
+      have hsmall := resLoanRight_rank_ofOpt hτ
       simp only [hτ, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
       subst hτ
       exact .resLoanDeadRight rfl hd hp hf
         (h.ifThenElse_sharedView hD s b other₀ other hs ht hΓ hi)
   | resBorrowRight hτ hi =>
-      have hsmall := resBorrowRight_rank hτ
+      have hsmall := resBorrowRight_rank_ofOpt hτ
       simp only [hτ, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst hτ
       exact .resBorrowRight rfl

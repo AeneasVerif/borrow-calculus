@@ -25,16 +25,23 @@ private theorem weak_future {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 private theorem weak_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
     {T : String} {Td : BC.TypeDecl} {tag : Nat} {cons : Bool}
-    {αs? : Option (List (Option Lifetime))} {αs : List (Option BC.LftVar)}
+    {αs? : Option (List (Option Lifetime))} {αs : List (Option Lifetime)}
     {ts : List BC.Value} {vs : List Value}
     (h : (Value.adt T tag cons αs? ts vs).WeakWellFormed D Δ)
     (hd : D.HasTypeDecl T Td) (ha : αs.length = Td.lifetimes.length) :
-    BC.Compat D (Value.adt T tag cons αs? ts vs).toBC (.adt T αs ts) := by
+    BC.Compat D (Value.adt T tag cons αs? ts vs).toBC (.adt T (αs.map BC.LftVar.ofOpt) ts) := by
   have hbc := h.toBC
+  have hcl := h.toBC_closed
   obtain ⟨⟨Td', hd', hshape, hα, ht, hn, hfields⟩, hvs, hargs⟩ := h
   cases hd'.unique hd
+  have hfoldCl : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).Closed := by
+    refine ⟨fun α hα => ?_, values_closedIn_of_forall fun τ hτ => (hargs τ hτ).closed⟩
+    obtain ⟨a, -, rfl⟩ := List.mem_map.mp hα
+    exact BC.LftVar.closedIn_ofOpt [] a
   apply BC.Compat.ofShapeRec hbc
-    (BC.Value.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, ha.symm, ht.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩)
+    (BC.Value.WellFormedL.adt_iff.mpr
+      ⟨⟨Td, hd, by simpa only [List.length_map] using ha.symm, ht.symm⟩,
+        (fun _x _hx => (hargs _x _hx).toL)⟩) hcl hfoldCl
   cases cons with
   | false =>
       cases αs? with
@@ -86,7 +93,9 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       apply BC.Compat.ofShapeRec hw.toBC
         (BC.Value.WellFormedL.ifThenElse_iff.mpr
           ⟨hc.symm.trans (hw.2.2.1.trans hcOther),
-            (hc.wellFormedL_iff hD).mp hw.1.toBC, hwo⟩)
+            (hc.wellFormedL_iff hD).mp hw.1.toBC, hwo⟩) hw.toBC_closed
+        ⟨(BC.Compat.closed_iff hD hc).mp hw.1.toBC_closed,
+          (BC.Compat.closed_iff hD hcOther).mp hw.2.1.closed⟩
       simpa only [Value.toBC, if_true, BC.Value.shape] using hc.toShape
   | ifThenElseFalse hv ht hpin hi ih =>
       subst hv; subst ht
@@ -96,7 +105,9 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       apply BC.Compat.ofShapeRec hw.toBC
         (BC.Value.WellFormedL.ifThenElse_iff.mpr
           ⟨hcOther.symm.trans (hw.2.2.1.symm.trans hc), hwo,
-            (hc.wellFormedL_iff hD).mp hw.1.toBC⟩)
+            (hc.wellFormedL_iff hD).mp hw.1.toBC⟩) hw.toBC_closed
+        ⟨(BC.Compat.closed_iff hD hcOther).mp hw.2.1.closed,
+          (BC.Compat.closed_iff hD hc).mp hw.1.toBC_closed⟩
       simpa only [Value.toBC, Bool.false_eq_true, if_false, BC.Value.shape] using hcOther.toShape
   | var hv ht hc =>
       subst hv; subst ht
@@ -148,7 +159,9 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
         (hs.toCompatRec hD (BC.Value.WellFormedL.mutLoan_iff.mpr ht))
       cases vis with
       | false => simpa only [Value.toBC] using hc'
-      | true => simpa only [Value.toBC] using BC.Compat.mutLoan (α := BC.LftVar.ofOpt (some α)) rfl hc'
+      | true =>
+          simp only [Value.toBC]
+          exact BC.Compat.mutLoan (α := some α) rfl hc'
   | cyclicMutLoan hv hm hs =>
       rename_i Γ v τ vis ℓ A α β base view ts
       subst hv
@@ -162,7 +175,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv
       obtain ⟨ht, hc⟩ := weak_future hw.2.2.1.toL (fun _x _hx => ⟨(hw.2.2.2 _x _hx).1.toL, (hw.2.2.2 _x _hx).2⟩) hm
       simp only [Value.toBC]
-      exact .mutLoan rfl ((BC.Compat.mutLoan rfl hc.symm).symm.trans
+      exact .mutLoan (α := some _) rfl ((BC.Compat.mutLoan rfl hc.symm).symm.trans
         (hs.toCompatRec hD (BC.Value.WellFormedL.mutLoan_iff.mpr ht)))
   | fakeMutLoan hv ht hl hs ih =>
       subst hv; subst ht
@@ -172,7 +185,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv
       have hc := (weak_latestFuture hw.2.2.1.toL (fun _x _hx => ⟨(hw.2.2.2 _x _hx).1.toL, (hw.2.2.2 _x _hx).2⟩)).2
       simp only [Value.toBC]
-      exact .mutLoan rfl (hc.symm.trans ((compat_view hw.2.1).symm.trans (ih hw.1)))
+      exact .mutLoan (α := some _) rfl (hc.symm.trans ((compat_view hw.2.1).symm.trans (ih hw.1)))
   | fakeMutLoanSkip hv hs ih =>
       subst hv
       simp only [Value.toBC]
@@ -252,7 +265,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
             ((BC.Compat.resBorrow rfl (.refl rfl)).symm.trans (hs.toCompatRec hD hwr))
       | true =>
           simp only [Value.toBC]
-          exact (BC.Compat.resBorrow rfl
+          exact (BC.Compat.resBorrow (α := some _) rfl
             (.mutBorrow rfl rfl hf hlatest)).trans
             ((BC.Compat.resBorrow rfl (.refl rfl)).symm.trans (hs.toCompatRec hD hwr))
   | cyclicResBorrow hv ht hge hm hc hs =>
@@ -309,7 +322,9 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
         (hs.toCompatRec hD (BC.Value.WellFormedL.mutLoan_iff.mpr ht))
       cases vis with
       | false => simpa only [Value.toBC] using hc'
-      | true => simpa only [Value.toBC] using BC.Compat.mutLoan (α := some β) rfl hc'
+      | true =>
+          simp only [Value.toBC]
+          exact BC.Compat.mutLoan (α := some β) rfl hc'
   | activatedResLoan hv ht hd hp hs hbody ih =>
       subst hv; subst ht
       obtain ⟨hmeta, hwv, hview⟩ := hw
@@ -336,17 +351,16 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact (ih hw).trans
         (BC.Compat.resLoan rfl hpc hcf (BC.Compat.mutLoan rfl hcf.symm).symm).symm
 
-/-- **Gap (RULE-CHANGE REQUEST R-B2, reports/par-B-journal.md).** The view chosen by
-    `SharedSubtypeVT` is well formed up to closedness (`toBC_compat_weak`), but nothing
-    makes it closed: the bottom and layout rules relate annotations only up to `Compat`
-    (see `LLBCA/Proofs/Typing/SubtypeClosednessCounterexample.lean`). Isolates the uses where the weak
-    invariant needs the view to be a closed `BC.Value.WellFormed`. -/
-theorem SharedSubtypeVT.wellFormed_weak_gap {D : BC.DeclCtx} {Δ : TyVarCtx}
+/-- The view chosen by `SharedSubtypeVT` from a weakly well-formed value is well formed:
+    it is compatible with the (closed, well-formed) BC image of the value
+    (`toBC_compat_weak`), and compatibility preserves closedness. -/
+theorem SharedSubtypeVT.wellFormed_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) : τ.WellFormed D Δ.toBC :=
   BC.Value.WellFormed.iff_closed_L.mpr
-    ⟨sorry, (BC.Compat.wellFormedL_iff hD (h.toBC_compat_weak hD hw)).mp hw.toBC⟩
+    ⟨(BC.Compat.closed_iff hD (h.toBC_compat_weak hD hw)).mp hw.toBC_closed,
+      (BC.Compat.wellFormedL_iff hD (h.toBC_compat_weak hD hw)).mp hw.toBC⟩
 
 theorem SharedSubtypeVT.compatible_from_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γwf : BC.LftCtx} {v : Value} {w : LLBC.Value} {τ : BC.Value}
@@ -395,13 +409,11 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       obtain ⟨hwChild, hcChild⟩ := ih hw.1
       have hwOtherL := (BC.Compat.wellFormedL_iff hD hcOther).mp hw.2.1.toL
       have hwOther : BC.Value.WellFormed D Δ.toBC other' := by
-        /- RULE-CHANGE REQUEST R-B2 (reports/par-B-journal.md): the weak invariant requires the new
-           view to be closed; the copy rule only relates it to the old one by
-           compatibility / shared subtyping, which do not preserve closedness. -/
-        sorry
+        exact BC.Value.WellFormed.iff_closed_L.mpr
+          ⟨(BC.Compat.closed_iff hD hcOther).mp hw.2.1.closed, hwOtherL⟩
       have hnew : (Value.ifThenElse s b child' other' other').WeakWellFormed D Δ :=
         ⟨hwChild, hwOther, hcChild.symm.trans (hw.2.2.1.trans hcOther), .refl rfl, hwOther⟩
-      refine ⟨hnew, BC.Compat.ofShapeRec hw.toBC hnew.toBC ?_⟩
+      refine ⟨hnew, BC.Compat.ofShapeRec hw.toBC hnew.toBC hw.toBC_closed hnew.toBC_closed ?_⟩
       cases b with
       | false =>
           simpa only [Value.toBC, Bool.false_eq_true, if_false, BC.Value.shape] using hcOther.toShape
@@ -414,11 +426,9 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       subst hv; subst hv'
       obtain ⟨hτs, -, f_d, hf, ⟨n₀, κs₀, hc⟩, hlτ, hc₀, hw₀⟩ := hw
       have hc' := hsub.toCompatRec hD hw₀.toL
-      refine ⟨⟨hτs, ?_, f_d, hf, ⟨n₀, κs₀, (hc.trans hc₀.symm).trans hc'⟩, hlτ, hc', hw₀⟩, ?_⟩
-      · /- RULE-CHANGE REQUEST R-B2 (reports/par-B-journal.md): the weak invariant requires the new
-           visible type to be closed; the copy rule only makes it a shared supertype
-           of the pinned one, and shared subtyping does not preserve closedness. -/
-        sorry
+      refine ⟨⟨hτs, ?_, f_d, hf, ⟨n₀, κs₀, hc.1, (hc.2.trans hc₀.symm).trans hc'⟩, hlτ, hc', hw₀⟩, ?_⟩
+      · exact BC.Value.WellFormed.iff_closed_L.mpr
+          ⟨(BC.Compat.closed_iff hD hc').mp hw₀.closed, (hc'.wellFormedL_iff hD).mp hw₀.toL⟩
       · simpa only [Value.toBC] using hc₀.symm.trans hc'
   | var hv hv' hcopy hc ih =>
       subst hv; subst hv'
@@ -432,11 +442,9 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       subst hv; subst hv'
       rename_i _ _ _ _ _ _ τ'
       have hτ : BC.Value.WellFormed D Δ.toBC τ' := by
-        /- RULE-CHANGE REQUEST R-B2 (reports/par-B-journal.md): the weak invariant requires the new
-           view to be closed; the copy rule only makes it a shared supertype of the
-           old one (so it is `WellFormedL`), and shared subtyping does not preserve
-           closedness. -/
-        sorry
+        have hcτ := hs.toCompatRec hD hw.2.1.toL
+        exact BC.Value.WellFormed.iff_closed_L.mpr
+          ⟨(BC.Compat.closed_iff hD hcτ).mp hw.2.1.closed, (hcτ.wellFormedL_iff hD).mp hw.2.1.toL⟩
       refine ⟨⟨.refl rfl, hτ, hτ⟩, ?_⟩
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (hw.1.symm.trans (hs.toCompatRec hD hw.2.1.toL))
@@ -472,7 +480,7 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       have hlast := (weak_latestFuture hw.2.2.1.toL (fun _x _hx => ⟨(hw.2.2.2 _x _hx).1.toL, (hw.2.2.2 _x _hx).2⟩)).2
       refine ⟨hw', ?_⟩
       simp only [Value.toBC]
-      exact .mutLoan rfl (hlast.symm.trans (hbase.symm.trans hc'))
+      exact .mutLoan (α := some _) rfl (hlast.symm.trans (hbase.symm.trans hc'))
   | fakeMutLoanSkip hv hc ih =>
       subst hv
       simp only [Value.WeakWellFormed] at hw

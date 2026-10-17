@@ -365,7 +365,7 @@ private theorem values_allValid_iff {Γ : BC.LftCtx} {τs : List BC.Value} :
     BC.Values.AllValidLifetimes Γ τs ↔ ∀ τ ∈ τs, τ.AllValidLifetimes Γ := by
   induction τs with
   | nil => simp [BC.Values.AllValidLifetimes]
-  | cons τ τs ih => simp [BC.Values.AllValidLifetimes, ih]
+  | cons τ τs ih => simp [BC.Values.AllValidLifetimes]
 
 
 

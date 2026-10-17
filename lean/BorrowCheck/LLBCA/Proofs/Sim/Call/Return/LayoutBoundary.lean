@@ -64,14 +64,17 @@ theorem actual_return_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
-  have hv := (hi.core.wellFormedAndLive.bindingsWf
-    (b, v) (Env.mem_bindings_of_mem_curFrame hm)).toBC
+  have hwv := hi.core.wellFormedAndLive.bindingsWf
+    (b, v) (Env.mem_bindings_of_mem_curFrame hm)
+  have hv := hwv.toBC
+  have hvc : v.toBC.LCv [] :=
+    BC.Value.ClosedIn.toLCv (hwv.weak hi.core.wellFormedAndLive.declsWf).toBC_closed
   cases b with
   | anon => simp at he
   | named x =>
       simp only [Option.some.injEq] at he
       subst q
-      exact hv.substSymbols ν
+      exact hv.substSymbols hvc ν
 
 theorem namespace_bindings_lcv {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {held : List Value} (hi : Env.SimInvariant D Δ Γ held Ω)

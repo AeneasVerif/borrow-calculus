@@ -73,26 +73,30 @@ theorem SubtypeTF.normalize_observation
   | resLoanLeft hs hpc hcf hcs hce hf hi =>
       subst hs
       rename_i a b p c f e
-      have hpos : 0 < sizeOf a := by
+      have hpos : 0 < sizeOf (LftVar.ofOpt a) := by
         cases a with
-        | none => simp
-        | some a => simp; omega
+        | none => simp [LftVar.ofOpt]
+        | some a => simp only [LftVar.ofOpt, Option.map_some, Option.some.sizeOf_spec]; omega
       have hrl := Value.WellFormed.resLoan_iff.mp hw
       have hfw := hrl.2.2.2.2.1
       have himage := hi.toSubtype.toShared hD
         (Value.WellFormed.mutLoan_iff.mpr ⟨hfw, hrl.2.2.2.2.2.2⟩)
       have hd := himage.constructor_mutLoan_dead rfl hlt ho.constructorHead
+      rw [LftVar.toFree?_monadLift] at hd
       cases b with
-      | some b => exact (LftLiveOpt.not_dead hl.unfoldStep.2.1 hd).elim
+      | some b => exact (LftLiveOpt.not_dead (LftLiveOptV_free.mp hl.unfoldStep.2.1) hd).elim
       | none =>
-          obtain rfl := hco.resLoan_empty_observer_var hl hrl.2.2.2.2.2.1
+          have hαn := hco.resLoan_empty_observer_var hl hrl.2.2.2.2.2.1
+          cases a with
+          | some a => simp at hαn
+          | none =>
           have hstep : Subtype D Δ Γ Α (.resLoan none p c none f) (.mutLoan none f) :=
             .transRule
               (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hcs (.refl rfl))
-              (.resLoanActivate rfl rfl .empty (hce.symm.trans hcf) hf)
+              (.resLoanActivate (β := none) rfl rfl .empty (hce.symm.trans hcf) hf)
           have hsw : (Value.mutLoan none f).WellFormed D Δ :=
             Value.WellFormed.mutLoan_iff.mpr ⟨hfw, LftVar.LC_none []⟩
-          have hsl : (Value.mutLoan none f).AllValidLifetimes Γ := (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨trivial, hl.unfoldStep.2.2.2.2⟩)
+          have hsl : (Value.mutLoan none f).AllValidLifetimes Γ := (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨LftLiveOptV_none, hl.unfoldStep.2.2.2.2⟩)
           have hforward := hstep.toShared hD hw
           obtain ⟨hn, ht, hb⟩ := hi.normalize_observation hD hsw hsl hlt (hco.mono hforward) ho
           exact ⟨.trans hstep hn, ht,
@@ -100,10 +104,10 @@ theorem SubtypeTF.normalize_observation
   | resBorrowLeft hs hd hi =>
       subst hs
       rename_i a b p f
-      have hpos : 0 < sizeOf a := by
+      have hpos : 0 < sizeOf (LftVar.ofOpt a) := by
         cases a with
-        | none => simp
-        | some a => simp; omega
+        | none => simp [LftVar.ofOpt]
+        | some a => simp only [LftVar.ofOpt, Option.map_some, Option.some.sizeOf_spec]; omega
       have hstep : Subtype D Δ Γ Α (.resBorrow a p b f) (.mutBorrow b f p) :=
         .resBorrowActivate rfl rfl hd
       have hsw : (Value.mutBorrow b f p).WellFormed D Δ := by

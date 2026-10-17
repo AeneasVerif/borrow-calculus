@@ -100,7 +100,7 @@ private theorem Env.resolveReserved_identity_weak
     have hheads_b := WeakHeads.reserved_transport hdb hrel_b.1 hrel_b.2.2.2
     have hwl' := hl'.weak_value hbindings₂
     have hwb' := hb'.weak_value hbindings₂
-    exact hs.reserved_heads hl₀ hb₀ hheads_l.1 hheads_b.2 hwl'.2.2.2.2.1.toL hwb'.1 hwb'.2.2.1.toL
+    exact hs.reserved_heads hl₀ hb₀ hheads_l.1 hheads_b.2 hwl'.2.2.2.2.1 hwb'.1 hwb'.2.2.1
   · intros; rename_i hl' hb'
     obtain ⟨ρ_l, vl, dl, hl₀, hdl, hrel_l, hne_l⟩ :=
       Env.resolveReserved_reserved_origin hs.loanUnique hs.borrowUnique
@@ -112,7 +112,7 @@ private theorem Env.resolveReserved_identity_weak
     have hheads_b := WeakHeads.reserved_transport hdb hrel_b.1 hrel_b.2.2.2
     have hwl' := hl'.weak_value hbindings₂
     have hwb' := hb'.weak_value hbindings₂
-    exact hs.cyclic_reserved_heads hl₀ hb₀ hheads_l.1 hheads_b.2 hwl'.2.1.toL hwb'.1 hwb'.2.1.toL
+    exact hs.cyclic_reserved_heads hl₀ hb₀ hheads_l.1 hheads_b.2 hwl'.2.1 hwb'.1 hwb'.2.1
 
 theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω')
@@ -130,9 +130,9 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
             exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
         | true =>
             simp only [Value.toBC]
-            exact (BC.Compat.resBorrow rfl
-              (.mutBorrow rfl rfl (.refl rfl) (.refl rfl))).trans
-              (BC.Compat.resBorrow rfl (.refl rfl)).symm
+            exact (BC.Compat.resBorrow (α := some α) (β := β) rfl
+              (.mutBorrow (α := β) (β := none) rfl rfl (.refl rfl) (.refl rfl))).trans
+              (BC.Compat.resBorrow (α := some α) (β := none) rfl (.refl rfl)).symm
       · intro e
         cases e with
         | var | deref | loan | bot | cycle | field | ifThenElse => rfl
@@ -176,7 +176,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hnew : (Value.resLoan res ℓ α₀ none p vc vis β₀ β f ts).WeakWellFormed D Δ := by
         simpa only [Value.WeakWellFormed] using hsource
       apply hw.weak_runtime_metadata hr hs hnew
-      · apply BC.Compat.ofShapeRec hsource.toBC hnew.toBC
+      · apply BC.Compat.ofShapeRec hsource.toBC hnew.toBC hsource.toBC_closed hnew.toBC_closed
         cases res with
         | false =>
             cases vis with
@@ -203,7 +203,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         · exact hsource.2.2.trans
             ((BC.Compat.mutLoan rfl (.refl rfl)).trans (BC.Compat.mutLoan rfl (.refl rfl)).symm)
       apply hw.weak_runtime_metadata hr hs hnew
-      · apply BC.Compat.ofShapeRec hsource.toBC hnew.toBC
+      · apply BC.Compat.ofShapeRec hsource.toBC hnew.toBC hsource.toBC_closed hnew.toBC_closed
         simp [Value.toBC, BC.Value.shape]
       · intro e
         cases e with

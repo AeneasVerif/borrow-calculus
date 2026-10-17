@@ -21,8 +21,8 @@ open scoped Classical
 
 /-- Only `γ` itself (or a dead lifetime) is below the fresh lifetime. -/
 theorem LftLe.freshBelow_to_fresh {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ.live)
-    {a b : Option LftVar} (hle : LftLe (Γ.freshBelow γ) a b) (hb : b = some (.free γ)) :
-    a = some (.free γ) ∨ LftDead (Γ.freshBelow γ) a := by
+    {a b : Option Lifetime} (hle : LftLe (Γ.freshBelow γ) a b) (hb : b = some γ) :
+    a = some γ ∨ LftDead (Γ.freshBelow γ) a := by
   induction hle with
   | refl h => exact Or.inl (h.trans hb)
   | assum hc =>
@@ -94,7 +94,7 @@ theorem LftCtx.freshBelowOn_live (Γ : LftCtx) (γ : Lifetime) :
 theorem LftCtx.killSet_freshBelow {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ.live) :
     (Γ.freshBelow γ).killSet {γ} = Γ := by
   have hbelow : ∀ β ∈ Γ.live,
-      ¬ LftLe (Γ.freshBelow γ) (some (.free β)) (some (.free γ)) := by
+      ¬ LftLe (Γ.freshBelow γ) (some β) (some γ) := by
     intro β hβ hle
     rcases LftLe.freshBelow_to_fresh hγ hle rfl with h | h
     · cases h
@@ -174,42 +174,42 @@ theorem Write.allValid {Γ : LftCtx} :
   | derefBox hv _ hout _ ih =>
       intro hn hτ
       subst hv hout
-      rw [Value.AllValidLifetimes] at hτ ⊢
+      rw [Value.AllValidLifetimes_box] at hτ ⊢
       exact ih hn hτ
   | derefMutBorrow hv _ hout _ ih =>
       intro hn hτ
       subst hv hout
-      rw [Value.AllValidLifetimes] at hτ ⊢
+      rw [Value.AllValidLifetimes_mutBorrow] at hτ ⊢
       exact ⟨hτ.1, hτ.2.1, ih hn hτ.2.2⟩
   | mutLoan hv _ hout _ ih =>
       intro hn hτ
       subst hv hout
-      rw [Value.AllValidLifetimes] at hτ ⊢
+      rw [Value.AllValidLifetimes_mutLoan] at hτ ⊢
       exact ⟨hτ.1, ih hn hτ.2⟩
   | derefShrBorrow hv _ hout _ ih =>
       intro hn hτ
       subst hv hout
-      rw [Value.AllValidLifetimes] at hτ ⊢
+      rw [Value.AllValidLifetimes_shrBorrow] at hτ ⊢
       exact ⟨hτ.1, ih hn hτ.2⟩
   | shrLoan hv _ hout _ ih =>
       intro hn hτ
       subst hv hout
-      rw [Value.AllValidLifetimes] at hτ ⊢
+      rw [Value.AllValidLifetimes_shrLoan] at hτ ⊢
       exact ⟨hτ.1, ih hn hτ.2⟩
   | resLoan hv _ hout _ ih =>
       intro hn hτ
       subst hv hout
-      rw [Value.AllValidLifetimes] at hτ ⊢
+      rw [Value.AllValidLifetimes_resLoan] at hτ ⊢
       exact ⟨hτ.1, hτ.2.1, hτ.2.2.1, ih hn hτ.2.2.2.1, hτ.2.2.2.2⟩
   | fieldTuple hv hget _ hout _ ih =>
       intro hn hτ
       subst hv hout
-      rw [Value.AllValidLifetimes] at hτ ⊢
+      rw [Value.AllValidLifetimes_tuple] at hτ ⊢
       exact Values.allValid_set (ih hn (Values.allValid_get hτ hget)) hτ
   | fieldCons hv hget _ hout _ ih =>
       intro hn hτ
       subst hv hout
-      rw [Value.AllValidLifetimes] at hτ ⊢
+      rw [Value.AllValidLifetimes_cons] at hτ ⊢
       exact Values.allValid_set (ih hn (Values.allValid_get hτ hget)) hτ
 
 private theorem Env.allValid_lookup {Γ : LftCtx} {Ω : Env} {i : Nat} {τ : Value}
@@ -230,17 +230,16 @@ theorem EnvWrite.allValid {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {τ_n : Value
     · exact hτ'
   · exact hΩ q hq
 
-private theorem LftDead.eq_none_of_valid {Γ : LftCtx} {α : Option LftVar}
+private theorem LftDead.eq_none_of_valid {Γ : LftCtx} {α : Option Lifetime}
     (hd : LftDead Γ α) (hv : LftLiveOpt Γ α) : α = none := by
   cases hd with
   | mem hn => exact absurd hv hn
   | empty => rfl
 
 private theorem LftLiveNonempty.freshBelow {Γ : LftCtx} {γ : Lifetime} :
-    ∀ {α : Option LftVar}, LftLiveNonempty Γ α → LftLiveNonempty (Γ.freshBelow γ) α
+    ∀ {α : Option Lifetime}, LftLiveNonempty Γ α → LftLiveNonempty (Γ.freshBelow γ) α
   | none, h => h.elim
-  | some (.free _), h => Finset.mem_insert_of_mem h
-  | some (.bound _), h => h.elim
+  | some _, h => Finset.mem_insert_of_mem h
 
 theorem Access.freshBelow {Γ : LftCtx} {γ : Lifetime} :
     ∀ {τ : Value} {ps : List Proj} {k : Capa} {τ' : Value} {ps' : PathElems},
@@ -252,12 +251,12 @@ theorem Access.freshBelow {Γ : LftCtx} {γ : Lifetime} :
   | derefBox hv h₁ h₂ _ ih =>
       intro hk hτ
       subst hv
-      rw [Value.AllValidLifetimes] at hτ
+      rw [Value.AllValidLifetimes_box] at hτ
       exact .derefBox rfl h₁ h₂ (ih hk hτ)
   | derefMutBorrow hv h₁ h₂ _ _ ih =>
       intro hk hτ
       subst hv
-      rw [Value.AllValidLifetimes] at hτ
+      rw [Value.AllValidLifetimes_mutBorrow] at hτ
       refine .derefMutBorrow rfl h₁ h₂ ?_ (ih hk hτ.2.2)
       rcases hk with rfl | rfl
       · exact Or.inl rfl
@@ -265,7 +264,7 @@ theorem Access.freshBelow {Γ : LftCtx} {γ : Lifetime} :
   | derefSharedBorrow hv h₁ h₂ hcap _ ih =>
       intro hk hτ
       subst hv
-      rw [Value.AllValidLifetimes] at hτ
+      rw [Value.AllValidLifetimes_shrBorrow] at hτ
       refine .derefSharedBorrow rfl h₁ h₂ ?_ (ih hk hτ.2)
       rcases hk with rfl | rfl
       · rcases hcap with h | ⟨β, h, -⟩
@@ -275,19 +274,20 @@ theorem Access.freshBelow {Γ : LftCtx} {γ : Lifetime} :
   | enterMutableLoan hv hdead h₁ h₂ _ ih =>
       intro hk hτ
       subst hv
-      rw [Value.AllValidLifetimes] at hτ
+      rw [Value.AllValidLifetimes_mutLoan] at hτ
+      rw [LftVar.monadLift_eq_ofOpt, LftLiveOptV_ofOpt] at hτ
       have hnone := LftDead.eq_none_of_valid hdead hτ.1
       subst hnone
       exact .enterMutableLoan rfl .empty h₁ h₂ (ih hk hτ.2)
   | enterSharedLoan hv hne h₁ h₂ _ ih =>
       intro hk hτ
       subst hv
-      rw [Value.AllValidLifetimes] at hτ
+      rw [Value.AllValidLifetimes_shrLoan] at hτ
       exact .enterSharedLoan rfl hne h₁ h₂ (ih hk hτ.2)
   | enterReservedLoan hv hlive _ h₁ h₂ _ ih =>
       intro hk hτ
       subst hv
-      rw [Value.AllValidLifetimes] at hτ
+      rw [Value.AllValidLifetimes_resLoan] at hτ
       refine .enterReservedLoan rfl hlive.freshBelow ?_ h₁ h₂ (ih hk hτ.2.2.2.1)
       rcases hk with rfl | rfl
       · exact Or.inl rfl
@@ -295,12 +295,12 @@ theorem Access.freshBelow {Γ : LftCtx} {γ : Lifetime} :
   | fieldTuple hv hget h₁ h₂ _ ih =>
       intro hk hτ
       subst hv
-      rw [Value.AllValidLifetimes] at hτ
+      rw [Value.AllValidLifetimes_tuple] at hτ
       exact .fieldTuple rfl hget h₁ h₂ (ih hk (Values.allValid_get hτ hget))
   | fieldCons hv hget h₁ h₂ _ ih =>
       intro hk hτ
       subst hv
-      rw [Value.AllValidLifetimes] at hτ
+      rw [Value.AllValidLifetimes_cons] at hτ
       exact .fieldCons rfl hget h₁ h₂ (ih hk (Values.allValid_get hτ hget))
 
 theorem EnvAccess.freshBelow {Γ : LftCtx} {γ : Lifetime} {Ω : Env} {p : Place} {k : Capa}
@@ -318,7 +318,7 @@ theorem EvalOp.freshBelow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ : Life
   | move hop hacc hm hw =>
       intro hΩ
       exact ⟨.move hop (EnvAccess.freshBelow (Or.inl rfl) hacc hΩ) hm hw,
-        hw.allValid hΩ (by rw [Value.AllValidLifetimes]; trivial)⟩
+        hw.allValid hΩ (Value.AllValidLifetimes_bot.mpr trivial)⟩
   | copy hop hacc hc hΩ' =>
       intro hΩ
       subst hΩ'

@@ -319,28 +319,6 @@ theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       exact Env.ClosedCycles.consAnon hstack.tail_consAnonList
         (Value.ClosedCycles.adt (fun i hi => hvs _ (List.getElem_mem hi)))
 
-private theorem coe_replicate_none (k : Nat) :
-    (do let a ← List.replicate k (none : Option Lifetime); pure (BC.LftVar.ofOpt a) :
-      List (Option BC.LftVar)) = List.replicate k none := by
-  induction k with
-  | zero => rfl
-  | succ k ih =>
-      simp only [List.replicate_succ, List.bind_eq_flatMap, List.pure_def,
-        List.flatMap_cons, List.singleton_append] at ih ⊢
-      rw [ih]
-      rfl
-
-private theorem coe_map_some (αs : List Lifetime) :
-    (List.map some (do let a ← αs; pure (BC.LftVar.free a)) : List (Option BC.LftVar)) =
-      ((αs.map some : List (Option Lifetime)) : List (Option BC.LftVar)) := by
-  induction αs with
-  | nil => rfl
-  | cons a αs ih =>
-      simp only [List.map_cons, List.bind_eq_flatMap, List.pure_def,
-        List.flatMap_cons, List.singleton_append] at ih ⊢
-      rw [ih]
-      rfl
-
 private theorem weak_cons {D : BC.DeclCtx} {Δ : TyVarCtx}
     {T : String} {n : Nat} {Td : BC.TypeDecl} {αs : List Lifetime}
     {ts fs : List BC.Value} {vs : List Value}
@@ -352,24 +330,23 @@ private theorem weak_cons {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvs : Values.WeakWellFormed D Δ vs) :
     (Value.adt T n true none ts vs).WeakWellFormed D Δ := by
   have hargsR : ∀ t ∈ ts, t.WellFormedL D Δ.toBC := fun t ht => (hargs t ht).toL
-  have hh : (BC.Value.adt T (αs.map some) ts).WellFormedL D Δ.toBC :=
+  have hh : (BC.Value.adt T ((αs.map some).map BC.LftVar.ofOpt) ts).WellFormedL D Δ.toBC :=
     BC.Value.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, by simpa using ha, ht⟩, hargsR⟩
-  have hh' : (BC.Value.adt T (List.replicate Td.lifetimes.length (none : Option BC.LftVar))
-      ts).WellFormedL
-      D Δ.toBC :=
+  have hh' : (BC.Value.adt T ((List.replicate Td.lifetimes.length none).map BC.LftVar.ofOpt)
+      ts).WellFormedL D Δ.toBC :=
     BC.Value.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, by simp, ht⟩, hargsR⟩
+  have hcl : ∀ t ∈ ts, t.Closed := fun t h => (hargs t h).closed
   refine ⟨⟨Td, hd, by simp, by simp, ht.symm, hn, ?_⟩, hvs, hargs⟩
   dsimp only
   intro fs' he'
   simp only [Option.getD_none] at he'
-  rw [coe_replicate_none] at he'
   have hlenf : fs.length = fs'.length := by
     rw [← he, ← he']
     simp only [BC.TypeDecl.fieldTypes, List.length_map]
   refine ⟨hlen.trans hlenf, ?_⟩
   intro i hi hi'
   have hif : i < fs.length := by omega
-  have hc := BC.TypeDecl.fieldTypes_compatRec (n := n) hD hd hh hh' rfl i
+  have hc := BC.TypeDecl.fieldTypes_compatRec (n := n) hD hd hh hh' rfl hcl hcl i
     (by simpa only [he] using hif) (by simpa only [he'] using hi')
   exact (hf i hi hif).trans (by simpa only [he, he'] using hc)
 
@@ -504,7 +481,6 @@ theorem OperandPreservation.evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
         (fun i hi hcur => ⟨ih i hi hcur.1 hcur.2,
           ((hsteps i hi).weak_preserves hcur.2).1⟩)
       rw [hend] at hstack
-      simp only [coe_map_some] at hlen hfields
       exact hstack.1.cons hd hn (by simpa only [List.length_map] using hα)
         hτ hargs hlen hfields
 

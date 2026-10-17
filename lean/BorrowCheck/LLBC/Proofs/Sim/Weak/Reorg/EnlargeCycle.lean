@@ -229,6 +229,7 @@ theorem Env.WeakWellFormed.heads_transport_setAt
       WeakHeads.mutBorrow (hb'.trans (WeakHeads.setAt_some _ _ _ _ _ _ _))
     exact ⟨π_b, δ₀, δ, tp₀', tp', vc', hbr',
       BC.Compat.ofShapeRec (hr.weak_value hb).1.toL (hbr'.weak_value hb).2.2.1.toL
+        (hr.weak_value hb).1.closed (hbr'.weak_value hb).2.2.1.closed
         (hf.symm.trans (hc.toShape.trans hp.symm))⟩
   · intro π ℓ' β₀ β pin tp vc hr
     obtain ⟨v₀, h₀, -, hb₀⟩ := hback hr
@@ -240,6 +241,7 @@ theorem Env.WeakWellFormed.heads_transport_setAt
       WeakHeads.mutLoan (hloan.trans (WeakHeads.setAt_some _ _ _ _ _ _ _))
     exact ⟨π_l, vis', δ₀, δ, tf', ts', hl',
       BC.Compat.ofShapeRec (hl'.weak_value hb).1.toL (hr.weak_value hb).2.2.1.toL
+        (hl'.weak_value hb).1.closed (hr.weak_value hb).2.2.1.closed
         (hf.trans (hc.toShape.trans hp))⟩
   · intro π vis ℓ' A α tf ts hr
     obtain ⟨v₀, h₀, he₀, -⟩ := hback hr
@@ -252,6 +254,7 @@ theorem Env.WeakWellFormed.heads_transport_setAt
     obtain ⟨δ, tp'₀, tp', tc'₀, tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb''
     exact ⟨π_b, δ, tp'₀, tp', tc'₀, tc', vc', hbr',
       BC.Compat.ofShapeRec (hbr'.weak_value hb).2.2.1.toBC ((hr.weak_value hb).1).toL
+        (hbr'.weak_value hb).2.2.1.toBC_closed ((hr.weak_value hb).1).closed
         (hp.trans (hc.toShape.trans hf))⟩
   · intro π ℓ' A β tp₀ tp tc₀ tc vc hr
     obtain ⟨v₀, h₀, -, hb₀⟩ := hback hr
@@ -264,6 +267,7 @@ theorem Env.WeakWellFormed.heads_transport_setAt
     obtain ⟨vis', δ, tf', ts', rfl, hf⟩ := WeakHeads.cyclicLoan hl''
     exact ⟨π_l, vis', δ, tf', ts', hl',
       BC.Compat.ofShapeRec (hr.weak_value hb).2.2.1.toBC ((hl'.weak_value hb).1).toL
+        (hr.weak_value hb).2.2.1.toBC_closed ((hl'.weak_value hb).1).closed
         (hp.symm.trans (hc.toShape.trans hf.symm))⟩
   · intros; rename_i hl hr
     obtain ⟨vl, hl₀, he_l, -⟩ := hback hl
@@ -272,7 +276,7 @@ theorem Env.WeakWellFormed.heads_transport_setAt
     obtain ⟨Ar, hr₁, -⟩ := WeakHeads.setAt_eq_some hm_r.symm
     have hwl := hl.weak_value hb
     have hwr := hr.weak_value hb
-    exact hs.reserved_heads hl₀ hr₀ hl₁ hr₁ hwl.2.2.2.2.1.toL hwr.1 hwr.2.2.1.toL
+    exact hs.reserved_heads hl₀ hr₀ hl₁ hr₁ hwl.2.2.2.2.1 hwr.1 hwr.2.2.1
   · intro π_l π_b vis ℓ' A β_l₀ β_b₀ β_l β_b f_l f_b₀ f_b p ts_l ts_b vc hl hr
     obtain ⟨vl, hl₀, he_l, -⟩ := hback hl
     obtain ⟨vr, hr₀, -, hm_r⟩ := hback hr
@@ -291,7 +295,7 @@ theorem Env.WeakWellFormed.heads_transport_setAt
     subst hA
     have hwl := hl.weak_value hb
     have hwr := hr.weak_value hb
-    exact hs.cyclic_reserved_heads hl₀ hr₀ hl₁ hr₁ hwl.2.1.toL hwr.1 hwr.2.1.toL
+    exact hs.cyclic_reserved_heads hl₀ hr₀ hl₁ hr₁ hwl.2.1 hwr.1 hwr.2.1
 
 private theorem enlarge_children_mut {ℓ : LoanId} {Α_c Α'_c : BC.LftSet}
     {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value} :

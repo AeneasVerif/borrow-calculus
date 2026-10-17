@@ -126,10 +126,10 @@ theorem Value.ClosedCycles.hiddenShrLoanEnd {v v' : Value} {Q : PathElems}
     (hw : Write v Q (.shrLoan false ℓ none w) v') : v'.ClosedCycles :=
   hc.write_sameShape hr hw shrLoan_sameShape.1 shrLoan_sameShape.2
 
-private theorem frozen_not_dead {Γ : BC.LftCtx} {α : Option BC.LftVar}
+private theorem frozen_not_dead {Γ : BC.LftCtx} {α : Option Lifetime}
     (hd : BC.LftDead Γ α) (hf : BC.LftFrozenOpt Γ α) : False := by
   match α, hf with
-  | some (.free α), hf => exact hd.not_live (Γ.frozenLive hf)
+  | some α, hf => exact hd.not_live (Γ.frozenLive hf)
 
 theorem DirectReorgEnd.var_payload_property_of_closed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {P : Value → Prop}

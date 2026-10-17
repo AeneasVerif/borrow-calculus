@@ -334,8 +334,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             .mutBorrow rfl rfl hge hc hcur, hal⟩
       | derefMutBorrow hv hP hPi hallow hinner =>
           injection hv with e₁ e₂ e₃
-          simp only [BC.LftVar.monadLift_inj, BC.LftVar.monadLift_eq_some_free,
-            BC.LftVar.some_free_eq_monadLift] at e₁
+          simp only [BC.LftVar.monadLift_eq_some_free] at e₁
           subst e₁; subst e₂; subst e₃; subst hP; subst hPi
           obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
             decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
@@ -378,8 +377,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           ps P_inner psout Pi_inner cap
           hv hP hPi hallow hacc_inner =>
           injection hv with e₁ e₂
-          simp only [BC.LftVar.monadLift_inj, BC.LftVar.monadLift_eq_some_free,
-            BC.LftVar.some_free_eq_monadLift] at e₁
+          simp only [BC.LftVar.monadLift_eq_some_free] at e₁
           subst e₁; subst e₂
           obtain ⟨π_l, vis_l, γ, v_l, hloan, hα₀γ, hprefixRel⟩ :=
             hwf.sbToSl hread
@@ -421,8 +419,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             .shrLoan rfl rfl hinner, hal⟩
       | enterSharedLoan hv hk hP hPi hacc_inner =>
           injection hv with e₁ e₂
-          simp only [BC.LftVar.monadLift_inj, BC.LftVar.monadLift_eq_some_free,
-            BC.LftVar.some_free_eq_monadLift] at e₁
+          simp only [BC.LftVar.monadLift_inj] at e₁
           subst e₁; subst e₂; subst hP; subst hPi
           obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
             decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
@@ -515,8 +512,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             .shrLoanRight rfl hinner, hal⟩
       | enterSharedLoan hv hk hP hPi hacc_inner =>
           injection hv with e₁ e₂
-          simp only [BC.LftVar.monadLift_inj, BC.LftVar.monadLift_eq_some_free,
-            BC.LftVar.some_free_eq_monadLift] at e₁
+          simp only [BC.LftVar.monadLift_inj] at e₁
           subst e₁; subst e₂; subst hP; subst hPi
           exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
             hwf hacyc hVempty hCardEmpty hacc_inner hcap v_inner hinner P₀ rfl τ' rfl
@@ -621,7 +617,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
               exact ⟨v_a, π', .cyclicMutLoan rfl hborrow hpe, hrelA, halA⟩
             · exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅) hwf hacyc hVempty hCardEmpty hinner hcap _
                 (.cyclicMutLoan rfl hmem
-                  (hsub hdead))
+                  (hsub _ rfl hdead))
                 P₀ rfl _ rfl pre ρ hal halσ.unfoldStep.2 hread Env.ZeroReach.empty
         | _ =>
             clear decr
@@ -642,7 +638,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             subst hρ
             subst hσ'
             exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅) hwf hacyc hVempty hCardEmpty hinner hcap _
-              (.cyclicMutLoan rfl hmem hsub)
+              (.cyclicMutLoan rfl hmem (hsub _ rfl))
               P₀ rfl _ rfl pre ρ hal halσ.unfoldStep.2 hread Env.ZeroReach.empty
         | _ =>
             clear decr
@@ -669,7 +665,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
         | derefMutBorrow hvσ hP hPi hallow hinner =>
             injection hvσ with hα' hτp hτc
             subst_vars
-            exact (hdeadb.not_live halσ.unfoldStep.1).elim
+            exact ((hdeadb : BC.LftDead _ (some _)).not_live
+              (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
         | _ =>
             clear decr
             simp only [reduceCtorEq] at *
@@ -684,7 +681,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
         | derefSharedBorrow hvσ hP hPi hallow hinner =>
             injection hvσ with hα' hτ'
             subst_vars
-            exact (hdeadb.not_live halσ.unfoldStep.1).elim
+            exact ((hdeadb : BC.LftDead _ (some _)).not_live
+              (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
         | _ =>
             clear decr
             simp only [reduceCtorEq] at *
@@ -725,7 +723,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
         | enterReservedLoan hv hl hk hp hPi hi =>
             cases hv
-            exact (hl.not_dead hdeadb).elim
+            exact (hl.not_dead (by simpa only [BC.LftVar.toFree?_monadLift] using hdeadb)).elim
         | _ => simp only [reduceCtorEq] at *
       · subst hσ
         cases hacc with
@@ -745,20 +743,20 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
       | derefSharedBorrow hv hP hPi hallow hinner =>
           injection hv with hα hτ
-          subst_vars
+          subst_free
           obtain ⟨_, hsourceWf⟩ := hwf.wellFormed_of_envRead hread
           have hnone :=
             hsourceWf.deadShrBorrow_lifetime_eq_none
               hal
           subst hnone
-          exact (hge.not_le_none halσ.unfoldStep.1).elim
+          exact (hge.not_le_none (BC.LftLiveOptV_free.mp halσ.unfoldStep.1)).elim
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
   | mutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
-        (BC.LftLiveNonempty.of_le (a := some (.free _)) hal.1 hle).not_dead
+        (BC.LftLiveNonempty.of_le (a := some _) hal.1 hle).not_dead
       obtain ⟨hP, hfinal⟩ :=
         hshared.access_usableMutLoan_base
           hnotDead halσ hacc.toAccess
@@ -768,7 +766,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
   | virtualMutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
-        (BC.LftLiveNonempty.of_le (a := some (.free _)) hal.1 hle).not_dead
+        (BC.LftLiveNonempty.of_le (a := some _) hal.1 hle).not_dead
       obtain ⟨hP, hfinal⟩ :=
         hshared.access_usableMutLoan_base
           hnotDead halσ hacc.toAccess
@@ -853,7 +851,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           subst hP
           subst hPi
           injection hv
-          subst_vars
+          subst_free
           have hinnerΓ :=
             hinner.mono (BC.Ctx.Le.kill_dead hdead)
           exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)

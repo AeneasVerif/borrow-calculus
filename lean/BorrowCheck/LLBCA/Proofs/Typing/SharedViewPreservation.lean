@@ -40,6 +40,21 @@ theorem resBorrowRight_rank {τ p f : BC.Value} {α β : Option BC.LftVar}
   | none => simp; omega
   | some α => simp; omega
 
+/-- `resLoanRight_rank` for coerced lifetimes, stated with `BC.LftVar.ofOpt` (the
+    form `decreasing_by` normalizes the coerced lifetimes to). -/
+theorem resLoanRight_rank_ofOpt {τ p c f : BC.Value} {α β : Option Lifetime}
+    (ht : τ = .resLoan (α >>= fun a => pure (BC.LftVar.free a)) p c
+      (β >>= fun a => pure (BC.LftVar.free a)) f) :
+    sizeOf (BC.Value.mutLoan (BC.LftVar.ofOpt β) f) < sizeOf τ := by
+  simpa only [BC.LftVar.monadLift_eq_ofOpt] using resLoanRight_rank ht
+
+/-- `resBorrowRight_rank` for coerced lifetimes (see `resLoanRight_rank_ofOpt`). -/
+theorem resBorrowRight_rank_ofOpt {τ p f : BC.Value} {α β : Option Lifetime}
+    (ht : τ = .resBorrow (α >>= fun a => pure (BC.LftVar.free a)) p
+      (β >>= fun a => pure (BC.LftVar.free a)) f) :
+    sizeOf (BC.Value.mutBorrow (BC.LftVar.ofOpt β) f p) < sizeOf τ := by
+  simpa only [BC.LftVar.monadLift_eq_ofOpt] using resBorrowRight_rank ht
+
 private theorem sizeOf_lt_rightWrapper {v out : Value}
     (h :
       (∃ τ, out = .bot (some v) τ) ∨

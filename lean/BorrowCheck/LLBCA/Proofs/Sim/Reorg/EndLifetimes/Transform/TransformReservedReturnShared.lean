@@ -111,7 +111,8 @@ private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hcompat : BC.Compat D
       (if vis then Value.fakeMutLoan β'_l returned else returned).toBC
       (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f ts current).toBC :=
-    BC.Compat.ofShapeRec hwNew.toBC hw.toBC hshape
+    BC.Compat.ofShapeRec hwNew.toBC hw.toBC (hwNew.weak hD).toBC_closed (hw.weak hD).toBC_closed
+      hshape
   have hbase : ∀ σ ∈ f :: ts,
       SharedSubtypeVT D Δ Γ₀ (if vis then .fakeMutLoan β'_l returned else returned) σ := by
     intro σ hσ
@@ -393,7 +394,7 @@ private theorem sequence_return_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       subst target
       exact hw
   | cons t ts ih =>
-      obtain ⟨next, hs, ht, hrest⟩ := h
+      obtain ⟨next, hs, ht, -, hrest⟩ := h
       exact ih (hw.subtype hD hs) hrest
 
 private theorem sequence_return_views {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
