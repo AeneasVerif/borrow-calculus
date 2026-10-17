@@ -172,10 +172,18 @@ theorem BC.Value.WellFormed.endDeadLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
   BC.Value.wellFormed_mapOptLifetimesNoLayout hD _ hw
 
 private theorem end_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {τ τ' : BC.Value} (hD : D.WellFormed) (hw : τ.WellFormedL D Δ.toBC)
+    {τ τ' : BC.Value} (hD : D.WellFormed) (hw : τ.WellFormed D Δ.toBC)
     (he : τ.EndLifetimes D Γ τ') :
     BC.Compat D (τ.subst Δ.layoutSubst) (τ'.subst Δ.layoutSubst) :=
-  Call.compat_subst hD hw.arityOk ((he.wellFormedL_compat hD).2 hw)
+  Call.compat_subst hD hw.toL.arityOk ((he.wellFormedL_compat hD).2 hw.toL)
+
+/-- BC lifetime ending preserves well-formedness, closedness included
+    (`wellFormedL_compat`, `BC.Value.EndLifetimes.closed`). -/
+theorem endLifetimes_wellFormedBC {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Γ : BC.LftCtx} {τ τ' : BC.Value} (hD : D.WellFormed) (h : τ.EndLifetimes D Γ τ')
+    (hw : τ.WellFormed D Δ) : τ'.WellFormed D Δ :=
+  BC.Value.WellFormed.iff_closed_L.mpr
+    ⟨h.closed hD hw.closed, (h.wellFormedL_compat hD).1.mp hw.toL⟩
 
 private theorem mut_type_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {α : Option Lifetime} {τ_p τ'_p τ_c τ'_c : BC.Value}
@@ -713,11 +721,11 @@ theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
 private theorem annotation_list_end {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {ts ts' : List BC.Value} (hD : D.WellFormed) (hlen : ts.length = ts'.length)
     (he : ∀ i (hi : i < ts.length), ts[i].EndLifetimes D Γ ts'[i])
-    (hw : ∀ τ ∈ ts, τ.WellFormedL D δ) : ∀ τ ∈ ts', τ.WellFormedL D δ := by
+    (hw : ∀ τ ∈ ts, τ.WellFormed D δ) : ∀ τ ∈ ts', τ.WellFormed D δ := by
   intro τ hτ
   obtain ⟨i, hi', rfl⟩ := List.getElem_of_mem hτ
   have hi : i < ts.length := by omega
-  exact ((he i hi).wellFormedL_compat hD).1.mp (hw _ (List.getElem_mem hi))
+  exact endLifetimes_wellFormedBC hD (he i hi) (hw _ (List.getElem_mem hi))
 
 theorem Value.EndLifetimes.annotationsWf {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {v v' : Value} (he : Value.EndLifetimes D Γ v v') (hD : D.WellFormed) :
@@ -727,31 +735,31 @@ theorem Value.EndLifetimes.annotationsWf {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ
       intro h
       subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      exact ⟨ih h.1, (ht.wellFormedL_compat hD).1.mp h.2⟩
+      exact ⟨ih h.1, endLifetimes_wellFormedBC hD ht h.2⟩
   | resBorrow hv hv' hp hlen hs hf₀ hf | cyclicResBorrow hv hv' hp hlen hs hf₀ hf =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      exact ⟨(hp.wellFormedL_compat hD).1.mp h.1, (hf.wellFormedL_compat hD).1.mp h.2.1,
+      exact ⟨endLifetimes_wellFormedBC hD hp h.1, endLifetimes_wellFormedBC hD hf h.2.1,
         annotation_list_end hD hlen hs h.2.2⟩
   | activatedResBorrow hv hv' hp hf he ih =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      exact ⟨(hp.wellFormedL_compat hD).1.mp h.1, (hf.wellFormedL_compat hD).1.mp h.2.1,
+      exact ⟨endLifetimes_wellFormedBC hD hp h.1, endLifetimes_wellFormedBC hD hf h.2.1,
         ih h.2.2⟩
   | resLoan hv hv' hp he hf hlen hs ih =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      exact ⟨(hp.wellFormedL_compat hD).1.mp h.1, (hf.wellFormedL_compat hD).1.mp h.2.1,
+      exact ⟨endLifetimes_wellFormedBC hD hp h.1, endLifetimes_wellFormedBC hD hf h.2.1,
         annotation_list_end hD hlen hs h.2.2.1, ih h.2.2.2⟩
   | activatedResLoan hv hv' hp hc hf he ih =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      exact ⟨(hp.wellFormedL_compat hD).1.mp h.1, (hc.wellFormedL_compat hD).1.mp h.2.1,
-        (hf.wellFormedL_compat hD).1.mp h.2.2.1, ih h.2.2.2⟩
+      exact ⟨endLifetimes_wellFormedBC hD hp h.1, endLifetimes_wellFormedBC hD hc h.2.1,
+        endLifetimes_wellFormedBC hD hf h.2.2.1, ih h.2.2.2⟩
   | cyclicResLoan hv hv' hf hlen hs he ih =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      exact ⟨(hf.wellFormedL_compat hD).1.mp h.1, annotation_list_end hD hlen hs h.2.1,
+      exact ⟨endLifetimes_wellFormedBC hD hf h.1, annotation_list_end hD hlen hs h.2.1,
         ih h.2.2⟩
   | lit hv hv' => intro h; subst hv'; simp [Value.AnnotationsWf]
   | fnPtr hv hv' hlen hτs hτ =>
@@ -759,7 +767,7 @@ theorem Value.EndLifetimes.annotationsWf {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ
       subst hv; subst hv'
       obtain rfl := list_eq_map_of_getElem hlen hτs
       simp only [Value.AnnotationsWf, List.forall_mem_map] at h ⊢
-      exact fun σ hσ => BC.Value.WellFormedL.endDeadLifetimes hD (h σ hσ)
+      exact fun σ hσ => BC.Value.WellFormed.endDeadLifetimes hD (h σ hσ)
   | var hv hv' he ih =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
@@ -774,28 +782,28 @@ theorem Value.EndLifetimes.annotationsWf {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ
   | mutLoan hv hv' he hlen hes =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      exact ⟨(he.wellFormedL_compat hD).1.mp h.1, annotation_list_end hD hlen hes h.2⟩
+      exact ⟨endLifetimes_wellFormedBC hD he h.1, annotation_list_end hD hlen hes h.2⟩
   | mutBorrow hv hv' hpin hp he ih =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      exact ⟨(hp.wellFormedL_compat hD).1.mp h.1, ih h.2⟩
+      exact ⟨endLifetimes_wellFormedBC hD hp h.1, ih h.2⟩
   | deadMutBorrow hv hv' hp₀ hp hc₀ hc =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      exact ⟨(hp.wellFormedL_compat hD).1.mp h.1, (hc.wellFormedL_compat hD).1.mp h.2⟩
+      exact ⟨endLifetimes_wellFormedBC hD hp h.1, endLifetimes_wellFormedBC hD hc h.2⟩
   | cyclicMutLoan hv hv' he hlen hes =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      exact ⟨(he.wellFormedL_compat hD).1.mp h.1, annotation_list_end hD hlen hes h.2⟩
+      exact ⟨endLifetimes_wellFormedBC hD he h.1, annotation_list_end hD hlen hes h.2⟩
   | cyclicMutBorrow hv hv' hp₀ hp hc₀ hc he ih =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      exact ⟨(hp.wellFormedL_compat hD).1.mp h.1, (hc.wellFormedL_compat hD).1.mp h.2.1,
+      exact ⟨endLifetimes_wellFormedBC hD hp h.1, endLifetimes_wellFormedBC hD hc h.2.1,
         ih h.2.2⟩
   | virtualMutLoan hv hv' he ht hlen hes ih =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      exact ⟨ih h.1, (ht.wellFormedL_compat hD).1.mp h.2.1,
+      exact ⟨ih h.1, endLifetimes_wellFormedBC hD ht h.2.1,
         annotation_list_end hD hlen hes h.2.2⟩
   | fakeMutLoan hv hv' he ih =>
       intro h; subst hv; subst hv'
@@ -808,11 +816,11 @@ theorem Value.EndLifetimes.annotationsWf {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ
   | shrBorrow hv hv' he₀ he =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      exact ⟨(he₀.wellFormedL_compat hD).1.mp h.1, (he.wellFormedL_compat hD).1.mp h.2⟩
+      exact ⟨endLifetimes_wellFormedBC hD he₀ h.1, endLifetimes_wellFormedBC hD he h.2⟩
   | deadShrBorrow hv hv' he₀ he =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      exact (he.wellFormedL_compat hD).1.mp h
+      exact endLifetimes_wellFormedBC hD he h
   | box hv hv' he ih =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
@@ -832,7 +840,7 @@ theorem Value.EndLifetimes.annotationsWf {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ
       · intro t ht
         obtain ⟨i, hi', rfl⟩ := List.getElem_of_mem ht
         have hi : i < ts.length := by omega
-        exact ((hts i hi).wellFormedL_iff hD).mp (h.1 _ (List.getElem_mem hi))
+        exact (hts i hi).wf_fwd hD (h.1 _ (List.getElem_mem hi))
       · intro u hu
         obtain ⟨i, hi', rfl⟩ := List.getElem_of_mem hu
         have hi : i < vs.length := by omega
@@ -840,11 +848,11 @@ theorem Value.EndLifetimes.annotationsWf {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ
   | botNone hv hv' hc =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      exact ⟨(BC.Compat.wellFormedL_iff hD hc).mp h.1, fun u he => by cases he⟩
+      exact ⟨hc.wf_fwd hD h.1, fun u he => by cases he⟩
   | botSome hv hv' he hc ih =>
       intro h; subst hv; subst hv'
       simp only [Value.AnnotationsWf] at h ⊢
-      refine ⟨(BC.Compat.wellFormedL_iff hD hc).mp h.1, ?_⟩
+      refine ⟨hc.wf_fwd hD h.1, ?_⟩
       intro u hu
       cases hu
       exact ih (h.2 _ rfl)
@@ -1047,7 +1055,7 @@ private theorem ending_copyView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     {v v' : Value} (he : Value.EndLifetimes D Γ v v') (hD : D.WellFormed)
     (h : MemoryFacts D Δ v) :
     ∀ {ℓ α₀ τ₀ α τ}, v' = .shrBorrow ℓ α₀ τ₀ α τ →
-      τ₀.WellFormedL D Δ.toBC ∧ BC.Compat D τ₀ τ := by
+      τ₀.WellFormed D Δ.toBC ∧ BC.Compat D τ₀ τ := by
   intro ℓ α₀ τ₀ α τ hvalue
   cases he with
   | ifThenElse hv hv' => subst hv'; cases hvalue
@@ -1071,9 +1079,9 @@ private theorem ending_copyView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       obtain ⟨hτ₀, hc⟩ := h.layout.copyView rfl
       have ha := h.annotations
       simp only [Value.AnnotationsWf] at ha
-      have hc₀ := (he₀.wellFormedL_compat hD).2 hτ₀
-      have hc₁ := (he.wellFormedL_compat hD).2 ha.2
-      exact ⟨(he₀.wellFormedL_compat hD).1.mp hτ₀, hc₀.symm.trans (hc.trans hc₁)⟩
+      have hc₀ := (he₀.wellFormedL_compat hD).2 hτ₀.toL
+      have hc₁ := (he.wellFormedL_compat hD).2 ha.2.toL
+      exact ⟨endLifetimes_wellFormedBC hD he₀ hτ₀, hc₀.symm.trans (hc.trans hc₁)⟩
   | deadShrBorrow hv hv' he₀ he => subst hv'; cases hvalue
   | box hv hv' he => subst hv'; cases hvalue
   | adt hv hv' hlenα hαs hlenτ hts hlenv hvs => subst hv'; cases hvalue
@@ -1157,11 +1165,27 @@ theorem Value.WeakWellFormed.fnPtr_endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hτ : BC.Value.EndLifetimes D Γ τ_fn τ'_fn)
     (hτ₀ : BC.Value.EndLifetimes D Γ τ_fn_0 τ'_fn_0) :
     (Value.fnPtr f (τs.map (BC.Value.endDeadLifetimes Γ)) τ'_fn τ'_fn_0).WeakWellFormed D Δ := by
-  /- TODO(fnptr): needs (1) the compatibility of instantiated signatures at type
-     arguments with the same shapes (signature lemmas for the closed-binder
-     `FunDecl.sig`, not yet available), and (2) the closedness of the ended visible
-     types, which `End-Bottom` does not preserve (RULE-CHANGE REQUEST R-B2, reports/par-B-journal.md). -/
-  sorry
+  simp only [Value.WeakWellFormed] at hweak ⊢
+  obtain ⟨hwτs, hwfn, f_d, hf, ⟨βs, κs, hκ, hsig⟩, hlτ, hfn₀, hwfn₀⟩ := hweak
+  have hend : ∀ {a b : BC.Value}, BC.Value.EndLifetimes D Γ a b →
+      BC.Value.WellFormed D Δ.toBC a → BC.Value.WellFormed D Δ.toBC b := fun h hw =>
+    BC.Value.WellFormed.iff_closed_L.mpr ⟨h.closed hD hw.closed, (h.wellFormedL_compat hD).1.mp hw.toL⟩
+  have hwτs' : ∀ τ ∈ τs.map (BC.Value.endDeadLifetimes Γ), BC.Value.WellFormed D Δ.toBC τ := by
+    intro τ hτ
+    obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
+    exact BC.Value.WellFormed.endDeadLifetimes hD (hwτs τ₀ hτ₀)
+  have hshape : (τs.map (BC.Value.endDeadLifetimes Γ)).map BC.Value.shape =
+      τs.map BC.Value.shape := by
+    simp only [List.map_map, Function.comp_def, BC.Value.endDeadLifetimes,
+      BC.Value.shape_mapOptLifetimesNoLayout]
+  have hwfn' := hend hτ hwfn
+  refine ⟨hwτs', hwfn', f_d, hf, ⟨βs, κs, hκ, ?_⟩,
+    by simpa only [List.length_map] using hlτ, ?_, hend hτ₀ hwfn₀⟩
+  · refine BC.Compat.ofShape (BC.FunDecl.sig_wellFormed hD hf βs κs
+      (by simpa only [List.length_map] using hlτ) hwτs') hwfn' ?_
+    rw [f_d.sig_shape βs βs κs κs hshape, BC.Compat.toShape hsig, hτ.shape]
+  · exact BC.Compat.ofShape (hend hτ₀ hwfn₀) hwfn'
+      (by rw [hτ₀.shape, hτ.shape, BC.Compat.toShape hfn₀])
 
 theorem Value.EndLifetimes.fnDeclared {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v v' : Value} (he : Value.EndLifetimes D Γ v v') (hD : D.WellFormed)
@@ -1181,10 +1205,10 @@ theorem Value.EndLifetimes.memoryWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   have hmu := hm.read hu
   have hnu := hn.read hu
   have hbc := he_u.toBC hnu
-  have hnewBC : ∀ {Q x}, Read u' Q x → x.toBC.WellFormedL D Δ.toBC := by
+  have hnewBC : ∀ {Q x}, Read u' Q x → x.toBC.WellFormed D Δ.toBC := by
     intro Q x hx
     obtain ⟨x₀, hx₀, he_x⟩ := he_u.read_inv hx
-    exact ((he_x.toBC (hnu.read hx₀)).wellFormedL_compat hD).1.mp (hmu.atRead hx₀).layout.bcWf
+    exact endLifetimes_wellFormedBC hD (he_x.toBC (hnu.read hx₀)) (hmu.atRead hx₀).layout.bcWf
   obtain ⟨w, hrel⟩ := ToLLBC.exists D Δ u
   have hrel' := he_u.toLLBC hD hmu.root.annotations hrel
   apply MemoryFacts.of_shape_layout hD
@@ -1201,13 +1225,13 @@ theorem Value.EndLifetimes.memoryWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       cases ht
       have hcurrent := (hc.toBC (hnu.read (.resLoan rfl rfl (.base rfl rfl)))).wellFormedL_compat
         (Δ := Δ.toBC) hD
-      have hcurrentWf := (hmu.read (.resLoan rfl rfl (.base rfl rfl))).root.layout.bcWf
+      have hcurrentWf := (hmu.read (.resLoan rfl rfl (.base rfl rfl))).root.layout.bcWf.toL
       have hannotations := hmu.root.annotations
       simp only [Value.AnnotationsWf] at hannotations
       have hfutureWf := hannotations.2.1
       exact (hcurrent.2 hcurrentWf).symm.trans
         ((hmu.root.layout.reservedCopyView rfl).trans
-          ((hf.wellFormedL_compat hD).2 hfutureWf))
+          ((hf.wellFormedL_compat hD).2 hfutureWf.toL))
   | lit hs ht | ifThenElse hs ht
   | var hs ht | tuple hs ht | mutLoan hs ht | mutBorrow hs ht
   | deadMutBorrow hs ht | cyclicMutLoan hs ht
@@ -1231,15 +1255,10 @@ theorem Env.EndLifetimes.memory {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 
 theorem bc_lifetime_compat {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     (hD : D.WellFormed) (σ : Lifetime → Lifetime) {τ : BC.Value}
-    (hw : τ.WellFormedL D δ) : BC.Compat D τ (τ.substLifetimes σ) := by
+    (hw : τ.WellFormed D δ) : BC.Compat D τ (τ.substLifetimes σ) := by
   rw [BC.Value.substLifetimes_eq_mapOpt]
-  have hcl : τ.Closed := by
-    -- TODO(convention-fix): `Compat` now only relates free lifetimes, so a lifetime renaming
-    -- is compatible only on closed types (`compat_mapOptLifetimesRec`). The callers read `τ`
-    -- from `MemoryWf`/`LayoutFacts`, which record `WellFormedL` but not closedness (same gap
-    -- as `MemoryFacts.of_shape_layout` in Reorg/Preservation).
-    sorry
-  exact BC.Value.compat_mapOptLifetimesRec hD _ hw hcl (BC.Value.LC_mapOptLifetimes _ τ hcl)
+  exact BC.Value.compat_mapOptLifetimesRec hD _ hw.toL hw.closed
+    (BC.Value.LC_mapOptLifetimes _ τ hw.closed)
 
 private theorem latest_subst (σ : Lifetime → Lifetime) (τ : BC.Value) (ts : List BC.Value) :
     (latestFuture τ ts).substLifetimes σ =
@@ -1514,9 +1533,9 @@ theorem Value.substLifetimes_read_inv (σ : Lifetime → Lifetime)
 
 private theorem lifetime_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) (σ : Lifetime → Lifetime) {τ : BC.Value}
-    (hw : τ.WellFormedL D Δ.toBC) :
+    (hw : τ.WellFormed D Δ.toBC) :
     BC.Compat D (τ.subst Δ.layoutSubst) ((τ.substLifetimes σ).subst Δ.layoutSubst) :=
-  Call.compat_subst hD hw.arityOk (bc_lifetime_compat hD σ hw)
+  Call.compat_subst hD hw.toL.arityOk (bc_lifetime_compat hD σ hw)
 
 /-- Erasing lifetimes forgets a prior lifetime renaming, also under a type
     substitution. -/
@@ -1697,11 +1716,11 @@ private theorem bc_lifetime_wfFull {D : BC.DeclCtx} {δ : BC.TyVarCtx}
 
 private theorem annotations_map {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     (hD : D.WellFormed) (σ : Lifetime → Lifetime) {ts : List BC.Value}
-    (h : ∀ τ ∈ ts, τ.WellFormedL D δ) :
-    ∀ τ ∈ ts.map (BC.Value.substLifetimes σ), τ.WellFormedL D δ := by
+    (h : ∀ τ ∈ ts, τ.WellFormed D δ) :
+    ∀ τ ∈ ts.map (BC.Value.substLifetimes σ), τ.WellFormed D δ := by
   intro τ hτ
   obtain ⟨τ₀, hmem, rfl⟩ := List.mem_map.mp hτ
-  exact bc_lifetime_wf hD σ (h τ₀ hmem)
+  exact bc_lifetime_wfFull hD σ (h τ₀ hmem)
 
 theorem Value.AnnotationsWf.substLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     (hD : D.WellFormed) (σ : Lifetime → Lifetime) {v : Value}
@@ -1710,29 +1729,29 @@ theorem Value.AnnotationsWf.substLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
   | ifThenElse =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
-      exact ⟨h.1.substLifetimes hD σ, bc_lifetime_wf hD σ h.2⟩
+      exact ⟨h.1.substLifetimes hD σ, bc_lifetime_wfFull hD σ h.2⟩
   | resBorrow | cyclicResBorrow =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
-      exact ⟨bc_lifetime_wf hD σ h.1, bc_lifetime_wf hD σ h.2.1, annotations_map hD σ h.2.2⟩
+      exact ⟨bc_lifetime_wfFull hD σ h.1, bc_lifetime_wfFull hD σ h.2.1, annotations_map hD σ h.2.2⟩
   | activatedResBorrow =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
-      exact ⟨bc_lifetime_wf hD σ h.1, bc_lifetime_wf hD σ h.2.1, h.2.2.substLifetimes hD σ⟩
+      exact ⟨bc_lifetime_wfFull hD σ h.1, bc_lifetime_wfFull hD σ h.2.1, h.2.2.substLifetimes hD σ⟩
   | resLoan =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
-      exact ⟨bc_lifetime_wf hD σ h.1, bc_lifetime_wf hD σ h.2.1,
+      exact ⟨bc_lifetime_wfFull hD σ h.1, bc_lifetime_wfFull hD σ h.2.1,
         annotations_map hD σ h.2.2.1, h.2.2.2.substLifetimes hD σ⟩
   | activatedResLoan =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
-      exact ⟨bc_lifetime_wf hD σ h.1, bc_lifetime_wf hD σ h.2.1,
-        bc_lifetime_wf hD σ h.2.2.1, h.2.2.2.substLifetimes hD σ⟩
+      exact ⟨bc_lifetime_wfFull hD σ h.1, bc_lifetime_wfFull hD σ h.2.1,
+        bc_lifetime_wfFull hD σ h.2.2.1, h.2.2.2.substLifetimes hD σ⟩
   | cyclicResLoan =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
-      exact ⟨bc_lifetime_wf hD σ h.1, annotations_map hD σ h.2.1, h.2.2.substLifetimes hD σ⟩
+      exact ⟨bc_lifetime_wfFull hD σ h.1, annotations_map hD σ h.2.1, h.2.2.substLifetimes hD σ⟩
   | fnPtr f τs τ_fn τ_fn_0 =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
@@ -1750,27 +1769,27 @@ theorem Value.AnnotationsWf.substLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
   | mutLoan vis ℓ α₀ α τ ts =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
-      exact ⟨bc_lifetime_wf hD σ h.1, annotations_map hD σ h.2⟩
+      exact ⟨bc_lifetime_wfFull hD σ h.1, annotations_map hD σ h.2⟩
   | mutBorrow ℓ α₀ α τ_0 τ v =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
-      exact ⟨bc_lifetime_wf hD σ h.1, h.2.substLifetimes hD σ⟩
+      exact ⟨bc_lifetime_wfFull hD σ h.1, h.2.substLifetimes hD σ⟩
   | deadMutBorrow α τ_p_0 p τ_c_0 c =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
-      exact ⟨bc_lifetime_wf hD σ h.1, bc_lifetime_wf hD σ h.2⟩
+      exact ⟨bc_lifetime_wfFull hD σ h.1, bc_lifetime_wfFull hD σ h.2⟩
   | cyclicMutLoan vis ℓ Α_c α τ ts =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
-      exact ⟨bc_lifetime_wf hD σ h.1, annotations_map hD σ h.2⟩
+      exact ⟨bc_lifetime_wfFull hD σ h.1, annotations_map hD σ h.2⟩
   | cyclicMutBorrow ℓ Α_c β τ_p_0 p τ_c_0 c v =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
-      exact ⟨bc_lifetime_wf hD σ h.1, bc_lifetime_wf hD σ h.2.1, h.2.2.substLifetimes hD σ⟩
+      exact ⟨bc_lifetime_wfFull hD σ h.1, bc_lifetime_wfFull hD σ h.2.1, h.2.2.substLifetimes hD σ⟩
   | virtualMutLoan α₀ α v τ ts =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
-      exact ⟨h.1.substLifetimes hD σ, bc_lifetime_wf hD σ h.2.1, annotations_map hD σ h.2.2⟩
+      exact ⟨h.1.substLifetimes hD σ, bc_lifetime_wfFull hD σ h.2.1, annotations_map hD σ h.2.2⟩
   | fakeMutLoan α v =>
       simp only [Value.AnnotationsWf] at h
       simpa only [Value.substLifetimes, Value.AnnotationsWf] using h.substLifetimes hD σ
@@ -1780,11 +1799,11 @@ theorem Value.AnnotationsWf.substLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
   | shrBorrow ℓ α₀ τ₀ α τ =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
-      exact ⟨bc_lifetime_wf hD σ h.1, bc_lifetime_wf hD σ h.2⟩
+      exact ⟨bc_lifetime_wfFull hD σ h.1, bc_lifetime_wfFull hD σ h.2⟩
   | deadShrBorrow α τ₀ τ =>
       simp only [Value.AnnotationsWf] at h
       simp only [Value.substLifetimes, Value.AnnotationsWf]
-      exact bc_lifetime_wf hD σ h
+      exact bc_lifetime_wfFull hD σ h
   | box v =>
       simp only [Value.AnnotationsWf] at h
       simpa only [Value.substLifetimes, Value.AnnotationsWf] using h.substLifetimes hD σ
@@ -1800,11 +1819,11 @@ theorem Value.AnnotationsWf.substLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
       | none =>
           simp only [Value.AnnotationsWf] at h
           simp only [Value.substLifetimes, Value.AnnotationsWf]
-          exact ⟨bc_lifetime_wf hD σ h.1, fun u he => by cases he⟩
+          exact ⟨bc_lifetime_wfFull hD σ h.1, fun u he => by cases he⟩
       | some v =>
           simp only [Value.AnnotationsWf] at h
           simp only [Value.substLifetimes, Value.AnnotationsWf]
-          refine ⟨bc_lifetime_wf hD σ h.1, ?_⟩
+          refine ⟨bc_lifetime_wfFull hD σ h.1, ?_⟩
           intro u he
           cases he
           exact (h.2 v rfl).substLifetimes hD σ
@@ -1847,7 +1866,7 @@ theorem Value.CtorWf.substLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
 private theorem renamed_copyView {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) (σ : Lifetime → Lifetime) {v : Value} (h : MemoryFacts D Δ v) :
     ∀ {ℓ α₀ τ₀ α τ}, v.substLifetimes σ = .shrBorrow ℓ α₀ τ₀ α τ →
-      τ₀.WellFormedL D Δ.toBC ∧ BC.Compat D τ₀ τ := by
+      τ₀.WellFormed D Δ.toBC ∧ BC.Compat D τ₀ τ := by
   intro ℓ α₀ τ₀ α τ he
   cases v with
   | ifThenElse => simp [Value.substLifetimes] at he
@@ -1871,7 +1890,7 @@ private theorem renamed_copyView {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨hw₀, hc⟩ := h.layout.copyView rfl
       have ha := h.annotations
       simp only [Value.AnnotationsWf] at ha
-      exact ⟨bc_lifetime_wf hD σ hw₀,
+      exact ⟨bc_lifetime_wfFull hD σ hw₀,
         (bc_lifetime_compat hD σ hw₀).symm.trans (hc.trans (bc_lifetime_compat hD σ ha.2))⟩
   | deadShrBorrow α τ₀ τ => simp [Value.substLifetimes] at he
   | box v => simp [Value.substLifetimes] at he
@@ -1954,11 +1973,24 @@ theorem Value.WeakWellFormed.fnPtr_substLifetimes {D : BC.DeclCtx} {Δ : TyVarCt
     {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (hw : (Value.fnPtr f τs τ_fn τ_fn_0).WeakWellFormed D Δ) :
     ((Value.fnPtr f τs τ_fn τ_fn_0).substLifetimes σ).WeakWellFormed D Δ := by
-  /- TODO(fnptr): needs the compatibility of instantiated signatures at type
-     arguments with the same shapes (signature lemmas for the closed-binder
-     `FunDecl.sig`, not yet available); the renamed views stay well formed
-     (`bc_lifetime_wfFull`). -/
-  sorry
+  simp only [Value.substLifetimes, Value.WeakWellFormed] at hw ⊢
+  obtain ⟨hwτs, hwfn, f_d, hf, ⟨βs, κs, hκ, hsig⟩, hlτ, hfn₀, hwfn₀⟩ := hw
+  have hwτs' : ∀ τ ∈ τs.map (BC.Value.substLifetimes σ), BC.Value.WellFormed D Δ.toBC τ := by
+    intro τ hτ
+    obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
+    exact bc_lifetime_wfFull hD σ (hwτs τ₀ hτ₀)
+  have hshape : (τs.map (BC.Value.substLifetimes σ)).map BC.Value.shape =
+      τs.map BC.Value.shape := by
+    simp only [List.map_map, Function.comp_def, BC.Value.substLifetimes_eq_mapOpt,
+      BC.Value.shape_mapOptLifetimes]
+  refine ⟨hwτs', bc_lifetime_wfFull hD σ hwfn, f_d, hf, ⟨βs, κs, hκ, ?_⟩,
+    by simpa only [List.length_map] using hlτ, BC.Compat.substLifetimes σ hfn₀,
+    bc_lifetime_wfFull hD σ hwfn₀⟩
+  have hwsig := BC.FunDecl.sig_wellFormed hD hf βs κs
+    (by simpa only [List.length_map] using hlτ) hwτs'
+  refine BC.Compat.ofShape hwsig (bc_lifetime_wfFull hD σ hwfn) ?_
+  rw [f_d.sig_shape βs βs κs κs hshape, BC.Compat.toShape hsig,
+    BC.Value.substLifetimes_eq_mapOpt, BC.Value.shape_mapOptLifetimes]
 
 theorem OperandPreservation.FnDeclared.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v : Value} (hD : D.WellFormed) (σ : Lifetime → Lifetime)
@@ -1982,11 +2014,11 @@ theorem Value.MemoryWf.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hshape : u.toBC.shape = (u.substLifetimes σ).toBC.shape := by
     simp only [Value.toBC_substLifetimes_eq, BC.Value.substLifetimes_eq_mapOpt,
       BC.Value.shape_mapOptLifetimes]
-  have hnewBC : ∀ {Q x}, Read (u.substLifetimes σ) Q x → x.toBC.WellFormedL D Δ.toBC := by
+  have hnewBC : ∀ {Q x}, Read (u.substLifetimes σ) Q x → x.toBC.WellFormed D Δ.toBC := by
     intro Q x hx
     obtain ⟨x₀, hx₀, he⟩ := Value.substLifetimes_read_inv σ hx
     subst x
-    simpa only [Value.toBC_substLifetimes_eq] using bc_lifetime_wf hD σ (hmu.atRead hx₀).layout.bcWf
+    simpa only [Value.toBC_substLifetimes_eq] using bc_lifetime_wfFull hD σ (hmu.atRead hx₀).layout.bcWf
   obtain ⟨w, hrel⟩ := ToLLBC.exists D Δ u
   have hrel' := hrel.substLifetimes hD hmu σ
   apply MemoryFacts.of_shape_layout hD
@@ -2065,14 +2097,6 @@ theorem EnvToLLBC.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hmem : Ω_r.bindings[i].2.MemoryWf D Δ := hm.binding (List.getElem_mem hiv)
     simpa only [List.get_eq_getElem, List.getElem_map] using
       And.intro hbind (hvalue.substLifetimes hm.declsWf hmem σ)
-
-/-- BC lifetime ending preserves well-formedness, closedness included
-    (`wellFormedL_compat`, `BC.Value.EndLifetimes.closed`). -/
-theorem endLifetimes_wellFormedBC {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {τ τ' : BC.Value} (hD : D.WellFormed) (h : τ.EndLifetimes D Γ τ')
-    (hw : τ.WellFormed D Δ) : τ'.WellFormed D Δ :=
-  BC.Value.WellFormed.iff_closed_L.mpr
-    ⟨h.closed hD hw.closed, (h.wellFormedL_compat hD).1.mp hw.toL⟩
 
 /-- `Compat` preserves well-formedness, closedness included (`BC.Compat.closed_iff`). -/
 theorem compat_wellFormedBC {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ τ' : BC.Value}

@@ -656,7 +656,7 @@ theorem FnPtrSig.validArgs {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     by simp [BC.endLftArgs, hlenκ], ?_, ?_, hκ'⟩
   · exact BC.SharedSubtype.endLifetimesRec hD (BC.EndCtx.refl Γ) hsub hwsig.toL hend
       (BC.Value.EndLifetimes.refl_of_noLifetime hv₀.noLifetimeFor)
-      (BC.Value.ClosedIn.toLCv hwsig.closed) (BC.Value.ClosedIn.toLCv hw₀.closed)
+      hwsig.closed hw₀.closed
   · refine BC.Value.CallableAt.ofLftRaise _ (BC.FunDecl.sig_wellFormed hD hf βs _ hlτ hwfs).closed
       (BC.FunDecl.sig_allValid hD hf hβ hκ' hτs hτc) hcall'
       (BC.FunDecl.sig_lftDrop f_d βs (by simp [BC.endLftArgs]) (fun i hi hi' => ?_) rfl
@@ -2015,9 +2015,9 @@ theorem Value.WellFormed.fnPtr_mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.L
       exact ⟨βs', by rwa [Finset.union_assoc], hF'⟩
   | true =>
       /- TODO(fnptr-fresh-ending): in the permissive mode the context change may end
-         lifetimes; the `γ`-instances of the ended type arguments are obtained by
-         transporting those of `Γ` along the ending map (`FnPtrFresh.endDead`), which
-         needs `emptyInst_transport` (`LLBCA/Proofs/FnPtrFresh.lean`) extended to the
+         lifetimes; the `γ`-instances of the ended type arguments have to be obtained
+         by transporting those of `Γ` along the ending map (the lifetimes killed by
+         the change being sent to the fresh `γ`), for the move clauses and for the
          forget clauses checked under the opened constraints `C₀`. -/
       sorry
 

@@ -6,15 +6,6 @@ public import BorrowCheck.LLBC.Proofs.Sim.Operand.Operands
 
 namespace BorrowCheck.LLBCA
 
-theorem TyVarCtx.WellFormed.layout_type {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
-    {τ : BC.Value} (ht : τ.WellFormed D Δ.toBC) :
-    (τ.subst Δ.layoutSubst).WellFormed D BC.TyVarCtx.empty := by
-  apply Call.value_subst_wellFormed hD Δ.layoutSubst ?_ ht
-  intro a ha
-  obtain ⟨μ, hm⟩ := ha
-  simpa only [BC.Subst.applyTy, TyVarCtx.layoutSubst, hm, Option.getD_some] using hΔ.typesWf hm
-
 namespace OperandSimulation
 
 theorem code_sequence {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

@@ -18,11 +18,11 @@ variable (ρ : Equiv.Perm Lifetime)
 
 /-- `wf_var_lft` is invariant under a permutation fixing the binders of `T_d`. -/
 theorem WfVarLft.substLifetimes {T_d : TypeDecl} (hfix : ∀ x ∈ T_d.boundLifetimes, ρ x = x)
-    {α : Option LftVar} {q : Variance} (h : WfVarLft T_d α q) :
-    WfVarLft T_d (α.map (LftVar.rename ρ)) q := by
-  rcases α with _ | ⟨a⟩ | b
+    {α : Option Lifetime} {q : Variance} (h : WfVarLft T_d α q) :
+    WfVarLft T_d (α.map ρ) q := by
+  rcases α with _ | a
   · exact h
-  · simp only [Option.map_some, LftVar.rename, WfVarLft] at h ⊢
+  · simp only [Option.map_some, WfVarLft] at h ⊢
     rcases h with ha | ⟨i, hi, hname, hle⟩
     · left
       intro hρa
@@ -34,7 +34,6 @@ theorem WfVarLft.substLifetimes {T_d : TypeDecl} (hfix : ∀ x ∈ T_d.boundLife
         simp only [TypeDecl.boundLifetimes, List.mem_toFinset, List.mem_map]
         exact ⟨_, List.getElem_mem hi, hname⟩
       exact ⟨i, hi, by rw [hfix a hb, hname], hle⟩
-  · exact h
 
 /-- `wf_variance` is invariant under a permutation fixing the binders of `T_d`. -/
 theorem WfVariance.substLifetimes {D : DeclCtx} {shared : Bool} {p : Variance}
@@ -52,38 +51,38 @@ theorem WfVariance.substLifetimes {D : DeclCtx} {shared : Bool} {p : Variance}
       simpa only [List.getElem_map] using ih i hi hfix
   | mutBorrow heq hα _ _ ihp ihc =>
       subst heq
-      simp only [Value.substLifetimes]
+      simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .mutBorrow rfl (hα.substLifetimes ρ hfix) (ihp hfix) (ihc hfix)
   | shrBorrow heq hα _ ih =>
       subst heq
-      simp only [Value.substLifetimes]
+      simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .shrBorrow rfl (hα.substLifetimes ρ hfix) (ih hfix)
   | mutLoan heq hα _ ih =>
       subst heq
-      simp only [Value.substLifetimes]
+      simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .mutLoan rfl (hα.substLifetimes ρ hfix) (ih hfix)
   | resBorrow heq hα hβ _ _ ihp ihf =>
       subst heq
-      simp only [Value.substLifetimes]
+      simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .resBorrow rfl (hα.substLifetimes ρ hfix) (hβ.substLifetimes ρ hfix) (ihp hfix)
         (ihf hfix)
   | resLoan heq hα hβ _ _ _ ihp ihc ihf =>
       subst heq
-      simp only [Value.substLifetimes]
+      simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .resLoan rfl (hα.substLifetimes ρ hfix) (hβ.substLifetimes ρ hfix)
         (fun hs => ihp hs hfix) (ihc hfix) (ihf hfix)
   | shrLoanRegular heq hα _ ih =>
       subst heq
-      simp only [Value.substLifetimes]
+      simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .shrLoanRegular rfl (hα.substLifetimes ρ hfix) (ih hfix)
   | shrLoanShared heq _ ih =>
       subst heq
-      simp only [Value.substLifetimes]
+      simp only [Value.substLifetimes, LftVar.map_rename_bind]
       exact .shrLoanShared rfl (ih hfix)
   | box heq _ ih => subst heq; simp only [Value.substLifetimes]; exact .box rfl (ih hfix)
   | adt heq hd hlenα hlenτ hαs _ ih =>
       subst heq
-      simp only [Value.substLifetimes]
+      simp only [Value.substLifetimes, LftVar.map_map_ofOpt_rename]
       refine .adt rfl hd (by simpa using hlenα) (by simpa using hlenτ) (fun i hi => ?_)
         (fun j hj => ?_)
       · simp only [List.length_map] at hi
@@ -96,10 +95,10 @@ theorem WfVariance.substLifetimes {D : DeclCtx} {shared : Bool} {p : Variance}
       refine .cons rfl fun k hk => ?_
       simp only [List.length_map] at hk
       simpa only [List.getElem_map] using ih k hk hfix
-  | @fnPtr _ _ T_d' _ n C τs τ₀ βs heq hfr _ _ hC ihs ih =>
+  | @fnPtr _ _ T_d' _ n C τs τ₀ βs heq hfr _ _ hcl hC ihs ih =>
       subst heq
       rw [Value.substLifetimes_fnPtr]
-      refine .fnPtr (βs := βs.map ρ) rfl ?_ (fun k hk => ?_) ?_ ?_
+      refine .fnPtr (βs := βs.map ρ) rfl ?_ (fun k hk => ?_) ?_ ?_ ?_
       · have := hfr.substLifetimes ρ
         rw [Finset.image_union, ← Value.allLifetimes_substLifetimes,
           Value.substLifetimes_fnPtr] at this
@@ -122,6 +121,11 @@ theorem WfVariance.substLifetimes {D : DeclCtx} {shared : Bool} {p : Variance}
       · rw [← LftVarConstraint.substLifetimes_openBody]
         intro c hc
         obtain ⟨c₀, hc₀, rfl⟩ := LftVarConstraint.mem_substLifetimes.mp hc
+        exact ⟨LftVar.closedIn_map_rename.mpr (hcl c₀ hc₀).1,
+          LftVar.closedIn_map_rename.mpr (hcl c₀ hc₀).2⟩
+      · rw [← LftVarConstraint.substLifetimes_openFree]
+        intro c hc
+        obtain ⟨c₀, hc₀, rfl⟩ := LftOptConstraint.mem_substLifetimes.mp hc
         exact ⟨(hC c₀ hc₀).1.substLifetimes ρ hfix, (hC c₀ hc₀).2.substLifetimes ρ hfix⟩
   | bot heq => subst heq; simp only [Value.substLifetimes]; exact .bot rfl
 
@@ -136,10 +140,11 @@ theorem WfVariance.fnPtr_forall {D : DeclCtx} {shared : Bool} {p : Variance}
     (∀ k (hk : k < τs.length),
       WfVariance D shared p.reverse T_d (τs[k].openBody (βs'.map some))) ∧
     WfVariance D shared p T_d (τ₀.openBody (βs'.map some)) ∧
-    (∀ c ∈ LftVarConstraint.openBody (βs'.map some) C,
+    LftVarConstraint.Closed (LftVarConstraint.openBody (βs'.map some) C) ∧
+    (∀ c ∈ LftVarConstraint.openFree (βs'.map some) C,
       WfVarLft T_d c.shorter p.reverse ∧ WfVarLft T_d c.longer p) := by
   cases h with
-  | @fnPtr _ _ _ _ _ _ _ _ βs heq hfr hτs hτ hC =>
+  | @fnPtr _ _ _ _ _ _ _ _ βs heq hfr hτs hτ hcl hC =>
       injection heq with hn hC' hτs' hτ'
       subst hn hC' hτs' hτ'
       obtain ⟨ρ, hβ, hfix⟩ := hfr.exists_perm hfr'
@@ -154,7 +159,7 @@ theorem WfVariance.fnPtr_forall {D : DeclCtx} {shared : Bool} {p : Variance}
           (v.openBody (βs.map some)).substLifetimes ρ = v.openBody (βs'.map some) := by
         intro v hv
         rw [Value.substLifetimes_openBody, hv, hβ]
-      refine ⟨fun k hk => ?_, ?_, ?_⟩
+      refine ⟨fun k hk => ?_, ?_, ?_, ?_⟩
       · have := (hτs k hk).substLifetimes ρ hT
         rwa [hopen _ (hval _ (hlτs _ (List.getElem_mem hk)))] at this
       · have := hτ.substLifetimes ρ hT
@@ -165,6 +170,14 @@ theorem WfVariance.fnPtr_forall {D : DeclCtx} {shared : Bool} {p : Variance}
         rw [← hβ, ← hCρ, ← LftVarConstraint.substLifetimes_openBody]
         intro c hc
         obtain ⟨c₀, hc₀, rfl⟩ := LftVarConstraint.mem_substLifetimes.mp hc
+        exact ⟨LftVar.closedIn_map_rename.mpr (hcl c₀ hc₀).1,
+          LftVar.closedIn_map_rename.mpr (hcl c₀ hc₀).2⟩
+      · have hCρ : LftVarConstraint.substLifetimes ρ C = C :=
+          LftVarConstraint.substLifetimes_eq_self fun x hx =>
+            hfix x (Finset.mem_union_right _ (hlC x hx))
+        rw [← hβ, ← hCρ, ← LftVarConstraint.substLifetimes_openFree]
+        intro c hc
+        obtain ⟨c₀, hc₀, rfl⟩ := LftOptConstraint.mem_substLifetimes.mp hc
         exact ⟨(hC c₀ hc₀).1.substLifetimes ρ hT, (hC c₀ hc₀).2.substLifetimes ρ hT⟩
   | _ => simp only [reduceCtorEq] at *
 

@@ -22,8 +22,8 @@ theorem sharedSubtype_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
   intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb
   exact h.endLifetimesRec hD hm.endCtx hwa.toL
     (killRel_endLifetimes hD hwa hwa' hra) (killRel_endLifetimes hD hwb hwb' hrb)
-    (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hwa))
-    (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hwb))
+    (BC.Value.WellFormed.closed _ hwa)
+    (BC.Value.WellFormed.closed _ hwb)
 
 /-- The ambient index is transported by the same optional-lifetime map used
     by the relational endpoints. -/
@@ -38,8 +38,8 @@ theorem subtype_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
   intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb
   exact h.endLifetimesCtx_imageRec hD hm.endCtx hwa.toL
     (killRel_endLifetimes hD hwa hwa' hra) (killRel_endLifetimes hD hwb hwb' hrb)
-    (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hwa))
-    (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hwb))
+    (BC.Value.WellFormed.closed _ hwa)
+    (BC.Value.WellFormed.closed _ hwb)
 
 /-- The forgettability projection uses the same checked ending bridge. -/
 theorem forgettable_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
@@ -65,7 +65,7 @@ theorem sharedSubtypeRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
   intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb hca hcb hca' hcb'
   exact h.endLifetimesRec hD hm.endCtx hwa
     (killRel_endLifetimesRec hD hwa hwa' hra hca hca')
-    (killRel_endLifetimesRec hD hwb hwb' hrb hcb hcb') (BC.Value.ClosedIn.toLCv hca) (BC.Value.ClosedIn.toLCv hcb)
+    (killRel_endLifetimesRec hD hwb hwb' hrb hcb hcb') hca hcb
 
 /-- `subtype_morphism` under structural well-formedness only. -/
 theorem subtypeRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
@@ -79,7 +79,7 @@ theorem subtypeRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
   intro Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb hca hcb hca' hcb'
   exact h.endLifetimesCtx_imageRec hD hm.endCtx hwa
     (killRel_endLifetimesRec hD hwa hwa' hra hca hca')
-    (killRel_endLifetimesRec hD hwb hwb' hrb hcb hcb') (BC.Value.ClosedIn.toLCv hca) (BC.Value.ClosedIn.toLCv hcb)
+    (killRel_endLifetimesRec hD hwb hwb' hrb hcb hcb') hca hcb
 
 /-- `forgettable_morphism` under structural well-formedness only. -/
 theorem forgettableRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
@@ -91,7 +91,7 @@ theorem forgettableRec_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
       BC.Forgettable D Δ Γ_f (Α.image Ξ.endLft) inside σ := by
   intro Γ_f hm σ hwτ hwσ hr hcτ hcσ
   exact h.endLifetimesCtx_imageRec hD hm.endCtx hwτ
-    (killRel_endLifetimesRec hD hwτ hwσ hr hcτ hcσ) (BC.Value.ClosedIn.toLCv hcτ)
+    (killRel_endLifetimesRec hD hwτ hwσ hr hcτ hcσ) hcτ
 
 /-- The free lifetimes of a type whose inspected lifetimes are frozen are frozen. -/
 theorem _root_.BorrowCheck.BC.Value.AllFrozen.lifetimes_frozen {Γ : BC.LftCtx} {τ : BC.Value}

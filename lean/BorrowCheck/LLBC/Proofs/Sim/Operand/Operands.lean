@@ -393,7 +393,7 @@ theorem move_transfer_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hm_l := hsafe hπ hr_l hrel
   have hc_l : w.Compatible D (τ.subst Δ.layoutSubst) := by
     obtain ⟨μ, hl, hc'⟩ := ht.compatible hD hrel
-    have hs := Call.compat_subst (σ := Δ.layoutSubst) hD ht.root.bcWf.arityOk hc
+    have hs := Call.compat_subst (σ := Δ.layoutSubst) hD ht.root.bcWf.toL.arityOk hc
     exact ⟨μ, hl, hc'.trans hs⟩
   by_cases hz : v.operandNodes = 0
   · obtain ⟨τ₀, rfl⟩ := nodes_zero hz
@@ -610,7 +610,7 @@ theorem field_compatible {D : BC.DeclCtx} {Δ : TyVarCtx}
     (ht : OperandPreservation.LayoutTree D Δ v) (hc : CompatType D v τ)
     (he : ToLLBC D Δ v w) : w.Compatible D (τ.subst Δ.layoutSubst) := by
   obtain ⟨μ, hl, hview⟩ := ht.compatible hD he
-  exact ⟨μ, hl, hview.trans (Call.compat_subst hD ht.root.bcWf.arityOk hc)⟩
+  exact ⟨μ, hl, hview.trans (Call.compat_subst hD ht.root.bcWf.toL.arityOk hc)⟩
 
 /-- Transfer the actual operand trace with its weak state threaded separately
     from the unchanged layout/runtime certificate. -/

@@ -192,6 +192,100 @@ private theorem weak_sequence_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     BC.Compat D (τ.subst Δ.layoutSubst) ((latestFuture τ ts).subst Δ.layoutSubst) :=
   Call.compat_subst hD hτ.arityOk (weak_latestFuture hτ ht).2
 
+theorem TyVarCtx.WellFormed.layout_type {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
+    {τ : BC.Value} (ht : τ.WellFormed D Δ.toBC) :
+    (τ.subst Δ.layoutSubst).WellFormed D BC.TyVarCtx.empty := by
+  apply Call.value_subst_wellFormed hD Δ.layoutSubst ?_ ht
+  intro a ha
+  obtain ⟨μ, hm⟩ := ha
+  simpa only [BC.Subst.applyTy, TyVarCtx.layoutSubst, hm, Option.getD_some] using hΔ.typesWf hm
+
+/-- Substituting the type variables of a shape (proof-only). -/
+private def shapeSubstTy (F : String → BC.Shape) : BC.Shape → BC.Shape
+  | .lit l => .lit l
+  | .var a => F a
+  | .tuple ss => .tuple (ss.map (shapeSubstTy F))
+  | .mutBorrow p c => .mutBorrow (shapeSubstTy F p) (shapeSubstTy F c)
+  | .shrBorrow s => .shrBorrow (shapeSubstTy F s)
+  | .box s => .box (shapeSubstTy F s)
+  | .adt T ss => .adt T (ss.map (shapeSubstTy F))
+  | .fnPtr ss s => .fnPtr (ss.map (shapeSubstTy F)) (shapeSubstTy F s)
+
+/-- The shape of a substituted type is the substituted shape. -/
+private theorem shape_subst (τ : BC.Value) :
+    ∀ σ : BC.Subst, (τ.subst σ).shape = shapeSubstTy (fun a => (σ.ty a).shape) τ.shape := by
+  apply BC.Value.rec
+    (motive_1 := fun τ => ∀ σ : BC.Subst,
+      (τ.subst σ).shape = shapeSubstTy (fun a => (σ.ty a).shape) τ.shape)
+    (motive_2 := fun τs => ∀ σ : BC.Subst,
+      (τs.map (BC.Value.subst σ)).map BC.Value.shape =
+        (τs.map BC.Value.shape).map (shapeSubstTy (fun a => (σ.ty a).shape)))
+    (t := τ)
+  case lit => intro l σ; simp only [BC.Value.subst, BC.Value.shape, shapeSubstTy]
+  case symbolic => intro s l σ; simp only [BC.Value.subst, BC.Value.shape, shapeSubstTy]
+  case var => intro a σ; simp only [BC.Value.subst, BC.Value.shape, shapeSubstTy]
+  case tuple => intro τs ih σ; simp only [BC.Value.subst, BC.Value.shape, shapeSubstTy, ih]
+  case mutBorrow =>
+    intro α p c ihp ihc σ
+    simp only [BC.Value.subst, BC.Value.shape, shapeSubstTy, ihp, ihc]
+  case shrBorrow => intro α τ ih σ; simp only [BC.Value.subst, BC.Value.shape, shapeSubstTy, ih]
+  case mutLoan => intro α τ ih σ; simp only [BC.Value.subst, BC.Value.shape, ih]
+  case shrLoan => intro α τ ih σ; simp only [BC.Value.subst, BC.Value.shape, ih]
+  case resBorrow =>
+    intro α p β f ihp ihf σ
+    simp only [BC.Value.subst, BC.Value.shape, shapeSubstTy, ihp, ihf]
+  case resLoan => intro α p c β f _ ihc _ σ; simp only [BC.Value.subst, BC.Value.shape, ihc]
+  case box => intro τ ih σ; simp only [BC.Value.subst, BC.Value.shape, shapeSubstTy, ih]
+  case adt => intro T αs τs ih σ; simp only [BC.Value.subst, BC.Value.shape, shapeSubstTy, ih]
+  case cons => intro T n τs υs ih _ σ; simp only [BC.Value.subst, BC.Value.shape, shapeSubstTy, ih]
+  case bot => intro τ ih σ; simp only [BC.Value.subst, BC.Value.shape, ih]
+  case ifThenElse => intro s τ₀ τ₁ ih₀ _ σ; simp only [BC.Value.subst, BC.Value.shape, ih₀]
+  case fnPtr =>
+    intro n C τs τ ihs ih σ
+    have hF : (fun a => (σ.shift.ty a).shape) = (fun a => (σ.ty a).shape) := by
+      funext a
+      simp only [BC.Subst.shift, BC.Value.shape_shiftLft]
+    simp only [BC.Value.subst, BC.Value.shape, shapeSubstTy, ihs σ.shift, ih σ.shift, hF]
+  case nil => intro σ; rfl
+  case cons =>
+    intro τ τs ih ihs σ
+    simp only [List.map_cons, ih σ, ihs σ]
+
+/-- The shape of a signature instantiated at substituted type arguments is the
+    substituted shape of the signature. -/
+private theorem sig_shape_subst {D : BC.DeclCtx} (hD : D.WellFormed) {f : String}
+    {f_d : BC.FunDecl} (hf : D.HasFunDecl f f_d) (σ : BC.Subst) (βs : List Lifetime)
+    (κs : List (Option Lifetime)) {τs : List BC.Value}
+    (hlτ : τs.length = f_d.typeVars.length) :
+    (f_d.sig βs κs (τs.map (BC.Value.subst σ))).shape =
+      shapeSubstTy (fun a => (σ.ty a).shape) (f_d.sig βs κs τs).shape := by
+  have hwf := hD.2 f f_d hf
+  have hscope : ∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
+      (τ.substDecl f_d.binders (κs.map BC.LftVar.ofOpt) (τs.map (BC.Value.subst σ))).shape =
+        shapeSubstTy (fun a => (σ.ty a).shape)
+          (τ.substDecl f_d.binders (κs.map BC.LftVar.ofOpt) τs).shape := by
+    intro τ hτ
+    have hτwf : τ.WellFormed D f_d.tyVarCtx := hwf.2.2.2.2.2.2.2.2.2.2.1 τ (by
+      simp only [List.mem_append, List.mem_map, List.mem_singleton] at hτ ⊢
+      rcases hτ with ⟨p, hp, rfl⟩ | rfl
+      · exact Or.inl ⟨p, Or.inl hp, rfl⟩
+      · exact Or.inr rfl)
+    have hsc : τ.typeVars ⊆ f_d.binders.boundTypeVars := by
+      intro a ha
+      have hn := Call.typeVars_mem_names hτwf.toL a ha
+      rw [← BC.FunDecl.binders_boundTyVarCtx_names] at hn
+      simpa [BC.TypeDecl.boundTyVarCtx] using hn
+    rw [BC.Value.shape_substDecl (αs' := (κs.map BC.LftVar.ofOpt).map
+        (Option.map (BC.LftVar.rename σ.lft))) (τs' := τs.map (BC.Value.subst σ)) rfl τ,
+      ← Call.substDecl_subst (by simp [BC.FunDecl.binders, hlτ]) hsc, shape_subst]
+  simp only [BC.FunDecl.sig, BC.Value.shape, shapeSubstTy, List.map_map, Function.comp_def,
+    BC.Value.shape_closeBody]
+  congr 1
+  · exact List.map_congr_left (fun p hp =>
+      hscope p.2 (List.mem_append_left _ (List.mem_map_of_mem hp)))
+  · exact hscope f_d.output (List.mem_append_right _ (List.mem_singleton_self _))
+
 /-- The layout of a converted weakly well-formed function pointer is compatible
     with its visible type: the weak invariant records the arity and
     `Compat(sig(α⃗?, τ⃗), τ_fn)`. -/
@@ -204,13 +298,45 @@ theorem fnPtr_layout_toLLBC_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       τs.map (fun τ => (τ.subst Δ.layoutSubst).eraseLifetimes)) :
     ∃ τ_l, LLBC.Value.HasLayout D (.fnPtr f τs') τ_l ∧
       BC.Compat D τ_l (τ_fn.subst Δ.layoutSubst) := by
-  /- TODO(fnptr): the layout of a function pointer is its signature at the erased
-     lifetime arguments `FunDecl.erasedArgs`/`erasedLayoutArgs` (`LLBC.Value.layout`);
-     relating it by compatibility to the visible type needs the compatibility of
-     signatures at different lifetime arguments and binder lifetimes (the former
-     `fnPtr_layout_toLLBC_core`, to be redone with `Compat-FnPtr` opening both
-     binders). -/
-  sorry
+  simp only [Value.WeakWellFormed] at hw
+  obtain ⟨hwτs, hwfn, f_d, hf, ⟨βs, κs, -, hsig⟩, hlτ, -, -⟩ := hw
+  have hlen' : τs'.length = τs.length := by simpa using congrArg List.length hτs
+  have hsrc : ∀ i (hi : i < τs.length),
+      (τs[i].subst Δ.layoutSubst).WellFormed D BC.TyVarCtx.empty := fun i hi =>
+    hΔ.layout_type hD (hwτs _ (List.getElem_mem hi))
+  have htgt : ∀ i (hi : i < τs'.length), τs'[i].WellFormed D BC.TyVarCtx.empty ∧
+      τs'[i].shape = ((τs[i]'(hlen' ▸ hi)).subst Δ.layoutSubst).shape := by
+    intro i hi
+    have hi₀ : i < τs.length := hlen' ▸ hi
+    have he : τs'[i].eraseLifetimes = (τs[i].subst Δ.layoutSubst).eraseLifetimes := by
+      have h := List.getElem_of_eq hτs (by simpa only [List.length_map] using hi)
+      simpa only [List.getElem_map] using h
+    have hw₀ := hsrc i hi₀
+    obtain ⟨hwL, hc⟩ := compat_of_eraseLifetimes hD hw₀.toL hw₀.closed he
+    have hcl : τs'[i].Closed := by
+      apply BC.Value.LC_of_mapOptLifetimes (fun _ => none)
+      have h := BC.Value.LC_mapOptLifetimes (fun _ => none) _ hw₀.closed
+      simp only [BC.Value.eraseLifetimes] at he
+      rw [he]
+      exact h
+    exact ⟨hwL.toWF hcl, hc.toShape⟩
+  have hwτs' : ∀ t ∈ τs', t.WellFormed D BC.TyVarCtx.empty := by
+    intro t ht
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
+    exact (htgt i hi).1
+  have hshape : τs'.map BC.Value.shape = (τs.map (BC.Value.subst Δ.layoutSubst)).map BC.Value.shape := by
+    apply List.ext_getElem (by simpa using hlen')
+    intro i hi hi'
+    simp only [List.getElem_map]
+    exact (htgt i (by simpa using hi)).2
+  have hlτ' : τs'.length = f_d.typeVars.length := hlen'.trans hlτ
+  refine ⟨f_d.sig (LLBC.FunDecl.erasedArgs f_d) (LLBC.FunDecl.erasedLayoutArgs f_d) τs', ?_, ?_⟩
+  · have hlookup : D.funs f = some f_d := hf
+    simp [LLBC.Value.HasLayout, LLBC.Value.layout, hlookup]
+  · refine BC.Compat.ofShape (BC.FunDecl.sig_wellFormed hD hf _ _ hlτ' hwτs')
+      (hΔ.layout_type hD hwfn) ?_
+    rw [f_d.sig_shape _ βs _ κs hshape, sig_shape_subst hD hf _ βs κs hlτ,
+      BC.Compat.toShape hsig, shape_subst]
 
 mutual
 

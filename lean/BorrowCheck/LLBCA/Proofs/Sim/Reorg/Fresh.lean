@@ -1949,8 +1949,8 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
             (τ_view.killOutside Ξ)) (τ.killOutside Ξ) := by
         simpa only [BC.Value.killOutside, BC.LftVar.monadLift_eq_ofOpt,
           BC.LftCtx.killOpt_ofOpt] using hs₁
-      have hview₂ := BC.SharedSubtype.killOutside_both (Γ₀ := Γ.addLive α) hviewLiveΞ
-      have hτ₂ := BC.SharedSubtype.killOutside_both (Γ₀ := Γ.addLive α) hτLiveΞ
+      have hview₂ := BC.SharedSubtype.killOutside_both (D := D) (Δ := Δ) (Γ₀ := Γ.addLive α) hviewLiveΞ
+      have hτ₂ := BC.SharedSubtype.killOutside_both (D := D) (Δ := Δ) (Γ₀ := Γ.addLive α) hτLiveΞ
       have hs' := BC.SharedSubtype.transRule (BC.SharedSubtype.transRule
         (BC.SharedSubtype.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl)
           hview₂.1) hs₁) hτ₂.2
@@ -2010,8 +2010,8 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
             (τ'_f.killOutside Ξ)) (τ.killOutside Ξ) := by
         simpa only [BC.Value.killOutside, BC.LftVar.monadLift_eq_ofOpt,
           BC.LftCtx.killOpt_ofOpt] using hs₁
-      have hview₂ := BC.SharedSubtype.killOutside_both (Γ₀ := Γ.addLive α) hviewLiveΞ
-      have hτ₂ := BC.SharedSubtype.killOutside_both (Γ₀ := Γ.addLive α) hτLiveΞ
+      have hview₂ := BC.SharedSubtype.killOutside_both (D := D) (Δ := Δ) (Γ₀ := Γ.addLive α) hviewLiveΞ
+      have hτ₂ := BC.SharedSubtype.killOutside_both (D := D) (Δ := Δ) (Γ₀ := Γ.addLive α) hτLiveΞ
       have hs' := BC.SharedSubtype.transRule (BC.SharedSubtype.transRule
         (BC.SharedSubtype.resBorrow rfl rfl (.refl rfl) (.refl rfl) hview₂.1 (.refl rfl))
         hs₁) hτ₂.2

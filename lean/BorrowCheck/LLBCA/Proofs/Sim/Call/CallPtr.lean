@@ -233,7 +233,7 @@ theorem callPtr_inst_facts {f_d : BC.FunDecl} {σ : BC.Subst} {γ : Lifetime}
     signature of `f` instantiated with some lifetimes `lγ` live in
     `Γ.freshBelow γ` and with `γ`-instances `τs_i ∈ {∅ ↦ γ}^?(τs)` of the type
     arguments (given by the last (*) condition of the function-pointer
-    well-formedness, `FnPtrFresh.below`), so BC `Eval-Call` applies to the
+    well-formedness), so BC `Eval-Call` applies to the
     instantiated function. The final BC environment, where the output has the
     instantiated signature's type, widens to the one of `Eval-CallPtr`, where
     it has the visible output type. The lifetimes `lγ` are the arguments `κ^?⃗`
@@ -344,6 +344,20 @@ private theorem image_bindings_lcv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       subst q
       exact hv.substSymbols σ
 
+private theorem image_bindings_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
+    ∀ q ∈ (Ω.toBCWithSymbols σ).bindings, q.2.ClosedIn [] := by
+  intro p hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
+  have hv := hw.bindingsWf (b, v) (Env.mem_bindings_of_mem_curFrame hm)
+  cases b with
+  | anon => simp at he
+  | named x =>
+      simp only [Option.some.injEq] at he
+      subst q
+      exact (hv.weak hw.declsWf).toBC_closed.substSymbols σ
+
 private theorem envSubtype_substSymbols' {D : BC.DeclCtx}
     {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : BC.Env}
     (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
@@ -380,7 +394,7 @@ private theorem envSubtype_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ₀ Ξ : BC.LftCtx} (hD : D.WellFormed) (hctx : BC.EndCtx Γ₀ Ξ Ξ)
     {Ω Ω' Ω_e : BC.Env}
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedL D Δ)
-    (hl : ∀ p ∈ Ω.bindings, p.2.LCv []) (hl' : ∀ p ∈ Ω'.bindings, p.2.LCv [])
+    (hl : ∀ p ∈ Ω.bindings, p.2.ClosedIn [])
     (hsub : BC.EnvSubtype D Δ Γ₀ Ω Ω')
     (hend : BC.Env.EndLifetimes D Ξ Ω Ω_e)
     (hnone : ∀ p ∈ Ω'.bindings, p.2.noLifetimeFor Ξ) :
@@ -398,19 +412,19 @@ private theorem envSubtype_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       | cons hr hrs =>
           /- `q.2` mentions no lifetime of `Ξ`, so its ending only changes layout
              annotations and is a subtyping equivalent of it. -/
-          obtain ⟨q', hq⟩ := BC.Value.existsEndLifetimes (D := D) Ξ q.2
-            (hl' q (List.mem_cons_self ..))
+          have hcq : q.2.ClosedIn [] :=
+            ((hp.2.toCompatRec hD (hw p (List.mem_cons_self ..))).closed_iff hD).mp
+              (hl p (List.mem_cons_self ..))
+          obtain ⟨q', hq⟩ := BC.Value.existsEndLifetimes (D := D) Ξ q.2 (BC.Value.ClosedIn.toLCv hcq)
           have hwq := (hp.2.wellFormedL_iff hD).mp (hw p (List.mem_cons_self ..))
           have h := BC.Subtype.endLifetimesCtx_imageRec hD hctx hp.2
-            (hw p (List.mem_cons_self ..)) hr.2 hq (hl p (List.mem_cons_self ..))
-            (hl' q (List.mem_cons_self ..))
+            (hw p (List.mem_cons_self ..)) hr.2 hq (hl p (List.mem_cons_self ..)) hcq
           rw [Finset.image_empty] at h
           have hback := (BC.Value.EndLifetimes.subtype_of_noLifetime hD hq
             (hnone q (List.mem_cons_self ..)) hwq Ξ ∅).2
           exact .cons ⟨hr.1.symm.trans hp.1, BC.Subtype.transRule h hback⟩
             (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
               (fun p hp => hl p (List.mem_cons_of_mem _ hp))
-              (fun q hq => hl' q (List.mem_cons_of_mem _ hq))
               (fun q hq => hnone q (List.mem_cons_of_mem _ hq)) _ hrs)
 
 /-- **The reorganization after `Eval-CallPtr`**: end `γ`, then widen the
@@ -459,11 +473,11 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
   have hsubΓ : BC.EnvSubtype D Δ.toBC Γ Ω_e.toBC (Ω'.substSymbols η.symm) := by
     rw [htoe, ← hk]
     refine envSubtype_endLifetimes hD (BC.EndCtx.of_killSet _ _) ?_ ?_
-      (fun q hq => (hvalidΓ q hq).toLCv) hwiden₀ hend ?_
+      hwiden₀ hend ?_
     · simpa only [Env.toBCWithSymbols_id] using
         image_bindings_wellFormed hi.core.wellFormedAndLive id
     · simpa only [Env.toBCWithSymbols_id] using
-        image_bindings_lcv hi.core.wellFormedAndLive id
+        image_bindings_closed hi.core.wellFormedAndLive id
     · intro q hq
       rw [hk]
       exact BC.Value.AllValidLifetimes.noLifetimeFor (hvalidΓ q hq)

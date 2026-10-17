@@ -21,6 +21,8 @@ module
 public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.Variance
 public import BorrowCheck.BC.Proofs.SubstDecl
+public import BorrowCheck.BC.Proofs.VarianceRename
+public import BorrowCheck.BC.Proofs.SigRename
 
 @[expose] public section
 
@@ -819,6 +821,347 @@ private theorem SubstFlagCond.ofTrue {U_d : TypeDecl} {sh₀ : Bool} {c : Value}
 
 
 
+/-! ### Variance composition
+
+A declared type of `U` that is well varianced for `U`'s binders becomes well
+varianced for `T_d`'s binders once `U`'s binders are instantiated by arguments
+well varianced for `T_d`. Under a function-pointer binder the instantiation is
+taken at the extension of `U` by the fresh lifetimes opening the binder
+(`TypeDecl.extendLfts`), which are neither binders of `U` nor of `T_d`. -/
+
+private theorem WfVarLft.of_le' {T_d : TypeDecl} {α : Option Lifetime} {p q : Variance}
+    (h : WfVarLft T_d α q) (hpq : p ≤ q) : WfVarLft T_d α p := by
+  rcases α with _ | a
+  · trivial
+  · simp only [WfVarLft] at h ⊢
+    rcases h with ha | ⟨i, hi, hname, hle⟩
+    · exact .inl ha
+    · exact .inr ⟨i, hi, hname, Variance.le_trans hpq hle⟩
+
+/-- **`WfVariance` is antitone in the polarity.** -/
+private theorem WfVariance.of_le' {shared : Bool} {T_d : TypeDecl} {q : Variance} :
+    ∀ {τ : Value}, WfVariance D shared q T_d τ →
+      ∀ {p : Variance}, p ≤ q → WfVariance D shared p T_d τ := by
+  intro τ h
+  induction h with
+  | lit heq => exact fun _ => .lit heq
+  | var hi heq hname hle => exact fun hpq => .var hi heq hname (Variance.le_trans hpq hle)
+  | tuple heq _ ih => exact fun hpq => .tuple heq (fun i hi => ih i hi hpq)
+  | mutBorrow heq hℓ _ _ ihp ihc =>
+      exact fun hpq => .mutBorrow heq (hℓ.of_le' hpq)
+        (ihp (Variance.reverse_le_reverse hpq)) (ihc hpq)
+  | shrBorrow heq hℓ _ ih =>
+      exact fun hpq => .shrBorrow heq (hℓ.of_le' hpq) (ih hpq)
+  | mutLoan heq hℓ _ ih =>
+      exact fun hpq => .mutLoan heq (hℓ.of_le' (Variance.reverse_le_reverse hpq)) (ih hpq)
+  | resBorrow heq hℓ hℓ' _ _ ihp ihf =>
+      exact fun hpq => .resBorrow heq (hℓ.of_le' (Variance.reverse_le_reverse hpq))
+        (hℓ'.of_le' hpq) (ihp hpq) (ihf (Variance.reverse_le_reverse hpq))
+  | resLoan heq hℓ hℓ' _ _ _ ihp ihc ihf =>
+      exact fun hpq => .resLoan heq (hℓ.of_le' hpq)
+        (hℓ'.of_le' (Variance.reverse_le_reverse hpq))
+        (fun hs => ihp hs (Variance.reverse_le_reverse hpq)) (ihc hpq) (ihf hpq)
+  | shrLoanRegular heq hℓ _ ih =>
+      exact fun hpq => .shrLoanRegular heq (hℓ.of_le' (Variance.reverse_le_reverse hpq))
+        (ih hpq)
+  | shrLoanShared heq _ ih => exact fun hpq => .shrLoanShared heq (ih hpq)
+  | box heq _ ih => exact fun hpq => .box heq (ih hpq)
+  | adt heq hd hlenα hlenτ hl _ ih =>
+      exact fun hpq => .adt heq hd hlenα hlenτ
+        (fun i hi => (hl i hi).of_le' (Variance.compose_le_compose hpq _))
+        (fun j hj => ih j hj (Variance.compose_le_compose hpq _))
+  | cons heq _ ihw => exact fun hpq => .cons heq (fun k hk => ihw k hk hpq)
+  | fnPtr heq hfr _ _ hcl hC ihs ih =>
+      exact fun hpq => .fnPtr heq hfr (fun k hk => ihs k hk (Variance.reverse_le_reverse hpq))
+        (ih hpq) hcl (fun c hc => ⟨(hC c hc).1.of_le' (Variance.reverse_le_reverse hpq),
+          (hC c hc).2.of_le' hpq⟩)
+  | bot heq => exact fun _ => .bot heq
+
+private theorem TypeDecl.extendLfts_append (U : TypeDecl) (e f : List Lifetime) :
+    (U.extendLfts e).extendLfts f = U.extendLfts (e ++ f) := by
+  simp [TypeDecl.extendLfts, List.append_assoc]
+
+private theorem TypeDecl.extendLfts_nil (U : TypeDecl) : U.extendLfts [] = U := by
+  simp [TypeDecl.extendLfts]
+
+private theorem TypeDecl.mem_boundLifetimes_extendLfts {U : TypeDecl} {e : List Lifetime}
+    {x : Lifetime} :
+    x ∈ (U.extendLfts e).boundLifetimes ↔ x ∈ U.boundLifetimes ∨ x ∈ e := by
+  simp [TypeDecl.boundLifetimes, TypeDecl.extendLfts]
+
+private theorem List.range_map_getD_none {xs : List (Option Lifetime)} {n : Nat}
+    (h : xs.length = n) : (List.range n).map (fun i => (xs[i]?).getD none) = xs := by
+  subst h
+  apply List.ext_getElem (by simp)
+  intro i h₁ h₂
+  simp [List.getElem?_eq_getElem h₂]
+
+private theorem TypeDecl.extendArgsOpt_nil {U : TypeDecl} {βs : List (Option Lifetime)}
+    (h : βs.length = U.lifetimes.length) : U.extendArgsOpt βs [] = βs := by
+  simp [TypeDecl.extendArgsOpt, List.range_map_getD_none h]
+
+private theorem TypeDecl.extendArgsOpt_append (U : TypeDecl) (βs : List (Option Lifetime))
+    (e f : List Lifetime) :
+    (U.extendLfts e).extendArgsOpt (U.extendArgsOpt βs e) f = U.extendArgsOpt βs (e ++ f) := by
+  have hlen : (U.extendArgsOpt βs e).length = (U.extendLfts e).lifetimes.length := by
+    simp [TypeDecl.extendArgsOpt, TypeDecl.extendLfts]
+  conv_lhs => rw [TypeDecl.extendArgsOpt, List.range_map_getD_none hlen]
+  simp [TypeDecl.extendArgsOpt, List.append_assoc]
+
+/-- The lifetime arguments of the extended instantiation. -/
+private theorem TypeDecl.lftArg_extendOpt {U : TypeDecl} {βs : List (Option Lifetime)}
+    {ext : List Lifetime} {a : Lifetime} :
+    (U.extendLfts ext).lftArg (U.extendArgsOpt βs ext) a =
+      if a ∈ U.boundLifetimes then U.lftArg βs a else if a ∈ ext then some a else none := by
+  have key := TypeDecl.lftArg_map (T_d := U.extendLfts ext) (αs := U.extendArgsOpt βs ext)
+    (f := LftVar.ofOpt) rfl (α := a)
+  rw [← TypeDecl.extendArgs_map_ofOpt] at key
+  split_ifs with hb he
+  · rw [TypeDecl.lftArg_extend_of_bound hb, ← TypeDecl.lftArg_map (f := LftVar.ofOpt) rfl] at key
+    exact LftVar.ofOpt_inj.mp key
+  · rw [TypeDecl.lftArg_extend_of_fresh hb he] at key
+    exact LftVar.ofOpt_inj.mp (by rw [key]; rfl)
+  · rw [TypeDecl.lftArg_extend_none hb he] at key
+    exact LftVar.ofOpt_inj.mp (by rw [key]; rfl)
+
+/-- **Variance composition.** -/
+private theorem WfVariance.substDecl_comp {T_d U_d : TypeDecl} {p : Variance} {sh₀ : Bool}
+    {βs : List (Option Lifetime)} {υs : List Value}
+    (hnd : (U_d.lifetimes.map LftBinder.name).Nodup)
+    (hndt : (U_d.typeVars.map TyVarBinder.name).Nodup)
+    (hlα : βs.length = U_d.lifetimes.length)
+    (hcl : ∀ i (hi : i < βs.length), WfVarLft T_d βs[i] (p.compose (U_d.lftVariance i)))
+    (hlτ : υs.length = U_d.typeVars.length)
+    (hυ : ∀ j (hj : j < υs.length),
+      WfVariance D sh₀ (p.compose (U_d.tyVarVariance j)) T_d υs[j])
+    (hυc : ∀ v ∈ υs, v.Closed) :
+    ∀ (N : Nat) (g : Value), g.nodes < N → ∀ {sh : Bool} {q : Variance} {ext : List Lifetime},
+      WfVariance D sh q U_d g →
+      (∀ x ∈ ext, x ∉ T_d.boundLifetimes) → (∀ x ∈ ext, x ∉ U_d.boundLifetimes) →
+      (sh = false → sh₀ = false) →
+      WfVariance D sh (p.compose q) T_d
+        (g.substDecl (U_d.extendLfts ext) ((U_d.extendArgsOpt βs ext).map LftVar.ofOpt) υs) := by
+  have hυs0 : υs.map (Value.shiftLft 0) = υs := by
+    conv_rhs => rw [← List.map_id υs]
+    exact List.map_congr_left fun v hv => Value.shiftLft_of_LC v [] 0 (hυc v hv) (by simp)
+  have hatom : ∀ {ext : List Lifetime} {q : Variance} {α : Option Lifetime},
+      (∀ x ∈ ext, x ∉ T_d.boundLifetimes) → WfVarLft U_d α q →
+      WfVarLft T_d (α.bind ((U_d.extendLfts ext).lftArg (U_d.extendArgsOpt βs ext)))
+        (p.compose q) := by
+    intro ext q α hT h
+    rcases α with _ | a
+    · trivial
+    · simp only [Option.bind_some, TypeDecl.lftArg_extendOpt]
+      simp only [WfVarLft] at h
+      rcases h with ha | ⟨i, hi, rfl, hle⟩
+      · rw [if_neg ha]
+        split_ifs with he
+        · simp only [WfVarLft]
+          exact Or.inl (hT _ he)
+        · trivial
+      · have hb : (U_d.lifetimes[i]).name ∈ U_d.boundLifetimes := by
+          simp only [TypeDecl.boundLifetimes, List.mem_toFinset, List.mem_map]
+          exact ⟨_, List.getElem_mem hi, rfl⟩
+        have hiβ : i < βs.length := by omega
+        rw [if_pos hb, TypeDecl.lftArg_getElem hnd hi, List.getElem?_eq_getElem hiβ,
+          Option.getD_some]
+        exact (hcl i hiβ).of_le' (Variance.compose_le_compose_right
+          (by rwa [TypeDecl.lftVariance_getElem hi]) p)
+  intro N
+  induction N with
+  | zero => intro g hN; exact absurd hN (Nat.not_lt_zero _)
+  | succ N IH =>
+  intro g hN sh q ext h hT hU hflag
+  cases h with
+  | lit heq => subst heq; simp only [Value.substDecl]; exact .lit rfl
+  | @var _ _ _ _ a i hi heq hname hle =>
+      subst heq; subst hname
+      simp only [Value.substDecl, TypeDecl.extendLfts_tyArg, TypeDecl.tyArg_getElem hndt hi]
+      have hiυ : i < υs.length := by omega
+      rw [List.getElem?_eq_getElem hiυ, Option.getD_some]
+      have h₀ := (hυ i hiυ).of_le' (Variance.compose_le_compose_right
+        (by rwa [TypeDecl.tyVarVariance_getElem hi]) p)
+      cases sh with
+      | false => rwa [hflag rfl] at h₀
+      | true => exact h₀.shared_mono
+  | @tuple _ _ _ _ vs heq hvs =>
+      subst heq
+      simp only [Value.nodes] at hN
+      simp only [Value.substDecl]
+      refine .tuple rfl (fun i hi => ?_)
+      simp only [List.length_map] at hi
+      simp only [List.getElem_map]
+      exact IH vs[i] (by have := Values.nodes_getElem_le vs i hi; omega) (hvs i hi) hT hU hflag
+  | mutBorrow heq hα hp hc =>
+      subst heq
+      simp only [Value.nodes] at hN
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      refine .mutBorrow rfl (hatom hT hα) ?_ (IH _ (by omega) hc hT hU hflag)
+      rw [Variance.compose_reverse]
+      exact IH _ (by omega) hp hT hU hflag
+  | shrBorrow heq hα h₀ =>
+      subst heq
+      simp only [Value.nodes] at hN
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      exact .shrBorrow rfl (hatom hT hα) (IH _ (by omega) h₀ hT hU (fun h => by cases h))
+  | mutLoan heq hα h₀ =>
+      subst heq
+      simp only [Value.nodes] at hN
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      refine .mutLoan rfl ?_ (IH _ (by omega) h₀ hT hU hflag)
+      rw [Variance.compose_reverse]
+      exact hatom hT hα
+  | resBorrow heq hα hβ hp hf =>
+      subst heq
+      simp only [Value.nodes] at hN
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      refine .resBorrow rfl ?_ (hatom hT hβ) (IH _ (by omega) hp hT hU hflag) ?_
+      · rw [Variance.compose_reverse]; exact hatom hT hα
+      · rw [Variance.compose_reverse]; exact IH _ (by omega) hf hT hU hflag
+  | resLoan heq hα hβ hp hc hf =>
+      subst heq
+      simp only [Value.nodes] at hN
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      refine .resLoan rfl (hatom hT hα) ?_ (fun hs => ?_) (IH _ (by omega) hc hT hU hflag)
+        (IH _ (by omega) hf hT hU hflag)
+      · rw [Variance.compose_reverse]; exact hatom hT hβ
+      · rw [Variance.compose_reverse]; exact IH _ (by omega) (hp hs) hT hU hflag
+  | shrLoanRegular heq hα h₀ =>
+      subst heq
+      simp only [Value.nodes] at hN
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      refine .shrLoanRegular rfl ?_ (IH _ (by omega) h₀ hT hU hflag)
+      rw [Variance.compose_reverse]
+      exact hatom hT hα
+  | shrLoanShared heq h₀ =>
+      subst heq
+      simp only [Value.nodes] at hN
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      exact .shrLoanShared rfl (IH _ (by omega) h₀ hT hU (fun h => by cases h))
+  | box heq h₀ =>
+      subst heq
+      simp only [Value.nodes] at hN
+      simp only [Value.substDecl]
+      exact .box rfl (IH _ (by omega) h₀ hT hU hflag)
+  | @adt _ _ _ _ U V cs ts heq hd hlenα hlenτ hcs hts =>
+      subst heq
+      simp only [Value.nodes] at hN
+      simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]
+      refine .adt rfl hd (by simpa using hlenα) (by simpa using hlenτ) (fun i hi => ?_)
+        (fun j hj => ?_)
+      · simp only [List.length_map] at hi
+        simp only [List.getElem_map]
+        rw [Variance.compose_assoc]
+        exact hatom hT (hcs i hi)
+      · simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        rw [Variance.compose_assoc]
+        exact IH ts[j] (by have := Values.nodes_getElem_le ts j hj; omega) (hts j hj) hT hU hflag
+  | @cons _ _ _ _ U n ts ws heq hws =>
+      subst heq
+      simp only [Value.nodes] at hN
+      simp only [Value.substDecl]
+      refine .cons rfl (fun k hk => ?_)
+      simp only [List.length_map] at hk
+      simp only [List.getElem_map]
+      exact IH ws[k] (by have := Values.nodes_getElem_le ws k hk; omega) (hws k hk) hT hU hflag
+  | bot heq => subst heq; simp only [Value.substDecl]; exact .bot rfl
+  | @fnPtr _ _ _ _ n C fs f₀ βs₀ heq hfr hfs hf₀ hcl₀ hC₀ =>
+      subst heq
+      have hwv : WfVariance D sh q U_d (.fnPtr n C fs f₀) := .fnPtr rfl hfr hfs hf₀ hcl₀ hC₀
+      simp only [Value.nodes] at hN
+      set U := U_d.extendLfts ext with hUdef
+      set A := (U_d.extendArgsOpt βs ext).map LftVar.ofOpt with hAdef
+      obtain ⟨γs, hγ⟩ := Fresh.exists (T_d.boundLifetimes ∪
+        ((Value.fnPtr n C fs f₀).substDecl U A υs).allLifetimes ∪ U_d.boundLifetimes ∪
+        (Value.fnPtr n C fs f₀).allLifetimes ∪ ext.toFinset) n
+      have hγT : ∀ γ ∈ γs, γ ∉ T_d.boundLifetimes := fun γ hb hm =>
+        hγ.not_mem hb (by simp only [Finset.mem_union]; tauto)
+      have hγU : ∀ γ ∈ γs, γ ∉ U_d.boundLifetimes := fun γ hb hm =>
+        hγ.not_mem hb (by simp only [Finset.mem_union]; tauto)
+      have hγE : ∀ γ ∈ γs, γ ∉ ext := fun γ hb hm =>
+        hγ.not_mem hb (by simp only [Finset.mem_union, List.mem_toFinset]; tauto)
+      have hγP : ∀ γ ∈ γs, γ ∉ (Value.fnPtr n C fs f₀).allLifetimes := fun γ hb hm =>
+        hγ.not_mem hb (by simp only [Finset.mem_union]; tauto)
+      have hγUx : ∀ γ ∈ γs, γ ∉ U.boundLifetimes := fun γ hb hm =>
+        (TypeDecl.mem_boundLifetimes_extendLfts.mp hm).elim (hγU γ hb) (hγE γ hb)
+      obtain ⟨hfs', hf₀', hcl', hC'⟩ := WfVariance.fnPtr_forall hwv (βs' := γs)
+        (hγ.mono fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
+      obtain ⟨hCv, hfsv, hf₀v⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C)
+        (τs := fs) (τ := f₀)
+      have hT' : ∀ x ∈ ext ++ γs, x ∉ T_d.boundLifetimes := by
+        intro x hx
+        rcases List.mem_append.mp hx with h | h
+        · exact hT x h
+        · exact hγT x h
+      have hU' : ∀ x ∈ ext ++ γs, x ∉ U_d.boundLifetimes := by
+        intro x hx
+        rcases List.mem_append.mp hx with h | h
+        · exact hU x h
+        · exact hγU x h
+      have hargs : U.extendArgs (A.map (·.map (LftVar.shift 0))) γs =
+          (U_d.extendArgsOpt βs (ext ++ γs)).map LftVar.ofOpt := by
+        rw [hAdef, LftVar.map_map_ofOpt_shift, TypeDecl.extendArgs_map_ofOpt, hUdef,
+          TypeDecl.extendArgsOpt_append]
+      have hopen : ∀ w : Value, (∀ x ∈ w.allLifetimes, x ∈ (Value.fnPtr n C fs f₀).allLifetimes) →
+          (w.substDecl U (A.map (·.map (LftVar.shift 0))) (υs.map (Value.shiftLft 0))).openBody
+            (γs.map some) =
+          (w.openBody (γs.map some)).substDecl (U_d.extendLfts (ext ++ γs))
+            ((U_d.extendArgsOpt βs (ext ++ γs)).map LftVar.ofOpt) υs := by
+        intro w hw
+        have := Value.substDecl_openLft_extend (T_d := U) (βs := γs) hγUx w 0 A υs
+          (fun γ hb hm => hγP γ hb (hw γ hm))
+        rw [Value.openBody, this, hargs, hυs0, hUdef, TypeDecl.extendLfts_append]
+        rfl
+      have hconstr : LftVarConstraint.openBody (γs.map some)
+            (U.substConstraints (A.map (·.map (LftVar.shift 0))) C) =
+          (U_d.extendLfts (ext ++ γs)).substConstraints
+            ((U_d.extendArgsOpt βs (ext ++ γs)).map LftVar.ofOpt)
+            (LftVarConstraint.openBody (γs.map some) C) := by
+        have := TypeDecl.substConstraints_openLft_extend (T_d := U) (βs := γs) hγUx 0 A (C := C)
+          (fun γ hb hm => hγP γ hb (hCv γ hm))
+        rw [LftVarConstraint.openBody, this, hargs, hUdef, TypeDecl.extendLfts_append]
+        rfl
+      have hfrR : Fresh n γs (T_d.boundLifetimes ∪
+          ((Value.fnPtr n C fs f₀).substDecl U A υs).allLifetimes) :=
+        hγ.mono fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto
+      simp only [Value.substDecl] at hfrR ⊢
+      refine .fnPtr rfl hfrR (fun k hk => ?_) ?_ ?_ ?_
+      · have hk' : k < fs.length := by simpa using hk
+        simp only [List.getElem_map]
+        rw [hopen _ (hfsv _ (List.getElem_mem hk')), Variance.compose_reverse]
+        exact IH _ (by
+            rw [Value.nodes_openBody]
+            have := Values.nodes_getElem_le fs k hk'
+            omega) (hfs' k hk') hT' hU' hflag
+      · rw [hopen _ hf₀v]
+        exact IH _ (by rw [Value.nodes_openBody]; omega) hf₀' hT' hU' hflag
+      · rw [hconstr]
+        intro c hc
+        simp only [TypeDecl.substConstraints, List.mem_map] at hc
+        obtain ⟨c₀, hc₀, rfl⟩ := hc
+        obtain ⟨a, ha⟩ := LftVar.closed_iff_exists_ofOpt.mp (hcl' c₀ hc₀).1
+        obtain ⟨b, hb⟩ := LftVar.closed_iff_exists_ofOpt.mp (hcl' c₀ hc₀).2
+        simp only [ha, hb, TypeDecl.substLftVar_ofOpt]
+        exact ⟨LftVar.closedIn_ofOpt [] _, LftVar.closedIn_ofOpt [] _⟩
+      · intro c hc
+        rw [LftVarConstraint.openFree, hconstr] at hc
+        simp only [TypeDecl.substConstraints, List.map_map, List.mem_map,
+          Function.comp_apply] at hc
+        obtain ⟨c₀, hc₀, rfl⟩ := hc
+        obtain ⟨a, ha⟩ := LftVar.closed_iff_exists_ofOpt.mp (hcl' c₀ hc₀).1
+        obtain ⟨b, hb⟩ := LftVar.closed_iff_exists_ofOpt.mp (hcl' c₀ hc₀).2
+        have hmem : (⟨a, b⟩ : LftOptConstraint) ∈
+            LftVarConstraint.openFree (γs.map some) C := by
+          simp only [LftVarConstraint.openFree, List.mem_map]
+          exact ⟨c₀, hc₀, by simp [LftVarConstraint.toFree, ha, hb]⟩
+        have hab := hC' _ hmem
+        simp only [LftVarConstraint.toFree, ha, hb, TypeDecl.substLftVar_ofOpt,
+          LftVar.toFree?_ofOpt]
+        refine ⟨?_, hatom hT' hab.2⟩
+        rw [Variance.compose_reverse]
+        exact hatom hT' hab.1
+
 /-- The declared field types of any constructor index are well-varianced. -/
 theorem DeclCtx.WellFormed.ctor_wfVariance (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
@@ -850,6 +1193,52 @@ theorem DeclCtx.WellFormed.ctor_noEmptyLifetime (hD : D.WellFormed)
 
 
 
+/-- The instantiated field types of an ADT occurring in a `WfDeclTy` type are
+    `WfDeclTy` (`WfVariance.substDecl_comp`), at any flag `sh` reachable from the
+    flag `shared` of the ADT. -/
+private theorem WfDeclTy.fieldType_aux (hD : D.WellFormed) {shared sh : Bool} {T_d : TypeDecl}
+    {p : Variance} {U : String} {U_d : TypeDecl}
+    {βs : List (Option Lifetime)} {υs : List Value}
+    (hd : D.HasTypeDecl U U_d)
+    (hadt : WfDeclTy D shared p T_d (.adt U (βs.map LftVar.ofOpt) υs)) {n k : Nat}
+    (hk : k < (U_d.fieldTypes n βs υs).length) (hflag : sh = false → shared = false)
+    (hvar : ∀ g ∈ (U_d.ctor n).fields, WfVariance D sh .covariant U_d g) :
+    WfDeclTy D sh p T_d ((U_d.fieldTypes n βs υs)[k]) := by
+  obtain ⟨hnd, hndt⟩ := hD.lookup_nodup hd
+  obtain ⟨hlα, hcl, hlτ, hυ⟩ := WfVariance.adt_inv hd hadt.variance
+  have hwadt := Value.WellFormed.adt_iff.mp hadt.wf
+  have hυc : ∀ v ∈ υs, v.Closed := fun v hv => (hwadt.2.1 v hv).closed
+  have hk' : k < (U_d.ctor n).fields.length := by simpa [TypeDecl.fieldTypes] using hk
+  have hg := hvar _ (List.getElem_mem hk')
+  have hne := hadt.noEmpty
+  simp only [Value.noEmptyLifetime] at hne
+  refine ⟨?_, TypeDecl.fieldTypes_wellFormed hD hd hadt.wf k hk,
+    TypeDecl.fieldTypes_noEmptyLifetime hD hd hlα.symm ?_ hne.2 (List.getElem_mem hk), ?_⟩
+  · have hres := WfVariance.substDecl_comp hnd hndt hlα hcl hlτ hυ hυc _ _
+      (Nat.lt_succ_self _) hg (ext := []) (by simp) (by simp) hflag
+    rw [TypeDecl.extendLfts_nil, TypeDecl.extendArgsOpt_nil hlα, Variance.compose_covariant]
+      at hres
+    simpa [TypeDecl.fieldTypes] using hres
+  · intro β hβ hnone
+    exact hne.1 _ (List.mem_map_of_mem hβ) (by rw [hnone]; rfl)
+  · intro a ha
+    by_contra hnot
+    have hsub : ∀ x ∈ (Value.adt U (βs.map LftVar.ofOpt) υs).allLifetimes,
+        x ∈ T_d.boundLifetimes := hadt.lftScoped
+    refine Value.not_mem_allLifetimes_substDecl (T_d := U_d) (αs := βs.map LftVar.ofOpt)
+      (τs := υs) (b := a) ((U_d.ctor n).fields[k]) ?_ ?_ (by simpa [TypeDecl.fieldTypes] using ha)
+    · intro α hα hmem
+      exact hnot (hsub a (by
+        simp only [Value.allLifetimes, Finset.mem_union]
+        left
+        exact List.mem_toFinset.mpr (List.mem_flatMap.mpr
+          ⟨α, hα, by simpa [LftVar.freeLifetimes] using hmem⟩)))
+    · intro v hv hmem
+      exact hnot (hsub a (by
+        simp only [Value.allLifetimes, Finset.mem_union]
+        right
+        exact Values.mem_foldl_allLifetimes hv hmem))
+
 /-- The bundled companion of `WfVariance.fieldType_wf`: an instantiated field
     type is well formed at `T_d`'s binders because the ADT it comes from is. -/
 theorem WfDeclTy.fieldType (hD : D.WellFormed) {shared : Bool} {T_d : TypeDecl}
@@ -858,10 +1247,9 @@ theorem WfDeclTy.fieldType (hD : D.WellFormed) {shared : Bool} {T_d : TypeDecl}
     (hd : D.HasTypeDecl U U_d)
     (hadt : WfDeclTy D shared p T_d (.adt U (βs.map LftVar.ofOpt) υs)) {n k : Nat}
     (hk : k < (U_d.fieldTypes n βs υs).length) :
-    WfDeclTy D true p T_d ((U_d.fieldTypes n βs υs)[k]) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
-
+    WfDeclTy D true p T_d ((U_d.fieldTypes n βs υs)[k]) :=
+  WfDeclTy.fieldType_aux hD hd hadt hk (sh := true) (fun h => by cases h)
+    (fun _ hg => (hD.ctor_wfVariance hd n hg).shared_mono)
 /-- The lifetimes of the declared field types are binders of the declaration. -/
 theorem DeclCtx.WellFormed.ctor_lftScoped (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
@@ -889,10 +1277,9 @@ theorem WfDeclTy.fieldType_false (hD : D.WellFormed) {T_d : TypeDecl}
     (hd : D.HasTypeDecl U U_d)
     (hadt : WfDeclTy D false p T_d (.adt U (βs.map LftVar.ofOpt) υs)) {n k : Nat}
     (hk : k < (U_d.fieldTypes n βs υs).length) :
-    WfDeclTy D false p T_d ((U_d.fieldTypes n βs υs)[k]) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
-
+    WfDeclTy D false p T_d ((U_d.fieldTypes n βs υs)[k]) :=
+  WfDeclTy.fieldType_aux hD hd hadt hk (sh := false) (fun _ => rfl)
+    (fun _ hg => hD.ctor_wfVariance hd n hg)
 /-- The header comparison for a lifetime binder, read at the polarity the
     position demands. -/
 theorem SubstHdr.lftAt {Γ Γ' : LftCtx} {T_d : TypeDecl}

@@ -5415,11 +5415,26 @@ theorem Value.WeakWellFormed.renameLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
           CompatType.substLifetimes σ hw.2.2
   | lit lv => simp [Value.substLifetimes, Value.WeakWellFormed]
   | fnPtr f τs τ_fn τ_fn_0 =>
-      -- TODO(open-binders): needs `Compat (sig β⃗ κ⃗ (σ τ⃗)) (σ τ_fn)` from
-      -- `Compat (sig β⃗ κ⃗ τ⃗) τ_fn`; `sig` closes its body at `β⃗`, so it does not
-      -- commute with a non-injective `σ`: needs a shape-level argument
-      -- (well-formedness of the instantiated signature), not yet available.
-      sorry
+      -- the instantiated signature is compared by shapes, which renaming keeps
+      simp only [Value.substLifetimes, Value.WeakWellFormed] at hw ⊢
+      obtain ⟨hwτs, hwfn, f_d, hf, ⟨βs, κs, hκ, hsig⟩, hlτ, hfn₀, hwfn₀⟩ := hw
+      have hwτs' : ∀ τ ∈ τs.map (BC.Value.substLifetimes σ),
+          BC.Value.WellFormed D Δ.toBC τ := by
+        intro τ hτ
+        obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
+        exact BC.Value.WellFormed.renameLifetimes σ (hwτs τ₀ hτ₀)
+      have hshape : (τs.map (BC.Value.substLifetimes σ)).map BC.Value.shape =
+          τs.map BC.Value.shape := by
+        simp only [List.map_map, Function.comp_def, BC.Value.substLifetimes_eq_mapOpt,
+          BC.Value.shape_mapOptLifetimes]
+      refine ⟨hwτs', BC.Value.WellFormed.renameLifetimes σ hwfn, f_d, hf, ⟨βs, κs, hκ, ?_⟩,
+        by simpa only [List.length_map] using hlτ, BC.Compat.substLifetimes σ hfn₀,
+        BC.Value.WellFormed.renameLifetimes σ hwfn₀⟩
+      have hwsig := BC.FunDecl.sig_wellFormed hD hf βs κs
+        (by simpa only [List.length_map] using hlτ) hwτs'
+      refine BC.Compat.ofShape hwsig (BC.Value.WellFormed.renameLifetimes σ hwfn) ?_
+      rw [f_d.sig_shape βs βs κs κs hshape, BC.Compat.toShape hsig,
+        BC.Value.substLifetimes_eq_mapOpt, BC.Value.shape_mapOptLifetimes]
   | var a v =>
       simp only [Value.substLifetimes, Value.WeakWellFormed]
       obtain ⟨τ, hl, ht, hc, hv⟩ := hw

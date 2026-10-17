@@ -760,142 +760,57 @@ theorem Value.EndLifetimes.wf_fwd {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {�
 /-! ### Endings of sanitized values -/
 
 
-/-- **An ending of a value is an ending of its sanitization**, when the value
-    is locally closed outside its layout annotations: sanitizing then only
-    changes layout annotations, which `End-Bottom` and `End-Cons` compare by
-    compatibility. -/
-theorem Value.EndLifetimes.sanitize {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Ξ : LftCtx} {v σ : Value} (h : v.EndLifetimes D Ξ σ) :
-    ∀ {A : List Nat}, v.LCv A → v.WellFormedL D Δ →
-      (v.sanitize A).EndLifetimes D Ξ σ := by
-  induction h with
-  | lit hv ho => intro A _ _; subst hv; subst ho; simp only [Value.sanitize]; exact .lit rfl rfl
-  | var hv ho => intro A _ _; subst hv; subst ho; simp only [Value.sanitize]; exact .var rfl rfl
-  | symbolic hv ho =>
-      intro A _ _; subst hv; subst ho; simp only [Value.sanitize]
-      exact .symbolic rfl rfl
-  | tuple hv ho hlen _ ih =>
-      intro A hl hw
-      subst hv; subst ho
-      simp only [Value.LCv, Values.LCv_iff] at hl
-      simp only [Value.WellFormedL.tuple_iff] at hw
-      simp only [Value.sanitize]
-      refine .tuple rfl rfl (by simpa using hlen) (fun i hi => ?_)
-      simp only [List.length_map] at hi
-      simp only [List.getElem_map]
-      exact ih i hi (hl _ (List.getElem_mem hi)) (hw _ (List.getElem_mem hi))
-  | adt hv ho hlenα hαs hlen _ ih =>
-      intro A hl hw
-      subst hv; subst ho
-      simp only [Value.LCv, Values.LCv_iff] at hl
-      have hw' := (Value.WellFormedL.adt_iff.mp hw).2
-      simp only [Value.sanitize, LftVar.map_sanitize_ofOpt]
-      refine .adt rfl rfl hlenα hαs (by simpa using hlen) (fun j hj => ?_)
-      simp only [List.length_map] at hj
-      simp only [List.getElem_map]
-      exact ih j hj (hl.2 _ (List.getElem_mem hj)) (hw' _ (List.getElem_mem hj))
-  | cons hv ho hlenτ hcomp hlenυ _ ih =>
-      intro A hl hw
-      subst hv; subst ho
-      simp only [Value.LCv, Values.LCv_iff] at hl
-      have hwc := Value.WellFormedL.cons_iff.mp hw
-      simp only [Value.sanitize]
-      refine .cons rfl rfl (by simpa using hlenτ) (fun j hj => ?_) (by simpa using hlenυ)
-        (fun k hk => ?_)
-      · simp only [List.length_map] at hj
-        simp only [List.getElem_map]
-        exact (Value.compat_sanitize hD (hwc.1 _ (List.getElem_mem hj)) A).symm.trans
-          (hcomp j hj)
-      · simp only [List.length_map] at hk
-        simp only [List.getElem_map]
-        exact ih k hk (hl _ (List.getElem_mem hk)) (hwc.2.2 _ (List.getElem_mem hk))
-  | mutBorrowDead hv ho hd _ _ ihp ihc =>
-      intro A hl hw
-      subst hv; subst ho
-      simp only [Value.LCv] at hl
-      simp only [Value.WellFormedL.mutBorrow_iff] at hw
-      simp only [Value.sanitize, LftVar.sanitize_of_LC hl.1]
-      exact .mutBorrowDead rfl rfl hd (ihp hl.2.1 hw.2.1) (ihc hl.2.2 hw.2.2)
-  | mutBorrowLive hv ho hd _ _ ihp ihc =>
-      intro A hl hw
-      subst hv; subst ho
-      simp only [Value.LCv] at hl
-      simp only [Value.WellFormedL.mutBorrow_iff] at hw
-      simp only [Value.sanitize, LftVar.sanitize_of_LC hl.1]
-      exact .mutBorrowLive rfl rfl hd (ihp hl.2.1 hw.2.1) (ihc hl.2.2 hw.2.2)
-  | shrBorrowDead hv ho hd _ ih =>
-      intro A hl hw
-      subst hv; subst ho
-      simp only [Value.LCv] at hl
-      simp only [Value.sanitize, LftVar.sanitize_of_LC hl.1]
-      exact .shrBorrowDead rfl rfl hd (ih hl.2 (Value.WellFormedL.shrBorrow_iff.mp hw))
-  | shrBorrowLive hv ho hd _ ih =>
-      intro A hl hw
-      subst hv; subst ho
-      simp only [Value.LCv] at hl
-      simp only [Value.sanitize, LftVar.sanitize_of_LC hl.1]
-      exact .shrBorrowLive rfl rfl hd (ih hl.2 (Value.WellFormedL.shrBorrow_iff.mp hw))
-  | mutLoanDead hv ho hd _ ih =>
-      intro A hl hw
-      subst hv; subst ho
-      simp only [Value.LCv] at hl
-      simp only [Value.sanitize, LftVar.sanitize_of_LC hl.1]
-      exact .mutLoanDead rfl rfl hd (ih hl.2 (Value.WellFormedL.mutLoan_iff.mp hw))
-  | mutLoanLive hv ho hd _ ih =>
-      intro A hl hw
-      subst hv; subst ho
-      simp only [Value.LCv] at hl
-      simp only [Value.sanitize, LftVar.sanitize_of_LC hl.1]
-      exact .mutLoanLive rfl rfl hd (ih hl.2 (Value.WellFormedL.mutLoan_iff.mp hw))
-  | shrLoanDead hv ho hd _ ih =>
-      intro A hl hw
-      subst hv; subst ho
-      simp only [Value.LCv] at hl
-      simp only [Value.sanitize, LftVar.sanitize_of_LC hl.1]
-      exact .shrLoanDead rfl rfl hd (ih hl.2 (Value.WellFormedL.shrLoan_iff.mp hw))
-  | shrLoanLive hv ho hd _ ih =>
-      intro A hl hw
-      subst hv; subst ho
-      simp only [Value.LCv] at hl
-      simp only [Value.sanitize, LftVar.sanitize_of_LC hl.1]
-      exact .shrLoanLive rfl rfl hd (ih hl.2 (Value.WellFormedL.shrLoan_iff.mp hw))
-  | resBorrow hv ho hα hβ _ _ ihp ihf =>
-      intro A hl hw
-      subst hv; subst ho
-      simp only [Value.LCv] at hl
-      simp only [Value.WellFormedL.resBorrow_iff] at hw
-      simp only [Value.sanitize, LftVar.sanitize_of_LC hl.1, LftVar.sanitize_of_LC hl.2.2.1]
-      exact .resBorrow rfl rfl hα hβ (ihp hl.2.1 hw.2.1) (ihf hl.2.2.2 hw.2.2)
-  | resLoan hv ho hα hβ _ _ _ ihp ihc ihf =>
-      intro A hl hw
-      subst hv; subst ho
-      simp only [Value.LCv] at hl
-      simp only [Value.WellFormedL.resLoan_iff] at hw
-      simp only [Value.sanitize, LftVar.sanitize_of_LC hl.1, LftVar.sanitize_of_LC hl.2.2.2.1]
-      exact .resLoan rfl rfl hα hβ (ihp hl.2.1 hw.2.2.1) (ihc hl.2.2.1 hw.2.2.2.1)
-        (ihf hl.2.2.2.2 hw.2.2.2.2)
-  | box hv ho _ ih =>
-      intro A hl hw
-      subst hv; subst ho
-      simp only [Value.LCv] at hl
-      simp only [Value.sanitize]
-      exact .box rfl rfl (ih hl (Value.WellFormedL.box_iff.mp hw))
-  | bot hv ho hc =>
-      intro A _ hw
-      subst hv; subst ho
-      simp only [Value.sanitize]
-      exact .bot rfl rfl
-        ((Value.compat_sanitize hD (Value.WellFormedL.bot_iff.mp hw) A).symm.trans hc)
-  | @fnPtr _ _ _ _ n C τs τs' hv ho hlen _ _ ihs ih =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
-  | ifThenElse hv ho _ _ ih₀ ih₁ =>
-      intro A hl hw
-      subst hv; subst ho
-      simp only [Value.LCv] at hl
-      simp only [Value.WellFormedL.ifThenElse_iff] at hw
-      simp only [Value.sanitize]
-      exact .ifThenElse rfl rfl (ih₀ hl.1 hw.2.1) (ih₁ hl.2 hw.2.2)
+/-- Ending contexts are invariant under renaming along a permutation. -/
+private theorem EndCtx.substLifetimes (ρ : Equiv.Perm Lifetime) {Γ Γ' Ξ : LftCtx}
+    (h : EndCtx Γ Γ' Ξ) :
+    EndCtx (Γ.substLifetimes ρ) (Γ'.substLifetimes ρ) (Ξ.substLifetimes ρ) := by
+  refine ⟨fun {a b} hle => ?_, fun {a} hd => ?_⟩
+  · have hle' : LftLe Γ (a.map ρ.symm) (b.map ρ.symm) := by
+      simpa using LftLe.substLifetimes ρ.symm hle
+    have := LftLe.substLifetimes ρ (h.lftLe hle')
+    rw [← LftCtx.endLft_substLifetimes, ← LftCtx.endLft_substLifetimes] at this
+    simpa [Option.map_map] using this
+  · have hd' : LftDead Γ (a.map ρ.symm) := by
+      simpa using LftDead.substLifetimes ρ.symm hd
+    have := LftDead.substLifetimes ρ (h.lftDead hd')
+    rw [← LftCtx.endLft_substLifetimes] at this
+    simpa [Option.map_map] using this
+
+/-- Opening a binder with lifetimes fresh for the ending context: the ending of the
+    opened context relates the opened source context to the opened target context
+    under the ended constraints. -/
+private theorem EndCtx.extend {Γ Γt Ξ : LftCtx} (h : EndCtx Γ Γt Ξ) {ηs : List Lifetime}
+    (hηΞ : ∀ η ∈ ηs, η ∉ Ξ.live) (hηΓ : ∀ η ∈ ηs, η ∉ Γ.live) (C : List LftOptConstraint) :
+    EndCtx (Γ.extend ηs C) (Γt.extend ηs (endConstraints (Ξ.addLives ηs) C))
+      (Ξ.addLives ηs) := by
+  have himg : ∀ (a : Option Lifetime), ∀ η ∈ ηs, Ξ.endLft a ≠ some η := by
+    intro a η hη heq
+    rcases a with _ | x
+    · simp [LftCtx.endLft, LftDead.empty] at heq
+    · by_cases hd : LftDead Ξ (some x)
+      · simp [LftCtx.endLft, hd] at heq
+      · simp only [LftCtx.endLft, if_neg hd, Option.some.injEq] at heq
+        subst heq
+        exact hηΞ x hη (by simpa [LftLive] using hd)
+  have hagree : ∀ (a : Option Lifetime), (∀ η ∈ ηs, a ≠ some η) →
+      (Ξ.addLives ηs).endLft a = Ξ.endLft a := by
+    intro a ha
+    rcases a with _ | x
+    · simp [LftCtx.endLft, LftDead.empty]
+    · have hx : x ∉ ηs := fun hx => ha x hx rfl
+      have hiff : LftDead (Ξ.addLives ηs) (some x) ↔ LftDead Ξ (some x) := by
+        simp only [LftDead.some_iff, LftLive, LftCtx.addLives, LftCtx.extend_nil_live]
+        tauto
+      simp only [LftCtx.endLft, hiff]
+  have hfree : ∀ x, (Ξ.addLives ηs).endLft (some x) = none ∨
+      ∃ y, (Ξ.addLives ηs).endLft (some x) = some y := by
+    intro x
+    rcases (Ξ.addLives ηs).endLft (some x) with _ | y
+    · exact Or.inl rfl
+    · exact Or.inr ⟨y, rfl⟩
+  have hm := LftCtx.extend_map (Γ_d := Γ) (Γ := Γt) (βs := ηs) (C := C)
+    ((Ξ.addLives ηs).endLft) Ξ.endLft h.lftLe h.lftDead himg hagree hfree hηΓ
+  exact ⟨hm.1, hm.2⟩
 
 /-! ### Transporting subtyping along lifetime ending
 
@@ -1398,8 +1313,185 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       exact .invariant (ih hwv (by wfr_close) (by lcv_close) (by lcv_close) hctx' hs₀ hs₁)
         (ih' ((hs.wellFormedL_iff hD).mp hwv) (by wfr_close) (by lcv_close) (by lcv_close) hctx' hs₁ hs₀)
   case sFnPtr =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
+    intro Γ Γ' v₀ v₁ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _ ihargs ihret
+      hw₀ hw₁ hc₀ hc₁ Ξ Γt σ₀ σ₁ hctx hend₀ hend₁
+    subst hv₀ hv₁ hΓ'
+    obtain ⟨-, hτsv₀, hτv₀⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C)
+      (τs := τs) (τ := τ)
+    obtain ⟨hCv₁, hτsv₁, hτv₁⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C')
+      (τs := τs') (τ := τ')
+    obtain ⟨hCv₀, -, -⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C)
+      (τs := τs) (τ := τ)
+    obtain ⟨ηs, hη⟩ := Fresh.exists (Ξ.lifetimes ∪ Γ.lifetimes ∪ Γt.lifetimes ∪
+      (Value.fnPtr n C τs τ).allLifetimes ∪ (Value.fnPtr n C' τs' τ').allLifetimes ∪
+      σ₀.allLifetimes ∪ σ₁.allLifetimes ∪ βs.toFinset) n
+    have hηX : ∀ η ∈ ηs, η ∉ Ξ.lifetimes ∧ η ∉ Γ.lifetimes ∧ η ∉ Γt.lifetimes ∧
+        η ∉ (Value.fnPtr n C τs τ).allLifetimes ∧ η ∉ (Value.fnPtr n C' τs' τ').allLifetimes ∧
+        η ∉ σ₀.allLifetimes ∧ η ∉ σ₁.allLifetimes ∧ η ∉ βs := by
+      intro η hη'
+      have h := hη.not_mem hη'
+      simp only [Finset.mem_union, List.mem_toFinset, not_or] at h
+      exact ⟨h.1.1.1.1.1.1.1, h.1.1.1.1.1.1.2, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2,
+        h.1.2, h.2⟩
+    have hβX : ∀ β ∈ βs, β ∉ Γ.lifetimes ∧ β ∉ (Value.fnPtr n C τs τ).allLifetimes ∧
+        β ∉ (Value.fnPtr n C' τs' τ').allLifetimes := by
+      intro β hβ
+      have h := hfr.not_mem hβ
+      simp only [Finset.mem_union, not_or] at h
+      exact ⟨h.1.1, h.1.2, h.2⟩
+    obtain ⟨es₀, e₀, hl₀, hes₀, he₀, -, rfl⟩ := hend₀.fnPtr_at (βs := ηs) (hη.mono (by
+      intro x hx
+      simp only [Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl hx))))))
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr hx))))
+      · exact Or.inl (Or.inl (Or.inr hx))))
+    obtain ⟨es₁, e₁, hl₁, hes₁, he₁, -, rfl⟩ := hend₁.fnPtr_at (βs := ηs) (hη.mono (by
+      intro x hx
+      simp only [Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl hx))))))
+      · exact Or.inl (Or.inl (Or.inl (Or.inr hx)))
+      · exact Or.inl (Or.inr hx)))
+    -- the permutation exchanging the opening lifetimes of the rule with `η⃗`
+    set ρ := Lifetime.swapList βs ηs with hρ
+    have hβη : βs.map ρ = ηs := Lifetime.swapList_map hfr.2.1 hη.2.1
+      (fun β hβ hη' => (hηX β hη').2.2.2.2.2.2.2 hβ) (hfr.1.trans hη.1.symm)
+    have hηβ : ηs.map ρ.symm = βs := by
+      rw [← hβη, List.map_map]
+      conv_rhs => rw [← List.map_id βs]
+      exact List.map_congr_left (fun x _ => by simp)
+    have hfixρ : ∀ x, x ∉ βs → x ∉ ηs → ρ.symm x = x := by
+      intro x hxβ hxη
+      have h : ρ x = x := Lifetime.swapList_fix hxβ hxη
+      conv_lhs => rw [← h]
+      simp
+    have hfix : ∀ (X : Finset Lifetime), (∀ β ∈ βs, β ∉ X) → (∀ η ∈ ηs, η ∉ X) →
+        ∀ x ∈ X, ρ.symm x = x := fun X hβ hη' x hx =>
+      hfixρ x (fun h => hβ x h hx) (fun h => hη' x h hx)
+    have hclosed₀ := hc₀
+    have hclosed₁ := hc₁
+    simp only [Value.ClosedIn, Values.LC_iff] at hclosed₀ hclosed₁
+    have hnβ : (βs.map some).length = n := by simp [hfr.1]
+    have hnη : (ηs.map some).length = n := by simp [hη.1]
+    -- the ending contexts, opened at `η⃗` and renamed back to `β⃗`
+    have hctxη := hctx.extend (ηs := ηs)
+      (fun η hη' hl => (hηX η hη').1 (by simp [LftCtx.lifetimes, hl]))
+      (fun η hη' hl => (hηX η hη').2.1 (by simp [LftCtx.lifetimes, hl]))
+      (LftVarConstraint.openFree (ηs.map some) C')
+    have hctxβ := EndCtx.substLifetimes ρ.symm hctxη
+    rw [LftCtx.extend_substLifetimes, LftVarConstraint.substLifetimes_openFree, hηβ,
+      LftCtx.substLifetimes_eq_self ρ.symm (hfix _ (fun β hβ => (hβX β hβ).1)
+        (fun η hη' => (hηX η hη').2.1)),
+      LftVarConstraint.substLifetimes_eq_self (fun x hx => hfix _
+        (fun β hβ => (hβX β hβ).2.2) (fun η hη' => (hηX η hη').2.2.2.2.1) x (hCv₁ x hx))] at hctxβ
+    -- renaming an opened component from `η⃗` to `β⃗`
+    have hopen : ∀ x : Value, (∀ y ∈ x.allLifetimes, ρ.symm y = y) →
+        (x.openBody (ηs.map some)).substLifetimes ρ.symm = x.openBody (βs.map some) := by
+      intro x hx
+      rw [Value.substLifetimes_openBody, hηβ, Value.substLifetimes_eq_self hx]
+    have hback : ∀ x : Value, (x.substLifetimes ρ.symm).substLifetimes ρ = x := by
+      intro x
+      rw [Value.substLifetimes_comp, show (⇑ρ ∘ ⇑ρ.symm) = id from funext (fun y => by simp),
+        Value.substLifetimes_id]
+    have hrel : ∀ {a b ea eb : Value},
+        (∀ y ∈ a.allLifetimes, ρ.symm y = y) → (∀ y ∈ b.allLifetimes, ρ.symm y = y) →
+        (a.openBody (βs.map some)).WellFormedL D Δ → (b.openBody (βs.map some)).WellFormedL D Δ →
+        (a.openBody (βs.map some)).ClosedIn [] → (b.openBody (βs.map some)).ClosedIn [] →
+        (a.openBody (ηs.map some)).EndLifetimes D (Ξ.addLives ηs) ea →
+        (b.openBody (ηs.map some)).EndLifetimes D (Ξ.addLives ηs) eb →
+        (∀ (hwa : (a.openBody (βs.map some)).WellFormedL D Δ)
+          (hwb : (b.openBody (βs.map some)).WellFormedL D Δ)
+          (hca : (a.openBody (βs.map some)).ClosedIn [])
+          (hcb : (b.openBody (βs.map some)).ClosedIn []) {Ξ' Γ'' : LftCtx} {x₀ x₁ : Value},
+          EndCtx (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')) Γ'' Ξ' →
+          (a.openBody (βs.map some)).EndLifetimes D Ξ' x₀ →
+          (b.openBody (βs.map some)).EndLifetimes D Ξ' x₁ →
+          SharedSubtype D Δ Γ'' x₀ x₁) →
+        SharedSubtype D Δ (Γt.extend ηs (endConstraints (Ξ.addLives ηs)
+          (LftVarConstraint.openFree (ηs.map some) C'))) ea eb := by
+      intro a b ea eb hfa hfb hwa hwb hca hcb hea heb ih
+      have hea' := hea.substLifetimes ρ.symm
+      have heb' := heb.substLifetimes ρ.symm
+      rw [hopen a hfa] at hea'
+      rw [hopen b hfb] at heb'
+      have h := ih hwa hwb hca hcb hctxβ hea' heb'
+      have h' := (subtypeBlock_substLifetimes (D := D) (Δ := Δ)).1 h (σ := ρ)
+      rwa [LftCtx.substLifetimes_symm', hback, hback] at h'
+    have hwβ₀ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw₀
+    have hwβ₁ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw₁
+    have hfixτs : ∀ (ys : List Value) (X : Finset Lifetime), (∀ β ∈ βs, β ∉ X) →
+        (∀ η ∈ ηs, η ∉ X) → (∀ y ∈ ys, ∀ x ∈ y.allLifetimes, x ∈ X) →
+        ∀ y ∈ ys, ∀ x ∈ y.allLifetimes, ρ.symm x = x := fun ys X hβ hη' hsub y hy x hx =>
+      hfix X hβ hη' x (hsub y hy x hx)
+    refine .fnPtr (βs := ηs) rfl rfl (by simp only [List.length_map]; omega) (hη.mono (by
+      intro x hx
+      simp only [Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr hx)))))
+      · exact Or.inl (Or.inl (Or.inr hx))
+      · exact Or.inl (Or.inr hx))) ?_ rfl ?_ ?_ ?_ ?_
+    · rw [LftOptConstraint.openBody_closeBody]
+      exact LftVarConstraint.closed_map_toVar _
+    · rw [LftOptConstraint.openBody_closeBody]
+      exact LftVarConstraint.closed_map_toVar _
+    · simp only [LftOptConstraint.openFree_closeBody]
+      intro c hc
+      simp only [endConstraints, List.mem_map] at hc
+      obtain ⟨a, ha, rfl⟩ := hc
+      apply hctxη.lftLe
+      have ha' : a ∈ LftOptConstraint.substLifetimes ρ
+          (LftVarConstraint.openFree (βs.map some) C) := by
+        rw [LftVarConstraint.substLifetimes_openFree, hβη,
+          LftVarConstraint.substLifetimes_eq_self (fun x hx => by
+            have h := hfix _ (fun β hβ => (hβX β hβ).2.1) (fun η hη' => (hηX η hη').2.2.2.1)
+              x (hCv₀ x hx)
+            conv_lhs => rw [← h]
+            simp)]
+        exact ha
+      obtain ⟨a₀, ha₀, rfl⟩ := LftOptConstraint.mem_substLifetimes.mp ha'
+      have h := LftLe.substLifetimes ρ (hsat a₀ ha₀)
+      rwa [LftCtx.extend_substLifetimes, LftVarConstraint.substLifetimes_openFree, hβη,
+        LftCtx.substLifetimes_eq_self ρ (fun x hx => by
+          have h := hfix _ (fun β hβ => (hβX β hβ).1) (fun η hη' => (hηX η hη').2.1) x hx
+          conv_lhs => rw [← h]
+          simp),
+        LftVarConstraint.substLifetimes_eq_self (fun x hx => by
+          have h := hfix _ (fun β hβ => (hβX β hβ).2.2) (fun η hη' => (hηX η hη').2.2.2.2.1)
+            x (hCv₁ x hx)
+          conv_lhs => rw [← h]
+          simp)] at h
+    · intro k hk
+      have hk₀ : k < τs.length := by simp only [List.length_map] at hk; omega
+      have hk₁ : k < τs'.length := by omega
+      simp only [List.getElem_map, LftOptConstraint.openFree_closeBody]
+      have hcl₀ : (τs[k].openBody (ηs.map some)).Closed :=
+        Value.LC_openBody hnη (hclosed₀.2.1 _ (List.getElem_mem hk₀))
+      have hcl₁ : (τs'[k].openBody (ηs.map some)).Closed :=
+        Value.LC_openBody hnη (hclosed₁.2.1 _ (List.getElem_mem hk₁))
+      rw [Value.openBody_closeBody ηs (Value.EndLifetimes.closed hD (hes₀ k hk₀) hcl₀),
+        Value.openBody_closeBody ηs (Value.EndLifetimes.closed hD (hes₁ k hk₁) hcl₁)]
+      exact hrel
+        (fun y hy => hfix _ (fun β hβ => (hβX β hβ).2.2) (fun η hη' => (hηX η hη').2.2.2.2.1) y
+          (hτsv₁ _ (List.getElem_mem hk₁) y hy))
+        (fun y hy => hfix _ (fun β hβ => (hβX β hβ).2.1) (fun η hη' => (hηX η hη').2.2.2.1) y
+          (hτsv₀ _ (List.getElem_mem hk₀) y hy))
+        (hwβ₁.2.1 _ (List.getElem_mem hk₁)) (hwβ₀.2.1 _ (List.getElem_mem hk₀))
+        (Value.LC_openBody hnβ (hclosed₁.2.1 _ (List.getElem_mem hk₁)))
+        (Value.LC_openBody hnβ (hclosed₀.2.1 _ (List.getElem_mem hk₀)))
+        (hes₁ k hk₁) (hes₀ k hk₀) (ihargs k hk₀)
+    · have hcl₀ : (τ.openBody (ηs.map some)).Closed := Value.LC_openBody hnη hclosed₀.2.2
+      have hcl₁ : (τ'.openBody (ηs.map some)).Closed := Value.LC_openBody hnη hclosed₁.2.2
+      rw [LftOptConstraint.openFree_closeBody,
+        Value.openBody_closeBody ηs (Value.EndLifetimes.closed hD he₀ hcl₀),
+        Value.openBody_closeBody ηs (Value.EndLifetimes.closed hD he₁ hcl₁)]
+      exact hrel
+        (fun y hy => hfix _ (fun β hβ => (hβX β hβ).2.1) (fun η hη' => (hηX η hη').2.2.2.1) y
+          (hτv₀ y hy))
+        (fun y hy => hfix _ (fun β hβ => (hβX β hβ).2.2) (fun η hη' => (hηX η hη').2.2.2.2.1) y
+          (hτv₁ y hy))
+        hwβ₀.2.2 hwβ₁.2.2 (Value.LC_openBody hnβ hclosed₀.2.2) (Value.LC_openBody hnβ hclosed₁.2.2)
+        he₀ he₁ ihret
   case literalValue =>
       intros; intros; rename_i he₀ he₁ hw hwT hlS hlT Ξ Γ' σ₀ σ₁ hctx h₀ h₁
       subst he₀; subst he₁
@@ -2012,39 +2104,229 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       subst hout
       exact .bot rfl
   case fnPtr =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
+    intro Γ Γ' Α v₀ v₁ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen hfr hC' hΓ' hC hsat _ _ ihargs ihret
+      hw₀ hw₁ hc₀ hc₁ Ξ Γt σ₀ σ₁ hctx hend₀ hend₁
+    subst hv₀ hv₁ hΓ'
+    obtain ⟨-, hτsv₀, hτv₀⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C)
+      (τs := τs) (τ := τ)
+    obtain ⟨hCv₁, hτsv₁, hτv₁⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C')
+      (τs := τs') (τ := τ')
+    obtain ⟨hCv₀, -, -⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C)
+      (τs := τs) (τ := τ)
+    obtain ⟨ηs, hη⟩ := Fresh.exists (Ξ.lifetimes ∪ Γ.lifetimes ∪ Γt.lifetimes ∪
+      (Value.fnPtr n C τs τ).allLifetimes ∪ (Value.fnPtr n C' τs' τ').allLifetimes ∪
+      σ₀.allLifetimes ∪ σ₁.allLifetimes ∪ βs.toFinset) n
+    have hηX : ∀ η ∈ ηs, η ∉ Ξ.lifetimes ∧ η ∉ Γ.lifetimes ∧ η ∉ Γt.lifetimes ∧
+        η ∉ (Value.fnPtr n C τs τ).allLifetimes ∧ η ∉ (Value.fnPtr n C' τs' τ').allLifetimes ∧
+        η ∉ σ₀.allLifetimes ∧ η ∉ σ₁.allLifetimes ∧ η ∉ βs := by
+      intro η hη'
+      have h := hη.not_mem hη'
+      simp only [Finset.mem_union, List.mem_toFinset, not_or] at h
+      exact ⟨h.1.1.1.1.1.1.1, h.1.1.1.1.1.1.2, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2,
+        h.1.2, h.2⟩
+    have hβX : ∀ β ∈ βs, β ∉ Γ.lifetimes ∧ β ∉ (Value.fnPtr n C τs τ).allLifetimes ∧
+        β ∉ (Value.fnPtr n C' τs' τ').allLifetimes := by
+      intro β hβ
+      have h := hfr.not_mem hβ
+      simp only [Finset.mem_union, not_or] at h
+      exact ⟨h.1.1, h.1.2, h.2⟩
+    obtain ⟨es₀, e₀, hl₀, hes₀, he₀, -, rfl⟩ := hend₀.fnPtr_at (βs := ηs) (hη.mono (by
+      intro x hx
+      simp only [Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl hx))))))
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr hx))))
+      · exact Or.inl (Or.inl (Or.inr hx))))
+    obtain ⟨es₁, e₁, hl₁, hes₁, he₁, -, rfl⟩ := hend₁.fnPtr_at (βs := ηs) (hη.mono (by
+      intro x hx
+      simp only [Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl hx))))))
+      · exact Or.inl (Or.inl (Or.inl (Or.inr hx)))
+      · exact Or.inl (Or.inr hx)))
+    -- the permutation exchanging the opening lifetimes of the rule with `η⃗`
+    set ρ := Lifetime.swapList βs ηs with hρ
+    have hβη : βs.map ρ = ηs := Lifetime.swapList_map hfr.2.1 hη.2.1
+      (fun β hβ hη' => (hηX β hη').2.2.2.2.2.2.2 hβ) (hfr.1.trans hη.1.symm)
+    have hηβ : ηs.map ρ.symm = βs := by
+      rw [← hβη, List.map_map]
+      conv_rhs => rw [← List.map_id βs]
+      exact List.map_congr_left (fun x _ => by simp)
+    have hfixρ : ∀ x, x ∉ βs → x ∉ ηs → ρ.symm x = x := by
+      intro x hxβ hxη
+      have h : ρ x = x := Lifetime.swapList_fix hxβ hxη
+      conv_lhs => rw [← h]
+      simp
+    have hfix : ∀ (X : Finset Lifetime), (∀ β ∈ βs, β ∉ X) → (∀ η ∈ ηs, η ∉ X) →
+        ∀ x ∈ X, ρ.symm x = x := fun X hβ hη' x hx =>
+      hfixρ x (fun h => hβ x h hx) (fun h => hη' x h hx)
+    have hclosed₀ := hc₀
+    have hclosed₁ := hc₁
+    simp only [Value.ClosedIn, Values.LC_iff] at hclosed₀ hclosed₁
+    have hnβ : (βs.map some).length = n := by simp [hfr.1]
+    have hnη : (ηs.map some).length = n := by simp [hη.1]
+    -- the ending contexts, opened at `η⃗` and renamed back to `β⃗`
+    have hctxη := hctx.extend (ηs := ηs)
+      (fun η hη' hl => (hηX η hη').1 (by simp [LftCtx.lifetimes, hl]))
+      (fun η hη' hl => (hηX η hη').2.1 (by simp [LftCtx.lifetimes, hl]))
+      (LftVarConstraint.openFree (ηs.map some) C')
+    have hctxβ := EndCtx.substLifetimes ρ.symm hctxη
+    rw [LftCtx.extend_substLifetimes, LftVarConstraint.substLifetimes_openFree, hηβ,
+      LftCtx.substLifetimes_eq_self ρ.symm (hfix _ (fun β hβ => (hβX β hβ).1)
+        (fun η hη' => (hηX η hη').2.1)),
+      LftVarConstraint.substLifetimes_eq_self (fun x hx => hfix _
+        (fun β hβ => (hβX β hβ).2.2) (fun η hη' => (hηX η hη').2.2.2.2.1) x (hCv₁ x hx))] at hctxβ
+    -- renaming an opened component from `η⃗` to `β⃗`
+    have hopen : ∀ x : Value, (∀ y ∈ x.allLifetimes, ρ.symm y = y) →
+        (x.openBody (ηs.map some)).substLifetimes ρ.symm = x.openBody (βs.map some) := by
+      intro x hx
+      rw [Value.substLifetimes_openBody, hηβ, Value.substLifetimes_eq_self hx]
+    have hback : ∀ x : Value, (x.substLifetimes ρ.symm).substLifetimes ρ = x := by
+      intro x
+      rw [Value.substLifetimes_comp, show (⇑ρ ∘ ⇑ρ.symm) = id from funext (fun y => by simp),
+        Value.substLifetimes_id]
+    have hrel : ∀ {a b ea eb : Value},
+        (∀ y ∈ a.allLifetimes, ρ.symm y = y) → (∀ y ∈ b.allLifetimes, ρ.symm y = y) →
+        (a.openBody (βs.map some)).WellFormedL D Δ → (b.openBody (βs.map some)).WellFormedL D Δ →
+        (a.openBody (βs.map some)).ClosedIn [] → (b.openBody (βs.map some)).ClosedIn [] →
+        (a.openBody (ηs.map some)).EndLifetimes D (Ξ.addLives ηs) ea →
+        (b.openBody (ηs.map some)).EndLifetimes D (Ξ.addLives ηs) eb →
+        (∀ (hwa : (a.openBody (βs.map some)).WellFormedL D Δ)
+          (hwb : (b.openBody (βs.map some)).WellFormedL D Δ)
+          (hca : (a.openBody (βs.map some)).ClosedIn [])
+          (hcb : (b.openBody (βs.map some)).ClosedIn []) {Ξ' Γ'' : LftCtx} {x₀ x₁ : Value},
+          EndCtx (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')) Γ'' Ξ' →
+          (a.openBody (βs.map some)).EndLifetimes D Ξ' x₀ →
+          (b.openBody (βs.map some)).EndLifetimes D Ξ' x₁ →
+          Subtype D Δ Γ'' ((∅ : LftSet).image (LftCtx.endLft Ξ')) x₀ x₁) →
+        Subtype D Δ (Γt.extend ηs (endConstraints (Ξ.addLives ηs)
+          (LftVarConstraint.openFree (ηs.map some) C'))) ∅ ea eb := by
+      intro a b ea eb hfa hfb hwa hwb hca hcb hea heb ih
+      have hea' := hea.substLifetimes ρ.symm
+      have heb' := heb.substLifetimes ρ.symm
+      rw [hopen a hfa] at hea'
+      rw [hopen b hfb] at heb'
+      have h := ih hwa hwb hca hcb hctxβ hea' heb'
+      rw [Finset.image_empty] at h
+      have h' := (subtypeBlock_substLifetimes (D := D) (Δ := Δ)).2.1 h (σ := ρ)
+      rwa [LftCtx.substLifetimes_symm', hback, hback, Finset.image_empty] at h'
+    have hwβ₀ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw₀
+    have hwβ₁ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw₁
+    have hfixτs : ∀ (ys : List Value) (X : Finset Lifetime), (∀ β ∈ βs, β ∉ X) →
+        (∀ η ∈ ηs, η ∉ X) → (∀ y ∈ ys, ∀ x ∈ y.allLifetimes, x ∈ X) →
+        ∀ y ∈ ys, ∀ x ∈ y.allLifetimes, ρ.symm x = x := fun ys X hβ hη' hsub y hy x hx =>
+      hfix X hβ hη' x (hsub y hy x hx)
+    refine .fnPtr (βs := ηs) rfl rfl (by simp only [List.length_map]; omega) (hη.mono (by
+      intro x hx
+      simp only [Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr hx)))))
+      · exact Or.inl (Or.inl (Or.inr hx))
+      · exact Or.inl (Or.inr hx))) ?_ rfl ?_ ?_ ?_ ?_
+    · rw [LftOptConstraint.openBody_closeBody]
+      exact LftVarConstraint.closed_map_toVar _
+    · rw [LftOptConstraint.openBody_closeBody]
+      exact LftVarConstraint.closed_map_toVar _
+    · simp only [LftOptConstraint.openFree_closeBody]
+      intro c hc
+      simp only [endConstraints, List.mem_map] at hc
+      obtain ⟨a, ha, rfl⟩ := hc
+      apply hctxη.lftLe
+      have ha' : a ∈ LftOptConstraint.substLifetimes ρ
+          (LftVarConstraint.openFree (βs.map some) C) := by
+        rw [LftVarConstraint.substLifetimes_openFree, hβη,
+          LftVarConstraint.substLifetimes_eq_self (fun x hx => by
+            have h := hfix _ (fun β hβ => (hβX β hβ).2.1) (fun η hη' => (hηX η hη').2.2.2.1)
+              x (hCv₀ x hx)
+            conv_lhs => rw [← h]
+            simp)]
+        exact ha
+      obtain ⟨a₀, ha₀, rfl⟩ := LftOptConstraint.mem_substLifetimes.mp ha'
+      have h := LftLe.substLifetimes ρ (hsat a₀ ha₀)
+      rwa [LftCtx.extend_substLifetimes, LftVarConstraint.substLifetimes_openFree, hβη,
+        LftCtx.substLifetimes_eq_self ρ (fun x hx => by
+          have h := hfix _ (fun β hβ => (hβX β hβ).1) (fun η hη' => (hηX η hη').2.1) x hx
+          conv_lhs => rw [← h]
+          simp),
+        LftVarConstraint.substLifetimes_eq_self (fun x hx => by
+          have h := hfix _ (fun β hβ => (hβX β hβ).2.2) (fun η hη' => (hηX η hη').2.2.2.2.1)
+            x (hCv₁ x hx)
+          conv_lhs => rw [← h]
+          simp)] at h
+    · intro k hk
+      have hk₀ : k < τs.length := by simp only [List.length_map] at hk; omega
+      have hk₁ : k < τs'.length := by omega
+      simp only [List.getElem_map, LftOptConstraint.openFree_closeBody]
+      have hcl₀ : (τs[k].openBody (ηs.map some)).Closed :=
+        Value.LC_openBody hnη (hclosed₀.2.1 _ (List.getElem_mem hk₀))
+      have hcl₁ : (τs'[k].openBody (ηs.map some)).Closed :=
+        Value.LC_openBody hnη (hclosed₁.2.1 _ (List.getElem_mem hk₁))
+      rw [Value.openBody_closeBody ηs (Value.EndLifetimes.closed hD (hes₀ k hk₀) hcl₀),
+        Value.openBody_closeBody ηs (Value.EndLifetimes.closed hD (hes₁ k hk₁) hcl₁)]
+      exact hrel
+        (fun y hy => hfix _ (fun β hβ => (hβX β hβ).2.2) (fun η hη' => (hηX η hη').2.2.2.2.1) y
+          (hτsv₁ _ (List.getElem_mem hk₁) y hy))
+        (fun y hy => hfix _ (fun β hβ => (hβX β hβ).2.1) (fun η hη' => (hηX η hη').2.2.2.1) y
+          (hτsv₀ _ (List.getElem_mem hk₀) y hy))
+        (hwβ₁.2.1 _ (List.getElem_mem hk₁)) (hwβ₀.2.1 _ (List.getElem_mem hk₀))
+        (Value.LC_openBody hnβ (hclosed₁.2.1 _ (List.getElem_mem hk₁)))
+        (Value.LC_openBody hnβ (hclosed₀.2.1 _ (List.getElem_mem hk₀)))
+        (hes₁ k hk₁) (hes₀ k hk₀) (ihargs k hk₀)
+    · have hcl₀ : (τ.openBody (ηs.map some)).Closed := Value.LC_openBody hnη hclosed₀.2.2
+      have hcl₁ : (τ'.openBody (ηs.map some)).Closed := Value.LC_openBody hnη hclosed₁.2.2
+      rw [LftOptConstraint.openFree_closeBody,
+        Value.openBody_closeBody ηs (Value.EndLifetimes.closed hD he₀ hcl₀),
+        Value.openBody_closeBody ηs (Value.EndLifetimes.closed hD he₁ hcl₁)]
+      exact hrel
+        (fun y hy => hfix _ (fun β hβ => (hβX β hβ).2.1) (fun η hη' => (hηX η hη').2.2.2.1) y
+          (hτv₀ y hy))
+        (fun y hy => hfix _ (fun β hβ => (hβX β hβ).2.2) (fun η hη' => (hηX η hη').2.2.2.2.1) y
+          (hτv₁ y hy))
+        hwβ₀.2.2 hwβ₁.2.2 (Value.LC_openBody hnβ hclosed₀.2.2) (Value.LC_openBody hnβ hclosed₁.2.2)
+        he₀ he₁ ihret
 
   case fFnPtr =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
+    intros; intros
+    rename_i hv hw hlS Ξ _ _ _ hctx hend heq
+    subst heq; subst hv
+    cases hend with
+    | fnPtr he ho => subst ho; exact .fnPtr rfl
+    | lit he | var he | tuple he | box he | bot he | adt he | cons he
+    | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
+    | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
+    | resLoan he | resBorrow he | ifThenElse he | symbolic he => cases he
 
-/-- **Transport along lifetime ending**, between values locally closed outside
-    their layout annotations: `subtypeBlock_endTransportSanitized`, whose
-    sanitized endpoints have the original endings (`Value.EndLifetimes.sanitize`). -/
+/-- **Transport along lifetime ending**, between closed values:
+    `subtypeBlock_endTransportSanitized`, sanitizing being the identity on
+    closed values. -/
 private theorem subtypeBlock_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} :
     (∀ {Γ : LftCtx} {v₀ v₁ : Value}, SharedSubtype D Δ Γ v₀ v₁ →
-      v₀.WellFormedL D Δ → v₀.LCv [] → v₁.LCv [] →
+      v₀.WellFormedL D Δ → v₀.ClosedIn [] → v₁.ClosedIn [] →
       ∀ {Ξ Γ' : LftCtx} {τ'₀ τ'₁ : Value}, EndCtx Γ Γ' Ξ →
         v₀.EndLifetimes D Ξ τ'₀ → v₁.EndLifetimes D Ξ τ'₁ →
         SharedSubtype D Δ Γ' τ'₀ τ'₁) ∧
     (∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}, Subtype D Δ Γ Α v₀ v₁ →
-      v₀.WellFormedL D Δ → v₀.LCv [] → v₁.LCv [] →
+      v₀.WellFormedL D Δ → v₀.ClosedIn [] → v₁.ClosedIn [] →
       ∀ {Ξ Γ' : LftCtx} {σ₀ σ₁ : Value}, EndCtx Γ Γ' Ξ →
         v₀.EndLifetimes D Ξ σ₀ → v₁.EndLifetimes D Ξ σ₁ →
         Subtype D Δ Γ' (Α.image (LftCtx.endLft Ξ)) σ₀ σ₁) ∧
     (∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value},
-      Forgettable D Δ Γ Α inside v → v.WellFormedL D Δ → v.LCv [] →
+      Forgettable D Δ Γ Α inside v → v.WellFormedL D Δ → v.ClosedIn [] →
       ∀ {Ξ Γ' : LftCtx} {σ : Value}, EndCtx Γ Γ' Ξ → v.EndLifetimes D Ξ σ →
         Forgettable D Δ Γ' (Α.image (LftCtx.endLft Ξ)) inside σ) := by
   obtain ⟨hS, hT, hF⟩ := subtypeBlock_endTransportSanitized (Δ := Δ) hD
   refine ⟨fun h hw hl₀ hl₁ Ξ Γ' _ _ hctx h₀ h₁ => ?_, fun h hw hl₀ hl₁ Ξ Γ' _ _ hctx h₀ h₁ => ?_,
     fun h hw hl Ξ Γ' _ hctx h₀ => ?_⟩
   · have hw₁ := (h.wellFormedL_iff hD).mp hw
-    exact hS h hw hw₁ hctx (h₀.sanitize hD hl₀ hw) (h₁.sanitize hD hl₁ hw₁)
+    rw [← Value.sanitize_of_LC _ [] hl₀] at h₀
+    rw [← Value.sanitize_of_LC _ [] hl₁] at h₁
+    exact hS h hw hw₁ hctx h₀ h₁
   · have hw₁ := (h.wellFormedL_iff hD).mp hw
-    exact hT h hw hw₁ hctx (h₀.sanitize hD hl₀ hw) (h₁.sanitize hD hl₁ hw₁)
-  · exact hF h hw hctx (h₀.sanitize hD hl hw) rfl
+    rw [← Value.sanitize_of_LC _ [] hl₀] at h₀
+    rw [← Value.sanitize_of_LC _ [] hl₁] at h₁
+    exact hT h hw hw₁ hctx h₀ h₁
+  · rw [← Value.sanitize_of_LC _ [] hl] at h₀
+    exact hF h hw hctx h₀ rfl
 
 
 /-- `SharedSubtype.endLifetimes` under structural well-formedness and local
@@ -2056,8 +2338,8 @@ theorem SharedSubtype.endLifetimesRec {D : DeclCtx} (hD : D.WellFormed)
     {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : SharedSubtype D Δ Γ τ₀ τ₁)
     (hw : τ₀.WellFormedL D Δ)
     (h₀ : τ₀.EndLifetimes D Ξ τ'₀)
-    (h₁ : τ₁.EndLifetimes D Ξ τ'₁) (hl₀ : τ₀.LCv [] := by lcv_close)
-    (hl₁ : τ₁.LCv [] := by lcv_close) :
+    (h₁ : τ₁.EndLifetimes D Ξ τ'₁) (hl₀ : τ₀.ClosedIn [] := by lcv_close)
+    (hl₁ : τ₁.ClosedIn [] := by lcv_close) :
     SharedSubtype D Δ Γ' τ'₀ τ'₁ :=
   (subtypeBlock_endTransport hD).1 h hw hl₀ hl₁ hctx h₀ h₁
 
@@ -2079,7 +2361,7 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
     {Ξ : LftCtx} {Γ : LftCtx} {Α : LftSet} {τ₀ τ₁ : Value}
     (h : Subtype D Δ Γ Α τ₀ τ₁) :
     ∀ {Γ' : LftCtx} {σ₀ σ₁ : Value}, EndCtx Γ Γ' Ξ →
-      τ₀.WellFormedL D Δ → τ₀.LCv [] → τ₁.LCv [] →
+      τ₀.WellFormedL D Δ → τ₀.ClosedIn [] → τ₁.ClosedIn [] →
       τ₀.EndLifetimes D Ξ σ₀ → τ₁.EndLifetimes D Ξ σ₁ →
       Subtype D Δ Γ' (Α.image (LftCtx.endLft Ξ)) σ₀ σ₁ :=
   fun hctx hw hl₀ hl₁ h₀ h₁ => (subtypeBlock_endTransport hD).2.1 h hw hl₀ hl₁ hctx h₀ h₁
@@ -2090,7 +2372,7 @@ theorem Subtype.endLifetimesCtx_imageRec {D : DeclCtx} (hD : D.WellFormed)
     (hctx : EndCtx Γ Γ' Ξ) {τ₀ τ₁ σ₀ σ₁ : Value}
     (h : Subtype D Δ Γ Α τ₀ τ₁) (hw : τ₀.WellFormedL D Δ)
     (h₀ : τ₀.EndLifetimes D Ξ σ₀) (h₁ : τ₁.EndLifetimes D Ξ σ₁)
-    (hl₀ : τ₀.LCv [] := by lcv_close) (hl₁ : τ₁.LCv [] := by lcv_close) :
+    (hl₀ : τ₀.ClosedIn [] := by lcv_close) (hl₁ : τ₁.ClosedIn [] := by lcv_close) :
     Subtype D Δ Γ' (Α.image (LftCtx.endLft Ξ)) σ₀ σ₁ :=
   h.endTransport hD hctx hw hl₀ hl₁ h₀ h₁
 
@@ -2109,9 +2391,9 @@ theorem Subtype.endLifetimesCtx_alpha {D : DeclCtx} (hD : D.WellFormed)
     (hΑ : ∀ β ∈ Α, LftCtx.endLft Ξ β = β)
     {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Subtype D Δ Γ Α τ₀ τ₁) (hw : τ₀.WellFormed D Δ)
     (h₀ : τ₀.EndLifetimes D Ξ τ'₀)
-    (h₁ : τ₁.EndLifetimes D Ξ τ'₁) (hl₁ : τ₁.LCv [] := by lcv_close) :
+    (h₁ : τ₁.EndLifetimes D Ξ τ'₁) (hl₁ : τ₁.ClosedIn [] := by lcv_close) :
     Subtype D Δ Γ' Α τ'₀ τ'₁ := by
-  have hs := h.endTransport hD hctx hw.toL (Value.ClosedIn.toLCv hw.closed) hl₁ h₀ h₁
+  have hs := h.endTransport hD hctx hw.toL hw.closed hl₁ h₀ h₁
   have himg : Α.image (LftCtx.endLft Ξ) = Α := by
     rw [Finset.image_congr (g := id) (fun β hβ => hΑ β hβ), Finset.image_id]
   rwa [himg] at hs
@@ -2122,8 +2404,8 @@ theorem Subtype.endLifetimesCtxRec {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVar
     (hctx : EndCtx Γ Γ' Ξ)
     {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Subtype D Δ Γ ∅ τ₀ τ₁) (hw : τ₀.WellFormedL D Δ)
     (h₀ : τ₀.EndLifetimes D Ξ τ'₀)
-    (h₁ : τ₁.EndLifetimes D Ξ τ'₁) (hl₀ : τ₀.LCv [] := by lcv_close)
-    (hl₁ : τ₁.LCv [] := by lcv_close) :
+    (h₁ : τ₁.EndLifetimes D Ξ τ'₁) (hl₀ : τ₀.ClosedIn [] := by lcv_close)
+    (hl₁ : τ₁.ClosedIn [] := by lcv_close) :
     Subtype D Δ Γ' ∅ τ'₀ τ'₁ := by
   have h' : _ := h.endTransport hD hctx hw hl₀ hl₁ h₀ h₁
   rwa [Finset.image_empty] at h'
@@ -2133,7 +2415,7 @@ theorem Subtype.endLifetimesCtx {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     (hctx : EndCtx Γ Γ' Ξ)
     {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Subtype D Δ Γ ∅ τ₀ τ₁) (hw : τ₀.WellFormed D Δ)
     (h₀ : τ₀.EndLifetimes D Ξ τ'₀)
-    (h₁ : τ₁.EndLifetimes D Ξ τ'₁) (hl₁ : τ₁.LCv [] := by lcv_close) :
+    (h₁ : τ₁.EndLifetimes D Ξ τ'₁) (hl₁ : τ₁.ClosedIn [] := by lcv_close) :
     Subtype D Δ Γ' ∅ τ'₀ τ'₁ :=
   Subtype.endLifetimesCtx_alpha hD hctx (fun _ hx => absurd hx (by simp)) h hw
     h₀ h₁ hl₁
@@ -2143,7 +2425,7 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Ξ : LftCtx} {Α : LftSet}
     {inside : Bool} {τ : Value}
     (hforget : Forgettable D Δ Γ Α inside τ) :
-    ∀ {Γ' : LftCtx} {τ' : Value}, EndCtx Γ Γ' Ξ → τ.WellFormedL D Δ → τ.LCv [] →
+    ∀ {Γ' : LftCtx} {τ' : Value}, EndCtx Γ Γ' Ξ → τ.WellFormedL D Δ → τ.ClosedIn [] →
       τ.EndLifetimes D Ξ τ' →
       Forgettable D Δ Γ' (Α.image (LftCtx.endLft Ξ)) inside τ' :=
   fun hctx hw hl hend => (subtypeBlock_endTransport hD).2.2 hforget hw hl hctx hend
@@ -2153,7 +2435,7 @@ theorem Forgettable.endLifetimesCtx_imageRec {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ Γ' Ξ : LftCtx} {Α : LftSet}
     (hctx : EndCtx Γ Γ' Ξ) {inside : Bool} {τ τ' : Value}
     (h : Forgettable D Δ Γ Α inside τ) (hw : τ.WellFormedL D Δ)
-    (hend : τ.EndLifetimes D Ξ τ') (hl : τ.LCv [] := by lcv_close) :
+    (hend : τ.EndLifetimes D Ξ τ') (hl : τ.ClosedIn [] := by lcv_close) :
     Forgettable D Δ Γ' (Α.image (LftCtx.endLft Ξ)) inside τ' :=
   endForget hD h hctx hw hl hend
 
@@ -2164,7 +2446,7 @@ theorem Forgettable.endLifetimesCtx_image {D : DeclCtx} (hD : D.WellFormed)
     (h : Forgettable D Δ Γ Α inside τ) (hw : τ.WellFormed D Δ)
     (hend : τ.EndLifetimes D Ξ τ') :
     Forgettable D Δ Γ' (Α.image (LftCtx.endLft Ξ)) inside τ' :=
-  endForget hD h hctx hw.toL (Value.ClosedIn.toLCv hw.closed) hend
+  endForget hD h hctx hw.toL hw.closed hend
 
 /-- The forgettable half of `Subtype.endLifetimesCtx_alpha`. -/
 theorem Forgettable.endLifetimesCtx_alpha {D : DeclCtx} (hD : D.WellFormed)
@@ -2175,7 +2457,7 @@ theorem Forgettable.endLifetimesCtx_alpha {D : DeclCtx} (hD : D.WellFormed)
     (h : Forgettable D Δ Γ Α inside τ) (hw : τ.WellFormed D Δ)
     (hend : τ.EndLifetimes D Ξ τ') :
     Forgettable D Δ Γ' Α inside τ' := by
-  have hs := endForget hD h hctx hw.toL (Value.ClosedIn.toLCv hw.closed) hend
+  have hs := endForget hD h hctx hw.toL hw.closed hend
   have himg : Α.image (LftCtx.endLft Ξ) = Α := by
     rw [Finset.image_congr (g := id) (fun β hβ => hΑ β hβ), Finset.image_id]
   rwa [himg] at hs
@@ -2195,7 +2477,7 @@ private theorem Forgettable.endLifetimesCtxRec {D : DeclCtx} (hD : D.WellFormed)
     (hctx : EndCtx Γ Γ' Ξ)
     {inside : Bool} {τ τ' : Value}
     (h : Forgettable D Δ Γ ∅ inside τ) (hw : τ.WellFormedL D Δ)
-    (hend : τ.EndLifetimes D Ξ τ') (hl : τ.LCv [] := by lcv_close) :
+    (hend : τ.EndLifetimes D Ξ τ') (hl : τ.ClosedIn [] := by lcv_close) :
     Forgettable D Δ Γ' ∅ inside τ' := by
   have h' : _ := endForget hD h hctx hw hl hend
   rwa [Finset.image_empty] at h'
@@ -2204,7 +2486,7 @@ theorem Subtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Subtype D Δ Γ ∅ τ₀ τ₁) (hw : τ₀.WellFormed D Δ)
     (h₀ : τ₀.EndLifetimes D (Γ.killSet Alpha) τ'₀)
-    (h₁ : τ₁.EndLifetimes D (Γ.killSet Alpha) τ'₁) (hl₁ : τ₁.LCv [] := by lcv_close) :
+    (h₁ : τ₁.EndLifetimes D (Γ.killSet Alpha) τ'₁) (hl₁ : τ₁.ClosedIn [] := by lcv_close) :
     Subtype D Δ (Γ.killSet Alpha) ∅ τ'₀ τ'₁ :=
   h.endLifetimesCtx hD (EndCtx.of_killSet Γ Alpha) hw h₀ h₁ hl₁
 
@@ -2213,8 +2495,8 @@ theorem Subtype.endLifetimesRec {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Subtype D Δ Γ ∅ τ₀ τ₁) (hw : τ₀.WellFormedL D Δ)
     (h₀ : τ₀.EndLifetimes D (Γ.killSet Alpha) τ'₀)
-    (h₁ : τ₁.EndLifetimes D (Γ.killSet Alpha) τ'₁) (hl₀ : τ₀.LCv [] := by lcv_close)
-    (hl₁ : τ₁.LCv [] := by lcv_close) :
+    (h₁ : τ₁.EndLifetimes D (Γ.killSet Alpha) τ'₁) (hl₀ : τ₀.ClosedIn [] := by lcv_close)
+    (hl₁ : τ₁.ClosedIn [] := by lcv_close) :
     Subtype D Δ (Γ.killSet Alpha) ∅ τ'₀ τ'₁ :=
   h.endLifetimesCtxRec hD (EndCtx.of_killSet Γ Alpha) hw h₀ h₁ hl₀ hl₁
 
@@ -2223,8 +2505,8 @@ private theorem SharedSubtype.endLifetimes_killSet {D : DeclCtx} (hD : D.WellFor
     {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : SharedSubtype D Δ Γ τ₀ τ₁)
     (hw : τ₀.WellFormedL D Δ)
     (h₀ : τ₀.EndLifetimes D (Γ.killSet Alpha) τ'₀)
-    (h₁ : τ₁.EndLifetimes D (Γ.killSet Alpha) τ'₁) (hl₀ : τ₀.LCv [] := by lcv_close)
-    (hl₁ : τ₁.LCv [] := by lcv_close) :
+    (h₁ : τ₁.EndLifetimes D (Γ.killSet Alpha) τ'₁) (hl₀ : τ₀.ClosedIn [] := by lcv_close)
+    (hl₁ : τ₁.ClosedIn [] := by lcv_close) :
     SharedSubtype D Δ (Γ.killSet Alpha) τ'₀ τ'₁ :=
   (subtypeBlock_endTransport hD).1 h hw hl₀ hl₁ (EndCtx.of_killSet Γ Alpha) h₀ h₁
 
@@ -2233,7 +2515,7 @@ private theorem Forgettable.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
     {Alpha : Finset Lifetime}
     {inside : Bool} {τ τ' : Value}
     (h : Forgettable D Δ Γ ∅ inside τ) (hw : τ.WellFormedL D Δ)
-    (hend : τ.EndLifetimes D (Γ.killSet Alpha) τ') (hl : τ.LCv [] := by lcv_close) :
+    (hend : τ.EndLifetimes D (Γ.killSet Alpha) τ') (hl : τ.ClosedIn [] := by lcv_close) :
     Forgettable D Δ (Γ.killSet Alpha) ∅ inside τ' := by
   have h' : _ := endForget hD h (EndCtx.of_killSet Γ Alpha) hw hl hend
   rwa [Finset.image_empty] at h'
@@ -2242,7 +2524,7 @@ private theorem Forgettable.endLifetimes_top {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime}
     {τ τ' : Value} (h : Forgettable D Δ Γ ∅ false τ) (hw : τ.WellFormedL D Δ)
-    (hend : τ.EndLifetimes D (Γ.killSet Alpha) τ') (hl : τ.LCv [] := by lcv_close) :
+    (hend : τ.EndLifetimes D (Γ.killSet Alpha) τ') (hl : τ.ClosedIn [] := by lcv_close) :
     Forgettable D Δ (Γ.killSet Alpha) ∅ false τ' :=
   h.endLifetimes hD hw hend hl
 
@@ -2688,7 +2970,7 @@ private theorem Value.endLifetimes_below_bot {D : DeclCtx} (hD : D.WellFormed)
     (hend : τ.EndLifetimes D Ξ τ_e) (hcompat : Compat D τ_b τ) :
     Subtype D Δ Ξ ∅ τ_e (.bot τ_b) :=
   Subtype.bot rfl rfl
-    (hforget.endLifetimesCtxRec hD (EndCtx.refl Ξ) hw.toL hend (Value.ClosedIn.toLCv hw.closed))
+    (hforget.endLifetimesCtxRec hD (EndCtx.refl Ξ) hw.toL hend hw.closed)
     (hcompat.trans ((hend.wellFormedL_compat hD (Δ := Δ)).2 hw.toL))
 
 private theorem EndingSubtype.mono {D : DeclCtx} {Δ : TyVarCtx} {polarity : EndPol}
@@ -2809,7 +3091,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
             Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1.1, hw.2.2.2.1.1,
               (Value.WellFormed.resLoan_iff.mp hvalueWf.1).2.2.2.2.2.1⟩
           have hfg' := hfg.endLifetimesCtxRec hD (EndCtx.refl Γ) hwmb.toL hemb
-            (Value.ClosedIn.toLCv hwmb.closed)
+            hwmb.closed
           exact .transRule (.resLoanActivate rfl rfl .empty hcf hfg')
             (ih heml .positive hwml hmlEndable hn)
       | negative =>

@@ -53,6 +53,29 @@ theorem FunDecl.sig_wellFormed {D : DeclCtx} (hD : D.WellFormed) {f : String} {f
     rw [Value.openBody_closeBody βs h.closed]
     exact h
 
+/-- The shape of an instantiated signature only depends on the shapes of the type
+    arguments: the opening and lifetime arguments are erased. -/
+theorem FunDecl.sig_shape (f_d : FunDecl) (βs βs' : List Lifetime)
+    (κs κs' : List (Option Lifetime)) {τs τs' : List Value}
+    (hτ : τs.map Value.shape = τs'.map Value.shape) :
+    (f_d.sig βs κs τs).shape = (f_d.sig βs' κs' τs').shape := by
+  simp only [FunDecl.sig, Value.shape, List.map_map, Function.comp_def, Value.shape_closeBody,
+    Value.shape_substDecl (T_d := f_d.binders) (αs := κs.map LftVar.ofOpt)
+      (αs' := κs'.map LftVar.ofOpt) hτ]
+
+/-- Two instantiations of a declared signature at well-formed type arguments of
+    the same shapes are compatible, whatever their opening and lifetime
+    arguments. -/
+theorem FunDecl.sig_compat {D : DeclCtx} (hD : D.WellFormed) {f : String} {f_d : FunDecl}
+    (hf : D.HasFunDecl f f_d) {Δ : TyVarCtx} (βs βs' : List Lifetime)
+    (κs κs' : List (Option Lifetime)) {τs τs' : List Value}
+    (hlτ : τs.length = f_d.typeVars.length) (hlτ' : τs'.length = f_d.typeVars.length)
+    (hwτ : ∀ τ ∈ τs, τ.WellFormed D Δ) (hwτ' : ∀ τ ∈ τs', τ.WellFormed D Δ)
+    (hτ : τs.map Value.shape = τs'.map Value.shape) :
+    Compat D (f_d.sig βs κs τs) (f_d.sig βs' κs' τs') :=
+  Compat.ofShape (FunDecl.sig_wellFormed hD hf βs κs hlτ hwτ)
+    (FunDecl.sig_wellFormed hD hf βs' κs' hlτ' hwτ') (f_d.sig_shape βs βs' κs κs' hτ)
+
 /-- Closing lifetimes does not create symbolic identifiers. -/
 theorem Value.symbols_closeLft_empty (τ : Value) :
     ∀ (k : Nat) (βs : List Lifetime), τ.symbols = ∅ → (τ.closeLft k βs).symbols = ∅ := by
