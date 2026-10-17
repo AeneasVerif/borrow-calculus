@@ -257,6 +257,7 @@ theorem instantiate_value_conjugate_wellFormed
 theorem source_env_layout_instantiate
     {D : BC.DeclCtx} {f_d : BC.FunDecl} {σ : BC.Subst} (saved : Env)
     {ν : SymbolId → SymbolId} (hν : Function.Injective ν) (hD : D.WellFormed)
+    (hσc : ∀ x ∈ f_d.tyVarCtx.names, (σ.ty x).ClosedIn [])
     {Ω Ω' : BC.Env} (h : BC.Env.LayoutEquivalent D Ω Ω')
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (hw' : ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx) :
@@ -278,7 +279,7 @@ theorem source_env_layout_instantiate
   | cons hp hs ih =>
       have hpw := hw _ (List.mem_cons_self ..)
       have hqw := hw' _ (List.mem_cons_self ..)
-      have hv := ((hp.2.substSymbols η.symm).substRec hD (σ := σ)
+      have hv := ((hp.2.substSymbols η.symm).substRec hD (σ := σ) hσc
         (hpw.substSymbols η.symm).toL (hqw.substSymbols η.symm).toL).substSymbols η
       rw [instantiate_value_conjugate_wellFormed σ ν η himages _ hpw.toL,
         instantiate_value_conjugate_wellFormed σ ν η himages _ hqw.toL] at hv
@@ -373,7 +374,8 @@ theorem SourceResult.of_checkingFamily
     {f_d : BC.FunDecl} {σ : BC.Subst} (saved : Env) {E : Env}
     {ν₀ ρ₀ : SymbolId → SymbolId} {imported S : Finset SymbolId}
     {Out C : Set BC.Outcome} {out : Outcome}
-    (hD : D.WellFormed) (hν₀ : Function.Injective ν₀) (hρ₀ : Function.Injective ρ₀)
+    (hD : D.WellFormed) (hσc : ∀ x, (σ.ty x).ClosedIn [])
+    (hν₀ : Function.Injective ν₀) (hρ₀ : Function.Injective ρ₀)
     (hC : ∀ o ∈ C, MappedSourceOutcome D f_d.tyVarCtx f_d id
       (fun Ω => Ω.substSymbols ρ₀) Out o)
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported ∅ S E C out) :
@@ -410,7 +412,7 @@ theorem SourceResult.of_checkingFamily
             subst Ξq
             obtain ⟨hsig, hw⟩ := hpgood r Ξ Ω rfl
             have hwq := hqw r Ξ Ωq rfl
-            have hrel := source_env_layout_instantiate (σ := σ) saved hν₀ hD
+            have hrel := source_env_layout_instantiate (σ := σ) saved hν₀ hD (fun x _ => hσc x)
               (env_layout_substSymbols hΩ ρ)
               (env_wellFormed_substSymbols ρ hwq)
               (env_wellFormed_substSymbols ρ (env_wellFormed_substSymbols ρ₀ hw))

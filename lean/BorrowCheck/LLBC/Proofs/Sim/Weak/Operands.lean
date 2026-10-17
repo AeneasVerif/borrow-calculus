@@ -441,7 +441,8 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     weak execution state, without strengthening the certificate itself. -/
 theorem OperandPreservation.evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {op : BC.Operand} {v : Value}
-    (he : EvalOp D Δ Γ Ω op v Ω') :
+    (he : EvalOp D Δ Γ Ω op v Ω')
+    (hΔc : Δ.TypesClosed) :
     OperandPreservation.Context D Δ Γ Ω → LLBC.SimInv D Δ Γ Ω →
       OperandPreservation.Context D Δ Γ (Env.consAnon v Ω') := by
   induction he with

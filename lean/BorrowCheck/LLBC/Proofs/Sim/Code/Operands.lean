@@ -69,7 +69,8 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       clear hcode
       subst op_l
       obtain ⟨π_l, w, hπ, hp_l, hr_l, hrel⟩ := place_related hp hEnv
-      obtain ⟨w', hc_l, he'⟩ := hc.toLLBC hs.1.declsWf (hs.1.read hp.read_at_output) hrel
+      obtain ⟨w', hc_l, he'⟩ := hc.toLLBC hs.1.tyVarsWf.typesClosed hs.1.declsWf
+        (hs.1.read hp.read_at_output) hrel
       simp only [Capa.toLLBC] at hp_l
       exact ⟨w', Ω_l, .copy rfl hp_l hc_l rfl, he', hEnv, EnvEvolution.refl hEnv⟩
   | lit hop hv hΩ =>

@@ -41,136 +41,213 @@ theorem Value.layoutEquivalent_mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {k : Option Lifetime → Option Lifetime} (hk0 : k none = none) :
     ∀ τ : Value, τ.WellFormedL D Δ → τ.Closed → (∀ x ∈ τ.lifetimes, k (some x) = some x) →
       Value.LayoutEquivalent D τ (τ.mapOptLifetimes k) := by
+  suffices key : ∀ τ : Value, ∀ k : Option Lifetime → Option Lifetime, k none = none →
+      τ.WellFormedL D Δ → τ.Closed → (∀ x ∈ τ.lifetimes, k (some x) = some x) →
+      Value.LayoutEquivalent D τ (τ.mapOptLifetimes k) from fun τ => key τ k hk0
   have hlist : ∀ τs : List Value,
-      (∀ τ ∈ τs, τ.WellFormedL D Δ → τ.Closed → (∀ x ∈ τ.lifetimes, k (some x) = some x) →
+      (∀ τ ∈ τs, ∀ k : Option Lifetime → Option Lifetime, k none = none →
+        τ.WellFormedL D Δ → τ.Closed → (∀ x ∈ τ.lifetimes, k (some x) = some x) →
         Value.LayoutEquivalent D τ (τ.mapOptLifetimes k)) →
+      ∀ k : Option Lifetime → Option Lifetime, k none = none →
       (∀ τ ∈ τs, τ.WellFormedL D Δ) → (∀ τ ∈ τs, τ.Closed) →
       (∀ τ ∈ τs, ∀ x ∈ τ.lifetimes, k (some x) = some x) →
       ∀ i (hi : i < τs.length) (hi' : i < (τs.map (Value.mapOptLifetimes k)).length),
         Value.LayoutEquivalent D τs[i] (τs.map (Value.mapOptLifetimes k))[i] := by
-    intro τs ih hw hc hk i hi _
+    intro τs ih k hk0 hw hc hk i hi _
     simp only [List.getElem_map]
-    exact ih _ (List.getElem_mem hi) (hw _ (List.getElem_mem hi)) (hc _ (List.getElem_mem hi))
-      (hk _ (List.getElem_mem hi))
-  have hcompat : ∀ τ : Value, τ.WellFormedL D Δ → τ.Closed →
-      Compat D τ (τ.mapOptLifetimes k) := fun τ hw hc =>
+    exact ih _ (List.getElem_mem hi) k hk0 (hw _ (List.getElem_mem hi))
+      (hc _ (List.getElem_mem hi)) (hk _ (List.getElem_mem hi))
+  have hcompat : ∀ (k : Option Lifetime → Option Lifetime) (τ : Value), τ.WellFormedL D Δ →
+      τ.Closed → Compat D τ (τ.mapOptLifetimes k) := fun k τ hw hc =>
     Value.compat_mapOptLifetimesRec hD k hw hc (Value.LC_mapOptLifetimes k τ hc)
-  have hfix := fun α hα => LftVar.mapFree_eq_self (k := k) hk0 (α := α) hα
+  have hfix : ∀ k : Option Lifetime → Option Lifetime, k none = none → ∀ α : Option LftVar,
+      (∀ x ∈ LftVar.freeLifetimes α, k (some x) = some x) → LftVar.mapFree k α = α :=
+    fun k hk0 α hα => LftVar.mapFree_eq_self (k := k) hk0 (α := α) hα
   intro τ
-  induction τ using Value.induct with
+  induction τ using Value.induct_open with
   | lit | var | symbolic =>
-      intro _ _ _
+      intro k hk0 _ _ _
       exact .refl (by simp only [Value.mapOptLifetimes])
   | tuple τs ih =>
-      intro hw hc hk
+      intro k hk0 hw hc hk
       simp only [Value.WellFormedL.tuple_iff] at hw
       simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
       simp only [Value.lifetimes] at hk
       exact .tuple rfl (by simp only [Value.mapOptLifetimes]) (by simp)
-        (fun i hi => hlist τs ih hw hc (fix_foldl hk) i hi (by simpa using hi))
+        (fun i hi => hlist τs ih k hk0 hw hc (fix_foldl hk) i hi (by simpa using hi))
   | mutBorrow α p c ihp ihc =>
-      intro hw hc hk
+      intro k hk0 hw hc hk
       simp only [Value.WellFormedL.mutBorrow_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
-      rw [hfix α (fun x hx => hk x (Or.inl (Or.inl hx)))]
-      exact .mutBorrow rfl rfl (ihp hw.2.1 hc.2.1 (fun x hx => hk x (Or.inl (Or.inr hx))))
-        (ihc hw.2.2 hc.2.2 (fun x hx => hk x (Or.inr hx)))
+      rw [hfix k hk0 α (fun x hx => hk x (Or.inl (Or.inl hx)))]
+      exact .mutBorrow rfl rfl (ihp k hk0 hw.2.1 hc.2.1 (fun x hx => hk x (Or.inl (Or.inr hx))))
+        (ihc k hk0 hw.2.2 hc.2.2 (fun x hx => hk x (Or.inr hx)))
   | shrBorrow α τ ih =>
-      intro hw hc hk
+      intro k hk0 hw hc hk
       simp only [Value.WellFormedL.shrBorrow_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
-      rw [hfix α (fun x hx => hk x (Or.inl hx))]
-      exact .shrBorrow rfl rfl (ih hw hc.2 (fun x hx => hk x (Or.inr hx)))
+      rw [hfix k hk0 α (fun x hx => hk x (Or.inl hx))]
+      exact .shrBorrow rfl rfl (ih k hk0 hw hc.2 (fun x hx => hk x (Or.inr hx)))
   | mutLoan α τ ih =>
-      intro hw hc hk
+      intro k hk0 hw hc hk
       simp only [Value.WellFormedL.mutLoan_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
-      rw [hfix α (fun x hx => hk x (Or.inl hx))]
-      exact .mutLoan rfl rfl (ih hw hc.2 (fun x hx => hk x (Or.inr hx)))
+      rw [hfix k hk0 α (fun x hx => hk x (Or.inl hx))]
+      exact .mutLoan rfl rfl (ih k hk0 hw hc.2 (fun x hx => hk x (Or.inr hx)))
   | shrLoan α τ ih =>
-      intro hw hc hk
+      intro k hk0 hw hc hk
       simp only [Value.WellFormedL.shrLoan_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
-      rw [hfix α (fun x hx => hk x (Or.inl hx))]
-      exact .shrLoan rfl rfl (ih hw hc.2 (fun x hx => hk x (Or.inr hx)))
+      rw [hfix k hk0 α (fun x hx => hk x (Or.inl hx))]
+      exact .shrLoan rfl rfl (ih k hk0 hw hc.2 (fun x hx => hk x (Or.inr hx)))
   | resBorrow α p β f ihp ihf =>
-      intro hw hc hk
+      intro k hk0 hw hc hk
       simp only [Value.WellFormedL.resBorrow_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
-      rw [hfix α (fun x hx => hk x (Or.inl (Or.inl (Or.inl hx)))),
-        hfix β (fun x hx => hk x (Or.inl (Or.inr hx)))]
+      rw [hfix k hk0 α (fun x hx => hk x (Or.inl (Or.inl (Or.inl hx)))),
+        hfix k hk0 β (fun x hx => hk x (Or.inl (Or.inr hx)))]
       exact .resBorrow rfl rfl
-        (ihp hw.2.1 hc.2.1 (fun x hx => hk x (Or.inl (Or.inl (Or.inr hx)))))
-        (ihf hw.2.2 hc.2.2.2 (fun x hx => hk x (Or.inr hx)))
+        (ihp k hk0 hw.2.1 hc.2.1 (fun x hx => hk x (Or.inl (Or.inl (Or.inr hx)))))
+        (ihf k hk0 hw.2.2 hc.2.2.2 (fun x hx => hk x (Or.inr hx)))
   | resLoan α p c β f ihp ihc ihf =>
-      intro hw hc hk
+      intro k hk0 hw hc hk
       simp only [Value.WellFormedL.resLoan_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.lifetimes, Finset.mem_union] at hk
       simp only [Value.mapOptLifetimes]
-      rw [hfix α (fun x hx => hk x (Or.inl (Or.inl (Or.inl (Or.inl hx))))),
-        hfix β (fun x hx => hk x (Or.inl (Or.inr hx)))]
+      rw [hfix k hk0 α (fun x hx => hk x (Or.inl (Or.inl (Or.inl (Or.inl hx))))),
+        hfix k hk0 β (fun x hx => hk x (Or.inl (Or.inr hx)))]
       exact .resLoan rfl rfl
-        (ihp hw.2.2.1 hc.2.1 (fun x hx => hk x (Or.inl (Or.inl (Or.inl (Or.inr hx))))))
-        (ihc hw.2.2.2.1 hc.2.2.1 (fun x hx => hk x (Or.inl (Or.inl (Or.inr hx)))))
-        (ihf hw.2.2.2.2 hc.2.2.2.2 (fun x hx => hk x (Or.inr hx)))
+        (ihp k hk0 hw.2.2.1 hc.2.1 (fun x hx => hk x (Or.inl (Or.inl (Or.inl (Or.inr hx))))))
+        (ihc k hk0 hw.2.2.2.1 hc.2.2.1 (fun x hx => hk x (Or.inl (Or.inl (Or.inr hx)))))
+        (ihf k hk0 hw.2.2.2.2 hc.2.2.2.2 (fun x hx => hk x (Or.inr hx)))
   | box τ ih =>
-      intro hw hc hk
+      intro k hk0 hw hc hk
       simp only [Value.WellFormedL.box_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.lifetimes] at hk
-      exact .box rfl (by simp only [Value.mapOptLifetimes]) (ih hw hc hk)
+      exact .box rfl (by simp only [Value.mapOptLifetimes]) (ih k hk0 hw hc hk)
   | adt T αs τs ih =>
-      intro hw hc hk
+      intro k hk0 hw hc hk
       rw [Value.WellFormedL.adt_iff] at hw
       obtain ⟨⟨T_d, hd, _, _⟩, hws⟩ := hw
       simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
       simp only [Value.lifetimes, Finset.mem_union] at hk
       have hαs : αs.map (LftVar.mapFree k) = αs := by
-        refine (List.map_congr_left (g := id) (fun α hα => hfix α (fun x hx => hk x (Or.inl ?_)))).trans
+        refine (List.map_congr_left (g := id) (fun α hα => hfix k hk0 α (fun x hx => hk x (Or.inl ?_)))).trans
           (List.map_id αs)
         simp only [List.mem_toFinset, List.mem_flatMap]
         exact ⟨α, hα, by simpa [LftVar.freeLifetimes] using hx⟩
       simp only [Value.mapOptLifetimes, hαs]
       exact .adt rfl rfl hd (by simp)
-        (fun i hi => hlist τs ih hws hc.2 (fix_foldl (fun x hx => hk x (Or.inr hx))) i hi
+        (fun i hi => hlist τs ih k hk0 hws hc.2 (fix_foldl (fun x hx => hk x (Or.inr hx))) i hi
           (by simpa using hi))
   | cons T n τs υs _ ihυ =>
-      intro hw hc hk
+      intro k hk0 hw hc hk
       rw [Value.WellFormedL.cons_iff] at hw
       simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
       simp only [Value.lifetimes] at hk
       simp only [Value.mapOptLifetimes]
       refine .cons rfl rfl (by simp) (fun i hi => ?_) (by simp)
-        (fun i hi => hlist υs ihυ hw.2.2 hc.2 (fix_foldl hk) i hi (by simpa using hi))
+        (fun i hi => hlist υs ihυ k hk0 hw.2.2 hc.2 (fix_foldl hk) i hi (by simpa using hi))
       simp only [List.getElem_map]
-      exact hcompat _ (hw.1 _ (List.getElem_mem hi)) (hc.1 _ (List.getElem_mem hi))
+      exact hcompat k _ (hw.1 _ (List.getElem_mem hi)) (hc.1 _ (List.getElem_mem hi))
   | bot τ _ =>
-      intro hw hc _
+      intro k hk0 hw hc _
       simp only [Value.WellFormedL.bot_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
-      exact .bot rfl (by simp only [Value.mapOptLifetimes]) (hcompat τ hw hc)
-  | fnPtr n C τs τ ihs ih =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
+      exact .bot rfl (by simp only [Value.mapOptLifetimes]) (hcompat k τ hw hc)
+  | fnPtr n C τs τ _ _ ihopen =>
+      intro k hk0 hw hc hk
+      classical
+      obtain ⟨ηs, hlenη, hnd, hfr⟩ := Lifetime.exists_fresh_list
+        ((Value.fnPtr n C τs τ).allLifetimes ∪
+          ((Value.fnPtr n C τs τ).mapOptLifetimes k).allLifetimes) n
+      let k' : Option Lifetime → Option Lifetime := fun o =>
+        match o with
+        | some a => if a ∈ ηs then some a else k (some a)
+        | none => none
+      have hk'0 : k' none = none := rfl
+      have hk'η : ∀ a ∈ ηs, k' (some a) = some a := fun a ha => by simp [k', ha]
+      have hηmap : (ηs.map some).map k' = ηs.map some := by
+        simp only [List.map_map]
+        exact List.map_congr_left (fun a ha => hk'η a ha)
+      have hcomp : ∀ x, (x ∈ τs ∨ x = τ) → ∀ a ∈ x.allLifetimes,
+          a ∈ (Value.fnPtr n C τs τ).allLifetimes := by
+        intro x hx a ha
+        simp only [Value.allLifetimes, Finset.mem_union]
+        rcases hx with hx | rfl
+        · exact Or.inl (Or.inr (Values.mem_foldl_allLifetimes hx ha))
+        · exact Or.inr ha
+      have hagree : ∀ x, (x ∈ τs ∨ x = τ) → x.mapOptLifetimes k' = x.mapOptLifetimes k := by
+        intro x hx
+        refine Value.mapOptLifetimes_congr (hk'0.trans hk0.symm) x (fun a ha => ?_)
+        have ha' : a ∉ ηs := fun haη => hfr a haη (Finset.mem_union_left _ (hcomp x hx a ha))
+        simp [k', ha']
+      have hopen : ∀ x, (x ∈ τs ∨ x = τ) →
+          (x.mapOptLifetimes k).openBody (ηs.map some) =
+            (x.openBody (ηs.map some)).mapOptLifetimes k' := by
+        intro x hx
+        simp only [Value.openBody]
+        rw [Value.mapOptLifetimes_openLft, hηmap, hagree x hx]
+      have hwo := Value.WellFormedL.fnPtr_open hD hw hc (ηs.map some) (by simpa using hlenη)
+      have hcl := hc
+      simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hcl
+      have hβ : (ηs.map some).length = n := by simpa using hlenη
+      have hfixO : ∀ x, (x ∈ τs ∨ x = τ) →
+          ∀ a ∈ (x.openBody (ηs.map some)).lifetimes, k' (some a) = some a := by
+        intro x hx a ha
+        rcases (Value.mem_lifetimes_openLft ηs x 0 a).2 ha with ha | ha
+        · have ha' : a ∉ ηs := fun haη => hfr a haη (Finset.mem_union_left _
+            (hcomp x hx a (Value.lifetimes_subset_allLifetimes x ha)))
+          have hk' : k (some a) = some a := hk a (by
+            simp only [Value.lifetimes, Finset.mem_union]
+            rcases hx with hx | rfl
+            · exact Or.inl (Or.inr ((mem_foldl_union _ _ _ _).mpr (Or.inr ⟨x, hx, ha⟩)))
+            · exact Or.inr ha)
+          simp [k', ha', hk']
+        · exact hk'η a ha
+      have hC : LftVarConstraint.mapFree k C = C := by
+        simp only [LftVarConstraint.mapFree]
+        conv_rhs => rw [← List.map_id C]
+        refine List.map_congr_left (fun c hc' => ?_)
+        have hs := hfix k hk0 c.shorter (fun x hx => hk x (by
+          simp only [Value.lifetimes, Finset.mem_union]
+          exact Or.inl (Or.inl (LftVarConstraint.mem_lifetimes_iff.mpr ⟨c, hc', Or.inl hx⟩))))
+        have hl := hfix k hk0 c.longer (fun x hx => hk x (by
+          simp only [Value.lifetimes, Finset.mem_union]
+          exact Or.inl (Or.inl (LftVarConstraint.mem_lifetimes_iff.mpr ⟨c, hc', Or.inr hx⟩))))
+        simp only [hs, hl, id]
+      simp only [Value.mapOptLifetimes, hC]
+      refine Value.LayoutEquivalent.fnPtr_fresh (by simp) ηs hlenη hnd
+        (fun a ha => by simpa [Value.mapOptLifetimes, hC] using hfr a ha) (fun i hi => ?_) ?_
+      · have hx : τs[i] ∈ τs ∨ τs[i] = τ := Or.inl (List.getElem_mem hi)
+        simp only [List.getElem_map]
+        rw [hopen _ hx]
+        exact (ihopen 0 (ηs.map some)).1 _ (List.getElem_mem hi) k' hk'0
+          (hwo.2.1 _ (List.getElem_mem hi)) (Value.LC_openBody hβ (hcl.2.1 _ (List.getElem_mem hi)))
+          (hfixO _ hx)
+      · rw [hopen τ (Or.inr rfl)]
+        exact (ihopen 0 (ηs.map some)).2 k' hk'0 hwo.2.2 (Value.LC_openBody hβ hcl.2.2)
+          (hfixO τ (Or.inr rfl))
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      intro hw hc hk
+      intro k hk0 hw hc hk
       simp only [Value.WellFormedL.ifThenElse_iff] at hw
       simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.lifetimes, Finset.mem_union] at hk
       exact .ifThenElse rfl (by simp only [Value.mapOptLifetimes])
-        (ih₀ hw.2.1 hc.1 (fun x hx => hk x (Or.inl hx)))
-        (ih₁ hw.2.2 hc.2 (fun x hx => hk x (Or.inr hx)))
+        (ih₀ k hk0 hw.2.1 hc.1 (fun x hx => hk x (Or.inl hx)))
+        (ih₁ k hk0 hw.2.2 hc.2 (fun x hx => hk x (Or.inr hx)))
 
 /-! ### Transport along a context agreeing on finitely many lifetimes
 

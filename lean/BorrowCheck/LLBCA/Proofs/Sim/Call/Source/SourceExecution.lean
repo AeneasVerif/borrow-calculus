@@ -454,7 +454,7 @@ private theorem source_statement_step
               (Or.inr ⟨a, ha, hs⟩)
           have hwrite := hwrites c b hget
           obtain ⟨Ω_a', hwrite_a, hlayout_a, hw'⟩ :=
-            source_folded_branch ν₀ σ η himages hD hdecl hc hw hacc
+            source_folded_branch ν₀ σ η himages hD (fun x _ => ht.closed x) hdecl hc hw hacc
               (envAccess_wellFormed (actual_source_wellFormed hinv ν) hacc_a)
               hlen hargs hb hwrite
           obtain ⟨E', ν', href, hi', hn', ha', hb', hv', hf'⟩ := hbranch Ω_a' hwrite_a
@@ -539,7 +539,7 @@ private theorem source_statement_step
                 (by simp only [hbsy, Finset.empty_subset]) rfl hp ht hty hf₀ hcs₀
                 hsigf hwρe hi₁ (hb₁ ▸ BC.Env.LayoutEquivalent.refl _) hv₁
                 (hsaved.trans hf₁) hbodyρ
-              have hresult₀ := SourceResult.of_checkingFamily saved hD hinj₀ hρe.1 hC hresult
+              have hresult₀ := SourceResult.of_checkingFamily saved hD ht.closed hinj₀ hρe.1 hC hresult
               have hroot := prepareCheckingMap_prepared hprepared
               simp only [Finset.image_empty, Finset.union_empty] at hroot
               cases hlift : out.lift with
@@ -593,7 +593,7 @@ private theorem source_statement_step
                                       rfl hp' ht hty hf₀ hcs₀ hsig' hwρh hisim.1 hΩ hframe.2
                                       ((hsaved.trans hf₁).trans hframe.1) hcheck
                                   have hfinal := SourceResult.recheck himported hroot
-                                    (SourceResult.of_checkingFamily saved hD hinj₀ hρh.1
+                                    (SourceResult.of_checkingFamily saved hD ht.closed hinj₀ hρh.1
                                       hCloop hloopResult)
                                   refine ⟨out', .loopContinue ?_ rfl hleActual hentry
                                     hi₁.core.wellFormedAndLive.allLive hebody heloop,
@@ -715,7 +715,7 @@ private theorem source_block_step
             hStatements s (BC.Statement.rank_lt_blockRank_cons s tail) hinj₀ hn₁ ha₁ himported
               (by simp only [hs, Finset.empty_subset]) rfl hp₁ ht hty hf₀ hcs₀
               hs₁ hwρ hi₁ hlayout hv₁ (hsaved.trans hf₁) hheadρ
-          have hresult₀ := hresult.of_checkingFamily saved hD hinj₀ hρ.1 hC
+          have hresult₀ := hresult.of_checkingFamily saved hD ht.closed hinj₀ hρ.1 hC
           have hroot := prepareCheckingMap_prepared hprepared
           simp only [Finset.image_empty, Finset.union_empty] at hroot
           by_cases hunit : out.isUnit
@@ -743,7 +743,7 @@ private theorem source_block_step
                     ((hsaved.trans hf₁).trans hframe.1) htailρ
                 have hfinal := SourceResult.mono
                   (Out' := {q | ∃ p ∈ Out_s, q ∈ cont p})
-                  (SourceResult.of_checkingFamily saved hD hinj₀ hρh.1 hCtail htailResult)
+                  (SourceResult.of_checkingFamily saved hD ht.closed hinj₀ hρh.1 hCtail htailResult)
                   (fun q hq => ⟨.state .unit Ξs Ωs, hmem, hq⟩)
                 have hfixed := SourceResult.recheck himported hroot hfinal
                 refine ⟨out', .seqContinue ?_ hr hehead hetail,

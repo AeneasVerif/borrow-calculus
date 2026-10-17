@@ -197,6 +197,11 @@ theorem SubstWfOk.compat {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx}
       (Values.LC_iff.mpr hok.closed'))
     (Value.shape_substDecl hok.shape τ)
 
+theorem Value.substSymbols_openBody (ρ : SymbolId → SymbolId)
+    (βs : List (Option Lifetime)) (τ : Value) :
+    (τ.openBody βs).substSymbols ρ = (τ.substSymbols ρ).openBody βs :=
+  Value.substSymbols_openLft ρ βs τ 0
+
 /-- Namespace substitution commutes with declaration instantiation up to
     compatible layout annotations, not as literal equality. -/
 theorem Value.substDecl_substSymbols_layoutEquivalent
@@ -208,38 +213,33 @@ theorem Value.substDecl_substSymbols_layoutEquivalent
     (hs : τ.symbols = ∅) :
     LayoutEquivalent D ((τ.substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbols ρ)
       (τ.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Value.substSymbols ρ))) := by
-  suffices key : ∀ τ : Value, ∀ (αs : List (Option Lifetime)) (τs : List Value),
+  suffices key : ∀ τ : Value, ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (τs : List Value),
       SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ)) →
       τ.WellFormedL D T_d.boundTyVarCtx → τ.Closed → τ.symbols = ∅ →
       LayoutEquivalent D ((τ.substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbols ρ)
         (τ.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Value.substSymbols ρ))) from
-    key τ αs τs hok hw hc hs
+    key τ T_d αs τs hok hw hc hs
   intro τ
-  apply Value.rec
-    (motive_1 := fun τ => ∀ (αs : List (Option Lifetime)) (τs : List Value),
+  refine Value.induct_open (motive := fun τ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (τs : List Value),
       SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ)) →
       τ.WellFormedL D T_d.boundTyVarCtx → τ.Closed → τ.symbols = ∅ →
       LayoutEquivalent D ((τ.substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbols ρ)
         (τ.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Value.substSymbols ρ))))
-    (motive_2 := fun vs => ∀ v ∈ vs, ∀ (αs : List (Option Lifetime)) (τs : List Value),
-      SubstWfOk D T_d Δ τs (τs.map (Value.substSymbols ρ)) →
-      v.WellFormedL D T_d.boundTyVarCtx → v.Closed → v.symbols = ∅ →
-      LayoutEquivalent D ((v.substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbols ρ)
-        (v.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Value.substSymbols ρ))))
-    (t := τ)
+    ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan ?resBorrow ?box ?adt
+    ?cons ?bot ?fnPtr ?symbolic ?ifThenElse τ
   case lit =>
-    intro l αs τs hok hw hc hs
+    intro l T_d αs τs hok hw hc hs
     simp only [Value.substDecl, Value.substSymbols]
     exact .refl rfl
   case var =>
-    intro a αs τs hok hw hc hs
+    intro a T_d αs τs hok hw hc hs
     simp only [Value.substDecl, tyArg_substSymbols]
     exact .refl rfl
   case symbolic =>
-    intro s l αs τs hok hw hc hs
+    intro s l T_d αs τs hok hw hc hs
     simp [Value.symbols] at hs
   case tuple =>
-    intro vs ih αs τs hok hw hc hs
+    intro vs ih T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols] at hs
     simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
@@ -248,61 +248,61 @@ theorem Value.substDecl_substSymbols_layoutEquivalent
     intro i hi
     simp only [List.length_map] at hi
     simpa only [List.getElem_map] using
-      ih vs[i] (List.getElem_mem hi) _ _ hok (hw _ (List.getElem_mem hi))
+      ih vs[i] (List.getElem_mem hi) _ _ _ hok (hw _ (List.getElem_mem hi))
         (hc _ (List.getElem_mem hi)) (symbols_empty_of_mem hs (List.getElem_mem hi))
   case mutBorrow =>
-    intro α p c ihp ihc αs τs hok hw hc hs
+    intro α p c ihp ihc T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols, Finset.union_eq_empty] at hs
     simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.substDecl, Value.substSymbols]
-    exact .mutBorrow rfl rfl (ihp _ _ hok hw.2.1 hc.2.1 hs.1) (ihc _ _ hok hw.2.2 hc.2.2 hs.2)
+    exact .mutBorrow rfl rfl (ihp _ _ _ hok hw.2.1 hc.2.1 hs.1) (ihc _ _ _ hok hw.2.2 hc.2.2 hs.2)
   case shrBorrow =>
-    intro α v ih αs τs hok hw hc hs
+    intro α v ih T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols] at hs
     simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.substDecl, Value.substSymbols]
-    exact .shrBorrow rfl rfl (ih _ _ hok hw hc.2 hs)
+    exact .shrBorrow rfl rfl (ih _ _ _ hok hw hc.2 hs)
   case mutLoan =>
-    intro α v ih αs τs hok hw hc hs
+    intro α v ih T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols] at hs
     simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.substDecl, Value.substSymbols]
-    exact .mutLoan rfl rfl (ih _ _ hok hw hc.2 hs)
+    exact .mutLoan rfl rfl (ih _ _ _ hok hw hc.2 hs)
   case shrLoan =>
-    intro α v ih αs τs hok hw hc hs
+    intro α v ih T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols] at hs
     simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.substDecl, Value.substSymbols]
-    exact .shrLoan rfl rfl (ih _ _ hok hw hc.2 hs)
+    exact .shrLoan rfl rfl (ih _ _ _ hok hw hc.2 hs)
   case resBorrow =>
-    intro α p β f ihp ihf αs τs hok hw hc hs
+    intro α p β f ihp ihf T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols, Finset.union_eq_empty] at hs
     simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.substDecl, Value.substSymbols]
-    exact .resBorrow rfl rfl (ihp _ _ hok hw.2.1 hc.2.1 hs.1)
-      (ihf _ _ hok hw.2.2 hc.2.2.2 hs.2)
+    exact .resBorrow rfl rfl (ihp _ _ _ hok hw.2.1 hc.2.1 hs.1)
+      (ihf _ _ _ hok hw.2.2 hc.2.2.2 hs.2)
   case resLoan =>
-    intro α p c β f ihp ihc ihf αs τs hok hw hc hs
+    intro α p c β f ihp ihc ihf T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols, Finset.union_eq_empty] at hs
     simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.substDecl, Value.substSymbols]
-    exact .resLoan rfl rfl (ihp _ _ hok hw.2.2.1 hc.2.1 hs.1.1)
-      (ihc _ _ hok hw.2.2.2.1 hc.2.2.1 hs.1.2) (ihf _ _ hok hw.2.2.2.2 hc.2.2.2.2 hs.2)
+    exact .resLoan rfl rfl (ihp _ _ _ hok hw.2.2.1 hc.2.1 hs.1.1)
+      (ihc _ _ _ hok hw.2.2.2.1 hc.2.2.1 hs.1.2) (ihf _ _ _ hok hw.2.2.2.2 hc.2.2.2.2 hs.2)
   case box =>
-    intro v ih αs τs hok hw hc hs
+    intro v ih T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols] at hs
     simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.substDecl, Value.substSymbols]
-    exact .box rfl rfl (ih _ _ hok hw hc hs)
+    exact .box rfl rfl (ih _ _ _ hok hw hc hs)
   case adt =>
-    intro T βs vs ih αs τs hok hw hc hs
+    intro T βs vs ih T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols] at hs
     simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
@@ -312,10 +312,10 @@ theorem Value.substDecl_substSymbols_layoutEquivalent
     intro i hi
     simp only [List.length_map] at hi
     simpa only [List.getElem_map] using
-      ih vs[i] (List.getElem_mem hi) _ _ hok (hw _ (List.getElem_mem hi))
+      ih vs[i] (List.getElem_mem hi) _ _ _ hok (hw _ (List.getElem_mem hi))
         (hc.2 _ (List.getElem_mem hi)) (symbols_empty_of_mem hs (List.getElem_mem hi))
   case cons =>
-    intro T n vs ws ihv ihw αs τs hok hw hc hs
+    intro T n vs ws ihv ihw T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.symbols] at hs
     simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
@@ -328,28 +328,69 @@ theorem Value.substDecl_substSymbols_layoutEquivalent
     · intro i hi
       simp only [List.length_map] at hi
       simpa only [List.getElem_map] using
-        ihw ws[i] (List.getElem_mem hi) _ _ hok (hw.2.2 _ (List.getElem_mem hi))
+        ihw ws[i] (List.getElem_mem hi) _ _ _ hok (hw.2.2 _ (List.getElem_mem hi))
           (hc.2 _ (List.getElem_mem hi)) (symbols_empty_of_mem hs (List.getElem_mem hi))
   case bot =>
-    intro v ih αs τs hok hw hc hs
+    intro v ih T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.substDecl, Value.substSymbols]
     exact .bot rfl rfl (hok.compat hw hc)
   case fnPtr =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intro n C vs w _ _ ihopen T_d αs τs hok hw hc hs
+    obtain ⟨ηs, hlenη, hnd, hfr⟩ := Lifetime.exists_fresh_list
+      (T_d.boundLifetimes ∪ (Value.fnPtr n C vs w).allLifetimes ∪
+        (((Value.fnPtr n C vs w).substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbols ρ).allLifetimes ∪
+        ((Value.fnPtr n C vs w).substDecl T_d (αs.map LftVar.ofOpt)
+          (τs.map (Value.substSymbols ρ))).allLifetimes) n
+    have hT : ∀ β ∈ ηs, β ∉ T_d.boundLifetimes := fun β hβ hm =>
+      hfr β hβ (Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _ hm)))
+    have hcomp : ∀ x, (x ∈ vs ∨ x = w) → ∀ β ∈ ηs, β ∉ x.allLifetimes := by
+      intro x hx β hβ hm
+      refine hfr β hβ (Finset.mem_union_left _ (Finset.mem_union_left _
+        (Finset.mem_union_right _ ?_)))
+      simp only [Value.allLifetimes, Finset.mem_union]
+      rcases hx with hx | rfl
+      · exact Or.inl (Or.inr (Values.mem_foldl_allLifetimes hx hm))
+      · exact Or.inr hm
+    have hβs : (ηs.map some).length = n := by simpa using hlenη
+    have hwo := Value.WellFormedL.fnPtr_open hok.decls hw hc (ηs.map some) hβs
+    have hcl := hc
+    simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hcl
+    have hok' : SubstWfOk D (T_d.extendLfts ηs) Δ τs (τs.map (Value.substSymbols ρ)) :=
+      ⟨hok.decls, hok.len, hok.len', hok.args, hok.args', hok.shape, hok.closed, hok.closed'⟩
+    have hso : ∀ x, (x ∈ vs ∨ x = w) → (x.openBody (ηs.map some)).symbols = ∅ := by
+      intro x hx
+      rw [Value.openBody, Value.symbols_openLft]
+      rcases hx with hx | rfl
+      · simp only [Value.symbols] at hs
+        exact symbols_empty_of_mem (Finset.union_eq_empty.mp hs).1 hx
+      · simp only [Value.symbols] at hs
+        exact (Finset.union_eq_empty.mp hs).2
+    have hfr' := hfr
+    simp only [Value.substDecl, Value.substSymbols] at hfr'
+    simp only [Value.substDecl, Value.substSymbols]
+    refine Value.LayoutEquivalent.fnPtr_fresh (by simp) ηs hlenη hnd
+      (fun a ha hm => ?_) (fun i hi => ?_) ?_
+    · rcases Finset.mem_union.mp hm with hm | hm
+      · exact hfr' a ha (Finset.mem_union_left _ (Finset.mem_union_right _ hm))
+      · exact hfr' a ha (Finset.mem_union_right _ hm)
+    · have hi' : i < vs.length := by simpa using hi
+      have hm := List.getElem_mem hi'
+      simp only [List.getElem_map]
+      rw [← Value.substSymbols_openBody,
+        Value.substDecl_openBody_fresh hT (hcomp _ (Or.inl hm)) αs hok.closed,
+        Value.substDecl_openBody_fresh hT (hcomp _ (Or.inl hm)) αs hok.closed']
+      exact (ihopen 0 (ηs.map some)).1 _ hm (T_d.extendLfts ηs) (T_d.padArgs αs ηs) τs hok'
+        (hwo.2.1 _ hm) (Value.LC_openBody hβs (hcl.2.1 _ hm)) (hso _ (Or.inl hm))
+    · rw [← Value.substSymbols_openBody,
+        Value.substDecl_openBody_fresh hT (hcomp _ (Or.inr rfl)) αs hok.closed,
+        Value.substDecl_openBody_fresh hT (hcomp _ (Or.inr rfl)) αs hok.closed']
+      exact (ihopen 0 (ηs.map some)).2 (T_d.extendLfts ηs) (T_d.padArgs αs ηs) τs hok'
+        hwo.2.2 (Value.LC_openBody hβs hcl.2.2) (hso _ (Or.inr rfl))
   case ifThenElse =>
-    intro s v w ihv ihw αs τs hok hw hc hs
+    intro s v w ihv ihw T_d αs τs hok hw hc hs
     simp [Value.symbols] at hs
-  case nil =>
-    intro v hv
-    simp at hv
-  case cons =>
-    intro v vs ih iht w hw
-    rcases List.mem_cons.mp hw with rfl | hw
-    · exact ih
-    · exact iht w hw
 
 theorem TypeDecl.fieldTypes_substSymbols_layoutEquivalent
     {D : DeclCtx} {T : String} {T_d : TypeDecl} {Δ : TyVarCtx}
@@ -401,11 +442,6 @@ theorem TypeDecl.fieldTypes_substSymbols_forgettable
   exact (TypeDecl.fieldTypes_substSymbols_layoutEquivalent ρ hok hd hn k hk).forgettable
     hok.decls hw (by simpa only [TypeDecl.fieldTypes, List.getElem_map] using hw')
     (TypeDecl.fieldTypes_getElem_closed hok.decls hd (Values.LC_iff.mpr hok.closed') k _) hf
-
-theorem Value.substSymbols_openBody (ρ : SymbolId → SymbolId)
-    (βs : List (Option Lifetime)) (τ : Value) :
-    (τ.openBody βs).substSymbols ρ = (τ.substSymbols ρ).openBody βs :=
-  Value.substSymbols_openLft ρ βs τ 0
 
 theorem Value.LCv_substSymbols' (σ : SymbolId → SymbolId) (τ : Value) :
     ∀ (A : List Nat), τ.LCv A → (τ.substSymbols σ).LCv A := by

@@ -677,7 +677,8 @@ private theorem shared_access_preparation_fuel_supported
             have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
               simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
             obtain ⟨η, hctor, hv, ht⟩ := hold.constructor_pullback
-              hwf₁ hr₁ hw hl₀ hl hσc hsub (BC.ConstructorRefines.fold hT hc) hcons
+              hwf₁ hr₁ hw hl₀ hl ((hsub.closed_iff hwf.declsWf).mp hw.closed) hsub
+              (BC.ConstructorRefines.fold hT hc) hcons
             obtain ⟨hvalid, hfrozen⟩ := hctor.initial_supportRec hwf.declsWf hw
             exact ⟨Ω₁, w, η, hprep, hr₁, hv, hctor.sharedSubtypeRec hwf.declsWf hw,
               ht, hvalid, hfrozen, .legacy hctor⟩

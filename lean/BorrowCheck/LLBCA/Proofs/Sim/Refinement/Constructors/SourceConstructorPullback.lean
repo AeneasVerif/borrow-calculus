@@ -35,7 +35,7 @@ theorem SourceConstructorRefines.pullback_legacy
     (hD : D.WellFormed) (h : ConstructorRefines D base target) :
     Pullback D Δ Γ base target := by
   intro initial source hw hicl hli hlb hbc hls hco hb hs ht
-  obtain ⟨ζ, hc, hv, ht⟩ := hb.constructor_pullback hD hw hicl hli hlb (Value.ClosedIn.toLCv hbc) h hs ht
+  obtain ⟨ζ, hc, hv, ht⟩ := hb.constructor_pullback hD hw hicl hli hlb hbc h hs ht
   exact ⟨ζ, .legacy hc, hv, ht⟩
 
 theorem SourceConstructorRefines.pullback_trans

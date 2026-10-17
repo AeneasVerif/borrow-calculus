@@ -2017,7 +2017,20 @@ theorem Value.WellFormed.fnPtr_mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.L
          lifetimes; the `γ`-instances of the ended type arguments have to be obtained
          by transporting those of `Γ` along the ending map (the lifetimes killed by
          the change being sent to the fresh `γ`), for the move clauses and for the
-         forget clauses checked under the opened constraints `C₀`. -/
+         forget clauses checked under the opened constraints `C₀`.
+         Missing fact: the forget clause of the (*) `γ`-clause at `Γ'`, i.e.
+         `Forgettable` of `{∅ ↦ γ}^?(end_Γ'(τ_j))` under `(Γ'.freshBelow γ) ∪ {β⃗', C₀}`.
+         As stated (arbitrary `Ctx.Le`, permissive source) it is false
+         (reports/investigation-uncertain-sorries.md §5, counterexample through a loan in
+         a type argument, now excluded by `callable(τ_j)`). For the only caller with
+         deaths (`Reorg-EndLifetimes` entry: strict all-valid source, `Γ' = kill(Γ, Alpha)`)
+         the transport along "killed ↦ γ, γ₀ ↦ γ, β⃗ ↦ β⃗'" is not a simulation of the
+         contexts: a source fact `l ≤ β` (from `C₀`) with `l` killed becomes `γ ≤ β'`,
+         underivable at `Γ'` (γ is only below `Γ'`-live lifetimes), and a lifetime
+         killed at `Γ'` only through `C₀` stays in the instance while dead. Closing it
+         needs a forgettability transport along a *restricted* simulation (facts between
+         the instance's lifetimes only) on trans-free derivations (`TransFree.lean`),
+         i.e. a new substitution induction, or an owner decision on the γ-clause. -/
       sorry
 
 /-- Frozen LLBCα values remain frozen when the frozen set grows. -/

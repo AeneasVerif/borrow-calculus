@@ -92,7 +92,8 @@ theorem Compat.toLLBC_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v v' : Value} {w w' : LLBC.Value} (hD : D.WellFormed)
     (ht : OperandPreservation.LayoutTree D Δ v)
     (ht' : OperandPreservation.LayoutTree D Δ v')
-    (hc : Compat D v v') (hv : ToLLBC D Δ v w) (hv' : ToLLBC D Δ v' w') :
+    (hc : Compat D v v') (hv : ToLLBC D Δ v w) (hv' : ToLLBC D Δ v' w')
+    (hΔc : Δ.TypesClosed := by types_closed) :
     LLBC.ValuesCompatible D w w' := by
   obtain ⟨μ, hμ, hcμ⟩ := OperandSimulation.field_compatible hD ht hc hv
   obtain ⟨ν, hν, hcν⟩ := OperandPreservation.LayoutTree.compatible hD ht' hv'

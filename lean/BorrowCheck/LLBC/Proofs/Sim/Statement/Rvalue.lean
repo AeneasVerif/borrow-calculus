@@ -64,7 +64,7 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hwc := hinv.1.read hp.read_at_output
       have htpc : tp.Closed := (hpc.closed_iff hinv.1.declsWf).mpr hwc.toBC_closed
       have htp := (hpc.wellFormedL_iff hinv.1.declsWf htpc).mpr hwc.toBC
-      have hft := Call.compat_subst (σ := Δ.layoutSubst) hinv.1.declsWf htp.arityOk hpf
+      have hft := Call.compat_layout (Δ := Δ) hinv.1.declsWf htp.arityOk hpf hinv.1.tyVarsWf.typesClosed
       have hcompat := CompatType.toLLBC_weak hinv.1.declsWf hinv.1.tyVarsWf hwc hpc.symm hrel
       have hnew : ToLLBC D Δ (.resLoan true ℓ α (some α) tp vc true β β tf [])
           (.resLoan ℓ wc (tp.subst Δ.layoutSubst)) := .resLoan rfl hrel hft.symm rfl

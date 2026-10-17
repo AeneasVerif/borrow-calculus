@@ -123,6 +123,9 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
   /-- The type arguments of the instantiation are symbol free (they come from
       symbol-free source code or from function-pointer values). -/
   argsSymbolFree : ∀ a, (σ.applyTy a).symbols = ∅
+  /-- The type arguments of the instantiation are closed (they are well formed
+      in the caller), so the instantiation commutes with opening binders. -/
+  closed : ∀ a, (σ.ty a).ClosedIn []
 
 private theorem operandSymbols_empty (op : BC.Operand) : operandSymbols op = ∅ := by
   apply BC.Operand.rec
@@ -249,6 +252,10 @@ theorem callee_sourceTransport
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live) :
     SourceTransport D Δ Γ₀ Γ f_d σ saved := by
   -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  -- Missing: the instantiation transports of the callee's evaluation (`evalRv_subst`,
+  -- `evalStmt_subst`, `callee_allValid_subst`, `callee_callable_subst`, …; the old proof in
+  -- commit 08131f3d, ≈370 lines, builds every field from them), deleted with the port and
+  -- to be re-proved for the open-binders rules (in particular `Rv-FnPtr`/`Eval-CallPtr`).
   sorry
 
 end BorrowCheck.LLBCA.Call

@@ -370,12 +370,13 @@ theorem copy_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v v' : Value}
     (h : OperandPreservation.Context D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (hp : Place Γ Ω_r p .immut v π) (hc : Copy D Δ Γ v v')
-    (hw : v.WeakWellFormed D Δ) :
+    (hw : v.WeakWellFormed D Δ)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     OpTransfer D Δ Ω_r Ω_l (.copy p) v' Ω_r := by
   obtain ⟨π_l, w, hπ, hp_l, hr_l, hrel⟩ := place_related hp hEnv
   have ht : OperandPreservation.LayoutTree D Δ v :=
     OperandPreservation.EnvLayout.read h.layout hp.read_at_output
-  obtain ⟨w', hc_l, he⟩ := (OperandPreservation.copy_preserves h.declsWf hc ht hw).2.2 hrel
+  obtain ⟨w', hc_l, he⟩ := (OperandPreservation.copy_preserves h.declsWf hc (by types_closed) ht hw).2.2 hrel
   refine ⟨w', Ω_l, .copy (p := p) (π := π_l) ?_ ?_ hc_l rfl, he, hEnv, EnvEvolution.refl hEnv⟩
   · simp [BC.Operand.subst]
   · simpa only [Capa.toLLBC] using hp_l
@@ -386,14 +387,15 @@ theorem move_transfer_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hp : Place Γ Ω_r p .mut v π) (ht : OperandPreservation.LayoutTree D Δ v)
     (hsafe : ∀ {π_l w}, Ω_r.pathToLLBC π = some π_l →
       LLBC.EnvRead Ω_l π_l w → ToLLBC D Δ v w → LLBC.Moveable Ω_l w)
-    (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω_r π (.bot none τ) Ω'_r) :
+    (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω_r π (.bot none τ) Ω'_r)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     OpTransfer D Δ Ω_r Ω_l (.move p) v Ω'_r := by
   obtain ⟨π_l, w, hπ, hp_l, hr_l, hrel⟩ := place_related hp hEnv
   have hr := hp.read_at_output
   have hm_l := hsafe hπ hr_l hrel
   have hc_l : w.Compatible D (τ.subst Δ.layoutSubst) := by
     obtain ⟨μ, hl, hc'⟩ := ht.compatible hD hrel
-    have hs := Call.compat_subst (σ := Δ.layoutSubst) hD ht.root.bcWf.toL.arityOk hc
+    have hs := Call.compat_layout (Δ := Δ) hD ht.root.bcWf.toL.arityOk hc
     exact ⟨μ, hl, hc'.trans hs⟩
   by_cases hz : v.operandNodes = 0
   · obtain ⟨τ₀, rfl⟩ := nodes_zero hz
@@ -425,7 +427,8 @@ theorem move_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
     (h : OperandPreservation.Context D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (hp : Place Γ Ω_r p .mut v π) (hm : Moveable D Δ Ω_r v)
-    (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω_r π (.bot none τ) Ω'_r) :
+    (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω_r π (.bot none τ) Ω'_r)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     OpTransfer D Δ Ω_r Ω_l (.move p) v Ω'_r := by
   apply move_transfer_core h.declsWf hEnv hp
     (OperandPreservation.EnvLayout.read h.layout hp.read_at_output)
@@ -438,7 +441,8 @@ theorem weak_move_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
     (h : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (hp : Place Γ Ω_r p .mut v π) (hm : Moveable D Δ Ω_r v)
-    (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω_r π (.bot none τ) Ω'_r) :
+    (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω_r π (.bot none τ) Ω'_r)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     OpTransfer D Δ Ω_r Ω_l (.move p) v Ω'_r := by
   apply move_transfer_core h.1.declsWf hEnv hp
     (OperandPreservation.LayoutTree.of_weak h.1.declsWf h.1.tyVarsWf (h.1.read hp.read_at_output))
@@ -608,14 +612,16 @@ theorem sequence_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem field_compatible {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v : Value} {w : LLBC.Value} {τ : BC.Value} (hD : D.WellFormed)
     (ht : OperandPreservation.LayoutTree D Δ v) (hc : CompatType D v τ)
-    (he : ToLLBC D Δ v w) : w.Compatible D (τ.subst Δ.layoutSubst) := by
+    (he : ToLLBC D Δ v w)
+    (hΔc : Δ.TypesClosed := by types_closed) : w.Compatible D (τ.subst Δ.layoutSubst) := by
   obtain ⟨μ, hl, hview⟩ := ht.compatible hD he
-  exact ⟨μ, hl, hview.trans (Call.compat_subst hD ht.root.bcWf.toL.arityOk hc)⟩
+  exact ⟨μ, hl, hview.trans (Call.compat_layout hD ht.root.bcWf.toL.arityOk hc)⟩
 
 /-- Transfer the actual operand trace with its weak state threaded separately
     from the unchanged layout/runtime certificate. -/
 theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω_r Ω'_r : Env} {op : BC.Operand} {v : Value} (he : EvalOp D Δ Γ Ω_r op v Ω'_r) :
+    {Ω_r Ω'_r : Env} {op : BC.Operand} {v : Value} (he : EvalOp D Δ Γ Ω_r op v Ω'_r)
+    (hΔc : Δ.TypesClosed) :
     ∀ {Ω_l}, OperandPreservation.Context D Δ Γ Ω_r → LLBC.SimInv D Δ Γ Ω_r →
       EnvToLLBC D Δ Ω_r Ω_l →
       OpTransfer D Δ Ω_r Ω_l op v Ω'_r := by
@@ -648,7 +654,7 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         sequence_transfer
           (S := fun Ω => OperandPreservation.Context D Δ Γ Ω ∧ LLBC.SimInv D Δ Γ Ω)
           henvs hvalues
-          (fun i hi hcur => ⟨OperandPreservation.evalOp_preserves (hsteps i hi) hcur.1 hcur.2,
+          (fun i hi hcur => ⟨OperandPreservation.evalOp_preserves (hsteps i hi) hcur.2.1.tyVarsWf.typesClosed hcur.1 hcur.2,
             ((hsteps i hi).weak_preserves hcur.2).1⟩)
           (fun i hi {Λ} hcur hrel => ih i hi (Ω_l := Λ) hcur.1 hcur.2 hrel) h₀ hEnv₀
       rw [hend] at hfinal
@@ -667,7 +673,7 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         sequence_transfer
           (S := fun Ω => OperandPreservation.Context D Δ Γ Ω ∧ LLBC.SimInv D Δ Γ Ω)
           henvs hvalues
-          (fun i hi hcur => ⟨OperandPreservation.evalOp_preserves (hsteps i hi) hcur.1 hcur.2,
+          (fun i hi hcur => ⟨OperandPreservation.evalOp_preserves (hsteps i hi) hcur.2.1.tyVarsWf.typesClosed hcur.1 hcur.2,
             ((hsteps i hi).weak_preserves hcur.2).1⟩)
           (fun i hi {Λ} hcur hrel => ih i hi (Ω_l := Λ) hcur.1 hcur.2 hrel) h₀ hEnv₀
       have hstack := hevol.2.1
@@ -719,7 +725,8 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intro Ω_l h hEnv
       subst hop; subst hΩ
       obtain ⟨π_l, w, hπ, hp_l, hr_l, hrel⟩ := place_related hp hEnv
-      obtain ⟨w', hc_l, he'⟩ := hc.toLLBC h.1.declsWf (h.1.read hp.read_at_output) hrel
+      obtain ⟨w', hc_l, he'⟩ := hc.toLLBC h.1.tyVarsWf.typesClosed h.1.declsWf
+        (h.1.read hp.read_at_output) hrel
       rename_i p π
       refine ⟨w', Ω_l, .copy (p := p) (π := π_l) ?_ ?_ hc_l rfl,
         he', hEnv, EnvEvolution.refl hEnv⟩

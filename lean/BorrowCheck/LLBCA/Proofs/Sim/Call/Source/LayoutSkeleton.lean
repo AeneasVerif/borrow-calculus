@@ -233,8 +233,34 @@ theorem BC.Value.LayoutEquivalent.skel_eq {D : BorrowCheck.BC.DeclCtx} {v w : BC
       subst hv hw; simp only [BC.Value.skel, hmap hlen ih]
   | bot hv hw _ =>
       subst hv hw; simp only [BC.Value.skel]
-  | fnPtr hv hw hlen _ _ ihs ih =>
-      subst hv hw; simp only [BC.Value.skel, hmap hlen ihs, ih]
+  | @fnPtr _ _ n C τs τs' τ τ' hv hw hlen _ _ ihs ih =>
+      subst hv hw
+      obtain ⟨βs, hlenβ, hnd, hfr⟩ := BorrowCheck.BC.Lifetime.exists_fresh_list
+        ((BC.Value.skel (.fnPtr n C τs τ)).allLifetimes ∪
+          (BC.Value.skel (.fnPtr n C τs' τ')).allLifetimes) n
+      have hinj : ∀ X Y : BC.Value, (∀ β ∈ βs, β ∉ X.allLifetimes) →
+          (∀ β ∈ βs, β ∉ Y.allLifetimes) →
+          X.openBody (βs.map some) = Y.openBody (βs.map some) → X = Y := by
+        intro X Y hX hY he
+        rw [← BC.Value.closeBody_openBody hnd hX, ← BC.Value.closeBody_openBody hnd hY, he]
+      have hmem : ∀ (X : List BC.Value) (y : BC.Value), ∀ x, (x ∈ X ∨ x = y) →
+          ∀ a ∈ (BC.Value.skel x).allLifetimes,
+            a ∈ (BC.Value.skel (.fnPtr n C X y)).allLifetimes := by
+        intro X y x hx a ha
+        simp only [BC.Value.skel, BC.Value.allLifetimes, Finset.mem_union]
+        rcases hx with hx | rfl
+        · exact Or.inl (Or.inr (BC.Values.mem_foldl_allLifetimes (List.mem_map_of_mem hx) ha))
+        · exact Or.inr ha
+      have hf₀ : ∀ x, (x ∈ τs ∨ x = τ) → ∀ β ∈ βs, β ∉ (BC.Value.skel x).allLifetimes :=
+        fun x hx β hβ hm => hfr β hβ (Finset.mem_union_left _ (hmem _ _ x hx β hm))
+      have hf₁ : ∀ x, (x ∈ τs' ∨ x = τ') → ∀ β ∈ βs, β ∉ (BC.Value.skel x).allLifetimes :=
+        fun x hx β hβ hm => hfr β hβ (Finset.mem_union_right _ (hmem _ _ x hx β hm))
+      simp only [BC.Value.skel]
+      rw [hmap hlen (fun i hi => hinj _ _ (hf₀ _ (Or.inl (List.getElem_mem hi)))
+          (hf₁ _ (Or.inl (List.getElem_mem (hlen ▸ hi))))
+          (by rw [← BC.Value.skel_openBody, ← BC.Value.skel_openBody]; exact ihs βs hlenβ i hi)),
+        hinj _ _ (hf₀ _ (Or.inr rfl)) (hf₁ _ (Or.inr rfl))
+          (by rw [← BC.Value.skel_openBody, ← BC.Value.skel_openBody]; exact ih βs hlenβ)]
   | ifThenElse hv hw _ _ iha ihb =>
       subst hv hw; simp only [BC.Value.skel, iha, ihb]
 

@@ -190,7 +190,8 @@ theorem State.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value} (h : State D Δ Ω)
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hm : new.MemoryWf D Δ) (hp : new.CyclicBaseShape)
-    (hc : BC.Compat D old.toBC new.toBC) : State D Δ Ω' := by
+    (hc : BC.Compat D old.toBC new.toBC)
+    (hΔc : Δ.TypesClosed := by types_closed) : State D Δ Ω' := by
   refine ⟨h.memory.write hr hw hm hc, ?_⟩
   intro ρ u hu
   rcases OperandPreservation.env_write_read_cases hw hu with
@@ -207,7 +208,8 @@ theorem write_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env}
     (hstep : ∀ {w : LLBC.Value}, ToLLBC D Δ old w →
       ∃ w', ToLLBC D Δ new w' ∧
         SubtypingSimulation.ValueChange D Ω.loanSet w w' ∧
-        new.MemoryWf D Δ ∧ new.CyclicBaseShape ∧ BC.Compat D old.toBC new.toBC) :
+        new.MemoryWf D Δ ∧ new.CyclicBaseShape ∧ BC.Compat D old.toBC new.toBC)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧ State D Δ Ω' := by
   obtain ⟨π_l, w, hπ, hr_l, hv⟩ := hr.toLLBC hEnv
   obtain ⟨w', hv', hchange, hm, hp, hc⟩ := hstep hv

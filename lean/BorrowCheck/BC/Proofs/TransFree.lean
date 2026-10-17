@@ -2358,68 +2358,6 @@ private theorem tfStructureRegression {Δ : TyVarCtx} :
   ⟨tfCounterCtx_wellFormed, tfCounterSource_wellFormed,
     .transRule tfCounterUnfold.toSubtype tfCounterFold.toSubtype, tfStructureNormalForm⟩
 
-/-- **The fused trans-free substitution transport.**  Composes an ADT header's
-    variance transport onto one side of an arbitrary partner derivation, by
-    structural recursion on the *partner*. Trans-free twin of
-    `Subtype.substDeclTrans`, carrying only the four directional clauses (as
-    `SharedSubtype.substDeclTrans` does), never `SubtypeTF.trans`. The
-    `Subtype-Bot`/`-*-Dead-Right`/`-MutableLoan-Right` cases transport their
-    `Forgettable` premise with `Forgettable.of_subtype`; `Subtype-SharedBorrow`
-    reuses `SharedSubtype.substDeclTrans` on its shared inner. -/
-theorem WfDeclTy.resLoan_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Variance}
-    {α β : Option LftVar} {gp gc gf : Value}
-    (h : WfDeclTy D false p T_d (.resLoan α gp gc β gf)) :
-    ∃ i, ∃ hi : i < T_d.lifetimes.length, ∃ j, ∃ hj : j < T_d.lifetimes.length,
-      α = some (.free (T_d.lifetimes[i]).name) ∧ β = some (.free (T_d.lifetimes[j]).name) ∧
-      p ≤ (T_d.lifetimes[i]).variance ∧ p.reverse ≤ (T_d.lifetimes[j]).variance ∧
-      WfDeclTy D false p.reverse T_d gp ∧ WfDeclTy D false p T_d gc ∧ WfDeclTy D false p T_d gf := by
-  obtain ⟨hv, hw, hne, hsc⟩ := h
-  cases hv with
-  | resLoan he hℓ hℓ' hp hc hf =>
-      injection he
-      subst_free
-      rw [Value.WellFormed.resLoan_iff] at hw
-      simp only [Value.noEmptyLifetime, ne_eq, LftVar.monadLift_eq_none] at hne
-      obtain ⟨a, rfl⟩ := Option.ne_none_iff_exists'.mp hne.1
-      obtain ⟨b, rfl⟩ := Option.ne_none_iff_exists'.mp hne.2.1
-      obtain ⟨i, hi, rfl, hαle⟩ := hℓ.free_of_LC
-        (hsc _ (by simp [Value.allLifetimes, LftVar.freeLifetimes, LftVar.toFree?]))
-      obtain ⟨j, hj, rfl, hβle⟩ := hℓ'.free_of_LC
-        (hsc _ (by simp [Value.allLifetimes, LftVar.freeLifetimes, LftVar.toFree?]))
-      exact ⟨_, hi, _, hj, rfl, rfl, hαle, hβle,
-        ⟨hp trivial, hw.2.2.1, hne.2.2.1,
-          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)⟩, ⟨hc, hw.2.2.2.1, hne.2.2.2.1,
-          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)⟩,
-        ⟨hf, hw.2.2.2.2.1, hne.2.2.2.2,
-          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)⟩⟩
-  | _ => simp only [reduceCtorEq] at *
-
-theorem WfDeclTy.resBorrow_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Variance}
-    {α β : Option LftVar} {gp gf : Value}
-    (h : WfDeclTy D false p T_d (.resBorrow α gp β gf)) :
-    ∃ i, ∃ hi : i < T_d.lifetimes.length, ∃ j, ∃ hj : j < T_d.lifetimes.length,
-      α = some (.free (T_d.lifetimes[i]).name) ∧ β = some (.free (T_d.lifetimes[j]).name) ∧
-      p.reverse ≤ (T_d.lifetimes[i]).variance ∧ p ≤ (T_d.lifetimes[j]).variance ∧
-      WfDeclTy D false p T_d gp ∧ WfDeclTy D false p.reverse T_d gf := by
-  obtain ⟨hv, hw, hne, hsc⟩ := h
-  cases hv with
-  | resBorrow he hℓ hℓ' hp hf =>
-      injection he
-      subst_free
-      rw [Value.WellFormed.resBorrow_iff] at hw
-      simp only [Value.noEmptyLifetime, ne_eq, LftVar.monadLift_eq_none] at hne
-      obtain ⟨a, rfl⟩ := Option.ne_none_iff_exists'.mp hne.1
-      obtain ⟨b, rfl⟩ := Option.ne_none_iff_exists'.mp hne.2.1
-      obtain ⟨i, hi, rfl, hαle⟩ := hℓ.free_of_LC
-        (hsc _ (by simp [Value.allLifetimes, LftVar.freeLifetimes, LftVar.toFree?]))
-      obtain ⟨j, hj, rfl, hβle⟩ := hℓ'.free_of_LC
-        (hsc _ (by simp [Value.allLifetimes, LftVar.freeLifetimes, LftVar.toFree?]))
-      exact ⟨_, hi, _, hj, rfl, rfl, hαle, hβle, ⟨hp, hw.2.1, hne.2.2.1,
-          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)⟩,
-        ⟨hf, hw.2.2.1, hne.2.2.2,
-          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)⟩⟩
-  | _ => simp only [reduceCtorEq] at *
-
 /-- A field type of an instantiated declared ADT is closed outside its layout
     annotations when the instantiated ADT is. -/
 theorem TypeDecl.fieldType_substDecl_lcv {D : DeclCtx} (hD : D.WellFormed)

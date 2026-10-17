@@ -644,11 +644,12 @@ theorem write_operandLayout_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem LayoutFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v out new old : Value} {P : PathElems} (hD : D.WellFormed)
     (hw : Write v P new out) (hr : Read v P old) (ht : LayoutTree D Δ v)
-    (hn : LayoutFacts D Δ new) (hc : BC.Compat D old.toBC new.toBC) :
+    (hn : LayoutFacts D Δ new) (hc : BC.Compat D old.toBC new.toBC)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     LayoutFacts D Δ out := by
   have hroot := write_toBC_compat hw hr ht hc
-  have hs := Call.compat_subst (σ := Δ.layoutSubst) hD ht.root.bcWf.toL.arityOk hroot
-  have hsleaf := Call.compat_subst (σ := Δ.layoutSubst) hD (ht hr).bcWf.toL.arityOk hc
+  have hs := Call.compat_layout (Δ := Δ) hD ht.root.bcWf.toL.arityOk hroot
+  have hsleaf := Call.compat_layout (Δ := Δ) hD (ht hr).bcWf.toL.arityOk hc
   have hl := write_operandLayout_compat hw hr ((ht hr).aligned.trans (hsleaf.trans hn.aligned.symm))
   have hreserved : ∀ {res vis ℓ α₀ α p c β₀ β f ts},
       out = .resLoan res ℓ α₀ α p c vis β₀ β f ts → BC.Compat D c.toBC f := by
@@ -726,7 +727,8 @@ theorem write_read_cases {v out new u : Value} {P Q : PathElems}
 theorem LayoutTree.write {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v out new old : Value} {P : PathElems} (hD : D.WellFormed)
     (hw : Write v P new out) (hr : Read v P old) (ht : LayoutTree D Δ v)
-    (hn : LayoutTree D Δ new) (hc : BC.Compat D old.toBC new.toBC) :
+    (hn : LayoutTree D Δ new) (hc : BC.Compat D old.toBC new.toBC)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     LayoutTree D Δ out := by
   intro Q u hq
   rcases write_read_cases hw hq with ⟨hdis, hu⟩ | ⟨R, he, hu⟩ | ⟨R, before, he, hb, hi⟩
@@ -887,7 +889,8 @@ private theorem list_copy_witness {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Copy preservation needs the source's raw local consistency as well as its
     instantiated layout certificate; conditional alternatives use both. -/
 theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v v' : Value} (hD : D.WellFormed) (hc : Copy D Δ Γ v v') :
+    {v v' : Value} (hD : D.WellFormed) (hc : Copy D Δ Γ v v')
+    (hΔc : Δ.TypesClosed) :
     LayoutTree D Δ v → v.WeakWellFormed D Δ →
     LayoutTree D Δ v' ∧ BC.Compat D (v.operandLayout D Δ) (v'.operandLayout D Δ) ∧
       ∀ {w}, ToLLBC D Δ v w → ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ v' w' := by
@@ -903,7 +906,7 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (.ifThenElse s b child' other' other') :=
         .ifThenElse rfl rfl hc hcompat hvalid
       obtain ⟨hw', hbc⟩ := hcopy.weak_preserves_value hD hw
-      have hsubst := Call.compat_subst (σ := Δ.layoutSubst) hD ht.root.bcWf.toL.arityOk hbc
+      have hsubst := Call.compat_layout (Δ := Δ) hD ht.root.bcWf.toL.arityOk hbc
       have hlayout : BC.Compat D
           ((Value.ifThenElse s b child other₀ other).operandLayout D Δ)
           ((Value.ifThenElse s b child' other' other').operandLayout D Δ) := by
@@ -1004,7 +1007,7 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             obtain ⟨c, hc, _⟩ := Read.cons_iff.mp hr
             simp [Value.childAt] at hc
       · simp only [Value.operandLayout]
-        exact Call.compat_subst hD hwτ.arityOk hcomp
+        exact Call.compat_layout hD hwτ.arityOk hcomp
       · intro w he
         rw [ToLLBC.cases_iff] at he
         obtain ⟨τs', hτs, rfl⟩ := he
@@ -1027,8 +1030,8 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨hw₀, hcurrent⟩ := ht.root.copyView rfl
       have hnew := hsub.toCompatRec hD hw₀.toL
       have hw' := hnew.wf_fwd hD hw₀
-      have hs₀ := Call.compat_subst (σ := Δ.layoutSubst) hD hw₀.arityOk hcurrent
-      have hs' := Call.compat_subst (σ := Δ.layoutSubst) hD hw₀.arityOk hnew
+      have hs₀ := Call.compat_layout (Δ := Δ) hD hw₀.arityOk hcurrent
+      have hs' := Call.compat_layout (Δ := Δ) hD hw₀.arityOk hnew
       have hs := hs₀.symm.trans hs'
       refine ⟨LayoutTree.shrBorrow hw' hw' (.refl rfl), ?_, ?_⟩
       · simp only [Value.operandLayout]
@@ -1175,7 +1178,8 @@ theorem env_write_read_cases {Ω Ω' : Env} {π ρ : Path} {new u : Value}
 theorem EnvLayout.write {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ω Ω' : Env} {π : Path} {old new : Value} (hD : D.WellFormed)
     (h : EnvLayout D Δ Ω) (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
-    (hn : LayoutTree D Δ new) (hc : BC.Compat D old.toBC new.toBC) : EnvLayout D Δ Ω' := by
+    (hn : LayoutTree D Δ new) (hc : BC.Compat D old.toBC new.toBC)
+    (hΔc : Δ.TypesClosed := by types_closed) : EnvLayout D Δ Ω' := by
   intro ρ u hu
   rcases env_write_read_cases hw hu with ⟨R, he, hi⟩ | ⟨before, hb, he | ⟨R, he, hi⟩⟩
   · exact hn hi
@@ -1550,9 +1554,10 @@ theorem Context.lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
 theorem Context.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {π : Path} {v v' : Value}
     (h : Context D Δ Γ Ω) (hr : EnvRead Ω π v) (hc : Copy D Δ Γ v v')
-    (hw : v.WeakWellFormed D Δ) :
+    (hw : v.WeakWellFormed D Δ)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     Context D Δ Γ (Env.consAnon v' Ω) := by
-  have ht : LayoutTree D Δ v' := (copy_preserves h.declsWf hc (EnvLayout.read h.layout hr) hw).1
+  have ht : LayoutTree D Δ v' := (copy_preserves h.declsWf hc (by types_closed) (EnvLayout.read h.layout hr) hw).1
   obtain ⟨hmutable, howners⟩ := copy_runtime_guards hc
   have loanTail {ρ u ℓ} (hu : EnvRead (Env.consAnon v' Ω) ρ u)
       (hi : u.loanId = some ℓ) :
@@ -1616,7 +1621,8 @@ theorem Context.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem Context.move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {p : BC.Place} {v : Value} {τ : BC.Value}
     (h : Context D Δ Γ Ω) (hp : Place Γ Ω p .mut v π)
-    (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω') :
+    (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω π (.bot none τ) Ω')
+    (hΔc : Δ.TypesClosed := by types_closed) :
     Context D Δ Γ (Env.consAnon v Ω') := by
   have hr := place_envRead hp
   have ht : LayoutTree D Δ v := EnvLayout.read h.layout hr
@@ -1764,7 +1770,8 @@ theorem LayoutTree.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String} {T_d : BC.
     (hα : T_d.lifetimes.length = αs.length) (hτ : T_d.typeVars.length = τs.length)
     (hargs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC) (ht : ∀ v ∈ vs, LayoutTree D Δ v)
     (hlen : vs.length = (T_d.fieldTypes n αs τs).length)
-    (hf : ∀ i (hi : i < vs.length), CompatType D vs[i] (T_d.fieldTypes n αs τs)[i]) :
+    (hf : ∀ i (hi : i < vs.length), CompatType D vs[i] (T_d.fieldTypes n αs τs)[i])
+    (hΔc : Δ.TypesClosed := by types_closed) :
     LayoutTree D Δ (.adt T n true none τs vs) := by
   have hc : ∀ i (hi : i < vs.length), BC.Compat D vs[i].toBC (T_d.fieldTypes n αs τs)[i] := by
     intro i hi
@@ -1787,7 +1794,7 @@ theorem LayoutTree.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String} {T_d : BC.
     hfold.trans (.adt (αs := αs) (αs' := List.replicate T_d.lifetimes.length none)
       (by rw [coeLfts_eq_map]) (by simp only [List.map_replicate, BC.LftVar.ofOpt_none])
       (by simpa using hα.symm) rfl (fun j hj => .refl rfl))
-  have hfold' := Call.compat_subst (σ := Δ.layoutSubst) hD hroot.arityOk hfoldEmpty
+  have hfold' := Call.compat_layout (Δ := Δ) hD hroot.arityOk hfoldEmpty
   have hlookup : D.types T = some T_d := hd
   apply LayoutTree.of_children
   · refine ⟨?_, ?_, ?_, by intros; contradiction, by intros; contradiction⟩
@@ -1817,7 +1824,8 @@ theorem Context.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hα : T_d.lifetimes.length = αs.length) (hτ : T_d.typeVars.length = τs.length)
     (hargs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hlen : vs.length = (T_d.fieldTypes n αs τs).length)
-    (hf : ∀ i (hi : i < vs.length), CompatType D vs[i] (T_d.fieldTypes n αs τs)[i]) :
+    (hf : ∀ i (hi : i < vs.length), CompatType D vs[i] (T_d.fieldTypes n αs τs)[i])
+    (hΔc : Δ.TypesClosed := by types_closed) :
     Context D Δ Γ (Env.consAnon (.adt T n true none τs vs) Ω) := by
   have ht : ∀ v ∈ vs, LayoutTree D Δ v := fun v hv => (h.held v hv).1
   have hm : ∀ v ∈ vs, OperandSafety.Mutable D Δ Γ v := fun v hv => (h.held v hv).2

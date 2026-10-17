@@ -496,13 +496,355 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
     (hto : (v.toBC = μ)) (hsub : BC.Subtype D Δ.toBC Γ ∅ μ τ)
     (hmv : τ.isMoveable D Δ.toBC) :
     v.StructMoveable D Δ Γ := by
-  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
-     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
-     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
-     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
-     or nothing) into this statement's callers and restore the proof (git history:
-     commit ee33eda2). -/
-  sorry
+  -- Permissive mode, for the same reason as in `Forgettable.structMoveable`.
+  have hwf : v.WellFormed D Δ Γ ∅ true := hwf.to_allowDead
+  have key : ∀ nv, ∀ {v : Value} {μ τ : BC.Value},
+      sizeOf v < nv →
+      v.WellFormed D Δ Γ ∅ true → Value.AllValidLifetimes Γ v →
+      (v.toBC = μ) → BC.Subtype D Δ.toBC Γ ∅ μ τ → τ.isMoveable D Δ.toBC →
+      v.StructMoveable D Δ Γ := by
+    intro nv
+    induction nv with
+    | zero => intro v μ τ hsv; omega
+    | succ nv ihv =>
+        intro v μ τ hsv hwf hal hto hsub₀ hmv₀
+        have hμwf : μ.WellFormedL D Δ.toBC := hto ▸ hwf.toBC
+        have hμc : μ.Closed := hto ▸ (hwf.weak hD).toBC_closed
+        have hτlc : τ.ClosedIn [] := (hsub₀.closed_iff hD).mp hμc
+        have hstf : BC.SubtypeTF D Δ.toBC Γ ∅ μ τ := hsub₀.toTransFreeRec hD hμwf hμc hτlc
+        have hmv := hmv₀
+        clear hsub₀ hmv₀
+        have hsub := hstf.toSubtype
+        have hescape : BC.Forgettable D Δ.toBC Γ ∅ false μ → v.StructMoveable D Δ Γ :=
+          fun hf => Forgettable.structMoveable hD hwf hal (Forgettable.of_toBC hD hwf hal hto hf)
+        apply Value.toBC_cases hto
+        case fnPtr =>
+            intros
+            rename_i hv he
+            subst hv
+            simp only [Value.StructMoveable]
+        case litVisible =>
+            intros
+            rename_i hv he
+            subst hv
+            simp only [Value.StructMoveable]
+        case ifThenElseTrue =>
+            intro s inner τinner τ_i_0 τother hv hi he
+            subst hv; subst he
+            simp only [Value.StructMoveable]
+            rcases bcMoveable_ifThenElse_inv hstf hmv with hf | ⟨⟨ρ, hs, hm⟩, hother⟩
+            · simpa only [Value.StructMoveable] using hescape hf
+            · exact ihv (by simp at hsv ⊢; omega) hwf.1 hal.1 hi hs hm
+        case ifThenElseFalse =>
+            intro s inner τinner τ_i_0 τother hv hi he
+            subst hv; subst he
+            simp only [Value.StructMoveable]
+            rcases bcMoveable_ifThenElse_inv hstf hmv with hf | ⟨hother, ⟨ρ, hs, hm⟩⟩
+            · simpa only [Value.StructMoveable] using hescape hf
+            · exact ihv (by simp at hsv ⊢; omega) hwf.1 hal.1 hi hs hm
+        case resLoanReserved =>
+            intro ℓ α₀ α p c vis β₀ β f ts hv he
+            subst hv; subst he
+            rcases BC.Subtype.isMoveable_inv_resLoan hstf hmv with hf | ⟨hd, hm⟩
+            · exact hescape hf
+            · exact ((hd.leDead hwf.2.1).not_live hal.2.2.1).elim
+        case resLoanVisible =>
+            intro ℓ α₀ α p c β₀ β f ts hv he
+            subst hv; subst he
+            rcases BC.Subtype.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hd, hm⟩
+            · exact hescape hf
+            · rcases hd with he | hd
+              · subst he
+                exact ((BC.LftDead.empty.leDead hwf.2.1).not_live hal.2.2.1).elim
+              · exact ((hd.leDead hwf.2.1).not_live hal.2.2.1).elim
+        case resLoanHidden =>
+            intros
+            subst_vars
+            exact (((hwf.2.2.2.2.2.2.2.2.1 rfl).leDead hwf.2.1).not_live hal.2.2.1).elim
+        case resBorrowReserved | resBorrowMutable | cyclicResBorrow =>
+            intros
+            subst_vars
+            simp only [Value.StructMoveable]
+        case activatedResLoan =>
+            intro α p c β f inner hv he
+            subst hv; subst he
+            rcases BC.Subtype.isMoveable_inv_resLoan hstf hmv with hf | ⟨hd, ρ, hs, hm⟩
+            · exact hescape hf
+            · simp only [Value.StructMoveable]
+              exact ihv (v := inner) (by simp at hsv ⊢; omega) hwf.2.2.1 hal.2.2.1 rfl
+                (.transRule hwf.2.2.2 hs) hm
+        case activatedResBorrow =>
+            intro α p β f inner hv he
+            subst hv; subst he
+            simp only [Value.StructMoveable]
+            exact ihv (v := inner) (by simp at hsv ⊢; omega) hwf.2.1 hal.2.2.1 rfl
+              hwf.2.2 (.mutBorrow rfl)
+        case cyclicResLoanVisible =>
+            intro ℓ Α_c β₀ β f ts inner hv he
+            subst hv; subst he
+            rcases BC.Subtype.isMoveable_inv_mutLoan (α := some _) hstf hmv with hf | ⟨hd, hm⟩
+            · exact hescape hf
+            · rcases hd with he | hd
+              · cases he
+              · exact (hd.not_live hal.2.1).elim
+        case cyclicResLoanHidden =>
+            intro ℓ Α_c β₀ β f ts inner hv he
+            subst hv
+            exact ((hwf.2.1 rfl).not_live hal.2.1).elim
+        case litUntagged | litHidden =>
+            intros
+            rename_i hv _
+            subst hv; simp only [Value.StructMoveable]
+        case mutBorrow =>
+            intros
+            rename_i hv _ _
+            subst hv; simp only [Value.StructMoveable]
+        case deadMutBorrow =>
+            intros
+            rename_i α τ_p τ_c ov hv hτ
+            subst hv
+            simp only [Value.StructMoveable]
+        case shrBorrow =>
+            intros
+            rename_i hv _
+            subst hv; simp only [Value.StructMoveable]
+        case deadShrBorrow =>
+            intros
+            rename_i α τ_inner ov hv hτ
+            subst hv
+            simp only [Value.StructMoveable]
+        case box =>
+            intros
+            rename_i hv _ _
+            subst hv; simp only [Value.StructMoveable]
+        case bot =>
+            intros
+            rename_i ov τ_inner hv hτ
+            subst hv
+            cases ov with
+            | none => simp only [Value.StructMoveable]
+            | some w =>
+                simp only [Value.StructMoveable]
+                exact Forgettable.structMoveable hD hwf.2.2.1 hal hwf.1
+        case mutLoanVisible =>
+            intros
+            rename_i hv hτ
+            /- `toBC`'s visible-ML case: BC sees the loan wrapper, so the BC
+               moveability inversion for a mutable loan applies. -/
+            subst hv; subst hτ
+            rcases BC.Subtype.isMoveable_inv_mutLoan (α := some _) hstf hmv with hf | ⟨hβ, _⟩
+            · exact hescape hf
+            · rcases hβ with hnone | hdead
+              · simp at hnone
+              · exact absurd hal.2.1 hdead.not_live
+        case mutLoanHidden =>
+            intros
+            rename_i hv hτ
+            /- `toBC`'s hidden-ML case: a hidden loan's current lifetime is dead by
+               well-formedness while `Value.AllValidLifetimes` makes it live in the
+               same `Γ`, so this source cannot occur here. -/
+            subst hv; subst hτ
+            exact absurd hal.2.1 (hwf.2.1 rfl).not_live
+        case virtualMutLoan =>
+            intros
+            rename_i hv hτ
+            subst hv; subst hτ
+            rcases BC.Subtype.isMoveable_inv_mutLoan (α := some _) hstf hmv with hf | ⟨hβ, _⟩
+            · exact hescape hf
+            · rcases hβ with hnone | hdead
+              · simp at hnone
+              · exact absurd hal.2.1 hdead.not_live
+        case cyclicMutBorrow =>
+            intros
+            rename_i hv hτ
+            subst hv; subst hτ
+            simp only [Value.StructMoveable]
+        case cyclicMutLoanVisible =>
+            intros
+            rename_i hv hτ
+            /- `toBC`'s visible-CML case: as for a concrete mutable loan the BC
+               inversion applies, but a cyclic loan's lifetime is optional, so
+               instead of a contradiction it yields the empty lifetime, and the
+               inversion's own certificate — transported from the latest future
+               to the base future type — is exactly what the loan must carry. -/
+            subst hv; subst hτ
+            rcases BC.Subtype.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hβ, ρcert⟩
+            · exact hescape hf
+            · obtain ⟨ρ, hsubρ, hmvρ⟩ := ρcert
+              simp only [Value.StructMoveable]
+              refine ⟨?_, ρ, BC.Subtype.transRule
+                (subtypeSequence.baseToLatest hwf.2.2.1) hsubρ, hmvρ⟩
+              rcases hβ with hnone | hdead
+              · exact hnone
+              · exact lft_eq_none_of_dead hdead hal.1
+        case cyclicMutLoanHidden =>
+            intros
+            rename_i hv hτ
+            /- `toBC`'s hidden-CML case: unlike a hidden concrete mutable loan
+               this cannot be refuted — a cyclic loan's lifetime is optional and
+               `LftLiveOpt Γ none` is vacuous — so hiding merely forces the
+               lifetime to be empty, and the target type serves as certificate. -/
+            subst hv; subst hτ
+            simp only [Value.StructMoveable]
+            exact ⟨lft_eq_none_of_dead (hwf.1 rfl) hal.1,
+              τ, BC.Subtype.transRule (subtypeSequence.baseToLatest hwf.2.2.1) hsub, hmv⟩
+        case var =>
+            intros
+            rename_i hv hτ
+            subst hv; subst hτ
+            rcases BC.Subtype.isMoveable_inv_var hstf hmv with hmvvar | hf
+            · obtain ⟨τ_c, hlookup, hwfInner, htype, _, _, _⟩ := hwf
+              obtain ⟨τ_c', hlookup', hmvτ⟩ := htyMove hmvvar
+              have hτeq : τ_c' = τ_c :=
+                Option.some.inj (hlookup'.symm.trans hlookup)
+              subst hτeq
+              simp only [Value.StructMoveable]
+              simp only [Value.var.sizeOf_spec] at hsv
+              exact ihv (by omega) hwfInner hal rfl htype
+                (bcIsMoveable_mono (Δ := BC.TyVarCtx.empty)
+                  (by
+                    intro c hc
+                    simp only [BC.TyVarCtx.empty] at hc
+                    exact absurd hc (by simp))
+                  hmvτ)
+            · exact hescape hf
+        case fakeMutLoan =>
+            intros
+            rename_i hv htoi hτ
+            subst hv; subst hτ
+            rcases BC.Subtype.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hβ, ρcert⟩
+            · exact hescape hf
+            · obtain ⟨ρ, hsubρ, hmvρ⟩ := ρcert
+              simp only [Value.StructMoveable]
+              simp only [Value.fakeMutLoan.sizeOf_spec] at hsv
+              refine ⟨?_, ihv (by omega) hwf hal.2 htoi hsubρ hmvρ⟩
+              rcases hβ with hnone | hdead
+              · exact hnone
+              · exact lft_eq_none_of_dead hdead hal.1
+        case shrLoanVisible =>
+            intros
+            rename_i hv htoi hτ
+            /- `toBC`'s visible-SL case: BC sees the loan, so the BC inversion
+               applies. Its certificate makes the loan's lifetime dead, which is
+               also what brings the payload's well-formedness index — grown to
+               `insert β ∅` by the visible loan — back down to `∅`. -/
+            subst hv; subst hτ
+            rcases BC.Subtype.isMoveable_inv_shrLoan hstf hmv with hf | ⟨hβ, ρcert⟩
+            · exact hescape hf
+            · obtain ⟨ρ, hsubρ, hmvρ⟩ := ρcert
+              have hdead := lftDead_of_none_or_dead hβ
+              simp only [Value.StructMoveable]
+              simp only [Value.shrLoan.sizeOf_spec] at hsv
+              refine ⟨lft_eq_none_of_dead hdead hal.1,
+                ihv (by omega) (hwf.2.to_empty_alpha (fun γ hγ => ?_))
+                  hal.2 htoi hsubρ hmvρ⟩
+              simp only [reduceIte, Finset.mem_insert] at hγ
+              rcases hγ with rfl | hγ
+              · exact hdead
+              · simp at hγ
+        case shrLoanHidden =>
+            intros
+            rename_i hv htoi hτ
+            /- `toBC`'s hidden-SL case: BC sees no wrapper at all, so the ambient
+               subtyping applies verbatim to the payload; the loan's own
+               justification at `Α = ∅` is that its lifetime is dead. -/
+            subst hv; subst hτ
+            have hdead := lftDead_of_none_or_dead
+              (Or.inr (by
+                rcases hwf.1 rfl with hd | ⟨γ, hγ, -⟩
+                · exact hd.2
+                · simp at hγ))
+            simp only [Value.StructMoveable]
+            simp only [Value.shrLoan.sizeOf_spec] at hsv
+            exact ⟨lft_eq_none_of_dead hdead hal.1,
+              ihv (by omega) hwf.2 hal.2 htoi hsub hmv⟩
+        case tuple =>
+            intros
+            rename_i hv hτ hlen htos
+            subst hv; subst hτ
+            rcases BC.Subtype.isMoveable_inv_tuple hstf hmv with hf | hcert
+            · exact hescape hf
+            · simp only [Value.StructMoveable]
+              intro w hw
+              obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+              have hmemsz := List.sizeOf_lt_of_mem hw
+              simp only [Value.tuple.sizeOf_spec] at hsv
+              obtain ⟨ρ, hsubρ, hmvρ⟩ := hcert i (by omega)
+              exact ihv (by omega) (Values.WellFormed.get hwf i hi)
+                (Values.AllValidLifetimes.get hal i hi) (htos i hi) hsubρ hmvρ
+        case cons =>
+            intros
+            rename_i hv hlen htos hτ
+            subst hv; subst hτ
+            simp only [Value.StructMoveable]
+            intro w hw
+            obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
+            have hmemsz := List.sizeOf_lt_of_mem hw
+            simp only [Value.adt.sizeOf_spec] at hsv
+            obtain ⟨T_d, hd, _, _, hlenτ, _⟩ := hwf.1
+            rcases BC.Subtype.isMoveable_inv_cons hD hd hlenτ hstf hmv
+              k (by omega) with ⟨ρ, hsubρ, hmvρ⟩ | hforg
+            · exact ihv (by omega) (Values.WellFormed.get hwf.2.1 k hk)
+                (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk) (htos k hk) hsubρ hmvρ
+            · exact Forgettable.structMoveable hD (Values.WellFormed.get hwf.2.1 k hk)
+                (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk)
+                (Forgettable.of_toBC hD (Values.WellFormed.get hwf.2.1 k hk)
+                  (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk) (htos k hk) hforg)
+        case adt =>
+            intros
+            rename_i T n αs τs vs hv hτ
+            subst hv
+            have hsome : ∃ lfts, αs = some lfts := by
+              cases αs with
+              | none =>
+                  obtain ⟨Td, hd, hshape, _⟩ := hwf.1
+                  simp at hshape
+              | some lfts => exact ⟨lfts, rfl⟩
+            obtain ⟨lfts, rfl⟩ := hsome
+            simp only [Option.getD_some] at hτ
+            subst hτ
+            obtain ⟨T_d, hd, hlenτ, hn, hlenvs, hty⟩ := foldedAdt_fields hwf
+            have hlenα : lfts.length = T_d.lifetimes.length := by
+              obtain ⟨Td, hd', _, hα, _⟩ := hwf.1
+              obtain rfl := hd.unique hd'
+              exact hα lfts rfl
+            have hfold : BC.Subtype D Δ.toBC Γ ∅
+                (.cons T n τs (vs.map Value.toBC)) (.adt T (lfts.map BC.LftVar.ofOpt) τs) := by
+              refine .consAdt rfl rfl hd (by simpa using hlenα) rfl (fun _ _ => .refl rfl) hn rfl
+                (by simp only [List.length_map, hlenvs]) ?_
+              intro k hk
+              rw [List.length_map] at hk
+              rw [List.getElem_map]
+              exact hty k hk (by omega)
+            have hadtC : (BC.Value.adt T (lfts.map BC.LftVar.ofOpt) τs).Closed := by
+              simpa only [Value.toBC, coeLft_eq_map] using (hwf.weak hD).toBC_closed
+            have hconsC := (hfold.closed_iff hD).mpr hadtC
+            have hconswf :
+                (BC.Value.cons T n τs (vs.map Value.toBC)).WellFormedL D Δ.toBC :=
+              (BC.Subtype.wellFormedL_iff hD hfold hconsC).mpr
+                (by simpa only [Value.toBC, coeLft_eq_map] using hwf.toBC)
+            have hstfcons : BC.SubtypeTF D Δ.toBC Γ ∅
+                (.cons T n τs (vs.map Value.toBC)) τ :=
+              BC.Subtype.toTransFreeRec hD hconswf hconsC hτlc
+                (BC.Subtype.transRule hfold (by rwa [coeLft_eq_map] at hsub))
+            simp only [Value.StructMoveable]
+            intro w hw
+            obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
+            have hmemsz := List.sizeOf_lt_of_mem hw
+            simp only [Value.adt.sizeOf_spec] at hsv
+            have hkmap : k < (vs.map Value.toBC).length := by
+              rw [List.length_map]; exact hk
+            rcases BC.Subtype.isMoveable_inv_cons hD hd hlenτ hstfcons hmv k hkmap with
+              ⟨ρ, hsubρ, hmvρ⟩ | hforg
+            · rw [List.getElem_map] at hsubρ
+              exact ihv (by omega) (Values.WellFormed.get hwf.2.1 k hk)
+                (Values.AllValidLifetimes.get hal.2.2 k hk) rfl hsubρ hmvρ
+            · rw [List.getElem_map] at hforg
+              exact Forgettable.structMoveable hD (Values.WellFormed.get hwf.2.1 k hk)
+                (Values.AllValidLifetimes.get hal.2.2 k hk)
+                (Forgettable.of_toBC hD (Values.WellFormed.get hwf.2.1 k hk)
+                  (Values.AllValidLifetimes.get hal.2.2 k hk) rfl hforg)
+  exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal hto hsub hmv
 
 /-- A BC-moveable type has a structurally moveable LLBC^α value behind it.
 

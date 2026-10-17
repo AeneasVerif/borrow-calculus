@@ -86,13 +86,13 @@ private theorem adapter_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hargsWF : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hτ : τ.WellFormed D f_d.tyVarCtx) :
     (τ.substDecl T_d αs τs).WellFormed D Δ := by
-  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
-     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
-     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
-     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
-     or nothing) into this statement's callers and restore the proof (git history:
-     commit ee33eda2). -/
-  sorry
+  have hnames : f_d.tyVarCtx.names = T_d.boundTyVarCtx.names := by
+    ext a
+    simp [BC.FunDecl.tyVarCtx, BC.TypeDecl.boundTyVarCtx,
+      BC.TypeDecl.boundTypeVars, hbinders, BC.FunDecl.binders]
+  have hsource := wellFormed_names hnames τ hτ
+  exact BC.Value.WellFormed.substDecl hD hαs
+    (by simpa [hbinders, BC.FunDecl.binders] using hlenτ.symm) hargsWF hsource
 
 private theorem free_LC {αs : List Lifetime} :
     ∀ α ∈ αs.map (fun α => some (BC.LftVar.free α)), BC.LftVar.ClosedIn [] α := by
@@ -152,14 +152,8 @@ private theorem adapter_wellFormedV {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hlenτ : τs.length = f_d.typeVars.length)
     (hargsWF : ∀ τ ∈ τs, τ.WellFormedV D Δ)
     (hτ : τ.WellFormedV D f_d.tyVarCtx) :
-    (τ.substDecl T_d αs τs).WellFormedV D Δ := by
-  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
-     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
-     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
-     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
-     or nothing) into this statement's callers and restore the proof (git history:
-     commit ee33eda2). -/
-  sorry
+    (τ.substDecl T_d αs τs).WellFormedV D Δ :=
+  (adapter_wellFormed hD hbinders hαs hlenτ (fun τ h => (hargsWF τ h).toWF) hτ.toWF).toV
 
 /-- `subst_wellFormed` outside the layout annotations. -/
 theorem subst_wellFormedV {D : BC.DeclCtx} {Δ : BC.TyVarCtx}

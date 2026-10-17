@@ -231,7 +231,8 @@ theorem value_write_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π v' Ω')
     (hcl : v.toBC.Closed) (hcl' : v'.toBC.Closed)
     (hshape : v.toBC.shape = v'.toBC.shape)
-    (hvalue : ∀ {w}, ToLLBC D Δ v w → SubtypeResult D Δ Ω.loanSet v' w) :
+    (hvalue : ∀ {w}, ToLLBC D Δ v w → SubtypeResult D Δ Ω.loanSet v' w)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧ ReorgMemory D Δ Ω' := by
   obtain ⟨π_l, w, hπ, hr_l, hv⟩ := hr.toLLBC hEnv
   obtain ⟨w', hv', hchange, hm'⟩ := hvalue hv
@@ -259,12 +260,13 @@ theorem retag_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hr : EnvRead Ω π v) (hw : EnvWrite Ω π v' Ω')
     (hs : Subtype D Δ Γ Α Λ v v')
     (hkeep : ∀ {w}, ToLLBC D Δ v w → ToLLBC D Δ v' w)
-    (hweak : v.WeakWellFormed D Δ := by assumption) :
+    (hweak : v.WeakWellFormed D Δ := by assumption)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧ ReorgMemory D Δ Ω' := by
   apply value_write_transfer hm hEnv hr hw hweak.toBC_closed
     (hs.weak_compat hm.declsWf hweak).1.toBC_closed (hs.toBC_shape hm.declsWf hweak)
   intro w hv
-  obtain ⟨w', hv', hc, hm'⟩ := subtype_value hs hm.declsWf (hm.read hr) hv hweak
+  obtain ⟨w', hv', hc, hm'⟩ := subtype_value hs hm.declsWf (by types_closed) (hm.read hr) hv hweak
   exact ⟨w, hkeep hv, ValueChange.refl D Ω.loanSet w, hm'⟩
 
 private theorem sequence_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -300,7 +302,8 @@ theorem giveback_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ Γ₁ : BC.
       LLBC.EnvWrite Ω_l π_b_l (.bot τ_b) Λ₁ → LLBC.EnvWrite Λ₁ π_l_l w_c Λ₂ →
       LLBC.Reorg D Ω_l Λ₂)
     (hpre : Ω.WeakWellFormed D Δ Γ₀) (hpost : Ω'.WeakWellFormed D Δ Γ₁)
-    (hweak : v_c.WeakWellFormed D Δ := by assumption) :
+    (hweak : v_c.WeakWellFormed D Δ := by assumption)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧ ReorgMemory D Δ Ω' := by
   have hdt := hb.toLLBC_disjoint hl hπ_b hπ_l hd
   obtain ⟨π'_b_l, Λ₁, hπ'_b, hwb_l, hEnv₁⟩ := hwb.toLLBC hEnv hrb
@@ -346,7 +349,8 @@ private theorem cml_from_ml_memory {D : BC.DeclCtx} {Δ : TyVarCtx}
     {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {β : Option Lifetime}
     {τ_f τ_w : BC.Value} {ts : List BC.Value}
     (hD : D.WellFormed) (hm : (Value.mutLoan vis ℓ α₀ α τ_f ts).MemoryWf D Δ)
-    (hr : ToLLBC D Δ (.mutLoan vis ℓ α₀ α τ_f ts) (.mutLoan ℓ τ_w)) :
+    (hr : ToLLBC D Δ (.mutLoan vis ℓ α₀ α τ_f ts) (.mutLoan ℓ τ_w))
+    (hΔc : Δ.TypesClosed := by types_closed) :
     (Value.cyclicMutLoan vis ℓ Α_c β τ_f ts).MemoryWf D Δ := by
   have hshape : (Value.mutLoan vis ℓ α₀ α τ_f ts).toBC.shape =
       (Value.cyclicMutLoan vis ℓ Α_c β τ_f ts).toBC.shape := by
@@ -379,7 +383,8 @@ private theorem cml_drop_memory {D : BC.DeclCtx} {Δ : TyVarCtx}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {τ_f : BC.Value} {ts : List BC.Value}
     {w : LLBC.Value} (hD : D.WellFormed)
     (hm : (Value.cyclicMutLoan vis ℓ Α_c α τ_f ts).MemoryWf D Δ)
-    (hr : ToLLBC D Δ (.cyclicMutLoan vis ℓ Α_c α τ_f ts) w) :
+    (hr : ToLLBC D Δ (.cyclicMutLoan vis ℓ Α_c α τ_f ts) w)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     ToLLBC D Δ (.cyclicMutLoan vis ℓ Α_c none τ_f ts) w ∧
       (Value.cyclicMutLoan vis ℓ Α_c none τ_f ts).MemoryWf D Δ := by
   have hrel : ToLLBC D Δ (.cyclicMutLoan vis ℓ Α_c none τ_f ts) w := by
@@ -524,7 +529,8 @@ theorem create_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hl : EnvRead Ω (π_b ++ (PathElem.deref :: Pi_l)) (.mutLoan vis ℓ α₀ α_l τ_f ts))
     (hwc : Write v_c Pi_l (.cyclicMutLoan vis ℓ Α_c α'_l τ_f ts) v'_c)
     (hto : v'_c.toBC = τ_c)
-    (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) Ω') :
+    (hw : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) Ω')
+    (hΔc : Δ.TypesClosed := by types_closed) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧ ReorgMemory D Δ Ω' := by
   obtain ⟨root, hr₀, hr₁⟩ := hl.split
   have he := hr₀.det hb
@@ -563,7 +569,7 @@ theorem create_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   subst Pi'_l_l
   obtain ⟨τ_b, hLayout, hCompat⟩ :=
     OperandPreservation.LayoutTree.compatible hm.declsWf (hm.read hb).layout (.mutBorrow rfl hr_c rfl)
-  have hσ := Call.compat_subst (σ := Δ.layoutSubst) hm.declsWf
+  have hσ := Call.compat_layout (Δ := Δ) hm.declsWf
     (hm.read hb).root.layout.bcWf.toL.arityOk hheader
   have hrelNew : ToLLBC D Δ (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c)
       (.cyclicMutBorrow ℓ τ_b w'_c) := by
@@ -592,7 +598,8 @@ private theorem reserved_disjoint_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     (hrb : ∀ {wr}, ToLLBC D Δ returned wr → ToLLBC D Δ newBorrow (.mutBorrow ℓ wr))
     (hown : ℓ ∈ Ω.loanSet)
     (hnative : ∀ {Λ₁ Λ₂}, LLBC.EnvWrite Ω_l π_l_l (.mutLoan ℓ τ_l) Λ₁ →
-      LLBC.EnvWrite Λ₁ π_b_l (.mutBorrow ℓ wc) Λ₂ → LLBC.Reorg D Ω_l Λ₂) :
+      LLBC.EnvWrite Λ₁ π_b_l (.mutBorrow ℓ wc) Λ₂ → LLBC.Reorg D Ω_l Λ₂)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l := by
   obtain ⟨wr, hrr, hchange, hmret⟩ := subtyped_sequence_value hm.declsWf hseq hmc hrc hwc
   obtain ⟨π_l', Λ₁, hπ_l', hw_l, hEnv₁⟩ := hwl.toLLBC hEnv hrl
@@ -667,7 +674,8 @@ theorem enlarge_erase_identity {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} (he : DirectReorgEnd D Δ Γ Ω Ω')
     (hm : ReorgMemory D Δ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
-    (hweakEnv : Ω.WeakWellFormed D Δ Γ) :
+    (hweakEnv : Ω.WeakWellFormed D Δ Γ)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧ ReorgMemory D Δ Ω' := by
   have htargetWeak := he.weak_preservation hweakEnv
   have htargetMemory := ReorgMemory.of_weak htargetWeak
@@ -787,8 +795,8 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         simp only [Value.toBC]
         exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
       have hwcut := hcut.weakWellFormed hm.declsWf hweakEnv.tyVarsWf hwc hbot hb hcutCompat
-      have hbf := Call.compat_subst (σ := Δ.layoutSubst) hm.declsWf hwb.2.1.arityOk hwb.1
-      have hbp := Call.compat_subst (σ := Δ.layoutSubst) hm.declsWf hwb.2.2.2.2.1.arityOk
+      have hbf := Call.compat_layout (Δ := Δ) hm.declsWf hwb.2.1.arityOk hwb.1
+      have hbp := Call.compat_layout (Δ := Δ) hm.declsWf hwb.2.2.2.2.1.arityOk
         hlatest.2
       have hcutRel : ToLLBC D Δ (.deadMutBorrow none b₀ b p (latestFuture p ps))
           (.bot (.mutBorrow none τ_b τ_b)) := by
@@ -943,7 +951,8 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem reorgEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} (he : ReorgEnd D Δ Γ Ω Ω')
     (hm : ReorgMemory D Δ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
-    (hweak : Ω.WeakWellFormed D Δ Γ) :
+    (hweak : Ω.WeakWellFormed D Δ Γ)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧ ReorgMemory D Δ Ω' := by
   induction he generalizing Ω_l with
   | refl => exact ⟨Ω_l, .refl rfl, hEnv, hm⟩
@@ -956,7 +965,8 @@ theorem reorgEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} (he : DirectReorg D Δ Γ Ω Γ' Ω')
     (hm : ReorgMemory D Δ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
-    (hweak : Ω.WeakWellFormed D Δ Γ) :
+    (hweak : Ω.WeakWellFormed D Δ Γ)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧ ReorgMemory D Δ Ω' := by
   cases he with
   | freshSymbolic hf hp hq hw hΓ =>

@@ -35,7 +35,7 @@ theorem Subtype.mutable_write_transfer
     RefinementSimulation.write_transfer hstate hEnv hr hw (by
       intro w hval
       obtain ⟨w', hval', hchange, hm'⟩ := SubtypingSimulation.subtype_value hsub hs.1.declsWf
-        (hstate.memory.read hr) hval hv
+        hs.1.tyVarsWf.typesClosed (hstate.memory.read hr) hval hv
       exact ⟨w', hval', hchange, hm', hv'.cyclicBaseShape, hcompat⟩)
   exact ⟨Ω'_l, hreorg, hrel, hw.weak_subtype_mutable hs hp hsub⟩
 

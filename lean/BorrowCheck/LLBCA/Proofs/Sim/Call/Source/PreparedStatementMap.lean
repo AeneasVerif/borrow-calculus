@@ -80,6 +80,11 @@ theorem renamedCheckingBodyMap
     CheckingBodyMap D f_d.tyVarCtx f_d id
       (fun Ω => Ω.substSymbols ρ) (statementWithSymbols ρ) (blockWithSymbols ρ) := by
   -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  -- Missing: the evaluation transports under symbol renaming
+  -- (`eval{Rv,Assign,Free,Call,CallPtr}_renameSymbols_layout`) and
+  -- `instantiatedCheckingBodyMap`, deleted with the function-pointer port (old versions in
+  -- commit 73c9248f, `PreparedStatementMap.lean`/`PreparedStatements.lean`); they have to be
+  -- re-proved for the open-binders `Eval-CallPtr`/`Rv-FnPtr` rules before this map exists.
   sorry
 
 theorem envSubtype_instantiateRenamed

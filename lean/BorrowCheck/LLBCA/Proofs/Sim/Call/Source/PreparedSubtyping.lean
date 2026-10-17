@@ -193,8 +193,11 @@ theorem envSubtype_instantiateWithSymbols
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact (hw q hq).substSymbols η.symm
   have hs₀ := envSubtype_renameSymbols η.symm hD hw hsub
-  have hs₁ := envSubtype_subst hD B hm hbound hvars hwf
-    (fun p hp => (hw₀ p hp).arityOk) hs₀
+  have hnames : ∀ x ∈ Δ_d.names, (σ.applyTy x).WellFormed D Δ := fun x hx => by
+    simpa only [BC.Value.subst, BC.Subst.applyTy] using
+      hσ (.var x) (BC.Value.WellFormed.var_iff.mpr hx)
+  have hs₁ := envSubtype_subst hD B hm hbound hvars hwf hnames
+    (fun p hp => (hw₀ p hp).toWF) hs₀
   have hw₁ : ∀ p ∈ (substEnv σ (Ω.substSymbols η.symm)).bindings,
       p.2.WellFormedV D Δ := by
     intro p hp

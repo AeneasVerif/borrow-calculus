@@ -41,7 +41,7 @@ private theorem snapshot_source_bound
     (hv : v.AllValidLifetimes Γ) (hb : v.SnapshotBounds D Δ Γ Α bases) :
     BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true Α).toBC v.toBC :=
   Value.cyclicSnapshot_constructor_reflection hD hw hv (toBC_allLive (hw.weak hD) hv rfl)
-    (BC.Value.ClosedIn.toLCv (hw.toBC_V).1) hb (.refl rfl) (hw.shared_toBC hD) (.refl D _)
+    (hw.toBC_V).1 hb (.refl rfl) (hw.shared_toBC hD) (.refl D _)
 
 set_option maxRecDepth 4096
 

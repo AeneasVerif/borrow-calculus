@@ -404,6 +404,13 @@ theorem latestFuture_closed {τ_f : BC.Value} {τs : List BC.Value}
   | cons τ τs ih =>
       exact ih (hs τ (by simp)) (fun t ht => hs t (List.mem_cons_of_mem _ ht))
 
+/-- `latestFuture_closed`, with the closedness of the list as `Values.ClosedIn`;
+    used by `lcv_close`. -/
+theorem latestFuture_closedIn {τ_f : BC.Value} {τs : List BC.Value}
+    (hf : τ_f.ClosedIn []) (hs : BC.Values.ClosedIn [] τs) :
+    (latestFuture τ_f τs).ClosedIn [] :=
+  latestFuture_closed hf (BC.Values.LC_iff.mp hs)
+
 theorem weak_latestFuture_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {τ_f : BC.Value} {τs : List BC.Value} (hf : τ_f.WellFormed D Δ.toBC)
     (hs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC ∧ BC.Compat D τ_f τ) :

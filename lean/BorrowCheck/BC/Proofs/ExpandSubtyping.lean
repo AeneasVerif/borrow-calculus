@@ -125,6 +125,11 @@ private theorem SubstWfOk.shiftLft {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx
     rw [Value.shiftLft_of_LC u [] c (hok.closed' u hu) (Nat.zero_le _)]
     exact hok.closed' u hu
 
+private theorem Value.expand_openBody (gs : SymbolId) (gb : Bool)
+    (βs : List (Option Lifetime)) (τ : Value) :
+    (τ.openBody βs).expandFn gs gb = (τ.expandFn gs gb).openBody βs :=
+  Value.openLft_expand gs gb βs τ 0
+
 /-- Namespace substitution commutes with declaration instantiation up to
     compatible layout annotations, not as literal equality. -/
 theorem Value.substDecl_expand_layoutEquivalent
@@ -136,38 +141,33 @@ theorem Value.substDecl_expand_layoutEquivalent
     (hs : τ.symbols = ∅) :
     LayoutEquivalent D ((τ.substDecl T_d (αs.map LftVar.ofOpt) τs).expandFn gs gb)
       (τ.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Value.expandFn gs gb))) := by
-  suffices key : ∀ τ : Value, ∀ (αs : List (Option Lifetime)) (τs : List Value),
+  suffices key : ∀ τ : Value, ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (τs : List Value),
       SubstWfOk D T_d Δ τs (τs.map (Value.expandFn gs gb)) →
       τ.WellFormedL D T_d.boundTyVarCtx → τ.Closed → τ.symbols = ∅ →
       LayoutEquivalent D ((τ.substDecl T_d (αs.map LftVar.ofOpt) τs).expandFn gs gb)
         (τ.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Value.expandFn gs gb))) from
-    key τ αs τs hok hw hc hs
+    key τ T_d αs τs hok hw hc hs
   intro τ
-  apply Value.rec
-    (motive_1 := fun τ => ∀ (αs : List (Option Lifetime)) (τs : List Value),
+  refine Value.induct_open (motive := fun τ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (τs : List Value),
       SubstWfOk D T_d Δ τs (τs.map (Value.expandFn gs gb)) →
       τ.WellFormedL D T_d.boundTyVarCtx → τ.Closed → τ.symbols = ∅ →
       LayoutEquivalent D ((τ.substDecl T_d (αs.map LftVar.ofOpt) τs).expandFn gs gb)
         (τ.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Value.expandFn gs gb))))
-    (motive_2 := fun vs => ∀ v ∈ vs, ∀ (αs : List (Option Lifetime)) (τs : List Value),
-      SubstWfOk D T_d Δ τs (τs.map (Value.expandFn gs gb)) →
-      v.WellFormedL D T_d.boundTyVarCtx → v.Closed → v.symbols = ∅ →
-      LayoutEquivalent D ((v.substDecl T_d (αs.map LftVar.ofOpt) τs).expandFn gs gb)
-        (v.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Value.expandFn gs gb))))
-    (t := τ)
+    ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan ?resBorrow ?box ?adt
+    ?cons ?bot ?fnPtr ?symbolic ?ifThenElse τ
   case lit =>
-    intro l αs τs hok hw hc hs
+    intro l T_d αs τs hok hw hc hs
     simp only [Value.substDecl, Value.expandFn]
     exact .refl rfl
   case var =>
-    intro a αs τs hok hw hc hs
+    intro a T_d αs τs hok hw hc hs
     simp only [Value.substDecl, tyArg_expand]
     exact .refl rfl
   case symbolic =>
-    intro s l αs τs hok hw hc hs
+    intro s l T_d αs τs hok hw hc hs
     simp [Value.symbols] at hs
   case tuple =>
-    intro vs ih αs τs hok hw hc hs
+    intro vs ih T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
     simp only [Value.symbols] at hs
@@ -176,60 +176,60 @@ theorem Value.substDecl_expand_layoutEquivalent
     intro i hi
     simp only [List.length_map] at hi
     simpa only [List.getElem_map] using
-      ih vs[i] (List.getElem_mem hi) _ _ hok (hw _ (List.getElem_mem hi))
+      ih vs[i] (List.getElem_mem hi) _ _ _ hok (hw _ (List.getElem_mem hi))
         (hc _ (List.getElem_mem hi)) (symbols_empty_of_mem hs (List.getElem_mem hi))
   case mutBorrow =>
-    intro α p c ihp ihc αs τs hok hw hc hs
+    intro α p c ihp ihc T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.symbols, Finset.union_eq_empty] at hs
     simp only [Value.substDecl, Value.expandFn]
-    exact .mutBorrow rfl rfl (ihp _ _ hok hw.2.1 hc.2.1 hs.1) (ihc _ _ hok hw.2.2 hc.2.2 hs.2)
+    exact .mutBorrow rfl rfl (ihp _ _ _ hok hw.2.1 hc.2.1 hs.1) (ihc _ _ _ hok hw.2.2 hc.2.2 hs.2)
   case shrBorrow =>
-    intro α v ih αs τs hok hw hc hs
+    intro α v ih T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.symbols] at hs
     simp only [Value.substDecl, Value.expandFn]
-    exact .shrBorrow rfl rfl (ih _ _ hok hw hc.2 hs)
+    exact .shrBorrow rfl rfl (ih _ _ _ hok hw hc.2 hs)
   case mutLoan =>
-    intro α v ih αs τs hok hw hc hs
+    intro α v ih T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.symbols] at hs
     simp only [Value.substDecl, Value.expandFn]
-    exact .mutLoan rfl rfl (ih _ _ hok hw hc.2 hs)
+    exact .mutLoan rfl rfl (ih _ _ _ hok hw hc.2 hs)
   case shrLoan =>
-    intro α v ih αs τs hok hw hc hs
+    intro α v ih T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.symbols] at hs
     simp only [Value.substDecl, Value.expandFn]
-    exact .shrLoan rfl rfl (ih _ _ hok hw hc.2 hs)
+    exact .shrLoan rfl rfl (ih _ _ _ hok hw hc.2 hs)
   case resBorrow =>
-    intro α p β f ihp ihf αs τs hok hw hc hs
+    intro α p β f ihp ihf T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.symbols, Finset.union_eq_empty] at hs
     simp only [Value.substDecl, Value.expandFn]
-    exact .resBorrow rfl rfl (ihp _ _ hok hw.2.1 hc.2.1 hs.1) (ihf _ _ hok hw.2.2 hc.2.2.2 hs.2)
+    exact .resBorrow rfl rfl (ihp _ _ _ hok hw.2.1 hc.2.1 hs.1) (ihf _ _ _ hok hw.2.2 hc.2.2.2 hs.2)
   case resLoan =>
-    intro α p c β f ihp ihc ihf αs τs hok hw hc hs
+    intro α p c β f ihp ihc ihf T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.symbols, Finset.union_eq_empty] at hs
     simp only [Value.substDecl, Value.expandFn]
-    exact .resLoan rfl rfl (ihp _ _ hok hw.2.2.1 hc.2.1 hs.1.1)
-      (ihc _ _ hok hw.2.2.2.1 hc.2.2.1 hs.1.2) (ihf _ _ hok hw.2.2.2.2 hc.2.2.2.2 hs.2)
+    exact .resLoan rfl rfl (ihp _ _ _ hok hw.2.2.1 hc.2.1 hs.1.1)
+      (ihc _ _ _ hok hw.2.2.2.1 hc.2.2.1 hs.1.2) (ihf _ _ _ hok hw.2.2.2.2 hc.2.2.2.2 hs.2)
   case box =>
-    intro v ih αs τs hok hw hc hs
+    intro v ih T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.symbols] at hs
     simp only [Value.substDecl, Value.expandFn]
-    exact .box rfl rfl (ih _ _ hok hw hc hs)
+    exact .box rfl rfl (ih _ _ _ hok hw hc hs)
   case adt =>
-    intro T βs vs ih αs τs hok hw hc hs
+    intro T βs vs ih T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
     simp only [Value.symbols] at hs
@@ -239,10 +239,10 @@ theorem Value.substDecl_expand_layoutEquivalent
     intro i hi
     simp only [List.length_map] at hi
     simpa only [List.getElem_map] using
-      ih vs[i] (List.getElem_mem hi) _ _ hok (hw _ (List.getElem_mem hi))
+      ih vs[i] (List.getElem_mem hi) _ _ _ hok (hw _ (List.getElem_mem hi))
         (hc.2 _ (List.getElem_mem hi)) (symbols_empty_of_mem hs (List.getElem_mem hi))
   case cons =>
-    intro T n vs ws ihv ihw αs τs hok hw hc hs
+    intro T n vs ws ihv ihw T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
     simp only [Value.symbols] at hs
@@ -255,28 +255,69 @@ theorem Value.substDecl_expand_layoutEquivalent
     · intro i hi
       simp only [List.length_map] at hi
       simpa only [List.getElem_map] using
-        ihw ws[i] (List.getElem_mem hi) _ _ hok (hw.2.2 _ (List.getElem_mem hi))
+        ihw ws[i] (List.getElem_mem hi) _ _ _ hok (hw.2.2 _ (List.getElem_mem hi))
           (hc.2 _ (List.getElem_mem hi)) (symbols_empty_of_mem hs (List.getElem_mem hi))
   case bot =>
-    intro v ih αs τs hok hw hc hs
+    intro v ih T_d αs τs hok hw hc hs
     unfold_wfr hw
     simp only [Value.Closed, Value.ClosedIn] at hc
     simp only [Value.substDecl, Value.expandFn]
     exact .bot rfl rfl (hok.compat hw hc)
   case fnPtr =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intro n C vs w _ _ ihopen T_d αs τs hok hw hc hs
+    obtain ⟨ηs, hlenη, hnd, hfr⟩ := Lifetime.exists_fresh_list
+      (T_d.boundLifetimes ∪ (Value.fnPtr n C vs w).allLifetimes ∪
+        (((Value.fnPtr n C vs w).substDecl T_d (αs.map LftVar.ofOpt) τs).expandFn gs gb).allLifetimes ∪
+        ((Value.fnPtr n C vs w).substDecl T_d (αs.map LftVar.ofOpt)
+          (τs.map (Value.expandFn gs gb))).allLifetimes) n
+    have hT : ∀ β ∈ ηs, β ∉ T_d.boundLifetimes := fun β hβ hm =>
+      hfr β hβ (Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _ hm)))
+    have hcomp : ∀ x, (x ∈ vs ∨ x = w) → ∀ β ∈ ηs, β ∉ x.allLifetimes := by
+      intro x hx β hβ hm
+      refine hfr β hβ (Finset.mem_union_left _ (Finset.mem_union_left _
+        (Finset.mem_union_right _ ?_)))
+      simp only [Value.allLifetimes, Finset.mem_union]
+      rcases hx with hx | rfl
+      · exact Or.inl (Or.inr (Values.mem_foldl_allLifetimes hx hm))
+      · exact Or.inr hm
+    have hβs : (ηs.map some).length = n := by simpa using hlenη
+    have hwo := Value.WellFormedL.fnPtr_open hok.decls hw hc (ηs.map some) hβs
+    have hcl := hc
+    simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hcl
+    have hok' : SubstWfOk D (T_d.extendLfts ηs) Δ τs (τs.map (Value.expandFn gs gb)) :=
+      ⟨hok.decls, hok.len, hok.len', hok.args, hok.args', hok.shape, hok.closed, hok.closed'⟩
+    have hso : ∀ x, (x ∈ vs ∨ x = w) → (x.openBody (ηs.map some)).symbols = ∅ := by
+      intro x hx
+      rw [Value.openBody, Value.symbols_openLft]
+      rcases hx with hx | rfl
+      · simp only [Value.symbols] at hs
+        exact symbols_empty_of_mem (Finset.union_eq_empty.mp hs).1 hx
+      · simp only [Value.symbols] at hs
+        exact (Finset.union_eq_empty.mp hs).2
+    have hfr' := hfr
+    simp only [Value.substDecl, Value.expandFn] at hfr'
+    simp only [Value.substDecl, Value.expandFn]
+    refine Value.LayoutEquivalent.fnPtr_fresh (by simp) ηs hlenη hnd
+      (fun a ha hm => ?_) (fun i hi => ?_) ?_
+    · rcases Finset.mem_union.mp hm with hm | hm
+      · exact hfr' a ha (Finset.mem_union_left _ (Finset.mem_union_right _ hm))
+      · exact hfr' a ha (Finset.mem_union_right _ hm)
+    · have hi' : i < vs.length := by simpa using hi
+      have hm := List.getElem_mem hi'
+      simp only [List.getElem_map]
+      rw [← Value.expand_openBody,
+        Value.substDecl_openBody_fresh hT (hcomp _ (Or.inl hm)) αs hok.closed,
+        Value.substDecl_openBody_fresh hT (hcomp _ (Or.inl hm)) αs hok.closed']
+      exact (ihopen 0 (ηs.map some)).1 _ hm (T_d.extendLfts ηs) (T_d.padArgs αs ηs) τs hok'
+        (hwo.2.1 _ hm) (Value.LC_openBody hβs (hcl.2.1 _ hm)) (hso _ (Or.inl hm))
+    · rw [← Value.expand_openBody,
+        Value.substDecl_openBody_fresh hT (hcomp _ (Or.inr rfl)) αs hok.closed,
+        Value.substDecl_openBody_fresh hT (hcomp _ (Or.inr rfl)) αs hok.closed']
+      exact (ihopen 0 (ηs.map some)).2 (T_d.extendLfts ηs) (T_d.padArgs αs ηs) τs hok'
+        hwo.2.2 (Value.LC_openBody hβs hcl.2.2) (hso _ (Or.inr rfl))
   case ifThenElse =>
-    intro s v w ihv ihw αs τs hok hw hc hs
+    intro s v w ihv ihw T_d αs τs hok hw hc hs
     simp [Value.symbols] at hs
-  case nil =>
-    intro v hv
-    simp at hv
-  case cons =>
-    intro v vs ih iht w hw
-    rcases List.mem_cons.mp hw with rfl | hw
-    · exact ih
-    · exact iht w hw
 
 theorem TypeDecl.fieldTypes_expand_layoutEquivalent
     {D : DeclCtx} {T : String} {T_d : TypeDecl} {Δ : TyVarCtx}
@@ -317,18 +358,17 @@ theorem TypeDecl.fieldTypes_expand_forgettable
     Forgettable D Δ Γ Α inside
       ((T_d.fieldTypes n αs (τs.map (Value.expandFn gs gb)))[k]'(by
         simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
-  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
-     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
-     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
-     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
-     or nothing) into this statement's callers and restore the proof (git history:
-     commit ee33eda2). -/
-  sorry
-
-private theorem Value.expand_openBody (gs : SymbolId) (gb : Bool)
-    (βs : List (Option Lifetime)) (τ : Value) :
-    (τ.openBody βs).expandFn gs gb = (τ.expandFn gs gb).openBody βs :=
-  Value.openLft_expand gs gb βs τ 0
+  have hctor : T_d.ctor n ∈ T_d.constructors := by
+    simp only [TypeDecl.ctor, List.getElem?_eq_getElem hn, Option.getD_some]
+    exact List.getElem_mem hn
+  have hk' : k < (T_d.ctor n).fields.length := by
+    simpa only [TypeDecl.fieldTypes, List.length_map] using hk
+  have hfield := (hok.decls.1 T T_d hd).2.1 _ hctor k hk'
+  have hw' := Value.WellFormedL.substDecl hok.decls _ αs _ hok.len' hok.args'
+    hfield.toL hok.closed' hfield.closed
+  exact (TypeDecl.fieldTypes_expand_layoutEquivalent gs gb hok hd hn k hk).forgettable
+    hok.decls hw (by simpa only [TypeDecl.fieldTypes, List.getElem_map] using hw')
+    (TypeDecl.fieldTypes_getElem_closed hok.decls hd hok.closedArgs' k _) hf
 
 /-- Simplification preserves local closure. -/
 theorem Value.ClosedIn.expandFn (gs : SymbolId) (gb : Bool) {A : List Nat} {v : Value}
@@ -477,13 +517,22 @@ private theorem namespace_field_subtypes {Δ : TyVarCtx} {T : String}
     let w := (T_d.fieldTypes n αs (τs.map (Value.expandFn gs gb)))[k]'(by
       simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
     Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v := by
-  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
-     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
-     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
-     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
-     or nothing) into this statement's callers and restore the proof (git history:
-     commit ee33eda2). -/
-  sorry
+  have hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormed D Δ := hwr.toWF hlc
+  obtain ⟨⟨U_d, hu, hlenα, hlenτ⟩, hargs, -⟩ := Value.WellFormed.adt_iff.mp hw
+  have heq := hd.unique hu
+  subst U_d
+  have hok := namespace_substWfOk hD hρ hlenτ (fun v hv => (hargs v hv).toL)
+    (fun v hv => (hargs v hv).closed)
+  have hfield := TypeDecl.fieldTypes_wellFormed hD hd hw k hk
+  have hw' : (Value.adt T (αs.map LftVar.ofOpt) (τs.map (Value.expandFn gs gb))).WellFormedL D Δ :=
+    Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, hlenα, hok.len'⟩, hok.args'⟩
+  have hfield' := TypeDecl.fieldTypes_wellFormedL hD hd hw' k
+    (by simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
+  have hv := namespace_wellFormed hD hρ hfield
+  exact (TypeDecl.fieldTypes_expand_layoutEquivalent gs gb hok hd hn k hk).subtypeRec
+    hD Δ Γ Α hv.closed (TypeDecl.fieldTypes_getElem_closed hD hd hok.closedArgs' k _) hv.toL
+    hfield'
+
 
 omit hD hρ
 
@@ -548,87 +597,820 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       τ.WellFormedL D Δ → τ.LCv [] → Compat D τ (τ.expandFn gs gb))
     {Δ : TyVarCtx} :
     (∀ {Γ : LftCtx} {v w : Value}, SharedSubtype D Δ Γ v w →
-      v.WellFormedL D Δ → w.WellFormedL D Δ →
+      v.WellFormedL D Δ → w.WellFormedL D Δ → v.Closed → w.Closed →
       SharedSubtype D Δ Γ ((v.sanitize []).expandFn gs gb) ((w.sanitize []).expandFn gs gb)) ∧
     (∀ {Γ : LftCtx} {Α : LftSet} {v w : Value}, Subtype D Δ Γ Α v w →
-      v.WellFormedL D Δ → w.WellFormedL D Δ →
+      v.WellFormedL D Δ → w.WellFormedL D Δ → v.Closed → w.Closed →
       Subtype D Δ Γ Α ((v.sanitize []).expandFn gs gb)
         ((w.sanitize []).expandFn gs gb)) ∧
     (∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value},
-      Forgettable D Δ Γ Α inside v → v.WellFormedL D Δ →
+      Forgettable D Δ Γ Α inside v → v.WellFormedL D Δ → v.Closed →
       Forgettable D Δ Γ Α inside
         ((v.sanitize []).expandFn gs gb)) := by
-  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
-     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
-     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
-     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
-     or nothing) into this statement's callers and restore the proof (git history:
-     commit ee33eda2). -/
-  sorry
-
-/-- A value closed outside its layout annotations is a subtype, both ways, of
-    the simplification of its sanitized form. -/
-private theorem expand_bridge (hD : D.WellFormed)
-    (hρ : ∀ {Δ : TyVarCtx} {τ : Value},
-      τ.WellFormedL D Δ → τ.LCv [] → Compat D τ (τ.expandFn gs gb))
-    {Δ : TyVarCtx} (Γ : LftCtx) (Α : LftSet) {v : Value}
-    (hw : v.WellFormedL D Δ) (hc : v.LCv []) :
-    Subtype D Δ Γ Α (v.expandFn gs gb) ((v.sanitize []).expandFn gs gb) ∧
-      Subtype D Δ Γ Α ((v.sanitize []).expandFn gs gb) (v.expandFn gs gb) := by
-  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
-     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
-     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
-     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
-     or nothing) into this statement's callers and restore the proof (git history:
-     commit ee33eda2). -/
-  sorry
+  have key := subtypeBlock_closedRec (Δ := Δ) hD
+      (fun Γ v w => SharedSubtype D Δ Γ (v.expandFn gs gb) (w.expandFn gs gb))
+      (fun Γ p v w => SharedSubtypeV D Δ Γ p (v.expandFn gs gb) (w.expandFn gs gb))
+      (fun Γ Α v w => Subtype D Δ Γ Α (v.expandFn gs gb) (w.expandFn gs gb))
+      (fun Γ p v w => SubtypeV D Δ Γ p (v.expandFn gs gb) (w.expandFn gs gb))
+      (fun Γ Α inside v => Forgettable D Δ Γ Α inside (v.expandFn gs gb))
+      (fun _ _ _ _ _ _ h₀ h₁ => .transRule h₀ h₁) (fun _ _ _ _ _ _ h₀ h₁ => .transRule h₀ h₁)
+  dsimp only [SubtypeBlock.Cases] at key
+  refine key
+      ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
+      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
+      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
+      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
+      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
+      ?sInvariant ?refl ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
+      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
+      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
+      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
+      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
+      ?fSymbolic ?fIfThenElse
+  case sRefl =>
+    intro Γ v w he hw hw' hc hc'
+    subst he
+    exact .refl rfl
+  case sLiteralValue =>
+    intro Γ v w lit he₀ he₁ hw hw' hc hc'
+    subst he₀; subst he₁
+    cases lit with
+    | bool b =>
+      simp only [Literal.Val.toType, Value.expandFn]
+      exact .literalValue rfl rfl
+    | u32 n =>
+      simp only [Literal.Val.toType, Value.expandFn]
+      exact .literalValue rfl rfl
+    | i32 n =>
+      simp only [Literal.Val.toType, Value.expandFn]
+      exact .literalValue rfl rfl
+  case sMutBorrow =>
+    intro Γ v w α β p p' c c' he₀ he₁ hl _ _ ihp ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn] at hc hc'
+    simp only [Value.expandFn]
+    exact .mutBorrow rfl rfl hl (ihp hw'.2.1 hw.2.1 hc'.2.1 hc.2.1)
+      (ih hw.2.2 hw'.2.2 hc.2.2 hc'.2.2)
+  case sShrBorrow =>
+    intro Γ v w α β τ τ' he₀ he₁ hl ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn] at hc hc'
+    simp only [Value.expandFn]
+    exact .shrBorrow rfl rfl hl (ih hw hw' hc.2 hc'.2)
+  case sMutLoan =>
+    intro Γ v w α β τ τ' he₀ he₁ hl ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn] at hc hc'
+    simp only [Value.expandFn]
+    exact .mutLoan rfl rfl hl (ih hw hw' hc.2 hc'.2)
+  case sShrLoan =>
+    intro Γ v w α β τ τ' he₀ he₁ ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn] at hc hc'
+    simp only [Value.expandFn]
+    exact .shrLoan rfl rfl (ih hw hw' hc.2 hc'.2)
+  case sResBorrow =>
+    intro Γ v w α α' β β' p p' f f' he₀ he₁ hl₀ hl₁ _ _ ih ihf hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn] at hc hc'
+    simp only [Value.expandFn]
+    exact .resBorrow rfl rfl hl₀ hl₁ (ih hw.2.1 hw'.2.1 hc.2.1 hc'.2.1)
+      (ihf hw'.2.2 hw.2.2 hc'.2.2.2 hc.2.2.2)
+  case sResBorrowActivate =>
+    intro Γ v w α β p f he₀ he₁ hd hw hw' hc hc'
+    subst he₀; subst he₁
+    simp only [Value.expandFn]
+    exact .resBorrowActivate rfl rfl hd
+  case sResBorrowRight =>
+    intro Γ v w α β p f he₀ he₁ hw hw' hc hc'
+    subst he₀; subst he₁
+    simp only [Value.expandFn]
+    exact .resBorrowRight rfl rfl
+  case sResLoan =>
+    intro Γ v w α α' β β' p p' c c' f f' he₀ he₁ hl₀ hl₁ hp hc₀ hf ihc ihf hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn] at hc hc'
+    simp only [Value.expandFn]
+    exact .resLoan rfl rfl hl₀ hl₁
+      (namespace_compat hρ hw.2.2.1 hw'.2.2.1 (Value.ClosedIn.toLCv hc.2.1)
+        (Value.ClosedIn.toLCv hc'.2.1) hp)
+      (ihc hw.2.2.2.1 hw'.2.2.2.1 hc.2.2.1 hc'.2.2.1)
+      (ihf hw.2.2.2.2 hw'.2.2.2.2 hc.2.2.2.2 hc'.2.2.2.2)
+  case sResLoanActivate =>
+    intro Γ v w α β p c f he₀ he₁ hd hpc hcf hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw
+    simp only [Value.ClosedIn] at hc
+    simp only [Value.expandFn]
+    exact .resLoanActivate rfl rfl hd
+      (namespace_compat hρ hw.2.2.1 hw.2.2.2.1 (Value.ClosedIn.toLCv hc.2.1)
+        (Value.ClosedIn.toLCv hc.2.2.1) hpc)
+      (namespace_compat hρ hw.2.2.2.1 hw.2.2.2.2 (Value.ClosedIn.toLCv hc.2.2.1)
+        (Value.ClosedIn.toLCv hc.2.2.2.2) hcf)
+  case sResLoanDeadRight =>
+    intro Γ v w α β p c f he₀ he₁ hd hpc hcf hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw'
+    simp only [Value.ClosedIn] at hc'
+    simp only [Value.expandFn]
+    exact .resLoanDeadRight rfl rfl hd
+      (namespace_compat hρ hw'.2.2.1 hw'.2.2.2.1 (Value.ClosedIn.toLCv hc'.2.1)
+        (Value.ClosedIn.toLCv hc'.2.2.1) hpc)
+      (namespace_compat hρ hw'.2.2.2.1 hw'.2.2.2.2 (Value.ClosedIn.toLCv hc'.2.2.1)
+        (Value.ClosedIn.toLCv hc'.2.2.2.2) hcf)
+  case sBox =>
+    intro Γ v w τ τ' he₀ he₁ ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn] at hc hc'
+    simp only [Value.expandFn]
+    exact .box rfl rfl (ih hw hw' hc hc')
+  case sTuple =>
+    intro Γ v w vs ws he₀ he₁ hlen ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
+    simp only [Value.expandFn]
+    refine .tuple rfl rfl (by simpa using hlen) ?_
+    intro i hi
+    simp only [List.length_map] at hi
+    simpa only [List.getElem_map] using
+      ih i hi (hw _ (List.getElem_mem hi)) (hw' _ (List.getElem_mem (by omega)))
+        (hc _ (List.getElem_mem hi)) (hc' _ (List.getElem_mem (by omega)))
+  case sBot =>
+    intro Γ v w τ τ_p he₀ he₁ hcp hw hw' hc hc'
+    subst he₀; subst he₁
+    simp only [Value.expandFn]
+    exact .bot rfl rfl ((hρ hw (Value.ClosedIn.toLCv hc)).symm.trans hcp)
+  case sMutLoanDeadLeft =>
+    intro Γ v w α τ τ' he₀ he₁ hd ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw
+    simp only [Value.ClosedIn] at hc
+    simp only [Value.expandFn]
+    exact .mutLoanDeadLeft rfl rfl hd (ih hw hw' hc.2 hc')
+  case sShrLoanLeft =>
+    intro Γ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw
+    simp only [Value.ClosedIn] at hc
+    simp only [Value.expandFn]
+    exact .shrLoanLeft rfl rfl (ih hw hw' hc.2 hc')
+  case sMutLoanRight =>
+    intro Γ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw'
+    simp only [Value.ClosedIn] at hc'
+    simp only [Value.expandFn]
+    exact .mutLoanRight rfl rfl (ih hw hw' hc hc'.2)
+  case sShrLoanRight =>
+    intro Γ v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw'
+    simp only [Value.ClosedIn] at hc'
+    simp only [Value.expandFn]
+    exact .shrLoanRight rfl rfl (ih hw hw' hc hc'.2)
+  case sAdt =>
+    intro Γ v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hl hlen ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
+    simp only [Value.expandFn]
+    refine .adt rfl rfl hd hlenα hl (by simpa using hlen) ?_
+    intro i hi
+    simp only [List.length_map] at hi
+    simpa only [List.getElem_map] using
+      ih i hi (hw.2 _ (List.getElem_mem hi)) (hw'.2 _ (List.getElem_mem (by omega)))
+        (hc.2 _ (List.getElem_mem hi)) (hc'.2 _ (List.getElem_mem (by omega)))
+  case sCons =>
+    intro Γ v w T n ts us vs ws he₀ he₁ hlent ht hlenv hv ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
+    simp only [Value.expandFn]
+    refine .cons rfl rfl hlent ht (by simpa using hlenv) ?_
+    intro i hi
+    simp only [List.length_map] at hi
+    simpa only [List.getElem_map] using
+      ih i hi (hw.2.2 _ (List.getElem_mem hi)) (hw'.2.2 _ (List.getElem_mem (by omega)))
+        (hc.2 _ (List.getElem_mem hi)) (hc'.2 _ (List.getElem_mem (by omega)))
+  case sConsAdt =>
+    intro Γ v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih
+      hw hw' hc hc'
+    subst he₀; subst he₁; subst hf
+    have hargs := (Value.WellFormedL.adt_iff.mp hw').2
+    have hargsc : ∀ x ∈ us, x.LCv [] := by
+      have h := hc'
+      simp only [Value.ClosedIn, Values.LC_iff] at h
+      exact fun x hx => Value.ClosedIn.toLCv (h.2 x hx)
+    have hvals := (Value.WellFormedL.cons_iff.mp hw).2.2
+    have hlcv : ∀ x ∈ vs, x.ClosedIn [] := by
+      simp only [Value.ClosedIn, Values.LC_iff] at hc
+      exact hc.2
+    simp only [Value.expandFn]
+    refine .consAdt rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_
+    · intro i hi
+      simp only [List.getElem_map]
+      exact (ht i hi).trans (hρ (hargs _ (List.getElem_mem (by omega)))
+        (hargsc _ (List.getElem_mem (by omega))))
+    · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
+    · intro i hi
+      simp only [List.length_map] at hi
+      have hk : i < (T_d.fieldTypes n αs us).length := by omega
+      have hfield := TypeDecl.fieldTypes_wellFormed hD hd (hw'.toWF hc') i hk
+      have hren := ih i hi (hvals _ (List.getElem_mem hi)) hfield.toL
+        (hlcv _ (List.getElem_mem hi)) hfield.closed
+      have hbridge := (namespace_field_subtypes hD hρ hd hc' hw' hn i hk Γ ∅).1
+      have hshared := hbridge.toSharedRec hD (namespace_wellFormedL hD hρ hfield.toL hfield.closed)
+      simpa only [List.getElem_map] using SharedSubtype.transRule hren hshared
+  case sAdtStruct =>
+    intro Γ v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih
+      hw hw' hc hc'
+    subst he₀; subst he₁; subst hf
+    have hargs := (Value.WellFormedL.adt_iff.mp hw).2
+    have hargsc : ∀ x ∈ ts, x.LCv [] := by
+      have h := hc
+      simp only [Value.ClosedIn, Values.LC_iff] at h
+      exact fun x hx => Value.ClosedIn.toLCv (h.2 x hx)
+    have hvals := (Value.WellFormedL.cons_iff.mp hw').2.2
+    have hlcv : ∀ x ∈ vs, x.ClosedIn [] := by
+      simp only [Value.ClosedIn, Values.LC_iff] at hc'
+      exact hc'.2
+    have hn : 0 < T_d.constructors.length := by omega
+    simp only [Value.expandFn]
+    refine .adtStruct rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_
+    · intro i hi
+      simp only [List.length_map] at hi
+      simp only [List.getElem_map]
+      exact (hρ (hargs _ (List.getElem_mem hi)) (hargsc _ (List.getElem_mem hi))).symm.trans
+        (ht i hi)
+    · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
+    · intro i hi
+      have hk : i < (T_d.fieldTypes 0 αs ts).length := by
+        simpa only [TypeDecl.fieldTypes, List.length_map] using hi
+      have hfield := TypeDecl.fieldTypes_wellFormed hD hd (hw.toWF hc) i hk
+      have hren := ih i hk hfield.toL (hvals _ (List.getElem_mem (by omega))) hfield.closed
+        (hlcv _ (List.getElem_mem (by omega)))
+      have hbridge := (namespace_field_subtypes hD hρ hd hc hw hn i hk Γ ∅).2
+      have hfield' := (hbridge.wellFormedL_iff hD).mpr
+        (namespace_wellFormedL hD hρ hfield.toL hfield.closed)
+      have hshared := hbridge.toSharedRec hD hfield'
+      simpa only [List.getElem_map] using SharedSubtype.transRule hshared hren
+  case sSymbolicElim =>
+    intro Γ v w s l he₀ he₁ hw hw' hc hc'
+    subst he₀; subst he₁
+    simp only [Value.expandFn]
+    exact .symbolicElim rfl rfl
+  case sSymbolicSubtype =>
+    intro Γ v w s l l' he₀ he₁ ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    simp only [Value.expandFn]
+    exact .symbolicSubtype rfl rfl ht
+  case sIfThenElse =>
+    intro Γ v w v₀ v₁ w₀ w₁ s he₀ he₁ h₀ h₁ ih₀ ih₁ hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn] at hc hc'
+    by_cases hs : gs = s
+    · subst s
+      cases gb with
+      | false =>
+          simpa only [Value.expandFn, ↓reduceIte, Bool.false_eq_true] using
+            ih₁ hw.2.2 hw'.2.2 hc.2 hc'.2
+      | true => simpa only [Value.expandFn, ↓reduceIte] using ih₀ hw.2.1 hw'.2.1 hc.1 hc'.1
+    · simp only [Value.expandFn, hs, ↓reduceIte]
+      exact .ifThenElse rfl rfl (ih₀ hw.2.1 hw'.2.1 hc.1 hc'.1) (ih₁ hw.2.2 hw'.2.2 hc.2 hc'.2)
+  case sCovariant =>
+    intro Γ v w ht ih hw hw' hc hc'
+    exact .covariant (ih hw hw' hc hc')
+  case sContravariant =>
+    intro Γ v w ht ih hw hw' hc hc'
+    exact .contravariant (ih hw' hw hc' hc)
+  case sInvariant =>
+    intro Γ v w h₀ h₁ ih₀ ih₁ hw hw' hc hc'
+    exact .invariant (ih₀ hw hw' hc hc') (ih₁ hw' hw hc' hc)
+  case sFnPtr =>
+    intro Γ Γ' v w n C C' τs τs' τ τ' βs he₀ he₁ hlen hfr hC' hΓ' hC hsat hs h ihs ih hw hw' hc hc'
+    subst he₀; subst he₁
+    have hβ : (βs.map some).length = n := by rw [List.length_map]; exact hfr.1
+    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hc).mp hw
+    obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hc').mp hw'
+    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
+    have hex : ∀ (C : List LftVarConstraint) (τs : List Value) (τ : Value),
+        Value.fnPtr n C (τs.map (Value.expandFn gs gb)) (τ.expandFn gs gb) =
+          (Value.fnPtr n C τs τ).expandFn gs gb := fun _ _ _ => by
+      simp only [Value.expandFn]
+    simp only [Value.expandFn]
+    refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen) ?_ hC' hΓ' hC hsat ?_ ?_
+    · rw [hex, hex]
+      refine hfr.mono (fun x hx => ?_)
+      simp only [Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · exact Or.inl (Or.inl hx)
+      · exact Or.inl (Or.inr (Value.allLifetimes_expand gs gb _ x hx))
+      · exact Or.inr (Value.allLifetimes_expand gs gb _ x hx)
+    · intro k hk
+      simp only [List.length_map] at hk
+      have hk' : k < τs'.length := by omega
+      simp only [List.getElem_map, Value.openBody, ← Value.openLft_expand]
+      exact ihs k hk (hwf' _ (List.getElem_mem hk')) (hwf _ (List.getElem_mem hk))
+        (Value.LC_openBody hβ (hc'.2.1 _ (List.getElem_mem hk')))
+        (Value.LC_openBody hβ (hc.2.1 _ (List.getElem_mem hk)))
+    · simp only [Value.openBody, ← Value.openLft_expand]
+      exact ih hw₀ hw₀' (Value.LC_openBody hβ hc.2.2) (Value.LC_openBody hβ hc'.2.2)
+  case refl =>
+    intro Γ Α v w he hw hw' hc hc'
+    subst he
+    exact .refl rfl
+  case literalValue =>
+    intro Γ Α v w lit he₀ he₁ hw hw' hc hc'
+    subst he₀; subst he₁
+    cases lit with
+    | bool b =>
+      simp only [Literal.Val.toType, Value.expandFn]
+      exact .literalValue rfl rfl
+    | u32 n =>
+      simp only [Literal.Val.toType, Value.expandFn]
+      exact .literalValue rfl rfl
+    | i32 n =>
+      simp only [Literal.Val.toType, Value.expandFn]
+      exact .literalValue rfl rfl
+  case mutBorrow =>
+    intro Γ Α v w α β p p' c c' he₀ he₁ hl hp hc₀ ihp ihc hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn] at hc hc'
+    simp only [Value.expandFn]
+    exact .mutBorrow rfl rfl hl
+      (ihp hw'.2.1 hw.2.1 hc'.2.1 hc.2.1) (ihc hw.2.2 hw'.2.2 hc.2.2 hc'.2.2)
+  case shrBorrow =>
+    intro Γ Α v w α β τ τ' he₀ he₁ hl ht ihs hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn] at hc hc'
+    simp only [Value.expandFn]
+    exact .shrBorrow rfl rfl hl (ihs hw hw' hc.2 hc'.2)
+  case mutLoan =>
+    intro Γ Α v w α β τ τ' he₀ he₁ hl ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn] at hc hc'
+    simp only [Value.expandFn]
+    exact .mutLoan rfl rfl hl (ih hw hw' hc.2 hc'.2)
+  case shrLoan =>
+    intro Γ Α v w α β τ τ' he₀ he₁ hl ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn] at hc hc'
+    simp only [Value.expandFn]
+    exact .shrLoan rfl rfl hl (ih hw hw' hc.2 hc'.2)
+  case resBorrow =>
+    intro Γ Α v w α α' β β' p p' f f' he₀ he₁ hl₀ hl₁ hp hf ihp ihf hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn] at hc hc'
+    simp only [Value.expandFn]
+    exact .resBorrow rfl rfl hl₀ hl₁
+      (ihp hw.2.1 hw'.2.1 hc.2.1 hc'.2.1) (ihf hw'.2.2 hw.2.2 hc'.2.2.2 hc.2.2.2)
+  case resBorrowActivate =>
+    intro Γ Α v w α β p f he₀ he₁ hd hw hw' hc hc'
+    subst he₀; subst he₁
+    simp only [Value.expandFn]
+    exact .resBorrowActivate rfl rfl hd
+  case resBorrowRight =>
+    intro Γ Α v w α β p f he₀ he₁ hw hw' hc hc'
+    subst he₀; subst he₁
+    simp only [Value.expandFn]
+    exact .resBorrowRight rfl rfl
+  case resLoan =>
+    intro Γ Α v w α α' β β' p p' c c' f f' he₀ he₁ hl₀ hl₁ hp hc₀ hf
+      ihp ihc ihf hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn] at hc hc'
+    simp only [Value.expandFn]
+    exact .resLoan rfl rfl hl₀ hl₁
+      (ihp hw'.2.2.1 hw.2.2.1 hc'.2.1 hc.2.1) (ihc hw.2.2.2.1 hw'.2.2.2.1 hc.2.2.1 hc'.2.2.1)
+      (ihf hw.2.2.2.2 hw'.2.2.2.2 hc.2.2.2.2 hc'.2.2.2.2)
+  case resLoanActivate =>
+    intro Γ Α v w α β p c f he₀ he₁ hd hcf hf ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw
+    simp only [Value.ClosedIn] at hc
+    have hf' := ih
+      (Value.WellFormedL.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩)
+      ⟨hc.1, hc.2.1, hc.2.2.1⟩
+    simp only [Value.expandFn] at hf' ⊢
+    exact .resLoanActivate rfl rfl hd
+      (namespace_compat hρ hw.2.2.2.1 hw.2.2.2.2 (Value.ClosedIn.toLCv hc.2.2.1)
+        (Value.ClosedIn.toLCv hc.2.2.2.2) hcf) hf'
+  case resLoanDeadRight =>
+    intro Γ Α v w α β p c f he₀ he₁ hd hpc hcf hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw'
+    simp only [Value.ClosedIn] at hc'
+    simp only [Value.expandFn]
+    exact .resLoanDeadRight rfl rfl hd
+      (namespace_compat hρ hw'.2.2.1 hw'.2.2.2.1 (Value.ClosedIn.toLCv hc'.2.1)
+        (Value.ClosedIn.toLCv hc'.2.2.1) hpc)
+      (namespace_compat hρ hw'.2.2.2.1 hw'.2.2.2.2 (Value.ClosedIn.toLCv hc'.2.2.1)
+        (Value.ClosedIn.toLCv hc'.2.2.2.2) hcf)
+  case shrLoanSubsumed =>
+    intro Γ Α v w α β τ τ' he₀ he₁ hmem hl ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw
+    simp only [Value.ClosedIn] at hc
+    simp only [Value.expandFn]
+    exact .shrLoanSubsumed rfl rfl hmem hl (ih hw hw' hc.2 hc')
+  case box =>
+    intro Γ Α v w τ τ' he₀ he₁ ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn] at hc hc'
+    simp only [Value.expandFn]
+    exact .box rfl rfl (ih hw hw' hc hc')
+  case tuple =>
+    intro Γ Α v w vs ws he₀ he₁ hlen ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
+    simp only [Value.expandFn]
+    refine .tuple rfl rfl (by simpa using hlen) ?_
+    intro i hi
+    simp only [List.length_map] at hi
+    simpa only [List.getElem_map] using
+      ih i hi (hw _ (List.getElem_mem hi)) (hw' _ (List.getElem_mem (by omega)))
+        (hc _ (List.getElem_mem hi)) (hc' _ (List.getElem_mem (by omega)))
+  case bot =>
+    intro Γ Α v w τ τ_b he₀ he₁ hf hcb ih hw hw' hc hc'
+    subst he₀; subst he₁
+    simp only [Value.expandFn]
+    exact .bot rfl rfl (ih hw hc) (hcb.trans (hρ hw (Value.ClosedIn.toLCv hc)))
+  case mutLoanDeadLeft =>
+    intro Γ Α v w α τ τ' he₀ he₁ hd ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw
+    simp only [Value.ClosedIn] at hc
+    simp only [Value.expandFn]
+    exact .mutLoanDeadLeft rfl rfl hd (ih hw hw' hc.2 hc')
+  case shrLoanDeadLeft =>
+    intro Γ Α v w α τ τ' he₀ he₁ hd ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw
+    simp only [Value.ClosedIn] at hc
+    simp only [Value.expandFn]
+    exact .shrLoanDeadLeft rfl rfl hd (ih hw hw' hc.2 hc')
+  case mutLoanRight =>
+    intro Γ Α v w α τ τ' he₀ he₁ ht hf iht ihf hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw'
+    simp only [Value.ClosedIn] at hc'
+    simp only [Value.expandFn]
+    exact .mutLoanRight rfl rfl (iht hw hw' hc hc'.2) (ihf hw hc)
+  case mutLoanSame =>
+    intro Γ Α v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw'
+    simp only [Value.ClosedIn] at hc'
+    simp only [Value.expandFn]
+    exact .mutLoanSame rfl rfl (ih hw hw' hc hc'.2)
+  case shrLoanRight =>
+    intro Γ Α v w α τ τ' he₀ he₁ ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw'
+    simp only [Value.ClosedIn] at hc'
+    simp only [Value.expandFn]
+    exact .shrLoanRight rfl rfl (ih hw hw' hc hc'.2)
+  case adt =>
+    intro Γ Α v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hl hlen ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
+    simp only [Value.expandFn]
+    refine .adt rfl rfl hd hlenα hl (by simpa using hlen) ?_
+    intro i hi
+    simp only [List.length_map] at hi
+    simpa only [List.getElem_map] using
+      ih i hi (hw.2 _ (List.getElem_mem hi)) (hw'.2 _ (List.getElem_mem (by omega)))
+        (hc.2 _ (List.getElem_mem hi)) (hc'.2 _ (List.getElem_mem (by omega)))
+  case cons =>
+    intro Γ Α v w T n ts us vs ws he₀ he₁ hlent ht hlenv hv ih hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
+    simp only [Value.expandFn]
+    refine .cons rfl rfl hlent ht (by simpa using hlenv) ?_
+    intro i hi
+    simp only [List.length_map] at hi
+    simpa only [List.getElem_map] using
+      ih i hi (hw.2.2 _ (List.getElem_mem hi))
+        (hw'.2.2 _ (List.getElem_mem (by omega)))
+        (hc.2 _ (List.getElem_mem hi)) (hc'.2 _ (List.getElem_mem (by omega)))
+  case consAdt =>
+    intro Γ Α v w T T_d n αs ts us vs fs
+      he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hw hw' hc hc'
+    subst he₀; subst he₁; subst hf
+    have hargs := (Value.WellFormedL.adt_iff.mp hw').2
+    have hargsc : ∀ x ∈ us, x.LCv [] := by
+      have h := hc'
+      simp only [Value.ClosedIn, Values.LC_iff] at h
+      exact fun x hx => Value.ClosedIn.toLCv (h.2 x hx)
+    have hvals := (Value.WellFormedL.cons_iff.mp hw).2.2
+    have hlcv : ∀ x ∈ vs, x.ClosedIn [] := by
+      simp only [Value.ClosedIn, Values.LC_iff] at hc
+      exact hc.2
+    simp only [Value.expandFn]
+    refine .consAdt rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_
+    · intro i hi
+      simp only [List.getElem_map]
+      exact (ht i hi).trans (hρ (hargs _ (List.getElem_mem (by omega)))
+        (hargsc _ (List.getElem_mem (by omega))))
+    · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
+    · intro i hi
+      simp only [List.length_map] at hi
+      have hk : i < (T_d.fieldTypes n αs us).length := by omega
+      have hfield := TypeDecl.fieldTypes_wellFormed hD hd (hw'.toWF hc') i hk
+      have hren := ih i hi (hvals _ (List.getElem_mem hi)) hfield.toL
+        (hlcv _ (List.getElem_mem hi)) hfield.closed
+      have hbridge := (namespace_field_subtypes hD hρ hd hc' hw' hn i hk Γ Α).1
+      simpa only [List.getElem_map] using Subtype.transRule hren hbridge
+  case adtStruct =>
+    intro Γ Α v w T T_d αs ts us vs fs
+      he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hw hw' hc hc'
+    subst he₀; subst he₁; subst hf
+    have hargs := (Value.WellFormedL.adt_iff.mp hw).2
+    have hargsc : ∀ x ∈ ts, x.LCv [] := by
+      have h := hc
+      simp only [Value.ClosedIn, Values.LC_iff] at h
+      exact fun x hx => Value.ClosedIn.toLCv (h.2 x hx)
+    have hvals := (Value.WellFormedL.cons_iff.mp hw').2.2
+    have hlcv : ∀ x ∈ vs, x.ClosedIn [] := by
+      simp only [Value.ClosedIn, Values.LC_iff] at hc'
+      exact hc'.2
+    have hn : 0 < T_d.constructors.length := by omega
+    simp only [Value.expandFn]
+    refine .adtStruct rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_
+    · intro i hi
+      simp only [List.length_map] at hi
+      simp only [List.getElem_map]
+      exact (hρ (hargs _ (List.getElem_mem hi)) (hargsc _ (List.getElem_mem hi))).symm.trans
+        (ht i hi)
+    · simpa only [List.length_map, TypeDecl.fieldTypes] using hlenv
+    · intro i hi
+      have hk : i < (T_d.fieldTypes 0 αs ts).length := by
+        simpa only [TypeDecl.fieldTypes, List.length_map] using hi
+      have hfield := TypeDecl.fieldTypes_wellFormed hD hd (hw.toWF hc) i hk
+      have hren := ih i hk hfield.toL (hvals _ (List.getElem_mem (by omega))) hfield.closed
+        (hlcv _ (List.getElem_mem (by omega)))
+      have hbridge := (namespace_field_subtypes hD hρ hd hc hw hn i hk Γ Α).2
+      simpa only [List.getElem_map] using Subtype.transRule hbridge hren
+  case symbolicElim =>
+    intro Γ Α v w s l he₀ he₁ hw hw' hc hc'
+    subst he₀; subst he₁
+    simp only [Value.expandFn]
+    exact .symbolicElim rfl rfl
+  case symbolicSubtype =>
+    intro Γ Α v w s l l' he₀ he₁ ht ih hw hw' hc hc'
+    subst he₀; subst he₁
+    simp only [Value.expandFn]
+    exact .symbolicSubtype rfl rfl ht
+  case ifThenElse =>
+    intro Γ Α v w v₀ v₁ w₀ w₁ s he₀ he₁ h₀ h₁ ih₀ ih₁ hw hw' hc hc'
+    subst he₀; subst he₁
+    unfold_wfr hw hw'
+    simp only [Value.ClosedIn] at hc hc'
+    by_cases hs : gs = s
+    · subst s
+      cases gb with
+      | false =>
+          simpa only [Value.expandFn, ↓reduceIte, Bool.false_eq_true] using
+            ih₁ hw.2.2 hw'.2.2 hc.2 hc'.2
+      | true => simpa only [Value.expandFn, ↓reduceIte] using ih₀ hw.2.1 hw'.2.1 hc.1 hc'.1
+    · simp only [Value.expandFn, hs, ↓reduceIte]
+      exact .ifThenElse rfl rfl (ih₀ hw.2.1 hw'.2.1 hc.1 hc'.1) (ih₁ hw.2.2 hw'.2.2 hc.2 hc'.2)
+  case covariant =>
+    intro Γ v w ht ih hw hw' hc hc'
+    exact .covariant (ih hw hw' hc hc')
+  case contravariant =>
+    intro Γ v w ht ih hw hw' hc hc'
+    exact .contravariant (ih hw' hw hc' hc)
+  case invariant =>
+    intro Γ v w h₀ h₁ ih₀ ih₁ hw hw' hc hc'
+    exact .invariant (ih₀ hw hw' hc hc') (ih₁ hw' hw hc' hc)
+  case fVar =>
+    intro Γ Α inside v name he hf hw hc
+    subst he
+    simp only [Value.expandFn]
+    exact .var rfl hf
+  case fBox =>
+    intro Γ Α inside v τ he hf ih hw hc
+    subst he
+    unfold_wfr hw
+    simp only [Value.ClosedIn] at hc
+    simp only [Value.expandFn]
+    exact .box rfl (ih hw hc)
+  case fTuple =>
+    intro Γ Α inside v vs he hf ih hw hc
+    subst he
+    unfold_wfr hw
+    simp only [Value.ClosedIn, Values.LC_iff] at hc
+    simp only [Value.expandFn]
+    refine .tuple rfl ?_
+    intro i hi
+    simp only [List.length_map] at hi
+    simpa only [List.getElem_map] using
+      ih i hi (hw _ (List.getElem_mem hi)) (hc _ (List.getElem_mem hi))
+  case fLit =>
+    intro Γ Α inside v l he hw hc
+    subst he
+    simp only [Value.expandFn]
+    exact .lit rfl
+  case fMutBorrow =>
+    intro Γ Α inside v β p c he ht hf iht ihf hw hc
+    subst he
+    unfold_wfr hw
+    simp only [Value.ClosedIn] at hc
+    simp only [Value.expandFn]
+    exact .mutBorrow rfl (iht hw.2.2 hw.2.1 hc.2.2 hc.2.1) (ihf hw.2.2 hc.2.2)
+  case fShrBorrow =>
+    intro Γ Α inside v β τ he hw hc
+    subst he
+    simp only [Value.expandFn]
+    exact .shrBorrow rfl
+  case fMutLoan =>
+    intro Γ Α inside v β τ he hf hi ih hw hc
+    subst he
+    unfold_wfr hw
+    simp only [Value.ClosedIn] at hc
+    simp only [Value.expandFn]
+    exact .mutLoan rfl (ih hw hc.2) hi
+  case fShrLoan =>
+    intro Γ Α inside v β τ he hf hi ih hw hc
+    subst he
+    unfold_wfr hw
+    simp only [Value.ClosedIn] at hc
+    simp only [Value.expandFn]
+    exact .shrLoan rfl (ih hw hc.2) hi
+  case fResBorrow =>
+    intro Γ Α inside v α β p f he hf ih hw hc
+    subst he
+    unfold_wfr hw
+    simp only [Value.ClosedIn] at hc
+    have hf' := ih
+      (Value.WellFormedL.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2, hw.2.1⟩)
+      ⟨hc.2.2.1, hc.2.2.2, hc.2.1⟩
+    simp only [Value.expandFn] at hf' ⊢
+    exact .resBorrow rfl hf'
+  case fResLoan =>
+    intro Γ Α inside v α β p c f he hp hf ihp ihf hw hc
+    subst he
+    unfold_wfr hw
+    simp only [Value.ClosedIn] at hc
+    have hp' := ihp
+      (Value.WellFormedL.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩)
+      ⟨hc.1, hc.2.1, hc.2.2.1⟩
+    have hf' := ihf
+      (Value.WellFormedL.mutLoan_iff.mpr hw.2.2.2.2) ⟨hc.2.2.2.1, hc.2.2.2.2⟩
+    simp only [Value.expandFn] at hp' hf' ⊢
+    exact .resLoan rfl hp' hf'
+  case fAdt =>
+    intro Γ Α inside v T T_d αs ts he hd hlenα hlenτ hl hf ih hw hc
+    subst he
+    unfold_wfr hw
+    simp only [Value.ClosedIn, Values.LC_iff] at hc
+    simp only [Value.expandFn]
+    refine .adt rfl hd hlenα (by simpa using hlenτ) hl ?_
+    intro i hi hcf
+    simp only [List.length_map] at hi
+    simpa only [List.getElem_map] using
+      ih i hi hcf (hw.2 _ (List.getElem_mem hi)) (hc.2 _ (List.getElem_mem hi))
+  case fCons =>
+    intro Γ Α inside v T T_d n ts vs he hd hlenτ hn hlenυ hf ih hw hc
+    subst he
+    unfold_wfr hw
+    simp only [Value.ClosedIn, Values.LC_iff] at hc
+    simp only [Value.expandFn]
+    refine .cons rfl hd hlenτ hn (by simpa using hlenυ) ?_
+    intro i hi
+    simp only [List.length_map] at hi
+    simpa only [List.getElem_map] using
+      ih i hi (hw.2.2 _ (List.getElem_mem hi)) (hc.2 _ (List.getElem_mem hi))
+  case fStruct =>
+    intro Γ Α inside v T T_d αs ts fs he hd hlenα hlenτ hone hefields hf ih hw hc
+    subst he; subst hefields
+    have hargs := (Value.WellFormedL.adt_iff.mp hw).2
+    have hargsc : ∀ x ∈ ts, x.Closed := by
+      have h := hc
+      simp only [Value.ClosedIn, Values.LC_iff] at h
+      exact h.2
+    have hok := namespace_substWfOk hD hρ hlenτ hargs hargsc
+    have hn : 0 < T_d.constructors.length := by omega
+    simp only [Value.expandFn]
+    refine .struct rfl hd hlenα (by simpa using hlenτ) hone rfl ?_
+    intro i hi
+    have hk : i < (T_d.fieldTypes 0 αs ts).length := by
+      simpa only [TypeDecl.fieldTypes, List.length_map] using hi
+    have hfieldWf := TypeDecl.fieldTypes_wellFormed hD hd (hw.toWF hc) i hk
+    have hren := ih i hk hfieldWf.toL hfieldWf.closed
+    exact TypeDecl.fieldTypes_expand_forgettable gs gb hok hd hn i hk
+      (namespace_wellFormed hD hρ hfieldWf) hren
+  case fBot =>
+    intro Γ Α inside v τ he hw hc
+    subst he
+    simp only [Value.expandFn]
+    exact .bot rfl
+  case fSymbolic =>
+    intro Γ Α inside v s l he hw hc
+    subst he
+    simp only [Value.expandFn]
+    exact .symbolic rfl
+  case fIfThenElse =>
+    intro Γ Α inside v v₀ v₁ s he h₀ h₁ ih₀ ih₁ hw hc
+    subst he
+    unfold_wfr hw
+    simp only [Value.ClosedIn] at hc
+    by_cases hs : gs = s
+    · subst s
+      cases gb with
+      | false =>
+          simpa only [Value.expandFn, ↓reduceIte, Bool.false_eq_true] using ih₁ hw.2.2 hc.2
+      | true => simpa only [Value.expandFn, ↓reduceIte] using ih₀ hw.2.1 hc.1
+    · simp only [Value.expandFn, hs, ↓reduceIte]
+      exact .ifThenElse rfl (ih₀ hw.2.1 hc.1) (ih₁ hw.2.2 hc.2)
+  case fnPtr =>
+    intro Γ Γ' Α v w n C C' τs τs' τ τ' βs he₀ he₁ hlen hfr hC' hΓ' hC hsat hs h ihs ih hw hw' hc hc'
+    subst he₀; subst he₁
+    have hβ : (βs.map some).length = n := by rw [List.length_map]; exact hfr.1
+    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hc).mp hw
+    obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 hc').mp hw'
+    simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
+    have hex : ∀ (C : List LftVarConstraint) (τs : List Value) (τ : Value),
+        Value.fnPtr n C (τs.map (Value.expandFn gs gb)) (τ.expandFn gs gb) =
+          (Value.fnPtr n C τs τ).expandFn gs gb := fun _ _ _ => by
+      simp only [Value.expandFn]
+    simp only [Value.expandFn]
+    refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen) ?_ hC' hΓ' hC hsat ?_ ?_
+    · rw [hex, hex]
+      refine hfr.mono (fun x hx => ?_)
+      simp only [Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · exact Or.inl (Or.inl hx)
+      · exact Or.inl (Or.inr (Value.allLifetimes_expand gs gb _ x hx))
+      · exact Or.inr (Value.allLifetimes_expand gs gb _ x hx)
+    · intro k hk
+      simp only [List.length_map] at hk
+      have hk' : k < τs'.length := by omega
+      simp only [List.getElem_map, Value.openBody, ← Value.openLft_expand]
+      exact ihs k hk (hwf' _ (List.getElem_mem hk')) (hwf _ (List.getElem_mem hk))
+        (Value.LC_openBody hβ (hc'.2.1 _ (List.getElem_mem hk')))
+        (Value.LC_openBody hβ (hc.2.1 _ (List.getElem_mem hk)))
+    · simp only [Value.openBody, ← Value.openLft_expand]
+      exact ih hw₀ hw₀' (Value.LC_openBody hβ hc.2.2) (Value.LC_openBody hβ hc'.2.2)
+  case fFnPtr =>
+    intro Γ Α inside v n C τs τ he hw hc
+    subst he
+    simp only [Value.expandFn]
+    exact .fnPtr rfl
 
 theorem SharedSubtype.expand_of_compat
     (hD : D.WellFormed)
     (hρ : ∀ {Δ : TyVarCtx} {τ : Value},
       τ.WellFormedL D Δ → τ.LCv [] → Compat D τ (τ.expandFn gs gb))
     {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
-    (h : SharedSubtype D Δ Γ v w) (hw : v.WellFormedL D Δ)
-    (hcv : v.LCv []) (hcw : w.LCv []) :
+    (h : SharedSubtype D Δ Γ v w) (hw : v.WellFormedL D Δ) (hcv : v.Closed) :
     SharedSubtype D Δ Γ (v.expandFn gs gb) (w.expandFn gs gb) := by
-  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
-     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
-     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
-     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
-     or nothing) into this statement's callers and restore the proof (git history:
-     commit ee33eda2). -/
-  sorry
+  have hcw := (h.closed_iff hD).mp hcv
+  have hmain := (subtypeBlock_expand hD hρ).1 h hw ((h.wellFormedL_iff hD hcv).mp hw) hcv hcw
+  rwa [Value.sanitize_of_LC v [] hcv, Value.sanitize_of_LC w [] hcw] at hmain
 
 theorem Subtype.expand_of_compat
     (hD : D.WellFormed)
     (hρ : ∀ {Δ : TyVarCtx} {τ : Value},
       τ.WellFormedL D Δ → τ.LCv [] → Compat D τ (τ.expandFn gs gb))
     {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v w : Value}
-    (h : Subtype D Δ Γ Α v w) (hw : v.WellFormedL D Δ)
-    (hcv : v.LCv []) (hcw : w.LCv []) :
+    (h : Subtype D Δ Γ Α v w) (hw : v.WellFormedL D Δ) (hcv : v.Closed) :
     Subtype D Δ Γ Α (v.expandFn gs gb) (w.expandFn gs gb) := by
-  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
-     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
-     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
-     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
-     or nothing) into this statement's callers and restore the proof (git history:
-     commit ee33eda2). -/
-  sorry
+  have hcw := (h.closed_iff hD).mp hcv
+  have hmain := (subtypeBlock_expand hD hρ).2.1 h hw ((h.wellFormedL_iff hD hcv).mp hw) hcv hcw
+  rwa [Value.sanitize_of_LC v [] hcv, Value.sanitize_of_LC w [] hcw] at hmain
 
 theorem Forgettable.expand_of_compat
     (hD : D.WellFormed)
     (hρ : ∀ {Δ : TyVarCtx} {τ : Value},
       τ.WellFormedL D Δ → τ.LCv [] → Compat D τ (τ.expandFn gs gb))
     {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value}
-    (h : Forgettable D Δ Γ Α inside v) (hw : v.WellFormedL D Δ) (hc : v.LCv []) :
+    (h : Forgettable D Δ Γ Α inside v) (hw : v.WellFormedL D Δ) (hc : v.Closed) :
     Forgettable D Δ Γ Α inside (v.expandFn gs gb) := by
-  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
-     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
-     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
-     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
-     or nothing) into this statement's callers and restore the proof (git history:
-     commit ee33eda2). -/
-  sorry
+  have hmain := (subtypeBlock_expand hD hρ).2.2 h hw hc
+  rwa [Value.sanitize_of_LC v [] hc] at hmain
 
 end ExpandTransport
 
@@ -818,46 +1600,26 @@ theorem Compat.expandFn {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
     well-formed types closed outside their layout annotations. -/
 theorem SharedSubtype.expandRec {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value} (s : SymbolId) (b : Bool)
-    (h : SharedSubtype D Δ Γ v w) (hw : v.WellFormedL D Δ)
-    (hcv : v.LCv []) (hcw : w.LCv []) :
-    SharedSubtype D Δ Γ (v.expandFn s b) (w.expandFn s b) := by
-  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
-     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
-     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
-     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
-     or nothing) into this statement's callers and restore the proof (git history:
-     commit ee33eda2). -/
-  sorry
+    (h : SharedSubtype D Δ Γ v w) (hw : v.WellFormedL D Δ) (hcv : v.Closed) :
+    SharedSubtype D Δ Γ (v.expandFn s b) (w.expandFn s b) :=
+  h.expand_of_compat hD (fun hw hlc => (Value.compat_expandRec s b _ hw hlc).symm) hw hcv
 
 /-- **Simplification preserves subtyping** between structurally well-formed
     types closed outside their layout annotations. -/
 theorem Subtype.expandRec {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v w : Value} (s : SymbolId) (b : Bool)
-    (h : Subtype D Δ Γ Α v w) (hw : v.WellFormedL D Δ)
-    (hcv : v.LCv []) (hcw : w.LCv []) :
-    Subtype D Δ Γ Α (v.expandFn s b) (w.expandFn s b) := by
-  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
-     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
-     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
-     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
-     or nothing) into this statement's callers and restore the proof (git history:
-     commit ee33eda2). -/
-  sorry
+    (h : Subtype D Δ Γ Α v w) (hw : v.WellFormedL D Δ) (hcv : v.Closed) :
+    Subtype D Δ Γ Α (v.expandFn s b) (w.expandFn s b) :=
+  h.expand_of_compat hD (fun hw hlc => (Value.compat_expandRec s b _ hw hlc).symm) hw hcv
 
 /-- **Simplification preserves forgettability** of structurally well-formed
     types closed outside their layout annotations. -/
 theorem Forgettable.expandRec {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value}
     (s : SymbolId) (b : Bool)
-    (h : Forgettable D Δ Γ Α inside v) (hw : v.WellFormedL D Δ) (hc : v.LCv []) :
-    Forgettable D Δ Γ Α inside (v.expandFn s b) := by
-  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
-     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
-     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
-     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
-     or nothing) into this statement's callers and restore the proof (git history:
-     commit ee33eda2). -/
-  sorry
+    (h : Forgettable D Δ Γ Α inside v) (hw : v.WellFormedL D Δ) (hc : v.Closed) :
+    Forgettable D Δ Γ Α inside (v.expandFn s b) :=
+  h.expand_of_compat hD (fun hw hlc => (Value.compat_expandRec s b _ hw hlc).symm) hw hc
 
 /-- Field types instantiated at simplified arguments are subtypes, both ways, of
     the simplified field types. -/
@@ -890,12 +1652,22 @@ theorem TypeDecl.fieldTypes_expand_subtypesRec {D : DeclCtx} (hD : D.WellFormed)
     Subtype D Δ Γ Α ((T_d.fieldTypes n αs τs)[k].expandFn s b)
         ((T_d.fieldTypes n αs (τs.map (Value.expandFn s b)))[k]'(by
           simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
-  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
-     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
-     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
-     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
-     or nothing) into this statement's callers and restore the proof (git history:
-     commit ee33eda2). -/
-  sorry
+  have hρ : ∀ {Δ : TyVarCtx} {τ : Value}, τ.WellFormedL D Δ → τ.LCv [] →
+      Compat D τ (τ.expandFn s b) := fun hw hlc => (Value.compat_expandRec s b _ hw hlc).symm
+  obtain ⟨⟨U_d, hu, hlenα, hlenτ⟩, hargs⟩ := Value.WellFormedL.adt_iff.mp hw
+  have heq := hd.unique hu
+  subst U_d
+  have hok := namespace_substWfOk hD hρ hlenτ hargs hτs
+  have hfield := TypeDecl.fieldTypes_wellFormedL (n := n) hD hd hw k hk
+  have hw' : (Value.adt T (αs.map LftVar.ofOpt) (τs.map (Value.expandFn s b))).WellFormedL D Δ :=
+    Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, hlenα, hok.len'⟩, hok.args'⟩
+  have hfield' := TypeDecl.fieldTypes_wellFormedL hD hd hw' k
+    (by simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
+  have hlc' := TypeDecl.fieldTypes_getElem_closed (n := n) (αs := αs) hD hd
+    (Values.LC_iff.mpr hτs) k hk
+  exact ((TypeDecl.fieldTypes_expand_layoutEquivalent s b hok hd hn k hk).subtypeRecV
+    hD Δ Γ Α (Value.ClosedIn.expandFn s b hlc')
+    (TypeDecl.fieldTypes_getElem_closed hD hd hok.closedArgs' k _)
+    (namespace_wellFormedL hD hρ hfield hlc') hfield').1
 
 end BorrowCheck.BC

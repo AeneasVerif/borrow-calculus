@@ -27,7 +27,7 @@ theorem Value.LayoutEquivalent.symm {D : DeclCtx} {v w : Value}
         hlenv.symm (fun i hi => ih i (by omega))
   | bot hv hw hc => exact .bot hw hv hc.symm
   | fnPtr hv hw hlen hs h ihs ih =>
-      exact .fnPtr hw hv hlen.symm (fun i hi => ihs i (by omega)) ih
+      exact .fnPtr hw hv hlen.symm (fun βs hβ i hi => ihs βs hβ i (by omega)) ih
   | ifThenElse hv hw ha hb iha ihb => exact .ifThenElse hw hv iha ihb
 
 theorem Value.LayoutEquivalent.trans {D : DeclCtx} {v w u : Value}
@@ -142,8 +142,9 @@ theorem Value.LayoutEquivalent.trans {D : DeclCtx} {v w u : Value}
       | refl he => exact .fnPtr rfl he.symm hlen hs h
       | fnPtr he hu hlen' hs' h' =>
           cases he
-          exact .fnPtr rfl hu (hlen.trans hlen') (fun i hi => ihs i hi (hs' i (by omega)))
-            (ih h')
+          exact .fnPtr rfl hu (hlen.trans hlen')
+            (fun βs hβ i hi => ihs βs hβ i hi (hs' βs hβ i (by omega)))
+            (fun βs hβ => ih βs hβ (h' βs hβ))
       | tuple he | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he
       | resBorrow he | resLoan he | box he | adt he | cons he | bot he
       | ifThenElse he => cases he
@@ -210,9 +211,16 @@ theorem Value.LayoutEquivalent.symbols {D : DeclCtx} {v w : Value}
   | bot hv hw hc =>
       subst hv; subst hw
       simp only [Value.symbols]
-  | fnPtr hv hw hlen hs h ihs ih =>
+  | @fnPtr _ _ n _ τs τs' τ τ' hv hw hlen hs h ihs ih =>
       subst hv; subst hw
-      simp only [Value.symbols, ih, fold_symbols_eq hlen ihs]
+      have hγ : (List.replicate n Lifetime.static).length = n := List.length_replicate
+      have ho : ∀ x : Value,
+          (x.openBody ((List.replicate n Lifetime.static).map some)).symbols = x.symbols :=
+        fun x => Value.symbols_openLft _ x 0
+      have ihs' : ∀ i (hi : i < τs.length), τs[i].symbols = (τs'[i]'(hlen ▸ hi)).symbols :=
+        fun i hi => by simpa only [ho] using ihs _ hγ i hi
+      have ih' : τ.symbols = τ'.symbols := by simpa only [ho] using ih _ hγ
+      simp only [Value.symbols, ih', fold_symbols_eq hlen ihs']
   | ifThenElse hv hw ha hb iha ihb =>
       subst hv; subst hw
       simp only [Value.symbols, iha, ihb]

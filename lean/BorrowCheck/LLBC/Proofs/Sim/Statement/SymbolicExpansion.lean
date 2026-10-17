@@ -23,16 +23,18 @@ theorem metadata_compat {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     with expansion (which need not commute on type-variable images). -/
 theorem metadata_layout {D : BC.DeclCtx} {Δ : TyVarCtx} {τ w : BC.Value}
     (hD : D.WellFormed) (hw : τ.WellFormedV D Δ.toBC)
-    (h : BC.Compat D (τ.subst Δ.layoutSubst) w) (s : SymbolId) (b : Bool) :
+    (h : BC.Compat D (τ.subst Δ.layoutSubst) w) (s : SymbolId) (b : Bool)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     BC.Compat D ((τ.expandFn s b).subst Δ.layoutSubst) w := by
   have hc := metadata_compat s b τ hw
-  exact (Call.compat_subst hD hw.toL.arityOk hc.symm).symm.trans h
+  exact (Call.compat_layout hD hw.toL.arityOk hc.symm).symm.trans h
 
 /-- Runtime expansion retains the actual payload, independently of its stored
     conditional bit, and therefore retains the exact raw LLBC representation. -/
 theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
     (hD : D.WellFormed) (hw : v.WeakWellFormed D Δ) (h : ToLLBC D Δ v w)
-    (s : SymbolId) (b : Bool) : ToLLBC D Δ (v.expandFn s b) w := by
+    (s : SymbolId) (b : Bool)
+    (hΔc : Δ.TypesClosed := by types_closed) : ToLLBC D Δ (v.expandFn s b) w := by
   induction h with
   | lit hv he =>
       subst hv
@@ -198,7 +200,8 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
     binding's exact LLBC value. -/
 theorem envToLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {Ω_l : LLBC.Env}
     (hD : D.WellFormed) (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
-    (h : EnvToLLBC D Δ Ω Ω_l) (s : SymbolId) (b : Bool) :
+    (h : EnvToLLBC D Δ Ω Ω_l) (s : SymbolId) (b : Bool)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     EnvToLLBC D Δ (Ω.expandFn s b) Ω_l := by
   induction h with
   | empty he hl =>

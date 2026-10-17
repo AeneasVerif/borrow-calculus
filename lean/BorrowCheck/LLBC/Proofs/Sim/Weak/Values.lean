@@ -368,7 +368,7 @@ theorem SharedSubtypeVT.compatible_from_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : v.WeakWellFormed D Δ) (hs : SharedSubtypeVT D Δ Γ v τ)
     (he : ToLLBC D Δ v w) : w.Compatible D (τ.subst Δ.layoutSubst) := by
   obtain ⟨μ, hl, hc⟩ := hw.layout_toLLBC hD hΔ he
-  exact ⟨μ, hl, hc.trans (Call.compat_subst hD hw.toBC.arityOk (hs.toBC_compat_weak hD hw))⟩
+  exact ⟨μ, hl, hc.trans (Call.compat_layout hD hw.toBC.arityOk (hs.toBC_compat_weak hD hw))⟩
 
 theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v v' : Value} (h : Copy D Δ Γ v v') (hD : D.WellFormed)

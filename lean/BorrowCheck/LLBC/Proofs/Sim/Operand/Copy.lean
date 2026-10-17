@@ -18,7 +18,7 @@ private theorem copy_list_witness {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Copy preserves arbitrary supplied target layouts, including the SB view adjustment. -/
 theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v v' : Value} (h : Copy D Δ Γ v v') :
+    {v v' : Value} (hΔc : Δ.TypesClosed) (h : Copy D Δ Γ v v') :
     D.WellFormed → ∀ {w : LLBC.Value},
       v.WeakWellFormed D Δ → ToLLBC D Δ v w →
       ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ v' w' := by
@@ -67,9 +67,9 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ_w, rfl, hAnn⟩ := he
       obtain ⟨hcurrent, hw₀, hwcur⟩ := hw
-      have hc := Call.compat_subst (σ := Δ.layoutSubst) hD hw₀.arityOk
+      have hc := Call.compat_layout (Δ := Δ) hD hw₀.arityOk
         hcurrent
-      have hc' := Call.compat_subst (σ := Δ.layoutSubst) hD hw₀.arityOk
+      have hc' := Call.compat_layout (Δ := Δ) hD hw₀.arityOk
         (hsub.toCompatRec hD hw₀.toL)
       exact ⟨.shrBorrow ℓ τ_w, .shrBorrow rfl rfl (.refl rfl),
         .shrBorrow rfl (hc'.symm.trans (hc.trans hAnn)) rfl⟩
@@ -127,7 +127,7 @@ theorem _root_.BorrowCheck.LLBC.SimInv.copy_toLLBC {D : BC.DeclCtx} {Δ : TyVarC
     (hinv : LLBC.SimInv D Δ Γ Ω) (hr : EnvRead Ω π v)
     (hc : Copy D Δ Γ v v') (he : ToLLBC D Δ v w) :
     ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ v' w' := by
-  exact hc.toLLBC hinv.1.declsWf (hinv.1.read hr) he
+  exact Copy.toLLBC hinv.1.tyVarsWf.typesClosed hc hinv.1.declsWf (hinv.1.read hr) he
 
 end BorrowCheck.LLBCA
 

@@ -9,16 +9,18 @@ namespace BorrowCheck.LLBCA
 
 private theorem repr_annotation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {τ τ' τ_l : BC.Value} (hD : D.WellFormed) (hw : τ.WellFormedL D Δ.toBC)
-    (hc : BC.Compat D τ τ') (hr : BC.Compat D (τ.subst Δ.layoutSubst) τ_l) :
+    (hc : BC.Compat D τ τ') (hr : BC.Compat D (τ.subst Δ.layoutSubst) τ_l)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     BC.Compat D (τ'.subst Δ.layoutSubst) τ_l :=
-  (Call.compat_subst hD hw.arityOk hc).symm.trans hr
+  (Call.compat_layout hD hw.arityOk hc).symm.trans hr
 
 mutual
 
 theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v v' : Value} {w : LLBC.Value}
     (h : EqModComp D v v') (hD : D.WellFormed)
-    (hw : v.WeakWellFormed D Δ) (hr : ToLLBC D Δ v w) : ToLLBC D Δ v' w := by
+    (hw : v.WeakWellFormed D Δ) (hr : ToLLBC D Δ v w)
+    (hΔc : Δ.TypesClosed := by types_closed) : ToLLBC D Δ v' w := by
   cases h with
   | ifThenElse hv hv' hi hc =>
       subst v; subst v'
@@ -158,7 +160,8 @@ termination_by sizeOf v
 theorem EqModCompList.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     {vs vs' : List Value} {ws : List LLBC.Value}
     (h : EqModCompList D vs vs') (hD : D.WellFormed)
-    (hw : Values.WeakWellFormed D Δ vs) (hr : List.Forall₂ (ToLLBC D Δ) vs ws) :
+    (hw : Values.WeakWellFormed D Δ vs) (hr : List.Forall₂ (ToLLBC D Δ) vs ws)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     List.Forall₂ (ToLLBC D Δ) vs' ws := by
   cases h with
   | nil hv hv' => subst vs; subst vs'; cases hr; exact .nil
@@ -174,7 +177,8 @@ theorem EnvEqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env}
     (h : EnvEqModComp D Ω Ω') (hD : D.WellFormed)
     (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
-    (hr : EnvToLLBC D Δ Ω Ω_l) : EnvToLLBC D Δ Ω' Ω_l := by
+    (hr : EnvToLLBC D Δ Ω Ω_l)
+    (hΔc : Δ.TypesClosed := by types_closed) : EnvToLLBC D Δ Ω' Ω_l := by
   induction h generalizing Ω_l with
   | empty hΩ hΩ' =>
       subst hΩ; subst hΩ'

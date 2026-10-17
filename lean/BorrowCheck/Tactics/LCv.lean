@@ -70,7 +70,7 @@ private def lcvRelations : List (Name × Name) :=
 private def lcvClosedLemmas : List Name :=
   [`BorrowCheck.BC.TypeDecl.fieldTypes_getElem_closed, `BorrowCheck.BC.Value.ClosedIn.substSymbols,
     `BorrowCheck.BC.Value.Closed.substDecl_ofOpt, `BorrowCheck.BC.Value.ClosedIn.expandFn,
-    `BorrowCheck.BC.Values.ClosedIn.map_substSymbols]
+    `BorrowCheck.BC.Values.ClosedIn.map_substSymbols, `BorrowCheck.LLBCA.latestFuture_closedIn]
 
 private def isLcvHead (e : Expr) : Bool :=
   match e.getAppFn with

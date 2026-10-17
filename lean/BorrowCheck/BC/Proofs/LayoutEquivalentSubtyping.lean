@@ -75,11 +75,18 @@ inductive Value.LayoutEquivalent (D : DeclCtx) : Value → Value → Prop where
   | bot {v w a b} :
       v = .bot a → w = .bot b →
       Compat D a b → LayoutEquivalent D v w
+  /- The components of function pointers are compared after opening the binder,
+     at every choice of opening lifetimes (as `Compat-FnPtr` does): under the
+     binder the layout annotations are not closed, and compatibility is only
+     meaningful between closed types. -/
   | fnPtr {v w n C τs τs' τ τ'} :
       v = .fnPtr n C τs τ → w = .fnPtr n C τs' τ' →
       (hlen : τs.length = τs'.length) →
-      (∀ i (hi : i < τs.length), LayoutEquivalent D τs[i] τs'[i]) →
-      LayoutEquivalent D τ τ' → LayoutEquivalent D v w
+      (∀ βs : List Lifetime, βs.length = n → ∀ i (hi : i < τs.length),
+        LayoutEquivalent D (τs[i].openBody (βs.map some)) (τs'[i].openBody (βs.map some))) →
+      (∀ βs : List Lifetime, βs.length = n →
+        LayoutEquivalent D (τ.openBody (βs.map some)) (τ'.openBody (βs.map some))) →
+      LayoutEquivalent D v w
   | ifThenElse {v w s v₀ v₁ w₀ w₁} :
       v = .ifThenElse s v₀ v₁ → w = .ifThenElse s w₀ w₁ →
       LayoutEquivalent D v₀ w₀ → LayoutEquivalent D v₁ w₁ →
@@ -331,15 +338,200 @@ theorem Value.LayoutEquivalent.openLft' {D : DeclCtx} (hD : D.WellFormed) {v w :
       subst he₀; subst he₁
       intro k βs
       simp only [Value.openLft]
-      refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen) (fun i hi => ?_)
-        (ih (k + 1) βs)
-      simp only [List.getElem_map]
-      exact ihs i (by simpa only [List.length_map] using hi) (k + 1) βs
+      refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen)
+        (fun γs hγ i hi => ?_) (fun γs hγ => ?_)
+      · simp only [List.getElem_map, Value.openBody]
+        rw [Value.openLft_comm _ _ _ (by omega : k + 1 ≠ 0),
+          Value.openLft_comm _ _ _ (by omega : k + 1 ≠ 0)]
+        exact ihs γs hγ i (by simpa only [List.length_map] using hi) (k + 1) βs
+      · simp only [Value.openBody]
+        rw [Value.openLft_comm _ _ _ (by omega : k + 1 ≠ 0),
+          Value.openLft_comm _ _ _ (by omega : k + 1 ≠ 0)]
+        exact ih γs hγ (k + 1) βs
   | ifThenElse he₀ he₁ _ _ ih₀ ih₁ =>
       subst he₀; subst he₁
       intro k βs
       simp only [Value.openLft]
       exact .ifThenElse rfl rfl (ih₀ k βs) (ih₁ k βs)
+
+/-- A renaming sending a list of distinct lifetimes to any list of the same length,
+    and agreeing with a given renaming elsewhere. -/
+theorem Lifetime.exists_renaming_list {ηs γs : List Lifetime} (hnd : ηs.Nodup)
+    (hlen : ηs.length = γs.length) (ρ : Lifetime → Lifetime) :
+    ∃ ρ' : Lifetime → Lifetime, (∀ x, x ∉ ηs → ρ' x = ρ x) ∧ ηs.map ρ' = γs := by
+  classical
+  refine ⟨fun x => if h : x ∈ ηs then
+      γs[ηs.idxOf x]'(by rw [← hlen]; exact List.idxOf_lt_length_iff.mpr h) else ρ x,
+    fun x hx => by simp only [hx, dite_false], ?_⟩
+  apply List.ext_getElem (by simp [hlen])
+  intro i h₁ h₂
+  simp only [List.getElem_map, dif_pos (List.getElem_mem _)]
+  congr 1
+  exact hnd.idxOf_getElem i _
+
+/-- Opening a renamed function-pointer component at arbitrary lifetimes is
+    renaming its opening at fresh lifetimes. -/
+private theorem Value.substLifetimes_openBody_fresh {ρ ρ' : Lifetime → Lifetime}
+    {ηs γs : List Lifetime} (hρ' : ∀ x, x ∉ ηs → ρ' x = ρ x) (hmap : ηs.map ρ' = γs)
+    {x : Value} (hx : ∀ a ∈ x.allLifetimes, a ∉ ηs) :
+    (x.substLifetimes ρ).openBody (γs.map some) =
+      (x.openBody (ηs.map some)).substLifetimes ρ' := by
+  rw [Value.substLifetimes_openBody, hmap,
+    Value.substLifetimes_congr x (fun a ha => hρ' a (hx a ha))]
+
+/-- **Layout equivalence is preserved by renaming the free lifetimes.** -/
+theorem Value.LayoutEquivalent.substLifetimes {D : DeclCtx} {v w : Value}
+    (h : LayoutEquivalent D v w) :
+    ∀ ρ : Lifetime → Lifetime, LayoutEquivalent D (v.substLifetimes ρ) (w.substLifetimes ρ) := by
+  induction h with
+  | refl he => subst he; intro ρ; exact .refl rfl
+  | tuple he₀ he₁ hlen _ ih =>
+      subst he₀; subst he₁
+      intro ρ
+      simp only [Value.substLifetimes]
+      refine .tuple rfl rfl (by simpa only [List.length_map] using hlen) (fun i hi => ?_)
+      simp only [List.getElem_map]
+      exact ih i (by simpa only [List.length_map] using hi) ρ
+  | mutBorrow he₀ he₁ _ _ ihp ihc =>
+      subst he₀; subst he₁
+      intro ρ
+      simp only [Value.substLifetimes]
+      exact .mutBorrow rfl rfl (ihp ρ) (ihc ρ)
+  | shrBorrow he₀ he₁ _ ih =>
+      subst he₀; subst he₁
+      intro ρ
+      simp only [Value.substLifetimes]
+      exact .shrBorrow rfl rfl (ih ρ)
+  | mutLoan he₀ he₁ _ ih =>
+      subst he₀; subst he₁
+      intro ρ
+      simp only [Value.substLifetimes]
+      exact .mutLoan rfl rfl (ih ρ)
+  | shrLoan he₀ he₁ _ ih =>
+      subst he₀; subst he₁
+      intro ρ
+      simp only [Value.substLifetimes]
+      exact .shrLoan rfl rfl (ih ρ)
+  | resBorrow he₀ he₁ _ _ ihp ihf =>
+      subst he₀; subst he₁
+      intro ρ
+      simp only [Value.substLifetimes]
+      exact .resBorrow rfl rfl (ihp ρ) (ihf ρ)
+  | resLoan he₀ he₁ _ _ _ ihp ihc ihf =>
+      subst he₀; subst he₁
+      intro ρ
+      simp only [Value.substLifetimes]
+      exact .resLoan rfl rfl (ihp ρ) (ihc ρ) (ihf ρ)
+  | box he₀ he₁ _ ih =>
+      subst he₀; subst he₁
+      intro ρ
+      simp only [Value.substLifetimes]
+      exact .box rfl rfl (ih ρ)
+  | adt he₀ he₁ hd hlen _ ih =>
+      subst he₀; subst he₁
+      intro ρ
+      simp only [Value.substLifetimes]
+      refine .adt rfl rfl hd (by simpa only [List.length_map] using hlen) (fun i hi => ?_)
+      simp only [List.getElem_map]
+      exact ih i (by simpa only [List.length_map] using hi) ρ
+  | cons he₀ he₁ hlenτ ht hlen _ ih =>
+      subst he₀; subst he₁
+      intro ρ
+      simp only [Value.substLifetimes]
+      refine .cons rfl rfl (by simpa only [List.length_map] using hlenτ) (fun i hi => ?_)
+        (by simpa only [List.length_map] using hlen) (fun i hi => ?_)
+      · simp only [List.getElem_map]
+        exact Compat.substLifetimes ρ (ht i (by simpa only [List.length_map] using hi))
+      · simp only [List.getElem_map]
+        exact ih i (by simpa only [List.length_map] using hi) ρ
+  | bot he₀ he₁ hc =>
+      subst he₀; subst he₁
+      intro ρ
+      simp only [Value.substLifetimes]
+      exact .bot rfl rfl (Compat.substLifetimes ρ hc)
+  | @fnPtr _ _ n C τs τs' τ τ' he₀ he₁ hlen _ _ ihs ih =>
+      subst he₀; subst he₁
+      intro ρ
+      obtain ⟨ηs, hlenη, hnd, hfr⟩ := Lifetime.exists_fresh_list
+        ((Value.fnPtr n C τs τ).allLifetimes ∪ (Value.fnPtr n C τs' τ').allLifetimes) n
+      have hcomp : ∀ (X : List Value) (y : Value), ∀ x ∈ X,
+          ∀ a ∈ x.allLifetimes, a ∈ (Value.fnPtr n C X y).allLifetimes := by
+        intro X y x hx a ha
+        simp only [Value.allLifetimes, Finset.mem_union]
+        exact Or.inl (Or.inr (Values.mem_foldl_allLifetimes hx ha))
+      have hret : ∀ (X : List Value) (y : Value), ∀ a ∈ y.allLifetimes,
+          a ∈ (Value.fnPtr n C X y).allLifetimes := by
+        intro X y a ha
+        simp only [Value.allLifetimes, Finset.mem_union]
+        exact Or.inr ha
+      have hfr₀ : ∀ a, a ∈ (Value.fnPtr n C τs τ).allLifetimes → a ∉ ηs :=
+        fun a ha haη => hfr a haη (Finset.mem_union_left _ ha)
+      have hfr₁ : ∀ a, a ∈ (Value.fnPtr n C τs' τ').allLifetimes → a ∉ ηs :=
+        fun a ha haη => hfr a haη (Finset.mem_union_right _ ha)
+      simp only [Value.substLifetimes]
+      refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen)
+        (fun γs hγ i hi => ?_) (fun γs hγ => ?_)
+      · obtain ⟨ρ', hρ', hmap⟩ := Lifetime.exists_renaming_list hnd (hlenη.trans hγ.symm) ρ
+        have hi' : i < τs.length := by simpa only [List.length_map] using hi
+        simp only [List.getElem_map]
+        rw [Value.substLifetimes_openBody_fresh hρ' hmap
+            (fun a ha => hfr₀ a (hcomp _ _ _ (List.getElem_mem hi') a ha)),
+          Value.substLifetimes_openBody_fresh hρ' hmap
+            (fun a ha => hfr₁ a (hcomp _ _ _ (List.getElem_mem (hlen ▸ hi')) a ha))]
+        exact ihs ηs hlenη i hi' ρ'
+      · obtain ⟨ρ', hρ', hmap⟩ := Lifetime.exists_renaming_list hnd (hlenη.trans hγ.symm) ρ
+        rw [Value.substLifetimes_openBody_fresh hρ' hmap (fun a ha => hfr₀ a (hret _ _ a ha)),
+          Value.substLifetimes_openBody_fresh hρ' hmap (fun a ha => hfr₁ a (hret _ _ a ha))]
+        exact ih ηs hlenη ρ'
+  | ifThenElse he₀ he₁ _ _ ih₀ ih₁ =>
+      subst he₀; subst he₁
+      intro ρ
+      simp only [Value.substLifetimes]
+      exact .ifThenElse rfl rfl (ih₀ ρ) (ih₁ ρ)
+
+/-- The function-pointer rule of layout equivalence from its components opened at
+    some lifetimes fresh for both pointers. -/
+theorem Value.LayoutEquivalent.fnPtr_fresh {D : DeclCtx} {n : Nat}
+    {C : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
+    (hlen : τs.length = τs'.length) (ηs : List Lifetime) (hlenη : ηs.length = n)
+    (hnd : ηs.Nodup)
+    (hfr : ∀ a ∈ ηs, a ∉ (Value.fnPtr n C τs τ).allLifetimes ∪
+      (Value.fnPtr n C τs' τ').allLifetimes)
+    (hs : ∀ i (hi : i < τs.length), LayoutEquivalent D (τs[i].openBody (ηs.map some))
+      ((τs'[i]'(hlen ▸ hi)).openBody (ηs.map some)))
+    (hτ : LayoutEquivalent D (τ.openBody (ηs.map some)) (τ'.openBody (ηs.map some))) :
+    LayoutEquivalent D (.fnPtr n C τs τ) (.fnPtr n C τs' τ') := by
+  have hcomp : ∀ (X : List Value) (y : Value), ∀ x ∈ X,
+      ∀ a ∈ x.allLifetimes, a ∈ (Value.fnPtr n C X y).allLifetimes := by
+    intro X y x hx a ha
+    simp only [Value.allLifetimes, Finset.mem_union]
+    exact Or.inl (Or.inr (Values.mem_foldl_allLifetimes hx ha))
+  have hret : ∀ (X : List Value) (y : Value), ∀ a ∈ y.allLifetimes,
+      a ∈ (Value.fnPtr n C X y).allLifetimes := by
+    intro X y a ha
+    simp only [Value.allLifetimes, Finset.mem_union]
+    exact Or.inr ha
+  have hfr₀ : ∀ a, a ∈ (Value.fnPtr n C τs τ).allLifetimes → a ∉ ηs :=
+    fun a ha haη => hfr a haη (Finset.mem_union_left _ ha)
+  have hfr₁ : ∀ a, a ∈ (Value.fnPtr n C τs' τ').allLifetimes → a ∉ ηs :=
+    fun a ha haη => hfr a haη (Finset.mem_union_right _ ha)
+  have hid : ∀ x : Value, x.substLifetimes id = x := fun x =>
+    Value.substLifetimes_eq_self (fun _ _ => rfl)
+  refine .fnPtr rfl rfl hlen (fun γs hγ i hi => ?_) (fun γs hγ => ?_)
+  · obtain ⟨ρ', hρ', hmap⟩ := Lifetime.exists_renaming_list hnd (hlenη.trans hγ.symm) id
+    have h₀ := Value.substLifetimes_openBody_fresh hρ' hmap
+      (fun a ha => hfr₀ a (hcomp _ _ _ (List.getElem_mem hi) a ha))
+    have h₁ := Value.substLifetimes_openBody_fresh hρ' hmap
+      (fun a ha => hfr₁ a (hcomp _ _ _ (List.getElem_mem (hlen ▸ hi)) a ha))
+    rw [hid] at h₀ h₁
+    rw [h₀, h₁]
+    exact (hs i hi).substLifetimes ρ'
+  · obtain ⟨ρ', hρ', hmap⟩ := Lifetime.exists_renaming_list hnd (hlenη.trans hγ.symm) id
+    have h₀ := Value.substLifetimes_openBody_fresh hρ' hmap (fun a ha => hfr₀ a (hret _ _ a ha))
+    have h₁ := Value.substLifetimes_openBody_fresh hρ' hmap (fun a ha => hfr₁ a (hret _ _ a ha))
+    rw [hid] at h₀ h₁
+    rw [h₀, h₁]
+    exact hτ.substLifetimes ρ'
 
 /-- Layout equivalence of well-formed values is preserved by opening a binder. -/
 theorem Value.LayoutEquivalent.openLft {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -552,15 +744,16 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
           (g.openBody (βs.map some)).WellFormedL D Δ := fun bs hbs g hg h =>
         (Value.WellFormedL.openLft_congr hD g (by simp [hbs, hlenβ])
           (Value.LC_openLft (by simp [hbs]) g [] hg)).mp h
-      have hrec : ∀ a b : Value, LayoutEquivalent D a b → a.nodes < N → a.ClosedIn [n] →
-          b.ClosedIn [n] →
+      have hrec : ∀ a b : Value,
+          LayoutEquivalent D (a.openBody (βs.map some)) (b.openBody (βs.map some)) →
+          a.nodes < N → a.ClosedIn [n] → b.ClosedIn [n] →
           (a.openBody (βs.map some)).WellFormedL D Δ →
           (b.openBody (βs.map some)).WellFormedL D Δ → ∀ (Γ' : LftCtx) (Α' : LftSet),
           Subtype D Δ Γ' Α' (a.openBody (βs.map some)) (b.openBody (βs.map some)) ∧
             Subtype D Δ Γ' Α' (b.openBody (βs.map some)) (a.openBody (βs.map some)) := by
         intro a b hab ha hlca hlcb hwa hwb Γ' Α'
         exact IH (a.openBody (βs.map some)) (b.openBody (βs.map some))
-          (by rw [Value.openBody, Value.nodes_openLft]; exact ha) (hab.openLft' hD 0 _) Δ Γ' Α'
+          (by rw [Value.openBody, Value.nodes_openLft]; exact ha) hab Δ Γ' Α'
           (Value.LC_openLft hβ' _ [] hlca) (Value.LC_openLft hβ' _ [] hlcb) hwa hwb
       have hb : ∀ i (hi : i < τs.length), τs[i].nodes < N := fun i hi => by
         have := Values.nodes_getElem_le τs i hi
@@ -580,12 +773,12 @@ private theorem Value.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Value
           Subtype D Δ Γ' Α' (τs[k].openBody (βs.map some)) (τs'[k].openBody (βs.map some)) ∧
             Subtype D Δ Γ' Α' (τs'[k].openBody (βs.map some))
               (τs[k].openBody (βs.map some)) := fun k hk Γ' Α' =>
-        hrec _ _ (hs k hk) (hb k hk) (hlcs _ (List.getElem_mem hk))
+        hrec _ _ (hs βs hlenβ k hk) (hb k hk) (hlcs _ (List.getElem_mem hk))
           (hlcs' _ (List.getElem_mem (hlen ▸ hk)))
           (hwo β₀ hβ₀ _ (hlcs _ (List.getElem_mem hk)) (hτs₀ _ (List.getElem_mem hk)))
           (hwo β₁ hβ₁ _ (hlcs' _ (List.getElem_mem (hlen ▸ hk)))
             (hτs₁ _ (List.getElem_mem (hlen ▸ hk)))) Γ' Α'
-      have hret := hrec _ _ hτ hbτ hlc.2.2 hlc'.2.2 (hwo β₀ hβ₀ _ hlc.2.2 hτ₀) (hwo β₁ hβ₁ _ hlc'.2.2 hτ₁)
+      have hret := hrec _ _ (hτ βs hlenβ) hbτ hlc.2.2 hlc'.2.2 (hwo β₀ hβ₀ _ hlc.2.2 hτ₀) (hwo β₁ hβ₁ _ hlc'.2.2 hτ₁)
       constructor
       · refine .fnPtr (βs := βs) rfl rfl hlen (hmk _ (fun x hx => hx)) hCcl rfl hCcl hsat
           (fun k hk => (hcomp k hk _ ∅).2) (hret _ ∅).1
@@ -717,20 +910,119 @@ theorem Value.LayoutEquivalent.closed_iff {D : DeclCtx} (hD : D.WellFormed) {v w
             subst he₀ he₁
             simp only [Value.nodes] at hN
             have hγ : (List.replicate n Lifetime.static).length = n := List.length_replicate
-            have hopen : ∀ {a b : Value}, a.nodes < N → LayoutEquivalent D a b →
+            have hopen : ∀ {a b : Value}, a.nodes < N →
+                LayoutEquivalent D (a.openBody ((List.replicate n Lifetime.static).map some))
+                  (b.openBody ((List.replicate n Lifetime.static).map some)) →
                 (a.ClosedIn [n] ↔ b.ClosedIn [n]) := by
               intro a b ha hab
               have hn : (a.openBody ((List.replicate n Lifetime.static).map some)).nodes < N := by
                 rw [Value.openBody, Value.nodes_openLft]; exact ha
               exact (Value.closedIn_iff_openBody hγ _).trans
-                ((ihN _ _ hn (hab.openLft' hD 0 _)).trans (Value.closedIn_iff_openBody hγ _).symm)
+                ((ihN _ _ hn hab).trans (Value.closedIn_iff_openBody hγ _).symm)
             exact and_congr Iff.rfl (and_congr (hlist hlen fun i hi =>
-              hopen (by have := Values.nodes_getElem_le _ i hi; omega) (hs i hi))
-              (hopen (by omega) hτ))
+              hopen (by have := Values.nodes_getElem_le _ i hi; omega) (hs _ hγ i hi))
+              (hopen (by omega) (hτ _ hγ)))
         | ifThenElse he₀ he₁ h₀ h₁ =>
             subst he₀ he₁
             simp only [Value.nodes] at hN
             exact and_congr (hsub (by omega) h₀) (hsub (by omega) h₁)
   exact key _ v w (Nat.lt_succ_self _) h
+
+/-! ### Instantiating under a function-pointer binder
+
+Helpers for the function-pointer cases of the substitution lemmas producing a
+layout equivalence: the components are opened at lifetimes fresh for the
+declaration, which become extra binders of the declaration instantiated by
+themselves (`Value.substDecl_openLft_extend`). -/
+
+/-- Shifting does not change optional free lifetimes. -/
+theorem LftVar.map_map_shift_ofOpt (k : Nat) (αs : List (Option Lifetime)) :
+    (αs.map LftVar.ofOpt).map (·.map (LftVar.shift k)) = αs.map LftVar.ofOpt := by
+  simp only [List.map_map]
+  refine List.map_congr_left (fun a _ => ?_)
+  cases a with
+  | none => rfl
+  | some a => rfl
+
+/-- Shifting does not change closed values. -/
+theorem Values.shiftLft_of_closed {τs : List Value} (h : ∀ τ ∈ τs, τ.Closed) (k : Nat) :
+    τs.map (Value.shiftLft k) = τs := by
+  conv_rhs => rw [← List.map_id τs]
+  exact List.map_congr_left (fun τ hτ => Value.shiftLft_of_LC τ [] k (h τ hτ) (Nat.zero_le _))
+
+/-- The padded arguments of a declaration followed by fresh lifetimes, as optional
+    free lifetimes. -/
+def TypeDecl.padArgs (T_d : TypeDecl) (αs : List (Option Lifetime)) (βs : List Lifetime) :
+    List (Option Lifetime) :=
+  (List.range T_d.lifetimes.length).map (fun i => (αs[i]?).getD none) ++ βs.map some
+
+theorem TypeDecl.extendArgs_ofOpt (T_d : TypeDecl) (αs : List (Option Lifetime))
+    (βs : List Lifetime) :
+    T_d.extendArgs (αs.map LftVar.ofOpt) βs = (T_d.padArgs αs βs).map LftVar.ofOpt := by
+  simp only [TypeDecl.extendArgs, TypeDecl.padArgs, List.map_append, List.map_map]
+  congr 1
+  · refine List.map_congr_left (fun i _ => ?_)
+    simp only [Function.comp_apply, List.getElem?_map]
+    cases αs[i]? with
+    | none => rfl
+    | some a => rfl
+
+/-- Opening the instantiation of a component of a function pointer at lifetimes fresh
+    for the declaration and the component is instantiating its opening at the
+    extended declaration. -/
+theorem Value.substDecl_openBody_fresh {T_d : TypeDecl} {βs : List Lifetime}
+    (hT : ∀ β ∈ βs, β ∉ T_d.boundLifetimes) {x : Value}
+    (hx : ∀ β ∈ βs, β ∉ x.allLifetimes) (αs : List (Option Lifetime)) {τs : List Value}
+    (hτs : ∀ τ ∈ τs, τ.Closed) :
+    (x.substDecl T_d ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0)))
+        (τs.map (Value.shiftLft 0))).openBody (βs.map some) =
+      (x.openBody (βs.map some)).substDecl (T_d.extendLfts βs)
+        ((T_d.padArgs αs βs).map LftVar.ofOpt) τs := by
+  have h := Value.substDecl_openLft_extend hT x 0 (αs.map LftVar.ofOpt) τs hx
+  rw [LftVar.map_map_shift_ofOpt, Values.shiftLft_of_closed hτs, TypeDecl.extendArgs_ofOpt] at h
+  rw [LftVar.map_map_shift_ofOpt, Values.shiftLft_of_closed hτs]
+  exact h
+
+theorem Values.foldl_union_congr {τs : List Value} {g g' : Value → Finset SymbolId}
+    (h : ∀ τ ∈ τs, g τ = g' τ) (init : Finset SymbolId) :
+    τs.foldl (fun acc τ => acc ∪ g τ) init = τs.foldl (fun acc τ => acc ∪ g' τ) init := by
+  induction τs generalizing init with
+  | nil => rfl
+  | cons x xs ih =>
+      simp only [List.foldl_cons]
+      rw [h x (List.mem_cons_self ..)]
+      exact ih (fun τ hτ => h τ (List.mem_cons_of_mem _ hτ)) _
+
+/-- Opening a binder does not change the symbols of a value. -/
+theorem Value.symbols_openLft (βs : List (Option Lifetime)) (τ : Value) :
+    ∀ k, (τ.openLft k βs).symbols = τ.symbols := by
+  induction τ using Value.induct with
+  | lit | var | symbolic => intro k; simp only [Value.openLft, Value.symbols]
+  | bot τ _ => intro k; simp only [Value.openLft, Value.symbols]
+  | tuple τs ih =>
+      intro k
+      simp only [Value.openLft, Value.symbols, List.foldl_map]
+      exact Values.foldl_union_congr (fun τ hτ => ih τ hτ k) ∅
+  | adt T αs τs ih =>
+      intro k
+      simp only [Value.openLft, Value.symbols, List.foldl_map]
+      exact Values.foldl_union_congr (fun τ hτ => ih τ hτ k) ∅
+  | cons T n τs υs _ ihυ =>
+      intro k
+      simp only [Value.openLft, Value.symbols, List.foldl_map]
+      exact Values.foldl_union_congr (fun τ hτ => ihυ τ hτ k) ∅
+  | mutBorrow α p c ihp ihc => intro k; simp only [Value.openLft, Value.symbols, ihp, ihc]
+  | shrBorrow α τ ih => intro k; simp only [Value.openLft, Value.symbols, ih]
+  | mutLoan α τ ih => intro k; simp only [Value.openLft, Value.symbols, ih]
+  | shrLoan α τ ih => intro k; simp only [Value.openLft, Value.symbols, ih]
+  | box τ ih => intro k; simp only [Value.openLft, Value.symbols, ih]
+  | resBorrow α p β f ihp ihf => intro k; simp only [Value.openLft, Value.symbols, ihp, ihf]
+  | resLoan α p c β f ihp ihc ihf =>
+      intro k; simp only [Value.openLft, Value.symbols, ihp, ihc, ihf]
+  | fnPtr n C τs τ ihs ih =>
+      intro k
+      simp only [Value.openLft, Value.symbols, List.foldl_map, ih]
+      rw [Values.foldl_union_congr (fun τ hτ => ihs τ hτ (k + 1)) ∅]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ => intro k; simp only [Value.openLft, Value.symbols, ih₀, ih₁]
 
 end BorrowCheck.BC

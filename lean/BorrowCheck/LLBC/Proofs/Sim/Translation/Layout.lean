@@ -164,13 +164,9 @@ private theorem bc_mapOpt_compat_rev {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     (hD : D.WellFormed) (g : Option Lifetime → Option Lifetime) {τ : BC.Value}
     (hw : (τ.mapOptLifetimes g).WellFormedL D δ) (hc : (τ.mapOptLifetimes g).Closed) :
     BC.Compat D (τ.mapOptLifetimes g) τ := by
-  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
-     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
-     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
-     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
-     or nothing) into this statement's callers and restore the proof (git history:
-     commit ee33eda2). -/
-  sorry
+  have hτc := BC.Value.LC_of_mapOptLifetimes g τ hc
+  exact (bc_mapOpt_compat hD g ((BC.Value.WellFormedL.mapOptLifetimes_iff hD τ g hτc).mp hw)
+    hτc).symm
 
 /-- Types equal up to lifetimes are compatible, reading the well-formedness of
     one side. -/
@@ -193,16 +189,18 @@ theorem compat_of_eraseLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
 
 private theorem weak_compat_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v : Value} {τ : BC.Value} (hD : D.WellFormed) (hw : v.WeakWellFormed D Δ)
-    (ht : CompatType D v τ) :
+    (ht : CompatType D v τ)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     BC.Compat D (v.toBC.subst Δ.layoutSubst) (τ.subst Δ.layoutSubst) := by
-  exact Call.compat_subst hD hw.toBC.arityOk ht
+  exact Call.compat_layout hD hw.toBC.arityOk ht
 
 private theorem weak_sequence_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     {τ : BC.Value} {ts : List BC.Value} (hD : D.WellFormed)
     (hτ : τ.WellFormedL D Δ.toBC)
-    (ht : ∀ t ∈ ts, t.WellFormedL D Δ.toBC ∧ BC.Compat D τ t) :
+    (ht : ∀ t ∈ ts, t.WellFormedL D Δ.toBC ∧ BC.Compat D τ t)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     BC.Compat D (τ.subst Δ.layoutSubst) ((latestFuture τ ts).subst Δ.layoutSubst) :=
-  Call.compat_subst hD hτ.arityOk (weak_latestFuture hτ ht).2
+  Call.compat_layout hD hτ.arityOk (weak_latestFuture hτ ht).2
 
 theorem TyVarCtx.WellFormed.layout_type {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
@@ -446,7 +444,7 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp he
       obtain ⟨hpf, hp, hf, hfpin, hwfpin, hs⟩ := hw
       have hc := weak_sequence_layout hD hp.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)
-      have hpf' := Call.compat_subst (σ := Δ.layoutSubst) hD hp.arityOk hpf
+      have hpf' := Call.compat_layout (Δ := Δ) hD hp.arityOk hpf
       refine ⟨.mutBorrow none τ τ, by simp [LLBC.Value.HasLayout, LLBC.Value.layout,
         LLBC.erasedLifetime], ?_⟩
       cases res_b with
@@ -462,7 +460,7 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp he
       obtain ⟨hfp, hf, hfpin, hwfpin, hp, hs⟩ := hw
       have hc := weak_sequence_layout hD hp.toL (fun _x _hx => ⟨(hs _x _hx).1.toL, (hs _x _hx).2⟩)
-      have hfp' := Call.compat_subst (σ := Δ.layoutSubst) hD hf.arityOk hfp
+      have hfp' := Call.compat_layout (Δ := Δ) hD hf.arityOk hfp
       refine ⟨.mutBorrow none τ τ, by simp [LLBC.Value.HasLayout, LLBC.Value.layout,
         LLBC.erasedLifetime], ?_⟩
       simp only [Value.toBC, BC.Value.subst, layout_rename]
@@ -477,7 +475,7 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hview : BC.Compat D (.resBorrow α p β f) (.mutBorrow β f p) :=
         .resBorrow rfl (.refl rfl)
       exact ⟨τ, hl, (hc.trans hlink).trans
-        (Call.compat_subst hD hsource.arityOk hview).symm⟩
+        (Call.compat_layout hD hsource.arityOk hview).symm⟩
   | resLoan res ℓ α₀ α p v vis β₀ β f ts =>
       have hsource := hw.toBC
       obtain ⟨τ, w_c, rfl, he', hAnn⟩ := ToLLBC.cases_iff.mp he
@@ -493,7 +491,7 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
             | true => simp only [Value.toBC]; exact .mutLoan rfl hseq.symm
         | true => simp only [Value.toBC]; exact .resLoan rfl hcp.symm (hcurrent.trans hseq) hcurrent
       exact ⟨τ, by simp [LLBC.Value.HasLayout, LLBC.Value.layout],
-        hAnn.symm.trans (Call.compat_subst hD hsource.arityOk hview).symm⟩
+        hAnn.symm.trans (Call.compat_layout hD hsource.arityOk hview).symm⟩
   | activatedResLoan α p c β f v =>
       have hsource := hw.toBC
       simp only [Value.toBC] at hsource ⊢
@@ -506,7 +504,7 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hview : BC.Compat D (.resLoan α p c β f) (.mutLoan β f) :=
         .resLoan rfl hpc hcf (.symm (.mutLoan rfl hcf.symm))
       exact ⟨τ, hl, (hcompat.trans hlink).trans
-        (Call.compat_subst hD hsource.arityOk hview).symm⟩
+        (Call.compat_layout hD hsource.arityOk hview).symm⟩
   | cyclicResLoan vis ℓ Α_c β₀ β f ts v =>
       obtain ⟨τ, w_c, rfl, he', hAnn⟩ := ToLLBC.cases_iff.mp he
       obtain ⟨hwv, hf, hs⟩ := hw
@@ -590,7 +588,7 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
             | none => simp [Value.toBC, BC.Value.shape]
             | some lfts => simp [Value.toBC, BC.Value.shape]
         | true => simp [Value.toBC, BC.Value.shape]
-      have hfold' := Call.compat_subst (σ := Δ.layoutSubst) hD hwBC.arityOk hfold
+      have hfold' := Call.compat_layout (Δ := Δ) hD hwBC.arityOk hfold
       have hhead : BC.Compat D (.adt T (List.replicate Td.lifetimes.length LLBC.erasedLifetime) ts')
           ((BC.Value.adt T (List.replicate Td.lifetimes.length none) ts).subst Δ.layoutSubst) := by
         simp only [BC.Value.subst]

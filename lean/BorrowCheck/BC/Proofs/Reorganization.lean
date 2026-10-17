@@ -656,6 +656,121 @@ private theorem resBorrowEnd_wellFormedL_compat {D : DeclCtx} {Δ : TyVarCtx}
     exact .resBorrow rfl ((Compat.mutBorrow rfl rfl (ihf.2 hw'.2.2) (ihp.2 hw'.2.1)).trans
       (.symm (.resBorrow rfl (.refl rfl))))
 
+/-- **Ending lifetimes keeps a type closed.** The lifetimes it produces are free,
+    and `End-Bottom`/`End-Cons` only replace layout annotations by compatible
+    types. -/
+theorem Value.EndLifetimes.closed {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
+    {τ τ' : Value} (h : τ.EndLifetimes D Γ τ') : τ.Closed → τ'.Closed := by
+  induction h with
+  | lit hτ hτ' => subst hτ hτ'; exact id
+  | var hτ hτ' => subst hτ hτ'; exact id
+  | symbolic hτ hτ' => subst hτ hτ'; exact id
+  | tuple hτ hτ' hlen _ ih =>
+      subst hτ hτ'
+      simp only [Value.Closed, Value.ClosedIn, Values.LC_iff,
+        List.forall_mem_iff_forall_getElem]
+      intro hc i hi
+      exact ih i (by omega) (hc i (by omega))
+  | adt hτ hτ' _ _ hlen _ ih =>
+      subst hτ hτ'
+      simp only [Value.Closed, Value.ClosedIn, Values.LC_iff, List.forall_mem_map,
+        LftVar.LC_ofOpt, implies_true, true_and, List.forall_mem_iff_forall_getElem]
+      intro hc i hi
+      exact ih i (by omega) (hc i (by omega))
+  | cons hτ hτ' hlenτ hcompat hlenυ _ ih =>
+      subst hτ hτ'
+      simp only [Value.Closed, Value.ClosedIn, Values.LC_iff,
+        List.forall_mem_iff_forall_getElem]
+      rintro ⟨hτs, hυs⟩
+      exact ⟨fun j hj => (Compat.closed_iff hD (hcompat j (by omega))).mp (hτs j (by omega)),
+        fun k hk => ih k (by omega) (hυs k (by omega))⟩
+  | mutBorrowDead hτ hτ' _ _ _ ihp ihc =>
+      subst hτ hτ'
+      simp only [Value.Closed, Value.ClosedIn, LftVar.monadLift_eq_ofOpt, LftVar.LC_ofOpt,
+        true_and] at ihp ihc ⊢
+      exact fun hc => ⟨trivial, ihp hc.1, ihc hc.2⟩
+  | mutBorrowLive hτ hτ' _ _ _ ihp ihc =>
+      subst hτ hτ'
+      simp only [Value.Closed, Value.ClosedIn, LftVar.monadLift_eq_ofOpt, LftVar.LC_ofOpt,
+        true_and] at ihp ihc ⊢
+      exact fun hc => ⟨ihp hc.1, ihc hc.2⟩
+  | shrBorrowDead hτ hτ' _ _ ih =>
+      subst hτ hτ'
+      simp only [Value.Closed, Value.ClosedIn, LftVar.monadLift_eq_ofOpt, LftVar.LC_ofOpt,
+        true_and] at ih ⊢
+      exact fun hc => ⟨trivial, ih hc⟩
+  | shrBorrowLive hτ hτ' _ _ ih =>
+      subst hτ hτ'
+      simp only [Value.Closed, Value.ClosedIn, LftVar.monadLift_eq_ofOpt, LftVar.LC_ofOpt,
+        true_and] at ih ⊢
+      exact ih
+  | mutLoanDead hτ hτ' _ _ ih =>
+      subst hτ hτ'
+      simp only [Value.Closed, Value.ClosedIn, LftVar.monadLift_eq_ofOpt, LftVar.LC_ofOpt,
+        true_and] at ih ⊢
+      exact fun hc => ⟨trivial, ih hc⟩
+  | mutLoanLive hτ hτ' _ _ ih =>
+      subst hτ hτ'
+      simp only [Value.Closed, Value.ClosedIn, LftVar.monadLift_eq_ofOpt, LftVar.LC_ofOpt,
+        true_and] at ih ⊢
+      exact ih
+  | shrLoanDead hτ hτ' _ _ ih =>
+      subst hτ hτ'
+      simp only [Value.Closed, Value.ClosedIn, LftVar.monadLift_eq_ofOpt, LftVar.LC_ofOpt,
+        true_and] at ih ⊢
+      exact fun hc => ⟨trivial, ih hc⟩
+  | shrLoanLive hτ hτ' _ _ ih =>
+      subst hτ hτ'
+      simp only [Value.Closed, Value.ClosedIn, LftVar.monadLift_eq_ofOpt, LftVar.LC_ofOpt,
+        true_and] at ih ⊢
+      exact ih
+  | resBorrow hτ hτ' hα hβ _ _ ihp ihf =>
+      subst hτ hτ' hα hβ
+      simp only [Value.Closed, Value.ClosedIn, LftVar.monadLift_eq_ofOpt, LftVar.LC_ofOpt,
+        true_and] at ihp ihf ⊢
+      exact fun hc => ⟨ihp hc.1, ihf hc.2⟩
+  | resLoan hτ hτ' hα hβ _ _ _ ihp ihc ihf =>
+      subst hτ hτ' hα hβ
+      simp only [Value.Closed, Value.ClosedIn, LftVar.monadLift_eq_ofOpt, LftVar.LC_ofOpt,
+        true_and] at ihp ihc ihf ⊢
+      exact fun hc => ⟨ihp hc.1, ihc hc.2.1, ihf hc.2.2⟩
+  | box hτ hτ' _ ih =>
+      subst hτ hτ'
+      simp only [Value.Closed, Value.ClosedIn] at ih ⊢
+      exact ih
+  | bot hτ hτ' hc =>
+      subst hτ hτ'
+      simp only [Value.Closed, Value.ClosedIn]
+      exact (Compat.closed_iff hD hc).mp
+  | @fnPtr _ _ _ _ _ _ _ n C C' τs τs' τs'' βs hτ hτ' hfr _ hlen hlen' _ hcl _ hcl' _ hC' ihs ih =>
+      subst hτ hτ' hcl' hC'
+      have hβ : βs.length = n := hfr.1
+      simp only [Value.Closed, Value.ClosedIn, Values.LC_iff,
+        List.forall_mem_iff_forall_getElem]
+      rintro ⟨_, hτs, hτ₀⟩
+      have hclose : ∀ X : Value, X.Closed → (X.closeBody βs).ClosedIn [n] := fun X hX => by
+        have := Value.closedIn_closeLft βs X [] hX
+        rw [hβ] at this
+        exact this
+      refine ⟨?_, fun k hk => ?_, hclose _ (ih (Value.LC_openBody (by simpa using hβ) hτ₀))⟩
+      · have hgen : ∀ (L : List LftOptConstraint), ∀ c ∈ LftOptConstraint.closeBody βs L,
+            LftVar.ClosedIn [n] c.shorter ∧ LftVar.ClosedIn [n] c.longer := by
+          intro L
+          have := LftVarConstraint.closedIn_closeLft (A := []) βs
+            (C := L.map LftOptConstraint.toVar) (fun c hc => by
+              obtain ⟨c₀, _, rfl⟩ := List.mem_map.mp hc
+              exact ⟨LftVar.LC_ofOpt [] _, LftVar.LC_ofOpt [] _⟩)
+          rw [hβ] at this
+          exact this
+        exact fun i hi => hgen _ _ (List.getElem_mem hi)
+      · rw [hcl k (by omega)]
+        exact hclose _ (ihs k (by omega)
+          (Value.LC_openBody (by simpa using hβ) (hτs k (by omega))))
+  | ifThenElse hτ hτ' _ _ ih₀ ih₁ =>
+      subst hτ hτ'
+      simp only [Value.Closed, Value.ClosedIn] at ih₀ ih₁ ⊢
+      exact fun hc => ⟨ih₀ hc.1, ih₁ hc.2⟩
+
 /-- **Lifetime ending preserves well-formedness and compatibility.**
 Constructor annotations are compared by compatibility; only fields are ended.
 The simultaneous induction supplies field compatibility at strict sub-derivations,
@@ -813,14 +928,70 @@ theorem Value.EndLifetimes.wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx
       subst he; subst he'
       exact ⟨by simpa only [Value.WellFormedL.bot_iff] using Compat.wellFormedL_iff hD hcompat,
         fun _ => (Compat.bot rfl (Compat.symm (Compat.bot rfl hcompat))).symm⟩
-  | fnPtr =>
+  | @fnPtr Γ Γ' τf τf' τ₀ _ τ''₀ n C _ τs τs' τs'' βs hτ hτ' hfr hΓ' hlen hlen' hends hcl hend₀
+      hcl₀ hC hC' ihs ih =>
       intro hc
-      -- TODO(port): The ended pointer is closed back at the fresh `β⃗`: relating its
-      -- well-formedness to that of the ended opened components needs
-      -- `WellFormedL` to be invariant under `open(β⃗, close(β⃗, ·))` on the
-      -- ended components, which `End-Bottom` (arbitrary compatible annotations)
-      -- does not obviously preserve. Not yet ported.
-      sorry
+      have hc' : τf'.Closed := (Value.EndLifetimes.fnPtr hτ hτ' hfr hΓ' hlen hlen' hends hcl
+        hend₀ hcl₀ hC hC').closed hD hc
+      subst hτ hτ' hcl₀ hC'
+      have hβ : βs.length = n := hfr.1
+      have hβs : (βs.map some).length = n := by simpa using hβ
+      have hcl' := hc
+      simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hcl'
+      have hcs : ∀ k (hk : k < τs.length), (τs[k].openBody (βs.map some)).Closed :=
+        fun k hk => Value.LC_openBody hβs (hcl'.2.1 _ (List.getElem_mem hk))
+      have hc₀ : (τ₀.openBody (βs.map some)).Closed := Value.LC_openBody hβs hcl'.2.2
+      have hopen : ∀ k (hk : k < τs'.length),
+          τs'[k].openBody (βs.map some) = τs''[k]'(by omega) := by
+        intro k hk
+        rw [hcl k (by omega)]
+        exact Value.openBody_closeBody βs ((hends k (by omega)).closed hD (hcs k (by omega)))
+      have hopen₀ : (τ''₀.closeBody βs).openBody (βs.map some) = τ''₀ :=
+        Value.openBody_closeBody βs (hend₀.closed hD hc₀)
+      have hCc : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some)
+          (LftOptConstraint.closeBody βs
+            (endConstraints Γ' (LftVarConstraint.openFree (βs.map some) C)))) := by
+        simp only [LftOptConstraint.closeBody]
+        rw [LftVarConstraint.openBody_closeBody βs (LftVarConstraint.closed_map_toVar _)]
+        exact LftVarConstraint.closed_map_toVar _
+      have hw : (Value.fnPtr n C τs τ₀).WellFormedL D Δ ↔
+          (∀ k (hk : k < τs.length), (τs[k].openBody (βs.map some)).WellFormedL D Δ) ∧
+            (τ₀.openBody (βs.map some)).WellFormedL D Δ := by
+        rw [Value.WellFormedL.fnPtr_iff_at hD βs hβ hc, List.forall_mem_iff_forall_getElem]
+        exact ⟨fun h => h.2, fun h => ⟨hC, h⟩⟩
+      have hw' : (Value.fnPtr n (LftOptConstraint.closeBody βs
+            (endConstraints Γ' (LftVarConstraint.openFree (βs.map some) C))) τs'
+            (τ''₀.closeBody βs)).WellFormedL D Δ ↔
+          (∀ k (hk : k < τs.length), (τs''[k]'(by omega)).WellFormedL D Δ) ∧
+            τ''₀.WellFormedL D Δ := by
+        rw [Value.WellFormedL.fnPtr_iff_at hD βs hβ hc', List.forall_mem_iff_forall_getElem,
+          hopen₀]
+        constructor
+        · intro h
+          refine ⟨fun k hk => ?_, h.2.2⟩
+          have := h.2.1 k (by omega)
+          rwa [hopen k (by omega)] at this
+        · intro h
+          refine ⟨hCc, fun k hk => ?_, h.2⟩
+          rw [hopen k hk]
+          exact h.1 k (by omega)
+      have hiff : (Value.fnPtr n C τs τ₀).WellFormedL D Δ ↔
+          (Value.fnPtr n (LftOptConstraint.closeBody βs
+            (endConstraints Γ' (LftVarConstraint.openFree (βs.map some) C))) τs'
+            (τ''₀.closeBody βs)).WellFormedL D Δ := by
+        rw [hw, hw']
+        constructor
+        · intro h
+          exact ⟨fun k hk => (ihs k hk (hcs k hk)).1.mp (h.1 k hk), (ih hc₀).1.mp h.2⟩
+        · intro h
+          exact ⟨fun k hk => (ihs k hk (hcs k hk)).1.mpr (h.1 k hk), (ih hc₀).1.mpr h.2⟩
+      refine ⟨hiff, fun h => ?_⟩
+      have h' := hw.mp h
+      refine .fnPtr (γs := βs) (γs' := βs) rfl rfl hβ hβ hlen' hC hCc (fun k hk => ?_) ?_
+      · rw [hopen k (by omega)]
+        exact (ihs k hk (hcs k hk)).2 (h'.1 k hk)
+      · rw [hopen₀]
+        exact (ih hc₀).2 h'.2
 
 /-- Well-formedness is preserved by lifetime ending. -/
 theorem Value.EndLifetimes.wellFormedL_iff (hD : D.WellFormed) {Δ : TyVarCtx}

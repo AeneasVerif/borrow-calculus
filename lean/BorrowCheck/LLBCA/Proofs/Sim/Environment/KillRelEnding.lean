@@ -23,13 +23,13 @@ theorem LftMorphism.endCtx {Ξ Γ Γ' : BC.LftCtx}
 
 /-! ### `KillRel` commutes with opening a binder at fresh lifetimes -/
 
-private theorem addLives_live_iff {Ξ : BC.LftCtx} {βs : List Lifetime} {α : Lifetime} :
+theorem addLives_live_iff {Ξ : BC.LftCtx} {βs : List Lifetime} {α : Lifetime} :
     BC.LftLive (Ξ.addLives βs) α ↔ BC.LftLive Ξ α ∨ α ∈ βs :=
   BC.LftCtx.extend_nil_live Ξ βs α
 
 /-- Ending a lifetime commutes with opening a binder at lifetimes that do not occur
     in it, made live. -/
-private theorem killOpt_openLft {Ξ : BC.LftCtx} {βs : List Lifetime} (k : Nat)
+theorem killOpt_openLft {Ξ : BC.LftCtx} {βs : List Lifetime} (k : Nat)
     (x : Option BC.LftVar) (hx : ∀ β ∈ βs, β ∉ BC.LftVar.freeLifetimes x) :
     (Ξ.killOpt x).bind (BC.LftVar.openLft k (βs.map some)) =
       (Ξ.addLives βs).killOpt (x.bind (BC.LftVar.openLft k (βs.map some))) := by
@@ -70,7 +70,7 @@ private theorem killRels_map {Ξ Ξ' : BC.LftCtx} {f g : BC.Value → BC.Value} 
 
 /-- Ending the free lifetimes of function-pointer constraints, seen through the
     binder opened at lifetimes that do not occur in them and made live. -/
-private theorem endConstraints_openFree {Ξ : BC.LftCtx} {βs : List Lifetime}
+theorem endConstraints_openFree {Ξ : BC.LftCtx} {βs : List Lifetime}
     (C : List BC.LftVarConstraint) (hC : ∀ β ∈ βs, β ∉ BC.LftVarConstraint.lifetimes C)
     (hcl : BC.LftVarConstraint.Closed (BC.LftVarConstraint.openBody (βs.map some) C)) :
     BC.LftVarConstraint.openBody (βs.map some)

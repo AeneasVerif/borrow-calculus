@@ -62,6 +62,17 @@ theorem callee_type_variable_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   rw [hn] at hget
   exact hw _ (List.mem_of_getElem? hget)
 
+/-- Every callee type variable is instantiated by a well-formed actual. -/
+theorem callee_type_variable_names_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value}
+    (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
+    (hw : ∀ τ ∈ τs, τ.WellFormed D Δ) :
+    ∀ a ∈ f_d.tyVarCtx.names, (σ.applyTy a).WellFormed D Δ := by
+  intro a ha
+  obtain ⟨i, hi, hn⟩ := List.getElem_of_mem (show a ∈ f_d.typeVars from ha)
+  have hget := hσ i a (by rw [List.getElem?_eq_getElem hi, hn])
+  exact hw _ (List.mem_of_getElem? hget)
+
 theorem callee_type_variable_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ξ : BC.LftCtx} {Alpha : Finset Lifetime} {f_d : BC.FunDecl}
     {σ : BC.Subst} {τs : List BC.Value}
@@ -104,7 +115,7 @@ theorem callee_subtype_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
       BC.Forgettable D Δ Γ ∅ false τ)
-    (ha : a.ArityOk D) (hb : b.ArityOk D)
+    (ha : a.WellFormed D f_d.tyVarCtx)
     (h : BC.Subtype D f_d.tyVarCtx Ξ Α a b) :
     BC.Subtype D Δ (liftContext Γ Ξ σ.applyLft)
       (Α.image (Option.map σ.applyLft)) (a.subst σ) (b.subst σ) :=
@@ -112,7 +123,8 @@ theorem callee_subtype_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (type_variable_forget_support f_d)
     (callee_type_variable_forgettable hD hσty hw hl hf
       (fun _ hc => liftContext_caller_constraint hc))
-    (callee_type_variable_wellFormed hσty hw) ha hb h
+    (callee_type_variable_wellFormed hσty hw)
+    (callee_type_variable_names_wellFormed hσty hw) ha h
 
 end BorrowCheck.LLBCA.Call
 

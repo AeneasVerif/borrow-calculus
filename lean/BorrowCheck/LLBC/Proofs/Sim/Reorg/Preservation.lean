@@ -514,7 +514,8 @@ theorem MemoryFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v out old new : Value} {P : PathElems} (hD : D.WellFormed)
     (hw : Write v P new out) (hr : Read v P old)
     (h : v.MemoryWf D Δ) (hn : new.MemoryWf D Δ)
-    (hc : BC.Compat D old.toBC new.toBC) : MemoryFacts D Δ out := by
+    (hc : BC.Compat D old.toBC new.toBC)
+    (hΔc : Δ.TypesClosed := by types_closed) : MemoryFacts D Δ out := by
   refine ⟨OperandPreservation.LayoutFacts.write hD hw hr h.layout hn.root.layout hc,
     Value.AnnotationsWf.write hw h.root.annotations hn.root.annotations, ?_⟩
   intro T tag cons αs ts vs he
@@ -546,7 +547,8 @@ theorem Value.MemoryWf.write {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v out old new : Value} {P : PathElems} (hD : D.WellFormed)
     (hw : Write v P new out) (hr : Read v P old)
     (h : v.MemoryWf D Δ) (hn : new.MemoryWf D Δ)
-    (hc : BC.Compat D old.toBC new.toBC) : out.MemoryWf D Δ := by
+    (hc : BC.Compat D old.toBC new.toBC)
+    (hΔc : Δ.TypesClosed := by types_closed) : out.MemoryWf D Δ := by
   constructor
   intro Q u hu
   rcases OperandPreservation.write_read_cases hw hu with
@@ -562,7 +564,8 @@ theorem Value.MemoryWf.write {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem ReorgMemory.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value} (h : ReorgMemory D Δ Ω)
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
-    (hn : new.MemoryWf D Δ) (hc : BC.Compat D old.toBC new.toBC) :
+    (hn : new.MemoryWf D Δ) (hc : BC.Compat D old.toBC new.toBC)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     ReorgMemory D Δ Ω' := by
   refine ⟨h.declsWf, ?_⟩
   intro ρ u hu
@@ -599,14 +602,15 @@ theorem MemoryFacts.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hcopy : ∀ {ℓ α₀ τ₀ α τ}, v' = .shrBorrow ℓ α₀ τ₀ α τ →
       τ₀.WellFormed D Δ.toBC ∧ BC.Compat D τ₀ τ)
     (hreserved : ∀ {res vis ℓ α₀ α p c β₀ β f ts},
-      v' = .resLoan res ℓ α₀ α p c vis β₀ β f ts → BC.Compat D c.toBC f) : MemoryFacts D Δ v' := by
+      v' = .resLoan res ℓ α₀ α p c vis β₀ β f ts → BC.Compat D c.toBC f)
+    (hΔc : Δ.TypesClosed := by types_closed) : MemoryFacts D Δ v' := by
   have hw := hbc (.base rfl rfl)
   obtain ⟨μ, hμ, hview⟩ := OperandPreservation.LayoutTree.compatible hD h.layout hr
   obtain ⟨ν, hν, hview'⟩ := OperandPreservation.layout_of_related hD hdecl hfn hr'
   have he : μ = ν := Option.some.inj (hμ.symm.trans (hl.trans hν))
   subst ν
   have hcomp := BC.Compat.ofShape h.root.layout.bcWf hw hshape
-  have hsubst := Call.compat_subst (σ := Δ.layoutSubst) hD h.root.layout.bcWf.toL.arityOk hcomp
+  have hsubst := Call.compat_layout (Δ := Δ) hD h.root.layout.bcWf.toL.arityOk hcomp
   exact ⟨⟨hw, hview'.symm.trans (hview.trans hsubst), hcopy, hreserved,
     fun heq => hfn (.base rfl heq.symm)⟩, ha, hctor⟩
 
@@ -625,7 +629,8 @@ theorem Value.MemoryWf.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
         intros; contradiction)
     (hfnRoot : ∀ {f τs τ_fn τ_fn_0}, v' = .fnPtr f τs τ_fn τ_fn_0 →
       (Value.fnPtr f τs τ_fn τ_fn_0).WeakWellFormed D Δ ∧ ∃ Γ, TyVarCtx.WellFormed D Δ Γ := by
-        intro _ _ _ _ h; cases h) : v'.MemoryWf D Δ := by
+        intro _ _ _ _ h; cases h)
+    (hΔc : Δ.TypesClosed := by types_closed) : v'.MemoryWf D Δ := by
   have hbc : ∀ {P u}, Read v' P u → u.toBC.WellFormed D Δ.toBC := by
     intro P u hu
     cases P with
@@ -670,7 +675,8 @@ theorem Value.MemoryWf.of_subtype_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
         intros; contradiction)
     (hfnRoot : ∀ {f τs τ_fn τ_fn_0}, v' = .fnPtr f τs τ_fn τ_fn_0 →
       (Value.fnPtr f τs τ_fn τ_fn_0).WeakWellFormed D Δ ∧ ∃ Γ, TyVarCtx.WellFormed D Δ Γ := by
-        intro _ _ _ _ h; cases h) : v'.MemoryWf D Δ :=
+        intro _ _ _ _ h; cases h)
+    (hΔc : Δ.TypesClosed := by types_closed) : v'.MemoryWf D Δ :=
   Value.MemoryWf.of_shape_layout hD hdecl (hs.toBC_shape hD hweak)
     h hr hr' hl hw ha hctor hcopy hchildren hreserved hfnRoot
 

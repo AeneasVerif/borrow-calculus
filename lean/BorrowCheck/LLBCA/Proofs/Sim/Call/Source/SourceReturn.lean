@@ -92,7 +92,7 @@ theorem callee_subtype_namespace
     (fun hw hl => hw.compat_substSymbols hl η.symm) hwv.2 hwv.1
     (BC.Value.WellFormed.closed _ hww)
   have hs₁ := callee_subtype_subst hD hσlft hσty hfresh hsig hwargs hlargs hforget
-    (hwv.substSymbols η.symm).arityOk (hww.substSymbols η.symm).arityOk hs₀
+    (hwv.substSymbols η.symm).toWF hs₀
   simp only [Finset.image_empty] at hs₁
   have hwraw := subst_wellFormedL_of_full (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs h)
     _ (hwv.2.substSymbols hwv.1.toLCv η.symm)

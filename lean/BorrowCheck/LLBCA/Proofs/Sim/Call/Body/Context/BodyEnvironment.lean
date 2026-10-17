@@ -30,11 +30,11 @@ theorem funDecl_env_wellFormed {D : BC.DeclCtx} {f_d : BC.FunDecl}
   · simpa only [BC.Value.WellFormed.bot_iff] using
       hall f_d.output (List.mem_append_right _ (List.mem_singleton_self _))
 
-private theorem subst_bindings_relation {D : BC.DeclCtx} {σ : BC.Subst}
-    {R S : BC.Value → BC.Value → Prop} {xs ys : List (String × BC.Value)}
-    (hmap : ∀ a b, R a b → a.ArityOk D → S (a.subst σ) (b.subst σ))
+private theorem subst_bindings_relation {σ : BC.Subst}
+    {R S : BC.Value → BC.Value → Prop} {P : BC.Value → Prop} {xs ys : List (String × BC.Value)}
+    (hmap : ∀ a b, R a b → P a → S (a.subst σ) (b.subst σ))
     (h : List.Forall₂ (fun p q => p.1 = q.1 ∧ R p.2 q.2) xs ys) :
-    (∀ p ∈ xs, p.2.ArityOk D) →
+    (∀ p ∈ xs, P p.2) →
     List.Forall₂ (fun p q => p.1 = q.1 ∧ S p.2 q.2)
       (xs.map (fun p => (p.1, p.2.subst σ))) (ys.map (fun p => (p.1, p.2.subst σ))) := by
   induction h with
@@ -52,13 +52,14 @@ theorem envSubtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
     (hvars : ∀ x, BC.TyVarForget Δ_d x →
       BC.Forgettable D Δ Γ ∅ false (σ.applyTy x))
     (hwf : ∀ x, BC.TyVarForget Δ_d x → (σ.applyTy x).WellFormed D Δ)
-    (ha : ∀ p ∈ Ω.bindings, p.2.ArityOk D) (h : BC.EnvSubtype D Δ_d Ξ Ω Ω') :
+    (hσ : ∀ x ∈ Δ_d.names, (σ.applyTy x).WellFormed D Δ)
+    (ha : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ_d) (h : BC.EnvSubtype D Δ_d Ξ Ω Ω') :
     BC.EnvSubtype D Δ Γ (substEnv σ Ω) (substEnv σ Ω') := by
   unfold BC.EnvSubtype at h ⊢
   apply subst_bindings_relation ?_ h ha
   intro a b hs ha
   simpa only [Finset.image_empty] using
-    subtype_subst hD B hm hbound hvars hwf ha ((hs.arityOk_iff hD).mp ha) hs
+    subtype_subst hD B hm hbound hvars hwf hσ ha hs
 
 end BorrowCheck.LLBCA.Call
 

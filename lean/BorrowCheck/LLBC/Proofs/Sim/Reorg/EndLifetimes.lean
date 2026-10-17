@@ -174,9 +174,10 @@ theorem BC.Value.WellFormed.endDeadLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
 
 private theorem end_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {τ τ' : BC.Value} (hD : D.WellFormed) (hw : τ.WellFormed D Δ.toBC)
-    (he : τ.EndLifetimes D Γ τ') :
+    (he : τ.EndLifetimes D Γ τ')
+    (hΔc : Δ.TypesClosed := by types_closed) :
     BC.Compat D (τ.subst Δ.layoutSubst) (τ'.subst Δ.layoutSubst) :=
-  Call.compat_subst hD hw.toL.arityOk ((he.wellFormedL_compat hD).2 hw.toL)
+  Call.compat_layout hD hw.toL.arityOk ((he.wellFormedL_compat hD).2 hw.toL)
 
 /-- BC lifetime ending preserves well-formedness, closedness included
     (`wellFormedL_compat`, `BC.Value.EndLifetimes.closed`). -/
@@ -197,7 +198,8 @@ private theorem mut_type_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Metadata lifetime ending retains every supplied target value and its actual annotations. -/
 theorem Value.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v v' : Value} (he : Value.EndLifetimes D Γ v v') (hD : D.WellFormed) :
+    {v v' : Value} (he : Value.EndLifetimes D Γ v v') (hD : D.WellFormed)
+    (hΔc : Δ.TypesClosed) :
     ∀ {w : LLBC.Value}, v.AnnotationsWf D Δ.toBC → ToLLBC D Δ v w → ToLLBC D Δ v' w := by
   induction he with
   | ifThenElse hv hv' he hi₀ ht ih =>
@@ -385,7 +387,7 @@ theorem Value.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       · apply List.forall₂_of_length_eq_of_get (hlenτ.symm.trans hAnn.length_eq)
         intro i hi' hil
         have hi : i < ts.length := by omega
-        exact (Call.compat_subst hD (ha.1 _ (List.getElem_mem hi)).arityOk
+        exact (Call.compat_layout hD (ha.1 _ (List.getElem_mem hi)).arityOk
           (hts i hi)).symm.trans (hAnn.get hi hil)
       · apply List.forall₂_of_length_eq_of_get (hlenv.symm.trans hvals.length_eq)
         intro i hi' hil
@@ -397,7 +399,7 @@ theorem Value.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       simp only [Value.AnnotationsWf] at ha
       rw [ToLLBC.cases_iff] at hr
       obtain ⟨τ_w, rfl, hAnn⟩ := hr
-      exact .botNone rfl ((Call.compat_subst hD ha.1.arityOk hc).symm.trans hAnn) rfl
+      exact .botNone rfl ((Call.compat_layout hD ha.1.arityOk hc).symm.trans hAnn) rfl
   | botSome hv hv' he hc ih =>
       intro w ha hr
       subst hv; subst hv'
@@ -408,7 +410,8 @@ theorem Value.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
 theorem Env.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} (hD : D.WellFormed)
     (ha : Ω_r.AnnotationsWf D Δ.toBC) (he : Env.EndLifetimes D Γ Ω_r Ω'_r)
-    (hr : EnvToLLBC D Δ Ω_r Ω_l) : EnvToLLBC D Δ Ω'_r Ω_l := by
+    (hr : EnvToLLBC D Δ Ω_r Ω_l)
+    (hΔc : Δ.TypesClosed := by types_closed) : EnvToLLBC D Δ Ω'_r Ω_l := by
   obtain ⟨hf, he⟩ := he
   have hb := hr.bindings
   apply EnvToLLBC.of_frames_bindings (hf.symm.trans hr.frames)
@@ -419,7 +422,7 @@ theorem Env.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   obtain ⟨hbind_l, hrel⟩ := hb.get hi hil
   refine ⟨hbind.symm.trans hbind_l, ?_⟩
   have hann := Env.AnnotationsWf.binding ha (List.getElem_mem hi)
-  exact hend.toLLBC hD hann hrel
+  exact hend.toLLBC hD (by types_closed) hann hrel
 
 private theorem liveOpt_end_stable {Γ : BC.LftCtx} {α : Option Lifetime}
     (h : BC.LftLiveOpt Γ α) :
@@ -1199,7 +1202,8 @@ theorem Value.EndLifetimes.fnDeclared {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
 
 theorem Value.EndLifetimes.memoryWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v v' : Value} (he : Value.EndLifetimes D Γ v v') (hD : D.WellFormed)
-    (hm : v.MemoryWf D Δ) (hn : v.noLifetimeFor Γ) : v'.MemoryWf D Δ := by
+    (hm : v.MemoryWf D Δ) (hn : v.noLifetimeFor Γ)
+    (hΔc : Δ.TypesClosed := by types_closed) : v'.MemoryWf D Δ := by
   constructor
   intro P u' hr
   obtain ⟨u, hu, he_u⟩ := he.read_inv hr
@@ -1211,7 +1215,7 @@ theorem Value.EndLifetimes.memoryWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     obtain ⟨x₀, hx₀, he_x⟩ := he_u.read_inv hx
     exact endLifetimes_wellFormedBC hD (he_x.toBC (hnu.read hx₀)) (hmu.atRead hx₀).layout.bcWf
   obtain ⟨w, hrel⟩ := ToLLBC.exists D Δ u
-  have hrel' := he_u.toLLBC hD hmu.root.annotations hrel
+  have hrel' := he_u.toLLBC hD (by types_closed) hmu.root.annotations hrel
   apply MemoryFacts.of_shape_layout hD
     (he_u.declared (OperandPreservation.LayoutTree.declared hmu.layout))
     (he_u.fnDeclared hD (OperandPreservation.LayoutTree.fnDeclared hmu.layout))
@@ -1245,7 +1249,8 @@ theorem Value.EndLifetimes.memoryWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 
 theorem Env.EndLifetimes.memory {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (he : Env.EndLifetimes D Γ Ω Ω') (hm : ReorgMemory D Δ Ω)
-    (hn : Ω.noLifetimeFor Γ) : ReorgMemory D Δ Ω' := by
+    (hn : Ω.noLifetimeFor Γ)
+    (hΔc : Δ.TypesClosed := by types_closed) : ReorgMemory D Δ Ω' := by
   apply ReorgMemory.of_bindings hm.declsWf
   intro b v hv
   obtain ⟨i, hi', hget⟩ := List.getElem_of_mem hv
@@ -1535,9 +1540,10 @@ theorem Value.substLifetimes_read_inv (σ : Lifetime → Lifetime)
 
 private theorem lifetime_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) (σ : Lifetime → Lifetime) {τ : BC.Value}
-    (hw : τ.WellFormed D Δ.toBC) :
+    (hw : τ.WellFormed D Δ.toBC)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     BC.Compat D (τ.subst Δ.layoutSubst) ((τ.substLifetimes σ).subst Δ.layoutSubst) :=
-  Call.compat_subst hD hw.toL.arityOk (bc_lifetime_compat hD σ hw)
+  Call.compat_layout hD hw.toL.arityOk (bc_lifetime_compat hD σ hw)
 
 /-- Erasing lifetimes forgets a prior lifetime renaming, also under a type
     substitution. -/
@@ -1548,7 +1554,8 @@ theorem BC.Value.eraseLifetimes_subst_substLifetimes (ρ : Lifetime → Lifetime
   exact BC.Value.eraseLifetimes_subst_mapOpt _ σ τ
 
 theorem ToLLBC.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
-    (hr : ToLLBC D Δ v w) (hD : D.WellFormed) (hm : v.MemoryWf D Δ) (σ : Lifetime → Lifetime) :
+    (hr : ToLLBC D Δ v w) (hD : D.WellFormed) (hm : v.MemoryWf D Δ) (σ : Lifetime → Lifetime)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     ToLLBC D Δ (v.substLifetimes σ) w := by
   induction hr with
   | ifThenElse hv hr ih =>
@@ -2009,7 +2016,8 @@ theorem OperandPreservation.FnDeclared.substLifetimes {D : BC.DeclCtx} {Δ : TyV
 
 theorem Value.MemoryWf.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) (σ : Lifetime → Lifetime) {v : Value}
-    (hm : v.MemoryWf D Δ) : (v.substLifetimes σ).MemoryWf D Δ := by
+    (hm : v.MemoryWf D Δ)
+    (hΔc : Δ.TypesClosed := by types_closed) : (v.substLifetimes σ).MemoryWf D Δ := by
   constructor
   intro P u' hr
   obtain ⟨u, hu, he⟩ := Value.substLifetimes_read_inv σ hr
@@ -2077,7 +2085,8 @@ theorem Env.frames_substLifetimes_eq (σ : Lifetime → Lifetime) (Ω : Env) :
       | binding b v => simpa [Env.substLifetimes, Env.frames] using congrArg (List.cons false) ih
 
 theorem ReorgMemory.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
-    (h : ReorgMemory D Δ Ω) (σ : Lifetime → Lifetime) : ReorgMemory D Δ (Ω.substLifetimes σ) := by
+    (h : ReorgMemory D Δ Ω) (σ : Lifetime → Lifetime)
+    (hΔc : Δ.TypesClosed := by types_closed) : ReorgMemory D Δ (Ω.substLifetimes σ) := by
   apply ReorgMemory.of_bindings h.declsWf
   intro b v hv
   rw [Env.bindings_substLifetimes_eq] at hv
@@ -2087,7 +2096,8 @@ theorem ReorgMemory.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
 
 theorem EnvToLLBC.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} (hr : EnvToLLBC D Δ Ω_r Ω_l)
-    (hm : ReorgMemory D Δ Ω_r) (σ : Lifetime → Lifetime) :
+    (hm : ReorgMemory D Δ Ω_r) (σ : Lifetime → Lifetime)
+    (hΔc : Δ.TypesClosed := by types_closed) :
     EnvToLLBC D Δ (Ω_r.substLifetimes σ) Ω_l := by
   apply EnvToLLBC.of_frames_bindings
   · rw [Env.frames_substLifetimes_eq]

@@ -391,7 +391,7 @@ It has to be stated as an *equivalence*: `Compat-Symm` is a primitive rule, so
 any induction on `Compat` that concluded in one direction only would not go
 through. Stating it as an `Iff` also supplies the missing hypothesis in the
 `Compat-Trans` case, where nothing is known a priori about the middle value. -/
-private theorem Compat.arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}
+theorem Compat.arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}
     (h : Compat D τ τ') : τ.ArityOk D ↔ τ'.ArityOk D := by
   induction h with
   | refl hv => subst hv; exact Iff.rfl

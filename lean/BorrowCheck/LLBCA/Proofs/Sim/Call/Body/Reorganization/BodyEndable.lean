@@ -53,8 +53,9 @@ theorem endable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
     (hforget : ∀ x, BC.TyVarForget Δ_d x →
       BC.Forgettable D Δ (Γ.killSet Beta) ∅ false (σ.applyTy x))
     (hwf : ∀ x, BC.TyVarForget Δ_d x → (σ.applyTy x).WellFormed D Δ)
+    (hσ : ∀ x ∈ Δ_d.names, (σ.applyTy x).WellFormed D Δ)
     (hvars : ∀ x, (σ.applyTy x).Endable D Δ (Γ.killSet Beta)) :
-    ∀ {τ : BC.Value}, τ.ArityOk D → τ.Endable D Δ_d (Ξ.killSet Alpha) →
+    ∀ {τ : BC.Value}, τ.WellFormed D Δ_d → τ.Endable D Δ_d (Ξ.killSet Alpha) →
       (τ.subst σ).Endable D Δ (Γ.killSet Beta) := by
   intro τ ha he
   revert ha
@@ -72,78 +73,81 @@ theorem endable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
   | ifThenElse hv _ _ ih₀ ih₁ =>
       intro ha
       subst hv
+      obtain ⟨-, h₀, h₁⟩ := BC.Value.WellFormed.ifThenElse_iff.mp ha
       simp only [BC.Value.subst]
-      exact .ifThenElse rfl (ih₀ ha.1) (ih₁ ha.2)
+      exact .ifThenElse rfl (ih₀ h₀) (ih₁ h₁)
   | tuple hv _ ih =>
       intro ha
       subst hv
       simp only [BC.Value.subst]
       refine .tuple rfl (fun i hi => ?_)
       simpa only [List.getElem_map] using
-        ih i (by simpa using hi) (ha.mem (List.getElem_mem (by simpa using hi)))
+        ih i (by simpa using hi)
+          (BC.Value.WellFormed.tuple_iff.mp ha _ (List.getElem_mem (by simpa using hi)))
   | mutBorrow hv hsub _ ih =>
       intro ha
       subst hv
       simp only [BC.Value.subst, bindFree_map_rename]
-      refine .mutBorrow rfl (fun hd => ?_) (ih ha.2)
+      obtain ⟨-, -, hc, -⟩ := BC.Value.WellFormed.mutBorrow_iff.mp ha
+      refine .mutBorrow rfl (fun hd => ?_) (ih hc)
       simpa only [Finset.image_empty] using
-        subtype_subst hD B hmk hbound hforget hwf ha.2 ha.1 (hsub (hback hd))
+        subtype_subst hD B hmk hbound hforget hwf hσ hc (hsub (hback hd))
   | mutLoan hv _ ih =>
       intro ha
       subst hv
       simp only [BC.Value.subst, bindFree_map_rename]
-      exact .mutLoan rfl (ih ha)
+      exact .mutLoan rfl (ih (BC.Value.WellFormed.mutLoan_iff.mp ha).1)
   | shrLoan hv _ ih =>
       intro ha
       subst hv
       simp only [BC.Value.subst, bindFree_map_rename]
-      exact .shrLoan rfl (ih ha)
+      exact .shrLoan rfl (ih (BC.Value.WellFormed.shrLoan_iff.mp ha).1)
   | box hv _ ih =>
       intro ha
       subst hv
       simp only [BC.Value.subst]
-      exact .box rfl (ih ha)
+      exact .box rfl (ih (BC.Value.WellFormed.box_iff.mp ha))
   | resBorrow hv _ hsub ih =>
       intro ha
       subst hv
       simp only [BC.Value.subst, bindFree_map_rename]
-      refine .resBorrow rfl (ih ha.1) (fun hd => ?_)
+      obtain ⟨-, hp, -, -⟩ := BC.Value.WellFormed.resBorrow_iff.mp ha
+      refine .resBorrow rfl (ih hp) (fun hd => ?_)
       simpa only [Finset.image_empty] using
-        subtype_subst hD B hmk hbound hforget hwf ha.1 ha.2 (hsub (hback hd))
+        subtype_subst hD B hmk hbound hforget hwf hσ hp (hsub (hback hd))
   | @resLoan _ α β τ_p τ_c τ_f hv _ _ hsub ihc ihf =>
       intro ha
       subst hv
       simp only [BC.Value.subst, bindFree_map_rename]
-      refine .resLoan rfl (ihc ha.2.1) (ihf ha.2.2) (fun hd => ?_)
-      have hmb : (BC.Value.mutBorrow (α >>= fun x => pure (BC.LftVar.free x)) τ_p τ_c).ArityOk D :=
-        ⟨ha.1, ha.2.1⟩
-      have hbot : (BC.Value.bot
-          (.mutBorrow (α >>= fun x => pure (BC.LftVar.free x)) τ_p τ_c)).ArityOk D := hmb
+      obtain ⟨hpc, -, hp, hc, hf, hα, -⟩ := BC.Value.WellFormed.resLoan_iff.mp ha
+      refine .resLoan rfl (ihc hc) (ihf hf) (fun hd => ?_)
+      have hmb : (BC.Value.mutBorrow (α >>= fun x => pure (BC.LftVar.free x)) τ_p τ_c).WellFormed
+          D Δ_d := BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hpc, hp, hc, hα⟩
       simpa only [Finset.image_empty, BC.Value.subst, bindFree_map_rename] using
-        subtype_subst hD B hmk hbound hforget hwf hmb hbot (hsub (hback hd))
+        subtype_subst hD B hmk hbound hforget hwf hσ hmb (hsub (hback hd))
   | cons hv _ ih =>
       intro ha
       subst hv
-      obtain ⟨T_d, hd, hlen, hτs, hυs⟩ := ha
+      obtain ⟨-, -, hυs⟩ := BC.Value.WellFormed.cons_iff.mp ha
       simp only [BC.Value.subst]
       refine .cons rfl (fun k hk => ?_)
       simpa only [List.getElem_map] using
-        ih k (by simpa using hk) (hυs.mem (List.getElem_mem (by simpa using hk)))
+        ih k (by simpa using hk) (hυs _ (List.getElem_mem (by simpa using hk)))
   | adtPending hv hd hpend hforg =>
       intro ha
       subst hv
       simp only [BC.Value.subst, map_ofOpt_rename]
       refine .adtPending rfl hd (pending_subst_forward hmk hpend) ?_
       simpa only [BC.Value.subst, map_ofOpt_rename, Finset.image_empty] using
-        forgettable_subst hD B hmk hbound hforget hwf ha hforg
+        forgettable_subst hD B hmk hbound hforget hwf hσ ha hforg
   | adt hv hd hnp _ ih =>
       intro ha
       subst hv
-      obtain ⟨T_a, hTa, hlen, hτs⟩ := ha
+      obtain ⟨-, hτs, -⟩ := BC.Value.WellFormed.adt_iff.mp ha
       simp only [BC.Value.subst, map_ofOpt_rename]
       refine .adt rfl hd (fun hp => hnp (pending_subst_back hback hp)) (fun j hj hf => ?_)
       simpa only [List.getElem_map] using
-        ih j (by simpa using hj) (by simpa using hf) (hτs.mem (List.getElem_mem (by simpa using hj)))
+        ih j (by simpa using hj) (by simpa using hf) (hτs _ (List.getElem_mem (by simpa using hj)))
 
 end BorrowCheck.LLBCA.Call
 

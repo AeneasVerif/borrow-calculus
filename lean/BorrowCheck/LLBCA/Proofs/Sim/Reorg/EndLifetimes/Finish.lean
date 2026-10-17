@@ -11,6 +11,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.TransportMeasures
 public import BorrowCheck.BC.Proofs.HR.TrivEq
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OpenBinders
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LCvClose
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.FnPtrEnd
 
 @[expose] public section
 
@@ -2789,13 +2790,8 @@ private theorem BC.Ctx.Le.endLifetimes_killSet {Γ : BC.LftCtx}
   BC.Ctx.Le.refl (Γ.killSet Alpha)
 
 /-- Ending lifetimes preserves the well-formedness of a function pointer: the
-    context is unchanged (`Γ.endLifetimes Alpha` is `Γ.killSet Alpha`), the type
-    arguments' dead lifetimes become `∅`, the generic signature is ended
-    accordingly (`DeclCtx.fnSig_endLifetimes`, the witness `κ^?⃗` ending to
-    `end(κ^?⃗)`), shared subtyping is transported
-    across the ending (`BC.SharedSubtype.endLifetimesRec`), and the conditions (*)
-    hold for the ended instantiation (`FnPtrStar.endDead`; ending twice is
-    ending once). -/
+    context is unchanged (`Γ.endLifetimes Alpha` is `Γ.killSet Alpha`), and the
+    clause is transported by `Value.WellFormed.fnPtr_endDead` (`FnPtrEnd.lean`). -/
 private theorem Value.WellFormed.fnPtr_endLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hD : D.WellFormed)
@@ -2803,20 +2799,10 @@ private theorem Value.WellFormed.fnPtr_endLifetimes {Δ : TyVarCtx}
     {τs : List BC.Value} {τ_fn τ'_fn τ_fn_0 τ'_fn_0 : BC.Value}
     (hwf : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ (Γ.killSet Alpha) Α allowDead)
     (hτ : BC.Value.EndLifetimes D (Γ.killSet Alpha) τ_fn τ'_fn)
-    (hτ₀ : BC.Value.EndLifetimes D (Γ.killSet Alpha) τ_fn_0 τ'_fn_0) {Γv : BC.LftCtx}
-    (hvv : (Value.fnPtr f τs τ_fn τ_fn_0).AllValidLifetimes Γv) :
+    (hτ₀ : BC.Value.EndLifetimes D (Γ.killSet Alpha) τ_fn_0 τ'_fn_0) :
     (Value.fnPtr f (τs.map (BC.Value.endDeadLifetimes (Γ.killSet Alpha))) τ'_fn
-      τ'_fn_0).WellFormed D Δ (Γ.endLifetimes Alpha) Α allowDead := by
-  -- TODO(fnptr): the well-formedness of the ended components is available
-  -- (`BC.Value.EndLifetimes.wf_fwd`: endings of closed types are closed), and the
-  -- signature and pinning conditions transport along `BC.SharedSubtype.endLifetimesRec`
-  -- with the ended witness `end(κ^?⃗)` (`BC.FunDecl.sig_endLifetimes`). Missing: the
-  -- forget clauses and the `γ`-instances (*) re-established for the ended pinned type,
-  -- whose constraints `C₀` are ended (`Γ.extend β⃗ (end C₀)` against `Γ.extend β⃗ C₀`)
-  -- and whose fresh `β⃗'` must be re-chosen against the new layout annotations
-  -- (`BC.Forgettable.extend_rechoose`). The old proof (521c16ae) predates the
-  -- open-binders `FnPtr` clause.
-  sorry
+      τ'_fn_0).WellFormed D Δ (Γ.endLifetimes Alpha) Α allowDead :=
+  Value.WellFormed.fnPtr_endDead hD hwf hτ hτ₀
 
 /-- The lifetimes (outside the layout annotations) of an all-frozen type are frozen. -/
 private theorem BC.endLifetime_free_eq_self
@@ -3011,7 +2997,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           simp only [List.getElem_map]
           exact hτs j (by omega)
         subst hτs'
-        exact Value.WellFormed.fnPtr_endLifetimes hD hwf hτ hτ₀ hvalid
+        exact Value.WellFormed.fnPtr_endLifetimes hD hwf hτ hτ₀
     | var hsource htarget hinner ih =>
         rename_i source target vInner vInner' name
         subst_vars
