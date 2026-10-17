@@ -405,7 +405,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | ifThenElse s b c τ_i_0 τ =>
       obtain ⟨d, τ', rfl, hτ, hc⟩ := h.invert
       obtain ⟨F, hF⟩ := hτ
-      exact .ifThenElse rfl rfl (hc.toRaw hD hv.1 hw.1) (hF.compatRec (Δ := Δ.toBC) hD hv.2.1.toL)
+      exact .ifThenElse rfl rfl (hc.toRaw hD hv.1 hw.1) (hF.compatRec (Δ := Δ.toBC) hD hv.2.1.toL hv.2.1.closed)
 termination_by sizeOf v
 
 theorem CyclicReprList.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

@@ -139,11 +139,18 @@ private theorem literal_layout_compat {D : BC.DeclCtx} (lv : Literal) :
 theorem cons_wf_transport {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     {T : String} {n : Nat}
     {ts ts' vs vs' : List BC.Value} (hD : D.WellFormed)
-    (hw : (BC.Value.cons T n ts vs).WellFormedL D δ)
+    (hw : (BC.Value.cons T n ts vs).WellFormedV D δ)
     (hh : List.Forall₂ (BC.Compat D) ts ts')
     (hv : List.Forall₂ (BC.Compat D) vs vs') :
-    (BC.Value.cons T n ts' vs').WellFormedL D δ :=
-  BC.Value.WellFormedL.cons_transport hD hw hh hv
+    (BC.Value.cons T n ts' vs').WellFormedV D δ := by
+  have hlist : ∀ {xs ys : List BC.Value}, List.Forall₂ (BC.Compat D) xs ys →
+      BC.Values.ClosedIn [] xs → BC.Values.ClosedIn [] ys := by
+    intro xs ys h hx
+    induction h with
+    | nil => trivial
+    | cons hxy _ ih => exact ⟨(BC.Compat.closed_iff hD hxy).mp hx.1, ih hx.2⟩
+  exact ⟨⟨hlist hh hw.1.1, hlist hv hw.1.2⟩,
+    BC.Value.WellFormedL.cons_transport hD hw.2 hw.1 hh hv⟩
 
 /-- A lifetime map preserves compatibility of a closed type. -/
 theorem bc_mapOpt_compat {D : BC.DeclCtx} {δ : BC.TyVarCtx}
@@ -156,9 +163,14 @@ theorem bc_mapOpt_compat {D : BC.DeclCtx} {δ : BC.TyVarCtx}
 private theorem bc_mapOpt_compat_rev {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     (hD : D.WellFormed) (g : Option Lifetime → Option Lifetime) {τ : BC.Value}
     (hw : (τ.mapOptLifetimes g).WellFormedL D δ) (hc : (τ.mapOptLifetimes g).Closed) :
-    BC.Compat D (τ.mapOptLifetimes g) τ :=
-  (bc_mapOpt_compat hD g ((BC.Value.WellFormedL.mapOptLifetimes_iff hD τ g).mp hw)
-    (BC.Value.LC_of_mapOptLifetimes g τ hc)).symm
+    BC.Compat D (τ.mapOptLifetimes g) τ := by
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
 /-- Types equal up to lifetimes are compatible, reading the well-formedness of
     one side. -/

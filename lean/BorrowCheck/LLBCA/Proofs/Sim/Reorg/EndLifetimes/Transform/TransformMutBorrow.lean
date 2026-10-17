@@ -56,7 +56,7 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p source).toBC := by
       simpa only [Value.toBC] using
         BC.Compat.mutBorrow (D := D) rfl rfl (BC.Compat.refl rfl)
-          (h.subtypeBack.toCompatRec hD h.targetWf.toBC)
+          (h.subtypeBack.toCompatRec hD h.targetWf.toBC h.targetWf.toBC_closed)
     exact BC.Compat.trans hsubCompat hsourceCompat
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
@@ -110,6 +110,7 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
   | shrLoanLeft hv hinner => cases hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
+
 theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}

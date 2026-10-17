@@ -540,7 +540,7 @@ theorem Value.wellFormed_mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed) {Δ :
     (τ.mapOptLifetimes g).WellFormed D Δ :=
   Value.WellFormed.iff_closed_L.mpr
     ⟨Value.LC_mapOptLifetimes g τ hw.closed,
-      (Value.WellFormedL.mapOptLifetimes_iff hD τ g).mpr hw.toL⟩
+      (Value.WellFormedL.mapOptLifetimes_iff hD τ g hw.closed).mpr hw.toL⟩
 
 /-- Lifetime maps outside the layout annotations preserve well-formedness. -/
 theorem Value.wellFormed_mapOptLifetimesNoLayout {D : DeclCtx} (hD : D.WellFormed)
@@ -696,7 +696,7 @@ theorem Forgettable.mapLive {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (g : Option Lifetime → Option Lifetime) (σ : Lifetime → Lifetime)
     (hg : ∀ α a, g α = some a → LftLive Ξ a)
     (hc : ∀ c ∈ Ξ.constraints, LftLe Γ (some (σ c.shorter)) (some (σ c.longer)))
-    (ha : (τ.mapOptLifetimes g).ArityOk D)
+    (ha : (τ.mapOptLifetimes g).WellFormed D Δ)
     (h : Forgettable D Δ Ξ ∅ inside (τ.mapOptLifetimes g)) :
     Forgettable D Δ Γ ∅ inside (τ.mapOptLifetimes (fun α => (g α).map σ)) := by
   let F := Ξ.live
@@ -723,7 +723,8 @@ theorem Forgettable.mapLive {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
     | deadLe hd => exact .deadLe (hdead hd)
   have hok : SubstOk D Δ Δ (lftDecl F) αs [] Ξ Γ :=
-    ⟨hlft, fun a hfa => by rw [lftDecl_tyArg]; exact .var rfl hfa⟩
+    ⟨hlft, fun a hfa => by rw [lftDecl_tyArg]; exact .var rfl hfa, by simp [lftDecl],
+      fun v hv => by simp at hv⟩
   have hs := Forgettable.substDecl (T_d := lftDecl F) (αs := αs) (ρs := []) hD h Γ hok ha
   have hαs : (αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0)) = αs.map LftVar.ofOpt :=
     LftVar.map_map_ofOpt_shift 0 αs

@@ -714,7 +714,7 @@ private theorem CompatType.ofSubtypeBack (hD : D.WellFormed) {Γ : LftCtx} {allo
   have hsourceShape : source.toBC.shape = σ.shape :=
     hcompat.toShape
   have hshape : target.toBC.shape = source.toBC.shape :=
-    (hback.toCompatRec hD htargetWf.toBC).toShape
+    (hback.toCompatRec hD htargetWf.toBC htargetWf.toBC_closed).toShape
   exact BC.Compat.ofShapeRec htargetWf.toBC hwfσ (htargetWf.weak hD).toBC_closed
     ((BC.Compat.closed_iff hD hcompat).mp (hsourceWf.weak hD).toBC_closed)
     (hshape.trans hsourceShape)
@@ -1221,7 +1221,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
             fun hr => hunique (.resLoan rfl rfl hr)
           have hc := ihw (sizeOf c) (by simp at hsize; omega) hwf.2.2.2.1 hocc rfl
             hval.2.2.2.2.1
-          have hcompat := (hc.2.toCompatRec hD hc.1.toBC).trans hwf.2.2.2.2.1
+          have hcompat := (hc.2.toCompatRec hD hc.1.toBC hc.1.toBC_closed).trans hwf.2.2.2.2.1
           refine ⟨⟨hwf.1, hwf.2.1, hwf.2.2.1, hc.1, hcompat,
             hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1, ?_, hwf.2.2.2.2.2.2.2.2⟩, ?_⟩
           · intro hvis
@@ -1267,7 +1267,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
       | ifThenElse s b inner τ_i_0 τ =>
           have hinner := ihw (sizeOf inner) (by simp at hsize; omega) hwf.1
             (fun hr => hunique (.ifThenElse rfl rfl hr)) rfl hval.1
-          have hcompat := (hinner.2.toCompatRec hD hinner.1.toBC).trans hwf.2.2.1
+          have hcompat := (hinner.2.toCompatRec hD hinner.1.toBC hinner.1.toBC_closed).trans hwf.2.2.1
           refine ⟨⟨hinner.1, hwf.2.1, hcompat, hwf.2.2.2⟩, ?_⟩
           cases b with
           | false =>
@@ -1473,7 +1473,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                 have hdv := Value.AllValidLifetimes.dissolveAt (ℓ₀ := ℓ₀) hvf (v := inner) hval
                 transportForgettableBackward hD hinner.1 hdv rfl
                   (hinner.2.forgettable_leftRec hD hinner.1.toBC
-                    (toBC_allLive (hinner.1.weak hD) hdv rfl).toLCv
+                    hinner.1.toBC_closed
                     (hwf.1.toBC hwf.2.2.1))
               exact ⟨⟨hforget,
                   CompatType.ofSubtypeBack hD hwf.2.2.1 hinner.1
@@ -1900,7 +1900,7 @@ theorem Value.dissolveAt_result {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.Lf
   let hback := Value.dissolveAt_wellFormed hD hdata hmode hwf hunique hvf hval
   { wellFormed := hback.1
     subtypeBack := hback.2
-    shape := (hback.2.toCompatRec hD hback.1.toBC).toShape
+    shape := (hback.2.toCompatRec hD hback.1.toBC hback.1.toBC_closed).toShape
     sharedView := fun hΓΓ' hview =>
       Value.dissolveAt_sharedView hD hdata hview hΓΓ'
         ⟨Α, hwf.to_allowDead, hunique⟩ }

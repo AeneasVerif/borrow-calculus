@@ -17,8 +17,7 @@ theorem actual_source_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
   have hv := (hi.core.wellFormedAndLive.bindingsWf
-    (b, v) (Env.mem_bindings_of_mem_curFrame hm)).toBC_V hi.core.wellFormedAndLive.declsWf
-    (hi.core.wellFormedAndLive.allLive (b, v) (Env.mem_bindings_of_mem_curFrame hm))
+    (b, v) (Env.mem_bindings_of_mem_curFrame hm)).toBC_V
   cases b with
   | anon => simp at he
   | named x =>

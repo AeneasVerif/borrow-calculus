@@ -112,7 +112,7 @@ private theorem envSubtype_substSymbols
     {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : BC.Env}
     (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedL D Δ)
-    (hc : ∀ p ∈ Ω.bindings, p.2.LCv []) (hc' : ∀ p ∈ Ω'.bindings, p.2.LCv [])
+    (hc : ∀ p ∈ Ω.bindings, p.2.Closed)
     (hsub : BC.EnvSubtype D Δ Γ Ω Ω') :
     BC.EnvSubtype D Δ Γ (Ω.substSymbols ρ) (Ω'.substSymbols ρ) := by
   unfold BC.EnvSubtype BC.Env.substSymbols at *
@@ -123,10 +123,10 @@ private theorem envSubtype_substSymbols
   | @cons p q ps qs hp hs ih =>
       exact .cons ⟨hp.1, hp.2.substSymbols_of_compatRec hD
         (fun hw hl => hw.compat_substSymbols hl ρ) (hw p (List.mem_cons_self ..))
-        (hc p (List.mem_cons_self ..)) (hc' q (List.mem_cons_self ..))⟩
+        (hc p (List.mem_cons_self ..))
+        ((hp.2.closed_iff hD).mp (hc p (List.mem_cons_self ..)))⟩
         (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
-          (fun p hp => hc p (List.mem_cons_of_mem _ hp))
-          (fun p hp => hc' p (List.mem_cons_of_mem _ hp)))
+          (fun p hp => hc p (List.mem_cons_of_mem _ hp)))
 
 private theorem bindings_toBC_wellFormed {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) :
@@ -151,27 +151,26 @@ theorem reorganization_subtype_sim {Δ : TyVarCtx}
       Ω'.toBC = Ω_r' := by
   exact Env.exists_retargeted_sim hinv hsub hall hD
 
-private theorem bindings_toBC_lcv {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem bindings_toBC_closed {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) :
-    ∀ p ∈ Ω.toBC.bindings, p.2.LCv [] := by
+    ∀ p ∈ Ω.toBC.bindings, p.2.Closed := by
   intro p hp
   obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hp
   have hmem := Env.mem_bindings_of_mem_curFrame hm
-  have hv := (toBC_allLive ((hw.bindingsWf (b, v) hmem).weak hw.declsWf)
-    (hw.allLive (b, v) hmem) rfl).toLCv
+  have hv := ((hw.bindingsWf (b, v) hmem).weak hw.declsWf).toBC_closed
   cases b with
   | anon => simp at he
   | named x =>
       simp only [Option.some.injEq] at he
       exact he ▸ hv
 
-private theorem bindings_toBCWithSymbols_lcv
+private theorem bindings_toBCWithSymbols_closed
     {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
-    ∀ p ∈ (Ω.toBCWithSymbols σ).bindings, p.2.LCv [] := by
+    ∀ p ∈ (Ω.toBCWithSymbols σ).bindings, p.2.Closed := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-  exact (bindings_toBC_lcv hw q hq).substSymbols σ
+  exact BC.Value.ClosedIn.substSymbols σ (bindings_toBC_closed hw q hq)
 
 private theorem bindings_toBCWithSymbols_wellFormed
     {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -179,7 +178,8 @@ private theorem bindings_toBCWithSymbols_wellFormed
     ∀ p ∈ (Ω.toBCWithSymbols σ).bindings, p.2.WellFormedL D Δ.toBC := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-  exact (bindings_toBC_wellFormed hw q hq).substSymbols (bindings_toBC_lcv hw q hq) σ
+  exact (bindings_toBC_wellFormed hw q hq).substSymbols
+    (BC.Value.ClosedIn.toLCv (bindings_toBC_closed hw q hq)) σ
 
 theorem reorganization_subtype_simWithSymbols {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}
@@ -195,8 +195,7 @@ theorem reorganization_subtype_simWithSymbols {Δ : TyVarCtx}
   rw [← hinput] at hsub
   have hw := bindings_toBCWithSymbols_wellFormed hinv.core.wellFormedAndLive η
   have hsub₀ := envSubtype_substSymbols η.symm hD hw
-    (bindings_toBCWithSymbols_lcv hinv.core.wellFormedAndLive η)
-    (fun p hp => (hall p hp).toLCv) hsub
+    (bindings_toBCWithSymbols_closed hinv.core.wellFormedAndLive η) hsub
   rw [toBCWithSymbols_perm_pullback] at hsub₀
   have hall₀ : BC.Env.AllValidLifetimes Γ (Ω_r'.substSymbols η.symm) := by
     intro p hp
@@ -224,7 +223,7 @@ theorem reorganization_endLifetimes_simWithSymbols {Δ : TyVarCtx}
   rw [← hinput] at hall hend
   have hw := bindings_toBCWithSymbols_wellFormed hinv.core.wellFormedAndLive η
   have hall₀ := hall.substSymbolsRec hD hw
-    (bindings_toBCWithSymbols_lcv hinv.core.wellFormedAndLive η) η.symm
+    (bindings_toBCWithSymbols_closed hinv.core.wellFormedAndLive η) η.symm
   have hend₀ := hend.substSymbols η.symm
   rw [toBCWithSymbols_perm_pullback] at hall₀ hend₀
   obtain ⟨Ω', hr, hi, he⟩ := reorganization_endLifetimes_sim hinv hgroup hall₀ hend₀

@@ -95,8 +95,8 @@ private theorem Value.substDecl_endLifetimesRec :
         Compat D (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
           (τ.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
     fun {_ _ αs αs' τs τs'} hok τ hw hc => Compat.ofShapeRec
-      (Value.WellFormedL.substDecl hok.decls _ _ _ hok.len hok.args hw hw.arityOk)
-      (Value.WellFormedL.substDecl hok.decls _ _ _ hok.len' hok.args' hw hw.arityOk)
+      (Value.WellFormedL.substDecl hok.decls _ _ _ hok.len hok.args hw hok.closed hc)
+      (Value.WellFormedL.substDecl hok.decls _ _ _ hok.len' hok.args' hw hok.closed' hc)
       (Value.LC_substDecl τ [] _ _ hc (hargsCl αs) (Values.LC_iff.mpr hok.closed))
       (Value.LC_substDecl τ [] _ _ hc (hargsCl αs') (Values.LC_iff.mpr hok.closed'))
       (Value.shape_substDecl hok.shape _)

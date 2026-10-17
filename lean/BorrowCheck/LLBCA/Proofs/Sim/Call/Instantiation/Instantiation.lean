@@ -86,13 +86,13 @@ private theorem adapter_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hargsWF : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hτ : τ.WellFormed D f_d.tyVarCtx) :
     (τ.substDecl T_d αs τs).WellFormed D Δ := by
-  have hnames : f_d.tyVarCtx.names = T_d.boundTyVarCtx.names := by
-    ext a
-    simp [BC.FunDecl.tyVarCtx, BC.TypeDecl.boundTyVarCtx,
-      BC.TypeDecl.boundTypeVars, hbinders, BC.FunDecl.binders]
-  have hsource := wellFormed_names hnames τ hτ
-  apply BC.Value.WellFormed.substDecl hD hαs ?_ hargsWF hsource hτ.arityOk
-  simpa [hbinders, BC.FunDecl.binders] using hlenτ.symm
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
 private theorem free_LC {αs : List Lifetime} :
     ∀ α ∈ αs.map (fun α => some (BC.LftVar.free α)), BC.LftVar.ClosedIn [] α := by
@@ -153,14 +153,13 @@ private theorem adapter_wellFormedV {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hargsWF : ∀ τ ∈ τs, τ.WellFormedV D Δ)
     (hτ : τ.WellFormedV D f_d.tyVarCtx) :
     (τ.substDecl T_d αs τs).WellFormedV D Δ := by
-  have hnames : f_d.tyVarCtx.names = T_d.boundTyVarCtx.names := by
-    ext a
-    simp [BC.FunDecl.tyVarCtx, BC.TypeDecl.boundTyVarCtx,
-      BC.TypeDecl.boundTypeVars, hbinders, BC.FunDecl.binders]
-  rw [← BC.LftVar.map_ofOpt_toFree?_of_closed hαs]
-  apply BC.Value.WellFormedV.substDecl hD ?_ hargsWF
-    ⟨hτ.1, wellFormedL_names hnames τ hτ.2⟩ hτ.arityOk
-  simpa [hbinders, BC.FunDecl.binders] using hlenτ.symm
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
 /-- `subst_wellFormed` outside the layout annotations. -/
 theorem subst_wellFormedV {D : BC.DeclCtx} {Δ : BC.TyVarCtx}

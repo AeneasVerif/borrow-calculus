@@ -168,12 +168,13 @@ private theorem SharedVDTF.botV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p :
     deep trans-free shared derivation; mirror of `Subtype.toShared`. -/
 theorem SubtypeDTF.toShared {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeDTF D Δ Γ Α v₀ v₁)
-    (hw₀ : v₀.WellFormedL D Δ) (hw₁ : v₁.WellFormedL D Δ) : SharedDTF D Δ Γ v₀ v₁ := by
+    (hw₀ : v₀.WellFormedL D Δ) (hw₁ : v₁.WellFormedL D Δ) (hc₀ : v₀.Closed := by lcv_close)
+    (hc₁ : v₁.Closed := by lcv_close) : SharedDTF D Δ Γ v₀ v₁ := by
   refine SubtypeDTF.rec
     (motive_1 := fun Γ _ v₀ v₁ _ =>
-      v₀.WellFormedL D Δ → v₁.WellFormedL D Δ → SharedDTF D Δ Γ v₀ v₁)
+      v₀.Closed → v₁.Closed → v₀.WellFormedL D Δ → v₁.WellFormedL D Δ → SharedDTF D Δ Γ v₀ v₁)
     (motive_2 := fun Γ p τ τ' _ =>
-      τ.WellFormedL D Δ → τ'.WellFormedL D Δ → SharedVDTF D Δ Γ p τ τ')
+      τ.Closed → τ'.Closed → τ.WellFormedL D Δ → τ'.WellFormedL D Δ → SharedVDTF D Δ Γ p τ τ')
     (motive_3 := fun _ _ _ _ => True) (motive_4 := fun _ _ _ _ _ => True)
     ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
@@ -186,153 +187,153 @@ theorem SubtypeDTF.toShared {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     ?ssymbolicLeft ?sresBorrowLeft ?sresBorrowRightF ?sresLoanLeft ?sresLoanRightF
     ?sbox ?stuple ?sbot ?smutLoanDeadLeft ?sshrLoanLeft ?smutLoanRight ?sshrLoanRight
     ?sadt ?scons ?sconsAdt ?sadtStruct ?sadtStructAdt ?sfnPtr ?ssymbolicElim
-    ?ssymbolicSubtype ?sifThenElse ?scovariant ?scontravariant ?sinvariant h hw₀ hw₁
-  case refl => intros; rename_i he _ _; exact .refl he
-  case literalValue => intros; rename_i he₀ he₁ _ _; exact .literalValue he₀ he₁
-  case symbolicElim => intros; rename_i he₀ he₁ _ _; exact .symbolicElim he₀ he₁
+    ?ssymbolicSubtype ?sifThenElse ?scovariant ?scontravariant ?sinvariant h hc₀ hc₁ hw₀ hw₁
+  case refl => intros; rename_i he _ _ _ _; exact .refl he
+  case literalValue => intros; rename_i he₀ he₁ _ _ _ _; exact .literalValue he₀ he₁
+  case symbolicElim => intros; rename_i he₀ he₁ _ _ _ _; exact .symbolicElim he₀ he₁
   case symbolicSubtype =>
-    intros; rename_i he₀ he₁ _ ih _ _
-    exact .symbolicSubtype he₀ he₁ (ih (by simp) (by simp))
+    intros; rename_i he₀ he₁ _ ih _ _ _ _
+    exact .symbolicSubtype he₀ he₁ (ih (by lcv_close) (by lcv_close) (by simp) (by simp))
   case ifThenElse =>
-    intros; rename_i he₀ he₁ _ _ ih₀ ih₁ hw₀ hw₁
+    intros; rename_i he₀ he₁ _ _ ih₀ ih₁ _ _ hw₀ hw₁
     subst he₀; subst he₁
     rw [Value.WellFormedL.ifThenElse_iff] at hw₀ hw₁
-    exact .ifThenElse rfl rfl (ih₀ hw₀.2.1 hw₁.2.1) (ih₁ hw₀.2.2 hw₁.2.2)
+    exact .ifThenElse rfl rfl (ih₀ (by lcv_close) (by lcv_close) hw₀.2.1 hw₁.2.1) (ih₁ (by lcv_close) (by lcv_close) hw₀.2.2 hw₁.2.2)
   case symbolicLeft =>
-    intros; rename_i he _ ih _ hw₁
-    exact .symbolicLeft he (ih (by simp) hw₁)
+    intros; rename_i he _ ih _ _ _ hw₁
+    exact .symbolicLeft he (ih (by lcv_close) (by lcv_close) (by simp) hw₁)
   case mutBorrow =>
-    intros; rename_i he₀ he₁ hle _ _ ihp ihc hw₀ hw₁
+    intros; rename_i he₀ he₁ hle _ _ ihp ihc _ _ hw₀ hw₁
     subst he₀; subst he₁
     rw [Value.WellFormedL.mutBorrow_iff] at hw₀ hw₁
-    exact .mutBorrow rfl rfl hle (ihp hw₁.2.1 hw₀.2.1) (ihc hw₀.2.2 hw₁.2.2)
+    exact .mutBorrow rfl rfl hle (ihp (by lcv_close) (by lcv_close) hw₁.2.1 hw₀.2.1) (ihc (by lcv_close) (by lcv_close) hw₀.2.2 hw₁.2.2)
   case shrBorrow =>
-    intros; rename_i he₀ he₁ hle hs _ _ _
+    intros; rename_i he₀ he₁ hle hs _ _ _ _ _
     exact .shrBorrow he₀ he₁ hle hs
   case mutLoan =>
-    intros; rename_i he₀ he₁ hle _ ih hw₀ hw₁
+    intros; rename_i he₀ he₁ hle _ ih _ _ hw₀ hw₁
     subst he₀; subst he₁
     rw [Value.WellFormedL.mutLoan_iff] at hw₀ hw₁
-    exact .mutLoan rfl rfl hle (ih hw₀ hw₁)
+    exact .mutLoan rfl rfl hle (ih (by lcv_close) (by lcv_close) hw₀ hw₁)
   case shrLoan =>
-    intros; rename_i he₀ he₁ _ _ ih hw₀ hw₁
+    intros; rename_i he₀ he₁ _ _ ih _ _ hw₀ hw₁
     subst he₀; subst he₁
     rw [Value.WellFormedL.shrLoan_iff] at hw₀ hw₁
-    exact .shrLoan rfl rfl (ih hw₀ hw₁)
+    exact .shrLoan rfl rfl (ih (by lcv_close) (by lcv_close) hw₀ hw₁)
   case resLoan =>
-    intros; rename_i he₀ he₁ hα hβ hp _ _ _ ihc ihf hw₀ hw₁
+    intros; rename_i he₀ he₁ hα hβ hp _ _ _ ihc ihf _ _ hw₀ hw₁
     subst he₀; subst he₁
     rw [Value.WellFormedL.resLoan_iff] at hw₀ hw₁
     exact .resLoan rfl rfl hα hβ (hp.toSubtype.toCompatRec hD hw₁.2.2.1).symm
-      (ihc hw₀.2.2.2.1 hw₁.2.2.2.1) (ihf hw₀.2.2.2.2 hw₁.2.2.2.2)
+      (ihc (by lcv_close) (by lcv_close) hw₀.2.2.2.1 hw₁.2.2.2.1) (ihf (by lcv_close) (by lcv_close) hw₀.2.2.2.2 hw₁.2.2.2.2)
   case resBorrow =>
-    intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf hw₀ hw₁
+    intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf _ _ hw₀ hw₁
     subst he₀; subst he₁
     rw [Value.WellFormedL.resBorrow_iff] at hw₀ hw₁
-    exact .resBorrow rfl rfl hα hβ (ihp hw₀.2.1 hw₁.2.1) (ihf hw₁.2.2 hw₀.2.2)
+    exact .resBorrow rfl rfl hα hβ (ihp (by lcv_close) (by lcv_close) hw₀.2.1 hw₁.2.1) (ihf (by lcv_close) (by lcv_close) hw₁.2.2 hw₀.2.2)
   case resLoanLeft =>
-    intros; rename_i he hpc hcf _ _ _ _ ih hw₀ hw₁
+    intros; rename_i he hpc hcf _ _ _ _ ih _ _ hw₀ hw₁
     subst he
     exact .resLoanLeft rfl hpc hcf
-      (ih (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw₀).2.2.2.2) hw₁)
+      (ih (by lcv_close) (by lcv_close) (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw₀).2.2.2.2) hw₁)
   case resBorrowLeft =>
-    intros; rename_i he hd _ ih hw₀ hw₁
+    intros; rename_i he hd _ ih _ _ hw₀ hw₁
     subst he
     have hr := Value.WellFormedL.resBorrow_iff.mp hw₀
     exact .resBorrowLeft rfl hd
-      (ih (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) hw₁)
+      (ih (by lcv_close) (by lcv_close) (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) hw₁)
   case resLoanRight =>
-    intros; rename_i he hd hpc hcf _ ih hw₀ hw₁
+    intros; rename_i he hd hpc hcf _ ih _ _ hw₀ hw₁
     subst he
     exact .resLoanRightF rfl hd hpc hcf
-      (ih hw₀ (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw₁).2.2.2.2))
+      (ih (by lcv_close) (by lcv_close) hw₀ (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw₁).2.2.2.2))
   case resBorrowRight =>
-    intros; rename_i he _ ih hw₀ hw₁
+    intros; rename_i he _ ih _ _ hw₀ hw₁
     subst he
     have hr := Value.WellFormedL.resBorrow_iff.mp hw₁
     exact .resBorrowRightF rfl
-      (ih hw₀ (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩))
+      (ih (by lcv_close) (by lcv_close) hw₀ (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩))
   case shrLoanSubsumed =>
-    intros; rename_i he₀ he₁ _ _ _ ih hw₀ hw₁
+    intros; rename_i he₀ he₁ _ _ _ ih _ _ hw₀ hw₁
     subst he₀; subst he₁
-    exact .shrLoanLeft rfl rfl (ih (Value.WellFormedL.shrLoan_iff.mp hw₀) hw₁)
+    exact .shrLoanLeft rfl rfl (ih (by lcv_close) (by lcv_close) (Value.WellFormedL.shrLoan_iff.mp hw₀) hw₁)
   case box =>
-    intros; rename_i he₀ he₁ _ ih hw₀ hw₁
+    intros; rename_i he₀ he₁ _ ih _ _ hw₀ hw₁
     subst he₀; subst he₁
     rw [Value.WellFormedL.box_iff] at hw₀ hw₁
-    exact .box rfl rfl (ih hw₀ hw₁)
+    exact .box rfl rfl (ih (by lcv_close) (by lcv_close) hw₀ hw₁)
   case tuple =>
-    intros; rename_i he₀ he₁ hlen _ ih hw₀ hw₁
+    intros; rename_i he₀ he₁ hlen _ ih _ _ hw₀ hw₁
     subst he₀; subst he₁
     rw [Value.WellFormedL.tuple_iff] at hw₀ hw₁
     exact .tuple rfl rfl hlen (fun i hi =>
-      ih i hi (hw₀ _ (List.getElem_mem hi)) (hw₁ _ (List.getElem_mem (by omega))))
+      ih i hi (by lcv_close) (by lcv_close) (hw₀ _ (List.getElem_mem hi)) (hw₁ _ (List.getElem_mem (by omega))))
   case bot =>
-    intros; rename_i he₀ he₁ _ hc _ _
+    intros; rename_i he₀ he₁ _ hc _ _ _ _
     exact .bot he₀ he₁ hc.symm
   case mutLoanDeadLeft =>
-    intros; rename_i he₀ he₁ hd _ ih hw₀ hw₁
+    intros; rename_i he₀ he₁ hd _ ih _ _ hw₀ hw₁
     subst he₀; subst he₁
-    exact .mutLoanDeadLeft rfl rfl hd (ih (Value.WellFormedL.mutLoan_iff.mp hw₀) hw₁)
+    exact .mutLoanDeadLeft rfl rfl hd (ih (by lcv_close) (by lcv_close) (Value.WellFormedL.mutLoan_iff.mp hw₀) hw₁)
   case shrLoanDeadLeft =>
-    intros; rename_i he₀ he₁ _ _ ih hw₀ hw₁
+    intros; rename_i he₀ he₁ _ _ ih _ _ hw₀ hw₁
     subst he₀; subst he₁
-    exact .shrLoanLeft rfl rfl (ih (Value.WellFormedL.shrLoan_iff.mp hw₀) hw₁)
+    exact .shrLoanLeft rfl rfl (ih (by lcv_close) (by lcv_close) (Value.WellFormedL.shrLoan_iff.mp hw₀) hw₁)
   case mutLoanRight =>
-    intros; rename_i he₀ he₁ _ _ ih hw₀ hw₁
+    intros; rename_i he₀ he₁ _ _ ih _ _ hw₀ hw₁
     subst he₀; subst he₁
-    exact .mutLoanRight rfl rfl (ih hw₀ (Value.WellFormedL.mutLoan_iff.mp hw₁))
+    exact .mutLoanRight rfl rfl (ih (by lcv_close) (by lcv_close) hw₀ (Value.WellFormedL.mutLoan_iff.mp hw₁))
   case mutLoanSame =>
-    intros; rename_i he₀ he₁ _ ih hw₀ hw₁
+    intros; rename_i he₀ he₁ _ ih _ _ hw₀ hw₁
     subst he₀; subst he₁
     exact .mutLoanRight rfl rfl
-      ((ih hw₀ (Value.WellFormedL.mutLoan_iff.mp hw₁)).mono (Ctx.Le.kill_self _ _))
+      ((ih (by lcv_close) (by lcv_close) hw₀ (Value.WellFormedL.mutLoan_iff.mp hw₁)).mono (Ctx.Le.kill_self _ _))
   case shrLoanRight =>
-    intros; rename_i he₀ he₁ _ ih hw₀ hw₁
+    intros; rename_i he₀ he₁ _ ih _ _ hw₀ hw₁
     subst he₀; subst he₁
-    exact .shrLoanRight rfl rfl (ih hw₀ (Value.WellFormedL.shrLoan_iff.mp hw₁))
+    exact .shrLoanRight rfl rfl (ih (by lcv_close) (by lcv_close) hw₀ (Value.WellFormedL.shrLoan_iff.mp hw₁))
   case adt =>
-    intros; rename_i he₀ he₁ hd hlenα hl hlenτ _ ih hw₀ hw₁
+    intros; rename_i he₀ he₁ hd hlenα hl hlenτ _ ih _ _ hw₀ hw₁
     subst he₀; subst he₁
     rw [Value.WellFormedL.adt_iff] at hw₀ hw₁
     exact .adt rfl rfl hd hlenα hl hlenτ
-      (fun j hj => ih j hj (hw₀.2 _ (List.getElem_mem hj))
+      (fun j hj => ih j hj (by lcv_close) (by lcv_close) (hw₀.2 _ (List.getElem_mem hj))
         (hw₁.2 _ (List.getElem_mem (by omega))))
   case cons =>
-    intros; rename_i he₀ he₁ hlenτ hc hlenυ _ ih hw₀ hw₁
+    intros; rename_i he₀ he₁ hlenτ hc hlenυ _ ih _ _ hw₀ hw₁
     subst he₀; subst he₁
     rw [Value.WellFormedL.cons_iff] at hw₀ hw₁
-    exact .cons rfl rfl hlenτ hc hlenυ (fun k hk => ih k hk (hw₀.2.2 _ (List.getElem_mem hk))
+    exact .cons rfl rfl hlenτ hc hlenυ (fun k hk => ih k hk (by lcv_close) (by lcv_close) (hw₀.2.2 _ (List.getElem_mem hk))
       (hw₁.2.2 _ (List.getElem_mem (by omega))))
   case consAdt =>
-    intros; rename_i he₀ he₁ hd hlenα hlenτ hc hn hf hlenυ _ ih hw₀ hw₁
+    intros; rename_i he₀ he₁ hd hlenα hlenτ hc hn hf hlenυ _ ih _ _ hw₀ hw₁
     subst he₀; subst he₁; subst hf
     rw [Value.WellFormedL.cons_iff] at hw₀
     exact .consAdt rfl rfl hd hlenα hlenτ hc hn rfl hlenυ
-      (fun k hk => ih k hk (hw₀.2.2 _ (List.getElem_mem hk))
+      (fun k hk => ih k hk (by lcv_close) (by lcv_close) (hw₀.2.2 _ (List.getElem_mem hk))
         (TypeDecl.fieldTypes_wellFormedL hD hd hw₁ k (by omega)))
   case adtStruct =>
-    intros; rename_i he₀ he₁ hd hlenα hone hlenτ hc hf hlenυ _ ih hw₀ hw₁
+    intros; rename_i he₀ he₁ hd hlenα hone hlenτ hc hf hlenυ _ ih _ _ hw₀ hw₁
     subst he₀; subst he₁; subst hf
     rw [Value.WellFormedL.cons_iff] at hw₁
     exact .adtStruct rfl rfl hd hlenα hone hlenτ hc rfl hlenυ
-      (fun k hk => ih k hk (TypeDecl.fieldTypes_wellFormedL hD hd hw₀ k hk)
+      (fun k hk => ih k hk (by lcv_close) (by lcv_close) (TypeDecl.fieldTypes_wellFormedL hD hd hw₀ k hk)
         (hw₁.2.2 _ (List.getElem_mem (by omega))))
   case adtStructAdt =>
-    intros; rename_i he₀ he₁ hd hone hlenα hlenα' hlenτ hc _ ih hw₀ hw₁
+    intros; rename_i he₀ he₁ hd hone hlenα hlenα' hlenτ hc _ ih _ _ hw₀ hw₁
     subst he₀; subst he₁
     exact .adtStructAdt rfl rfl hd hone hlenα hlenα' hlenτ hc
-      (fun k hk => ih k hk (TypeDecl.fieldTypes_wellFormedL hD hd hw₀ k hk)
+      (fun k hk => ih k hk (by lcv_close) (by lcv_close) (TypeDecl.fieldTypes_wellFormedL hD hd hw₀ k hk)
         (TypeDecl.fieldTypes_wellFormedL hD hd hw₁ k (by
           simpa only [TypeDecl.fieldTypes, List.length_map] using hk)))
   case fnPtr =>
-    intros; rename_i he₀ he₁ h hw₀ _
+    intros; rename_i he₀ he₁ h _ _ hw₀ _
     exact .fnPtr he₀ he₁ (h.toSharedRec hD hw₀)
-  case covariant => intros; rename_i ih hw₀ hw₁; exact .covariant (ih hw₀ hw₁)
-  case contravariant => intros; rename_i ih hw₀ hw₁; exact .contravariant (ih hw₁ hw₀)
+  case covariant => intros; rename_i ih _ _ hw₀ hw₁; exact .covariant (ih (by lcv_close) (by lcv_close) hw₀ hw₁)
+  case contravariant => intros; rename_i ih _ _ hw₀ hw₁; exact .contravariant (ih (by lcv_close) (by lcv_close) hw₁ hw₀)
   case invariant =>
-    intros; rename_i ih ih' hw₀ hw₁
-    exact .invariant (ih hw₀ hw₁) (ih' hw₁ hw₀)
+    intros; rename_i ih ih' _ _ hw₀ hw₁
+    exact .invariant (ih (by lcv_close) (by lcv_close) hw₀ hw₁) (ih' (by lcv_close) (by lcv_close) hw₁ hw₀)
   case srefl | sliteralValue | smutBorrow | sshrBorrow | smutLoan | sshrLoan | sresBorrow
     | sresLoan | ssymbolicLeft | sresBorrowLeft | sresBorrowRightF | sresLoanLeft
     | sresLoanRightF | sbox | stuple | sbot | smutLoanDeadLeft | sshrLoanLeft | smutLoanRight
@@ -720,7 +721,8 @@ theorem WfVariance.substDeclBothD {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 private theorem SubtypeVDTF.toShared {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {τ τ' : Value} (h : SubtypeVDTF D Δ Γ p τ τ')
-    (h₀ : τ.WellFormedL D Δ) (h₁ : τ'.WellFormedL D Δ) : SharedVDTF D Δ Γ p τ τ' := by
+    (h₀ : τ.WellFormedL D Δ) (h₁ : τ'.WellFormedL D Δ) (hc₀ : τ.Closed := by lcv_close)
+    (hc₁ : τ'.Closed := by lcv_close) : SharedVDTF D Δ Γ p τ τ' := by
   cases h with
   | covariant h => exact .covariant (h.toShared hD h₀ h₁)
   | contravariant h => exact .contravariant (h.toShared hD h₁ h₀)

@@ -29,7 +29,7 @@ theorem return_bound_pullback_namespace
     {x : String} {τ τ_out : BC.Value}
     (hD : D.WellFormed) (hi : Env.SimInvariant D Δ Γ [] Ω)
     (hν : Function.Injective ν) (ha : NamespaceAgrees support ν₀ ν)
-    (hs : τ_out.symbols ⊆ support) (hcout : τ_out.LCv [])
+    (hs : τ_out.symbols ⊆ support) (hcout : τ_out.Closed)
     (hl : (Ω.toBCWithSymbols ν).lookupVar x = some τ)
     (ht : BC.Subtype D Δ.toBC Γ ∅ τ (τ_out.substSymbols ν₀)) :
     ∃ τ_raw, Ω.toBC.lookupVar x = some τ_raw ∧
@@ -50,7 +50,8 @@ theorem return_bound_pullback_namespace
   have hw := lookupVar_wellFormedL (actual_return_wellFormed hi ν) hl
   have ht' := ht.substSymbols_of_compatRec hD
     (fun hw hl => hw.compat_substSymbols hl ρ) hw
-    (lookupVar_lcv (namespace_bindings_lcv hi ν) hl) (hcout.substSymbols ν₀)
+    (lookupVar_closed (namespace_bindings_closed hi ν) hl)
+    (BC.Value.ClosedIn.substSymbols ν₀ hcout)
   rw [hfixed] at ht'
   refine ⟨τ.substSymbols ρ, ?_, ht'⟩
   have hl' := congrArg (Option.map (BC.Value.substSymbols ρ)) hl
@@ -89,18 +90,18 @@ theorem callee_subtype_namespace
       (Or.inr ⟨a, ha, hmem⟩)
   have hs₀ := hs.substSymbols_of_compatRec hD
     (fun hw hl => hw.compat_substSymbols hl η.symm) hwv.2 hwv.1
-    (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hww))
+    (BC.Value.WellFormed.closed _ hww)
   have hs₁ := callee_subtype_subst hD hσlft hσty hfresh hsig hwargs hlargs hforget
     (hwv.substSymbols η.symm).arityOk (hww.substSymbols η.symm).arityOk hs₀
   simp only [Finset.image_empty] at hs₁
-  have hwraw := subst_wellFormedL_of_full hD (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs h)
-    _ (hwv.2.substSymbols hwv.1 η.symm)
+  have hwraw := subst_wellFormedL_of_full (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs h)
+    _ (hwv.2.substSymbols hwv.1.toLCv η.symm)
   have hs₂ := hs₁.substSymbols_of_compatRec hD
     (fun hw hl => hw.compat_substSymbols hl η) hwraw
-    (subst_wellFormedV_of_full hD (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs h)
+    (subst_wellFormedV_of_full (fun _ h => callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs h)
       _ (hwv.substSymbols η.symm)).1
-    (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _
-      (callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs (hww.substSymbols η.symm))))
+    (BC.Value.WellFormed.closed _
+      (callee_wellFormed_subst hD hwf.2.1 hlen hσty hwargs (hww.substSymbols η.symm)))
   rw [instantiate_value_conjugate_wellFormed σ ν η himages v hwv.2,
     instantiate_value_conjugate_wellFormed σ ν η himages w hww.toL] at hs₂
   exact hs₂
@@ -188,7 +189,7 @@ theorem store_held_result_namespace
   have hwτ : τ.WellFormedL D Δ.toBC := by
     rw [← hto]
     exact (held_value_wellFormed hinv (List.mem_singleton_self _)).toBC.substSymbols
-      (held_value_lcv hinv (List.mem_singleton_self _)) ν
+      (held_value_closed hinv (List.mem_singleton_self _)).toLCv ν
   have hwdest := envAccess_wellFormedL (held_namespace_wellFormed hinv ν) hacc
   have hnew : τ.substSymbols ρ = v.toBC := by
     rw [← hto, Value.toBCWithSymbols, BC.Value.substSymbols_comp, hid,
@@ -198,14 +199,15 @@ theorem store_held_result_namespace
   simp only [Env.toBCWithSymbols, BC.Env.substSymbols_comp, hid,
     BC.Env.substSymbols_id] at hacc₀ hwr₀
   rw [hnew] at hwr₀
-  have hldest := (envAccess_wellFormed (fun p hp => ⟨namespace_bindings_lcv hinv ν p hp,
+  have hldest := (envAccess_wellFormed (fun p hp => ⟨namespace_bindings_closed hinv ν p hp,
       held_namespace_wellFormed hinv ν p hp⟩) hacc).1
   have hdrop₀ := hdrop.substSymbols_of_compatRec hD
     (fun hw hl => hw.compat_substSymbols hl ρ) hwdest hldest
   have hlτ : τ.LCv [] := by
     rw [← hto]
-    exact (held_value_lcv hinv (List.mem_singleton_self _)).substSymbols ν
-  have hcompat₀ := hcompat.substSymbolsRec hwτ hwdest hlτ hldest ρ
+    exact BC.Value.ClosedIn.toLCv
+      (BC.Value.ClosedIn.substSymbols ν (held_value_closed hinv (List.mem_singleton_self _)))
+  have hcompat₀ := hcompat.substSymbolsRec hwτ hwdest hlτ hldest.toLCv ρ
   rw [hnew] at hcompat₀
   obtain ⟨old, π, Ω_w, hp, hd, hb, hc, hw, hi, he, hf, hv⟩ :=
     store_held_result hinv hvars rfl hm hacc₀ hdrop₀ hcompat₀ hwr₀

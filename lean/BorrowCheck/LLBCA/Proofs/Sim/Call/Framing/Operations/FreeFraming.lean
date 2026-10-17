@@ -179,7 +179,7 @@ theorem free_realization_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hwf := hinv.core.wellFormedAndLive
   obtain ⟨hτwf, hτc⟩ := free_payload_wellFormed_of_namespace hwf hacc
   have hdrop₀ := hdrop.substSymbols_of_compatRec hwf.declsWf
-    (fun hw hl => hw.compat_substSymbols hl ρ) hτwf (BC.Value.ClosedIn.toLCv hτc)
+    (fun hw hl => hw.compat_substSymbols hl ρ) hτwf hτc
   have hcompat₀ := free_compat_of_namespace hwf hacc hcompat ρ
   obtain ⟨Ω', heval, hinv', himage, hframes, hvars'⟩ :=
     free_realization hinv hvars hacc₀ hdrop₀ hcompat₀ hwr₀

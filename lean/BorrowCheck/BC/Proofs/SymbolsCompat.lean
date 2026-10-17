@@ -366,6 +366,14 @@ theorem Value.ClosedIn.substSymbols (σ : SymbolId → SymbolId) {A : List Nat} 
     rw [List.map_cons, Values.ClosedIn]
     exact ⟨ih _ h.1, iht _ h.2⟩
 
+
+/-- `Value.ClosedIn.substSymbols` for lists; used by `lcv_close`. -/
+theorem Values.ClosedIn.map_substSymbols (σ : SymbolId → SymbolId) {A : List Nat}
+    {vs : List Value} (h : Values.ClosedIn A vs) :
+    Values.ClosedIn A (vs.map (Value.substSymbols σ)) := by
+  refine Values.LC_iff.mpr fun x hx => ?_
+  obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hx
+  exact (Values.LC_iff.mp h v hv).substSymbols σ
 /-- Symbol interpretation preserves the lifetime-insensitive part of
     well-formedness. -/
 theorem Value.WellFormedL.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {v : Value}

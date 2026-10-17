@@ -628,6 +628,16 @@ theorem SharedVDTF.toSharedV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 end
 
+/-- Deep trans-free subtyping relates closed values to closed values. -/
+theorem SubtypeDTF.closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : LftSet} {a b : Value} (h : SubtypeDTF D Δ Γ Α a b) : a.Closed ↔ b.Closed :=
+  h.toSubtype.closed_iff hD
+
+/-- Deep trans-free shared subtyping relates closed values to closed values. -/
+theorem SharedDTF.closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx}
+    {a b : Value} (h : SharedDTF D Δ Γ a b) : a.Closed ↔ b.Closed :=
+  h.toShared.closed_iff hD
+
 end BorrowCheck.BC
 
 end

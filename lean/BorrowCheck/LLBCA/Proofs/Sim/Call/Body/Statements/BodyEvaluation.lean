@@ -27,7 +27,8 @@ private theorem expand_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   exact ⟨(hw q hq).1.expandFn symbol b,
     (BC.Compat.wellFormedL_iff hD
-      (BC.Value.compat_expandRec symbol b q.2 (hw q hq).toL (hw q hq).1)).mpr
+      (BC.Value.compat_expandRec symbol b q.2 (hw q hq).toL (hw q hq).toLCv)
+      ((hw q hq).1.expandFn symbol b)).mpr
       (hw q hq).toL⟩
 
 private theorem forall_mem_set {α : Type} {P : α → Prop} {xs : List α}

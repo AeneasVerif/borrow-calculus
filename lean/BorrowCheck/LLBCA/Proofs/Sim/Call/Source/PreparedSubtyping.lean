@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA.Call
 theorem envSubtype_renameSymbols
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : BC.Env}
     (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) (hc' : ∀ p ∈ Ω'.bindings, p.2.LCv [])
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
     (hsub : BC.EnvSubtype D Δ Γ Ω Ω') :
     BC.EnvSubtype D Δ Γ (Ω.substSymbols ρ) (Ω'.substSymbols ρ) := by
   unfold BC.EnvSubtype BC.Env.substSymbols at *
@@ -22,16 +22,15 @@ theorem envSubtype_renameSymbols
   | @cons p q ps qs hp hs ih =>
       exact .cons ⟨hp.1, hp.2.substSymbols_of_compatRec hD
         (fun hw hl => hw.compat_substSymbols hl ρ) (hw p (List.mem_cons_self ..)).2
-        (hw p (List.mem_cons_self ..)).1 (hc' q (List.mem_cons_self ..))⟩
-        (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
-          (fun p hp => hc' p (List.mem_cons_of_mem _ hp)))
+        (hw p (List.mem_cons_self ..)).1
+        ((hp.2.closed_iff hD).mp (hw p (List.mem_cons_self ..)).1)⟩
+        (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp)))
 
-/-- The targets of an environment subtyping are structurally well formed when
-    the sources are, and closed outside their layout annotations when given. -/
+/-- The targets of an environment subtyping are well formed when the sources
+    are. -/
 theorem envSubtype_target_wellFormedV
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : BC.Env}
     (hD : D.WellFormed) (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
-    (hc' : ∀ p ∈ Ω'.bindings, p.2.LCv [])
     (hsub : BC.EnvSubtype D Δ Γ Ω Ω') :
     ∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ := by
   unfold BC.EnvSubtype at hsub
@@ -42,10 +41,10 @@ theorem envSubtype_target_wellFormedV
   | @cons p q ps qs hp hs ih =>
       intro r hr
       rcases List.mem_cons.mp hr with rfl | hr
-      · exact ⟨hc' r (List.mem_cons_self ..),
-          (hp.2.wellFormedL_iff hD).mp (hw p (List.mem_cons_self ..)).2⟩
-      · exact ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
-          (fun p hp => hc' p (List.mem_cons_of_mem _ hp)) r hr
+      · exact ⟨(hp.2.closed_iff hD).mp (hw p (List.mem_cons_self ..)).1,
+          (hp.2.wellFormedL_iff hD (hw p (List.mem_cons_self ..)).1).mp
+            (hw p (List.mem_cons_self ..)).2⟩
+      · exact ih (fun p hp => hw p (List.mem_cons_of_mem _ hp)) r hr
 
 /-- Pull back checking identities before ordinary substitution, then interpret
     inserted semantic images. Neither renaming visits layout annotations. -/
@@ -185,29 +184,23 @@ theorem envSubtype_instantiateWithSymbols
     (hwf : ∀ x, BC.TyVarForget Δ_d x → (σ.applyTy x).WellFormed D Δ)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D Δ_d → (τ.subst σ).WellFormed D Δ)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ_d)
-    (hc' : ∀ p ∈ Ω'.bindings, p.2.LCv [])
     (hsub : BC.EnvSubtype D Δ_d Ξ Ω Ω') :
     BC.EnvSubtype D Δ Γ (instantiateEnvWithSymbols ν σ Ω)
       (instantiateEnvWithSymbols ν σ Ω') := by
-  have hw' := envSubtype_target_wellFormedV hD hw hc' hsub
+  have hw' := envSubtype_target_wellFormedV hD hw hsub
   have hw₀ : ∀ p ∈ (Ω.substSymbols η.symm).bindings, p.2.WellFormedV D Δ_d := by
     intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact (hw q hq).substSymbols η.symm
-  have hs₀ := envSubtype_renameSymbols η.symm hD hw hc' hsub
+  have hs₀ := envSubtype_renameSymbols η.symm hD hw hsub
   have hs₁ := envSubtype_subst hD B hm hbound hvars hwf
     (fun p hp => (hw₀ p hp).arityOk) hs₀
   have hw₁ : ∀ p ∈ (substEnv σ (Ω.substSymbols η.symm)).bindings,
       p.2.WellFormedV D Δ := by
     intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    exact subst_wellFormedV_of_full hD hσ q.2 (hw₀ q hq)
-  have hc₁ : ∀ p ∈ (substEnv σ (Ω'.substSymbols η.symm)).bindings, p.2.LCv [] := by
-    intro p hp
-    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
-    exact (subst_wellFormedV_of_full hD hσ _ ((hw' r hr).substSymbols η.symm)).1
-  have hs₂ := envSubtype_renameSymbols η hD hw₁ hc₁ hs₁
+    exact subst_wellFormedV_of_full hσ q.2 (hw₀ q hq)
+  have hs₂ := envSubtype_renameSymbols η hD hw₁ hs₁
   simpa only [instantiateEnvWithSymbols_conjugate ν σ η hη] using hs₂
 
 private theorem prepareCheckingMap_valid {F K : Finset SymbolId} (h : Disjoint K F) :
@@ -252,14 +245,13 @@ theorem envSubtype_prepare
     {F K : Finset SymbolId} (hD : D.WellFormed)
     (hp : PreparedSourceNamespace F K Ω)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ)
-    (hc' : ∀ p ∈ Ω'.bindings, p.2.LCv [])
     (hsub : BC.EnvSubtype D Δ Γ Ω Ω') :
     ∃ ρ : SymbolId → SymbolId,
       PreparedCheckingMap F (Ω.symbols ∪ K) ρ ∧
       BC.EnvSubtype D Δ Γ (Ω.substSymbols ρ) (Ω'.substSymbols ρ) ∧
       Ω.substSymbols ρ = Ω ∧ PreparedSourceNamespace F K (Ω'.substSymbols ρ) := by
   have hρ := prepareCheckingMap_valid hp
-  refine ⟨_, hρ, envSubtype_renameSymbols _ hD hw hc' hsub, ?_, ?_⟩
+  refine ⟨_, hρ, envSubtype_renameSymbols _ hD hw hsub, ?_, ?_⟩
   · calc
       Ω.substSymbols _ = Ω.substSymbols id :=
         Ω.substSymbols_congr (fun s hs => hρ.2.1 s (Finset.mem_union_left K hs))
@@ -291,7 +283,6 @@ theorem callee_prepared_envSubtype
     (hν : Function.Injective ν) (hp : PreparedSourceNamespace F K Ω)
     (hs : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
-    (hcΩ' : ∀ p ∈ Ω'.bindings, p.2.LCv [])
     (he : BC.EnvSubtype D f_d.tyVarCtx Ξ Ω Ω') :
     ∃ ρ : SymbolId → SymbolId,
       PreparedCheckingMap F (Ω.symbols ∪ K) ρ ∧
@@ -300,7 +291,7 @@ theorem callee_prepared_envSubtype
         (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))
         (instantiateEnvWithSymbols ν σ (Ω'.substSymbols ρ)) ∧
       PreparedSourceNamespace F K (Ω'.substSymbols ρ) := by
-  obtain ⟨ρ, hρ, hr, hfix, htarget⟩ := envSubtype_prepare hD hp hwΩ hcΩ' he
+  obtain ⟨ρ, hρ, hr, hfix, htarget⟩ := envSubtype_prepare hD hp hwΩ he
   obtain ⟨η, hη⟩ := exists_callerImage_permutation saved hν hfallback
   refine ⟨ρ, hρ, hr, ?_, htarget⟩
   have hm := liftContext_source_morphism hσlft hfresh
@@ -313,9 +304,6 @@ theorem callee_prepared_envSubtype
   · intro τ hτ
     exact callee_wellFormed_subst hD hnd hlenτ.symm hσty hw hτ
   · simpa only [hfix] using hwΩ
-  · intro p hp
-    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    exact (hcΩ' q hq).substSymbols ρ
   · exact hr
 
 end BorrowCheck.LLBCA.Call

@@ -163,7 +163,8 @@ theorem SharedSubtype.sourceDepth
     (hD : D.WellFormed) (hw : source.WellFormedL D Δ)
     (hls : source.AllValidLifetimes Γ) (hlt : target.AllValidLifetimes Γ)
     (hco : AccessCoherent D Δ Γ source)
-    (hs : SharedSubtype D Δ Γ source target) (hd : target.sourceDepth = some n) :
+    (hs : SharedSubtype D Δ Γ source target) (hd : target.sourceDepth = some n)
+    (hcl : source.Closed := by lcv_close) :
     source.sourceDepth = some n := by
   induction n generalizing source target with
   | zero =>
@@ -179,12 +180,14 @@ theorem SharedSubtype.sourceDepth
         rcases b with b | k
         · exact ⟨b, rfl⟩
         · exact (LftLiveOptV_bound hlroot.unfoldStep.2.1).elim
-      have hwt := (hs.wellFormedL_iff hD).mp hw
+      have hwt := (hs.wellFormedL_iff hD hcl).mp hw
       have hview := SharedSubtype.transRule hs (hp.toSharedRec hwt)
       obtain ⟨current, he, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
         hview.coherent_reserved_currentL (b := some b) hD hw hls hco
           (LftLiveOptV_free.mp hlroot.unfoldStep.1)
-      have hcurrent := ih hwc hlc hlroot.unfoldStep.2.2.2.1 hcc hsc hc
+      have hcurCl : current.Closed :=
+        (hsc.closed_iff hD).mpr ((hview.closed_iff hD).mp hcl).2.2.1
+      have hcurrent := ih hwc hlc hlroot.unfoldStep.2.2.2.1 hcc hsc hc hcurCl
       rw [hdepth, hcurrent]
       rfl
 

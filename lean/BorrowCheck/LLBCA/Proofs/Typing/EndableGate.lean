@@ -25,9 +25,7 @@ theorem Value.Endable.resLoan_dead {res vis : Bool} {ℓ : LoanId}
         BC.Value.WellFormedL.mutBorrow_iff.mpr
           ⟨hw.2.2.2.2.1.symm, hw.2.2.2.2.2.2.2.2.2.1.toL, hw.2.2.2.1.toBC⟩
       simp only [Value.Endable] at he
-      have hmbc : (BC.Value.mutBorrow α p c.toBC).LCv [] :=
-        ⟨lftVar_LC_bind α [], hval.2.2.2.2.2.1.toLCv,
-          (toBC_allLive (hw.2.2.2.1.weak hD) hval.2.2.2.2.1 rfl).toLCv⟩
+      have hmbc : (BC.Value.mutBorrow α p c.toBC).Closed := by lcv_close
       obtain ⟨ht, hf⟩ := ((he.2 trivial).2 hd).mutBorrow_selfBot_currentRec hD hmb hmbc
       exact ⟨by simpa only [HasType, BC.LftCtx.kill_eq_of_dead hd] using ht,
         Forgettable.of_toBC_inside hD hw.2.2.2.1 hval.2.2.2.2.1 rfl hf⟩

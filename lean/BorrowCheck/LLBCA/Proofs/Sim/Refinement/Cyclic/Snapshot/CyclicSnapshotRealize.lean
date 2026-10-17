@@ -232,8 +232,9 @@ theorem SuffixStep.realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem realize_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {F : BC.LftSet}
     {x y e : BC.Value} (hD : D.WellFormed) (hy : BC.Subtype D Δ.toBC Γ ∅ y e)
     (he : BC.SnapErasure D Γ F x e) (hx : x.WellFormedL D Δ.toBC)
-    (hyw : y.WellFormedL D Δ.toBC) : BC.Compat D y x :=
-  .trans (hy.toCompatRec hD hyw) (he.compatRec (Δ := Δ.toBC) hD hx).symm
+    (hyw : y.WellFormedL D Δ.toBC) (hxc : x.Closed := by lcv_close)
+    (hyc : y.Closed := by lcv_close) : BC.Compat D y x :=
+  .trans (hy.toCompatRec hD hyw hyc) (he.compatRec (Δ := Δ.toBC) hD hx hxc).symm
 
 /-- **Existence of a realization.** Every erasure of the image of a well-formed,
     exposed value in permissive mode, at an index covered by the value's local index,
@@ -593,7 +594,8 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         simp only [List.getElem_map] at hek
         have h := (hds k hk).2.1
         exact (realize_compat hD h hek (Values.WellFormed.get hcs k hk₀).toBC
-          (hds k hk).2.2.toBC).trans (hcompat k hk₀ hk')
+          (hds k hk).2.2.toBC (Values.WellFormed.get hcs k hk₀).toBC_closed
+          (hds k hk).2.2.toBC_closed).trans (hcompat k hk₀ hk')
 termination_by sizeOf s
 decreasing_by
   all_goals
@@ -1255,7 +1257,7 @@ theorem Value.exists_realize_oracle {D : BC.DeclCtx} (hD : D.WellFormed) (Δ : T
         s.WellFormed D Δ Γ A true ∧ s.Exposed ∧ BC.Subtype D Δ.toBC Γ A s.toBC φ ∧
         s.toBC.LCv [] ∧ φ.LCv []
     · obtain ⟨T_d, φ, hT, hφ, hs, hx, hle, hl₀, hl₁⟩ := hpre
-      obtain ⟨e, he, hel⟩ := hle.erasure_pullbackRec hD hs.toBC hl₀ hl₁
+      obtain ⟨e, he, hel⟩ := hle.erasure_pullbackRec hD hs.toBC (hs.weak hD).toBC_closed
         (fun a ha => Or.inl (BC.SnapErasure.subsumed_self a ha)) .refl
       obtain ⟨d, hr, hde, hdw⟩ := s.exists_realize hD hs hx BC.AlphaRetarget.same he
       refine ⟨d, hr, ?_⟩

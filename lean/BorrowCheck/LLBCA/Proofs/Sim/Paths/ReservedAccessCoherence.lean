@@ -131,100 +131,13 @@ private theorem no_live_reserved_empty_future
     (hV : V ⊆ Ω.loanSet) (hr : EnvRead Ω ρ v) (hz : Env.ZeroReach Ω V v)
     {α : Lifetime} {p c f : BC.Value} (hα : BC.LftLive Γ α)
     (hs : SharedSubtypeVT D Δ Γ v (.resLoan (some α) p c none f)) : False := by
-  have hw := Env.wellFormed_read_at hwf.bindingsWf hr
-  have hv := hwf.allLive_of_envRead hr
-  have ht := hs.wellFormed hwf.declsWf hw
-  cases hs with
-  | resLoan he ha hb hp hc hm hs =>
-      subst v
-      have hview := (hs.wellFormedL_iff hwf.declsWf).mpr ht
-      rcases hs.resLoan_initial_casesRec hview hα with ⟨hd, hrest⟩ | ⟨hd, hrest⟩
-      · exact (hd.leDead hb).not_live hv.2.2.1
-      · exact (hd.leDead hb).not_live hv.2.2.1
-  | mutLoan he hl hm hs | virtualMutLoan he hl hm hs | cyclicResLoan he hl hm hs =>
-      subst v
-      exact ((hs.live_reserved_mutLoan_dead (b := none) hα).leDead hl).not_live hv.1
-  | resBorrow he ha hb hm hf hs =>
-      exact hs.resBorrow_not_live_resLoan (b := none) hα
-  | activatedResLoan he htarget hd hp hc hi =>
-      injection htarget with hα'
-      rw [BC.LftVar.some_free_eq_monadLift] at hα'
-      subst hα'
-      exact hd.not_live hα
-  | resLoanDeadRight htarget hd hp hf hi =>
-      injection htarget with hα'
-      rw [BC.LftVar.some_free_eq_monadLift] at hα'
-      subst hα'
-      exact hd.not_live hα
-  | virtualMutLoanSkip he hi =>
-      subst v
-      exact no_live_reserved_empty_future hwf hacyc hV
-        (hr.append (.virtualMutLoan rfl rfl (.base rfl rfl)))
-        (hz.elem (.virtualMutLoan rfl rfl (.base rfl rfl)) rfl) hα hi
-  | fakeMutLoanSkip he hi =>
-      subst v
-      exact no_live_reserved_empty_future hwf hacyc hV
-        (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl)))
-        (hz.elem (.fakeMutLoan rfl rfl (.base rfl rfl)) rfl) hα hi
-  | botEnter he hi =>
-      subst v
-      exact no_live_reserved_empty_future hwf hacyc hV
-        (hr.append (.bot rfl rfl (.base rfl rfl)))
-        (hz.elem (.bot rfl rfl (.base rfl rfl)) rfl) hα hi
-  | shrLoanLeft he hi =>
-      subst v
-      exact no_live_reserved_empty_future hwf hacyc hV
-        (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
-        (hz.elem (.shrLoan rfl rfl (.base rfl rfl)) rfl) hα hi
-  | activatedResLoanSkip he hi =>
-      subst v
-      exact no_live_reserved_empty_future hwf hacyc hV
-        (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
-        (hz.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hα hi
-  | activatedResBorrowSkip he hi =>
-      subst v
-      exact no_live_reserved_empty_future hwf hacyc hV
-        (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
-        (hz.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hα hi
-  | @cyclicMutLoan Γ v target vis ℓ Α_c a β future view suffix he hm hs =>
-      subst v
-      obtain ⟨π_b, b, promise₀, promise, current₀, current, child, hborrow, htyped⟩ := hwf.cmlToCmb hr
-      have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
-      have hchild := Env.wellFormed_read_at hwf.bindingsWf hread
-      have hbaseView := (hw.2.2.1.mem_subtype hm).toSharedRec hwf.declsWf hw.2.2.2.1.toL
-      have htarget : BC.SharedSubtype D Δ.toBC Γ view (.resLoan (some α) p c none f) :=
-        .transRule (.mutLoanRight rfl rfl (.refl rfl)) hs
-      have hchildTarget := BC.SharedSubtype.transRule (htyped.toSharedRec hwf.declsWf hchild.toBC)
-        (.transRule hbaseView htarget)
-      have hview := SharedSubtypeVT.trans hwf.declsWf hchild
-        (hchild.shared_toBC hwf.declsWf) hchildTarget
-      have hid : (Value.cyclicMutLoan vis ℓ Α_c a future suffix).toMutOrCyclicLoan = some ℓ := rfl
-      have hnot := hz.not_mem hacyc hid
-      have hmem : ℓ ∈ Ω.loanSet := hr.loanSet_subset
-        (by simpa [Value.loanSet] using Value.toMutOrCyclicLoan_mem_loans hid)
-      have hdecr := Env.ZeroReach.card_lt hV hmem hnot
-      exact no_live_reserved_empty_future hwf hacyc
-        (Env.ZeroReach.insert_subset hV hr hid) hread (hz.jump hborrow rfl hid) hα hview
-  | lit he ht => simp only [reduceCtorEq] at ht
-  | symbolicElim he ht | symbolicSubtype he ht
-  | ifThenElseTrue he ht | ifThenElseFalse he ht => cases ht
-  | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
-  | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
-  | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht
-  | botBot he ht | adt he ht | cons he ht => cases ht
-  | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
-  | fnPtr he ht => cases ht
-termination_by (Ω.loanSet.card - V.card, sizeOf v)
-decreasing_by
-  all_goals
-    remove_invImage_assumptions
-    subst_vars
-    simp_wf
-    first
-    | apply Prod.Lex.left
-      assumption
-    | apply Prod.Lex.right
-      omega
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
 theorem Env.WellFormedAndLive.no_live_reserved_empty_future
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}

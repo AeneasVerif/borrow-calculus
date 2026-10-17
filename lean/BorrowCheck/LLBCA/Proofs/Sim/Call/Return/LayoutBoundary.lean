@@ -76,25 +76,25 @@ theorem actual_return_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst q
       exact hv.substSymbols hvc ν
 
-theorem namespace_bindings_lcv {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem namespace_bindings_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {held : List Value} (hi : Env.SimInvariant D Δ Γ held Ω)
     (ν : SymbolId → SymbolId) :
-    ∀ p ∈ (Ω.toBCWithSymbols ν).bindings, p.2.LCv [] := by
+    ∀ p ∈ (Ω.toBCWithSymbols ν).bindings, p.2.Closed := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hq
   have hw := hi.core.wellFormedAndLive
   have hmem := mem_consAnonList_of_mem (held := held) (Env.mem_bindings_of_mem_curFrame hm)
-  have hv := (toBC_allLive ((hw.bindingsWf _ hmem).weak hw.declsWf) (hw.allLive _ hmem) rfl).toLCv
+  have hv := ((hw.bindingsWf _ hmem).weak hw.declsWf).toBC_closed
   cases b with
   | anon => simp at he
   | named x =>
       simp only [Option.some.injEq] at he
       subst q
-      exact hv.substSymbols ν
+      exact BC.Value.ClosedIn.substSymbols ν hv
 
-theorem lookupVar_lcv {Ω : BC.Env} {x : String} {τ : BC.Value}
-    (hw : ∀ p ∈ Ω.bindings, p.2.LCv []) (hl : Ω.lookupVar x = some τ) : τ.LCv [] := by
+theorem lookupVar_closed {Ω : BC.Env} {x : String} {τ : BC.Value}
+    (hw : ∀ p ∈ Ω.bindings, p.2.Closed) (hl : Ω.lookupVar x = some τ) : τ.Closed := by
   obtain ⟨i, hf, hg⟩ := bc_lookupVar_resolve hl
   exact hw (x, τ) (List.mem_of_getElem? hg)
 

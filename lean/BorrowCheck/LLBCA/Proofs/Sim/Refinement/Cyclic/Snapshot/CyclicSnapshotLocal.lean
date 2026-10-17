@@ -10,8 +10,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorVi
 namespace BorrowCheck.LLBCA
 
 private theorem bcLCv_of_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ : BC.Value}
-    (h : τ.WellFormed D Δ) : τ.LCv [] :=
-  BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ h)
+    (h : τ.WellFormed D Δ) : τ.Closed :=
+  BC.Value.WellFormed.closed _ h
 
 /-- Materialize an empty-future activated loan from (an erasure of) the prepared
     payload's actual image, using a compatible annotation change. -/
@@ -53,7 +53,7 @@ theorem CyclicRepr.forgettable_lower
     (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w := by
   exact transportForgettableBackward hD hw hwv rfl
-    (BC.Forgettable.of_subtypeRecV hD hw.toBC (Value.toBC_LCv hD hw hwv) (h.toBC_subtype hb)
+    (BC.Forgettable.of_subtypeRecV hD hw.toBC hw.toBC_closed (h.toBC_subtype hb)
       (hf.toBC hv))
 
 /-- `CyclicRepr.forgettable_lower` at `inside = true`, where the forgettability
@@ -68,7 +68,7 @@ theorem CyclicRepr.forgettable_lower_inside
     (hf : Forgettable D Δ Γ Α true v) :
     Forgettable D Δ Γ Α true w :=
   (transportForgettableBackward hD hw hwv rfl
-    (BC.Forgettable.of_subtypeRecV (Α := Α_w) hD hw.toBC (Value.toBC_LCv hD hw hwv)
+    (BC.Forgettable.of_subtypeRecV (Α := Α_w) hD hw.toBC hw.toBC_closed
       (h.toBC_subtype hb) (hf.toBC hv).change_alpha_inside)).change_alpha
     (fun _ _ => Or.inl rfl)
 
@@ -704,7 +704,15 @@ private theorem snapshot_shape_of_wellFormed
           (List.replicate τs.length (bases.lview ℓ))).WellFormedL D Δ.toBC := by
         cases vis with
         | false | true => simpa only [Value.toBC, BC.Value.WellFormedL] using hw.toBC
-      have he := hle.toCompatRec hD hwl
+      have hcl : (latestFuture (bases ℓ)
+          (List.replicate τs.length (bases.lview ℓ))).Closed := by
+        have h := hw.toBC_closed
+        cases vis with
+        | false => simpa only [Value.toBC] using h
+        | true =>
+            simp only [Value.toBC] at h
+            lcv_close
+      have he := hle.toCompatRec hD hwl hcl
       cases vis with
       | false | true =>
           simpa only [Value.cyclicSnapshot, Value.toBC, BC.Value.shape] using he.toShape
@@ -786,6 +794,14 @@ theorem latestFuture_replicate_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   · rw [(List.mem_replicate.mp hm).2]
     exact hr
 
+theorem latestFuture_replicate_closed {τ r : BC.Value} {n : Nat} (hτ : τ.Closed) (hr : r.Closed) :
+    (latestFuture τ (List.replicate n r)).Closed := by
+  rcases List.mem_cons.mp (latestFuture_mem τ (List.replicate n r)) with he | hm
+  · rw [he]
+    exact hτ
+  · rw [(List.mem_replicate.mp hm).2]
+    exact hr
+
 /-- The image facts and the exposure of the pass, for every value smaller than `v`.
     They are established by `Value.cyclicSnapshot_ordinaryBases`, by induction on the
     size of the value; well-formedness and representation of the pass consume them. -/
@@ -842,11 +858,8 @@ theorem Value.cyclicSnapshot_repr_arb
               simp only [Bool.true_and, Option.isSome_some, ↓reduceIte, Option.map_some,
                 Option.getD_some]
               have hsub := hdec.trans hv.2.2
-              have htf := hsub.toTransFreeRec hD hw.toBC
-                (Value.toBC_LCv hD hw (u.cyclicSnapshot_allValid true Α hb.live.2.2.1
-                  ((hb.lives hD).subread (Read.activatedResBorrow rfl rfl (.base rfl rfl)))))
-                (show BC.Value.LCv [] (BC.Value.mutBorrow (some (BC.LftVar.free β)) f p) from
-                  ⟨trivial, hb.live.2.2.2.2.toLCv, hb.live.2.2.2.1.toLCv⟩)
+              have htf := hsub.toTransFreeRec hD hw.toBC hw.toBC_closed
+                ((hsub.closed_iff hD).mp hw.toBC_closed)
               obtain ⟨hcur, -⟩ := htf.borrowCurrent_idx
                 (hb.ready (.base rfl rfl)) hc
               have hhead := hv.1
@@ -855,8 +868,8 @@ theorem Value.cyclicSnapshot_repr_arb
                 (u.cyclicSnapshot_allValid true Α hb.live.2.2.1
                   ((hb.lives hD).subread (Read.activatedResBorrow rfl rfl (.base rfl rfl)))) rfl)
                 hc).toLCv
-              exact hb.eraseLe _ _ _ hcur ((hcur.wellFormedL_iff hD).mpr hhead.2.1.toL) hcl
-                hb.live.2.2.2.1.toLCv
+              exact hb.eraseLe _ _ _ hcur ((hcur.wellFormedL_iff hD).mpr hhead.2.1.toL)
+                (by lcv_close)
 
 mutual
 /-- Frozen named regions keep their structural forget constraints even when
@@ -953,7 +966,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
           have hal := hb.snapshot_allValid hD true Α
           rw [Value.cyclicSnapshot] at hal
           simp only [↓reduceIte] at hal
-          have hsl := Value.toBC_LCv hD hw hal
+          have hsl := hw.toBC_closed
           simp only [Value.toBC] at hsl
           exact BC.Forgettable.of_subtypeRecV hD hwbc hsl hsub hf
   | @activatedResLoan Α_f inside v l α β p c f he htype hf =>
@@ -976,9 +989,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
                   subst hα hp hc' hβ hf'
                   have he := hb.erase Α (l.cyclicSnapshot bases true Α).toBC f
                   have hfe := BC.Forgettable.of_subtypeRecV hD (he.wellFormedL hD hw.2.2.1.toBC)
-                    (he.allValidLifetimes hD _ (toBC_allLive (hw.2.2.1.weak hD)
-                      (hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))
-                        |>.snapshot_allValid hD true Α) rfl)).toLCv
+                    (he.lc hD hw.2.2.1.toBC_closed)
                     (he.le (Δ := Δ.toBC) _ _) (hfl.toBC hw.2.2.1)
                   exact .resLoan rfl hc (.mutLoan rfl hfe (.inr .empty))
               | var he | lit he | box he | tuple he | mutBorrow he | shrBorrow he
@@ -1001,7 +1012,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
       simp only [Value.toBC] at hwbc
       have hal := hb.snapshot_allValid hD hidden Α
       rw [Value.cyclicSnapshot] at hal
-      have hsl := Value.toBC_LCv hD hw hal
+      have hsl := hw.toBC_closed
       simp only [Value.toBC] at hsl
       exact BC.Forgettable.of_subtypeRecV hD hwbc hsl
         (.resBorrow rfl rfl (.refl rfl) (.refl rfl) (BC.Subtype.of_empty_alpha hrep.2.1)
@@ -1176,6 +1187,7 @@ theorem Value.cyclicSnapshot_wellFormed_of
           have hwl := latestFuture_replicate_wellFormed (n := ts.length)
             hv.2.2.2.2.2.2.2.1.toL hwr.toL
           have hp := (latestFuture_replicate_le (.refl rfl) hview.2).toCompatRec hD hwl
+            (latestFuture_replicate_closed hv.2.2.2.2.2.2.2.1.closed hwr.closed)
           simp only [↓reduceIte]
           refine ⟨hv.1, hv.2.1, hv.2.2.1, hv.2.2.2.1,
             subtypeSequence.replicate_of hview.1.sound ts.length,
@@ -1193,6 +1205,7 @@ theorem Value.cyclicSnapshot_wellFormed_of
           have hwl := latestFuture_replicate_wellFormed (n := ts.length) hv.2.2.2.2.2.2.1.toL
             hwr.toL
           have hp := (latestFuture_replicate_le (.refl rfl) hview.2).toCompatRec hD hwl
+            (latestFuture_replicate_closed hv.2.2.2.2.2.2.1.closed hwr.closed)
           simp only [↓reduceIte]
           refine ⟨hv.1, hv.2.1, hv.2.2.1.trans hp.symm, hv.2.2.2.1,
             subtypeSequence.replicate_of hview.1.sound ts.length,
@@ -1230,9 +1243,7 @@ theorem Value.cyclicSnapshot_wellFormed_of
                 .transRule (.transRule hdec hv.2.2.2) (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
               exact Value.materialize_activatedResLoan hD hv hl
                 ((hb.erase _ _ _).sound (Δ := Δ.toBC)) (hb.eraseLe _ _ _ hf hl.toBC
-                  (Value.toBC_LCv hD hl ((hb.subread (Read.activatedResLoan rfl rfl
-                    (.base rfl rfl))).snapshot_allValid hD true Α))
-                  hb.live.2.2.2.2.2.toLCv)
+                  (hl.weak hD).toBC_closed)
   | activatedResBorrow α p β f b =>
       have hbc := hb.subread (Read.activatedResBorrow rfl rfl (.base rfl rfl))
       have hlt := Value.sizeOf_childAt (v := .activatedResBorrow α p β f b) (e := .loan) rfl
@@ -1252,10 +1263,8 @@ theorem Value.cyclicSnapshot_wellFormed_of
                   exact ⟨hv.1, hb', hdec.trans hv.2.2⟩
               | some c =>
                   have hsub := hdec.trans hv.2.2
-                  have htf := hsub.toTransFreeRec hD hb'.toBC
-                    (Value.toBC_LCv hD hb' (hbc.snapshot_allValid hD _ _))
-                    (show BC.Value.LCv [] (BC.Value.mutBorrow (some (BC.LftVar.free β)) f p) from
-                      ⟨trivial, hb.live.2.2.2.2.toLCv, hb.live.2.2.2.1.toLCv⟩)
+                  have htf := hsub.toTransFreeRec hD hb'.toBC hb'.toBC_closed
+                    ((hsub.closed_iff hD).mp hb'.toBC_closed)
                   obtain ⟨hcur, hrep⟩ := htf.borrowCurrent_idx
                     (hb.ready (.base rfl rfl)) hproj
                   have he := hb.erase
@@ -1266,8 +1275,8 @@ theorem Value.cyclicSnapshot_wellFormed_of
                   have hpw := he.wellFormedL (Δ := Δ.toBC) hD hcw
                   have hcl := (BC.Value.borrowCurrent_allValid (toBC_allLive (hb'.weak hD)
                     (hbc.snapshot_allValid hD _ _) rfl) hproj).toLCv
-                  have hpc := ((hb.eraseLe _ _ _ hcur hcw hcl hb.live.2.2.2.1.toLCv).toCompatRec
-                    hD hpw).trans hhead.1
+                  have hpc := ((hb.eraseLe _ _ _ hcur hcw (by lcv_close)).toCompatRec
+                    hD hpw (he.lc hD (by lcv_close))).trans hhead.1
                   simp only [Bool.true_and, Option.isSome_some, ↓reduceIte, hproj,
                     Option.map_some, Option.getD_some]
                   refine ⟨?_, hb', hrep _ he.sound⟩
@@ -1564,9 +1573,7 @@ theorem Value.cyclicSnapshot_repr_of
               have hf : BC.Subtype D Δ.toBC bases.ctx Α
                   (v.cyclicSnapshot bases true Α).toBC f :=
                 .transRule (.transRule hdec hv.2.2.2) (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
-              exact .inr (hb.eraseLe _ _ _ hf hw.2.2.1.toBC
-                (Value.toBC_LCv hD hw.2.2.1 (hbc.snapshot_allValid hD true Α))
-                hb.live.2.2.2.2.2.toLCv)
+              exact .inr (hb.eraseLe _ _ _ hf hw.2.2.1.toBC (hw.2.2.1.weak hD).toBC_closed)
           | some β => exact .inl rfl
   | activatedResBorrow α p β f v =>
       have hbc := hb.subread (Read.activatedResBorrow rfl rfl (.base rfl rfl))

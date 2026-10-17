@@ -494,8 +494,7 @@ theorem FnPtrForget.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {n :
 def FnPtrStar (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (f_d : BC.FunDecl)
     (τ_fn_0 : BC.Value) (τs : List BC.Value) : Prop :=
   (∀ τ_j ∈ τs, τ_j.AllValidLifetimes Γ) ∧
-  (∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
-    τ_j.CallableAt (live := BC.LftLiveOpt) D Δ.toBC Γ) ∧
+  (∀ τ_j ∈ τs, τ_j.CallableAt (live := BC.LftLiveOpt) D Δ.toBC Γ) ∧
   ∀ n C₀ τs_fn τ', τ_fn_0 = .fnPtr n C₀ τs_fn τ' →
     ∀ γ, Γ.fresh γ → ∀ j τ_j, τs[j]? = some τ_j → ∃ τ'_j,
       EmptyInst γ τ_j τ'_j ∧ BC.Value.WellFormed D Δ.toBC τ'_j ∧
@@ -1263,17 +1262,17 @@ theorem subtypeSequence.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
 theorem subtypeSequence.wellFormedL {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     (hD : D.WellFormed) {τ_f : BC.Value} {τs : List BC.Value}
     (hseq : subtypeSequence D Δ Γ Α τ_f τs)
-    (hwf : BC.Value.WellFormedL D Δ.toBC τ_f) :
+    (hwf : BC.Value.WellFormedL D Δ.toBC τ_f) (hc : τ_f.Closed := by lcv_close) :
     ∀ τ ∈ τs, BC.Value.WellFormedL D Δ.toBC τ := by
   induction τs generalizing τ_f with
   | nil => intro τ hτ; simp at hτ
   | cons τ₀ τs ih =>
       intro τ hτ
-      have hwf₀ : BC.Value.WellFormedL D Δ.toBC τ₀ := (hseq.1.wellFormedL_iff hD).mp hwf
+      have hwf₀ : BC.Value.WellFormedL D Δ.toBC τ₀ := (hseq.1.wellFormedL_iff hD hc).mp hwf
+      have hc₀ : τ₀.Closed := (hseq.1.closed_iff hD).mp hc
       rcases List.mem_cons.mp hτ with rfl | hmem
       · exact hwf₀
-      · exact ih hseq.2 hwf₀ τ hmem
-
+      · exact ih hseq.2 hwf₀ hc₀ τ hmem
 
 /-- **Retargeting the enclosing shared-loan set of a future-view sequence.**
     Each step of the chain is a BC subtyping derivation at the ambient `Α`, so
@@ -1986,7 +1985,7 @@ theorem Value.WellFormed.fnPtr_mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.L
         by_contra hn
         exact BC.LftDead.some_iff.mp (hΓΓ'.2 a hn) ha
       refine ⟨fun τ hτ => (hval τ hτ).mono hlive,
-        fun j τ hj hc => BC.Value.CallableAt.ctxMono hlive (hcall j τ hj hc), ?_⟩
+        fun τ hτ => BC.Value.CallableAt.ctxMono hlive (hcall τ hτ), ?_⟩
       intro n C₀ τs_fn τ' heq γ hγ j τ_j hj
       have hγ₀ : Γ.fresh γ := BC.LftCtx.fresh_iff.mpr
         (fun h => BC.LftCtx.fresh_iff.mp hγ (hlive γ h))
@@ -2989,17 +2988,6 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                       fun τ hτ => (hwfa τ hτ).toL⟩
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
-/-- The BC type a well-formed LLBCα value is compatible with satisfies the
-    recursive well-formedness conditions: the value's conversion does and
-    `Compat` preserves them. -/
-theorem CompatType.wellFormedL_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value}
-    (hD : D.WellFormed)
-    (hwf : v.WellFormed D Δ Γ Α allowDead) (hcompat : CompatType D v τ) :
-    BC.Value.WellFormedL D Δ.toBC τ :=
-  (BC.Compat.wellFormedL_iff hD hcompat).mp hwf.toBC
-
-
 /-! ### Inversion of `Value.WellFormed` at the value shapes carrying an optional
 hidden value, where the predicate branches on that option. -/
 
@@ -3464,6 +3452,31 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
                     Option.some.sizeOf_spec] at hsize
                   omega)⟩
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
+
+
+/-- The BC views of well-formed LLBCα values are closed; used by `lcv_close`. -/
+theorem Values.WellFormed.toBC_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {allowDead : Bool} {vs : List Value}
+    (hwf : Values.WellFormed D Δ Γ Α vs allowDead) : ∀ v ∈ vs, v.toBC.Closed := by
+  intro v hv
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
+  exact (hwf.get i hi).bcWellFormed.toBC_closed
+
+/-- The BC view of a well-formed LLBCα value is closed; used by `lcv_close`. -/
+theorem Value.WellFormed.toBC_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {allowDead : Bool} {v : Value}
+    (hwf : v.WellFormed D Δ Γ Α allowDead) : v.toBC.Closed :=
+  hwf.bcWellFormed.toBC_closed
+
+/-- The BC type a well-formed LLBCα value is compatible with satisfies the
+    recursive well-formedness conditions: the value's conversion does and
+    `Compat` preserves them. -/
+theorem CompatType.wellFormedL_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γ Α allowDead) (hcompat : CompatType D v τ) :
+    BC.Value.WellFormedL D Δ.toBC τ :=
+  (BC.Compat.wellFormedL_iff hD hcompat hwf.toBC_closed).mp hwf.toBC
 
 /-- **The BC conversion of a value whose embedded BC types are well formed is a
 well-formed BC type.**  This is `Value.WellFormed.toBC` weakened to the

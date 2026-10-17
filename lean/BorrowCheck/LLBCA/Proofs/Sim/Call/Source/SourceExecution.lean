@@ -48,7 +48,7 @@ private theorem source_loop_entry
   obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hν S
   rw [← hinput] at hsub
   have hs₀ := envSubtype_renameSymbols η.symm hi.core.wellFormedAndLive.declsWf
-    (actual_source_wellFormed hi η) (fun p hp => (hvalid p hp).toLCv) hsub
+    (actual_source_wellFormed hi η) hsub
   rw [toBCWithSymbols_perm_pullback] at hs₀
   have hvalid₀ := env_allValid_substSymbols η.symm hvalid
   obtain ⟨E', hs, hi', hb, hout, hv'⟩ := loop_entry_realization hi hv hle hs₀ hvalid₀
@@ -517,10 +517,10 @@ private theorem source_statement_step
               rename_i Ξf Ωf Out_b
               have hsigf : ∀ α ∈ f_d.lifetimes, α ∈ Ξf.frozen :=
                 fun α ha => hle.2.1 α (hsig α ha)
-              have hwf := envSubtype_wellFormed_full hD hsub hvalid hw
+              have hwf := envSubtype_wellFormed hD hsub hw
               obtain ⟨ρe, hρe, hsubSource, hsubActual, hp⟩ :=
                 ht.subtype ν₀ imported ∅ Ξ Ω_s Ωf (E.toBCWithSymbols ν)
-                  hinj₀ himported hprepared hsig hw hsub (fun p hp => (hwf p hp).1)
+                  hinj₀ himported hprepared hsig hw hsub (fun p hp => (hwf p hp).1.toLCv)
                   (actual_source_wellFormed hinv ν) hb
               have hleActual := ht.context Ξ Ξf hsig hle
               have hvalidActual := ht.valid ν₀ Ξf (Ωf.substSymbols ρe) hinj₀

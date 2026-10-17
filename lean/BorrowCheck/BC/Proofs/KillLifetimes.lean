@@ -386,10 +386,10 @@ theorem Value.killOutside_eq_mapOptLifetimesNoLayout (Γ' : LftCtx) (τ : Value)
     `Value.WellFormed` are its `Compat` premises, and those are shape-based. -/
 theorem Value.wellFormedL_killOutside {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ' : LftCtx} :
-    ∀ {τ : Value}, τ.WellFormedL D Δ → (τ.killOutside Γ').WellFormedL D Δ := by
-  intro τ h
+    ∀ {τ : Value}, τ.WellFormedL D Δ → τ.Closed → (τ.killOutside Γ').WellFormedL D Δ := by
+  intro τ h hc
   rw [Value.killOutside_eq_mapOptLifetimesNoLayout]
-  exact (Value.WellFormedL.mapOptLifetimesNoLayout_iff hD _ τ).mpr h
+  exact (Value.WellFormedL.mapOptLifetimesNoLayout_iff hD _ τ hc).mpr h
 
 /-! ### `KillRel`: semantic nullification with shape-only layout metadata
 

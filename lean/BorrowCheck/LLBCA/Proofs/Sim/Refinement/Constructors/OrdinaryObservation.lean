@@ -134,7 +134,7 @@ theorem Subtype.normalize_observation
     Subtype D Δ Γ Α source (accessHead source) ∧
       Subtype D Δ Γ Α (accessHead source) target ∧
       SharedSubtype D Δ Γ (accessHead source) source :=
-  (h.toTransFree hD hw hlt.toLCv).normalize_observation hD hw hl hlt hco ho
+  (h.toTransFree hD hw).normalize_observation hD hw hl hlt hco ho
 
 end BorrowCheck.BC
 

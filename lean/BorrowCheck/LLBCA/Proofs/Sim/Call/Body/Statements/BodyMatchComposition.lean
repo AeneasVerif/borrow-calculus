@@ -40,7 +40,6 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     exact envWrite_wellFormed hD (hwrites k b hb) (envAccess_read ha) hw
       (.consAdt rfl rfl hd (by simpa using hl.symm) rfl (fun j hj => .refl rfl) hk rfl rfl
         (fun _ _ => .refl rfl))
-      (adt_unfold_lcv hD hd hwadt)
   have hchoices : ∀ k : Nat, ∃ C : Set BC.Outcome,
       (∀ b : BC.Block, branches[k]? = some b →
         BC.EvalBlock D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ (Ωs k))

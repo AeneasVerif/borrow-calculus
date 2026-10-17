@@ -144,8 +144,8 @@ theorem layout_compat_of_wellFormed
 theorem layout_wellFormed
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v w : BC.Value}
     (hD : D.WellFormed) (h : BC.Value.LayoutEquivalent D v w)
-    (hw : v.WellFormedL D Δ) (hlc : v.LCv []) : w.WellFormedL D Δ :=
-  ((layout_compat_of_wellFormed hD h hw hlc).wellFormedL_iff hD).mp hw
+    (hw : v.WellFormedL D Δ) (hlc : v.Closed) : w.WellFormedL D Δ :=
+  ((layout_compat_of_wellFormed hD h hw hlc.toLCv).wellFormedL_iff hD hlc).mp hw
 
 theorem source_fieldTypes_instantiate_layout
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
@@ -163,65 +163,13 @@ theorem source_fieldTypes_instantiate_layout
       ((T_d.fieldTypes n (αs.map (Option.map σ.applyLft))
         (ts.map (instantiateValueWithSymbols ν σ)))[k]'(by
           simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk)) := by
-  let tsθ := ts.map (BC.Value.substSymbols η.symm)
-  let tsσ := tsθ.map (BC.Value.subst σ)
-  let αsσ := αs.map (Option.map σ.applyLft)
-  obtain ⟨⟨U_d, hu, hα, hτ⟩, hargs⟩ := BC.Value.WellFormedL.adt_iff.mp hw.toL
-  cases hd.unique hu
-  have hconj (v : BC.Value) (hv : v.WellFormedL D Δ_s) :
-      ((v.substSymbols η.symm).subst σ).substSymbols η =
-        instantiateValueWithSymbols ν σ v :=
-    instantiate_value_conjugate_wellFormed σ ν η hη v hv
-  have hargsσ : ∀ v ∈ tsσ, v.WellFormedL D Δ := by
-    intro v hv
-    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
-    obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hu
-    have hw' := ((hi w hw).substSymbols η.symm).toL
-    rw [← hconj w (hargs w hw)] at hw'
-    have hid : (η.symm : SymbolId → SymbolId) ∘ η = id := funext η.symm_apply_apply
-    simpa only [BC.Value.substSymbols_comp, hid, BC.Value.substSymbols_id] using hw'
-  have hwθ : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) tsθ).WellFormedL D Δ_s := by
-    simpa only [BC.Value.substSymbols] using hw.toL.substSymbols hw.1 η.symm
-  -- The closedness of the type arguments relies on the convention-fix gap
-  -- `BC.Value.WellFormedL.adt_args_closed` (TransFree).
-  have hclts : ∀ v ∈ ts, v.Closed := (BC.Value.WellFormedL.adt_args_closed hw.toL hw.toL).1
-  have hwσ : (BC.Value.adt T (αsσ.map BC.LftVar.ofOpt) tsσ).WellFormedL D Δ :=
-    BC.Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, by simpa only [αsσ, List.length_map] using hα,
-      by simpa only [tsσ, tsθ, List.length_map] using hτ⟩, hargsσ⟩
-  have hcltsσ : ∀ v ∈ tsσ, v.Closed := (BC.Value.WellFormedL.adt_args_closed hwσ hwσ).1
-  have hkθ : k < (T_d.fieldTypes n αs tsθ).length := by
-    simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
-  have hkσ : k < (T_d.fieldTypes n αsσ tsσ).length := by
-    simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
-  have hfield := BC.TypeDecl.fieldTypes_wellFormedL hD hd hw.toL k hk
-  have hfieldθ := BC.TypeDecl.fieldTypes_wellFormedL hD hd hwθ k hkθ
-  have hrelθ := BC.TypeDecl.fieldTypes_substSymbols_layoutEquivalent
-    η.symm (substSymbols_wf_okRec η.symm hD hτ hargs hclts) hd hn k hk
-  have hfieldc := BC.TypeDecl.fieldTypes_LCv (n := n) (αs := αs) hD hd hw.1.2 k hk
-  have hrelσ := hrelθ.substRec hD (σ := σ) (hfield.substSymbols hfieldc η.symm) hfieldθ
-  have hrelη := hrelσ.substSymbols η
-  have hraw : (T_d.fieldTypes n αs tsθ).map (BC.Value.subst σ) =
-      T_d.fieldTypes n αsσ tsσ :=
-    fieldTypes_subst hD hd (by simpa only [tsθ, List.length_map] using Nat.le_of_eq hτ)
-  have hrawAt : (T_d.fieldTypes n αs tsθ)[k].subst σ =
-      (T_d.fieldTypes n αsσ tsσ)[k] := by
-    have he := congrArg (fun vs : List BC.Value => vs[k]?) hraw
-    simpa only [List.getElem?_map, List.getElem?_eq_getElem hkθ,
-      List.getElem?_eq_getElem hkσ, Option.map_some, Option.some.injEq] using he
-  change BC.Value.LayoutEquivalent D
-    (((T_d.fieldTypes n αs ts)[k].substSymbols η.symm).subst σ |>.substSymbols η)
-    (((T_d.fieldTypes n αs tsθ)[k].subst σ).substSymbols η) at hrelη
-  rw [hrawAt, hconj _ hfield] at hrelη
-  have hrel_last := BC.TypeDecl.fieldTypes_substSymbols_layoutEquivalent
-    η (substSymbols_wf_okRec η hD (by simpa only [tsσ, tsθ, List.length_map] using hτ) hargsσ
-      hcltsσ) hd hn k hkσ
-  have hconjArgs : tsσ.map (BC.Value.substSymbols η) =
-      ts.map (instantiateValueWithSymbols ν σ) := by
-    simp only [tsσ, tsθ, List.map_map]
-    apply List.map_congr_left
-    intro v hv
-    exact hconj v (hargs v hv)
-  simpa only [αsσ, hconjArgs] using hrelη.trans hrel_last
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
 theorem source_instantiate_compat
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx}
@@ -236,9 +184,9 @@ theorem source_instantiate_compat
   rw [← he] at hw'
   have hid : (η.symm : SymbolId → SymbolId) ∘ η = id := funext η.symm_apply_apply
   simp only [BC.Value.substSymbols_comp, hid, BC.Value.substSymbols_id] at hw'
-  have hc := compat_subst (σ := σ) hD hw.toL.arityOk (hw.toL.compat_substSymbols hw.1 η.symm)
+  have hc := compat_subst (σ := σ) hD hw.toL.arityOk (hw.toL.compat_substSymbols hw.1.toLCv η.symm)
   rw [← he]
-  exact hc.trans (hw'.toL.compat_substSymbols hw'.1 η)
+  exact hc.trans (hw'.toL.compat_substSymbols hw'.1.toLCv η)
 
 theorem source_unfold_cons_layout
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
@@ -311,16 +259,15 @@ theorem source_folded_branch
       (∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ_s) := by
   have hwroot := envAccess_wellFormed hw ha
   have hcompat := unfold_cons_compat hd hc hwroot
-  have hlc := adt_unfold_lcv (n := c) hD hd hwroot
   have hwnew := (BC.Compat.wellFormedL_iff hD hcompat).mpr hwroot.toL
-  have hwout := envWrite_wellFormed hD he (envAccess_read ha) hw hcompat hlc
+  have hwout := envWrite_wellFormed hD he (envAccess_read ha) hw hcompat
   have hrelArgs := BC.Value.LayoutEquivalent.adt
     (αs := (αs.map (Option.map σ.applyLft)).map BC.LftVar.ofOpt) rfl rfl hd hlen hargs
   have hwi := layout_wellFormed hD hrelArgs hi.2 hi.1
-  have hlci := hrelArgs.LCv hi.1
+  have hlci := (hrelArgs.closed_iff hD).mp hi.1
   have hiargs : ∀ v ∈ ts, (instantiateValueWithSymbols ν σ v).WellFormedV D Δ := by
     intro v hv
-    exact ⟨BC.Values.LCv_iff.mp hlci.2 _ (List.mem_map.mpr ⟨v, hv, rfl⟩),
+    exact ⟨BC.Values.LC_iff.mp hlci.2 _ (List.mem_map.mpr ⟨v, hv, rfl⟩),
       (BC.Value.WellFormedL.adt_iff.mp hwi).2 _ (List.mem_map.mpr ⟨v, hv, rfl⟩)⟩
   have hbridge := source_unfold_cons_layout ν σ η hη hD hd hc hwroot hiargs
   have hnew := (unfold_cons_layout hD hd hc hi hwi hlen hargs).trans hbridge

@@ -104,8 +104,7 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
         #pmoveable($cal(D)$, $Delta$, $tau_j$)
         quad forall j, thin #dat($f_d$, "forget", $j$) arrow.r.double
         #jforgetbc($cal(D)$, $Delta$, $Gamma'$, $emptyset$, $#kw("false")$, $tau_j$)$,
-      $forall j, thin #dat($f_d$, "callable", $j$) arrow.r.double
-        #pcallable($cal(D)$, $Delta$, $Gamma$, $tau_j$)$,
+      $forall j, thin #pcallable($cal(D)$, $Delta$, $Gamma$, $tau_j$)$,
       $#pcallable($cal(D)$, $Delta$, $Gamma$, $tau_"fn"$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$,
         $#efnptr($f$, $n$, $#ov($alpha_i$)$, $#ov($tau_j$)$)$, $tau_"fn"$, $Omega$)$,
@@ -132,7 +131,9 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
 
 Creating a function pointer (#link(<fig-rvalue-eval>)[_Rv-FnPtr_]) is somewhat
 different from calling a function (_Eval-Call_, @sec-statements): we require
-the input and output types to be `Callable` and do not require the lifetime
+the input and output types, as well as all the type arguments (we do not require
+all type parameters to be used in the signature), to be `Callable`
+and do not require the lifetime
 constraints declared in the #kw("where") clause to hold immediately (they only
 need to hold at the moment we call the function pointer); consequently,
 we check that the type parameters that

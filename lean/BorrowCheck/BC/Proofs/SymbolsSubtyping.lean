@@ -189,8 +189,8 @@ theorem SubstWfOk.compat {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx}
     Compat D (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
       (τ.substDecl T_d (αs.map LftVar.ofOpt) τs') :=
   Compat.ofShapeRec
-    (Value.WellFormedL.substDecl hok.decls τ _ τs hok.len hok.args hwf hwf.arityOk)
-    (Value.WellFormedL.substDecl hok.decls τ _ τs' hok.len' hok.args' hwf hwf.arityOk)
+    (Value.WellFormedL.substDecl hok.decls τ _ τs hok.len hok.args hwf hok.closed hτc)
+    (Value.WellFormedL.substDecl hok.decls τ _ τs' hok.len' hok.args' hwf hok.closed' hτc)
     (Value.LC_substDecl τ [] _ τs hτc (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα)
       (Values.LC_iff.mpr hok.closed))
     (Value.LC_substDecl τ [] _ τs' hτc (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα)
@@ -397,9 +397,10 @@ theorem TypeDecl.fieldTypes_substSymbols_forgettable
     simpa only [TypeDecl.fieldTypes, List.length_map] using hk
   have hfield := (hok.decls.1 T T_d hd).2.1 _ hctor k hk'
   have hw' := Value.WellFormedL.substDecl hok.decls _ αs _ hok.len' hok.args'
-    hfield.toL hfield.toL.arityOk
+    hfield.toL hok.closed' (hfield.closed _)
   exact (TypeDecl.fieldTypes_substSymbols_layoutEquivalent ρ hok hd hn k hk).forgettable
-    hok.decls hw (by simpa only [TypeDecl.fieldTypes, List.getElem_map] using hw') hf
+    hok.decls hw (by simpa only [TypeDecl.fieldTypes, List.getElem_map] using hw')
+    (TypeDecl.fieldTypes_getElem_closed hok.decls hd (Values.LC_iff.mpr hok.closed') k _) hf
 
 theorem Value.substSymbols_openBody (ρ : SymbolId → SymbolId)
     (βs : List (Option Lifetime)) (τ : Value) :
@@ -472,8 +473,8 @@ variable {D : DeclCtx} {ρ : SymbolId → SymbolId}
 include hD hρ
 
 private theorem namespace_wellFormedL {Δ : TyVarCtx} {τ : Value}
-    (hw : τ.WellFormedL D Δ) (hl : τ.LCv []) : (τ.substSymbols ρ).WellFormedL D Δ :=
-  (Compat.wellFormedL_iff hD (hρ hw hl)).mp hw
+    (hw : τ.WellFormedL D Δ) (hc : τ.Closed) : (τ.substSymbols ρ).WellFormedL D Δ :=
+  (Compat.wellFormedL_iff hD (hρ hw (Value.ClosedIn.toLCv hc)) hc).mp hw
 
 omit hD in
 private theorem namespace_compat {Δ : TyVarCtx} {v w : Value}
@@ -489,7 +490,7 @@ private theorem namespace_substWfOk {Δ : TyVarCtx} {T_d : TypeDecl}
   refine ⟨hD, hlen, by simpa using hlen, hw, ?_, ?_, hc, ?_⟩
   · intro τ hτ
     obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
-    exact namespace_wellFormedL hD hρ (hw v hv) (Value.ClosedIn.toLCv (hc v hv))
+    exact namespace_wellFormedL hD hρ (hw v hv) (hc v hv)
   · rw [List.map_map]
     apply List.map_congr_left
     intro v hv
@@ -519,11 +520,13 @@ private theorem namespace_field_subtypes {Δ : TyVarCtx} {T : String}
   have hfield := TypeDecl.fieldTypes_wellFormed hD hd hw k hk
   have hw' : (Value.adt T (αs.map LftVar.ofOpt) (τs.map (Value.substSymbols ρ))).WellFormedL D Δ :=
     Value.WellFormedL.adt_iff.mpr ⟨⟨T_d, hd, hlenα, hok.len'⟩, hok.args'⟩
-  have hfield' := TypeDecl.fieldTypes_wellFormedL hD hd hw' k
-    (by simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
+  have hk' : k < (T_d.fieldTypes n αs (τs.map (Value.substSymbols ρ))).length := by
+    simpa only [TypeDecl.fieldTypes, List.length_map] using hk
+  have hcl' : Values.ClosedIn [] (τs.map (Value.substSymbols ρ)) := Values.LC_iff.mpr hok.closed'
+  have hfield' := TypeDecl.fieldTypes_wellFormedL hD hd hw' k hk' hcl'
   have hv := hfield.substSymbols ρ
   exact (TypeDecl.fieldTypes_substSymbols_layoutEquivalent ρ hok hd hn k hk).subtypeRec
-    hD Δ Γ Α hv.closed hv.toL hfield'
+    hD Δ Γ Α hv.closed (TypeDecl.fieldTypes_getElem_closed hD hd hcl' k hk') hv.toL hfield'
 
 omit hD hρ in
 /-- Namespace substitution commutes with sanitizing. -/
@@ -578,14 +581,14 @@ theorem Value.substSymbols_sanitize (ρ : SymbolId → SymbolId) (τ : Value) :
     the bridge between instantiated field types needs local closure. -/
 private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     (∀ {Γ : LftCtx} {v w : Value}, SharedSubtype D Δ Γ v w →
-      v.WellFormedL D Δ → w.WellFormedL D Δ →
+      v.WellFormedL D Δ → w.WellFormedL D Δ → v.Closed → w.Closed →
       SharedSubtype D Δ Γ ((v.sanitize []).substSymbols ρ) ((w.sanitize []).substSymbols ρ)) ∧
     (∀ {Γ : LftCtx} {Α : LftSet} {v w : Value}, Subtype D Δ Γ Α v w →
-      v.WellFormedL D Δ → w.WellFormedL D Δ →
+      v.WellFormedL D Δ → w.WellFormedL D Δ → v.Closed → w.Closed →
       Subtype D Δ Γ Α ((v.sanitize []).substSymbols ρ)
         ((w.sanitize []).substSymbols ρ)) ∧
     (∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value},
-      Forgettable D Δ Γ Α inside v → v.WellFormedL D Δ →
+      Forgettable D Δ Γ Α inside v → v.WellFormedL D Δ → v.Closed →
       Forgettable D Δ Γ Α inside
         ((v.sanitize []).substSymbols ρ)) := by
   refine subtypeBlock_closedRec (Δ := Δ) hD
@@ -797,7 +800,7 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
         (hlcv _ (List.getElem_mem hi)) hfield.closed
       have hbridge := (namespace_field_subtypes hD hρ hd hc' hw' hn i hk Γ ∅).1
       have hshared := hbridge.toSharedRec hD
-        (namespace_wellFormedL hD hρ hfield.toL (Value.ClosedIn.toLCv hfield.closed))
+        (namespace_wellFormedL hD hρ hfield.toL hfield.closed)
       simpa only [List.getElem_map] using SharedSubtype.transRule hren hshared
   case sAdtStruct =>
     intro Γ v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih
@@ -824,7 +827,7 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
         (hlcv _ (List.getElem_mem (by omega)))
       have hbridge := (namespace_field_subtypes hD hρ hd hc hw hn i hk Γ ∅).2
       have hfield' := (hbridge.wellFormedL_iff hD).mpr
-        (namespace_wellFormedL hD hρ hfield.toL (Value.ClosedIn.toLCv hfield.closed))
+        (namespace_wellFormedL hD hρ hfield.toL hfield.closed)
       have hshared := hbridge.toSharedRec hD hfield'
       simpa only [List.getElem_map] using SharedSubtype.transRule hshared hren
   case sSymbolicElim =>
@@ -858,8 +861,8 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       hw hw' hc hc'
     subst he₀; subst he₁
     have hβ : (βs.map some).length = n := by rw [List.length_map]; exact hfr.1
-    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw
-    obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw'
+    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 (by lcv_close)).mp hw
+    obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 (by lcv_close)).mp hw'
     simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
     simp only [Value.substSymbols]
     refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen) ?_ hC'cl hΓ'
@@ -1273,8 +1276,8 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
       hw hw' hc hc'
     subst he₀; subst he₁
     have hβ : (βs.map some).length = n := by rw [List.length_map]; exact hfr.1
-    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw
-    obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1).mp hw'
+    obtain ⟨-, hwf, hw₀⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 (by lcv_close)).mp hw
+    obtain ⟨-, hwf', hw₀'⟩ := (Value.WellFormedL.fnPtr_iff_at hD βs hfr.1 (by lcv_close)).mp hw'
     simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
     simp only [Value.substSymbols]
     refine .fnPtr rfl rfl (by simpa only [List.length_map] using hlen) ?_ hC'cl hΓ'
@@ -1300,56 +1303,36 @@ private theorem subtypeBlock_substSymbols {Δ : TyVarCtx} :
     simp only [Value.substSymbols]
     exact .fnPtr rfl
 
-/-- A value closed outside its layout annotations is a subtype, both ways, of
-    the namespace substitution of its sanitized form. -/
-private theorem substSymbols_bridge {Δ : TyVarCtx} (Γ : LftCtx) (Α : LftSet) {v : Value}
-    (hw : v.WellFormedL D Δ) (hc : v.LCv []) :
-    Subtype D Δ Γ Α (v.substSymbols ρ) ((v.sanitize []).substSymbols ρ) ∧
-      Subtype D Δ Γ Α ((v.sanitize []).substSymbols ρ) (v.substSymbols ρ) := by
-  rw [Value.substSymbols_sanitize]
-  have hwe := namespace_wellFormedL hD hρ hw (by lcv_close)
-  exact (Value.layoutEquivalent_sanitize hD _ [] (hc.substSymbols ρ) hwe).subtypeRecV hD Δ Γ Α
-    (hc.substSymbols ρ) hwe (Value.WellFormedL.sanitize hD _ hwe)
-
 theorem SharedSubtype.substSymbols_of_compatRec
     {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
     (h : SharedSubtype D Δ Γ v w) (hw : v.WellFormedL D Δ)
-    (hcv : v.LCv []) (hcw : w.LCv []) :
+    (hcv : v.Closed) (hcw : w.Closed) :
     SharedSubtype D Δ Γ (v.substSymbols ρ) (w.substSymbols ρ) := by
-  have hw' := (h.wellFormedL_iff hD).mp hw
-  have hmain := (subtypeBlock_substSymbols hD hρ).1 h hw hw'
-  have hbv := substSymbols_bridge hD hρ Γ ∅ hw hcv
-  have hbw := substSymbols_bridge hD hρ Γ ∅ hw' hcw
-  have hws' := namespace_wellFormedL hD hρ (Value.WellFormedL.sanitize hD w hw')
-    (Value.ClosedIn.toLCv (Value.closedIn_sanitize w []))
-  exact .transRule (hbv.1.toSharedRec hD (namespace_wellFormedL hD hρ hw (by lcv_close)))
-    (.transRule hmain (hbw.2.toSharedRec hD hws'))
+  have hw' := (h.wellFormedL_iff hD hcv).mp hw
+  have hmain := (subtypeBlock_substSymbols hD hρ).1 h hw hw' hcv hcw
+  rwa [Value.sanitize_of_LC v [] hcv, Value.sanitize_of_LC w [] hcw] at hmain
 
 theorem Subtype.substSymbols_of_compatRec
     {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v w : Value}
     (h : Subtype D Δ Γ Α v w) (hw : v.WellFormedL D Δ)
-    (hcv : v.LCv []) (hcw : w.LCv []) :
+    (hcv : v.Closed) (hcw : w.Closed) :
     Subtype D Δ Γ Α (v.substSymbols ρ) (w.substSymbols ρ) := by
-  have hw' := (h.wellFormedL_iff hD).mp hw
-  have hmain := (subtypeBlock_substSymbols hD hρ).2.1 h hw hw'
-  exact .transRule (substSymbols_bridge hD hρ Γ Α hw hcv).1
-    (.transRule hmain (substSymbols_bridge hD hρ Γ Α hw' hcw).2)
+  have hw' := (h.wellFormedL_iff hD hcv).mp hw
+  have hmain := (subtypeBlock_substSymbols hD hρ).2.1 h hw hw' hcv hcw
+  rwa [Value.sanitize_of_LC v [] hcv, Value.sanitize_of_LC w [] hcw] at hmain
 
 theorem Forgettable.substSymbols_of_compatRec
     {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value}
-    (h : Forgettable D Δ Γ Α inside v) (hw : v.WellFormedL D Δ) (hc : v.LCv []) :
+    (h : Forgettable D Δ Γ Α inside v) (hw : v.WellFormedL D Δ) (hc : v.Closed) :
     Forgettable D Δ Γ Α inside (v.substSymbols ρ) := by
-  have hmain := (subtypeBlock_substSymbols hD hρ).2.2 h hw
-  exact Forgettable.of_subtypeRecV hD (namespace_wellFormedL hD hρ hw (by lcv_close)) (hc.substSymbols ρ)
-    (substSymbols_bridge hD hρ Γ Α hw hc).1 hmain
-
-
+  have hmain := (subtypeBlock_substSymbols hD hρ).2.2 h hw hc
+  rwa [Value.sanitize_of_LC v [] hc] at hmain
 
 theorem Forgettable.substSymbols_of_compat
     {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value}
     (h : Forgettable D Δ Γ Α inside v) (hw : v.WellFormed D Δ) :
     Forgettable D Δ Γ Α inside (v.substSymbols ρ) :=
-  h.substSymbols_of_compatRec hD hρ hw.toL (Value.ClosedIn.toLCv hw.closed)
+  h.substSymbols_of_compatRec hD hρ hw.toL hw.closed
 
 end NamespaceTransport
 

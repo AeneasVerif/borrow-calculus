@@ -448,7 +448,7 @@ theorem SubstHdr.wfInst {Γ : LftCtx} {T_d : TypeDecl}
     {g : Value} (hg : g.WellFormed D T_d.boundTyVarCtx) :
     (g.substDecl T_d (αs.map LftVar.ofOpt) τs).WellFormedL D Δ :=
   Value.WellFormedL.substDecl hdr.wf.decls g αs τs hdr.wf.len hdr.wf.args hg.toL
-    (Value.WellFormed.arityOk hg)
+    hdr.wf.closed (hg.closed g)
 
 /-- `SubstHdr.wfInst` for the second instantiation. -/
 theorem SubstHdr.wfInst' {Γ : LftCtx} {T_d : TypeDecl}
@@ -457,7 +457,7 @@ theorem SubstHdr.wfInst' {Γ : LftCtx} {T_d : TypeDecl}
     {g : Value} (hg : g.WellFormed D T_d.boundTyVarCtx) :
     (g.substDecl T_d (αs'.map LftVar.ofOpt) τs').WellFormedL D Δ :=
   Value.WellFormedL.substDecl hdr.wf.decls g αs' τs' hdr.wf.len' hdr.wf.args' hg.toL
-    (Value.WellFormed.arityOk hg)
+    hdr.wf.closed' (hg.closed g)
 
 /-- The header's variance transport itself: the two instantiations of any
     well-varianced declared type are related at the polarity `p`. -/

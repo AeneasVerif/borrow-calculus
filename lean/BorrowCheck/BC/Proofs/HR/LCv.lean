@@ -392,6 +392,14 @@ theorem Value.AllValidLifetimes.toLCv {Γ : LftCtx} :
 theorem Value.ClosedIn.toLCv {τ : Value} (h : τ.Closed) : τ.LCv A :=
   Value.ClosedIn.toLCv' τ A h
 
+theorem Value.Closed.toLCv {τ : Value} (h : τ.Closed) : τ.LCv A :=
+  Value.ClosedIn.toLCv h
+
+/-- `Value.ClosedIn.toLCvIn`, pointwise; used by `lcv_close`. -/
+theorem Values.ClosedIn.toLCvIn {A : List Nat} {τs : List Value} (h : Values.ClosedIn A τs) :
+    Values.LCv A τs :=
+  Values.LCv_iff.mpr fun τ hτ => Value.ClosedIn.toLCvIn τ A (Values.LC_iff.mp h τ hτ)
+
 /-- The lifetime arguments of an ADT closed outside its layout annotations are
     locally closed. -/
 theorem Value.LCv.adt_lft {T : String} {αs : List (Option LftVar)}

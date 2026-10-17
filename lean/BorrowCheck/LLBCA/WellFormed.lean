@@ -220,8 +220,8 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
      a shared supertype of the signature of `f` instantiated with some lifetime
      arguments `κ^?⃗` (free lifetimes, or `∅` for the lifetimes which have ended
      since the creation of the pointer), the fresh lifetimes `β⃗` being bound by
-     `τ_fn,0`, and this signature is callable. The conditions marked with (*)
-     are stated on the instantiations `κs'` and `τs'`: in the intermediate states
+     `τ_fn,0`, and this signature and the type arguments are callable. The
+     conditions marked with (*) are stated on the instantiations `κs'` and `τs'`: in the intermediate states
      of the lifetime-ending reorganization (`allowDead`), they are the
      instantiations in which the dead lifetimes are replaced with `∅` (as
      computed by `EndValue-FnPtr`); otherwise they are `κs` and the stored `τs`.
@@ -270,10 +270,8 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
               BC.Fresh n βs' (Γ.lifetimes ∪ τ_fn_0.allLifetimes ∪ BC.Values.allLifetimes τs) ∧
               BC.Forgettable D Δ.toBC
                 (Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C₀)) ∅ false τ_j) ∧
-          /- (*) the type arguments marked as callable are callable, considering `∅`
-             as live -/
-          (∀ j τ_j, τs'[j]? = some τ_j → f_d.callableClause j = true →
-            τ_j.CallableAt (live := BC.LftLiveOpt) D Δ.toBC Γ) ∧
+          -- (*) the type arguments are callable, considering `∅` as live
+          (∀ τ_j ∈ τs', τ_j.CallableAt (live := BC.LftLiveOpt) D Δ.toBC Γ) ∧
           /- (*) for every fresh lifetime `γ` added below every live lifetime, the
              move and forget clauses of `f_d` hold for some well-formed
              `γ`-instances `τ'_j ∈ {∅ ↦ γ}^?(τ_j)` of the type arguments, the

@@ -14,24 +14,6 @@ def CurrentConstructorStep (D : DeclCtx) (Γ : LftCtx) (source target : Value) :
     Access Γ source Q .immut (.adt T (αs.map LftVar.ofOpt) τs) Pi ∧
     Write source Pi (.cons T c τs (T_d.fieldTypes c αs τs)) target
 
-/-- Projecting into a closed BC type yields a closed BC type. -/
-theorem Access.closed {Γ : LftCtx} {τ τ' : Value} {P : Projs} {k : Capa} {Pi : PathElems}
-    (hacc : Access Γ τ P k τ' Pi) (hcl : τ.Closed) : τ'.Closed := by
-  induction hacc with
-  | enterReservedLoan hv _ _ _ _ _ ih => subst hv; exact ih hcl.2.2.1
-  | base _ hout _ => subst hout; exact hcl
-  | derefBox hv _ _ _ ih => subst hv; exact ih hcl
-  | derefMutBorrow hv _ _ _ _ ih => subst hv; exact ih hcl.2.2
-  | derefSharedBorrow hv _ _ _ _ ih => subst hv; exact ih hcl.2
-  | enterMutableLoan hv _ _ _ _ ih => subst hv; exact ih hcl.2
-  | enterSharedLoan hv _ _ _ _ ih => subst hv; exact ih hcl.2
-  | fieldTuple hv hlookup _ _ _ ih =>
-      subst hv
-      exact ih (Values.LC_iff.mp hcl _ (List.mem_of_getElem? hlookup))
-  | fieldCons hv hlookup _ _ _ ih =>
-      subst hv
-      exact ih (Values.LC_iff.mp hcl.2 _ (List.mem_of_getElem? hlookup))
-
 theorem CurrentConstructorStep.sharedSubtype
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
     (h : CurrentConstructorStep D Γ source target) (hD : D.WellFormed)

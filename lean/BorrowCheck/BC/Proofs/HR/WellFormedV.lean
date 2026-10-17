@@ -1,14 +1,13 @@
 /-
-  BorrowCheck.BC.Proofs.HR.WellFormedV — well-formedness outside the layout
-  annotations.
+  BorrowCheck.BC.Proofs.HR.WellFormedV — well-formedness split into closedness
+  and recursive (lifetime-insensitive) well-formedness.
 
-  `Value.WellFormedV D Δ τ` is `Value.WellFormed D Δ τ` with the local closedness
-  `LC []` weakened to `LCv []` (closedness outside the bottom contents and the
-  constructor layout arguments). The BC rules only constrain layout annotations up
-  to compatibility (`Eval-Free`, `Subtype-Bot`, `SharedSubtype-Bot`,
-  `SharedSubtype-Cons`), which ignores lifetimes, so full local closedness of an
-  environment is not preserved by evaluation, while `LCv` is (`valid(τ) → LCv [] τ`,
-  `Value.AllValidLifetimes.toLCv`). Proof-only.
+  `Value.WellFormedV D Δ τ` is `τ.Closed ∧ τ.WellFormedL D Δ`, equivalent to
+  `Value.WellFormed D Δ τ` (`Value.WellFormed.iff_closed_L`). It used to weaken the
+  closedness to `LCv []` (closedness outside the layout annotations); that version
+  is not preserved by the closed-world lemmas (compatibility, subtyping and
+  instantiation are only well behaved on closed values) and was retired in
+  session 6 of the proof campaign. Proof-only.
 -/
 module
 
@@ -19,62 +18,60 @@ public import BorrowCheck.BC.Proofs.WellFormed
 
 namespace BorrowCheck.BC
 
-/-- `well_formed(𝒟, Δ, τ)` with local closedness only outside the layout
-    annotations. Proof-only. -/
+/-- `well_formed(𝒟, Δ, τ)`, split into closedness and recursive
+    well-formedness. Proof-only. -/
 def Value.WellFormedV (D : DeclCtx) (Δ : TyVarCtx) (τ : Value) : Prop :=
-  τ.LCv [] ∧ τ.WellFormedL D Δ
+  τ.Closed ∧ τ.WellFormedL D Δ
 
 theorem Value.WellFormed.toV {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
     (h : τ.WellFormed D Δ) : τ.WellFormedV D Δ :=
-  ⟨Value.ClosedIn.toLCv h.closed, h.toL⟩
+  ⟨h.closed, h.toL⟩
 
 theorem Value.WellFormedV.toL {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
     (h : τ.WellFormedV D Δ) : τ.WellFormedL D Δ := h.2
 
-theorem Value.WellFormedV.toLCv {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
-    (h : τ.WellFormedV D Δ) : τ.LCv [] := h.1
+theorem Value.WellFormedV.closed {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
+    (h : τ.WellFormedV D Δ) : τ.Closed := h.1
 
-/-- A valid, recursively well-formed type is well formed outside the layout
-    annotations. -/
-theorem Value.WellFormedV.of_valid {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ : Value}
-    (hv : τ.AllValidLifetimes Γ) (hr : τ.WellFormedL D Δ) : τ.WellFormedV D Δ :=
-  ⟨hv.toLCv, hr⟩
+theorem Value.WellFormedV.toLCv {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
+    (h : τ.WellFormedV D Δ) : τ.LCv [] := Value.ClosedIn.toLCv h.1
+
+theorem Value.WellFormedV.toWF {D : DeclCtx} {Δ : TyVarCtx} {τ : Value}
+    (h : τ.WellFormedV D Δ) : τ.WellFormed D Δ := h.2.toWF h.1
 
 @[simp] theorem Value.WellFormedV.tuple_iff {D : DeclCtx} {Δ : TyVarCtx} {τs : List Value} :
     (Value.tuple τs).WellFormedV D Δ ↔ ∀ τ ∈ τs, τ.WellFormedV D Δ := by
-  rw [Value.WellFormedV, Value.LCv, Value.WellFormedL, Values.LCv_iff]
-  simp only [Value.WellFormedV]
-  exact ⟨fun h τ hτ => ⟨h.1 τ hτ, h.2 τ hτ⟩,
-    fun h => ⟨fun τ hτ => (h τ hτ).1, fun τ hτ => (h τ hτ).2⟩⟩
+  simp only [Value.WellFormedV, Value.Closed, Value.ClosedIn, Value.WellFormedL,
+    Values.LC_iff, forall_and]
 
 @[simp] theorem Value.WellFormedV.mutBorrow_iff {D : DeclCtx} {Δ : TyVarCtx}
     {α : Option LftVar} {τ_p τ_c : Value} :
     (Value.mutBorrow α τ_p τ_c).WellFormedV D Δ ↔
       Compat D τ_p τ_c ∧ τ_p.WellFormedV D Δ ∧ τ_c.WellFormedV D Δ ∧ LftVar.ClosedIn [] α := by
-  rw [Value.WellFormedV, Value.LCv, Value.WellFormedL, Value.WellFormedV, Value.WellFormedV]
+  simp only [Value.WellFormedV, Value.Closed, Value.ClosedIn, Value.WellFormedL]
   tauto
 
 @[simp] theorem Value.WellFormedV.shrBorrow_iff {D : DeclCtx} {Δ : TyVarCtx}
     {α : Option LftVar} {τ : Value} :
     (Value.shrBorrow α τ).WellFormedV D Δ ↔ τ.WellFormedV D Δ ∧ LftVar.ClosedIn [] α := by
-  rw [Value.WellFormedV, Value.LCv, Value.WellFormedL, Value.WellFormedV]
+  simp only [Value.WellFormedV, Value.Closed, Value.ClosedIn, Value.WellFormedL]
   tauto
 
 @[simp] theorem Value.WellFormedV.mutLoan_iff {D : DeclCtx} {Δ : TyVarCtx}
     {α : Option LftVar} {τ : Value} :
     (Value.mutLoan α τ).WellFormedV D Δ ↔ τ.WellFormedV D Δ ∧ LftVar.ClosedIn [] α := by
-  rw [Value.WellFormedV, Value.LCv, Value.WellFormedL, Value.WellFormedV]
+  simp only [Value.WellFormedV, Value.Closed, Value.ClosedIn, Value.WellFormedL]
   tauto
 
 @[simp] theorem Value.WellFormedV.shrLoan_iff {D : DeclCtx} {Δ : TyVarCtx}
     {α : Option LftVar} {τ : Value} :
     (Value.shrLoan α τ).WellFormedV D Δ ↔ τ.WellFormedV D Δ ∧ LftVar.ClosedIn [] α := by
-  rw [Value.WellFormedV, Value.LCv, Value.WellFormedL, Value.WellFormedV]
+  simp only [Value.WellFormedV, Value.Closed, Value.ClosedIn, Value.WellFormedL]
   tauto
 
 @[simp] theorem Value.WellFormedV.box_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Value} :
     (Value.box τ).WellFormedV D Δ ↔ τ.WellFormedV D Δ := by
-  rw [Value.WellFormedV, Value.LCv, Value.WellFormedL, Value.WellFormedV]
+  simp only [Value.WellFormedV, Value.Closed, Value.ClosedIn, Value.WellFormedL]
 
 @[simp] theorem Value.WellFormedV.resLoan_iff {D : DeclCtx} {Δ : TyVarCtx}
     {α β : Option LftVar} {τ_p τ_c τ_f : Value} :
@@ -82,8 +79,7 @@ theorem Value.WellFormedV.of_valid {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
       Compat D τ_p τ_c ∧ Compat D τ_p τ_f ∧
         τ_p.WellFormedV D Δ ∧ τ_c.WellFormedV D Δ ∧ τ_f.WellFormedV D Δ ∧
           LftVar.ClosedIn [] α ∧ LftVar.ClosedIn [] β := by
-  rw [Value.WellFormedV, Value.LCv, Value.WellFormedL, Value.WellFormedV,
-    Value.WellFormedV, Value.WellFormedV]
+  simp only [Value.WellFormedV, Value.Closed, Value.ClosedIn, Value.WellFormedL]
   tauto
 
 @[simp] theorem Value.WellFormedV.resBorrow_iff {D : DeclCtx} {Δ : TyVarCtx}
@@ -91,23 +87,18 @@ theorem Value.WellFormedV.of_valid {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     (Value.resBorrow α τ_p β τ_f).WellFormedV D Δ ↔
       Compat D τ_p τ_f ∧ τ_p.WellFormedV D Δ ∧ τ_f.WellFormedV D Δ ∧
         LftVar.ClosedIn [] α ∧ LftVar.ClosedIn [] β := by
-  rw [Value.WellFormedV, Value.LCv, Value.WellFormedL, Value.WellFormedV,
-    Value.WellFormedV]
+  simp only [Value.WellFormedV, Value.Closed, Value.ClosedIn, Value.WellFormedL]
   tauto
 
-/-- The content of a bottom is a layout annotation: only its recursive
-    well-formedness is recorded. -/
 @[simp] theorem Value.WellFormedV.bot_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Value} :
-    (Value.bot τ).WellFormedV D Δ ↔ τ.WellFormedL D Δ := by
-  rw [Value.WellFormedV, Value.LCv, Value.WellFormedL]
-  simp
+    (Value.bot τ).WellFormedV D Δ ↔ τ.WellFormedV D Δ := by
+  simp only [Value.WellFormedV, Value.Closed, Value.ClosedIn, Value.WellFormedL]
 
 @[simp] theorem Value.WellFormedV.ifThenElse_iff {D : DeclCtx} {Δ : TyVarCtx}
     {s : SymbolId} {τ₀ τ₁ : Value} :
     (Value.ifThenElse s τ₀ τ₁).WellFormedV D Δ ↔
       Compat D τ₀ τ₁ ∧ τ₀.WellFormedV D Δ ∧ τ₁.WellFormedV D Δ := by
-  rw [Value.WellFormedV, Value.LCv, Value.WellFormedL, Value.WellFormedV,
-    Value.WellFormedV]
+  simp only [Value.WellFormedV, Value.Closed, Value.ClosedIn, Value.WellFormedL]
   tauto
 
 theorem Value.WellFormedV.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
@@ -117,16 +108,14 @@ theorem Value.WellFormedV.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
         T_d.lifetimes.length = αs.length ∧
         T_d.typeVars.length = τs.length) ∧
       (∀ τ ∈ τs, τ.WellFormedV D Δ) ∧ ∀ α ∈ αs, LftVar.ClosedIn [] α := by
-  rw [Value.WellFormedV, Value.LCv, Value.WellFormedL, Values.LCv_iff]
-  simp only [Value.WellFormedV, forall_and]
+  simp only [Value.WellFormedV, Value.Closed, Value.ClosedIn, Value.WellFormedL,
+    Values.LC_iff, forall_and]
   tauto
 
-/-- The layout arguments of a constructor are layout annotations: only their
-    recursive well-formedness is recorded. -/
 theorem Value.WellFormedV.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
     {τs υs : List Value} :
     (Value.cons T n τs υs).WellFormedV D Δ ↔
-      (∀ τ ∈ τs, τ.WellFormedL D Δ) ∧
+      (∀ τ ∈ τs, τ.WellFormedV D Δ) ∧
       (∃ T_d, D.HasTypeDecl T T_d ∧
         T_d.typeVars.length = τs.length ∧
         n < T_d.constructors.length ∧
@@ -135,8 +124,8 @@ theorem Value.WellFormedV.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n
         ∀ k (hk : k < (T_d.fieldTypes n αs τs).length) (hk' : k < υs.length),
           Compat D (T_d.fieldTypes n αs τs)[k] υs[k]) ∧
       (∀ υ ∈ υs, υ.WellFormedV D Δ) := by
-  rw [Value.WellFormedV, Value.LCv, Value.WellFormedL, Values.LCv_iff]
-  simp only [Value.WellFormedV, forall_and]
+  simp only [Value.WellFormedV, Value.Closed, Value.ClosedIn, Value.WellFormedL,
+    Values.LC_iff, forall_and]
   tauto
 
 

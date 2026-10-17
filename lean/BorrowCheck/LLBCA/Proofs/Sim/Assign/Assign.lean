@@ -90,10 +90,13 @@ theorem assign_destination_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     exact hvc.substSymbols ν
   have hρc : ∀ {Δ : BC.TyVarCtx} {τ : BC.Value}, τ.WellFormedL D Δ → τ.LCv [] →
       BC.Compat D τ (τ.substSymbols ρ) := fun hw hl => compat_substSymbols_wellFormedL ρ hw hl
-  have hdestc : τ_dest.LCv [] :=
-    BC.Value.AllValidLifetimes.toLCv τ_dest ((allValidLifetimes_substSymbols ρ Γ τ_dest).mp
-      (access_toBC_allLive hinv.core.wellFormedAndLive ha))
-  have hd := BC.Forgettable.substSymbols_of_compatRec hD hρc hdrop hdest hdestc
+  have hdestcl : τ_dest.Closed := by
+    have hrvcl : τ_rv.Closed := by
+      rw [← hto]
+      exact BC.Value.ClosedIn.substSymbols ν (hvalue.weak hD).toBC_closed
+    exact (hcompat.closed_iff hD).mp hrvcl
+  have hdestc : τ_dest.LCv [] := BC.Value.ClosedIn.toLCv hdestcl
+  have hd := BC.Forgettable.substSymbols_of_compatRec hD hρc hdrop hdest hdestcl
   have hc : BC.Compat D v.toBC (τ_dest.substSymbols ρ) := by
     simpa only [hto₀] using hcompat.substSymbolsRec hrv hdest hrvc hdestc ρ
   refine ⟨_, _, ha, hd, hc, hw, ?_⟩

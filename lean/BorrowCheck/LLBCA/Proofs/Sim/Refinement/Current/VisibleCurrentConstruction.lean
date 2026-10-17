@@ -237,8 +237,8 @@ theorem EnvWrite.visible_currentRefine
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' := by
   have hwold := Env.wellFormed_read_at hwf.bindingsWf hborrow
-  have hwtype := (hcurrent.wellFormedL_iff hwf.declsWf).mpr hwold.2.2.2.toL
   have hwtype' : BC.Value.WellFormed D Δ.toBC τ' := hcurrent.wf_bwd hwf.declsWf hwold.2.2.2
+  have hwtype := hwtype'.toL
   have hwnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').WellFormed D Δ Γ ∅ :=
     ⟨hwold.1, hinitial, hwold.2.2.1, hwtype'⟩
   have halold := hwf.allLive_of_envRead hborrow

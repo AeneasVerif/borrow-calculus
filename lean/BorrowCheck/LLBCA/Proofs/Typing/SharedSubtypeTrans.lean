@@ -582,7 +582,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             subst htarget
             rename_i α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f
             have hstep := BC.SharedSubtype.resLoan rfl rfl ha hb hp hc hf
-            have hwt := (hstep.wellFormedL_iff hD).mp (h.wellFormed hD hwf)
+            have hwt := (hstep.wellFormedL_iff hD (h.closed hD hwf)).mp (h.wellFormed hD hwf)
             cases h with
             | fnPtr hv hτ => cases hτ
             | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
@@ -1800,9 +1800,11 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst_free
                 have hwfCur := SharedSubtypeVT.wellFormed hD hwf
                   (.adt rfl rfl hdV hlenαV hlenτV hcompat hm rfl hlen hfields)
+                have hcCur := SharedSubtypeVT.closed hD hwf
+                  (.adt rfl rfl hdV hlenαV hlenτV hcompat hm rfl hlen hfields)
                 obtain rfl := hdB.unique hdV
                 have hstep := BC.SharedSubtype.adt rfl rfl hdB hlenα hlft hlenτ hargs
-                have hwfTgt := (hstep.wellFormedL_iff hD).mp hwfCur
+                have hwfTgt := (hstep.wellFormedL_iff hD hcCur).mp hwfCur
                 obtain ⟨⟨_, hdCur, _, hlenTVcur⟩, hargsCur⟩ :=
                   BC.Value.WellFormedL.adt_iff.mp hwfCur
                 obtain rfl := hdB.unique hdCur

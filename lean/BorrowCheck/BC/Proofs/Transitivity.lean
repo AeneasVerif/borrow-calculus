@@ -104,16 +104,16 @@ set_option maxHeartbeats 2000000 in
 private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) :
     (∀ {Γ : LftCtx} {v w : Value}, SharedSubtype D Δ Γ v w →
-      v.WellFormedL D Δ → w.WellFormedL D Δ → True) ∧
+      v.WellFormedL D Δ → w.WellFormedL D Δ → v.Closed → w.Closed → True) ∧
     (∀ {Γ : LftCtx} {Α : LftSet} {a b : Value}, Subtype D Δ Γ Α a b →
-      a.WellFormedL D Δ → b.WellFormedL D Δ →
+      a.WellFormedL D Δ → b.WellFormedL D Δ → a.Closed → b.Closed →
       ∀ {Γ' : LftCtx} {Α' : LftSet} {ins : Bool}, Ctx.Le Γ Γ' →
         (∀ β ∈ Α, ins = true ∨ LftDead Γ' β ∨
           ∃ γ ∈ Α', LftLe Γ' β γ) →
         Forgettable D Δ Γ' Α' ins (b.sanitize []) →
         Forgettable D Δ Γ' Α' ins (a.sanitize [])) ∧
     (∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Value},
-      Forgettable D Δ Γ Α inside v → v.WellFormedL D Δ → True) := by
+      Forgettable D Δ Γ Α inside v → v.WellFormedL D Δ → v.Closed → True) := by
   have hempty : ∀ {Γ' : LftCtx} {Α' : LftSet} {ins : Bool} (β : Option Lifetime),
       β ∈ (∅ : LftSet) →
         ins = true ∨ LftDead Γ' β ∨ ∃ γ ∈ Α', LftLe Γ' β γ := by simp
@@ -640,26 +640,23 @@ theorem Forgettable.of_subtypeRecLC {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (h : Subtype D Δ Γ Α a b)
     (hb : Forgettable D Δ Γ Α inside b) :
     Forgettable D Δ Γ Α inside a := by
-  have hwb := (h.wellFormedL_iff hD).mp hwa
-  have hbs := (subtypeBlock_sanitize hD).2.2 hb hwb
-  have has := (forgettable_backward_closedRec hD).2.1 h hwa hwb (Ctx.Le.refl Γ)
+  have hwb := (h.wellFormedL_iff hD hlc).mp hwa
+  have hbs := (subtypeBlock_sanitize hD).2.2 hb
+  have has := (forgettable_backward_closedRec hD).2.1 h hwa hwb hlc ((h.closed_iff hD).mp hlc)
+    (Ctx.Le.refl Γ)
     (fun β hβ => Or.inr (Or.inr ⟨β, hβ, LftLe.refl rfl⟩)) hbs
   rw [Value.sanitize_of_LC a [] hlc] at has
   exact has
 
-/-- **Forgettability is preserved backwards along subtyping**, for a source
-    closed outside its layout annotations. The source is compared with its
-    sanitized form, which is layout-equivalent to it. -/
+/-- **Forgettability is preserved backwards along subtyping**, for a closed
+    source (`Forgettable.of_subtypeRecLC`). -/
 theorem Forgettable.of_subtypeRecV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {inside : Bool} {a b : Value}
-    (hD : D.WellFormed) (hwa : a.WellFormedL D Δ) (hlc : a.LCv [])
+    (hD : D.WellFormed) (hwa : a.WellFormedL D Δ) (hlc : a.Closed)
     (h : Subtype D Δ Γ Α a b)
     (hb : Forgettable D Δ Γ Α inside b) :
-    Forgettable D Δ Γ Α inside a := by
-  have hwas := Value.WellFormedL.sanitize hD a hwa
-  have hback := (Value.sanitize_subtypes hD (Γ := Γ) (Α := Α) hlc hwa).2
-  exact Forgettable.of_sanitize hD hlc hwa
-    (Forgettable.of_subtypeRecLC hD hwas (Value.closedIn_sanitize a []) (.transRule hback h) hb)
+    Forgettable D Δ Γ Α inside a :=
+  Forgettable.of_subtypeRecLC hD hwa hlc h hb
 
 /-- Layout equivalence preserves closedness outside the layout annotations. -/
 theorem Value.LayoutEquivalent.LCv {D : DeclCtx} {v w : Value} (h : LayoutEquivalent D v w) :
@@ -742,12 +739,11 @@ theorem Value.LayoutEquivalent.LCv {D : DeclCtx} {v w : Value} (h : LayoutEquiva
 theorem Value.LayoutEquivalent.forgettable {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w)
-    (hv : v.WellFormed D Δ) (hw : w.WellFormedL D Δ)
+    (hv : v.WellFormed D Δ) (hw : w.WellFormedL D Δ) (hcw : w.Closed)
     (hf : Forgettable D Δ Γ Α inside v) :
-    Forgettable D Δ Γ Α inside w := by
-  have hlv : v.LCv [] := Value.ClosedIn.toLCv hv.closed
-  exact Forgettable.of_subtypeRecV hD hw (h.LCv hlv)
-    (h.subtypeRecV hD Δ Γ Α hlv hv.toL hw).2 hf
+    Forgettable D Δ Γ Α inside w :=
+  Forgettable.of_subtypeRecLC hD hw hcw
+    (h.subtypeRecV hD Δ Γ Α hv.closed hcw hv.toL hw).2 hf
 
 /-- `Forgettable.of_subtypeRecV` for a well-formed source. -/
 theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -789,7 +785,7 @@ theorem Subtype.forgettable_left {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- `Subtype.forgettable_left` from a recursively well-formed source. -/
 theorem Subtype.forgettable_leftRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {inside : Bool} {a b : Value}
-    (hD : D.WellFormed) (hwa : a.WellFormedL D Δ) (hlc : a.LCv [])
+    (hD : D.WellFormed) (hwa : a.WellFormedL D Δ) (hlc : a.Closed)
     (h : Subtype D Δ Γ Α a b)
     (hb : Forgettable D Δ Γ Α inside b) :
     Forgettable D Δ Γ Α inside a :=

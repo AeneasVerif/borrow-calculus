@@ -57,7 +57,8 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
     exact BC.Compat.trans
       (hsub.toCompatRec hD (by
         simpa only [Value.toBC] using
-          BC.Value.WellFormedL.box_iff.mpr h.targetWf.toBC)) hsourceCompat
+          BC.Value.WellFormedL.box_iff.mpr h.targetWf.toBC)
+        (by have := h.targetWf.toBC_closed; simp only [Value.toBC]; lcv_close)) hsourceCompat
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
@@ -107,6 +108,7 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
   | botEnter hv hinner => cases hv
   | shrLoanLeft hv hinner => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
+
 private theorem Value.EndTransform.box {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
@@ -341,7 +343,8 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
     exact BC.Compat.trans
       (hsub.toCompatRec hD (by
         simpa only [Value.toBC] using
-          BC.Value.WellFormedL.mutLoan_iff.mpr h.targetWf.toBC)) hsourceCompat
+          BC.Value.WellFormedL.mutLoan_iff.mpr h.targetWf.toBC)
+        (by have := h.targetWf.toBC_closed; simp only [Value.toBC]; lcv_close)) hsourceCompat
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
@@ -396,6 +399,7 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
   | botEnter hv hinner => cases hv
   | shrLoanLeft hv hinner => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
+
 private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}

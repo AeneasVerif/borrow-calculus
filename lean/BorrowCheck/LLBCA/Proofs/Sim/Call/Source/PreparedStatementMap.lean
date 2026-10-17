@@ -97,12 +97,10 @@ theorem envSubtype_instantiateRenamed
       (instantiateEnvWithSymbols ν σ (Ω'.substSymbols ρ)) := by
   let θ : SymbolId → SymbolId := η.symm ∘ ρ
   have hwθ := env_wellFormed_substSymbols θ hw
-  have hw' : ∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ_s := fun q hq =>
-    ⟨hc' q hq, envSubtype_wellFormed hD he (fun p hp => (hw p hp).2) q hq⟩
-  have heθ := envSubtype_renameSymbols θ hD hw (fun p hp => (hw' p hp).1) he
+  have hw' : ∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ_s := envSubtype_wellFormed hD he hw
+  have heθ := envSubtype_renameSymbols θ hD hw he
   have heσ := hraw _ _ hwθ heθ
-  have heη := envSubtype_renameSymbols η hD (env_wellFormed_subst hD hσ hwθ)
-    (fun p hp => (env_wellFormed_subst hD hσ (env_wellFormed_substSymbols θ hw') p hp).1) heσ
+  have heη := envSubtype_renameSymbols η hD (env_wellFormed_subst hD hσ hwθ) heσ
   have hconj (E : BC.Env) :
       (substEnv σ (E.substSymbols θ)).substSymbols η =
         instantiateEnvWithSymbols ν σ (E.substSymbols ρ) := by

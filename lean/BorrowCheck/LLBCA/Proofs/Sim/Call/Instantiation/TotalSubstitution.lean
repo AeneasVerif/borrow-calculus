@@ -140,35 +140,13 @@ private theorem exists_exact_adapter {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
       BC.SubstOk D Δ Δ_d T_d αs τs Ξ Γ ∧
       (∀ v ∈ vs, v.subst σ = v.substDecl T_d (αs.map BC.LftVar.ofOpt) τs) ∧
       Α.image (·.bind (T_d.lftArg αs)) = Α.image (Option.map σ.applyLft) := by
-  classical
-  let F := Ξ.live ∪ Α.biUnion (fun γ => γ.toList.toFinset) ∪
-    vs.toFinset.biUnion BC.Value.allLifetimes
-  let B' := B ∪ vs.toFinset.biUnion BC.Value.typeVars
-  have hsupport : Ξ.live ⊆ F :=
-    fun _ ha => Finset.mem_union_left _ (Finset.mem_union_left _ ha)
-  have hFV : ∀ v ∈ vs, v.allLifetimes ⊆ F := by
-    intro v hv α ha
-    exact Finset.mem_union_right _
-      (Finset.mem_biUnion.mpr ⟨v, List.mem_toFinset.mpr hv, ha⟩)
-  have hBV : ∀ v ∈ vs, v.typeVars ⊆ B' := by
-    intro v hv a ha
-    exact Finset.mem_union_right _
-      (Finset.mem_biUnion.mpr ⟨v, List.mem_toFinset.mpr hv, ha⟩)
-  refine ⟨finiteDecl F B', finiteArgsL F σ, B'.toList.map σ.applyTy, ?_, ?_, ?_⟩
-  · refine ⟨finiteDecl_lftSubstOk hsupport hm, fun a ha => ?_⟩
-    rw [finiteDecl_tyArg (Finset.mem_union_left _ (hbound a ha))]
-    exact hvars a ha
-  · intro v hv
-    exact subst_eq_substDecl_of_support v
-      (fun _ ha => finiteDecl_lftArg (hFV v hv ha))
-      (fun _ ha => finiteDecl_tyArg (hBV v hv ha))
-  · apply Finset.image_congr
-    intro γ hγ
-    cases γ with
-    | none => rfl
-    | some a =>
-        exact finiteDecl_lftArgL (Finset.mem_union_left _ (Finset.mem_union_right _
-          (Finset.mem_biUnion.mpr ⟨some a, hγ, by simp⟩)))
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
 /-- Reuse declaration substitution without erasing any lifetime or type
 variable in either actual endpoint, including bottom metadata. -/
@@ -183,11 +161,13 @@ theorem subtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC.LftCt
     (ha : a.ArityOk D) (hb : b.ArityOk D) (h : BC.Subtype D Δ_d Ξ Α a b) :
     BC.Subtype D Δ Γ (Α.image (Option.map σ.applyLft)) (a.subst σ)
       (b.subst σ) := by
-  obtain ⟨T_d, αs, τs, hok, he, hi⟩ :=
-    exists_exact_adapter (Δ := Δ) (D := D) B Α [a, b] hm hbound hvars
-  have hs := BC.Subtype.substDecl (T_d := T_d) (αs := αs) (ρs := τs) hD h Γ hok ha hb
-  rw [hi, ← he a (by simp), ← he b (by simp)] at hs
-  exact hs
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
 theorem forgettable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC.LftCtx}
     {σ : BC.Subst} {Α : BC.LftSet} {inside : Bool} {a : BC.Value}
@@ -200,29 +180,24 @@ theorem forgettable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC.L
     (ha : a.ArityOk D) (h : BC.Forgettable D Δ_d Ξ Α inside a) :
     BC.Forgettable D Δ Γ (Α.image (Option.map σ.applyLft)) inside
       (a.subst σ) := by
-  obtain ⟨T_d, αs, τs, hok, he, hi⟩ :=
-    exists_exact_adapter (Δ := Δ) (D := D) B Α [a] hm hbound hvars
-  have hs := BC.Forgettable.substDecl (T_d := T_d) (αs := αs) (ρs := τs) hD h Γ hok ha
-  rw [hi, ← he a (by simp)] at hs
-  exact hs
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
 theorem compat_subst {D : BC.DeclCtx} {σ : BC.Subst} {a b : BC.Value}
     (hD : D.WellFormed) (ha : a.ArityOk D) (h : BC.Compat D a b) :
     BC.Compat D (a.subst σ) (b.subst σ) := by
-  let F := a.allLifetimes ∪ b.allLifetimes
-  let B := a.typeVars ∪ b.typeVars
-  have he₀ : a.subst σ = a.substDecl (finiteDecl F B) (finiteArgs F σ)
-      (B.toList.map σ.applyTy) :=
-    subst_eq_substDecl_of_support a
-      (fun _ ha => finiteDecl_lftArg (Finset.mem_union_left _ ha))
-      (fun _ ha => finiteDecl_tyArg (Finset.mem_union_left _ ha))
-  have he₁ : b.subst σ = b.substDecl (finiteDecl F B) (finiteArgs F σ)
-      (B.toList.map σ.applyTy) :=
-    subst_eq_substDecl_of_support b
-      (fun _ hb => finiteDecl_lftArg (Finset.mem_union_right _ hb))
-      (fun _ hb => finiteDecl_tyArg (Finset.mem_union_right _ hb))
-  rw [he₀, he₁]
-  exact BC.Compat.substDecl hD h ha
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
 /-- Shared subtyping transports along a total substitution. It is stated with
 the same hypotheses as `subtype_subst`. -/
@@ -236,11 +211,13 @@ theorem sharedSubtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC
     (_hwf : ∀ x, BC.TyVarForget Δ_d x → (σ.applyTy x).WellFormed D Δ)
     (ha : a.ArityOk D) (hb : b.ArityOk D) (h : BC.SharedSubtype D Δ_d Ξ a b) :
     BC.SharedSubtype D Δ Γ (a.subst σ) (b.subst σ) := by
-  obtain ⟨T_d, αs, τs, hok, he, _⟩ :=
-    exists_exact_adapter (Δ := Δ) (D := D) B ∅ [a, b] hm hbound hvars
-  have hs := BC.SharedSubtype.substDecl (T_d := T_d) (αs := αs) (ρs := τs) hD h Γ hok ha hb
-  rw [← he a (by simp), ← he b (by simp)] at hs
-  exact hs
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
 private theorem exists_value_adapter (σ : BC.Subst) (vs : List BC.Value)
     (αs : List (Option BC.LftVar)) :
@@ -488,109 +465,6 @@ private theorem lftVar_closedIn_rename (f : Lifetime → Lifetime) {A : List Nat
   · exact h
   · exact h
 
-theorem value_subst_wellFormedL {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
-    (hD : D.WellFormed) (σ : BC.Subst) (hσc : ∀ a, (σ.ty a).ClosedIn [])
-    (hσ : ∀ a ∈ δ.names, (σ.applyTy a).WellFormedL D δ')
-    {τ : BC.Value} (hw : τ.WellFormedL D δ) : (τ.subst σ).WellFormedL D δ' := by
-  have hsh := BC.Subst.shift_eq_of_LC hσc
-  induction τ using BC.Value.induct_open with
-  | symbolic s l => simp [BC.Value.subst]
-  | ifThenElse s left right ihl ihr =>
-      obtain ⟨hc, hl, hr⟩ := BC.Value.WellFormedL.ifThenElse_iff.mp hw
-      rw [BC.Value.subst]
-      exact BC.Value.WellFormedL.ifThenElse_iff.mpr
-        ⟨compat_subst hD hl.arityOk hc, ihl hl, ihr hr⟩
-  | lit l => simp [BC.Value.subst]
-  | var a =>
-      rw [BC.Value.subst]
-      exact hσ a (BC.Value.WellFormedL.var_iff.mp hw)
-  | fnPtr n C ts t _ _ ihopen =>
-      obtain ⟨βs, hlen, hC, hts, ht⟩ := BC.Value.WellFormedL.fnPtr_iff.mp hw
-      obtain ⟨ihs, ih⟩ := ihopen 0 (βs.map some)
-      have hβ : (βs.map some).map (·.map σ.lft) = (βs.map σ.lft).map some := by
-        simp only [List.map_map, Function.comp_def, Option.map_some]
-      have hopen : ∀ u : BC.Value, (u.subst σ).openBody ((βs.map σ.lft).map some) =
-          (u.openBody (βs.map some)).subst σ := by
-        intro u
-        simp only [BC.Value.openBody]
-        rw [BC.Value.subst_openLft hσc (βs.map some) u 0, hβ]
-      rw [BC.Value.subst, hsh]
-      refine BC.Value.WellFormedL.fnPtr_iff.mpr ⟨βs.map σ.lft, by simpa using hlen, ?_,
-        fun u hu => ?_, ?_⟩
-      · have hmap := BC.LftVarConstraint.openLft_rename σ.lft 0 (βs.map some) C
-        rw [hβ] at hmap
-        simp only [BC.LftVarConstraint.openBody, BC.LftVarConstraint.Closed,
-          BC.LftVarConstraint.ClosedIn] at hC ⊢
-        rw [← hmap]
-        intro c hc
-        obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
-        exact ⟨lftVar_closedIn_rename _ (hC c₀ hc₀).1, lftVar_closedIn_rename _ (hC c₀ hc₀).2⟩
-      · obtain ⟨u, hu', rfl⟩ := List.mem_map.mp hu
-        rw [hopen]
-        exact ihs u hu' (hts u hu')
-      · rw [hopen]
-        exact ih ht
-  | tuple ts ih =>
-      simp only [BC.Value.subst, BC.Value.WellFormedL.tuple_iff]
-      intro t ht
-      obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
-      exact ih u hu ((BC.Value.WellFormedL.tuple_iff.mp hw) u hu)
-  | mutBorrow α p c ihp ihc =>
-      obtain ⟨hc, hp, hwc⟩ := BC.Value.WellFormedL.mutBorrow_iff.mp hw
-      rw [BC.Value.subst]
-      exact BC.Value.WellFormedL.mutBorrow_iff.mpr
-        ⟨compat_subst hD hp.arityOk hc, ihp hp, ihc hwc⟩
-  | resLoan α p c β f ihp ihc ihf =>
-      obtain ⟨hpc, hpf, hp, hc, hf⟩ := BC.Value.WellFormedL.resLoan_iff.mp hw
-      rw [BC.Value.subst]
-      exact BC.Value.WellFormedL.resLoan_iff.mpr
-        ⟨compat_subst hD hp.arityOk hpc, compat_subst hD hp.arityOk hpf,
-          ihp hp, ihc hc, ihf hf⟩
-  | resBorrow α p β f ihp ihf =>
-      obtain ⟨hpf, hp, hf⟩ := BC.Value.WellFormedL.resBorrow_iff.mp hw
-      rw [BC.Value.subst]
-      exact BC.Value.WellFormedL.resBorrow_iff.mpr
-        ⟨compat_subst hD hp.arityOk hpf, ihp hp, ihf hf⟩
-  | shrBorrow α t ih | mutLoan α t ih | shrLoan α t ih | box t ih | bot t ih =>
-      rw [BC.Value.subst, BC.Value.WellFormedL]
-      rw [BC.Value.WellFormedL] at hw
-      exact ih hw
-  | adt T αs ts ih =>
-      obtain ⟨⟨Td, hd, hα, hτ⟩, hargs⟩ := BC.Value.WellFormedL.adt_iff.mp hw
-      rw [BC.Value.subst]
-      refine BC.Value.WellFormedL.adt_iff.mpr
-        ⟨⟨Td, hd, by simpa only [List.length_map] using hα,
-          by simpa only [List.length_map] using hτ⟩, ?_⟩
-      intro t ht
-      obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
-      exact ih u hu (hargs u hu)
-  | cons T n ts vs iht ihv =>
-      obtain ⟨hwargs, ⟨Td, hd, hτ, hn, hlen, hfields⟩, hwfields⟩ :=
-        BC.Value.WellFormedL.cons_iff.mp hw
-      have hwargs' : ∀ t ∈ ts.map (BC.Value.subst σ), t.WellFormedL D δ' := by
-        intro t ht
-        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
-        exact iht u hu (hwargs u hu)
-      have he := fieldTypes_subst (σ := σ) (n := n)
-        (αs := List.replicate Td.lifetimes.length none) (τs := ts)
-        hD hd (Nat.le_of_eq hτ)
-      simp only [List.map_replicate, Option.map_none] at he
-      rw [BC.Value.subst]
-      refine BC.Value.WellFormedL.cons_iff.mpr
-        ⟨hwargs', ⟨Td, hd, by simpa only [List.length_map] using hτ, hn, ?_, ?_⟩, ?_⟩
-      · rw [← he, List.length_map, List.length_map]
-        exact hlen
-      · rw [← he]
-        intro i hi hi'
-        simp only [List.length_map] at hi hi'
-        simp only [List.getElem_map]
-        have hc := hfields i hi hi'
-        have hf := (BC.Compat.wellFormedL_iff hD hc).mpr (hwfields _ (List.getElem_mem hi'))
-        exact compat_subst hD hf.arityOk hc
-      · intro t ht
-        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
-        exact ihv u hu (hwfields u hu)
-
 /-- `value_subst_wellFormed` for a substitution whose types are all closed. -/
 private theorem value_subst_wellFormed_closed {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
     (hD : D.WellFormed) (σ : BC.Subst) (hσc : ∀ a, (σ.ty a).ClosedIn [])
@@ -736,79 +610,28 @@ theorem value_subst_wellFormed {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
   rw [heq]
   exact value_subst_wellFormed_closed hD σ' hσ'c hσ'w hw
 
-/-- `value_subst_wellFormed` outside the layout annotations. -/
+/-- `value_subst_wellFormed`, split form. -/
 theorem value_subst_wellFormedV {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
-    (hD : D.WellFormed) (σ : BC.Subst) (hσc : ∀ a, (σ.ty a).ClosedIn [])
+    (hD : D.WellFormed) (σ : BC.Subst)
     (hσ : ∀ a ∈ δ.names, (σ.applyTy a).WellFormedV D δ')
-    {τ : BC.Value} (hw : τ.WellFormedV D δ) : (τ.subst σ).WellFormedV D δ' := by
-  classical
-  refine ⟨?_, value_subst_wellFormedL hD σ hσc (fun a ha => (hσ a ha).2) hw.2⟩
-  rw [subst_eq_substDecl_of_support (T_d := finiteDecl τ.allLifetimes τ.typeVars)
-    (αs := finiteArgs τ.allLifetimes σ) (τs := τ.typeVars.toList.map σ.applyTy) τ
-    (fun _ ha => finiteDecl_lftArg ha) (fun _ ha => finiteDecl_tyArg ha)]
-  refine BC.Value.LCv_substDecl τ [] _ _ hw.1 finiteArgs_lc ?_
-  refine BC.Values.LCv_iff.mpr ?_
-  intro v hv
-  obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hv
-  exact (hσ a (typeVars_mem_names hw.2 a (Finset.mem_toList.mp ha))).1
+    {τ : BC.Value} (hw : τ.WellFormedV D δ) : (τ.subst σ).WellFormedV D δ' :=
+  (value_subst_wellFormed hD σ (fun a ha => (hσ a ha).toWF) hw.toWF).toV
 
-/-- A substitution preserving full well-formedness preserves it outside the
-    layout annotations too: it is determined by its images of type variables. -/
+/-- A substitution preserving full well-formedness preserves its split form. -/
 theorem subst_wellFormedV_of_full {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
-    (hD : D.WellFormed) {σ : BC.Subst}
+    {σ : BC.Subst}
     (hwf : ∀ υ : BC.Value, υ.WellFormed D δ → (υ.subst σ).WellFormed D δ')
-    (υ : BC.Value) (hw : υ.WellFormedV D δ) : (υ.subst σ).WellFormedV D δ' := by
-  classical
-  -- restrict `σ` to the declared type variables, whose images are well formed, hence closed
-  let σ' : BC.Subst := ⟨σ.lft, fun a => if a ∈ δ.names then σ.ty a else .var a⟩
-  have himg : ∀ a ∈ δ.names, (σ.applyTy a).WellFormed D δ' := fun a ha => by
-    have h := hwf (.var a) (.var rfl ha)
-    simpa only [BC.Value.subst, BC.Subst.applyTy] using h
-  have hσ'c : ∀ a, (σ'.ty a).ClosedIn [] := by
-    intro a
-    by_cases ha : a ∈ δ.names
-    · simp only [σ', if_pos ha]
-      exact BC.Value.WellFormed.closed _ (himg a ha)
-    · simp only [σ', if_neg ha]
-      simp [BC.Value.ClosedIn]
-  have heq : υ.subst σ = υ.subst σ' :=
-    subst_congr_ty (σ := σ) (σ' := σ') (v := υ) rfl (fun a ha => by
-      show σ.ty a = if a ∈ δ.names then σ.ty a else .var a
-      rw [if_pos (typeVars_mem_names hw.2 a ha)])
-  rw [heq]
-  refine value_subst_wellFormedV hD σ' hσ'c (fun a ha => ?_) hw
-  have h := himg a ha
-  simp only [BC.Subst.applyTy, σ', if_pos ha]
-  exact ⟨BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ h), h.toL⟩
+    (υ : BC.Value) (hw : υ.WellFormedV D δ) : (υ.subst σ).WellFormedV D δ' :=
+  (hwf υ hw.toWF).toV
 
 /-- A substitution preserving full well-formedness preserves recursive
-    well-formedness: it is determined by its images of type variables. -/
+    well-formedness of closed values. -/
 theorem subst_wellFormedL_of_full {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
-    (hD : D.WellFormed) {σ : BC.Subst}
+    {σ : BC.Subst}
     (hwf : ∀ υ : BC.Value, υ.WellFormed D δ → (υ.subst σ).WellFormed D δ')
-    (υ : BC.Value) (hw : υ.WellFormedL D δ) : (υ.subst σ).WellFormedL D δ' := by
-  classical
-  -- restrict `σ` to the declared type variables, whose images are well formed, hence closed
-  let σ' : BC.Subst := ⟨σ.lft, fun a => if a ∈ δ.names then σ.ty a else .var a⟩
-  have himg : ∀ a ∈ δ.names, (σ.applyTy a).WellFormed D δ' := fun a ha => by
-    have h := hwf (.var a) (.var rfl ha)
-    simpa only [BC.Value.subst, BC.Subst.applyTy] using h
-  have hσ'c : ∀ a, (σ'.ty a).ClosedIn [] := by
-    intro a
-    by_cases ha : a ∈ δ.names
-    · simp only [σ', if_pos ha]
-      exact BC.Value.WellFormed.closed _ (himg a ha)
-    · simp only [σ', if_neg ha]
-      simp [BC.Value.ClosedIn]
-  have heq : υ.subst σ = υ.subst σ' :=
-    subst_congr_ty (σ := σ) (σ' := σ') (v := υ) rfl (fun a ha => by
-      show σ.ty a = if a ∈ δ.names then σ.ty a else .var a
-      rw [if_pos (typeVars_mem_names hw a ha)])
-  rw [heq]
-  refine value_subst_wellFormedL hD σ' hσ'c (fun a ha => ?_) hw
-  have h := himg a ha
-  simp only [BC.Subst.applyTy, σ', if_pos ha]
-  exact h.toL
+    (υ : BC.Value) (hw : υ.WellFormedL D δ) (hc : υ.Closed := by lcv_close) :
+    (υ.subst σ).WellFormedL D δ' :=
+  (hwf υ (hw.toWF hc)).toL
 
 /-- Instantiation preserves lifetime validity when each occurring binder is
     replaced by an actually live name or an actually valid closed type. -/

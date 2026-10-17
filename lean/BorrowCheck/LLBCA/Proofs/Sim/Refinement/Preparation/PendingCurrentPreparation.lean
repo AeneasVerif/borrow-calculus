@@ -48,7 +48,7 @@ theorem Call.SupportedMatchPreparation.source_initial_pullback
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre v) (hold : SharedSubtypeVT D Δ Γ v initial)
     (hw : initial.WellFormedV D Δ.toBC) (hl : initial.AllValidLifetimes Γ)
-    (hlb : base.AllValidLifetimes Γ) (hlbc : base.LCv [])
+    (hlb : base.AllValidLifetimes Γ)
     (hb : BC.SharedSubtype D Δ.toBC Γ initial base)
     (hctor : BC.SourceConstructorRefines D Γ base refined)
     (hr' : EnvRead Ω' pre w) (hnew : SharedSubtypeVT D Δ Γ w refined)
@@ -64,7 +64,8 @@ theorem Call.SupportedMatchPreparation.source_initial_pullback
   have hwf : Env.WellFormedAndLive D Δ Γ Ω' := by
     simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
   obtain ⟨η, hc, hv, hs⟩ := SharedSubtypeVT.source_constructor_pullback
-    hwf hi.borrowDepAcyclic hr' hw hl hlb hlbc hb hctor hold₀ hnew
+    hwf hi.borrowDepAcyclic hr' hw hl hlb ((hb.closed_iff hwf.declsWf).mp hw.closed) hb hctor
+    hold₀ hnew
   obtain ⟨hlife, hfrozen⟩ := hc.initial_supportRec hwf.declsWf hw
   exact ⟨η, hv, hc.sharedSubtypeRec hwf.declsWf hw, .transRule hs ht, hlife, hfrozen, hc⟩
 

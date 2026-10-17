@@ -112,7 +112,7 @@ theorem runtime_subtype_framed
   have hD := hi.core.wellFormedAndLive.declsWf
   have hw := bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive η
   have hs₀ := envSubtype_substSymbols η.symm hD hw
-    (bindings_toBCWithSymbols_lcv hi.core.wellFormedAndLive η) (fun p hp => (hl p hp).toLCv) hs
+    (bindings_toBCWithSymbols_closed hi.core.wellFormedAndLive η) hs
   rw [toBCWithSymbols_perm_pullback] at hs₀
   have hl₀ : BC.Env.AllValidLifetimes Γ (E_r.substSymbols η.symm) := by
     intro p hp

@@ -188,7 +188,7 @@ structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   ctx : bases.ctx = Γ
   erase : ∀ F x y, BC.SnapErasure D Γ F x (bases.erase F x y)
   eraseLe : ∀ F x y, BC.Subtype D Δ.toBC Γ F x y → x.WellFormedL D Δ.toBC →
-    x.LCv [] → y.LCv [] →
+    x.Closed →
     BC.Subtype D Δ.toBC Γ ∅ (bases.erase F x y) y
   decls : bases.decls = D
   realizeLe : ∀ {A : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {n : Nat}

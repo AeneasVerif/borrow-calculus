@@ -45,9 +45,9 @@ theorem directReorg_frozen_eq {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 private theorem forall₂_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {R : (String × BC.Value) → (String × BC.Value) → Prop}
     {xs ys : List (String × BC.Value)}
-    (hmap : ∀ p q, R p q → p.2.WellFormedL D Δ → q.2.WellFormedL D Δ)
+    (hmap : ∀ p q, R p q → p.2.WellFormedV D Δ → q.2.WellFormedV D Δ)
     (h : List.Forall₂ R xs ys) :
-    (∀ p ∈ xs, p.2.WellFormedL D Δ) → ∀ q ∈ ys, q.2.WellFormedL D Δ := by
+    (∀ p ∈ xs, p.2.WellFormedV D Δ) → ∀ q ∈ ys, q.2.WellFormedV D Δ := by
   induction h with
   | nil => intro hw q hq; simp at hq
   | @cons p q xs ys hp ht ih =>
@@ -59,19 +59,11 @@ private theorem forall₂_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 theorem envSubtype_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ξ : BC.LftCtx} {Ω Ω' : BC.Env} (hD : D.WellFormed)
     (h : BC.EnvSubtype D Δ Ξ Ω Ω')
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedL D Δ) :
-    ∀ q ∈ Ω'.bindings, q.2.WellFormedL D Δ :=
-  forall₂_wellFormed (fun _ _ hs hw => (BC.Subtype.wellFormedL_iff hD hs.2).mp hw) h hw
-
-/-- Environment subtyping into a valid environment preserves well-formedness
-    outside the layout annotations: closedness of the target comes from its
-    validity, which the BC rules using `EnvSubtype` always require. -/
-theorem envSubtype_wellFormed_full {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Ξ Ξ' : BC.LftCtx} {Ω Ω' : BC.Env} (hD : D.WellFormed)
-    (h : BC.EnvSubtype D Δ Ξ Ω Ω') (hv : BC.Env.AllValidLifetimes Ξ' Ω')
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) :
-    ∀ q ∈ Ω'.bindings, q.2.WellFormedV D Δ := fun q hq =>
-  ⟨(hv q hq).toLCv, envSubtype_wellFormed hD h (fun p hp => (hw p hp).2) q hq⟩
+    ∀ q ∈ Ω'.bindings, q.2.WellFormedV D Δ :=
+  forall₂_wellFormed (fun _ _ hs hw =>
+    ⟨(BC.Subtype.closed_iff hD hs.2).mp hw.1,
+      (BC.Subtype.wellFormedL_iff hD hs.2 hw.1).mp hw.2⟩) h hw
 
 private theorem reorg_access_read {Γ : BC.LftCtx} {τ τ' : BC.Value}
     {P : List BC.Proj} {k : BC.Capa} {Pi : BC.PathElems}
@@ -170,8 +162,8 @@ private theorem reorg_envWrite_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : BC.Env} {p : BC.Place} {k : BC.Capa}
     {π : BC.Path} {old new : BC.Value} (hD : D.WellFormed)
     (ha : BC.EnvAccess Γ Ω p k old π) (h : BC.EnvWrite Ω π new Ω')
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedL D Δ) (hc : BC.Compat D new old) :
-    ∀ q ∈ Ω'.bindings, q.2.WellFormedL D Δ := by
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) (hc : BC.Compat D new old) :
+    ∀ q ∈ Ω'.bindings, q.2.WellFormedV D Δ := by
   cases ha with
   | @base i τ Pi hf hl ha hπ =>
       subst π
@@ -185,8 +177,10 @@ private theorem reorg_envWrite_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
               have hroot : q.2 = τ := by
                 simpa only [BC.Env.lookup, hg, Option.map_some, Option.some.injEq] using hl
               have hwroot := hroot ▸ hw q (List.mem_of_getElem? hg)
-              have hout := (BC.Compat.wellFormedL_iff hD
-                (reorg_write_compat hwrite (reorg_access_read ha) hwroot hc)).mpr hwroot
+              have hcomp := reorg_write_compat hwrite (reorg_access_read ha) hwroot.2 hc
+              have hcl := (BC.Compat.closed_iff hD hcomp).mpr hwroot.1
+              have hout : out.WellFormedV D Δ :=
+                ⟨hcl, (BC.Compat.wellFormedL_iff hD hcomp hcl).mpr hwroot.2⟩
               subst Ω'
               simp only [BC.Env.update, hg]
               intro r hr
@@ -199,8 +193,8 @@ private theorem reorg_envWrite_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 theorem directReorg_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ξ Ξ' : BC.LftCtx} {Ω Ω' : BC.Env} (hD : D.WellFormed)
     (h : BC.DirectReorg D Δ Ξ Ω Ξ' Ω')
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedL D Δ) :
-    ∀ q ∈ Ω'.bindings, q.2.WellFormedL D Δ := by
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) :
+    ∀ q ∈ Ω'.bindings, q.2.WellFormedV D Δ := by
   cases h with
   | freshSymbolic hf ha hwrite hΓ =>
       exact reorg_envWrite_wellFormed hD ha hwrite hw (.symbolic rfl (.refl rfl))
@@ -217,15 +211,18 @@ theorem directReorg_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       subst Ω'
       intro q hq
       obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hq
-      exact BC.Value.WellFormedL.substLifetimes _ (hw p hp)
+      exact ⟨BC.Value.ClosedIn.substLifetimes _ _ (hw p hp).1,
+        BC.Value.WellFormedL.substLifetimes _ (hw p hp).2⟩
   | substLifetimes hinj hfixed hΓ hΩ =>
       subst Ω'
       intro q hq
       obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hq
-      exact BC.Value.WellFormedL.substLifetimes _ (hw p hp)
+      exact ⟨BC.Value.ClosedIn.substLifetimes _ _ (hw p hp).1,
+        BC.Value.WellFormedL.substLifetimes _ (hw p hp).2⟩
   | endLifetimes hgroup he hfinish hΓ =>
       exact forall₂_wellFormed
-        (fun _ _ hs hw => (BC.Value.EndLifetimes.wellFormedL_iff hD hs.2).mp hw)
+        (fun _ _ hs hw => ⟨BC.Value.EndLifetimes.closed hD hs.2 hw.1,
+          (BC.Value.EndLifetimes.wellFormedL_iff hD hs.2 hw.1).mp hw.2⟩)
         hfinish hw
 
 end BorrowCheck.LLBCA.Call

@@ -77,85 +77,10 @@ theorem read_lc {τ τ' : BC.Value} {Pi : BC.PathElems} (h : BC.Read τ Pi τ') 
       subst hv
       exact fun hl => ih (BC.Values.LC_iff.mp hl.2 _ (List.mem_of_getElem? hg))
 
-theorem read_lcv {τ τ' : BC.Value} {Pi : BC.PathElems} (h : BC.Read τ Pi τ') :
-    τ.LCv [] → τ'.LCv [] := by
-  induction h with
-  | base hp he => subst he; exact id
-  | derefBox hv hp hs ih => subst hv; exact ih
-  | derefMutBorrow hv hp hs ih => subst hv; exact fun hl => ih hl.2.2
-  | derefShrBorrow hv hp hs ih => subst hv; exact fun hl => ih hl.2
-  | mutLoan hv hp hs ih => subst hv; exact fun hl => ih hl.2
-  | shrLoan hv hp hs ih => subst hv; exact fun hl => ih hl.2
-  | resLoan hv hp hs ih => subst hv; exact fun hl => ih hl.2.2.1
-  | fieldTuple hv hg hp hs ih =>
-      subst hv
-      exact fun hl => ih (BC.Values.LCv_iff.mp hl _ (List.mem_of_getElem? hg))
-  | fieldCons hv hg hp hs ih =>
-      subst hv
-      exact fun hl => ih (BC.Values.LCv_iff.mp hl _ (List.mem_of_getElem? hg))
-
 theorem read_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {τ τ' : BC.Value} {Pi : BC.PathElems} (h : BC.Read τ Pi τ')
     (hw : τ.WellFormedV D Δ) : τ'.WellFormedV D Δ :=
-  ⟨read_lcv h hw.1, read_wellFormedL h hw.2⟩
-
-private theorem values_lc_set {τs : List BC.Value} {i : Nat} {τ' : BC.Value}
-    (hl : BC.Values.ClosedIn [] τs) (ht : τ'.ClosedIn []) : BC.Values.ClosedIn [] (τs.set i τ') := by
-  refine BC.Values.LC_iff.mpr fun υ hυ => ?_
-  rcases List.mem_or_eq_of_mem_set hυ with hυ | rfl
-  · exact BC.Values.LC_iff.mp hl υ hυ
-  · exact ht
-
-theorem write_lc {τ τ_n out : BC.Value} {Pi : BC.PathElems} (h : BC.Write τ Pi τ_n out)
-    (hn : τ_n.ClosedIn []) : τ.ClosedIn [] → out.ClosedIn [] := by
-  induction h with
-  | base hp ho => subst ho; exact fun _ => hn
-  | derefBox hv hp ho hs ih => subst hv; subst ho; exact fun hl => ih hn hl
-  | derefMutBorrow hv hp ho hs ih =>
-      subst hv; subst ho; exact fun hl => ⟨hl.1, hl.2.1, ih hn hl.2.2⟩
-  | mutLoan hv hp ho hs ih => subst hv; subst ho; exact fun hl => ⟨hl.1, ih hn hl.2⟩
-  | derefShrBorrow hv hp ho hs ih => subst hv; subst ho; exact fun hl => ⟨hl.1, ih hn hl.2⟩
-  | shrLoan hv hp ho hs ih => subst hv; subst ho; exact fun hl => ⟨hl.1, ih hn hl.2⟩
-  | resLoan hv hp ho hs ih =>
-      subst hv; subst ho
-      exact fun hl => ⟨hl.1, hl.2.1, ih hn hl.2.2.1, hl.2.2.2⟩
-  | fieldTuple hv hg hp ho hs ih =>
-      subst hv; subst ho
-      exact fun hl => values_lc_set hl
-        (ih hn (BC.Values.LC_iff.mp hl _ (List.mem_of_getElem? hg)))
-  | fieldCons hv hg hp ho hs ih =>
-      subst hv; subst ho
-      exact fun hl => ⟨hl.1, values_lc_set hl.2
-        (ih hn (BC.Values.LC_iff.mp hl.2 _ (List.mem_of_getElem? hg)))⟩
-
-private theorem values_lcv_set {τs : List BC.Value} {i : Nat} {τ' : BC.Value}
-    (hl : BC.Values.LCv [] τs) (ht : τ'.LCv []) : BC.Values.LCv [] (τs.set i τ') := by
-  refine BC.Values.LCv_iff.mpr fun υ hυ => ?_
-  rcases List.mem_or_eq_of_mem_set hυ with hυ | rfl
-  · exact BC.Values.LCv_iff.mp hl υ hυ
-  · exact ht
-
-theorem write_lcv {τ τ_n out : BC.Value} {Pi : BC.PathElems} (h : BC.Write τ Pi τ_n out)
-    (hn : τ_n.LCv []) : τ.LCv [] → out.LCv [] := by
-  induction h with
-  | base hp ho => subst ho; exact fun _ => hn
-  | derefBox hv hp ho hs ih => subst hv; subst ho; exact fun hl => ih hn hl
-  | derefMutBorrow hv hp ho hs ih =>
-      subst hv; subst ho; exact fun hl => ⟨hl.1, hl.2.1, ih hn hl.2.2⟩
-  | mutLoan hv hp ho hs ih => subst hv; subst ho; exact fun hl => ⟨hl.1, ih hn hl.2⟩
-  | derefShrBorrow hv hp ho hs ih => subst hv; subst ho; exact fun hl => ⟨hl.1, ih hn hl.2⟩
-  | shrLoan hv hp ho hs ih => subst hv; subst ho; exact fun hl => ⟨hl.1, ih hn hl.2⟩
-  | resLoan hv hp ho hs ih =>
-      subst hv; subst ho
-      exact fun hl => ⟨hl.1, hl.2.1, ih hn hl.2.2.1, hl.2.2.2⟩
-  | fieldTuple hv hg hp ho hs ih =>
-      subst hv; subst ho
-      exact fun hl => values_lcv_set hl
-        (ih hn (BC.Values.LCv_iff.mp hl _ (List.mem_of_getElem? hg)))
-  | fieldCons hv hg hp ho hs ih =>
-      subst hv; subst ho
-      exact fun hl => values_lcv_set hl
-        (ih hn (BC.Values.LCv_iff.mp hl _ (List.mem_of_getElem? hg)))
+  ⟨read_lc h hw.1, read_wellFormedL h hw.2⟩
 
 theorem lookup_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ω : BC.Env} {i : Nat} {τ : BC.Value}
@@ -316,15 +241,15 @@ theorem write_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 theorem write_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
     {τ τ_n out old : BC.Value} {Pi : BC.PathElems}
     (h : BC.Write τ Pi τ_n out) (hr : BC.Read τ Pi old)
-    (hw : τ.WellFormedV D Δ) (hc : BC.Compat D τ_n old) (hn : τ_n.LCv []) :
+    (hw : τ.WellFormedV D Δ) (hc : BC.Compat D τ_n old) :
     out.WellFormedV D Δ :=
-  ⟨write_lcv h hn hw.1, ((write_compat h hr hw.2 hc).wellFormedL_iff hD).mpr hw.2⟩
+  have hcl := (BC.Compat.closed_iff hD (write_compat h hr hw.2 hc)).mpr hw.1
+  ⟨hcl, ((write_compat h hr hw.2 hc).wellFormedL_iff hD hcl).mpr hw.2⟩
 
 theorem envWrite_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
     {Ω Ω' : BC.Env} {π : BC.Path} {τ old : BC.Value}
     (h : BC.EnvWrite Ω π τ Ω') (hr : BC.EnvRead Ω π old)
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) (hc : BC.Compat D τ old)
-    (hn : τ.LCv []) :
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) (hc : BC.Compat D τ old) :
     ∀ q ∈ Ω'.bindings, q.2.WellFormedV D Δ := by
   cases h with
   | @base root out hl hs he =>
@@ -334,19 +259,7 @@ theorem envWrite_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellForm
           subst root'
           subst Ω'
           exact update_wellFormed hw
-            (write_wellFormed hD hs hr (lookup_wellFormed hw hl) hc hn)
-
-/-- Unfolding an ADT type closed outside the layout annotations into one of
-    its constructors gives a type closed outside the layout annotations. -/
-theorem adt_unfold_lcv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
-    {T : String} {T_d : BC.TypeDecl} {αs : List (Option Lifetime)} {τs : List BC.Value}
-    {n : Nat} (hd : D.HasTypeDecl T T_d)
-    (hw : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedV D Δ) :
-    (BC.Value.cons T n τs (T_d.fieldTypes n αs τs)).LCv [] := by
-  obtain ⟨-, hτ⟩ := hw.1
-  refine BC.Values.LCv_iff.mpr fun υ hυ => ?_
-  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
-  exact BC.TypeDecl.fieldTypes_LCv hD hd hτ k hk
+            (write_wellFormed hD hs hr (lookup_wellFormed hw hl) hc)
 
 end BorrowCheck.LLBCA.Call
 

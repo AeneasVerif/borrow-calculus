@@ -38,14 +38,6 @@ theorem subst_shift_of_LC {σ : BC.Subst} {τ : BC.Value}
     BC.Value.shiftLft_of_LC (σ.ty a) [] 0 (hσ a ha) (Nat.zero_le _))
 
 
-/-- A type compatible with a well-formed type, whose lifetimes are valid, is
-    well formed outside the layout annotations: validity is arity-aware, so it
-    gives local closedness outside layout positions. -/
-theorem wellFormed_of_compat_valid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {τ τ' : BC.Value} (hD : D.WellFormed) (hc : BC.Compat D τ τ')
-    (hw : τ'.WellFormedV D Δ) (hv : τ.AllValidLifetimes Γ) : τ.WellFormedV D Δ :=
-  BC.Value.WellFormedV.of_valid hv ((hc.wellFormedL_iff hD).mpr hw.2)
-
 end BorrowCheck.LLBCA.Call
 
 end

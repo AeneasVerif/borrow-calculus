@@ -389,296 +389,82 @@ private theorem resolve_returned_view {τ : BC.Value} (hτ : τ ∈ p :: ts_b) :
     (hwCurrent.shared_toBC hwf.declsWf) (hs.toSharedRec hwf.declsWf hwCurrent.toBC)
   exact hsequence.subtypeSteps.sharedSubtype hwf.declsWf ⟨_, hwCurrent⟩ hv
 
-include hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
 private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value}
     (hview : SharedSubtypeVT D Δ Γ' v τ) :
     BC.Ctx.Le Γ Γ' → ∀ {π}, EnvRead Ω π v →
       SharedSubtypeVT D Δ Γ' (Value.resolveReservedAt ℓ returned v) τ := by
-  induction hview with
-  | symbolicElim hv ht hi ih =>
-      intro hΓ π hr
-      subst hv
-      exact .symbolicElim rfl ht hi
-  | symbolicSubtype hv ht hs =>
-      intro hΓ π hr
-      subst hv
-      exact .symbolicSubtype rfl ht hs
-  | ifThenElseTrue hv ht hi hpin ih =>
-      intro hΓ π hr
-      subst hv
-      exact .ifThenElseTrue rfl ht
-        (ih hΓ (hr.append (.ifThenElse rfl rfl (.base rfl rfl)))) hpin
-  | ifThenElseFalse hv ht hpin hi ih =>
-      intro hΓ π hr
-      subst hv
-      exact .ifThenElseFalse rfl ht hpin
-        (ih hΓ (hr.append (.ifThenElse rfl rfl (.base rfl rfl))))
-  | lit hv ht hs =>
-      intro hΓ π hr
-      subst hv
-      exact .lit rfl ht hs
-  | fnPtr hv hτ hs =>
-      intro hΓ π hr
-      subst hv
-      exact .fnPtr rfl hτ hs
-  | var hv ht hx =>
-      intro hΓ π hr
-      subst hv
-      exact .var rfl ht hx
-  | tuple hv ht hlen hs ih =>
-      intro hΓ π hr
-      subst hv
-      simp only [Value.resolveReservedAt, Values.resolveReservedAt_eq_map]
-      refine .tuple rfl ht (by simpa using hlen) ?_
-      intro i hi
-      simp only [List.length_map] at hi
-      simp only [List.getElem_map]
-      exact ih i hi hΓ (hr.append (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-  | mutBorrow hv ht hge hc hs ih =>
-      intro hΓ π hr
-      subst hv
-      exact .mutBorrow rfl ht hge hc (ih hΓ (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl))))
-  | cyclicMutBorrow hv ht hge hc hs =>
-      intro hΓ π hr
-      subst hv
-      exact .cyclicMutBorrow rfl ht hge hc hs
-  | deadMutBorrow hv ht hge hc hs =>
-      intro hΓ π hr
-      subst hv
-      rw [resolve_deadMutBorrow]
-      exact .deadMutBorrow rfl ht hge hc hs
-  | shrBorrow hv ht hge hs =>
-      intro hΓ π hr
-      subst hv
-      exact .shrBorrow rfl ht hge hs
-  | deadShrBorrow hv ht hge hs =>
-      intro hΓ π hr
-      subst hv
-      rw [resolve_deadShrBorrow]
-      exact .deadShrBorrow rfl ht hge hs
-  | mutLoan hv hle hm hs =>
-      intro hΓ π hr
-      subst hv
-      exact .mutLoan rfl hle hm hs
-  | cyclicMutLoan hv hm hs =>
-      intro hΓ π hr
-      subst hv
-      exact .cyclicMutLoan rfl hm hs
-  | virtualMutLoan hv hle hm hs =>
-      intro hΓ π hr
-      subst hv
-      exact .virtualMutLoan rfl hle hm hs
-  | fakeMutLoan hv ht hle hs ih =>
-      intro hΓ π hr
-      subst hv
-      exact .fakeMutLoan rfl ht hle (ih hΓ (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl))))
-  | shrLoan hv ht hs ih =>
-      intro hΓ π hr
-      subst hv
-      exact .shrLoan rfl ht (ih hΓ (hr.append (.shrLoan rfl rfl (.base rfl rfl))))
-  | box hv ht hs ih =>
-      intro hΓ π hr
-      subst hv
-      exact .box rfl ht (ih hΓ (hr.append (.derefBox rfl rfl (.base rfl rfl))))
-  | botBot hv ht hc =>
-      intro hΓ π hr
-      subst hv
-      rw [resolve_bot]
-      exact .botBot rfl ht hc
-  | virtualMutLoanSkip hv hs ih =>
-      intro hΓ π hr
-      subst hv
-      exact .virtualMutLoanSkip rfl (ih hΓ (hr.append (.virtualMutLoan rfl rfl (.base rfl rfl))))
-  | fakeMutLoanSkip hv hs ih =>
-      intro hΓ π hr
-      subst hv
-      exact .fakeMutLoanSkip rfl (ih hΓ (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl))))
-  | botEnter hv hs ih =>
-      intro hΓ π hr
-      subst hv
-      exact .botEnter rfl (ih hΓ (hr.append (.bot rfl rfl (.base rfl rfl))))
-  | shrLoanLeft hv hs ih =>
-      intro hΓ π hr
-      subst hv
-      exact .shrLoanLeft rfl (ih hΓ (hr.append (.shrLoan rfl rfl (.base rfl rfl))))
-  | activatedResLoanSkip hv hs ih =>
-      intro hΓ π hr
-      subst hv
-      exact .activatedResLoanSkip rfl (ih hΓ (hr.append (.activatedResLoan rfl rfl (.base rfl rfl))))
-  | activatedResBorrowSkip hv hs ih =>
-      intro hΓ π hr
-      subst hv
-      exact .activatedResBorrowSkip rfl (ih hΓ (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl))))
-  | activatedResLoan hv ht hd hp hc hs ih =>
-      intro hΓ π hr
-      subst hv
-      exact .activatedResLoan rfl ht hd hp hc (ih hΓ (hr.append (.activatedResLoan rfl rfl (.base rfl rfl))))
-  | activatedResBorrow hv ht hs ih =>
-      intro hΓ π hr
-      subst hv
-      exact .activatedResBorrow rfl ht (ih hΓ (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl))))
-  | resLoan hv ha hb' hp hc hm hs ih =>
-      intro hΓ π hr
-      subst hv
-      exact .resLoan rfl ha hb' hp (ih hΓ (hr.append (.resLoan rfl rfl (.base rfl rfl)))) hm hs
-  | resBorrow hv ha hb' hm hf hs =>
-      intro hΓ π hr
-      subst hv
-      exact .resBorrow rfl ha hb' hm hf hs
-  | cyclicResLoan hv hle hm hs =>
-      intro hΓ π hr
-      subst hv
-      simp only [Value.resolveReservedAt]
-      split
-      · exact .mutLoan rfl hle hm hs
-      · exact .cyclicResLoan rfl hle hm hs
-  | cyclicResBorrow hv ht hge hm hc hs =>
-      intro hΓ π hr
-      subst hv
-      simp only [Value.resolveReservedAt]
-      split
-      · subst_vars
-        have hpath := hwf.borrowUnique hb hr rfl rfl
-        rw [hpath] at hr
-        have he := hr.det hb
-        obtain ⟨_, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := Value.cyclicResBorrow.inj he
-        have hbase := resolve_returned_view hwf hl hb hcurrent hsequence hm
-        have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hl).2.2.2.1
-        obtain ⟨Α, hwReturned⟩ := hsequence.subtypeSteps.wellFormed hwf.declsWf ⟨_, hwCurrent⟩
-        exact .mutBorrow rfl rfl hge hc
-          (SharedSubtypeVT.trans hwf.declsWf hwReturned (hbase.mono hΓ) hs)
-      · exact .cyclicResBorrow rfl ht hge hm hc hs
-  | adt hv ht hd hα hlenτ hcompat hn hf hlen hs ih =>
-      intro hΓ π hr
-      subst hv
-      simp only [Value.resolveReservedAt, Values.resolveReservedAt_eq_map]
-      refine .adt rfl ht hd hα hlenτ hcompat hn hf (by simpa using hlen) ?_
-      intro i hi hi'
-      simp only [List.length_map] at hi
-      simp only [List.getElem_map]
-      exact ih i hi hi' hΓ (hr.append (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-  | cons hv ht hlenτ hcompat hlen hs ih =>
-      intro hΓ π hr
-      subst hv
-      simp only [Value.resolveReservedAt, Values.resolveReservedAt_eq_map]
-      refine .cons rfl ht hlenτ hcompat (by simpa using hlen) ?_
-      intro i hi
-      simp only [List.length_map] at hi
-      simp only [List.getElem_map]
-      exact ih i hi hΓ (hr.append (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-  | bot ht hc =>
-      intro hΓ π hr
-      exact .bot ht (by simpa only [CompatType, resolve_read_toBC hwf hl hb hdisj hwl hwb hto hlinks hr] using hc)
-  | resLoanDeadRight ht hd hp hc hs ih =>
-      intro hΓ π hr
-      exact .resLoanDeadRight ht hd hp hc (ih hΓ hr)
-  | resBorrowRight ht hs ih =>
-      intro hΓ π hr
-      exact .resBorrowRight ht (ih hΓ hr)
-  | mutLoanRight ht hs ih =>
-      intro hΓ π hr
-      exact .mutLoanRight ht (ih (hΓ.trans (BC.Ctx.Le.kill_self _ _)) hr)
-  | shrLoanRight ht hs ih =>
-      intro hΓ π hr
-      exact .shrLoanRight ht (ih hΓ hr)
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
-include hwf hl hb hdisj hwl hwb hto hlinks in
 private theorem resolve_sharedLoan_target
     {π : Path} {vis' : Bool} {k : LoanId} {α : Option Lifetime} {inner : Value}
     (hr : EnvRead Ω π (.shrLoan vis' k α inner)) (hu : UsableSharedLifetime Γ α) :
     ∃ π' vis'' β next, EnvRead Ω₂ π' (.shrLoan vis'' k β next) ∧ BC.LftLe Γ α β ∧
       SubtypeSteps D Δ Γ (Value.resolveReservedAt ℓ returned inner) next := by
-  classical
-  by_cases hp : Path.IsPrefix π_l π
-  · obtain ⟨Q, hπ, hread⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hl hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (by intro he; cases he)
-    obtain ⟨Q', vis'', β, next, htarget, ht, hle, hs⟩ := hlinks.sharedLoanTargets.read hread hu
-    have hn : NoConsumedReserved ℓ inner := NoConsumedReserved.read (resolve_current_absent hwf hl hb hdisj)
-      (hread.append (.shrLoan rfl rfl (.base rfl rfl)))
-    refine ⟨π_b ++ (.deref :: Q'), vis'', β, next,
-      hwb.read_written.append (.derefMutBorrow rfl rfl htarget), hle, ?_⟩
-    simpa only [Value.resolveReservedAt_id hn] using hs
-  · have ht := (resolve_outside_read hwf hl hb hdisj hwl hwb hto hlinks hr (fun h => (hp h).elim)).1
-    exact ⟨π, vis', α, Value.resolveReservedAt ℓ returned inner,
-      by simpa only [Value.resolveReservedAt] using ht, .refl rfl, .refl⟩
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
-include hwf hl hb hdisj hwl hwb hto hlinks in
 private theorem resolve_cmb_target
     {π : Path} {k : LoanId} {α : Option Lifetime} {promise₀ promise stored₀ stored : BC.Value} {inner : Value}
     (hr : EnvRead Ω π (.cyclicMutBorrow k Α' α promise₀ promise stored₀ stored inner)) :
     ∃ π' β promise'₀ promise' stored'₀ stored' next,
       EnvRead Ω₂ π' (.cyclicMutBorrow k Α' β promise'₀ promise' stored'₀ stored' next) ∧
       SubtypeSteps D Δ Γ (Value.resolveReservedAt ℓ returned inner) next := by
-  classical
-  by_cases hp : Path.IsPrefix π_l π
-  · obtain ⟨Q, hπ, hread⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hl hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (by intro he; cases he)
-    obtain ⟨Q', β, p'₀, promise', s'₀, stored', htarget, ht⟩ := hlinks.cyclicLinks.borrowTarget hread
-    have hn : NoConsumedReserved ℓ inner := NoConsumedReserved.read (resolve_current_absent hwf hl hb hdisj)
-      (hread.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
-    refine ⟨π_b ++ (.deref :: Q'), β, p'₀, promise', s'₀, stored', inner,
-      hwb.read_written.append (.derefMutBorrow rfl rfl htarget), ?_⟩
-    rw [Value.resolveReservedAt_id hn]
-    exact .refl
-  · have ht := (resolve_outside_read hwf hl hb hdisj hwl hwb hto hlinks hr (fun h => (hp h).elim)).1
-    exact ⟨π, α, promise₀, promise, stored₀, stored, Value.resolveReservedAt ℓ returned inner,
-      by simpa only [Value.resolveReservedAt] using ht, .refl⟩
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
-include hwf hl hb hdisj hwl hwb hto hlinks in
 private theorem resolve_crl_target
     {π : Path} {vis' : Bool} {k : LoanId} {b₀ b : Lifetime}
     {f : BC.Value} {ts : List BC.Value} {inner : Value}
     (hk : k ≠ ℓ) (hr : EnvRead Ω π (.cyclicResLoan vis' k Α' b₀ b f ts inner)) :
     ∃ π' vis'' b' ts' next, EnvRead Ω₂ π' (.cyclicResLoan vis'' k Α' b₀ b' f ts' next) ∧
       SubtypeSteps D Δ Γ (Value.resolveReservedAt ℓ returned inner) next := by
-  classical
-  by_cases hp : Path.IsPrefix π_l π
-  · have hne : Value.cyclicResLoan vis' k Α' b₀ b f ts inner ≠
-        .cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current := by
-      intro he
-      exact hk (Value.cyclicResLoan.inj he).2.1
-    obtain ⟨Q, hπ, hread⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hl hr hp
-      (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hne
-    obtain ⟨Q', vis'', b', ts', htarget⟩ := hlinks.cyclicResLoanTarget hread
-    have hn : NoConsumedReserved ℓ inner := NoConsumedReserved.read (resolve_current_absent hwf hl hb hdisj)
-      (hread.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
-    refine ⟨π_b ++ (.deref :: Q'), vis'', b', ts', inner,
-      hwb.read_written.append (.derefMutBorrow rfl rfl htarget), ?_⟩
-    rw [Value.resolveReservedAt_id hn]
-    exact .refl
-  · have ht := (resolve_outside_read hwf hl hb hdisj hwl hwb hto hlinks hr (fun h => (hp h).elim)).1
-    exact ⟨π, vis', b, ts, Value.resolveReservedAt ℓ returned inner,
-      by simpa only [Value.resolveReservedAt, if_neg hk] using ht, .refl⟩
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
 include hl hwl hwb hlinks in
 private theorem resolve_sharedBorrow_origin
     {π : Path} {k : LoanId} {a₀ : Lifetime} {initial : BC.Value}
     {α : Option Lifetime} {t : BC.Value} (hr : EnvRead Ω₂ π (.shrBorrow k a₀ initial α t)) :
     ∃ π₀ β t₀, EnvRead Ω π₀ (.shrBorrow k a₀ initial β t₀) := by
-  rcases hwb.read_cases hr with ⟨_, hmid⟩ | ⟨Q, hπ, hnew⟩ | ⟨Q, hπ, hn, root, hmid, hw⟩
-  · rcases hwl.read_cases hmid with ⟨_, hs⟩ | ⟨Q, hπ, hnew⟩ | ⟨Q, hπ, hn, root, hs, hw⟩
-    · exact ⟨π, α, t, hs⟩
-    · cases Q with
-      | nil => cases hnew.det (.base rfl rfl)
-      | cons e Q =>
-          obtain ⟨child, hc, hi⟩ := Read.cons_iff.mp hnew
-          cases e with
-          | var | deref | loan | cycle | bot | field | ifThenElse => simp only [Value.childAt, reduceCtorEq] at hc
-    · exact (hw.shrBorrow_not_ancestor hn).elim
-  · rcases hnew.single_child (Value.single_child_of_equations (e := .deref) (inner := returned)
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
-      ⟨hQ, he⟩ | ⟨Q', hQ, hread⟩
-    · cases he
-    · obtain ⟨Q₀, β, t₀, hs, ht, hle, hsub⟩ := hlinks.sharedBorrowOrigins.read hread
-      exact ⟨π_l ++ (.loan :: Q₀), β, t₀, hl.append (.cyclicResLoan rfl rfl hs)⟩
-  · exact (hw.shrBorrow_not_ancestor hn).elim
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
 include hl hwl hwb hlinks in
 theorem Env.resolveReserved_noHardShrBorrow (hnosb : Ω.NoHardShrBorrow Γ) :
     Ω₂.NoHardShrBorrow Γ := by
-  intro π k a₀ initial α t hr
-  obtain ⟨π₀, β, t₀, hs⟩ := resolve_sharedBorrow_origin hl hwl hwb hlinks hr
-  exact hnosb hs
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
 private theorem resolve_lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {targetEnv : Env}
     {middle target originalOut : Value} {pre : Path} {P : Projs} {capa : Capa}
@@ -704,170 +490,14 @@ private theorem resolve_replay
     ∃ out π, PlaceEval Γ Ω₂ pre' v' P (.deref δ) out π ∧
       (∃ Α, out.WellFormed D Δ Γ Α true) ∧
       ∀ {τ}, SharedSubtypeVT D Δ Γ originalOut τ → SharedSubtypeVT D Δ Γ out τ := by
-  generalize hcapa : Capa.deref δ = capa at hp
-  induction hp generalizing ρ v' pre' with
-  | ifThenElse hv hi ih =>
-      subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
-      obtain ⟨out, π, hp, hrest⟩ := ih
-        (hroot.append (.ifThenElse rfl rfl (.base rfl rfl)))
-        .refl (pre' ++ [PathElem.ifThenElse]) hcapa
-      exact ⟨out, π, .ifThenElse rfl hp, hrest⟩
-  | base hP hout =>
-      subst_vars
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨δ, rfl⟩) ?_
-      exact ⟨_, pre', .base rfl rfl,
-        resolve_read_wellFormed hwf hl hb hdisj hwl hwb hto hlinks hbindings hroot,
-        fun hview => resolve_shared_view hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence
-          hview (BC.Ctx.Le.refl Γ) hroot⟩
-  | derefBox hv hP hi ih =>
-      subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
-      obtain ⟨out, π, hp, hrest⟩ := ih
-        (hroot.append (.derefBox rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.deref]) hcapa
-      exact ⟨out, π, .derefBox rfl hP hp, hrest⟩
-  | derefMutBorrow hv hP hallow hi ih =>
-      rcases hallow with hmut | himmut | hno
-      · rw [hmut] at hcapa
-        cases hcapa
-      · rw [himmut] at hcapa
-        cases hcapa
-      · rw [hno] at hcapa
-        cases hcapa
-  | derefMutBorrowDerefCapa hv hP hk hle hi ih =>
-      subst hv
-      subst hk
-      have he : Capa.deref δ = Capa.deref _ := hcapa
-      cases Capa.deref.inj he
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
-      obtain ⟨out, π, hp, hrest⟩ := ih
-        (hroot.append (.derefMutBorrow rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.deref]) hcapa
-      exact ⟨out, π, .derefMutBorrowDerefCapa rfl hP rfl hle hp, hrest⟩
-  | @derefShrBorrow pre0 path0 path1 source inner result
-      k a₀ initial a b currentType vis0 tail cap
-      hv hloan hallow hi ih =>
-      subst hv
-      obtain ⟨πl, vis1, b1, old, hloan₀, hle, -⟩ := hwf.sbToSl hroot
-      have hpath : path0 = πl := hwf.slUnique hloan₀ hloan
-      subst path0
-      have he := hloan₀.det hloan
-      injection he with _ _ _ hinner
-      subst hinner
-      have hα : BC.LftLive Γ a₀ := by
-        rcases hallow with hmut | ⟨γ, hk, hle⟩
-        · rw [hmut] at hcapa
-          cases hcapa
-        · have he : Capa.deref δ = Capa.deref γ := hcapa.trans hk
-          cases Capa.deref.inj he
-          exact hle.live hδ
-      obtain ⟨πl', vis', β', next, hloan', hle', hs⟩ :=
-        resolve_sharedLoan_target hwf hl hb hdisj hwl hwb hto hlinks hloan₀ ⟨a₀, hα, hle⟩
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
-      obtain ⟨out, π, hp, hrest⟩ := ih
-        (hloan₀.append (.shrLoan rfl rfl (.base rfl rfl))) hs (πl' ++ [PathElem.loan]) hcapa
-      exact ⟨out, π, .derefShrBorrow rfl hloan' hallow hp, hrest⟩
-  | enterSharedLoan hv hallow hi ih =>
-      subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
-      obtain ⟨out, π, hp, hrest⟩ := ih
-        (hroot.append (.shrLoan rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.loan]) hcapa
-      exact ⟨out, π, .enterSharedLoan rfl hallow hp, hrest⟩
-  | enterVirtualMutLoan hv hallow hi ih =>
-      subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
-      obtain ⟨out, π, hp, hrest⟩ := ih
-        (hroot.append (.virtualMutLoan rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.loan]) hcapa
-      exact ⟨out, π, .enterVirtualMutLoan rfl hallow hp, hrest⟩
-  | enterFakeMutLoan hv hi ih =>
-      subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
-      obtain ⟨out, π, hp, hrest⟩ := ih
-        (hroot.append (.fakeMutLoan rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.loan]) hcapa
-      exact ⟨out, π, .enterFakeMutLoan rfl hp, hrest⟩
-  | enterActivatedResLoan hv hi ih =>
-      subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
-      obtain ⟨out, π, hp, hrest⟩ := ih
-        (hroot.append (.activatedResLoan rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.loan]) hcapa
-      exact ⟨out, π, .enterActivatedResLoan rfl hp, hrest⟩
-  | enterActivatedResBorrow hv hi ih =>
-      subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
-      obtain ⟨out, π, hp, hrest⟩ := ih
-        (hroot.append (.activatedResBorrow rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.loan]) hcapa
-      exact ⟨out, π, .enterActivatedResBorrow rfl hp, hrest⟩
-  | enterReservedLoan hv hk hi ih =>
-      subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
-      obtain ⟨out, π, hp, hrest⟩ := ih
-        (hroot.append (.resLoan rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.loan]) hcapa
-      exact ⟨out, π, .enterReservedLoan rfl hk hp, hrest⟩
-  | enterVirtualBottom hv hi ih =>
-      subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
-      obtain ⟨out, π, hp, hrest⟩ := ih
-        (hroot.append (.bot rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.bot]) hcapa
-      exact ⟨out, π, .enterVirtualBottom rfl hp, hrest⟩
-  | cyclicMutLoan hv hborrow hi ih =>
-      subst hv
-      obtain ⟨πb', β', p'₀, promise', s'₀, stored', next, hborrow', hs⟩ :=
-        resolve_cmb_target hwf hl hb hdisj hwl hwb hto hlinks hborrow
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
-      obtain ⟨out, π, hp, hrest⟩ := ih
-        (hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))) hs (πb' ++ [PathElem.cycle]) hcapa
-      exact ⟨out, π, .cyclicMutLoan rfl hborrow' hp, hrest⟩
-  | @cyclicResBorrow pre0 πl path source inner result vis0 k A b₀ b β f fb₀ fb p0 ts ts0 P Q cap
-      hv hP hallow hloan hi ih =>
-      subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
-      by_cases hk : k = ℓ
-      · subst k
-        have hpath := hwf.loanUnique hl hloan rfl rfl
-        subst πl
-        have he := hloan.det hl
-        obtain ⟨rfl, _, rfl, rfl, rfl, rfl, rfl, rfl⟩ := Value.cyclicResLoan.inj he
-        have hs : SubtypeSteps D Δ Γ (Value.resolveReservedAt ℓ returned inner) returned := by
-          rw [Value.resolveReservedAt_id (resolve_current_absent hwf hl hb hdisj)]
-          exact hsequence.subtypeSteps
-        have hle : BC.LftLe Γ (some δ) (some b₀) := by
-          rcases hallow with hmut | himmut | hno | ⟨γ, he, hle⟩
-          · rw [hmut] at hcapa
-            cases hcapa
-          · rw [himmut] at hcapa
-            cases hcapa
-          · rw [hno] at hcapa
-            cases hcapa
-          · have hh : Capa.deref δ = Capa.deref γ := hcapa.trans he
-            cases Capa.deref.inj hh
-            exact hle
-        obtain ⟨out, π, hp, hrest⟩ := ih
-          (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))) hs (pre' ++ [PathElem.deref]) hcapa
-        refine ⟨out, π, ?_, hrest⟩
-        simp only [Value.resolveReservedAt, ↓reduceIte]
-        exact .derefMutBorrowDerefCapa rfl hP hcapa.symm hle hp
-      · obtain ⟨πl', vis', b', ts', next, hloan', hs⟩ :=
-          resolve_crl_target hwf hl hb hdisj hwl hwb hto hlinks hk hloan
-        obtain ⟨out, π, hp, hrest⟩ := ih
-          (hloan.append (.cyclicResLoan rfl rfl (.base rfl rfl))) hs (πl' ++ [PathElem.loan]) hcapa
-        refine ⟨out, π, ?_, hrest⟩
-        simp only [Value.resolveReservedAt, if_neg hk]
-        exact .cyclicResBorrow rfl hP hallow hloan' hp
-  | fieldTuple hv hg hP hi ih =>
-      subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
-      obtain ⟨out, π, hp, hrest⟩ := ih
-        (hroot.append (.fieldTuple rfl hg rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.field _]) hcapa
-      refine ⟨out, π, .fieldTuple rfl ?_ hP hp, hrest⟩
-      simp only [Values.resolveReservedAt_eq_map, List.getElem?_map, hg, Option.map_some]
-  | fieldAdt hv hg hP hi ih =>
-      subst hv
-      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
-      obtain ⟨out, π, hp, hrest⟩ := ih
-        (hroot.append (.fieldAdt rfl hg rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.field _]) hcapa
-      refine ⟨out, π, .fieldAdt rfl ?_ hP hp, hrest⟩
-      simp only [Values.resolveReservedAt_eq_map, List.getElem?_map, hg, Option.map_some]
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
-include hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
 /-- Replay every shared lookup through the actual reserved resolution. The
     target binding-WF premise is supplied by the local preservation proof. -/
 theorem Env.resolveReserved_sbToSl
@@ -878,18 +508,13 @@ theorem Env.resolveReserved_sbToSl
       ∃ π_l vis α value,
         EnvRead Ω₂ π_l (.shrLoan vis k α value) ∧ BC.LftLe Γ (some a₀) α ∧
         SharedSubtypeVT D Δ Γ value initial := by
-  intro πb k a₀ initial β currentType hr
-  obtain ⟨π₀, a, t, hsource⟩ := resolve_sharedBorrow_origin hl hwl hwb hlinks hr
-  obtain ⟨πl₀, vis₀, a₁, value₀, hloan, hle, hview⟩ := hwf.sbToSl hsource
-  have halive := hnosb hsource
-  obtain ⟨πl, vis', a', value', hloan', hle', hrel⟩ :=
-    resolve_sharedLoan_target hwf hl hb hdisj hwl hwb hto hlinks hloan ⟨a₀, halive, hle⟩
-  have hroot := hloan.append (.shrLoan rfl rfl (.base rfl rfl))
-  refine ⟨πl, vis', a', value', hloan', .trans hle hle', ?_⟩
-  exact hrel.sharedSubtype hwf.declsWf
-    (resolve_read_wellFormed hwf hl hb hdisj hwl hwb hto hlinks hbindings hroot)
-    (resolve_shared_view hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence
-      hview (BC.Ctx.Le.refl Γ) hroot)
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
 end
 

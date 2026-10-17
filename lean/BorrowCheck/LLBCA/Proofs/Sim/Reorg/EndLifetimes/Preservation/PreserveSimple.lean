@@ -331,9 +331,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         refine .resLoan rfl hc' hf' (fun hd => ?_)
         rw [normalize_dead] at hd
         obtain ⟨hpc, -, hp, hc, -⟩ := BC.Value.WellFormedL.resLoan_iff.mp hw₀.2.1.toL
-        have hlcv : (BC.Value.resLoan α p c β f).LCv [] := by
-          have h := (toBC_allLive (hw₀.weak hinv.wellFormed.declsWf)
-            (hinv.allValid.read hread) rfl).toLCv
+        have hlcv : (BC.Value.resLoan α p c β f).Closed := by
+          have h := hw₀.toBC_closed
           simpa only [Value.toBC] using h
         obtain ⟨ht, hf⟩ := (hdα hd).mutBorrow_selfBot_currentRec hinv.wellFormed.declsWf
           (BC.Value.WellFormedL.mutBorrow_iff.mpr ⟨hpc, hp, hc⟩)

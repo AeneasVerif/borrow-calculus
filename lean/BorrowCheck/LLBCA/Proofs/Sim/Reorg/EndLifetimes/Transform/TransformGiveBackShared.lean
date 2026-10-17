@@ -36,7 +36,7 @@ theorem Value.EndTransform.toSharedTransform {Δ : TyVarCtx}
     Value.SharedTransform D Δ Γ source target := {
   sourceWf := ⟨Α, h.sourceWf⟩
   targetWf := ⟨Α, h.targetWf⟩
-  shape := (h.subtypeBack.toCompatRec hD h.targetWf.toBC).toShape
+  shape := (h.subtypeBack.toCompatRec hD h.targetWf.toBC h.targetWf.toBC_closed).toShape
   sharedView := h.sharedView
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
@@ -347,13 +347,22 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
     | false =>
         simp only [Value.toBC]
         exact hto ▸ htargetWf.toBC
+  have hclSourceBC : (Value.mutLoan vis ℓ α₀ α τ_f τs).toBC.Closed := by
+    cases vis with
+    | true =>
+        simp only [Value.toBC]
+        have := hto ▸ htargetWf.toBC_closed
+        lcv_close
+    | false =>
+        simp only [Value.toBC]
+        exact hto ▸ htargetWf.toBC_closed
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.mutLoan vis ℓ α₀ α τ_f τs) σ →
       CompatType D
         (if vis_l then Value.fakeMutLoan β target else target) σ := by
     intro σ hcompat
     have hwfσ : BC.Value.WellFormedL D Δ.toBC σ :=
-      (hcompat.wellFormedL_iff hD).mp hwfSourceBC
+      (hcompat.wellFormedL_iff hD hclSourceBC).mp hwfSourceBC
     have hsourceShape :
         (Value.mutLoan vis ℓ α₀ α τ_f τs).toBC.shape =
           σ.shape :=
@@ -457,6 +466,7 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
   | cons =>
       simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
+
 theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {vis vis_l : Bool} {ℓ : LoanId}

@@ -57,7 +57,7 @@ theorem runtimeSource_wellFormed
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
   obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hr
-  exact (subst_wellFormedV_of_full hD hσ _ ((hw s hs).substSymbols θ)).substSymbols η
+  exact (subst_wellFormedV_of_full hσ _ ((hw s hs).substSymbols θ)).substSymbols η
 
 theorem runtimeSource_lifetimes (η θ : SymbolId → SymbolId)
     {σ : BC.Subst} {ρ ρ' : Lifetime → Lifetime} (Ω : BC.Env)

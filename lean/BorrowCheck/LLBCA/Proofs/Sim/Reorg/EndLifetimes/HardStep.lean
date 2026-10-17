@@ -1298,7 +1298,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         (hpres.subtype.mono_alpha (Finset.empty_subset _))
     have hcurrentCompat : BC.Compat D v.toBC τ_p := hborrowWf.2.1
     have hretainedCompat : BC.Compat D v'_c.toBC τ_p :=
-      BC.Compat.trans (hpres.subtype.toCompatRec hD hv'Wf.toBC) hcurrentCompat
+      BC.Compat.trans (hpres.subtype.toCompatRec hD hv'Wf.toBC hv'Wf.toBC_closed) hcurrentCompat
     /- The pinned initial current view is the shared core of the original
        borrowed value: it is a shared view of the original image, which is
        below the image of the rebuilt value (the loan's lifetime only moves
@@ -1383,7 +1383,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       exact transportForgettableBackward hD hcmbWf.of_empty_alpha hcmbValid
         rfl
         (BC.Subtype.forgettable_leftRec hD hcmbWf.toBC
-          (toBC_allLive (hcmbWf.weak hD) hcmbValid rfl).toLCv
+          hcmbWf.toBC_closed
           hcmbSub.of_empty_alpha (hf.toBC hborrowWf))
     have hlocal :=
       hwrite_b.endWrite_preserves hD

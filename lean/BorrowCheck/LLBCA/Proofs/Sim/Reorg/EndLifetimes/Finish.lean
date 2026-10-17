@@ -3425,6 +3425,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
               (hvalueShape.trans ((hcompat k hkSource hkField).toShape.trans hfieldCompat.toShape))
           · intro hfalse
             cases hfalse
+
 private theorem Value.EndLifetimes.mutLoan_right_inv
     {Ξ : BC.LftCtx} {v : Value}
     {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}

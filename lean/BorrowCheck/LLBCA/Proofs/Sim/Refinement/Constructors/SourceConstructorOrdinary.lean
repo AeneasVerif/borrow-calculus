@@ -77,8 +77,8 @@ theorem ConstructorRefines.subtypeRec
       exact .consAdt rfl rfl hT (by simpa only [List.length_map] using ha.symm) rfl
         (fun _ _ => .refl rfl) hc rfl hlen.symm
         (fun i hi => (h i hi (by omega)).subtypeRec hD
-          ⟨TypeDecl.fieldTypes_LCv hD hT
-            (Values.LCv_iff.mpr fun τ hτ => (hadt.2.1 τ hτ).1) i (by omega),
+          ⟨TypeDecl.fieldTypes_getElem_closed hD hT
+            (Values.LC_iff.mpr fun τ hτ => (hadt.2.1 τ hτ).1) i (by omega),
             TypeDecl.fieldTypes_wellFormedL hD hT hw.2 i (by omega)⟩)
   case h_9 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
@@ -138,7 +138,8 @@ theorem SourceConstructorRefines.subtypeRec
       have hwc := (Value.WellFormedV.shrBorrow_iff.mp hw).1
       exact .shrBorrow (α := some _) (β := some _) rfl rfl (.refl rfl)
         ((ih (Α := ∅) hwc).toSharedRec hD
-          (((h.sharedSubtypeRec hD hwc).wellFormedL_iff hD).mpr hwc.2))
+          (((h.sharedSubtypeRec hD hwc).wellFormedL_iff hD (h.closed hD hwc)).mpr hwc.2)
+          (h.closed hD hwc))
   | mutLoan h ih =>
       exact .mutLoan (α := none) (β := none) rfl rfl (.refl rfl)
         (ih (Value.WellFormedV.mutLoan_iff.mp hw).1)

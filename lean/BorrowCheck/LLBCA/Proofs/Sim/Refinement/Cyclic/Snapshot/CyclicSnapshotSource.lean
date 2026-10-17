@@ -35,7 +35,7 @@ structure Env.SnapshotTable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
   ctx : bases.ctx = Γ
   erase : ∀ F x y, BC.SnapErasure D Γ F x (bases.erase F x y)
   eraseLe : ∀ F x y, BC.Subtype D Δ.toBC Γ F x y → x.WellFormedL D Δ.toBC →
-    x.LCv [] → y.LCv [] →
+    x.Closed →
     BC.Subtype D Δ.toBC Γ ∅ (bases.erase F x y) y
   decls : bases.decls = D
   realizeLe : ∀ {A : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {n : Nat}
@@ -105,7 +105,7 @@ theorem Env.WellFormed.snapshot_table
       have hcv := (hΩv.read hc).2.2.2.2.2.2
       have hlv := hΩv.read hr
       obtain ⟨e, he, hs⟩ := hle.guidedErasure_selfRec hD hbw
-        (by rw [hbase _ hc]; exact Value.toBC_LCv hD hcw hcv) (by lcv_close)
+        (by rw [hbase _ hc]; exact (hcw.weak hD).toBC_closed)
       refine ⟨e, ?_⟩
       intro π' vis' Α_c' α' τ_f' τs' hr'
       have hπ := hΩ.cmlUnique hr hr'
@@ -135,8 +135,7 @@ theorem Env.WellFormed.snapshot_table
       have hv := Env.wellFormed_read_at hwf hr
       have hlv := hΩv.read hr
       obtain ⟨e, he, hs⟩ := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_selfRec
-        hD hv.2.2.2.2.2.2.2.1.toL
-        (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hv.2.2.2.2.2.2.2.1)) (by lcv_close)
+        hD hv.2.2.2.2.2.2.2.1.toL (BC.Value.WellFormed.closed _ hv.2.2.2.2.2.2.2.1)
       refine ⟨e, ?_, ?_⟩
       · intro π' res' α₀' α' p' ts' β₀' β' f₀' f' hr'
         have hπ : π' = π := hΩ.borrowUnique hr hr' rfl rfl
@@ -155,8 +154,7 @@ theorem Env.WellFormed.snapshot_table
         have hv := Env.wellFormed_read_at hwf hr
         have hlv := hΩv.read hr
         obtain ⟨e, he, hs⟩ := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).guidedErasure_selfRec
-          hD hv.2.2.2.2.2.2.1.toL
-          (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hv.2.2.2.2.2.2.1)) (by lcv_close)
+          hD hv.2.2.2.2.2.2.1.toL (BC.Value.WellFormed.closed _ hv.2.2.2.2.2.2.1)
         refine ⟨e, ?_, ?_⟩
         · intro π' res' α₀' α' p' ts' β₀' β' f₀' f' hr'
           exact (hex ⟨π', res', α₀', α', p', ts', β₀', β', f₀', f', hr'⟩).elim

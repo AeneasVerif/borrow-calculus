@@ -1336,7 +1336,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hparent : Subtype D Δ Γ Α Λ (.adt T tag cons αs ts vs) (.adt T tag cons' αs' ts' vs') :=
       .adt rfl rfl hshape hshape' hlents hargs hheader hlen hsubs hfieldTypes
     have hctor₀ := hm.root.ctor rfl
-    obtain ⟨Td, hd, ht, hn, hfields₀⟩ := (BC.Value.WellFormedL.cons_iff.mp hctor₀).2.1
+    obtain ⟨Td, hd, ht, hn, hfields₀⟩ := (BC.Value.WellFormedL.cons_iff.mp hctor₀.2).2.1
     have hα' : ∀ as, αs' = some as → as.length = Td.lifetimes.length := by
       intro as he
       have hfalse : cons' = false := by
@@ -1352,14 +1352,15 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | none => simp
       | some as => exact hα' as rfl
     have hhead₀ : (BC.Value.adt T (List.replicate Td.lifetimes.length none) ts).WellFormedL D Δ.toBC :=
-      hctor₀.ofCons hd (by simp)
+      hctor₀.2.ofCons hd (by simp)
     have hheadComp : BC.Compat D
         (.adt T (List.replicate Td.lifetimes.length none) ts)
         (.adt T ((αs'.getD (List.replicate Td.lifetimes.length none)).map BC.LftVar.ofOpt) ts') :=
       .adt (αs := List.replicate Td.lifetimes.length none)
         (by simp only [List.map_replicate, BC.LftVar.ofOpt_none]) rfl
         (by rw [List.length_replicate]; exact ha'.symm) hlents hargs
-    have hhead₁ := (hheadComp.wellFormedL_iff hD).mp hhead₀
+    have hhead₁ := (hheadComp.wellFormedL_iff hD ⟨fun α hα => by
+      rw [List.eq_of_mem_replicate hα]; trivial, hctor₀.1.1⟩).mp hhead₀
     have hargList : List.Forall₂ (BC.Compat D) ts ts' := by
       apply List.forall₂_of_length_eq_of_get hlents
       intro i hi hi'

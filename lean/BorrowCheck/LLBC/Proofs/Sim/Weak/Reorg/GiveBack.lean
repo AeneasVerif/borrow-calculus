@@ -134,7 +134,7 @@ theorem Env.WeakWellFormed.mutBorrow_giveBack
   have hdead : (Value.deadMutBorrow none tp₀ tp (vc.sharedCore D) vc.toBC).WeakWellFormed D Δ :=
     ⟨hv.1.symm, hv.2.2.1, hv.2.1.toBCWF, hv.2.2.2.1, hv.2.2.2.2, hcore,
       BC.Value.WellFormed.iff_closed_L.mpr ⟨hv.2.1.sharedCore_closed,
-        (BC.Compat.wellFormedL_iff hs.declsWf hcore).mpr hv.2.1.toBC⟩⟩
+        (BC.Compat.wellFormedL_iff hs.declsWf hcore hv.2.1.sharedCore_closed).mpr hv.2.1.toBC⟩⟩
   refine hs.giveBack_extracted hb hl hd
     (Read.derefMutBorrow rfl rfl (.base rfl rfl))
     (Write.derefMutBorrow rfl rfl rfl (.base rfl rfl)) rfl rfl

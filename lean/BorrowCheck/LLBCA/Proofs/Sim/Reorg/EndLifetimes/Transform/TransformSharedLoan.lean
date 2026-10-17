@@ -60,7 +60,14 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
           | false => simpa only [Value.toBC] using h.targetWf.toBC
           | true =>
               simpa only [Value.toBC] using
-                BC.Value.WellFormedL.shrLoan_iff.mpr h.targetWf.toBC))
+                BC.Value.WellFormedL.shrLoan_iff.mpr h.targetWf.toBC)
+          (by
+            have := h.targetWf.toBC_closed
+            cases vis with
+            | false => simpa only [Value.toBC] using this
+            | true =>
+                simp only [Value.toBC]
+                lcv_close))
         hsourceCompat
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
@@ -116,6 +123,7 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
   | botEnter hv hinner => cases hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
+
 theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}

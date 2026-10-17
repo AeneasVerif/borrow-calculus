@@ -334,8 +334,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             (transportForgettableBackward hD hcurrent.wellFormed
               (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.2.1) rfl
               (BC.Subtype.forgettable_leftRec hD hcurrent.wellFormed.toBC
-                (toBC_allLive (hcurrent.wellFormed.weak hD)
-                  (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.2.1) rfl).toLCv
+                hcurrent.wellFormed.toBC_closed
                 hcurrent.subtypeBack.of_empty_alpha
                 (hf.toBC hc).change_alpha_inside)).change_alpha
               (fun _ _ => Or.inl rfl)
@@ -359,8 +358,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.1) rfl
           (hcurrent.subtypeBack.of_empty_alpha.forgettable_leftRec hD
             hcurrent.wellFormed.toBC
-            (toBC_allLive (hcurrent.wellFormed.weak hD)
-              (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.1) rfl).toLCv
+            hcurrent.wellFormed.toBC_closed
             (hwf.2.2.2.2.1.toBC hwf.2.2.2.1).change_alpha_inside)).change_alpha
           (fun _ _ => Or.inl rfl)
         have htarget :
@@ -520,8 +518,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               rfl
             (hinner.subtypeBack.of_empty_alpha.forgettable_leftRec hD
               hinner.wellFormed.toBC
-              (toBC_allLive (hinner.wellFormed.weak hD)
-                (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.1) rfl).toLCv
+              hinner.wellFormed.toBC_closed
               (hwf.2.2.2.2.1.toBC hwf.1).change_alpha_inside)
         have hforget :
             Forgettable D Δ Γ ∅ true
@@ -625,8 +622,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                   rfl
                 (hinner.subtypeBack.of_empty_alpha.forgettable_leftRec hD
                   hinner.wellFormed.toBC
-                  (toBC_allLive (hinner.wellFormed.weak hD)
-                    (Value.AllValidLifetimes.endHardShrBorrows (v := inner) hval) rfl).toLCv
+                  hinner.wellFormed.toBC_closed
                   (hwf.1.toBC hwf.2.2.1))
             have htargetWf :
                 (Value.bot

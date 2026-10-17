@@ -10,7 +10,6 @@ namespace BorrowCheck.LLBCA
 /-- Every member of a promise sequence is a supertype of its base. -/
 private theorem subtypeSequence.baseToMem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {τ_f τ : BC.Value} {τs : List BC.Value}
-    (hD : D.WellFormed) (hwf : BC.Value.WellFormedL D Δ.toBC τ_f)
     (h : subtypeSequence D Δ Γ Α τ_f τs) (hm : τ ∈ τ_f :: τs) :
     BC.Subtype D Δ.toBC Γ Α τ_f τ := by
   induction τs generalizing τ_f with
@@ -21,8 +20,7 @@ private theorem subtypeSequence.baseToMem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
   | cons σ τs ih =>
       rcases List.mem_cons.mp hm with rfl | hm'
       · exact .refl rfl
-      · exact BC.Subtype.trans h.1 (ih ((h.1.wellFormedL_iff hD).mp hwf) h.2 hm')
-
+      · exact BC.Subtype.trans h.1 (ih h.2 hm')
 
 private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Α : BC.LftSet} {ℓ : LoanId} {β₀ : Lifetime}
@@ -47,7 +45,7 @@ private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst he
       cases hv
       have hwp := hw.2.2.2.2.2.2.1
-      have hshared := ((subtypeSequence.baseToMem hD hwp.toL hw.2.2.2.2.1 hm).toSharedRec hD hwp.toL).mono hΓ
+      have hshared := ((subtypeSequence.baseToMem hw.2.2.2.2.1 hm).toSharedRec hD hwp.toL).mono hΓ
       have hβ' := (hΓ.lftDead hd).leDead hge
       exact .deadMutBorrow rfl ht (.deadLe hβ') hc (hshared.transRule hs)
   | mutLoanRight ht hs ih =>

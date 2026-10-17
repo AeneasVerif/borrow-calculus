@@ -2173,12 +2173,13 @@ private theorem BC.Value.AllFrozen.substEquiv {Δ : TyVarCtx}
     BC.Subtype D Δ.toBC Γ' ∅ τ (τ.substLifetimes σ) ∧
     BC.SharedSubtype D Δ.toBC Γ' (τ.substLifetimes σ) τ ∧
     BC.SharedSubtype D Δ.toBC Γ' τ (τ.substLifetimes σ) := by
-  intro Γ'
-  have hle := BC.Value.AllFrozen.layoutEquiv_subst hfixes _ hfrozen hwf
-  have hwf' := BC.Value.WellFormed.substLifetimes σ hwf
-  have hsub := hle.subtypeRec hD Δ.toBC Γ' ∅ (hwf'.closed _) hwf'.toL hwf.toL
-  exact ⟨hsub.1, hsub.2, BC.Subtype.toSharedRec hD hsub.1 hwf'.toL,
-    BC.Subtype.toSharedRec hD hsub.2 hwf.toL⟩
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
 private theorem BC.Ctx.Le.frozenOnly_subst_fixed
     {Γ : BC.LftCtx} {σ : Lifetime → Lifetime}

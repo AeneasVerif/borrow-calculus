@@ -47,25 +47,25 @@ structure SubstHdrD (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
   post : ∀ j (hj : j < T_d.typeVars.length), G j = true →
     .covariant ≤ (T_d.typeVars[j]).variance →
     ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
-      w.LCv [] → (tyDDTF T_d τs' j hj).LCv [] →
+      w.Closed → (tyDDTF T_d τs' j hj).Closed →
       SubtypeDTF D Δ Γ' Α w (tyDDTF T_d τs j hj) →
       SubtypeDTF D Δ Γ' Α w (tyDDTF T_d τs' j hj)
   postRev : ∀ j (hj : j < T_d.typeVars.length), G j = true →
     .contravariant ≤ (T_d.typeVars[j]).variance →
     ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
-      w.LCv [] → (tyDDTF T_d τs j hj).LCv [] →
+      w.Closed → (tyDDTF T_d τs j hj).Closed →
       SubtypeDTF D Δ Γ' Α w (tyDDTF T_d τs' j hj) →
       SubtypeDTF D Δ Γ' Α w (tyDDTF T_d τs j hj)
   pre : ∀ j (hj : j < T_d.typeVars.length), G j = true →
     .covariant ≤ (T_d.typeVars[j]).variance →
     ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
-      (tyDDTF T_d τs j hj).LCv [] → w.LCv [] →
+      (tyDDTF T_d τs j hj).Closed → w.Closed →
       SubtypeDTF D Δ Γ' Α (tyDDTF T_d τs' j hj) w →
       SubtypeDTF D Δ Γ' Α (tyDDTF T_d τs j hj) w
   preRev : ∀ j (hj : j < T_d.typeVars.length), G j = true →
     .contravariant ≤ (T_d.typeVars[j]).variance →
     ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
-      (tyDDTF T_d τs' j hj).LCv [] → w.LCv [] →
+      (tyDDTF T_d τs' j hj).Closed → w.Closed →
       SubtypeDTF D Δ Γ' Α (tyDDTF T_d τs j hj) w →
       SubtypeDTF D Δ Γ' Α (tyDDTF T_d τs' j hj) w
   /- The shared compositions, between values closed outside their layout
@@ -73,25 +73,25 @@ structure SubstHdrD (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
   spost : ∀ j (hj : j < T_d.typeVars.length),
     .covariant ≤ (T_d.typeVars[j]).variance →
     ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-      w.LCv [] → (tyDDTF T_d τs' j hj).LCv [] →
+      w.Closed → (tyDDTF T_d τs' j hj).Closed →
       SharedDTF D Δ Γ' w (tyDDTF T_d τs j hj) →
       SharedDTF D Δ Γ' w (tyDDTF T_d τs' j hj)
   spostRev : ∀ j (hj : j < T_d.typeVars.length),
     .contravariant ≤ (T_d.typeVars[j]).variance →
     ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-      w.LCv [] → (tyDDTF T_d τs j hj).LCv [] →
+      w.Closed → (tyDDTF T_d τs j hj).Closed →
       SharedDTF D Δ Γ' w (tyDDTF T_d τs' j hj) →
       SharedDTF D Δ Γ' w (tyDDTF T_d τs j hj)
   spre : ∀ j (hj : j < T_d.typeVars.length),
     .covariant ≤ (T_d.typeVars[j]).variance →
     ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-      (tyDDTF T_d τs j hj).LCv [] → w.LCv [] →
+      (tyDDTF T_d τs j hj).Closed → w.Closed →
       SharedDTF D Δ Γ' (tyDDTF T_d τs' j hj) w →
       SharedDTF D Δ Γ' (tyDDTF T_d τs j hj) w
   spreRev : ∀ j (hj : j < T_d.typeVars.length),
     .contravariant ≤ (T_d.typeVars[j]).variance →
     ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-      (tyDDTF T_d τs' j hj).LCv [] → w.LCv [] →
+      (tyDDTF T_d τs' j hj).Closed → w.Closed →
       SharedDTF D Δ Γ' (tyDDTF T_d τs j hj) w →
       SharedDTF D Δ Γ' (tyDDTF T_d τs' j hj) w
 
@@ -128,12 +128,12 @@ theorem SubstHdrD.compat (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {g : 
 theorem SubstHdrD.wfInst (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {g : Value}
     (hg : g.WellFormed D T_d.boundTyVarCtx) : (g.substDecl T_d (αs.map LftVar.ofOpt) τs).WellFormedL D Δ :=
   Value.WellFormedL.substDecl hdr.wf.decls g αs τs hdr.wf.len hdr.wf.args hg.toL
-    (Value.WellFormed.arityOk hg)
+    hdr.wf.closed (hg.closed g)
 
 theorem SubstHdrD.wfInst' (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {g : Value}
     (hg : g.WellFormed D T_d.boundTyVarCtx) : (g.substDecl T_d (αs'.map LftVar.ofOpt) τs').WellFormedL D Δ :=
   Value.WellFormedL.substDecl hdr.wf.decls g αs' τs' hdr.wf.len' hdr.wf.args' hg.toL
-    (Value.WellFormed.arityOk hg)
+    hdr.wf.closed' (hg.closed g)
 
 /-- The header's regular variance transport. -/
 theorem SubstHdrD.transport (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {Γ' : LftCtx}
@@ -159,16 +159,16 @@ theorem SubstHdrD.varTrans (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {Γ
     (hΓ : Ctx.Le Γ Γ') {p : Variance} {a : String} (hf : WfDeclTyG D G p T_d (.var a))
     {Α : LftSet} {v w : Value} (d : SubtypeDTF D Δ Γ' Α v w) :
     (.covariant ≤ p → w = (Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs →
-       v.LCv [] → ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] →
+       v.Closed → ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
        SubtypeDTF D Δ Γ' Α v ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
     (.contravariant ≤ p → w = (Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-       v.LCv [] → ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] →
+       v.Closed → ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
        SubtypeDTF D Δ Γ' Α v ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
     (.covariant ≤ p → v = (Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-       ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] → w.LCv [] →
+       ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → w.Closed →
        SubtypeDTF D Δ Γ' Α ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
     (.contravariant ≤ p → v = (Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs →
-       ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] → w.LCv [] →
+       ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w.Closed →
        SubtypeDTF D Δ Γ' Α ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
   have hguard := hf.guard
   cases hf.ty.variance with
@@ -192,16 +192,16 @@ theorem SubstHdrD.svarTrans (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {�
     (hΓ : Ctx.Le Γ Γ') {p : Variance} {a : String} (hf : WfDeclTyS D p T_d (.var a))
     {v w : Value} (d : SharedDTF D Δ Γ' v w) :
     (.covariant ≤ p → w = (Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs →
-       v.LCv [] → ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] →
+       v.Closed → ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
        SharedDTF D Δ Γ' v ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
     (.contravariant ≤ p → w = (Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-       v.LCv [] → ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] →
+       v.Closed → ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
        SharedDTF D Δ Γ' v ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
     (.covariant ≤ p → v = (Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-       ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] → w.LCv [] →
+       ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → w.Closed →
        SharedDTF D Δ Γ' ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
     (.contravariant ≤ p → v = (Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs →
-       ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] → w.LCv [] →
+       ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w.Closed →
        SharedDTF D Δ Γ' ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
   cases hf.ty.variance with
   | @var _ _ _ _ _ i hi heq hname hle =>
@@ -780,22 +780,22 @@ theorem SubstHdrD.ofPositional {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d 
     (hpost : ∀ j (hj : j < τs.length), G j = true →
       Variance.covariant ≤ T_d.tyVarVariance j →
       ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
-        w.LCv [] → (τs'[j]'(hlenτ ▸ hj)).LCv [] →
+        w.Closed → (τs'[j]'(hlenτ ▸ hj)).Closed →
         SubtypeDTF D Δ Γ' Α w τs[j] → SubtypeDTF D Δ Γ' Α w (τs'[j]'(hlenτ ▸ hj)))
     (hpostRev : ∀ j (hj : j < τs.length), G j = true →
       Variance.contravariant ≤ T_d.tyVarVariance j →
       ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
-        w.LCv [] → τs[j].LCv [] →
+        w.Closed → τs[j].Closed →
         SubtypeDTF D Δ Γ' Α w (τs'[j]'(hlenτ ▸ hj)) → SubtypeDTF D Δ Γ' Α w τs[j])
     (hpre : ∀ j (hj : j < τs.length), G j = true →
       Variance.covariant ≤ T_d.tyVarVariance j →
       ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
-        τs[j].LCv [] → w.LCv [] →
+        τs[j].Closed → w.Closed →
         SubtypeDTF D Δ Γ' Α (τs'[j]'(hlenτ ▸ hj)) w → SubtypeDTF D Δ Γ' Α τs[j] w)
     (hpreRev : ∀ j (hj : j < τs.length), G j = true →
       Variance.contravariant ≤ T_d.tyVarVariance j →
       ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
-        (τs'[j]'(hlenτ ▸ hj)).LCv [] → w.LCv [] →
+        (τs'[j]'(hlenτ ▸ hj)).Closed → w.Closed →
         SubtypeDTF D Δ Γ' Α τs[j] w → SubtypeDTF D Δ Γ' Α (τs'[j]'(hlenτ ▸ hj)) w)
     (hscomp : ∀ j (hj : j < τs.length),
       SharedVDTF.Comp D Δ Γ (T_d.tyVarVariance j) τs[j] (τs'[j]'(hlenτ ▸ hj))) :

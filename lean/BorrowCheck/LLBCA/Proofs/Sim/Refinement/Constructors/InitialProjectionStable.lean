@@ -82,10 +82,10 @@ theorem ConstructorRefines.project_loan_pathRec
       | some b =>
           cases hb
           obtain ⟨c, hc, hcurrent, rebuild⟩ :=
-            hold.resBorrow_initial_projectionRec (hp.wellFormedL hw.toL) (hp.wellFormedV hw).1
+            hold.resBorrow_initial_projectionRec (hp.wellFormedL hw.toL) (hp.wellFormedV hw).toLCv
               (LftLiveOptV_free.mp hli.unfoldStep.2.1)
           obtain ⟨c', hc', hnewCurrent, rebuild'⟩ :=
-            hnew.resBorrow_initial_projectionRec hw.toL hw.1 (LftLiveOptV_free.mp hl.unfoldStep.2.1)
+            hnew.resBorrow_initial_projectionRec hw.toL hw.toLCv (LftLiveOptV_free.mp hl.unfoldStep.2.1)
           have he : c = c' := Option.some.inj
             (hc.symm.trans (hp.borrowCurrent_eq.symm.trans hc'))
           subst c'

@@ -15,7 +15,7 @@ namespace BorrowCheck.BC
 def SourceConstructorRefines.Pullback (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (base target : Value) : Prop :=
   ∀ {initial source : Value}, initial.WellFormedV D Δ → initial.Closed →
-    initial.AllValidLifetimes Γ → base.AllValidLifetimes Γ → base.LCv [] →
+    initial.AllValidLifetimes Γ → base.AllValidLifetimes Γ → base.Closed →
     source.AllValidLifetimes Γ → AccessCoherent D Δ Γ source →
     SharedSubtype D Δ Γ initial base → SharedSubtype D Δ Γ source initial →
     SharedSubtype D Δ Γ source target →
@@ -35,7 +35,7 @@ theorem SourceConstructorRefines.pullback_legacy
     (hD : D.WellFormed) (h : ConstructorRefines D base target) :
     Pullback D Δ Γ base target := by
   intro initial source hw hicl hli hlb hbc hls hco hb hs ht
-  obtain ⟨ζ, hc, hv, ht⟩ := hb.constructor_pullback hD hw hicl hli hlb hbc h hs ht
+  obtain ⟨ζ, hc, hv, ht⟩ := hb.constructor_pullback hD hw hicl hli hlb (Value.ClosedIn.toLCv hbc) h hs ht
   exact ⟨ζ, .legacy hc, hv, ht⟩
 
 theorem SourceConstructorRefines.pullback_trans
@@ -64,7 +64,7 @@ theorem SourceConstructorRefines.pullback_reserved
     (h : SourceConstructorRefines D Γ old new) (ih : Pullback D Δ Γ old new)
     (hw : initial.WellFormedV D Δ) (hicl : initial.Closed) (hli : initial.AllValidLifetimes Γ)
     (hlb : (Value.resLoan (some a) p old (some b) f).AllValidLifetimes Γ)
-    (hbc : (Value.resLoan (some a) p old (some b) f).LCv [])
+    (hbc : (Value.resLoan (some a) p old (some b) f).Closed)
     (hls : source.AllValidLifetimes Γ) (hco : AccessCoherent D Δ Γ source)
     (hbase : SharedSubtype D Δ Γ initial (.resLoan (some a) p old (some b) f))
     (hold : SharedSubtype D Δ Γ source initial)
@@ -153,7 +153,7 @@ private theorem pullback_initial_loans
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {base target initial source : Value}
     (hD : D.WellFormed) (hhead : base.ConstructorHead)
     (direct : ∀ {initial source : Value}, initial.WellFormedV D Δ → initial.Closed →
-      initial.AllValidLifetimes Γ → base.AllValidLifetimes Γ → base.LCv [] →
+      initial.AllValidLifetimes Γ → base.AllValidLifetimes Γ → base.Closed →
       source.AllValidLifetimes Γ → AccessCoherent D Δ Γ source →
       SharedSubtype D Δ Γ initial base → SharedSubtype D Δ Γ source initial →
       SharedSubtype D Δ Γ source target →
@@ -163,7 +163,7 @@ private theorem pullback_initial_loans
       ∃ ζ, SourceConstructorRefines D Γ initial ζ ∧ SharedSubtype D Δ Γ source ζ ∧
         SharedSubtype D Δ Γ ζ target)
     (hw : initial.WellFormedV D Δ) (hicl : initial.Closed) (hli : initial.AllValidLifetimes Γ)
-    (hlb : base.AllValidLifetimes Γ) (hbc : base.LCv [])
+    (hlb : base.AllValidLifetimes Γ) (hbc : base.Closed)
     (hls : source.AllValidLifetimes Γ)
     (hco : AccessCoherent D Δ Γ source)
     (hbase : SharedSubtype D Δ Γ initial base) (hold : SharedSubtype D Δ Γ source initial)
@@ -423,7 +423,7 @@ theorem SourceConstructorRefines.pullback_tuple
     (values_closed_mem hicl _ (List.getElem_mem hii))
     (Values.AllValidLifetimes.getElem hli.unfoldStep i hii)
     (Values.AllValidLifetimes.getElem hlb.unfoldStep i hi)
-    (Values.LCv_iff.mp hbc _ (List.getElem_mem hi))
+    (Values.LC_iff.mp hbc _ (List.getElem_mem hi))
     (Values.AllValidLifetimes.getElem hslive.unfoldStep i his)
     (hsc.tuple_field his hslive.unfoldStep) (hb i hii) (hs.get (i := i) his hii) hnewi
   refine ⟨_, .tuple_at hii hc, .transRule hn
@@ -480,7 +480,7 @@ theorem SourceConstructorRefines.pullback_cons
       (values_closed_mem hicl'.2 _ (List.getElem_mem hii))
       (Values.AllValidLifetimes.getElem hlin.unfoldStep i hii)
       (Values.AllValidLifetimes.getElem hlb.unfoldStep i hi)
-      (Values.LCv_iff.mp hbc _ (List.getElem_mem hi))
+      (Values.LC_iff.mp hbc.2 _ (List.getElem_mem hi))
       (Values.AllValidLifetimes.getElem hslive.unfoldStep i his)
       (hsc.cons_field his hslive.unfoldStep) (hbfields.get (i := i) hii hi)
       (hsfields.get (i := i) his hii) hn
@@ -593,7 +593,7 @@ theorem SharedSubtypeVT.source_constructor_pullback
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v)
     (hw : initial.WellFormedV D Δ.toBC) (hli : initial.AllValidLifetimes Γ)
-    (hlb : base.AllValidLifetimes Γ) (hbc : base.LCv [])
+    (hlb : base.AllValidLifetimes Γ) (hbc : base.Closed)
     (hbase : BC.SharedSubtype D Δ.toBC Γ initial base)
     (hctor : BC.SourceConstructorRefines D Γ base target)
     (hold : SharedSubtypeVT D Δ Γ v initial) (hnew : SharedSubtypeVT D Δ Γ v target) :

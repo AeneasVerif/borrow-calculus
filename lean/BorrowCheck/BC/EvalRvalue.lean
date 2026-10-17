@@ -414,8 +414,7 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
         τ_j.isMoveable D Δ) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
         Forgettable D Δ Γ' ∅ false τ_j) →
-      (∀ j τ_j, τs[j]? = some τ_j → f_d.callableClause j = true →
-        τ_j.Callable D Δ Γ) →
+      (∀ τ_j ∈ τs, τ_j.Callable D Δ Γ) →
       τ_fn.Callable D Δ Γ →
       τ = τ_fn →
       Ω' = Ω →

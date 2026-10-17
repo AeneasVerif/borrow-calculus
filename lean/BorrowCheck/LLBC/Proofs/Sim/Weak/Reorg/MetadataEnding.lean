@@ -73,10 +73,11 @@ private theorem weak_adt_from_ctor {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- `wellFormedL_compat`, plus the preservation of well-formedness
     (`endLifetimes_wellFormedBC`). -/
 private theorem endLifetimes_wf3 {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {τ τ' : BC.Value} (hD : D.WellFormed) (h : τ.EndLifetimes D Γ τ') :
+    {τ τ' : BC.Value} (hD : D.WellFormed) (h : τ.EndLifetimes D Γ τ')
+    (hc : τ.Closed := by lcv_close) :
     (τ.WellFormedL D Δ ↔ τ'.WellFormedL D Δ) ∧ (τ.WellFormedL D Δ → BC.Compat D τ τ') ∧
       (τ.WellFormed D Δ → τ'.WellFormed D Δ) :=
-  ⟨(h.wellFormedL_compat hD).1, (h.wellFormedL_compat hD).2,
+  ⟨(h.wellFormedL_compat hD hc).1, (h.wellFormedL_compat hD hc).2,
     endLifetimes_wellFormedBC hD h⟩
 
 theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -300,7 +301,7 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       have hd : (Value.adt T n false (some αs') ts' vs').CtorDeclared D := by
         intro T' tag cons as ts'' vs'' he
         exact hwhole.declared (OperandPreservation.Declared.of_weak hweak) (.base rfl he.symm)
-      refine weak_adt_from_ctor hD hc (by simp) hd ?_ ?_
+      refine weak_adt_from_ctor hD hc.toL (by simp) hd ?_ ?_
       rotate_left
       · intro τ hτ
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
@@ -323,7 +324,7 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       have hd : (Value.adt T n true none ts' vs').CtorDeclared D := by
         intro T' tag cons as ts'' vs'' he
         exact hwhole.declared (OperandPreservation.Declared.of_weak hweak) (.base rfl he.symm)
-      refine weak_adt_from_ctor hD hc (by simp) hd ?_ ?_
+      refine weak_adt_from_ctor hD hc.toL (by simp) hd ?_ ?_
       rotate_left
       · intro τ hτ
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
@@ -624,8 +625,10 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π_b, β₀, β, tp₀, tp, vc, hb, hc⟩ := hs.mlToMb h₀
     obtain ⟨vb, hb', heb⟩ := h.read hb
     obtain ⟨tp₀', tp', vc', rfl, htp, hvc⟩ := heb.mutable_heads
-    have hcf := (htf.wellFormedL_compat hs.declsWf).2 ((hs.read h₀).1).toL
-    have hcp := (htp.wellFormedL_compat hs.declsWf).2 ((hs.read hb).2.2.1).toL
+    have hcf := (htf.wellFormedL_compat hs.declsWf (hs.read h₀).1.closed).2
+      ((hs.read h₀).1).toL
+    have hcp := (htp.wellFormedL_compat hs.declsWf (hs.read hb).2.2.1.closed).2
+      ((hs.read hb).2.2.1).toL
     exact ⟨π_b, β₀, β, tp₀', tp', vc', hb', hcf.symm.trans (hc.trans hcp)⟩
   · intro π ℓ β₀ β pin tp vc hr
     obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
@@ -633,8 +636,10 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π_l, vis, α₀, α, tf, ts, hl, hc⟩ := hs.mbToMl h₀
     obtain ⟨vl, hl', hel⟩ := h.read hl
     obtain ⟨tf', ts', rfl, htf⟩ := hel.mutable_heads
-    have hcf := (htf.wellFormedL_compat hs.declsWf).2 ((hs.read hl).1).toL
-    have hcp := (htp.wellFormedL_compat hs.declsWf).2 ((hs.read h₀).2.2.1).toL
+    have hcf := (htf.wellFormedL_compat hs.declsWf (hs.read hl).1.closed).2
+      ((hs.read hl).1).toL
+    have hcp := (htp.wellFormedL_compat hs.declsWf (hs.read h₀).2.2.1.closed).2
+      ((hs.read h₀).2.2.1).toL
     exact ⟨π_l, vis, α₀, α, tf', ts', hl', hcf.symm.trans (hc.trans hcp)⟩
   · intro π vis ℓ A α tf ts hr
     obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
@@ -642,7 +647,8 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π_b, β, tp₀, tp, tc₀, tc, vc, hb, hc⟩ := hs.cmlToCmb h₀
     obtain ⟨vb, hb', heb⟩ := h.read hb
     obtain ⟨tp'₀, tp', tc'₀, tc', vc', rfl, hvc⟩ := heb.mutable_heads
-    have hcf := (htf.wellFormedL_compat hs.declsWf).2 ((hs.read h₀).1).toL
+    have hcf := (htf.wellFormedL_compat hs.declsWf (hs.read h₀).1.closed).2
+      ((hs.read h₀).1).toL
     have hcc := hvc.weak_compat hs.declsWf (hs.read hb).2.2.1
       (hn.read (hb.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))))
     exact ⟨π_b, β, tp'₀, tp', tc'₀, tc', vc', hb', hcc.symm.trans (hc.trans hcf)⟩
@@ -652,7 +658,8 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π_l, vis, α, tf, ts, hl, hc⟩ := hs.cmbToCml h₀
     obtain ⟨vl, hl', hel⟩ := h.read hl
     obtain ⟨tf', ts', rfl, htf⟩ := hel.mutable_heads
-    have hcf := (htf.wellFormedL_compat hs.declsWf).2 ((hs.read hl).1).toL
+    have hcf := (htf.wellFormedL_compat hs.declsWf (hs.read hl).1.closed).2
+      ((hs.read hl).1).toL
     have hcc := hvc.weak_compat hs.declsWf (hs.read h₀).2.2.1
       (hn.read (h₀.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))))
     exact ⟨π_l, vis, α, tf', ts', hl', hcc.symm.trans (hc.trans hcf)⟩
@@ -668,8 +675,10 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         | resBorrow hv ht hp' hn' hts' hf₀' hf' =>
             subst vb
             cases ht
-            have hfl := (hf.wellFormedL_compat hs.declsWf).2 ((hs.read hl₀).2.2.2.2.1).toL
-            have hfb := (hf'.wellFormedL_compat hs.declsWf).2 ((hs.read hb₀).2.2.1).toL
+            have hfl := (hf.wellFormedL_compat hs.declsWf (hs.read hl₀).2.2.2.2.1.closed).2
+              ((hs.read hl₀).2.2.2.2.1).toL
+            have hfb := (hf'.wellFormedL_compat hs.declsWf (hs.read hb₀).2.2.1.closed).2
+              ((hs.read hb₀).2.2.1).toL
             exact hfl.symm.trans ((hs.rlRbCompat hl₀ hb₀).trans hfb)
         | lit hv ht | ifThenElse hv ht
         | var hv ht | tuple hv ht | mutLoan hv ht | mutBorrow hv ht
@@ -708,8 +717,10 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
             have hAeq := hl₀.det hl'
             injection hAeq with _ _ hAeq
             subst hAeq
-            have hfl := (hf.wellFormedL_compat hs.declsWf).2 ((hs.read hl₀).2.1).toL
-            have hfb := (hf'.wellFormedL_compat hs.declsWf).2 ((hs.read hb₀).2.1).toL
+            have hfl := (hf.wellFormedL_compat hs.declsWf (hs.read hl₀).2.1.closed).2
+              ((hs.read hl₀).2.1).toL
+            have hfb := (hf'.wellFormedL_compat hs.declsWf (hs.read hb₀).2.1.closed).2
+              ((hs.read hb₀).2.1).toL
             exact hfl.symm.trans ((hs.crlCrbCompat hl₀ hb₀).trans hfb)
         | lit hv ht | ifThenElse hv ht
         | var hv ht | tuple hv ht | mutLoan hv ht | mutBorrow hv ht

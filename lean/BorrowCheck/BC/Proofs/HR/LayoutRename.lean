@@ -260,7 +260,8 @@ theorem SubstOk.keep {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {F : Finset
         exact .assum (hcon _ hc)
     | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
     | deadLe hd => exact .deadLe (hdead' hd)
-  exact ⟨hlft, fun a hfa => by rw [lftDecl_tyArg]; exact .var rfl hfa⟩
+  exact ⟨hlft, fun a hfa => by rw [lftDecl_tyArg]; exact .var rfl hfa, by simp [lftDecl],
+    fun v hv => by simp at hv⟩
 
 /-- `keepIn F` only renames the layout annotations of a type whose other
     lifetimes lie in `F`. -/
@@ -283,18 +284,16 @@ theorem Subtype.keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     Subtype D Δ Γ' Α τ₀ τ₁ := by
   have hw₁ : τ₁.WellFormedL D Δ := (h.wellFormedL_iff hD).mp hw₀
   have hs := Subtype.substDecl hD h Γ' (SubstOk.keep (Δ := Δ) hF hcon hdead)
-    hw₀.arityOk hw₁.arityOk
+    (hw₀.toWF hc₀) (hw₁.toWF hc₁)
   rw [image_keepArgs hΑ, substDecl_keepArgs, substDecl_keepArgs] at hs
-  have hlc₀ : τ₀.LCv [] := Value.ClosedIn.toLCv hc₀
-  have hlc₁ : τ₁.LCv [] := Value.ClosedIn.toLCv hc₁
   have he₀ := Value.layoutEquivalent_keepIn hD hw₀ hc₀ h₀
   have he₁ := Value.layoutEquivalent_keepIn hD hw₁ hc₁ h₁
   have hw₀' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₀ hc₀
     (Value.LC_mapOptLifetimes _ τ₀ hc₀))).mp hw₀
   have hw₁' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₁ hc₁
     (Value.LC_mapOptLifetimes _ τ₁ hc₁))).mp hw₁
-  exact .transRule (he₀.subtypeRecV hD Δ Γ' Α hlc₀ hw₀ hw₀').1
-    (.transRule hs (he₁.subtypeRecV hD Δ Γ' Α hlc₁ hw₁ hw₁').2)
+  exact .transRule (he₀.subtypeRecV hD Δ Γ' Α hc₀ (by lcv_close) hw₀ hw₀').1
+    (.transRule hs (he₁.subtypeRecV hD Δ Γ' Α hc₁ (by lcv_close) hw₁ hw₁').2)
 
 /-- Shared subtyping, transported along `lftDecl F`. -/
 theorem SharedSubtype.keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -307,18 +306,16 @@ theorem SharedSubtype.keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     SharedSubtype D Δ Γ' τ₀ τ₁ := by
   have hw₁ : τ₁.WellFormedL D Δ := (h.wellFormedL_iff hD).mp hw₀
   have hs := SharedSubtype.substDecl hD h Γ' (SubstOk.keep (Δ := Δ) hF hcon hdead)
-    hw₀.arityOk hw₁.arityOk
+    (hw₀.toWF hc₀) (hw₁.toWF hc₁)
   rw [substDecl_keepArgs, substDecl_keepArgs] at hs
-  have hlc₀ : τ₀.LCv [] := Value.ClosedIn.toLCv hc₀
-  have hlc₁ : τ₁.LCv [] := Value.ClosedIn.toLCv hc₁
   have he₀ := Value.layoutEquivalent_keepIn hD hw₀ hc₀ h₀
   have he₁ := Value.layoutEquivalent_keepIn hD hw₁ hc₁ h₁
   have hw₀' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₀ hc₀
     (Value.LC_mapOptLifetimes _ τ₀ hc₀))).mp hw₀
   have hw₁' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw₁ hc₁
     (Value.LC_mapOptLifetimes _ τ₁ hc₁))).mp hw₁
-  exact .transRule ((he₀.subtypeRecV hD Δ Γ' ∅ hlc₀ hw₀ hw₀').1.toSharedRec hD hw₀)
-    (.transRule hs ((he₁.subtypeRecV hD Δ Γ' ∅ hlc₁ hw₁ hw₁').2.toSharedRec hD hw₁'))
+  exact .transRule ((he₀.subtypeRecV hD Δ Γ' ∅ hc₀ (by lcv_close) hw₀ hw₀').1.toSharedRec hD hw₀)
+    (.transRule hs ((he₁.subtypeRecV hD Δ Γ' ∅ hc₁ (by lcv_close) hw₁ hw₁').2.toSharedRec hD hw₁'))
 
 /-- Forgettability, transported along `lftDecl F`. -/
 theorem Forgettable.keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -329,13 +326,12 @@ theorem Forgettable.keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (hτ : τ.lifetimes ⊆ F) (hw : τ.WellFormedL D Δ) (hc : τ.Closed)
     (h : Forgettable D Δ Γ Α inside τ) :
     Forgettable D Δ Γ' Α inside τ := by
-  have hs := Forgettable.substDecl hD h Γ' (SubstOk.keep (Δ := Δ) hF hcon hdead) hw.arityOk
+  have hs := Forgettable.substDecl hD h Γ' (SubstOk.keep (Δ := Δ) hF hcon hdead) (hw.toWF hc)
   rw [image_keepArgs hΑ, substDecl_keepArgs] at hs
-  have hlc : τ.LCv [] := Value.ClosedIn.toLCv hc
   have he := Value.layoutEquivalent_keepIn hD hw hc hτ
   have hw' := (Compat.wellFormedL_iff hD (Value.compat_mapOptLifetimesRec hD (keepIn F) hw hc
     (Value.LC_mapOptLifetimes _ τ hc))).mp hw
-  exact Forgettable.of_subtypeRecV hD hw hlc (he.subtypeRecV hD Δ Γ' Α hlc hw hw').1 hs
+  exact Forgettable.of_subtypeRecV hD hw hc (he.subtypeRecV hD Δ Γ' Α hc (by lcv_close) hw hw').1 hs
 
 end BorrowCheck.BC
 

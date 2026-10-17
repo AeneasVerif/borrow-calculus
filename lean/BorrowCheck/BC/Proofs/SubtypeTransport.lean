@@ -1058,16 +1058,20 @@ theorem SubstHdrT.ofPositional (hD : D.WellFormed) {Γ : LftCtx} {T_d : TypeDecl
     refine SubstHdr.ofPositional hndl hndt hwf hlenα hα hlenτ ?_ ?_ ?_ ?_
     · exact fun j hj hp _ _ hΓ h =>
         SharedSubtype.transRule h
-          ((((hτ j hj).of_le hp).out_cov.toSharedRec hD (hwfj j hj)).mono hΓ)
+          ((((hτ j hj).of_le hp).out_cov.toSharedRec hD (hwfj j hj)
+            (hwf.closed _ (List.getElem_mem hj))).mono hΓ)
     · exact fun j hj hp _ _ hΓ h =>
         SharedSubtype.transRule h
-          ((((hτ j hj).of_le hp).out_contra.toSharedRec hD (hwfj' j (by omega))).mono hΓ)
+          ((((hτ j hj).of_le hp).out_contra.toSharedRec hD (hwfj' j (by omega))
+            (hwf.closed' _ (List.getElem_mem (by omega)))).mono hΓ)
     · exact fun j hj hp _ _ hΓ h =>
         SharedSubtype.transRule
-          ((((hτ j hj).of_le hp).out_cov.toSharedRec hD (hwfj j hj)).mono hΓ) h
+          ((((hτ j hj).of_le hp).out_cov.toSharedRec hD (hwfj j hj)
+            (hwf.closed _ (List.getElem_mem hj))).mono hΓ) h
     · exact fun j hj hp _ _ hΓ h =>
         SharedSubtype.transRule
-          ((((hτ j hj).of_le hp).out_contra.toSharedRec hD (hwfj' j (by omega))).mono hΓ) h
+          ((((hτ j hj).of_le hp).out_contra.toSharedRec hD (hwfj' j (by omega))
+            (hwf.closed' _ (List.getElem_mem (by omega)))).mono hΓ) h
   · intro j hj hp Γ' Α w hΓ h
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).2]

@@ -1349,7 +1349,7 @@ private theorem Value.WellFormed.fnPtr_addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · -- the (*) conditions in the larger context
     rw [FnPtrStar.ofValid hτv']
     obtain ⟨-, hcall, hγcl⟩ := hstar
-    refine ⟨hτv', fun j τ hj hc => BC.Value.CallableAt.ctxMono hlive (hcall j τ hj hc), ?_⟩
+    refine ⟨hτv', fun τ hτ => BC.Value.CallableAt.ctxMono hlive (hcall τ hτ), ?_⟩
     intro n C₀ τs_fn τ' heq γ hγ j τ_j hj
     have hγα : γ ≠ α := fun he => hγ.1 (he ▸ Finset.mem_insert_self _ _)
     have hγ₀ : Γ.fresh γ := BC.LftCtx.fresh_iff.mpr (fun h' => hγ.1 (hlive γ h'))

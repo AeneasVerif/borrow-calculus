@@ -128,7 +128,7 @@ theorem Env.EndLifetimes.substSymbols {D : DeclCtx} {Γ : LftCtx}
 
 theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} (h : v.Endable D Δ Γ) (hD : D.WellFormed)
-    (hw : v.WellFormedL D Δ) (hc : v.LCv []) (ρ : SymbolId → SymbolId) :
+    (hw : v.WellFormedL D Δ) (hc : v.Closed) (ρ : SymbolId → SymbolId) :
     (v.substSymbols ρ).Endable D Δ Γ := by
   have hρ : ∀ {Δ : TyVarCtx} {τ : Value}, τ.WellFormedL D Δ → τ.LCv [] →
       Compat D τ (τ.substSymbols ρ) := fun hw hl => hw.compat_substSymbols hl ρ
@@ -144,7 +144,7 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   | @tuple v τs hv hs ih =>
       subst hv
       simp only [Value.WellFormedL.tuple_iff] at hw
-      simp only [Value.LCv, Values.LCv_iff] at hc
+      simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
       simp only [Value.substSymbols]
       refine .tuple rfl fun i hi => ?_
       have hi' : i < τs.length := by simpa only [List.length_map] using hi
@@ -153,7 +153,7 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   | mutBorrow hv hd hs ih =>
       subst hv
       simp only [Value.WellFormedL.mutBorrow_iff] at hw
-      simp only [Value.LCv] at hc
+      simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substSymbols]
       exact .mutBorrow rfl
         (fun hdead => (hd hdead).substSymbols_of_compatRec hD hρ hw.2.2 hc.2.2 hc.2.1)
@@ -165,34 +165,33 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   | mutLoan hv hs ih =>
       subst hv
       simp only [Value.WellFormedL.mutLoan_iff] at hw
-      simp only [Value.LCv] at hc
+      simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substSymbols]
       exact .mutLoan rfl (ih hw hc.2)
   | shrLoan hv hs ih =>
       subst hv
       simp only [Value.WellFormedL.shrLoan_iff] at hw
-      simp only [Value.LCv] at hc
+      simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substSymbols]
       exact .shrLoan rfl (ih hw hc.2)
   | resBorrow hv hp hd ih =>
       subst hv
       simp only [Value.WellFormedL.resBorrow_iff] at hw
-      simp only [Value.LCv] at hc
+      simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substSymbols]
       exact .resBorrow rfl (ih hw.2.1 hc.2.1)
         (fun hdead => (hd hdead).substSymbols_of_compatRec hD hρ hw.2.1 hc.2.1 hc.2.2.2)
   | @resLoan v α β τ_p τ_c τ_f hv hsc hsf hd ihc ihf =>
       subst hv
       simp only [Value.WellFormedL.resLoan_iff] at hw
-      simp only [Value.LCv] at hc
+      simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substSymbols]
       refine .resLoan rfl (ihc hw.2.2.2.1 hc.2.2.1) (ihf hw.2.2.2.2 hc.2.2.2.2) ?_
       intro hdead
       have hwm : (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c).WellFormedL D Δ :=
         Value.WellFormedL.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩
-      have hcm : (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c).LCv [] := by
-        simp only [Value.LCv]
-        exact ⟨hc.1, hc.2.1, hc.2.2.1⟩
+      have hcm : (Value.mutBorrow (α >>= fun a => pure (LftVar.free a)) τ_p τ_c).Closed :=
+        ⟨hc.1, hc.2.1, hc.2.2.1⟩
       have hf := Forgettable.of_subtypeRecV (inside := false) hD hwm hcm (hd hdead) (.bot rfl)
       have hf' := hf.substSymbols_of_compatRec hD hρ hwm hcm
       simp only [Value.substSymbols] at hf'
@@ -200,7 +199,7 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   | box hv hs ih =>
       subst hv
       simp only [Value.WellFormedL.box_iff] at hw
-      simp only [Value.LCv] at hc
+      simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substSymbols]
       exact .box rfl (ih hw hc)
   | bot hv =>
@@ -223,7 +222,7 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       have hj' : j < τs.length := by simpa only [List.length_map] using hj
       simpa only [List.getElem_map] using
         ih j hj' hfj ((Value.WellFormedL.adt_iff.mp hw).2 _ (List.getElem_mem hj'))
-          (Values.LCv_iff.mp hc.2 _ (List.getElem_mem hj'))
+          (Values.LC_iff.mp hc.2 _ (List.getElem_mem hj'))
   | @cons v T n τs υs hv hs ih =>
       subst hv
       simp only [Value.substSymbols]
@@ -231,7 +230,7 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       have hk' : k < υs.length := by simpa only [List.length_map] using hk
       simpa only [List.getElem_map] using
         ih k hk' ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk'))
-          (Values.LCv_iff.mp hc _ (List.getElem_mem hk'))
+          (Values.LC_iff.mp hc.2 _ (List.getElem_mem hk'))
   | symbolic hv =>
       subst hv
       simp only [Value.substSymbols]
@@ -239,7 +238,7 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   | ifThenElse hv h₀ h₁ ih₀ ih₁ =>
       subst hv
       simp only [Value.WellFormedL.ifThenElse_iff] at hw
-      simp only [Value.LCv] at hc
+      simp only [Value.Closed, Value.ClosedIn] at hc
       simp only [Value.substSymbols]
       exact .ifThenElse rfl (ih₀ hw.2.1 hc.1) (ih₁ hw.2.2 hc.2)
 
@@ -247,11 +246,11 @@ theorem Value.Endable.substSymbols {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} (h : v.Endable D Δ Γ) (hD : D.WellFormed)
     (hw : v.WellFormed D Δ) (ρ : SymbolId → SymbolId) :
     (v.substSymbols ρ).Endable D Δ Γ :=
-  h.substSymbolsRec hD hw.toL (Value.ClosedIn.toLCv hw.closed) ρ
+  h.substSymbolsRec hD hw.toL hw.closed ρ
 
 theorem Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} (h : Endable D Δ Γ Ω) (hD : D.WellFormed)
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedL D Δ) (hc : ∀ p ∈ Ω.bindings, p.2.LCv [])
+    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedL D Δ) (hc : ∀ p ∈ Ω.bindings, p.2.Closed)
     (ρ : SymbolId → SymbolId) :
     Endable D Δ Γ (Ω.substSymbols ρ) := by
   intro p hp

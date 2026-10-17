@@ -1337,7 +1337,7 @@ private theorem BC.Subtype.alpha_free_of_copy {Δ Δc : BC.TyVarCtx} {Γ : BC.Lf
     {Α : BC.LftSet} {μ τ : BC.Value}
     (hD : D.WellFormed)
     (h : BC.Subtype D Δ Γ Α μ τ)
-    (hwfμ : BC.Value.WellFormedL D Δ μ) (hlμ : μ.LCv []) (hlτ : τ.LCv [])
+    (hwfμ : BC.Value.WellFormedL D Δ μ) (hlμ : μ.Closed) (hlτ : τ.Closed)
     (hshape : BCCopyShape μ)
     (hcopy : BC.Copyable Δc τ)
     (hfrozen : BC.Value.AllFrozen Γ τ) :
@@ -2159,10 +2159,8 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
               BC.Subtype.alpha_free_of_copy hD
                 (BC.Subtype.trans hback.of_empty_alpha hsub)
                 (htoTarget ▸ htargetInnerWf.toBC)
-                (toBC_allLive (htargetInnerWf.weak hD)
-                  (htargetInv.allLive (.anon, targetInner) (by simp [Env.consAnon]))
-                  htoTarget).toLCv
-                (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hwfτc.1))
+                (htoTarget ▸ htargetInnerWf.toBC_closed)
+                (BC.Value.WellFormed.closed _ hwfτc.1)
                 (BC.Copy.copyShape hcopyBC) hcopyable
                 (hwf.tyVarsWf.frozen hlookup)
           have htargetForget : TyVarForget Δ name →
@@ -2174,7 +2172,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
             exact Forgettable.of_toBC hD htargetInnerWf htargetVal htoTarget
               (BC.Subtype.forgettable_leftRec hD
                 (htoTarget ▸ htargetInnerWf.toBC)
-                (htoTarget ▸ (toBC_allLive (htargetInnerWf.weak hD) htargetVal rfl).toLCv)
+                (htoTarget ▸ htargetInnerWf.toBC_closed)
                 hback hbcSrc)
           have htargetWf :
               (Value.var name targetInner).WellFormed D Δ Γ ∅ :=
@@ -3172,6 +3170,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst_vars
       cases hcp with
       | lit | var | shrBorrow | tuple | shrLoan | symbolic | ifThenElse | fnPtr => simp_all
+
 /-- Copy introduces no new semantic symbols. Layout annotations are untouched
 by `substSymbols` on both sides. -/
 theorem copy_substSymbols_eq_of_source_eq {Δ : BC.TyVarCtx}

@@ -40,7 +40,7 @@ theorem FunDecl.sig_wellFormed {D : DeclCtx} (hD : D.WellFormed) {f : String} {f
     have hτwf' : τ.WellFormed D f_d.binders.boundTyVarCtx :=
       (Value.WellFormed.names_congr (FunDecl.binders_boundTyVarCtx_names f_d) τ).mpr hτwf
     exact Value.WellFormed.substDecl hD (fun _ hα => LftVar.closed_of_mem_map_ofOpt hα)
-      (by simpa [FunDecl.binders] using hlτ.symm) hwτ hτwf' hτwf'.arityOk
+      (by simpa [FunDecl.binders] using hlτ.symm) hwτ hτwf'
   rw [FunDecl.sig, Value.WellFormed.fnPtr_iff]
   refine ⟨βs, rfl, ?_, fun τ' hτ' => ?_, ?_⟩
   · rw [LftOptConstraint.openBody_closeBody]

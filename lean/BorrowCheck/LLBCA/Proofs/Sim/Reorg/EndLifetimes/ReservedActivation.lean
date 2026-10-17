@@ -295,14 +295,14 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hn := hmk hb
       exact (transportForgettableBackward hD hn hnv rfl
         (BC.Subtype.forgettable_leftRec hD hn.toBC
-          (toBC_allLive (hn.weak hD) hnv rfl).toLCv hsub.of_empty_alpha
+          hn.toBC_closed hsub.of_empty_alpha
           ((hforget.change_alpha (fun _ _ => Or.inl rfl)).toBC hb))).change_alpha
         (fun _ _ => Or.inl rfl)
     · exact (hd.not_live ((Γ.killSet Alpha).frozenLive hfr.1)).elim
     · have hn := (hmk hb).change_alpha hret
       exact transportForgettableBackward hD hn hnv rfl
         (BC.Subtype.forgettable_leftRec hD hn.toBC
-          (toBC_allLive (hn.weak hD) hnv rfl).toLCv hsub.of_empty_alpha (hforget.toBC hb))
+          hn.toBC_closed hsub.of_empty_alpha (hforget.toBC hb))
 
 theorem Env.ReorgInvariant.resBorrow_cyclic_step {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}

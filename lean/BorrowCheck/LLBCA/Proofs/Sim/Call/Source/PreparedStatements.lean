@@ -126,7 +126,7 @@ theorem Value.LayoutEquivalent.endableRec {D : DeclCtx} {v w : Value}
         .bot rfl rfl ((hmb.subtypeV hD Δ .empty ∅ hvm hwm).1.toCompatRec hD hvm.toL)
       have hms := hmb.subtypeV hD Δ Γ ∅ hvm hwm
       have hvb : WellFormedV D Δ (.bot (.mutBorrow (LftVar.ofOpt a) p c)) :=
-        Value.WellFormedV.bot_iff.mpr hvm.toL
+        Value.WellFormedV.bot_iff.mpr hvm
       have hwb : WellFormedL D Δ (.bot (.mutBorrow (LftVar.ofOpt a) p' c')) :=
         Value.WellFormedL.bot_iff.mpr hwm
       have hbs := hb.subtypeV hD Δ Γ ∅ hvb hwb
@@ -846,7 +846,7 @@ theorem env_wellFormed_subst
     ∀ p ∈ (substEnv σ Ω).bindings, p.2.WellFormedV D Δ' := by
   intro p hp
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-  exact LLBCA.Call.subst_wellFormedV_of_full hD hσ q.2 (hw q hq)
+  exact LLBCA.Call.subst_wellFormedV_of_full hσ q.2 (hw q hq)
 
 /-- Instantiating a symbol-free type by a symbol-free substitution yields a
     symbol-free type. -/
@@ -877,11 +877,11 @@ theorem compat_instantiateRenamed
     BC.Compat D (instantiateValueWithSymbols ν σ (v.substSymbols ρ))
       (instantiateValueWithSymbols ν σ (w.substSymbols ρ)) := by
   let θ : SymbolId → SymbolId := η.symm ∘ ρ
-  have hcθ := hc.substSymbolsRec hv.2 hw.2 hv.1 hw.1 θ
+  have hcθ := hc.substSymbolsRec hv.2 hw.2 hv.1.toLCv hw.1.toLCv θ
   have hcσ := compat_subst (σ := σ) hD (hv.substSymbols θ).toL.arityOk hcθ
-  have hvσ := subst_wellFormedV_of_full hD hσ _ (hv.substSymbols θ)
-  have hwσ := subst_wellFormedV_of_full hD hσ _ (hw.substSymbols θ)
-  have hcη := hcσ.substSymbolsRec hvσ.2 hwσ.2 hvσ.1 hwσ.1 η
+  have hvσ := subst_wellFormedV_of_full hσ _ (hv.substSymbols θ)
+  have hwσ := subst_wellFormedV_of_full hσ _ (hw.substSymbols θ)
+  have hcη := hcσ.substSymbolsRec hvσ.2 hwσ.2 hvσ.1.toLCv hwσ.1.toLCv η
   have hconj (v : BC.Value) :
       ((v.substSymbols θ).subst σ).substSymbols η =
         instantiateValueWithSymbols ν σ (v.substSymbols ρ) := by

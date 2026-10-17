@@ -157,7 +157,7 @@ private theorem namespace_image_wellFormed_live
   | named x =>
       simp only [Option.some.injEq] at he
       subst q
-      exact ⟨(hw.toBC_V hi.core.wellFormedAndLive.declsWf hl).substSymbols ν,
+      exact ⟨hw.toBC_V.substSymbols ν,
         (allValidLifetimes_substSymbols ν Γ v.toBC).mpr
           (toBC_allLive (hw.weak hi.core.wellFormedAndLive.declsWf) hl rfl)⟩
 

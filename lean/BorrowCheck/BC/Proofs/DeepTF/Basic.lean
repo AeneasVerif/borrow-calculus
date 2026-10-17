@@ -85,20 +85,21 @@ theorem SharedVDTF.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Va
 
 theorem SubtypeDTF.toCompat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeDTF D Δ Γ Α v₀ v₁)
-    (h₀ : v₀.WellFormedL D Δ) : Compat D v₀ v₁ :=
-  h.toSubtype.toCompatRec hD h₀
+    (h₀ : v₀.WellFormedL D Δ) (hc : v₀.Closed := by lcv_close) : Compat D v₀ v₁ :=
+  h.toSubtype.toCompatRec hD h₀ hc
 
 /-- `SubtypeDTF.toCompat` read from the target. -/
 theorem SubtypeDTF.toCompat_target {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeDTF D Δ Γ Α v₀ v₁)
-    (h₁ : v₁.WellFormedL D Δ) : Compat D v₀ v₁ :=
-  h.toSubtype.toCompatRec_target hD h₁
+    (h₁ : v₁.WellFormedL D Δ) (hc : v₁.Closed := by lcv_close) : Compat D v₀ v₁ :=
+  h.toSubtype.toCompatRec_target hD h₁ hc
 
 /-- Trans-free subtyping preserves recursive well-formedness. -/
 theorem SubtypeDTF.wellFormedL_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeDTF D Δ Γ Α v₀ v₁) :
+    {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeDTF D Δ Γ Α v₀ v₁)
+    (hc : v₀.Closed := by lcv_close) :
     v₀.WellFormedL D Δ ↔ v₁.WellFormedL D Δ :=
-  h.toSubtype.wellFormedL_iff hD
+  h.toSubtype.wellFormedL_iff hD hc
 
 /-! ### The composition package carried at variance-indexed premises
 
@@ -116,30 +117,30 @@ composes. -/
 def SubtypeVDTF.Comp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
     (a b : Value) : Prop :=
   (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {z : Value}, Ctx.Le Γ Γ' →
-      a.LCv [] → z.LCv [] → SubtypeDTF D Δ Γ' Α b z → SubtypeDTF D Δ Γ' Α a z) ∧
+      a.Closed → z.Closed → SubtypeDTF D Δ Γ' Α b z → SubtypeDTF D Δ Γ' Α a z) ∧
   (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
-      w.LCv [] → b.LCv [] → SubtypeDTF D Δ Γ' Α w a → SubtypeDTF D Δ Γ' Α w b) ∧
+      w.Closed → b.Closed → SubtypeDTF D Δ Γ' Α w a → SubtypeDTF D Δ Γ' Α w b) ∧
   (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {z : Value}, Ctx.Le Γ Γ' →
-      b.LCv [] → z.LCv [] → SubtypeDTF D Δ Γ' Α a z → SubtypeDTF D Δ Γ' Α b z) ∧
+      b.Closed → z.Closed → SubtypeDTF D Δ Γ' Α a z → SubtypeDTF D Δ Γ' Α b z) ∧
   (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
-      w.LCv [] → a.LCv [] → SubtypeDTF D Δ Γ' Α w b → SubtypeDTF D Δ Γ' Α w a)
+      w.Closed → a.Closed → SubtypeDTF D Δ Γ' Α w b → SubtypeDTF D Δ Γ' Α w a)
 
 /-- The composition package for a variance-indexed deep shared premise. -/
 def SharedVDTF.Comp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
     (a b : Value) : Prop :=
   (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {z : Value}, Ctx.Le Γ Γ' →
-      a.LCv [] → z.LCv [] → SharedDTF D Δ Γ' b z → SharedDTF D Δ Γ' a z) ∧
+      a.Closed → z.Closed → SharedDTF D Δ Γ' b z → SharedDTF D Δ Γ' a z) ∧
   (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-      w.LCv [] → b.LCv [] → SharedDTF D Δ Γ' w a → SharedDTF D Δ Γ' w b) ∧
+      w.Closed → b.Closed → SharedDTF D Δ Γ' w a → SharedDTF D Δ Γ' w b) ∧
   (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {z : Value}, Ctx.Le Γ Γ' →
-      b.LCv [] → z.LCv [] → SharedDTF D Δ Γ' a z → SharedDTF D Δ Γ' b z) ∧
+      b.Closed → z.Closed → SharedDTF D Δ Γ' a z → SharedDTF D Δ Γ' b z) ∧
   (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-      w.LCv [] → a.LCv [] → SharedDTF D Δ Γ' w b → SharedDTF D Δ Γ' w a)
+      w.Closed → a.Closed → SharedDTF D Δ Γ' w b → SharedDTF D Δ Γ' w a)
 
 /-- Compose the package on the left of a variance-indexed partner. -/
 private theorem SubtypeVDTF.Comp.compL {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {q : Variance} {a b c : Value}
-    (h : SubtypeVDTF.Comp D Δ Γ q a b) (hΓ : Ctx.Le Γ Γ') (ha : a.LCv []) (hc : c.LCv [])
+    (h : SubtypeVDTF.Comp D Δ Γ q a b) (hΓ : Ctx.Le Γ Γ') (ha : a.Closed) (hc : c.Closed)
     (g : SubtypeVDTF D Δ Γ' q b c) : SubtypeVDTF D Δ Γ' q a c := by
   cases g with
   | covariant g => exact .covariant (h.1 Variance.le_refl hΓ ha hc g)
@@ -151,7 +152,7 @@ private theorem SubtypeVDTF.Comp.compL {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : L
 /-- Compose the package on the right of a variance-indexed partner. -/
 private theorem SubtypeVDTF.Comp.compR {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {q : Variance} {a b c : Value}
-    (h : SubtypeVDTF.Comp D Δ Γ q a b) (hΓ : Ctx.Le Γ Γ') (hb : b.LCv []) (hc : c.LCv [])
+    (h : SubtypeVDTF.Comp D Δ Γ q a b) (hΓ : Ctx.Le Γ Γ') (hb : b.Closed) (hc : c.Closed)
     (g : SubtypeVDTF D Δ Γ' q c a) : SubtypeVDTF D Δ Γ' q c b := by
   cases g with
   | covariant g => exact .covariant (h.2.1 Variance.le_refl hΓ hc hb g)

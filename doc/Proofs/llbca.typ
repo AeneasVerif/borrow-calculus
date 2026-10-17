@@ -162,8 +162,8 @@ $exists #ov($beta$) #ov($kappa^?$). thin
 #ov($kappa^?$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length") and
 cal(D), #tobc($Delta$), Gamma tack.r
 #tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#ov($kappa^?$)$, $#ov($tau_j$)$) ssubtype tau_("fn",0)$
-where $n$ is the arity of the binder of $tau_("fn",0)$, and that this signature is callable
-(reading $emptyset$ as live in the type arguments). Finally, for
+where $n$ is the arity of the binder of $tau_("fn",0)$, and that this signature and the type
+arguments $#ov($tau_j$)$ are callable (reading $emptyset$ as live in both callability checks). Finally, for
 every lifetime $gamma$ fresh for $Gamma$, added below every live lifetime of $Gamma$
 (giving $Gamma_gamma$),
 some well-formed $gamma$-instances $#pemptyinst($gamma$, $tau_j$, $tau'_j$)$ of the type
@@ -2802,8 +2802,7 @@ judgement for both, there is no rule to state here.
         #pmoveable($cal(D)$, $Delta$, $tau_j$)
         quad forall j, thin #dat($f_d$, "forget", $j$) arrow.r.double
         #jforgetbc($cal(D)$, $Delta$, $Gamma'$, $emptyset$, $#kw("false")$, $tau_j$)$,
-      $forall j, thin #dat($f_d$, "callable", $j$) arrow.r.double
-        #pcallable($cal(D)$, $Delta$, $Gamma$, $tau_j$)$,
+      $forall j, thin #pcallable($cal(D)$, $Delta$, $Gamma$, $tau_j$)$,
       $#pcallable($cal(D)$, $Delta$, $Gamma$, $tau_"fn"$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#efnptr($f$, $n$, $#ov($kappa_i$)$, $#ov($tau_j$)$)$,
         $#avfnptr($f$, $#ov($tau_j$)$, $tau_"fn"$, $tau_"fn"$)$, $Omega$)$,

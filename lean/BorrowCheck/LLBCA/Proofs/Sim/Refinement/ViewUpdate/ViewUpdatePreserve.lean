@@ -418,7 +418,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             have hcv := Value.AllValidLifetimes.write hsv.2.2.2.2.1 hw hnv
             have hf := transportForgettableBackward hD hwf' hcv rfl
               (BC.Subtype.forgettable_leftRec hD hwf'.toBC
-                (toBC_allLive (hwf'.weak hD) hcv rfl).toLCv
+                hwf'.toBC_closed
                 (hb.mono_alpha (Finset.empty_subset _)) hfc.change_alpha_inside)
             exact hf.change_alpha (fun _ _ => Or.inl rfl)
           · intro hh
@@ -539,7 +539,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hb := hw.subtype_back hr.toRead hback Γ Α
           have hcv := Value.AllValidLifetimes.write (w := inner) hsv hw hnv
           have hf := transportForgettableBackward hD hwf' hcv rfl
-            (BC.Subtype.forgettable_leftRec hD hwf'.toBC (toBC_allLive (hwf'.weak hD) hcv rfl).toLCv
+            (BC.Subtype.forgettable_leftRec hD hwf'.toBC hwf'.toBC_closed
               hb (hwf.1.toBC hwf.2.2.1))
           have hc := CompatType.subtype hD hwf.2.1 hs hwf.2.2.1.to_allowDead hwf'
           exact .botBotValue rfl rfl (.refl rfl) hs hf hc

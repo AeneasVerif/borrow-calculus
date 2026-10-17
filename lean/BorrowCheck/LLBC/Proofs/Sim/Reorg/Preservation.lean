@@ -289,7 +289,7 @@ private theorem coeLfts_eq_map (as : List (Option Lifetime)) :
 /-- Physical ADT fields retain their declared layout even when the BC view is folded. -/
 def Value.CtorWf (D : BC.DeclCtx) (δ : BC.TyVarCtx) (v : Value) : Prop :=
   ∀ {T tag cons αs ts vs}, v = .adt T tag cons αs ts vs →
-    (BC.Value.cons T tag ts (vs.map Value.toBC)).WellFormedL D δ
+    (BC.Value.cons T tag ts (vs.map Value.toBC)).WellFormedV D δ
 
 theorem Value.WellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
@@ -312,6 +312,9 @@ theorem Value.WellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     BC.Value.WellFormedL.adt_iff.mpr
       ⟨⟨T_d, hd, by simp, hτ.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
   have hcl : ∀ τ ∈ ts, τ.Closed := fun τ h => (hargs τ h).closed
+  refine ⟨⟨BC.Values.LC_iff.mpr hcl, BC.Values.LC_iff.mpr fun μ hμ => ?_⟩, ?_⟩
+  · obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hμ
+    exact hvalues.toBC_closed u hu
   refine BC.Value.WellFormedL.cons_iff.mpr ⟨(fun _x _hx => (hargs _x _hx).toL), ⟨T_d, hd, hτ.symm, hn, ?_, ?_⟩, ?_⟩
   · simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hlen.symm
   · intro i hi hi'
@@ -345,6 +348,9 @@ theorem Value.WeakWellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     BC.Value.WellFormedL.adt_iff.mpr
       ⟨⟨T_d, hd, by simp, hτ.symm⟩, (fun _x _hx => (hargs _x _hx).toL)⟩
   have hcl : ∀ τ ∈ ts, τ.Closed := fun τ h => (hargs τ h).closed
+  refine ⟨⟨BC.Values.LC_iff.mpr hcl, BC.Values.LC_iff.mpr fun μ hμ => ?_⟩, ?_⟩
+  · obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hμ
+    exact hvalues.toBC_closed u hu
   refine BC.Value.WellFormedL.cons_iff.mpr ⟨(fun _x _hx => (hargs _x _hx).toL), ⟨T_d, hd, hτ.symm, hn, ?_, ?_⟩, ?_⟩
   · simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hlen.symm
   · intro i hi hi'

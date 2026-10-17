@@ -224,23 +224,22 @@ private theorem shared_set_left
   · simp only [List.getElem_set, if_neg he]
     exact .refl rfl
 
-private theorem values_lcv_set {vs : List Value} {i : Nat} {new : Value}
-    (hvs : Values.LCv [] vs) (hn : new.LCv []) : Values.LCv [] (vs.set i new) := by
-  refine Values.LCv_iff.mpr fun v hv => ?_
+private theorem values_closed_set {vs : List Value} {i : Nat} {new : Value}
+    (hvs : Values.ClosedIn [] vs) (hn : new.Closed) : Values.ClosedIn [] (vs.set i new) := by
+  refine Values.LC_iff.mpr fun v hv => ?_
   rcases List.mem_or_eq_of_mem_set hv with hv | rfl
-  · exact Values.LCv_iff.mp hvs v hv
+  · exact Values.LC_iff.mp hvs v hv
   · exact hn
 
-/-- `SourceConstructorRefines.sharedSubtypeRec` and `SourceConstructorRefines.lcv`, proved
-    together: the middle of a transitive step is well formed outside the layout
-    annotations. -/
+/-- `SourceConstructorRefines.sharedSubtypeRec`, with the closedness of the
+    refined value (the middle of a transitive step must be well formed). -/
 private theorem SourceConstructorRefines.sharedSubtypeLCv
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
     (h : SourceConstructorRefines D Γ old new)
     (hD : D.WellFormed) (hw : old.WellFormedV D Δ) :
-    SharedSubtype D Δ Γ new old ∧ new.LCv [] := by
+    SharedSubtype D Δ Γ new old ∧ new.Closed := by
   induction h using SourceConstructorRefines.shapeRec with
-  | legacy h => exact ⟨h.sharedSubtypeRec hD hw, h.lcv hD hw⟩
+  | legacy h => exact ⟨h.sharedSubtypeRec hD hw, h.closedIn hD hw.toWF⟩
   | @resLoanCurrent a b p f old new ha hb h ih =>
       obtain ⟨hs, hl⟩ := ih (Value.WellFormedV.resLoan_iff.mp hw).2.2.2.1
       exact ⟨.resLoan (α := some a) (α' := some a) (β := some b) (β' := some b) rfl rfl
@@ -265,11 +264,11 @@ private theorem SourceConstructorRefines.sharedSubtypeLCv
       exact ⟨.shrLoan (α := a') (β := a') rfl rfl hs, ⟨hw.1.1, hl⟩⟩
   | tuple_at hi h ih =>
       obtain ⟨hs, hl⟩ := ih ((Value.WellFormedV.tuple_iff.mp hw) _ (List.getElem_mem hi))
-      exact ⟨.tuple rfl rfl (by simp) (shared_set_left hi hs), values_lcv_set hw.1 hl⟩
+      exact ⟨.tuple rfl rfl (by simp) (shared_set_left hi hs), values_closed_set hw.1 hl⟩
   | cons_at hi h ih =>
       obtain ⟨hs, hl⟩ := ih ((Value.WellFormedV.cons_iff.mp hw).2.2 _ (List.getElem_mem hi))
       exact ⟨.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) (shared_set_left hi hs),
-        values_lcv_set hw.1 hl⟩
+        ⟨hw.1.1, values_closed_set hw.1.2 hl⟩⟩
   | @resLoanFuture a p c old new h ih =>
       obtain ⟨a', rfl⟩ := LftVar.exists_monadLift_of_closed
         (Value.WellFormedV.resLoan_iff.mp hw).2.2.2.2.2.1
@@ -285,7 +284,7 @@ private theorem SourceConstructorRefines.sharedSubtypeLCv
         ⟨hw.1.1, hl, hw.1.2.2.1, hw.1.2.2.2⟩⟩
   | trans h₀ h₁ ih₀ ih₁ =>
       obtain ⟨hs₀, hl₀⟩ := ih₀ hw
-      obtain ⟨hs₁, hl₁⟩ := ih₁ ⟨hl₀, (hs₀.wellFormedL_iff hD).mpr hw.2⟩
+      obtain ⟨hs₁, hl₁⟩ := ih₁ ⟨hl₀, (hs₀.wellFormedL_iff hD hl₀).mpr hw.2⟩
       exact ⟨.transRule hs₁ hs₀, hl₁⟩
 
 theorem SourceConstructorRefines.sharedSubtypeRec
@@ -295,11 +294,11 @@ theorem SourceConstructorRefines.sharedSubtypeRec
     SharedSubtype D Δ Γ new old :=
   (h.sharedSubtypeLCv hD hw).1
 
-/-- `SourceConstructorRefines.closedIn` outside the layout annotations. -/
-theorem SourceConstructorRefines.lcv
+/-- A source-constructor refinement of a well-formed value is closed. -/
+theorem SourceConstructorRefines.closed
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
     (h : SourceConstructorRefines D Γ old new)
-    (hD : D.WellFormed) (hw : old.WellFormedV D Δ) : new.LCv [] :=
+    (hD : D.WellFormed) (hw : old.WellFormedV D Δ) : new.Closed :=
   (h.sharedSubtypeLCv hD hw).2
 
 /-- `SourceConstructorRefines.wellFormed` outside the layout annotations. -/
@@ -307,7 +306,7 @@ theorem SourceConstructorRefines.wellFormedV
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
     (h : SourceConstructorRefines D Γ old new)
     (hD : D.WellFormed) (hw : old.WellFormedV D Δ) : new.WellFormedV D Δ :=
-  ⟨h.lcv hD hw, ((h.sharedSubtypeRec hD hw).wellFormedL_iff hD).mpr hw.2⟩
+  ⟨h.closed hD hw, ((h.sharedSubtypeRec hD hw).wellFormedL_iff hD (h.closed hD hw)).mpr hw.2⟩
 
 theorem SourceConstructorRefines.initial_supportRec
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}
@@ -456,7 +455,7 @@ theorem SourceConstructorRefines.closedIn
       exact ⟨hc.1, ih (Value.WellFormed.resBorrow_iff.mp hw).2.1, hc.2.2.1, hc.2.2.2⟩
   | trans h₀ h₁ ih₀ ih₁ =>
       exact ih₁ (Value.WellFormed.iff_closed_L.mpr ⟨ih₀ hw,
-        ((h₀.sharedSubtypeRec (Γ := Γ) hD hw.toV).wellFormedL_iff hD).mpr hw.toL⟩)
+        ((h₀.sharedSubtypeRec (Γ := Γ) hD hw.toV).wellFormedL_iff hD (ih₀ hw)).mpr hw.toL⟩)
 
 /-- Source constructor refinement preserves well-formedness. -/
 theorem SourceConstructorRefines.wellFormed
@@ -464,7 +463,8 @@ theorem SourceConstructorRefines.wellFormed
     (h : SourceConstructorRefines D Γ old new)
     (hD : D.WellFormed) (hw : old.WellFormed D Δ) : new.WellFormed D Δ :=
   Value.WellFormed.iff_closed_L.mpr
-    ⟨h.closedIn hD hw, ((h.sharedSubtypeRec hD hw.toV).wellFormedL_iff hD).mpr hw.toL⟩
+    ⟨h.closedIn hD hw,
+      ((h.sharedSubtypeRec hD hw.toV).wellFormedL_iff hD (h.closedIn hD hw)).mpr hw.toL⟩
 
 theorem SourceConstructorRefines.sharedSubtype
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {old new : Value}

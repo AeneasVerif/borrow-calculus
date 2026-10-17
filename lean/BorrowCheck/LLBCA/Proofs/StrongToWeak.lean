@@ -129,43 +129,47 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · intros; rename_i hl
     obtain ⟨π_b, β₀, β, p₀, p, c, hb, hrel⟩ := h.mlToMb hl
     exact ⟨π_b, β₀, β, p₀, p, c, hb,
-      (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL).symm⟩
+      (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
+        ((hb.weak_value hbindings).2.2.1).closed).symm⟩
   · intros; rename_i hb
     obtain ⟨π_l, vis, α₀, α, f, ts, hl, hrel⟩ := h.mbToMl hb
     exact ⟨π_l, vis, α₀, α, f, ts, hl,
-      (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL).symm⟩
+      (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
+        ((hb.weak_value hbindings).2.2.1).closed).symm⟩
   · intros; rename_i hl
     obtain ⟨π_b, β, p₀, p, c₀, c, vc, hb, ht⟩ := h.cmlToCmb hl
     exact ⟨π_b, β, p₀, p, c₀, c, vc, hb,
-      BC.Subtype.toCompatRec h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC⟩
+      BC.Subtype.toCompatRec h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC
+        (hb.weak_value hbindings).2.2.1.toBC_closed⟩
   · intros; rename_i hb
     obtain ⟨π_l, vis, α, f, ts, hl, ht⟩ := h.cmbToCml hb
     exact ⟨π_l, vis, α, f, ts, hl,
-      BC.Subtype.toCompatRec h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC⟩
+      BC.Subtype.toCompatRec h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC
+        (hb.weak_value hbindings).2.2.1.toBC_closed⟩
   · intros; rename_i hl hb
     obtain ⟨π_b, res_b, α, β, p, f₀, f, ts, hb₀, hp, hf⟩ := h.rlToRb hl
     have hpath := h.borrowUnique hb hb₀ rfl rfl
     rw [hpath] at hb₀
     have he := hb.det hb₀
     cases he
-    exact (hf.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL).symm
+    exact (hf.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
+      ((hb.weak_value hbindings).2.2.1).closed).symm
   · intros; rename_i hl hb
     obtain ⟨π_b, β, f₀, f, p, ts, hb₀, ht, hf⟩ := h.crlToCrb hl
     have hpath := h.borrowUnique hb hb₀ rfl rfl
     rw [hpath] at hb₀
     have he := hb.det hb₀
     cases he
-    exact (hf.toCompatRec h.declsWf ((hb.weak_value hbindings).2.1).toL).symm
+    exact (hf.toCompatRec h.declsWf ((hb.weak_value hbindings).2.1).toL
+      ((hb.weak_value hbindings).2.1).closed).symm
 
-/-- The BC image of a well-formed LLBCα value with valid lifetimes is well
-    formed outside its layout annotations (`BC.Value.WellFormedV`). Full local
-    closedness may fail: layout annotations are only constrained up to
-    compatibility. -/
-theorem Value.WellFormed.toBC_V {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
-    {Α : BC.LftSet} {allow : Bool} {v : Value} (hD : D.WellFormed)
-    (hw : v.WellFormed D Δ Γ Α allow) (hv : Value.AllValidLifetimes Γ' v) :
+/-- The BC image of a well-formed LLBCα value is well formed
+    (`BC.Value.WellFormedV`). -/
+theorem Value.WellFormed.toBC_V {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {allow : Bool} {v : Value}
+    (hw : v.WellFormed D Δ Γ Α allow) :
     BC.Value.WellFormedV D Δ.toBC v.toBC :=
-  ⟨(toBC_allLive (hw.weak hD) hv rfl).toLCv, hw.toBC⟩
+  ⟨hw.toBC_closed, hw.toBC⟩
 
 /-- The BC image of a well-formed value with valid lifetimes is closed outside
     its layout annotations. -/

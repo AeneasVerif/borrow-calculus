@@ -131,12 +131,11 @@ theorem SubtypeTF.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem Subtype.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {source promise current selected : Value} {β : Lifetime}
     (hD : D.WellFormed) (hw : source.WellFormed D Δ)
-    (hl : (Value.mutBorrow (some β) promise current).LCv [])
     (h : Subtype D Δ Γ Α source (.mutBorrow (some β) promise current))
     (hβ : LftLive Γ β) (hproj : source.borrowCurrent = some selected) :
     Subtype D Δ Γ Α source (.mutBorrow (some β) promise selected) ∧
       Subtype D Δ Γ Α selected current := by
-  obtain ⟨hs, ht⟩ := (h.toTransFree hD hw hl).borrowCurrent hβ hproj
+  obtain ⟨hs, ht⟩ := (h.toTransFree hD hw).borrowCurrent hβ hproj
   exact ⟨hs.toSubtype, ht.toSubtype⟩
 
 /-- The index at which the loan-spine current projection of a borrow head is
@@ -219,13 +218,12 @@ theorem SubtypeTF.borrowCurrent_idx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem Subtype.borrowCurrent_idx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {source promise current selected : Value} {β : Lifetime}
     (hD : D.WellFormed) (hw : source.WellFormed D Δ)
-    (hl : (Value.mutBorrow (some β) promise current).LCv [])
     (h : Subtype D Δ Γ Α source (.mutBorrow (some β) promise current))
     (hβ : LftLive Γ β) (hproj : source.borrowCurrent = some selected) :
     Subtype D Δ Γ (source.currentIdx Γ Α) selected current ∧
       ∀ c', Subtype D Δ Γ (source.currentIdx Γ Α) selected c' →
         Subtype D Δ Γ Α source (.mutBorrow (some β) promise c') :=
-  (h.toTransFree hD hw hl).borrowCurrent_idx hβ hproj
+  (h.toTransFree hD hw).borrowCurrent_idx hβ hproj
 
 private def CurrentObservation (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (observer : Lifetime) (promise current : Value) : Value → Prop

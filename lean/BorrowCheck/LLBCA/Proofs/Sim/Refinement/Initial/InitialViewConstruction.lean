@@ -178,7 +178,8 @@ theorem EnvWrite.initialRefine
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hold := Env.wellFormed_read_at hwf.bindingsWf hborrow
-  have hwtype := (hsub.wellFormedL_iff hwf.declsWf).mpr hold.2.2.1.toL
+  have hwtype := (hsub.wellFormedL_iff hwf.declsWf
+    ((hsub.closed_iff hwf.declsWf).mpr hold.2.2.1.closed)).mpr hold.2.2.1.toL
   have hcurrent := BC.SharedSubtype.transRule hsub hold.2.1
   have hnewlive (Γ' : BC.LftCtx)
       (hal : (Value.shrBorrow ℓ α₀ τ₀ α τ).AllValidLifetimes Γ') :

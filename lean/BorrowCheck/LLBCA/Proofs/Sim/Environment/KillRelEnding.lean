@@ -306,6 +306,8 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
       match b with
       | .fnPtr m C' ss u =>
           obtain ⟨rfl, rfl, hrs, hr⟩ := hr
+          have hca₀ := hca
+          have hcb₀ := hcb
           simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.Values.LC_iff] at hca hcb
           obtain ⟨βs, hlen, hnd, hfr⟩ := BC.Lifetime.exists_fresh_list
             (Ξ.lifetimes ∪ (BC.Value.fnPtr n C ts t).allLifetimes ∪
@@ -322,8 +324,8 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
             fun β hβ h => hfr β hβ (Finset.mem_union_right _ h)
           simp only [BC.Value.allLifetimes, Finset.mem_union, not_or] at hfa hfb
           have hl : (βs.map some).length = n := by simp [hlen]
-          have hwa' := BC.Value.WellFormedL.fnPtr_open hD hwa (βs.map some) hl
-          have hwb' := BC.Value.WellFormedL.fnPtr_open hD hwb (βs.map some) hl
+          have hwa' := BC.Value.WellFormedL.fnPtr_open hD hwa hca₀ (βs.map some) hl
+          have hwb' := BC.Value.WellFormedL.fnPtr_open hD hwb hcb₀ (βs.map some) hl
           have hlen' : ts.length = ss.length := hrs.length
           have hcl : BC.LftVarConstraint.Closed (BC.LftVarConstraint.openBody (βs.map some) C) := by
             intro c hc

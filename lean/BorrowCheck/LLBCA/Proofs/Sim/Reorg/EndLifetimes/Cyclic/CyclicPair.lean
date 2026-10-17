@@ -1202,7 +1202,7 @@ private theorem Value.SharedTransform.cycleMutLoan {Δ : TyVarCtx} {Γ : BC.LftC
   have hshape :
       (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs).toBC.shape =
         (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC.shape :=
-    (hsub.toCompatRec hD htargetWf.toBC).toShape
+    (hsub.toCompatRec hD htargetWf.toBC htargetWf.toBC_closed).toShape
   exact {
     sourceWf := ⟨Α, hsourceWf⟩
     targetWf := ⟨Α, htargetWf⟩
@@ -1343,7 +1343,7 @@ private theorem Value.SharedTransform.cyclicPairBorrow {Δ : TyVarCtx}
   have hshape :
       (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c).toBC.shape =
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).toBC.shape :=
-    (hsub.toCompatRec hD htargetWf.toBC).toShape
+    (hsub.toCompatRec hD htargetWf.toBC htargetWf.toBC_closed).toShape
   exact {
     sourceWf := ⟨Α, hsourceWf⟩
     targetWf := ⟨Α, htargetWf⟩

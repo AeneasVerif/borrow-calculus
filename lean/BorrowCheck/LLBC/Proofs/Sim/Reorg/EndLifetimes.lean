@@ -161,9 +161,10 @@ theorem BC.Value.eraseLifetimes_subst_mapOptNoLayout (ρ : Option Lifetime → O
 
 /-- Replacing dead lifetimes by `∅` preserves recursive well-formedness. -/
 theorem BC.Value.WellFormedL.endDeadLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
-    (hD : D.WellFormed) {Γ : BC.LftCtx} {τ : BC.Value} (hw : τ.WellFormedL D δ) :
+    (hD : D.WellFormed) {Γ : BC.LftCtx} {τ : BC.Value} (hw : τ.WellFormedL D δ)
+    (hc : τ.Closed := by lcv_close) :
     (τ.endDeadLifetimes Γ).WellFormedL D δ :=
-  (BC.Value.WellFormedL.mapOptLifetimesNoLayout_iff hD _ τ).mpr hw
+  (BC.Value.WellFormedL.mapOptLifetimesNoLayout_iff hD _ τ hc).mpr hw
 
 /-- Replacing dead lifetimes by `∅` preserves well-formedness. -/
 theorem BC.Value.WellFormed.endDeadLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
@@ -1030,11 +1031,11 @@ theorem Value.EndLifetimes.ctorWf {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ : BC.L
         refine .cons rfl rfl hlenτ ?_ (by simpa only [List.length_map] using hlenv) ?_
         · intro i hi
           exact ((hts i hi).wellFormedL_compat hD).2
-            ((BC.Value.WellFormedL.cons_iff.mp hctor).1 _ (List.getElem_mem hi))
+            ((BC.Value.WellFormedL.cons_iff.mp hctor.2).1 _ (List.getElem_mem hi))
         · intro i hi
           have hiv : i < vs₀.length := by simpa only [List.length_map] using hi
           simpa only [List.getElem_map] using (hvs i hiv).toBC (hn _ (List.getElem_mem hiv))
-      exact (hector.wellFormedL_compat hD).1.mp hctor
+      exact ⟨hector.closed hD hctor.1, (hector.wellFormedL_compat hD hctor.1).1.mp hctor.2⟩
   | @cons v₀ v₁ T₀ tag₀ ts₀ ts₁ vs₀ vs₁ hv hv' hlenτ hts hlenv hvs =>
       subst hv; subst hv'
       injection hvalue with hT htag hcons hα hts' hvs'
@@ -1047,7 +1048,7 @@ theorem Value.EndLifetimes.ctorWf {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ : BC.L
         intro i hi
         have hiv : i < vs₀.length := by simpa only [List.length_map] using hi
         simpa only [List.getElem_map] using (hvs i hiv).toBC (hn _ (List.getElem_mem hiv))
-      exact (hector.wellFormedL_compat hD).1.mp hctor
+      exact ⟨hector.closed hD hctor.1, (hector.wellFormedL_compat hD hctor.1).1.mp hctor.2⟩
   | botNone hv hv' hc => subst hv'; cases hvalue
   | botSome hv hv' he hc => subst hv'; cases hvalue
 
@@ -1223,9 +1224,10 @@ theorem Value.EndLifetimes.memoryWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   | resLoan hs ht hp hc hf hlen hts =>
       subst u
       cases ht
+      have hcurrentBC := (hmu.read (.resLoan rfl rfl (.base rfl rfl))).root.layout.bcWf
       have hcurrent := (hc.toBC (hnu.read (.resLoan rfl rfl (.base rfl rfl)))).wellFormedL_compat
-        (Δ := Δ.toBC) hD
-      have hcurrentWf := (hmu.read (.resLoan rfl rfl (.base rfl rfl))).root.layout.bcWf.toL
+        (Δ := Δ.toBC) hD hcurrentBC.closed
+      have hcurrentWf := hcurrentBC.toL
       have hannotations := hmu.root.annotations
       simp only [Value.AnnotationsWf] at hannotations
       have hfutureWf := hannotations.2.1
@@ -1702,10 +1704,11 @@ theorem ToLLBC.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : 
       exact .botSome rfl (ih (hm.read (.bot rfl rfl (.base rfl rfl))))
 
 private theorem bc_lifetime_wf {D : BC.DeclCtx} {δ : BC.TyVarCtx}
-    (hD : D.WellFormed) (σ : Lifetime → Lifetime) {τ : BC.Value} (hw : τ.WellFormedL D δ) :
+    (hD : D.WellFormed) (σ : Lifetime → Lifetime) {τ : BC.Value} (hw : τ.WellFormedL D δ)
+    (hc : τ.Closed := by lcv_close) :
     (τ.substLifetimes σ).WellFormedL D δ := by
   rw [BC.Value.substLifetimes_eq_mapOpt]
-  exact (BC.Value.WellFormedL.mapOptLifetimes_iff hD τ _).mpr hw
+  exact (BC.Value.WellFormedL.mapOptLifetimes_iff hD τ _ hc).mpr hw
 
 private theorem bc_lifetime_wfFull {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     (hD : D.WellFormed) (σ : Lifetime → Lifetime) {τ : BC.Value} (hw : τ.WellFormed D δ) :
@@ -1857,7 +1860,8 @@ theorem Value.CtorWf.substLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
       subst T; subst tag; subst cons; subst αs; subst ts; subst vs
       have hw := h rfl
       simpa only [BC.Value.substLifetimes, List.map_map, Function.comp_def, Value.toBC_substLifetimes_eq] using
-        bc_lifetime_wf hD σ hw
+        (show (BC.Value.substLifetimes σ (BC.Value.cons T₀ tag₀ ts₀ (vs₀.map Value.toBC))).WellFormedV D δ
+          from ⟨BC.Value.ClosedIn.substLifetimes σ _ hw.1, bc_lifetime_wf hD σ hw.2 hw.1⟩)
   | bot ov τ =>
       cases ov with
       | none => simp [Value.substLifetimes] at he
@@ -2109,7 +2113,8 @@ theorem compat_wellFormedBC {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ τ' : BC.Val
 theorem Value.WeakWellFormed.sharedCoreWF {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : v.WeakWellFormed D Δ) (hD : D.WellFormed) : (v.sharedCore D).WellFormed D Δ.toBC :=
   BC.Value.WellFormed.iff_closed_L.mpr
-    ⟨h.sharedCore_closed, (BC.Compat.wellFormedL_iff hD h.sharedCore_compat).mpr h.toBC⟩
+    ⟨h.sharedCore_closed,
+      (BC.Compat.wellFormedL_iff hD h.sharedCore_compat h.sharedCore_closed).mpr h.toBC⟩
 
 end BorrowCheck.LLBCA
 

@@ -34,16 +34,16 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
     SubtypeDTF D Δ Γ₀ Α v₀ w₀ →
     Ctx.Le Γ Γ₀ → ∀ {p : Variance} {f : Value}, WfDeclTyG D G p T_d f →
       (.covariant ≤ p → w₀ = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
-         v₀.LCv [] → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] →
+         v₀.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
          SubtypeDTF D Δ Γ₀ Α v₀ (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
       (.contravariant ≤ p → w₀ = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-         v₀.LCv [] → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] →
+         v₀.Closed → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
          SubtypeDTF D Δ Γ₀ Α v₀ (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
       (.covariant ≤ p → v₀ = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-         (f.substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] → w₀.LCv [] →
+         (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → w₀.Closed →
          SubtypeDTF D Δ Γ₀ Α (f.substDecl T_d (αs.map LftVar.ofOpt) τs) w₀) ∧
       (.contravariant ≤ p → v₀ = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
-         (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] → w₀.LCv [] →
+         (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w₀.Closed →
          SubtypeDTF D Δ Γ₀ Α (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w₀)
   | @SubtypeDTF.fnPtr _ _ Γ' Α v w n n' C C' τs₁ τs'₁ τ τ' he₀ he₁ h => by
       /- Function-pointer derivations are opaque core derivations: the header's
@@ -171,10 +171,10 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
       subst he
       have hpre :
           (.covariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-            (f.substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] → w.LCv [] →
+            (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → w.Closed →
             SubtypeDTF D Δ Γ' Α₀ (f.substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
           (.contravariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
-            (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] → w.LCv [] →
+            (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w.Closed →
             SubtypeDTF D Δ Γ' Α₀ (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
         cases f with
         | resLoan γ gp gc δ gf =>
@@ -197,7 +197,7 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               have hpv := ((hdr.transport hΓ hgp).toSubtypeV.of_le
                 (Variance.reverse_le_reverse hp)).out_contra
               apply SubtypeDTF.resLoanLeft rfl
-                (Compat.substDecl hD hpc hgp.ty.arity) (Compat.substDecl hD hcf hgc.ty.arity)
+                ((by first | exact hdr.wf.compatSub₀ hpc hgp.ty.wf hgc.ty.wf | exact hdr.wf.compatSub₁ hpc hgp.ty.wf hgc.ty.wf)) ((by first | exact hdr.wf.compatSub₀ hcf hgc.ty.wf hgf.ty.wf | exact hdr.wf.compatSub₁ hcf hgc.ty.wf hgf.ty.wf))
                 (Subtype.trans hcv.of_empty_alpha (hsub.retarget_alpha
                   (AlphaRetarget.filterLe_le (hdr.lftAt hΓ hi (Variance.le_trans hp hqα)))))
                 ((hcv.toCompatRec hD (hdr.wfInst hgc.ty.wf)).trans hce)
@@ -213,7 +213,7 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               have hpv := ((hdr.transport hΓ hgp).toSubtypeV.of_le
                 (Variance.reverse_le_reverse hp)).out_cov
               apply SubtypeDTF.resLoanLeft rfl
-                (Compat.substDecl hD hpc hgp.ty.arity) (Compat.substDecl hD hcf hgc.ty.arity)
+                ((by first | exact hdr.wf.compatSub₀ hpc hgp.ty.wf hgc.ty.wf | exact hdr.wf.compatSub₁ hpc hgp.ty.wf hgc.ty.wf)) ((by first | exact hdr.wf.compatSub₀ hcf hgc.ty.wf hgf.ty.wf | exact hdr.wf.compatSub₁ hcf hgc.ty.wf hgf.ty.wf))
                 (Subtype.trans hcv.of_empty_alpha (hsub.retarget_alpha
                   (AlphaRetarget.filterLe_le (hdr.lftAt hΓ hi (Variance.le_trans hp hqα)))))
                 ((hcv.toCompatRec hD (hdr.wfInst' hgc.ty.wf)).trans hce)
@@ -235,10 +235,10 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
       subst he
       have hpre :
           (.covariant ≤ p → Value.resBorrow α τp β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-            (f.substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] → w.LCv [] →
+            (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → w.Closed →
             SubtypeDTF D Δ Γ' Α₀ (f.substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
           (.contravariant ≤ p → Value.resBorrow α τp β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
-            (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] → w.LCv [] →
+            (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w.Closed →
             SubtypeDTF D Δ Γ' Α₀ (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
         cases f with
         | resBorrow γ gp δ gf =>
@@ -290,10 +290,10 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
       subst he
       have hpost :
           (.covariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
-            v.LCv [] → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] →
+            v.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
             SubtypeDTF D Δ Γ' Α₀ v (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
           (.contravariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-            v.LCv [] → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] →
+            v.Closed → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
             SubtypeDTF D Δ Γ' Α₀ v (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) := by
         cases f with
         | resLoan γ gp gc δ gf =>
@@ -313,8 +313,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               subst_free
               apply SubtypeDTF.resLoanRight rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans hp hqα))
-              · exact Compat.substDecl hD hw.1 hgp.ty.arity
-              · exact Compat.substDecl hD (hw.1.symm.trans hw.2.1) hgc.ty.arity
+              · exact (by first | exact hdr.wf.compatSub₀ hw.1 hgp.ty.wf hgc.ty.wf | exact hdr.wf.compatSub₁ hw.1 hgp.ty.wf hgc.ty.wf)
+              · exact (by first | exact hdr.wf.compatSub₀ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf | exact hdr.wf.compatSub₁ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf)
               · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                   (ih hΓ hml).1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]) (by lcv_close) (by lcv_close)
             · intro hp he hlv hlw
@@ -323,8 +323,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               subst_free
               apply SubtypeDTF.resLoanRight rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans hp hqα))
-              · exact Compat.substDecl hD hw.1 hgp.ty.arity
-              · exact Compat.substDecl hD (hw.1.symm.trans hw.2.1) hgc.ty.arity
+              · exact (by first | exact hdr.wf.compatSub₀ hw.1 hgp.ty.wf hgc.ty.wf | exact hdr.wf.compatSub₁ hw.1 hgp.ty.wf hgc.ty.wf)
+              · exact (by first | exact hdr.wf.compatSub₀ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf | exact hdr.wf.compatSub₁ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf)
               · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                   (ih hΓ hml).2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                       (by lcv_close) (by lcv_close)
@@ -341,10 +341,10 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
       subst he
       have hpost :
           (.covariant ≤ p → Value.resBorrow α τp β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
-            v.LCv [] → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] →
+            v.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
             SubtypeDTF D Δ Γ' Α₀ v (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
           (.contravariant ≤ p → Value.resBorrow α τp β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-            v.LCv [] → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] →
+            v.Closed → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
             SubtypeDTF D Δ Γ' Α₀ v (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) := by
         cases f with
         | resBorrow γ gp δ gf =>
@@ -1515,16 +1515,16 @@ private theorem SubtypeVDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D
     SubtypeVDTF D Δ Γ₀ q a b →
     Ctx.Le Γ Γ₀ → ∀ {p : Variance} {f : Value}, WfDeclTyG D G p T_d f →
       (q ≤ p → b = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
-         a.LCv [] → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] →
+         a.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
          SubtypeVDTF D Δ Γ₀ q a (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
       (q.reverse ≤ p → b = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-         a.LCv [] → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] →
+         a.Closed → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
          SubtypeVDTF D Δ Γ₀ q a (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
       (q ≤ p → a = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-         (f.substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] → b.LCv [] →
+         (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → b.Closed →
          SubtypeVDTF D Δ Γ₀ q (f.substDecl T_d (αs.map LftVar.ofOpt) τs) b) ∧
       (q.reverse ≤ p → a = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
-         (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] → b.LCv [] →
+         (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → b.Closed →
          SubtypeVDTF D Δ Γ₀ q (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') b)
   | @SubtypeVDTF.covariant _ _ Γ' a b hprem0 => by
       have ih := SubtypeDTF.substDeclTrans hD hdr hprem0
@@ -1565,16 +1565,16 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
     SharedDTF D Δ Γ₀ v₀ w₀ →
     Ctx.Le Γ Γ₀ → ∀ {p : Variance} {f : Value}, WfDeclTyS D p T_d f →
       (.covariant ≤ p → w₀ = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
-         v₀.LCv [] → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] →
+         v₀.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
          SharedDTF D Δ Γ₀ v₀ (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
       (.contravariant ≤ p → w₀ = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-         v₀.LCv [] → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] →
+         v₀.Closed → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
          SharedDTF D Δ Γ₀ v₀ (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
       (.covariant ≤ p → v₀ = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-         (f.substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] → w₀.LCv [] →
+         (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → w₀.Closed →
          SharedDTF D Δ Γ₀ (f.substDecl T_d (αs.map LftVar.ofOpt) τs) w₀) ∧
       (.contravariant ≤ p → v₀ = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
-         (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] → w₀.LCv [] →
+         (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w₀.Closed →
          SharedDTF D Δ Γ₀ (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w₀)
   | @SharedDTF.refl _ _ Γ' v w he₀ => by
       intro hΓ p f hf
@@ -1925,10 +1925,10 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
       subst he
       have hpre :
           (.covariant ≤ p → Value.resBorrow α τp β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-            (f.substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] → w.LCv [] →
+            (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → w.Closed →
             SharedDTF D Δ Γ' (f.substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
           (.contravariant ≤ p → Value.resBorrow α τp β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
-            (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] → w.LCv [] →
+            (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w.Closed →
             SharedDTF D Δ Γ' (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
         cases f with
         | resBorrow γ gp δ gf =>
@@ -1975,10 +1975,10 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
       subst he
       have hpost :
           (.covariant ≤ p → Value.resBorrow α τp β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
-            v.LCv [] → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] →
+            v.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
             SharedDTF D Δ Γ' v (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
           (.contravariant ≤ p → Value.resBorrow α τp β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-            v.LCv [] → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] →
+            v.Closed → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
             SharedDTF D Δ Γ' v (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) := by
         cases f with
         | resBorrow γ gp δ gf =>
@@ -2022,10 +2022,10 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
       subst he
       have hpre :
           (.covariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-            (f.substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] → w.LCv [] →
+            (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → w.Closed →
             SharedDTF D Δ Γ' (f.substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
           (.contravariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
-            (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] → w.LCv [] →
+            (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w.Closed →
             SharedDTF D Δ Γ' (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
         cases f with
         | resLoan γ gp gc δ gf =>
@@ -2045,8 +2045,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               injection he
               subst_free
               apply SharedDTF.resLoanLeft rfl
-                (Compat.substDecl hD hpc (Value.WellFormed.arityOk hgp))
-                (Compat.substDecl hD hcf hgc.ty.arity)
+                ((by first | exact hdr.wf.compatSub₀ hpc hgp hgc.ty.wf | exact hdr.wf.compatSub₁ hpc hgp hgc.ty.wf))
+                ((by first | exact hdr.wf.compatSub₀ hcf hgc.ty.wf hgf.ty.wf | exact hdr.wf.compatSub₁ hcf hgc.ty.wf hgf.ty.wf))
               simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                 (ih hΓ hml).2.2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                   (by lcv_close) (by lcv_close)
@@ -2055,8 +2055,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               injection he
               subst_free
               apply SharedDTF.resLoanLeft rfl
-                (Compat.substDecl hD hpc (Value.WellFormed.arityOk hgp))
-                (Compat.substDecl hD hcf hgc.ty.arity)
+                ((by first | exact hdr.wf.compatSub₀ hpc hgp hgc.ty.wf | exact hdr.wf.compatSub₁ hpc hgp hgc.ty.wf))
+                ((by first | exact hdr.wf.compatSub₀ hcf hgc.ty.wf hgf.ty.wf | exact hdr.wf.compatSub₁ hcf hgc.ty.wf hgf.ty.wf))
               simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                 (ih hΓ hml).2.2.2 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                   (by lcv_close) (by lcv_close)
@@ -2072,10 +2072,10 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
       subst he
       have hpost :
           (.covariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
-            v.LCv [] → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] →
+            v.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
             SharedDTF D Δ Γ' v (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
           (.contravariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-            v.LCv [] → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] →
+            v.Closed → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
             SharedDTF D Δ Γ' v (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) := by
         cases f with
         | resLoan γ gp gc δ gf =>
@@ -2094,8 +2094,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               subst_free
               apply SharedDTF.resLoanRightF rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans hp hqα))
-              · exact Compat.substDecl hD hw.1 (Value.WellFormed.arityOk hgp)
-              · exact Compat.substDecl hD (hw.1.symm.trans hw.2.1) hgc.ty.arity
+              · exact (by first | exact hdr.wf.compatSub₀ hw.1 hgp hgc.ty.wf | exact hdr.wf.compatSub₁ hw.1 hgp hgc.ty.wf)
+              · exact (by first | exact hdr.wf.compatSub₀ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf | exact hdr.wf.compatSub₁ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf)
               · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                   (ih hΓ hml).1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]) (by lcv_close) (by lcv_close)
             · intro hp he hlv hlw
@@ -2104,8 +2104,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               subst_free
               apply SharedDTF.resLoanRightF rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans hp hqα))
-              · exact Compat.substDecl hD hw.1 (Value.WellFormed.arityOk hgp)
-              · exact Compat.substDecl hD (hw.1.symm.trans hw.2.1) hgc.ty.arity
+              · exact (by first | exact hdr.wf.compatSub₀ hw.1 hgp hgc.ty.wf | exact hdr.wf.compatSub₁ hw.1 hgp hgc.ty.wf)
+              · exact (by first | exact hdr.wf.compatSub₀ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf | exact hdr.wf.compatSub₁ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf)
               · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                   (ih hΓ hml).2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                     (by lcv_close) (by lcv_close)
@@ -2914,16 +2914,16 @@ private theorem SharedVDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.
     SharedVDTF D Δ Γ₀ q a b →
     Ctx.Le Γ Γ₀ → ∀ {p : Variance} {f : Value}, WfDeclTyS D p T_d f →
       (q ≤ p → b = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
-         a.LCv [] → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] →
+         a.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
          SharedVDTF D Δ Γ₀ q a (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
       (q.reverse ≤ p → b = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-         a.LCv [] → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] →
+         a.Closed → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
          SharedVDTF D Δ Γ₀ q a (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
       (q ≤ p → a = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
-         (f.substDecl T_d (αs.map LftVar.ofOpt) τs).LCv [] → b.LCv [] →
+         (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → b.Closed →
          SharedVDTF D Δ Γ₀ q (f.substDecl T_d (αs.map LftVar.ofOpt) τs) b) ∧
       (q.reverse ≤ p → a = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
-         (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').LCv [] → b.LCv [] →
+         (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → b.Closed →
          SharedVDTF D Δ Γ₀ q (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') b)
   | @SharedVDTF.covariant _ _ Γ' a b hprem0 => by
       have ih := SharedDTF.substDeclTrans hD hdr hprem0

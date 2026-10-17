@@ -248,6 +248,32 @@ theorem Env.symbols_substSymbols (σ : SymbolId → SymbolId) (Ω : Env) :
           simp only [Env.substSymbols, Env.symbols, List.map_cons, foldl_union_cons,
             Value.symbols_substSymbols, Finset.image_union, ih]
 
+private theorem values_closedIn_mem {A : List Nat} :
+    ∀ {τs : List Value} {τ : Value}, Values.ClosedIn A τs → τ ∈ τs → τ.ClosedIn A
+  | [], _, _, h => absurd h List.not_mem_nil
+  | _ :: _, _, hc, h => by
+      rcases List.mem_cons.mp h with rfl | h
+      · exact hc.1
+      · exact values_closedIn_mem hc.2 h
+
+/-- Projecting into a closed BC type yields a closed BC type. -/
+theorem Access.closed {Γ : LftCtx} {τ τ' : Value} {P : Projs} {k : Capa} {Pi : PathElems}
+    (hacc : Access Γ τ P k τ' Pi) (hcl : τ.Closed) : τ'.Closed := by
+  induction hacc with
+  | enterReservedLoan hv _ _ _ _ _ ih => subst hv; exact ih hcl.2.2.1
+  | base _ hout _ => subst hout; exact hcl
+  | derefBox hv _ _ _ ih => subst hv; exact ih hcl
+  | derefMutBorrow hv _ _ _ _ ih => subst hv; exact ih hcl.2.2
+  | derefSharedBorrow hv _ _ _ _ ih => subst hv; exact ih hcl.2
+  | enterMutableLoan hv _ _ _ _ ih => subst hv; exact ih hcl.2
+  | enterSharedLoan hv _ _ _ _ ih => subst hv; exact ih hcl.2
+  | fieldTuple hv hlookup _ _ _ ih =>
+      subst hv
+      exact ih (values_closedIn_mem hcl (List.mem_of_getElem? hlookup))
+  | fieldCons hv hlookup _ _ _ ih =>
+      subst hv
+      exact ih (values_closedIn_mem hcl.2 (List.mem_of_getElem? hlookup))
+
 /-- A fresh internal name can realize any BC name fresh for the visible image.
     Hidden images may collide with the requested name; only visible images
     are fixed by the target-side swap. -/

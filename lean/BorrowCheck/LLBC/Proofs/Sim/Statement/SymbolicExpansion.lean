@@ -266,7 +266,12 @@ private theorem adt_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hheaderSrc : BC.Value.WellFormedL D Δ.toBC
       (.adt T (αs.getD (List.replicate Td.lifetimes.length none)) ts) :=
     BC.Value.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, ((length_coe _).trans hchoose).symm, ht.symm⟩, (fun _x _hx => (hargsWf _x _hx).toL)⟩
-  have hheaderWf := (BC.Compat.wellFormedL_iff hD hheader).mp hheaderSrc
+  have hheaderC : (BC.Value.adt T (αs.getD (List.replicate Td.lifetimes.length none)) ts).Closed := by
+    refine ⟨fun α hα => ?_, BC.Values.LC_iff.mpr fun τ hτ => (hargsWf τ hτ).closed⟩
+    rw [coeLft_eq_map] at hα
+    obtain ⟨a, -, rfl⟩ := List.mem_map.mp hα
+    exact BC.LftVar.LC_ofOpt [] a
+  have hheaderWf := (BC.Compat.wellFormedL_iff hD hheader hheaderC).mp hheaderSrc
   have hshapes : ts.map BC.Value.shape = ts'.map BC.Value.shape := by
     have hs := hheader.toShape
     simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using hs

@@ -449,7 +449,7 @@ theorem CheckingBodyMap.statement
           _ hw_false hr_false
         refine ⟨C_true ∪ C_false, ?_, ?_⟩
         · rw [M.switch_eq]
-          have hlc : ∀ q ∈ Ω_a.bindings, q.2.LCv [] := fun q hq => (hwa q hq).1
+          have hlc : ∀ q ∈ Ω_a.bindings, q.2.LCv [] := fun q hq => (hwa q hq).1.toLCv
           refine .switchSymbolic (b_true := B b_true) (b_false := B b_false) rfl ?_ ?_ ?_
             ha_a (BC.Env.Expand.expandFn _ true Ω_a hlc) he_true
             (BC.Env.Expand.expandFn _ false Ω_a hlc) he_false (fun _ h => h)
@@ -517,7 +517,7 @@ theorem CheckingBodyMap.statement
         subst s; subst Out
         have hsig_f : ∀ α ∈ f_d.lifetimes, α ∈ Ξ_f.frozen :=
           fun α ha => hctx.2.1 α (hsig α ha)
-        have hw_f := envSubtype_wellFormed_full hD hsub hvalid hw
+        have hw_f := envSubtype_wellFormed hD hsub hw
         obtain ⟨C, heval, hC⟩ := M.block hD hbody
           (by simpa only [statementSymbols] using hsym) hsig_f hw_f
           (Φ Ω_f) (M.wellFormed Ω_f hw_f) (.refl _)

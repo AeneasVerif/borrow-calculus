@@ -22,15 +22,15 @@ theorem subtype_of_namespaceRec
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {v w : BC.Value} {ν : SymbolId → SymbolId}
     (hD : D.WellFormed) (hinj : Function.Injective ν) (hw : v.WellFormedL D Δ)
-    (hcv : v.LCv []) (hcw : w.LCv [])
+    (hcv : v.Closed) (hcw : w.Closed)
     (hs : BC.Subtype D Δ Γ Α (v.substSymbols ν) (w.substSymbols ν)) :
     BC.Subtype D Δ Γ Α v w := by
   classical
   obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
   have hid : ρ ∘ ν = id := funext hρ
   have hs' := hs.substSymbols_of_compatRec hD
-    (fun hw hl => hw.compat_substSymbols hl ρ) (hw.substSymbols hcv ν) (hcv.substSymbols ν)
-    (hcw.substSymbols ν)
+    (fun hw hl => hw.compat_substSymbols hl ρ) (hw.substSymbols hcv.toLCv ν)
+    (BC.Value.ClosedIn.substSymbols ν hcv) (BC.Value.ClosedIn.substSymbols ν hcw)
   simpa only [BC.Value.substSymbols_comp, hid, BC.Value.substSymbols_id] using hs'
 
 
@@ -38,11 +38,10 @@ theorem subtype_of_namespace
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {v w : BC.Value} {ν : SymbolId → SymbolId}
     (hD : D.WellFormed) (hinj : Function.Injective ν) (hw : v.WellFormed D Δ)
-    (hcw : w.LCv [])
+    (hcw : w.Closed)
     (hs : BC.Subtype D Δ Γ Α (v.substSymbols ν) (w.substSymbols ν)) :
     BC.Subtype D Δ Γ Α v w :=
-  subtype_of_namespaceRec hD hinj hw.toL (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hw))
-    hcw hs
+  subtype_of_namespaceRec hD hinj hw.toL (BC.Value.WellFormed.closed _ hw) hcw hs
 
 theorem endable_of_namespace
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -73,17 +72,18 @@ theorem hasType_of_namespace_layout
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v : Value} {τ τ' : BC.Value} {ν : SymbolId → SymbolId}
     (hD : D.WellFormed) (hinj : Function.Injective ν)
-    (hw : v.WellFormed D Δ Γ ∅) (hcv : v.toBC.LCv []) (hwτ : τ.WellFormed D Δ.toBC)
+    (hw : v.WellFormed D Δ Γ ∅) (hwτ : τ.WellFormed D Δ.toBC)
     (hl : BC.Value.LayoutEquivalent D τ' (τ.substSymbols ν))
     (hs : BC.Subtype D Δ.toBC Γ ∅ (v.toBCWithSymbols ν) τ') :
     HasType D Δ Γ ∅ v τ := by
-  have hws := hw.toBC.substSymbols hcv ν
-  have hwt := (hs.wellFormedL_iff hD).mp hws
+  have hcv := (hw.weak hD).toBC_closed
+  have hws := hw.toBC.substSymbols hcv.toLCv ν
+  have hcs := BC.Value.ClosedIn.substSymbols ν hcv
+  have hwt := (hs.wellFormedL_iff hD hcs).mp hws
   have hwτν := hwτ.substSymbols ν
-  exact subtype_of_namespaceRec hD hinj hw.toBC hcv
-    (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hwτ))
+  exact subtype_of_namespaceRec hD hinj hw.toBC hcv (BC.Value.WellFormed.closed _ hwτ)
     (.trans hs (hl.symm.subtypeRec hD Δ.toBC Γ ∅ (BC.Value.WellFormed.closed _ hwτν)
-      hwτν.toL hwt).2)
+      ((hs.closed_iff hD).mp hcs) hwτν.toL hwt).2)
 
 theorem held_value_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -94,16 +94,12 @@ theorem held_value_wellFormed
   rw [Env.bindings_consAnonList]
   exact List.mem_append_left _ (List.mem_map.mpr ⟨v, hv, rfl⟩)
 
-theorem held_value_lcv
+theorem held_value_closed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {E : Env} {held : List Value} {v : Value}
     (hi : Env.SimInvariant D Δ Γ held E) (hv : v ∈ held) :
-    v.toBC.LCv [] := by
-  have hw := hi.core.wellFormedAndLive
-  have hmem : (.anon, v) ∈ (E.consAnonList held).bindings := by
-    rw [Env.bindings_consAnonList]
-    exact List.mem_append_left _ (List.mem_map.mpr ⟨v, hv, rfl⟩)
-  exact (toBC_allLive ((hw.bindingsWf _ hmem).weak hw.declsWf) (hw.allLive _ hmem) rfl).toLCv
+    v.toBC.Closed :=
+  ((held_value_wellFormed hi hv).weak hi.core.wellFormedAndLive.declsWf).toBC_closed
 
 theorem callee_env_namespace
     {D : BC.DeclCtx} {f_d : BC.FunDecl} (hwf : f_d.WellFormed D)

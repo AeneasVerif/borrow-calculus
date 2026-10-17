@@ -9,64 +9,14 @@ public import BorrowCheck.BC.Proofs.HR.ReorgLCv
 
 namespace BorrowCheck.LLBCA.Call
 
-private theorem forall₂_wellFormedV {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {R : (String × BC.Value) → (String × BC.Value) → Prop}
-    {xs ys : List (String × BC.Value)}
-    (hmap : ∀ p q, R p q → p.2.WellFormedV D Δ → q.2.LCv [])
-    (h : List.Forall₂ R xs ys) :
-    (∀ p ∈ xs, p.2.WellFormedV D Δ) → ∀ q ∈ ys, q.2.LCv [] := by
-  induction h with
-  | nil => intro hw q hq; simp at hq
-  | @cons p q xs ys hp ht ih =>
-      intro hw r hr
-      rcases List.mem_cons.mp hr with rfl | hr
-      · exact hmap p r hp (hw p (List.mem_cons_self ..))
-      · exact ih (fun s hs => hw s (List.mem_cons_of_mem _ hs)) r hr
-
-/-- Direct reorganization keeps the bindings closed outside the layout
-    annotations. -/
-private theorem directReorg_lcv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Ξ Ξ' : BC.LftCtx} {Ω Ω' : BC.Env} (hD : D.WellFormed)
-    (h : BC.DirectReorg D Δ Ξ Ω Ξ' Ω')
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) :
-    ∀ q ∈ Ω'.bindings, q.2.LCv [] := by
-  cases h with
-  | freshSymbolic hf ha hwrite hΓ =>
-      exact fun q hq => (envWrite_wellFormed hD hwrite (envAccess_read ha) hw
-        (.symbolic rfl (.refl rfl)) trivial q hq).1
-  | addIfThenElseTrue hg ha hc hl hv hwrite hΓ =>
-      exact fun q hq => (envWrite_wellFormed hD hwrite (envAccess_read ha) hw
-        (.ifThenElse rfl (.refl rfl) hc.symm)
-        ⟨(envAccess_wellFormed hw ha).1, hl.toLCv⟩ q hq).1
-  | addIfThenElseFalse hg ha hc hl hv hwrite hΓ =>
-      exact fun q hq => (envWrite_wellFormed hD hwrite (envAccess_read ha) hw
-        (.ifThenElse rfl hc.symm (.refl rfl))
-        ⟨hl.toLCv, (envAccess_wellFormed hw ha).1⟩ q hq).1
-  | subtype hΓ hs hv => exact fun q hq => (hv q hq).toLCv
-  | equiv hle hge hΩ => subst Ω'; exact fun q hq => (hw q hq).1
-  | freshLifetime hf hΓ hΩ => subst Ω'; exact fun q hq => (hw q hq).1
-  | addConstraint ha hb hΓ hΩ => subst Ω'; exact fun q hq => (hw q hq).1
-  | collapseLifetimes hm he hn hfixed hΓ hΩ =>
-      subst Ω'
-      intro q hq
-      obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hq
-      exact BC.Value.LCv_substLifetimes _ (hw p hp).1
-  | substLifetimes hinj hfixed hΓ hΩ =>
-      subst Ω'
-      intro q hq
-      obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hq
-      exact BC.Value.LCv_substLifetimes _ (hw p hp).1
-  | endLifetimes hgroup he hfinish hΓ =>
-      exact forall₂_wellFormedV (fun _ _ hs hw => hs.2.LCv hw.1) hfinish hw
-
 /-- Direct reorganization preserves well-formedness outside the layout
     annotations. -/
 theorem directReorg_wellFormed_full {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ξ Ξ' : BC.LftCtx} {Ω Ω' : BC.Env} (hD : D.WellFormed)
     (h : BC.DirectReorg D Δ Ξ Ω Ξ' Ω')
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) :
-    ∀ q ∈ Ω'.bindings, q.2.WellFormedV D Δ := fun q hq =>
-  ⟨directReorg_lcv hD h hw q hq, directReorg_wellFormed hD h (fun p hp => (hw p hp).2) q hq⟩
+    ∀ q ∈ Ω'.bindings, q.2.WellFormedV D Δ :=
+  directReorg_wellFormed hD h hw
 
 theorem value_substSymbols_substLifetimes (ρ : SymbolId → SymbolId)
     (σ : Lifetime → Lifetime) (v : BC.Value) :
@@ -161,19 +111,19 @@ theorem directReorg_renameSymbols
   | @addIfThenElseTrue s p p' π π' τ τ' hg ha hc hl hw' hwrite hΓ =>
       have hva := envAccess_wellFormed hw ha
       refine .addIfThenElseTrue (s := ρ s) (p := p) (π := π) ?_ (ha.substSymbols ρ)
-        (hc.substSymbolsRec hva.2 hw'.toL hva.1 (BC.Value.ClosedIn.toLCv hw'.closed) ρ) ?_ (hw'.substSymbols ρ) ?_ hΓ
+        (hc.substSymbolsRec hva.2 hw'.toL hva.1.toLCv (BC.Value.ClosedIn.toLCv hw'.closed) ρ) ?_ (hw'.substSymbols ρ) ?_ hΓ
       · simpa only [BC.Value.substSymbols] using hg.substSymbols ρ
       · exact (allValidLifetimes_substSymbols ρ _ _).mpr hl
       · simpa only [BC.Value.substSymbols] using hwrite.substSymbols ρ
   | @addIfThenElseFalse s p p' π π' τ τ' hg ha hc hl hw' hwrite hΓ =>
       have hva := envAccess_wellFormed hw ha
       refine .addIfThenElseFalse (s := ρ s) (p := p) (π := π) ?_ (ha.substSymbols ρ)
-        (hc.substSymbolsRec hva.2 hw'.toL hva.1 (BC.Value.ClosedIn.toLCv hw'.closed) ρ) ?_ (hw'.substSymbols ρ) ?_ hΓ
+        (hc.substSymbolsRec hva.2 hw'.toL hva.1.toLCv (BC.Value.ClosedIn.toLCv hw'.closed) ρ) ?_ (hw'.substSymbols ρ) ?_ hΓ
       · simpa only [BC.Value.substSymbols] using hg.substSymbols ρ
       · exact (allValidLifetimes_substSymbols ρ _ _).mpr hl
       · simpa only [BC.Value.substSymbols] using hwrite.substSymbols ρ
   | subtype hΓ hs hv =>
-      exact .subtype hΓ (envSubtype_renameSymbols ρ hD hw (fun p hp => (hv p hp).toLCv) hs)
+      exact .subtype hΓ (envSubtype_renameSymbols ρ hD hw hs)
         (env_allValid_substSymbols ρ hv)
   | equiv hle hge hΩ => exact .equiv hle hge (congrArg (BC.Env.substSymbols ρ) hΩ)
   | freshLifetime hn hΓ hΩ =>
@@ -231,7 +181,7 @@ theorem reorg_prepare
     intro p hp
     exact ⟨rfl, BC.Subtype.refl' p.2⟩
   obtain ⟨ρ, hρ, hr, hfix, hprepared⟩ :=
-    envSubtype_prepare hD hp hw (fun p hp => (hw p hp).1) hrefl
+    envSubtype_prepare hD hp hw hrefl
   obtain ⟨hrenamed, hfrozen, hw'⟩ := reorg_renameSymbols hρ.1 hD hw h
   refine ⟨ρ, hρ, hrenamed, hfix, hfrozen, hw', ?_⟩
   apply Finset.disjoint_left.mpr

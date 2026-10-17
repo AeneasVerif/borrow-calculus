@@ -105,8 +105,8 @@ theorem ConstructorRefines.sharedSubtypeRec
       exact .consAdt rfl rfl hT (by simpa only [List.length_map] using ha.symm) rfl
         (fun _ _ => .refl rfl) hc rfl hlen.symm
         (fun i hi => (h i hi (by omega)).sharedSubtypeRec hD
-          ⟨TypeDecl.fieldTypes_LCv hD hT
-            (Values.LCv_iff.mpr fun τ hτ => (hadt.2.1 τ hτ).1) i (by omega),
+          ⟨TypeDecl.fieldTypes_getElem_closed hD hT
+            (Values.LC_iff.mpr fun τ hτ => (hadt.2.1 τ hτ).1) i (by omega),
             TypeDecl.fieldTypes_wellFormedL hD hT hw.2 i (by omega)⟩)
   case h_9 =>
       obtain ⟨rfl, rfl, rfl, h⟩ := h
@@ -205,80 +205,14 @@ decreasing_by
     | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
       omega
 
-/-- The field types of a well-formed (outside the layout annotations) ADT type
-    are closed outside the layout annotations. -/
-theorem TypeDecl.fieldTypes_LCv_of_wellFormedV {D : DeclCtx} (hD : D.WellFormed)
+/-- The field types of a well-formed ADT type are closed. -/
+theorem TypeDecl.fieldTypes_closed_of_wellFormedV {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {T : String} {T_d : TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
     {τs : List Value} (hd : D.HasTypeDecl T T_d)
     (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedV D Δ) :
-    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length), (T_d.fieldTypes n αs τs)[k].LCv [] :=
+    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length), (T_d.fieldTypes n αs τs)[k].Closed :=
   have hadt := Value.WellFormedV.adt_iff.mp hw
-  TypeDecl.fieldTypes_LCv hD hd (Values.LCv_iff.mpr fun τ hτ => (hadt.2.1 τ hτ).1)
-
-/-- `ConstructorRefines.closedIn` outside the layout annotations. -/
-theorem ConstructorRefines.lcv
-    {D : DeclCtx} {Δ : TyVarCtx} {old new : Value}
-    (h : ConstructorRefines D old new) (hD : D.WellFormed)
-    (hw : old.WellFormedV D Δ) : new.LCv [] := by
-  unfold ConstructorRefines at h
-  split at h
-  case h_1 =>
-      exact h.lcv hD (Value.WellFormedV.box_iff.mp hw)
-  case h_2 =>
-      obtain ⟨rfl, rfl, h⟩ := h
-      exact ⟨hw.1.1, hw.1.2.1, h.lcv hD (Value.WellFormedV.mutBorrow_iff.mp hw).2.2.1⟩
-  case h_3 =>
-      obtain ⟨rfl, h⟩ := h
-      exact ⟨hw.1.1, h.lcv hD (Value.WellFormedV.shrBorrow_iff.mp hw).1⟩
-  case h_4 =>
-      exact ⟨hw.1.1, h.lcv hD (Value.WellFormedV.mutLoan_iff.mp hw).1⟩
-  case h_5 =>
-      obtain ⟨rfl, h⟩ := h
-      exact ⟨hw.1.1, h.lcv hD (Value.WellFormedV.shrLoan_iff.mp hw).1⟩
-  case h_6 =>
-      obtain ⟨hlen, h⟩ := h
-      refine Values.LCv_iff.mpr fun v hv => ?_
-      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
-      exact (h i hi (by omega)).lcv hD
-        (Value.WellFormedV.tuple_iff.mp hw _ (List.getElem_mem (by omega)))
-  case h_7 =>
-      obtain ⟨rfl, rfl, rfl, hlen, h⟩ := h
-      refine Values.LCv_iff.mpr fun v hv => ?_
-      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
-      exact (h i hi (by omega)).lcv hD
-        ((Value.WellFormedV.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega)))
-  case h_8 =>
-      obtain ⟨rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
-      have hadt := Value.WellFormedV.adt_iff.mp hw
-      obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed hadt.2.2
-      simp only [map_toFree?_map_ofOpt] at hlen h
-      refine Values.LCv_iff.mpr fun v hv => ?_
-      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
-      exact (h i hi (by omega)).lcv hD
-        ⟨TypeDecl.fieldTypes_LCv hD hT
-          (Values.LCv_iff.mpr fun τ hτ => (hadt.2.1 τ hτ).1) i (by omega),
-          TypeDecl.fieldTypes_wellFormedL hD hT hw.2 i (by omega)⟩
-  case h_9 =>
-      obtain ⟨rfl, rfl, rfl, h⟩ := h
-      exact ⟨hw.1.1, hw.1.2.1, hw.1.2.2.1, hw.1.2.2.2.1,
-        h.lcv hD (Value.WellFormedV.resLoan_iff.mp hw).2.2.2.2.1⟩
-  case h_10 =>
-      obtain ⟨rfl, rfl, rfl, h⟩ := h
-      exact ⟨hw.1.1, h.lcv hD (Value.WellFormedV.resBorrow_iff.mp hw).2.1, hw.1.2.2.1,
-        hw.1.2.2.2⟩
-  case h_11 =>
-      subst new
-      exact hw.1
-termination_by sizeOf new
-decreasing_by
-  all_goals
-    remove_invImage_assumptions
-    subst_vars
-    simp_wf <;> first
-    | omega
-    | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-      omega
-
+  TypeDecl.fieldTypes_getElem_closed hD hd (Values.LC_iff.mpr fun τ hτ => (hadt.2.1 τ hτ).1)
 
 /-- Constructor-only changes keep a value well formed. -/
 theorem ConstructorRefines.wellFormed
@@ -286,7 +220,8 @@ theorem ConstructorRefines.wellFormed
     (h : ConstructorRefines D old new) (hD : D.WellFormed)
     (hw : old.WellFormed D Δ) : new.WellFormed D Δ :=
   BC.Value.WellFormedL.toWF
-    (((h.sharedSubtypeRec (Γ := .empty) hD hw.toV).wellFormedL_iff hD).mpr hw.toL)
+    (((h.sharedSubtypeRec (Γ := .empty) hD hw.toV).wellFormedL_iff hD (h.closedIn hD hw)).mpr
+      hw.toL)
     (h.closedIn hD hw)
 
 /-- `ConstructorRefines.wellFormed` outside the layout annotations. -/
@@ -294,7 +229,9 @@ theorem ConstructorRefines.wellFormedV
     {D : DeclCtx} {Δ : TyVarCtx} {old new : Value}
     (h : ConstructorRefines D old new) (hD : D.WellFormed)
     (hw : old.WellFormedV D Δ) : new.WellFormedV D Δ :=
-  ⟨h.lcv hD hw, ((h.sharedSubtypeRec (Γ := .empty) hD hw).wellFormedL_iff hD).mpr hw.2⟩
+  ⟨h.closedIn hD hw.toWF,
+    ((h.sharedSubtypeRec (Γ := .empty) hD hw).wellFormedL_iff hD (h.closedIn hD hw.toWF)).mpr
+      hw.2⟩
 
 theorem ConstructorRefines.fold
     {D : DeclCtx} {T : String} {T_d : TypeDecl} {c : Nat}

@@ -18,14 +18,14 @@ theorem Value.LayoutEquivalent.compat {D : DeclCtx} {Δ : TyVarCtx} {v w : Value
 theorem Value.LayoutEquivalent.compatRec {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w)
     (hv : v.WellFormedL D Δ) (hw : w.WellFormed D Δ) : Compat D v w :=
-  ((h.symm.subtypeRec hD Δ .empty ∅ hw.closed hw.toL hv).1.toCompatRec hD hw.toL).symm
+  ((h.symm.subtypeRec hD Δ .empty ∅ hw.closed (by lcv_close) hw.toL hv).1.toCompatRec hD hw.toL).symm
 
 /-- `Value.LayoutEquivalent.compat` from well-formedness outside the layout
     annotations. -/
 theorem Value.LayoutEquivalent.compatV {D : DeclCtx} {Δ : TyVarCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w)
     (hv : v.WellFormedL D Δ) (hw : w.WellFormedV D Δ) : Compat D v w :=
-  ((h.symm.subtypeRecV hD Δ .empty ∅ hw.1 hw.2 hv).1.toCompatRec hD hw.2).symm
+  ((h.symm.subtypeRecV hD Δ .empty ∅ (by lcv_close) (by lcv_close) hw.2 hv).1.toCompatRec hD hw.2).symm
 
 /-- `Value.LayoutEquivalent.subtype` from well-formedness outside the layout
     annotations. -/
@@ -33,7 +33,7 @@ theorem Value.LayoutEquivalent.subtypeV {D : DeclCtx} {v w : Value}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w) (Δ : TyVarCtx) (Γ : LftCtx)
     (Α : LftSet) (hv : v.WellFormedV D Δ) (hw : w.WellFormedL D Δ) :
     Subtype D Δ Γ Α v w ∧ Subtype D Δ Γ Α w v :=
-  h.subtypeRecV hD Δ Γ Α hv.1 hv.2 hw
+  h.subtypeRecV hD Δ Γ Α (by lcv_close) (by lcv_close) hv.2 hw
 
 /-- `Value.LayoutEquivalent.forgettable` from well-formedness outside the
     layout annotations. -/
@@ -43,7 +43,7 @@ theorem Value.LayoutEquivalent.forgettableV {D : DeclCtx} {Δ : TyVarCtx}
     (hv : v.WellFormedV D Δ) (hw : w.WellFormedL D Δ)
     (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w :=
-  Forgettable.of_subtypeRecV hD hw (h.lcv hv.1) (h.subtypeV hD Δ Γ Α hv hw).2 hf
+  Forgettable.of_subtypeRecV hD hw ((h.closed_iff hD).mp hv.1) (h.subtypeV hD Δ Γ Α hv hw).2 hf
 
 /-- A layout-related actual input can enter a canonical subtyping derivation. -/
 theorem Env.LayoutEquivalent.subtype_left
@@ -63,8 +63,9 @@ theorem Env.LayoutEquivalent.subtype_left
       | cons hq hrest =>
           refine .cons ⟨hp.1.trans hq.1, ?_⟩ ?_
           · have hwq := hw q (List.mem_cons_self ..)
-            exact ((hp.2.symm.subtypeRec hD Δ Γ ∅ hwq.closed hwq.toL
-              (hwa p (List.mem_cons_self ..))).2).trans hq.2
+            have hwp := hwa p (List.mem_cons_self ..)
+            exact ((hp.2.symm.subtypeRec hD Δ Γ ∅ hwq.closed (by lcv_close) hwq.toL
+              hwp).2).trans hq.2
           · exact ih _ (fun p hp => hwa p (List.mem_cons_of_mem _ hp))
               (fun q hq => hw q (List.mem_cons_of_mem _ hq)) hrest
 
@@ -87,8 +88,9 @@ theorem Env.LayoutEquivalent.subtype_leftV
       | cons hq hrest =>
           refine .cons ⟨hp.1.trans hq.1, ?_⟩ ?_
           · have hwq := hw q (List.mem_cons_self ..)
-            exact ((hp.2.symm.subtypeRecV hD Δ Γ ∅ hwq.1 hwq.2
-              (hwa p (List.mem_cons_self ..))).2).trans hq.2
+            have hwp := hwa p (List.mem_cons_self ..)
+            exact ((hp.2.symm.subtypeRecV hD Δ Γ ∅ (by lcv_close) (by lcv_close) hwq.2
+              hwp).2).trans hq.2
           · exact ih _ (fun p hp => hwa p (List.mem_cons_of_mem _ hp))
               (fun q hq => hw q (List.mem_cons_of_mem _ hq)) hrest
 

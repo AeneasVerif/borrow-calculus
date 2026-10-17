@@ -362,7 +362,7 @@ private theorem envSubtype_substSymbols' {D : BC.DeclCtx}
     {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : BC.Env}
     (ρ : SymbolId → SymbolId) (hD : D.WellFormed)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedL D Δ)
-    (hc : ∀ p ∈ Ω.bindings, p.2.LCv []) (hc' : ∀ p ∈ Ω'.bindings, p.2.LCv [])
+    (hc : ∀ p ∈ Ω.bindings, p.2.Closed)
     (hsub : BC.EnvSubtype D Δ Γ Ω Ω') :
     BC.EnvSubtype D Δ Γ (Ω.substSymbols ρ) (Ω'.substSymbols ρ) := by
   unfold BC.EnvSubtype BC.Env.substSymbols at *
@@ -371,8 +371,12 @@ private theorem envSubtype_substSymbols' {D : BC.DeclCtx}
   induction hsub with
   | nil => exact .nil
   | @cons p q ps qs hp hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact .cons ⟨hp.1, hp.2.substSymbols_of_compatRec hD
+        (fun hw hl => hw.compat_substSymbols hl ρ) (hw p (List.mem_cons_self ..))
+        (hc p (List.mem_cons_self ..))
+        ((hp.2.closed_iff hD).mp (hc p (List.mem_cons_self ..)))⟩
+        (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
+          (fun p hp => hc p (List.mem_cons_of_mem _ hp)))
 
 /-- Every BC environment has an ending image. -/
 private theorem bcEnv_exists_endLifetimes {D : BC.DeclCtx} (Ξ : BC.LftCtx) (Ω : BC.Env)
@@ -413,10 +417,10 @@ private theorem envSubtype_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
           /- `q.2` mentions no lifetime of `Ξ`, so its ending only changes layout
              annotations and is a subtyping equivalent of it. -/
           have hcq : q.2.ClosedIn [] :=
-            ((hp.2.toCompatRec hD (hw p (List.mem_cons_self ..))).closed_iff hD).mp
-              (hl p (List.mem_cons_self ..))
+            (hp.2.closed_iff hD).mp (hl p (List.mem_cons_self ..))
           obtain ⟨q', hq⟩ := BC.Value.existsEndLifetimes (D := D) Ξ q.2 (BC.Value.ClosedIn.toLCv hcq)
-          have hwq := (hp.2.wellFormedL_iff hD).mp (hw p (List.mem_cons_self ..))
+          have hwq := (hp.2.wellFormedL_iff hD (hl p (List.mem_cons_self ..))).mp
+            (hw p (List.mem_cons_self ..))
           have h := BC.Subtype.endLifetimesCtx_imageRec hD hctx hp.2
             (hw p (List.mem_cons_self ..)) hr.2 hq (hl p (List.mem_cons_self ..)) hcq
           rw [Finset.image_empty] at h
@@ -453,8 +457,7 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
   rw [← hinput] at hwiden
   have hwiden₀ := envSubtype_substSymbols' η.symm hD
     (image_bindings_wellFormed hi.core.wellFormedAndLive η)
-    (image_bindings_lcv hi.core.wellFormedAndLive η)
-    (fun p hp => (hvalid p hp).toLCv) hwiden
+    (image_bindings_closed hi.core.wellFormedAndLive η) hwiden
   rw [toBCWithSymbols_perm_pullback] at hwiden₀
   have hvalidΓ : BC.Env.AllValidLifetimes Γ (Ω'.substSymbols η.symm) := by
     intro p hp

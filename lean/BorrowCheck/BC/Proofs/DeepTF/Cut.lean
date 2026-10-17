@@ -18,18 +18,18 @@ public import BorrowCheck.BC.Proofs.DeepTF.CutPrelude
 namespace BorrowCheck.BC
 
 private theorem SharedDTF.wellFormedL_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {v₀ v₁ : Value} (h : SharedDTF D Δ Γ v₀ v₁) :
+    {Γ : LftCtx} {v₀ v₁ : Value} (h : SharedDTF D Δ Γ v₀ v₁) (hc : v₀.Closed := by lcv_close) :
     v₀.WellFormedL D Δ ↔ v₁.WellFormedL D Δ :=
   h.toShared.wellFormedL_iff hD
 
 private theorem SharedDTF.toCompat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ : Value} (h : SharedDTF D Δ Γ v₀ v₁)
-    (h₀ : v₀.WellFormedL D Δ) : Compat D v₀ v₁ :=
+    (h₀ : v₀.WellFormedL D Δ) (hc : v₀.Closed := by lcv_close) : Compat D v₀ v₁ :=
   h.toShared.toCompatRec hD h₀
 
 private theorem SharedDTF.toCompat_target {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ : Value} (h : SharedDTF D Δ Γ v₀ v₁)
-    (h₁ : v₁.WellFormedL D Δ) : Compat D v₀ v₁ :=
+    (h₁ : v₁.WellFormedL D Δ) (hc : v₁.Closed := by lcv_close) : Compat D v₀ v₁ :=
   h.toShared.toCompatRec_target hD h₁
 
 /-- The arguments of a `SharedSubtype-Adt` comparison are compatible. -/
@@ -37,9 +37,9 @@ private theorem SharedDTF.adtArgCompat {D : DeclCtx} (hD : D.WellFormed) {Δ : T
     {Γ : LftCtx} {T_d : TypeDecl} {τs τs' : List Value} (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
       SharedVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
-    (hw : ∀ v ∈ τs, v.WellFormedL D Δ) :
-    ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j] :=
-  fun j hj => (hτ j hj).compat hD (hw _ (List.getElem_mem hj))
+    (hw : ∀ v ∈ τs, v.WellFormedL D Δ) (j : Nat) (hj : j < τs.length)
+    (hc : Values.ClosedIn [] τs := by lcv_close) : Compat D τs[j] τs'[j] :=
+  (hτ j hj).compat hD (hw _ (List.getElem_mem hj))
 
 set_option maxHeartbeats 4000000 in
 mutual
@@ -53,8 +53,9 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
     {n m : Nat} {Γ : LftCtx} {Α : LftSet} {a b c : Value}
     (h₀ : SubtypeDTFH D Δ n Γ Α a b) (h₁ : SubtypeDTFH D Δ m Γ Α b c)
     (hw : a.WellFormedL D Δ) (focus : Bool)
-    (hlA : a.LCv [] := by lcv_close) (hlC : c.LCv [] := by lcv_close) :
+    (hlA : a.Closed := by lcv_close) (hlC : c.Closed := by lcv_close) :
     SubtypeDTF D Δ Γ Α a c := by
+  have hlB : b.Closed := (h₀.erase.closed_iff hD).mp hlA
   have small : ∀ k < (if focus then n else m), DTFHComposable D Δ k := by
     intro k hk
     refine ⟨fun {Γ' Α' x y} hx => ⟨fun hwx z hlx hlz hyz => ?_, fun hwy z hlz hly hzx => ?_⟩,
@@ -1527,8 +1528,9 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     {n m : Nat} {Γ : LftCtx} {a b c : Value}
     (h₀ : SharedDTFH D Δ n Γ a b) (h₁ : SharedDTFH D Δ m Γ b c)
     (hw : a.WellFormedL D Δ) (focus : Bool)
-    (hlA : a.LCv [] := by lcv_close) (hlC : c.LCv [] := by lcv_close) :
+    (hlA : a.Closed := by lcv_close) (hlC : c.Closed := by lcv_close) :
     SharedDTF D Δ Γ a c := by
+  have hlB : b.Closed := (h₀.erase.closed_iff hD).mp hlA
   have small : ∀ k < (if focus then n else m), DTFHComposable D Δ k := by
     intro k hk
     refine ⟨fun {Γ' Α' x y} hx => ⟨fun hwx z hlx hlz hyz => ?_, fun hwy z hlz hly hzx => ?_⟩,
@@ -2791,7 +2793,7 @@ end
 /-- Cut elimination for `SubtypeDTF`. -/
 theorem SubtypeDTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
     {v₀ v₁ v₂ : Value} (hD : D.WellFormed) (hw₀ : v₀.WellFormedL D Δ)
-    (hl₀ : v₀.LCv []) (hl₂ : v₂.LCv [])
+    (hl₀ : v₀.Closed) (hl₂ : v₂.Closed)
     (h₀ : SubtypeDTF D Δ Γ Α v₀ v₁) (h₁ : SubtypeDTF D Δ Γ Α v₁ v₂) :
     SubtypeDTF D Δ Γ Α v₀ v₂ := by
   obtain ⟨n, h₀⟩ := h₀.hasHeight
@@ -2801,7 +2803,7 @@ theorem SubtypeDTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSe
 /-- Cut elimination for `SharedDTF`. -/
 theorem SharedDTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v₀ v₁ v₂ : Value} (hD : D.WellFormed) (hw₀ : v₀.WellFormedL D Δ)
-    (hl₀ : v₀.LCv []) (hl₂ : v₂.LCv [])
+    (hl₀ : v₀.Closed) (hl₂ : v₂.Closed)
     (h₀ : SharedDTF D Δ Γ v₀ v₁) (h₁ : SharedDTF D Δ Γ v₁ v₂) :
     SharedDTF D Δ Γ v₀ v₂ := by
   obtain ⟨n, h₀⟩ := h₀.hasHeight

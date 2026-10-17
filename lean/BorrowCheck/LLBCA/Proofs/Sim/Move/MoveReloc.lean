@@ -1660,15 +1660,15 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
             hwfOld.mutRead hreadV
           have halMoved : v.AllValidLifetimes Γ :=
             Value.AllValidLifetimes.read halOld hreadV.toRead
-          have hwfτ_hL : BC.Value.WellFormedL D Δ.toBC τ_h :=
-            (BC.Compat.wellFormedL_iff hwf.declsWf hcompat).mpr
-              (hto ▸ hwfMoved.toBC)
           /- Compatibility only relates free lifetimes, so the annotation is as
              closed as the moved value's view. -/
+          have hclτ_h : τ_h.Closed := (BC.Compat.closed_iff hwf.declsWf hcompat).mpr
+            (by rw [← hto]; exact (hwfMoved.weak hwf.declsWf).toBC_closed)
+          have hwfτ_hL : BC.Value.WellFormedL D Δ.toBC τ_h :=
+            (BC.Compat.wellFormedL_iff hwf.declsWf hcompat hclτ_h).mpr
+              (hto ▸ hwfMoved.toBC)
           have hwfτ_h : BC.Value.WellFormed D Δ.toBC τ_h :=
-            BC.Value.WellFormed.iff_closed_L.mpr
-              ⟨(BC.Compat.closed_iff hwf.declsWf hcompat).mpr
-                (by rw [← hto]; exact (hwfMoved.weak hwf.declsWf).toBC_closed), hwfτ_hL⟩
+            BC.Value.WellFormed.iff_closed_L.mpr ⟨hclτ_h, hwfτ_hL⟩
           have hwfOut : out.WellFormed D Δ Γ ∅ :=
             hwfOld.write_pres hwrite hreadV hwfτ_h
               (by

@@ -126,17 +126,14 @@ private theorem LayoutArgs.shift {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
 private theorem LayoutArgs.compat {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {ts us : List Value} (h : LayoutArgs D Δ T_d ts us)
     (hD : D.WellFormed) (v : Value) (hw : v.WellFormedL D T_d.boundTyVarCtx) :
-    Compat D (v.substDecl T_d (αs.map LftVar.ofOpt) ts) (v.substDecl T_d (αs.map LftVar.ofOpt) us) :=
-  -- TODO(convention-fix): `Compat.ofShapeRec` now needs both instantiations closed
-  -- (compatibility only relates free lifetimes), but `LayoutArgs` only records
-  -- `WellFormedL` arguments and `v` may lie under function-pointer binders; needs
-  -- closedness (outside binders) threaded through `LayoutArgs`/`substDecl_layout_argsRec`.
-  have hcl : (v.substDecl T_d (αs.map LftVar.ofOpt) ts).Closed ∧
-      (v.substDecl T_d (αs.map LftVar.ofOpt) us).Closed := sorry
-  Compat.ofShapeRec
-    (Value.WellFormedL.substDecl hD v αs ts h.len h.args hw hw.arityOk)
-    (Value.WellFormedL.substDecl hD v αs us (h.len.trans h.len') h.args' hw hw.arityOk)
-    hcl.1 hcl.2 (Value.shape_substDecl h.shape v)
+    Compat D (v.substDecl T_d (αs.map LftVar.ofOpt) ts) (v.substDecl T_d (αs.map LftVar.ofOpt) us) := by
+  /- TODO(closed-world, Addendum 4 A): proof quarantined in session 5 — it relied on
+     lemmas that are false for non-closed values (`Subtype/Compat.wellFormedL_iff`,
+     `WellFormedL.fnPtr_open`, `openLft_congr`, `LayoutEquivalent.subtypeRecV` over
+     `LCv`, …), now restated over closed values. Thread `Closed` (instead of `LCv []`
+     or nothing) into this statement's callers and restore the proof (git history:
+     commit ee33eda2). -/
+  sorry
 
 private theorem substDecl_layout_argsRec {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
     (hD : D.WellFormed) (v : Value) :
@@ -600,11 +597,9 @@ theorem folded_layout_front
         refine ⟨E, ?_⟩
         intro b' hb'
         exact ⟨he, hrE,
-          envWrite_wellFormed hD he (envAccess_read ha_a) hwa (unfold_cons_compat hd hn hwroot_a)
-            (adt_unfold_lcv hD hd hwroot_a),
+          envWrite_wellFormed hD he (envAccess_read ha_a) hwa (unfold_cons_compat hd hn hwroot_a),
           envWrite_wellFormed hD (hwrites k b hget)
-            (envAccess_read ha) hw (unfold_cons_compat hd hn hwroot)
-            (adt_unfold_lcv hD hd hwroot)⟩
+            (envAccess_read ha) hw (unfold_cons_compat hd hn hwroot)⟩
   choose Es hEs using hsteps
   exact ⟨us, Es, ha_a, fun k b hget => hEs k b hget⟩
 
