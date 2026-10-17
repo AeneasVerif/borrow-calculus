@@ -305,26 +305,12 @@ end unfold
 
 /-! ### Callable and well-formed endpoints -/
 
-/-- Callable (with liveness predicate `P`, bound lifetimes being live) and well
-    formed. -/
-abbrev CallWF (D : DeclCtx) (Δ : TyVarCtx) (P : Option Lifetime → Prop) (x : Value) : Prop := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
-
-section CallWF
-variable {D : DeclCtx} {Δ : TyVarCtx} {P : Option Lifetime → Prop}
-
-
-
-
-
-
-
-
-
-end CallWF
-
-
+/-- Callable at `Γ` (for the liveness predicate `live`; the binders of function
+    pointers are opened at fresh lifetimes, made live, `Value.CallableAt.fnPtr`)
+    and well formed. -/
+abbrev CallWF (D : DeclCtx) (Δ : TyVarCtx) (live : LftCtx → Option Lifetime → Prop)
+    (Γ : LftCtx) (x : Value) : Prop :=
+  x.CallableAt (live := live) D Δ Γ ∧ x.WellFormed D Δ
 
 /-! ### Shared subtyping between callable types is regular subtyping -/
 

@@ -2066,29 +2066,20 @@ theorem EnvToLLBC.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [List.get_eq_getElem, List.getElem_map] using
       And.intro hbind (hvalue.substLifetimes hm.declsWf hmem σ)
 
-/-- **Gap (RULE-CHANGE REQUEST R-B2, journal `reports/par-B-journal.md`).** BC lifetime
-    ending preserves `WellFormedL` (`wellFormedL_compat`), but not closedness: `End-Bottom`
-    and `End-Cons` only relate annotations up to `Compat`, which ignores lifetimes, so the
-    ended annotation may contain a dangling bound lifetime. This lemma is therefore not
-    provable as stated; it isolates the uses where the LLBCα invariants (which now store
-    closed `BC.Value.WellFormed` views) need closedness after ending. It disappears if the
-    stored views go back to `WellFormedL` (proposal R-B2). -/
-theorem endLifetimes_wellFormed_gap {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+/-- BC lifetime ending preserves well-formedness, closedness included
+    (`wellFormedL_compat`, `BC.Value.EndLifetimes.closed`). -/
+theorem endLifetimes_wellFormedBC {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {τ τ' : BC.Value} (hD : D.WellFormed) (h : τ.EndLifetimes D Γ τ')
     (hw : τ.WellFormed D Δ) : τ'.WellFormed D Δ :=
   BC.Value.WellFormed.iff_closed_L.mpr
-    ⟨sorry, (h.wellFormedL_compat hD).1.mp hw.toL⟩
+    ⟨h.closed hD hw.closed, (h.wellFormedL_compat hD).1.mp hw.toL⟩
 
-/-- **Gap (RULE-CHANGE REQUEST R-B2).** `Compat` ignores lifetimes, so it does not transport
-    closedness: the annotations chosen up to `Compat` by `EndValue-Bottom-*`, `EndValue-Cons`
-    and the corresponding LLBCα subtyping rules may contain dangling bound lifetimes (see
-    `LLBCA/Proofs/Typing/SubtypeClosednessCounterexample.lean`). Not provable as stated; isolates the uses
-    where the LLBCα invariants need a closed view of such an annotation. -/
-theorem compat_wellFormed_gap {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ τ' : BC.Value}
+/-- `Compat` preserves well-formedness, closedness included (`BC.Compat.closed_iff`). -/
+theorem compat_wellFormedBC {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ τ' : BC.Value}
     (hD : D.WellFormed) (h : BC.Compat D τ τ') (hw : τ.WellFormed D Δ) :
     τ'.WellFormed D Δ :=
   BC.Value.WellFormed.iff_closed_L.mpr
-    ⟨sorry, (BC.Compat.wellFormedL_iff hD h).mp hw.toL⟩
+    ⟨(h.closed_iff hD).mp hw.closed, (BC.Compat.wellFormedL_iff hD h).mp hw.toL⟩
 
 /-- The shared core of a weakly well-formed value is well formed, closedness included. -/
 theorem Value.WeakWellFormed.sharedCoreWF {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}

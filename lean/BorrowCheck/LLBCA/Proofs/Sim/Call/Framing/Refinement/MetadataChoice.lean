@@ -208,22 +208,4 @@ theorem reorganization_endLifetimes_caller_framed_of
   exact ⟨Ω'.dropDeadHidden, hrun.trans hdrop, hout, hbc.trans hto', hvout,
     Ω'.outFrames, hframe.trans hmetaFrame, dropDeadHidden_outFrames Ω'⟩
 
-theorem reorganization_endLifetimes_caller_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
-    {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
-    (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
-    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
-    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω_r)
-    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
-    ∃ Ω', Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-      Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧ Ω'.toBC = Ω_r ∧
-      (∀ b ∈ Ω'.bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      ∃ Ω₁, HiddenEq Ω.outFrames Ω₁ ∧ Ω'.outFrames = Ω₁.dropDeadHidden :=
-  reorganization_endLifetimes_caller_framed_of hf hinv hgroup
-    (hinv.toReorgInvariant hgroup hall hend).endable hend hvars
-
 end BorrowCheck.LLBCA.Call

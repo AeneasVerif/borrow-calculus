@@ -194,8 +194,26 @@ theorem Value.SharedTransform.activate_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
       SharedSubtypeVT D Δ Γ' inner (.mutBorrow b f' t)) :
     Value.SharedTransform D Δ Γ (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f)
       (if res_b then .activatedResBorrow (some α) (latestFuture p ts) β f inner else inner) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  have hpin : BC.SharedSubtype D Δ.toBC Γ f f₀ :=
+    hw.2.2.2.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.2.2.2.1.toL
+  refine {
+    sourceWf := ⟨Α, hw⟩
+    targetWf := ⟨Α, hn⟩
+    shape := (Value.activate_resBorrow_compat (ℓ := ℓ) (α₀ := α₀) (f₀ := f₀) hD hn
+      (hviews (.refl Γ) (.refl rfl) (latestFuture_mem p ts) hpin)).toShape
+    sharedView := fun hΓ hs => hs.activate_borrow_view hD hn hpin @hviews rfl hΓ
+    placeDeref := ?_ }
+  intro Ω π π_out Q δ out hδ hp
+  cases hp with
+  | ifThenElse hv => cases hv
+  | base hQ ho =>
+      cases ho
+      exact ⟨_, π, .base hQ rfl,
+        fun _ => ⟨⟨Α, hn⟩, fun hs => hs.activate_borrow_view hD hn hpin @hviews rfl (.refl Γ)⟩⟩
+  | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
+  | enterSharedLoan hv | enterVirtualMutLoan hv
+  | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
+  | enterReservedLoan hv | cyclicResBorrow hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
 
 private theorem EnvRead.activation_rb_not_prefix {Ω : Env} {π_b π : Path} {v : Value}
     {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Value} {ts : List BC.Value}
@@ -381,7 +399,7 @@ theorem Env.activateReserved_wellFormed
   have hwL := Env.wellFormed_read_at hwf.bindingsWf hloan
   have hwB := Env.wellFormed_read_at hwf.bindingsWf hborrow
   have hwCurrent := hwL.2.2.2.1
-  have hnL := Value.resLoan_activated_wf hwL hdead
+  have hnL := Value.resLoan_activated_wf hD hwL hdead
   have hnB := Value.resBorrow_activated_wf hwB hwReturned hto
   have hloanImage :
       (if res then Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)

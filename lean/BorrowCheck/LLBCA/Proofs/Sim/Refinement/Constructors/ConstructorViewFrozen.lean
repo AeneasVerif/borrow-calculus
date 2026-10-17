@@ -5,6 +5,9 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorVi
 public import BorrowCheck.BC.Proofs.SubstDecl
 public import BorrowCheck.BC.Proofs.SnapErase
 public import BorrowCheck.Tactics.Termination
+public import BorrowCheck.LLBCA.Proofs.Frozen
+public import BorrowCheck.BC.Proofs.HR.DeclExtend
+public import BorrowCheck.BC.Proofs.EndCongr
 
 @[expose] public section
 
@@ -32,6 +35,90 @@ private theorem frozen_substLftVars {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
   refine frozen_substLftVar (hnone b hb) (hcl b hb) (fun a ha => hlft a ?_)
   simp only [List.mem_toFinset, List.mem_flatMap]
   exact ⟨b, hb, by simpa [BC.LftVar.freeLifetimes] using ha⟩
+
+/-- Opening a binder at nonempty lifetimes creates no empty lifetime. -/
+private theorem noEmptyLifetime_openLft (βs : List Lifetime) :
+    ∀ (τ : BC.Value) (k : Nat), τ.noEmptyLifetime →
+      (τ.openLft k (βs.map some)).noEmptyLifetime := by
+  have hopt : ∀ {α : Option BC.LftVar} {k : Nat}, α ≠ none →
+      α.bind (BC.LftVar.openLft k (βs.map some)) ≠ none := by
+    intro α k h
+    rcases α with _ | (a | ⟨d, i⟩)
+    · exact absurd rfl h
+    · simp [BC.LftVar.openLft]
+    · simp only [Option.bind_some, BC.LftVar.openLft]
+      split
+      · split
+        · rename_i β hβ
+          simp only [List.getElem?_map] at hβ
+          rcases hβ' : βs[i]? with _ | b
+          · rw [hβ'] at hβ; cases hβ
+          · rw [hβ'] at hβ
+            cases hβ
+            simp [BC.LftVar.ofOpt]
+        · simp
+      · simp
+  intro τ
+  induction τ using BC.Value.induct with
+  | lit | var | symbolic => intro _ _; simp only [BC.Value.openLft, BC.Value.noEmptyLifetime]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro k h
+      simp only [BC.Value.openLft, BC.Value.noEmptyLifetime] at h ⊢
+      exact ⟨ih₀ k h.1, ih₁ k h.2⟩
+  | resLoan _ _ _ _ _ ihp ihc ihf =>
+      intro k h
+      simp only [BC.Value.openLft, BC.Value.noEmptyLifetime] at h ⊢
+      exact ⟨hopt h.1, hopt h.2.1, ihp k h.2.2.1, ihc k h.2.2.2.1, ihf k h.2.2.2.2⟩
+  | resBorrow _ _ _ _ ihp ihf =>
+      intro k h
+      simp only [BC.Value.openLft, BC.Value.noEmptyLifetime] at h ⊢
+      exact ⟨hopt h.1, hopt h.2.1, ihp k h.2.2.1, ihf k h.2.2.2⟩
+  | tuple vs ih =>
+      intro k h
+      simp only [BC.Value.openLft, BC.Value.noEmptyLifetime, List.mem_map] at h ⊢
+      rintro _ ⟨v, hv, rfl⟩
+      exact ih v hv k (h v hv)
+  | mutBorrow _ _ _ ihp ihc =>
+      intro k h
+      simp only [BC.Value.openLft, BC.Value.noEmptyLifetime] at h ⊢
+      exact ⟨hopt h.1, ihp k h.2.1, ihc k h.2.2⟩
+  | shrBorrow _ _ ih | mutLoan _ _ ih | shrLoan _ _ ih =>
+      intro k h
+      simp only [BC.Value.openLft, BC.Value.noEmptyLifetime] at h ⊢
+      exact ⟨hopt h.1, ih k h.2⟩
+  | box _ ih =>
+      intro k h
+      simp only [BC.Value.openLft, BC.Value.noEmptyLifetime] at h ⊢
+      exact ih k h
+  | adt _ αs vs ih =>
+      intro k h
+      simp only [BC.Value.openLft, BC.Value.noEmptyLifetime, List.mem_map] at h ⊢
+      refine ⟨?_, ?_⟩
+      · rintro _ ⟨α, hα, rfl⟩
+        exact hopt (h.1 α hα)
+      · rintro _ ⟨v, hv, rfl⟩
+        exact ih v hv k (h.2 v hv)
+  | cons _ _ τs υs ihτ ihυ =>
+      intro k h
+      simp only [BC.Value.openLft, BC.Value.noEmptyLifetime, List.mem_map] at h ⊢
+      refine ⟨?_, ?_⟩
+      · rintro _ ⟨v, hv, rfl⟩
+        exact ihτ v hv k (h.1 v hv)
+      · rintro _ ⟨v, hv, rfl⟩
+        exact ihυ v hv k (h.2 v hv)
+  | bot _ ih =>
+      intro k h
+      simp only [BC.Value.openLft, BC.Value.noEmptyLifetime] at h ⊢
+      exact ih k h
+  | fnPtr _ C vs v ihs ih =>
+      intro k h
+      simp only [BC.Value.openLft, BC.Value.noEmptyLifetime] at h ⊢
+      refine ⟨fun c hc => ?_, fun w hw => ?_, ih (k + 1) h.2.2⟩
+      · simp only [BC.LftVarConstraint.openLft, List.mem_map] at hc
+        obtain ⟨c₀, hc₀, rfl⟩ := hc
+        exact ⟨hopt (h.1 c₀ hc₀).1, hopt (h.1 c₀ hc₀).2⟩
+      · obtain ⟨w₀, hw₀, rfl⟩ := List.mem_map.mp hw
+        exact ihs w₀ hw₀ (k + 1) (h.2.1 w₀ hw₀)
 
 /-- Field instantiation introduces no non-frozen lifetime when declared fields
     contain no empty lifetimes and every substituted binder is frozen. -/
@@ -69,7 +156,7 @@ theorem BCValueAllFrozenDeep.substDecl {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
         BC.Values.LC_iff, BC.Value.noEmptyLifetime, BC.Value.allLifetimes] at hnone hcl hlft ⊢
       intro η hη
       obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp hη
-      have hsize := List.sizeOf_lt_of_mem hσ
+      have hsize := BC.Values.size_lt_of_mem hσ
       exact BCValueAllFrozenDeep.substDecl (hnone σ hσ) (hcl σ hσ)
         (fun a ha => hlft a (BC.Values.mem_foldl_allLifetimes hσ ha)) hty
   | mutBorrow β σ_p σ_c =>
@@ -119,7 +206,7 @@ theorem BCValueAllFrozenDeep.substDecl {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
       refine ⟨frozen_substLftVars hnone.1 hcl.1 (fun a ha => hlft a (.inl ha)), ?_⟩
       intro η hη
       obtain ⟨σ, hσ, rfl⟩ := List.mem_map.mp hη
-      have hsize := List.sizeOf_lt_of_mem hσ
+      have hsize := BC.Values.size_lt_of_mem hσ
       exact BCValueAllFrozenDeep.substDecl (hnone.2 σ hσ) (hcl.2 σ hσ)
         (fun a ha => hlft a (.inr (BC.Values.mem_foldl_allLifetimes hσ ha))) hty
   | cons U c σs υs =>
@@ -128,23 +215,169 @@ theorem BCValueAllFrozenDeep.substDecl {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
         Finset.mem_union] at hnone hcl hlft ⊢
       intro η hη
       obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hη
-      have hsize := List.sizeOf_lt_of_mem hυ
+      have hsize := BC.Values.size_lt_of_mem hυ
       exact BCValueAllFrozenDeep.substDecl (hnone.2 υ hυ) (hcl.2 υ hυ)
         (fun a ha => hlft a (.inr (BC.Values.mem_foldl_allLifetimes hυ ha))) hty
   | bot σ => simp only [BC.Value.substDecl, BCValueAllFrozenDeep]
   | fnPtr m C σs σ =>
-      /- TODO(convention-fix): `BCValueAllFrozenDeep` now opens the binder of a
-         function pointer at fresh lifetimes frozen in `Γ.addFrozen βs`. Repair:
-         choose `βs` fresh for `Γ`, `ρ` and the substituted arguments, commute
-         `openBody` with `substDecl` (`Value.openLft_substDecl`) and use the
-         monotonicity of frozenness from `Γ` to `Γ.addFrozen βs`. -/
-      sorry
-termination_by sizeOf ρ
+      have hnb : ∀ a, a ∉ T_d.boundLifetimes → T_d.lftArg αs a = none := by
+        intro a ha
+        simp only [BC.TypeDecl.lftArg]
+        rw [show T_d.lifetimes.findIdx? (fun b => b.name = a) = none by
+          simp only [List.findIdx?_eq_none_iff, decide_eq_false_iff_not]
+          intro b hb heq
+          exact ha (by simpa [BC.TypeDecl.boundLifetimes] using ⟨b, hb, heq⟩)]
+      obtain ⟨βs, hfr⟩ := BC.Fresh.exists (Γ.lifetimes ∪
+        ((BC.Value.fnPtr m C σs σ).substDecl T_d αs τs).allLifetimes ∪ T_d.boundLifetimes ∪
+        (BC.Value.fnPtr m C σs σ).allLifetimes) m
+      have hβT : ∀ β ∈ βs, β ∉ T_d.boundLifetimes := fun β hb hm =>
+        hfr.not_mem hb (by simp only [Finset.mem_union]; tauto)
+      have hβP : ∀ β ∈ βs, β ∉ (BC.Value.fnPtr m C σs σ).allLifetimes := fun β hb hm =>
+        hfr.not_mem hb (by simp only [Finset.mem_union]; tauto)
+      obtain ⟨hlC, hlσs, hlσ⟩ := BC.Value.allLifetimes_fnPtr_components (n := m) (C := C)
+        (τs := σs) (τ := σ)
+      have hlen : (βs.map some).length = m := by simp [hfr.1]
+      simp only [BC.Value.Closed, BC.Value.ClosedIn, BC.Values.LC_iff] at hcl
+      simp only [BC.Value.noEmptyLifetime] at hnone
+      -- the opened lifetimes are frozen, through the extended declaration
+      have hfzArg : ∀ a, (a ∈ (BC.Value.fnPtr m C σs σ).allLifetimes ∨ a ∈ βs) →
+          BC.LftFrozenOpt (Γ.addFrozen βs) (BC.LftVar.toFree?
+            ((T_d.extendLfts βs).lftArg (T_d.extendArgs (αs.map (·.map (BC.LftVar.shift 0))) βs)
+              a)) := by
+        rintro a (ha | ha)
+        · by_cases hb : a ∈ T_d.boundLifetimes
+          · rw [BC.TypeDecl.lftArg_extend_of_bound hb,
+              ← BC.TypeDecl.lftArg_map (f := Option.map (BC.LftVar.shift 0)) rfl,
+              BC.LftVar.toFree?_map_shift]
+            have := hlft a ha
+            rcases hx : BC.LftVar.toFree? (T_d.lftArg αs a) with _ | x
+            · rw [hx] at this; exact this.elim
+            · rw [hx] at this; exact Finset.mem_union_left _ this
+          · have := hlft a ha
+            rw [hnb a hb] at this
+            exact this.elim
+        · rw [BC.TypeDecl.lftArg_extend_of_fresh (hβT a ha) ha]
+          exact Finset.mem_union_right _ (List.mem_toFinset.mpr ha)
+      have hτs' : ∀ τ ∈ τs.map (BC.Value.shiftLft 0), BCValueAllFrozenDeep (Γ.addFrozen βs) τ := by
+        intro τ' hτ'
+        obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hτ'
+        have hd := hty τ hτ
+        have hc := BCValueAllFrozenDeep.closed_eraseLayout τ hd
+        rw [← BCValueAllFrozenDeep.eraseLayout_iff, BC.Value.eraseLayout_shiftLft,
+          BC.Value.shiftLft_of_LC _ [] 0 hc (by simp)]
+        exact BCValueAllFrozenDeep.mono_core _ (Γ := Γ) (fun x hx => Finset.mem_union_left _ hx)
+          ((BCValueAllFrozenDeep.eraseLayout_iff τ).mpr hd)
+      have hcomp : ∀ w : BC.Value, w.size < (BC.Value.fnPtr m C σs σ).size →
+          w.noEmptyLifetime → w.ClosedIn [m] →
+          (∀ x ∈ w.allLifetimes, x ∈ (BC.Value.fnPtr m C σs σ).allLifetimes) →
+          BCValueAllFrozenDeep (Γ.addFrozen βs)
+            ((w.substDecl T_d (αs.map (·.map (BC.LftVar.shift 0)))
+              (τs.map (BC.Value.shiftLft 0))).openBody (βs.map some)) := by
+        intro w hsz hwn hwc hw
+        rw [BC.Value.openBody, BC.Value.substDecl_openLft_extend hβT w 0 αs τs
+          (fun β hb hm => hβP β hb (hw β hm))]
+        exact BCValueAllFrozenDeep.substDecl (noEmptyLifetime_openLft βs w 0 hwn)
+          (BC.Value.LC_openBody hlen hwc)
+          (fun a ha => hfzArg a ((BC.Value.mem_allLifetimes_openBody ha).imp_left (hw a)))
+          hτs'
+      have hCeq := BC.TypeDecl.substConstraints_openLft_extend hβT 0 αs (C := C)
+        (fun β hb hm => hβP β hb (hlC β hm))
+      simp only [BC.Value.substDecl, BCValueAllFrozenDeep]
+      have hendpt : ∀ c ∈ BC.LftVarConstraint.openLft 0 (βs.map some) C,
+          ∀ e ∈ [c.shorter, c.longer],
+          BC.LftFrozenOpt (Γ.addFrozen βs) (BC.LftVar.toFree?
+            ((T_d.extendLfts βs).substLftVar
+              (T_d.extendArgs (αs.map (·.map (BC.LftVar.shift 0))) βs) e)) := by
+        intro c hc e he
+        obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+        have hne : ∀ x ∈ [c₀.shorter, c₀.longer], x ≠ none := by
+          intro x hx
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+          rcases hx with rfl | rfl
+          · exact (hnone.1 c₀ hc₀).1
+          · exact (hnone.1 c₀ hc₀).2
+        have hcl₀ : ∀ x ∈ [c₀.shorter, c₀.longer], BC.LftVar.ClosedIn [m] x := by
+          intro x hx
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+          rcases hx with rfl | rfl
+          · exact (hcl.1 c₀ hc₀).1
+          · exact (hcl.1 c₀ hc₀).2
+        have hfree : ∀ x ∈ [c₀.shorter, c₀.longer],
+            ∀ a ∈ BC.LftVar.freeLifetimes x, a ∈ (BC.Value.fnPtr m C σs σ).allLifetimes := by
+          intro x hx a ha
+          refine hlC a (BC.LftVarConstraint.mem_lifetimes_iff.mpr ⟨c₀, hc₀, ?_⟩)
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+          rcases hx with rfl | rfl
+          · exact Or.inl ha
+          · exact Or.inr ha
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+        have key : ∀ x ∈ [c₀.shorter, c₀.longer],
+            BC.LftFrozenOpt (Γ.addFrozen βs) (BC.LftVar.toFree?
+              ((T_d.extendLfts βs).substLftVar
+                (T_d.extendArgs (αs.map (·.map (BC.LftVar.shift 0))) βs)
+                (x.bind (BC.LftVar.openLft 0 (βs.map some))))) := by
+          intro x hx
+          rcases x with _ | (a | ⟨d, i⟩)
+          · exact absurd rfl (hne _ hx)
+          · simp only [Option.bind_some, BC.LftVar.openLft, BC.TypeDecl.substLftVar]
+            exact hfzArg a (Or.inl (hfree _ hx a (by simp [BC.LftVar.freeLifetimes,
+              BC.LftVar.toFree?])))
+          · have hc' := hcl₀ _ hx
+            simp only [BC.LftVar.ClosedIn] at hc'
+            obtain ⟨hd, hi⟩ : d = 0 ∧ i < m := by
+              rcases d with _ | d
+              · simp at hc'; exact ⟨rfl, hc'⟩
+              · simp at hc'
+            subst hd
+            have hi' : i < βs.length := by rw [← hfr.1] at hi; exact hi
+            simp only [Option.bind_some, BC.LftVar.openLft, if_true, List.getElem?_map,
+              List.getElem?_eq_getElem hi', Option.map_some, BC.LftVar.ofOpt,
+              BC.TypeDecl.substLftVar]
+            exact hfzArg _ (Or.inr (List.getElem_mem hi'))
+        rcases he with rfl | rfl
+        · exact key _ (by simp)
+        · exact key _ (by simp)
+      refine ⟨βs, ?_, ?_, ?_, ?_, ?_⟩
+      · exact hfr.mono fun x hx => by
+          rcases Finset.mem_union.mp hx with hx | hx
+          · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _ hx))
+          · refine Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_right _ ?_))
+            simpa only [BC.Value.substDecl] using hx
+      · rw [BC.LftVarConstraint.openBody, hCeq]
+        intro c hc
+        obtain ⟨c₁, hc₁, rfl⟩ := List.mem_map.mp hc
+        have hs := hendpt c₁ hc₁ _ (List.mem_cons_self ..)
+        have hl := hendpt c₁ hc₁ _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+        exact ⟨BC.LftFrozenOpt.toFree_closed hs, BC.LftFrozenOpt.toFree_closed hl⟩
+      · intro α hα
+        rw [BC.LftVarConstraint.openBody, hCeq, BC.LftVarConstraint.mem_lifetimes_iff] at hα
+        obtain ⟨c, hc, hα⟩ := hα
+        obtain ⟨c₁, hc₁, rfl⟩ := List.mem_map.mp hc
+        have hfz' : ∀ e ∈ [c₁.shorter, c₁.longer],
+            α ∈ BC.LftVar.freeLifetimes ((T_d.extendLfts βs).substLftVar
+              (T_d.extendArgs (αs.map (·.map (BC.LftVar.shift 0))) βs) e) →
+            α ∈ (Γ.addFrozen βs).frozen := by
+          intro e he hαe
+          have := hendpt c₁ hc₁ e he
+          simp only [BC.LftVar.freeLifetimes, List.mem_toFinset, Option.mem_toList] at hαe
+          rw [hαe] at this
+          exact this
+        rcases hα with hα | hα
+        · exact hfz' _ (List.mem_cons_self ..) hα
+        · exact hfz' _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)) hα
+      · intro x hx
+        obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hx
+        exact hcomp w (by have := BC.Values.size_lt_of_mem hw; simp only [BC.Value.size]; omega)
+          (hnone.2.1 w hw) (hcl.2.1 w hw) (hlσs w hw)
+      · exact hcomp σ (by simp only [BC.Value.size]; omega) hnone.2.2 hcl.2.2 hlσ
+termination_by ρ.size
 decreasing_by
   all_goals
     remove_invImage_assumptions
     subst_vars
-    simp_wf <;> omega
+  all_goals
+    simp only [BC.Value.size, BC.Value.size_openLft] at *
+    omega
 
 /-- The field types of a constructor instantiated at strongly frozen arguments of
     the declared arity are themselves strongly frozen. -/

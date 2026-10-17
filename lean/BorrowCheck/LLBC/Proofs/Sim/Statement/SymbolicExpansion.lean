@@ -234,7 +234,7 @@ private theorem futures_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨t₀, ht₀, rfl⟩ := List.mem_map.mp ht
       exact (metadata_compat s b τ hw.1.toV).trans
         ((hw.2 t₀ ht₀).2.trans (metadata_compat s b t₀ ((hw.2 t₀ ht₀).1).toV).symm))
-    ⟨hw.1.toL, fun t ht => ⟨(hw.2 t ht).1.toL, (hw.2 t ht).2⟩⟩
+    hw
   refine ⟨⟨wellFormed_expand hD s b hw.1, fun t ht => ⟨?_, (hL.1.2 t ht).2⟩⟩, hL.2⟩
   obtain ⟨t₀, ht₀, rfl⟩ := List.mem_map.mp ht
   exact wellFormed_expand hD s b (hw.2 t₀ ht₀).1

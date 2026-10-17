@@ -242,8 +242,13 @@ theorem DirectReorgEnd.var_payload_property_of_closed
   | @activatedResBorrow π α α' β β' p f current hr heα heβ hw =>
       subst_vars
       by_cases hvar : PathElem.var ∈ π.projs
-      · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+      · have hf := hwf.envRead_frozen_of_underVar hr hvar
+        have ha : ¬ BC.LftDead Γ α := fun hd => frozen_not_dead hd hf.1
+        have hb : ¬ BC.LftDead Γ β := fun hd => frozen_not_dead hd hf.2.1
+        simp only [BC.LftCtx.endLft, if_neg ha, if_neg hb] at hw
+        have he := Call.write_same hr hw
+        subst Ω'
+        exact hp
       · exact hw.var_payload_property hp hvar
           (by simpa only [Call.varPayloads] using hr.var_payload_property hp)
   | resBorrowActivate hl hb hdead hd _ _ hseq he_base he₀ hβ hvis he₁ he_future he₂ hwl hwb =>

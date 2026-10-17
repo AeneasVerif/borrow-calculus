@@ -462,7 +462,7 @@ private theorem source_statement_step
             fun s hs => (ha' s hs).trans (hagree s hs)
           have hsubset : (Ωs c).symbols ⊆ Ω_s.symbols :=
             envWrite_symbols_subset hwrite
-              ((source_unfold_symbols_subset hD hdecl hc (envAccess_wellFormed hw hacc)).trans
+              ((source_unfold_symbols_subset hD hdecl hc).trans
                 (envRead_symbols_subset (envAccess_read hacc)))
           have hp' : PreparedSourceNamespace (imported.image ν₀)
               ((∅ : Finset SymbolId).image ν₀) (Ωs c) := by

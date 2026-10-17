@@ -73,77 +73,6 @@ theorem instantiateRvalue_identity (rv : BC.Rvalue) :
       simp only [instantiateRvalueWithSymbols, instantiateOperand_identity]
   | mutBorrow p | shrBorrow p | resBorrow p => rfl
 
-mutual
-theorem instantiateStatement_identity (s : BC.Statement) :
-    instantiateStatementWithSymbols id ⟨id, BC.Value.var⟩ s = s := by
-  cases s with
-  | assign p rv =>
-      simp only [instantiateStatementWithSymbols, instantiateRvalue_identity]
-  | abort | free p | «return» | «break» n | «continue» n | nop => rfl
-  | call p f αs ts ops =>
-      have hl : (BC.Subst.mk id BC.Value.var).applyLft = id := by
-        funext α
-        simp only [BC.Subst.applyLft]
-      have hv : instantiateValueWithSymbols id ⟨id, BC.Value.var⟩ = id :=
-        funext instantiateValue_identity
-      have ho : instantiateOperandWithSymbols id ⟨id, BC.Value.var⟩ = id :=
-        funext instantiateOperand_identity
-      simp only [instantiateStatementWithSymbols, hl, hv, ho, List.map_id]
-  | callPtr p op αs ops =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | switch p bs fallback =>
-      rw [instantiateStatementWithSymbols, instantiateLiteralBranches_identity bs,
-        instantiateFallback_identity fallback]
-  | «match» p bs =>
-      rw [instantiateStatementWithSymbols, instantiateConstructorBranches_identity bs]
-  | loop b =>
-      rw [instantiateStatementWithSymbols, instantiateBlock_identity b]
-termination_by BC.Statement.rank s
-decreasing_by
-  all_goals statement_rank_decreasing
-
-theorem instantiateBlock_identity (b : BC.Block) :
-    instantiateBlockWithSymbols id ⟨id, BC.Value.var⟩ b = b := by
-  cases b with
-  | nil => rfl
-  | cons s b =>
-      rw [instantiateBlockWithSymbols, instantiateStatement_identity s, instantiateBlock_identity b]
-termination_by BC.Statement.blockRank b
-decreasing_by
-  all_goals statement_rank_decreasing
-
-private theorem instantiateLiteralBranches_identity (bs : BC.PartialMap BC.Literal.Val BC.Block) :
-    instantiateLiteralBranchesWithSymbols id ⟨id, BC.Value.var⟩ bs = bs := by
-  cases bs with
-  | mk dom get =>
-      rw [instantiateLiteralBranchesWithSymbols]
-      congr
-      funext k h
-      exact instantiateBlock_identity (get k h)
-termination_by BC.Statement.litBranchesRank bs
-decreasing_by statement_rank_decreasing
-
-private theorem instantiateConstructorBranches_identity (bs : BC.PartialMap Nat BC.Block) :
-    instantiateConstructorBranchesWithSymbols id ⟨id, BC.Value.var⟩ bs = bs := by
-  cases bs with
-  | mk dom get =>
-      rw [instantiateConstructorBranchesWithSymbols]
-      congr
-      funext k h
-      exact instantiateBlock_identity (get k h)
-termination_by BC.Statement.ctorBranchesRank bs
-decreasing_by statement_rank_decreasing
-
-private theorem instantiateFallback_identity (fallback : Option BC.Block) :
-    instantiateFallbackWithSymbols id ⟨id, BC.Value.var⟩ fallback = fallback := by
-  cases fallback with
-  | none => rfl
-  | some b =>
-      rw [instantiateFallbackWithSymbols, instantiateBlock_identity b]
-termination_by BC.Statement.fallbackRank fallback
-decreasing_by statement_rank_decreasing
-end
 
 theorem renamedCheckingBodyMap
     {D : BC.DeclCtx} {f_d : BC.FunDecl}
@@ -180,52 +109,6 @@ theorem envSubtype_instantiateRenamed
     rw [← BC.Env.substSymbols_comp]
     exact instantiateEnvWithSymbols_conjugate ν σ η hη (E.substSymbols ρ)
   simpa only [hconj] using heη
-
-theorem callee_reorg_instantiateRenamed
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
-    {saved : Env} {Ω Ω' : BC.Env}
-    (ν ρ : SymbolId → SymbolId) (η : Equiv.Perm SymbolId)
-    (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
-    (hρ : Function.Injective ρ)
-    (havoid : ∀ s a, ρ s ∉ ((σ.applyTy a).substSymbols ν).symbols)
-    (hD : D.WellFormed)
-    (hσ : ∀ v : BC.Value, v.WellFormed D f_d.tyVarCtx → (v.subst σ).WellFormed D Δ)
-    (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
-    (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
-    (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs saved)
-    (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
-    (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
-    (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
-      BC.Forgettable D Δ Γ ∅ false τ)
-    (hwΩ : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
-    (he : BC.Reorg D f_d.tyVarCtx Ξ Ω Ξ' Ω') :
-    BC.Reorg D Δ (liftContext Γ Ξ σ.applyLft)
-      (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))
-      (liftContext Γ Ξ' σ.applyLft)
-      (instantiateEnvWithSymbols ν σ (Ω'.substSymbols ρ)) := by
-  let θ : SymbolId → SymbolId := η.symm ∘ ρ
-  have hθ : Function.Injective θ := η.symm.injective.comp hρ
-  have havoidθ : ∀ s a, θ s ∉ (σ.applyTy a).symbols := by
-    intro s a hs
-    have hmem : ρ s ∈ ((σ.applyTy a).substSymbols η).symbols := by
-      rw [BC.Value.symbols_substSymbols]
-      exact Finset.mem_image.mpr ⟨θ s, hs, η.apply_symm_apply (ρ s)⟩
-    rw [hη a] at hmem
-    exact havoid s a hmem
-  have hraw := callee_reorg_checking hD hσlft hσty hfallback hfresh hsig
-    hw hl heargs hf hθ havoidθ hwΩ he
-  have hwraw := env_wellFormed_subst hD hσ (env_wellFormed_substSymbols θ hwΩ)
-  have hinst := (reorg_renameSymbols η.injective hD hwraw hraw).1
-  have hconj (E : BC.Env) :
-      (substEnv σ (E.substSymbols θ)).substSymbols η =
-        instantiateEnvWithSymbols ν σ (E.substSymbols ρ) := by
-    rw [← BC.Env.substSymbols_comp]
-    exact instantiateEnvWithSymbols_conjugate ν σ η hη (E.substSymbols ρ)
-  simpa only [hconj] using hinst
 
 mutual
 theorem checking_statement_fixed (ρ : SymbolId → SymbolId) (s : BC.Statement)

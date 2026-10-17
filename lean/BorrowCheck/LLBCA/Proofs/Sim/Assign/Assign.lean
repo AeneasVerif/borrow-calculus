@@ -88,8 +88,8 @@ theorem assign_destination_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
   have hrvc : τ_rv.LCv [] := by
     rw [← hto]
     exact hvc.substSymbols ν
-  have hρc : ∀ {Δ : BC.TyVarCtx} {τ : BC.Value}, τ.WellFormedL D Δ →
-      BC.Compat D τ (τ.substSymbols ρ) := fun hw => compat_substSymbols_wellFormedL ρ hw
+  have hρc : ∀ {Δ : BC.TyVarCtx} {τ : BC.Value}, τ.WellFormedL D Δ → τ.LCv [] →
+      BC.Compat D τ (τ.substSymbols ρ) := fun hw hl => compat_substSymbols_wellFormedL ρ hw hl
   have hdestc : τ_dest.LCv [] :=
     BC.Value.AllValidLifetimes.toLCv τ_dest ((allValidLifetimes_substSymbols ρ Γ τ_dest).mp
       (access_toBC_allLive hinv.core.wellFormedAndLive ha))

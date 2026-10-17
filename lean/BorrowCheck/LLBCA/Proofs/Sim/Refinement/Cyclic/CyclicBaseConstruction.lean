@@ -165,12 +165,7 @@ theorem cyclicResBorrow_rebase_local
       (∀ Α', BC.Subtype D Δ.toBC Γ Α'
         (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix).toBC
         (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix).toBC) := by
-  have hnewW : new.WellFormed D Δ.toBC := by
-    refine BC.Value.WellFormedL.toWF ((hs.wellFormedL_iff hD).mpr hw.2.2.2.2.2.2.1.toL) ?_
-    -- CLOSEDNESS GAP (open binders): `new` is only a subtype of the closed `old`;
-    -- subtyping does not preserve closedness, while the LLBCα invariant stores closed
-    -- views. See reports/par-C-journal.md.
-    sorry
+  have hnewW : new.WellFormed D Δ.toBC := hs.wf_bwd hD hw.2.2.2.2.2.2.1
   have hseq := hw.2.2.2.2.1.strengthen_base (BC.Subtype.of_empty_alpha hs)
   have hback : BC.Subtype D Δ.toBC Γ ∅
       (latestFuture new suffix) (latestFuture old suffix) := by

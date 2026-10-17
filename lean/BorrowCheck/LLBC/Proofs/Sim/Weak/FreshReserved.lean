@@ -44,12 +44,8 @@ theorem Env.freshReserved_weak
   let borrow : Value := .resBorrow true ℓ α α p [] β γ f f
   have hv := hs.read hr
   have hcl : p.Closed ∧ f.Closed := by
-    /- GAP (RULE-CHANGE REQUEST R-B2, reports/par-B-journal.md): `Rv-ResBorrow` only
-       relates the annotations `τ_p`, `τ_f` to the borrowed value up to `Compat` and asks
-       them to be valid, which inspects neither bottom contents nor constructor layout
-       arguments; nothing makes them closed, while the weak invariant now stores closed
-       views. -/
-    sorry
+    have hpc' := (hpc.closed_iff hs.declsWf).mpr hv.toBC_closed
+    exact ⟨hpc', (hpf.closed_iff hs.declsWf).mp hpc'⟩
   have hp := BC.Value.WellFormed.iff_closed_L.mpr
     ⟨hcl.1, (hpc.wellFormedL_iff hs.declsWf).mpr hv.toBC⟩
   have hf := BC.Value.WellFormed.iff_closed_L.mpr

@@ -1354,7 +1354,7 @@ private theorem expand_bridge (hD : D.WellFormed)
   rw [Value.expand_sanitize]
   have hwe := namespace_wellFormedL hD hρ hw hc
   exact (Value.layoutEquivalent_sanitize hD _ [] (hc.expandFn gs gb) hwe).subtypeRecV hD Δ Γ Α
-    (hc.expandFn gs gb) hwe (Value.WellFormedL.sanitize hD _ [] hwe)
+    (hc.expandFn gs gb) hwe (Value.WellFormedL.sanitize hD _ hwe)
 
 theorem SharedSubtype.expand_of_compat
     (hD : D.WellFormed)
@@ -1368,7 +1368,7 @@ theorem SharedSubtype.expand_of_compat
   have hmain := (subtypeBlock_expand hD hρ).1 h hw hw'
   have hbv := expand_bridge hD hρ Γ ∅ hw hcv
   have hbw := expand_bridge hD hρ Γ ∅ hw' hcw
-  have hws' := namespace_wellFormedL hD hρ (Value.WellFormedL.sanitize hD w [] hw')
+  have hws' := namespace_wellFormedL hD hρ (Value.WellFormedL.sanitize hD w hw')
     (Value.ClosedIn.toLCv (Value.closedIn_sanitize w []))
   exact .transRule (hbv.1.toSharedRec hD (namespace_wellFormedL hD hρ hw hcv))
     (.transRule hmain (hbw.2.toSharedRec hD hws'))

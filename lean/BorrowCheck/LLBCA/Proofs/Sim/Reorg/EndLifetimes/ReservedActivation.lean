@@ -582,18 +582,27 @@ theorem Value.resBorrow_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 theorem Value.resLoan_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}
     {p_l f_l : BC.Value} {ts_l : List BC.Value} {current : Value}
+    (hD : D.WellFormed)
     (hw : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).WellFormed D Δ Γ Α true)
     (hd : BC.LftDead Γ (some α₀)) :
     (if res then
       Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
         (.activationMutLoan vis ℓ β₀ β_l f_l ts_l)
     else .activationMutLoan vis ℓ β₀ β_l f_l ts_l).WellFormed D Δ Γ Α true := by
-  -- REQUEST (LLBCA/Proofs/WellFormed.lean:2402): the `activatedResLoan` clause asks the
-  -- *closed* `BC.Value.WellFormed` of `res_loan(α, τ_p, current.toBC, β, τ_f)`, but upstream
-  -- only provides `Value.WellFormed.toBC : … → BC.Value.WellFormedL … v.toBC` (no
-  -- closedness of `v.toBC`); also `Value.activationMutLoan_wellFormed` /
-  -- `activationCyclicResLoan_wellFormed` (ReservedFutureView, 521c16ae) were removed.
-  sorry
+  have hparts := hw
+  obtain ⟨hα, hβ, hαβ, hc, hcp, hpf, hseq, hhidden, hvis, hwp, hwf, hwts⟩ := hparts
+  have hi : (Value.activationMutLoan vis ℓ β₀ β_l f_l ts_l).WellFormed D Δ Γ Α true :=
+    Value.activationMutLoan_wellFormed hβ hvis hseq hwf hwts
+  cases res with
+  | false => exact hi
+  | true =>
+      refine ⟨.leDead hd hα, ?_, hi, ?_⟩
+      · simpa only [Value.toBC] using (hw.weak hD).toBCWF
+      · cases vis with
+        | true => exact .refl (by simp only [Value.activationMutLoan_toBC, ↓reduceIte])
+        | false =>
+            simp only [HasType, Value.activationMutLoan_toBC, Bool.false_eq_true, ↓reduceIte]
+            exact .mutLoanSame rfl rfl (.refl rfl)
 
 theorem Env.ReorgInvariant.resBorrow_activation_loan_local
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -613,7 +622,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_loan_local
     toBC_allLive (hwL.2.2.2.1.weak hinv.wellFormed.declsWf) hlLoan.2.2.2.2.1 rfl
   exact hwLoan.activation_local hinv.wellFormed.declsWf hinv.group
     hinv.wellFormed.bindingsWf hinv.endable hinv.anonDroppable hloan
-    (Value.resLoan_activated_wf hwL hdead)
+    (Value.resLoan_activated_wf hinv.wellFormed.declsWf hwL hdead)
     (by cases res with
         | false =>
             cases vis with
@@ -671,6 +680,7 @@ theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     {Α Α_c : BC.LftSet} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
     {β_l α_l : Option Lifetime}
     {p_l f_l : BC.Value} {ts_l : List BC.Value} {current cut : Value}
+    (hD : D.WellFormed)
     (hw : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).WellFormed D Δ Γ Α true)
     (hd : BC.LftDead Γ (some α₀)) (hc : cut.WellFormed D Δ Γ ∅ true)
     (hto : cut.toBC = current.toBC) (hforget : Forgettable D Δ Γ ∅ true cut) :
@@ -678,12 +688,20 @@ theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
         (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
     else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut).WellFormed D Δ Γ Α true := by
-  -- REQUEST (LLBCA/Proofs/WellFormed.lean:2402): the `activatedResLoan` clause asks the
-  -- *closed* `BC.Value.WellFormed` of `res_loan(α, τ_p, current.toBC, β, τ_f)`, but upstream
-  -- only provides `Value.WellFormed.toBC : … → BC.Value.WellFormedL … v.toBC` (no
-  -- closedness of `v.toBC`); also `Value.activationMutLoan_wellFormed` /
-  -- `activationCyclicResLoan_wellFormed` (ReservedFutureView, 521c16ae) were removed.
-  sorry
+  have hparts := hw
+  obtain ⟨hα, hβ, hαβ, hwc, hcp, hpf, hseq, hhidden, hvis, hwp, hwf, hwts⟩ := hparts
+  have hi : (Value.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut).WellFormed D Δ Γ Α true :=
+    Value.activationCyclicResLoan_wellFormed hβ hvis hseq hc.of_empty_alpha hforget hwf hwts
+  cases res with
+  | false => exact hi
+  | true =>
+      refine ⟨.leDead hd hα, ?_, hi, ?_⟩
+      · simpa only [Value.toBC, hto] using (hw.weak hD).toBCWF
+      · cases vis with
+        | true => exact .refl (by simp only [Value.activationCyclicResLoan_toBC, ↓reduceIte])
+        | false =>
+            simp only [HasType, Value.activationCyclicResLoan_toBC, Bool.false_eq_true, ↓reduceIte]
+            exact .mutLoanSame rfl rfl (.refl rfl)
 
 theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env} {Ω'_r : BC.Env}
@@ -705,7 +723,7 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCt
     toBC_allLive (hwCut.weak hinv.wellFormed.declsWf) hlCut rfl
   have hlocal := hwrite.activation_local hinv.wellFormed.declsWf hinv.group
     hinv.wellFormed.bindingsWf hinv.endable hinv.anonDroppable hloan
-    (Value.resLoan_cyclic_wf hwLoan hdead hwCut hto hforgetCut)
+    (Value.resLoan_cyclic_wf hinv.wellFormed.declsWf hwLoan hdead hwCut hto hforgetCut)
     (by cases res with
         | false =>
             cases vis with

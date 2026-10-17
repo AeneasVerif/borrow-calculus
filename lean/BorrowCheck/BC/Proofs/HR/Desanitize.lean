@@ -31,7 +31,7 @@ theorem Value.sanitize_subtypes {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     {Γ : LftCtx} {Α : LftSet} {v : Value} (hlc : v.LCv []) (hw : v.WellFormedL D Δ) :
     Subtype D Δ Γ Α v (v.sanitize []) ∧ Subtype D Δ Γ Α (v.sanitize []) v :=
   (Value.layoutEquivalent_sanitize hD v [] hlc hw).subtypeRecV hD Δ Γ Α hlc hw
-    (Value.WellFormedL.sanitize hD v [] hw)
+    (Value.WellFormedL.sanitize hD v hw)
 
 /-- Layout equivalence preserves local closure outside the layout annotations. -/
 theorem Value.LayoutEquivalent.lcv {D : DeclCtx} {v w : Value}
@@ -377,7 +377,7 @@ theorem TypeDecl.fieldTypes_forgettableV {D : DeclCtx} (hD : D.WellFormed)
   have hfs := TypeDecl.fieldTypes_forgettableLC hD hd (by rw [List.length_map]; exact hlen)
     (fun v hv => by
       obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv
-      exact Value.WellFormedL.sanitize hD w [] (hargs w hw))
+      exact Value.WellFormedL.sanitize hD w (hargs w hw))
     (fun v hv => by
       obtain ⟨w, -, rfl⟩ := List.mem_map.mp hv
       exact Value.closedIn_sanitize w [])

@@ -361,35 +361,6 @@ theorem LayoutTree.read {D : BC.DeclCtx} {Δ : TyVarCtx} {v u : Value} {P : Path
   intro Q u' hq
   exact h (hr.append hq)
 
-theorem LayoutFacts.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {allowDead : Bool} {v : Value}
-    (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
-    (hw : v.WellFormed D Δ Γ Α allowDead) : LayoutFacts D Δ v := by
-  obtain ⟨w, he⟩ := ToLLBC.exists D Δ v
-  obtain ⟨τ, hl, hc⟩ := layout_of_related hD (Declared.of_wf hw) (FnDeclared.of_wf hD hΔ hw) he
-  obtain ⟨τ', hl', hc'⟩ := hw.layout_toLLBC hD hΔ he
-  have ht : τ = τ' := Option.some.inj (hl.symm.trans hl')
-  subst τ'
-  refine ⟨hw.toBC, hc.symm.trans hc', ?_, ?_, ?_⟩
-  · intro ℓ α₀ τ₀ α τ heq
-    subst v
-    exact ⟨hw.2.2.1.toL, hw.2.1.toCompatRec hD hw.2.2.1.toL⟩
-  · intros; rename_i heq
-    subst v
-    have hw' := hw.weak hD
-    exact hw'.2.1.trans hw'.2.2.1
-  · intro f τs τ_fn τ_fn_0 heq
-    subst v
-    exact ⟨hw.weak hD, Γ, hΔ⟩
-
-theorem LayoutTree.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {allowDead : Bool} {v : Value}
-    (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
-    (hw : v.WellFormed D Δ Γ Α allowDead) : LayoutTree D Δ v := by
-  intro P u hr
-  obtain ⟨Α', hu⟩ := hw.read hr
-  exact LayoutFacts.of_wf hD hΔ hu
-
 theorem LayoutFacts.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v : Value} (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
     (hw : v.WeakWellFormed D Δ) : LayoutFacts D Δ v := by
@@ -1161,12 +1132,6 @@ theorem EnvLayout.of_simInv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     (h : LLBC.SimInv D Δ Γ Ω) : EnvLayout D Δ Ω := by
   intro π v hr
   exact LayoutFacts.of_weak h.1.declsWf h.1.tyVarsWf (h.1.read hr)
-
-theorem EnvLayout.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive D Δ Γ Ω) : EnvLayout D Δ Ω := by
-  intro π v hr
-  obtain ⟨Α, hw⟩ := h.toWellFormed.readValue hr
-  exact LayoutFacts.of_wf h.declsWf h.tyVarsWf hw
 
 theorem EnvLayout.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
     (h : EnvLayout D Δ Ω) (hv : LayoutTree D Δ v) : EnvLayout D Δ (Env.consAnon v Ω) := by

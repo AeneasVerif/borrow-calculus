@@ -11,50 +11,73 @@ open private BorrowCheck.BC.Compat.cons_of_wellFormedL
   from BorrowCheck.BC.Proofs.SubstDecl
 
 theorem layout_compat_of_wellFormed
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v w : BC.Value}
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed) {v w : BC.Value}
     (h : BC.Value.LayoutEquivalent D v w) (hw : v.WellFormedL D Δ) (hlc : v.LCv []) :
     BC.Compat D v w := by
-  induction h with
+  induction hsz : v.size using Nat.strong_induction_on generalizing v w with
+  | _ m IH =>
+  have IH' : ∀ (v' w' : BC.Value), v'.size < v.size → BC.Value.LayoutEquivalent D v' w' →
+      v'.WellFormedL D Δ → v'.LCv [] → BC.Compat D v' w' :=
+    fun v' w' hs h' hw' hl' => IH v'.size (hsz ▸ hs) h' hw' hl' rfl
+  clear IH hsz
+  cases h with
   | refl he => exact .refl he
-  | tuple hv hw' hlen hs ih =>
+  | tuple hv hw' hlen hs =>
       subst hv
       subst hw'
       simp only [BC.Value.WellFormedL] at hw
       simp only [BC.Value.LCv, BC.Values.LCv_iff] at hlc
       exact .tuple rfl rfl hlen (fun i hi =>
-        ih i hi (hw _ (List.getElem_mem hi)) (hlc _ (List.getElem_mem hi)))
-  | fnPtr hv hw' hlen hs h ihs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | mutBorrow hv hw' hp hc ihp ihc =>
+        IH' _ _ (by have := BC.Values.size_lt_of_mem (List.getElem_mem hi)
+                    simp only [BC.Value.size]; omega)
+          (hs i hi) (hw _ (List.getElem_mem hi)) (hlc _ (List.getElem_mem hi)))
+  | @fnPtr _ _ n C τs τs' τ τ' hv hw' hlen hs h =>
+      subst hv
+      subst hw'
+      obtain ⟨γs, hlenγ, hC, hτs, hτ⟩ := BC.Value.WellFormedL.fnPtr_iff.mp hw
+      simp only [BC.Value.LCv, BC.Values.LCv_iff] at hlc
+      have hγ : (γs.map some).length = n := by simp [hlenγ]
+      refine .fnPtr rfl rfl hlenγ hlenγ hlen hC hC (fun k hk => ?_) ?_
+      · exact IH' _ _ (by
+            have := BC.Values.size_lt_of_mem (List.getElem_mem hk)
+            simp only [BC.Value.size, BC.Value.openBody, BC.Value.size_openLft]; omega)
+          ((hs k hk).openLft' hD 0 (γs.map some)) (hτs _ (List.getElem_mem hk))
+          (BC.Value.LCv_openBody hγ (hlc.2.1 _ (List.getElem_mem hk)))
+      · exact IH' _ _ (by simp only [BC.Value.size, BC.Value.openBody, BC.Value.size_openLft]; omega)
+          (h.openLft' hD 0 (γs.map some)) hτ (BC.Value.LCv_openBody hγ hlc.2.2)
+  | mutBorrow hv hw' hp hc =>
       subst hv
       subst hw'
       simp only [BC.Value.WellFormedL] at hw
       simp only [BC.Value.LCv] at hlc
       obtain ⟨a, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hlc.1
-      exact .mutBorrow rfl rfl (ihp hw.2.1 hlc.2.1) (ihc hw.2.2 hlc.2.2)
-  | shrBorrow hv hw' h ih =>
+      exact .mutBorrow rfl rfl
+        (IH' _ _ (by simp only [BC.Value.size]; omega) hp hw.2.1 hlc.2.1)
+        (IH' _ _ (by simp only [BC.Value.size]; omega) hc hw.2.2 hlc.2.2)
+  | shrBorrow hv hw' h =>
       subst hv
       subst hw'
       simp only [BC.Value.WellFormedL] at hw
       simp only [BC.Value.LCv] at hlc
       obtain ⟨a, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hlc.1
-      exact .shrBorrow rfl rfl (ih hw hlc.2)
-  | mutLoan hv hw' h ih =>
+      exact .shrBorrow rfl rfl (IH' _ _ (by simp only [BC.Value.size]; omega) h hw hlc.2)
+  | mutLoan hv hw' h =>
       subst hv
       subst hw'
       simp only [BC.Value.WellFormedL] at hw
       simp only [BC.Value.LCv] at hlc
       obtain ⟨a, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hlc.1
-      exact (BC.Compat.mutLoan rfl (ih hw hlc.2)).trans (BC.Compat.mutLoan rfl (.refl rfl)).symm
-  | shrLoan hv hw' h ih =>
+      exact (BC.Compat.mutLoan rfl (IH' _ _ (by simp only [BC.Value.size]; omega) h hw hlc.2)).trans
+        (BC.Compat.mutLoan rfl (.refl rfl)).symm
+  | shrLoan hv hw' h =>
       subst hv
       subst hw'
       simp only [BC.Value.WellFormedL] at hw
       simp only [BC.Value.LCv] at hlc
       obtain ⟨a, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hlc.1
-      exact (BC.Compat.shrLoan rfl (ih hw hlc.2)).trans (BC.Compat.shrLoan rfl (.refl rfl)).symm
-  | resBorrow hv hw' hp hf ihp ihf =>
+      exact (BC.Compat.shrLoan rfl (IH' _ _ (by simp only [BC.Value.size]; omega) h hw hlc.2)).trans
+        (BC.Compat.shrLoan rfl (.refl rfl)).symm
+  | resBorrow hv hw' hp hf =>
       subst hv
       subst hw'
       simp only [BC.Value.WellFormedL] at hw
@@ -62,54 +85,59 @@ theorem layout_compat_of_wellFormed
       obtain ⟨a, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hlc.1
       obtain ⟨c, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hlc.2.2.1
       exact (BC.Compat.resBorrow rfl
-        (.mutBorrow rfl rfl (ihf hw.2.2 hlc.2.2.2) (ihp hw.2.1 hlc.2.1))).trans
+        (.mutBorrow rfl rfl (IH' _ _ (by simp only [BC.Value.size]; omega) hf hw.2.2 hlc.2.2.2)
+          (IH' _ _ (by simp only [BC.Value.size]; omega) hp hw.2.1 hlc.2.1))).trans
         (BC.Compat.resBorrow rfl (.refl rfl)).symm
-  | resLoan hv hw' hp hc hf ihp ihc ihf =>
+  | resLoan hv hw' hp hc hf =>
       subst hv
       subst hw'
       simp only [BC.Value.WellFormedL] at hw
       simp only [BC.Value.LCv] at hlc
       obtain ⟨a, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hlc.1
       obtain ⟨b, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hlc.2.2.2.1
-      have hpp := ihp hw.2.2.1 hlc.2.1
-      have hcc := ihc hw.2.2.2.1 hlc.2.2.1
-      have hff := ihf hw.2.2.2.2 hlc.2.2.2.2
+      have hpp := IH' _ _ (by simp only [BC.Value.size]; omega) hp hw.2.2.1 hlc.2.1
+      have hcc := IH' _ _ (by simp only [BC.Value.size]; omega) hc hw.2.2.2.1 hlc.2.2.1
+      have hff := IH' _ _ (by simp only [BC.Value.size]; omega) hf hw.2.2.2.2 hlc.2.2.2.2
       have hpc := hpp.symm.trans (hw.1.trans hcc)
       have hcf := hcc.symm.trans (hw.1.symm.trans (hw.2.1.trans hff))
       exact (BC.Compat.resLoan rfl hw.1 (hw.1.symm.trans hw.2.1) hcc).trans
         (BC.Compat.resLoan rfl hpc hcf (.refl rfl)).symm
-  | box hv hw' h ih =>
+  | box hv hw' h =>
       subst hv
       subst hw'
       simp only [BC.Value.WellFormedL] at hw
       simp only [BC.Value.LCv] at hlc
-      exact .box rfl rfl (ih hw hlc)
-  | adt hv hw' hd hlen hs ih =>
+      exact .box rfl rfl (IH' _ _ (by simp only [BC.Value.size]; omega) h hw hlc)
+  | adt hv hw' hd hlen hs =>
       subst hv
       subst hw'
       simp only [BC.Value.WellFormedL] at hw
       simp only [BC.Value.LCv, BC.Values.LCv_iff] at hlc
       obtain ⟨αs, rfl⟩ := BC.LftVar.exists_map_ofOpt_of_closed hlc.1
       exact .adt rfl rfl rfl hlen (fun i hi =>
-        ih i hi (hw.2 _ (List.getElem_mem hi)) (hlc.2 _ (List.getElem_mem hi)))
-  | cons hv hw' hlenτ hargs hlen hs ih =>
+        IH' _ _ (by have := BC.Values.size_lt_of_mem (List.getElem_mem hi)
+                    simp only [BC.Value.size]; omega)
+          (hs i hi) (hw.2 _ (List.getElem_mem hi)) (hlc.2 _ (List.getElem_mem hi)))
+  | cons hv hw' hlenτ hargs hlen hs =>
       subst hv
       subst hw'
       simp only [BC.Value.LCv, BC.Values.LCv_iff] at hlc
       exact BC.Compat.cons_of_wellFormedL hw hlenτ hargs hlen
-        (fun i hi => ih i hi ((BC.Value.WellFormedL.cons_iff.mp hw).2.2 _
+        (fun i hi => IH' _ _ (by have := BC.Values.size_lt_of_mem (List.getElem_mem hi)
+                                 simp only [BC.Value.size]; omega)
+          (hs i hi) ((BC.Value.WellFormedL.cons_iff.mp hw).2.2 _
           (List.getElem_mem hi)) (hlc _ (List.getElem_mem hi)))
   | bot hv hw' hc =>
       subst hv
       subst hw'
       exact (BC.Compat.bot rfl hc).trans (BC.Compat.bot rfl (.refl rfl)).symm
-  | ifThenElse hv hw' h₀ h₁ ih₀ ih₁ =>
+  | ifThenElse hv hw' h₀ h₁ =>
       subst hv
       subst hw'
       simp only [BC.Value.WellFormedL] at hw
       simp only [BC.Value.LCv] at hlc
-      have hc₀ := ih₀ hw.2.1 hlc.1
-      have hc₁ := ih₁ hw.2.2 hlc.2
+      have hc₀ := IH' _ _ (by simp only [BC.Value.size]; omega) h₀ hw.2.1 hlc.1
+      have hc₁ := IH' _ _ (by simp only [BC.Value.size]; omega) h₁ hw.2.2 hlc.2
       exact (BC.Compat.ifThenElse rfl hc₀ (hw.1.symm.trans hc₀)).trans
         (BC.Compat.ifThenElse rfl (.refl rfl) (hc₁.symm.trans (hw.1.symm.trans hc₀))).symm
 
@@ -117,7 +145,7 @@ theorem layout_wellFormed
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v w : BC.Value}
     (hD : D.WellFormed) (h : BC.Value.LayoutEquivalent D v w)
     (hw : v.WellFormedL D Δ) (hlc : v.LCv []) : w.WellFormedL D Δ :=
-  ((layout_compat_of_wellFormed h hw hlc).wellFormedL_iff hD).mp hw
+  ((layout_compat_of_wellFormed hD h hw hlc).wellFormedL_iff hD).mp hw
 
 theorem source_fieldTypes_instantiate_layout
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
@@ -300,48 +328,119 @@ theorem source_folded_branch
   obtain ⟨Ω_a', hwrite', hlayout⟩ := hb.write hnew hwrite
   exact ⟨Ω_a', hwrite', hlayout, hwout⟩
 
+/-- Instantiating a symbol-free declared type only brings the symbols of the type
+    arguments. -/
+private theorem symbols_substDecl_subset {T_d : BC.TypeDecl} :
+    ∀ (f : BC.Value) (αs : List (Option BC.LftVar)) (τs : List BC.Value), f.symbols = ∅ →
+      ∀ x ∈ (f.substDecl T_d αs τs).symbols,
+        x ∈ τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅ := by
+  have hl : ∀ (αs : List (Option BC.LftVar)) (τs : List BC.Value) (vs : List BC.Value),
+      (∀ v ∈ vs, ∀ (αs : List (Option BC.LftVar)) (τs : List BC.Value), v.symbols = ∅ →
+        ∀ x ∈ (v.substDecl T_d αs τs).symbols,
+          x ∈ τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅) →
+      vs.foldl (fun acc τ => acc ∪ τ.symbols) ∅ = ∅ →
+      ∀ x ∈ (vs.map (BC.Value.substDecl T_d αs τs)).foldl (fun acc τ => acc ∪ τ.symbols) ∅,
+        x ∈ τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅ := by
+    intro αs τs vs ih h x hx
+    rw [BC.Values.foldl_symbols_eq_empty] at h
+    obtain ⟨v, hv, hxv⟩ := ((mem_foldl_union BC.Value.symbols _ ∅ x).mp hx).resolve_left
+      (Finset.notMem_empty x)
+    obtain ⟨v₀, hv₀, rfl⟩ := List.mem_map.mp hv
+    exact ih v₀ hv₀ αs τs (h.2 v₀ hv₀) x hxv
+  intro f
+  induction f using BC.Value.induct with
+  | lit => intro _ _ _ x hx; simp [BC.Value.substDecl, BC.Value.symbols] at hx
+  | symbolic => intro _ _ h; simp [BC.Value.symbols] at h
+  | bot τ _ => intro _ _ _ x hx; simp [BC.Value.substDecl, BC.Value.symbols] at hx
+  | ifThenElse s τ₀ τ₁ _ _ => intro _ _ h; simp [BC.Value.symbols] at h
+  | var a =>
+      intro αs τs _ x hx
+      simp only [BC.Value.substDecl, BC.TypeDecl.tyArg] at hx
+      split at hx
+      · rename_i j _
+        cases hj : τs[j]? with
+        | none => rw [hj] at hx; simp [BC.Value.symbols] at hx
+        | some τ_j =>
+            rw [hj, Option.getD_some] at hx
+            exact (mem_foldl_union BC.Value.symbols τs ∅ x).mpr
+              (Or.inr ⟨τ_j, List.mem_of_getElem? hj, hx⟩)
+      · simp [BC.Value.symbols] at hx
+  | tuple vs ih =>
+      intro αs τs h x hx
+      simp only [BC.Value.symbols] at h
+      simp only [BC.Value.substDecl, BC.Value.symbols] at hx
+      exact hl αs τs vs ih h x hx
+  | adt T βs vs ih =>
+      intro αs τs h x hx
+      simp only [BC.Value.symbols] at h
+      simp only [BC.Value.substDecl, BC.Value.symbols] at hx
+      exact hl αs τs vs ih h x hx
+  | cons T n vs ws _ ihw =>
+      intro αs τs h x hx
+      simp only [BC.Value.symbols] at h
+      simp only [BC.Value.substDecl, BC.Value.symbols] at hx
+      exact hl αs τs ws ihw h x hx
+  | mutBorrow α p c ihp ihc =>
+      intro αs τs h x hx
+      simp only [BC.Value.symbols, Finset.union_eq_empty] at h
+      simp only [BC.Value.substDecl, BC.Value.symbols, Finset.mem_union] at hx
+      rcases hx with hx | hx
+      · exact ihp αs τs h.1 x hx
+      · exact ihc αs τs h.2 x hx
+  | shrBorrow α τ ih | mutLoan α τ ih | shrLoan α τ ih | box τ ih =>
+      intro αs τs h x hx
+      simp only [BC.Value.symbols] at h
+      simp only [BC.Value.substDecl, BC.Value.symbols] at hx
+      exact ih αs τs h x hx
+  | resBorrow α p β f ihp ihf =>
+      intro αs τs h x hx
+      simp only [BC.Value.symbols, Finset.union_eq_empty] at h
+      simp only [BC.Value.substDecl, BC.Value.symbols, Finset.mem_union] at hx
+      rcases hx with hx | hx
+      · exact ihp αs τs h.1 x hx
+      · exact ihf αs τs h.2 x hx
+  | resLoan α p c β f ihp ihc ihf =>
+      intro αs τs h x hx
+      simp only [BC.Value.symbols, Finset.union_eq_empty] at h
+      simp only [BC.Value.substDecl, BC.Value.symbols, Finset.mem_union] at hx
+      rcases hx with (hx | hx) | hx
+      · exact ihp αs τs h.1.1 x hx
+      · exact ihc αs τs h.1.2 x hx
+      · exact ihf αs τs h.2 x hx
+  | fnPtr n C vs τ ihs ih =>
+      intro αs τs h x hx
+      have hshift : ∀ y ∈ (τs.map (BC.Value.shiftLft 0)).foldl (fun acc τ => acc ∪ τ.symbols) ∅,
+          y ∈ τs.foldl (fun acc τ => acc ∪ τ.symbols) ∅ := by
+        intro y hy
+        obtain ⟨τ', hτ', hy⟩ := ((mem_foldl_union BC.Value.symbols _ ∅ y).mp hy).resolve_left
+          (Finset.notMem_empty y)
+        obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hτ'
+        rw [BC.Value.symbols_shiftLft] at hy
+        exact (mem_foldl_union BC.Value.symbols τs ∅ y).mpr (Or.inr ⟨τ, hτ, hy⟩)
+      simp only [BC.Value.symbols, Finset.union_eq_empty] at h
+      simp only [BC.Value.substDecl, BC.Value.symbols, Finset.mem_union] at hx
+      rcases hx with hx | hx
+      · exact hshift x (hl _ _ vs ihs h.1 x hx)
+      · exact hshift x (ih _ _ h.2 x hx)
+
 theorem source_unfold_symbols_subset
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
+    {D : BC.DeclCtx} {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option Lifetime)} {ts : List BC.Value} {c : Nat}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
-    (hc : c < T_d.constructors.length)
-    (hw : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedV D Δ) :
+    (hc : c < T_d.constructors.length) :
     (BC.Value.cons T c ts (T_d.fieldTypes c αs ts)).symbols ⊆
       (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).symbols := by
-  classical
   intro s hs
-  by_contra hnot
-  let U := (BC.Value.cons T c ts (T_d.fieldTypes c αs ts)).symbols
-  let t : SymbolId := ⟨U.sup BC.SymbolId.id + 1⟩
-  have ht : t ∉ U := by
-    intro hm
-    have hle := Finset.le_sup (f := BC.SymbolId.id) hm
-    change U.sup BC.SymbolId.id + 1 ≤ U.sup BC.SymbolId.id at hle
-    omega
-  let ρ : SymbolId → SymbolId := Function.update id s t
-  have hts : ts.map (BC.Value.substSymbols ρ) = ts := by
-    calc
-      ts.map (BC.Value.substSymbols ρ) = ts.map id := by
-        apply List.map_congr_left
-        intro v hv
-        change v.substSymbols ρ = v
-        trans v.substSymbols id
-        · apply BC.Value.substSymbols_congr
-          intro u hu
-          have hmem : u ∈ (BC.Value.adt T (αs.map BC.LftVar.ofOpt) ts).symbols := by
-            simp only [BC.Value.symbols]
-            exact (mem_foldl_union BC.Value.symbols ts ∅ u).mpr (Or.inr ⟨v, hv, hu⟩)
-          have hne : u ≠ s := fun he => hnot (he ▸ hmem)
-          simp only [ρ, Function.update_of_ne hne, id_eq]
-        · exact BC.Value.substSymbols_id v
-      _ = ts := List.map_id _
-  have hrel := unfold_cons_rename_layout ρ hD hd hc hw.toL
-  rw [hts] at hrel
-  have he := hrel.symbols
-  rw [BC.Value.symbols_substSymbols] at he
-  apply ht
-  change t ∈ (BC.Value.cons T c ts (T_d.fieldTypes c αs ts)).symbols
-  rw [he]
-  exact Finset.mem_image.mpr ⟨s, hs, by simp [ρ]⟩
+  obtain ⟨hbound, hnonempty, hlfts, hnames, htynames, hmoveLen, hforgetLen, hsym⟩ :=
+    hD.consistent hd
+  have hctor : T_d.ctor c ∈ T_d.constructors := by
+    simp only [BC.TypeDecl.ctor, List.getElem?_eq_getElem hc, Option.getD_some]
+    exact List.getElem_mem hc
+  simp only [BC.Value.symbols] at hs ⊢
+  obtain ⟨υ, hυ, hsυ⟩ := ((mem_foldl_union BC.Value.symbols _ ∅ s).mp hs).resolve_left
+    (Finset.notMem_empty s)
+  change υ ∈ (T_d.ctor c).fields.map (BC.Value.substDecl T_d (αs.map BC.LftVar.ofOpt) ts) at hυ
+  obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hυ
+  exact symbols_substDecl_subset f _ ts (hsym _ hctor f hf) s hsυ
 
 end BorrowCheck.LLBCA.Call

@@ -174,7 +174,17 @@ theorem free_realization_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  obtain ⟨ρ, hρ, hacc₀, hwr₀, hback⟩ :=
+    free_access_write_of_namespace hinj hacc hwr
+  have hwf := hinv.core.wellFormedAndLive
+  obtain ⟨hτwf, hτc⟩ := free_payload_wellFormed_of_namespace hwf hacc
+  have hdrop₀ := hdrop.substSymbols_of_compatRec hwf.declsWf
+    (fun hw hl => hw.compat_substSymbols hl ρ) hτwf (BC.Value.ClosedIn.toLCv hτc)
+  have hcompat₀ := free_compat_of_namespace hwf hacc hcompat ρ
+  obtain ⟨Ω', heval, hinv', himage, hframes, hvars'⟩ :=
+    free_realization hinv hvars hacc₀ hdrop₀ hcompat₀ hwr₀
+  refine ⟨Ω', heval, hinv', ?_, hframes, hvars'⟩
+  unfold Env.toBCWithSymbols
+  rw [himage, hback]
 
 end BorrowCheck.LLBCA.Call

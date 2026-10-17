@@ -25,8 +25,13 @@ theorem subtype_of_namespaceRec
     (hcv : v.LCv []) (hcw : w.LCv [])
     (hs : BC.Subtype D Δ Γ Α (v.substSymbols ν) (w.substSymbols ν)) :
     BC.Subtype D Δ Γ Α v w := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  classical
+  obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
+  have hid : ρ ∘ ν = id := funext hρ
+  have hs' := hs.substSymbols_of_compatRec hD
+    (fun hw hl => hw.compat_substSymbols hl ρ) (hw.substSymbols hcv ν) (hcv.substSymbols ν)
+    (hcw.substSymbols ν)
+  simpa only [BC.Value.substSymbols_comp, hid, BC.Value.substSymbols_id] using hs'
 
 
 theorem subtype_of_namespace
@@ -35,9 +40,9 @@ theorem subtype_of_namespace
     (hD : D.WellFormed) (hinj : Function.Injective ν) (hw : v.WellFormed D Δ)
     (hcw : w.LCv [])
     (hs : BC.Subtype D Δ Γ Α (v.substSymbols ν) (w.substSymbols ν)) :
-    BC.Subtype D Δ Γ Α v w := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+    BC.Subtype D Δ Γ Α v w :=
+  subtype_of_namespaceRec hD hinj hw.toL (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hw))
+    hcw hs
 
 theorem endable_of_namespace
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -56,8 +61,12 @@ theorem forgettable_of_namespace
     (hD : D.WellFormed) (hinj : Function.Injective ν) (hw : v.WellFormed D Δ)
     (he : BC.Forgettable D Δ Γ Α inside (v.substSymbols ν)) :
     BC.Forgettable D Δ Γ Α inside v := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  classical
+  obtain ⟨ρ, hρ⟩ := hinj.hasLeftInverse
+  have hid : ρ ∘ ν = id := funext hρ
+  have he' := he.substSymbols_of_compat hD
+    (fun hw hl => hw.compat_substSymbols hl ρ) (hw.substSymbols ν)
+  simpa only [BC.Value.substSymbols_comp, hid, BC.Value.substSymbols_id] using he'
 
 
 theorem hasType_of_namespace_layout
@@ -68,8 +77,13 @@ theorem hasType_of_namespace_layout
     (hl : BC.Value.LayoutEquivalent D τ' (τ.substSymbols ν))
     (hs : BC.Subtype D Δ.toBC Γ ∅ (v.toBCWithSymbols ν) τ') :
     HasType D Δ Γ ∅ v τ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  have hws := hw.toBC.substSymbols hcv ν
+  have hwt := (hs.wellFormedL_iff hD).mp hws
+  have hwτν := hwτ.substSymbols ν
+  exact subtype_of_namespaceRec hD hinj hw.toBC hcv
+    (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hwτ))
+    (.trans hs (hl.symm.subtypeRec hD Δ.toBC Γ ∅ (BC.Value.WellFormed.closed _ hwτν)
+      hwτν.toL hwt).2)
 
 theorem held_value_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

@@ -48,7 +48,7 @@ theorem LftCtx.exists_fresh (Γ : LftCtx) : ∃ γ, Γ.fresh γ := by
 
 /-- A lifetime is fresh exactly when it is not live: frozen lifetimes and the
     endpoints of the constraints are live. -/
-private theorem LftCtx.fresh_iff {Γ : LftCtx} {γ : Lifetime} : Γ.fresh γ ↔ γ ∉ Γ.live :=
+theorem LftCtx.fresh_iff {Γ : LftCtx} {γ : Lifetime} : Γ.fresh γ ↔ γ ∉ Γ.live :=
   ⟨fun h => h.1, fun hγ => ⟨hγ, fun h => hγ (Γ.frozenLive h), fun c hc =>
     ⟨fun he => hγ (he ▸ (Γ.liveValid c hc).1), fun he => hγ (he ▸ (Γ.liveValid c hc).2)⟩⟩⟩
 
@@ -67,7 +67,7 @@ private theorem LftLe.freshBelow_or_dead {Γ : LftCtx} {γ : Lifetime} {α β : 
   | deadLe hd => exact Or.inl hd
 
 /-- An ordering of `Γ` between live lifetimes holds in `Γ.freshBelow γ`. -/
-private theorem LftLe.freshBelow_of_live {Γ : LftCtx} {γ : Lifetime} {a b : Lifetime}
+theorem LftLe.freshBelow_of_live {Γ : LftCtx} {γ : Lifetime} {a b : Lifetime}
     (h : LftLe Γ (some a) (some b)) (ha : LftLive Γ a) :
     LftLe (Γ.freshBelow γ) (some a) (some b) := by
   rcases h.freshBelow_or_dead (γ := γ) with hd | h'

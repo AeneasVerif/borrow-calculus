@@ -628,9 +628,47 @@ private theorem Env.SharedTransform.endHardShrBorrows {Δ : TyVarCtx}
     (hdead : ∀ α, ¬ BC.LftLive Ξ α → BC.LftDead Γ (some α))
     {Ω : Env} (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω) :
-    Env.SharedTransform D Δ Γ Ω (Ω.endHardShrBorrows Ξ) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+    Env.SharedTransform D Δ Γ Ω (Ω.endHardShrBorrows Ξ) := {
+  cyclicResLoanTarget := by
+    intro π vis ℓ A β₀ β f ts current hr
+    obtain ⟨Α, hw⟩ := hwf.wellFormed_read
+      (hr.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
+    exact ⟨π, vis, β, ts, current.endHardShrBorrows Ξ,
+      hr.endHardShrBorrows, (Value.endHardShrBorrows_result hwf.declsWf hdead hw
+        (hval.read (hr.append (.cyclicResLoan rfl rfl (.base rfl rfl))))).shared⟩
+  sharedLoanTarget := by
+    intro π vis ℓ α inner hread husable
+    have htarget :=
+      EnvRead.endHardShrBorrows (Γ := Ξ) hread
+    obtain ⟨Α, hinnerWf⟩ :=
+      hwf.wellFormed_read
+        (hread.append (.shrLoan rfl rfl (.base rfl rfl)))
+    have hresult :=
+      Value.endHardShrBorrows_result hwf.declsWf hdead hinnerWf
+        (hval.read (hread.append (.shrLoan rfl rfl (.base rfl rfl))))
+    exact ⟨π, vis, α, inner.endHardShrBorrows Ξ,
+      htarget, .refl rfl, hresult.shared⟩
+  sharedBorrowOrigin := by
+    intro π ℓ α₀ τ₀ β τ hread
+    obtain ⟨source, hsource, hvalue⟩ :=
+      hread.endHardShrBorrows_inv
+    have hinv :=
+      source.endHardShrBorrows_shrBorrow_inv hvalue.symm
+    rw [hinv.1] at hsource
+    exact ⟨π, β, τ, hsource, .refl rfl, .refl rfl⟩
+  cyclicMutBorrowTarget := by
+    intro π ℓ A α τ_p_0 τ_p τ_c_0 τ_c v_c hread
+    have htarget :=
+      EnvRead.endHardShrBorrows (Γ := Ξ) hread
+    obtain ⟨Α, hinnerWf⟩ :=
+      hwf.wellFormed_read
+        (hread.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
+    have hresult :=
+      Value.endHardShrBorrows_result hwf.declsWf hdead hinnerWf
+        (hval.read (hread.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))))
+    exact ⟨π, α, τ_p_0, τ_p, τ_c_0, τ_c, v_c.endHardShrBorrows Ξ,
+      htarget, hresult.shared⟩
+}
 
 /-- The retained value of a cyclic mutable borrow keeps its type when hard
     shared borrows are ended: `Value.endHardShrBorrows` only ever moves a value

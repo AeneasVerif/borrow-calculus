@@ -145,54 +145,6 @@ theorem endable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
       simpa only [List.getElem_map] using
         ih j (by simpa using hj) (by simpa using hf) (hτs.mem (List.getElem_mem (by simpa using hj)))
 
-/-- The caller-context argument check suffices for actual callee-local
-ending. All morphism, variable and guard obligations come from the call site. -/
-theorem callee_endable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
-    {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
-    {Alpha : Finset Lifetime} {τ : BC.Value}
-    (hD : D.WellFormed)
-    (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
-    (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
-    (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ f_d Γ αs τs Ω)
-    (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
-    (hgroup : BC.EndableLifetimeCtx Ξ Alpha)
-    (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
-    (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
-    (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
-      BC.Forgettable D Δ Γ ∅ false τ)
-    (ha : τ.ArityOk D) (he : τ.Endable D f_d.tyVarCtx (Ξ.killSet Alpha)) :
-    (τ.subst σ).Endable D Δ ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft)) := by
-  have hctx := liftContext_killSet hσlft hfresh hsig hgroup
-  have hmk : FrozenForget.LftMorphism (Option.map σ.applyLft)
-      (Ξ.killSet Alpha) ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft)) := by
-    rw [hctx]
-    exact liftContext_source_morphism hσlft hfresh
-      (fun α ha => hgroup.frozen_live (hsig α ha))
-  have hback : ∀ {α : Option Lifetime},
-      BC.LftDead ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
-        (α.map σ.lft) → BC.LftDead (Ξ.killSet Alpha) α := by
-    intro α hd
-    rw [hctx] at hd
-    rcases α with _ | α
-    · exact .empty
-    · exact .mem (fun hl => hd.not_live ((liftContext_live _ _ _ _).mpr
-        (Or.inr ⟨α, hl, rfl⟩)))
-  have horder : ∀ c ∈ Γ.constraints,
-      BC.LftLe ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
-        (some c.shorter) (some c.longer) := by
-    rw [hctx]
-    exact fun _ hc => liftContext_caller_constraint hc
-  apply endable_subst hD f_d.typeVars.toFinset
-    hmk hback (type_variable_forget_support f_d)
-    (callee_type_variable_forgettable hD hσty hw hl hf horder)
-    (callee_type_variable_wellFormed hσty hw) ?_ ha he
-  exact callee_type_variable_endable hσty hfallback (fun τ hτ =>
-    type_argument_endable_lift hD (liftContext_endable hσlft hfresh hsig hgroup)
-      (hw τ hτ) (hl τ hτ) (heargs τ hτ))
-
 end BorrowCheck.LLBCA.Call
 
 end

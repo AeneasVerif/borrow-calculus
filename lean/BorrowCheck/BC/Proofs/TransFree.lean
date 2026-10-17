@@ -1846,9 +1846,19 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       (ihp hsh hs hα hτ hτsh hsh hok hw.2.2.1 ha.1 hne.2.2.1)
       (ihc hs hα hτ hτsh hsh hok hw.2.2.2.1 ha.2.1 hne.2.2.2.1)
       (ihf hs hα hτ hτsh hsh hok hw.2.2.2.2.1 ha.2.2 hne.2.2.2.2)
-  | @fnPtr _ _ _ _ n C fs f₀ heq hfs hf₀ hC =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | @fnPtr _ _ _ _ n C fs f₀ βs heq hfr hfs hf₀ hC hCv _ _ =>
+      /- The components of a function pointer are compared by the general
+         transport (`WfVariance.substDecl`), and `SubtypeTF-FnPtr` accepts any
+         subtyping between function pointers. -/
+      have hW : WfVariance D _ _ _ _ := .fnPtr heq hfr hfs hf₀ hC hCv
+      subst heq
+      intro _ _ _ _ hs hα hτ hτsh hsh hok hw ha hne
+      have hV := hW.substDecl hs hα (fun j hj => (hτ j hj).toSubtypeV) hτsh hsh hok hw ha hne
+      simp only [Value.substDecl] at hV ⊢
+      cases hV with
+      | covariant h => exact .covariant (.fnPtr rfl rfl h)
+      | contravariant h => exact .contravariant (.fnPtr rfl rfl h)
+      | invariant h₁ h₂ => exact .invariant (.fnPtr rfl rfl h₁) (.fnPtr rfl rfl h₂)
   | @resBorrow _ _ _ _ ℓ ℓ' τ_p τ_f heq hℓ hℓ' _ _ ihp ihf =>
     subst heq
     intro _ _ _ _ hs hα hτ hτsh hsh hok hw ha hne
@@ -2357,7 +2367,7 @@ theorem WfDeclTy.resLoan_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Variance}
       α = some (.free (T_d.lifetimes[i]).name) ∧ β = some (.free (T_d.lifetimes[j]).name) ∧
       p ≤ (T_d.lifetimes[i]).variance ∧ p.reverse ≤ (T_d.lifetimes[j]).variance ∧
       WfDeclTy D false p.reverse T_d gp ∧ WfDeclTy D false p T_d gc ∧ WfDeclTy D false p T_d gf := by
-  obtain ⟨hv, hw, hne⟩ := h
+  obtain ⟨hv, hw, hne, hsc⟩ := h
   cases hv with
   | resLoan he hℓ hℓ' hp hc hf =>
       injection he
@@ -2367,10 +2377,15 @@ theorem WfDeclTy.resLoan_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Variance}
       obtain ⟨a, rfl⟩ := Option.ne_none_iff_exists'.mp hne.1
       obtain ⟨b, rfl⟩ := Option.ne_none_iff_exists'.mp hne.2.1
       obtain ⟨i, hi, rfl, hαle⟩ := hℓ.free_of_LC
+        (hsc _ (by simp [Value.allLifetimes, LftVar.freeLifetimes, LftVar.toFree?]))
       obtain ⟨j, hj, rfl, hβle⟩ := hℓ'.free_of_LC
+        (hsc _ (by simp [Value.allLifetimes, LftVar.freeLifetimes, LftVar.toFree?]))
       exact ⟨_, hi, _, hj, rfl, rfl, hαle, hβle,
-        ⟨hp trivial, hw.2.2.1, hne.2.2.1⟩, ⟨hc, hw.2.2.2.1, hne.2.2.2.1⟩,
-        ⟨hf, hw.2.2.2.2.1, hne.2.2.2.2⟩⟩
+        ⟨hp trivial, hw.2.2.1, hne.2.2.1,
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)⟩, ⟨hc, hw.2.2.2.1, hne.2.2.2.1,
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)⟩,
+        ⟨hf, hw.2.2.2.2.1, hne.2.2.2.2,
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
 theorem WfDeclTy.resBorrow_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Variance}
@@ -2380,7 +2395,7 @@ theorem WfDeclTy.resBorrow_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Variance}
       α = some (.free (T_d.lifetimes[i]).name) ∧ β = some (.free (T_d.lifetimes[j]).name) ∧
       p.reverse ≤ (T_d.lifetimes[i]).variance ∧ p ≤ (T_d.lifetimes[j]).variance ∧
       WfDeclTy D false p T_d gp ∧ WfDeclTy D false p.reverse T_d gf := by
-  obtain ⟨hv, hw, hne⟩ := h
+  obtain ⟨hv, hw, hne, hsc⟩ := h
   cases hv with
   | resBorrow he hℓ hℓ' hp hf =>
       injection he
@@ -2390,9 +2405,13 @@ theorem WfDeclTy.resBorrow_invTF {D : DeclCtx} {T_d : TypeDecl} {p : Variance}
       obtain ⟨a, rfl⟩ := Option.ne_none_iff_exists'.mp hne.1
       obtain ⟨b, rfl⟩ := Option.ne_none_iff_exists'.mp hne.2.1
       obtain ⟨i, hi, rfl, hαle⟩ := hℓ.free_of_LC
+        (hsc _ (by simp [Value.allLifetimes, LftVar.freeLifetimes, LftVar.toFree?]))
       obtain ⟨j, hj, rfl, hβle⟩ := hℓ'.free_of_LC
-      exact ⟨_, hi, _, hj, rfl, rfl, hαle, hβle, ⟨hp, hw.2.1, hne.2.2.1⟩,
-        ⟨hf, hw.2.2.1, hne.2.2.2⟩⟩
+        (hsc _ (by simp [Value.allLifetimes, LftVar.freeLifetimes, LftVar.toFree?]))
+      exact ⟨_, hi, _, hj, rfl, rfl, hαle, hβle, ⟨hp, hw.2.1, hne.2.2.1,
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)⟩,
+        ⟨hf, hw.2.2.1, hne.2.2.2,
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto)⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
 /-- A field type of an instantiated declared ADT is closed outside its layout
@@ -2663,7 +2682,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             have hml : WfDeclTy D false p T_d (.mutLoan (some (.free (T_d.lifetimes[j]).name)) gf) :=
               ⟨.mutLoan (α := some (T_d.lifetimes[j]).name) rfl (Or.inr ⟨j, hj, rfl, hqβ⟩) hgf.variance,
                 Value.WellFormed.mutLoan_iff.mpr ⟨hgf.wf, by simp⟩,
-                by simp only [Value.noEmptyLifetime]; exact ⟨by simp, hgf.noEmpty⟩⟩
+                by simp only [Value.noEmptyLifetime]; exact ⟨by simp, hgf.noEmpty⟩,
+                fun x hx => by
+                  simp only [Value.allLifetimes, Finset.mem_union] at hx
+                  exact hx.elim (TypeDecl.freeLifetimes_binder hj x) (hgf.lftScoped x)⟩
             have hpc := (Value.WellFormed.resLoan_iff.mp hf.wf).1
             have hcf := hpc.symm.trans (Value.WellFormed.resLoan_iff.mp hf.wf).2.1
             constructor
@@ -2724,7 +2746,13 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             have hmb : WfDeclTy D false p T_d (.mutBorrow (some (.free (T_d.lifetimes[j]).name)) gf gp) :=
               ⟨.mutBorrow (α := some (T_d.lifetimes[j]).name) rfl (Or.inr ⟨j, hj, rfl, hqβ⟩) hgf.variance hgp.variance,
                 Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hgf.wf, hgp.wf, by simp⟩,
-                by simp only [Value.noEmptyLifetime]; exact ⟨by simp, hgf.noEmpty, hgp.noEmpty⟩⟩
+                by simp only [Value.noEmptyLifetime]; exact ⟨by simp, hgf.noEmpty, hgp.noEmpty⟩,
+                fun x hx => by
+                  simp only [Value.allLifetimes, Finset.mem_union] at hx
+                  rcases hx with (hx | hx) | hx
+                  · exact TypeDecl.freeLifetimes_binder hj x hx
+                  · exact hgf.lftScoped x hx
+                  · exact hgp.lftScoped x hx⟩
             constructor
             · intro hp he hlv hlw
               simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
@@ -2766,7 +2794,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             have hml : WfDeclTy D false p T_d (.mutLoan (some (.free (T_d.lifetimes[j]).name)) gf) :=
               ⟨.mutLoan (α := some (T_d.lifetimes[j]).name) rfl (Or.inr ⟨j, hj, rfl, hqβ⟩) hgf.variance,
                 Value.WellFormed.mutLoan_iff.mpr ⟨hgf.wf, by simp⟩,
-                by simp only [Value.noEmptyLifetime]; exact ⟨by simp, hgf.noEmpty⟩⟩
+                by simp only [Value.noEmptyLifetime]; exact ⟨by simp, hgf.noEmpty⟩,
+                fun x hx => by
+                  simp only [Value.allLifetimes, Finset.mem_union] at hx
+                  exact hx.elim (TypeDecl.freeLifetimes_binder hj x) (hgf.lftScoped x)⟩
             have hw := Value.WellFormed.resLoan_iff.mp hf.wf
             constructor
             · intro hp he hlv hlw
@@ -2814,7 +2845,13 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             have hmb : WfDeclTy D false p T_d (.mutBorrow (some (.free (T_d.lifetimes[j]).name)) gf gp) :=
               ⟨.mutBorrow (α := some (T_d.lifetimes[j]).name) rfl (Or.inr ⟨j, hj, rfl, hqβ⟩) hgf.variance hgp.variance,
                 Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hgf.wf, hgp.wf, by simp⟩,
-                by simp only [Value.noEmptyLifetime]; exact ⟨by simp, hgf.noEmpty, hgp.noEmpty⟩⟩
+                by simp only [Value.noEmptyLifetime]; exact ⟨by simp, hgf.noEmpty, hgp.noEmpty⟩,
+                fun x hx => by
+                  simp only [Value.allLifetimes, Finset.mem_union] at hx
+                  rcases hx with (hx | hx) | hx
+                  · exact TypeDecl.freeLifetimes_binder hj x hx
+                  · exact hgf.lftScoped x hx
+                  · exact hgp.lftScoped x hx⟩
             constructor
             · intro hp he hlv hlw
               simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
@@ -3668,8 +3705,16 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
               exact (hdr.compat (hfa _ (List.getElem_mem hj))).trans hprev
-            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+            · intro k hk
+              have htfl : Values.LCv [] tf := by
+                rw [← htf]
+                refine Values.LCv_iff.mpr fun x hx => ?_
+                obtain ⟨k', hk', rfl⟩ := List.getElem_of_mem hx
+                exact TypeDecl.fieldTypes_LCv hD hd (by lcv_close) k' hk'
+              simp only [List.length_map] at hk
+              simp only [List.getElem_map]
+              exact (ihus k (by simpa only [List.length_map] using hk) hΓ (hfw k hk)).2.2.1 hp
+                (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
         | var a => exact (hdr.varTrans hΓ hf d).2.2.1 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
       · cases f with
@@ -3686,8 +3731,16 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               have hprev := hcompat j (by simpa only [List.length_map] using hj)
               simp only [List.getElem_map] at hprev ⊢
               exact (hdr.compat (hfa _ (List.getElem_mem hj))).symm.trans hprev
-            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+            · intro k hk
+              have htfl : Values.LCv [] tf := by
+                rw [← htf]
+                refine Values.LCv_iff.mpr fun x hx => ?_
+                obtain ⟨k', hk', rfl⟩ := List.getElem_of_mem hx
+                exact TypeDecl.fieldTypes_LCv hD hd (by lcv_close) k' hk'
+              simp only [List.length_map] at hk
+              simp only [List.getElem_map]
+              exact (ihus k (by simpa only [List.length_map] using hk) hΓ (hfw k hk)).2.2.2 hp
+                (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
         | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
   case adtStruct =>
@@ -3711,8 +3764,16 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               simp only [List.getElem_map] at hprev ⊢
               exact hprev.trans (hdr.compat (hfa _ (List.getElem_mem (by
                 simp only [List.length_map] at hlenσ; omega))))
-            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+            · intro k hk
+              have htfl : Values.LCv [] tf := by
+                rw [← htf]
+                refine Values.LCv_iff.mpr fun x hx => ?_
+                obtain ⟨k', hk', rfl⟩ := List.getElem_of_mem hx
+                exact TypeDecl.fieldTypes_LCv hD hd (by lcv_close) k' hk'
+              simp only [List.getElem_map]
+              exact (ihus k hk hΓ (hfw k (by
+                simp only [List.length_map] at hlenu; omega))).1 hp
+                (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
         | var a => exact (hdr.varTrans hΓ hf d).1 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
       · cases f with
@@ -3729,8 +3790,16 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               simp only [List.getElem_map] at hprev ⊢
               exact hprev.trans (hdr.compat (hfa _ (List.getElem_mem (by
                 simp only [List.length_map] at hlenσ; omega)))).symm
-            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+            · intro k hk
+              have htfl : Values.LCv [] tf := by
+                rw [← htf]
+                refine Values.LCv_iff.mpr fun x hx => ?_
+                obtain ⟨k', hk', rfl⟩ := List.getElem_of_mem hx
+                exact TypeDecl.fieldTypes_LCv hD hd (by lcv_close) k' hk'
+              simp only [List.getElem_map]
+              exact (ihus k hk hΓ (hfw k (by
+                simp only [List.length_map] at hlenu; omega))).2.1 hp
+                (by simp only [List.getElem_map]) (by lcv_close) (by lcv_close)
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
       · cases f with
@@ -3877,8 +3946,21 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               simp only [List.getElem_map] at hprev ⊢
               exact (hdr.compat ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _
                 (List.getElem_mem hj))).trans hprev
-            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+            · intro k hk
+              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
+                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
+              have hki : k < (U_d.fieldTypes 0
+                  (cs.map (fun b => b.bind (T_d.lftArg αs')))
+                  (gs.map (Value.substDecl T_d (αs'.map LftVar.ofOpt) τs'))).length := by
+                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
+              have hfield := (ihus k hki hΓ (WfDeclTy.fieldType_false hD hd hf hkf)).2.2.1 hp
+              have heq : (U_d.fieldTypes 0 (cs.map (fun b => b.bind (T_d.lftArg αs')))
+                  (gs.map (Value.substDecl T_d (αs'.map LftVar.ofOpt) τs')))[k] =
+                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d (αs'.map LftVar.ofOpt) τs' := by
+                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
+                  List.getElem_map]
+              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
+                List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
           · simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt] at he ⊢
             injection he with hU hb hg
             rw [LftVar.map_ofOpt_inj] at hb
@@ -3894,8 +3976,21 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               simp only [List.getElem_map] at hprev ⊢
               exact (hdr.compat ((Value.WellFormed.adt_iff.mp hf.wf).2.1 _
                 (List.getElem_mem hj))).symm.trans hprev
-            · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-              sorry
+            · intro k hk
+              have hkf : k < (U_d.fieldTypes 0 cs gs).length := by
+                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
+              have hki : k < (U_d.fieldTypes 0
+                  (cs.map (fun b => b.bind (T_d.lftArg αs)))
+                  (gs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs))).length := by
+                simpa only [TypeDecl.fieldTypes, List.length_map] using hk
+              have hfield := (ihus k hki hΓ (WfDeclTy.fieldType_false hD hd hf hkf)).2.2.2 hp
+              have heq : (U_d.fieldTypes 0 (cs.map (fun b => b.bind (T_d.lftArg αs)))
+                  (gs.map (Value.substDecl T_d (αs.map LftVar.ofOpt) τs)))[k] =
+                  ((U_d.fieldTypes 0 cs gs)[k]).substDecl T_d (αs.map LftVar.ofOpt) τs := by
+                simp only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
+                  List.getElem_map]
+              simpa only [← TypeDecl.fieldTypes_substDecl hD hd (n := 0) hgl,
+                List.getElem_map] using hfield heq (by lcv_close) (by lcv_close)
       | var a => exact hdr.varTrans hΓ hf d
       | _ =>
           exact ⟨fun _ he => by simp [Value.substDecl] at he,
@@ -4101,8 +4196,24 @@ theorem TypeDecl.headerTemplate_wf {D : DeclCtx} {T : String} {T_d : TypeDecl}
     (hd : D.HasTypeDecl T T_d) :
     WfDeclTy D false .covariant T_d (T_d.headerTemplate T) := by
   constructor
-  · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  · refine .adt (U_d := T_d) (αs := T_d.lifetimes.map (fun b => some b.name))
+      (τs := T_d.typeVars.map (fun b => .var b.name)) ?_ hd
+      (by simp) (by simp) ?_ ?_
+    · simp [TypeDecl.headerTemplate, List.map_map, Function.comp_def, LftVar.ofOpt]
+    · intro i hi
+      have hi' : i < T_d.lifetimes.length := by simpa using hi
+      simp only [List.getElem_map, WfVarLft]
+      refine Or.inr ⟨i, hi', rfl, ?_⟩
+      simp only [Variance.compose, TypeDecl.lftVariance, List.getElem?_eq_getElem hi',
+        Option.map_some, Option.getD_some]
+      exact Variance.le_refl
+    · intro j hj
+      have hj' : j < T_d.typeVars.length := by simpa [TypeDecl.headerTemplate] using hj
+      simp only [TypeDecl.headerTemplate, List.getElem_map]
+      refine .var hj' rfl rfl ?_
+      simp only [Variance.compose, TypeDecl.tyVarVariance, List.getElem?_eq_getElem hj',
+        Option.map_some, Option.getD_some]
+      exact Variance.le_refl
   · refine Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hd, by simp, by simp⟩, ?_, ?_⟩
     · intro τ hτ
       obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hτ
@@ -4114,6 +4225,26 @@ theorem TypeDecl.headerTemplate_wf {D : DeclCtx} {T : String} {T_d : TypeDecl}
       obtain ⟨b, -, rfl⟩ := List.mem_map.mp hα
       exact LftVar.LC_free _ _
   · simp [TypeDecl.headerTemplate, Value.noEmptyLifetime]
+  · intro x hx
+    simp only [TypeDecl.headerTemplate, Value.allLifetimes, Finset.mem_union, List.mem_toFinset,
+      List.mem_flatMap, List.mem_map] at hx
+    rcases hx with ⟨_, ⟨b, hb, rfl⟩, hx⟩ | hx
+    · simp only [LftVar.toFree?, Option.toList_some, List.mem_singleton] at hx
+      subst hx
+      simp only [TypeDecl.boundLifetimes, List.mem_toFinset, List.mem_map]
+      exact ⟨b, hb, rfl⟩
+    · exfalso
+      have key : ∀ (l : List TyVarBinder) (acc : Finset Lifetime),
+          x ∈ (l.map (fun b => Value.var b.name)).foldl
+            (fun acc τ => acc ∪ τ.allLifetimes) acc → x ∈ acc := by
+        intro l
+        induction l with
+        | nil => intro acc h; simpa using h
+        | cons b l ih =>
+            intro acc h
+            simp only [List.map_cons, List.foldl_cons] at h
+            simpa [Value.allLifetimes] using ih _ h
+      simpa using key _ ∅ hx
 
 theorem TypeDecl.headerTemplate_subst {T_d : TypeDecl} {T : String}
     (hndα : (T_d.lifetimes.map LftBinder.name).Nodup)
@@ -5423,12 +5554,21 @@ private theorem SubtypeTFHeight.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       | shrLoanRight _ he _ => cases he
       | adt _ he _ _ _ _ _ => cases he
       | cons he₀ he hnσ hg hnᵥ g =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases he
+          subst he₀
+          exact .consAdt rfl he₁ hd hnα (hnσ.trans hnτ)
+            (fun j hj => (hg j hj).trans (hc j (by omega))) hi hf (hnᵥ.trans hnυ)
+            (fun k hk => SubtypeTFHeight.cut hD (g k hk) (hυ k (by omega))
+              ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus)
       | consAdt _ he _ _ _ _ _ _ _ _ => cases he
       | adtStruct he₀ he hd' hnα' hone hnσ hg htf hnᵥ g =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases he
+          obtain rfl := hd'.unique hd
+          subst he₀; subst htf; subst hf
+          exact .adtStructAdt rfl he₁ hd hone hnα' hnα (hnσ.trans hnτ)
+            (fun j hj => (hg j hj).trans (hc j (by omega)))
+            (fun k hk => SubtypeTFHeight.cut hD (g k hk) (hυ k (by omega))
+              (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) focus)
       | adtStructAdt _ he _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
   | adtStruct he₀ he₁ hd hnα hone hnτ hc hf hnυ hυ =>
@@ -6017,8 +6157,8 @@ theorem Subtype.toTransFreeRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α :
     (hl₀ : v₀.LCv []) (hl₁ : v₁.LCv [])
     (h : Subtype D Δ Γ Α v₀ v₁) : SubtypeTF D Δ Γ Α v₀ v₁ := by
   have hw₁ := (h.wellFormedL_iff hD).mp hwf
-  have hws₀ := Value.WellFormedL.sanitize hD v₀ [] hwf
-  have hws₁ := Value.WellFormedL.sanitize hD v₁ [] hw₁
+  have hws₀ := Value.WellFormedL.sanitize hD v₀ hwf
+  have hws₁ := Value.WellFormedL.sanitize hD v₁ hw₁
   have hmid := Subtype.toTransFreeSanitized hD h hwf hw₁
   have hleft := ((Value.layoutEquivalent_sanitize hD v₀ [] hl₀ hwf).subtypeTF hD
     (Γ := Γ) (Α := Α) hl₀ hwf hws₀).1
@@ -6034,7 +6174,7 @@ theorem Subtype.toTransFreeSanitizedTarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : L
     (hl₀ : v₀.LCv []) (h : Subtype D Δ Γ Α v₀ v₁) :
     SubtypeTF D Δ Γ Α v₀ (v₁.sanitize []) := by
   have hw₁ := (h.wellFormedL_iff hD).mp hwf
-  have hws₀ := Value.WellFormedL.sanitize hD v₀ [] hwf
+  have hws₀ := Value.WellFormedL.sanitize hD v₀ hwf
   have hmid := Subtype.toTransFreeSanitized hD h hwf hw₁
   have hleft := ((Value.layoutEquivalent_sanitize hD v₀ [] hl₀ hwf).subtypeTF hD
     (Γ := Γ) (Α := Α) hl₀ hwf hws₀).1

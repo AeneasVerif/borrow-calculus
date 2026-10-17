@@ -15,6 +15,14 @@ public import BorrowCheck.BC.Proofs.Path
 public import BorrowCheck.BC.Proofs.Reorganization
 public import BorrowCheck.BC.Proofs.SubstDeclSyntax
 public import BorrowCheck.BC.Proofs.SubstDecl
+public import BorrowCheck.BC.Proofs.CompatClosed
+public import BorrowCheck.BC.Proofs.SigRename
+public import BorrowCheck.BC.Proofs.EndRename
+public import BorrowCheck.BC.Proofs.EndCongr
+public import BorrowCheck.BC.Proofs.SigWellFormed
+public import BorrowCheck.BC.Proofs.FreshBelowExtend
+public import BorrowCheck.BC.Proofs.WFReopen
+public import BorrowCheck.BC.Proofs.LftDrop
 public import BorrowCheck.BC.Proofs.Variance
 public import BorrowCheck.BC.Proofs.VarianceTransport
 public import BorrowCheck.BC.Proofs.SharedTransitivity

@@ -2849,10 +2849,9 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hv
       subst hτv
       obtain ⟨f_d, hf, -⟩ := id hsourceWf
-      have hwτfn := hsourceWf.fnPtr_pin.2.1
       obtain ⟨⟨_, _, _, _, hτ'⟩, hsub⟩ := hcp.fnSubView (φ := τ_fn_0) hs
       have hvalid := (bcCopy_live_frozen hcp).1 Γ halτ
-      have hwτ' := (hsub.wellFormedL_iff hD).mp hwτfn
+      have hwτ' := hsub.wf_fwd hD hsourceWf.fnPtr_pin_wf
       refine ⟨.fnPtr f τs _ τ_fn_0, .fnPtr rfl rfl hτ' hsub hvalid,
         by simp only [Value.toBC], ?_⟩
       obtain ⟨hτs, -, hval₀⟩ := hal

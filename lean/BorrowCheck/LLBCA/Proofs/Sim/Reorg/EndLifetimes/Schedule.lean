@@ -1023,7 +1023,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
     target.AllValidLifetimes Γ →
     BCValueEndableSource D Δ Γ Alpha target →
     BCValueDeepSources D Δ Γ Alpha target →
-    BC.Value.WellFormedL D Δ.toBC source → source.LCv [] →
+    BC.Value.WellFormedL D Δ.toBC source → source.ClosedIn [] →
     BCValueDeepSources D Δ Γ Alpha source := by
   refine BC.SubtypeTF.rec
     (motive_1 := fun ctx _Α₀ source target _ =>
@@ -1031,7 +1031,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
       target.AllValidLifetimes Γ →
       BCValueEndableSource D Δ Γ Alpha target →
       BCValueDeepSources D Δ Γ Alpha target →
-      BC.Value.WellFormedL D Δ.toBC source → source.LCv [] →
+      BC.Value.WellFormedL D Δ.toBC source → source.ClosedIn [] →
       BCValueDeepSources D Δ Γ Alpha source)
     (motive_2 := fun _ _ _ _ _ => True)
     ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
@@ -1233,11 +1233,11 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
         BC.Value.WellFormedL.adt_iff.mp hwfTarget
       obtain rfl := hdB.unique hdw'
       have hcl : (∀ v ∈ τs, v.Closed) ∧ ∀ v ∈ τs', v.Closed := by
-        -- TODO(convention-fix): `fieldTypes_subtype` needs closed type arguments (`SubstWfOk`:
-        -- compatibility only relates free lifetimes), but this induction only carries
-        -- `source.LCv []` (closedness outside the layout annotations); `source.Closed` would
-        -- have to be threaded through `BCValueDeepSources_of_subtypeTF` and its callers.
-        sorry
+        have hcS : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).Closed := hlS
+        have hcT : (BC.Value.adt T (αs'.map BC.LftVar.ofOpt) τs').Closed :=
+          ((hview.toCompatRec hD hwfS).closed_iff hD).mp hcS
+        exact ⟨fun v hv => (BC.Values.LC_iff.mp hcS.2) v hv,
+          fun v hv => (BC.Values.LC_iff.mp hcT.2) v hv⟩
       have hok : BC.SubstWfOk D T_d Δ.toBC τs τs' :=
         ⟨hD, hlenτd, hlenτd', hargsWf, hargsWf',
           List.ext_getElem (by simpa using hlenτ) (fun j h₀ h₁ => by
@@ -1250,6 +1250,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
       have hk' : k < (T_dg.fieldTypes n αs' τs').length := by
         simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
       have hlS' := hlS
+      replace hlS' := BC.Value.ClosedIn.toLCv (A := []) hlS'
       simp only [BC.Value.LCv] at hlS'
       exact BCValueEndableSource_mono hD
         (hl₀ := BC.TypeDecl.fieldTypes_LCv hD hdg hlS'.2 k hk)
@@ -1295,6 +1296,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
       · subst hn0
         have hkυ : k < υs.length := by omega
         have hlS' := hlS
+        replace hlS' := BC.Value.ClosedIn.toLCv (A := []) hlS'
         simp only [BC.Value.LCv] at hlS'
         exact BCValueEndableSource_mono hD
           (hl₀ := BC.TypeDecl.fieldTypes_LCv hD hdB hlS'.2 k hk)
@@ -1317,6 +1319,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
         have hk' : k < (T_d.fieldTypes 0 αs' τs').length := by
           simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
         have hlS' := hlS
+        replace hlS' := BC.Value.ClosedIn.toLCv (A := []) hlS'
         simp only [BC.Value.LCv] at hlS'
         exact BCValueEndableSource_mono hD
           (hl₀ := BC.TypeDecl.fieldTypes_LCv hD hdB hlS'.2 k hk)
@@ -1330,14 +1333,14 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
 private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {τ : BC.Value}
     (hD : D.WellFormed)
-    (hwfτ : BC.Value.WellFormedL D Δ.toBC τ) (hτl : τ.LCv [])
+    (hwfτ : BC.Value.WellFormedL D Δ.toBC τ) (hτl : τ.ClosedIn [])
     (hsource : BCValueEndableSource D Δ Γ Alpha τ) :
     BCValueChildSources D Δ Γ Alpha τ := by
   rcases hsource with ⟨Α₂, target, hsub, hend, hlive⟩ | ⟨Α, inside, hforget⟩
   · have hwfTarget : BC.Value.WellFormedL D Δ.toBC target :=
       (BC.Subtype.wellFormedL_iff hD hsub).mp hwfτ
     exact (BCValueDeepSources_of_subtypeTF hD
-      (BC.Subtype.toTransFreeRec hD hwfτ hτl hlive.toLCv hsub) hlive
+      (BC.Subtype.toTransFreeRec hD hwfτ (BC.Value.ClosedIn.toLCv hτl) hlive.toLCv hsub) hlive
       (BCValueEndableSource_of_endable hend hlive)
       (endable_live_deepSources hD hwfTarget hend hlive) hwfτ hτl).childSources
   · exact BCValueChildSources_of_forgettable hD hwfτ hforget
@@ -1347,7 +1350,7 @@ private theorem BCValueEndableSource_mutBorrow_current {Δ : TyVarCtx}
     {α : Option Lifetime} {τ_p τ_c : BC.Value}
     (hD : D.WellFormed)
     (hwf : BC.Value.WellFormedL D Δ.toBC (.mutBorrow α τ_p τ_c))
-    (hl : (BC.Value.mutBorrow α τ_p τ_c).LCv [])
+    (hl : (BC.Value.mutBorrow α τ_p τ_c).ClosedIn [])
     (hsource :
       BCValueEndableSource D Δ Γ Alpha
         (.mutBorrow α τ_p τ_c)) :
@@ -1733,7 +1736,7 @@ private theorem Value.EndableEvidence.targetFact {D : BC.DeclCtx} {Δ : TyVarCtx
       | false => simpa only [Value.toBC] using hs
       | true =>
           simpa only [Value.toBC, BCValueChildSources] using
-            BCValueEndableSource_childSources hD hwf.toBC (by lcv_close) hs
+            BCValueEndableSource_childSources hD hwf.toBC (by simpa only [Value.toBC, BC.Value.Closed] using (hwf.weak hD).toBC_closed) hs
     refine .inr ⟨vis, α₀, α, f, ts, rfl, ?_⟩
     exact BCValueEndableSource_mono hD hwf.2.2.2.1.toL
       (hwf.2.2.1.baseToLatest) hlatest
@@ -1763,7 +1766,8 @@ private theorem BCValueEndableSource_foldedAdt_field {Δ : TyVarCtx}
   refine BCValueEndableSource_mono hD
     (Values.WellFormed.get hwfvs i hi).toBC (hhas hcons i hi hiField) ?_
     (Value.toBC_LCv hD (Values.WellFormed.get hwfvs i hi) (Values.AllValidLifetimes.get hvs i hi))
-  have hcs := BCValueEndableSource_childSources hD hwfAdt ⟨coeList_LC αs, hτlc⟩ hsource
+  have hcs := BCValueEndableSource_childSources hD hwfAdt
+    ⟨coeList_LC αs, BC.Values.LC_iff.mpr fun τ hτ => (hwfArgs τ hτ).closed⟩ hsource
     ⟨coeList_LC αs, hτlc⟩ T_d hd n
   simp only [map_toFree?_coe] at hcs
   exact hcs i hiField
@@ -1799,7 +1803,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
       subst hv; subst hP
       have hsource := hevidence.toSource hinv.wellFormed.declsWf hwf hvalid
       have hchildren := BCValueEndableSource_childSources
-        hinv.wellFormed.declsWf hwf.toBC (by lcv_close) hsource
+        hinv.wellFormed.declsWf hwf.toBC (by simpa only [Value.toBC, BC.Value.Closed] using (hwf.weak hinv.wellFormed.declsWf).toBC_closed) hsource
       refine ih (henv.append (.ifThenElse rfl rfl (.base rfl rfl)))
         hwf.1 hvalid.1 (.source rfl ?_)
       cases b with
@@ -1817,7 +1821,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
       | false => exact .forgettable rfl ((hwf.2.2.2.2.2.2.2.1 rfl).2.2)
       | true =>
           have hs := hevidence.toSource hinv.wellFormed.declsWf hwf hvalid
-          have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC (by lcv_close) hs
+          have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC (by simpa only [Value.toBC, BC.Value.Closed] using (hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
           simp only [Value.toBC, BCValueChildSources] at hc
           exact .source rfl hc.1
   | cyclicResLoan hv hP hi ih =>
@@ -1887,7 +1891,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
             exact .source rfl (by
               simpa [Value.toBC, BCValueChildSources] using
                 BCValueEndableSource_childSources hinv.wellFormed.declsWf
-                   (by simpa only [Value.toBC] using hwf.toBC) (by lcv_close) hsource)
+                   (by simpa only [Value.toBC] using hwf.toBC) (by simpa only [Value.toBC, BC.Value.Closed] using (hwf.weak hinv.wellFormed.declsWf).toBC_closed) hsource)
   | @derefMutBorrow v target k α₀ α τ_p_0 τ_p current
       projs Pi hvalue hP hinner ih =>
       subst_vars
@@ -1920,7 +1924,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
               (BCValueEndableSource_mutBorrow_current
                 hinv.wellFormed.declsWf
                 (by simpa only [Value.toBC] using hwf.toBC)
-                (by simpa only [Value.toBC] using Value.toBC_LCv hDw hwf hvalid) hwhole)
+                (by simpa only [Value.toBC, BC.Value.Closed] using (hwf.weak hinv.wellFormed.declsWf).toBC_closed) hwhole)
   | @cyclicMutBorrow v target v_c k Α_c β σ_p_0 σ_p σ_c_0 σ_c projs Pi
       hvalue hP hinner ih =>
       /- `Read-CyclicMutableBorrow`: BC does not see the retained value, but the
@@ -1955,7 +1959,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
             exact BCValueEndableSource_mutBorrow_current
               hinv.wellFormed.declsWf
               (by simpa only [Value.toBC] using hwf.toBC)
-              (by simpa only [Value.toBC] using Value.toBC_LCv hDw hwf hvalid)
+              (by simpa only [Value.toBC, BC.Value.Closed] using (hwf.weak hinv.wellFormed.declsWf).toBC_closed)
               (by simpa [Value.toBC] using hsource)
       exact ih henv' hwf.2.2.2.1 hvalid.2.2.2.2.2.2
         (Value.EndableEvidence.of_hasType hinv.wellFormed.declsWf
@@ -1991,7 +1995,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
             exact .source rfl (by
               simpa [Value.toBC, BCValueChildSources] using
                 BCValueEndableSource_childSources hinv.wellFormed.declsWf
-                   (by simpa only [Value.toBC] using hwf.toBC) (by lcv_close) hsource)
+                   (by simpa only [Value.toBC] using hwf.toBC) (by simpa only [Value.toBC, BC.Value.Closed] using (hwf.weak hinv.wellFormed.declsWf).toBC_closed) hsource)
   | bot hvalue hP hinner ih =>
       subst_vars
       have henv' := henv.append
@@ -2024,7 +2028,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
                 simpa [Value.toBC, BCValueChildSources] using
                   BCValueEndableSource_childSources
                     hinv.wellFormed.declsWf
-                    (by simpa only [Value.toBC] using hwf.toBC) (by lcv_close) hsource
+                    (by simpa only [Value.toBC] using hwf.toBC) (by simpa only [Value.toBC, BC.Value.Closed] using (hwf.weak hinv.wellFormed.declsWf).toBC_closed) hsource
             | false =>
                 simpa only [Value.toBC] using hsource
   | @fieldTuple _ _ component values index _ Q
@@ -2066,7 +2070,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
               (by
                 have hs :=
                   BCValueEndableSource_childSources hinv.wellFormed.declsWf
-                     (by simpa only [Value.toBC] using hwf.toBC) (by lcv_close) hsourceTuple
+                     (by simpa only [Value.toBC] using hwf.toBC) (by simpa only [Value.toBC, BC.Value.Closed] using (hwf.weak hinv.wellFormed.declsWf).toBC_closed) hsourceTuple
                 simp only [Value.toBC, BCValueChildSources] at hs
                 have hcomponentSource :=
                   hs index (by simpa using hi)
@@ -2162,7 +2166,8 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
               have hs :=
                 BCValueEndableSource_childSources hinv.wellFormed.declsWf
                   (by simpa only [Value.toBC] using hwf.toBC)
-                  (by simpa only [Value.toBC] using Value.toBC_LCv hDw hwf hvalid) hsourceAdt
+                  (by simpa only [Value.toBC, BC.Value.Closed] using (hwf.weak hinv.wellFormed.declsWf).toBC_closed)
+                  hsourceAdt
               simp only [BCValueChildSources] at hs
               have hcomponentSource :=
                 hs index (by simpa using hi)

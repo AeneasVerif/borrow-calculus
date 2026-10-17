@@ -30,19 +30,6 @@ private theorem orBound_rename {P_d P : Option BC.LftVar → Prop} {g : Lifetime
 
 
 
-/-- A callee type is callable after instantiation when the caller checked the
-    callability clause of every instantiated type parameter. -/
-theorem callee_callable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {Ξ Γ Γ' : BC.LftCtx}
-    {v : BC.Value}
-    (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
-    (hargs : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true → τ.Callable D Δ Γ)
-    (hcaller : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
-    (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ' (σ.applyLft α))
-    (h : v.Callable D f_d.tyVarCtx Ξ) : (v.subst σ).Callable D Δ Γ' := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
-
 /-- A substitution whose types are closed on the type variables of a type is
     unchanged on it under a function-pointer binder. -/
 theorem subst_shift_of_LC {σ : BC.Subst} {τ : BC.Value}
@@ -58,28 +45,6 @@ theorem wellFormed_of_compat_valid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.
     {τ τ' : BC.Value} (hD : D.WellFormed) (hc : BC.Compat D τ τ')
     (hw : τ'.WellFormedV D Δ) (hv : τ.AllValidLifetimes Γ) : τ.WellFormedV D Δ :=
   BC.Value.WellFormedV.of_valid hv ((hc.wellFormedL_iff hD).mpr hw.2)
-
-theorem evalRv_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx}
-    {σ : BC.Subst} {Ω Ω' : BC.Env} {rv : BC.Rvalue} {τ : BC.Value}
-    (hD : D.WellFormed)
-    (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ Γ)
-    (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))
-    (hwf : ∀ υ : BC.Value, υ.WellFormed D Δ_d → (υ.subst σ).WellFormed D Δ)
-    (hvalid : ∀ υ : BC.Value, υ.AllValidLifetimes Ξ → (υ.subst σ).AllValidLifetimes Γ)
-    (hallLive : ∀ υ : BC.Value, υ.AllLiveLifetimes Ξ → (υ.subst σ).AllLiveLifetimes Γ)
-    (hmove : ∀ υ : BC.Value, υ.isMoveable D Δ_d → (υ.subst σ).isMoveable D Δ)
-    (hcopy : ∀ υ υ', BC.Copy Δ_d υ υ' → BC.Copy Δ (υ.subst σ) (υ'.subst σ))
-    (hshared : ∀ υ υ' : BC.Value, υ.ArityOk D → υ'.ArityOk D →
-      BC.SharedSubtype D Δ_d Ξ υ υ' → BC.SharedSubtype D Δ Γ (υ.subst σ) (υ'.subst σ))
-    (hforget : ∀ (a : BC.Value) inside, a.WellFormed D Δ_d →
-      BC.Forgettable D Δ_d Ξ ∅ inside a → BC.Forgettable D Δ Γ ∅ inside (a.subst σ))
-    (hcallable : ∀ a : BC.Value, a.WellFormed D Δ_d → a.Callable D Δ_d Ξ →
-      (a.subst σ).Callable D Δ Γ)
-    (h : BC.EvalRv D Δ_d Ξ Ω rv τ Ω') (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ_d) :
-    BC.EvalRv D Δ Γ (substEnv σ Ω) (rv.subst σ) (τ.subst σ) (substEnv σ Ω') ∧
-      τ.WellFormedV D Δ_d ∧ ∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ_d := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
 
 end BorrowCheck.LLBCA.Call
 

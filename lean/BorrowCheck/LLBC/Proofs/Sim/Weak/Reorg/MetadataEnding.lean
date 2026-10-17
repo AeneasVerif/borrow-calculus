@@ -20,13 +20,13 @@ private theorem weak_sequence_end {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ : BC.L
     (hs : ∀ s ∈ ts, s.WellFormed D δ ∧ BC.Compat D t s) :
     t'.WellFormed D δ ∧ ∀ s ∈ ts', s.WellFormed D δ ∧ BC.Compat D t' s := by
   have ht := he.wellFormedL_compat (Δ := δ) hD
-  refine ⟨endLifetimes_wellFormed_gap hD he hw, ?_⟩
+  refine ⟨endLifetimes_wellFormedBC hD he hw, ?_⟩
   intro s hmem
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
   have hi₀ : i < ts.length := by omega
   obtain ⟨hwi, hci⟩ := hs _ (List.getElem_mem hi₀)
   have hei := (hes i hi₀).wellFormedL_compat (Δ := δ) hD
-  exact ⟨endLifetimes_wellFormed_gap hD (hes i hi₀) hwi,
+  exact ⟨endLifetimes_wellFormedBC hD (hes i hi₀) hwi,
     (ht.2 hw.toL).symm.trans (hci.trans (hei.2 hwi.toL))⟩
 
 private theorem weak_adt_from_ctor {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -70,14 +70,14 @@ private theorem weak_adt_from_ctor {D : BC.DeclCtx} {Δ : TyVarCtx}
       change BC.Compat D vs[i].toBC _
       simpa only [List.getElem_map] using hf.symm.trans hf'
 
-/-- `wellFormedL_compat`, plus closedness preservation through the documented gap
-    `endLifetimes_wellFormed_gap` (RULE-CHANGE REQUEST R-B2). -/
+/-- `wellFormedL_compat`, plus the preservation of well-formedness
+    (`endLifetimes_wellFormedBC`). -/
 private theorem endLifetimes_wf3 {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {τ τ' : BC.Value} (hD : D.WellFormed) (h : τ.EndLifetimes D Γ τ') :
     (τ.WellFormedL D Δ ↔ τ'.WellFormedL D Δ) ∧ (τ.WellFormedL D Δ → BC.Compat D τ τ') ∧
       (τ.WellFormed D Δ → τ'.WellFormed D Δ) :=
   ⟨(h.wellFormedL_compat hD).1, (h.wellFormedL_compat hD).2,
-    endLifetimes_wellFormed_gap hD h⟩
+    endLifetimes_wellFormedBC hD h⟩
 
 theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : Value.EndLifetimes D Γ v w) (hD : D.WellFormed)
@@ -98,8 +98,8 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       have hcp := (hp.wellFormedL_compat hD).2 hwp.toL
       have hcf := (hf.wellFormedL_compat hD).2 hwf.toL
       have hcf₀ := (hf₀.wellFormedL_compat hD).2 hwfpin.toL
-      exact ⟨hcp.symm.trans (hpf.trans hcf), hwp', endLifetimes_wellFormed_gap hD hf hwf,
-        hcf.symm.trans (hfpin.trans hcf₀), endLifetimes_wellFormed_gap hD hf₀ hwfpin, hts'⟩
+      exact ⟨hcp.symm.trans (hpf.trans hcf), hwp', endLifetimes_wellFormedBC hD hf hwf,
+        hcf.symm.trans (hfpin.trans hcf₀), endLifetimes_wellFormedBC hD hf₀ hwfpin, hts'⟩
   | cyclicResBorrow hv hw hp hlen hs hf₀ hf =>
       intro hweak hno
       subst hv; subst hw
@@ -108,8 +108,8 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       have hcp := (hp.wellFormedL_compat hD).2 hwp.toL
       have hcf := (hf.wellFormedL_compat hD).2 hwf.toL
       have hcf₀ := (hf₀.wellFormedL_compat hD).2 hwfpin.toL
-      exact ⟨hcf.symm.trans (hfp.trans hcp), endLifetimes_wellFormed_gap hD hf hwf,
-        hcf.symm.trans (hfpin.trans hcf₀), endLifetimes_wellFormed_gap hD hf₀ hwfpin, hwp', hts'⟩
+      exact ⟨hcf.symm.trans (hfp.trans hcp), endLifetimes_wellFormedBC hD hf hwf,
+        hcf.symm.trans (hfpin.trans hcf₀), endLifetimes_wellFormedBC hD hf₀ hwfpin, hwp', hts'⟩
   | activatedResBorrow hv hw hp hf he ih =>
       intro hweak hno
       subst hv; subst hw
@@ -199,7 +199,7 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       have hi₀ : i < ts.length := by omega
       obtain ⟨hti, hci⟩ := hweak.2 _ (List.getElem_mem hi₀)
       have hei := (hts i hi₀).wellFormedL_compat (Δ := Δ.toBC) hD
-      exact ⟨endLifetimes_wellFormed_gap hD (hts i hi₀) hti, (htf.2.1 hweak.1.toL).symm.trans (hci.trans (hei.2 hti.toL))⟩
+      exact ⟨endLifetimes_wellFormedBC hD (hts i hi₀) hti, (htf.2.1 hweak.1.toL).symm.trans (hci.trans (hei.2 hti.toL))⟩
   | mutBorrow hv hw hpin hp he ih =>
       intro hweak hno
       subst hv; subst hw
@@ -233,7 +233,7 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       have hi₀ : i < ts.length := by omega
       obtain ⟨hti, hci⟩ := hweak.2 _ (List.getElem_mem hi₀)
       have hei := (hts i hi₀).wellFormedL_compat (Δ := Δ.toBC) hD
-      exact ⟨endLifetimes_wellFormed_gap hD (hts i hi₀) hti, (htf.2.1 hweak.1.toL).symm.trans (hci.trans (hei.2 hti.toL))⟩
+      exact ⟨endLifetimes_wellFormedBC hD (hts i hi₀) hti, (htf.2.1 hweak.1.toL).symm.trans (hci.trans (hei.2 hti.toL))⟩
   | cyclicMutBorrow hv hw hp₀ hp hc₀ hc he ih =>
       intro hweak hno
       subst hv; subst hw
@@ -263,7 +263,7 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       have hi₀ : i < ts.length := by omega
       obtain ⟨hti, hci⟩ := hweak.2.2.2 _ (List.getElem_mem hi₀)
       have hei := (hts i hi₀).wellFormedL_compat (Δ := Δ.toBC) hD
-      exact ⟨endLifetimes_wellFormed_gap hD (hts i hi₀) hti, (htf.2.1 hweak.2.2.1.toL).symm.trans (hci.trans (hei.2 hti.toL))⟩
+      exact ⟨endLifetimes_wellFormedBC hD (hts i hi₀) hti, (htf.2.1 hweak.2.2.1.toL).symm.trans (hci.trans (hei.2 hti.toL))⟩
   | fakeMutLoan hv hw he ih | shrLoan hv hw he ih =>
       intro hweak hno
       subst hv; subst hw
@@ -305,7 +305,7 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       · intro τ hτ
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
         have hj₀ : j < ts.length := by omega
-        exact endLifetimes_wellFormed_gap hD (het j hj₀) (hweak.2.2 _ (List.getElem_mem hj₀))
+        exact endLifetimes_wellFormedBC hD (het j hj₀) (hweak.2.2 _ (List.getElem_mem hj₀))
       apply Values.WeakWellFormed.of_mem
       intro u hu
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
@@ -328,7 +328,7 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       · intro τ hτ
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
         have hj₀ : j < ts.length := by omega
-        exact compat_wellFormed_gap hD (het j hj₀) (hweak.2.2 _ (List.getElem_mem hj₀))
+        exact compat_wellFormedBC hD (het j hj₀) (hweak.2.2 _ (List.getElem_mem hj₀))
       apply Values.WeakWellFormed.of_mem
       intro u hu
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
@@ -338,13 +338,13 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   | botNone hv hw hc =>
       intro hweak hno
       subst hv; subst hw
-      exact compat_wellFormed_gap hD hc hweak
+      exact compat_wellFormedBC hD hc hweak
   | botSome hv hw he hc ih =>
       intro hweak hno
       subst hv; subst hw
       simp only [Value.noLifetimeFor] at hno
       exact ⟨(he.weak_compat hD hweak.2.1 hno).symm.trans (hweak.1.trans hc),
-        ih hweak.2.1 hno, compat_wellFormed_gap hD hc hweak.2.2⟩
+        ih hweak.2.1 hno, compat_wellFormedBC hD hc hweak.2.2⟩
 
 theorem Value.EndLifetimes.childAt {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : Value.EndLifetimes D Γ v w) (e : PathElem) :

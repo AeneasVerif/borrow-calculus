@@ -40,13 +40,13 @@ private theorem fin₂ (hD : D.WellFormed) {v w : Value}
     (hv : v.WellFormedL D Δ) (hw : w.WellFormedL D Δ) :
     (v.sanitize []).WellFormedL D Δ ∧ (w.sanitize []).WellFormedL D Δ ∧
       (v.sanitize []).ClosedIn [] ∧ (w.sanitize []).ClosedIn [] :=
-  ⟨Value.WellFormedL.sanitize hD v [] hv,
-    Value.WellFormedL.sanitize hD w [] hw,
+  ⟨Value.WellFormedL.sanitize hD v hv,
+    Value.WellFormedL.sanitize hD w hw,
     Value.closedIn_sanitize v [], Value.closedIn_sanitize w []⟩
 
 private theorem fin₁ (hD : D.WellFormed) {v : Value} (hv : v.WellFormedL D Δ) :
     (v.sanitize []).WellFormedL D Δ ∧ (v.sanitize []).ClosedIn [] :=
-  ⟨Value.WellFormedL.sanitize hD v [] hv, Value.closedIn_sanitize v []⟩
+  ⟨Value.WellFormedL.sanitize hD v hv, Value.closedIn_sanitize v []⟩
 
 private theorem ssan (hD : D.WellFormed) {Γ : LftCtx} {v w : Value}
     (h : SharedSubtype D Δ Γ v w) (hv : v.WellFormedL D Δ) (hw : w.WellFormedL D Δ) :

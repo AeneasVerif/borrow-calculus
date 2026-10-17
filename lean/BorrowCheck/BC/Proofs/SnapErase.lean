@@ -1517,7 +1517,8 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
             have hv : WfDeclTy D false .covariant T_d ((T_d.ctor 0).fields[k]) :=
               ⟨hD.wfVarianceCond hd _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk),
                 hD.ctor_wellFormed hd 0 (List.getElem_mem hk),
-                hD.ctor_noEmptyLifetime hd 0 (List.getElem_mem hk)⟩
+                hD.ctor_noEmptyLifetime hd 0 (List.getElem_mem hk),
+                hD.ctor_lftScoped hd 0 (List.getElem_mem hk)⟩
             obtain ⟨x, hx, hs⟩ := SnapErasure.pullback_substDecl hD hok hlftB hsub hargsD
               (he k (by rw [hlf]; exact hk)) (by simp [TypeDecl.fieldTypes]) hv
               SnapErasure.subsumed_self G
@@ -1908,9 +1909,9 @@ theorem Subtype.erasure_pullbackRec {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVa
   have hlx' := hx'.lcv hD hl₀
   have hwx' := hx'.wellFormedL (Δ := Δ) hD hw
   have hsx := (Value.layoutEquivalent_sanitize hD x' [] hlx' hwx').subtypeRecV hD Δ Γ G hlx'
-    hwx' (Value.WellFormedL.sanitize hD x' [] hwx')
+    hwx' (Value.WellFormedL.sanitize hD x' hwx')
   have hsy := (Value.layoutEquivalent_sanitize hD y' [] hly' hwy').subtypeRecV hD Δ Γ G hly'
-    hwy' (Value.WellFormedL.sanitize hD y' [] hwy')
+    hwy' (Value.WellFormedL.sanitize hD y' hwy')
   exact ⟨x', hx', hsx.1.transRule (hse.transRule hsy.2)⟩
 
 /-- `Subtype.erasure_pullbackRec` for a fully well-formed source. -/

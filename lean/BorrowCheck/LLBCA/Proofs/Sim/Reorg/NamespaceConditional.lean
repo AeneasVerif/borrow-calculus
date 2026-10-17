@@ -257,12 +257,8 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
   have hstep : DirectReorg BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
       (conditionalFixtureEnv b false) BC.LftCtx.empty (conditionalFixtureEnv b true) := by
     cases b with
-    | false =>
-      -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
-    | true =>
-      -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+    | false => exact .addIfThenElseFalse (hplace .immut) (hplace .mut) hcomp (.symbolic rfl) (by simp) hwrite rfl
+    | true => exact .addIfThenElseTrue (hplace .immut) (hplace .mut) hcomp (.symbolic rfl) (by simp) hwrite rfl
   have ha (k : BC.Capa) : BC.EnvAccess BC.LftCtx.empty
       ((conditionalFixtureEnv b false).toBCWithSymbols σ) ⟨"x", []⟩ k
       (.symbolic ⟨0⟩ (.val (.bool b))) ⟨0, []⟩ := by
@@ -288,12 +284,8 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
     rw [hsymbols]
     decide
   · cases b with
-    | false =>
-      -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
-    | true =>
-      -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+    | false => exact .addIfThenElseFalse (ha .immut) (ha .mut) hc (.symbolic rfl) (by simp) hbwrite rfl
+    | true => exact .addIfThenElseTrue (ha .immut) (ha .mut) hc (.symbolic rfl) (by simp) hbwrite rfl
   · cases b with
     | false | true =>
         simp [conditionalFixtureEnv, conditionalFixtureHead, Env.toBCWithSymbols, Env.toBC,

@@ -203,12 +203,14 @@ theorem Env.activateCyclic_wellFormed
       cases res_b with
       | false => exact ⟨hβ, hwNew.2.1, hc.symm, hpin, hseq, hwf, hwp, hwts⟩
       | true =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          refine ⟨.resBorrow rfl hc (BC.Value.WellFormed.latestFuture hwp hwts) hwf,
+            ⟨hβ, ?_, hc.symm, hpin, hseq, hwf, hwp, hwts⟩, ?_⟩
+          · exact hwNew.2.1.2.1
+          · exact .refl (by simp only [Value.toBC])
     · intro Γ' b t f' hΓ hge hm hc
       exact .cyclicResBorrow rfl rfl hge hm hc (.refl rfl)
   have hforgetCut := transportForgettableBackward hD hwCut hlCut hto (hforget.toBC hwCurrent)
-  have hnRoot := Value.resLoan_cyclic_wf (Α_c := Α_c) hwLoan hdead hwCut hto hforgetCut
+  have hnRoot := Value.resLoan_cyclic_wf (Α_c := Α_c) hD hwLoan hdead hwCut hto hforgetCut
   have hrootImage :
       (if res then Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
         (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)

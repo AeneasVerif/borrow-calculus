@@ -121,8 +121,12 @@ private theorem envSubtype_substSymbols
   induction hsub with
   | nil => exact .nil
   | @cons p q ps qs hp hs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      exact .cons ⟨hp.1, hp.2.substSymbols_of_compatRec hD
+        (fun hw hl => hw.compat_substSymbols hl ρ) (hw p (List.mem_cons_self ..))
+        (hc p (List.mem_cons_self ..)) (hc' q (List.mem_cons_self ..))⟩
+        (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
+          (fun p hp => hc p (List.mem_cons_of_mem _ hp))
+          (fun p hp => hc' p (List.mem_cons_of_mem _ hp)))
 
 private theorem bindings_toBC_wellFormed {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) :

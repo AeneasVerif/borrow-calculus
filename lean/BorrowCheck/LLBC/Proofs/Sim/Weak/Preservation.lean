@@ -144,10 +144,9 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hv := hs.1.read hp.read_at_output
   have hbot : (Value.bot none τ).WeakWellFormed D Δ := by
     show BC.Value.WellFormed D Δ.toBC τ
-    /- RULE-CHANGE REQUEST R-B2 (reports/par-B-journal.md): `τ` is only known to be compatible with the
-       moved value's view (`(BC.Compat.wellFormedL_iff …).mp hv.toBC` gives
-       `WellFormedL`); the weak invariant now also requires it to be closed. -/
-    sorry
+    exact BC.Value.WellFormed.iff_closed_L.mpr
+      ⟨(hc.closed_iff hs.1.declsWf).mp hv.toBC_closed,
+        (BC.Compat.wellFormedL_iff hs.1.declsWf hc).mp hv.toBC⟩
   have hcomp : BC.Compat D v.toBC (Value.bot none τ).toBC := by
     simp only [Value.toBC]
     exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm

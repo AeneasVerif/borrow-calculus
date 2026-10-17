@@ -102,7 +102,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ξ : LftCtx} (hD : D.WellFormed) :
     ∀ {v v' : Value} {τ' : BC.Value},
       v.EndLifetimes D Ξ v' →
-      BC.Value.WellFormedL D Δ.toBC v.toBC → v.toBC.LCv [] →
+      BC.Value.WellFormedL D Δ.toBC v.toBC → v.toBC.ClosedIn [] →
       v.toBC.EndLifetimes D Ξ τ' →
       BC.Subtype D Δ.toBC Ξ ∅ v'.toBC τ' := by
   intro v v' τ' hend hwf hl hbc
@@ -455,27 +455,6 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem BC.Value.existsEndLifetimes
     (Ξ : LftCtx) (τ : BC.Value) (hl : τ.LCv []) : ∃ τ', τ.EndLifetimes D Ξ τ' :=
   BC.Value.exists_endLifetimes Ξ τ hl
-
-/-- LLBCα typing is preserved when a lifetime group is ended in the
-    observed BC type.
-
-    The typing is stated at `Α = ∅`: `BC.Subtype.endLifetimes`, which transports
-    the underlying BC derivation, is itself only available at `∅`, and nothing
-    relates an enclosing shared loan of `Γ` to one of `Γ.killSet Alpha`. -/
-private theorem HasType.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
-    (hD : D.WellFormed)
-    {v v' : Value} {τ τ' : BC.Value}
-    (hty : HasType D Δ Γ ∅ v τ)
-    (hwf : BC.Value.WellFormedL D Δ.toBC v.toBC)
-    (hendv : v.EndLifetimes D (Γ.killSet Alpha) v')
-    (hend : τ.EndLifetimes D (Γ.killSet Alpha) τ') (hl : v.toBC.LCv []) (hlτ : τ.LCv []) :
-    HasType D Δ (Γ.killSet Alpha) ∅ v' τ' := by
-  obtain ⟨τ'_v, hendSource⟩ :=
-    BC.Value.existsEndLifetimes (Γ.killSet Alpha) v.toBC hl
-  have hsubv : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v'.toBC τ'_v :=
-    hendv.toBCSubtype hD hwf hl hendSource
-  exact BC.Subtype.trans hsubv
-    (BC.Subtype.endLifetimesRec hD hty hwf hendSource hend hl hlτ)
 
 end BorrowCheck.LLBCA
 

@@ -140,13 +140,7 @@ theorem EnvWrite.currentRefine
   have hwold := Env.wellFormed_read_at hwf.bindingsWf hborrow
   have hwtype := (hcurrent.wellFormedL_iff hwf.declsWf).mpr hwold.2.2.2.toL
   have hc := hcurrent.toCompatRec hwf.declsWf hwtype
-  have hwtype' : BC.Value.WellFormed D Δ.toBC τ' := by
-    refine BC.Value.WellFormedL.toWF hwtype ?_
-    -- CLOSEDNESS GAP (open binders): the new current view `τ'` is only known to lie between
-    -- the closed views `τ₀` and `τ` by shared subtyping, which does not preserve
-    -- closedness (e.g. the annotation of `SharedSubtype-Bot`), while the LLBCα invariant
-    -- stores closed (`BC.Value.WellFormed`) views. Needs `τ'.Closed` from the caller.
-    sorry
+  have hwtype' : BC.Value.WellFormed D Δ.toBC τ' := hcurrent.wf_bwd hwf.declsWf hwold.2.2.2
   have hwnew : (Value.shrBorrow ℓ α₀ τ₀ α τ').WellFormed D Δ Γ ∅ :=
     ⟨hwold.1, hinitial, hwold.2.2.1, hwtype'⟩
   have halold := hwf.allLive_of_envRead hborrow

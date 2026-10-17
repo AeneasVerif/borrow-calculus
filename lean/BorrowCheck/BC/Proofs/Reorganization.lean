@@ -561,7 +561,7 @@ private theorem adtEnd_wellFormedL_iff {D : DeclCtx} {Δ : TyVarCtx}
     obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw'
     exact (ih j hj).mpr (hwf τs'[j] (List.getElem_mem (by omega)))
 
-private theorem consEnd_wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx}
+theorem consEnd_wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx}
     {T : String} {n : Nat} {τs τs' υs υs' : List Value}
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
@@ -787,113 +787,6 @@ theorem Value.EndLifetimes.wellFormedL_iff (hD : D.WellFormed) {Δ : TyVarCtx}
     τ.WellFormedL D Δ ↔ τ'.WellFormedL D Δ :=
   (h.wellFormedL_compat hD).1
 
-/-- Strong ending preserves a well-formed source and its compatibility class.
-    Source WF is necessary: reserved activation discards unchecked annotations. -/
-theorem Value.StrongEndLifetimes.wellFormedL_compat (hD : D.WellFormed)
-    {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
-    (h : τ.StrongEndLifetimes D Γ τ') (hw : τ.WellFormedL D Δ) :
-    (τ.WellFormedL D Δ ↔ τ'.WellFormedL D Δ) ∧
-      (τ.WellFormedL D Δ → Compat D τ τ') := by
-  suffices hc : Compat D τ τ' from ⟨Compat.wellFormedL_iff hD hc, fun _ => hc⟩
-  induction h with
-  | symbolic he he' => subst_vars; exact .refl rfl
-  | ifThenElse he he' h₀ h₁ ih₀ ih₁ =>
-      subst he; subst he'
-      rename_i τ₀ τ₁ τ'₀ τ'₁ s
-      have hr := Value.WellFormedL.ifThenElse_iff.mp hw
-      have hc₀ := ih₀ hr.2.1
-      have hc₁ := ih₁ hr.2.2
-      have htarget := Compat.ifThenElse (s := s) rfl (Compat.refl rfl)
-        (hc₁.symm.trans (hr.1.symm.trans hc₀))
-      exact .ifThenElse rfl (hc₀.trans htarget.symm)
-        ((hr.1.symm.trans hc₀).trans htarget.symm)
-  | resLoanLive he he' _ _ _ _ ihp ihc ihf =>
-      subst he; subst he'
-      have hr := Value.WellFormedL.resLoan_iff.mp hw
-      have hp := ihp hr.2.2.1
-      have hc := ihc hr.2.2.2.1
-      have hf := ihf hr.2.2.2.2
-      exact .resLoan rfl hr.1 (hr.1.symm.trans hr.2.1)
-        (hc.trans (.symm (.resLoan rfl
-          (hp.symm.trans (hr.1.trans hc))
-          (hc.symm.trans ((hr.1.symm.trans hr.2.1).trans hf)) (.refl rfl))))
-  | resBorrowLive he he' _ _ _ _ ihp ihf =>
-      subst he; subst he'
-      have hr := Value.WellFormedL.resBorrow_iff.mp hw
-      exact .resBorrow rfl ((Compat.mutBorrow rfl rfl (ihf hr.2.2) (ihp hr.2.1)).trans
-        (.symm (.resBorrow rfl (.refl rfl))))
-  | resLoanActivate he hd hinner ih =>
-      subst he
-      have hr := Value.WellFormedL.resLoan_iff.mp hw
-      have hc := ih (Value.WellFormedL.mutLoan_iff.mpr hr.2.2.2.2)
-      exact .resLoan rfl hr.1 (hr.1.symm.trans hr.2.1)
-        ((hr.1.symm.trans hr.2.1).trans (Compat.mutLoan_left hc))
-  | resBorrowActivate he _ _ ih =>
-      subst he
-      have hr := Value.WellFormedL.resBorrow_iff.mp hw
-      exact .resBorrow rfl (ih (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩))
-  | lit he he' => subst he; subst he'; exact .refl rfl
-  | var he he' => subst he; subst he'; exact .refl rfl
-  | @tuple _ _ _ τs τs' he he' hlen _ ih =>
-      subst he; subst he'
-      exact .tuple rfl rfl hlen (fun i hi =>
-        ih i hi (Value.WellFormedL.tuple_iff.mp hw τs[i] (List.getElem_mem hi)))
-  | box he he' _ ih =>
-      subst he; subst he'
-      exact .box rfl rfl (ih (Value.WellFormedL.box_iff.mp hw))
-  | @adt _ _ _ T αs τs τs' he he' _ hlen _ ih =>
-      subst he; subst he'
-      exact .adt rfl rfl rfl hlen (fun j hj =>
-        ih j hj ((Value.WellFormedL.adt_iff.mp hw).2 τs[j] (List.getElem_mem hj)))
-  | adtDead he he' _ hc =>
-      subst he; subst he'
-      exact (Compat.bot rfl hc).symm
-  | resBorrowDead he he' _ _ hc =>
-      subst he; subst he'
-      exact (Compat.bot rfl hc).symm
-  | @cons _ _ _ T n τs τs' υs υs' he he' hlenτ hτ hlenυ _ ihυ =>
-      subst he; subst he'
-      have hfields := (Value.WellFormedL.cons_iff.mp hw).2.2
-      exact (consEnd_wellFormedL_compat hD hlenτ hτ hlenυ
-        (fun k hk => ⟨Compat.wellFormedL_iff hD (ihυ k hk (hfields _ (List.getElem_mem hk))),
-          ihυ k hk⟩)).2 hw
-  | mutBorrowDead he he' _ hc =>
-      subst he; subst he'
-      exact (Compat.bot rfl hc).symm
-  | shrBorrowDead he he' _ hc =>
-      subst he; subst he'
-      exact (Compat.bot rfl hc).symm
-  | mutBorrowLive he he' _ _ _ ihp ihc =>
-      subst he; subst he'
-      have hr := Value.WellFormedL.mutBorrow_iff.mp hw
-      exact .mutBorrow rfl rfl (ihp hr.2.1) (ihc hr.2.2)
-  | shrBorrowLive he he' _ _ ih =>
-      subst he; subst he'
-      exact .shrBorrow rfl rfl (ih (Value.WellFormedL.shrBorrow_iff.mp hw))
-  | mutLoanDead he he' _ _ ih =>
-      subst he; subst he'
-      exact .mutLoan rfl (ih (Value.WellFormedL.mutLoan_iff.mp hw))
-  | shrLoanDead he he' _ _ ih =>
-      subst he; subst he'
-      exact .shrLoan rfl (ih (Value.WellFormedL.shrLoan_iff.mp hw))
-  | mutLoanLive he he' _ _ ih =>
-      subst he; subst he'
-      exact .mutLoan rfl ((ih (Value.WellFormedL.mutLoan_iff.mp hw)).trans
-        (Compat.mutLoan rfl (.refl rfl)).symm)
-  | shrLoanLive he he' _ _ ih =>
-      subst he; subst he'
-      exact .shrLoan rfl ((ih (Value.WellFormedL.shrLoan_iff.mp hw)).trans
-        (Compat.shrLoan rfl (.refl rfl)).symm)
-  | bot he he' hc =>
-      subst he; subst he'
-      exact (Compat.bot rfl (Compat.symm (Compat.bot rfl hc))).symm
-  | fnPtrDead he he' _ hc =>
-      subst he; subst he'
-      exact (Compat.bot rfl hc).symm
-  | fnPtrLive =>
-      -- TODO(port): As for `Value.EndLifetimes.wellFormedL_compat`: relating the
-      -- closed-back pointer to its ended opened components is not yet ported.
-      sorry
 theorem Compat.endLifetimes (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx}
     {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Compat D τ₀ τ₁) (hw : τ₀.WellFormed D Δ)

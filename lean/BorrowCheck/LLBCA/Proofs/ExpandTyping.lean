@@ -9,6 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Expand
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 public import BorrowCheck.BC.Proofs.ExpandSubtyping
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
+public import BorrowCheck.BC.Proofs.SigWellFormed
 
 @[expose] public section
 
@@ -534,10 +535,37 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
                 (fun u hu => hg' u (List.mem_cons_of_mem _ hu)) hvs.2 hws.2⟩
       cases v with
       | fnPtr f τs τ_fn τ_fn_0 =>
-          /- TODO(fnptr): needs the symbol-freeness and well-formedness of the
-             closed-binder signature `FunDecl.sig βs κs τs` (former
-             `FunDecl.sig_symbols`/`sig_wellFormed`, to be redone for the new `sig`). -/
-          sorry
+          obtain ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ', heq, ⟨βs, κs, hfr, hκ, hsub, hcall⟩, hwτ,
+            hwfs, hsym', hvalid, hmove, hforget, hcallc, hfresh, hpin, hw₀, hshape⟩ := hw
+          have hsigsym : (f_d.sig βs κs τs).symbols = ∅ :=
+            BC.FunDecl.sig_symbols_empty (hD.2 _ _ hf) hsym'
+          have hsigwf : (f_d.sig βs κs τs).WellFormed D Δ.toBC :=
+            BC.FunDecl.sig_wellFormed hD hf βs κs hlτ hwfs
+          have hsub' := hsub.expandRec hD s c hsigwf.toL (BC.Value.ClosedIn.toLCv hsigwf.closed)
+            (BC.Value.ClosedIn.toLCv hw₀.closed)
+          rw [BC.Value.expand_eq_self s c _ (by rw [hsigsym]; exact Finset.notMem_empty s)]
+            at hsub'
+          have hpin' := hpin.expandRec hD s c hw₀.toL (BC.Value.ClosedIn.toLCv hw₀.closed)
+            (BC.Value.ClosedIn.toLCv hwτ.closed)
+          have hX : Γ.lifetimes ∪ (τ_fn_0.expandFn s c).allLifetimes ∪ BC.Values.allLifetimes τs ⊆
+              Γ.lifetimes ∪ τ_fn_0.allLifetimes ∪ BC.Values.allLifetimes τs :=
+            Finset.union_subset_union (Finset.union_subset_union (Finset.Subset.refl _)
+              (fun x hx => BC.Value.allLifetimes_expand s c τ_fn_0 x hx)) (Finset.Subset.refl _)
+          simp only [Value.expandFn]
+          refine ⟨f_d, hf, hlτ, n, C₀, τs_fn.map (BC.Value.expandFn s c), τ'.expandFn s c,
+            by subst heq; simp only [BC.Value.expandFn], ⟨βs, κs, hfr, hκ, hsub', hcall⟩, hτ hwτ, hwfs, hsym', hvalid,
+            hmove, fun j τ_j hj hc => ?_, hcallc, fun γ hγ j τ_j hj => ?_, hpin', hτ hw₀, ?_⟩
+          · obtain ⟨βs', hfr', hF⟩ := hforget j τ_j hj hc
+            exact ⟨βs', hfr'.mono hX, hF⟩
+          · obtain ⟨τ'_j, hinst, hw', hm, hfg⟩ := hfresh γ hγ j τ_j hj
+            refine ⟨τ'_j, hinst, hw', hm, fun hc => ?_⟩
+            obtain ⟨βs', hfr', hF⟩ := hfg hc
+            refine ⟨βs', hfr'.mono (Finset.union_subset_union (Finset.union_subset_union
+              (Finset.Subset.refl _) (fun x hx => BC.Value.allLifetimes_expand s c τ_fn_0 x hx))
+              (Finset.Subset.refl _)), hF⟩
+          · obtain ⟨n', C', τs'', τ''', rfl⟩ := hshape
+            exact ⟨n', C', τs''.map (BC.Value.expandFn s c), τ'''.expandFn s c,
+              by simp only [BC.Value.expandFn]⟩
       | lit q lv =>
           simp only [Value.expandFn]
           exact hw
@@ -853,7 +881,7 @@ variable {D : BC.DeclCtx} {Δb : BC.TyVarCtx}
 private theorem shr_bridge (hD : D.WellFormed) (Γ : LftCtx) {a : BC.Value}
     (hw : a.WellFormedL D Δb) (hc : a.LCv []) :
     BC.SharedSubtype D Δb Γ a (a.sanitize []) ∧ BC.SharedSubtype D Δb Γ (a.sanitize []) a := by
-  have hws := BC.Value.WellFormedL.sanitize hD a [] hw
+  have hws := BC.Value.WellFormedL.sanitize hD a hw
   have h := (BC.Value.layoutEquivalent_sanitize hD a [] hc hw).subtypeRecV hD Δb Γ ∅ hc hw hws
   exact ⟨h.1.toSharedRec hD hw, h.2.toSharedRec hD hws⟩
 
@@ -866,7 +894,7 @@ private theorem shr_left (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : Lft
   have hb := (h.wellFormedL_iff hD).mp ha
   have hs := (BC.subtypeBlock_sanitize hD).1 h ha hb
   exact (BC.SharedSubtype.transRule (shr_bridge hD Γ ha hca).1 hs).expandRec hD s c ha hca
-    (BC.Value.ClosedIn.toLCv (BC.Value.LC_sanitize b []))
+    (BC.Value.ClosedIn.toLCv (BC.Value.closedIn_sanitize b []))
 
 /-- Simplification of a shared subtyping whose target is closed outside its
     layout annotations, from the sanitized source. -/
@@ -875,33 +903,33 @@ private theorem shr_right (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : Lf
     (hcb : b.LCv []) :
     BC.SharedSubtype D Δb Γ ((a.sanitize []).expandFn s c) (b.expandFn s c) := by
   have hb := (h.wellFormedL_iff hD).mp ha
-  have has := BC.Value.WellFormedL.sanitize hD a [] ha
+  have has := BC.Value.WellFormedL.sanitize hD a ha
   have hs := (BC.subtypeBlock_sanitize hD).1 h ha hb
   exact (BC.SharedSubtype.transRule hs (shr_bridge hD Γ hb hcb).2).expandRec hD s c has
-    (BC.Value.ClosedIn.toLCv (BC.Value.LC_sanitize a [])) hcb
+    (BC.Value.ClosedIn.toLCv (BC.Value.closedIn_sanitize a [])) hcb
 
 private theorem compat_se (hD : D.WellFormed) (s : SymbolId) (c : Bool) {a b : BC.Value}
     (h : BC.Compat D a b) (ha : a.WellFormedL D Δb) (hca : a.LCv []) :
     BC.Compat D (a.expandFn s c) ((b.sanitize []).expandFn s c) := by
   have hb := (BC.Compat.wellFormedL_iff hD h).mp ha
-  have hbs := BC.Value.WellFormedL.sanitize hD b [] hb
+  have hbs := BC.Value.WellFormedL.sanitize hD b hb
   exact (BC.Value.compat_expandRec s c a ha hca).trans
     (h.trans ((BC.Value.compat_sanitize hD hb []).trans
       (BC.Value.compat_expandRec s c _ hbs
-        (BC.Value.ClosedIn.toLCv (BC.Value.LC_sanitize b []))).symm))
+        (BC.Value.ClosedIn.toLCv (BC.Value.closedIn_sanitize b []))).symm))
 
 private theorem compat_ss (hD : D.WellFormed) (s : SymbolId) (c : Bool) {a b : BC.Value}
     (h : BC.Compat D a b) (ha : a.WellFormedL D Δb) :
     BC.Compat D ((a.sanitize []).expandFn s c) ((b.sanitize []).expandFn s c) := by
   have hb := (BC.Compat.wellFormedL_iff hD h).mp ha
-  have has := BC.Value.WellFormedL.sanitize hD a [] ha
-  have hbs := BC.Value.WellFormedL.sanitize hD b [] hb
+  have has := BC.Value.WellFormedL.sanitize hD a ha
+  have hbs := BC.Value.WellFormedL.sanitize hD b hb
   exact (BC.Value.compat_expandRec s c _ has
-      (BC.Value.ClosedIn.toLCv (BC.Value.LC_sanitize a []))).trans
+      (BC.Value.ClosedIn.toLCv (BC.Value.closedIn_sanitize a []))).trans
     ((BC.Value.compat_sanitize hD ha []).symm.trans
       (h.trans ((BC.Value.compat_sanitize hD hb []).trans
         (BC.Value.compat_expandRec s c _ hbs
-          (BC.Value.ClosedIn.toLCv (BC.Value.LC_sanitize b []))).symm)))
+          (BC.Value.ClosedIn.toLCv (BC.Value.closedIn_sanitize b []))).symm)))
 
 private theorem san_lift (β : Option BC.LftVar) :
     ∃ a : Option Lifetime, BC.LftVar.sanitize [] β = (a >>= fun x => pure (BC.LftVar.free x)) :=
@@ -928,7 +956,7 @@ private theorem mutLoan_view (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ :
   have hw' : (BC.Value.mutLoan (BC.LftVar.sanitize [] β) x).WellFormedL D Δb :=
     BC.Value.WellFormedL.mutLoan_iff.mpr hx
   have hres := (BC.SharedSubtype.transRule hbr hs).expandRec hD s c hw'
-    ⟨BC.LftVar.closedIn_sanitize [] β, hcx⟩ (BC.Value.ClosedIn.toLCv (BC.Value.LC_sanitize τ []))
+    ⟨BC.LftVar.closedIn_sanitize [] β, hcx⟩ (BC.Value.ClosedIn.toLCv (BC.Value.closedIn_sanitize τ []))
   simpa only [BC.Value.expandFn] using hres
 
 /-- The view of a reserved borrow, against a sanitized target. -/
@@ -956,10 +984,10 @@ private theorem resBorrow_view (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ
   have hw' : (BC.Value.resBorrow (BC.LftVar.sanitize [] α) x (BC.LftVar.sanitize [] β)
       (f.sanitize [])).WellFormedL D Δb :=
     BC.Value.WellFormedL.resBorrow_iff.mpr ⟨hxf.trans (BC.Value.compat_sanitize hD hf []),
-      hx, BC.Value.WellFormedL.sanitize hD f [] hf⟩
+      hx, BC.Value.WellFormedL.sanitize hD f hf⟩
   have hres := (BC.SharedSubtype.transRule hbr hs).expandRec hD s c hw'
     ⟨BC.LftVar.closedIn_sanitize [] α, hcx, BC.LftVar.closedIn_sanitize [] β,
-      (BC.Value.ClosedIn.toLCv (BC.Value.LC_sanitize f []))⟩ (BC.Value.ClosedIn.toLCv (BC.Value.LC_sanitize τ []))
+      (BC.Value.ClosedIn.toLCv (BC.Value.closedIn_sanitize f []))⟩ (BC.Value.ClosedIn.toLCv (BC.Value.closedIn_sanitize τ []))
   simpa only [BC.Value.expandFn] using hres
 
 /-- The view of a reserved loan, against a sanitized target. -/
@@ -988,12 +1016,12 @@ private theorem resLoan_view (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ :
       (BC.LftVar.sanitize [] β) x).WellFormedL D Δb :=
     BC.Value.WellFormedL.resLoan_iff.mpr ⟨BC.Compat.sanitize hD hpq hp,
       (BC.Value.compat_sanitize hD hp []).symm.trans hpx,
-      BC.Value.WellFormedL.sanitize hD p [] hp,
-      BC.Value.WellFormedL.sanitize hD q [] hq, hx⟩
+      BC.Value.WellFormedL.sanitize hD p hp,
+      BC.Value.WellFormedL.sanitize hD q hq, hx⟩
   have hres := (BC.SharedSubtype.transRule hbr hs).expandRec hD s c hw'
-    ⟨BC.LftVar.closedIn_sanitize [] α, (BC.Value.ClosedIn.toLCv (BC.Value.LC_sanitize p [])),
-      (BC.Value.ClosedIn.toLCv (BC.Value.LC_sanitize q [])), BC.LftVar.closedIn_sanitize [] β, hcx⟩
-    (BC.Value.ClosedIn.toLCv (BC.Value.LC_sanitize τ []))
+    ⟨BC.LftVar.closedIn_sanitize [] α, (BC.Value.ClosedIn.toLCv (BC.Value.closedIn_sanitize p [])),
+      (BC.Value.ClosedIn.toLCv (BC.Value.closedIn_sanitize q [])), BC.LftVar.closedIn_sanitize [] β, hcx⟩
+    (BC.Value.ClosedIn.toLCv (BC.Value.closedIn_sanitize τ []))
   simpa only [BC.Value.expandFn] using hres
 
 private theorem shr_left0 (hD : D.WellFormed) {Γ : LftCtx} {a b : BC.Value}
@@ -1393,7 +1421,7 @@ private theorem SharedSubtypeVT.expand_sanitized {D : BC.DeclCtx} {Δ : TyVarCtx
             simp only [Value.AllValidLifetimes] at hav
             exact hav.2.2
       have htw' := (BC.Value.WellFormedL.adt_iff.mp hτ).2
-      have hτs := BC.Value.WellFormedL.sanitize hD _ [] hτ
+      have hτs := BC.Value.WellFormedL.sanitize hD _ hτ
       simp only [BC.Value.sanitize, BC.LftVar.map_sanitize_ofOpt] at hτs
       have hgv : ∀ k (hk : k < vs.length), vs[k].GuardsAgree s c := fun k hk =>
         hg.child (e := .field k) (by simp only [Value.childAt, List.getElem?_eq_getElem hk])
@@ -1436,11 +1464,11 @@ private theorem SharedSubtypeVT.expand_sanitized {D : BC.DeclCtx} {Δ : TyVarCtx
         have hτsC : ∀ τ ∈ ts'.map (BC.Value.sanitize []), τ.Closed := by
           intro τ hτ'
           obtain ⟨a, -, rfl⟩ := List.mem_map.mp hτ'
-          exact BC.Value.LC_sanitize a []
+          exact BC.Value.closedIn_sanitize a []
         have hτsLC : BC.Values.LCv [] (ts'.map (BC.Value.sanitize [])) :=
           BC.Values.LCv_iff.mpr (fun τ hτ' => by
             obtain ⟨a, -, rfl⟩ := List.mem_map.mp hτ'
-            exact (BC.Value.ClosedIn.toLCv (BC.Value.LC_sanitize a [])))
+            exact (BC.Value.ClosedIn.toLCv (BC.Value.closedIn_sanitize a [])))
         have hfsub := fun Γ₀ => BC.TypeDecl.fieldTypes_expand_subtypesRec hD s c hd hτs hτsC
           hn k hk₁ Γ₀ ∅
         have hfw' := BC.TypeDecl.fieldTypes_wellFormedL hD hd hτs k hk₁

@@ -490,7 +490,8 @@ private theorem forgettable_backward_closedRec {D : DeclCtx} {Δ : TyVarCtx}
           have hf : WfDeclTy D false .covariant T_d (T_d.ctor 0).fields[k] :=
             ⟨hD.ctor_wfVariance hd 0 (List.getElem_mem hk'),
               hD.ctor_wellFormed hd 0 (List.getElem_mem hk'),
-              hD.ctor_noEmptyLifetime hd 0 (List.getElem_mem hk')⟩
+              hD.ctor_noEmptyLifetime hd 0 (List.getElem_mem hk'),
+              hD.ctor_lftScoped hd 0 (List.getElem_mem hk')⟩
           have hd := hfg k (by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk')
           simp only [TypeDecl.fieldTypes, List.getElem_map]
@@ -655,7 +656,7 @@ theorem Forgettable.of_subtypeRecV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (h : Subtype D Δ Γ Α a b)
     (hb : Forgettable D Δ Γ Α inside b) :
     Forgettable D Δ Γ Α inside a := by
-  have hwas := Value.WellFormedL.sanitize hD a [] hwa
+  have hwas := Value.WellFormedL.sanitize hD a hwa
   have hback := (Value.sanitize_subtypes hD (Γ := Γ) (Α := Α) hlc hwa).2
   exact Forgettable.of_sanitize hD hlc hwa
     (Forgettable.of_subtypeRecLC hD hwas (Value.closedIn_sanitize a []) (.transRule hback h) hb)

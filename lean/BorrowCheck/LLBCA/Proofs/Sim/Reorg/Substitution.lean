@@ -1697,77 +1697,13 @@ private theorem BCValueAllFrozenDeep.substLifetimes
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
     (hfrozen : BCValueAllFrozenDeep Γ τ) :
     BCValueAllFrozenDeep Γ (τ.substLifetimes σ) := by
-  have hopt : ∀ {α : Option BC.LftVar},
-        BC.LftFrozenOpt Γ (BC.LftVar.toFree? α) →
-          BC.LftFrozenOpt Γ (BC.LftVar.toFree? (α.map (BC.LftVar.rename σ))) := by
-    intro α hα
-    rcases α with _ | (α | k)
-    · exact hα
-    · have hα' : α ∈ Γ.frozen := hα
-      change σ α ∈ Γ.frozen
-      rw [hfixes α hα']
-      exact hα'
-    · exact hα
-  induction τ using BC.Value.induct with
-  | symbolic => simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      simp only [BCValueAllFrozenDeep] at hfrozen
-      simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
-      exact ⟨ih₀ hfrozen.1, ih₁ hfrozen.2⟩
-  | resLoan α p c β f ihp ihc ihf =>
-      simp only [BCValueAllFrozenDeep] at hfrozen
-      simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
-      exact ⟨hopt hfrozen.1, hopt hfrozen.2.1, ihp hfrozen.2.2.1, ihc hfrozen.2.2.2.1, ihf hfrozen.2.2.2.2⟩
-  | resBorrow α p β f ihp ihf =>
-      simp only [BCValueAllFrozenDeep] at hfrozen
-      simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
-      exact ⟨hopt hfrozen.1, hopt hfrozen.2.1, ihp hfrozen.2.2.1, ihf hfrozen.2.2.2⟩
-  | lit => simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
-  | fnPtr m C τs τ ihs ih =>
-      /- TODO(convention-fix): the `fnPtr` clause of `BCValueAllFrozenDeep` is now an
-         existential over a fresh opening `βs`; after substituting `σ` (which may map onto
-         the opening lifetimes) a fresh opening for the image has to be chosen and related
-         to the old one by renaming. -/
-      sorry
-  | var => simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
-  | tuple τs ihs =>
-        simp only [BCValueAllFrozenDeep] at hfrozen
-        simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
-        intro ρ hmem
-        obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hmem
-        exact ihs τ hτ (hfrozen τ hτ)
-  | mutBorrow α τ_p τ_c ihp ihc =>
-        simp only [BCValueAllFrozenDeep] at hfrozen
-        simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
-        exact ⟨hopt hfrozen.1, ihp hfrozen.2.1, ihc hfrozen.2.2⟩
-  | shrBorrow α τ ih
-  | mutLoan α τ ih
-  | shrLoan α τ ih =>
-        simp only [BCValueAllFrozenDeep] at hfrozen
-        simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
-        exact ⟨hopt hfrozen.1, ih hfrozen.2⟩
-  | box τ ih =>
-        simp only [BCValueAllFrozenDeep] at hfrozen
-        simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
-        exact ih hfrozen
-  | bot τ ih =>
-        simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
-  | adt T αs τs ihs =>
-        simp only [BCValueAllFrozenDeep] at hfrozen
-        simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
-        refine ⟨?_, ?_⟩
-        · intro α hmem
-          obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hmem
-          exact hopt (hfrozen.1 β hβ)
-        · intro ρ hmem
-          obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hmem
-          exact ihs τ hτ (hfrozen.2 τ hτ)
-  | cons T n τs υs ihτ ihυ =>
-        simp only [BCValueAllFrozenDeep] at hfrozen
-        simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
-        intro ρ hmem
-        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hmem
-        exact ihυ υ hυ (hfrozen υ hυ)
+  rw [BC.Value.substLifetimes_eq_mapOpt]
+  refine BCValueAllFrozenDeep.mapOpt rfl (fun α hα => ?_) τ hfrozen
+  rcases α with _ | a
+  · exact hα.elim
+  · change σ a ∈ Γ.frozen
+    rw [hfixes a hα]
+    exact hα
 
 /-- The LLBCα counterpart of `BCValueAllFrozenDeep.substLifetimes`. It is stated
     as a `Frozen`-preservation rather than a syntactic equality because

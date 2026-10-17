@@ -85,8 +85,37 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
     (hd : BC.LftDead Γ (some β₀)) :
     Value.SharedTransform D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
       (.deadMutBorrow none f₀ f p (latestFuture p ts)) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  have hn : (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).WellFormed D Δ Γ ∅ true :=
+    ⟨hw.2.2.1, .empty, hw.2.2.2.2.2.1,
+      BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2,
+      hw.2.2.2.1,
+      (hw.2.2.2.2.1.baseToLatest).toSharedRec hD hw.2.2.2.2.2.2.1.toL,
+      hw.2.2.2.2.2.2.1⟩
+  refine {
+    sourceWf := ⟨Α, hw⟩
+    targetWf := ⟨∅, hn⟩
+    shape := by simp only [Value.toBC, BC.Value.shape]
+    sharedView := fun hΓ hs => hs.cut_crb_view hD hw hd rfl hΓ
+    placeDeref := ?_ }
+  intro Ω π π_out Q δ out hδ hp
+  cases hp with
+  | ifThenElse hv => cases hv
+  | base hQ ho =>
+      cases ho
+      exact ⟨_, π, .base hQ rfl,
+        fun _ => ⟨⟨∅, hn⟩, fun hs => hs.cut_crb_view hD hw hd rfl (.refl Γ)⟩⟩
+  | cyclicResBorrow hv hQ hcap hl hi =>
+      cases hv
+      rcases hcap with hm | hi | hn | ⟨γ, he, hle⟩
+      · cases hm
+      · cases hi
+      · cases hn
+      · cases he
+        exact ((BC.LftDead.leDead hd hle).not_live hδ).elim
+  | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
+  | enterSharedLoan hv | enterVirtualMutLoan hv
+  | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
+  | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
 
 private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Α : BC.LftSet} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}

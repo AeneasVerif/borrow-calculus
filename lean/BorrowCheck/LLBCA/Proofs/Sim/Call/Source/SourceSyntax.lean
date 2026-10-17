@@ -6,24 +6,28 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatements
 
 namespace BorrowCheck.LLBCA.Call
 
-/-- Only declared semantic type images matter to the namespace of source CALL
-    arguments. Layout annotations are unchanged on both sides. -/
-theorem instantiate_source_value_namespace
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (σ : BC.Subst)
-    (ν₀ ν : SymbolId → SymbolId)
-    (himages : ∀ a ∈ Δ.names,
-      (σ.applyTy a).substSymbols ν₀ = (σ.applyTy a).substSymbols ν)
-    (v : BC.Value) (hw : v.WellFormedL D Δ) (hs : v.symbols = ∅) :
-    instantiateValueWithSymbols ν₀ σ v = (v.subst σ).substSymbols ν := by
-  revert σ hw hs
+/-- `instantiate_source_value_namespace`, for a value whose type variables are bound
+    by `Δ`: only these images are read. -/
+private theorem instantiate_source_value_namespace_tyVars
+    {Δ : BC.TyVarCtx} (ν₀ ν : SymbolId → SymbolId) :
+    ∀ (v : BC.Value) (σ : BC.Subst), (∀ a ∈ Δ.names,
+      (σ.applyTy a).substSymbols ν₀ = (σ.applyTy a).substSymbols ν) →
+      (∀ a ∈ v.typeVars, a ∈ Δ.names) → v.symbols = ∅ →
+      instantiateValueWithSymbols ν₀ σ v = (v.subst σ).substSymbols ν := by
+  have hTV : ∀ {xs : List BC.Value} {x : BC.Value}, x ∈ xs → ∀ a ∈ x.typeVars,
+      a ∈ xs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ := by
+    intro xs x hx a ha
+    exact ((forall_foldl_union (fun b => b ∈ xs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅)
+      BC.Value.typeVars xs ∅).mp (fun b hb => hb)).2 x hx a ha
+  intro v
   apply BC.Value.rec
     (motive_1 := fun v => ∀ σ : BC.Subst, (∀ a ∈ Δ.names,
       (σ.applyTy a).substSymbols ν₀ = (σ.applyTy a).substSymbols ν) →
-      v.WellFormedL D Δ → v.symbols = ∅ →
+      (∀ a ∈ v.typeVars, a ∈ Δ.names) → v.symbols = ∅ →
       instantiateValueWithSymbols ν₀ σ v = (v.subst σ).substSymbols ν)
     (motive_2 := fun vs => ∀ σ : BC.Subst, (∀ a ∈ Δ.names,
       (σ.applyTy a).substSymbols ν₀ = (σ.applyTy a).substSymbols ν) →
-      (∀ v ∈ vs, v.WellFormedL D Δ) →
+      (∀ v ∈ vs, ∀ a ∈ v.typeVars, a ∈ Δ.names) →
       vs.foldl (fun acc v => acc ∪ v.symbols) ∅ = ∅ →
       vs.map (instantiateValueWithSymbols ν₀ σ) =
         (vs.map (BC.Value.subst σ)).map (BC.Value.substSymbols ν))
@@ -34,60 +38,70 @@ theorem instantiate_source_value_namespace
   case var =>
       intro a σ himages hw hs
       simpa only [instantiateValueWithSymbols, BC.Value.subst, BC.Subst.applyTy] using
-        himages a (BC.Value.WellFormedL.var_iff.mp hw)
+        himages a (hw a (by simp [BC.Value.typeVars]))
   case tuple =>
       intro vs ih σ himages hw hs
       simp only [BC.Value.symbols] at hs
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols]
-      exact congrArg BC.Value.tuple
-        (ih σ himages (BC.Value.WellFormedL.tuple_iff.mp hw) hs)
+      exact congrArg BC.Value.tuple (ih σ himages (fun v hv a ha => hw a (by
+        simp only [BC.Value.typeVars]; exact hTV hv a ha)) hs)
   case fnPtr =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      intro n C τs τ ihs ih σ himages hw hs
+      simp only [BC.Value.symbols, Finset.union_eq_empty] at hs
+      have hshift : ∀ a ∈ Δ.names,
+          (σ.shift.applyTy a).substSymbols ν₀ = (σ.shift.applyTy a).substSymbols ν := by
+        intro a ha
+        simp only [BC.Subst.applyTy, BC.Subst.shift, BC.Value.substSymbols_shiftLft]
+        exact congrArg (BC.Value.shiftLft 0) (himages a ha)
+      have hlft : σ.applyLft = σ.lft := rfl
+      simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols,
+        ihs σ.shift hshift (fun v hv a ha => hw a (by
+          simp only [BC.Value.typeVars, Finset.mem_union]; exact Or.inl (hTV hv a ha))) hs.1,
+        ih σ.shift hshift (fun a ha => hw a (by
+          simp only [BC.Value.typeVars, Finset.mem_union]; exact Or.inr ha)) hs.2, hlft]
   case mutBorrow =>
       intro α p c ihp ihc σ himages hw hs
       simp only [BC.Value.symbols] at hs
-      obtain ⟨hc, hwp, hwc⟩ := BC.Value.WellFormedL.mutBorrow_iff.mp hw
       have hsp : p.symbols = ∅ := Finset.subset_empty.mp
         (fun s hm => hs ▸ Finset.mem_union_left c.symbols hm)
       have hsc : c.symbols = ∅ := Finset.subset_empty.mp
         (fun s hm => hs ▸ Finset.mem_union_right p.symbols hm)
       have hlft : σ.applyLft = σ.lft := rfl
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols,
-        ihp σ himages hwp hsp, ihc σ himages hwc hsc, hlft]
+        ihp σ himages (fun a ha => hw a (by simp [BC.Value.typeVars, ha])) hsp,
+        ihc σ himages (fun a ha => hw a (by simp [BC.Value.typeVars, ha])) hsc, hlft]
   case shrBorrow =>
       intro α v ih σ himages hw hs
       simp only [BC.Value.symbols] at hs
       have hlft : σ.applyLft = σ.lft := rfl
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols,
-        hlft, ih σ himages (BC.Value.WellFormedL.shrBorrow_iff.mp hw) hs]
+        hlft, ih σ himages (fun a ha => hw a (by simpa [BC.Value.typeVars] using ha)) hs]
   case mutLoan =>
       intro α v ih σ himages hw hs
       simp only [BC.Value.symbols] at hs
       have hlft : σ.applyLft = σ.lft := rfl
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols,
-        hlft, ih σ himages (BC.Value.WellFormedL.mutLoan_iff.mp hw) hs]
+        hlft, ih σ himages (fun a ha => hw a (by simpa [BC.Value.typeVars] using ha)) hs]
   case shrLoan =>
       intro α v ih σ himages hw hs
       simp only [BC.Value.symbols] at hs
       have hlft : σ.applyLft = σ.lft := rfl
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols,
-        hlft, ih σ himages (BC.Value.WellFormedL.shrLoan_iff.mp hw) hs]
+        hlft, ih σ himages (fun a ha => hw a (by simpa [BC.Value.typeVars] using ha)) hs]
   case resBorrow =>
       intro α p β f ihp ihf σ himages hw hs
       simp only [BC.Value.symbols] at hs
-      obtain ⟨hc, hwp, hwf⟩ := BC.Value.WellFormedL.resBorrow_iff.mp hw
       have hsp : p.symbols = ∅ := Finset.subset_empty.mp
         (fun s hm => hs ▸ Finset.mem_union_left f.symbols hm)
       have hsf : f.symbols = ∅ := Finset.subset_empty.mp
         (fun s hm => hs ▸ Finset.mem_union_right p.symbols hm)
       have hlft : σ.applyLft = σ.lft := rfl
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols,
-        ihp σ himages hwp hsp, ihf σ himages hwf hsf, hlft]
+        ihp σ himages (fun a ha => hw a (by simp [BC.Value.typeVars, ha])) hsp,
+        ihf σ himages (fun a ha => hw a (by simp [BC.Value.typeVars, ha])) hsf, hlft]
   case resLoan =>
       intro α p c β f ihp ihc ihf σ himages hw hs
       simp only [BC.Value.symbols] at hs
-      obtain ⟨hc, hf, hwp, hwc, hwf⟩ := BC.Value.WellFormedL.resLoan_iff.mp hw
       have hsp : p.symbols = ∅ := Finset.subset_empty.mp
         (fun s hm => hs ▸ Finset.mem_union_left f.symbols
           (Finset.mem_union_left c.symbols hm))
@@ -98,24 +112,29 @@ theorem instantiate_source_value_namespace
         (fun s hm => hs ▸ Finset.mem_union_right (p.symbols ∪ c.symbols) hm)
       have hlft : σ.applyLft = σ.lft := rfl
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols,
-        ihp σ himages hwp hsp, ihc σ himages hwc hsc, ihf σ himages hwf hsf, hlft]
+        ihp σ himages (fun a ha => hw a (by simp [BC.Value.typeVars, ha])) hsp,
+        ihc σ himages (fun a ha => hw a (by simp [BC.Value.typeVars, ha])) hsc,
+        ihf σ himages (fun a ha => hw a (by simp [BC.Value.typeVars, ha])) hsf, hlft]
   case box =>
       intro v ih σ himages hw hs
       simp only [BC.Value.symbols] at hs
       simpa only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols] using
-        congrArg BC.Value.box (ih σ himages (BC.Value.WellFormedL.box_iff.mp hw) hs)
+        congrArg BC.Value.box (ih σ himages (fun a ha => hw a (by simpa [BC.Value.typeVars] using ha))
+          hs)
   case adt =>
       intro T αs vs ih σ himages hw hs
       simp only [BC.Value.symbols] at hs
       have hlft : σ.applyLft = σ.lft := rfl
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols,
-        hlft, ih σ himages (BC.Value.WellFormedL.adt_iff.mp hw).2 hs]
+        hlft, ih σ himages (fun v hv a ha => hw a (by
+          simp only [BC.Value.typeVars]; exact hTV hv a ha)) hs]
   case cons =>
       intro T n ts vs iht ihv σ himages hw hs
       simp only [BC.Value.symbols] at hs
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols]
       exact congrArg (BC.Value.cons T n (ts.map (BC.Value.subst σ)))
-        (ihv σ himages (BC.Value.WellFormedL.cons_iff.mp hw).2.2 hs)
+        (ihv σ himages (fun v hv a ha => hw a (by
+          simp only [BC.Value.typeVars, Finset.mem_union]; exact Or.inr (hTV hv a ha))) hs)
   case bot =>
       intro v ih σ himages hw hs
       simp only [instantiateValueWithSymbols, BC.Value.subst, BC.Value.substSymbols]
@@ -148,6 +167,17 @@ theorem instantiate_source_value_namespace
             · exact ⟨v', List.mem_cons_of_mem v hv', hs'⟩))
       simp only [List.map_cons, ih σ himages (hw v List.mem_cons_self) hsv,
         ihs σ himages (fun v' hv' => hw v' (List.mem_cons_of_mem v hv')) hsvs]
+
+/-- Only declared semantic type images matter to the namespace of source CALL
+    arguments. Layout annotations are unchanged on both sides. -/
+theorem instantiate_source_value_namespace
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (σ : BC.Subst)
+    (ν₀ ν : SymbolId → SymbolId)
+    (himages : ∀ a ∈ Δ.names,
+      (σ.applyTy a).substSymbols ν₀ = (σ.applyTy a).substSymbols ν)
+    (v : BC.Value) (hw : v.WellFormedL D Δ) (hs : v.symbols = ∅) :
+    instantiateValueWithSymbols ν₀ σ v = (v.subst σ).substSymbols ν :=
+  instantiate_source_value_namespace_tyVars ν₀ ν v σ himages (typeVars_mem_names hw) hs
 
 theorem source_call_arguments_wellFormed
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Ξ : BC.LftCtx} {Ω : BC.Env}

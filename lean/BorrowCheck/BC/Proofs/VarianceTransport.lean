@@ -29,13 +29,16 @@ namespace BorrowCheck.BC
 variable {D : DeclCtx} {Δ : TyVarCtx}
 
 
-/-- A locally closed lifetime accepted by `wf_var_lft` is a binder of `T_d`. -/
+/-- A lifetime of `T_d` accepted by `wf_var_lft` is a binder of `T_d` at an
+    admissible variance (`wf_var_lft` also accepts every lifetime that is not a
+    binder of `T_d`: the fresh lifetimes opening a function-pointer binder). -/
 theorem WfVarLft.free_of_LC {T_d : TypeDecl} {ℓ : Lifetime} {q : Variance}
-    (h : WfVarLft T_d (some ℓ) q) :
+    (h : WfVarLft T_d (some ℓ) q) (hb : ℓ ∈ T_d.boundLifetimes) :
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
       ℓ = (T_d.lifetimes[i]).name ∧ q ≤ (T_d.lifetimes[i]).variance := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  rcases h with hn | ⟨i, hi, hname, hle⟩
+  · exact absurd hb hn
+  · exact ⟨i, hi, hname.symm, hle⟩
 
 
 /-- **`WfVariance` is monotone in the `shared` flag.**  Only the two shared-loan
@@ -337,6 +340,24 @@ structure WfDeclTy (D : DeclCtx) (shared : Bool) (p : Variance) (T_d : TypeDecl)
   wf : f.WellFormed D T_d.boundTyVarCtx
   /-- no empty lifetime occurs in the type (`TypeDecl.Consistent`) -/
   noEmpty : f.noEmptyLifetime
+  /-- every lifetime of the type is a binder of `T_d` (`TypeDecl.Consistent`) -/
+  lftScoped : ∀ a ∈ f.allLifetimes, a ∈ T_d.boundLifetimes
+
+/-- A binder of `T_d`, as a lifetime, is bound by `T_d`. -/
+theorem TypeDecl.freeLifetimes_binder {T_d : TypeDecl} {j : Nat} (hj : j < T_d.lifetimes.length) :
+    ∀ x ∈ LftVar.freeLifetimes (some (.free (T_d.lifetimes[j]).name)), x ∈ T_d.boundLifetimes := by
+  intro x hx
+  simp only [LftVar.freeLifetimes, LftVar.toFree?, Option.toList_some, List.toFinset_cons,
+    List.toFinset_nil, insert_empty_eq, Finset.mem_singleton] at hx
+  subst hx
+  simp only [TypeDecl.boundLifetimes, List.mem_toFinset, List.mem_map]
+  exact ⟨_, List.getElem_mem hj, rfl⟩
+
+/-- The scoping of a `WfDeclTy` type holds for any type with fewer lifetimes. -/
+theorem WfDeclTy.scoped_sub {shared p} {T_d : TypeDecl} {f g : Value}
+    (h : WfDeclTy D shared p T_d f) (hsub : ∀ a ∈ g.allLifetimes, a ∈ f.allLifetimes) :
+    ∀ a ∈ g.allLifetimes, a ∈ T_d.boundLifetimes :=
+  fun a ha => h.lftScoped a (hsub a ha)
 
 theorem WfDeclTy.arity {shared p} {T_d : TypeDecl} {f : Value}
     (h : WfDeclTy D shared p T_d f) : f.ArityOk D :=
@@ -581,14 +602,17 @@ down. `WfDeclTy` bundles the two, and these are the inversions at each head. -/
 theorem WfDeclTy.box_inv {shared p} {T_d : TypeDecl} {g : Value}
     (h : WfDeclTy D shared p T_d (.box g)) : WfDeclTy D shared p T_d g :=
   ⟨h.variance.box_inv, Value.WellFormed.box_iff.mp h.wf,
-    (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne)⟩
+    (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne),
+    h.scoped_sub (fun x hx => by simpa only [Value.allLifetimes] using hx)⟩
 
 theorem WfDeclTy.tuple_inv {shared p} {T_d : TypeDecl} {gs : List Value}
     (h : WfDeclTy D shared p T_d (.tuple gs)) :
     ∀ i (hi : i < gs.length), WfDeclTy D shared p T_d gs[i] := fun i hi =>
   ⟨h.variance.tuple_inv i hi,
     Value.WellFormed.tuple_iff.mp h.wf gs[i] (List.getElem_mem hi),
-    (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne gs[i] (List.getElem_mem hi))⟩
+    (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne gs[i] (List.getElem_mem hi)),
+    h.scoped_sub (fun x hx => by
+      simp only [Value.allLifetimes]; exact Values.mem_foldl_allLifetimes (List.getElem_mem hi) hx)⟩
 
 /-- The promise side of a mutable borrow is well formed. -/
 private theorem WfDeclTy.promise_wf {shared p} {T_d : TypeDecl} {α : Option LftVar}
@@ -606,11 +630,12 @@ theorem exists_of_ofOpt_ne_none {α : Option Lifetime}
 /-- A lifetime of a well-formed type at a borrow or loan, accepted by
     `wf_var_lft` and non-empty, is a binder of `T_d` (`WfVarLft.free_of_LC`). -/
 theorem WfVarLft.binder_of_ofOpt {T_d : TypeDecl} {a : Option Lifetime} {q : Variance}
-    (hℓ : WfVarLft T_d a q) (hne : LftVar.ofOpt a ≠ none) :
+    (hℓ : WfVarLft T_d a q) (hne : LftVar.ofOpt a ≠ none)
+    (hb : ∀ ℓ ∈ LftVar.freeLifetimes (LftVar.ofOpt a), ℓ ∈ T_d.boundLifetimes) :
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
       LftVar.ofOpt a = some (T_d.lifetimes[i]).name ∧ q ≤ (T_d.lifetimes[i]).variance := by
   obtain ⟨ℓ, rfl⟩ := exists_of_ofOpt_ne_none hne
-  obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC
+  obtain ⟨i, hi, rfl, hle⟩ := hℓ.free_of_LC (hb _ (by simp [LftVar.freeLifetimes, LftVar.ofOpt, LftVar.toFree?]))
   exact ⟨i, hi, rfl, hle⟩
 
 theorem WfDeclTy.mutBorrow_inv {shared p} {T_d : TypeDecl}
@@ -627,7 +652,9 @@ theorem WfDeclTy.mutBorrow_inv {shared p} {T_d : TypeDecl}
   rw [← LftVar.monadLift_eq_ofOpt] at hv
   obtain ⟨hℓ, hg⟩ := hv.mutBorrow_inv
   obtain ⟨i, hi, hα, hle⟩ := hℓ.binder_of_ofOpt hne.1
-  exact ⟨i, hi, hα, hle, ⟨hg, hw.2.2.1, hne.2.2⟩⟩
+    (fun x hx => h.lftScoped x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
+  exact ⟨i, hi, hα, hle, ⟨hg, hw.2.2.1, hne.2.2,
+    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩⟩
 
 theorem WfDeclTy.shrBorrow_inv {shared p} {T_d : TypeDecl}
     {α : Option LftVar} {g : Value}
@@ -643,7 +670,9 @@ theorem WfDeclTy.shrBorrow_inv {shared p} {T_d : TypeDecl}
   rw [← LftVar.monadLift_eq_ofOpt] at hv
   obtain ⟨hℓ, hg⟩ := hv.shrBorrow_inv
   obtain ⟨i, hi, hα, hle⟩ := hℓ.binder_of_ofOpt hne.1
-  exact ⟨i, hi, hα, hle, ⟨hg, hw.1, hne.2⟩⟩
+    (fun x hx => h.lftScoped x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
+  exact ⟨i, hi, hα, hle, ⟨hg, hw.1, hne.2,
+    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩⟩
 
 theorem WfDeclTy.mutLoan_inv {shared p} {T_d : TypeDecl}
     {α : Option LftVar} {g : Value}
@@ -659,7 +688,9 @@ theorem WfDeclTy.mutLoan_inv {shared p} {T_d : TypeDecl}
   rw [← LftVar.monadLift_eq_ofOpt] at hv
   obtain ⟨hℓ, hg⟩ := hv.mutLoan_inv
   obtain ⟨i, hi, hα, hle⟩ := hℓ.binder_of_ofOpt hne.1
-  exact ⟨i, hi, hα, hle, ⟨hg, hw.1, hne.2⟩⟩
+    (fun x hx => h.lftScoped x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
+  exact ⟨i, hi, hα, hle, ⟨hg, hw.1, hne.2,
+    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩⟩
 
 theorem WfDeclTy.shrLoan_inv {p} {T_d : TypeDecl} {α : Option LftVar} {g : Value}
     (h : WfDeclTy D true p T_d (.shrLoan α g)) : WfDeclTy D true p T_d g := by
@@ -669,7 +700,8 @@ theorem WfDeclTy.shrLoan_inv {p} {T_d : TypeDecl} {α : Option LftVar} {g : Valu
   obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2
   have hv := h.variance
   rw [← LftVar.monadLift_eq_ofOpt] at hv
-  exact ⟨hv.shrLoan_inv, hw.1, hne.2⟩
+  exact ⟨hv.shrLoan_inv, hw.1, hne.2,
+    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩
 
 theorem WfDeclTy.shrLoanRegular_inv {p} {T_d : TypeDecl}
     {α : Option LftVar} {g : Value}
@@ -685,7 +717,9 @@ theorem WfDeclTy.shrLoanRegular_inv {p} {T_d : TypeDecl}
   rw [← LftVar.monadLift_eq_ofOpt] at hv
   obtain ⟨hℓ, hg⟩ := hv.shrLoanRegular_inv
   obtain ⟨i, hi, hα, hle⟩ := hℓ.binder_of_ofOpt hne.1
-  exact ⟨i, hi, hα, hle, ⟨hg, hw.1, hne.2⟩⟩
+    (fun x hx => h.lftScoped x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
+  exact ⟨i, hi, hα, hle, ⟨hg, hw.1, hne.2,
+    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩⟩
 
 theorem WfDeclTy.mutBorrow_inv_promise {shared p} {T_d : TypeDecl}
     {α : Option LftVar} {gp gc : Value}
@@ -697,7 +731,8 @@ theorem WfDeclTy.mutBorrow_inv_promise {shared p} {T_d : TypeDecl}
   obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2.2.2
   have hv := h.variance
   rw [← LftVar.monadLift_eq_ofOpt] at hv
-  exact ⟨hv.mutBorrow_inv_promise, hw.2.1, hne.2.1⟩
+  exact ⟨hv.mutBorrow_inv_promise, hw.2.1, hne.2.1,
+    h.scoped_sub (fun x hx => by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩
 
 theorem WfDeclTy.adt_inv {shared p} {T_d : TypeDecl} {U : String}
     {U_d : TypeDecl}
@@ -720,13 +755,19 @@ theorem WfDeclTy.adt_inv {shared p} {T_d : TypeDecl} {U : String}
   obtain ⟨hlα, hcl, hlτ, hgl⟩ := hv.adt_inv hd
   simp only [List.length_map] at hlα hcl
   refine ⟨hlα, fun i hi => ?_, hlτ, fun j hj =>
-    ⟨hgl j hj, hw.2.1 gs[j] (List.getElem_mem hj), hne.2 gs[j] (List.getElem_mem hj)⟩⟩
+    ⟨hgl j hj, hw.2.1 gs[j] (List.getElem_mem hj), hne.2 gs[j] (List.getElem_mem hj),
+      h.scoped_sub (fun x hx => by
+        simp only [Value.allLifetimes, Finset.mem_union]
+        exact .inr (Values.mem_foldl_allLifetimes (List.getElem_mem hj) hx))⟩⟩
   have hi' : i < (cs.map LftVar.toFree?).length := by simpa using hi
   have heq : cs[i] = LftVar.ofOpt (cs.map LftVar.toFree?)[i] := by
     rw [List.getElem_map]
     exact (LftVar.Closed.ofOpt_toFree? (hw.2.2 _ (List.getElem_mem hi))).symm
   obtain ⟨l, hl, hα, hle⟩ := (hcl i hi).binder_of_ofOpt
-    (heq ▸ hne.1 _ (List.getElem_mem hi))
+    (heq ▸ hne.1 _ (List.getElem_mem hi)) (fun x hx => h.lftScoped x (by
+      rw [← heq] at hx
+      simp only [Value.allLifetimes, Finset.mem_union, List.mem_toFinset, List.mem_flatMap]
+      exact .inl ⟨cs[i], List.getElem_mem hi, by simpa [LftVar.freeLifetimes] using hx⟩))
   exact ⟨l, hl, heq.trans hα, hle⟩
 
 theorem WfDeclTy.cons_inv {shared p} {T_d : TypeDecl} {U : String} {n : Nat}
@@ -736,12 +777,15 @@ theorem WfDeclTy.cons_inv {shared p} {T_d : TypeDecl} {U : String} {n : Nat}
       ∀ k (hk : k < ws.length), WfDeclTy D shared p T_d ws[k] := by
   obtain ⟨hargs, -, hυ⟩ := Value.WellFormed.cons_iff.mp h.wf
   exact ⟨hargs, fun k hk => ⟨h.variance.cons_inv k hk, hυ ws[k] (List.getElem_mem hk),
-    (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2 ws[k] (List.getElem_mem hk))⟩⟩
+    (by have hne := h.noEmpty; simp only [Value.noEmptyLifetime] at hne; exact hne.2 ws[k] (List.getElem_mem hk)),
+    h.scoped_sub (fun x hx => by
+      simp only [Value.allLifetimes, Finset.mem_union]
+      exact .inr (Values.mem_foldl_allLifetimes (List.getElem_mem hk) hx))⟩⟩
 
 /-- The `shared = true` weakening, lifted to the bundle. -/
 theorem WfDeclTy.shared_mono {shared p} {T_d : TypeDecl} {f : Value}
     (h : WfDeclTy D shared p T_d f) : WfDeclTy D true p T_d f :=
-  ⟨h.variance.shared_mono, h.wf, h.noEmpty⟩
+  ⟨h.variance.shared_mono, h.wf, h.noEmpty, h.lftScoped⟩
 
 /-- A lifetime bound by `U_d` is the name of one of `U_d`'s binders. -/
 private theorem TypeDecl.exists_binder_of_mem_boundLifetimes {U_d : TypeDecl} {α : Lifetime}
@@ -818,6 +862,17 @@ theorem WfDeclTy.fieldType (hD : D.WellFormed) {shared : Bool} {T_d : TypeDecl}
   -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
   sorry
 
+/-- The lifetimes of the declared field types are binders of the declaration. -/
+theorem DeclCtx.WellFormed.ctor_lftScoped (hD : D.WellFormed)
+    {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
+    {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
+    ∀ a ∈ τ.allLifetimes, a ∈ U_d.boundLifetimes :=
+  fun _ ha => ((hD.consistent hd).1 _ (by
+    simp only [TypeDecl.ctor] at hτ ⊢
+    cases hn : U_d.constructors[n]? with
+    | none => rw [hn] at hτ; simp at hτ
+    | some C => simpa using List.mem_of_getElem? hn) τ hτ).1 ha
+
 /-- Every declared field type of every constructor is a `WfDeclTy` of its own
     declaration, at covariant polarity and `shared = true`. -/
 theorem DeclCtx.WellFormed.ctor_wfDeclTy (hD : D.WellFormed)
@@ -825,7 +880,7 @@ theorem DeclCtx.WellFormed.ctor_wfDeclTy (hD : D.WellFormed)
     {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
     WfDeclTy D true .covariant U_d τ :=
   ⟨(hD.ctor_wfVariance hd n hτ).shared_mono, hD.ctor_wellFormed hd n hτ,
-    hD.ctor_noEmptyLifetime hd n hτ⟩
+    hD.ctor_noEmptyLifetime hd n hτ, hD.ctor_lftScoped hd n hτ⟩
 
 /-- The `shared = false` companion of `WfDeclTy.fieldType`. -/
 theorem WfDeclTy.fieldType_false (hD : D.WellFormed) {T_d : TypeDecl}

@@ -1205,7 +1205,8 @@ theorem TypeDecl.fieldTypes_forgettableLC {D : DeclCtx} (hD : D.WellFormed)
       (by
         obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hf
         exact hD.wellFormedCtors hd _ hctor i hi),
-      hD.ctor_noEmptyLifetime hd n hf⟩).1 Variance.le_refl rfl
+      hD.ctor_noEmptyLifetime hd n hf,
+      fun _ ha => ((hD.consistent hd).1 _ hctor f hf).1 ha⟩).1 Variance.le_refl rfl
   refine Forgettable.substDecl_empty (Δ := Δ) hD hdecl Γ
     ⟨LftSubstOk.of_entailed hcons, ?_⟩ (hD.ctor_arityOk hd n hf)
   intro a hb

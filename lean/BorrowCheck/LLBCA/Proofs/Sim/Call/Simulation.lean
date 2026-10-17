@@ -19,30 +19,6 @@ theorem callee_body_simulation
     (n : Nat) : SourceBlockAt D Δ Γ₀ n :=
   source_block_with_frozen_calls hD (call_frozen_induction_step hD hbchk) n
 
-/-- General CALL realization. The actual CALL induction handler and the
-proved source strong induction discharge each other's interfaces without
-any use of the old statement/block simulation theorem. -/
-theorem call_simulation_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {n : Nat}
-    {s : BC.Statement} {p : BC.Place} {f : String}
-    {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
-    {Out : Set BC.Outcome}
-    (hD : D.WellFormed)
-    (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
-      ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf)
-    (hs : s = .call p f αs τs ops)
-    (hτsym : ∀ τ ∈ τs, τ.symbols = ∅)
-    (hty : TyVarCtx.WellFormed D Δ Γ₀)
-    (hf : Γ₀.frozen ⊆ Γ.frozen) (hc : Γ₀.constraints ⊆ Γ.constraints)
-    (hi : Env.SimInvariant D Δ Γ [] Ω)
-    (hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
-    (hbc : BC.EvalStmt D Δ.toBC Γ Ω.toBC s Out) :
-    ∃ out, EvalStmt D Δ Γ Ω n s out ∧
-      Outcome.Sim D Δ Out out ∧ OutcomeFrame Γ₀ Ω out :=
-  call_realization_step hD hbchk
-    (fun m _ => callee_body_simulation hD hbchk m)
-    hs hτsym hty hf hc hi hv hbc
-
 theorem call_simulation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {n : Nat}
     {s : BC.Statement} {p : BC.Place} {f : String}

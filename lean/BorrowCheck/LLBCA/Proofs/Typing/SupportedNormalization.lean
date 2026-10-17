@@ -13,40 +13,40 @@ theorem Value.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : 
     (h : v.WeakWellFormed D Δ) : v.BCWellFormed D Δ := by
   cases v with
   | ifThenElse s b v τ_i_0 τ =>
-      exact ⟨Value.WeakWellFormed.bcWellFormed h.1, h.2.1.toL, h.2.2.1, h.2.2.2.2.toL⟩
+      exact ⟨Value.WeakWellFormed.bcWellFormed h.1, h.2.1, h.2.2.1, h.2.2.2.2⟩
   | lit => trivial
-  | fnPtr => exact ⟨h.2.1.toL, h.1⟩
+  | fnPtr => exact ⟨h.2.1, h.1⟩
   | var name v =>
       obtain ⟨τ, hl, hw, hc, hv⟩ := h
       exact ⟨⟨τ, hl, hw⟩, Value.WeakWellFormed.bcWellFormed hv⟩
   | tuple vs => exact Values.WeakWellFormed.bcWellFormed h
   | box v | fakeMutLoan α v | shrLoan vis ℓ α v =>
       exact Value.WeakWellFormed.bcWellFormed (v := v) h
-  | mutLoan | cyclicMutLoan => exact ⟨h.1.toL, fun t ht => ((h.2 t ht).1).toL⟩
-  | mutBorrow => exact ⟨h.1, h.2.2.1.toL, Value.WeakWellFormed.bcWellFormed h.2.1⟩
-  | deadMutBorrow α τ_p_0 p τ_c_0 c => exact ⟨h.1, h.2.1.toL, h.2.2.1.toL, h.2.2.2.2.2.2.toL⟩
+  | mutLoan | cyclicMutLoan => exact ⟨h.1, fun t ht => ((h.2 t ht).1)⟩
+  | mutBorrow => exact ⟨h.1, h.2.2.1, Value.WeakWellFormed.bcWellFormed h.2.1⟩
+  | deadMutBorrow α τ_p_0 p τ_c_0 c => exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.2.2.2⟩
   | cyclicMutBorrow =>
-      exact ⟨h.1, h.2.2.2.1.toL, h.2.2.2.2.1.toL, Value.WeakWellFormed.bcWellFormed h.2.2.1,
-        h.2.2.2.2.2.2.2.2.toL⟩
+      exact ⟨h.1, h.2.2.2.1, h.2.2.2.2.1, Value.WeakWellFormed.bcWellFormed h.2.2.1,
+        h.2.2.2.2.2.2.2.2⟩
   | virtualMutLoan =>
-      exact ⟨Value.WeakWellFormed.bcWellFormed h.1, h.2.2.1.toL, fun t ht => ((h.2.2.2 t ht).1).toL⟩
-  | shrBorrow => exact ⟨h.2.1.toL, h.2.2.toL⟩
-  | deadShrBorrow α τ₀ p => exact ⟨h.1.toL, h.2.2.toL⟩
+      exact ⟨Value.WeakWellFormed.bcWellFormed h.1, h.2.2.1, fun t ht => ((h.2.2.2 t ht).1)⟩
+  | shrBorrow => exact ⟨h.2.1, h.2.2⟩
+  | deadShrBorrow α τ₀ p => exact ⟨h.1, h.2.2⟩
   | resLoan =>
-      exact ⟨h.toBC, Value.WeakWellFormed.bcWellFormed h.1, h.2.1, h.2.2.1,
-        h.2.2.2.1.toL, h.2.2.2.2.1.toL, fun t ht => ((h.2.2.2.2.2 t ht).1).toL⟩
-  | resBorrow => exact ⟨h.toBC, h.2.1.toL, h.2.2.1.toL, fun t ht => ((h.2.2.2.2.2 t ht).1).toL⟩
+      exact ⟨BC.Value.WellFormedL.toWF h.toBC h.toBC_closed, Value.WeakWellFormed.bcWellFormed h.1, h.2.1, h.2.2.1,
+        h.2.2.2.1, h.2.2.2.2.1, fun t ht => ((h.2.2.2.2.2 t ht).1)⟩
+  | resBorrow => exact ⟨BC.Value.WellFormedL.toWF h.toBC h.toBC_closed, h.2.1, h.2.2.1, fun t ht => ((h.2.2.2.2.2 t ht).1)⟩
   | activatedResLoan | activatedResBorrow =>
-      exact ⟨h.toBC, Value.WeakWellFormed.bcWellFormed h.2.1⟩
+      exact ⟨BC.Value.WellFormedL.toWF h.toBC h.toBC_closed, Value.WeakWellFormed.bcWellFormed h.2.1⟩
   | cyclicResLoan =>
-      exact ⟨h.toBC, Value.WeakWellFormed.bcWellFormed h.1, h.2.1.toL, fun t ht => ((h.2.2 t ht).1).toL⟩
+      exact ⟨BC.Value.WellFormedL.toWF h.toBC h.toBC_closed, Value.WeakWellFormed.bcWellFormed h.1, h.2.1, fun t ht => ((h.2.2 t ht).1)⟩
   | cyclicResBorrow =>
-      exact ⟨h.toBC, h.2.1.toL, h.2.2.2.2.1.toL, fun t ht => ((h.2.2.2.2.2 t ht).1).toL⟩
-  | adt => exact ⟨h.1, (fun _x _hx => (h.2.2 _x _hx).toL), Values.WeakWellFormed.bcWellFormed h.2.1⟩
+      exact ⟨BC.Value.WellFormedL.toWF h.toBC h.toBC_closed, h.2.1, h.2.2.2.2.1, fun t ht => ((h.2.2.2.2.2 t ht).1)⟩
+  | adt => exact ⟨h.1, (fun _x _hx => (h.2.2 _x _hx)), Values.WeakWellFormed.bcWellFormed h.2.1⟩
   | bot inner τ =>
       cases inner with
-      | none => exact (show BC.Value.WellFormed D Δ.toBC τ from h).toL
-      | some v => exact ⟨h.2.2.toL, Value.WeakWellFormed.bcWellFormed h.2.1⟩
+      | none => exact (show BC.Value.WellFormed D Δ.toBC τ from h)
+      | some v => exact ⟨h.2.2, Value.WeakWellFormed.bcWellFormed h.2.1⟩
 termination_by sizeOf v
 
 theorem Values.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}

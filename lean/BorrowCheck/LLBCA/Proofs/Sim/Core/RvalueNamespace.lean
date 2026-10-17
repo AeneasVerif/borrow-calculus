@@ -100,16 +100,12 @@ theorem RvalueFnArgsSymbolFree.of_symbols {rv : BC.Rvalue} (h : rvalueSymbols rv
       exact ((BC.Values.foldl_symbols_eq_empty τs ∅).mp h).2
   | op | mutBorrow | shrBorrow | resBorrow | binOp | unOp | new => trivial
 
-/-- A symbol renaming of a recursively well-formed type is compatible with it, in
-    the form required by the `hρ` premise of `BC.*.substSymbols_of_compatRec`. -/
+/-- A symbol renaming of a recursively well-formed type that is closed outside its layout
+    annotations is compatible with it, in the form required by the `hρ` premise of
+    `BC.*.substSymbols_of_compatRec`. -/
 theorem compat_substSymbols_wellFormedL {D : BC.DeclCtx} (ρ : SymbolId → SymbolId)
-    {Δ : BC.TyVarCtx} {τ : BC.Value} (hw : τ.WellFormedL D Δ) :
-    BC.Compat D τ (τ.substSymbols ρ) := by
-  -- TODO(convention-fix): `BC.Value.WellFormedL.compat_substSymbols` now also needs
-  -- `τ.LCv []`, but the `hρ` premise of `BC.SharedSubtype/Subtype/Forgettable.substSymbols_of_compatRec`
-  -- (BC/Proofs/SymbolsSubtyping) quantifies over every recursively well-formed type, including
-  -- unclosed layout annotations. Either restrict `hρ` to closed types throughout
-  -- SymbolsSubtyping, or prove the compatibility of a symbol renaming without closedness.
-  sorry
+    {Δ : BC.TyVarCtx} {τ : BC.Value} (hw : τ.WellFormedL D Δ) (hl : τ.LCv []) :
+    BC.Compat D τ (τ.substSymbols ρ) :=
+  hw.compat_substSymbols hl ρ
 
 end BorrowCheck.LLBCA

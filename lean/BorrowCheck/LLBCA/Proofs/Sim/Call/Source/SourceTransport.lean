@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceReorg
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedRuntimeReorganization
 
 @[expose] public section
 

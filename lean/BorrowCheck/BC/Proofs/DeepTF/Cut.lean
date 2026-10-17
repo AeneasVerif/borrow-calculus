@@ -1166,8 +1166,11 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
                 exact (hc j hj).trans ((hτ j (by omega)).erase.compat hD
                   (hargs _ (List.getElem_mem (by omega))))
               · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
+              · intro k hk
+                exact ((small _ (by omega)).1 (g k hk)).1
+                  ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) (by lcv_close) (by lcv_close)
+                  (SubtypeDTF.adt_fields hD hd hmid hnα hl hnτ
+                    (fun j hj => (hτ j hj).erase) _ k (by omega))
           | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
           | adtStructAdt he₀ he hd' hone hnα₀ hnα₁ hnσ hc g =>
               injection he
@@ -1177,8 +1180,12 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
               · intro j hj
                 exact (hc j hj).trans ((hτ j (by omega)).erase.compat hD
                   (hargs _ (List.getElem_mem (by omega))))
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
+              · intro k hk
+                exact ((small _ (by omega)).1 (g k hk)).1
+                  (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) (by lcv_close) (by lcv_close)
+                  (SubtypeDTF.adt_fields hD hd hmid hnα hl hnτ
+                    (fun j hj => (hτ j hj).erase) 0 k (by
+                      simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
   | cons he₀ he₁ hnτ hc hnυ hυ =>
       subst he₀
       cases h₀ with
@@ -1233,16 +1240,179 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
               ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus)
       | consAdt _ he _ _ _ _ _ _ _ _ => cases he
       | adtStruct he₀ he hd hnα hone hnσ hg htf hnᵥ g =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases he
+          subst he₀; subst htf
+          exact .adtStruct rfl he₁ hd hnα hone (hnσ.trans hnτ)
+            (fun j hj => (hg j hj).trans (hc j (by omega))) rfl (hnᵥ.trans hnυ)
+            (fun k hk => SubtypeDTFH.cut hD (g k hk) (hυ k (by omega))
+              (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) focus)
       | adtStructAdt _ he _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
   | consAdt he₀ he₁ hd hnα hnτ hc hi hf hnυ hυ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst he₀
+      cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeDTFH.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
+      | resLoan _ he _ _ _ _ _ => cases he
+      | resBorrow _ he _ _ _ _ => cases he
+      | resLoanRight he _ _ _ _ => cases he
+      | resBorrowRight he _ => cases he
+      | resLoanLeft he hpc hcf hs hce hf g =>
+          subst he
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeDTFH.cut hD g hright
+            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus)
+      | resBorrowLeft he hd g =>
+          subst he
+          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          exact .resBorrowLeft rfl hd (SubtypeDTFH.cut hD g hright
+            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+      | refl he => subst he; exact hright.erase
+      | mutBorrow _ he _ _ _ => cases he
+      | shrBorrow _ he _ _ => cases he
+      | mutLoan _ he _ _ => cases he
+      | shrLoan _ he _ _ => cases he
+      | shrLoanSubsumed he₀ he hm hl g =>
+          subst he₀; subst he
+          exact .shrLoanSubsumed rfl rfl hm hl
+            (SubtypeDTFH.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+      | box _ he _ => cases he
+      | tuple _ he _ _ => cases he
+      | bot _ he _ _ => cases he
+      | mutLoanDeadLeft he₀ he hd' g =>
+          subst he₀; subst he
+          exact .mutLoanDeadLeft rfl rfl hd'
+            (SubtypeDTFH.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+      | shrLoanDeadLeft he₀ he hd' g =>
+          subst he₀; subst he
+          exact .shrLoanDeadLeft rfl rfl hd'
+            (SubtypeDTFH.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+      | mutLoanRight _ he _ _ => cases he
+      | mutLoanSame _ he _ => cases he
+      | shrLoanRight _ he _ => cases he
+      | adt _ he _ _ _ _ _ => cases he
+      | cons he₀ he hnσ hg hnᵥ g =>
+          cases he
+          subst he₀
+          exact .consAdt rfl he₁ hd hnα (hnσ.trans hnτ)
+            (fun j hj => (hg j hj).trans (hc j (by omega))) hi hf (hnᵥ.trans hnυ)
+            (fun k hk => SubtypeDTFH.cut hD (g k hk) (hυ k (by omega))
+              ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus)
+      | consAdt _ he _ _ _ _ _ _ _ _ => cases he
+      | adtStruct he₀ he hd' hnα' hone hnσ hg htf hnᵥ g =>
+          cases he
+          obtain rfl := hd'.unique hd
+          subst he₀; subst htf; subst hf
+          exact .adtStructAdt rfl he₁ hd hone hnα' hnα (hnσ.trans hnτ)
+            (fun j hj => (hg j hj).trans (hc j (by omega)))
+            (fun k hk => SubtypeDTFH.cut hD (g k hk) (hυ k (by omega))
+              (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) focus)
+      | adtStructAdt _ he _ _ _ _ _ _ _ => cases he
+      | fnPtr _ he _ => cases he
   | adtStruct he₀ he₁ hd hnα hone hnτ hc hf hnυ hυ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      have hmid := (h₀.erase.wellFormedL_iff hD).mp hw
+      subst he₀; subst hf
+      cases h₀ with
+      | symbolicLeft he g =>
+          subst he
+          exact .symbolicLeft rfl (SubtypeDTFH.cut hD g hright (by simp) focus)
+      | literalValue _ he | symbolicElim _ he | symbolicSubtype _ he
+      | ifThenElse _ he => cases he
+      | resLoan _ he _ _ _ _ _ => cases he
+      | resBorrow _ he _ _ _ _ => cases he
+      | resLoanRight he _ _ _ _ => cases he
+      | resBorrowRight he _ => cases he
+      | fnPtr _ he _ => cases he
+      | resLoanLeft he hpc hcf hs hce hf g =>
+          subst he
+          exact .resLoanLeft rfl hpc hcf hs hce hf (SubtypeDTFH.cut hD g hright
+            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus)
+      | resBorrowLeft he hd g =>
+          subst he
+          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          exact .resBorrowLeft rfl hd (SubtypeDTFH.cut hD g hright
+            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
+      | refl he => subst he; exact hright.erase
+      | mutBorrow _ he _ _ _ => cases he
+      | shrBorrow _ he _ _ => cases he
+      | mutLoan _ he _ _ => cases he
+      | shrLoan _ he _ _ => cases he
+      | shrLoanSubsumed he₀ he hm hl g =>
+          subst he₀; subst he
+          exact .shrLoanSubsumed rfl rfl hm hl
+            (SubtypeDTFH.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+      | box _ he _ => cases he
+      | tuple _ he _ _ => cases he
+      | bot _ he _ _ => cases he
+      | mutLoanDeadLeft he₀ he hd' g =>
+          subst he₀; subst he
+          exact .mutLoanDeadLeft rfl rfl hd'
+            (SubtypeDTFH.cut hD g hright (Value.WellFormedL.mutLoan_iff.mp hw) focus)
+      | shrLoanDeadLeft he₀ he hd' g =>
+          subst he₀; subst he
+          exact .shrLoanDeadLeft rfl rfl hd'
+            (SubtypeDTFH.cut hD g hright (Value.WellFormedL.shrLoan_iff.mp hw) focus)
+      | mutLoanRight _ he _ _ => cases he
+      | mutLoanSame _ he _ => cases he
+      | shrLoanRight _ he _ => cases he
+      | adt he₀ he hd' hnα' hl hnσ g =>
+          injection he with hT hα hτ
+          rw [LftVar.map_ofOpt_inj] at hα
+          subst hT hα hτ
+          obtain rfl := hd'.unique hd
+          subst he₀
+          cases focus with
+          | true =>
+              simp only [↓reduceIte] at small
+              exact (SubtypeDTF.adt_comp_of_smaller hD small (by omega)
+                hd hw hnα' hl hnσ g).1 Variance.le_refl (Ctx.Le.refl Γ)
+                  (by lcv_close) (by lcv_close) hright.erase
+          | false =>
+              simp only [Bool.false_eq_true, ↓reduceIte] at small
+              refine .adtStruct rfl he₁ hd (by omega) hone (hnσ.trans hnτ) ?_ rfl ?_ ?_
+              · intro j hj
+                exact ((g j hj).erase.compat hD
+                  ((Value.WellFormedL.adt_iff.mp hw).2 _ (List.getElem_mem hj))).trans
+                  (hc j (by omega))
+              · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
+              · intro k hk
+                have hfield := hυ k (by
+                  simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
+                have hwt := (hfield.erase.wellFormedL_iff hD).mp
+                  (TypeDecl.fieldTypes_wellFormedL hD hd hmid k (by
+                    simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
+                exact ((small _ (by omega)).1 hfield).2 hwt (by lcv_close) (by lcv_close)
+                  (SubtypeDTF.adt_fields hD hd hw hnα' hl hnσ
+                    (fun j hj => (g j hj).erase) 0 k hk)
+      | cons _ he _ _ _ _ => cases he
+      | consAdt he₀ he hd' hnα' hnσ hg hi htf hnᵥ g =>
+          injection he with hT hα hτ
+          rw [LftVar.map_ofOpt_inj] at hα
+          subst hT hα hτ
+          obtain rfl := hd'.unique hd
+          have hi0 := Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ (hone ▸ hi))
+          subst hi0
+          subst he₀; subst htf
+          exact .cons rfl he₁ (hnσ.trans hnτ)
+            (fun j hj => (hg j hj).trans (hc j (by omega))) (hnᵥ.trans hnυ)
+            (fun k hk => SubtypeDTFH.cut hD (g k hk) (hυ k (by omega))
+              ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus)
+      | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
+      | adtStructAdt he₀ he hd' hone' hnα₀ hnα₁ hnσ hg g =>
+          injection he with hT hα hτ
+          rw [LftVar.map_ofOpt_inj] at hα
+          subst hT hα hτ
+          obtain rfl := hd'.unique hd
+          subst he₀
+          refine .adtStruct rfl he₁ hd hnα₀ hone (hnσ.trans hnτ)
+            (fun j hj => (hg j hj).trans (hc j (by omega))) rfl ?_ ?_
+          · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
+          · intro k hk
+            exact SubtypeDTFH.cut hD (g k hk) (hυ k (by
+              simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
+              (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) focus
   | adtStructAdt he₀ he₁ hd hone hnα hnα' hnτ hc hυ =>
       have hmid := (h₀.erase.wellFormedL_iff hD).mp hw
       subst he₀
@@ -1306,8 +1476,15 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
                 exact ((g j hj).erase.compat hD
                   ((Value.WellFormedL.adt_iff.mp hw).2 _ (List.getElem_mem hj))).trans
                   (hc j (by omega))
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
+              · intro k hk
+                have hfield := hυ k (by
+                  simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
+                have hwt := (hfield.erase.wellFormedL_iff hD).mp
+                  (TypeDecl.fieldTypes_wellFormedL hD hd hmid k (by
+                    simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
+                exact ((small _ (by omega)).1 hfield).2 hwt (by lcv_close) (by lcv_close)
+                  (SubtypeDTF.adt_fields hD hd hw hnα₀ hl hnσ
+                    (fun j hj => (g j hj).erase) 0 k hk)
       | cons _ he _ _ _ _ => cases he
       | consAdt he₀ he hd' hnα₀ hnσ hg hi htf hnυ g =>
           injection he
@@ -1318,12 +1495,21 @@ private theorem SubtypeDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           refine .consAdt rfl rfl hd hnα' (hnσ.trans hnτ)
             (fun j hj => (hg j hj).trans (hc j (by omega))) (by omega) rfl ?_ ?_
           · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
-          · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-            sorry
+          · intro k hk
+            exact SubtypeDTFH.cut hD (g k hk) (hυ k (by omega))
+              ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
       | adtStructAdt he₀ he hd' hone' hnα₀ hnα₁ hnσ hg g =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          injection he with hT hα hτ
+          rw [LftVar.map_ofOpt_inj] at hα
+          subst hT hα hτ
+          obtain rfl := hd'.unique hd
+          subst he₀
+          exact .adtStructAdt rfl he₁ hd hone hnα₀ hnα' (hnσ.trans hnτ)
+            (fun j hj => (hg j hj).trans (hc j (by omega)))
+            (fun k hk => SubtypeDTFH.cut hD (g k hk) (hυ k (by
+              simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
+              (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) focus)
 termination_by (if focus then n else m, if focus then m else n)
 decreasing_by
   all_goals
@@ -2271,8 +2457,12 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
               · intro j hj
                 exact (hc j hj).trans (SharedDTF.adtArgCompat hD hnτ (fun j hj => (hτs j hj).erase) hargs j (by omega))
               · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
+              · intro k hk
+                exact ((small _ (by omega)).2 (g k hk)).1
+                  ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
+                  (by lcv_close) (by lcv_close)
+                  (SharedDTF.adt_fields hD hd hmid hnα hl hnτ
+                    (fun j hj => (hτs j hj).erase) _ k (by omega))
           | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
           | adtStructAdt he₀ he hd' hone hnα₀ hnα₁ hnσ hc g =>
               injection he
@@ -2281,8 +2471,12 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
               refine .adtStructAdt rfl rfl hd hone hnα₀ (by omega) (hnσ.trans hnτ) ?_ ?_
               · intro j hj
                 exact (hc j hj).trans (SharedDTF.adtArgCompat hD hnτ (fun j hj => (hτs j hj).erase) hargs j (by omega))
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
+              · intro k hk
+                exact ((small _ (by omega)).2 (g k hk)).1
+                  (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) (by lcv_close) (by lcv_close)
+                  (SharedDTF.adt_fields hD hd hmid hnα hl hnτ
+                    (fun j hj => (hτs j hj).erase) 0 k (by
+                      simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
   | cons he₀ he₁ hnτ hc hnυ hυ =>
       subst he₀
       cases h₀ with
@@ -2332,8 +2526,12 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
               ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus)
       | consAdt _ he _ _ _ _ _ _ _ _ => cases he
       | adtStruct he₀ he hd hnα hone hnσ hg htf hnᵥ g =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases he
+          subst he₀; subst htf
+          exact .adtStruct rfl he₁ hd hnα hone (hnσ.trans hnτ)
+            (fun j hj => (hg j hj).trans (hc j (by omega))) rfl (hnᵥ.trans hnυ)
+            (fun k hk => SharedDTFH.cut hD (g k hk) (hυ k (by omega))
+              (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) focus)
       | adtStructAdt _ he _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
   | consAdt he₀ he₁ hd hnα hnτ hc hi hf hnυ hυ =>
@@ -2349,8 +2547,9 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | resLoanRightF he _ _ _ _ => cases he
       | resBorrowRightF he _ => cases he
       | resLoanLeft he hpc hcf g =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          subst he
+          exact .resLoanLeft rfl hpc hcf (SharedDTFH.cut hD g hright
+            (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
           subst he
           have hr := Value.WellFormedL.resBorrow_iff.mp hw
@@ -2376,12 +2575,21 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       | shrLoanRight _ he _ => cases he
       | adt _ he _ _ _ _ _ => cases he
       | cons he₀ he hnσ hg hnᵥ g =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases he
+          subst he₀
+          exact .consAdt rfl he₁ hd hnα (hnσ.trans hnτ)
+            (fun j hj => (hg j hj).trans (hc j (by omega))) hi hf (hnᵥ.trans hnυ)
+            (fun k hk => SharedDTFH.cut hD (g k hk) (hυ k (by omega))
+              ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus)
       | consAdt _ he _ _ _ _ _ _ _ _ => cases he
       | adtStruct he₀ he hd' hnα' hone hnσ hg htf hnᵥ g =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          cases he
+          obtain rfl := hd'.unique hd
+          subst he₀; subst htf; subst hf
+          exact .adtStructAdt rfl he₁ hd hone hnα' hnα (hnσ.trans hnτ)
+            (fun j hj => (hg j hj).trans (hc j (by omega)))
+            (fun k hk => SharedDTFH.cut hD (g k hk) (hυ k (by omega))
+              (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) focus)
       | adtStructAdt _ he _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
   | adtStruct he₀ he₁ hd hnα hone hnτ hc hf hnυ hυ =>
@@ -2403,8 +2611,10 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           exact .resLoanLeft rfl hpc hcf (SharedDTFH.cut hD g hright
             (Value.WellFormedL.mutLoan_iff.mpr (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.2) focus)
       | resBorrowLeft he hd g =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          subst he
+          have hr := Value.WellFormedL.resBorrow_iff.mp hw
+          exact .resBorrowLeft rfl hd (SharedDTFH.cut hD g hright
+            (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) focus)
       | refl he => subst he; exact hright.erase
       | mutBorrow _ he _ _ _ => cases he
       | shrBorrow _ he _ _ => cases he
@@ -2440,8 +2650,15 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
                 exact (SharedDTF.adtArgCompat hD hnσ (fun j hj => (gs j hj).erase)
                   (Value.WellFormedL.adt_iff.mp hw).2 j hj).trans (hc j (by omega))
               · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
+              · intro k hk
+                have hfield := hυ k (by
+                  simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
+                have hwt := (hfield.erase.wellFormedL_iff hD).mp
+                  (TypeDecl.fieldTypes_wellFormedL hD hd hmid k (by
+                    simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
+                exact ((small _ (by omega)).2 hfield).2 hwt (by lcv_close) (by lcv_close)
+                  (SharedDTF.adt_fields hD hd hw hnα' hl hnσ
+                    (fun j hj => (gs j hj).erase) 0 k hk)
       | cons _ he _ _ _ _ => cases he
       | consAdt he₀ he hd' hnα' hnσ hg hi htf hnᵥ g =>
           injection he
@@ -2461,8 +2678,10 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           refine .adtStruct rfl rfl hd hnα₀ hone (hnσ.trans hnτ)
             (fun j hj => (hg j hj).trans (hc j (by omega))) rfl ?_ ?_
           · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
-          · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-            sorry
+          · intro k hk
+            exact SharedDTFH.cut hD (g k hk) (hυ k (by
+              simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
+              (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) focus
   | adtStructAdt he₀ he₁ hd hone hnα hnα' hnτ hc hυ =>
       have hmid := (h₀.erase.wellFormedL_iff hD).mp hw
       subst he₀
@@ -2520,8 +2739,15 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
               · intro j hj
                 exact (SharedDTF.adtArgCompat hD hnσ (fun j hj => (gs j hj).erase)
                   (Value.WellFormedL.adt_iff.mp hw).2 j hj).trans (hc j (by omega))
-              · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-                sorry
+              · intro k hk
+                have hfield := hυ k (by
+                  simpa only [TypeDecl.fieldTypes, List.length_map] using hk)
+                have hwt := (hfield.erase.wellFormedL_iff hD).mp
+                  (TypeDecl.fieldTypes_wellFormedL hD hd hmid k (by
+                    simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
+                exact ((small _ (by omega)).2 hfield).2 hwt (by lcv_close) (by lcv_close)
+                  (SharedDTF.adt_fields hD hd hw hnα₀ hl hnσ
+                    (fun j hj => (gs j hj).erase) 0 k hk)
       | cons _ he _ _ _ _ => cases he
       | consAdt he₀ he hd' hnα₀ hnσ hg hi htf hnυ g =>
           injection he
@@ -2532,12 +2758,21 @@ private theorem SharedDTFH.cut {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
           refine .consAdt rfl rfl hd hnα' (hnσ.trans hnτ)
             (fun j hj => (hg j hj).trans (hc j (by omega))) (by omega) rfl ?_ ?_
           · simpa only [TypeDecl.fieldTypes, List.length_map] using hnυ
-          · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-            sorry
+          · intro k hk
+            exact SharedDTFH.cut hD (g k hk) (hυ k (by omega))
+              ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) focus
       | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
       | adtStructAdt he₀ he hd' hone' hnα₀ hnα₁ hnσ hg g =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          injection he with hT hα hτ
+          rw [LftVar.map_ofOpt_inj] at hα
+          subst hT hα hτ
+          obtain rfl := hd'.unique hd
+          subst he₀
+          exact .adtStructAdt rfl he₁ hd hone hnα₀ hnα' (hnσ.trans hnτ)
+            (fun j hj => (hg j hj).trans (hc j (by omega)))
+            (fun k hk => SharedDTFH.cut hD (g k hk) (hυ k (by
+              simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
+              (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) focus)
 termination_by (if focus then n else m, if focus then m else n)
 decreasing_by
   all_goals

@@ -341,9 +341,9 @@ theorem scope_rv (h : EvalRv D Δ Γ Ω rv v Ω') : envScope Ω' = envScope Ω :
   | boolNeg he hop ht hv => exact scope_op hop
   | u32Add he h₁ ht₁ h₂ ht₂ hv => exact (scope_op h₂).trans (scope_op h₁)
   | new he hop hv => exact scope_op hop
-  | fnPtr he hd hal htl hwτ hτ hv hΩ =>
-    -- TODO(fnptr): function-pointer case not yet ported to the open-binders rules.
-    sorry
+  | fnPtr =>
+    rename_i hΩ
+    rw [hΩ]
 
 private theorem state_of_lift {o : Outcome} (h : o.lift = some (.state r Γ Ω)) :
     ∃ r', o = .state r' Γ Ω := by

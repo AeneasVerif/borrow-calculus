@@ -244,16 +244,6 @@ private theorem Subtype.antiLoanSet {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
     Subtype D Δ Γ Α Λ v v' :=
   hsub.narrowLoans hΛ
 
-/-- **Gap (RULE-CHANGE REQUEST R-B2, reports/par-B-journal.md).** A well-formed BC type
-    valid in some context is closed outside its layout annotations
-    (`Value.AllValidLifetimes.toLCv`), but its bottom contents and constructor layout
-    arguments may still hold dangling bound lifetimes, while the LLBCα invariant now stores
-    fully closed views. Under R-B2 (stored views `WellFormedL ∧ LCv []`) this lemma is
-    provable from exactly these hypotheses. -/
-private theorem wellFormed_of_valid_gap {Δ : BC.TyVarCtx} {Γ : LftCtx} {τ : BC.Value}
-    (hw : τ.WellFormedL D Δ) (hv : τ.AllValidLifetimes Γ) : τ.WellFormed D Δ :=
-  BC.Value.WellFormed.iff_closed_L.mpr ⟨sorry, hw⟩
-
 /-- The single move a concrete mutable loan whose current lifetime is dead can
     always make: append the BC target type to its stored future chain and hide
     it. `Subtype-MutableLoan` permits the visibility flip to `false` precisely
@@ -734,7 +724,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
           have hsubBC : BC.Subtype D Δ.toBC Γ Α τ τ' := hsub.toSubtype
           have hwfτ' : BC.Value.WellFormedL D Δ.toBC τ' :=
             (BC.Subtype.wellFormedL_compat hD hsubBC).1.mp hwfτ
-          have hwfτ'C : BC.Value.WellFormed D Δ.toBC τ' := wellFormed_of_valid_gap hwfτ' hallτ'
+          have hwfτ'C : BC.Value.WellFormed D Δ.toBC τ' :=
+            hsubBC.wf_fwd hD (hto ▸ (hwf.weak hD).toBCWF)
           /- The source type is live wherever the source value is valid. -/
           have hallτ : BC.Value.AllValidLifetimes Γ' τ := toBC_allLiveH (hwf.weak hD) hvalid hto
           /- `toBC`'s hidden-SL case produces no BC wrapper at all, so a hidden
@@ -1475,7 +1466,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     simpa only [Finset.image_empty] using
                       (BC.subtypeBlock_sanitize hD).2.2 hcurrent.2 hwe
                   obtain ⟨e₀, hce₀, he₀e, hvalid₀⟩ := BC.Subtype.guidedErase hD hwc hlc
-                    (BC.Value.ClosedIn.toLCv (BC.Value.LC_sanitize e [])) hcs''
+                    (BC.Value.ClosedIn.toLCv (BC.Value.closedIn_sanitize e [])) hcs''
                   have hwe₀ : BC.Value.WellFormedL D Δ.toBC e₀ :=
                     (BC.Subtype.wellFormedL_compat hD hce₀).1.mp hwc
                   have he₀p : BC.Subtype D Δ.toBC Γ ∅ e₀ p := BC.Subtype.trans he₀e hesp

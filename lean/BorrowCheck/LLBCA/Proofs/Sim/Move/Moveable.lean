@@ -515,7 +515,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
           BC.Subtype.toTransFreeSanitizedTarget hD hμwf
             (toBC_allLive (hwf.weak hD) hal hto).toLCv hsub₀
         have hmv := BC.Value.isMoveable_sanitize τ hmv₀
-        have hτlc := BC.Value.LC_sanitize τ []
+        have hτlc := BC.Value.closedIn_sanitize τ []
         clear hsub₀ hmv₀
         generalize τ.sanitize [] = τ at hstf hmv hτlc
         have hsub := hstf.toSubtype

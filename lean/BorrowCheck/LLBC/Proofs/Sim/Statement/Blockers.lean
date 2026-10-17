@@ -65,7 +65,7 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
         exact .refl rfl
       have hws : τ_fn.WellFormed D Δ.toBC := by
         rw [hsig, BC.DeclCtx.HasFunDecl.fnSig_eq hf]
-        exact fnPtr_sig_wellFormed hs.1.declsWf hf hlα hlτ hκ hwτ
+        exact fnPtr_sig_wellFormed hs.1.declsWf hf hlτ hwτ
       exact (WeakOperands.cons_fnPtr hs ⟨hwτ, hws, f_d, hf,
         ⟨_, _, by simpa only [BC.LftVar.openFreeList, List.length_map] using hlα, hc⟩, hlτ,
         .refl rfl, hws⟩).1

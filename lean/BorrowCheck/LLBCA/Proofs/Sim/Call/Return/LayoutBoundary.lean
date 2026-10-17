@@ -132,22 +132,6 @@ theorem declared_subst_symbols {f_d : BC.FunDecl} {σ : BC.Subst}
     · simp [hfallback a ha, BC.Value.symbols]
   exact value_subst_avoids himages τ (by simp [hτ]) hs
 
-/-- Pull an actual checking return bound back to the raw runtime namespace.
-    Only the declared target support is fixed; fresh output identities need not be. -/
-theorem return_bound_pullback
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {ν : SymbolId → SymbolId} {support : Finset SymbolId}
-    {x : String} {τ τ_out : BC.Value}
-    (hD : D.WellFormed) (hi : Env.SimInvariant D Δ Γ [] Ω)
-    (hν : Function.Injective ν) (ha : NamespaceAgrees support id ν)
-    (hs : τ_out.symbols ⊆ support) (hcout : τ_out.LCv [])
-    (hl : (Ω.toBCWithSymbols ν).lookupVar x = some τ)
-    (ht : BC.Subtype D Δ.toBC Γ ∅ τ τ_out) :
-    ∃ τ_raw, Ω.toBC.lookupVar x = some τ_raw ∧
-      BC.Subtype D Δ.toBC Γ ∅ τ_raw τ_out := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
-
 theorem return_bottom_lookup
     {D : BC.DeclCtx} {Ω : Env} {Ω_s : BC.Env}
     {ν ρ : SymbolId → SymbolId} {σ : BC.Subst} {x : String} {τ : BC.Value}

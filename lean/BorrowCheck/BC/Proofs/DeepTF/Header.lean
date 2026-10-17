@@ -385,10 +385,113 @@ private theorem Value.tyvars_shiftLft :
   case symbolic => intro _ _ _; simp only [Value.shiftLft]
   case ifThenElse => intro _ _ _ ih₀ ih₁ c; simp only [Value.shiftLft, Value.tyvars, ih₀, ih₁]
 
+/-- Opening lifetimes does not change the type variables. -/
+private theorem Value.tyvars_openLft (βs : List (Option Lifetime)) :
+    ∀ v : Value, ∀ k : Nat, (v.openLft k βs).tyvars = v.tyvars := by
+  have hlist : ∀ {vs : List Value}, (∀ v ∈ vs, ∀ k : Nat, (v.openLft k βs).tyvars = v.tyvars) →
+      ∀ k : Nat, (vs.map (Value.openLft k βs)).foldl (fun acc τ => acc ∪ τ.tyvars) ∅ =
+        vs.foldl (fun acc τ => acc ∪ τ.tyvars) ∅ := by
+    intro vs ih k
+    ext x
+    simp only [foldl_union_mem, List.mem_map]
+    constructor
+    · rintro (hx | ⟨τ, ⟨v, hv, rfl⟩, hx⟩)
+      · exact .inl hx
+      · exact .inr ⟨v, hv, by rwa [ih v hv k] at hx⟩
+    · rintro (hx | ⟨v, hv, hx⟩)
+      · exact .inl hx
+      · exact .inr ⟨_, ⟨v, hv, rfl⟩, by rwa [ih v hv k]⟩
+  refine Value.induct ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resLoan ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  case lit => intro _ _; simp only [Value.openLft]
+  case var => intro _ _; simp only [Value.openLft]
+  case tuple => intro _ ih k; simp only [Value.openLft, Value.tyvars]; exact hlist ih k
+  case mutBorrow => intro _ _ _ ihp ihc k; simp only [Value.openLft, Value.tyvars, ihp, ihc]
+  case shrBorrow => intro _ _ ih k; simp only [Value.openLft, Value.tyvars, ih]
+  case mutLoan => intro _ _ ih k; simp only [Value.openLft, Value.tyvars, ih]
+  case shrLoan => intro _ _ ih k; simp only [Value.openLft, Value.tyvars, ih]
+  case resLoan =>
+    intro _ _ _ _ _ ihp ihc ihf k; simp only [Value.openLft, Value.tyvars, ihp, ihc, ihf]
+  case resBorrow => intro _ _ _ _ ihp ihf k; simp only [Value.openLft, Value.tyvars, ihp, ihf]
+  case box => intro _ ih k; simp only [Value.openLft, Value.tyvars, ih]
+  case adt => intro _ _ _ ih k; simp only [Value.openLft, Value.tyvars]; exact hlist ih k
+  case cons => intro _ _ _ _ _ ih k; simp only [Value.openLft, Value.tyvars]; exact hlist ih k
+  case bot => intro _ _ _; simp only [Value.openLft, Value.tyvars]
+  case fnPtr =>
+    intro _ _ _ _ ihs ih k
+    simp only [Value.openLft, Value.tyvars, ih, hlist ihs (k + 1)]
+  case symbolic => intro _ _ _; simp only [Value.openLft]
+  case ifThenElse => intro _ _ _ ih₀ ih₁ k; simp only [Value.openLft, Value.tyvars, ih₀, ih₁]
+
+/-- The type variables of a `WellFormedL` type are bound by its context. -/
+private theorem Value.WellFormedL.tyvars_sub {D : DeclCtx} {Δ : TyVarCtx} :
+    ∀ g : Value, g.WellFormedL D Δ → ∀ a ∈ g.tyvars, a ∈ Δ.names := by
+  have hlist : ∀ {vs : List Value}, (∀ v ∈ vs, v.WellFormedL D Δ → ∀ a ∈ v.tyvars, a ∈ Δ.names) →
+      (∀ v ∈ vs, v.WellFormedL D Δ) →
+      ∀ a ∈ vs.foldl (fun acc τ => acc ∪ τ.tyvars) ∅, a ∈ Δ.names := by
+    intro vs ih hw x hx
+    obtain (hx | ⟨v, hv, hx⟩) := foldl_union_mem.mp hx
+    · simp at hx
+    · exact ih v hv (hw v hv) x hx
+  refine Value.induct_open ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resLoan ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+  case lit => intro _ _ x hx; simp [Value.tyvars] at hx
+  case var => intro a hw x hx; simp only [Value.tyvars, Finset.mem_singleton] at hx; subst hx; simpa using hw
+  case tuple => intro _ ih hw; simpa only [Value.tyvars] using hlist ih (Value.WellFormedL.tuple_iff.mp hw)
+  case mutBorrow =>
+    intro _ _ _ ihp ihc hw x hx
+    rw [Value.WellFormedL.mutBorrow_iff] at hw
+    simp only [Value.tyvars, Finset.mem_union] at hx
+    rcases hx with hx | hx
+    · exact ihp hw.2.1 x hx
+    · exact ihc hw.2.2 x hx
+  case shrBorrow => intro _ _ ih hw; simpa only [Value.tyvars] using ih (Value.WellFormedL.shrBorrow_iff.mp hw)
+  case mutLoan => intro _ _ ih hw; simpa only [Value.tyvars] using ih (Value.WellFormedL.mutLoan_iff.mp hw)
+  case shrLoan => intro _ _ ih hw; simpa only [Value.tyvars] using ih (Value.WellFormedL.shrLoan_iff.mp hw)
+  case resLoan =>
+    intro _ _ _ _ _ ihp ihc ihf hw x hx
+    rw [Value.WellFormedL.resLoan_iff] at hw
+    simp only [Value.tyvars, Finset.mem_union] at hx
+    rcases hx with (hx | hx) | hx
+    · exact ihp hw.2.2.1 x hx
+    · exact ihc hw.2.2.2.1 x hx
+    · exact ihf hw.2.2.2.2 x hx
+  case resBorrow =>
+    intro _ _ _ _ ihp ihf hw x hx
+    rw [Value.WellFormedL.resBorrow_iff] at hw
+    simp only [Value.tyvars, Finset.mem_union] at hx
+    rcases hx with hx | hx
+    · exact ihp hw.2.1 x hx
+    · exact ihf hw.2.2 x hx
+  case box => intro _ ih hw; simpa only [Value.tyvars] using ih (Value.WellFormedL.box_iff.mp hw)
+  case adt => intro _ _ _ ih hw; simpa only [Value.tyvars] using hlist ih (Value.WellFormedL.adt_iff.mp hw).2
+  case cons => intro _ _ _ _ _ ih hw; simpa only [Value.tyvars] using hlist ih (Value.WellFormedL.cons_iff.mp hw).2.2
+  case bot => intro _ _ _ x hx; simp [Value.tyvars] at hx
+  case fnPtr =>
+    intro n C gs g _ _ ihopen hw x hx
+    obtain ⟨βs, -, -, hgs, hg⟩ := Value.WellFormedL.fnPtr_iff.mp hw
+    obtain ⟨ihs, ih⟩ := ihopen 0 (βs.map some)
+    simp only [Value.tyvars, Finset.mem_union] at hx
+    rcases hx with hx | hx
+    · obtain (hx | ⟨v, hv, hx⟩) := foldl_union_mem.mp hx
+      · simp at hx
+      · rw [← Value.tyvars_openLft (βs.map some) v 0] at hx
+        exact ihs v hv (hgs v hv) x hx
+    · rw [← Value.tyvars_openLft (βs.map some) g 0] at hx
+      exact ih hg x hx
+  case symbolic => intro _ _ _ x hx; simp [Value.tyvars] at hx
+  case ifThenElse =>
+    intro _ _ _ ih₀ ih₁ hw x hx
+    rw [Value.WellFormedL.ifThenElse_iff] at hw
+    simp only [Value.tyvars, Finset.mem_union] at hx
+    rcases hx with hx | hx
+    · exact ih₀ hw.2.1 x hx
+    · exact ih₁ hw.2.2 x hx
+
 /-- The type-variable statement of `Value.tyvars_substDecl`, at a fixed value. -/
 private def TyvarsSubstStmt (D : DeclCtx) (U_d : TypeDecl) (g : Value) : Prop :=
   ∀ (βs : List (Option Lifetime)) (υs : List Value) (hlen : U_d.typeVars.length ≤ υs.length),
-    g.WellFormedL D U_d.boundTyVarCtx →
+    (∀ a ∈ g.tyvars, a ∈ U_d.boundTyVarCtx.names) →
       ∀ x ∈ (g.substDecl U_d (βs.map LftVar.ofOpt) υs).tyvars,
         ∃ j, ∃ hj : j < U_d.typeVars.length,
           (U_d.typeVars[j]).name ∈ g.tyvars ∧ x ∈ (υs[j]'(by omega)).tyvars
@@ -396,7 +499,7 @@ private def TyvarsSubstStmt (D : DeclCtx) (U_d : TypeDecl) (g : Value) : Prop :=
 private theorem TyvarsSubstStmt.list {D : DeclCtx} {U_d : TypeDecl} {gs : List Value}
     (ih : ∀ g ∈ gs, TyvarsSubstStmt D U_d g) (βs : List (Option Lifetime)) (υs : List Value)
     (hlen : U_d.typeVars.length ≤ υs.length)
-    (hw : ∀ g ∈ gs, g.WellFormedL D U_d.boundTyVarCtx) :
+    (hw : ∀ g ∈ gs, ∀ a ∈ g.tyvars, a ∈ U_d.boundTyVarCtx.names) :
     ∀ x ∈ (gs.map (Value.substDecl U_d (βs.map LftVar.ofOpt) υs)).foldl (fun acc τ => acc ∪ τ.tyvars) ∅,
       ∃ j, ∃ hj : j < U_d.typeVars.length,
         (U_d.typeVars[j]).name ∈ gs.foldl (fun acc τ => acc ∪ τ.tyvars) ∅ ∧
@@ -426,81 +529,84 @@ private theorem Value.tyvarsSubstStmt {D : DeclCtx} {U_d : TypeDecl} :
   case lit => intro _ _ _ _ _ x hx; simp [Value.substDecl, Value.tyvars] at hx
   case var =>
     intro a _ υs hlen hw x hx
-    obtain ⟨j, hj, hn, he⟩ := TypeDecl.tyArg_of_bound (υs := υs) hlen hw
+    obtain ⟨j, hj, hn, he⟩ := TypeDecl.tyArg_of_bound (D := D) (υs := υs) hlen
+      (Value.WellFormedL.var_iff.mpr (hw a (by simp [Value.tyvars])))
     simp only [Value.substDecl, he] at hx
     exact ⟨j, hj, by simp [Value.tyvars, hn], hx⟩
   case tuple =>
     intro gs ih βs υs hlen hw x hx
     simp only [Value.substDecl, Value.tyvars] at hx ⊢
-    exact TyvarsSubstStmt.list ih βs υs hlen (Value.WellFormedL.tuple_iff.mp hw) x hx
+    exact TyvarsSubstStmt.list ih βs υs hlen (fun v hv y hy => hw y (Value.tyvars_tuple_sub hv hy)) x hx
   case mutBorrow =>
     intro α gp gc ihp ihc βs υs hlen hw x hx
-    rw [Value.WellFormedL.mutBorrow_iff] at hw
     simp only [Value.substDecl, Value.tyvars, Finset.mem_union] at hx
     rcases hx with hx | hx
-    · exact TyvarsSubstStmt.sub hlen (by simp [Value.tyvars]) (ihp βs υs hlen hw.2.1) x hx
-    · exact TyvarsSubstStmt.sub hlen (by simp [Value.tyvars]) (ihc βs υs hlen hw.2.2) x hx
+    · exact TyvarsSubstStmt.sub hlen (by simp [Value.tyvars]) (ihp βs υs hlen (fun y hy => hw y (by simp [Value.tyvars, hy]))) x hx
+    · exact TyvarsSubstStmt.sub hlen (by simp [Value.tyvars]) (ihc βs υs hlen (fun y hy => hw y (by simp [Value.tyvars, hy]))) x hx
   case shrBorrow =>
     intro α g ih βs υs hlen hw x hx
     simp only [Value.substDecl, Value.tyvars] at hx
     exact TyvarsSubstStmt.sub hlen (by simp [Value.tyvars])
-      (ih βs υs hlen (Value.WellFormedL.shrBorrow_iff.mp hw)) x hx
+      (ih βs υs hlen (fun y hy => hw y (by simp [Value.tyvars, hy]))) x hx
   case mutLoan =>
     intro α g ih βs υs hlen hw x hx
     simp only [Value.substDecl, Value.tyvars] at hx
     exact TyvarsSubstStmt.sub hlen (by simp [Value.tyvars])
-      (ih βs υs hlen (Value.WellFormedL.mutLoan_iff.mp hw)) x hx
+      (ih βs υs hlen (fun y hy => hw y (by simp [Value.tyvars, hy]))) x hx
   case shrLoan =>
     intro α g ih βs υs hlen hw x hx
     simp only [Value.substDecl, Value.tyvars] at hx
     exact TyvarsSubstStmt.sub hlen (by simp [Value.tyvars])
-      (ih βs υs hlen (Value.WellFormedL.shrLoan_iff.mp hw)) x hx
+      (ih βs υs hlen (fun y hy => hw y (by simp [Value.tyvars, hy]))) x hx
   case resLoan =>
     intro α gp gc β gf ihp ihc ihf βs υs hlen hw x hx
-    rw [Value.WellFormedL.resLoan_iff] at hw
     simp only [Value.substDecl, Value.tyvars, Finset.mem_union] at hx
     rcases hx with (hx | hx) | hx
     · exact TyvarsSubstStmt.sub hlen (fun y hy => by simp [Value.tyvars, hy])
-        (ihp βs υs hlen hw.2.2.1) x hx
+        (ihp βs υs hlen (fun y hy => hw y (by simp [Value.tyvars, hy]))) x hx
     · exact TyvarsSubstStmt.sub hlen (fun y hy => by simp [Value.tyvars, hy])
-        (ihc βs υs hlen hw.2.2.2.1) x hx
+        (ihc βs υs hlen (fun y hy => hw y (by simp [Value.tyvars, hy]))) x hx
     · exact TyvarsSubstStmt.sub hlen (fun y hy => by simp [Value.tyvars, hy])
-        (ihf βs υs hlen hw.2.2.2.2) x hx
+        (ihf βs υs hlen (fun y hy => hw y (by simp [Value.tyvars, hy]))) x hx
   case resBorrow =>
     intro α gp β gf ihp ihf βs υs hlen hw x hx
-    rw [Value.WellFormedL.resBorrow_iff] at hw
     simp only [Value.substDecl, Value.tyvars, Finset.mem_union] at hx
     rcases hx with hx | hx
-    · exact TyvarsSubstStmt.sub hlen (by simp [Value.tyvars]) (ihp βs υs hlen hw.2.1) x hx
-    · exact TyvarsSubstStmt.sub hlen (by simp [Value.tyvars]) (ihf βs υs hlen hw.2.2) x hx
+    · exact TyvarsSubstStmt.sub hlen (by simp [Value.tyvars]) (ihp βs υs hlen (fun y hy => hw y (by simp [Value.tyvars, hy]))) x hx
+    · exact TyvarsSubstStmt.sub hlen (by simp [Value.tyvars]) (ihf βs υs hlen (fun y hy => hw y (by simp [Value.tyvars, hy]))) x hx
   case box =>
     intro g ih βs υs hlen hw x hx
     simp only [Value.substDecl, Value.tyvars] at hx
     exact TyvarsSubstStmt.sub hlen (by simp [Value.tyvars])
-      (ih βs υs hlen (Value.WellFormedL.box_iff.mp hw)) x hx
+      (ih βs υs hlen (fun y hy => hw y (by simp [Value.tyvars, hy]))) x hx
   case adt =>
     intro U cs gs ih βs υs hlen hw x hx
     simp only [Value.substDecl, Value.tyvars] at hx ⊢
-    exact TyvarsSubstStmt.list ih βs υs hlen (Value.WellFormedL.adt_iff.mp hw).2 x hx
+    exact TyvarsSubstStmt.list ih βs υs hlen (fun v hv y hy => hw y (Value.tyvars_adt_sub hv hy)) x hx
   case cons =>
     intro U n ts gs _ ih βs υs hlen hw x hx
     simp only [Value.substDecl, Value.tyvars] at hx ⊢
-    exact TyvarsSubstStmt.list ih βs υs hlen (Value.WellFormedL.cons_iff.mp hw).2.2 x hx
+    exact TyvarsSubstStmt.list ih βs υs hlen (fun v hv y hy => hw y (Value.tyvars_cons_sub hv hy)) x hx
   case bot => intro _ _ _ _ _ _ x hx; simp [Value.substDecl, Value.tyvars] at hx
   case fnPtr =>
     intro n C gs g ihs ih βs υs hlen hw x hx
-    rw [Value.WellFormedL.fnPtr_iff] at hw
     have hlen' : U_d.typeVars.length ≤ (υs.map (Value.shiftLft 0)).length := by simpa using hlen
-    simp only [Value.substDecl, Value.tyvars, Finset.mem_union] at hx
+    simp only [Value.substDecl, Value.tyvars, Finset.mem_union, LftVar.map_map_ofOpt_shift] at hx
     rcases hx with hx | hx
-    · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
-    · -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+    · obtain ⟨j, hj, hn, hx⟩ := TyvarsSubstStmt.list ihs _ _ hlen'
+        (fun v hv y hy => hw y (Value.tyvars_fnPtr_in_sub hv hy)) x hx
+      rw [List.getElem_map, Value.tyvars_shiftLft] at hx
+      exact ⟨j, hj, by simp only [Value.tyvars, Finset.mem_union]; exact .inl hn, hx⟩
+    · obtain ⟨j, hj, hn, hx⟩ := ih _ _ hlen' (fun y hy => hw y (Value.tyvars_fnPtr_out_sub hy)) x hx
+      rw [List.getElem_map, Value.tyvars_shiftLft] at hx
+      exact ⟨j, hj, by simp only [Value.tyvars, Finset.mem_union]; exact .inr hn, hx⟩
   case symbolic => intro _ _ _ _ _ _ x hx; simp [Value.substDecl, Value.tyvars] at hx
   case ifThenElse =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intro s g₀ g₁ ih₀ ih₁ βs υs hlen hw x hx
+    simp only [Value.substDecl, Value.tyvars, Finset.mem_union] at hx
+    rcases hx with hx | hx
+    · exact TyvarsSubstStmt.sub hlen (by simp [Value.tyvars]) (ih₀ βs υs hlen (fun y hy => hw y (by simp [Value.tyvars, hy]))) x hx
+    · exact TyvarsSubstStmt.sub hlen (by simp [Value.tyvars]) (ih₁ βs υs hlen (fun y hy => hw y (by simp [Value.tyvars, hy]))) x hx
 
 /-- Every type variable of an instantiated declared type is a type variable of
     the argument at a binder used by the declared type. -/
@@ -511,7 +617,7 @@ theorem Value.tyvars_substDecl {D : DeclCtx} {U_d : TypeDecl}
       ∀ x ∈ (g.substDecl U_d (βs.map LftVar.ofOpt) υs).tyvars,
         ∃ j, ∃ hj : j < U_d.typeVars.length,
           (U_d.typeVars[j]).name ∈ g.tyvars ∧ x ∈ (υs[j]'(by omega)).tyvars :=
-  fun g => Value.tyvarsSubstStmt g βs υs hlen
+  fun g hw => Value.tyvarsSubstStmt (D := D) g βs υs hlen (Value.WellFormedL.tyvars_sub g hw)
 
 /-- An instantiated field of an ADT walked by the regular transport. -/
 theorem WfDeclTyG.fieldType (hD : D.WellFormed) {U : String} {U_d : TypeDecl}
@@ -576,11 +682,25 @@ theorem WfDeclTyS.resLoan_inv {α β : Option LftVar} {gp gc gf : Value}
       p ≤ (T_d.lifetimes[i]).variance ∧ p.reverse ≤ (T_d.lifetimes[j]).variance ∧
       gp.WellFormed D T_d.boundTyVarCtx ∧
       WfDeclTyS D p T_d gc ∧ WfDeclTyS D p T_d gf := by
-  obtain ⟨hv, hw, hne⟩ := h.ty
+  obtain ⟨hv, hw, hne, hsc⟩ := h.ty
+  rw [Value.WellFormed.resLoan_iff] at hw
+  simp only [Value.noEmptyLifetime] at hne
+  obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2.2.2.2.2.1
+  obtain ⟨b, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2.2.2.2.2.2
+  rw [← LftVar.monadLift_eq_ofOpt, ← LftVar.monadLift_eq_ofOpt] at hv
   cases hv with
   | resLoan he hℓ hℓ' _ hc hf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      injection he with hα hpe hce hβ hfe
+      rw [LftVar.monadLift_inj] at hα hβ
+      subst hα hβ hpe hce hfe
+      obtain ⟨i, hi, hαi, hαle⟩ := hℓ.binder_of_ofOpt hne.1
+        (fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
+      obtain ⟨j, hj, hβj, hβle⟩ := hℓ'.binder_of_ofOpt hne.2.1
+        (fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
+      exact ⟨i, hi, j, hj, hαi, hβj, hαle, hβle, hw.2.2.1,
+        ⟨⟨hc, hw.2.2.2.1, hne.2.2.2.1,
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩⟩, ⟨⟨hf, hw.2.2.2.2.1, hne.2.2.2.2,
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
 theorem WfDeclTyS.resBorrow_inv {α β : Option LftVar} {gp gf : Value}
@@ -589,14 +709,26 @@ theorem WfDeclTyS.resBorrow_inv {α β : Option LftVar} {gp gf : Value}
       α = some (T_d.lifetimes[i]).name ∧ β = some (T_d.lifetimes[j]).name ∧
       p.reverse ≤ (T_d.lifetimes[i]).variance ∧ p ≤ (T_d.lifetimes[j]).variance ∧
       WfDeclTyS D p T_d gp ∧ WfDeclTyS D p.reverse T_d gf := by
-  obtain ⟨hv, hw, hne⟩ := h.ty
+  obtain ⟨hv, hw, hne, hsc⟩ := h.ty
+  rw [Value.WellFormed.resBorrow_iff] at hw
+  simp only [Value.noEmptyLifetime] at hne
+  obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2.2.2.1
+  obtain ⟨b, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2.2.2.2
+  rw [← LftVar.monadLift_eq_ofOpt, ← LftVar.monadLift_eq_ofOpt] at hv
   cases hv with
   | resBorrow he hℓ hℓ' hp hf =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
-  | _ =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      injection he with hα hpe hβ hfe
+      rw [LftVar.monadLift_inj] at hα hβ
+      subst hα hβ hpe hfe
+      obtain ⟨i, hi, hαi, hαle⟩ := hℓ.binder_of_ofOpt hne.1
+        (fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
+      obtain ⟨j, hj, hβj, hβle⟩ := hℓ'.binder_of_ofOpt hne.2.1
+        (fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
+      exact ⟨i, hi, j, hj, hαi, hβj, hαle, hβle, ⟨⟨hp, hw.2.1, hne.2.2.1,
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩⟩,
+        ⟨⟨hf, hw.2.2.1, hne.2.2.2,
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩⟩⟩
+  | _ => simp only [reduceCtorEq] at *
 
 theorem WfDeclTyS.cons_inv {U : String} {n : Nat} {gs ws : List Value}
     (h : WfDeclTyS D p T_d (.cons U n gs ws)) :
@@ -614,8 +746,8 @@ theorem WfDeclTyS.adt_inv {U : String} {U_d : TypeDecl}
           p.compose (U_d.lftVariance i) ≤ (T_d.lifetimes[l]).variance) ∧
       gs.length = U_d.typeVars.length ∧
       ∀ j (hj : j < gs.length), WfDeclTyS D (p.compose (U_d.tyVarVariance j)) T_d gs[j] := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  obtain ⟨hlα, hcl, hlτ, hgl⟩ := h.ty.adt_inv hd
+  exact ⟨hlα, hcl, hlτ, fun j hj => ⟨hgl j hj⟩⟩
 
 /-- An instantiated field of an ADT walked by the shared transport. -/
 theorem WfDeclTyS.fieldType (hD : D.WellFormed) {U : String} {U_d : TypeDecl}

@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA.Call
 private theorem wellFormedL_names {D : BC.DeclCtx} {Δ₀ Δ₁ : BC.TyVarCtx}
     (hnames : Δ₀.names = Δ₁.names) (τ : BC.Value) :
     τ.WellFormedL D Δ₀ → τ.WellFormedL D Δ₁ := by
-  induction τ using BC.Value.induct with
+  induction τ using BC.Value.induct_open with
   | lit l => simp
   | symbolic s l => simp
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
@@ -49,15 +49,33 @@ private theorem wellFormedL_names {D : BC.DeclCtx} {Δ₀ Δ₁ : BC.TyVarCtx}
       simp only [BC.Value.WellFormedL] at h ⊢
       exact ⟨fun v hv => iht v hv (h.1 v hv), h.2.1,
         fun v hv => ihv v hv (h.2.2 v hv)⟩
-  | fnPtr n C τs τ ihs ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+  | fnPtr n C τs τ _ _ ihopen =>
+      intro h
+      obtain ⟨βs, hlen, hC, hτs, hτ⟩ := BC.Value.WellFormedL.fnPtr_iff.mp h
+      obtain ⟨ihs, ih⟩ := ihopen 0 (βs.map some)
+      exact BC.Value.WellFormedL.fnPtr_iff.mpr
+        ⟨βs, hlen, hC, fun v hv => ihs v hv (hτs v hv), ih hτ⟩
 
 private theorem wellFormed_names {D : BC.DeclCtx} {Δ₀ Δ₁ : BC.TyVarCtx}
     (hnames : Δ₀.names = Δ₁.names) (τ : BC.Value)
     (h : τ.WellFormed D Δ₀) : τ.WellFormed D Δ₁ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  induction h with
+  | lit he => exact .lit he
+  | var he ha => exact .var he (hnames ▸ ha)
+  | tuple he _ ih => exact .tuple he ih
+  | adt he hd hα hτ _ ih => exact .adt he hd hα hτ ih
+  | cons he _ hd hτ hn hlen hc _ iha ihf => exact .cons he iha hd hτ hn hlen hc ihf
+  | box he _ ih => exact .box he ih
+  | mutBorrow he hc _ _ ihp ihc => exact .mutBorrow he hc ihp ihc
+  | shrBorrow he _ ih => exact .shrBorrow he ih
+  | mutLoan he _ ih => exact .mutLoan he ih
+  | shrLoan he _ ih => exact .shrLoan he ih
+  | resBorrow he hc _ _ ihp ihf => exact .resBorrow he hc ihp ihf
+  | resLoan he hpc hpf _ _ _ ihp ihc ihf => exact .resLoan he hpc hpf ihp ihc ihf
+  | bot he _ ih => exact .bot he ih
+  | symbolic he => exact .symbolic he
+  | ifThenElse he hc _ _ ih₀ ih₁ => exact .ifThenElse he hc ih₀ ih₁
+  | fnPtr he hlen hC _ _ ihs ih => exact .fnPtr he hlen hC ihs ih
 
 private theorem adapter_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {f_d : BC.FunDecl} {T_d : BC.TypeDecl} {αs : List (Option BC.LftVar)}

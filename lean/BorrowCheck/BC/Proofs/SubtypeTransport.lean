@@ -345,7 +345,7 @@ private theorem WfDeclTy.resLoan_components {p : Variance} {T_d : TypeDecl}
       α = some (T_d.lifetimes[i]).name ∧ p ≤ (T_d.lifetimes[i]).variance ∧
       WfDeclTy D false p T_d (.mutBorrow α gp gc) ∧
       WfDeclTy D false p T_d (.mutLoan β gf) := by
-  obtain ⟨hv, hw, hne⟩ := h
+  obtain ⟨hv, hw, hne, hsc⟩ := h
   rw [Value.WellFormed.resLoan_iff] at hw
   simp only [Value.noEmptyLifetime] at hne
   obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2.2.2.2.2.1
@@ -357,21 +357,24 @@ private theorem WfDeclTy.resLoan_components {p : Variance} {T_d : TypeDecl}
       rw [LftVar.monadLift_inj] at ha hb
       subst ha hb hp' hc' hf'
       obtain ⟨i, hi, hname, hαle⟩ := hα.binder_of_ofOpt hne.1
+        (fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union]; tauto))
       refine ⟨_, hi, hname, hαle,
         ⟨by rw [← LftVar.monadLift_eq_ofOpt]; exact .mutBorrow rfl hα (hp rfl) hc,
           Value.WellFormed.mutBorrow_iff.mpr
             ⟨hw.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.2.1⟩,
-          by simp only [Value.noEmptyLifetime]; exact ⟨hne.1, hne.2.2.1, hne.2.2.2.1⟩⟩,
+          by simp only [Value.noEmptyLifetime]; exact ⟨hne.1, hne.2.2.1, hne.2.2.2.1⟩,
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩,
         ⟨by rw [← LftVar.monadLift_eq_ofOpt]; exact .mutLoan rfl hβ hf,
           Value.WellFormed.mutLoan_iff.mpr ⟨hw.2.2.2.2.1, hw.2.2.2.2.2.2⟩,
-          by simp only [Value.noEmptyLifetime]; exact ⟨hne.2.1, hne.2.2.2.2⟩⟩⟩
+          by simp only [Value.noEmptyLifetime]; exact ⟨hne.2.1, hne.2.2.2.2⟩,
+          fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩⟩
   | _ => simp only [reduceCtorEq] at *
 
 private theorem WfDeclTy.resBorrow_component {p : Variance} {T_d : TypeDecl}
     {α β : Option LftVar} {gp gf : Value}
     (h : WfDeclTy D false p T_d (.resBorrow α gp β gf)) :
     WfDeclTy D false p T_d (.mutBorrow β gf gp) := by
-  obtain ⟨hv, hw, hne⟩ := h
+  obtain ⟨hv, hw, hne, hsc⟩ := h
   rw [Value.WellFormed.resBorrow_iff] at hw
   simp only [Value.noEmptyLifetime] at hne
   obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2.2.2.1
@@ -384,7 +387,8 @@ private theorem WfDeclTy.resBorrow_component {p : Variance} {T_d : TypeDecl}
       subst ha hb hp' hf'
       exact ⟨by rw [← LftVar.monadLift_eq_ofOpt]; exact .mutBorrow rfl hβ hf hp,
         Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2.1, hw.2.1, hw.2.2.2.2⟩,
-        by simp only [Value.noEmptyLifetime]; exact ⟨hne.2.1, hne.2.2.2, hne.2.2.1⟩⟩
+        by simp only [Value.noEmptyLifetime]; exact ⟨hne.2.1, hne.2.2.2, hne.2.2.1⟩,
+        fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩
   | _ => simp only [reduceCtorEq] at *
 
 private theorem WfVariance.not_ifThenElse {shared : Bool} {p : Variance}

@@ -14,8 +14,17 @@ theorem envSubtype_renameSymbols
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) (hc' : ∀ p ∈ Ω'.bindings, p.2.LCv [])
     (hsub : BC.EnvSubtype D Δ Γ Ω Ω') :
     BC.EnvSubtype D Δ Γ (Ω.substSymbols ρ) (Ω'.substSymbols ρ) := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
+  unfold BC.EnvSubtype BC.Env.substSymbols at *
+  generalize Ω.bindings = ps at *
+  generalize Ω'.bindings = qs at *
+  induction hsub with
+  | nil => exact .nil
+  | @cons p q ps qs hp hs ih =>
+      exact .cons ⟨hp.1, hp.2.substSymbols_of_compatRec hD
+        (fun hw hl => hw.compat_substSymbols hl ρ) (hw p (List.mem_cons_self ..)).2
+        (hw p (List.mem_cons_self ..)).1 (hc' q (List.mem_cons_self ..))⟩
+        (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
+          (fun p hp => hc' p (List.mem_cons_of_mem _ hp)))
 
 /-- The targets of an environment subtyping are structurally well formed when
     the sources are, and closed outside their layout annotations when given. -/

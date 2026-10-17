@@ -365,21 +365,6 @@ structure MemoryFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop where
 structure Value.MemoryWf (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop where
   atRead : ∀ {P u}, Read v P u → MemoryFacts D Δ u
 
-theorem MemoryFacts.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {allowDead : Bool} {v : Value}
-    (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
-    (h : v.WellFormed D Δ Γ Α allowDead) : MemoryFacts D Δ v :=
-  ⟨OperandPreservation.LayoutFacts.of_wf hD hΔ h, h.annotationsWf, h.ctorWf hD⟩
-
-theorem Value.MemoryWf.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {allowDead : Bool} {v : Value}
-    (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
-    (h : v.WellFormed D Δ Γ Α allowDead) : v.MemoryWf D Δ := by
-  constructor
-  intro P u hr
-  obtain ⟨Α', hu⟩ := h.read hr
-  exact MemoryFacts.of_wf hD hΔ hu
-
 theorem MemoryFacts.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v : Value} (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
     (h : v.WeakWellFormed D Δ) : MemoryFacts D Δ v :=

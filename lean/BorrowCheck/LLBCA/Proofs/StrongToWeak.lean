@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.WellFormed
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 public import BorrowCheck.BC.Proofs.HR.WellFormedV
+public import BorrowCheck.BC.Proofs.CompatClosed
 
 @[expose] public section
 
@@ -43,37 +44,19 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutLoan vis ℓ α₀ α tf ts =>
       exact ⟨h.2.2.2.1, strong_sequence_weak hD h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩
   | mutBorrow ℓ α₀ α tp₀ tp v =>
-      /- Not provable from the current invariants: the strong invariant
-         (`LLBCA/WellFormed.lean`) does not record that the pinned initial view
-         is well formed (closed), while the weak one (`LLBCA/WeakWellFormed.lean`)
-         requires `BC.Value.WellFormed` of it. Subtyping does not preserve
-         closedness (`Lft-Dead-Le` relates a dead free lifetime to a dangling
-         bound one), so the closedness of the pin cannot be recovered from
-         `BC.Subtype … τ_cur τ_pin`. RULE-CHANGE REQUEST R-B1 (reports/par-B-journal.md): record the
-         well-formedness of the pin in the strong invariant, or adopt R-B2. -/
-      sorry
+      exact ⟨h.2.1, h.2.2.2.1.weak hD, h.2.2.2.2,
+        h.2.2.1.wf_compat hD h.2.2.2.2, h.2.2.1.wf_fwd hD h.2.2.2.2⟩
   | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
-      /- Not provable from the current invariants: the strong invariant
-         (`LLBCA/WellFormed.lean`) does not record that the pinned initial view
-         is well formed (closed), while the weak one (`LLBCA/WeakWellFormed.lean`)
-         requires `BC.Value.WellFormed` of it. Subtyping does not preserve
-         closedness (`Lft-Dead-Le` relates a dead free lifetime to a dangling
-         bound one), so the closedness of the pin cannot be recovered from
-         `BC.Subtype … τ_cur τ_pin`. RULE-CHANGE REQUEST R-B1 (reports/par-B-journal.md): record the
-         well-formedness of the pin in the strong invariant, or adopt R-B2. -/
-      sorry
+      obtain ⟨hc, _, hp, hcur, hsub, hshr, hc₀⟩ := h
+      exact ⟨hc, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp,
+        hshr.wf_compat hD hc₀, hc₀⟩
   | cyclicMutLoan vis ℓ Α_c α tf ts =>
       exact ⟨h.2.2.2.1, strong_sequence_weak hD h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
-      /- Not provable from the current invariants: the strong invariant
-         (`LLBCA/WellFormed.lean`) does not record that the pinned initial view
-         is well formed (closed), while the weak one (`LLBCA/WeakWellFormed.lean`)
-         requires `BC.Value.WellFormed` of it. Subtyping does not preserve
-         closedness (`Lft-Dead-Le` relates a dead free lifetime to a dangling
-         bound one), so the closedness of the pin cannot be recovered from
-         `BC.Subtype … τ_cur τ_pin`. RULE-CHANGE REQUEST R-B1 (reports/par-B-journal.md): record the
-         well-formedness of the pin in the strong invariant, or adopt R-B2. -/
-      sorry
+      obtain ⟨hc, _, hty, hv, hp, hcur, hsub, hshr, hc₀⟩ := h
+      exact ⟨hc, BC.Subtype.toCompatRec hD hty hv.toBC,
+        hv.weak hD, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp,
+        hshr.wf_compat hD hc₀, hc₀⟩
   | virtualMutLoan α₀ α v tf ts =>
       exact ⟨h.1.weak hD, BC.Subtype.toCompatRec hD h.2.2.1 h.1.toBC,
         h.2.2.2.2.2.1, strong_sequence_weak hD h.2.2.2.1 h.2.2.2.2.2.1 h.2.2.2.2.2.2⟩
@@ -93,15 +76,10 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := h
       exact ⟨hc.weak hD, hcp, hpf, hp, hf, strong_sequence_weak hD hs hf hts⟩
   | resBorrow =>
-      /- Not provable from the current invariants: the strong invariant
-         (`LLBCA/WellFormed.lean`) does not record that the pinned initial view
-         is well formed (closed), while the weak one (`LLBCA/WeakWellFormed.lean`)
-         requires `BC.Value.WellFormed` of it. Subtyping does not preserve
-         closedness (`Lft-Dead-Le` relates a dead free lifetime to a dangling
-         bound one), so the closedness of the pin cannot be recovered from
-         `BC.Subtype … τ_cur τ_pin`. RULE-CHANGE REQUEST R-B1 (reports/par-B-journal.md): record the
-         well-formedness of the pin in the strong invariant, or adopt R-B2. -/
-      sorry
+      obtain ⟨ha, hb, hab, hres, hs, hc, hpin, hp, hf, hts⟩ := h
+      have hlatest := (subtypeSequence.baseToLatest hs).wf_compat hD hp
+      exact ⟨hlatest.trans hc, hp, hf, hpin.wf_compat hD hf,
+        hpin.wf_fwd hD hf, strong_sequence_weak hD hs hp hts⟩
   | activatedResLoan =>
       exact ⟨h.2.1, h.2.2.1.weak hD, BC.Subtype.toCompatRec hD h.2.2.2 h.2.2.1.toBC⟩
   | activatedResBorrow =>
@@ -110,15 +88,10 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨h.2.2.2.1.weak hD, h.2.2.2.2.2.1,
         strong_sequence_weak hD h.2.2.1 h.2.2.2.2.2.1 h.2.2.2.2.2.2⟩
   | cyclicResBorrow =>
-      /- Not provable from the current invariants: the strong invariant
-         (`LLBCA/WellFormed.lean`) does not record that the pinned initial view
-         is well formed (closed), while the weak one (`LLBCA/WeakWellFormed.lean`)
-         requires `BC.Value.WellFormed` of it. Subtyping does not preserve
-         closedness (`Lft-Dead-Le` relates a dead free lifetime to a dangling
-         bound one), so the closedness of the pin cannot be recovered from
-         `BC.Subtype … τ_cur τ_pin`. RULE-CHANGE REQUEST R-B1 (reports/par-B-journal.md): record the
-         well-formedness of the pin in the strong invariant, or adopt R-B2. -/
-      sorry
+      obtain ⟨hβ, hcover, hc, hpin, hs, hf, hp, hts⟩ := h
+      have hlatest := (subtypeSequence.baseToLatest hs).wf_compat hD hp
+      exact ⟨hc.trans hlatest.symm, hf, hpin.wf_compat hD hf,
+        hpin.wf_fwd hD hf, hp, strong_sequence_weak hD hs hp hts⟩
   | box v => exact Value.WellFormed.weak (v := v) h hD
   | adt T n cons αs ts vs =>
       obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hh⟩ := h

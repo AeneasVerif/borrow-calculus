@@ -100,15 +100,22 @@ theorem instantiateValueWithSymbols_expand {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     v.WellFormedL D Δ →
       instantiateValueWithSymbols ν σ (v.expandFn s b) =
         (instantiateValueWithSymbols ν σ v).expandFn s b := by
-  intro hrec
+  intro hrec0
+  have hTV : ∀ {xs : List BC.Value} {x : BC.Value}, x ∈ xs → ∀ a ∈ x.typeVars,
+      a ∈ xs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ := by
+    intro xs x hx a ha
+    exact ((forall_foldl_union (fun b => b ∈ xs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅)
+      BC.Value.typeVars xs ∅).mp (fun b hb => hb)).2 x hx a ha
+  have hrec := typeVars_mem_names hrec0
+  clear hrec0
   revert σ
   revert hrec
   apply BC.Value.rec
-    (motive_1 := fun v => v.WellFormedL D Δ → ∀ σ : BC.Subst,
+    (motive_1 := fun v => (∀ a ∈ v.typeVars, a ∈ Δ.names) → ∀ σ : BC.Subst,
       (∀ a ∈ Δ.names, s ∉ ((σ.applyTy a).substSymbols ν).symbols) →
       instantiateValueWithSymbols ν σ (v.expandFn s b) =
         (instantiateValueWithSymbols ν σ v).expandFn s b)
-    (motive_2 := fun vs => (∀ v ∈ vs, v.WellFormedL D Δ) → ∀ σ : BC.Subst,
+    (motive_2 := fun vs => (∀ v ∈ vs, ∀ a ∈ v.typeVars, a ∈ Δ.names) → ∀ σ : BC.Subst,
       (∀ a ∈ Δ.names, s ∉ ((σ.applyTy a).substSymbols ν).symbols) →
       (vs.map (BC.Value.expandFn s b)).map (instantiateValueWithSymbols ν σ) =
         (vs.map (instantiateValueWithSymbols ν σ)).map (BC.Value.expandFn s b))
@@ -120,54 +127,68 @@ theorem instantiateValueWithSymbols_expand {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     intro a hw σ havoid
     simp only [BC.Value.expandFn, instantiateValueWithSymbols]
     exact (BC.Value.expand_eq_self s b _
-      (havoid a (BC.Value.WellFormedL.var_iff.mp hw))).symm
+      (havoid a (hw a (by simp [BC.Value.typeVars])))).symm
   case tuple =>
     intro vs ih hw σ havoid
     simp only [BC.Value.expandFn, instantiateValueWithSymbols,
-      ih (BC.Value.WellFormedL.tuple_iff.mp hw) σ havoid]
+      ih (fun v hv a ha => hw a (by simp only [BC.Value.typeVars]; exact hTV hv a ha)) σ havoid]
   case fnPtr =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+    intro n C τs τ ihs ih hw σ havoid
+    have havoid' : ∀ a ∈ Δ.names, s ∉ ((σ.shift.applyTy a).substSymbols ν).symbols := by
+      intro a ha
+      simpa only [BC.Subst.shift, BC.Subst.applyTy, BC.Value.substSymbols_shiftLft,
+        BC.Value.symbols_shiftLft] using havoid a ha
+    simp only [BC.Value.expandFn, instantiateValueWithSymbols,
+      ihs (fun v hv a ha => hw a (by
+        simp only [BC.Value.typeVars, Finset.mem_union]; exact Or.inl (hTV hv a ha))) σ.shift havoid',
+      ih (fun a ha => hw a (by
+        simp only [BC.Value.typeVars, Finset.mem_union]; exact Or.inr ha)) σ.shift havoid']
   case mutBorrow =>
     intro α p c ihp ihc hw σ havoid
-    obtain ⟨-, hp, hc⟩ := BC.Value.WellFormedL.mutBorrow_iff.mp hw
+    have hp : ∀ a ∈ p.typeVars, a ∈ Δ.names := (fun a ha => hw a (by simp [BC.Value.typeVars, ha]))
+    have hc : ∀ a ∈ c.typeVars, a ∈ Δ.names := (fun a ha => hw a (by simp [BC.Value.typeVars, ha]))
     simp only [BC.Value.expandFn, instantiateValueWithSymbols, ihp hp σ havoid, ihc hc σ havoid]
   case shrBorrow =>
     intro α v ih hw σ havoid
     simp only [BC.Value.expandFn, instantiateValueWithSymbols,
-      ih (BC.Value.WellFormedL.shrBorrow_iff.mp hw) σ havoid]
+      ih (fun a ha => hw a (by simpa [BC.Value.typeVars] using ha)) σ havoid]
   case mutLoan =>
     intro α v ih hw σ havoid
     simp only [BC.Value.expandFn, instantiateValueWithSymbols,
-      ih (BC.Value.WellFormedL.mutLoan_iff.mp hw) σ havoid]
+      ih (fun a ha => hw a (by simpa [BC.Value.typeVars] using ha)) σ havoid]
   case shrLoan =>
     intro α v ih hw σ havoid
     simp only [BC.Value.expandFn, instantiateValueWithSymbols,
-      ih (BC.Value.WellFormedL.shrLoan_iff.mp hw) σ havoid]
+      ih (fun a ha => hw a (by simpa [BC.Value.typeVars] using ha)) σ havoid]
   case box =>
     intro v ih hw σ havoid
     simp only [BC.Value.expandFn, instantiateValueWithSymbols,
-      ih (BC.Value.WellFormedL.box_iff.mp hw) σ havoid]
+      ih (fun a ha => hw a (by simpa [BC.Value.typeVars] using ha)) σ havoid]
   case resBorrow =>
     intro α p β f ihp ihf hw σ havoid
-    obtain ⟨-, hp, hf⟩ := BC.Value.WellFormedL.resBorrow_iff.mp hw
+    have hp : ∀ a ∈ p.typeVars, a ∈ Δ.names := (fun a ha => hw a (by simp [BC.Value.typeVars, ha]))
+    have hf : ∀ a ∈ f.typeVars, a ∈ Δ.names := (fun a ha => hw a (by simp [BC.Value.typeVars, ha]))
     simp only [BC.Value.expandFn, instantiateValueWithSymbols, ihp hp σ havoid, ihf hf σ havoid]
   case resLoan =>
     intro α p c β f ihp ihc ihf hw σ havoid
-    obtain ⟨-, -, hp, hc, hf⟩ := BC.Value.WellFormedL.resLoan_iff.mp hw
+    have hp : ∀ a ∈ p.typeVars, a ∈ Δ.names := (fun a ha => hw a (by simp [BC.Value.typeVars, ha]))
+    have hc : ∀ a ∈ c.typeVars, a ∈ Δ.names := (fun a ha => hw a (by simp [BC.Value.typeVars, ha]))
+    have hf : ∀ a ∈ f.typeVars, a ∈ Δ.names := (fun a ha => hw a (by simp [BC.Value.typeVars, ha]))
     simp only [BC.Value.expandFn, instantiateValueWithSymbols,
       ihp hp σ havoid, ihc hc σ havoid, ihf hf σ havoid]
   case adt =>
     intro T αs vs ih hw σ havoid
     simp only [BC.Value.expandFn, instantiateValueWithSymbols,
-      ih (BC.Value.WellFormedL.adt_iff.mp hw).2 σ havoid]
+      ih (fun v hv a ha => hw a (by simp only [BC.Value.typeVars]; exact hTV hv a ha)) σ havoid]
   case cons =>
     intro T n ts vs iht ihv hw σ havoid
-    have hwv := (BC.Value.WellFormedL.cons_iff.mp hw).2.2
+    have hwv : ∀ v ∈ vs, ∀ a ∈ v.typeVars, a ∈ Δ.names := fun v hv a ha => hw a (by
+      simp only [BC.Value.typeVars, Finset.mem_union]; exact Or.inr (hTV hv a ha))
     simp only [BC.Value.expandFn, instantiateValueWithSymbols, ihv hwv σ havoid]
   case ifThenElse =>
     intro symbol left right ihl ihr hw σ havoid
-    obtain ⟨-, hl, hr⟩ := BC.Value.WellFormedL.ifThenElse_iff.mp hw
+    have hl : ∀ a ∈ left.typeVars, a ∈ Δ.names := (fun a ha => hw a (by simp [BC.Value.typeVars, ha]))
+    have hr : ∀ a ∈ right.typeVars, a ∈ Δ.names := (fun a ha => hw a (by simp [BC.Value.typeVars, ha]))
     by_cases hs : s = symbol
     · subst symbol
       cases b with

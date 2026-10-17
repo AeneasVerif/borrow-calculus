@@ -361,10 +361,9 @@ theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       have hold := hp.read_at_output.weak_value hb
       have hbot : (Value.bot none τBot).WeakWellFormed D Δ := by
         show BC.Value.WellFormed D Δ.toBC τBot
-        /- RULE-CHANGE REQUEST R-B2 (reports/par-B-journal.md): `τBot` is only known to be compatible
-           with the moved value's view (hence `WellFormedL`); the weak invariant now
-           also requires it to be closed. -/
-        sorry
+        exact BC.Value.WellFormed.iff_closed_L.mpr
+          ⟨(hcompat.closed_iff hD).mp hold.toBC_closed,
+            (BC.Compat.wellFormedL_iff hD hcompat).mp hold.toBC⟩
       have hcomp : BC.Compat D v.toBC (Value.bot none τBot).toBC := by
         simp only [Value.toBC]
         exact hcompat.trans (BC.Compat.bot rfl (.refl rfl)).symm

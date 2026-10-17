@@ -434,13 +434,6 @@ theorem OutcomeCallerFrame.of_return_mem {Pv : Value → Prop} {Ω Ω_m Ω_r Ω_
   · exact Or.inl ht
   · exact Or.inr ⟨u_mid, P, v, ht, hv, hwr⟩
 
-/-- No hard head survives in a value whose erased view is valid. -/
-theorem ErasedValid.noHardPendingIn {Γ : BC.LftCtx} {v : Value}
-    (h : v.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ) :
-    v.NoHardPendingIn Γ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-  sorry
-
 end BorrowCheck.LLBCA.Call
 
 end

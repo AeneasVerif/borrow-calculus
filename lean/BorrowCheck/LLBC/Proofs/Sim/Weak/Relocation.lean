@@ -266,12 +266,7 @@ theorem EnvWrite.weak_extract
     (Env.consAnon v Ω').WeakWellFormed D Δ Γ := by
   have hv := hs.read hr
   have hτ : BC.Value.WellFormed D Δ.toBC τ := BC.Value.WellFormed.iff_closed_L.mpr
-    ⟨by
-      /- GAP (RULE-CHANGE REQUEST R-B2, reports/par-B-journal.md): the left-behind
-         annotation `τ` is only `Compat` with the moved value, which says nothing about
-         its lifetimes, so it may contain a dangling bound lifetime; the weak invariant
-         now asks it to be closed. -/
-      sorry, (BC.Compat.wellFormedL_iff hs.declsWf hc).mp hv.toBC⟩
+    ⟨(hc.closed_iff hs.declsWf).mp hv.toBC_closed, (BC.Compat.wellFormedL_iff hs.declsWf hc).mp hv.toBC⟩
   have hcompat : BC.Compat D v.toBC (Value.bot none τ).toBC := by
     simp only [Value.toBC]
     exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm

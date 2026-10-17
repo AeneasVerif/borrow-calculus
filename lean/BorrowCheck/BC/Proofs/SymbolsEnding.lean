@@ -130,13 +130,8 @@ theorem Value.Endable.substSymbolsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     {v : Value} (h : v.Endable D Δ Γ) (hD : D.WellFormed)
     (hw : v.WellFormedL D Δ) (hc : v.LCv []) (ρ : SymbolId → SymbolId) :
     (v.substSymbols ρ).Endable D Δ Γ := by
-  /- TODO(convention-fix): the namespace transports of `SymbolsSubtyping` assume
-     `Compat D τ (τ.substSymbols ρ)` for every `WellFormedL` type `τ`, but
-     `Value.WellFormedL.compat_substSymbols` now also needs `τ.LCv []` (`Compat`
-     only relates free lifetimes). Repair: weaken the section hypothesis `hρ` of
-     `SymbolsSubtyping.NamespaceTransport` to `LCv []` types and thread it. -/
-  have hρ : ∀ {Δ : TyVarCtx} {τ : Value}, τ.WellFormedL D Δ → Compat D τ (τ.substSymbols ρ) := by
-    sorry
+  have hρ : ∀ {Δ : TyVarCtx} {τ : Value}, τ.WellFormedL D Δ → τ.LCv [] →
+      Compat D τ (τ.substSymbols ρ) := fun hw hl => hw.compat_substSymbols hl ρ
   induction h with
   | lit hv =>
       subst hv

@@ -227,7 +227,12 @@ theorem subtypeBlock_substLifetimes {Δ : TyVarCtx} :
       ∀ {σ : Lifetime → Lifetime} [LftRenaming σ],
       Subtype D Δ (LftCtx.substLifetimes σ Γ)
         (Α.image (Option.map σ))
-        (τ.substLifetimes σ) (τ'.substLifetimes σ)) Γ Α τ τ' h) := by
+        (τ.substLifetimes σ) (τ'.substLifetimes σ)) Γ Α τ τ' h) ∧
+    (∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {τ : Value}
+      (h : Forgettable D Δ Γ Α inside τ), (fun Γ Α inside τ _ =>
+      ∀ {σ : Lifetime → Lifetime} [LftRenaming σ],
+      Forgettable D Δ (LftCtx.substLifetimes σ Γ)
+        (Α.image (Option.map σ)) inside (τ.substLifetimes σ)) Γ Α inside τ h) := by
   refine ⟨@SharedSubtype.rec D Δ
       (fun Γ τ τ' _ =>
       ∀ {σ : Lifetime → Lifetime} [hσ : LftRenaming σ],
@@ -264,6 +269,41 @@ theorem subtypeBlock_substLifetimes {Δ : TyVarCtx} :
       ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr
       ?fsymbolic ?fifThenElse,
     @Subtype.rec D Δ
+      (fun Γ τ τ' _ =>
+      ∀ {σ : Lifetime → Lifetime} [hσ : LftRenaming σ],
+      SharedSubtype D Δ (LftCtx.substLifetimes σ Γ)
+        (τ.substLifetimes σ) (τ'.substLifetimes σ))
+      (fun Γ p τ τ' _ =>
+      ∀ {σ : Lifetime → Lifetime} [hσ : LftRenaming σ],
+      SharedSubtypeV D Δ (LftCtx.substLifetimes σ Γ) p
+        (τ.substLifetimes σ) (τ'.substLifetimes σ))
+      (fun Γ Α τ τ' _ =>
+      ∀ {σ : Lifetime → Lifetime} [hσ : LftRenaming σ],
+      Subtype D Δ (LftCtx.substLifetimes σ Γ)
+        (Α.image (Option.map σ))
+        (τ.substLifetimes σ) (τ'.substLifetimes σ))
+      (fun Γ p τ τ' _ =>
+      ∀ {σ : Lifetime → Lifetime} [hσ : LftRenaming σ],
+      SubtypeV D Δ (LftCtx.substLifetimes σ Γ) p
+        (τ.substLifetimes σ) (τ'.substLifetimes σ))
+      (fun Γ Α inside τ _ =>
+      ∀ {σ : Lifetime → Lifetime} [hσ : LftRenaming σ],
+      Forgettable D Δ (LftCtx.substLifetimes σ Γ)
+        (Α.image (Option.map σ)) inside (τ.substLifetimes σ))
+      ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
+      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
+      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
+      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
+      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
+      ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
+      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
+      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
+      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+      ?contravariant ?invariant ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
+      ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr
+      ?fsymbolic ?fifThenElse,
+    @Forgettable.rec D Δ
       (fun Γ τ τ' _ =>
       ∀ {σ : Lifetime → Lifetime} [hσ : LftRenaming σ],
       SharedSubtype D Δ (LftCtx.substLifetimes σ Γ)
@@ -1194,16 +1234,31 @@ theorem Subtype.fnPtr_of_ctxLe {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ'' : LftCtx}
     rw [← hρext]
     exact LftLe.substLifetimes ρ (hext.lftLe (hsat c₀ hc₀))
   · intro k hk
-    have h := (subtypeBlock_substLifetimes (D := D) (Δ := Δ)).2 (hargs k hk _ hext)
+    have h := (subtypeBlock_substLifetimes (D := D) (Δ := Δ)).2.1 (hargs k hk _ hext)
       (σ := ρ)
     rw [hρext, hopen _ (fun y hy => hfix₁ y (hτs₁ _ (List.getElem_mem (by omega)) y hy)),
       hopen _ (fun y hy => hfix₀ y (hτs₀ _ (List.getElem_mem hk) y hy)),
       Finset.image_empty] at h
     exact h
-  · have h := (subtypeBlock_substLifetimes (D := D) (Δ := Δ)).2 (hret _ hext) (σ := ρ)
+  · have h := (subtypeBlock_substLifetimes (D := D) (Δ := Δ)).2.1 (hret _ hext) (σ := ρ)
     rw [hρext, hopen _ (fun y hy => hfix₀ y (hτ₀ y hy)),
       hopen _ (fun y hy => hfix₁ y (hτ₁ y hy)), Finset.image_empty] at h
     exact h
+
+/-- Shared subtyping is invariant under renaming along a permutation. -/
+theorem SharedSubtype.substLifetimesR {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {τ τ' : Value} (σ : Lifetime → Lifetime) [LftRenaming σ]
+    (h : SharedSubtype D Δ Γ τ τ') :
+    SharedSubtype D Δ (LftCtx.substLifetimes σ Γ) (τ.substLifetimes σ) (τ'.substLifetimes σ) :=
+  (subtypeBlock_substLifetimes (D := D) (Δ := Δ)).1 h
+
+/-- Forgettability is invariant under renaming along a permutation. -/
+theorem Forgettable.substLifetimesR {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {inside : Bool} {τ : Value} (σ : Lifetime → Lifetime) [LftRenaming σ]
+    (h : Forgettable D Δ Γ Α inside τ) :
+    Forgettable D Δ (LftCtx.substLifetimes σ Γ) (Α.image (Option.map σ)) inside
+      (τ.substLifetimes σ) :=
+  (subtypeBlock_substLifetimes (D := D) (Δ := Δ)).2.2 h
 
 end BorrowCheck.BC
 

@@ -286,7 +286,7 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
         (BC.Value.substFunDecl f_d lγ τs_i f_d.output).WellFormed D Δ.toBC ∧
         BC.Subtype D Δ.toBC (Γ.freshBelow γ) ∅
           (BC.Value.substFunDecl f_d lγ τs_i f_d.output) τ_out) ∧
-      BC.CallWF D Δ.toBC (BC.LftLiveNonempty Γ) τ_out := by
+      BC.CallWF D Δ.toBC BC.LftLiveNonempty Γ τ_out := by
   /- TODO(HR, B18): the `∅ ↦ γ` instantiation of the signature at the arguments
      `κ^?⃗` of the function-pointer well-formedness opened at `α?⃗` needs the
      opening of shared subtyping between function-pointer types (contravariant

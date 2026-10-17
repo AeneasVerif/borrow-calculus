@@ -28,11 +28,7 @@ theorem Value.materialize_activatedResLoan
   have hcomp := hle.toCompatRec hD hw'
   have hhead := hv.2.1
   rw [BC.Value.WellFormed.resLoan_iff] at hhead
-  have hw'' : f'.WellFormed D Δ.toBC := by
-    refine BC.Value.WellFormedL.toWF hw' ?_
-    -- CLOSEDNESS GAP (open binders): this view is only `WellFormedL`; the LLBCα invariant
-    -- now stores closed views (`BC.Value.WellFormed`). See reports/par-C-journal.md.
-    sorry
+  have hw'' : f'.WellFormed D Δ.toBC := hf'.wf_fwd hD (hw.weak hD).toBCWF
   have hhead' : (BC.Value.resLoan α p c none f').WellFormed D Δ.toBC :=
     BC.Value.WellFormed.resLoan_iff.mpr
       ⟨hhead.1, hhead.2.1.trans hcomp.symm, hhead.2.2.1, hhead.2.2.2.1, hw'', hhead.2.2.2.2.2⟩
@@ -1279,11 +1275,7 @@ theorem Value.cyclicSnapshot_wellFormed_of
                   have hpw' : BC.Value.WellFormed D Δ.toBC
                       (bases.erase ((b.cyclicSnapshot bases true Α).toBC.currentIdx bases.ctx Α)
                         c p) := by
-                    refine BC.Value.WellFormedL.toWF hpw ?_
-                    -- CLOSEDNESS GAP (open binders): the erased current view `c` of the
-                    -- snapshot image is only `WellFormedL` here; closedness would follow
-                    -- from the closedness of BC images of well-formed LLBCα values.
-                    sorry
+                    exact hpc.wf_bwd hD hh.2.2.1
                   exact BC.Value.WellFormed.resBorrow_iff.mpr
                     ⟨hpc, hpw', hh.2.2.1, hh.2.2.2.1, hh.2.2.2.2⟩
   | lit l | mutLoan vis ℓ α₀ α τ_f τs | fnPtr => exact hv
@@ -1306,12 +1298,8 @@ theorem Value.cyclicSnapshot_wellFormed_of
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       have hwBase := (hb [] vis ℓ Α_c α τ_f τs (.base rfl rfl)).1
       have hview := (hb.cmlView (.base rfl rfl)).1
-      have hwBase' : (bases ℓ).WellFormed D Δ.toBC := by
-        refine BC.Value.WellFormedL.toWF hwBase ?_
-        -- CLOSEDNESS GAP (open binders): `Value.SnapshotBounds.cml` records only the
-        -- `WellFormedL` part of the cyclic base (a BC image of a well-formed payload),
-        -- while the LLBCα invariant stores closed views. See reports/par-C-journal.md.
-        sorry
+      have hwBase' : (bases ℓ).WellFormed D Δ.toBC :=
+        (hb [] vis ℓ Α_c α τ_f τs (.base rfl rfl)).2.wf_bwd hD hv.2.2.2.1
       have hwl := hview.wellFormed (Δ := Δ.toBC) hD hwBase'
       refine ⟨hv.1, hv.2.1, subtypeSequence.replicate_of hview.sound τs.length,
         hwBase', ?_⟩

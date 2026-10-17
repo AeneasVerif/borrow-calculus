@@ -4,6 +4,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Weak.Operands
 public import BorrowCheck.LLBC.Proofs.Sim.Statement.ExecutionPreservation
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.FreshReserved
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.WrapClosedCycles
+public import BorrowCheck.BC.Proofs.SigWellFormed
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -60,17 +61,13 @@ theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 
 /-- The instantiated signature of a function pointer created by `Rv-FnPtr` is well formed
     and closed. -/
-theorem fnPtr_sig_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx}
+theorem fnPtr_sig_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {f : String} {f_d : BC.FunDecl} {κs : List BC.LftVar} {τs : List BC.Value}
     {βs : List Lifetime} (hD : D.WellFormed) (hf : D.HasFunDecl f f_d)
-    (hlα : κs.length = f_d.lifetimes.length) (hlτ : τs.length = f_d.typeVars.length)
-    (hκ : ∀ κ ∈ κs, BC.LftLiveNonempty Γ' (BC.LftVar.openFree (βs.map some) κ))
+    (hlτ : τs.length = f_d.typeVars.length)
     (hwτ : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) :
-    (f_d.sig βs (BC.LftVar.openFreeList (βs.map some) κs) τs).WellFormed D Δ.toBC := by
-  /- TODO(fnptr): needs the signature lemmas for the closed-binder `FunDecl.sig`
-     (well-formedness and closedness of `closeBody` of `substDecl`), not available yet
-     (journal: missing fnPtr-core infrastructure). -/
-  sorry
+    (f_d.sig βs (BC.LftVar.openFreeList (βs.map some) κs) τs).WellFormed D Δ.toBC :=
+  BC.FunDecl.sig_wellFormed hD hf βs _ hlτ hwτ
 
 theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
@@ -86,12 +83,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       subst hv
       have hvc := hp.read_at_output.weak_value hb
       have htp : tp.WellFormed D Δ.toBC := BC.Value.WellFormed.iff_closed_L.mpr
-        ⟨(by
-          /- GAP (RULE-CHANGE REQUEST R-B2, reports/par-B-journal.md): `Rv-MutBorrow` relates
-             the annotation `τ` to the borrowed value only up to `Compat`/validity, which constrain
-             neither bottom contents nor layout arguments; nothing makes it closed, while
-             the weak invariant now stores closed views. -/
-          sorry),
+        ⟨(hcompat.closed_iff hD).mpr hvc.toBC_closed,
           (BC.Compat.wellFormedL_iff hD hcompat).mpr hvc.toBC⟩
       have hnew : (Value.mutLoan true ℓ α α tp []).WeakWellFormed D Δ :=
         ⟨htp, by simp⟩
@@ -105,20 +97,10 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       subst hv
       have hvc := hp.read_at_output.weak_value hb
       have htp : tp.WellFormed D Δ.toBC := BC.Value.WellFormed.iff_closed_L.mpr
-        ⟨(by
-          /- GAP (RULE-CHANGE REQUEST R-B2, reports/par-B-journal.md): `Rv-ResBorrow` relates
-             the annotation `τ_p` to the borrowed value only up to `Compat`/validity, which constrain
-             neither bottom contents nor layout arguments; nothing makes it closed, while
-             the weak invariant now stores closed views. -/
-          sorry),
+        ⟨(hpc.closed_iff hD).mpr hvc.toBC_closed,
           (hpc.wellFormedL_iff hD).mpr hvc.toBC⟩
       have htf : tf.WellFormed D Δ.toBC := BC.Value.WellFormed.iff_closed_L.mpr
-        ⟨(by
-          /- GAP (RULE-CHANGE REQUEST R-B2, reports/par-B-journal.md): `Rv-ResBorrow` relates
-             the annotation `τ_f` to the borrowed value only up to `Compat`/validity, which constrain
-             neither bottom contents nor layout arguments; nothing makes it closed, while
-             the weak invariant now stores closed views. -/
-          sorry),
+        ⟨(hpf.closed_iff hD).mp htp.closed,
           (hpf.wellFormedL_iff hD).mp htp.toL⟩
       have hnew : (Value.resLoan true ℓ α (some α) tp vc true β β tf []).WeakWellFormed D Δ :=
         ⟨hvc, hpc.symm, hpf, htp, htf, by simp⟩
@@ -185,7 +167,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         exact .refl rfl
       have hwfn : τ_fn.WellFormed D Δ.toBC := by
         rw [hsig, BC.DeclCtx.HasFunDecl.fnSig_eq hf]
-        exact fnPtr_sig_wellFormed hD hf hlα hlτ hκ hwτ
+        exact fnPtr_sig_wellFormed hD hf hlτ hwτ
       exact WeakOperands.bindings_cons hb ⟨hwτ, hwfn, _, hf,
         ⟨_, _, by simpa only [BC.LftVar.openFreeList, List.length_map] using hlα, hc⟩, hlτ,
         .refl rfl, hwfn⟩

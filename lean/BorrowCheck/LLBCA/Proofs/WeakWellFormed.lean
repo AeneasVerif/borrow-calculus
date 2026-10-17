@@ -382,13 +382,13 @@ termination_by sizeOf vs
 
 end
 
-private theorem lftClosed_coe (α : Option Lifetime) :
+theorem lftClosed_coe (α : Option Lifetime) :
     BC.LftVar.ClosedIn [] (do let a ← α; pure (BC.LftVar.free a)) := by
   cases α with
   | none => trivial
   | some a => trivial
 
-private theorem lftClosed_coes (αs : List (Option Lifetime)) :
+theorem lftClosed_coes (αs : List (Option Lifetime)) :
     ∀ x ∈ (do let a ← αs; pure (BC.LftVar.ofOpt a)), BC.LftVar.ClosedIn [] x := by
   intro x hx
   simp only [List.bind_eq_flatMap, List.pure_def, List.mem_flatMap, List.mem_singleton] at hx
@@ -397,7 +397,7 @@ private theorem lftClosed_coes (αs : List (Option Lifetime)) :
   | none => trivial
   | some a => trivial
 
-private theorem latestFuture_closed {τ_f : BC.Value} {τs : List BC.Value}
+theorem latestFuture_closed {τ_f : BC.Value} {τs : List BC.Value}
     (hf : τ_f.Closed) (hs : ∀ τ ∈ τs, τ.Closed) : (latestFuture τ_f τs).Closed := by
   induction τs generalizing τ_f with
   | nil => exact hf
@@ -418,7 +418,7 @@ theorem weak_latestFutureWF {D : BC.DeclCtx} {Δ : TyVarCtx}
   have h := weak_latestFuture hf.toL (fun τ hτ => ⟨(hs τ hτ).1.toL, (hs τ hτ).2⟩)
   ⟨BC.Value.WellFormed.iff_closed_L.mpr ⟨weak_latestFuture_closed hf hs, h.1⟩, h.2⟩
 
-private theorem values_closedIn_of_mem {τs : List BC.Value}
+theorem values_closedIn_of_mem {τs : List BC.Value}
     (h : ∀ τ ∈ τs, τ.Closed) : BC.Values.ClosedIn [] τs := by
   induction τs with
   | nil => trivial

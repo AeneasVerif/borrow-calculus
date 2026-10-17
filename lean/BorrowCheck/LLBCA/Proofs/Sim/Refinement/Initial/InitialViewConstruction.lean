@@ -52,14 +52,7 @@ theorem Write.initial_wellFormed
       subst_vars
       have heq := hread.det (.base rfl rfl)
       rw [← heq] at hsrc
-      have hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀ := by
-        refine BC.Value.WellFormedL.toWF ((hsub.wellFormedL_iff hD).mpr hsrc.2.2.1.toL) ?_
-        -- CLOSEDNESS GAP (open binders): the new initial view `τ'₀` is only known to be a
-        -- shared subtype of the closed view `τ₀`; shared subtyping does not preserve
-        -- closedness (e.g. the annotation of `SharedSubtype-Bot` is arbitrary up to
-        -- compatibility), while the LLBCα invariant stores closed (`BC.Value.WellFormed`)
-        -- views. Needs `τ'₀.Closed` from the caller.
-        sorry
+      have hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀ := hsub.wf_bwd hD hsrc.2.2.1
       exact ⟨hsrc.1, BC.SharedSubtype.transRule hsub hsrc.2.1,
         hnewwf, hsrc.2.2.2⟩
   | var hv hPi hout hw ih =>

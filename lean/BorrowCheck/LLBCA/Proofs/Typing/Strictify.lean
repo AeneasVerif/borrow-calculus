@@ -213,8 +213,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | deadMutBorrow | deadShrBorrow =>
           exact ⟨hw, fun Λ => .refl rfl⟩
       | fnPtr f τs τ_fn τ_fn_0 =>
-        -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-        sorry
+          exact ⟨Value.WellFormed.fnPtr_toStrict hD hw hl, fun Λ => .refl rfl⟩
       | cyclicResLoan =>
           exact ⟨⟨hw.1, hw.2.1, hw.2.2.1, hi, hw.2.2.2.2⟩, fun Λ => .refl rfl⟩
       | mutBorrow ℓ α₀ α p₀ p c =>

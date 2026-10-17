@@ -169,20 +169,42 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
         (hread.append (.shrLoan rfl rfl (.base rfl rfl))) (π ++ [PathElem.loan])
       exact ⟨vis, transparent, π', .enterSharedLoan rfl (by decide) hp⟩
   | mutLoan hs hl hm hi | virtualMutLoan hs hl hm hi =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hs
+      subst heq
+      have hall := hwf.allLive_of_envRead hread
+      have hnotDead : ¬ BC.LftDead _ _ :=
+        fun hd => (BC.LftDead.leDead hd hl).not_live hall.1
+      exact (BC.SharedSubtype.usableMutLoan_not_copy hnotDead hi
+        (.symbolic rfl) (.symbolic rfl rfl)).elim
   | cyclicMutLoan hs hm hi =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hs
+      subst heq
+      exact (sharedView_not_copyable hwf hclosed hacyc hread hm hi
+        (.symbolic rfl) (.symbolic rfl)).elim
   | resBorrow hs ha hb hm hc hi =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hs
+      subst heq
+      have hall := hwf.allLive_of_envRead hread
+      have hnotDead : ¬ BC.LftDead _ _ :=
+        fun hd => (BC.LftDead.leDead hd ha).not_live hall.1
+      exact ((SharedReservedRoot.resBorrow (current := .tuple []) hnotDead hi).copy
+        (Δc := Δ.toBC) (.symbolic rfl) (.symbolic rfl rfl)).elim
   | resLoan hs ha hb hc hi hm hj ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hs
+      subst heq
+      have hall := hwf.allLive_of_envRead hread
+      have hnotDead : ¬ BC.LftDead _ _ :=
+        fun hd => (BC.LftDead.leDead hd hb).not_live hall.2.2.1
+      exact ((SharedReservedRoot.resLoan hnotDead hj).copy
+        (Δc := Δ.toBC) (.symbolic rfl) (.symbolic rfl rfl)).elim
   | cyclicResLoan hs hb hm hi =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      subst hs
+      subst heq
+      have hall := hwf.allLive_of_envRead hread
+      have hnotDead : ¬ BC.LftDead _ _ :=
+        fun hd => (BC.LftDead.leDead hd hb).not_live hall.1
+      exact (BC.SharedSubtype.usableMutLoan_not_copy hnotDead hi
+        (.symbolic rfl) (.symbolic rfl rfl)).elim
 
 theorem shared_symbolic_singleton_place {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {p : BC.Place} {π ρ : Path} {v : Value}
@@ -598,8 +620,22 @@ private theorem conditional_write_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hbindings : ∀ q ∈ Ω'.bindings, Value.WellFormed D Δ Γ ∅ q.2 := by
     cases hw with
     | @base old out hlook hwrite he =>
-      -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-      sorry
+        cases Option.some.inj (hlook.symm.trans hl)
+        subst Ω'
+        obtain ⟨q, hq, he⟩ := Option.map_eq_some_iff.mp hl
+        obtain ⟨binder, root'⟩ := q
+        change root' = root at he
+        subst root'
+        have hrw := hwf.bindingsWf (binder, root) (List.mem_of_getElem? hq)
+        have hcw := hrw.mutRead hc
+        have hnew : (Value.ifThenElse s b current τ τ).WellFormed D Δ Γ ∅ :=
+          ⟨hcw, hτ, hcompat, .refl rfl, hτ⟩
+        have hshape : (Value.ifThenElse s b current τ τ).toBC.shape = current.toBC.shape := by
+          cases b with
+          | false => simpa only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Value.shape] using hcompat.toShape.symm
+          | true => simp only [Value.toBC, ↓reduceIte, BC.Value.shape]
+        exact update_forall (P := fun v => Value.WellFormed D Δ Γ ∅ v) hq hwf.bindingsWf
+          (hrw.write_pres hwrite hc hnew hshape hn hu hwf.declsWf)
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
