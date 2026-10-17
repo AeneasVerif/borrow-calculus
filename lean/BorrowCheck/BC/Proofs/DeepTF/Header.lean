@@ -123,7 +123,7 @@ theorem SubstHdrD.lftAt (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {Γ' :
 theorem SubstHdrD.compat (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {g : Value}
     (hg : g.WellFormed D T_d.boundTyVarCtx) :
     Compat D (g.substDecl T_d (αs.map LftVar.ofOpt) τs) (g.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
-  Value.compat_substDecl hdr.wf hg (Value.WellFormed.arityOk hg)
+  Value.compat_substDecl hdr.wf hg
 
 theorem SubstHdrD.wfInst (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {g : Value}
     (hg : g.WellFormed D T_d.boundTyVarCtx) : (g.substDecl T_d (αs.map LftVar.ofOpt) τs).WellFormedL D Δ :=

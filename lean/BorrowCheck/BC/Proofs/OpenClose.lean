@@ -1544,11 +1544,14 @@ theorem Value.mapOptLifetimes_const_mapOptLifetimesNoLayout (g : Option Lifetime
 /-- `Value.WellFormedL.mapOptLifetimes_iff` for the map outside the layout
     annotations: both have the same erasure of their free lifetimes. -/
 theorem Value.WellFormedL.mapOptLifetimesNoLayout_iff {D : DeclCtx} (hD : D.WellFormed)
-    {Δ : TyVarCtx} (g : Option Lifetime → Option Lifetime) (τ : Value) :
+    {Δ : TyVarCtx} (g : Option Lifetime → Option Lifetime) (τ : Value)
+    (hc : τ.Closed := by lcv_close) :
     (τ.mapOptLifetimesNoLayout g).WellFormedL D Δ ↔ τ.WellFormedL D Δ := by
-  rw [← Value.WellFormedL.mapOptLifetimes_iff hD (τ.mapOptLifetimesNoLayout g) (fun _ => none),
+  have hc' : (τ.mapOptLifetimesNoLayout g).Closed := Value.closed_of_eraseFree_eq
+    (Value.mapOptLifetimes_const_mapOptLifetimesNoLayout g τ) hc
+  rw [← Value.WellFormedL.mapOptLifetimes_iff hD (τ.mapOptLifetimesNoLayout g) (fun _ => none) hc',
     Value.mapOptLifetimes_const_mapOptLifetimesNoLayout,
-    Value.WellFormedL.mapOptLifetimes_iff hD]
+    Value.WellFormedL.mapOptLifetimes_iff hD _ _ hc]
 
 /-- A layout-preserving lifetime map does not change the shape. -/
 theorem Value.shape_mapOptLifetimesNoLayout (g : Option Lifetime → Option Lifetime) (τ : Value) :

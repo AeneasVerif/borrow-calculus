@@ -80,31 +80,36 @@ theorem Value.WellFormedL.cons_transport {D : DeclCtx} {δ : TyVarCtx}
     {T : String} {n : Nat}
     {ts ts' vs vs' : List Value} (hD : D.WellFormed)
     (hw : (Value.cons T n ts vs).WellFormedL D δ)
+    (hc : (Value.cons T n ts vs).Closed)
     (hh : List.Forall₂ (Compat D) ts ts')
     (hv : List.Forall₂ (Compat D) vs vs') :
     (Value.cons T n ts' vs').WellFormedL D δ := by
   obtain ⟨hargs, ⟨T_d, hd, ht, hn, hlen, hfields⟩, hvalues⟩ :=
     Value.WellFormedL.cons_iff.mp hw
-  have hargs' : ∀ t ∈ ts', t.WellFormedL D δ := by
+  have hcts : ∀ t ∈ ts, t.Closed := Values.LC_iff.mp hc.1
+  have hcvs : ∀ t ∈ vs, t.Closed := Values.LC_iff.mp hc.2
+  have hargs' : ∀ t ∈ ts', t.WellFormed D δ := by
     intro t hm
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
     have hi' : i < ts.length := by simpa only [hh.length_eq] using hi
-    exact ((hh.get hi' hi).wellFormedL_iff hD).mp (hargs _ (List.getElem_mem hi'))
+    exact ((hh.get hi' hi).wellFormed_iff hD).mp
+      ((hargs _ (List.getElem_mem hi')).toWF (hcts _ (List.getElem_mem hi')))
   have hlen' : (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts').length =
       vs'.length := by
     simpa only [TypeDecl.fieldTypes, List.length_map] using hlen.trans hv.length_eq
   apply Value.WellFormedL.cons_iff.mpr
-  refine ⟨hargs', ⟨T_d, hd, ht.trans hh.length_eq, hn, hlen', ?_⟩, ?_⟩
+  refine ⟨fun t ht => (hargs' t ht).toL, ⟨T_d, hd, ht.trans hh.length_eq, hn, hlen', ?_⟩, ?_⟩
   · intro i hi hi'
     have hiv : i < vs.length := by simpa only [hv.length_eq] using hi'
     have hif : i < (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts).length := by omega
-    have ht := TypeDecl.fieldTypes_compat_of_args hD hd rfl hh.length_eq
+    have ht := TypeDecl.fieldTypes_compat_of_args hD hd ht hh.length_eq
+      (fun t ht => (hargs t ht).toWF (hcts t ht)) hargs'
       (fun j hj => hh.get hj (by rw [← hh.length_eq]; exact hj)) i hif hi
     exact ht.symm.trans ((hfields i hif hiv).trans (hv.get hiv hi'))
   · intro v hv'
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv'
     have hi₀ : i < vs.length := by simpa only [hv.length_eq] using hi
-    exact (Compat.wellFormedL_iff hD (hv.get hi₀ hi)).mp
+    exact (Compat.wellFormedL_iff hD (hv.get hi₀ hi) (hcvs _ (List.getElem_mem hi₀))).mp
       (hvalues _ (List.getElem_mem hi₀))
 
 /-- A lifetime map preserves compatibility, for closed types (compatibility only
@@ -113,7 +118,7 @@ theorem Value.compat_mapOptLifetimesRec {D : DeclCtx} {δ : TyVarCtx}
     (hD : D.WellFormed) (σ : Option Lifetime → Option Lifetime) {τ : Value}
     (hw : τ.WellFormedL D δ) (hc : τ.Closed) (hc' : (τ.mapOptLifetimes σ).Closed) :
     Compat D τ (τ.mapOptLifetimes σ) :=
-  Compat.ofShapeRec hw ((Value.WellFormedL.mapOptLifetimes_iff hD τ σ).mpr hw) hc hc'
+  Compat.ofShapeRec hw ((Value.WellFormedL.mapOptLifetimes_iff hD τ σ hc).mpr hw) hc hc'
     (Value.shape_mapOptLifetimes σ τ).symm
 
 end BorrowCheck.BC

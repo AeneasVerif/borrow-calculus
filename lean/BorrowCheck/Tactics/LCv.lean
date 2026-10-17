@@ -7,8 +7,9 @@ public meta section
 /-!
 # Closing local-closedness goals
 
-`lcv_close` proves a goal `Value.LCv A τ`, `Values.LCv A τs` or `LftVar.Closed α`
-from the local hypotheses about enclosing values. The hypotheses are unfolded
+`lcv_close` proves a goal `Value.LCv A τ`, `Values.LCv A τs`, `Value.ClosedIn A τ`,
+`Value.Closed τ` or `LftVar.Closed α` from the local hypotheses about enclosing values
+(closedness, validity, and BC well-formedness, which implies closedness). The hypotheses are unfolded
 along the constructors of their values and split into their conjuncts; the goal
 is unfolded the same way when no hypothesis matches it directly, and an element
 `τs[i]` of a list is read from `Values.LCv A τs`. It is meant as the default
@@ -22,7 +23,8 @@ open Lean Elab Meta Tactic
 
 private def lcvHeads : List Name :=
   [`BorrowCheck.BC.Value.LCv, `BorrowCheck.BC.Values.LCv,
-    `BorrowCheck.BC.Value.ClosedIn, `BorrowCheck.BC.Values.ClosedIn]
+    `BorrowCheck.BC.Value.ClosedIn, `BorrowCheck.BC.Values.ClosedIn,
+    `BorrowCheck.BC.Value.Closed]
 
 private def lcvLemmas : List Name :=
   [`BorrowCheck.BC.TypeDecl.fieldTypes_LCv, `BorrowCheck.BC.TypeDecl.fieldType_substDecl_lcv,
@@ -30,6 +32,10 @@ private def lcvLemmas : List Name :=
     `BorrowCheck.LLBCA.latestFuture_LCv,
     `BorrowCheck.LLBCA.lftVar_LC_bind, `BorrowCheck.LLBCA.lftVar_LC_ofOpt,
     `BorrowCheck.LLBCA.lftVar_LC_coe]
+
+/-- Lemmas proving a `Value.ClosedIn`/`Value.Closed` goal from the local context. -/
+private def lcvClosedLemmas : List Name :=
+  [`BorrowCheck.BC.TypeDecl.fieldTypes_getElem_closed]
 
 private def isLcvHead (e : Expr) : Bool :=
   match e.getAppFn with
@@ -77,6 +83,12 @@ private partial def lcvAtoms (fuel : Nat) (e ty : Expr) (acc : Array (Expr × Ex
   let acc := acc.push (e, ty)
   let acc ← if ty.isAppOf `BorrowCheck.BC.Value.AllValidLifetimes then
       match ← observing? (mkAppM `BorrowCheck.BC.Value.AllValidLifetimes.toLCv #[e]) with
+      | some e' => lcvAtoms (fuel - 1) e' (← inferType e') acc
+      | none => pure acc
+    else pure acc
+  -- a well-formed BC value is closed
+  let acc ← if ty.isAppOfArity `BorrowCheck.BC.Value.WellFormed 3 then
+      match ← observing? (mkAppM `BorrowCheck.BC.Value.WellFormed.closed #[ty.appArg!, e]) with
       | some e' => lcvAtoms (fuel - 1) e' (← inferType e') acc
       | none => pure acc
     else pure acc
@@ -165,6 +177,21 @@ private partial def lcvProve (fuel : Nat) (atoms : Array (Expr × Expr)) (goal :
   -- closedness lemmas, applied with the local context
   if goal.isAppOfArity `BorrowCheck.BC.Value.LCv 2 || goal.isAppOf `BorrowCheck.BC.LftVar.ClosedIn then
     for lem in lcvLemmas do
+      if (← getEnv).contains lem then
+        let m ← mkFreshExprMVar goal
+        let r ← observing? do
+          let gs ← m.mvarId!.apply (← mkConstWithFreshMVarLevels lem)
+          for g in gs do
+            unless ← g.isAssigned do
+              let gty ← instantiateMVars (← g.getType)
+              match ← lcvProve (fuel - 1) atoms gty with
+              | some p => g.assign p
+              | none => g.assumption
+          instantiateMVars m
+        if let some p := r then return some p
+  if goal.isAppOfArity `BorrowCheck.BC.Value.ClosedIn 2 ||
+      goal.isAppOfArity `BorrowCheck.BC.Value.Closed 1 then
+    for lem in lcvClosedLemmas do
       if (← getEnv).contains lem then
         let m ← mkFreshExprMVar goal
         let r ← observing? do

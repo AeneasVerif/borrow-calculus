@@ -438,7 +438,7 @@ theorem SubstHdr.compat {Γ : LftCtx} {T_d : TypeDecl}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs') {g : Value}
     (hg : g.WellFormed D T_d.boundTyVarCtx) :
     Compat D (g.substDecl T_d (αs.map LftVar.ofOpt) τs) (g.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
-  Value.compat_substDecl hdr.wf hg (Value.WellFormed.arityOk hg)
+  Value.compat_substDecl hdr.wf hg
 
 /-- Either instantiation of a well-formed declared type is recursively well
     formed in the ambient context. -/

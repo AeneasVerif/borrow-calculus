@@ -691,7 +691,7 @@ private theorem WfVariance.substDeclBoth_nodes {D : DeclCtx} {Δ : TyVarCtx} :
         simp only [Value.substDecl, TypeDecl.substLftVar_bind]
         exact SharedSubtypeV.resLoanV (hℓ.lftComp hα)
           (hℓ'.lftComp hα)
-          (Value.compat_substDecl hok hw.2.2.1 ha.1)
+          (Value.compat_substDecl hok hw.2.2.1)
           (ihc.1 hs hα hτsh hok hw.2.2.2.1 ha.2.1 hne.2.2.2.1)
           (ihf.1 hs hα hτsh hok hw.2.2.2.2.1 ha.2.2 hne.2.2.2.2)
       · intro hsh _ _ _ _ hs hα hτ hτsh hok hw ha hne
@@ -750,11 +750,11 @@ private theorem WfVariance.substDeclBoth_nodes {D : DeclCtx} {Δ : TyVarCtx} :
       · intro _ _ _ _ _ _ _ hok hwfτ haτ _
         rw [Value.WellFormed.bot_iff] at hwfτ
         simp only [Value.substDecl]
-        exact SharedSubtypeV.botV (Value.compat_substDecl hok hwfτ haτ)
+        exact SharedSubtypeV.botV (Value.compat_substDecl hok hwfτ)
       · intro _ _ _ _ _ _ _ _ _ hok hwfτ haτ _
         rw [Value.WellFormed.bot_iff] at hwfτ
         simp only [Value.substDecl]
-        exact SubtypeV.botV (Value.compat_substDecl hok hwfτ haτ)
+        exact SubtypeV.botV (Value.compat_substDecl hok hwfτ)
   | @var _ _ _ _ a i hi heq hname hle =>
       subst heq; subst hname
       refine ⟨?_, ?_⟩
@@ -970,7 +970,6 @@ private theorem WfVariance.substDeclBoth_nodes {D : DeclCtx} {Δ : TyVarCtx} :
           simp only [List.getElem_map]
           exact Value.compat_substDecl hok
             (hwfτ.1 _ (List.getElem_mem (by simpa using hj)))
-            (hArityArgs.get j (by simpa using hj))
         · intro k hk
           have hk' : k < υs.length := by simpa using hk
           simp only [List.getElem_map]
@@ -988,7 +987,6 @@ private theorem WfVariance.substDeclBoth_nodes {D : DeclCtx} {Δ : TyVarCtx} :
           simp only [List.getElem_map]
           exact Value.compat_substDecl hok
             (hwfτ.1 _ (List.getElem_mem (by simpa using hj)))
-            (hArityArgs.get j (by simpa using hj))
         · intro k hk
           have hk' : k < υs.length := by simpa using hk
           simp only [List.getElem_map]

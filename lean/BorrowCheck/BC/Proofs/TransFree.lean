@@ -1878,7 +1878,7 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       intro _ _ _ _ _ _ _ _ _ hok hwfτ haτ _
       rw [Value.WellFormed.bot_iff] at hwfτ
       simp only [Value.substDecl]
-      exact SubtypeVTF.botV (Value.compat_substDecl hok hwfτ haτ)
+      exact SubtypeVTF.botV (Value.compat_substDecl hok hwfτ)
   | @var _ _ _ _ a i hi heq hname hle =>
       subst heq; subst hname
       intro _ _ _ _ _ _ hτ _ _ _ _ _ _
@@ -1970,7 +1970,6 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         simp only [List.getElem_map]
         exact Value.compat_substDecl hok
           (hwfτ.1 _ (List.getElem_mem (by simpa using hj)))
-          (haτs.get j (by simpa using hj))
       · intro k hk
         simp only [List.getElem_map]
         exact ihf k (by simpa using hk) hs hα hτ hτsh hsh hok

@@ -355,7 +355,11 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hheaderWf : BC.Value.WellFormedL D Δ.toBC
           (.adt T ((αs'?.getD (List.replicate Td.lifetimes.length none)).map BC.LftVar.ofOpt) ts') :=
         by
-          have h := (hheader.wellFormedL_iff hD).mp (by rw [coeLft_eq_map]; exact hheaderSrc)
+          have h := (hheader.wellFormedL_iff hD (by
+            rw [coeLft_eq_map]
+            exact ⟨fun _ hα => BC.LftVar.closed_of_mem_map_ofOpt hα,
+              BC.Values.LC_iff.mpr (fun t h => (hargsWf t h).closed t)⟩)).mp
+            (by rw [coeLft_eq_map]; exact hheaderSrc)
           rwa [coeLft_eq_map] at h
       have hargsWf' : ∀ t ∈ ts', BC.Value.WellFormed D Δ.toBC t := by
         intro t hmem
