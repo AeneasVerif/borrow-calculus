@@ -729,7 +729,7 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases heq
           rcases hrel with ⟨hh, hr⟩
           cases hh
-          exact .shrBorrow rfl hσ hge (.transRule hr hs)
+          exact .shrBorrow rfl hσ hge (.transRule (hr.mono (LftCtx.le_killGhosts _)) hs)
       case h_17 =>
           cases hrel
           exact .shrBorrow rfl hσ hge hs

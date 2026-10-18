@@ -21,10 +21,20 @@ theorem Forgettable.inside_empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.Lf
     hb.change_alpha (fun _ _ => Or.inl rfl)
   exact (Forgettable.of_toBC hD hw hval rfl hb').change_alpha (fun _ _ => Or.inl rfl)
 
+/-- Forgettability (at `inside = true`, empty `Α`) is inherited along a read.
+
+    Restricted to environments whose cyclic mutable borrows retain forgettable
+    contents (`hcmb`): the invariant types that content in `Γ^ghost` only (it is
+    anchored on the frozen `v_c`, see `reports/ghost-f2f3-design.md` §4 (a)), so
+    its `Γ`-level forget judgement does not follow from `Value.WellFormed`. -/
 theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
+    (hcmb : ∀ {π' : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π' (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      BC.Forgettable D Δ.toBC Γ ∅ true v_c.toBC)
     {π : Path} {source target : Value} {P : PathElems}
     (henv : EnvRead Ω π source)
     (hf : Forgettable D Δ Γ ∅ true source)
@@ -82,10 +92,8 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | cyclicMutBorrow hv hs hc =>
           cases hv
           have hvc := (hval.read henv).2.2.2.2.2.2
-          have hbc := BC.Forgettable.of_subtypeRecV hwf.declsWf hlocal.2.2.2.1.toBC
-            hlocal.2.2.2.1.toBC_closed hlocal.2.2.1 hc
           exact ih (henv.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
-            (Forgettable.of_toBC_inside hwf.declsWf hlocal.2.2.2.1 hvc rfl hbc)
+            (Forgettable.of_toBC_inside hwf.declsWf hlocal.2.2.2.1 hvc rfl (hcmb henv))
       | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
       | mutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv
       | deadShrBorrow hv | adt hv | bot hv | resLoan hv | resBorrow hv
@@ -174,10 +182,17 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | deadShrBorrow hv | tuple hv | bot hv | shrLoan hv | resBorrow hv
       | resLoan hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
 
+/-- Under closed cycles, the promised type of a cyclic reserved borrow is forgettable.
+    Takes the same `hcmb` restriction as `Env.WellFormed.read_forgettable`, which it
+    uses to read from the matching cyclic reserved loan. -/
 theorem Env.WellFormed.crb_base_forgettable_of_closed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {ad : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω ad) {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     (hclosed : Ω.ClosedCycles)
+    (hcmb : ∀ {π' : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π' (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) →
+      BC.Forgettable D Δ.toBC Γ ∅ true v_c.toBC)
     {π_b : Path} {ℓ : LoanId} {β₀ : Lifetime} {β_b : Option Lifetime}
     {τ_f_0 τ_f τ_p : BC.Value} {τ_s : List BC.Value}
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_0 τ_f τ_p τ_s)) :
@@ -185,7 +200,7 @@ theorem Env.WellFormed.crb_base_forgettable_of_closed
   obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hl, hpre⟩ := hclosed.2 hb
   have hchild := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))
   obtain ⟨P, he, hi⟩ := hchild.read_of_prefix hb hpre
-  have hforget := hwf.read_forgettable hval hchild (hwf.crlCurrentForgettable hl) hi
+  have hforget := hwf.read_forgettable hval hcmb hchild (hwf.crlCurrentForgettable hl) hi
   obtain ⟨Α, hw⟩ := hwf.wellFormed_read hb
   cases hforget with
   | ifThenElse hv => cases hv

@@ -437,7 +437,7 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
     rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, _, hs⟩
     · exact (hn (read_shrBorrow_self rfl hzero.2)).elim
     · exact ⟨ρ, hs⟩
-  have hreserved : (Env.consAnon head Ω).ReservedPairs D Δ Γ := by
+  have hreserved : (Env.consAnon head Ω).ReservedPairs D Δ Γ.killGhosts := by
     apply hwf.toWellFormed.reservedPairs.relocate
     · intro π v hid hr
       rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, hp, hsource⟩
@@ -1682,7 +1682,7 @@ private theorem wf_consAnon_ifThenElse {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     · cases he
       exact horigin
     · exact ⟨ρ, v, σ₀, σ, hs⟩
-  have pairs : (Env.consAnon (.ifThenElse s b inner τ_i_0 τ) Ω).ReservedPairs D Δ Γ := by
+  have pairs : (Env.consAnon (.ifThenElse s b inner τ_i_0 τ) Ω).ReservedPairs D Δ Γ.killGhosts := by
     apply hwf.toWellFormed.reservedPairs.relocate
     · intro π v ho hr
       obtain ⟨ρ, _, hs⟩ := back (by

@@ -428,7 +428,7 @@ def Env.substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) : Env :=
 
     See `doc/Proofs/llbca.typ` (§ Environment subtyping). -/
 @[typst "psubenvaux" [true, true, true, true, true, true] false]
-def EnvSubtypeAux (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
+def EnvSubtypeAux (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
     Finset LoanId → List EnvElem → List EnvElem → Prop
   | _, [], [] => True
   | Λ, .binding b v :: el, .binding b' v' :: el' =>
@@ -438,7 +438,7 @@ def EnvSubtypeAux (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
   | _, _, _ => False
 
 @[typst "jsubenv" [true, true, true, true, true]]
-def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
+def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
   EnvSubtypeAux D Δ Γ Ω.loanSet Ω.elems Ω'.elems
 
 /-- `endable_source(𝒟, Δ, Γ, Α, τ)`: the BC type `τ` has an endable or
@@ -454,7 +454,9 @@ mutual
 /-- `endable_dying(𝒟, Δ, Γ, Α, v)`: every borrow of `v` whose concrete
     lifetime is dead in `Γ` can give back (`doc/Proofs/llbca.typ`,
     § Reorganizations). `Α` is threaded as in `Value.WellFormed`; BC types are
-    never entered. -/
+    never entered. The deadness guards, the filters, `endable_source` and the
+    forgettability of the content of a reserved loan are read in `Γ`, the subtyping
+    payloads in the mixed subtyping `⊢_ghost` of `Γ` (`SubtypeGhost`). -/
 @[typst "pendabledying" [true, true, true, true, true] false]
 def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (v : Value) : Prop :=
@@ -463,7 +465,7 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
   | .var _ v => v.EndableDying D Δ Γ Α
   | .tuple vs => Values.EndableDying D Δ Γ Α vs
   | .mutBorrow _ α₀ _ _ τ_p v_c =>
-      (LftDead Γ (some α₀) → BC.Subtype D Δ.toBC Γ ∅ v_c.toBC τ_p) ∧
+      (LftDead Γ (some α₀) → SubtypeGhost D Δ Γ ∅ v_c.toBC τ_p) ∧
       v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α)
   | .deadMutBorrow .. => True
   | .cyclicMutBorrow _ Α_c _ _ _ _ _ v_c => v_c.EndableDying D Δ Γ Α_c
@@ -480,16 +482,16 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
       (LftDead Γ (some α₀) →
         EndableSource D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α)
           (latestFuture τ_p τs)) ∧
-      (LftDead Γ (some β₀) → BC.Subtype D Δ.toBC Γ ∅ (latestFuture τ_p τs) τ_f)
+      (LftDead Γ (some β₀) → SubtypeGhost D Δ Γ ∅ (latestFuture τ_p τs) τ_f)
   | .activatedResBorrow _ _ _ _ v_b => v_b.EndableDying D Δ Γ Α
   | .cyclicResBorrow _ _ β₀ _ _ τ_f τ_p τs =>
       LftDead Γ (some β₀) →
-        BC.Subtype D Δ.toBC Γ ∅ (latestFuture τ_p τs) τ_f ∧
+        SubtypeGhost D Δ Γ ∅ (latestFuture τ_p τs) τ_f ∧
         EndableSource D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α)
           (latestFuture τ_p τs)
   | .resLoan res _ α₀ _ τ_p v_c _ β₀ _ τ_f τs =>
       (res = true ∧ LftDead Γ (some α₀) →
-        BC.Subtype D Δ.toBC Γ ∅ v_c.toBC τ_p ∧ Forgettable D Δ Γ ∅ true v_c) ∧
+        SubtypeGhost D Δ Γ ∅ v_c.toBC τ_p ∧ Forgettable D Δ Γ ∅ true v_c) ∧
       (LftDead Γ (some β₀) → EndableSource D Δ Γ Α (latestFuture τ_f τs)) ∧
       v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α)
   | .activatedResLoan _ _ _ _ _ v_l => v_l.EndableDying D Δ Γ Α
@@ -520,7 +522,7 @@ def Env.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) :
 
 @[rules "LLBCα rules for ending individual loans and borrows (without reflexivity and transitivity)", "ReorgEnd",
   typst "jreorgend" [true, true, true, true, true]]
-inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop where
   | deadMutBorrow : ∀ {π : Path} {α : Option Lifetime}
       {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
@@ -781,7 +783,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     rules of the judgement; here the judgement is the reflexive-transitive
     closure of the direct rules above. -/
 @[typst "jreorgend" [true, true, true, true, true]]
-def ReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+def ReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop :=
   Relation.ReflTransGen (DirectReorgEnd D Δ Γ) Ω Ω'
 
@@ -799,6 +801,13 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | freshLifetime : ∀ {α : Lifetime},
       (hfresh : Γ.fresh α) →
       Γ' = Γ.addLive α →
+      Ω' = Ω →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  /- `Reorg-FreshGhost`: as `Reorg-FreshLifetime`, and the fresh lifetime is
+     also made a ghost (`Γ ∪^ghost {α}`). -/
+  | freshGhost : ∀ {α : Lifetime},
+      (hfresh : Γ.fresh α) →
+      Γ' = Γ.addGhost α →
       Ω' = Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | addConstraint : ∀ {α β : Lifetime},
@@ -942,6 +951,7 @@ attribute [docRule "EnlargeCyclicSets"] DirectReorgEnd.enlargeCyclicSets
 
 attribute [docRule "Equiv"] DirectReorg.equiv
 attribute [docRule "FreshLifetime"] DirectReorg.freshLifetime
+attribute [docRule "FreshGhost"] DirectReorg.freshGhost
 attribute [docRule "AddConstraint"] DirectReorg.addConstraint
 attribute [docRule "CollapseLifetimes"] DirectReorg.collapseLifetimes
 attribute [docRule "SubstLifetimes"] DirectReorg.substLifetimes

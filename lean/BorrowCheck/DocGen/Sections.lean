@@ -59,6 +59,9 @@ def documentSections : List (String × List Lean.Name) :=
         ``LLBCA.Forgettable, ``LLBCA.Overwritable, ``LLBCA.Copy,
         ``LLBCA.Moveable,
         ``LLBCA.EqModComp, ``LLBCA.RawRefine,
+        /- `LLBCA.SubtypeMixedV` and `LLBCA.SharedSubtypeMixedV` are deliberately
+           omitted: the reference only introduces them as abbreviations. -/
+        ``LLBCA.SubtypeMixed, ``LLBCA.SharedSubtypeMixed,
         ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.EvalStmt, ``LLBCA.EvalBlock,
         ``BC.Value.noLifetimeFor,
         ``LLBCA.Value.EndLifetimes,

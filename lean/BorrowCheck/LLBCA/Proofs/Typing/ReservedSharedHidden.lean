@@ -55,7 +55,7 @@ theorem SharedSubtypeVT.resBorrow_mutable_view
   /- `SharedSubtype-ReservedBorrow` compares the exposed future view against the
      *pinned* field (`τ'_f ≤^& τ_f_0`); value well-formedness records the current
      future below the pin, `τ_f ≤ τ_f_0`. -/
-  have hpin : BC.SharedSubtype D Δ.toBC Γ τ_f τ_f_0 :=
+  have hpin : BC.SharedSubtype D Δ.toBC Γ.killGhosts τ_f τ_f_0 :=
     hw.2.2.2.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.2.2.2.1.toL
   have hdead : BC.LftDead Γ (some α) := hw.2.2.2.1 rfl
   exact .resBorrow rfl hw.1 hw.2.1 (latestFuture_mem τ_p τs) hpin

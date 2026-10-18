@@ -42,8 +42,8 @@ function pointer creation (where the lifetime arguments $#ov($alpha$)$ can refer
 lifetimes bound by the #kw("for")), the notation $alpha$ (and $beta$, etc.)
 designates a _free_ lifetime and the notation $alpha^?$ (and $beta^?$, etc.) an
 optional _free_ lifetime: they can not designate bound lifetimes. Bound lifetimes
-are written explicitly #lbound($d$, $i$) (or $ell^?$, when an optional lifetime may
-be bound, see @sec-bound-lifetimes); in the definitions we fully formalize in this
+are written explicitly #lbound($d$, $i$) (or $kappa$, resp. $kappa^?$, when a lifetime,
+resp. an optional lifetime, may be free or bound, see @sec-bound-lifetimes); in the definitions we fully formalize in this
 document, we always open (then eventually close) binders
 whenever we need to dive into a function pointer for that purpose.
 

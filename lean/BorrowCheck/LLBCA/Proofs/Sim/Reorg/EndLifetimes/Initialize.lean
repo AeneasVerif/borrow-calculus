@@ -55,7 +55,7 @@ private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
 
 private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     {Γ Γ' : LLBCA.LftCtx} {allowDead : Bool} {Ω : Env}
-    (hΓΓ' : BC.Ctx.Le Γ Γ')
+    (hΓΓ' : BC.Ctx.Le Γ Γ') (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
     (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen)
     (hDeadBack : allowDead = false →
       ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
@@ -87,40 +87,40 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       conditionalAgreement := h.conditionalAgreement
       sbToSl := ?_ }
   · intro p hp
-    exact (h.bindingsWf p hp).mono h.declsWf hΓΓ' hFrozenSubset hDeadBack
+    exact (h.bindingsWf p hp).mono h.declsWf hΓΓ' hg hFrozenSubset hDeadBack
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
       hborrow, hrel⟩ := h.mlToMb hread
     exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
-      hborrow, hrel.mono hΓΓ'⟩
+      hborrow, hrel.mono hg⟩
   · intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hread
     obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
       hloan, hrel⟩ := h.mbToMl hread
     exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
-      hloan, hrel.mono hΓΓ'⟩
+      hloan, hrel.mono hg⟩
   · intro π_l vis ℓ Α_c α τ_f τs hread
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, hty⟩ :=
       h.cmlToCmb hread
-    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, hty.mono hΓΓ'⟩
+    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, hty.mono hg⟩
   · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hread
     obtain ⟨π_l, vis, α, τ_f, τs, hloan, hty⟩ :=
       h.cmbToCml hread
-    exact ⟨π_l, vis, α, τ_f, τs, hloan, hty.mono hΓΓ'⟩
+    exact ⟨π_l, vis, α, τ_f, τs, hloan, hty.mono hg⟩
   · intro π res vis ℓ α₀ β₀ β α p f ts c hr
     obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb, hp, hf⟩ := h.rlToRb hr
-    exact ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb, hp.mono hΓΓ', hf.mono hΓΓ'⟩
+    exact ⟨π_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb, hp.mono hg, hf.mono hg⟩
   · intro π res_b ℓ α₀ α β₀ β p f₀ f ts hr
     obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := h.rbToRl hr
-    exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp.mono hΓΓ', hf.mono hΓΓ'⟩
+    exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp.mono hg, hf.mono hg⟩
   · intro π vis ℓ Α_c β₀ β f ts c hr
     obtain ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hr
-    exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht.mono hΓΓ', hf.mono hΓΓ'⟩
+    exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb, ht.mono hg, hf.mono hg⟩
   · intro π ℓ Α_c β₀ β f₀ f p ts hr
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := h.crbToCrl hr
-    exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht.mono hΓΓ', hf.mono hΓΓ'⟩
+    exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht.mono hg, hf.mono hg⟩
   · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
-    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono hΓΓ'⟩
+    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono hΓΓ' hg⟩
 /-- Entry into the lifetime-ending phase, given the relaxed endability of the
     named bindings directly (`Env.EndableOrNoHard`). -/
 theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
@@ -223,7 +223,7 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
        lifetimes, so the strict mode's "no dead shared loan" condition — which
        is anti-monotone in the context — does not survive the weakening, while
        at the permissive mode it is vacuous. -/
-    Env.WellFormed.mono (BC.Ctx.Le.killSet_self Γ Alpha)
+    Env.WellFormed.mono (BC.Ctx.Le.killSet_self Γ Alpha) (LftCtx.killGhosts_le_killSet Γ Alpha)
       hfrozenSubset
       (fun hmode => absurd hmode (by simp))
       (fun hlookup => hallFrozen (hwf.tyVarsWf.frozen hlookup))

@@ -420,7 +420,7 @@ private theorem activation_foreign_borrow {π : Path} {v : Value} {k : LoanId}
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
     (hcurrent : HasType D Δ Γ ∅ current p_b)
-    (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l) : Ω'.ReservedPairs D Δ Γ := by
+    (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l) : Ω'.ReservedPairs D Δ Γ.killGhosts := by
   have htype : HasType D Δ Γ ∅ cut p_b := by simpa only [HasType, hto] using hcurrent
   constructor
   · intro π reserved visible k a₀ b₀ b a p f ts c hr

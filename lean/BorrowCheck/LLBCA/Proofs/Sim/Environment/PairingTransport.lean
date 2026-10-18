@@ -56,7 +56,7 @@ structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
       HasType D Δ Γ ∅ v_c p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f_l
 
 theorem Env.WellFormed.reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
-    {Ω : Env} {ad : Bool} (h : Ω.WellFormed D Δ Γ ad) : Ω.ReservedPairs D Δ Γ :=
+    {Ω : Env} {ad : Bool} (h : Ω.WellFormed D Δ Γ ad) : Ω.ReservedPairs D Δ Γ.killGhosts :=
   ⟨h.rlToRb, h.rbToRl, h.crlToCrb, h.crbToCrl⟩
 
 theorem Env.ReservedPairs.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

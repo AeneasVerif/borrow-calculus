@@ -65,3 +65,20 @@
 // `BC.Path.Disjoint`. The reference writes `disjoint(π_b, π_l)` inline in
 // `ReorgEnd-MutableBorrow-Kill` and friends, with no helper of its own.
 #let pdisjoint(a, b) = $#box[#raw("disjoint")$(#a, #b)$]$
+
+// Mixed judgements. The reference passes the set `G` of `⊢_G` as the named argument
+// `g:`, and omits it for `⊢_ghost` (the instance at `G = Γ.ghosts`); the Lean
+// judgements take `G` positionally after `Γ`, and their instances at `Γ.ghosts` omit it.
+#let with-g(f, k, args) = {
+  let p = args.pos()
+  if p.len() == k + 1 {
+    f(..p.slice(0, 3), ..p.slice(4), g: p.at(3))
+  } else {
+    f(..args)
+  }
+}
+#let jssubmixed(..args) = with-g(helpers.jssubmixed, 5, args)
+#let jsubmixed(..args) = with-g(helpers.jsubmixed, 6, args)
+#let vssubmixed(..args) = with-g(helpers.vssubmixed, 6, args)
+#let vsubmixed(..args) = with-g(helpers.vsubmixed, 6, args)
+#let phas_type_mixed(..args) = with-g(helpers.phas_type_mixed, 6, args)

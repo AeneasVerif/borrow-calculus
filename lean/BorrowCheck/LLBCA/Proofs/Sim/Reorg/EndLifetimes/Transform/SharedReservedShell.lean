@@ -103,7 +103,7 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
     (h : Value.SharedTransform D Δ Γ source target)
     (hs : (s.wrap source).WellFormed D Δ Γ Α true)
     (ht : (s.wrap target).WellFormed D Δ Γ Α true) :
-    ∀ {Γ' : LftCtx} {τ}, BC.Ctx.Le Γ Γ' →
+    ∀ {Γ' : LftCtx} {τ}, LftCtx.ViewLe Γ Γ' →
       SharedSubtypeVT D Δ Γ' (s.wrap source) τ →
       SharedSubtypeVT D Δ Γ' (s.wrap target) τ := by
   intro Γ' τ hΓ hv
@@ -152,7 +152,7 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
   | bot hτ hcomp => exact .bot hτ (hc hcomp)
   | mutLoanRight hτ hi =>
       exact .mutLoanRight hτ (s.sharedView hD h hs ht
-        (hΓ.trans (BC.Ctx.Le.kill_self Γ' _)) hi)
+        (hΓ.trans (LftCtx.ViewLe.kill_self Γ' _)) hi)
   | shrLoanRight hτ hi =>
       exact .shrLoanRight hτ (s.sharedView hD h hs ht hΓ hi)
   | resLoanDeadRight hτ hd hp hf hi =>
@@ -193,7 +193,7 @@ theorem Value.SharedTransform.reservedShell {D Δ Γ source target Α}
     | base hp hv =>
         subst out
         exact ⟨s.wrap target, π, .base hp rfl,
-          fun _ => ⟨⟨Α, ht⟩, s.sharedView hD h hs ht (BC.Ctx.Le.refl Γ)⟩⟩
+          fun _ => ⟨⟨Α, ht⟩, s.sharedView hD h hs ht (LftCtx.ViewLe.refl Γ)⟩⟩
     | enterReservedLoan hv hk hi =>
         cases s with
         | loan =>

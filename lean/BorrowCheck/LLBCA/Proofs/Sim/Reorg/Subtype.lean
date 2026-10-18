@@ -1044,7 +1044,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : En
         hwf.bindingsWf (b, v) (List.mem_of_getElem? hget)
       have hmut_v : v.MutLoanLinked D Δ Γ :=
         hwt_v.mutLoanLinked
-      have hborrow_v : v.MutBorrowLinked D Δ Γ Ω :=
+      have hborrow_v : v.MutBorrowLinked D Δ Γ.killGhosts Ω :=
         hwf.mutBorrowLinked_of_envRead hread
       have hshared_v : v.SharedBorrowLinked D Δ Γ Ω :=
         hwf.sharedBorrowLinked_of_envRead hread
@@ -1145,7 +1145,7 @@ private theorem retargetBindingsIdAux {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : 
         hwf.bindingsWf (b, v) (List.mem_of_getElem? hget)
       have hmut_v : v.MutLoanLinked D Δ Γ :=
         hwt_v.mutLoanLinked
-      have hborrow_v : v.MutBorrowLinked D Δ Γ Ω :=
+      have hborrow_v : v.MutBorrowLinked D Δ Γ.killGhosts Ω :=
         hwf.mutBorrowLinked_of_envRead hread
       have hshared_v : v.SharedBorrowLinked D Δ Γ Ω :=
         hwf.sharedBorrowLinked_of_envRead hread
@@ -2059,7 +2059,7 @@ private theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}
       (v_c' : Value),
       EnvRead Ω' π_b'
         (.mutBorrow ℓ α_b₀ α_b' τ_p_0' τ_p' v_c') ∧
-      relatedMutb D Δ Γ α_l₀ α_b₀
+      relatedMutb D Δ Γ.killGhosts α_l₀ α_b₀
         τ_f τ_p' := by
   obtain ⟨π_l, vis, α_l, τs, hloan, hposLoan,
       hbranchesLoan, _, _⟩ :=
@@ -2074,7 +2074,7 @@ private theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}
   exact ⟨π_b', α_b₀, α_b', τ_p_0, τ_p', v_c', hborrow',
     hrelated.1,
     BC.Subtype.trans
-      hpromise hrelated.2⟩
+      (hpromise.mono (LftCtx.le_killGhosts Γ)) hrelated.2⟩
 
 private theorem BindingRetargets.mbToMlData (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
@@ -2089,7 +2089,7 @@ private theorem BindingRetargets.mbToMlData (hD : D.WellFormed) {Δ : TyVarCtx}
       (τ_f : BC.Value) (τs' : List BC.Value),
       EnvRead Ω' π_l'
         (.mutLoan vis' ℓ α_l₀ α_l' τ_f τs') ∧
-      relatedMutb D Δ Γ α_l₀ α_b₀
+      relatedMutb D Δ Γ.killGhosts α_l₀ α_b₀
         τ_f τ_p' := by
   cases hborrow' with
   | @base target hlook hinner =>
@@ -2491,7 +2491,7 @@ private theorem BindingRetargets.cmlToCmbData {Δ : TyVarCtx}
     ∃ (π_b' : Path) (β' : Option Lifetime) (τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value)
       (v'_c : Value),
       EnvRead Ω' π_b' (.cyclicMutBorrow ℓ Α_c β' τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c) ∧
-      HasType D Δ Γ ∅ v'_c τ_f := by
+      HasType D Δ Γ.killGhosts ∅ v'_c τ_f := by
   obtain ⟨π_l, vis, α, τs, hloan, _, _⟩ :=
     BindingRetargets.envRead_cyclicMutLoan_origin h hloan'
   obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ := hwf.cmlToCmb hloan
@@ -2510,7 +2510,7 @@ private theorem BindingRetargets.cmbToCmlData {Δ : TyVarCtx}
     ∃ (π_l' : Path) (vis' : Bool) (α' : Option Lifetime)
       (τ_f : BC.Value) (τs' : List BC.Value),
       EnvRead Ω' π_l' (.cyclicMutLoan vis' ℓ Α_c α' τ_f τs') ∧
-      HasType D Δ Γ ∅ v'_c τ_f := by
+      HasType D Δ Γ.killGhosts ∅ v'_c τ_f := by
   obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, hborrow, _, _, _⟩ :=
     BindingRetargets.envRead_cyclicMutBorrow_origin h hborrow'
   obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ := hwf.cmbToCml hborrow
@@ -2619,27 +2619,28 @@ theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
       obtain ⟨ρ_b, res_b, α_b, β_b, p_b, f_b_0, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
       obtain ⟨π_b, res_b', α_b', ts_b', β_b', g_b', f_b', hb', hf', hpos', htrace'⟩ :=
         hr.resBorrow_target hb
-      exact ⟨π_b, res_b', α_b', β_b', p_b, g_b', f_b', ts_b', hb', .transRule hp₀ hp,
-        .transRule hf' hf⟩
+      exact ⟨π_b, res_b', α_b', β_b', p_b, g_b', f_b', ts_b', hb', .transRule (hp₀.mono (LftCtx.le_killGhosts Γ)) hp,
+        .transRule (hf'.mono (LftCtx.le_killGhosts Γ)) hf⟩
     rbToRl := by
       intro π_b res_b ℓ a₀ α b₀ β p g f ts hb
       obtain ⟨ρ_b, res₀, α₀, ts₀, β₀, g₀, f₀, hb₀, hf₀, hpos, htrace⟩ := hr.resBorrow_origin hb
       obtain ⟨ρ_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hb₀
       obtain ⟨π_l, res', vis', α_l', p_l', c', β_l', ts_l', hl', hp', hpos', htrace'⟩ := hr.resLoan_target hl
-      exact ⟨π_l, res', vis', α_l', β_l', p_l', f_l, ts_l', c', hl', .transRule hp' hp, .transRule hf₀ hf⟩
+      exact ⟨π_l, res', vis', α_l', β_l', p_l', f_l, ts_l', c', hl', .transRule (hp'.mono (LftCtx.le_killGhosts Γ)) hp,
+        .transRule (hf₀.mono (LftCtx.le_killGhosts Γ)) hf⟩
     crlToCrb := by
       intro π_l vis ℓ Α_c b₀ β f ts c hl
       obtain ⟨ρ_l, vis₀, β₀, ts₀, hl₀, hpos, htrace⟩ := hr.cyclicResLoan_origin hl
       obtain ⟨ρ_b, β_b, f_b_0, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl₀
       obtain ⟨π_b, β_b', ts_b', g_b', f_b', hb', hf', hpos', htrace'⟩ :=
         hr.cyclicResBorrow_target hb
-      exact ⟨π_b, β_b', g_b', f_b', p, ts_b', hb', ht, .transRule hf' hf⟩
+      exact ⟨π_b, β_b', g_b', f_b', p, ts_b', hb', ht, .transRule (hf'.mono (LftCtx.le_killGhosts Γ)) hf⟩
     crbToCrl := by
       intro π_b ℓ Α_c b₀ β g f p ts hb
       obtain ⟨ρ_b, β₀, ts₀, g₀, f₀, hb₀, hf₀, hpos, htrace⟩ := hr.cyclicResBorrow_origin hb
       obtain ⟨ρ_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
       obtain ⟨π_l, vis', β_l', ts_l', hl', hpos', htrace'⟩ := hr.cyclicResLoan_target hl
-      exact ⟨π_l, vis', β_l', f_l, ts_l', c, hl', ht, .transRule hf₀ hf⟩
+      exact ⟨π_l, vis', β_l', f_l, ts_l', c, hl', ht, .transRule (hf₀.mono (LftCtx.le_killGhosts Γ)) hf⟩
     loanUnique := BindingRetargets.loanUnique hD hwf
       (hbindings.envSharedLoanUnique hwf) hpointwise
     borrowUnique := BindingRetargets.borrowUnique hwf hpointwise

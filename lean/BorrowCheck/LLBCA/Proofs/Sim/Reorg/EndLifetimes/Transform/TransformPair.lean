@@ -36,7 +36,7 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
     (hlookup : vs[i]? = some source)
     (htargetWf : (Value.tuple (vs.set i target)).WellFormed D Δ Γ Α true) :
     ∀ {Γ' : LLBCA.LftCtx} {τ : BC.Value},
-      BC.Ctx.Le Γ Γ' →
+      LftCtx.ViewLe Γ Γ' →
       SharedSubtypeVT D Δ Γ' (.tuple vs) τ →
       SharedSubtypeVT D Δ Γ' (.tuple (vs.set i target)) τ := by
   intro Γ' τ hΓΓ' hview
@@ -57,7 +57,7 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
         by_cases hji : j = i
         · subst j
           simpa [List.getElem_map, List.getElem_set, hi, hget] using
-            h.subtypeBack.mono hΓΓ'
+            h.subtypeBack.mono hΓΓ'.le
         · exact .refl (by
             simp [List.getElem_map,
               List.getElem_set_ne (fun heq => hji heq.symm)]))
@@ -96,7 +96,7 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.tuple_sharedView hD hlookup htargetWf
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
+          (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (h.tuple_sharedView hD hlookup htargetWf hΓΓ' hinner)
@@ -221,7 +221,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
           fun _ => ⟨⟨Α, htargetWf⟩,
             fun hview =>
               h.tuple_sharedView hD hlookup htargetWf
-                (BC.Ctx.Le.refl Γ) hview⟩⟩
+                (LftCtx.ViewLe.refl Γ) hview⟩⟩
     | @fieldTuple _ _ _ component _ values j _ Q _
         hroot hcomponentLookup hP hinner =>
         injection hroot with hvalues
@@ -617,7 +617,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
       (Value.adt T n? cons αs τs
         (vs.set i target)).WellFormed D Δ Γ Α true) :
     ∀ {Γ' : LLBCA.LftCtx} {τ : BC.Value},
-      BC.Ctx.Le Γ Γ' →
+      LftCtx.ViewLe Γ Γ' →
       SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs vs) τ →
       SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs (vs.set i target)) τ := by
   intro Γ' τ hΓΓ' hview
@@ -633,7 +633,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
         BC.Subtype D Δ.toBC Γ' ∅
           (Value.adt T n? cons αs τs (vs.set i target)).toBC
           (Value.adt T n? cons αs τs vs).toBC :=
-      Value.EndTransform.adt_subtypeBack h hlookup hΓΓ'
+      Value.EndTransform.adt_subtypeBack h hlookup hΓΓ'.le
     exact BC.Compat.trans (hback.toCompatRec hD htargetWf.toBC htargetWf.toBC_closed) hcompat
   cases hview with
   | resLoanDeadRight ht hd hp hf hi =>
@@ -685,7 +685,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.adt_sharedView hD hlookup htargetWf
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
+          (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (h.adt_sharedView hD hlookup htargetWf hΓΓ' hinner)
@@ -790,7 +790,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
           fun _ => ⟨⟨Α, htargetWf⟩,
             fun hview =>
               h.adt_sharedView hD hlookup htargetWf
-                (BC.Ctx.Le.refl Γ) hview⟩⟩
+                (LftCtx.ViewLe.refl Γ) hview⟩⟩
     | @fieldAdt _ _ _ component _ _ _ _ _ _ values j _ Q _
         hroot hcomponentLookup hP hinner =>
         injection hroot with e1 e2 e3 e4 e5 e6

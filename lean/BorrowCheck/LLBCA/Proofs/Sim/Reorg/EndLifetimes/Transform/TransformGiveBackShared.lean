@@ -14,7 +14,7 @@ structure Value.SharedTransform
   targetWf : ∃ Α : BC.LftSet, target.WellFormed D Δ Γ Α true
   shape : target.toBC.shape = source.toBC.shape
   sharedView : ∀ {Γ' : LLBCA.LftCtx} {τ : BC.Value},
-    BC.Ctx.Le Γ Γ' →
+    LftCtx.ViewLe Γ Γ' →
     SharedSubtypeVT D Δ Γ' source τ →
     SharedSubtypeVT D Δ Γ' target τ
   placeDeref : ∀ {Ω : Env} {π π_out : Path}
@@ -119,8 +119,8 @@ theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
     shape := hshape
     sharedView := by
       intro Δ τ hΓΔ hview
-      exact hsteps.sharedSubtype_of_le hD hΓΔ
-        (BC.Ctx.Le.refl Γ) hΓΔ ⟨Α, hsourceWf⟩ hview
+      exact hsteps.sharedSubtype_of_le hD hΓΔ.le
+        (BC.Ctx.Le.refl Γ) hΓΔ.le hΓΔ.ghost ⟨Α, hsourceWf⟩ hview
     placeDeref := by
       intro Ω π π_out P δ out hlive hpe
       obtain ⟨out', π', hpe', hstepsOut⟩ :=
@@ -143,7 +143,7 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
     (htargetWf :
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).WellFormed D Δ Γ Α true) :
     ∀ {Γ' : LLBCA.LftCtx} {τ : BC.Value},
-      BC.Ctx.Le Γ Γ' →
+      LftCtx.ViewLe Γ Γ' →
       SharedSubtypeVT D Δ Γ'
         (.mutBorrow ℓ α₀ α τ_p_0 τ_p current) τ →
       SharedSubtypeVT D Δ Γ'
@@ -195,9 +195,9 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
          by its shared core. -/
       cases hsource
       subst hτ
-      have hcoreLe := hinner.toSharedCore_le hD hsourceWf.2.2.2.1 hΓΓ'
+      have hcoreLe := hinner.toSharedCore_le hD hsourceWf.2.2.2.1 hΓΓ'.le hΓΓ'.ghost
       rw [hcore] at hcoreLe
-      exact .deadMutBorrow rfl rfl (.deadLe ((hΓΓ'.lftDead hfixed).leDead hle)) hpromise
+      exact .deadMutBorrow rfl rfl (.deadLe ((hΓΓ'.le.lftDead hfixed).leDead hle)) hpromise
         hcoreLe
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
@@ -205,7 +205,7 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (Value.returnMutBorrow_sharedView
           hD hfixed hto hcore hsourceWf htargetWf
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
+          (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (Value.returnMutBorrow_sharedView
@@ -271,7 +271,7 @@ theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
             fun hview =>
               Value.returnMutBorrow_sharedView
                 hD hfixed hto hcore hsourceWf htargetWf
-                (BC.Ctx.Le.refl Γ) hview⟩⟩
+                (LftCtx.ViewLe.refl Γ) hview⟩⟩
     | derefMutBorrow hsource hP hallow hinner =>
         rcases hallow with hmut | himmut | hnoShr
         · cases hmut
@@ -307,7 +307,7 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
       subtypedValSequence D Δ Γ Α Λ source (τ_f :: τs) target)
     (hto : target.toBC = latestFuture τ_f τs) :
     ∀ {Γ' : LLBCA.LftCtx} {τ : BC.Value},
-      BC.Ctx.Le Γ Γ' →
+      LftCtx.ViewLe Γ Γ' →
       SharedSubtypeVT D Δ Γ' (.mutLoan vis ℓ α₀ α τ_f τs) τ →
       SharedSubtypeVT D Δ Γ'
         (if vis_l then Value.fakeMutLoan β target else target) τ := by
@@ -419,16 +419,16 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
         SharedSubtypeVT.chain_from_stored_view hD
           hlen hfirst hlast hsubs htos
           (fun i hi hwf hview =>
-            hview.subtype_of_le hD hΓΓ' (BC.Ctx.Le.refl Γ)
-              hΓΓ' hwf (hsubs i hi))
+            hview.subtype_of_le hD hΓΓ'.le (BC.Ctx.Le.refl Γ)
+              hΓΓ'.le hΓΓ'.ghost hwf (hsubs i hi))
           (BC.Ctx.Le.refl Γ) hcurrentWf hmem
           (fun hwf htoView => by
             have hexact := hwf.shared_toBC hD
             rw [htoView] at hexact
             exact SharedSubtypeVT.trans hD hwf
               (.mutLoanRight rfl
-                (hexact.mono (BC.Ctx.Le.trans hΓΓ'
-                  (BC.Ctx.Le.kill_self Γ' _))))
+                (hexact.mono (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)).le
+                  (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)).ghost))
               hshared)
       cases vis_l with
       | true => exact .fakeMutLoanSkip rfl hsharedInner
@@ -439,7 +439,7 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (Value.returnMutLoan_sharedView
           hD hcurrentWf htargetWf hseq hto
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
+          (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (Value.returnMutLoan_sharedView
@@ -528,7 +528,7 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
             fun hview =>
               Value.returnMutLoan_sharedView
                 hD hcurrentWf htargetWf hseq hto
-                (BC.Ctx.Le.refl Γ) hview⟩⟩
+                (LftCtx.ViewLe.refl Γ) hview⟩⟩
         cases vis_l with
         | true => exact ⟨Α, htargetWf⟩
         | false => exact ⟨Α, htargetWf⟩
@@ -558,7 +558,7 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
     (htargetWf :
       (Value.deadShrBorrow none τ₀ τ_b).WellFormed D Δ Γ Α true) :
     ∀ {Γ' : LLBCA.LftCtx} {τ : BC.Value},
-      BC.Ctx.Le Γ Γ' →
+      LftCtx.ViewLe Γ Γ' →
       SharedSubtypeVT D Δ Γ'
         (.shrBorrow ℓ α₀ τ₀ α τ_b) τ →
       SharedSubtypeVT D Δ Γ'
@@ -604,14 +604,14 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
       /- The ended borrow keeps the stored initial view `τ₀` as its pin. -/
       cases hsource
       subst hτ
-      exact .deadShrBorrow rfl rfl (.deadLe ((hΓΓ'.lftDead hfixed).leDead hle)) hshared
+      exact .deadShrBorrow rfl rfl (.deadLe ((hΓΓ'.le.lftDead hfixed).leDead hle)) hshared
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.killShrBorrow_sharedView
           hD hfixed hsourceWf htargetWf
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
+          (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (Value.killShrBorrow_sharedView
@@ -670,7 +670,7 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
           π, .base hP rfl, fun hwf => ⟨⟨Α, htargetWf⟩,
             fun hview => Value.killShrBorrow_sharedView
               hD hfixed hsourceWf htargetWf
-              (BC.Ctx.Le.refl Γ) hview⟩⟩
+              (LftCtx.ViewLe.refl Γ) hview⟩⟩
     | derefShrBorrow hsource hloan hallow hinner =>
         injection hsource
         subst_vars

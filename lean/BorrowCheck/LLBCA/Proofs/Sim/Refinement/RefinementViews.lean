@@ -103,7 +103,8 @@ private theorem SharedSubtypeVT.borrow_views_aux
       intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       rw [hv] at heq
       cases heq
-      exact .shrBorrow rfl hσ hge (BC.SharedSubtype.trans hD hwf hsub hs)
+      exact .shrBorrow rfl hσ hge
+        (BC.SharedSubtype.trans hD hwf (hsub.mono (LftCtx.le_killGhosts _)) hs)
   | @mutLoanRight Γ v σ β σ' hσ h ih =>
       intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       exact .mutLoanRight hσ (ih heq hwf (hsub.kill_mono β) hcurrent)

@@ -46,29 +46,6 @@ namespace BorrowCheck.BC
 
 open Classical
 
-/-- **Forgettability of a collapse instance from a forgettable instance.** If an
-    instance `h₁(τ)` of a well-formed `τ` (`h₁` applied outside the layout
-    annotations) is forgettable in `Ξ`, and `σ` maps the constraints of `Ξ` to
-    orderings of `Θ` and sends the instance lifetimes kept live in `Ξ` to the
-    collapsed ones (on `∅` and on the lifetimes of `τ`), then the collapse of `τ` is
-    forgettable in `Θ`. -/
-theorem Forgettable.collapse_of_inst {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Ξ Θ Φ : LftCtx} {γ : Lifetime} {inside : Bool} {τ : Value}
-    {h₁ : Option Lifetime → Option Lifetime} (σ : Lifetime → Lifetime)
-    (hσ : ∀ c ∈ Ξ.constraints, LftLe Θ (some (σ c.shorter)) (some (σ c.longer)))
-    (h0 : (keepIn Ξ.live (h₁ none)).map σ = collapseLft Φ γ none)
-    (hk : ∀ x ∈ τ.lifetimes, (keepIn Ξ.live (h₁ (some x))).map σ = collapseLft Φ γ (some x))
-    (hw : τ.WellFormed D Δ)
-    (h : Forgettable D Δ Ξ ∅ inside (τ.mapOptLifetimesNoLayout h₁)) :
-    Forgettable D Δ Θ ∅ inside (τ.collapse Φ γ) := by
-  have hw₁ := Value.wellFormed_mapOptLifetimesNoLayout hD h₁ hw
-  have hf := LLBCA.forgettable_mapKeep hD σ hσ hw₁ h
-  have hle := Value.layoutEquivalent_mapNoLayout_mapOpt_noLayout hD hw.toL hw.closed
-    (g := h₁) (f := fun α => (keepIn Ξ.live α).map σ) (c := collapseLft Φ γ) h0 hk
-  have hwc := Value.WellFormed.collapse hD (Φ := Φ) (γ := γ) hw
-  exact Value.LayoutEquivalent.forgettable hD hle (Value.wellFormed_mapOptLifetimes hD _ hw₁)
-    hwc.toL hwc.closed hf
-
 private theorem live_extend_subset {Γ : LftCtx} {βs : List Lifetime} {C : List LftOptConstraint}
     {x : Lifetime} (h : x ∈ (Γ.extend βs C).live) : x ∈ Γ.live ∨ x ∈ βs := by
   rw [LftCtx.extend_eq_killSet] at h

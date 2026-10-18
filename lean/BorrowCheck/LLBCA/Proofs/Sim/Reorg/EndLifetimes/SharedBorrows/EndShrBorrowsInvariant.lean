@@ -466,7 +466,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
           simp at hsize ⊢
           omega) hwf.2.2.2.1 hval.2.2.2.2.2.2 rfl
         have htype :=
-          HasType.ofSubtypeBack hcurrent.subtypeBack hwf.2.2.1
+          HasType.ofSubtypeBack (hcurrent.subtypeBack.mono (LftCtx.le_killGhosts Γ)) hwf.2.2.1
         have htargetWf :
             (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c
               (current.endHardShrBorrows Ξ)).WellFormed D Δ Γ Α allowDead :=

@@ -29,7 +29,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
       (v.toBC = τ) →
       Value.AllValidLifetimes Γ v →
       Value.WellFormed D Δ Γ Α v allowDead →
-      v.MutBorrowLinked D Δ Γ Ω →
+      v.MutBorrowLinked D Δ Γ.killGhosts Ω →
       v.SharedBorrowLinked D Δ Γ Ω →
       v.loanSet ⊆ Λ →
       BC.Value.AllValidLifetimes Γ τ' →

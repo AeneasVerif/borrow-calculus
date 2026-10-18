@@ -248,8 +248,8 @@ $
 $
 $
   & #pclosedin($A$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) ::= \
-  & quad (forall (ell^? <= ell'^?) in C. thin #pclosedin($n :: A$, $ell^?$)
-      and #pclosedin($n :: A$, $ell'^?$)) and \
+  & quad (forall (kappa^? <= kappa'^?) in C. thin #pclosedin($n :: A$, $kappa^?$)
+      and #pclosedin($n :: A$, $kappa'^?$)) and \
   & quad (forall k. thin #pclosedin($n :: A$, $tau_k$)) and #pclosedin($n :: A$, $tau$)
 $
 and the other cases check every lifetime of $tau$ (including in layout annotations).

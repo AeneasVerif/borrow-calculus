@@ -15,7 +15,7 @@ theorem Env.WellFormed.cyclicPairs_of_closed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {i : Nat} {v : Value}
     (hwf : Env.WellFormed D Δ Γ Ω) (hclosed : Env.ClosedCycles Ω)
-    (hlook : Ω.lookup i = some v) : CyclicPairs D Δ Γ v := by
+    (hlook : Ω.lookup i = some v) : CyclicPairs D Δ Γ.killGhosts v := by
   constructor
   · intro Pi vis ℓ Α_c α τ_f τs hr
     have hl : EnvRead Ω ⟨i, Pi⟩ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) := .base hlook hr
@@ -83,7 +83,7 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
-    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
+    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ.killGhosts p.2) :
     Env.WellFormed D Δ Γ Ω' := by
   refine {
     declsWf := hwf.declsWf
@@ -193,7 +193,7 @@ theorem Env.CyclicRepr.wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
-    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
+    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ.killGhosts p.2) :
     Env.WellFormed D Δ Γ Ω' := by
   exact hΩ.wellFormed_of_currentForget hwf hbindings hpairs
 
@@ -203,8 +203,8 @@ theorem CyclicPairs.update_bindings
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {i : Nat} {b : Binder} {v w : Value}
     (hwf : Env.WellFormed D Δ Γ Ω) (hc : Env.ClosedCycles Ω)
-    (hget : Ω.bindings[i]? = some (b, v)) (hp : CyclicPairs D Δ Γ w) :
-    ∀ p ∈ (Ω.update i w).bindings, CyclicPairs D Δ Γ p.2 := by
+    (hget : Ω.bindings[i]? = some (b, v)) (hp : CyclicPairs D Δ Γ.killGhosts w) :
+    ∀ p ∈ (Ω.update i w).bindings, CyclicPairs D Δ Γ.killGhosts p.2 := by
   intro p hmem
   rw [Env.bindings_update Ω i w hget] at hmem
   rcases List.mem_or_eq_of_mem_set hmem with hmem | rfl

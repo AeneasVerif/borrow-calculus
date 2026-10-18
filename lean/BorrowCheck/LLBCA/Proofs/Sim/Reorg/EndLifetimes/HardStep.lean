@@ -1100,7 +1100,7 @@ private theorem Env.cyclicPairCreated_wellFormed {Δ : TyVarCtx}
       (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hfixed : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hcore : (v.sharedCore D) = τ_c_0)
-    (hfuture : HasType D Δ (Γ.killSet Alpha) ∅ v'_c τ_f)
+    (hfuture : HasType D Δ (Γ.killSet Alpha).killGhosts ∅ v'_c τ_f)
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) v'_c)
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 τ_c v'_c) Ω₁)
     (hdataInner : EndWriteData D Δ Γ Alpha
@@ -1125,7 +1125,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     (hα₀ : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hloan : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hdichotomy : Path.Disjoint π_l π_b ∨ Path.IsPrefix (π_b ++ [PathElem.deref]) π_l)
-    (hcyclicFuture : ¬ Path.Disjoint π_l π_b → HasType D Δ (Γ.killSet Alpha) ∅ v τ_f)
+    (hcyclicFuture : ¬ Path.Disjoint π_l π_b → HasType D Δ (Γ.killSet Alpha).killGhosts ∅ v τ_f)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (hrestored : RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω (Ω.alphaAt (Γ.killSet Alpha) π_l) v τ_f τs) :
     (Path.Disjoint π_l π_b → CheckedMutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∧
@@ -1325,8 +1325,9 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     have hcoreWf : BC.Value.WellFormed D Δ.toBC (v.sharedCore D) :=
       hcoreBC.wf_bwd hD (hvWf.weak hD).toBCWF
     have hcoreShared :
-        BC.SharedSubtype D Δ.toBC (Γ.killSet Alpha) (v.sharedCore D) v'_c.toBC :=
-      BC.SharedSubtype.transRule hcoreBC (hvUp.toSharedRec hD hvWf.toBC)
+        BC.SharedSubtype D Δ.toBC (Γ.killSet Alpha).killGhosts (v.sharedCore D) v'_c.toBC :=
+      BC.SharedSubtype.transRule hcoreBC
+        ((hvUp.toSharedRec hD hvWf.toBC).mono (LftCtx.le_killGhosts _))
     have hcmbWf :
         (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c).WellFormed
           D Δ (Γ.killSet Alpha) ∅ true :=
@@ -1476,7 +1477,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hinv.wellFormed hnosb
         hlocal.bindingsWf hborrow (hπ_l ▸ hloan)
         hα₀ rfl
-        (BC.Subtype.trans hpres.subtype (hcyclicFuture hdisj))
+        (BC.Subtype.trans (hpres.subtype.mono (LftCtx.le_killGhosts _)) (hcyclicFuture hdisj))
         hwriteInner hwrite_b
         ⟨(fun {_} {mode} hm => by
             have hmt : mode = true := hm rfl
@@ -1775,7 +1776,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_noHard_checked {Δ : TyVarCtx}
   · exact .inl ⟨π_l, hinv.end_mutBorrow_disjoint_restored_checked
       hborrow hloan hα₀ hdisj hnosb hrestored⟩
   · exact .inr ((hinv.end_mutBorrow_dead_checked_from_restored hborrow hα₀ hloan
-      hdichotomy (fun _ => hfuture hloan) hnosb hrestored).2 hdisj)
+      hdichotomy (fun _ => (hfuture hloan).mono (LftCtx.le_killGhosts _)) hnosb hrestored).2 hdisj)
 
 /-- Give back the selected borrow using the unrestricted source contract. -/
 theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
@@ -1801,7 +1802,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
   · obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdichotomy, hrestored⟩ :=
       hinv.restore_mutBorrow_at hborrow hα₀ hfuture
     have h := hinv.end_mutBorrow_dead_checked_from_restored hborrow hα₀ hloan
-      hdichotomy (fun _ => hfuture hloan) hnosb hrestored
+      hdichotomy (fun _ => (hfuture hloan).mono (LftCtx.le_killGhosts _)) hnosb hrestored
     by_cases hdisj : Path.Disjoint π_l π_b
     · exact .inl ⟨π_l, h.1 hdisj⟩
     · exact .inr (h.2 hdisj)

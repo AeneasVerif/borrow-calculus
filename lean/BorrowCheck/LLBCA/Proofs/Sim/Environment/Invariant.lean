@@ -40,7 +40,7 @@ open BorrowCheck.BC (LftCtx LftLive LftLe)
     shared-loan set: reading into `v` resets that set at every borrow and grows
     it at every visible shared loan, so no fixed index describes a loan found at
     an arbitrary depth. -/
-def Value.MutLoanLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v : Value) : Prop :=
+def Value.MutLoanLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
   ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value},
     Read v Q (.mutLoan vis ℓ α₀ α τ_f τs) →
@@ -109,7 +109,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
       ∃ (π_b : Path) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (v_c : Value),
         EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
-        HasType D Δ Γ ∅ v_c τ_f
+        HasTypeGhost D Δ Γ ∅ v_c τ_f
   /-- Every cyclic mutable borrow has a matching cyclic mutable loan, storing
       the same lifetime set `Α_c`. -/
   cmbToCml : ∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
@@ -118,7 +118,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       ∃ (π_l : Path) (vis : Bool) (α : Option Lifetime)
         (τ_f : BC.Value) (τs : List BC.Value),
         EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧
-        HasType D Δ Γ ∅ v_c τ_f
+        HasTypeGhost D Δ Γ ∅ v_c τ_f
   /-- Pending reservations agree on both real lifetimes and both base contracts. -/
   rlToRb : ∀ {π_l : Path} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}
@@ -127,16 +127,16 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       ∃ (π_b : Path) (res_b : Bool) (α_b : Lifetime) (β_b : Option Lifetime)
         (τ_p_b τ_f_b_0 τ_f_b : BC.Value) (τ_s_b : List BC.Value),
         EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b_0 τ_f_b) ∧
-        BC.Subtype D Δ.toBC Γ ∅ τ_p_l τ_p_b ∧
-        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
+        SubtypeGhost D Δ Γ ∅ τ_p_l τ_p_b ∧
+        SubtypeGhost D Δ Γ ∅ τ_f_b τ_f_l
   rbToRl : ∀ {π_b : Path} {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
       {β_b : Option Lifetime} {τ_p_b τ_f_b_0 τ_f_b : BC.Value} {τ_s_b : List BC.Value},
       EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b_0 τ_f_b) →
       ∃ (π_l : Path) (res vis : Bool) (α_l β_l : Option Lifetime)
         (τ_p_l τ_f_l : BC.Value) (τ_s_l : List BC.Value) (v_c : Value),
         EnvRead Ω π_l (.resLoan res ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) ∧
-        BC.Subtype D Δ.toBC Γ ∅ τ_p_l τ_p_b ∧
-        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
+        SubtypeGhost D Δ Γ ∅ τ_p_l τ_p_b ∧
+        SubtypeGhost D Δ Γ ∅ τ_f_b τ_f_l
   /-- CRB is the whole borrow; CRL retains its current value at the base snapshot type.
       Both halves of the pair store the same lifetime set `Α_c`. -/
   crlToCrb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
@@ -145,16 +145,16 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       ∃ (π_b : Path) (β_b : Option Lifetime) (τ_f_b_0 τ_f_b τ_p : BC.Value)
         (τ_s_b : List BC.Value),
         EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b) ∧
-        HasType D Δ Γ ∅ v_c τ_p ∧
-        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
+        HasTypeGhost D Δ Γ ∅ v_c τ_p ∧
+        SubtypeGhost D Δ Γ ∅ τ_f_b τ_f_l
   crbToCrl : ∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
       {β_b : Option Lifetime} {τ_f_b_0 τ_f_b τ_p : BC.Value} {τ_s_b : List BC.Value},
       EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b) →
       ∃ (π_l : Path) (vis : Bool) (β_l : Lifetime) (τ_f_l : BC.Value)
         (τ_s_l : List BC.Value) (v_c : Value),
         EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c) ∧
-        HasType D Δ Γ ∅ v_c τ_p ∧
-        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
+        HasTypeGhost D Δ Γ ∅ v_c τ_p ∧
+        SubtypeGhost D Δ Γ ∅ τ_f_b τ_f_l
   /-- UNICITY (loans): a loan identifier designates at most one loan, of at most
       one kind. Mutable, shared, reserved, and cyclic loans share one namespace. -/
   loanUnique : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},

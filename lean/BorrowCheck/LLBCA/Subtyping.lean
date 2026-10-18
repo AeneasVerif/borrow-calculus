@@ -3,6 +3,8 @@ module
 public import Mathlib.Data.Finset.Basic
 public import BorrowCheck.LLBCA.ToBC
 public import BorrowCheck.LLBCA.LftCtx
+public import BorrowCheck.LLBCA.SharedSubtypeMixed
+public import BorrowCheck.LLBCA.SubtypeMixed
 public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.WellFormed
@@ -91,18 +93,25 @@ def Values.AllValidLifetimes (Γ : BC.LftCtx) : List Value → Prop
       Value.AllValidLifetimes Γ v ∧ Values.AllValidLifetimes Γ vs
 end
 
-/-- The stored future views form a chain of ordinary BC subtypes. -/
+/-- The stored future views form a chain of subtypes, whose steps are read in the mixed
+    subtyping `⊢_ghost` of `Γ`. -/
 @[typst "psubtype_sequence" [true, true, true, true, true, true] false]
-def subtypeSequence (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α : BC.LftSet) :
+def subtypeSequence (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet) :
     BC.Value → List BC.Value → Prop
   | _, [] => True
   | τ, τ' :: τ_seq =>
-      BC.Subtype D Δ.toBC Γ Α τ τ' ∧ subtypeSequence D Δ Γ Α τ' τ_seq
+      SubtypeGhost D Δ Γ Α τ τ' ∧ subtypeSequence D Δ Γ Α τ' τ_seq
 
 /-- Shared subtyping from an LLBC^α value to a BC type, `Γ ⊢ v ≤ˢ τ`. This judgement is
     fully environment-free: live mutable/shared borrows use their stored initial
     lifetime/type views, and dead and cyclic mutable/shared borrows their retained lifetime
-    and pinned initial type views, so no rule looks up a matching loan. -/
+    and pinned initial type views, so no rule looks up a matching loan. Its premises
+    comparing types (a pinned type `τ₀`, `τ_p_0`, `τ_c_0`, `τ_f_0`, `τ_i_0` or `τ_fn_0`
+    against another type, a loan's future type, frozen when the loan is created, against a
+    view, and a literal against its type) are read in the mixed shared subtyping
+    `SharedSubtypeGhost` (`⊢_ghost`): their lifetime skeleton in `Γ` and their
+    function-pointer types in the typing context `Γ^ghost` (`Γ.killGhosts`). The lifetime
+    premises and the other premises are read in `Γ`. -/
 @[rules "Shared subtyping from LLBCα values to BC types", "SharedSubtype",
   typst "jshared_type" [true, true, true, true, true]]
 inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.Value → Prop where
@@ -111,7 +120,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       {transparent : Bool} {lit : BC.Literal.Val} {τ_lit : BC.Literal.Ty},
       v = .lit none ⟨transparent, lit⟩ →
       τ = .lit τ_lit →
-      BC.SharedSubtype D Δ.toBC Γ (.lit (.val lit)) (.lit τ_lit) →
+      SharedSubtypeGhost D Δ Γ (.lit (.val lit)) (.lit τ_lit) →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-Var -/
   | var : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -127,7 +136,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
       τ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ (some α₀) β →
-      BC.SharedSubtype D Δ.toBC Γ τ'_p τ_p_0 →
+      SharedSubtypeGhost D Δ Γ τ'_p τ_p_0 →
       SharedSubtypeVT D Δ Γ v_c τ'_c →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-CyclicMutableBorrow -/
@@ -137,8 +146,8 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
       τ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
-      BC.SharedSubtype D Δ.toBC Γ τ'_p τ_p_0 →
-      BC.SharedSubtype D Δ.toBC Γ τ_c_0 τ'_c →
+      SharedSubtypeGhost D Δ Γ τ'_p τ_p_0 →
+      SharedSubtypeGhost D Δ Γ τ_c_0 τ'_c →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-DeadMutableBorrow -/
   | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -146,8 +155,8 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c →
       τ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
-      BC.SharedSubtype D Δ.toBC Γ τ'_p τ_p_0 →
-      BC.SharedSubtype D Δ.toBC Γ τ_c_0 τ'_c →
+      SharedSubtypeGhost D Δ Γ τ'_p τ_p_0 →
+      SharedSubtypeGhost D Δ Γ τ_c_0 τ'_c →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-SharedBorrow (uses the borrow's stored initial view `τ₀`, not a
       loan lookup). -/
@@ -157,7 +166,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       v = .shrBorrow ℓ α₀ τ₀ α τ_b →
       τ = .shrBorrow β τ' →
       LftGe Γ (some α₀) β →
-      BC.SharedSubtype D Δ.toBC Γ τ₀ τ' →
+      SharedSubtypeGhost D Δ Γ τ₀ τ' →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-DeadSharedBorrow -/
   | deadShrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -165,7 +174,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       v = .deadShrBorrow α τ₀ τ_b →
       τ = .shrBorrow β τ' →
       LftGe Γ α β →
-      BC.SharedSubtype D Δ.toBC Γ τ₀ τ' →
+      SharedSubtypeGhost D Δ Γ τ₀ τ' →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-MutableLoan -/
   | mutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -174,7 +183,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       v = .mutLoan vis ℓ α₀ α τ_f τ_seq →
       LftLe Γ (some α₀) β →
       τ_view ∈ τ_f :: τ_seq →
-      BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ →
+      SharedSubtypeGhost D Δ Γ (.mutLoan β τ_view) τ →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-VirtualMutableLoan -/
   | virtualMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -183,7 +192,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
       LftLe Γ (some α₀) β →
       τ_view ∈ τ_f :: τ_seq →
-      BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ →
+      SharedSubtypeGhost D Δ Γ (.mutLoan β τ_view) τ →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-CyclicMutableLoan -/
   | cyclicMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -198,7 +207,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
          direction: `Subtype-CyclicMutableLoan` raises it, which would shrink the
          admissible shared views. -/
       τ_view ∈ τ_f :: τ_seq →
-      BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ →
+      SharedSubtypeGhost D Δ Γ (.mutLoan β τ_view) τ →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-FakeMutableLoan -/
   | fakeMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -236,8 +245,8 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       {β : Option Lifetime} {β' : Option Lifetime},
       v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f →
       LftLe Γ (some α₀) α' → LftGe Γ (some β₀) β' →
-      τ_view ∈ τ_p :: τs → BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f_0 →
-      BC.SharedSubtype D Δ.toBC Γ (.resBorrow α' τ_view β' τ'_f) τ →
+      τ_view ∈ τ_p :: τs → SharedSubtypeGhost D Δ Γ τ'_f τ_f_0 →
+      SharedSubtypeGhost D Δ Γ (.resBorrow α' τ_view β' τ'_f) τ →
       SharedSubtypeVT D Δ Γ v τ
   | cyclicResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {v : Value} {τ τ_f_0 τ_f τ'_f τ_p τ'_c τ_view : BC.Value}
@@ -246,7 +255,8 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs →
       τ = .mutBorrow β' τ'_f τ'_c →
       LftGe Γ (some β₀) β' → τ_view ∈ τ_p :: τs →
-      BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f_0 → BC.SharedSubtype D Δ.toBC Γ τ_view τ'_c →
+      SharedSubtypeGhost D Δ Γ τ'_f τ_f_0 →
+      SharedSubtypeGhost D Δ Γ τ_view τ'_c →
       SharedSubtypeVT D Δ Γ v τ
   | activatedResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {v v_b : Value} {τ τ_p τ'_p τ_f τ'_f : BC.Value}
@@ -276,14 +286,14 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       BC.Compat D τ_p τ'_p →
       SharedSubtypeVT D Δ Γ v_c τ'_c →
       τ_view ∈ τ_f :: τs →
-      BC.SharedSubtype D Δ.toBC Γ (.resLoan α' τ'_p τ'_c β' τ_view) τ →
+      SharedSubtypeGhost D Δ Γ (.resLoan α' τ'_p τ'_c β' τ_view) τ →
       SharedSubtypeVT D Δ Γ v τ
   | cyclicResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {v v_c : Value} {τ τ_f τ_view : BC.Value} {τs : List BC.Value}
       {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {β' : Option Lifetime},
       v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c →
       LftLe Γ (some β₀) β' → τ_view ∈ τ_f :: τs →
-      BC.SharedSubtype D Δ.toBC Γ (.mutLoan β' τ_view) τ →
+      SharedSubtypeGhost D Δ Γ (.mutLoan β' τ_view) τ →
       SharedSubtypeVT D Δ Γ v τ
   | activatedResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {v v_l : Value} {τ τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Value}
@@ -292,7 +302,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
       τ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftDead Γ α' →
-      BC.Compat D τ_p τ'_p → BC.SharedSubtype D Δ.toBC Γ τ_c τ'_c →
+      BC.Compat D τ_p τ'_p → SharedSubtypeGhost D Δ Γ τ_c τ'_c →
       SharedSubtypeVT D Δ Γ v_l (.mutLoan β' τ'_f) →
       SharedSubtypeVT D Δ Γ v τ
   | activatedResLoanSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -332,7 +342,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       {n : Nat} {C' : List BC.LftVarConstraint} {τs' : List BC.Value} {τ'_out : BC.Value},
       v = .fnPtr f τs τ_fn τ_fn_0 →
       τ' = .fnPtr n C' τs' τ'_out →
-      BC.SharedSubtype D Δ.toBC Γ τ_fn_0 τ' →
+      SharedSubtypeGhost D Δ Γ τ_fn_0 τ' →
       SharedSubtypeVT D Δ Γ v τ'
   /-- SharedSubtype-Bot-Bot -/
   | botBot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -434,13 +444,13 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       source = .ifThenElse s true v τ_i_0 τ →
       target = .ifThenElse s τ'₀ τ'₁ →
       SharedSubtypeVT D Δ Γ v τ'₀ →
-      BC.SharedSubtype D Δ.toBC Γ τ_i_0 τ'₁ →
+      SharedSubtypeGhost D Δ Γ τ_i_0 τ'₁ →
       SharedSubtypeVT D Δ Γ source target
   | ifThenElseFalse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {source v : Value} {target τ_i_0 τ τ'₀ τ'₁ : BC.Value} {s : SymbolId},
       source = .ifThenElse s false v τ_i_0 τ →
       target = .ifThenElse s τ'₀ τ'₁ →
-      BC.SharedSubtype D Δ.toBC Γ τ_i_0 τ'₀ →
+      SharedSubtypeGhost D Δ Γ τ_i_0 τ'₀ →
       SharedSubtypeVT D Δ Γ v τ'₁ →
       SharedSubtypeVT D Δ Γ source target
 
@@ -458,75 +468,78 @@ mutual
     enclosing *target*-side shared loans, and the set `Λ` of loan identifiers already in use;
     rules which introduce a shared loan require freshness with respect to both `Λ` and the
     source value. `Α` plays exactly the role it plays in `BC.Subtype`: it is what allows a
-    shared loan to be hidden from the BC view. -/
+    shared loan to be hidden from the BC view. Its premises comparing BC types (subtyping,
+    shared subtyping, typing of a value, subtype sequences) are read in the mixed judgements
+    `⊢_ghost` of `Γ` (`SubtypeGhost`, `SharedSubtypeGhost`, `HasTypeGhost`), and its lifetime
+    and forgettability premises in `Γ`. -/
 @[rules "LLBCα subtyping rules", "Subtype", typst "jsubv" [true, true, true, true, true, true]]
-inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Finset LoanId →
+inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset LoanId →
     Value → Value → Prop where
   /-- Subtype-Refl -/
-  | refl : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value},
+  | refl : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value},
       v = v' →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Trans -/
-  | transRule : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+  | transRule : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v₀ v₁ v₂ : Value},
       Subtype D Δ Γ Α Λ v₀ v₁ →
       Subtype D Δ Γ Α (Λ ∪ v₀.loanSet) v₁ v₂ →
       Subtype D Δ Γ Α Λ v₀ v₂
-  | literalValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+  | literalValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       {Λ : Finset LoanId} {v v' : Value} {lit : BC.Literal.Val},
       v = .lit none ⟨true, lit⟩ →
       v' = .lit none ⟨false, lit⟩ →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-MutableBorrow -/
-  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
       {ℓ : LoanId} {α₀ : Lifetime} {α β : Option Lifetime}
       {τ_p_0 τ_p τ'_p : BC.Value} {v_c v'_c : Value},
       v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
       v' = .mutBorrow ℓ α₀ β τ_p_0 τ'_p v'_c →
       LftGe Γ α β →
-      BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p →
+      SubtypeGhost D Δ Γ ∅ τ'_p τ_p →
       Subtype D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) (insert ℓ Λ) v_c v'_c →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-DeadMutableBorrow -/
-  | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+  | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       {Λ : Finset LoanId} {v v' : Value}
       {α β : Option Lifetime} {τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c : BC.Value},
       v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c →
       v' = .deadMutBorrow β τ_p_0 τ'_p τ_c_0 τ'_c →
       LftGe Γ α β →
-      BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p →
-      BC.Subtype D Δ.toBC Γ ∅ τ_c τ'_c →
+      SubtypeGhost D Δ Γ ∅ τ'_p τ_p →
+      SubtypeGhost D Δ Γ ∅ τ_c τ'_c →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-CyclicMutableBorrow -/
-  | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+  | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {α β : Option Lifetime}
       {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value} {v_c : Value},
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
       v' = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c v_c →
       LftGe Γ α β →
-      BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p →
-      BC.Subtype D Δ.toBC Γ ∅ τ_c τ'_c →
+      SubtypeGhost D Δ Γ ∅ τ'_p τ_p →
+      SubtypeGhost D Δ Γ ∅ τ_c τ'_c →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-SharedBorrow -/
-  | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+  | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
       {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Value}
       {α β : Option Lifetime} {τ τ' : BC.Value},
       v = .shrBorrow ℓ α₀ τ₀ α τ →
       v' = .shrBorrow ℓ α₀ τ₀ β τ' →
       LftGe Γ α β →
-      BC.SharedSubtype D Δ.toBC Γ τ τ' →
+      SharedSubtypeGhost D Δ Γ τ τ' →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-DeadSharedBorrow -/
-  | deadShrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+  | deadShrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       {Λ : Finset LoanId} {v v' : Value}
       {α β : Option Lifetime} {τ₀ τ τ' : BC.Value},
       v = .deadShrBorrow α τ₀ τ →
       v' = .deadShrBorrow β τ₀ τ' →
       LftGe Γ α β →
-      BC.SharedSubtype D Δ.toBC Γ τ τ' →
+      SharedSubtypeGhost D Δ Γ τ τ' →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-MutableLoan -/
-  | mutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+  | mutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
       {vis vis' : Bool} {ℓ : LoanId} {α₀ α β : Lifetime}
       {τ_f : BC.Value} {τ_seq τ'_seq : List BC.Value},
       v = .mutLoan vis ℓ α₀ α τ_f τ_seq →
@@ -537,7 +550,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
       (vis' = false → LftDead Γ (some β)) →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-CyclicMutableLoan -/
-  | cyclicMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+  | cyclicMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' : Value} {vis vis' : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α β : Option Lifetime}
       {τ_f : BC.Value} {τ_seq τ'_seq : List BC.Value},
       v = .cyclicMutLoan vis ℓ Α_c α τ_f τ_seq →
@@ -548,7 +561,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
       (vis' = false → LftDead Γ β) →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-VirtualMutableLoan -/
-  | virtualMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+  | virtualMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {α₀ α β : Lifetime}
       {τ_f : BC.Value} {τ_seq τ'_seq : List BC.Value},
       v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
@@ -558,11 +571,11 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
       Subtype D Δ Γ Α Λ v_inner v'_inner →
       subtypeSequence D Δ Γ Α τ_f τ'_seq →
       /- BC's counterpart `Subtype-MutableLoan-Right` keeps `Α`. -/
-      BC.Subtype D Δ.toBC (Γ.kill (some α₀)) Α v'_inner.toBC τ_f →
+      SubtypeGhost D Δ (Γ.kill (some α₀)) Α v'_inner.toBC τ_f →
       Forgettable D Δ Γ Α true v'_inner →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-FakeMutableLoan -/
-  | fakeMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+  | fakeMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {α β : Option Lifetime},
       v = .fakeMutLoan α v_inner →
       v' = .fakeMutLoan β v'_inner →
@@ -570,7 +583,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
       Subtype D Δ Γ Α Λ v_inner v'_inner →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-VirtualMutableLoan-Dead-Left -/
-  | virtualMutLoanDeadLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+  | virtualMutLoanDeadLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_inner : Value} {α₀ α : Lifetime}
       {τ_f : BC.Value} {τ_s : List BC.Value} (vl : List Value),
       v = .virtualMutLoan α₀ α v_inner τ_f τ_s →
@@ -584,14 +597,14 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
         vl[i + 1].toBC = (τ_f :: τ_s)[i]) →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-FakeMutableLoan-Dead-Left -/
-  | fakeMutLoanDeadLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+  | fakeMutLoanDeadLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_inner : Value} {α : Option Lifetime},
       v = .fakeMutLoan α v_inner →
       LftDead Γ α →
       Subtype D Δ Γ Α Λ v_inner v' →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-SharedLoan. -/
-  | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+  | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {vis vis' : Bool} {ℓ : LoanId}
       {α β : Option Lifetime},
       v = .shrLoan vis ℓ α v_inner →
@@ -600,7 +613,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
       (vis' = false → LftDead Γ β ∨ ∃ γ ∈ Α, LftLe Γ β γ) →
       Subtype D Δ Γ (if vis' then insert β Α else Α) (insert ℓ Λ) v_inner v'_inner →
       Subtype D Δ Γ Α Λ v v'
-  | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+  | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
       {res res' : Bool} {ℓ : LoanId} {α₀ α α' β₀ : Lifetime} {β β' : Option Lifetime}
       {τ_p τ_f_0 τ_f τ'_f : BC.Value} {τs τs' : List BC.Value},
@@ -609,30 +622,30 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
       LftLe Γ (some α) (some α') → LftGe Γ β β' →
       List.IsPrefix τs τs' →
       subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) τ_p τs' →
-      BC.Subtype D Δ.toBC Γ ∅ τ'_f τ_f →
+      SubtypeGhost D Δ Γ ∅ τ'_f τ_f →
       (res' = false → LftDead Γ (some α')) →
       Subtype D Δ Γ Α Λ v v'
-  | cyclicResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+  | cyclicResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
       {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β β' : Option Lifetime}
       {τ_f_0 τ_f τ'_f τ_p : BC.Value} {τs τs' : List BC.Value},
       v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs →
       v' = .cyclicResBorrow ℓ Α_c β₀ β' τ_f_0 τ'_f τ_p τs' →
       LftGe Γ β β' → List.IsPrefix τs τs' →
-      BC.Subtype D Δ.toBC Γ ∅ τ'_f τ_f →
+      SubtypeGhost D Δ Γ ∅ τ'_f τ_f →
       subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) τ_p τs' →
       Subtype D Δ Γ Α Λ v v'
-  | activatedResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+  | activatedResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_b v'_b : Value}
       {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : BC.Value},
       v = .activatedResBorrow α τ_p β τ_f v_b →
       v' = .activatedResBorrow α' τ'_p β' τ'_f v'_b →
-      BC.Subtype D Δ.toBC Γ Α (.resBorrow α τ_p β τ_f)
+      SubtypeGhost D Δ Γ Α (.resBorrow α τ_p β τ_f)
         (.resBorrow α' τ'_p β' τ'_f) →
       Subtype D Δ Γ Α Λ v_b v'_b →
-      BC.Subtype D Δ.toBC Γ Α v'_b.toBC (.mutBorrow β' τ'_f τ'_p) →
+      HasTypeGhost D Δ Γ Α v'_b (.mutBorrow β' τ'_f τ'_p) →
       Subtype D Δ Γ Α Λ v v'
-  | activatedResBorrowLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+  | activatedResBorrowLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_b : Value}
       {α β : Option Lifetime} {τ_p τ_f : BC.Value},
       v = .activatedResBorrow α τ_p β τ_f v_b →
@@ -640,13 +653,13 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
       Subtype D Δ Γ Α Λ v_b v' →
       v'.toBC = .mutBorrow β τ_f τ_p →
       Subtype D Δ Γ Α Λ v v'
-  | activatedResBorrowRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+  | activatedResBorrowRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
       {α β : Option Lifetime} {τ_p τ_f : BC.Value},
       v' = .activatedResBorrow α τ_p β τ_f v →
-      BC.Subtype D Δ.toBC Γ Α v.toBC (.mutBorrow β τ_f τ_p) →
+      HasTypeGhost D Δ Γ Α v (.mutBorrow β τ_f τ_p) →
       Subtype D Δ Γ Α Λ v v'
-  | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+  | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_c v'_c : Value}
       {res res' vis vis' : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
       {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f : BC.Value}
@@ -654,15 +667,15 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       v' = .resLoan res' ℓ α₀ α' τ'_p v'_c vis' β₀ β' τ_f τs' →
       LftGe Γ α α' → LftLe Γ β β' →
-      BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p →
+      SubtypeGhost D Δ Γ ∅ τ'_p τ_p →
       Subtype D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) (insert ℓ Λ) v_c v'_c →
       List.IsPrefix τs τs' → subtypeSequence D Δ Γ Α τ_f τs' →
       (res' = false → LftDead Γ α') →
       (res' = false → Forgettable D Δ Γ ∅ true v'_c) →
-      (res' = false → BC.Subtype D Δ.toBC Γ ∅ v'_c.toBC τ'_p) →
+      (res' = false → HasTypeGhost D Δ Γ ∅ v'_c τ'_p) →
       (vis' = false → LftDead Γ β') →
       Subtype D Δ Γ Α Λ v v'
-  | cyclicResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+  | cyclicResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_c : Value}
       {vis vis' : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β β' : Lifetime}
       {τ_f : BC.Value} {τs τs' : List BC.Value},
@@ -672,18 +685,18 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
       List.IsPrefix τs τs' → subtypeSequence D Δ Γ Α τ_f τs' →
       (vis' = false → LftDead Γ (some β')) →
       Subtype D Δ Γ Α Λ v v'
-  | activatedResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+  | activatedResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_l v'_l : Value}
       {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Value},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
       v' = .activatedResLoan α' τ'_p τ'_c β' τ'_f v'_l →
-      BC.Subtype D Δ.toBC Γ Α (.resLoan α τ_p τ_c β τ_f)
+      SubtypeGhost D Δ Γ Α (.resLoan α τ_p τ_c β τ_f)
         (.resLoan α' τ'_p τ'_c β' τ'_f) →
       LftDead Γ α' →
       Subtype D Δ Γ Α Λ v_l v'_l →
-      BC.Subtype D Δ.toBC Γ Α v'_l.toBC (.mutLoan β' τ'_f) →
+      HasTypeGhost D Δ Γ Α v'_l (.mutLoan β' τ'_f) →
       Subtype D Δ Γ Α Λ v v'
-  | activatedResLoanLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+  | activatedResLoanLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_l : Value}
       {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
@@ -692,16 +705,16 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
       Subtype D Δ Γ Α Λ v_l v' →
       v'.toBC = .mutLoan β τ_f →
       Subtype D Δ Γ Α Λ v v'
-  | activatedResLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+  | activatedResLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
       {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
       v' = .activatedResLoan α τ_p τ_c β τ_f v →
       LftDead Γ α →
       BC.Compat D τ_p τ_c → BC.Compat D τ_c τ_f →
-      BC.Subtype D Δ.toBC Γ Α v.toBC (.mutLoan β τ_f) →
+      HasTypeGhost D Δ Γ Α v (.mutLoan β τ_f) →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Box -/
-  | box : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+  | box : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
         {Λ : Finset LoanId} {v v' v_inner v'_inner : Value},
       v = .box v_inner →
       v' = .box v'_inner →
@@ -709,17 +722,17 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-FnPtr: only the visible type changes, and stays a function
       pointer type; the pinned initial visible type is unchanged. -/
-  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       {Λ : Finset LoanId} {v v' : Value} {f : String}
       {τs : List BC.Value} {τ_fn τ'_fn τ_fn_0 : BC.Value} {n' : Nat}
       {C' : List BC.LftVarConstraint} {τs' : List BC.Value} {τ' : BC.Value},
       v = .fnPtr f τs τ_fn τ_fn_0 →
       v' = .fnPtr f τs τ'_fn τ_fn_0 →
       τ'_fn = .fnPtr n' C' τs' τ' →
-      BC.Subtype D Δ.toBC Γ ∅ τ_fn τ'_fn →
+      SubtypeGhost D Δ Γ ∅ τ_fn τ'_fn →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Bot -/
-  | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+  | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {τ_b : BC.Value},
       v = v_inner →
       v' = .bot (some v'_inner) τ_b →
@@ -728,7 +741,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
       CompatType D v'_inner τ_b →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Bot-Bot-Empty -/
-  | botBotEmpty : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+  | botBotEmpty : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       {Λ : Finset LoanId} {v v' : Value}
       {τ τ_b : BC.Value},
       v = .bot none τ →
@@ -736,7 +749,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
       BC.Compat D τ τ_b →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Bot-Bot-Value -/
-  | botBotValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+  | botBotValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_inner w_inner : Value} {τ τ' : BC.Value},
       v = .bot (some v_inner) τ →
       v' = .bot (some w_inner) τ' →
@@ -746,14 +759,14 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
       CompatType D w_inner τ' →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-SharedLoan-Dead-Left -/
-  | shrLoanDeadLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+  | shrLoanDeadLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_inner : Value} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime},
       v = .shrLoan vis ℓ α v_inner →
       LftDead Γ α →
       Subtype D Δ Γ Α (insert ℓ Λ) v_inner v' →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-VirtualMutableLoan-Right -/
-  | virtualMutLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+  | virtualMutLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {α : Lifetime}
       {τ_f : BC.Value} {τ_seq : List BC.Value},
       v = v_inner →
@@ -761,18 +774,18 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
       BC.LftLive Γ α →
       Subtype D Δ Γ Α Λ v_inner v'_inner →
       Forgettable D Δ Γ Α true v'_inner →
-      BC.Subtype D Δ.toBC (Γ.kill (some α)) Α v'_inner.toBC τ_f →
+      SubtypeGhost D Δ (Γ.kill (some α)) Α v'_inner.toBC τ_f →
       subtypeSequence D Δ Γ Α τ_f τ_seq →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-FakeMutableLoan-Right -/
-  | fakeMutLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+  | fakeMutLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {α : Option Lifetime},
       v = v_inner →
       v' = .fakeMutLoan α v'_inner →
       Subtype D Δ Γ Α Λ v_inner v'_inner →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-SharedLoan-Right -/
-  | shrLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+  | shrLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime},
       v = v_inner →
       v' = .shrLoan vis ℓ α v'_inner →
@@ -784,7 +797,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
       Subtype D Δ Γ (if vis then insert α Α else Α) (insert ℓ Λ) v_inner v'_inner →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Tuple -/
-  | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+  | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' : Value} {vs vs' : List Value},
       v = .tuple vs →
       v' = .tuple vs' →
@@ -799,7 +812,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
   /-- Subtype-Adt: layout arguments are compatible; folded-to-folded headers
       additionally compare by BC subtyping. Fields evolve pointwise, and folded
       targets retain the declared field types. -/
-  | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+  | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' : Value} {T : String} {n : Nat} {cons cons' : Bool}
       {αs? αs'? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
       {vs vs' : List Value},
@@ -810,7 +823,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       (∀ αs αs', αs? = some αs → αs'? = some αs' →
-        BC.Subtype D Δ.toBC Γ Α (.adt T αs τs) (.adt T αs' τs')) →
+        SubtypeGhost D Δ Γ Α (.adt T αs τs) (.adt T αs' τs')) →
       (hlen : vs.length = vs'.length) →
       (∀ k (hk : k < vs.length),
         Subtype D Δ Γ Α
@@ -824,29 +837,27 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → BC.LftCtx → BC.LftSet → Fins
         n < T_d.constructors.length ∧
         ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' = τf →
           ∀ k (hk : k < vs'.length) (hk' : k < τf.length),
-            -- `HasType D Δ Γ Α vs'[k] τf[k]`, inlined: it is defined after this
-            -- mutual block.
-            BC.Subtype D Δ.toBC Γ Α vs'[k].toBC τf[k]) →
+            HasTypeGhost D Δ Γ Α vs'[k] τf[k]) →
       Subtype D Δ Γ Α Λ v v'
-  | symbolicElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+  | symbolicElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       {Λ : Finset LoanId} {v v' : Value} {s : SymbolId} {v_lit : Literal},
       v = .lit (some (s, true)) v_lit →
       v' = .lit (some (s, false)) v_lit →
       Subtype D Δ Γ Α Λ v v'
-  | symbolicSubtype : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+  | symbolicSubtype : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       {Λ : Finset LoanId} {v v' : Value} {s : SymbolId} {vis : Bool}
       {v_lit v'_lit : Literal},
       v = .lit (some (s, vis)) v_lit →
       v' = .lit (some (s, vis)) v'_lit →
       Subtype D Δ Γ Α Λ (.lit none v_lit) (.lit none v'_lit) →
       Subtype D Δ Γ Α Λ v v'
-  | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+  | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       {Λ : Finset LoanId} {source target v v' : Value} {s : SymbolId} {b : Bool}
       {τ_i_0 τ τ' : BC.Value},
       source = .ifThenElse s b v τ_i_0 τ →
       target = .ifThenElse s b v' τ_i_0 τ' →
       Subtype D Δ Γ Α Λ v v' →
-      BC.Subtype D Δ.toBC Γ Α τ τ' →
+      SubtypeGhost D Δ Γ Α τ τ' →
       Subtype D Δ Γ Α Λ source target
 
 /-- Forgettability of an LLBC^α value, `Γ, Α ⊢_inside v ≤ ⊥`. The structural judgement
@@ -1059,7 +1070,7 @@ end
     views, ending at `v_f`. The intermediate values are valid in some lifetime
     context (`∃ Γ'. Γ' ⊢ valid(v')`). -/
 @[typst "psubtyped_val_sequence" [true, true, true, true, true, true, true, true] false]
-def subtypedValSequence (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α : BC.LftSet)
+def subtypedValSequence (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (Λ : Finset LoanId) (v : Value) : List BC.Value → Value → Prop
   | [], v_f => v = v_f
   | τ :: τ_seq, v_f =>
@@ -1068,7 +1079,8 @@ def subtypedValSequence (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α : 
         subtypedValSequence D Δ Γ Α (Λ ∪ v.loanSet) v' τ_seq v_f
 
 /-- Typing of an LLBC^α value as a BC type: exact conversion followed by
-    ordinary BC subtyping. -/
+    ordinary BC subtyping, read in `Γ`. Only forgettability (`Forgettable-ReservedLoan`)
+    uses this form; every other typing of a value is the mixed typing `HasTypeGhost`. -/
 @[typst "phas_type" [true, true, true, true, true, true]]
 def HasType (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α : BC.LftSet)
     (v : Value) (τ : BC.Value) : Prop :=

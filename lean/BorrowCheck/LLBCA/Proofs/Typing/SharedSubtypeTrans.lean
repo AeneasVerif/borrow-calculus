@@ -67,7 +67,7 @@ private theorem SharedSubtypeVT.loanView {Δ : TyVarCtx} {Γ : LftCtx}
       subst hβ hf
       exact .inr (.fakeMutLoanSkip hv (hi.mono (by
         rw [LftCtx.toLftCtx_kill]
-        exact BC.Ctx.Le.kill_self _ _)))
+        exact BC.Ctx.Le.kill_self _ _) (LftCtx.killGhosts_le_kill _ _)))
   | virtualMutLoanSkip hv hi ih =>
       intro β f he
       rcases ih he with hl | hr
@@ -193,7 +193,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
         injection ht
         subst_free
         exact .cyclicResBorrow rfl rfl (BC.LftLe.trans hα hb) hm
-          (.transRule hpromise hf) (.transRule hc hcurrent)
+          (.transRule (hpromise.mono (LftCtx.le_killGhosts _)) hf) (.transRule hc hcurrent)
     | activatedResLoan hv ht => simp at ht
     | activatedResBorrow hv ht => simp at ht
     | activatedResLoanSkip hv hi =>
@@ -213,15 +213,15 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
         injection hτ
         subst_free
         exact .mutBorrow rfl rfl (BC.LftLe.trans hα hα₀)
-          (.transRule hpromise hpromise₀)
+          (.transRule (hpromise.mono (LftCtx.le_killGhosts _)) hpromise₀)
           (ihv hwf.2.2.2.1 hinner hcurrent (by
             simp only [Value.mutBorrow.sizeOf_spec]; omega))
     | deadMutBorrow hv hτ hα₀ hpromise₀ hinner =>
         injection hτ
         subst_free
         exact .deadMutBorrow rfl rfl (BC.LftLe.trans hα hα₀)
-          (.transRule hpromise hpromise₀)
-          (.transRule hinner hcurrent)
+          (.transRule (hpromise.mono (LftCtx.le_killGhosts _)) hpromise₀)
+          (.transRule hinner (hcurrent.mono (LftCtx.le_killGhosts _)))
     | virtualMutLoanSkip hv hinner =>
         subst_vars
         exact .virtualMutLoanSkip rfl (ihv hwf.1 hinner hstep (by
@@ -261,8 +261,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
         injection hτ
         subst_free
         exact .cyclicMutBorrow rfl rfl (BC.LftLe.trans hα hαC)
-          (.transRule hpromise hpromiseC)
-          (.transRule hinnerC hcurrent)
+          (.transRule (hpromise.mono (LftCtx.le_killGhosts _)) hpromiseC)
+          (.transRule hinnerC (hcurrent.mono (LftCtx.le_killGhosts _)))
   have keyInner : ∀ {Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
       {v : Value},
       (∀ {Γ₀ Γwf₀ : LftCtx} {Αwf₀ : BC.LftSet} {allowDead₀ : Bool}
@@ -291,7 +291,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             cases h with
             | fnPtr hv hτ hs' =>
                 cases hτ
-                exact .fnPtr hv rfl (.transRule hs' hstep)
+                exact .fnPtr hv rfl (.transRule hs' (hstep.mono (LftCtx.le_killGhosts _)))
             | lit hv ht hs => cases ht
             | symbolicElim hv ht hi => cases ht
             | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht => cases ht
@@ -501,11 +501,11 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst v
                 exact .ifThenElseTrue rfl rfl
                   (ihv hwf.1 hi hb₀ (by simp only [Value.ifThenElse.sizeOf_spec]; omega))
-                  (.transRule ha hb₁)
+                  (.transRule ha (hb₁.mono (LftCtx.le_killGhosts _)))
             | ifThenElseFalse hv ht ha hi =>
                 cases ht
                 subst v
-                exact .ifThenElseFalse rfl rfl (.transRule ha hb₀)
+                exact .ifThenElseFalse rfl rfl (.transRule ha (hb₀.mono (LftCtx.le_killGhosts _)))
                   (ihv hwf.1 hi hb₁ (by simp only [Value.ifThenElse.sizeOf_spec]; omega))
             | lit hv ht | symbolicElim hv ht | symbolicSubtype hv ht => cases ht
             | mutLoan hv ha hm hs => exact .mutLoan hv ha hm (.transRule hs hstep)
@@ -559,7 +559,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             rename_i α τ'_inner
             have hctx := BC.Ctx.Le.kill_self Γ α
             exact .mutLoanRight rfl
-              (ihInner (BC.Ctx.Le.kill hΓ _) (h.mono hctx))
+              (ihInner (BC.Ctx.Le.kill hΓ _)
+                (h.mono (by rw [LftCtx.toLftCtx_kill]; exact hctx) (LftCtx.killGhosts_le_kill _ _)))
         | shrLoanRight hsource htarget hinner ihInner =>
             intro Γ hΓ h
             subst hsource
@@ -637,7 +638,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 rcases hi.loanView rfl with hl | hr
                 · exact hl (.mutLoan rfl rfl hb hf)
                 · exact .mutLoanRight rfl (ihF (hΓ.trans (BC.Ctx.Le.kill_self Γ β'))
-                    (hr.mono (BC.Ctx.Le.kill_le hb)))
+                    (hr.mono (by rw [LftCtx.toLftCtx_kill, LftCtx.toLftCtx_kill]; exact BC.Ctx.Le.kill_le hb)
+                      (LftCtx.killGhosts_kill_le_of_lftLe hb)))
             | virtualMutLoanSkip hv hi =>
                 subst hv
                 exact .virtualMutLoanSkip rfl (ihv hwf.1 hi hstep
@@ -915,7 +917,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 injection ht
                 subst_free
                 exact .cyclicResBorrow rfl rfl (BC.LftLe.trans hα hb) hm
-                  (.transRule hpromise hf) (.transRule hc hcurrent)
+                  (.transRule (hpromise.mono (LftCtx.le_killGhosts _)) hf) (.transRule hc hcurrent)
             | activatedResLoan hv ht => simp at ht
             | activatedResBorrow hv ht => simp at ht
             | activatedResLoanSkip hv hi =>
@@ -935,7 +937,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 injection hτ
                 subst_free
                 exact .mutBorrow rfl rfl (BC.LftLe.trans hα hα₀)
-                  (.transRule hpromise hpromise₀)
+                  (.transRule (hpromise.mono (LftCtx.le_killGhosts _)) hpromise₀)
                   (ihv hwf.2.2.2.1 hinner hcurrent (by
                     simp only [Value.mutBorrow.sizeOf_spec]
                     omega))
@@ -943,8 +945,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 injection hτ
                 subst_free
                 exact .deadMutBorrow rfl rfl (BC.LftLe.trans hα hα₀)
-                  (.transRule hpromise hpromise₀)
-                  (.transRule hinner hcurrent)
+                  (.transRule (hpromise.mono (LftCtx.le_killGhosts _)) hpromise₀)
+                  (.transRule hinner (hcurrent.mono (LftCtx.le_killGhosts _)))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -1013,8 +1015,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst_free
                 exact .cyclicMutBorrow rfl rfl
                   (BC.LftLe.trans hα hαC)
-                  (.transRule hpromise hpromiseC)
-                  (.transRule hinnerC hcurrent)
+                  (.transRule (hpromise.mono (LftCtx.le_killGhosts _)) hpromiseC)
+                  (.transRule hinnerC (hcurrent.mono (LftCtx.le_killGhosts _)))
         | shrBorrow hsource htarget hα hcurrent ihCurrent =>
             intro Γ hΓ h
             replace hα := hΓ.lftLe hα
@@ -1053,12 +1055,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 injection hτ
                 subst_free
                 exact .shrBorrow rfl rfl (BC.LftLe.trans hα hα₀)
-                  (BC.SharedSubtype.transRule hinner hcurrent)
+                  (BC.SharedSubtype.transRule hinner (hcurrent.mono (LftCtx.le_killGhosts _)))
             | deadShrBorrow hv hτ hα₀ hinner =>
                 injection hτ
                 subst_free
                 exact .deadShrBorrow rfl rfl (BC.LftLe.trans hα hα₀)
-                  (.transRule hinner hcurrent)
+                  (.transRule hinner (hcurrent.mono (LftCtx.le_killGhosts _)))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -1185,7 +1187,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                   BC.Ctx.Le.kill_le hα
                 exact .mutLoanRight rfl
                   (ihCurrent (BC.Ctx.Le.trans hΓ (BC.Ctx.Le.kill_self Γ β))
-                    (hinner.mono hctx))
+                    (hinner.mono hctx (LftCtx.killGhosts_kill_le_of_lftLe hα)))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -1607,6 +1609,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                     have hkill := BC.Ctx.Le.kill_self Γ (some α₀)
                     have hback := BC.Ctx.Le.kill_dead_reverse hdead
                     exact (ihCurrent (hΓ.trans hkill) hinner).mono hback
+                      (LftCtx.kill_dead_killGhosts_le hdead)
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl

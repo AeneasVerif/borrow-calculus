@@ -271,7 +271,7 @@ def TypeDecl.tyArg (T_d : TypeDecl) (τs : List Value)
   | some j => τs[j]?
   | none => none
 
-/-- `σ(ℓ^?)`: instantiate a lifetime of a declared type. A free lifetime is
+/-- `σ(κ^?)`: instantiate a lifetime of a declared type. A free lifetime is
     replaced by its argument (`∅` if `T_d` does not bind it); a bound lifetime
     is left unchanged. -/
 def TypeDecl.substLftVar (T_d : TypeDecl) (αs : List (Option LftVar)) :

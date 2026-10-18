@@ -11,9 +11,9 @@ public import BorrowCheck.LLBCA.Proofs.HasNoVariable
 
 namespace BorrowCheck.LLBCA
 
-/-- The proof-side type-variable context invariant. It is maintained only in
-    this Lean mechanization and is not stated in the reference. It covers every
-    concretization, including entries not used by the runtime environment. -/
+/-- The type-variable context invariant (`doc/Proofs/llbca.typ`, § Type-variable
+    context, `wf_tyvars`). It covers every concretization, including entries not
+    used by the runtime environment. -/
 structure TyVarCtx.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx)
     (Γ : BC.LftCtx) : Prop where
   /-- Every concretization contains no type variables. -/

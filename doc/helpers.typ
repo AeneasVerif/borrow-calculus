@@ -218,6 +218,14 @@
 #let stequiv = $equiv^\&$
 #let jssubtype(dctx, delta, gamma, t1, t2) = $#dctx, #delta, #gamma tack.r #t1 ssubtype #t2$
 #let jsequiv(dctx, delta, gamma, t1, t2) = $#dctx, #delta, #gamma tack.r #t1 stequiv #t2$
+/// Turnstile of the LLBCα mixed judgements: ⊢_ghost (g: none, i.e. G = Γ.ghosts) or ⊢_G
+#let tackmixed(g) = if g == none { $tack.r_"ghost"$ } else { $tack.r_#g$ }
+/// LLBCα mixed shared subtyping: 𝒟, Δ, Γ ⊢_G τ ≤& τ' (lifetime skeleton in Γ,
+/// function-pointer types in kill(Γ, G)); ⊢_ghost = ⊢_(Γ.ghosts) when g is none
+#let jssubmixed(dctx, delta, gamma, t1, t2, g: none) = $#dctx, #delta, #gamma #tackmixed(g) #t1 ssubtype #t2$
+/// LLBCα mixed subtyping: 𝒟, Δ, Γ, Α ⊢_G τ ≤ τ' (lifetime skeleton in Γ,
+/// function-pointer types in kill(Γ, G)); ⊢_ghost = ⊢_(Γ.ghosts) when g is none
+#let jsubmixed(dctx, delta, gamma, alpha, t1, t2, g: none) = $#dctx, #delta, #gamma, #alpha #tackmixed(g) #t1 <= #t2$
 
 // ── Declarations and variance ───────────────────────────────────────────────
 
@@ -240,6 +248,13 @@
 
 /// Variance-indexed shared subtyping: shared_subtype(𝒟, Δ, Γ, variance, τ, τ')
 #let vssubtype(dctx, delta, gamma, v, t1, t2) = $#box[#raw("shared_subtype")$(#dctx, #delta, #gamma, #v, #t1, #t2)$]$
+
+/// Subscript of the variance-indexed LLBCα mixed comparisons: "ghost" (g: none) or G
+#let submixed(g) = if g == none { $""_"ghost"$ } else { $""_#g$ }
+/// Variance-indexed LLBCα mixed shared subtyping: shared_subtype_G(𝒟, Δ, Γ, variance, τ, τ')
+#let vssubmixed(dctx, delta, gamma, v, t1, t2, g: none) = $#box[#raw("shared_subtype")$#submixed(g) (#dctx, #delta, #gamma, #v, #t1, #t2)$]$
+/// Variance-indexed LLBCα mixed subtyping: subtype_G(𝒟, Δ, Γ, variance, τ, τ')
+#let vsubmixed(dctx, delta, gamma, v, t1, t2, g: none) = $#box[#raw("subtype")$#submixed(g) (#dctx, #delta, #gamma, #v, #t1, #t2)$]$
 
 /// Variance-indexed lifetime comparison: lifetime_comp(Γ, variance, α?, β?)
 #let vlftcomp(gamma, v, a, b) = $#box[#raw("lifetime_comp")$(#gamma, #v, #a, #b)$]$
@@ -640,8 +655,60 @@
 /// Common complete-binding check; all borrow contracts refer to source omega.
 #let pcheckbinding(dctx, delta, gamma, omega, i, v) = $#kw("check_binding") (#dctx, #delta, #gamma, #omega, #i, #v)$
 
-/// W, M and Q use the contexts fixed in their canonical definitions.
-#let plocalwf(dctx, delta, gamma, alpha, value, allow-dead) = $W_(#gamma, #alpha, #allow-dead)(#value)$
+/// Well-formedness of an LLBCα value: wf_value(𝒟, Δ, Γ, Α, v, allowDead).
+#let plocalwf(dctx, delta, gamma, alpha, value, allow-dead) = $#box[#raw("wf_value")] thin (#dctx, #delta, #gamma, #alpha, #value, #allow-dead)$
+/// Well-formedness of a list of LLBCα values: wf_values(𝒟, Δ, Γ, Α, v⃗, allowDead).
+#let plocalwfs(dctx, delta, gamma, alpha, values, allow-dead) = $#box[#raw("wf_values")] thin (#dctx, #delta, #gamma, #alpha, #values, #allow-dead)$
+/// The relation between a mutable loan and its mutable borrow:
+/// related_mutb(𝒟, Δ, Γ, α_(l,0), α_(b,0), τ_f, τ_p).
+#let prelatedmutb(dctx, delta, gamma, al, ab, tf, tp) = $#box[#raw("related_mutb")] thin (#dctx, #delta, #gamma, #al, #ab, #tf, #tp)$
+/// Well-formedness of an LLBCα environment: wf_env(𝒟, Δ, Γ, Ω, allowDead).
+#let penvwf(dctx, delta, gamma, omega, allow-dead) = $#box[#raw("wf_env")] thin (#dctx, #delta, #gamma, #omega, #allow-dead)$
+/// wf_env together with the validity of every lifetime of the environment.
+#let penvwfvalid(dctx, delta, gamma, omega, allow-dead) = $#box[#raw("wf_env_valid")] thin (#dctx, #delta, #gamma, #omega, #allow-dead)$
+/// Every anonymous binding of Ω is forgettable: anon_droppable(𝒟, Δ, Γ, Ω).
+#let panondroppable(dctx, delta, gamma, omega) = $#box[#raw("anon_droppable")] thin (#dctx, #delta, #gamma, #omega)$
+/// Well-formedness of an LLBCα type-variable context: wf_tyvars(𝒟, Δ, Γ).
+#let ptyvarwf(dctx, delta, gamma) = $#box[#raw("wf_tyvars")] thin (#dctx, #delta, #gamma)$
+/// Every type and function declaration of 𝒟 is well formed: wf_decls(𝒟).
+#let pdeclswf(dctx) = $#box[#raw("wf_decls")] thin (#dctx)$
+/// Callability parameterized by the predicate read for its liveness premises:
+/// callable^live(𝒟, Δ, Γ, τ) (Lean `Value.CallableAt (live := …)`).
+#let pcallableat(live, dctx, delta, gamma, t) = $#box[#raw("callable")]^#live thin (#dctx, #delta, #gamma, #t)$
+/// Every inspected lifetime of a BC type is nonempty and frozen: Γ ⊢ frozen(τ).
+#let jallfrozen(g, t) = $#g tack.r #kw("frozen") (#t)$
+/// The BC type contains no type variable: no_type_var(τ).
+#let pnovar(t) = $#box[#raw("no_type_var")] thin (#t)$
+/// The loan identifier of a loan value, and the identifier of a mutable (ordinary,
+/// reserved or cyclic) borrow value.
+#let ploanid(v) = $#box[#raw("loan_id")] thin (#v)$
+#let pmutborrowid(v) = $#box[#raw("mut_borrow_id")] thin (#v)$
+/// The frozen context Γ_fr: the frozen lifetimes of Γ with their derivable orderings.
+#let lfrozenonly(g) = $attach(#g, br: "fr")$
+/// Frozenness of a BC type opening function-pointer binders: Γ ⊢ frozen_deep(τ).
+#let jallfrozendeep(g, t) = $#g tack.r #kw("frozen_deep") (#t)$
+/// Γ ∪^fr {β⃗}: Γ in which β⃗ are added to the live and to the frozen lifetimes.
+#let laddfrozenv(g, bs) = $#g union^"fr" {#bs}$
+/// A lifetime variable is bound, or frozen in Γ: frozen_or_bound(Γ, ℓ^?).
+#let pfrozenorbound(g, l) = $#box[#raw("frozen_or_bound")] thin (#g, #l)$
+/// The full simulation invariant: sim_invariant(𝒟, Δ, Γ, v⃗_h, Ω) (Lean `Env.SimInvariant`).
+#let psiminv(dctx, delta, gamma, vs, omega) = $#box[#raw("sim_invariant")] thin (#dctx, #delta, #gamma, #vs, #omega)$
+/// Number of pointer indirections crossed by a projection (sequence): deref_count(Π).
+#let pderefcount(x) = $#box[#raw("deref_count")] thin (#x)$
+/// Identifier and retained value of an ordinary or cyclic mutable borrow.
+#let ptomutorcycborrow(v) = $#box[#raw("mut_or_cyclic_borrow")] thin (#v)$
+/// Identifier and current value of an exclusive borrow (MB, CMB, RL, CRL).
+#let ptoborrowcurrent(v) = $#box[#raw("borrow_current")] thin (#v)$
+/// Identifier of a mutable (ordinary, cyclic, reserved, cyclic reserved) loan.
+#let ptomutorcycloan(v) = $#box[#raw("mut_or_cyclic_loan")] thin (#v)$
+/// One direct counted borrow dependency: direct_borrow_dep(Ω, ℓ, ℓ', n).
+#let pdirectborrowdep(omega, l, l2, n) = $#box[#raw("direct_borrow_dep")] thin (#omega, #l, #l2, #n)$
+/// Counted transitive borrow dependency: borrow_dep(Ω, ℓ, ℓ', n).
+#let pborrowdep(omega, l, l2, n) = $#box[#raw("borrow_dep")] thin (#omega, #l, #l2, #n)$
+/// Every borrow-dependency cycle crosses an indirection: borrow_dep_acyclic(Ω).
+#let pborrowdepacyclic(omega) = $#box[#raw("borrow_dep_acyclic")] thin (#omega)$
+/// Well-formedness of an environment with held intermediates: wf_held(𝒟, Δ, Γ, v⃗_h, Ω).
+#let pwfheld(dctx, delta, gamma, vs, omega) = $#box[#raw("wf_held")] thin (#dctx, #delta, #gamma, #vs, #omega)$
 #let pmutborrowlinked(dctx, delta, gamma, omega, value) = $M_(#omega)(#value)$
 #let psharedborrowlinked(dctx, delta, gamma, omega, value) = $Q_(#omega)(#value)$
 #let pcurrentviewspine(gamma, value, pi, target) = $R_(#gamma)(#value, #pi, #target)$
@@ -941,6 +1008,9 @@
 
 /// (Sub-)typing of an LLBCα value as a BC type: 𝒟, Δ, Γ, Α ⊢ v ≤ τ.
 #let phas_type(dctx, delta, gamma, alpha, v, tau) = $#dctx, #delta, #gamma, #alpha tack.r #v subtype #tau$
+/// Mixed (sub-)typing of an LLBCα value as a BC type: 𝒟, Δ, Γ, Α ⊢_G v ≤ τ
+/// (⊢_ghost = ⊢_(Γ.ghosts) when g is none).
+#let phas_type_mixed(dctx, delta, gamma, alpha, v, tau, g: none) = $#dctx, #delta, #gamma, #alpha #tackmixed(g) #v subtype #tau$
 
 #let pending_has_type(dctx, delta, gamma, alpha, v, tau) = $#kw("EndingHasType")\(#dctx, #delta, #gamma, #alpha, #v, #tau\)$
 
@@ -966,6 +1036,12 @@
 
 /// The value contains only concrete, non-optional frozen lifetimes.
 #let pvaluefrozen(gamma, value) = $#box[#raw("frozen_value")] thin (#gamma, #value)$
+/// Frozenness of a list of LLBCα values: frozen_values(Γ, v⃗).
+#let pvaluesfrozen(gamma, values) = $#box[#raw("frozen_values")] thin (#gamma, #values)$
+/// v with the lifetime of every hidden shared loan replaced by ∅.
+#let perasehidden(v) = $#box[#raw("erase_hidden")] thin (#v)$
+/// v with the set Α_c stored in every cyclic value replaced by ∅.
+#let perasecyclic(v) = $#box[#raw("erase_cyclic_sets")] thin (#v)$
 
 #let pvaluewf(dctx, delta, gamma, value) = $#box[#raw("well_formed")] thin (#dctx, #delta, #gamma, #value)$
 
@@ -1016,13 +1092,6 @@
 /// bind injectively, away from Γ, from the lifetime arguments ᾱ, from the type
 /// arguments τ⃗ and from Ω
 #let psubstfresh(sigma, fd, gamma, alphas, taus, omega) = $#box[#raw("fresh_subst")$(#sigma, #fd, #gamma, #alphas, #taus, #omega)$]$
-
-/// τ' ∈ {∅ ↦ γ}^?(τ): τ' is a γ-instance of τ (every ∅ replaced by γ, except
-/// that ∅ endpoints of function-pointer constraints may be kept)
-/// TRANSITIONAL: no longer used by the reference; used only by the generated Lean
-/// document (lean/documents/bc.typ) until the Lean `EmptyInst` is removed in
-/// WP6-Lean. Superseded by R4/R5 (the collapse `pcollapse` below).
-#let pemptyinst(g, t, u) = $#u in {emptyset |-> #g}^?\(#t\)$
 
 /// collapse_{Γ,γ}(τ) ::= {∅ ↦ γ}({β ↦ ∅ | Γ ⊢ dead(β)}(τ)): τ in which every
 /// lifetime dead in Γ, ∅ included, is replaced by γ (outside layout annotations)

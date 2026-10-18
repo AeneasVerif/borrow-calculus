@@ -1116,7 +1116,7 @@ theorem Env.giveBack_mlToMb {Δ : TyVarCtx} {allowDead : Bool}
         (current : Value),
         EnvRead Ω₂ π'
           (.mutBorrow ℓ δ₀ δ σ_p_0 σ_p current) ∧
-        relatedMutb D Δ Γ γ₀ δ₀ σ_f σ_p := by
+        relatedMutb D Δ Γ.killGhosts γ₀ δ₀ σ_f σ_p := by
   intro π vis ℓ γ₀ γ σ_f σs htargetLoan
   obtain ⟨sourceLoan, vis_s, γ_s, σs_s, hsourceLoan,
       hlifetime, hfuture, hloanReturned⟩ :=
@@ -1142,7 +1142,7 @@ theorem Env.giveBack_mlToMb {Δ : TyVarCtx} {allowDead : Bool}
     htargetBorrow,
     hrelated.1,
     BC.Subtype.trans
-      hpromise hrelated.2⟩
+      (hpromise.mono (LftCtx.le_killGhosts Γ)) hrelated.2⟩
 
 private theorem Env.giveBack_mutLoanTarget {Δ : TyVarCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
@@ -1239,7 +1239,7 @@ theorem Env.giveBack_mbToMl {Δ : TyVarCtx} {allowDead : Bool}
       ∃ (π' : Path) (vis : Bool) (δ₀ δ : Lifetime)
         (σ_f : BC.Value) (σs : List BC.Value),
         EnvRead Ω₂ π' (.mutLoan vis ℓ δ₀ δ σ_f σs) ∧
-        relatedMutb D Δ Γ δ₀ γ₀ σ_f σ_p := by
+        relatedMutb D Δ Γ.killGhosts δ₀ γ₀ σ_f σ_p := by
   intro π ℓ γ₀ γ σ_p_0 σ_p current htargetBorrow
   obtain ⟨sourceBorrow, δ₀, δ, θ_p, sourceCurrent,
       hsourceBorrow, hfixedBorrow, hpromise,
@@ -1265,7 +1265,7 @@ theorem Env.giveBack_mbToMl {Δ : TyVarCtx} {allowDead : Bool}
     htargetLoan,
     hrelated.1.trans hfixedBorrow,
     BC.Subtype.trans
-      hpromise hrelated.2⟩
+      (hpromise.mono (LftCtx.le_killGhosts Γ)) hrelated.2⟩
 
 private theorem Env.giveBack_no_read_at_moved_source
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
@@ -2831,7 +2831,7 @@ theorem Env.giveBack_cmlToCmb {Δ : TyVarCtx} {allowDead : Bool}
       ∃ (π' : Path) (δ : Option Lifetime) (θ_p_0 θ_p θ_c_0 θ_c : BC.Value)
         (v_c : Value),
         EnvRead Ω₂ π' (.cyclicMutBorrow ℓ Α_c δ θ_p_0 θ_p θ_c_0 θ_c v_c) ∧
-        HasType D Δ (Γ.killSet Alpha) ∅ v_c τ_f := by
+        HasType D Δ (Γ.killSet Alpha).killGhosts ∅ v_c τ_f := by
   intro π vis ℓ A γ τ_f τs hread
   obtain ⟨π₀, vis₀', δ₀, δs, hsource, _⟩ :=
     Env.giveBack_cyclicMutLoanOrigin hborrow hwrite_b hwrite_l hlinks hread
@@ -2841,7 +2841,7 @@ theorem Env.giveBack_cmlToCmb {Δ : TyVarCtx} {allowDead : Bool}
     Env.giveBack_cyclicMutBorrowTarget hD hwf.bindingsWf hbindingsWf₁
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks hborrow₀
   exact ⟨π', δ', θ'_p_0, θ'_p, θ'_c_0, θ'_c, v_c, hborrow',
-    Value.hasType_of_subtype_toBC hsub htype₀⟩
+    Value.hasType_of_subtype_toBC (hsub.mono (LftCtx.le_killGhosts _)) htype₀⟩
 
 /-- `Env.WellFormed.cmbToCml` across a give-back. -/
 theorem Env.giveBack_cmbToCml {Δ : TyVarCtx} {allowDead : Bool}
@@ -2880,7 +2880,7 @@ theorem Env.giveBack_cmbToCml {Δ : TyVarCtx} {allowDead : Bool}
       ∃ (π' : Path) (vis : Bool) (γ : Option Lifetime)
         (τ_f : BC.Value) (τs : List BC.Value),
         EnvRead Ω₂ π' (.cyclicMutLoan vis ℓ Α_c γ τ_f τs) ∧
-        HasType D Δ (Γ.killSet Alpha) ∅ v_c τ_f := by
+        HasType D Δ (Γ.killSet Alpha).killGhosts ∅ v_c τ_f := by
   intro π ℓ A δ θ_p_0 θ_p θ_c_0 θ_c v_c hread
   obtain ⟨π₀, δ₀, θ₀_p_0, θ₀_p, θ₀_c_0, θ₀_c, w_c, hborrow₀, _⟩ :=
     Env.giveBack_cyclicMutBorrowOriginTrace hborrow hwrite_b hwrite_l
@@ -2901,7 +2901,7 @@ theorem Env.giveBack_cmbToCml {Δ : TyVarCtx} {allowDead : Bool}
   injection hvalue with _ _ _ _ _ _ _ hv
   subst hv
   exact ⟨π_l', vis', γ', τ_f, τs', hloan',
-    Value.hasType_of_subtype_toBC hsub htype₀⟩
+    Value.hasType_of_subtype_toBC (hsub.mono (LftCtx.le_killGhosts _)) htype₀⟩
 
 end BorrowCheck.LLBCA
 

@@ -1,11 +1,12 @@
 /-
   BorrowCheck.LLBCA.Proofs.Linkage — borrow/loan linkage predicates.
 
-  These predicates are proof-side auxiliaries (retargeting and the simulation
-  invariant). They come from a former section of `doc/Proofs/llbca.typ`
-  (source contracts and the replacement check) that the reference no longer
-  contains, and were moved out of the definition layer (`LLBCA/Linkage.lean`)
-  for that reason.
+  `relatedMutb` is the relation `related_mutb` between a mutable loan and its
+  borrow, stated in `doc/Proofs/llbca.typ` (§ Environments) as part of the
+  environment invariant. `Value.MutBorrowLinked` and `Value.SharedBorrowLinked`
+  are proof-side auxiliaries (retargeting); they come from a former section of
+  the reference (source contracts and the replacement check) that it no longer
+  contains.
 -/
 module
 
@@ -19,15 +20,15 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx)
 
 /-- Cross-value relation between a mutable loan and its matching mutable borrow. -/
-def relatedMutb (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (α_l₀ α_b₀ : Lifetime)
+def relatedMutb (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (α_l₀ α_b₀ : Lifetime)
     (τ_f τ_p : BC.Value) : Prop :=
-  α_l₀ = α_b₀ ∧ BC.Subtype D Δ.toBC Γ ∅ τ_p τ_f
+  α_l₀ = α_b₀ ∧ SubtypeGhost D Δ Γ ∅ τ_p τ_f
 
 /-- Every mutable borrow read in `v` has a matching mutable loan in `Ω`, whose
     future type is above the promise of the borrow.
 
     Proof-side auxiliary: no reference rule uses it. -/
-def Value.MutBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+def Value.MutBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
     (Ω : Env) (v : Value) : Prop :=
   ∀ {Q : PathElems} {ℓ : LoanId} {α_b₀ : Lifetime}
     {α_b : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value},

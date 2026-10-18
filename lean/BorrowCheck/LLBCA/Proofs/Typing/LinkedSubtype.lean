@@ -11,7 +11,7 @@ private def rootLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Ω 
     Value → Prop
   | .mutBorrow ℓ α₀ _ _ p _ =>
       ∃ π vis α_l₀ α_l f ts, EnvRead Ω π (.mutLoan vis ℓ α_l₀ α_l f ts) ∧
-        relatedMutb D Δ Γ α_l₀ α₀ f p
+        relatedMutb D Δ Γ.killGhosts α_l₀ α₀ f p
   | .shrBorrow ℓ α₀ τ₀ _ _ =>
       ∃ π_l vis β vl, EnvRead Ω π_l (.shrLoan vis ℓ β vl) ∧
         BC.LftLe Γ (some α₀) β ∧
@@ -21,7 +21,7 @@ private def rootLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Ω 
 private theorem linked_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {v : Value} :
     v.ReadProperty (rootLinked D Δ Γ Ω) ↔
-      v.MutBorrowLinked D Δ Γ Ω ∧ v.SharedBorrowLinked D Δ Γ Ω := by
+      v.MutBorrowLinked D Δ Γ.killGhosts Ω ∧ v.SharedBorrowLinked D Δ Γ Ω := by
   constructor
   · intro h
     rw [Value.ReadProperty] at h
@@ -57,12 +57,13 @@ private theorem child_leaf {P : Value → Prop} {v : Value}
   cases he
 
 /-- Local value subtyping preserves the ordinary mutable/shared borrow
-    linkage required by the existing retargeting interface. -/
+    linkage required by the existing retargeting interface (the mutable
+    borrow↔loan links are read in `Γ^ghost`). -/
 theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {Ω : Env} {v v' : Value}
     (hs : Subtype D Δ Γ Α Λ v v')
-    (hm : v.MutBorrowLinked D Δ Γ Ω) (hsh : v.SharedBorrowLinked D Δ Γ Ω) :
-    v'.MutBorrowLinked D Δ Γ Ω ∧ v'.SharedBorrowLinked D Δ Γ Ω := by
+    (hm : v.MutBorrowLinked D Δ Γ.killGhosts Ω) (hsh : v.SharedBorrowLinked D Δ Γ Ω) :
+    v'.MutBorrowLinked D Δ Γ.killGhosts Ω ∧ v'.SharedBorrowLinked D Δ Γ Ω := by
   apply linked_iff.mp
   have h : v.ReadProperty (rootLinked D Δ Γ Ω) := linked_iff.mpr ⟨hm, hsh⟩
   revert h
@@ -90,7 +91,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     have hroot : rootLinked D Δ Γ Ω (.mutBorrow ℓ α₀ α p₀ p c) := h.root
     obtain ⟨π, vis, α_l₀, α_l, f, ts, hl, hab, hpf⟩ := hroot
     apply child_unary (e := .deref)
-    · exact ⟨π, vis, α_l₀, α_l, f, ts, hl, hab, .transRule hp hpf⟩
+    · exact ⟨π, vis, α_l₀, α_l, f, ts, hl, hab, .transRule (hp.mono (LftCtx.le_killGhosts Γ)) hpf⟩
     · intro e
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl

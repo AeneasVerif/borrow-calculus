@@ -139,7 +139,7 @@ def LftVar.rename (f : Lifetime → Lifetime) : LftVar → LftVar
 def LftVar.freeLifetimes (α : Option LftVar) : Finset Lifetime :=
   (LftVar.toFree? α).toList.toFinset
 
-/-- `closed_in(A, ℓ^?)`: a bound lifetime `⟨d, i⟩` refers to an existing binder
+/-- `closed_in(A, κ^?)`: a bound lifetime `⟨d, i⟩` refers to an existing binder
     `d`, of arity greater than `i`, given the arities `A` of the enclosing
     binders (innermost first) (`doc/BC/04-lifetimes.typ`, § Bound lifetimes). -/
 @[typst "pclosedin" [true, true] false]
@@ -154,7 +154,7 @@ def LftVar.ClosedIn (A : List Nat) : Option LftVar → Prop
 @[typst "pclosed" [true] false]
 def LftVar.Closed (α : Option LftVar) : Prop := LftVar.ClosedIn [] α
 
-/-- A constraint `ℓ^? ≤ ℓ'^?` between optional (free or bound) lifetimes, as
+/-- A constraint `κ^? ≤ κ'^?` between optional (free or bound) lifetimes, as
     recorded in a function-pointer type (`C` in `doc/BC/01-grammar.typ`). -/
 structure LftVarConstraint where
   shorter : Option LftVar

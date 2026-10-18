@@ -580,6 +580,7 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
   | subtype hΓ hsub hvalid => exact hsub.borrowBound @hb
   | equiv hle hge hΩ
   | freshLifetime hfresh hΓ hΩ
+  | freshGhost hfresh hΓ hΩ
   | addConstraint hα hβ hΓ hΩ => subst Ω'; exact @hb
   | collapseLifetimes hmap heq hnonfrozen hfixed hΓ hΩ =>
       subst Ω'

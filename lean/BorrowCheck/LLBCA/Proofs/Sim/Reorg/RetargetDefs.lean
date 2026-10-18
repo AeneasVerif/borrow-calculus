@@ -21,7 +21,7 @@ def BindingRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Ω : 
   Value.AllValidLifetimes Γ target.2 ∧
   Value.WellFormed D Δ Γ ∅ target.2 ∧
   target.2.MutLoanLinked D Δ Γ ∧
-  target.2.MutBorrowLinked D Δ Γ Ω ∧
+  target.2.MutBorrowLinked D Δ Γ.killGhosts Ω ∧
   target.2.SharedBorrowLinked D Δ Γ Ω
 
 inductive RetargetedBindings (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Ω : Env) :

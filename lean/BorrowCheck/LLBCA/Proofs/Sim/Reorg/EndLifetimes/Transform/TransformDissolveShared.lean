@@ -778,7 +778,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
         Value.dissolveAt_result hwf.declsWf hdata (fun _ => rfl) hwfOut hoccOut hvf
           (hval.read hroot)
       exact ⟨⟨_, hresult.wellFormed.to_allowDead⟩,
-        fun hview => hresult.sharedView (BC.Ctx.Le.refl Γ) hview⟩
+        fun hview => hresult.sharedView (LftCtx.ViewLe.refl Γ) hview⟩
   | derefBox hsource hP hinner ih =>
       subst hsource
       refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
@@ -996,7 +996,7 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
       subst heq
       have hresult := Value.dissolveAt_result hwf.declsWf hdata (fun _ => rfl) hwfl
         (Env.dissolve_occ_of_read hwf hloan hrootLoan) hvf (hval.read hrootLoan)
-      exact hresult.sharedView (BC.Ctx.Le.refl Γ) hshared
+      exact hresult.sharedView (LftCtx.ViewLe.refl Γ) hshared
   | inner _ _ hsteps' =>
       exact hsteps'.sharedSubtype hwf.declsWf ⟨_, hwfl⟩ hshared
 

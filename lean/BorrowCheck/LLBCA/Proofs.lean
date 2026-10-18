@@ -27,6 +27,7 @@ public import BorrowCheck.LLBCA.Proofs.Frozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
 public import BorrowCheck.LLBCA.Proofs.Ghost.GhostFresh
+public import BorrowCheck.LLBCA.Proofs.Ghost.Collapse
 public import BorrowCheck.LLBCA.Proofs.Ghost.CollapseForget
 
 @[expose] public section

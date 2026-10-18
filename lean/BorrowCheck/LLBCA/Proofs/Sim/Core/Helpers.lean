@@ -156,7 +156,7 @@ theorem wf_consAnon_loanFree_literalValues {Δ : TyVarCtx} {Γ : LftCtx} {v0 : V
     cases i with
     | zero => exact hconditionals (consAnon_envRead_zero.mp hr)
     | succ i => exact ⟨⟨i, P⟩, v, τ_i_0, τ, consAnon_envRead_succ.mp hr⟩
-  have hpairs : (Env.consAnon v0 Ω).ReservedPairs D Δ Γ := by
+  have hpairs : (Env.consAnon v0 Ω).ReservedPairs D Δ Γ.killGhosts := by
     apply hwf.toWellFormed.reservedPairs.relocate
     · intro π v ho hr
       obtain ⟨i, he, hi⟩ := consAnon_loanFree_read_succ hlf (Value.loans_ne_nil_of_owner ho) hr
@@ -332,7 +332,7 @@ theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v0 Ω))
     (hlf : v0.loans = []) :
     Env.WellFormedAndLive D Δ Γ Ω := by
-  have hpairs : Ω.ReservedPairs D Δ Γ := by
+  have hpairs : Ω.ReservedPairs D Δ Γ.killGhosts := by
     apply hwf.toWellFormed.reservedPairs.relocate
     · intro π v ho hr
       exact ⟨shiftPath π, consAnon_envRead_succ.mpr hr⟩
@@ -520,7 +520,7 @@ private theorem PlaceEval.boxShift {Γ : BC.LftCtx} {v : Value} {Ω : Env}
 theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon (.box v) Ω) := by
-  have hpairs : (Env.consAnon (.box v) Ω).ReservedPairs D Δ Γ := by
+  have hpairs : (Env.consAnon (.box v) Ω).ReservedPairs D Δ Γ.killGhosts := by
     apply hwf.toWellFormed.reservedPairs.relocate
     · intro π w ho hr
       obtain ⟨π', he, hr'⟩ := boxShift_read_input hr (by
@@ -736,7 +736,7 @@ private theorem placeEval_unboxShift {Γ : BC.LftCtx} {v : Value} {Ω : Env}
 theorem wf_consAnon_unbox {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon (.box v) Ω)) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω) := by
-  have hpairs : (Env.consAnon v Ω).ReservedPairs D Δ Γ := by
+  have hpairs : (Env.consAnon v Ω).ReservedPairs D Δ Γ.killGhosts := by
     apply hwf.toWellFormed.reservedPairs.relocate
     · intro π w ho hr
       exact ⟨boxShift π, boxShift_read_output hr⟩
@@ -937,7 +937,7 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
     (hwrapWf : (Value.var name v).WellFormed D Δ Γ ∅)
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon (.var name v) Ω) := by
-  have hpairs : (Env.consAnon (.var name v) Ω).ReservedPairs D Δ Γ := by
+  have hpairs : (Env.consAnon (.var name v) Ω).ReservedPairs D Δ Γ.killGhosts := by
     apply hwf.toWellFormed.reservedPairs.relocate
     · intro π w ho hr
       obtain ⟨π', he, hr'⟩ := varShift_read_input hr (by

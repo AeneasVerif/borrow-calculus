@@ -25,6 +25,8 @@ structure LftCtx extends BC.LftCtx where
   ghosts : Finset BC.Lifetime
   ghostsLive : ghosts ⊆ live
 
+attribute [typst "lghosts" [true] false] LftCtx.ghosts
+
 /-- The underlying BC lifetime context, which the reference also writes `Γ`:
     liveness, deadness, validity, freshness, the orderings and the BC judgements
     are read in it. -/
@@ -74,6 +76,15 @@ def LftCtx.addLive (Γ : LftCtx) (α : BC.Lifetime) : LftCtx :=
     ghostsLive := fun _ h => by
       have := Γ.ghostsLive h
       simp [BC.LftCtx.addLive]; grind }
+
+/-- `Γ ∪^ghost {α}`: `Γ ∪ {α}` with `(Γ ∪^ghost {α}).ghosts ::= Γ.ghosts ∪ {α}`
+    (`Reorg-FreshGhost`). -/
+@[typst "laddghost" [true, true] false]
+def LftCtx.addGhost (Γ : LftCtx) (α : BC.Lifetime) : LftCtx :=
+  { toLftCtx := Γ.toLftCtx.addLive α, ghosts := Γ.ghosts ∪ {α}
+    ghostsLive := fun _ h => by
+      have := Γ.ghostsLive
+      simp [BC.LftCtx.addLive] at h ⊢; grind }
 
 /-- `Γ ∪ {α ≤ β}`, keeping the ghosts. -/
 @[typst "laddconstraint" [true, true, false, false] false]

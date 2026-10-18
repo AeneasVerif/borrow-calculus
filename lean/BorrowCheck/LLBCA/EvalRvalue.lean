@@ -194,7 +194,7 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       {α : Option Lifetime} {τ₀ τ τ' : BC.Value},
       v = .shrBorrow ℓ α₀ τ₀ α τ →
       v' = .shrBorrow ℓ β τ' (some β) τ' →
-      BC.SharedSubtype D Δ.toBC Γ τ₀ τ' →
+      SharedSubtypeGhost D Δ Γ τ₀ τ' →
       LftGe Γ α₀ β →
       Copy D Δ Γ v v'
   /-- Copy-Tuple -/
@@ -259,7 +259,7 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       v = .fnPtr f τs τ_fn τ_fn_0 →
       v' = .fnPtr f τs τ'_fn τ_fn_0 →
       τ'_fn = .fnPtr n C' τs' τ' →
-      BC.SharedSubtype D Δ.toBC Γ τ_fn_0 τ'_fn →
+      SharedSubtypeGhost D Δ Γ τ_fn_0 τ'_fn →
       BC.Value.AllValidLifetimes Γ τ'_fn →
       Copy D Δ Γ v v'
 

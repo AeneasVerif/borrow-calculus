@@ -142,12 +142,12 @@ theorem Env.activateReserved_mutBorrow_target
 
 include hloan hborrow hdisj hlinks hwLoan hwBorrow in
 theorem Env.activateReserved_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l) :
+    (hfuture : BC.Subtype D Δ.toBC Γ.killGhosts ∅ f_b f_l) :
     ∀ {π visible k a₀ a future suffix},
       EnvRead Ω₂ π (.mutLoan visible k a₀ a future suffix) →
       ∃ π_b b₀ b promise₀ promise value,
         EnvRead Ω₂ π_b (.mutBorrow k b₀ b promise₀ promise value) ∧
-        relatedMutb D Δ Γ a₀ b₀ future promise := by
+        relatedMutb D Δ Γ.killGhosts a₀ b₀ future promise := by
   intro π visible k a₀ a future suffix hr
   rcases Env.activateReserved_mutLoan_origin hloan hlinks hwLoan hwBorrow hr with he |
     ⟨π₀, visible₀, a₁, suffix₀, hs⟩
@@ -157,7 +157,7 @@ theorem Env.activateReserved_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true)
   · obtain ⟨π₀b, b₀, b, promise₀, promise, value, hb, hfix, htype⟩ := hwf.mlToMb hs
     obtain ⟨π', b', promise', value', ht, hbelow⟩ :=
       Env.activateReserved_mutBorrow_target hloan hborrow hdisj hlinks hwLoan hwBorrow hb
-    exact ⟨π', b₀, b', promise₀, promise', value', ht, hfix, .transRule hbelow htype⟩
+    exact ⟨π', b₀, b', promise₀, promise', value', ht, hfix, .transRule (hbelow.mono (LftCtx.le_killGhosts Γ)) htype⟩
 
 include hwLoan in
 private theorem Env.activateReserved_midBorrow_origin
@@ -235,10 +235,10 @@ theorem Env.activateReserved_mutLoan_target
 
 include hloan hborrow hdisj hlinks hwLoan hwBorrow in
 theorem Env.activateReserved_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l) :
+    (hfuture : BC.Subtype D Δ.toBC Γ.killGhosts ∅ f_b f_l) :
     ∀ {π k b₀ b promise₀ promise value}, EnvRead Ω₂ π (.mutBorrow k b₀ b promise₀ promise value) →
       ∃ π' visible a₀ a future suffix, EnvRead Ω₂ π' (.mutLoan visible k a₀ a future suffix) ∧
-        relatedMutb D Δ Γ a₀ b₀ future promise := by
+        relatedMutb D Δ Γ.killGhosts a₀ b₀ future promise := by
   intro π k b₀ b promise₀ promise value hr
   rcases Env.activateReserved_mutBorrow_origin hloan hlinks hwLoan hwBorrow hr with he |
     ⟨π₀, b', promise', value', hs, htype⟩
@@ -248,7 +248,7 @@ theorem Env.activateReserved_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true)
   · obtain ⟨π₀l, visible, a₀, a, future, suffix, hl, hfix, hbelow⟩ := hwf.mbToMl hs
     obtain ⟨π', visible', a', suffix', ht⟩ :=
       Env.activateReserved_mutLoan_target hloan hborrow hdisj hlinks hwLoan hwBorrow hl
-    exact ⟨π', visible', a₀, a', future, suffix', ht, hfix, .transRule htype hbelow⟩
+    exact ⟨π', visible', a₀, a', future, suffix', ht, hfix, .transRule (htype.mono (LftCtx.le_killGhosts Γ)) hbelow⟩
 
 include hloan hlinks hwLoan hwBorrow in
 theorem Env.activateReserved_cml_origin
@@ -403,32 +403,33 @@ theorem Env.activateReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π visible k a future suffix Α_c}, EnvRead Ω₂ π (.cyclicMutLoan visible k Α_c a future suffix) →
       ∃ π' b promise₀ promise stored₀ stored value,
         EnvRead Ω₂ π' (.cyclicMutBorrow k Α_c b promise₀ promise stored₀ stored value) ∧
-        HasType D Δ Γ ∅ value future := by
+        HasType D Δ Γ.killGhosts ∅ value future := by
   intro π visible k a future suffix A hr
   obtain ⟨π₀, visible₀, a₀, suffix₀, hs⟩ :=
     Env.activateReserved_cml_origin hloan hlinks hwLoan hwBorrow hr
   obtain ⟨π₀b, b, promise₀, promise, stored₀, stored, value, hb, htype⟩ := hwf.cmlToCmb hs
   obtain ⟨π', b', p'₀, p', s'₀, s', value', ht, hbelow⟩ :=
     Env.activateReserved_cmb_target hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow hb
-  exact ⟨π', b', p'₀, p', s'₀, s', value', ht, .transRule hbelow htype⟩
+  exact ⟨π', b', p'₀, p', s'₀, s', value', ht, .transRule (hbelow.mono (LftCtx.le_killGhosts Γ)) htype⟩
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
 theorem Env.activateReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π k b promise₀ promise stored₀ stored value Α_c},
       EnvRead Ω₂ π (.cyclicMutBorrow k Α_c b promise₀ promise stored₀ stored value) →
       ∃ π' visible a future suffix, EnvRead Ω₂ π' (.cyclicMutLoan visible k Α_c a future suffix) ∧
-        HasType D Δ Γ ∅ value future := by
+        HasType D Δ Γ.killGhosts ∅ value future := by
   intro π k b promise₀ promise stored₀ stored value A hr
   obtain ⟨π₀, b₀, p₀₀, p₀, s₀₀, s₀, value₀, hs, hbelow⟩ :=
     Env.activateReserved_cmb_origin hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow hr
   obtain ⟨π₀l, visible, a, future, suffix, hl, htype⟩ := hwf.cmbToCml hs
   obtain ⟨π', visible', a', suffix', ht⟩ :=
     Env.activateReserved_cml_target hloan hborrow hdisj hlinks hwLoan hwBorrow hl
-  exact ⟨π', visible', a', future, suffix', ht, .transRule hbelow htype⟩
+  exact ⟨π', visible', a', future, suffix', ht, .transRule (hbelow.mono (LftCtx.le_killGhosts Γ)) htype⟩
 
-private theorem Option.activation_types_origin {a : Option ReservedDescriptor} {d : ReservedDescriptor}
-    (h : Option.Rel (ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ) a (some d)) :
-    ∃ d₀, a = some d₀ ∧ ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d := by
+private theorem Option.activation_types_origin {Γ₀ : BC.LftCtx} {a : Option ReservedDescriptor}
+    {d : ReservedDescriptor}
+    (h : Option.Rel (ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ₀) D Δ Γ₀) a (some d)) :
+    ∃ d₀, a = some d₀ ∧ ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ₀) D Δ Γ₀ d₀ d := by
   cases h with
   | some h => exact ⟨_, rfl, h⟩
 
@@ -437,7 +438,7 @@ private theorem Env.activateReserved_midReserved_origin
     {π : Path} {value : Value} {d : ReservedDescriptor}
     (hr : EnvRead Ω₁ π value) (hd : value.reservedDescriptor = some d) :
     ∃ old d₀, EnvRead Ω π old ∧ old.reservedDescriptor = some d₀ ∧
-      ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d := by
+      ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ.killGhosts) D Δ Γ.killGhosts d₀ d := by
   rcases hwLoan.read_cases hr with ⟨hdisj, hs⟩ | ⟨Q, hπ, hs⟩ |
     ⟨Q, hπ, hn, old, hs, hw⟩
   · exact ⟨value, d, hs, hd, ReservedDescriptor.RelR.of_rel Value.HasTypeTransport.refl (.refl d)⟩
@@ -452,7 +453,7 @@ private theorem Env.activateReserved_midReserved_origin
     subst value
     cases hd
   · have hi := EnvRead.inside_from_prefix hs hloan hπ
-    have hrel := hw.reserved_types_transport (D := D) (Δ := Δ) (Γ := Γ)
+    have hrel := hw.reserved_types_transport (D := D) (Δ := Δ) (Γ := Γ.killGhosts)
       (.refl activation_loan_toBC) hi hn
     rw [hd] at hrel
     obtain ⟨d₀, hd₀, hrel⟩ := Option.activation_types_origin hrel
@@ -483,7 +484,7 @@ theorem Env.activateReserved_reserved_origin
     {π : Path} {value : Value} {d : ReservedDescriptor}
     (hr : EnvRead Ω₂ π value) (hd : value.reservedDescriptor = some d) :
     ∃ π₀ value₀ d₀, EnvRead Ω π₀ value₀ ∧ value₀.reservedDescriptor = some d₀ ∧
-      ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d ∧ d₀.loan ≠ ℓ := by
+      ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ.killGhosts) D Δ Γ.killGhosts d₀ d ∧ d₀.loan ≠ ℓ := by
   have hl₂ := (hwBorrow.read_disjoint hdisj.symm).mpr hwLoan.read_written
   have hnl : π ≠ π_l := by
     intro he
@@ -523,7 +524,9 @@ theorem Env.activateReserved_reserved_origin
     · subst value
       cases hd
     · obtain ⟨S₀, before, d₀, ho, hd₀, hrel, htrace⟩ :=
-        Value.reservedRecords_origin hlinks.reservedRecords hr hd
+        Value.reservedRecords_origin (hlinks.reservedRecords.imp fun _ _ h =>
+        (⟨h.1, h.2.1, h.2.2.mono (LftCtx.le_killGhosts Γ)⟩ :
+          ReservedRecord.Rel D Δ Γ.killGhosts _ _)) hr hd
       have hs₀ := hloan.append (.resLoan rfl rfl ho)
       have hnl₀ : π_l ++ (.loan :: S₀) ≠ π_l := by
         intro he
@@ -541,7 +544,7 @@ theorem Env.activateReserved_reserved_origin
         Env.activateReserved_ne_consumed hloan hborrow hloanUnique hborrowUnique hs₀ hd₀ hnl₀ hnb₀⟩
   · have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
     have hi := EnvRead.inside_from_prefix hs hb₁ hπ
-    have hrel := hw.reserved_types_transport (D := D) (Δ := Δ) (Γ := Γ)
+    have hrel := hw.reserved_types_transport (D := D) (Δ := Δ) (Γ := Γ.killGhosts)
       (.refl (activation_borrow_toBC hreturn)) hi hn
     rw [hd] at hrel
     obtain ⟨d₁, hd₁, hrel₁⟩ := Option.activation_types_origin hrel
@@ -555,7 +558,7 @@ theorem Env.activateReserved_reserved_target
     {π : Path} {value : Value} {d : ReservedDescriptor}
     (hr : EnvRead Ω π value) (hd : value.reservedDescriptor = some d) (hne : d.loan ≠ ℓ) :
     ∃ π' value' d', EnvRead Ω₂ π' value' ∧ value'.reservedDescriptor = some d' ∧
-      ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d d' := by
+      ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ.killGhosts) D Δ Γ.killGhosts d d' := by
   by_cases hp : Path.IsPrefix π_l π
   · have hv : value ≠ .resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l := by
       intro he
@@ -566,7 +569,9 @@ theorem Env.activateReserved_reserved_target
       hloan hr hp
       (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hv
     obtain ⟨R, value', d', ht, hd', hrel, htrace⟩ :=
-      Value.reservedRecords_target hlinks.reservedRecords hi hd
+      Value.reservedRecords_target (hlinks.reservedRecords.imp fun _ _ h =>
+        (⟨h.1, h.2.1, h.2.2.mono (LftCtx.le_killGhosts Γ)⟩ :
+          ReservedRecord.Rel D Δ Γ.killGhosts _ _)) hi hd
     exact ⟨π_b ++ (if res_b then .loan :: .deref :: R else .deref :: R), value', d',
       Env.activateReserved_returned_read hwBorrow ht,
       hd', ReservedDescriptor.RelR.of_rel Value.HasTypeTransport.refl hrel⟩
@@ -587,7 +592,7 @@ theorem Env.activateReserved_reserved_target
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
 theorem Env.activateReserved_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true) :
-    Ω₂.ReservedPairs D Δ Γ := by
+    Ω₂.ReservedPairs D Δ Γ.killGhosts := by
   apply hwf.reservedPairs.transport_except (consumed := ℓ)
   · intro π value d hr hd
     obtain ⟨π₀, before, d₀, ho, hd₀, hrel, hn⟩ :=

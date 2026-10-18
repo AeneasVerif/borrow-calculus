@@ -264,7 +264,7 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
         (fun τ hτ => BC.Value.WellFormed.closed _ (hτargsWf τ hτ)) k hlenk hk')
   have hvalueLive :
       (Value.adt T n true none τargs vs).AllValidLifetimes Γ := hvsLive
-  have hpairs : (Env.consAnon (Value.adt T n true none τargs vs) Ω).ReservedPairs D Δ Γ := by
+  have hpairs : (Env.consAnon (Value.adt T n true none τargs vs) Ω).ReservedPairs D Δ Γ.killGhosts := by
     apply hwf.toWellFormed.reservedPairs.relocate
     · intro π v ho hr
       obtain ⟨π', hc, hr'⟩ := envRead_cons_to_stack' hr (by

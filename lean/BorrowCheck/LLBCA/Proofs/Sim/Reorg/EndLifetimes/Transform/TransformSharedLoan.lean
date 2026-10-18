@@ -35,7 +35,7 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) :
     ∀ {Γ' : LLBCA.LftCtx} {τ : BC.Value},
-      BC.Ctx.Le Γ Γ' →
+      LftCtx.ViewLe Γ Γ' →
       SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α source) τ →
       SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α target) τ := by
   intro Γ' τ hΓΓ' hview
@@ -49,11 +49,11 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
           (Value.shrLoan vis ℓ α source).toBC := by
       cases vis with
       | false =>
-          simpa only [Value.toBC] using h.subtypeBack.mono hΓΓ'
+          simpa only [Value.toBC] using h.subtypeBack.mono hΓΓ'.le
       | true =>
           simpa only [Value.toBC] using
             BC.Subtype.shrLoan rfl rfl (.refl rfl)
-              (h.subtypeBack.mono hΓΓ').of_empty_alpha
+              (h.subtypeBack.mono hΓΓ'.le).of_empty_alpha
     exact BC.Compat.trans
         (hsub.toCompatRec hD (by
           cases vis with
@@ -99,7 +99,7 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.shrLoan_sharedView hD vis ℓ α
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
+          (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (h.shrLoan_sharedView hD vis ℓ α hΓΓ' hinner)
@@ -188,7 +188,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
         exact ⟨.shrLoan vis ℓ α target, π, .base hP rfl,
           fun hwf => ⟨⟨Α, htargetWf⟩,
             fun hview => h.shrLoan_sharedView hD vis ℓ α
-              (BC.Ctx.Le.refl Γ) hview⟩⟩
+              (LftCtx.ViewLe.refl Γ) hview⟩⟩
     | enterSharedLoan hv hk hinner =>
         injection hv
         subst_vars
@@ -258,7 +258,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     · injection hroot
       subst_vars
       exact ⟨[], _, _, target, .base rfl rfl, rfl,
-        .refl rfl, h.sharedView (BC.Ctx.Le.refl Γ),
+        .refl rfl, h.sharedView (LftCtx.ViewLe.refl Γ),
         h.placeEval⟩
     · obtain ⟨R', visT, γ, inner', htarget, hbranches,
           hle, hview, hplace⟩ :=

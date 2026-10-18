@@ -45,7 +45,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
       subtypedValSequence D Δ Γ Α Λ source (τ_f :: τs) target)
     (hto : target.toBC = latestFuture τ_f τs) :
     ∀ {Γ' : LLBCA.LftCtx} {τ : BC.Value},
-      BC.Ctx.Le Γ Γ' →
+      LftCtx.ViewLe Γ Γ' →
       SharedSubtypeVT D Δ Γ'
         (.virtualMutLoan α₀ α source τ_f τs) τ →
       SharedSubtypeVT D Δ Γ' (.fakeMutLoan β target) τ := by
@@ -108,31 +108,31 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
         SharedSubtypeVT.chain_from_stored_view hD
           hlen hfirst hlast hsubs htos
           (fun i hi hwf hshared =>
-            hshared.subtype_of_le hD hΓΓ' (BC.Ctx.Le.refl Γ)
-              hΓΓ' hwf (hsubs i hi))
+            hshared.subtype_of_le hD hΓΓ'.le (BC.Ctx.Le.refl Γ)
+              hΓΓ'.le hΓΓ'.ghost hwf (hsubs i hi))
           (BC.Ctx.Le.refl Γ) hsourceWf.1 hmem
           (fun hwf hto => by
             have hexact := hwf.shared_toBC hD
             rw [hto] at hexact
             exact SharedSubtypeVT.trans hD hwf
               (.mutLoanRight rfl
-                (hexact.mono (BC.Ctx.Le.trans hΓΓ'
-                  (BC.Ctx.Le.kill_self Γ' _))))
+                (hexact.mono (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)).le
+                  (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)).ghost))
               hview)
       exact .fakeMutLoanSkip rfl hsharedInner
   | virtualMutLoanSkip hsource hinner =>
       injection hsource
       subst_vars
       exact .fakeMutLoanSkip rfl
-        (hsteps.sharedSubtype_of_le hD hΓΓ'
-          (BC.Ctx.Le.refl Γ) hΓΓ' ⟨_, hsourceWf.1⟩ hinner)
+        (hsteps.sharedSubtype_of_le hD hΓΓ'.le
+          (BC.Ctx.Le.refl Γ) hΓΓ'.le hΓΓ'.ghost ⟨_, hsourceWf.1⟩ hinner)
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.virtualMutLoan_fakeMutLoan_sharedView
           hD hsourceWf htargetWf hseq hto
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
+          (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (Value.virtualMutLoan_fakeMutLoan_sharedView
@@ -232,7 +232,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
             fun hview =>
               Value.virtualMutLoan_fakeMutLoan_sharedView
                 hD hsourceWf htargetWf hseq hto
-                (BC.Ctx.Le.refl Γ) hview⟩⟩
+                (LftCtx.ViewLe.refl Γ) hview⟩⟩
     | enterVirtualMutLoan hv hallow hinner =>
         injection hv
         subst_vars

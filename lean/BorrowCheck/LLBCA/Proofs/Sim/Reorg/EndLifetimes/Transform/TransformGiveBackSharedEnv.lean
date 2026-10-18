@@ -857,7 +857,7 @@ theorem Env.sbToSl_of_live_targets {Δ : TyVarCtx}
   obtain ⟨π_l', vis', γ, v_l', hloan', hβγ, hvalueTransform⟩ :=
     hSharedLoan hloan husable
   exact ⟨π_l', vis', γ, v_l', hloan', .trans hα₀β hβγ,
-    hvalueTransform.sharedView (BC.Ctx.Le.refl Γ) hshared⟩
+    hvalueTransform.sharedView (LftCtx.ViewLe.refl Γ) hshared⟩
 
 theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {allowDead : Bool}

@@ -98,7 +98,7 @@ theorem Env.ReservedEndpointTransport.crlCurrentForgettable
     Forgettable D Δ Γ ∅ true current :=
   hwf.crlCurrentForgettable_of_reservedOrigin hbindings hval h.origin hr
 
-theorem Env.ReservedEndpointTransport.reservedPairs {D Δ} {Γ : LftCtx} {source target}
+theorem Env.ReservedEndpointTransport.reservedPairs {D Δ} {Γ : BC.LftCtx} {source target}
     (h : Env.ReservedEndpointTransport D Δ Γ source target)
     (hpairs : source.ReservedPairs D Δ Γ) :
     target.ReservedPairs D Δ Γ := by
@@ -164,7 +164,7 @@ theorem Env.ReservedEndpointTransport.reservedPairs {D Δ} {Γ : LftCtx} {source
 
 /-- Transport the remaining reserved pairs after one identifier is consumed.
     Target absence and both endpoint maps are separate, actual obligations. -/
-theorem Env.ReservedPairs.transport_except {D Δ} {Γ : LftCtx} {source target} {consumed : LoanId}
+theorem Env.ReservedPairs.transport_except {D Δ} {Γ : BC.LftCtx} {source target} {consumed : LoanId}
     (hpairs : source.ReservedPairs D Δ Γ)
     (hback : ∀ {π v d}, EnvRead target π v → v.reservedDescriptor = some d →
       ∃ π₀ v₀ d₀, EnvRead source π₀ v₀ ∧ v₀.reservedDescriptor = some d₀ ∧

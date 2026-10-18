@@ -79,7 +79,7 @@ private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hΓwf : BC.Ctx.Le Γ Γwf)
-    (hWfΓ' : BC.Ctx.Le Γwf Γ')
+    (hWfΓ' : BC.Ctx.Le Γwf Γ') (hgWf : BC.Ctx.Le Γwf.killGhosts Γ'.killGhosts)
     (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γwf Α true)
     {τ : BC.Value}
     (hview : SharedSubtypeVT D Δ Γ' source τ) :
@@ -89,7 +89,7 @@ private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
       exact hview
   | @step Α₁ Λ w w' hsub =>
       obtain ⟨Α₀, hwf⟩ := hwf
-      exact hview.subtype_of_le hD hΓΓ' hΓwf hWfΓ'
+      exact hview.subtype_of_le hD hΓΓ' hΓwf hWfΓ' hgWf
         (hwf.mono_alpha Finset.subset_union_left)
         (hsub.mono_alpha (Α' := Α₀ ∪ Α₁) Finset.subset_union_right)
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
@@ -106,12 +106,12 @@ theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hΓwf : BC.Ctx.Le Γ Γwf)
-    (hWfΓ' : BC.Ctx.Le Γwf Γ')
+    (hWfΓ' : BC.Ctx.Le Γwf Γ') (hgWf : BC.Ctx.Le Γwf.killGhosts Γ'.killGhosts)
     (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γwf Α allowDead)
     {τ : BC.Value}
     (hview : SharedSubtypeVT D Δ Γ' source τ) :
     SharedSubtypeVT D Δ Γ' target τ :=
-  hsteps.sharedSubtype_of_le_true hD hΓΓ' hΓwf hWfΓ'
+  hsteps.sharedSubtype_of_le_true hD hΓΓ' hΓwf hWfΓ' hgWf
     (hwf.imp fun _ hw => hw.to_allowDead) hview
 end BorrowCheck.LLBCA
 

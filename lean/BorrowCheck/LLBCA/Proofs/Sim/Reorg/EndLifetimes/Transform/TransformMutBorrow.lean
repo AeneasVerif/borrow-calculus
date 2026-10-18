@@ -38,7 +38,7 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
     (τ_p_0 τ_p : BC.Value) :
     ∀ {Γ' : LLBCA.LftCtx} {τ : BC.Value},
-      BC.Ctx.Le Γ Γ' →
+      LftCtx.ViewLe Γ Γ' →
       SharedSubtypeVT D Δ Γ'
         (.mutBorrow ℓ α₀ α τ_p_0 τ_p source) τ →
       SharedSubtypeVT D Δ Γ'
@@ -85,7 +85,7 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p
-          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
+          (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hΓΓ' hinner)
@@ -176,7 +176,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
         exact ⟨.mutBorrow ℓ α₀ α τ_p_0 τ_p target, π,
           .base hP rfl, fun hwf => ⟨⟨Α, htargetWf⟩,
             fun hview => h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p
-              (BC.Ctx.Le.refl Γ) hview⟩⟩
+              (LftCtx.ViewLe.refl Γ) hview⟩⟩
     | derefMutBorrow hv hP hallow hinner =>
         injection hv
         subst_vars

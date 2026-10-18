@@ -326,6 +326,31 @@ theorem EndCtx.flat (Γ : LftCtx) (A G : Finset Lifetime) :
     · rw [if_pos hα]; exact .empty
     · rw [if_neg hα]; exact hflat h
 
+/-- Ending the lifetimes that are dead in the machine context `Γ` is an `EndCtx` triple
+    of the typing context `Γ♭` (in which they are dead too). -/
+theorem EndCtx.flat_self (Γ : LftCtx) (G : Finset Lifetime) :
+    EndCtx (Γ.killSet G) (Γ.killSet G) Γ := by
+  refine ⟨fun {α β} h => ?_, fun {α} h => ?_⟩
+  · unfold LftCtx.endLft
+    by_cases hα : LftDead Γ α
+    · rw [if_pos hα]; exact .deadLe .empty
+    rw [if_neg hα]
+    by_cases hβ : LftDead Γ β
+    · rw [if_pos hβ]
+      refine .deadLe ?_
+      by_contra hαf
+      have hαl : LftLiveNonempty (Γ.killSet G) α := by
+        rcases α with _ | x
+        · exact absurd .empty hαf
+        · exact LftLiveNonempty.iff_exists.mpr ⟨x, rfl, by
+            by_contra hn; exact hαf (.mem hn)⟩
+      exact hα (hβ.leDead (h.killSet_live_inv hαl))
+    · rw [if_neg hβ]; exact h
+  · unfold LftCtx.endLft
+    by_cases hα : LftDead Γ α
+    · rw [if_pos hα]; exact .empty
+    · rw [if_neg hα]; exact h
+
 /-- A pin `τ₀ ≤ τ₁` checked in `Γ♭` survives `Reorg-EndLifetimes A`, the views being
     ended in the machine context `kill(Γ, A)` (L6.6 with `Subtype.endLifetimesCtx`). -/
 theorem Subtype.flat_end {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx}

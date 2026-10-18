@@ -684,7 +684,7 @@ structure Value.DissolveResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftC
     (Value.dissolveAt ℓ₀ v_f source).toBC source.toBC
   shape : (Value.dissolveAt ℓ₀ v_f source).toBC.shape = source.toBC.shape
   sharedView : ∀ {Γ' : LftCtx} {τ : BC.Value},
-    BC.Ctx.Le Γ Γ' →
+    LftCtx.ViewLe Γ Γ' →
     SharedSubtypeVT D Δ Γ' source τ →
     SharedSubtypeVT D Δ Γ' (Value.dissolveAt ℓ₀ v_f source) τ
 
@@ -1397,7 +1397,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
               simp only [Value.dissolveAt, hℓ, ↓reduceIte]
             rw [heq]
             exact ⟨⟨hwf.1, hwf.2.1,
-                HasType.ofSubtypeBack_alpha hsub₀ hwf.2.2.1,
+                HasType.ofSubtypeBack_alpha (hsub₀.mono (LftCtx.le_killGhosts Γ)) hwf.2.2.1,
                 hinner.1, hwf.2.2.2.2.1, hwf.2.2.2.2.2⟩,
               .refl (by simp only [Value.toBC])⟩
       | virtualMutLoan α₀ α inner τ'_f τ's =>
@@ -1625,7 +1625,7 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l allowDead) :
     ∀ {Γ' : LftCtx} {v : Value} {τ : BC.Value},
       SharedSubtypeVT D Δ Γ' v τ →
-      BC.Ctx.Le Γ Γ' →
+      LftCtx.ViewLe Γ Γ' →
       (∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true ∧
         Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α v) →
       SharedSubtypeVT D Δ Γ' (Value.dissolveAt ℓ₀ v_f v) τ := by
@@ -1711,7 +1711,7 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       simp only [Value.dissolveAt]
       split
       · exact .deadMutBorrow rfl hτ
-          (.deadLe (BC.LftDead.leDead (hΓΓ'.lftDead hwf.2.1) hle))
+          (.deadLe (BC.LftDead.leDead (hΓΓ'.le.lftDead hwf.2.1) hle))
           hp hc
       · exact .cyclicMutBorrow rfl hτ hle hp hc
   | deadMutBorrow hv hτ hle hp hc =>
@@ -1754,8 +1754,8 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
           SharedSubtypeVT.chain_from_stored_view_retarget hD
             hlen hfirst hlast hsubs htos
             (fun i hi hwfi hviewi =>
-              hviewi.subtype_of_le_retarget hD hΓΓ' (BC.Ctx.Le.refl Γ)
-                hΓΓ' hret hwfi (hsubs i hi))
+              hviewi.subtype_of_le_retarget hD hΓΓ'.le (BC.Ctx.Le.refl Γ)
+                hΓΓ'.le hΓΓ'.ghost hret hwfi (hsubs i hi))
             (BC.Ctx.Le.refl Γ) hret
             (hretained.mono_alpha Finset.subset_union_left) hmem
             (fun hwfw htoView => by
@@ -1763,8 +1763,8 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
               rw [htoView] at hexact
               exact SharedSubtypeVT.trans hD hwfw
                 (.mutLoanRight rfl
-                  (hexact.mono (BC.Ctx.Le.trans hΓΓ'
-                    (BC.Ctx.Le.kill_self _ _))))
+                  (hexact.mono (hΓΓ'.trans (LftCtx.ViewLe.kill_self _ _)).le
+                    (hΓΓ'.trans (LftCtx.ViewLe.kill_self _ _)).ghost))
                 hshared)
         split
         · exact .fakeMutLoanSkip rfl hsharedInner
@@ -1855,7 +1855,7 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
   | mutLoanRight hτ hinner ih =>
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
       exact .mutLoanRight hτ
-        (ih (hΓΓ'.trans (BC.Ctx.Le.kill_self _ _)) ⟨_, hwf, hunique⟩)
+        (ih (hΓΓ'.trans (LftCtx.ViewLe.kill_self _ _)) ⟨_, hwf, hunique⟩)
   | shrLoanRight hτ hinner ih =>
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
       exact .shrLoanRight hτ (ih hΓΓ' ⟨_, hwf, hunique⟩)

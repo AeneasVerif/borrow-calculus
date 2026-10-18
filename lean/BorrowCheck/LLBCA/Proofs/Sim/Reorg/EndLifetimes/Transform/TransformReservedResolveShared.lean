@@ -279,7 +279,7 @@ private theorem resolve_target_absent {π : Path} {v : Value} (hr : EnvRead Ω�
   intro P w d hread hd
   obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, hn⟩ :=
     Env.resolveReserved_reserved_origin hwf.loanUnique hwf.borrowUnique
-      hl hb hdisj hwl hwb hto hlinks (hr.append hread) hd
+      hl hb hdisj hwl hwb hto hlinks.reservedRecords (hr.append hread) hd
   have hi : d₀.loan = d.loan := congrArg (fun key => key.2.1) hrel.1
   exact fun he => hn (hi.trans he)
 
@@ -392,7 +392,7 @@ private theorem resolve_returned_view {τ : BC.Value} (hτ : τ ∈ p :: ts_b) :
 include hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
 private theorem resolve_shared_view {Γ' : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
     (hview : SharedSubtypeVT D Δ Γ' v τ) :
-    BC.Ctx.Le Γ Γ' → ∀ {π}, EnvRead Ω π v →
+    LftCtx.ViewLe Γ Γ' → ∀ {π}, EnvRead Ω π v →
       SharedSubtypeVT D Δ Γ' (Value.resolveReservedAt ℓ returned v) τ := by
   induction hview with
   | symbolicElim hv ht hi ih =>
@@ -546,7 +546,7 @@ private theorem resolve_shared_view {Γ' : LLBCA.LftCtx} {v : Value} {τ : BC.Va
         have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hl).2.2.2.1
         obtain ⟨Α, hwReturned⟩ := hsequence.subtypeSteps.wellFormed hwf.declsWf ⟨_, hwCurrent⟩
         exact .mutBorrow rfl rfl hge hc
-          (SharedSubtypeVT.trans hwf.declsWf hwReturned (hbase.mono hΓ) hs)
+          (SharedSubtypeVT.trans hwf.declsWf hwReturned (hbase.mono hΓ.le hΓ.ghost) hs)
       · exact .cyclicResBorrow rfl ht hge hm hc hs
   | adt hv ht hd hα hlenτ hcompat hn hf hlen hs ih =>
       intro hΓ π hr
@@ -577,7 +577,7 @@ private theorem resolve_shared_view {Γ' : LLBCA.LftCtx} {v : Value} {τ : BC.Va
       exact .resBorrowRight ht (ih hΓ hr)
   | mutLoanRight ht hs ih =>
       intro hΓ π hr
-      exact .mutLoanRight ht (ih (hΓ.trans (BC.Ctx.Le.kill_self _ _)) hr)
+      exact .mutLoanRight ht (ih (hΓ.trans (LftCtx.ViewLe.kill_self _ _)) hr)
   | shrLoanRight ht hs ih =>
       intro hΓ π hr
       exact .shrLoanRight ht (ih hΓ hr)
@@ -719,7 +719,7 @@ private theorem resolve_replay
       exact ⟨_, pre', .base rfl rfl,
         resolve_read_wellFormed hwf hl hb hdisj hwl hwb hto hlinks hbindings hroot,
         fun hview => resolve_shared_view hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence
-          hview (BC.Ctx.Le.refl Γ) hroot⟩
+          hview (LftCtx.ViewLe.refl Γ) hroot⟩
   | derefBox hv hP hi ih =>
       subst hv
       refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
@@ -890,7 +890,7 @@ theorem Env.resolveReserved_sbToSl
   exact hrel.sharedSubtype hwf.declsWf
     (resolve_read_wellFormed hwf hl hb hdisj hwl hwb hto hlinks hbindings hroot)
     (resolve_shared_view hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence
-      hview (BC.Ctx.Le.refl Γ) hroot)
+      hview (LftCtx.ViewLe.refl Γ) hroot)
 
 end
 

@@ -300,7 +300,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
           op_k (υs k)
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) →
       (∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
-        HasType D Δ Γ ∅ (υs k) (τ.subst σ)) →
+        HasTypeGhost D Δ Γ ∅ (υs k) (τ.subst σ)) →
       SubstFresh σ f_d Γ αs τs (Ωs m) →
       Γ₁ = Γ.freeze →
       EnvSubtype D Δ Γ₁
@@ -348,7 +348,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
           op_k (υs k)
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) →
       (∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
-        HasType D Δ Γ ∅ (υs k) (τ.subst σ)) →
+        HasTypeGhost D Δ Γ ∅ (υs k) (τ.subst σ)) →
       SubstFresh σ f_d Γ αs τs (Ωs m) →
       Γ₁ = Γ.freeze →
       EnvSubtype D Δ Γ₁
@@ -371,11 +371,20 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       lifetime arguments `αs` of the statement are only used by BC. Moreover,
       some lifetimes of the type arguments may have ended (they are `∅`). A
       reorganization before the call introduces the lifetimes and constraints
-      needed (in practice: a fresh lifetime `γ`), the type arguments are
-      instantiated with `γ`-instances (`EmptyInst`: the `∅` lifetimes are
-      replaced by `γ`, except possibly in function-pointer constraints), and a
-      reorganization after the call goes back to the original lifetime context
-      `Γ`.
+      needed (in practice: a fresh ghost lifetime `γ`, by `Reorg-FreshGhost`,
+      placed below every live lifetime). The ghost `γ` is live for the callee
+      but dead in the typing context `Γ₀^ghost` (`Γ₀.killGhosts`), in which the
+      function-pointer comparisons of the mixed judgements `⊢_ghost` are read: the
+      arguments are typed in the mixed typing of `Γ₀` (`HasTypeGhost`), and the
+      coercion of the entry environment is checked in the environment subtyping of
+      `Γ₁`, whose comparisons are mixed. The type arguments are collapsed (`Value.collapse`: every
+      lifetime dead in `kill(Γ₀, G)` (`Γ₀.toLftCtx.killSet G`), `∅` included,
+      becomes `γ`), for any set `G ⊆ Γ₀.ghosts` of ghosts containing `γ` such
+      that `γ` is below every lifetime live in `kill(Γ₀, G)`: the simulation
+      proof chooses `G` (`{γ}` outside nested pointer calls, so that the
+      collapse is over `Γ₀^ghost`; in a nested call, also the enclosing ghosts
+      that the visible type of the pointer does not mention). A reorganization
+      after the call goes back to the original lifetime context `Γ`.
 
       Environments follow the reference: `Ω` is the initial environment, `Ω_r`
       the result of the reorganization, `Ω_0` the environment after evaluating
@@ -386,7 +395,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
   | callPtrBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
       {p op f f_d n' σ Γ₀ Ω_r Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
-       v_dest π_dest Ω'₅ Ω'₆ Ω''} {γ : Lifetime} {m : Nat} {Ω_c Ω_e : Env}
+       v_dest π_dest Ω'₅ Ω'₆ Ω''} {γ : Lifetime} {G : Finset Lifetime}
+      {m : Nat} {Ω_c Ω_e : Env}
       {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
       {ops : List BC.Operand} {αs : List Lifetime} {Ωs : Nat → Env} {υs : Nat → Value},
       s = .callPtr p op αs ops →
@@ -394,20 +404,23 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Reorg D Δ Γ Ω Γ₀ Ω_r →
       EvalOp D Δ Γ₀ Ω_r op (.fnPtr f τs τ_fn τ_fn_0) (Ωs 1) →
       BC.LftLive Γ₀ γ →
+      γ ∈ G →
+      G ⊆ Γ₀.ghosts →
+      (∀ α, BC.LftLive (Γ₀.toLftCtx.killSet G) α → BC.LftLe Γ₀ (some γ) (some α)) →
       D.HasFunDecl f f_d →
       m = ops.length →
       m = f_d.inputs.length →
       τs.length = f_d.typeVars.length →
       (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α)) →
       (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-        EmptyInst γ τ (σ.applyTy a)) →
+        σ.applyTy a = Value.collapse (Γ₀.toLftCtx.killSet G) γ τ) →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ₀
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))
           op_k (υs k)
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 2)))) →
       (∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
-        HasType D Δ Γ₀ ∅ (υs k) (τ.subst σ)) →
+        HasTypeGhost D Δ Γ₀ ∅ (υs k) (τ.subst σ)) →
       (∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.applyTy a)) →
       (∀ c ∈ f_d.lifetimeConstraints,
         BC.LftLe Γ₀ (some (σ.applyLft c.shorter)) (some (σ.applyLft c.longer))) →
@@ -443,8 +456,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       reorganization, and `Ωs (k + 1)` the reference `Ω_k` (`Ωs 1` is `Ω_0`,
       after evaluating `op_f`; `Ωs 0` is unconstrained). -/
   | callPtrBodyStop : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome} {p op f f_d n' σ Γ₀ Ω_r Γ₁} {γ : Lifetime} {m : Nat}
-      {Ω_c Ω_e : Env} {τs : List BC.Value}
+      {o : Outcome} {p op f f_d n' σ Γ₀ Ω_r Γ₁} {γ : Lifetime}
+      {G : Finset Lifetime} {m : Nat} {Ω_c Ω_e : Env} {τs : List BC.Value}
       {τ_fn τ_fn_0 : BC.Value} {ops : List BC.Operand} {αs : List Lifetime}
       {Ωs : Nat → Env} {υs : Nat → Value},
       s = .callPtr p op αs ops →
@@ -452,20 +465,23 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Reorg D Δ Γ Ω Γ₀ Ω_r →
       EvalOp D Δ Γ₀ Ω_r op (.fnPtr f τs τ_fn τ_fn_0) (Ωs 1) →
       BC.LftLive Γ₀ γ →
+      γ ∈ G →
+      G ⊆ Γ₀.ghosts →
+      (∀ α, BC.LftLive (Γ₀.toLftCtx.killSet G) α → BC.LftLe Γ₀ (some γ) (some α)) →
       D.HasFunDecl f f_d →
       m = ops.length →
       m = f_d.inputs.length →
       τs.length = f_d.typeVars.length →
       (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α)) →
       (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-        EmptyInst γ τ (σ.applyTy a)) →
+        σ.applyTy a = Value.collapse (Γ₀.toLftCtx.killSet G) γ τ) →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ₀
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))
           op_k (υs k)
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 2)))) →
       (∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
-        HasType D Δ Γ₀ ∅ (υs k) (τ.subst σ)) →
+        HasTypeGhost D Δ Γ₀ ∅ (υs k) (τ.subst σ)) →
       (∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.applyTy a)) →
       (∀ c ∈ f_d.lifetimeConstraints,
         BC.LftLe Γ₀ (some (σ.applyLft c.shorter)) (some (σ.applyLft c.longer))) →

@@ -2043,7 +2043,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt, hto']),
                     ⟨BC.LftLe.trans hα hwf.1,
                       (by simpa only [CompatType, hto'] using hcompat'),
-                      hpromise.toSubtype.trans hwf.2.2.1, hwf', (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ'C).2.1⟩,
+                      (hpromise.toSubtype.mono (LftCtx.le_killGhosts _)).trans hwf.2.2.1, hwf',
+                      (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ'C).2.1⟩,
                     by
                       simp only [Value.liveTransportWork, bcValueWork,
                         BC.Value.mutBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hwork' ⊢
@@ -2213,7 +2214,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     .shrBorrow rfl rfl hα hshared,
                     (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]),
                     ⟨BC.LftLe.trans hα hwf.1,
-                      BC.SharedSubtype.transRule hwf.2.1 hshared,
+                      BC.SharedSubtype.transRule hwf.2.1 (hshared.mono (LftCtx.le_killGhosts _)),
                       hwf.2.2.1, (BC.Value.WellFormed.shrBorrow_iff.mp hwfτ'C).1⟩,
                     by
                       simp only [Value.liveTransportWork, bcValueWork,

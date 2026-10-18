@@ -1131,7 +1131,7 @@ private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
         hwf.bindingsWf (b, v) (List.mem_of_getElem? hget)
       have hwt_out : Value.WellFormed D Δ Γ ∅ v.dropDeadHidden :=
         Value.WellFormed.dropDeadHidden hwf.declsWf v hal_v hwt_v
-      have hborrow_v : v.MutBorrowLinked D Δ Γ Ω := by
+      have hborrow_v : v.MutBorrowLinked D Δ Γ.killGhosts Ω := by
         intro Q ℓ α_b₀ α_b τ_p_0 τ_p v_c hr
         exact hwf.mbToMl (hread.append hr)
       have hshared_v : v.SharedBorrowLinked D Δ Γ Ω := by

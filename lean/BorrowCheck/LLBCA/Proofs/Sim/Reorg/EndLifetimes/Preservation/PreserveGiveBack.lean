@@ -152,7 +152,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
       BC.Compat D τ_p τ_c := by
     rw [← htoCurrent]
     exact hcurrentCompat.symm
-  have hcoreShared : BC.SharedSubtype D Δ.toBC (Γ.killSet Alpha) τ_c_0 τ_c := by
+  have hcoreShared : BC.SharedSubtype D Δ.toBC (Γ.killSet Alpha).killGhosts τ_c_0 τ_c := by
     rw [← htoCore, ← htoCurrent]
     exact Value.sharedCore_toBC hinv.wellFormed.declsWf hborrowWf.2.2.2.1
   have hwfc : BC.Value.WellFormed D Δ.toBC τ_c :=
@@ -440,7 +440,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     have hpromiseCompat : BC.Compat D τ_p τ_c := by
       rw [← htoCurrent]
       exact hcurrentCompat.symm
-    have hcoreShared : BC.SharedSubtype D Δ.toBC (Γ.killSet Alpha) τ_c_0 τ_c := by
+    have hcoreShared : BC.SharedSubtype D Δ.toBC (Γ.killSet Alpha).killGhosts τ_c_0 τ_c := by
       rw [← htoCore, ← htoCurrent]
       exact Value.sharedCore_toBC hinv.wellFormed.declsWf hsourceWf.2.2.2.1
     have hwfc : BC.Value.WellFormed D Δ.toBC τ_c :=
@@ -528,8 +528,11 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     rfl (fun e => by
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-    hdisj hwrite_b hwrite_l hdata_b hdata_l
-    (hlinks.returned_reservedRecords vis α'_l)
+    hdisj hwrite_b hwrite_l (hdata_b.mono (LftCtx.le_killGhosts _))
+    (hdata_l.mono (LftCtx.le_killGhosts _))
+    ((hlinks.returned_reservedRecords vis α'_l).imp fun _ _ h =>
+      (⟨h.1, h.2.1, h.2.2.mono (LftCtx.le_killGhosts _)⟩ :
+        ReservedRecord.Rel D Δ (Γ.killSet Alpha).killGhosts _ _))
   have hreservedPairs := hreserved.reservedPairs hinv.wellFormed.reservedPairs
   obtain ⟨symbolOrigin, conditionalOrigin⟩ :=
     hwrite_b.returnedSymbolicOrigins hwrite_l

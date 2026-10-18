@@ -680,8 +680,8 @@ private theorem endHardShrBorrows_hasType {Δ : TyVarCtx}
     {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {v_c : Value}
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c))
-    (htype : HasType D Δ (Γ.killSet Alpha) ∅ v_c τ_f) :
-    HasType D Δ (Γ.killSet Alpha) ∅
+    (htype : HasType D Δ (Γ.killSet Alpha).killGhosts ∅ v_c τ_f) :
+    HasType D Δ (Γ.killSet Alpha).killGhosts ∅
       (v_c.endHardShrBorrows (Γ.killSet Alpha)) τ_f := by
   obtain ⟨Α, hwf_vc⟩ :=
     hinv.wellFormed.wellFormed_read
@@ -690,7 +690,7 @@ private theorem endHardShrBorrows_hasType {Δ : TyVarCtx}
     Value.endHardShrBorrows_result (Ξ := Γ.killSet Alpha)
       hinv.wellFormed.declsWf hdead hwf_vc
       (hinv.allValid.read (hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))))
-  exact BC.Subtype.trans hresult.subtypeBack htype
+  exact BC.Subtype.trans (hresult.subtypeBack.mono (LftCtx.le_killGhosts _)) htype
 
 private theorem Value.endHardShrBorrows_symbolic_inv
     {Ξ : BC.LftCtx} {v : Value} {s : SymbolId} {transparent : Bool} {lv : Literal}
@@ -1341,7 +1341,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
         (hinv.allValid.read (hs.append (.cyclicResLoan rfl rfl (.base rfl rfl))))
       refine ⟨π_b, β_b, f_b₀, f_b, p, ts_b, hb.endHardShrBorrows, ?_, hf⟩
       rw [hc]
-      exact BC.Subtype.trans hresult.subtypeBack ht
+      exact BC.Subtype.trans (hresult.subtypeBack.mono (LftCtx.le_killGhosts _)) ht
     crbToCrl := by
       intro π ℓ A β₀ β f₀ f p ts hr
       obtain ⟨source, hs, he⟩ := hr.endHardShrBorrows_inv
@@ -1353,7 +1353,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       have hresult := Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead hw
         (hinv.allValid.read (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))))
       exact ⟨π_l, vis, β_l, f_l, ts_l, current.endHardShrBorrows (Γ.killSet Alpha),
-        hl.endHardShrBorrows, BC.Subtype.trans hresult.subtypeBack ht, hf⟩
+        hl.endHardShrBorrows, BC.Subtype.trans (hresult.subtypeBack.mono (LftCtx.le_killGhosts _)) ht, hf⟩
     mlToMb := by
       intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
       obtain ⟨sourceLoan, hsourceLoan, hvalue⟩ :=

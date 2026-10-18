@@ -486,13 +486,13 @@ theorem EmptyInst.swap {γ γ₀ : Lifetime} {τ τ' : BC.Value} (hγ : γ ∉ �
     bound lifetimes `β⃗` staying live, and shared subtyping is transported across
     the ending (`SharedSubtype.endLifetimesRec`); the instantiation of the
     callability condition is unchanged (ending twice is ending once). -/
-theorem FnPtrSig.endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {K : BC.LftCtx}
-    {f : String} {f_d : BC.FunDecl} {τs : List BC.Value} {τ_fn_0 τ'_fn_0 : BC.Value}
+theorem FnPtrSig.endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {K Kg : BC.LftCtx}
+    (hctx : BC.EndCtx Kg Kg K) {f : String} {f_d : BC.FunDecl} {τs : List BC.Value} {τ_fn_0 τ'_fn_0 : BC.Value}
     (hf : D.HasFunDecl f f_d) (hlτ : τs.length = f_d.typeVars.length)
     (hwfs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
     (hw₀ : BC.Value.WellFormed D Δ.toBC τ_fn_0)
-    (h : FnPtrSig D Δ K true f_d τs τ_fn_0) (hend : BC.Value.EndLifetimes D K τ_fn_0 τ'_fn_0) :
-    FnPtrSig D Δ K true f_d (τs.map (BC.Value.endDeadLifetimes K)) τ'_fn_0 := by
+    (h : FnPtrSig D Δ K Kg true f_d τs τ_fn_0) (hend : BC.Value.EndLifetimes D K τ_fn_0 τ'_fn_0) :
+    FnPtrSig D Δ K Kg true f_d (τs.map (BC.Value.endDeadLifetimes K)) τ'_fn_0 := by
   obtain ⟨n, C₀, τs_fn, τ', rfl, βs, κs, hfr, hlenκ, hsub, hcall⟩ := h
   obtain ⟨C', τe, τ'', rfl, -⟩ := hend.fnPtr_inv
   have hβ : BC.Fresh βs.length βs K.lifetimes :=
@@ -522,7 +522,7 @@ theorem FnPtrSig.endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {K
   have hwsig := BC.FunDecl.sig_wellFormed hD hf (Δ := Δ.toBC) βs κs hlτ hwfs
   refine ⟨n, C', τe, τ'', rfl, βs, BC.endLftArgs (K.addLives βs) κs, hfr.mono ?_,
     by simp [BC.endLftArgs, hlenκ],
-    BC.SharedSubtype.endLifetimesRec hD (BC.EndCtx.refl K) hsub hwsig.toL hsigEnd hend
+    BC.SharedSubtype.endLifetimesRec hD hctx hsub hwsig.toL hsigEnd hend
       hwsig.closed hw₀.closed, ?_⟩
   · intro x hx
     rcases Finset.mem_union.mp hx with h | h
@@ -590,14 +590,14 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
   obtain ⟨hCv, -, -⟩ := BC.Value.allLifetimes_fnPtr_components (n := n) (C := C₀)
     (τs := τs_fn) (τ := τ')
   -- the signature condition
-  have hsig₀ : FnPtrSig D Δ K true f_d τs (.fnPtr n C₀ τs_fn τ') := by
+  have hsig₀ : FnPtrSig D Δ K K.killGhosts true f_d τs (.fnPtr n C₀ τs_fn τ') := by
     cases allowDead with
     | true => exact ⟨n, C₀, τs_fn, τ', rfl, hsigP⟩
     | false =>
         simp only [Bool.false_eq_true, if_false] at hvalid
         exact FnPtrSig.toPermissive hvalid ⟨n, C₀, τs_fn, τ', rfl, hsigP⟩
-  have hsigE := hsig₀.endDead hD hf hlτ hwfs hw₀ hτ₀
-  have hsigT : FnPtrSig D Δ K allowDead f_d (τs.map (BC.Value.endDeadLifetimes K))
+  have hsigE := hsig₀.endDead hD (BC.EndCtx.flat_self _ _) hf hlτ hwfs hw₀ hτ₀
+  have hsigT : FnPtrSig D Δ K K.killGhosts allowDead f_d (τs.map (BC.Value.endDeadLifetimes K))
       (.fnPtr n (BC.LftVarConstraint.mapFree K.endLft C₀) τe τ'') := by
     cases allowDead with
     | true => exact hsigE
@@ -607,7 +607,7 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
           rw [fnPtrArgs_endDead_self hvalid]
           exact hvalid
         obtain ⟨n₁, C₁, τs₁, τ₁, heq₁, βs, κs, hfr, hlenκ, hsub, hcall', -⟩ :=
-          hsigE.validArgs hD hf (by simpa using hlτ) hwfsE hvalidE (hτ₀.wf_fwd hD hw₀)
+          hsigE.validArgs hD (BC.EndCtx.flat_self _ _) hf (by simpa using hlτ) hwfsE hvalidE (hτ₀.wf_fwd hD hw₀)
             hτ₀.allValid_right
         exact ⟨n₁, C₁, τs₁, τ₁, heq₁, βs, κs, hfr, hlenκ, hsub, by simpa using hcall'⟩
   obtain ⟨n₁, C₁, τs₁, τ₁, heq₁, hsigP₁⟩ := hsigT
@@ -676,77 +676,71 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
     simp only [Finset.mem_union, Finset.mem_singleton, not_or,
       BC.LftCtx.mem_lifetimes_iff_live] at hγ₀X
     obtain ⟨⟨⟨hγ₀K, hγ₀C⟩, hγ₀τ⟩, hγ₀γ⟩ := hγ₀X
-    obtain ⟨βs₀, τ'_j₀, hfr₀, hinst₀, hw'₀, hmove₀, hforget₀⟩ :=
-      hγ γ₀ (BC.LftCtx.fresh_iff.mpr hγ₀K) j τ_j hj
+    have hwS : ∀ τ ∈ (if allowDead then τs.map (BC.Value.endDeadLifetimes K) else τs),
+        BC.Value.WellFormed D Δ.toBC τ := by
+      intro τ hτ
+      cases allowDead with
+      | false => exact hwfs τ (by simpa using hτ)
+      | true =>
+          obtain ⟨u, hu, rfl⟩ := List.mem_map.mp (by simpa using hτ)
+          exact BC.Value.wellFormed_mapOptLifetimesNoLayout hD _ (hwfs u hu)
+    obtain ⟨βs₀, hfr₀, -, hmove₀, hforget₀⟩ := hγ γ₀ (BC.LftCtx.fresh_iff.mpr hγ₀K) j τ_j hj
+    set v := Value.collapse (K.extend βs₀ (BC.LftVarConstraint.openFree (βs₀.map some) C₀))
+      γ₀ τ_j with hv
     obtain ⟨βs₁, hfr₁, hinst₁, hF₁⟩ := gammaClause_rechoose (D := D) (Δ := Δ.toBC) (Γ := K)
-      (γ := γ₀) (X := (BC.Value.fnPtr n C₀ τs_fn τ').allLifetimes ∪ τ'_j₀.allLifetimes)
+      (γ := γ₀) (X := (BC.Value.fnPtr n C₀ τs_fn τ').allLifetimes ∪ v.allLifetimes)
       ((BC.Value.fnPtr n (BC.LftVarConstraint.mapFree K.endLft C₀) τe τ'').allLifetimes ∪
-        {γ, γ₀})
+        {γ, γ₀} ∪ τ_j.allLifetimes)
       (fun x hx => (BC.LftCtx.mem_lifetimes_iff_live K).mpr (hlive x hx))
       (fun x hx => Finset.mem_union_right _ hx)
-      (fun x hx => Finset.mem_union_left _ (hCv x hx)) (by rwa [← Finset.union_assoc]) hinst₀
+      (fun x hx => Finset.mem_union_left _ (hCv x hx)) (by rwa [← Finset.union_assoc]) hv.symm
       hforget₀
     have hβ₁ : ∀ β ∈ βs₁, β ≠ γ ∧ β ≠ γ₀ ∧ β ∉ K.live ∧
-        β ∉ (BC.Value.fnPtr n C₀ τs_fn τ').allLifetimes ∧ β ∉ τ'_j₀.allLifetimes ∧
-        β ∉ (BC.Value.fnPtr n (BC.LftVarConstraint.mapFree K.endLft C₀) τe τ'').allLifetimes := by
+        β ∉ (BC.Value.fnPtr n C₀ τs_fn τ').allLifetimes ∧
+        β ∉ (BC.Value.fnPtr n (BC.LftVarConstraint.mapFree K.endLft C₀) τe τ'').allLifetimes ∧
+        β ∉ τ_j.allLifetimes := by
       intro β hβ
       have := hfr₁.not_mem hβ
       simp only [Finset.mem_union, Finset.mem_insert, Finset.mem_singleton, not_or,
         BC.LftCtx.mem_lifetimes_iff_live] at this
-      exact ⟨this.2.2.1, this.1.1.2, this.1.1.1, this.1.2.1, this.1.2.2, this.2.1⟩
+      exact ⟨this.2.1.2.1, this.1.1.2, this.1.1.1, this.1.2.1, this.2.1.1, this.2.2⟩
     have hagree := constraintsAgree_openFree_endLft (B := K) (K := K) (βs := βs₁) (C := C₀)
       (fun a ha hd => ⟨fun hl => BC.LftDead.some_iff.mp hd hl,
         fun hβ => (hβ₁ a hβ).2.2.2.1 (hCv a ha)⟩)
     rw [BC.LftCtx.extend_congr_dead hagree] at hF₁ hinst₁
-    have hvalE := BC.Value.AllValidLifetimes.endDead (Γ' := K)
-      (Ξ := K.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some)
-        (BC.LftVarConstraint.mapFree K.endLft C₀))) (fun _ h _ => h) (hvalid τ_j hτjS)
-    have hlE := BC.Value.lifetimes_allLive hvalE
-    have hρ₀ : (Equiv.swap γ γ₀) γ₀ = γ := Equiv.swap_apply_right γ γ₀
-    have hρa : ∀ a, a ≠ γ → a ≠ γ₀ → (Equiv.swap γ γ₀) a = a :=
-      fun a h₁ h₂ => Equiv.swap_apply_of_ne_of_ne h₁ h₂
-    refine ⟨βs₁, τ'_j₀.substLifetimes (Equiv.swap γ γ₀), ⟨hfr₁.1, hfr₁.2.1, ?_⟩,
-      EmptyInst.swap (fun h => hγK' (hlE γ h)) (fun h => hγ₀K (hlE γ₀ h)) hinst₁, ?_, ?_, ?_⟩
-    · ext x
-      simp only [Finset.mem_inter, List.mem_toFinset, Finset.notMem_empty, iff_false, not_and]
-      intro hx hm
-      obtain ⟨hxγ, hxγ₀, hxK, -, hxτ, hxτ'⟩ := hβ₁ x hx
-      rcases Finset.mem_union.mp hm with hm | hm
+    set E := K.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some)
+      (BC.LftVarConstraint.mapFree K.endLft C₀)) with hE
+    have hnotE : ∀ x, x ∉ K.live → (∀ β ∈ βs₁, β ≠ x) → x ∉ E.live := by
+      intro x hxK hxβ hx
+      rcases BC.LftLive.addLives_iff.mp (BC.LftCtx.live_extend_sub hx) with hx | hx
+      · exact hxK hx
+      · exact hxβ x hx rfl
+    obtain ⟨hw', hm', hf'⟩ := collapse_swap_fresh hD (E := E) (γ := γ) (γ₀ := γ₀)
+      (hnotE γ hγK' fun β hβ => (hβ₁ β hβ).1) (hnotE γ₀ hγ₀K fun β hβ => (hβ₁ β hβ).2.1)
+      (hwS τ_j hτjS) (fun hq => hinst₁ ▸ hmove₀ hq) (fun hp => hinst₁ ▸ hF₁ hp)
+    refine ⟨βs₁, ?_⟩
+    dsimp only
+    refine ⟨⟨hfr₁.1, hfr₁.2.1, ?_⟩, hw', hm', hf'⟩
+    ext x
+    simp only [Finset.mem_inter, List.mem_toFinset, Finset.notMem_empty, iff_false, not_and]
+    intro hx hm
+    obtain ⟨hxγ, -, hxK, -, hxτ', hxτ⟩ := hβ₁ x hx
+    rcases Finset.mem_union.mp hm with hm | hm
+    · rcases Finset.mem_union.mp hm with hm | hm
       · rcases Finset.mem_union.mp hm with hm | hm
-        · rcases Finset.mem_union.mp hm with hm | hm
-          · rw [BC.LftCtx.mem_lifetimes_iff_live] at hm
-            exact hxK hm
-          · exact hxγ (Finset.mem_singleton.mp hm)
-        · exact hxτ' hm
-      · rw [BC.Value.allLifetimes_substLifetimes] at hm
-        obtain ⟨y, hy, hyx⟩ := Finset.mem_image.mp hm
-        by_cases hyγ : y = γ
-        · subst hyγ
-          rw [Equiv.swap_apply_left] at hyx
-          exact hxγ₀ hyx.symm
-        · by_cases hyγ₀ : y = γ₀
-          · subst hyγ₀
-            exact hxγ (hρ₀ ▸ hyx).symm
-          · rw [hρa y hyγ hyγ₀] at hyx
-            subst hyx
-            exact hxτ hy
-    · rw [BC.Value.substLifetimes_eq_mapOpt]
-      exact BC.Value.wellFormed_mapOptLifetimes hD _ hw'₀
-    · intro hm
-      rw [BC.Value.substLifetimes_eq_mapOpt]
-      exact BC.Value.isMoveable.mapOpt rfl _ (hmove₀ hm)
-    · intro hc
-      have hρ := BC.Forgettable.substLifetimesR (Equiv.swap γ γ₀) (hF₁ hc)
-      have hfixE : ∀ a ∈ (K.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some)
-          (BC.LftVarConstraint.mapFree K.endLft C₀))).live, (Equiv.swap γ γ₀) a = a := by
-        intro a ha
-        rcases BC.LftLive.addLives_iff.mp (BC.LftCtx.live_extend_sub ha) with ha | ha
-        · exact hρa a (fun he => hγK' (he ▸ ha)) (fun he => hγ₀K (he ▸ ha))
-        · exact hρa a (hβ₁ a ha).1 (hβ₁ a ha).2.1
-      rw [BC.LftCtx.substLifetimes_freshBelow _ hρ₀ hfixE, Finset.image_empty] at hρ
-      exact hρ
+        · rw [BC.LftCtx.mem_lifetimes_iff_live] at hm
+          exact hxK hm
+        · exact hxγ (Finset.mem_singleton.mp hm)
+      · exact hxτ' hm
+    · rw [Value.collapse_eq_bc] at hm
+      refine BC.Value.not_mem_allLifetimes_mapOptNoLayout (fun o ho => ?_) τ_j hxτ hm
+      unfold BC.collapseLft at ho
+      split at ho
+      · injection ho with ho
+        exact absurd ho.symm hxγ
+      · exact ho
   · -- the pinned initial visible type
-    exact hpin.endLifetimesRec hD (BC.EndCtx.refl K) hw₀.toL hτ₀ hτ hw₀.closed hwτ.closed
+    exact hpin.endLifetimesRec hD (BC.EndCtx.flat_self _ _) hw₀.toL hτ₀ hτ hw₀.closed hwτ.closed
   · -- the shape of the visible type
     obtain ⟨n₂, C₂, τs₂, τ₂, rfl⟩ := hshape
     obtain ⟨C₃, τe₃, τ₃, rfl, -⟩ := hτ.fnPtr_inv
