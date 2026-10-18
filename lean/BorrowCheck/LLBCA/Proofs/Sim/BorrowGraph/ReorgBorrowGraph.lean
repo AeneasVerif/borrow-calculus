@@ -564,7 +564,7 @@ private theorem Place.borrowGraph_read {Γ : BC.LftCtx} {Ω : Env}
   | base hf hl hi => exact hi.borrowGraph_read (.base hl (.base rfl rfl))
 
 theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
+    {Γ Γ' : LLBCA.LftCtx} {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
     (h : DirectReorg D Δ Γ Ω Γ' Ω') (hb : Ω.BorrowBound R)
     (htrans : ∀ {a b c}, R a b → R b c → R a c) : Ω'.BorrowBound R := by
   cases h with
@@ -594,12 +594,12 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- The graph bound follows the actual runtime reorganization chain, including
     intermediate states that are not simulation-invariant endpoints. -/
 theorem Reorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
+    {Γ Γ' : LLBCA.LftCtx} {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
     (h : Reorg D Δ Γ Ω Γ' Ω') (hb : Ω.BorrowBound R)
     (htrans : ∀ {a b c}, R a b → R b c → R a c) : Ω'.BorrowBound R := by
-  have key : ∀ {s t : BC.LftCtx × Env},
+  have key : ∀ {s t : LLBCA.LftCtx × Env},
       Relation.ReflTransGen
-        (fun s t : BC.LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t →
+        (fun s t : LLBCA.LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t →
       s.2.BorrowBound R → t.2.BorrowBound R := by
     intro s t hr hstart
     induction hr with

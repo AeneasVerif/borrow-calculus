@@ -202,7 +202,7 @@ private theorem envRead_stack_to_tuple {vs : List Value} {r : Value}
     · rw [consAnon_envRead_succ]
       exact hreadΩ
 
-private theorem PlaceEval.stack_to_tuple {Γ : LftCtx} {vs : List Value}
+private theorem PlaceEval.stack_to_tuple {Γ : BC.LftCtx} {vs : List Value}
     {w w' : Value} {Ω : Env} {σt σs σs' : Path}
     {P : Projs} {k : Capa}
     (hcorr : TupleStackCorr vs.length σt σs)
@@ -304,7 +304,7 @@ theorem Values.WellFormed.of_get {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
             (by simpa using Nat.succ_lt_succ hi) using 1
           simp only [List.getElem_cons_succ])⟩
 
-theorem Values.AllValidLifetimes.of_get {Γ : LftCtx}
+theorem Values.AllValidLifetimes.of_get {Γ : BC.LftCtx}
     {vs : List Value}
     (h : ∀ i (hi : i < vs.length), vs[i].AllValidLifetimes Γ) :
     Values.AllValidLifetimes Γ vs := by

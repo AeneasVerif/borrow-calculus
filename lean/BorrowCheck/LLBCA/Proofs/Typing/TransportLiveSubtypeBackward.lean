@@ -107,12 +107,12 @@ end
 
 
 /-- A filter bounded by a dead lifetime retargets to `∅`: all its members are dead. -/
-private theorem alphaRetarget_filterLe_dead {Γ : LftCtx} {μ : Option Lifetime}
+private theorem alphaRetarget_filterLe_dead {Γ : BC.LftCtx} {μ : Option Lifetime}
     {Α : BC.LftSet} (hd : BC.LftDead Γ μ) :
     BC.AlphaRetarget Γ (BC.LftSet.filterLe Γ μ Α) ∅ :=
   fun _ hβ => Or.inl (hd.leDead (BC.LftSet.le_of_mem_filterLe hβ))
 
-private theorem subtypeSequence.append_one {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem subtypeSequence.append_one {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {τ_f τ' : BC.Value} {τs : List BC.Value}
     (hseq : subtypeSequence D Δ Γ Α τ_f τs)
     (hsub : BC.Subtype D Δ.toBC Γ Α (latestFuture τ_f τs) τ') :
@@ -236,7 +236,7 @@ private theorem loanSet_get_subset_tuple (vs : List Value)
 
 /-- LLBCα subtyping is antitone in the set of loan identifiers reserved by
     the surrounding value. -/
-private theorem Subtype.antiLoanSet {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+private theorem Subtype.antiLoanSet {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {Λ Λ' : Finset LoanId}
     {v v' : Value}
     (hΛ : Λ ⊆ Λ')
@@ -253,7 +253,7 @@ private theorem Subtype.antiLoanSet {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
     This is what lets the backward transport dispense with a `MutLoansLive`
     precondition: instead of ruling out a BC step that drops a loan wrapper, the
     transport answers it by hiding the loan. -/
-private theorem hideMutLoanStep {Δ : TyVarCtx} {Γ Γ' Γh : LftCtx} {Α : BC.LftSet}
+private theorem hideMutLoanStep {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ' Γh : BC.LftCtx} {Α : BC.LftSet}
     {Λ : Finset LoanId} {allowDead : Bool}
     {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ τ_f τ' : BC.Value} {τs : List BC.Value}
@@ -296,7 +296,7 @@ private theorem hideMutLoanStep {Δ : TyVarCtx} {Γ Γ' Γh : LftCtx} {Α : BC.L
     no value either, so the same move applies: append the BC target type to the
     stored chain and hide the loan. Its current lifetime is optional, so the
     deadness hypothesis is stated at `BC.LftDead Γ α` directly. -/
-private theorem hideCyclicMutLoanStep {Δ : TyVarCtx} {Γ Γ' Γh : LftCtx} {Α : BC.LftSet}
+private theorem hideCyclicMutLoanStep {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ' Γh : BC.LftCtx} {Α : BC.LftSet}
     {Λ : Finset LoanId} {allowDead : Bool}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ τ_f τ' : BC.Value} {τs : List BC.Value}
@@ -335,7 +335,7 @@ private theorem hideCyclicMutLoanStep {Δ : TyVarCtx} {Γ Γ' Γh : LftCtx} {Α 
     ⟨fun _ => hdead, hwf.2.1, hseq, hwf.2.2.2.1, hwfAll⟩,
     ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, hallAll⟩⟩
 
-private theorem hideReservedLoanStep {Δ : TyVarCtx} {Γ Γ' Γh : LftCtx} {Α : BC.LftSet}
+private theorem hideReservedLoanStep {Δ : TyVarCtx} {Γ : LftCtx} {Γ' Γh : BC.LftCtx} {Α : BC.LftSet}
     {Λ : Finset LoanId} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
     {p f σ τ : BC.Value} {c : Value} {ts : List BC.Value}
     (hD : D.WellFormed)
@@ -371,7 +371,7 @@ private theorem hideReservedLoanStep {Δ : TyVarCtx} {Γ Γ' Γh : LftCtx} {Α :
     · exact hv.2.2.2.2.2.2.2 σ hσ
     · exact List.mem_singleton.mp hσ ▸ ht
 
-private theorem hideCyclicReservedLoanStep {Δ : TyVarCtx} {Γ Γ' Γh : LftCtx} {Α : BC.LftSet}
+private theorem hideCyclicReservedLoanStep {Δ : TyVarCtx} {Γ : LftCtx} {Γ' Γh : BC.LftCtx} {Α : BC.LftSet}
     {Λ : Finset LoanId} {ℓ : LoanId} {β₀ β : Lifetime}
     {f σ τ : BC.Value} {c : Value} {ts : List BC.Value}
     (hD : D.WellFormed)
@@ -402,7 +402,7 @@ private theorem hideCyclicReservedLoanStep {Δ : TyVarCtx} {Γ Γ' Γh : LftCtx}
     · exact hv.2.2.2.2.2 σ hσ
     · exact List.mem_singleton.mp hσ ▸ ht
 
-private theorem Values.noHard_of_get {Γ : LftCtx} {vs : List Value}
+private theorem Values.noHard_of_get {Γ : BC.LftCtx} {vs : List Value}
     (h : ∀ i (hi : i < vs.length), vs[i].NoHardPendingIn Γ) :
     Values.NoHardPendingIn Γ vs := by
   induction vs with
@@ -410,7 +410,7 @@ private theorem Values.noHard_of_get {Γ : LftCtx} {vs : List Value}
   | cons v vs ih =>
       exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using Nat.succ_lt_succ hi))⟩
 
-theorem Value.AllValidLifetimes.noHardPendingIn {Γ : LftCtx} {v : Value}
+theorem Value.AllValidLifetimes.noHardPendingIn {Γ : BC.LftCtx} {v : Value}
     (hvalid : v.AllValidLifetimes Γ) : v.NoHardPendingIn Γ := by
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
@@ -509,7 +509,7 @@ set_option maxHeartbeats 1000000 in
     The work bound funds successive exact materializations, including the
     stored mutable view of an activated wrapper. It does not justify arbitrary
     ending order when hard pending endpoints remain. -/
-theorem materializeReservedBorrowMutable {Δ : TyVarCtx} {Γ Γ' Γh : LftCtx}
+theorem materializeReservedBorrowMutable {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ' Γh : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {res allowDead : Bool}
     {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β β' : Option Lifetime}
     {p f₀ f p' f' : BC.Value} {ts : List BC.Value}
@@ -557,7 +557,7 @@ private theorem Literal.singleton_inv {lv : Literal} {lit : BC.Literal.Val}
           rfl
 
 private theorem Literal.materialize_tf {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {lv : Literal} {l : BC.Literal.Ty}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {lv : Literal} {l : BC.Literal.Ty}
     (h : BC.SubtypeTF D Δ.toBC Γ Α (.lit lv.toBC) (.lit l)) :
     ∃ lv', Subtype D Δ Γ Α Λ (.lit none lv) (.lit none lv') ∧
       lv'.toBC = l ∧ sizeOf lv' = sizeOf lv := by
@@ -579,11 +579,11 @@ private theorem Literal.materialize_tf {D : BC.DeclCtx} {Δ : TyVarCtx}
     A content relaxation `τ ≤_F σ` factors through an *erasure* `e` of `τ`: `e`
     drops the shared loans of `τ` subsumed at `F` (unfolding ADTs where the
     derivation does), so `e ≤_∅ σ`, and `e` mentions no lifetime `τ` does not. -/
-private theorem BC.Subtype.guidedErase {Δ : BC.TyVarCtx} {Γ : LftCtx} {F : BC.LftSet}
+private theorem BC.Subtype.guidedErase {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {F : BC.LftSet}
     {τ σ : BC.Value} (hD : D.WellFormed) (hw : τ.WellFormedL D Δ) (hl₀ : τ.Closed)
     (h : BC.Subtype D Δ Γ F τ σ) :
     ∃ e, BC.Subtype D Δ Γ F τ e ∧ BC.Subtype D Δ Γ ∅ e σ ∧
-      ∀ Γ' : LftCtx, τ.AllValidLifetimes Γ' → e.AllValidLifetimes Γ' :=
+      ∀ Γ' : BC.LftCtx, τ.AllValidLifetimes Γ' → e.AllValidLifetimes Γ' :=
   _root_.BorrowCheck.BC.Subtype.guidedEraseRec hD hw hl₀ h
 
 private theorem sizeOf_le_coe (a : Option Lifetime) :
@@ -623,14 +623,14 @@ private theorem sizeOf_le_map_ofOpt (as : List (Option Lifetime)) :
       simp only [List.map_cons, List.cons.sizeOf_spec]
       omega
 
-private theorem liveLfts_of_validOrBound {Γ : LftCtx} {βs : List (Option Lifetime)}
+private theorem liveLfts_of_validOrBound {Γ : BC.LftCtx} {βs : List (Option Lifetime)}
     (h : ∀ α ∈ βs.map BC.LftVar.ofOpt, BC.LftLiveOptV Γ α) :
     ∀ α ∈ βs, BC.LftLiveOpt Γ α :=
   fun _ hα => BC.LftLiveOptV_ofOpt.mp (h _ (List.mem_map_of_mem hα))
 
 set_option maxHeartbeats 400000 in
 theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
-    {Γ Γ' Γh : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
+    {Γ : LftCtx} {Γ' Γh : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
     {v : Value} {τ τ' : BC.Value}
     (hD : D.WellFormed)
     (hΛ : v.loanSet ⊆ Λ)
@@ -4950,7 +4950,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
 
 /-- `transportSubtypeBackwardCoreH` with a single validity context. -/
 theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
-    {Γ Γ' : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
+    {Γ : LftCtx} {Γ' : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
     {v : Value} {τ τ' : BC.Value}
     (hD : D.WellFormed)
     (hΛ : v.loanSet ⊆ Λ)
@@ -4991,7 +4991,7 @@ theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
     WF at the supplied observer index, and every checking-context hard-count
     bound. `transportSubtypeBackwardCore` handles hard pending endpoints too. -/
 theorem transportNoHardSubtypeSequenceBackward {Δ : TyVarCtx}
-    {Γ Γ' : LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
+    {Γ : LftCtx} {Γ' : BC.LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
     {v : Value} {τ : BC.Value} {τs : List BC.Value}
     (hD : D.WellFormed)
     (hΛ₀ : Λ₀ ⊆ Λ)

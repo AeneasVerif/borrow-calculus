@@ -8,10 +8,10 @@ public import BorrowCheck.LLBCA.Compatibility
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx LftLive LftDead)
+open BorrowCheck.BC (LftLive LftDead)
 
 @[typst "pnolft" [true, true] false]
-def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
+def Value.noLifetimeFor (Γ : BC.LftCtx) : Value → Prop
   | .lit _ _ => True
   | .var _ v => v.noLifetimeFor Γ
   | .tuple vs => ∀ v ∈ vs, v.noLifetimeFor Γ
@@ -86,11 +86,11 @@ def Env.ClosedCycles (Ω : Env) : Prop :=
       Path.IsPrefix (π_l ++ [PathElem.loan]) π_b)
 
 abbrev Values.noLifetimeFor
-    (Γ : LftCtx) (vs : List Value) : Prop :=
+    (Γ : BC.LftCtx) (vs : List Value) : Prop :=
   ∀ v ∈ vs, v.noLifetimeFor Γ
 
 @[rules "LLBCα lifetime-ending rules", "EndValue", typst "jend" [true, true, true, true]]
-inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
+inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : BC.LftCtx) :
     Value → Value → Prop where
   | lit : ∀ {v v' : Value} {q : Option (SymbolId × Bool)} {l : Literal},
       v = .lit q l →
@@ -312,7 +312,7 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       EndLifetimes D Γ source target
 
 @[typst "pnolft" [true, true] false]
-def Env.noLifetimeFor (Γ : LftCtx) (Ω : Env) : Prop :=
+def Env.noLifetimeFor (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings, p.2.noLifetimeFor Γ
 
 /-- The frame shape of an environment: `true` at a `Frame`, `false` at a binding.
@@ -329,7 +329,7 @@ def Env.frames (Ω : Env) : List Bool :=
     | .binding _ _ => false
 
 @[typst "jend" [true, true, true, true]]
-def Env.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx)
+def Env.EndLifetimes (D : BC.DeclCtx) (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop :=
   Ω.frames = Ω'.frames ∧
   List.Forall₂
@@ -428,7 +428,7 @@ def Env.substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) : Env :=
 
     See `doc/Proofs/llbca.typ` (§ Environment subtyping). -/
 @[typst "psubenvaux" [true, true, true, true, true, true] false]
-def EnvSubtypeAux (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
+def EnvSubtypeAux (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
     Finset LoanId → List EnvElem → List EnvElem → Prop
   | _, [], [] => True
   | Λ, .binding b v :: el, .binding b' v' :: el' =>
@@ -438,14 +438,14 @@ def EnvSubtypeAux (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   | _, _, _ => False
 
 @[typst "jsubenv" [true, true, true, true, true]]
-def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
+def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   EnvSubtypeAux D Δ Γ Ω.loanSet Ω.elems Ω'.elems
 
 /-- `endable_source(𝒟, Δ, Γ, Α, τ)`: the BC type `τ` has an endable or
     forgettable supertype, forgettable at `inside = true` as in the premise of
     `Subtype-MutableLoan-Right` (`doc/Proofs/llbca.typ`, § Reorganizations). -/
 @[typst "pendablesource" [true, true, true, true, true] false]
-def EndableSource (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
+def EndableSource (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α : BC.LftSet)
     (τ : BC.Value) : Prop :=
   ∃ τ', BC.Subtype D Δ.toBC Γ Α τ τ' ∧
     (BC.Value.Endable D Δ.toBC Γ τ' ∨ BC.Forgettable D Δ.toBC Γ Α true τ')
@@ -520,7 +520,7 @@ def Env.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) :
 
 @[rules "LLBCα rules for ending individual loans and borrows (without reflexivity and transitivity)", "ReorgEnd",
   typst "jreorgend" [true, true, true, true, true]]
-inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop where
   | deadMutBorrow : ∀ {π : Path} {α : Option Lifetime}
       {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
@@ -781,7 +781,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     rules of the judgement; here the judgement is the reflexive-transitive
     closure of the direct rules above. -/
 @[typst "jreorgend" [true, true, true, true, true]]
-def ReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+def ReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop :=
   Relation.ReflTransGen (DirectReorgEnd D Δ Γ) Ω Ω'
 
@@ -792,8 +792,8 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /- `Reorg-Equiv`: a lifetime context may be replaced by an equivalent one,
      the environment being left untouched. -/
   | equiv :
-      BC.LftCtx.Le Γ Γ' →
-      BC.LftCtx.Le Γ' Γ →
+      LftCtx.Le Γ Γ' →
+      LftCtx.Le Γ' Γ →
       Ω' = Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | freshLifetime : ∀ {α : Lifetime},
@@ -815,13 +815,13 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       (heq : BC.LftEq Γ (some α) (some β)) →
       α ∉ Γ.frozen →
       (hfixed : ∀ α' ≠ α, σ α' = α') →
-      Γ' = BC.LftCtx.substLifetimes σ Γ →
+      Γ' = LftCtx.substLifetimes σ Γ →
       Ω' = Env.substLifetimes σ Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | substLifetimes : ∀ {σ : Lifetime → Lifetime},
       (hinj : Function.Injective σ) →
       (hfixed : ∀ α ∈ Γ.frozen, σ α = α) →
-      BC.LftCtx.substLifetimes σ Γ = Γ' →
+      LftCtx.substLifetimes σ Γ = Γ' →
       Env.substLifetimes σ Ω = Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | subtype :

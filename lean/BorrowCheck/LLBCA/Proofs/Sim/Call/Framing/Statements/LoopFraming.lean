@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA.Call
 /-- Choose the actual source-context loop subtype inside the current frame,
 then transport the full invariant to the guarded fixed-point context. -/
 theorem loop_entry_realization
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ_f : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ Γ_f : LLBCA.LftCtx}
     {Ω : Env} {Ω_f : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
@@ -23,6 +23,7 @@ theorem loop_entry_realization
       Ω₁.toBC = Ω_f ∧ Ω₁.outFrames = Ω.outFrames ∧
       (∀ b ∈ Ω₁.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+  replace hle := hle.toBC
   have hlive := LftCtxWellFormed.live_eq_of_le hle
   have hallSource : BC.Env.AllValidLifetimes Γ Ω_f := by
     intro p hp

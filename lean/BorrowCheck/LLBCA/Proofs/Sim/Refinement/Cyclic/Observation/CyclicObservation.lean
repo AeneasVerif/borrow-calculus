@@ -49,7 +49,7 @@ private theorem _root_.BorrowCheck.BC.SharedSubtype.not_adt_bot
 /-- The ordinary-decreasing pass exposes an actual constructor without
     guessing field types or identifying shared views with actual conversion. -/
 theorem Value.cyclicSnapshot_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
@@ -74,7 +74,7 @@ theorem Value.cyclicSnapshot_constructor
 /-- Source retained typing and the actual indexed future chain recover every
     selected future as a shared bound on the retained BC image. -/
 theorem Env.WellFormed.cml_payload_view
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {allow : Bool}
     {π π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c τ_f τ_view : BC.Value} {τs : List BC.Value} {v : Value}
     (hΩ : Env.WellFormed D Δ Γ Ω allow) (hD : D.WellFormed)
@@ -95,7 +95,7 @@ theorem Env.WellFormed.cml_payload_view
     ((hlw.2.2.1.mem_subtype hm).toSharedRec hD hlw.2.2.2.1.toL)
 
 private theorem PlaceEval.snapshot_constructor_aux
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v P k out π) :
@@ -344,7 +344,7 @@ private theorem PlaceEval.snapshot_constructor_aux
     follows the given finite PlaceEval derivation, including each cyclic jump;
     no size of a Prop proof or assumed acyclicity measure is used. -/
 theorem PlaceEval.snapshot_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}

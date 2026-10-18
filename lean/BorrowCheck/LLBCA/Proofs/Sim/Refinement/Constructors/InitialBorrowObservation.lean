@@ -22,7 +22,7 @@ private theorem resBorrow_observer_inj {α : Option BC.LftVar} {p f q g : BC.Val
 /-- A reserved view can be observed as a mutable-borrow view when this actual
     value already supports a live mutable-borrow observation. -/
 theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {v : Value} {α : Option BC.LftVar} {β γ : Lifetime}
     {p f oldPromise oldCurrent : BC.Value}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow)
@@ -97,7 +97,7 @@ decreasing_by
     omega
 
 theorem SharedSubtypeVT.activatedBorrow_reserved_current
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {α β : Option Lifetime} {reservation : Option BC.LftVar} {observer : Lifetime}
     {p f promise future : BC.Value} {child : Value}
     (hD : D.WellFormed)

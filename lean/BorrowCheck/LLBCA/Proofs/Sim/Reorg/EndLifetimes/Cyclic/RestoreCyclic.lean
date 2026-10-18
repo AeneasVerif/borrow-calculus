@@ -35,7 +35,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     `Ω.alphaAt _ π_l`. This is what lets the retained content, well formed at
     the stored `Α_c`, be written back at the loan's place. -/
 theorem Env.ReorgInvariant.cyclicMutBorrow_set_alphaAt {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
     {α_l β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value} {τs : List BC.Value}
@@ -57,7 +57,7 @@ theorem Env.ReorgInvariant.cyclicMutBorrow_set_alphaAt {Δ : TyVarCtx}
 /-- The reserved counterpart of `cyclicMutBorrow_set_alphaAt`: the stored set
     of a cyclic reserved pair is subsumed by the borrow's replay index. -/
 theorem Env.ReorgInvariant.cyclicResLoan_set_replay {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
@@ -100,7 +100,7 @@ theorem Env.ReorgInvariant.cyclicResLoan_set_replay {Δ : TyVarCtx}
     partner borrow outside the current frame too, and the targets `τ_f :: τs`
     because they are the loan's own future views. -/
 theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
@@ -199,7 +199,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
 /-- The index-existential form of
     `Env.ReorgInvariant.restore_cyclicMutBorrow_at`. -/
 theorem Env.ReorgInvariant.restore_cyclicMutBorrow {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
@@ -222,7 +222,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow {Δ : TyVarCtx}
     `filterLe (some β₀)` of its position's index. This does not assert that
     inserting the result beneath an opaque variable preserves WF. -/
 theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
@@ -281,7 +281,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
     current. It permits independent original/frozen validity without using
     the unrestricted ending-transport admission. -/
 theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
@@ -342,7 +342,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
 /-- Return a no-hard cyclic reservation current through its exact promise
     sequence, retaining the original outer-frame lifetime support. -/
 theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}

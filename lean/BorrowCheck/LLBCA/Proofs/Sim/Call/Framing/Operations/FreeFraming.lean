@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA.Call
 /-- The payload type read by a namespaced free operation is well formed in
 the original declaration and type-variable contexts, and closed. -/
 theorem free_payload_wellFormed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : LLBCA.LftCtx}
     {Ω : Env} {ν : SymbolId → SymbolId} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -42,7 +42,7 @@ theorem free_payload_wellFormed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Compatibility of a free operation survives pulling its accessed type back
 through a namespace, while the bottom layout remains unchanged. -/
-theorem free_compat_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem free_compat_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {ν : SymbolId → SymbolId} {p : BC.Place}
     {τ τ_b : BC.Value} {π : BC.Path}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -56,7 +56,7 @@ theorem free_compat_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
 
 /-- The actual free operation retains the box contents anonymously, without
 altering any caller frame or any original opaque payload. -/
-theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {n : Nat} {p : BC.Place} {τ τ_b : BC.Value} {π_r : BC.Path}
     {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -159,7 +159,7 @@ theorem free_access_write_of_namespace {Γ : BC.LftCtx} {Ω : Env}
 /-- A namespaced free executes on the original runtime environment, retaining
     its physical namespace, caller frames, and frozen opaque payloads. -/
 theorem free_realization_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
     {n : Nat} {p : BC.Place} {τ τ_b : BC.Value} {π : BC.Path} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)

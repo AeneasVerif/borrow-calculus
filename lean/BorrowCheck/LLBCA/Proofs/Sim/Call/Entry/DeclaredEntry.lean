@@ -77,7 +77,7 @@ theorem withCurFrame_pushCallFrame {Ω_c Ω : Env}
 
 /-- Widen the actual arguments to the declared input image while preserving
     the exact caller suffix and the full strict invariant and acyclicity. -/
-theorem declared_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem declared_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω))

@@ -394,7 +394,7 @@ private theorem Write.clear_ownedLoan_origin {source cut : Value} {P Q : PathEle
 
 section Return
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   {Ω Ω' : Env} {π_l : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
   {β_b β'_l : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
   {current cut returned : Value} {P : PathElems}

@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA.Call
 Locality is checked in the full held environment, not the potentially
 ill-linked base environment obtained by dropping the selected result. -/
 theorem assign_write_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {v old : Value} {π : Path}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {p : BC.Place} {v old : Value} {π : Path}
     (hinv : Env.SimInvariant D Δ Γ [v] Ω)
     (hvars : ∀ b ∈ (Env.consAnon v Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
@@ -37,7 +37,7 @@ theorem assign_write_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Namespaced assignment retains the chosen rvalue's actual caller frames.
 The rvalue chooser must itself execute the original runtime and preserve ν. -/
 theorem assign_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {n : Nat} {p : BC.Place} {rv : BC.Rvalue}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {n : Nat} {p : BC.Place} {rv : BC.Rvalue}
     {Out : Set BC.Outcome} {ν : SymbolId → SymbolId}
     (hinj : Function.Injective ν)
     (hchooseRv : ∀ {Ω_i rv τ Ω_r'},
@@ -91,7 +91,7 @@ theorem assign_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Extend the input namespace only on finite required support, then realize
 all rvalue metadata using a permutation. The runtime remains unchanged. -/
 theorem assign_sim_framed_extending_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {n : Nat} {p : BC.Place} {rv : BC.Rvalue}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {n : Nat} {p : BC.Place} {rv : BC.Rvalue}
     {Out : Set BC.Outcome} {ν : SymbolId → SymbolId}
     (hinj : Function.Injective ν) (S : Finset SymbolId)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
@@ -136,7 +136,7 @@ theorem assign_sim_framed_extending_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact ⟨η, Ω', fun s hs => hη s (Finset.mem_union_right _ hs), he, hi, hm, hout, hv⟩
 
 theorem assign_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {n : Nat} {p : BC.Place} {rv : BC.Rvalue}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {n : Nat} {p : BC.Place} {rv : BC.Rvalue}
     {Out : Set BC.Outcome}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))

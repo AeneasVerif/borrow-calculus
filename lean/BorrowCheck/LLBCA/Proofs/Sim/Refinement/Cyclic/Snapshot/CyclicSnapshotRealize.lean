@@ -92,18 +92,18 @@ theorem Values.Exposed.of_get {vs : List Value} (h : ∀ i (hi : i < vs.length),
 /-! ### One realization step -/
 
 /-- An annotation is replaced by one of its erasures. -/
-def AnnotStep (D : BC.DeclCtx) (Γ : LftCtx) (x x' : BC.Value) : Prop :=
+def AnnotStep (D : BC.DeclCtx) (Γ : BC.LftCtx) (x x' : BC.Value) : Prop :=
   ∃ F, BC.SnapErasure D Γ F x x'
 
 /-- A view sequence is kept, or extended by one erasure of its latest view. -/
-def SuffixStep (D : BC.DeclCtx) (Γ : LftCtx) (b : BC.Value) (τs τs' : List BC.Value) :
+def SuffixStep (D : BC.DeclCtx) (Γ : BC.LftCtx) (b : BC.Value) (τs τs' : List BC.Value) :
     Prop :=
   τs' = τs ∨ ∃ e, τs' = τs ++ [e] ∧ AnnotStep D Γ (latestFuture b τs) e
 
-theorem AnnotStep.refl {D : BC.DeclCtx} {Γ : LftCtx} {x : BC.Value} : AnnotStep D Γ x x :=
+theorem AnnotStep.refl {D : BC.DeclCtx} {Γ : BC.LftCtx} {x : BC.Value} : AnnotStep D Γ x x :=
   ⟨∅, .refl⟩
 
-theorem SuffixStep.refl {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Value} {τs : List BC.Value} :
+theorem SuffixStep.refl {D : BC.DeclCtx} {Γ : BC.LftCtx} {b : BC.Value} {τs : List BC.Value} :
     SuffixStep D Γ b τs τs :=
   Or.inl rfl
 
@@ -113,7 +113,7 @@ theorem SuffixStep.refl {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Value} {τs : Lis
     reserved borrow, replace the future of an activated reserved loan, the promise
     of an activated reserved borrow and the alternative of a conditional by an
     erasure, and hide visible shared loans. Payloads invisible to BC are kept. -/
-inductive Value.Realized (D : BC.DeclCtx) (Γ : LftCtx) : Value → Value → Prop where
+inductive Value.Realized (D : BC.DeclCtx) (Γ : BC.LftCtx) : Value → Value → Prop where
   | refl : ∀ {v w : Value}, w = v → Value.Realized D Γ v w
   | tuple : ∀ {v w : Value} {vs ws : List Value},
       v = .tuple vs → w = .tuple ws →
@@ -190,7 +190,7 @@ theorem Values.WellFormed.of_forall_get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
 
 /-- A shared loan dropped by an erasure at an index covered by `Α` may be hidden in
     permissive mode. -/
-theorem HiddenJustified.of_subsumed {Γ : LftCtx} {F Α : BC.LftSet} {α : Option Lifetime}
+theorem HiddenJustified.of_subsumed {Γ : BC.LftCtx} {F Α : BC.LftSet} {α : Option Lifetime}
     (hsub : BC.LftSubsumed Γ F α) (hFA : BC.AlphaRetarget Γ F Α) :
     HiddenJustified Γ Α true α := by
   classical
@@ -210,7 +210,7 @@ theorem latestFuture_bcWellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {b : BC.Va
   · exact hτs _ h
 
 /-- Appending an erasure of the latest view to a well-formed view sequence. -/
-theorem SuffixStep.realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem SuffixStep.realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α F : BC.LftSet} {b e : BC.Value} {τs : List BC.Value}
     (hD : D.WellFormed) (hseq : subtypeSequence D Δ Γ Α b τs)
     (hb : b.WellFormed D Δ.toBC) (hτs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
@@ -229,7 +229,7 @@ theorem SuffixStep.realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- A realized value lies below the erasure it realizes; with well-formed images this
     makes it compatible with the source image. -/
-theorem realize_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {F : BC.LftSet}
+theorem realize_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {F : BC.LftSet}
     {x y e : BC.Value} (hD : D.WellFormed) (hy : BC.Subtype D Δ.toBC Γ ∅ y e)
     (he : BC.SnapErasure D Γ F x e) (hx : x.WellFormedL D Δ.toBC)
     (hyw : y.WellFormedL D Δ.toBC) (hxc : x.Closed := by lcv_close)
@@ -605,28 +605,28 @@ decreasing_by
 
 /-! ### The realization toolkit -/
 
-theorem AnnotStep.le {D : BC.DeclCtx} {Γ : LftCtx} {x x' : BC.Value}
-    (h : AnnotStep D Γ x x') (Δ : BC.TyVarCtx) (Γ' : LftCtx) (G : BC.LftSet) :
+theorem AnnotStep.le {D : BC.DeclCtx} {Γ : BC.LftCtx} {x x' : BC.Value}
+    (h : AnnotStep D Γ x x') (Δ : BC.TyVarCtx) (Γ' : BC.LftCtx) (G : BC.LftSet) :
     BC.Subtype D Δ Γ' G x' x := by
   obtain ⟨F, he⟩ := h
   exact he.le Γ' G
 
-theorem AnnotStep.shared {D : BC.DeclCtx} {Γ : LftCtx} {x x' : BC.Value}
-    (h : AnnotStep D Γ x x') (Δ : BC.TyVarCtx) (Γ' : LftCtx) :
+theorem AnnotStep.shared {D : BC.DeclCtx} {Γ : BC.LftCtx} {x x' : BC.Value}
+    (h : AnnotStep D Γ x x') (Δ : BC.TyVarCtx) (Γ' : BC.LftCtx) :
     BC.SharedSubtype D Δ Γ' x' x := by
   obtain ⟨F, he⟩ := h
   exact he.shared Γ'
 
-theorem SuffixStep.le {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Value} {τs τs' : List BC.Value}
-    (h : SuffixStep D Γ b τs τs') (Δ : BC.TyVarCtx) (Γ' : LftCtx) (G : BC.LftSet) :
+theorem SuffixStep.le {D : BC.DeclCtx} {Γ : BC.LftCtx} {b : BC.Value} {τs τs' : List BC.Value}
+    (h : SuffixStep D Γ b τs τs') (Δ : BC.TyVarCtx) (Γ' : BC.LftCtx) (G : BC.LftSet) :
     BC.Subtype D Δ Γ' G (latestFuture b τs') (latestFuture b τs) := by
   rcases h with rfl | ⟨e, rfl, he⟩
   · exact .refl rfl
   · rw [latestFuture_append_one]
     exact he.le Δ Γ' G
 
-theorem SuffixStep.shared {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Value}
-    {τs τs' : List BC.Value} (h : SuffixStep D Γ b τs τs') (Δ : BC.TyVarCtx) (Γ' : LftCtx) :
+theorem SuffixStep.shared {D : BC.DeclCtx} {Γ : BC.LftCtx} {b : BC.Value}
+    {τs τs' : List BC.Value} (h : SuffixStep D Γ b τs τs') (Δ : BC.TyVarCtx) (Γ' : BC.LftCtx) :
     BC.SharedSubtype D Δ Γ' (latestFuture b τs') (latestFuture b τs) := by
   rcases h with rfl | ⟨e, rfl, he⟩
   · exact .refl rfl
@@ -634,7 +634,7 @@ theorem SuffixStep.shared {D : BC.DeclCtx} {Γ : LftCtx} {b : BC.Value}
     exact he.shared Δ Γ'
 
 /-- An extension keeps every old view and the base. -/
-theorem SuffixStep.mem {D : BC.DeclCtx} {Γ : LftCtx} {b τ : BC.Value}
+theorem SuffixStep.mem {D : BC.DeclCtx} {Γ : BC.LftCtx} {b τ : BC.Value}
     {τs τs' : List BC.Value} (h : SuffixStep D Γ b τs τs') (hτ : τ ∈ b :: τs) :
     τ ∈ b :: τs' := by
   rcases h with rfl | ⟨e, rfl, -⟩
@@ -644,9 +644,9 @@ theorem SuffixStep.mem {D : BC.DeclCtx} {Γ : LftCtx} {b τ : BC.Value}
     · exact List.mem_cons_of_mem _ (List.mem_append_left _ hτ)
 
 /-- A realization step lowers the image, at every context and index. -/
-theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
+theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : BC.LftCtx} {s d : Value}
     (h : Value.Realized D Γ s d) (Δ : BC.TyVarCtx) :
-    ∀ (Γ' : LftCtx) (G : BC.LftSet), BC.Subtype D Δ Γ' G d.toBC s.toBC := by
+    ∀ (Γ' : BC.LftCtx) (G : BC.LftSet), BC.Subtype D Δ Γ' G d.toBC s.toBC := by
   induction h with
   | refl he =>
       subst he
@@ -779,9 +779,9 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) (hp.le Δ Γ' _) (.refl rfl)
 
 /-- A realization step lowers the image sharedly. -/
-theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
+theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : BC.LftCtx} {s d : Value}
     (h : Value.Realized D Γ s d) (Δ : BC.TyVarCtx) :
-    ∀ Γ' : LftCtx, BC.SharedSubtype D Δ Γ' d.toBC s.toBC := by
+    ∀ Γ' : BC.LftCtx, BC.SharedSubtype D Δ Γ' d.toBC s.toBC := by
   induction h with
   | refl he =>
       subst he
@@ -915,7 +915,7 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
 
 /-! ### Inversion on the realized node -/
 
-theorem Value.Realized.inv_cyclicMutLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis : Bool} {ℓ : LoanId}
+theorem Value.Realized.inv_cyclicMutLoan {D : BC.DeclCtx} {Γ : BC.LftCtx} {vis : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {y : Value}
     (h : Value.Realized D Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) y) :
     ∃ τs', y = .cyclicMutLoan vis ℓ Α_c α τ_f τs' ∧ SuffixStep D Γ τ_f τs τs' := by
@@ -929,7 +929,7 @@ theorem Value.Realized.inv_cyclicMutLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis : B
   | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv =>
       cases hv
 
-theorem Value.Realized.inv_resBorrow {D : BC.DeclCtx} {Γ : LftCtx} {res : Bool} {ℓ : LoanId}
+theorem Value.Realized.inv_resBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx} {res : Bool} {ℓ : LoanId}
     {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Value} {ts : List BC.Value}
     {y : Value} (h : Value.Realized D Γ (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) y) :
     ∃ ts', y = .resBorrow res ℓ α₀ α p ts' β₀ β f₀ f ∧ SuffixStep D Γ p ts ts' := by
@@ -943,7 +943,7 @@ theorem Value.Realized.inv_resBorrow {D : BC.DeclCtx} {Γ : LftCtx} {res : Bool}
   | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv =>
       cases hv
 
-theorem Value.Realized.inv_cyclicResBorrow {D : BC.DeclCtx} {Γ : LftCtx} {ℓ : LoanId}
+theorem Value.Realized.inv_cyclicResBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx} {ℓ : LoanId}
     {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value}
     {ts : List BC.Value} {y : Value}
     (h : Value.Realized D Γ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) y) :
@@ -959,7 +959,7 @@ theorem Value.Realized.inv_cyclicResBorrow {D : BC.DeclCtx} {Γ : LftCtx} {ℓ :
       cases hv
 
 /-- The children of a realized node are realized. -/
-theorem Value.Realized.childAt {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
+theorem Value.Realized.childAt {D : BC.DeclCtx} {Γ : BC.LftCtx} {s d : Value}
     (h : Value.Realized D Γ s d) (e : PathElem) :
     Option.Rel (Value.Realized D Γ) (s.childAt e) (d.childAt e) := by
   have hlist : ∀ {vs ws : List Value} (hlen : List.length vs = List.length ws),
@@ -1018,7 +1018,7 @@ theorem Value.Realized.childAt {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => exact .none
 
-theorem Value.Realized.read {D : BC.DeclCtx} {Γ : LftCtx} {s d x : Value} {P : PathElems}
+theorem Value.Realized.read {D : BC.DeclCtx} {Γ : BC.LftCtx} {s d x : Value} {P : PathElems}
     (h : Value.Realized D Γ s d) (hr : Read s P x) :
     ∃ y, Read d P y ∧ Value.Realized D Γ x y := by
   induction P generalizing s d with
@@ -1041,7 +1041,7 @@ theorem Value.Realized.read {D : BC.DeclCtx} {Γ : LftCtx} {s d x : Value} {P : 
               obtain ⟨y, hy, hrel⟩ := ih hrel hr
               exact ⟨y, Read.cons_iff.mpr ⟨c', hd, hy⟩, hrel⟩
 
-theorem Value.Realized.read_back {D : BC.DeclCtx} {Γ : LftCtx} {s d y : Value}
+theorem Value.Realized.read_back {D : BC.DeclCtx} {Γ : BC.LftCtx} {s d y : Value}
     {P : PathElems} (h : Value.Realized D Γ s d) (hr : Read d P y) :
     ∃ x, Read s P x ∧ Value.Realized D Γ x y := by
   induction P generalizing s d with
@@ -1065,7 +1065,7 @@ theorem Value.Realized.read_back {D : BC.DeclCtx} {Γ : LftCtx} {s d y : Value}
               exact ⟨x, Read.cons_iff.mpr ⟨c, hc, hx⟩, hrel⟩
 
 /-- Realization keeps every ADT exposed. -/
-theorem Value.Realized.exposed {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
+theorem Value.Realized.exposed {D : BC.DeclCtx} {Γ : BC.LftCtx} {s d : Value}
     (h : Value.Realized D Γ s d) (hx : s.Exposed) : d.Exposed := by
   induction h with
   | refl he =>
@@ -1096,7 +1096,7 @@ theorem Value.Realized.exposed {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
 
 /-! ### Realizing a cyclic representation -/
 
-theorem ViewExt.suffixStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+theorem ViewExt.suffixStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {b : BC.Value} {τs τs' τs'' : List BC.Value} (h : ViewExt D Δ Γ b τs τs')
     (hs : SuffixStep D Γ' b τs' τs'') : ViewExt D Δ Γ b τs τs'' := by
   obtain ⟨xs, rfl, hle⟩ := h
@@ -1106,7 +1106,7 @@ theorem ViewExt.suffixStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     rw [latestFuture_append_one]
     exact (he.le Δ.toBC Γ ∅).trans hle
 
-theorem CyclicReprList.of_getElem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem CyclicReprList.of_getElem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {vs ws : List Value} (hlen : vs.length = ws.length)
     (h : ∀ i (hi : i < vs.length), CyclicRepr D Δ Γ vs[i] (ws[i]'(hlen ▸ hi))) :
     CyclicReprList D Δ Γ vs ws := by
@@ -1124,7 +1124,7 @@ theorem CyclicReprList.of_getElem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- **Composition.** Realizing the target of a cyclic representation keeps it a
     cyclic representation. -/
-theorem CyclicRepr.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem CyclicRepr.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v s d : Value} (hrel : CyclicRepr D Δ Γ v s) (h : Value.Realized D Γ s d) :
     CyclicRepr D Δ Γ v d := by
   induction h generalizing v with
@@ -1208,7 +1208,7 @@ theorem CyclicRepr.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact ⟨rfl, (hp.le Δ.toBC Γ ∅).trans hp₀, hu⟩
 
 /-- Realizing the target of a cyclic representation keeps its image facts. -/
-theorem CyclicRepr.OrdinaryBases.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+theorem CyclicRepr.OrdinaryBases.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {v s d : Value} (hb : CyclicRepr.OrdinaryBases D Δ Γ v s)
     (h : Value.Realized D Γ' s d) : CyclicRepr.OrdinaryBases D Δ Γ v d where
   cml hr := by
@@ -1279,7 +1279,7 @@ theorem Value.exists_realize_oracle {D : BC.DeclCtx} (hD : D.WellFormed) (Δ : T
 
 /-- The image facts of a cyclic representation follow from the facts at the root and
     the facts of the children. -/
-theorem CyclicRepr.OrdinaryBases.of_childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem CyclicRepr.OrdinaryBases.of_childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value}
     (hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value}, v = .cyclicMutLoan vis ℓ Α_c α τ_f τs →
@@ -1514,24 +1514,24 @@ theorem Value.sizeOf_childAt {v c : Value} {e : PathElem} (h : v.childAt e = som
 /-! ### Chains of realizations -/
 
 /-- A chain of realization steps. -/
-abbrev Value.RealizedStar (D : BC.DeclCtx) (Γ : LftCtx) : Value → Value → Prop :=
+abbrev Value.RealizedStar (D : BC.DeclCtx) (Γ : BC.LftCtx) : Value → Value → Prop :=
   Relation.ReflTransGen (Value.Realized D Γ)
 
-theorem Value.RealizedStar.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
-    (h : Value.RealizedStar D Γ s d) (Δ : BC.TyVarCtx) (Γ' : LftCtx) (G : BC.LftSet) :
+theorem Value.RealizedStar.toBC_le {D : BC.DeclCtx} {Γ : BC.LftCtx} {s d : Value}
+    (h : Value.RealizedStar D Γ s d) (Δ : BC.TyVarCtx) (Γ' : BC.LftCtx) (G : BC.LftSet) :
     BC.Subtype D Δ Γ' G d.toBC s.toBC := by
   induction h with
   | refl => exact .refl rfl
   | tail _ hstep ih => exact (hstep.toBC_le Δ Γ' G).trans ih
 
-theorem Value.RealizedStar.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
-    (h : Value.RealizedStar D Γ s d) (Δ : BC.TyVarCtx) (Γ' : LftCtx) :
+theorem Value.RealizedStar.toBC_shared {D : BC.DeclCtx} {Γ : BC.LftCtx} {s d : Value}
+    (h : Value.RealizedStar D Γ s d) (Δ : BC.TyVarCtx) (Γ' : BC.LftCtx) :
     BC.SharedSubtype D Δ Γ' d.toBC s.toBC := by
   induction h with
   | refl => exact .refl rfl
   | tail _ hstep ih => exact .transRule (hstep.toBC_shared Δ Γ') ih
 
-theorem Value.Realized.inv_cyclicMutBorrow {D : BC.DeclCtx} {Γ : LftCtx} {ℓ : LoanId}
+theorem Value.Realized.inv_cyclicMutBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx} {ℓ : LoanId}
     {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c y : Value}
     (h : Value.Realized D Γ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) y) :
     y = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c := by
@@ -1541,7 +1541,7 @@ theorem Value.Realized.inv_cyclicMutBorrow {D : BC.DeclCtx} {Γ : LftCtx} {ℓ :
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | resLoan hv | cyclicResLoan hv
   | resBorrow hv | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv => cases hv
 
-theorem Value.Realized.inv_cyclicResLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis : Bool}
+theorem Value.Realized.inv_cyclicResLoan {D : BC.DeclCtx} {Γ : BC.LftCtx} {vis : Bool}
     {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {f : BC.Value} {ts : List BC.Value}
     {c y : Value} (h : Value.Realized D Γ (.cyclicResLoan vis ℓ Α_c β₀ β f ts c) y) :
     ∃ ts', y = .cyclicResLoan vis ℓ Α_c β₀ β f ts' c ∧ SuffixStep D Γ f ts ts' := by
@@ -1554,7 +1554,7 @@ theorem Value.Realized.inv_cyclicResLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis : B
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | resLoan hv | resBorrow hv
   | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv => cases hv
 
-theorem Value.RealizedStar.inv_cyclicMutBorrow {D : BC.DeclCtx} {Γ : LftCtx} {ℓ : LoanId}
+theorem Value.RealizedStar.inv_cyclicMutBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx} {ℓ : LoanId}
     {Α_c : BC.LftSet} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c y : Value}
     (h : Value.RealizedStar D Γ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) y) :
     y = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c := by
@@ -1564,12 +1564,12 @@ theorem Value.RealizedStar.inv_cyclicMutBorrow {D : BC.DeclCtx} {Γ : LftCtx} {�
       subst ih
       exact hstep.inv_cyclicMutBorrow
 
-theorem Value.RealizedStar.inv_cyclicMutLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis : Bool}
+theorem Value.RealizedStar.inv_cyclicMutLoan {D : BC.DeclCtx} {Γ : BC.LftCtx} {vis : Bool}
     {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_f : BC.Value}
     {τs : List BC.Value} {y : Value}
     (h : Value.RealizedStar D Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) y) :
     ∃ τs', y = .cyclicMutLoan vis ℓ Α_c α τ_f τs' ∧ ∃ xs, τs' = τs ++ xs ∧
-      ∀ (Δ : BC.TyVarCtx) (Γ' : LftCtx) (G : BC.LftSet),
+      ∀ (Δ : BC.TyVarCtx) (Γ' : BC.LftCtx) (G : BC.LftSet),
         BC.Subtype D Δ Γ' G (latestFuture τ_f τs') (latestFuture τ_f τs) := by
   induction h with
   | refl => exact ⟨τs, rfl, [], by simp, fun _ _ _ => .refl rfl⟩
@@ -1582,7 +1582,7 @@ theorem Value.RealizedStar.inv_cyclicMutLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis
         rw [latestFuture_append_one]
         exact (he.le Δ Γ' G).trans (hle Δ Γ' G)
 
-theorem Value.RealizedStar.inv_cyclicResLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis : Bool}
+theorem Value.RealizedStar.inv_cyclicResLoan {D : BC.DeclCtx} {Γ : BC.LftCtx} {vis : Bool}
     {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {f : BC.Value} {ts : List BC.Value}
     {c y : Value} (h : Value.RealizedStar D Γ (.cyclicResLoan vis ℓ Α_c β₀ β f ts c) y) :
     ∃ ts', y = .cyclicResLoan vis ℓ Α_c β₀ β f ts' c := by
@@ -1593,12 +1593,12 @@ theorem Value.RealizedStar.inv_cyclicResLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis
       obtain ⟨ts'', rfl, -⟩ := hstep.inv_cyclicResLoan
       exact ⟨ts'', rfl⟩
 
-theorem Value.RealizedStar.inv_cyclicResBorrow {D : BC.DeclCtx} {Γ : LftCtx} {ℓ : LoanId}
+theorem Value.RealizedStar.inv_cyclicResBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx} {ℓ : LoanId}
     {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f p : BC.Value}
     {ts : List BC.Value} {y : Value}
     (h : Value.RealizedStar D Γ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) y) :
     ∃ ts', y = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts' ∧
-      ∀ (Δ : BC.TyVarCtx) (Γ' : LftCtx) (G : BC.LftSet),
+      ∀ (Δ : BC.TyVarCtx) (Γ' : BC.LftCtx) (G : BC.LftSet),
         BC.Subtype D Δ Γ' G (latestFuture p ts') (latestFuture p ts) := by
   induction h with
   | refl => exact ⟨ts, rfl, fun _ _ _ => .refl rfl⟩
@@ -1607,12 +1607,12 @@ theorem Value.RealizedStar.inv_cyclicResBorrow {D : BC.DeclCtx} {Γ : LftCtx} {�
       obtain ⟨ts'', rfl, hs⟩ := hstep.inv_cyclicResBorrow
       exact ⟨ts'', rfl, fun Δ Γ' G => (hs.le Δ Γ' G).trans (hle Δ Γ' G)⟩
 
-theorem Value.RealizedStar.inv_resBorrow {D : BC.DeclCtx} {Γ : LftCtx} {res : Bool}
+theorem Value.RealizedStar.inv_resBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx} {res : Bool}
     {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f₀ f : BC.Value}
     {ts : List BC.Value} {y : Value}
     (h : Value.RealizedStar D Γ (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) y) :
     ∃ ts', y = .resBorrow res ℓ α₀ α p ts' β₀ β f₀ f ∧
-      ∀ (Δ : BC.TyVarCtx) (Γ' : LftCtx) (G : BC.LftSet),
+      ∀ (Δ : BC.TyVarCtx) (Γ' : BC.LftCtx) (G : BC.LftSet),
         BC.Subtype D Δ Γ' G (latestFuture p ts') (latestFuture p ts) := by
   induction h with
   | refl => exact ⟨ts, rfl, fun _ _ _ => .refl rfl⟩

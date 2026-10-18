@@ -42,7 +42,7 @@ open BorrowCheck.BC (LftCtx)
     `Λ` protects the whole environment's existing loan identifiers.
     `UpdateViewPlace` performs the single environment write, at the binding. -/
 @[typst "jcheckedupdateview" [true, true, true, true, true, false, true, false, false]]
-inductive UpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
+inductive UpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
     BC.LftSet → Finset LoanId → Value → Projs → BC.Value → Value → Prop where
   /-- UpdateView-Base: the update stops here. The side condition is what keeps
       the update from stopping *on top of* a loan that place evaluation enters
@@ -135,7 +135,7 @@ inductive UpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
 
 /-- View update at a place: `𝒟, Δ, Γ, Ω ⊢ p ← τ_n ⇒ Ω'` (UpdateView-Place). -/
 @[typst "jcheckedupdateviewp" [true, true, true, true, true, false, true]]
-inductive UpdateViewPlace (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
+inductive UpdateViewPlace (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (place : BC.Place) (τ_n : BC.Value) (Ω' : Env) : Prop where
   | place : ∀ {i : Nat} {v v' : Value},
       Ω.findVarPos place.var = some i →

@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA.Call
 continuations. Aliased target states choose a source witness; neither context
 nor value substitution is assumed injective. -/
 theorem blockSeq_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
-    {Γ Ξ Ξ_h : BC.LftCtx} {σ : BC.Subst} {Ω Ω_h : BC.Env}
+    {Γ : LLBCA.LftCtx} {Ξ Ξ_h : BC.LftCtx} {σ : BC.Subst} {Ω Ω_h : BC.Env}
     {s : BC.Statement} {b : BC.Block} {Out_s Out_s' : Set BC.Outcome}
     {cont : BC.Outcome → Set BC.Outcome}
     (hpre : BC.Reorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)

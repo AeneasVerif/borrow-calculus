@@ -323,7 +323,7 @@ theorem latestFuture_sharedSubtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.
     reserved-borrow suffixes only need their pointwise shared bounds. This is the form
     the reflection and observation consumers use. -/
 theorem CyclicRepr.toBC_sharedSubtype
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α Α' : BC.LftSet} {allow allow' : Bool} {v w : Value}
     (hD : D.WellFormed)
     (h : CyclicRepr D Δ Γ v w)

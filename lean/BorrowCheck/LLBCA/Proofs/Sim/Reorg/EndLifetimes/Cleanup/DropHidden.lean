@@ -555,7 +555,7 @@ end
     stated for the instantiation whose dead lifetimes are replaced by `∅`, which
     is the instantiation itself when its lifetimes are valid. -/
 theorem Value.WellFormed.fnPtr_strict_of_permissive (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {f : String} {τs : List BC.Value}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {f : String} {τs : List BC.Value}
     {τ_fn τ_fn_0 : BC.Value}
     (hall : (Value.fnPtr f τs τ_fn τ_fn_0).AllValidLifetimes Γ)
     (h : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α true) :
@@ -575,7 +575,7 @@ mutual
 
     The five BC-invisible payloads are checked at the permissive mode in either
     mode, so leaving them untouched is exactly right. -/
-theorem Value.WellFormed.dropDeadHidden (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.WellFormed.dropDeadHidden (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     :
     ∀ (v : Value) {Α : BC.LftSet},
       v.AllValidLifetimes Γ →
@@ -658,7 +658,7 @@ theorem Value.WellFormed.dropDeadHidden (hD : D.WellFormed) {Δ : TyVarCtx} {Γ 
 
 /-- The list companion of `Value.WellFormed.dropDeadHidden`. -/
 theorem Values.WellFormed.dropDeadHidden (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} :
+    {Γ : LLBCA.LftCtx} :
     ∀ (vs : List Value) {Α : BC.LftSet},
       Values.AllValidLifetimes Γ vs →
       Values.WellFormed D Δ Γ Α vs true →
@@ -680,7 +680,7 @@ mutual
     The guard of `Subtype-SharedLoan` — `vis' = false → dead(β?) ∨ ∃ γ ∈ Α,
     β? ≤ γ` — is the permissive well-formedness clause with its liveness
     requirement forgotten. -/
-theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
+theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} :
     ∀ (v : Value) {Α : BC.LftSet} {Λ : Finset LoanId},
       v.WellFormed D Δ Γ Α true →
       Subtype D Δ Γ Α Λ v v.dropDeadHidden
@@ -765,7 +765,7 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       .ifThenElse rfl rfl (Subtype.dropDeadHidden v h.1) (.refl rfl)
 
 /-- The list companion of `Subtype.dropDeadHidden`. -/
-theorem Subtypes.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
+theorem Subtypes.dropDeadHidden {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} :
     ∀ (vs : List Value) {Α : BC.LftSet},
       Values.WellFormed D Δ Γ Α vs true →
       ∀ (i : Nat) (hi : i < vs.length) (Λ : Finset LoanId),
@@ -1090,7 +1090,7 @@ theorem Value.MutBorrowLinked.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨Q', c', hsource⟩ := Read.dropDeadHidden_mutBorrow hread
   exact h hsource
 
-theorem Value.SharedBorrowLinked.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.SharedBorrowLinked.dropDeadHidden {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {v : Value} (h : v.SharedBorrowLinked D Δ Γ Ω) :
     v.dropDeadHidden.SharedBorrowLinked D Δ Γ Ω := by
   intro Q ℓ α₀ τ₀ α τ hread
@@ -1105,7 +1105,7 @@ The drop is one `Reorg-Subtype`. Every field of `Env.WellFormed` beyond
 Only `bindingsWf`, `allLive`, the three `Linked` obligations and the per-binding
 `Subtype` derivation are specific to the drop. -/
 
-private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω true) :
     ∀ (pre suffix : List (Binder × Value)) (Λ : Finset LoanId),
       Ω.bindings = pre ++ suffix →
@@ -1151,7 +1151,7 @@ private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         (ih (pre ++ [(b, v)]) _ hbindings_tail)
 
 /-- The drop, as a `RetargetedBindings` bundle over the whole environment. -/
-theorem Env.dropDeadHidden_retargets {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+theorem Env.dropDeadHidden_retargets {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω true) :
     RetargetedBindings D Δ Γ Ω Ω.loanSet
       Ω.bindings Ω.dropDeadHidden.bindings := by
@@ -1165,7 +1165,7 @@ theorem Env.dropDeadHidden_retargets {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     view untouched, which is what `Env.ReorgInvariant`'s pinned
     `Ω.toBC = Ω'_r` needs. -/
 theorem Env.dropDeadHidden_sim (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env}
+    {Γ : LLBCA.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
     (hdrop : Env.AnonDroppable D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)

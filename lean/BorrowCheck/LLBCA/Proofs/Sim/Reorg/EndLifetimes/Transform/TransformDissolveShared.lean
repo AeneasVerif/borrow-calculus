@@ -21,7 +21,7 @@ induction each. -/
 
 namespace BorrowCheck.LLBCA
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Λ : Finset LoanId}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Λ : Finset LoanId}
 
 /-! ## 1 — the value correspondence carried across a dissolve -/
 

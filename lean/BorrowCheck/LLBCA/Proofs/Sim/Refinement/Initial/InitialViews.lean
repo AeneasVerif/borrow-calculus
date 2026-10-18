@@ -513,7 +513,7 @@ theorem InitialViews.ifThenElse_inv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 /-- Shared typing survives simultaneous initial-view decreases throughout a
     well-formed value, including under opaque and retained-value wrappers. -/
 theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γwf : BC.LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
+    {Γ Γwf : LLBCA.LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
     {v w : Value} {σ : BC.Value}
     (hrel : InitialViews D Δ Γ v w)
     (hw : w.WellFormed D Δ Γwf Αwf allowDead)

@@ -135,7 +135,7 @@ private theorem wf_shrLoan_intro {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     v.WellFormed D Δ Γ (if vis then insert α Α else Α) allowDead :=
   hwf.mono_alpha (fun _ hγ => mem_shrLoan_alpha hγ)
 
-inductive SubtypeSteps (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
+inductive SubtypeSteps (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
     Value → Value → Prop where
   | refl {v : Value} : SubtypeSteps D Δ Γ v v
   | step {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} :
@@ -146,7 +146,7 @@ inductive SubtypeSteps (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       SubtypeSteps D Δ Γ v₀ v₂
 
 structure Value.MutLoanTargets
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_f : BC.Value}
     {τs : List BC.Value},
@@ -161,14 +161,14 @@ structure Value.MutLoanTargets
           (latestFuture τ_f τs')
 
 private theorem Value.MutLoanTargets.refl {Δ : TyVarCtx}
-    {Γ : LftCtx} {v : Value} :
+    {Γ : BC.LftCtx} {v : Value} :
     v.MutLoanTargets D Δ Γ v := by
   constructor
   intro Q vis ℓ α₀ α τ_f τs hread
   exact ⟨Q, vis, α, τs, hread, rfl, .refl rfl, ∅, .refl rfl⟩
 
 private theorem Value.MutLoanTargets.trans {Δ : TyVarCtx}
-    {Γ : LftCtx} {v₀ v₁ v₂ : Value}
+    {Γ : BC.LftCtx} {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.MutLoanTargets D Δ Γ v₁)
     (h₁₂ : v₁.MutLoanTargets D Δ Γ v₂) :
     v₀.MutLoanTargets D Δ Γ v₂ := by
@@ -186,7 +186,7 @@ private theorem Value.MutLoanTargets.trans {Δ : TyVarCtx}
       (hτ₁₂.mono_alpha Finset.subset_union_right)⟩
 
 theorem Value.MutLoanTargets.chain {Δ : TyVarCtx}
-    {Γ : LftCtx} {vl : List Value} {n : Nat}
+    {Γ : BC.LftCtx} {vl : List Value} {n : Nat}
     {source target : Value}
     (hfirst : vl[0]? = some source)
     (hlast : vl[n]? = some target)
@@ -214,7 +214,7 @@ theorem Value.MutLoanTargets.chain {Δ : TyVarCtx}
   rw [hend] at hresult
   exact hresult
 
-private theorem Value.MutLoanTargets.loanWrap {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Value.MutLoanTargets.loanWrap {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {S T c c' : Value}
     (hS : ∀ e, S.childAt e = if e = .loan then some c else none)
     (hT : T.childAt .loan = some c')
@@ -227,7 +227,7 @@ private theorem Value.MutLoanTargets.loanWrap {Δ : TyVarCtx} {Γ : LftCtx}
   · obtain ⟨Q', vis', β, ts', hr', hb, ha, ht⟩ := h.read hinner
     exact ⟨.loan :: Q', vis', β, ts', Read.cons_iff.mpr ⟨c', hT, hr'⟩, hb, ha, ht⟩
 
-private theorem Value.MutLoanTargets.loanLeft {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Value.MutLoanTargets.loanLeft {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {S c T : Value}
     (hS : ∀ e, S.childAt e = if e = .loan then some c else none)
     (hroot : ∀ vis ℓ α₀ α f ts, S ≠ .mutLoan vis ℓ α₀ α f ts)
@@ -239,7 +239,7 @@ private theorem Value.MutLoanTargets.loanLeft {Δ : TyVarCtx} {Γ : LftCtx}
   · obtain ⟨Q', vis', β, ts', hr', hb, ha, ht⟩ := h.read hinner
     exact ⟨Q', vis', β, ts', hr', hb, ha, ht⟩
 
-private theorem Value.MutLoanTargets.loanRight {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Value.MutLoanTargets.loanRight {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {S T c : Value} (hc : T.childAt .loan = some c)
     (h : S.MutLoanTargets D Δ Γ c) : S.MutLoanTargets D Δ Γ T := by
   constructor
@@ -971,7 +971,7 @@ theorem Subtype.mutLoanTarget {Δ : TyVarCtx} (hD : D.WellFormed)
   (hsub.mutLoanTargets hD hwf).read hread
 
 structure Value.MutLoanOrigins
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : PathElems} {vis' : Bool} {ℓ : LoanId}
     {α₀ β : Lifetime} {τ_f : BC.Value}
     {τs' : List BC.Value},
@@ -986,14 +986,14 @@ structure Value.MutLoanOrigins
           (latestFuture τ_f τs')
 
 private theorem Value.MutLoanOrigins.refl {Δ : TyVarCtx}
-    {Γ : LftCtx} {v : Value} :
+    {Γ : BC.LftCtx} {v : Value} :
     v.MutLoanOrigins D Δ Γ v := by
   constructor
   intro Q vis ℓ α₀ α τ_f τs hread
   exact ⟨Q, vis, α, τs, hread, rfl, .refl rfl, ∅, .refl rfl⟩
 
 private theorem Value.MutLoanOrigins.trans {Δ : TyVarCtx}
-    {Γ : LftCtx} {v₀ v₁ v₂ : Value}
+    {Γ : BC.LftCtx} {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.MutLoanOrigins D Δ Γ v₁)
     (h₁₂ : v₁.MutLoanOrigins D Δ Γ v₂) :
     v₀.MutLoanOrigins D Δ Γ v₂ := by
@@ -1010,7 +1010,7 @@ private theorem Value.MutLoanOrigins.trans {Δ : TyVarCtx}
       (hτ₁₂.mono_alpha Finset.subset_union_right)⟩
 
 theorem Value.MutLoanOrigins.chain {Δ : TyVarCtx}
-    {Γ : LftCtx} {vl : List Value} {n : Nat}
+    {Γ : BC.LftCtx} {vl : List Value} {n : Nat}
     {source target : Value}
     (hfirst : vl[0]? = some source)
     (hlast : vl[n]? = some target)
@@ -1038,7 +1038,7 @@ theorem Value.MutLoanOrigins.chain {Δ : TyVarCtx}
   rw [hend] at hresult
   exact hresult
 
-private theorem Value.MutLoanOrigins.loanWrap {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Value.MutLoanOrigins.loanWrap {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {S T c c' : Value}
     (hS : S.childAt .loan = some c)
     (hT : ∀ e, T.childAt e = if e = .loan then some c' else none)
@@ -1051,7 +1051,7 @@ private theorem Value.MutLoanOrigins.loanWrap {Δ : TyVarCtx} {Γ : LftCtx}
   · obtain ⟨Q', vis', β, ts', hr', hb, ha, ht⟩ := h.read hi
     exact ⟨.loan :: Q', vis', β, ts', Read.cons_iff.mpr ⟨c, hS, hr'⟩, hb, ha, ht⟩
 
-private theorem Value.MutLoanOrigins.loanLeft {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Value.MutLoanOrigins.loanLeft {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {S c T : Value} (hS : S.childAt .loan = some c)
     (h : c.MutLoanOrigins D Δ Γ T) : S.MutLoanOrigins D Δ Γ T := by
   constructor
@@ -1059,7 +1059,7 @@ private theorem Value.MutLoanOrigins.loanLeft {Δ : TyVarCtx} {Γ : LftCtx}
   obtain ⟨Q', vis', β, ts', hr', hb, ha, ht⟩ := h.read hr
   exact ⟨.loan :: Q', vis', β, ts', Read.cons_iff.mpr ⟨c, hS, hr'⟩, hb, ha, ht⟩
 
-private theorem Value.MutLoanOrigins.loanRight {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Value.MutLoanOrigins.loanRight {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {S T c : Value}
     (hT : ∀ e, T.childAt e = if e = .loan then some c else none)
     (hroot : ∀ vis ℓ α₀ α f ts, T ≠ .mutLoan vis ℓ α₀ α f ts)
@@ -1793,7 +1793,7 @@ theorem Subtype.mutLoanOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
   (hsub.mutLoanOrigins hD hwf).read hread
 
 structure Value.MutBorrowTargets
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p_0 τ_p : BC.Value} {v_c : Value},
@@ -1806,7 +1806,7 @@ structure Value.MutBorrowTargets
       SubtypeSteps D Δ Γ v_c v'_c
 
 private theorem Value.MutBorrowTargets.refl {Δ : TyVarCtx}
-    {Γ : LftCtx} {v : Value} :
+    {Γ : BC.LftCtx} {v : Value} :
     v.MutBorrowTargets D Δ Γ v := by
   constructor
   intro Q ℓ α₀ α τ_p_0 τ_p v_c hread
@@ -1814,7 +1814,7 @@ private theorem Value.MutBorrowTargets.refl {Δ : TyVarCtx}
     .refl rfl, .refl rfl, .refl⟩
 
 private theorem Value.MutBorrowTargets.trans {Δ : TyVarCtx}
-    {Γ : LftCtx} {v₀ v₁ v₂ : Value}
+    {Γ : BC.LftCtx} {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.MutBorrowTargets D Δ Γ v₁)
     (h₁₂ : v₁.MutBorrowTargets D Δ Γ v₂) :
     v₀.MutBorrowTargets D Δ Γ v₂ := by
@@ -1834,7 +1834,7 @@ private theorem Value.MutBorrowTargets.trans {Δ : TyVarCtx}
     .trans hsteps₀₁ hsteps₁₂⟩
 
 theorem Value.MutBorrowTargets.chain {Δ : TyVarCtx}
-    {Γ : LftCtx} {vl : List Value} {n : Nat}
+    {Γ : BC.LftCtx} {vl : List Value} {n : Nat}
     {source target : Value}
     (hfirst : vl[0]? = some source)
     (hlast : vl[n]? = some target)
@@ -1862,7 +1862,7 @@ theorem Value.MutBorrowTargets.chain {Δ : TyVarCtx}
   rw [hend] at hresult
   exact hresult
 
-private theorem Value.MutBorrowTargets.loanWrap {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Value.MutBorrowTargets.loanWrap {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {S T c c' : Value}
     (hS : ∀ e, S.childAt e = if e = .loan then some c else none)
     (hT : T.childAt .loan = some c')
@@ -1875,7 +1875,7 @@ private theorem Value.MutBorrowTargets.loanWrap {Δ : TyVarCtx} {Γ : LftCtx}
   · obtain ⟨Q', β, p', v', hr', hb, ha, ht, hs⟩ := h.read hi
     exact ⟨.loan :: Q', β, p', v', Read.cons_iff.mpr ⟨c', hT, hr'⟩, hb, ha, ht, hs⟩
 
-private theorem Value.MutBorrowTargets.loanLeft {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Value.MutBorrowTargets.loanLeft {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {S c T : Value}
     (hS : ∀ e, S.childAt e = if e = .loan then some c else none)
     (hroot : ∀ ℓ α₀ α p₀ p v, S ≠ .mutBorrow ℓ α₀ α p₀ p v)
@@ -1887,7 +1887,7 @@ private theorem Value.MutBorrowTargets.loanLeft {Δ : TyVarCtx} {Γ : LftCtx}
   · obtain ⟨Q', β, p', v', hr', hb, ha, ht, hs⟩ := h.read hi
     exact ⟨Q', β, p', v', hr', hb, ha, ht, hs⟩
 
-private theorem Value.MutBorrowTargets.loanRight {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Value.MutBorrowTargets.loanRight {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {S T c : Value} (hc : T.childAt .loan = some c)
     (h : S.MutBorrowTargets D Δ Γ c) : S.MutBorrowTargets D Δ Γ T := by
   constructor
@@ -2688,7 +2688,7 @@ private theorem Value.MutBorrowOrigins.loanRight {S T c : Value}
     exact ⟨Q', β₀, β, p', v', hr', hb⟩
 
 theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v') :
     v.MutBorrowOrigins v' := by
   apply Subtype.rec (t := hsub)
@@ -3328,7 +3328,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
   case cyclicMutBorrow => intros; trivial
 
 theorem Subtype.mutBorrowOrigin {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v')
     {Q : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
@@ -3460,7 +3460,7 @@ private theorem Value.SharedLoanOriginsOrFresh.loanRight {Λ : Finset LoanId}
     · exact Or.inr hf
 
 theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v') :
     v.SharedLoanOriginsOrFresh Λ v' := by
   apply Subtype.rec (t := hsub)
@@ -4128,7 +4128,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
   case cyclicMutBorrow => intros; trivial
 
 theorem Subtype.sharedLoanOriginOrFresh {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v')
     {Q : PathElems} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {v_inner : Value}
@@ -4776,7 +4776,7 @@ private theorem Value.CyclicLinks.cyclicMutBorrow {ℓ : LoanId} {Α_c : BC.LftS
     `Subtype-CyclicMutableLoan` fixes the base future type `τ_f` and
     `Subtype-CyclicMutableBorrow` fixes the retained value `v_c`. -/
 theorem Subtype.cyclicLinks {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v') :
     v.CyclicLinks v' := by
   apply Subtype.rec (t := hsub)
@@ -5296,7 +5296,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
   case cyclicMutBorrow => intros; trivial
 
 theorem SubtypeSteps.cyclicLinks {Δ : TyVarCtx}
-    {Γ : LftCtx} {v v' : Value}
+    {Γ : BC.LftCtx} {v v' : Value}
     (hsteps : SubtypeSteps D Δ Γ v v') :
     v.CyclicLinks v' := by
   induction hsteps with

@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 
 
 theorem EnvWrite.refine_cyclicBase_read
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π q : Path} {v : Value} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -136,7 +136,7 @@ theorem EnvWrite.rebase_cyclicBase_envRepr
 
 
 theorem EnvWrite.refine_cyclicBase_envRepr
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -148,7 +148,7 @@ theorem EnvWrite.refine_cyclicBase_envRepr
     (hcf.subtypeRec hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr).2.2.2.2.2.2.1.toV)
 
 theorem EnvWrite.rebase_cyclicBase_pairs
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -246,7 +246,7 @@ theorem EnvWrite.rebase_cyclicBase_pairs
 
 
 theorem EnvWrite.refine_cyclicBase_pairs
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)

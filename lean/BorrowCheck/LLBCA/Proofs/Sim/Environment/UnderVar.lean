@@ -17,7 +17,7 @@ private theorem emptyWf_of_hasType {D : BC.DeclCtx} {Δ : TyVarCtx}
   ((ht.toCompatRec hD hw).wellFormedL_iff hD).mpr hτ
 
 theorem Env.WellFormed.crl_current_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
@@ -32,7 +32,7 @@ theorem Env.WellFormed.crl_current_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       (hw_b.2.2.1.symm.trans (hf.toCompatRec h.declsWf hw_b.2.2.2.2.2.1.toL)))
 
 theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {v w : Value} {P : PathElems}
     (henv : EnvRead Ω π v) (hw : v.toBC.WellFormedL D BC.TyVarCtx.empty)
@@ -207,7 +207,7 @@ theorem EnvRead.read_of_prefix {Ω : Env} {π ρ : Path} {v w : Value}
   exact ⟨P, rfl, hrest⟩
 
 theorem Env.WellFormed.read_no_var_of_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {v w : Value} {P : PathElems}
     (henv : EnvRead Ω π v) (hw : v.toBC.WellFormedL D BC.TyVarCtx.empty)
@@ -218,7 +218,7 @@ theorem Env.WellFormed.read_no_var_of_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
   simp [Value.toBC, BC.TyVarCtx.empty] at he
 
 theorem Env.WellFormed.read_emptyWf_of_underVar {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {v : Value} (hr : EnvRead Ω π v) (hm : PathElem.var ∈ π.projs) :
     v.toBC.WellFormedL D BC.TyVarCtx.empty := by
@@ -229,7 +229,7 @@ theorem Env.WellFormed.read_emptyWf_of_underVar {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact h.read_emptyWf (hvar.append (.var rfl rfl (.base rfl rfl))) he hi
 
 theorem Env.WellFormed.cyclicResPairsUnderVar_of_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (h : Env.WellFormed D Δ Γ Ω allowDead) (hc : Ω.ClosedCycles) :
     Ω.CyclicResPairsUnderVar := by
   intro π_l π_b vis ℓ Α_l Α_b β₀ β_l β_b τ_f_l τ_f_b₀ τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
@@ -263,7 +263,7 @@ theorem Env.WellFormed.cyclicResPairsUnderVar_of_closed {D : BC.DeclCtx} {Δ : T
       or_false, or_iff_left hn] using hm
 
 theorem Env.WellFormed.no_nested_var {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {name : String} {payload : Value}
     (hr : EnvRead Ω π (.var name payload)) : PathElem.var ∉ π.projs := by
@@ -272,7 +272,7 @@ theorem Env.WellFormed.no_nested_var {D : BC.DeclCtx} {Δ : TyVarCtx}
   simp [Value.toBC, BC.TyVarCtx.empty] at he
 
 theorem Env.WellFormed.no_varPayloads_of_underVar
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {v : Value} (hr : EnvRead Ω π v) (hm : PathElem.var ∈ π.projs) :
     Call.varPayloads v = [] := by
@@ -300,7 +300,7 @@ theorem Read.no_var_source {v w : Value} {P : PathElems}
   exact hno Q name payload hp
 
 theorem Env.CyclicResPairsUnderVar.of_underVar_reads
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {allowDead allowDead' : Bool}
     (h : Ω.CyclicResPairsUnderVar)
     (hsource : Env.WellFormed D Δ Γ Ω allowDead)
@@ -330,7 +330,7 @@ theorem Env.CyclicResPairsUnderVar.of_underVar_reads
     exact hvar
 
 theorem Env.CyclicResPairsUnderVar.of_var_payloads
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {allowDead allowDead' : Bool}
     (h : Ω.CyclicResPairsUnderVar)
     (hsource : Env.WellFormed D Δ Γ Ω allowDead)
@@ -354,7 +354,7 @@ theorem Env.CyclicResPairsUnderVar.of_var_payloads
   · exact htarget
 
 theorem Env.CyclicResPairsUnderVar.envSubtype
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {allowDead allowDead' : Bool}
     (h : Ω.CyclicResPairsUnderVar)
     (hs : EnvSubtype D Δ Γ Ω Ω')
@@ -396,7 +396,7 @@ theorem Env.CyclicResPairsUnderVar.envSubtype
         (by simp only [Env.lookup, List.getElem?_eq_getElem hk₁, Option.map_some]) hread⟩
 
 theorem Env.CyclicResPairsUnderVar.envWrite_no_var
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {allowDead allowDead' : Bool}
     (h : Ω.CyclicResPairsUnderVar)
     (hsource : Env.WellFormed D Δ Γ Ω allowDead)
@@ -459,7 +459,7 @@ theorem Env.CyclicResPairsUnderVar.envWrite_no_var
   · exact source_transfer
 
 theorem Env.WellFormed.envRead_frozen_of_underVar {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {v : Value} (hr : EnvRead Ω π v) (hm : PathElem.var ∈ π.projs) :
     v.Frozen Γ := by
@@ -469,14 +469,14 @@ theorem Env.WellFormed.envRead_frozen_of_underVar {D : BC.DeclCtx} {Δ : TyVarCt
   exact hf.read hi
 
 theorem Env.WellFormed.envRead_no_var_of_not_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {v : Value} (hr : EnvRead Ω π v) (hn : ¬ v.Frozen Γ) :
     PathElem.var ∉ π.projs :=
   fun hm => hn (h.envRead_frozen_of_underVar hr hm)
 
 theorem Env.CyclicResPairsUnderVar.envWrite_subtype
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {allowDead allowDead' : Bool}
     (h : Ω.CyclicResPairsUnderVar)
     (hsource : Env.WellFormed D Δ Γ Ω allowDead)
@@ -560,7 +560,7 @@ theorem Call.env_varPayloads_eq_of_write {Ω Ω' : Env} {π : Path} {old new : V
         | some v => exact .some rfl
 
 theorem Env.CyclicResPairsUnderVar.of_lookup_varPayloads
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {allowDead allowDead' : Bool}
     (h : Ω.CyclicResPairsUnderVar)
     (hsource : Env.WellFormed D Δ Γ Ω allowDead)
@@ -601,7 +601,7 @@ theorem Env.CyclicResPairsUnderVar.of_lookup_varPayloads
                 exact ⟨⟨π.pos, P⟩, a, .base hget hr⟩
 
 theorem Env.CyclicResPairsUnderVar.of_moved_varPayloads
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {allowDead allowDead' : Bool}
     (h : Ω.CyclicResPairsUnderVar)
     (hsource : Env.WellFormed D Δ Γ Ω allowDead)
@@ -638,7 +638,7 @@ theorem Read.frozen_var_ancestor {Γ : BC.LftCtx} {v w : Value} {P : PathElems}
   exact hn ((hf Q name payload hp).read hi)
 
 theorem Env.WellFormed.read_no_var_of_not_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (h : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {v w : Value} {P : PathElems}
     (henv : EnvRead Ω π v) (hr : Read v P w) (hn : ¬ w.Frozen Γ) :
@@ -717,7 +717,7 @@ theorem EnvWrite.varPayloads_preserved_or_removed {Ω Ω' : Env} {π : Path}
       (by simp only [Call.varPayloads]; exact List.mem_cons_self ..))
 
 theorem Env.CyclicResPairsUnderVar.transfer_two_writes
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω₁ Ω₂ : Env} {allowDead allowDead' : Bool}
     (h : Ω.CyclicResPairsUnderVar)
     (hsource : Env.WellFormed D Δ Γ Ω allowDead)

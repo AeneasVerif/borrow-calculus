@@ -23,7 +23,7 @@ private theorem subtypeSequence.baseToMem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       · exact BC.Subtype.trans h.1 (ih h.2 hm')
 
 private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Α : BC.LftSet} {ℓ : LoanId} {β₀ : Lifetime}
+    {Γ₀ : LLBCA.LftCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {ℓ : LoanId} {β₀ : Lifetime}
     {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value} {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hw : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).WellFormed D Δ Γ₀ Α true)
@@ -76,7 +76,7 @@ private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases he
 
 theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {ℓ : LoanId} {β₀ : Lifetime}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {ℓ : LoanId} {β₀ : Lifetime}
     {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value}
     (hD : D.WellFormed)
     (hw : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).WellFormed D Δ Γ Α true)
@@ -116,7 +116,7 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
   | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
 
 private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Α : BC.LftSet} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
+    {Γ₀ Γ : LLBCA.LftCtx} {Α : BC.LftSet} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β'_l : Option Lifetime} {f : BC.Value} {ts : List BC.Value} {current returned v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hw : (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f ts current).WellFormed D Δ Γ₀ Α true)
@@ -185,7 +185,7 @@ private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases he
 
 theorem Value.SharedTransform.return_cyclicResLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β'_l : Option Lifetime} {f : BC.Value} {ts : List BC.Value} {current returned : Value}
     (hD : D.WellFormed)
     (hw : (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f ts current).WellFormed D Δ Γ Α true)
@@ -246,7 +246,7 @@ private theorem returnValueEnv_write {source target new : Value} {P : PathElems}
     (hw : Write source P new target) :
     EnvWrite (returnValueEnv source) ⟨0, P⟩ new (returnValueEnv target) := .base rfl hw rfl
 
-theorem EnvWrite.return_targetRoot_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvWrite.return_targetRoot_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {π : Path} {new : Value}
     (hw : EnvWrite Ω π new Ω')
     {Α₀ : BC.LftSet} (hbindings : ∀ b ∈ Ω'.bindings, b.2.WellFormed D Δ Γ Α₀ true)
@@ -259,7 +259,7 @@ theorem EnvWrite.return_targetRoot_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     exact .base (Env.lookup_update_self hl) (.base rfl rfl)
   exact Env.wellFormed_read_of_bindings hbindings hr
 
-theorem Write.sharedLoanTarget_shared {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Write.sharedLoanTarget_shared {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {source target old new : Value} {P Q : PathElems}
     {vis : Bool} {k : LoanId} {a : Option Lifetime} {inner : Value}
     {Α Α' : BC.LftSet} (hD : D.WellFormed) (hs : source.WellFormed D Δ Γ Α true)
@@ -273,7 +273,7 @@ theorem Write.sharedLoanTarget_shared {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (he.return_targetRoot_wf (returnValueEnv_bindings ht)) (returnValueEnv_read hr) (fun h => hn h.2)
   exact ⟨inner', returnValueEnv_read_inv hr', hp⟩
 
-theorem Write.cmbTarget_shared {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Write.cmbTarget_shared {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {source target old new : Value} {P Q : PathElems}
     {k : LoanId} {a : Option Lifetime} {p₀ p c₀ c : BC.Value} {inner : Value}
     {Α Α' : BC.LftSet} (hD : D.WellFormed) (hs : source.WellFormed D Δ Γ Α true)
@@ -288,7 +288,7 @@ theorem Write.cmbTarget_shared {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (he.return_targetRoot_wf (returnValueEnv_bindings ht)) (returnValueEnv_read hr) (fun h => hn h.2)
   exact ⟨inner', returnValueEnv_read_inv hr', hp⟩
 
-theorem Write.crlTarget_shared {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Write.crlTarget_shared {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {source target old new : Value} {P Q : PathElems}
     {vis : Bool} {k : LoanId} {b₀ b : Lifetime} {f : BC.Value} {ts : List BC.Value} {inner : Value}
     {Α Α' : BC.LftSet} (hD : D.WellFormed) (hs : source.WellFormed D Δ Γ Α true)
@@ -322,7 +322,7 @@ private theorem EnvWrite.returned_read {Ω Ω' : Env} {π : Path} {vis : Bool} {
 
 section SharedTargets
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   {Ω Ω' : Env} {π_l : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
   {β_b β'_l : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
   {current cut returned : Value} {P : PathElems}
@@ -410,7 +410,7 @@ private theorem return_crl_target (hdead : BC.LftDead Γ (some β₀))
 
 end SharedTargets
 
-private theorem sequence_return_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem sequence_return_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {source target : Value} {ts : List BC.Value}
     (hD : D.WellFormed) (hw : source.WellFormed D Δ Γ Α true)
     (h : subtypedValSequence D Δ Γ Α Λ source ts target) :
@@ -424,7 +424,7 @@ private theorem sequence_return_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       obtain ⟨next, hs, ht, -, hrest⟩ := h
       exact ih (hw.subtype hD hs) hrest
 
-private theorem sequence_return_views {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem sequence_return_views {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {source target : Value} {f : BC.Value} {ts : List BC.Value}
     (hD : D.WellFormed) (hw : source.WellFormed D Δ Γ Α true)
     (ht : HasType D Δ Γ Α source f) (hdecl : subtypeSequence D Δ Γ Α f ts)
@@ -435,7 +435,7 @@ private theorem sequence_return_views {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   have hv := SharedSubtypeVT.trans hD hw (hw.shared_toBC hD) (hs.toSharedRec hD hw.toBC)
   exact h.subtypeSteps.sharedSubtype hD ⟨Α, hw⟩ hv
 
-theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {π_l : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b β'_l : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
     {current cut v_p v_f : Value} {P : PathElems}

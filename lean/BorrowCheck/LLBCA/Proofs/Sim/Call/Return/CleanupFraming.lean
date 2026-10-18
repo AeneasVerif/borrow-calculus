@@ -12,7 +12,7 @@ environment, up to hidden-loan lifetimes and stored cyclic sets (`HiddenEq`), an
 opaque-payload provenance. The caller's closed roots
 come from the simulation invariant before beginning the real cleanup. -/
 theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
     (hclosed : Ω.ClosedCycles)
@@ -28,7 +28,8 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       EnvRead (Ω.endHardShrBorrows (Γ.killSet Alpha)) π (.var name payload) → payload.ClosedCycles :=
     endHardShrBorrows_payload_property hinv.wellFormed
       (fun hr => hr.var_payload_closed hinv.wellFormed hclosed)
-  have hbatchFrame := batch_outer_eq (ending_outer_erasedValid hinv.group hinv.outerFrozen)
+  have hbatchFrame : (Ω.endHardShrBorrows (Γ.killSet Alpha)).outFrames = Ω.outFrames :=
+    batch_outer_eq (ending_outer_erasedValid hinv.group hinv.outerFrozen)
   have hbatchClosed :
       ∀ b ∈ (Ω.endHardShrBorrows (Γ.killSet Alpha)).outFrames.bindings,
         b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.ClosedCycles := by

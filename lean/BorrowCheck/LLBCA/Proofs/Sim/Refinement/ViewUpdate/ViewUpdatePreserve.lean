@@ -131,7 +131,7 @@ private theorem Write.sharedBorrow_no_child {source new : Value} {P : PathElems}
 /-- A write preserves outgoing mutable-borrow linkage when both the old root
     and the chosen replacement are linked to the same environment. Ancestor
     mutable borrows keep their identifier, initial lifetime, and promise. -/
-theorem Write.mutBorrowLinked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Write.mutBorrowLinked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {source target new : Value} {P : PathElems}
     (hwrite : Write source P new target)
     (hsource : source.MutBorrowLinked D Δ Γ Ω)
@@ -171,7 +171,7 @@ private theorem Read.after_step {source child out : Value} {e : PathElem} {P : P
     Read child P out :=
   h.after_child hc
 
-private theorem toBC_set_subtypes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem toBC_set_subtypes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {vs : List Value} {old new : Value} {i : Nat}
     (hget : vs[i]? = some old)
     (hsub : BC.Subtype D Δ.toBC Γ Α new.toBC old.toBC) :
@@ -188,7 +188,7 @@ private theorem toBC_set_subtypes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- A fixed-context refinement of the replacement's BC image lifts
     through an arbitrary value write. Opaque retained values leave the image
     unchanged; actual BC children use their ordinary subtype congruences. -/
-theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target old new : Value} {P : PathElems}
     (hwrite : Write source P new target) (hread : Read source P old)
     (hback : ∀ (Α : BC.LftSet),
@@ -296,9 +296,9 @@ theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem Write.subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
     {source target old new : Value} {P : PathElems}
     (hwrite : Write source P new target) (hread : Read source P old)
-    (hback : ∀ (Γ : LftCtx) (Α : BC.LftSet),
+    (hback : ∀ (Γ : BC.LftCtx) (Α : BC.LftSet),
       BC.Subtype D Δ.toBC Γ Α new.toBC old.toBC) :
-    ∀ (Γ : LftCtx) (Α : BC.LftSet),
+    ∀ (Γ : BC.LftCtx) (Α : BC.LftSet),
       BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC := by
   intro Γ
   exact hwrite.subtype_back_at hread (hback Γ)
@@ -334,7 +334,7 @@ private theorem take_set_self {A : Type} (xs : List A) (i : Nat) (x : A) :
       | zero => rfl
       | succ i => simp [ih]
 
-private theorem subtype_set_fields {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem subtype_set_fields {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {vs : List Value}
     {old new : Value} {i : Nat}
     (hget : vs[i]? = some old)
@@ -368,13 +368,13 @@ private theorem subtype_set_fields {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target old new : Value} {P : PathElems}
-    (hD : D.WellFormed) {Γv : LftCtx} (hnv : new.AllValidLifetimes Γv)
+    (hD : D.WellFormed) {Γv : BC.LftCtx} (hnv : new.AllValidLifetimes Γv)
     (hread : WriteRead source P old)
     (hwrite : Write source P new target)
     (hwf : source.WellFormed D Δ Γ Α)
     (hvalid : source.loanSet ⊆ Λ)
     (hsub : Subtype D Δ Γ (Value.alphaAt Γ Α source P) Λ old new)
-    (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
+    (hback : ∀ (Γ' : BC.LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
     (hsv : source.AllValidLifetimes Γv) :
     Subtype D Δ Γ Α Λ source target := by
@@ -637,7 +637,7 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hfind : Ω.findVarPos x = some π.pos)
     (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
     (hsub : Subtype D Δ Γ (Ω.alphaAt Γ π) Ω.loanSet old new)
-    (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
+    (hback : ∀ (Γ' : BC.LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
     (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt Γ π))
     (halNew : new.AllValidLifetimes Γ)
@@ -675,7 +675,7 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (hfind : Ω.findVarPos x = some π.pos)
     (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
     (hsub : Subtype D Δ Γ (Ω.alphaAt Γ π) Ω.loanSet old new)
-    (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
+    (hback : ∀ (Γ' : BC.LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
     (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt Γ π))
     (halNew : new.AllValidLifetimes Γ)

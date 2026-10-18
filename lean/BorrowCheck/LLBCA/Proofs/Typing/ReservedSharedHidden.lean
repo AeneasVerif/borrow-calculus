@@ -8,7 +8,7 @@ public import BorrowCheck.BC.Proofs.SubstDecl
 namespace BorrowCheck.LLBCA
 
 theorem SharedSubtypeVT.resLoan_hidden_future
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet}
     {res vis allowDead : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β : Option Lifetime}
     {α : Option Lifetime} {τ_p τ_f τ_view τ : BC.Value} {τs : List BC.Value}
     {v_c : Value}
@@ -44,7 +44,7 @@ theorem SharedSubtypeVT.resLoan_hidden_future
     (.transRule hactivate hhide)
 
 theorem SharedSubtypeVT.resBorrow_mutable_view
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet}
     {allowDead : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
     {β : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Value} {τs : List BC.Value}
     (hD : D.WellFormed)

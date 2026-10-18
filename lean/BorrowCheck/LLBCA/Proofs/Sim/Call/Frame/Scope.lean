@@ -200,9 +200,9 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
 
 theorem scope_reorg (h : Reorg D Δ Γ Ω Γ' Ω') :
     envScope Ω' = envScope Ω := by
-  have aux {s t : BC.LftCtx × Env}
+  have aux {s t : LLBCA.LftCtx × Env}
       (hr : Relation.ReflTransGen
-        (fun s t : BC.LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t) :
+        (fun s t : LLBCA.LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t) :
       envScope t.2 = envScope s.2 := by
     induction hr with
     | refl => rfl

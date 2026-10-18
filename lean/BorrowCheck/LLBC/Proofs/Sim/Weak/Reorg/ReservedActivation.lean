@@ -58,7 +58,8 @@ theorem Env.activateReserved_identity_weak
           (.mutBorrow ℓ β₀ β_b f_b_0 f_b current)
       else .mutBorrow ℓ β₀ β_b f_b_0 f_b current) Ω₂) :
     Ω₂.WeakWellFormed D Δ Γ := by
-  have hlinks := identity_links D Δ Γ Ω.loanSet current
+  have hlinks : SequenceLinks D Δ (LLBCA.LftCtx.ofBC Γ).toLftCtx Ω.loanSet current current :=
+    identity_links D Δ Γ Ω.loanSet current
   have hlwf := hs.read hloan
   have hbw := hs.read hborrow
   have hbase := (weak_latestFuture hbw.2.1.toL (fun _x _hx => ⟨(hbw.2.2.2.2.2 _x _hx).1.toL, (hbw.2.2.2.2.2 _x _hx).2⟩)).2

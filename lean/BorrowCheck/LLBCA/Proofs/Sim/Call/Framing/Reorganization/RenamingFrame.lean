@@ -122,7 +122,7 @@ theorem rename_frameTransport {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {Ω 
 transport. Layout preservation comes from the SAVED caller's actual fixed
 representation, not an invalid claim about arbitrary current caller layouts. -/
 theorem rename_caller_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {saved Ω : Env}
+    {Γ : LLBCA.LftCtx} {σ : Lifetime → Lifetime} {saved Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfixed : ∀ α ∈ Γ.frozen, σ α = α)
     (hsaved : FrameTransport saved Ω.outFrames)

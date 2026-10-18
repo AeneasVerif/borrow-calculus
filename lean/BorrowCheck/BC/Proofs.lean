@@ -50,6 +50,12 @@ public import BorrowCheck.BC.Proofs.HR.LCvSubst
 public import BorrowCheck.BC.Proofs.HR.Open
 public import BorrowCheck.BC.Proofs.Equivariance
 public import BorrowCheck.BC.Proofs.FnPtrOpen
+public import BorrowCheck.BC.Proofs.Ghost.LftRenMorphism
+public import BorrowCheck.BC.Proofs.Ghost.FnPtrInst
+public import BorrowCheck.BC.Proofs.Ghost.DeadRename
+public import BorrowCheck.BC.Proofs.Ghost.GhostCtx
+public import BorrowCheck.BC.Proofs.Ghost.Collapse
+public import BorrowCheck.BC.Proofs.Ghost.LayoutBridge
 
 @[expose] public section
 

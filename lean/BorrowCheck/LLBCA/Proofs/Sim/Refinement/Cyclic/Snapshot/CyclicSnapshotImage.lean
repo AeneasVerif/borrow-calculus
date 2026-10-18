@@ -121,7 +121,7 @@ decreasing_by
 /-- A fully checked hidden preparation exists for every source binding, with
     the original BC environment and the complete counted invariant preserved. -/
 theorem Env.SimInvariant.hiddenCyclicSnapshot
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {i : Nat} {v : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v) :

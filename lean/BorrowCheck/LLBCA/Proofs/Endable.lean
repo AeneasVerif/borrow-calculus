@@ -25,7 +25,7 @@ open BorrowCheck.BC (LftCtx LftLive LftDead)
     simulation proofs (in particular for lifetime ending, where the context is
     `Γ.killSet Α`). Subvalues omitted from BC are not traversed. -/
 def Value.Endable
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     : Value → Prop
   | .lit _ _ => True
   | .var _ v => v.Endable D Δ Γ
@@ -94,7 +94,7 @@ def Value.Endable
 
 /-- `Value.Endable` of every value of a list. Proof-side auxiliary. -/
 abbrev Values.Endable
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (vs : List Value) : Prop :=
   ∀ v ∈ vs, v.Endable D Δ Γ
 
@@ -106,7 +106,7 @@ abbrev Values.Endable
     Proof-side auxiliary: the reference no longer defines an LLBCα endability
     predicate, and no LLBCα rule uses this one. -/
 def Endable
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω : Env) : Prop :=
   ∀ {x : String} {v : Value},
     (.named x, v) ∈ Ω.curFrame.bindings → v.Endable D Δ Γ

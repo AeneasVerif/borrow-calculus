@@ -8,11 +8,11 @@ public import BorrowCheck.BC.Proofs.PartialMap
 
 namespace BorrowCheck.LLBCA.Call
 
-def substOutcome (Γ : BC.LftCtx) (σ : BC.Subst) : BC.Outcome → BC.Outcome
+def substOutcome (Γ : LLBCA.LftCtx) (σ : BC.Subst) : BC.Outcome → BC.Outcome
   | .abort => .abort
   | .state r Ξ Ω => .state r (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
 
-theorem substOutcome_lift (Γ : BC.LftCtx) (σ : BC.Subst) (o : BC.Outcome) :
+theorem substOutcome_lift (Γ : LLBCA.LftCtx) (σ : BC.Subst) (o : BC.Outcome) :
     (o.lift).map (substOutcome Γ σ) = (substOutcome Γ σ o).lift := by
   cases o with
   | abort => rfl
@@ -23,7 +23,7 @@ theorem substOutcome_lift (Γ : BC.LftCtx) (σ : BC.Subst) (o : BC.Outcome) :
       | «break» n => cases n with | zero => rfl | succ n => rfl
       | «continue» n => cases n with | zero => rfl | succ n => rfl
 
-theorem substOutcome_state {Γ Ξ' : BC.LftCtx} {σ : BC.Subst}
+theorem substOutcome_state {Γ : LLBCA.LftCtx} {Ξ' : BC.LftCtx} {σ : BC.Subst}
     {o : BC.Outcome} {r : BC.Result} {Ω' : BC.Env}
     (h : substOutcome Γ σ o = .state r Ξ' Ω') :
     ∃ Ξ Ω, o = .state r Ξ Ω ∧ Ξ' = liftContext Γ Ξ σ.applyLft ∧ Ω' = substEnv σ Ω := by

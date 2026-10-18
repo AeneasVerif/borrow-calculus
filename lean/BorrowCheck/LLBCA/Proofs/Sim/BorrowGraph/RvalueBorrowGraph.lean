@@ -65,7 +65,7 @@ theorem Place.read_at_output {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place}
   cases hp with
   | base hfind hlookup hp => exact hp.read_at_output (.base hlookup (.base rfl rfl))
 
-theorem Copy.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Copy.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {v w : Value} {R : LoanId → LoanId → Prop} (h : Copy D Δ Γ v w) :
     w.BorrowBound R := by
   apply w.borrowBound_of_reads
@@ -106,7 +106,7 @@ private theorem evalFields_borrowBound {R : LoanId → LoanId → Prop}
 
 /-- Actual operand evaluation only removes, relocates, copies, or retargets
     existing zero-distance dependency edges. -/
-theorem EvalOp.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalOp.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value} {R : LoanId → LoanId → Prop}
     (he : EvalOp D Δ Γ Ω op v Ω') (hb : Ω.BorrowBound R) :
     (Env.consAnon v Ω').BorrowBound R := by

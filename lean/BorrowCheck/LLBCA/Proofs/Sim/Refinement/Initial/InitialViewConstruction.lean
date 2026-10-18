@@ -30,7 +30,7 @@ theorem EnvWrite.initialViews_at
     conversion preserves opaque and retained typing contracts; the explicit
     frozen-type guard protects named values. -/
 theorem Write.initial_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {source target : Value} {Pi : PathElems} {Α : BC.LftSet} {allowDead : Bool}
     {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
     {α : Option Lifetime}
@@ -164,7 +164,7 @@ theorem Write.initial_wellFormed
     enclosing binding guards are derived, including anonymous and outer-frame
     obligations. -/
 theorem EnvWrite.initialRefine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ'₀ τ : BC.Value} {α : Option Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)

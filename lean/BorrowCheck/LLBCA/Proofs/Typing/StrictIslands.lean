@@ -10,7 +10,7 @@ mutual
 /-- Technical strictification support: local subtype cannot rewrite CRL's
     retained body. Record its original permissive WF where strict-mode
     traversal stops at that retained current. -/
-def Value.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Value → Prop
+def Value.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) : Value → Prop
   | .tuple vs => Values.StrictIslands D Δ Γ vs
   | .mutBorrow _ _ _ _ _ v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
   | .shrLoan _ _ _ v | .box v | .bot (some v) _
@@ -23,12 +23,12 @@ def Value.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Valu
   | .fnPtr f τs _ _ => ∃ τ' τ'_0, (Value.fnPtr f τs τ' τ'_0).WellFormed D Δ Γ ∅ false
   | _ => True
 
-def Values.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : List Value → Prop
+def Values.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) : List Value → Prop
   | [] => True
   | v :: vs => v.StrictIslands D Δ Γ ∧ Values.StrictIslands D Δ Γ vs
 end
 
-theorem Values.StrictIslands.get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Values.StrictIslands.get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {vs : List Value} (h : Values.StrictIslands D Δ Γ vs) (i : Nat) (hi : i < vs.length) :
     vs[i].StrictIslands D Δ Γ := by
   induction vs generalizing i with
@@ -38,7 +38,7 @@ theorem Values.StrictIslands.get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       | zero => exact h.1
       | succ i => exact ih h.2 i (by simpa using hi)
 
-theorem Values.StrictIslands.of_get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Values.StrictIslands.of_get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {vs : List Value} (h : ∀ i (hi : i < vs.length), vs[i].StrictIslands D Δ Γ) :
     Values.StrictIslands D Δ Γ vs := by
   induction vs with
@@ -46,7 +46,7 @@ theorem Values.StrictIslands.of_get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   | cons v vs ih =>
       exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using hi))⟩
 
-theorem Value.WellFormed.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.WellFormed.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {v : Value} (hw : v.WellFormed D Δ Γ Α false) :
     v.StrictIslands D Δ Γ := by
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v Α with
@@ -87,7 +87,7 @@ theorem Value.WellFormed.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
           have hs := Values.getElem_sizeOf_lt vs i hi
           exact ih (sizeOf vs[i]) (by simp at hsize; omega) (Values.WellFormed.get hw.2.1 i hi) rfl
 
-theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} (hs : Subtype D Δ Γ Α Λ v v') :
     v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ := by
   apply Subtype.rec (t := hs)

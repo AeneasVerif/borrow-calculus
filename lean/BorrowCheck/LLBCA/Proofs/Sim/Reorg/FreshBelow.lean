@@ -365,9 +365,30 @@ end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
 
+/-- `Γ.freshBelowOn γ S`, keeping the ghosts. -/
+noncomputable def LftCtx.freshBelowOn (Γ : LftCtx) (γ : Lifetime) (S : Finset Lifetime) :
+    LftCtx :=
+  { toLftCtx := Γ.toLftCtx.freshBelowOn γ S, ghosts := Γ.ghosts
+    ghostsLive := fun _ h => Finset.mem_insert_of_mem (Finset.mem_union_left _ (Γ.ghostsLive h)) }
+
+theorem LftCtx.freshBelowOn_empty (Γ : LftCtx) (γ : Lifetime) :
+    Γ.freshBelowOn γ ∅ = Γ.addLive γ :=
+  LftCtx.ext' (BC.LftCtx.freshBelowOn_empty _ _) rfl
+
+theorem LftCtx.freshBelowOn_insert {Γ : LftCtx} {γ l : Lifetime} {S : Finset Lifetime}
+    (hl : l ∈ Γ.live) (hS : S ⊆ Γ.live) :
+    Γ.freshBelowOn γ (insert l S) =
+      (Γ.freshBelowOn γ S).addConstraint ⟨γ, l⟩ (Finset.mem_insert_self _ _)
+        (Finset.mem_insert_of_mem (Finset.mem_union_left _ hl)) :=
+  LftCtx.ext' (BC.LftCtx.freshBelowOn_insert hl hS) rfl
+
+theorem LftCtx.freshBelowOn_live (Γ : LftCtx) (γ : Lifetime) :
+    Γ.freshBelowOn γ Γ.live = Γ.freshBelow γ :=
+  LftCtx.ext' (BC.LftCtx.freshBelowOn_live _ _) rfl
+
 /-- **The reorganization before `Eval-CallPtr`**: introduce a fresh lifetime `γ`
     and place it below every live lifetime. The environment is unchanged. -/
-theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {γ : Lifetime} {Ω : Env} (hfresh : Γ.fresh γ)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Reorg D Δ Γ Ω (Γ.freshBelow γ) Ω ∧ Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω := by
@@ -378,7 +399,7 @@ theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     induction S using Finset.induction_on with
     | empty =>
         intro _
-        rw [BC.LftCtx.freshBelowOn_empty]
+        rw [LftCtx.freshBelowOn_empty]
         exact ⟨Reorg.single (DirectReorg.freshLifetime hfresh rfl rfl),
           Env.SimInvariant.addLive hfresh hinv⟩
     | insert l S _ ih =>
@@ -386,19 +407,19 @@ theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         have hl : l ∈ Γ.live := hsub (Finset.mem_insert_self _ _)
         have hS : S ⊆ Γ.live := fun x hx => hsub (Finset.mem_insert_of_mem hx)
         obtain ⟨hr, hi⟩ := ih hS
-        rw [BC.LftCtx.freshBelowOn_insert hl hS]
+        rw [LftCtx.freshBelowOn_insert hl hS]
         have hγ : BC.LftLive (Γ.freshBelowOn γ S) γ := Finset.mem_insert_self _ _
         have hl' : BC.LftLive (Γ.freshBelowOn γ S) l :=
           Finset.mem_insert_of_mem (Finset.mem_union_left _ hl)
         exact ⟨hr.trans (Reorg.single (DirectReorg.addConstraint hγ hl' rfl rfl)),
           hi.addConstraint hγ hl'⟩
   have h := hstep Γ.live (subset_refl _)
-  rwa [BC.LftCtx.freshBelowOn_live] at h
+  rwa [LftCtx.freshBelowOn_live] at h
 
 /-- **Ending the fresh lifetime of `Eval-CallPtr-Body-Return`.** The BC image
     does not mention `γ`, so it is its own end point, and the named bindings
     satisfy the relaxed endability of the pipeline. -/
-theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {γ : Lifetime} {Ω : Env}
     (hγ : γ ∉ Γ.live)
     (hinv : Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω)
@@ -406,12 +427,17 @@ theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (hnone : ∀ p ∈ Ω.toBC.bindings, p.2.noLifetimeFor Γ) :
     ∃ Ω', Reorg D Δ (Γ.freshBelow γ) Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
-  have hk := BC.LftCtx.killSet_freshBelow hγ
+  have hk : ((Γ.freshBelow γ).killSet {γ}).toLftCtx = Γ.toLftCtx :=
+    BC.LftCtx.killSet_freshBelow hγ
   obtain ⟨Ω', hreorg, hinv', hto⟩ :=
     reorganization_endLifetimes_sim_of hinv (BC.LftCtx.endableLifetimeCtx_freshBelow hγ)
       (by rw [hk]; exact hendable)
       (BC.Env.EndLifetimes.refl_of_noLifetime (by rw [hk]; exact hnone))
-  have hctx : (Γ.freshBelow γ).endLifetimes {γ} = Γ := hk
+  have hctx : (Γ.freshBelow γ).endLifetimes {γ} = Γ :=
+    LftCtx.ext' hk (by
+      change Γ.ghosts ∩ (LftCtx.killSet (Γ.freshBelow γ) {γ}).toLftCtx.live = Γ.ghosts
+      rw [hk]
+      exact Finset.inter_eq_left.mpr Γ.ghostsLive)
   rw [hctx] at hreorg hinv'
   exact ⟨Ω', hreorg, hinv', hto⟩
 

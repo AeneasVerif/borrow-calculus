@@ -291,7 +291,7 @@ private theorem tail_read_loanFree {v0 : Value} {Ω : Env} {π : Path} {r : Valu
   obtain ⟨i, rfl, h'⟩ := consAnon_loanFree_read_succ hlf hnl h
   exact h'
 
-private theorem PlaceEval.tail_consAnon_loanFree {Γ : LftCtx} {v0 : Value}
+private theorem PlaceEval.tail_consAnon_loanFree {Γ : BC.LftCtx} {v0 : Value}
     {Ω : Env} {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
     (hlf : v0.loans = [])
     (h : PlaceEval Γ (Env.consAnon v0 Ω) π v P k v' π') :
@@ -509,7 +509,7 @@ theorem boxShift_append (π : Path) (e : PathElem) :
   | zero => rfl
   | succ i => rfl
 
-private theorem PlaceEval.boxShift {Γ : LftCtx} {v : Value} {Ω : Env}
+private theorem PlaceEval.boxShift {Γ : BC.LftCtx} {v : Value} {Ω : Env}
     {π π' : Path} {w w' : Value} {P : Projs} {k : Capa}
     (h : PlaceEval Γ (Env.consAnon v Ω) π w P k w' π') :
     PlaceEval Γ (Env.consAnon (.box v) Ω) (boxShift π) w P k w'
@@ -634,7 +634,7 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     (`PlaceProj-Deref-SharedBorrow`) and a cyclic mutable *borrow*
     (`PlaceProj-CyclicMutableLoan`), and neither is a box, so
     `boxShift_read_input` pulls both of them back. -/
-private theorem placeEval_unboxShift {Γ : LftCtx} {v : Value} {Ω : Env}
+private theorem placeEval_unboxShift {Γ : BC.LftCtx} {v : Value} {Ω : Env}
     {π π' : Path} {w w' : Value} {P : Projs} {k : Capa}
     (h : PlaceEval Γ (Env.consAnon (.box v) Ω) π w P k w' π') :
     ∀ ρ : Path, π = boxShift ρ →
@@ -923,7 +923,7 @@ theorem varShift_append (π : Path) (e : PathElem) :
   | zero => rfl
   | succ i => rfl
 
-private theorem PlaceEval.varShift {Γ : LftCtx} {name : String}
+private theorem PlaceEval.varShift {Γ : BC.LftCtx} {name : String}
     {v : Value} {Ω : Env} {π π' : Path} {w w' : Value}
     {P : Projs} {k : Capa}
     (h : PlaceEval Γ (Env.consAnon v Ω) π w P k w' π') :
@@ -1046,7 +1046,7 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
         simp only [Env.bindings_consAnon, List.mem_cons]
         exact Or.inr hp)
 
-theorem lftDead_not_live {Γ : LftCtx}
+theorem lftDead_not_live {Γ : BC.LftCtx}
     {α : Lifetime} (hdead : LftDead Γ α) : ¬ LftLive Γ α := by
   exact hdead.not_live
 

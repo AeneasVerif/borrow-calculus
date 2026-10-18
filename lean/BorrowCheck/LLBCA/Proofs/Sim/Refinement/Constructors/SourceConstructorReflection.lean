@@ -35,7 +35,7 @@ private theorem source_refines_symbolic_or_conditional_eq
       exact ih₁ hf
 
 private theorem snapshot_source_bound
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {bases : SnapTable} {v : Value}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow)
     (hv : v.AllValidLifetimes Γ) (hb : v.SnapshotBounds D Δ Γ Α bases) :
@@ -47,7 +47,7 @@ set_option maxRecDepth 4096
 
 mutual
 theorem Value.source_constructor_reflection
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {bases : SnapTable} {pre : Path} {v : Value} {τ₀ η : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) (hl : τ₀.AllValidLifetimes Γ)
@@ -56,6 +56,8 @@ theorem Value.source_constructor_reflection
     (hs : SharedSubtypeVT D Δ Γ v η) (hcf : BC.SourceConstructorRefines D Γ τ₀ η) :
     BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true (Ω.alphaAt Γ pre)).toBC η := by
   have hctx := htable.ctx
+  obtain ⟨Γ, g, hg⟩ := Γ
+  simp only at hctx
   subst hctx
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr
   have hv := hwf.allLive_of_envRead hr
@@ -70,13 +72,15 @@ decreasing_by
   exact Prod.Lex.right _ (by omega)
 
 private theorem source_constructor_reflection_exact
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {bases : SnapTable} {pre : Path} {v : Value} {η : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) (htable : Ω.SnapshotTable D Δ Γ bases)
     (hs : SharedSubtypeVT D Δ Γ v η) (hcf : BC.SourceConstructorRefines D Γ v.toBC η) :
     BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true (Ω.alphaAt Γ pre)).toBC η := by
   have hctx := htable.ctx
+  obtain ⟨Γ, g, hg⟩ := Γ
+  simp only at hctx
   subst hctx
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr
   have hv := hwf.allLive_of_envRead hr
@@ -125,7 +129,7 @@ private theorem source_constructor_reflection_exact
       obtain ⟨inner, he, hcurrent⟩ := hmax.box_source (by intros; simp)
         (by intros; simp) (by intros; simp)
       cases he
-      have hcw : child.WellFormed D Δ bases.ctx (Ω.alphaAt bases.ctx pre) true := hw
+      have hcw : child.WellFormed D Δ ⟨bases.ctx, g, hg⟩ (Ω.alphaAt bases.ctx pre) true := hw
       have hchild := (child.sharedCore_shared D Δ _ hcw).trans hwf.declsWf hcw hcurrent
       have hread : Read (.box child) [PathElem.deref] child := .derefBox rfl rfl (.base rfl rfl)
       have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
@@ -306,7 +310,7 @@ private theorem source_constructor_reflection_exact
           obtain ⟨new, rfl, hc⟩ := hcf.mutLoan_none_inv
           simp only [Value.sharedCore] at hmax
           have hn := BC.SharedSubtype.transRule hmax (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
-          have hcw : child.WellFormed D Δ bases.ctx (Ω.alphaAt bases.ctx pre) true := hw
+          have hcw : child.WellFormed D Δ ⟨bases.ctx, g, hg⟩ (Ω.alphaAt bases.ctx pre) true := hw
           have hchild := (child.sharedCore_shared D Δ _ hcw).trans hwf.declsWf hcw hn
           have hread : Read (.fakeMutLoan none child) [PathElem.loan] child :=
             .fakeMutLoan rfl rfl (.base rfl rfl)

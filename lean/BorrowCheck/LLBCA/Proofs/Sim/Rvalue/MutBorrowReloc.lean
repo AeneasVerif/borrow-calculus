@@ -246,7 +246,7 @@ theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
           hdisjoint).mpr hread)⟩
 
 theorem PlaceEval.mutBorrowReloc_out
-    {Γ : LftCtx} {Ω Ω' : Env} {v_c w : Value}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {v_c w : Value}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId}
     {α β : Lifetime} {τ_p : BC.Value}
     (hlook : Ω.lookup i = some w)

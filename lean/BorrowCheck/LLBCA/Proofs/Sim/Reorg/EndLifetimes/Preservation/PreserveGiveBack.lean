@@ -34,7 +34,7 @@ private theorem Env.giveBack_noHardShrBorrow {Δ : TyVarCtx}
   exact hnosb hsource
 
 structure Env.GiveBackLocalPreserves
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Alpha : Finset Lifetime)
     (Ω : Env) : Prop where
   bindingsWf :
     ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ true
@@ -105,7 +105,7 @@ private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
   | fnPtr htarget => simp at htarget
 
 private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
@@ -329,7 +329,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
 /-- Seed-specialized local preservation, retaining the original finite
     pending-field condition independently of target-context scheduling. -/
 private theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
@@ -371,7 +371,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     hrestoredWf hrestoredEndable hα_l hwrite_l hvalid₂
 
 theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
@@ -615,7 +615,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
 /-- The original seed-specialized give-back contract. The target-death entry
     point additionally handles cascaded predecessors without seed membership. -/
 theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))

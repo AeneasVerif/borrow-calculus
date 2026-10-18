@@ -863,7 +863,7 @@ private theorem Values.AllValidLifetimes.of_get
           exact hsucc)
 
 private theorem Values.WellFormed.of_get {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {vs : List Value}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
       vs[i].WellFormed D Δ Γ Α allowDead) :
     Values.WellFormed D Δ Γ Α vs allowDead := by
@@ -2793,7 +2793,7 @@ private theorem BC.Ctx.Le.endLifetimes_killSet {Γ : BC.LftCtx}
     context is unchanged (`Γ.endLifetimes Alpha` is `Γ.killSet Alpha`), and the
     clause is transported by `Value.WellFormed.fnPtr_endDead` (`FnPtrEnd.lean`). -/
 private theorem Value.WellFormed.fnPtr_endLifetimes {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     (hD : D.WellFormed)
     {Α : BC.LftSet} {allowDead : Bool} {f : String}
     {τs : List BC.Value} {τ_fn τ'_fn τ_fn_0 τ'_fn_0 : BC.Value}
@@ -2826,7 +2826,7 @@ private theorem BC.LftSet.dead_or_le_validIn' (Γ : BC.LftCtx) {Α : BC.LftSet} 
     · exact .inl (.mem hl)
 
 private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
-    {Γ Γ₀ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Γ₀ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hD : D.WellFormed)
     (htyFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ →
@@ -2839,7 +2839,8 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
       v.EndLifetimes D (Γ.killSet Alpha) v' →
       v'.WellFormed D Δ (Γ.endLifetimes Alpha) Α allowDead := by
   intro v v' Α allowDead hΑ hwf hnone hvalid hend
-  have hctx := LftCtxWellFormed.endLifetimesCtx (Γ := Γ) (Alpha := Alpha)
+  have hctx : BC.EndCtx (Γ.killSet Alpha) (Γ.endLifetimes Alpha) (Γ.killSet Alpha) :=
+    LftCtxWellFormed.endLifetimesCtx
   have hΑempty :
       ∀ β ∈ (∅ : BC.LftSet), BC.LftCtx.endLft (Γ.killSet Alpha) β = β :=
     fun _ hβ => absurd hβ (by simp)
@@ -3171,7 +3172,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             hwf.1.bcWellFormed
             hnone.2.2 hcurrent hf
         have htype' :
-            HasType D Δ ((Γ.endLifetimes Alpha).kill (some α₀)) Α
+            HasType D Δ ((Γ.endLifetimes Alpha).toLftCtx.kill (some α₀)) Α
               current' τ'_f := by
           simpa [BC.endLifetime_free_eq_self hnone.1] using htype
         have hforget :=
@@ -3856,7 +3857,7 @@ private theorem Env.noLifetimeFor_read
         (hnone p (List.mem_of_getElem? hp)) hvalue
 
 private theorem Env.EndLifetimes.bindingsWf {Δ : TyVarCtx}
-    {Γ Γ₀ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Γ₀ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
     (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
@@ -4249,15 +4250,17 @@ private theorem Value.EndLifetimes.conditional_right_inv
 
 
 private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
-    {Γ Γ₀ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Γ₀ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
     (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
     (hvalid : Env.AllValidLifetimes Γ₀ Ω)
     (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω') :
     Env.WellFormed D Δ (Γ.endLifetimes Alpha) Ω' allowDead := by
-  have hctx := LftCtxWellFormed.endLifetimesCtx (Γ := Γ) (Alpha := Alpha)
-  have hshared := SharedEndCtx.terminal hctx
+  have hctx : BC.EndCtx (Γ.killSet Alpha) (Γ.endLifetimes Alpha) (Γ.killSet Alpha) :=
+    LftCtxWellFormed.endLifetimesCtx
+  have hshared : SharedEndCtx (Γ.killSet Alpha) (Γ.endLifetimes Alpha) (Γ.killSet Alpha) :=
+    SharedEndCtx.terminal hctx
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
@@ -4528,7 +4531,7 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
     | _ => simp only [reduceCtorEq] at *
 
 private theorem Env.AnonDroppable.endLifetimes {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env}
     (hdrop : Env.AnonDroppable D Δ
       (Γ.killSet Alpha) Ω)
@@ -4637,7 +4640,7 @@ private theorem Env.ClosedCycles.endLifetimes
     lifetime `∅` (`Env.dropDeadHidden_sim`). `toBC`'s hidden-SL case erases a
     hidden loan outright, so that step leaves `Ω.toBC` unchanged. -/
 theorem Env.ReorgInvariant.finish {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
@@ -4680,7 +4683,7 @@ theorem Env.ReorgInvariant.finish {Δ : TyVarCtx}
 /-- Retain the same endpoint invariants for a supplied legal metadata-ending
 choice, allowing the caller frame to select identity metadata. -/
 theorem Env.ReorgInvariant.finish_chosen {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
@@ -4837,7 +4840,7 @@ theorem Env.BorrowDepAcyclic.metadataEnding {Ξ : BC.LftCtx} {Ω Ω' : Env}
     Value well-formedness, droppability and closed cycles are transported by
     the existing ending proofs, at the same strict mode. -/
 theorem Env.SimInvariant.of_metadataEnding {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ (Γ.killSet Alpha) Ω)
     (hdrop : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω)
     (hclosed : Ω.ClosedCycles)

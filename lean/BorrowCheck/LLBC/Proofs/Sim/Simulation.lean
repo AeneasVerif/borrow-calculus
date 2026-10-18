@@ -14,7 +14,7 @@ namespace BorrowCheck.LLBCA
 /-- The mutual source recursor supports canonical target code while retaining
     exactly the existing weak execution-state invariant. -/
 theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
     (h : EvalStmt D Δ Γ Ω n s o) : StatementCodeSimulation D Δ Γ Ω n s o := by
   apply EvalStmt.rec (t := h)
     (motive_1 := fun Γ Ω n s o _ => StatementCodeSimulation D Δ Γ Ω n s o)
@@ -239,7 +239,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeBlockCases.seqExit_case hb hr ih hn
 
 theorem EvalBlock.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {b : BC.Block} {o : Outcome}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {n : Nat} {b : BC.Block} {o : Outcome}
     (h : EvalBlock D Δ Γ Ω n b o) : BlockCodeSimulation D Δ Γ Ω n b o := by
   apply EvalBlock.rec (t := h)
     (motive_1 := fun _ _ _ _ _ _ => True)
@@ -278,17 +278,17 @@ theorem EvalBlock.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeBlockCases.seqExit_case hb hr hs.simulation_with_code hn
 
 theorem EvalStmt.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
     (h : EvalStmt D Δ Γ Ω n s o) : StatementSimulation D Δ Γ Ω n s o :=
   h.simulation_with_code.fixed
 
 theorem EvalBlock.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {b : BC.Block} {o : Outcome}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {n : Nat} {b : BC.Block} {o : Outcome}
     (h : EvalBlock D Δ Γ Ω n b o) : BlockSimulation D Δ Γ Ω n b o :=
   h.simulation_with_code.fixed
 
 /-- Fixed public statement contract, specialized from code-parametric simulation. -/
-theorem EvalStmt.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalStmt.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {n : Nat} {s : BC.Statement} {o_r : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (he : EvalStmt D Δ Γ Ω_r n s o_r) :
@@ -298,7 +298,7 @@ theorem EvalStmt.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   exact ⟨o_l, ht, ho⟩
 
 /-- Fixed public block contract, specialized from code-parametric simulation. -/
-theorem EvalBlock.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalBlock.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {n : Nat} {b : BC.Block} {o_r : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (he : EvalBlock D Δ Γ Ω_r n b o_r) :

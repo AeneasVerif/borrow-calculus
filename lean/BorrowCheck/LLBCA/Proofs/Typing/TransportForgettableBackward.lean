@@ -40,7 +40,7 @@ private theorem forgettableOfHiddenCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx
   exact .cyclicMutLoan rfl (.mutLoan rfl hforget (Or.inr (hwf.1 rfl)))
 
 private theorem forgettableConditionalParts {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {s : SymbolId} {τ₀ τ₁ : BC.Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {s : SymbolId} {τ₀ τ₁ : BC.Value}
     (h : BC.Forgettable D Δ Γ Α inside (.ifThenElse s τ₀ τ₁)) :
     BC.Forgettable D Δ Γ Α inside τ₀ ∧ BC.Forgettable D Δ Γ Α inside τ₁ := by
   cases h with
@@ -56,7 +56,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
-    {Γv : LftCtx} (hval : v.AllValidLifetimes Γv)
+    {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
     (hto : v.toBC = τ)
     (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
     Forgettable D Δ Γ Α inside v := by

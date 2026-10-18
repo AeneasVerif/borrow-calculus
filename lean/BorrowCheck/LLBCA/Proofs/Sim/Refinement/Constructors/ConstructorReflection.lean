@@ -22,7 +22,7 @@ private theorem toFree?_some_free (a : Lifetime) :
   simp only [List.map_map, Function.comp_def, BC.LftVar.toFree?_ofOpt, List.map_id']
 
 theorem Value.adt_constructor_image_shared
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
     (hD : D.WellFormed)
@@ -63,7 +63,7 @@ theorem latestFuture_replicate_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
 /-- A dead-current CML's snapshot image recovers any supported future view.
     The base bound and the OLD ordinary chain are used explicitly. -/
 theorem Value.cyclicSnapshot_cml_shared
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α A : BC.LftSet} {allow : Bool} {bases : SnapTable}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {β : Option Lifetime}
     {τ_f τ_view η : BC.Value} {τs : List BC.Value}
@@ -91,7 +91,7 @@ theorem Value.cyclicSnapshot_cml_shared
       exact .mutLoanDeadLeft rfl rfl hd hresult
 
 private theorem Value.cyclicSnapshot_cml_observed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α A : BC.LftSet} {allow : Bool} {bases : SnapTable}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {β : Option Lifetime}
     {τ_f τ_view τ₀ η : BC.Value} {τs : List BC.Value}
@@ -117,7 +117,7 @@ private theorem Value.cyclicSnapshot_cml_observed
 /-- Local copy of the pre-open-binders `SharedSubtypeVT.pendingBorrow_initial_current`
     (removed upstream). -/
 private theorem SharedSubtypeVT.pendingBorrow_initial_currentSim
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ γ : Lifetime} {β : Option Lifetime}
     {reservation : Option Lifetime}
     {p f₀ f promise future : BC.Value} {ts : List BC.Value}
@@ -152,7 +152,7 @@ private theorem SharedSubtypeVT.pendingBorrow_initial_currentSim
 /-- Local copy of the pre-open-binders `SharedSubtypeVT.cyclicBorrow_live_current`
     (removed upstream). -/
 private theorem SharedSubtypeVT.cyclicBorrow_live_currentSim
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ γ : Lifetime} {β : Option Lifetime}
     {p f₀ f promise current : BC.Value} {ts : List BC.Value}
     (hD : D.WellFormed)
@@ -247,7 +247,7 @@ set_option maxHeartbeats 800000 in
     image. The OLD image bound controls current lifetimes and own header
     arguments; shared support alone would not suffice. -/
 theorem Value.cyclicSnapshot_constructor_reflection
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
     {v : Value} {τ₀ η : BC.Value}
     (hD : D.WellFormed)
@@ -257,6 +257,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
     (hs : SharedSubtypeVT D Δ Γ v η) (hcf : BC.ConstructorRefines D τ₀ η) :
     BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true Α).toBC η := by
   have hctx := hb.ctx
+  obtain ⟨Γ, g, hg⟩ := Γ
+  simp only at hctx
   subst hctx
   classical
   have hvcl : v.toBC.Closed := (hw.weak hD).toBC_closed
@@ -267,7 +269,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
     exact BC.SharedSubtype.transRule (hsr.toBC_sharedSubtype hD hw hsw) himage
   · have transparent {e : PathElem} {child : Value}
         (ho : τ₀.ObservationHead) (hr : v.preparationChild = some (e, child))
-        (hc : SharedSubtypeVT D Δ bases.ctx child η) :
+        (hc : SharedSubtypeVT D Δ ⟨bases.ctx, g, hg⟩ child η) :
         BC.SharedSubtype D Δ.toBC bases.ctx (v.cyclicSnapshot bases true Α).toBC η := by
       have hread := Value.preparationChild_read hr
       have hsize := Value.preparationChild_size hr
@@ -279,7 +281,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           (hb.subread hread) hci hc hcf)
     have reflect_arl {α β : Option Lifetime} {p c f : BC.Value} {child : Value}
         (he : v = .activatedResLoan α p c β f child)
-        (ho : τ₀.ObservationHead) (hc : SharedSubtypeVT D Δ bases.ctx child η) :
+        (ho : τ₀.ObservationHead) (hc : SharedSubtypeVT D Δ ⟨bases.ctx, g, hg⟩ child η) :
         BC.SharedSubtype D Δ.toBC bases.ctx (v.cyclicSnapshot bases true Α).toBC η := by
       subst v
       simp only [Value.toBC] at himage

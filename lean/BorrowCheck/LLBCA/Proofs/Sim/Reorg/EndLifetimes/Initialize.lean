@@ -39,7 +39,7 @@ private theorem bindingsToBC_mem_named
     (`doc/Proofs/llbca.typ`, § Reorganizations), so the two match binding for
     binding. -/
 private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC) :
@@ -54,7 +54,7 @@ private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
     Set.Subset.rfl hvalueWf hgroup hvalueEnd
 
 private theorem Env.WellFormed.mono {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {allowDead : Bool} {Ω : Env}
+    {Γ Γ' : LLBCA.LftCtx} {allowDead : Bool} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen)
     (hDeadBack : allowDead = false →
@@ -124,7 +124,7 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
 /-- Entry into the lifetime-ending phase, given the relaxed endability of the
     named bindings directly (`Env.EndableOrNoHard`). -/
 theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
@@ -135,7 +135,7 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
   have hfrozenSubset :
       Γ.frozen ⊆ (Γ.killSet Alpha).frozen := by
-    rw [hgroup.killSet_frozen]
+    rw [LftCtx.toLftCtx_killSet, hgroup.killSet_frozen]
   have hallFrozen : ∀ {τ : BC.Value},
       τ.AllFrozen Γ → τ.AllFrozen (Γ.killSet Alpha) := by
     intro τ hτ
@@ -239,7 +239,7 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
     hinv.borrowDepAcyclic⟩
 
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)

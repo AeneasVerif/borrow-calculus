@@ -1260,7 +1260,7 @@ decreasing_by
     validity in ANY source lifetime set, including the frozen-only context of
     outer frames: the rollback views are erasures, which keep validity. -/
 theorem Value.snapshot_lives_of_partners
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : BC.LftSet}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ' : BC.LftCtx} {Α : BC.LftSet}
     {bases : SnapTable} {v : Value} (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ)
     (hal : v.AllValidLifetimes Γ')
@@ -1291,7 +1291,7 @@ theorem Value.AllValidLifetimes.adt_fields {Γ : BC.LftCtx} {T : String} {n : Na
 /-- The table entries a snapshot of `v` materializes have valid lifetimes when
     `v` has: the bases come with their validity, and the views are erasures. -/
 theorem Value.SnapshotBounds.lives
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet}
     {bases : SnapTable} {v : Value} (hD : D.WellFormed)
     (hb : v.SnapshotBounds D Δ Γ Α bases) :
     v.SnapshotLives Γ bases where
@@ -1305,7 +1305,7 @@ theorem Value.SnapshotBounds.lives
 
 /-- The snapshot of a value within its bounds has valid lifetimes. -/
 theorem Value.SnapshotBounds.snapshot_allValid
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet}
     {bases : SnapTable} {v : Value} (hD : D.WellFormed)
     (hb : v.SnapshotBounds D Δ Γ Α bases) (hidden : Bool) (A : BC.LftSet) :
     (v.cyclicSnapshot bases hidden A).AllValidLifetimes Γ :=

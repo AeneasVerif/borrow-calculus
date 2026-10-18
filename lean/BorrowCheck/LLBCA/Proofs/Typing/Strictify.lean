@@ -9,7 +9,7 @@ public import BorrowCheck.Tactics.Termination
 
 namespace BorrowCheck.LLBCA
 
-private theorem forget_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem forget_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {inside ad₀ ad₁ : Bool} {v w : Value}
     (hD : D.WellFormed) (hw₀ : v.WellFormed D Δ Γ Α ad₀)
     (hw₁ : w.WellFormed D Δ Γ Α ad₁) {Γv : BC.LftCtx} (hval : w.AllValidLifetimes Γv)
@@ -19,7 +19,7 @@ private theorem forget_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- `forget_image` at `inside = true`, where the index is inert, so the two
     values may be well formed at arbitrary indices. -/
-private theorem forget_image_inside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem forget_image_inside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α Α₀ Α₁ : BC.LftSet} {ad₀ ad₁ : Bool} {v w : Value}
     (hD : D.WellFormed) (hw₀ : v.WellFormed D Δ Γ Α₀ ad₀)
     (hw₁ : w.WellFormed D Δ Γ Α₁ ad₁) {Γv : BC.LftCtx} (hval : w.AllValidLifetimes Γv)
@@ -180,7 +180,7 @@ decreasing_by
     subst_vars
     simp_wf <;> omega
 
-private theorem Values.wf_map {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Values.wf_map {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {ad : Bool} {vs : List Value}
     (h : ∀ v ∈ vs, v.WellFormed D Δ Γ Α ad) : Values.WellFormed D Δ Γ Α vs ad := by
   induction vs with
@@ -190,7 +190,7 @@ private theorem Values.wf_map {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- Strictification keeps the original BC image and is a real local subtype.
     Its fixed-owner premise is derived from an original strict source, not
     added to a semantic invariant. -/
-theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {v : Value} (hD : D.WellFormed)
     (hw : v.WellFormed D Δ Γ Α true) (hl : v.AllValidLifetimes Γ)
     (hi : v.StrictIslands D Δ Γ) :
@@ -229,7 +229,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           have hf : Forgettable D Δ Γ ∅ true c.strictView := (forget_image hD hw.1 hc
             (Value.strictView_allLive hl.2.2.1) c.strictView_toBC
             hw.2.2.2.2.1.of_empty_alpha).change_alpha (fun _ _ => Or.inl rfl)
-          have ht : HasType D Δ (Γ.kill (some α₀)) Α c.strictView f := by
+          have ht : HasType D Δ (Γ.toLftCtx.kill (some α₀)) Α c.strictView f := by
             simpa only [HasType, Value.strictView_toBC] using hw.2.2.1
           exact ⟨⟨hc, hw.2.1, ht, hw.2.2.2.1, hf, hw.2.2.2.2.2⟩,
             fun Λ => .virtualMutLoan rfl rfl (.refl rfl) ⟨[], by simp⟩ (hs Λ)

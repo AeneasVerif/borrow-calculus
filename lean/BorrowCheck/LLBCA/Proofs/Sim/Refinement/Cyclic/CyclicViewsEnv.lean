@@ -186,7 +186,7 @@ theorem Env.CyclicRepr.read_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.Lft
       exact ⟨v, .base hlook' hr', hrel⟩
 
 theorem Env.CyclicRepr.loanUnique
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (h : Env.CyclicRepr D Δ Γ_s Ω Ω')
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {π π' : Path} {ℓ : LoanId} {v w : Value}
@@ -198,7 +198,7 @@ theorem Env.CyclicRepr.loanUnique
     ((congrArg Prod.fst hrel'.ids).symm.trans hid')
 
 theorem Env.CyclicRepr.borrowUnique
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (h : Env.CyclicRepr D Δ Γ_s Ω Ω')
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {π π' : Path} {ℓ : LoanId} {v w : Value}

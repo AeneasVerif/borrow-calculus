@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodySourceOutcom
 namespace BorrowCheck.LLBCA.Call
 
 theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
-    {Γ Ξ : BC.LftCtx} {σ : BC.Subst} {Ω : BC.Env} {p : BC.Place} {π : BC.Path}
+    {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {σ : BC.Subst} {Ω : BC.Env} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl} {αs : List (Option BC.Lifetime)} {τs : List BC.Value}
     {branches : BC.PartialMap Nat BC.Block} {Ωs : Nat → BC.Env} {Out : Set BC.Outcome}
     (hD : D.WellFormed)

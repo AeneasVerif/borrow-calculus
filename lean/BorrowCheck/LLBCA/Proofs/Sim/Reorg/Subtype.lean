@@ -715,7 +715,7 @@ theorem Env.update_prefix_head
 
 /-- Recover the checked per-binding retargets from the freshness-threaded chain. -/
 theorem RetargetedBindings.forall₂ {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {Λ : Finset LoanId}
     {source target : List (Binder × Value)}
     (h : RetargetedBindings D Δ Γ Ω Λ source target) :
     List.Forall₂ (BindingRetargets D Δ Γ Ω) source target := by
@@ -735,7 +735,7 @@ def BindingsSharedLoanUnique
     i' = i ∧ Q' = Q
 
 private theorem RetargetedBindings.sharedLoanOriginOrFresh {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {Λ : Finset LoanId}
     {source target : List (Binder × Value)}
     (h : RetargetedBindings D Δ Γ Ω Λ source target)
     {i : Nat} {targetBinding : Binder × Value}
@@ -779,7 +779,7 @@ private theorem RetargetedBindings.sharedLoanOriginOrFresh {Δ : TyVarCtx}
               hfresh (Finset.mem_union_left _ hmem))
 
 private theorem RetargetedBindings.getElem?_source {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {Λ : Finset LoanId}
     {source target : List (Binder × Value)}
     (h : RetargetedBindings D Δ Γ Ω Λ source target) :
     ∀ {i : Nat} {sourceBinding : Binder × Value},
@@ -812,7 +812,7 @@ private theorem RetargetedBindings.getElem?_source {Δ : TyVarCtx}
             hrel, hsub'⟩
 
 private theorem RetargetedBindings.sharedLoanUnique {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {Λ : Finset LoanId}
     {source target : List (Binder × Value)}
     (h : RetargetedBindings D Δ Γ Ω Λ source target)
     (hsource : BindingsSharedLoanUnique source)
@@ -950,7 +950,7 @@ private theorem RetargetedBindings.sharedLoanUnique {Δ : TyVarCtx}
               exact ⟨congrArg Nat.succ hresult.1, hresult.2⟩
 
 private theorem Env.WellFormed.bindingsSharedLoanUnique {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead) :
+    {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool} (h : Env.WellFormed D Δ Γ Ω allowDead) :
     BindingsSharedLoanUnique Ω.bindings := by
   intro i i' source target Q Q' visQ visQ' ℓ α α' v v'
     hget hget' hread hread'
@@ -978,7 +978,7 @@ private theorem Env.bindingLoanSet_subset
   exact List.mem_flatMap.mpr ⟨p, hp, hℓ⟩
 
 private theorem RetargetedBindings.envSharedLoanUnique {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (h : RetargetedBindings D Δ Γ Ω Ω.loanSet
       Ω.bindings Ω'.bindings) :
@@ -1006,7 +1006,7 @@ private theorem RetargetedBindings.envSharedLoanUnique {Δ : TyVarCtx}
             hsourceGet htargetGet hinner hinner'
           exact congrArg₂ Path.mk hresult.1 hresult.2
 
-private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     (pre suffix post : List (Binder × Value))
     (targets : List (String × BC.Value))
     (Λ : Finset LoanId)
@@ -1119,7 +1119,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     that identity retargeting: every obligation of `BindingRetargets` is
     discharged reflexively, and the well-formedness obligations come from the
     simulation invariant, as in the anonymous branch of `retargetBindingsAux`. -/
-private theorem retargetBindingsIdAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+private theorem retargetBindingsIdAux {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     (pre suffix : List (Binder × Value))
     (hbindings : Ω.bindings = pre ++ suffix)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
@@ -1160,7 +1160,7 @@ private theorem retargetBindingsIdAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
 /-- Concatenating two retargetings. The loan set threaded through the second one
     is the set accumulated by the first, which is why it is required at every
     loan set. -/
-private theorem RetargetedBindings.append {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem RetargetedBindings.append {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {Λ : Finset LoanId}
     {source target source' target' : List (Binder × Value)}
     (h : RetargetedBindings D Δ Γ Ω Λ source target)
@@ -1171,7 +1171,7 @@ private theorem RetargetedBindings.append {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | nil => exact h' _
   | cons hhead hsub _ ih => exact .cons hhead hsub ih
 
-private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
@@ -1205,7 +1205,7 @@ private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : BC.LftC
         rw [Env.curFrame_bindings_withCurFrame]
         exact congrArg BC.Env.mk hto
 
-private theorem Env.exists_retargeted {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Env.exists_retargeted {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
@@ -1226,7 +1226,7 @@ private theorem Env.exists_retargeted {Δ : TyVarCtx} {Γ : BC.LftCtx}
     accumulates exactly that same set at its `cons`, so the derivation carries
     precisely what the accumulated form demands; the frame shapes must agree for
     a binding to face a binding and a `Frame` a `Frame`. -/
-private theorem RetargetedBindings.envSubtypeAux {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem RetargetedBindings.envSubtypeAux {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} :
     ∀ (el el' : List EnvElem) (Λ : Finset LoanId),
       (Env.mk el).frames = (Env.mk el').frames →
@@ -1273,14 +1273,14 @@ private theorem RetargetedBindings.envSubtypeAux {Δ : TyVarCtx} {Γ : BC.LftCtx
                         hframes htail⟩
 
 /-- A retargeting bundle is an `EnvSubtype`, hence a `Reorg-Subtype` step. -/
-theorem RetargetedBindings.envSubtype {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem RetargetedBindings.envSubtype {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env}
     (hframes : Ω.frames = Ω'.frames)
     (h : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings) :
     EnvSubtype D Δ Γ Ω Ω' :=
   RetargetedBindings.envSubtypeAux Ω.elems Ω'.elems Ω.loanSet hframes h
 
-private theorem BindingRetargets.bindingsWf {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem BindingRetargets.bindingsWf {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {source targets : List (Binder × Value)}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) source targets) :
     ∀ p ∈ targets, p.2.WellFormed D Δ Γ ∅ := by
@@ -1296,7 +1296,7 @@ private theorem BindingRetargets.bindingsWf {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · exact ih p hp
 
 private theorem BindingRetargets.allValidLifetimes {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env}
+    {Γ : LLBCA.LftCtx} {Ω : Env}
     {source targets : List (Binder × Value)}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) source targets) :
     ∀ p ∈ targets, Value.AllValidLifetimes Γ p.2 := by
@@ -1312,7 +1312,7 @@ private theorem BindingRetargets.allValidLifetimes {Δ : TyVarCtx}
       · exact ih p hp
 
 private theorem BindingRetargets.anonDroppable {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env}
+    {Γ : LLBCA.LftCtx} {Ω : Env}
     {source targets : List (Binder × Value)}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) source targets)
     (hdrop : ∀ {b : Binder} {v : Value},
@@ -1347,7 +1347,7 @@ private theorem BindingRetargets.anonDroppable {Δ : TyVarCtx}
           htailMem hb
 
 private theorem BindingRetargets.getElem?_target {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env}
+    {Γ : LLBCA.LftCtx} {Ω : Env}
     {source targets : List (Binder × Value)}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) source targets) :
     ∀ {i : Nat} {target : Binder × Value},
@@ -1375,7 +1375,7 @@ private theorem BindingRetargets.getElem?_target {Δ : TyVarCtx}
             exact hsource, hrel⟩
 
 private theorem BindingRetargets.getElem?_source {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env}
+    {Γ : LLBCA.LftCtx} {Ω : Env}
     {source targets : List (Binder × Value)}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) source targets) :
     ∀ {i : Nat} {sourceBinding : Binder × Value},
@@ -1402,7 +1402,7 @@ private theorem BindingRetargets.getElem?_source {Δ : TyVarCtx}
             simp only [List.getElem?_cons_succ]
             exact htarget, hrel⟩
 
-private theorem BindingRetargets.reservedRecordsRel {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem BindingRetargets.reservedRecordsRel {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) Ω.bindings Ω'.bindings) :
     Env.ReservedRecordsRel D Δ Γ Ω Ω' := by
@@ -1421,7 +1421,7 @@ private theorem BindingRetargets.reservedRecordsRel {Δ : TyVarCtx} {Γ : BC.Lft
   exact key h
 
 private theorem BindingRetargets.envRead_mutLoan_target (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hwfΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅ true)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -1459,7 +1459,7 @@ private theorem BindingRetargets.envRead_mutLoan_target (hD : D.WellFormed) {Δ 
         hbranches, hle, hsub⟩
 
 private theorem BindingRetargets.envRead_mutLoan_origin (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hwfΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅ true)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -1496,7 +1496,7 @@ private theorem BindingRetargets.envRead_mutLoan_origin (hD : D.WellFormed) {Δ 
         hbranches, hle, hsub⟩
 
 private theorem BindingRetargets.envRead_mutBorrow_target (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hwfΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅ true)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -1538,7 +1538,7 @@ private theorem BindingRetargets.envRead_mutBorrow_target (hD : D.WellFormed) {�
         htrace, hbranches, hle, hsub, hsteps⟩
 
 private theorem BindingRetargets.envRead_mutBorrow_origin {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
@@ -1575,7 +1575,7 @@ private theorem BindingRetargets.envRead_mutBorrow_origin {Δ : TyVarCtx}
         htrace, hbranches⟩
 
 private theorem BindingRetargets.envRead_sharedLoan_origin_or_fresh {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
@@ -1607,7 +1607,7 @@ private theorem BindingRetargets.envRead_sharedLoan_origin_or_fresh {Δ : TyVarC
       · exact Or.inr hfresh
 
 private theorem BindingRetargets.envRead_sharedBorrow_origin (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hwfΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅ true)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -1645,7 +1645,7 @@ private theorem BindingRetargets.envRead_sharedBorrow_origin (hD : D.WellFormed)
         hbranches, hle, hsub⟩
 
 private theorem RetargetedBindings.envRead_sharedLoan_target {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {Λ : Finset LoanId}
     (h : RetargetedBindings D Δ Γ Ω Λ
       Ω.bindings Ω'.bindings)
     {π : Path} {vis : Bool} {ℓ : LoanId}
@@ -1688,7 +1688,7 @@ retained value, so the payloads of `Env.WellFormed.{cmlToCmb,cmbToCml}` cross a
 retargeting step unchanged (`Subtype.cyclicLinks`). -/
 
 private theorem BindingRetargets.envRead_cyclicMutLoan_target {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
@@ -1718,7 +1718,7 @@ private theorem BindingRetargets.envRead_cyclicMutLoan_target {Δ : TyVarCtx}
         EnvRead.base htargetLook htarget, rfl, hbranches⟩
 
 private theorem BindingRetargets.envRead_cyclicMutLoan_origin {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
@@ -1748,7 +1748,7 @@ private theorem BindingRetargets.envRead_cyclicMutLoan_origin {Δ : TyVarCtx}
         EnvRead.base hsourceLook hsource, rfl, hbranches⟩
 
 private theorem BindingRetargets.envRead_cyclicMutBorrow_target {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : Path} {ℓ : LoanId} {α : Option Lifetime}
@@ -1779,7 +1779,7 @@ private theorem BindingRetargets.envRead_cyclicMutBorrow_target {Δ : TyVarCtx}
         PathElems.branches_eq_of_borrowTrace_eq htrace⟩
 
 private theorem BindingRetargets.envRead_cyclicMutBorrow_origin {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : Path} {ℓ : LoanId} {α : Option Lifetime}
@@ -1810,7 +1810,7 @@ private theorem BindingRetargets.envRead_cyclicMutBorrow_origin {Δ : TyVarCtx}
         PathElems.branches_eq_of_borrowTrace_eq htrace⟩
 
 private theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {Λ : Finset LoanId}
     {allowDead : Bool} (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (hbindings : RetargetedBindings D Δ Γ Ω Λ
       Ω.bindings Ω'.bindings)
@@ -1982,7 +1982,7 @@ private theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
         .fieldAdt rfl hlookup hP hpe', hsteps⟩
 
 private theorem PlaceEval.retarget_shared {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {Λ₀ Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {Λ₀ Λ : Finset LoanId}
     {allowDead : Bool} (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (hbindings : RetargetedBindings D Δ Γ Ω Λ₀
       Ω.bindings Ω'.bindings)
@@ -2004,7 +2004,7 @@ private theorem PlaceEval.retarget_shared {Δ : TyVarCtx}
     .trans hsteps₀ hsteps₁⟩
 
 private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {Λ : Finset LoanId} {allowDead : Bool}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {Λ : Finset LoanId} {allowDead : Bool}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (hbindings : RetargetedBindings D Δ Γ Ω Λ
       Ω.bindings Ω'.bindings) :
@@ -2046,7 +2046,7 @@ private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
   exact ⟨π_l', visL', γ, v_l', hloan', .trans hα₀β hβγ, hshared'⟩
 
 private theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -2077,7 +2077,7 @@ private theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}
       hpromise hrelated.2⟩
 
 private theorem BindingRetargets.mbToMlData (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -2109,7 +2109,7 @@ private theorem BindingRetargets.mbToMlData (hD : D.WellFormed) {Δ : TyVarCtx}
         hrelated⟩
 
 private theorem BindingRetargets.mlUnique (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings) :
@@ -2143,7 +2143,7 @@ private theorem BindingRetargets.mlUnique (hD : D.WellFormed) {Δ : TyVarCtx}
     hread hread' htargetPos htargetBranches
 
 private theorem BindingRetargets.mbUnique {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings) :
@@ -2181,7 +2181,7 @@ private theorem BindingRetargets.mbUnique {Δ : TyVarCtx}
     hread hread' htargetPos htargetTrace
 
 private theorem BindingRetargets.envRead_mutBorrow_origin_steps (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -2271,7 +2271,7 @@ private theorem envRead_loanId_mem {Ω : Env} {π : Path} {v : Value}
     same kind carrying the same identifier. Only a *shared* loan may be absent
     from the source (`Subtype-SharedLoan-Right` invents one). -/
 private theorem BindingRetargets.loanPullback (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -2304,7 +2304,7 @@ private theorem BindingRetargets.loanPullback (hD : D.WellFormed) {Δ : TyVarCtx
     exact Or.inl ⟨ρ, _, hr, rfl, rfl, hpos, PathElems.branches_eq_of_borrowTrace_eq htrace⟩
 
 private theorem BindingRetargets.loanUnique (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (hslUnique : ∀ {π π' : Path} {vis vis' : Bool} {ℓ : LoanId}
       {α α' : Option Lifetime} {v v' : Value},
@@ -2398,7 +2398,7 @@ private theorem BindingRetargets.loanUnique (hD : D.WellFormed) {Δ : TyVarCtx}
       exact hslUnique hread hread'
 
 private theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings) :
@@ -2481,7 +2481,7 @@ private theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
         (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
 
 private theorem BindingRetargets.cmlToCmbData {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -2500,7 +2500,7 @@ private theorem BindingRetargets.cmlToCmbData {Δ : TyVarCtx}
   exact ⟨π_b', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v_c, hborrow', htype⟩
 
 private theorem BindingRetargets.cmbToCmlData {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -2524,7 +2524,7 @@ private theorem BindingRetargets.cmbToCmlData {Δ : TyVarCtx}
     that the retargeted borrow's `branches` still sit below the retargeted
     loan's — and `branches` is exactly what both transports preserve. -/
 private theorem RetargetedBindings.closedCycles {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hclosed : Env.ClosedCycles Ω)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings) :
@@ -2538,7 +2538,7 @@ private theorem RetargetedBindings.closedCycles {Δ : TyVarCtx}
   simpa only [he] using hc
 
 private theorem BindingRetargets.namespaceOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) Ω.bindings Ω'.bindings)
     {π : Path} {v : Value} {a : NamespaceAtom} (hr : EnvRead Ω' π v)
     (ha : a ∈ v.namespaceAtoms) :
@@ -2555,7 +2555,7 @@ private theorem BindingRetargets.namespaceOrigin {D : BC.DeclCtx} {Δ : TyVarCtx
       simp only [Env.lookup, hsource, Option.map_some]
 
 private theorem BindingRetargets.symbolicOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) Ω.bindings Ω'.bindings)
     {π : Path} {s : SymbolId} {vis : Bool} {lv : Literal}
     (hr : EnvRead Ω' π (.lit (some (s, vis)) lv)) :
@@ -2577,7 +2577,7 @@ private theorem BindingRetargets.symbolicOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases ha
 
 private theorem BindingRetargets.conditionalOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) Ω.bindings Ω'.bindings)
     {π : Path} {s : SymbolId} {b : Bool} {v : Value} {τ_i_0 τ : BC.Value}
     (hr : EnvRead Ω' π (.ifThenElse s b v τ_i_0 τ)) :
@@ -2595,7 +2595,7 @@ private theorem BindingRetargets.conditionalOrigin {D : BC.DeclCtx} {Δ : TyVarC
       cases ha
 
 theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
       Ω.bindings Ω'.bindings) :
@@ -2673,7 +2673,7 @@ theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
     binding goes through `Value.WellFormed.read`, which already lands at the
     permissive mode. -/
 theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
-    {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
     (hdrop : Env.AnonDroppable D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
@@ -2698,7 +2698,7 @@ theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
       (hbindings.wellFormedAndLive hD hwf).toWellFormed hacyc hcycle
 
 private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfrozen : Env.OuterFramesFrozen Γ Ω')
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
@@ -2722,7 +2722,7 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
   rw [hconsΩ']
   exact RetargetedBindings.closedCycles hclosed hpointwise
 
-private theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
@@ -2751,7 +2751,7 @@ private theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- Checked retargeting, retaining the actual subtype step and its binding
     witness for clients that also transport counted dependencies. -/
-theorem Env.exists_retargeted_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.exists_retargeted_subtype {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
@@ -2769,7 +2769,7 @@ theorem Env.exists_retargeted_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- The checked construction changes only the current frame's bindings,
     retaining the exact original tail, not merely its frame-marker shape. -/
-theorem Env.exists_retargeted_subtype_withCurFrame {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.exists_retargeted_subtype_withCurFrame {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
@@ -2785,7 +2785,7 @@ theorem Env.exists_retargeted_subtype_withCurFrame {Δ : TyVarCtx} {Γ : BC.LftC
     Env.exists_retargeted_withCurFrame hinv hsub hall hD
   exact ⟨out, hr, hr.envSubtype hf, hr.simInvariant hD hinv ho, ht⟩
 
-theorem Env.exists_retargeted_sim {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.exists_retargeted_sim {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')

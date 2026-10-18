@@ -304,7 +304,7 @@ theorem DirectEnlargeCyclicSets.cyclicSetsAgree {Γ : BC.LftCtx} {Ω Ω' : Env}
             obtain ⟨_, _, _, _, _, rfl⟩ := Value.cycleHead_crb (hb₃' hqb' hqb).symm
             exact ha.2 hvl hvb
 
-theorem Env.WellFormed.cyclicSetsAgree {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.WellFormed.cyclicSetsAgree {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {allowDead : Bool} (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
     Ω.CyclicSetsAgree := by
   refine ⟨?_, ?_⟩
@@ -406,7 +406,7 @@ theorem Value.ClosedCycles.of_eraseCyclicSets {v v' : Value} (hc : v.ClosedCycle
 /-- `var` payloads after `Γ ⊢ Ω ≈_cyclic Ω'` are payloads of `Ω` up to
     erasure, and keep closed cycles. -/
 theorem EnlargeCyclicSets.var_payload_back {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {allowDead : Bool}
+    {Γ : LLBCA.LftCtx} {Γ' : BC.LftCtx} {Ω Ω' : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) (h : EnlargeCyclicSets Γ' Ω Ω')
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     {ρ : Path} {name : String} {payload' : Value}

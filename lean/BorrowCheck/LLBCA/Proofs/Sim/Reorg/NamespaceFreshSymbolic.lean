@@ -917,7 +917,7 @@ private theorem MutRead.write_toBCWithSymbols {v old new out : Value}
               | fieldTuple hv | ifThenElse hv => cases hv
 
 private theorem envWrite_toBCWithSymbols {Ω Ω' : Env} {Ω_r' : BC.Env}
-    {Γ : LftCtx} {p : BC.Place} {σ : SymbolId → SymbolId}
+    {Γ : BC.LftCtx} {p : BC.Place} {σ : SymbolId → SymbolId}
     {i_l i_r : Nat} {Pi : BC.PathElems} {v nv : Value} {τ : BC.Value}
     (hfind : Ω.findVarPos p.var = some i_l)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols σ) p .mut τ ⟨i_r, Pi⟩)
@@ -1033,7 +1033,7 @@ private theorem literal_of_mutable_image {D : BC.DeclCtx} {Δ : TyVarCtx}
       intros
       simp only [reduceCtorEq] at *
 
-private theorem access_of_namespace {Γ : LftCtx} {Ω : Env} {σ : SymbolId → SymbolId}
+private theorem access_of_namespace {Γ : BC.LftCtx} {Ω : Env} {σ : SymbolId → SymbolId}
     {p : BC.Place} {τ : BC.Literal.Ty} {π : BC.Path}
     (hinj : Function.Injective σ)
     (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols σ) p .mut (.lit τ) π) :
@@ -1161,7 +1161,7 @@ private theorem namespaceRegression_read {π : Path} {v : Value}
       · exact Or.inr (Or.inr (Or.inr (read_leaf (by intro e; simp [Value.childAt]) hr).2))
 
 private theorem namespaceRegression_invariant :
-    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty []
+    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty (LftCtx.ofBC BC.LftCtx.empty) []
       namespaceRegressionEnv := by
   have noLoans {π : Path} {v : Value} (hr : EnvRead namespaceRegressionEnv π v) :
       v.loans = [] := by
@@ -1186,9 +1186,9 @@ private theorem namespaceRegression_invariant :
     · cases he
     · cases he
   have hbindings : ∀ q ∈ namespaceRegressionEnv.bindings,
-      q.2.WellFormed BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty ∅ := by
+      q.2.WellFormed BC.DeclCtx.empty TyVarCtx.empty (LftCtx.ofBC BC.LftCtx.empty) ∅ := by
     simp [namespaceRegressionEnv, Env.bindings, Value.WellFormed]
-  have hfull : Env.WellFormedAndLive BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
+  have hfull : Env.WellFormedAndLive BC.DeclCtx.empty TyVarCtx.empty (LftCtx.ofBC BC.LftCtx.empty)
       namespaceRegressionEnv := by
     refine {
       declsWf := ?_
@@ -1298,14 +1298,14 @@ theorem freshSymbolic_namespace_regression :
     let target : BC.Env := ⟨[
       ("x", .box (.symbolic ⟨1⟩ (.val (.bool true)))),
       ("visible", .symbolic ⟨2⟩ .bool)]⟩
-    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty [] Ω ∧
+    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty (LftCtx.ofBC BC.LftCtx.empty) [] Ω ∧
       Function.Injective σ ∧ ¬ Function.Surjective σ ∧
       (⟨0⟩ : SymbolId) ∈ Ω.symbols ∧ σ ⟨0⟩ = ⟨1⟩ ∧
       (Ω.toBCWithSymbols σ).symbols = {⟨2⟩} ∧
       BC.DirectReorg BC.DeclCtx.empty TyVarCtx.empty.toBC BC.LftCtx.empty
         (Ω.toBCWithSymbols σ) BC.LftCtx.empty target ∧
-      ReorgSimWithSymbols BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
-        Ω BC.LftCtx.empty target := by
+      ReorgSimWithSymbols BC.DeclCtx.empty TyVarCtx.empty (LftCtx.ofBC BC.LftCtx.empty)
+        Ω (LftCtx.ofBC BC.LftCtx.empty) target := by
   dsimp only
   let σ : SymbolId → SymbolId := fun s => ⟨s.id + 1⟩
   have hi : Function.Injective σ := by

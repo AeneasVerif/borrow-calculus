@@ -18,8 +18,8 @@ open private envSubtype_substSymbols bindings_toBCWithSymbols_wellFormed
 
 /-- The original framed reorganization guarantees, with a selected result map
     retaining the imported and continuation namespace. -/
-def PreparedReorgFrameResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx)
-    (Ω : Env) (Γ' : BC.LftCtx) (Ω_r' : BC.Env)
+def PreparedReorgFrameResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (Γ : LLBCA.LftCtx)
+    (Ω : Env) (Γ' : LLBCA.LftCtx) (Ω_r' : BC.Env)
     (ν₀ : SymbolId → SymbolId) (support : Finset SymbolId) : Prop :=
   ∃ (Ω' : Env) (ν' : SymbolId → SymbolId),
     Reorg D Δ Γ Ω Γ' Ω' ∧ Env.SimInvariant D Δ Γ' [] Ω' ∧
@@ -38,7 +38,7 @@ theorem runtime_namespace_permutation (E : Env) {ν : SymbolId → SymbolId}
     fun s hs => hη s (Finset.mem_union_right _ hs)⟩
 
 theorem PreparedReorgFrameResult.rebase
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ Γ' : LLBCA.LftCtx}
     {E : Env} {E_r : BC.Env} {ν₀ ν : SymbolId → SymbolId} {S : Finset SymbolId}
     (h : PreparedReorgFrameResult D Δ Γ₀ Γ E Γ' E_r ν S)
     (ha : NamespaceAgrees S ν₀ ν) :
@@ -47,7 +47,7 @@ theorem PreparedReorgFrameResult.rebase
   exact ⟨E', ν', hr, hi, hn, fun s hs => (ha' s hs).trans (ha s hs), hb, hv, hf⟩
 
 theorem runtime_fresh_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {E : Env} {ν : SymbolId → SymbolId} {S : Finset SymbolId}
     {p : BC.Place} {π : BC.Path} {l : BC.Literal.Ty} {s : SymbolId} {E_r : BC.Env}
     (hi : Env.SimInvariant D Δ Γ [] E) (hν : Function.Injective ν)
@@ -100,7 +100,7 @@ theorem runtime_fresh_framed
   exact .refl _
 
 theorem runtime_subtype_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {E : Env} {ν : SymbolId → SymbolId} {E_r : BC.Env}
     (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E) (hν : Function.Injective ν)
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
@@ -130,7 +130,7 @@ theorem runtime_subtype_framed
   exact .refl _
 
 theorem runtime_conditional_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {E : Env} {ν : SymbolId → SymbolId} {E_r : BC.Env}
     {p p' : BC.Place} {π π' : BC.Path} {s : SymbolId} {τ τ' : BC.Value}
     (S : Finset SymbolId) (b : Bool)
@@ -194,7 +194,7 @@ theorem runtime_conditional_framed
     exact .refl _
 
 theorem runtime_lifetime_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {saved E : Env} {ν : SymbolId → SymbolId} {ρ : Lifetime → Lifetime}
     (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E) (hν : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
@@ -213,7 +213,7 @@ theorem runtime_lifetime_framed
     rename_caller_frameTransport hi hfixed hsaved hretained⟩
 
 theorem runtime_end_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {E : Env} {ν : SymbolId → SymbolId} {E_r : BC.Env} {Alpha : Finset Lifetime}
     (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E) (hν : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)

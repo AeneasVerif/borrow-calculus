@@ -24,7 +24,7 @@ def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftC
   sorry
 
 /-- Dropping a held function pointer: it owns no loan. -/
-theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (h : Env.SimInvariant D Δ Γ [.fnPtr f τs τ_fn τ_fn_0] Ω) :
     Env.SimInvariant D Δ Γ [] Ω := by
@@ -35,7 +35,7 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   · exact Env.ClosedCycles.tail_consAnonList (held := [Value.fnPtr f τs τ_fn τ_fn_0]) hclosed
 
 /-- The BC image of an environment satisfying the invariant has valid lifetimes. -/
-theorem Env.SimInvariant.image_allValid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.SimInvariant.image_allValid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} (hi : Env.SimInvariant D Δ Γ [] Ω) (ν : SymbolId → SymbolId) :
     BC.Env.AllValidLifetimes Γ (Ω.toBCWithSymbols ν) := by
   intro p hp
@@ -53,7 +53,7 @@ theorem Env.SimInvariant.image_allValid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
         (toBC_allLive (hw.weak hi.core.wellFormedAndLive.declsWf) hl rfl)
 
 /-- The operand evaluation of `Eval-CallPtr` carries over to `Γ.freshBelow γ`. -/
-theorem callPtr_bc_op_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem callPtr_bc_op_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {γ : Lifetime} {ν : SymbolId → SymbolId} {Ω : Env} {op : BC.Operand}
     {Ω_r Ω_r' : BC.Env} {τ : BC.Value}
     (hi : Env.SimInvariant D Δ Γ [] Ω)
@@ -106,7 +106,7 @@ private theorem Value.toBC_eq_fnPtr :
       simp [Value.toBC] at h
 
 /-- A copy is never a loan. -/
-private theorem Copy.not_loan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Copy.not_loan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {v v' : Value} (hc : Copy D Δ Γ v v') :
     (∀ vis ℓ α₀ α τ_f ts, v' ≠ .mutLoan vis ℓ α₀ α τ_f ts) ∧
     (∀ vis ℓ Α_c α τ_f ts, v' ≠ .cyclicMutLoan vis ℓ Α_c α τ_f ts) ∧
@@ -131,7 +131,7 @@ private theorem Copy.not_loan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     has a dead concrete current lifetime, a hidden SL is not well formed at the
     root, RLs are not moveable, and a cyclic mutable loan lies inside its borrow,
     out of reach of a mutable place, `Place.mutable_no_cycle`). -/
-theorem callPtr_operand_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem callPtr_operand_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {ν : SymbolId → SymbolId} {Ω Ω₁ : Env} {op : BC.Operand} {v : Value}
     {n : Nat} {C : List BC.LftVarConstraint} {τs : List BC.Value} {τ_out : BC.Value}
     (heop : EvalOp D Δ Γ Ω op v Ω₁) (hclosed : Ω.ClosedCycles)
@@ -241,7 +241,7 @@ theorem callPtr_inst_facts {f_d : BC.FunDecl} {σ : BC.Subst} {γ : Lifetime}
     it has the visible output type. The lifetimes `lγ` are the arguments `κ^?⃗`
     of the function-pointer well-formedness opened at the lifetimes `α?⃗` of the
     statement, with `∅ ↦ γ`. -/
-theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ : Lifetime}
+theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {γ : Lifetime}
     {ν : SymbolId → SymbolId} {Ω Ω₁ : Env} {p : BC.Place} {op : BC.Operand}
     {ops : List BC.Operand}
     {m : Nat} {τ_out τ_fnout τ_dest : BC.Value} {π_dest : BC.Path} {Ω' : BC.Env}
@@ -316,7 +316,7 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
      `Γ ∪ {β⃗, C}`, below every opened lifetime. -/
   sorry
 
-private theorem image_bindings_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem image_bindings_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
     ∀ q ∈ (Ω.toBCWithSymbols σ).bindings, q.2.WellFormedL D Δ.toBC := by
   intro p hp
@@ -331,7 +331,7 @@ private theorem image_bindings_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       exact ((hv.weak hw.declsWf).toBC).substSymbols
         (BC.Value.ClosedIn.toLCv (hv.weak hw.declsWf).toBC_closed) σ
 
-private theorem image_bindings_lcv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem image_bindings_lcv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
     ∀ q ∈ (Ω.toBCWithSymbols σ).bindings, q.2.LCv [] := by
   intro p hp
@@ -346,7 +346,7 @@ private theorem image_bindings_lcv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       subst q
       exact hv.substSymbols σ
 
-private theorem image_bindings_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem image_bindings_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
     ∀ q ∈ (Ω.toBCWithSymbols σ).bindings, q.2.ClosedIn [] := by
   intro p hp
@@ -439,7 +439,7 @@ private theorem envSubtype_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     final image is taken under a permutation agreeing with `ν'` on the symbols
     of `S`. Ending `γ` before widening means that the endability premise
     concerns the environment produced by the call itself. -/
-theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {γ : Lifetime}
+theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ₀ : BC.LftCtx} {γ : Lifetime}
     {Ω'' : Env} {ν' : SymbolId → SymbolId} {Ω' : BC.Env} (S : Finset SymbolId)
     (hinj' : Function.Injective ν')
     (hfresh : Γ.fresh γ) (hf : Γ₀.frozen ⊆ Γ.frozen)
@@ -465,7 +465,8 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
     intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact (allValidLifetimes_substSymbols η.symm Γ q.2).mpr (hvalid q hq)
-  have hk := BC.LftCtx.killSet_freshBelow hfresh.1
+  have hk : ((Γ.freshBelow γ).killSet {γ}).toLftCtx = Γ.toLftCtx :=
+    BC.LftCtx.killSet_freshBelow hfresh.1
   obtain ⟨Ω_end, hend⟩ :=
     bcEnv_exists_endLifetimes (D := D) ((Γ.freshBelow γ).killSet {γ}) Ω''.toBC
       (by simpa only [Env.toBCWithSymbols_id, Env.consAnonList_nil] using
@@ -473,7 +474,11 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
   obtain ⟨Ω_e, hre, hie, htoe, hve, hfe⟩ :=
     reorganization_endLifetimes_frameTransport_of (Γ₀ := Γ₀) (Γ := Γ.freshBelow γ) hf hi
       (BC.LftCtx.endableLifetimeCtx_freshBelow hfresh.1) (by rw [hk]; exact hL1) hend hv
-  have hctx : (Γ.freshBelow γ).endLifetimes {γ} = Γ := hk
+  have hctx : (Γ.freshBelow γ).endLifetimes {γ} = Γ :=
+    LftCtx.ext' hk (by
+      change Γ.ghosts ∩ (LftCtx.killSet (Γ.freshBelow γ) {γ}).toLftCtx.live = Γ.ghosts
+      rw [hk]
+      exact Finset.inter_eq_left.mpr Γ.ghostsLive)
   rw [hctx] at hre hie
   have hsubΓ : BC.EnvSubtype D Δ.toBC Γ Ω_e.toBC (Ω'.substSymbols η.symm) := by
     rw [htoe, ← hk]
@@ -484,7 +489,8 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
     · simpa only [Env.toBCWithSymbols_id] using
         image_bindings_closed hi.core.wellFormedAndLive id
     · intro q hq
-      rw [hk]
+      have hk' : (Γ.freshBelow γ).toLftCtx.killSet {γ} = Γ.toLftCtx := hk
+      rw [hk']
       exact BC.Value.AllValidLifetimes.noLifetimeFor (hvalidΓ q hq)
   obtain ⟨bs, -, hs, hiw, hb⟩ :=
     Env.exists_retargeted_subtype_withCurFrame hie hsubΓ hvalidΓ hD

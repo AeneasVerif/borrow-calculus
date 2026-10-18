@@ -132,7 +132,7 @@ private theorem sizeOf_getElem_lt {vs : List Value} {i : Nat} (hi : i < vs.lengt
     sizeOf vs[i] < sizeOf vs :=
   List.sizeOf_lt_of_mem (List.getElem_mem hi)
 
-private theorem bcAccess_adt_paths {Γ : LftCtx} {T : String}
+private theorem bcAccess_adt_paths {Γ : BC.LftCtx} {T : String}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {P : BC.Projs} {Pi : BC.PathElems} {k : BC.Capa} {τ : BC.Value}
     (h : BC.Access Γ (.adt T αs τs) P k τ Pi) : P = [] ∧ Pi = [] := by
@@ -451,7 +451,7 @@ private theorem Place.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨c, cons, αs₀, τs₀, vs, π_v, hc, .base hfind hlook hpe', hview⟩
 
 private theorem bcSharedSubtype_mutLoan_cons
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {α : Option Lifetime} {σ : BC.Value} {T : String} {c : Nat}
     {τs fields : List BC.Value}
     (h : BC.SharedSubtype D Δ.toBC Γ (.mutLoan α σ) (.cons T c τs fields)) :
@@ -744,7 +744,7 @@ private theorem UpdateViewOutcome.map {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨v', htov, hmap⟩ := f w' htow
       exact ⟨v', htov, hmap hwrite⟩
 
-private def _root_.BorrowCheck.BC.Value.BlockedAdtAccess (Γ : LftCtx) : BC.Value → Prop
+private def _root_.BorrowCheck.BC.Value.BlockedAdtAccess (Γ : BC.LftCtx) : BC.Value → Prop
   | .lit _ | .var _ | .bot _ | .resBorrow .. => True
   | .mutBorrow none _ _ | .shrBorrow none _ => True
   | .mutLoan α _ => ¬ BC.LftDead Γ (BC.LftVar.toFree? α)
@@ -752,7 +752,7 @@ private def _root_.BorrowCheck.BC.Value.BlockedAdtAccess (Γ : LftCtx) : BC.Valu
   | _ => False
 
 private theorem _root_.BorrowCheck.BC.Access.not_from_blocked
-    {Γ : LftCtx} {source : BC.Value} {P : BC.Projs} {Pi : BC.PathElems} {k : BC.Capa}
+    {Γ : BC.LftCtx} {source : BC.Value} {P : BC.Projs} {Pi : BC.PathElems} {k : BC.Capa}
     {T : String} {as : List (Option Lifetime)} {ts : List BC.Value}
     (ha : BC.Access Γ source P k (.adt T as ts) Pi)
     (hb : source.BlockedAdtAccess Γ) : False := by
@@ -1122,7 +1122,7 @@ decreasing_by
 /-- The specific shared borrow reached by an update descent, together with
     the continuation that writes a chosen initial view at that same node.
     Invariant preservation additionally requires actual linkage of that view. -/
-def SharedViewUpdatePlaceOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+def SharedViewUpdatePlaceOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω : Env) (p : BC.Place) (τ_p τ_n : BC.Value) (Ω_c : BC.Env) : Prop :=
   ∃ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime)
       (τ₀ : BC.Value) (α : Option Lifetime) (σ σ' : BC.Value) (Q : Projs)
@@ -1421,7 +1421,7 @@ theorem PhysicalViewUpdatePlaceResult.refines
   rw [hto] at hsrc
   obtain ⟨⟨Td, hd, ha, _⟩, _⟩ := BC.Value.WellFormedL.adt_iff.mp hsrc
   obtain rfl := hT.unique hd
-  have hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
+  have hback : ∀ (Γ' : BC.LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' w.toBC v.toBC := by
     intro Γ' Α'
     rw [htow, hto]

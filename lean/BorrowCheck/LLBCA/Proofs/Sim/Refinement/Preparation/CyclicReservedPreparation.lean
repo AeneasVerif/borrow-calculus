@@ -9,7 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.SourceConstru
 namespace BorrowCheck.LLBCA
 
 theorem MatchPreparation.read_crl
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {pre : Path} {vis : Bool} {ℓ : LoanId} {b₀ β : Lifetime}
     {future : BC.Value} {suffix : List BC.Value} {current : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
@@ -31,7 +31,7 @@ theorem MatchPreparation.read_crl
   exact ⟨ts, c, hr'⟩
 
 theorem MatchPreparation.read_crb
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {pre : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future initial : BC.Value} {suffix : List BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
@@ -89,7 +89,7 @@ theorem PlaceEval.crb_step
 
 
 theorem Call.SupportedMatchPreparation.finish_reserved_current
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω₁ : Env}
     {pre π_l : Path} {ℓ : LoanId} {b₀ β_l : Lifetime} {β : Option Lifetime} {vis : Bool}
     {future₀ future base f_l initial η : BC.Value} {suffix ts_l : List BC.Value} {current w : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)

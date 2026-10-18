@@ -20,7 +20,7 @@ private def scalarSingleton (lit : BC.Literal.Val) : BC.Value → Prop
   | _ => False
 
 private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : LftCtx} {v w : BC.Value} (h : BC.SharedSubtype D Δ Γ v w)
+    {Γ : BC.LftCtx} {v w : BC.Value} (h : BC.SharedSubtype D Δ Γ v w)
     {lit : BC.Literal.Val} (hw : scalarSingleton lit w) :
     scalarSingleton lit v := by
   induction h using BC.SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with

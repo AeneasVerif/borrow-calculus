@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 /-- Finite checked preparation using initial changes and BC-invisible cyclic
     changes. Neither a target invariant nor the eventual current write is a
     constructor premise. -/
-inductive MatchPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
+inductive MatchPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) :
     Env → Env → Prop where
   | initial : ∀ {Ω Ω' : Env},
       InitialPreparation D Δ Γ Ω Ω' → MatchPreparation D Δ Γ Ω Ω'
@@ -19,14 +19,14 @@ inductive MatchPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
   | trans : ∀ {Ω Ω' Ω₁ : Env}, MatchPreparation D Δ Γ Ω Ω₁ →
       MatchPreparation D Δ Γ Ω₁ Ω' → MatchPreparation D Δ Γ Ω Ω'
 
-theorem MatchPreparation.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem MatchPreparation.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     (Ω : Env) : MatchPreparation D Δ Γ Ω Ω :=
   .initial (.refl Ω)
 
 /-- Transport a property of an actual read through both kinds of preparation.
     Callers must establish preservation for each representation relation. -/
 theorem MatchPreparation.read_property
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {v : Value} {P : Value → Prop}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hi : ∀ {v w}, InitialViews D Δ Γ v w → P v → P w)
@@ -45,7 +45,7 @@ theorem MatchPreparation.read_property
       exact ih₂ hr' hp'
 
 theorem MatchPreparation.read_box
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {v : Value}
     (h : MatchPreparation D Δ Γ Ω Ω') (hr : EnvRead Ω π (.box v)) :
     ∃ w, EnvRead Ω' π (.box w) := by
@@ -63,7 +63,7 @@ theorem MatchPreparation.read_box
   exact ⟨c, hr'⟩
 
 theorem MatchPreparation.refinement
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : MatchPreparation D Δ Γ Ω Ω') : Refine D Δ Γ Ω Ω' := by
   induction h with
   | initial h => exact h.refinement
@@ -74,7 +74,7 @@ theorem MatchPreparation.refinement
     The returned table records the previous retained images for subsequent
     finite-observation arguments. -/
 theorem MatchPreparation.snapshot
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {i : Nat} {v : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v) :
@@ -97,7 +97,7 @@ theorem MatchPreparation.snapshot
     Env.SpineVis.update hget (v.cyclicSnapshot_spineVis bases ∅)⟩, htable, hinv'⟩
 
 theorem MatchPreparation.frameLength
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : MatchPreparation D Δ Γ Ω Ω') :
     Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
   induction h with
@@ -108,7 +108,7 @@ theorem MatchPreparation.frameLength
 /-- A whole-source snapshot is one finite cyclic component of preparation,
     with exact source-table equations for all retained pairs. -/
 theorem MatchPreparation.snapshot_all
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     ∃ bases : SnapTable,
       MatchPreparation D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
@@ -120,7 +120,7 @@ theorem MatchPreparation.snapshot_all
     htable, hi⟩
 
 theorem MatchPreparation.of_snapshotTables
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {tables : List SnapTable}
     (ht : Ω.SnapshotTables D Δ Γ tables)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
@@ -141,7 +141,7 @@ theorem MatchPreparation.of_snapshotTables
 /-- Old shared observations survive arbitrary finite mixed preparation, even
     when retained current annotations and constructor flags change. -/
 theorem MatchPreparation.shared_observation
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {v : Value} {σ : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -173,7 +173,7 @@ theorem MatchPreparation.shared_observation
 /-- The finite cyclic leaf construction as actual mixed preparation, with
     actual target read/support and unchanged original BC environment. -/
 theorem PlaceEval.prepare_shared_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
@@ -192,7 +192,7 @@ theorem PlaceEval.prepare_shared_constructor
   exact ⟨Ω.cyclicSnapshots tables, w, .of_snapshotTables ht hinv, hr', hobs, hi, hbc⟩
 
 theorem MatchPreparation.toBC_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : MatchPreparation D Δ Γ Ω Ω') : Ω'.toBC = Ω.toBC := by
   induction h with
   | initial h => exact h.toBC_eq
@@ -200,7 +200,7 @@ theorem MatchPreparation.toBC_eq
   | trans h₁ h₂ ih₁ ih₂ => exact ih₂.trans ih₁
 
 theorem MatchPreparation.findVarPos_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : MatchPreparation D Δ Γ Ω Ω') (x : String) :
     Ω'.findVarPos x = Ω.findVarPos x := by
   induction h with
@@ -209,7 +209,7 @@ theorem MatchPreparation.findVarPos_eq
   | trans h₁ h₂ ih₁ ih₂ => exact ih₂.trans ih₁
 
 theorem MatchPreparation.place_adt
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
@@ -230,7 +230,7 @@ theorem MatchPreparation.place_adt
     its initial annotation decreases; the nonempty current lifetime and
     current type are literally unchanged. -/
 theorem MatchPreparation.shared_spine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ : BC.Value} {α : Option Lifetime}
     (h : MatchPreparation D Δ Γ Ω Ω')
@@ -257,7 +257,7 @@ theorem MatchPreparation.shared_spine
     The leaf is fixed for the entire induction; outputs have exactly the
     original BC image, not merely compatible types or constructor indices. -/
 theorem MatchPreparation.write_current_image
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' out : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' out : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ : BC.Value} {α : Option Lifetime} {new : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
@@ -292,7 +292,7 @@ theorem MatchPreparation.write_current_image
     preparation. The checked current step, full invariant, acyclicity, and
     exact ORIGINAL chosen BC environment are conclusions. -/
 theorem MatchPreparation.finish_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}

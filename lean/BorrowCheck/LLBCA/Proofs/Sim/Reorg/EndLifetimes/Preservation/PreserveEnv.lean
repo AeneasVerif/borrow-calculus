@@ -9,7 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.SharedCore
 namespace BorrowCheck.LLBCA
 
 private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
@@ -212,7 +212,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         .fieldAdt rfl hlookup hP hpe', hview⟩
 
 private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ
@@ -252,7 +252,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
     and alternatives may change. These premises exclude the independently
     refuted literal-to-conflicting-symbol transform without changing EndTransform. -/
 theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ
@@ -303,7 +303,7 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     exact hwf.conditionalAgreement hs hs'
 
 private theorem Env.RootEndTransform.sourceRootMutBorrowUnique {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
@@ -322,7 +322,7 @@ private theorem Env.RootEndTransform.sourceRootMutBorrowUnique {Δ : TyVarCtx}
   injection hpath
 
 theorem Env.RootEndTransform.noHardShrBorrow {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx}
+    {Γ : LLBCA.LftCtx} {Γ' : BC.LftCtx}
     {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'

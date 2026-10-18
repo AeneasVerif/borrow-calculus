@@ -16,11 +16,11 @@ open BorrowCheck.BC (LftCtx)
 
 /-- Order/death transport and death of every lifetime selected by the
     target-context normalizer. The checking context may be killed further. -/
-structure SharedEndCtx (Γ Γ' Ξ : LftCtx) : Prop where
+structure SharedEndCtx (Γ Γ' Ξ : BC.LftCtx) : Prop where
   endCtx : BC.EndCtx Γ Γ' Ξ
   endedDead : ∀ {α}, BC.LftDead Ξ α → BC.LftDead Γ' α
 private theorem SharedEndCtx.ofGroup
-    {Γ : LftCtx} {Alpha : Finset Lifetime} :
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
     SharedEndCtx Γ (Γ.killSet Alpha) (Γ.killSet Alpha) where
   endCtx := BC.EndCtx.of_killSet Γ Alpha
   endedDead := by
@@ -28,7 +28,7 @@ private theorem SharedEndCtx.ofGroup
     exact hα
 
 private theorem SharedEndCtx.kill
-    {Γ Γ' Ξ : LftCtx}
+    {Γ Γ' Ξ : BC.LftCtx}
     (hctx : SharedEndCtx Γ Γ' Ξ) (α : Option Lifetime) :
     SharedEndCtx (Γ.kill α)
       (Γ'.kill (BC.LftCtx.endLft Ξ α)) Ξ where
@@ -37,7 +37,7 @@ private theorem SharedEndCtx.kill
     intro β hβ
     exact (hctx.endedDead hβ).kill_mono _
 private theorem SharedEndCtx.lftLeLeft
-    {Γ Γ' Ξ : LftCtx}
+    {Γ Γ' Ξ : BC.LftCtx}
     (hctx : SharedEndCtx Γ Γ' Ξ)
     {α β : Option Lifetime} (h : BC.LftLe Γ α β) :
     BC.LftLe Γ' (BC.LftCtx.endLft Ξ α) β := by
@@ -49,7 +49,7 @@ private theorem SharedEndCtx.lftLeLeft
     exact BC.LftLe.deadLe hdead
   · simpa [BC.LftCtx.endLft, hβ] using hctx.endCtx.lftLe h
 private theorem SharedEndCtx.lftLeRight
-    {Γ Γ' Ξ : LftCtx}
+    {Γ Γ' Ξ : BC.LftCtx}
     (hctx : SharedEndCtx Γ Γ' Ξ)
     {α β : Option Lifetime} (h : BC.LftLe Γ α β) :
     BC.LftLe Γ' α (BC.LftCtx.endLft Ξ β) := by
@@ -79,7 +79,7 @@ private theorem List.exists_of_mem_left_indexed
   subst hget
   exact ⟨ys[i], List.getElem_mem (by grind), h i hi⟩
 
-private theorem ended_view {D : BC.DeclCtx} {Ξ : LftCtx}
+private theorem ended_view {D : BC.DeclCtx} {Ξ : BC.LftCtx}
     {f f' t : BC.Value} {ts ts' : List BC.Value}
     (hf : BC.Value.EndLifetimes D Ξ f f')
     (hlen : ts.length = ts'.length)
@@ -92,7 +92,7 @@ private theorem ended_view {D : BC.DeclCtx} {Ξ : LftCtx}
   | zero => exact hf
   | succ i => exact hs i (by simpa using hi)
 
-private theorem mutBorrow_end_normalized {D : BC.DeclCtx} {Ξ : LftCtx}
+private theorem mutBorrow_end_normalized {D : BC.DeclCtx} {Ξ : BC.LftCtx}
     {β : Option Lifetime} {p p' c c' : BC.Value}
     (hp : BC.Value.EndLifetimes D Ξ p p') (hc : BC.Value.EndLifetimes D Ξ c c') :
     BC.Value.EndLifetimes D Ξ (.mutBorrow β p c)
@@ -107,7 +107,7 @@ private theorem mutBorrow_end_normalized {D : BC.DeclCtx} {Ξ : LftCtx}
     with: both are compatible with the ending of the conversion. -/
 private theorem CompatType.endValue {Δ : TyVarCtx}
     (hD : D.WellFormed)
-    {Ξ : LftCtx} {v v' : Value} {τ : BC.Value}
+    {Ξ : BC.LftCtx} {v v' : Value} {τ : BC.Value}
     (hcompat : CompatType D v τ)
     (hwfv : v.BCWellFormed D Δ)
     (hendv : v.EndLifetimes D Ξ v') :
@@ -124,7 +124,7 @@ private theorem CompatType.endValue {Δ : TyVarCtx}
 /-- Ending a value and a type it is compatible with keeps them compatible. -/
 theorem CompatType.endLifetimes {Δ : TyVarCtx}
     (hD : D.WellFormed)
-    {Ξ : LftCtx} {v v' : Value} {τ τ' : BC.Value}
+    {Ξ : BC.LftCtx} {v v' : Value} {τ τ' : BC.Value}
     (hcompat : CompatType D v τ)
     (hwfv : v.toBC.WellFormed D Δ.toBC)
     (hendv : v.EndLifetimes D Ξ v')
@@ -138,7 +138,7 @@ theorem CompatType.endLifetimes {Δ : TyVarCtx}
   exact hc₁.trans (BC.Compat.endLifetimes hD hcompat hwfv hbc hend)
 
 private theorem Value.EndLifetimes.deadMutBorrow_inv
-    {Ξ : LftCtx} {α : Option Lifetime}
+    {Ξ : BC.LftCtx} {α : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {out : Value}
     (h : Value.EndLifetimes D Ξ
       (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c) out) :
@@ -154,7 +154,7 @@ private theorem Value.EndLifetimes.deadMutBorrow_inv
   | _ => simp at *
 
 private theorem Value.EndLifetimes.shrBorrow_inv
-    {Ξ : LftCtx} {ℓ : LoanId}
+    {Ξ : BC.LftCtx} {ℓ : LoanId}
     {α₀ : Lifetime} {τ₀ τ : BC.Value} {α : Option Lifetime}
     {out : Value}
     (h : Value.EndLifetimes D Ξ
@@ -170,7 +170,7 @@ private theorem Value.EndLifetimes.shrBorrow_inv
   | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.deadShrBorrow_inv
-    {Ξ : LftCtx} {α : Option Lifetime}
+    {Ξ : BC.LftCtx} {α : Option Lifetime}
     {τ₀ τ : BC.Value} {out : Value}
     (h : Value.EndLifetimes D Ξ (.deadShrBorrow α τ₀ τ) out) :
     ∃ τ'₀ τ', out = .deadShrBorrow α τ'₀ τ' ∧
@@ -183,7 +183,7 @@ private theorem Value.EndLifetimes.deadShrBorrow_inv
   | _ => simp at *
 
 private theorem Value.EndLifetimes.fakeMutLoan_inv
-    {Ξ : LftCtx} {α : Option Lifetime}
+    {Ξ : BC.LftCtx} {α : Option Lifetime}
     {v out : Value}
     (h : Value.EndLifetimes D Ξ (.fakeMutLoan α v) out) :
     ∃ v', out = .fakeMutLoan α v' ∧ v.EndLifetimes D Ξ v' := by
@@ -196,7 +196,7 @@ private theorem Value.EndLifetimes.fakeMutLoan_inv
   | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.mutLoan_inv
-    {Ξ : LftCtx} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
+    {Ξ : BC.LftCtx} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} {out : Value}
     (h : Value.EndLifetimes D Ξ (.mutLoan vis ℓ α₀ α τ_f τs) out) :
     ∃ τ'_f τs', out = .mutLoan vis ℓ α₀ α τ'_f τs' ∧
@@ -212,7 +212,7 @@ private theorem Value.EndLifetimes.mutLoan_inv
   | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.cyclicMutLoan_inv
-    {Ξ : LftCtx} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
+    {Ξ : BC.LftCtx} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} {out : Value}
     (h : Value.EndLifetimes D Ξ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) out) :
     ∃ τ'_f τs', out = .cyclicMutLoan vis ℓ (BC.LftSet.validIn Ξ Α_c) α τ'_f τs' ∧
@@ -228,7 +228,7 @@ private theorem Value.EndLifetimes.cyclicMutLoan_inv
   | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.cyclicMutBorrow_inv
-    {Ξ : LftCtx} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
+    {Ξ : BC.LftCtx} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v out : Value}
     (h : Value.EndLifetimes D Ξ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v) out) :
     ∃ τ'_p_0 τ'_p τ'_c_0 τ'_c v',
@@ -244,7 +244,7 @@ private theorem Value.EndLifetimes.cyclicMutBorrow_inv
   | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.virtualMutLoan_inv
-    {Ξ : LftCtx} {α₀ α : Lifetime}
+    {Ξ : BC.LftCtx} {α₀ α : Lifetime}
     {v : Value} {τ_f : BC.Value} {τs : List BC.Value} {out : Value}
     (h : Value.EndLifetimes D Ξ
       (.virtualMutLoan α₀ α v τ_f τs) out) :
@@ -263,7 +263,7 @@ private theorem Value.EndLifetimes.virtualMutLoan_inv
   | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.shrLoan_inv
-    {Ξ : LftCtx} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+    {Ξ : BC.LftCtx} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {v out : Value}
     (h : Value.EndLifetimes D Ξ (.shrLoan vis ℓ α v) out) :
     ∃ v', out = .shrLoan vis ℓ α v' ∧ v.EndLifetimes D Ξ v' := by
@@ -276,7 +276,7 @@ private theorem Value.EndLifetimes.shrLoan_inv
   | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.box_inv
-    {Ξ : LftCtx} {v out : Value}
+    {Ξ : BC.LftCtx} {v out : Value}
     (h : Value.EndLifetimes D Ξ (.box v) out) :
     ∃ v', out = .box v' ∧ v.EndLifetimes D Ξ v' := by
   cases h with
@@ -287,7 +287,7 @@ private theorem Value.EndLifetimes.box_inv
   | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.botNone_inv
-    {Ξ : LftCtx} {τ : BC.Value} {out : Value}
+    {Ξ : BC.LftCtx} {τ : BC.Value} {out : Value}
     (h : Value.EndLifetimes D Ξ (.bot none τ) out) :
     ∃ τ', out = .bot none τ' ∧ BC.Compat D τ τ' := by
   cases h with
@@ -299,7 +299,7 @@ private theorem Value.EndLifetimes.botNone_inv
   | _ => simp at *
 
 private theorem Value.EndLifetimes.botSome_inv
-    {Ξ : LftCtx} {v : Value} {τ : BC.Value}
+    {Ξ : BC.LftCtx} {v : Value} {τ : BC.Value}
     {out : Value}
     (h : Value.EndLifetimes D Ξ (.bot (some v) τ) out) :
     ∃ v' τ', out = .bot (some v') τ' ∧ v.EndLifetimes D Ξ v' ∧
@@ -315,7 +315,7 @@ private theorem Value.EndLifetimes.botSome_inv
   | _ => simp at *
 
 private theorem BC.Value.EndLifetimes.mutLoan_normalized
-    {Ξ : LftCtx} {β : Option Lifetime} {τ τ' : BC.Value}
+    {Ξ : BC.LftCtx} {β : Option Lifetime} {τ τ' : BC.Value}
     (hend : τ.EndLifetimes D Ξ τ') :
     (BC.Value.mutLoan β τ).EndLifetimes D Ξ
       (.mutLoan (BC.LftCtx.endLft Ξ β) τ') := by
@@ -327,7 +327,7 @@ private theorem BC.Value.EndLifetimes.mutLoan_normalized
 
 /-- ADT ending preserves the constructor flag and field structure, and
     transports well-formed annotations by compatibility. -/
-private theorem Value.EndLifetimes.adt_inv {Δ : TyVarCtx} {Ξ : LftCtx}
+private theorem Value.EndLifetimes.adt_inv {Δ : TyVarCtx} {Ξ : BC.LftCtx}
     {T : String} {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
     {τs : List BC.Value} {vs : List Value} {v' : Value}
     (hD : D.WellFormed) (hargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
@@ -350,7 +350,7 @@ private theorem Value.EndLifetimes.adt_inv {Δ : TyVarCtx} {Ξ : LftCtx}
       exact ⟨_, _, _, rfl, hlenτ, hlenvs, hcompτ, hendsvs⟩
   | _ => simp only [reduceCtorEq] at *
 
-private theorem Value.EndLifetimes.symbolic_inv {Ξ : LftCtx} {s : SymbolId}
+private theorem Value.EndLifetimes.symbolic_inv {Ξ : BC.LftCtx} {s : SymbolId}
     {vis : Bool} {l : Literal} {out : Value}
     (h : (Value.lit (some (s, vis)) l).EndLifetimes D Ξ out) :
     out = .lit (some (s, vis)) l := by
@@ -363,7 +363,7 @@ private theorem Value.EndLifetimes.symbolic_inv {Ξ : LftCtx} {s : SymbolId}
   | resLoan he | resBorrow he | activatedResLoan he | activatedResBorrow he
   | cyclicResLoan he | cyclicResBorrow he | ifThenElse he | fnPtr he => cases he
 
-private theorem Value.EndLifetimes.ifThenElse_inv {Ξ : LftCtx} {s : SymbolId}
+private theorem Value.EndLifetimes.ifThenElse_inv {Ξ : BC.LftCtx} {s : SymbolId}
     {b : Bool} {v : Value} {τ_i_0 τ : BC.Value} {out : Value}
     (h : (Value.ifThenElse s b v τ_i_0 τ).EndLifetimes D Ξ out) :
     ∃ v' τ'_i_0 τ', out = .ifThenElse s b v' τ'_i_0 τ' ∧
@@ -377,7 +377,7 @@ private theorem Value.EndLifetimes.ifThenElse_inv {Ξ : LftCtx} {s : SymbolId}
   | resLoan he | resBorrow he | activatedResLoan he | activatedResBorrow he
   | cyclicResLoan he | cyclicResBorrow he | fnPtr he => cases he
 
-private theorem bcSymbolicEnd_inv {Ξ : LftCtx} {s : SymbolId}
+private theorem bcSymbolicEnd_inv {Ξ : BC.LftCtx} {s : SymbolId}
     {l : BC.Literal.Ty} {out : BC.Value}
     (h : (BC.Value.symbolic s l).EndLifetimes D Ξ out) : out = .symbolic s l := by
   cases h with
@@ -387,7 +387,7 @@ private theorem bcSymbolicEnd_inv {Ξ : LftCtx} {s : SymbolId}
   | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
   | resLoan he | resBorrow he | fnPtr he => cases he
 
-private theorem bcConditionalEnd_inv {Ξ : LftCtx} {s : SymbolId}
+private theorem bcConditionalEnd_inv {Ξ : BC.LftCtx} {s : SymbolId}
     {τ₀ τ₁ out : BC.Value} (h : (BC.Value.ifThenElse s τ₀ τ₁).EndLifetimes D Ξ out) :
     ∃ a b, out = .ifThenElse s a b ∧
       τ₀.EndLifetimes D Ξ a ∧ τ₁.EndLifetimes D Ξ b := by
@@ -411,13 +411,13 @@ section SanitizedEnding
 variable {Δb : BC.TyVarCtx}
 
 /-- A closed value is its own sanitization. -/
-private theorem endSan_of_wf {Ξ : LftCtx} {a a' : BC.Value} (ha : a.WellFormed D Δb)
+private theorem endSan_of_wf {Ξ : BC.LftCtx} {a a' : BC.Value} (ha : a.WellFormed D Δb)
     (h : a.EndLifetimes D Ξ a') : (a.sanitize []).EndLifetimes D Ξ a' := by
   rw [BC.Value.sanitize_of_LC a [] ha.closed]; exact h
 
 /-- Shared subtyping from a value closed outside its layout annotations to an
     ending of a sanitized target. -/
-private theorem shrEndLS (hD : D.WellFormed) {Γ Γ' Ξ : LftCtx} (hctx : BC.EndCtx Γ Γ' Ξ)
+private theorem shrEndLS (hD : D.WellFormed) {Γ Γ' Ξ : BC.LftCtx} (hctx : BC.EndCtx Γ Γ' Ξ)
     {a b a' b' : BC.Value} (h : BC.SharedSubtype D Δb Γ a b) (ha : a.WellFormed D Δb)
     (h₀ : a.EndLifetimes D Ξ a') (h₁ : (b.sanitize []).EndLifetimes D Ξ b') :
     BC.SharedSubtype D Δb Γ' a' b' :=
@@ -425,7 +425,7 @@ private theorem shrEndLS (hD : D.WellFormed) {Γ Γ' Ξ : LftCtx} (hctx : BC.End
 
 /-- Shared subtyping from an ending of a sanitized source to a value closed
     outside its layout annotations. -/
-private theorem shrEndSL (hD : D.WellFormed) {Γ Γ' Ξ : LftCtx} (hctx : BC.EndCtx Γ Γ' Ξ)
+private theorem shrEndSL (hD : D.WellFormed) {Γ Γ' Ξ : BC.LftCtx} (hctx : BC.EndCtx Γ Γ' Ξ)
     {a b a' b' : BC.Value} (h : BC.SharedSubtype D Δb Γ a b) (ha : a.WellFormed D Δb)
     (h₀ : (a.sanitize []).EndLifetimes D Ξ a') (h₁ : b.EndLifetimes D Ξ b') :
     BC.SharedSubtype D Δb Γ' a' b' :=
@@ -446,21 +446,21 @@ private theorem getElem_map_san {xs : List BC.Value} {i : Nat}
   List.getElem_map ..
 
 /-- An ending of an element of a list, read in an equal list. -/
-private theorem end_getElem_eq {Ξ : LftCtx} {L L' : List BC.Value} (hL : L = L') {k : Nat}
+private theorem end_getElem_eq {Ξ : BC.LftCtx} {L L' : List BC.Value} (hL : L = L') {k : Nat}
     (hk : k < L.length) {y : BC.Value} (h : BC.Value.EndLifetimes D Ξ (L'[k]'(hL ▸ hk)) y) :
     BC.Value.EndLifetimes D Ξ L[k] y := by
   subst hL
   exact h
 
 /-- The ending of an element of a sanitized list. -/
-private theorem endLifetimes_map_getElem {Ξ : LftCtx} {xs : List BC.Value} {y : BC.Value}
+private theorem endLifetimes_map_getElem {Ξ : BC.LftCtx} {xs : List BC.Value} {y : BC.Value}
     {i : Nat} (hi : i < (xs.map (BC.Value.sanitize [])).length)
     (h : BC.Value.EndLifetimes D Ξ (xs.map (BC.Value.sanitize []))[i] y) :
     BC.Value.EndLifetimes D Ξ ((xs[i]'(by simpa using hi)).sanitize []) y := by
   rwa [List.getElem_map] at h
 
 /-- The normalized ending of a sanitized mutable loan. -/
-private theorem mutLoan_sanEnd {Ξ : LftCtx} {β : Option Lifetime} {τ τ' : BC.Value}
+private theorem mutLoan_sanEnd {Ξ : BC.LftCtx} {β : Option Lifetime} {τ τ' : BC.Value}
     (h : (τ.sanitize []).EndLifetimes D Ξ τ') :
     ((BC.Value.mutLoan β τ).sanitize []).EndLifetimes D Ξ
       (.mutLoan (BC.LftCtx.endLft Ξ β) τ') := by
@@ -468,7 +468,7 @@ private theorem mutLoan_sanEnd {Ξ : LftCtx} {β : Option Lifetime} {τ τ' : BC
   exact BC.Value.EndLifetimes.mutLoan_normalized h
 
 /-- The normalized ending of a sanitized mutable borrow. -/
-private theorem mutBorrow_sanEnd {Ξ : LftCtx} {β : Option Lifetime} {p p' c c' : BC.Value}
+private theorem mutBorrow_sanEnd {Ξ : BC.LftCtx} {β : Option Lifetime} {p p' c c' : BC.Value}
     (hp : (p.sanitize []).EndLifetimes D Ξ p') (hc : (c.sanitize []).EndLifetimes D Ξ c') :
     ((BC.Value.mutBorrow β p c).sanitize []).EndLifetimes D Ξ
       (.mutBorrow (BC.LftCtx.endLft Ξ β) p' c') := by
@@ -476,7 +476,7 @@ private theorem mutBorrow_sanEnd {Ξ : LftCtx} {β : Option Lifetime} {p p' c c'
   exact mutBorrow_end_normalized hp hc
 
 /-- The ending of a sanitized literal type. -/
-private theorem litSanEnd {Ξ : LftCtx} (l : BC.Literal.Ty) :
+private theorem litSanEnd {Ξ : BC.LftCtx} (l : BC.Literal.Ty) :
     ((BC.Value.lit l).sanitize []).EndLifetimes D Ξ (.lit l) := by
   simp only [BC.Value.sanitize]
   exact .lit rfl rfl
@@ -489,7 +489,7 @@ private theorem litSanEnd {Ξ : LftCtx} (l : BC.Literal.Ty) :
     the components of the value being closed by its validity. -/
 private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
     (hD : D.WellFormed)
-    {Γ Γ' Ξ : LftCtx}
+    {Γ Γ' : LftCtx} {Ξ : BC.LftCtx}
     (hctx : SharedEndCtx Γ Γ' Ξ)
     {v v' : Value} {τ τ' : BC.Value}
     (hty : SharedSubtypeVT D Δ Γ v τ)
@@ -1075,7 +1075,8 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
       subst hτ
       simp only [BC.Value.sanitize, BC.LftVar.sanitize_bind_free] at hend
       obtain ⟨τ'', rfl, hend'⟩ := hend.mutLoan_inv
-      have hk := hctx.kill α
+      have hk : SharedEndCtx (Γ₀.kill α).toLftCtx (Γ'.kill (Ξ.endLft α)).toLftCtx Ξ := by
+        simpa only [LftCtx.toLftCtx_kill] using hctx.kill α
       have hi := ih hk hwfv hendv hend'
         (BC.Value.WellFormed.mutLoan_iff.mp hwfτ).1 hvv
       exact .mutLoanRight rfl hi
@@ -1253,7 +1254,7 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
     the induction crosses. -/
 theorem SharedSubtypeVT.endLifetimesCtxRec {Δ : TyVarCtx}
     (hD : D.WellFormed)
-    {Γ Γ' Ξ : LftCtx}
+    {Γ Γ' : LftCtx} {Ξ : BC.LftCtx}
     (hctx : SharedEndCtx Γ Γ' Ξ)
     {v v' : Value} {τ τ' : BC.Value}
     (hty : SharedSubtypeVT D Δ Γ v τ)
@@ -1268,7 +1269,7 @@ theorem SharedSubtypeVT.endLifetimesCtxRec {Δ : TyVarCtx}
     in the runtime metadata and the observed BC type. -/
 theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
     (hD : D.WellFormed)
-    {Γ Γ' Ξ : LftCtx}
+    {Γ Γ' : LftCtx} {Ξ : BC.LftCtx}
     (hctx : SharedEndCtx Γ Γ' Ξ)
     {v v' : Value} {τ τ' : BC.Value}
     (hty : SharedSubtypeVT D Δ Γ v τ)

@@ -9,7 +9,7 @@ public import BorrowCheck.BC.Proofs.SigWellFormed
 
 namespace BorrowCheck.LLBCA
 
-theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
     (h : EvalRv D Δ Γ Ω rv v Ω') (hs : Ω.WeakWellFormed D Δ Γ) (hc : Ω.ClosedCycles) :
     (Env.consAnon v Ω').ClosedCycles := by
@@ -69,7 +69,7 @@ theorem fnPtr_sig_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (f_d.sig βs (BC.LftVar.openFreeList (βs.map some) κs) τs).WellFormed D Δ.toBC :=
   BC.FunDecl.sig_wellFormed hD hf βs _ hlτ hwτ
 
-theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
     (h : EvalRv D Δ Γ Ω rv v Ω') (hs : Ω.WeakWellFormed D Δ Γ) :
     ∀ p ∈ (Env.consAnon v Ω').bindings, p.2.WeakWellFormed D Δ := by
@@ -172,7 +172,7 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         ⟨_, _, by simpa only [BC.LftVar.openFreeList, List.length_map] using hlα, hc⟩, hlτ,
         .refl rfl, hwfn⟩
 
-theorem EvalRv.mutBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalRv.mutBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {v : Value}
     (h : EvalRv D Δ Γ Ω (.mutBorrow p) v Ω') (hs : LLBC.SimInv D Δ Γ Ω) :
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') := by
@@ -185,7 +185,7 @@ theorem EvalRv.mutBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   | op he | resBorrow he | shrBorrowFresh he | shrBorrowBorrow he | shrBorrowLoan he
   | boolNeg he | u32Add he | new he | fnPtr he => cases he
 
-theorem EvalRv.resBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalRv.resBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {v : Value}
     (h : EvalRv D Δ Γ Ω (.resBorrow p) v Ω') (hs : LLBC.SimInv D Δ Γ Ω) :
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') := by

@@ -590,7 +590,7 @@ theorem Value.ownerZeroKeys_read {v : Value} {ℓ : LoanId} {zs : List LoanId}
       | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrBorrow | fnPtr => cases h
 
 private theorem RetargetedBindings.binding_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {Λ : Finset LoanId}
     {source target : List (Binder × Value)}
     (h : RetargetedBindings D Δ Γ Ω Λ source target)
     {i : Nat} {b' : Binder × Value} (hget : target[i]? = some b') :
@@ -613,7 +613,7 @@ private theorem RetargetedBindings.binding_origin {D : BC.DeclCtx} {Δ : TyVarCt
     Target uniqueness identifies the pointee supplied by borrow transport with
     the particular target borrow being read. -/
 theorem RetargetedBindings.borrow_zeroLoans_origin
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {Λ : Finset LoanId} {allowDead allowDead' : Bool}
     (hD : D.WellFormed) (hwf : Ω.WellFormed D Δ Γ allowDead)
     (hwf' : Ω'.WellFormed D Δ Γ allowDead')
@@ -684,7 +684,7 @@ theorem RetargetedBindings.borrow_zeroLoans_origin
     counted borrow-dependency acyclicity. Only zero-distance loan reads need
     transport; no unjustified preservation of full pointer paths is assumed. -/
 theorem RetargetedBindings.borrowDepAcyclic
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {Λ : Finset LoanId} {allowDead allowDead' : Bool}
     (hD : D.WellFormed) (hwf : Ω.WellFormed D Δ Γ allowDead)
     (hwf' : Ω'.WellFormed D Δ Γ allowDead')

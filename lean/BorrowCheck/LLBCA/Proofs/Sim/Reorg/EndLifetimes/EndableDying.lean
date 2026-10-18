@@ -47,7 +47,7 @@ private theorem EnvRead.child {Ω : Env} {v w : Value} {e : PathElem}
   exact ⟨_, hr.append hstep⟩
 
 section
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
   {Ω : Env} {Ω'_r : BC.Env}
 
 /-- The existential endable source of a dying head. -/
@@ -255,7 +255,7 @@ end
     lifetime-ending phase (regular case). Every binding, named or anonymous, in
     every frame, is read at the root path, where its enclosing set is `∅`. -/
 theorem Env.ReorgInvariant.endableDying {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) :
     Env.EndableDying D Δ (Γ.killSet Alpha) Ω := by
   intro p hp

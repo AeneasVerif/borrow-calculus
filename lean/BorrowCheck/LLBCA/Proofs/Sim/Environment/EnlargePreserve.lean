@@ -148,7 +148,7 @@ theorem Value.toBC_eq_of_eraseCyclicSets {u v : Value}
 /-! ### Forgettability ignores stored cyclic sets -/
 
 private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {v : Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {v : Value}
     (h : Forgettable D Δ Γ Α inside v) :
     ∀ (v' : Value), v'.eraseCyclicSets = v.eraseCyclicSets →
       Forgettable D Δ Γ Α inside v' := by
@@ -318,7 +318,7 @@ private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarC
         (fun k hk => ih k (by omega) _ (hget k hk (by omega)))
 
 /-- `Γ, Α ⊢_inside v ≤ ⊥` only depends on `v` up to the stored cyclic sets. -/
-theorem Forgettable.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Forgettable.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {v v' : Value}
     (h : Forgettable D Δ Γ Α inside v) (he : v'.eraseCyclicSets = v.eraseCyclicSets) :
     Forgettable D Δ Γ Α inside v' :=
@@ -330,7 +330,7 @@ theorem CompatType.of_eraseCyclicSets {D : BC.DeclCtx} {v v' : Value} {τ : BC.V
   unfold CompatType at h ⊢
   rwa [Value.toBC_eq_of_eraseCyclicSets he]
 
-theorem HasType.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem HasType.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {v v' : Value} {τ : BC.Value}
     (h : HasType D Δ Γ Α v τ) (he : v'.eraseCyclicSets = v.eraseCyclicSets) :
     HasType D Δ Γ Α v' τ := by
@@ -547,7 +547,7 @@ theorem SharedSubtypeVT.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     new member of the set of a cyclic mutable loan or cyclic reserved borrow (the
     pair's *anchor*, where `Value.WellFormed` checks coverage) is covered at the
     index `Value.alphaAt` reaches at that anchor in `v`. -/
-def Value.EnlargeHyps (Γ : LftCtx) (Α : BC.LftSet) (v v' : Value) : Prop :=
+def Value.EnlargeHyps (Γ : BC.LftCtx) (Α : BC.LftSet) (v v' : Value) : Prop :=
   (∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {A A' : BC.LftSet} {α : Option Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
     Read v P (.cyclicMutLoan vis ℓ A α τ_f τs) →
@@ -570,7 +570,7 @@ def Value.EnlargeHyps (Γ : LftCtx) (Α : BC.LftSet) (v v' : Value) : Prop :=
     Read v P (.cyclicResLoan vis ℓ A β₀ β τ_f τs c) →
     Read v' P (.cyclicResLoan vis ℓ A' β₀ β τ_f τs c') → A ⊆ A')
 
-theorem Value.EnlargeHyps.child {Γ : LftCtx} {Α Α₁ : BC.LftSet} {v v' c c' : Value}
+theorem Value.EnlargeHyps.child {Γ : BC.LftCtx} {Α Α₁ : BC.LftSet} {v v' c c' : Value}
     {e : PathElem} (h : Value.EnlargeHyps Γ Α v v')
     (hc : v.childAt e = some c) (hc' : v'.childAt e = some c')
     (hα : ∀ P, Value.alphaAt Γ Α v (e :: P) = Value.alphaAt Γ Α₁ c P) :
@@ -840,7 +840,7 @@ def Env.CyclicSetsGrow (Ω Ω' : Env) : Prop :=
     `Value.WellFormed` reaches that anchor in `Ω`, `Ω.alphaAt Γ π` (resp. its
     `filterLe β₀`): exactly the coverage conjunct of `Value.WellFormed`, for the
     new members only and in its live form. -/
-def Env.EnlargeCovered (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
+def Env.EnlargeCovered (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   (∀ {π : Path} {vis : Bool} {ℓ : LoanId} {A A' : BC.LftSet} {α : Option Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
     EnvRead Ω π (.cyclicMutLoan vis ℓ A α τ_f τs) →
@@ -855,7 +855,7 @@ def Env.EnlargeCovered (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
       ∃ x ∈ BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π),
         LftLe Γ (some γ) x ∧ ¬ LftDead Γ x)
 
-theorem Env.enlargeHyps_of_lookup {Γ : LftCtx} {Ω Ω' : Env}
+theorem Env.enlargeHyps_of_lookup {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hgrow : Env.CyclicSetsGrow Ω Ω') (hcov : Env.EnlargeCovered Γ Ω Ω')
     {i : Nat} {v v' : Value} (hl : Ω.lookup i = some v) (hl' : Ω'.lookup i = some v') :
     Value.EnlargeHyps Γ ∅ v v' := by
@@ -880,7 +880,7 @@ theorem Env.enlargeHyps_of_lookup {Γ : LftCtx} {Ω Ω' : Env}
 
 /-- Every binding of `Ω'` is well formed when `Ω'` grows the stored cyclic sets of
     the well-formed `Ω` with covered members. -/
-theorem Env.bindingsWf_of_enlarge {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Env.bindingsWf_of_enlarge {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {ad : Bool}
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅ ad)
     (heq : Env.CyclicSetsEq Ω Ω') (hgrow : Env.CyclicSetsGrow Ω Ω')
@@ -1139,7 +1139,7 @@ theorem Values.eraseCyclicSets_eraseHidden :
         Value.eraseCyclicSets_eraseHidden v, Values.eraseCyclicSets_eraseHidden vs]
 end
 
-theorem Value.FrozenLifetimes.of_eraseCyclicSets {Γ : LftCtx} {v v' : Value}
+theorem Value.FrozenLifetimes.of_eraseCyclicSets {Γ : BC.LftCtx} {v v' : Value}
     (h : v.FrozenLifetimes Γ) (he : v'.eraseCyclicSets = v.eraseCyclicSets) :
     v'.FrozenLifetimes Γ := by
   unfold Value.FrozenLifetimes at h ⊢
@@ -1177,7 +1177,7 @@ theorem Env.CyclicSetsEq.mem_bindings {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω
   obtain ⟨rfl, he⟩ := he
   exact ⟨v, hv, he.symm⟩
 
-theorem Env.OuterFramesFrozen.of_cyclicSetsEq {Γ : LftCtx} {Ω Ω' : Env}
+theorem Env.OuterFramesFrozen.of_cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.OuterFramesFrozen Γ Ω) (heq : Env.CyclicSetsEq Ω Ω') :
     Env.OuterFramesFrozen Γ Ω' := by
   have hout : Env.CyclicSetsEq Ω.outFrames Ω'.outFrames := by
@@ -1251,7 +1251,7 @@ private theorem two_writes_cases {Ω Ω₁ Ω' : Env} {p₁ p₂ : Path} {o₁ n
         exact EnvRead.det hv hr₁
     case neg => exact Or.inl ⟨h₁, h₂, (hne₂ h₂).trans (hne₁ h₁)⟩
 
-theorem Env.AllValidLifetimes.envWrite {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {n : Value}
+theorem Env.AllValidLifetimes.envWrite {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {n : Value}
     (hal : Env.AllValidLifetimes Γ Ω) (hw : EnvWrite Ω π n Ω')
     (hn : n.AllValidLifetimes Γ) : Env.AllValidLifetimes Γ Ω' := by
   cases hw with
@@ -1268,7 +1268,7 @@ theorem Env.AllValidLifetimes.envWrite {Γ : LftCtx} {Ω Ω' : Env} {π : Path} 
 
 section Step
 
-variable {Γ : LftCtx} {Ω Ω₁ Ω' : Env}
+variable {Γ : BC.LftCtx} {Ω Ω₁ Ω' : Env}
 
 /-- The facts a direct EnlargeCyclicSets-Mutable step provides. -/
 theorem DirectEnlargeCyclicSets.mutable_facts {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
@@ -1469,14 +1469,14 @@ theorem Env.CyclicSetsGrow.trans {Ω Ω₁ Ω₂ : Env} (h₁ : Env.CyclicSetsGr
     obtain ⟨A₁, u, rfl⟩ := Value.eq_cyclicResLoan_of_eraseCyclicSets he.symm
     exact (h₁.2 hr hw).trans (h₂.2 hw hr')
 
-theorem EnlargeCyclicSets.cyclicSetsGrow {Γ : LftCtx} {Ω Ω' : Env}
+theorem EnlargeCyclicSets.cyclicSetsGrow {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : EnlargeCyclicSets Γ Ω Ω') : Env.CyclicSetsGrow Ω Ω' := by
   induction h with
   | refl => exact Env.CyclicSetsGrow.refl _
   | tail hprev hstep ih =>
       exact ih.trans hstep.cyclicSetsGrow (EnlargeCyclicSets.cyclicSetsEq hprev)
 
-theorem EnlargeCyclicSets.allValidLifetimes {Γ : LftCtx} {Ω Ω' : Env}
+theorem EnlargeCyclicSets.allValidLifetimes {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : EnlargeCyclicSets Γ Ω Ω') (hal : Env.AllValidLifetimes Γ Ω) :
     Env.AllValidLifetimes Γ Ω' :=
   EnlargeCyclicSets.preserve (P := Env.AllValidLifetimes Γ)

@@ -69,7 +69,7 @@ theorem forgettable_of_namespace
 
 
 theorem hasType_of_namespace_layout
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {v : Value} {τ τ' : BC.Value} {ν : SymbolId → SymbolId}
     (hD : D.WellFormed) (hinj : Function.Injective ν)
     (hw : v.WellFormed D Δ Γ ∅) (hwτ : τ.WellFormed D Δ.toBC)
@@ -86,7 +86,7 @@ theorem hasType_of_namespace_layout
       ((hs.closed_iff hD).mp hcs) hwτν.toL hwt).2)
 
 theorem held_value_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {E : Env} {held : List Value} {v : Value}
     (hi : Env.SimInvariant D Δ Γ held E) (hv : v ∈ held) :
     v.WellFormed D Δ Γ ∅ := by
@@ -95,7 +95,7 @@ theorem held_value_wellFormed
   exact List.mem_append_left _ (List.mem_map.mpr ⟨v, hv, rfl⟩)
 
 theorem held_value_closed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {E : Env} {held : List Value} {v : Value}
     (hi : Env.SimInvariant D Δ Γ held E) (hv : v ∈ held) :
     v.toBC.Closed :=
@@ -134,7 +134,7 @@ private theorem arguments_prefix_update {A : Type*} (f : Nat → A) (i k : Nat) 
 /-- A single input namespace is retained throughout the actual held argument
     chain, including all prior argument values and caller-frame provenance. -/
 theorem arguments_sim_framed_namespace
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {ops : List BC.Operand} {Ωr : Nat → BC.Env} {υr : Nat → BC.Value}
     {ν : SymbolId → SymbolId}
     (hinj : Function.Injective ν)

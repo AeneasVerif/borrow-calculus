@@ -96,7 +96,7 @@ private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
     `bindingsWf`, `Endable` and `AnonDroppable`, and produce the two
     `EndWriteData` bundles that the invariant transports consume. -/
 private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
@@ -278,7 +278,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
     hborrowBack, hloanBack⟩
 
 private theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
@@ -318,7 +318,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
 /-- **W6** — `Env.ReorgInvariant` and `NoHardShrBorrow` survive one
     `ReorgEnd-CyclicMutableBorrow` step. -/
 theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
@@ -514,7 +514,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
 /-- Local binding preservation for the two real reserved-resolution writes.
     Closed source payloads rule out a disjoint resolution beneath a Var. -/
 theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime} {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}

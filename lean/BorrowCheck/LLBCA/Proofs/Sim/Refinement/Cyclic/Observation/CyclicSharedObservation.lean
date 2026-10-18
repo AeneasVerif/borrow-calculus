@@ -13,7 +13,7 @@ private def Value.placeTransparentChild : Value → Option Value
   | _ => none
 
 private theorem SharedSubtypeVT.adt_transparent
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {v child : Value} {T : String}
     {αs : List (Option BC.LftVar)} {τs : List BC.Value}
     (h : SharedSubtypeVT D Δ Γ v (.adt T αs τs))
@@ -43,7 +43,7 @@ private theorem SharedSubtypeVT.adt_transparent
       simp_all only [Value.placeTransparentChild, reduceCtorEq]
 
 private theorem SharedSubtypeVT.cml_adt_future
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} {T : String}
     {αs : List (Option BC.LftVar)} {τs' : List BC.Value}
@@ -66,7 +66,7 @@ private theorem SharedSubtypeVT.cml_adt_future
   | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.resLoan_not_adt
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β α : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {current : Value}
     {T : String} {αs : List (Option BC.LftVar)} {τs : List BC.Value}
@@ -87,7 +87,7 @@ private theorem SharedSubtypeVT.resLoan_not_adt
   | resLoanDeadRight | resBorrowRight | fnPtr => simp_all only [reduceCtorEq]
 
 private theorem PlaceEval.snapshot_shared_constructor_aux
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v P k out π) :
@@ -233,7 +233,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
     the starting value needs genuine SharedSubtypeVT support, not image
     equality. The original constructor index is fixed throughout. -/
 theorem PlaceEval.snapshot_shared_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}

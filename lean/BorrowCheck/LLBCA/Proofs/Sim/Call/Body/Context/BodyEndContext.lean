@@ -23,7 +23,7 @@ private theorem live_of_upClosed {Γ Ξ : BC.LftCtx}
 
 /-- Legal source ending commutes with liveness in the lifted body context.
 Caller edges may connect signature images, but cannot lead to a local seed. -/
-theorem liftContext_kill_live_iff {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
+theorem liftContext_kill_live_iff {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     {Alpha : Finset Lifetime}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
@@ -79,7 +79,7 @@ theorem liftContext_kill_live_iff {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     obtain ⟨γ, hγ, rfl⟩ := Finset.mem_image.mp hb
     exact hseed γ hγ (live_of_upClosed hsub hclosed hle ha)
 
-theorem liftContext_endable {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
+theorem liftContext_endable {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     {Alpha : Finset Lifetime}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
@@ -118,15 +118,15 @@ private theorem mem_killSet_constraints {Ξ : BC.LftCtx} {Alpha : Finset Lifetim
 
 /-- Ending preserves the exact finite representation, including caller edges
 and all mapped stored source edges, not only semantic context equivalence. -/
-theorem liftContext_killSet {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
+theorem liftContext_killSet {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     {Alpha : Finset Lifetime}
     (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hfresh : SubstFresh σ f_d Γ αs τs Ω)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hgroup : BC.EndableLifetimeCtx Ξ Alpha) :
-    (liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft) =
-      liftContext Γ (Ξ.killSet Alpha) σ.applyLft := by
+    (liftContext Γ Ξ σ.applyLft).toLftCtx.killSet (Alpha.image σ.applyLft) =
+      (liftContext Γ (Ξ.killSet Alpha) σ.applyLft).toLftCtx := by
   have hlive := liftContext_kill_live_iff hσ hfresh hsig hgroup
   have hreflect := liftContext_source_live_iff hσ hfresh
     (fun β hb => hgroup.frozen_live (hsig β hb))
@@ -163,6 +163,24 @@ theorem liftContext_killSet {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
         refine ⟨Finset.mem_union_right _ (Finset.mem_image.mpr ⟨d, hd, rfl⟩), ?_, ?_⟩
         · exact (hlive _).mpr ((hreflect d.shorter).mpr hs)
         · exact (hlive _).mpr ((hreflect d.longer).mpr hl)
+
+/-- The LLBCα form of `liftContext_killSet`: the ended lifetimes are not caller-live,
+so ending them keeps the (live) ghosts of the lifted context. -/
+theorem liftContext_killSet_ghosts {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
+    {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
+    {Alpha : Finset Lifetime}
+    (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
+    (hfresh : SubstFresh σ f_d Γ αs τs Ω)
+    (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
+    (hgroup : BC.EndableLifetimeCtx Ξ Alpha) :
+    (liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft) =
+      liftContext Γ (Ξ.killSet Alpha) σ.applyLft := by
+  refine LftCtx.ext' (liftContext_killSet hσ hfresh hsig hgroup) ?_
+  change (Γ.ghosts ∩ Γ.live) ∩ ((liftContext Γ Ξ σ.applyLft).toLftCtx.killSet
+      (Alpha.image σ.applyLft)).live = Γ.ghosts ∩ Γ.live
+  refine Finset.inter_eq_left.mpr fun x hx => ?_
+  exact (liftContext_kill_live_iff hσ hfresh hsig hgroup x).mpr
+    ((liftContext_live _ _ _ _).mpr (Or.inl (Finset.mem_inter.mp hx).2))
 
 end BorrowCheck.LLBCA.Call
 

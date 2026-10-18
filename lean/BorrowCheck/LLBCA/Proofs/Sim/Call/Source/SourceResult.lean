@@ -18,7 +18,7 @@ def OutcomeFrame (Γ₀ : BC.LftCtx) (Ω : Env) (out : Outcome) : Prop :=
 
 /-- One checking map interprets the source outcome family before instantiation;
     `Outcome.Sim` separately supplies the physical result-state map. -/
-def SourceResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx)
+def SourceResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (Γ : LLBCA.LftCtx)
     (f_d : BC.FunDecl) (σ : BC.Subst) (ν₀ : SymbolId → SymbolId)
     (imported protectedSymbols sourceSymbols : Finset SymbolId) (Ω : Env)
     (Out : Set BC.Outcome) (out : Outcome) : Prop :=
@@ -56,14 +56,14 @@ private theorem namespace_result_mono
       exact ⟨ν, hν, ha, hs hm⟩
 
 private theorem source_outcome_mono {D : BC.DeclCtx} {f_d : BC.FunDecl}
-    {Γ : BC.LftCtx} {σ : BC.Subst} {ν ρ : SymbolId → SymbolId}
+    {Γ : LLBCA.LftCtx} {σ : BC.Subst} {ν ρ : SymbolId → SymbolId}
     {F K : Finset SymbolId} {Out Out' : Set BC.Outcome} {o : BC.Outcome}
     (h : SourceOutcomeWithSymbols D f_d Γ σ ν ρ F K Out o) (hs : Out ⊆ Out') :
     SourceOutcomeWithSymbols D f_d Γ σ ν ρ F K Out' o := by
   obtain ⟨p, hp, he, hw⟩ := h
   exact ⟨p, hs hp, he, hw⟩
 
-theorem SourceResult.of_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+theorem SourceResult.of_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {Ω : Env} {Out Out' : Set BC.Outcome} {out : Outcome}
     {ν₀ ρ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
     (hρ : PreparedCheckingMap (imported.image ν₀) (sourceSymbols ∪ protectedSymbols.image ν₀) ρ)
@@ -75,7 +75,7 @@ theorem SourceResult.of_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftC
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω Out out := by
   exact ⟨ρ, hρ, outcome_sim_mono h hs, namespace_result_mono hn hs, hf⟩
 
-theorem SourceResult.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+theorem SourceResult.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {Ω : Env} {Out Out' : Set BC.Outcome} {out : Outcome}
     {ν₀ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω Out out)
@@ -93,7 +93,7 @@ theorem OutcomeFrame.prepend {Γ₀ : BC.LftCtx} {Ω Ω' : Env} {out : Outcome}
   | abort => trivial
   | state r Ξ E => exact ⟨hf.trans h.1, h.2⟩
 
-theorem SourceResult.prepend {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+theorem SourceResult.prepend {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {Ω Ω' : Env} {Out : Set BC.Outcome} {out : Outcome}
     {ν₀ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω' Out out)
@@ -122,7 +122,7 @@ theorem OutcomeFrame.lift {Γ₀ : BC.LftCtx} {Ω : Env} {out out' : Outcome}
           | succ n => cases hl; exact h
 
 private theorem source_outcome_lift {D : BC.DeclCtx} {f_d : BC.FunDecl}
-    {Γ : BC.LftCtx} {σ : BC.Subst} {ν ρ : SymbolId → SymbolId}
+    {Γ : LLBCA.LftCtx} {σ : BC.Subst} {ν ρ : SymbolId → SymbolId}
     {F K : Finset SymbolId} {Out : Set BC.Outcome} {o o' : BC.Outcome}
     (h : SourceOutcomeWithSymbols D f_d Γ σ ν ρ F K Out o)
     (hl : o.lift = some o') :
@@ -204,7 +204,7 @@ private theorem namespace_result_lift
               cases hl
               exact ⟨ν, hν, ha, _, hm, rfl⟩
 
-theorem SourceResult.lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+theorem SourceResult.lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {Ω : Env} {Out : Set BC.Outcome} {out out' : Outcome}
     {ν₀ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω Out out)
@@ -221,7 +221,7 @@ theorem SourceResult.lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx
     obtain ⟨p, hp, hlift⟩ := ho
     exact source_outcome_lift hp hlift
 
-theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
+theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {Ω : Env} {Ω_s : BC.Env}
     {ν₀ ν ρ : SymbolId → SymbolId} {imported protectedSymbols sourceSymbols : Finset SymbolId}
     {r : BC.Result} {Out : Set BC.Outcome}
@@ -294,7 +294,7 @@ theorem preparedCheckingMap_env {F K : Finset SymbolId} {ρ : SymbolId → Symbo
     _ = Ω := BC.Env.substSymbols_id Ω
 
 theorem SourceOutcome.sequence_exit {D : BC.DeclCtx} {f_d : BC.FunDecl}
-    {Γ : BC.LftCtx} {σ : BC.Subst} {Out : Set BC.Outcome}
+    {Γ : LLBCA.LftCtx} {σ : BC.Subst} {Out : Set BC.Outcome}
     {cont : BC.Outcome → Set BC.Outcome} {o : BC.Outcome}
     (h : SourceOutcome D f_d Γ σ Out o)
     (hn : ∀ Ξ Ω, o ≠ .state .unit Ξ Ω)

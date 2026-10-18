@@ -40,7 +40,7 @@ theorem updateViewPlace_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       exact write_outFrames_current (Env.lt_curFrame_length_of_findVarPos hf) hw
 
 theorem finish_constructor_caller_image
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
@@ -82,7 +82,7 @@ theorem finish_constructor_caller_image
 /-- The actual selected Match refinement has the original caller BC image.
 Shared access may alter caller representation during preparation; its final
 current-view write is nevertheless at the original current-frame variable. -/
-theorem refinePlace_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem refinePlace_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {Ω_c : BC.Env} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {αs₀ : Option (List (Option Lifetime))}

@@ -9,7 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
 namespace BorrowCheck.LLBCA.Call
 
 theorem checked_cleanup_payload_property {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {P : Value → Prop}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {P : Value → Prop}
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     (hp : ∀ {π name payload}, EnvRead Ω π (.var name payload) → P payload)
     (hstable : ∀ {v v' : Value} {Q : PathElems} {ℓ : LoanId} {α : Option Lifetime}
@@ -23,7 +23,7 @@ theorem checked_cleanup_payload_property {D : BC.DeclCtx} {Δ : TyVarCtx}
   h.var_payload_property hclosed hp hstable hstableErase
 
 theorem checked_cleanup_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
@@ -37,7 +37,7 @@ theorem checked_cleanup_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- The complete actual runtime-cleanup pipeline, including hard give-back
 and broken-cycle dissolution, with original opaque provenance at its exit. -/
 theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
     (hclosed : Ω.ClosedCycles)
@@ -75,7 +75,7 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- The real closing subtype drops dead hidden loans without losing original
 opaque provenance. Its literal functional target is retained in the proof. -/
 theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     (hw : Env.WellFormedAndLive D Δ Γ Ω true)
     (hd : Env.AnonDroppable D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic)
@@ -102,7 +102,7 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
 All runtime cleanup, metadata ending and closing subtype witnesses are
 constructed here; the existing public reorganization contract is unchanged. -/
 theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)

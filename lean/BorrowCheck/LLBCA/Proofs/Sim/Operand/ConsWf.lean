@@ -116,7 +116,7 @@ private theorem envRead_stack_to_cons {T : String} {n : Nat} {αs : Option (List
     · rw [consAnon_envRead_succ]
       exact hreadΩ
 
-private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
+private theorem PlaceEval.stack_to_cons {Γ : BC.LftCtx} {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
     {τargs : List BC.Value} {vs : List Value}
     {w w' : Value} {Ω : Env} {σt σs σs' : Path}
     {P : Projs} {k : Capa}

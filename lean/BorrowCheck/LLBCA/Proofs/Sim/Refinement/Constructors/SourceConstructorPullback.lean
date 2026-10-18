@@ -543,7 +543,7 @@ end BorrowCheck.BC
 namespace BorrowCheck.LLBCA
 
 theorem SharedSubtypeVT.pending_current
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet}
     {res vis allow : Bool} {ℓ : LoanId} {a₀ b₀ a : Lifetime}
     {β α : Option Lifetime} {b : Option Lifetime} {p f promise current future : BC.Value}
     {ts : List BC.Value} {v_c : Value}
@@ -588,7 +588,7 @@ theorem SharedSubtypeVT.pending_current
     is a common all-valid lower bound of both views, so the BC pullback
     applies to it. -/
 theorem SharedSubtypeVT.source_constructor_pullback
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {pre : Path} {v : Value} {initial base target : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v)

@@ -451,8 +451,10 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                 intro p hp P name w hr
                 exact Call.var_payload_frozen_of_wf
                   (hinv.core.wellFormedAndLive.bindingsWf p hp) hr
+              obtain ⟨Γf, hΓf, hleA⟩ := LftCtx.exists_le_of_toBC hle
+              subst hΓf
               obtain ⟨Ω₁, η, hentry, hi₁, hη, hagree, himage, hv₁, hf₁⟩ :=
-                source_loop_entry (blockSymbols b) hinv hinj hv hle hsub hvalid
+                source_loop_entry (blockSymbols b) hinv hinj hv hleA hsub hvalid
               have hsyntax : blockWithSymbols η b = blockWithSymbols ν b :=
                 blockWithSymbols_congr b hagree
               have hbody₀ := hbody
@@ -461,7 +463,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                 block_sim (n := n') hD hbchk hsymbols η hη hi₁ _ hbody
               cases hlift : out.lift with
               | some out' =>
-                  exact ⟨out', .loopExit rfl rfl hle hentry
+                  exact ⟨out', .loopExit rfl rfl hleA hentry
                     hi₁.core.wellFormedAndLive.allLive hebody hlift,
                     hresult.lift hlift⟩
               | none =>
@@ -483,7 +485,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                           | zero =>
                               cases n' with
                               | zero =>
-                                  exact ⟨.outOfFuel, .loopContinue rfl rfl hle hentry
+                                  exact ⟨.outOfFuel, .loopContinue rfl rfl hleA hentry
                                     hi₁.core.wellFormedAndLive.allLive hebody
                                     (.loopOutOfFuel rfl rfl rfl), trivial⟩
                               | succ m =>
@@ -499,7 +501,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                                   obtain ⟨next, hnext, hnextResult⟩ :=
                                     statement_sim (n := m + 1) hD hbchk hsymbols
                                       μ hμ hi' _ hloop
-                                  exact ⟨next, .loopContinue rfl rfl hle hentry
+                                  exact ⟨next, .loopContinue rfl rfl hleA hentry
                                     hi₁.core.wellFormedAndLive.allLive hebody hnext, hnextResult⟩
           | assign he | abort he | nop he | «return» he | «break» he | «continue» he
           | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | call he | callPtr he =>
@@ -524,8 +526,9 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       cases hbc with
       | empty hb hreorg hOut =>
           subst Out
-          obtain ⟨Ω', ν', hr, hi, hinj', he⟩ :=
+          obtain ⟨Γ'', Ω', ν', hΓ'', hr, hi, hinj', he⟩ :=
             reorganization_steps_simWithSymbols hD hinj hinv hreorg
+          subst hΓ''
           refine ⟨_, .empty rfl hr rfl, hi, ν', hinj', ?_⟩
           simp only [Set.mem_singleton_iff, he]
       | seq hb => cases hb
@@ -539,8 +542,9 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           subst hs
           subst hb'
           subst Out
-          obtain ⟨Ω₁, η, hr, hi₁, hη, himage⟩ :=
+          obtain ⟨Γ₁, Ω₁, η, hΓ₁, hr, hi₁, hη, himage⟩ :=
             reorganization_steps_simWithSymbols hD hinj hinv hreorg
+          subst hΓ₁
           have hsyntax : statementWithSymbols η s = statementWithSymbols ν s :=
             statementWithSymbols_congr s (fun a ha =>
               (Finset.notMem_empty a (hparts.1 ▸ ha)).elim)

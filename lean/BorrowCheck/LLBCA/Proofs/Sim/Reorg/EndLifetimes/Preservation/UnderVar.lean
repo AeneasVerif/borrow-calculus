@@ -18,7 +18,7 @@ private theorem frozen_opt_live {Γ : BC.LftCtx} {α : Option Lifetime}
 /-- Every simple end step either leaves the variable payloads of each binding unchanged,
     or ends the lifetime of a shared loan (which may be hidden below a variable wrapper). -/
 theorem DirectSimpleEnd.lookup_varPayloads_or_shrLoan
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : DirectSimpleEnd Γ Ω Ω')
     (hwf : Env.WellFormed D Δ Γ Ω true) :
     (∀ i, Option.Rel (fun v w => Call.varPayloads v = Call.varPayloads w)
@@ -64,7 +64,7 @@ theorem DirectSimpleEnd.lookup_varPayloads_or_shrLoan
 /-- Payload properties stable under ending the lifetime of a hidden shared loan are
     preserved by simple end steps. -/
 theorem DirectSimpleEnd.var_payload_property
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {P : Value → Prop}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {P : Value → Prop}
     (h : DirectSimpleEnd Γ Ω Ω')
     (hwf : Env.WellFormed D Δ Γ Ω true)
     (hstable : ∀ {v v' : Value} {Q : PathElems} {ℓ : LoanId} {α : Option Lifetime}
@@ -78,7 +78,7 @@ theorem DirectSimpleEnd.var_payload_property
       (fun hf => hn (frozen_opt_live hf)) hr
 
 theorem DirectSimpleEnd.cyclicResPairsUnderVar
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hs : DirectSimpleEnd Γ Ω Ω') (h : Ω.CyclicResPairsUnderVar)
     (hwf : Env.WellFormed D Δ Γ Ω true)
     (hwf' : Env.WellFormed D Δ Γ Ω' true) : Ω'.CyclicResPairsUnderVar := by
@@ -87,7 +87,7 @@ theorem DirectSimpleEnd.cyclicResPairsUnderVar
   · exact h.write_sameShape hr hw shrLoan_sameShape.1 shrLoan_sameShape.2
 
 theorem Env.CyclicResPairsUnderVar.reserved_resolution
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω₁ Ω₂ : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
     {β₀ β_l : Lifetime} {β_b : Option Lifetime}
     {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current out : Value}

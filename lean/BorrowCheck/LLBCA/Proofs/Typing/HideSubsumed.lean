@@ -76,33 +76,33 @@ theorem Values.WellFormed.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   h.change_alpha hΑ
 
 /-- LLBCα typing is monotone along the cover preorder. -/
-theorem HasType.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem HasType.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α Α' : BC.LftSet} {v : Value} {τ : BC.Value}
     (h : HasType D Δ Γ Α v τ) (hΑ : BC.AlphaRetarget Γ Α Α') :
     HasType D Δ Γ Α' v τ :=
   h.retarget_alpha hΑ
 
 /-- Future-view sequences are monotone along the cover preorder. -/
-theorem subtypeSequence.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem subtypeSequence.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α Α' : BC.LftSet} {τ_f : BC.Value} {τs : List BC.Value}
     (h : subtypeSequence D Δ Γ Α τ_f τs) (hΑ : BC.AlphaRetarget Γ Α Α') :
     subtypeSequence D Δ Γ Α' τ_f τs :=
   h.retarget_alpha hΑ
 
 /-- LLBCα forgettability is monotone along the cover preorder. -/
-theorem Forgettable.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Forgettable.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α Α' : BC.LftSet} {inside : Bool} {v : Value}
     (h : Forgettable D Δ Γ Α inside v) (hΑ : BC.AlphaRetarget Γ Α Α') :
     Forgettable D Δ Γ Α' inside v :=
   h.change_alpha hΑ.forgettable
 
 /-- The side condition of a hidden shared loan, as in `Value.WellFormed`. -/
-abbrev HiddenJustified (Γ : LftCtx) (Α : BC.LftSet) (allowDead : Bool)
+abbrev HiddenJustified (Γ : BC.LftCtx) (Α : BC.LftSet) (allowDead : Bool)
     (α : Option Lifetime) : Prop :=
   (allowDead ∧ BC.LftDead Γ α) ∨ ∃ γ ∈ Α, BC.LftLe Γ α γ ∧ ¬ BC.LftDead Γ γ
 
 /-- A justified hidden loan's lifetime is covered by the index. -/
-theorem HiddenJustified.covered {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool}
+theorem HiddenJustified.covered {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool}
     {α : Option Lifetime} (h : HiddenJustified Γ Α allowDead α) :
     BC.LftDead Γ α ∨ ∃ γ ∈ Α, BC.LftLe Γ α γ := by
   rcases h with ⟨-, hdead⟩ | ⟨γ, hγ, hle, -⟩
@@ -110,7 +110,7 @@ theorem HiddenJustified.covered {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool
   · exact Or.inr ⟨γ, hγ, hle⟩
 
 /-- A justification by a live index member does not depend on the mode. -/
-theorem HiddenJustified.of_live {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool}
+theorem HiddenJustified.of_live {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool}
     {α : Option Lifetime} {γ : Option Lifetime} (hγ : γ ∈ Α) (hle : BC.LftLe Γ α γ)
     (hlive : ¬ BC.LftDead Γ γ) : HiddenJustified Γ Α allowDead α :=
   Or.inr ⟨γ, hγ, hle, hlive⟩
@@ -155,7 +155,7 @@ theorem Value.toBC_shrLoan_hidden {ℓ : LoanId} {α : Option Lifetime} {v : Val
 /-- The hidden image is below the visible one at every index
     (`Subtype-SharedLoan-Right`). -/
 theorem Value.toBC_hidden_subtype_visible {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {ℓ : LoanId} {α : Option Lifetime} {v : Value} :
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {ℓ : LoanId} {α : Option Lifetime} {v : Value} :
     BC.Subtype D Δ Γ Α (Value.shrLoan false ℓ α v).toBC
       (Value.shrLoan true ℓ α v).toBC := by
   rw [Value.toBC_shrLoan_hidden, Value.toBC_shrLoan_visible]
@@ -165,7 +165,7 @@ theorem Value.toBC_hidden_subtype_visible {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     the loan's lifetime (`Subtype-SharedLoan-Subsumed`), or when the lifetime is
     dead (`Subtype-SharedLoan-Dead-Left`). -/
 theorem Value.toBC_visible_subtype_hidden {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
     (hα : BC.LftDead Γ α ∨ ∃ γ ∈ Α, BC.LftLe Γ α γ) :
     BC.Subtype D Δ Γ Α (Value.shrLoan true ℓ α v).toBC
       (Value.shrLoan false ℓ α v).toBC := by
@@ -176,7 +176,7 @@ theorem Value.toBC_visible_subtype_hidden {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 
 /-- Hiding preserves forgettability: the side condition of
     `Forgettable-SharedLoan` only constrains visible loans. -/
-theorem Forgettable.hide {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Forgettable.hide {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
     (h : Forgettable D Δ Γ Α inside (.shrLoan true ℓ α v)) :
     Forgettable D Δ Γ Α inside (.shrLoan false ℓ α v) := by
@@ -191,7 +191,7 @@ theorem Forgettable.hide {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
 
 /-- Hiding preserves frozenness: hidden loans are exempt. -/
-theorem Value.Frozen.hide {Γ : LftCtx} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
+theorem Value.Frozen.hide {Γ : BC.LftCtx} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
     (h : (Value.shrLoan true ℓ α v).Frozen Γ) :
     (Value.shrLoan false ℓ α v).Frozen Γ :=
   ⟨Or.inl rfl, h.2⟩
@@ -207,11 +207,11 @@ theorem Write.hide_image {D : BC.DeclCtx} {Δ : TyVarCtx}
     {source target u : Value} {P : PathElems} {ℓ : LoanId} {α : Option Lifetime}
     (hread : Read source P (.shrLoan true ℓ α u))
     (hwrite : Write source P (.shrLoan false ℓ α u) target) :
-    ∀ (Γ : LftCtx) (Α : BC.LftSet), BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC :=
+    ∀ (Γ : BC.LftCtx) (Α : BC.LftSet), BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC :=
   hwrite.subtype_back hread (fun _ _ => Value.toBC_hidden_subtype_visible)
 
 /-- Hiding a shared loan at a path preserves frozenness. -/
-theorem Write.hide_frozen {Γ : LftCtx}
+theorem Write.hide_frozen {Γ : BC.LftCtx}
     {source target u : Value} {P : PathElems} {ℓ : LoanId} {α : Option Lifetime}
     (hread : Read source P (.shrLoan true ℓ α u))
     (hwrite : Write source P (.shrLoan false ℓ α u) target)
@@ -221,7 +221,7 @@ theorem Write.hide_frozen {Γ : LftCtx}
 
 /-- Hiding a shared loan at a path preserves forgettability, at any index and
     mode. -/
-theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target u : Value} {P : PathElems} {ℓ : LoanId} {α : Option Lifetime}
     {Α : BC.LftSet} {inside : Bool}
     (hread : Read source P (.shrLoan true ℓ α u))

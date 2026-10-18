@@ -114,7 +114,7 @@ theorem Declared.read {D : BC.DeclCtx} {v u : Value} {P : PathElems}
   intro Q T tag cons αs τs vs hq
   exact h (hr.append hq)
 
-theorem Declared.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Declared.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (hw : v.WellFormed D Δ Γ Α allowDead) : Declared D v := by
   intro P T tag cons αs τs vs hr
@@ -140,7 +140,7 @@ theorem FnDeclared.read {D : BC.DeclCtx} {Δ : TyVarCtx} {v u : Value} {P : Path
   intro Q f τs τ_fn τ_fn_0 hq
   exact h (hr.append hq)
 
-theorem FnDeclared.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem FnDeclared.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value} (hD : D.WellFormed)
     (hΔ : TyVarCtx.WellFormed D Δ Γ) (hw : v.WellFormed D Δ Γ Α allowDead) :
     FnDeclared D Δ v := by
@@ -888,7 +888,7 @@ private theorem list_copy_witness {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Copy preservation needs the source's raw local consistency as well as its
     instantiated layout certificate; conditional alternatives use both. -/
-theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {v v' : Value} (hD : D.WellFormed) (hc : Copy D Δ Γ v v')
     (hΔc : Δ.TypesClosed) :
     LayoutTree D Δ v → v.WeakWellFormed D Δ →
@@ -1483,7 +1483,7 @@ private theorem owners_none_of_children {v : Value}
       obtain ⟨u, hg, hi⟩ := Read.cons_iff.mp hr
       exact hc hg hi
 
-private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem copy_runtime_guards {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {v v' : Value} (h : Copy D Δ Γ v v') :
     OperandSafety.Mutable D Δ Γ v' ∧
       (∀ {P u}, Read v' P u → u.loanId = none ∧ u.mutBorrowId = none) := by
@@ -1551,7 +1551,7 @@ theorem Context.lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have he := (OperandSafety.read_leaf_self (by intro e; simp [Value.childAt]) hr).2
   cases he
 
-theorem Context.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Context.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {π : Path} {v v' : Value}
     (h : Context D Δ Γ Ω) (hr : EnvRead Ω π v) (hc : Copy D Δ Γ v v')
     (hw : v.WeakWellFormed D Δ)

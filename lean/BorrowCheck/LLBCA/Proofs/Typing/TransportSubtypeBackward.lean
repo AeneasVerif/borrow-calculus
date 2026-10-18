@@ -22,7 +22,7 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx)
 
 theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
-    {Γ Γ' : LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
+    {Γ : LftCtx} {Γ' : BC.LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
     {v : Value} {τ : BC.Value} {τs : List BC.Value}
     (hD : D.WellFormed)
     (hΛ₀ : Λ₀ ⊆ Λ)
@@ -47,7 +47,7 @@ theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
     loans and the target views frozen. Under `P` the transport runs with split
     validity: visible occurrences in `Γ.frozenOnly`, hidden ones in `Γ`. -/
 theorem transportSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
-    {Γk Γ : LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
+    {Γk : LftCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
     {v : Value} {τ : BC.Value} {τs : List BC.Value} {P : Prop}
     (hD : D.WellFormed)
     (hΛ₀ : Λ₀ ⊆ Λ)
@@ -83,7 +83,7 @@ theorem transportSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
     hard-count bounds at every dead lifetime set, exactly as in
     `transportNoHardSubtypeSequenceBackward`. -/
 theorem transportNoHardSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
-    {Γk Γ : LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
+    {Γk : LftCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
     {v : Value} {τ : BC.Value} {τs : List BC.Value} {P : Prop}
     (hD : D.WellFormed)
     (hΛ₀ : Λ₀ ⊆ Λ)
@@ -120,7 +120,7 @@ theorem transportNoHardSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
   exact Nat.le_trans hb (Nat.zero_le _)
 
 theorem transportSubtypeSequenceBackwardIn {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
+    {Γ : LLBCA.LftCtx} {Γ' : BC.LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
     {v : Value} {τ : BC.Value} {τs : List BC.Value}
     (hD : D.WellFormed)
     (hΛ₀ : Λ₀ ⊆ Λ)

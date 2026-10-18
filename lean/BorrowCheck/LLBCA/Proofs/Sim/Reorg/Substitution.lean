@@ -2342,21 +2342,22 @@ private theorem CyclicCover.substLifetimes (σ : Lifetime → Lifetime) {Γ : BC
     identified with others (investigation report, item 6). -/
 private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx} (hD : D.WellFormed)
     (σ : Lifetime → Lifetime)
-    {Γ : BC.LftCtx}
+    {Γ : LLBCA.LftCtx}
     (hcompat : LftSubstCompat σ Γ)
     {Α : BC.LftSet} {allowDead : Bool} {f : String}
     {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (h : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead)
     (hvv : (Value.fnPtr f τs τ_fn τ_fn_0).AllValidLifetimes Γ) :
     ((Value.fnPtr f τs τ_fn τ_fn_0).substLifetimes σ).WellFormed D Δ
-      (BC.LftCtx.substLifetimesTight σ Γ) (Α.image (Option.map σ))
+      (LftCtx.substLifetimesTight σ Γ) (Α.image (Option.map σ))
       allowDead := by
   obtain ⟨-, -, hv₀⟩ := hvv
   obtain ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ', heq, hsigP, hwτ, hwfs, hsym, hvalid, hmove, hforget,
     hcall, hγ, hpin, hw₀, hshape⟩ := h
   subst heq
   have hpinT := BC.SharedSubtype.substLifetimes (Δ := Δ) σ (hcompat := hcompat) hpin
-  rw [hcompat.tight_eq] at hpinT ⊢
+  rw [hcompat.tight_eq] at hpinT
+  rw [LftCtx.substLifetimesTight_eq hcompat Γ.frozenLive]
   simp only [Value.substLifetimes]
   have hliveT : ∀ a, BC.LftLive Γ a → BC.LftLive (Γ.substLifetimes σ) (σ a) :=
     fun a ha => hcompat.live_iff.mpr ha
@@ -2375,9 +2376,13 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx} (hD : D.We
     unfold BC.Value.endDeadLifetimes
     refine BC.Value.mapOptLifetimesNoLayout_mapOpt (fun α => ?_) τ
     by_cases hd : BC.LftDead Γ α
-    · rw [if_pos hd, if_pos (hcompat.dead_iff.mpr hd)]
-      rfl
-    · rw [if_neg hd, if_neg (fun h' => hd (hcompat.dead_iff.mp h'))]
+    · have hd' := hcompat.dead_iff.mpr hd
+      rw [if_pos hd]
+      simp [LftCtx.toLftCtx_substLifetimes, hd']
+    · have hd' : ¬ BC.LftDead (BC.LftCtx.substLifetimes σ Γ.toLftCtx) (α.map σ) :=
+        fun h' => hd (hcompat.dead_iff.mp h')
+      rw [if_neg hd]
+      simp [LftCtx.toLftCtx_substLifetimes, hd']
   have hendLft : ∀ κ : Option Lifetime,
       (Γ.substLifetimes σ).endLft (κ.map σ) = (Γ.endLft κ).map σ := by
     intro κ
@@ -2663,7 +2668,7 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx} (hD : D.We
         (BC.LftVarConstraint.openFree (γs₃.map some) (BC.LftVarConstraint.substLifetimes σ C₀))) =
         (τ₀.endDeadLifetimes (Γ.extend βs₀
           (BC.LftVarConstraint.openFree (βs₀.map some) C₀))).substLifetimes σ' := by
-      rw [← hctx₃, hc''.tight_eq, ← BC.Value.substLifetimes_congr τ₀
+      rw [LftCtx.toLftCtx_substLifetimes, ← hctx₃, hc''.tight_eq, ← BC.Value.substLifetimes_congr τ₀
         (fun x hx => hagree₃ x (Finset.mem_union_right _ hx))]
       rw [BC.Value.substLifetimes_eq_mapOpt, BC.Value.substLifetimes_eq_mapOpt]
       unfold BC.Value.endDeadLifetimes
@@ -2751,7 +2756,7 @@ private theorem Value.WellFormed.fnPtr_substLifetimes {Δ : TyVarCtx} (hD : D.We
 
 private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime)
-    {Γ : BC.LftCtx}
+    {Γ : LLBCA.LftCtx}
     (hcompat : LftSubstCompat σ Γ)
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
     (hfrozenLive : Γ.frozen ⊆ Γ.live)
@@ -2760,10 +2765,10 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
     {Α : BC.LftSet} {allowDead : Bool}
     {v : Value} (h : v.WellFormed D Δ Γ Α allowDead) (hval : v.AllValidLifetimes Γ) :
     (v.substLifetimes σ).WellFormed D Δ
-      (BC.LftCtx.substLifetimesTight σ Γ) (Α.image (Option.map σ)) allowDead := by
+      (LftCtx.substLifetimesTight σ Γ) (Α.image (Option.map σ)) allowDead := by
   have key : ∀ n (v : Value) (Α : BC.LftSet) (allowDead : Bool), sizeOf v < n →
       Value.AllValidLifetimes Γ v → Value.WellFormed D Δ Γ Α v allowDead →
-      Value.WellFormed D Δ (BC.LftCtx.substLifetimesTight σ Γ)
+      Value.WellFormed D Δ (LftCtx.substLifetimesTight σ Γ)
         (Α.image (Option.map σ)) (v.substLifetimes σ) allowDead
         := by
     intro n
@@ -2909,7 +2914,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
             have listKey : ∀ vs : List Value, Values.AllValidLifetimes Γ vs →
                 Values.WellFormed D Δ Γ Α vs allowDead →
                 sizeOf (Value.tuple vs) < n + 1 →
-                Values.WellFormed D Δ (BC.LftCtx.substLifetimesTight σ Γ)
+                Values.WellFormed D Δ (LftCtx.substLifetimesTight σ Γ)
                   (Α.image (Option.map σ))
                   (vs.map (Value.substLifetimes σ)) allowDead := by
               intro vs
@@ -3055,7 +3060,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               hvals⟩ := h
             have hvalues : ∀ vs : List Value, Values.AllValidLifetimes Γ vs →
                 Values.WellFormed D Δ Γ Α vs allowDead → sizeOf vs < n →
-                Values.WellFormed D Δ (BC.LftCtx.substLifetimesTight σ Γ)
+                Values.WellFormed D Δ (LftCtx.substLifetimesTight σ Γ)
                   (Α.image (Option.map σ))
                   (vs.map (Value.substLifetimes σ)) allowDead := by
               intro vs
@@ -3111,10 +3116,10 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
 
 private theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime)
-    {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    {Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
     [hcompat : LftSubstCompat σ Γ]
     (h : SharedSubtypeVT D Δ Γ v τ) :
-    SharedSubtypeVT D Δ (BC.LftCtx.substLifetimesTight σ Γ)
+    SharedSubtypeVT D Δ (LftCtx.substLifetimesTight σ Γ)
       (v.substLifetimes σ) (τ.substLifetimes σ) := by
   induction h generalizing hcompat with
   | symbolicElim hv ht hs ih =>
@@ -3319,9 +3324,10 @@ private theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
   | mutLoanRight hτ _ ih =>
       subst_vars
       have ih := ih (hcompat := inferInstance)
-      rw [BC.LftCtx.substLifetimesTight_kill σ] at ih
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
-      exact .mutLoanRight rfl ih
+      refine .mutLoanRight rfl (ih.mono ?_)
+      simp only [LftCtx.toLftCtx_kill, BC.LftCtx.substLifetimesTight_kill]
+      exact BC.Ctx.Le.refl _
   | shrLoanRight hτ _ ih =>
       subst_vars
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename]
@@ -5109,7 +5115,7 @@ private theorem Value.substLifetimes_eq_adt {σ : Lifetime → Lifetime}
     starting value. The cyclic jumps use the WF pairing of cyclic halves and
     the uniqueness of loans/borrows to recover the original stored sets. -/
 private theorem PlaceEval.substLifetimes_inv
-    (σ : Lifetime → Lifetime) {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    (σ : Lifetime → Lifetime) {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     [hcompat : LftSubstCompat σ Γ] {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) {g : Lifetime}
     {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
@@ -5284,11 +5290,11 @@ private theorem PlaceEval.substLifetimes_inv
       exact ⟨w, .fieldAdt rfl hget rfl hw⟩
 
 private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
+    {Γ : LLBCA.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
     (hcompat : LftSubstCompat σ Γ)
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
     (h : Env.WellFormedAndLive D Δ Γ Ω) :
-    Env.WellFormedAndLive D Δ (BC.LftCtx.substLifetimesTight σ Γ)
+    Env.WellFormedAndLive D Δ (LftCtx.substLifetimesTight σ Γ)
       (Ω.substLifetimes σ) := by
   refine
     { declsWf := h.declsWf
@@ -5512,10 +5518,10 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
       (h.allLive (b, v) hq)
 
 private theorem Env.AnonDroppable.substLifetimes {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
+    {Γ : LLBCA.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
     [hcompat : LftSubstCompat σ Γ]
     (h : Env.AnonDroppable D Δ Γ Ω) :
-    Env.AnonDroppable D Δ (BC.LftCtx.substLifetimesTight σ Γ)
+    Env.AnonDroppable D Δ (LftCtx.substLifetimesTight σ Γ)
       (Ω.substLifetimes σ) := by
   intro b v hmem hb
   rw [Env.bindings_substLifetimes] at hmem
@@ -5528,7 +5534,7 @@ private theorem Env.AnonDroppable.substLifetimes {Δ : TyVarCtx}
   simpa using (Forgettable.substLifetimes σ
     (inside := false) (h hq hbinder))
 
-private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
+private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hfrozen : Γ.frozen ⊆ Γ'.frozen)
     (hDeadBack : ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
@@ -5656,14 +5662,14 @@ private theorem allFrozen_freeze {Γ : BC.LftCtx} {τ : BC.Value}
 /-- Freezing transports the complete strict environment invariant, including
     the concretization's frozen-context forget constraints. It imposes no
     droppability requirement on held argument values. -/
-theorem Env.WellFormedAndLive.freeze {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+theorem Env.WellFormedAndLive.freeze {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     (h : Env.WellFormedAndLive D Δ Γ Ω) :
     Env.WellFormedAndLive D Δ Γ.freeze Ω := by
   have hΓ : BC.Ctx.Le Γ Γ.freeze :=
     ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
   have hfr : Γ.frozen ⊆ Γ.freeze.frozen :=
     fun _ ha => Finset.mem_union_right _ ha
-  have hle : Γ.Le Γ.freeze := ⟨fun _ ha => ha, hfr, fun _ _ ha => hΓ.lftLe ha⟩
+  have hle : Γ.toLftCtx.Le Γ.freeze := ⟨fun _ ha => ha, hfr, fun _ _ ha => hΓ.lftLe ha⟩
   have hdead : ∀ α, BC.LftDead Γ.freeze α → BC.LftDead Γ α := by
     intro α hd
     cases hd with
@@ -5680,7 +5686,7 @@ theorem Env.WellFormedAndLive.freeze {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   exact h.mono hΓ hfr (fun _ hd => hdead _ hd) (fun _ ha => ha)
     (fun ht => allFrozen_freeze (h.tyVarsWf.frozen ht)) hforget
 
-theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
+theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hfrozen : Γ.frozen ⊆ Γ'.frozen)
     (hDeadBack : ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
@@ -5746,11 +5752,11 @@ private theorem Env.ClosedCycles.substLifetimes
     only thing they need of `σ` is `LftSubstCompat`, and the tight image of `Γ`
     agrees with `LftCtx.substLifetimes σ Γ` under exactly that hypothesis. -/
 theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
+    {Γ : LLBCA.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
     (hcompat : LftSubstCompat σ Γ)
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
-    Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) []
+    Env.SimInvariant D Δ (LftCtx.substLifetimes σ Γ) []
       (Ω.substLifetimes σ) := by
   /- **The frozen lifetimes are carried through.** The tight image keeps the
      `σ`-image of a frozen lifetime frozen: it is in `σ '' Γ.frozen` by
@@ -5780,7 +5786,7 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
     change Value.AllValidLifetimes _ (Value.eraseHiddenLoanLifetimes _).eraseCyclicSets
     rw [Value.eraseHidden_substLifetimes, Value.eraseCyclicSets_substLifetimes]
     exact Value.AllValidLifetimes.substLive hlive (hinv.core.outerFrozen q hq)
-  rw [← BC.LftCtx.substLifetimesTight_eq hcompat hfrozenLive]
+  rw [← LftCtx.substLifetimesTight_eq hcompat hfrozenLive]
   have hbound : (Ω.substLifetimes σ).BorrowBound (fun a b => BorrowDep Ω a b 0) :=
     Env.BorrowBound.substLifetimes Ω.borrowBound_self σ
   exact ⟨⟨Env.WellFormedAndLive.substLifetimes

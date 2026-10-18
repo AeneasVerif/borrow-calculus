@@ -879,7 +879,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.cons_source_head
       simp only [sharedAdtHead, Bool.false_eq_true] at hh
 
 theorem SharedSubtypeVT.adt_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
     {τs τs' : List BC.Value} {vs : List Value}

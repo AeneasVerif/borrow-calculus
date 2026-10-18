@@ -116,7 +116,7 @@ theorem consAnon_var_frozen {Γ : BC.LftCtx} {Ω : Env} {v : Value}
 /-- Actual moves preserve original payload provenance in both the residual
 environment and the selected value, which remains held at the endpoint. -/
 theorem move_operand_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (h : EvalOp D Δ Γ Ω (.move p) v Ω') :

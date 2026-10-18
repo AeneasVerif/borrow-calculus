@@ -40,7 +40,7 @@ open BorrowCheck.BC (LftCtx LftLive LftLe)
     shared-loan set: reading into `v` resets that set at every borrow and grows
     it at every visible shared loan, so no fixed index describes a loan found at
     an arbitrary depth. -/
-def Value.MutLoanLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
+def Value.MutLoanLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v : Value) : Prop :=
   ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value},
     Read v Q (.mutLoan vis ℓ α₀ α τ_f τs) →
@@ -237,7 +237,7 @@ theorem Env.WellFormedAndLive.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx}
   allLive := h.allLive
 
 private theorem Env.virtualBottomForgettable_of_bindingsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env}
+    {Γ : LLBCA.LftCtx} {Ω : Env}
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅)
     {π : Path} {v : Value} {τ : BC.Value}
     (hread : EnvRead Ω π (.bot (some v) τ)) :
@@ -315,7 +315,7 @@ at the same path is already a contradiction. -/
 
 namespace Env.WellFormed
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
   {allowDead : Bool}
 
 /-- Mutable loans are unique per loan id, irrespective of visibility. -/
@@ -716,11 +716,11 @@ theorem Env.CyclicPairsSameFrame.envWrite₂ {D : BC.DeclCtx} {Δ : TyVarCtx}
     whose concrete lifetime dies), so that the ending never needs a give-back
     fact inside it. The second option is used when ending the fresh lifetime of
     `Eval-CallPtr-Body-Return`, where caller memory need not be endable. -/
-def Env.EndableOrNoHard (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
+def Env.EndableOrNoHard (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ {x : String} {v : Value},
     (.named x, v) ∈ Ω.curFrame.bindings → v.Endable D Δ Γ ∨ v.NoHardPendingIn Γ
 
-theorem Endable.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+theorem Endable.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Endable D Δ Γ Ω) : Env.EndableOrNoHard D Δ Γ Ω :=
   fun hmem => Or.inl (h hmem)
 
@@ -743,7 +743,7 @@ theorem Endable.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     from `Env.ClosedCycles`, which the phase then drops, and it is what
     `outerFrozen` needs to survive `ReorgEnd-CyclicMutableBorrow` — see
     `Env.ReorgInvariant.restore_cyclicMutBorrow_at`. -/
-structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
     (Alpha : Finset Lifetime) (Ω'_r : BC.Env) (Ω : Env) : Prop where
   /-- Killing the predecessors of `Α` preserves every frozen lifetime of `Γ`. -/
   group : BC.EndableLifetimeCtx Γ Alpha
@@ -814,7 +814,7 @@ theorem Env.WellFormed.wellFormed_read {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hroot.read hinner
 
 theorem Env.AllValidLifetimes.read
-    {Γ : LftCtx} {Ω : Env}
+    {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.AllValidLifetimes Γ Ω)
     {π : Path} {v : Value} (hread : EnvRead Ω π v) :
     v.AllValidLifetimes Γ := by
@@ -847,7 +847,7 @@ def WellFormedVal (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 
 /-- Strong lifetime validity forbids an SB for a shared loan at the empty lifetime. -/
 theorem Env.WellFormedAndLive.no_sharedBorrow_for_emptyLoan
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {v : Value}
     (hinv : Env.WellFormedAndLive D Δ Γ Ω) (hl : EnvRead Ω π_l (.shrLoan vis ℓ none v)) :
     ∀ {π_b : Path} {α₀ : Lifetime} {τ₀ : BC.Value}

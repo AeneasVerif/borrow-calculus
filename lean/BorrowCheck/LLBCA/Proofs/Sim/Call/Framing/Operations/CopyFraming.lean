@@ -9,19 +9,23 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 namespace BorrowCheck.LLBCA.Call
 
 /-- A proof-local context for selecting copies. Runtime liveness and ordering
-are unchanged; opaque payloads are checked against the original frozen set. -/
-def copyContext (Γ₀ Γ : BC.LftCtx) (hf : Γ₀.frozen ⊆ Γ.frozen) : BC.LftCtx where
+are unchanged; opaque payloads are checked against the original frozen set. The
+ambient ghosts are kept (PROVISIONAL ghost choice, to be settled in WP8). -/
+def copyContext (Γ₀ : BC.LftCtx) (Γ : LLBCA.LftCtx) (hf : Γ₀.frozen ⊆ Γ.frozen) :
+    LLBCA.LftCtx where
   live := Γ.live
   frozen := Γ₀.frozen
   constraints := Γ.constraints
   frozenLive := fun _ ha => Γ.frozenLive (hf ha)
   liveValid := Γ.liveValid
+  ghosts := Γ.ghosts
+  ghostsLive := Γ.ghostsLive
 
-theorem copyContext_to_ambient {Γ₀ Γ : BC.LftCtx} (hf : Γ₀.frozen ⊆ Γ.frozen) :
+theorem copyContext_to_ambient {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} (hf : Γ₀.frozen ⊆ Γ.frozen) :
     BC.Ctx.Le (copyContext Γ₀ Γ hf) Γ :=
   ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
 
-theorem ambient_to_copyContext {Γ₀ Γ : BC.LftCtx} (hf : Γ₀.frozen ⊆ Γ.frozen) :
+theorem ambient_to_copyContext {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} (hf : Γ₀.frozen ⊆ Γ.frozen) :
     BC.Ctx.Le Γ (copyContext Γ₀ Γ hf) :=
   ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
 
@@ -43,7 +47,7 @@ private theorem live_order_transport {Γ₀ Γ : BC.LftCtx}
       exact (hd.not_live hl).elim
 
 theorem tyVars_copyContext {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} (hf : Γ₀.frozen ⊆ Γ.frozen)
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (h : TyVarCtx.WellFormed D Δ Γ₀) :
     TyVarCtx.WellFormed D Δ (copyContext Γ₀ Γ hf) := by
@@ -63,7 +67,7 @@ theorem tyVars_copyContext {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨τ, ht, hf.mono hfr⟩)
 
 /-- Copy depends on semantic lifetime order, not on the frozen-set field. -/
-theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
+theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
     {v v' : Value} (hΓ : BC.Ctx.Le Γ Γ') (hlive : Γ.live ⊆ Γ'.live)
     (h : Copy D Δ Γ v v') :
     Copy D Δ Γ' v v' := by
@@ -92,7 +96,7 @@ provenance. The existing copy construction runs in `copyContext`, then its
 operational derivation and full counted environment return to ambient Γ.
 No caller-frame frozen condition is required in the auxiliary context. -/
 theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ρ : Path} {v : Value} {τ τ' : BC.Value}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {ρ : Path} {v : Value} {τ τ' : BC.Value}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
@@ -140,7 +144,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Held operand copying selects the original-provenance witness and leaves
 the environment literally unchanged, including every caller frame. -/
 theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {held : List Value} {Ω : Env}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {held : List Value} {Ω : Env}
     {p : BC.Place} {τ τ' : BC.Value} {π : BC.Path}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
@@ -173,7 +177,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- The actual body-context constructor supplies both contextual inputs to
 framed copying, for arbitrary source context, substitution and held values. -/
 theorem opCopy_sim_held_liftContext {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Ξ : BC.LftCtx} {σ : Lifetime → Lifetime} {held : List Value} {Ω : Env}
+    {Γ₀ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {σ : Lifetime → Lifetime} {held : List Value} {Ω : Env}
     {p : BC.Place} {τ τ' : BC.Value} {π : BC.Path}
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hinv : Env.SimInvariant D Δ (liftContext Γ₀ Ξ σ) held Ω)

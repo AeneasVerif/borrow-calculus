@@ -23,7 +23,7 @@ theorem List.set_getElem_self {α : Type} (xs : List α)
           have hiTail : i < tail.length := by simpa using hi
           exact congrArg (List.cons head) (ih i hiTail)
 
-private theorem Values.AllValidLifetimes.set {Γ : LftCtx}
+private theorem Values.AllValidLifetimes.set {Γ : BC.LftCtx}
     {vs : List Value} {i : Nat} {v : Value}
     (hall : Values.AllValidLifetimes Γ vs)
     (hi : i < vs.length)
@@ -51,7 +51,7 @@ theorem Values.WellFormed.set {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       | succ i =>
           exact ⟨hwf.1, ih hwf.2 (by simpa using hi)⟩
 
-theorem Value.AllValidLifetimes.write {Γ : LftCtx} {w w' nt : Value}
+theorem Value.AllValidLifetimes.write {Γ : BC.LftCtx} {w w' nt : Value}
     {P : PathElems}
     (hal : Value.AllValidLifetimes Γ w)
     (hw : Write w P nt w')
@@ -795,7 +795,7 @@ theorem place_mut_read {Ω : Env} {π : Path} {v root : Value}
     (h : Env.MutablePath Ω π v) (hl : Ω.lookup π.pos = some root) :
     MutRead root π.projs v := h root hl
 
-theorem Place.findVarPos_of_closed {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+theorem Place.findVarPos_of_closed {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : Path} (h : Place Γ Ω p .mut v π)
     (hclosed : Env.ClosedCycles Ω) : Ω.findVarPos p.var = some π.pos := by
   cases h with
@@ -1207,7 +1207,7 @@ theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
       (consAnon_envRead_succ).mpr
         ((EnvWrite.read_disjoint hwrite hdisjoint).mpr hread)⟩
 
-theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env}
+theorem PlaceEval.reloc_out {Γ : BC.LftCtx} {Ω Ω' : Env}
     {v w : Value} {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v)
@@ -1844,7 +1844,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     overwritten. Because the place path mentions no `cycle` step, no cyclic
     mutable loan can be separated from its borrow: the loan either stays inside
     the moved value together with its borrow, or stays put together with it. -/
-theorem Env.ClosedCycles.movePlace {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
+theorem Env.ClosedCycles.movePlace {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place}
     {v nv : Value} {π : Path}
     (hclosed : Env.ClosedCycles Ω)
     (hpl : Place Γ Ω p .mut v π)

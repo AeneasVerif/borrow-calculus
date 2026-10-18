@@ -34,7 +34,7 @@ the value being given back. The environment's closedness at entry establishes
 local closedness of each Var payload, which is maintained during cleanup;
 whole-environment closedness is re-established later. -/
 theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
@@ -128,7 +128,7 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
 /-- The regular entry: BC's own `Reorg-EndLifetimes` premise makes every named
     binding endable. -/
 theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)

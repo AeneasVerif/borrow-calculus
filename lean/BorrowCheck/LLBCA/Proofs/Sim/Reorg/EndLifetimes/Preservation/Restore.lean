@@ -68,7 +68,7 @@ private theorem subset_accumulatedLoanSet
   exact foldSubset (vs.take i) Λ
 
 theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
     {source target : Value} {τs : List BC.Value}
     (hwf : source.WellFormed D Δ Γ Α allowDead)
     (hseq : subtypedValSequence D Δ Γ Α Λ source τs target) :
@@ -279,7 +279,7 @@ private theorem BC.LftCtx.killSet_kill_pending
     permissive mode because that is what `transportSubtypeSequenceBackward`
     concludes at, and `Env.ReorgInvariant` runs at that mode anyway. -/
 def RestoredSequenceAt
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : BC.LftCtx)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Γ' : BC.LftCtx)
     (Ω : Env) (Α : BC.LftSet) (source : Value)
     (τ_f : BC.Value) (τs : List BC.Value) : Prop :=
   ∃ value : Value,
@@ -297,7 +297,7 @@ def RestoredSequenceAt
     index. It is definitionally `∃ Α, RestoredSequenceAt … Α …`, so an existing
     destructuring of the six fields under one extra binder is unchanged. -/
 def RestoredSequence
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : BC.LftCtx)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Γ' : BC.LftCtx)
     (Ω : Env) (source : Value)
     (τ_f : BC.Value) (τs : List BC.Value) : Prop :=
   ∃ Α : BC.LftSet, RestoredSequenceAt D Δ Γ Γ' Ω Α source τ_f τs
@@ -370,7 +370,7 @@ theorem EnvRead.mutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
     well-formedness descent reaches at the loan's own path, `Env.alphaAt`, which
     is exactly the index a write at that path will ask about. -/
 theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime}
@@ -437,7 +437,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
 
 /-- The index-existential form of `Env.ReorgInvariant.restore_mutBorrow_at`. -/
 theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime}
@@ -459,14 +459,14 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, _, hrestored⟩
 
 private theorem Env.ReorgInvariant.restore_virtualMutLoan_at_of_kill_eq {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π : Path} {α₀ α : Lifetime}
     {v : Value} {τ_f : BC.Value} {τs : List BC.Value}
     (hread : EnvRead Ω π
       (.virtualMutLoan α₀ α v τ_f τs))
-    (hkill : (Γ.killSet Alpha).kill (some α₀) = Γ.killSet Alpha) :
+    (hkill : (Γ.killSet Alpha).toLftCtx.kill (some α₀) = (Γ.killSet Alpha).toLftCtx) :
     RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω
       (Ω.alphaAt (Γ.killSet Alpha) π) v τ_f τs := by
   have hwf :=
@@ -503,7 +503,7 @@ private theorem Env.ReorgInvariant.restore_virtualMutLoan_at_of_kill_eq {Δ : Ty
 
 /-- The deterministic form of `Env.ReorgInvariant.restore_virtualMutLoan`. -/
 theorem Env.ReorgInvariant.restore_virtualMutLoan_at {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π : Path} {α₀ α : Lifetime}
@@ -517,7 +517,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_at {Δ : TyVarCtx}
 
 /-- Target-death form, also covering predecessors outside the original seeds. -/
 theorem Env.ReorgInvariant.restore_virtualMutLoan_at_dead {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π : Path} {α₀ α : Lifetime}
@@ -531,7 +531,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_at_dead {Δ : TyVarCtx}
 /-- The index-existential form of
     `Env.ReorgInvariant.restore_virtualMutLoan_at`. -/
 theorem Env.ReorgInvariant.restore_virtualMutLoan {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π : Path} {α₀ α : Lifetime}
@@ -543,7 +543,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan {Δ : TyVarCtx}
   ⟨_, hinv.restore_virtualMutLoan_at hread hα₀⟩
 
 theorem Env.ReorgInvariant.restore_virtualMutLoan_dead {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π : Path} {α₀ α : Lifetime}
@@ -556,7 +556,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_dead {Δ : TyVarCtx}
 /-- Restore an ordinary borrow's actual no-hard current at its partner loan's
     observer index, retaining exact sequence and linkage guarantees. -/
 theorem Env.ReorgInvariant.restore_mutBorrow_at_noHard {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime}
@@ -601,7 +601,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at_noHard {Δ : TyVarCtx}
 /-- The virtual-loan hard-ending caller already supplies this no-hard current
     certificate; its original and checking lifetime contexts stay separate. -/
 theorem Env.ReorgInvariant.restore_virtualMutLoan_at_dead_noHard {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π : Path} {α₀ α : Lifetime} {v : Value} {τ_f : BC.Value} {τs : List BC.Value}

@@ -202,7 +202,7 @@ theorem envAccess_subst {σ : BC.Subst} {Ξ Γ : BC.LftCtx}
       · rw [substEnv_lookup, hl]
         rfl
 
-theorem envAccess_subst_lift {σ : BC.Subst} {Ξ Γ : BC.LftCtx}
+theorem envAccess_subst_lift {σ : BC.Subst} {Ξ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {Ω : BC.Env} {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ (liftContext Γ Ξ σ.applyLft))
     (h : BC.EnvAccess Ξ Ω p k τ π) :

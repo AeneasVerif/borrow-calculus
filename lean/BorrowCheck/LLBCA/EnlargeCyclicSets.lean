@@ -7,14 +7,13 @@ public import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx)
 
 /-- One step of `Γ ⊢ Ω ≈_cyclic Ω'`: replace the set `Α_c` stored in both halves of a
     cyclic pair by a larger set of valid lifetimes. The contents are unchanged, so
     neither the BC view nor the LLBC view of the environment changes. -/
 @[rules "LLBCα rules for enlarging cyclic sets (without reflexivity and transitivity)",
   "EnlargeCyclicSets", typst "jenlargecyc" [true, true, true]]
-inductive DirectEnlargeCyclicSets (Γ : LftCtx) (Ω Ω' : Env) : Prop where
+inductive DirectEnlargeCyclicSets (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop where
   /-- EnlargeCyclicSets-Mutable -/
   | mutable : ∀ {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
       {Α_c Α'_c : BC.LftSet} {α β : Option Lifetime}
@@ -42,7 +41,7 @@ inductive DirectEnlargeCyclicSets (Γ : LftCtx) (Ω Ω' : Env) : Prop where
     transitivity as rules of the judgement; here the judgement is the
     reflexive-transitive closure of the direct rules above. -/
 @[typst "jenlargecyc" [true, true, true]]
-def EnlargeCyclicSets (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
+def EnlargeCyclicSets (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   Relation.ReflTransGen (DirectEnlargeCyclicSets Γ) Ω Ω'
 
 attribute [docRule "Mutable"] DirectEnlargeCyclicSets.mutable

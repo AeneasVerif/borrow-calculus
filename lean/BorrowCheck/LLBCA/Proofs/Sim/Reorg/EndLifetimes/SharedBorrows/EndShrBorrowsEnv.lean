@@ -474,7 +474,7 @@ private theorem Values.eraseCyclicSets_endHardShrBorrows (Ξ : BC.LftCtx) :
 end
 
 private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
     {allowDead : Bool} {v : Value}
     (hD : D.WellFormed)
     (hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
@@ -539,7 +539,7 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
         simp only [Value.Endable] at hend ⊢
         exact Values.Endable.of_get (fun i hi => by
           have hiSource : i < vs.length := by simpa using hi
-          simpa only [List.getElem_map] using
+          simpa only [List.getElem_map, LftCtx.toLftCtx_killSet] using
             ih (sizeOf vs[i]) (by
               have hlt := Value.getElem_size_lt vs i hiSource
               omega)
@@ -623,7 +623,7 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
                 rfl
 
 private theorem Env.SharedTransform.endHardShrBorrows {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ξ : BC.LftCtx} {allowDead : Bool}
+    {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {allowDead : Bool}
     (hdead : ∀ α, ¬ BC.LftLive Ξ α → BC.LftDead Γ (some α))
     {Ω : Env} (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω) :
@@ -673,7 +673,7 @@ private theorem Env.SharedTransform.endHardShrBorrows {Δ : TyVarCtx}
     shared borrows are ended: `Value.endHardShrBorrows` only ever moves a value
     *down* the BC subtyping order. -/
 private theorem endHardShrBorrows_hasType {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α → BC.LftDead (Γ.killSet Alpha) (some α))
@@ -1179,7 +1179,7 @@ theorem Values.NoHardPendingIn.endHardShrBorrows {Γ Ξ : BC.LftCtx} :
 end
 
 theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hendTarget : BC.Env.EndLifetimes D (Γ.killSet Alpha)

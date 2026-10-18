@@ -381,6 +381,10 @@ partial def ppTypst (e : Expr) : TypstM String := do
     if fn == `BorrowCheck.BC.LftVar.free || fn == `BorrowCheck.BC.LftVar.ofOpt ||
         fn == `BorrowCheck.BC.LftVar.bound then
       return (← ppTypst args[args.size - 1]!)
+    -- The reference also writes `Γ` for the underlying BC lifetime context of an
+    -- LLBCα lifetime context `Γ`.
+    if fn == `BorrowCheck.LLBCA.LftCtx.toLftCtx && args.size == 1 then
+      return (← ppTypst args[0]!)
     -- The coercion of an optional free lifetime (or of a list of them) into the
     -- lifetimes of a type is elaborated as a monadic lift
     -- `do let a ← x; pure (LftVar.free a)`, which is equally implicit.

@@ -12,7 +12,7 @@ namespace BorrowCheck.LLBCA
 /-- Source containment and uniqueness localize the existing typed cyclic
     partner to the same complete binding. No reverse target guard is assumed. -/
 theorem Env.WellFormed.cyclicPairs_of_closed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {i : Nat} {v : Value}
     (hwf : Env.WellFormed D Δ Γ Ω) (hclosed : Env.ClosedCycles Ω)
     (hlook : Ω.lookup i = some v) : CyclicPairs D Δ Γ v := by
@@ -80,7 +80,7 @@ private theorem pairs_reserved_envRead
 /-- Cyclic linkage preservation from target local WF, including retained-current
     forgettability, and target-local forward pair checks. -/
 theorem Env.CyclicRepr.wellFormed_of_currentForget
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
     (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
@@ -190,7 +190,7 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
 
 /-- Target local WF already supplies every retained CRL current's Forget fact. -/
 theorem Env.CyclicRepr.wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
     (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
@@ -200,7 +200,7 @@ theorem Env.CyclicRepr.wellFormed
 /-- A checked cyclic root replacement supplies pair checks for the changed
     binding; source closed-cycle containment supplies them for every other one. -/
 theorem CyclicPairs.update_bindings
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {i : Nat} {b : Binder} {v w : Value}
     (hwf : Env.WellFormed D Δ Γ Ω) (hc : Env.ClosedCycles Ω)
     (hget : Ω.bindings[i]? = some (b, v)) (hp : CyclicPairs D Δ Γ w) :

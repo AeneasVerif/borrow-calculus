@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.ToBC
 namespace BorrowCheck.LLBCA
 
 theorem Value.sharedCore_toBC
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool} {v : Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool} {v : Value}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow) :
     BC.SharedSubtype D Δ.toBC Γ (v.sharedCore D) v.toBC := by
   cases v with
@@ -220,7 +220,7 @@ decreasing_by
       omega
 
 theorem Value.sharedCore_shared
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v : Value)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (v : Value)
     {Α : BC.LftSet} {allow : Bool} (hw : v.WellFormed D Δ Γ Α allow) :
     SharedSubtypeVT D Δ Γ v (v.sharedCore D) := by
   cases v with
@@ -447,7 +447,7 @@ theorem Value.coreChild_sharedCore {v c : Value} (h : v.coreChild = some c) :
   next => cases h
 
 /-- The child of a transparent wrapper is well formed. -/
-theorem Value.coreChild_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.coreChild_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {v c : Value}
     (h : v.coreChild = some c) (hw : v.WellFormed D Δ Γ Α allow) :
     ∃ Α' allow', c.WellFormed D Δ Γ Α' allow' := by
@@ -464,9 +464,9 @@ theorem Value.coreChild_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
 /-- Every shared view of a value well formed in a smaller context is bounded
     by its shared core. -/
 theorem SharedSubtypeVT.toSharedCore_le
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {v : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ v τ)
-    (hD : D.WellFormed) {Γ₀ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    (hD : D.WellFormed) {Γ₀ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
     (hw : v.WellFormed D Δ Γ₀ Α allow) (hΓ : BC.Ctx.Le Γ₀ Γ) :
     BC.SharedSubtype D Δ.toBC Γ (v.sharedCore D) τ := by
   induction h generalizing Γ₀ Α allow with
@@ -662,7 +662,7 @@ theorem SharedSubtypeVT.toSharedCore_le
 
 /-- Every shared view of a well-formed value is bounded by its shared core. -/
 theorem SharedSubtypeVT.toSharedCore
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {v : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ v τ)
     (hD : D.WellFormed) {Α : BC.LftSet} {allow : Bool}
     (hw : v.WellFormed D Δ Γ Α allow) :
@@ -671,7 +671,7 @@ theorem SharedSubtypeVT.toSharedCore
 
 /-- A shared view of a transparent wrapper is a shared view of its child. -/
 theorem SharedSubtypeVT.coreChild_skip
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {v c : Value} {τ : BC.Value} (hD : D.WellFormed) (hc : v.coreChild = some c)
     (hw : v.WellFormed D Δ Γ Α allow) (hs : SharedSubtypeVT D Δ Γ v τ) :
     SharedSubtypeVT D Δ Γ c τ := by

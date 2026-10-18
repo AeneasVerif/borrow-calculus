@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA.Call
     place grammar has no operand evaluation or intermediate environment, and
     coverage uses literal membership, including singleton literal types. -/
 theorem switch_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
-    {Γ Ξ : BC.LftCtx} {σ : BC.Subst} {Ω : BC.Env} {p : BC.Place} {π : BC.Path}
+    {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {σ : BC.Subst} {Ω : BC.Env} {p : BC.Place} {π : BC.Path}
     {τ_lit : BC.Value} {branches : BC.PartialMap BC.Literal.Val BC.Block}
     {fallback : Option BC.Block} {Out : Set BC.Outcome}
     (ha : BC.EnvAccess (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)

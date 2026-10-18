@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.AccessPullback
 namespace BorrowCheck.LLBCA.Call
 
 theorem prepare_initial_access_supported
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {π_b : Path} {ℓ : LoanId} {Q : Projs} {α₀ : Lifetime}
     {α : Option Lifetime} {τ₀ σ : BC.Value} {Pi : BC.PathElems}
     {T : String} {αs : List (Option Lifetime)} {τs : List BC.Value}

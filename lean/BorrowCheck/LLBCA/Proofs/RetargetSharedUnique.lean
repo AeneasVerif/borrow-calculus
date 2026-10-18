@@ -60,7 +60,7 @@ private theorem loanSet_subset_tuple_of_mem
   simp only [Value.loanSet, List.mem_toFinset] at hℓ ⊢
   exact Values.loans_of_mem hv hℓ
 
-private theorem alpha_le_of_subset {Γ : LftCtx} {Α Α' : BC.LftSet}
+private theorem alpha_le_of_subset {Γ : BC.LftCtx} {Α Α' : BC.LftSet}
     (hΑ : Α ⊆ Α') : ∀ β ∈ Α, ∃ γ ∈ Α', BC.LftLe Γ β γ :=
   fun β hβ => ⟨β, hΑ hβ, .refl rfl⟩
 
@@ -72,7 +72,7 @@ private theorem alpha_le_of_subset {Γ : LftCtx} {Α Α' : BC.LftSet}
     It is what lets an `Α`-agnostic judgement such as `SubtypeSteps`, whose
     individual steps carry unrelated indices, be combined with a
     well-formedness hypothesis at a *third* index: relax both to the union. -/
-theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α Α' : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v') (hΑ : Α ⊆ Α') :
     Subtype D Δ Γ Α' Λ v v' := by
@@ -288,7 +288,7 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
   case cyclicMutBorrow => intros; trivial
 
 /-- `subtypedValSequence` is monotone in the enclosing shared-loan set. -/
-theorem subtypedValSequence.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
+theorem subtypedValSequence.mono_alpha {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α Α' : BC.LftSet} {Λ : Finset LoanId} {v v_f : Value} {τs : List BC.Value}
     (h : subtypedValSequence D Δ Γ Α Λ v τs v_f) (hΑ : Α ⊆ Α') :
     subtypedValSequence D Δ Γ Α' Λ v τs v_f := by
@@ -364,7 +364,7 @@ theorem SubtypeSteps.sharedSubtype {Δ : TyVarCtx}
   h.sharedSubtype_true hD (hwf.imp fun _ hw => hw.to_allowDead) hshared
 
 theorem PlaceEval.rebase
-    {Γ : LftCtx} {Ω : Env}
+    {Γ : BC.LftCtx} {Ω : Env}
     {π π' : Path} {v v' : Value}
     {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π')
@@ -433,7 +433,7 @@ theorem PlaceEval.rebase
       exact ⟨ρ', .fieldAdt hv hlookup hP hinner⟩
 
 theorem PlaceEval.outputEnvRead
-    {Γ : LftCtx} {Ω : Env}
+    {Γ : BC.LftCtx} {Ω : Env}
     {π π' ρ : Path} {v v' : Value}
     {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π')
@@ -511,7 +511,7 @@ theorem PlaceEval.outputEnvRead
         (Read.fieldAdt rfl hlookup rfl (Read.base rfl rfl)))
 
 structure Value.SharedLoanTargets
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {v_inner : Value},
     Read source Q (.shrLoan vis ℓ α v_inner) →
@@ -524,7 +524,7 @@ structure Value.SharedLoanTargets
       SubtypeSteps D Δ Γ v_inner v'_inner
 
 structure Value.SharedBorrowOrigins
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {τ₀ : BC.Value}
     {β : Option Lifetime} {τ' : BC.Value},
@@ -536,13 +536,13 @@ structure Value.SharedBorrowOrigins
       BC.SharedSubtype D Δ.toBC Γ τ τ'
 
 private theorem Value.SharedBorrowOrigins.refl {Δ : TyVarCtx}
-    {Γ : LftCtx} {v : Value} :
+    {Γ : BC.LftCtx} {v : Value} :
     v.SharedBorrowOrigins D Δ Γ v := by
   constructor
   intro Q ℓ α₀ τ₀ β τ hread
   exact ⟨Q, β, τ, hread, rfl, .refl rfl, .refl rfl⟩
 
-private theorem Value.SharedBorrowOrigins.loanLeft {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Value.SharedBorrowOrigins.loanLeft {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source child target : Value}
     (h : child.SharedBorrowOrigins D Δ Γ target)
     (hc : source.childAt .loan = some child) :
@@ -553,7 +553,7 @@ private theorem Value.SharedBorrowOrigins.loanLeft {Δ : TyVarCtx} {Γ : LftCtx}
   exact ⟨.loan :: Q₀, α, τ, Read.cons_iff.mpr ⟨child, hc, hr₀⟩,
     by simpa [PathElems.branches, List.filterMap_cons, PathElem.branch?] using hb, hl, hs⟩
 
-private theorem Value.SharedBorrowOrigins.loanRight {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Value.SharedBorrowOrigins.loanRight {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source child target : Value}
     (h : source.SharedBorrowOrigins D Δ Γ child)
     (hn : ∀ ℓ α₀ p β f, target ≠ .shrBorrow ℓ α₀ p β f)
@@ -571,7 +571,7 @@ private theorem Value.SharedBorrowOrigins.loanRight {Δ : TyVarCtx} {Γ : LftCtx
         by simpa [PathElems.branches, List.filterMap_cons, PathElem.branch?] using hb, hl, hs⟩
 
 private theorem Value.SharedBorrowOrigins.trans {Δ : TyVarCtx}
-    {Γ : LftCtx} {v₀ v₁ v₂ : Value}
+    {Γ : BC.LftCtx} {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.SharedBorrowOrigins D Δ Γ v₁)
     (h₁₂ : v₁.SharedBorrowOrigins D Δ Γ v₂) :
     v₀.SharedBorrowOrigins D Δ Γ v₂ := by
@@ -589,7 +589,7 @@ private theorem Value.SharedBorrowOrigins.trans {Δ : TyVarCtx}
     .transRule hsub₀₁ hsub₁₂⟩
 
 theorem Value.SharedBorrowOrigins.chain {Δ : TyVarCtx}
-    {Γ : LftCtx}
+    {Γ : BC.LftCtx}
     {vl : List Value} {n : Nat}
     {source target : Value}
     (hfirst : vl[0]? = some source)
@@ -620,14 +620,14 @@ theorem Value.SharedBorrowOrigins.chain {Δ : TyVarCtx}
   exact hresult
 
 private theorem Value.SharedLoanTargets.refl {Δ : TyVarCtx}
-    {Γ : LftCtx} {v : Value} :
+    {Γ : BC.LftCtx} {v : Value} :
     v.SharedLoanTargets D Δ Γ v := by
   constructor
   intro Q vis ℓ α v_inner hread husable
   exact ⟨Q, vis, α, v_inner, hread, rfl,
     .refl rfl, .refl⟩
 
-private theorem Value.SharedLoanTargets.loanRight {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Value.SharedLoanTargets.loanRight {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source child target : Value}
     (h : child.SharedLoanTargets D Δ Γ target)
     (hn : ∀ vis ℓ α v, source ≠ .shrLoan vis ℓ α v)
@@ -644,7 +644,7 @@ private theorem Value.SharedLoanTargets.loanRight {Δ : TyVarCtx} {Γ : LftCtx}
       exact ⟨Q', vis', β, v', hr',
         by simpa [PathElems.branches, List.filterMap_cons, PathElem.branch?] using hb, hl, hs⟩
 
-private theorem Value.SharedLoanTargets.loanLeft {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Value.SharedLoanTargets.loanLeft {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source child target : Value}
     (h : source.SharedLoanTargets D Δ Γ child)
     (hc : target.childAt .loan = some child) :
@@ -656,7 +656,7 @@ private theorem Value.SharedLoanTargets.loanLeft {Δ : TyVarCtx} {Γ : LftCtx}
     by simpa [PathElems.branches, List.filterMap_cons, PathElem.branch?] using hb, hl, hs⟩
 
 private theorem Value.SharedLoanTargets.trans {Δ : TyVarCtx}
-    {Γ : LftCtx} {v₀ v₁ v₂ : Value}
+    {Γ : BC.LftCtx} {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.SharedLoanTargets D Δ Γ v₁)
     (h₁₂ : v₁.SharedLoanTargets D Δ Γ v₂) :
     v₀.SharedLoanTargets D Δ Γ v₂ := by
@@ -673,7 +673,7 @@ private theorem Value.SharedLoanTargets.trans {Δ : TyVarCtx}
     .trans hαβ hβγ, .trans hsteps₀₁ hsteps₁₂⟩
 
 theorem Value.SharedLoanTargets.chain {Δ : TyVarCtx}
-    {Γ : LftCtx} {vl : List Value} {n : Nat}
+    {Γ : BC.LftCtx} {vl : List Value} {n : Nat}
     {source target : Value}
     (hfirst : vl[0]? = some source)
     (hlast : vl[n]? = some target)
@@ -1497,7 +1497,7 @@ private theorem Read.sharedLoan_mem_loanSet
   simpa [Value.loanSet] using hmem
 
 theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
-    {Γ : LftCtx}
+    {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v') :
     v.SharedLoanTargets D Δ Γ v' := by
@@ -2168,7 +2168,7 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
   case cyclicMutBorrow => intros; trivial
 
 structure Value.PlaceEvalTargetsSameEnv
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (source target : Value) : Prop where
   eval : ∀ {π π_out : Path} {P : Projs}
     {capa : Capa} {out : Value},
@@ -2180,7 +2180,7 @@ structure Value.PlaceEvalTargetsSameEnv
         SubtypeSteps D Δ Γ out out'
 
 private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env}
+    {Γ : BC.LftCtx} {Ω : Env}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v') :
     v.PlaceEvalTargetsSameEnv D Δ Γ Ω v' := by
@@ -3114,7 +3114,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
   case cyclicMutBorrow => intros; trivial
 
 theorem Subtype.placeEval_sameEnv {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env}
+    {Γ : BC.LftCtx} {Ω : Env}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v')
     {π π_out : Path} {P : Projs}
@@ -3128,7 +3128,7 @@ theorem Subtype.placeEval_sameEnv {Δ : TyVarCtx}
   hsub.placeEvalTargets_sameEnv.eval hpe hcap pre'
 
 theorem SubtypeSteps.placeEval_sameEnv {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env}
+    {Γ : BC.LftCtx} {Ω : Env}
     {v v' : Value} (hsteps : SubtypeSteps D Δ Γ v v')
     {π π_out : Path} {P : Projs}
     {capa : Capa} {out : Value}
@@ -3195,7 +3195,7 @@ theorem SubtypeSteps.mutLoanOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     (hwfv.imp fun _ hw => hw.to_allowDead) hread
 
 theorem SubtypeSteps.mutBorrowOrigin {Δ : TyVarCtx}
-    {Γ : LftCtx} {v v' : Value}
+    {Γ : BC.LftCtx} {v v' : Value}
     (hsteps : SubtypeSteps D Δ Γ v v')
     {Q : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
@@ -3260,7 +3260,7 @@ private theorem Value.SharedLoanUnique.ifThenElse {s : SymbolId} {b : Bool}
   exact congrArg (List.cons PathElem.ifThenElse) (h hi hi')
 
 theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v')
     (huniq : v.SharedLoanUnique) :
     v'.SharedLoanUnique := by

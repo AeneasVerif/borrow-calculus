@@ -84,7 +84,7 @@ private theorem consAnonList_envRead_add {held : List Value} {Ω : Env} {i : Nat
     environment and position: `PlaceProj-CyclicMutableLoan` reads the
     environment, so a `.mut` place evaluation is not environment-independent.
     The map is all the only caller needs. -/
-private theorem PlaceEval.consAnonListShift {Γ : LftCtx} {Ω : Env} {held : List Value}
+private theorem PlaceEval.consAnonListShift {Γ : BC.LftCtx} {Ω : Env} {held : List Value}
     {v v' : Value} {P : BC.Projs} {π π' : Path} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval Γ (Env.consAnonList held Ω)
@@ -99,7 +99,7 @@ private theorem PlaceEval.consAnonListShift {Γ : LftCtx} {Ω : Env} {held : Lis
 /-- Lift a `.mut` place from the base to the held-prefixed environment (position shifts by the
     held length). -/
 theorem place_mut_lift {Ω_base : Env} {held : List Value} {p : BC.Place} {v : Value} {i : Nat}
-    {Pi : PathElems} {Γ : LftCtx} (h : Place Γ Ω_base p .mut v ⟨i, Pi⟩) :
+    {Pi : PathElems} {Γ : BC.LftCtx} (h : Place Γ Ω_base p .mut v ⟨i, Pi⟩) :
     Place Γ (Env.consAnonList held Ω_base) p .mut v ⟨held.length + i, Pi⟩ := by
   cases h with
   | base hfind hlook hpe =>

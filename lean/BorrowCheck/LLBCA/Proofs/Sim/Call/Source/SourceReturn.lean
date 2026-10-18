@@ -24,7 +24,7 @@ theorem namespace_image_of_layout
     _ = w := BC.Value.substSymbols_id _
 
 theorem return_bound_pullback_namespace
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {ν₀ ν : SymbolId → SymbolId} {support : Finset SymbolId}
     {x : String} {τ τ_out : BC.Value}
     (hD : D.WellFormed) (hi : Env.SimInvariant D Δ Γ [] Ω)
@@ -61,7 +61,7 @@ theorem return_bound_pullback_namespace
 
 
 theorem callee_subtype_namespace
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {v w : BC.Value}
     (ν : SymbolId → SymbolId) (hν : Function.Injective ν)
@@ -143,7 +143,7 @@ theorem return_bottom_lookup_namespace
       simp only [BC.Value.substSymbols, BC.Value.isBot, Bool.false_eq_true] at hb
 
 theorem held_namespace_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env} {held : List Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {E : Env} {held : List Value}
     (hi : Env.SimInvariant D Δ Γ held E) (ν : SymbolId → SymbolId) :
     ∀ p ∈ (E.toBCWithSymbols ν).bindings, p.2.WellFormedL D Δ.toBC := by
   intro p hp
@@ -162,7 +162,7 @@ theorem held_namespace_wellFormed
       exact hv.substSymbols hvc ν
 
 theorem store_held_result_namespace
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {v : Value} {τ τ_dest : BC.Value} {p : BC.Place}
     {π_dest : BC.Path} {Ω_r' : BC.Env} {ν : SymbolId → SymbolId}
     (hinj : Function.Injective ν)

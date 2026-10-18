@@ -245,7 +245,7 @@ theorem WriteRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
 def PlaceRoot (Ω : Env) (π : Path) (v : Value) (π₀ : Path) (v₀ : Value) : Prop :=
   (π₀ = π ∧ v₀ = v) ∨ EnvRead Ω π₀ v₀
 
-private theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
+private theorem placeEval_writeRead {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :
     k = .mut ∨ k = .noShrDeref →
@@ -390,7 +390,7 @@ private theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
 /-- A restricted writable evaluation from a locally cycle-closed root retains
     the established WriteRead-or-cycle interface. Local closure is essential:
     CRB can jump through CRL's `.loan` edge without a `.cycle` token. -/
-theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}
+theorem placeEval_writeRead_or_cycle {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') (hclosed : v.ClosedCycles) :
     k = .mut ∨ k = .noShrDeref →
@@ -507,7 +507,7 @@ theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}
           .fieldAdt hv hlookup rfl hread⟩
       · exact Or.inr hcyc
 
-private theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
+private theorem placeEval_mut_read {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :
     k = .mut →
@@ -642,7 +642,7 @@ private theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
 
 /-- Whatever root a mutable place evaluation reaches, the resulting place is
     environment-reachable. -/
-theorem placeEval_mut_envRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
+theorem placeEval_mut_envRead {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {k : Capa}
     (hstart : EnvRead Ω π v)
     (h : PlaceEval Γ Ω π v P k v' π') (hk : k = .mut) :
@@ -654,7 +654,7 @@ theorem placeEval_mut_envRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
   · obtain ⟨pos, projs⟩ := π₀
     exact henv.append hread
 
-theorem writeExists_of_place {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+theorem writeExists_of_place {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {i : Nat} {Pi : PathElems}
     (h : Place Γ Ω p .mut v ⟨i, Pi⟩) :
     ∀ nv, ∃ Ω', EnvWrite Ω ⟨i, Pi⟩ nv Ω' := by
@@ -668,7 +668,7 @@ theorem writeExists_of_place {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       | base hlook' hread' =>
           obtain ⟨out, hw⟩ := read_write_exists hread' nv
           exact ⟨_, .base hlook' hw rfl⟩
-private theorem hasType_bot_bot {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+private theorem hasType_bot_bot {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {τ_v τ : BC.Value}
     (hD : D.WellFormed) (hwf : BC.Value.WellFormed D Δ.toBC τ_v)
     (hsub : BC.Subtype D Δ.toBC Γ Α τ_v τ) :
@@ -687,7 +687,7 @@ def visibleFnPtrForeignHead : BC.Value → Bool
     borrow, loan, literal, symbolic or conditional type: its visible type is a
     function-pointer type. -/
 theorem Value.WellFormed.visibleFnPtr_foreign_absurd {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {f : String}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {f : String}
     {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (h : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead)
     (hhead : visibleFnPtrForeignHead τ_fn = true) : False := by

@@ -22,7 +22,7 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx)
 
 /-- `subtypeSequence.wellFormedL` for closed well-formedness. -/
-theorem subtypeSequence.wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+theorem subtypeSequence.wellFormed {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     (hD : D.WellFormed) {τ_f : BC.Value} {τs : List BC.Value}
     (hseq : subtypeSequence D Δ Γ Α τ_f τs)
     (hwf : BC.Value.WellFormed D Δ.toBC τ_f) :
@@ -44,7 +44,7 @@ theorem CompatType.wellFormed_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     BC.Value.WellFormed D Δ.toBC τ :=
   BC.Compat.wf_fwd hcompat hD (hwf.weak hD).toBCWF
 
-private theorem BC.Ctx.Le.trans {Γ Γ' Γ'' : LftCtx}
+private theorem BC.Ctx.Le.trans {Γ Γ' Γ'' : BC.LftCtx}
     (hΓΓ' : BC.Ctx.Le Γ Γ') (hΓ'Γ'' : BC.Ctx.Le Γ' Γ'') :
     BC.Ctx.Le Γ Γ'' :=
   ⟨fun c hc => hΓ'Γ''.lftLe (hΓΓ'.1 c hc),
@@ -65,7 +65,7 @@ private theorem Values.WellFormed.of_get {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.
           simp only [List.getElem_cons_succ])⟩
 
 /-- Retargeting extends to a common inserted lifetime. -/
-private theorem retarget_insert {Γ : LftCtx} {α : Option Lifetime} {Α Αw : BC.LftSet}
+private theorem retarget_insert {Γ : BC.LftCtx} {α : Option Lifetime} {Α Αw : BC.LftSet}
     (hret : ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Αw, BC.LftLe Γ β γ) :
     ∀ β ∈ insert α Α, BC.LftDead Γ β ∨ ∃ γ ∈ insert α Αw, BC.LftLe Γ β γ := by
   intro β hβ
@@ -76,7 +76,7 @@ private theorem retarget_insert {Γ : LftCtx} {α : Option Lifetime} {Α Αw : B
     · exact Or.inr ⟨γ, Finset.mem_insert_of_mem hγ, hle⟩
 
 /-- A justification against `Α` retargets to one against `Αw`. -/
-private theorem retarget_through {Γ : LftCtx} {α : Option Lifetime} {Α Αw : BC.LftSet}
+private theorem retarget_through {Γ : BC.LftCtx} {α : Option Lifetime} {Α Αw : BC.LftSet}
     (hret : ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Αw, BC.LftLe Γ β γ)
     (h : BC.LftDead Γ α ∨ ∃ γ ∈ Α, BC.LftLe Γ α γ) :
     BC.LftDead Γ α ∨ ∃ γ ∈ Αw, BC.LftLe Γ α γ := by
@@ -87,7 +87,7 @@ private theorem retarget_through {Γ : LftCtx} {α : Option Lifetime} {Α Αw : 
     · exact Or.inr ⟨δ, hδ, BC.LftLe.trans hle hle'⟩
 
 /-- Retargeting survives killing a lifetime. -/
-private theorem retarget_kill {Γ : LftCtx} {μ : Option Lifetime} {Α Αw : BC.LftSet}
+private theorem retarget_kill {Γ : BC.LftCtx} {μ : Option Lifetime} {Α Αw : BC.LftSet}
     (hret : ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Αw, BC.LftLe Γ β γ) :
     ∀ β ∈ Α, BC.LftDead (Γ.kill μ) β ∨ ∃ γ ∈ Αw, BC.LftLe (Γ.kill μ) β γ := by
   intro β hβ
@@ -99,7 +99,7 @@ private theorem retarget_kill {Γ : LftCtx} {μ : Option Lifetime} {Α Αw : BC.
 /-- A derivation index `Α` retargeting (in `Γ'`) to a well-formedness index
     `Αw` makes the derivation's filter in `Γ` retarget to the well-formedness
     filter in `Γ'`. -/
-theorem BC.LftSet.filterLe_ctxLe_retarget_to {Γ Γ' : LftCtx} (hΓ : BC.Ctx.Le Γ Γ')
+theorem BC.LftSet.filterLe_ctxLe_retarget_to {Γ Γ' : BC.LftCtx} (hΓ : BC.Ctx.Le Γ Γ')
     {μ : Option Lifetime} {Α Αw : BC.LftSet}
     (hret : ∀ β ∈ Α, BC.LftDead Γ' β ∨ ∃ γ ∈ Αw, BC.LftLe Γ' β γ) :
     ∀ β ∈ BC.LftSet.filterLe Γ μ Α,
@@ -116,7 +116,7 @@ theorem BC.LftSet.filterLe_ctxLe_retarget_to {Γ Γ' : LftCtx} (hΓ : BC.Ctx.Le 
     the weaker context. -/
 theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     (hD : D.WellFormed)
-    {Γ Γ' : LftCtx} {Α Αw : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : BC.LftCtx} {Γ' : LftCtx} {Α Αw : BC.LftSet} {Λ : Finset LoanId}
     {v v' : Value} (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hret : ∀ β ∈ Α, BC.LftDead Γ' β ∨ ∃ γ ∈ Αw, BC.LftLe Γ' β γ)
     (hwf : v.WellFormed D Δ Γ' Αw true)
@@ -593,7 +593,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     implied by either (`Value.WellFormed.to_allowDead`). -/
 theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
     (hD : D.WellFormed)
-    {Γ Γ' : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
+    {Γ : BC.LftCtx} {Γ' : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
     {v v' : Value} (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hwf : v.WellFormed D Δ Γ' Α allowDead)
     (hsub : Subtype D Δ Γ Α Λ v v') :

@@ -173,7 +173,7 @@ sets (runtime cleanup and metadata ending, `HiddenEq`) and by the existing
 functional dead-hidden cleanup, after the caller metadata has been selected
 legally. -/
 theorem reorganization_endLifetimes_caller_framed_of
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)

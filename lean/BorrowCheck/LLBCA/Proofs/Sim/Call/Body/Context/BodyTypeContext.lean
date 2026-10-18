@@ -103,7 +103,7 @@ theorem callee_type_variable_allValid {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
 /-- The real call premises instantiate arbitrary body subtyping, including
 callee-local names and finite nonempty loan indices. -/
 theorem callee_subtype_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     {Α : BC.LftSet} {a b : BC.Value}
     (hD : D.WellFormed)

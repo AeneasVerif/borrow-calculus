@@ -89,7 +89,7 @@ private theorem CompatType.borrow_views {D : BC.DeclCtx}
   exact BC.Compat.trans (.shrBorrow rfl rfl hcurrent) h
 
 private theorem SharedSubtypeVT.borrow_views_aux
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {σ : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {v : Value} {σ : BC.Value}
     (hD : D.WellFormed) (h : SharedSubtypeVT D Δ Γ v σ) :
     ∀ {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' : BC.Value}
       {α : Option Lifetime},
@@ -140,7 +140,7 @@ private theorem SharedSubtypeVT.borrow_views_aux
 /-- Decreasing a shared borrow's initial view preserves every old shared
     typing, including derivations that enter killed lifetime contexts. -/
 theorem SharedSubtypeVT.initial_view {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
+    {Γ : LLBCA.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ'₀ τ σ : BC.Value} {α : Option Lifetime}
     (hD : D.WellFormed) (hwf : τ'₀.WellFormed D Δ.toBC)
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
@@ -151,7 +151,7 @@ theorem SharedSubtypeVT.initial_view {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Current-view refinement leaves the initial view available to shared typing;
     compatibility-only typing rules transport through the refined BC image. -/
 theorem SharedSubtypeVT.current_view {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
+    {Γ : LLBCA.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' σ : BC.Value} {α : Option Lifetime}
     (hD : D.WellFormed) (hwf₀ : τ₀.WellFormed D Δ.toBC)
     (hwf' : τ'.WellFormed D Δ.toBC)

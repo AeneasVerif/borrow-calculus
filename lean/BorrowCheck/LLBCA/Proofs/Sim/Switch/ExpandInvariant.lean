@@ -786,7 +786,7 @@ private theorem Env.trPath_step {s : SymbolId} {Ω : Env} {π : Path} {v w : Val
   rfl
 
 /-- **Place evaluation is transported along the simplification.** -/
-theorem PlaceEval.expandFn {s : SymbolId} {c : Bool} {Γ : LftCtx} {Ω : Env}
+theorem PlaceEval.expandFn {s : SymbolId} {c : Bool} {Γ : BC.LftCtx} {Ω : Env}
     {π π' : Path} {v w : Value} {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k w π') (hr : EnvRead Ω π v) :
     PlaceEval Γ (Ω.expandFn s c) (Env.trPath s Ω π) (v.expandFn s c) P k
@@ -1153,7 +1153,7 @@ theorem Value.expand_eq_adt {s : SymbolId} {c : Bool} {y : Value} {T : String} {
 
 /-- Place evaluation from a value can first step through the conditionals guarded
     by `s` at its root. -/
-theorem PlaceEval.stripGuard_lift {Γ : LftCtx} {Ω : Env} (s : SymbolId) (y : Value) :
+theorem PlaceEval.stripGuard_lift {Γ : BC.LftCtx} {Ω : Env} (s : SymbolId) (y : Value) :
     ∀ π : Path, ∃ π₁ : Path, ∀ {P : Projs} {k : Capa} {w : Value} {πe : Path},
       PlaceEval Γ Ω π₁ (y.stripGuard s) P k w πe → PlaceEval Γ Ω π y P k w πe := by
   induction y using Value.stripGuard.induct s with
@@ -1180,7 +1180,7 @@ theorem PlaceEval.stripGuard_lift {Γ : LftCtx} {Ω : Env} (s : SymbolId) (y : V
 /-- **Place evaluation is pulled back along the simplification**: a walk of
     `Ω.expandFn s c` from a simplified value comes from a walk of `Ω` that
     re-enters the conditionals guarded by `s`, ending at an unguarded value. -/
-theorem PlaceEval.of_expand {s : SymbolId} {c : Bool} {Γ : LftCtx} {Ω : Env}
+theorem PlaceEval.of_expand {s : SymbolId} {c : Bool} {Γ : BC.LftCtx} {Ω : Env}
     {π' πe : Path} {x w' : Value} {P : Projs} {k : Capa}
     (h : PlaceEval Γ (Ω.expandFn s c) π' x P k w' πe) :
     ∀ {π : Path} {y : Value}, x = y.expandFn s c →
@@ -1344,7 +1344,7 @@ theorem PlaceEval.of_expand {s : SymbolId} {c : Bool} {Γ : LftCtx} {Ω : Env}
       exact ⟨w, πe₀, hl (by rw [hy₀]; exact .fieldAdt rfl hu rfl hp), hw, hng⟩
 
 theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {allowDead : Bool} (hwf : Env.WellFormed D Δ Γ Ω allowDead) {Γv : LftCtx}
+    {allowDead : Bool} (hwf : Env.WellFormed D Δ Γ Ω allowDead) {Γv : BC.LftCtx}
     (hal : Env.AllValidLifetimes Γv Ω) {s : SymbolId} {c : Bool}
     (hg : Ω.GuardsAgree s c) :
     Env.WellFormed D Δ Γ (Ω.expandFn s c) allowDead := by

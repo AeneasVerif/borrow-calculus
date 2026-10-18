@@ -344,7 +344,7 @@ theorem access_toBC_mut_supported_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
 /-- Namespace-aware write transport on the actual runtime path. The inserted
 value must realize the checker replacement; no support of arbitrary metadata
 is inferred from compatibility. -/
-theorem envWrite_toBC_of_namespace {Γ : LftCtx}
+theorem envWrite_toBC_of_namespace {Γ : BC.LftCtx}
     {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
     {i_l i_r : Nat} {Pi : BC.PathElems} {v nv : Value}
     {τ nt : BC.Value} {ν : SymbolId → SymbolId}
@@ -1113,21 +1113,21 @@ private theorem lftsSat_ne_none_of_openLft :
       exact ⟨ih₀ k βs h.1, ih₁ k βs h.2⟩
 
 /-- The lifetimes of a type whose lifetimes are live and nonempty are not `∅`. -/
-private theorem allLive_lftsSat_ne_none {Γ : LftCtx} {τ : BC.Value}
+private theorem allLive_lftsSat_ne_none {Γ : BC.LftCtx} {τ : BC.Value}
     (h : τ.AllLiveLifetimes Γ) : τ.LftsSat (· ≠ none) := by
-  have hv : ∀ {Γ : LftCtx} {α : Option BC.LftVar}, BC.LftLiveNonemptyV Γ α → α ≠ none := by
+  have hv : ∀ {Γ : BC.LftCtx} {α : Option BC.LftVar}, BC.LftLiveNonemptyV Γ α → α ≠ none := by
     rintro Γ α ⟨a, rfl, ha⟩
     rcases a with _ | a
     · exact ha.elim
     · exact nofun
-  have hl : ∀ {Γ : LftCtx} {τs : List BC.Value},
-      (∀ τ ∈ τs, ∀ {Γ : LftCtx}, τ.AllLiveLifetimes Γ → τ.LftsSat (· ≠ none)) →
+  have hl : ∀ {Γ : BC.LftCtx} {τs : List BC.Value},
+      (∀ τ ∈ τs, ∀ {Γ : BC.LftCtx}, τ.AllLiveLifetimes Γ → τ.LftsSat (· ≠ none)) →
       (∀ τ ∈ τs, τ.AllLiveLifetimes Γ) → BC.Values.LftsSat (· ≠ none) τs := by
     intro Γ τs ih h
     rw [BC.Values.lftsSat_iff]
     exact fun τ hτ => ih τ hτ (h τ hτ)
   revert Γ
-  refine BC.Value.induct_open (motive := fun τ => ∀ {Γ : LftCtx}, τ.AllLiveLifetimes Γ →
+  refine BC.Value.induct_open (motive := fun τ => ∀ {Γ : BC.LftCtx}, τ.AllLiveLifetimes Γ →
       τ.LftsSat (· ≠ none)) ?lit ?var ?tuple ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resLoan
     ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse τ
   case lit => intros; trivial
@@ -1191,7 +1191,7 @@ private theorem allLive_lftsSat_ne_none {Γ : LftCtx} {τ : BC.Value}
 /-- **An extension by constraints with live longer endpoints kills nothing**: a
     lifetime of `Γ` or one of the opened `β⃗` stays live in `Γ ∪ {β⃗, C}` when the
     longer endpoint of every constraint of `C` is such a lifetime. -/
-theorem mem_extend_live_of_longer_live {Γ : LftCtx} {βs : List Lifetime}
+theorem mem_extend_live_of_longer_live {Γ : BC.LftCtx} {βs : List Lifetime}
     {C : List BC.LftOptConstraint}
     (hC : ∀ c ∈ C, ∃ y, c.longer = some y ∧ (y ∈ Γ.live ∨ y ∈ βs)) {x : Lifetime}
     (hx : x ∈ Γ.live ∨ x ∈ βs) : x ∈ (Γ.extend βs C).live := by
@@ -1223,7 +1223,7 @@ theorem sig_openFree_longer_mem {f_d : BC.FunDecl} (hwf : f_d.WellFormed D)
 
 /-- The function pointer built by `Rv-FnPtr` is well formed and has valid
     lifetimes. -/
-private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ' : BC.LftCtx}
     {f : String} {f_d : BC.FunDecl} {n : Nat} {κs : List BC.LftVar} {τs : List BC.Value}
     {βs : List Lifetime} {τ_fn : BC.Value} {C : List BC.LftVarConstraint}
     {τs' : List BC.Value} {τ' : BC.Value}
@@ -1353,7 +1353,7 @@ private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       (fun x hx => hfixX x (Finset.mem_union_right _ hx)), Finset.image_empty] at hF₁
     exact BC.Forgettable.freshBelow hD hγA hγτ (hτw τ_j hτj).toL (hτc τ_j hτj) hF₁
 
-private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
+private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Γ' : BC.LftCtx} {Ω : Env}
     {f : String} {f_d : BC.FunDecl} {n : Nat} {κs : List BC.LftVar} {τs : List BC.Value}
     {βs : List Lifetime} {τ_fn : BC.Value} {C : List BC.LftVarConstraint}
     {τs' : List BC.Value} {τ' : BC.Value}

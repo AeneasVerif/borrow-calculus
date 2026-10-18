@@ -7,7 +7,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Statement.Blockers
 
 namespace BorrowCheck.LLBCA
 
-theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} {rv rv_l : BC.Rvalue} {v : Value}
     (h : EvalRv D Δ Γ Ω rv v Ω')
     (hcode : Program.eraseRv (rv.subst Δ.layoutSubst) = Program.eraseRv rv_l)

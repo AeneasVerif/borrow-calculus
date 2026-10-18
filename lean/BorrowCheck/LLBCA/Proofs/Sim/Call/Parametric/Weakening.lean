@@ -68,19 +68,19 @@ end TyVarCtx.FreshExt
 
 variable {D : BC.DeclCtx}
 
-theorem HasType.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {v : Value}
+theorem HasType.tyVarExt {Δ Δ' : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value}
     {τ : BC.Value} (hΔ : TyVarCtx.FreshExt Δ Δ') (h : HasType D Δ Γ Α v τ) :
     HasType D Δ' Γ Α v τ :=
   BC.Subtype.tyVarMono hΔ.forget h
 
-theorem subtypeSequence.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+theorem subtypeSequence.tyVarExt {Δ Δ' : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {τ_f : BC.Value} {τs : List BC.Value} (hΔ : TyVarCtx.FreshExt Δ Δ')
     (h : subtypeSequence D Δ Γ Α τ_f τs) : subtypeSequence D Δ' Γ Α τ_f τs := by
   induction τs generalizing τ_f with
   | nil => trivial
   | cons τ τs ih => exact ⟨BC.Subtype.tyVarMono hΔ.forget h.1, ih h.2⟩
 
-theorem relatedMutb.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {α_l₀ α_b₀ : Lifetime}
+theorem relatedMutb.tyVarExt {Δ Δ' : TyVarCtx} {Γ : BC.LftCtx} {α_l₀ α_b₀ : Lifetime}
     {τ_f τ_p : BC.Value} (hΔ : TyVarCtx.FreshExt Δ Δ')
     (h : relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p) : relatedMutb D Δ' Γ α_l₀ α_b₀ τ_f τ_p :=
   ⟨h.1, BC.Subtype.tyVarMono hΔ.forget h.2⟩
@@ -150,7 +150,7 @@ theorem SharedSubtypeVT.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {v : Value}
   | cons hv hτ hlenτ hcompat hlen _ ih =>
       exact .cons hv hτ hlenτ hcompat hlen ih
 
-theorem Forgettable.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+theorem Forgettable.tyVarExt {Δ Δ' : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {inside : Bool} {v : Value} (hΔ : TyVarCtx.FreshExt Δ Δ')
     (h : Forgettable D Δ Γ Α inside v) : Forgettable D Δ' Γ Α inside v := by
   apply Forgettable.rec (t := h)
@@ -273,7 +273,7 @@ private theorem wfRecs_ext {Δ Δ' : TyVarCtx} (hΔ : TyVarCtx.FreshExt Δ Δ')
 
 /-- The function-pointer clause of `Value.WellFormed` only uses BC judgements,
     all monotone in `Δ`. -/
-private theorem fnPtr_wf_ext {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+private theorem fnPtr_wf_ext {Δ Δ' : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet}
     {allowDead : Bool} {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (hΔ : TyVarCtx.FreshExt Δ Δ')
     (hwf : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead) :
@@ -406,7 +406,7 @@ theorem Value.WellFormed.tyVarExt {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : BC.Lft
     `hmove`, `hforget`). For a pointer call the concretization `⌊τ_j⌋` of a new
     entry may contain `∅`, so `hnew`'s `AllFrozen` clause is the one that fails
     (see the spike report, S1). -/
-theorem TyVarCtx.WellFormed.freshExt {Δ Δ' : TyVarCtx} {Γ : LftCtx}
+theorem TyVarCtx.WellFormed.freshExt {Δ Δ' : TyVarCtx} {Γ : BC.LftCtx}
     (h : TyVarCtx.WellFormed D Δ Γ) (hΔ : TyVarCtx.FreshExt Δ Δ')
     (hnew : ∀ {a : String} {τ : BC.Value}, Δ'.types a = some τ → ¬ Δ.Contains a →
       τ.hasNoVariable ∧ τ.symbols = ∅ ∧ τ.WellFormed D BC.TyVarCtx.empty ∧

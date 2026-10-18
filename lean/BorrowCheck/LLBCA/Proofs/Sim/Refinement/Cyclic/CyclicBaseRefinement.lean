@@ -69,7 +69,7 @@ theorem CyclicRepr.SpineVis.of_write {source target old new : Value} {Pi : PathE
 
 
 theorem EnvWrite.refine_cyclicBase_raw
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -151,7 +151,7 @@ theorem EnvWrite.refine_cyclicBase_images
 
 
 theorem EnvWrite.refine_cyclicBase
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -266,7 +266,7 @@ theorem EnvWrite.refine_cyclicBase
 /-- Rebase a cyclic reserved borrow to its matching owner's pre-write current
 image. The write can change that current, but only decreases its image. -/
 theorem EnvWrite.rebase_cyclicBase_from_current
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π π_l : Path} {ℓ : LoanId} {b₀ β_l : Lifetime} {β : Option Lifetime}
     {vis : Bool} {future₀ future old f_l : BC.Value} {suffix ts_l : List BC.Value}
     {current : Value}

@@ -29,12 +29,12 @@ private theorem Read.shrLoan_root_or_inner
       | field i | ifThenElse => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) :
-    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+    ∀ {Γ' : LLBCA.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α source) τ →
       SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α target) τ := by
@@ -125,7 +125,7 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
 termination_by Γ' τ _ _ => sizeOf τ
 
 theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
     (vis : Bool) (ℓ : LoanId) (α : Option Lifetime)

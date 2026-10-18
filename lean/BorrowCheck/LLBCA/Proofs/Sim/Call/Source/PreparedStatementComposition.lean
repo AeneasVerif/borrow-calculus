@@ -201,7 +201,7 @@ theorem MappedSourceOutcome.lift
 theorem loop_mapped
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     {κ : BC.LftCtx → BC.LftCtx} {Φ : BC.Env → BC.Env}
-    {Ξ_a Ξ_f : BC.LftCtx} {Ω_a Ω_f : BC.Env} {b : BC.Block}
+    {Ξ_a : BC.LftCtx} {Ξ_f : BC.LftCtx} {Ω_a Ω_f : BC.Env} {b : BC.Block}
     {Out_b C : Set BC.Outcome}
     (hctx : Ξ_a.Le (κ Ξ_f)) (hsub : BC.EnvSubtype D Δ Ξ_a Ω_a (Φ Ω_f))
     (hvalid : BC.Env.AllValidLifetimes (κ Ξ_f) (Φ Ω_f))

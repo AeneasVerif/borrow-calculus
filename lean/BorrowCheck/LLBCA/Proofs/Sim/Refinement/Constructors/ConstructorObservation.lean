@@ -223,7 +223,7 @@ end BorrowCheck.BC
 namespace BorrowCheck.LLBCA
 
 theorem SharedSubtypeVT.constructor_child
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {Α : BC.LftSet} {allow : Bool} {e : PathElem} {child : Value},
       v.preparationChild = some (e, child) →
@@ -268,7 +268,7 @@ theorem SharedSubtypeVT.constructor_child
       | none =>
           simp only [Value.preparationChild, Option.some.injEq, Prod.mk.injEq] at hdesc
           obtain ⟨rfl, rfl⟩ := hdesc
-          exact .mutLoanRight rfl (hs.mono (BC.Ctx.Le.kill_self _ none))
+          exact .mutLoanRight rfl (by rw [LLBCA.LftCtx.kill_none]; exact hs)
   | shrLoan hv ht hs ih =>
       intro Α allow e child hdesc hw hvl htl hh
       subst_vars
@@ -280,7 +280,10 @@ theorem SharedSubtypeVT.constructor_child
       cases ht
       rename_i α inner
       cases α with
-      | none => exact .mutLoanRight rfl (ih hdesc hw hvl htl.unfoldStep.2 hh)
+      | none =>
+          simp only [LLBCA.LftCtx.kill_none] at ih
+          exact .mutLoanRight rfl (by
+            rw [LLBCA.LftCtx.kill_none]; exact ih hdesc hw hvl htl.unfoldStep.2 hh)
       | some α => simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.ofOpt_some, BC.Value.ConstructorHead,
           BC.Value.ObservationHead] at hh
   | shrLoanRight ht hs ih =>
@@ -323,7 +326,7 @@ theorem SharedSubtypeVT.constructor_child
       simp only [Value.preparationChild, reduceCtorEq] at hdesc
 
 theorem SharedSubtypeVT.cml_constructor_base
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {future : BC.Value}
       {suffix : List BC.Value} {Α : BC.LftSet} {allow : Bool},
@@ -348,7 +351,9 @@ theorem SharedSubtypeVT.cml_constructor_base
       cases ht
       rename_i β inner
       cases β with
-      | none => exact .mutLoanRight rfl rfl (ih he hw hD hl.unfoldStep.2 hh)
+      | none =>
+          simp only [LLBCA.LftCtx.kill_none] at ih
+          exact .mutLoanRight rfl rfl (ih he hw hD hl.unfoldStep.2 hh)
       | some β => exact hh.elim
   | shrLoanRight ht hs ih =>
       intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh
@@ -398,7 +403,7 @@ def Value.reservedViewBase : Value → Option BC.Value
   | .cyclicResBorrow _ _ β₀ _ f₀ _ p _ => some (.mutBorrow (some β₀) f₀ p)
   | _ => none
 
-theorem SharedSubtypeVT.reservedViewBase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem SharedSubtypeVT.reservedViewBase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {v : Value} {τ : BC.Value} (he : v.reservedViewBase = some τ) :
     SharedSubtypeVT D Δ Γ v τ := by
   cases v with
@@ -414,7 +419,7 @@ theorem SharedSubtypeVT.reservedViewBase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   | resLoan | cyclicResLoan | activatedResLoan | activatedResBorrow | adt | bot | fnPtr => cases he
 
 theorem SharedSubtypeVT.reserved_constructor_base
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {base : BC.Value} {Α : BC.LftSet} {allow : Bool},
       v.reservedViewBase = some base → v.WellFormed D Δ Γ Α allow →
@@ -442,7 +447,9 @@ theorem SharedSubtypeVT.reserved_constructor_base
       cases ht
       rename_i β inner
       cases β with
-      | none => exact .mutLoanRight rfl rfl (ih he hw hD hl.unfoldStep.2 hh)
+      | none =>
+          simp only [LLBCA.LftCtx.kill_none] at ih
+          exact .mutLoanRight rfl rfl (ih he hw hD hl.unfoldStep.2 hh)
       | some β => exact hh.elim
   | shrLoanRight ht hs ih =>
       intro base Α allow he hw hD hl hh
@@ -486,7 +493,7 @@ private def Value.reservedEntryChild : Value → Option Value
   | _ => none
 
 private theorem SharedSubtypeVT.constructor_reserved_child
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {child : Value}, v.reservedEntryChild = some child →
       v.AllValidLifetimes Γ → τ.AllValidLifetimes Γ → τ.ConstructorHead →
@@ -566,7 +573,7 @@ private theorem SharedSubtypeVT.constructor_reserved_child
       cases he
 
 private theorem SharedSubtypeVT.conditional_constructor_child
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {s b child pin other}, v = .ifThenElse s b child pin other →
       τ.AllValidLifetimes Γ → τ.ConstructorHead →
@@ -618,7 +625,7 @@ private theorem SharedSubtypeVT.conditional_constructor_child
     transparent continuation. This does not claim arbitrary shared-view
     determinism or a reverse image bound. -/
 theorem PlaceEval.constructor_observation_forward
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa} {τ : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hp : PlaceEval Γ Ω pre v P k out π) (hP : P = [])
@@ -1167,7 +1174,7 @@ private def activatedChild : Value → Option Value
   | _ => none
 
 private theorem SharedSubtypeVT.activated_child
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {child}, activatedChild v = some child →
       τ.AllValidLifetimes Γ → τ.ConstructorHead → τ.WellFormedL D Δ.toBC →
@@ -1240,7 +1247,7 @@ private theorem SharedSubtypeVT.activated_child
       simp only [activatedChild, reduceCtorEq] at he
 
 theorem SharedSubtypeVT.activatedResLoan_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {α β : Option Lifetime} {p c f target : BC.Value} {v : Value}
     (h : SharedSubtypeVT D Δ Γ (.activatedResLoan α p c β f v) target)
     (hl : target.AllValidLifetimes Γ) (hh : target.ConstructorHead)
@@ -1249,7 +1256,7 @@ theorem SharedSubtypeVT.activatedResLoan_constructor
   h.activated_child rfl hl hh htw
 
 theorem SharedSubtypeVT.activatedResBorrow_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {α β : Option Lifetime} {p f target : BC.Value} {v : Value}
     (h : SharedSubtypeVT D Δ Γ (.activatedResBorrow α p β f v) target)
     (hl : target.AllValidLifetimes Γ) (hh : target.ConstructorHead)

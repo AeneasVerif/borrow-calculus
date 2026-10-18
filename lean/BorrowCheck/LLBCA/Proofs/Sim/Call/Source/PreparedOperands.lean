@@ -283,7 +283,7 @@ theorem envAccess_instantiateWithSymbols
 /-- Construct unchanged Op-Move from a related actual input. The returned
     semantic type is also the exact annotation written by that rule. -/
 theorem move_instantiateWithSymbols_layout
-    {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ : BC.LftCtx} {Γ : BC.LftCtx}
     {Ω Ω' Ω_a : BC.Env} {p : BC.Place} {τ : BC.Value} {π : BC.Path}
     (ν : SymbolId → SymbolId) (σ : BC.Subst) (η : Equiv.Perm SymbolId)
     (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)

@@ -6,7 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Retarget
 
 namespace BorrowCheck.LLBCA
 
-def BindingRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+def BindingRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Ω : Env)
     (source target : Binder × Value) : Prop :=
   source.1 = target.1 ∧
   /- An anonymous binding must stay droppable. The obligation is stated as a
@@ -24,7 +24,7 @@ def BindingRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env
   target.2.MutBorrowLinked D Δ Γ Ω ∧
   target.2.SharedBorrowLinked D Δ Γ Ω
 
-inductive RetargetedBindings (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) :
+inductive RetargetedBindings (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Ω : Env) :
     Finset LoanId →
     List (Binder × Value) →
     List (Binder × Value) → Prop where

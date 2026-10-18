@@ -23,7 +23,7 @@ theorem latestFuture_replicate_cases (b r : BC.Value) (n : Nat) :
 
 /-- Explicit finite snapshot data. Each table refers to its own source;
     full invariants and operational steps are proved from these facts. -/
-inductive Env.SnapshotTables (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
+inductive Env.SnapshotTables (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) :
     Env → List SnapTable → Prop where
   | nil : ∀ {Ω : Env} {tables : List SnapTable},
       tables = [] → SnapshotTables D Δ Γ Ω tables
@@ -274,7 +274,7 @@ theorem EnvRead.cyclicSnapshots_cmb
   | cons bases tables ih => exact ih (h.cyclicSnapshot_cmb bases)
 
 theorem Env.SnapshotTables.ctx
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {tables : List SnapTable}
     (h : Ω.SnapshotTables D Δ Γ tables) : ∀ bases ∈ tables, bases.ctx = Γ := by
   induction h with
@@ -290,7 +290,7 @@ theorem Env.SnapshotTables.ctx
       · exact ih b hm
 
 theorem Env.SnapshotTables.snoc
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {tables : List SnapTable} {bases : SnapTable}
     (h : Ω.SnapshotTables D Δ Γ tables)
     (hb : (Ω.cyclicSnapshots tables).SnapshotTable D Δ Γ bases) :
@@ -304,7 +304,7 @@ theorem Env.SnapshotTables.snoc
       exact .cons rfl hs (ih hb)
 
 theorem Env.SnapshotTables.refines
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {tables : List SnapTable}
     (h : Ω.SnapshotTables D Δ Γ tables)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :

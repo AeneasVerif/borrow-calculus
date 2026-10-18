@@ -155,7 +155,7 @@ end
     activated borrows, for a value well formed at `Α`. The views are erasures at
     the index `Value.alphaAt` assigns to their sequence. No target typing, target
     invariant, or assumed refinement step occurs here. -/
-structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
     (Α : BC.LftSet) (bases : SnapTable) (v : Value) : Prop where
   cml : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
     (bases ℓ).WellFormedL D Δ.toBC ∧ BC.Subtype D Δ.toBC Γ ∅ (bases ℓ) τ_f
@@ -205,7 +205,7 @@ instance : CoeFun (Value.SnapshotBounds D Δ Γ Α bases v)
   ⟨Value.SnapshotBounds.cml⟩
 
 theorem Value.SnapshotBounds.subread
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet}
     {bases : SnapTable} {v c : Value} {P : PathElems}
     (h : v.SnapshotBounds D Δ Γ Α bases) (hr : Read v P c) :
     c.SnapshotBounds D Δ Γ (Value.alphaAt Γ Α v P) bases where
@@ -241,7 +241,7 @@ theorem Value.alphaAt_fieldAdt {Γ : BC.LftCtx} {Α : BC.LftSet} {T : String} {n
 
 /-- `Value.SnapshotBounds.subread` at a named index. -/
 theorem Value.SnapshotBounds.subread_at
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α Α' : BC.LftSet}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α Α' : BC.LftSet}
     {bases : SnapTable} {v c : Value} {P : PathElems}
     (h : v.SnapshotBounds D Δ Γ Α bases) (hr : Read v P c)
     (heq : Value.alphaAt Γ Α v P = Α') :

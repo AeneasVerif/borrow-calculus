@@ -1005,6 +1005,13 @@
 /// freeze(Γ): Γ with all its lifetimes frozen
 #let lfreezeall(g) = $#kw("freeze") (#g)$
 
+/// Γ.ghosts: the ghost lifetimes of an LLBCα lifetime context
+#let lghosts(g) = $#g.#kw("ghosts")$
+
+/// Γ^ghost ::= kill(Γ, Γ.ghosts): the typing context of an LLBCα lifetime
+/// context, in which its ghost lifetimes are ended
+#let lghost(g) = $#g^"ghost"$
+
 /// fresh_subst(σ, f_d, Γ, ᾱ, τ⃗, Ω): σ renames the lifetimes that f_d does not
 /// bind injectively, away from Γ, from the lifetime arguments ᾱ, from the type
 /// arguments τ⃗ and from Ω
@@ -1012,7 +1019,17 @@
 
 /// τ' ∈ {∅ ↦ γ}^?(τ): τ' is a γ-instance of τ (every ∅ replaced by γ, except
 /// that ∅ endpoints of function-pointer constraints may be kept)
+/// TRANSITIONAL: no longer used by the reference; used only by the generated Lean
+/// document (lean/documents/bc.typ) until the Lean `EmptyInst` is removed in
+/// WP6-Lean. Superseded by R4/R5 (the collapse `pcollapse` below).
 #let pemptyinst(g, t, u) = $#u in {emptyset |-> #g}^?\(#t\)$
+
+/// collapse_{Γ,γ}(τ) ::= {∅ ↦ γ}({β ↦ ∅ | Γ ⊢ dead(β)}(τ)): τ in which every
+/// lifetime dead in Γ, ∅ included, is replaced by γ (outside layout annotations)
+#let pcollapse(g, gamma, t) = $#kw("collapse")_(#g, #gamma) (#t)$
+
+/// Γ ∪^ghost {α}: Γ ∪ {α} in which α is also added to the ghosts
+#let laddghost(g, a) = $#g union^"ghost" {#a}$
 
 /// lifetimes(x): the lifetimes occurring in a type, a value or an environment
 #let plfts(x) = $#box[#raw("lifetimes")$(#x)$]$

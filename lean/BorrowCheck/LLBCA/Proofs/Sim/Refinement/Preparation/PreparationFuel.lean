@@ -57,7 +57,7 @@ theorem Value.PreparationFuel.sharedChild
 /-- The actual finite evaluation supplies zero-entry fuel. Borrow uniqueness
     makes the bound valid for every matching retained-payload read. -/
 theorem PlaceEval.preparationFuel
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {allow : Bool}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
     (hwf : Env.WellFormed D Δ Γ Ω allow)
     (hp : PlaceEval Γ Ω pre v P k out π)

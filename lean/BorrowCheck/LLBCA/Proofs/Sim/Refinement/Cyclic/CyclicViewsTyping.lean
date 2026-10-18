@@ -171,7 +171,7 @@ termination_by sizeOf vs
 end
 
 theorem CyclicRepr.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
+    {Γ_s : BC.LftCtx} {Γwf : LLBCA.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
     {v w : Value} {τ : BC.Value}
     (hD : D.WellFormed) (h : CyclicRepr D Δ Γ_s v w)
     (hv : v.WellFormed D Δ Γwf Α₀ allow₀)
@@ -187,7 +187,7 @@ theorem CyclicRepr.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     is transported explicitly to the typing context, including killed contexts.
     The two actual local WF facts supply compatibility and new-base typing. -/
 theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s Γ Γwf : BC.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
+    {Γ_s : BC.LftCtx} {Γ Γwf : LLBCA.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
     {v w : Value} {σ : BC.Value}
     (hD : D.WellFormed) (hΓ : BC.Ctx.Le Γ_s Γ)
     (hrel : CyclicRepr D Δ Γ_s v w)

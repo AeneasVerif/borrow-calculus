@@ -13,19 +13,19 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx)
 
 private theorem BC.LftLe.toEnded
-    {Γ : LftCtx}
+    {Γ : BC.LftCtx}
     (α : Option Lifetime) :
     BC.LftLe Γ α (BC.LftCtx.endLft Γ α) :=
   (BorrowCheck.BC.LftEq.endLifetime Γ α).1
 
 private theorem BC.LftLe.fromEnded
-    {Γ : LftCtx}
+    {Γ : BC.LftCtx}
     (α : Option Lifetime) :
     BC.LftLe Γ (BC.LftCtx.endLft Γ α) α :=
   (BorrowCheck.BC.LftEq.endLifetime Γ α).2
 
 
-private theorem reservedLoan_end_inv {D : BC.DeclCtx} {Γ : LftCtx}
+private theorem reservedLoan_end_inv {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {α β : Option Lifetime} {p c f out : BC.Value}
     (h : BC.Value.EndLifetimes D Γ (.resLoan α p c β f) out) :
     ∃ p' c' f', out = .resLoan (BC.LftCtx.endLft Γ α) p' c'
@@ -43,7 +43,7 @@ private theorem reservedLoan_end_inv {D : BC.DeclCtx} {Γ : LftCtx}
   | fnPtr hv =>
       cases hv
 
-private theorem reservedBorrow_end_inv {D : BC.DeclCtx} {Γ : LftCtx}
+private theorem reservedBorrow_end_inv {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {α β : Option Lifetime} {p f out : BC.Value}
     (h : BC.Value.EndLifetimes D Γ (.resBorrow α p β f) out) :
     ∃ p' f', out = .resBorrow (BC.LftCtx.endLft Γ α) p' (BC.LftCtx.endLft Γ β) f' ∧
@@ -60,7 +60,7 @@ private theorem reservedBorrow_end_inv {D : BC.DeclCtx} {Γ : LftCtx}
       cases hv
 
 theorem latestFuture.endLifetimes
-    {Ξ : LftCtx} {τ_f τ'_f : BC.Value}
+    {Ξ : BC.LftCtx} {τ_f τ'_f : BC.Value}
     {τs τs' : List BC.Value}
     (hf : τ_f.EndLifetimes D Ξ τ'_f)
     (hlen : τs.length = τs'.length)
@@ -84,7 +84,7 @@ theorem latestFuture.endLifetimes
           change BC.Value.EndLifetimes D Ξ τs[i] τs'[i] at h
           exact h
 
-private theorem bcConditionalEnd_inv {D : BC.DeclCtx} {Ξ : LftCtx}
+private theorem bcConditionalEnd_inv {D : BC.DeclCtx} {Ξ : BC.LftCtx}
     {s : SymbolId} {τ₀ τ₁ out : BC.Value}
     (h : BC.Value.EndLifetimes D Ξ (.ifThenElse s τ₀ τ₁) out) :
     ∃ a b, out = .ifThenElse s a b ∧
@@ -99,7 +99,7 @@ private theorem bcConditionalEnd_inv {D : BC.DeclCtx} {Ξ : LftCtx}
 /-- Ending a value is compatible with ending its deterministic BC view,
     up to ordinary subtyping. -/
 theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Ξ : LftCtx} (hD : D.WellFormed) :
+    {Ξ : BC.LftCtx} (hD : D.WellFormed) :
     ∀ {v v' : Value} {τ' : BC.Value},
       v.EndLifetimes D Ξ v' →
       BC.Value.WellFormedL D Δ.toBC v.toBC → v.toBC.ClosedIn [] →
@@ -453,7 +453,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           (by simpa only [Value.toBC, ← BC.LftVar.monadLift_eq_ofOpt] using hwf) (by lcv_close) hbc).1
 
 theorem BC.Value.existsEndLifetimes
-    (Ξ : LftCtx) (τ : BC.Value) (hl : τ.LCv []) : ∃ τ', τ.EndLifetimes D Ξ τ' :=
+    (Ξ : BC.LftCtx) (τ : BC.Value) (hl : τ.LCv []) : ∃ τ', τ.EndLifetimes D Ξ τ' :=
   BC.Value.exists_endLifetimes Ξ τ hl
 
 end BorrowCheck.LLBCA

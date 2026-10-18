@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.LayoutBoundary
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.Ghosts
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCalls
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.ArgumentsFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceArguments
@@ -555,7 +556,10 @@ theorem call_frozen_induction_step
               (hcl j _ (by rw [List.getElem?_map, hget]; rfl) hclause)
           have hleninputs : ops.length = f_d.inputs.length := hmops.symm.trans hminputs
           have hcontext := callee_context_morphism hwf hσlft hconstraints hfresh
-          have hcontextEq := callee_liftContext_equiv hwf hσlft hαs hcontext
+          /- The lifted callee context keeps the caller's live ghosts; they are all of
+             them (`ghostsLive`), so the lifted `≤` (equal ghosts) holds on entry and return. -/
+          have hghosts : Γ.ghosts ⊆ Γ.live := Γ.ghostsLive
+          have hcontextEq := callee_liftContext_equiv hwf hσlft hαs hcontext hghosts
           have hdeclared := declared_types_subst_wellFormed hD hwf hlenτraw hσty hwargsRaw
           have hentrySource : Env.SimInvariant D Δ Γ
               ((List.range f_d.inputs.length).map values).reverse (Ωls ops.length) := by
@@ -590,7 +594,7 @@ theorem call_frozen_induction_step
           have hsig : ∀ α ∈ f_d.lifetimes,
               α ∈ (f_d.lftCtx hwf.validLftCtx).frozen :=
             fun α hα => List.mem_toFinset.mpr hα
-          have hi_lift := hi_e.equiv hcontextEq.1 hcontextEq.2
+          have hi_lift := hi_e.equiv hcontextEq.1.1 hcontextEq.2.1
           have hsaved : FrameTransport (Ωls ops.length) Ω_e.outFrames := by
             rw [hf_e]
             exact FrameTransport.refl _
@@ -770,12 +774,15 @@ theorem call_frozen_induction_step
                   hi_w.curFrame_overwritable_of_move hlook_w hmove_out_rt.moveable_of_move
                     (by rw [← hΩ_r]; exact hd_r)
                 have hle_b : Γ_b.Le Γ.freeze := by
+                  have hkept := hbodyExec.ghostsKept
+                    (fun g hg => Finset.mem_union_left _ (hghosts hg)) _ _ _ rfl
+                  refine ⟨?_, hkept.1⟩
                   rw [hcontext_b]
                   have hlift := liftContext_le hσlft hfresh
                     (fun α ha => (f_d.lftCtx hwf.validLftCtx).frozenLive (hsig α ha)) hle
-                  exact ⟨fun α ha => hcontextEq.2.1 α (hlift.1 α ha),
-                    fun α ha => hcontextEq.2.2.1 α (hlift.2.1 α ha),
-                    fun α β hab => hcontextEq.2.2.2 α β (hlift.2.2 α β hab)⟩
+                  exact ⟨fun α ha => hcontextEq.2.1.1 α (hlift.1.1 α ha),
+                    fun α ha => hcontextEq.2.1.2.1 α (hlift.1.2.1 α ha),
+                    fun α β hab => hcontextEq.2.1.2.2 α β (hlift.1.2.2 α β hab)⟩
                 have hcon_b : ∀ c ∈ Γ.constraints,
                     BC.LftLe Γ_b (some c.shorter) (some c.longer) := by
                   rw [hcontext_b]

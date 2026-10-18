@@ -10,8 +10,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 namespace BorrowCheck.LLBCA.Call
 
 /-- Additional evidence for a selected real reorganization endpoint. -/
-def ReorgFrameResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx)
-    (Ω : Env) (Γ' : BC.LftCtx) (Ω_r' : BC.Env) : Prop :=
+def ReorgFrameResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (Γ : LLBCA.LftCtx)
+    (Ω : Env) (Γ' : LLBCA.LftCtx) (Ω_r' : BC.Env) : Prop :=
   ∃ Ω', Reorg D Δ Γ Ω Γ' Ω' ∧ Env.SimInvariant D Δ Γ' [] Ω' ∧
     (∃ σ' : SymbolId → SymbolId, Function.Injective σ' ∧
       Ω'.toBCWithSymbols σ' = Ω_r') ∧
@@ -19,7 +19,7 @@ def ReorgFrameResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx)
     FrameTransport Ω.outFrames Ω'.outFrames
 
 theorem reorganization_subtype_frameTransport
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {Ω_r' : BC.Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
@@ -38,16 +38,16 @@ theorem reorganization_subtype_frameTransport
     envSubtype_preserves_var_frozen hs hvars, hf⟩
 
 theorem reorganization_equiv_frameTransport
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ' : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ Γ' : LLBCA.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hle : Γ.Le Γ') (hge : Γ'.Le Γ) :
     ReorgFrameResult D Δ Γ₀ Γ Ω Γ' Ω.toBC :=
-  ⟨Ω, Reorg.single (.equiv hle hge rfl), hinv.equiv hle hge,
+  ⟨Ω, Reorg.single (.equiv hle hge rfl), hinv.equiv hle.toBC hge.toBC,
     ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars, FrameTransport.refl _⟩
 
 theorem reorganization_freshLifetime_frameTransport
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {α : Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {α : Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hfresh : Γ.fresh α) :
@@ -56,7 +56,7 @@ theorem reorganization_freshLifetime_frameTransport
     ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars, FrameTransport.refl _⟩
 
 theorem reorganization_addConstraint_frameTransport
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {α β : Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {α β : Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hα : BC.LftLive Γ α) (hβ : BC.LftLive Γ β) :
@@ -86,7 +86,7 @@ theorem reorganization_addConstraint_frameTransport
     ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars, FrameTransport.refl _⟩
 
 theorem reorganization_rename_frameTransport
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {saved Ω : Env} {σ : Lifetime → Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
@@ -103,7 +103,7 @@ theorem reorganization_rename_frameTransport
     rename_caller_frameTransport hinv hfixed hsaved hsavedFixed⟩
 
 theorem reorganization_collapse_frameTransport
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {saved Ω : Env} {σ : Lifetime → Lifetime} {α β : Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)

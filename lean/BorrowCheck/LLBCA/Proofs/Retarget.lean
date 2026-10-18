@@ -32,17 +32,17 @@ theorem exists_freshLoanSet (Λ : Finset LoanId) : ∃ ℓ, ℓ ∉ Λ := by
         · exact le_trans (ih k hk) (Nat.le_max_right _ _)
   exact (Nat.not_succ_le_self _) (hle _ n hid)
 
-abbrev Value.FieldsLive (Γ : LftCtx) (v : Value) : Prop :=
+abbrev Value.FieldsLive (Γ : BC.LftCtx) (v : Value) : Prop :=
   Value.AllValidLifetimes Γ v
 
-abbrev BCValueFieldsLive (Γ : LftCtx) (τ : BC.Value) : Prop :=
+abbrev BCValueFieldsLive (Γ : BC.LftCtx) (τ : BC.Value) : Prop :=
   BC.Value.AllValidLifetimes Γ τ
 
-private theorem BC.Value.AllValidLifetimes.fieldsLive {Γ : LftCtx} {τ : BC.Value}
+private theorem BC.Value.AllValidLifetimes.fieldsLive {Γ : BC.LftCtx} {τ : BC.Value}
     (h : τ.AllValidLifetimes Γ) : BCValueFieldsLive Γ τ := by
   exact h
 
-private theorem Value.AllValidLifetimes.fieldsLive {Γ : LftCtx} {v : Value}
+private theorem Value.AllValidLifetimes.fieldsLive {Γ : BC.LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : v.FieldsLive Γ :=
   h
 

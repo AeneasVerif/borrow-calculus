@@ -126,7 +126,7 @@ theorem Value.CyclicBaseShape.iff_reads {v : Value} :
   · exact of_reads
 
 theorem Value.WellFormed.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {v : Value}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (h : v.WellFormed D Δ Γ Α allowDead) : v.CyclicBaseShape := by
   apply Value.CyclicBaseShape.of_reads
   intro P vis ℓ A α τ ts hr

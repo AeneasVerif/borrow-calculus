@@ -71,7 +71,7 @@ theorem CyclicRepr.of_write
         CyclicReprList.set hget (ih (hr.after_child (by simpa [Value.childAt] using hget)) h)⟩
 
 theorem VisibleViewSpine.write_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {source target : Value} {Pi : PathElems} {Α : BC.LftSet}
     {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     (hD : D.WellFormed)
@@ -223,7 +223,7 @@ theorem VisibleViewSpine.write_cyclicPairs
     exact ⟨R, a, f₀', f', p, ts', hfwd hb (by simp), ht, hf⟩
 
 theorem EnvWrite.visible_currentRefine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hclosed : Ω.ClosedCycles)
@@ -284,7 +284,7 @@ theorem EnvWrite.visible_currentRefine
         exact (Nat.not_le_of_gt (Env.lt_curFrame_length_of_findVarPos hfind) houter).elim
 
 theorem EnvWrite.visible_current_constructor_refines
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
@@ -318,7 +318,7 @@ theorem EnvWrite.visible_current_constructor_refines
     The cyclic operation supplies checked refinement without extending the
     formal current-view spine or the legacy UpdateView judgement. -/
 theorem MatchPreparation.finish_visible_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}

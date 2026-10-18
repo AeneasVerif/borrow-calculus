@@ -384,7 +384,7 @@ theorem PlaceEval.consAnon {Γ : BC.LftCtx} {Ω : Env} {v₀ v v' : Value}
     either visible (`≥ γ` by `sbToSl`) or hidden and then subsumed by the index
     (well-formedness); a cyclic jump resets the index to the stored set, which
     covers `γ` by the hypothesis `hjump` applied to the walk so far. -/
-theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {allowDead : Bool} (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {γ : Lifetime} (hlive : BC.LftLive Γ γ)
     {π_s : Path} {ℓ_s : LoanId} {g' : Lifetime} {v_s : Value}

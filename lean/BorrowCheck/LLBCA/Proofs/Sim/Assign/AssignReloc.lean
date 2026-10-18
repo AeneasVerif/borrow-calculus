@@ -94,7 +94,7 @@ theorem envRead_swap_heads {a b r : Value} {Ω : Env}
             (consAnon_envRead_succ).mpr
               ((consAnon_envRead_succ).mpr hread)⟩
 
-private theorem PlaceEval.swap_heads {Γ : LftCtx}
+private theorem PlaceEval.swap_heads {Γ : BC.LftCtx}
     {a b v out : Value} {Ω : Env}
     {source sourceOut target : Path}
     {P : Projs} {capa : Capa}
@@ -347,7 +347,7 @@ theorem EnvRead.pushAnon_to_consAnon
         | succ i => exact hlook) hinner
 
 private theorem PlaceEval.consAnon_to_pushAnon
-    {Γ : LftCtx} {Ω : Env}
+    {Γ : BC.LftCtx} {Ω : Env}
     {head v out : Value} {π π' : Path}
     {P : Projs} {capa : Capa}
     (hpe :
@@ -1003,7 +1003,7 @@ theorem update_forall_restore {P : Value → Prop}
   rw [Env.bindings_update Ω i w' hget] at hall
   exact list_forall_restore hget hall hw
 
-theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
+theorem PlaceEval.reloc_in {Γ : BC.LftCtx} {Ω : Env}
     {v w w' : Value} {i : Nat} {Pi : PathElems}
     {τ_v : BC.Value}
     (hlook : Ω.lookup i = some w)

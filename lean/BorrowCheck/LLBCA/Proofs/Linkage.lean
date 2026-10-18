@@ -19,7 +19,7 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx)
 
 /-- Cross-value relation between a mutable loan and its matching mutable borrow. -/
-def relatedMutb (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (α_l₀ α_b₀ : Lifetime)
+def relatedMutb (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (α_l₀ α_b₀ : Lifetime)
     (τ_f τ_p : BC.Value) : Prop :=
   α_l₀ = α_b₀ ∧ BC.Subtype D Δ.toBC Γ ∅ τ_p τ_f
 
@@ -27,7 +27,7 @@ def relatedMutb (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (α_l₀ α_b₀ 
     future type is above the promise of the borrow.
 
     Proof-side auxiliary: no reference rule uses it. -/
-def Value.MutBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+def Value.MutBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω : Env) (v : Value) : Prop :=
   ∀ {Q : PathElems} {ℓ : LoanId} {α_b₀ : Lifetime}
     {α_b : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v_c : Value},

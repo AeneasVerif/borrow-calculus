@@ -132,9 +132,9 @@ theorem BC.FunDecl.sig_substLifetimes_fresh {D : BC.DeclCtx} (hD : D.WellFormed)
 /-- **Callability is transported along any lifetime map preserving validity.** The
     binder of a function pointer is reopened at lifetimes fresh for the image, the
     map sending the original opening lifetimes to them. -/
-theorem BC.Value.CallableAt.mapOpt {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
+theorem BC.Value.CallableAt.mapOpt {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {τ : BC.Value} (h : τ.CallableAt (live := BC.LftLiveOpt) D Δ Γ) :
-    ∀ {Γ' : LftCtx} {g : Option Lifetime → Option Lifetime},
+    ∀ {Γ' : BC.LftCtx} {g : Option Lifetime → Option Lifetime},
       (∀ a, BC.LftLiveOpt Γ a → BC.LftLiveOpt Γ' (g a)) →
       (τ.mapOptLifetimes g).CallableAt (live := BC.LftLiveOpt) D Δ Γ' := by
   induction h with
@@ -245,7 +245,7 @@ theorem BC.Value.CallableAt.mapOpt {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : Lft
     sending `γ₀` to a lifetime `γ` fresh for the image, agreeing with `σ` outside `γ₀`
     and the `σ`-preimages of `γ` (which are dead and sent to a fresh dead lifetime),
     whose image is `σ(Γ).freshBelow γ`. -/
-theorem LftSubstCompat.freshBelow_renaming_at {σ : Lifetime → Lifetime} {Γ : LftCtx}
+theorem LftSubstCompat.freshBelow_renaming_at {σ : Lifetime → Lifetime} {Γ : BC.LftCtx}
     (hc : LftSubstCompat σ Γ) {γ₀ γ ω : Lifetime} (hγ₀ : γ₀ ∉ Γ.live)
     (hγ : γ ∉ Γ.live.image σ) (hωΓ : ω ∉ Γ.live.image σ) (hωγ : ω ≠ γ) :
     ∃ σγ : Lifetime → Lifetime, σγ γ₀ = γ ∧
@@ -329,7 +329,7 @@ theorem LftSubstCompat.freshBelow_renaming_at {σ : Lifetime → Lifetime} {Γ :
       simp only [Function.comp, BC.LftConstraint.substLifetimes, hσγ₀, hΓσγ l hl]
 
 /-- `LftSubstCompat.freshBelow_renaming_at` at some fresh dead lifetime `ω`. -/
-theorem LftSubstCompat.freshBelow_renaming {σ : Lifetime → Lifetime} {Γ : LftCtx}
+theorem LftSubstCompat.freshBelow_renaming {σ : Lifetime → Lifetime} {Γ : BC.LftCtx}
     (hc : LftSubstCompat σ Γ) {γ₀ γ : Lifetime} (hγ₀ : γ₀ ∉ Γ.live)
     (hγ : γ ∉ Γ.live.image σ) :
     ∃ σγ : Lifetime → Lifetime, σγ γ₀ = γ ∧

@@ -44,7 +44,7 @@ open BorrowCheck.BC (LftCtx LftLive LftLiveOpt LftDead)
 
 /-- A BC mutable loan that is forgettable outside a mutable borrow or box has a dead
     lifetime, and its inner type is itself forgettable. -/
-private theorem bcForgettable_mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem bcForgettable_mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {α : Option Lifetime} {τ : BC.Value}
     (h : BC.Forgettable D Δ.toBC Γ Α false
       (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) τ)) :
@@ -75,14 +75,14 @@ private theorem bcForgettable_mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- The two ways `BC.Subtype.isMoveable_inv_*` certifies a loan's lifetime — it
     is empty, or it is dead — are both deadness, `∅` being dead. -/
-private theorem lftDead_of_none_or_dead {Γ : LftCtx} {α : Option Lifetime}
+private theorem lftDead_of_none_or_dead {Γ : BC.LftCtx} {α : Option Lifetime}
     (h : α = none ∨ LftDead Γ α) : LftDead Γ α := by
   rcases h with rfl | hdead
   · exact .empty
   · exact hdead
 
 /-- An optional lifetime that is both dead and valid is the empty lifetime. -/
-private theorem lft_eq_none_of_dead {Γ : LftCtx}
+private theorem lft_eq_none_of_dead {Γ : BC.LftCtx}
     {α : Option Lifetime} (hdead : LftDead Γ α) (hlive : LftLiveOpt Γ α) :
     α = none := by
   cases α with
@@ -91,7 +91,7 @@ private theorem lft_eq_none_of_dead {Γ : LftCtx}
 
 /-- Killing a lifetime that is already dead is a no-op: it is not live, and by
     intrinsic validity not frozen either. -/
-theorem LftCtxWellFormed.kill_eq_self {Γ : LftCtx}
+theorem LftCtxWellFormed.kill_eq_self {Γ : BC.LftCtx}
     {α : Option Lifetime}
     (hdead : LftDead Γ α) : Γ.kill α = Γ :=
   BC.LftCtx.kill_eq_of_dead hdead
@@ -110,16 +110,16 @@ matching cyclic mutable borrow — sits below a moveable BC type. -/
 /-- The certificate a cyclic mutable loan's base future type must carry: it is
     below some moveable BC type. `BC.Forgettable D Δ.toBC Γ false τ` implies it,
     at `ρ = ⊥⟨τ⟩`. -/
-def BC.Value.SubMoveable (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : LftCtx)
+def BC.Value.SubMoveable (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx)
     (τ : BC.Value) : Prop :=
   ∃ ρ, BC.Subtype D Δ Γ ∅ τ ρ ∧ ρ.isMoveable D Δ
 
-private theorem BC.Value.SubMoveable.of_forgettable {Δ : BC.TyVarCtx} {Γ : LftCtx}
+private theorem BC.Value.SubMoveable.of_forgettable {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {τ : BC.Value} (h : BC.Forgettable D Δ Γ ∅ false τ) :
     BC.Value.SubMoveable D Δ Γ τ :=
   ⟨.bot τ, .bot rfl rfl h (BC.Compat.refl rfl), .bot rfl⟩
 
-def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
+def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Value → Prop
   | .lit _ _ => True
   | .ifThenElse _ _ v _ _ => v.StructMoveable D Δ Γ
   | .resLoan .. | .cyclicResLoan .. => False
@@ -155,7 +155,7 @@ def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value 
   | .bot none _ => True
   | .bot (some v) _ => v.StructMoveable D Δ Γ
 
-private theorem adt_fieldsLive {Γ : LftCtx} {T : String} {n : Nat} {cons : Bool}
+private theorem adt_fieldsLive {Γ : BC.LftCtx} {T : String} {n : Nat} {cons : Bool}
     {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (h : (Value.adt T n cons αs? τs vs).AllValidLifetimes Γ) :
     Values.AllValidLifetimes Γ vs := by
@@ -405,7 +405,7 @@ private theorem option_sizeOf_pos {β : Type} [SizeOf β] (o : Option β) : 0 < 
 
 /-- Conditional source inversion retains a genuine moveable target for each
     branch unless the whole source is forgettable. -/
-private theorem bcMoveable_ifThenElse_inv {Δ : BC.TyVarCtx} {Γ : LftCtx}
+private theorem bcMoveable_ifThenElse_inv {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {s : SymbolId} {τ₀ τ₁ target : BC.Value}
     (h : BC.SubtypeTF D Δ Γ Α (.ifThenElse s τ₀ τ₁) target)
     (hm : target.isMoveable D Δ) :
@@ -1284,7 +1284,7 @@ private theorem emptySharedLoansUnclaimed_writeBot {Ω Ω' : Env} {π : Path}
     exact hno hl₀ π_b α₀ τ₀ α τ_b hb₀
 
 /-- Structural moveability survives writing a structurally moveable value. -/
-private theorem Write.structMoveable {Δ : TyVarCtx} {Γ : LftCtx} :
+private theorem Write.structMoveable {Δ : TyVarCtx} {Γ : BC.LftCtx} :
     ∀ {w w' nv : Value} {Q : PathElems}, Write w Q nv w' →
       nv.StructMoveable D Δ Γ → w.StructMoveable D Δ Γ → w'.StructMoveable D Δ Γ := by
   intro w w' nv Q h
@@ -1405,7 +1405,7 @@ theorem Env.OutsideCycleContent.append {Ω : Env} {π : Path} {v : Value} {e : P
     cycle contents never takes a cyclic jump (the cyclic mutable loan or cyclic
     reserved borrow it would jump from lies inside a cycle content), so it ends
     outside the cycle contents too. -/
-theorem placeEval_mut_outside {Γ : LftCtx} {Ω : Env}
+theorem placeEval_mut_outside {Γ : BC.LftCtx} {Ω : Env}
     {π π' : Path} {v v' : Value} {P : BC.Projs} {k : Capa}
     (hclosed : Env.ClosedCycles Ω)
     (h : PlaceEval Γ Ω π v P k v' π') :
@@ -1502,7 +1502,7 @@ theorem placeEval_mut_outside {Γ : LftCtx} {Ω : Env}
     judgement. The recursion is on the size of the value, which every structural
     rule decreases; the `Moveable-CyclicMutableLoan` case cannot arise, since a
     cyclic mutable loan always lies inside the content of its cyclic borrow. -/
-private theorem Value.StructMoveable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+private theorem Value.StructMoveable.moveable {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {π : Path} {v : Value}
     (hclosed : Env.ClosedCycles Ω)
     (hno : ∀ {π_l vis ℓ w}, EnvRead Ω π_l (.shrLoan vis ℓ none w) →
@@ -1613,7 +1613,7 @@ private theorem Value.StructMoveable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
             exact absurd hpre (hout.1 hb)
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) π hout hread hsm
 
-theorem place_envRead {Γ : LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
+theorem place_envRead {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
     (h : Place Γ Ω p .mut v π) : EnvRead Ω π v := by
   cases h with
   | @base i₀ v₀ _ hlook hpe =>
@@ -1726,7 +1726,7 @@ private theorem placeEval_mut_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
         (hget ▸ Values.WellFormed.get hwf.2.1 _ hi)
 
 /-- The path reached by a mutable place lies outside the cycle contents. -/
-theorem place_outsideCycleContent {Γ : LftCtx} {Ω : Env} {p : BC.Place} {v : Value}
+theorem place_outsideCycleContent {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {v : Value}
     {π : Path} (hclosed : Env.ClosedCycles Ω) (h : Place Γ Ω p .mut v π) :
     Env.OutsideCycleContent Ω π := by
   cases h with
@@ -1752,7 +1752,7 @@ theorem place_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 /-- Mutable operational provenance supplies the empty local index, including
     cyclic redirection through a well-formed retained current value. -/
 theorem Env.WellFormedAndLive.mutable_place_wf {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
     (hinv : Env.WellFormedAndLive D Δ Γ Ω) (hclosed : Env.ClosedCycles Ω)
     (hp : Place Γ Ω p .mut v π) :
     v.WellFormed D Δ Γ ∅ true ∧ v.AllValidLifetimes Γ :=

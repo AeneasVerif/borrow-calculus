@@ -65,13 +65,13 @@ theorem BC.Value.AllFrozen.mono
       exact fun υ hmem => ihυ υ hmem (h υ hmem)
 
 theorem reorganization_substLifetimes_sim {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
+    {Γ : LLBCA.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
     (hinjective : Function.Injective σ)
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     ∃ Ω',
-      Reorg D Δ Γ Ω (BC.LftCtx.substLifetimes σ Γ) Ω' ∧
-      Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] Ω' ∧
+      Reorg D Δ Γ Ω (LftCtx.substLifetimes σ Γ) Ω' ∧
+      Env.SimInvariant D Δ (LftCtx.substLifetimes σ Γ) [] Ω' ∧
       Ω'.toBC = BC.Env.substLifetimes σ Ω.toBC := by
   refine ⟨Ω.substLifetimes σ, Reorg.single ?_, ?_,
     Env.toBC_substLifetimes σ Ω⟩
@@ -88,7 +88,7 @@ theorem reorganization_substLifetimes_sim {Δ : TyVarCtx}
     states as a premise is here a consequence of `α ∉ Γ.frozen`: every frozen
     lifetime differs from `α`, hence is fixed by `σ`. -/
 theorem reorganization_collapseLifetimes_sim {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {σ : Lifetime → Lifetime}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {σ : Lifetime → Lifetime}
     {α β : Lifetime}
     (hσ : σ α = β)
     (heq : BC.LftEq Γ (some α) (some β))
@@ -96,8 +96,8 @@ theorem reorganization_collapseLifetimes_sim {Δ : TyVarCtx}
     (hfix : ∀ α' ≠ α, σ α' = α')
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     ∃ Ω',
-      Reorg D Δ Γ Ω (BC.LftCtx.substLifetimes σ Γ) Ω' ∧
-      Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] Ω' ∧
+      Reorg D Δ Γ Ω (LftCtx.substLifetimes σ Γ) Ω' ∧
+      Env.SimInvariant D Δ (LftCtx.substLifetimes σ Γ) [] Ω' ∧
       Ω'.toBC = BC.Env.substLifetimes σ Ω.toBC := by
   have hfixes : ∀ γ ∈ Γ.frozen, σ γ = γ :=
     fun γ hγ => hfix γ (fun hγα => hfrz (hγα ▸ hγ))
@@ -128,7 +128,7 @@ private theorem envSubtype_substSymbols
         (ih (fun p hp => hw p (List.mem_cons_of_mem _ hp))
           (fun p hp => hc p (List.mem_cons_of_mem _ hp)))
 
-private theorem bindings_toBC_wellFormed {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem bindings_toBC_wellFormed {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) :
     ∀ p ∈ Ω.toBC.bindings, p.2.WellFormedL D Δ.toBC := by
   intro p hp
@@ -141,7 +141,7 @@ private theorem bindings_toBC_wellFormed {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact he ▸ hv
 
 theorem reorganization_subtype_sim {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {Ω_r' : BC.Env}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
     (hall : BC.Env.AllValidLifetimes Γ Ω_r')
@@ -151,7 +151,7 @@ theorem reorganization_subtype_sim {Δ : TyVarCtx}
       Ω'.toBC = Ω_r' := by
   exact Env.exists_retargeted_sim hinv hsub hall hD
 
-private theorem bindings_toBC_closed {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem bindings_toBC_closed {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) :
     ∀ p ∈ Ω.toBC.bindings, p.2.Closed := by
   intro p hp
@@ -165,7 +165,7 @@ private theorem bindings_toBC_closed {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact he ▸ hv
 
 private theorem bindings_toBCWithSymbols_closed
-    {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
     ∀ p ∈ (Ω.toBCWithSymbols σ).bindings, p.2.Closed := by
   intro p hp
@@ -173,7 +173,7 @@ private theorem bindings_toBCWithSymbols_closed
   exact BC.Value.ClosedIn.substSymbols σ (bindings_toBC_closed hw q hq)
 
 private theorem bindings_toBCWithSymbols_wellFormed
-    {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
     ∀ p ∈ (Ω.toBCWithSymbols σ).bindings, p.2.WellFormedL D Δ.toBC := by
   intro p hp
@@ -182,7 +182,7 @@ private theorem bindings_toBCWithSymbols_wellFormed
     (BC.Value.ClosedIn.toLCv (bindings_toBC_closed hw q hq)) σ
 
 theorem reorganization_subtype_simWithSymbols {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}
     (hinjective : Function.Injective σ)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ (Ω.toBCWithSymbols σ) Ω_r')
@@ -206,7 +206,7 @@ theorem reorganization_subtype_simWithSymbols {Δ : TyVarCtx}
     (congrArg (BC.Env.substSymbols η) he).trans (env_substSymbols_perm_symm ..)⟩
 
 theorem reorganization_endLifetimes_simWithSymbols {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}
     (hinjective : Function.Injective σ)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -239,7 +239,7 @@ theorem reorganization_endLifetimes_simWithSymbols {Δ : TyVarCtx}
     is therefore `Env.SimInvariant.mono` applied in the forward direction, with
     the backward inclusion supplying the anti-monotone side conditions
     `hDeadBack`. Context validity is intrinsic. -/
-theorem Env.SimInvariant.equiv {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
+theorem Env.SimInvariant.equiv {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx} {Ω : Env}
     (hle : BC.LftCtx.Le Γ Γ') (hge : BC.LftCtx.Le Γ' Γ)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ' [] Ω := by
@@ -270,17 +270,17 @@ theorem Env.SimInvariant.equiv {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     itself and `Ω.toBC = Ω_r'` holds by reflexivity; the whole content of the
     case is `Env.SimInvariant.equiv`. -/
 private theorem reorganization_equiv_sim {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω : Env}
+    {Γ : LLBCA.LftCtx} {Γ' : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hle : BC.LftCtx.Le Γ Γ') (hge : BC.LftCtx.Le Γ' Γ) :
     ∃ Ω',
-      Reorg D Δ Γ Ω Γ' Ω' ∧ Env.SimInvariant D Δ Γ' [] Ω' ∧
+      Reorg D Δ Γ Ω ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h)⟩ Ω' ∧ Env.SimInvariant D Δ ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h)⟩ [] Ω' ∧
       Ω'.toBC = Ω.toBC :=
-  ⟨Ω, Reorg.single (DirectReorg.equiv hle hge rfl),
-    Env.SimInvariant.equiv hle hge hinv, rfl⟩
+  ⟨Ω, Reorg.single (DirectReorg.equiv ⟨hle, rfl⟩ ⟨hge, rfl⟩ rfl),
+    Env.SimInvariant.equiv (Γ' := ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h)⟩) hle hge hinv, rfl⟩
 
 private theorem reorganization_freshLifetime_sim {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {α : Lifetime}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {α : Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hfresh : Γ.fresh α) :
     ∃ Ω',
       Reorg D Δ Γ Ω (Γ.addLive α) Ω' ∧
@@ -293,7 +293,7 @@ private theorem reorganization_freshLifetime_sim {Δ : TyVarCtx}
 /-- Adding a constraint between live lifetimes preserves the simulation
     invariant: it only adds orderings and never kills a lifetime. -/
 theorem Env.SimInvariant.addConstraint {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {α β : Lifetime}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {α β : Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hα : BC.LftLive Γ α) (hβ : BC.LftLive Γ β) :
     Env.SimInvariant D Δ (Γ.addConstraint ⟨α, β⟩) [] Ω := by
@@ -311,7 +311,7 @@ theorem Env.SimInvariant.addConstraint {Δ : TyVarCtx}
           ⟨hc.1, hc.2.1, hctx.lftLe hc.2.2⟩)
     · intro γ hnot
       exact BC.LftDead.mem (fun hlive => hnot (by
-        simpa [Γ', BC.LftCtx.frozenOnly, BC.LftCtx.addConstraint,
+        simpa [Γ', LftCtx.toLftCtx_addConstraint, BC.LftCtx.frozenOnly, BC.LftCtx.addConstraint,
           BC.LftLive] using hlive))
   /- Adding a constraint leaves the live set alone, so it can only *add*
      lifetime orderings, never kill a lifetime: in the well-formed extended
@@ -324,7 +324,7 @@ theorem Env.SimInvariant.addConstraint {Δ : TyVarCtx}
     | some x =>
         refine BC.LftDead.mem (fun hlive => ?_)
         exact hdead.not_live
-          (by simpa [Γ', BC.LftCtx.addConstraint, BC.LftLive] using hlive)
+          (by simpa [Γ', LftCtx.toLftCtx_addConstraint, BC.LftCtx.addConstraint, BC.LftLive] using hlive)
   exact hinv.mono hctx (fun _ hγ => hγ) hDeadBack hlive
     (fun hlookup => by
       exact BC.Value.AllFrozen.mono (Γ := Γ) (Γ' := Γ') (fun _ hγ => hγ)
@@ -335,7 +335,7 @@ theorem Env.SimInvariant.addConstraint {Δ : TyVarCtx}
       exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
 
 private theorem reorganization_addConstraint_sim {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {α β : Lifetime}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {α β : Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hα : BC.LftLive Γ α) (hβ : BC.LftLive Γ β) :
     ∃ Ω',
@@ -387,117 +387,126 @@ private theorem env_symbols_lifetimes_commute (σ : SymbolId → SymbolId)
   exact congrArg (fun v => (p.1, v)) (symbols_lifetimes_commute σ ρ p.2)
 
 /-- One BC reorganization step, simulated in LLBCα. -/
-theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
+theorem reorganization_step_sim {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ' : BC.LftCtx} {Ω : Env}
     {Ω_r' : BC.Env} {σ : SymbolId → SymbolId}
     (hinjective : Function.Injective σ)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hbc : BC.DirectReorg D Δ.toBC Γ (Ω.toBCWithSymbols σ) Γ' Ω_r')
     (hD : D.WellFormed) :
-    ∃ Ω',
-      Reorg D Δ Γ Ω Γ' Ω' ∧
-      Env.SimInvariant D Δ Γ' [] Ω' ∧
+    ∃ (Γ'' : LLBCA.LftCtx) (Ω' : Env), Γ''.toLftCtx = Γ' ∧
+      Reorg D Δ Γ Ω Γ'' Ω' ∧
+      Env.SimInvariant D Δ Γ'' [] Ω' ∧
       (∃ σ' : SymbolId → SymbolId, Function.Injective σ' ∧
         Ω'.toBCWithSymbols σ' = Ω_r') := by
   cases hbc with
   | freshSymbolic hfresh hplace hwrite hΓ =>
       subst hΓ
-      exact freshSymbolic_simWithSymbols hinv hinjective hplace hfresh hwrite
+      obtain ⟨Ω', hr, hi, he⟩ := freshSymbolic_simWithSymbols hinv hinjective hplace hfresh hwrite
+      exact ⟨Γ, Ω', rfl, hr, hi, he⟩
   | addIfThenElseTrue hflag hplace hcompat hlive hwf hwrite hΓ =>
       subst hΓ
-      exact addIfThenElse_simWithSymbols hinjective true hinv
+      obtain ⟨Ω', hr, hi, he⟩ := addIfThenElse_simWithSymbols hinjective true hinv
         hflag hplace hcompat hlive hwf hwrite
+      exact ⟨Γ, Ω', rfl, hr, hi, he⟩
   | addIfThenElseFalse hflag hplace hcompat hlive hwf hwrite hΓ =>
       subst hΓ
-      exact addIfThenElse_simWithSymbols hinjective false hinv
+      obtain ⟨Ω', hr, hi, he⟩ := addIfThenElse_simWithSymbols hinjective false hinv
         hflag hplace hcompat hlive hwf hwrite
+      exact ⟨Γ, Ω', rfl, hr, hi, he⟩
   | subtype hΓ hsub hall =>
       subst hΓ
-      exact reorganization_subtype_simWithSymbols hinjective hinv hsub hall hD
+      obtain ⟨Ω', hr, hi, he⟩ := reorganization_subtype_simWithSymbols hinjective hinv hsub hall hD
+      exact ⟨Γ, Ω', rfl, hr, hi, he⟩
   | equiv hle hge hΩ =>
       subst hΩ
       obtain ⟨Ω', hr, hi, he⟩ := reorganization_equiv_sim hinv hle hge
-      exact ⟨Ω', hr, hi, σ, hinjective, congrArg (BC.Env.substSymbols σ) he⟩
+      exact ⟨_, Ω', rfl, hr, hi, σ, hinjective, congrArg (BC.Env.substSymbols σ) he⟩
   | freshLifetime hfresh hΓ hΩ =>
       subst hΓ
       subst hΩ
       obtain ⟨Ω', hr, hi, he⟩ := reorganization_freshLifetime_sim hinv hfresh
-      exact ⟨Ω', hr, hi, σ, hinjective, congrArg (BC.Env.substSymbols σ) he⟩
+      exact ⟨_, Ω', rfl, hr, hi, σ, hinjective, congrArg (BC.Env.substSymbols σ) he⟩
   | addConstraint hα hβ hΓ hΩ =>
       subst hΓ
       subst hΩ
       obtain ⟨Ω', hr, hi, he⟩ := reorganization_addConstraint_sim hinv hα hβ
-      exact ⟨Ω', hr, hi, σ, hinjective, congrArg (BC.Env.substSymbols σ) he⟩
+      exact ⟨_, Ω', rfl, hr, hi, σ, hinjective, congrArg (BC.Env.substSymbols σ) he⟩
   | collapseLifetimes hσ heq hfrz hfix hΓ hΩ =>
       subst hΓ
       subst hΩ
       obtain ⟨Ω', hr, hi, he⟩ := reorganization_collapseLifetimes_sim
         hσ heq hfrz hfix hinv
-      exact ⟨Ω', hr, hi, σ, hinjective,
+      exact ⟨_, Ω', rfl, hr, hi, σ, hinjective,
         (congrArg (BC.Env.substSymbols σ) he).trans (env_symbols_lifetimes_commute _ _ _)⟩
   | substLifetimes hinjLft hfixes hΓ hΩ =>
       subst hΓ
       subst hΩ
       obtain ⟨Ω', hr, hi, he⟩ := reorganization_substLifetimes_sim _ hinjLft hfixes hinv
-      exact ⟨Ω', hr, hi, σ, hinjective,
+      exact ⟨_, Ω', rfl, hr, hi, σ, hinjective,
         (congrArg (BC.Env.substSymbols σ) he).trans (env_symbols_lifetimes_commute _ _ _)⟩
   | endLifetimes hgroup hall hend hΓ =>
       subst hΓ
-      exact reorganization_endLifetimes_simWithSymbols hinjective hinv hgroup hall hend hD
+      obtain ⟨Ω', hr, hi, he⟩ :=
+        reorganization_endLifetimes_simWithSymbols hinjective hinv hgroup hall hend hD
+      exact ⟨_, Ω', rfl, hr, hi, he⟩
 
 /-- Closure threads the selected namespace from each actual reorganization
 step into the next; it does not require an identity output image. -/
 private theorem reorganization_with_symbols {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId} {Ω_r' : BC.Env}
+    {Γ : LLBCA.LftCtx} {Γ' : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId} {Ω_r' : BC.Env}
     (hD : D.WellFormed) (hinj : Function.Injective ν)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hbc : BC.Reorg D Δ.toBC Γ (Ω.toBCWithSymbols ν) Γ' Ω_r') :
-    ∃ Ω' ν', Reorg D Δ Γ Ω Γ' Ω' ∧ Env.SimInvariant D Δ Γ' [] Ω' ∧
+    ∃ (Γ'' : LLBCA.LftCtx) (Ω' : Env) (ν' : SymbolId → SymbolId), Γ''.toLftCtx = Γ' ∧ Reorg D Δ Γ Ω Γ'' Ω' ∧
+      Env.SimInvariant D Δ Γ'' [] Ω' ∧
       Function.Injective ν' ∧ Ω'.toBCWithSymbols ν' = Ω_r' := by
   have key : ∀ {a b : BC.LftCtx × BC.Env},
       Relation.ReflTransGen
         (fun a b : BC.LftCtx × BC.Env => BC.DirectReorg D Δ.toBC a.1 a.2 b.1 b.2) a b →
-      ∀ {Ω : Env} {ν : SymbolId → SymbolId}, Function.Injective ν →
-        Env.SimInvariant D Δ a.1 [] Ω → Ω.toBCWithSymbols ν = a.2 →
-        ∃ Ω' ν', Reorg D Δ a.1 Ω b.1 Ω' ∧ Env.SimInvariant D Δ b.1 [] Ω' ∧
+      ∀ {Γa : LLBCA.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}, Γa.toLftCtx = a.1 →
+        Function.Injective ν →
+        Env.SimInvariant D Δ Γa [] Ω → Ω.toBCWithSymbols ν = a.2 →
+        ∃ (Γb : LLBCA.LftCtx) (Ω' : Env) (ν' : SymbolId → SymbolId), Γb.toLftCtx = b.1 ∧ Reorg D Δ Γa Ω Γb Ω' ∧
+          Env.SimInvariant D Δ Γb [] Ω' ∧
           Function.Injective ν' ∧ Ω'.toBCWithSymbols ν' = b.2 := by
     intro a b hr
     induction hr using Relation.ReflTransGen.trans_induction_on with
     | refl a =>
-        intro Ω ν hi hs he
-        exact ⟨Ω, ν, Reorg.refl, hs, hi, he⟩
+        intro Γa Ω ν hΓ hi hs he
+        exact ⟨Γa, Ω, ν, hΓ, Reorg.refl, hs, hi, he⟩
     | single hr =>
-        intro Ω ν hi hs he
-        rw [← he] at hr
-        obtain ⟨Ω', hr', hs', ν', hi', he'⟩ := reorganization_step_sim hi hs hr hD
-        exact ⟨Ω', ν', hr', hs', hi', he'⟩
+        intro Γa Ω ν hΓ hi hs he
+        rw [← he, ← hΓ] at hr
+        obtain ⟨Γb, Ω', hΓb, hr', hs', ν', hi', he'⟩ := reorganization_step_sim hi hs hr hD
+        exact ⟨Γb, Ω', ν', hΓb, hr', hs', hi', he'⟩
     | trans h₀ h₁ ih₀ ih₁ =>
-        intro Ω ν hi hs he
-        obtain ⟨Ω₁, ν₁, hr₁, hs₁, hi₁, he₁⟩ := ih₀ hi hs he
-        obtain ⟨Ω₂, ν₂, hr₂, hs₂, hi₂, he₂⟩ := ih₁ hi₁ hs₁ he₁
-        exact ⟨Ω₂, ν₂, Reorg.trans hr₁ hr₂, hs₂, hi₂, he₂⟩
-  exact key hbc hinj hinv rfl
+        intro Γa Ω ν hΓ hi hs he
+        obtain ⟨Γ₁, Ω₁, ν₁, hΓ₁, hr₁, hs₁, hi₁, he₁⟩ := ih₀ hΓ hi hs he
+        obtain ⟨Γ₂, Ω₂, ν₂, hΓ₂, hr₂, hs₂, hi₂, he₂⟩ := ih₁ hΓ₁ hi₁ hs₁ he₁
+        exact ⟨Γ₂, Ω₂, ν₂, hΓ₂, Reorg.trans hr₁ hr₂, hs₂, hi₂, he₂⟩
+  exact key hbc rfl hinj hinv rfl
 
 /-- Reorganization closure with arbitrary injective input and output namespaces. -/
 alias reorganization_steps_simWithSymbols := reorganization_with_symbols
 
 /-- Raw input erasure specializes the namespace closure at the identity;
 the output retains the injective namespace selected by the actual steps. -/
-theorem reorganization_steps_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
+theorem reorganization_steps_sim {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ' : BC.LftCtx}
     {Ω : Env} {Ω_r Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hto : Ω.toBC = Ω_r)
     (hbc : BC.Reorg D Δ.toBC Γ Ω_r Γ' Ω_r')
     (hD : D.WellFormed) :
-    ∃ Ω',
-      Reorg D Δ Γ Ω Γ' Ω' ∧
-      Env.SimInvariant D Δ Γ' [] Ω' ∧
+    ∃ (Γ'' : LLBCA.LftCtx) (Ω' : Env), Γ''.toLftCtx = Γ' ∧
+      Reorg D Δ Γ Ω Γ'' Ω' ∧
+      Env.SimInvariant D Δ Γ'' [] Ω' ∧
       (∃ ν : SymbolId → SymbolId, Function.Injective ν ∧
         Ω'.toBCWithSymbols ν = Ω_r') := by
   have hbcId : BC.Reorg D Δ.toBC Γ (Ω.toBCWithSymbols id) Γ' Ω_r' := by
     simpa only [Env.toBCWithSymbols_id, hto] using hbc
-  obtain ⟨Ω', ν, hr, hi, hn, he⟩ :=
+  obtain ⟨Γ'', Ω', ν, hΓ, hr, hi, hn, he⟩ :=
     reorganization_steps_simWithSymbols hD Function.injective_id hinv hbcId
-  exact ⟨Ω', hr, hi, ν, hn, he⟩
+  exact ⟨Γ'', Ω', hΓ, hr, hi, ν, hn, he⟩
 
 end BorrowCheck.LLBCA
 

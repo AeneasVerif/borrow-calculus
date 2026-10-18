@@ -962,7 +962,7 @@ theorem reorgEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (ReorgEnd.weak_preservation hprefix hweak)
       exact ⟨Λ₂, h₁.trans h₂, hr₂, hm₂⟩
 
-theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
+theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} (he : DirectReorg D Δ Γ Ω Γ' Ω')
     (hm : ReorgMemory D Δ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
     (hweak : Ω.WeakWellFormed D Δ Γ)
@@ -1134,7 +1134,7 @@ theorem conditional_write_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact (ConditionalPath.functional hR hR').symm
 
 theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} (he : DirectReorg D Δ Γ Ω Γ' Ω')
+    {Γ Γ' : LLBCA.LftCtx} {Ω Ω' : Env} (he : DirectReorg D Δ Γ Ω Γ' Ω')
     (hs : LLBC.SimInv D Δ Γ Ω) : LLBC.SimInv D Δ Γ' Ω' := by
   cases he with
   | freshSymbolic hf hp hq hw hΓ =>
@@ -1153,7 +1153,7 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
   | subtype hΓ hsub hvalid =>
       subst hΓ
       exact ⟨hsub.weak_preservation hs.1, hsub.closedCycles hs.2⟩
-  | equiv hle hge hΩ => subst hΩ; exact ⟨hs.1.mono hle, hs.2⟩
+  | equiv hle hge hΩ => subst hΩ; exact ⟨hs.1.mono hle.1, hs.2⟩
   | freshLifetime hfresh hΓ hΩ =>
       subst hΓ; subst hΩ
       exact ⟨hs.1.recontextualize (hs.1.tyVarsWf.addLive hfresh), hs.2⟩
@@ -1161,7 +1161,7 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       rename_i α β
       subst hΓ; subst hΩ
       have hctx := BC.Ctx.Le.addConstraint ⟨α, β⟩ hα hβ
-      have hle : Γ.Le (Γ.addConstraint ⟨α, β⟩ hα hβ) :=
+      have hle : Γ.toLftCtx.Le (Γ.addConstraint ⟨α, β⟩ hα hβ).toLftCtx :=
         ⟨fun _ h => h, fun _ h => h, fun _ _ h => hctx.lftLe h⟩
       exact ⟨hs.1.mono hle, hs.2⟩
   | collapseLifetimes hmap heq hnot hfixed hΓ hΩ =>
@@ -1186,16 +1186,16 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact Env.ClosedCycles.enlargeCyclicSets he hs
 
 private theorem reorg_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {s t : BC.LftCtx × Env}
-    (he : Relation.ReflTransGen (fun s t : BC.LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t)
+    {s t : LLBCA.LftCtx × Env}
+    (he : Relation.ReflTransGen (fun s t : LLBCA.LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t)
     (hw : LLBC.SimInv D Δ s.1 s.2) : LLBC.SimInv D Δ t.1 t.2 := by
   induction he with
   | refl => exact hw
   | tail hprefix hlast ih => exact direct_weak_preservation hlast ih
 
 theorem reorg_steps_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {s t : BC.LftCtx × Env}
-    (he : Relation.ReflTransGen (fun s t : BC.LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t) :
+    {s t : LLBCA.LftCtx × Env}
+    (he : Relation.ReflTransGen (fun s t : LLBCA.LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t) :
     ∀ {Ω_l : LLBC.Env}, ReorgMemory D Δ s.2 → EnvToLLBC D Δ s.2 Ω_l →
       LLBC.SimInv D Δ s.1 s.2 →
       ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ t.2 Ω'_l ∧ ReorgMemory D Δ t.2 := by
@@ -1213,7 +1213,7 @@ end BorrowCheck.LLBCA.ReorganizationSimulation
 namespace BorrowCheck.LLBCA
 
 /-- Full source reorganization transfers from any initially related target environment. -/
-theorem Reorg.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
+theorem Reorg.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (he : Reorg D Δ Γ Ω_r Γ' Ω'_r) :

@@ -21,7 +21,7 @@ theorem CyclicRepr.mutBorrowLinked_source
   exact hm hold
 
 theorem CyclicRepr.sharedBorrowLinked_source
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {v w : Value} (h : CyclicRepr D Δ Γ v w)
     (hq : v.SharedBorrowLinked D Δ Γ Ω) : w.SharedBorrowLinked D Δ Γ Ω := by
   intro Q ℓ α₀ τ₀ α τ hr
@@ -52,7 +52,7 @@ private theorem Value.eq_resBorrow_of_eraseHidden {v : Value} {res : Bool} {ℓ 
     (`eraseHiddenLoanLifetimes`) survives the snapshot pass, which commutes with
     the erasure. -/
 theorem Value.cyclicSnapshot_erasedValid
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx} {Α : BC.LftSet} {bases : SnapTable}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {Α : BC.LftSet} {bases : SnapTable}
     {v : Value} (hidden : Bool) (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ)
     (hf : v.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Ξ)
@@ -82,7 +82,7 @@ theorem Value.cyclicSnapshot_erasedValid
 /-- Outer-frame form of `Value.cyclicSnapshot_erasedValid`: hidden shared loans
     are exempt from the frozen check (`Value.FrozenLifetimes`). -/
 theorem Value.cyclicSnapshot_frozenLifetimes
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : BC.LftSet} {bases : SnapTable}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ' : LLBCA.LftCtx} {Α : BC.LftSet} {bases : SnapTable}
     {v : Value} (hidden : Bool) (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) (hf : Value.FrozenLifetimes Γ v)
     (hbd : v.SnapshotBounds D Δ Γ' Α bases)
@@ -94,7 +94,7 @@ theorem Value.cyclicSnapshot_frozenLifetimes
 /-- Local source bounds and same-binding partners produce a checked pass
     together with its complete invariant, using ordinary base lowering. -/
 theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {i : Nat} {v : Value} {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hb : v.SnapshotBounds D Δ Γ ∅ bases)
@@ -140,7 +140,7 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
 /-- Local source bounds and same-binding partners suffice for a checked pass.
     This form permits a fixed source table while other bindings are prepared. -/
 theorem Env.SimInvariant.cyclicSnapshot_step_of_bounds
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {i : Nat} {v : Value} {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hb : v.SnapshotBounds D Δ Γ ∅ bases)
@@ -153,7 +153,7 @@ theorem Env.SimInvariant.cyclicSnapshot_step_of_bounds
 /-- A source-snapshot pass is a real checked cyclic refinement. All binding
     and retained contracts are derived, with checks against this exact source. -/
 theorem Env.SimInvariant.cyclicSnapshot_step
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {i : Nat} {v : Value} {bases : SnapTable}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (htable : Ω.SnapshotTable D Δ Γ bases)

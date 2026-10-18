@@ -29,7 +29,7 @@ theorem borrowDepAcyclic_read_origin {Ω Ω' : Env}
       exact .single (.loan hread' hb hi ht hn)
 
 private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {v : Value} (x : String)
+    {Γ : LLBCA.LftCtx} {Ω : Env} {v : Value} (x : String)
     (hi : Env.SimInvariant D Δ Γ [v] Ω) :
     Env.SimInvariant D Δ Γ [] ⟨.binding (.named x) v :: Ω.elems⟩ := by
   let target : Env := ⟨.binding (.named x) v :: Ω.elems⟩
@@ -127,7 +127,7 @@ assignment-restoration theorem. The auxiliary named-root move is
 only a proof instance; the actual CALL trace still writes directly after pop.
 Every auxiliary binding is removed by proved graph read-origin transport. -/
 theorem held_moveable_write_acyclic
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {v old : Value} {τ : BC.Value} {p : BC.Place} {π : Path}
     (hi : Env.SimInvariant D Δ Γ [v] Ω)
     (ht : v.toBC = τ) (hm : τ.isMoveable D Δ.toBC)

@@ -28,10 +28,10 @@ theorem LftCtxWellFormed.live_eq_of_le {Γ Γ' : BC.LftCtx}
     the source context, with the exact image and counted acyclicity. Context
     transport is separate: the operational subtype premise uses source Γ. -/
 theorem Env.exists_loop_entry_source
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_f : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ_f : BC.LftCtx}
     {Ω : Env} {Ω_f : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hle : Γ.Le Γ_f)
+    (hle : Γ.toLftCtx.Le Γ_f)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_f)
     (hall : BC.Env.AllValidLifetimes Γ_f Ω_f) :
     ∃ Ω₁,

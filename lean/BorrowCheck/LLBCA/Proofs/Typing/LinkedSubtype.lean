@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ReadProperty
 
 namespace BorrowCheck.LLBCA
 
-private def rootLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) :
+private def rootLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Ω : Env) :
     Value → Prop
   | .mutBorrow ℓ α₀ _ _ p _ =>
       ∃ π vis α_l₀ α_l f ts, EnvRead Ω π (.mutLoan vis ℓ α_l₀ α_l f ts) ∧
@@ -18,7 +18,7 @@ private def rootLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : E
         SharedSubtypeVT D Δ Γ vl τ₀
   | _ => True
 
-private theorem linked_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem linked_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {v : Value} :
     v.ReadProperty (rootLinked D Δ Γ Ω) ↔
       v.MutBorrowLinked D Δ Γ Ω ∧ v.SharedBorrowLinked D Δ Γ Ω := by
@@ -58,7 +58,7 @@ private theorem child_leaf {P : Value → Prop} {v : Value}
 
 /-- Local value subtyping preserves the ordinary mutable/shared borrow
     linkage required by the existing retargeting interface. -/
-theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {Ω : Env} {v v' : Value}
     (hs : Subtype D Δ Γ Α Λ v v')
     (hm : v.MutBorrowLinked D Δ Γ Ω) (hsh : v.SharedBorrowLinked D Δ Γ Ω) :

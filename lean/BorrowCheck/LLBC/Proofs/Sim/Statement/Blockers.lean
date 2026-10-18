@@ -11,7 +11,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Operand.Overwritable
 
 namespace BorrowCheck.LLBCA
 
-theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
     (h : EvalRv D Δ Γ Ω rv v Ω') (hs : ExecutionState D Δ Γ Ω) :
     ExecutionState D Δ Γ (Env.consAnon v Ω') := by
@@ -77,7 +77,7 @@ theorem ExecutionState.store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ExecutionState D Δ Γ (Ω'.pushAnon old) :=
   EnvWrite.weak_store hs hp hc hw
 
-theorem ExecutionState.free {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem ExecutionState.free {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ τ_b : BC.Value}
     (hs : ExecutionState D Δ Γ Ω) (hp : Place Γ Ω p .mut (.box v) π)
     (ht : v.toBC = τ) (hf : Forgettable D Δ Γ ∅ false v)

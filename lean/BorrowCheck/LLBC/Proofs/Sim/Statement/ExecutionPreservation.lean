@@ -312,7 +312,7 @@ theorem ExecutionState.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     ExecutionState D Δ Γ (Env.consAnon v Ω') :=
   EnvWrite.weak_move h hp hc hw
 
-theorem EvalStmt.free_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalStmt.free_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {n : Nat} {p : BC.Place}
     (he : EvalStmt D Δ Γ Ω n (.free p) (.state .unit Γ Ω'))
     (hs : ExecutionState D Δ Γ Ω) : ExecutionState D Δ Γ Ω' := by

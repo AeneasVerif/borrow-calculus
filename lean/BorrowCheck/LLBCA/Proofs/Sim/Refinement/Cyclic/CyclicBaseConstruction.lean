@@ -111,7 +111,7 @@ theorem subtypeSequence.strengthen_base
   | cons head tail => exact ⟨.trans hs h.1, h.2⟩
 
 theorem cyclicResBorrow_refine_local
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {future₀ future old new : BC.Value}
     {suffix : List BC.Value}
     (hD : D.WellFormed)
@@ -144,7 +144,7 @@ theorem cyclicResBorrow_refine_local
   exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hback Ξ _)
 
 theorem Write.refine_cyclicBase_image
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {source target : Value} {P : PathElems} {ℓ : LoanId} {b₀ : Lifetime}
     {β : Option Lifetime} {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hD : D.WellFormed)
@@ -158,7 +158,7 @@ theorem Write.refine_cyclicBase_image
   exact hw.subtype_back hr hback
 
 theorem cyclicResBorrow_rebase_local
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {future₀ future old new : BC.Value}
     {suffix : List BC.Value}
     (hD : D.WellFormed)
@@ -229,7 +229,7 @@ private theorem forgettable_mutBorrow_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {�
   | symbolic he => cases he
 
 theorem Write.rebase_cyclicBase_forgettable
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {source target : Value} {P : PathElems} {Α Αwf : BC.LftSet} {allow inside : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
@@ -466,7 +466,7 @@ theorem Write.rebase_cyclicBase_forgettable
 
 
 theorem Write.refine_cyclicBase_forgettable
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {source target : Value} {P : PathElems} {Α Αwf : BC.LftSet} {allow inside : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
@@ -482,7 +482,7 @@ theorem Write.refine_cyclicBase_forgettable
     (hcf.subtypeRec hD (hsource.read_at hread).2.2.2.2.2.2.1.toV) hsource htarget hf
 
 theorem Write.rebase_cyclicBase_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {source target : Value} {P : PathElems} {Α : BC.LftSet} {allow : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
@@ -632,7 +632,7 @@ theorem Write.rebase_cyclicBase_wellFormed
 
 
 theorem Write.refine_cyclicBase_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {source target : Value} {P : PathElems} {Α : BC.LftSet} {allow : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}

@@ -340,7 +340,7 @@ private theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_cons_inv
     original annotation. The source link, frozen support, and enclosing
     binding checks are derived; the current annotation and BC image stay fixed. -/
 theorem EnvRead.prepare_initial_access
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {π_b : Path} {ℓ : LoanId} {Q : Projs} {α₀ : Lifetime}
     {α : Option Lifetime} {τ₀ σ : BC.Value} {Pi : BC.PathElems}
     {T : String} {αs : List (Option BC.LftVar)} {τs : List BC.Value}
@@ -399,7 +399,7 @@ private theorem natPairLex_of_le {a b c d : Nat} (h : a ≤ b) (h' : c < d) :
     exact .right _ h'
 
 private theorem Call.SupportedMatchPreparation.initial_pullback
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω₁ : Env}
     {pre : Path} {v w : Value} {initial base refined target : BC.Value}
     (hprep : Call.SupportedMatchPreparation D Δ Γ Ω Ω₁)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -427,7 +427,7 @@ set_option maxHeartbeats 1000000 in
     The output carries actual target read/support and preserves lifetime and
     deep-frozen support relative to this particular original initial view. -/
 private theorem shared_access_preparation_fuel_supported
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {Q : Projs} {Pi : BC.PathElems}
     {τ₀ σ σ' : BC.Value}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
@@ -1970,7 +1970,7 @@ decreasing_by
     | apply Prod.Lex.right; apply Prod.Lex.right; apply natPairLex_of_le <;> omega
 
 private theorem shared_access_preparation_fuel
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {Q : Projs} {Pi : BC.PathElems}
     {τ₀ σ σ' : BC.Value}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
@@ -2001,7 +2001,7 @@ private theorem shared_access_preparation_fuel
   exact ⟨Ω₁, w, η, hprep.preparation, hr₁, hrest⟩
 
 theorem shared_access_preparation_supported
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {Q : Projs} {Pi : BC.PathElems}
     {τ₀ σ σ' : BC.Value}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
@@ -2029,7 +2029,7 @@ theorem shared_access_preparation_supported
     hinv hr hview hw hl₀ hl hl.toLCv hsub hacc hT hc hp hwrite
 
 theorem shared_access_preparation
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {Q : Projs} {Pi : BC.PathElems}
     {τ₀ σ σ' : BC.Value}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}

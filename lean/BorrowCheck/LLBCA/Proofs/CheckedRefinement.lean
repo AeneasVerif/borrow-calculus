@@ -19,7 +19,7 @@ open BorrowCheck.BC (LftCtx)
 /-- Check one complete replacement against the source `Ω`. The root is strict;
     named payloads retain their stronger frozen check through `WellFormed`. -/
 @[typst "pcheckbinding" [true, true, true, true, true, true] false]
-def CheckBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+def CheckBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
     (Ω : Env) (i : Nat) (v' : Value) : Prop :=
   ∃ b v, Ω.bindings[i]? = some (b, v) ∧
     v'.WellFormed D Δ Γ ∅ false ∧
@@ -32,7 +32,7 @@ def CheckBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 /-- The exact physical spine `R_Γ(v, Pi, w)` used only by current-view refinement.
     Initial-view refinement instead uses unrestricted physical `Read`/`Write`. -/
 @[typst "pcurrentviewspine" [true, true, true, true] false]
-def CurrentViewSpine (Γ : LftCtx) : Value → PathElems → Value → Prop
+def CurrentViewSpine (Γ : BC.LftCtx) : Value → PathElems → Value → Prop
   | v, [], w => v = w
   | .box v, .deref :: Pi, w => CurrentViewSpine Γ v Pi w
   | .mutBorrow _ _ _ _ _ v, .deref :: Pi, w => CurrentViewSpine Γ v Pi w
@@ -47,7 +47,7 @@ def CurrentViewSpine (Γ : LftCtx) : Value → PathElems → Value → Prop
 
 /-- One checked representation or shared-view refinement of a complete binding. -/
 @[typst "jcheckedrefine" [true, true, true, false, false]]
-inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
     (Ω Ω' : Env) : Prop where
   | physical : ∀ {i : Nat} {v v' : Value},
       Ω.lookup i = some v →
@@ -88,7 +88,7 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 
 /-- The reflexive-transitive closure of checked environment refinement. -/
 @[typst "jcheckedrefinestar" [true, true, true, false, false]]
-inductive Refine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
+inductive Refine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) :
     Env → Env → Prop where
   | refl : ∀ {Ω Ω' : Env},
       Ω' = Ω →

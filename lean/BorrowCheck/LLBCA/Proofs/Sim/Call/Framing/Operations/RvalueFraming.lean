@@ -20,7 +20,7 @@ theorem tail_var_frozen {Γ₀ : BC.LftCtx} {Ω : Env} {v : Value}
   fun b hb => h b (List.mem_cons_of_mem _ hb)
 
 theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {q : Option (SymbolId × Bool)} {lv lv' : Literal}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {q : Option (SymbolId × Bool)} {lv lv' : Literal}
     (h : Env.SimInvariant D Δ Γ [.lit q lv] Ω) :
     Env.SimInvariant D Δ Γ [.lit none lv'] Ω := by
   obtain ⟨⟨hw, hanon, houter⟩, hc, ha⟩ := h
@@ -34,7 +34,7 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
   · exact Env.ClosedCycles.consAnon hc.tail_consAnonList Value.ClosedCycles.lit
 
 theorem rvOp_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
     {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
@@ -58,7 +58,7 @@ theorem rvOp_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact ⟨Ω', v, .op rfl he, hi, hb, ht, hout, hv⟩
 
 theorem rvBoolNeg_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
     {op : BC.Operand} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
@@ -91,7 +91,7 @@ theorem rvBoolNeg_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       (tail_var_frozen hv)⟩
 
 theorem rvU32Add_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
     {op₁ op₂ : BC.Operand} {Ω_r₁ Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
@@ -137,7 +137,7 @@ theorem rvU32Add_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
       (tail_var_frozen hv₂)⟩
 
 theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {ν : SymbolId → SymbolId}
     {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
     (hinj : Function.Injective ν)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
@@ -175,7 +175,7 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
 Borrowing uses actual no-var writes; arithmetic discards only literal heads;
 allocation retains the selected value inside its actual box. -/
 theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value} {Ω_r' : BC.Env}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value} {Ω_r' : BC.Env}
     (η : Equiv.Perm SymbolId)
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
@@ -269,7 +269,7 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       | shrBorrowLoan he' | boolNeg he' | u32Add he' | new he' => cases he'
 
 theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value} {Ω_r' : BC.Env}
+    {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value} {Ω_r' : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)

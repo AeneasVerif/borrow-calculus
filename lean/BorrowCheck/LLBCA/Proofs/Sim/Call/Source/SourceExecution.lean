@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.Ghosts
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.AssignFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.FreeFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.LoopFraming
@@ -33,7 +34,7 @@ private theorem operandSymbols_empty (op : BC.Operand) : operandSymbols op = ∅
     simp only [List.foldl_cons, ih, Finset.union_empty, ihs]
 
 private theorem source_loop_entry
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γf : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ Γf : LLBCA.LftCtx}
     {E : Env} {ν : SymbolId → SymbolId} {Ωf : BC.Env}
     (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E)
     (hν : Function.Injective ν)
@@ -560,7 +561,10 @@ private theorem source_statement_step
                       | state rs Ξs Ωs =>
                           obtain ⟨hr', hΞ, hΩ⟩ := hrel
                           subst rs
-                          subst Ξo
+                          have hΞo : Ξo = liftContext Γ Ξs σ.applyLft :=
+                            LftCtx.ext' hΞ (hebody.ghostsKept (liftContext_ghosts_frozen _ _ _)
+                              _ _ _ rfl).1
+                          subst hΞo
                           obtain ⟨hsig', hw', hp'⟩ := hgood r Ξs Ωs rfl
                           cases r with
                           | unit => exact (hnot _ hmem _ _ _ rfl rfl).elim
@@ -729,7 +733,10 @@ private theorem source_block_step
             | state r Ξs Ωs =>
                 obtain ⟨hr', hΞ, hΩ⟩ := hrel
                 subst r
-                subst Ξo
+                have hΞo : Ξo = liftContext Γ Ξs σ.applyLft :=
+                  LftCtx.ext' hΞ (hehead.ghostsKept (liftContext_ghosts_frozen _ _ _)
+                    _ _ _ rfl).1
+                subst hΞo
                 obtain ⟨hsig', hw', hp'⟩ := hgood .unit Ξs Ωs rfl
                 have htail₀ := htail _ hmem Ξs Ωs rfl
                 have hwρh := env_wellFormed_substSymbols ρh hw'

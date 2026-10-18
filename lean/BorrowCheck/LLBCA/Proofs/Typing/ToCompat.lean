@@ -86,14 +86,14 @@ private theorem Value.shrLoan_toBC_shape {vis : Bool} {ℓ : LoanId}
 
 /-- Ordinary LLBCα subtyping preserves the image shape of a consistent source.
     Unchecked reserved visibility changes need not preserve shape. -/
-theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {v v' : Value} (hsub : Subtype D Δ Γ Α Λ v v')
     (hD : D.WellFormed) (hw : v.WeakWellFormed D Δ) :
     v.toBC.shape = v'.toBC.shape :=
   (hsub.weak_compat hD hw).2.toShape
 
 /-- Ordinary LLBCα subtyping preserves compatibility with BC types. -/
-theorem CompatType.subtype {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Α Αwf : BC.LftSet}
+theorem CompatType.subtype {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γwf : LftCtx} {Α Αwf : BC.LftSet}
     {Λ : Finset LoanId} {allowDead : Bool}
     (hD : D.WellFormed)
     {v v' : Value} {τ : BC.Value}
@@ -113,7 +113,7 @@ theorem CompatType.compat {v : Value} {τ τ' : BC.Value}
     CompatType D v τ' := by
   exact BC.Compat.trans hcompat hτ
 
-private theorem subtypeSequence.mem_shape {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+private theorem subtypeSequence.mem_shape {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hseq : subtypeSequence D Δ Γ Α τ_f τs)
     {τ : BC.Value} (hτ : τ ∈ τ_f :: τs) :
@@ -467,13 +467,13 @@ private theorem wfc {Δ : BC.TyVarCtx} {τ : BC.Value} (h : BC.Value.WellFormed 
   ⟨h.toL, BC.Value.WellFormed.closed _ h⟩
 
 /-- Shared subtyping transports structural well-formedness and closedness forward. -/
-private theorem sharedFwd (hD : D.WellFormed) {Δ : BC.TyVarCtx} {Γ : LftCtx} {a b : BC.Value}
+private theorem sharedFwd (hD : D.WellFormed) {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {a b : BC.Value}
     (hs : BC.SharedSubtype D Δ Γ a b) (h : a.WellFormedL D Δ ∧ a.Closed) :
     b.WellFormedL D Δ ∧ b.Closed :=
   ⟨(hs.wellFormedL_iff hD).mp h.1, (hs.closed_iff hD).mp h.2⟩
 
 /-- Shared subtyping transports structural well-formedness and closedness backward. -/
-private theorem sharedBwd (hD : D.WellFormed) {Δ : BC.TyVarCtx} {Γ : LftCtx} {a b : BC.Value}
+private theorem sharedBwd (hD : D.WellFormed) {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {a b : BC.Value}
     (hs : BC.SharedSubtype D Δ Γ a b) (h : b.WellFormedL D Δ ∧ b.Closed) :
     a.WellFormedL D Δ ∧ a.Closed :=
   ⟨(hs.wellFormedL_iff hD).mpr h.1, (hs.closed_iff hD).mpr h.2⟩
@@ -485,7 +485,7 @@ private theorem compatFwd (hD : D.WellFormed) {Δ : BC.TyVarCtx} {a b : BC.Value
   ⟨(BC.Compat.wellFormedL_iff hD hc).mp h.1, (BC.Compat.closed_iff hD hc).mp h.2⟩
 
 /-- The stored type of a well-formed bottom value is well formed. -/
-private theorem bot_wf_full {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+private theorem bot_wf_full {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet}
     {allowDead : Bool} {τ₀ : BC.Value} {v? : Option Value}
     (h : (Value.bot v? τ₀).WellFormed D Δ Γ Α allowDead) :
     BC.Value.WellFormed D Δ.toBC τ₀ := by
@@ -897,7 +897,7 @@ theorem SharedSubtypeVT.toCompat {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.L
     (h.toBC_shape hwf)
 
 /-- LLBCα typing implies compatibility with the observed BC type. -/
-private theorem HasType.toCompat {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Α Αwf : BC.LftSet}
+private theorem HasType.toCompat {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γwf : LftCtx} {Α Αwf : BC.LftSet}
     {v : Value} {τ : BC.Value}
     (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γwf Αwf)
     (h : HasType D Δ Γ Α v τ) :
@@ -905,7 +905,7 @@ private theorem HasType.toCompat {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Α Αwf : B
   BC.Subtype.toCompatRec hD h hwf.toBC
 
 /-- LLBCα value subtyping preserves the value's BC memory layout. -/
-private theorem Subtype.toCompat {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Α Αwf : BC.LftSet}
+private theorem Subtype.toCompat {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γwf : LftCtx} {Α Αwf : BC.LftSet}
     {Λ : Finset LoanId} {v v' : Value}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γwf Αwf) (hwf' : v'.WellFormed D Δ Γwf Αwf)

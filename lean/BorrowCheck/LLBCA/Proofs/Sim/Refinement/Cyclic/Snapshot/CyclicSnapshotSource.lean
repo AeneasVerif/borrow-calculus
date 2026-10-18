@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 /-- The source facts about one snapshot table: `base ℓ` is the payload image of
     the cyclic mutable borrow `ℓ`, and the rollback views are erasures, at the
     sequence's own environment index, lying below the latest future at `∅`. -/
-structure Env.SnapshotTable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+structure Env.SnapshotTable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Ω : Env)
     (bases : SnapTable) : Prop where
   cmb : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {c : Value},
@@ -61,7 +61,7 @@ theorem Env.alphaAt_root {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {v : Value}
     and of the reserved borrows and cyclic mutable loans rolled back by the
     snapshot. Its entries at unused identifiers are immaterial. -/
 theorem Env.WellFormed.snapshot_table
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {allow : Bool}
     (hΩ : Env.WellFormed D Δ Γ Ω allow) (hΩv : Env.AllValidLifetimes Γ Ω) :
     ∃ bases : SnapTable, Ω.SnapshotTable D Δ Γ bases := by
   classical
@@ -181,7 +181,7 @@ theorem Env.WellFormed.snapshot_table
 
 /-- The bounds of any source read, at its environment index. -/
 theorem Env.WellFormed.snapshot_bounds_read
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {allow : Bool}
     {bases : SnapTable} {π : Path} {c : Value}
     (hΩ : Env.WellFormed D Δ Γ Ω allow) (htable : Ω.SnapshotTable D Δ Γ bases)
     (hr : EnvRead Ω π c) (hlive : c.AllValidLifetimes Γ) (hΩv : Env.AllValidLifetimes Γ Ω) :
@@ -219,7 +219,7 @@ theorem Env.WellFormed.snapshot_bounds_read
 
 /-- The bounds of a root binding, at its top-level index `∅`. -/
 theorem Env.WellFormed.snapshot_bounds
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {allow : Bool}
     {bases : SnapTable} {i : Nat} {v : Value}
     (hΩ : Env.WellFormed D Δ Γ Ω allow) (htable : Ω.SnapshotTable D Δ Γ bases)
     (hlook : Ω.lookup i = some v) (hlive : v.AllValidLifetimes Γ)
@@ -230,7 +230,7 @@ theorem Env.WellFormed.snapshot_bounds
   rwa [Env.alphaAt_root hlook] at h
 
 theorem Env.WellFormedAndLive.snapshot_bounds
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {bases : SnapTable} {i : Nat} {v : Value}
     (hΩ : Env.WellFormedAndLive D Δ Γ Ω) (htable : Ω.SnapshotTable D Δ Γ bases)
     (hlook : Ω.lookup i = some v) :
@@ -241,7 +241,7 @@ theorem Env.WellFormedAndLive.snapshot_bounds
 /-- Every source loan's selected payload lies in its own source binding.
     Containment comes from ClosedCycles, not a new guard on refinement. -/
 theorem Env.ClosedCycles.snapshot_partners
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {bases : SnapTable} {i : Nat} {v : Value}
     (hclosed : Ω.ClosedCycles)
     (htable : Ω.SnapshotTable D Δ Γ bases)
@@ -263,7 +263,7 @@ theorem Env.ClosedCycles.snapshot_partners
 /-- The new retained contract uses the SOURCE payload image, not a circular
     equation with the target image. Local target W is still a separate check. -/
 theorem Value.cyclicSnapshot_pairs
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {v : Value}
     {bases : SnapTable} (hidden : Bool)
     (hD : D.WellFormed) (hv : v.WellFormed D Δ Γ Α allow)

@@ -379,7 +379,7 @@ theorem CyclicRepr.write_visible_image
   | cyclicResLoan hv hp hout hw ih => subst_vars; cases hs
 
 theorem InitialPreparation.visible_shared_spine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {a₀ : Lifetime} {initial current : BC.Value} {a : Option Lifetime}
     (h : InitialPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.shrBorrow ℓ a₀ initial a current))
@@ -400,7 +400,7 @@ theorem InitialPreparation.visible_shared_spine
       exact hspine
 
 theorem CyclicPreparation.visible_shared_spine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {a₀ : Lifetime} {initial current : BC.Value} {a : Option Lifetime}
     (h : CyclicPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.shrBorrow ℓ a₀ initial a current))
@@ -425,7 +425,7 @@ theorem CyclicPreparation.visible_shared_spine
       exact hspine
 
 theorem MatchPreparation.visible_shared_spine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {a₀ : Lifetime} {initial current : BC.Value} {a : Option Lifetime}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω π (.shrBorrow ℓ a₀ initial a current))
@@ -468,7 +468,7 @@ theorem Env.CyclicRepr.write_visible_image
       exact hi.update_both hget hget' htarget
 
 theorem MatchPreparation.write_visible_image
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' out : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' out : Env}
     {π : Path} {ℓ : LoanId} {a₀ : Lifetime} {initial current : BC.Value}
     {a : Option Lifetime} {new : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')

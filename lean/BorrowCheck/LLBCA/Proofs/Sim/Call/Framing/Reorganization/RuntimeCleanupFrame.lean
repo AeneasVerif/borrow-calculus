@@ -203,7 +203,7 @@ private theorem dead_valid_none {Γ : BC.LftCtx} {α : Option Lifetime}
   | some a => exact (hd.not_live hv).elim
 
 theorem disjoint_cycle_current {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {α β : Option Lifetime} {τ_f τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {τs : List BC.Value} {v : Value}
     (hwf : Env.WellFormed D Δ Γ Ω true)
     (hclosed : ∀ b ∈ Ω.outFrames.bindings,
@@ -240,7 +240,7 @@ theorem disjoint_cycle_current {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hdisj.1 hp
 
 private theorem disjoint_reserved_current {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {β₀ β_l : Lifetime} {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value}
     {ts_l ts_b : List BC.Value} {current : Value}
     (hwf : Env.WellFormed D Δ Γ Ω true)
@@ -430,7 +430,7 @@ theorem enlargeCyclicSets_hiddenEq {Γ : BC.LftCtx} {Ω Ω' : Env}
 roots retain their closed cycles. This does not assert framing for metadata
 ending, subtype, or view refinement. -/
 theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormed D Δ Γ Ω true)
     (hwf' : Env.WellFormed D Δ Γ Ω' true)
     (hpairs : Ω.CyclicPairsSameFrame)
@@ -546,7 +546,7 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨h.1.outFrames, h.2 hpairs⟩
 
 theorem checked_cleanup_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hpairs : Ω.CyclicPairsSameFrame)
     (hvalid : ∀ b ∈ Ω.outFrames.bindings, b.2.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ)
     (hclosed : ∀ b ∈ Ω.outFrames.bindings,

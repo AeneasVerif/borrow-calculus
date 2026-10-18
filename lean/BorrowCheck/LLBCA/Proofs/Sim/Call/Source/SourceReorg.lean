@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA.Call
     separated from inserted caller images. The runtime namespace may already
     differ from the entry namespace, but still agrees on the caller support. -/
 theorem callee_directReorg_realization
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ Ξ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved E : Env} {Ω Ω' : BC.Env}
     {ν₀ ν : SymbolId → SymbolId} {S : Finset SymbolId}
@@ -52,7 +52,7 @@ theorem callee_directReorg_realization
     runtime namespaces. Every step retains the full invariant, exact selected
     checking image, frozen payloads, caller frames and fixed support agreement. -/
 theorem callee_reorg_realization
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ Ξ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved E : Env} {Ω Ω' : BC.Env}
     {ν₀ ν : SymbolId → SymbolId} {S : Finset SymbolId}
@@ -133,7 +133,7 @@ theorem callee_reorg_realization
   exact key he hsig hwΩ E ν hν hagree hi hb hv hsaved
 
 theorem callee_runtime_reorg
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ Ξ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved E : Env} {Ω Ω' : BC.Env}
     {ν₀ ν : SymbolId → SymbolId} {S : Finset SymbolId}

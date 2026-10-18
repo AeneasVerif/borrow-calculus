@@ -126,7 +126,7 @@ def Value.PendingFutureValid (Γ : BC.LftCtx) : Value → Prop
 def Env.PendingFuturesValid (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ {π v}, EnvRead Ω π v → v.PendingFutureValid Γ
 
-theorem Value.NoHardPendingIn.pendingFutureValid {v : Value}
+theorem Value.NoHardPendingIn.pendingFutureValid {v : Value} {Γ : LftCtx}
     (hn : v.NoHardPendingIn Γ) (hw : v.WellFormed D Δ Γ Α true) :
     v.PendingFutureValid Γ := by
   cases v with
@@ -142,13 +142,13 @@ theorem Value.NoHardPendingIn.pendingFutureValid {v : Value}
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
   | activatedResLoan | cyclicResLoan | box | adt | bot | ifThenElse | fnPtr => trivial
 
-theorem Value.NoHardPendingIn.pendingFuturesValid {v : Value}
+theorem Value.NoHardPendingIn.pendingFuturesValid {Γ : LftCtx} {v : Value}
     (hn : v.NoHardPendingIn Γ) (hw : v.WellFormed D Δ Γ Α true)
     {Q : PathElems} {w : Value} (hr : Read v Q w) :
     w.PendingFutureValid Γ :=
   (hn.read hr).pendingFutureValid (hw.read_at hr)
 
-theorem Env.AllNoHard.pendingFuturesValid {Ω : Env} (hn : Ω.AllNoHard Γ)
+theorem Env.AllNoHard.pendingFuturesValid {Γ : LftCtx} {Ω : Env} (hn : Ω.AllNoHard Γ)
     (hw : Ω.WellFormed D Δ Γ true) : Ω.PendingFuturesValid Γ := by
   intro π v hr
   exact (hn.read hr).pendingFutureValid (Env.wellFormed_read_at hw.bindingsWf hr)

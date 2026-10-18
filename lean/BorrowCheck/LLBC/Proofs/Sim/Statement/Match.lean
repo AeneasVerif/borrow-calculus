@@ -102,7 +102,7 @@ theorem Place.match_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- A conditional match case: the branch simulation is supplied separately,
     not asserted as a general recursive statement theorem. -/
-theorem matchCons_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem matchCons_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path}
     {T : String} {c n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
     {τs : List BC.Value} {vs : List Value} {branches : BC.PartialMap Nat BC.Block}
@@ -127,7 +127,7 @@ theorem matchCons_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
 
 /-- Match the initial constructor, then execute transported refinement as the
     branch block's leading reorganization. No refined constructor is required. -/
-theorem matchAdt_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem matchAdt_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path}
     {T : String} {c n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
     {τs : List BC.Value} {vs : List Value} {branches : BC.PartialMap Nat BC.Block}

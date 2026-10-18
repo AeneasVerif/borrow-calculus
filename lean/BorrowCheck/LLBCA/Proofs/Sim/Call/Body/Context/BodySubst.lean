@@ -763,7 +763,7 @@ theorem callable_clause_index {f_d : BC.FunDecl} {a : String}
 
 /-- The callee's lifetimes, valid in its context `Ξ`, stay valid after the call
     instantiation in the lifted context. -/
-theorem callee_allValid_subst {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
+theorem callee_allValid_subst {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
@@ -776,7 +776,7 @@ theorem callee_allValid_subst {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
       (fun α ha => (liftContext_live _ _ _ α).mpr (Or.inl ha))) h
 
 /-- `callee_allValid_subst` for live lifetimes. -/
-theorem callee_allLive_subst {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
+theorem callee_allLive_subst {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl}
     {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
@@ -797,7 +797,7 @@ theorem callee_allLive_subst {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl}
 /-- Callability of a callee type, after the call instantiation, in the lifted
     context: the type arguments of the callable type variables are callable. -/
 theorem callee_callable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
+    {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hcl : ∀ a, (σ.ty a).ClosedIn [])
     (hcallτ : ∀ j τ, τs[j]? = some τ → f_d.callableClause j = true → τ.Callable D Δ Γ)

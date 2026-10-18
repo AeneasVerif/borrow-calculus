@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA.Call
 
 /-- Source-body transport obligations. Checking maps are produced by transport;
     no runtime body execution is assumed. -/
-structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx)
+structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (Γ : LLBCA.LftCtx)
     (f_d : BC.FunDecl) (σ : BC.Subst) (saved : Env) : Prop where
   /-- Produced from the actual declaration's symbol-free initial environment/body. -/
   entry : ∀ (ν₀ : SymbolId → SymbolId) (runtimeEntry : Env)
@@ -231,7 +231,7 @@ theorem callee_source_symbols_empty {D : BC.DeclCtx} {f_d : BC.FunDecl}
 /-- Build every interface from the actual CALL clauses and freshness.
 No runtime statement/block witness is an input to this construction. -/
 theorem callee_sourceTransport
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env}
     (hD : D.WellFormed) (hwf : f_d.WellFormed D)
@@ -411,7 +411,7 @@ theorem callee_sourceTransport
         (fun _ hc => liftContext_caller_constraint hc))
       (callee_type_variable_wellFormed hσty hw) htypes
       (fun p hp => (hwΩ p hp).toWF) he
-  have hle : ∀ Ξ Ξ' : BC.LftCtx, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → Ξ.Le Ξ' →
+  have hle : ∀ (Ξ : BC.LftCtx) (Ξ' : BC.LftCtx), (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → Ξ.Le Ξ' →
       (liftContext Γ Ξ σ.applyLft).Le (liftContext Γ Ξ' σ.applyLft) := by
     intro Ξ Ξ' hs he
     exact liftContext_le hσlft hfresh (fun α ha => Ξ'.frozenLive (he.2.1 α (hs α ha))) he
@@ -566,7 +566,7 @@ theorem callee_sourceTransport
       (fun Ξ₀ hs₀ {E E' rv τ} hwE hE => hrv Ξ₀ E E' rv τ hs₀ hwE hE)
       hrawCall hrawCallPtr
       (fun Ξ₀ hs₀ v inside hv hf' => hforget Ξ₀ v inside hs₀ hv.toWF hf')
-      hreorgMapped hsubMapped hle hvalidMapped
+      hreorgMapped hsubMapped (fun Ξ₀ Ξ₁ h₀ h₁ => (hle Ξ₀ Ξ₁ h₀ h₁).1) hvalidMapped
     have M_r := renamedCheckingBodyMap (f_d := f_d) ρ hD hρ.1
     obtain ⟨Out_r, hchecking, hCr⟩ := M_r.statement hD he hsymS hs hwΩ (Ω.substSymbols ρ)
       (env_wellFormed_substSymbols ρ hwΩ) (.refl _)

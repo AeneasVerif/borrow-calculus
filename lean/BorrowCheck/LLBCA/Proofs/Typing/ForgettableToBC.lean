@@ -37,7 +37,7 @@ private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     The WF ambient index is independent
     of the forgettability index, as visible shared-loan descent requires. -/
 theorem Forgettable.toBC {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α Αwf : BC.LftSet}
+    {Γ : LLBCA.LftCtx} {Α Αwf : BC.LftSet}
     {inside allowDead : Bool} {v : Value}
     (hforget : Forgettable D Δ Γ Α inside v)
     (hwf : v.WellFormed D Δ Γ Αwf allowDead) :
@@ -316,7 +316,7 @@ theorem lftVar_LC_bind (a : Option Lifetime) (A : List Nat) :
   | some _ => trivial
 
 theorem Forgettable.of_toBC {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
     {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
@@ -329,7 +329,7 @@ theorem Forgettable.of_toBC {Δ : TyVarCtx}
 /-- At `inside = true` the forgettability index is inert, so the value may be
     well formed at any index `Α'`. -/
 theorem Forgettable.of_toBC_inside {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α Α' : BC.LftSet} {allowDead : Bool}
+    {Γ : LLBCA.LftCtx} {Α Α' : BC.LftSet} {allowDead : Bool}
     {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α' allowDead)

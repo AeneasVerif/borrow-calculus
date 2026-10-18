@@ -143,7 +143,7 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
 
 /-- A well-formed value containing only concrete frozen lifetimes is endable. -/
 theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ Γwf : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime} {v : Value}
+    {Γ : BC.LftCtx} {Γwf : LLBCA.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime} {v : Value}
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
     (hwf : v.WellFormed D Δ Γwf Α allowDead) (hfrozen : v.Frozen Γwf)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha) :
@@ -351,7 +351,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hfrozenTarget
 
 theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ Γwf : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
+    {Γ : BC.LftCtx} {Γwf : LLBCA.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
     {v : Value} {τ : BC.Value}
     (hto : v.toBC = τ)
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
@@ -510,7 +510,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
     ADT). Well-formedness is needed only to know that an ADT value really
     carries a constructor index, which is what decides whether its projection is
     the constructor application or the folded ADT. -/
-theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
+theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γwf : LLBCA.LftCtx}
     {Α : BC.LftSet} {Alpha : Finset Lifetime} {allowDead : Bool} {v : Value}
     (hwf : v.WellFormed D Δ Γwf Α allowDead) (hend : v.Endable D Δ (Γ.killSet Alpha)) :
     BC.Value.Endable D Δ.toBC (Γ.killSet Alpha) v.toBC := by

@@ -52,7 +52,7 @@ theorem callee_names_nodup {f_d : BC.FunDecl} (h : f_d.WellFormed D) :
   obtain ⟨p, hp, he⟩ := List.mem_map.mp (List.mem_reverse.mp hx)
   exact h.2.2.2.1 p hp (he.trans (hxy.trans hy))
 
-theorem body_names
+theorem body_names {Γ : LftCtx}
     (hentry : EnvSubtype D Δ Γ
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e)
     (hbody : EvalBlock D Δ Γ Ω_e n (BC.Block.subst σ f_d.body)
@@ -149,7 +149,7 @@ theorem named_bottoms_of_lookups {Ω : Env}
 /-- Actual body evaluation fixes the named domain. Its input/local bottom
 lookups survive the output-only write/move image, so every exiting value is
 droppable. The invariant is still at the body's final context, not the caller's. -/
-theorem return_frame_cleanup_held {f_d : BC.FunDecl} {held : List Value}
+theorem return_frame_cleanup_held {Γ : LftCtx} {f_d : BC.FunDecl} {held : List Value}
     (hf : f_d.WellFormed D)
     (hentry : EnvSubtype D Δ Γ
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e)
@@ -201,7 +201,7 @@ theorem return_frame_cleanup_held {f_d : BC.FunDecl} {held : List Value}
   exact (scope_op hmove).trans
     ((scope_write hwrite).trans ((scope_block hbody rfl).trans (scope_subtype hentry)))
 
-theorem return_frame_cleanup {f_d : BC.FunDecl}
+theorem return_frame_cleanup {Γ : LftCtx} {f_d : BC.FunDecl}
     (hf : f_d.WellFormed D)
     (hentry : EnvSubtype D Δ Γ
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e)

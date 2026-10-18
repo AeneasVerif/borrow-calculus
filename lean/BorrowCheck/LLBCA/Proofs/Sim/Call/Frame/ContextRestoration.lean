@@ -8,7 +8,7 @@ import BorrowCheck.Tactics.Termination
 
 namespace BorrowCheck.LLBCA.Call
 
-private theorem values_wf_of_get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem values_wf_of_get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {vs : List Value}
     (h : ∀ i (hi : i < vs.length), vs[i].WellFormed D Δ Γ Α allowDead) :
     Values.WellFormed D Δ Γ Α vs allowDead := by
@@ -29,7 +29,7 @@ private theorem filterLe_ctx_restore {Γ Γ' : BC.LftCtx} (hΓ : BC.Ctx.Le Γ Γ
 
 /-- Context transport needs no global frozen-set inclusion when each opaque
 payload retains its own frozen evidence at the target context. -/
-theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
+theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value} (hD : D.WellFormed)
     (hΓ : BC.Ctx.Le Γ Γ') (hΓ' : BC.Ctx.Le Γ' Γ)
     (hvars : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ')
@@ -156,7 +156,7 @@ decreasing_by
 /-- All cross-frame linkage transports with semantic context order; only
 opaque payloads and the unchanged concretization require frozen provenance. -/
 theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω : Env}
+    {Γ Γ' : LLBCA.LftCtx} {Ω : Env}
     (hΓ : BC.Ctx.Le Γ Γ') (hΓ' : BC.Ctx.Le Γ' Γ)
     (hty : TyVarCtx.WellFormed D Δ Γ')
     (hvars : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
@@ -219,7 +219,7 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
 or any original-context frozen obligation. The provenance inputs must be
 established by the selected realization, not inferred from an arbitrary body. -/
 theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {held : List Value} {Ω : Env}
+    {Γ Γ' : LLBCA.LftCtx} {held : List Value} {Ω : Env}
     (hΓ : BC.Ctx.Le Γ Γ') (hΓ' : BC.Ctx.Le Γ' Γ)
     (hty : TyVarCtx.WellFormed D Δ Γ')
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
@@ -234,7 +234,7 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Original caller well-formedness supplies frozen provenance for every
 opaque payload, including payloads inside a held argument. -/
-theorem var_payload_frozen_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem var_payload_frozen_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v w : Value} {P : PathElems} {name : String}
     (hw : v.WellFormed D Δ Γ Α allowDead) (hr : Read v P (.var name w)) :
     w.Frozen Γ := by
@@ -265,7 +265,7 @@ theorem return_context_transport {Γ_b Γ : BC.LftCtx} (h : Γ_b.Le Γ.freeze)
 /-- Once a selected body retains opaque-payload and outer-frame provenance,
 return restores the original caller context while keeping arbitrary held
 values and their counted dependency graph unchanged. -/
-theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCtx}
+theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LLBCA.LftCtx}
     {held : List Value} {Ω : Env}
     (hΓ : Γ_b.Le Γ.freeze)
     (hcon : ∀ c ∈ Γ.constraints, BC.LftLe Γ_b (some c.shorter) (some c.longer))
@@ -275,7 +275,7 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCt
     (houter : Env.OuterFramesFrozen Γ Ω)
     (h : Env.SimInvariant D Δ Γ_b held Ω) :
     Env.SimInvariant D Δ Γ held Ω := by
-  obtain ⟨hc, hc'⟩ := return_context_transport hΓ hcon
+  obtain ⟨hc, hc'⟩ := return_context_transport hΓ.toBC hcon
   exact simInvariant_restore_held hc hc' hty hvars houter h
 
 end BorrowCheck.LLBCA.Call

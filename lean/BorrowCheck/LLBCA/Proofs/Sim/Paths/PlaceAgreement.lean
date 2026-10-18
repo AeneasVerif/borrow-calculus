@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
    in the motive. This excludes stopping at a transparent wrapper, while the
    environment uniqueness fields identify the recursive states of both jumps. -/
 private theorem placeEval_adt_agree_aux
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {pre : Path} {v : Value} {P : BC.Projs} {k₁ : Capa} {w₁ : Value} {π₁ : Path}
     (h₁ : PlaceEval Γ Ω pre v P k₁ w₁ π₁) :
@@ -370,7 +370,7 @@ private theorem placeEval_adt_agree_aux
     Restricting both endpoints to ADTs is essential. Unrestricted evaluation
     may either stop at a transparent wrapper or enter its retained value. -/
 theorem PlaceEval.adt_agree
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {pre : Path} {v : Value} {P : BC.Projs} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {n₁ n₂ : Nat} {cons₁ cons₂ : Bool}
@@ -384,7 +384,7 @@ theorem PlaceEval.adt_agree
 
 /-- ADT endpoint agreement preserves the stored constructor index. -/
 theorem PlaceEval.adt_index_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {pre : Path} {v : Value} {P : BC.Projs} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {n₁ n₂ : Nat} {cons₁ cons₂ : Bool}
@@ -399,7 +399,7 @@ theorem PlaceEval.adt_index_eq
 
 /-- Concrete ADT constructor indices agree between two evaluations. -/
 theorem PlaceEval.adt_constructor_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {pre : Path} {v : Value} {P : BC.Projs} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {c₁ c₂ : Nat} {cons₁ cons₂ : Bool}
@@ -413,7 +413,7 @@ theorem PlaceEval.adt_constructor_eq
 /-- ADT results and endpoint paths of the same place agree. Root lookup is
     functional, and `PlaceEval.adt_agree` handles the remaining projections. -/
 theorem Place.adt_agree
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {p : BC.Place} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {n₁ n₂ : Nat} {cons₁ cons₂ : Bool}
@@ -434,7 +434,7 @@ theorem Place.adt_agree
 /-- The constructor index is independent of the derivation used to
     evaluate an ADT-valued place. -/
 theorem Place.adt_index_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {p : BC.Place} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {n₁ n₂ : Nat} {cons₁ cons₂ : Bool}
@@ -451,7 +451,7 @@ theorem Place.adt_index_eq
     selected by any other ADT-valued derivation of that place. This retains the
     fixed branch index needed by `Eval-Match`'s write premise. -/
 theorem Place.adt_constructor_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {p : BC.Place} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {c₁ c₂ : Nat} {cons₁ cons₂ : Bool}

@@ -62,7 +62,7 @@ theorem envSubtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
     subtype_subst hD B hm hbound hvars hwf hσ ha hs
 
 theorem callee_endLifetimes_subst {D : BC.DeclCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     {Alpha : Finset Lifetime} {τ τ' : BC.Value}
     (hD : D.WellFormed)
@@ -78,7 +78,9 @@ theorem callee_endLifetimes_subst {D : BC.DeclCtx}
     (ha : τ.ArityOk D) (h : τ.EndLifetimes D (Ξ.killSet Alpha) τ') :
     (τ.subst σ).EndLifetimes D
       ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft)) (τ'.subst σ) := by
-  have hctx := liftContext_killSet hσlft hfresh hsig hgroup
+  have hctx : ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft)).toLftCtx =
+      (liftContext Γ (Ξ.killSet Alpha) σ.applyLft).toLftCtx :=
+    liftContext_killSet hσlft hfresh hsig hgroup
   have hm : FrozenForget.LftMorphism (Option.map σ.applyLft)
       (Ξ.killSet Alpha) ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft)) := by
     rw [hctx]
@@ -97,7 +99,7 @@ theorem callee_endLifetimes_subst {D : BC.DeclCtx}
 /-- The caller-context argument check suffices for actual callee-local
 ending. All morphism, variable and guard obligations come from the call site. -/
 theorem callee_endable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
     {Alpha : Finset Lifetime} {τ : BC.Value}
     (hD : D.WellFormed)
@@ -114,7 +116,9 @@ theorem callee_endable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       BC.Forgettable D Δ Γ ∅ false τ)
     (ha : τ.WellFormed D f_d.tyVarCtx) (he : τ.Endable D f_d.tyVarCtx (Ξ.killSet Alpha)) :
     (τ.subst σ).Endable D Δ ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft)) := by
-  have hctx := liftContext_killSet hσlft hfresh hsig hgroup
+  have hctx : ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft)).toLftCtx =
+      (liftContext Γ (Ξ.killSet Alpha) σ.applyLft).toLftCtx :=
+    liftContext_killSet hσlft hfresh hsig hgroup
   have hmk : FrozenForget.LftMorphism (Option.map σ.applyLft)
       (Ξ.killSet Alpha) ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft)) := by
     rw [hctx]
@@ -150,7 +154,7 @@ theorem callee_endable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 /-- The actual source ending rule is instantiated as an actual target rule,
 with both guards and the exact resulting context/environment proved. -/
 theorem callee_reorg_end {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env}
     {Alpha : Finset Lifetime} {Ω Ω' : BC.Env}
     (hD : D.WellFormed)
@@ -186,7 +190,7 @@ theorem callee_reorg_end {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       hfinish (fun p hp => (ha p hp).toWF.arityOk)
 
 theorem callee_reorg_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env} {Ω Ω' : BC.Env}
     (hD : D.WellFormed)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))

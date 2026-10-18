@@ -44,7 +44,7 @@ theorem code_sequence {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact hsim i (by omega) ops_l[i] (hrel.get (by omega) hi) hs hr
   simpa only [← hlen] using sequence_transfer_code he hv hp ht hstate hEnv
 
-theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value} (h : EvalOp D Δ Γ Ω op v Ω') :
     ∀ op_l, Program.eraseOp (op.subst Δ.layoutSubst) = Program.eraseOp op_l →
       ∀ {Ω_l}, LLBC.SimInv D Δ Γ Ω → EnvToLLBC D Δ Ω Ω_l →
@@ -209,7 +209,7 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
 
 end OperandSimulation
 
-theorem EvalOp.literal_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalOp.literal_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} {op op_l : BC.Operand} {lv : BC.Literal.Val}
     (h : EvalOp D Δ Γ Ω op (.lit none ⟨false, lv⟩) Ω')
     (hcode : Program.eraseOp (op.subst Δ.layoutSubst) = Program.eraseOp op_l)

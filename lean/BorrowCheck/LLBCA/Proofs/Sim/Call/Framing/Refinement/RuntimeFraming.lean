@@ -255,7 +255,7 @@ theorem substLifetimes_pushCallFrame (ρ : Lifetime → Lifetime) (Ω_c Ω : Env
 
 /-- Select the constructive current-frame subtype at an arbitrary call-body
 stage. Its exact suffix and counted acyclicity are part of the result. -/
-theorem exists_subtype_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem exists_subtype_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω_c Ω : Env} {Ω_t : BC.Env}
     (hframe : EnvElem.frame ∉ Ω_c.elems)
     (hinv : Env.SimInvariant D Δ Γ [] (Ω_c.pushCallFrame Ω))

@@ -420,7 +420,7 @@ theorem Env.CyclicRepr.write_current_image
 
 /-- A checked cyclic preparation, restricted by actual equal binding images.
     This is proof-only bookkeeping, not an extra semantic generator. -/
-structure CyclicPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+structure CyclicPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
     (Ω Ω' : Env) : Prop where
   refinement : Refine D Δ Γ Ω Ω'
   views : Env.CyclicRepr D Δ Γ Ω Ω'
@@ -429,7 +429,7 @@ structure CyclicPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   spineVis : Env.SpineVis Ω Ω'
 
 theorem CyclicPreparation.of_root
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {i : Nat} {v w : Value}
     (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ Γ v w)
     (hcheck : CheckBinding D Δ Γ Ω i w) (hpairs : CyclicPairs D Δ Γ w)
@@ -450,7 +450,7 @@ theorem CyclicPreparation.of_root
     exact Env.SpineVis.update hget hvis
 
 theorem CyclicPreparation.shared_spine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ : BC.Value} {α : Option Lifetime}
     (h : CyclicPreparation D Δ Γ Ω Ω')

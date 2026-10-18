@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-private theorem Values.AllValidLifetimes.of_get {Γ : LftCtx}
+private theorem Values.AllValidLifetimes.of_get {Γ : BC.LftCtx}
     {vs : List Value}
     (h : ∀ i (hi : i < vs.length), Value.AllValidLifetimes Γ vs[i]) :
     Values.AllValidLifetimes Γ vs := by
@@ -33,7 +33,7 @@ private theorem Values.WellFormed.of_get {D : BC.DeclCtx} {Δ : TyVarCtx}
         convert h (Nat.succ i) (by simpa using Nat.succ_lt_succ hi) using 1
         simp only [List.getElem_cons_succ])⟩
 
-private theorem BC.Values.AllValidLifetimes.of_mem {Γ : LftCtx}
+private theorem BC.Values.AllValidLifetimes.of_mem {Γ : BC.LftCtx}
     {τs : List BC.Value} (h : ∀ τ ∈ τs, BC.Value.AllValidLifetimes Γ τ) :
     BC.Values.AllValidLifetimes Γ τs := by
   induction τs with

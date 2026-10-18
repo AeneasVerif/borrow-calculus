@@ -42,7 +42,7 @@ theorem PlaceEval.sharedPreparationChild_adt
       simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
 
 theorem Call.SupportedMatchPreparation.source_initial_pullback
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {pre : Path} {v w : Value} {initial base refined target : BC.Value}
     (hprep : Call.SupportedMatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -70,7 +70,7 @@ theorem Call.SupportedMatchPreparation.source_initial_pullback
   exact ⟨η, hv, hc.sharedSubtypeRec hwf.declsWf hw, .transRule hs ht, hlife, hfrozen, hc⟩
 
 theorem MatchPreparation.read_resLoan
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {pre : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime}
     {β α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} {current : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
@@ -94,7 +94,7 @@ theorem MatchPreparation.read_resLoan
 
 
 theorem Call.SupportedMatchPreparation.lift_pending_current
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {pre : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ a : Lifetime}
     {β α : Option Lifetime} {b a' b' : Option Lifetime}
     {p f promise current future promise' future' η target : BC.Value}
@@ -154,7 +154,7 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
     The resulting view retains the original initial header and both source
     and selected-write bounds; no target preparation is assumed. -/
 theorem EnvRead.prepare_pending_current_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {pre π : Path} {res vis cons : Bool} {ℓ : LoanId} {a₀ b₀ a a' : Lifetime}
     {β α b b' : Option Lifetime} {p f promise future promise' future' σ' : BC.Value}
     {suffix : List BC.Value} {v_c : Value}

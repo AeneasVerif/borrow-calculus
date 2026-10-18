@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-theorem subtypeSequence.snoc {Δ : TyVarCtx} {Γ : LftCtx}
+theorem subtypeSequence.snoc {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {τ_f τ' : BC.Value} {τs : List BC.Value}
     (hseq : subtypeSequence D Δ Γ Α τ_f τs)
     (hsub : BC.Subtype D Δ.toBC Γ Α (latestFuture τ_f τs) τ') :
@@ -64,7 +64,7 @@ theorem BC.Value.WellFormedL.latestFuture {D : BC.DeclCtx} {Δ : TyVarCtx}
     Weak WF supplies cons/list consistency throughout recursive conversion,
     excluding malformed nested ADTs as well as malformed roots. -/
 theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
+    {Γ : BC.LftCtx} {v : Value} {τ_v : BC.Value}
     (hwf : v.WeakWellFormed D Δ)
     (hal : Value.AllValidLifetimes Γ v) (h : v.toBC = τ_v) :
     τ_v.AllValidLifetimes Γ := by

@@ -366,7 +366,7 @@ def CodeOpTransfer (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω_r : Env) (Ω_l : LLBC.En
   ∃ w Ω'_l, LLBC.EvalOp D Ω_l op_l w Ω'_l ∧
     ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l ∧ EnvEvolution Ω_r Ω_l Ω'_r Ω'_l
 
-theorem copy_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem copy_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v v' : Value}
     (h : OperandPreservation.Context D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (hp : Place Γ Ω_r p .immut v π) (hc : Copy D Δ Γ v v')
@@ -619,7 +619,7 @@ theorem field_compatible {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Transfer the actual operand trace with its weak state threaded separately
     from the unchanged layout/runtime certificate. -/
-theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω_r Ω'_r : Env} {op : BC.Operand} {v : Value} (he : EvalOp D Δ Γ Ω_r op v Ω'_r)
     (hΔc : Δ.TypesClosed) :
     ∀ {Ω_l}, OperandPreservation.Context D Δ Γ Ω_r → LLBC.SimInv D Δ Γ Ω_r →
@@ -712,7 +712,7 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · rw [ToLLBC.cases_iff]
         exact ⟨τs.map (BC.Value.subst Δ.layoutSubst), ws, rfl, hAnn, hvals⟩
 
-theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω_r Ω'_r : Env} {op : BC.Operand} {v : Value} (he : EvalOp D Δ Γ Ω_r op v Ω'_r) :
     ∀ {Ω_l}, LLBC.SimInv D Δ Γ Ω_r → EnvToLLBC D Δ Ω_r Ω_l →
       OpTransfer D Δ Ω_r Ω_l op v Ω'_r := by
@@ -803,7 +803,7 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 end OperandSimulation
 
 /-- Every source operand transfers from any initially related target environment. -/
-theorem EvalOp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalOp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {op : BC.Operand} {v : Value}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (he : EvalOp D Δ Γ Ω_r op v Ω'_r) :
@@ -815,7 +815,7 @@ theorem EvalOp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- Transfer the indexed source operand premises used by tuples, constructors,
     and calls; no additional source operand-list judgement is assumed. -/
-theorem evalOps_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem evalOps_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {ops : List BC.Operand}
     {vs : List Value} {Ωs : List Env}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)

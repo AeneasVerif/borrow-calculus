@@ -62,7 +62,7 @@ theorem CurrentViewSpine.read {Γ : BC.LftCtx} {v w : Value} {Pi : PathElems}
           | var | deref | loan | cycle | bot | field | ifThenElse => cases h
 
 /-- A checked binding step embeds into whole-environment refinement. -/
-theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') (hD : D.WellFormed)
     (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) :
     RawRefine D Δ Γ Ω Ω' := by
@@ -98,7 +98,7 @@ theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨b₀, hb₀⟩ := Env.mem_bindings_of_lookup hlook
       exact .eqModComp (EnvEqModComp.update hw hlook (hrepr.toRaw hD (hw _ hb₀) hnew))
 
-theorem Refine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Refine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') (hD : D.WellFormed)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     RawRefine D Δ Γ Ω Ω' := by
@@ -113,7 +113,7 @@ theorem Refine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (ih (hd.preserves hinv))
 
 theorem Env.InitialViews.trans
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω₁ Ω₂ : Env}
     (hD : D.WellFormed) (h : Env.InitialViews D Δ Γ Ω Ω₁)
     (h' : Env.InitialViews D Δ Γ Ω₁ Ω₂)
     (hw : ∀ p ∈ Ω₂.bindings, p.2.WellFormed D Δ Γ ∅ false) :
@@ -206,13 +206,13 @@ theorem Env.InitialViews.write
     annotation's decreasing relation, as well as the actual frame boundary.
     Invariant preservation follows from the checked refinement, not a target
     invariant assumed as part of a semantic generator. -/
-structure InitialPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+structure InitialPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
     (Ω Ω' : Env) : Prop where
   refinement : Refine D Δ Γ Ω Ω'
   views : Env.InitialViews D Δ Γ Ω Ω'
   frameLength : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length
 
-theorem InitialPreparation.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem InitialPreparation.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     (Ω : Env) : InitialPreparation D Δ Γ Ω Ω := by
   refine ⟨.refl rfl, ?_, rfl⟩
   intro i
@@ -221,7 +221,7 @@ theorem InitialPreparation.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   | some p => exact .some ⟨rfl, InitialViews.refl p.2⟩
 
 theorem InitialPreparation.trans
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω₁ Ω₂ : Env}
     (h : InitialPreparation D Δ Γ Ω Ω₁) (h' : InitialPreparation D Δ Γ Ω₁ Ω₂)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     InitialPreparation D Δ Γ Ω Ω₂ := by
@@ -233,12 +233,12 @@ theorem InitialPreparation.trans
     h'.frameLength.trans h.frameLength⟩
 
 theorem InitialPreparation.toBC_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : InitialPreparation D Δ Γ Ω Ω') : Ω'.toBC = Ω.toBC :=
   h.views.toBC_eq h.frameLength
 
 theorem InitialPreparation.findVarPos_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : InitialPreparation D Δ Γ Ω Ω') (x : String) :
     Ω'.findVarPos x = Ω.findVarPos x :=
   h.views.findVarPos_eq h.frameLength x
@@ -246,7 +246,7 @@ theorem InitialPreparation.findVarPos_eq
 /-- The concrete constructor originally selected by the match is retained by
     every finite preparation, at the identical endpoint path. -/
 theorem InitialPreparation.place_adt
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (h : InitialPreparation D Δ Γ Ω Ω')
@@ -259,7 +259,7 @@ theorem InitialPreparation.place_adt
     physical WriteRead. Only the initial type decreases; the current lifetime,
     current type, pointer, and binding position stay fixed. -/
 theorem InitialPreparation.shared_spine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ : BC.Value} {α : Option Lifetime}
     (h : InitialPreparation D Δ Γ Ω Ω')
@@ -284,7 +284,7 @@ theorem InitialPreparation.shared_spine
     preparation has made its initial view ready. Both the constructor c and
     the chosen BC environment remain fixed throughout the construction. -/
 theorem InitialPreparation.finish_constructor
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}

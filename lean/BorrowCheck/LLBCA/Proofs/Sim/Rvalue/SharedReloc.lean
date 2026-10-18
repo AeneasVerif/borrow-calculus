@@ -70,7 +70,7 @@ private theorem Value.tuple_loanSet_subset_of_mem
 
 /-- Local two-family cycle closure supplies the actual root-local path. -/
 private theorem placeEval_shared_read
-    {Γ : LftCtx} {Ω : Env} {π π' : Path}
+    {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {capa : Capa}
     (hclosed : v.ClosedCycles)
     (hpe : PlaceEval Γ Ω π v P capa v' π') :
@@ -81,7 +81,7 @@ private theorem placeEval_shared_read
   exact hpe.noShrDeref_writeRead hclosed
 
 /-- A `noShrDeref` place reads its value at exactly the place's own path. -/
-theorem place_noShrDeref_envRead {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+theorem place_noShrDeref_envRead {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {i : Nat} {Pi : PathElems}
     (hclosed : Env.ClosedCycles Ω)
     (hpl : Place Γ Ω p .noShrDeref v ⟨i, Pi⟩) :
@@ -97,7 +97,7 @@ theorem place_noShrDeref_envRead {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       exact EnvRead.base hlook hread.toRead
 
 theorem writeExists_of_place_shared
-    {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+    {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {i : Nat} {Pi : PathElems}
     (hclosed : Env.ClosedCycles Ω)
     (hpl : Place Γ Ω p .noShrDeref v ⟨i, Pi⟩) :
@@ -582,7 +582,7 @@ theorem access_toBC_noShrDeref {Δ : TyVarCtx}
 /-- **§2.4.** `hreal` replaces the old `ι(Π)` pinning: the LLBCα path only has
     to *realise* the BC path in the root binding this write goes through. -/
 theorem envWrite_toBC_noShrDeref
-    {Γ : LftCtx} {Ω Ω_l' : Env}
+    {Γ : BC.LftCtx} {Ω Ω_l' : Env}
     {Ω_r' : BC.Env} {p : BC.Place}
     {i_l i_r : Nat} {Pi : BC.PathElems} {Pi_l : PathElems}
     {v new : Value} {τ nt : BC.Value}
@@ -1290,7 +1290,7 @@ private theorem Write.not_sharedBorrow_target_nonempty
   | _ => simp only [reduceCtorEq] at *
 
 private theorem Write.mutBorrowLinked_freshSharedLoan {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env}
+    {Γ : BC.LftCtx} {Ω : Env}
     {root out accessed v_l : Value} {Pi : PathElems}
     {ℓ : LoanId} {α : Lifetime}
     (haccess : WriteRead root Pi accessed)
@@ -1739,7 +1739,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
     base with `Env.findVarPos`, so it addresses the current frame and the outer
     frames survive untouched (`doc/Proofs/llbca.typ`, § Environments). -/
 theorem Env.OuterFramesFrozen.write_place_shared
-    {Γ : LftCtx} {Ω Ω' : Env}
+    {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {v new : Value} {π : Path}
     (hfrozen : Env.OuterFramesFrozen Γ Ω)
     (hclosed : Env.ClosedCycles Ω)

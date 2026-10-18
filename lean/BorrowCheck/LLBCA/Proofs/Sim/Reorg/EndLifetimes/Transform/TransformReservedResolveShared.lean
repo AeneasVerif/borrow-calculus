@@ -249,7 +249,7 @@ private theorem EnvWrite.resolve_image_outside
 
 section
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   {Ω Ω₁ Ω₂ : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
   {β₀ β_l : Lifetime} {β_b : Option Lifetime}
   {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current returned : Value}
@@ -390,7 +390,7 @@ private theorem resolve_returned_view {τ : BC.Value} (hτ : τ ∈ p :: ts_b) :
   exact hsequence.subtypeSteps.sharedSubtype hwf.declsWf ⟨_, hwCurrent⟩ hv
 
 include hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
-private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value}
+private theorem resolve_shared_view {Γ' : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
     (hview : SharedSubtypeVT D Δ Γ' v τ) :
     BC.Ctx.Le Γ Γ' → ∀ {π}, EnvRead Ω π v →
       SharedSubtypeVT D Δ Γ' (Value.resolveReservedAt ℓ returned v) τ := by
@@ -680,7 +680,7 @@ theorem Env.resolveReserved_noHardShrBorrow (hnosb : Ω.NoHardShrBorrow Γ) :
   obtain ⟨π₀, β, t₀, hs⟩ := resolve_sharedBorrow_origin hl hwl hwb hlinks hr
   exact hnosb hs
 
-private theorem resolve_lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {targetEnv : Env}
+private theorem resolve_lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {targetEnv : Env}
     {middle target originalOut : Value} {pre : Path} {P : Projs} {capa : Capa}
     (hD : D.WellFormed) (hsteps : SubtypeSteps D Δ Γ middle target)
     (hcap : capa = .immut ∨ ∃ a, capa = .deref a)

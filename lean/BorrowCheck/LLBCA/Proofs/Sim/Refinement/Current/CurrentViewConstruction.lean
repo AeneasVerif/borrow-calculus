@@ -28,7 +28,7 @@ theorem Env.update_overwrite (Ω : Env) (i : Nat) (v w : Value) :
     when the replacement borrow is locally WF. Compatibility transports the
     enclosing mutable promise and constructor-field layout constraints. -/
 theorem CurrentViewSpine.write_wellFormed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {source target : Value} {Pi : PathElems} {Α : BC.LftSet}
     {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value}
     {α : Option Lifetime}
@@ -123,7 +123,7 @@ theorem Read.shrBorrow_eq {ℓ : LoanId} {α₀ : Lifetime}
     current view, the actual current write is a checked refinement. The new
     binding's guards are constructed from source linkage and the strict spine. -/
 theorem EnvWrite.currentRefine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -184,7 +184,7 @@ theorem EnvWrite.currentRefine
     view has been prepared. The exact BC access/write supplies the current
     bound and lifetime validity; all output invariant obligations are proved. -/
 theorem EnvWrite.current_constructor_refines
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}

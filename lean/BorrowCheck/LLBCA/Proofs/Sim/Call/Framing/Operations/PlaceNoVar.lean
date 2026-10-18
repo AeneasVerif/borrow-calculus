@@ -35,7 +35,7 @@ theorem read_no_var_of_not_frozen {Γ : BC.LftCtx} {v r : Value} {P : PathElems}
   | activatedResBorrow hs hp hi => cases hp
 
 theorem envRead_no_var_of_not_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {π : Path} {v : Value}
     (hw : Env.WellFormed D Δ Γ Ω)
     (hn : ¬ v.Frozen Γ) (hr : EnvRead Ω π v) : PathElem.var ∉ π.projs := by
   cases hr with
@@ -45,7 +45,7 @@ theorem envRead_no_var_of_not_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
         (var_payload_frozen_of_wf (hw.bindingsWf _ hb)) hn hr
 
 theorem cyclic_borrow_read_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {π : Path} {ℓ : LoanId} {β : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
     (hw : Env.WellFormed D Δ Γ Ω)
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v)) :
@@ -64,7 +64,7 @@ theorem cyclic_borrow_read_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- A writable place in a closed-cycle environment never enters an opaque
 payload. Reserved-borrow jumps follow an actual source read back to its owner,
 whose retained-current path prefixes that source path. -/
-theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Projs} {k : Capa}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (h : PlaceEval Γ Ω π v P k v' π')
@@ -160,7 +160,7 @@ theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rw [← he]
       exact List.mem_append_left _ hm
 
-theorem place_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem place_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {p : BC.Place} {v : Value} {π : Path} {k : Capa}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles) (hp : Place Γ Ω p k v π)
     (himm : k ≠ .immut) (hderef : ∀ α, k ≠ .deref α) :

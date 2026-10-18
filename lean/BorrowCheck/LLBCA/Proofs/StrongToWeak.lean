@@ -30,7 +30,7 @@ private theorem strong_sequence_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
 mutual
 
 theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {v : Value}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (h : v.WellFormed D Δ Γ Α allowDead) (hD : D.WellFormed) :
     v.WeakWellFormed D Δ := by
   cases v with
@@ -107,7 +107,7 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
 termination_by sizeOf v
 
 theorem Values.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {vs : List Value}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {vs : List Value}
     (h : Values.WellFormed D Δ Γ Α vs allowDead) (hD : D.WellFormed) :
     Values.WeakWellFormed D Δ vs := by
   cases vs with
@@ -119,7 +119,7 @@ end
 
 /-- Strong environment well-formedness supplies all weak cross-value links,
     including compatibility for each pair of actual reserved reads. -/
-theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {allowDead : Bool} (h : Ω.WellFormed D Δ Γ allowDead) :
     Ω.WeakWellFormed D Δ Γ := by
   have hbindings : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ :=
@@ -165,7 +165,7 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- The BC image of a well-formed LLBCα value is well formed
     (`BC.Value.WellFormedV`). -/
-theorem Value.WellFormed.toBC_V {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.WellFormed.toBC_V {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {v : Value}
     (hw : v.WellFormed D Δ Γ Α allow) :
     BC.Value.WellFormedV D Δ.toBC v.toBC :=
@@ -173,7 +173,7 @@ theorem Value.WellFormed.toBC_V {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 
 /-- The BC image of a well-formed value with valid lifetimes is closed outside
     its layout annotations. -/
-theorem Value.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : BC.LftSet}
+theorem Value.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ' : BC.LftCtx} {Α : BC.LftSet}
     {allowDead : Bool} {v : Value} (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead) (hal : v.AllValidLifetimes Γ') :
     v.toBC.LCv [] :=

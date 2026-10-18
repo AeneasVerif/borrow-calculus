@@ -49,7 +49,7 @@ theorem subtypedValSequence.sharedLoanUnique {Δ : TyVarCtx}
     `some 'a ∉ Α₀`, at either mode. -/
 private theorem SubtypeSteps.wellFormed_of_le_true (hD : D.WellFormed)
     {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {source target : Value}
+    {Γ : BC.LftCtx} {Γ' : LLBCA.LftCtx} {source target : Value}
     (hsteps : SubtypeSteps D Δ Γ source target)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γ' Α true) :
@@ -66,7 +66,7 @@ private theorem SubtypeSteps.wellFormed_of_le_true (hD : D.WellFormed)
       exact ih₁₂ (ih₀₁ hwf)
 
 private theorem SubtypeSteps.wellFormed_of_le (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {allowDead : Bool} {source target : Value}
+    {Γ : BC.LftCtx} {Γ' : LLBCA.LftCtx} {allowDead : Bool} {source target : Value}
     (hsteps : SubtypeSteps D Δ Γ source target)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γ' Α allowDead) :
@@ -74,7 +74,7 @@ private theorem SubtypeSteps.wellFormed_of_le (hD : D.WellFormed) {Δ : TyVarCtx
   hsteps.wellFormed_of_le_true hD hΓΓ' (hwf.imp fun _ hw => hw.to_allowDead)
 
 private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
-    {Γ Γ' Γwf : BC.LftCtx} {source target : Value}
+    {Γ : BC.LftCtx} {Γ' Γwf : LLBCA.LftCtx} {source target : Value}
     (hsteps : SubtypeSteps D Δ Γ source target)
     (hD : D.WellFormed)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
@@ -101,7 +101,7 @@ private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
     weakening. `hwf` is existential in `Α` for the reason recorded on
     `SubtypeSteps.wellFormed_of_le_true`. -/
 theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
-    {Γ Γ' Γwf : BC.LftCtx} {allowDead : Bool} {source target : Value}
+    {Γ : BC.LftCtx} {Γ' Γwf : LLBCA.LftCtx} {allowDead : Bool} {source target : Value}
     (hsteps : SubtypeSteps D Δ Γ source target)
     (hD : D.WellFormed)
     (hΓΓ' : BC.Ctx.Le Γ Γ')

@@ -33,7 +33,7 @@ open BorrowCheck.LLBCA
     direct-call use of `callee_sourceTransport`, which needs `hlLive`, `heargs`
     and `hcallτ` on the actual (concrete) type arguments. -/
 theorem parametric_sourceTransport
-    {D : BC.DeclCtx} {Δ' : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ' : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {Ts : List String}
     {saved : Env}
     (hD : D.WellFormed) (hwf : f_d.WellFormed D)
@@ -97,7 +97,7 @@ theorem parametric_sourceTransport
     clause of `Value.WellFormed`; the non-trivial ones are `hfrozen` (the payload
     is frozen in the callee context) and, through `TyVarCtx.WellFormed`, the
     frozenness of the concretization `Δ'[T]`. -/
-theorem wrap_byValue {D : BC.DeclCtx} {Δ' : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+theorem wrap_byValue {D : BC.DeclCtx} {Δ' : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet}
     {T : String} {τ_j : BC.Value} {υ : Value}
     (hT : Δ'.types T = some τ_j)
     (hwfυ : υ.WellFormed D Δ' Γ Α true)

@@ -284,7 +284,7 @@ private theorem operand_sequence_preserves {S : Env → Prop}
         simpa only [ht, Env.consAnonList] using hcur
   simpa only [← hvalues, List.take_length] using loop ops.length le_rfl
 
-theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
     (h : EvalOp D Δ Γ Ω op v Ω') (hc : Ω.ClosedCycles) :
     (Env.consAnon v Ω').ClosedCycles := by
@@ -350,7 +350,7 @@ private theorem weak_cons {D : BC.DeclCtx} {Δ : TyVarCtx}
     (by simpa only [he] using hif) (by simpa only [he'] using hi')
   exact (hf i hi hif).trans (by simpa only [he, he'] using hc)
 
-theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
     (h : EvalOp D Δ Γ Ω op v Ω') (hD : D.WellFormed)
     (hΔ : TyVarCtx.WellFormed D Δ Γ)
@@ -393,7 +393,7 @@ theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       exact weak_cons hD hd hn hα hτ hargs heq hlen (fun i hi hi' => hf i hi)
         (Values.WeakWellFormed.of_mem (fun v hv => WeakOperands.bindings_held hstack hv))
 
-theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
     (h : EvalOp D Δ Γ Ω op v Ω') (hs : LLBC.SimInv D Δ Γ Ω) :
     LLBC.SimInv D Δ Γ (Env.consAnon v Ω') ∧
@@ -440,7 +440,7 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- The existing layout/runtime certificate is transported using the actual
     weak execution state, without strengthening the certificate itself. -/
 theorem OperandPreservation.evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {op : BC.Operand} {v : Value}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {op : BC.Operand} {v : Value}
     (he : EvalOp D Δ Γ Ω op v Ω')
     (hΔc : Δ.TypesClosed) :
     OperandPreservation.Context D Δ Γ Ω → LLBC.SimInv D Δ Γ Ω →

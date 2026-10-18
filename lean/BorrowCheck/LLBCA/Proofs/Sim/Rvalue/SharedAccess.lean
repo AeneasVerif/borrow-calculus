@@ -16,7 +16,7 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx)
 
 
-private theorem bc_valid_get {Γ : LftCtx}
+private theorem bc_valid_get {Γ : BC.LftCtx}
     {τs : List BC.Value} (h : BC.Values.AllValidLifetimes Γ τs)
     (i : Nat) (hi : i < τs.length) :
     BC.Value.AllValidLifetimes Γ τs[i] := by

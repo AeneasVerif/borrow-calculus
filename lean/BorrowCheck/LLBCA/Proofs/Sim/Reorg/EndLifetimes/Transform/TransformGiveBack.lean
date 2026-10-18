@@ -561,7 +561,7 @@ theorem SequenceLinks.mutBorrowOriginFull {Δ : TyVarCtx}
     hsource, rfl, hpromise, htrace.symm⟩
 
 private theorem Env.giveBack_mutBorrowOriginFull {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime} {α_b : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {source target : Value}
@@ -984,7 +984,7 @@ private theorem Env.giveBack_mutBorrowTarget {Δ : TyVarCtx}
       .refl rfl, .refl rfl, .same rfl⟩
 
 private theorem Env.giveBack_no_outer_mutLoan {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {α₀ : Lifetime}
     {α_b β : Option Lifetime}
@@ -1045,7 +1045,7 @@ private theorem Env.giveBack_no_outer_mutLoan {Δ : TyVarCtx} {allowDead : Bool}
       exact ⟨rfl, ⟨.deref :: Q, rfl⟩⟩
 
 private theorem Env.giveBack_no_outer_mutBorrow {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime}
     {α_b β : Option Lifetime}
@@ -1090,7 +1090,7 @@ private theorem Env.giveBack_no_outer_mutBorrow {Δ : TyVarCtx} {allowDead : Boo
       simp at hp
 
 theorem Env.giveBack_mlToMb {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
     {α_b β : Option Lifetime}
@@ -1215,7 +1215,7 @@ private theorem Env.giveBack_mutLoanTarget {Δ : TyVarCtx}
       .refl rfl, ⟨∅, .refl rfl⟩, .same rfl⟩
 
 theorem Env.giveBack_mbToMl {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
     {α_b β : Option Lifetime}
@@ -1305,7 +1305,7 @@ private theorem Env.giveBack_no_read_at_moved_source
   simp at hpath
 
 private theorem Env.giveBack_mlUnique {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime}
     {α_b β : Option Lifetime}
@@ -1387,7 +1387,7 @@ private theorem Env.giveBack_mlUnique {Δ : TyVarCtx} {allowDead : Bool}
                 PathElems.branches_append, htargetBranches])
 
 private theorem Env.giveBack_mbUnique {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime}
     {α_b β : Option Lifetime}
@@ -1549,7 +1549,7 @@ private theorem Env.giveBack_shrLoanOriginOrFresh {Δ : TyVarCtx}
     exact Or.inl ⟨π, visR, γ, sourceInner₀, hsource₀, .same rfl⟩
 
 private theorem Env.giveBack_slUnique {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime}
     {α_b β : Option Lifetime}
@@ -1818,7 +1818,7 @@ theorem Write.cyclicMutBorrow_target
 /-- The side conditions `Value.endWrite_preserves` imposes on a reorganization
     write, bundled: exactly what `Env.ReorgInvariant.preserve_giveBack_local`
     already establishes for each of the give-back's two writes. -/
-structure EndWriteData (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+structure EndWriteData (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
     (Alpha : Finset Lifetime) (old new : Value)
     (allowDead : Bool := false) : Prop where
   /-- The replacement is well formed *at the index the write position has*, not
@@ -1847,7 +1847,7 @@ structure EndWriteData (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     which is exactly what the `HasType` payload of
     `Env.WellFormed.{cmlToCmb,cmbToCml}` needs. -/
 theorem EnvWrite.cyclicMutBorrowTarget_subtype {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {p q : Path} {old new : Value}
     (_hD : D.WellFormed)
     (hbindingsWf :
@@ -2162,7 +2162,7 @@ private theorem Env.giveBack_cyclicMutLoanTarget {Δ : TyVarCtx}
 /-- A cyclic mutable borrow survives a give-back, with its identifier fixed and
     its retained value's BC image still subtyping the old one. -/
 private theorem Env.giveBack_cyclicMutBorrowTarget {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
     {α_b β : Option Lifetime}
@@ -2395,7 +2395,7 @@ private theorem Env.giveBack_cyclicMutBorrowOriginTrace {Δ : TyVarCtx}
 
 /-- Cyclic mutable loans stay unique across a give-back. -/
 private theorem Env.giveBack_cmlUnique {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime}
     {α_b β : Option Lifetime}
@@ -2430,7 +2430,7 @@ private theorem Env.giveBack_cmlUnique {Δ : TyVarCtx} {allowDead : Bool}
 
 /-- Cyclic mutable borrows stay unique across a give-back. -/
 private theorem Env.giveBack_cmbUnique {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime}
     {α_b β : Option Lifetime}
@@ -2545,7 +2545,7 @@ private theorem giveBack_loanId_mem {Ω : Env} {π : Path} {v : Value}
     contradictory because both reads pull back to the *same* path in `Ω`, where
     a value has exactly one constructor. -/
 theorem Env.giveBack_loanUnique {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime}
     {α_b β : Option Lifetime}
@@ -2690,7 +2690,7 @@ theorem Env.giveBack_loanUnique {Δ : TyVarCtx} {allowDead : Bool}
 
 /-- The merged UNICITY field for mutable borrows, across a give-back. -/
 theorem Env.giveBack_borrowUnique {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime}
     {α_b β : Option Lifetime}
@@ -2796,7 +2796,7 @@ private theorem Value.hasType_of_subtype_toBC {Δ : TyVarCtx}
 
 /-- `Env.WellFormed.cmlToCmb` across a give-back. -/
 theorem Env.giveBack_cmlToCmb {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
     {α_b β : Option Lifetime}
@@ -2845,7 +2845,7 @@ theorem Env.giveBack_cmlToCmb {Δ : TyVarCtx} {allowDead : Bool}
 
 /-- `Env.WellFormed.cmbToCml` across a give-back. -/
 theorem Env.giveBack_cmbToCml {Δ : TyVarCtx} {allowDead : Bool}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
     {α_b β : Option Lifetime}

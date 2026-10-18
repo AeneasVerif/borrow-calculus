@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ReservedInitialProjection
 namespace BorrowCheck.LLBCA
 
 theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {ℓ : LoanId} {α₀ α β₀ γ : Lifetime} {β : Option Lifetime}
     {p f₀ f promise current : BC.Value} {ts : List BC.Value}
     (hv : (Value.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f).AllValidLifetimes Γ)

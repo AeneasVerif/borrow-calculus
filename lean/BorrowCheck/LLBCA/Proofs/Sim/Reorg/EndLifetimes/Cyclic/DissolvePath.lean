@@ -133,7 +133,7 @@ theorem EnvRead.cyclicResBorrow_disjoint_or_inside {Ω : Env}
     Path.Disjoint π_l π_b ∨ Path.IsPrefix (π_l ++ [PathElem.loan]) π_b :=
   hl.cyclicReserved_disjoint_or_inside hb
 
-theorem Env.brokenCycle_disjoint {Γ : BC.LftCtx} {Ω : Env}
+theorem Env.brokenCycle_disjoint {Γ : LLBCA.LftCtx} {Ω : Env}
     {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hbroken : ¬ Ω.ClosedCycles) :

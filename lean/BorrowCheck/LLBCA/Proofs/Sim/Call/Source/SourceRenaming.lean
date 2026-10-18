@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA.Call
 /-- Realize an actual source-body rename, choosing its lifted map and
 discharging saved-caller identity from the actual CALL freshness witness. -/
 theorem callee_rename_realization
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved Ω : Env} {Ω_s : BC.Env} {ρ : Lifetime → Lifetime}
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
@@ -38,7 +38,7 @@ theorem callee_rename_realization
     fun α ha => liftContext_caller_frozen Γ Ξ σ.applyLft (hΓ₀ ha)
   have hresult := reorganization_rename_frameTransport hinv hvars hf₀ hinj' hfixLift
     hsaved hretained
-  have hcontext := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hcomm hcaller
+  have hcontext := liftContext_substLifetimes_ghosts Γ Ξ σ.applyLft ρ ρ' hcomm hcaller
   have himages := substEnv_substLifetimes_comm hcomm
     (typeVariables_rename_fixed hσty hfallback hargs) Ω_s
   rw [hcontext, himage, himages] at hresult
@@ -47,7 +47,7 @@ theorem callee_rename_realization
 /-- Source collapse may identify an off-signature name with a signature
 image. Its real lift still fixes every saved caller lifetime and layout. -/
 theorem callee_collapse_realization
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved Ω : Env} {Ω_s : BC.Env} {ρ : Lifetime → Lifetime} {α β : Lifetime}
     (hσlft : ∀ (i : Nat) γ, f_d.lifetimes[i]? = some γ → αs[i]? = some (σ.applyLft γ))
@@ -99,7 +99,7 @@ theorem callee_collapse_realization
   have hretained : saved.substLifetimes ρ' = saved := collapse_lift_fixes_caller hfresh ha
   have hresult := reorganization_collapse_frameTransport hinv hvars hf₀ hmap'
     ⟨hm.le heq.1, hm.le heq.2⟩ hnot' hfix' hsaved hretained
-  have hcontext := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hcomm hcaller
+  have hcontext := liftContext_substLifetimes_ghosts Γ Ξ σ.applyLft ρ ρ' hcomm hcaller
   have himages := substEnv_substLifetimes_comm hcomm
     (typeVariables_rename_fixed hσty hfallback hargs) Ω_s
   rw [hcontext, himage, himages] at hresult

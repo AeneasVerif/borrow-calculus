@@ -158,7 +158,7 @@ private def Value.consTransparentChild : Value → Option Value
   | _ => none
 
 private theorem SharedSubtypeVT.cons_transparent
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {v child : Value} {T : String} {c : Nat}
     {τs fields : List BC.Value}
     (h : SharedSubtypeVT D Δ Γ v (.cons T c τs fields))
@@ -188,7 +188,7 @@ private theorem SharedSubtypeVT.cons_transparent
       simp_all only [Value.consTransparentChild, reduceCtorEq]
 
 private theorem SharedSubtypeVT.cml_cons_future
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} {T : String} {c : Nat}
     {τs' fields : List BC.Value}
@@ -210,7 +210,7 @@ private theorem SharedSubtypeVT.cml_cons_future
   | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.conditional_cons
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {s : SymbolId} {b : Bool} {child : Value} {other₀ other : BC.Value}
     {T : String} {c : Nat} {ts fields : List BC.Value}
     (h : SharedSubtypeVT D Δ Γ (.ifThenElse s b child other₀ other) (.cons T c ts fields)) :
@@ -232,7 +232,7 @@ private theorem SharedSubtypeVT.conditional_cons
     index. At a cyclic loan, both observations have the actual retained image
     as a shared lower bound; no equality of their selected futures is used. -/
 theorem SharedSubtypeVT.cons_index_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {π : Path} {v : Value} {T U : String} {c n : Nat}
     {τs σs fields fields' : List BC.Value}
     (hΩ : Env.WellFormedAndLive D Δ Γ Ω) (hr : EnvRead Ω π v)

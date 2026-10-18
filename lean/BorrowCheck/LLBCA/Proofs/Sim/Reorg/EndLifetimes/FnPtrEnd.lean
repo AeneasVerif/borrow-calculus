@@ -553,7 +553,7 @@ theorem FnPtrSig.endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {K
     (`γ` may be a dead lifetime of the constraints, where the ended constraints
     have `∅`). -/
 theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {K : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {f : String}
+    {K : LLBCA.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {f : String}
     {τs : List BC.Value} {τ_fn τ'_fn τ_fn_0 τ'_fn_0 : BC.Value}
     (hwf : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ K Α allowDead)
     (hτ : BC.Value.EndLifetimes D K τ_fn τ'_fn)

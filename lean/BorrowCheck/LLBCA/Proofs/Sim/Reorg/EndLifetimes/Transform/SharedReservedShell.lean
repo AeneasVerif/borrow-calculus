@@ -103,7 +103,7 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
     (h : Value.SharedTransform D Δ Γ source target)
     (hs : (s.wrap source).WellFormed D Δ Γ Α true)
     (ht : (s.wrap target).WellFormed D Δ Γ Α true) :
-    ∀ {Γ' τ}, BC.Ctx.Le Γ Γ' →
+    ∀ {Γ' : LftCtx} {τ}, BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ' (s.wrap source) τ →
       SharedSubtypeVT D Δ Γ' (s.wrap target) τ := by
   intro Γ' τ hΓ hv

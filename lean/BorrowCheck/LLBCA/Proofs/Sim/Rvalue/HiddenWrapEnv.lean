@@ -279,7 +279,7 @@ private theorem hwrap_toBC {v v' : Value} {S : PathElems}
     v'.toBC = v.toBC :=
   hw.toBC_congr hr (by simp only [Value.toBC])
 
-private theorem SharedSubtypeVT.hwrap_combine {Γ : BC.LftCtx} {c : Value} {τ : BC.Value}
+private theorem SharedSubtypeVT.hwrap_combine {Γ : LLBCA.LftCtx} {c : Value} {τ : BC.Value}
     (hc : SharedSubtypeVT D Δ Γ c τ)
     (ih : ∀ {S : PathElems} {c' : Value}, S ≠ [] → Read c S cur →
       Write c S (.shrLoan false ℓ' βw cur) c' → SharedSubtypeVT D Δ Γ c' τ)
@@ -296,7 +296,7 @@ private theorem SharedSubtypeVT.hwrap_combine {Γ : BC.LftCtx} {c : Value} {τ :
     | _ => simp_all
   · exact ih hS hr hw
 
-private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+private theorem SharedSubtypeVT.hwrap_aux {Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {S : PathElems} {v' : Value}, S ≠ [] → Read v S cur →
       Write v S (.shrLoan false ℓ' βw cur) v' → SharedSubtypeVT D Δ Γ v' τ := by
@@ -648,7 +648,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
 
 /-- Shared subtyping is insensitive to a hidden shared loan wrapped anywhere
     inside the value. -/
-theorem SharedSubtypeVT.hwrap {Γ : BC.LftCtx} {v v' : Value} {τ : BC.Value}
+theorem SharedSubtypeVT.hwrap {Γ : LLBCA.LftCtx} {v v' : Value} {τ : BC.Value}
     {S : PathElems} (h : SharedSubtypeVT D Δ Γ v τ) (hr : Read v S cur)
     (hw : Write v S (.shrLoan false ℓ' βw cur) v') : SharedSubtypeVT D Δ Γ v' τ :=
   hwrap_combine h (fun hS hr hw => h.hwrap_aux hS hr hw) hr hw
@@ -1805,7 +1805,7 @@ theorem CompatType.hwrap_congr {D : BC.DeclCtx} {v v' : Value} {τ : BC.Value}
     value sits — including inside the retained content of dead and cyclic
     borrows. The caller supplies the binding-local facts (`hwfOut`, `halOut`);
     every cross-value obligation of `Env.WellFormed` is transported here. -/
-theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {i : Nat} {b : Binder} {P : PathElems} {root cur out : Value}
     {ℓ' : LoanId} {βw : Option Lifetime}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)

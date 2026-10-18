@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 /-- Continue the ORIGINAL ADT evaluation from the shared loan supplied by the
     source invariant. -/
 theorem PlaceEval.shared_link_suffix
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {allow : Bool}
     {pre π : Path} {ℓ : LoanId} {Q : Projs} {α₀ : Lifetime}
     {initial current : BC.Value} {α : Option Lifetime}
     {T : String} {c : Nat} {cons : Bool}
@@ -41,7 +41,7 @@ theorem PlaceEval.shared_link_suffix
   | enterVirtualBottom hv hp | fieldTuple hv hi hP hp | fieldAdt hv hi hP hp => cases hv
 
 theorem MatchPreparation.read_placeEval
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω pre v) (hp : PlaceEval Γ Ω pre v P k out π) :
@@ -63,7 +63,7 @@ theorem MatchPreparation.read_placeEval
     but only bounds the initial and current TYPES. Current equality requires
     the separate accessible-spine argument. -/
 theorem MatchPreparation.read_sharedBorrow
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {initial current : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
@@ -89,7 +89,7 @@ theorem MatchPreparation.read_sharedBorrow
         BC.SharedSubtype.transRule hc₂ hc₁⟩
 
 theorem MatchPreparation.shared_prefix
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π_l π_p : Path} {vis : Bool} {ℓ : LoanId} {β : Option Lifetime}
     {loan child w : Value} {P : Projs} {k : Capa}
     (h : MatchPreparation D Δ Γ Ω Ω')

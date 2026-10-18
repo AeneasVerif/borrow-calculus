@@ -27,7 +27,7 @@ theorem borrowChecks_abort {D : BC.DeclCtx} {f_d : BC.FunDecl} {b : BC.Block}
 
 /-- Execute a typed actual held operand chain before an immediately aborting body.
     Freshness is against the bare residual caller; arguments enter envCall once. -/
-theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
     {Ωs : Nat → Env} {υs : Nat → Value} {b : BC.Block} (n : Nat)
@@ -62,7 +62,7 @@ theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- Typed literal operands form a real bare evaluation chain: evaluating one
     neither removes a loan nor needs a previously held argument. -/
-theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
     {b : BC.Block} (n : Nat)
@@ -107,7 +107,7 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 /-- An immediately aborting callee with no operands can execute at any positive
     fuel. No callee invariant is needed; every supplied type argument must be
     well formed in the caller's type-variable context. -/
-theorem abort_no_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem abort_no_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {b : BC.Block} (n : Nat)
     (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
@@ -121,7 +121,7 @@ theorem abort_no_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- One typed operand needs no held-prefix erasure. The fresh substitution
     is chosen against its actual post-operand caller environment. -/
-theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω_m : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {op : BC.Operand} {v : Value}
     {b : BC.Block} (n : Nat)

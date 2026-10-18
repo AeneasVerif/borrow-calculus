@@ -56,7 +56,7 @@ private theorem merge_binding_support {xs ys : List (Binder × Value)}
       | some hhead =>
           exact .cons ⟨hhead.1, hhead.2, hp⟩ (ih (fun i => hi (i + 1)))
 
-theorem preparation_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem preparation_frameTransport {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} (h : SupportedMatchPreparation D Δ Γ Ω Ω') :
     FrameTransport Ω Ω' :=
   ⟨(refine_frames h.preparation.refinement).symm,
@@ -98,7 +98,7 @@ theorem FrameTransport.of_hiddenEq {Ω Ω' : Env} (h : HiddenEq Ω Ω') :
   | exact h.symm
 
 theorem reorganization_endLifetimes_frameTransport_of
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -119,7 +119,7 @@ theorem reorganization_endLifetimes_frameTransport_of
   exact FrameTransport.dropDeadHidden Ω₁
 
 theorem reorganization_endLifetimes_frameTransport
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)

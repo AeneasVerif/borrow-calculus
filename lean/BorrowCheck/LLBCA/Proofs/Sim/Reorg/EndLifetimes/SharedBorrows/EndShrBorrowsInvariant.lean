@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.Transfor
 namespace BorrowCheck.LLBCA
 
 structure Value.EndHardShrResult
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α : BC.LftSet)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Α : BC.LftSet)
     (Ξ : BC.LftCtx)
     (source : Value) (allowDead : Bool := false) : Prop where
   wellFormed :
@@ -33,7 +33,7 @@ private theorem Values.endHardShrBorrows_eq_map
       simp only [Values.endHardShrBorrows, List.map_cons, ih]
 
 private theorem Values.WellFormed.of_get {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {vs : List Value}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
       Value.WellFormed D Δ Γ Α vs[i] allowDead) :
     Values.WellFormed D Δ Γ Α vs allowDead := by
@@ -293,7 +293,7 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
 
 
 theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ξ : BC.LftCtx}
+    {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx}
     (hD : D.WellFormed)
     (hdead : ∀ α, ¬ BC.LftLive Ξ α → BC.LftDead Γ (some α)) :
     ∀ {Α : BC.LftSet} {allowDead : Bool} {v : Value},
@@ -499,7 +499,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
           simp at hsize ⊢
           omega) hwf.1 hval.2.2.1 rfl
         have htyped' :
-            HasType D Δ (Γ.kill (some α₀)) Α
+            HasType D Δ (Γ.toLftCtx.kill (some α₀)) Α
               (inner.endHardShrBorrows Ξ) τ_f :=
           BC.Subtype.trans
               ((hinner.subtypeBack.mono

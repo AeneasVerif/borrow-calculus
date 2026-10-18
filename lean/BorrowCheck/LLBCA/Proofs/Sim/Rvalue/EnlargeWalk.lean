@@ -27,7 +27,7 @@ theorem Env.SimInvariant.wellFormedAndLive {D : BC.DeclCtx} {Δ : TyVarCtx}
   simpa [Env.consAnonList] using hwfHeld
 
 /-- At a site, `β` lies below a live member of the environment-level index. -/
-theorem HiddenWrapSite.alphaAt {Γ : LftCtx} {Ω : Env} {β : Lifetime} {π : Path}
+theorem HiddenWrapSite.alphaAt {Γ : BC.LftCtx} {Ω : Env} {β : Lifetime} {π : Path}
     {v : Value} (hs : HiddenWrapSite Γ Ω β π v) :
     ∃ x ∈ Ω.alphaAt Γ π, BC.LftLe Γ (some β) x ∧ ¬ BC.LftDead Γ x := by
   obtain ⟨root, hlook, -, hj⟩ := hs
@@ -35,7 +35,7 @@ theorem HiddenWrapSite.alphaAt {Γ : LftCtx} {Ω : Env} {β : Lifetime} {π : Pa
   rw [hlook]
   exact hj
 
-private theorem insert_live {Γ : LftCtx} {β : Lifetime} (hβ : BC.LftLive Γ β)
+private theorem insert_live {Γ : BC.LftCtx} {β : Lifetime} (hβ : BC.LftLive Γ β)
     {Α : BC.LftSet} (hΑ : ∀ γ ∈ Α, BC.LftLiveOpt Γ γ) :
     ∀ γ ∈ insert (some β) Α, BC.LftLiveOpt Γ γ := by
   intro γ hγ
@@ -44,7 +44,7 @@ private theorem insert_live {Γ : LftCtx} {β : Lifetime} (hβ : BC.LftLive Γ �
     simpa [BC.LftLiveOpt] using hβ
   · exact hΑ γ h
 
-private theorem insert_cover {Γ : LftCtx} {β : Lifetime} {Α X : BC.LftSet}
+private theorem insert_cover {Γ : BC.LftCtx} {β : Lifetime} {Α X : BC.LftSet}
     (hcov : ∃ x ∈ X, BC.LftLe Γ (some β) x ∧ ¬ BC.LftDead Γ x) :
     ∀ γ, some γ ∈ insert (some β) Α → some γ ∉ Α →
       ∃ x ∈ X, BC.LftLe Γ (some γ) x ∧ ¬ BC.LftDead Γ x := by
@@ -54,7 +54,7 @@ private theorem insert_cover {Γ : LftCtx} {β : Lifetime} {Α X : BC.LftSet}
     exact hcov
   · exact (hn h).elim
 
-private theorem insert_site {Γ : LftCtx} {β : Lifetime} (hβ : BC.LftLive Γ β)
+private theorem insert_site {Γ : BC.LftCtx} {β : Lifetime} (hβ : BC.LftLive Γ β)
     {Α : BC.LftSet} :
     ∃ γ ∈ insert (some β) Α, BC.LftLe Γ (some β) γ ∧ ¬ BC.LftDead Γ γ :=
   ⟨some β, Finset.mem_insert_self _ _, BC.LftLe.refl rfl,

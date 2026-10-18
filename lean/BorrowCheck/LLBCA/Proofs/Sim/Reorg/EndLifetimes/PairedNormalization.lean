@@ -13,7 +13,7 @@ namespace BorrowCheck.LLBCA
 /-- Execute the existing paired activation with a supplied, physically proved
     sequence. This separates preservation from materialization. -/
 theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω_r : BC.Env}
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
     {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
@@ -175,7 +175,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
 /-- Materialize the current from its actual no-hard certificate, then activate
     the selected pair without calling the unrestricted transport helper. -/
 theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω_r : BC.Env}
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
     {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
@@ -269,7 +269,7 @@ private theorem EnvWrite.resLoan_current_read
     partner. The selected outer endpoints are returned with updated reads;
     only the inner pair is changed. -/
 theorem Env.ReorgInvariant.normalize_hidden_resLoan_current
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω_r : BC.Env}
     {π_l π_b π_i : Path} {res res_b res_b_i vis : Bool} {ℓ k : LoanId}
     {α₀ α_b β₀ a₀ a_b b₀ : Lifetime}
@@ -322,7 +322,7 @@ theorem Env.ReorgInvariant.normalize_hidden_resLoan_current
     Live future endpoints make the updated current no-hard; materialization
     is performed on that updated current, never on the old pending RL. -/
 theorem Env.ReorgInvariant.resBorrow_activate_paired_checked
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω_r : BC.Env}
     {π_l π_b π_i : Path} {res res_b res_b_i vis : Bool} {ℓ k : LoanId}
     {α₀ α_b β₀ a₀ a_b b₀ : Lifetime}

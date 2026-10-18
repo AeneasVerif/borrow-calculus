@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.LftCtx
 public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Linkage
 public import BorrowCheck.LLBCA.Proofs.Env
@@ -25,6 +26,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceConditional
 public import BorrowCheck.LLBCA.Proofs.Frozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
+public import BorrowCheck.LLBCA.Proofs.Ghost.GhostFresh
+public import BorrowCheck.LLBCA.Proofs.Ghost.CollapseForget
 
 @[expose] public section
 

@@ -20,7 +20,7 @@ theorem callee_body_simulation
   source_block_with_frozen_calls hD (call_frozen_induction_step hD hbchk) n
 
 theorem call_simulation
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {n : Nat}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {n : Nat}
     {s : BC.Statement} {p : BC.Place} {f : String}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
     (hs : s = .call p f αs τs ops)
@@ -43,7 +43,7 @@ theorem call_simulation
 
 /-- **BC→LLBCα simulation of `Eval-CallPtr`.** -/
 theorem callPtr_simulation
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {n : Nat}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {n : Nat}
     {s : BC.Statement} {p : BC.Place} {op : BC.Operand} {αs : List Lifetime}
     {ops : List BC.Operand} (hs : s = .callPtr p op αs ops)
     (hD : D.WellFormed)

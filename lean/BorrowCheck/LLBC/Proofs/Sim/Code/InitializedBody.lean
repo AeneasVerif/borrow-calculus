@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA.Call
 
 /-- Initialize the actual callee frame, transport its entry subtype, and use
     the source body's code-parametric IH for the canonical target body. -/
-theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
+theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LLBCA.LftCtx}
     {Ω Ω_e : Env} {Ω_l : LLBC.Env} {n m : Nat}
     {f : String} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs_l : List BC.Lifetime} {τs τs_l : List BC.Value} {ops ops_l : List BC.Operand}
@@ -93,7 +93,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
     `τs_l` of the LLBC function pointer (related to `τs` up to lifetimes by
     `ToLLBC-FnPtr`) and erased lifetime arguments on the LLBC side. The code
     observation is up to lifetimes, so both instantiations agree. -/
-theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ : BC.LftCtx}
+theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ : LLBCA.LftCtx}
     {Ω_e : Env} {Ω_l : LLBC.Env} {n m : Nat} {γ : Lifetime}
     {f : String} {f_d : BC.FunDecl} {σ : BC.Subst}
     {τs τs_l : List BC.Value} {ops ops_l : List BC.Operand}

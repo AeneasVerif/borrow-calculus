@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA.Call
 /-- Creating a shared loan may enter an existing loan but cannot follow a
 shared borrow. Closed cyclic pairs keep the remaining jump at the same root. -/
 theorem noShrDeref_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Projs}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Projs}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (h : PlaceEval Γ Ω π v P .noShrDeref v' π') (hr : EnvRead Ω π v) :
     π'.pos = π.pos := by
@@ -77,7 +77,7 @@ theorem noShrDeref_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ih (hr.append (.fieldAdt rfl hg rfl (.base rfl rfl))) rfl
 
 theorem noShrDeref_place_current {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (h : Place Γ Ω p .noShrDeref v π) :
     π.pos < Ω.curFrame.bindings.length := by
@@ -88,7 +88,7 @@ theorem noShrDeref_place_current {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact Env.lt_curFrame_length_of_findVarPos hf
 
 theorem noShrDeref_write_outer_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {v new : Value} {π : Path}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {p : BC.Place} {v new : Value} {π : Path}
     (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (hp : Place Γ Ω p .noShrDeref v π) (he : EnvWrite Ω π new Ω') :
     Ω'.outFrames.bindings = Ω.outFrames.bindings := by

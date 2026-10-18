@@ -108,7 +108,7 @@ theorem Env.AnonDroppable.write_place {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : En
     binding of the current frame and the outer frames are left untouched. The
     frozen two-family cycle closure prevents mutable evaluation from escaping
     its root through either cyclic representation. -/
-theorem Env.OuterFramesFrozen.write_place {Γ : LftCtx} {Ω Ω' : Env}
+theorem Env.OuterFramesFrozen.write_place {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {v nv : Value} {π : Path}
     (hfrozen : Env.OuterFramesFrozen Γ Ω)
     (hpl : Place Γ Ω p .mut v π)
@@ -747,7 +747,7 @@ private theorem Value.ExactCopyFrozenResult.ofHiddenShrLoan
   exact hfrozen hsource.2
 
 private theorem Values.Frozen.of_get
-    {Γ : LftCtx} {vs : List Value}
+    {Γ : BC.LftCtx} {vs : List Value}
     (h : ∀ i (hi : i < vs.length), vs[i].Frozen Γ) :
     Values.Frozen Γ vs := by
   induction vs with
@@ -759,7 +759,7 @@ private theorem Values.Frozen.of_get
         exact hs)⟩
 
 private theorem latestFuture_allFrozenDeep
-    {Γ : LftCtx} {τ_f : BC.Value} {τs : List BC.Value}
+    {Γ : BC.LftCtx} {τ_f : BC.Value} {τs : List BC.Value}
     (hbase : BCValueAllFrozenDeep Γ τ_f)
     (hrest : ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) :
     BCValueAllFrozenDeep Γ (latestFuture τ_f τs) := by
@@ -770,7 +770,7 @@ private theorem latestFuture_allFrozenDeep
         (fun τ' hmem => hrest τ' (by simp [hmem]))
 
 private theorem BC.Copyable.copyResult {Δ : TyVarCtx}
-    {Γ : LftCtx} {τ : BC.Value}
+    {Γ : BC.LftCtx} {τ : BC.Value}
     (hcopy : BC.Copyable BC.TyVarCtx.empty τ) :
     ∃ τ', BC.Copy Δ.toBC τ τ' ∧
       BC.Subtype D Δ.toBC Γ ∅ τ' τ := by
@@ -829,7 +829,7 @@ private theorem LftVarConstraint.mem_lifetimes_openLft_of_mem {k : Nat}
 /-- A lifetime frozen in `Γ'` which is not one of the opening lifetimes `βs`
     is frozen in `Γ`: the frozen part of an opened lifetime is frozen in `Γ`, a
     lifetime bound by the binder being frozen or bound by definition. -/
-private theorem LftFrozenOptOrBound.of_openLft {Γ Γ' : LftCtx} {βs : List Lifetime}
+private theorem LftFrozenOptOrBound.of_openLft {Γ Γ' : BC.LftCtx} {βs : List Lifetime}
     (hΓ : ∀ a ∈ Γ'.frozen, a ∉ βs → a ∈ Γ.frozen) {k : Nat} {α : Option BC.LftVar}
     (hβ : ∀ β ∈ βs, β ∉ BC.LftVar.freeLifetimes α)
     (h : BC.LftFrozenOptOrBound Γ' (α.bind (BC.LftVar.openLft k (βs.map some)))) :
@@ -849,7 +849,7 @@ private theorem fresh_of_subset {βs : List Lifetime} {X Y : Finset Lifetime}
 /-- **Frozenness of an opened type.** If the opening of `τ` with `βs` (fresh for
     `τ`) is frozen in `Γ'`, whose frozen lifetimes other than `βs` are frozen in
     `Γ`, then `τ` is frozen in `Γ`. -/
-private theorem BC.Value.AllFrozen.of_openLft {Γ Γ' : LftCtx} {βs : List Lifetime}
+private theorem BC.Value.AllFrozen.of_openLft {Γ Γ' : BC.LftCtx} {βs : List Lifetime}
     (hΓ : ∀ a ∈ Γ'.frozen, a ∉ βs → a ∈ Γ.frozen) :
     ∀ (τ : BC.Value) (k : Nat), (∀ β ∈ βs, β ∉ τ.allLifetimes) →
       (τ.openLft k (βs.map some)).AllFrozen Γ' → τ.AllFrozen Γ := by
@@ -968,7 +968,7 @@ private theorem BC.Value.AllFrozen.of_openLft {Γ Γ' : LftCtx} {βs : List Life
         fun τ' hτ' => ihs τ' hτ' (k + 1) (fresh_of_subset hβ (hcompτs τ' hτ')) (hτs τ' hτ'),
         ih (k + 1) (fresh_of_subset hβ hcompτ) hτ⟩
 
-private theorem frozenOptOrBound_of_toFree {Γ : LftCtx} {α : Option BC.LftVar}
+private theorem frozenOptOrBound_of_toFree {Γ : BC.LftCtx} {α : Option BC.LftVar}
     (h : BC.LftFrozenOpt Γ (BC.LftVar.toFree? α)) : BC.LftFrozenOptOrBound Γ α := by
   rcases α with _ | ⟨a⟩ | b
   · exact h
@@ -980,8 +980,8 @@ private theorem frozenOptOrBound_of_toFree {Γ : LftCtx} {α : Option BC.LftVar}
     `BCValueAllFrozenDeep` opens with fresh frozen lifetimes and `BC.Value.AllFrozen`
     leaves closed. -/
 private theorem BCValueAllFrozenDeep.allFrozen :
-    ∀ (τ : BC.Value) {Γ : LftCtx}, BCValueAllFrozenDeep Γ τ → τ.AllFrozen Γ := by
-  refine BC.Value.induct_open (motive := fun τ => ∀ {Γ : LftCtx},
+    ∀ (τ : BC.Value) {Γ : BC.LftCtx}, BCValueAllFrozenDeep Γ τ → τ.AllFrozen Γ := by
+  refine BC.Value.induct_open (motive := fun τ => ∀ {Γ : BC.LftCtx},
       BCValueAllFrozenDeep Γ τ → τ.AllFrozen Γ) ?lit ?var ?tuple ?mutBorrow ?shrBorrow
     ?mutLoan ?shrLoan ?resLoan ?resBorrow ?box ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
   case lit => intros; simp only [BC.Value.AllFrozen]
@@ -1065,7 +1065,7 @@ private theorem BCValueAllFrozenDeep.allFrozen :
     `BC.Value.AllFrozen` agree clause for clause), and each is used at exactly
     one end of `BC.Subtype.copyable`. -/
 private theorem BC.Copyable.of_subtype {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet}
+    {Γ : BC.LftCtx} {Α : BC.LftSet}
     {source target : BC.Value}
     (hsourceFrozen : BCValueAllFrozenDeep Γ source)
     (htargetFrozen : target.AllFrozen Γ)
@@ -1346,7 +1346,7 @@ private theorem BC.Subtype.alpha_free_of_copy {Δ Δc : BC.TyVarCtx} {Γ : BC.Lf
     hshape hcopy hfrozen ∅).toSubtype
 
 private theorem ToBC.frozenDeep
-    {Γ : LftCtx} {v : Value} {τ : BC.Value}
+    {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
     (hto : v.toBC = τ) (hfrozen : v.Frozen Γ) :
     BCValueAllFrozenDeep Γ τ := by
   subst τ
@@ -3732,7 +3732,7 @@ theorem operand_sim_held_realization_of_namespace
       · exact hchoices.cons (by simpa [consAnonList_append] using hPFinal)
 
 theorem OperandRealization.withNamespace_id {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {P : Env → Prop} (h : OperandRealization D Δ Γ P) :
+    {Γ : LLBCA.LftCtx} {P : Env → Prop} (h : OperandRealization D Δ Γ P) :
     OperandRealizationWithNamespace D Δ Γ id P := by
   constructor
   · simpa only [OpSimHeldWithNamespace, OpSimHeldWith, Env.toBCWithSymbols,

@@ -16,7 +16,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdatePrese
 
 namespace BorrowCheck.LLBCA
 
-theorem Refine.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Refine.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω₁ Ω₂ : Env} (h : Refine D Δ Γ Ω Ω₁) (h' : Refine D Δ Γ Ω₁ Ω₂) :
     Refine D Δ Γ Ω Ω₂ := by
   induction h with
@@ -36,7 +36,7 @@ theorem EnvWrite.root_eq {Ω Ω' : Env} {i : Nat} {v v' : Value}
 /-- A checked root replacement respects the frozen outer frames, whether the
     selected binding lies in the current frame or an outer frame. -/
 theorem CheckBinding.outerFramesFrozen {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {i : Nat} {v v' : Value}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {i : Nat} {v v' : Value}
     (h : CheckBinding D Δ Γ Ω i v') (hlook : Ω.lookup i = some v)
     (hf : Env.OuterFramesFrozen Γ Ω) :
     Env.OuterFramesFrozen Γ (Ω.update i v') := by
@@ -99,7 +99,7 @@ theorem DirectRefine.physical_preserves
     hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic hf
 
 /-- Lift a value-level initial refinement through its actual root write. -/
-theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {v w : Value}
     (hwrite : EnvWrite Ω ⟨i, []⟩ w Ω') (hlook : Ω.lookup i = some v)
     (hrel : InitialViews D Δ Γ v w) : Env.InitialViews D Δ Γ Ω Ω' := by
@@ -114,7 +114,7 @@ theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     checks are needed for typing/linkage preservation, but not for this exact
     runtime-graph transport. -/
 theorem DirectRefine.initial_acyclic
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value} {Pi : PathElems}
     {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
     {α : Option Lifetime}
@@ -164,7 +164,7 @@ theorem DirectRefine.initial_preserves
     exact henv.closedCycles hclosed
 
 /-- Lift current-view transport through the actual root update. -/
-theorem EnvWrite.currentViews {D : BC.DeclCtx} {Γ_s : LftCtx}
+theorem EnvWrite.currentViews {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {v w : Value}
     (hwrite : EnvWrite Ω ⟨i, []⟩ w Ω') (hlook : Ω.lookup i = some v)
     (hrel : CurrentViews D Γ_s v w) : Env.CurrentViews D Γ_s Ω Ω' := by
@@ -219,7 +219,7 @@ theorem DirectRefine.current_preserves
     exact henv.closedCycles hclosed
 
 /-- Lift structural cyclic representation through its actual root write. -/
-theorem EnvWrite.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem EnvWrite.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {v w : Value}
     (hwrite : EnvWrite Ω ⟨i, []⟩ w Ω') (hlook : Ω.lookup i = some v)
     (hrel : CyclicRepr D Δ Γ v w) : Env.CyclicRepr D Δ Γ Ω Ω' := by
@@ -320,7 +320,7 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hfind : Ω.findVarPos x = some π.pos)
     (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
     (hsub : Subtype D Δ Γ (Ω.alphaAt Γ π) Ω.loanSet old new)
-    (hback : ∀ (Γ' : LftCtx) (Α' : BC.LftSet),
+    (hback : ∀ (Γ' : BC.LftCtx) (Α' : BC.LftSet),
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC)
     (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt Γ π))
     (halNew : new.AllValidLifetimes Γ)

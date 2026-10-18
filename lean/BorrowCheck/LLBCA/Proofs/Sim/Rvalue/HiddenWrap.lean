@@ -208,7 +208,7 @@ theorem Write.inv_fieldAdt {T : String} {n : Nat} {cons : Bool}
 
 /-- Forgettability survives the wrap: a hidden shared loan is forgotten by
     forgetting its content, and the BC image under every borrow is unchanged. -/
-theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {root v_a out : Value} {Pi : PathElems} {Α : BC.LftSet} {ins : Bool}
     {ℓ : LoanId} {β : Option Lifetime}
     (hpath : HiddenWrapPath root Pi v_a)
@@ -651,7 +651,7 @@ private theorem Write.hiddenWrap_not_sharedBorrow
   | _ => simp only [reduceCtorEq] at *
 
 theorem Write.mutBorrowLinked_hiddenWrap {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env}
+    {Γ : BC.LftCtx} {Ω : Env}
     {root out v_l : Value} {Pi : PathElems}
     {ℓ : LoanId} {β : Option Lifetime}
     (hwrite : Write root Pi (.shrLoan false ℓ β v_l) out)
@@ -723,16 +723,16 @@ theorem HiddenWrapPath.append {root v w : Value} {Q R : PathElems}
 /-- A position the hidden-loan wrap is proved for: the path from the binding's
     root is a `HiddenWrapPath`, and `β` is below a live lifetime of the index
     the well-formedness descent reaches there. -/
-def HiddenWrapSite (Γ : LftCtx) (Ω : Env) (β : Lifetime) (π : Path) (v : Value) : Prop :=
+def HiddenWrapSite (Γ : BC.LftCtx) (Ω : Env) (β : Lifetime) (π : Path) (v : Value) : Prop :=
   ∃ root, Ω.lookup π.pos = some root ∧ HiddenWrapPath root π.projs v ∧
     ∃ γ ∈ Value.alphaAt Γ ∅ root π.projs, BC.LftLe Γ (some β) γ ∧ ¬ BC.LftDead Γ γ
 
-theorem hiddenWrap_notDead {Γ : LftCtx} {β : Lifetime} {γ : Option Lifetime}
+theorem hiddenWrap_notDead {Γ : BC.LftCtx} {β : Lifetime} {γ : Option Lifetime}
     (hle : BC.LftLe Γ (some β) γ) (hβ : BC.LftLive Γ β) : ¬ BC.LftDead Γ γ := by
   obtain ⟨δ, rfl, hδ⟩ := hle.live_right β rfl hβ
   exact BC.LftLiveNonempty.not_dead hδ
 
-theorem hiddenWrap_mem_filterLe {Γ : LftCtx} {β α₀ : Lifetime} {Α : BC.LftSet}
+theorem hiddenWrap_mem_filterLe {Γ : BC.LftCtx} {β α₀ : Lifetime} {Α : BC.LftSet}
     (hβ : BC.LftLive Γ β) (hle : BC.LftLe Γ (some β) (some α₀))
     (hjust : ∃ γ ∈ Α, BC.LftLe Γ (some β) γ ∧ ¬ BC.LftDead Γ γ) :
     ∃ γ ∈ BC.LftSet.filterLe Γ (some α₀) Α,
@@ -750,14 +750,14 @@ theorem Env.WellFormedAndLive.root_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
   subst w₀
   exact hwf.bindingsWf (b, root) (List.mem_of_getElem? hget)
 
-theorem HiddenWrapSite.envRead {Γ : LftCtx} {Ω : Env} {β : Lifetime} {π : Path}
+theorem HiddenWrapSite.envRead {Γ : BC.LftCtx} {Ω : Env} {β : Lifetime} {π : Path}
     {v : Value} (hs : HiddenWrapSite Γ Ω β π v) : EnvRead Ω π v := by
   obtain ⟨root, hlook, hpath, -⟩ := hs
   exact EnvRead.base hlook hpath.read
 
 /-- One step of descent keeps the position a site, provided the step is a
     `HiddenWrapPath` step and carries the justification across it. -/
-theorem HiddenWrapSite.step {Γ : LftCtx} {Ω : Env} {β : Lifetime} {π : Path}
+theorem HiddenWrapSite.step {Γ : BC.LftCtx} {Ω : Env} {β : Lifetime} {π : Path}
     {v w : Value} {e : PathElem} (hs : HiddenWrapSite Γ Ω β π v)
     (hstep : HiddenWrapPath v [e] w)
     (hjust : ∀ Α : BC.LftSet,
@@ -809,7 +809,7 @@ theorem hiddenWrapSite_enterLoan_read {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- The content of a cyclic mutable borrow is a site as soon as its stored set
     holds a live lifetime above `β`. -/
-theorem hiddenWrapSite_cyclicMutBorrow {Γ : LftCtx} {Ω : Env} {β : Lifetime}
+theorem hiddenWrapSite_cyclicMutBorrow {Γ : BC.LftCtx} {Ω : Env} {β : Lifetime}
     {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {βb : Option Lifetime}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v : Value}
     (hread : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c βb τ_p_0 τ_p τ_c_0 τ_c v))
@@ -825,7 +825,7 @@ theorem hiddenWrapSite_cyclicMutBorrow {Γ : LftCtx} {Ω : Env} {β : Lifetime}
 
 /-- The content of a cyclic reserved loan is a site as soon as its stored set
     holds a live lifetime above `β`. -/
-theorem hiddenWrapSite_cyclicResLoan {Γ : LftCtx} {Ω : Env} {β : Lifetime}
+theorem hiddenWrapSite_cyclicResLoan {Γ : BC.LftCtx} {Ω : Env} {β : Lifetime}
     {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ βl : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} {v : Value}
     (hread : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ βl τ_f τs v))

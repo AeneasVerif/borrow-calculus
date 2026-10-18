@@ -27,7 +27,7 @@ public import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx Statement Block Lifetime)
+open BorrowCheck.BC (Statement Block Lifetime)
 
 /-! ### Outcomes
 
@@ -107,7 +107,7 @@ def FunDecl.envCall (f_d : BC.FunDecl) (σ : BC.Subst) (υs : Nat → Value) : E
     duplicate lifetime arguments, as in `f⟨α, α⟩(…)`, so a globally injective
     `σ` could not exist. -/
 @[typst "psubstfresh" [true, true, true, true, true, true] false]
-def SubstFresh (σ : BC.Subst) (f_d : BC.FunDecl) (Γ : LftCtx)
+def SubstFresh (σ : BC.Subst) (f_d : BC.FunDecl) (Γ : BC.LftCtx)
     (αs : List Lifetime) (τs : List BC.Value) (Ω : Env) : Prop :=
   (∀ β β', β ∉ f_d.lifetimes → β' ∉ f_d.lifetimes →
     σ.applyLft β = σ.applyLft β' → β = β') ∧

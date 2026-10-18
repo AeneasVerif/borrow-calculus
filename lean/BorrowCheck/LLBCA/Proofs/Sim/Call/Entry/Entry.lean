@@ -39,7 +39,7 @@ private theorem entry_forall {P : Value → Prop} {locals args rest : List Value
     supplied argument enters once, all caller values remain, and the new
     local/output bottoms keep their actual substituted types. No ending
     prefix or Endable premise is needed. -/
-theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ
       ((List.range f_d.inputs.length).map values).reverse Ω)

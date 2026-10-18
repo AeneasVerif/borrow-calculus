@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Frozen
+public import BorrowCheck.LLBCA.LftCtx
 public import BorrowCheck.BC.WellFormed
 public import BorrowCheck.BC.Callable
 public import BorrowCheck.BC.Endable
@@ -10,8 +11,6 @@ public import BorrowCheck.BC.Moveable
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
-
-open BorrowCheck.BC (LftCtx)
 
 mutual
 /-- Recursive local consistency obligations for LLBCα values.
@@ -104,7 +103,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
   | .virtualMutLoan α₀ α v τ_f τs =>
       v.WellFormed D Δ Γ Α allowDead ∧
       BC.LftLe Γ (some α₀) (some α) ∧
-      HasType D Δ (Γ.kill (some α₀)) Α v τ_f ∧
+      HasType D Δ (Γ.toLftCtx.kill (some α₀)) Α v τ_f ∧
       subtypeSequence D Δ Γ Α τ_f τs ∧
       Forgettable D Δ Γ ∅ true v ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧

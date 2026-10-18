@@ -40,7 +40,7 @@ theorem popFrame_var_frozen_held {Γ₀ : BC.LftCtx} {held : List Value} {Ω : E
 original older-frame validity. Restore the unchanged full caller invariant
 while retaining every held result and its already-counted dependency graph. -/
 theorem restore_call_return_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ_b : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ Γ_b : LLBCA.LftCtx}
     {held : List Value} {saved Ω_r : Env}
     (hΓ : Γ_b.Le Γ.freeze)
     (hcon : ∀ c ∈ Γ.constraints, BC.LftLe Γ_b (some c.shorter) (some c.longer))

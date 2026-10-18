@@ -89,7 +89,7 @@ end BorrowCheck.BC
 namespace BorrowCheck.LLBCA
 
 theorem EnvRead.sharedCore_facts
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {pre : Path} {v : Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {pre : Path} {v : Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) :
     (v.sharedCore D).WellFormedL D Δ.toBC ∧ (v.sharedCore D).AllValidLifetimes Γ ∧
@@ -100,13 +100,13 @@ theorem EnvRead.sharedCore_facts
     hwf.accessCoherent hacyc hr hc⟩
 
 theorem EnvRead.sharedCore_closed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {pre : Path} {v : Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {pre : Path} {v : Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hr : EnvRead Ω pre v) :
     (v.sharedCore D).Closed :=
   ((Env.wellFormed_read_at hwf.bindingsWf hr).weak hwf.declsWf).sharedCore_closed
 
 theorem PlaceEval.sharedCorePrefix
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hp : PlaceEval Γ Ω pre v P k out π) (hP : P = [])
@@ -168,7 +168,7 @@ theorem PlaceEval.sharedCorePrefix
 /-- The shared core has the source depth of every all-valid shared view of a
     well-formed, all-valid value. -/
 theorem SharedSubtypeVT.sharedCore_sourceDepth
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} (hD : D.WellFormed)
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} (hD : D.WellFormed)
     (v : Value) {τ : BC.Value} {n : Nat} {Α : BC.LftSet} {allow : Bool}
     (hs : SharedSubtypeVT D Δ Γ v τ) (hw : v.WellFormed D Δ Γ Α allow)
     (hvl : v.AllValidLifetimes Γ) (hco : BC.AccessCoherent D Δ.toBC Γ (v.sharedCore D))
@@ -179,7 +179,7 @@ theorem SharedSubtypeVT.sharedCore_sourceDepth
     (Value.sharedCore_allLive hvl) htl hco hd (hw.weak hD).sharedCore_closed
 
 private theorem EnvRead.sharedCore_sourceDepth
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {pre : Path} {v : Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {pre : Path} {v : Value}
     {τ : BC.Value} {n : Nat}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) (hs : SharedSubtypeVT D Δ Γ v τ)
@@ -193,7 +193,7 @@ private theorem EnvRead.sharedCore_sourceDepth
     crosses transparent wrappers and cyclic loans, never a conditional or the
     current of a live reservation. -/
 theorem PlaceEval.sharedCore_observation_forward
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa} {base target : BC.Value} {n : Nat}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hp : PlaceEval Γ Ω pre v P k out π) (hP : P = []) (hr : EnvRead Ω pre v)

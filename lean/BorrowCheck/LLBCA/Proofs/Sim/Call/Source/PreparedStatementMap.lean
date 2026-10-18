@@ -582,7 +582,7 @@ theorem instantiatedCheckingBodyMap
       hr.expandFn (ρ symbol) b
 
 theorem callee_reorg_instantiateRenamed
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LLBCA.LftCtx} {Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {Ω Ω' : BC.Env}
     (ν ρ : SymbolId → SymbolId) (η : Equiv.Perm SymbolId)

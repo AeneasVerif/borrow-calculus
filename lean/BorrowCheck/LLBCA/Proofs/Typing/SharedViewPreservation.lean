@@ -75,7 +75,7 @@ private theorem sizeOf_lt_rightWrapper {v out : Value}
 
 theorem SharedSubtypeVT.chain_from_stored_view_retarget {Δ : TyVarCtx}
     (hD : D.WellFormed)
-    {Γ Γ' Γwf : LftCtx}
+    {Γ : BC.LftCtx} {Γ' Γwf : LftCtx}
     {Α Αw : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
     {views : List BC.Value}
     {vl : List Value} {v₀ v_f : Value}
@@ -143,7 +143,7 @@ theorem SharedSubtypeVT.chain_from_stored_view_retarget {Δ : TyVarCtx}
 /-- `SharedSubtypeVT.chain_from_stored_view_retarget` with `Αw = Α`. -/
 theorem SharedSubtypeVT.chain_from_stored_view {Δ : TyVarCtx}
     (hD : D.WellFormed)
-    {Γ Γ' Γwf : LftCtx}
+    {Γ : BC.LftCtx} {Γ' Γwf : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
     {views : List BC.Value}
     {vl : List Value} {v₀ v_f : Value}
@@ -176,7 +176,7 @@ theorem SharedSubtypeVT.chain_from_stored_view {Δ : TyVarCtx}
 /-- `CompatType.subtype` specialised to the shape used throughout the
     structural lemma below: the target's well-formedness and the source's
     deep constructor-indexing are both derivable from the source's. -/
-private theorem CompatType.subtype_of_le {Δ : TyVarCtx} {Γ Γwf : LftCtx}
+private theorem CompatType.subtype_of_le {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γwf : LftCtx}
     {Α Αw : BC.LftSet} {Λ : Finset LoanId} (hD : D.WellFormed)
     (hΓwf : BC.Ctx.Le Γ Γwf)
     (hret : ∀ β ∈ Α, BC.LftDead Γwf β ∨ ∃ γ ∈ Αw, BC.LftLe Γwf β γ)
@@ -189,7 +189,7 @@ private theorem CompatType.subtype_of_le {Δ : TyVarCtx} {Γ Γwf : LftCtx}
     (Value.WellFormed.subtype_of_le_retarget hD hΓwf hret hwf hsub)
 
 private theorem activatedLoan_payload_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {ad : Bool} {α β : Option Lifetime}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {ad : Bool} {α β : Option Lifetime}
     {p c f : BC.Value} {v : Value}
     (hD : D.WellFormed)
     (hw : (Value.activatedResLoan α p c β f v).WellFormed D Δ Γ Α ad) :
@@ -203,7 +203,7 @@ private theorem activatedLoan_payload_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     he.trans (hr.1.symm.trans hr.2.1).toShape.symm
 
 private theorem activatedBorrow_payload_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {ad : Bool} {α β : Option Lifetime}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {ad : Bool} {α β : Option Lifetime}
     {p f : BC.Value} {v : Value}
     (hD : D.WellFormed)
     (hw : (Value.activatedResBorrow α p β f v).WellFormed D Δ Γ Α ad) :
@@ -309,7 +309,7 @@ private theorem SharedSubtypeVT.activatedBorrow_payload_aux {D : BC.DeclCtx} {Δ
       rw [hv] at he
       cases he
 
-private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx}
+private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ' Γwf : LftCtx}
     {Α Αw : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
@@ -320,7 +320,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
     (hshared : SharedSubtypeVT D Δ Γ' v τ)
     (hsub : Subtype D Δ Γ Α Λ v v') :
     SharedSubtypeVT D Δ Γ' v' τ := by
-  have key : ∀ {Γ Γwf : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value},
+  have key : ∀ {Γ : BC.LftCtx} {Γwf : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value},
       BC.Ctx.Le Γ Γwf →
       Subtype D Δ Γ Α Λ v v' →
       ∀ fuel (Γ' : LftCtx) (τ : BC.Value),
@@ -2496,7 +2496,7 @@ theorem SharedSubtypeVT.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl Γ)
     (fun β hβ => Or.inr ⟨β, hβ, BC.LftLe.refl rfl⟩) hwf.to_allowDead hshared hsub
 
-theorem SharedSubtypeVT.subtype_of_le {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx}
+theorem SharedSubtypeVT.subtype_of_le {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ' Γwf : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
     {v v' : Value} {τ : BC.Value}
     (hD : D.WellFormed)
@@ -2513,7 +2513,7 @@ theorem SharedSubtypeVT.subtype_of_le {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx}
 
 /-- `SharedSubtypeVT.subtype_of_le` with the value well formed at a set `Αw`
     that covers the subtyping set `Α`. -/
-theorem SharedSubtypeVT.subtype_of_le_retarget {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx}
+theorem SharedSubtypeVT.subtype_of_le_retarget {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ' Γwf : LftCtx}
     {Α Αw : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
     {v v' : Value} {τ : BC.Value}
     (hD : D.WellFormed)

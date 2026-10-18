@@ -284,7 +284,7 @@ theorem env_subst_avoids {σ : BC.Subst} {s : SymbolId} {Ω : BC.Env}
     substitution lacks. The CALL auxiliary operates after checking renaming;
     lifetime-only SubstFresh is not a symbol-freshness premise. -/
 theorem callee_directReorg
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LLBCA.LftCtx} {Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {Ω Ω' : BC.Env} {θ : SymbolId → SymbolId}
     (hD : D.WellFormed)
@@ -413,7 +413,7 @@ alias callee_directReorg_checking := callee_directReorg
 /-- Transport the prepared source closure, deriving intermediate signature
     and value premises from preservation rather than assuming them. -/
 theorem callee_reorg_preserving_source
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LLBCA.LftCtx} {Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {Ω Ω' : BC.Env} {θ : SymbolId → SymbolId}
     (hD : D.WellFormed)
@@ -459,7 +459,7 @@ theorem callee_reorg_preserving_source
   exact key h hsig hwΩ
 
 theorem callee_reorg
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LLBCA.LftCtx} {Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {Ω Ω' : BC.Env} {θ : SymbolId → SymbolId}
     (hD : D.WellFormed)
@@ -488,7 +488,7 @@ alias callee_reorg_checking := callee_reorg
 /-- Both checking derivations and their prepared endpoint, without a runtime
     map or frame claim. Caller-image avoidance is derived from original support. -/
 theorem callee_prepared_reorg
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ Ξ' : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ξ Ξ' : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}
     {saved : Env} {Ω Ω' : BC.Env}
     {ν : SymbolId → SymbolId} {imported protectedSymbols : Finset SymbolId}

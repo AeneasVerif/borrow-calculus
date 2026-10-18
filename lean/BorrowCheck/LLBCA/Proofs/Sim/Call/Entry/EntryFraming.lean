@@ -43,7 +43,7 @@ theorem callee_entry_held_var_frozen {Γ₀ : BC.LftCtx}
 /-- The declared-input construction exposes its actual literal caller tail
 and oldest original payload provenance, in addition to every ordinary entry
 premise. The existing declared_entry contract remains unchanged. -/
-theorem declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+theorem declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω))

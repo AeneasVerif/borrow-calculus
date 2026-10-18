@@ -269,7 +269,7 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 mutual
 /-- Translate checked view bounds at the same runtime endpoints. Source weak
     WF excludes malformed ADT flag/metadata pairs not excluded by the raw relation. -/
-theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v w : Value}
     (h : CyclicRepr D Δ Γ v w) (hD : D.WellFormed)
     (hv : v.WeakWellFormed D Δ)
@@ -408,7 +408,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact .ifThenElse rfl rfl (hc.toRaw hD hv.1 hw.1) (hF.compatRec (Δ := Δ.toBC) hD hv.2.1.toL hv.2.1.closed)
 termination_by sizeOf v
 
-theorem CyclicReprList.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem CyclicReprList.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {vs ws : List Value}
     (h : CyclicReprList D Δ Γ vs ws) (hD : D.WellFormed)
     (hv : Values.WeakWellFormed D Δ vs)
@@ -427,7 +427,7 @@ theorem CyclicReprList.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           exact .cons rfl (h.1.toRaw hD hv.1 hw.1) (h.2.toRaw hD hv.2 hw.2) rfl
 termination_by sizeOf vs
 
-theorem CyclicReprOpt.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem CyclicReprOpt.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v w : Option Value}
     (h : CyclicReprOpt D Δ Γ v w) (hD : D.WellFormed)
     (hv : ∀ v₀, v = some v₀ → v₀.WeakWellFormed D Δ)

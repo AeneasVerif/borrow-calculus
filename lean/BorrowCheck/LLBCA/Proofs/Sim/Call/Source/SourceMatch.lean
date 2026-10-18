@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA.Call
 /-- The bindings of the BC image of a simulated environment are well formed
     outside their layout annotations (their lifetimes are valid). -/
 theorem actual_source_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {E : Env} (hi : Env.SimInvariant D Δ Γ [] E)
+    {Γ : LLBCA.LftCtx} {E : Env} (hi : Env.SimInvariant D Δ Γ [] E)
     (ν : SymbolId → SymbolId) :
     ∀ p ∈ (E.toBCWithSymbols ν).bindings, p.2.WellFormedV D Δ.toBC := by
   intro p hp
@@ -39,7 +39,7 @@ theorem lftVars_ofOpt_of_LC {αs : List (Option BC.LftVar)}
 /-- The type accessed in the namespace-renamed image of a well-formed environment
     is closed. -/
 private theorem access_toBCWithSymbols_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
     (η : Equiv.Perm SymbolId) (hw : Env.WellFormedAndLive D Δ Γ Ω)
     (ha : BC.EnvAccess Γ (Ω.toBCWithSymbols η) p k τ π) : τ.Closed := by
   have ha₀ : BC.EnvAccess Γ Ω.toBC p k (τ.substSymbols η.symm) π := by
@@ -59,7 +59,7 @@ private theorem access_toBCWithSymbols_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Observe a folded constructor on the original physical input and refine
     its checked branch under a namespace agreeing on the caller support. -/
 theorem source_match_folded
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {E : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option Lifetime)} {τs : List BC.Value}

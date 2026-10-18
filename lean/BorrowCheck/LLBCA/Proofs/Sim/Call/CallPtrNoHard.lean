@@ -23,7 +23,7 @@ namespace BorrowCheck.LLBCA.Call
 open BorrowCheck.BC (LftCtx)
 
 /-- **No hard `γ` in a value below a callable type.** -/
-theorem Value.noHard_of_callable_bound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Value.noHard_of_callable_bound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {γ : Lifetime} (hD : D.WellFormed) (hγ : γ ∉ Γ.live)
     {v : Value} {Α Α' : BC.LftSet} {allowDead : Bool} {T : BC.Value}
     (hw : v.WellFormed D Δ (Γ.freshBelow γ) Α allowDead)

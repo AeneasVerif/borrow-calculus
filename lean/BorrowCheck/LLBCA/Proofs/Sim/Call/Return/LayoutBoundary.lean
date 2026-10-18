@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Output
 namespace BorrowCheck.LLBCA.Call
 
 theorem SourceOutcomeWithSymbols.preimage
-    {D : BC.DeclCtx} {f_d : BC.FunDecl} {Γ Ξ' : BC.LftCtx}
+    {D : BC.DeclCtx} {f_d : BC.FunDecl} {Γ : LLBCA.LftCtx} {Ξ' : BC.LftCtx}
     {σ : BC.Subst} {ν ρ : SymbolId → SymbolId} {F K : Finset SymbolId}
     {Out : Set BC.Outcome} {r : BC.Result} {Ω' : BC.Env}
     (h : SourceOutcomeWithSymbols D f_d Γ σ ν ρ F K Out (.state r Ξ' Ω')) :
@@ -58,7 +58,7 @@ theorem lookupVar_substSymbols (Ω : BC.Env) (ρ : SymbolId → SymbolId) (x : S
           · simpa [BC.Env.substSymbols, BC.Env.lookupVar, hxy] using ih
 
 theorem actual_return_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (hi : Env.SimInvariant D Δ Γ [] Ω)
+    {Γ : LLBCA.LftCtx} {Ω : Env} (hi : Env.SimInvariant D Δ Γ [] Ω)
     (ν : SymbolId → SymbolId) :
     ∀ p ∈ (Ω.toBCWithSymbols ν).bindings, p.2.WellFormedL D Δ.toBC := by
   intro p hp
@@ -77,7 +77,7 @@ theorem actual_return_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hv.substSymbols hvc ν
 
 theorem namespace_bindings_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {held : List Value} (hi : Env.SimInvariant D Δ Γ held Ω)
+    {Γ : LLBCA.LftCtx} {Ω : Env} {held : List Value} (hi : Env.SimInvariant D Δ Γ held Ω)
     (ν : SymbolId → SymbolId) :
     ∀ p ∈ (Ω.toBCWithSymbols ν).bindings, p.2.Closed := by
   intro p hp

@@ -784,7 +784,7 @@ namespace BorrowCheck.LLBCA
     lifetimes: its views are conditional types, bottoms, ended borrows, and loan
     or reserved wrappers around such views. -/
 theorem SharedSubtypeVT.conditional_not_constructorHead
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {s b child pin other}, v = .ifThenElse s b child pin other →
       τ.AllValidLifetimes Γ → ¬ τ.ConstructorHead := by
@@ -835,7 +835,7 @@ theorem SharedSubtypeVT.conditional_not_constructorHead
 
 
 theorem SharedSubtypeVT.constructor_source
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {v : Value} {τ : BC.Value}
     (hw : v.WellFormed D Δ Γ Α allow)
     (hvl : v.AllValidLifetimes Γ) (htl : τ.AllValidLifetimes Γ) (hh : τ.ConstructorHead)
@@ -967,7 +967,7 @@ theorem SharedSubtypeVT.constructor_source
   | cyclicMutLoan hv hm hs => exact (hcyclic _ _ _ _ _ _ hv).elim
 
 theorem SharedSubtypeVT.box_components
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ (.box v) (.box τ)) :
     SharedSubtypeVT D Δ Γ v τ := by
   cases h with
@@ -983,7 +983,7 @@ theorem SharedSubtypeVT.box_components
       simp_all only [reduceCtorEq]
 
 theorem SharedSubtypeVT.mutBorrow_components
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
     {α : Option Lifetime} {promise₀ promise p τ : BC.Value} {child : Value}
     (h : SharedSubtypeVT D Δ Γ (.mutBorrow ℓ α₀ α promise₀ promise child)
       (.mutBorrow (some β) p τ)) :
@@ -1007,7 +1007,7 @@ theorem SharedSubtypeVT.mutBorrow_components
       simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.cmb_components
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {β : Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {ℓ : LoanId} {β : Lifetime}
     {α : Option Lifetime} {promise₀ promise current₀ current p τ : BC.Value} {child : Value}
     (h : SharedSubtypeVT D Δ Γ (.cyclicMutBorrow ℓ Α_c α promise₀ promise current₀ current child)
       (.mutBorrow (some β) p τ)) :
@@ -1032,7 +1032,7 @@ private theorem SharedSubtypeVT.cmb_components
 
 
 private theorem SharedSubtypeVT.crb_components
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {β₀ β : Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {ℓ : LoanId} {β₀ β : Lifetime}
     {α : Option Lifetime} {future₀ future promise p τ : BC.Value} {suffix : List BC.Value}
     {Α : BC.LftSet} {allow : Bool}
     (hD : D.WellFormed)
@@ -1060,7 +1060,7 @@ private theorem SharedSubtypeVT.crb_components
       simp_all only [reduceCtorEq]
 
 theorem SharedSubtypeVT.shrBorrow_components
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
     {α : Option Lifetime} {initial current τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ initial α current) (.shrBorrow (some β) τ)) :
     BC.LftGe Γ (some α₀) (some β) ∧ BC.SharedSubtype D Δ.toBC Γ initial τ := by
@@ -1082,7 +1082,7 @@ theorem SharedSubtypeVT.shrBorrow_components
       simp_all only [reduceCtorEq]
 
 private theorem SharedSubtypeVT.lift_cons_pullback
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {T : String} {c : Nat} {cons : Bool} {αv : Option (List (Option Lifetime))}
     {τv τs υs initialFields targetFields : List BC.Value} {values : List Value}
     (hold : SharedSubtypeVT D Δ Γ (.adt T c cons αv τv values)
@@ -1124,7 +1124,7 @@ private theorem SharedSubtypeVT.lift_cons_pullback
     simpa only [newFields, List.getElem_ofFn] using htarget ⟨i, hiValue⟩
 
 private theorem SharedSubtypeVT.adt_pullback_form
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {pre : Path}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {pre : Path}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αv : Option (List (Option Lifetime))} {βs : List (Option Lifetime)}
     {τv υs targetFields : List BC.Value}
@@ -1172,7 +1172,7 @@ set_option maxHeartbeats 600000 in
 /-- Supported constructor information pulls back into the actual intermediate
     initial, including retained and transparent runtime values. -/
 theorem SharedSubtypeVT.constructor_pullback
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {pre : Path}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {pre : Path}
     {v : Value} {initial base target : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hr : EnvRead Ω pre v)
     (hw : initial.WellFormedV D Δ.toBC) (hli : initial.AllValidLifetimes Γ)

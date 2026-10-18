@@ -11,7 +11,7 @@ open BorrowCheck.BC (LftCtx)
 
 /-- The type arguments related by the premises of `SharedSubtype-Adt` have the
     same shapes. -/
-private theorem adtArgs_toShape {Δ : BC.TyVarCtx} {Γ : LftCtx} {T_d : BC.TypeDecl}
+private theorem adtArgs_toShape {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
     {τs τs' : List BC.Value} (hlen : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
       BC.SharedSubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] (τs'[j]'(by omega))) :
@@ -65,7 +65,9 @@ private theorem SharedSubtypeVT.loanView {Δ : TyVarCtx} {Γ : LftCtx}
       injection he with hβ hf
       rw [BC.LftVar.monadLift_inj] at hβ
       subst hβ hf
-      exact .inr (.fakeMutLoanSkip hv (hi.mono (BC.Ctx.Le.kill_self _ _)))
+      exact .inr (.fakeMutLoanSkip hv (hi.mono (by
+        rw [LftCtx.toLftCtx_kill]
+        exact BC.Ctx.Le.kill_self _ _)))
   | virtualMutLoanSkip hv hi ih =>
       intro β f he
       rcases ih he with hl | hr
@@ -271,7 +273,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
         sizeOf v₀ < sizeOf v →
         SharedSubtypeVT D Δ Γ₀ v₀ τ₀') →
       v.WellFormed D Δ Γwf Αwf allowDead →
-      ∀ {Γ₀ : LftCtx} {τ τ' : BC.Value},
+      ∀ {Γ₀ : BC.LftCtx} {τ τ' : BC.Value},
       BC.SharedSubtype D Δ.toBC Γ₀ τ τ' →
       ∀ {Γ : LftCtx}, BC.Ctx.Le Γ₀ Γ →
       SharedSubtypeVT D Δ Γ v τ →
@@ -1599,6 +1601,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 rename_i α₀ τ_source
                 cases α₀ with
                 | none =>
+                    rw [LftCtx.kill_none] at hinner
                     exact ihCurrent hΓ hinner
                 | some α₀ =>
                     have hkill := BC.Ctx.Le.kill_self Γ (some α₀)

@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.LftCtx
 public import BorrowCheck.LLBCA.Subtyping
 public import BorrowCheck.LLBCA.Proofs.Env
 public import BorrowCheck.LLBCA.Proofs.ToBC
@@ -41,7 +42,7 @@ attribute [aesop safe]
   SharedSubtypeVT.shrLoanRight
 
 theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {Λ Λ' : Finset LoanId} {v v' : Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ Λ' : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ' v v')
     (hΛ : Λ ⊆ Λ') :
     Subtype D Δ Γ Α Λ v v' := by
@@ -263,7 +264,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case ifThenElse => intros; trivial
 
 theorem subtypedValSequence.exists_chain {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v_f : Value}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v_f : Value}
     {τ_seq : List BC.Value}
     (h : subtypedValSequence D Δ Γ Α Λ v τ_seq v_f) :
     ∃ vl : List Value,
@@ -304,7 +305,7 @@ theorem subtypedValSequence.exists_chain {D : BC.DeclCtx} {Δ : TyVarCtx}
             simpa only [List.getElem_cons_succ] using htos i hi'
 
 /-- Canonical presentation of Subtype-VirtualMutableLoan-Dead-Left. -/
-theorem Subtype.virtualMutLoanDeadLeftRule {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Subtype.virtualMutLoanDeadLeftRule {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_inner : Value}
     {α₀ α : Lifetime} {τ_f : BC.Value}
     {τ_s : List BC.Value}

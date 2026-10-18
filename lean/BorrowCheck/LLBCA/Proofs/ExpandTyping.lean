@@ -65,11 +65,11 @@ local macro "lc_opt" : tactic =>
 
 /-- **Simplification preserves LLBCα forgettability.** -/
 theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    (s : SymbolId) (c : Bool) {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {v : Value}
+    (s : SymbolId) (c : Bool) {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {v : Value}
     (hf : Forgettable D Δ Γ Α inside v) (hw : v.WeakWellFormed D Δ)
-    {Γv : LftCtx} (hv : v.AllValidLifetimes Γv) (hg : v.GuardsAgree s c) :
+    {Γv : BC.LftCtx} (hv : v.AllValidLifetimes Γv) (hg : v.GuardsAgree s c) :
     Forgettable D Δ Γ Α inside (v.expandFn s c) := by
-  have key : ∀ n : Nat, ∀ {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {v : Value},
+  have key : ∀ n : Nat, ∀ {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {v : Value},
       sizeOf v < n → Forgettable D Δ Γ Α inside v → v.WeakWellFormed D Δ →
       v.AllValidLifetimes Γv → v.GuardsAgree s c → Forgettable D Δ Γ Α inside (v.expandFn s c) := by
     intro m
@@ -362,7 +362,7 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
   exact key _ (Nat.lt_succ_self _) hf hw hv hg
 
 theorem subtypeSequence.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    (s : SymbolId) (c : Bool) {Γ : LftCtx} {Α : BC.LftSet} :
+    (s : SymbolId) (c : Bool) {Γ : BC.LftCtx} {Α : BC.LftSet} :
     ∀ {τ : BC.Value} {τs : List BC.Value}, τ.WellFormedL D Δ.toBC →
       (∀ τ' ∈ τs, τ'.WellFormedL D Δ.toBC) → τ.Closed → (∀ τ' ∈ τs, τ'.Closed) →
       subtypeSequence D Δ Γ Α τ τs →
@@ -377,7 +377,7 @@ theorem subtypeSequence.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
           (fun τ'' h'' => hcs τ'' (List.mem_cons_of_mem _ h'')) h.2⟩
 
 theorem HasType.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
-    (s : SymbolId) (c : Bool) {Γ : LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
+    (s : SymbolId) (c : Bool) {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
     (hw : v.WeakWellFormed D Δ)
     (hg : v.GuardsAgree s c) (h : HasType D Δ Γ Α v τ) :
     HasType D Δ Γ Α (v.expandFn s c) (τ.expandFn s c) := by
@@ -486,7 +486,7 @@ private theorem forall_wf_map {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (s : SymbolId)
 theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     (hsym : ∀ {name : String} {τ : BC.Value}, Δ.types name = some τ → τ.symbols = ∅)
     (s : SymbolId) (c : Bool) {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {v : Value}
-    (hw : v.WellFormed D Δ Γ Α allowDead) {Γv : LftCtx} (hv : v.AllValidLifetimes Γv)
+    (hw : v.WellFormed D Δ Γ Α allowDead) {Γv : BC.LftCtx} (hv : v.AllValidLifetimes Γv)
     (hg : v.GuardsAgree s c) :
     (v.expandFn s c).WellFormed D Δ Γ Α allowDead := by
   have hτL := fun {τ : BC.Value} (h : τ.WellFormedL D Δ.toBC) (hlc : τ.Closed) =>
@@ -851,14 +851,14 @@ section ClosedTargets
 variable {D : BC.DeclCtx} {Δb : BC.TyVarCtx}
 
 /-- Simplification of a shared subtyping from a closed source. -/
-private theorem shr_left (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : LftCtx}
+private theorem shr_left (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : BC.LftCtx}
     {a b : BC.Value} (h : BC.SharedSubtype D Δb Γ a b) (ha : a.WellFormedL D Δb)
     (hca : a.Closed) :
     BC.SharedSubtype D Δb Γ (a.expandFn s c) (b.expandFn s c) :=
   h.expandRec hD s c ha hca
 
 /-- Simplification of a shared subtyping towards a closed target. -/
-private theorem shr_right (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : LftCtx}
+private theorem shr_right (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : BC.LftCtx}
     {a b : BC.Value} (h : BC.SharedSubtype D Δb Γ a b) (ha : a.WellFormedL D Δb)
     (hcb : b.Closed) :
     BC.SharedSubtype D Δb Γ (a.expandFn s c) (b.expandFn s c) :=
@@ -873,7 +873,7 @@ private theorem compat_se (hD : D.WellFormed) (s : SymbolId) (c : Bool) {a b : B
     (h.trans (BC.Value.compat_expandRec s c b hb ((h.closed_iff hD).mp hca).toLCv).symm)
 
 /-- The view of a mutable loan. -/
-private theorem mutLoan_view (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : LftCtx}
+private theorem mutLoan_view (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : BC.LftCtx}
     {β : Option BC.LftVar} {x τ : BC.Value}
     (h : BC.SharedSubtype D Δb Γ (.mutLoan β x) τ) (hx : x.WellFormedL D Δb)
     (hcx : x.Closed) (hβ : BC.LftVar.ClosedIn [] β := by lc_opt) :
@@ -882,7 +882,7 @@ private theorem mutLoan_view (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ :
   simpa only [BC.Value.expandFn] using hres
 
 /-- The view of a reserved borrow. -/
-private theorem resBorrow_view (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : LftCtx}
+private theorem resBorrow_view (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : BC.LftCtx}
     {α β : Option BC.LftVar} {x f τ : BC.Value}
     (h : BC.SharedSubtype D Δb Γ (.resBorrow α x β f) τ) (hτ : τ.WellFormedL D Δb)
     (hc : (BC.Value.resBorrow α x β f).Closed) :
@@ -892,7 +892,7 @@ private theorem resBorrow_view (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ
   simpa only [BC.Value.expandFn] using hres
 
 /-- The view of a reserved loan. -/
-private theorem resLoan_view (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : LftCtx}
+private theorem resLoan_view (hD : D.WellFormed) (s : SymbolId) (c : Bool) {Γ : BC.LftCtx}
     {α β : Option BC.LftVar} {p q x τ : BC.Value}
     (h : BC.SharedSubtype D Δb Γ (.resLoan α p q β x) τ) (hτ : τ.WellFormedL D Δb)
     (hc : (BC.Value.resLoan α p q β x).Closed) :
@@ -916,7 +916,7 @@ private theorem SharedSubtypeVT.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hsym : ∀ {name : String} {τ : BC.Value}, Δ.types name = some τ → τ.symbols = ∅)
     (s : SymbolId) (c : Bool) {Γ : LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) :
-    ∀ {Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool} {Γv : LftCtx},
+    ∀ {Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool} {Γv : BC.LftCtx},
       v.WellFormed D Δ Γwf Αwf allowDead → τ.WellFormedL D Δ.toBC → τ.Closed →
       v.AllValidLifetimes Γv → v.GuardsAgree s c →
       SharedSubtypeVT D Δ Γ (v.expandFn s c) (τ.expandFn s c) := by
@@ -1356,7 +1356,7 @@ theorem SharedSubtypeVT.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
     (hsym : ∀ {name : String} {τ : BC.Value}, Δ.types name = some τ → τ.symbols = ∅)
     (s : SymbolId) (c : Bool) {Γ : LftCtx} {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ v τ) {Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
-    {Γv : LftCtx} (hw : v.WellFormed D Δ Γwf Αwf allowDead) (hτ : τ.WellFormedL D Δ.toBC)
+    {Γv : BC.LftCtx} (hw : v.WellFormed D Δ Γwf Αwf allowDead) (hτ : τ.WellFormedL D Δ.toBC)
     (hav : v.AllValidLifetimes Γv) (hg : v.GuardsAgree s c) :
     SharedSubtypeVT D Δ Γ (v.expandFn s c) (τ.expandFn s c) :=
   SharedSubtypeVT.expand_closed hD hsym s c h hw hτ (h.closed hD hw) hav hg

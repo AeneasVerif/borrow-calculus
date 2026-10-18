@@ -87,7 +87,7 @@ private theorem not_mem_of_fresh {n : Nat} {βs : List Lifetime} {X : Finset Lif
 /-- **A function-pointer rvalue under the call instantiation.** The binder of the
     signature is re-opened at lifetimes `β⃗'` fresh for the target side; the forget
     clauses are transported along `openedLftMap_morphism`. -/
-theorem evalRv_fnPtr_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx}
+theorem evalRv_fnPtr_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ : BC.LftCtx} {Γ : BC.LftCtx}
     {σ : BC.Subst} {Ω : BC.Env} {f : String} {f_d : BC.FunDecl} {n : Nat}
     {αs : List BC.LftVar} {τs : List BC.Value} {βs : List Lifetime} {τ : BC.Value}
     {C : List BC.LftVarConstraint} {τs' : List BC.Value} {τ' : BC.Value}

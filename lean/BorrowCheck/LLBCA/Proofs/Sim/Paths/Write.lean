@@ -258,7 +258,7 @@ theorem Value.HiddenPeel.toBC {v w : Value} {Pi_h : PathElems} {σ : BC.Value}
       subst hv
       exact ih (ToBC.of_hiddenShrLoan hto)
 
-theorem Value.HiddenPeel.wellFormed {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Value.HiddenPeel.wellFormed {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v w : Value} {Pi_h : PathElems}
     (h : Value.HiddenPeel v Pi_h w)
     (hwf : v.WellFormed D Δ Γ Α allowDead) :

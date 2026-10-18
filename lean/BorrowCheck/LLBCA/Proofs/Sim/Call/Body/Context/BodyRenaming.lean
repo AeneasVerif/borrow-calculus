@@ -86,7 +86,7 @@ theorem exists_renaming_lift {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     intro ⟨β, hb, he⟩
     exact (hfresh.2 β hb).2.2.2 (he.symm ▸ ha)
 
-theorem liftContext_substLifetimes (Γ Ξ : BC.LftCtx)
+theorem liftContext_substLifetimes (Γ : LLBCA.LftCtx) (Ξ : BC.LftCtx)
     (σ ρ ρ' : Lifetime → Lifetime)
     (hcomm : ∀ α, ρ' (σ α) = σ (ρ α))
     (hfixed : ∀ α ∈ Γ.live, ρ' α = α) :
@@ -121,6 +121,21 @@ theorem liftContext_substLifetimes (Γ Ξ : BC.LftCtx)
         (BC.LftConstraint.substLifetimes σ)
     simp only [Finset.image_union, hc, Finset.image_image, Function.comp_def, hcc]
 
+/-- The LLBCα form of `liftContext_substLifetimes`: the renaming fixes the caller's
+live lifetimes, hence the ghosts of the lifted context. -/
+theorem liftContext_substLifetimes_ghosts (Γ : LLBCA.LftCtx) (Ξ : BC.LftCtx)
+    (σ ρ ρ' : Lifetime → Lifetime)
+    (hcomm : ∀ α, ρ' (σ α) = σ (ρ α))
+    (hfixed : ∀ α ∈ Γ.live, ρ' α = α) :
+    LftCtx.substLifetimes ρ' (liftContext Γ Ξ σ) =
+      liftContext Γ (BC.LftCtx.substLifetimes ρ Ξ) σ := by
+  refine LftCtx.ext' (liftContext_substLifetimes Γ Ξ σ ρ ρ' hcomm hfixed) ?_
+  change (Γ.ghosts ∩ Γ.live).image ρ' = Γ.ghosts ∩ Γ.live
+  calc
+    _ = (Γ.ghosts ∩ Γ.live).image id :=
+      Finset.image_congr (fun α ha => hfixed α (Finset.mem_inter.mp ha).2)
+    _ = Γ.ghosts ∩ Γ.live := by simp
+
 private theorem type_variables_fixed {f_d : BC.FunDecl} {σ : BC.Subst}
     {τs : List BC.Value} {ρ : Lifetime → Lifetime}
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
@@ -150,7 +165,7 @@ theorem substEnv_substLifetimes_comm {σ : BC.Subst} {ρ ρ' : Lifetime → Life
 /-- Globally injective source renaming is realized by a globally injective
 target renaming, without requiring injectivity of signature instantiation. -/
 theorem callee_reorg_substLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env} {Ω : BC.Env}
     {ρ : Lifetime → Lifetime}
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
@@ -188,7 +203,7 @@ private theorem off_signature_image_unique {Γ : BC.LftCtx} {f_d : BC.FunDecl}
 /-- Collapsing a nonfrozen source name only changes its unique target image.
 The destination may be a frozen signature image; no injectivity is imposed. -/
 theorem callee_reorg_collapseLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
     {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env} {Ω : BC.Env}
     {ρ : Lifetime → Lifetime} {α β : Lifetime}
     (hσlft : ∀ (i : Nat) γ, f_d.lifetimes[i]? = some γ → αs[i]? = some (σ.applyLft γ))

@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA.Call
 /-- Store the already-selected held result at the actual caller destination.
 No rvalue evaluation or reorganization is inserted into this runtime step. -/
 theorem store_held_result
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {v : Value} {τ τ_dest : BC.Value} {p : BC.Place}
     {π_dest : BC.Path} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [v] Ω)

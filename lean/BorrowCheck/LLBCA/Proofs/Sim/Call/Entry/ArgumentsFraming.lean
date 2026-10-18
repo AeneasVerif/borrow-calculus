@@ -20,7 +20,7 @@ private theorem prefix_update_framed {A : Type*} (f : Nat → A) (i k : Nat) (v 
 /-- Construct the actual arbitrary held CALL chain using conservative
 operand choices. Every stage retains its full caller tail and oldest
 original opaque provenance, including all previously evaluated arguments. -/
-theorem arguments_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+theorem arguments_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {ops : List BC.Operand} {Ωr : Nat → BC.Env} {υr : Nat → BC.Value}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))

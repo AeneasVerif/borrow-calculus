@@ -194,7 +194,7 @@ theorem Env.reservedReturn_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     obtain ⟨old, d₀, hr₀, hd₀, hf₀, hl₀, hp⟩ := hwb.clear_reserved_origin edge hmid hd₁
     exact ⟨π, old, d₀, hr₀, hd₀, hf₀.trans hf₁, hl₀.trans hl₁, .same rfl hp⟩
 
-theorem Env.reservedReturn_unique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.reservedReturn_unique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π π' : Path} {source returned v v' : Value}
     {p₀ p c₀ c : BC.Value} {d d' : ReservedDescriptor} {allow : Bool} {edge : PathElem}
     (hwf : Env.WellFormed D Δ Γ Ω allow) (side : Bool)
@@ -239,7 +239,7 @@ theorem Env.giveBack_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   reservedReturn_origin (hb.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
     hwb hwl hrecords hr hd
 
-theorem Env.giveBack_reserved_unique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.giveBack_reserved_unique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π π' : Path} {source returned v v' : Value}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {p₀ p c₀ c : BC.Value}
     {d d' : ReservedDescriptor} {allow : Bool}

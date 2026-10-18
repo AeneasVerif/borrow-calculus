@@ -117,7 +117,7 @@ private theorem Values.cmbCount_chain_le {vl : List Value} (h0 : 0 < vl.length) 
     `.cyclicMutBorrow`, and its source is a `.cyclicMutBorrow` with the *same*
     retained value, so the count is preserved there; every other rule either
     keeps or drops sub-values. -/
-private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+private theorem Subtype.cmbCount_le {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {v v' : Value} (hsub : Subtype D Δ Γ Α Λ v v') :
     v'.cmbCount ≤ v.cmbCount := by
   apply Subtype.rec (t := hsub)
@@ -285,7 +285,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
   case ifThenElse => intros; trivial
 
 /-- **W1b** — the same bound along a whole `subtypedValSequence`. -/
-theorem subtypedValSequence.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet}
+theorem subtypedValSequence.cmbCount_le {Γ : BC.LftCtx} {Α : BC.LftSet}
     {Λ : Finset LoanId}
     {v v_f : Value} {τs : List BC.Value}
     (hseq : subtypedValSequence D Δ Γ Α Λ v τs v_f) :

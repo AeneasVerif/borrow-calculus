@@ -290,7 +290,7 @@ theorem source_env_layout_instantiate
 /-- Fix an independently selected recursive checking map at the result
     boundary, without changing runtime data or its invariant. -/
 theorem SourceResult.recheck
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {saved E : Env}
     {ν₀ ρ' : SymbolId → SymbolId} {imported S S' : Finset SymbolId}
     {Out : Set BC.Outcome} {out : Outcome}
@@ -321,7 +321,6 @@ theorem SourceResult.recheck
         | state r_s Ξ_s Ω_s =>
             obtain ⟨hr, hΞ, hΩ⟩ := hr
             subst r_s
-            subst Ξ
             obtain ⟨hsig, hws, hp⟩ := hw r Ξ_s Ω_s rfl
             obtain ⟨η, hmap, hfixed⟩ := checking_maps_permutation
               hρ.1 hρ'.1 hρ.2.2 hρ'.2.2 Ω_s.symbols
@@ -352,7 +351,7 @@ theorem SourceResult.recheck
               obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hs
               exact hρ'.2.2 t hf
             refine ⟨η ∘ μ, η.injective.comp hμ, ?_, .state r Ξ_s Ω_s,
-              hm, ⟨rfl, rfl, ?_⟩, ?_⟩
+              hm, ⟨rfl, hΞ, ?_⟩, ?_⟩
             · intro s hs
               change η (μ s) = ν₀ s
               rw [ha s hs]
@@ -370,7 +369,7 @@ theorem SourceResult.recheck
         exact ⟨hi.1, μ, hm, ho⟩
 
 theorem SourceResult.of_checkingFamily
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} (saved : Env) {E : Env}
     {ν₀ ρ₀ : SymbolId → SymbolId} {imported S : Finset SymbolId}
     {Out C : Set BC.Outcome} {out : Outcome}
@@ -442,7 +441,7 @@ theorem SourceResult.of_checkingFamily
       exact ⟨μ, hm, ha, hfamily _ ho⟩
 
 theorem SourceResult.sequence_exit
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {E : Env}
     {ν₀ : SymbolId → SymbolId} {imported K S : Finset SymbolId}
     {Out : Set BC.Outcome} {cont : BC.Outcome → Set BC.Outcome} {out : Outcome}

@@ -62,7 +62,7 @@ private theorem Option.rel_some_left {R : α → β → Prop} {x : α} {y : Opti
   | some hr => exact ⟨_, rfl, hr⟩
 
 theorem Env.WellFormed.crlCurrentForgettable_of_reservedOrigin
-    {D Δ Γ source target} {allowSource allowTarget : Bool}
+    {D Δ} {Γ : LftCtx} {source target} {allowSource allowTarget : Bool}
     (hwf : source.WellFormed D Δ Γ allowSource)
     (hbindings : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ ∅ allowTarget)
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv target)
@@ -87,7 +87,7 @@ theorem Env.WellFormed.crlCurrentForgettable_of_reservedOrigin
         (htype (.refl rfl))
 
 theorem Env.ReservedEndpointTransport.crlCurrentForgettable
-    {D Δ Γ source target} {allowSource allowTarget : Bool}
+    {D Δ} {Γ : LftCtx} {source target} {allowSource allowTarget : Bool}
     (h : Env.ReservedEndpointTransport D Δ Γ source target)
     (hwf : source.WellFormed D Δ Γ allowSource)
     (hbindings : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ ∅ allowTarget)
@@ -98,7 +98,7 @@ theorem Env.ReservedEndpointTransport.crlCurrentForgettable
     Forgettable D Δ Γ ∅ true current :=
   hwf.crlCurrentForgettable_of_reservedOrigin hbindings hval h.origin hr
 
-theorem Env.ReservedEndpointTransport.reservedPairs {D Δ Γ source target}
+theorem Env.ReservedEndpointTransport.reservedPairs {D Δ} {Γ : LftCtx} {source target}
     (h : Env.ReservedEndpointTransport D Δ Γ source target)
     (hpairs : source.ReservedPairs D Δ Γ) :
     target.ReservedPairs D Δ Γ := by
@@ -164,7 +164,7 @@ theorem Env.ReservedEndpointTransport.reservedPairs {D Δ Γ source target}
 
 /-- Transport the remaining reserved pairs after one identifier is consumed.
     Target absence and both endpoint maps are separate, actual obligations. -/
-theorem Env.ReservedPairs.transport_except {D Δ Γ source target} {consumed : LoanId}
+theorem Env.ReservedPairs.transport_except {D Δ} {Γ : LftCtx} {source target} {consumed : LoanId}
     (hpairs : source.ReservedPairs D Δ Γ)
     (hback : ∀ {π v d}, EnvRead target π v → v.reservedDescriptor = some d →
       ∃ π₀ v₀ d₀, EnvRead source π₀ v₀ ∧ v₀.reservedDescriptor = some d₀ ∧

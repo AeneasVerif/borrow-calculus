@@ -17,7 +17,7 @@ private theorem literal_hasType_of_view {lit : BC.Literal.Val} {ty : BC.Literal.
   · exact Or.inl (by simp only [BC.Literal.Val.toType])
 
 theorem normalize_literal_place
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {pre ρ : Path} {root v : Value} {P : Projs} {k : Capa} {π : Path}
     {ty : BC.Literal.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -116,7 +116,7 @@ theorem normalize_literal_place
       cases hτ'
 
 theorem source_literalPlace
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path} {ty : BC.Literal.Ty}
     (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
     (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut (.lit ty) π) :
@@ -138,7 +138,7 @@ theorem source_literalPlace
       exact ⟨q, lv, π_out, .base hfind hlook hplace', htype⟩
 
 theorem source_literalPlace_layout
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path}
     {τ : BC.Value} {ty : BC.Literal.Ty}
     (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
@@ -170,7 +170,7 @@ theorem literal_type_exists {τ : BC.Value} (h : τ.IsLitType) :
       simp only [BC.Value.IsLitType] at h
 
 theorem source_symbolicPlace
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path} {s : SymbolId}
     (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
     (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut (.symbolic s .bool) π) :
@@ -210,7 +210,7 @@ theorem source_symbolicPlace
 /-- A shared view `symbolic s ty` of a place is realized by a physical literal
     carrying the same tag `s`, whatever its visibility. -/
 theorem normalize_symbolic_place
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {pre ρ : Path} {root v : Value} {P : Projs} {k : Capa} {π : Path}
     {s : SymbolId} {ty : BC.Literal.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -310,7 +310,7 @@ theorem normalize_symbolic_place
 /-- `source_symbolicPlace`, additionally exposing the physical tag of the
     observed Boolean literal: it is the guard's preimage `s_r`. -/
 theorem source_symbolicPlace_tagged
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path} {s : SymbolId}
     (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
     (ha : BC.EnvAccess Γ (E.toBCWithSymbols ν) p .immut (.symbolic s .bool) π) :
@@ -345,7 +345,7 @@ theorem source_symbolicPlace_tagged
           simp [BC.Literal.Val.HasType, BC.Literal.Val.toType, BC.Literal.Val.ty] at htype
 
 theorem source_symbolicPlace_layout
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {E : Env}
     {ν : SymbolId → SymbolId} {p : BC.Place} {π : BC.Path}
     {τ : BC.Value} {s : SymbolId}
     (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)

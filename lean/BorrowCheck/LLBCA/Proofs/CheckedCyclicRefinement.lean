@@ -18,7 +18,7 @@ open BorrowCheck.BC (LftCtx)
 
 /-- A future-view sequence extended at its end, whose latest view decreases at the
     empty index. -/
-def ViewExt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (b : BC.Value)
+def ViewExt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (b : BC.Value)
     (τs τs' : List BC.Value) : Prop :=
   ∃ xs, τs' = τs ++ xs ∧ BC.Subtype D Δ.toBC Γ ∅ (latestFuture b τs') (latestFuture b τs)
 
@@ -43,7 +43,7 @@ mutual
     and stored Boolean while relating actual payloads. Cyclic
     values keep their stored lifetime set, so cyclic partners keep sharing it. -/
 @[typst "pcyclicrepr" [true, true, true, true, true] false]
-def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
+def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
     Value → Value → Prop
   | .lit q l, .lit q' l' => q' = q ∧ l' = l
   | .var a v, .var a' v' => a' = a ∧ CyclicRepr D Δ Γ v v'
@@ -109,7 +109,7 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
 
 /-- Pointwise cyclic representation with identical list length and order. -/
 @[typst "pcyclicreprlist" [true, true, true, true, true] false]
-def CyclicReprList (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
+def CyclicReprList (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
     List Value → List Value → Prop
   | [], [] => True
   | v :: vs, v' :: vs' => CyclicRepr D Δ Γ v v' ∧ CyclicReprList D Δ Γ vs vs'
@@ -117,7 +117,7 @@ def CyclicReprList (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
 
 /-- Cyclic representation with identical optional-value shape. -/
 @[typst "pcyclicrepropt" [true, true, true, true, true] false]
-def CyclicReprOpt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
+def CyclicReprOpt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
     Option Value → Option Value → Prop
   | none, none => True
   | some v, some v' => CyclicRepr D Δ Γ v v'
@@ -127,7 +127,7 @@ end
 /-- Target-local pair checks for both cyclic families. These are proof-side
     certificates discharged by checked cyclic-refinement construction. -/
 @[typst "pcyclicpairs" [true, true, true, true] false]
-def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v' : Value) : Prop :=
+def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v' : Value) : Prop :=
   (∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value},
     Read v' Pi_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s) →

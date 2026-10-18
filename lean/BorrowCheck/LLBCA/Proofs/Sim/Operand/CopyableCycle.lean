@@ -61,7 +61,7 @@ theorem Env.BorrowDepAcyclic.consAnonList_noMutOrCyclicBorrow {Ω : Env} :
 
 /-- Every lifetime of an all-frozen type is live, hence not dead; the empty
     lifetime is never frozen. -/
-theorem frozen_not_dead {Γ : LftCtx}
+theorem frozen_not_dead {Γ : BC.LftCtx}
     (α : Option Lifetime) (h : BC.LftFrozenOpt Γ α) : ¬ BC.LftDead Γ α := by
   cases α with
   | none => exact h.elim
@@ -70,7 +70,7 @@ theorem frozen_not_dead {Γ : LftCtx}
       exact hdead.not_live (Γ.frozenLive h)
 
 /-- The dead free lifetime a copyable-view clause records for a coerced lifetime. -/
-private theorem dead_of_ofOpt {Γ : LftCtx} {β : Option Lifetime}
+private theorem dead_of_ofOpt {Γ : BC.LftCtx} {β : Option Lifetime}
     (h : ∃ a, (β >>= fun x => pure (BC.LftVar.free x)) = BC.LftVar.ofOpt a ∧ BC.LftDead Γ a) :
     BC.LftDead Γ β := by
   obtain ⟨a, ha, hd⟩ := h
@@ -107,7 +107,7 @@ theorem copyable_of_copy {Δ₀ : BC.TyVarCtx} {τ τ' : BC.Value}
   | ifThenElse hv ht h₀ h₁ ih₀ ih₁ => exact .ifThenElse hv ih₀ ih₁
   | fnPtr hv _ => exact .fnPtr hv
 
-private theorem bcValues_allValid_get {Γ : LftCtx} :
+private theorem bcValues_allValid_get {Γ : BC.LftCtx} :
     ∀ {τs : List BC.Value}, BC.Values.AllValidLifetimes Γ τs →
       ∀ i (hi : i < τs.length), BC.Value.AllValidLifetimes Γ τs[i] := by
   intro τs h i hi
@@ -117,7 +117,7 @@ private theorem bcValues_allValid_get {Γ : LftCtx} :
     predicates differ only on a shared borrow, where `Copyable` demands
     `some α` and `CopyableD` demands `¬ LftDead Γ α`;
     `BC.Value.AllValidLifetimes` supplies the latter. -/
-private theorem copyableD_of_copyable_live {Γ : LftCtx} {Δ₀ : BC.TyVarCtx} :
+private theorem copyableD_of_copyable_live {Γ : BC.LftCtx} {Δ₀ : BC.TyVarCtx} :
     ∀ {τ : BC.Value}, BC.Value.AllValidLifetimes Γ τ → BC.Copyable Δ₀ τ →
       τ.CopyableD Γ Δ₀ := by
   intro τ hal h
@@ -457,7 +457,7 @@ theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hshared : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ)
     (halτ : BC.Value.AllValidLifetimes Γ τ)
     (hcopyable : BC.Copyable Δ.toBC τ) : False := by
-  have hkill : ∀ a : Option Lifetime, BC.LftDead Γ a → Γ.kill a = Γ :=
+  have hkill : ∀ a : Option Lifetime, BC.LftDead Γ a → Γ.toLftCtx.kill a = Γ.toLftCtx :=
     fun _ hd => BC.LftCtx.kill_eq_of_dead hd
   have hcpD : τ.CopyableD Γ Δ.toBC :=
     copyableD_of_copyable_live halτ hcopyable

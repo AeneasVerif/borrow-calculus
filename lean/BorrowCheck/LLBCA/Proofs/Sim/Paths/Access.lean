@@ -15,7 +15,7 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx)
 
 private theorem BC.Values.AllValidLifetimes.of_getElem?
-    {Γ : LftCtx} {τs : List BC.Value} {i : Nat} {τ : BC.Value}
+    {Γ : BC.LftCtx} {τs : List BC.Value} {i : Nat} {τ : BC.Value}
     (hal : BC.Values.AllValidLifetimes Γ τs)
     (hget : τs[i]? = some τ) :
     τ.AllValidLifetimes Γ := by
@@ -488,7 +488,7 @@ theorem access_toBC_mut_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   obtain ⟨v, i, hp, ht, hl, hu, hm⟩ := access_toBC_mut_held_supported hwf hclosed hbc
   exact ⟨v, i, hp, ht, hl, hu⟩
 
-theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value}
+theorem bcAccess_allLive {Γ : BC.LftCtx} {σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (h : BC.Access Γ σ P k τ Pi)
     (hal : σ.AllValidLifetimes Γ) :

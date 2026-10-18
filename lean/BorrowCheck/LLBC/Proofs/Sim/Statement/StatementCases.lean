@@ -7,7 +7,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Statement.Blockers
 
 namespace BorrowCheck.LLBCA.StatementCases
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
 
 theorem abort_case (he : s = .abort) (ho : o = .abort) :
@@ -120,7 +120,7 @@ theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
   rw [Call.substCtorBranches_eq_map]
   exact BC.PartialMap.getElem?_map_of_getElem? hb
 
-theorem loopContinue_case {b : BC.Block} {n' : Nat} {Γ₁ Γ' : BC.LftCtx}
+theorem loopContinue_case {b : BC.Block} {n' : Nat} {Γ₁ Γ' : LLBCA.LftCtx}
     {Ω₁ Ω' : Env} (he : s = .loop b) (hn : n = n' + 1)
     (hle : Γ.Le Γ₁) (hsub : EnvSubtype D Δ Γ Ω Ω₁)
     (hlive : Env.AllValidLifetimes Γ₁ Ω₁)
@@ -129,7 +129,7 @@ theorem loopContinue_case {b : BC.Block} {n' : Nat} {Γ₁ Γ' : BC.LftCtx}
     StatementSimulation D Δ Γ Ω n s o := by
   subst s; subst n
   intro hs Ω_l hEnv
-  obtain ⟨Ω₁_l, hr, hEnv₁, hs₁⟩ := hsub.loop_execution_transfer hle hlive hs hEnv
+  obtain ⟨Ω₁_l, hr, hEnv₁, hs₁⟩ := hsub.loop_execution_transfer hle.1 hlive hs hEnv
   obtain ⟨o_b, hb, ho_b, hs_b⟩ := ihb hs₁ Ω₁_l hEnv₁
   obtain ⟨Ω_b, rfl, hEnv_b⟩ := ho_b.state_inv
   obtain ⟨o_l, ht, ho, hout⟩ := ihs hs_b Ω_b hEnv_b
@@ -137,7 +137,7 @@ theorem loopContinue_case {b : BC.Block} {n' : Nat} {Γ₁ Γ' : BC.LftCtx}
   simp only [BC.Statement.subst] at ht ⊢
   exact .loopContinue rfl rfl (hb.preReorg hr) ht
 
-theorem loopExit_case {b : BC.Block} {n' : Nat} {Γ₁ : BC.LftCtx}
+theorem loopExit_case {b : BC.Block} {n' : Nat} {Γ₁ : LLBCA.LftCtx}
     {Ω₁ : Env} {o_b : Outcome} (he : s = .loop b) (hn : n = n' + 1)
     (hle : Γ.Le Γ₁) (hsub : EnvSubtype D Δ Γ Ω Ω₁)
     (hlive : Env.AllValidLifetimes Γ₁ Ω₁)
@@ -145,7 +145,7 @@ theorem loopExit_case {b : BC.Block} {n' : Nat} {Γ₁ : BC.LftCtx}
     StatementSimulation D Δ Γ Ω n s o := by
   subst s; subst n
   intro hs Ω_l hEnv
-  obtain ⟨Ω₁_l, hr, hEnv₁, hs₁⟩ := hsub.loop_execution_transfer hle hlive hs hEnv
+  obtain ⟨Ω₁_l, hr, hEnv₁, hs₁⟩ := hsub.loop_execution_transfer hle.1 hlive hs hEnv
   obtain ⟨o_b_l, hb, ho_b, hs_b⟩ := ih hs₁ Ω₁_l hEnv₁
   obtain ⟨o_l, hl_l, ho, hout⟩ := ho_b.lift_with_state hs_b hl
   refine ⟨o_l, ?_, ho, hout⟩
@@ -156,7 +156,7 @@ end BorrowCheck.LLBCA.StatementCases
 
 namespace BorrowCheck.LLBCA.StatementCases
 
-theorem assign_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem assign_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω₁ Ω₂ Ω' : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
     {p : BC.Place} {rv : BC.Rvalue} {v_rv v_dest : Value} {π : Path}
     (he : s = .assign p rv) (hrv : EvalRv D Δ Γ Ω rv v_rv Ω₁)
@@ -188,7 +188,7 @@ theorem assign_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   simp only [BC.Statement.subst]
   exact .assign rfl hrv_l hp_l' hover_l hcompat hw_l rfl rfl
 
-theorem free_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem free_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω₁ Ω' : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
     {p : BC.Place} {v : Value} {π : Path} {τ τ_b : BC.Value}
     (he : s = .free p) (hp : Place Γ Ω p .mut (.box v) π) (ht : v.toBC = τ)
@@ -220,10 +220,10 @@ end BorrowCheck.LLBCA.StatementCases
 
 namespace BorrowCheck.LLBCA.BlockCases
 
-variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   {Ω : Env} {n : Nat} {b : BC.Block} {o : Outcome}
 
-theorem empty_case {Γ' : BC.LftCtx} {Ω' : Env} (he : b = [])
+theorem empty_case {Γ' : LLBCA.LftCtx} {Ω' : Env} (he : b = [])
     (hr : Reorg D Δ Γ Ω Γ' Ω') (ho : o = .state .unit Γ' Ω') :
     BlockSimulation D Δ Γ Ω n b o := by
   subst b; subst o
@@ -232,7 +232,7 @@ theorem empty_case {Γ' : BC.LftCtx} {Ω' : Env} (he : b = [])
   exact ⟨.state .unit Ω'_l, .empty rfl hr_l rfl, .state rfl rfl hEnv', hs'⟩
 
 theorem seqContinue_case {s : BC.Statement} {tail : BC.Block}
-    {Γ' Γ'' : BC.LftCtx} {Ω' Ω'' : Env} (he : b = s :: tail)
+    {Γ' : LLBCA.LftCtx} {Γ'' : LLBCA.LftCtx} {Ω' Ω'' : Env} (he : b = s :: tail)
     (hr : Reorg D Δ Γ Ω Γ' Ω')
     (ihs : StatementSimulation D Δ Γ' Ω' n s (.state .unit Γ'' Ω''))
     (ihb : BlockSimulation D Δ Γ'' Ω'' n tail o) :
@@ -246,7 +246,7 @@ theorem seqContinue_case {s : BC.Statement} {tail : BC.Block}
   exact ⟨o_l, .seqContinue rfl hr_l he_s he_b, ho_b, hs_b⟩
 
 theorem seqExit_case {s : BC.Statement} {tail : BC.Block}
-    {Γ' : BC.LftCtx} {Ω' : Env} (he : b = s :: tail)
+    {Γ' : LLBCA.LftCtx} {Ω' : Env} (he : b = s :: tail)
     (hr : Reorg D Δ Γ Ω Γ' Ω') (ih : StatementSimulation D Δ Γ' Ω' n s o)
     (hn : ¬ o.isUnit) : BlockSimulation D Δ Γ Ω n b o := by
   subst b
