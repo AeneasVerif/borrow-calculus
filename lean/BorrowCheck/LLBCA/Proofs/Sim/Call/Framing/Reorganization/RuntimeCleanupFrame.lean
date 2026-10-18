@@ -278,9 +278,9 @@ private theorem disjoint_reserved_current {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hdisj.1 hp
 
 private theorem retarget_valid {Γ : BC.LftCtx} {α : Option Lifetime}
-    (hv : BC.LftLiveOpt Γ α) :
-    (if BC.LftDead Γ α then none else α) = α := by
+    (hv : BC.LftLiveOpt Γ α) : Γ.endLft α = α := by
   classical
+  show (if BC.LftDead Γ α then none else α) = α
   split
   · exact (dead_valid_none ‹BC.LftDead Γ α› hv).symm
   · rfl
@@ -530,15 +530,17 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro hv
       rw [dead_valid_none hd hv.2.1]
   | activatedResBorrow hr hα hβ hw =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
+      intro hv
+      rw [hα, hβ, retarget_valid hv.1, retarget_valid hv.2.1]
   | resLoanKeep hr hd hl hw =>
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
       rw [dead_valid_none hd hv.2.1]
   | activatedResLoan hr hα hβ hw =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
-    sorry
+      refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
+      intro hv
+      rw [hα, hβ, retarget_valid hv.1, retarget_valid hv.2.1]
   | enlargeCyclicSets he =>
       have h := enlargeCyclicSets_hiddenEq he
       exact ⟨h.1.outFrames, h.2 hpairs⟩

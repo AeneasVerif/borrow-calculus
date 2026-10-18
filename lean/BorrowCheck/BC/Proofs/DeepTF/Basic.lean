@@ -7,7 +7,7 @@
 -/
 module
 
-public import BorrowCheck.BC.Proofs.DeepTF.Height
+public import BorrowCheck.BC.Proofs.DeepTF.HeightExists
 
 @[expose] public section
 
@@ -135,6 +135,46 @@ def SharedVDTF.Comp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
   (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {z : Value}, Ctx.Le Γ Γ' →
       b.Closed → z.Closed → SharedDTF D Δ Γ' a z → SharedDTF D Δ Γ' b z) ∧
   (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
+      w.Closed → a.Closed → SharedDTF D Δ Γ' w b → SharedDTF D Δ Γ' w a)
+
+/-- `Z` avoids the live lifetimes of `Γ` and the two compared types. -/
+def AvoidX (Z : Finset Lifetime) (Γ : LftCtx) (a b : Value) : Prop :=
+  (∀ z ∈ Z, z ∉ Γ.live) ∧ (∀ z ∈ Z, z ∉ a.allLifetimes) ∧ (∀ z ∈ Z, z ∉ b.allLifetimes)
+
+theorem AvoidX.empty {Γ : LftCtx} {a b : Value} : AvoidX ∅ Γ a b :=
+  ⟨by simp, by simp, by simp⟩
+
+/-- `SubtypeVDTF.Comp` in every weakening of the context *except on* lifetimes
+    avoiding the context and the compared types. -/
+def SubtypeVDTF.CompX (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
+    (a b : Value) : Prop :=
+  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {z : Value} {Z : Finset Lifetime},
+      Ctx.LeExcept Z Γ Γ' → AvoidX Z Γ a b →
+      a.Closed → z.Closed → SubtypeDTF D Δ Γ' Α b z → SubtypeDTF D Δ Γ' Α a z) ∧
+  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value} {Z : Finset Lifetime},
+      Ctx.LeExcept Z Γ Γ' → AvoidX Z Γ a b →
+      w.Closed → b.Closed → SubtypeDTF D Δ Γ' Α w a → SubtypeDTF D Δ Γ' Α w b) ∧
+  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {z : Value} {Z : Finset Lifetime},
+      Ctx.LeExcept Z Γ Γ' → AvoidX Z Γ a b →
+      b.Closed → z.Closed → SubtypeDTF D Δ Γ' Α a z → SubtypeDTF D Δ Γ' Α b z) ∧
+  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value} {Z : Finset Lifetime},
+      Ctx.LeExcept Z Γ Γ' → AvoidX Z Γ a b →
+      w.Closed → a.Closed → SubtypeDTF D Δ Γ' Α w b → SubtypeDTF D Δ Γ' Α w a)
+
+/-- `SharedVDTF.Comp` in every weakening of the context except on avoided lifetimes. -/
+def SharedVDTF.CompX (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
+    (a b : Value) : Prop :=
+  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {z : Value} {Z : Finset Lifetime},
+      Ctx.LeExcept Z Γ Γ' → AvoidX Z Γ a b →
+      a.Closed → z.Closed → SharedDTF D Δ Γ' b z → SharedDTF D Δ Γ' a z) ∧
+  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {w : Value} {Z : Finset Lifetime},
+      Ctx.LeExcept Z Γ Γ' → AvoidX Z Γ a b →
+      w.Closed → b.Closed → SharedDTF D Δ Γ' w a → SharedDTF D Δ Γ' w b) ∧
+  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {z : Value} {Z : Finset Lifetime},
+      Ctx.LeExcept Z Γ Γ' → AvoidX Z Γ a b →
+      b.Closed → z.Closed → SharedDTF D Δ Γ' a z → SharedDTF D Δ Γ' b z) ∧
+  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {w : Value} {Z : Finset Lifetime},
+      Ctx.LeExcept Z Γ Γ' → AvoidX Z Γ a b →
       w.Closed → a.Closed → SharedDTF D Δ Γ' w b → SharedDTF D Δ Γ' w a)
 
 /-- Compose the package on the left of a variance-indexed partner. -/

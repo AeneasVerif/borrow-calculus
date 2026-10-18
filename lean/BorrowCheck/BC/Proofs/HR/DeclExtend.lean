@@ -411,27 +411,28 @@ theorem TypeDecl.lftArg_extend_ne_bound {T_d : TypeDecl} {αs : List (Option Lft
       simp
 
 open Classical in
-/-- **Opening a binder on both sides of a lifetime map.** A map `s₀` sending
-    the orderings and dead lifetimes of `Γ_d` to those of `Γ`, whose images avoid
-    the fresh `β⃗`, extends to a map `s` fixing `β⃗` that sends the orderings and
-    dead lifetimes of `Γ_d ∪ {β⃗, C}` to those of `Γ ∪ {β⃗, s(C)}`. -/
-theorem LftCtx.extend_map {Γ_d Γ : LftCtx} {βs : List Lifetime} {C : List LftOptConstraint}
+/-- **Opening binders on both sides of a lifetime map, at different fresh
+    lifetimes.** A map `s₀` sending the orderings and dead lifetimes of `Γ_d` to
+    those of `Γ`, whose images avoid the fresh `β⃗'`, extends to a map `s` that
+    sends the orderings and dead lifetimes of `Γ_d ∪ {β⃗, C}` to those of
+    `Γ ∪ {β⃗', s(C)}`. -/
+theorem LftCtx.extend_map₂ {Γ_d Γ : LftCtx} {βs βs' : List Lifetime} {C : List LftOptConstraint}
     (s s₀ : Option Lifetime → Option Lifetime)
     (hle : ∀ {a b}, LftLe Γ_d a b → LftLe Γ (s₀ a) (s₀ b))
     (hdead : ∀ {a}, LftDead Γ_d a → LftDead Γ (s₀ a))
-    (himg : ∀ a, ∀ β ∈ βs, s₀ a ≠ some β)
+    (himg : ∀ a, ∀ β ∈ βs', s₀ a ≠ some β)
     (hagree : ∀ a, (∀ β ∈ βs, a ≠ some β) → s a = s₀ a)
     (hfree : ∀ x, s (some x) = none ∨ ∃ y, s (some x) = some y)
     (hβd : ∀ β ∈ βs, β ∉ Γ_d.live) :
     (∀ {a b}, LftLe (Γ_d.extend βs C) a b →
-      LftLe (Γ.extend βs (C.map (fun c => ⟨s c.shorter, s c.longer⟩))) (s a) (s b)) ∧
+      LftLe (Γ.extend βs' (C.map (fun c => ⟨s c.shorter, s c.longer⟩))) (s a) (s b)) ∧
     (∀ {a}, LftDead (Γ_d.extend βs C) a →
-      LftDead (Γ.extend βs (C.map (fun c => ⟨s c.shorter, s c.longer⟩))) (s a)) := by
+      LftDead (Γ.extend βs' (C.map (fun c => ⟨s c.shorter, s c.longer⟩))) (s a)) := by
   set C' : List LftOptConstraint := C.map (fun c => ⟨s c.shorter, s c.longer⟩) with hC'
-  have hE := LftCtx.extend_eq_killSet Γ βs C'
+  have hE := LftCtx.extend_eq_killSet Γ βs' C'
   have hEd := LftCtx.extend_eq_killSet Γ_d βs C
-  have hdR : ∀ {a}, LftDead Γ a → (∀ β ∈ βs, a ≠ some β) →
-      LftDead (Γ.extendPre βs C') a := by
+  have hdR : ∀ {a}, LftDead Γ a → (∀ β ∈ βs', a ≠ some β) →
+      LftDead (Γ.extendPre βs' C') a := by
     intro a hd hne
     cases hd with
     | @mem y hy =>
@@ -449,12 +450,12 @@ theorem LftCtx.extend_map {Γ_d Γ : LftCtx} {βs : List Lifetime} {C : List Lft
         exact hy (LftCtx.mem_extendPre_live.mpr (Or.inr hβ))
     | empty => exact ⟨.empty, fun _ _ h => by cases h⟩
   /- a lifetime dead on the source side (and not fresh) maps to a dead one -/
-  have hdS : ∀ {a}, LftDead (Γ_d.extendPre βs C) a → LftDead (Γ.extendPre βs C') (s a) := by
+  have hdS : ∀ {a}, LftDead (Γ_d.extendPre βs C) a → LftDead (Γ.extendPre βs' C') (s a) := by
     intro a hd
     obtain ⟨hd', hne⟩ := hQd hd
     rw [hagree a hne]
     exact hdR (hdead hd') (himg a)
-  have hii : ∀ {a}, LftDead (Γ_d.extendPre βs C) a → LftDead (Γ.extend βs C') (s a) := by
+  have hii : ∀ {a}, LftDead (Γ_d.extendPre βs C) a → LftDead (Γ.extend βs' C') (s a) := by
     intro a hd
     rw [hE]
     exact LftDead.killSet_mono _ (hdS hd)
@@ -462,22 +463,22 @@ theorem LftCtx.extend_map {Γ_d Γ : LftCtx} {βs : List Lifetime} {C : List Lft
     fun hc => List.mem_map.mpr ⟨_, hc, rfl⟩
   /- the source of a constraint whose target is dead is killed on the target side -/
   have hkill : ∀ {c}, c ∈ C → ∀ {u}, c.shorter = some u →
-      LftDead (Γ.extendPre βs C') (s c.longer) →
-      LftDead (Γ.extend βs C') (s (some u)) := by
+      LftDead (Γ.extendPre βs' C') (s c.longer) →
+      LftDead (Γ.extend βs' C') (s (some u)) := by
     intro c hc u hcs hcl
     rcases hfree u with hu | ⟨y, hy⟩
     · rw [hu]; exact .empty
     · rw [hy, hE]
-      by_cases hyl : y ∈ (Γ.extendPre βs C').live
+      by_cases hyl : y ∈ (Γ.extendPre βs' C').live
       · exact LftDead.killSet_mem _ (LftCtx.mem_extendKilled.mpr
           ⟨hyl, _, hcm hc, by rw [hcs, hy], hcl⟩)
       · exact LftDead.killSet_mono _ (.mem hyl)
-  have hiii : ∀ k ∈ Γ_d.extendKilled βs C, LftDead (Γ.extend βs C') (s (some k)) := by
+  have hiii : ∀ k ∈ Γ_d.extendKilled βs C, LftDead (Γ.extend βs' C') (s (some k)) := by
     intro k hk
     obtain ⟨_, c, hcC, hcs, hcl⟩ := LftCtx.mem_extendKilled.mp hk
     exact hkill hcC hcs (hdS hcl)
   have hi : ∀ u v, (⟨u, v⟩ : LftConstraint) ∈ (Γ_d.extendPre βs C).constraints →
-      LftLe (Γ.extend βs C') (s (some u)) (s (some v)) := by
+      LftLe (Γ.extend βs' C') (s (some u)) (s (some v)) := by
     intro u v huv
     rcases LftCtx.mem_extendPre_constraints huv with hΓ | ⟨⟨c, hcC, hcs, hcl⟩, _, _⟩
     · have hul := (Γ_d.liveValid _ hΓ).1
@@ -487,7 +488,7 @@ theorem LftCtx.extend_map {Γ_d Γ : LftCtx} {βs : List Lifetime} {C : List Lft
       have hnv : ∀ β ∈ βs, (some v : Option Lifetime) ≠ some β := by
         rintro β hβ heq; cases heq; exact hβd _ hβ hvl
       rw [hagree _ hnu, hagree _ hnv]
-      have hsub : Γ.constraints ⊆ (Γ.extendPre βs C').constraints :=
+      have hsub : Γ.constraints ⊆ (Γ.extendPre βs' C').constraints :=
         fun _ h => Finset.mem_union_left _ h
       rcases LftLe.dead_or_of_constraints_subset hsub (hle (.assum hΓ)) with hdu | hle'
       · refine .deadLe ?_
@@ -497,11 +498,11 @@ theorem LftCtx.extend_map {Γ_d Γ : LftCtx} {βs : List Lifetime} {C : List Lft
         exact hle'.killSet_mono _
     · rcases hfree u with hu | ⟨y, hy⟩
       · rw [hu]; exact .deadLe .empty
-      · by_cases hyl : y ∈ (Γ.extendPre βs C').live
+      · by_cases hyl : y ∈ (Γ.extendPre βs' C').live
         · rcases hfree v with hv | ⟨y', hy'⟩
           · refine .deadLe (hkill hcC hcs ?_)
             rw [hcl, hv]; exact .empty
-          · by_cases hyl' : y' ∈ (Γ.extendPre βs C').live
+          · by_cases hyl' : y' ∈ (Γ.extendPre βs' C').live
             · rw [hy, hy', hE]
               exact (LftLe.assum (LftCtx.mem_extendPre_constraints_of (hcm hcC)
                 (by rw [hcs, hy]) (by rw [hcl, hy']) hyl hyl')).killSet_mono _
@@ -510,14 +511,14 @@ theorem LftCtx.extend_map {Γ_d Γ : LftCtx} {βs : List Lifetime} {C : List Lft
         · rw [hy, hE]
           exact .deadLe (LftDead.killSet_mono _ (.mem hyl))
   have hlift : ∀ {a b}, LftLe (Γ_d.extendPre βs C) a b →
-      LftLe (Γ.extend βs C') (s a) (s b) := by
+      LftLe (Γ.extend βs' C') (s a) (s b) := by
     intro a b h
     induction h with
     | refl heq => exact .refl (congrArg s heq)
     | assum hc => exact hi _ _ hc
     | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
     | deadLe hd => exact .deadLe (hii hd)
-  have hD : ∀ {a}, LftDead (Γ_d.extend βs C) a → LftDead (Γ.extend βs C') (s a) := by
+  have hD : ∀ {a}, LftDead (Γ_d.extend βs C) a → LftDead (Γ.extend βs' C') (s a) := by
     intro a hd
     rw [hEd] at hd
     cases hd with
@@ -536,6 +537,26 @@ theorem LftCtx.extend_map {Γ_d Γ : LftCtx} {βs : List Lifetime} {C : List Lft
   | assum hc => exact hlift (.assum (Finset.mem_filter.mp (hEd ▸ hc)).1)
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe hd => exact .deadLe (hD hd)
+
+
+open Classical in
+/-- **Opening a binder on both sides of a lifetime map.** A map `s₀` sending
+    the orderings and dead lifetimes of `Γ_d` to those of `Γ`, whose images avoid
+    the fresh `β⃗`, extends to a map `s` fixing `β⃗` that sends the orderings and
+    dead lifetimes of `Γ_d ∪ {β⃗, C}` to those of `Γ ∪ {β⃗, s(C)}`. -/
+theorem LftCtx.extend_map {Γ_d Γ : LftCtx} {βs : List Lifetime} {C : List LftOptConstraint}
+    (s s₀ : Option Lifetime → Option Lifetime)
+    (hle : ∀ {a b}, LftLe Γ_d a b → LftLe Γ (s₀ a) (s₀ b))
+    (hdead : ∀ {a}, LftDead Γ_d a → LftDead Γ (s₀ a))
+    (himg : ∀ a, ∀ β ∈ βs, s₀ a ≠ some β)
+    (hagree : ∀ a, (∀ β ∈ βs, a ≠ some β) → s a = s₀ a)
+    (hfree : ∀ x, s (some x) = none ∨ ∃ y, s (some x) = some y)
+    (hβd : ∀ β ∈ βs, β ∉ Γ_d.live) :
+    (∀ {a b}, LftLe (Γ_d.extend βs C) a b →
+      LftLe (Γ.extend βs (C.map (fun c => ⟨s c.shorter, s c.longer⟩))) (s a) (s b)) ∧
+    (∀ {a}, LftDead (Γ_d.extend βs C) a →
+      LftDead (Γ.extend βs (C.map (fun c => ⟨s c.shorter, s c.longer⟩))) (s a)) :=
+  LftCtx.extend_map₂ s s₀ hle hdead himg hagree hfree hβd
 
 /-- A lifetime whose free lifetimes are all instantiated by themselves is
     unchanged by the instantiation. -/

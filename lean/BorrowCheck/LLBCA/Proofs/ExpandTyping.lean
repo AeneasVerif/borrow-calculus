@@ -536,12 +536,10 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
             hmove, fun j τ_j hj hc => ?_, hcallc, fun γ hγ j τ_j hj => ?_, hpin', hτ hw₀, ?_⟩
           · obtain ⟨βs', hfr', hF⟩ := hforget j τ_j hj hc
             exact ⟨βs', hfr'.mono hX, hF⟩
-          · obtain ⟨τ'_j, hinst, hw', hm, hfg⟩ := hfresh γ hγ j τ_j hj
-            refine ⟨τ'_j, hinst, hw', hm, fun hc => ?_⟩
-            obtain ⟨βs', hfr', hF⟩ := hfg hc
-            refine ⟨βs', hfr'.mono (Finset.union_subset_union (Finset.union_subset_union
+          · obtain ⟨βs', τ'_j, hfr', hinst, hw', hm, hfg⟩ := hfresh γ hγ j τ_j hj
+            exact ⟨βs', τ'_j, hfr'.mono (Finset.union_subset_union (Finset.union_subset_union
               (Finset.Subset.refl _) (fun x hx => BC.Value.allLifetimes_expand s c τ_fn_0 x hx))
-              (Finset.Subset.refl _)), hF⟩
+              (Finset.Subset.refl _)), hinst, hw', hm, hfg⟩
           · obtain ⟨n', C', τs'', τ''', rfl⟩ := hshape
             exact ⟨n', C', τs''.map (BC.Value.expandFn s c), τ'''.expandFn s c,
               by simp only [BC.Value.expandFn]⟩

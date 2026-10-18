@@ -8,11 +8,11 @@
   conclusion. Cut elimination (`DeepTF/Cut.lean`) is by induction on these
   heights.
 
-  Proved here: `erase` (a certificate is a derivation), `transport` (heights may
-  grow, the context may weaken and the shared-loan index may be retargeted),
-  and `hasHeight` (every derivation has a certificate). Consequences for the
-  height-free judgements: `SubtypeDTF.mono`, `SubtypeDTF.retarget_alpha`,
-  `SharedDTF.mono`.
+  Proved here: `erase` (a certificate is a derivation) and `transport` (heights
+  may grow, the context may weaken and the shared-loan index may be retargeted).
+  The renaming of certificates is `DeepTF/Rename.lean`, the transport along a
+  weakening except on fresh lifetimes `DeepTF/TransportExcept.lean`, and
+  `hasHeight` (every derivation has a certificate) `DeepTF/HeightExists.lean`.
 -/
 module
 
@@ -248,10 +248,23 @@ inductive SubtypeDTFH (D : DeclCtx) (Δ : TyVarCtx) :
           ((T_d.fieldTypes 0 αs' τs')[k]'(by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk))) →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
-  | fnPtr : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {m m' : Nat}
+  | fnPtr : ∀ {n : Nat} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {m : Nat}
       {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value},
-      v₀ = .fnPtr m C τs τ → v₁ = .fnPtr m' C' τs' τ' →
-      Subtype D Δ Γ ∅ v₀ v₁ →
+      v₀ = .fnPtr m C τs τ → v₁ = .fnPtr m C' τs' τ' →
+      (hlen : τs.length = τs'.length) →
+      ∀ (L : Finset Lifetime),
+      (∀ βs, Fresh m βs (L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') ∧
+        LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
+        (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).SatisfiesList
+          (LftVarConstraint.openFree (βs.map some) C)) →
+      (∀ βs, Fresh m βs (L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        ∀ k (hk : k < τs.length),
+        SubtypeDTFH D Δ n (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')) ∅
+          (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some))) →
+      (∀ βs, Fresh m βs (L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        SubtypeDTFH D Δ n (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')) ∅
+          (τ.openBody (βs.map some)) (τ'.openBody (βs.map some))) →
       SubtypeDTFH D Δ (n + 1) Γ Α v₀ v₁
 
 inductive SubtypeVDTFH (D : DeclCtx) (Δ : TyVarCtx) :
@@ -398,10 +411,23 @@ inductive SharedDTFH (D : DeclCtx) (Δ : TyVarCtx) : Nat → LftCtx → Value �
           ((T_d.fieldTypes 0 αs' τs')[k]'(by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk))) →
       SharedDTFH D Δ (n + 1) Γ v₀ v₁
-  | fnPtr : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {m m' : Nat}
+  | fnPtr : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {m : Nat}
       {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value},
-      v₀ = .fnPtr m C τs τ → v₁ = .fnPtr m' C' τs' τ' →
-      SharedSubtype D Δ Γ v₀ v₁ →
+      v₀ = .fnPtr m C τs τ → v₁ = .fnPtr m C' τs' τ' →
+      (hlen : τs.length = τs'.length) →
+      ∀ (L : Finset Lifetime),
+      (∀ βs, Fresh m βs (L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') ∧
+        LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
+        (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).SatisfiesList
+          (LftVarConstraint.openFree (βs.map some) C)) →
+      (∀ βs, Fresh m βs (L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        ∀ k (hk : k < τs.length),
+        SharedDTFH D Δ n (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C'))
+          (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some))) →
+      (∀ βs, Fresh m βs (L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        SharedDTFH D Δ n (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C'))
+          (τ.openBody (βs.map some)) (τ'.openBody (βs.map some))) →
       SharedDTFH D Δ (n + 1) Γ v₀ v₁
   | symbolicElim : ∀ {n : Nat} {Γ : LftCtx} {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
       v₀ = .symbolic s τ_lit → v₁ = .lit τ_lit → SharedDTFH D Δ (n + 1) Γ v₀ v₁
@@ -465,7 +491,9 @@ theorem SubtypeDTFH.erase {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx}
       .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ (fun k hk => (h k hk).erase)
   | .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc h =>
       .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc (fun k hk => (h k hk).erase)
-  | .fnPtr he₀ he₁ h => .fnPtr he₀ he₁ h
+  | .fnPtr he₀ he₁ hlen L hc hs h =>
+      .fnPtr he₀ he₁ hlen L hc (fun βs hfr k hk => (hs βs hfr k hk).erase)
+        (fun βs hfr => (h βs hfr).erase)
 
 theorem SubtypeVDTFH.erase {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx}
     {q : Variance} {v w : Value} : SubtypeVDTFH D Δ n Γ q v w → SubtypeVDTF D Δ Γ q v w
@@ -505,7 +533,9 @@ theorem SharedDTFH.erase {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx}
       .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ (fun k hk => (h k hk).erase)
   | .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc h =>
       .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc (fun k hk => (h k hk).erase)
-  | .fnPtr he₀ he₁ h => .fnPtr he₀ he₁ h
+  | .fnPtr he₀ he₁ hlen L hc hs h =>
+      .fnPtr he₀ he₁ hlen L hc (fun βs hfr k hk => (hs βs hfr k hk).erase)
+        (fun βs hfr => (h βs hfr).erase)
   | .symbolicElim he₀ he₁ => .symbolicElim he₀ he₁
   | .symbolicSubtype he₀ he₁ h => .symbolicSubtype he₀ he₁ h.erase
   | .ifThenElse he₀ he₁ h₀ h₁ => .ifThenElse he₀ he₁ h₀.erase h₁.erase
@@ -518,31 +548,58 @@ theorem SharedVDTFH.erase {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx}
 
 end
 
-private theorem SubtypeDTFH.pos {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx} {Α : LftSet}
+theorem SubtypeDTFH.pos {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx} {Α : LftSet}
     {v w : Value} (h : SubtypeDTFH D Δ n Γ Α v w) : 0 < n := by
   cases n with
   | zero => cases h
   | succ n => exact Nat.zero_lt_succ n
 
-private theorem SubtypeVDTFH.pos {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx}
+theorem SubtypeVDTFH.pos {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx}
     {q : Variance} {v w : Value} (h : SubtypeVDTFH D Δ n Γ q v w) : 0 < n := by
   cases n with
   | zero => cases h
   | succ n => exact Nat.zero_lt_succ n
 
-private theorem SharedDTFH.pos {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx}
+theorem SharedDTFH.pos {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx}
     {v w : Value} (h : SharedDTFH D Δ n Γ v w) : 0 < n := by
   cases n with
   | zero => cases h
   | succ n => exact Nat.zero_lt_succ n
 
-private theorem SharedVDTFH.pos {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx}
+theorem SharedVDTFH.pos {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx}
     {q : Variance} {v w : Value} (h : SharedVDTFH D Δ n Γ q v w) : 0 < n := by
   cases n with
   | zero => cases h
   | succ n => exact Nat.zero_lt_succ n
 
 /-! ### Transport — larger heights, weaker contexts, retargeted indices -/
+
+/-- Lifetimes fresh for `L ∪ Γ.lifetimes ∪ Γ'.lifetimes ∪ …` are fresh for `L ∪ Γ.lifetimes ∪ …`. -/
+theorem Fresh.mono_union_ctx {n : Nat} {βs : List Lifetime} {L A B G G' : Finset Lifetime}
+    (h : Fresh n βs (L ∪ G ∪ G' ∪ A ∪ B)) : Fresh n βs (L ∪ G ∪ A ∪ B) :=
+  h.mono (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
+
+/-- Opening a binder at lifetimes fresh for `Γ` preserves a weakening. -/
+theorem fnPtr_transport_ctx {Γ Γ' : LftCtx} (hΓ : Ctx.Le Γ Γ') {n : Nat} {βs : List Lifetime}
+    {L A B : Finset Lifetime} (hfr : Fresh n βs (L ∪ Γ.lifetimes ∪ Γ'.lifetimes ∪ A ∪ B))
+    (C : List LftOptConstraint) : Ctx.Le (Γ.extend βs C) (Γ'.extend βs C) :=
+  hΓ.extend (fun β hβ hl => hfr.not_mem hβ (by
+    simp only [Finset.mem_union]
+    exact Or.inl (Or.inl (Or.inl (Or.inr (LftCtx.live_sub_lifetimes Γ β hl)))))) C
+
+/-- The side conditions of a function-pointer premise survive a weakening. -/
+theorem fnPtr_transport_cond {Γ Γ' : LftCtx} (hΓ : Ctx.Le Γ Γ') {n : Nat} {βs : List Lifetime}
+    {L A B : Finset Lifetime} {C C' : List LftVarConstraint}
+    (hfr : Fresh n βs (L ∪ Γ.lifetimes ∪ Γ'.lifetimes ∪ A ∪ B))
+    (hc : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') ∧
+      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
+      (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).SatisfiesList
+        (LftVarConstraint.openFree (βs.map some) C)) :
+    LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') ∧
+      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
+      (Γ'.extend βs (LftVarConstraint.openFree (βs.map some) C')).SatisfiesList
+        (LftVarConstraint.openFree (βs.map some) C) :=
+  ⟨hc.1, hc.2.1, fun c hcm => (fnPtr_transport_ctx hΓ hfr _).lftLe (hc.2.2 c hcm)⟩
 
 mutual
 
@@ -623,9 +680,14 @@ theorem SubtypeDTFH.transport {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftC
   | .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc h, _ + 1, _, _, hn, hΓ, hΑ =>
       .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc
         (fun k hk => (h k hk).transport (by omega) hΓ hΑ)
-  | .fnPtr he₀ he₁ h, _ + 1, _, _, _, hΓ, _ => .fnPtr he₀ he₁ (h.mono hΓ)
+  | .fnPtr he₀ he₁ hlen L hc hs h, _ + 1, _, _, hn, hΓ, _ =>
+      .fnPtr he₀ he₁ hlen (L ∪ Γ.lifetimes) (fun βs hfr => fnPtr_transport_cond hΓ hfr (hc βs hfr.mono_union_ctx))
+        (fun βs hfr k hk => (hs βs hfr.mono_union_ctx k hk).transport (by omega)
+          (fnPtr_transport_ctx hΓ hfr _) AlphaRetarget.empty)
+        (fun βs hfr => (h βs hfr.mono_union_ctx).transport (by omega)
+          (fnPtr_transport_ctx hΓ hfr _) AlphaRetarget.empty)
 
-private theorem SubtypeVDTFH.transport {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx}
+theorem SubtypeVDTFH.transport {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx}
     {q : Variance} {v w : Value} :
     SubtypeVDTFH D Δ n Γ q v w → ∀ {m : Nat} {Γ' : LftCtx}, n ≤ m → Ctx.Le Γ Γ' →
       SubtypeVDTFH D Δ m Γ' q v w
@@ -690,14 +752,19 @@ theorem SharedDTFH.transport {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCt
   | .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc h, _ + 1, _, hn, hΓ =>
       .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc
         (fun k hk => (h k hk).transport (by omega) hΓ)
-  | .fnPtr he₀ he₁ h, _ + 1, _, _, hΓ => .fnPtr he₀ he₁ (h.mono hΓ)
+  | .fnPtr he₀ he₁ hlen L hc hs h, _ + 1, _, hn, hΓ =>
+      .fnPtr he₀ he₁ hlen (L ∪ Γ.lifetimes) (fun βs hfr => fnPtr_transport_cond hΓ hfr (hc βs hfr.mono_union_ctx))
+        (fun βs hfr k hk => (hs βs hfr.mono_union_ctx k hk).transport (by omega)
+          (fnPtr_transport_ctx hΓ hfr _))
+        (fun βs hfr => (h βs hfr.mono_union_ctx).transport (by omega)
+          (fnPtr_transport_ctx hΓ hfr _))
   | .symbolicElim he₀ he₁, _ + 1, _, _, _ => .symbolicElim he₀ he₁
   | .symbolicSubtype he₀ he₁ h, _ + 1, _, hn, hΓ =>
       .symbolicSubtype he₀ he₁ (h.transport (by omega) hΓ)
   | .ifThenElse he₀ he₁ h₀ h₁, _ + 1, _, hn, hΓ =>
       .ifThenElse he₀ he₁ (h₀.transport (by omega) hΓ) (h₁.transport (by omega) hΓ)
 
-private theorem SharedVDTFH.transport {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx}
+theorem SharedVDTFH.transport {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCtx}
     {q : Variance} {v w : Value} :
     SharedVDTFH D Δ n Γ q v w → ∀ {m : Nat} {Γ' : LftCtx}, n ≤ m → Ctx.Le Γ Γ' →
       SharedVDTFH D Δ m Γ' q v w
@@ -709,7 +776,7 @@ private theorem SharedVDTFH.transport {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {�
 
 end
 
-private theorem SubtypeDTFH.widen {D : DeclCtx} {Δ : TyVarCtx} {n m : Nat} {Γ : LftCtx} {Α : LftSet}
+theorem SubtypeDTFH.widen {D : DeclCtx} {Δ : TyVarCtx} {n m : Nat} {Γ : LftCtx} {Α : LftSet}
     {v w : Value} (h : SubtypeDTFH D Δ n Γ Α v w) (hn : n ≤ m) : SubtypeDTFH D Δ m Γ Α v w :=
   h.transport hn (Ctx.Le.refl Γ) AlphaRetarget.same
 
@@ -718,283 +785,19 @@ theorem SubtypeDTFH.retarget {D : DeclCtx} {Δ : TyVarCtx} {n : Nat} {Γ : LftCt
     (hΑ : AlphaRetarget Γ Α Α') : SubtypeDTFH D Δ n Γ Α' v w :=
   h.transport (Nat.le_refl n) (Ctx.Le.refl Γ) hΑ
 
-private theorem SubtypeVDTFH.widen {D : DeclCtx} {Δ : TyVarCtx} {n m : Nat} {Γ : LftCtx}
+theorem SubtypeVDTFH.widen {D : DeclCtx} {Δ : TyVarCtx} {n m : Nat} {Γ : LftCtx}
     {q : Variance} {v w : Value} (h : SubtypeVDTFH D Δ n Γ q v w) (hn : n ≤ m) :
     SubtypeVDTFH D Δ m Γ q v w :=
   h.transport hn (Ctx.Le.refl Γ)
 
-private theorem SharedDTFH.widen {D : DeclCtx} {Δ : TyVarCtx} {n m : Nat} {Γ : LftCtx}
+theorem SharedDTFH.widen {D : DeclCtx} {Δ : TyVarCtx} {n m : Nat} {Γ : LftCtx}
     {v w : Value} (h : SharedDTFH D Δ n Γ v w) (hn : n ≤ m) : SharedDTFH D Δ m Γ v w :=
   h.transport hn (Ctx.Le.refl Γ)
 
-private theorem SharedVDTFH.widen {D : DeclCtx} {Δ : TyVarCtx} {n m : Nat} {Γ : LftCtx}
+theorem SharedVDTFH.widen {D : DeclCtx} {Δ : TyVarCtx} {n m : Nat} {Γ : LftCtx}
     {q : Variance} {v w : Value} (h : SharedVDTFH D Δ n Γ q v w) (hn : n ≤ m) :
     SharedVDTFH D Δ m Γ q v w :=
   h.transport hn (Ctx.Le.refl Γ)
-
-/-! ### Every derivation has a height certificate -/
-
-/-- `finiteUniformBound`, with the existence premise first (it fixes `P`). -/
-private theorem uniformBound {N : Nat} {P : Fin N → Nat → Prop} (h : ∀ i, ∃ n, P i n)
-    (hmono : ∀ i n m, n ≤ m → P i n → P i m) : ∃ n, ∀ i, P i n :=
-  finiteUniformBound hmono h
-
-mutual
-
-theorem SubtypeDTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-    {v w : Value} : SubtypeDTF D Δ Γ Α v w → ∃ n, SubtypeDTFH D Δ n Γ Α v w
-  | .refl he => ⟨1, .refl he⟩
-  | .literalValue he₀ he₁ => ⟨1, .literalValue he₀ he₁⟩
-  | .symbolicElim he₀ he₁ => ⟨1, .symbolicElim he₀ he₁⟩
-  | .symbolicSubtype he₀ he₁ h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .symbolicSubtype he₀ he₁ h⟩
-  | .ifThenElse he₀ he₁ h₀ h₁ =>
-      have ⟨n₀, h₀⟩ := h₀.hasHeight
-      have ⟨n₁, h₁⟩ := h₁.hasHeight
-      ⟨max n₀ n₁ + 1, .ifThenElse he₀ he₁ (h₀.widen (Nat.le_max_left ..))
-        (h₁.widen (Nat.le_max_right ..))⟩
-  | .symbolicLeft he h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .symbolicLeft he h⟩
-  | .mutBorrow he₀ he₁ hl hp hc =>
-      have ⟨n₀, hp⟩ := hp.hasHeight
-      have ⟨n₁, hc⟩ := hc.hasHeight
-      ⟨max n₀ n₁ + 1, .mutBorrow he₀ he₁ hl (hp.widen (Nat.le_max_left ..))
-        (hc.widen (Nat.le_max_right ..))⟩
-  | .shrBorrow he₀ he₁ hl h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .shrBorrow he₀ he₁ hl h⟩
-  | .mutLoan he₀ he₁ hl h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .mutLoan he₀ he₁ hl h⟩
-  | .shrLoan he₀ he₁ hl h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .shrLoan he₀ he₁ hl h⟩
-  | .resLoan he₀ he₁ hα hβ hp hc hf =>
-      have ⟨np, hp⟩ := hp.hasHeight
-      have ⟨nc, hc⟩ := hc.hasHeight
-      have ⟨nf, hf⟩ := hf.hasHeight
-      ⟨np + nc + nf + 1, .resLoan he₀ he₁ hα hβ (hp.widen (by omega)) (hc.widen (by omega))
-        (hf.widen (by omega))⟩
-  | .resBorrow he₀ he₁ hα hβ hp hf =>
-      have ⟨np, hp⟩ := hp.hasHeight
-      have ⟨nf, hf⟩ := hf.hasHeight
-      ⟨np + nf + 1, .resBorrow he₀ he₁ hα hβ (hp.widen (by omega)) (hf.widen (by omega))⟩
-  | .resLoanLeft he hpc hcf hs hce hguard h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .resLoanLeft he hpc hcf hs hce hguard h⟩
-  | .resBorrowLeft he hd h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .resBorrowLeft he hd h⟩
-  | .resLoanRight he hd hpc hcf h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .resLoanRight he hd hpc hcf h⟩
-  | .resBorrowRight he h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .resBorrowRight he h⟩
-  | .shrLoanSubsumed he₀ he₁ hm hl h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .shrLoanSubsumed he₀ he₁ hm hl h⟩
-  | .box he₀ he₁ h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .box he₀ he₁ h⟩
-  | .tuple he₀ he₁ hlen h =>
-      have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
-        (fun _ _ _ hnm h => SubtypeDTFH.widen h hnm)
-      ⟨n + 1, .tuple he₀ he₁ hlen (fun i hi => hs ⟨i, hi⟩)⟩
-  | .bot he₀ he₁ hf hc => ⟨1, .bot he₀ he₁ hf hc⟩
-  | .mutLoanDeadLeft he₀ he₁ hd h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .mutLoanDeadLeft he₀ he₁ hd h⟩
-  | .shrLoanDeadLeft he₀ he₁ hd h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .shrLoanDeadLeft he₀ he₁ hd h⟩
-  | .mutLoanRight he₀ he₁ h hf =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .mutLoanRight he₀ he₁ h hf⟩
-  | .mutLoanSame he₀ he₁ h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .mutLoanSame he₀ he₁ h⟩
-  | .shrLoanRight he₀ he₁ h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .shrLoanRight he₀ he₁ h⟩
-  | .adt he₀ he₁ hd hlenα hα hlenτ h =>
-      have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
-        (fun _ _ _ hnm h => SubtypeVDTFH.widen h hnm)
-      ⟨n + 1, .adt he₀ he₁ hd hlenα hα hlenτ (fun j hj => hs ⟨j, hj⟩)⟩
-  | .cons he₀ he₁ hlenτ hc hlenυ h =>
-      have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
-        (fun _ _ _ hnm h => SubtypeDTFH.widen h hnm)
-      ⟨n + 1, .cons he₀ he₁ hlenτ hc hlenυ (fun k hk => hs ⟨k, hk⟩)⟩
-  | .consAdt he₀ he₁ hd hlenα hlenτ hc hi hτf hlenυ h =>
-      have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
-        (fun _ _ _ hnm h => SubtypeDTFH.widen h hnm)
-      ⟨n + 1, .consAdt he₀ he₁ hd hlenα hlenτ hc hi hτf hlenυ (fun k hk => hs ⟨k, hk⟩)⟩
-  | .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ h =>
-      have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
-        (fun _ _ _ hnm h => SubtypeDTFH.widen h hnm)
-      ⟨n + 1, .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ (fun k hk => hs ⟨k, hk⟩)⟩
-  | .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc h =>
-      have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
-        (fun _ _ _ hnm h => SubtypeDTFH.widen h hnm)
-      ⟨n + 1, .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc (fun k hk => hs ⟨k, hk⟩)⟩
-  | .fnPtr he₀ he₁ h => ⟨1, .fnPtr he₀ he₁ h⟩
-
-private theorem SubtypeVDTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {q : Variance}
-    {v w : Value} : SubtypeVDTF D Δ Γ q v w → ∃ n, SubtypeVDTFH D Δ n Γ q v w
-  | .covariant h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .covariant h⟩
-  | .contravariant h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .contravariant h⟩
-  | .invariant h h' =>
-      have ⟨n, h⟩ := h.hasHeight
-      have ⟨n', h'⟩ := h'.hasHeight
-      ⟨max n n' + 1, .invariant (h.widen (Nat.le_max_left ..)) (h'.widen (Nat.le_max_right ..))⟩
-
-theorem SharedDTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v w : Value} : SharedDTF D Δ Γ v w → ∃ n, SharedDTFH D Δ n Γ v w
-  | .refl he => ⟨1, .refl he⟩
-  | .literalValue he₀ he₁ => ⟨1, .literalValue he₀ he₁⟩
-  | .mutBorrow he₀ he₁ hl hp hc =>
-      have ⟨n₀, hp⟩ := hp.hasHeight
-      have ⟨n₁, hc⟩ := hc.hasHeight
-      ⟨max n₀ n₁ + 1, .mutBorrow he₀ he₁ hl (hp.widen (Nat.le_max_left ..))
-        (hc.widen (Nat.le_max_right ..))⟩
-  | .shrBorrow he₀ he₁ hl h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .shrBorrow he₀ he₁ hl h⟩
-  | .mutLoan he₀ he₁ hl h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .mutLoan he₀ he₁ hl h⟩
-  | .shrLoan he₀ he₁ h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .shrLoan he₀ he₁ h⟩
-  | .resBorrow he₀ he₁ hα hβ hp hf =>
-      have ⟨np, hp⟩ := hp.hasHeight
-      have ⟨nf, hf⟩ := hf.hasHeight
-      ⟨np + nf + 1, .resBorrow he₀ he₁ hα hβ (hp.widen (by omega)) (hf.widen (by omega))⟩
-  | .resLoan he₀ he₁ hα hβ hp hc hf =>
-      have ⟨nc, hc⟩ := hc.hasHeight
-      have ⟨nf, hf⟩ := hf.hasHeight
-      ⟨nc + nf + 1, .resLoan he₀ he₁ hα hβ hp (hc.widen (by omega)) (hf.widen (by omega))⟩
-  | .symbolicLeft he h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .symbolicLeft he h⟩
-  | .resBorrowLeft he hd h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .resBorrowLeft he hd h⟩
-  | .resBorrowRightF he h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .resBorrowRightF he h⟩
-  | .resLoanLeft he hpc hcf h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .resLoanLeft he hpc hcf h⟩
-  | .resLoanRightF he hd hpc hcf h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .resLoanRightF he hd hpc hcf h⟩
-  | .box he₀ he₁ h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .box he₀ he₁ h⟩
-  | .tuple he₀ he₁ hlen h =>
-      have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
-        (fun _ _ _ hnm h => SharedDTFH.widen h hnm)
-      ⟨n + 1, .tuple he₀ he₁ hlen (fun i hi => hs ⟨i, hi⟩)⟩
-  | .bot he₀ he₁ hc => ⟨1, .bot he₀ he₁ hc⟩
-  | .mutLoanDeadLeft he₀ he₁ hd h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .mutLoanDeadLeft he₀ he₁ hd h⟩
-  | .shrLoanLeft he₀ he₁ h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .shrLoanLeft he₀ he₁ h⟩
-  | .mutLoanRight he₀ he₁ h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .mutLoanRight he₀ he₁ h⟩
-  | .shrLoanRight he₀ he₁ h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .shrLoanRight he₀ he₁ h⟩
-  | .adt he₀ he₁ hd hlenα hα hlenτ h =>
-      have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
-        (fun _ _ _ hnm h => SharedVDTFH.widen h hnm)
-      ⟨n + 1, .adt he₀ he₁ hd hlenα hα hlenτ (fun j hj => hs ⟨j, hj⟩)⟩
-  | .cons he₀ he₁ hlenτ hc hlenυ h =>
-      have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
-        (fun _ _ _ hnm h => SharedDTFH.widen h hnm)
-      ⟨n + 1, .cons he₀ he₁ hlenτ hc hlenυ (fun k hk => hs ⟨k, hk⟩)⟩
-  | .consAdt he₀ he₁ hd hlenα hlenτ hc hi hτf hlenυ h =>
-      have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
-        (fun _ _ _ hnm h => SharedDTFH.widen h hnm)
-      ⟨n + 1, .consAdt he₀ he₁ hd hlenα hlenτ hc hi hτf hlenυ (fun k hk => hs ⟨k, hk⟩)⟩
-  | .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ h =>
-      have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
-        (fun _ _ _ hnm h => SharedDTFH.widen h hnm)
-      ⟨n + 1, .adtStruct he₀ he₁ hd hlenα hone hlenτ hc hτf hlenυ (fun k hk => hs ⟨k, hk⟩)⟩
-  | .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc h =>
-      have ⟨n, hs⟩ := uniformBound (fun i => (h i.val i.isLt).hasHeight)
-        (fun _ _ _ hnm h => SharedDTFH.widen h hnm)
-      ⟨n + 1, .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hc (fun k hk => hs ⟨k, hk⟩)⟩
-  | .fnPtr he₀ he₁ h => ⟨1, .fnPtr he₀ he₁ h⟩
-  | .symbolicElim he₀ he₁ => ⟨1, .symbolicElim he₀ he₁⟩
-  | .symbolicSubtype he₀ he₁ h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .symbolicSubtype he₀ he₁ h⟩
-  | .ifThenElse he₀ he₁ h₀ h₁ =>
-      have ⟨n₀, h₀⟩ := h₀.hasHeight
-      have ⟨n₁, h₁⟩ := h₁.hasHeight
-      ⟨max n₀ n₁ + 1, .ifThenElse he₀ he₁ (h₀.widen (Nat.le_max_left ..))
-        (h₁.widen (Nat.le_max_right ..))⟩
-
-private theorem SharedVDTF.hasHeight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {q : Variance}
-    {v w : Value} : SharedVDTF D Δ Γ q v w → ∃ n, SharedVDTFH D Δ n Γ q v w
-  | .covariant h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .covariant h⟩
-  | .contravariant h =>
-      have ⟨n, h⟩ := h.hasHeight
-      ⟨n + 1, .contravariant h⟩
-  | .invariant h h' =>
-      have ⟨n, h⟩ := h.hasHeight
-      have ⟨n', h'⟩ := h'.hasHeight
-      ⟨max n n' + 1, .invariant (h.widen (Nat.le_max_left ..)) (h'.widen (Nat.le_max_right ..))⟩
-
-end
-
-/-! ### Consequences for the height-free judgements -/
-
-private theorem SubtypeDTF.transport {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α Α' : LftSet}
-    {v w : Value} (h : SubtypeDTF D Δ Γ Α v w) (hΓ : Ctx.Le Γ Γ')
-    (hΑ : AlphaRetarget Γ' Α Α') : SubtypeDTF D Δ Γ' Α' v w :=
-  have ⟨_, h⟩ := h.hasHeight
-  (h.transport (Nat.le_refl _) hΓ hΑ).erase
-
-theorem SubtypeDTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSet}
-    {v w : Value} (h : SubtypeDTF D Δ Γ Α v w) (hΓ : Ctx.Le Γ Γ') :
-    SubtypeDTF D Δ Γ' Α v w :=
-  h.transport hΓ AlphaRetarget.same
-
-theorem SubtypeDTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α Α' : LftSet}
-    {v w : Value} (h : SubtypeDTF D Δ Γ Α v w) (hΑ : AlphaRetarget Γ Α Α') :
-    SubtypeDTF D Δ Γ Α' v w :=
-  h.transport (Ctx.Le.refl Γ) hΑ
-
-theorem SubtypeVDTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {q : Variance}
-    {v w : Value} (h : SubtypeVDTF D Δ Γ q v w) (hΓ : Ctx.Le Γ Γ') :
-    SubtypeVDTF D Δ Γ' q v w :=
-  have ⟨_, h⟩ := h.hasHeight
-  (h.transport (Nat.le_refl _) hΓ).erase
-
-theorem SharedDTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v w : Value}
-    (h : SharedDTF D Δ Γ v w) (hΓ : Ctx.Le Γ Γ') : SharedDTF D Δ Γ' v w :=
-  have ⟨_, h⟩ := h.hasHeight
-  (h.transport (Nat.le_refl _) hΓ).erase
-
-theorem SharedVDTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {q : Variance}
-    {v w : Value} (h : SharedVDTF D Δ Γ q v w) (hΓ : Ctx.Le Γ Γ') :
-    SharedVDTF D Δ Γ' q v w :=
-  have ⟨_, h⟩ := h.hasHeight
-  (h.transport (Nat.le_refl _) hΓ).erase
 
 end BorrowCheck.BC
 

@@ -1,0 +1,664 @@
+/-
+  BorrowCheck.BC.Proofs.FnPtrOpen — F-open: inversion of (shared) subtyping between
+  function-pointer types, through `Subtype-Trans` and the loan / `⊥` detours.
+
+  A derivation of `fn<n>(τ⃗) → τ where C ≤ fn<n>(τ⃗') → τ' where C'` may go
+  through arbitrary intermediate types (`Subtype-Trans`), and in particular
+  through loans and `⊥` (`Subtype-MutableLoan-Right`, then
+  `Subtype-MutableLoan-Dead-Left`, …). F-open (`Subtype.fnPtr_open`,
+  `SharedSubtype.fnPtr_open`) recovers the premises of a *single*
+  `Subtype-FnPtr` step, at *every* choice of fresh opening lifetimes `β⃗`.
+
+  Ingredients:
+  * `LftCtx.extend_ctxLe_of_satisfies`: opening a binder is monotone under entailed
+    constraints (`Γ ∪ {β⃗, C₁}` is weakened by `Γ ∪ {β⃗, C₂}` when the latter
+    satisfies `C₁`); this is what composes two `Subtype-FnPtr` steps
+    (`FnPremAt.trans`);
+  * `FnPremAt.rechoose`: the premises at one fresh choice of `β⃗` hold at any other
+    fresh choice (renaming along a permutation);
+  * `Value.fnPeel`: the loans and `⊥` that a derivation from a function pointer
+    (or a shared borrow) may go through, peeled off; `Subtype.fnPeel_transport`
+    shows that every rule preserves a peeled invariant.
+
+  The same transport also inverts `Subtype-SharedBorrow` through `Subtype-Trans`
+  (`Subtype.shrBorrow_open`).
+-/
+module
+
+public import BorrowCheck.BC.Proofs.Subtyping
+public import BorrowCheck.BC.Proofs.HR.Ctx
+public import BorrowCheck.BC.Proofs.Binders
+public import BorrowCheck.BC.Proofs.Equivariance
+
+@[expose] public section
+
+namespace BorrowCheck.BC
+
+/-! ### Opening a binder is monotone under entailed constraints -/
+
+open Classical in
+/-- Killing lifetimes that are dead in a weakening keeps it a weakening. -/
+theorem Ctx.Le.killSet_of_dead {P Γ : LftCtx} {K : Finset Lifetime} (h : Ctx.Le P Γ)
+    (hK : ∀ γ ∈ K, LftDead Γ (some γ)) : Ctx.Le (P.killSet K) Γ := by
+  refine ⟨fun c hc => h.1 c (Finset.mem_filter.mp hc).1, ?_⟩
+  intro x hx
+  by_cases hl : LftLive P x
+  · have hk : ∃ α ∈ K, LftLe P (some x) (some α) := by
+      by_contra hn
+      exact hx (Finset.mem_filter.mpr ⟨hl, hn⟩)
+    obtain ⟨α, hα, hle⟩ := hk
+    exact LftDead.leDead (hK α hα) (h.lftLe hle)
+  · exact h.2 x hl
+
+open Classical in
+/-- **Opening a binder is monotone under entailed constraints.** If the context
+    opened with the constraints `C₂` satisfies `C₁`, it weakens the context
+    opened (at the same lifetimes) with `C₁`. -/
+theorem LftCtx.extend_ctxLe_of_satisfies (Γ : LftCtx) (βs : List Lifetime)
+    {C₁ C₂ : List LftOptConstraint} (hsat : (Γ.extend βs C₂).SatisfiesList C₁) :
+    Ctx.Le (Γ.extend βs C₁) (Γ.extend βs C₂) := by
+  have hpre : Ctx.Le (Γ.extendPre βs C₁) (Γ.extend βs C₂) := by
+    refine ⟨?_, ?_⟩
+    · rintro ⟨u, v⟩ hc
+      rcases LftCtx.mem_extendPre_constraints hc with hc | ⟨⟨c, hcC, hs, hl⟩, -⟩
+      · have hc₂ : (⟨u, v⟩ : LftConstraint) ∈ (Γ.extendPre βs C₂).constraints := by
+          simp only [LftCtx.extendPre, Finset.mem_union]
+          exact Or.inl hc
+        rw [LftCtx.extend_eq_killSet]
+        exact (Ctx.Le.killSet_self _ _).lftLe (LftLe.assum hc₂)
+      · have := hsat c hcC
+        rw [hs, hl] at this
+        exact this
+    · intro x hx
+      refine LftDead.mem ?_
+      intro hx₂
+      rw [LftCtx.extend_eq_killSet] at hx₂
+      have hx₂' := (Finset.mem_filter.mp hx₂).1
+      rw [LftCtx.mem_extendPre_live] at hx₂'
+      exact hx (LftCtx.mem_extendPre_live.mpr hx₂')
+  rw [LftCtx.extend_eq_killSet Γ βs C₁]
+  refine hpre.killSet_of_dead ?_
+  intro γ hγ
+  obtain ⟨-, c, hcC, hs, hd⟩ := LftCtx.mem_extendKilled.mp hγ
+  have hle := hsat c hcC
+  rw [hs] at hle
+  exact LftDead.leDead (hpre.lftDead hd) hle
+
+/-! ### The premises of a function-pointer step -/
+
+section FnPrem
+variable (R : LftCtx → Value → Value → Prop)
+
+/-- The premises of `Subtype-FnPtr` (`R = Subtype ∅`) or of `SharedSubtype-FnPtr`
+    (`R = SharedSubtype`) for `fn<n>(τ⃗) → τ where C ≤ fn<n>(τ⃗') → τ' where C'`, at
+    the opening lifetimes `β⃗`. -/
+def FnPremAt (Γ : LftCtx) (βs : List Lifetime) (C : List LftVarConstraint) (τs : List Value)
+    (τ : Value) (C' : List LftVarConstraint) (τs' : List Value) (τ' : Value) : Prop :=
+  ∃ hlen : τs.length = τs'.length,
+    LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') ∧
+    LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
+    (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).SatisfiesList
+      (LftVarConstraint.openFree (βs.map some) C) ∧
+    (∀ k (hk : k < τs.length),
+      R (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C'))
+        ((τs'[k]'(hlen ▸ hk)).openBody (βs.map some)) (τs[k].openBody (βs.map some))) ∧
+    R (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C'))
+      (τ.openBody (βs.map some)) (τ'.openBody (βs.map some))
+
+/-- The closure properties of the comparison of the components that the
+    function-pointer steps need. -/
+structure FnRelOps : Prop where
+  mono : ∀ {Γ Γ' : LftCtx} {a b : Value}, Ctx.Le Γ Γ' → R Γ a b → R Γ' a b
+  trans : ∀ {Γ : LftCtx} {a b c : Value}, R Γ a b → R Γ b c → R Γ a c
+  rename : ∀ {Γ : LftCtx} {a b : Value} (ρ : Equiv.Perm Lifetime), R Γ a b →
+    R (Γ.substLifetimes ρ) (a.substLifetimes ρ) (b.substLifetimes ρ)
+
+variable {R}
+
+/-- The premises transfer to a weakening of the context. -/
+theorem FnPremAt.mono (hR : FnRelOps R) {Γ Γ₀ : LftCtx} {βs : List Lifetime}
+    {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
+    (hle : Ctx.Le Γ Γ₀) (hβ : ∀ β ∈ βs, β ∉ Γ.live)
+    (h : FnPremAt R Γ βs C τs τ C' τs' τ') : FnPremAt R Γ₀ βs C τs τ C' τs' τ' := by
+  obtain ⟨hlen, hC', hC, hsat, hargs, hret⟩ := h
+  have hext := hle.extend hβ (LftVarConstraint.openFree (βs.map some) C')
+  exact ⟨hlen, hC', hC, fun c hc => hext.lftLe (hsat c hc),
+    fun k hk => hR.mono hext (hargs k hk), hR.mono hext hret⟩
+
+/-- **Composition of two function-pointer steps** opened at the same lifetimes:
+    the context opened with the middle constraints is weakened by the one opened
+    with the target constraints, which satisfies them. -/
+theorem FnPremAt.trans (hR : FnRelOps R) {Γ : LftCtx} {βs : List Lifetime}
+    {C C' C'' : List LftVarConstraint} {τs τs' τs'' : List Value} {τ τ' τ'' : Value}
+    (h₁ : FnPremAt R Γ βs C τs τ C' τs' τ') (h₂ : FnPremAt R Γ βs C' τs' τ' C'' τs'' τ'') :
+    FnPremAt R Γ βs C τs τ C'' τs'' τ'' := by
+  obtain ⟨hlen₁, -, hC₁, hsat₁, hargs₁, hret₁⟩ := h₁
+  obtain ⟨hlen₂, hC''₂, -, hsat₂, hargs₂, hret₂⟩ := h₂
+  have hext := LftCtx.extend_ctxLe_of_satisfies Γ βs hsat₂
+  exact ⟨hlen₁.trans hlen₂, hC''₂, hC₁, fun c hc => hext.lftLe (hsat₁ c hc),
+    fun k hk => hR.trans (hargs₂ k (hlen₁ ▸ hk)) (hR.mono hext (hargs₁ k hk)),
+    hR.trans (hR.mono hext hret₁) hret₂⟩
+
+/-- The premises transfer along a permutation fixing the context and both
+    function pointers (it only moves the opening lifetimes). -/
+theorem FnPremAt.rename (hR : FnRelOps R) {Γ : LftCtx} {βs : List Lifetime} {n : Nat}
+    {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
+    (ρ : Equiv.Perm Lifetime) (hΓ : ∀ x ∈ Γ.lifetimes, ρ x = x)
+    (h₀ : ∀ x ∈ (Value.fnPtr n C τs τ).allLifetimes, ρ x = x)
+    (h₁ : ∀ x ∈ (Value.fnPtr n C' τs' τ').allLifetimes, ρ x = x)
+    (h : FnPremAt R Γ βs C τs τ C' τs' τ') : FnPremAt R Γ (βs.map ρ) C τs τ C' τs' τ' := by
+  obtain ⟨hC₀, hτs₀, hτ₀⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C) (τs := τs)
+    (τ := τ)
+  obtain ⟨hC₁, hτs₁, hτ₁⟩ := Value.allLifetimes_fnPtr_components (n := n) (C := C')
+    (τs := τs') (τ := τ')
+  obtain ⟨hlen, hcl', hcl, hsat, hargs, hret⟩ := h
+  have hext : (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).substLifetimes ρ =
+      Γ.extend (βs.map ρ) (LftVarConstraint.openFree ((βs.map ρ).map some) C') := by
+    rw [LftCtx.extend_substLifetimes, LftVarConstraint.substLifetimes_openFree,
+      LftVarConstraint.substLifetimes_eq_self (fun x hx => h₁ x (hC₁ x hx)),
+      LftCtx.substLifetimes_eq_self ρ hΓ]
+  have hclosed : ∀ C₀ : List LftVarConstraint,
+      (∀ x ∈ LftVarConstraint.lifetimes C₀, ρ x = x) →
+      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀) →
+      LftVarConstraint.Closed (LftVarConstraint.openBody ((βs.map ρ).map some) C₀) := by
+    intro C₀ hfix h
+    rw [← LftVarConstraint.closed_substLifetimes_iff (f := ρ),
+      LftVarConstraint.substLifetimes_openBody,
+      LftVarConstraint.substLifetimes_eq_self hfix] at h
+    exact h
+  have hopen : ∀ x : Value, (∀ y ∈ x.allLifetimes, ρ y = y) →
+      (x.openBody (βs.map some)).substLifetimes ρ = x.openBody ((βs.map ρ).map some) := by
+    intro x hx
+    rw [Value.substLifetimes_openBody, Value.substLifetimes_eq_self hx]
+  refine ⟨hlen, hclosed C' (fun x hx => h₁ x (hC₁ x hx)) hcl',
+    hclosed C (fun x hx => h₀ x (hC₀ x hx)) hcl, ?_, ?_, ?_⟩
+  · intro c hc
+    have hc' : c ∈ LftOptConstraint.substLifetimes ρ
+        (LftVarConstraint.openFree (βs.map some) C) := by
+      rw [LftVarConstraint.substLifetimes_openFree,
+        LftVarConstraint.substLifetimes_eq_self (fun x hx => h₀ x (hC₀ x hx))]
+      exact hc
+    obtain ⟨c₀, hc₀, rfl⟩ := LftOptConstraint.mem_substLifetimes.mp hc'
+    rw [← hext]
+    exact LftLe.substLifetimes ρ (hsat c₀ hc₀)
+  · intro k hk
+    have h := hR.rename ρ (hargs k hk)
+    rw [hext, hopen _ (fun y hy => h₁ y (hτs₁ _ (List.getElem_mem (hlen ▸ hk)) y hy)),
+      hopen _ (fun y hy => h₀ y (hτs₀ _ (List.getElem_mem hk) y hy))] at h
+    exact h
+  · have h := hR.rename ρ hret
+    rw [hext, hopen _ (fun y hy => h₀ y (hτ₀ y hy)), hopen _ (fun y hy => h₁ y (hτ₁ y hy))] at h
+    exact h
+
+/-- **Re-choosing the opening lifetimes.** The premises at one fresh choice of
+    lifetimes hold at any other fresh choice. -/
+theorem FnPremAt.rechoose (hR : FnRelOps R) {Γ : LftCtx} {βs βs' : List Lifetime} {n : Nat}
+    {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
+    {X : Finset Lifetime}
+    (hX : Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
+      (Value.fnPtr n C' τs' τ').allLifetimes ⊆ X)
+    (hβ : Fresh n βs X) (hβ' : Fresh n βs' X)
+    (h : FnPremAt R Γ βs C τs τ C' τs' τ') : FnPremAt R Γ βs' C τs τ C' τs' τ' := by
+  obtain ⟨ρ, hmap, hfix⟩ := hβ.exists_perm hβ'
+  have h' := h.rename hR (n := n) ρ (fun x hx => hfix x (hX (by simp [hx])))
+    (fun x hx => hfix x (hX (by simp [hx]))) (fun x hx => hfix x (hX (by simp [hx])))
+  rwa [hmap] at h'
+
+/-- The (opened) premises of a function-pointer comparison, at *every* fresh
+    choice of opening lifetimes. -/
+def FnRel (R : LftCtx → Value → Value → Prop) (Γ : LftCtx) (f g : Value) : Prop :=
+  ∃ (n : Nat) (C C' : List LftVarConstraint) (τs τs' : List Value) (τ τ' : Value),
+    f = .fnPtr n C τs τ ∧ g = .fnPtr n C' τs' τ' ∧
+    ∀ βs, Fresh n βs (Γ.lifetimes ∪ f.allLifetimes ∪ g.allLifetimes) →
+      FnPremAt R Γ βs C τs τ C' τs' τ'
+
+/-- The premises at one fresh choice give them at every fresh choice. -/
+theorem FnRel.of_at (hR : FnRelOps R) {Γ : LftCtx} {βs : List Lifetime} {n : Nat}
+    {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
+    (hβ : Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
+      (Value.fnPtr n C' τs' τ').allLifetimes))
+    (h : FnPremAt R Γ βs C τs τ C' τs' τ') :
+    FnRel R Γ (.fnPtr n C τs τ) (.fnPtr n C' τs' τ') :=
+  ⟨n, C, C', τs, τs', τ, τ', rfl, rfl, fun _ hβ' => h.rechoose hR (subset_refl _) hβ hβ'⟩
+
+/-- Unfolding `FnRel` at given function pointers. -/
+theorem FnRel.inv {Γ : LftCtx} {n n' : Nat} {C C' : List LftVarConstraint}
+    {τs τs' : List Value} {τ τ' : Value}
+    (h : FnRel R Γ (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ')) :
+    n = n' ∧ ∀ βs, Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
+      (Value.fnPtr n' C' τs' τ').allLifetimes) → FnPremAt R Γ βs C τs τ C' τs' τ' := by
+  obtain ⟨m, D₀, D₁, us, us', u, u', h₀, h₁, h⟩ := h
+  simp only [Value.fnPtr.injEq] at h₀ h₁
+  obtain ⟨rfl, rfl, rfl, rfl⟩ := h₀
+  obtain ⟨rfl, rfl, rfl, rfl⟩ := h₁
+  exact ⟨rfl, h⟩
+
+/-- `FnRel` transfers to a weakening of the context. -/
+theorem FnRel.mono (hR : FnRelOps R) {Γ Γ₀ : LftCtx} {f g : Value} (hle : Ctx.Le Γ Γ₀)
+    (h : FnRel R Γ f g) : FnRel R Γ₀ f g := by
+  obtain ⟨n, C, C', τs, τs', τ, τ', rfl, rfl, h⟩ := h
+  refine ⟨n, C, C', τs, τs', τ, τ', rfl, rfl, fun βs hβ => ?_⟩
+  obtain ⟨γs, hγ⟩ := Fresh.exists (Γ.lifetimes ∪ Γ₀.lifetimes ∪
+    (Value.fnPtr n C τs τ).allLifetimes ∪ (Value.fnPtr n C' τs' τ').allLifetimes) n
+  have h₁ := h γs (hγ.mono (by intro x; simp only [Finset.mem_union]; tauto))
+  have h₂ := h₁.mono hR hle (fun β hβ' hl => hγ.not_mem hβ' (by
+    simp [LftCtx.lifetimes, hl]))
+  exact h₂.rechoose hR (X := Γ₀.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
+    (Value.fnPtr n C' τs' τ').allLifetimes) (subset_refl _)
+    (hγ.mono (by intro x; simp only [Finset.mem_union]; tauto)) hβ
+
+/-- `FnRel` is transitive. -/
+theorem FnRel.trans (hR : FnRelOps R) {Γ : LftCtx} {f g h : Value}
+    (h₁ : FnRel R Γ f g) (h₂ : FnRel R Γ g h) : FnRel R Γ f h := by
+  obtain ⟨n, C, C', τs, τs', τ, τ', rfl, rfl, h₁⟩ := h₁
+  obtain ⟨n', D, D', us, us', u, u', he, rfl, h₂⟩ := h₂
+  simp only [Value.fnPtr.injEq] at he
+  obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+  refine ⟨n, C, D', τs, us', τ, u', rfl, rfl, fun βs hβ => ?_⟩
+  obtain ⟨γs, hγ⟩ := Fresh.exists (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
+    (Value.fnPtr n C' τs' τ').allLifetimes ∪ (Value.fnPtr n D' us' u').allLifetimes) n
+  have k₁ := h₁ γs (hγ.mono (by intro x; simp only [Finset.mem_union]; tauto))
+  have k₂ := h₂ γs (hγ.mono (by intro x; simp only [Finset.mem_union]; tauto))
+  exact (k₁.trans hR k₂).rechoose hR (subset_refl _)
+    (hγ.mono (by intro x; simp only [Finset.mem_union]; tauto)) hβ
+
+end FnPrem
+
+/-! ### Peeling the loans and `⊥` a derivation may go through -/
+
+/-- `v.fnPeel P Γ`: the function pointer or shared borrow reached from `v` by
+    peeling the mutable, shared and reserved loans satisfies `P`, in the context
+    killed at the lifetimes of the mutable and reserved loans peeled; trivially
+    true at `⊥`, false at any other value. These are the values a derivation
+    from a function pointer (or from a shared borrow) can go through. -/
+def Value.fnPeel (P : LftCtx → Value → Prop) : LftCtx → Value → Prop
+  | Γ, .fnPtr n C τs τ => P Γ (.fnPtr n C τs τ)
+  | Γ, .shrBorrow α τ => P Γ (.shrBorrow α τ)
+  | Γ, .mutLoan α τ => Value.fnPeel P (Γ.kill (LftVar.toFree? α)) τ
+  | Γ, .shrLoan _ τ => Value.fnPeel P Γ τ
+  | Γ, .resLoan _ _ _ β τ => Value.fnPeel P (Γ.kill (LftVar.toFree? β)) τ
+  | _, .bot _ => True
+  | _, _ => False
+
+/-- Peeling is monotone in the context, when `P` is. -/
+theorem Value.fnPeel_mono {P : LftCtx → Value → Prop}
+    (hP : ∀ (Γ Γ' : LftCtx) (v : Value), Ctx.Le Γ Γ' → P Γ v → P Γ' v) :
+    ∀ (v : Value) {Γ Γ' : LftCtx}, Ctx.Le Γ Γ' → v.fnPeel P Γ → v.fnPeel P Γ'
+  | .fnPtr .., _, _, h, hp => hP _ _ _ h hp
+  | .shrBorrow .., _, _, h, hp => hP _ _ _ h hp
+  | .mutLoan _ τ, _, _, h, hp => Value.fnPeel_mono hP τ (h.kill _) hp
+  | .shrLoan _ τ, _, _, h, hp => Value.fnPeel_mono hP τ h hp
+  | .resLoan _ _ _ _ τ, _, _, h, hp => Value.fnPeel_mono hP τ (h.kill _) hp
+  | .bot _, _, _, _, _ => trivial
+  | .lit _, _, _, _, hp => hp
+  | .var _, _, _, _, hp => hp
+  | .tuple _, _, _, _, hp => hp
+  | .mutBorrow .., _, _, _, hp => hp
+  | .resBorrow .., _, _, _, hp => hp
+  | .box _, _, _, _, hp => hp
+  | .adt .., _, _, _, hp => hp
+  | .cons .., _, _, _, hp => hp
+  | .symbolic .., _, _, _, hp => hp
+  | .ifThenElse .., _, _, _, hp => hp
+
+/-- The comparison of the components of `Subtype-FnPtr`. -/
+abbrev SubR (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value → Value → Prop :=
+  fun Γ a b => Subtype D Δ Γ ∅ a b
+
+theorem SubR.ops (D : DeclCtx) (Δ : TyVarCtx) : FnRelOps (SubR D Δ) where
+  mono h hs := hs.mono h
+  trans h₁ h₂ := .transRule h₁ h₂
+  rename ρ h := by
+    have := (subtypeBlock_substLifetimes (D := D) (Δ := Δ)).2.1 h (σ := ρ)
+    rwa [Finset.image_empty] at this
+
+/-- The comparison of the components of `SharedSubtype-FnPtr`. -/
+abbrev SharedR (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value → Value → Prop :=
+  SharedSubtype D Δ
+
+theorem SharedR.ops (D : DeclCtx) (Δ : TyVarCtx) : FnRelOps (SharedR D Δ) where
+  mono h hs := hs.mono h
+  trans h₁ h₂ := .transRule h₁ h₂
+  rename ρ h := (subtypeBlock_substLifetimes (D := D) (Δ := Δ)).1 h (σ := ρ)
+
+/-- **Transport of a peeled invariant along subtyping.** If `P` is monotone in
+    the context and preserved by the `Subtype-FnPtr` and `Subtype-SharedBorrow`
+    steps, then every subtyping derivation preserves `fnPeel P`, in every
+    weakening of its context. -/
+theorem Subtype.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {P : LftCtx → Value → Prop}
+    (hP : ∀ {Γ Γ' : LftCtx} {v : Value}, Ctx.Le Γ Γ' → P Γ v → P Γ' v)
+    (hFn : ∀ {Γ : LftCtx} {f g : Value}, FnRel (SubR D Δ) Γ f g → P Γ f → P Γ g)
+    (hShr : ∀ {Γ : LftCtx} {α β : Option Lifetime} {τ τ' : Value}, LftGe Γ α β →
+      SharedSubtype D Δ Γ τ τ' → P Γ (.shrBorrow α τ) → P Γ (.shrBorrow β τ'))
+    {Γ : LftCtx} {Α : LftSet} {m b : Value} (h : Subtype D Δ Γ Α m b) :
+    ∀ Γ₀, Ctx.Le Γ Γ₀ → m.fnPeel P Γ₀ → b.fnPeel P Γ₀ := by
+  refine @Subtype.rec D Δ
+      (fun _ _ _ _ => True)
+      (fun _ _ _ _ _ => True)
+      (fun Γ _ m b _ => ∀ Γ₀, Ctx.Le Γ Γ₀ → m.fnPeel P Γ₀ → b.fnPeel P Γ₀)
+      (fun _ _ _ _ _ => True)
+      (fun _ _ _ _ _ => True)
+      ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
+      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
+      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
+      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
+      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
+      ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
+      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
+      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
+      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
+      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
+      ?fSymbolic ?fIfThenElse Γ Α m b h
+  case sRefl | sTransRule | sLiteralValue | sMutBorrow | sShrBorrow | sMutLoan | sShrLoan
+    | sResBorrow | sResBorrowActivate | sResBorrowRight | sResLoan | sResLoanActivate
+    | sResLoanDeadRight | sBox | sTuple | sBot | sMutLoanDeadLeft | sShrLoanLeft
+    | sMutLoanRight | sShrLoanRight | sAdt | sCons | sConsAdt | sAdtStruct | sFnPtr
+    | sSymbolicElim | sSymbolicSubtype | sIfThenElse | sCovariant | sContravariant
+    | sInvariant | covariant | contravariant | invariant =>
+      intros; trivial
+  case fVar | fBox | fTuple | fLit | fMutBorrow | fShrBorrow | fMutLoan | fShrLoan
+    | fResBorrow | fResLoan | fAdt | fCons | fStruct | fBot | fFnPtr | fSymbolic
+    | fIfThenElse =>
+      intros; trivial
+  case refl =>
+      intros; rename_i he _ _ hp
+      subst he; exact hp
+  case transRule =>
+      intros; rename_i ih₀ ih₁ Γ₀ hle hp
+      exact ih₁ Γ₀ hle (ih₀ Γ₀ hle hp)
+  case literalValue | mutBorrow | resBorrow | resBorrowActivate | resBorrowRight | box
+    | tuple | adt | cons | consAdt | adtStruct | symbolicElim | symbolicSubtype
+    | ifThenElse =>
+      intros; rename_i hp
+      subst_vars
+      exact hp.elim
+  case shrBorrow =>
+      intros; rename_i he₀ he₁ hle hs _ Γ₀ hΓ hp
+      subst he₀ he₁
+      exact hShr (hΓ.lftLe hle) (hs.mono hΓ) hp
+  case mutLoan =>
+      intros; rename_i he₀ he₁ hle _ ih Γ₀ hΓ hp
+      subst he₀ he₁
+      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hp ⊢
+      exact Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _ (Ctx.Le.kill_le (hΓ.lftLe hle))
+        (ih _ (hΓ.trans (Ctx.Le.kill_self _ _)) hp)
+  case resLoan =>
+      intros; rename_i he₀ he₁ _ hle _ _ _ _ _ ihf Γ₀ hΓ hp
+      subst he₀ he₁
+      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hp ⊢
+      exact Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _ (Ctx.Le.kill_le (hΓ.lftLe hle))
+        (ihf _ (hΓ.trans (Ctx.Le.kill_self _ _)) hp)
+  case shrLoan =>
+      intros; rename_i he₀ he₁ _ _ ih Γ₀ hΓ hp
+      subst he₀ he₁
+      exact ih _ hΓ hp
+  case resLoanActivate =>
+      intros; rename_i he₀ he₁ _ _ _ _ _ _ hp
+      subst he₀ he₁
+      exact hp
+  case resLoanDeadRight =>
+      intros; rename_i he₀ he₁ _ _ _ _ _ hp
+      subst he₀ he₁
+      exact hp
+  case shrLoanSubsumed =>
+      intros; rename_i he₀ he₁ _ _ _ ih Γ₀ hΓ hp
+      subst he₀ he₁
+      exact ih _ hΓ hp
+  case bot =>
+      intros; rename_i he₀ he₁ _ _ _ _ _ _
+      subst he₁
+      trivial
+  case mutLoanDeadLeft =>
+      intros; rename_i he₀ he₁ hd _ ih Γ₀ hΓ hp
+      subst he₀ he₁
+      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hp
+      exact ih _ hΓ (Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _ (Ctx.Le.kill_dead (hΓ.lftDead hd)) hp)
+  case shrLoanDeadLeft =>
+      intros; rename_i he₀ he₁ _ _ ih Γ₀ hΓ hp
+      subst he₀ he₁
+      exact ih _ hΓ hp
+  case mutLoanRight =>
+      intros; rename_i he₀ he₁ _ _ ih _ Γ₀ hΓ hp
+      subst he₀ he₁
+      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
+      exact ih _ (hΓ.kill _) (Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _ (Ctx.Le.kill_self _ _) hp)
+  case mutLoanSame =>
+      intros; rename_i he₀ he₁ _ ih Γ₀ hΓ hp
+      subst he₀ he₁
+      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
+      exact Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _ (Ctx.Le.kill_self _ _) (ih _ hΓ hp)
+  case shrLoanRight =>
+      intros; rename_i he₀ he₁ _ ih Γ₀ hΓ hp
+      subst he₀ he₁
+      exact ih _ hΓ hp
+  case fnPtr =>
+      intro Γ Γ' Α v₀ v₁ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen hfr hC' hΓ' hC hsat hargs hret
+        _ _ Γ₀ hΓ hp
+      subst hv₀ hv₁ hΓ'
+      exact hFn ((FnRel.of_at (SubR.ops D Δ) hfr ⟨hlen, hC', hC, hsat, hargs, hret⟩).mono
+        (SubR.ops D Δ) hΓ) hp
+
+/-- **Transport of a peeled invariant along shared subtyping** (the shared
+    counterpart of `Subtype.fnPeel_transport`). -/
+theorem SharedSubtype.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx}
+    {P : LftCtx → Value → Prop}
+    (hP : ∀ {Γ Γ' : LftCtx} {v : Value}, Ctx.Le Γ Γ' → P Γ v → P Γ' v)
+    (hFn : ∀ {Γ : LftCtx} {f g : Value}, FnRel (SharedR D Δ) Γ f g → P Γ f → P Γ g)
+    (hShr : ∀ {Γ : LftCtx} {α β : Option Lifetime} {τ τ' : Value}, LftGe Γ α β →
+      SharedSubtype D Δ Γ τ τ' → P Γ (.shrBorrow α τ) → P Γ (.shrBorrow β τ'))
+    {Γ : LftCtx} {m b : Value} (h : SharedSubtype D Δ Γ m b) :
+    ∀ Γ₀, Ctx.Le Γ Γ₀ → m.fnPeel P Γ₀ → b.fnPeel P Γ₀ := by
+  refine @SharedSubtype.rec D Δ
+      (fun Γ m b _ => ∀ Γ₀, Ctx.Le Γ Γ₀ → m.fnPeel P Γ₀ → b.fnPeel P Γ₀)
+      (fun _ _ _ _ _ => True)
+      (fun _ _ _ _ _ => True)
+      (fun _ _ _ _ _ => True)
+      (fun _ _ _ _ _ => True)
+      ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
+      ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
+      ?sResLoanDeadRight ?sBox ?sTuple ?sBot ?sMutLoanDeadLeft ?sShrLoanLeft
+      ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr
+      ?sSymbolicElim ?sSymbolicSubtype ?sIfThenElse ?sCovariant ?sContravariant
+      ?sInvariant ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan
+      ?shrLoan ?resBorrow ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate
+      ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
+      ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+      ?contravariant ?invariant ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
+      ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
+      ?fSymbolic ?fIfThenElse Γ m b h
+  case refl | transRule | literalValue | mutBorrow | shrBorrow | mutLoan | shrLoan
+    | resBorrow | resBorrowActivate | resBorrowRight | resLoan | resLoanActivate
+    | resLoanDeadRight | shrLoanSubsumed | box | tuple | bot | mutLoanDeadLeft
+    | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight | adt | cons | consAdt
+    | adtStruct | fnPtr | symbolicElim | symbolicSubtype | ifThenElse | covariant
+    | contravariant | invariant | sCovariant | sContravariant | sInvariant =>
+      intros; trivial
+  case fVar | fBox | fTuple | fLit | fMutBorrow | fShrBorrow | fMutLoan | fShrLoan
+    | fResBorrow | fResLoan | fAdt | fCons | fStruct | fBot | fFnPtr | fSymbolic
+    | fIfThenElse =>
+      intros; trivial
+  case sRefl =>
+      intros; rename_i he _ _ hp
+      subst he; exact hp
+  case sTransRule =>
+      intros; rename_i ih₀ ih₁ Γ₀ hle hp
+      exact ih₁ Γ₀ hle (ih₀ Γ₀ hle hp)
+  case sLiteralValue | sMutBorrow | sResBorrow | sResBorrowActivate | sResBorrowRight
+    | sBox | sTuple | sAdt | sCons | sConsAdt | sAdtStruct | sSymbolicElim
+    | sSymbolicSubtype | sIfThenElse =>
+      intros; rename_i hp
+      subst_vars
+      exact hp.elim
+  case sShrBorrow =>
+      intros; rename_i he₀ he₁ hle hs _ Γ₀ hΓ hp
+      subst he₀ he₁
+      exact hShr (hΓ.lftLe hle) (hs.mono hΓ) hp
+  case sMutLoan =>
+      intros; rename_i he₀ he₁ hle _ ih Γ₀ hΓ hp
+      subst he₀ he₁
+      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hp ⊢
+      exact Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
+        (Ctx.Le.kill_le (hΓ.lftLe hle)) (ih _ (hΓ.trans (Ctx.Le.kill_self _ _)) hp)
+  case sResLoan =>
+      intros; rename_i he₀ he₁ _ hle _ _ _ _ ihf Γ₀ hΓ hp
+      subst he₀ he₁
+      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hp ⊢
+      exact Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
+        (Ctx.Le.kill_le (hΓ.lftLe hle)) (ihf _ (hΓ.trans (Ctx.Le.kill_self _ _)) hp)
+  case sShrLoan =>
+      intros; rename_i he₀ he₁ _ ih Γ₀ hΓ hp
+      subst he₀ he₁
+      exact ih _ hΓ hp
+  case sResLoanActivate =>
+      intros; rename_i he₀ he₁ _ _ _ _ _ hp
+      subst he₀ he₁
+      exact hp
+  case sResLoanDeadRight =>
+      intros; rename_i he₀ he₁ _ _ _ _ _ hp
+      subst he₀ he₁
+      exact hp
+  case sBot =>
+      intros; rename_i he₀ he₁ _ _ _ _
+      subst he₁
+      trivial
+  case sMutLoanDeadLeft =>
+      intros; rename_i he₀ he₁ hd _ ih Γ₀ hΓ hp
+      subst he₀ he₁
+      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt] at hp
+      exact ih _ hΓ (Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
+        (Ctx.Le.kill_dead (hΓ.lftDead hd)) hp)
+  case sShrLoanLeft =>
+      intros; rename_i he₀ he₁ _ ih Γ₀ hΓ hp
+      subst he₀ he₁
+      exact ih _ hΓ hp
+  case sMutLoanRight =>
+      intros; rename_i he₀ he₁ _ ih Γ₀ hΓ hp
+      subst he₀ he₁
+      simp only [Value.fnPeel, LftVar.monadLift_eq_ofOpt, LftVar.toFree?_ofOpt]
+      exact ih _ (hΓ.kill _) (Value.fnPeel_mono (P := P) (fun _ _ _ h hp => hP h hp) _
+        (Ctx.Le.kill_self _ _) hp)
+  case sShrLoanRight =>
+      intros; rename_i he₀ he₁ _ ih Γ₀ hΓ hp
+      subst he₀ he₁
+      exact ih _ hΓ hp
+  case sFnPtr =>
+      intro Γ Γ' v₀ v₁ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen hfr hC' hΓ' hC hsat hargs hret
+        _ _ Γ₀ hΓ hp
+      subst hv₀ hv₁ hΓ'
+      exact hFn ((FnRel.of_at (SharedR.ops D Δ) hfr ⟨hlen, hC', hC, hsat, hargs, hret⟩).mono
+        (SharedR.ops D Δ) hΓ) hp
+
+/-! ### F-open -/
+
+/-- The invariant of F-open: the reached function pointer is the source, or is
+    related to it by the opened premises of one function-pointer step. -/
+private def fnOpenInv (R : LftCtx → Value → Value → Prop) (f : Value) :
+    LftCtx → Value → Prop :=
+  fun Γ g => f = g ∨ FnRel R Γ f g
+
+private theorem fnOpenInv.mono {R : LftCtx → Value → Value → Prop} (hR : FnRelOps R)
+    {f : Value} {Γ Γ' : LftCtx} {g : Value} (hle : Ctx.Le Γ Γ') (h : fnOpenInv R f Γ g) :
+    fnOpenInv R f Γ' g :=
+  h.imp_right (fun h => h.mono hR hle)
+
+private theorem fnOpenInv.step {R : LftCtx → Value → Value → Prop} (hR : FnRelOps R)
+    {f : Value} {Γ : LftCtx} {g h : Value} (hgh : FnRel R Γ g h) (h₀ : fnOpenInv R f Γ g) :
+    fnOpenInv R f Γ h := by
+  rcases h₀ with rfl | h₀
+  · exact Or.inr hgh
+  · exact Or.inr (h₀.trans hR hgh)
+
+private theorem fnOpenInv.not_shrBorrow {R : LftCtx → Value → Value → Prop}
+    {n : Nat} {C : List LftVarConstraint} {τs : List Value} {τ : Value} {Γ : LftCtx}
+    {α : Option LftVar} {τ' : Value} :
+    ¬ fnOpenInv R (.fnPtr n C τs τ) Γ (.shrBorrow α τ') := by
+  rintro (h | ⟨_, _, _, _, _, _, _, -, h, -⟩) <;> cases h
+
+/-- **F-open.** A subtyping between two function-pointer types — possibly through
+    `Subtype-Trans` and loans or `⊥` — is either reflexive, or gives the opened
+    premises of a single `Subtype-FnPtr` step at *every* fresh choice of opening
+    lifetimes. -/
+theorem Subtype.fnPtr_open {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
+    (h : Subtype D Δ Γ Α (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ')) :
+    Value.fnPtr n C τs τ = .fnPtr n' C' τs' τ' ∨
+      FnRel (SubR D Δ) Γ (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ') := by
+  have := Subtype.fnPeel_transport (P := fnOpenInv (SubR D Δ) (.fnPtr n C τs τ))
+    (fun hle h => fnOpenInv.mono (SubR.ops D Δ) hle h)
+    (fun hgh h => fnOpenInv.step (SubR.ops D Δ) hgh h)
+    (fun _ _ h => absurd h fnOpenInv.not_shrBorrow) h Γ (Ctx.Le.refl Γ) (Or.inl rfl)
+  exact this
+
+/-- **F-open** for shared subtyping. -/
+theorem SharedSubtype.fnPtr_open {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
+    (h : SharedSubtype D Δ Γ (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ')) :
+    Value.fnPtr n C τs τ = .fnPtr n' C' τs' τ' ∨
+      FnRel (SharedR D Δ) Γ (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ') := by
+  have := SharedSubtype.fnPeel_transport (P := fnOpenInv (SharedR D Δ) (.fnPtr n C τs τ))
+    (fun hle h => fnOpenInv.mono (SharedR.ops D Δ) hle h)
+    (fun hgh h => fnOpenInv.step (SharedR.ops D Δ) hgh h)
+    (fun _ _ h => absurd h fnOpenInv.not_shrBorrow) h Γ (Ctx.Le.refl Γ) (Or.inl rfl)
+  exact this
+
+/-- F-open, unfolded: the premises at any fresh choice of opening lifetimes. -/
+theorem Subtype.fnPtr_open_at {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
+    (h : Subtype D Δ Γ Α (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ')) :
+    Value.fnPtr n C τs τ = .fnPtr n' C' τs' τ' ∨
+      (n = n' ∧ ∀ βs, Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
+        (Value.fnPtr n' C' τs' τ').allLifetimes) →
+        FnPremAt (SubR D Δ) Γ βs C τs τ C' τs' τ') :=
+  (Subtype.fnPtr_open h).imp_right FnRel.inv
+
+/-- Shared F-open, unfolded. -/
+theorem SharedSubtype.fnPtr_open_at {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value}
+    (h : SharedSubtype D Δ Γ (.fnPtr n C τs τ) (.fnPtr n' C' τs' τ')) :
+    Value.fnPtr n C τs τ = .fnPtr n' C' τs' τ' ∨
+      (n = n' ∧ ∀ βs, Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
+        (Value.fnPtr n' C' τs' τ').allLifetimes) →
+        FnPremAt (SharedR D Δ) Γ βs C τs τ C' τs' τ') :=
+  (SharedSubtype.fnPtr_open h).imp_right FnRel.inv
+
+/-! ### Inverting `Subtype-SharedBorrow` through `Subtype-Trans` -/
+
+/-- The invariant of the shared-borrow inversion. -/
+private def shrOpenInv (D : DeclCtx) (Δ : TyVarCtx) (α : Option Lifetime) (τ : Value) :
+    LftCtx → Value → Prop :=
+  fun Γ g => ∃ (β : Option Lifetime) (τ' : Value),
+    g = .shrBorrow β τ' ∧ LftGe Γ α β ∧ SharedSubtype D Δ Γ τ τ'
+
+private theorem shrOpenInv.not_fnPtr {D : DeclCtx} {Δ : TyVarCtx} {α : Option Lifetime}
+    {τ : Value} {Γ : LftCtx} {f g : Value} (hf : FnRel (SubR D Δ) Γ f g) :
+    ¬ shrOpenInv D Δ α τ Γ f := by
+  obtain ⟨_, _, _, _, _, _, _, rfl, -, -⟩ := hf
+  rintro ⟨_, _, h, -⟩
+  cases h
+
+/-- **Inversion of `Subtype-SharedBorrow`.** A subtyping between two shared
+    borrows — possibly through `Subtype-Trans` and loans or `⊥` — orders their
+    lifetimes and relates their pointees by shared subtyping. -/
+theorem Subtype.shrBorrow_open {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {α β : Option Lifetime} {τ τ' : Value}
+    (h : Subtype D Δ Γ Α (.shrBorrow α τ) (.shrBorrow β τ')) :
+    LftGe Γ α β ∧ SharedSubtype D Δ Γ τ τ' := by
+  have := Subtype.fnPeel_transport (P := shrOpenInv D Δ α τ)
+    (fun hle ⟨β, τ', he, hl, hs⟩ => ⟨β, τ', he, hle.lftLe hl, hs.mono hle⟩)
+    (fun hfg hf => absurd hf (shrOpenInv.not_fnPtr hfg))
+    (fun hl hs ⟨β₀, τ₀, he, hl₀, hs₀⟩ => by
+      simp only [Value.shrBorrow.injEq, LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at he
+      obtain ⟨rfl, rfl⟩ := he
+      exact ⟨_, _, rfl, .trans hl hl₀, .transRule hs₀ hs⟩)
+    h Γ (Ctx.Le.refl Γ) ⟨α, τ, rfl, .refl rfl, .refl rfl⟩
+  obtain ⟨β₀, τ₀, he, hl, hs⟩ := this
+  simp only [Value.shrBorrow.injEq, LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at he
+  obtain ⟨rfl, rfl⟩ := he
+  exact ⟨hl, hs⟩
+
+end BorrowCheck.BC
+
+end

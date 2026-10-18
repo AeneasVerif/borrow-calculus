@@ -9,11 +9,14 @@ public import BorrowCheck.BC.Proofs.SigRename
 /-!
 # Forgettability under a fresh lifetime placed below the live ones
 
-A lifetime `γ` fresh for `Γ` and absent from the opened constraints `C` does not
-interact with the extension `Γ.extend βs C`: placing `γ` below every live lifetime
-of `Γ` (`LftCtx.freshBelow`) before extending only adds orderings whose lower end is
-`γ`. Forgettability of a type not mentioning `γ` therefore carries over from
-`Γ.extend βs C` to `(Γ.freshBelow γ).extend βs C` (`Forgettable.extend_freshBelow`).
+The γ-clause of the LLBCα function-pointer invariant checks forget clauses in the
+extension `Γ.extend βs C` by the opened constraints, with a fresh `γ` then placed below
+every live lifetime (`LftCtx.freshBelow`). This file collects the forgettability
+transports for such contexts: adding `γ` (`Forgettable.freshBelow`), changing the
+context below `γ` (`Forgettable.freshBelow_keep`), adding a live sink before the
+extension (`LftCtx.extend_addSink_rel`, `Forgettable.extend_addSink`), and re-choosing
+the opened lifetimes (`Forgettable.extend_rechoose`,
+`Forgettable.extend_freshBelow_rechoose`).
 -/
 
 namespace BorrowCheck.BC
@@ -94,170 +97,6 @@ theorem Value.lftsSat_ne_free_iff {a : Lifetime} :
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Value.LftsSat, Value.lifetimes, Finset.mem_union, not_or, ih₀, ih₁]
 
-/-- Below a lifetime at which no stored constraint ends, only itself and dead
-    lifetimes lie. -/
-theorem LftLe.eq_or_dead_of_not_longer {Γ : LftCtx} {γ : Lifetime}
-    (hγ : ∀ c ∈ Γ.constraints, c.longer ≠ γ) {a b : Option Lifetime} (h : LftLe Γ a b) :
-    b = some γ → a = some γ ∨ LftDead Γ a := by
-  induction h with
-  | refl he => intro hb; exact Or.inl (he.trans hb)
-  | assum hc =>
-      intro hb
-      injection hb with hb
-      exact absurd hb (hγ _ hc)
-  | trans h₁ _ ih₁ ih₂ =>
-      intro hb
-      rcases ih₂ hb with hm | hd
-      · exact ih₁ hm
-      · exact Or.inr (hd.leDead h₁)
-  | deadLe hd => intro _; exact Or.inr hd
-
-/-- An ordering survives dropping the stored constraints whose shorter end is `γ`,
-    a lifetime at which no stored constraint ends, unless its lower end is `γ` or
-    dead. -/
-theorem LftLe.dead_or_of_constraints_except {Γ Γ' : LftCtx} {γ : Lifetime}
-    (hsub : ∀ c ∈ Γ'.constraints, c ∈ Γ.constraints ∨ c.shorter = γ)
-    (hnl : ∀ c ∈ Γ'.constraints, c.longer ≠ γ)
-    {a b : Option Lifetime} (h : LftLe Γ' a b) :
-    a = some γ ∨ LftDead Γ' a ∨ LftLe Γ a b := by
-  induction h with
-  | refl he => exact Or.inr (Or.inr (.refl he))
-  | assum hc =>
-      rcases hsub _ hc with hc | hs
-      · exact Or.inr (Or.inr (.assum hc))
-      · exact Or.inl (congrArg some hs)
-  | deadLe hd => exact Or.inr (Or.inl hd)
-  | trans h₁ _ ih₁ ih₂ =>
-      rcases ih₁ with ha | hd | h₁'
-      · exact Or.inl ha
-      · exact Or.inr (Or.inl hd)
-      · rcases ih₂ with hm | hd | h₂'
-        · exact (LftLe.eq_or_dead_of_not_longer hnl h₁ hm).imp id Or.inl
-        · exact Or.inr (Or.inl (hd.leDead h₁))
-        · exact Or.inr (Or.inr (.trans h₁' h₂'))
-
-open Classical in
-/-- **Forgettability survives placing a fresh lifetime below the live ones before
-    an extension.** `γ`, fresh for `Γ`, not opened, absent from the constraints `C`
-    and from `τ`, only adds orderings whose lower end is `γ`. -/
-theorem Forgettable.extend_freshBelow {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {γ : Lifetime} {βs : List Lifetime} {C : List LftOptConstraint}
-    {inside : Bool} {τ : Value}
-    (hγΓ : γ ∉ Γ.live) (hγβ : γ ∉ βs)
-    (hγC : ∀ c ∈ C, c.shorter ≠ some γ ∧ c.longer ≠ some γ)
-    (hτγ : γ ∉ τ.lifetimes) (hw : τ.WellFormedL D Δ) (hc : τ.Closed)
-    (h : Forgettable D Δ (Γ.extend βs C) ∅ inside τ) :
-    Forgettable D Δ ((Γ.freshBelow γ).extend βs C) ∅ inside τ := by
-  have hlive : ∀ x, x ∈ ((Γ.freshBelow γ).extendPre βs C).live ↔
-      x = γ ∨ x ∈ (Γ.extendPre βs C).live := by
-    intro x
-    rw [LftCtx.mem_extendPre_live, LftCtx.mem_extendPre_live]
-    change x ∈ insert γ Γ.live ∨ x ∈ βs ↔ _
-    rw [Finset.mem_insert]
-    tauto
-  have hγA : γ ∉ (Γ.extendPre βs C).live := by
-    rw [LftCtx.mem_extendPre_live]
-    rintro (h | h)
-    · exact hγΓ h
-    · exact hγβ h
-  have hAB : (Γ.extendPre βs C).constraints ⊆ ((Γ.freshBelow γ).extendPre βs C).constraints := by
-    rintro ⟨u, v⟩ hc
-    rcases LftCtx.mem_extendPre_constraints hc with hc | ⟨⟨c, hcC, hu, hv⟩, hul, hvl⟩
-    · exact Finset.mem_union_left _ (Finset.mem_union_left _ hc)
-    · exact LftCtx.mem_extendPre_constraints_of hcC hu hv ((hlive u).mpr (Or.inr hul))
-        ((hlive v).mpr (Or.inr hvl))
-  have hBA : ∀ c ∈ ((Γ.freshBelow γ).extendPre βs C).constraints,
-      c ∈ (Γ.extendPre βs C).constraints ∨ c.shorter = γ := by
-    rintro ⟨u, v⟩ hc
-    rcases LftCtx.mem_extendPre_constraints hc with hc | ⟨⟨c, hcC, hu, hv⟩, hul, hvl⟩
-    · rcases Finset.mem_union.mp hc with hc | hc
-      · exact Or.inl (Finset.mem_union_left _ hc)
-      · obtain ⟨l, -, he⟩ := Finset.mem_image.mp hc
-        cases he
-        exact Or.inr rfl
-    · left
-      refine LftCtx.mem_extendPre_constraints_of hcC hu hv ?_ ?_
-      · rcases (hlive u).mp hul with rfl | h
-        · exact absurd hu (hγC c hcC).1
-        · exact h
-      · rcases (hlive v).mp hvl with rfl | h
-        · exact absurd hv (hγC c hcC).2
-        · exact h
-  have hnl : ∀ c ∈ ((Γ.freshBelow γ).extendPre βs C).constraints, c.longer ≠ γ := by
-    rintro ⟨u, v⟩ hc hv'
-    change v = γ at hv'
-    subst hv'
-    rcases LftCtx.mem_extendPre_constraints hc with hc | ⟨⟨c, hcC, -, hv⟩, -, -⟩
-    · rcases Finset.mem_union.mp hc with hc | hc
-      · exact hγΓ (Γ.liveValid _ hc).2
-      · obtain ⟨l, hl, he⟩ := Finset.mem_image.mp hc
-        injection he with _ he
-        exact hγΓ (he ▸ hl)
-    · exact (hγC c hcC).2 hv
-  have fwd : ∀ {a b : Option Lifetime}, LftLe (Γ.extendPre βs C) a b → a ≠ some γ →
-      LftLe ((Γ.freshBelow γ).extendPre βs C) a b := by
-    intro a b h ha
-    rcases LftLe.dead_or_of_constraints_subset hAB h with hd | h'
-    · refine .deadLe ?_
-      cases hd with
-      | mem hn =>
-          exact .mem fun hm => ((hlive _).mp hm).elim (fun he => ha (congrArg some he)) hn
-      | empty => exact .empty
-    · exact h'
-  have bwd : ∀ {a b : Option Lifetime}, LftLe ((Γ.freshBelow γ).extendPre βs C) a b →
-      a ≠ some γ → LftLe (Γ.extendPre βs C) a b := by
-    intro a b h ha
-    rcases LftLe.dead_or_of_constraints_except hBA hnl h with he | hd | h'
-    · exact absurd he ha
-    · refine .deadLe ?_
-      cases hd with
-      | mem hn => exact .mem fun hm => hn ((hlive _).mpr (Or.inr hm))
-      | empty => exact .empty
-    · exact h'
-  have hK : Γ.extendKilled βs C = (Γ.freshBelow γ).extendKilled βs C := by
-    ext x
-    rw [LftCtx.mem_extendKilled, LftCtx.mem_extendKilled]
-    constructor
-    · rintro ⟨hx, c, hcC, hs, hd⟩
-      refine ⟨(hlive x).mpr (Or.inr hx), c, hcC, hs, ?_⟩
-      have hl := (hγC c hcC).2
-      generalize c.longer = l at hd hl
-      cases hd with
-      | mem hn =>
-          exact .mem fun hm => ((hlive _).mp hm).elim (fun he => hl (congrArg some he)) hn
-      | empty => exact .empty
-    · rintro ⟨hx, c, hcC, hs, hd⟩
-      have hxγ : x ≠ γ := fun he => (hγC c hcC).1 (hs.trans (congrArg some he))
-      refine ⟨((hlive x).mp hx).resolve_left hxγ, c, hcC, hs, ?_⟩
-      generalize c.longer = l at hd
-      cases hd with
-      | mem hn => exact .mem fun hm => hn ((hlive _).mpr (Or.inr hm))
-      | empty => exact .empty
-  rw [LftCtx.extend_eq_killSet] at h ⊢
-  rw [hK] at h
-  refine Forgettable.keep hD (F := (((Γ.extendPre βs C)).killSet
-      ((Γ.freshBelow γ).extendKilled βs C)).live ∪ τ.lifetimes)
-    Finset.subset_union_left (fun c hc => ?_) (fun x hx hxn => ?_)
-    (fun β hβ => by simp at hβ) Finset.subset_union_right hw hc h
-  · simp only [LftCtx.killSet, Finset.mem_filter] at hc ⊢
-    have hs := (Γ.extendPre βs C).liveValid c hc.1
-    have hsγ : some c.shorter ≠ some γ := fun he => hγA (by injection he with he; exact he ▸ hs.1)
-    have hlγ : some c.longer ≠ some γ := fun he => hγA (by injection he with he; exact he ▸ hs.2)
-    refine ⟨hAB hc.1, fun ⟨k, hk, hk'⟩ => hc.2 ⟨k, hk, ?_⟩⟩
-    rcases hk' with h' | h'
-    · exact Or.inl (bwd h' hsγ)
-    · exact Or.inr (bwd h' hlγ)
-  · have hxγ : x ≠ γ := by
-      rintro rfl
-      rcases Finset.mem_union.mp hx with hx | hx
-      · exact hγA (Finset.mem_filter.mp hx).1
-      · exact hτγ hx
-    simp only [LftCtx.killSet, Finset.mem_filter, not_and, not_not] at hxn ⊢
-    intro hxB
-    have hxA := ((hlive x).mp hxB).resolve_left hxγ
-    obtain ⟨k, hk, hle⟩ := hxn hxA
-    exact ⟨k, hk, fwd hle (fun he => hxγ (Option.some.inj he))⟩
-
 /-- Above a lifetime at which no stored constraint starts, only itself lies, unless
     it is dead. -/
 theorem LftLe.eq_or_dead_of_not_shorter {Γ : LftCtx} {α : Lifetime}
@@ -306,21 +145,21 @@ theorem LftLe.dead_or_of_constraints_except_sink {Γ Γ' : LftCtx} {α : Lifetim
         · exact Or.inr (Or.inr (.trans h₁' h₂'))
 
 open Classical in
-/-- **Forgettability survives adding a live sink lifetime before an extension.**
-    `Γ'` makes `α` live and may add constraints ending at `α`; `α`, fresh for `Γ`, not
-    opened, absent from the constraints `C` and from `τ`, is a sink of `Γ'`, which only
-    adds orderings whose upper end is `α`. -/
-theorem Forgettable.extend_addSink {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ Γ' : LftCtx} {α : Lifetime} {βs : List Lifetime} {C : List LftOptConstraint}
-    {inside : Bool} {τ : Value}
+/-- **Adding a live sink lifetime before an extension.** `Γ'` makes `α` live and may
+    add constraints ending at `α`; when `α`, fresh for `Γ`, is neither opened nor
+    mentioned by the constraints `C`, the extension of `Γ'` keeps every stored
+    constraint and every live lifetime of the extension of `Γ`, and makes no other
+    lifetime than `α` live. -/
+theorem LftCtx.extend_addSink_rel {Γ Γ' : LftCtx} {α : Lifetime} {βs : List Lifetime}
+    {C : List LftOptConstraint}
     (hlive : ∀ x, x ∈ Γ'.live ↔ x = α ∨ x ∈ Γ.live)
     (hsub : Γ.constraints ⊆ Γ'.constraints)
     (hsub' : ∀ c ∈ Γ'.constraints, c ∈ Γ.constraints ∨ (c.longer = α ∧ c.shorter ≠ α))
     (hαΓ : α ∉ Γ.live) (hαβ : α ∉ βs)
-    (hαC : ∀ c ∈ C, c.shorter ≠ some α ∧ c.longer ≠ some α)
-    (hτα : α ∉ τ.lifetimes) (hw : τ.WellFormedL D Δ) (hc : τ.Closed)
-    (h : Forgettable D Δ (Γ.extend βs C) ∅ inside τ) :
-    Forgettable D Δ (Γ'.extend βs C) ∅ inside τ := by
+    (hαC : ∀ c ∈ C, c.shorter ≠ some α ∧ c.longer ≠ some α) :
+    (Γ.extend βs C).constraints ⊆ (Γ'.extend βs C).constraints ∧
+      (Γ.extend βs C).live ⊆ (Γ'.extend βs C).live ∧
+      ∀ x, x ≠ α → x ∉ (Γ.extend βs C).live → x ∉ (Γ'.extend βs C).live := by
   have hliveP : ∀ x, x ∈ (Γ'.extendPre βs C).live ↔ x = α ∨ x ∈ (Γ.extendPre βs C).live := by
     intro x
     rw [LftCtx.mem_extendPre_live, LftCtx.mem_extendPre_live, hlive]
@@ -401,27 +240,110 @@ theorem Forgettable.extend_addSink {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVar
     intro k hk he
     rw [← hK, LftCtx.mem_extendKilled] at hk
     exact hαA (by injection he with he; exact he ▸ hk.1)
-  rw [LftCtx.extend_eq_killSet] at h ⊢
-  rw [hK] at h
-  refine Forgettable.keep hD (F := ((Γ.extendPre βs C).killSet
-      (Γ'.extendKilled βs C)).live ∪ τ.lifetimes)
-    Finset.subset_union_left (fun c hc => ?_) (fun x hx hxn => ?_)
-    (fun β hβ => by simp at hβ) Finset.subset_union_right hw hc h
+  rw [LftCtx.extend_eq_killSet, LftCtx.extend_eq_killSet, ← hK]
+  refine ⟨fun c hc => ?_, fun x hx => ?_, fun x hxα hxn hx => ?_⟩
   · simp only [LftCtx.killSet, Finset.mem_filter] at hc ⊢
     refine ⟨hAB hc.1, fun ⟨k, hk, hk'⟩ => hc.2 ⟨k, hk, ?_⟩⟩
+    rw [hK] at hk
     rcases hk' with h' | h'
     · exact Or.inl (bwd h' (hKα k hk))
     · exact Or.inr (bwd h' (hKα k hk))
-  · have hxα : x ≠ α := by
-      rintro rfl
-      rcases Finset.mem_union.mp hx with hx | hx
-      · exact hαA (Finset.mem_filter.mp hx).1
-      · exact hτα hx
-    simp only [LftCtx.killSet, Finset.mem_filter, not_and, not_not] at hxn ⊢
-    intro hxB
-    have hxA := ((hliveP x).mp hxB).resolve_left hxα
+  · simp only [LftCtx.killSet, Finset.mem_filter] at hx ⊢
+    refine ⟨(hliveP x).mpr (Or.inr hx.1), fun ⟨k, hk, hk'⟩ => hx.2 ⟨k, hk, ?_⟩⟩
+    rw [hK] at hk
+    exact bwd hk' (hKα k hk)
+  · simp only [LftCtx.killSet, Finset.mem_filter, not_and, not_not] at hxn hx
+    have hxA := ((hliveP x).mp hx.1).resolve_left hxα
     obtain ⟨k, hk, hle⟩ := hxn hxA
-    exact ⟨k, hk, fwd hle (fun he => hxα (Option.some.inj he))⟩
+    exact hx.2 ⟨k, hk, fwd hle (fun he => hxα (Option.some.inj he))⟩
+
+open Classical in
+/-- **Forgettability survives adding a live sink lifetime before an extension.**
+    `Γ'` makes `α` live and may add constraints ending at `α`; `α`, fresh for `Γ`, not
+    opened, absent from the constraints `C` and from `τ`, is a sink of `Γ'`, which only
+    adds orderings whose upper end is `α`. -/
+theorem Forgettable.extend_addSink {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ Γ' : LftCtx} {α : Lifetime} {βs : List Lifetime} {C : List LftOptConstraint}
+    {inside : Bool} {τ : Value}
+    (hlive : ∀ x, x ∈ Γ'.live ↔ x = α ∨ x ∈ Γ.live)
+    (hsub : Γ.constraints ⊆ Γ'.constraints)
+    (hsub' : ∀ c ∈ Γ'.constraints, c ∈ Γ.constraints ∨ (c.longer = α ∧ c.shorter ≠ α))
+    (hαΓ : α ∉ Γ.live) (hαβ : α ∉ βs)
+    (hαC : ∀ c ∈ C, c.shorter ≠ some α ∧ c.longer ≠ some α)
+    (hτα : α ∉ τ.lifetimes) (hw : τ.WellFormedL D Δ) (hc : τ.Closed)
+    (h : Forgettable D Δ (Γ.extend βs C) ∅ inside τ) :
+    Forgettable D Δ (Γ'.extend βs C) ∅ inside τ := by
+  obtain ⟨hcon, -, hdead⟩ := LftCtx.extend_addSink_rel hlive hsub hsub' hαΓ hαβ hαC
+  refine Forgettable.keep hD (F := (Γ.extend βs C).live ∪ τ.lifetimes)
+    Finset.subset_union_left hcon (fun x hx hxn => hdead x ?_ hxn)
+    (fun β hβ => by simp at hβ) Finset.subset_union_right hw hc h
+  rintro rfl
+  rcases Finset.mem_union.mp hx with hx | hx
+  · rcases LftCtx.mem_extendPre_live.mp
+      (Finset.mem_filter.mp (show x ∈ ((Γ.extendPre βs C).killSet _).live from hx)).1 with h | h
+    · exact hαΓ h
+    · exact hαβ h
+  · exact hτα hx
+
+/-- **Forgettability survives a change of context below a fresh lifetime.** If `A'`
+    keeps the stored constraints and the live lifetimes of `A`, and keeps dead the
+    lifetimes of `F` dead in `A`, then the forgettability of a type over `F` carries
+    over from `A` to `A'` with a lifetime `γ` placed below their live lifetimes. -/
+theorem Forgettable.freshBelow_keep {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {A A' : LftCtx} {γ : Lifetime} {F : Finset Lifetime} {inside : Bool} {τ : Value}
+    (hF : A.live ⊆ F) (hcon : A.constraints ⊆ A'.constraints) (hlive : A.live ⊆ A'.live)
+    (hdead : ∀ x ∈ F, x ∉ A.live → x ∉ A'.live) (hτ : τ.lifetimes ⊆ F)
+    (hw : τ.WellFormedL D Δ) (hc : τ.Closed)
+    (h : Forgettable D Δ (A.freshBelow γ) ∅ inside τ) :
+    Forgettable D Δ (A'.freshBelow γ) ∅ inside τ := by
+  refine Forgettable.keep hD (F := insert γ F) ?_ ?_ ?_ (fun β hβ => by simp at hβ) ?_ hw hc h
+  · intro x hx
+    change x ∈ insert γ A.live at hx
+    rcases Finset.mem_insert.mp hx with rfl | hx
+    · exact Finset.mem_insert_self _ _
+    · exact Finset.mem_insert_of_mem (hF hx)
+  · intro c hc
+    change c ∈ A.constraints ∪ A.live.image _ at hc
+    change c ∈ A'.constraints ∪ A'.live.image _
+    rcases Finset.mem_union.mp hc with hc | hc
+    · exact Finset.mem_union_left _ (hcon hc)
+    · obtain ⟨l, hl, rfl⟩ := Finset.mem_image.mp hc
+      exact Finset.mem_union_right _ (Finset.mem_image.mpr ⟨l, hlive hl, rfl⟩)
+  · intro x hx hxA hxA'
+    change x ∉ insert γ A.live at hxA
+    change x ∈ insert γ A'.live at hxA'
+    rcases Finset.mem_insert.mp hxA' with rfl | hxA'
+    · exact hxA (Finset.mem_insert_self _ _)
+    · rcases Finset.mem_insert.mp hx with rfl | hx
+      · exact hxA (Finset.mem_insert_self _ _)
+      · exact hdead x hx (fun h => hxA (Finset.mem_insert_of_mem h)) hxA'
+  · exact fun x hx => Finset.mem_insert_of_mem (hτ hx)
+
+open Classical in
+/-- A lifetime neither live nor opened is not live after an extension. -/
+theorem LftCtx.not_mem_extend_live {Γ : LftCtx} {βs : List Lifetime} {C : List LftOptConstraint}
+    {x : Lifetime} (hx : x ∉ Γ.live) (hxβ : x ∉ βs) : x ∉ (Γ.extend βs C).live := by
+  rw [LftCtx.extend_eq_killSet]
+  intro hm
+  rcases LftCtx.mem_extendPre_live.mp (Finset.mem_filter.mp hm).1 with h | h
+  · exact hx h
+  · exact hxβ h
+
+/-- **Forgettability survives placing a fresh lifetime below the live ones.** -/
+theorem Forgettable.freshBelow {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {A : LftCtx} {γ : Lifetime} {inside : Bool} {τ : Value}
+    (hγ : γ ∉ A.live) (hγτ : γ ∉ τ.lifetimes) (hw : τ.WellFormedL D Δ) (hc : τ.Closed)
+    (h : Forgettable D Δ A ∅ inside τ) :
+    Forgettable D Δ (A.freshBelow γ) ∅ inside τ := by
+  refine Forgettable.keep hD (F := A.live ∪ τ.lifetimes) Finset.subset_union_left
+    (fun c hc => Finset.mem_union_left _ hc) (fun x hx hxA hxA' => ?_)
+    (fun β hβ => by simp at hβ) Finset.subset_union_right hw hc h
+  change x ∈ insert γ A.live at hxA'
+  rcases Finset.mem_insert.mp hxA' with rfl | hxA'
+  · rcases Finset.mem_union.mp hx with hx | hx
+    · exact hγ hx
+    · exact hγτ hx
+  · exact hxA hxA'
 
 /-- **Forgettability in an extended context, re-opened away from given lifetimes.**
     The lifetimes opened by the extension are chosen afresh, also avoiding `Z`. -/
@@ -441,6 +363,49 @@ theorem Forgettable.extend_rechoose {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   rw [LftCtx.extend_substLifetimesR, LftVarConstraint.substLifetimes_openFree, hmap,
     LftVarConstraint.substLifetimes_eq_self (fun x hx => hfixX x (hCX x hx)),
     show LftCtx.substLifetimes ρ Γ = Γ from LftCtx.substLifetimes_eq_self ρ hfixΓ,
+    Value.substLifetimes_eq_self (fun x hx => hfixX x (hτX x hx)), Finset.image_empty] at hρ
+  exact ⟨βs', hfr', hρ⟩
+
+/-- Renaming commutes with placing a fresh lifetime below the live ones. -/
+theorem LftCtx.substLifetimes_freshBelow_comm (ρ : Lifetime → Lifetime) (A : LftCtx)
+    (γ : Lifetime) :
+    LftCtx.substLifetimes ρ (A.freshBelow γ) = (LftCtx.substLifetimes ρ A).freshBelow (ρ γ) := by
+  refine LftCtx.ext ?_ rfl ?_
+  · change (insert γ A.live).image ρ = insert (ρ γ) (A.live.image ρ)
+    rw [Finset.image_insert]
+  · change (A.constraints ∪ A.live.image (fun l => (⟨γ, l⟩ : LftConstraint))).image
+        (LftConstraint.substLifetimes ρ) =
+      A.constraints.image (LftConstraint.substLifetimes ρ) ∪
+        (A.live.image ρ).image (fun l => (⟨ρ γ, l⟩ : LftConstraint))
+    rw [Finset.image_union, Finset.image_image, Finset.image_image]
+    rfl
+
+/-- **Re-choosing the opened lifetimes below a fresh lifetime.** The variant of
+    `Forgettable.extend_rechoose` for the context of the γ-clause of the LLBCα
+    function-pointer invariant: the extension, then `γ` placed below its live
+    lifetimes. -/
+theorem Forgettable.extend_freshBelow_rechoose {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {γ : Lifetime} {n : Nat} {C : List LftVarConstraint} {X : Finset Lifetime}
+    (Z : Finset Lifetime) {inside : Bool} {τ : Value} {βs : List Lifetime}
+    (hτX : ∀ x ∈ τ.allLifetimes, x ∈ X) (hCX : ∀ x ∈ LftVarConstraint.lifetimes C, x ∈ X)
+    (hfr : Fresh n βs (Γ.lifetimes ∪ {γ} ∪ X))
+    (h : Forgettable D Δ
+      ((Γ.extend βs (LftVarConstraint.openFree (βs.map some) C)).freshBelow γ) ∅ inside τ) :
+    ∃ βs', Fresh n βs' (Γ.lifetimes ∪ {γ} ∪ X ∪ Z) ∧
+      Forgettable D Δ
+        ((Γ.extend βs' (LftVarConstraint.openFree (βs'.map some) C)).freshBelow γ) ∅ inside τ := by
+  obtain ⟨βs', ρ, hfr', hmap, hfix, -, -⟩ :=
+    Fresh.exists_swap (Y := Γ.lifetimes ∪ {γ} ∪ X ∪ Z) hfr
+  have hfixΓ : ∀ x ∈ Γ.lifetimes, ρ x = x := fun x hx =>
+    hfix x (Finset.mem_union_left _ (Finset.mem_union_left _ hx))
+  have hfixγ : ρ γ = γ :=
+    hfix γ (Finset.mem_union_left _ (Finset.mem_union_right _ (Finset.mem_singleton_self γ)))
+  have hfixX : ∀ x ∈ X, ρ x = x := fun x hx => hfix x (Finset.mem_union_right _ hx)
+  have hρ := Forgettable.substLifetimesR ρ h
+  rw [LftCtx.substLifetimes_freshBelow_comm, LftCtx.extend_substLifetimesR,
+    LftVarConstraint.substLifetimes_openFree, hmap,
+    LftVarConstraint.substLifetimes_eq_self (fun x hx => hfixX x (hCX x hx)),
+    show LftCtx.substLifetimes ρ Γ = Γ from LftCtx.substLifetimes_eq_self ρ hfixΓ, hfixγ,
     Value.substLifetimes_eq_self (fun x hx => hfixX x (hτX x hx)), Finset.image_empty] at hρ
   exact ⟨βs', hfr', hρ⟩
 

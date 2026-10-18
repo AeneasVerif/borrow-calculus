@@ -66,6 +66,24 @@ theorem LftLe.freshBelow_fresh {Γ : LftCtx} {γ l : Lifetime} (hl : LftLive Γ 
     LftLe (Γ.freshBelow γ) (some γ) (some l) :=
   .assum (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨l, hl, rfl⟩))
 
+/-- Placing a fresh lifetime below the live ones preserves a weakening which keeps
+    every live lifetime alive. -/
+theorem Ctx.Le.freshBelow {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
+    (hlive : ∀ a, LftLive Γ a → LftLive Γ' a) (γ : Lifetime) :
+    Ctx.Le (Γ.freshBelow γ) (Γ'.freshBelow γ) := by
+  refine ⟨fun c hc => ?_, fun x hx => LftDead.mem (fun hx' => hx ?_)⟩
+  · rcases Finset.mem_union.mp hc with hc | hc
+    · exact LftLe.freshBelow_of_live (h.1 c hc) (hlive _ (Γ.liveValid c hc).1)
+    · obtain ⟨l, hl, rfl⟩ := Finset.mem_image.mp hc
+      exact LftLe.freshBelow_fresh (hlive l hl)
+  · change x ∈ insert γ Γ'.live at hx'
+    change x ∈ insert γ Γ.live
+    rcases Finset.mem_insert.mp hx' with rfl | hx'
+    · exact Finset.mem_insert_self _ _
+    · by_contra hn
+      cases h.2 x (fun hl => hn (Finset.mem_insert_of_mem hl)) with
+      | mem hd => exact hd hx'
+
 end BorrowCheck.BC
 
 end

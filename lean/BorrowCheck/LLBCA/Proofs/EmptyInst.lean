@@ -695,6 +695,94 @@ theorem EmptyInst.eraseLifetimes {γ : BC.Lifetime} :
           rw [h₀', h₁']
       | _ => exact h.elim
 
+/-! ### Lifetimes of types -/
+
+/-- A property of the inspected lifetimes of a type holds at every lifetime position
+    (`Value.LftsSat`). -/
+theorem BC.Value.lftsSat_of_lifetimes {Q : BC.Lifetime → Prop} :
+    ∀ τ : BC.Value, (∀ a ∈ τ.lifetimes, Q a) →
+      τ.LftsSat (fun α => ∀ a, α = some (.free a) → Q a) := by
+  have hv : ∀ x : Option BC.LftVar, (∀ a ∈ BC.LftVar.freeLifetimes x, Q a) →
+      ∀ a, x = some (.free a) → Q a := by
+    rintro x h a rfl
+    exact h a (by simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
+  have hl : ∀ τs : List BC.Value, (∀ τ ∈ τs, (∀ a ∈ τ.lifetimes, Q a) →
+        τ.LftsSat (fun α => ∀ a, α = some (.free a) → Q a)) →
+      (∀ a ∈ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅, Q a) →
+      BC.Values.LftsSat (fun α => ∀ a, α = some (.free a) → Q a) τs := by
+    intro τs ih h
+    rw [BC.Values.lftsSat_iff]
+    exact fun τ hτ => ih τ hτ fun a ha =>
+      h a (BC.Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨τ, hτ, ha⟩))
+  intro τ
+  induction τ using BC.Value.induct with
+  | lit l => intro _; trivial
+  | var x => intro _; trivial
+  | symbolic s l => intro _; trivial
+  | bot τ _ => intro _; trivial
+  | tuple τs ih =>
+      intro h
+      simp only [BC.Value.lifetimes] at h
+      exact hl τs ih h
+  | mutBorrow α τ_p τ_c ihp ihc =>
+      intro h
+      simp only [BC.Value.lifetimes, Finset.mem_union] at h
+      exact ⟨hv α fun a ha => h a (Or.inl (Or.inl ha)),
+        ihp fun a ha => h a (Or.inl (Or.inr ha)), ihc fun a ha => h a (Or.inr ha)⟩
+  | shrBorrow α τ ih =>
+      intro h
+      simp only [BC.Value.lifetimes, Finset.mem_union] at h
+      exact ⟨hv α fun a ha => h a (Or.inl ha), ih fun a ha => h a (Or.inr ha)⟩
+  | mutLoan α τ ih =>
+      intro h
+      simp only [BC.Value.lifetimes, Finset.mem_union] at h
+      exact ⟨hv α fun a ha => h a (Or.inl ha), ih fun a ha => h a (Or.inr ha)⟩
+  | shrLoan α τ ih =>
+      intro h
+      simp only [BC.Value.lifetimes, Finset.mem_union] at h
+      exact ⟨hv α fun a ha => h a (Or.inl ha), ih fun a ha => h a (Or.inr ha)⟩
+  | resBorrow α τ_p β τ_f ihp ihf =>
+      intro h
+      simp only [BC.Value.lifetimes, Finset.mem_union] at h
+      exact ⟨hv α fun a ha => h a (Or.inl (Or.inl (Or.inl ha))),
+        hv β fun a ha => h a (Or.inl (Or.inr ha)),
+        ihp fun a ha => h a (Or.inl (Or.inl (Or.inr ha))), ihf fun a ha => h a (Or.inr ha)⟩
+  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
+      intro h
+      simp only [BC.Value.lifetimes, Finset.mem_union] at h
+      exact ⟨hv α fun a ha => h a (Or.inl (Or.inl (Or.inl (Or.inl ha)))),
+        hv β fun a ha => h a (Or.inl (Or.inr ha)),
+        ihp fun a ha => h a (Or.inl (Or.inl (Or.inl (Or.inr ha)))),
+        ihc fun a ha => h a (Or.inl (Or.inl (Or.inr ha))), ihf fun a ha => h a (Or.inr ha)⟩
+  | box τ ih =>
+      intro h
+      simp only [BC.Value.lifetimes] at h
+      exact ih h
+  | adt T αs τs ih =>
+      intro h
+      simp only [BC.Value.lifetimes, Finset.mem_union] at h
+      refine ⟨fun α hα => hv α fun a ha => h a (Or.inl ?_),
+        hl τs ih fun a ha => h a (Or.inr ha)⟩
+      simp only [List.mem_toFinset, List.mem_flatMap]
+      exact ⟨α, hα, by simpa [BC.LftVar.freeLifetimes] using ha⟩
+  | cons T n τs υs _ ihυ =>
+      intro h
+      simp only [BC.Value.lifetimes] at h
+      exact hl υs ihυ h
+  | fnPtr n C τs τ ih ihτ =>
+      intro h
+      simp only [BC.Value.lifetimes, Finset.mem_union] at h
+      refine ⟨fun a ha a' he => ?_, hl τs ih fun a ha => h a (Or.inl (Or.inr ha)),
+        ihτ fun a ha => h a (Or.inr ha)⟩
+      injection he with he
+      injection he with he
+      exact he ▸ h a (Or.inl (Or.inl ha))
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro h
+      simp only [BC.Value.lifetimes, Finset.mem_union] at h
+      exact ⟨ih₀ fun a ha => h a (Or.inl ha), ih₁ fun a ha => h a (Or.inr ha)⟩
+
+
 end BorrowCheck.LLBCA
 
 end

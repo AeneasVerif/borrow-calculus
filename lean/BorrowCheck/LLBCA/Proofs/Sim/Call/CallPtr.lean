@@ -18,7 +18,9 @@ namespace BorrowCheck.LLBCA.Call
 /-- The frozen-induction interface of a call through a function pointer, the
     exact analogue of `CallFrozenInductionStep` for `Eval-CallPtr`. -/
 def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Prop := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  /- B18 (genuine, blocked by counterexample E9): the simulation of `Eval-CallPtr` fails with
+     the current LLBCα rules (E9, `Tests/CallPtrDeadLifetimeArg.lean`, see `callPtr_bc_reduction`);
+     not ported to the open-binders rules pending the owner's decision on E9. -/
   sorry
 
 /-- Dropping a held function pointer: it owns no loan. -/
@@ -503,7 +505,9 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {
 theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (hcall : CallFrozenInductionStep D Δ Γ₀) :
     CallPtrFrozenInductionStep D Δ Γ₀ := by
-  -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+  /- B18 (genuine, blocked by counterexample E9): the simulation of `Eval-CallPtr` fails with
+     the current LLBCα rules (E9, `Tests/CallPtrDeadLifetimeArg.lean`, see `callPtr_bc_reduction`);
+     not ported to the open-binders rules pending the owner's decision on E9. -/
   sorry
 
 end BorrowCheck.LLBCA.Call

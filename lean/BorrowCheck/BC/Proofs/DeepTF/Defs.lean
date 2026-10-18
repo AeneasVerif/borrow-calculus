@@ -12,17 +12,31 @@
   Between callable endpoints no intermediate type contains a loan, which is what
   Lemma (R) (`DeepTF/SubstEmpty.lean`) and the call-pointer reductions use.
 
+  The function-pointer rules are deep too: their premises hold at every opening
+  `β⃗` fresh for a cofinite set (`L`, the context and both pointers).
+
   Soundness (`SubtypeDTF.toSubtype`, `SharedDTF.toShared`) is proved here;
-  completeness is `DTF.complete` (`DeepTF/Completeness.lean`), by the cut
-  elimination of `DeepTF/Cut.lean`.
+  completeness of the shared form is `SharedSubtype.toSharedDTF`
+  (`DeepTF/Completeness.lean`), by the cut elimination of `DeepTF/Cut.lean`.
 -/
 module
 
 public import BorrowCheck.BC.Proofs.TransFree
+public import BorrowCheck.BC.Proofs.FnPtrOpen
+public import BorrowCheck.BC.Proofs.WeakenExcept
 
 @[expose] public section
 
 namespace BorrowCheck.BC
+
+/-- The opened components of a closed function pointer are closed. -/
+theorem Value.fnPtr_openBody_closed {n : Nat} {C : List LftVarConstraint} {τs : List Value}
+    {τ : Value} (hc : (Value.fnPtr n C τs τ).Closed) {βs : List Lifetime} (hβ : βs.length = n) :
+    (∀ τ' ∈ τs, (τ'.openBody (βs.map some)).Closed) ∧ (τ.openBody (βs.map some)).Closed := by
+  have h : Value.ClosedIn [] (.fnPtr n C τs τ) := hc
+  simp only [Value.ClosedIn] at h
+  exact ⟨fun τ' hτ' => (Value.closedIn_iff_openBody hβ τ').mp (Values.LC_iff.mp h.2.1 τ' hτ'),
+    (Value.closedIn_iff_openBody hβ τ).mp h.2.2⟩
 
 mutual
 
@@ -279,16 +293,25 @@ inductive SubtypeDTF (D : DeclCtx) (Δ : TyVarCtx) :
           ((T_d.fieldTypes 0 αs' τs')[k]'(by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk))) →
       SubtypeDTF D Δ Γ Α v₀ v₁
-  /- Subtype-FnPtr. Unlike the other rules, its premises are *not* made deep:
-     they live under the cofinite binder of fresh lifetimes, and composing two
-     of them would need the instantiation lemma for opened derivations. The
-     rule is kept as an opaque core derivation between two function-pointer
-     types, as in `SubtypeTF.fnPtr`. -/
-  /-- Subtype-FnPtr, as an opaque core derivation. -/
-  | fnPtr : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {n n' : Nat}
+  /-- Subtype-FnPtr, with deep premises at *every* opening `β⃗` fresh for a
+      cofinite set (`L`, the context and both pointers). -/
+  | fnPtr : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {n : Nat}
       {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value},
-      v₀ = .fnPtr n C τs τ → v₁ = .fnPtr n' C' τs' τ' →
-      Subtype D Δ Γ ∅ v₀ v₁ →
+      v₀ = .fnPtr n C τs τ → v₁ = .fnPtr n C' τs' τ' →
+      (hlen : τs.length = τs'.length) →
+      ∀ (L : Finset Lifetime),
+      (∀ βs, Fresh n βs (L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') ∧
+        LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
+        (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).SatisfiesList
+          (LftVarConstraint.openFree (βs.map some) C)) →
+      (∀ βs, Fresh n βs (L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        ∀ k (hk : k < τs.length),
+        SubtypeDTF D Δ (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')) ∅
+          (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some))) →
+      (∀ βs, Fresh n βs (L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        SubtypeDTF D Δ (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')) ∅
+          (τ.openBody (βs.map some)) (τ'.openBody (βs.map some))) →
       SubtypeDTF D Δ Γ Α v₀ v₁
 
 /-- Trans-free mirror of `SubtypeV`. Like `SubtypeV` it carries no index; its
@@ -471,11 +494,25 @@ inductive SharedDTF (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Value → Value �
           ((T_d.fieldTypes 0 αs' τs')[k]'(by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk))) →
       SharedDTF D Δ Γ v₀ v₁
-  /-- SharedSubtype-FnPtr, as an opaque core derivation (see `SubtypeDTF.fnPtr`). -/
-  | fnPtr : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {n n' : Nat}
+  /-- SharedSubtype-FnPtr, with deep premises at every fresh opening (see
+      `SubtypeDTF.fnPtr`). -/
+  | fnPtr : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {n : Nat}
       {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value},
-      v₀ = .fnPtr n C τs τ → v₁ = .fnPtr n' C' τs' τ' →
-      SharedSubtype D Δ Γ v₀ v₁ →
+      v₀ = .fnPtr n C τs τ → v₁ = .fnPtr n C' τs' τ' →
+      (hlen : τs.length = τs'.length) →
+      ∀ (L : Finset Lifetime),
+      (∀ βs, Fresh n βs (L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') ∧
+        LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
+        (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C')).SatisfiesList
+          (LftVarConstraint.openFree (βs.map some) C)) →
+      (∀ βs, Fresh n βs (L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        ∀ k (hk : k < τs.length),
+        SharedDTF D Δ (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C'))
+          (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some))) →
+      (∀ βs, Fresh n βs (L ∪ Γ.lifetimes ∪ v₀.allLifetimes ∪ v₁.allLifetimes) →
+        SharedDTF D Δ (Γ.extend βs (LftVarConstraint.openFree (βs.map some) C'))
+          (τ.openBody (βs.map some)) (τ'.openBody (βs.map some))) →
       SharedDTF D Δ Γ v₀ v₁
   | symbolicElim : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {s : SymbolId} {τ_lit : Literal.Ty},
       v₀ = .symbolic s τ_lit → v₁ = .lit τ_lit → SharedDTF D Δ Γ v₀ v₁
@@ -559,7 +596,12 @@ theorem SubtypeDTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : L
         simp only [TypeDecl.fieldTypes, List.length_map]
       exact .transRule hu (.consAdt rfl he₁ hd hlenα' hlenτ hc hn rfl hlenf
         (fun k hk => (h k hk).toSubtype))
-  | .fnPtr _ _ h => h.of_empty_alpha
+  | .fnPtr he₀ he₁ hlen L hc hs h => by
+      obtain ⟨βs, hfr⟩ := Fresh.exists (L ∪ Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes) _
+      obtain ⟨hC', hC, hsat⟩ := hc βs hfr
+      exact .fnPtr he₀ he₁ hlen (hfr.mono (fun x hx => by
+          simp only [Finset.mem_union] at hx ⊢; tauto)) hC' rfl hC hsat
+        (fun k hk => (hs βs hfr k hk).toSubtype) (h βs hfr).toSubtype
 
 /-- The variance-indexed companion of `SubtypeDTF.toSubtype`. -/
 theorem SubtypeVDTF.toSubtypeV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -614,7 +656,12 @@ theorem SharedDTF.toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         simp only [TypeDecl.fieldTypes, List.length_map]
       exact .transRule hu (.consAdt rfl he₁ hd hlenα' hlenτ hc hn rfl hlenf
         (fun k hk => (h k hk).toShared))
-  | .fnPtr _ _ h => h
+  | .fnPtr he₀ he₁ hlen L hc hs h => by
+      obtain ⟨βs, hfr⟩ := Fresh.exists (L ∪ Γ.lifetimes ∪ a.allLifetimes ∪ b.allLifetimes) _
+      obtain ⟨hC', hC, hsat⟩ := hc βs hfr
+      exact .fnPtr he₀ he₁ hlen (hfr.mono (fun x hx => by
+          simp only [Finset.mem_union] at hx ⊢; tauto)) hC' rfl hC hsat
+        (fun k hk => (hs βs hfr k hk).toShared) (h βs hfr).toShared
   | .symbolicElim he₀ he₁ => .symbolicElim he₀ he₁
   | .symbolicSubtype he₀ he₁ h => .symbolicSubtype he₀ he₁ h.toShared
   | .ifThenElse he₀ he₁ h₀ h₁ => .ifThenElse he₀ he₁ h₀.toShared h₁.toShared

@@ -212,4 +212,27 @@ theorem runtime_lifetime_framed
     hν, fun _ _ => rfl, hb, rename_env_var_frozen (fun α ha => hfixed α (hf ha)) hv,
     rename_caller_frameTransport hi hfixed hsaved hretained⟩
 
+theorem runtime_end_framed
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {E : Env} {ν : SymbolId → SymbolId} {E_r : BC.Env} {Alpha : Finset Lifetime}
+    (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E) (hν : Function.Injective ν)
+    (hf : Γ₀.frozen ⊆ Γ.frozen)
+    (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hg : BC.EndableLifetimeCtx Γ Alpha)
+    (hl : BC.Endable D Δ.toBC (Γ.killSet Alpha) (E.toBCWithSymbols ν))
+    (he : BC.Env.EndLifetimes D (Γ.killSet Alpha) (E.toBCWithSymbols ν) E_r) :
+    PreparedReorgFrameResult D Δ Γ₀ Γ E (Γ.endLifetimes Alpha) E_r ν S := by
+  obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hν S
+  rw [← hinput] at hl he
+  have hD := hi.core.wellFormedAndLive.declsWf
+  have hw := bindings_toBCWithSymbols_wellFormed hi.core.wellFormedAndLive η
+  have hl₀ := hl.substSymbolsRec hD hw
+    (bindings_toBCWithSymbols_closed hi.core.wellFormedAndLive η) η.symm
+  have he₀ := he.substSymbols η.symm
+  rw [toBCWithSymbols_perm_pullback] at hl₀ he₀
+  obtain ⟨E', hr, hi', hb, hv', hframe⟩ :=
+    reorganization_endLifetimes_frameTransport hf hi hg hl₀ he₀ hv
+  exact ⟨E', η, hr, hi', η.injective, hagree,
+    (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..), hv', hframe⟩
+
 end BorrowCheck.LLBCA.Call

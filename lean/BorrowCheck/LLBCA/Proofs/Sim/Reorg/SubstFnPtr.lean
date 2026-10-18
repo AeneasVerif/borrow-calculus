@@ -238,93 +238,6 @@ theorem BC.Value.CallableAt.mapOpt {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : Lft
         rw [hopen _ hlτ] at this
         exact this
 
-/-! ### Lifetimes of types -/
-
-/-- A property of the inspected lifetimes of a type holds at every lifetime position
-    (`Value.LftsSat`). -/
-theorem BC.Value.lftsSat_of_lifetimes {Q : Lifetime → Prop} :
-    ∀ τ : BC.Value, (∀ a ∈ τ.lifetimes, Q a) →
-      τ.LftsSat (fun α => ∀ a, α = some (.free a) → Q a) := by
-  have hv : ∀ x : Option BC.LftVar, (∀ a ∈ BC.LftVar.freeLifetimes x, Q a) →
-      ∀ a, x = some (.free a) → Q a := by
-    rintro x h a rfl
-    exact h a (by simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
-  have hl : ∀ τs : List BC.Value, (∀ τ ∈ τs, (∀ a ∈ τ.lifetimes, Q a) →
-        τ.LftsSat (fun α => ∀ a, α = some (.free a) → Q a)) →
-      (∀ a ∈ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅, Q a) →
-      BC.Values.LftsSat (fun α => ∀ a, α = some (.free a) → Q a) τs := by
-    intro τs ih h
-    rw [BC.Values.lftsSat_iff]
-    exact fun τ hτ => ih τ hτ fun a ha =>
-      h a (BC.Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨τ, hτ, ha⟩))
-  intro τ
-  induction τ using BC.Value.induct with
-  | lit l => intro _; trivial
-  | var x => intro _; trivial
-  | symbolic s l => intro _; trivial
-  | bot τ _ => intro _; trivial
-  | tuple τs ih =>
-      intro h
-      simp only [BC.Value.lifetimes] at h
-      exact hl τs ih h
-  | mutBorrow α τ_p τ_c ihp ihc =>
-      intro h
-      simp only [BC.Value.lifetimes, Finset.mem_union] at h
-      exact ⟨hv α fun a ha => h a (Or.inl (Or.inl ha)),
-        ihp fun a ha => h a (Or.inl (Or.inr ha)), ihc fun a ha => h a (Or.inr ha)⟩
-  | shrBorrow α τ ih =>
-      intro h
-      simp only [BC.Value.lifetimes, Finset.mem_union] at h
-      exact ⟨hv α fun a ha => h a (Or.inl ha), ih fun a ha => h a (Or.inr ha)⟩
-  | mutLoan α τ ih =>
-      intro h
-      simp only [BC.Value.lifetimes, Finset.mem_union] at h
-      exact ⟨hv α fun a ha => h a (Or.inl ha), ih fun a ha => h a (Or.inr ha)⟩
-  | shrLoan α τ ih =>
-      intro h
-      simp only [BC.Value.lifetimes, Finset.mem_union] at h
-      exact ⟨hv α fun a ha => h a (Or.inl ha), ih fun a ha => h a (Or.inr ha)⟩
-  | resBorrow α τ_p β τ_f ihp ihf =>
-      intro h
-      simp only [BC.Value.lifetimes, Finset.mem_union] at h
-      exact ⟨hv α fun a ha => h a (Or.inl (Or.inl (Or.inl ha))),
-        hv β fun a ha => h a (Or.inl (Or.inr ha)),
-        ihp fun a ha => h a (Or.inl (Or.inl (Or.inr ha))), ihf fun a ha => h a (Or.inr ha)⟩
-  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
-      intro h
-      simp only [BC.Value.lifetimes, Finset.mem_union] at h
-      exact ⟨hv α fun a ha => h a (Or.inl (Or.inl (Or.inl (Or.inl ha)))),
-        hv β fun a ha => h a (Or.inl (Or.inr ha)),
-        ihp fun a ha => h a (Or.inl (Or.inl (Or.inl (Or.inr ha)))),
-        ihc fun a ha => h a (Or.inl (Or.inl (Or.inr ha))), ihf fun a ha => h a (Or.inr ha)⟩
-  | box τ ih =>
-      intro h
-      simp only [BC.Value.lifetimes] at h
-      exact ih h
-  | adt T αs τs ih =>
-      intro h
-      simp only [BC.Value.lifetimes, Finset.mem_union] at h
-      refine ⟨fun α hα => hv α fun a ha => h a (Or.inl ?_),
-        hl τs ih fun a ha => h a (Or.inr ha)⟩
-      simp only [List.mem_toFinset, List.mem_flatMap]
-      exact ⟨α, hα, by simpa [BC.LftVar.freeLifetimes] using ha⟩
-  | cons T n τs υs _ ihυ =>
-      intro h
-      simp only [BC.Value.lifetimes] at h
-      exact hl υs ihυ h
-  | fnPtr n C τs τ ih ihτ =>
-      intro h
-      simp only [BC.Value.lifetimes, Finset.mem_union] at h
-      refine ⟨fun a ha a' he => ?_, hl τs ih fun a ha => h a (Or.inl (Or.inr ha)),
-        ihτ fun a ha => h a (Or.inr ha)⟩
-      injection he with he
-      injection he with he
-      exact he ▸ h a (Or.inl (Or.inl ha))
-  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
-      intro h
-      simp only [BC.Value.lifetimes, Finset.mem_union] at h
-      exact ⟨ih₀ fun a ha => h a (Or.inl ha), ih₁ fun a ha => h a (Or.inr ha)⟩
-
 /-! ### A fresh lifetime below the live ones -/
 
 /-- **Renaming a context with a fresh lifetime below the live ones.** A renaming `σ`
@@ -332,18 +245,14 @@ theorem BC.Value.lftsSat_of_lifetimes {Q : Lifetime → Prop} :
     sending `γ₀` to a lifetime `γ` fresh for the image, agreeing with `σ` outside `γ₀`
     and the `σ`-preimages of `γ` (which are dead and sent to a fresh dead lifetime),
     whose image is `σ(Γ).freshBelow γ`. -/
-theorem LftSubstCompat.freshBelow_renaming {σ : Lifetime → Lifetime} {Γ : LftCtx}
-    (hc : LftSubstCompat σ Γ) {γ₀ γ : Lifetime} (hγ₀ : γ₀ ∉ Γ.live)
-    (hγ : γ ∉ Γ.live.image σ) :
+theorem LftSubstCompat.freshBelow_renaming_at {σ : Lifetime → Lifetime} {Γ : LftCtx}
+    (hc : LftSubstCompat σ Γ) {γ₀ γ ω : Lifetime} (hγ₀ : γ₀ ∉ Γ.live)
+    (hγ : γ ∉ Γ.live.image σ) (hωΓ : ω ∉ Γ.live.image σ) (hωγ : ω ≠ γ) :
     ∃ σγ : Lifetime → Lifetime, σγ γ₀ = γ ∧
       (∀ x, x ≠ γ₀ → σ x ≠ γ → σγ x = σ x) ∧
       LftSubstCompat σγ (Γ.freshBelow γ₀) ∧
-      (Γ.freshBelow γ₀).substLifetimes σγ = (Γ.substLifetimes σ).freshBelow γ := by
-  obtain ⟨ωs, hωs⟩ := BC.Fresh.exists (Γ.live.image σ ∪ {γ}) 1
-  obtain ⟨ω, rfl⟩ := List.length_eq_one_iff.mp hωs.1
-  have hω := hωs.not_mem (List.mem_singleton_self ω)
-  simp only [Finset.mem_union, Finset.mem_singleton, not_or] at hω
-  obtain ⟨hωΓ, hωγ⟩ := hω
+      (Γ.freshBelow γ₀).substLifetimes σγ = (Γ.substLifetimes σ).freshBelow γ ∧
+      (∀ x, x ≠ γ₀ → σ x = γ → σγ x = ω) := by
   let σγ : Lifetime → Lifetime := fun x => if x = γ₀ then γ else if σ x = γ then ω else σ x
   have hσγ₀ : σγ γ₀ = γ := by simp [σγ]
   have hagree : ∀ x, x ≠ γ₀ → σ x ≠ γ → σγ x = σ x := fun x h₁ h₂ => by
@@ -401,7 +310,8 @@ theorem LftSubstCompat.freshBelow_renaming {σ : Lifetime → Lifetime} {Γ : Lf
                 (fun _ h => Finset.mem_union_left _ h) (hc.lftLe a b hσ) with hd | hle
             · exact .deadLe (hdeadFb a ha₀ (BC.LftDead.not_live hd))
             · exact hle
-  refine ⟨σγ, hσγ₀, hagree, hcompat, BC.LftCtx.ext ?_ ?_ ?_⟩
+  refine ⟨σγ, hσγ₀, hagree, hcompat, BC.LftCtx.ext ?_ ?_ ?_,
+    fun x h₁ h₂ => by simp [σγ, h₁, h₂]⟩
   · change (insert γ₀ Γ.live).image σγ = insert γ (Γ.live.image σ)
     rw [Finset.image_insert, hσγ₀, Finset.image_congr fun x hx => hΓσγ x hx]
   · change Γ.frozen.image σγ = Γ.frozen.image σ
@@ -417,6 +327,21 @@ theorem LftSubstCompat.freshBelow_renaming {σ : Lifetime → Lifetime} {Γ : Lf
       simp only [BC.LftConstraint.substLifetimes, hΓσγ _ this.1, hΓσγ _ this.2]
     · refine Finset.image_congr fun l hl => ?_
       simp only [Function.comp, BC.LftConstraint.substLifetimes, hσγ₀, hΓσγ l hl]
+
+/-- `LftSubstCompat.freshBelow_renaming_at` at some fresh dead lifetime `ω`. -/
+theorem LftSubstCompat.freshBelow_renaming {σ : Lifetime → Lifetime} {Γ : LftCtx}
+    (hc : LftSubstCompat σ Γ) {γ₀ γ : Lifetime} (hγ₀ : γ₀ ∉ Γ.live)
+    (hγ : γ ∉ Γ.live.image σ) :
+    ∃ σγ : Lifetime → Lifetime, σγ γ₀ = γ ∧
+      (∀ x, x ≠ γ₀ → σ x ≠ γ → σγ x = σ x) ∧
+      LftSubstCompat σγ (Γ.freshBelow γ₀) ∧
+      (Γ.freshBelow γ₀).substLifetimes σγ = (Γ.substLifetimes σ).freshBelow γ := by
+  obtain ⟨ωs, hωs⟩ := BC.Fresh.exists (Γ.live.image σ ∪ {γ}) 1
+  obtain ⟨ω, rfl⟩ := List.length_eq_one_iff.mp hωs.1
+  have hω := hωs.not_mem (List.mem_singleton_self ω)
+  simp only [Finset.mem_union, Finset.mem_singleton, not_or] at hω
+  obtain ⟨σγ, h₁, h₂, h₃, h₄, -⟩ := hc.freshBelow_renaming_at hγ₀ hγ hω.1 hω.2
+  exact ⟨σγ, h₁, h₂, h₃, h₄⟩
 
 end BorrowCheck.LLBCA
 

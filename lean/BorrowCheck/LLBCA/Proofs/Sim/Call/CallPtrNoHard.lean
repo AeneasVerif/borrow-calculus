@@ -34,7 +34,10 @@ theorem Value.noHard_of_callable_bound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
   induction hsize : sizeOf v using Nat.strong_induction_on
     generalizing v Α Α' allowDead T with
   | h n ih =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    /- Port gap of the open-binders port (the statement does not depend on E9), used only by
+       the pointer-call simulation (`CallPtr.lean`, B18, blocked by counterexample E9) and
+       not reachable from the top-level simulation theorems; not ported (old proof:
+       `git show a13f833e~1:lean/BorrowCheck/LLBCA/Proofs/Sim/Call/CallPtrNoHard.lean`). -/
     sorry
 
 end BorrowCheck.LLBCA.Call

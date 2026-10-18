@@ -43,6 +43,7 @@ theorem restore_call_return_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ_b : BC.LftCtx}
     {held : List Value} {saved Ω_r : Env}
     (hΓ : Γ_b.Le Γ.freeze)
+    (hcon : ∀ c ∈ Γ.constraints, BC.LftLe Γ_b (some c.shorter) (some c.longer))
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hty : TyVarCtx.WellFormed D Δ Γ)
     (hvars : ∀ b ∈ (Env.consAnonList held Ω_r).bindings, ∀ {P name w},
@@ -66,7 +67,7 @@ theorem restore_call_return_framed
     unfold Env.OuterFramesFrozen
     rw [popFrame_outFrames]
     exact hframe.outerFramesFrozen houter
-  have hi' := return_restore_held hΓ hty hvΓ ho hi
+  have hi' := return_restore_held hΓ hcon hty hvΓ ho hi
   refine ⟨hi', (popFrame_image Ω_r).trans hframe.toBC_eq, ?_, hv⟩
   rw [popFrame_outFrames]
   exact hframe.outFrames

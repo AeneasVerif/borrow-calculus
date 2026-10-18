@@ -1,32 +1,46 @@
 module
 
 public import BorrowCheck.BC.Callable
-public import BorrowCheck.BC.Proofs.HR.FOpen
+public import BorrowCheck.BC.Proofs.FnPtrOpen
 public import BorrowCheck.BC.Proofs.HR.Open
+public import BorrowCheck.LLBCA.Subtyping
 
 @[expose] public section
 
-/-! Counterexample E9 (`reports/report-proof-b18-parametric.md`): a pointer call
-accepted by BC `Eval-CallPtr` for which no *live* instantiation of a lifetime
-parameter of the callee types the arguments, so that LLBCα
-`Eval-CallPtr-Body-Return`/`-Stop` (which instantiate the lifetime parameters
-with live lifetimes, `BC.LftLive Γ₀ (σ.applyLft α)`) cannot fire.
+/-! Counterexample E9 (`reports/report-proof-b18-parametric.md`,
+`reports/ghost-feasibility-2.md` §1.1), against the current (open-binders) rules:
+a pointer call accepted by BC `Eval-CallPtr` for which no *live* instantiation of
+the lifetime parameter of the callee types the argument, so that LLBCα
+`Eval-CallPtr-Body-Return` / `Eval-CallPtr-Body-Stop` (which instantiate the
+lifetime parameters with live lifetimes, `BC.LftLive Γ₀ (σ.applyLft α)`, and
+require `has_type(Γ₀, υ_k, τ_k[σ])`) cannot fire. This is why the pointer-call
+simulation B18 is false for the current LLBCα rules.
 
-The callee is `f<'a>(x: fn(for<1> fn(&'a u32))) { abort }`; the pointer is
-`f::<l>`, `l` ends, and the pointer is subtyped to `fn(V_x)` with
-`V_x = fn(for<1> fn(&⟨0,0⟩ u32))`; `x : V_x` is passed.
+```text
+f<'a>(x: fn(for<1> fn(&'a u32))) { abort }
+g(z: for<1> fn(&⟨0,0⟩ u32))      { abort }
 
-* BC accepts the call: `V_x ≤ fn(for<1> fn(&∅ u32))` (`e9.argSubtype`, the
-  opened obligation is `&β ≤ &∅`, i.e. `∅ ≤ β`, `Lft-Dead-Le`), and the visible
-  signature `fn(V_x)` is callable (`e9.callable`).
-* LLBCα needs `x : V_x ≤ fn(for<1> fn(&λ u32))` for a live `λ`; after opening
-  the inner binder at a fresh `β`, this is `&β ≤ &λ`, i.e. `λ ≤ β` in
-  `Γ ∪ {β}`, which fails for every live `λ` when the opened constraints have no
-  free shorter endpoint (none, or the `∅ ≤ ⟨0,0⟩` left by the end of `l`;
-  `e9.not_le_fresh`). The step from the subtyping to the opened obligation
-  (inversion of `Subtype-FnPtr` through `Subtype-Trans` and the loan rules,
-  `Subtype.fnPtr_open`, and of `Subtype-SharedBorrow`, `Subtype.shrBorrow_open`)
-  is `e9.no_live_instance`. -/
+main:
+  p := fnptr(f, 0, [l], [])   // Rv-FnPtr, l live: p : fn(S_x[l]),  S_x[a] = fn(for<1> fn(&a u32))
+  end l                       // End-FnPtr: p : fn(S_x[∅])
+  p ≤ fn(V)                   // Reorg-Subtype,  V = fn(for<1> fn(&⟨0,0⟩ u32))
+  x := fnptr(g, 0, [], [])    // x : V
+  _ := p⟨⟩(x)                 // Eval-CallPtr, n = 0
+```
+
+* BC accepts the key steps: `fn(S_x[∅]) ≤ fn(V)` (`e9.ptrSubtype`, whose
+  contravariant premise is `V ≤ S_x[∅]`, `e9.argSubtype`: the opened obligation is
+  `&β u32 ≤ &∅ u32`, i.e. `∅ ≤ β`, `Lft-Dead-Le`), and the visible signature
+  `fn(V)` is callable (`e9.callable`).
+* LLBCα needs `V ≤ S_x[λ]` for a live `λ = σ('a)`; F-open twice
+  (`Subtype.fnPtr_open_at`) and the inversion of `Subtype-SharedBorrow`
+  (`Subtype.shrBorrow_open`) reduce it to `λ ≤ β` in `Γ₀ ∪ {β}` for a fresh `β`,
+  which is false (`e9.not_le_fresh`): `e9.no_live_instance`. Hence the premises of
+  `Eval-CallPtr-Body-*` for the argument `x` are jointly unsatisfiable, whatever
+  supertype of `V` the pre-call reorganization gives to `x`
+  (`LLBCA.e9.callPtrBody_premises_fail`).
+
+Not imported by any aggregator (a test). -/
 
 namespace BorrowCheck.BC
 
@@ -34,144 +48,240 @@ namespace BorrowCheck.BC
 abbrev e9.inner (a : Option LftVar) : Value :=
   .fnPtr 1 [] [.shrBorrow a (.lit .u32)] (.tuple [])
 
-/-- `fn(for<1> fn(&a u32)) → ()`: the declared input type of `x`, instantiated. -/
-abbrev e9.arg (a : Option LftVar) : Value :=
-  .fnPtr 0 [] [e9.inner a] (.tuple [])
+/-- `fn(for<1> fn(&a u32)) → ()`: the declared input type of `x`, `S_x[a]`. -/
+abbrev e9.arg (a : Option LftVar) : Value := .fnPtr 0 [] [e9.inner a] (.tuple [])
 
-/-- The visible input type `V_x = fn(for<1> fn(&⟨0,0⟩ u32))`. -/
+/-- The visible input type `V = fn(for<1> fn(&⟨0,0⟩ u32))`. -/
 abbrev e9.V : Value := e9.arg (some (.bound ⟨0, 0⟩))
 
-/-- After `l` ends, the signature input `fn(for<1> fn(&∅ u32))` is a supertype of
-    `V_x` (inputs are contravariant twice). -/
+/-- `&β u32 ≤ &a u32` (under the inner binder) when `a` is below every fresh `β`. -/
+theorem e9.inner_sub (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet)
+    (a : Option Lifetime)
+    (hle : ∀ (β : Lifetime), β ∉ Γ.lifetimes → (∀ x, a = some x → x ≠ β) →
+      LftLe (Γ.extend [β] []) a (some β)) :
+    Subtype D Δ Γ Α (e9.inner (LftVar.ofOpt a)) (e9.inner (some (.bound ⟨0, 0⟩))) := by
+  classical
+  obtain ⟨βs, hlen, hnd, hfr⟩ := Lifetime.exists_fresh_list
+    (Γ.lifetimes ∪ (e9.inner (LftVar.ofOpt a)).allLifetimes ∪
+      (e9.inner (some (.bound ⟨0, 0⟩))).allLifetimes ∪
+      (match a with | some x => {x} | none => ∅)) 1
+  match βs, hlen with
+  | [β], _ =>
+    have hβ := hfr β (List.mem_singleton_self _)
+    refine .fnPtr rfl rfl rfl ⟨rfl, hnd, ?_⟩ ?_ rfl ?_ ?_ ?_ ?_
+    · ext x
+      simp only [List.toFinset_cons, List.toFinset_nil, insert_empty_eq,
+        Finset.mem_inter, Finset.mem_singleton, Finset.notMem_empty, iff_false, not_and]
+      rintro rfl h
+      exact hβ (by simp_all)
+    · simp [LftVarConstraint.Closed, LftVarConstraint.ClosedIn, LftVarConstraint.openBody,
+        LftVarConstraint.openLft]
+    · simp [LftVarConstraint.Closed, LftVarConstraint.ClosedIn, LftVarConstraint.openBody,
+        LftVarConstraint.openLft]
+    · simp [LftVarConstraint.openFree, LftVarConstraint.openBody, LftVarConstraint.openLft,
+        LftCtx.SatisfiesList]
+    · intro k hk
+      match k, hk with
+      | 0, _ =>
+        simp only [List.getElem_cons_zero, Value.openBody, Value.openLft, LftVar.openLft]
+        refine .shrBorrow (α := some β) (β := a) (τ := .lit .u32) (τ' := .lit .u32)
+          (by simp [LftVar.openLft, LftVar.ofOpt]) ?_ ?_ (.refl rfl)
+        · cases a <;> simp [LftVar.openLft, LftVar.ofOpt]
+        · have h := hle β (by simp_all) (by intro x hx; subst hx; intro h; subst h; simp_all)
+          simpa [LftVarConstraint.openFree, LftVarConstraint.openBody,
+            LftVarConstraint.openLft] using h
+    · exact .refl rfl
+
+/-- BC side: after `l` ends, `V ≤ S_x[∅]` (`Lft-Dead-Le` for `∅ ≤ β`). This is the
+    contravariant premise of the BC subtyping `fn(S_x[∅]) ≤ fn(V)` of `p`. -/
 theorem e9.argSubtype (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet) :
     Subtype D Δ Γ Α e9.V (e9.arg none) := by
-  refine .fnPtr rfl rfl rfl ∅ ?_ ?_ ?_
-  · intro βs _ _ _
-    simp [LftVarConstraint.openBody, LftVarConstraint.openLft, LftCtx.SatisfiesList]
-  · intro βs hlen _ _ k hk
-    match k, hk with
-    | 0, _ =>
-        have h₀ : βs = [] := List.length_eq_zero_iff.mp hlen
-        subst h₀
-        simp only [List.getElem_cons_zero, Value.openBody, Value.openLft, List.map,
-          LftVar.openLft]
-        refine .fnPtr rfl rfl rfl ∅ ?_ ?_ ?_
-        · intro βs _ _ _
-          simp [LftVarConstraint.openBody, LftVarConstraint.openLft, LftCtx.SatisfiesList]
-        · intro βs' hlen' _ _ k' hk'
-          match k', hk' with
-          | 0, _ =>
-              match βs', hlen' with
-              | [β], _ =>
-                  simp only [List.getElem_cons_zero, Value.openBody, Value.openLft,
-                    LftVar.openLft]
-                  exact .shrBorrow rfl rfl (.deadLe .empty) (.refl rfl)
-        · intro βs' _ _ _
-          exact .refl rfl
-  · intro βs _ _ _
-    exact .refl rfl
+  refine .fnPtr (βs := []) rfl rfl rfl ⟨rfl, List.nodup_nil, by simp⟩ (by
+      simp [LftVarConstraint.Closed, LftVarConstraint.ClosedIn, LftVarConstraint.openBody,
+        LftVarConstraint.openLft]) rfl (by
+      simp [LftVarConstraint.Closed, LftVarConstraint.ClosedIn, LftVarConstraint.openBody,
+        LftVarConstraint.openLft]) (by
+      simp [LftVarConstraint.openFree, LftVarConstraint.openBody, LftVarConstraint.openLft,
+        LftCtx.SatisfiesList]) ?_ (.refl rfl)
+  intro k hk
+  match k, hk with
+  | 0, _ =>
+    simp only [List.getElem_cons_zero, Value.openBody, Value.openLft, List.map]
+    exact e9.inner_sub D Δ _ ∅ none (fun _ _ _ => .deadLe .empty)
 
-/-- The visible signature `fn(V_x) → ()` is callable: its only lifetime is
-    bound by an enclosing binder. -/
+/-- BC `Reorg-Subtype` of the pointer after `l` ends: `fn(S_x[∅]) ≤ fn(V)`
+    (inputs are contravariant). -/
+theorem e9.ptrSubtype (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet) :
+    Subtype D Δ Γ Α (.fnPtr 0 [] [e9.arg none] (.tuple [])) (.fnPtr 0 [] [e9.V] (.tuple [])) := by
+  refine .fnPtr (βs := []) rfl rfl rfl ⟨rfl, List.nodup_nil, by simp⟩ (by
+      simp [LftVarConstraint.Closed, LftVarConstraint.ClosedIn, LftVarConstraint.openBody,
+        LftVarConstraint.openLft]) rfl (by
+      simp [LftVarConstraint.Closed, LftVarConstraint.ClosedIn, LftVarConstraint.openBody,
+        LftVarConstraint.openLft]) (by
+      simp [LftVarConstraint.openFree, LftVarConstraint.openBody, LftVarConstraint.openLft,
+        LftCtx.SatisfiesList]) ?_ (.refl rfl)
+  intro k hk
+  match k, hk with
+  | 0, _ =>
+    simp only [List.getElem_cons_zero, Value.openBody, Value.openLft, List.map]
+    have := e9.argSubtype D Δ (Γ.extend [] (LftVarConstraint.openFree [] [])) ∅
+    simpa [Value.openBody, Value.openLft, LftVar.openLft, LftVarConstraint.openLft] using this
+
+/-- The visible signature `fn(V) → ()` is callable in any context (its only
+    lifetime is bound, opened at a fresh live lifetime). -/
 theorem e9.callable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
     (Value.fnPtr 0 [] [e9.V] (.tuple [])).Callable D Δ Γ := by
-  simp [Value.Callable, Value.CallableAt, LftLiveOrBound, LftVar.ClosedIn]
+  classical
+  unfold Value.Callable
+  refine .fnPtr (βs := []) rfl ⟨rfl, List.nodup_nil, by simp⟩ ?_
+    (.tuple (τs := []) (by simp [Value.openBody, Value.openLft]) (by simp))
+  intro k hk
+  match k, hk with
+  | 0, _ =>
+    simp only [List.getElem_cons_zero, Value.openBody, Value.openLft, List.map]
+    refine .fnPtr (βs := []) rfl ⟨rfl, List.nodup_nil, by simp⟩ ?_
+      (.tuple (τs := []) (by simp [Value.openBody, Value.openLft]) (by simp))
+    intro k hk
+    match k, hk with
+    | 0, _ =>
+      simp only [List.getElem_cons_zero, Value.openBody, Value.openLft, List.map]
+      obtain ⟨βs, hlen, hnd, hfr⟩ := Lifetime.exists_fresh_list
+        (((Γ.addLives []).addLives []).lifetimes ∪
+          (e9.inner (some (.bound ⟨0, 0⟩))).allLifetimes) 1
+      match βs, hlen with
+      | [β], _ =>
+        have hβ := hfr β (List.mem_singleton_self _)
+        refine .fnPtr (βs := [β]) (n := 1) (C := [])
+          (τs := [.shrBorrow (some (.bound ⟨0, 0⟩)) (.lit .u32)]) (τ := .tuple [])
+          (by simp [LftVar.openLft, LftVarConstraint.openLft]) ⟨rfl, hnd, ?_⟩ ?_
+          (.tuple (τs := []) (by simp [Value.openBody, Value.openLft]) (by simp))
+        · ext x
+          simp only [List.toFinset_cons, List.toFinset_nil, insert_empty_eq,
+            Finset.mem_inter, Finset.mem_singleton, Finset.notMem_empty, iff_false, not_and]
+          rintro rfl h
+          rcases Finset.mem_union.mp h with h | h
+          · exact hβ (Finset.mem_union_left _ h)
+          · simp [Value.allLifetimes, LftVar.openLft, LftVarConstraint.openLft,
+              LftVarConstraint.lifetimes, LftVar.freeLifetimes, LftVar.toFree?] at h
+        · intro k hk
+          match k, hk with
+          | 0, _ =>
+            simp only [List.getElem_cons_zero, Value.openBody, Value.openLft, List.map]
+            refine .shrBorrow (α := some β) (τ := .lit .u32)
+              (by simp [LftVar.openLft, LftVar.ofOpt]) ?_ (.lit (τ_lit := .u32) rfl)
+            show LftLiveNonempty _ (some β)
+            show β ∈ (LftCtx.extend _ [β] []).live
+            exact (LftCtx.extend_nil_live _ [β] β).mpr (.inr (List.mem_singleton_self _))
 
-/-- In `Γ ∪ {β}` with constraints that are not free–free (e.g. none, or the
-    `∅ ≤ ⟨0,0⟩` left by the end of `l`), only `β` itself and dead lifetimes
-    are below a fresh `β`. -/
-theorem e9.le_fresh {Γ : LftCtx} {β : Lifetime} {C : List LftVarConstraint}
-    (hβ : β ∉ Γ.live)
-    (hC : ∀ c ∈ C, ∀ u v, c ≠ ⟨some (.free u), some (.free v)⟩)
-    {a b : Option LftVar} (h : LftLe (Γ.extend [β] C) a b) :
-    b = some (.free β) → a = b ∨ LftDead (Γ.extend [β] C) a := by
-  induction h with
-  | refl heq => intro _; exact .inl heq
-  | @assum u v hc =>
-      intro hv
-      simp only [Option.some.injEq, LftVar.free.injEq] at hv
-      subst hv
-      simp only [LftCtx.extend, LftCtx.killSet, Finset.mem_filter, Finset.mem_union] at hc
-      rcases hc.1 with hc' | hc'
-      · exact absurd (Γ.liveValid _ hc').2 hβ
-      · simp only [List.mem_toFinset, List.mem_filterMap] at hc'
-        obtain ⟨⟨⟨s, l⟩, hcC, hcm⟩, -⟩ := hc'
-        split at hcm
-        · next γ γ' hs hl =>
-            simp only at hs hl
-            subst hs hl
-            exact absurd rfl (hC _ hcC γ γ')
-        · cases hcm
-  | trans h₁ _ ih₁ ih₂ =>
-      intro hb
-      rcases ih₂ hb with hm | hm
-      · subst hm
-        exact ih₁ hb
-      · exact .inr (hm.leDead h₁)
-  | deadLe hd => intro _; exact .inr hd
-
-/-- A live `λ` is never below a fresh `β` opened with constraints whose shorter
-    side is never free (e.g. none, or `∅ ≤ ⟨0,0⟩`). So the LLBCα argument check
-    `x : V_x ≤ fn(for<1> fn(&λ u32))`, whose opened obligation is `λ ≤ β`, fails
-    for every live `λ`. -/
-theorem e9.not_le_fresh {Γ : LftCtx} {β l : Lifetime} {C : List LftVarConstraint}
-    (hβ : β ∉ Γ.live) (hl : l ∈ Γ.live)
-    (hC : ∀ c ∈ C, ∀ u, c.shorter ≠ some (.free u)) :
-    ¬ LftLe (Γ.extend [β] C) (some (.free l)) (some (.free β)) := by
+/-- A live `λ` is not below a fresh `β` opened with no constraint. -/
+theorem e9.not_le_fresh {Γ : LftCtx} {β l : Lifetime} (hβ : β ∉ Γ.live) (hl : l ∈ Γ.live)
+    (hne : l ≠ β) :
+    ¬ LftLe (Γ.extend [β] []) (some l) (some β) := by
   intro h
-  have hC' : ∀ c ∈ C, ∀ u v, c ≠ ⟨some (.free u), some (.free v)⟩ := by
-    intro c hc u v heq
-    exact hC c hc u (by rw [heq])
-  rcases e9.le_fresh hβ hC' h rfl with heq | hd
-  · simp only [Option.some.injEq, LftVar.free.injEq] at heq
-    subst heq
-    exact hβ hl
+  have key : ∀ {a b : Option Lifetime}, LftLe (Γ.extend [β] []) a b →
+      b = some β → a = b ∨ LftDead (Γ.extend [β] []) a := by
+    intro a b h
+    induction h with
+    | refl heq => intro _; exact .inl heq
+    | @assum u v hc =>
+        intro hv
+        simp only [Option.some.injEq] at hv
+        subst hv
+        rw [LftCtx.extend_eq_killSet] at hc
+        simp only [LftCtx.killSet, Finset.mem_filter] at hc
+        have := hc.1
+        simp only [LftCtx.extendPre, Finset.mem_union] at this
+        rcases this with hc' | hc'
+        · exact absurd (Γ.liveValid _ hc').2 hβ
+        · simp at hc'
+    | trans h₁ _ ih₁ ih₂ =>
+        intro hb
+        rcases ih₂ hb with hm | hm
+        · subst hm; exact ih₁ hb
+        · exact .inr (hm.leDead h₁)
+    | deadLe hd => intro _; exact .inr hd
+  rcases key h rfl with heq | hd
+  · simp at heq; exact hne heq
   · cases hd with
-    | mem hn =>
-        apply hn
-        simp only [LftCtx.extend, LftCtx.killSet, Finset.mem_filter, Finset.mem_union]
-        refine ⟨Or.inl hl, ?_⟩
-        rintro ⟨α, hα, -⟩
-        obtain ⟨-, c, hc, hs, -⟩ := hα
-        exact hC c hc α hs
+    | mem hn => exact hn ((LftCtx.extend_nil_live Γ [β] l).mpr (.inl hl))
 
-/-- **E9, mechanized.** No live `λ` makes the visible input type
-    `V_x = fn(for<1> fn(&⟨0,0⟩ u32))` a subtype of the declared input
-    `fn(for<1> fn(&λ u32))`, through any derivation: F-open on the outer
-    pointer gives `for<1> fn(&λ u32) ≤ for<1> fn(&⟨0,0⟩ u32)`, F-open on the
-    inner one gives `&β u32 ≤ &λ u32` at a fresh `β`, whose inversion is
-    `λ ≤ β` in `Γ ∪ {β}`, refuted by `e9.not_le_fresh`. -/
+/-- **E9, the LLBCα obstruction.** For a live `λ`, `V` is not a subtype of
+    `S_x[λ] = fn(for<1> fn(&λ u32))`, through any derivation: F-open on the outer
+    pointer gives `for<1> fn(&λ u32) ≤ for<1> fn(&⟨0,0⟩ u32)`, F-open on the inner
+    one gives `&β u32 ≤ &λ u32` at a fresh `β`, whose inversion is `λ ≤ β` in
+    `Γ ∪ {β}`, refuted by `e9.not_le_fresh`. -/
 theorem e9.no_live_instance (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet)
     {l : Lifetime} (hl : l ∈ Γ.live) :
     ¬ Subtype D Δ Γ Α e9.V (e9.arg (some (.free l))) := by
   intro h
-  rcases Subtype.fnPtr_open h with he | ⟨-, hp⟩
+  rcases Subtype.fnPtr_open_at h with he | ⟨-, hp⟩
   · simp at he
-  obtain ⟨_, _, -, hargs, -⟩ := hp
-  have h₁ := hargs [] rfl List.nodup_nil (fun _ hβ => absurd hβ List.not_mem_nil) 0 (by simp)
-  simp [Value.openBody, Value.openLft, LftVar.openLft, LftVarConstraint.openBody,
-    LftVarConstraint.openLft] at h₁
-  rcases Subtype.fnPtr_open h₁ with he | ⟨-, hp₁⟩
+  have hp₀ := hp [] ⟨rfl, List.nodup_nil, by simp⟩
+  obtain ⟨hlen₀, -, -, -, hargs, -⟩ := hp₀
+  have h₁ := hargs 0 (by simp)
+  simp only [List.getElem_cons_zero, Value.openBody, Value.openLft, List.map,
+    LftVarConstraint.openFree, LftVarConstraint.openBody, LftVarConstraint.openLft,
+    Option.bind, LftVar.openLft, Nat.zero_add] at h₁
+  rcases Subtype.fnPtr_open_at h₁ with he | ⟨-, hp₁⟩
   · simp at he
-  obtain ⟨_, L, -, hargs₁, -⟩ := hp₁
-  obtain ⟨βs, hlen, hnd, hfresh⟩ :=
-    Lifetime.exists_fresh_list (L ∪ (Γ.extend [] []).live ∪ {l}) 1
+  obtain ⟨βs, hβs⟩ := Fresh.exists (((Γ.extend [] []).lifetimes ∪
+    (e9.inner (some (.free l))).allLifetimes ∪
+    (e9.inner (some (.bound ⟨0, 0⟩))).allLifetimes) ∪ {l}) 1
+  have hlen := hβs.1
   match βs, hlen with
   | [β], _ =>
-      have hβ := hfresh β List.mem_cons_self
-      simp only [Finset.mem_union, Finset.mem_singleton, not_or] at hβ
-      obtain ⟨⟨hβL, hβΓ⟩, -⟩ := hβ
-      have h₂ := hargs₁ [β] rfl hnd (fun β' hβ' => by
-        rw [List.mem_singleton] at hβ'
-        subst hβ'
-        exact hβL) 0 (by simp)
-      simp [Value.openBody, Value.openLft, LftVar.openLft, LftVarConstraint.openBody,
-        LftVarConstraint.openLft, LftVar.ofOpt] at h₂
-      have hle := (Subtype.shrBorrow_open h₂).1
-      have hlive : l ∈ (Γ.extend [] []).live :=
-        (LftCtx.extend_nil_live Γ [] l).mpr (.inl hl)
-      exact e9.not_le_fresh (C := []) hβΓ hlive (fun _ hc => absurd hc List.not_mem_nil) hle
+    have hβ : β ∉ ((Γ.extend [] []).lifetimes ∪ (e9.inner (some (.free l))).allLifetimes ∪
+        (e9.inner (some (.bound ⟨0, 0⟩))).allLifetimes) ∪ {l} :=
+      hβs.not_mem (List.mem_singleton_self _)
+    obtain ⟨hlen₁, -, -, -, hargs₁, -⟩ := hp₁ [β] (hβs.mono Finset.subset_union_left)
+    have h₂ := hargs₁ 0 (by simp)
+    simp only [List.getElem_cons_zero, Value.openBody, Value.openLft, List.map,
+      LftVar.openLft, LftVarConstraint.openFree, LftVarConstraint.openBody,
+      LftVarConstraint.openLft] at h₂
+    have hle := (Subtype.shrBorrow_open (α := some β) (β := some l) h₂).1
+    simp only [Finset.mem_union, Finset.mem_singleton, not_or] at hβ
+    have hβΓ : β ∉ (Γ.extend [] []).live := fun h =>
+      hβ.1.1.1 (by simp [LftCtx.lifetimes, h])
+    have hlive : l ∈ (Γ.extend [] []).live :=
+      (LftCtx.extend_nil_live Γ [] l).mpr (.inl hl)
+    exact e9.not_le_fresh hβΓ hlive (fun h => hβ.2 h.symm) hle
 
 end BorrowCheck.BC
+
+namespace BorrowCheck.LLBCA
+
+/-- The callee `f<'a>(x: fn(for<1> fn(&'a u32))) { abort }`. -/
+def e9.decl : BC.FunDecl where
+  lifetimes := [⟨"a"⟩]
+  typeVars := []
+  inputs := [("x", BC.e9.arg (some (.free ⟨"a"⟩)))]
+  output := .tuple []
+  locals := []
+  body := [.abort]
+  move := []
+  forget := []
+  lifetimeConstraints := []
+  callable := []
+
+/-- **E9: `Eval-CallPtr-Body-Return` / `Eval-CallPtr-Body-Stop` cannot fire.**
+    Their premises for the lifetime parameter (`σ('a)` live in `Γ₀`) and for the
+    argument `x` (`has_type(Γ₀, υ₀, S_x[σ])`) are jointly unsatisfiable when the
+    value of `x` has the visible type `V` or any supertype of it (as the pre-call
+    reorganization may give it), whereas BC accepts the call (`BC.e9.ptrSubtype`,
+    `BC.e9.argSubtype`, `BC.e9.callable`). -/
+theorem e9.callPtrBody_premises_fail {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {σ : BC.Subst} {υs : Nat → Value}
+    (hlive : ∀ (i : Nat) α, e9.decl.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α))
+    (hV : BC.Subtype D Δ.toBC Γ₀ ∅ BC.e9.V (υs 0).toBC)
+    (htype : ∀ k < e9.decl.inputs.length, ∀ x τ, e9.decl.inputs[k]? = some (x, τ) →
+      HasType D Δ Γ₀ ∅ (υs k) (τ.subst σ)) :
+    False := by
+  have hl := hlive 0 ⟨"a"⟩ rfl
+  have ht := htype 0 (by simp [e9.decl]) "x" _ rfl
+  simp only [HasType, BC.Value.subst, BC.Subst.shift, List.map, Option.map,
+    BC.LftVar.rename] at ht
+  exact BC.e9.no_live_instance D Δ.toBC Γ₀ ∅ hl (.transRule hV ht)
+
+end BorrowCheck.LLBCA
 
 end

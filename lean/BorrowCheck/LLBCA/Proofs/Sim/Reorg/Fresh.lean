@@ -1354,22 +1354,23 @@ private theorem Value.WellFormed.fnPtr_addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hγα : γ ≠ α := fun he => hγ.1 (he ▸ Finset.mem_insert_self _ _)
     have hγ₀ : Γ.fresh γ := BC.LftCtx.fresh_iff.mpr (fun h' => hγ.1 (hlive γ h'))
     have hτj : τ_j ∈ τs := List.mem_of_getElem? hj
-    obtain ⟨τ'_j, hinst, hw, hmove, hforget⟩ := hγcl n C₀ τs_fn τ' heq γ hγ₀ j τ_j hj
-    refine ⟨τ'_j, hinst, hw, hmove, fun hc => ?_⟩
-    obtain ⟨βs, hfr, hF⟩ := hforget hc
+    obtain ⟨βs, τ'_j, hfr, hinst, hw, hmove, hforget⟩ := hγcl n C₀ τs_fn τ' heq γ hγ₀ j τ_j hj
     obtain ⟨hCv, -, -⟩ := BC.Value.allLifetimes_fnPtr_components (n := n) (C := C₀)
       (τs := τs_fn) (τ := τ')
     rw [← heq] at hCv
-    obtain ⟨βs₁, hfr₁, hF₁⟩ := BC.Forgettable.extend_rechoose (D := D) (Δ := Δ.toBC)
-      (X := τ_fn_0.allLifetimes ∪ τ'_j.allLifetimes) {α}
+    obtain ⟨βs₁, hfr₁, hinst₁, hF₁⟩ := gammaClause_rechoose (D := D) (Δ := Δ.toBC)
+      (X := τ_fn_0.allLifetimes ∪ τ'_j.allLifetimes) {α} (P := f_d.forgetClause j = true)
+      (fun x hx => (BC.LftCtx.mem_lifetimes_iff_live Γ).mpr
+        (BC.Value.lifetimes_allLive (hτv τ_j hτj) x hx))
       (fun x hx => Finset.mem_union_right _ hx) (fun x hx => Finset.mem_union_left _ (hCv x hx))
-      (by rwa [← Finset.union_assoc]) hF
+      (by rwa [← Finset.union_assoc]) hinst hforget
     have hαβ₁ : α ∉ βs₁ := fun hm => hfr₁.not_mem hm (by simp)
     -- `α` does not occur in the `γ`-instance
     have hατ : α ∉ τ'_j.lifetimes := by
       refine (BC.Value.lftsSat_ne_free_iff τ'_j).mp ?_
-      refine EmptyInst.lftsSat (fun x hx => ?_) (fun _ h' => h') (fun he => ?_) τ_j τ'_j
-        ((BC.Value.lftsSat_ne_free_iff τ_j).mpr (hαlft (hτv τ_j hτj))) hinst
+      refine EmptyInst.lftsSat (fun x hx => ?_) (fun _ h' => h') (fun he => ?_) _ τ'_j
+        ((BC.Value.lftsSat_ne_free_iff _).mpr (hαlft (BC.Value.AllValidLifetimes.endDead
+          (Γ' := Γ) (fun _ h' _ => h') (hτv τ_j hτj)))) hinst₁
       · rcases x with _ | (b | b)
         · intro he
           injection he with he
@@ -1380,59 +1381,44 @@ private theorem Value.WellFormed.fnPtr_addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · injection he with he
         injection he with he
         exact hγα he
-    have hliveF : ∀ x, x ∈ ((Γ.addLive α).freshBelow γ).live ↔
-        x = α ∨ x ∈ (Γ.freshBelow γ).live := by
-      intro x
-      change x ∈ insert γ (insert α Γ.live) ↔ x = α ∨ x ∈ insert γ Γ.live
-      simp only [Finset.mem_insert]
-      constructor
-      · rintro (h' | h' | h')
-        · exact Or.inr (Or.inl h')
-        · exact Or.inl h'
-        · exact Or.inr (Or.inr h')
-      · rintro (h' | h' | h')
-        · exact Or.inr (Or.inl h')
-        · exact Or.inl h'
-        · exact Or.inr (Or.inr h')
-    have hfrF : BC.Fresh n βs₁ (((Γ.addLive α).freshBelow γ).lifetimes ∪ τ_fn_0.allLifetimes ∪
+    obtain ⟨hcon, hlv, hdead⟩ := BC.LftCtx.extend_addSink_rel (Γ' := Γ.addLive α)
+      (βs := βs₁) (C := BC.LftVarConstraint.openFree (βs₁.map some) C₀) hliveA
+      (fun c hc => hc) (fun c hc => Or.inl hc) hαΓ hαβ₁ (hαopen heq hαβ₁)
+    have hαA := BC.LftCtx.not_mem_extend_live
+      (C := BC.LftVarConstraint.openFree (βs₁.map some) C₀) hαΓ hαβ₁
+    have hαF : α ∉ (Γ.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some) C₀)).live ∪
+        τ'_j.lifetimes := by
+      rw [Finset.mem_union]
+      rintro (h | h)
+      · exact hαA h
+      · exact hατ h
+    have hF₂ : f_d.forgetClause j = true → BC.Forgettable D Δ.toBC (((Γ.addLive α).extend βs₁
+        (BC.LftVarConstraint.openFree (βs₁.map some) C₀)).freshBelow γ) ∅ false τ'_j :=
+      fun hc => BC.Forgettable.freshBelow_keep hD Finset.subset_union_left hcon hlv
+        (fun x hx hxn => hdead x (fun he => hαF (he ▸ hx)) hxn) Finset.subset_union_right
+        hw.toL hw.closed (hF₁ hc)
+    -- the extension of `Γ + α` ends the type argument as the one of `Γ` does
+    have hendeq : τ_j.endDeadLifetimes ((Γ.addLive α).extend βs₁
+        (BC.LftVarConstraint.openFree (βs₁.map some) C₀)) =
+        τ_j.endDeadLifetimes (Γ.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some) C₀)) := by
+      refine endDead_congr_lifetimes (fun x hx => ?_)
+      have hxα : x ≠ α := fun he => hαlft (hτv τ_j hτj) (he ▸ hx)
+      simp only [BC.LftDead.some_iff, BC.LftLive]
+      exact ⟨fun h h' => h (hlv h'), fun h h' => hdead x hxα h h'⟩
+    have hfr₂ : BC.Fresh n βs₁ ((Γ.addLive α).lifetimes ∪ {γ} ∪ τ_fn_0.allLifetimes ∪
         τ'_j.allLifetimes) := by
-      refine hfr₁.mono ?_
-      intro x hx
+      refine hfr₁.mono fun x hx => ?_
       rcases Finset.mem_union.mp hx with hx | hx
       · rcases Finset.mem_union.mp hx with hx | hx
-        · rw [BC.LftCtx.mem_lifetimes_iff_live, hliveF] at hx
-          rcases hx with rfl | hx
-          · exact Finset.mem_union_right _ (Finset.mem_singleton_self _)
-          · exact Finset.mem_union_left _ (Finset.mem_union_left _
-              ((BC.LftCtx.mem_lifetimes_iff_live _).mpr hx))
+        · rcases Finset.mem_union.mp hx with hx | hx
+          · rcases (hliveA x).mp ((BC.LftCtx.mem_lifetimes_iff_live _).mp hx) with rfl | hx
+            · exact Finset.mem_union_right _ (Finset.mem_singleton_self _)
+            · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _
+                ((BC.LftCtx.mem_lifetimes_iff_live _).mpr hx)))
+          · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_right _ hx))
         · exact Finset.mem_union_left _ (Finset.mem_union_right _ (Finset.mem_union_left _ hx))
       · exact Finset.mem_union_left _ (Finset.mem_union_right _ (Finset.mem_union_right _ hx))
-    have hsubF : (Γ.freshBelow γ).constraints ⊆ ((Γ.addLive α).freshBelow γ).constraints := by
-      intro c hc
-      change c ∈ Γ.constraints ∪ Γ.live.image _ at hc
-      change c ∈ Γ.constraints ∪ (insert α Γ.live).image _
-      rcases Finset.mem_union.mp hc with hc | hc
-      · exact Finset.mem_union_left _ hc
-      · obtain ⟨l, hl, rfl⟩ := Finset.mem_image.mp hc
-        exact Finset.mem_union_right _ (Finset.mem_image.mpr ⟨l, Finset.mem_insert_of_mem hl, rfl⟩)
-    have hsubF' : ∀ c ∈ ((Γ.addLive α).freshBelow γ).constraints,
-        c ∈ (Γ.freshBelow γ).constraints ∨ (c.longer = α ∧ c.shorter ≠ α) := by
-      intro c hc
-      change c ∈ Γ.constraints ∪ (insert α Γ.live).image _ at hc
-      rcases Finset.mem_union.mp hc with hc | hc
-      · exact Or.inl (Finset.mem_union_left _ hc)
-      · obtain ⟨l, hl, rfl⟩ := Finset.mem_image.mp hc
-        rcases Finset.mem_insert.mp hl with rfl | hl
-        · exact Or.inr ⟨rfl, hγα⟩
-        · exact Or.inl (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨l, hl, rfl⟩))
-    have hαF : α ∉ (Γ.freshBelow γ).live := by
-      change α ∉ insert γ Γ.live
-      rw [Finset.mem_insert]
-      rintro (he | he)
-      · exact hγα he.symm
-      · exact hαΓ he
-    exact ⟨βs₁, hfrF, BC.Forgettable.extend_addSink hD hliveF hsubF hsubF' hαF hαβ₁
-      (hαopen heq hαβ₁) hατ hw.toL hw.closed hF₁⟩
+    exact ⟨βs₁, τ'_j, hfr₂, by rw [hendeq]; exact hinst₁, hw, hmove, hF₂⟩
 
 private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {α : Lifetime} {Α : BC.LftSet} {allowDead : Bool} {v : Value}

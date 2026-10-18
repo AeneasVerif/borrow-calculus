@@ -46,25 +46,29 @@ structure SubstHdrD (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
      their layout annotations, as the forgettability premises need. -/
   post : ∀ j (hj : j < T_d.typeVars.length), G j = true →
     .covariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value} {Z : Finset Lifetime}, Ctx.LeExcept Z Γ Γ' →
+      AvoidX Z Γ (tyDDTF T_d τs j hj) (tyDDTF T_d τs' j hj) →
       w.Closed → (tyDDTF T_d τs' j hj).Closed →
       SubtypeDTF D Δ Γ' Α w (tyDDTF T_d τs j hj) →
       SubtypeDTF D Δ Γ' Α w (tyDDTF T_d τs' j hj)
   postRev : ∀ j (hj : j < T_d.typeVars.length), G j = true →
     .contravariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value} {Z : Finset Lifetime}, Ctx.LeExcept Z Γ Γ' →
+      AvoidX Z Γ (tyDDTF T_d τs j hj) (tyDDTF T_d τs' j hj) →
       w.Closed → (tyDDTF T_d τs j hj).Closed →
       SubtypeDTF D Δ Γ' Α w (tyDDTF T_d τs' j hj) →
       SubtypeDTF D Δ Γ' Α w (tyDDTF T_d τs j hj)
   pre : ∀ j (hj : j < T_d.typeVars.length), G j = true →
     .covariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value} {Z : Finset Lifetime}, Ctx.LeExcept Z Γ Γ' →
+      AvoidX Z Γ (tyDDTF T_d τs j hj) (tyDDTF T_d τs' j hj) →
       (tyDDTF T_d τs j hj).Closed → w.Closed →
       SubtypeDTF D Δ Γ' Α (tyDDTF T_d τs' j hj) w →
       SubtypeDTF D Δ Γ' Α (tyDDTF T_d τs j hj) w
   preRev : ∀ j (hj : j < T_d.typeVars.length), G j = true →
     .contravariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value} {Z : Finset Lifetime}, Ctx.LeExcept Z Γ Γ' →
+      AvoidX Z Γ (tyDDTF T_d τs j hj) (tyDDTF T_d τs' j hj) →
       (tyDDTF T_d τs' j hj).Closed → w.Closed →
       SubtypeDTF D Δ Γ' Α (tyDDTF T_d τs j hj) w →
       SubtypeDTF D Δ Γ' Α (tyDDTF T_d τs' j hj) w
@@ -72,25 +76,29 @@ structure SubstHdrD (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
      annotations, as the cut needs. -/
   spost : ∀ j (hj : j < T_d.typeVars.length),
     .covariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
+    ∀ {Γ' : LftCtx} {w : Value} {Z : Finset Lifetime}, Ctx.LeExcept Z Γ Γ' →
+      AvoidX Z Γ (tyDDTF T_d τs j hj) (tyDDTF T_d τs' j hj) →
       w.Closed → (tyDDTF T_d τs' j hj).Closed →
       SharedDTF D Δ Γ' w (tyDDTF T_d τs j hj) →
       SharedDTF D Δ Γ' w (tyDDTF T_d τs' j hj)
   spostRev : ∀ j (hj : j < T_d.typeVars.length),
     .contravariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
+    ∀ {Γ' : LftCtx} {w : Value} {Z : Finset Lifetime}, Ctx.LeExcept Z Γ Γ' →
+      AvoidX Z Γ (tyDDTF T_d τs j hj) (tyDDTF T_d τs' j hj) →
       w.Closed → (tyDDTF T_d τs j hj).Closed →
       SharedDTF D Δ Γ' w (tyDDTF T_d τs' j hj) →
       SharedDTF D Δ Γ' w (tyDDTF T_d τs j hj)
   spre : ∀ j (hj : j < T_d.typeVars.length),
     .covariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
+    ∀ {Γ' : LftCtx} {w : Value} {Z : Finset Lifetime}, Ctx.LeExcept Z Γ Γ' →
+      AvoidX Z Γ (tyDDTF T_d τs j hj) (tyDDTF T_d τs' j hj) →
       (tyDDTF T_d τs j hj).Closed → w.Closed →
       SharedDTF D Δ Γ' (tyDDTF T_d τs' j hj) w →
       SharedDTF D Δ Γ' (tyDDTF T_d τs j hj) w
   spreRev : ∀ j (hj : j < T_d.typeVars.length),
     .contravariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
+    ∀ {Γ' : LftCtx} {w : Value} {Z : Finset Lifetime}, Ctx.LeExcept Z Γ Γ' →
+      AvoidX Z Γ (tyDDTF T_d τs j hj) (tyDDTF T_d τs' j hj) →
       (tyDDTF T_d τs' j hj).Closed → w.Closed →
       SharedDTF D Δ Γ' (tyDDTF T_d τs j hj) w →
       SharedDTF D Δ Γ' (tyDDTF T_d τs' j hj) w
@@ -181,10 +189,14 @@ theorem SubstHdrD.varTrans (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {Γ
         intro _ _
         simp only [Value.substDecl, tyDDTF, hname]
       simp only [hsub]
-      exact ⟨fun hp he hl hl' => hdr.post i hi hG (Variance.le_trans hp hle) hΓ hl hl' (he ▸ d),
-        fun hp he hl hl' => hdr.postRev i hi hG (Variance.le_trans hp hle) hΓ hl hl' (he ▸ d),
-        fun hp he hl hl' => hdr.pre i hi hG (Variance.le_trans hp hle) hΓ hl hl' (he ▸ d),
-        fun hp he hl hl' => hdr.preRev i hi hG (Variance.le_trans hp hle) hΓ hl hl' (he ▸ d)⟩
+      exact ⟨fun hp he hl hl' => hdr.post i hi hG (Variance.le_trans hp hle) (hΓ.leExcept ∅) AvoidX.empty hl hl'
+          (he ▸ d),
+        fun hp he hl hl' => hdr.postRev i hi hG (Variance.le_trans hp hle) (hΓ.leExcept ∅) AvoidX.empty hl hl'
+          (he ▸ d),
+        fun hp he hl hl' => hdr.pre i hi hG (Variance.le_trans hp hle) (hΓ.leExcept ∅) AvoidX.empty hl hl'
+          (he ▸ d),
+        fun hp he hl hl' => hdr.preRev i hi hG (Variance.le_trans hp hle) (hΓ.leExcept ∅) AvoidX.empty hl hl'
+          (he ▸ d)⟩
   | _ => simp only [reduceCtorEq] at *
 
 /-- The `f = .var a` case of the shared transport. -/
@@ -212,10 +224,14 @@ theorem SubstHdrD.svarTrans (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {�
         intro _ _
         simp only [Value.substDecl, tyDDTF, hname]
       simp only [hsub]
-      exact ⟨fun hp he hl hl' => hdr.spost i hi (Variance.le_trans hp hle) hΓ hl hl' (he ▸ d),
-        fun hp he hl hl' => hdr.spostRev i hi (Variance.le_trans hp hle) hΓ hl hl' (he ▸ d),
-        fun hp he hl hl' => hdr.spre i hi (Variance.le_trans hp hle) hΓ hl hl' (he ▸ d),
-        fun hp he hl hl' => hdr.spreRev i hi (Variance.le_trans hp hle) hΓ hl hl' (he ▸ d)⟩
+      exact ⟨fun hp he hl hl' => hdr.spost i hi (Variance.le_trans hp hle) (hΓ.leExcept ∅) AvoidX.empty hl hl'
+          (he ▸ d),
+        fun hp he hl hl' => hdr.spostRev i hi (Variance.le_trans hp hle) (hΓ.leExcept ∅) AvoidX.empty hl hl'
+          (he ▸ d),
+        fun hp he hl hl' => hdr.spre i hi (Variance.le_trans hp hle) (hΓ.leExcept ∅) AvoidX.empty hl hl'
+          (he ▸ d),
+        fun hp he hl hl' => hdr.spreRev i hi (Variance.le_trans hp hle) (hΓ.leExcept ∅) AvoidX.empty hl hl'
+          (he ▸ d)⟩
   | _ => simp only [reduceCtorEq] at *
 
 end Hdr
@@ -779,26 +795,30 @@ theorem SubstHdrD.ofPositional {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d 
       SharedVDTF D Δ Γ (T_d.tyVarVariance j) τs[j] (τs'[j]'(hlenτ ▸ hj)))
     (hpost : ∀ j (hj : j < τs.length), G j = true →
       Variance.covariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value} {Z : Finset Lifetime}, Ctx.LeExcept Z Γ Γ' →
+        AvoidX Z Γ τs[j] (τs'[j]'(hlenτ ▸ hj)) →
         w.Closed → (τs'[j]'(hlenτ ▸ hj)).Closed →
         SubtypeDTF D Δ Γ' Α w τs[j] → SubtypeDTF D Δ Γ' Α w (τs'[j]'(hlenτ ▸ hj)))
     (hpostRev : ∀ j (hj : j < τs.length), G j = true →
       Variance.contravariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value} {Z : Finset Lifetime}, Ctx.LeExcept Z Γ Γ' →
+        AvoidX Z Γ τs[j] (τs'[j]'(hlenτ ▸ hj)) →
         w.Closed → τs[j].Closed →
         SubtypeDTF D Δ Γ' Α w (τs'[j]'(hlenτ ▸ hj)) → SubtypeDTF D Δ Γ' Α w τs[j])
     (hpre : ∀ j (hj : j < τs.length), G j = true →
       Variance.covariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value} {Z : Finset Lifetime}, Ctx.LeExcept Z Γ Γ' →
+        AvoidX Z Γ τs[j] (τs'[j]'(hlenτ ▸ hj)) →
         τs[j].Closed → w.Closed →
         SubtypeDTF D Δ Γ' Α (τs'[j]'(hlenτ ▸ hj)) w → SubtypeDTF D Δ Γ' Α τs[j] w)
     (hpreRev : ∀ j (hj : j < τs.length), G j = true →
       Variance.contravariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value} {Z : Finset Lifetime}, Ctx.LeExcept Z Γ Γ' →
+        AvoidX Z Γ τs[j] (τs'[j]'(hlenτ ▸ hj)) →
         (τs'[j]'(hlenτ ▸ hj)).Closed → w.Closed →
         SubtypeDTF D Δ Γ' Α τs[j] w → SubtypeDTF D Δ Γ' Α (τs'[j]'(hlenτ ▸ hj)) w)
     (hscomp : ∀ j (hj : j < τs.length),
-      SharedVDTF.Comp D Δ Γ (T_d.tyVarVariance j) τs[j] (τs'[j]'(hlenτ ▸ hj))) :
+      SharedVDTF.CompX D Δ Γ (T_d.tyVarVariance j) τs[j] (τs'[j]'(hlenτ ▸ hj))) :
     SubstHdrD D Δ Γ T_d αs αs' τs τs' G := by
   have hin : ∀ j (hj : j < T_d.typeVars.length) (hlt : j < τs.length),
       tyDDTF T_d τs j hj = τs[j] ∧ tyDDTF T_d τs' j hj = τs'[j]'(by omega) := by
@@ -831,62 +851,188 @@ theorem SubstHdrD.ofPositional {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d 
       exact hstyV j hlt
     · rw [← hout j hj hlt]
       exact SharedVDTF.refl_self
-  · intro j hj hG hp Γ' Α w hΓ hl hl' h
+  · intro j hj hG hp Γ' Α w Z hΓ hA hl hl' h
     by_cases hlt : j < τs.length
-    · rw [(hin j hj hlt).2]
+    · rw [(hin j hj hlt).1, (hin j hj hlt).2] at hA
+      rw [(hin j hj hlt).2]
       rw [(hin j hj hlt).2] at hl'
       rw [(hin j hj hlt).1] at h
-      exact hpost j hlt hG ((hvar j hj hlt) ▸ hp) hΓ hl hl' h
+      exact hpost j hlt hG ((hvar j hj hlt) ▸ hp) hΓ hA hl hl' h
     · rw [← hout j hj hlt]; exact h
-  · intro j hj hG hp Γ' Α w hΓ hl hl' h
+  · intro j hj hG hp Γ' Α w Z hΓ hA hl hl' h
     by_cases hlt : j < τs.length
-    · rw [(hin j hj hlt).1]
+    · rw [(hin j hj hlt).1, (hin j hj hlt).2] at hA
+      rw [(hin j hj hlt).1]
       rw [(hin j hj hlt).1] at hl'
       rw [(hin j hj hlt).2] at h
-      exact hpostRev j hlt hG ((hvar j hj hlt) ▸ hp) hΓ hl hl' h
+      exact hpostRev j hlt hG ((hvar j hj hlt) ▸ hp) hΓ hA hl hl' h
     · rw [hout j hj hlt]; exact h
-  · intro j hj hG hp Γ' Α w hΓ hl hl' h
+  · intro j hj hG hp Γ' Α w Z hΓ hA hl hl' h
     by_cases hlt : j < τs.length
-    · rw [(hin j hj hlt).1]
+    · rw [(hin j hj hlt).1, (hin j hj hlt).2] at hA
+      rw [(hin j hj hlt).1]
       rw [(hin j hj hlt).1] at hl
       rw [(hin j hj hlt).2] at h
-      exact hpre j hlt hG ((hvar j hj hlt) ▸ hp) hΓ hl hl' h
+      exact hpre j hlt hG ((hvar j hj hlt) ▸ hp) hΓ hA hl hl' h
     · rw [hout j hj hlt]; exact h
-  · intro j hj hG hp Γ' Α w hΓ hl hl' h
+  · intro j hj hG hp Γ' Α w Z hΓ hA hl hl' h
     by_cases hlt : j < τs.length
-    · rw [(hin j hj hlt).2]
+    · rw [(hin j hj hlt).1, (hin j hj hlt).2] at hA
+      rw [(hin j hj hlt).2]
       rw [(hin j hj hlt).2] at hl
       rw [(hin j hj hlt).1] at h
-      exact hpreRev j hlt hG ((hvar j hj hlt) ▸ hp) hΓ hl hl' h
+      exact hpreRev j hlt hG ((hvar j hj hlt) ▸ hp) hΓ hA hl hl' h
     · rw [← hout j hj hlt]; exact h
-  · intro j hj hp Γ' w hΓ hl hl' h
+  · intro j hj hp Γ' w Z hΓ hA hl hl' h
     by_cases hlt : j < τs.length
-    · rw [(hin j hj hlt).2]
+    · rw [(hin j hj hlt).1, (hin j hj hlt).2] at hA
+      rw [(hin j hj hlt).2]
       rw [(hin j hj hlt).2] at hl'
       rw [(hin j hj hlt).1] at h
-      exact (hscomp j hlt).2.1 ((hvar j hj hlt) ▸ hp) hΓ hl hl' h
+      exact (hscomp j hlt).2.1 ((hvar j hj hlt) ▸ hp) hΓ hA hl hl' h
     · rw [← hout j hj hlt]; exact h
-  · intro j hj hp Γ' w hΓ hl hl' h
+  · intro j hj hp Γ' w Z hΓ hA hl hl' h
     by_cases hlt : j < τs.length
-    · rw [(hin j hj hlt).1]
+    · rw [(hin j hj hlt).1, (hin j hj hlt).2] at hA
+      rw [(hin j hj hlt).1]
       rw [(hin j hj hlt).1] at hl'
       rw [(hin j hj hlt).2] at h
-      exact (hscomp j hlt).2.2.2 ((hvar j hj hlt) ▸ hp) hΓ hl hl' h
+      exact (hscomp j hlt).2.2.2 ((hvar j hj hlt) ▸ hp) hΓ hA hl hl' h
     · rw [hout j hj hlt]; exact h
-  · intro j hj hp Γ' w hΓ hl hl' h
+  · intro j hj hp Γ' w Z hΓ hA hl hl' h
     by_cases hlt : j < τs.length
-    · rw [(hin j hj hlt).1]
+    · rw [(hin j hj hlt).1, (hin j hj hlt).2] at hA
+      rw [(hin j hj hlt).1]
       rw [(hin j hj hlt).1] at hl
       rw [(hin j hj hlt).2] at h
-      exact (hscomp j hlt).1 ((hvar j hj hlt) ▸ hp) hΓ hl hl' h
+      exact (hscomp j hlt).1 ((hvar j hj hlt) ▸ hp) hΓ hA hl hl' h
     · rw [hout j hj hlt]; exact h
-  · intro j hj hp Γ' w hΓ hl hl' h
+  · intro j hj hp Γ' w Z hΓ hA hl hl' h
     by_cases hlt : j < τs.length
-    · rw [(hin j hj hlt).2]
+    · rw [(hin j hj hlt).1, (hin j hj hlt).2] at hA
+      rw [(hin j hj hlt).2]
       rw [(hin j hj hlt).2] at hl
       rw [(hin j hj hlt).1] at h
-      exact (hscomp j hlt).2.2.1 ((hvar j hj hlt) ▸ hp) hΓ hl hl' h
+      exact (hscomp j hlt).2.2.1 ((hvar j hj hlt) ▸ hp) hΓ hA hl hl' h
     · rw [← hout j hj hlt]; exact h
+
+/-! ### Moving a header under a binder -/
+
+/-- Weakenings except on sets compose. -/
+theorem Ctx.LeExcept.comp {Z₁ Z₂ : Finset Lifetime} {Γ Γ₁ Γ₂ : LftCtx}
+    (h₁ : Ctx.LeExcept Z₁ Γ Γ₁) (h₂ : Ctx.LeExcept Z₂ Γ₁ Γ₂) (hZ₂ : ∀ z ∈ Z₂, z ∉ Γ.live) :
+    Ctx.LeExcept (Z₁ ∪ Z₂) Γ Γ₂ := by
+  refine ⟨fun c hc => h₂.lftLe (h₁.1 c hc) ?_, fun x hx hl => h₂.lftDead
+    (h₁.2 x (fun h => hx (Finset.mem_union_left _ h)) hl) ?_⟩
+  · intro z hz he
+    cases he
+    exact hZ₂ _ hz (Γ.liveValid c hc).1
+  · intro z hz he
+    cases he
+    exact hx (Finset.mem_union_right _ hz)
+
+/-- The lifetimes of an instantiated type argument are lifetimes of an argument. -/
+theorem TypeDecl.tyArg_getD_avoid {T_d : TypeDecl} {ρs : List Value} {Z : Finset Lifetime}
+    (h : ∀ z ∈ Z, ∀ v ∈ ρs, z ∉ v.allLifetimes) (a : String) :
+    ∀ z ∈ Z, z ∉ ((T_d.tyArg ρs a).getD (.var a)).allLifetimes := by
+  intro z hz
+  cases hta : T_d.tyArg ρs a with
+  | none => simp [Value.allLifetimes]
+  | some v => simpa using h z hz v (TypeDecl.tyArg_some_mem hta)
+
+section HdrLives
+
+variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
+  {αs αs' : List (Option Lifetime)} {τs τs' : List Value} {G : Nat → Bool}
+
+/-- **A header under a binder**: the header of `T_d` in `Γ` is a header of the
+    declaration extended with fresh lifetimes `γ⃗` (sent to themselves), in `Γ`
+    where `γ⃗` are made live. -/
+theorem SubstHdrD.addLives (hdr : SubstHdrD D Δ Γ T_d αs αs' τs τs' G) {γs : List Lifetime}
+    (hγΓ : ∀ γ ∈ γs, γ ∉ Γ.live) (hγT : ∀ γ ∈ γs, γ ∉ T_d.boundLifetimes)
+    (hγα : ∀ γ ∈ γs, some γ ∉ αs) (hγα' : ∀ γ ∈ γs, some γ ∉ αs')
+    (hγτ : ∀ γ ∈ γs, ∀ v ∈ τs, γ ∉ v.allLifetimes)
+    (hγτ' : ∀ γ ∈ γs, ∀ v ∈ τs', γ ∉ v.allLifetimes) :
+    SubstHdrD D Δ (Γ.addLives γs) (T_d.extendLfts γs) (T_d.extendArgsOpt αs γs)
+      (T_d.extendArgsOpt αs' γs) τs τs' G := by
+  have hle : Ctx.LeExcept γs.toFinset Γ (Γ.addLives γs) := Ctx.LeExcept.extend_self Γ []
+  have hZ : ∀ z ∈ γs.toFinset, z ∉ Γ.live := fun z hz => hγΓ z (List.mem_toFinset.mp hz)
+  have hτZ : ∀ z ∈ γs.toFinset, ∀ v ∈ τs, z ∉ v.allLifetimes :=
+    fun z hz => hγτ z (List.mem_toFinset.mp hz)
+  have hτZ' : ∀ z ∈ γs.toFinset, ∀ v ∈ τs', z ∉ v.allLifetimes :=
+    fun z hz => hγτ' z (List.mem_toFinset.mp hz)
+  have hcomp : ∀ {Z : Finset Lifetime} {Γ' : LftCtx} (j : Nat)
+      (hj : j < T_d.typeVars.length),
+      Ctx.LeExcept Z (Γ.addLives γs) Γ' →
+      AvoidX Z (Γ.addLives γs) (tyDDTF T_d τs j hj) (tyDDTF T_d τs' j hj) →
+      Ctx.LeExcept (γs.toFinset ∪ Z) Γ Γ' ∧
+        AvoidX (γs.toFinset ∪ Z) Γ (tyDDTF T_d τs j hj) (tyDDTF T_d τs' j hj) := by
+    intro Z Γ' j hj hΓ' hA
+    have hZΓ : ∀ z ∈ Z, z ∉ Γ.live := fun z hz hl =>
+      hA.1 z hz (LftLive.addLives_iff.mpr (Or.inl hl))
+    refine ⟨hle.comp hΓ' hZΓ, fun z hz => ?_, fun z hz => ?_, fun z hz => ?_⟩
+    · rcases Finset.mem_union.mp hz with hz | hz
+      · exact hZ z hz
+      · exact hZΓ z hz
+    · rcases Finset.mem_union.mp hz with hz | hz
+      · exact TypeDecl.tyArg_getD_avoid hτZ _ z hz
+      · exact hA.2.1 z hz
+    · rcases Finset.mem_union.mp hz with hz | hz
+      · exact TypeDecl.tyArg_getD_avoid hτZ' _ z hz
+      · exact hA.2.2 z hz
+  refine ⟨⟨hdr.wf.decls, hdr.wf.len, hdr.wf.len', hdr.wf.args, hdr.wf.args', hdr.wf.shape,
+      hdr.wf.closed, hdr.wf.closed'⟩, ?_, fun j hj hG => ?_, fun j hj => ?_,
+    fun j hj hG hp Γ' Α w Z hΓ' hA hl hl' h => ?_, fun j hj hG hp Γ' Α w Z hΓ' hA hl hl' h => ?_,
+    fun j hj hG hp Γ' Α w Z hΓ' hA hl hl' h => ?_, fun j hj hG hp Γ' Α w Z hΓ' hA hl hl' h => ?_,
+    fun j hj hp Γ' w Z hΓ' hA hl hl' h => ?_, fun j hj hp Γ' w Z hΓ' hA hl hl' h => ?_,
+    fun j hj hp Γ' w Z hΓ' hA hl hl' h => ?_, fun j hj hp Γ' w Z hΓ' hA hl hl' h => ?_⟩
+  · intro l hl
+    by_cases hl₀ : l < T_d.lifetimes.length
+    · have hget : (T_d.extendLfts γs).lifetimes[l] = T_d.lifetimes[l] := by
+        simp only [TypeDecl.extendLfts, List.getElem_append_left hl₀]
+      have hb : (T_d.lifetimes[l]).name ∈ T_d.boundLifetimes := by
+        simp only [TypeDecl.boundLifetimes, List.mem_toFinset, List.mem_map]
+        exact ⟨_, List.getElem_mem hl₀, rfl⟩
+      rw [hget, TypeDecl.lftArg_extendArgsOpt, TypeDecl.lftArg_extendArgsOpt, if_pos hb,
+        if_pos hb]
+      refine LftComp.leExcept hle (hdr.lft l hl₀) ?_ ?_
+      · intro z hz heq
+        exact hγα z (List.mem_toFinset.mp hz) (TypeDecl.lftArg_some_mem heq)
+      · intro z hz heq
+        exact hγα' z (List.mem_toFinset.mp hz) (TypeDecl.lftArg_some_mem heq)
+    · have hl' : l < T_d.lifetimes.length + γs.length := by
+        simpa [TypeDecl.extendLfts] using hl
+      have hj : l - T_d.lifetimes.length < γs.length := by omega
+      have hget : (T_d.extendLfts γs).lifetimes[l] =
+          ⟨γs[l - T_d.lifetimes.length], .invariant⟩ := by
+        simp only [TypeDecl.extendLfts,
+          List.getElem_append_right (Nat.le_of_not_lt hl₀), List.getElem_map]
+      have hmem := List.getElem_mem hj
+      rw [hget, TypeDecl.lftArg_extendArgsOpt, TypeDecl.lftArg_extendArgsOpt]
+      simp only [if_neg (hγT _ hmem), if_pos hmem]
+      exact LftComp.refl_self
+  · exact (hdr.tyV j hj hG).weakenX hle hZ (TypeDecl.tyArg_getD_avoid hτZ _)
+      (TypeDecl.tyArg_getD_avoid hτZ' _)
+  · exact (hdr.styV j hj).weakenX hle hZ (TypeDecl.tyArg_getD_avoid hτZ _)
+      (TypeDecl.tyArg_getD_avoid hτZ' _)
+  · obtain ⟨h₁, h₂⟩ := hcomp j hj hΓ' hA
+    exact hdr.post j hj hG hp h₁ h₂ hl hl' h
+  · obtain ⟨h₁, h₂⟩ := hcomp j hj hΓ' hA
+    exact hdr.postRev j hj hG hp h₁ h₂ hl hl' h
+  · obtain ⟨h₁, h₂⟩ := hcomp j hj hΓ' hA
+    exact hdr.pre j hj hG hp h₁ h₂ hl hl' h
+  · obtain ⟨h₁, h₂⟩ := hcomp j hj hΓ' hA
+    exact hdr.preRev j hj hG hp h₁ h₂ hl hl' h
+  · obtain ⟨h₁, h₂⟩ := hcomp j hj hΓ' hA
+    exact hdr.spost j hj hp h₁ h₂ hl hl' h
+  · obtain ⟨h₁, h₂⟩ := hcomp j hj hΓ' hA
+    exact hdr.spostRev j hj hp h₁ h₂ hl hl' h
+  · obtain ⟨h₁, h₂⟩ := hcomp j hj hΓ' hA
+    exact hdr.spre j hj hp h₁ h₂ hl hl' h
+  · obtain ⟨h₁, h₂⟩ := hcomp j hj hΓ' hA
+    exact hdr.spreRev j hj hp h₁ h₂ hl hl' h
+
+end HdrLives
 
 end BorrowCheck.BC
 

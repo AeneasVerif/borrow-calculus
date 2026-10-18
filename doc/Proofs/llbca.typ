@@ -163,17 +163,25 @@ $exists #ov($beta$) #ov($kappa^?$). thin
 cal(D), #tobc($Delta$), Gamma tack.r
 #tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#ov($kappa^?$)$, $#ov($tau_j$)$) ssubtype tau_("fn",0)$
 where $n$ is the arity of the binder of $tau_("fn",0)$, and that this signature and the type
-arguments $#ov($tau_j$)$ are callable (reading $emptyset$ as live in both callability checks). Finally, for
-every lifetime $gamma$ fresh for $Gamma$, added below every live lifetime of $Gamma$
-(giving $Gamma_gamma$),
-some well-formed $gamma$-instances $#pemptyinst($gamma$, $tau_j$, $tau'_j$)$ of the type
-arguments (see _Eval-CallPtr-Body-Return_) satisfy the move and forget clauses of
-$f$, as BC's _Eval-Call_ requires for a call of $f$ at these type arguments, the forget
-clauses being checked under
-$#lextend($Gamma_gamma$, $#ov($beta'$)$, $#topen($#ov($beta'$)$, $C_0$)$)$, where
-$tau_("fn",0) = #tfnptr($n$, $C_0$, $#ov($tau_k$)$, $tau$)$ and
-$#pfreshv($n$, $#ov($beta'$)$, $#plfts($Gamma_gamma$) union #plfts($tau_("fn",0)$) union #plfts($#ov($tau'_j$)$)$)$. The
-premises of _Rv-FnPtr_ establish these invariants.
+arguments $#ov($tau_j$)$ are callable (reading $emptyset$ as live in both callability checks). Finally, for every lifetime $gamma$ fresh for $Gamma$ and every type argument $tau_j$, there
+are lifetimes $#ov($beta'$)$ and a $gamma$-instance $tau'_j$ (see _Eval-CallPtr-Body-Return_)
+such that
+$#pfreshv($n$, $#ov($beta'$)$, $#plfts($Gamma$) union {gamma} union #plfts($tau_("fn",0)$) union #plfts($tau'_j$)$)$
+and
+$#pemptyinst($gamma$, $#tsubst(${beta |-> emptyset | Gamma' tack.r #ldead($beta$)}$, $tau_j$)$, $tau'_j$)$,
+where $tau_("fn",0) = #tfnptr($n$, $C_0$, $#ov($tau_k$)$, $tau$)$ and
+$Gamma' = #lextend($Gamma$, $#ov($beta'$)$, $#topen($#ov($beta'$)$, $C_0$)$)$,
+$tau'_j$ is well formed, and $tau'_j$ satisfies the move and forget clauses of $f$ for $j$, as
+BC's _Eval-Call_ requires for a call of $f$ at these type arguments, the forget clause being
+checked under $Gamma'_gamma$, which adds $gamma$ to $Gamma'$ below every live lifetime of
+$Gamma'$. The type argument is first ended in $Gamma'$, and the resulting $emptyset$ are then
+instantiated according to the $gamma$-instance relation: a lifetime killed by the constraints
+$C_0$ is thus treated as it will be once it has ended. At a call, the extension kills none of
+the lifetimes occurring in the (callable) type arguments: they are live and the opened
+constraints are satisfied by the live lifetime arguments of the call. $gamma$ is added after
+the extension, so that $C_0$ cannot end it. Together, these
+make the condition stable when lifetimes end and when constraints are added. The premises of
+_Rv-FnPtr_ establish these invariants.
 
 *Cyclic mutable borrows and loans:*
 Combining recursive ADTs with the possibility of moving values that contain

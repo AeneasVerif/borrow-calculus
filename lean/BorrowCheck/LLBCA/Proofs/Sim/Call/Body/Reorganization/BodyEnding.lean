@@ -1,8 +1,120 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Reorganization.BodyEndable
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodySubst
 
 @[expose] public section
+
+namespace BorrowCheck.BC
+
+/-! ### Closing commutes with renamings sending the closed lifetimes to the new ones -/
+
+/-- The position of an image lifetime, for a map injective on `βs` whose other images
+    avoid the image of `βs`. -/
+theorem List.idxOf?_map_of_out {f : Lifetime → Lifetime} :
+    ∀ (βs : List Lifetime), (βs.map f).Nodup → ∀ a, (a ∉ βs → f a ∉ βs.map f) →
+      (βs.map f).idxOf? (f a) = βs.idxOf? a
+  | [], _, _, _ => rfl
+  | b :: bs, hnd, a, hout => by
+      have hnd' : (bs.map f).Nodup := (List.nodup_cons.mp hnd).2
+      by_cases hab : b = a
+      · subst hab
+        simp only [List.map_cons, List.idxOf?_cons, beq_self_eq_true, if_true]
+      · have hfab : f b ≠ f a := by
+          intro he
+          by_cases ha : a ∈ bs
+          · exact (List.nodup_cons.mp hnd).1 (he ▸ List.mem_map_of_mem ha)
+          · exact hout (fun h => (List.mem_cons.mp h).elim (fun h' => hab h'.symm) ha)
+              (he ▸ List.mem_cons_self ..)
+        have hout' : a ∉ bs → f a ∉ bs.map f := fun ha hm =>
+          hout (fun h => (List.mem_cons.mp h).elim (fun h' => hab h'.symm) ha)
+            (List.mem_cons_of_mem _ hm)
+        simp only [List.map_cons, List.idxOf?_cons, beq_iff_eq, hab, hfab, if_false,
+          List.idxOf?_map_of_out bs hnd' a hout']
+
+theorem LftVar.closeLft_rename_of {σ : Lifetime → Lifetime} {βs : List Lifetime}
+    (hidx : ∀ a, (βs.map σ).idxOf? (σ a) = βs.idxOf? a) (k : Nat) (a : LftVar) :
+    (LftVar.closeLft k βs a).rename σ = LftVar.closeLft k (βs.map σ) (a.rename σ) := by
+  cases a with
+  | free α =>
+      simp only [LftVar.closeLft, LftVar.rename, hidx]
+      cases βs.idxOf? α with
+      | none => rfl
+      | some i => rfl
+  | bound b => rfl
+
+theorem LftVarConstraint.closeLft_substLifetimes_of {σ : Lifetime → Lifetime}
+    {βs : List Lifetime} (hidx : ∀ a, (βs.map σ).idxOf? (σ a) = βs.idxOf? a) (k : Nat)
+    (C : List LftVarConstraint) :
+    LftVarConstraint.substLifetimes σ (LftVarConstraint.closeLft k βs C) =
+      LftVarConstraint.closeLft k (βs.map σ) (LftVarConstraint.substLifetimes σ C) := by
+  simp only [LftVarConstraint.substLifetimes, LftVarConstraint.closeLft, List.map_map,
+    Function.comp_def, Option.map_map]
+  refine List.map_congr_left (fun c _ => ?_)
+  simp only [LftVar.closeLft_rename_of hidx]
+
+theorem Value.closeLft_substLifetimes_of {σ : Lifetime → Lifetime} {βs : List Lifetime}
+    (hidx : ∀ a, (βs.map σ).idxOf? (σ a) = βs.idxOf? a) (τ : Value) :
+    ∀ k, (τ.closeLft k βs).substLifetimes σ = (τ.substLifetimes σ).closeLft k (βs.map σ) := by
+  have hopt : ∀ k (a : Option LftVar),
+      (a.map (LftVar.closeLft k βs)).map (LftVar.rename σ) =
+        (a.map (LftVar.rename σ)).map (LftVar.closeLft k (βs.map σ)) := by
+    intro k a
+    cases a with
+    | none => rfl
+    | some a => simp only [Option.map_some, LftVar.closeLft_rename_of hidx]
+  have hlist : ∀ (τs : List Value),
+      (∀ τ ∈ τs, ∀ k, (τ.closeLft k βs).substLifetimes σ =
+        (τ.substLifetimes σ).closeLft k (βs.map σ)) →
+      ∀ k, (τs.map (Value.closeLft k βs)).map (Value.substLifetimes σ) =
+        (τs.map (Value.substLifetimes σ)).map (Value.closeLft k (βs.map σ)) := by
+    intro τs ih k
+    simp only [List.map_map]
+    exact List.map_congr_left (fun τ hτ => ih τ hτ k)
+  induction τ using Value.induct with
+  | lit | var | symbolic => intro k; simp only [Value.closeLft, Value.substLifetimes]
+  | tuple τs ih =>
+      intro k; simp only [Value.closeLft, Value.substLifetimes, hlist τs ih k]
+  | mutBorrow α p c ihp ihc =>
+      intro k; simp only [Value.closeLft, Value.substLifetimes, hopt, ihp, ihc]
+  | shrBorrow α τ ih =>
+      intro k; simp only [Value.closeLft, Value.substLifetimes, hopt, ih]
+  | mutLoan α τ ih =>
+      intro k; simp only [Value.closeLft, Value.substLifetimes, hopt, ih]
+  | shrLoan α τ ih =>
+      intro k; simp only [Value.closeLft, Value.substLifetimes, hopt, ih]
+  | resLoan α p c β f ihp ihc ihf =>
+      intro k; simp only [Value.closeLft, Value.substLifetimes, hopt, ihp, ihc, ihf]
+  | resBorrow α p β f ihp ihf =>
+      intro k; simp only [Value.closeLft, Value.substLifetimes, hopt, ihp, ihf]
+  | box τ ih => intro k; simp only [Value.closeLft, Value.substLifetimes, ih]
+  | bot τ ih => intro k; simp only [Value.closeLft, Value.substLifetimes, ih]
+  | adt T αs τs ih =>
+      intro k
+      simp only [Value.closeLft, Value.substLifetimes, hlist τs ih k, List.map_map,
+        Function.comp_def, hopt]
+  | cons T n τs υs ihτ ihυ =>
+      intro k; simp only [Value.closeLft, Value.substLifetimes, hlist τs ihτ k, hlist υs ihυ k]
+  | fnPtr n C τs τ ihs ih =>
+      intro k
+      simp only [Value.closeLft, Value.substLifetimes_fnPtr, hlist τs ihs (k + 1), ih (k + 1),
+        LftVarConstraint.closeLft_substLifetimes_of hidx]
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro k; simp only [Value.closeLft, Value.substLifetimes, ih₀, ih₁]
+
+theorem LftOptConstraint.closeBody_substLifetimes_of {σ : Lifetime → Lifetime}
+    {βs : List Lifetime} (hidx : ∀ a, (βs.map σ).idxOf? (σ a) = βs.idxOf? a)
+    (C : List LftOptConstraint) :
+    LftVarConstraint.substLifetimes σ (LftOptConstraint.closeBody βs C) =
+      LftOptConstraint.closeBody (βs.map σ) (LftOptConstraint.substLifetimes σ C) := by
+  simp only [LftOptConstraint.closeBody, LftVarConstraint.closeBody]
+  rw [LftVarConstraint.closeLft_substLifetimes_of hidx]
+  congr 1
+  simp only [LftVarConstraint.substLifetimes, LftOptConstraint.substLifetimes, List.map_map,
+    Function.comp_def, LftOptConstraint.toVar, LftVar.map_rename_ofOpt]
+
+end BorrowCheck.BC
+
 
 namespace BorrowCheck.LLBCA.Call
 
@@ -38,6 +150,329 @@ private theorem liveNonempty_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
     BC.LftLiveNonempty Γ (α.map σ.lft) := by
   match α, h with
   | some a, h => exact hlive a h
+
+/-- Actual ending derivations commute with total substitution when substituted
+type variables have no metadata left to end in the selected target context. -/
+theorem endLifetimes_subst {D : BC.DeclCtx} {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
+    (hD : D.WellFormed)
+    (hdead : ∀ {α : Option Lifetime}, BC.LftDead Ξ α → BC.LftDead Γ (α.map σ.lft))
+    (hlive : ∀ α, BC.LftLive Ξ α → BC.LftLive Γ (σ.applyLft α))
+    (hvars : ∀ a, (σ.applyTy a).AllValidLifetimes Γ)
+    (hcl : ∀ a, (σ.ty a).ClosedIn []) (Z : Finset Lifetime)
+    (hZ : ∀ a, (σ.ty a).allLifetimes ⊆ Z)
+    {τ τ' : BC.Value} (h : τ.EndLifetimes D Ξ τ') :
+    τ.ArityOk D → (τ.subst σ).EndLifetimes D Γ (τ'.subst σ) := by
+  induction h generalizing σ Γ with
+  | symbolic hs ht =>
+      intro ha
+      subst hs; subst ht
+      simp only [BC.Value.subst]
+      exact .symbolic rfl rfl
+  | ifThenElse hs ht hl hr ihl ihr =>
+      intro ha
+      subst hs; subst ht
+      simp only [BC.Value.subst]
+      exact .ifThenElse rfl rfl (ihl hdead hlive hvars hcl hZ ha.1) (ihr hdead hlive hvars hcl hZ ha.2)
+  | lit hτ hτ' =>
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.subst]
+      exact .lit rfl rfl
+  | @fnPtr Ξ₀ _ _ _ τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs hτ hτ' hfr hΞ' hlen hlen' hs hs' h₀ h₀'
+      hC hC' ihs ih₀ =>
+      intro ha
+      subst hτ hτ' hΞ'
+      have hsh := BC.Subst.shift_eq_of_LC hcl
+      have hcomp := @BC.Value.allLifetimes_fnPtr_components n C τs τ₀
+      have hcomp' := @BC.Value.allLifetimes_fnPtr_components n C' τs' τ'₀
+      have hlivemem : ∀ {K : BC.LftCtx} {x : Lifetime}, x ∈ K.live → x ∈ K.lifetimes := by
+        intro K x h
+        simp only [BC.LftCtx.lifetimes, Finset.mem_union]
+        exact .inl (.inl h)
+      have hnotFresh : ∀ {m : Nat} {ys : List Lifetime} {Y : Finset Lifetime},
+          BC.Fresh m ys Y → ∀ x ∈ ys, x ∉ Y := by
+        intro m ys Y h x hx hY
+        have : x ∈ ys.toFinset ∩ Y := Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hx, hY⟩
+        rw [h.2.2] at this
+        exact Finset.notMem_empty _ this
+      obtain ⟨γs, ρ, hfrγ, hρ, -, -, -⟩ := BC.Fresh.exists_swap (Y := Γ.lifetimes ∪
+        ((BC.Value.fnPtr n C τs τ₀).subst σ).allLifetimes ∪
+        ((BC.Value.fnPtr n C τs τ₀).allLifetimes ∪
+          (BC.Value.fnPtr n C' τs' τ'₀).allLifetimes).image σ.lft ∪ Z) hfr
+      obtain ⟨ω, hω⟩ := Infinite.exists_notMem_finset (Γ.lifetimes ∪ γs.toFinset)
+      set g' := openedLftMap σ.lft ρ βs γs ω with hg'
+      set σ₁ : BC.Subst := ⟨g', σ.ty⟩ with hσ₁
+      have hnotβ := hnotFresh hfr
+      have hnotγ := hnotFresh hfrγ
+      have hndγ : γs.Nodup := hfrγ.2.1
+      have hmapβ : βs.map g' = γs := by
+        rw [← hρ]
+        exact List.map_congr_left (fun x hx => by simp only [hg', openedLftMap, if_pos hx])
+      have hgσ : ∀ x, x ∉ βs → σ.lft x ∉ γs → g' x = σ.lft x := by
+        intro x hx hγ
+        simp only [hg', openedLftMap, if_neg hx, if_neg hγ]
+      have hout : ∀ x, x ∉ βs → g' x ∉ γs := by
+        intro x hx
+        by_cases hγ : σ.lft x ∈ γs
+        · simp only [hg', openedLftMap, if_neg hx, if_pos hγ]
+          exact fun h => hω (Finset.mem_union_right _ (List.mem_toFinset.mpr h))
+        · rw [hgσ x hx hγ]; exact hγ
+      have hidx : ∀ a, (βs.map g').idxOf? (g' a) = βs.idxOf? a := by
+        intro a
+        refine BC.List.idxOf?_map_of_out βs (hmapβ ▸ hndγ) a (fun ha => ?_)
+        rw [hmapβ]
+        exact hout a ha
+      -- the lifetimes of the source and target types are sent by `σ` outside `γ⃗`
+      have hWτ : ∀ x ∈ (BC.Value.fnPtr n C τs τ₀).allLifetimes, x ∉ βs ∧ σ.lft x ∉ γs :=
+        fun x hx => ⟨fun h => hnotβ x h (Finset.mem_union_right _ hx), fun h => hnotγ _ h
+          (Finset.mem_union_left _ (Finset.mem_union_right _ (Finset.mem_image_of_mem _
+            (Finset.mem_union_left _ hx))))⟩
+      have hWτ' : ∀ x ∈ (BC.Value.fnPtr n C' τs' τ'₀).allLifetimes, σ.lft x ∉ γs :=
+        fun x hx h => hnotγ _ h (Finset.mem_union_left _ (Finset.mem_union_right _
+          (Finset.mem_image_of_mem _ (Finset.mem_union_right _ hx))))
+      have hγZ : ∀ a, ∀ γ ∈ γs, γ ∉ (σ.ty a).allLifetimes :=
+        fun a γ hγ hγa => hnotγ γ hγ (Finset.mem_union_right _ (hZ a hγa))
+      -- the extended morphism
+      have hlive' : ∀ x, BC.LftLive (Ξ₀.addLives βs) x →
+          BC.LftLive (Γ.addLives γs) (σ₁.applyLft x) := by
+        intro x hx
+        change BC.LftLive (Γ.addLives γs) (g' x)
+        rcases BC.LftLive.addLives_iff.mp hx with hx | hx
+        · have hσx := hlive x hx
+          have hnin : σ.lft x ∉ γs := fun h => hnotγ _ h
+            (Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _
+              (hlivemem hσx))))
+          have hxβ : x ∉ βs := fun h => hnotβ x h
+            (Finset.mem_union_left _ (hlivemem hx))
+          rw [hgσ x hxβ hnin]
+          exact BC.LftLive.addLives_iff.mpr (.inl hσx)
+        · have hgx : g' x = ρ x := by simp only [hg', openedLftMap, if_pos hx]
+          rw [hgx]
+          refine BC.LftLive.addLives_iff.mpr (.inr ?_)
+          rw [← hρ]
+          exact List.mem_map_of_mem hx
+      have hdead' : ∀ {α : Option Lifetime}, BC.LftDead (Ξ₀.addLives βs) α →
+          BC.LftDead (Γ.addLives γs) (α.map σ₁.lft) := by
+        intro α hd
+        cases hd with
+        | empty => exact .empty
+        | @mem x hx =>
+            have hx' : ¬ (BC.LftLive Ξ₀ x ∨ x ∈ βs) := fun h =>
+              hx (BC.LftLive.addLives_iff.mpr h)
+            have hxβ : x ∉ βs := fun h => hx' (.inr h)
+            have hdσ : BC.LftDead Γ (some (σ.lft x)) := hdead (.mem fun h => hx' (.inl h))
+            change BC.LftDead (Γ.addLives γs) (some (g' x))
+            by_cases hin : σ.lft x ∈ γs
+            · have hgx : g' x = ω := by simp only [hg', openedLftMap, if_neg hxβ, if_pos hin]
+              rw [hgx]
+              refine .mem fun h => (BC.LftLive.addLives_iff.mp h).elim
+                (fun h' => hω (Finset.mem_union_left _ (hlivemem h')))
+                (fun h' => hω (Finset.mem_union_right _ (List.mem_toFinset.mpr h')))
+            · rw [hgσ x hxβ hin]
+              cases hdσ with
+              | mem hn => exact .mem fun h => (BC.LftLive.addLives_iff.mp h).elim hn hin
+      have hvars' : ∀ a, (σ₁.applyTy a).AllValidLifetimes (Γ.addLives γs) := fun a =>
+        BC.Value.AllValidLifetimes.monoLive
+          (fun x hx => BC.LftLive.addLives_iff.mpr (.inl hx)) (hvars a)
+      have hcl₁ : ∀ a, (σ₁.ty a).ClosedIn [] := hcl
+      have hZ₁ : ∀ a, (σ₁.ty a).allLifetimes ⊆ Z := hZ
+      -- opening and closing under the extended instantiation
+      have hA : ∀ v : BC.Value, (∀ x ∈ v.allLifetimes, x ∉ βs ∧ σ.lft x ∉ γs) →
+          (v.openBody (βs.map some)).subst σ₁ = (v.subst σ).openBody (γs.map some) := by
+        intro v hv
+        have hcongr : v.subst σ₁ = v.subst σ := by
+          rw [BC.Value.subst_eq_substLifetimes_ty v σ, BC.Value.subst_eq_substLifetimes_ty v σ₁,
+            BC.Value.substLifetimes_congr v (fun x hx => hgσ x (hv x hx).1 (hv x hx).2)]
+        rw [BC.Value.openBody, BC.Value.openBody, BC.Value.subst_openLft hcl₁, hcongr]
+        congr 1
+        rw [← hmapβ]
+        simp only [List.map_map]
+        rfl
+      have hB : ∀ v : BC.Value, (∀ x ∈ (v.closeBody βs).allLifetimes, σ.lft x ∉ γs) →
+          (v.closeBody βs).subst σ = (v.subst σ₁).closeBody γs := by
+        intro v hv
+        have hcongr : (v.closeBody βs).substLifetimes σ.lft =
+            (v.closeBody βs).substLifetimes g' :=
+          BC.Value.substLifetimes_congr _ (fun x hx => (hgσ x
+            (fun hxβ => BC.Value.not_mem_allLifetimes_closeLft hxβ v 0 hx) (hv x hx)).symm)
+        rw [BC.Value.subst_eq_substLifetimes_ty _ σ, hcongr, BC.Value.closeBody,
+          BC.Value.closeLft_substLifetimes_of hidx, hmapβ,
+          closeLft_subst_ty hcl hndγ hγZ, BC.Value.subst_eq_substLifetimes_ty v σ₁]
+        rfl
+      have hCσ : C.map (fun c => (⟨c.shorter.map (BC.LftVar.rename σ.lft),
+          c.longer.map (BC.LftVar.rename σ.lft)⟩ : BC.LftVarConstraint)) =
+          BC.LftVarConstraint.substLifetimes g' C :=
+        BC.LftVarConstraint.map_rename_congr C (fun x hx =>
+          (hgσ x (hWτ x (hcomp.1 x hx)).1 (hWτ x (hcomp.1 x hx)).2).symm)
+      have hEnd : ∀ E : List BC.LftOptConstraint,
+          BC.LftOptConstraint.substLifetimes g' (BC.endConstraints (Ξ₀.addLives βs) E) =
+            BC.endConstraints (Γ.addLives γs) (BC.LftOptConstraint.substLifetimes g' E) := by
+        intro E
+        simp only [BC.endConstraints, BC.LftOptConstraint.substLifetimes, List.map_map,
+          Function.comp_def]
+        refine List.map_congr_left (fun c _ => ?_)
+        rw [endLifetime_subst (σ := σ₁) hdead' hlive' c.shorter,
+          endLifetime_subst (σ := σ₁) hdead' hlive' c.longer]
+      have hshL : (BC.Value.fnPtr n C τs τ₀).subst σ = .fnPtr n
+          (C.map (fun c => ⟨c.shorter.map (BC.LftVar.rename σ.lft),
+            c.longer.map (BC.LftVar.rename σ.lft)⟩))
+          (τs.map (BC.Value.subst σ)) (τ₀.subst σ) := by
+        rw [BC.Value.subst, hsh]
+      have hshR : (BC.Value.fnPtr n C' τs' τ'₀).subst σ = .fnPtr n
+          (C'.map (fun c => ⟨c.shorter.map (BC.LftVar.rename σ.lft),
+            c.longer.map (BC.LftVar.rename σ.lft)⟩))
+          (τs'.map (BC.Value.subst σ)) (τ'₀.subst σ) := by
+        rw [BC.Value.subst, hsh]
+      have hfrT : BC.Fresh n γs (Γ.lifetimes ∪
+          ((BC.Value.fnPtr n C τs τ₀).subst σ).allLifetimes) :=
+        hfrγ.mono (fun x hx => by
+          simp only [Finset.mem_union] at hx ⊢
+          tauto)
+      rw [hshL] at hfrT
+      rw [hshL, hshR]
+      refine .fnPtr (βs := γs) (τs'' := τs''.map (BC.Value.subst σ₁)) (τ''₀ := τ''₀.subst σ₁)
+        rfl rfl hfrT rfl
+        (by simpa using hlen) (by simpa using hlen') (fun k hk => ?_) (fun k hk => ?_) ?_ ?_ ?_ ?_
+      · have hk' : k < τs.length := by simpa using hk
+        rw [List.getElem_map, List.getElem_map,
+          ← hA _ (fun x hx => hWτ x (hcomp.2.1 _ (List.getElem_mem hk') x hx))]
+        exact ihs k hk' hdead' hlive' hvars' hcl₁ hZ₁
+          ((BC.Value.ArityOk.openLft_iff _ _ 0).mpr (ha.1.get k hk'))
+      · have hk' : k < τs.length := by simpa using hk
+        rw [List.getElem_map, List.getElem_map, hs' k hk']
+        refine hB _ (fun x hx => hWτ' x (hcomp'.2.1 _ ?_ x hx))
+        rw [← hs' k hk']
+        exact List.getElem_mem _
+      · rw [← hA _ (fun x hx => hWτ x (hcomp.2.2 x hx))]
+        exact ih₀ hdead' hlive' hvars' hcl₁ hZ₁
+          ((BC.Value.ArityOk.openLft_iff _ _ 0).mpr ha.2)
+      · rw [h₀']
+        exact hB _ (fun x hx => hWτ' x (hcomp'.2.2 x (h₀' ▸ hx)))
+      · rw [hCσ, ← hmapβ, ← BC.LftVarConstraint.substLifetimes_openBody,
+          BC.LftVarConstraint.closed_substLifetimes_iff]
+        exact hC
+      · have hC'σ : C'.map (fun c => (⟨c.shorter.map (BC.LftVar.rename σ.lft),
+            c.longer.map (BC.LftVar.rename σ.lft)⟩ : BC.LftVarConstraint)) =
+            BC.LftVarConstraint.substLifetimes g' C' :=
+          BC.LftVarConstraint.map_rename_congr C' (fun x hx => (hgσ x
+            (fun hxβ => by
+              rw [hC'] at hx
+              exact BC.LftVarConstraint.not_mem_lifetimes_closeLft hxβ _ hx)
+            (hWτ' x (hcomp'.1 x hx))).symm)
+        rw [hC'σ, hC', BC.LftOptConstraint.closeBody_substLifetimes_of hidx, hmapβ, hEnd,
+          BC.LftVarConstraint.substLifetimes_openFree, hmapβ, ← hCσ]
+  | var hτ hτ' =>
+      rename_i a
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.subst]
+      exact BC.Value.EndLifetimes.refl_of_noLifetime (hvars a).noLifetimeFor
+  | tuple hτ hτ' hlen hs ih =>
+      rename_i τs τs'
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.subst]
+      refine .tuple rfl rfl (by simpa only [List.length_map] using hlen) ?_
+      intro i hi
+      have hi' : i < τs.length := by simpa only [List.length_map] using hi
+      simpa only [List.getElem_map] using ih i hi' hdead hlive hvars hcl hZ (ha.get i hi')
+  | adt hτ hτ' hlenα hαs hlen hs ih =>
+      rename_i T αs αs' τs τs'
+      intro ha
+      subst hτ; subst hτ'
+      obtain ⟨T_d, hd, hlenT, ha⟩ := ha
+      simp only [BC.Value.subst, map_ofOpt_rename]
+      refine .adt rfl rfl (by simpa only [List.length_map] using hlenα) ?_
+        (by simpa only [List.length_map] using hlen) ?_
+      · intro i hi
+        have hi' : i < αs.length := by simpa only [List.length_map] using hi
+        simp only [List.getElem_map, hαs i hi']
+        exact endLifetime_subst hdead hlive _
+      · intro i hi
+        have hi' : i < τs.length := by simpa only [List.length_map] using hi
+        simpa only [List.getElem_map] using ih i hi' hdead hlive hvars hcl hZ (ha.get i hi')
+  | cons hτ hτ' hlenτ hsτ hlenυ hsυ ihυ =>
+      rename_i T n τs τs' υs υs'
+      intro ha
+      subst hτ; subst hτ'
+      obtain ⟨T_d, hd, hlenT, haτ, haυ⟩ := ha
+      simp only [BC.Value.subst]
+      refine .cons rfl rfl (by simpa only [List.length_map] using hlenτ) ?_
+        (by simpa only [List.length_map] using hlenυ) ?_
+      · intro i hi
+        have hi' : i < τs.length := by simpa only [List.length_map] using hi
+        simpa only [List.getElem_map] using compat_subst_of_closed hD hcl (haτ.get i hi') (hsτ i hi')
+      · intro i hi
+        have hi' : i < υs.length := by simpa only [List.length_map] using hi
+        simpa only [List.getElem_map] using ihυ i hi' hdead hlive hvars hcl hZ (haυ.get i hi')
+  | mutBorrowDead hτ hτ' hd hp hc ihp ihc =>
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind, Option.map_none]
+      exact .mutBorrowDead rfl rfl (hdead hd) (ihp hdead hlive hvars hcl hZ ha.1)
+        (ihc hdead hlive hvars hcl hZ ha.2)
+  | mutBorrowLive hτ hτ' hl hp hc ihp ihc =>
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
+      exact .mutBorrowLive rfl rfl (liveNonempty_subst hlive hl) (ihp hdead hlive hvars hcl hZ ha.1)
+        (ihc hdead hlive hvars hcl hZ ha.2)
+  | shrBorrowDead hτ hτ' hd hs ih =>
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind, Option.map_none]
+      exact .shrBorrowDead rfl rfl (hdead hd) (ih hdead hlive hvars hcl hZ ha)
+  | shrBorrowLive hτ hτ' hl hs ih =>
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
+      exact .shrBorrowLive rfl rfl (liveNonempty_subst hlive hl) (ih hdead hlive hvars hcl hZ ha)
+  | mutLoanDead hτ hτ' hd hs ih =>
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind, Option.map_none]
+      exact .mutLoanDead rfl rfl (hdead hd) (ih hdead hlive hvars hcl hZ ha)
+  | mutLoanLive hτ hτ' hl hs ih =>
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
+      exact .mutLoanLive rfl rfl (liveNonempty_subst hlive hl) (ih hdead hlive hvars hcl hZ ha)
+  | shrLoanDead hτ hτ' hd hs ih =>
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind, Option.map_none]
+      exact .shrLoanDead rfl rfl (hdead hd) (ih hdead hlive hvars hcl hZ ha)
+  | shrLoanLive hτ hτ' hl hs ih =>
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
+      exact .shrLoanLive rfl rfl (liveNonempty_subst hlive hl) (ih hdead hlive hvars hcl hZ ha)
+  | resLoan hτ hτ' hα hβ hp hc hf ihp ihc ihf =>
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
+      exact .resLoan rfl rfl
+        ((congrArg (Option.map σ.lft) hα).trans (endLifetime_subst hdead hlive _))
+        ((congrArg (Option.map σ.lft) hβ).trans (endLifetime_subst hdead hlive _))
+        (ihp hdead hlive hvars hcl hZ ha.1) (ihc hdead hlive hvars hcl hZ ha.2.1) (ihf hdead hlive hvars hcl hZ ha.2.2)
+  | resBorrow hτ hτ' hα hβ hp hf ihp ihf =>
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.subst, BC.LftVar.map_rename_bind]
+      exact .resBorrow rfl rfl
+        ((congrArg (Option.map σ.lft) hα).trans (endLifetime_subst hdead hlive _))
+        ((congrArg (Option.map σ.lft) hβ).trans (endLifetime_subst hdead hlive _))
+        (ihp hdead hlive hvars hcl hZ ha.1) (ihf hdead hlive hvars hcl hZ ha.2)
+  | box hτ hτ' hs ih =>
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.subst]
+      exact .box rfl rfl (ih hdead hlive hvars hcl hZ ha)
+  | bot hτ hτ' hc =>
+      intro ha
+      subst hτ; subst hτ'
+      simp only [BC.Value.subst]
+      exact .bot rfl rfl (compat_subst_of_closed hD hcl ha hc)
 
 end BorrowCheck.LLBCA.Call
 

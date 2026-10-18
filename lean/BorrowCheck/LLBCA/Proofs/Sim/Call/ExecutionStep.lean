@@ -776,11 +776,15 @@ theorem call_frozen_induction_step
                   exact ⟨fun α ha => hcontextEq.2.1 α (hlift.1 α ha),
                     fun α ha => hcontextEq.2.2.1 α (hlift.2.1 α ha),
                     fun α β hab => hcontextEq.2.2.2 α β (hlift.2.2 α β hab)⟩
+                have hcon_b : ∀ c ∈ Γ.constraints,
+                    BC.LftLe Γ_b (some c.shorter) (some c.longer) := by
+                  rw [hcontext_b]
+                  exact fun c hc => liftContext_caller_constraint hc
                 have hframe_r : FrameTransport (Ωls ops.length) Ω_r.outFrames := by
                   rw [hframes_r]
                   exact hsaved.trans hf_b
                 obtain ⟨hi_return, hreturn_image, hreturn_frame, hv_return⟩ :=
-                  restore_call_return_framed hle_b hf
+                  restore_call_return_framed hle_b hcon_b hf
                     hi.core.wellFormedAndLive.tyVarsWf
                     hv_r hframe_r hargInv.core.outerFrozen hi_r hd_r
                 have hcaller_image : Ω_r.popFrame.toBCWithSymbols ν = Ωs m := by

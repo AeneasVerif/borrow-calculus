@@ -33,7 +33,7 @@ theorem LftSubstCompat.tight_eq (hc : LftSubstCompat σ Γ) :
 
 theorem LftSubstCompat.le_iff (hc : LftSubstCompat σ Γ) {x y : Lifetime} :
     BC.LftLe (Γ.substLifetimes σ) (some (σ x)) (some (σ y)) ↔ BC.LftLe Γ (some x) (some y) := by
-  haveI := hc
+  have := hc
   rw [← hc.tight_eq]
   exact ⟨BC.LftLe.substLifetimesTight_inv, BC.LftLe.substLifetimesTight σ⟩
 
@@ -195,20 +195,23 @@ theorem BC.LftCtx.substLifetimes_congr_live {σ' : Lifetime → Lifetime}
     `σ(Γ) ∪ {γ⃗, open(γ⃗, σ(C'))}`. The lifetimes outside `R` and `Γ` whose `σ`-image
     falls in `γ⃗` are sent to a fresh dead lifetime `ω` instead (they are dead, and
     must not be identified with the live `β⃗`). -/
-theorem LftSubstCompat.fnPtr_renaming (hc : LftSubstCompat σ Γ) {n : Nat}
+theorem LftSubstCompat.fnPtr_renaming_avoid (hc : LftSubstCompat σ Γ) {n : Nat}
     {βs : List Lifetime} {C' : List BC.LftVarConstraint} {R : Finset Lifetime}
+    (Z : Finset Lifetime)
     (hR : ∀ x ∈ BC.LftVarConstraint.lifetimes C', x ∈ R)
     (hfr : BC.Fresh n βs (Γ.lifetimes ∪ R)) :
     ∃ (γs : List Lifetime) (σ' : Lifetime → Lifetime),
-      BC.Fresh n γs ((Γ.substLifetimes σ).lifetimes ∪ R.image σ) ∧
-      βs.map σ' = γs ∧ (∀ x ∈ R, σ' x = σ x) ∧
+      BC.Fresh n γs ((Γ.substLifetimes σ).lifetimes ∪ R.image σ ∪ Z) ∧
+      βs.map σ' = γs ∧ (∀ x ∈ R, σ' x = σ x) ∧ (∀ x ∈ Γ.live, σ' x = σ x) ∧
       ∃ hc' : LftSubstCompat σ'
           (Γ.extend βs (BC.LftVarConstraint.openFree (βs.map some) C')),
         BC.LftCtx.substLifetimesTight σ'
             (Γ.extend βs (BC.LftVarConstraint.openFree (βs.map some) C')) (hc := hc') =
           (Γ.substLifetimes σ).extend γs (BC.LftVarConstraint.openFree (γs.map some)
             (BC.LftVarConstraint.substLifetimes σ C')) := by
-  obtain ⟨γs, hγs⟩ := BC.Fresh.exists ((Γ.substLifetimes σ).lifetimes ∪ R.image σ) n
+  obtain ⟨γs, hγsZ⟩ := BC.Fresh.exists ((Γ.substLifetimes σ).lifetimes ∪ R.image σ ∪ Z) n
+  have hγs : BC.Fresh n γs ((Γ.substLifetimes σ).lifetimes ∪ R.image σ) :=
+    hγsZ.mono fun x hx => Finset.mem_union_left _ hx
   obtain ⟨ωs, hωs⟩ := BC.Fresh.exists (Γ.live.image σ ∪ γs.toFinset) 1
   obtain ⟨ω, rfl⟩ := List.length_eq_one_iff.mp hωs.1
   have hω := hωs.not_mem (List.mem_singleton_self ω)
@@ -296,12 +299,29 @@ theorem LftSubstCompat.fnPtr_renaming (hc : LftSubstCompat σ Γ) {n : Nat}
   have hext : LftSubstCompat σ' (Γ.extend βs C₁) := by
     rw [BC.LftCtx.extend_eq_killSet]
     exact hpre.killSet _
-  refine ⟨γs, σ', hγs, hmap, hR', hext, ?_⟩
+  refine ⟨γs, σ', hγsZ, hmap, hR', hΓ', hext, ?_⟩
   rw [hext.tight_eq, hpre.extend_subst, BC.LftCtx.substLifetimes_congr_live hΓ', hmap,
     BC.LftVarConstraint.substLifetimes_openFree, hmap]
   congr 2
   simp only [BC.LftVarConstraint.substLifetimes]
   exact BC.LftVarConstraint.map_rename_congr C' fun x hx => hR' x (hR x hx)
+
+/-- `LftSubstCompat.fnPtr_renaming_avoid` with nothing more to avoid. -/
+theorem LftSubstCompat.fnPtr_renaming (hc : LftSubstCompat σ Γ) {n : Nat}
+    {βs : List Lifetime} {C' : List BC.LftVarConstraint} {R : Finset Lifetime}
+    (hR : ∀ x ∈ BC.LftVarConstraint.lifetimes C', x ∈ R)
+    (hfr : BC.Fresh n βs (Γ.lifetimes ∪ R)) :
+    ∃ (γs : List Lifetime) (σ' : Lifetime → Lifetime),
+      BC.Fresh n γs ((Γ.substLifetimes σ).lifetimes ∪ R.image σ) ∧
+      βs.map σ' = γs ∧ (∀ x ∈ R, σ' x = σ x) ∧
+      ∃ hc' : LftSubstCompat σ'
+          (Γ.extend βs (BC.LftVarConstraint.openFree (βs.map some) C')),
+        BC.LftCtx.substLifetimesTight σ'
+            (Γ.extend βs (BC.LftVarConstraint.openFree (βs.map some) C')) (hc := hc') =
+          (Γ.substLifetimes σ).extend γs (BC.LftVarConstraint.openFree (γs.map some)
+            (BC.LftVarConstraint.substLifetimes σ C')) := by
+  obtain ⟨γs, σ', hγs, hmap, hR', -, hc', heq⟩ := hc.fnPtr_renaming_avoid ∅ hR hfr
+  exact ⟨γs, σ', hγs.mono fun x hx => Finset.mem_union_left _ hx, hmap, hR', hc', heq⟩
 
 end BorrowCheck.LLBCA
 

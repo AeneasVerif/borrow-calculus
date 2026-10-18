@@ -21,9 +21,13 @@ theorem Value.EndLifetimes.subtype_of_noLifetime {D : DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) {Ξ : LftCtx} {τ τ' : Value} (hend : τ.EndLifetimes D Ξ τ')
     (hno : τ.noLifetimeFor Ξ) (hw : τ.WellFormedL D Δ) (Γ : LftCtx) (Α : LftSet) :
     Subtype D Δ Γ Α τ τ' ∧ Subtype D Δ Γ Α τ' τ := by
-  /- B18: only used by the pointer-call simulation (`Sim/Call/CallPtr.lean`), which is
-     false for the current LLBCα rules (counterexample E9); not ported to the
-     open-binders rules. -/
+  /- Port gap of the open-binders port (the statement does not depend on E9): only used by
+     the pointer-call simulation (`Sim/Call/CallPtr.lean`, B18), which is false for the
+     current LLBCα rules (counterexample E9), and not reachable from the top-level simulation
+     theorems; not ported (old proof through `TrivEquivalent`:
+     `git show a13f833e~1:lean/BorrowCheck/BC/Proofs/HR/TrivEq.lean`; a port would go through
+     the current `LayoutEquivalent`, whose `fnPtr` case needs the components at every opening,
+     and needs a closedness hypothesis for `LayoutEquivalent.subtypeRecV`). -/
   sorry
 
 end BorrowCheck.BC

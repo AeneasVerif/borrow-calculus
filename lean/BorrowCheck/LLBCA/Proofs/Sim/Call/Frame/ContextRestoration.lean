@@ -31,19 +31,19 @@ private theorem filterLe_ctx_restore {Γ Γ' : BC.LftCtx} (hΓ : BC.Ctx.Le Γ Γ
 payload retains its own frozen evidence at the target context. -/
 theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value} (hD : D.WellFormed)
-    (hΓ : BC.Ctx.Le Γ Γ')
-    (hdead : ∀ α, BC.LftDead Γ' α → BC.LftDead Γ α)
+    (hΓ : BC.Ctx.Le Γ Γ') (hΓ' : BC.Ctx.Le Γ' Γ)
     (hvars : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ')
     (h : v.WellFormed D Δ Γ Α allowDead) :
     v.WellFormed D Δ Γ' Α allowDead := by
+  have hdead : ∀ α, BC.LftDead Γ' α → BC.LftDead Γ α := fun _ hd => hΓ'.lftDead hd
   cases v with
   | ifThenElse s b child τ_i_0 other =>
-      exact ⟨value_wf_restore hD hΓ hdead (fun hr => hvars (.ifThenElse rfl rfl hr)) h.1, h.2.1,
+      exact ⟨value_wf_restore hD hΓ hΓ' (fun hr => hvars (.ifThenElse rfl rfl hr)) h.1, h.2.1,
         h.2.2.1, h.2.2.2.1.mono hΓ, h.2.2.2.2⟩
   | resLoan res ℓ a₀ α p current vis b₀ β f ts =>
       obtain ⟨ha, hb, hab, hc, hcp, hpf, hseq, hh, hvis, hp, hf, hts⟩ := h
       refine ⟨hΓ.lftLe ha, hΓ.lftLe hb, hΓ.lftLe hab,
-        (value_wf_restore hD hΓ hdead (fun hr => hvars (.resLoan rfl rfl hr)) hc).change_alpha
+        (value_wf_restore hD hΓ hΓ' (fun hr => hvars (.resLoan rfl rfl hr)) hc).change_alpha
           (filterLe_ctx_restore hΓ),
         hcp, hpf, hseq.mono hΓ, ?_, (fun hv => hΓ.lftDead (hvis hv)), hp, hf, hts⟩
       intro hv
@@ -56,7 +56,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
         h.2.2.2.2.2.2.1.mono hΓ, h.2.2.2.2.2.2.2⟩
   | cyclicResLoan vis ℓ Α_c b₀ β f ts current =>
       exact ⟨hΓ.lftLe h.1, fun hv => hΓ.lftDead (h.2.1 hv), h.2.2.1.mono hΓ,
-        value_wf_restore hD hΓ hdead (fun hr => hvars (.cyclicResLoan rfl rfl hr)) h.2.2.2.1,
+        value_wf_restore hD hΓ hΓ' (fun hr => hvars (.cyclicResLoan rfl rfl hr)) h.2.2.2.1,
         h.2.2.2.2.1.mono hΓ, h.2.2.2.2.2⟩
   | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
       exact ⟨hΓ.lftLe h.1,
@@ -65,23 +65,23 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
         (h.2.2.2.2.1.mono hΓ).retarget_alpha (filterLe_ctx_restore hΓ), h.2.2.2.2.2⟩
   | activatedResLoan α p c β f current =>
       exact ⟨hΓ.lftDead h.1, h.2.1,
-        value_wf_restore hD hΓ hdead (fun hr => hvars (.activatedResLoan rfl rfl hr)) h.2.2.1,
+        value_wf_restore hD hΓ hΓ' (fun hr => hvars (.activatedResLoan rfl rfl hr)) h.2.2.1,
         h.2.2.2.mono hΓ⟩
   | activatedResBorrow α p β f current =>
       exact ⟨h.1,
-        value_wf_restore hD hΓ hdead (fun hr => hvars (.activatedResBorrow rfl rfl hr)) h.2.1,
+        value_wf_restore hD hΓ hΓ' (fun hr => hvars (.activatedResBorrow rfl rfl hr)) h.2.1,
         h.2.2.mono hΓ⟩
   | lit q l => trivial
-  | fnPtr f τs τ_fn => exact Value.WellFormed.fnPtr_mono hD hΓ (fun _ => hdead) h
+  | fnPtr f τs τ_fn => exact Value.WellFormed.fnPtr_mono_equiv hΓ hΓ' h
   | var name v =>
       obtain ⟨τ, ht, hw, htype, hf, hwt, hforget⟩ := h
-      have hw' := value_wf_restore hD hΓ hdead (fun hr => hvars (.var rfl rfl hr)) hw
+      have hw' := value_wf_restore hD hΓ hΓ' (fun hr => hvars (.var rfl rfl hr)) hw
       exact ⟨τ, ht, hw', htype.mono hΓ, hvars (.base rfl rfl), hwt,
         fun hi => (hforget hi).mono hΓ⟩
   | tuple vs =>
       apply values_wf_of_get
       intro i hi
-      exact value_wf_restore hD hΓ hdead
+      exact value_wf_restore hD hΓ hΓ'
         (fun hr => hvars (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl hr))
         (Values.WellFormed.get h i hi)
   | mutLoan vis ℓ α₀ α τ_f τs =>
@@ -89,7 +89,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
         h.2.2.1.mono hΓ, h.2.2.2.1, h.2.2.2.2⟩
   | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
       exact ⟨hΓ.lftLe h.1, h.2.1, h.2.2.1.mono hΓ,
-        (value_wf_restore hD hΓ hdead (fun hr => hvars (.derefMutBorrow rfl rfl hr))
+        (value_wf_restore hD hΓ hΓ' (fun hr => hvars (.derefMutBorrow rfl rfl hr))
           h.2.2.2.1).change_alpha (filterLe_ctx_restore hΓ), h.2.2.2.2⟩
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c =>
       exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1.mono hΓ,
@@ -99,19 +99,19 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
         h.2.2.1.mono hΓ, h.2.2.2.1, h.2.2.2.2⟩
   | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
       exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1.mono hΓ,
-        value_wf_restore hD hΓ hdead (fun hr => hvars (.cyclicMutBorrow rfl rfl hr))
+        value_wf_restore hD hΓ hΓ' (fun hr => hvars (.cyclicMutBorrow rfl rfl hr))
           h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1.mono hΓ,
         h.2.2.2.2.2.2.2.1.mono hΓ, h.2.2.2.2.2.2.2.2⟩
   | virtualMutLoan α₀ α v τ_f τs =>
-      exact ⟨value_wf_restore hD hΓ hdead (fun hr => hvars (.virtualMutLoan rfl rfl hr)) h.1,
+      exact ⟨value_wf_restore hD hΓ hΓ' (fun hr => hvars (.virtualMutLoan rfl rfl hr)) h.1,
         hΓ.lftLe h.2.1, h.2.2.1.mono (hΓ.kill _), h.2.2.2.1.mono hΓ,
         h.2.2.2.2.1.mono hΓ, h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
   | fakeMutLoan α v =>
       change v.WellFormed D Δ Γ Α allowDead at h
       change v.WellFormed D Δ Γ' Α allowDead
-      exact value_wf_restore hD hΓ hdead (fun hr => hvars (.fakeMutLoan rfl rfl hr)) h
+      exact value_wf_restore hD hΓ hΓ' (fun hr => hvars (.fakeMutLoan rfl rfl hr)) h
   | shrLoan vis ℓ α v =>
-      refine ⟨?_, value_wf_restore hD hΓ hdead (fun hr => hvars (.shrLoan rfl rfl hr)) h.2⟩
+      refine ⟨?_, value_wf_restore hD hΓ hΓ' (fun hr => hvars (.shrLoan rfl rfl hr)) h.2⟩
       intro hv
       rcases h.1 hv with hd | ⟨γ, hγ, hl, hn⟩
       · exact Or.inl ⟨hd.1, hΓ.lftDead hd.2⟩
@@ -122,7 +122,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   | box v =>
       change v.WellFormed D Δ Γ Α allowDead at h
       change v.WellFormed D Δ Γ' Α allowDead
-      exact value_wf_restore hD hΓ hdead (fun hr => hvars (.derefBox rfl rfl hr)) h
+      exact value_wf_restore hD hΓ hΓ' (fun hr => hvars (.derefBox rfl rfl hr)) h
   | adt T n cons αs τs vs =>
       obtain ⟨⟨T_d, hd, hshape, hα, hτ, hmlt, hfields⟩, hvs, hwt⟩ := h
       refine ⟨⟨T_d, hd, hshape, hα, hτ, hmlt, ?_⟩, ?_, hwt⟩
@@ -132,7 +132,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
         exact ⟨hlen, hc, fun hcons i hi hi' => (ht hcons i hi hi').mono hΓ⟩
       · apply values_wf_of_get
         intro i hi
-        exact value_wf_restore hD hΓ hdead
+        exact value_wf_restore hD hΓ hΓ'
           (fun hr => hvars (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr))
           (hvs.get i hi)
   | bot v τ =>
@@ -140,7 +140,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       | none => exact h
       | some v =>
           exact ⟨h.1.mono hΓ, h.2.1,
-            value_wf_restore hD hΓ hdead (fun hr => hvars (.bot rfl rfl hr)) h.2.2.1,
+            value_wf_restore hD hΓ hΓ' (fun hr => hvars (.bot rfl rfl hr)) h.2.2.1,
             h.2.2.2⟩
 termination_by sizeOf v
 decreasing_by
@@ -157,17 +157,20 @@ decreasing_by
 opaque payloads and the unchanged concretization require frozen provenance. -/
 theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω : Env}
-    (hΓ : BC.Ctx.Le Γ Γ')
-    (hdead : ∀ α, BC.LftDead Γ' α → BC.LftDead Γ α)
-    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
+    (hΓ : BC.Ctx.Le Γ Γ') (hΓ' : BC.Ctx.Le Γ' Γ)
     (hty : TyVarCtx.WellFormed D Δ Γ')
     (hvars : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
     (h : Env.WellFormedAndLive D Δ Γ Ω) :
     Env.WellFormedAndLive D Δ Γ' Ω := by
+  have hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α := by
+    intro α ha
+    by_contra hn
+    cases hΓ'.2 α hn with
+    | mem hd => exact hd ha
   refine
     { declsWf := h.declsWf
       tyVarsWf := hty
-      bindingsWf := fun p hp => value_wf_restore h.declsWf hΓ hdead (hvars p hp)
+      bindingsWf := fun p hp => value_wf_restore h.declsWf hΓ hΓ' (hvars p hp)
         (h.bindingsWf p hp)
       symbolicAgreement := h.symbolicAgreement
       symbolicConditionalAgreement := h.symbolicConditionalAgreement
@@ -217,16 +220,14 @@ or any original-context frozen obligation. The provenance inputs must be
 established by the selected realization, not inferred from an arbitrary body. -/
 theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {held : List Value} {Ω : Env}
-    (hΓ : BC.Ctx.Le Γ Γ')
-    (hdead : ∀ α, BC.LftDead Γ' α → BC.LftDead Γ α)
-    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
+    (hΓ : BC.Ctx.Le Γ Γ') (hΓ' : BC.Ctx.Le Γ' Γ)
     (hty : TyVarCtx.WellFormed D Δ Γ')
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
     (houter : Env.OuterFramesFrozen Γ' Ω)
     (h : Env.SimInvariant D Δ Γ held Ω) :
     Env.SimInvariant D Δ Γ' held Ω := by
-  exact ⟨⟨wellFormedAndLive_restore hΓ hdead hlive hty hvars
+  exact ⟨⟨wellFormedAndLive_restore hΓ hΓ' hty hvars
     h.core.wellFormedAndLive,
     Env.AnonDroppable.mono hΓ h.core.anonDroppable, houter⟩, h.closedCycles,
     h.borrowDepAcyclic⟩
@@ -242,25 +243,24 @@ theorem var_payload_frozen_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   exact hf
 
 /-- Return-context inclusion gives the semantic order needed by restoration,
-but deliberately makes no false assertion about frozen-set inclusion. -/
-theorem return_context_transport {Γ_b Γ : BC.LftCtx} (h : Γ_b.Le Γ.freeze) :
-    BC.Ctx.Le Γ_b Γ ∧
-      (∀ α, BC.LftDead Γ α → BC.LftDead Γ_b α) ∧
-      (∀ α, BC.LftLive Γ_b α → BC.LftLive Γ α) := by
+but deliberately makes no false assertion about frozen-set inclusion. The body
+context also derives the constraints of the caller (`hcon`), so the two contexts
+derive the same orderings. -/
+theorem return_context_transport {Γ_b Γ : BC.LftCtx} (h : Γ_b.Le Γ.freeze)
+    (hcon : ∀ c ∈ Γ.constraints, BC.LftLe Γ_b (some c.shorter) (some c.longer)) :
+    BC.Ctx.Le Γ_b Γ ∧ BC.Ctx.Le Γ Γ_b := by
   have hl : ∀ α, BC.LftLive Γ_b α ↔ BC.LftLive Γ α :=
     fun α => lftCtx_le_live_iff h α
   have hback : BC.Ctx.Le Γ.freeze Γ :=
     ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
-  refine ⟨⟨?_, ?_⟩, ?_, fun α ha => (hl α).mp ha⟩
+  refine ⟨⟨?_, ?_⟩, hcon, ?_⟩
   · intro c hc
     have he := h.2.2 (some c.shorter) (some c.longer) (.assum hc)
     exact hback.lftLe he
   · intro α hn
     exact .mem (fun ha => hn ((hl α).mpr ha))
-  · intro α hd
-    cases hd with
-    | empty => exact .empty
-    | mem hn => exact .mem (fun ha => hn ((hl _).mp ha))
+  · intro α hn
+    exact .mem (fun ha => hn ((hl α).mp ha))
 
 /-- Once a selected body retains opaque-payload and outer-frame provenance,
 return restores the original caller context while keeping arbitrary held
@@ -268,14 +268,15 @@ values and their counted dependency graph unchanged. -/
 theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCtx}
     {held : List Value} {Ω : Env}
     (hΓ : Γ_b.Le Γ.freeze)
+    (hcon : ∀ c ∈ Γ.constraints, BC.LftLe Γ_b (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ)
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ)
     (houter : Env.OuterFramesFrozen Γ Ω)
     (h : Env.SimInvariant D Δ Γ_b held Ω) :
     Env.SimInvariant D Δ Γ held Ω := by
-  obtain ⟨hc, hd, hl⟩ := return_context_transport hΓ
-  exact simInvariant_restore_held hc hd hl hty hvars houter h
+  obtain ⟨hc, hc'⟩ := return_context_transport hΓ hcon
+  exact simInvariant_restore_held hc hc' hty hvars houter h
 
 end BorrowCheck.LLBCA.Call
 

@@ -644,7 +644,10 @@ private theorem source_statement_step
             exact ⟨ν', hn', fun s hs => (ha' s hs).trans (hagree s hs), hm⟩
       exact ⟨out, he, SourceResult.of_sim hρ hi hC hn₀ hframe⟩
   | callPtr p op αs ops =>
-    -- TODO(port): proof not yet ported to the open-binders rules (function-pointer binders opened at fresh lifetimes).
+    /- B18 (genuine, blocked by counterexample E9): the simulation of `Eval-CallPtr` fails with
+       the current LLBCα rules (E9, `Tests/CallPtrDeadLifetimeArg.lean`, see
+       `callPtr_bc_reduction`);
+       not ported to the open-binders rules pending the owner's decision on E9. -/
     sorry
 
 /-- The source block chooses a prepared reorganization before its head. -/

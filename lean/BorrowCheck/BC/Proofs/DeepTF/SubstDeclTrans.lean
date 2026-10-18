@@ -23,7 +23,332 @@ namespace BorrowCheck.BC
     T_d.substLftVar αs (do let x ← some a; pure (LftVar.free x)) = T_d.lftArg αs a :=
   rfl
 
-set_option maxHeartbeats 400000 in
+/-! ### Function pointers under a header -/
+
+/-- The opened constraints of an instantiated function pointer, at the extended
+    declaration. -/
+abbrev fnCx (T_d : TypeDecl) (C₀ : List LftVarConstraint) (βs : List Lifetime)
+    (αs : List (Option Lifetime)) : List LftOptConstraint :=
+  (LftVarConstraint.openFree (βs.map some) C₀).map
+    (LftOptConstraint.substArgs (T_d.extendLfts βs) (T_d.extendArgsOpt αs βs))
+
+/-- An opened component of a declared function pointer, instantiated at the
+    extended declaration. -/
+abbrev fnFx (T_d : TypeDecl) (x : Value) (βs : List Lifetime) (αs : List (Option Lifetime))
+    (τs : List Value) : Value :=
+  (x.openBody (βs.map some)).substDecl (T_d.extendLfts βs) ((T_d.extendArgsOpt αs βs).map LftVar.ofOpt)
+    τs
+
+theorem Value.substDecl_fnPtr_eq (T : TypeDecl) (m : Nat) (C : List LftVarConstraint)
+    (fs : List Value) (f : Value) (αs : List (Option LftVar)) (τs : List Value) :
+    (Value.fnPtr m C fs f).substDecl T αs τs = Value.fnPtr m
+      (T.substConstraints (αs.map (·.map (LftVar.shift 0))) C)
+      (fs.map (fun x => x.substDecl T (αs.map (·.map (LftVar.shift 0))) (τs.map (Value.shiftLft 0))))
+      (f.substDecl T (αs.map (·.map (LftVar.shift 0))) (τs.map (Value.shiftLft 0))) := by
+  simp only [Value.substDecl]
+
+/-- Opening the components of an instantiated function pointer. -/
+theorem fnPtr_inst_rw {T_d : TypeDecl} {m : Nat} {C₀ : List LftVarConstraint} {fs : List Value}
+    {f₀ : Value} {βs : List Lifetime} (hT : ∀ γ ∈ βs, γ ∉ T_d.boundLifetimes)
+    (hγ : ∀ γ ∈ βs, γ ∉ (Value.fnPtr m C₀ fs f₀).allLifetimes)
+    (hcl : LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀))
+    (αs : List (Option Lifetime)) {τs : List Value} (hτs : ∀ v ∈ τs, v.Closed) :
+    LftVarConstraint.openFree (βs.map some)
+        (T_d.substConstraints ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0))) C₀) =
+      fnCx T_d C₀ βs αs ∧
+    LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some)
+        (T_d.substConstraints ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0))) C₀)) ∧
+    (∀ x ∈ fs, (x.substDecl T_d ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0)))
+        (τs.map (Value.shiftLft 0))).openBody (βs.map some) = fnFx T_d x βs αs τs) ∧
+    (f₀.substDecl T_d ((αs.map LftVar.ofOpt).map (·.map (LftVar.shift 0)))
+        (τs.map (Value.shiftLft 0))).openBody (βs.map some) = fnFx T_d f₀ βs αs τs := by
+  obtain ⟨hCv, hfsv, hf₀v⟩ := Value.allLifetimes_fnPtr_components (n := m) (C := C₀)
+    (τs := fs) (τ := f₀)
+  have hC : ∀ γ ∈ βs, γ ∉ LftVarConstraint.lifetimes C₀ := fun γ hb hm => hγ γ hb (hCv γ hm)
+  exact ⟨LftVarConstraint.openFree_substConstraints_extendOpt hT hC hcl αs,
+    LftVarConstraint.closed_openBody_substConstraints_extendOpt hT hC hcl αs,
+    fun x hx => Value.substDecl_openBody_extendOpt hT (fun γ hb hm => hγ γ hb (hfsv x hx γ hm))
+      αs hτs,
+    Value.substDecl_openBody_extendOpt hT (fun γ hb hm => hγ γ hb (hf₀v γ hm)) αs hτs⟩
+
+/-- The header context, with fresh lifetimes made live, is weakened by an opened
+    context. -/
+theorem fnPtrHdr_ctx {Γ Γ₀ : LftCtx} (hΓ : Ctx.Le Γ Γ₀) {βs : List Lifetime}
+    (hβ : ∀ β ∈ βs, β ∉ Γ.live) (X : List LftOptConstraint) :
+    Ctx.Le (Γ.addLives βs) (Γ₀.extend βs X) :=
+  (hΓ.extend hβ []).trans (LftCtx.extend_ctxLe_of_satisfies Γ₀ βs (fun c hc => by simp at hc))
+
+/-- Satisfaction of the instantiated constraints at other arguments, endpoint by
+    endpoint. -/
+theorem fnPtrHdr_sat {Γ₀ : LftCtx} {T_d : TypeDecl} {βs : List Lifetime}
+    {C₀ : List LftVarConstraint} {αa αb : List (Option Lifetime)}
+    (hlft : ∀ c ∈ LftVarConstraint.openFree (βs.map some) C₀,
+      LftLe (Γ₀.extend βs (fnCx T_d C₀ βs αb))
+          (c.shorter.bind ((T_d.extendLfts βs).lftArg (T_d.extendArgsOpt αa βs)))
+          (c.shorter.bind ((T_d.extendLfts βs).lftArg (T_d.extendArgsOpt αb βs))) ∧
+        LftLe (Γ₀.extend βs (fnCx T_d C₀ βs αb))
+          (c.longer.bind ((T_d.extendLfts βs).lftArg (T_d.extendArgsOpt αb βs)))
+          (c.longer.bind ((T_d.extendLfts βs).lftArg (T_d.extendArgsOpt αa βs)))) :
+    (Γ₀.extend βs (fnCx T_d C₀ βs αb)).SatisfiesList (fnCx T_d C₀ βs αa) := by
+  intro c hc
+  obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+  have hsat := LftCtx.extend_satisfies_of_mem Γ₀ βs
+    (List.mem_map_of_mem (f := LftOptConstraint.substArgs (T_d.extendLfts βs)
+      (T_d.extendArgsOpt αb βs)) hc₀)
+  exact .trans (.trans (hlft c₀ hc₀).1 hsat) (hlft c₀ hc₀).2
+
+/-- The components of a declared function pointer, opened at fresh lifetimes, are
+    declared types of the extended declaration. -/
+theorem WfDeclTy.fnPtr_open {D : DeclCtx} (hD : D.WellFormed) {sh : Bool} {p : Variance}
+    {T_d : TypeDecl} {m : Nat} {C₀ : List LftVarConstraint} {fs : List Value} {f₀ : Value}
+    (hf : WfDeclTy D sh p T_d (.fnPtr m C₀ fs f₀)) {βs : List Lifetime}
+    (hfr : Fresh m βs (T_d.boundLifetimes ∪ (Value.fnPtr m C₀ fs f₀).allLifetimes)) :
+    (∀ k (hk : k < fs.length),
+      WfDeclTy D sh p.reverse (T_d.extendLfts βs) (fs[k].openBody (βs.map some))) ∧
+    WfDeclTy D sh p (T_d.extendLfts βs) (f₀.openBody (βs.map some)) ∧
+    LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀) ∧
+    (∀ c ∈ LftVarConstraint.openFree (βs.map some) C₀,
+      WfVarLft T_d c.shorter p.reverse ∧ WfVarLft T_d c.longer p) := by
+  obtain ⟨hfs', hf₀', hcl', hC'⟩ := WfVariance.fnPtr_forall hf.variance hfr
+  obtain ⟨-, hwfs, hwf₀⟩ := Value.WellFormed.fnPtr_at hD hf.wf hfr.1
+  have hne := hf.noEmpty
+  simp only [Value.noEmptyLifetime] at hne
+  obtain ⟨-, hτsl, hτl⟩ := Value.allLifetimes_fnPtr_components (n := m) (C := C₀)
+    (τs := fs) (τ := f₀)
+  have hsc : ∀ x : Value, (∀ a ∈ x.allLifetimes, a ∈ (Value.fnPtr m C₀ fs f₀).allLifetimes) →
+      ∀ a ∈ (x.openBody (βs.map some)).allLifetimes, a ∈ (T_d.extendLfts βs).boundLifetimes := by
+    intro x hx a ha
+    rw [TypeDecl.boundLifetimes_extendLfts_iff]
+    rcases Value.mem_allLifetimes_openBody ha with h | h
+    · exact Or.inl (hf.lftScoped a (hx a h))
+    · exact Or.inr h
+  refine ⟨fun k hk => ⟨WfVariance.extendLfts _ _ (Nat.lt_succ_self _) (hfs' k hk),
+      hwfs _ (List.getElem_mem hk),
+      Value.noEmptyLifetime_openLft βs _ 0 (hne.2.1 _ (List.getElem_mem hk)),
+      hsc _ (hτsl _ (List.getElem_mem hk))⟩,
+    ⟨WfVariance.extendLfts _ _ (Nat.lt_succ_self _) hf₀', hwf₀,
+      Value.noEmptyLifetime_openLft βs _ 0 hne.2.2, hsc _ hτl⟩, hcl', hC'⟩
+
+/-- `WfDeclTy.fnPtr_open` for the regular walk (the guard is inherited). -/
+theorem WfDeclTyG.fnPtr_open {D : DeclCtx} (hD : D.WellFormed) {G : Nat → Bool} {p : Variance}
+    {T_d : TypeDecl} {m : Nat} {C₀ : List LftVarConstraint} {fs : List Value} {f₀ : Value}
+    (hf : WfDeclTyG D G p T_d (.fnPtr m C₀ fs f₀)) {βs : List Lifetime}
+    (hfr : Fresh m βs (T_d.boundLifetimes ∪ (Value.fnPtr m C₀ fs f₀).allLifetimes)) :
+    (∀ k (hk : k < fs.length),
+      WfDeclTyG D G p.reverse (T_d.extendLfts βs) (fs[k].openBody (βs.map some))) ∧
+    WfDeclTyG D G p (T_d.extendLfts βs) (f₀.openBody (βs.map some)) ∧
+    LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀) ∧
+    (∀ c ∈ LftVarConstraint.openFree (βs.map some) C₀,
+      WfVarLft T_d c.shorter p.reverse ∧ WfVarLft T_d c.longer p) := by
+  obtain ⟨hfs, hf₀, hcl, hC⟩ := hf.ty.fnPtr_open hD hfr
+  refine ⟨fun k hk => ⟨hfs k hk, fun j hj hm => hf.guard j hj ?_⟩,
+    ⟨hf₀, fun j hj hm => hf.guard j hj ?_⟩, hcl, hC⟩
+  · rw [Value.openBody, Value.tyvars_openLft_eq] at hm
+    simp only [Value.tyvars]
+    exact Finset.mem_union_left _ (foldl_union_sub (List.getElem_mem hk) hm)
+  · rw [Value.openBody, Value.tyvars_openLft_eq] at hm
+    simp only [Value.tyvars]
+    exact Finset.mem_union_right _ hm
+
+/-- The variance comparison of a lifetime gives its order, covariantly. -/
+theorem LftComp.le_of_cov {Γ : LftCtx} {p : Variance} (hp : .covariant ≤ p)
+    {a b : Option Lifetime} (h : LftComp Γ p a b) : LftLe Γ b a :=
+  LftComp.of_le hp h
+
+/-- The variance comparison of a lifetime gives its order, contravariantly. -/
+theorem LftComp.le_of_contra {Γ : LftCtx} {p : Variance} (hp : .contravariant ≤ p)
+    {a b : Option Lifetime} (h : LftComp Γ p a b) : LftLe Γ a b :=
+  LftComp.of_le hp h
+
+theorem Variance.contra_le_reverse {p : Variance} (hp : .covariant ≤ p) :
+    .contravariant ≤ p.reverse := by
+  cases p with
+  | covariant => exact Variance.le_refl
+  | contravariant => exact absurd hp Variance.covariant_not_le_contravariant
+  | invariant => exact Variance.le_invariant
+
+theorem Variance.cov_le_reverse {p : Variance} (hp : .contravariant ≤ p) :
+    .covariant ≤ p.reverse := by
+  cases p with
+  | covariant => exact absurd hp Variance.contravariant_not_le_covariant
+  | contravariant => exact Variance.le_refl
+  | invariant => exact Variance.le_invariant
+
+
+/-- Satisfaction of instantiated constraints from their instantiation at other
+    arguments, endpoint by endpoint. -/
+theorem fnPtrHdr_sat' {X : LftCtx} {T_d : TypeDecl} {βs : List Lifetime}
+    {C₀ : List LftVarConstraint} {αa αb : List (Option Lifetime)}
+    (hsat : X.SatisfiesList (fnCx T_d C₀ βs αb))
+    (hlft : ∀ c ∈ LftVarConstraint.openFree (βs.map some) C₀,
+      LftLe X (c.shorter.bind ((T_d.extendLfts βs).lftArg (T_d.extendArgsOpt αa βs)))
+          (c.shorter.bind ((T_d.extendLfts βs).lftArg (T_d.extendArgsOpt αb βs))) ∧
+        LftLe X (c.longer.bind ((T_d.extendLfts βs).lftArg (T_d.extendArgsOpt αb βs)))
+          (c.longer.bind ((T_d.extendLfts βs).lftArg (T_d.extendArgsOpt αa βs)))) :
+    X.SatisfiesList (fnCx T_d C₀ βs αa) := by
+  intro c hc
+  obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+  exact .trans (.trans (hlft c₀ hc₀).1 (hsat _ (List.mem_map_of_mem hc₀))) (hlft c₀ hc₀).2
+
+/-- `WfDeclTy.fnPtr_open` for the shared walk. -/
+theorem WfDeclTyS.fnPtr_open {D : DeclCtx} (hD : D.WellFormed) {p : Variance}
+    {T_d : TypeDecl} {m : Nat} {C₀ : List LftVarConstraint} {fs : List Value} {f₀ : Value}
+    (hf : WfDeclTyS D p T_d (.fnPtr m C₀ fs f₀)) {βs : List Lifetime}
+    (hfr : Fresh m βs (T_d.boundLifetimes ∪ (Value.fnPtr m C₀ fs f₀).allLifetimes)) :
+    (∀ k (hk : k < fs.length),
+      WfDeclTyS D p.reverse (T_d.extendLfts βs) (fs[k].openBody (βs.map some))) ∧
+    WfDeclTyS D p (T_d.extendLfts βs) (f₀.openBody (βs.map some)) ∧
+    LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀) ∧
+    (∀ c ∈ LftVarConstraint.openFree (βs.map some) C₀,
+      WfVarLft T_d c.shorter p.reverse ∧ WfVarLft T_d c.longer p) := by
+  obtain ⟨hfs, hf₀, hcl, hC⟩ := hf.ty.fnPtr_open hD hfr
+  exact ⟨fun k hk => ⟨hfs k hk⟩, ⟨hf₀⟩, hcl, hC⟩
+
+theorem SubtypeDTF.fnPtr_into_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx} {Α : LftSet}
+    {T_d : TypeDecl} {n : Nat} {C₀ : List LftVarConstraint} {fs : List Value} {f₀ : Value}
+    {αt : List (Option Lifetime)} {τt : List Value} {C : List LftVarConstraint}
+    {τs₁ : List Value} {τ : Value} (L : Finset Lifetime) (hct : ∀ v ∈ τt, v.Closed)
+    (hlen : τs₁.length = fs.length)
+    (hprem : ∀ βs, Fresh n βs (L ∪ Γ₀.lifetimes ∪ (Value.fnPtr n C τs₁ τ).allLifetimes ∪
+        ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes) →
+      (∀ γ ∈ βs, γ ∉ T_d.boundLifetimes) ∧
+      (∀ γ ∈ βs, γ ∉ (Value.fnPtr n C₀ fs f₀).allLifetimes) ∧
+      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀) ∧
+      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
+      (Γ₀.extend βs (fnCx T_d C₀ βs αt)).SatisfiesList
+        (LftVarConstraint.openFree (βs.map some) C) ∧
+      (∀ k (hk : k < fs.length), SubtypeDTF D Δ (Γ₀.extend βs (fnCx T_d C₀ βs αt)) ∅
+        (fnFx T_d fs[k] βs αt τt) ((τs₁[k]'(by omega)).openBody (βs.map some))) ∧
+      SubtypeDTF D Δ (Γ₀.extend βs (fnCx T_d C₀ βs αt)) ∅ (τ.openBody (βs.map some))
+        (fnFx T_d f₀ βs αt τt)) :
+    SubtypeDTF D Δ Γ₀ Α (.fnPtr n C τs₁ τ)
+      ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt) := by
+  refine SubtypeDTF.fnPtr rfl (Value.substDecl_fnPtr_eq _ _ _ _ _ _ _) (by simpa using hlen) L
+    (fun βs hfr => ?_) (fun βs hfr k hk => ?_) (fun βs hfr => ?_)
+  · obtain ⟨hT, hγ, hcl₀, hclC, hsat, -, -⟩ := hprem βs hfr
+    obtain ⟨hrw, hclt, -, -⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
+    exact ⟨hclt, hclC, by rw [hrw]; exact hsat⟩
+  · obtain ⟨hT, hγ, hcl₀, -, -, hargs, -⟩ := hprem βs hfr
+    obtain ⟨hrw, -, hrws, -⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
+    have hk' : k < fs.length := by omega
+    simp only [List.getElem_map]
+    rw [hrw, hrws _ (List.getElem_mem hk')]
+    exact hargs k hk'
+  · obtain ⟨hT, hγ, hcl₀, -, -, -, hret⟩ := hprem βs hfr
+    obtain ⟨hrw, -, -, hrwr⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
+    rw [hrw, hrwr]
+    exact hret
+
+theorem SubtypeDTF.fnPtr_from_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx} {Α : LftSet}
+    {T_d : TypeDecl} {n : Nat} {C₀ : List LftVarConstraint} {fs : List Value} {f₀ : Value}
+    {αt : List (Option Lifetime)} {τt : List Value} {C' : List LftVarConstraint}
+    {τs'₁ : List Value} {τ' : Value} (L : Finset Lifetime) (hct : ∀ v ∈ τt, v.Closed)
+    (hlen : fs.length = τs'₁.length)
+    (hprem : ∀ βs, Fresh n βs (L ∪ Γ₀.lifetimes ∪
+        ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes ∪
+        (Value.fnPtr n C' τs'₁ τ').allLifetimes) →
+      (∀ γ ∈ βs, γ ∉ T_d.boundLifetimes) ∧
+      (∀ γ ∈ βs, γ ∉ (Value.fnPtr n C₀ fs f₀).allLifetimes) ∧
+      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀) ∧
+      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') ∧
+      (Γ₀.extend βs (LftVarConstraint.openFree (βs.map some) C')).SatisfiesList
+        (fnCx T_d C₀ βs αt) ∧
+      (∀ k (hk : k < fs.length),
+        SubtypeDTF D Δ (Γ₀.extend βs (LftVarConstraint.openFree (βs.map some) C')) ∅
+          ((τs'₁[k]'(by omega)).openBody (βs.map some)) (fnFx T_d fs[k] βs αt τt)) ∧
+      SubtypeDTF D Δ (Γ₀.extend βs (LftVarConstraint.openFree (βs.map some) C')) ∅
+        (fnFx T_d f₀ βs αt τt) (τ'.openBody (βs.map some))) :
+    SubtypeDTF D Δ Γ₀ Α ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt)
+      (.fnPtr n C' τs'₁ τ') := by
+  refine SubtypeDTF.fnPtr (Value.substDecl_fnPtr_eq _ _ _ _ _ _ _) rfl (by simpa using hlen) L
+    (fun βs hfr => ?_) (fun βs hfr k hk => ?_) (fun βs hfr => ?_)
+  · obtain ⟨hT, hγ, hcl₀, hclC, hsat, -, -⟩ := hprem βs hfr
+    obtain ⟨hrw, hclt, -, -⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
+    exact ⟨hclC, hclt, by rw [hrw]; exact hsat⟩
+  · obtain ⟨hT, hγ, hcl₀, -, -, hargs, -⟩ := hprem βs hfr
+    obtain ⟨-, -, hrws, -⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
+    have hk' : k < fs.length := by simpa using hk
+    simp only [List.getElem_map]
+    rw [hrws _ (List.getElem_mem hk')]
+    exact hargs k hk'
+  · obtain ⟨hT, hγ, hcl₀, -, -, -, hret⟩ := hprem βs hfr
+    obtain ⟨-, -, -, hrwr⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
+    rw [hrwr]
+    exact hret
+
+theorem SharedDTF.fnPtr_into_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx}
+    {T_d : TypeDecl} {n : Nat} {C₀ : List LftVarConstraint} {fs : List Value} {f₀ : Value}
+    {αt : List (Option Lifetime)} {τt : List Value} {C : List LftVarConstraint}
+    {τs₁ : List Value} {τ : Value} (L : Finset Lifetime) (hct : ∀ v ∈ τt, v.Closed)
+    (hlen : τs₁.length = fs.length)
+    (hprem : ∀ βs, Fresh n βs (L ∪ Γ₀.lifetimes ∪ (Value.fnPtr n C τs₁ τ).allLifetimes ∪
+        ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes) →
+      (∀ γ ∈ βs, γ ∉ T_d.boundLifetimes) ∧
+      (∀ γ ∈ βs, γ ∉ (Value.fnPtr n C₀ fs f₀).allLifetimes) ∧
+      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀) ∧
+      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C) ∧
+      (Γ₀.extend βs (fnCx T_d C₀ βs αt)).SatisfiesList
+        (LftVarConstraint.openFree (βs.map some) C) ∧
+      (∀ k (hk : k < fs.length), SharedDTF D Δ (Γ₀.extend βs (fnCx T_d C₀ βs αt))
+        (fnFx T_d fs[k] βs αt τt) ((τs₁[k]'(by omega)).openBody (βs.map some))) ∧
+      SharedDTF D Δ (Γ₀.extend βs (fnCx T_d C₀ βs αt)) (τ.openBody (βs.map some))
+        (fnFx T_d f₀ βs αt τt)) :
+    SharedDTF D Δ Γ₀ (.fnPtr n C τs₁ τ)
+      ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt) := by
+  refine SharedDTF.fnPtr rfl (Value.substDecl_fnPtr_eq _ _ _ _ _ _ _) (by simpa using hlen) L
+    (fun βs hfr => ?_) (fun βs hfr k hk => ?_) (fun βs hfr => ?_)
+  · obtain ⟨hT, hγ, hcl₀, hclC, hsat, -, -⟩ := hprem βs hfr
+    obtain ⟨hrw, hclt, -, -⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
+    exact ⟨hclt, hclC, by rw [hrw]; exact hsat⟩
+  · obtain ⟨hT, hγ, hcl₀, -, -, hargs, -⟩ := hprem βs hfr
+    obtain ⟨hrw, -, hrws, -⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
+    have hk' : k < fs.length := by omega
+    simp only [List.getElem_map]
+    rw [hrw, hrws _ (List.getElem_mem hk')]
+    exact hargs k hk'
+  · obtain ⟨hT, hγ, hcl₀, -, -, -, hret⟩ := hprem βs hfr
+    obtain ⟨hrw, -, -, hrwr⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
+    rw [hrw, hrwr]
+    exact hret
+
+theorem SharedDTF.fnPtr_from_substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx}
+    {T_d : TypeDecl} {n : Nat} {C₀ : List LftVarConstraint} {fs : List Value} {f₀ : Value}
+    {αt : List (Option Lifetime)} {τt : List Value} {C' : List LftVarConstraint}
+    {τs'₁ : List Value} {τ' : Value} (L : Finset Lifetime) (hct : ∀ v ∈ τt, v.Closed)
+    (hlen : fs.length = τs'₁.length)
+    (hprem : ∀ βs, Fresh n βs (L ∪ Γ₀.lifetimes ∪
+        ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt).allLifetimes ∪
+        (Value.fnPtr n C' τs'₁ τ').allLifetimes) →
+      (∀ γ ∈ βs, γ ∉ T_d.boundLifetimes) ∧
+      (∀ γ ∈ βs, γ ∉ (Value.fnPtr n C₀ fs f₀).allLifetimes) ∧
+      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C₀) ∧
+      LftVarConstraint.Closed (LftVarConstraint.openBody (βs.map some) C') ∧
+      (Γ₀.extend βs (LftVarConstraint.openFree (βs.map some) C')).SatisfiesList
+        (fnCx T_d C₀ βs αt) ∧
+      (∀ k (hk : k < fs.length),
+        SharedDTF D Δ (Γ₀.extend βs (LftVarConstraint.openFree (βs.map some) C'))
+          ((τs'₁[k]'(by omega)).openBody (βs.map some)) (fnFx T_d fs[k] βs αt τt)) ∧
+      SharedDTF D Δ (Γ₀.extend βs (LftVarConstraint.openFree (βs.map some) C'))
+        (fnFx T_d f₀ βs αt τt) (τ'.openBody (βs.map some))) :
+    SharedDTF D Δ Γ₀ ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αt.map LftVar.ofOpt) τt)
+      (.fnPtr n C' τs'₁ τ') := by
+  refine SharedDTF.fnPtr (Value.substDecl_fnPtr_eq _ _ _ _ _ _ _) rfl (by simpa using hlen) L
+    (fun βs hfr => ?_) (fun βs hfr k hk => ?_) (fun βs hfr => ?_)
+  · obtain ⟨hT, hγ, hcl₀, hclC, hsat, -, -⟩ := hprem βs hfr
+    obtain ⟨hrw, hclt, -, -⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
+    exact ⟨hclC, hclt, by rw [hrw]; exact hsat⟩
+  · obtain ⟨hT, hγ, hcl₀, -, -, hargs, -⟩ := hprem βs hfr
+    obtain ⟨-, -, hrws, -⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
+    have hk' : k < fs.length := by simpa using hk
+    simp only [List.getElem_map]
+    rw [hrws _ (List.getElem_mem hk')]
+    exact hargs k hk'
+  · obtain ⟨hT, hγ, hcl₀, -, -, -, hret⟩ := hprem βs hfr
+    obtain ⟨-, -, -, hrwr⟩ := fnPtr_inst_rw hT hγ hcl₀ αt hct
+    rw [hrwr]
+    exact hret
+
+set_option maxHeartbeats 4000000 in
 mutual
 
 theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
@@ -45,31 +370,249 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
       (.contravariant ≤ p → v₀ = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
          (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w₀.Closed →
          SubtypeDTF D Δ Γ₀ Α (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w₀)
-  | @SubtypeDTF.fnPtr _ _ Γ' Α v w n n' C C' τs₁ τs'₁ τ τ' he₀ he₁ h => by
-      /- Function-pointer derivations are opaque core derivations: the header's
-         variance transport is composed by core `Subtype-Trans`. -/
+  | @SubtypeDTF.fnPtr _ _ Γ' Α v w n C C' τs₁ τs'₁ τ τ' he₀ he₁ hlen L hc hs hr => by
+      have ihs := fun βs hfr k hk {Γh : LftCtx} {T_dh : TypeDecl} {Gh : Nat → Bool}
+          {αh αh' : List (Option Lifetime)} {τh τh' : List Value}
+          (hdr' : SubstHdrD D Δ Γh T_dh αh αh' τh τh' Gh) =>
+        SubtypeDTF.substDeclTrans hD hdr' (hs βs hfr k hk)
+      have ihr := fun βs hfr {Γh : LftCtx} {T_dh : TypeDecl} {Gh : Nat → Bool}
+          {αh αh' : List (Option Lifetime)} {τh τh' : List Value}
+          (hdr' : SubstHdrD D Δ Γh T_dh αh αh' τh τh' Gh) =>
+        SubtypeDTF.substDeclTrans hD hdr' (hr βs hfr)
       intro hΓ p f hf
-      have d : SubtypeDTF D Δ Γ' Α v w := .fnPtr he₀ he₁ h
+      have d : SubtypeDTF D Δ Γ' Α v w := .fnPtr he₀ he₁ hlen L hc hs hr
       subst he₀; subst he₁
       cases f with
       | var a => exact hdr.varTrans hΓ hf d
       | symbolic s' l => exact hf.ty.variance.staticHead.elim
       | ifThenElse s' f₀ f₁ => exact hf.ty.variance.staticHead.elim
       | fnPtr m C₀ fs f₀ =>
-          have tr := hdr.transport hΓ hf
-          refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_⟩
-          · simp only [Value.substDecl] at he tr ⊢
-            rw [he] at h
-            exact .fnPtr rfl rfl (Subtype.transRule h (tr.of_le hp).out_cov.toSubtype)
-          · simp only [Value.substDecl] at he tr ⊢
-            rw [he] at h
-            exact .fnPtr rfl rfl (Subtype.transRule h (tr.of_le hp).out_contra.toSubtype)
-          · simp only [Value.substDecl] at he tr ⊢
-            rw [he] at h
-            exact .fnPtr rfl rfl (Subtype.transRule (tr.of_le hp).out_cov.toSubtype h)
-          · simp only [Value.substDecl] at he tr ⊢
-            rw [he] at h
-            exact .fnPtr rfl rfl (Subtype.transRule (tr.of_le hp).out_contra.toSubtype h)
+          let X : Finset Lifetime := T_d.boundLifetimes ∪ (Value.fnPtr m C₀ fs f₀).allLifetimes ∪
+            (αs.filterMap id).toFinset ∪ (αs'.filterMap id).toFinset ∪
+            (τs.flatMap (fun v => v.allLifetimes.toList)).toFinset ∪
+            (τs'.flatMap (fun v => v.allLifetimes.toList)).toFinset ∪ Γ.lifetimes
+          have hX : ∀ {βs : List Lifetime}, (∀ β ∈ βs, β ∉ X) →
+              (∀ γ ∈ βs, γ ∉ Γ.live) ∧ (∀ γ ∈ βs, γ ∉ T_d.boundLifetimes) ∧
+              (∀ γ ∈ βs, γ ∉ (Value.fnPtr m C₀ fs f₀).allLifetimes) ∧
+              (∀ γ ∈ βs, some γ ∉ αs) ∧ (∀ γ ∈ βs, some γ ∉ αs') ∧
+              (∀ γ ∈ βs, ∀ v ∈ τs, γ ∉ v.allLifetimes) ∧
+              (∀ γ ∈ βs, ∀ v ∈ τs', γ ∉ v.allLifetimes) := by
+            intro βs hβ
+            refine ⟨fun γ hb hm => hβ γ hb (by
+                have := LftCtx.live_sub_lifetimes Γ γ hm
+                simp only [X, Finset.mem_union]; tauto),
+              fun γ hb hm => hβ γ hb (by simp only [X, Finset.mem_union]; tauto),
+              fun γ hb hm => hβ γ hb (by simp only [X, Finset.mem_union]; tauto),
+              fun γ hb hm => hβ γ hb (by
+                have : γ ∈ (αs.filterMap id).toFinset :=
+                  List.mem_toFinset.mpr (List.mem_filterMap.mpr ⟨_, hm, rfl⟩)
+                simp only [X, Finset.mem_union]; tauto),
+              fun γ hb hm => hβ γ hb (by
+                have : γ ∈ (αs'.filterMap id).toFinset :=
+                  List.mem_toFinset.mpr (List.mem_filterMap.mpr ⟨_, hm, rfl⟩)
+                simp only [X, Finset.mem_union]; tauto),
+              fun γ hb v hv hm => hβ γ hb (by
+                have : γ ∈ (τs.flatMap (fun v => v.allLifetimes.toList)).toFinset :=
+                  List.mem_toFinset.mpr (List.mem_flatMap.mpr ⟨v, hv, Finset.mem_toList.mpr hm⟩)
+                simp only [X, Finset.mem_union]; tauto),
+              fun γ hb v hv hm => hβ γ hb (by
+                have : γ ∈ (τs'.flatMap (fun v => v.allLifetimes.toList)).toFinset :=
+                  List.mem_toFinset.mpr (List.mem_flatMap.mpr ⟨v, hv, Finset.mem_toList.mpr hm⟩)
+                simp only [X, Finset.mem_union]; tauto)⟩
+          refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_,
+            fun hp he hlv hlw => ?_⟩
+          · -- conjunct 1
+            rw [Value.substDecl_fnPtr_eq] at he
+            injection he with hm hC' hτs' hτ'
+            subst hm hC' hτs' hτ'
+            refine SubtypeDTF.fnPtr_into_substDecl (L ∪ X ∪
+                ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes)
+              hdr.wf.closed' (by simpa using hlen) (fun βs hfr => ?_)
+            have hfr₀ := hfr.mono (Y := L ∪ Γ'.lifetimes ∪ (Value.fnPtr n C τs₁ τ).allLifetimes ∪
+              ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes)
+              (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
+            rw [Value.substDecl_fnPtr_eq] at hfr₀
+            obtain ⟨hβΓ, hT, hγf, hγα, hγα', hγτ, hγτ'⟩ := hX (fun β hβ hm => hfr.not_mem hβ (by
+              simp only [Finset.mem_union]; tauto))
+            obtain ⟨hfk, hf0, hcl₀, hCv⟩ := hf.fnPtr_open hD (hfr.mono (fun x hx => by
+              simp only [X, Finset.mem_union] at hx ⊢; tauto))
+            obtain ⟨hrw, -, hrws, hrwr⟩ := fnPtr_inst_rw hT hγf hcl₀ αs hdr.wf.closed
+            obtain ⟨-, -, hrws', hrwr'⟩ := fnPtr_inst_rw hT hγf hcl₀ αs' hdr.wf.closed'
+            obtain ⟨-, hcC, hsat₁⟩ := hc βs hfr₀
+            rw [hrw] at hsat₁
+            have hdr' := hdr.addLives hβΓ hT hγα hγα' hγτ hγτ'
+            have hle₁ := fnPtrHdr_ctx hΓ hβΓ (fnCx T_d C₀ βs αs)
+            have hle₂ := fnPtrHdr_ctx hΓ hβΓ (fnCx T_d C₀ βs αs')
+            have h12 : Ctx.Le (Γ'.extend βs (fnCx T_d C₀ βs αs))
+                (Γ'.extend βs (fnCx T_d C₀ βs αs')) :=
+              LftCtx.extend_ctxLe_of_satisfies Γ' βs (fnPtrHdr_sat fun c hc' =>
+                ⟨LftComp.le_of_contra (Variance.contra_le_reverse hp)
+                  ((hCv c hc').1.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hle₂),
+                 LftComp.le_of_cov hp
+                  ((hCv c hc').2.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hle₂)⟩)
+            have hlw' := hlw
+            rw [Value.substDecl_fnPtr_eq] at hlw'
+            obtain ⟨hclws, hclwr⟩ := Value.fnPtr_openBody_closed hlw' hfr.1
+            obtain ⟨hclvs, hclvr⟩ := Value.fnPtr_openBody_closed hlv hfr.1
+            refine ⟨hT, hγf, hcl₀, hcC, fun c hc' => h12.lftLe (hsat₁ c hc'), fun k hk => ?_, ?_⟩
+            · have hk' : k < τs₁.length := by simpa using (hlen ▸ (by simpa using hk : k < (fs.map
+                  (fun x => x.substDecl T_d (((αs.map LftVar.ofOpt)).map (·.map (LftVar.shift 0)))
+                    (τs.map (Value.shiftLft 0)))).length))
+              have ih := ihs βs hfr₀ k hk' hdr' (by rw [hrw]; exact hle₁) (hfk k hk)
+              have hres := ih.2.2.2 (Variance.contra_le_reverse hp)
+                (by simp only [List.getElem_map]; exact hrws _ (List.getElem_mem hk))
+                (by
+                  have h := hclws _ (List.mem_map_of_mem (List.getElem_mem hk))
+                  rw [hrws' _ (List.getElem_mem hk)] at h
+                  exact h)
+                (hclvs _ (List.getElem_mem hk'))
+              rw [hrw] at hres
+              exact hres.mono h12
+            · have ih := ihr βs hfr₀ hdr' (by rw [hrw]; exact hle₁) hf0
+              have hres := ih.1 hp hrwr hclvr (by have h := hclwr; rw [hrwr'] at h; exact h)
+              rw [hrw] at hres
+              exact hres.mono h12
+          · -- conjunct 2
+            rw [Value.substDecl_fnPtr_eq] at he
+            injection he with hm hC' hτs' hτ'
+            subst hm hC' hτs' hτ'
+            refine SubtypeDTF.fnPtr_into_substDecl (L ∪ X ∪
+                ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs'.map LftVar.ofOpt) τs').allLifetimes)
+              hdr.wf.closed (by simpa using hlen) (fun βs hfr => ?_)
+            have hfr₀ := hfr.mono (Y := L ∪ Γ'.lifetimes ∪ (Value.fnPtr n C τs₁ τ).allLifetimes ∪
+              ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs'.map LftVar.ofOpt) τs').allLifetimes)
+              (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
+            rw [Value.substDecl_fnPtr_eq] at hfr₀
+            obtain ⟨hβΓ, hT, hγf, hγα, hγα', hγτ, hγτ'⟩ := hX (fun β hβ hm => hfr.not_mem hβ (by
+              simp only [Finset.mem_union]; tauto))
+            obtain ⟨hfk, hf0, hcl₀, hCv⟩ := hf.fnPtr_open hD (hfr.mono (fun x hx => by
+              simp only [X, Finset.mem_union] at hx ⊢; tauto))
+            obtain ⟨hrw, -, hrws, hrwr⟩ := fnPtr_inst_rw hT hγf hcl₀ αs' hdr.wf.closed'
+            obtain ⟨-, -, hrws', hrwr'⟩ := fnPtr_inst_rw hT hγf hcl₀ αs hdr.wf.closed
+            obtain ⟨-, hcC, hsat₁⟩ := hc βs hfr₀
+            rw [hrw] at hsat₁
+            have hdr' := hdr.addLives hβΓ hT hγα hγα' hγτ hγτ'
+            have hle₁ := fnPtrHdr_ctx hΓ hβΓ (fnCx T_d C₀ βs αs')
+            have hle₂ := fnPtrHdr_ctx hΓ hβΓ (fnCx T_d C₀ βs αs)
+            have h12 : Ctx.Le (Γ'.extend βs (fnCx T_d C₀ βs αs'))
+                (Γ'.extend βs (fnCx T_d C₀ βs αs)) :=
+              LftCtx.extend_ctxLe_of_satisfies Γ' βs (fnPtrHdr_sat fun c hc' =>
+                ⟨LftComp.le_of_cov (Variance.cov_le_reverse hp)
+                  ((hCv c hc').1.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hle₂),
+                 LftComp.le_of_contra hp
+                  ((hCv c hc').2.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hle₂)⟩)
+            have hlw' := hlw
+            rw [Value.substDecl_fnPtr_eq] at hlw'
+            obtain ⟨hclws, hclwr⟩ := Value.fnPtr_openBody_closed hlw' hfr.1
+            obtain ⟨hclvs, hclvr⟩ := Value.fnPtr_openBody_closed hlv hfr.1
+            refine ⟨hT, hγf, hcl₀, hcC, fun c hc' => h12.lftLe (hsat₁ c hc'), fun k hk => ?_, ?_⟩
+            · have hk' : k < τs₁.length := by simpa using (hlen ▸ (by simpa using hk : k < (fs.map
+                  (fun x => x.substDecl T_d (((αs'.map LftVar.ofOpt)).map (·.map (LftVar.shift 0)))
+                    (τs'.map (Value.shiftLft 0)))).length))
+              have ih := ihs βs hfr₀ k hk' hdr' (by rw [hrw]; exact hle₁) (hfk k hk)
+              have hres := ih.2.2.1 (Variance.cov_le_reverse hp)
+                (by simp only [List.getElem_map]; exact hrws _ (List.getElem_mem hk))
+                (by
+                  have h := hclws _ (List.mem_map_of_mem (List.getElem_mem hk))
+                  rw [hrws' _ (List.getElem_mem hk)] at h
+                  exact h)
+                (hclvs _ (List.getElem_mem hk'))
+              rw [hrw] at hres
+              exact hres.mono h12
+            · have ih := ihr βs hfr₀ hdr' (by rw [hrw]; exact hle₁) hf0
+              have hres := ih.2.1 hp hrwr hclvr (by have h := hclwr; rw [hrwr'] at h; exact h)
+              rw [hrw] at hres
+              exact hres.mono h12
+          · -- conjunct 3
+            rw [Value.substDecl_fnPtr_eq] at he
+            injection he with hm hC hτs hτ
+            subst hm hC hτs hτ
+            refine SubtypeDTF.fnPtr_from_substDecl (L ∪ X ∪
+                ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs'.map LftVar.ofOpt) τs').allLifetimes)
+              hdr.wf.closed (by simpa using hlen) (fun βs hfr => ?_)
+            have hfr₀ := hfr.mono (Y := L ∪ Γ'.lifetimes ∪
+              ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs'.map LftVar.ofOpt) τs').allLifetimes ∪
+              (Value.fnPtr n C' τs'₁ τ').allLifetimes)
+              (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
+            rw [Value.substDecl_fnPtr_eq] at hfr₀
+            obtain ⟨hβΓ, hT, hγf, hγα, hγα', hγτ, hγτ'⟩ := hX (fun β hβ hm => hfr.not_mem hβ (by
+              simp only [Finset.mem_union]; tauto))
+            obtain ⟨hfk, hf0, hcl₀, hCv⟩ := hf.fnPtr_open hD (hfr.mono (fun x hx => by
+              simp only [X, Finset.mem_union] at hx ⊢; tauto))
+            obtain ⟨hrw, -, hrws, hrwr⟩ := fnPtr_inst_rw hT hγf hcl₀ αs' hdr.wf.closed'
+            obtain ⟨-, -, hrws', hrwr'⟩ := fnPtr_inst_rw hT hγf hcl₀ αs hdr.wf.closed
+            obtain ⟨hcC', -, hsat₁⟩ := hc βs hfr₀
+            rw [hrw] at hsat₁
+            have hdr' := hdr.addLives hβΓ hT hγα hγα' hγτ hγτ'
+            have hleX := fnPtrHdr_ctx hΓ hβΓ (LftVarConstraint.openFree (βs.map some) C')
+            have hlv' := hlv
+            rw [Value.substDecl_fnPtr_eq] at hlv'
+            obtain ⟨hclvs, hclvr⟩ := Value.fnPtr_openBody_closed hlv' hfr.1
+            obtain ⟨hclws, hclwr⟩ := Value.fnPtr_openBody_closed hlw hfr.1
+            refine ⟨hT, hγf, hcl₀, hcC', fnPtrHdr_sat' hsat₁ fun c hc' =>
+                ⟨LftComp.le_of_contra (Variance.contra_le_reverse hp)
+                  ((hCv c hc').1.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hleX),
+                 LftComp.le_of_cov hp
+                  ((hCv c hc').2.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hleX)⟩,
+              fun k hk => ?_, ?_⟩
+            · have hk' : k < (fs.map (fun x => x.substDecl T_d
+                  (((αs'.map LftVar.ofOpt)).map (·.map (LftVar.shift 0)))
+                  (τs'.map (Value.shiftLft 0)))).length := by simpa using hk
+              have ih := ihs βs hfr₀ k hk' hdr' hleX (hfk k hk)
+              exact ih.2.1 (Variance.contra_le_reverse hp)
+                (by simp only [List.getElem_map]; exact hrws _ (List.getElem_mem hk))
+                (hclws _ (List.getElem_mem _))
+                (by
+                  have h := hclvs _ (List.mem_map_of_mem (List.getElem_mem hk))
+                  rw [hrws' _ (List.getElem_mem hk)] at h
+                  exact h)
+            · have ih := ihr βs hfr₀ hdr' hleX hf0
+              exact ih.2.2.1 hp hrwr (by have h := hclvr; rw [hrwr'] at h; exact h) hclwr
+          · -- conjunct 4
+            rw [Value.substDecl_fnPtr_eq] at he
+            injection he with hm hC hτs hτ
+            subst hm hC hτs hτ
+            refine SubtypeDTF.fnPtr_from_substDecl (L ∪ X ∪
+                ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes)
+              hdr.wf.closed' (by simpa using hlen) (fun βs hfr => ?_)
+            have hfr₀ := hfr.mono (Y := L ∪ Γ'.lifetimes ∪
+              ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
+              (Value.fnPtr n C' τs'₁ τ').allLifetimes)
+              (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
+            rw [Value.substDecl_fnPtr_eq] at hfr₀
+            obtain ⟨hβΓ, hT, hγf, hγα, hγα', hγτ, hγτ'⟩ := hX (fun β hβ hm => hfr.not_mem hβ (by
+              simp only [Finset.mem_union]; tauto))
+            obtain ⟨hfk, hf0, hcl₀, hCv⟩ := hf.fnPtr_open hD (hfr.mono (fun x hx => by
+              simp only [X, Finset.mem_union] at hx ⊢; tauto))
+            obtain ⟨hrw, -, hrws, hrwr⟩ := fnPtr_inst_rw hT hγf hcl₀ αs hdr.wf.closed
+            obtain ⟨-, -, hrws', hrwr'⟩ := fnPtr_inst_rw hT hγf hcl₀ αs' hdr.wf.closed'
+            obtain ⟨hcC', -, hsat₁⟩ := hc βs hfr₀
+            rw [hrw] at hsat₁
+            have hdr' := hdr.addLives hβΓ hT hγα hγα' hγτ hγτ'
+            have hleX := fnPtrHdr_ctx hΓ hβΓ (LftVarConstraint.openFree (βs.map some) C')
+            have hlv' := hlv
+            rw [Value.substDecl_fnPtr_eq] at hlv'
+            obtain ⟨hclvs, hclvr⟩ := Value.fnPtr_openBody_closed hlv' hfr.1
+            obtain ⟨hclws, hclwr⟩ := Value.fnPtr_openBody_closed hlw hfr.1
+            refine ⟨hT, hγf, hcl₀, hcC', fnPtrHdr_sat' hsat₁ fun c hc' =>
+                ⟨LftComp.le_of_cov (Variance.cov_le_reverse hp)
+                  ((hCv c hc').1.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hleX),
+                 LftComp.le_of_contra hp
+                  ((hCv c hc').2.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hleX)⟩,
+              fun k hk => ?_, ?_⟩
+            · have hk' : k < (fs.map (fun x => x.substDecl T_d
+                  (((αs.map LftVar.ofOpt)).map (·.map (LftVar.shift 0)))
+                  (τs.map (Value.shiftLft 0)))).length := by simpa using hk
+              have ih := ihs βs hfr₀ k hk' hdr' hleX (hfk k hk)
+              exact ih.1 (Variance.cov_le_reverse hp)
+                (by simp only [List.getElem_map]; exact hrws _ (List.getElem_mem hk))
+                (hclws _ (List.getElem_mem _))
+                (by
+                  have h := hclvs _ (List.mem_map_of_mem (List.getElem_mem hk))
+                  rw [hrws' _ (List.getElem_mem hk)] at h
+                  exact h)
+            · have ih := ihr βs hfr₀ hdr' hleX hf0
+              exact ih.2.2.2 hp hrwr (by have h := hclvr; rw [hrwr'] at h; exact h) hclwr
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
       | bot _ =>
@@ -2873,31 +3416,249 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
 
-  | @SharedDTF.fnPtr _ _ Γ' v w n n' C C' τs₁ τs'₁ τ τ' he₀ he₁ h => by
-      /- Function-pointer derivations are opaque core derivations: the header's
-         variance transport is composed by core `SharedSubtype-Trans`. -/
+  | @SharedDTF.fnPtr _ _ Γ' v w n C C' τs₁ τs'₁ τ τ' he₀ he₁ hlen L hc hs hr => by
+      have ihs := fun βs hfr k hk {Γh : LftCtx} {T_dh : TypeDecl} {Gh : Nat → Bool}
+          {αh αh' : List (Option Lifetime)} {τh τh' : List Value}
+          (hdr' : SubstHdrD D Δ Γh T_dh αh αh' τh τh' Gh) =>
+        SharedDTF.substDeclTrans hD hdr' (hs βs hfr k hk)
+      have ihr := fun βs hfr {Γh : LftCtx} {T_dh : TypeDecl} {Gh : Nat → Bool}
+          {αh αh' : List (Option Lifetime)} {τh τh' : List Value}
+          (hdr' : SubstHdrD D Δ Γh T_dh αh αh' τh τh' Gh) =>
+        SharedDTF.substDeclTrans hD hdr' (hr βs hfr)
       intro hΓ p f hf
-      have d : SharedDTF D Δ Γ' v w := .fnPtr he₀ he₁ h
+      have d : SharedDTF D Δ Γ' v w := .fnPtr he₀ he₁ hlen L hc hs hr
       subst he₀; subst he₁
       cases f with
       | var a => exact hdr.svarTrans hΓ hf d
       | symbolic s' l => exact hf.ty.variance.staticHead.elim
       | ifThenElse s' f₀ f₁ => exact hf.ty.variance.staticHead.elim
       | fnPtr m C₀ fs f₀ =>
-          have tr := hdr.stransport hΓ hf
-          refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_⟩
-          · simp only [Value.substDecl] at he tr ⊢
-            rw [he] at h
-            exact .fnPtr rfl rfl (SharedSubtype.transRule h (tr.of_le hp).out_cov.toShared)
-          · simp only [Value.substDecl] at he tr ⊢
-            rw [he] at h
-            exact .fnPtr rfl rfl (SharedSubtype.transRule h (tr.of_le hp).out_contra.toShared)
-          · simp only [Value.substDecl] at he tr ⊢
-            rw [he] at h
-            exact .fnPtr rfl rfl (SharedSubtype.transRule (tr.of_le hp).out_cov.toShared h)
-          · simp only [Value.substDecl] at he tr ⊢
-            rw [he] at h
-            exact .fnPtr rfl rfl (SharedSubtype.transRule (tr.of_le hp).out_contra.toShared h)
+          let X : Finset Lifetime := T_d.boundLifetimes ∪ (Value.fnPtr m C₀ fs f₀).allLifetimes ∪
+            (αs.filterMap id).toFinset ∪ (αs'.filterMap id).toFinset ∪
+            (τs.flatMap (fun v => v.allLifetimes.toList)).toFinset ∪
+            (τs'.flatMap (fun v => v.allLifetimes.toList)).toFinset ∪ Γ.lifetimes
+          have hX : ∀ {βs : List Lifetime}, (∀ β ∈ βs, β ∉ X) →
+              (∀ γ ∈ βs, γ ∉ Γ.live) ∧ (∀ γ ∈ βs, γ ∉ T_d.boundLifetimes) ∧
+              (∀ γ ∈ βs, γ ∉ (Value.fnPtr m C₀ fs f₀).allLifetimes) ∧
+              (∀ γ ∈ βs, some γ ∉ αs) ∧ (∀ γ ∈ βs, some γ ∉ αs') ∧
+              (∀ γ ∈ βs, ∀ v ∈ τs, γ ∉ v.allLifetimes) ∧
+              (∀ γ ∈ βs, ∀ v ∈ τs', γ ∉ v.allLifetimes) := by
+            intro βs hβ
+            refine ⟨fun γ hb hm => hβ γ hb (by
+                have := LftCtx.live_sub_lifetimes Γ γ hm
+                simp only [X, Finset.mem_union]; tauto),
+              fun γ hb hm => hβ γ hb (by simp only [X, Finset.mem_union]; tauto),
+              fun γ hb hm => hβ γ hb (by simp only [X, Finset.mem_union]; tauto),
+              fun γ hb hm => hβ γ hb (by
+                have : γ ∈ (αs.filterMap id).toFinset :=
+                  List.mem_toFinset.mpr (List.mem_filterMap.mpr ⟨_, hm, rfl⟩)
+                simp only [X, Finset.mem_union]; tauto),
+              fun γ hb hm => hβ γ hb (by
+                have : γ ∈ (αs'.filterMap id).toFinset :=
+                  List.mem_toFinset.mpr (List.mem_filterMap.mpr ⟨_, hm, rfl⟩)
+                simp only [X, Finset.mem_union]; tauto),
+              fun γ hb v hv hm => hβ γ hb (by
+                have : γ ∈ (τs.flatMap (fun v => v.allLifetimes.toList)).toFinset :=
+                  List.mem_toFinset.mpr (List.mem_flatMap.mpr ⟨v, hv, Finset.mem_toList.mpr hm⟩)
+                simp only [X, Finset.mem_union]; tauto),
+              fun γ hb v hv hm => hβ γ hb (by
+                have : γ ∈ (τs'.flatMap (fun v => v.allLifetimes.toList)).toFinset :=
+                  List.mem_toFinset.mpr (List.mem_flatMap.mpr ⟨v, hv, Finset.mem_toList.mpr hm⟩)
+                simp only [X, Finset.mem_union]; tauto)⟩
+          refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_,
+            fun hp he hlv hlw => ?_⟩
+          · -- conjunct 1
+            rw [Value.substDecl_fnPtr_eq] at he
+            injection he with hm hC' hτs' hτ'
+            subst hm hC' hτs' hτ'
+            refine SharedDTF.fnPtr_into_substDecl (L ∪ X ∪
+                ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes)
+              hdr.wf.closed' (by simpa using hlen) (fun βs hfr => ?_)
+            have hfr₀ := hfr.mono (Y := L ∪ Γ'.lifetimes ∪ (Value.fnPtr n C τs₁ τ).allLifetimes ∪
+              ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes)
+              (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
+            rw [Value.substDecl_fnPtr_eq] at hfr₀
+            obtain ⟨hβΓ, hT, hγf, hγα, hγα', hγτ, hγτ'⟩ := hX (fun β hβ hm => hfr.not_mem hβ (by
+              simp only [Finset.mem_union]; tauto))
+            obtain ⟨hfk, hf0, hcl₀, hCv⟩ := hf.fnPtr_open hD (hfr.mono (fun x hx => by
+              simp only [X, Finset.mem_union] at hx ⊢; tauto))
+            obtain ⟨hrw, -, hrws, hrwr⟩ := fnPtr_inst_rw hT hγf hcl₀ αs hdr.wf.closed
+            obtain ⟨-, -, hrws', hrwr'⟩ := fnPtr_inst_rw hT hγf hcl₀ αs' hdr.wf.closed'
+            obtain ⟨-, hcC, hsat₁⟩ := hc βs hfr₀
+            rw [hrw] at hsat₁
+            have hdr' := hdr.addLives hβΓ hT hγα hγα' hγτ hγτ'
+            have hle₁ := fnPtrHdr_ctx hΓ hβΓ (fnCx T_d C₀ βs αs)
+            have hle₂ := fnPtrHdr_ctx hΓ hβΓ (fnCx T_d C₀ βs αs')
+            have h12 : Ctx.Le (Γ'.extend βs (fnCx T_d C₀ βs αs))
+                (Γ'.extend βs (fnCx T_d C₀ βs αs')) :=
+              LftCtx.extend_ctxLe_of_satisfies Γ' βs (fnPtrHdr_sat fun c hc' =>
+                ⟨LftComp.le_of_contra (Variance.contra_le_reverse hp)
+                  ((hCv c hc').1.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hle₂),
+                 LftComp.le_of_cov hp
+                  ((hCv c hc').2.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hle₂)⟩)
+            have hlw' := hlw
+            rw [Value.substDecl_fnPtr_eq] at hlw'
+            obtain ⟨hclws, hclwr⟩ := Value.fnPtr_openBody_closed hlw' hfr.1
+            obtain ⟨hclvs, hclvr⟩ := Value.fnPtr_openBody_closed hlv hfr.1
+            refine ⟨hT, hγf, hcl₀, hcC, fun c hc' => h12.lftLe (hsat₁ c hc'), fun k hk => ?_, ?_⟩
+            · have hk' : k < τs₁.length := by simpa using (hlen ▸ (by simpa using hk : k < (fs.map
+                  (fun x => x.substDecl T_d (((αs.map LftVar.ofOpt)).map (·.map (LftVar.shift 0)))
+                    (τs.map (Value.shiftLft 0)))).length))
+              have ih := ihs βs hfr₀ k hk' hdr' (by rw [hrw]; exact hle₁) (hfk k hk)
+              have hres := ih.2.2.2 (Variance.contra_le_reverse hp)
+                (by simp only [List.getElem_map]; exact hrws _ (List.getElem_mem hk))
+                (by
+                  have h := hclws _ (List.mem_map_of_mem (List.getElem_mem hk))
+                  rw [hrws' _ (List.getElem_mem hk)] at h
+                  exact h)
+                (hclvs _ (List.getElem_mem hk'))
+              rw [hrw] at hres
+              exact hres.mono h12
+            · have ih := ihr βs hfr₀ hdr' (by rw [hrw]; exact hle₁) hf0
+              have hres := ih.1 hp hrwr hclvr (by have h := hclwr; rw [hrwr'] at h; exact h)
+              rw [hrw] at hres
+              exact hres.mono h12
+          · -- conjunct 2
+            rw [Value.substDecl_fnPtr_eq] at he
+            injection he with hm hC' hτs' hτ'
+            subst hm hC' hτs' hτ'
+            refine SharedDTF.fnPtr_into_substDecl (L ∪ X ∪
+                ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs'.map LftVar.ofOpt) τs').allLifetimes)
+              hdr.wf.closed (by simpa using hlen) (fun βs hfr => ?_)
+            have hfr₀ := hfr.mono (Y := L ∪ Γ'.lifetimes ∪ (Value.fnPtr n C τs₁ τ).allLifetimes ∪
+              ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs'.map LftVar.ofOpt) τs').allLifetimes)
+              (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
+            rw [Value.substDecl_fnPtr_eq] at hfr₀
+            obtain ⟨hβΓ, hT, hγf, hγα, hγα', hγτ, hγτ'⟩ := hX (fun β hβ hm => hfr.not_mem hβ (by
+              simp only [Finset.mem_union]; tauto))
+            obtain ⟨hfk, hf0, hcl₀, hCv⟩ := hf.fnPtr_open hD (hfr.mono (fun x hx => by
+              simp only [X, Finset.mem_union] at hx ⊢; tauto))
+            obtain ⟨hrw, -, hrws, hrwr⟩ := fnPtr_inst_rw hT hγf hcl₀ αs' hdr.wf.closed'
+            obtain ⟨-, -, hrws', hrwr'⟩ := fnPtr_inst_rw hT hγf hcl₀ αs hdr.wf.closed
+            obtain ⟨-, hcC, hsat₁⟩ := hc βs hfr₀
+            rw [hrw] at hsat₁
+            have hdr' := hdr.addLives hβΓ hT hγα hγα' hγτ hγτ'
+            have hle₁ := fnPtrHdr_ctx hΓ hβΓ (fnCx T_d C₀ βs αs')
+            have hle₂ := fnPtrHdr_ctx hΓ hβΓ (fnCx T_d C₀ βs αs)
+            have h12 : Ctx.Le (Γ'.extend βs (fnCx T_d C₀ βs αs'))
+                (Γ'.extend βs (fnCx T_d C₀ βs αs)) :=
+              LftCtx.extend_ctxLe_of_satisfies Γ' βs (fnPtrHdr_sat fun c hc' =>
+                ⟨LftComp.le_of_cov (Variance.cov_le_reverse hp)
+                  ((hCv c hc').1.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hle₂),
+                 LftComp.le_of_contra hp
+                  ((hCv c hc').2.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hle₂)⟩)
+            have hlw' := hlw
+            rw [Value.substDecl_fnPtr_eq] at hlw'
+            obtain ⟨hclws, hclwr⟩ := Value.fnPtr_openBody_closed hlw' hfr.1
+            obtain ⟨hclvs, hclvr⟩ := Value.fnPtr_openBody_closed hlv hfr.1
+            refine ⟨hT, hγf, hcl₀, hcC, fun c hc' => h12.lftLe (hsat₁ c hc'), fun k hk => ?_, ?_⟩
+            · have hk' : k < τs₁.length := by simpa using (hlen ▸ (by simpa using hk : k < (fs.map
+                  (fun x => x.substDecl T_d (((αs'.map LftVar.ofOpt)).map (·.map (LftVar.shift 0)))
+                    (τs'.map (Value.shiftLft 0)))).length))
+              have ih := ihs βs hfr₀ k hk' hdr' (by rw [hrw]; exact hle₁) (hfk k hk)
+              have hres := ih.2.2.1 (Variance.cov_le_reverse hp)
+                (by simp only [List.getElem_map]; exact hrws _ (List.getElem_mem hk))
+                (by
+                  have h := hclws _ (List.mem_map_of_mem (List.getElem_mem hk))
+                  rw [hrws' _ (List.getElem_mem hk)] at h
+                  exact h)
+                (hclvs _ (List.getElem_mem hk'))
+              rw [hrw] at hres
+              exact hres.mono h12
+            · have ih := ihr βs hfr₀ hdr' (by rw [hrw]; exact hle₁) hf0
+              have hres := ih.2.1 hp hrwr hclvr (by have h := hclwr; rw [hrwr'] at h; exact h)
+              rw [hrw] at hres
+              exact hres.mono h12
+          · -- conjunct 3
+            rw [Value.substDecl_fnPtr_eq] at he
+            injection he with hm hC hτs hτ
+            subst hm hC hτs hτ
+            refine SharedDTF.fnPtr_from_substDecl (L ∪ X ∪
+                ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs'.map LftVar.ofOpt) τs').allLifetimes)
+              hdr.wf.closed (by simpa using hlen) (fun βs hfr => ?_)
+            have hfr₀ := hfr.mono (Y := L ∪ Γ'.lifetimes ∪
+              ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs'.map LftVar.ofOpt) τs').allLifetimes ∪
+              (Value.fnPtr n C' τs'₁ τ').allLifetimes)
+              (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
+            rw [Value.substDecl_fnPtr_eq] at hfr₀
+            obtain ⟨hβΓ, hT, hγf, hγα, hγα', hγτ, hγτ'⟩ := hX (fun β hβ hm => hfr.not_mem hβ (by
+              simp only [Finset.mem_union]; tauto))
+            obtain ⟨hfk, hf0, hcl₀, hCv⟩ := hf.fnPtr_open hD (hfr.mono (fun x hx => by
+              simp only [X, Finset.mem_union] at hx ⊢; tauto))
+            obtain ⟨hrw, -, hrws, hrwr⟩ := fnPtr_inst_rw hT hγf hcl₀ αs' hdr.wf.closed'
+            obtain ⟨-, -, hrws', hrwr'⟩ := fnPtr_inst_rw hT hγf hcl₀ αs hdr.wf.closed
+            obtain ⟨hcC', -, hsat₁⟩ := hc βs hfr₀
+            rw [hrw] at hsat₁
+            have hdr' := hdr.addLives hβΓ hT hγα hγα' hγτ hγτ'
+            have hleX := fnPtrHdr_ctx hΓ hβΓ (LftVarConstraint.openFree (βs.map some) C')
+            have hlv' := hlv
+            rw [Value.substDecl_fnPtr_eq] at hlv'
+            obtain ⟨hclvs, hclvr⟩ := Value.fnPtr_openBody_closed hlv' hfr.1
+            obtain ⟨hclws, hclwr⟩ := Value.fnPtr_openBody_closed hlw hfr.1
+            refine ⟨hT, hγf, hcl₀, hcC', fnPtrHdr_sat' hsat₁ fun c hc' =>
+                ⟨LftComp.le_of_contra (Variance.contra_le_reverse hp)
+                  ((hCv c hc').1.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hleX),
+                 LftComp.le_of_cov hp
+                  ((hCv c hc').2.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hleX)⟩,
+              fun k hk => ?_, ?_⟩
+            · have hk' : k < (fs.map (fun x => x.substDecl T_d
+                  (((αs'.map LftVar.ofOpt)).map (·.map (LftVar.shift 0)))
+                  (τs'.map (Value.shiftLft 0)))).length := by simpa using hk
+              have ih := ihs βs hfr₀ k hk' hdr' hleX (hfk k hk)
+              exact ih.2.1 (Variance.contra_le_reverse hp)
+                (by simp only [List.getElem_map]; exact hrws _ (List.getElem_mem hk))
+                (hclws _ (List.getElem_mem _))
+                (by
+                  have h := hclvs _ (List.mem_map_of_mem (List.getElem_mem hk))
+                  rw [hrws' _ (List.getElem_mem hk)] at h
+                  exact h)
+            · have ih := ihr βs hfr₀ hdr' hleX hf0
+              exact ih.2.2.1 hp hrwr (by have h := hclvr; rw [hrwr'] at h; exact h) hclwr
+          · -- conjunct 4
+            rw [Value.substDecl_fnPtr_eq] at he
+            injection he with hm hC hτs hτ
+            subst hm hC hτs hτ
+            refine SharedDTF.fnPtr_from_substDecl (L ∪ X ∪
+                ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes)
+              hdr.wf.closed' (by simpa using hlen) (fun βs hfr => ?_)
+            have hfr₀ := hfr.mono (Y := L ∪ Γ'.lifetimes ∪
+              ((Value.fnPtr n C₀ fs f₀).substDecl T_d (αs.map LftVar.ofOpt) τs).allLifetimes ∪
+              (Value.fnPtr n C' τs'₁ τ').allLifetimes)
+              (fun x hx => by simp only [Finset.mem_union] at hx ⊢; tauto)
+            rw [Value.substDecl_fnPtr_eq] at hfr₀
+            obtain ⟨hβΓ, hT, hγf, hγα, hγα', hγτ, hγτ'⟩ := hX (fun β hβ hm => hfr.not_mem hβ (by
+              simp only [Finset.mem_union]; tauto))
+            obtain ⟨hfk, hf0, hcl₀, hCv⟩ := hf.fnPtr_open hD (hfr.mono (fun x hx => by
+              simp only [X, Finset.mem_union] at hx ⊢; tauto))
+            obtain ⟨hrw, -, hrws, hrwr⟩ := fnPtr_inst_rw hT hγf hcl₀ αs hdr.wf.closed
+            obtain ⟨-, -, hrws', hrwr'⟩ := fnPtr_inst_rw hT hγf hcl₀ αs' hdr.wf.closed'
+            obtain ⟨hcC', -, hsat₁⟩ := hc βs hfr₀
+            rw [hrw] at hsat₁
+            have hdr' := hdr.addLives hβΓ hT hγα hγα' hγτ hγτ'
+            have hleX := fnPtrHdr_ctx hΓ hβΓ (LftVarConstraint.openFree (βs.map some) C')
+            have hlv' := hlv
+            rw [Value.substDecl_fnPtr_eq] at hlv'
+            obtain ⟨hclvs, hclvr⟩ := Value.fnPtr_openBody_closed hlv' hfr.1
+            obtain ⟨hclws, hclwr⟩ := Value.fnPtr_openBody_closed hlw hfr.1
+            refine ⟨hT, hγf, hcl₀, hcC', fnPtrHdr_sat' hsat₁ fun c hc' =>
+                ⟨LftComp.le_of_cov (Variance.cov_le_reverse hp)
+                  ((hCv c hc').1.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hleX),
+                 LftComp.le_of_contra hp
+                  ((hCv c hc').2.extendLfts.lftComp fun l hl => (hdr'.lft l hl).mono hleX)⟩,
+              fun k hk => ?_, ?_⟩
+            · have hk' : k < (fs.map (fun x => x.substDecl T_d
+                  (((αs.map LftVar.ofOpt)).map (·.map (LftVar.shift 0)))
+                  (τs.map (Value.shiftLft 0)))).length := by simpa using hk
+              have ih := ihs βs hfr₀ k hk' hdr' hleX (hfk k hk)
+              exact ih.1 (Variance.cov_le_reverse hp)
+                (by simp only [List.getElem_map]; exact hrws _ (List.getElem_mem hk))
+                (hclws _ (List.getElem_mem _))
+                (by
+                  have h := hclvs _ (List.mem_map_of_mem (List.getElem_mem hk))
+                  rw [hrws' _ (List.getElem_mem hk)] at h
+                  exact h)
+            · have ih := ihr βs hfr₀ hdr' hleX hf0
+              exact ih.2.2.2 hp hrwr (by have h := hclvr; rw [hrwr'] at h; exact h) hclwr
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
       | bot _ =>

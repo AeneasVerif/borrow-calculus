@@ -49,6 +49,7 @@ public import BorrowCheck.BC.Proofs.HR.Desanitize
 public import BorrowCheck.BC.Proofs.HR.LCvSubst
 public import BorrowCheck.BC.Proofs.HR.Open
 public import BorrowCheck.BC.Proofs.Equivariance
+public import BorrowCheck.BC.Proofs.FnPtrOpen
 
 @[expose] public section
 
