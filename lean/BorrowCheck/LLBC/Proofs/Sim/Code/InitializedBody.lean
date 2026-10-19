@@ -24,7 +24,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LLBCA.LftC
       EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
         op (υs k) (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1))))
     (hinputs : ∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
-      HasType D Δ Γ ∅ (υs k) (τ.subst σ))
+      HasTypeGhost D Δ Γ ∅ (υs k) (τ.subst σ))
     (hΓ : Γ₁ = Γ.freeze)
     (hsub : EnvSubtype D Δ Γ₁
       ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m)) Ω_e)
@@ -70,7 +70,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LLBCA.LftC
     have htype := hinputs k hkm f_d.inputs[k].1 f_d.inputs[k].2 (List.getElem?_eq_getElem hki)
     have hvalue := hheld.1.held (List.mem_map.mpr ⟨k, List.mem_range.mpr hkm, rfl⟩)
     have hcompat : CompatType D (υs k) (f_d.inputs[k].2.subst σ) :=
-      BC.Subtype.toCompatRec hs.declsWf htype hvalue.toBC
+      SubtypeMixed.toCompatRec hs.declsWf htype hvalue.toBC
     have hv : ToLLBC D Δ (υs k) ws[k] := by
       have hkr : k < ((List.range m).map υs).length := by simpa using hkm
       simpa only [List.get_eq_getElem, List.getElem_map, List.getElem_range] using hvals.get hkr hk
@@ -89,26 +89,26 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LLBCA.LftC
   exact ⟨b_l, Ω_init_l, o_l, hinit, hbody_l.preReorg hreorg, hrel, hstate⟩
 
 /-- `Call.initialized_body` for `Eval-CallPtr-Body-*`: the callee is instantiated
-    with `σ(a_j) ∈ {∅ ↦ γ}^?(τ_j)` on the LLBCα side, and with the type arguments
+    with the collapse `σ(a_j) = collapse_K^γ(τ_j)` on the LLBCα side, and with the type arguments
     `τs_l` of the LLBC function pointer (related to `τs` up to lifetimes by
     `ToLLBC-FnPtr`) and erased lifetime arguments on the LLBC side. The code
     observation is up to lifetimes, so both instantiations agree. -/
 theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ : LLBCA.LftCtx}
-    {Ω_e : Env} {Ω_l : LLBC.Env} {n m : Nat} {γ : Lifetime}
+    {Ω_e : Env} {Ω_l : LLBC.Env} {n m : Nat} {K : BC.LftCtx} {γ : Lifetime}
     {f : String} {f_d : BC.FunDecl} {σ : BC.Subst}
     {τs τs_l : List BC.Value} {ops ops_l : List BC.Operand}
     {Ωs : Nat → Env} {υs : Nat → Value} {o_b : Outcome}
     (hd : D.HasFunDecl f f_d) (hm : m = ops.length) (hi : m = f_d.inputs.length)
     (hτ : τs.length = f_d.typeVars.length)
     (hσt : ∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-      EmptyInst γ τ (σ.applyTy a))
+      σ.applyTy a = Value.collapse K γ τ)
     (hops : ∀ k < m, ∀ op_k, ops[k]? = some op_k →
       EvalOp D Δ Γ₀
         (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))
         op_k (υs k)
         (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 2))))
     (hinputs : ∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
-      HasType D Δ Γ₀ ∅ (υs k) (τ.subst σ))
+      HasTypeGhost D Δ Γ₀ ∅ (υs k) (τ.subst σ))
     (hwfσ : ∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.applyTy a))
     (hΓ : Γ₁ = Γ₀.freeze)
     (hsub : EnvSubtype D Δ Γ₁
@@ -147,11 +147,8 @@ theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ :
       simp only [List.getElem_map]
       have hσj := hσt j f_d.typeVars[j] τs[j] (List.getElem?_eq_getElem hj)
         (List.getElem?_eq_getElem hj')
-      rw [← BC.Value.eraseLifetimes_subst_mapOpt (fun _ => none),
-        show (σ.applyTy f_d.typeVars[j]).mapOptLifetimes (fun _ => none) =
-          (σ.applyTy f_d.typeVars[j]).eraseLifetimes from rfl,
-        EmptyInst.eraseLifetimes _ _ hσj]
-      exact BC.Value.eraseLifetimes_subst_mapOpt _ _ _
+      rw [hσj, Value.collapse, BC.Value.eraseLifetimes_subst_mapOptNoLayout,
+        BC.Value.endDeadLifetimes, BC.Value.eraseLifetimes_subst_mapOptNoLayout]
   exact initialized_body (Ωs := fun k => Ωs (k + 1)) (Ω := Ωs 1) hd
     (by simp only [LLBC.FunDecl.erasedArgs, List.length_replicate]) hlenσ hwargs hm hi hst rfl
     hops hinputs hΓ hsub hbody ih htypesCode hopsCode hs hEnv

@@ -125,23 +125,26 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutBorrow hv ht hl hp hs ih =>
       subst hv; subst ht
       obtain ⟨hcv, hwv, hwp, hpin, hwpin⟩ := hw
-      have hwview := (hp.wellFormedL_iff hD).mpr hwpin.toL
-      have hcp := hpin.trans (hp.toCompatRec hD hwview).symm
+      have hpc := (hp.closed_iff hD).mpr (BC.Value.WellFormed.closed _ hwpin)
+      have hwview := (hp.wellFormedL_iff hD hpc).mpr hwpin.toL
+      have hcp := hpin.trans (hp.toCompatRec hD hwview hpc).symm
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl hcp (ih hwv)
   | cyclicMutBorrow hv ht hl hp hc =>
       subst hv; subst ht
       obtain ⟨-, -, -, -, -, hcp, hwp₀, hcc, hwc₀⟩ := hw
-      have hwp' := (hp.wellFormedL_iff hD).mpr hwp₀.toL
+      have hpc := (hp.closed_iff hD).mpr (BC.Value.WellFormed.closed _ hwp₀)
+      have hwp' := (hp.wellFormedL_iff hD hpc).mpr hwp₀.toL
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (hcp.trans (hp.toCompatRec hD hwp').symm)
+      exact .mutBorrow rfl rfl (hcp.trans (hp.toCompatRec hD hwp' hpc).symm)
         (hcc.symm.trans (hc.toCompatRec hD hwc₀.toL))
   | deadMutBorrow hv ht hl hp hc =>
       subst hv; subst ht
       obtain ⟨-, -, -, hcp, hwp₀, hcc, hwc₀⟩ := hw
-      have hwp' := (hp.wellFormedL_iff hD).mpr hwp₀.toL
+      have hpc := (hp.closed_iff hD).mpr (BC.Value.WellFormed.closed _ hwp₀)
+      have hwp' := (hp.wellFormedL_iff hD hpc).mpr hwp₀.toL
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (hcp.trans (hp.toCompatRec hD hwp').symm)
+      exact .mutBorrow rfl rfl (hcp.trans (hp.toCompatRec hD hwp' hpc).symm)
         (hcc.symm.trans (hc.toCompatRec hD hwc₀.toL))
   | shrBorrow hv ht hl hs =>
       subst hv; subst ht
@@ -252,8 +255,9 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨hpf, hp, hwf, hfpin, hwfpin, hts⟩ := hw
       obtain ⟨hview, hlatest⟩ := weak_future hp hts hm
       have hbase := (weak_latestFuture hp.toL (fun _x _hx => ⟨(hts _x _hx).1.toL, (hts _x _hx).2⟩)).2
-      have hwf' := (hc.wellFormedL_iff hD).mpr hwfpin.toL
-      have hf := hfpin.trans (hc.toCompatRec hD hwf').symm
+      have hcc := (hc.closed_iff hD).mpr (BC.Value.WellFormed.closed _ hwfpin)
+      have hwf' := (hc.wellFormedL_iff hD hcc).mpr hwfpin.toL
+      have hf := hfpin.trans (hc.toCompatRec hD hwf' hcc).symm
       have hfv := (hbase.symm.trans hpf).trans hf
       have hviewf := hlatest.symm.trans hfv
       have hwr : (BC.Value.resBorrow α' view β' f').WellFormedL D Δ.toBC :=
@@ -272,7 +276,9 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv; subst ht
       obtain ⟨hfp, hwf, hfpin, hwfpin, hp, hts⟩ := hw
       obtain ⟨hview, hlatest⟩ := weak_future hp hts hm
-      have hf := hfpin.trans (hc.toCompatRec hD ((hc.wellFormedL_iff hD).mpr hwfpin.toL)).symm
+      have hcc := (hc.closed_iff hD).mpr (BC.Value.WellFormed.closed _ hwfpin)
+      have hf := hfpin.trans
+        (hc.toCompatRec hD ((hc.wellFormedL_iff hD hcc).mpr hwfpin.toL) hcc).symm
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl hf (hlatest.trans (hs.toCompatRec hD hview.toL))
   | activatedResBorrow hv ht hs ih =>

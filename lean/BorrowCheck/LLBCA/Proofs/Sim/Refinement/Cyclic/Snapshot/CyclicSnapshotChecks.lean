@@ -12,7 +12,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
 namespace BorrowCheck.LLBCA
 
 theorem CyclicRepr.mutBorrowLinked_source
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {v w : Value} (h : CyclicRepr D Δ Γ v w)
     (hm : v.MutBorrowLinked D Δ Γ Ω) : w.MutBorrowLinked D Δ Γ Ω := by
   intro Q ℓ α₀ α τ_p_0 τ_p c hr

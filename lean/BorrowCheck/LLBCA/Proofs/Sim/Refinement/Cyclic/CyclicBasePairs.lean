@@ -31,7 +31,7 @@ theorem EnvWrite.refine_cyclicBase_read
       obtain ⟨binder, hmem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf _ hmem
       have hrel : CyclicRepr D Δ Γ root target := hw.refine_cyclicBase_repr hrroot
-        (hcf.subtypeRec hwf.declsWf (hroot.read_at hrroot).2.2.2.2.2.2.1.toV)
+        (.of_bc (hcf.subtypeRec hwf.declsWf (hroot.read_at hrroot).2.2.2.2.2.2.1.toV))
       cases hq with
       | @base root' hlook' hread =>
           by_cases heq : π.pos = q.pos
@@ -64,15 +64,15 @@ theorem EnvWrite.refine_cyclicBase_read
             exact hlook'
 
 theorem EnvWrite.rebase_cyclicBase_read
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π q : Path} {v : Value} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
-    (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
+    (hs : SubtypeGhost D Δ Γ ∅ new old)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω')
     (hq : EnvRead Ω q v) :
     ∃ w, EnvRead Ω' q w ∧ CyclicRepr D Δ Γ v w ∧
-      (∀ Α, BC.Subtype D Δ.toBC Γ Α w.toBC v.toBC) := by
+      (∀ Α, SubtypeGhost D Δ Γ Α w.toBC v.toBC) := by
   cases hw with
   | @base root target hlook hw he =>
       subst Ω'
@@ -114,11 +114,11 @@ theorem EnvWrite.rebase_cyclicBase_read
             exact hlook'
 
 theorem EnvWrite.rebase_cyclicBase_envRepr
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
-    (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
+    (hs : SubtypeGhost D Δ Γ ∅ new old)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
     Env.CyclicRepr D Δ Γ Ω Ω' := by
   cases hw with
@@ -145,7 +145,7 @@ theorem EnvWrite.refine_cyclicBase_envRepr
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
     Env.CyclicRepr D Δ Γ Ω Ω' := by
   exact hw.rebase_cyclicBase_envRepr hr
-    (hcf.subtypeRec hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr).2.2.2.2.2.2.1.toV)
+    (.of_bc (hcf.subtypeRec hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr).2.2.2.2.2.2.1.toV))
 
 theorem EnvWrite.rebase_cyclicBase_pairs
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
@@ -154,10 +154,10 @@ theorem EnvWrite.rebase_cyclicBase_pairs
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Ω.ClosedCycles)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
-    (hs : BC.Subtype D Δ.toBC Γ ∅ new old)
+    (hs : SubtypeGhost D Δ Γ ∅ new old)
     (howner : ∀ {π_l vis β_l f ts current Α_c},
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f ts current) →
-      HasType D Δ Γ ∅ current new)
+      HasTypeGhost D Δ Γ ∅ current new)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
     ∀ binding ∈ Ω'.bindings, CyclicPairs D Δ Γ binding.2 := by
   have hrel := hw.rebase_cyclicBase_envRepr hr hs
@@ -165,11 +165,11 @@ theorem EnvWrite.rebase_cyclicBase_pairs
   have hsourcePairs := hwf.toWellFormed
   have htargetPairs :
       (∀ {π_l vis k Α_c α f ts}, EnvRead Ω' π_l (.cyclicMutLoan vis k Α_c α f ts) →
-        ∃ π_b β p₀ p c₀ c child, EnvRead Ω' π_b (.cyclicMutBorrow k Α_c β p₀ p c₀ c child) ∧ HasType D Δ Γ ∅ child f) ∧
+        ∃ π_b β p₀ p c₀ c child, EnvRead Ω' π_b (.cyclicMutBorrow k Α_c β p₀ p c₀ c child) ∧ HasTypeGhost D Δ Γ ∅ child f) ∧
       (∀ {π_l vis k Α_c c₀ β_l f ts current}, EnvRead Ω' π_l (.cyclicResLoan vis k Α_c c₀ β_l f ts current) →
         ∃ π_b β_b f_b_0 f_b p ts_b,
           EnvRead Ω' π_b (.cyclicResBorrow k Α_c c₀ β_b f_b_0 f_b p ts_b) ∧
-          HasType D Δ Γ ∅ current p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f) := by
+          HasTypeGhost D Δ Γ ∅ current p ∧ SubtypeGhost D Δ Γ ∅ f_b f) := by
     constructor
     · intro π_l vis k A α f ts hloan
       obtain ⟨oldLoan, hloan₀, hloanRel⟩ := hrel.read_back hloan
@@ -192,7 +192,7 @@ theorem EnvWrite.rebase_cyclicBase_pairs
       have hread' := hborrow'.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       obtain ⟨out, hout, houtRel, hback⟩ := hw.rebase_cyclicBase_read hr hs hread
       cases hout.det hread'
-      exact ⟨π_b, β, p₀, p, c₀, c, child', hborrow', .trans (hback ∅) ht⟩
+      exact ⟨π_b, β, p₀, p, c₀, c, child', hborrow', SubtypeMixed.trans (hback ∅) ht⟩
     · intro π_l vis k A c₀ β_l f ts current hloan
       obtain ⟨loan₀, hloan₀, hloanRel⟩ := hrel.read_back hloan
       obtain ⟨current₀, ts₀, rfl, -, hcurrent⟩ := hloanRel.invert_back
@@ -204,14 +204,14 @@ theorem EnvWrite.rebase_cyclicBase_pairs
       have hread := hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
       obtain ⟨out, hout, houtRel, hback⟩ := hw.rebase_cyclicBase_read hr hs hread₀
       cases hout.det hread
-      have htyped' : HasType D Δ Γ ∅ current p' := by
+      have htyped' : HasTypeGhost D Δ Γ ∅ current p' := by
         rcases hw.read_cases hborrow' with hdisj | hinside | habove
         · cases hborrow.det hdisj.2
-          exact .trans (hback ∅) htyped
+          exact SubtypeMixed.trans (hback ∅) htyped
         · obtain ⟨S, hpath, hh⟩ := hinside
           obtain ⟨rfl, hv⟩ := hh.cyclicResBorrow_eq
           cases hv
-          exact .trans (hback ∅) (howner hloan₀)
+          exact SubtypeMixed.trans (hback ∅) (howner hloan₀)
         · obtain ⟨S, hpath, hS, v, hv, hw⟩ := habove
           exact (hw.cyclicResBorrow_no_child hS).elim
       exact ⟨π_b, β_b, f_b_0, f_b, p', ts_b', hborrow', htyped', hfuture⟩
@@ -255,11 +255,11 @@ theorem EnvWrite.refine_cyclicBase_pairs
     (hcf : BC.SourceConstructorRefines D Γ old new)
     (howner : ∀ {π_l vis β_l f ts current Α_c},
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f ts current) →
-      HasType D Δ Γ ∅ current new)
+      HasTypeGhost D Δ Γ ∅ current new)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
     ∀ binding ∈ Ω'.bindings, CyclicPairs D Δ Γ binding.2 := by
   exact hw.rebase_cyclicBase_pairs hwf hclosed hr
-    (hcf.subtypeRec hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr).2.2.2.2.2.2.1.toV)
+    (.of_bc (hcf.subtypeRec hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr).2.2.2.2.2.2.1.toV))
     howner
 
 end BorrowCheck.LLBCA

@@ -112,7 +112,7 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
   | none => cases hβ
   | some β =>
       have hold : SharedSubtypeVT D Δ Γ child (.mutBorrow (some β) f p) :=
-        SharedSubtypeVT.trans hD hw.2.1 (hw.2.1.shared_toBC hD)
+        (hw.2.1.shared_toBC hD).transGhost hD hw.2.1
           (hw.2.2.toSharedRec hD hw.2.1.toBC)
       have hlold : (BC.Value.mutBorrow (some β) f p).AllValidLifetimes Γ :=
         (BC.Value.AllValidLifetimes.ofUnfoldStep

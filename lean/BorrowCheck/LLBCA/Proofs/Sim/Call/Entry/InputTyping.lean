@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Signature
+public import BorrowCheck.LLBCA.Proofs.HasType
 
 @[expose] public section
 

@@ -54,7 +54,7 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     (hconditional : ∀ {π s b v τ_i_0 τ}, EnvRead Ω' π (.ifThenElse s b v τ_i_0 τ) →
       ∃ π₀ v₀ τ₀_i_0 τ₀, EnvRead Ω π₀ (.ifThenElse s b v₀ τ₀_i_0 τ₀)) :
     Env.WellFormedAndLive D Δ Γ Ω' := by
-  have hpairs : Ω'.ReservedPairs D Δ Γ.killGhosts := by
+  have hpairs : Ω'.ReservedPairs D Δ Γ := by
     apply h.toWellFormed.reservedPairs.relocate
     · intro π v ho hr
       have hn : v.loans ≠ [] := by

@@ -369,7 +369,8 @@ theorem Value.no_opaque_observation
       | true =>
           simp only [Value.toBC] at hs
           have hh := SharedReservedRoot.resBorrow
-            (current := BC.Value.tuple []) (fun hd => hd.not_live hv.2.1) hs
+            (current := BC.Value.tuple []) (fun hd => hd.not_live hv.2.1)
+            (SharedSubtypeMixed.of_bc (G := Γ.ghosts) hs)
           cases τ with
           | mutBorrow α p c | shrBorrow α c =>
               cases α with

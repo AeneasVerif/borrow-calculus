@@ -10,7 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.Transfor
 namespace BorrowCheck.LLBCA
 
 theorem Env.ReservedRecordsRel.weak_rlRbCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
+    {Γ : LftCtx} {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hw : ∀ p ∈ Ω'.bindings, p.2.WeakWellFormed D Δ)
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId}
@@ -28,7 +28,7 @@ theorem Env.ReservedRecordsRel.weak_rlRbCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact (hs.rlRbCompat hl₀ hb₀).trans (hf.toCompatRec hs.declsWf hfb.toL).symm
 
 theorem Env.ReservedRecordsRel.weak_crlCrbCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
+    {Γ : LftCtx} {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hw : ∀ p ∈ Ω'.bindings, p.2.WeakWellFormed D Δ)
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
@@ -42,7 +42,7 @@ theorem Env.ReservedRecordsRel.weak_crlCrbCompat {D : BC.DeclCtx} {Δ : TyVarCtx
   have hfb := (hb.weak_value hw).2.1
   exact (hs.crlCrbCompat hl₀ hb₀).trans (hf.toCompatRec hs.declsWf hfb.toL).symm
 
-theorem EnvSubtypeAux.lookup_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvSubtypeAux.lookup_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Λ : Finset LoanId} {es es' : List EnvElem} {i : Nat} {v : Value}
     (h : EnvSubtypeAux D Δ Γ Λ es es') (hl : (Env.mk es).lookup i = some v) :
     ∃ v' Λ', (Env.mk es').lookup i = some v' ∧ Λ ⊆ Λ' ∧
@@ -78,13 +78,13 @@ theorem EnvSubtypeAux.lookup_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
                       exact ⟨u, Λ', by simpa [Env.lookup, Env.bindings] using hu,
                         Finset.Subset.trans Finset.subset_union_left hΛ, hsub⟩
 
-theorem EnvSubtype.lookup_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvSubtype.lookup_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {i : Nat} {v : Value}
     (h : EnvSubtype D Δ Γ Ω Ω') (hl : Ω.lookup i = some v) :
     ∃ v' Λ, Ω'.lookup i = some v' ∧ Ω.loanSet ⊆ Λ ∧ Subtype D Δ Γ ∅ Λ v v' :=
   EnvSubtypeAux.lookup_source h hl
 
-theorem EnvSubtype.cyclicLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvSubtype.cyclicLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
@@ -98,7 +98,7 @@ theorem EnvSubtype.cyclicLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
       obtain ⟨Q, vis₀, β, ts, hread, hbranches⟩ := hsub.cyclicLinks.loanOrigin hr
       exact ⟨⟨π.pos, Q⟩, vis₀, β, ts, .base hv hread, rfl, hbranches⟩
 
-theorem EnvSubtype.cyclicLoan_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvSubtype.cyclicLoan_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
@@ -112,7 +112,7 @@ theorem EnvSubtype.cyclicLoan_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
       obtain ⟨Q, vis', β, ts, hread, hbranches⟩ := hsub.cyclicLinks.loanTarget hr
       exact ⟨⟨π.pos, Q⟩, vis', β, ts, .base hv' hread, rfl, hbranches⟩
 
-theorem EnvSubtype.cyclicBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvSubtype.cyclicBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
     (hr : EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
@@ -125,7 +125,7 @@ theorem EnvSubtype.cyclicBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       obtain ⟨Q, β, tp₀, tp, tc₀, tc, hread, htrace⟩ := hsub.cyclicLinks.borrowOrigin hr
       exact ⟨⟨π.pos, Q⟩, β, tp₀, tp, tc₀, tc, .base hv hread, rfl, htrace⟩
 
-theorem EnvSubtype.cyclicBorrow_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvSubtype.cyclicBorrow_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
     (hr : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
@@ -138,7 +138,7 @@ theorem EnvSubtype.cyclicBorrow_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       obtain ⟨Q, β, tp₀, tp, tc₀, tc, hread, htrace⟩ := hsub.cyclicLinks.borrowTarget hr
       exact ⟨⟨π.pos, Q⟩, β, tp₀, tp, tc₀, tc, .base hv' hread, rfl, htrace⟩
 
-theorem EnvSubtype.weak_cmlToCmb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvSubtype.weak_cmlToCmb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hw : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
@@ -150,7 +150,7 @@ theorem EnvSubtype.weak_cmlToCmb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   obtain ⟨π_b', γ', tp'₀, tp', tc'₀, tc', hb', -, -⟩ := h.cyclicBorrow_target hb
   exact ⟨π_b', γ', tp'₀, tp', tc'₀, tc', v, hb', hc⟩
 
-theorem EnvSubtype.weak_cmbToCml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvSubtype.weak_cmbToCml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hw : Ω.WeakWellFormed D Δ Γ)
     {π : Path} {ℓ : LoanId} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
     (hr : EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)) :
@@ -161,7 +161,7 @@ theorem EnvSubtype.weak_cmbToCml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   obtain ⟨π_l', vis', α', ts', hl', -, -⟩ := h.cyclicLoan_target hl
   exact ⟨π_l', vis', α', tf, ts', hl', hc⟩
 
-private theorem EnvSubtype.reservedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem EnvSubtype.reservedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') {π : Path} {v : Value}
     {d : ReservedDescriptor} (hr : EnvRead Ω' π v) (hd : v.reservedDescriptor = some d)
     (hside : d.Side false) :
@@ -183,7 +183,7 @@ private theorem EnvSubtype.reservedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx
         | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
         | box | adt | bot | ifThenElse | fnPtr => rfl
 
-theorem EnvSubtype.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvSubtype.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {v : Value}
     (hr : EnvRead Ω' π v) (hid : v.mutBorrowId = some ℓ) :
@@ -205,7 +205,7 @@ theorem EnvSubtype.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   · exact h.reservedBorrow_origin hr rfl (by simp [ReservedDescriptor.Side])
   · exact h.reservedBorrow_origin hr rfl (by simp [ReservedDescriptor.Side])
 
-theorem EnvSubtype.weak_borrowUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvSubtype.weak_borrowUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hw : Ω.WeakWellFormed D Δ Γ)
     {π π' : Path} {ℓ : LoanId} {v v' : Value}
     (hr : EnvRead Ω' π v) (hr' : EnvRead Ω' π' v')

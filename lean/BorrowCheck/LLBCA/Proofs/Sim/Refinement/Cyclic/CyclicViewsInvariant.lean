@@ -15,7 +15,7 @@ theorem Env.WellFormed.cyclicPairs_of_closed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {i : Nat} {v : Value}
     (hwf : Env.WellFormed D Δ Γ Ω) (hclosed : Env.ClosedCycles Ω)
-    (hlook : Ω.lookup i = some v) : CyclicPairs D Δ Γ.killGhosts v := by
+    (hlook : Ω.lookup i = some v) : CyclicPairs D Δ Γ v := by
   constructor
   · intro Pi vis ℓ Α_c α τ_f τs hr
     have hl : EnvRead Ω ⟨i, Pi⟩ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) := .base hlook hr
@@ -48,14 +48,14 @@ theorem Env.WellFormed.cyclicPairs_of_closed
         exact ⟨Pb, β_b, f_b_0, f_b, p, ts_b, hread, ht, hf⟩
 
 private theorem pairs_envRead
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     (hpairs : ∀ p ∈ Ω.bindings, CyclicPairs D Δ Γ p.2)
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
     ∃ (π_b : Path) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (c : Value),
       EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) ∧
-      HasType D Δ Γ ∅ c τ_f := by
+      HasTypeGhost D Δ Γ ∅ c τ_f := by
   cases hl with
   | base hlook hr =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hlook
@@ -63,14 +63,14 @@ private theorem pairs_envRead
       exact ⟨⟨π_l.pos, Pb⟩, β, τ_p_0, τ_p, τ_c_0, τ_c, c, .base hlook hread, ht⟩
 
 private theorem pairs_reserved_envRead
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     (hpairs : ∀ p ∈ Ω.bindings, CyclicPairs D Δ Γ p.2)
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {b₀ β : Lifetime}
     {f : BC.Value} {ts : List BC.Value} {c : Value}
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β f ts c)) :
     ∃ π_b β_b f_b_0 f_b p ts_b,
       EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c b₀ β_b f_b_0 f_b p ts_b) ∧
-      HasType D Δ Γ ∅ c p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f := by
+      HasTypeGhost D Δ Γ ∅ c p ∧ SubtypeGhost D Δ Γ ∅ f_b f := by
   cases hl with
   | base hlook hr =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hlook
@@ -83,7 +83,7 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
-    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ.killGhosts p.2) :
+    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
     Env.WellFormed D Δ Γ Ω' := by
   refine {
     declsWf := hwf.declsWf
@@ -186,14 +186,14 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     have hwout₁ := Env.wellFormed_read_at hbindings
       (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
     exact ⟨π_l, vis', β, d, hl', hle,
-      hd.sharedSubtype hwf.declsWf (BC.Ctx.Le.refl Γ) hwout₀ hwout₁ ht⟩
+      hd.sharedSubtype hwf.declsWf (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl _) hwout₀ hwout₁ ht⟩
 
 /-- Target local WF already supplies every retained CRL current's Forget fact. -/
 theorem Env.CyclicRepr.wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
-    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ.killGhosts p.2) :
+    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
     Env.WellFormed D Δ Γ Ω' := by
   exact hΩ.wellFormed_of_currentForget hwf hbindings hpairs
 
@@ -203,8 +203,8 @@ theorem CyclicPairs.update_bindings
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {i : Nat} {b : Binder} {v w : Value}
     (hwf : Env.WellFormed D Δ Γ Ω) (hc : Env.ClosedCycles Ω)
-    (hget : Ω.bindings[i]? = some (b, v)) (hp : CyclicPairs D Δ Γ.killGhosts w) :
-    ∀ p ∈ (Ω.update i w).bindings, CyclicPairs D Δ Γ.killGhosts p.2 := by
+    (hget : Ω.bindings[i]? = some (b, v)) (hp : CyclicPairs D Δ Γ w) :
+    ∀ p ∈ (Ω.update i w).bindings, CyclicPairs D Δ Γ p.2 := by
   intro p hmem
   rw [Env.bindings_update Ω i w hget] at hmem
   rcases List.mem_or_eq_of_mem_set hmem with hmem | rfl

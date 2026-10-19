@@ -7,9 +7,9 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ReservedEndTransport
 
 namespace BorrowCheck.LLBCA
 
-def Value.HasTypeTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+def Value.HasTypeTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
     (source target : Value) : Prop :=
-  ∀ {τ : BC.Value}, HasType D Δ Γ ∅ source τ → HasType D Δ Γ ∅ target τ
+  ∀ {τ : BC.Value}, HasTypeGhost D Δ Γ ∅ source τ → HasTypeGhost D Δ Γ ∅ target τ
 
 theorem Value.HasTypeTransport.refl {D Δ Γ} (v : Value) :
     Value.HasTypeTransport D Δ Γ v v := fun h => h
@@ -32,7 +32,7 @@ theorem ReservedDescriptor.RelR.trans_types {D Δ Γ a b c}
 
 /-- Proof-only endpoint transport allowing relocation between bindings.
     Occurrence/path uniqueness is a separate obligation, not assumed here. -/
-structure Env.ReservedEndpointTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+structure Env.ReservedEndpointTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
     (source target : Env) : Prop where
   origin : ∀ {π v d}, EnvRead target π v → v.reservedDescriptor = some d →
     ∃ π₀ v₀ d₀, EnvRead source π₀ v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
@@ -98,7 +98,7 @@ theorem Env.ReservedEndpointTransport.crlCurrentForgettable
     Forgettable D Δ Γ ∅ true current :=
   hwf.crlCurrentForgettable_of_reservedOrigin hbindings hval h.origin hr
 
-theorem Env.ReservedEndpointTransport.reservedPairs {D Δ} {Γ : BC.LftCtx} {source target}
+theorem Env.ReservedEndpointTransport.reservedPairs {D Δ} {Γ : LLBCA.LftCtx} {source target}
     (h : Env.ReservedEndpointTransport D Δ Γ source target)
     (hpairs : source.ReservedPairs D Δ Γ) :
     target.ReservedPairs D Δ Γ := by
@@ -164,7 +164,7 @@ theorem Env.ReservedEndpointTransport.reservedPairs {D Δ} {Γ : BC.LftCtx} {sou
 
 /-- Transport the remaining reserved pairs after one identifier is consumed.
     Target absence and both endpoint maps are separate, actual obligations. -/
-theorem Env.ReservedPairs.transport_except {D Δ} {Γ : BC.LftCtx} {source target} {consumed : LoanId}
+theorem Env.ReservedPairs.transport_except {D Δ} {Γ : LLBCA.LftCtx} {source target} {consumed : LoanId}
     (hpairs : source.ReservedPairs D Δ Γ)
     (hback : ∀ {π v d}, EnvRead target π v → v.reservedDescriptor = some d →
       ∃ π₀ v₀ d₀, EnvRead source π₀ v₀ ∧ v₀.reservedDescriptor = some d₀ ∧

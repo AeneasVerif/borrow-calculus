@@ -27,11 +27,11 @@ end BC
 namespace LLBCA
 
 /-- The premises and conclusion data of one LLBCα `Reorg-EndLifetimes` step. -/
-def reorgEndLifetimes (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+def reorgEndLifetimes (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Ω : Env)
     (Alpha : Finset Lifetime) (Γ' : BC.LftCtx) (Ω' : Env) : Prop :=
   BC.EndableLifetimeCtx Γ Alpha ∧
   Endable D Δ (Γ.killSet Alpha) Ω ∧
-  Γ' = Γ.endLifetimes Alpha ∧
+  Γ' = Γ.toLftCtx.endLifetimes Alpha ∧
   ∃ Ωe,
     ReorgEnd D Δ (Γ.killSet Alpha) Ω Ωe ∧
     Ωe.noLifetimeFor (Γ.killSet Alpha) ∧

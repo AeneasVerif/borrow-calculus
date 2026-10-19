@@ -403,7 +403,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
       have hviewC :=
         HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.2.1.toL hcmlWf.2.2.1 hmem hty
-      have hrelC := SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub
+      have hrelC := hviewC.transGhost hwf.declsWf hwfC hsub
       have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
       have hmemΩ : ℓ ∈ Ω.loanSet :=
         hread_l.loanSet_subset
@@ -451,11 +451,11 @@ private theorem Place.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨c, cons, αs₀, τs₀, vs, π_v, hc, .base hfind hlook hpe', hview⟩
 
 private theorem bcSharedSubtype_mutLoan_cons
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime}
     {α : Option Lifetime} {σ : BC.Value} {T : String} {c : Nat}
     {τs fields : List BC.Value}
-    (h : BC.SharedSubtype D Δ.toBC Γ (.mutLoan α σ) (.cons T c τs fields)) :
-    BC.LftDead Γ α ∧ BC.SharedSubtype D Δ.toBC Γ σ (.cons T c τs fields) :=
+    (h : SharedSubtypeMixed D Δ Γ G (.mutLoan α σ) (.cons T c τs fields)) :
+    BC.LftDead Γ α ∧ SharedSubtypeMixed D Δ Γ G σ (.cons T c τs fields) :=
   ⟨h.mutLoan_cons_dead, .transRule (.mutLoanRight rfl rfl (.refl rfl)) h⟩
 
 /-- Normalize a shared constructor view without changing its constructor index.
@@ -568,7 +568,7 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         obtain ⟨Α_c, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
         have hviewC :=
           HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.2.1.toL hcmlWf.2.2.1 hmem hty
-        have hrelC := SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub
+        have hrelC := hviewC.transGhost hwf.declsWf hwfC hsub
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
           hread_l.loanSet_subset
@@ -658,8 +658,9 @@ theorem matchPlace_constructor_view {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
 /-! ### The refined initial view of a shared borrow
 
 `UpdateView-Deref-SharedBorrow` stores a new initial view `τ'₀`, subject to
-`τ'₀ ⊑^& τ₀` and `τ'₀ ⊑^& τ'`. The construction below asks for those bounds
-only at the one borrow actually reached. The rule has no recursive premise,
+`τ'₀ ⊑^& τ₀` and `τ'₀ ⊑^& τ'`. The construction below performs the write for any
+initial view `τ'₀` at the one borrow actually reached (the bounds are needed only by
+the invariant, not by the write). The rule has no recursive premise,
 so at most one shared borrow is crossed. Preserving the environment invariant
 additionally requires retaining an actual loan witness shared-typed by `τ'₀`;
 the two type bounds alone do not establish that linkage. -/
@@ -691,8 +692,6 @@ private def UpdateViewOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       (.shrBorrow ℓ α₀ τ₀ α σ) (.deref :: Q) .immut w π →
       PlaceEval Γ Ω pre v P .immut w π) ∧
     ∀ τ'₀ : BC.Value,
-      BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀ →
-      BC.SharedSubtype D Δ.toBC Γ τ'₀ σ' →
       ∃ v', v'.toBC = τ' ∧
         Write v R (.shrBorrow ℓ α₀ τ'₀ α σ') v')
 
@@ -739,8 +738,8 @@ private theorem UpdateViewOutcome.map {D : BC.DeclCtx} {Δ : TyVarCtx}
         simp only [List.append_assoc, List.singleton_append]
       rw [heq]
       exact hp
-    · intro τ'₀ h₁ h₂
-      obtain ⟨w', htow, hwrite⟩ := hcont τ'₀ h₁ h₂
+    · intro τ'₀
+      obtain ⟨w', htow, hwrite⟩ := hcont τ'₀
       obtain ⟨v', htov, hmap⟩ := f w' htow
       exact ⟨v', htov, hmap hwrite⟩
 
@@ -953,7 +952,7 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
                       change Path.mk i (R ++ []) = Path.mk i R
                       exact congrArg (Path.mk i) (List.append_nil R)
                 simpa only [heq] using hp
-              · intro initial' hb ht
+              · intro initial'
                 exact ⟨.shrBorrow ℓ a₀ initial' (some a) out, by simp only [Value.toBC], .base rfl rfl⟩
           | base hp ht hPi => cases ht
           | derefBox hv | derefMutBorrow hv | enterMutableLoan hv | enterSharedLoan hv
@@ -1139,8 +1138,6 @@ def SharedViewUpdatePlaceOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCt
     (∀ w π, PlaceEval Γ Ω π_b (.shrBorrow ℓ α₀ τ₀ α σ)
       (.deref :: Q) .immut w π → Place Γ Ω p .immut w π) ∧
     ∀ τ'₀,
-      BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀ →
-      BC.SharedSubtype D Δ.toBC Γ τ'₀ σ' →
       ∃ Ω_l, Ω_l.toBC = Ω_c ∧
         EnvWrite Ω π_b (.shrBorrow ℓ α₀ τ'₀ α σ') Ω_l
 
@@ -1252,7 +1249,7 @@ theorem updateViewPlace_of_access {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               Pi_b, EnvRead.base hlook_l hread_b.toRead, hfind_l, ?_, ?_,
               hnonempty_b, hacc_b, hwr_b,
               (fun w π hp => .base hfind_l hlook_l (hlift Ω ⟨i_l, []⟩ w π hp)),
-              fun τ'₀ hss₀ hss' => finish (hcont τ'₀ hss₀ hss')⟩
+              fun τ'₀ => finish (hcont τ'₀)⟩
             · intro root hlook
               have heq := Option.some.inj (hlook_l.symm.trans hlook)
               subst root

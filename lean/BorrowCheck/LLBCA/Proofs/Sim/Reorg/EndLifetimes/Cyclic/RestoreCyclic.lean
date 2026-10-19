@@ -129,7 +129,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
       Path.Disjoint π_l π_b ∨
         Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l :=
     EnvRead.cyclicMutLoan_disjoint_or_inside hloan hborrow
-  have hsub_c : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v_c.toBC τ_f := hcurrent
+  have hsub_c : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ v_c.toBC τ_f := hcurrent
   /- The loan's future sequence and the borrow's retained value are read at two
      *independent* existential indices (`Value.WellFormed.read` cannot pin
      either). They are reconciled here without a join: the cyclic-mutable-borrow
@@ -228,7 +228,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
-    (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p) :
+    (hcurrent : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ current p) :
     ∃ out,
       subtypedValSequence D Δ (Γ.killSet Alpha)
         (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
@@ -348,7 +348,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
-    (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p)
+    (hcurrent : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ current p)
     (hnh : current.NoHardPendingIn (Γ.killSet Alpha)) :
     ∃ out,
       subtypedValSequence D Δ (Γ.killSet Alpha)

@@ -89,7 +89,7 @@ theorem EnvWrite.refine_cyclicBase_raw
             exact hread
       have hrepr : CyclicRepr D Δ Γ root target :=
         hwrite.refine_cyclicBase_repr hread
-          (hcf.subtypeRec hwf.declsWf (hroot.read_at hread).2.2.2.2.2.2.1.toV)
+          (.of_bc (hcf.subtypeRec hwf.declsWf (hroot.read_at hread).2.2.2.2.2.2.1.toV))
       have htarget := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcf hroot
       exact .eqModComp (EnvEqModComp.update
         (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf) hlook
@@ -159,7 +159,7 @@ theorem EnvWrite.refine_cyclicBase
     (hcf : BC.SourceConstructorRefines D Γ old new)
     (howner : ∀ {π_l vis β_l f ts current Α_c},
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f ts current) →
-      HasType D Δ Γ ∅ current new)
+      HasTypeGhost D Δ Γ ∅ current new)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
     Call.SupportedMatchPreparation D Δ Γ Ω Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -201,7 +201,7 @@ theorem EnvWrite.refine_cyclicBase
       have hroot := hwf.bindingsWf _ hmem
       have hrepr : CyclicRepr D Δ Γ root target :=
         hwrite.refine_cyclicBase_repr hread
-          (hcf.subtypeRec hwf.declsWf hlocal.2.2.2.2.2.2.1.toV)
+          (.of_bc (hcf.subtypeRec hwf.declsWf hlocal.2.2.2.2.2.2.1.toV))
       have ht := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcf hroot
       have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root := .base hlook (.base rfl rfl)
       have hal := (hwf.allLive_of_envRead hrootRead).write hwrite (hall Γ (hwf.allLive_of_envRead hr))
@@ -279,7 +279,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
-  have hs : BC.Subtype D Δ.toBC Γ ∅ current.toBC old := by
+  have hs : SubtypeGhost D Δ Γ ∅ current.toBC old := by
     obtain ⟨ρ, vis', β', f', ts', c', hl', ht, hf⟩ := hwf.crbToCrl hr
     have he := hwf.toWellFormed.loanUnique hl hl' rfl rfl
     subst ρ
@@ -287,7 +287,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
     exact ht
   have howner : ∀ {ρ vis' β' f' ts' c' Α_c},
       EnvRead Ω ρ (.cyclicResLoan vis' ℓ Α_c b₀ β' f' ts' c') →
-      HasType D Δ Γ ∅ c' current.toBC := by
+      HasTypeGhost D Δ Γ ∅ c' current.toBC := by
     intro ρ vis' β' f' ts' c' A hl'
     have he := hwf.toWellFormed.loanUnique hl hl' rfl rfl
     subst ρ

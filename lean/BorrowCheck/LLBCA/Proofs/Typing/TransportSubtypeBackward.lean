@@ -40,7 +40,7 @@ theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
         (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
         v'.hardCount Alpha ≤ v.hardCount Alpha) := by
   exact (transportSubtypeBackwardCore hD hΛ hwf hvalid hto
-    (toBC_allLive (hwf.weak hD) hvalid hto) (BC.Subtype.refl' τ)).2 hΛ₀ hallτs hseq
+    (toBC_allLive (hwf.weak hD) hvalid hto) (.refl rfl)).2 hΛ₀ hallτs hseq
 
 /-- `transportSubtypeSequenceBackward`, additionally keeping frozen lifetimes
     under a condition `P` that makes the source frozen up to hidden shared
@@ -73,7 +73,7 @@ theorem transportSubtypeSequenceBackwardFrozen {Δ : TyVarCtx}
       fun _ h => Γ.frozenLive h
     have hH := Value.AllValidLifetimesH.of_frozen hvalid hfv
     obtain ⟨v', hs, he, hw, hv, hc⟩ := (transportSubtypeBackwardCoreH hD hΛ hwf hH hl
-      hto (toBC_allLiveH (hwf.weak hD) hH hto) (BC.Subtype.refl' τ)).2 hΛ₀ hfτs hseq
+      hto (toBC_allLiveH (hwf.weak hD) hH hto) (.refl rfl)).2 hΛ₀ hfτs hseq
     exact ⟨v', hs, he, hw, hv.toValid hl, hc, fun _ => hv.frozenLifetimes⟩
   · obtain ⟨v', hs, he, hw, hv, hc⟩ :=
       transportSubtypeSequenceBackward hD hΛ₀ hΛ hwf hto hvalid hallτs hseq

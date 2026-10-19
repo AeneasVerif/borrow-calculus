@@ -305,7 +305,7 @@ theorem DirectSimpleEnd.pendingFuturesValid (h : DirectSimpleEnd Γ Ω Ω')
       exact hw.pendingFuturesValid hr hh
         (by intro e; cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial hread
 theorem DirectSimpleEnd.toDirect {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} (h : DirectSimpleEnd Γ Ω Ω') :
     DirectReorgEnd D Δ Γ Ω Ω' := by
   cases h with
@@ -539,7 +539,7 @@ theorem SimpleReorgEnd.allValid
   | tail hprefix hlast ih =>
       exact hlast.allValid ih
 theorem SimpleReorgEnd.toReorgEnd {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} (h : SimpleReorgEnd Γ Ω Ω') :
     ReorgEnd D Δ Γ Ω Ω' := by
   induction h with

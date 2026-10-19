@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Seque
 
 namespace BorrowCheck.LLBCA
 
-private theorem reservedRecords_loan_right {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem reservedRecords_loan_right {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {rs ss : List ReservedRecord} (h : List.Forall₂ (ReservedRecord.Rel D Δ Γ) rs ss) :
     List.Forall₂ (ReservedRecord.Rel D Δ Γ) rs (ReservedRecords.prefix .loan ss) := by
   induction h with
@@ -17,7 +17,7 @@ private theorem reservedRecords_loan_right {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
       simpa only [PathElems.borrowTrace, List.filterMap_cons, PathElem.borrowTrace?] using hr.1
 
 theorem SequenceLinks.returned_reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId} {source target : Value}
+    {Γ : LLBCA.LftCtx} {Λ : Finset LoanId} {source target : Value}
     (h : SequenceLinks D Δ Γ Λ source target) (vis : Bool) (β : Option Lifetime) :
     List.Forall₂ (ReservedRecord.Rel D Δ Γ) source.reservedRecords
       (if vis then Value.fakeMutLoan β target else target).reservedRecords := by
@@ -121,7 +121,7 @@ theorem Env.ReservedGivenBack.functional {π_b π_l old now now' : Path}
           exact ht.trans ht'.symm
 
 theorem Env.ReservedGivenBack.toGivenBack {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {π_b π_l old now : Path} {source returned : Value}
+    {Γ : LLBCA.LftCtx} {π_b π_l old now : Path} {source returned : Value}
     (h : Env.ReservedGivenBack π_b π_l source returned old now)
     (hr : List.Forall₂ (ReservedRecord.Rel D Δ Γ)
       source.reservedRecords returned.reservedRecords) :
@@ -160,7 +160,7 @@ private theorem EnvWrite.clear_reserved_origin {Ω Ω₁ : Env} {π_b π : Path}
     simp only [List.length_append, List.length_singleton] at hlen
     omega
 
-theorem Env.reservedReturn_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.reservedReturn_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path} {source returned v : Value}
     {p₀ p c₀ c : BC.Value} {d : ReservedDescriptor} {edge : PathElem}
     (hb : EnvRead Ω (π_b ++ [edge]) source)
@@ -223,7 +223,7 @@ theorem Env.reservedReturn_unique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.L
   subst q'
   exact hq'.functional hq
 
-theorem Env.giveBack_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.giveBack_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path} {source returned v : Value}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {p₀ p c₀ c : BC.Value}
     {d : ReservedDescriptor}

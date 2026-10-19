@@ -53,7 +53,7 @@ theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops hσlft hσty hstart hsteps
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
   · intro k hk x τ hget
-    exact input_hasType_subst hwf hσlft hσty hget (htypes k hk x τ hget)
+    exact SubtypeMixed.of_bc (input_hasType_subst hwf hσlft hσty hget (htypes k hk x τ hget))
   · refine .seqExit (b_tail := BC.Block.subst σ b) ?_
       Relation.ReflTransGen.refl (.abort rfl rfl) ?_
     · rw [hbody]
@@ -96,8 +96,10 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.Lft
       (List.mem_of_getElem? (List.getElem?_eq_getElem hk))
     have hop : ops[k]? = some (.lit lv) := by
       rw [List.getElem?_eq_getElem hk, hlv]
-    simpa [υs, hop] using
-      input_hasType_subst hwf hσlft hσty hget (htypes k hk lv x τ hop hget)
+    have h := SubtypeMixed.of_bc (G := Γ.ghosts)
+      (input_hasType_subst hwf hσlft hσty hget (htypes k hk lv x τ hop hget))
+    simp only [υs, hop] at ⊢
+    exact h
   · refine .seqExit (b_tail := BC.Block.subst σ b) ?_
       Relation.ReflTransGen.refl (.abort rfl rfl) ?_
     · rw [hbody]
@@ -150,7 +152,7 @@ theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   · intro k hk x τ hget
     have hk0 : k = 0 := by omega
     subst k
-    exact input_hasType_subst hwf hσlft hσty hget (htypes x τ hget)
+    exact SubtypeMixed.of_bc (input_hasType_subst hwf hσlft hσty hget (htypes x τ hget))
   · refine .seqExit (b_tail := BC.Block.subst σ b) ?_
       Relation.ReflTransGen.refl (.abort rfl rfl) ?_
     · rw [hbody]

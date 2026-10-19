@@ -83,14 +83,14 @@ theorem HasType.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   h.retarget_alpha hΑ
 
 /-- Future-view sequences are monotone along the cover preorder. -/
-theorem subtypeSequence.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem subtypeSequence.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α Α' : BC.LftSet} {τ_f : BC.Value} {τs : List BC.Value}
     (h : subtypeSequence D Δ Γ Α τ_f τs) (hΑ : BC.AlphaRetarget Γ Α Α') :
     subtypeSequence D Δ Γ Α' τ_f τs :=
   h.retarget_alpha hΑ
 
 /-- LLBCα forgettability is monotone along the cover preorder. -/
-theorem Forgettable.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Forgettable.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α Α' : BC.LftSet} {inside : Bool} {v : Value}
     (h : Forgettable D Δ Γ Α inside v) (hΑ : BC.AlphaRetarget Γ Α Α') :
     Forgettable D Δ Γ Α' inside v :=
@@ -176,7 +176,7 @@ theorem Value.toBC_visible_subtype_hidden {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 
 /-- Hiding preserves forgettability: the side condition of
     `Forgettable-SharedLoan` only constrains visible loans. -/
-theorem Forgettable.hide {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Forgettable.hide {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
     (h : Forgettable D Δ Γ Α inside (.shrLoan true ℓ α v)) :
     Forgettable D Δ Γ Α inside (.shrLoan false ℓ α v) := by
@@ -221,7 +221,7 @@ theorem Write.hide_frozen {Γ : BC.LftCtx}
 
 /-- Hiding a shared loan at a path preserves forgettability, at any index and
     mode. -/
-theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {source target u : Value} {P : PathElems} {ℓ : LoanId} {α : Option Lifetime}
     {Α : BC.LftSet} {inside : Bool}
     (hread : Read source P (.shrLoan true ℓ α u))
@@ -274,7 +274,7 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | mutBorrow hv ht hi =>
           cases hv
           have hr := hread.after_child rfl
-          exact .mutBorrow rfl (.trans (hw.hide_image hr _ ∅) ht)
+          exact .mutBorrow rfl (.transRule (SubtypeMixed.of_bc (hw.hide_image hr _ ∅)) ht)
             (ih hr hi rfl)
       | ifThenElse hv | lit hv | var hv | tuple hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv
@@ -287,7 +287,7 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | resLoan hv ht hi hf =>
           cases hv
           have hr := hread.after_child rfl
-          exact .resLoan rfl (.trans (hw.hide_image hr _ ∅) ht) (ih hr hi rfl) hf
+          exact .resLoan rfl (.transRule (SubtypeMixed.of_bc (hw.hide_image hr _ ∅)) ht) (ih hr hi rfl) hf
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
@@ -448,7 +448,7 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       have hr := hread.after_child rfl
       obtain ⟨τ, hτ, hchild, htyped, hfrozen, hτwf, hforget⟩ := hsource
       have hc' := ih hr hchild (by simpa only [Value.alphaAt] using hcov) rfl
-      refine ⟨τ, hτ, hc', .trans (hw.hide_image hr Γ Α) htyped,
+      refine ⟨τ, hτ, hc', .transRule (SubtypeMixed.of_bc (hw.hide_image hr Γ Α)) htyped,
         hw.hide_frozen hr hfrozen, hτwf, ?_⟩
       intro hforgettable
       exact hw.hide_forgettable hr (hforget hforgettable)
@@ -461,7 +461,7 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   | cyclicMutBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      exact ⟨hsource.1, hsource.2.1, .trans (hw.hide_image hr Γ ∅) hsource.2.2.1,
+      exact ⟨hsource.1, hsource.2.1, .transRule (SubtypeMixed.of_bc (hw.hide_image hr Γ ∅)) hsource.2.2.1,
         ih hr hsource.2.2.2.1 (by simpa only [Value.alphaAt] using hcov) rfl,
         hsource.2.2.2.2⟩
   | resLoan hv hp hout hw ih =>
@@ -473,7 +473,7 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
         hfuture, hseq, ?_, hrest⟩
       intro he
       obtain ⟨hd, ht, hf⟩ := hhidden he
-      exact ⟨hd, .trans (hw.hide_image hr Γ ∅) ht, hw.hide_forgettable hr hf⟩
+      exact ⟨hd, .transRule (SubtypeMixed.of_bc (hw.hide_image hr Γ ∅)) ht, hw.hide_forgettable hr hf⟩
   | cyclicResLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
@@ -485,17 +485,17 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       have hr := hread.after_child rfl
       exact ⟨hsource.1, hsource.2.1,
         ih hr hsource.2.2.1 (by simpa only [Value.alphaAt] using hcov) rfl,
-        .trans (hw.hide_image hr Γ Α) hsource.2.2.2⟩
+        .transRule (SubtypeMixed.of_bc (hw.hide_image hr Γ Α)) hsource.2.2.2⟩
   | activatedResBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
       exact ⟨hsource.1, ih hr hsource.2.1 (by simpa only [Value.alphaAt] using hcov) rfl,
-        .trans (hw.hide_image hr Γ Α) hsource.2.2⟩
+        .transRule (SubtypeMixed.of_bc (hw.hide_image hr Γ Α)) hsource.2.2⟩
   | virtualMutLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
       have hc' := ih hr hsource.1 (by simpa only [Value.alphaAt] using hcov) rfl
-      exact ⟨hc', hsource.2.1, .trans (hw.hide_image hr _ Α) hsource.2.2.1,
+      exact ⟨hc', hsource.2.1, .transRule (SubtypeMixed.of_bc (hw.hide_image hr _ Α)) hsource.2.2.1,
         hsource.2.2.2.1, hw.hide_forgettable hr hsource.2.2.2.2.1, hsource.2.2.2.2.2⟩
   | shrLoan hv hp hout hw ih =>
       subst_vars
@@ -546,7 +546,8 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
         · subst j
           have hold := htyped hfalse i hi hj'
           rw [he] at hold
-          simpa only [List.getElem_set_self, HasType] using BC.Subtype.trans (hb Α) hold
+          simpa only [List.getElem_set_self, HasTypeGhost, HasTypeMixed] using
+            SubtypeMixed.transRule (SubtypeMixed.of_bc (hb Α)) hold
         · simpa [List.getElem_set, Ne.symm hji] using htyped hfalse j hj₀ hj'
   | ifThenElse hv hp hout hw ih =>
       subst_vars

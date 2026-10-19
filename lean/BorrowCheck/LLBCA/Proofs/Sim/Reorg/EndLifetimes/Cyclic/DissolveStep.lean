@@ -46,8 +46,8 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
-    (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p)
-    (hfuture : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ f_b f_l)
+    (hcurrent : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ current p)
+    (hfuture : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ f_b f_l)
     (hdisj : Path.Disjoint π_l π_b)
     {out : Value}
     (hsequence : subtypedValSequence D Δ (Γ.killSet Alpha)
@@ -238,8 +238,8 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
-    (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p)
-    (hfuture : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ f_b f_l)
+    (hcurrent : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ current p)
+    (hfuture : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ f_b f_l)
     (hdisj : Path.Disjoint π_l π_b) (hnoVar : PathElem.var ∉ π_b.projs)
     (hcurNoHard : BC.LftLive (Γ.killSet Alpha) β₀ → current.NoHardPendingIn (Γ.killSet Alpha)) :
     ∃ Ω' out,
@@ -268,8 +268,8 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_noHard_checked {Δ : TyVarCtx
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
-    (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p)
-    (hfuture : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ f_b f_l)
+    (hcurrent : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ current p)
+    (hfuture : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ f_b f_l)
     (hdisj : Path.Disjoint π_l π_b)
     (hnh : current.NoHardPendingIn (Γ.killSet Alpha))
     (hnoVar : PathElem.var ∉ π_b.projs) :
@@ -298,11 +298,11 @@ theorem Env.ReorgInvariant.end_cyclicResBorrow_disjoint_checked {Δ : TyVarCtx}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
-    (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p)
-    (hfuture : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ f_b f_l)
+    (hcurrent : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ current p)
+    (hfuture : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ f_b f_l)
     (hdisj : Path.Disjoint π_l π_b)
     (hdead : BC.LftDead (Γ.killSet Alpha) (some β₀))
-    (hreturn : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ (latestFuture p ts_b) f_b) :
+    (hreturn : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ (latestFuture p ts_b) f_b) :
     ∃ Ω',
       ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
@@ -314,14 +314,14 @@ theorem Env.ReorgInvariant.end_cyclicResBorrow_disjoint_checked {Δ : TyVarCtx}
       (hinv.wellFormed.envRead_no_var_of_not_frozen hborrow
         (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
       (fun hβ₀ => absurd hβ₀ hdead.not_live)
-  have htyped : HasType D Δ (Γ.killSet Alpha) ∅ out f_l := by
-    unfold HasType
+  have htyped : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ out f_l := by
+    unfold HasTypeGhost HasTypeMixed
     rw [hto]
-    exact BC.Subtype.trans hreturn hfuture
+    exact hreturn.trans hfuture
   have hfutureAny : ∀ {π : Path} {vis' : Bool} {α_l : Lifetime}
       {f : BC.Value} {ts : List BC.Value},
       EnvRead Ω₁ π (.mutLoan vis' ℓ β₀ α_l f ts) →
-      HasType D Δ (Γ.killSet Alpha) ∅ out f := by
+      HasTypeGhost D Δ (Γ.killSet Alpha) ∅ out f := by
     intro π vis' α_l f ts hr
     have hpath := hinv₁.wellFormed.loanUnique hloan₁ hr rfl rfl
     subst π

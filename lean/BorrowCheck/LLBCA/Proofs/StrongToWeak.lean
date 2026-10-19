@@ -12,7 +12,7 @@ public import BorrowCheck.BC.Proofs.CompatClosed
 namespace BorrowCheck.LLBCA
 
 private theorem strong_sequence_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {τ : BC.Value} {ts : List BC.Value}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {τ : BC.Value} {ts : List BC.Value}
     (hD : D.WellFormed) (hs : subtypeSequence D Δ Γ Α τ ts)
     (hw : τ.WellFormed D Δ.toBC) (hts : ∀ t ∈ ts, t.WellFormed D Δ.toBC) :
     ∀ t ∈ ts, t.WellFormed D Δ.toBC ∧ BC.Compat D τ t := by
@@ -39,7 +39,7 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨h.1.weak hD, h.2.1, h.2.2.1, h.2.2.2.1.toCompatRec hD h.2.2.2.2.toL, h.2.2.2.2⟩
   | var a v =>
       obtain ⟨τ, hl, hv, ht, hf, hw, hforget⟩ := h
-      exact ⟨τ, hl, hw, BC.Subtype.toCompatRec hD ht hv.toBC, hv.weak hD⟩
+      exact ⟨τ, hl, hw, SubtypeMixed.toCompatRec hD ht hv.toBC, hv.weak hD⟩
   | tuple vs => exact Values.WellFormed.weak (vs := vs) h hD
   | mutLoan vis ℓ α₀ α tf ts =>
       exact ⟨h.2.2.2.1, strong_sequence_weak hD h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩
@@ -54,11 +54,11 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨h.2.2.2.1, strong_sequence_weak hD h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
       obtain ⟨hc, _, hty, hv, hp, hcur, hsub, hshr, hc₀⟩ := h
-      exact ⟨hc, BC.Subtype.toCompatRec hD hty hv.toBC,
+      exact ⟨hc, SubtypeMixed.toCompatRec hD hty hv.toBC,
         hv.weak hD, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp,
         hshr.wf_compat hD hc₀, hc₀⟩
   | virtualMutLoan α₀ α v tf ts =>
-      exact ⟨h.1.weak hD, BC.Subtype.toCompatRec hD h.2.2.1 h.1.toBC,
+      exact ⟨h.1.weak hD, SubtypeMixed.toCompatRec hD h.2.2.1 h.1.toBC,
         h.2.2.2.2.2.1, strong_sequence_weak hD h.2.2.2.1 h.2.2.2.2.2.1 h.2.2.2.2.2.2⟩
   | fakeMutLoan α v => exact Value.WellFormed.weak (v := v) h hD
   | fnPtr f τs τ_fn τ_fn_0 =>
@@ -81,9 +81,9 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨hlatest.trans hc, hp, hf, hpin.wf_compat hD hf,
         hpin.wf_fwd hD hf, strong_sequence_weak hD hs hp hts⟩
   | activatedResLoan =>
-      exact ⟨h.2.1, h.2.2.1.weak hD, BC.Subtype.toCompatRec hD h.2.2.2 h.2.2.1.toBC⟩
+      exact ⟨h.2.1, h.2.2.1.weak hD, SubtypeMixed.toCompatRec hD h.2.2.2 h.2.2.1.toBC⟩
   | activatedResBorrow =>
-      exact ⟨h.1, h.2.1.weak hD, BC.Subtype.toCompatRec hD h.2.2 h.2.1.toBC⟩
+      exact ⟨h.1, h.2.1.weak hD, SubtypeMixed.toCompatRec hD h.2.2 h.2.1.toBC⟩
   | cyclicResLoan =>
       exact ⟨h.2.2.2.1.weak hD, h.2.2.2.2.2.1,
         strong_sequence_weak hD h.2.2.1 h.2.2.2.2.2.1 h.2.2.2.2.2.2⟩
@@ -139,12 +139,12 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   · intros; rename_i hl
     obtain ⟨π_b, β, p₀, p, c₀, c, vc, hb, ht⟩ := h.cmlToCmb hl
     exact ⟨π_b, β, p₀, p, c₀, c, vc, hb,
-      BC.Subtype.toCompatRec h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC
+      SubtypeMixed.toCompatRec h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC
         (hb.weak_value hbindings).2.2.1.toBC_closed⟩
   · intros; rename_i hb
     obtain ⟨π_l, vis, α, f, ts, hl, ht⟩ := h.cmbToCml hb
     exact ⟨π_l, vis, α, f, ts, hl,
-      BC.Subtype.toCompatRec h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC
+      SubtypeMixed.toCompatRec h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC
         (hb.weak_value hbindings).2.2.1.toBC_closed⟩
   · intros; rename_i hl hb
     obtain ⟨π_b, res_b, α, β, p, f₀, f, ts, hb₀, hp, hf⟩ := h.rlToRb hl

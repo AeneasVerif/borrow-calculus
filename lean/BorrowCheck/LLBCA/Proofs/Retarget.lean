@@ -55,7 +55,7 @@ def Value.Retargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftS
     Value.AllValidLifetimes Γ target ∧
     Value.WellFormed D Δ Γ Α target allowDead ∧
     target.MutLoanLinked D Δ Γ ∧
-    target.MutBorrowLinked D Δ Γ.killGhosts Ω ∧
+    target.MutBorrowLinked D Δ Γ Ω ∧
     target.SharedBorrowLinked D Δ Γ Ω
 
 def Value.CoreRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -68,7 +68,7 @@ def Value.CoreRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     target.FieldsLive Γ ∧
     Value.WellFormed D Δ Γ Α target allowDead ∧
     target.MutLoanLinked D Δ Γ ∧
-    target.MutBorrowLinked D Δ Γ.killGhosts Ω ∧
+    target.MutBorrowLinked D Δ Γ Ω ∧
     target.SharedBorrowLinked D Δ Γ Ω
 
 theorem Env.WellFormedAndLive.wellTyped_of_envRead {Δ : TyVarCtx}
@@ -112,7 +112,7 @@ theorem Env.WellFormedAndLive.mutBorrowLinked_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
     (hread : EnvRead Ω π v) :
-    v.MutBorrowLinked D Δ Γ.killGhosts Ω := by
+    v.MutBorrowLinked D Δ Γ Ω := by
   intro Q ℓ α_b₀ α_b τ_p_0 τ_p v_c hr
   obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩ :=
     h.mbToMl (hread.append hr)

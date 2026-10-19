@@ -19,47 +19,49 @@ theorem Env.WellFormed.forgettable_of_crlCurrent_subtype
     (hr : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s source))
     (hw : target.WellFormed D Δ Γ Α_w allowTarget)
     {Γv : BC.LftCtx} (hval : target.AllValidLifetimes Γv)
-    (hs : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC) :
+    (hs : SubtypeGhost D Δ Γ ∅ target.toBC source.toBC) :
     Forgettable D Δ Γ ∅ true target := by
   obtain ⟨Α, hloan⟩ := h.wellFormed_read hr
   have hf := (h.crlCurrentForgettable hr).toBC hloan.2.2.2.1
-  exact Forgettable.of_toBC_inside h.declsWf hw hval rfl
-    (BC.Forgettable.of_subtypeRecV h.declsWf hw.toBC hw.toBC_closed hs hf)
+  have hft : ForgettableGhost D Δ Γ ∅ true target.toBC :=
+    ForgettableMixed.of_subtype h.declsWf hw.toBC hw.toBC_closed hs hf
+  exact (transportForgettableBackward h.declsWf hw hval rfl
+    (hft.change_alpha (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)
 
 /-- A technical projection of the four frozen reserved-pair fields, used only
     to factor identical read-relocation proofs. It adds no semantic premise. -/
-structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop where
+structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Ω : Env) : Prop where
   rlToRb : ∀ {π_l : Path} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}
       {p_l f_l : BC.Value} {ts_l : List BC.Value} {v_c : Value},
     EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l v_c vis β₀ β_l f_l ts_l) →
     ∃ π_b res_b α_b β_b p_b f_b₀ f_b ts_b,
       EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b₀ f_b) ∧
-      BC.Subtype D Δ.toBC Γ ∅ p_l p_b ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f_l
+      SubtypeGhost D Δ Γ ∅ p_l p_b ∧ SubtypeGhost D Δ Γ ∅ f_b f_l
   rbToRl : ∀ {π_b : Path} {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
       {β_b : Option Lifetime} {p_b f_b₀ f_b : BC.Value} {ts_b : List BC.Value},
     EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b₀ f_b) →
     ∃ π_l res vis α_l β_l p_l f_l ts_l v_c,
       EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l v_c vis β₀ β_l f_l ts_l) ∧
-      BC.Subtype D Δ.toBC Γ ∅ p_l p_b ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f_l
+      SubtypeGhost D Δ Γ ∅ p_l p_b ∧ SubtypeGhost D Δ Γ ∅ f_b f_l
   crlToCrb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β_l : Lifetime}
       {f_l : BC.Value} {ts_l : List BC.Value} {v_c : Value},
     EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l v_c) →
     ∃ π_b β_b f_b₀ f_b p ts_b,
       EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b) ∧
-      HasType D Δ Γ ∅ v_c p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f_l
+      HasTypeGhost D Δ Γ ∅ v_c p ∧ SubtypeGhost D Δ Γ ∅ f_b f_l
   crbToCrl : ∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β_b : Option Lifetime}
       {f_b₀ f_b p : BC.Value} {ts_b : List BC.Value},
     EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b) →
     ∃ π_l vis β_l f_l ts_l v_c,
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l v_c) ∧
-      HasType D Δ Γ ∅ v_c p ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f_l
+      HasTypeGhost D Δ Γ ∅ v_c p ∧ SubtypeGhost D Δ Γ ∅ f_b f_l
 
 theorem Env.WellFormed.reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
-    {Ω : Env} {ad : Bool} (h : Ω.WellFormed D Δ Γ ad) : Ω.ReservedPairs D Δ Γ.killGhosts :=
+    {Ω : Env} {ad : Bool} (h : Ω.WellFormed D Δ Γ ad) : Ω.ReservedPairs D Δ Γ :=
   ⟨h.rlToRb, h.rbToRl, h.crlToCrb, h.crbToCrl⟩
 
-theorem Env.ReservedPairs.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Env.ReservedPairs.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} (h : Ω.ReservedPairs D Δ Γ)
     (hb : ∀ {π v}, (v.loanId ≠ none ∨ v.mutBorrowId ≠ none) →
       EnvRead Ω' π v → ∃ π₀, EnvRead Ω π₀ v)

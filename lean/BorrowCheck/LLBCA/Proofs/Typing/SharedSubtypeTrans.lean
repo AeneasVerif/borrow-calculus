@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedSharedHidden
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedVariance
 
 @[expose] public section
 
@@ -11,10 +12,11 @@ open BorrowCheck.BC (LftCtx)
 
 /-- The type arguments related by the premises of `SharedSubtype-Adt` have the
     same shapes. -/
-private theorem adtArgs_toShape {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
+private theorem adtArgs_toShape {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+    {T_d : BC.TypeDecl}
     {τs τs' : List BC.Value} (hlen : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      BC.SharedSubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] (τs'[j]'(by omega))) :
+      SharedSubtypeMixedV D Δ Γ G (T_d.tyVarVariance j) τs[j] (τs'[j]'(by omega))) :
     ∀ j (hj : j < τs.length), τs[j].shape = (τs'[j]'(by omega)).shape :=
   fun j hj => (hτ j hj).toShape
 
@@ -26,7 +28,7 @@ private theorem adtArgs_toShape {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {T_d : BC.Ty
 private theorem SharedSubtypeVT.loanView {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ v τ) :
     ∀ {β : Option Lifetime} {f}, τ = .mutLoan β f →
-      (∀ {τ'}, BC.SharedSubtype D Δ.toBC Γ (.mutLoan β f) τ' →
+      (∀ {τ'}, SharedSubtypeGhost D Δ Γ (.mutLoan β f) τ' →
         SharedSubtypeVT D Δ Γ v τ') ∨
       SharedSubtypeVT D Δ (Γ.kill β) v f := by
   induction h with
@@ -133,7 +135,7 @@ private theorem SharedSubtypeVT.loanView {Δ : TyVarCtx} {Γ : LftCtx}
 private theorem SharedSubtypeVT.literal_view {Δ : TyVarCtx} {Γ : LftCtx}
     {lv : Literal} {l : BC.Literal.Ty}
     (h : SharedSubtypeVT D Δ Γ (.lit none lv) (.lit l)) :
-    BC.SharedSubtype D Δ.toBC Γ (.lit (.val lv.lit)) (.lit l) := by
+    SharedSubtypeGhost D Δ Γ (.lit (.val lv.lit)) (.lit l) := by
   cases h with
   | lit hv ht hs => cases hv; cases ht; exact hs
   | var hv | tuple hv | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv
@@ -148,37 +150,47 @@ private theorem SharedSubtypeVT.literal_view {Δ : TyVarCtx} {Γ : LftCtx}
   | bot ht | mutLoanRight ht | shrLoanRight ht
   | resLoanDeadRight ht | resBorrowRight ht => cases ht
 
+/-- The function-pointer leaves of a mixed derivation in `Γ₀` at `G₀` weaken into
+    `Γ^ghost`; after killing `α^?` on both sides they weaken into `kill(Γ, α^?)^ghost`. -/
+private theorem killCtx_le {Γ₀ Γ : LftCtx} {G₀ : Finset BC.Lifetime}
+    (hK : BC.Ctx.Le (Γ₀.toLftCtx.killSet G₀) Γ.killGhosts) (α : Option BC.Lifetime) :
+    BC.Ctx.Le ((Γ₀.kill α).toLftCtx.killSet G₀) (Γ.kill α).killGhosts :=
+  ((BC.Ctx.Le.kill_killSet Γ₀.toLftCtx α G₀).trans (hK.kill α)).trans
+    (Γ.kill_killGhosts_le α)
+
 set_option maxHeartbeats 1000000 in
-/-- Shared subtyping from well-formed LLBCα values composes with BC shared
-    subtyping. -/
-theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftSet}
+/-- Shared subtyping from well-formed LLBCα values composes with a `⊢_ghost` shared
+    subtyping step. -/
+theorem SharedSubtypeVT.transGhost {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftSet}
     {allowDead : Bool} {v : Value} {τ τ' : BC.Value}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γwf Αwf allowDead)
     (h : SharedSubtypeVT D Δ Γ v τ)
-    (h' : BC.SharedSubtype D Δ.toBC Γ τ τ') :
+    (h' : SharedSubtypeGhost D Δ Γ τ τ') :
     SharedSubtypeVT D Δ Γ v τ' := by
   /- Recurse on the value for field and hidden-wrapper descent, and induct on
-     the BC derivation for value-preserving steps and primitive composition.
-     Generalizing the observation context permits the recursive loan steps to
-     kill lifetimes without changing the derivation used by the induction. -/
+     the mixed derivation for value-preserving steps and primitive composition.
+     Generalizing the observation context `(Γ₀, G₀)` of the derivation (its skeleton
+     weakens into `Γ`, its function-pointer leaves into `Γ^ghost`) permits the
+     recursive loan steps to kill lifetimes without changing the derivation used by
+     the induction. -/
   have keyBorrow : ∀ {Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
       {v : Value},
       (∀ {Γ₀ Γwf₀ : LftCtx} {Αwf₀ : BC.LftSet} {allowDead₀ : Bool}
           {v₀ : Value} {τ₀ τ₀' : BC.Value},
         v₀.WellFormed D Δ Γwf₀ Αwf₀ allowDead₀ →
         SharedSubtypeVT D Δ Γ₀ v₀ τ₀ →
-        BC.SharedSubtype D Δ.toBC Γ₀ τ₀ τ₀' →
+        SharedSubtypeGhost D Δ Γ₀ τ₀ τ₀' →
         sizeOf v₀ < sizeOf v →
         SharedSubtypeVT D Δ Γ₀ v₀ τ₀') →
       v.WellFormed D Δ Γwf Αwf allowDead →
       ∀ {Γ : LftCtx} {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : BC.Value},
-      BC.LftLe Γ β α → BC.SharedSubtype D Δ.toBC Γ τ'_p τ_p →
-      BC.SharedSubtype D Δ.toBC Γ τ_c τ'_c →
+      BC.LftLe Γ β α → SharedSubtypeGhost D Δ Γ τ'_p τ_p →
+      SharedSubtypeGhost D Δ Γ τ_c τ'_c →
       SharedSubtypeVT D Δ Γ v (.mutBorrow α τ_p τ_c) →
       SharedSubtypeVT D Δ Γ v (.mutBorrow β τ'_p τ'_c) := by
     intro Γwf Αwf allowDead v ihv hwf Γ α β τ_p τ'_p τ_c τ'_c hα hpromise hcurrent h
-    have hstep := BC.SharedSubtype.mutBorrow rfl rfl hα hpromise hcurrent
+    have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.mutBorrow rfl rfl hα hpromise hcurrent
     cases h with
     | fnPtr hv hτ => cases hτ
     | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
@@ -193,7 +205,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
         injection ht
         subst_free
         exact .cyclicResBorrow rfl rfl (BC.LftLe.trans hα hb) hm
-          (.transRule (hpromise.mono (LftCtx.le_killGhosts _)) hf) (.transRule hc hcurrent)
+          (.transRule hpromise hf) (SharedSubtypeMixed.transRule hc hcurrent)
     | activatedResLoan hv ht => simp at ht
     | activatedResBorrow hv ht => simp at ht
     | activatedResLoanSkip hv hi =>
@@ -213,15 +225,15 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
         injection hτ
         subst_free
         exact .mutBorrow rfl rfl (BC.LftLe.trans hα hα₀)
-          (.transRule (hpromise.mono (LftCtx.le_killGhosts _)) hpromise₀)
+          (.transRule hpromise hpromise₀)
           (ihv hwf.2.2.2.1 hinner hcurrent (by
             simp only [Value.mutBorrow.sizeOf_spec]; omega))
     | deadMutBorrow hv hτ hα₀ hpromise₀ hinner =>
         injection hτ
         subst_free
         exact .deadMutBorrow rfl rfl (BC.LftLe.trans hα hα₀)
-          (.transRule (hpromise.mono (LftCtx.le_killGhosts _)) hpromise₀)
-          (.transRule hinner (hcurrent.mono (LftCtx.le_killGhosts _)))
+          (.transRule hpromise hpromise₀)
+          (.transRule hinner hcurrent)
     | virtualMutLoanSkip hv hinner =>
         subst_vars
         exact .virtualMutLoanSkip rfl (ihv hwf.1 hinner hstep (by
@@ -261,37 +273,39 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
         injection hτ
         subst_free
         exact .cyclicMutBorrow rfl rfl (BC.LftLe.trans hα hαC)
-          (.transRule (hpromise.mono (LftCtx.le_killGhosts _)) hpromiseC)
-          (.transRule hinnerC (hcurrent.mono (LftCtx.le_killGhosts _)))
+          (.transRule hpromise hpromiseC)
+          (.transRule hinnerC hcurrent)
   have keyInner : ∀ {Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
       {v : Value},
       (∀ {Γ₀ Γwf₀ : LftCtx} {Αwf₀ : BC.LftSet} {allowDead₀ : Bool}
           {v₀ : Value} {τ₀ τ₀' : BC.Value},
         v₀.WellFormed D Δ Γwf₀ Αwf₀ allowDead₀ →
         SharedSubtypeVT D Δ Γ₀ v₀ τ₀ →
-        BC.SharedSubtype D Δ.toBC Γ₀ τ₀ τ₀' →
+        SharedSubtypeGhost D Δ Γ₀ τ₀ τ₀' →
         sizeOf v₀ < sizeOf v →
         SharedSubtypeVT D Δ Γ₀ v₀ τ₀') →
       v.WellFormed D Δ Γwf Αwf allowDead →
-      ∀ {Γ₀ : BC.LftCtx} {τ τ' : BC.Value},
-      BC.SharedSubtype D Δ.toBC Γ₀ τ τ' →
-      ∀ {Γ : LftCtx}, BC.Ctx.Le Γ₀ Γ →
+      ∀ {Γ₀ : LftCtx} {G₀ : Finset BC.Lifetime} {τ τ' : BC.Value},
+      SharedSubtypeMixed D Δ Γ₀ G₀ τ τ' →
+      ∀ {Γ : LftCtx}, BC.Ctx.Le Γ₀.toLftCtx Γ.toLftCtx →
+      BC.Ctx.Le (Γ₀.toLftCtx.killSet G₀) Γ.killGhosts →
       SharedSubtypeVT D Δ Γ v τ →
       SharedSubtypeVT D Δ Γ v τ' := by
-    intro Γwf Αwf allowDead v ihv hwf Γ₀ τ τ' h'
-    induction h' using BC.SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
+    intro Γwf Αwf allowDead v ihv hwf Γ₀ G₀ τ τ' h'
+    induction h' using SharedSubtypeMixed.rec
+        (motive_2 := fun _ _ _ _ _ _ => True) with
         | covariant h ih => trivial
         | contravariant h ih => trivial
         | invariant h₀₁ h₁₀ ih₀₁ ih₁₀ => trivial
-        | fnPtr hsource htarget hlen hfresh hC' hΓ' hC hsat hargs hres =>
-            intro Γ hΓ h
-            have hstep :=
-              (BC.SharedSubtype.fnPtr hsource htarget hlen hfresh hC' hΓ' hC hsat hargs hres).mono hΓ
+        | fnPtr hsource htarget hfn =>
+            intro Γ hΓ hK h
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.fnPtr hsource htarget
+              (hfn.mono hK)
             subst hsource; subst htarget
             cases h with
             | fnPtr hv hτ hs' =>
                 cases hτ
-                exact .fnPtr hv rfl (.transRule hs' (hstep.mono (LftCtx.le_killGhosts _)))
+                exact .fnPtr hv rfl (.transRule hs' hstep)
             | lit hv ht hs => cases ht
             | symbolicElim hv ht hi => cases ht
             | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht => cases ht
@@ -333,16 +347,16 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | bot ht | mutLoanRight ht | shrLoanRight ht
             | resLoanDeadRight ht | resBorrowRight ht => cases ht
         | transRule h₀₁ h₁₂ ih₀₁ ih₁₂ =>
-            intro Γ hΓ h
-            exact ih₁₂ hΓ (ih₀₁ hΓ h)
+            intro Γ hΓ hK h
+            exact ih₁₂ hΓ hK (ih₀₁ hΓ hK h)
         | refl heq =>
-            intro Γ hΓ h
+            intro Γ hΓ hK h
             subst heq
             exact h
-        | @literalValue Γbase src tgt lit hsource htarget =>
-            intro Γ hΓ h
+        | @literalValue Γbase G₀ src tgt lit hsource htarget =>
+            intro Γ hΓ hK h
             subst src; subst tgt
-            have hstep := BC.SharedSubtype.literalValue (D := D) (Δ := Δ.toBC) (Γ := Γ)
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.literalValue (D := D) (Δ := Δ) (Γ := Γ)
               (lit := lit) rfl rfl
             cases h with
             | fnPtr hv hτ => cases hτ
@@ -351,7 +365,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 exact .lit hv rfl (.transRule hs hstep)
             | symbolicElim hv ht hi =>
                 cases ht
-                exact .symbolicElim hv rfl (.lit rfl rfl (.transRule hi.literal_view hstep))
+                exact .symbolicElim hv rfl (.lit rfl rfl (SharedSubtypeMixed.transRule hi.literal_view hstep))
             | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht => cases ht
             | mutLoan hv ha hm hs => exact .mutLoan hv ha hm (.transRule hs hstep)
             | virtualMutLoan hv ha hm hs => exact .virtualMutLoan hv ha hm (.transRule hs hstep)
@@ -390,10 +404,10 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | adt hv ht | cons hv ht => cases ht
             | bot ht | mutLoanRight ht | shrLoanRight ht
             | resLoanDeadRight ht | resBorrowRight ht => cases ht
-        | @symbolicElim Γbase src tgt s l hsource htarget =>
-            intro Γ hΓ h
+        | @symbolicElim Γbase G₀ src tgt s l hsource htarget =>
+            intro Γ hΓ hK h
             subst src; subst tgt
-            have hstep := BC.SharedSubtype.symbolicElim (D := D) (Δ := Δ.toBC) (Γ := Γ)
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.symbolicElim (D := D) (Δ := Δ) (Γ := Γ)
               (s := s) (τ_lit := l) rfl rfl
             cases h with
             | fnPtr hv hτ => cases hτ
@@ -439,16 +453,16 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | adt hv ht | cons hv ht => cases ht
             | bot ht | mutLoanRight ht | shrLoanRight ht
             | resLoanDeadRight ht | resBorrowRight ht => cases ht
-        | @symbolicSubtype Γbase src tgt s l l' hsource htarget hinner ihInner =>
-            intro Γ hΓ h
+        | @symbolicSubtype Γbase G₀ src tgt s l l' hsource htarget hinner ihInner =>
+            intro Γ hΓ hK h
             subst src; subst tgt
-            have hl := hinner.mono hΓ
-            have hstep := BC.SharedSubtype.symbolicSubtype (s := s) rfl rfl hl
+            have hl := hinner.mono hΓ hK
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.symbolicSubtype (s := s) rfl rfl hl
             cases h with
             | fnPtr hv hτ => cases hτ
             | symbolicSubtype hv ht hi =>
                 cases ht
-                exact .symbolicSubtype hv rfl (.lit rfl rfl (.transRule hi.literal_view hl))
+                exact .symbolicSubtype hv rfl (.lit rfl rfl (SharedSubtypeMixed.transRule hi.literal_view hl))
             | lit hv ht | symbolicElim hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
                 cases ht
             | mutLoan hv ha hm hs => exact .mutLoan hv ha hm (.transRule hs hstep)
@@ -488,12 +502,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | adt hv ht | cons hv ht => cases ht
             | bot ht | mutLoanRight ht | shrLoanRight ht
             | resLoanDeadRight ht | resBorrowRight ht => cases ht
-        | @ifThenElse Γbase src tgt τ₀ τ₁ τ'₀ τ'₁ s hsource htarget h₀ h₁ ih₀ ih₁ =>
-            intro Γ hΓ h
+        | @ifThenElse Γbase G₀ src tgt τ₀ τ₁ τ'₀ τ'₁ s hsource htarget h₀ h₁ ih₀ ih₁ =>
+            intro Γ hΓ hK h
             subst src; subst tgt
-            have hb₀ := h₀.mono hΓ
-            have hb₁ := h₁.mono hΓ
-            have hstep := BC.SharedSubtype.ifThenElse (s := s) rfl rfl hb₀ hb₁
+            have hb₀ := h₀.mono hΓ hK
+            have hb₁ := h₁.mono hΓ hK
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.ifThenElse (s := s) rfl rfl hb₀ hb₁
             cases h with
             | fnPtr hv hτ => cases hτ
             | ifThenElseTrue hv ht hi ha =>
@@ -501,11 +515,11 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst v
                 exact .ifThenElseTrue rfl rfl
                   (ihv hwf.1 hi hb₀ (by simp only [Value.ifThenElse.sizeOf_spec]; omega))
-                  (.transRule ha (hb₁.mono (LftCtx.le_killGhosts _)))
+                  (.transRule ha hb₁)
             | ifThenElseFalse hv ht ha hi =>
                 cases ht
                 subst v
-                exact .ifThenElseFalse rfl rfl (.transRule ha (hb₀.mono (LftCtx.le_killGhosts _)))
+                exact .ifThenElseFalse rfl rfl (.transRule ha hb₀)
                   (ihv hwf.1 hi hb₁ (by simp only [Value.ifThenElse.sizeOf_spec]; omega))
             | lit hv ht | symbolicElim hv ht | symbolicSubtype hv ht => cases ht
             | mutLoan hv ha hm hs => exact .mutLoan hv ha hm (.transRule hs hstep)
@@ -546,45 +560,45 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | bot ht | mutLoanRight ht | shrLoanRight ht
             | resLoanDeadRight ht | resBorrowRight ht => cases ht
         | bot hsource htarget hcompat =>
-            intro Γ hΓ h
+            intro Γ hΓ hK h
             subst hsource
             subst htarget
             exact .bot rfl
               ((SharedSubtypeVT.toCompat
                 (Γ := Γ) (Γwf := Γwf) hD hwf h).compat hcompat)
         | mutLoanRight hsource htarget hinner ihInner =>
-            intro Γ hΓ h
+            intro Γ hΓ hK h
             subst hsource
             subst htarget
             rename_i α τ'_inner
             have hctx := BC.Ctx.Le.kill_self Γ α
             exact .mutLoanRight rfl
-              (ihInner (BC.Ctx.Le.kill hΓ _)
+              (ihInner (BC.Ctx.Le.kill hΓ _) (killCtx_le hK _)
                 (h.mono (by rw [LftCtx.toLftCtx_kill]; exact hctx) (LftCtx.killGhosts_le_kill _ _)))
         | shrLoanRight hsource htarget hinner ihInner =>
-            intro Γ hΓ h
+            intro Γ hΓ hK h
             subst hsource
             subst htarget
             exact .shrLoanRight rfl
-              (ihInner hΓ h)
+              (ihInner hΓ hK h)
         | resLoanDeadRight hsource htarget hd hpc hcf =>
-            intro Γ hΓ h
+            intro Γ hΓ hK h
             subst hsource
             exact .resLoanDeadRight htarget (hΓ.lftDead hd) hpc hcf h
         | resBorrowRight hsource htarget =>
-            intro Γ hΓ h
+            intro Γ hΓ hK h
             subst hsource
             exact .resBorrowRight htarget h
         | resLoan hsource htarget ha hb hp hc hf ihC ihF =>
-            intro Γ hΓ h
+            intro Γ hΓ hK h
             replace ha := hΓ.lftLe ha
             replace hb := hΓ.lftLe hb
-            replace hc := hc.mono hΓ
-            replace hf := hf.mono hΓ
+            replace hc := hc.mono hΓ hK
+            replace hf := hf.mono hΓ hK
             subst hsource
             subst htarget
             rename_i α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f
-            have hstep := BC.SharedSubtype.resLoan rfl rfl ha hb hp hc hf
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.resLoan rfl rfl ha hb hp hc hf
             have hwt := (hstep.wellFormedL_iff hD (h.closed hD hwf)).mp (h.wellFormed hD hwf)
             cases h with
             | fnPtr hv hτ => cases hτ
@@ -626,7 +640,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 injection ht
                 subst_free
                 exact .activatedResLoan rfl rfl (hd.leDead ha) (hp₀.trans hp)
-                  (.transRule hc₀ hc)
+                  (SharedSubtypeMixed.transRule hc₀ hc)
                   (ihv hwf.2.2.1 hi (.mutLoan rfl rfl hb hf)
                     (by simp only [Value.activatedResLoan.sizeOf_spec]; omega))
             | resLoanDeadRight ht hd hpc hcf hi =>
@@ -638,6 +652,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 rcases hi.loanView rfl with hl | hr
                 · exact hl (.mutLoan rfl rfl hb hf)
                 · exact .mutLoanRight rfl (ihF (hΓ.trans (BC.Ctx.Le.kill_self Γ β'))
+                    (hK.trans (LftCtx.killGhosts_le_kill Γ β'))
                     (hr.mono (by rw [LftCtx.toLftCtx_kill, LftCtx.toLftCtx_kill]; exact BC.Ctx.Le.kill_le hb)
                       (LftCtx.killGhosts_kill_le_of_lftLe hb)))
             | virtualMutLoanSkip hv hi =>
@@ -665,14 +680,14 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 exact .activatedResBorrowSkip rfl (ihv hwf.2.1 hi hstep
                   (by simp only [Value.activatedResBorrow.sizeOf_spec]; omega))
         | resBorrow hsource htarget ha hb hp hf ihP =>
-            intro Γ hΓ h
+            intro Γ hΓ hK h
             replace ha := hΓ.lftLe ha
             replace hb := hΓ.lftLe hb
-            replace hp := hp.mono hΓ
-            replace hf := hf.mono hΓ
+            replace hp := hp.mono hΓ hK
+            replace hf := hf.mono hΓ hK
             subst hsource
             subst htarget
-            have hstep := BC.SharedSubtype.resBorrow rfl rfl ha hb hp hf
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.resBorrow rfl rfl ha hb hp hf
             cases h with
             | fnPtr hv hτ => cases hτ
             | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
@@ -744,12 +759,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst hv
                 exact .activatedResBorrowSkip rfl (ihv hwf.2.1 hi hstep
                   (by simp only [Value.activatedResBorrow.sizeOf_spec]; omega))
-        | @resLoanActivate Γbase src tgt α β p c f hsource htarget hd hpc hcf =>
-            intro Γ hΓ h
+        | @resLoanActivate Γbase G₀ src tgt α β p c f hsource htarget hd hpc hcf =>
+            intro Γ hΓ hK h
             replace hd := hΓ.lftDead hd
             subst hsource
             subst htarget
-            have hstep := BC.SharedSubtype.resLoanActivate (Δ := Δ.toBC) (β := β)
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.resLoanActivate (Δ := Δ) (β := β)
               rfl rfl hd hpc hcf
             cases h with
             | fnPtr hv hτ => cases hτ
@@ -819,12 +834,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst hv
                 exact .activatedResBorrowSkip rfl (ihv hwf.2.1 hi hstep
                   (by simp only [Value.activatedResBorrow.sizeOf_spec]; omega))
-        | @resBorrowActivate Γbase src tgt α β p f hsource htarget hd =>
-            intro Γ hΓ h
+        | @resBorrowActivate Γbase G₀ src tgt α β p f hsource htarget hd =>
+            intro Γ hΓ hK h
             replace hd := hΓ.lftDead hd
             subst hsource
             subst htarget
-            have hstep := BC.SharedSubtype.resBorrowActivate (D := D) (Δ := Δ.toBC)
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.resBorrowActivate (D := D) (Δ := Δ)
               (β := β) (τ_p := p) (τ_f := f) rfl rfl hd
             cases h with
             | fnPtr hv hτ => cases hτ
@@ -895,14 +910,14 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 exact .activatedResBorrowSkip rfl (ihv hwf.2.1 hi hstep
                   (by simp only [Value.activatedResBorrow.sizeOf_spec]; omega))
         | mutBorrow hsource htarget hα hpromise hcurrent ihCurrent =>
-            intro Γ hΓ h
+            intro Γ hΓ hK h
             replace hα := hΓ.lftLe hα
-            replace hpromise := hpromise.mono hΓ
-            replace hcurrent := hcurrent.mono hΓ
+            replace hpromise := hpromise.mono hΓ hK
+            replace hcurrent := hcurrent.mono hΓ hK
             subst hsource
             subst htarget
             rename_i α β τ_p τ'_p τ_c τ'_c
-            have hstep := BC.SharedSubtype.mutBorrow rfl rfl hα hpromise hcurrent
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.mutBorrow rfl rfl hα hpromise hcurrent
             cases h with
             | fnPtr hv hτ => cases hτ
             | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
@@ -917,7 +932,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 injection ht
                 subst_free
                 exact .cyclicResBorrow rfl rfl (BC.LftLe.trans hα hb) hm
-                  (.transRule (hpromise.mono (LftCtx.le_killGhosts _)) hf) (.transRule hc hcurrent)
+                  (.transRule hpromise hf) (SharedSubtypeMixed.transRule hc hcurrent)
             | activatedResLoan hv ht => simp at ht
             | activatedResBorrow hv ht => simp at ht
             | activatedResLoanSkip hv hi =>
@@ -937,7 +952,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 injection hτ
                 subst_free
                 exact .mutBorrow rfl rfl (BC.LftLe.trans hα hα₀)
-                  (.transRule (hpromise.mono (LftCtx.le_killGhosts _)) hpromise₀)
+                  (.transRule hpromise hpromise₀)
                   (ihv hwf.2.2.2.1 hinner hcurrent (by
                     simp only [Value.mutBorrow.sizeOf_spec]
                     omega))
@@ -945,8 +960,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 injection hτ
                 subst_free
                 exact .deadMutBorrow rfl rfl (BC.LftLe.trans hα hα₀)
-                  (.transRule (hpromise.mono (LftCtx.le_killGhosts _)) hpromise₀)
-                  (.transRule hinner (hcurrent.mono (LftCtx.le_killGhosts _)))
+                  (.transRule hpromise hpromise₀)
+                  (.transRule hinner hcurrent)
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -986,13 +1001,13 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | mutLoan hv hα₀ hmem hinner =>
                 subst hv
                 exact .mutLoan rfl hα₀ hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner
                     (.mutBorrow rfl rfl hα hpromise hcurrent))
             | virtualMutLoan hv hα₀ hmem hinner =>
                 subst hv
                 exact .virtualMutLoan rfl hα₀ hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner
                     (.mutBorrow rfl rfl hα hpromise hcurrent))
             | fakeMutLoan hv hτ hα₀ hinner => simp at hτ
@@ -1007,7 +1022,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | cyclicMutLoan hv hmem hinner =>
                 subst hv
                 exact .cyclicMutLoan rfl hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner
                     (.mutBorrow rfl rfl hα hpromise hcurrent))
             | cyclicMutBorrow hv hτ hαC hpromiseC hinnerC =>
@@ -1015,16 +1030,16 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst_free
                 exact .cyclicMutBorrow rfl rfl
                   (BC.LftLe.trans hα hαC)
-                  (.transRule (hpromise.mono (LftCtx.le_killGhosts _)) hpromiseC)
-                  (.transRule hinnerC (hcurrent.mono (LftCtx.le_killGhosts _)))
+                  (.transRule hpromise hpromiseC)
+                  (.transRule hinnerC hcurrent)
         | shrBorrow hsource htarget hα hcurrent ihCurrent =>
-            intro Γ hΓ h
+            intro Γ hΓ hK h
             replace hα := hΓ.lftLe hα
-            replace hcurrent := hcurrent.mono hΓ
+            replace hcurrent := hcurrent.mono hΓ hK
             subst hsource
             subst htarget
             rename_i α β τ_inner τ'_inner
-            have hstep := BC.SharedSubtype.shrBorrow rfl rfl hα hcurrent
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.shrBorrow rfl rfl hα hcurrent
             cases h with
             | fnPtr hv hτ => cases hτ
             | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
@@ -1055,12 +1070,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 injection hτ
                 subst_free
                 exact .shrBorrow rfl rfl (BC.LftLe.trans hα hα₀)
-                  (BC.SharedSubtype.transRule hinner (hcurrent.mono (LftCtx.le_killGhosts _)))
+                  (SharedSubtypeMixed.transRule hinner hcurrent)
             | deadShrBorrow hv hτ hα₀ hinner =>
                 injection hτ
                 subst_free
                 exact .deadShrBorrow rfl rfl (BC.LftLe.trans hα hα₀)
-                  (.transRule hinner (hcurrent.mono (LftCtx.le_killGhosts _)))
+                  (.transRule hinner hcurrent)
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -1100,13 +1115,13 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | mutLoan hv hα₀ hmem hinner =>
                 subst hv
                 exact .mutLoan rfl hα₀ hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner
                     (.shrBorrow rfl rfl hα hcurrent))
             | virtualMutLoan hv hα₀ hmem hinner =>
                 subst hv
                 exact .virtualMutLoan rfl hα₀ hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner
                     (.shrBorrow rfl rfl hα hcurrent))
             | fakeMutLoan hv hτ hα₀ hinner => simp at hτ
@@ -1121,17 +1136,17 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | cyclicMutLoan hv hmem hinner =>
                 subst hv
                 exact .cyclicMutLoan rfl hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner
                     (.shrBorrow rfl rfl hα hcurrent))
             | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
-        | @mutLoan Γbase src tgt α β τ_inner τ'_inner hsource htarget hα hcurrent ihCurrent =>
-            intro Γ hΓ h
+        | @mutLoan Γbase G₀ src tgt α β τ_inner τ'_inner hsource htarget hα hcurrent ihCurrent =>
+            intro Γ hΓ hK h
             replace hα := hΓ.lftLe hα
-            replace hcurrent := hcurrent.mono hΓ
+            replace hcurrent := hcurrent.mono hΓ hK
             subst hsource
             subst htarget
-            have hstep := BC.SharedSubtype.mutLoan rfl rfl hα hcurrent
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.mutLoan rfl rfl hα hcurrent
             cases h with
             | fnPtr hv hτ => cases hτ
             | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
@@ -1161,13 +1176,13 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | mutLoan hv hα₀ hmem hinner =>
                 subst hv
                 exact .mutLoan rfl hα₀ hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner
                     (.mutLoan rfl rfl hα hcurrent))
             | virtualMutLoan hv hα₀ hmem hinner =>
                 subst hv
                 exact .virtualMutLoan rfl hα₀ hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner
                     (.mutLoan rfl rfl hα hcurrent))
             | fakeMutLoan hv hτ hα₀ hinner =>
@@ -1187,6 +1202,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                   BC.Ctx.Le.kill_le hα
                 exact .mutLoanRight rfl
                   (ihCurrent (BC.Ctx.Le.trans hΓ (BC.Ctx.Le.kill_self Γ β))
+                    (hK.trans (LftCtx.killGhosts_le_kill Γ β))
                     (hinner.mono hctx (LftCtx.killGhosts_kill_le_of_lftLe hα)))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
@@ -1236,17 +1252,17 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | cyclicMutLoan hv hmem hinner =>
                 subst hv
                 exact .cyclicMutLoan rfl hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner
                     (.mutLoan rfl rfl hα hcurrent))
             | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
         | shrLoan hsource htarget hcurrent ihCurrent =>
-            intro Γ hΓ h
-            replace hcurrent := hcurrent.mono hΓ
+            intro Γ hΓ hK h
+            replace hcurrent := hcurrent.mono hΓ hK
             subst hsource
             subst htarget
             rename_i α β τ_inner τ'_inner
-            have hstep := BC.SharedSubtype.shrLoan (α := α) (β := β) rfl rfl hcurrent
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.shrLoan (α := α) (β := β) rfl rfl hcurrent
             cases h with
             | fnPtr hv hτ => cases hτ
             | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
@@ -1284,7 +1300,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 injection hτ
                 subst_free
                 exact .shrLoanRight rfl
-                  (ihCurrent hΓ hinner)
+                  (ihCurrent hΓ hK hinner)
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -1326,13 +1342,13 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | mutLoan hv hα₀ hmem hinner =>
                 subst hv
                 exact .mutLoan rfl hα₀ hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner
                     (.shrLoan rfl rfl hcurrent))
             | virtualMutLoan hv hα₀ hmem hinner =>
                 subst hv
                 exact .virtualMutLoan rfl hα₀ hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner
                     (.shrLoan rfl rfl hcurrent))
             | fakeMutLoan hv hτ hα₀ hinner => simp at hτ
@@ -1345,17 +1361,17 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | cyclicMutLoan hv hmem hinner =>
                 subst hv
                 exact .cyclicMutLoan rfl hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner
                     (.shrLoan rfl rfl hcurrent))
             | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
         | box hsource htarget hcurrent ihCurrent =>
-            intro Γ hΓ h
-            replace hcurrent := hcurrent.mono hΓ
+            intro Γ hΓ hK h
+            replace hcurrent := hcurrent.mono hΓ hK
             subst hsource
             subst htarget
             rename_i τ_inner τ'_inner
-            have hstep := BC.SharedSubtype.box rfl rfl hcurrent
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.box rfl rfl hcurrent
             cases h with
             | fnPtr hv hτ => cases hτ
             | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
@@ -1427,12 +1443,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | mutLoan hv hα₀ hmem hinner =>
                 subst hv
                 exact .mutLoan rfl hα₀ hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner (.box rfl rfl hcurrent))
             | virtualMutLoan hv hα₀ hmem hinner =>
                 subst hv
                 exact .virtualMutLoan rfl hα₀ hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner (.box rfl rfl hcurrent))
             | fakeMutLoan hv hτ hα₀ hinner => simp at hτ
             | shrLoan hv hτ hinner => simp at hτ
@@ -1445,15 +1461,15 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | cyclicMutLoan hv hmem hinner =>
                 subst hv
                 exact .cyclicMutLoan rfl hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner (.box rfl rfl hcurrent))
             | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
-        | @tuple Γbase src tgt τs τs' hsource htarget hlen hcomponents ihComponents =>
-            intro Γ hΓ h
-            replace hcomponents := fun i hi => (hcomponents i hi).mono hΓ
+        | @tuple Γbase G₀ src tgt τs τs' hsource htarget hlen hcomponents ihComponents =>
+            intro Γ hΓ hK h
+            replace hcomponents := fun i hi => (hcomponents i hi).mono hΓ hK
             subst hsource
             subst htarget
-            have htuple : BC.SharedSubtype D Δ.toBC Γ (.tuple τs) (.tuple τs') :=
+            have htuple : SharedSubtypeGhost D Δ Γ (.tuple τs) (.tuple τs') :=
               .tuple rfl rfl hlen hcomponents
             cases h with
             | fnPtr hv hτ => cases hτ
@@ -1525,12 +1541,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | mutLoan hv hα₀ hmem hinner =>
                 subst hv
                 exact .mutLoan rfl hα₀ hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner htuple)
             | virtualMutLoan hv hα₀ hmem hinner =>
                 subst hv
                 exact .virtualMutLoan rfl hα₀ hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner htuple)
             | fakeMutLoan hv hτ hα₀ hinner => simp at hτ
             | shrLoan hv hτ hinner => simp at hτ
@@ -1544,16 +1560,16 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | cyclicMutLoan hv hmem hinner =>
                 subst hv
                 exact .cyclicMutLoan rfl hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner htuple)
             | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
-        | @mutLoanDeadLeft Γbase src tgt α_lft τ_source τ_target hsource htarget hdead hcurrent ihCurrent =>
-            intro Γ hΓ h
+        | @mutLoanDeadLeft Γbase G₀ src tgt α_lft τ_source τ_target hsource htarget hdead hcurrent ihCurrent =>
+            intro Γ hΓ hK h
             replace hdead := hΓ.lftDead hdead
-            replace hcurrent := hcurrent.mono hΓ
+            replace hcurrent := hcurrent.mono hΓ hK
             subst hsource
             subst htarget
-            have houter := BC.SharedSubtype.mutLoanDeadLeft rfl rfl hdead hcurrent
+            have houter : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.mutLoanDeadLeft rfl rfl hdead hcurrent
             cases h with
             | fnPtr hv hτ => cases hτ
             | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
@@ -1581,12 +1597,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | mutLoan hv hα₀ hmem hinner =>
                 subst hv
                 exact .mutLoan rfl hα₀ hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner houter)
             | virtualMutLoan hv hα₀ hmem hinner =>
                 subst hv
                 exact .virtualMutLoan rfl hα₀ hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner houter)
             | fakeMutLoan hv hτ hα₀ hinner =>
                 injection hτ
@@ -1604,11 +1620,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 cases α₀ with
                 | none =>
                     rw [LftCtx.kill_none] at hinner
-                    exact ihCurrent hΓ hinner
+                    exact ihCurrent hΓ hK hinner
                 | some α₀ =>
                     have hkill := BC.Ctx.Le.kill_self Γ (some α₀)
                     have hback := BC.Ctx.Le.kill_dead_reverse hdead
-                    exact (ihCurrent (hΓ.trans hkill) hinner).mono hback
+                    exact (ihCurrent (hΓ.trans hkill)
+                      (hK.trans (LftCtx.killGhosts_le_kill Γ (some α₀))) hinner).mono hback
                       (LftCtx.kill_dead_killGhosts_le hdead)
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
@@ -1654,15 +1671,15 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | cyclicMutLoan hv hmem hinner =>
                 subst hv
                 exact .cyclicMutLoan rfl hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner houter)
             | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
-        | @shrLoanLeft Γbase src tgt α_lft τ_source τ_target hsource htarget hcurrent ihCurrent =>
-            intro Γ hΓ h
-            replace hcurrent := hcurrent.mono hΓ
+        | @shrLoanLeft Γbase G₀ src tgt α_lft τ_source τ_target hsource htarget hcurrent ihCurrent =>
+            intro Γ hΓ hK h
+            replace hcurrent := hcurrent.mono hΓ hK
             subst hsource
             subst htarget
-            have houter := BC.SharedSubtype.shrLoanLeft (α := α_lft) rfl rfl hcurrent
+            have houter : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.shrLoanLeft (α := α_lft) rfl rfl hcurrent
             cases h with
             | fnPtr hv hτ => cases hτ
             | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
@@ -1690,13 +1707,13 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | mutLoan hv hα₀ hmem hinner =>
                 subst hv
                 exact .mutLoan rfl hα₀ hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner
                     houter)
             | virtualMutLoan hv hα₀ hmem hinner =>
                 subst hv
                 exact .virtualMutLoan rfl hα₀ hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner
                     houter)
             | shrLoan hv hτ hinner =>
@@ -1711,7 +1728,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | shrLoanRight hτ hinner =>
                 injection hτ
                 subst_free
-                exact ihCurrent hΓ hinner
+                exact ihCurrent hΓ hK hinner
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -1756,17 +1773,17 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | cyclicMutLoan hv hmem hinner =>
                 subst hv
                 exact .cyclicMutLoan rfl hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner
                     houter)
             | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
-        | adt hsource htarget hdB hlenα hlft hlenτ hargs ihArgs =>
-            intro Γ hΓ h
+        | adt hsource htarget hdB hlenα hlenτ hlft hargs ihArgs =>
+            intro Γ hΓ hK h
             replace hlft := fun i hi => (hlft i hi).mono hΓ
-            replace hargs := fun i hi => (hargs i hi).mono hΓ
+            replace hargs := fun i hi => (hargs i hi).mono hΓ hK
             subst hsource
             subst htarget
-            have hstep := BC.SharedSubtype.adt rfl rfl hdB hlenα hlft hlenτ hargs
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.adt rfl rfl hdB hlenα hlenτ hlft hargs
             cases h with
             | fnPtr hv hτ => cases hτ
             | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
@@ -1809,7 +1826,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 have hcCur := SharedSubtypeVT.closed hD hwf
                   (.adt rfl rfl hdV hlenαV hlenτV hcompat hm rfl hlen hfields)
                 obtain rfl := hdB.unique hdV
-                have hstep := BC.SharedSubtype.adt rfl rfl hdB hlenα hlft hlenτ hargs
+                have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.adt rfl rfl hdB hlenα hlenτ hlft hargs
                 have hwfTgt := (hstep.wellFormedL_iff hD hcCur).mp hwfCur
                 obtain ⟨⟨_, hdCur, _, hlenTVcur⟩, hargsCur⟩ :=
                   BC.Value.WellFormedL.adt_iff.mp hwfCur
@@ -1841,7 +1858,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 have hkS := hlen ▸ hk
                 refine ihv (Values.WellFormed.get hwf.2.1 k hk)
                   (hfields k hk hkS)
-                  (BC.TypeDecl.fieldTypes_sharedSubtype (hD.consistent hdB)
+                  (BC.TypeDecl.fieldTypes_sharedSubtypeMixed (hD.consistent hdB)
                     (hD.wfVarianceCond hdB) (hD.wellFormedCtors hdB) hok
                     hlenα hlft hlenτ hargs k hkS) ?_
                 have hvlt := Values.getElem_sizeOf_lt _ k hk
@@ -1850,7 +1867,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
-                  (ihv hwf.1 hinner (.adt rfl rfl hdB hlenα hlft hlenτ hargs) (by
+                  (ihv hwf.1 hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs) (by
                       simp only [Value.virtualMutLoan.sizeOf_spec]
                       omega))
             | fakeMutLoanSkip hv hinner =>
@@ -1858,7 +1875,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 rename_i a0 tsrc vinner
                 change vinner.WellFormed D Δ Γwf Αwf allowDead at hwf
                 exact .fakeMutLoanSkip rfl
-                  (ihv hwf hinner (.adt rfl rfl hdB hlenα hlft hlenτ hargs) (by
+                  (ihv hwf hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs) (by
                       simp only [Value.fakeMutLoan.sizeOf_spec]
                       omega))
             | shrLoanLeft hv hinner =>
@@ -1866,25 +1883,25 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 rename_i l0 a0 vinner
                 obtain ⟨-, hwf⟩ := hwf
                 exact .shrLoanLeft rfl
-                  (ihv hwf hinner (.adt rfl rfl hdB hlenα hlft hlenτ hargs) (by
+                  (ihv hwf hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs) (by
                       simp only [Value.shrLoan.sizeOf_spec]
                       omega))
             | botEnter hv hinner =>
                 subst_vars
                 exact .botEnter rfl
-                  (ihv hwf.2.2.1 hinner (.adt rfl rfl hdB hlenα hlft hlenτ hargs) (by
+                  (ihv hwf.2.2.1 hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs) (by
                       simp only [Value.bot.sizeOf_spec, Option.some.sizeOf_spec]
                       omega))
             | mutLoan hv ha0 hmem hinner =>
                 subst hv
                 exact .mutLoan rfl ha0 hmem
-                  (BC.SharedSubtype.transRule
-                    hinner (.adt rfl rfl hdB hlenα hlft hlenτ hargs))
+                  (SharedSubtypeMixed.transRule
+                    hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs))
             | virtualMutLoan hv ha0 hmem hinner =>
                 subst hv
                 exact .virtualMutLoan rfl ha0 hmem
-                  (BC.SharedSubtype.transRule
-                    hinner (.adt rfl rfl hdB hlenα hlft hlenτ hargs))
+                  (SharedSubtypeMixed.transRule
+                    hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs))
             | var hv hτ hcontains => simp at hτ
             | lit hv hτ => simp at hτ
             | tuple hv hτ hlen hcomponents => simp at hτ
@@ -1903,16 +1920,16 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | cyclicMutLoan hv hmem hinner =>
                 subst hv
                 exact .cyclicMutLoan rfl hmem
-                  (BC.SharedSubtype.transRule
-                    hinner (.adt rfl rfl hdB hlenα hlft hlenτ hargs))
+                  (SharedSubtypeMixed.transRule
+                    hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs))
             | cyclicMutBorrow hv hτ ha0 hpromise hinner => simp at hτ
         | cons hsource htarget hlenτ hargs hlenυ hfields ihFields =>
-            intro Γ hΓ h
-            replace hfields := fun i hi => (hfields i hi).mono hΓ
+            intro Γ hΓ hK h
+            replace hfields := fun i hi => (hfields i hi).mono hΓ hK
             subst hsource
             subst htarget
             rename_i T m τs τs' υs υs'
-            have hstep := BC.SharedSubtype.cons (T := T) (n := m)
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.cons (T := T) (n := m)
               rfl rfl hlenτ hargs hlenυ hfields
             cases h with
             | fnPtr hv hτ => cases hτ
@@ -1980,12 +1997,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | mutLoan hv ha0 hmem hinner =>
                 subst hv
                 exact .mutLoan rfl ha0 hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner (.cons rfl rfl hlenτ hargs hlenυ hfields))
             | virtualMutLoan hv ha0 hmem hinner =>
                 subst hv
                 exact .virtualMutLoan rfl ha0 hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner (.cons rfl rfl hlenτ hargs hlenυ hfields))
             | var hv hτ hcontains => simp at hτ
             | lit hv hτ => simp at hτ
@@ -2005,15 +2022,15 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | cyclicMutLoan hv hmem hinner =>
                 subst hv
                 exact .cyclicMutLoan rfl hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner (.cons rfl rfl hlenτ hargs hlenυ hfields))
             | cyclicMutBorrow hv hτ ha0 hpromise hinner => simp at hτ
         | consAdt hsource htarget hdB hlenα hlenτ hargs hnidx hfieldTypes hlenυ hfields ihFields =>
-            intro Γ hΓ h
-            replace hfields := fun i hi => (hfields i hi).mono hΓ
+            intro Γ hΓ hK h
+            replace hfields := fun i hi => (hfields i hi).mono hΓ hK
             subst hsource
             subst htarget
-            have hstep := BC.SharedSubtype.consAdt rfl rfl hdB hlenα hlenτ hargs
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.consAdt rfl rfl hdB hlenα hlenτ hargs
               hnidx hfieldTypes hlenυ hfields
             cases h with
             | fnPtr hv hτ => cases hτ
@@ -2082,12 +2099,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | mutLoan hv ha0 hmem hinner =>
                 subst hv
                 exact .mutLoan rfl ha0 hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner (.consAdt rfl rfl hdB hlenα hlenτ hargs hnidx hfieldTypes hlenυ hfields))
             | virtualMutLoan hv ha0 hmem hinner =>
                 subst hv
                 exact .virtualMutLoan rfl ha0 hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner (.consAdt rfl rfl hdB hlenα hlenτ hargs hnidx hfieldTypes hlenυ hfields))
             | var hv hτ hcontains => simp at hτ
             | lit hv hτ => simp at hτ
@@ -2107,15 +2124,15 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | cyclicMutLoan hv hmem hinner =>
                 subst hv
                 exact .cyclicMutLoan rfl hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner (.consAdt rfl rfl hdB hlenα hlenτ hargs hnidx hfieldTypes hlenυ hfields))
             | cyclicMutBorrow hv hτ ha0 hpromise hinner => simp at hτ
         | adtStruct hsource htarget hdB hlenα hone hlenτ hargs hfieldTypes hlenυ hfields ihFields =>
-            intro Γ hΓ h
-            replace hfields := fun i hi => (hfields i hi).mono hΓ
+            intro Γ hΓ hK h
+            replace hfields := fun i hi => (hfields i hi).mono hΓ hK
             subst hsource
             subst htarget
-            have hstep := BC.SharedSubtype.adtStruct rfl rfl hdB hlenα hone hlenτ
+            have hstep : SharedSubtypeGhost D Δ Γ _ _ := SharedSubtypeMixed.adtStruct rfl rfl hdB hlenα hone hlenτ
               hargs hfieldTypes hlenυ hfields
             cases h with
             | fnPtr hv hτ => cases hτ
@@ -2192,12 +2209,12 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | mutLoan hv ha0 hmem hinner =>
                 subst hv
                 exact .mutLoan rfl ha0 hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner (.adtStruct rfl rfl hdB hlenα hone hlenτ hargs hfieldTypes hlenυ hfields))
             | virtualMutLoan hv ha0 hmem hinner =>
                 subst hv
                 exact .virtualMutLoan rfl ha0 hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner (.adtStruct rfl rfl hdB hlenα hone hlenτ hargs hfieldTypes hlenυ hfields))
             | var hv hτ hcontains => simp at hτ
             | lit hv hτ => simp at hτ
@@ -2217,14 +2234,14 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | cyclicMutLoan hv hmem hinner =>
                 subst hv
                 exact .cyclicMutLoan rfl hmem
-                  (BC.SharedSubtype.transRule
+                  (SharedSubtypeMixed.transRule
                     hinner (.adtStruct rfl rfl hdB hlenα hone hlenτ hargs hfieldTypes hlenυ hfields))
             | cyclicMutBorrow hv hτ ha0 hpromise hinner => simp at hτ
   have key : ∀ N, ∀ {Γ Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
       {v : Value} {τ τ' : BC.Value},
       v.WellFormed D Δ Γwf Αwf allowDead →
       SharedSubtypeVT D Δ Γ v τ →
-      BC.SharedSubtype D Δ.toBC Γ τ τ' →
+      SharedSubtypeGhost D Δ Γ τ τ' →
       sizeOf v < N →
       SharedSubtypeVT D Δ Γ v τ' := by
     intro N
@@ -2236,8 +2253,19 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
         intro Γ Γwf Αwf allowDead v τ τ' hwf h h' hv
         exact keyInner
           (fun hwf₀ h₀ h₀' hlt => ihN hwf₀ h₀ h₀' (by omega)) hwf
-          h' (BC.Ctx.Le.refl Γ) h
+          h' (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) h
   exact key (sizeOf v + 1) hwf h h' (by omega)
+
+/-- Shared subtyping from well-formed LLBCα values composes with BC shared
+    subtyping. -/
+theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftSet}
+    {allowDead : Bool} {v : Value} {τ τ' : BC.Value}
+    (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γwf Αwf allowDead)
+    (h : SharedSubtypeVT D Δ Γ v τ)
+    (h' : BC.SharedSubtype D Δ.toBC Γ τ τ') :
+    SharedSubtypeVT D Δ Γ v τ' :=
+  h.transGhost hD hwf (.of_bc h')
 
 /-- A well-formed value admits its deterministic BC conversion as a shared view.
 
@@ -2263,7 +2291,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         | fnPtr f τs τ_fn =>
             simpa only [Value.toBC] using hwf.fnPtr_selfView
         | lit q lv =>
-            have hscalar : BC.SharedSubtype D Δ.toBC Γ
+            have hscalar : SharedSubtypeGhost D Δ Γ
                 (.lit (.val lv.lit)) (.lit lv.toBC) := by
               obtain ⟨transparent, lit⟩ := lv
               cases transparent with
@@ -2307,10 +2335,10 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                 exact .mutLoan rfl hwf.1 (latestFuture_mem τ_f τs)
                   (.mutLoanDeadLeft rfl (by simp only [Value.toBC])
                     (hwf.2.1 rfl)
-                    (BC.SharedSubtype.refl (Δ := Δ.toBC) rfl))
+                    (SharedSubtypeMixed.refl (Δ := Δ) rfl))
             | true =>
                 exact .mutLoan rfl hwf.1 (latestFuture_mem τ_f τs)
-                  (BC.SharedSubtype.refl (Δ := Δ.toBC) (by simp only [Value.toBC]; rfl))
+                  (SharedSubtypeMixed.refl (Δ := Δ) (by simp only [Value.toBC]; rfl))
         | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
             exact .mutBorrow rfl (by simp only [Value.toBC])
               hwf.1 (hwf.2.2.1.toSharedRec hD hwf.2.2.2.2.toL)
@@ -2332,16 +2360,16 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                   (latestFuture_mem τ_f τs)
                   (.mutLoanDeadLeft rfl (by simp only [Value.toBC])
                     (hwf.1 rfl)
-                    (BC.SharedSubtype.refl (Δ := Δ.toBC) rfl))
+                    (SharedSubtypeMixed.refl (Δ := Δ) rfl))
             | true =>
                 exact .cyclicMutLoan (β := α) rfl
                   (latestFuture_mem τ_f τs)
-                  (BC.SharedSubtype.refl (Δ := Δ.toBC)
+                  (SharedSubtypeMixed.refl (Δ := Δ)
                     (by simp only [Value.toBC]))
         | virtualMutLoan α₀ α v τ_f τs =>
             exact .virtualMutLoan rfl hwf.2.1
               (latestFuture_mem τ_f τs)
-              (BC.SharedSubtype.refl (Δ := Δ.toBC)
+              (SharedSubtypeMixed.refl (Δ := Δ)
                 (by simp only [Value.toBC]; rfl))
         | fakeMutLoan α v =>
             exact .fakeMutLoan rfl (by simp only [Value.toBC])
@@ -2410,14 +2438,14 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
               omega)
             exact .activatedResLoan rfl (by simp only [Value.toBC]) hwf.1
               (.refl rfl) (.refl rfl)
-              (SharedSubtypeVT.trans hD hwf.2.2.1 hi
+              (SharedSubtypeVT.transGhost hD hwf.2.2.1 hi
                 (hwf.2.2.2.toSharedRec hD hwf.2.2.1.toBC))
         | activatedResBorrow α τ_p β τ_f v_b =>
             have hi := ih hwf.2.1 (by
               simp only [Value.activatedResBorrow.sizeOf_spec] at hsize
               omega)
             exact .activatedResBorrow (α' := α) rfl (by simp only [Value.toBC])
-              (SharedSubtypeVT.trans hD hwf.2.1 hi
+              (SharedSubtypeVT.transGhost hD hwf.2.1 hi
                 (hwf.2.2.toSharedRec hD hwf.2.1.toBC))
         | shrLoan vis ℓ α v =>
             /- `toBC`'s visible-SL case keeps the BC shared-loan wrapper, so the
@@ -2475,15 +2503,15 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                   (by simpa using hlenα lfts rfl) rfl (fun _ _ => BC.Compat.refl rfl)
                   hnlt rfl hlen (fun k hk hk' => ?_)
                 /- `SharedSubtype-Adt`'s field premise `vs[k] ≤ˢ (fieldTypes m ᾱ τ̄)[k]`
-                   follows by `SharedSubtypeVT.trans`: `ih` gives `vs[k] ≤ˢ vs[k].toBC`,
-                   and `Value.WellFormed`'s `HasType` (`¬cons`) clause gives
-                   `vs[k].toBC ≤ (fieldTypes m ᾱ τ̄)[k]` (`BC.Subtype`), which
-                   `BC.Subtype.toShared` turns into a `BC.SharedSubtype` step. -/
+                   follows by `SharedSubtypeVT.transGhost`: `ih` gives
+                   `vs[k] ≤ˢ vs[k].toBC`, and `Value.WellFormed`'s typing (`¬cons`) clause
+                   gives `vs[k].toBC ≤ (fieldTypes m ᾱ τ̄)[k]` in `⊢_ghost`, which
+                   `SubtypeMixed.toSharedRec` turns into a `⊢_ghost` shared step. -/
                 have hwfk := Values.WellFormed.get hvs k hk
-                have hsub' : BC.Subtype D Δ.toBC Γ Α vs[k].toBC
+                have hsub' : SubtypeGhost D Δ Γ Α vs[k].toBC
                     (T_d.fieldTypes m lfts τs)[k] :=
                   hhas trivial k hk hk'
-                exact SharedSubtypeVT.trans hD hwfk (hfields k hk)
+                exact SharedSubtypeVT.transGhost hD hwfk (hfields k hk)
                   (hsub'.toSharedRec hD hwfk.toBC)
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 

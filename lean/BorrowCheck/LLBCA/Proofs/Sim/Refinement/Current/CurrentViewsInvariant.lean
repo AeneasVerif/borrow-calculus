@@ -14,7 +14,7 @@ theorem Env.CurrentViews.wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CurrentViews D Γ_s Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
-    (hmb : ∀ p ∈ Ω'.bindings, p.2.MutBorrowLinked D Δ Γ.killGhosts Ω)
+    (hmb : ∀ p ∈ Ω'.bindings, p.2.MutBorrowLinked D Δ Γ Ω)
     (hsb : ∀ p ∈ Ω'.bindings, p.2.SharedBorrowLinked D Δ Γ Ω) :
     Env.WellFormed D Δ Γ Ω' := by
   refine {

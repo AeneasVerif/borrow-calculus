@@ -169,7 +169,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
     Env.ZeroReach Ω V v →
     ∃ ℓ α₀ τ₀ α τ_b π_b ρ_b π_l vis γ v_l,
       Place Γ Ω p .immut (.shrBorrow ℓ α₀ τ₀ α τ_b) π_b ∧
-      BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧
+      SharedSubtypeGhost D Δ Γ τ₀ τ ∧
       BC.LftGe Γ (some α₀) (some β) ∧
       EnvRead Ω ρ_b (.shrBorrow ℓ α₀ τ₀ α τ_b) ∧
       EnvRead Ω π_l (.shrLoan vis ℓ γ v_l) ∧
@@ -221,7 +221,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       obtain ⟨_, hwf_a⟩ := hwf.wellFormed_of_envRead
         (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
       have hrel_a' :=
-        SharedSubtypeVT.trans hwf.declsWf hwf_a
+        SharedSubtypeVT.transGhost hwf.declsWf hwf_a
           hrel_a hinner
       exact ⟨ℓ, α₀, τ₀, α, τ_b, π, ρ_b, π_l,
         vis, γ, v_l, hpl, hinner, hge, hread_b, hEl,
@@ -303,7 +303,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
         obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
         have hviewC :=
           HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.2.1.toL hcmlWf.2.2.1 hmem hty
-        have hrelC := SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub
+        have hrelC := SharedSubtypeVT.transGhost hwf.declsWf hwfC hviewC hsub
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
           hread_l.loanSet_subset
@@ -333,7 +333,7 @@ theorem Place.normalize_sharedBorrow {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hal : Value.AllValidLifetimes Γ v) (hβlive : BC.LftLive Γ β) :
     ∃ ℓ α₀ τ₀ α τ_b π_b ρ_b π_l vis γ v_l,
       Place Γ Ω p .immut (.shrBorrow ℓ α₀ τ₀ α τ_b) π_b ∧
-      BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧
+      SharedSubtypeGhost D Δ Γ τ₀ τ ∧
       BC.LftGe Γ (some α₀) (some β) ∧
       EnvRead Ω ρ_b (.shrBorrow ℓ α₀ τ₀ α τ_b) ∧
       EnvRead Ω π_l (.shrLoan vis ℓ γ v_l) ∧

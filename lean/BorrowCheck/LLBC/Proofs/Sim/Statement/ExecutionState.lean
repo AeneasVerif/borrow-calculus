@@ -15,29 +15,29 @@ public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.Cleanup
 namespace BorrowCheck.LLBCA
 
 /-- Execution boundaries use exactly the reviewed initial weak-and-closed invariant. -/
-abbrev ExecutionState (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+abbrev ExecutionState (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
     (Ω : Env) : Prop := LLBC.SimInv D Δ Γ Ω
 
 theorem ExecutionState.of_simInv {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (h : LLBC.SimInv D Δ Γ Ω) :
+    {Γ : LLBCA.LftCtx} {Ω : Env} (h : LLBC.SimInv D Δ Γ Ω) :
     ExecutionState D Δ Γ Ω := h
 
 theorem ExecutionState.refinement {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (h : ExecutionState D Δ Γ Ω) :
+    {Γ : LLBCA.LftCtx} {Ω : Env} (h : ExecutionState D Δ Γ Ω) :
     RefinementSimulation.State D Δ Ω :=
   RefinementSimulation.State.of_simInv h
 
 theorem ExecutionState.layout {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (h : ExecutionState D Δ Γ Ω) :
+    {Γ : LLBCA.LftCtx} {Ω : Env} (h : ExecutionState D Δ Γ Ω) :
     OperandPreservation.EnvLayout D Δ Ω :=
   OperandPreservation.EnvLayout.of_simInv h
 
 theorem ExecutionState.declsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (h : ExecutionState D Δ Γ Ω) : D.WellFormed :=
+    {Γ : LLBCA.LftCtx} {Ω : Env} (h : ExecutionState D Δ Γ Ω) : D.WellFormed :=
   h.1.declsWf
 
 theorem RawRefine.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : RawRefine D Δ Γ Ω Ω')
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env} (h : RawRefine D Δ Γ Ω Ω')
     (hs : ExecutionState D Δ Γ Ω) : ExecutionState D Δ Γ Ω' :=
   h.simInv_preservation hs
 
@@ -146,6 +146,9 @@ theorem Reorg.executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         | freshLifetime hfresh hΓ hΩ =>
             subst hΓ; subst hΩ
             exact ⟨hstate.1.recontextualize (hstate.1.tyVarsWf.addLive hfresh), hstate.2⟩
+        | freshGhost hfresh hΓ hΩ =>
+            subst hΓ; subst hΩ
+            exact ⟨hstate.1.recontextualize (hstate.1.tyVarsWf.addLive hfresh), hstate.2⟩
         | addConstraint hα hβ hΓ hΩ =>
             rename_i α β
             subst hΓ; subst hΩ
@@ -190,8 +193,8 @@ theorem Reorg.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact ⟨Ω'_l, hr, he, h.executionState_preservation hs⟩
 
 theorem EnvSubtype.loop_executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
-    (h : EnvSubtype D Δ Γ Ω Ω') (hle : Γ.Le Γ')
+    {Γ Γ' : LLBCA.LftCtx} {Ω Ω' : Env}
+    (h : EnvSubtype D Δ Γ Ω Ω') (hle : Γ.toLftCtx.Le Γ'.toLftCtx)
     (hlive : Env.AllValidLifetimes Γ' Ω') (hs : ExecutionState D Δ Γ Ω) :
     ExecutionState D Δ Γ' Ω' := by
   have hboundary : Ω'.WeakWellFormed D Δ Γ' ∧ Env.AllValidLifetimes Γ' Ω' :=
@@ -199,8 +202,8 @@ theorem EnvSubtype.loop_executionState_preservation {D : BC.DeclCtx} {Δ : TyVar
   exact ⟨hboundary.1, h.closedCycles hs.2⟩
 
 theorem EnvSubtype.loop_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env}
-    (h : EnvSubtype D Δ Γ Ω Ω') (hle : Γ.Le Γ')
+    {Γ Γ' : LLBCA.LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env}
+    (h : EnvSubtype D Δ Γ Ω Ω') (hle : Γ.toLftCtx.Le Γ'.toLftCtx)
     (hlive : Env.AllValidLifetimes Γ' Ω') (hs : ExecutionState D Δ Γ Ω)
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧
@@ -210,7 +213,7 @@ theorem EnvSubtype.loop_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact ⟨Ω'_l, hr, he, h.loop_executionState_preservation hle hlive hs⟩
 
 theorem RawRefine.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env}
     (h : RawRefine D Δ Γ Ω Ω') (hs : ExecutionState D Δ Γ Ω)
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧

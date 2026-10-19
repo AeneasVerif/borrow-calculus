@@ -97,7 +97,7 @@ private theorem source_statement_step
             refine ⟨.abort, Set.mem_singleton _, trivial, ?_⟩
             intro r Ξ' Ω' he
             cases he
-          exact ⟨.abort, .abort rfl rfl, _, hρ, ho, ho, trivial⟩
+          exact ⟨.abort, .abort rfl rfl, _, hρ, ho, ho, trivial, trivial⟩
       | assign he | nop he | «return» he | «break» he | «continue» he | free he
       | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
           cases he
@@ -166,7 +166,7 @@ private theorem source_statement_step
       have hframe : OutcomeFrame Γ₀ E
           (.state .unit (liftContext Γ Ξ σ.applyLft) E') := by
         exact ⟨hout, hv'⟩
-      exact ⟨_, he, SourceResult.of_sim hρ hi hC hn hframe⟩
+      exact ⟨_, he, SourceResult.of_sim hρ hi hC hn hframe rfl⟩
   | free p =>
       obtain ⟨ρ, C, hρ, hsource, htarget, hC⟩ := ht.statement ν₀ imported protectedSymbols
         Ξ Ω_s (E.toBCWithSymbols ν) (.free p) Out hinj₀ himported
@@ -177,9 +177,9 @@ private theorem source_statement_step
           EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E n (.free p) out ∧
           Outcome.Sim D Δ C out ∧
           Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out ∧
-          OutcomeFrame Γ₀ E out by
-        obtain ⟨out, he, hi, hn, hf⟩ := hrun
-        exact ⟨out, he, SourceResult.of_sim hρ hi hC hn hf⟩
+          OutcomeFrame Γ₀ E out ∧ OutcomeGhosts (Γ.ghosts ∩ Γ.live) out by
+        obtain ⟨out, he, hi, hn, hf, hg⟩ := hrun
+        exact ⟨out, he, SourceResult.of_sim hρ hi hC hn hf hg⟩
       cases htarget with
       | free he hacc hdrop hcompat hwr hOut =>
           injection he with hp
@@ -194,7 +194,7 @@ private theorem source_statement_step
                 Set BC.Outcome) := by
             simp only [Set.mem_singleton_iff, himage]
           refine ⟨_, heval, ⟨hinv', ν, hinj, hmem⟩,
-            ⟨ν, hinj, hagree, hmem⟩, ?_, hv'⟩
+            ⟨ν, hinj, hagree, hmem⟩, ⟨?_, hv'⟩, rfl⟩
           rw [hframes]
           exact FrameTransport.refl _
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
@@ -500,7 +500,7 @@ private theorem source_statement_step
       cases n with
       | zero =>
           exact ⟨.outOfFuel, .loopOutOfFuel rfl rfl rfl, _, hρ,
-            trivial, trivial, trivial⟩
+            trivial, trivial, trivial, trivial⟩
       | succ n' =>
           subst protectedSymbols
           have hbsy : blockSymbols b = ∅ := Finset.subset_empty.mp hsymbols
@@ -554,7 +554,7 @@ private theorem source_statement_step
                   | abort => cases hlift
                   | outOfFuel => cases hlift
                   | state r Ξo Eo =>
-                      obtain ⟨ρh, hρh, hisim, ⟨μ, hμ, hag, o, hmem, hrel, hgood⟩, hframe⟩ :=
+                      obtain ⟨ρh, hρh, hisim, ⟨μ, hμ, hag, o, hmem, hrel, hgood⟩, hframe, hghosts⟩ :=
                         hresult₀
                       cases o with
                       | abort => cases hrel
@@ -562,8 +562,7 @@ private theorem source_statement_step
                           obtain ⟨hr', hΞ, hΩ⟩ := hrel
                           subst rs
                           have hΞo : Ξo = liftContext Γ Ξs σ.applyLft :=
-                            LftCtx.ext' hΞ (hebody.ghostsKept (liftContext_ghosts_frozen _ _ _)
-                              _ _ _ rfl).1
+                            LftCtx.ext' hΞ hghosts
                           subst hΞo
                           obtain ⟨hsig', hw', hp'⟩ := hgood r Ξs Ωs rfl
                           cases r with
@@ -635,7 +634,7 @@ private theorem source_statement_step
         obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.mp hτ
         exact value_subst_symbols_empty ht.argsSymbolFree
           (((BC.Values.foldl_symbols_eq_empty τs ∅).mp hs₀.1).2 τ₀ h₀)
-      obtain ⟨out, he, hi, hn, hframe, -⟩ :=
+      obtain ⟨out, he, hi, hn, hframe, -, hghosts⟩ :=
         hcall (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2)
           (protectedSymbols := imported ∪ protectedSymbols)
           hinj hτsym hty hf hcs hinv hv htarget
@@ -646,7 +645,7 @@ private theorem source_statement_step
         | state r Ξ' E' =>
             obtain ⟨ν', hn', ha', hm⟩ := hn
             exact ⟨ν', hn', fun s hs => (ha' s hs).trans (hagree s hs), hm⟩
-      exact ⟨out, he, SourceResult.of_sim hρ hi hC hn₀ hframe⟩
+      exact ⟨out, he, SourceResult.of_sim hρ hi hC hn₀ hframe hghosts⟩
   | callPtr p op αs ops =>
     /- B18 (genuine, blocked by counterexample E9): the simulation of `Eval-CallPtr` fails with
        the current LLBCα rules (E9, `Tests/CallPtrDeadLifetimeArg.lean`, see
@@ -727,15 +726,15 @@ private theorem source_block_step
           simp only [Finset.image_empty, Finset.union_empty] at hroot
           by_cases hunit : out.isUnit
           · obtain ⟨Ξo, Eo, rfl⟩ := hunit
-            obtain ⟨ρh, hρh, hisim, ⟨μ, hμ, hag, o, hmem, hrel, hgood⟩, hframe⟩ := hresult₀
+            obtain ⟨ρh, hρh, hisim, ⟨μ, hμ, hag, o, hmem, hrel, hgood⟩, hframe, hghosts⟩ :=
+              hresult₀
             cases o with
             | abort => cases hrel
             | state r Ξs Ωs =>
                 obtain ⟨hr', hΞ, hΩ⟩ := hrel
                 subst r
                 have hΞo : Ξo = liftContext Γ Ξs σ.applyLft :=
-                  LftCtx.ext' hΞ (hehead.ghostsKept (liftContext_ghosts_frozen _ _ _)
-                    _ _ _ rfl).1
+                  LftCtx.ext' hΞ hghosts
                 subst hΞo
                 obtain ⟨hsig', hw', hp'⟩ := hgood .unit Ξs Ωs rfl
                 have htail₀ := htail _ hmem Ξs Ωs rfl

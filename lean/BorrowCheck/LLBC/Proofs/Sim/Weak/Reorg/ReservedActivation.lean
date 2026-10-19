@@ -19,7 +19,7 @@ private theorem Read.weakActivation_leaf {leaf v : Value} {P : PathElems}
       rw [hleaf e] at hc
       cases hc
 
-theorem identity_links (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+theorem identity_links (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Λ : Finset LoanId) (v : Value) : SequenceLinks D Δ Γ Λ v v := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ReservedRecords.rel_refl _⟩
   · constructor
@@ -40,7 +40,7 @@ theorem identity_links (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   · exact (Subtype.refl (D := D) (Δ := Δ) (Γ := Γ) (Α := ∅) (Λ := Λ) (v := v) rfl).cyclicLinks
 
 theorem Env.activateReserved_identity_weak
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω₂ : Env}
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
     {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
     {current : Value}
@@ -58,7 +58,7 @@ theorem Env.activateReserved_identity_weak
           (.mutBorrow ℓ β₀ β_b f_b_0 f_b current)
       else .mutBorrow ℓ β₀ β_b f_b_0 f_b current) Ω₂) :
     Ω₂.WeakWellFormed D Δ Γ := by
-  have hlinks : SequenceLinks D Δ (LLBCA.LftCtx.ofBC Γ).toLftCtx Ω.loanSet current current :=
+  have hlinks : SequenceLinks D Δ Γ Ω.loanSet current current :=
     identity_links D Δ Γ Ω.loanSet current
   have hlwf := hs.read hloan
   have hbw := hs.read hborrow
@@ -264,7 +264,7 @@ theorem Env.activateReserved_identity_weak
     exact hs.cyclic_reserved_heads hl₀ hb₀ hheads_l hheads_b hwl.2.1 hwb.1 hwb.2.1
 
 theorem Env.activateReserved_weak
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω₂ : Env}
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
     {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value}
     {current returned : Value}

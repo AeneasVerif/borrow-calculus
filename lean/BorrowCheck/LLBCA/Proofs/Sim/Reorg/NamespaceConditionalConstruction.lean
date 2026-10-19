@@ -19,11 +19,11 @@ private def scalarSingleton (lit : BC.Literal.Val) : BC.Value → Prop
   | .ifThenElse _ t f => scalarSingleton lit t ∧ scalarSingleton lit f
   | _ => False
 
-private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {v w : BC.Value} (h : BC.SharedSubtype D Δ Γ v w)
+private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {G : Finset Lifetime} {v w : BC.Value} (h : SharedSubtypeMixed D Δ Γ G v w)
     {lit : BC.Literal.Val} (hw : scalarSingleton lit w) :
     scalarSingleton lit v := by
-  induction h using BC.SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
+  induction h using SharedSubtypeMixed.rec (motive_2 := fun _ _ _ _ _ _ => True) with
   | refl he => exact he ▸ hw
   | transRule h₀ h₁ ih₀ ih₁ => exact ih₀ (ih₁ hw)
   | literalValue hs ht =>
@@ -174,7 +174,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hall := hwf.allLive_of_envRead hread
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd hl).not_live hall.1
-      exact (BC.SharedSubtype.usableMutLoan_not_copy hnotDead hi
+      exact (SharedSubtypeMixed.usableMutLoan_not_copy hnotDead hi
         (.symbolic rfl) (.symbolic rfl rfl)).elim
   | cyclicMutLoan hs hm hi =>
       subst hs
@@ -203,7 +203,7 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hall := hwf.allLive_of_envRead hread
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd hb).not_live hall.1
-      exact (BC.SharedSubtype.usableMutLoan_not_copy hnotDead hi
+      exact (SharedSubtypeMixed.usableMutLoan_not_copy hnotDead hi
         (.symbolic rfl) (.symbolic rfl rfl)).elim
 
 theorem shared_symbolic_singleton_place {D : BC.DeclCtx} {Δ : TyVarCtx}

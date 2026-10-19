@@ -23,13 +23,13 @@ open BorrowCheck.BC (LftCtx)
     checking context; it does not depend on generic ending transport. -/
 theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {τ τ' : BC.Value}
-    (hsub : BC.Subtype D Δ.toBC Γ Α τ τ') :
+    (hsub : SubtypeGhost D Δ Γ Α τ τ') :
     ∀ {Ω : Env} {Λ : Finset LoanId} {v : Value},
       Env.WellFormedAndLive D Δ Γ Ω →
       (v.toBC = τ) →
       Value.AllValidLifetimes Γ v →
       Value.WellFormed D Δ Γ Α v allowDead →
-      v.MutBorrowLinked D Δ Γ.killGhosts Ω →
+      v.MutBorrowLinked D Δ Γ Ω →
       v.SharedBorrowLinked D Δ Γ Ω →
       v.loanSet ⊆ Λ →
       BC.Value.AllValidLifetimes Γ τ' →

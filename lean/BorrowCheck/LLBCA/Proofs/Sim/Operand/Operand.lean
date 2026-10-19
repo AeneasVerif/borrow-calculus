@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Write
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.Moveable
 public import BorrowCheck.BC.Proofs.CopyTransport
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedCopyTransport
 public import BorrowCheck.BC.Proofs.ScalarView
 public import BorrowCheck.BC.Proofs.SymbolsAccess
 public import BorrowCheck.BC.Proofs.SymbolsCompat
@@ -183,7 +184,8 @@ private theorem copy_fnPtr_self {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {ρ : P
   obtain ⟨Α, hwp⟩ := hwf.wellFormed_of_envRead hr
   obtain ⟨n, C, τs', τ', hshape⟩ := hwp.fnPtr_shape
   obtain ⟨-, hvalid⟩ := hwf.allLive_of_envRead hr
-  exact .fnPtr rfl rfl hshape hwp.fnPtr_pin.1 hvalid.1
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hpin, _, _⟩ := hwp
+  exact .fnPtr rfl rfl hshape hpin hvalid.1
 
 private theorem wf_consAnon_fnPtr {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {ρ : Path}
     {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
@@ -437,7 +439,7 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
     rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, _, hs⟩
     · exact (hn (read_shrBorrow_self rfl hzero.2)).elim
     · exact ⟨ρ, hs⟩
-  have hreserved : (Env.consAnon head Ω).ReservedPairs D Δ Γ.killGhosts := by
+  have hreserved : (Env.consAnon head Ω).ReservedPairs D Δ Γ := by
     apply hwf.toWellFormed.reservedPairs.relocate
     · intro π v hid hr
       rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, hp, hsource⟩
@@ -1065,15 +1067,14 @@ private theorem BCValueAllFrozenDeep.allFrozen :
     `BC.Value.AllFrozen` agree clause for clause), and each is used at exactly
     one end of `BC.Subtype.copyable`. -/
 private theorem BC.Copyable.of_subtype {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {Γ : LftCtx} {Α : BC.LftSet}
     {source target : BC.Value}
     (hsourceFrozen : BCValueAllFrozenDeep Γ source)
     (htargetFrozen : target.AllFrozen Γ)
-    (hsub : BC.Subtype D Δ.toBC Γ Α source target)
+    (hsub : SubtypeGhost D Δ Γ Α source target)
     (hcopy : BC.Copyable BC.TyVarCtx.empty target) :
     BC.Copyable BC.TyVarCtx.empty source :=
-  BC.Subtype.copyable frozen_not_dead
-    (fun _ hd => BC.LftCtx.kill_eq_of_dead hd)
+  SubtypeMixed.copyable frozen_not_dead
     (BCValueAllFrozenDeep.allFrozen _ hsourceFrozen) htargetFrozen hsub hcopy
 
 
@@ -1163,18 +1164,18 @@ private theorem BC.Copyable.shrLoan_inv {Δc : BC.TyVarCtx}
     `-MutableLoan-Right` have a target that is not copyable, and
     `-SharedBorrow-Dead-Right` needs a dead lifetime where the target is
     frozen. -/
-private theorem BC.SubtypeTF.alpha_free_of_copyShape
-    {Δ Δc : BC.TyVarCtx} {Γ : BC.LftCtx}
+private theorem SubtypeMixedTF.alpha_free_of_copyShape
+    {Δ : TyVarCtx} {Δc : BC.TyVarCtx} {G : Finset Lifetime} {Γ : LftCtx}
     {Α : BC.LftSet} {μ τ : BC.Value}
-    (h : BC.SubtypeTF D Δ Γ Α μ τ) :
+    (h : SubtypeMixedTF D Δ G Γ Α μ τ) :
     BCCopyShape μ → BC.Copyable Δc τ →
-    BC.Value.AllFrozen Γ τ →
-    ∀ Α' : BC.LftSet, BC.SubtypeTF D Δ Γ Α' μ τ := by
-  apply BC.SubtypeTF.rec (t := h)
+    BC.Value.AllFrozen Γ.toLftCtx τ →
+    ∀ Α' : BC.LftSet, SubtypeMixedTF D Δ G Γ Α' μ τ := by
+  apply SubtypeMixedTF.rec (t := h)
     (motive_1 := fun Γ₀ _ v₀ v₁ _ =>
       BCCopyShape v₀ → BC.Copyable Δc v₁ →
-      BC.Value.AllFrozen Γ₀ v₁ →
-      ∀ Α' : BC.LftSet, BC.SubtypeTF D Δ Γ₀ Α' v₀ v₁)
+      BC.Value.AllFrozen Γ₀.toLftCtx v₁ →
+      ∀ Α' : BC.LftSet, SubtypeMixedTF D Δ G Γ₀ Α' v₀ v₁)
     (motive_2 := fun _ _ _ _ _ => True)
   case literalValue =>
     intro Γ Α v₀ v₁ lit hs ht hshape hcopy hf Α'
@@ -1240,7 +1241,7 @@ private theorem BC.SubtypeTF.alpha_free_of_copyShape
     simp [BCCopyShape] at hshape
   case shrBorrow =>
     intro _ _ _ _ _ _ _ _ he₀ he₁ hge hshared _ _ _ Α'
-    exact BC.SubtypeTF.shrBorrow he₀ he₁ hge hshared
+    exact SubtypeMixedTF.shrBorrow he₀ he₁ hge hshared
   case mutLoan =>
     intro _ _ _ _ _ _ _ _ he₀ _ _ _ _ hshape _ _ _
     subst he₀
@@ -1333,16 +1334,17 @@ private theorem BC.SubtypeTF.alpha_free_of_copyShape
 /-- `Α` is irrelevant when the source is a copied type and the target is
     copyable and frozen (`BC.SubtypeTF.alpha_free_of_copyShape`, transported
     through the enriched trans-free normalizer). -/
-private theorem BC.Subtype.alpha_free_of_copy {Δ Δc : BC.TyVarCtx} {Γ : BC.LftCtx}
+private theorem SubtypeMixed.alpha_free_of_copy {Δ : TyVarCtx} {Δc : BC.TyVarCtx}
+    {Γ : LftCtx} {G : Finset Lifetime}
     {Α : BC.LftSet} {μ τ : BC.Value}
     (hD : D.WellFormed)
-    (h : BC.Subtype D Δ Γ Α μ τ)
-    (hwfμ : BC.Value.WellFormedL D Δ μ) (hlμ : μ.Closed) (hlτ : τ.Closed)
+    (h : SubtypeMixed D Δ Γ G Α μ τ)
+    (hwfμ : BC.Value.WellFormedL D Δ.toBC μ) (hlμ : μ.Closed) (hlτ : τ.Closed)
     (hshape : BCCopyShape μ)
     (hcopy : BC.Copyable Δc τ)
-    (hfrozen : BC.Value.AllFrozen Γ τ) :
-    BC.Subtype D Δ Γ ∅ μ τ :=
-  (BC.SubtypeTF.alpha_free_of_copyShape (h.toTransFreeRec hD hwfμ hlμ hlτ)
+    (hfrozen : BC.Value.AllFrozen Γ.toLftCtx τ) :
+    SubtypeMixed D Δ Γ G ∅ μ τ :=
+  (SubtypeMixedTF.alpha_free_of_copyShape (h.toTransFreeRec hD hwfμ hlμ hlτ)
     hshape hcopy hfrozen ∅).toSubtype
 
 private theorem ToBC.frozenDeep
@@ -1682,7 +1684,7 @@ private theorem wf_consAnon_ifThenElse {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     · cases he
       exact horigin
     · exact ⟨ρ, v, σ₀, σ, hs⟩
-  have pairs : (Env.consAnon (.ifThenElse s b inner τ_i_0 τ) Ω).ReservedPairs D Δ Γ.killGhosts := by
+  have pairs : (Env.consAnon (.ifThenElse s b inner τ_i_0 τ) Ω).ReservedPairs D Δ Γ := by
     apply hwf.toWellFormed.reservedPairs.relocate
     · intro π v ho hr
       obtain ⟨ρ, _, hs⟩ := back (by
@@ -2154,10 +2156,10 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
              read supplies, but a *binding* must be well formed at `∅`. The copy
              type `τ_v'` is shared-loan free and `τ_c` is copyable and frozen, so
              `Α` is inert here. -/
-          have htargetType : HasType D Δ Γ ∅ targetInner τ_c := by
-            simpa only [HasType, htoTarget] using
-              BC.Subtype.alpha_free_of_copy hD
-                (BC.Subtype.trans hback.of_empty_alpha hsub)
+          have htargetType : HasTypeGhost D Δ Γ ∅ targetInner τ_c := by
+            simpa only [HasTypeGhost, HasTypeMixed, htoTarget] using
+              SubtypeMixed.alpha_free_of_copy hD
+                (SubtypeMixed.transRule (SubtypeMixed.of_bc hback.of_empty_alpha) hsub)
                 (htoTarget ▸ htargetInnerWf.toBC)
                 (htoTarget ▸ htargetInnerWf.toBC_closed)
                 (BC.Value.WellFormed.closed _ hwfτc.1)
@@ -2169,11 +2171,11 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
             have hbcSrc := (hwfτc.2 hconstraint).toBC hwfInner
             have htargetVal : targetInner.AllValidLifetimes Γ :=
               htargetInv.allLive (.anon, targetInner) (by simp [Env.consAnon])
-            exact Forgettable.of_toBC hD htargetInnerWf htargetVal htoTarget
-              (BC.Subtype.forgettable_leftRec hD
+            exact transportForgettableBackward hD htargetInnerWf htargetVal htoTarget
+              (SubtypeMixed.forgettable_leftRec hD
                 (htoTarget ▸ htargetInnerWf.toBC)
                 (htoTarget ▸ htargetInnerWf.toBC_closed)
-                hback hbcSrc)
+                (SubtypeMixed.of_bc hback) hbcSrc)
           have htargetWf :
               (Value.var name targetInner).WellFormed D Δ Γ ∅ :=
             ⟨τ_c, hlookup, htargetInnerWf.to_allowDead,
@@ -2362,7 +2364,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
         obtain ⟨Α_o, hwfOut⟩ :=
           hwf.wellFormed_of_envRead hrootLoan
         have hsharedCopied : SharedSubtypeVT D Δ Γ v_l τ :=
-          SharedSubtypeVT.trans hwf.declsWf hwfOut hshared hwt.2.1
+          SharedSubtypeVT.transGhost hwf.declsWf hwfOut hshared hwt.2.1
         exact ⟨copied, hcopy, (by simp only [copied, Value.toBC]; rfl),
             fun hfrozen => by
               rw [hvalue] at hfrozen
@@ -2600,7 +2602,7 @@ private theorem shared_scalar_view {Δ : TyVarCtx} {Γ : LftCtx}
     (h : SharedSubtypeVT D Δ Γ (.lit none lv) (.lit ty)) :
     ty = .val lv.lit ∨ ty = lv.lit.ty := by
   cases h with
-  | lit hv ht hs => cases hv; cases ht; exact hs.literal_view
+  | lit hv ht hs => cases hv; cases ht; exact (hs.toBC_le (BC.Ctx.Le.refl _)).literal_view
   | var hv | tuple hv | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv
   | shrBorrow hv | deadShrBorrow hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | fakeMutLoan hv
@@ -2795,7 +2797,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd hb).not_live hal.1
-      exact (BC.SharedSubtype.usableMutLoan_not_copy hnotDead hs halτ hcp).elim
+      exact (SharedSubtypeMixed.usableMutLoan_not_copy hnotDead hs halτ hcp).elim
   | cyclicResBorrow hv ht hb hm hf hc | activatedResBorrow hv ht hi =>
       subst ht
       cases hcp with
@@ -2825,7 +2827,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | lit hsource htarget =>
           cases hsource
           subst htarget
-          rcases hscalar.literal_view with he | he
+          rcases (hscalar.toBC_le (BC.Ctx.Le.refl _)).literal_view with he | he
           · rw [he]
             exact ⟨.lit none ⟨true, _⟩,
               .literalValue (s := ⟨0⟩) (vis := false) (vis' := false)
@@ -2847,14 +2849,23 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hv
       subst hτv
       obtain ⟨f_d, hf, -⟩ := id hsourceWf
-      obtain ⟨⟨_, _, _, _, hτ'⟩, hsub⟩ := hcp.fnSubView (φ := τ_fn_0) hs
+      obtain ⟨hτ', hsub⟩ : (∃ n C τs τ_o, τ' = BC.Value.fnPtr n C τs τ_o) ∧
+          SharedSubtypeGhost D Δ Γ τ_fn_0 τ' := by
+        cases hcp with
+        | fnPtr hsource htarget =>
+            cases hsource
+            subst htarget
+            exact ⟨⟨_, _, _, _, rfl⟩, hs⟩
+        | lit hsource | var hsource | shrBorrow hsource | tuple hsource | shrLoan hsource
+        | symbolic hsource | ifThenElse hsource => cases hsource
+      obtain ⟨_, _, _, _, hτ'⟩ := hτ'
       have hvalid := (bcCopy_live_frozen hcp).1 Γ halτ
       have hwτ' := hsub.wf_fwd hD hsourceWf.fnPtr_pin_wf
       refine ⟨.fnPtr f τs _ τ_fn_0, .fnPtr rfl rfl hτ' hsub hvalid,
         by simp only [Value.toBC], ?_⟩
       obtain ⟨hτs, -, hval₀⟩ := hal
       have hw : (Value.fnPtr f τs τ' τ_fn_0).WellFormed D Δ Γ ∅ :=
-        (hsourceWf.fnPtr_retype hf hwτ' hsub ⟨_, _, _, _, hτ'⟩).fnPtr_toStrict
+        (hsourceWf.fnPtr_retype hf hwτ' (hsub.toBC_le (BC.Ctx.Le.refl _)) ⟨_, _, _, _, hτ'⟩).fnPtr_toStrict
           hD ⟨hτs, hvalid, hval₀⟩
       have leaf : ∀ {Q r}, Read (Value.fnPtr f τs τ' τ_fn_0) Q r →
           r = .fnPtr f τs τ' τ_fn_0 := by
@@ -3014,7 +3025,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           obtain ⟨Α_o, hwfOut⟩ :=
             hwf.wellFormed_of_envRead hrootLoan
           have hrel' : SharedSubtypeVT D Δ Γ v_l τ :=
-            SharedSubtypeVT.trans hwf.declsWf hwfOut hrel₀ hshared
+            SharedSubtypeVT.transGhost hwf.declsWf hwfOut hrel₀ hshared
           exact ⟨copied, hcopy, (by simp only [copied, Value.toBC]; rfl),
             wf_consAnon_shrBorrow_existing
               hwf hwtCopied halCopied
@@ -3120,7 +3131,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | mutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ := not_dead_of_live_le hal.1 hle
-      exact (BC.SharedSubtype.usableMutLoan_not_copy
+      exact (SharedSubtypeMixed.usableMutLoan_not_copy
         hnotDead hshared halτ hcp).elim
   | @virtualMutLoan _ _ _ α₀ α β v_inner
       τ_f τ_view τ_seq hv hle hmem hshared =>
@@ -3128,7 +3139,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       have hα₀live : BC.LftLive Γ α₀ := by
         simpa [BC.LftLiveOpt] using hal.1
       have hnotDead : ¬ BC.LftDead _ _ := not_dead_of_live_le hα₀live hle
-      exact (BC.SharedSubtype.usableMutLoan_not_copy
+      exact (SharedSubtypeMixed.usableMutLoan_not_copy
         hnotDead hshared halτ hcp).elim
   | cyclicMutLoan hv hmem hshared =>
       /- `SharedSubtype-CyclicMutableLoan` puts no lower bound on the shared

@@ -27,7 +27,7 @@ theorem Value.adt_constructor_image_shared
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
     (hD : D.WellFormed)
     (hw : (Value.adt T n cons αs τs values).WellFormed D Δ Γ Α allow) :
-    BC.SharedSubtype D Δ.toBC Γ
+    SharedSubtypeGhost D Δ Γ
       (.cons T n τs (values.map Value.toBC))
       (Value.adt T n cons αs τs values).toBC := by
   cases cons with
@@ -45,8 +45,9 @@ theorem Value.adt_constructor_image_shared
           intro i hi
           have hiv : i < values.length := by simpa using hi
           simpa only [List.getElem_map] using
-            BC.Subtype.toSharedRec hD (htyped rfl i hiv (by omega))
+            SubtypeMixed.toSharedRec hD (htyped rfl i hiv (by omega))
               (Values.WellFormed.get hvalues i hiv).toBC
+              ((Values.WellFormed.get hvalues i hiv).weak hD).toBC_closed
 
 /-- A latest future through a replicated suffix of a view below the base is below
     every shared supertype of the base. -/
@@ -54,6 +55,17 @@ theorem latestFuture_replicate_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : 
     {b r η : BC.Value} (n : Nat) (hr : BC.SharedSubtype D Δ Γ r b)
     (hb : BC.SharedSubtype D Δ Γ b η) :
     BC.SharedSubtype D Δ Γ (latestFuture b (List.replicate n r)) η := by
+  cases n with
+  | zero => exact hb
+  | succ n =>
+      simp only [List.replicate_succ, latestFuture, latestFuture_repeat_eq]
+      exact .transRule hr hb
+
+/-- `latestFuture_replicate_shared` under `⊢_G ≤ˢ`. -/
+theorem latestFuture_replicate_sharedM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {G : Finset Lifetime} {b r η : BC.Value} (n : Nat) (hr : SharedSubtypeMixed D Δ Γ G r b)
+    (hb : SharedSubtypeMixed D Δ Γ G b η) :
+    SharedSubtypeMixed D Δ Γ G (latestFuture b (List.replicate n r)) η := by
   cases n with
   | zero => exact hb
   | succ n =>
@@ -71,18 +83,21 @@ theorem Value.cyclicSnapshot_cml_shared
     (hw : (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).WellFormed D Δ Γ Α allow)
     (hb : (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).SnapshotBounds D Δ Γ Α bases)
     (hd : BC.LftDead Γ α) (hm : τ_view ∈ τ_f :: τs)
-    (hs : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) η) :
-    BC.SharedSubtype D Δ.toBC Γ
+    (hs : SharedSubtypeGhost D Δ Γ (.mutLoan β τ_view) η) :
+    SharedSubtypeGhost D Δ Γ
       ((Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).cyclicSnapshot bases true A).toBC η := by
   obtain ⟨hbw, hbase⟩ := hb [] vis ℓ Α_c α τ_f τs (.base rfl rfl)
   have hmember := hw.2.2.1.mem_subtype hm
-  have hbase' : BC.Subtype D Δ.toBC Γ Α (bases ℓ) τ_f :=
+  have hbase' : SubtypeGhost D Δ Γ Α (bases ℓ) τ_f :=
     hbase.mono_alpha (Finset.empty_subset Α)
-  have hview := (hbase'.trans hmember).toSharedRec hD hbw
-  have hloan : BC.SharedSubtype D Δ.toBC Γ (bases ℓ) (.mutLoan β τ_view) :=
-    .mutLoanRight rfl rfl (hview.mono (BC.Ctx.Le.kill_self Γ β))
-  have hresult := latestFuture_replicate_shared τs.length
-    ((hb.cmlView (.base rfl rfl)).1.shared Γ) (.transRule hloan hs)
+  have hfcl : τ_f.Closed := hw.2.2.2.1.closed
+  have hview := (SubtypeMixed.transRule hbase' hmember).toSharedRec hD hbw
+    ((hbase'.closed_iff hD).mpr hfcl)
+  have hloan : SharedSubtypeGhost D Δ Γ (bases ℓ) (.mutLoan β τ_view) :=
+    .mutLoanRight rfl rfl (hview.kill_mono β)
+  have hresult := latestFuture_replicate_sharedM τs.length
+    (SharedSubtypeMixed.of_bc ((hb.cmlView (.base rfl rfl)).1.shared (Δ := Δ.toBC) Γ.toLftCtx))
+    (.transRule hloan hs)
   cases vis with
   | false =>
       simpa only [Value.cyclicSnapshot, Value.toBC] using hresult
@@ -99,11 +114,11 @@ private theorem Value.cyclicSnapshot_cml_observed
     (hw : (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).WellFormed D Δ Γ Α allow)
     (hb : (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).SnapshotBounds D Δ Γ Α bases)
     (ho : τ₀.ObservationHead) (hl : τ₀.AllValidLifetimes Γ)
-    (himage : BC.SharedSubtype D Δ.toBC Γ
+    (himage : SharedSubtypeGhost D Δ Γ
       (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).toBC τ₀)
     (hm : τ_view ∈ τ_f :: τs)
-    (hs : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) η) :
-    BC.SharedSubtype D Δ.toBC Γ
+    (hs : SharedSubtypeGhost D Δ Γ (.mutLoan β τ_view) η) :
+    SharedSubtypeGhost D Δ Γ
       ((Value.cyclicMutLoan vis ℓ Α_c α τ_f τs).cyclicSnapshot bases true A).toBC η := by
   have hd : BC.LftDead Γ α := by
     cases vis with
@@ -127,7 +142,7 @@ private theorem SharedSubtypeVT.pendingBorrow_initial_currentSim
     (hγ : BC.LftLive Γ γ)
     (h : SharedSubtypeVT D Δ Γ (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f)
       (.resBorrow reservation promise (some γ) future)) :
-    BC.SharedSubtype D Δ.toBC Γ p promise := by
+    SharedSubtypeGhost D Δ Γ p promise := by
   cases h with
   | resBorrow he hα hβ hm hf hs =>
       cases he
@@ -159,7 +174,7 @@ private theorem SharedSubtypeVT.cyclicBorrow_live_currentSim
     (hw : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).WellFormed D Δ Γ Α allow)
     (h : SharedSubtypeVT D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts)
       (.mutBorrow (some γ) promise current)) :
-    BC.SharedSubtype D Δ.toBC Γ p current := by
+    SharedSubtypeGhost D Δ Γ p current := by
   cases h with
   | cyclicResBorrow he ht hβ hm hf hs =>
       cases he
@@ -179,9 +194,9 @@ private theorem SharedSubtypeVT.cyclicBorrow_live_currentSim
   | ifThenElseTrue he | ifThenElseFalse he | fnPtr he => cases he
 
 private theorem SharedReservedRoot.not_observation
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
     {observe : Bool} {observer : Option Lifetime} {current τ : BC.Value}
-    (hr : SharedReservedRoot D Δ Γ observe observer current τ)
+    (hr : SharedReservedRoot D Δ Γ G observe observer current τ)
     (ho : τ.ObservationHead) (hl : τ.AllValidLifetimes Γ) : False := by
   cases τ with
   | symbolic | ifThenElse => cases ho
@@ -194,16 +209,16 @@ private theorem SharedReservedRoot.not_observation
   | lit | var | mutLoan | shrLoan | resLoan | resBorrow | bot | fnPtr => cases ho
 
 private theorem Value.cyclicSnapshot_arb_shared
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {bases : SnapTable} {A : BC.LftSet} {α β : Option Lifetime} {γ : Lifetime}
     {p f promise old current : BC.Value} {child : Value}
-    (herase : ∀ F x y, BC.SnapErasure D Γ F x (bases.erase F x y))
-    (hsource : BC.SharedSubtype D Δ.toBC Γ
+    (herase : ∀ F x y, BC.SnapErasure D Γ.toLftCtx F x (bases.erase F x y))
+    (hsource : SharedSubtypeGhost D Δ Γ
       (Value.activatedResBorrow α p β f child).toBC (.mutBorrow (some γ) promise old))
-    (hchild : BC.SharedSubtype D Δ.toBC Γ
+    (hchild : SharedSubtypeGhost D Δ Γ
       (child.cyclicSnapshot bases true A).toBC (.mutBorrow (some γ) promise current))
     (hγ : ¬ BC.LftDead Γ (some γ)) :
-    BC.SharedSubtype D Δ.toBC Γ
+    SharedSubtypeGhost D Δ Γ
       ((Value.activatedResBorrow α p β f child).cyclicSnapshot bases true A).toBC
       (.mutBorrow (some γ) promise current) := by
   simp only [Value.toBC] at hsource
@@ -215,19 +230,19 @@ private theorem Value.cyclicSnapshot_arb_shared
       simp only [Value.cyclicSnapshot, Value.toBC, Bool.true_and, Option.isSome_some,
         ↓reduceIte, hcurrent, Option.map_some, Option.getD_some]
       exact .transRule (.resBorrowActivate rfl rfl hα)
-        (.mutBorrow rfl rfl hβ hp (.transRule ((herase _ _ _).shared (Δ := Δ.toBC) Γ) hbelow))
+        (.mutBorrow rfl rfl hβ hp (.transRule (SharedSubtypeMixed.of_bc ((herase _ _ _).shared (Δ := Δ.toBC) Γ.toLftCtx)) hbelow))
 
 private theorem Value.cyclicSnapshot_arb_reserved
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {bases : SnapTable} {A : BC.LftSet} {α β : Option Lifetime}
     {reservation : Option Lifetime} {observer : Lifetime} {p f old future current : BC.Value} {child : Value}
-    (herase : ∀ F x y, BC.SnapErasure D Γ F x (bases.erase F x y))
-    (hsource : BC.SharedSubtype D Δ.toBC Γ
+    (herase : ∀ F x y, BC.SnapErasure D Γ.toLftCtx F x (bases.erase F x y))
+    (hsource : SharedSubtypeGhost D Δ Γ
       (Value.activatedResBorrow α p β f child).toBC (.resBorrow reservation old (some observer) future))
-    (hchild : BC.SharedSubtype D Δ.toBC Γ
+    (hchild : SharedSubtypeGhost D Δ Γ
       (child.cyclicSnapshot bases true A).toBC (.mutBorrow (some observer) future current))
     (hl : BC.LftLive Γ observer) :
-    BC.SharedSubtype D Δ.toBC Γ
+    SharedSubtypeGhost D Δ Γ
       ((Value.activatedResBorrow α p β f child).cyclicSnapshot bases true A).toBC
       (.resBorrow reservation current (some observer) future) := by
   simp only [Value.toBC] at hsource
@@ -239,7 +254,7 @@ private theorem Value.cyclicSnapshot_arb_reserved
       simp only [Value.cyclicSnapshot, Value.toBC, Bool.true_and, Option.isSome_some,
         ↓reduceIte, hc, Option.map_some, Option.getD_some]
       exact .resBorrow rfl rfl hα hβ
-        (.transRule ((herase _ _ _).shared (Δ := Δ.toBC) Γ) hcurrent) hf
+        (.transRule (SharedSubtypeMixed.of_bc ((herase _ _ _).shared (Δ := Δ.toBC) Γ.toLftCtx)) hcurrent) hf
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 800000 in
@@ -253,9 +268,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
     (hD : D.WellFormed)
     (hw : v.WellFormed D Δ Γ Α allow) (hv : v.AllValidLifetimes Γ)
     (hl : τ₀.AllValidLifetimes Γ) (hlc : τ₀.Closed) (hb : v.SnapshotBounds D Δ Γ Α bases)
-    (himage : BC.SharedSubtype D Δ.toBC Γ v.toBC τ₀)
+    (himage : SharedSubtypeGhost D Δ Γ v.toBC τ₀)
     (hs : SharedSubtypeVT D Δ Γ v η) (hcf : BC.ConstructorRefines D τ₀ η) :
-    BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true Α).toBC η := by
+    SharedSubtypeGhost D Δ Γ (v.cyclicSnapshot bases true Α).toBC η := by
   have hctx := hb.ctx
   obtain ⟨Γ, g, hg⟩ := Γ
   simp only at hctx
@@ -266,23 +281,23 @@ theorem Value.cyclicSnapshot_constructor_reflection
   · subst η
     have hsw := v.cyclicSnapshot_wellFormed true hD hw.to_allowDead hb (fun _ => rfl)
     have hsr := v.cyclicSnapshot_repr true hD hw hb
-    exact BC.SharedSubtype.transRule (hsr.toBC_sharedSubtype hD hw hsw) himage
+    exact SharedSubtypeMixed.transRule (hsr.toBC_sharedSubtype hD hw hsw) himage
   · have transparent {e : PathElem} {child : Value}
         (ho : τ₀.ObservationHead) (hr : v.preparationChild = some (e, child))
         (hc : SharedSubtypeVT D Δ ⟨bases.ctx, g, hg⟩ child η) :
-        BC.SharedSubtype D Δ.toBC bases.ctx (v.cyclicSnapshot bases true Α).toBC η := by
+        SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg⟩ (v.cyclicSnapshot bases true Α).toBC η := by
       have hread := Value.preparationChild_read hr
       have hsize := Value.preparationChild_size hr
       have hcw := hw.read_at hread
       obtain ⟨hci, hparent⟩ :=
-        Value.preparationChild_image hw hv ho hl hr himage
+        Value.preparationChild_imageM hw hv ho hl hr himage
       exact hparent η
         (Value.cyclicSnapshot_constructor_reflection hD hcw (hv.read hread) hl hlc
           (hb.subread hread) hci hc hcf)
     have reflect_arl {α β : Option Lifetime} {p c f : BC.Value} {child : Value}
         (he : v = .activatedResLoan α p c β f child)
         (ho : τ₀.ObservationHead) (hc : SharedSubtypeVT D Δ ⟨bases.ctx, g, hg⟩ child η) :
-        BC.SharedSubtype D Δ.toBC bases.ctx (v.cyclicSnapshot bases true Α).toBC η := by
+        SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg⟩ (v.cyclicSnapshot bases true Α).toBC η := by
       subst v
       simp only [Value.toBC] at himage
       cases β with
@@ -291,7 +306,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | none =>
           have hhead := hw.2.1
           rw [BC.Value.WellFormed.resLoan_iff] at hhead
-          have hi : BC.SharedSubtype D Δ.toBC bases.ctx child.toBC τ₀ :=
+          have hi : SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg⟩ child.toBC τ₀ :=
             .transRule (hw.2.2.2.toSharedRec hD hw.2.2.1.toBC)
               (.transRule (.resLoanDeadRight rfl rfl hw.1 hhead.1
                 (hhead.1.symm.trans hhead.2.1)) himage)
@@ -308,7 +323,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           simp only [Value.cyclicSnapshot, Value.toBC, Bool.true_and, Option.isNone, ↓reduceIte]
           exact .transRule (.resLoanActivate rfl rfl hw.1 hhead'.1
             (hhead'.1.symm.trans hhead'.2.1)) (.mutLoanDeadLeft rfl rfl .empty
-              (.transRule ((hb.erase _ _ _).shared (Δ := Δ.toBC) _) hchild))
+              (.transRule (SharedSubtypeMixed.of_bc ((hb.erase _ _ _).shared (Δ := Δ.toBC) bases.ctx)) hchild))
     have reflect_cons {T : String} {n : Nat}
         {τs olds news : List BC.Value}
         (hη : η = .cons T n τs news)
@@ -321,16 +336,16 @@ theorem Value.cyclicSnapshot_constructor_reflection
         (hbound : ∀ {αv : Option (List (Option Lifetime))} {τv : List BC.Value}
           {values : List Value} {cons : Bool},
           v = .adt T n cons αv τv values →
-          BC.SharedSubtype D Δ.toBC bases.ctx (.cons T n τv (values.map Value.toBC))
+          SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg⟩ (.cons T n τv (values.map Value.toBC))
             (.cons T n τs olds)) :
-        BC.SharedSubtype D Δ.toBC bases.ctx (v.cyclicSnapshot bases true Α).toBC η := by
+        SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg⟩ (v.cyclicSnapshot bases true Α).toBC η := by
       subst η
       cases hs with
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
-          exact (Value.no_opaque_observation hw hv ho hl himage).elim
+          exact (Value.no_opaque_observationM hw hv ho hl himage).elim
       | activatedResLoanSkip he hc =>
           exact reflect_arl he ho hc
       | activatedResBorrowSkip he hc =>
@@ -344,8 +359,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
           cases ht
           rename_i flag αv τv values
           have hci := Value.adt_constructor_image_shared hD hw
-          have hciw := (hci.wellFormedL_iff hD).mpr hw.toBC
           have hcicl := (hci.closed_iff hD).mpr hvcl
+          have hciw := (hci.wellFormedL_iff hD hcicl).mpr hw.toBC
           have hold := hbound rfl
           have holdlive : (BC.Value.cons T n τs olds).AllValidLifetimes bases.ctx :=
             BC.Value.AllValidLifetimes.ofUnfoldStep hlold
@@ -362,7 +377,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           have hiOld : i < olds.length := by omega
           have hread : Read (.adt T n flag αv τv values) [.field i] values[i] :=
             .fieldAdt rfl (List.getElem?_eq_getElem hiValue) rfl (.base rfl rfl)
-          have himg : BC.SharedSubtype D Δ.toBC bases.ctx values[i].toBC olds[i] := by
+          have himg : SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg⟩ values[i].toBC olds[i] := by
             have hfield := holdfields i (by simpa using hiValue)
             rw [List.getElem_map] at hfield
             exact hfield
@@ -377,7 +392,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           rw [hb.decls] at hreal
           rw [List.getElem_map, SnapTable.realizeFields_getElem,
             Values.cyclicSnapshot_get bases true Α values i hiValue]
-          exact .transRule (hreal.toBC_shared Δ.toBC bases.ctx) hresult
+          exact .transRule (SharedSubtypeMixed.of_bc (hreal.toBC_shared Δ.toBC bases.ctx)) hresult
       | virtualMutLoanSkip he hc
       | fakeMutLoanSkip he hc | botEnter he hc | shrLoanLeft he hc =>
           subst v
@@ -387,7 +402,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           exact Value.cyclicSnapshot_cml_observed hD hw hb ho hl himage hm hc
       | mutLoan he hle hm hc | virtualMutLoan he hle hm hc =>
           subst v
-          exact (Value.no_opaque_observation hw hv ho hl himage).elim
+          exact (Value.no_opaque_observationM hw hv ho hl himage).elim
       | lit he ht => cases ht
       | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
       | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot
@@ -404,7 +419,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
-          exact (Value.no_opaque_observation hw hv ho hl himage).elim
+          exact (Value.no_opaque_observationM hw hv ho hl himage).elim
       | activatedResLoanSkip he hc =>
           exact reflect_arl he ho hc
       | activatedResBorrowSkip he hc =>
@@ -437,7 +452,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           exact Value.cyclicSnapshot_cml_observed hD hw hb ho hl himage hm hc
       | mutLoan he hle hm hc | virtualMutLoan he hle hm hc =>
           subst v
-          exact (Value.no_opaque_observation hw hv ho hl himage).elim
+          exact (Value.no_opaque_observationM hw hv ho hl himage).elim
       | lit he ht => cases ht
       | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
       | deadShrBorrow | fakeMutLoan | shrLoan | botBot | adt | cons | bot
@@ -458,14 +473,14 @@ theorem Value.cyclicSnapshot_constructor_reflection
           cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
-          exact (Value.no_opaque_observation hw hv ho hl himage).elim
+          exact (Value.no_opaque_observationM hw hv ho hl himage).elim
       | activatedResLoanSkip he hc =>
           exact reflect_arl he ho hc
       | activatedResBorrowSkip he hc =>
           subst v
           have himage' := himage
           simp only [Value.toBC] at himage'
-          have hi := BC.SharedSubtype.transRule (hw.2.2.toSharedRec hD hw.2.1.toBC)
+          have hi := SharedSubtypeMixed.transRule (hw.2.2.toSharedRec hD hw.2.1.toBC)
             (.transRule (.resBorrowRight rfl rfl) himage')
           have hchild := Value.cyclicSnapshot_constructor_reflection hD hw.2.1 hv.2.2.1
             hl hlc (hb.subread (.activatedResBorrow rfl rfl (.base rfl rfl))) hi hc hcfWhole
@@ -483,7 +498,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           have hbase := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.1.toL
           simp only [Value.cyclicSnapshot, ↓reduceIte, Value.toBC]
           exact .mutBorrow (β := some α) rfl rfl (by simpa only [BC.LftVar.toFree?_monadLift, toFree?_some_free] using hcurrent) hpromise
-            (latestFuture_replicate_shared _ ((hb.crb (.base rfl rfl)).1.shared bases.ctx)
+            (latestFuture_replicate_sharedM _ (SharedSubtypeMixed.of_bc ((hb.crb (.base rfl rfl)).1.shared (Δ := Δ.toBC) bases.ctx))
               (.transRule hbase hc))
       | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowRight =>
           simp_all only [reduceCtorEq]
@@ -514,7 +529,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | mutLoan he hle hm hc | virtualMutLoan he hle hm hc
       | cyclicMutBorrow he ht hge hp hc | deadMutBorrow he ht hge hp hc =>
           subst v
-          exact (Value.no_opaque_observation hw hv ho hl himage).elim
+          exact (Value.no_opaque_observationM hw hv ho hl himage).elim
       | lit he ht => cases ht
       | var | tuple | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box
       | botBot | adt | cons | bot | mutLoanRight | shrLoanRight =>
@@ -530,7 +545,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
-          exact (Value.no_opaque_observation hw hv ho hl himage).elim
+          exact (Value.no_opaque_observationM hw hv ho hl himage).elim
       | activatedResLoanSkip he hc =>
           exact reflect_arl he ho hc
       | activatedResBorrowSkip he hc =>
@@ -560,7 +575,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           exact Value.cyclicSnapshot_cml_observed hD hw hb ho hl himage hm hc
       | mutLoan he hle hm hc | virtualMutLoan he hle hm hc | deadShrBorrow he ht hge hc =>
           subst v
-          exact (Value.no_opaque_observation hw hv ho hl himage).elim
+          exact (Value.no_opaque_observationM hw hv ho hl himage).elim
       | lit he ht => cases ht
       | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | fakeMutLoan | shrLoan
       | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight =>
@@ -568,20 +583,20 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | fnPtr he ht => cases ht
     case h_4 =>
       rename_i old new
-      have hi := BC.SharedSubtype.transRule himage
-        (BC.SharedSubtype.mutLoanDeadLeft (α := none) rfl rfl (.empty) (.refl rfl))
-      have hv' := SharedSubtypeVT.trans hD hw hs
-        (BC.SharedSubtype.mutLoanDeadLeft (α := none) rfl rfl (.empty) (.refl rfl))
+      have hi := SharedSubtypeMixed.transRule himage
+        (SharedSubtypeMixed.mutLoanDeadLeft (α := none) rfl rfl (.empty) (.refl rfl))
+      have hv' := SharedSubtypeVT.transGhost hD hw hs
+        (SharedSubtypeMixed.mutLoanDeadLeft (α := none) rfl rfl (.empty) (.refl rfl))
       have hr := Value.cyclicSnapshot_constructor_reflection hD hw hv hl.unfoldStep.2 hlc.2 hb hi hv' hcf
-      exact .mutLoanRight (α := none) rfl rfl (hr.mono (BC.Ctx.Le.kill_self bases.ctx none))
+      exact .mutLoanRight (α := none) rfl rfl (by rw [LLBCA.LftCtx.kill_none]; exact hr)
     case h_5 =>
       obtain ⟨rfl, hcf⟩ := hcf
       rename_i old α new
       obtain ⟨a₀, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hlc.1
-      have hi := BC.SharedSubtype.transRule himage
-        (BC.SharedSubtype.shrLoanLeft rfl rfl (.refl rfl))
-      have hv' := SharedSubtypeVT.trans hD hw hs
-        (BC.SharedSubtype.shrLoanLeft rfl rfl (.refl rfl))
+      have hi := SharedSubtypeMixed.transRule himage
+        (SharedSubtypeMixed.shrLoanLeft rfl rfl (.refl rfl))
+      have hv' := SharedSubtypeVT.transGhost hD hw hs
+        (SharedSubtypeMixed.shrLoanLeft rfl rfl (.refl rfl))
       have hr := Value.cyclicSnapshot_constructor_reflection hD hw hv hl.unfoldStep.2 hlc.2 hb hi hv' hcf
       exact .shrLoanRight rfl rfl hr
     case h_6 =>
@@ -593,7 +608,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
           subst v
-          exact (Value.no_opaque_observation hw hv ho hl himage).elim
+          exact (Value.no_opaque_observationM hw hv ho hl himage).elim
       | activatedResLoanSkip he hc =>
           exact reflect_arl he ho hc
       | activatedResBorrowSkip he hc =>
@@ -619,7 +634,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           have hiOld : i < olds.length := by omega
           have hread : Read (.tuple values) [.field i] values[i] :=
             .fieldTuple rfl (List.getElem?_eq_getElem hiValue) rfl (.base rfl rfl)
-          have himg : BC.SharedSubtype D Δ.toBC bases.ctx values[i].toBC olds[i] := by
+          have himg : SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg⟩ values[i].toBC olds[i] := by
             have hfield := holdfields i (by simpa using hiValue)
             rw [List.getElem_map] at hfield
             exact hfield
@@ -641,7 +656,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           exact Value.cyclicSnapshot_cml_observed hD hw hb ho hl himage hm hc
       | mutLoan he hle hm hc | virtualMutLoan he hle hm hc =>
           subst v
-          exact (Value.no_opaque_observation hw hv ho hl himage).elim
+          exact (Value.no_opaque_observationM hw hv ho hl himage).elim
       | lit he ht => cases ht
       | var | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
       | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons | bot
@@ -672,8 +687,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
       intro αv τv values flag he
       subst v
       have hci := Value.adt_constructor_image_shared hD hw
-      have hciw := (hci.wellFormedL_iff hD).mpr hw.toBC
-      exact (BC.SharedSubtype.transRule hci himage).constructor_target hD hT hciw
+      have hciw := (hci.wellFormedL_iff hD ((hci.closed_iff hD).mpr hvcl)).mpr hw.toBC
+      exact (SharedSubtypeMixed.transRule hci himage).constructor_target hD hT hciw
         ((hci.closed_iff hD).mpr hvcl)
     case h_9 =>
       obtain ⟨rfl, rfl, rfl, hcf⟩ := hcf
@@ -689,20 +704,20 @@ theorem Value.cyclicSnapshot_constructor_reflection
       have hNewDrop :=
         (BC.InitialLoanPath.resLoan (Γ := bases.ctx) (β := none) rfl .empty
           (.refl rfl)).toSharedRec hnw
-      have hi := BC.SharedSubtype.transRule himage hOldDrop
+      have hi := SharedSubtypeMixed.transRule himage (SharedSubtypeMixed.of_bc hOldDrop)
       have hv' := SharedSubtypeVT.trans hD hw hs hNewDrop
       have hnew := Value.cyclicSnapshot_constructor_reflection hD hw hv hl.unfoldStep.2.2.2.2 hlc.2.2.2.2
         hb hi hv' hcf
       have hsw := v.cyclicSnapshot_wellFormed true hD hw.to_allowDead hb (fun _ => rfl)
       have hsr := v.cyclicSnapshot_repr true hD hw hb
       have hdecr := hsr.toBC_sharedSubtype hD hw hsw
-      have hold := BC.SharedSubtype.transRule hdecr himage
+      have hold := SharedSubtypeMixed.transRule hdecr himage
       obtain ⟨f, hp, hf, rebuild⟩ := hold.resLoan_future_lensRec hD hsw.toBC hiw hl
-      have hcurrent := hcf.project_loan_pathRec hD (BC.Value.WellFormedV.resLoan_iff.mp hiw).2.2.2.2.1
+      have hcurrent := hcf.project_loan_pathM hD (BC.Value.WellFormedV.resLoan_iff.mp hiw).2.2.2.2.1
         hl.unfoldStep.2.2.2.2 hp
         ⟨(hsw.weak hD).toBC_closed, hsw.toBC⟩ hf hnew
-      exact rebuild new (hcf.sharedSubtypeRec hD (BC.Value.WellFormedV.resLoan_iff.mp hiw).2.2.2.2.1)
-        hcurrent
+      exact rebuild new (SharedSubtypeMixed.of_bc
+        (hcf.sharedSubtypeRec hD (BC.Value.WellFormedV.resLoan_iff.mp hiw).2.2.2.2.1)) hcurrent
     case h_10 =>
       obtain ⟨rfl, rfl, rfl, hcf⟩ := hcf
       rename_i old α new β f
@@ -718,8 +733,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
         cases a₀ with
         | none => simp [BC.LftVar.ofOpt]
         | some a => simp only [BC.LftVar.ofOpt, Option.map_some, Option.some.sizeOf_spec]; omega
-      by_cases hmutable : BC.SharedSubtype D Δ.toBC bases.ctx v.toBC (.mutBorrow (some β) f old)
-      · have hold := SharedSubtypeVT.trans hD hw (hw.shared_toBC hD) hmutable
+      by_cases hmutable : SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg⟩ v.toBC (.mutBorrow (some β) f old)
+      · have hold := SharedSubtypeVT.transGhost hD hw (hw.shared_toBC hD) hmutable
         have hlold : (BC.Value.mutBorrow (some β) f old).AllValidLifetimes bases.ctx :=
           (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2, hl.unfoldStep.2.2.1⟩)
         have hview := SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hw hv hold hlold hnewLive hs
@@ -750,10 +765,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
                   (BC.LftLiveOptV_free.mp hl.unfoldStep.2.1)
                 simp only [Value.cyclicSnapshot, Value.toBC, ↓reduceIte]
                 exact .resBorrow rfl rfl hα hβ
-                  (latestFuture_replicate_shared _
-                    ((hb.rb (.base rfl rfl)).1.shared bases.ctx) hnew) hf
+                  (latestFuture_replicate_sharedM _
+                    (SharedSubtypeMixed.of_bc ((hb.rb (.base rfl rfl)).1.shared (Δ := Δ.toBC) bases.ctx)) hnew) hf
         | cyclicResBorrow ℓ Α_c b₀ b future₀ future p ts =>
-            have hnew : BC.SharedSubtype D Δ.toBC bases.ctx p new := by
+            have hnew : SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg⟩ p new := by
               cases hs with
               | symbolicElim he | symbolicSubtype he | ifThenElseTrue he | ifThenElseFalse he => cases he
               | resBorrowRight ht hi =>
@@ -777,16 +792,17 @@ theorem Value.cyclicSnapshot_constructor_reflection
             obtain ⟨hβ, hf, hp⟩ := himage.mutBorrow_resBorrow_components (BC.LftLiveOptV_free.mp hl.unfoldStep.2.1)
             simp only [Value.cyclicSnapshot, Value.toBC, ↓reduceIte]
             exact .transRule (.mutBorrow rfl rfl hβ hf
-              (latestFuture_replicate_shared _ ((hb.crb (.base rfl rfl)).1.shared bases.ctx) hnew))
+              (latestFuture_replicate_sharedM _ (SharedSubtypeMixed.of_bc ((hb.crb (.base rfl rfl)).1.shared (Δ := Δ.toBC) bases.ctx)) hnew))
               (.transRule (.resBorrowRight (α := none) (β := some β) rfl rfl)
                 (.resBorrow (α := none) (α' := a₀) (β := some β) (β' := some β) rfl rfl
                   (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
         | cyclicMutLoan vis ℓ Α_c a future ts =>
             have hnew := hs.cml_constructor_base rfl hw hD hnewLive trivial
             obtain ⟨hbaseW, hbase⟩ := hb [] vis ℓ Α_c a future ts (.base rfl rfl)
-            have hresult := latestFuture_replicate_shared ts.length
-              ((hb.cmlView (.base rfl rfl)).1.shared bases.ctx)
-              (BC.SharedSubtype.transRule (hbase.toSharedRec hD hbaseW) hnew)
+            have hresult := latestFuture_replicate_sharedM ts.length
+              (SharedSubtypeMixed.of_bc ((hb.cmlView (.base rfl rfl)).1.shared (Δ := Δ.toBC) bases.ctx))
+              (SharedSubtypeMixed.transRule (hbase.toSharedRec hD hbaseW
+                ((hbase.closed_iff hD).mpr hw.2.2.2.1.closed)) hnew)
             cases vis with
             | false =>
                 simpa only [Value.cyclicSnapshot, Value.toBC] using hresult
@@ -804,7 +820,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
               | none => exact ((BC.LftDead.empty.leDead hβ).not_live (BC.LftLiveOptV_free.mp hl.unfoldStep.2.1)).elim
               | some b => exact hv.2.1
             have hchild := hs.activatedBorrow_reserved_current hD hw hv hbLive hnewLive
-            have hi : BC.SharedSubtype D Δ.toBC bases.ctx child.toBC
+            have hi : SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg⟩ child.toBC
                 (.mutBorrow (some β) f old) :=
               .transRule (hw.2.2.toSharedRec hD hw.2.1.toBC) (.mutBorrow rfl rfl hβ hf hp)
             have hctor : BC.ConstructorRefines D (.mutBorrow (some β) f old) (.mutBorrow (some β) f new) := by
@@ -826,7 +842,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
             | none =>
                 have hh := hw.2.1
                 rw [BC.Value.WellFormed.resLoan_iff] at hh
-                have hi : BC.SharedSubtype D Δ.toBC bases.ctx child.toBC
+                have hi : SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg⟩ child.toBC
                     (.resBorrow (a₀ >>= fun x => pure (BC.LftVar.free x)) old (some β) f) :=
                   .transRule (hw.2.2.2.toSharedRec hD hw.2.2.1.toBC)
                     (.transRule (.resLoanDeadRight rfl rfl hw.1 hh.1 (hh.1.symm.trans hh.2.1)) himg)
@@ -843,12 +859,12 @@ theorem Value.cyclicSnapshot_constructor_reflection
                 simp only [Value.cyclicSnapshot, Value.toBC, Bool.true_and, Option.isNone, ↓reduceIte]
                 exact .transRule (.resLoanActivate rfl rfl hw.1 hh'.1 (hh'.1.symm.trans hh'.2.1))
                   (.mutLoanDeadLeft rfl rfl .empty
-                    (.transRule ((hb.erase _ _ _).shared (Δ := Δ.toBC) _) hresult))
+                    (.transRule (SharedSubtypeMixed.of_bc ((hb.erase _ _ _).shared (Δ := Δ.toBC) bases.ctx)) hresult))
         | fakeMutLoan a child =>
             have himg := himage
             simp only [Value.toBC] at himg
             have hd := himg.mutLoan_to_resBorrow_dead (BC.LftLiveOptV_free.mp hl.unfoldStep.2.1)
-            have hi : BC.SharedSubtype D Δ.toBC bases.ctx child.toBC
+            have hi : SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg⟩ child.toBC
                 (.resBorrow (a₀ >>= fun x => pure (BC.LftVar.free x)) old (some β) f) :=
               .transRule (.mutLoanRight rfl rfl (.refl rfl)) himg
             have hchild := hs.constructor_child rfl hw hv hnewLive trivial
@@ -858,7 +874,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
             exact .mutLoanDeadLeft rfl rfl hd hresult
         | shrLoan vis ℓ a child =>
             have hchild := hs.constructor_child rfl hw hv hnewLive trivial
-            have hi : BC.SharedSubtype D Δ.toBC bases.ctx child.toBC
+            have hi : SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg⟩ child.toBC
                 (.resBorrow (a₀ >>= fun x => pure (BC.LftVar.free x)) old (some β) f) := by
               cases vis with
               | false => simpa only [Value.toBC] using himage

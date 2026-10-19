@@ -1262,7 +1262,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               · exact EnvRead.base
                   (consAnon_lookup_zero _ _)
                   (Read.base rfl rfl)
-              · exact ⟨rfl, BC.Subtype.refl rfl⟩
+              · exact ⟨rfl, SubtypeMixed.refl rfl⟩
             · obtain ⟨source_b, α_b₀, α_b, τ_b₀, τ_b,
                 current, hborrowSource,
                 hrelated⟩ := hwf.mlToMb hloanSource
@@ -1294,7 +1294,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                   (EnvRead.base
                     (Env.lookup_update_self hlook)
                     (Write.readback hwriteValue))
-              · exact ⟨rfl, BC.Subtype.refl rfl⟩
+              · exact ⟨rfl, SubtypeMixed.refl rfl⟩
             · obtain ⟨source_l, vis, α_l₀, α_l, τ_f, τs,
                 hloanSource, hrelated⟩ :=
                 hwf.mbToMl hborrowSource

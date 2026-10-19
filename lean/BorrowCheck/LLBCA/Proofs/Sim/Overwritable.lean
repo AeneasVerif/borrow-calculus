@@ -9,9 +9,11 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelectedCycles
 
 namespace BorrowCheck.LLBCA
 
-private theorem bc_forgettable_mutLoan_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {α : Option BC.Lifetime} {τ : BC.Value}
-    (h : BC.Forgettable D Δ Γ Α false (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) τ)) :
+private theorem bc_forgettable_mutLoan_dead {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {G : Finset BC.Lifetime} {Α : BC.LftSet} {α : Option BC.Lifetime}
+    {τ : BC.Value}
+    (h : ForgettableMixed D Δ Γ G Α false
+      (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) τ)) :
     BC.LftDead Γ α := by
   cases h with
   | resLoan he | resBorrow he => cases he
@@ -61,13 +63,13 @@ theorem Forgettable.overwritable_of_wellFormed
         | cyclicResLoan hv hf =>
             subst hv
             exact ((bc_forgettable_mutLoan_dead hf).not_live hal.2.1).elim
-        | @activatedResLoan _ _ source inner α β p c f hv hf hi =>
+        | @activatedResLoan _ _ _ source inner α β p c f hv hf hi =>
             subst hv
             have hread : Read (.activatedResLoan α p c β f inner) _ inner :=
               .activatedResLoan rfl rfl (.base rfl rfl)
             exact .activatedResLoan rfl (ih (by simp at hsize; omega)
               hwf.2.2.1 hal.2.2.1 (hc.read_without_cycle hread (by simp)) (hr.append hread) hi)
-        | @activatedResBorrow _ _ source inner α β p f hv hf hi =>
+        | @activatedResBorrow _ _ _ source inner α β p f hv hf hi =>
             subst hv
             have hread : Read (.activatedResBorrow α p β f inner) _ inner :=
               .activatedResBorrow rfl rfl (.base rfl rfl)
@@ -86,7 +88,7 @@ theorem Forgettable.overwritable_of_wellFormed
         | lit hv =>
             subst hv
             exact .lit rfl
-        | @ifThenElse _ _ source inner s b τ_i_0 τ hv hi hτ =>
+        | @ifThenElse _ _ _ source inner s b τ_i_0 τ hv hi hτ =>
             subst hv
             have hread : Read (.ifThenElse s b inner τ_i_0 τ) _ inner :=
               .ifThenElse rfl rfl (.base rfl rfl)

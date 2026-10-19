@@ -53,7 +53,7 @@ theorem Write.initial_wellFormed
       have heq := hread.det (.base rfl rfl)
       rw [← heq] at hsrc
       have hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀ := hsub.wf_bwd hD hsrc.2.2.1
-      exact ⟨hsrc.1, BC.SharedSubtype.transRule hsub hsrc.2.1,
+      exact ⟨hsrc.1, SharedSubtypeMixed.transRule (SharedSubtypeMixed.of_bc hsub) hsrc.2.1,
         hnewwf, hsrc.2.2.2⟩
   | var hv hPi hout hw ih =>
       subst_vars
@@ -62,7 +62,7 @@ theorem Write.initial_wellFormed
       obtain ⟨σ, hσ, hchild, ht, hf, hσwf, hforget⟩ := hsrc
       have hf' := hf.write hr hw
         (fun h => ⟨h.1, hfrozen h.2.1, h.2.2⟩)
-      exact ⟨σ, hσ, ih hr hchild rfl, hrel.hasType_exact ht, hf', hσwf,
+      exact ⟨σ, hσ, ih hr hchild rfl, hrel.hasTypeMixed_exact ht, hf', hσwf,
         fun hi => hrel.forgettable (hforget hi)⟩
   | derefBox hv hPi hout hw ih | fakeMutLoan hv hPi hout hw ih =>
       subst_vars
@@ -77,7 +77,7 @@ theorem Write.initial_wellFormed
       subst_vars
       have hr := hread.after_child rfl
       have hrel := InitialViews.of_write hr hsub hw
-      exact ⟨hsrc.1, hsrc.2.1, hrel.hasType_exact hsrc.2.2.1,
+      exact ⟨hsrc.1, hsrc.2.1, hrel.hasTypeMixed_exact hsrc.2.2.1,
         ih hr hsrc.2.2.2.1 rfl, hsrc.2.2.2.2⟩
   | resLoan hv hPi hout hw ih =>
       subst_vars
@@ -87,7 +87,7 @@ theorem Write.initial_wellFormed
       refine ⟨ha, hb, hab, ih hr hc rfl, hrel.compatType_exact hcp, hpf, hs, ?_, hrest⟩
       intro hvis
       obtain ⟨hd, ht, hf⟩ := hh hvis
-      exact ⟨hd, hrel.hasType_exact ht, hrel.forgettable hf⟩
+      exact ⟨hd, hrel.hasTypeMixed_exact ht, hrel.forgettable hf⟩
   | cyclicResLoan hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
@@ -99,17 +99,17 @@ theorem Write.initial_wellFormed
       have hr := hread.after_child rfl
       have hrel := InitialViews.of_write hr hsub hw
       exact ⟨hsrc.1, hsrc.2.1, ih hr hsrc.2.2.1 rfl,
-        hrel.hasType_exact hsrc.2.2.2⟩
+        hrel.hasTypeMixed_exact hsrc.2.2.2⟩
   | activatedResBorrow hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
       have hrel := InitialViews.of_write hr hsub hw
-      exact ⟨hsrc.1, ih hr hsrc.2.1 rfl, hrel.hasType_exact hsrc.2.2⟩
+      exact ⟨hsrc.1, ih hr hsrc.2.1 rfl, hrel.hasTypeMixed_exact hsrc.2.2⟩
   | virtualMutLoan hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
       have hrel := InitialViews.of_write hr hsub hw
-      exact ⟨ih hr hsrc.1 rfl, hsrc.2.1, hrel.hasType_exact hsrc.2.2.1,
+      exact ⟨ih hr hsrc.1 rfl, hsrc.2.1, hrel.hasTypeMixed_exact hsrc.2.2.1,
         hsrc.2.2.2.1, hrel.forgettable hsrc.2.2.2.2.1, hsrc.2.2.2.2.2⟩
   | shrLoan hv hPi hout hw ih =>
       subst_vars
@@ -156,7 +156,7 @@ theorem Write.initial_wellFormed
         · subst k
           have hold := htyped hfalse i hi hk'
           rw [heq] at hold
-          simpa only [List.getElem_set_self] using hrel.hasType_exact hold
+          simpa only [List.getElem_set_self] using hrel.hasTypeMixed_exact hold
         · simpa [List.getElem_set, Ne.symm hki] using htyped hfalse k hk₀ hk'
 
 /-- Construct a checked initial step at an arbitrary physical path. The
@@ -180,7 +180,7 @@ theorem EnvWrite.initialRefine
   have hold := Env.wellFormed_read_at hwf.bindingsWf hborrow
   have hwtype := (hsub.wellFormedL_iff hwf.declsWf
     ((hsub.closed_iff hwf.declsWf).mpr hold.2.2.1.closed)).mpr hold.2.2.1.toL
-  have hcurrent := BC.SharedSubtype.transRule hsub hold.2.1
+  have hcurrent := SharedSubtypeMixed.transRule (SharedSubtypeMixed.of_bc hsub) hold.2.1
   have hnewlive (Γ' : BC.LftCtx)
       (hal : (Value.shrBorrow ℓ α₀ τ₀ α τ).AllValidLifetimes Γ') :
       (Value.shrBorrow ℓ α₀ τ'₀ α τ).AllValidLifetimes Γ' :=

@@ -33,7 +33,7 @@ theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops hσlft hσty hstart hsteps
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inr rfl)
   · intro k hk x τ hget
-    exact input_hasType_subst hwf hσlft hσty hget (htypes k hk x τ hget)
+    exact SubtypeMixed.of_bc (input_hasType_subst hwf hσlft hσty hget (htypes k hk x τ hget))
   · refine .seqExit (s := .loop (BC.Block.subst σ b))
       (b_tail := BC.Block.subst σ tail) ?_
       Relation.ReflTransGen.refl (.loopOutOfFuel rfl rfl rfl) ?_
@@ -77,8 +77,10 @@ theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA
       (List.mem_of_getElem? (List.getElem?_eq_getElem hk))
     have hop : ops[k]? = some (.lit lv) := by
       rw [List.getElem?_eq_getElem hk, hlv]
-    simpa [υs, hop] using
-      input_hasType_subst hwf hσlft hσty hget (htypes k hk lv x τ hop hget)
+    have h := SubtypeMixed.of_bc (G := Γ.ghosts)
+      (input_hasType_subst hwf hσlft hσty hget (htypes k hk lv x τ hop hget))
+    simp only [υs, hop] at ⊢
+    exact h
   · refine .seqExit (s := .loop (BC.Block.subst σ b))
       (b_tail := BC.Block.subst σ tail) ?_
       Relation.ReflTransGen.refl (.loopOutOfFuel rfl rfl rfl) ?_

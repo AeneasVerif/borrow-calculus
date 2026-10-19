@@ -13,13 +13,13 @@ theorem Forgettable.inside_empty {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.Lf
     (hD : D.WellFormed) (h : Forgettable D Δ Γ Α inside v)
     (hw : v.WellFormed D Δ Γ Α_w allowDead) {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv) :
     Forgettable D Δ Γ ∅ true v := by
-  have hb : BC.Forgettable D Δ.toBC Γ Α true v.toBC := by
+  have hb : ForgettableGhost D Δ Γ Α true v.toBC := by
     cases inside with
     | false => exact (h.toBC hw).inside_true
     | true => exact h.toBC hw
-  have hb' : BC.Forgettable D Δ.toBC Γ Α_w true v.toBC :=
+  have hb' : ForgettableGhost D Δ Γ Α_w true v.toBC :=
     hb.change_alpha (fun _ _ => Or.inl rfl)
-  exact (Forgettable.of_toBC hD hw hval rfl hb').change_alpha (fun _ _ => Or.inl rfl)
+  exact (transportForgettableBackward hD hw hval rfl hb').change_alpha (fun _ _ => Or.inl rfl)
 
 /-- Forgettability (at `inside = true`, empty `Α`) is inherited along a read.
 
@@ -196,7 +196,7 @@ theorem Env.WellFormed.crb_base_forgettable_of_closed
     {π_b : Path} {ℓ : LoanId} {β₀ : Lifetime} {β_b : Option Lifetime}
     {τ_f_0 τ_f τ_p : BC.Value} {τ_s : List BC.Value}
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_f_0 τ_f τ_p τ_s)) :
-    BC.Forgettable D Δ.toBC Γ ∅ true τ_p := by
+    ForgettableGhost D Δ Γ ∅ true τ_p := by
   obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hl, hpre⟩ := hclosed.2 hb
   have hchild := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))
   obtain ⟨P, he, hi⟩ := hchild.read_of_prefix hb hpre
@@ -212,7 +212,7 @@ theorem Env.WellFormed.crb_base_forgettable_of_closed
           injection hv
           subst_free
           have hp := hw.2.2.2.2.1.baseToLatest
-          exact (BC.Forgettable.of_subtypeRecV hwf.declsWf hw.2.2.2.2.2.2.1.toL
+          exact (ForgettableMixed.of_subtype hwf.declsWf hw.2.2.2.2.2.2.1.toL
             hw.2.2.2.2.2.2.1.closed hp
             (hc.change_alpha (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)
       | var hv | lit hv | tuple hv | mutLoan hv | shrLoan hv | shrBorrow hv | box hv

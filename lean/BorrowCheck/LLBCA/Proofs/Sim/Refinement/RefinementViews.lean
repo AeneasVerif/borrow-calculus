@@ -90,7 +90,7 @@ private theorem CompatType.borrow_views {D : BC.DeclCtx}
 
 private theorem SharedSubtypeVT.borrow_views_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {v : Value} {σ : BC.Value}
-    (hD : D.WellFormed) (h : SharedSubtypeVT D Δ Γ v σ) :
+    (h : SharedSubtypeVT D Δ Γ v σ) :
     ∀ {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' : BC.Value}
       {α : Option Lifetime},
       v = .shrBorrow ℓ α₀ τ₀ α τ →
@@ -104,7 +104,7 @@ private theorem SharedSubtypeVT.borrow_views_aux
       rw [hv] at heq
       cases heq
       exact .shrBorrow rfl hσ hge
-        (BC.SharedSubtype.trans hD hwf (hsub.mono (LftCtx.le_killGhosts _)) hs)
+        (.transRule (.of_bc hsub) hs)
   | @mutLoanRight Γ v σ β σ' hσ h ih =>
       intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       exact .mutLoanRight hσ (ih heq hwf (hsub.kill_mono β) hcurrent)
@@ -143,11 +143,11 @@ private theorem SharedSubtypeVT.borrow_views_aux
 theorem SharedSubtypeVT.initial_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ'₀ τ σ : BC.Value} {α : Option Lifetime}
-    (hD : D.WellFormed) (hwf : τ'₀.WellFormed D Δ.toBC)
+    (hwf : τ'₀.WellFormed D Δ.toBC)
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
     (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ₀ α τ) σ) :
     SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ'₀ α τ) σ :=
-  h.borrow_views_aux hD rfl hwf hsub (.refl rfl)
+  h.borrow_views_aux rfl hwf hsub (.refl rfl)
 
 /-- Current-view refinement leaves the initial view available to shared typing;
     compatibility-only typing rules transport through the refined BC image. -/
@@ -159,7 +159,7 @@ theorem SharedSubtypeVT.current_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ' τ)
     (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ₀ α τ) σ) :
     SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ₀ α τ') σ :=
-  h.borrow_views_aux hD rfl hwf₀ (.refl rfl) (hsub.toCompat hD hwf')
+  h.borrow_views_aux rfl hwf₀ (.refl rfl) (hsub.toCompat hD hwf')
 
 end BorrowCheck.LLBCA
 

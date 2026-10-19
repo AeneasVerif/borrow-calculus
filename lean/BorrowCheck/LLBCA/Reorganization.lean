@@ -443,20 +443,24 @@ def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : P
 
 /-- `endable_source(𝒟, Δ, Γ, Α, τ)`: the BC type `τ` has an endable or
     forgettable supertype, forgettable at `inside = true` as in the premise of
-    `Subtype-MutableLoan-Right` (`doc/Proofs/llbca.typ`, § Reorganizations). -/
+    `Subtype-MutableLoan-Right` (`doc/Proofs/llbca.typ`, § Reorganizations). It is a member
+    of the mixed judgements: its supertype is read in the mixed subtyping `⊢_ghost` of `Γ`
+    and its forgettable disjunct in the mixed forgettability; only its endable disjunct,
+    BC's `endable`, is read in `Γ`. -/
 @[typst "pendablesource" [true, true, true, true, true] false]
-def EndableSource (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Α : BC.LftSet)
+def EndableSource (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (τ : BC.Value) : Prop :=
-  ∃ τ', BC.Subtype D Δ.toBC Γ Α τ τ' ∧
-    (BC.Value.Endable D Δ.toBC Γ τ' ∨ BC.Forgettable D Δ.toBC Γ Α true τ')
+  ∃ τ', SubtypeGhost D Δ Γ Α τ τ' ∧
+    (BC.Value.Endable D Δ.toBC Γ τ' ∨ ForgettableGhost D Δ Γ Α true τ')
 
 mutual
 /-- `endable_dying(𝒟, Δ, Γ, Α, v)`: every borrow of `v` whose concrete
     lifetime is dead in `Γ` can give back (`doc/Proofs/llbca.typ`,
     § Reorganizations). `Α` is threaded as in `Value.WellFormed`; BC types are
-    never entered. The deadness guards, the filters, `endable_source` and the
-    forgettability of the content of a reserved loan are read in `Γ`, the subtyping
-    payloads in the mixed subtyping `⊢_ghost` of `Γ` (`SubtypeGhost`). -/
+    never entered. The deadness guards and the filters are read in `Γ`, the subtyping
+    payloads in the mixed subtyping `⊢_ghost` of `Γ` (`SubtypeGhost`); `endable_source`
+    and the forgettability of the content of a reserved loan are members of the mixed
+    judgements as well. -/
 @[typst "pendabledying" [true, true, true, true, true] false]
 def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (v : Value) : Prop :=

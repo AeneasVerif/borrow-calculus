@@ -7,7 +7,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Operand.RawRelocation
 
 namespace BorrowCheck.LLBCA
 
-theorem subtypedValSequence.latest_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem subtypedValSequence.latest_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value} {τ : BC.Value} {ts : List BC.Value}
     (h : subtypedValSequence D Δ Γ Α Λ v (τ :: ts) w) : w.toBC = latestFuture τ ts := by
   induction ts generalizing Λ v τ with
@@ -19,7 +19,7 @@ theorem subtypedValSequence.latest_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       obtain ⟨v', hs, ht, -, hr⟩ := h
       exact ih hr
 
-theorem subtypedValSequence.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem subtypedValSequence.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value} {ts : List BC.Value}
     (h : subtypedValSequence D Δ Γ Α Λ v ts w) (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) : v.toBC.shape = w.toBC.shape := by
@@ -29,7 +29,7 @@ theorem subtypedValSequence.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       obtain ⟨v', hs, ht, -, hr⟩ := h
       exact (hs.toBC_shape hD hw).trans (ih hr (hs.weak_compat hD hw).1)
 
-theorem subtypedValSequence.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem subtypedValSequence.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value} {ts : List BC.Value}
     (h : subtypedValSequence D Δ Γ Α Λ v ts w) (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) : w.WeakWellFormed D Δ := by
@@ -39,7 +39,7 @@ theorem subtypedValSequence.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       obtain ⟨v', hs, ht, -, hr⟩ := h
       exact ih hr (hs.weak_compat hD hw).1
 
-theorem subtypedValSequence.held_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem subtypedValSequence.held_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {Ω : Env} {v w : Value} {ts : List BC.Value}
     (h : subtypedValSequence D Δ Γ Α Λ v ts w) (hΛ : Ω.loanSet ⊆ Λ)
     (hs : (Env.consAnon v Ω).WeakWellFormed D Δ Γ) :
@@ -61,7 +61,7 @@ theorem subtypedValSequence.held_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         hs.subtype_root (i := 0) rfl hsub.reserve_source hreserve
       exact ih hrest (hΛ.trans Finset.subset_union_left) hnext
 
-theorem Subtype.write_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Subtype.write_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {Ω Ω' : Env} {π : Path} {v w : Value}
     (hsub : Subtype D Δ Γ Α Λ v w) (hΛ : Ω.loanSet ⊆ Λ)
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v) (hw : EnvWrite Ω π w Ω') :
@@ -76,7 +76,7 @@ theorem Subtype.write_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   exact herase.weak_restore_held hw hnew
     (BC.Compat.ofShapeRec hwv.toBC hv.toBC hwv.toBC_closed hv.toBC_closed (hsub.toBC_shape hs.declsWf hv).symm)
 
-theorem subtypedValSequence.write_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem subtypedValSequence.write_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {Ω Ω' : Env} {π : Path} {v w : Value}
     {ts : List BC.Value}
     (h : subtypedValSequence D Δ Γ Α Λ v ts w) (hΛ : Ω.loanSet ⊆ Λ)

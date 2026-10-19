@@ -180,7 +180,7 @@ structure State (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω : Env) : Prop where
   memory : ReorgMemory D Δ Ω
   cyclic : ∀ {π v}, EnvRead Ω π v → v.CyclicBaseShape
 
-theorem State.of_simInv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+theorem State.of_simInv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     (h : LLBC.SimInv D Δ Γ Ω) : State D Δ Ω := by
   refine ⟨ReorgMemory.of_simInv h, ?_⟩
   intro π v hr
@@ -229,7 +229,7 @@ theorem write_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env}
   rw [hout]
   exact hreorg
 
-theorem refine_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem refine_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env}
     (h : RawRefine D Δ Γ Ω Ω') (hs : LLBC.SimInv D Δ Γ Ω)
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
@@ -255,7 +255,7 @@ end BorrowCheck.LLBCA.RefinementSimulation
 
 namespace BorrowCheck.LLBCA
 
-theorem RawRefine.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem RawRefine.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
     (h : RawRefine D Δ Γ Ω Ω') :

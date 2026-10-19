@@ -23,7 +23,7 @@ structure Env.SharedTransform
     ∃ π₀ α τ,
       EnvRead Ω π₀ (.shrBorrow ℓ α₀ τ₀ α τ) ∧
       BC.LftLe Γ β α ∧
-      BC.SharedSubtype D Δ.toBC Γ τ τ'
+      SharedSubtypeGhost D Δ Γ τ τ'
   /-- Every cyclic mutable borrow is still there afterwards, with the same loan
       identifier. Its retained value may itself have been transformed — a
       reorganization write can reach inside a cyclic mutable borrow — so the
@@ -99,7 +99,7 @@ private theorem Env.SharedTransform.trans {Δ : TyVarCtx}
       h₀₁.sharedBorrowOrigin hread₁
     exact ⟨π₀, α, τ₀', hread₀,
       .trans hγβ hβα,
-      BC.SharedSubtype.transRule hτ₀₁ hτ₁₂⟩
+      SharedSubtypeMixed.transRule hτ₀₁ hτ₁₂⟩
   cyclicMutBorrowTarget := by
     intro π ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hread
     obtain ⟨π₁, β₁, τ₁_p_0, τ₁_p, τ₁_c_0, τ₁_c, v₁_c, hread₁, ht₀₁⟩ :=

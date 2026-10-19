@@ -60,12 +60,26 @@ private theorem dissolveFrozenOpt_not_dead
   | some α =>
       exact hdead.not_live (Γ.frozenLive hfrozen)
 
+/-- Inversion of `ForgettableMixed-MutableLoan`. -/
+private theorem ForgettableMixed.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
+    {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime} {τ : BC.Value}
+    (h : ForgettableMixed D Δ Γ G Α inside (.mutLoan β τ)) :
+    ForgettableMixed D Δ Γ G Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
+  cases h with
+  | mutLoan htarget hinner hallow =>
+      injection htarget with hβ hτ
+      rw [BC.LftVar.monadLift_inj] at hβ
+      subst hβ
+      subst hτ
+      exact ⟨hinner, hallow⟩
+  | _ => simp only [reduceCtorEq] at *
+
 /-- Inversion of `Forgettable-CyclicMutableLoan`. -/
-private theorem Forgettable.cyclicMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Forgettable.cyclicMutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {inside : Bool} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (h : Forgettable D Δ Γ Α inside (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
-    BC.Forgettable D Δ.toBC Γ Α inside (.mutLoan α (latestFuture τ_f τs)) := by
+    ForgettableGhost D Δ Γ Α inside (.mutLoan α (latestFuture τ_f τs)) := by
   cases h with
   | cyclicMutLoan htarget hbc =>
       injection htarget with hvis hℓ hA hα hf hs
@@ -76,20 +90,6 @@ private theorem Forgettable.cyclicMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hf
       subst hs
       exact hbc
-  | _ => simp_all
-
-/-- Inversion of BC's `Forgettable-MutableLoan`. -/
-private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
-    {β : Option Lifetime} {τ : BC.Value}
-    (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
-    BC.Forgettable D Δ Γ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
-  cases h with
-  | mutLoan htarget hinner hallow =>
-      injection htarget with hβ hτ
-      rw [BC.LftVar.monadLift_inj] at hβ
-      subst hβ hτ
-      exact ⟨hinner, hallow⟩
   | _ => simp_all
 
 /-- The local half of `preserve_dissolve`: the two writes preserve
@@ -204,7 +204,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
         (if vis then Value.fakeMutLoan α_l restored else restored) := by
     intro Α' A inside hside hf
     obtain ⟨hbcInner, hallow⟩ :=
-      BC.Forgettable.mutLoan_inv (Forgettable.cyclicMutLoan_inv hf)
+      ForgettableMixed.mutLoan_inv (Forgettable.cyclicMutLoan_inv hf)
     have hrestoredForget :
         Forgettable D Δ (Γ.killSet Alpha) Α' inside restored := by
       rcases hside with hins | hfrozen | hretarget

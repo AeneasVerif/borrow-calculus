@@ -9,29 +9,29 @@ namespace BorrowCheck.LLBCA
 /-- A proof-only root observation. An accessible reserved current retains its
     shared relation and observer bound to the source; all other pointer heads
     are blocked. A pending RB can remain live but has no direct access rule. -/
-def SharedReservedRoot (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx)
+def SharedReservedRoot (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (G : Finset Lifetime)
     (observe : Bool) (observer : Option Lifetime) (current : BC.Value) : BC.Value → Prop
   | .resLoan α _ c β f =>
       (BC.LftDead Γ (BC.LftVar.toFree? α) ∨
-        (observe = true ∧ BC.SharedSubtype D Δ Γ current c ∧
+        (observe = true ∧ SharedSubtypeMixed D Δ Γ G current c ∧
           BC.LftLe Γ (BC.LftVar.toFree? α) observer)) ∧
-        (BC.LftDead Γ (BC.LftVar.toFree? β) → SharedReservedRoot D Δ Γ observe observer current f)
+        (BC.LftDead Γ (BC.LftVar.toFree? β) → SharedReservedRoot D Δ Γ G observe observer current f)
   | .resBorrow α _ β _ =>
       (¬ BC.LftDead Γ (BC.LftVar.toFree? α)) ∨ BC.LftDead Γ (BC.LftVar.toFree? β)
   | .mutLoan α τ =>
-      BC.LftDead Γ (BC.LftVar.toFree? α) → SharedReservedRoot D Δ Γ observe observer current τ
-  | .shrLoan _ τ => SharedReservedRoot D Δ Γ observe observer current τ
+      BC.LftDead Γ (BC.LftVar.toFree? α) → SharedReservedRoot D Δ Γ G observe observer current τ
+  | .shrLoan _ τ => SharedReservedRoot D Δ Γ G observe observer current τ
   | .mutBorrow α _ _ | .shrBorrow α _ => BC.LftDead Γ (BC.LftVar.toFree? α)
   | .bot _ => True
   | _ => False
 
-theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {observe : Bool} {observer : Option Lifetime}
-    {current a b : BC.Value} (h : BC.SharedSubtype D Δ Γ a b)
-    (ha : SharedReservedRoot D Δ Γ observe observer current a) :
-    SharedReservedRoot D Δ Γ observe observer current b := by
+theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : TyVarCtx} {G : Finset Lifetime}
+    {Γ : LLBCA.LftCtx} {observe : Bool} {observer : Option Lifetime}
+    {current a b : BC.Value} (h : SharedSubtypeMixed D Δ Γ G a b)
+    (ha : SharedReservedRoot D Δ Γ G observe observer current a) :
+    SharedReservedRoot D Δ Γ G observe observer current b := by
   revert ha
-  induction h using BC.SharedSubtype.recShared (motive_2 := fun _ _ _ _ _ => True) with
+  induction h using SharedSubtypeMixed.rec (motive_2 := fun _ _ _ _ _ _ => True) with
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ha => ih₁ (ih₀ ha)
   | resLoan hs ht hα hβ hp hc hf ihc ihf =>
@@ -86,7 +86,7 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       subst hs; subst ht
       simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
       intro ha hd
-      rw [BC.LftCtx.kill_eq_of_dead hd] at ih
+      rw [LLBCA.LftCtx.kill_eq_of_dead hd] at ih
       exact ih ha
   | shrLoanRight hs ht hi ih =>
       subst hs; subst ht
@@ -103,28 +103,28 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       simp only [SharedReservedRoot, false_implies]
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
 
-theorem SharedReservedRoot.resLoan {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+theorem SharedReservedRoot.resLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {α β : Option Lifetime} {p c f τ : BC.Value}
     (hb : ¬ BC.LftDead Γ β)
-    (h : BC.SharedSubtype D Δ Γ (.resLoan α p c β f) τ) :
-    SharedReservedRoot D Δ Γ true α c τ :=
+    (h : SharedSubtypeMixed D Δ Γ G (.resLoan α p c β f) τ) :
+    SharedReservedRoot D Δ Γ G true α c τ :=
   SharedReservedRoot.transport h (by
     simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
     exact ⟨Or.inr ⟨trivial, .refl rfl, .refl rfl⟩, fun hd => (hb hd).elim⟩)
 
-theorem SharedReservedRoot.resBorrow {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+theorem SharedReservedRoot.resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {α β : Option Lifetime} {p f τ current : BC.Value}
     (ha : ¬ BC.LftDead Γ α)
-    (h : BC.SharedSubtype D Δ Γ (.resBorrow α p β f) τ) :
-    SharedReservedRoot D Δ Γ false none current τ :=
+    (h : SharedSubtypeMixed D Δ Γ G (.resBorrow α p β f) τ) :
+    SharedReservedRoot D Δ Γ G false none current τ :=
   SharedReservedRoot.transport h (by
     simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
     exact Or.inl ha)
 
 
-theorem SharedReservedRoot.copy {D : BC.DeclCtx} {Δ Δc : BC.TyVarCtx} {Γ : BC.LftCtx}
+theorem SharedReservedRoot.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {G : Finset Lifetime} {Δc : BC.TyVarCtx} {Γ : LLBCA.LftCtx}
     {observe : Bool} {observer : Option Lifetime} {current σ τ : BC.Value}
-    (hr : SharedReservedRoot D Δ Γ observe observer current σ)
+    (hr : SharedReservedRoot D Δ Γ G observe observer current σ)
     (hal : σ.AllValidLifetimes Γ) (hcp : BC.Copy Δc σ τ) : False := by
   induction hcp with
   | shrLoan hv hi ih =>
@@ -141,11 +141,11 @@ theorem SharedReservedRoot.copy {D : BC.DeclCtx} {Δ Δc : BC.TyVarCtx} {Γ : BC
       simp only [SharedReservedRoot] at hr
       exact (hr.not_live (by simpa using hal.1)).elim
 
-theorem SharedReservedRoot.no_adt_access {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+theorem SharedReservedRoot.no_adt_access {D : BC.DeclCtx} {Δ : TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {current σ : BC.Value} {T : String} {αs : List (Option BC.LftVar)} {τs : List BC.Value}
     {P : BC.Projs} {Pi : BC.PathElems} {k : BC.Capa}
     {observer : Option Lifetime}
-    (hr : SharedReservedRoot D Δ Γ false observer current σ) (hal : σ.AllValidLifetimes Γ)
+    (hr : SharedReservedRoot D Δ Γ G false observer current σ) (hal : σ.AllValidLifetimes Γ)
     (ha : BC.Access Γ σ P k (.adt T αs τs) Pi) : False := by
   generalize ht : BC.Value.adt T αs τs = target at ha
   induction ha with

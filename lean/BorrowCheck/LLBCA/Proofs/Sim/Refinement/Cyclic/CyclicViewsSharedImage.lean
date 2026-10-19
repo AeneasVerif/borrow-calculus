@@ -15,7 +15,7 @@ theorem CyclicRepr.toBC_shared
     {Α Α' : BC.LftSet} {allow allow' : Bool} {v w : Value}
     (hD : D.WellFormed) (h : CyclicRepr D Δ Γ v w)
     (hv : v.WellFormed D Δ Γ Α allow) (hw : w.WellFormed D Δ Γ Α' allow') :
-    BC.SharedSubtype D Δ.toBC Γ w.toBC v.toBC :=
+    SharedSubtypeGhost D Δ Γ w.toBC v.toBC :=
   h.toBC_sharedSubtype hD hv hw
 
 end BorrowCheck.LLBCA

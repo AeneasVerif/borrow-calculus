@@ -19,31 +19,31 @@ structure Env.SnapshotTable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
     EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
     BC.SnapErasure D Γ (Ω.alphaAt Γ π) (bases ℓ) (bases.lview ℓ) ∧
-      BC.Subtype D Δ.toBC Γ ∅ (bases.lview ℓ) (latestFuture τ_f τs)
+      SubtypeGhost D Δ Γ ∅ (bases.lview ℓ) (latestFuture τ_f τs)
   rb : ∀ {π : Path} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
     {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value},
     EnvRead Ω π (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) →
     BC.SnapErasure D Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π)) p
         (bases.bview ℓ) ∧
-      BC.Subtype D Δ.toBC Γ ∅ (bases.bview ℓ) (latestFuture p ts)
+      SubtypeGhost D Δ Γ ∅ (bases.bview ℓ) (latestFuture p ts)
   crb : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
     {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value},
     EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
     BC.SnapErasure D Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π)) p
         (bases.bview ℓ) ∧
-      BC.Subtype D Δ.toBC Γ ∅ (bases.bview ℓ) (latestFuture p ts)
+      SubtypeGhost D Δ Γ ∅ (bases.bview ℓ) (latestFuture p ts)
   ctx : bases.ctx = Γ
   erase : ∀ F x y, BC.SnapErasure D Γ F x (bases.erase F x y)
-  eraseLe : ∀ F x y, BC.Subtype D Δ.toBC Γ F x y → x.WellFormedL D Δ.toBC →
+  eraseLe : ∀ F x y, SubtypeMixed D Δ Γ Γ.ghosts F x y → x.WellFormedL D Δ.toBC →
     x.Closed →
-    BC.Subtype D Δ.toBC Γ ∅ (bases.erase F x y) y
+    SubtypeGhost D Δ Γ ∅ (bases.erase F x y) y
   decls : bases.decls = D
   realizeLe : ∀ {A : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {n : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {k : Nat} {s : Value}
     {φ : BC.Value}, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
-    s.WellFormed D Δ Γ A true → s.Exposed → BC.Subtype D Δ.toBC Γ A s.toBC φ →
+    s.WellFormed D Δ Γ A true → s.Exposed → SubtypeMixed D Δ Γ Γ.ghosts A s.toBC φ →
     s.toBC.LCv [] → φ.LCv [] →
-    BC.Subtype D Δ.toBC Γ ∅ (bases.realize A T n αs τs k s).toBC φ ∧
+    SubtypeGhost D Δ Γ ∅ (bases.realize A T n αs τs k s).toBC φ ∧
       (bases.realize A T n αs τs k s).WellFormed D Δ Γ A true
 
 instance : CoeFun (Env.SnapshotTable D Δ Γ Ω bases)
@@ -89,7 +89,7 @@ theorem Env.WellFormed.snapshot_table
         {τs : List BC.Value},
         EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
         BC.SnapErasure D Γ (Ω.alphaAt Γ π) (base ℓ) e ∧
-          BC.Subtype D Δ.toBC Γ ∅ e (latestFuture τ_f τs) := by
+          SubtypeGhost D Δ Γ ∅ e (latestFuture τ_f τs) := by
     intro ℓ
     by_cases hex : ∃ π vis Α_c α τ_f τs, EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs)
     · obtain ⟨π, vis, Α_c, α, τ_f, τs, hr⟩ := hex
@@ -99,9 +99,9 @@ theorem Env.WellFormed.snapshot_table
       have hbw : (base ℓ).WellFormedL D Δ.toBC := by
         rw [hbase _ hc]
         exact hcw.toBC
-      have hle : BC.Subtype D Δ.toBC Γ (Ω.alphaAt Γ π) (base ℓ) (latestFuture τ_f τs) := by
+      have hle : SubtypeMixed D Δ Γ Γ.ghosts (Ω.alphaAt Γ π) (base ℓ) (latestFuture τ_f τs) := by
         rw [hbase _ hc]
-        exact BC.Subtype.trans ht.of_empty_alpha (hv.2.2.1.mem_subtype (latestFuture_mem τ_f τs))
+        exact (SubtypeMixed.of_empty_alpha ht).trans (hv.2.2.1.mem_subtype (latestFuture_mem τ_f τs))
       have hcv := (hΩv.read hc).2.2.2.2.2.2
       have hlv := hΩv.read hr
       obtain ⟨e, he, hs⟩ := hle.guidedErasure_selfRec hD hbw
@@ -122,12 +122,12 @@ theorem Env.WellFormed.snapshot_table
         {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value},
         EnvRead Ω π (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) →
         BC.SnapErasure D Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π)) p e ∧
-          BC.Subtype D Δ.toBC Γ ∅ e (latestFuture p ts)) ∧
+          SubtypeGhost D Δ Γ ∅ e (latestFuture p ts)) ∧
       (∀ {π : Path} {Α_c : BC.LftSet} {β₀ : Lifetime}
         {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value},
         EnvRead Ω π (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
         BC.SnapErasure D Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π)) p e ∧
-          BC.Subtype D Δ.toBC Γ ∅ e (latestFuture p ts)) := by
+          SubtypeGhost D Δ Γ ∅ e (latestFuture p ts)) := by
     intro ℓ
     by_cases hex : ∃ π res α₀ α p ts β₀ β f₀ f,
         EnvRead Ω π (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f)
@@ -170,7 +170,7 @@ theorem Env.WellFormed.snapshot_table
         · intro π' Α_c' β₀' β' f₀' f' p' ts' hr'
           exact (hex' ⟨π', Α_c', β₀', β', f₀', f', p', ts', hr'⟩).elim
   choose bview hbview using chooseB
-  obtain ⟨erase, herase, heraseLe⟩ := BC.SnapErasure.exists_oracle hD Δ.toBC Γ
+  obtain ⟨erase, herase, heraseLe⟩ := SubtypeMixed.exists_snapErasure_oracle hD Δ Γ Γ.ghosts
   obtain ⟨realize, hrealize, hrealizeLe⟩ := Value.exists_realize_oracle hD Δ Γ
   exact ⟨⟨base, bview, lview, Γ, erase, D,
       fun A T n αs τs k s => realize A T n αs τs k s,
@@ -294,7 +294,7 @@ theorem Value.cyclicSnapshot_pairs
       (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)) rfl
     have hpayloadRepr := c.cyclicSnapshot_repr true hD hcw hpayloadBounds
     refine ⟨Q, β, τ_p_0, τ_p, τ_c_0, τ_c, c.cyclicSnapshot bases true A, hcout, ?_⟩
-    show BC.Subtype D Δ.toBC Γ ∅ _ (bases ℓ)
+    show SubtypeGhost D Δ Γ ∅ _ (bases ℓ)
     rw [htable]
     exact hpayloadRepr.toBC_subtype_empty
       (c.cyclicSnapshot_ordinaryBases true hD hcw hpayloadBounds).1

@@ -22,7 +22,7 @@ private theorem write_held {Ω Ω' : Env} {π : Path} {v w : Value}
         Nat.add_comm, shiftPath] using h.consAnonList (held := [w])
 
 theorem Env.WeakWellFormed.giveBack_extracted
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env}
     {π_b π_l : Path} {P : PathElems} {b bHole bDead l v vf returned : Value}
     {ℓ : LoanId} {Α : BC.LftSet} {ts : List BC.Value}
     (hs : Ω.WeakWellFormed D Δ Γ) (hb : EnvRead Ω π_b b) (hl : EnvRead Ω π_l l)
@@ -117,7 +117,7 @@ theorem Read.pointer_leaf_cyclicBorrow_bot {ℓ : LoanId} {α : Option Lifetime}
       | ifThenElse => simp [Value.childAt] at hu
 
 theorem Env.WeakWellFormed.mutBorrow_giveBack
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env}
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime}
     {α β : Option Lifetime} {tp₀ tp tf : BC.Value} {ts : List BC.Value}
     {vc vf : Value} {Α : BC.LftSet}
@@ -155,7 +155,7 @@ theorem Env.WeakWellFormed.mutBorrow_giveBack
     | true => simp [Value.toBC, BC.Value.shape, hseq.latest_toBC]
 
 theorem Env.WeakWellFormed.cyclicBorrow_giveBack
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω' : Env}
     {π_b π_l : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {tp₀ tp tc₀ tc tf : BC.Value} {ts : List BC.Value} {vc vf : Value} {Α : BC.LftSet}
     (hs : Ω.WeakWellFormed D Δ Γ)

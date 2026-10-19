@@ -41,7 +41,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
     (hborrow : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
     (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hdisj : Path.Disjoint π_l π_b)
-    (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p_b) :
+    (hcurrent : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ current p_b) :
     ∃ Ω₁ Ω₂ returned,
       subtypedValSequence D Δ (Γ.killSet Alpha)
         (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
@@ -78,7 +78,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
   have hseq : subtypeSequence D Δ (Γ.killSet Alpha)
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       current.toBC (p_b :: ts_b) :=
-    ⟨BC.Subtype.of_empty_alpha hcurrent, hwBorrow.2.2.2.2.1⟩
+    ⟨SubtypeMixed.of_empty_alpha hcurrent, hwBorrow.2.2.2.2.1⟩
   have hvalid : ∀ t ∈ p_b :: ts_b, t.AllValidLifetimes Γ := by
     intro t ht
     rcases List.mem_cons.mp ht with rfl | ht
@@ -294,15 +294,14 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
     · subst hin
       have hn := hmk hb
       exact (transportForgettableBackward hD hn hnv rfl
-        (BC.Subtype.forgettable_leftRec hD hn.toBC
-          hn.toBC_closed hsub.of_empty_alpha
-          ((hforget.change_alpha (fun _ _ => Or.inl rfl)).toBC hb))).change_alpha
+        ((SubtypeMixed.of_bc hsub.of_empty_alpha).forgettable_leftRec hD hn.toBC
+          hn.toBC_closed ((hforget.change_alpha (fun _ _ => Or.inl rfl)).toBC hb))).change_alpha
         (fun _ _ => Or.inl rfl)
     · exact (hd.not_live ((Γ.killSet Alpha).frozenLive hfr.1)).elim
     · have hn := (hmk hb).change_alpha hret
       exact transportForgettableBackward hD hn hnv rfl
-        (BC.Subtype.forgettable_leftRec hD hn.toBC
-          hn.toBC_closed hsub.of_empty_alpha (hforget.toBC hb))
+        ((SubtypeMixed.of_bc hsub.of_empty_alpha).forgettable_leftRec hD hn.toBC
+          hn.toBC_closed (hforget.toBC hb))
 
 theorem Env.ReorgInvariant.resBorrow_cyclic_step {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
@@ -417,7 +416,7 @@ private theorem Read.activation_leaf_eq {leaf out : Value} {P : PathElems}
       cases hc
 
 theorem Env.resBorrow_activation_noHardShr {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} {π_l π_b : Path} {res res_b vis : Bool}
+    {Γ : LftCtx} {Ω Ω₁ Ω₂ : Env} {π_l π_b : Path} {res res_b vis : Bool}
     {ℓ : LoanId} {α₀ α_b β₀ : Lifetime} {β_l α_l β_b : Option Lifetime}
     {p_l f_l p_b f_b_0 f_b : BC.Value} {ts_l ts_b : List BC.Value} {current returned : Value}
     (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
@@ -601,7 +600,7 @@ theorem Value.resLoan_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.
       · cases vis with
         | true => exact .refl (by simp only [Value.activationMutLoan_toBC, ↓reduceIte])
         | false =>
-            simp only [HasType, Value.activationMutLoan_toBC, Bool.false_eq_true, ↓reduceIte]
+            simp only [HasTypeGhost, HasTypeMixed, Value.activationMutLoan_toBC, Bool.false_eq_true, ↓reduceIte]
             exact .mutLoanSame rfl rfl (.refl rfl)
 
 theorem Env.ReorgInvariant.resBorrow_activation_loan_local
@@ -700,7 +699,8 @@ theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.Lft
       · cases vis with
         | true => exact .refl (by simp only [Value.activationCyclicResLoan_toBC, ↓reduceIte])
         | false =>
-            simp only [HasType, Value.activationCyclicResLoan_toBC, Bool.false_eq_true, ↓reduceIte]
+            unfold HasTypeGhost HasTypeMixed
+            rw [Value.activationCyclicResLoan_toBC]
             exact .mutLoanSame rfl rfl (.refl rfl)
 
 theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCtx}

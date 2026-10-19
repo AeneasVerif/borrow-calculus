@@ -43,7 +43,7 @@ theorem reorganization_equiv_frameTransport
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hle : Γ.Le Γ') (hge : Γ'.Le Γ) :
     ReorgFrameResult D Δ Γ₀ Γ Ω Γ' Ω.toBC :=
-  ⟨Ω, Reorg.single (.equiv hle hge rfl), hinv.equiv hle.toBC hge.toBC,
+  ⟨Ω, Reorg.single (.equiv hle hge rfl), hinv.equiv hle.toBC hge.toBC hle.2,
     ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars, FrameTransport.refl _⟩
 
 theorem reorganization_freshLifetime_frameTransport
@@ -76,7 +76,7 @@ theorem reorganization_addConstraint_frameTransport
     | empty => exact .empty
     | mem hn => exact .mem hn
   have hi : Env.SimInvariant D Δ Γ' [] Ω :=
-    hinv.mono hctx (fun _ hf => hf) (fun _ hd => hdead _ hd) (fun _ hl => hl)
+    hinv.mono hctx (hctx.killSet Γ.ghosts) (fun _ hf => hf) (fun _ hd => hdead _ hd) (fun _ hl => hl)
       (fun ht => BC.Value.AllFrozen.mono (Γ := Γ) (fun _ hf => hf)
         (hinv.core.wellFormedAndLive.tyVarsWf.frozen ht))
       (fun hc => by

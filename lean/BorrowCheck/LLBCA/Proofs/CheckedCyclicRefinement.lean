@@ -8,6 +8,7 @@ module
 
 public import BorrowCheck.LLBCA.Path
 public import BorrowCheck.LLBCA.Subtyping
+public import BorrowCheck.LLBCA.Proofs.HasType
 public import BorrowCheck.BC.Proofs.SnapErase
 
 @[expose] public section
@@ -18,9 +19,9 @@ open BorrowCheck.BC (LftCtx)
 
 /-- A future-view sequence extended at its end, whose latest view decreases at the
     empty index. -/
-def ViewExt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (b : BC.Value)
+def ViewExt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (b : BC.Value)
     (τs τs' : List BC.Value) : Prop :=
-  ∃ xs, τs' = τs ++ xs ∧ BC.Subtype D Δ.toBC Γ ∅ (latestFuture b τs') (latestFuture b τs)
+  ∃ xs, τs' = τs ++ xs ∧ SubtypeGhost D Δ Γ ∅ (latestFuture b τs') (latestFuture b τs)
 
 mutual
 /-- Structural cyclic representation permits ADT exposure and shared lowering
@@ -41,9 +42,10 @@ mutual
     typing at a changed cyclic reserved base. Literals preserve their complete
     optional identifier/visibility tag and literal; conditionals preserve their guard
     and stored Boolean while relating actual payloads. Cyclic
-    values keep their stored lifetime set, so cyclic partners keep sharing it. -/
+    values keep their stored lifetime set, so cyclic partners keep sharing it. Every
+    comparison is the invariant's own (`⊢_ghost`), as the typings it is built from. -/
 @[typst "pcyclicrepr" [true, true, true, true, true] false]
-def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
+def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) :
     Value → Value → Prop
   | .lit q l, .lit q' l' => q' = q ∧ l' = l
   | .var a v, .var a' v' => a' = a ∧ CyclicRepr D Δ Γ v v'
@@ -67,7 +69,7 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
       (vis' = vis ∨ vis' = false) ∧ ℓ' = ℓ ∧ α' = α ∧ CyclicRepr D Δ Γ v v'
   | .shrBorrow ℓ α₀ τ₀ α τ, .shrBorrow ℓ' α'₀ τ'₀ α' τ' =>
       ℓ' = ℓ ∧ α'₀ = α₀ ∧ τ'₀ = τ₀ ∧ α' = α ∧
-      BC.SharedSubtype D Δ.toBC Γ τ' τ
+      SharedSubtypeGhost D Δ Γ τ' τ
   | .deadShrBorrow α τ₀ τ, .deadShrBorrow α' τ'₀ τ' =>
       α' = α ∧ τ'₀ = τ₀ ∧ τ' = τ
   | .bot v τ, .bot v' τ' =>
@@ -78,28 +80,28 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
       CyclicReprList D Δ Γ vs vs'
   | .cyclicMutLoan vis ℓ Α_c α τ_f τ_s, .cyclicMutLoan vis' ℓ' Α_c' α' τ'_f τ'_s =>
       vis' = vis ∧ ℓ' = ℓ ∧ Α_c' = Α_c ∧ α' = α ∧
-      BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f ∧
-      ∃ σs, List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs τ_s ∧ ViewExt D Δ Γ τ'_f σs τ'_s
+      SharedSubtypeGhost D Δ Γ τ'_f τ_f ∧
+      ∃ σs, List.Forall₂ (SharedSubtypeGhost D Δ Γ) σs τ_s ∧ ViewExt D Δ Γ τ'_f σs τ'_s
   | .resLoan res ℓ a₀ α p c vis b₀ β f ts, .resLoan res' k a'₀ α' p' c' vis' b'₀ β' f' ts' =>
       (res', k, a'₀, α', p', vis', b'₀, β', f') =
         (res, ℓ, a₀, α, p, vis, b₀, β, f) ∧ ViewExt D Δ Γ f ts ts' ∧
         CyclicRepr D Δ Γ c c'
   | .resBorrow res ℓ a₀ α p ts b₀ β f₀ f, .resBorrow res' k a'₀ α' p' ts' b'₀ β' f'₀ f' =>
       (res', k, a'₀, α', p', b'₀, β', f'₀, f') = (res, ℓ, a₀, α, p, b₀, β, f₀, f) ∧
-        ∃ σs, List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs ts ∧ ViewExt D Δ Γ p σs ts'
+        ∃ σs, List.Forall₂ (SharedSubtypeGhost D Δ Γ) σs ts ∧ ViewExt D Δ Γ p σs ts'
   | .activatedResLoan α p c β f v, .activatedResLoan α' p' c' β' f' w =>
       (α', p', c', β') = (α, p, c, β) ∧
-        (f' = f ∨ BC.Subtype D Δ.toBC Γ ∅ f' f) ∧ CyclicRepr D Δ Γ v w
+        (f' = f ∨ SubtypeGhost D Δ Γ ∅ f' f) ∧ CyclicRepr D Δ Γ v w
   | .activatedResBorrow α p β f v, .activatedResBorrow α' p' β' f' w =>
       (α', β', f') = (α, β, f) ∧
-        BC.Subtype D Δ.toBC Γ ∅ p' p ∧ CyclicRepr D Δ Γ v w
+        SubtypeGhost D Δ Γ ∅ p' p ∧ CyclicRepr D Δ Γ v w
   | .cyclicResLoan vis ℓ Α_c b₀ β f ts v, .cyclicResLoan vis' k Α_c' b'₀ β' f' ts' w =>
       (vis', k, Α_c', b'₀, β', f') = (vis, ℓ, Α_c, b₀, β, f) ∧ ViewExt D Δ Γ f ts ts' ∧
         CyclicRepr D Δ Γ v w
   | .cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts, .cyclicResBorrow k Α_c' b'₀ β' f'₀ f' p' ts' =>
       (k, Α_c', b'₀, β', f'₀, f') = (ℓ, Α_c, b₀, β, f₀, f) ∧
-        BC.Subtype D Δ.toBC Γ ∅ p' p ∧
-        ∃ σs, List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs ts ∧ ViewExt D Δ Γ p' σs ts'
+        SubtypeGhost D Δ Γ ∅ p' p ∧
+        ∃ σs, List.Forall₂ (SharedSubtypeGhost D Δ Γ) σs ts ∧ ViewExt D Δ Γ p' σs ts'
   | .ifThenElse s b v τ_i_0 τ, .ifThenElse s' b' v' τ'_i_0 τ' =>
       s' = s ∧ b' = b ∧ τ'_i_0 = τ_i_0 ∧ (∃ F, BC.SnapErasure D Γ F τ τ') ∧
         CyclicRepr D Δ Γ v v'
@@ -109,7 +111,7 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
 
 /-- Pointwise cyclic representation with identical list length and order. -/
 @[typst "pcyclicreprlist" [true, true, true, true, true] false]
-def CyclicReprList (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
+def CyclicReprList (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) :
     List Value → List Value → Prop
   | [], [] => True
   | v :: vs, v' :: vs' => CyclicRepr D Δ Γ v v' ∧ CyclicReprList D Δ Γ vs vs'
@@ -117,7 +119,7 @@ def CyclicReprList (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
 
 /-- Cyclic representation with identical optional-value shape. -/
 @[typst "pcyclicrepropt" [true, true, true, true, true] false]
-def CyclicReprOpt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
+def CyclicReprOpt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) :
     Option Value → Option Value → Prop
   | none, none => True
   | some v, some v' => CyclicRepr D Δ Γ v v'
@@ -125,22 +127,23 @@ def CyclicReprOpt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
 end
 
 /-- Target-local pair checks for both cyclic families. These are proof-side
-    certificates discharged by checked cyclic-refinement construction. -/
+    certificates discharged by checked cyclic-refinement construction; their typings are
+    the invariant's own (`⊢_ghost`). -/
 @[typst "pcyclicpairs" [true, true, true, true] false]
-def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v' : Value) : Prop :=
+def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (v' : Value) : Prop :=
   (∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value},
     Read v' Pi_l (.cyclicMutLoan vis ℓ Α_c α τ_f τ_s) →
     ∃ (Pi_b : PathElems) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (v_c : Value),
       Read v' Pi_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
-      HasType D Δ Γ ∅ v_c τ_f) ∧
+      HasTypeGhost D Δ Γ ∅ v_c τ_f) ∧
   (∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value},
     Read v' Pi_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c) →
     ∃ (Pi_b : PathElems) (β_b : Option Lifetime) (τ_b_0 τ_b τ_p : BC.Value)
       (τ_s_b : List BC.Value),
       Read v' Pi_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ_s_b) ∧
-      HasType D Δ Γ ∅ v_c τ_p ∧ BC.Subtype D Δ.toBC Γ ∅ τ_b τ_f)
+      HasTypeGhost D Δ Γ ∅ v_c τ_p ∧ SubtypeGhost D Δ Γ ∅ τ_b τ_f)
 
 end BorrowCheck.LLBCA
 

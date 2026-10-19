@@ -37,14 +37,12 @@ theorem Env.WellFormed.cml_payload_observation
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child))
     (hm : view ∈ future :: suffix)
-    (hs : BC.SharedSubtype D Δ.toBC Γ (.mutLoan γ view) target) :
-    BC.SharedSubtype D Δ.toBC Γ child.toBC target := by
-  have hread := hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
-  obtain ⟨Α, hcw⟩ := hwf.wellFormed_read hread
+    (hs : SharedSubtypeGhost D Δ Γ (.mutLoan γ view) target) :
+    SharedSubtypeGhost D Δ Γ child.toBC target := by
   have hview := hwf.cml_payload_view hD hr hb hm
-  have hloan : BC.SharedSubtype D Δ.toBC Γ child.toBC (.mutLoan γ view) :=
-    .mutLoanRight rfl rfl (hview.mono (BC.Ctx.Le.kill_self Γ γ))
-  exact BC.SharedSubtype.transRule hloan hs
+  have hloan : SharedSubtypeGhost D Δ Γ child.toBC (.mutLoan γ view) :=
+    .mutLoanRight rfl rfl (hview.kill_mono γ)
+  exact SharedSubtypeMixed.transRule hloan hs
 
 theorem MatchPreparation.read_cmb
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
@@ -98,8 +96,8 @@ theorem MatchPreparation.finish_cyclic_observation
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child))
-    (himage : BC.SharedSubtype D Δ.toBC Γ child.toBC τ₀)
-    (hl : τ₀.AllValidLifetimes Γ) (hlc : τ₀.LCv [])
+    (himage : SharedSubtypeGhost D Δ Γ child.toBC τ₀)
+    (hl : τ₀.AllValidLifetimes Γ)
     (hprep : MatchPreparation D Δ Γ Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_b ++ [PathElem.cycle]) w)
     (hs : SharedSubtypeVT D Δ Γ w η) (hcf : BC.ConstructorRefines D τ₀ η) :
@@ -131,7 +129,7 @@ theorem MatchPreparation.finish_cyclic_observation
   obtain ⟨xs, hroot, -⟩ := hr₂.cyclicSnapshot_cml bases₂
   refine ⟨_, _, hprep.trans (hsnap₁.trans hsnap₂), hroot, ?_⟩
   refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
-  apply BC.SharedSubtype.mutLoanDeadLeft rfl rfl (.empty)
+  apply SharedSubtypeMixed.mutLoanDeadLeft rfl rfl (.empty)
   rw [Env.alphaAt_append hborrow₁] at hreflect
   simpa only [hentry, Value.alphaAt] using hreflect
 

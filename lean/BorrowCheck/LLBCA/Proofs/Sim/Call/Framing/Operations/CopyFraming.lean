@@ -68,8 +68,8 @@ theorem tyVars_copyContext {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Copy depends on semantic lifetime order, not on the frozen-set field. -/
 theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
-    {v v' : Value} (hΓ : BC.Ctx.Le Γ Γ') (hlive : Γ.live ⊆ Γ'.live)
-    (h : Copy D Δ Γ v v') :
+    {v v' : Value} (hΓ : BC.Ctx.Le Γ Γ') (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
+    (hlive : Γ.live ⊆ Γ'.live) (h : Copy D Δ Γ v v') :
     Copy D Δ Γ' v v' := by
   induction h with
   | lit hs ht => exact .lit hs ht
@@ -80,7 +80,7 @@ theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
       exact .ifThenElse hs ht ih hcompat
         (BC.Value.AllValidLifetimes.monoLive hlive hvalid)
   | var hs ht hc h ih => exact .var hs ht hc ih
-  | shrBorrow hs ht hsub hle => exact .shrBorrow hs ht (hsub.mono hΓ) (hΓ.lftLe hle)
+  | shrBorrow hs ht hsub hle => exact .shrBorrow hs ht (hsub.mono hΓ hg) (hΓ.lftLe hle)
   | tuple hs ht hl h ih => exact .tuple hs ht hl ih
   | shrLoan hs h ih => exact .shrLoan hs ih
   | virtualMutLoanSkip hs h ih => exact .virtualMutLoanSkip hs ih
@@ -89,7 +89,7 @@ theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
   | activatedResBorrowSkip hs h ih => exact .activatedResBorrowSkip hs ih
   | activatedResLoanSkip hs h ih => exact .activatedResLoanSkip hs ih
   | fnPtr hs ht hshape hsub hvalid =>
-      exact .fnPtr hs ht hshape (hsub.mono hΓ) (BC.Value.AllValidLifetimes.monoLive hlive hvalid)
+      exact .fnPtr hs ht hshape (hsub.mono hΓ hg) (BC.Value.AllValidLifetimes.monoLive hlive hvalid)
 
 /-- Select the actual shared-access copy with original opaque-payload
 provenance. The existing copy construction runs in `copyContext`, then its
@@ -121,11 +121,11 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro p hp P name w hr
     exact Value.Frozen.mono (Γ := Γ₀) (fun _ h => h) (hvars p hp hr)
   have hwΞ : Env.WellFormedAndLive D Δ Ξ Ω :=
-    wellFormedAndLive_restore hforward hback
+    wellFormedAndLive_restore hforward hback rfl
       (tyVars_copyContext hf hcs hty) hvarsΞ hw
   obtain ⟨out, hcopied, hto, hout⟩ :=
     Value.sharedCopy hw.declsWf hwΞ hc ha hr
-      (hwΞ.allLive_of_envRead hr) (hrel.mono hforward)
+      (hwΞ.allLive_of_envRead hr) (hrel.mono hforward (hforward.killSet Γ.ghosts))
       (BC.Value.AllValidLifetimes.monoLive (Γ := Γ) (Γ' := Ξ) (fun _ h => h) hal) hcopy
   have houtVars : ∀ p ∈ (Env.consAnon out Ω).bindings, ∀ {P name w},
       Read p.2 P (.var name w) → w.Frozen Γ₀ := by
@@ -137,9 +137,10 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro p hp P name w hr
     exact Value.Frozen.mono hf (houtVars p hp hr)
   have houtAmbient : Env.WellFormedAndLive D Δ Γ (Env.consAnon out Ω) :=
-    wellFormedAndLive_restore hback hforward
+    wellFormedAndLive_restore hback hforward rfl
       hw.tyVarsWf houtVarsΓ hout
-  exact ⟨out, copy_mono hback (fun _ ha => ha) hcopied, hto, houtAmbient, houtVars⟩
+  exact ⟨out, copy_mono hback (hback.killSet Γ.ghosts) (fun _ ha => ha) hcopied, hto,
+    houtAmbient, houtVars⟩
 
 /-- Held operand copying selects the original-provenance witness and leaves
 the environment literally unchanged, including every caller frame. -/

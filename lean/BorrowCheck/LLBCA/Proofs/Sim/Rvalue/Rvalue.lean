@@ -633,7 +633,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
   let target :=
     Value.shrBorrow ℓ β τ_c (some β) τ_c
   have hwfTarget : target.WellFormed D Δ Γ ∅ :=
-    ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl, hwfτc, hwfτc⟩
+    ⟨BC.LftLe.refl rfl, SharedSubtypeMixed.refl rfl, hwfτc, hwfτc⟩
   have halTarget : target.AllValidLifetimes Γ :=
     ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ,
       hal_c⟩
@@ -747,7 +747,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
   have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
     BC.Value.WellFormedL.toWF hwfτcL (hrel_c.closed hwf.declsWf hwf_out)
   have hwfTarget : target.WellFormed D Δ Γ ∅ :=
-    ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl, hwfτc, hwfτc⟩
+    ⟨BC.LftLe.refl rfl, SharedSubtypeMixed.refl rfl, hwfτc, hwfτc⟩
   have halTarget : target.AllValidLifetimes Γ :=
     ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ, hal_c⟩
   have hwfResult :
@@ -1336,18 +1336,20 @@ private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} 
       have hxE := mem_extend_live_of_longer_live hlong (Or.inl hx)
       rw [← hfixΓ x ((BC.LftCtx.mem_lifetimes_iff_live Γ).mpr hx), ← hE]
       exact Finset.mem_image_of_mem ρ hxE
-    have hend : τ_j.endDeadLifetimes
-        (Γ.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some) C)) = τ_j :=
-      endDead_self_of_valid ((hτv τ_j hτj).mono hliveE)
+    have hcol : Value.collapse (Γ.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some) C))
+        γ τ_j = τ_j :=
+      Value.collapse_eq_self_of_allLive hliveE (hτl τ_j hτj)
     have hγβ₁ : γ ∉ βs₁ := fun hm => hfr₁.not_mem hm (by simp)
     have hγτ : γ ∉ τ_j.lifetimes := fun hm =>
       hγΓ (BC.Value.lifetimes_allLive (hτv τ_j hτj) γ hm)
     have hγA : γ ∉ (Γ.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some) C)).live :=
       BC.LftCtx.not_mem_extend_live hγΓ hγβ₁
-    refine ⟨βs₁, τ_j, hfr₁.mono fun x hx => by
+    refine ⟨βs₁, ?_⟩
+    dsimp only
+    rw [hcol]
+    refine ⟨hfr₁.mono fun x hx => by
         simp only [Finset.mem_union, Finset.mem_singleton] at hx ⊢
-        tauto, by rw [hend]; exact EmptyInst.refl γ τ_j (allLive_lftsSat_ne_none (hτl τ_j hτj)),
-      hτw τ_j hτj, fun hm => hmove j τ_j hj hm, fun hc => ?_⟩
+        tauto, hτw τ_j hτj, fun hm => hmove j τ_j hj hm, fun hc => ?_⟩
     have hF₁ := BC.Forgettable.substLifetimesR ρ (hΓ' ▸ hforget j τ_j hj hc)
     rw [hE, BC.Value.substLifetimes_eq_self
       (fun x hx => hfixX x (Finset.mem_union_right _ hx)), Finset.image_empty] at hF₁

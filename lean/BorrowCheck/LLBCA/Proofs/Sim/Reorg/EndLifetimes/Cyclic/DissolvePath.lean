@@ -142,14 +142,14 @@ theorem Env.brokenCycle_disjoint {Γ : LLBCA.LftCtx} {Ω : Env}
       (τs : List BC.Value) (v_c : Value),
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs) ∧
       EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
-      HasType D Δ Γ.killGhosts ∅ v_c τ_f ∧
+      HasTypeGhost D Δ Γ ∅ v_c τ_f ∧
       Path.Disjoint π_b π_l) ∨
     (∃ (π_l π_b : Path) (vis : Bool) (ℓ : LoanId) (Α_c : BC.LftSet)
       (β₀ β : Lifetime) (β_b : Option Lifetime) (f f_b_0 f_b p : BC.Value)
       (ts ts_b : List BC.Value) (current : Value),
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β f ts current) ∧
       EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b) ∧
-      HasType D Δ Γ.killGhosts ∅ current p ∧ BC.Subtype D Δ.toBC Γ.killGhosts ∅ f_b f ∧
+      HasTypeGhost D Δ Γ ∅ current p ∧ SubtypeGhost D Δ Γ ∅ f_b f ∧
       Path.Disjoint π_l π_b) := by
   have hcases : (¬ (∀ {π_l vis ℓ Α_c α f ts},
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α f ts) →

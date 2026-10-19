@@ -15,8 +15,8 @@ theorem MatchPreparation.shared_image_bound
     {pre : Path} {v : Value} {τ : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω pre v) (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC τ) :
-    ∃ w, EnvRead Ω' pre w ∧ BC.SharedSubtype D Δ.toBC Γ w.toBC τ := by
+    (hr : EnvRead Ω pre v) (hs : SharedSubtypeGhost D Δ Γ v.toBC τ) :
+    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeGhost D Δ Γ w.toBC τ := by
   induction h generalizing v with
   | initial h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
@@ -94,7 +94,7 @@ theorem InitialViews.preparationChild
   case h_5 => cases he
 
 theorem CyclicRepr.preparationChild
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w child : Value} {e : PathElem} (h : CyclicRepr D Δ Γ v w)
     (he : v.preparationChild = some (e, child)) :
     ∃ child', w.preparationChild = some (e, child') := by
@@ -228,7 +228,7 @@ theorem InitialViews.sharedPreparationChild
       case h_5 => cases he
 
 theorem CyclicRepr.sharedPreparationChild
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v w child : Value} {e : PathElem} (h : CyclicRepr D Δ Γ v w)
     (he : v.sharedPreparationChild = some (e, child)) :
     ∃ child', w.sharedPreparationChild = some (e, child') := by

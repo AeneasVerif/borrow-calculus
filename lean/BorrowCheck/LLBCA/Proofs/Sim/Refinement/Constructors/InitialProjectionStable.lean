@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorSupport
 public import BorrowCheck.LLBCA.Proofs.Typing.InitialLoanPath
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedInitialLoan
 
 @[expose] public section
 
@@ -86,6 +87,88 @@ theorem ConstructorRefines.project_loan_pathRec
               (LftLiveOptV_free.mp hli.unfoldStep.2.1)
           obtain ⟨c', hc', hnewCurrent, rebuild'⟩ :=
             hnew.resBorrow_initial_projectionRec hw.toL hw.toLCv (LftLiveOptV_free.mp hl.unfoldStep.2.1)
+          have he : c = c' := Option.some.inj
+            (hc.symm.trans (hp.borrowCurrent_eq.symm.trans hc'))
+          subst c'
+          exact rebuild _ hnewCurrent
+  case h_11 =>
+      subst target
+      exact hold
+termination_by sizeOf target
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf <;> omega
+
+/-- `ConstructorRefines.project_loan_pathRec` under `⊢_G ≤ˢ`. -/
+theorem ConstructorRefines.project_loan_pathM
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {initial target source projected : Value}
+    (h : ConstructorRefines D initial target) (hD : D.WellFormed)
+    (hi : initial.WellFormedV D Δ.toBC) (hli : initial.AllValidLifetimes Γ.toLftCtx)
+    (hp : InitialLoanPath Γ.toLftCtx source projected) (hw : source.WellFormedV D Δ.toBC)
+    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G projected initial)
+    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G source target) :
+    LLBCA.SharedSubtypeMixed D Δ Γ G projected target := by
+  have hl := (h.initial_supportRec hD hi).1 Γ.toLftCtx hli
+  have ht := (hnew.wellFormedL_iff hD).mp hw.toL
+  unfold ConstructorRefines at h
+  split at h
+  case h_1 | h_2 | h_3 | h_6 | h_7 | h_8 =>
+      exact hp.project_observationM hw.toL hnew hl trivial
+  case h_4 =>
+      have hc := h.project_loan_pathM hD (Value.WellFormedV.mutLoan_iff.mp hi).1
+        hli.unfoldStep.2 hp hw (.transRule hold (.mutLoanDeadLeft rfl rfl .empty (.refl rfl)))
+          (.transRule hnew (.mutLoanDeadLeft rfl rfl .empty (.refl rfl)))
+      exact .mutLoanRight rfl rfl (by rw [LLBCA.LftCtx.kill_none]; exact hc)
+  case h_5 =>
+      obtain ⟨rfl, h⟩ := h
+      obtain ⟨β, rfl⟩ := LftVar.exists_monadLift_of_closed (Value.WellFormedV.shrLoan_iff.mp hi).2
+      have hc := h.project_loan_pathM hD (Value.WellFormedV.shrLoan_iff.mp hi).1
+        hli.unfoldStep.2 hp hw (.transRule hold (.shrLoanLeft rfl rfl (.refl rfl)))
+          (.transRule hnew (.shrLoanLeft rfl rfl (.refl rfl)))
+      exact .shrLoanRight rfl rfl hc
+  case h_9 =>
+      obtain ⟨rfl, rfl, rfl, h⟩ := h
+      rename_i old α p c new
+      obtain ⟨α, rfl⟩ := LftVar.exists_monadLift_of_closed
+        (Value.WellFormedV.resLoan_iff.mp hi).2.2.2.2.2.1
+      have hnewFuture : LLBCA.SharedSubtypeMixed D Δ Γ G source new :=
+        .transRule hnew (LLBCA.SharedSubtypeMixed.of_bc
+          ((InitialLoanPath.resLoan (α := α) (β := none) rfl .empty (.refl rfl)).toSharedRec ht))
+      rcases α with _ | α
+      · have holdFuture : LLBCA.SharedSubtypeMixed D Δ Γ G projected old :=
+          .transRule hold (LLBCA.SharedSubtypeMixed.of_bc
+            ((InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
+              (.refl rfl)).toSharedRec hi.2))
+        have hc := h.project_loan_pathM hD (Value.WellFormedV.resLoan_iff.mp hi).2.2.2.2.1
+          hli.unfoldStep.2.2.2.2 hp hw holdFuture hnewFuture
+        have hh := Value.WellFormedL.resLoan_iff.mp ht
+        exact .transRule (.mutLoanRight (α := none) rfl rfl
+            (by rw [LLBCA.LftCtx.kill_none]; exact hc))
+          (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
+      · obtain ⟨f, hf, hfold, rebuild⟩ :=
+          hold.resLoan_initial_lensRec (hp.wellFormedL hw.toL)
+            (LftLiveOptV_free.mp hli.unfoldStep.1)
+        have hc := h.project_loan_pathM hD (Value.WellFormedV.resLoan_iff.mp hi).2.2.2.2.1
+          hli.unfoldStep.2.2.2.2 (hp.trans hf) hw hfold hnewFuture
+        exact rebuild new hc
+  case h_10 =>
+      obtain ⟨rfl, rfl, rfl, h⟩ := h
+      obtain ⟨a, rfl⟩ := LftVar.exists_monadLift_of_closed
+        (Value.WellFormedV.resBorrow_iff.mp hi).2.2.2.1
+      obtain ⟨b, hb⟩ := LftVar.LC_nil_exists (Value.WellFormedV.resBorrow_iff.mp hi).2.2.2.2
+      cases b with
+      | none => cases hb
+      | some b =>
+          cases hb
+          obtain ⟨c, hc, hcurrent, rebuild⟩ :=
+            hold.resBorrow_initial_projectionRec (hp.wellFormedL hw.toL)
+              (hp.wellFormedV hw).toLCv (LftLiveOptV_free.mp hli.unfoldStep.2.1)
+          obtain ⟨c', hc', hnewCurrent, rebuild'⟩ :=
+            hnew.resBorrow_initial_projectionRec hw.toL hw.toLCv
+              (LftLiveOptV_free.mp hl.unfoldStep.2.1)
           have he : c = c' := Option.some.inj
             (hc.symm.trans (hp.borrowCurrent_eq.symm.trans hc'))
           subst c'

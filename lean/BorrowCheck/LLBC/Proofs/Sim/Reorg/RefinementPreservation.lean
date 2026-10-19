@@ -182,105 +182,105 @@ theorem Value.CyclicBaseShape.write {v out new : Value} {P : PathElems}
       · exact h u hu
       · exact ih (h _ (List.mem_of_getElem? hg)) hn
 
-theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hs : Subtype D Δ Γ Α Λ v v') (h : v.CyclicBaseShape) : v'.CyclicBaseShape := by
   suffices v.CyclicBaseShape → v'.CyclicBaseShape from this h
   clear h
   apply Subtype.rec (t := hs)
-    (motive_1 := fun _ _ v v' _ => v.CyclicBaseShape → v'.CyclicBaseShape)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_1 := fun _ _ _ v v' _ => v.CyclicBaseShape → v'.CyclicBaseShape)
+    (motive_2 := fun _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
     simp only [Value.CyclicBaseShape]
   case fnPtr => intros; trivial
   case ifThenElse =>
-    intro Α Λ source target v v' s b τ_i_0 τ τ' hv hv' hs ht ih h
+    intro Γ Α Λ source target v v' s b τ_i_0 τ τ' hv hv' hs ht ih h
     subst source; subst target
     simp only [Value.CyclicBaseShape] at h ⊢
     exact ih h
-  case refl => intro Α Λ v v' he h; subst v'; exact h
-  case transRule => intro Α Λ v u v' h₁ h₂ ih₁ ih₂ h; exact ih₂ (ih₁ h)
+  case refl => intro Γ Α Λ v v' he h; subst v'; exact h
+  case transRule => intro Γ Α Λ v u v' h₁ h₂ ih₁ ih₂ h; exact ih₂ (ih₁ h)
   case resBorrow =>
-    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' hα hβ hpre hseq hf hres h
+    intro Γ Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f₀ f f' ts ts' hv hv' hα hβ hpre hseq hf hres h
     subst v'
     simp only [Value.CyclicBaseShape]
   case cyclicResBorrow =>
-    intro Α Λ v v' ℓ Α_c β₀ β β' f₀ f f' p ts ts' hv hv' hβ hpre hf hseq h
+    intro Γ Α Λ v v' ℓ Α_c β₀ β β' f₀ f f' p ts ts' hv hv' hβ hpre hf hseq h
     subst v'
     simp only [Value.CyclicBaseShape]
   case activatedResBorrow =>
-    intro Α Λ v v' vb vb' α α' β β' p p' f f' hv hv' hmeta hsub ht ih h
+    intro Γ Α Λ v v' vb vb' α α' β β' p p' f f' hv hv' hmeta hsub ht ih h
     subst v; subst v'
     simp only [Value.CyclicBaseShape] at h ⊢
     exact ih h
   case activatedResBorrowLeft =>
-    intro Α Λ v v' vb α β p f hv hd hsub ht ih h
+    intro Γ Α Λ v v' vb α β p f hv hd hsub ht ih h
     subst v
     simp only [Value.CyclicBaseShape] at h
     exact ih h
   case activatedResBorrowRight =>
-    intro Α Λ v v' α β p f hv ht h
+    intro Γ Α Λ v v' α β p f hv ht h
     subst v'
     simp only [Value.CyclicBaseShape]
     exact h
   case resLoan =>
-    intro Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
+    intro Γ Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
       hv hv' hα hβ hp hsub hpre hseq hd hf ht hvis ih ihf h
     subst v; subst v'
     simp only [Value.CyclicBaseShape] at h ⊢
     exact ih h
   case cyclicResLoan =>
-    intro Α Λ v v' vc vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hβ hpre hseq hd h
+    intro Γ Α Λ v v' vc vis vis' ℓ Α_c β₀ β β' f ts ts' hv hv' hβ hpre hseq hd h
     subst v; subst v'
     simp only [Value.CyclicBaseShape] at h ⊢
     exact h
   case activatedResLoan =>
-    intro Α Λ v v' vl vl' α α' β β' p p' c c' f f' hv hv' hmeta hd hsub ht ih h
+    intro Γ Α Λ v v' vl vl' α α' β β' p p' c c' f f' hv hv' hmeta hd hsub ht ih h
     subst v; subst v'
     simp only [Value.CyclicBaseShape] at h ⊢
     exact ih h
   case activatedResLoanLeft =>
-    intro Α Λ v v' vl α β p c f hv hf hd hsub ht ih h
+    intro Γ Α Λ v v' vl α β p c f hv hf hd hsub ht ih h
     subst v
     simp only [Value.CyclicBaseShape] at h
     exact ih h
   case activatedResLoanRight =>
-    intro Α Λ v v' α β p c f hv hd hpc hcf ht h
+    intro Γ Α Λ v v' α β p c f hv hd hpc hcf ht h
     subst v'
     simp only [Value.CyclicBaseShape]
     exact h
   case mutBorrow =>
-    intro Α Λ v v' ℓ α₀ α β tp₀ tp tp' vc vc' hv hv' hl hs hp ih h
+    intro Γ Α Λ v v' ℓ α₀ α β tp₀ tp tp' vc vc' hv hv' hl hs hp ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢; exact ih h
   case cyclicMutBorrow =>
-    intro Α Λ v v' ℓ Α_c α β tp₀ tp tc₀ tc tp' tc' vc hv hv' hl hp hc h
+    intro Γ Α Λ v v' ℓ Α_c α β tp₀ tp tc₀ tc tp' tc' vc hv hv' hl hp hc h
     subst v; subst v'; simpa only [Value.CyclicBaseShape] using h
   case deadMutBorrow =>
-    intro Α Λ v v' α β τ_p_0 tp tp' τ_c_0 tc tc' hv hv' hl hp hc h
+    intro Γ Α Λ v v' α β τ_p_0 tp tp' τ_c_0 tc tc' hv hv' hl hp hc h
     subst v'; simp [Value.CyclicBaseShape]
   case shrBorrow =>
-    intro Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' hl hs h
+    intro Γ Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' hl hs h
     subst v'; simp [Value.CyclicBaseShape]
   case deadShrBorrow =>
-    intro Α Λ v v' α β τ₀ τ τ' hv hv' hl ht h
+    intro Γ Α Λ v v' α β τ₀ τ τ' hv hv' hl ht h
     subst v'; simp [Value.CyclicBaseShape]
   case mutLoan =>
-    intro Α Λ v v' vis vis' ℓ α₀ α β τ ts ts' hv hv' hl hp hseq hd h
+    intro Γ Α Λ v v' vis vis' ℓ α₀ α β τ ts ts' hv hv' hl hp hseq hd h
     subst v'; simp [Value.CyclicBaseShape]
   case cyclicMutLoan =>
-    intro Α Λ v v' vis vis' ℓ Α_c α β τ ts ts' hv hv' hl hp hseq hd h
+    intro Γ Α Λ v v' vis vis' ℓ Α_c α β τ ts ts' hv hv' hl hp hseq hd h
     subst v'
     simpa only [Value.CyclicBaseShape] using hseq.latestFuture_shape
   case virtualMutLoan =>
-    intro Α Λ v v' vi vi' α₀ α β τ ts ts' hv hv' hl hp hs hseq hb hf ih ihf h
+    intro Γ Α Λ v v' vi vi' α₀ α β τ ts ts' hv hv' hl hp hs hseq hb hf ih ihf h
     subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢; exact ih h
   case fakeMutLoan =>
-    intro Α Λ v v' vi vi' α β hv hv' hl hs ih h
+    intro Γ Α Λ v v' vi vi' α β hv hv' hl hs ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢; exact ih h
   case virtualMutLoanDeadLeft =>
-    intro Α Λ v v' vi α₀ α τ ts vl hv hd hlen hfirst hlast hs ht ih h
+    intro Γ Α Λ v v' vi α₀ α τ ts vl hv hd hlen hfirst hlast hs ht ih h
     subst v
     simp only [Value.CyclicBaseShape] at h
     have loop : ∀ i (hi : i ≤ (τ :: ts).length), vl[i].CyclicBaseShape := by
@@ -292,51 +292,51 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           exact ih i (by omega) (ihi (by omega))
     simpa only [hlast] using loop (τ :: ts).length le_rfl
   case fakeMutLoanDeadLeft =>
-    intro Α Λ v v' vi α hv hd hs ih h
+    intro Γ Α Λ v v' vi α hv hd hs ih h
     subst v; simp only [Value.CyclicBaseShape] at h; exact ih h
   case shrLoan =>
-    intro Α Λ v v' vi vi' vis vis' ℓ α β hv hv' hl hd hs ih h
+    intro Γ Α Λ v v' vi vi' vis vis' ℓ α β hv hv' hl hd hs ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢; exact ih h
   case shrLoanDeadLeft =>
-    intro Α Λ v v' vi vis ℓ α hv hd hs ih h
+    intro Γ Α Λ v v' vi vis ℓ α hv hd hs ih h
     subst v; simp only [Value.CyclicBaseShape] at h; exact ih h
   case box =>
-    intro Α Λ v v' vi vi' hv hv' hs ih h
+    intro Γ Α Λ v v' vi vi' hv hv' hs ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢; exact ih h
   case tuple =>
-    intro Α Λ v v' vs vs' hv hv' hlen hs ih h
+    intro Γ Α Λ v v' vs vs' hv hv' hlen hs ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢
     intro u hu
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
     exact ih i (by omega) (h _ (List.getElem_mem (by omega)))
   case adt =>
-    intro Α Λ v v' T tag cons cons' αs αs' ts ts' vs vs'
+    intro Γ Α Λ v v' T tag cons cons' αs αs' ts ts' vs vs'
       hv hv' hshape hshape' hlents hargs hh hlen hs ht ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢
     intro u hu
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
     exact ih i (by omega) (h _ (List.getElem_mem (by omega)))
   case bot =>
-    intro Α Λ v v' vi vi' τ hv hv' hs hf hc ih ihf h
+    intro Γ Α Λ v v' vi vi' τ hv hv' hs hf hc ih ihf h
     subst v; subst v'
     simp only [Value.CyclicBaseShape]
     intro u hu; cases hu; exact ih h
   case botBotEmpty =>
-    intro Α Λ v v' τ τ' hv hv' hc h
+    intro Γ Α Λ v v' τ τ' hv hv' hc h
     subst v'; simp [Value.CyclicBaseShape]
   case botBotValue =>
-    intro Α Λ v v' vi vi' τ τ' hv hv' hc hs hf ht ih ihf h
+    intro Γ Α Λ v v' vi vi' τ τ' hv hv' hc hs hf ht ih ihf h
     subst v; subst v'
     simp only [Value.CyclicBaseShape] at h ⊢
     intro u hu; cases hu; exact ih (h _ rfl)
   case virtualMutLoanRight =>
-    intro Α Λ v v' vi vi' α τ ts hv hv' hl hs hf hb hseq ih ihf h
+    intro Γ Α Λ v v' vi vi' α τ ts hv hv' hl hs hf hb hseq ih ihf h
     subst v; subst v'; simp only [Value.CyclicBaseShape]; exact ih h
   case fakeMutLoanRight =>
-    intro Α Λ v v' vi vi' α hv hv' hs ih h
+    intro Γ Α Λ v v' vi vi' α hv hv' hs ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape]; exact ih h
   case shrLoanRight =>
-    intro Α Λ v v' vi vi' vis ℓ α hv hv' hf₁ hf₂ hd hs ih h
+    intro Γ Α Λ v v' vi vi' vis ℓ α hv hv' hf₁ hf₂ hd hs ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape]; exact ih h
   case lit => intros; trivial
   case ifThenElse => intros; trivial

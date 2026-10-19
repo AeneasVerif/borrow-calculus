@@ -120,7 +120,7 @@ theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
     sharedView := by
       intro Δ τ hΓΔ hview
       exact hsteps.sharedSubtype_of_le hD hΓΔ.le
-        (BC.Ctx.Le.refl Γ) hΓΔ.le hΓΔ.ghost ⟨Α, hsourceWf⟩ hview
+        (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) hΓΔ.le hΓΔ.ghost ⟨Α, hsourceWf⟩ hview
     placeDeref := by
       intro Ω π π_out P δ out hlive hpe
       obtain ⟨out', π', hpe', hstepsOut⟩ :=
@@ -419,13 +419,13 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
         SharedSubtypeVT.chain_from_stored_view hD
           hlen hfirst hlast hsubs htos
           (fun i hi hwf hview =>
-            hview.subtype_of_le hD hΓΓ'.le (BC.Ctx.Le.refl Γ)
+            hview.subtype_of_le hD hΓΓ'.le (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _)
               hΓΓ'.le hΓΓ'.ghost hwf (hsubs i hi))
-          (BC.Ctx.Le.refl Γ) hcurrentWf hmem
+          (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) hcurrentWf hmem
           (fun hwf htoView => by
             have hexact := hwf.shared_toBC hD
             rw [htoView] at hexact
-            exact SharedSubtypeVT.trans hD hwf
+            exact SharedSubtypeVT.transGhost hD hwf
               (.mutLoanRight rfl
                 (hexact.mono (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)).le
                   (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)).ghost))

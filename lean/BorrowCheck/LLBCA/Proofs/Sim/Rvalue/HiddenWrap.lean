@@ -208,7 +208,7 @@ theorem Write.inv_fieldAdt {T : String} {n : Nat} {cons : Bool}
 
 /-- Forgettability survives the wrap: a hidden shared loan is forgotten by
     forgetting its content, and the BC image under every borrow is unchanged. -/
-theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {root v_a out : Value} {Pi : PathElems} {Α : BC.LftSet} {ins : Bool}
     {ℓ : LoanId} {β : Option Lifetime}
     (hpath : HiddenWrapPath root Pi v_a)
@@ -313,6 +313,7 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
           | resLoan he hsub hin hbc =>
               cases he
               refine .resLoan rfl ?_ (ih hw hin) hbc
+              unfold HasTypeMixed
               rw [hw.toBC_congr hinner.read (by simp only [Value.toBC])]
               exact hsub
           | _ => simp_all
@@ -454,7 +455,7 @@ theorem HiddenWrapPath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           obtain ⟨τ, hτ, hwfc, hty, hfz, hτwf, hfg⟩ := hwfRoot
           refine ⟨τ, hτ, ih hw hwfc (by simpa only [Value.alphaAt] using hjust), ?_, ?_,
             hτwf, fun h => hinner.forgettable hw (hfg h)⟩
-          · change BC.Subtype _ _ _ _ _ _
+          · change SubtypeMixed _ _ _ _ _ _ _
             rw [hiddenWrap_toBC hinner hw]
             exact hty
           · exact hfz.write hinner.read hw (fun h => ⟨Or.inl rfl, h⟩)
@@ -651,7 +652,7 @@ private theorem Write.hiddenWrap_not_sharedBorrow
   | _ => simp only [reduceCtorEq] at *
 
 theorem Write.mutBorrowLinked_hiddenWrap {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env}
+    {Γ : LftCtx} {Ω : Env}
     {root out v_l : Value} {Pi : PathElems}
     {ℓ : LoanId} {β : Option Lifetime}
     (hwrite : Write root Pi (.shrLoan false ℓ β v_l) out)

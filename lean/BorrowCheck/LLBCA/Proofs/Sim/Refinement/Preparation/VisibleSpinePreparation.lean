@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.VisibleViewSpine
 namespace BorrowCheck.LLBCA
 
 theorem InitialViews.visibleViewSpine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx} {v w out : Value} {P : PathElems}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ξ : BC.LftCtx} {v w out : Value} {P : PathElems}
     (h : InitialViews D Δ Γ v w) (hs : VisibleViewSpine Ξ v P out) :
     ∃ out', VisibleViewSpine Ξ w P out' ∧ InitialViews D Δ Γ out out' := by
   induction P generalizing v w with
@@ -87,7 +87,7 @@ theorem InitialViews.visibleViewSpine
           | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
 
 theorem CyclicRepr.visibleViewSpine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx} {v w out : Value} {P : PathElems}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ξ : BC.LftCtx} {v w out : Value} {P : PathElems}
     (h : CyclicRepr D Δ Γ v w) (hs : VisibleViewSpine Ξ v P out) :
     ∃ out', VisibleViewSpine Ξ w P out' ∧ CyclicRepr D Δ Γ out out' := by
   induction P generalizing v w with
@@ -171,7 +171,7 @@ theorem CyclicRepr.visibleViewSpine
           | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
 
 theorem CyclicRepr.visible_spine_image
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ξ : BC.LftCtx}
     {v w out out' : Value} {P : PathElems}
     (h : CyclicRepr D Δ Γ v w) (hs : VisibleViewSpine Ξ v P out)
     (hs' : VisibleViewSpine Ξ w P out') (heq : w.toBC = v.toBC)
@@ -275,7 +275,7 @@ private theorem image_at {vs ws : List Value} {i : Nat} {v w : Value}
   simpa only [List.getElem?_map, hv, hw, Option.map_some, Option.some.injEq] using hi
 
 theorem CyclicRepr.write_visible_image
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ξ : BC.LftCtx}
     {v w out new endpoint : Value} {P : PathElems}
     (h : CyclicRepr D Δ Γ v w) (hs : VisibleViewSpine Ξ v P endpoint)
     (heq : w.toBC = v.toBC) (hw : Write v P new out) (hsv : CyclicRepr.SpineVis v w) :
@@ -446,7 +446,7 @@ theorem MatchPreparation.visible_shared_spine
       exact ⟨new, hr₁, hs₁, .transRule hb₁ hb₀⟩
 
 theorem Env.CyclicRepr.write_visible_image
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx} {Ω Ω' out : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ξ : BC.LftCtx} {Ω Ω' out : Env}
     {π : Path} {endpoint new : Value}
     (h : Env.CyclicRepr D Δ Γ Ω Ω') (hi : Env.BindingImages Ω Ω')
     (hs : ∀ root, Ω.lookup π.pos = some root → VisibleViewSpine Ξ root π.projs endpoint)

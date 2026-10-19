@@ -18,10 +18,10 @@ open private BCValueEndableSource BCValueChildSources BCValueEndableSource_child
 /-- The index of a subtyping towards an endable type can be emptied: every
     member of `Α` becomes a target-side shared loan (`Subtype-SharedLoan-Right`),
     which endability ignores. -/
-private theorem BC.Subtype.wrapShrLoans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    (Α : BC.LftSet) :
-    ∀ {τ T : BC.Value}, BC.Subtype D Δ Γ Α τ T → T.Endable D Δ Γ →
-      ∃ T', BC.Subtype D Δ Γ ∅ τ T' ∧ T'.Endable D Δ Γ := by
+private theorem SubtypeMixed.wrapShrLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {G : Finset Lifetime} (Α : BC.LftSet) :
+    ∀ {τ T : BC.Value}, SubtypeMixed D Δ Γ G Α τ T → T.Endable D Δ.toBC Γ →
+      ∃ T', SubtypeMixed D Δ Γ G ∅ τ T' ∧ T'.Endable D Δ.toBC Γ := by
   induction Α using Finset.induction_on with
   | empty => exact fun hsub hend => ⟨_, hsub, hend⟩
   | insert a S _ ih =>
@@ -30,14 +30,14 @@ private theorem BC.Subtype.wrapShrLoans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ 
 
 /-- An endable source of the existential form of the scheduling machinery is an
     `endable_source` at any enclosing set `Α`. -/
-private theorem EndableSource.of_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem EndableSource.of_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime} {Α : BC.LftSet} {τ : BC.Value}
     (hs : BCValueEndableSource D Δ Γ Alpha τ) :
     EndableSource D Δ (Γ.killSet Alpha) Α τ := by
   rcases hs with ⟨Α', T, hsub, hend, -⟩ | ⟨Α', inside', hforget⟩
-  · obtain ⟨T', hsub', hend'⟩ := BC.Subtype.wrapShrLoans Α' hsub hend
-    exact ⟨T', hsub'.mono_alpha (Finset.empty_subset Α), Or.inl hend'⟩
-  · have htrue : BC.Forgettable D Δ.toBC (Γ.killSet Alpha) Α' true τ :=
+  · obtain ⟨T', hsub', hend'⟩ := SubtypeMixed.wrapShrLoans Α' hsub hend
+    exact ⟨T', hsub'.of_empty_alpha, Or.inl hend'⟩
+  · have htrue : ForgettableGhost D Δ (Γ.killSet Alpha) Α' true τ :=
       hforget.mono_inside (fun _ => rfl)
     exact ⟨τ, .refl rfl, Or.inr htrue.change_alpha_inside⟩
 
@@ -68,7 +68,7 @@ private theorem Env.ReorgInvariant.mutBorrow_giveBack
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Value}
     {v : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v))
     (hd : BC.LftDead (Γ.killSet Alpha) (some α₀)) :
-    BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v.toBC τ_p := by
+    SubtypeGhost D Δ (Γ.killSet Alpha) ∅ v.toBC τ_p := by
   have hα₀ : ¬ BC.LftLive (Γ.killSet Alpha) α₀ := hd.not_live
   have hcur : π.pos < Ω.curFrame.bindings.length := by
     by_contra hout

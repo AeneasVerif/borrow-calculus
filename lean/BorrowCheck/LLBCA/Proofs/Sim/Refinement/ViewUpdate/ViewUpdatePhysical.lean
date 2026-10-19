@@ -76,7 +76,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
       outs[i].toBC = targetTypes[i] ∧
       Value.AllValidLifetimes Γ outs[i] ∧
       Value.WellFormed D Δ Γ Α outs[i] ∧
-      outs[i].MutBorrowLinked D Δ Γ.killGhosts Ω ∧
+      outs[i].MutBorrowLinked D Δ Γ Ω ∧
       outs[i].SharedBorrowLinked D Δ Γ Ω
   have build : ∀ i (hi : i ≤ vs.length),
       ∃ outs : List Value, outs.length = i ∧
@@ -128,7 +128,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
               target.toBC = targetTypes[i] ∧
               Value.AllValidLifetimes Γ target ∧
               Value.WellFormed D Δ Γ Α target ∧
-              target.MutBorrowLinked D Δ Γ.killGhosts Ω ∧
+              target.MutBorrowLinked D Δ Γ Ω ∧
               target.SharedBorrowLinked D Δ Γ Ω from
               ⟨hsubTarget, htoTarget, halTarget, hwfTarget, hmutTarget, hsharedTarget⟩)
   obtain ⟨outs, hlenOut, hgood⟩ := build vs.length le_rfl

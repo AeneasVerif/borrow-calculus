@@ -756,6 +756,666 @@ decreasing_by
     | apply Prod.Lex.right
       omega
 
+private theorem SharedSubtype.common_cons_fieldsM
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {source : Value}
+    {T : String} {c : Nat}
+    {τs υs initialFields targetFields : List Value}
+    (hD : D.WellFormed) (hw : source.WellFormedL D Δ.toBC) (hcl : source.Closed)
+    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c τs initialFields))
+    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c υs targetFields)) :
+    ∃ sourceFields : List Value,
+      (∃ hlen : sourceFields.length = initialFields.length,
+        ∀ i (hi : i < sourceFields.length),
+          LLBCA.SharedSubtypeMixed D Δ Γ G sourceFields[i] initialFields[i]) ∧
+      (∃ hlen : sourceFields.length = targetFields.length,
+        ∀ i (hi : i < sourceFields.length),
+          LLBCA.SharedSubtypeMixed D Δ Γ G sourceFields[i] targetFields[i]) ∧
+      (∀ newFields (hlen : sourceFields.length = newFields.length),
+        (∀ i (hi : i < sourceFields.length),
+          LLBCA.SharedSubtypeMixed D Δ Γ G sourceFields[i] newFields[i]) →
+        LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c τs newFields)) := by
+  obtain ⟨fs, hs, hs', hrebuild⟩ := hold.cons_source_fields hD hw hcl hnew
+  refine ⟨fs, ⟨hs.length_eq, fun i hi => hs.get hi (by simpa only [hs.length_eq] using hi)⟩,
+    ⟨hs'.length_eq, fun i hi => hs'.get hi (by simpa only [hs'.length_eq] using hi)⟩, ?_⟩
+  intro newFields hlen hfields
+  refine hrebuild newFields ?_
+  clear hrebuild hs hs'
+  induction fs generalizing newFields with
+  | nil => cases newFields with
+    | nil => exact .nil
+    | cons => simp at hlen
+  | cons x xs ih =>
+      cases newFields with
+      | nil => simp at hlen
+      | cons y ys =>
+          refine .cons (hfields 0 (by simp)) (ih ys (by simpa using hlen) ?_)
+          intro i hi
+          exact hfields (i + 1) (by simp; omega)
+
+private theorem SharedSubtype.lift_cons_pullbackM
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G Gb : Finset Lifetime} {source : Value}
+    {T : String} {c : Nat}
+    {τs υs initialFields targetFields : List Value}
+    (hD : D.WellFormed) (hw : source.WellFormedL D Δ.toBC) (hcl : source.Closed)
+    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c τs initialFields))
+    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c υs targetFields))
+    (hlenτ : τs.length = υs.length)
+    (hheader : ∀ j (hj : j < τs.length), Compat D τs[j] υs[j])
+    (hfields : ∀ i (hi : i < initialFields.length) (hi' : i < targetFields.length)
+      (field : Value), LLBCA.SharedSubtypeMixed D Δ Γ G field initialFields[i] →
+      LLBCA.SharedSubtypeMixed D Δ Γ G field targetFields[i] →
+      ∃ ζ, ConstructorRefines D initialFields[i] ζ ∧
+        LLBCA.SharedSubtypeMixed D Δ Γ G field ζ ∧
+        LLBCA.SharedSubtypeMixed D Δ Γ Gb ζ targetFields[i]) :
+    ∃ ζ, ConstructorRefines D (.cons T c τs initialFields) ζ ∧
+      LLBCA.SharedSubtypeMixed D Δ Γ G source ζ ∧
+      LLBCA.SharedSubtypeMixed D Δ Γ Gb ζ (.cons T c υs targetFields) := by
+  obtain ⟨sourceFields, ⟨hlen₀, hs₀⟩, ⟨hlen₁, hs₁⟩, hrebuild⟩ :=
+    SharedSubtype.common_cons_fieldsM hD hw hcl hold hnew
+  have hresult (i : Fin sourceFields.length) :
+      ∃ ζ, ConstructorRefines D initialFields[i.val] ζ ∧
+        LLBCA.SharedSubtypeMixed D Δ Γ G sourceFields[i.val] ζ ∧
+        LLBCA.SharedSubtypeMixed D Δ Γ Gb ζ targetFields[i.val] :=
+    hfields i.val (by omega) (by omega) sourceFields[i.val] (hs₀ i.val i.isLt) (hs₁ i.val i.isLt)
+  choose values hctor hsource htarget using hresult
+  let newFields := List.ofFn values
+  have hlenNew : sourceFields.length = newFields.length := by simp [newFields]
+  have hcr : ConstructorRefines D (.cons T c τs initialFields)
+      (.cons T c τs newFields) := by
+    rw [ConstructorRefines]
+    refine ⟨rfl, rfl, rfl, hlen₀.symm.trans hlenNew, ?_⟩
+    intro i hi hi'
+    have hiSource : i < sourceFields.length := by omega
+    simpa only [newFields, List.getElem_ofFn] using hctor ⟨i, hiSource⟩
+  refine ⟨_, hcr, hrebuild newFields hlenNew ?_, ?_⟩
+  · intro i hi
+    simpa only [newFields, List.getElem_ofFn] using hsource ⟨i, hi⟩
+  · refine .cons rfl rfl hlenτ hheader (hlenNew.symm.trans hlen₁) ?_
+    intro i hi
+    have hiSource : i < sourceFields.length := by omega
+    simpa only [newFields, List.getElem_ofFn] using htarget ⟨i, hiSource⟩
+
+private theorem SharedSubtype.cons_pullback_formM
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G Gb : Finset Lifetime}
+    {source initial : Value} {T : String} {c : Nat}
+    {υs oldFields targetFields : List Value}
+    (hD : D.WellFormed) (hw : initial.WellFormedL D Δ.toBC) (hcl : initial.Closed)
+    (hmut : ∀ α v, initial ≠ .mutLoan α v)
+    (hshared : ∀ α v, initial ≠ .shrLoan α v)
+    (hreserved : ∀ α p current β f, initial ≠ .resLoan α p current β f)
+    (hbase : LLBCA.SharedSubtypeMixed D Δ Γ Gb initial (.cons T c υs oldFields))
+    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G source initial)
+    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c υs targetFields)) :
+    ∃ τs initialFields,
+      ConstructorRefines D initial (.cons T c τs initialFields) ∧
+      LLBCA.SharedSubtypeMixed D Δ Γ Gb (.cons T c τs initialFields) (.cons T c υs oldFields) ∧
+      LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c τs initialFields) := by
+  rcases hbase.toKill.cons_source_head hmut hshared with
+    ⟨U, as, ts, rfl⟩ | ⟨U, n, ts, vs, rfl⟩ | ⟨α, p, current, β, f, he⟩
+  · obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed hcl.1
+    obtain ⟨rfl, Td, hd, hone, rfl, _, _⟩ := hbase.folded_cons_components hD hw hcl
+    exact ⟨_, _, ConstructorRefines.fold hd (by omega),
+      hbase.exposed_fields hD hw hcl hd, hold.select_constructor hD hd hw hcl hnew⟩
+  · obtain ⟨rfl, rfl, _, _⟩ := hbase.cons_components hD hw hcl
+    exact ⟨_, _, .refl D _, hbase, hold⟩
+  · exact (hreserved α p current β f he).elim
+
+private theorem SharedSubtype.adt_pullback_formM
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G Gb : Finset Lifetime}
+    {source initial : Value}
+    {T : String} {T_d : TypeDecl} {c : Nat} {βs : List (Option Lifetime)}
+    {υs targetFields : List Value}
+    (hD : D.WellFormed) (hw : initial.WellFormedL D Δ.toBC) (hcl : initial.Closed)
+    (hmut : ∀ α v, initial ≠ .mutLoan α v)
+    (hshared : ∀ α v, initial ≠ .shrLoan α v)
+    (hreserved : ∀ α p current β f, initial ≠ .resLoan α p current β f)
+    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hbase : LLBCA.SharedSubtypeMixed D Δ Γ Gb initial (.adt T (βs.map LftVar.ofOpt) υs))
+    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G source initial)
+    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c υs targetFields)) :
+    ∃ τs initialFields,
+      ConstructorRefines D initial (.cons T c τs initialFields) ∧
+      LLBCA.SharedSubtypeMixed D Δ Γ Gb (.cons T c τs initialFields)
+        (.cons T c υs (T_d.fieldTypes c βs υs)) ∧
+      LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c τs initialFields) := by
+  have hh := LLBCA.sharedAdtHead_backM hbase rfl
+  cases initial with
+  | symbolic | ifThenElse => cases hh
+  | adt U as ts =>
+      have he := hbase.toShape
+      simp only [Value.shape, Shape.adt.injEq] at he
+      cases he.1
+      obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed hcl.1
+      exact ⟨_, _, ConstructorRefines.fold hT hc,
+        hbase.unfold_constructor_of_subtype hD hT hc hw hcl,
+        hold.select_constructor hD hT hw hcl hnew⟩
+  | cons U n ts vs =>
+      have he := hbase.toShape
+      simp only [Value.shape, Shape.adt.injEq] at he
+      cases he.1
+      have hws := (hold.wellFormedL_iff hD).mpr hw
+      cases hold.common_source_cons_index hnew hD hws
+      exact ⟨_, _, .refl D _, hbase.constructor_target hD hT hw hcl, hold⟩
+  | mutLoan α v => exact (hmut _ _ rfl).elim
+  | shrLoan α v => exact (hshared _ _ rfl).elim
+  | resLoan α p current β f => exact (hreserved α p current β f rfl).elim
+  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot | fnPtr => cases hh
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 600000 in
+/-- `SharedSubtype.constructor_pullback` with mixed comparisons: the two views of the common
+    source are `⊢_G ≤ˢ` comparisons, the base comparison and the pulled-back bound are
+    `⊢_Gb ≤ˢ` comparisons. -/
+theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.constructor_pullback_mixed
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G Gb : Finset Lifetime}
+    {source initial base target : Value}
+    (hD : D.WellFormed) (hG : Gb ⊆ G)
+    (hw : initial.WellFormedV D Δ.toBC) (hicl : initial.Closed)
+    (hli : initial.AllValidLifetimes Γ.toLftCtx)
+    (hlb : base.AllValidLifetimes Γ.toLftCtx) (hbc : base.Closed)
+    (hbase : LLBCA.SharedSubtypeMixed D Δ Γ Gb initial base) (hctor : ConstructorRefines D base target)
+    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G source initial)
+    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G source target) :
+    ∃ ζ, ConstructorRefines D initial ζ ∧ LLBCA.SharedSubtypeMixed D Δ Γ G source ζ ∧
+      LLBCA.SharedSubtypeMixed D Δ Γ Gb ζ target := by
+  classical
+  by_cases hready : LLBCA.SharedSubtypeMixed D Δ Γ Gb initial target
+  · exact ⟨initial, .refl D initial, hold, hready⟩
+  have hchanged : target ≠ base := by
+    intro he
+    subst target
+    exact hready hbase
+  have hhead := hbase.constructor_head hli hlb (hctor.head_of_ne hchanged)
+  have hws : source.WellFormedL D Δ.toBC := (hold.wellFormedL_iff hD).mpr hw.toL
+  have hwb : base.WellFormedV D Δ.toBC := ⟨hbc, (hbase.wellFormedL_iff hD).mp hw.toL⟩
+  have hlt := (hctor.initial_supportRec hD hwb).1 Γ.toLftCtx hlb
+  have hwt : target.WellFormedL D Δ.toBC := (hnew.wellFormedL_iff hD).mp hws
+  have hscl : source.Closed := (hold.closed_iff hD).mpr hicl
+  have hwsV : source.WellFormedV D Δ.toBC := ⟨hscl, hws⟩
+  have hslc : source.LCv [] := hscl.toLCv
+  by_cases hreserved : (∃ α p c β f, initial = .resLoan α p c β f) ∨
+      (∃ α p β f, initial = .resBorrow α p β f)
+  · rcases hreserved with ⟨α, p, c, β, f, rfl⟩ | ⟨α, p, β, f, rfl⟩
+    · cases β with
+      | some β => exact hhead.elim
+      | none =>
+          obtain ⟨a₀, rfl⟩ := LftVar.exists_monadLift_of_closed hicl.1
+          have hfw := (Value.WellFormedV.resLoan_iff.mp hw).2.2.2.2.1
+          obtain ⟨s, hpath, hs, rebuild⟩ := hold.resLoan_future_lensRec hD hws hw hli
+          have hsize := hpath.size_le
+          have lift {ν : Value} (hc : ConstructorRefines D f ν) (hv : LLBCA.SharedSubtypeMixed D Δ Γ G s ν) :
+              ConstructorRefines D (.resLoan (a₀ >>= fun x => pure (LftVar.free x)) p c none f)
+                (.resLoan (a₀ >>= fun x => pure (LftVar.free x)) p c none ν) ∧
+              LLBCA.SharedSubtypeMixed D Δ Γ G source
+                (.resLoan (a₀ >>= fun x => pure (LftVar.free x)) p c none ν) ∧
+              (Value.resLoan (a₀ >>= fun x => pure (LftVar.free x)) p c none ν).WellFormedL D Δ.toBC := by
+            have hcf := hc.resLoan_future (α := (a₀ >>= fun x => pure (LftVar.free x))) (p := p)
+              (c := c)
+            exact ⟨hcf, rebuild ν (LLBCA.SharedSubtypeMixed.of_bc (hc.sharedSubtypeRec hD hfw)) hv,
+              ((hcf.sharedSubtypeRec (Γ := Γ.toLftCtx) hD hw).wellFormedL_iff hD
+                (((hcf.sharedSubtypeRec (Γ := Γ.toLftCtx) hD hw).closed_iff hD).mpr hw.closed)).mpr
+                hw.toL⟩
+          have hwhole := hctor
+          unfold ConstructorRefines at hctor
+          split at hctor
+          case h_1 | h_2 | h_3 | h_6 | h_7 | h_8 =>
+              have hb := (InitialLoanPath.resLoan (β := none) rfl .empty (.refl rfl)).project_observationM
+                hw.toL hbase hlb trivial
+              have hn := hwhole.project_loan_pathM hD hwb hlb hpath hwsV (.transRule hs (hb.mono (Ctx.Le.refl _) (Ctx.Le.killSet_subset _ hG))) hnew
+              obtain ⟨ν, hc, hv, ht⟩ :=
+                constructor_pullback_mixed hD hG hfw hicl.2.2.2.2 hli.unfoldStep.2.2.2.2 hlb hbc hb hwhole hs hn
+              obtain ⟨hcf, hv', hw'⟩ := lift hc hv
+              exact ⟨_, hcf, hv', .transRule
+                (.of_bc ((InitialLoanPath.resLoan (β := none) rfl .empty (.refl rfl)).toSharedRec hw')) ht⟩
+          case h_4 =>
+              have hb := LLBCA.SharedSubtypeMixed.transRule hbase (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+              have hn := LLBCA.SharedSubtypeMixed.transRule hnew (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+              obtain ⟨ν, hc, hv, ht⟩ := constructor_pullback_mixed hD hG hw hicl hli hlb.unfoldStep.2 hbc.2 hb hctor hold hn
+              exact ⟨ν, hc, hv, .mutLoanRight rfl rfl (by rw [LLBCA.LftCtx.kill_none]; exact ht)⟩
+          case h_5 =>
+              obtain ⟨rfl, hctor⟩ := hctor
+              obtain ⟨b₀, rfl⟩ := LftVar.exists_monadLift_of_closed hbc.1
+              have hb := LLBCA.SharedSubtypeMixed.transRule hbase (.shrLoanLeft rfl rfl (.refl rfl))
+              have hn := LLBCA.SharedSubtypeMixed.transRule hnew (.shrLoanLeft rfl rfl (.refl rfl))
+              obtain ⟨ν, hc, hv, ht⟩ := constructor_pullback_mixed hD hG hw hicl hli hlb.unfoldStep.2 hbc.2 hb hctor hold hn
+              exact ⟨ν, hc, hv, .shrLoanRight rfl rfl ht⟩
+          case h_9 =>
+              obtain ⟨rfl, rfl, rfl, hctor⟩ := hctor
+              rename_i old observer promise current new
+              obtain ⟨o₀, rfl⟩ := LftVar.exists_monadLift_of_closed hbc.1
+              have hn := LLBCA.SharedSubtypeMixed.transRule hnew (LLBCA.SharedSubtypeMixed.of_bc
+                ((InitialLoanPath.resLoan (α := o₀) (β := none) rfl .empty (.refl rfl)).toSharedRec
+                  hwt))
+              cases o₀ with
+              | none =>
+                  have hb := LLBCA.SharedSubtypeMixed.transRule hbase
+                    (.of_bc ((InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
+                      (.refl rfl)).toSharedRec hwb.toL))
+                  obtain ⟨ν, hc, hv, ht⟩ :=
+                    constructor_pullback_mixed hD hG hw hicl hli hlb.unfoldStep.2.2.2.2 hbc.2.2.2.2 hb hctor hold hn
+                  have hh := Value.WellFormedL.resLoan_iff.mp hwt
+                  exact ⟨ν, hc, hv, .transRule
+                    (.mutLoanRight rfl rfl (by rw [LLBCA.LftCtx.kill_none]; exact ht))
+                    (.resLoanDeadRight rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))⟩
+              | some observer =>
+                  rcases hbase.resLoan_initial_casesRec (β := none) hw.2 (LftLiveOptV_free.mp hlb.unfoldStep.1) with
+                    ⟨hd, hα, hp, hcurrent, hb⟩ | ⟨hd, hb⟩
+                  · have hn' := hctor.project_loan_pathM hD
+                      (Value.WellFormedV.resLoan_iff.mp hwb).2.2.2.2.1 hlb.unfoldStep.2.2.2.2
+                      hpath hwsV (.transRule hs (hb.mono (Ctx.Le.refl _) (Ctx.Le.killSet_subset _ hG))) hn
+                    obtain ⟨ν, hc, hv, ht⟩ :=
+                      constructor_pullback_mixed hD hG hfw hicl.2.2.2.2 hli.unfoldStep.2.2.2.2 hlb.unfoldStep.2.2.2.2 hbc.2.2.2.2 hb hctor
+                        hs hn'
+                    obtain ⟨hcf, hv', hw'⟩ := lift hc hv
+                    exact ⟨_, hcf, hv', .resLoan (β := none) (β' := none) rfl rfl hα (.refl rfl) hp hcurrent ht⟩
+                  · have hn' := hwhole.project_loan_pathM hD hwb hlb
+                      hpath hwsV (.transRule hs (hb.mono (Ctx.Le.refl _) (Ctx.Le.killSet_subset _ hG))) hnew
+                    obtain ⟨ν, hc, hv, ht⟩ :=
+                      constructor_pullback_mixed hD hG hfw hicl.2.2.2.2 hli.unfoldStep.2.2.2.2 hlb hbc hb hwhole hs hn'
+                    obtain ⟨hcf, hv', hw'⟩ := lift hc hv
+                    exact ⟨_, hcf, hv', .transRule
+                      (.of_bc ((InitialLoanPath.resLoan (β := none) rfl .empty (.refl rfl)).toSharedRec hw')) ht⟩
+          case h_10 =>
+              obtain ⟨o, ho⟩ := LftVar.free_of_LC_nil hbc.2.2.1
+              subst ho
+              obtain ⟨r₀, rfl⟩ := LftVar.exists_monadLift_of_closed hbc.1
+              have hb := hbase.resLoan_resBorrow_future (β := none) hw.2 hw.1.toLCv
+                (LftLiveOptV_free.mp hlb.unfoldStep.2.1)
+              have hn := hwhole.project_loan_pathM hD hwb hlb hpath hwsV (.transRule hs (hb.mono (Ctx.Le.refl _) (Ctx.Le.killSet_subset _ hG))) hnew
+              obtain ⟨ν, hc, hv, ht⟩ :=
+                constructor_pullback_mixed hD hG hfw hicl.2.2.2.2 hli.unfoldStep.2.2.2.2 hlb hbc hb hwhole hs hn
+              obtain ⟨hcf, hv', hw'⟩ := lift hc hv
+              exact ⟨_, hcf, hv', .transRule
+                (.of_bc ((InitialLoanPath.resLoan (β := none) rfl .empty (.refl rfl)).toSharedRec hw')) ht⟩
+          case h_11 => exact (hchanged hctor).elim
+    · cases β with
+      | none => exact hhead.elim
+      | some β =>
+          obtain ⟨β, rfl⟩ := LftVar.free_of_LC_nil hw.1.2.2.1
+          obtain ⟨a₀, rfl⟩ := LftVar.exists_monadLift_of_closed hicl.1
+          have hpw := (Value.WellFormedV.resBorrow_iff.mp hw).2.1
+          obtain ⟨s, hsource, hs, rebuild⟩ := hold.resBorrow_initial_projectionRec hws hslc (LftLiveOptV_free.mp hli.unfoldStep.2.1)
+          have hwhole := hctor
+          unfold ConstructorRefines at hctor
+          split at hctor
+          case h_1 | h_3 | h_6 | h_7 | h_8 =>
+              have he := hbase.toShape
+              simp only [Value.shape, reduceCtorEq] at he
+          case h_2 =>
+              obtain ⟨rfl, rfl, hctor⟩ := hctor
+              obtain ⟨o, ho⟩ := LftVar.free_of_LC_nil hbc.1
+              subst ho
+              obtain ⟨hα, hβ, hf, hb⟩ := hbase.resBorrow_view (β := some _) (LftLiveOptV_free.mp hlb.unfoldStep.1)
+              obtain ⟨s', he, hn⟩ := hnew.borrowCurrent (LftLiveOptV_free.mp hlt.unfoldStep.1)
+              have heq : s = s' := Option.some.inj (hsource.symm.trans he)
+              subst s'
+              obtain ⟨ν, hc, hv, ht⟩ :=
+                constructor_pullback_mixed hD hG hpw hicl.2.1 hli.unfoldStep.2.2.1 hlb.unfoldStep.2.2 hbc.2.2 hb hctor hs hn
+              exact ⟨_, hc.resBorrow_current, rebuild ν hv,
+                .transRule (.resBorrowActivate rfl rfl hα) (.mutBorrow rfl rfl hβ hf ht)⟩
+          case h_4 =>
+              have hb := LLBCA.SharedSubtypeMixed.transRule hbase (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+              have hn := LLBCA.SharedSubtypeMixed.transRule hnew (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+              obtain ⟨ν, hc, hv, ht⟩ := constructor_pullback_mixed hD hG hw hicl hli hlb.unfoldStep.2 hbc.2 hb hctor hold hn
+              exact ⟨ν, hc, hv, .mutLoanRight rfl rfl (by rw [LLBCA.LftCtx.kill_none]; exact ht)⟩
+          case h_5 =>
+              obtain ⟨rfl, hctor⟩ := hctor
+              obtain ⟨b₀, rfl⟩ := LftVar.exists_monadLift_of_closed hbc.1
+              have hb := LLBCA.SharedSubtypeMixed.transRule hbase (.shrLoanLeft rfl rfl (.refl rfl))
+              have hn := LLBCA.SharedSubtypeMixed.transRule hnew (.shrLoanLeft rfl rfl (.refl rfl))
+              obtain ⟨ν, hc, hv, ht⟩ := constructor_pullback_mixed hD hG hw hicl hli hlb.unfoldStep.2 hbc.2 hb hctor hold hn
+              exact ⟨ν, hc, hv, .shrLoanRight rfl rfl ht⟩
+          case h_9 =>
+              obtain ⟨rfl, rfl, rfl, hctor⟩ := hctor
+              rename_i old observer promise current new
+              obtain ⟨o₀, rfl⟩ := LftVar.exists_monadLift_of_closed hbc.1
+              cases o₀ with
+              | some observer =>
+                  obtain ⟨a, p', c', b, f', hp, hrest⟩ :=
+                    hbase.resLoan_initial_projection (LftLiveOptV_free.mp hlb.unfoldStep.1)
+                  cases hp with
+                  | refl he => cases he
+                  | mutLoan he | shrLoan he | resLoan he => cases he
+              | none =>
+                  have hb := LLBCA.SharedSubtypeMixed.transRule hbase
+                    (.of_bc ((InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
+                      (.refl rfl)).toSharedRec hwb.toL))
+                  have hn := LLBCA.SharedSubtypeMixed.transRule hnew (LLBCA.SharedSubtypeMixed.of_bc
+                    ((InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
+                      (.refl rfl)).toSharedRec hwt))
+                  obtain ⟨ν, hc, hv, ht⟩ :=
+                    constructor_pullback_mixed hD hG hw hicl hli hlb.unfoldStep.2.2.2.2 hbc.2.2.2.2 hb hctor hold hn
+                  have hh := Value.WellFormedL.resLoan_iff.mp hwt
+                  exact ⟨ν, hc, hv, .transRule
+                    (.mutLoanRight rfl rfl (by rw [LLBCA.LftCtx.kill_none]; exact ht))
+                    (.resLoanDeadRight rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))⟩
+          case h_10 =>
+              obtain ⟨rfl, rfl, rfl, hctor⟩ := hctor
+              obtain ⟨o, ho⟩ := LftVar.free_of_LC_nil hbc.2.2.1
+              subst ho
+              obtain ⟨r₀, rfl⟩ := LftVar.exists_monadLift_of_closed hbc.1
+              obtain ⟨hα, hβ, hf, hb⟩ := hbase.resBorrow_components (β := some _) (LftLiveOptV_free.mp hlb.unfoldStep.2.1)
+              obtain ⟨s', he, hn, rebuild'⟩ := hnew.resBorrow_initial_projectionRec hws hslc (LftLiveOptV_free.mp hlt.unfoldStep.2.1)
+              have heq : s = s' := Option.some.inj (hsource.symm.trans he)
+              subst s'
+              obtain ⟨ν, hc, hv, ht⟩ :=
+                constructor_pullback_mixed hD hG hpw hicl.2.1 hli.unfoldStep.2.2.1 hlb.unfoldStep.2.2.1 hbc.2.1 hb hctor hs hn
+              exact ⟨_, hc.resBorrow_current, rebuild ν hv, .resBorrow rfl rfl hα hβ ht hf⟩
+          case h_11 => exact (hchanged hctor).elim
+  by_cases hmutI : ∃ α v, initial = .mutLoan α v
+  · obtain ⟨α, inner, rfl⟩ := hmutI
+    cases α with
+    | some α => exact hhead.elim
+    | none =>
+        have hwi := (Value.WellFormedV.mutLoan_iff.mp hw).1
+        have hb := LLBCA.SharedSubtypeMixed.transRule
+          (LLBCA.SharedSubtypeMixed.mutLoanRight (α := none) rfl rfl (.refl rfl)) hbase
+        have hs := LLBCA.SharedSubtypeMixed.transRule hold
+          (LLBCA.SharedSubtypeMixed.mutLoanDeadLeft (α := none) rfl rfl (.empty) (.refl rfl))
+        obtain ⟨ζ, hc, hs, ht⟩ :=
+          constructor_pullback_mixed hD hG hwi hicl.2 hli.unfoldStep.2 hlb hbc hb hctor hs hnew
+        have hc' : ConstructorRefines D (.mutLoan none inner) (.mutLoan none ζ) := by
+          rw [ConstructorRefines]
+          exact hc
+        exact ⟨_, hc', .mutLoanRight (α := none) rfl rfl (by rw [LLBCA.LftCtx.kill_none]; exact hs),
+          .mutLoanDeadLeft (α := none) rfl rfl (.empty) ht⟩
+  by_cases hshrI : ∃ α v, initial = .shrLoan α v
+  · obtain ⟨α, inner, rfl⟩ := hshrI
+    obtain ⟨a₀, rfl⟩ := LftVar.exists_monadLift_of_closed hicl.1
+    have hwi := (Value.WellFormedV.shrLoan_iff.mp hw).1
+    have hb := LLBCA.SharedSubtypeMixed.transRule
+      (LLBCA.SharedSubtypeMixed.shrLoanRight rfl rfl (.refl rfl)) hbase
+    have hs := LLBCA.SharedSubtypeMixed.transRule hold
+      (LLBCA.SharedSubtypeMixed.shrLoanLeft rfl rfl (.refl rfl))
+    obtain ⟨ζ, hc, hs, ht⟩ :=
+      constructor_pullback_mixed hD hG hwi hicl.2 hli.unfoldStep.2 hlb hbc hb hctor hs hnew
+    have hc' : ConstructorRefines D (.shrLoan (a₀ >>= fun x => pure (LftVar.free x)) inner)
+        (.shrLoan (a₀ >>= fun x => pure (LftVar.free x)) ζ) := by
+      rw [ConstructorRefines]
+      exact ⟨rfl, hc⟩
+    exact ⟨_, hc', .shrLoanRight rfl rfl hs, .shrLoanLeft rfl rfl ht⟩
+  by_cases hmutS : ∃ α v, source = .mutLoan α v
+  · obtain ⟨α, inner, rfl⟩ := hmutS
+    have hd := hold.constructor_mutLoan_dead rfl hli hhead
+    obtain ⟨a₀, rfl⟩ := LftVar.exists_monadLift_of_closed hscl.1
+    rw [LftVar.toFree?_monadLift] at hd
+    have hs := LLBCA.SharedSubtypeMixed.transRule
+      (LLBCA.SharedSubtypeMixed.mutLoanRight rfl rfl (.refl rfl)) hold
+    have ht := LLBCA.SharedSubtypeMixed.transRule
+      (LLBCA.SharedSubtypeMixed.mutLoanRight rfl rfl (.refl rfl)) hnew
+    obtain ⟨ζ, hc, hs, ht⟩ :=
+      constructor_pullback_mixed hD hG hw hicl hli hlb hbc hbase hctor hs ht
+    exact ⟨ζ, hc, .mutLoanDeadLeft rfl rfl hd hs, ht⟩
+  by_cases hshrS : ∃ α v, source = .shrLoan α v
+  · obtain ⟨α, inner, rfl⟩ := hshrS
+    obtain ⟨a₀, rfl⟩ := LftVar.exists_monadLift_of_closed hscl.1
+    have hs := LLBCA.SharedSubtypeMixed.transRule
+      (LLBCA.SharedSubtypeMixed.shrLoanRight rfl rfl (.refl rfl)) hold
+    have ht := LLBCA.SharedSubtypeMixed.transRule
+      (LLBCA.SharedSubtypeMixed.shrLoanRight rfl rfl (.refl rfl)) hnew
+    obtain ⟨ζ, hc, hs, ht⟩ :=
+      constructor_pullback_mixed hD hG hw hicl hli hlb hbc hbase hctor hs ht
+    exact ⟨ζ, hc, .shrLoanLeft rfl rfl hs, ht⟩
+  have hmi : ∀ α v, initial ≠ .mutLoan α v := fun α v he => hmutI ⟨α, v, he⟩
+  have hsi : ∀ α v, initial ≠ .shrLoan α v := fun α v he => hshrI ⟨α, v, he⟩
+  have hri : ∀ α p current β f, initial ≠ .resLoan α p current β f :=
+    fun α p current β f he => hreserved (.inl ⟨α, p, current, β, f, he⟩)
+  have hrbi : ∀ α p β f, initial ≠ .resBorrow α p β f :=
+    fun α p β f he => hreserved (.inr ⟨α, p, β, f, he⟩)
+  unfold ConstructorRefines at hctor
+  split at hctor
+  case h_1 =>
+      rename_i oldChild newChild
+      obtain ⟨i, rfl, hbi⟩ := hbase.box_source hmi hsi hri
+      obtain ⟨s, heS, hsnorm, hsi⟩ := hold.box_source_viewRec hws hslc
+      obtain ⟨s', heT, _, hst⟩ := hnew.box_source_viewRec hws hslc
+      cases Value.box.inj (heS.symm.trans heT)
+      obtain ⟨ζ, hc, hs, ht⟩ :=
+        constructor_pullback_mixed (source := s) (initial := i) (base := oldChild) (target := newChild)
+          hD hG (Value.WellFormedV.box_iff.mp hw) hicl
+          hli.unfoldStep hlb.unfoldStep hbc hbi hctor hsi hst
+      have hc' : ConstructorRefines D (.box i) (.box ζ) := by
+        rw [ConstructorRefines]
+        exact hc
+      exact ⟨_, hc', .transRule hsnorm (.box rfl rfl hs), .box rfl rfl ht⟩
+  case h_2 =>
+      obtain ⟨rfl, rfl, hctor⟩ := hctor
+      obtain ⟨o, ho⟩ := LftVar.free_of_LC_nil hbc.1
+      subst ho
+      obtain ⟨a, p, i, rfl, hgeI, hpI, hbi⟩ :=
+        hbase.mutBorrow_source (LftLiveOpt.not_dead (LftLiveOptV_free.mp hlb.unfoldStep.1)) hmi hsi hri hrbi
+      obtain ⟨b, q, s, heS, hsnorm, hgeS, hpS, hsi⟩ := hold.mutBorrow_source_viewRec hws hslc (LftLiveOptV_free.mp hli.unfoldStep.1)
+      obtain ⟨b', q', s', heT, _, hgeT, hpT, hst⟩ := hnew.mutBorrow_source_viewRec hws hslc (LftLiveOptV_free.mp hlt.unfoldStep.1)
+      obtain ⟨heβ, rfl, rfl⟩ := Value.mutBorrow.inj (heS.symm.trans heT)
+      cases Option.some.inj heβ
+      obtain ⟨ζ, hc, hs, ht⟩ :=
+        constructor_pullback_mixed hD hG (Value.WellFormedV.mutBorrow_iff.mp hw).2.2.1 hicl.2.2
+          hli.unfoldStep.2.2 hlb.unfoldStep.2.2 hbc.2.2 hbi hctor hsi hst
+      have hc' : ConstructorRefines D (.mutBorrow (some a) p i) (.mutBorrow (some a) p ζ) := by
+        rw [ConstructorRefines]
+        exact ⟨rfl, rfl, hc⟩
+      exact ⟨_, hc', .transRule hsnorm (.mutBorrow rfl rfl hgeS hpS hs),
+        .mutBorrow rfl rfl hgeI hpI ht⟩
+  case h_3 =>
+      obtain ⟨rfl, hctor⟩ := hctor
+      obtain ⟨o, ho⟩ := LftVar.free_of_LC_nil hbc.1
+      subst ho
+      obtain ⟨a, i, rfl, hgeI, hbi⟩ :=
+        hbase.shrBorrow_source (LftLiveOpt.not_dead (LftLiveOptV_free.mp hlb.unfoldStep.1)) hmi hsi hri
+      obtain ⟨b, s, heS, hsnorm, hgeS, hsi⟩ := hold.shrBorrow_source_viewRec hws hslc (LftLiveOptV_free.mp hli.unfoldStep.1)
+      obtain ⟨b', s', heT, _, hgeT, hst⟩ := hnew.shrBorrow_source_viewRec hws hslc (LftLiveOptV_free.mp hlt.unfoldStep.1)
+      obtain ⟨heβ, rfl⟩ := Value.shrBorrow.inj (heS.symm.trans heT)
+      cases Option.some.inj heβ
+      obtain ⟨ζ, hc, hs, ht⟩ :=
+        constructor_pullback_mixed hD hG (Value.WellFormedV.shrBorrow_iff.mp hw).1 hicl.2
+          hli.unfoldStep.2 hlb.unfoldStep.2 hbc.2 hbi hctor hsi hst
+      have hc' : ConstructorRefines D (.shrBorrow (some a) i) (.shrBorrow (some a) ζ) := by
+        rw [ConstructorRefines]
+        exact ⟨rfl, hc⟩
+      exact ⟨_, hc', .transRule hsnorm (.shrBorrow rfl rfl hgeS hs),
+        .shrBorrow rfl rfl hgeI ht⟩
+  case h_4 =>
+      have hb := LLBCA.SharedSubtypeMixed.transRule hbase
+        (LLBCA.SharedSubtypeMixed.mutLoanDeadLeft rfl rfl (.empty) (.refl rfl))
+      have ht := LLBCA.SharedSubtypeMixed.transRule hnew
+        (LLBCA.SharedSubtypeMixed.mutLoanDeadLeft rfl rfl (.empty) (.refl rfl))
+      obtain ⟨ζ, hc, hs, ht⟩ :=
+        constructor_pullback_mixed hD hG hw hicl hli hlb.unfoldStep.2 hbc.2 hb hctor hold ht
+      exact ⟨ζ, hc, hs, .mutLoanRight rfl rfl (by rw [LLBCA.LftCtx.kill_none]; exact ht)⟩
+  case h_5 =>
+      obtain ⟨rfl, hctor⟩ := hctor
+      obtain ⟨b₀, rfl⟩ := LftVar.exists_monadLift_of_closed hbc.1
+      have hb := LLBCA.SharedSubtypeMixed.transRule hbase
+        (LLBCA.SharedSubtypeMixed.shrLoanLeft rfl rfl (.refl rfl))
+      have ht := LLBCA.SharedSubtypeMixed.transRule hnew
+        (LLBCA.SharedSubtypeMixed.shrLoanLeft rfl rfl (.refl rfl))
+      obtain ⟨ζ, hc, hs, ht⟩ :=
+        constructor_pullback_mixed hD hG hw hicl hli hlb.unfoldStep.2 hbc.2 hb hctor hold ht
+      exact ⟨ζ, hc, hs, .shrLoanRight rfl rfl ht⟩
+  case h_6 =>
+      obtain ⟨hlenBT, hcf⟩ := hctor
+      rename_i baseFields targetFields
+      obtain ⟨initialFields, rfl, hlenIB, hbi⟩ := hbase.tuple_source hmi hsi hri
+      obtain ⟨sourceFields, heS, hsnorm, hsi⟩ := hold.tuple_source_viewRec hws hslc
+      obtain ⟨sourceFields', heT, _, hst⟩ := hnew.tuple_source_viewRec hws hslc
+      cases Value.tuple.inj (heS.symm.trans heT)
+      have hlenSI := hsi.length_eq
+      have hlenST := hst.length_eq
+      have hresult (i : Fin targetFields.length) :
+          ∃ ζ, ConstructorRefines D initialFields[i.val] ζ ∧
+            LLBCA.SharedSubtypeMixed D Δ Γ G sourceFields[i.val] ζ ∧
+            LLBCA.SharedSubtypeMixed D Δ Γ Gb ζ targetFields[i.val] := by
+        have hiNew := i.isLt
+        have hiInitial : i.val < initialFields.length := by omega
+        have hiBase : i.val < baseFields.length := by omega
+        have hiSource : i.val < sourceFields.length := by omega
+        exact constructor_pullback_mixed hD hG
+          ((Value.WellFormedV.tuple_iff.mp hw) _ (List.getElem_mem hiInitial))
+          (values_closed_mem hicl _ (List.getElem_mem hiInitial))
+          (Values.AllValidLifetimes.getElem hli.unfoldStep i.val hiInitial)
+          (Values.AllValidLifetimes.getElem hlb.unfoldStep i.val hiBase)
+          (Values.LC_iff.mp hbc _ (List.getElem_mem hiBase))
+          (hbi i.val hiInitial) (hcf i.val hiNew hiBase)
+          (hsi.get hiSource hiInitial) (hst.get hiSource hiNew)
+      choose values hcr hs ht using hresult
+      let newFields := List.ofFn values
+      have hlenNew : newFields.length = targetFields.length := by simp [newFields]
+      have hc : ConstructorRefines D (.tuple initialFields) (.tuple newFields) := by
+        rw [ConstructorRefines]
+        refine ⟨by omega, ?_⟩
+        intro i hi hi'
+        have hiNew : i < targetFields.length := by omega
+        simpa only [newFields, List.getElem_ofFn] using hcr ⟨i, hiNew⟩
+      refine ⟨_, hc, .transRule hsnorm (.tuple rfl rfl (by omega) ?_),
+        .tuple rfl rfl hlenNew ?_⟩
+      · intro i hi
+        have hiNew : i < targetFields.length := by omega
+        simpa only [newFields, List.getElem_ofFn] using hs ⟨i, hiNew⟩
+      · intro i hi
+        have hiNew : i < targetFields.length := by omega
+        simpa only [newFields, List.getElem_ofFn] using ht ⟨i, hiNew⟩
+  case h_7 =>
+      obtain ⟨rfl, rfl, rfl, hlenBT, hcf⟩ := hctor
+      rename_i baseFields U n υs targetFields
+      obtain ⟨τs, initialFields, hform, hbase', hold'⟩ :=
+        SharedSubtype.cons_pullback_formM hD hw.toL hicl hmi hsi hri hbase hold hnew
+      have hw' := hform.wellFormedV hD hw
+      have hicl' := ((hform.sharedSubtypeRec (Γ := Γ.toLftCtx) hD hw).closed_iff hD).mpr hicl
+      have hli' := (hform.initial_supportRec hD hw).1 Γ.toLftCtx hli
+      obtain ⟨hT, hc, hlenτ, hheader, hlenIB, hbi⟩ :=
+        hbase'.structural_componentsRec hD hw'.toL hicl' hlb
+      obtain ⟨ζ, hc, hs, ht⟩ :=
+        SharedSubtype.lift_cons_pullbackM hD hws hscl hold' hnew hlenτ hheader (by
+          intro i hiInitial hiNew field hs ht
+          have hiBase : i < baseFields.length := by omega
+          exact constructor_pullback_mixed hD hG
+            ((Value.WellFormedV.cons_iff.mp hw').2.2 _ (List.getElem_mem hiInitial))
+            (values_closed_mem hicl'.2 _ (List.getElem_mem hiInitial))
+            (Values.AllValidLifetimes.getElem hli'.unfoldStep i hiInitial)
+            (Values.AllValidLifetimes.getElem hlb.unfoldStep i hiBase)
+            (Values.LC_iff.mp hbc.2 _ (List.getElem_mem hiBase))
+            (hbi i hiInitial) (hcf i hiNew hiBase) hs ht)
+      exact ⟨ζ, hform.trans hc, hs, ht⟩
+  case h_8 =>
+      obtain ⟨rfl, rfl, T_d, hT, hc, hlenBT, hcf⟩ := hctor
+      rename_i βs U n υs targetFields
+      obtain ⟨βs, rfl⟩ := LftVar.exists_map_ofOpt_of_closed hbc.1
+      simp only [map_toFree?_map_ofOpt] at hlenBT hcf
+      obtain ⟨τs, initialFields, hform, hbase', hold'⟩ :=
+        SharedSubtype.adt_pullback_formM hD hw.toL hicl hmi hsi hri hT hc hbase hold hnew
+      have hw' := hform.wellFormedV hD hw
+      have hicl' := ((hform.sharedSubtypeRec (Γ := Γ.toLftCtx) hD hw).closed_iff hD).mpr hicl
+      have hli' := (hform.initial_supportRec hD hw).1 Γ.toLftCtx hli
+      have hlb' := ((ConstructorRefines.fold hT hc).initial_supportRec hD hwb).1 Γ.toLftCtx hlb
+      obtain ⟨hT', hc', hlenτ, hheader, hlenIB, hbi⟩ :=
+        hbase'.structural_componentsRec hD hw'.toL hicl' hlb'
+      obtain ⟨ζ, hc, hs, ht⟩ :=
+        SharedSubtype.lift_cons_pullbackM hD hws hscl hold' hnew hlenτ hheader (by
+          intro i hiInitial hiNew field hs ht
+          have hiBase : i < (T_d.fieldTypes n βs υs).length := by omega
+          exact constructor_pullback_mixed hD hG
+            ((Value.WellFormedV.cons_iff.mp hw').2.2 _ (List.getElem_mem hiInitial))
+            (values_closed_mem hicl'.2 _ (List.getElem_mem hiInitial))
+            (Values.AllValidLifetimes.getElem hli'.unfoldStep i hiInitial)
+            (Values.AllValidLifetimes.getElem hlb'.unfoldStep i hiBase)
+            (TypeDecl.fieldTypes_closed_of_wellFormedV hD hT hwb i hiBase)
+            (hbi i hiInitial) (hcf i hiNew hiBase) hs ht)
+      exact ⟨ζ, hform.trans hc, hs, ht⟩
+  case h_9 =>
+      obtain ⟨rfl, rfl, rfl, hctor⟩ := hctor
+      rename_i old observer promise current new
+      obtain ⟨o₀, rfl⟩ := LftVar.exists_monadLift_of_closed hbc.1
+      cases o₀ with
+      | some observer =>
+          obtain ⟨a, p, c, b, f, hp, hrest⟩ :=
+            hbase.resLoan_initial_projection (LftLiveOptV_free.mp hlb.unfoldStep.1)
+          cases hp with
+          | refl he => exact (hri a p c b f he.symm).elim
+          | mutLoan he => exact (hmi _ _ he).elim
+          | shrLoan he => exact (hsi _ _ he).elim
+          | resLoan he => exact (hri _ _ _ _ _ he).elim
+      | none =>
+          have hb := LLBCA.SharedSubtypeMixed.transRule hbase
+            (.of_bc ((InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
+              (.refl rfl)).toSharedRec hwb.toL))
+          have hn := LLBCA.SharedSubtypeMixed.transRule hnew (LLBCA.SharedSubtypeMixed.of_bc
+            ((InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
+              (.refl rfl)).toSharedRec hwt))
+          obtain ⟨ν, hc, hv, ht⟩ :=
+            constructor_pullback_mixed hD hG hw hicl hli hlb.unfoldStep.2.2.2.2 hbc.2.2.2.2 hb hctor hold hn
+          have hh := Value.WellFormedL.resLoan_iff.mp hwt
+          exact ⟨ν, hc, hv, .transRule
+            (.mutLoanRight rfl rfl (by rw [LLBCA.LftCtx.kill_none]; exact ht))
+            (.resLoanDeadRight rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))⟩
+  case h_10 =>
+      obtain ⟨rfl, rfl, rfl, hctor⟩ := hctor
+      obtain ⟨o, ho⟩ := LftVar.free_of_LC_nil hbc.2.2.1
+      subst ho
+      obtain ⟨r₀, rfl⟩ := LftVar.exists_monadLift_of_closed hbc.1
+      obtain ⟨a, p, i, rfl, hβ, hf, hb⟩ :=
+        hbase.resBorrow_nonloan_source (LftLiveOptV_free.mp hlb.unfoldStep.2.1) hmi hsi hri hrbi
+      have hold' := LLBCA.SharedSubtypeMixed.transRule hold (.resBorrowRight (α := none) (β := some a) rfl rfl)
+      obtain ⟨s, he, hs, rebuild⟩ := hold'.resBorrow_initial_projectionRec hws hslc (LftLiveOptV_free.mp hli.unfoldStep.1)
+      obtain ⟨s', he', hn, rebuild'⟩ := hnew.resBorrow_initial_projectionRec hws hslc (LftLiveOptV_free.mp hlt.unfoldStep.2.1)
+      have heq : s = s' := Option.some.inj (he.symm.trans he')
+      subst s'
+      obtain ⟨ν, hc, hv, ht⟩ := constructor_pullback_mixed hD hG
+        (Value.WellFormedV.mutBorrow_iff.mp hw).2.2.1 hicl.2.2 hli.unfoldStep.2.2 hlb.unfoldStep.2.2.1 hbc.2.1 hb hctor hs hn
+      have hcf : ConstructorRefines D (.mutBorrow (some a) p i) (.mutBorrow (some a) p ν) := by
+        rw [ConstructorRefines]
+        exact ⟨rfl, rfl, hc⟩
+      refine ⟨_, hcf, .transRule (rebuild ν hv) (.resBorrowActivate (α := none) (β := some a) rfl rfl .empty), ?_⟩
+      apply LLBCA.SharedSubtypeMixed.transRule (.mutBorrow rfl rfl hβ hf ht)
+      exact .transRule (.resBorrowRight rfl rfl)
+        (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl))
+  case h_11 =>
+      cases hctor
+      exact (hready hbase).elim
+termination_by (sizeOf target, sizeOf initial + sizeOf source)
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf
+    first
+    | apply Prod.Lex.left
+      first
+      | omega
+      | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hiNew)
+        omega
+    | apply Prod.Lex.right
+      omega
+
+/-- `⊢_∅ ≤ˢ` is BC's shared subtyping in the skeleton `Γ`. -/
+theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.toBC_empty
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {τ τ' : Value}
+    (h : LLBCA.SharedSubtypeMixed D Δ Γ ∅ τ τ') : SharedSubtype D Δ.toBC Γ.toLftCtx τ τ' := by
+  have he : Γ.toLftCtx.killSet ∅ = Γ.toLftCtx := by
+    apply LftCtx.ext
+    · simp [LftCtx.killSet]
+    · simp [LftCtx.killSet]
+    · simp [LftCtx.killSet]
+  exact h.toBC_le (by rw [he]; exact Ctx.Le.refl _)
+
+/-- `SharedSubtype.constructor_pullback` with a mixed source side: the two views of the common
+    source are `⊢_G ≤ˢ` comparisons, the base comparison and the pulled-back bound stay BC's in
+    the skeleton `Γ`. -/
+theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.constructor_pullback
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {source initial base target : Value}
+    (hD : D.WellFormed)
+    (hw : initial.WellFormedV D Δ.toBC) (hicl : initial.Closed)
+    (hli : initial.AllValidLifetimes Γ.toLftCtx)
+    (hlb : base.AllValidLifetimes Γ.toLftCtx) (hbc : base.Closed)
+    (hbase : SharedSubtype D Δ.toBC Γ.toLftCtx initial base) (hctor : ConstructorRefines D base target)
+    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G source initial)
+    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G source target) :
+    ∃ ζ, ConstructorRefines D initial ζ ∧ LLBCA.SharedSubtypeMixed D Δ Γ G source ζ ∧
+      SharedSubtype D Δ.toBC Γ.toLftCtx ζ target := by
+  obtain ⟨ζ, hc, hs, ht⟩ := LLBCA.SharedSubtypeMixed.constructor_pullback_mixed (Gb := ∅)
+    hD (Finset.empty_subset G) hw hicl hli hlb hbc (.of_bc hbase) hctor hold hnew
+  exact ⟨ζ, hc, hs, ht.toBC_empty⟩
+
 /-- A type reachable from a function-pointer type by shared subtyping has no
     constructor-sensitive observation head. -/
 theorem Value.FnReachable.not_constructorHead :
@@ -987,7 +1647,7 @@ theorem SharedSubtypeVT.mutBorrow_components
     {α : Option Lifetime} {promise₀ promise p τ : BC.Value} {child : Value}
     (h : SharedSubtypeVT D Δ Γ (.mutBorrow ℓ α₀ α promise₀ promise child)
       (.mutBorrow (some β) p τ)) :
-    BC.LftGe Γ (some α₀) (some β) ∧ BC.SharedSubtype D Δ.toBC Γ p promise₀ ∧
+    BC.LftGe Γ (some α₀) (some β) ∧ SharedSubtypeGhost D Δ Γ p promise₀ ∧
       SharedSubtypeVT D Δ Γ child τ := by
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
@@ -1011,8 +1671,8 @@ private theorem SharedSubtypeVT.cmb_components
     {α : Option Lifetime} {promise₀ promise current₀ current p τ : BC.Value} {child : Value}
     (h : SharedSubtypeVT D Δ Γ (.cyclicMutBorrow ℓ Α_c α promise₀ promise current₀ current child)
       (.mutBorrow (some β) p τ)) :
-    BC.LftGe Γ α (some β) ∧ BC.SharedSubtype D Δ.toBC Γ p promise₀ ∧
-      BC.SharedSubtype D Δ.toBC Γ current₀ τ := by
+    BC.LftGe Γ α (some β) ∧ SharedSubtypeGhost D Δ Γ p promise₀ ∧
+      SharedSubtypeGhost D Δ Γ current₀ τ := by
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
@@ -1039,8 +1699,8 @@ private theorem SharedSubtypeVT.crb_components
     (hw : (Value.cyclicResBorrow ℓ Α_c β₀ α future₀ future promise suffix).WellFormed D Δ Γ Α allow)
     (h : SharedSubtypeVT D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ α future₀ future promise suffix)
       (.mutBorrow (some β) p τ)) :
-    BC.LftGe Γ (some β₀) (some β) ∧ BC.SharedSubtype D Δ.toBC Γ p future₀ ∧
-      BC.SharedSubtype D Δ.toBC Γ promise τ := by
+    BC.LftGe Γ (some β₀) (some β) ∧ SharedSubtypeGhost D Δ Γ p future₀ ∧
+      SharedSubtypeGhost D Δ Γ promise τ := by
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
@@ -1063,7 +1723,7 @@ theorem SharedSubtypeVT.shrBorrow_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
     {α : Option Lifetime} {initial current τ : BC.Value}
     (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ initial α current) (.shrBorrow (some β) τ)) :
-    BC.LftGe Γ (some α₀) (some β) ∧ BC.SharedSubtype D Δ.toBC Γ initial τ := by
+    BC.LftGe Γ (some α₀) (some β) ∧ SharedSubtypeGhost D Δ Γ initial τ := by
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
@@ -1230,7 +1890,7 @@ theorem SharedSubtypeVT.constructor_pullback
         have hc' : BC.ConstructorRefines D (.mutLoan none inner) (.mutLoan none ζ) := by
           rw [BC.ConstructorRefines]
           exact hc
-        exact ⟨_, hc', .mutLoanRight (α := none) rfl (hs.mono (BC.Ctx.Le.kill_self Γ none)),
+        exact ⟨_, hc', .mutLoanRight (α := none) rfl (by rw [LLBCA.LftCtx.kill_none]; exact hs),
           .mutLoanDeadLeft (α := none) rfl rfl (.empty) ht⟩
   by_cases hshrI : ∃ α inner, initial = .shrLoan α inner
   · obtain ⟨α, inner, rfl⟩ := hshrI
@@ -1277,7 +1937,7 @@ theorem SharedSubtypeVT.constructor_pullback
     have hs := hold.cml_constructor_base rfl hvw hD hli hheadI
     have ht := hnew.cml_constructor_base rfl hvw hD hlt hheadT
     obtain ⟨ζ, hc, hs, ht⟩ :=
-      BC.SharedSubtype.constructor_pullback hD hw hicl hli hlb hbc hbase hctor hs ht
+      SharedSubtypeMixed.constructor_pullback hD hw hicl hli hlb hbc hbase hctor hs ht
     exact ⟨ζ, hc, .cyclicMutLoan (β := none) rfl (List.mem_cons_self)
       (.mutLoanDeadLeft rfl rfl (.empty) hs), ht⟩
   by_cases hreservedBase : ∃ σ, v.reservedViewBase = some σ
@@ -1285,8 +1945,8 @@ theorem SharedSubtypeVT.constructor_pullback
     have hs := hold.reserved_constructor_base he hvw hD hli hheadI
     have ht := hnew.reserved_constructor_base he hvw hD hlt hheadT
     obtain ⟨ζ, hc, hζ, ht⟩ :=
-      BC.SharedSubtype.constructor_pullback hD hw hicl hli hlb hbc hbase hctor hs ht
-    exact ⟨ζ, hc, SharedSubtypeVT.trans hD hvw (.reservedViewBase he) hζ, ht⟩
+      SharedSubtypeMixed.constructor_pullback hD hw hicl hli hlb hbc hbase hctor hs ht
+    exact ⟨ζ, hc, SharedSubtypeVT.transGhost hD hvw (.reservedViewBase he) hζ, ht⟩
   by_cases hreserved : (∃ α p c β f, initial = .resLoan α p c β f) ∨
       (∃ α p β f, initial = .resBorrow α p β f)
   · rcases hreserved with ⟨α, p, c, β, f, rfl⟩ | ⟨α, p, β, f, rfl⟩
@@ -1310,7 +1970,7 @@ theorem SharedSubtypeVT.constructor_pullback
               have hcf := (hh.1.symm.trans hh.2.1).trans hcomp.symm
               exact ⟨_, hc.resLoan_future,
                 .resLoanDeadRight (α := none) (β := none) rfl .empty hh.1 hcf
-                  (.mutLoanRight (α := none) rfl (hv.mono (BC.Ctx.Le.kill_self Γ none))),
+                  (.mutLoanRight (α := none) rfl (by rw [LLBCA.LftCtx.kill_none]; exact hv)),
                 .transRule (.resLoanActivate (α := none) (β := none) rfl rfl .empty hh.1 hcf)
                   (.mutLoanDeadLeft (α := none) rfl rfl .empty ht)⟩
           | some observer =>
@@ -1320,7 +1980,7 @@ theorem SharedSubtypeVT.constructor_pullback
               | ifThenElseFalse he ht => cases ht
               | resLoan he hge hle hc hi hm hs =>
                   subst v
-                  have hws := (hs.wellFormedL_iff hD).mpr hw.toL
+                  have hws := (hs.wellFormedL_iff hD ((hs.closed_iff hD).mpr hicl)).mpr hw.toL
                   rcases hs.resLoan_initial_casesRec (observer := observer) hws
                     (BC.LftLiveOptV_free.mp hli.unfoldStep.1) with
                     ⟨hd, hrest⟩ | ⟨hd, hrest⟩
@@ -1479,7 +2139,7 @@ theorem SharedSubtypeVT.constructor_pullback
       · obtain ⟨hgeS, hpS, hsI⟩ := hold.cmb_components
         obtain ⟨hgeT, hpT, hsT⟩ := hnew.cmb_components
         obtain ⟨ζ, hc, hs, ht⟩ :=
-          BC.SharedSubtype.constructor_pullback hD
+          SharedSubtypeMixed.constructor_pullback hD
             (BC.Value.WellFormedV.mutBorrow_iff.mp hw).2.2.1 hicl.2.2
             hli.unfoldStep.2.2 hlb.unfoldStep.2.2 hbc.2.2 hbi hctor hsI hsT
         have hc' :
@@ -1490,7 +2150,7 @@ theorem SharedSubtypeVT.constructor_pullback
       · obtain ⟨hgeS, hpS, hsI⟩ := hold.crb_components hD hvw
         obtain ⟨hgeT, hpT, hsT⟩ := hnew.crb_components hD hvw
         obtain ⟨ζ, hc, hs, ht⟩ :=
-          BC.SharedSubtype.constructor_pullback hD
+          SharedSubtypeMixed.constructor_pullback hD
             (BC.Value.WellFormedV.mutBorrow_iff.mp hw).2.2.1 hicl.2.2
             hli.unfoldStep.2.2 hlb.unfoldStep.2.2 hbc.2.2 hbi hctor hsI hsT
         have hc' :
@@ -1510,7 +2170,7 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨hgeS, hsI⟩ := hold.shrBorrow_components
       obtain ⟨hgeT, hsT⟩ := hnew.shrBorrow_components
       obtain ⟨ζ, hc, hs, ht⟩ :=
-        BC.SharedSubtype.constructor_pullback hD
+        SharedSubtypeMixed.constructor_pullback hD
           (BC.Value.WellFormedV.shrBorrow_iff.mp hw).1 hicl.2 hli.unfoldStep.2 hlb.unfoldStep.2 hbc.2 hbi hctor hsI hsT
       have hc' : BC.ConstructorRefines D (.shrBorrow (some a) i) (.shrBorrow (some a) ζ) := by
         rw [BC.ConstructorRefines]

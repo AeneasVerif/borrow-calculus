@@ -9,9 +9,9 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WriteReadCases
 namespace BorrowCheck.LLBCA
 
 private theorem emptyWf_of_hasType {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
     (hD : D.WellFormed) (hw : v.toBC.WellFormedL D Δ.toBC)
-    (ht : HasType D Δ Γ Α v τ) (hτ : τ.WellFormedL D BC.TyVarCtx.empty)
+    (ht : HasTypeGhost D Δ Γ Α v τ) (hτ : τ.WellFormedL D BC.TyVarCtx.empty)
     (hc : v.toBC.Closed := by lcv_close) :
     v.toBC.WellFormedL D BC.TyVarCtx.empty :=
   ((ht.toCompatRec hD hw).wellFormedL_iff hD).mpr hτ

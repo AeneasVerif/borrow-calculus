@@ -229,8 +229,8 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
           have hf : Forgettable D Δ Γ ∅ true c.strictView := (forget_image hD hw.1 hc
             (Value.strictView_allLive hl.2.2.1) c.strictView_toBC
             hw.2.2.2.2.1.of_empty_alpha).change_alpha (fun _ _ => Or.inl rfl)
-          have ht : HasType D Δ (Γ.toLftCtx.kill (some α₀)) Α c.strictView f := by
-            simpa only [HasType, Value.strictView_toBC] using hw.2.2.1
+          have ht : HasTypeGhost D Δ (Γ.kill (some α₀)) Α c.strictView f := by
+            simpa only [HasTypeGhost, HasTypeMixed, Value.strictView_toBC] using hw.2.2.1
           exact ⟨⟨hc, hw.2.1, ht, hw.2.2.2.1, hf, hw.2.2.2.2.2⟩,
             fun Λ => .virtualMutLoan rfl rfl (.refl rfl) ⟨[], by simp⟩ (hs Λ)
               hw.2.2.2.1 ht hf.of_empty_alpha⟩
@@ -261,10 +261,10 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c)
             hw.2.2.2.1 hl.2.2.2.2.1 hi rfl
           have hhidden : res = false → BC.LftDead Γ α ∧
-              HasType D Δ Γ ∅ c.strictView p ∧ Forgettable D Δ Γ ∅ true c.strictView := by
+              HasTypeGhost D Δ Γ ∅ c.strictView p ∧ Forgettable D Δ Γ ∅ true c.strictView := by
             intro hv
             obtain ⟨hd, ht, hfc⟩ := hw.2.2.2.2.2.2.2.1 hv
-            exact ⟨hd, by simpa only [HasType, Value.strictView_toBC] using ht,
+            exact ⟨hd, by simpa only [HasTypeGhost, HasTypeMixed, Value.strictView_toBC] using ht,
               forget_image_inside hD hw.2.2.2.1 hc
                 (Value.strictView_allLive hl.2.2.2.2.1) c.strictView_toBC hfc⟩
           refine ⟨⟨hw.1, hw.2.1, hw.2.2.1, hc, ?_, hw.2.2.2.2.2.1,
@@ -278,15 +278,15 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
       | activatedResLoan α p c β f l =>
           obtain ⟨hc, hs⟩ := ih (sizeOf l) (by simp at hsize; omega) (v := l)
             hw.2.2.1 hl.2.2.1 hi rfl
-          have ht : HasType D Δ Γ Α l.strictView (.mutLoan β f) := by
-            simpa only [HasType, Value.strictView_toBC] using hw.2.2.2
+          have ht : HasTypeGhost D Δ Γ Α l.strictView (.mutLoan β f) := by
+            simpa only [HasTypeGhost, HasTypeMixed, Value.strictView_toBC] using hw.2.2.2
           exact ⟨⟨hw.1, hw.2.1, hc, ht⟩,
             fun Λ => .activatedResLoan rfl rfl (.refl rfl) hw.1 (hs Λ) ht⟩
       | activatedResBorrow α p β f b =>
           obtain ⟨hc, hs⟩ := ih (sizeOf b) (by simp at hsize; omega) (v := b)
             hw.2.1 hl.2.2.1 hi rfl
-          have ht : HasType D Δ Γ Α b.strictView (.mutBorrow β f p) := by
-            simpa only [HasType, Value.strictView_toBC] using hw.2.2
+          have ht : HasTypeGhost D Δ Γ Α b.strictView (.mutBorrow β f p) := by
+            simpa only [HasTypeGhost, HasTypeMixed, Value.strictView_toBC] using hw.2.2
           exact ⟨⟨hw.1, hc, ht⟩, fun Λ => .activatedResBorrow rfl rfl (.refl rfl) (hs Λ) ht⟩
       | box c =>
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw hl hi rfl
@@ -352,7 +352,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
               simpa only [strictView_list_map, List.getElem_map, CompatType, Value.strictView_toBC] using
                 hcompat i (by simpa only [strictView_list_map, List.length_map] using hi') hif
             · intro hc i hi' hif
-              simpa only [strictView_list_map, List.getElem_map, HasType, Value.strictView_toBC] using
+              simpa only [strictView_list_map, List.getElem_map, HasTypeGhost, HasTypeMixed, Value.strictView_toBC] using
                 htyped hc i (by simpa only [strictView_list_map, List.length_map] using hi') hif
           · intro Λ
             refine .adt rfl rfl hshape hshape rfl (fun _ _ => .refl rfl)
@@ -366,7 +366,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
               | some as =>
                   refine ⟨Td, as, rfl, hd, hα as rfl, htag, ?_⟩
                   intro fields he i hi' hif
-                  simpa only [strictView_list_map, List.getElem_map, HasType, Value.strictView_toBC] using
+                  simpa only [strictView_list_map, List.getElem_map, HasTypeGhost, HasTypeMixed, Value.strictView_toBC] using
                     (hfield fields he).2.2 hc i
                       (by simpa only [strictView_list_map, List.length_map] using hi') hif
 

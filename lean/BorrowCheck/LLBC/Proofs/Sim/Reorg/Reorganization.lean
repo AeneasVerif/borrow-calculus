@@ -253,7 +253,7 @@ theorem value_write_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     hcl hcl' hshape
   exact ⟨C.plug w', heval, hfinal, hm.write hr hw hm' hcomp⟩
 
-theorem retag_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem retag_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {Ω Ω' : Env} {Ω_l : LLBC.Env}
     {π : Path} {v v' : Value}
     (hm : ReorgMemory D Δ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
@@ -269,7 +269,7 @@ theorem retag_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨w', hv', hc, hm'⟩ := subtype_value hs hm.declsWf (by types_closed) (hm.read hr) hv hweak
   exact ⟨w, hkeep hv, ValueChange.refl D Ω.loanSet w, hm'⟩
 
-private theorem sequence_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem sequence_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} {τ : BC.Value} {ts : List BC.Value}
     (h : subtypedValSequence D Δ Γ Α Λ v (τ :: ts) v') :
     v'.toBC = latestFuture τ ts := by
@@ -283,7 +283,7 @@ private theorem sequence_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨vi, hs, ht, -, hrest⟩ := h
       exact ih hrest
 
-theorem giveback_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ Γ₁ : BC.LftCtx}
+theorem giveback_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ Γ₁ : LLBCA.LftCtx}
     {Ω Ω₁ Ω' : Env} {Ω_l : LLBC.Env} {π_b π_l : Path} {π_b_l π_l_l : LLBC.Path}
     {v_b v'_b v_l v_c v_f : Value} {w_b w_l w_c : LLBC.Value}
     {τ_b τ_f : BC.Value} {ts : List BC.Value} {Α : BC.LftSet}
@@ -434,7 +434,7 @@ private theorem mutBorrow_wf_relft {D : BC.DeclCtx} {δ : BC.TyVarCtx}
   obtain ⟨h₁, h₂, h₃, -⟩ := BC.Value.WellFormed.mutBorrow_iff.mp h
   exact BC.Value.WellFormed.mutBorrow_iff.mpr ⟨h₁, h₂, h₃, hβ⟩
 
-theorem end_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ Γ₁ : BC.LftCtx}
+theorem end_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ Γ₁ : LLBCA.LftCtx}
     {Ω Ω₁ Ω' : Env} {Ω_l : LLBC.Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {α₀ α_l : Lifetime} {α α'_l : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value}
     {ts : List BC.Value} {v_c v_f : Value} {Α : BC.LftSet}
@@ -479,7 +479,7 @@ theorem end_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ Γ₁ : BC.LftC
   intro Λ₁ Λ₂ hd hB hL
   exact .mutBorrow hb_l hl_l hd hLayout hB hL
 
-theorem end_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ Γ₁ : BC.LftCtx}
+theorem end_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ Γ₁ : LLBCA.LftCtx}
     {Ω Ω₁ Ω' : Env} {Ω_l : LLBC.Env} {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {β α_l : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c τ_f : BC.Value}
     {ts : List BC.Value} {v_c v_f : Value} {Α : BC.LftSet}
@@ -581,7 +581,7 @@ theorem create_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact ⟨Ω'_l, .mutBorrowCyclic hb_l hl_l hwc_l hLayout hw_l,
     hEnv', hm.write hb hw hnewMemory hheader⟩
 
-private theorem reserved_disjoint_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem reserved_disjoint_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω₁ Ω' : Env} {Ω_l : LLBC.Env} {π_l π_b : Path} {π_l_l π_b_l : LLBC.Path}
     {vl vb newLoan newBorrow current returned : Value} {wc wl wb : LLBC.Value}
     {ℓ : LoanId} {τ_l : BC.Value} {p : BC.Value} {ts : List BC.Value}
@@ -654,7 +654,7 @@ private theorem write_erase_identity {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact hEnv'
 
 /-- Enlarging cyclic sets is invisible in LLBC: the stored sets are erased. -/
-theorem enlarge_erase_identity {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem enlarge_erase_identity {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} (he : EnlargeCyclicSets Γ Ω Ω')
     (hEnv : EnvToLLBC D Δ Ω Ω_l) : EnvToLLBC D Δ Ω' Ω_l := by
   refine EnlargeCyclicSets.preserve (P := fun Ω => EnvToLLBC D Δ Ω Ω_l) ?_ he hEnv
@@ -671,7 +671,7 @@ theorem enlarge_erase_identity {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact write_erase_identity h₁ (hwl.enlargeRes_borrow_read hl hb) hwb
         fun he => ToLLBC.cases_iff.mpr (ToLLBC.cases_iff.mp he)
 
-theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} (he : DirectReorgEnd D Δ Γ Ω Ω')
     (hm : ReorgMemory D Δ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
     (hweakEnv : Ω.WeakWellFormed D Δ Γ)
@@ -948,7 +948,7 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | enlargeCyclicSets he =>
       exact ⟨Ω_l, .refl rfl, enlarge_erase_identity he hEnv, htargetMemory⟩
 
-theorem reorgEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem reorgEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} (he : ReorgEnd D Δ Γ Ω Ω')
     (hm : ReorgMemory D Δ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
     (hweak : Ω.WeakWellFormed D Δ Γ)
@@ -1008,6 +1008,9 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
   | freshLifetime hf hΓ hΩ =>
       subst Ω'
       exact ⟨Ω_l, .refl rfl, hEnv, hm⟩
+  | freshGhost hf hΓ hΩ =>
+      subst Ω'
+      exact ⟨Ω_l, .refl rfl, hEnv, hm⟩
   | addConstraint hα hβ hΓ hΩ =>
       subst Ω'
       exact ⟨Ω_l, .refl rfl, hEnv, hm⟩
@@ -1028,7 +1031,7 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
       exact directEnd_transfer (.enlargeCyclicSets he) hm hEnv hweak
 
 theorem symbolic_write_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {s : SymbolId}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {π : Path} {s : SymbolId}
     {q : Option (SymbolId × Bool)} {lv : Literal}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π (.lit q lv))
     (hw : EnvWrite Ω π (.lit (some (s, true)) lv) Ω') : Ω'.WeakWellFormed D Δ Γ := by
@@ -1069,7 +1072,7 @@ private theorem ConditionalPath.functional {cut source target target' : Path}
       exact ht.trans ht'.symm
 
 theorem conditional_write_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {cut : Path} {s : SymbolId}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {cut : Path} {s : SymbolId}
     {b : Bool} {v : Value} {τ : BC.Value}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω cut v)
     (hw : EnvWrite Ω cut (.ifThenElse s b v τ τ) Ω')
@@ -1155,6 +1158,9 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨hsub.weak_preservation hs.1, hsub.closedCycles hs.2⟩
   | equiv hle hge hΩ => subst hΩ; exact ⟨hs.1.mono hle.1, hs.2⟩
   | freshLifetime hfresh hΓ hΩ =>
+      subst hΓ; subst hΩ
+      exact ⟨hs.1.recontextualize (hs.1.tyVarsWf.addLive hfresh), hs.2⟩
+  | freshGhost hfresh hΓ hΩ =>
       subst hΓ; subst hΩ
       exact ⟨hs.1.recontextualize (hs.1.tyVarsWf.addLive hfresh), hs.2⟩
   | addConstraint hα hβ hΓ hΩ =>

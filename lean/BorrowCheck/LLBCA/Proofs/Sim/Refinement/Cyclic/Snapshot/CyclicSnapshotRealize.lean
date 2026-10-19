@@ -210,7 +210,7 @@ theorem latestFuture_bcWellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {b : BC.Va
   · exact hτs _ h
 
 /-- Appending an erasure of the latest view to a well-formed view sequence. -/
-theorem SuffixStep.realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem SuffixStep.realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α F : BC.LftSet} {b e : BC.Value} {τs : List BC.Value}
     (hD : D.WellFormed) (hseq : subtypeSequence D Δ Γ Α b τs)
     (hb : b.WellFormed D Δ.toBC) (hτs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
@@ -219,7 +219,7 @@ theorem SuffixStep.realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (∀ τ ∈ τs ++ [e], τ.WellFormed D Δ.toBC) ∧
       BC.Compat D (latestFuture b τs) e := by
   have hl := latestFuture_bcWellFormed hb hτs
-  refine ⟨Or.inr ⟨e, rfl, F, he⟩, hseq.snoc ((he.sound (Δ := Δ.toBC)).retarget_alpha hFA),
+  refine ⟨Or.inr ⟨e, rfl, F, he⟩, hseq.snoc (SubtypeMixed.of_bc ((he.sound (Δ := Δ.toBC)).retarget_alpha hFA)),
     ?_, he.compatRec hD hl.toL⟩
   intro τ hτ
   rcases List.mem_append.mp hτ with hτ | hτ
@@ -312,7 +312,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         · exact BC.Value.WellFormed.resLoan_iff.mpr
             ⟨hpc, hpf.trans (hf.compatRec hD hfw.toL), hpw, hcw, hf.wellFormed hD hfw, hα, hβ⟩
         · exact .transRule ht (.mutLoan rfl rfl (.refl rfl)
-            ((hf.sound (Δ := Δ.toBC)).retarget_alpha hFA))
+            (SubtypeMixed.of_bc ((hf.sound (Δ := Δ.toBC)).retarget_alpha hFA)))
   | activatedResBorrow α p β f u =>
       obtain ⟨hbc, hu, ht⟩ := hs
       simp only [Value.toBC] at he
@@ -326,7 +326,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         · exact BC.Value.WellFormed.resBorrow_iff.mpr
             ⟨(hp.compatRec hD hpw.toL).symm.trans hpf, hp.wellFormed hD hpw, hfw, hα, hβ⟩
         · exact .transRule ht (.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-            ((hp.sound (Δ := Δ.toBC)).retarget_alpha hFA.filterLe))
+            (SubtypeMixed.of_bc ((hp.sound (Δ := Δ.toBC)).retarget_alpha hFA.filterLe)))
   | mutLoan vis ℓ α₀ α τ_f τs =>
       obtain ⟨hα, hvis, hseq, hfw, hτs⟩ := hs
       cases vis with
@@ -479,7 +479,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hsub : BC.SharedSubtype D Δ.toBC Γ τ τ' :=
             (hτ.sound (Δ := Δ.toBC)).toSharedRec hD hτw.toL
           refine ⟨.ifThenElse σ false d τ_i_0 τ', .ifThenElse rfl rfl hr ⟨F, hτ⟩, ?_,
-            ⟨hw, hτ.wellFormed hD hτw, ?_, BC.SharedSubtype.transRule hpin hsub, hpinw⟩⟩
+            ⟨hw, hτ.wellFormed hD hτw, ?_, SharedSubtypeMixed.transRule hpin (SharedSubtypeMixed.of_bc hsub), hpinw⟩⟩
           · simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
             exact .ifThenElse rfl rfl (.refl rfl) hle
           · exact (realize_compat hD hle he' hc.toBC hw.toBC).trans
@@ -491,7 +491,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hsub : BC.SharedSubtype D Δ.toBC Γ τ τ' :=
             (hτ.sound (Δ := Δ.toBC)).toSharedRec hD hτw.toL
           refine ⟨.ifThenElse σ true d τ_i_0 τ', .ifThenElse rfl rfl hr ⟨F, hτ⟩, ?_,
-            ⟨hw, hτ.wellFormed hD hτw, ?_, BC.SharedSubtype.transRule hpin hsub, hpinw⟩⟩
+            ⟨hw, hτ.wellFormed hD hτw, ?_, SharedSubtypeMixed.transRule hpin (SharedSubtypeMixed.of_bc hsub), hpinw⟩⟩
           · simp only [Value.toBC, ↓reduceIte]
             exact .ifThenElse rfl rfl hle (.refl rfl)
           · exact (realize_compat hD hle he' hc.toBC hw.toBC).trans
@@ -1096,7 +1096,7 @@ theorem Value.Realized.exposed {D : BC.DeclCtx} {Γ : BC.LftCtx} {s d : Value}
 
 /-! ### Realizing a cyclic representation -/
 
-theorem ViewExt.suffixStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
+theorem ViewExt.suffixStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ' : BC.LftCtx}
     {b : BC.Value} {τs τs' τs'' : List BC.Value} (h : ViewExt D Δ Γ b τs τs')
     (hs : SuffixStep D Γ' b τs' τs'') : ViewExt D Δ Γ b τs τs'' := by
   obtain ⟨xs, rfl, hle⟩ := h
@@ -1104,9 +1104,9 @@ theorem ViewExt.suffixStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   · exact ⟨xs, rfl, hle⟩
   · refine ⟨xs ++ [e], by simp, ?_⟩
     rw [latestFuture_append_one]
-    exact (he.le Δ.toBC Γ ∅).trans hle
+    exact (SubtypeMixed.of_bc (he.le Δ.toBC Γ.toLftCtx ∅)).trans hle
 
-theorem CyclicReprList.of_getElem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem CyclicReprList.of_getElem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {vs ws : List Value} (hlen : vs.length = ws.length)
     (h : ∀ i (hi : i < vs.length), CyclicRepr D Δ Γ vs[i] (ws[i]'(hlen ▸ hi))) :
     CyclicReprList D Δ Γ vs ws := by
@@ -1124,7 +1124,7 @@ theorem CyclicReprList.of_getElem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
 
 /-- **Composition.** Realizing the target of a cyclic representation keeps it a
     cyclic representation. -/
-theorem CyclicRepr.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem CyclicRepr.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {v s d : Value} (hrel : CyclicRepr D Δ Γ v s) (h : Value.Realized D Γ s d) :
     CyclicRepr D Δ Γ v d := by
   induction h generalizing v with
@@ -1200,35 +1200,35 @@ theorem CyclicRepr.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨u₀, f₀, rfl, hf₀, hu⟩ := hrel.invert_back
       refine ⟨rfl, Or.inr ?_, hu⟩
       rcases hf₀ with rfl | hf₀
-      · exact hf.le Δ.toBC Γ ∅
-      · exact (hf.le Δ.toBC Γ ∅).trans hf₀
+      · exact SubtypeMixed.of_bc (hf.le Δ.toBC Γ.toLftCtx ∅)
+      · exact (SubtypeMixed.of_bc (hf.le Δ.toBC Γ.toLftCtx ∅)).trans hf₀
   | activatedResBorrow hv hw hp =>
       subst hv hw
       obtain ⟨u₀, p₀, rfl, hp₀, hu⟩ := hrel.invert_back
-      exact ⟨rfl, (hp.le Δ.toBC Γ ∅).trans hp₀, hu⟩
+      exact ⟨rfl, (SubtypeMixed.of_bc (hp.le Δ.toBC Γ.toLftCtx ∅)).trans hp₀, hu⟩
 
 /-- Realizing the target of a cyclic representation keeps its image facts. -/
-theorem CyclicRepr.OrdinaryBases.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
+theorem CyclicRepr.OrdinaryBases.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ' : BC.LftCtx}
     {v s d : Value} (hb : CyclicRepr.OrdinaryBases D Δ Γ v s)
     (h : Value.Realized D Γ' s d) : CyclicRepr.OrdinaryBases D Δ Γ v d where
   cml hr := by
     obtain ⟨σ, σs, hs, hle⟩ := hb.cml hr
     obtain ⟨y, hy, hrel⟩ := h.read hs
     obtain ⟨σs', rfl, hstep⟩ := hrel.inv_cyclicMutLoan
-    exact ⟨σ, σs', hy, (hstep.le Δ.toBC Γ ∅).trans hle⟩
+    exact ⟨σ, σs', hy, (SubtypeMixed.of_bc (hstep.le Δ.toBC Γ.toLftCtx ∅)).trans hle⟩
   rb hr := by
     obtain ⟨ts', hs, hle⟩ := hb.rb hr
     obtain ⟨y, hy, hrel⟩ := h.read hs
     obtain ⟨ts'', rfl, hstep⟩ := hrel.inv_resBorrow
-    exact ⟨ts'', hy, (hstep.le Δ.toBC Γ ∅).trans hle⟩
+    exact ⟨ts'', hy, (SubtypeMixed.of_bc (hstep.le Δ.toBC Γ.toLftCtx ∅)).trans hle⟩
   crb hr := by
     obtain ⟨p', ts', hs, hle⟩ := hb.crb hr
     obtain ⟨y, hy, hrel⟩ := h.read hs
     obtain ⟨ts'', rfl, hstep⟩ := hrel.inv_cyclicResBorrow
-    exact ⟨p', ts'', hy, (hstep.le Δ.toBC Γ ∅).trans hle⟩
+    exact ⟨p', ts'', hy, (SubtypeMixed.of_bc (hstep.le Δ.toBC Γ.toLftCtx ∅)).trans hle⟩
   adt hr hd := by
     obtain ⟨x, hx, hrel⟩ := h.read_back hd
-    exact (hrel.toBC_le Δ.toBC Γ ∅).trans (hb.adt hr hx)
+    exact (SubtypeMixed.of_bc (hrel.toBC_le Δ.toBC Γ.toLftCtx ∅)).trans (hb.adt hr hx)
 
 /-- **Realization oracle.** One function realizing, in the snapshot `s` of the `k`-th
     field of an exposed abstract ADT `T n αs τs` at index `A`, an erasure of its image
@@ -1241,20 +1241,20 @@ theorem Value.exists_realize_oracle {D : BC.DeclCtx} (hD : D.WellFormed) (Δ : T
         Value,
       (∀ A T n αs τs k s, Value.Realized D Γ s (R A T n αs τs k s)) ∧
       ∀ A T T_d n αs τs k s φ, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
-        s.WellFormed D Δ Γ A true → s.Exposed → BC.Subtype D Δ.toBC Γ A s.toBC φ →
+        s.WellFormed D Δ Γ A true → s.Exposed → SubtypeMixed D Δ Γ Γ.ghosts A s.toBC φ →
         s.toBC.LCv [] → φ.LCv [] →
-        BC.Subtype D Δ.toBC Γ ∅ (R A T n αs τs k s).toBC φ ∧
+        SubtypeGhost D Δ Γ ∅ (R A T n αs τs k s).toBC φ ∧
           (R A T n αs τs k s).WellFormed D Δ Γ A true := by
   classical
   have h : ∀ (A : BC.LftSet) (T : String) (n : Nat) (αs : List (Option Lifetime))
       (τs : List BC.Value) (k : Nat) (s : Value), ∃ d, Value.Realized D Γ s d ∧
         ∀ T_d φ, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
-          s.WellFormed D Δ Γ A true → s.Exposed → BC.Subtype D Δ.toBC Γ A s.toBC φ →
+          s.WellFormed D Δ Γ A true → s.Exposed → SubtypeMixed D Δ Γ Γ.ghosts A s.toBC φ →
           s.toBC.LCv [] → φ.LCv [] →
-          BC.Subtype D Δ.toBC Γ ∅ d.toBC φ ∧ d.WellFormed D Δ Γ A true := by
+          SubtypeGhost D Δ Γ ∅ d.toBC φ ∧ d.WellFormed D Δ Γ A true := by
     intro A T n αs τs k s
     by_cases hpre : ∃ T_d φ, D.HasTypeDecl T T_d ∧ (T_d.fieldTypes n αs τs)[k]? = some φ ∧
-        s.WellFormed D Δ Γ A true ∧ s.Exposed ∧ BC.Subtype D Δ.toBC Γ A s.toBC φ ∧
+        s.WellFormed D Δ Γ A true ∧ s.Exposed ∧ SubtypeMixed D Δ Γ Γ.ghosts A s.toBC φ ∧
         s.toBC.LCv [] ∧ φ.LCv []
     · obtain ⟨T_d, φ, hT, hφ, hs, hx, hle, hl₀, hl₁⟩ := hpre
       obtain ⟨e, he, hel⟩ := hle.erasure_pullbackRec hD hs.toBC (hs.weak hD).toBC_closed
@@ -1266,7 +1266,7 @@ theorem Value.exists_realize_oracle {D : BC.DeclCtx} (hD : D.WellFormed) (Δ : T
       subst hTd
       have hφe : φ' = φ := Option.some.inj (hφ'.symm.trans hφ)
       subst hφe
-      exact ⟨hde.trans hel, hdw⟩
+      exact ⟨(SubtypeMixed.of_bc hde).trans hel, hdw⟩
     · refine ⟨s, .refl rfl, ?_⟩
       intro T_d φ hT hφ hs hx hle hl₀ hl₁
       exact (hpre ⟨T_d, φ, hT, hφ, hs, hx, hle, hl₀, hl₁⟩).elim
@@ -1279,24 +1279,24 @@ theorem Value.exists_realize_oracle {D : BC.DeclCtx} (hD : D.WellFormed) (Δ : T
 
 /-- The image facts of a cyclic representation follow from the facts at the root and
     the facts of the children. -/
-theorem CyclicRepr.OrdinaryBases.of_childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem CyclicRepr.OrdinaryBases.of_childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {v w : Value}
     (hcml : ∀ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value}, v = .cyclicMutLoan vis ℓ Α_c α τ_f τs →
       ∃ σ σs, w = .cyclicMutLoan vis ℓ Α_c α σ σs ∧
-        BC.Subtype D Δ.toBC Γ ∅ (latestFuture σ σs) (latestFuture τ_f τs))
+        SubtypeGhost D Δ Γ ∅ (latestFuture σ σs) (latestFuture τ_f τs))
     (hrb : ∀ {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
       {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value},
       v = .resBorrow res ℓ α₀ α p ts β₀ β f₀ f →
       ∃ ts', w = .resBorrow res ℓ α₀ α p ts' β₀ β f₀ f ∧
-        BC.Subtype D Δ.toBC Γ ∅ (latestFuture p ts') (latestFuture p ts))
+        SubtypeGhost D Δ Γ ∅ (latestFuture p ts') (latestFuture p ts))
     (hcrb : ∀ {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
       {f₀ f p : BC.Value} {ts : List BC.Value}, v = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts →
       ∃ p' ts', w = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p' ts' ∧
-        BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts))
+        SubtypeGhost D Δ Γ ∅ (latestFuture p' ts') (latestFuture p ts))
     (hadt : ∀ {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
       {τs : List BC.Value} {cs : List Value}, v = .adt T n false αs τs cs →
-      BC.Subtype D Δ.toBC Γ ∅ w.toBC (Value.adt T n false αs τs cs).toBC)
+      SubtypeGhost D Δ Γ ∅ w.toBC (Value.adt T n false αs τs cs).toBC)
     (hchild : ∀ e c, v.childAt e = some c →
       ∃ d, w.childAt e = some d ∧ CyclicRepr.OrdinaryBases D Δ Γ c d) :
     CyclicRepr.OrdinaryBases D Δ Γ v w where

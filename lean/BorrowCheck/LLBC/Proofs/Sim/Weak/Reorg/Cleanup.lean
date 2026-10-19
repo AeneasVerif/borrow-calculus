@@ -11,7 +11,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.EnlargeCycle
 namespace BorrowCheck.LLBCA
 
 private theorem Env.resolveReserved_identity_weak
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ Ω₂ : Env}
     {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value}
     {current : Value}
@@ -119,7 +119,7 @@ private theorem Env.resolveReserved_identity_weak
     exact hs.cyclic_reserved_heads hl₀ hb₀ hheads_l.1 hheads_b.2 hwl'.2.1 hwb'.1 hwb'.2.1
 
 theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω')
+    {Γ : LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω')
     (hs : Ω.WeakWellFormed D Δ Γ) : Ω'.WeakWellFormed D Δ Γ := by
   cases h with
   | resBorrowKeep hr hd hl hw =>
@@ -268,7 +268,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
   | enlargeCyclicSets he => exact hs.enlargeCyclicSets he
 
 theorem ReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : ReorgEnd D Δ Γ Ω Ω')
+    {Γ : LftCtx} {Ω Ω' : Env} (h : ReorgEnd D Δ Γ Ω Ω')
     (hs : Ω.WeakWellFormed D Δ Γ) : Ω'.WeakWellFormed D Δ Γ := by
   induction h with
   | refl => exact hs

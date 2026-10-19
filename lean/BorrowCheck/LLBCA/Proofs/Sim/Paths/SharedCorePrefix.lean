@@ -10,28 +10,31 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 namespace BorrowCheck.BC
 
-/-- Proof evidence for zero-projection traversal: shared decreases,
+/-- Proof evidence for zero-projection traversal: shared decreases (in `⊢_G ≤ˢ`),
     pending-current entries, or the actual branch of a conditional.
     Intermediate coherence is supplied by actual reads. Conditional entries
     cannot occur when the source has a defined constructor depth. -/
-inductive SharedCorePrefix (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Value → Prop where
-  | refl {source target : Value} : target = source → SharedCorePrefix D Δ Γ source target
+inductive SharedCorePrefix (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.LftCtx)
+    (G : Finset Lifetime) : Value → Value → Prop where
+  | refl {source target : Value} : target = source → SharedCorePrefix D Δ Γ G source target
   | shared {source target middle : Value} :
-      SharedSubtype D Δ Γ middle source →
-      middle.WellFormedL D Δ → middle.AllValidLifetimes Γ → AccessCoherent D Δ Γ middle →
-      SharedCorePrefix D Δ Γ middle target → SharedCorePrefix D Δ Γ source target
+      LLBCA.SharedSubtypeMixed D Δ Γ G middle source →
+      middle.WellFormedL D Δ.toBC → middle.AllValidLifetimes Γ.toLftCtx →
+      LLBCA.AccessCoherentMixed D Δ Γ G middle →
+      SharedCorePrefix D Δ Γ G middle target → SharedCorePrefix D Δ Γ G source target
   | current {source target : Value} {a b : Lifetime} {p c f : Value} :
       source = .resLoan (some a) p c (some b) f →
-      SharedCorePrefix D Δ Γ c target → SharedCorePrefix D Δ Γ source target
+      SharedCorePrefix D Δ Γ G c target → SharedCorePrefix D Δ Γ G source target
   | conditional {source target child other : Value} {s : SymbolId} {b : Bool} :
       source = (if b then .ifThenElse s child other else .ifThenElse s other child) →
-      SharedCorePrefix D Δ Γ child target → SharedCorePrefix D Δ Γ source target
+      SharedCorePrefix D Δ Γ G child target → SharedCorePrefix D Δ Γ G source target
 
 theorem SharedCorePrefix.depth_le
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value} {n : Nat}
-    (hp : SharedCorePrefix D Δ Γ source target)
-    (hD : D.WellFormed) (hw : source.WellFormedL D Δ)
-    (hl : source.AllValidLifetimes Γ) (hc : AccessCoherent D Δ Γ source)
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {source target : Value} {n : Nat}
+    (hp : SharedCorePrefix D Δ Γ G source target)
+    (hD : D.WellFormed) (hw : source.WellFormedL D Δ.toBC)
+    (hl : source.AllValidLifetimes Γ.toLftCtx) (hc : LLBCA.AccessCoherentMixed D Δ Γ G source)
     (hd : source.sourceDepth = some n) (hcl : source.Closed := by lcv_close) :
     ∃ m, target.sourceDepth = some m ∧ m ≤ n := by
   induction hp generalizing n with
@@ -56,13 +59,14 @@ theorem SharedCorePrefix.depth_le
       | true => cases hd
 
 theorem SharedCorePrefix.toShared_of_equal_depth
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value} {n : Nat}
-    (hp : SharedCorePrefix D Δ Γ source target)
-    (hD : D.WellFormed) (hw : source.WellFormedL D Δ)
-    (hl : source.AllValidLifetimes Γ) (hc : AccessCoherent D Δ Γ source)
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {source target : Value} {n : Nat}
+    (hp : SharedCorePrefix D Δ Γ G source target)
+    (hD : D.WellFormed) (hw : source.WellFormedL D Δ.toBC)
+    (hl : source.AllValidLifetimes Γ.toLftCtx) (hc : LLBCA.AccessCoherentMixed D Δ Γ G source)
     (hds : source.sourceDepth = some n) (hdt : target.sourceDepth = some n)
     (hcl : source.Closed := by lcv_close) :
-    SharedSubtype D Δ Γ target source := by
+    LLBCA.SharedSubtypeMixed D Δ Γ G target source := by
   induction hp generalizing n with
   | refl he => exact .refl he
   | shared hs hmw hml hmc hp ih =>
@@ -74,8 +78,8 @@ theorem SharedCorePrefix.toShared_of_equal_depth
       simp only [Value.sourceDepth] at hds
       obtain ⟨k, hk, hkn⟩ := Option.map_eq_some_iff.mp hds
       obtain ⟨m, hm, hmk⟩ := hp.depth_le hD
-        (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.1 hl.unfoldStep.2.2.2.1 (hc.resLoan_current (β := some _) hl) hk
-        hcl.2.2.1
+        (Value.WellFormedL.resLoan_iff.mp hw).2.2.2.1 hl.unfoldStep.2.2.2.1
+        (hc.resLoan_current (β := some _) hl) hk hcl.2.2.1
       have heq := Option.some.inj (hm.symm.trans hdt)
       omega
   | @conditional source target child other s b he hp ih =>
@@ -93,11 +97,11 @@ theorem EnvRead.sharedCore_facts
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) :
     (v.sharedCore D).WellFormedL D Δ.toBC ∧ (v.sharedCore D).AllValidLifetimes Γ ∧
-      BC.AccessCoherent D Δ.toBC Γ (v.sharedCore D) := by
+      AccessCoherentMixed D Δ Γ Γ.ghosts (v.sharedCore D) := by
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr
   have hc := v.sharedCore_shared D Δ Γ hw
   exact ⟨hc.wellFormed hwf.declsWf hw, Value.sharedCore_allLive (hwf.allLive_of_envRead hr),
-    hwf.accessCoherent hacyc hr hc⟩
+    hwf.accessCoherentGhost hacyc hr hc⟩
 
 theorem EnvRead.sharedCore_closed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {pre : Path} {v : Value}
@@ -111,7 +115,7 @@ theorem PlaceEval.sharedCorePrefix
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hp : PlaceEval Γ Ω pre v P k out π) (hP : P = [])
     (hr : EnvRead Ω pre v) :
-    BC.SharedCorePrefix D Δ.toBC Γ (v.sharedCore D) (out.sharedCore D) := by
+    BC.SharedCorePrefix D Δ Γ Γ.ghosts (v.sharedCore D) (out.sharedCore D) := by
   induction hp with
   | @ifThenElse pre endPath source child out s b pin other P k hv hp ih =>
       subst hv
@@ -171,7 +175,7 @@ theorem SharedSubtypeVT.sharedCore_sourceDepth
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} (hD : D.WellFormed)
     (v : Value) {τ : BC.Value} {n : Nat} {Α : BC.LftSet} {allow : Bool}
     (hs : SharedSubtypeVT D Δ Γ v τ) (hw : v.WellFormed D Δ Γ Α allow)
-    (hvl : v.AllValidLifetimes Γ) (hco : BC.AccessCoherent D Δ.toBC Γ (v.sharedCore D))
+    (hvl : v.AllValidLifetimes Γ) (hco : AccessCoherentMixed D Δ Γ Γ.ghosts (v.sharedCore D))
     (htl : τ.AllValidLifetimes Γ) (hd : τ.sourceDepth = some n) :
     (v.sharedCore D).sourceDepth = some n :=
   (hs.toSharedCore hD hw).sourceDepth hD
@@ -280,7 +284,7 @@ theorem PlaceEval.sharedCore_observation_forward
         intro σ hσ
         have hκ := hσ.toSharedCore hD hw
         simp only [Value.sharedCore] at hκ
-        exact (hchild.shared_toBC hD).trans hD hchild (.transRule hb hκ)
+        exact (hchild.shared_toBC hD).transGhost hD hchild (.transRule hb hκ)
       exact ih hP hread (forward hsbase) htbase (forward hs)
         (hread.sharedCore_sourceDepth hwf hacyc (forward hsbase) hlb hd)
 

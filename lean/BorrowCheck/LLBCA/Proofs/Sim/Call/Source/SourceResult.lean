@@ -16,6 +16,34 @@ def OutcomeFrame (Γ₀ : BC.LftCtx) (Ω : Env) (out : Outcome) : Prop :=
       FrameTransport Ω.outFrames Ω'.outFrames ∧
       ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀
 
+/-- Additional evidence about a selected execution: its state outcome has the
+ghosts `G`. The internal source/call contracts carry it with `G` the ghosts of the
+start context (WP7 F1): the simulation never applies `Reorg-FreshGhost`, and the
+callee's ghosts are frozen, hence never ended. -/
+def OutcomeGhosts (G : Finset Lifetime) (out : Outcome) : Prop :=
+  match out with
+  | .outOfFuel | .abort => True
+  | .state _ Γ' _ => Γ'.ghosts = G
+
+theorem OutcomeGhosts.lift {G : Finset Lifetime} {out out' : Outcome}
+    (h : OutcomeGhosts G out) (hl : out.lift = some out') :
+    OutcomeGhosts G out' := by
+  cases out with
+  | outOfFuel => cases hl; trivial
+  | abort => cases hl; trivial
+  | state r Ξ E =>
+      cases r with
+      | unit => cases hl
+      | «return» => cases hl; exact h
+      | «break» n =>
+          cases n with
+          | zero => cases hl; exact h
+          | succ n => cases hl; exact h
+      | «continue» n =>
+          cases n with
+          | zero => cases hl
+          | succ n => cases hl; exact h
+
 /-- One checking map interprets the source outcome family before instantiation;
     `Outcome.Sim` separately supplies the physical result-state map. -/
 def SourceResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (Γ : LLBCA.LftCtx)
@@ -30,7 +58,7 @@ def SourceResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (Γ : LLBC
     Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols)
       {o | SourceOutcomeWithSymbols D f_d Γ σ ν₀ ρ
         (imported.image ν₀) (protectedSymbols.image ν₀) Out o} out ∧
-    OutcomeFrame Γ₀ Ω out
+    OutcomeFrame Γ₀ Ω out ∧ OutcomeGhosts (Γ.ghosts ∩ Γ.live) out
 
 theorem outcome_sim_mono {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Out Out' : Set BC.Outcome} {out : Outcome}
@@ -71,9 +99,9 @@ theorem SourceResult.of_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (hs : ∀ o ∈ Out', SourceOutcomeWithSymbols D f_d Γ σ ν₀ ρ
       (imported.image ν₀) (protectedSymbols.image ν₀) Out o)
     (hn : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) Out' out)
-    (hf : OutcomeFrame Γ₀ Ω out) :
+    (hf : OutcomeFrame Γ₀ Ω out) (hg : OutcomeGhosts (Γ.ghosts ∩ Γ.live) out) :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω Out out := by
-  exact ⟨ρ, hρ, outcome_sim_mono h hs, namespace_result_mono hn hs, hf⟩
+  exact ⟨ρ, hρ, outcome_sim_mono h hs, namespace_result_mono hn hs, hf, hg⟩
 
 theorem SourceResult.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {Ω : Env} {Out Out' : Set BC.Outcome} {out : Outcome}
@@ -81,9 +109,9 @@ theorem SourceResult.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω Out out)
     (hs : Out ⊆ Out') :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω Out' out := by
-  obtain ⟨ρ, hρ, ho, hn, hf⟩ := h
+  obtain ⟨ρ, hρ, ho, hn, hf, hg⟩ := h
   exact ⟨ρ, hρ, outcome_sim_mono ho (fun _ hm => source_outcome_mono hm hs),
-    namespace_result_mono hn (fun _ hm => source_outcome_mono hm hs), hf⟩
+    namespace_result_mono hn (fun _ hm => source_outcome_mono hm hs), hf, hg⟩
 
 theorem OutcomeFrame.prepend {Γ₀ : BC.LftCtx} {Ω Ω' : Env} {out : Outcome}
     (h : OutcomeFrame Γ₀ Ω' out) (hf : FrameTransport Ω.outFrames Ω'.outFrames) :
@@ -99,8 +127,8 @@ theorem SourceResult.prepend {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
     (h : SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω' Out out)
     (hf : FrameTransport Ω.outFrames Ω'.outFrames) :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω Out out := by
-  obtain ⟨ρ, hρ, ho, hn, hframe⟩ := h
-  exact ⟨ρ, hρ, ho, hn, hframe.prepend hf⟩
+  obtain ⟨ρ, hρ, ho, hn, hframe, hg⟩ := h
+  exact ⟨ρ, hρ, ho, hn, hframe.prepend hf, hg⟩
 
 theorem OutcomeFrame.lift {Γ₀ : BC.LftCtx} {Ω : Env} {out out' : Outcome}
     (h : OutcomeFrame Γ₀ Ω out) (hl : out.lift = some out') :
@@ -211,9 +239,9 @@ theorem SourceResult.lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {
     (hl : out.lift = some out') :
     SourceResult D Δ Γ₀ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ω
       {q | ∃ p ∈ Out, p.lift = some q} out' := by
-  obtain ⟨ρ, hρ, ho, hn, hf⟩ := h
+  obtain ⟨ρ, hρ, ho, hn, hf, hg⟩ := h
   refine ⟨ρ, hρ, outcome_sim_mono (ho.lift hl) ?_,
-    namespace_result_mono (namespace_result_lift hn hl) ?_, hf.lift hl⟩
+    namespace_result_mono (namespace_result_lift hn hl) ?_, hf.lift hl, hg.lift hl⟩
   · intro o ho
     obtain ⟨p, hp, hlift⟩ := ho
     exact source_outcome_lift hp hlift
@@ -247,7 +275,7 @@ theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     · intro r' Ξ' Ω' hstate
       cases hstate
       exact ⟨hs, hw, hp⟩
-  exact ⟨ρ, hρ, ⟨hi, ν, hν, ho⟩, ⟨ν, hν, ha, ho⟩, FrameTransport.refl _, hv⟩
+  exact ⟨ρ, hρ, ⟨hi, ν, hν, ho⟩, ⟨ν, hν, ha, ho⟩, ⟨FrameTransport.refl _, hv⟩, rfl⟩
 
 theorem prepareCheckingMap_prepared {F K : Finset SymbolId} (h : Disjoint K F) :
     PreparedCheckingMap F K (prepareCheckingMap F K) := by

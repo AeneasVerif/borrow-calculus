@@ -541,6 +541,12 @@
 #let jforgetbc(dctx, delta, gamma, alpha, inside, ty) = $#dctx, #delta, #gamma, #alpha tack.r_#inside #ty <= bot$
 /// LLBCα forgettable judgement: 𝒟, Δ, Γ, Α ⊢_inside v ≤ ⊥.
 #let jforgetv(dctx, delta, gamma, alpha, inside, value) = $#dctx, #delta, #gamma, #alpha tack.r_#inside #value <= bot$
+/// LLBCα mixed forgettability of BC types: 𝒟, Δ, Γ, Α ⊢_G^inside τ ≤ ⊥ (lifetime premises in
+/// Γ, give-back comparisons in ⊢_G); ⊢_ghost^inside = ⊢_(Γ.ghosts)^inside when g is none
+#let jforgetmixed(dctx, delta, gamma, alpha, inside, ty, g: none) = {
+  let gs = if g == none { $"ghost"$ } else { g }
+  $#dctx, #delta, #gamma, #alpha tack.r_#gs^#inside #ty <= bot$
+}
 #let poverwritable(o, v) = $#kw("overwritable") (#o, #v)$
 
 /// Reorganization judgement: 𝒟, Δ ⊢ Γ, Ω ⤳ Γ', Ω'

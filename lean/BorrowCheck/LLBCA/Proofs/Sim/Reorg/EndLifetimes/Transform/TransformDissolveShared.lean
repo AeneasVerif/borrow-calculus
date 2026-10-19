@@ -38,7 +38,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Λ : Finset LoanI
     design is inconsistent with `cml_no_placeEval_of_no_cmb`. The second is
     what lets `PlaceEval.dissolveCorr_lift` reduce the `inner` regime to the
     `outer` one through `Value.dissolveAt_id`. -/
-inductive Value.DissolveCorr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+inductive Value.DissolveCorr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (ℓ₀ : LoanId) (v_f : Value) : Value → Value → Prop where
   | outer {v v' : Value} :
       v' = Value.dissolveAt ℓ₀ v_f v →
@@ -69,7 +69,7 @@ private theorem Value.DissolveCorr.inner_dissolveAt_id
     surviving cyclic mutable borrows of `Ω` are found again in `Ω₂`, with their
     values related by `Value.DissolveCorr`, and every shared borrow of `Ω₂`
     comes from one of `Ω`. -/
-structure Env.DissolveCorrEnv (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+structure Env.DissolveCorrEnv (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (ℓ₀ : LoanId) (v_f : Value) (Ω Ω₂ : Env) : Prop where
   sharedLoanTarget : ∀ {π : Path} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {inner : Value},
@@ -86,7 +86,7 @@ structure Env.DissolveCorrEnv (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     ∃ π₀ α τ,
       EnvRead Ω π₀ (.shrBorrow ℓ α₀ τ₀ α τ) ∧
       BC.LftLe Γ β α ∧
-      BC.SharedSubtype D Δ.toBC Γ τ τ'
+      SharedSubtypeGhost D Δ Γ τ τ'
   cyclicMutBorrowTarget : ∀ {π : Path} {ℓ : LoanId} {Α_c : BC.LftSet}
     {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value},
     ℓ ≠ ℓ₀ →

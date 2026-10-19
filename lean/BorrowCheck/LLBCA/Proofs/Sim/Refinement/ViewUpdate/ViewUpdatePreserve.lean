@@ -131,7 +131,7 @@ private theorem Write.sharedBorrow_no_child {source new : Value} {P : PathElems}
 /-- A write preserves outgoing mutable-borrow linkage when both the old root
     and the chosen replacement are linked to the same environment. Ancestor
     mutable borrows keep their identifier, initial lifetime, and promise. -/
-theorem Write.mutBorrowLinked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Write.mutBorrowLinked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {source target new : Value} {P : PathElems}
     (hwrite : Write source P new target)
     (hsource : source.MutBorrowLinked D Δ Γ Ω)
@@ -292,6 +292,129 @@ theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           simpa only [List.getElem_map] using
             toBC_set_subtypes hget hb j (by simpa using hj)
 
+private theorem toBC_set_subtypesM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {G : Finset BC.Lifetime}
+    {Α : BC.LftSet} {vs : List Value} {old new : Value} {i : Nat}
+    (hget : vs[i]? = some old)
+    (hsub : SubtypeMixed D Δ Γ G Α new.toBC old.toBC) :
+    ∀ j (hj : j < vs.length),
+      SubtypeMixed D Δ Γ G Α
+        ((vs.set i new)[j]'(by simpa using hj)).toBC vs[j].toBC := by
+  intro j hj
+  by_cases hji : j = i
+  · subst j
+    have hvalue := (List.getElem?_eq_some_iff.mp hget).2
+    simpa only [List.getElem_set_self, hvalue] using hsub
+  · exact .refl (by simp [Ne.symm hji])
+
+/-- `Write.subtype_back_at` for the mixed subtyping `⊢_G ≤`: a fixed-context refinement of
+    the replacement's BC image lifts through an arbitrary value write. Opaque retained values leave the image
+    unchanged; actual BC children use their ordinary subtype congruences. -/
+theorem Write.subtype_back_atM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {G : Finset BC.Lifetime}
+    {source target old new : Value} {P : PathElems}
+    (hwrite : Write source P new target) (hread : Read source P old)
+    (hback : ∀ (Α : BC.LftSet),
+      SubtypeMixed D Δ Γ G Α new.toBC old.toBC) :
+    ∀ (Α : BC.LftSet),
+      SubtypeMixed D Δ Γ G Α target.toBC source.toBC := by
+  induction hwrite generalizing old with
+  | @ifThenElse source new target inner inner' s b τ_i_0 τ P Q hv hP hout hi ih =>
+      subst_vars
+      intro Α
+      have hb := ih (hread.after_step rfl) hback Α
+      cases b with
+      | false =>
+          simpa only [Value.toBC, Bool.false_eq_true, if_false] using
+            SubtypeMixed.ifThenElse (s := s) rfl rfl (.refl rfl) hb
+      | true =>
+          simpa only [Value.toBC, if_true] using
+            SubtypeMixed.ifThenElse (s := s) rfl rfl hb (.refl rfl)
+  | @resLoan source new target c c' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hi ih =>
+      subst_vars
+      intro Α
+      cases res with
+      | false =>
+          cases vis with
+          | false => exact .refl (by simp only [Value.toBC])
+          | true => exact .refl (by simp only [Value.toBC])
+      | true =>
+          simp only [Value.toBC]
+          exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
+            (ih (hread.after_step rfl) hback _) (.refl rfl)
+  | @cyclicResLoan source new target c c' vis ℓ β₀ β f ts P Q hv hP hout hi ih =>
+      subst_vars
+      intro Α
+      cases vis with
+      | false => exact .refl (by simp only [Value.toBC])
+      | true => exact .refl (by simp only [Value.toBC])
+  | activatedResLoan hv hP hout hi ih | activatedResBorrow hv hP hout hi ih =>
+      subst_vars
+      intro Α
+      exact .refl (by simp only [Value.toBC])
+  | base hP hout =>
+      subst_vars
+      have heq := Read.det hread (.base rfl rfl)
+      subst old
+      exact hback
+  | var hv hP hout hinner ih
+  | cyclicMutBorrow hv hP hout hinner ih
+  | virtualMutLoan hv hP hout hinner ih
+  | bot hv hP hout hinner ih =>
+      subst_vars
+      intro Α
+      exact .refl (by simp only [Value.toBC])
+  | derefBox hv hP hout hinner ih =>
+      subst_vars
+      intro Α
+      simp only [Value.toBC]
+      exact .box rfl rfl (ih (hread.after_step rfl) hback Α)
+  | derefMutBorrow hv hP hout hinner ih =>
+      subst_vars
+      intro Α
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (ih (hread.after_step rfl) hback _)
+  | fakeMutLoan hv hP hout hinner ih =>
+      subst_vars
+      intro Α
+      simp only [Value.toBC]
+      exact .mutLoan rfl rfl (.refl rfl) (ih (hread.after_step rfl) hback Α)
+  | @shrLoan source new target inner inner' vis ℓ α P Q hv hP hout hinner ih =>
+      subst_vars
+      intro Α
+      have hb := ih (hread.after_step rfl) hback
+      cases vis with
+      | false => simpa only [Value.toBC] using hb Α
+      | true =>
+          simp only [Value.toBC]
+          exact .shrLoan rfl rfl (.refl rfl) (hb (insert α Α))
+  | fieldTuple hv hget hP hout hinner ih =>
+      subst_vars
+      intro Α
+      have hb := ih (hread.after_step (by simpa [Value.childAt] using hget)) hback Α
+      simp only [Value.toBC]
+      refine .tuple rfl rfl (by simp) ?_
+      intro j hj
+      simpa only [List.getElem_map] using
+        toBC_set_subtypesM hget hb j (by simpa using hj)
+  | @fieldAdt source new target inner inner' T n cons αs τs vs i P Q
+      hv hget hP hout hinner ih =>
+      subst_vars
+      intro Α
+      have hb := ih (hread.after_step (by simpa [Value.childAt] using hget)) hback Α
+      cases cons with
+      | false =>
+          cases αs with
+          | none => exact .refl (by simp only [Value.toBC])
+          | some αs => exact .refl (by simp only [Value.toBC])
+      | true =>
+          simp only [Value.toBC]
+          refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) ?_
+          intro j hj
+          simpa only [List.getElem_map] using
+            toBC_set_subtypesM hget hb j (by simpa using hj)
+
 /-- A context-independent replacement bound lifts through a value write. -/
 theorem Write.subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
     {source target old new : Value} {P : PathElems}
@@ -334,7 +457,7 @@ private theorem take_set_self {A : Type} (xs : List A) (i : Nat) (x : A) :
       | zero => rfl
       | succ i => simp [ih]
 
-private theorem subtype_set_fields {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem subtype_set_fields {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {vs : List Value}
     {old new : Value} {i : Nat}
     (hget : vs[i]? = some old)
@@ -417,12 +540,13 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             have hfc := (hwf.2.2.2.2.2.2.2.1 hh).2.2.toBC hwf.2.2.2.1
             have hcv := Value.AllValidLifetimes.write hsv.2.2.2.2.1 hw hnv
             have hf := transportForgettableBackward hD hwf' hcv rfl
-              (BC.Subtype.forgettable_leftRec hD hwf'.toBC
+              (SubtypeMixed.forgettable_leftRec hD hwf'.toBC
                 hwf'.toBC_closed
-                (hb.mono_alpha (Finset.empty_subset _)) hfc.change_alpha_inside)
+                (SubtypeMixed.of_bc (hb.mono_alpha (Finset.empty_subset _)))
+                hfc.change_alpha_inside)
             exact hf.change_alpha (fun _ _ => Or.inl rfl)
           · intro hh
-            exact hb.trans (hwf.2.2.2.2.2.2.2.1 hh).2.1
+            exact SubtypeMixed.transRule (SubtypeMixed.of_bc hb) (hwf.2.2.2.2.2.2.2.1 hh).2.1
       | _ => simp_all only [reduceCtorEq, List.cons_ne_nil]
   | @activatedResLoan source inner old P Q a b p c f hv hP hr ih =>
       subst_vars
@@ -434,7 +558,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hs := ih hw hwf.2.2.1
             (by simpa only [Value.loanSet, Value.loans] using hvalid) hsub hback hsv.2.2.1
           have hb := hw.subtype_back hr.toRead hback Γ Α
-          exact .activatedResLoan rfl rfl (.refl rfl) hwf.1 hs (hb.trans hwf.2.2.2)
+          exact .activatedResLoan rfl rfl (.refl rfl) hwf.1 hs (SubtypeMixed.transRule (SubtypeMixed.of_bc hb) hwf.2.2.2)
       | _ => simp_all only [reduceCtorEq, List.cons_ne_nil]
   | @activatedResBorrow source inner old P Q a b p f hv hP hr ih =>
       subst_vars
@@ -446,7 +570,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hs := ih hw hwf.2.1
             (by simpa only [Value.loanSet, Value.loans] using hvalid) hsub hback hsv.2.2.1
           have hb := hw.subtype_back hr.toRead hback Γ Α
-          exact .activatedResBorrow rfl rfl (.refl rfl) hs (hb.trans hwf.2.2)
+          exact .activatedResBorrow rfl rfl (.refl rfl) hs (SubtypeMixed.transRule (SubtypeMixed.of_bc hb) hwf.2.2)
       | _ => simp_all only [reduceCtorEq, List.cons_ne_nil]
   | base hP hv =>
       subst_vars
@@ -539,8 +663,8 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hb := hw.subtype_back hr.toRead hback Γ Α
           have hcv := Value.AllValidLifetimes.write (w := inner) hsv hw hnv
           have hf := transportForgettableBackward hD hwf' hcv rfl
-            (BC.Subtype.forgettable_leftRec hD hwf'.toBC hwf'.toBC_closed
-              hb (hwf.1.toBC hwf.2.2.1))
+            (SubtypeMixed.forgettable_leftRec hD hwf'.toBC hwf'.toBC_closed
+              (SubtypeMixed.of_bc hb) (hwf.1.toBC hwf.2.2.1))
           have hc := CompatType.subtype hD hwf.2.1 hs hwf.2.2.1.to_allowDead hwf'
           exact .botBotValue rfl rfl (.refl rfl) hs hf hc
       | base | var | derefBox | derefMutBorrow
@@ -621,7 +745,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             · subst j
               rw [List.getElem_set_self]
               rw [hvalue] at htype
-              exact BC.Subtype.trans hb htype
+              exact SubtypeMixed.transRule (SubtypeMixed.of_bc hb) htype
             · simpa only [HasType, List.getElem_set, if_neg (Ne.symm hji)] using htype
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan

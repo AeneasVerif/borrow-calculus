@@ -79,6 +79,7 @@
 }
 #let jssubmixed(..args) = with-g(helpers.jssubmixed, 5, args)
 #let jsubmixed(..args) = with-g(helpers.jsubmixed, 6, args)
+#let jforgetmixed(..args) = with-g(helpers.jforgetmixed, 6, args)
 #let vssubmixed(..args) = with-g(helpers.vssubmixed, 6, args)
 #let vsubmixed(..args) = with-g(helpers.vsubmixed, 6, args)
 #let phas_type_mixed(..args) = with-g(helpers.phas_type_mixed, 6, args)

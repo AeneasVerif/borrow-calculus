@@ -42,12 +42,26 @@ structure Env.GiveBackLocalPreserves
   anonDroppable :
     Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω
 
+/-- Inversion of `ForgettableMixed-MutableLoan`. -/
+private theorem ForgettableMixed.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
+    {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime} {τ : BC.Value}
+    (h : ForgettableMixed D Δ Γ G Α inside (.mutLoan β τ)) :
+    ForgettableMixed D Δ Γ G Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
+  cases h with
+  | mutLoan htarget hinner hallow =>
+      injection htarget with hβ hτ
+      rw [BC.LftVar.monadLift_inj] at hβ
+      subst hβ
+      subst hτ
+      exact ⟨hinner, hallow⟩
+  | _ => simp only [reduceCtorEq] at *
+
 /-- Inversion of `Forgettable-MutableLoan` at a concrete mutable loan. -/
-private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {inside vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (h : Forgettable D Δ Γ Α inside (.mutLoan vis ℓ α₀ α τ_f τs)) :
-    BC.Forgettable D Δ.toBC Γ Α inside
+    ForgettableGhost D Δ Γ Α inside
       (.mutLoan (some α) (latestFuture τ_f τs)) := by
   cases h with
   | ifThenElse hv => cases hv
@@ -152,7 +166,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
       BC.Compat D τ_p τ_c := by
     rw [← htoCurrent]
     exact hcurrentCompat.symm
-  have hcoreShared : BC.SharedSubtype D Δ.toBC (Γ.killSet Alpha).killGhosts τ_c_0 τ_c := by
+  have hcoreShared : SharedSubtypeGhost D Δ (Γ.killSet Alpha) τ_c_0 τ_c := by
     rw [← htoCore, ← htoCurrent]
     exact Value.sharedCore_toBC hinv.wellFormed.declsWf hborrowWf.2.2.2.1
   have hwfc : BC.Value.WellFormed D Δ.toBC τ_c :=
@@ -288,7 +302,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
         (if vis then Value.fakeMutLoan α'_l restored else restored) := by
     intro Α' inside hside hf
     obtain ⟨hbcInner, hallow⟩ :=
-      BC.Forgettable.mutLoan_inv (β := some α_l) (Forgettable.mutLoan_inv hf)
+      ForgettableMixed.mutLoan_inv (β := some α_l) (Forgettable.mutLoan_inv hf)
     have hrestoredForget :
         Forgettable D Δ (Γ.killSet Alpha) Α' inside restored := by
       rcases hside with hins | hfrozen | hretarget
@@ -440,7 +454,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     have hpromiseCompat : BC.Compat D τ_p τ_c := by
       rw [← htoCurrent]
       exact hcurrentCompat.symm
-    have hcoreShared : BC.SharedSubtype D Δ.toBC (Γ.killSet Alpha).killGhosts τ_c_0 τ_c := by
+    have hcoreShared : SharedSubtypeGhost D Δ (Γ.killSet Alpha) τ_c_0 τ_c := by
       rw [← htoCore, ← htoCurrent]
       exact Value.sharedCore_toBC hinv.wellFormed.declsWf hsourceWf.2.2.2.1
     have hwfc : BC.Value.WellFormed D Δ.toBC τ_c :=
@@ -528,11 +542,9 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     rfl (fun e => by
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-    hdisj hwrite_b hwrite_l (hdata_b.mono (LftCtx.le_killGhosts _))
-    (hdata_l.mono (LftCtx.le_killGhosts _))
-    ((hlinks.returned_reservedRecords vis α'_l).imp fun _ _ h =>
-      (⟨h.1, h.2.1, h.2.2.mono (LftCtx.le_killGhosts _)⟩ :
-        ReservedRecord.Rel D Δ (Γ.killSet Alpha).killGhosts _ _))
+    hdisj hwrite_b hwrite_l hdata_b
+    hdata_l
+    (hlinks.returned_reservedRecords vis α'_l)
   have hreservedPairs := hreserved.reservedPairs hinv.wellFormed.reservedPairs
   obtain ⟨symbolOrigin, conditionalOrigin⟩ :=
     hwrite_b.returnedSymbolicOrigins hwrite_l

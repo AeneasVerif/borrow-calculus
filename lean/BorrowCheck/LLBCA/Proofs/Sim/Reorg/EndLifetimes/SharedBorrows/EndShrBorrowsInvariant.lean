@@ -292,6 +292,14 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
         | some lfts => exact ⟨hvalid.1, hvalid.2.1, hfields⟩
 
 
+/-- A typing moves back along a BC step of the value's image (lifted to the mixed
+    typing). -/
+private theorem HasType.ofSubtypeBack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {G : Finset Lifetime} {Α : BC.LftSet} {source target : Value} {τ : BC.Value}
+    (hback : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC)
+    (h : HasTypeMixed D Δ Γ G Α source τ) : HasTypeMixed D Δ Γ G Α target τ :=
+  SubtypeMixed.transRule (SubtypeMixed.of_bc hback.of_empty_alpha) h
+
 theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx}
     (hD : D.WellFormed)
@@ -333,9 +341,9 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
           have hf' : Forgettable D Δ Γ ∅ true (current.endHardShrBorrows Ξ) :=
             (transportForgettableBackward hD hcurrent.wellFormed
               (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.2.1) rfl
-              (BC.Subtype.forgettable_leftRec hD hcurrent.wellFormed.toBC
+              (SubtypeMixed.forgettable_leftRec hD hcurrent.wellFormed.toBC
                 hcurrent.wellFormed.toBC_closed
-                hcurrent.subtypeBack.of_empty_alpha
+                (SubtypeMixed.of_bc hcurrent.subtypeBack.of_empty_alpha)
                 (hf.toBC hc).change_alpha_inside)).change_alpha
               (fun _ _ => Or.inl rfl)
           exact ⟨hd, HasType.ofSubtypeBack hcurrent.subtypeBack ht, hf'⟩
@@ -356,7 +364,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         have hforget : Forgettable D Δ Γ ∅ true (current.endHardShrBorrows Ξ) :=
           (transportForgettableBackward hD hcurrent.wellFormed
             (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.1) rfl
-          (hcurrent.subtypeBack.of_empty_alpha.forgettable_leftRec hD
+          ((SubtypeMixed.of_bc hcurrent.subtypeBack.of_empty_alpha).forgettable_leftRec hD
             hcurrent.wellFormed.toBC
             hcurrent.wellFormed.toBC_closed
             (hwf.2.2.2.2.1.toBC hwf.2.2.2.1).change_alpha_inside)).change_alpha
@@ -466,7 +474,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
           simp at hsize ⊢
           omega) hwf.2.2.2.1 hval.2.2.2.2.2.2 rfl
         have htype :=
-          HasType.ofSubtypeBack (hcurrent.subtypeBack.mono (LftCtx.le_killGhosts Γ)) hwf.2.2.1
+          HasType.ofSubtypeBack hcurrent.subtypeBack hwf.2.2.1
         have htargetWf :
             (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c
               (current.endHardShrBorrows Ξ)).WellFormed D Δ Γ Α allowDead :=
@@ -499,11 +507,11 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
           simp at hsize ⊢
           omega) hwf.1 hval.2.2.1 rfl
         have htyped' :
-            HasType D Δ (Γ.toLftCtx.kill (some α₀)) Α
+            HasTypeGhost D Δ (Γ.kill (some α₀)) Α
               (inner.endHardShrBorrows Ξ) τ_f :=
-          BC.Subtype.trans
-              ((hinner.subtypeBack.mono
-                (BC.Ctx.Le.kill_self Γ _)).of_empty_alpha)
+          SubtypeMixed.transRule
+              (SubtypeMixed.of_bc_le hinner.subtypeBack.of_empty_alpha
+                (BC.MLe.kill_self (G := Γ.ghosts) Γ _).1)
               hwf.2.2.1
         /- The virtual mutable loan states forgettability at `∅` while its
            well formedness sits at the ambient `Α`, and
@@ -516,7 +524,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
           transportForgettableBackward hD
             hinner.wellFormed (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.1)
               rfl
-            (hinner.subtypeBack.of_empty_alpha.forgettable_leftRec hD
+            ((SubtypeMixed.of_bc hinner.subtypeBack.of_empty_alpha).forgettable_leftRec hD
               hinner.wellFormed.toBC
               hinner.wellFormed.toBC_closed
               (hwf.2.2.2.2.1.toBC hwf.1).change_alpha_inside)
@@ -620,7 +628,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               transportForgettableBackward hD
                 hinner.wellFormed (Value.AllValidLifetimes.endHardShrBorrows (v := inner) hval)
                   rfl
-                (hinner.subtypeBack.of_empty_alpha.forgettable_leftRec hD
+                ((SubtypeMixed.of_bc hinner.subtypeBack.of_empty_alpha).forgettable_leftRec hD
                   hinner.wellFormed.toBC
                   hinner.wellFormed.toBC_closed
                   (hwf.1.toBC hwf.2.2.1))
@@ -683,7 +691,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                 simp only [List.getElem_map]
               rw [hset]
               have hback := (hresults k hkSource).subtypeBack
-              exact BC.Subtype.trans hback.of_empty_alpha hsub_v
+              exact SubtypeMixed.transRule (SubtypeMixed.of_bc hback.of_empty_alpha) hsub_v
         refine {
           wellFormed := by
             simpa only [Value.endHardShrBorrows,

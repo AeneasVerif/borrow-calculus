@@ -49,7 +49,7 @@ private theorem SharedSubtypeVT.cml_adt_future
     {αs : List (Option BC.LftVar)} {τs' : List BC.Value}
     (h : SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) (.adt T αs τs')) :
     ∃ τ_view, τ_view ∈ τ_f :: τs ∧
-      BC.SharedSubtype D Δ.toBC Γ τ_view (.adt T αs τs') := by
+      SharedSubtypeGhost D Δ Γ τ_view (.adt T αs τs') := by
   cases h with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | cyclicMutLoan hv hm hs =>
@@ -206,7 +206,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       have hchild := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hcw := Env.wellFormed_read_at hΩ.bindingsWf hchild
       have hbase := hΩ.toWellFormed.cml_payload_view hΩ.declsWf hr hborrow hm
-      have hsource := BC.SharedSubtype.transRule hbase hview
+      have hsource := SharedSubtypeMixed.transRule hbase hview
       subst P
       subst out
       obtain ⟨tables, w, ht, hw, hobs, href, hi, hbc⟩ :=
@@ -224,7 +224,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       rw [← Env.cyclicSnapshots_snoc] at hroot
       refine ⟨tables ++ [bases], _, ht.snoc htable, hroot, ?_⟩
       refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
-      apply BC.SharedSubtype.mutLoanDeadLeft (α := none) rfl rfl (.empty)
+      apply SharedSubtypeMixed.mutLoanDeadLeft (α := none) rfl rfl (.empty)
       rw [hentry, hc]
       exact hobs
 

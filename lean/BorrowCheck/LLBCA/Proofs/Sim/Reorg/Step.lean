@@ -240,7 +240,7 @@ theorem reorganization_endLifetimes_simWithSymbols {Δ : TyVarCtx}
     the backward inclusion supplying the anti-monotone side conditions
     `hDeadBack`. Context validity is intrinsic. -/
 theorem Env.SimInvariant.equiv {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx} {Ω : Env}
-    (hle : BC.LftCtx.Le Γ Γ') (hge : BC.LftCtx.Le Γ' Γ)
+    (hle : BC.LftCtx.Le Γ Γ') (hge : BC.LftCtx.Le Γ' Γ) (hgh : Γ.ghosts = Γ'.ghosts)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ' [] Ω := by
   /- `LftCtx.frozenOnly` only reads `Γ.frozen` and the derivable orderings, so
@@ -255,7 +255,9 @@ theorem Env.SimInvariant.equiv {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx} {Ω : Env
           ⟨hle.2.1 _ hc.1, hle.2.1 _ hc.2.1, hle.2.2 _ _ hc.2.2⟩)
     · intro x hx
       exact BC.LftDead.mem (fun hfrozen => hx (hge.2.1 x hfrozen))
-  refine hinv.mono (BC.Ctx.Le.of_lftCtxLe hle hge) hle.2.1
+  refine hinv.mono (BC.Ctx.Le.of_lftCtxLe hle hge)
+    (by simpa only [LftCtx.killGhosts, hgh] using
+      (BC.Ctx.Le.of_lftCtxLe hle hge).killSet Γ.ghosts) hle.2.1
     (fun _ hdead => (BC.Ctx.Le.of_lftCtxLe hge hle).lftDead hdead)
     hle.1
     (fun hlookup =>
@@ -277,7 +279,7 @@ private theorem reorganization_equiv_sim {Δ : TyVarCtx}
       Reorg D Δ Γ Ω ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h)⟩ Ω' ∧ Env.SimInvariant D Δ ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h)⟩ [] Ω' ∧
       Ω'.toBC = Ω.toBC :=
   ⟨Ω, Reorg.single (DirectReorg.equiv ⟨hle, rfl⟩ ⟨hge, rfl⟩ rfl),
-    Env.SimInvariant.equiv (Γ' := ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h)⟩) hle hge hinv, rfl⟩
+    Env.SimInvariant.equiv (Γ' := ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h)⟩) hle hge rfl hinv, rfl⟩
 
 private theorem reorganization_freshLifetime_sim {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ω : Env} {α : Lifetime}
@@ -325,7 +327,7 @@ theorem Env.SimInvariant.addConstraint {Δ : TyVarCtx}
         refine BC.LftDead.mem (fun hlive => ?_)
         exact hdead.not_live
           (by simpa [Γ', LftCtx.toLftCtx_addConstraint, BC.LftCtx.addConstraint, BC.LftLive] using hlive)
-  exact hinv.mono hctx (fun _ hγ => hγ) hDeadBack hlive
+  exact hinv.mono hctx (hctx.killSet Γ.ghosts) (fun _ hγ => hγ) hDeadBack hlive
     (fun hlookup => by
       exact BC.Value.AllFrozen.mono (Γ := Γ) (Γ' := Γ') (fun _ hγ => hγ)
         (hinv.core.wellFormedAndLive.tyVarsWf.frozen hlookup))

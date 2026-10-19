@@ -6,7 +6,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Weak.Subtyping.BorrowViews
 namespace BorrowCheck.LLBCA
 
 theorem EnvSubtypeAux.sharedLoan_origin_or_fresh
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     {es es' : List EnvElem} (h : EnvSubtypeAux D Δ Γ Λ es es')
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
     (hr : EnvRead (Env.mk es') π (.shrLoan vis ℓ α v)) :
@@ -38,7 +38,7 @@ private theorem shared_read_value_loanSet {v w : Value} {P : PathElems}
   simpa [Value.loanSet] using hm
 
 private theorem EnvSubtypeAux.sharedLoanUnique
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     {es es' : List EnvElem} (h : EnvSubtypeAux D Δ Γ Λ es es')
     (hreserve : (Env.mk es).loanSet ⊆ Λ)
     (hunique : ∀ {i j v w P Q vis vis' ℓ α β u u'},
@@ -125,7 +125,7 @@ private theorem EnvSubtypeAux.sharedLoanUnique
                           exact ⟨congrArg Nat.succ he.1, he.2⟩
 
 theorem EnvSubtype.weak_sharedLoanUnique {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LftCtx} {Ω Ω' : Env}
     (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π π' : Path} {vis vis' : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {v v' : Value} (hr : EnvRead Ω' π (.shrLoan vis ℓ α v))
@@ -151,7 +151,7 @@ private theorem loan_read_loanSet {Ω : Env} {π : Path} {v : Value} {ℓ : Loan
     (hr : EnvRead Ω π v) (hid : v.loanId = some ℓ) : ℓ ∈ Ω.loanSet :=
   hr.loanSet_subset (Value.loanId_mem_loanSet hid)
 
-theorem EnvSubtype.reservedRecordsRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvSubtype.reservedRecordsRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') : Env.ReservedRecordsRel D Δ Γ Ω Ω' := by
   intro i
   cases hl : Ω.lookup i with
@@ -175,7 +175,7 @@ def loanKind : Value → Nat
   | _ => 3
 
 private theorem EnvSubtype.loan_origin_or_fresh {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
+    {Γ : LftCtx} {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {v : Value}
     (hr : EnvRead Ω' π v) (hid : v.loanId = some ℓ) :
     (∃ π₀ v₀, EnvRead Ω π₀ v₀ ∧ v₀.loanId = some ℓ ∧
@@ -201,7 +201,7 @@ private theorem EnvSubtype.loan_origin_or_fresh {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact .inl ⟨ρ, _, hs, rfl, rfl, hpos, PathElems.branches_eq_of_borrowTrace_eq ht⟩
 
 theorem Env.WeakWellFormed.loanUnique_of_origins {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LftCtx} {Ω Ω' : Env}
     (hs : Ω.WeakWellFormed D Δ Γ) (hrecords : Env.ReservedRecordsRel D Δ Γ Ω Ω')
     (hshared : ∀ {π π' vis vis' ℓ α β v v'}, EnvRead Ω' π (.shrLoan vis ℓ α v) →
       EnvRead Ω' π' (.shrLoan vis' ℓ β v') → π' = π)
@@ -292,7 +292,7 @@ theorem Env.WeakWellFormed.loanUnique_of_origins {D : BC.DeclCtx} {Δ : TyVarCtx
       · cases hkind
 
 theorem EnvSubtype.weak_loanUnique {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {Γ : LftCtx} {Ω Ω' : Env}
     (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π π' : Path} {ℓ : LoanId} {v v' : Value}
     (hr : EnvRead Ω' π v) (hr' : EnvRead Ω' π' v')
@@ -300,7 +300,7 @@ theorem EnvSubtype.weak_loanUnique {D : BC.DeclCtx} {Δ : TyVarCtx}
   hs.loanUnique_of_origins h.reservedRecordsRel (h.weak_sharedLoanUnique hs)
     (fun hr hi => h.loan_origin_or_fresh hr hi) hr hr' hid hid'
 
-theorem EnvSubtype.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvSubtype.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ) :
     Ω'.WeakWellFormed D Δ Γ :=
   ⟨hs.declsWf, hs.tyVarsWf, h.weak_bindings hs.declsWf hs.bindingsWf,

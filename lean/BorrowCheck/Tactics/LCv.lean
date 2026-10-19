@@ -40,6 +40,8 @@ private def lcvBundles : List (Name × List Name) :=
     (`BorrowCheck.BC.WfDeclTyG, [`BorrowCheck.BC.WfDeclTyG.ty]),
     (`BorrowCheck.BC.WfDeclTyS, [`BorrowCheck.BC.WfDeclTyS.ty]),
     (`BorrowCheck.BC.SubstHdrTF, [`BorrowCheck.BC.SubstHdrTF.shared]),
+    (`BorrowCheck.BC.SubstHdrMTF, [`BorrowCheck.BC.SubstHdrMTF.shared]),
+    (`BorrowCheck.BC.SubstHdrSM, [`BorrowCheck.BC.SubstHdrSM.wf]),
     (`BorrowCheck.BC.SubstHdrT, [`BorrowCheck.BC.SubstHdrT.shared]),
     (`BorrowCheck.BC.SubstHdr, [`BorrowCheck.BC.SubstHdr.wf]),
     (`BorrowCheck.BC.SubstHdrD, [`BorrowCheck.BC.SubstHdrD.wf]),
@@ -62,6 +64,9 @@ private def lcvRelations : List (Name × Name) :=
     (`BorrowCheck.BC.SharedSubtype, `BorrowCheck.BC.SharedSubtype.closed_iff),
     (`BorrowCheck.BC.Compat, `BorrowCheck.BC.Compat.closed_iff),
     (`BorrowCheck.BC.SubtypeTF, `BorrowCheck.BC.SubtypeTF.closed_iff),
+    (`BorrowCheck.LLBCA.SubtypeMixedTF, `BorrowCheck.LLBCA.SubtypeMixedTF.closed_iff),
+    (`BorrowCheck.LLBCA.SubtypeMixed, `BorrowCheck.LLBCA.SubtypeMixed.closed_iff),
+    (`BorrowCheck.LLBCA.SharedSubtypeMixed, `BorrowCheck.LLBCA.SharedSubtypeMixed.closed_iff),
     (`BorrowCheck.BC.Value.LayoutEquivalent, `BorrowCheck.BC.Value.LayoutEquivalent.closed_iff),
     (`BorrowCheck.BC.SubtypeDTF, `BorrowCheck.BC.SubtypeDTF.closed_iff),
     (`BorrowCheck.BC.SharedDTF, `BorrowCheck.BC.SharedDTF.closed_iff)]

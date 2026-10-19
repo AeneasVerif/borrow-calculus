@@ -12,6 +12,7 @@ public import BorrowCheck.LLBCA.Proofs.HasNoVariable
 public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Proofs.Subtyping
+public import BorrowCheck.LLBCA.Proofs.HasType
 public import BorrowCheck.LLBCA.Proofs.ToBC
 public import BorrowCheck.LLBCA.Proofs.Symbols
 public import BorrowCheck.LLBCA.Proofs.Typing
@@ -29,6 +30,22 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnlargePreserve
 public import BorrowCheck.LLBCA.Proofs.Ghost.GhostFresh
 public import BorrowCheck.LLBCA.Proofs.Ghost.Collapse
 public import BorrowCheck.LLBCA.Proofs.Ghost.CollapseForget
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedVariance
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedRename
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedLeExcept
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedFresh
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedForgetBase
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedVarianceFull
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedSubstTrans
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedSubstDecl
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedForget
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedTransFree
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedSnapErase
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedMoveTransport
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedBorrowCurrent
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedFreshLft
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedCopyTransport
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedReservedCurrent
 
 @[expose] public section
 

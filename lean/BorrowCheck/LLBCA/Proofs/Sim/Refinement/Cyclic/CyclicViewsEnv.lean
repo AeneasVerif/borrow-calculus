@@ -102,12 +102,12 @@ theorem Env.SpineVis.update {Ω : Env} {i : Nat} {b : Binder} {v w : Value}
     | some entry => exact .some (CyclicRepr.SpineVis.refl entry.2)
 
 /-- Structural cyclic changes at fixed binding positions and bare binders. -/
-def Env.CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ_s : BC.LftCtx)
+def Env.CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ_s : LLBCA.LftCtx)
     (Ω Ω' : Env) : Prop :=
   ∀ i : Nat, Option.Rel (fun x y : Binder × Value =>
     x.1 = y.1 ∧ LLBCA.CyclicRepr D Δ Γ_s x.2 y.2) Ω.bindings[i]? Ω'.bindings[i]?
 
-theorem Env.CyclicRepr.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
+theorem Env.CyclicRepr.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LLBCA.LftCtx}
     {Ω : Env} {i : Nat} {b : Binder} {v w : Value}
     (hget : Ω.bindings[i]? = some (b, v)) (h : LLBCA.CyclicRepr D Δ Γ_s v w) :
     Env.CyclicRepr D Δ Γ_s Ω (Ω.update i w) := by
@@ -125,7 +125,7 @@ theorem Env.CyclicRepr.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
     | none => exact .none
     | some entry => exact .some ⟨rfl, LLBCA.CyclicRepr.refl entry.2⟩
 
-theorem Env.CyclicRepr.lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
+theorem Env.CyclicRepr.lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LLBCA.LftCtx}
     {Ω Ω' : Env} {i : Nat} {v : Value}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω') (hv : Ω.lookup i = some v) :
     ∃ w, Ω'.lookup i = some w ∧ LLBCA.CyclicRepr D Δ Γ_s v w := by
@@ -145,7 +145,7 @@ theorem Env.CyclicRepr.lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       | some hp =>
           exact ⟨w, by simp only [Env.lookup, hget', Option.map_some], hp.2⟩
 
-theorem Env.CyclicRepr.lookup_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
+theorem Env.CyclicRepr.lookup_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LLBCA.LftCtx}
     {Ω Ω' : Env} {i : Nat} {w : Value}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω') (hw : Ω'.lookup i = some w) :
     ∃ v, Ω.lookup i = some v ∧ LLBCA.CyclicRepr D Δ Γ_s v w := by
@@ -165,7 +165,7 @@ theorem Env.CyclicRepr.lookup_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.L
       | some hp =>
           exact ⟨v, by simp only [Env.lookup, hget, Option.map_some], hp.2⟩
 
-theorem Env.CyclicRepr.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
+theorem Env.CyclicRepr.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LLBCA.LftCtx}
     {Ω Ω' : Env} {π : Path} {v : Value}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω') (hv : EnvRead Ω π v) :
     ∃ w, EnvRead Ω' π w ∧ LLBCA.CyclicRepr D Δ Γ_s v w := by
@@ -175,7 +175,7 @@ theorem Env.CyclicRepr.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
       obtain ⟨w, hr', hrel⟩ := hroot.read hr
       exact ⟨w, .base hlook' hr', hrel⟩
 
-theorem Env.CyclicRepr.read_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
+theorem Env.CyclicRepr.read_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LLBCA.LftCtx}
     {Ω Ω' : Env} {π : Path} {w : Value}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω') (hw : EnvRead Ω' π w) :
     ∃ v, EnvRead Ω π v ∧ LLBCA.CyclicRepr D Δ Γ_s v w := by
@@ -186,7 +186,7 @@ theorem Env.CyclicRepr.read_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.Lft
       exact ⟨v, .base hlook' hr', hrel⟩
 
 theorem Env.CyclicRepr.loanUnique
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ_s : LLBCA.LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (h : Env.CyclicRepr D Δ Γ_s Ω Ω')
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {π π' : Path} {ℓ : LoanId} {v w : Value}
@@ -198,7 +198,7 @@ theorem Env.CyclicRepr.loanUnique
     ((congrArg Prod.fst hrel'.ids).symm.trans hid')
 
 theorem Env.CyclicRepr.borrowUnique
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ_s : LLBCA.LftCtx} {Ω Ω' : Env}
     {allowDead : Bool} (h : Env.CyclicRepr D Δ Γ_s Ω Ω')
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {π π' : Path} {ℓ : LoanId} {v w : Value}
@@ -209,7 +209,7 @@ theorem Env.CyclicRepr.borrowUnique
   exact hwf.borrowUnique hv₀ hw₀ ((congrArg Prod.snd hrel.ids).symm.trans hid)
     ((congrArg Prod.snd hrel'.ids).symm.trans hid')
 
-theorem CyclicRepr.borrowRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
+theorem CyclicRepr.borrowRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LLBCA.LftCtx}
     {v w : Value} (h : CyclicRepr D Δ Γ_s v w) :
     Option.Rel (fun x y : LoanId × Value =>
       x.1 = y.1 ∧ CyclicRepr D Δ Γ_s x.2 y.2)
@@ -232,7 +232,7 @@ theorem CyclicRepr.borrowRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.
   case h_23 | h_24 => exact .none
   case h_25 => cases h
 
-theorem CyclicRepr.borrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
+theorem CyclicRepr.borrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LLBCA.LftCtx}
     {v w w_c : Value} {ℓ : LoanId} (h : CyclicRepr D Δ Γ_s v w)
     (hw : w.toBorrowCurrent = some (ℓ, w_c)) :
     ∃ v_c, v.toBorrowCurrent = some (ℓ, v_c) ∧ CyclicRepr D Δ Γ_s v_c w_c := by
@@ -251,7 +251,7 @@ theorem CyclicRepr.borrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCt
           subst k
           exact ⟨v_c, rfl, hp.2⟩
 
-theorem CyclicRepr.loanRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
+theorem CyclicRepr.loanRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LLBCA.LftCtx}
     {v w : Value} (h : CyclicRepr D Δ Γ_s v w) :
     w.toMutOrCyclicLoan = v.toMutOrCyclicLoan := by
   unfold CyclicRepr at h
@@ -267,7 +267,7 @@ theorem CyclicRepr.loanRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.Lf
   case h_25 => cases h
 
 theorem Env.CyclicRepr.directBorrowDep_back
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LLBCA.LftCtx} {Ω Ω' : Env}
     {ℓ ℓ' : LoanId} {n : Nat}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω') (hd : DirectBorrowDep Ω' ℓ ℓ' n) :
     DirectBorrowDep Ω ℓ ℓ' n := by
@@ -284,7 +284,7 @@ theorem Env.CyclicRepr.directBorrowDep_back
       exact .loan hroot₀ hborrow₀ hread₀ (ht.loanRecognizer.symm.trans htarget) hn
 
 theorem Env.CyclicRepr.borrowDep_back
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LLBCA.LftCtx} {Ω Ω' : Env}
     {ℓ ℓ' : LoanId} {n : Nat}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω') (hd : BorrowDep Ω' ℓ ℓ' n) :
     BorrowDep Ω ℓ ℓ' n := by
@@ -293,7 +293,7 @@ theorem Env.CyclicRepr.borrowDep_back
   | trans hn hd₀ hd₁ ih₀ ih₁ => exact .trans hn ih₀ ih₁
 
 theorem Env.CyclicRepr.borrowDepAcyclic
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω') (ha : Ω.BorrowDepAcyclic) :
     Ω'.BorrowDepAcyclic := by
   intro ℓ n hd
@@ -302,7 +302,7 @@ theorem Env.CyclicRepr.borrowDepAcyclic
 /-- Runtime place paths are unchanged even when the endpoint's annotations or
     constructor flag change. No equality of local BC conversions is needed. -/
 theorem Env.CyclicRepr.placeEval
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ_s : LLBCA.LftCtx} {Ω Ω' : Env}
     {π π' : Path} {v w out : Value} {P : Projs} {k : Capa}
     (hΩ : Env.CyclicRepr D Δ Γ_s Ω Ω') (hrel : LLBCA.CyclicRepr D Δ Γ_s v w)
     (h : PlaceEval Γ Ω π v P k out π') :
@@ -401,14 +401,14 @@ theorem Env.CyclicRepr.placeEval
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .fieldAdt rfl hget' rfl he, ho⟩
 
-theorem CyclicReprOpt.some_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem CyclicReprOpt.some_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {v : Option Value} {w : Value} (h : CyclicReprOpt D Δ Γ v (Option.some w)) :
     ∃ c, v = Option.some c ∧ CyclicRepr D Δ Γ c w := by
   cases v with
   | none => cases h
   | some v => exact ⟨v, rfl, h⟩
 
-theorem CyclicReprList.lookup_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem CyclicReprList.lookup_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {vs ws : List Value} {i : Nat} {w : Value}
     (h : CyclicReprList D Δ Γ vs ws) (hw : ws[i]? = some w) :
     ∃ v, vs[i]? = some v ∧ CyclicRepr D Δ Γ v w := by
@@ -426,7 +426,7 @@ theorem CyclicReprList.lookup_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
 /-- Transport a place derivation of the represented environment back to the
     original one, with the same runtime path. -/
 theorem Env.CyclicRepr.placeEval_back
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ_s : LLBCA.LftCtx} {Ω Ω' : Env}
     {π π' : Path} {v w out : Value} {P : Projs} {k : Capa}
     (hΩ : Env.CyclicRepr D Δ Γ_s Ω Ω') (hrel : LLBCA.CyclicRepr D Δ Γ_s v w)
     (h : PlaceEval Γ Ω' π w P k out π') :
@@ -526,7 +526,7 @@ theorem Env.CyclicRepr.placeEval_back
       exact ⟨out', .fieldAdt rfl hget' rfl he⟩
 
 theorem Env.CyclicRepr.closedCycles
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : LLBCA.LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CyclicRepr D Δ Γ_s Ω Ω') (hc : Env.ClosedCycles Ω) :
     Env.ClosedCycles Ω' := by
   constructor

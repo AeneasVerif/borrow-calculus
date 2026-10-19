@@ -9,7 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ReservedTransport
 namespace BorrowCheck.LLBCA
 
 theorem subtypedValSequence.reservedRecords {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value} {views : List BC.Value}
     (hseq : subtypedValSequence D Δ Γ Α Λ source views target) :
     List.Forall₂ (ReservedRecord.Rel D Δ Γ) source.reservedRecords target.reservedRecords := by
@@ -24,7 +24,7 @@ theorem subtypedValSequence.reservedRecords {Δ : TyVarCtx}
       exact ReservedRecords.rel_trans hsub.reservedRecords (ih hrest.2)
 
 structure SequenceLinks
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Λ : Finset LoanId)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Λ : Finset LoanId)
     (source target : Value) : Prop where
   mutLoanTargets : source.MutLoanTargets D Δ Γ target
   mutLoanOrigins : source.MutLoanOrigins D Δ Γ target
@@ -45,7 +45,7 @@ structure SequenceLinks
     List.Forall₂ (ReservedRecord.Rel D Δ Γ) source.reservedRecords target.reservedRecords
 
 theorem SequenceLinks.cyclicResLoanTarget
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Λ : Finset LoanId}
     {source target : Value} (h : SequenceLinks D Δ Γ Λ source target)
     {P : PathElems} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
     {f : BC.Value} {ts : List BC.Value} {current : Value}

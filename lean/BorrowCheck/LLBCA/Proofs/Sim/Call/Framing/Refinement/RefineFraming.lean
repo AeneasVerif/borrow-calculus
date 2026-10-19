@@ -91,20 +91,19 @@ theorem finish_constructor_frameTransport
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
-      BC.SharedSubtype D Δ.toBC Γ η τ')
-    (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
-      BC.SharedSubtype D Δ.toBC Γ η τ' →
+      SharedSubtypeGhost D Δ Γ η τ')
+    (hchosen : ∀ η,
       ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames := by
-  obtain ⟨η, hr₁, hs₁, hbelow⟩ := h.preparation.visible_shared_spine hr hs
+  obtain ⟨η, hr₁, hs₁, -⟩ := h.preparation.visible_shared_spine hr hs
   obtain ⟨η', hr', hready⟩ := hready
   have heq := hr'.det hr₁
   cases heq
-  obtain ⟨selected, hwselected, hbc⟩ := hchosen η hbelow hready
+  obtain ⟨selected, hwselected, hbc⟩ := hchosen η
   obtain ⟨Ω_l, hwfinal, houtputs⟩ :=
     h.preparation.write_visible_image hr hs hwselected
   have hinv₁ := h.refinement.preserves hinv
@@ -137,9 +136,8 @@ theorem finish_constructor_supported
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
-      BC.SharedSubtype D Δ.toBC Γ η τ')
-    (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
-      BC.SharedSubtype D Δ.toBC Γ η τ' →
+      SharedSubtypeGhost D Δ Γ η τ')
+    (hchosen : ∀ η,
       ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
@@ -200,22 +198,16 @@ theorem refinePlace_frameTransport
         hread hview hlv Env.ZeroReach.empty
     obtain ⟨heq, hrest⟩ := (hlift _ _ hpe').adt_agree hwf.toWellFormed hpl
     cases heq
-    have hview_i : SharedSubtypeVT D Δ Γ
-        (.shrBorrow ℓ α₀ τ₀ α σ) (.shrBorrow (some α₀) τ₀) :=
-      .shrBorrow rfl rfl (.refl rfl) (.refl rfl)
-    have hal_i : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) τ₀) :=
-      (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨BC.LftLiveOptV_free.mpr hal.1, hal.2.1⟩)
-    have hw_i : BC.Value.WellFormedV D Δ.toBC (.shrBorrow (some α₀) τ₀) :=
-      BC.Value.WellFormedV.shrBorrow_iff.mpr ⟨hlocal.2.2.1.toV, BC.LftVar.LC_ofOpt [] (some α₀)⟩
-    have hbelow : BC.SharedSubtype D Δ.toBC Γ
-        (.shrBorrow (some α₀) τ₀) (.shrBorrow (some α₀) σ) :=
-      .shrBorrow (α := some α₀) (β := some α₀) rfl rfl (.refl rfl) hlocal.2.1
+    /- The preparation is run from the current view: the stored initial view is related
+       to it only in `⊢_ghost` (the invariant's pin). -/
+    have hw_i : BC.Value.WellFormedV D Δ.toBC (.shrBorrow (some α₀) σ) :=
+      BC.Value.WellFormedV.shrBorrow_iff.mpr ⟨hlocal.2.2.2.toV, BC.LftVar.LC_ofOpt [] (some α₀)⟩
     have hwrite_w : BC.Write (.shrBorrow (some α₀) σ) (.deref :: Pi_b)
         (.cons T c τs (T_d.fieldTypes c αs τs)) (.shrBorrow (some α₀) σ') :=
       .derefShrBorrow (α := some α₀) rfl rfl rfl hwr_b
     obtain ⟨Ω₁, w, η, hprep, hrw, hvw, hη₀, hη, hvalid, hfrozen, hctor⟩ :=
-      shared_access_preparation_supported hinv hread hview_i hw_i hal_i hal_w
-        hbelow (by rw [← coeLft_eq_map]; exact hacc_w) hT hc hpe' hwrite_w
+      shared_access_preparation_supported hinv hread hview_w hw_i hal_w hal_w
+        (.refl rfl) (by rw [← coeLft_eq_map]; exact hacc_w) hT hc hpe' hwrite_w
     obtain ⟨τ₁, hr₁, hs₁, hbelow₁⟩ :=
       hprep.preparation.visible_shared_spine hread hspine
     have heq := hrw.det hr₁
@@ -228,8 +220,8 @@ theorem refinePlace_frameTransport
     have hready := hwhole.shrBorrow_components.2
     apply finish_constructor_frameTransport hprep hinv hvars hfind hnoVar
       hread hspine hacc_b hD hT hc hwr_b ⟨τ₁, hr₁, hready⟩
-    intro initial hbelow hready
-    obtain ⟨selected, hbc, hw⟩ := hcont initial hbelow hready
+    intro initial
+    obtain ⟨selected, hbc, hw⟩ := hcont initial
     exact ⟨selected, hw, hbc⟩
 
 /-- Full arbitrary Match realization, including shared/cyclic preparation,

@@ -474,7 +474,7 @@ theorem call_frozen_induction_step
   intro n hLower Γ Ω p f αs τs ops ν protectedSymbols Out hinj hτsym hty hf hc hi hv hbc
   cases n with
   | zero =>
-      exact ⟨.outOfFuel, .callOutOfFuel rfl rfl rfl, trivial, trivial, trivial, trivial⟩
+      exact ⟨.outOfFuel, .callOutOfFuel rfl rfl rfl, trivial, trivial, trivial, trivial, trivial⟩
   | succ n =>
       have hopid : operandWithSymbols ν = id := funext (operandWithSymbols_eq_self ν)
       simp only [statementWithSymbols, hopid, List.map_id] at hbc
@@ -569,6 +569,10 @@ theorem call_frozen_induction_step
               ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀ := by
             simpa only [hleninputs] using hargVars
           have hentry := callee_entry (f_d := f_d) (σ := σ) hentrySource hdeclared
+          have hinputTypesGhost : ∀ k < ops.length, ∀ x τ,
+              f_d.inputs[k]? = some (x, τ) →
+                HasTypeGhost D Δ Γ ∅ (values k) (τ.subst σ) :=
+            fun k hk x τ hget => SubtypeMixed.of_bc (hinputTypesCaller k hk x τ hget)
           have hinputDeclared : ∀ k < f_d.inputs.length, ∀ x τ,
               f_d.inputs[k]? = some (x, τ) →
                 HasType D Δ Γ.freeze ∅ (values k) (τ.subst σ) := by
@@ -594,7 +598,7 @@ theorem call_frozen_induction_step
           have hsig : ∀ α ∈ f_d.lifetimes,
               α ∈ (f_d.lftCtx hwf.validLftCtx).frozen :=
             fun α hα => List.mem_toFinset.mpr hα
-          have hi_lift := hi_e.equiv hcontextEq.1.1 hcontextEq.2.1
+          have hi_lift := hi_e.equiv hcontextEq.1.1 hcontextEq.2.1 hcontextEq.1.2
           have hsaved : FrameTransport (Ωls ops.length) Ω_e.outFrames := by
             rw [hf_e]
             exact FrameTransport.refl _
@@ -635,9 +639,10 @@ theorem call_frozen_induction_step
                 .callBodyStop (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                   (Ω_c := Ω_c) (Ω_e := Ω_e)
                   rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs
-                  hσlft hσty hlstart hchain hinputTypesCaller hfresh rfl
+                  hσlft hσty hlstart hchain hinputTypesGhost hfresh rfl
                   hentrySubtype hentryFrame hbodyExec
-                  (Or.inr (by simp only [Outcome.isOutOfFuel])), trivial, trivial, trivial, trivial⟩
+                  (Or.inr (by simp only [Outcome.isOutOfFuel])), trivial, trivial, trivial, trivial,
+                  trivial⟩
           | abort =>
               have hm : BC.Outcome.abort ∈ Out := by
                 rw [hOut]
@@ -646,12 +651,12 @@ theorem call_frozen_induction_step
                 .callBodyStop (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                   (Ω_c := Ω_c) (Ω_e := Ω_e)
                   rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs
-                  hσlft hσty hlstart hchain hinputTypesCaller hfresh rfl
+                  hσlft hσty hlstart hchain hinputTypesGhost hfresh rfl
                   hentrySubtype hentryFrame hbodyExec
-                  (Or.inl (by simp only [Outcome.isAbort])), hm, hm, trivial, trivial⟩
+                  (Or.inl (by simp only [Outcome.isAbort])), hm, hm, trivial, trivial, trivial⟩
           | state r Γ_b Ω_b =>
               classical
-              obtain ⟨ρ, hρ, hsim_b, hnamespace_b, hf_b, hv_b⟩ := hbodyResult
+              obtain ⟨ρ, hρ, hsim_b, hnamespace_b, ⟨hf_b, hv_b⟩, hghosts_b⟩ := hbodyResult
               have hi_b := hsim_b.1
               obtain ⟨ν_b, hinj_b, hagree_b, hsource_b⟩ := hnamespace_b
               obtain ⟨Ξ_b, Ω_s, hmem_b, hcontext_b, hlayout_b, hsig_b, hw_s, hprepared_b⟩ :=
@@ -774,9 +779,8 @@ theorem call_frozen_induction_step
                   hi_w.curFrame_overwritable_of_move hlook_w hmove_out_rt.moveable_of_move
                     (by rw [← hΩ_r]; exact hd_r)
                 have hle_b : Γ_b.Le Γ.freeze := by
-                  have hkept := hbodyExec.ghostsKept
-                    (fun g hg => Finset.mem_union_left _ (hghosts hg)) _ _ _ rfl
-                  refine ⟨?_, hkept.1⟩
+                  /- The body keeps the caller's ghosts (`SourceResult`, WP7 F1). -/
+                  refine ⟨?_, hghosts_b.trans (Finset.inter_eq_left.mpr hghosts)⟩
                   rw [hcontext_b]
                   have hlift := liftContext_le hσlft hfresh
                     (fun α ha => (f_d.lftCtx hwf.validLftCtx).frozenLive (hsig α ha)) hle
@@ -821,11 +825,11 @@ theorem call_frozen_induction_step
                   .callBodyReturn (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                     (Ω_c := Ω_c) (Ω_e := Ω_e)
                     rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs hσlft hσty hlstart hchain
-                    hinputTypesCaller hfresh rfl hentrySubtype hentryFrame hbodyExec
+                    hinputTypesGhost hfresh rfl hentrySubtype hentryFrame hbodyExec
                     hle_b hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt hd_r rfl
                     hplace_dest hcompat_dest hforget_dest hover_dest hwrite_dest rfl rfl,
                   ⟨hi_final, ν, hinj, hmember⟩,
-                  ⟨ν, hinj, fun _ _ => rfl, hmember⟩, ⟨?_, hv_final⟩, ?_⟩
+                  ⟨ν, hinj, fun _ _ => rfl, hmember⟩, ⟨?_, hv_final⟩, ?_, rfl⟩
                 · rw [hframes_final]
                   simpa only [hargFrame] using hreturn_frame
                 · have hargsCaller : CallerTransport Ω (Ωls ops.length) := by

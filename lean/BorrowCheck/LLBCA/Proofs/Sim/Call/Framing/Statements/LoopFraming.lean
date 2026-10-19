@@ -23,6 +23,7 @@ theorem loop_entry_realization
       Ω₁.toBC = Ω_f ∧ Ω₁.outFrames = Ω.outFrames ∧
       (∀ b ∈ Ω₁.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
+  have hgh : Γ.ghosts = Γ_f.ghosts := hle.2
   replace hle := hle.toBC
   have hlive := LftCtxWellFormed.live_eq_of_le hle
   have hallSource : BC.Env.AllValidLifetimes Γ Ω_f := by
@@ -46,7 +47,8 @@ theorem loop_entry_realization
     | none => exact .empty
     | some α => exact .mem (fun hl => hd.not_live (hle.1 α hl))
   have hi' : Env.SimInvariant D Δ Γ_f [] (Ω.withCurFrame bs) := by
-    apply hi.mono hc hle.2.1 hd hle.1
+    apply hi.mono hc
+      (by simpa only [LftCtx.killGhosts, hgh] using hc.killSet Γ.ghosts) hle.2.1 hd hle.1
     · intro name τ ht
       exact BC.Value.AllFrozen.mono hle.2.1
         (hi.core.wellFormedAndLive.tyVarsWf.frozen ht)

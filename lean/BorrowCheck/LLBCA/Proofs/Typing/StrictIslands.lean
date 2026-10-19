@@ -91,8 +91,8 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCt
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} (hs : Subtype D Δ Γ Α Λ v v') :
     v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ := by
   apply Subtype.rec (t := hs)
-    (motive_1 := fun _ _ v v' _ => v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_1 := fun Γ _ _ v v' _ => v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ)
+    (motive_2 := fun Γ _ _ _ _ => True)
   case literalValue => intros; subst_vars; trivial
   case symbolicElim => intros; subst_vars; trivial
   case symbolicSubtype => intros; subst_vars; trivial
@@ -105,7 +105,7 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCt
   case fnPtr => intros; trivial
   case refl => intros; subst_vars; assumption
   case transRule =>
-    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h
+    intro Γ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h
     exact ih₁ (ih₀ h)
   case mutBorrow | fakeMutLoan | shrLoan | box | activatedResLoan | activatedResBorrow =>
     intros
@@ -137,7 +137,7 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCt
     subst_vars
     assumption
   case virtualMutLoanDeadLeft =>
-    intro Α Λ source target inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih h
+    intro Γ Α Λ source target inner α₀ α f ts vs hv hd hlen hfirst hlast hs ht ih h
     subst source
     have hchain : ∀ i (hi : i < vs.length), vs[i].StrictIslands D Δ Γ := by
       intro i
@@ -147,20 +147,20 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCt
     have hh := hchain (f :: ts).length (by omega)
     rwa [hlast] at hh
   case tuple =>
-    intro Α Λ source target vs vs' hv hv' hlen hs ih h
+    intro Γ Α Λ source target vs vs' hv hv' hlen hs ih h
     subst source; subst target
     apply Values.StrictIslands.of_get
     intro i hi
     exact ih i (by omega) (Values.StrictIslands.get h i (by omega))
   case adt =>
-    intro Α Λ source target T n cons cons' αs αs' ts ts' vs vs'
+    intro Γ Α Λ source target T n cons cons' αs αs' ts ts' vs vs'
       hv hv' hshape hshape' hlenT hc ht hlen hs hf ih h
     subst source; subst target
     apply Values.StrictIslands.of_get
     intro i hi
     exact ih i (by omega) (Values.StrictIslands.get h i (by omega))
   case shrLoanRight =>
-    intro Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih h
+    intro Γ Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih h
     subst v; subst v'
     exact ih h
   case var | lit | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow

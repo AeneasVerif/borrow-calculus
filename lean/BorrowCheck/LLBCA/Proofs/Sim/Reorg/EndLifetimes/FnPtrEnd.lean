@@ -592,10 +592,10 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
   -- the signature condition
   have hsig₀ : FnPtrSig D Δ K K.killGhosts true f_d τs (.fnPtr n C₀ τs_fn τ') := by
     cases allowDead with
-    | true => exact ⟨n, C₀, τs_fn, τ', rfl, hsigP⟩
+    | true => exact ⟨n, C₀, τs_fn, τ', rfl, sigWitness_toGhost hsigP⟩
     | false =>
         simp only [Bool.false_eq_true, if_false] at hvalid
-        exact FnPtrSig.toPermissive hvalid ⟨n, C₀, τs_fn, τ', rfl, hsigP⟩
+        exact FnPtrSig.toPermissive hvalid ⟨n, C₀, τs_fn, τ', rfl, sigWitness_toGhost hsigP⟩
   have hsigE := hsig₀.endDead hD (BC.EndCtx.flat_self _ _) hf hlτ hwfs hw₀ hτ₀
   have hsigT : FnPtrSig D Δ K K.killGhosts allowDead f_d (τs.map (BC.Value.endDeadLifetimes K))
       (.fnPtr n (BC.LftVarConstraint.mapFree K.endLft C₀) τe τ'') := by
@@ -614,7 +614,7 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
   injection heq₁ with hn hC hτs₁ hτ₁
   subst hn hC hτs₁ hτ₁
   refine ⟨f_d, hf, by simpa using hlτ, n, BC.LftVarConstraint.mapFree K.endLft C₀, τe, τ'', rfl,
-    hsigP₁, hτ.wf_fwd hD hwτ, hwfsE, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hτ₀.wf_fwd hD hw₀, ?_⟩
+    sigWitness_ofGhost rfl hsigP₁, hτ.wf_fwd hD hwτ, hwfsE, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hτ₀.wf_fwd hD hw₀, ?_⟩
   · -- symbols
     intro τ hτ
     obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
@@ -740,7 +740,10 @@ theorem Value.WellFormed.fnPtr_endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ 
         exact absurd ho.symm hxγ
       · exact ho
   · -- the pinned initial visible type
-    exact hpin.endLifetimesRec hD (BC.EndCtx.flat_self _ _) hw₀.toL hτ₀ hτ hw₀.closed hwτ.closed
+    obtain ⟨n₂, C₂, τs₂, τ₂, rfl⟩ := hshape
+    obtain ⟨C₃, τe₃, τ₃, rfl, -⟩ := hτ.fnPtr_inv
+    exact .of_kill_fnPtr rfl rfl (hpin.toGhost.endLifetimesRec hD (BC.EndCtx.flat_self _ _)
+      hw₀.toL hτ₀ hτ hw₀.closed hwτ.closed)
   · -- the shape of the visible type
     obtain ⟨n₂, C₂, τs₂, τ₂, rfl⟩ := hshape
     obtain ⟨C₃, τe₃, τ₃, rfl, -⟩ := hτ.fnPtr_inv

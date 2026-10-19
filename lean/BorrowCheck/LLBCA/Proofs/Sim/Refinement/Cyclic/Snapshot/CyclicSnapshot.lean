@@ -17,10 +17,10 @@ theorem latestFuture_repeat_eq (τ : BC.Value) (n : Nat) :
 
 /-- A latest view through a replicated suffix: the base when the suffix is empty,
     the replicated view otherwise. -/
-theorem latestFuture_replicate_le {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+theorem latestFuture_replicate_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {b τ_f r : BC.Value} {τs : List BC.Value}
-    (h₀ : BC.Subtype D Δ Γ ∅ b τ_f) (h₁ : BC.Subtype D Δ Γ ∅ r (latestFuture τ_f τs)) :
-    BC.Subtype D Δ Γ ∅ (latestFuture b (List.replicate τs.length r))
+    (h₀ : SubtypeGhost D Δ Γ ∅ b τ_f) (h₁ : SubtypeGhost D Δ Γ ∅ r (latestFuture τ_f τs)) :
+    SubtypeGhost D Δ Γ ∅ (latestFuture b (List.replicate τs.length r))
       (latestFuture τ_f τs) := by
   cases τs with
   | nil => simpa only [List.length_nil, List.replicate_zero, latestFuture] using h₀
@@ -154,11 +154,12 @@ end
 /-- Source-derived cyclic-base bounds, rollback views and readiness of live
     activated borrows, for a value well formed at `Α`. The views are erasures at
     the index `Value.alphaAt` assigns to their sequence. No target typing, target
-    invariant, or assumed refinement step occurs here. -/
+    invariant, or assumed refinement step occurs here. The comparisons are the
+    invariant's own (`⊢_ghost`), as the typings they are read from. -/
 structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
     (Α : BC.LftSet) (bases : SnapTable) (v : Value) : Prop where
   cml : ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
-    (bases ℓ).WellFormedL D Δ.toBC ∧ BC.Subtype D Δ.toBC Γ ∅ (bases ℓ) τ_f
+    (bases ℓ).WellFormedL D Δ.toBC ∧ SubtypeGhost D Δ Γ ∅ (bases ℓ) τ_f
   /-- The value has valid lifetimes. -/
   live : v.AllValidLifetimes Γ
   /-- The base of a cyclic mutable loan has valid lifetimes: it is the image of
@@ -169,39 +170,39 @@ structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftC
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
     Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
     BC.SnapErasure D Γ (Value.alphaAt Γ Α v P) (bases ℓ) (bases.lview ℓ) ∧
-      BC.Subtype D Δ.toBC Γ ∅ (bases.lview ℓ) (latestFuture τ_f τs)
+      SubtypeGhost D Δ Γ ∅ (bases.lview ℓ) (latestFuture τ_f τs)
   rb : ∀ {P : PathElems} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
     {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value},
     Read v P (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) →
     BC.SnapErasure D Γ (BC.LftSet.filterLe Γ (some β₀) (Value.alphaAt Γ Α v P)) p
         (bases.bview ℓ) ∧
-      BC.Subtype D Δ.toBC Γ ∅ (bases.bview ℓ) (latestFuture p ts)
+      SubtypeGhost D Δ Γ ∅ (bases.bview ℓ) (latestFuture p ts)
   crb : ∀ {P : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
     {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value},
     Read v P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
     BC.SnapErasure D Γ (BC.LftSet.filterLe Γ (some β₀) (Value.alphaAt Γ Α v P)) p
         (bases.bview ℓ) ∧
-      BC.Subtype D Δ.toBC Γ ∅ (bases.bview ℓ) (latestFuture p ts)
+      SubtypeGhost D Δ Γ ∅ (bases.bview ℓ) (latestFuture p ts)
   ready : ∀ {P : PathElems} {α : Option Lifetime} {β : Lifetime}
     {p f : BC.Value} {c : Value},
     Read v P (.activatedResBorrow α p (some β) f c) → BC.LftLive Γ β
   ctx : bases.ctx = Γ
   erase : ∀ F x y, BC.SnapErasure D Γ F x (bases.erase F x y)
-  eraseLe : ∀ F x y, BC.Subtype D Δ.toBC Γ F x y → x.WellFormedL D Δ.toBC →
+  eraseLe : ∀ F x y, SubtypeMixed D Δ Γ Γ.ghosts F x y → x.WellFormedL D Δ.toBC →
     x.Closed →
-    BC.Subtype D Δ.toBC Γ ∅ (bases.erase F x y) y
+    SubtypeGhost D Δ Γ ∅ (bases.erase F x y) y
   decls : bases.decls = D
   realizeLe : ∀ {A : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {n : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {k : Nat} {s : Value}
     {φ : BC.Value}, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
-    s.WellFormed D Δ Γ A true → s.Exposed → BC.Subtype D Δ.toBC Γ A s.toBC φ →
+    s.WellFormed D Δ Γ A true → s.Exposed → SubtypeMixed D Δ Γ Γ.ghosts A s.toBC φ →
     s.toBC.LCv [] → φ.LCv [] →
-    BC.Subtype D Δ.toBC Γ ∅ (bases.realize A T n αs τs k s).toBC φ ∧
+    SubtypeGhost D Δ Γ ∅ (bases.realize A T n αs τs k s).toBC φ ∧
       (bases.realize A T n αs τs k s).WellFormed D Δ Γ A true
 
 instance : CoeFun (Value.SnapshotBounds D Δ Γ Α bases v)
     (fun _ => ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
-      (bases ℓ).WellFormedL D Δ.toBC ∧ BC.Subtype D Δ.toBC Γ ∅ (bases ℓ) τ_f) :=
+      (bases ℓ).WellFormedL D Δ.toBC ∧ SubtypeGhost D Δ Γ ∅ (bases ℓ) τ_f) :=
   ⟨Value.SnapshotBounds.cml⟩
 
 theorem Value.SnapshotBounds.subread

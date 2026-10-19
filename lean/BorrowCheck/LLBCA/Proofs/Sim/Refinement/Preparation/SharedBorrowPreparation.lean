@@ -71,7 +71,7 @@ theorem MatchPreparation.read_sharedBorrow
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ initial α current)) :
     ∃ initial' current', EnvRead Ω' π (.shrBorrow ℓ α₀ initial' α current') ∧
       BC.SharedSubtype D Δ.toBC Γ initial' initial ∧
-      BC.SharedSubtype D Δ.toBC Γ current' current := by
+      SharedSubtypeGhost D Δ Γ current' current := by
   induction h generalizing initial current with
   | initial h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
@@ -86,7 +86,7 @@ theorem MatchPreparation.read_sharedBorrow
       obtain ⟨i₁, c₁, hr₁, hb₁, hc₁⟩ := ih₁ hinv hr
       obtain ⟨i₂, c₂, hr₂, hb₂, hc₂⟩ := ih₂ hi₁ hr₁
       exact ⟨i₂, c₂, hr₂, BC.SharedSubtype.transRule hb₂ hb₁,
-        BC.SharedSubtype.transRule hc₂ hc₁⟩
+        SharedSubtypeMixed.transRule hc₂ hc₁⟩
 
 theorem MatchPreparation.shared_prefix
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}

@@ -10,6 +10,7 @@
 module
 
 public import BorrowCheck.LLBCA.Reorganization
+public import BorrowCheck.LLBCA.Proofs.HasType
 
 @[expose] public section
 

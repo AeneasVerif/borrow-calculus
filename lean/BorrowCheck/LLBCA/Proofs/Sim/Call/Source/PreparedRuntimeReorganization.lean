@@ -49,7 +49,7 @@ theorem runtimeSource_write
 
 theorem runtimeSource_wellFormed
     {D : BC.DeclCtx} {Δ Δ_s : BC.TyVarCtx} {σ : BC.Subst}
-    (η θ : SymbolId → SymbolId) (hD : D.WellFormed)
+    (η θ : SymbolId → SymbolId)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D Δ_s → (τ.subst σ).WellFormed D Δ)
     {Ω : BC.Env} (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ_s) :
     ∀ p ∈ (runtimeSourceEnv η θ σ Ω).bindings, p.2.WellFormedV D Δ := by
@@ -144,7 +144,7 @@ theorem callee_runtime_direct
         (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ S := by
   have hm := liftContext_source_morphism hσlft hfresh
     (fun α ha => Ξ.frozenLive (hsig α ha))
-  have hws := runtimeSource_wellFormed (↑η) θ hD hσ hwΩ
+  have hws := runtimeSource_wellFormed (↑η) θ hσ hwΩ
   have hcl : ∀ a, (σ.ty a).ClosedIn [] := by
     intro a
     by_cases ha : a ∈ f_d.typeVars
@@ -298,7 +298,7 @@ theorem callee_runtime_direct
       have hge' := liftContext_le hσlft hfresh
         (fun α ha => Ξ.frozenLive (hsig α ha)) hge
       exact ⟨_, .single (.equiv hle'.1 hge'.1 rfl), hb,
-        E, ν, .single (.equiv hle' hge' rfl), hi.equiv hle'.1 hge'.1,
+        E, ν, .single (.equiv hle' hge' rfl), hi.equiv hle'.1 hge'.1 hle'.2,
         hν, hagree, rfl, hv, .refl _⟩
   | freshLifetime hnew hΓ hΩ =>
       subst Ξ'; subst Ω'
@@ -348,7 +348,8 @@ theorem callee_runtime_direct
           cases hd with
           | empty => exact .empty
           | mem hn => exact .mem hn
-        exact hi.mono hctx (fun _ h => h) (fun _ hd => hdead _ hd) (fun _ h => h)
+        exact hi.mono hctx (hctx.killSet Γ_l.ghosts) (fun _ h => h) (fun _ hd => hdead _ hd)
+          (fun _ h => h)
           (fun ht => BC.Value.AllFrozen.mono (Γ := Γ_l) (fun _ h => h)
             (hi.core.wellFormedAndLive.tyVarsWf.frozen ht))
           (fun hc => by

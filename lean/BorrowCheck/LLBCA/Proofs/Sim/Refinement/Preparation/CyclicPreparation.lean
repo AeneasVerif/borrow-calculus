@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.BindingImages
 namespace BorrowCheck.LLBCA
 
 theorem Env.CyclicRepr.curFrame_binders
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : Env.CyclicRepr D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) :
     Ω'.curFrame.bindings.map Prod.fst = Ω.curFrame.bindings.map Prod.fst := by
@@ -26,7 +26,7 @@ theorem Env.CyclicRepr.curFrame_binders
       exact hr.1.symm
 
 theorem Env.CyclicRepr.findVarPos_eq
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : Env.CyclicRepr D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) (x : String) :
     Ω'.findVarPos x = Ω.findVarPos x := by
@@ -35,7 +35,7 @@ theorem Env.CyclicRepr.findVarPos_eq
   simpa only [List.findIdx?_map, Function.comp_def, Env.findVarPos] using heq
 
 theorem Env.CyclicRepr.place
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ_s : LLBCA.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {v : Value} {π : Path}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
@@ -50,7 +50,7 @@ theorem Env.CyclicRepr.place
 /-- The chosen constructor and endpoint survive cyclic preparation even when
     the concrete constructor flag and nested CML annotations change. -/
 theorem Env.CyclicRepr.place_adt
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ_s : LLBCA.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω')
@@ -64,7 +64,7 @@ theorem Env.CyclicRepr.place_adt
   exact ⟨cons', αs', ws, hp', hflag, hfields⟩
 
 theorem CyclicRepr.currentViewSpine
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ_s : BC.LftCtx}
     {v w out : Value} {Pi : PathElems}
     (h : CyclicRepr D Δ Γ v w) (hs : CurrentViewSpine Γ_s v Pi out) :
     ∃ out', CurrentViewSpine Γ_s w Pi out' ∧ CyclicRepr D Δ Γ out out' := by
@@ -150,7 +150,7 @@ private theorem image_at {vs ws : List Value} {i : Nat} {v w : Value}
     determines the endpoint image. Generic cyclic representation alone does
     not determine an SB current annotation. -/
 theorem CyclicRepr.spine_image
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ_s : LLBCA.LftCtx}
     {v w out out' : Value} {Pi : PathElems}
     (h : CyclicRepr D Δ Γ_s v w)
     (hs : CurrentViewSpine Γ v Pi out) (hs' : CurrentViewSpine Γ w Pi out')
@@ -238,7 +238,7 @@ theorem CyclicRepr.spine_image
     write. The hypothesis is deliberately not inferred from CyclicRepr:
     replacing a CML base with an empty suffix can change its local image. -/
 theorem CyclicRepr.write_current_image
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ_s : LLBCA.LftCtx}
     {v w out new endpoint : Value} {Pi : PathElems}
     (h : CyclicRepr D Δ Γ_s v w)
     (hs : CurrentViewSpine Γ v Pi endpoint)
@@ -395,7 +395,7 @@ theorem Env.BindingImages.update_both
         exact h j
 
 theorem Env.CyclicRepr.write_current_image
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' out : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ_s : LLBCA.LftCtx} {Ω Ω' out : Env}
     {π : Path} {endpoint new : Value}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω') (hi : Env.BindingImages Ω Ω')
     (hs : ∀ root, Ω.lookup π.pos = some root →

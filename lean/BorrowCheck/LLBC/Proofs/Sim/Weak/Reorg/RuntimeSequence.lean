@@ -6,7 +6,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.FutureSequence
 namespace BorrowCheck.LLBCA
 
 theorem Env.WeakWellFormed.virtual_giveBack
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {π : Path}
     {α₀ α : Lifetime} {β : Option Lifetime} {v vf : Value}
     {tf : BC.Value} {ts : List BC.Value} {Α : BC.LftSet}
     (hs : Ω.WeakWellFormed D Δ Γ)

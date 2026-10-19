@@ -162,7 +162,7 @@ theorem MatchPreparation.shared_observation
       have hwf' : Env.WellFormedAndLive D Δ Γ target := by
         simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
       obtain ⟨w, hr', hv⟩ := h.views.read hr
-      exact ⟨w, hr', hv.sharedSubtype hwf.declsWf (.refl Γ)
+      exact ⟨w, hr', hv.sharedSubtype hwf.declsWf (.refl Γ) (.refl _)
         (Env.wellFormed_read_at hwf.bindingsWf hr)
         (Env.wellFormed_read_at hwf'.bindingsWf hr') hs⟩
   | trans h₁ h₂ ih₁ ih₂ =>

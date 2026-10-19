@@ -1795,6 +1795,18 @@ theorem HasType.hwrap_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   rw [heq]
   exact h
 
+theorem HasTypeMixed.hwrap_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {G : Finset Lifetime} {Α : BC.LftSet} {v v' : Value} {τ : BC.Value}
+    (heq : v'.toBC = v.toBC) (h : HasTypeMixed D Δ Γ G Α v τ) : HasTypeMixed D Δ Γ G Α v' τ := by
+  unfold HasTypeMixed at *
+  rw [heq]
+  exact h
+
+theorem HasTypeGhost.hwrap_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {Α : BC.LftSet} {v v' : Value} {τ : BC.Value}
+    (heq : v'.toBC = v.toBC) (h : HasTypeGhost D Δ Γ Α v τ) : HasTypeGhost D Δ Γ Α v' τ :=
+  HasTypeMixed.hwrap_congr heq h
+
 theorem CompatType.hwrap_congr {D : BC.DeclCtx} {v v' : Value} {τ : BC.Value}
     (heq : v'.toBC = v.toBC) (h : CompatType D v τ) : CompatType D v' τ := by
   unfold CompatType at *
@@ -1862,13 +1874,13 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA
       (fun e => by cases e with | _ => rfl)
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hb, hty⟩ := hwf.cmlToCmb hr₀
     obtain ⟨ρ, c', hb', heq⟩ := Env.hwrap_cyclicMutBorrow_forward hl hcur hwrite hb
-    exact ⟨ρ, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hb', hty.hwrap_congr heq⟩
+    exact ⟨ρ, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hb', HasTypeMixed.hwrap_congr heq hty⟩
   · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
     obtain ⟨π, c, hr₀, heq⟩ := Env.hwrap_cyclicMutBorrow_origin hl hcur hwrite hr
     obtain ⟨π_l, vis, α, τ_f, τs, hl', hty⟩ := hwf.cmbToCml hr₀
     obtain ⟨ρ, -, hl''⟩ := Env.hwrap_leaf_forward hl hcur hwrite hl'
       (fun e => by cases e with | _ => rfl)
-    exact ⟨ρ, vis, α, τ_f, τs, hl'', hty.hwrap_congr heq⟩
+    exact ⟨ρ, vis, α, τ_f, τs, hl'', HasTypeMixed.hwrap_congr heq hty⟩
   · intro π_l res vis ℓ α₀ β₀ β_l α_l τ_p_l τ_f_l τ_s_l v_c hr
     obtain ⟨π, c, hr₀⟩ := Env.hwrap_resLoan_origin hl hcur hwrite hr
     obtain ⟨π_b, res_b, α_b, β_b, τ_p_b, τ_f_b₀, τ_f_b, τ_s_b, hb, h₁, h₂⟩ := hwf.rlToRb hr₀
@@ -1887,13 +1899,13 @@ theorem Env.WellFormedAndLive.hwrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA
     obtain ⟨π_b, β_b, τ_f_b₀, τ_f_b, τ_p, τ_s_b, hb, hty, hsub⟩ := hwf.crlToCrb hr₀
     obtain ⟨ρ, -, hb'⟩ := Env.hwrap_leaf_forward hl hcur hwrite hb
       (fun e => by cases e with | _ => rfl)
-    exact ⟨ρ, β_b, τ_f_b₀, τ_f_b, τ_p, τ_s_b, hb', hty.hwrap_congr heq, hsub⟩
+    exact ⟨ρ, β_b, τ_f_b₀, τ_f_b, τ_p, τ_s_b, hb', HasTypeMixed.hwrap_congr heq hty, hsub⟩
   · intro π_b ℓ Α_c β₀ β_b τ_f_b₀ τ_f_b τ_p τ_s_b hr
     obtain ⟨π, -, hr₀⟩ := Env.hwrap_leaf_origin hl hcur hwrite hr
       (fun e => by cases e with | _ => rfl)
     obtain ⟨π_l, vis, β_l, τ_f_l, τ_s_l, v_c, hl', hty, hsub⟩ := hwf.crbToCrl hr₀
     obtain ⟨ρ, c', hl'', heq⟩ := Env.hwrap_cyclicResLoan_forward hl hcur hwrite hl'
-    exact ⟨ρ, vis, β_l, τ_f_l, τ_s_l, c', hl'', hty.hwrap_congr heq, hsub⟩
+    exact ⟨ρ, vis, β_l, τ_f_l, τ_s_l, c', hl'', HasTypeMixed.hwrap_congr heq hty, hsub⟩
   · intro π π' ℓ v v' hr hr' hv hv'
     have hside : ∀ {ρ : Path} {w : Value}, EnvRead (Ω.update i out) ρ w →
         w.loanId = some ℓ →

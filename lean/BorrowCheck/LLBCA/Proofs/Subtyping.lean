@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.LftCtx
 public import BorrowCheck.LLBCA.Subtyping
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedMeta
+public import BorrowCheck.LLBCA.Proofs.HasType
 public import BorrowCheck.LLBCA.Proofs.Env
 public import BorrowCheck.LLBCA.Proofs.ToBC
 public import BorrowCheck.DocGen.Attr

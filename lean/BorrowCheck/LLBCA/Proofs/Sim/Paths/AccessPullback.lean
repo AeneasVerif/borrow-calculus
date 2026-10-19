@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WritePullback
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorRefinement
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorInitial
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccess
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccessBC
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.ReservedAccessCoherence
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedCurrent
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
@@ -227,9 +228,9 @@ private theorem Access.mutLoan_source_dead
     (hl : current.AllValidLifetimes Γ)
     (hs : SharedSubtype D Δ Γ (.mutLoan α inner) current) : LftDead Γ α := by
   by_contra hdead
-  have hblocked : LLBCA.SharedReservedRoot D Δ Γ false none (.tuple []) (.mutLoan α inner) :=
+  have hblocked : LLBCA.SharedReservedRootBC D Δ Γ false none (.tuple []) (.mutLoan α inner) :=
     fun hd => (hdead (by simpa only [LftVar.toFree?_monadLift] using hd)).elim
-  exact (LLBCA.SharedReservedRoot.transport hs hblocked).no_adt_access hl ha
+  exact (LLBCA.SharedReservedRootBC.transport hs hblocked).no_adt_access hl ha
 
 /-- An access through an equivalent expansion of the initial type. Its path
     belongs to that expansion, not to the current type's access. -/
@@ -714,13 +715,13 @@ private theorem initial_access_fuel
     obtain ⟨β, rfl⟩ := LftVar.exists_monadLift_of_closed hcl.2.2.1
     cases α with
     | some α =>
-        have hroot := LLBCA.SharedReservedRoot.resBorrow
+        have hroot := LLBCA.SharedReservedRootBC.resBorrow
           (current := Value.tuple []) (fun hd => hd.not_live (LftLiveOptV_free.mp hls.unfoldStep.1)) hs
         exact (hroot.no_adt_access hl ha.toAccess).elim
     | none =>
         cases β with
         | none =>
-            have hroot : LLBCA.SharedReservedRoot D Δ Γ false none (.tuple [])
+            have hroot : LLBCA.SharedReservedRootBC D Δ Γ false none (.tuple [])
                 (.resBorrow none p none f) := Or.inr .empty
             exact ((hroot.transport hs).no_adt_access hl ha.toAccess).elim
         | some β =>
@@ -858,7 +859,7 @@ private theorem initial_access_fuel
       · obtain ⟨α, p, c, β, f, rfl⟩ := hrl
         obtain ⟨α, rfl⟩ := LftVar.exists_monadLift_of_closed hcl.1
         obtain ⟨β, rfl⟩ := LftVar.exists_monadLift_of_closed hcl.2.2.2.1
-        have hroot := LLBCA.SharedReservedRoot.resLoan
+        have hroot := LLBCA.SharedReservedRootBC.resLoan
           (by simpa only [LftVar.toFree?_monadLift] using hr _ p c _ f rfl) hs
         exact hroot.elim
 termination_by (n, sizeOf source)

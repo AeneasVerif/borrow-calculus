@@ -281,10 +281,10 @@ private def wrapperSafe (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Valu
       moveShape D Δ Γ v
   | _ => True
 
-private theorem bc_forget_loan_inner {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {α : Option Lifetime} {τ : BC.Value}
-    (h : BC.Forgettable D Δ.toBC Γ ∅ false (.mutLoan α τ)) :
-    BC.Forgettable D Δ.toBC Γ ∅ false τ := by
+private theorem bc_forget_loan_inner {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {G : Finset Lifetime} {α : Option Lifetime} {τ : BC.Value}
+    (h : ForgettableMixed D Δ Γ G ∅ false (.mutLoan α τ)) :
+    ForgettableMixed D Δ Γ G ∅ false τ := by
   cases h with
   | symbolic hv | ifThenElse hv => cases hv
   | mutLoan hv hi hd =>
@@ -308,8 +308,8 @@ private theorem bc_forget_loan_inner {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {v : Value} (hD : D.WellFormed)
     (hw : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ)
-    (hf : Forgettable D Δ Γ ∅ false v) : moveShape D Δ Γ v := by
-  have hsm := hf.structMoveable_of_wellFormed hD hw hal
+    (hf : Forgettable D Δ Γ ∅ false v) : moveShape D Δ Γ.killGhosts v := by
+  have hsm := hf.structMoveable_of_wellFormed hw hal
   cases hf with
   | ifThenElse hv hi ho =>
       subst hv
@@ -341,9 +341,9 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.Lft
       subst hv
       simp only [moveShape]
       simp only [Value.StructMoveable] at hsm
-      refine ⟨hsm.1, ?_⟩
-      exact BC.Subtype.forgettable_leftRec hD hw.2.2.2.1.toL hw.2.2.2.1.closed
-        (subtypeSequence.baseToLatest hw.2.2.1) (bc_forget_loan_inner hbc)
+      refine ⟨hsm, ?_⟩
+      exact (SubtypeMixed.forgettable_leftRec hD hw.2.2.2.1.toL hw.2.2.2.1.closed
+        (subtypeSequence.baseToLatest hw.2.2.1) (bc_forget_loan_inner hbc)).toKill
   | cyclicMutBorrow hv => subst hv; simp only [moveShape]
   | resBorrow hv | cyclicResBorrow hv => subst hv; simp only [moveShape]
   | activatedResBorrow hv hbc hi =>
@@ -406,7 +406,7 @@ termination_by sizeOf v
 private theorem safe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {v : Value} (hD : D.WellFormed)
     (hw : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ) :
-    wrapperSafe D Δ Γ v := by
+    wrapperSafe D Δ Γ.killGhosts v := by
   cases v with
   | ifThenElse => simp only [wrapperSafe]
   | lit tag lv => simp only [wrapperSafe]
@@ -1463,7 +1463,7 @@ def Facts := CutFacts
 
 theorem wrapperSafe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {v : Value}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ ∅ true)
-    (hal : v.AllValidLifetimes Γ) : WrapperSafe D Δ Γ v :=
+    (hal : v.AllValidLifetimes Γ) : WrapperSafe D Δ Γ.killGhosts v :=
   safe_of_wf hD hw hal
 
 theorem wrapperSafe_of_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value}
@@ -1633,7 +1633,7 @@ theorem Mutable.botSome_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem Mutable.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {v : Value}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ ∅ true)
-    (hal : v.AllValidLifetimes Γ) : Mutable D Δ Γ v := by
+    (hal : v.AllValidLifetimes Γ) : Mutable D Δ Γ.killGhosts v := by
   rw [Mutable.eq_def]
   refine ⟨safe_of_wf hD hw hal, ?_⟩
   cases v with

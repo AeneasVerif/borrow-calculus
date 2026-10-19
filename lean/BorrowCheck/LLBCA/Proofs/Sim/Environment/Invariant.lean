@@ -278,7 +278,7 @@ private theorem Value.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
     {P : PathElems} {α₀ α : Lifetime} {w : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hread : Read v P (.virtualMutLoan α₀ α w τ_f τs)) :
-    ∃ Α' : BC.LftSet, HasType D Δ (Γ.kill (some α₀)) Α' w τ_f := by
+    ∃ Α' : BC.LftSet, HasTypeGhost D Δ (Γ.kill (some α₀)) Α' w τ_f := by
   obtain ⟨Α', htarget⟩ := hwf.read hread
   exact ⟨Α', htarget.2.2.1⟩
 
@@ -300,7 +300,7 @@ private theorem Env.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
     {π : Path} {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hread : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs)) :
-    ∃ Α : BC.LftSet, HasType D Δ (Γ.kill (some α₀)) Α v τ_f := by
+    ∃ Α : BC.LftSet, HasTypeGhost D Δ (Γ.kill (some α₀)) Α v τ_f := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook

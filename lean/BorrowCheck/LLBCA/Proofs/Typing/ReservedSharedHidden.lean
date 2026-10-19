@@ -20,7 +20,7 @@ theorem SharedSubtypeVT.resLoan_hidden_future
     (hshared : BC.SharedSubtype D Δ.toBC Γ τ_view τ) :
     SharedSubtypeVT D Δ Γ (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) τ := by
   obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hres, hvis, hp, hf, hts⟩ := hw
-  have hsub : BC.Subtype D Δ.toBC Γ Α τ_f τ_view := by
+  have hsub : SubtypeGhost D Δ Γ Α τ_f τ_view := by
     clear hpf hf hts
     induction τs generalizing τ_f with
     | nil =>
@@ -30,16 +30,16 @@ theorem SharedSubtypeVT.resLoan_hidden_future
         rcases List.mem_cons.mp hmem with he | hm
         · subst τ_view
           exact .refl rfl
-        · exact .trans hs.1 (ih hm hs.2)
-  have hcompat := hpf.trans (BC.Subtype.toCompatRec hD hsub hf.toL)
+        · exact .transRule hs.1 (ih hm hs.2)
+  have hcompat := hpf.trans (BC.Subtype.toCompatRec hD hsub.toKill hf.toL)
   have hcurrent : SharedSubtypeVT D Δ Γ v_c (.bot τ_p) := .bot rfl hcp
-  have hactivate : BC.SharedSubtype D Δ.toBC Γ
+  have hactivate : SharedSubtypeGhost D Δ Γ
       (.resLoan (none : Option Lifetime) τ_p (.bot τ_p) β τ_view)
       (.mutLoan β τ_view) :=
     .resLoanActivate rfl rfl .empty
       (BC.Compat.bot rfl (.refl rfl)).symm (BC.Compat.bot rfl hcompat)
-  have hhide : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ :=
-    .mutLoanDeadLeft rfl rfl hdead hshared
+  have hhide : SharedSubtypeGhost D Δ Γ (.mutLoan β τ_view) τ :=
+    .mutLoanDeadLeft rfl rfl hdead (.of_bc hshared)
   exact .resLoan rfl (.deadLe .empty) hb (.refl rfl) hcurrent hmem
     (.transRule hactivate hhide)
 
@@ -55,7 +55,7 @@ theorem SharedSubtypeVT.resBorrow_mutable_view
   /- `SharedSubtype-ReservedBorrow` compares the exposed future view against the
      *pinned* field (`τ'_f ≤^& τ_f_0`); value well-formedness records the current
      future below the pin, `τ_f ≤ τ_f_0`. -/
-  have hpin : BC.SharedSubtype D Δ.toBC Γ.killGhosts τ_f τ_f_0 :=
+  have hpin : SharedSubtypeGhost D Δ Γ τ_f τ_f_0 :=
     hw.2.2.2.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.2.2.2.1.toL
   have hdead : BC.LftDead Γ (some α) := hw.2.2.2.1 rfl
   exact .resBorrow rfl hw.1 hw.2.1 (latestFuture_mem τ_p τs) hpin

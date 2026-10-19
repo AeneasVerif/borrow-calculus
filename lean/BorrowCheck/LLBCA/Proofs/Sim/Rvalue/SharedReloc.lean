@@ -819,7 +819,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               (hsupport.tail rfl)
               (by simpa only [Value.WellFormed] using hwfRoot.2.2.2.1) rfl
           exact Subtype.mutBorrow rfl rfl
-            (BC.LftLe.refl rfl) (BC.Subtype.refl rfl)
+            (BC.LftLe.refl rfl) (SubtypeMixed.refl rfl)
             (by simpa [Finset.insert_eq_of_mem hk] using
               hinnerSub)
       | _ => simp_all
@@ -1290,7 +1290,7 @@ private theorem Write.not_sharedBorrow_target_nonempty
   | _ => simp only [reduceCtorEq] at *
 
 private theorem Write.mutBorrowLinked_freshSharedLoan {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env}
+    {Γ : LftCtx} {Ω : Env}
     {root out accessed v_l : Value} {Pi : PathElems}
     {ℓ : LoanId} {α : Lifetime}
     (haccess : WriteRead root Pi accessed)

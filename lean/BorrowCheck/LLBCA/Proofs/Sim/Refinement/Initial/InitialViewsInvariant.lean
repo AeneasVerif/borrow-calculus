@@ -34,13 +34,21 @@ theorem InitialViews.hasType
     (ht : HasType D Δ Γ Α v τ) : HasType D Δ Γ Α w τ := by
   simpa only [HasType, h.toBC_eq] using ht
 
+/-- `InitialViews.hasType` for the mixed typing (any initial-views context). -/
+theorem InitialViews.hasTypeMixed
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
+    {G : Finset Lifetime} {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
+    (h : InitialViews D Δ Γ₀ v w)
+    (ht : HasTypeMixed D Δ Γ G Α v τ) : HasTypeMixed D Δ Γ G Α w τ := by
+  simpa only [HasTypeMixed, h.toBC_eq] using ht
+
 /-- Source-environment checks for each target binding suffice for global
     linkage after initial refinements. Only local target WF is assumed. -/
 theorem Env.InitialViews.wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (hΩ : Env.InitialViews D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
-    (hmb : ∀ p ∈ Ω'.bindings, p.2.MutBorrowLinked D Δ Γ.killGhosts Ω)
+    (hmb : ∀ p ∈ Ω'.bindings, p.2.MutBorrowLinked D Δ Γ Ω)
     (hsb : ∀ p ∈ Ω'.bindings, p.2.SharedBorrowLinked D Δ Γ Ω) :
     Env.WellFormed D Δ Γ Ω' := by
   refine {
@@ -103,7 +111,7 @@ theorem Env.InitialViews.wellFormed
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c, hb, ht⟩ := hwf.cmlToCmb hl₀
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     obtain ⟨d, rfl, hd⟩ := hborrow.invert
-    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, d, hb', (hd.mono (LftCtx.le_killGhosts _)).hasType ht⟩
+    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, d, hb', hd.hasTypeMixed ht⟩
   · intro π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨d, rfl, hd⟩ := hrel.cyclicBorrow_back
@@ -111,7 +119,7 @@ theorem Env.InitialViews.wellFormed
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     have heq := hloan.invert
     subst loan
-    exact ⟨π_l, vis, α, τ_f, τs, hl', (hd.mono (LftCtx.le_killGhosts _)).hasType ht⟩
+    exact ⟨π_l, vis, α, τ_f, τs, hl', hd.hasTypeMixed ht⟩
   · intro π res vis ℓ a₀ b₀ β α p f ts c hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     obtain ⟨c₀, rfl, hc⟩ := hrel.invert_back
@@ -135,7 +143,7 @@ theorem Env.InitialViews.wellFormed
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     have heq := hborrow.invert
     subst borrow
-    exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb', (hc.mono (LftCtx.le_killGhosts _)).hasType ht, hf⟩
+    exact ⟨π_b, β_b, f_b_0, f_b, p, ts_b, hb', hc.hasTypeMixed ht, hf⟩
   · intro π ℓ Α_c b₀ β f₀ f p ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     have heq : old = .cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts := hrel.invert_back
@@ -143,7 +151,7 @@ theorem Env.InitialViews.wellFormed
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨c', rfl, hc⟩ := hloan.invert
-    exact ⟨π_l, vis, β_l, f_l, ts_l, c', hl', (hc.mono (LftCtx.le_killGhosts _)).hasType ht, hf⟩
+    exact ⟨π_l, vis, β_l, f_l, ts_l, c', hl', hc.hasTypeMixed ht, hf⟩
   · intro π ℓ α₀ τ₀ α τ hb
     cases hb with
     | base hlook hr =>

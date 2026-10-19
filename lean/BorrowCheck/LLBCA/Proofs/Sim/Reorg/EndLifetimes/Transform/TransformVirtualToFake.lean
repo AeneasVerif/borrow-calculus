@@ -108,13 +108,13 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
         SharedSubtypeVT.chain_from_stored_view hD
           hlen hfirst hlast hsubs htos
           (fun i hi hwf hshared =>
-            hshared.subtype_of_le hD hΓΓ'.le (BC.Ctx.Le.refl Γ)
+            hshared.subtype_of_le hD hΓΓ'.le (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _)
               hΓΓ'.le hΓΓ'.ghost hwf (hsubs i hi))
-          (BC.Ctx.Le.refl Γ) hsourceWf.1 hmem
+          (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) hsourceWf.1 hmem
           (fun hwf hto => by
             have hexact := hwf.shared_toBC hD
             rw [hto] at hexact
-            exact SharedSubtypeVT.trans hD hwf
+            exact SharedSubtypeVT.transGhost hD hwf
               (.mutLoanRight rfl
                 (hexact.mono (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)).le
                   (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)).ghost))
@@ -125,7 +125,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
       subst_vars
       exact .fakeMutLoanSkip rfl
         (hsteps.sharedSubtype_of_le hD hΓΓ'.le
-          (BC.Ctx.Le.refl Γ) hΓΓ'.le hΓΓ'.ghost ⟨_, hsourceWf.1⟩ hinner)
+          (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) hΓΓ'.le hΓΓ'.ghost ⟨_, hsourceWf.1⟩ hinner)
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>

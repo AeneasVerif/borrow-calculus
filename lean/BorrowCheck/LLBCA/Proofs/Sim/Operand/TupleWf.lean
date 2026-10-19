@@ -323,7 +323,7 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
     (hwf : Env.WellFormedAndLive D Δ Γ
       (Env.consAnonList vs.reverse Ω)) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon (.tuple vs) Ω) := by
-  have hpairs : (Env.consAnon (.tuple vs) Ω).ReservedPairs D Δ Γ.killGhosts := by
+  have hpairs : (Env.consAnon (.tuple vs) Ω).ReservedPairs D Δ Γ := by
     apply hwf.toWellFormed.reservedPairs.relocate
     · intro π v ho hr
       obtain ⟨π', hc, hr'⟩ := envRead_tuple_to_stack' hr (by

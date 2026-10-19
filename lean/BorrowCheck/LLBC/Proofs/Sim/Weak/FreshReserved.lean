@@ -33,7 +33,7 @@ private theorem nestPath_functional {cut source target target' : Path}
       rfl
 
 theorem Env.freshReserved_weak
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {v : Value} {p f : BC.Value} {ℓ : LoanId} {α β : Lifetime}
     {γ : Option Lifetime}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v)
@@ -252,7 +252,7 @@ theorem Env.freshReserved_weak
         exact hs.cyclic_reserved_heads hl₀ hb₀ he_l hm_b hwl.2.1 hwb.1 hwb.2.1
 
 theorem Env.freshMutable_weak
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π : Path} {v : Value} {p : BC.Value} {ℓ : LoanId} {α : Lifetime} {β : Option Lifetime}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v)
     (hfresh : ℓ ∉ Ω.loanSet) (hpc : BC.Compat D p v.toBC)

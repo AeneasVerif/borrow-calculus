@@ -35,7 +35,7 @@ theorem normalize_literal_place
       subst hv
       cases htarget.trans ht
       subst ht
-      exact ⟨none, _, π, hpl, literal_hasType_of_view hs.literal_view⟩
+      exact ⟨none, _, π, hpl, literal_hasType_of_view hs.toKill.literal_view⟩
   | symbolicElim hv ht hs ih =>
       subst hv
       cases htarget.trans ht
@@ -84,19 +84,19 @@ theorem normalize_literal_place
   | cyclicResLoan hv hb hm hs =>
       subst hv
       rw [← htarget] at hs
-      exact (BC.SharedSubtype.usableMutLoan_not_copy
+      exact (SharedSubtypeMixed.usableMutLoan_not_copy
         (fun hd => (BC.LftDead.leDead hd hb).not_live hal.1) hs
         (.lit rfl) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
   | mutLoan hv hle hmem hs =>
       subst hv
       rw [← htarget] at hs
-      exact (BC.SharedSubtype.usableMutLoan_not_copy
+      exact (SharedSubtypeMixed.usableMutLoan_not_copy
         (not_dead_of_live_le hal.1 hle) hs
         (.lit rfl) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
   | virtualMutLoan hv hle hmem hs =>
       subst hv
       rw [← htarget] at hs
-      exact (BC.SharedSubtype.usableMutLoan_not_copy
+      exact (SharedSubtypeMixed.usableMutLoan_not_copy
         (not_dead_of_live_le hal.1 hle) hs
         (.lit rfl) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
   | cyclicMutLoan hv hmem hs =>
@@ -273,21 +273,21 @@ theorem normalize_symbolic_place
   | cyclicResLoan hv hb hm hs =>
       subst hv
       rw [← htarget] at hs
-      exact (BC.SharedSubtype.usableMutLoan_not_copy
+      exact (SharedSubtypeMixed.usableMutLoan_not_copy
         (fun hd => (BC.LftDead.leDead hd hb).not_live hal.1) hs
         (.symbolic rfl)
         (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
   | mutLoan hv hle hmem hs =>
       subst hv
       rw [← htarget] at hs
-      exact (BC.SharedSubtype.usableMutLoan_not_copy
+      exact (SharedSubtypeMixed.usableMutLoan_not_copy
         (not_dead_of_live_le hal.1 hle) hs
         (.symbolic rfl)
         (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
   | virtualMutLoan hv hle hmem hs =>
       subst hv
       rw [← htarget] at hs
-      exact (BC.SharedSubtype.usableMutLoan_not_copy
+      exact (SharedSubtypeMixed.usableMutLoan_not_copy
         (not_dead_of_live_le hal.1 hle) hs
         (.symbolic rfl)
         (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim

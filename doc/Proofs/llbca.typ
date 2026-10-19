@@ -242,16 +242,18 @@ $#lkill($Gamma$, $alpha_0$)$), and a future-type snapshot against the previous o
 function-pointer type, a type frozen before the entry of a pointer call may only be below the
 view produced by the entry once the ghost of the call has ended, whereas outside
 function-pointer types the ghost is an ordinary live lifetime, with which other facts read in
-$Gamma$ are composed (the principle is explained with the mixed judgements). The pointer-call
+$Gamma$ are composed (the principle is explained with the mixed judgements). The forgettability
+of #llbca values (of a payload and of an anonymous value, which the assignment, free and call
+rules check) is a member of the mixed judgements too: its lifetime premises in $Gamma$, its
+give-back comparisons and its premises on BC types in $tack.r_"ghost"$. The pointer-call
 entry coerces the arguments and the entry environment in the mixed judgements; in the simulation
 proof, its coercion is chosen to rewrite the stored type and the payload together, and the
 comparisons it moves must hold in the mixed judgements (see the pointer-call paragraph,
 @sec-llbca-statements). The lifetime conjuncts (orderings, deadness, liveness, validity, frozenness,
 freshness, the filters $#plftfilter($Gamma$, $alpha$, $Alpha$)$, the coverage of hidden shared
 loans and of the sets $Alpha_c$) and the operational checks (callability, the clauses of
-function pointers checked at their type arguments, and every forgettability: of a payload, of a
-type argument, of a concretization and of an anonymous value, which the assignment, free and call
-rules check in $Gamma$) are read in $Gamma$. The conjuncts which involve no lifetime context
+function pointers checked at their type arguments, including BC's forgettability of a type
+argument, and BC's forgettability of a concretization) are read in $Gamma$. The conjuncts which involve no lifetime context
 (compatibility $~$, BC well-formedness $#pwellformed($cal(D)$, $#tobc($Delta$)$, $tau$)$ of the
 stored types, move clauses, symbolic identifiers, agreement of the loan identifiers and of the
 initial lifetimes of a pair) need no such choice.
@@ -670,7 +672,8 @@ $
 Anonymous bindings hold values overwritten by assignments that we preserve because
 they may contain borrows or loans that we haven't ended yet (the assignment rule moves the
 value it is about to overwrite into an anonymous binding (@sec-llbca-statements)). Their
-forgettability is checked in $Gamma$ (see _Droppable anonymous values_ below).
+forgettability is checked in the mixed judgements of $Gamma$ (see _Droppable anonymous values_
+below).
 The operand rules #box[Op-Tuple] and #box[Op-Cons] (@fig-operand-eval) also push the results
 of the operands already evaluated as anonymous bindings while they evaluate the remaining
 ones. These _held intermediates_ $#ov($v_h$)$ form a prefix of the environment, on top of the
@@ -836,7 +839,8 @@ $
 $
 
 *Definition (droppable anonymous values):* the values held by the anonymous bindings of a
-persistent environment $Omega$ are forgettable outside an indirection, in $Gamma$ (as the
+persistent environment $Omega$ are forgettable outside an indirection (in the forgettability
+of #llbca values, whose type comparisons are read in the mixed judgements of $Gamma$, as the
 assignment, free and call rules check it):
 $
   #panondroppable($cal(D)$, $Delta$, $Gamma$, $Omega$) ::=
@@ -1935,17 +1939,15 @@ $cal(D) tack.r v ~ tau := #jcompat($cal(D)$, $#tobc($v$)$, $tau$)$.
 *Definition ((sub-)typing of an #llbca value as a BC type):*\
 The value is converted exactly, then its BC type may be widened:
 $
-  #phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$)
-  &::= cal(D), #tobc($Delta$), Gamma, Alpha tack.r #tobc($v$) <= tau \
   #phas_type_mixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$, g: $G$)
   &::= #jsubmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tobc($v$)$, $tau$, g: $G$).
 $
-The second form is the member of the mixed judgements (_Mixed judgements_,
+This is the member of the mixed judgements (_Mixed judgements_,
 @sec-llbca-statements) for the typing of values; as there, we write
 $#phas_type_mixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$)$ for its instance at
 $G = #lghosts($Gamma$)$. Every typing of a value in the rules and in the invariant of #llbca is
-read in it; the first form, read in $Gamma$, is only used by forgettability
-(#box[Forgettable-ReservedLoan]), which is read in $Gamma$.
+read in it (in #box[Forgettable-ReservedLoan], in the lifted $#lkill($Gamma$, $alpha^?$)$ at
+$G = #lghosts($Gamma$)$).
 
 *Definition (an #llbca value has valid lifetimes):*\
 We overload BC's validity notation $#jallvalid($Gamma$, $tau$)$ ("every lifetime
@@ -2075,7 +2077,15 @@ $
 *Definition (forgettable #llbca value):*\
 The structural judgement
 $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$)$ mirrors BC
-forgettability.
+forgettability. Like it, it is a member of the mixed judgements (_Mixed judgements_,
+@sec-llbca-statements): its premises on BC types are read in the mixed forgettability
+$tack.r_"ghost"$ of $Gamma$, its give-back comparisons (#box[Forgettable-MutableBorrow],
+#box[Forgettable-CyclicMutableBorrow]) and the typing of the content of a reserved loan
+(#box[Forgettable-ReservedLoan]) in the mixed subtyping at $G = #lghosts($Gamma$)$ (in the
+lifted $#lkill($Gamma$, $beta^?$)$ and $#lkill($Gamma$, $alpha^?$)$ for the first and the last, so
+that the give-back of #box[Forgettable-MutableBorrow] is the premise of
+#box[ForgettableMixed-MutableBorrow] at $G = #lghosts($Gamma$)$), and its lifetime premises in
+$Gamma$.
 
 *Definition (shared subtyping of an #llbca value as a BC type):*\
 The judgement $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$, $tau$)$ does not
@@ -2438,7 +2448,8 @@ loan identifiers we introduce (see `Subtype-SharedLoan-Right`).
 We reuse BC's $#plftfilter($Gamma$, $alpha$, $Alpha$)$ (see BC subtyping).
 Its premises comparing BC types (subtyping, shared subtyping, typing of a value, subtype
 sequences) are read in the mixed judgements $tack.r_"ghost"$ of $Gamma$ (_Mixed judgements_,
-@sec-llbca-statements), and its lifetime and forgettability premises in $Gamma$. In particular,
+@sec-llbca-statements), its forgettability premises in the mixed forgettability
+$tack.r_"ghost"$ of $Gamma$, and its lifetime premises in $Gamma$. In particular,
 the first step of a sequence $#box[#raw("subtypedValSequence")]$ below, which gives back a value
 at a loan's future type when an ending rule (@sec-llbca-reorganizations) ends the loan, may
 relate the value to that future type through a function-pointer comparison which only holds in
@@ -2713,7 +2724,7 @@ value is composed with BC shared subtyping, which needs closed types).
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Subtype-ActivatedReservedLoan-Left],
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#kw("false")$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$,
         $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
         quad Gamma tack.r #ldead($alpha^?$)$,
       $#psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
@@ -2912,35 +2923,35 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     ) $,
     $ #nrule(
       name: [Forgettable-DeadMutableBorrow],
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_p$, $tau_c$)$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avdmb($beta^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-MutableLoan],
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avml($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-CyclicMutableLoan],
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tmutl($beta^?$, $#platest($tau_f$, $tau_s$)$)$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avcml($#kw("vis")$, $ell$, $Alpha_c$, $beta^?$, $tau_f$, $tau_s$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-CyclicMutableBorrow],
-      $cal(D), #tobc($Delta$), Gamma, emptyset tack.r tau_c <= tau_p$,
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("true")$, $tau_c$)$,
+      $#jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_c$, $tau_p$)$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $tau_c$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-VirtualMutableLoan],
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
@@ -2978,7 +2989,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ReservedBorrow],
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
@@ -2987,7 +2998,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ActivatedReservedBorrow],
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v_b$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
@@ -2996,7 +3007,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-CyclicReservedBorrow],
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$)$,
@@ -3004,10 +3015,10 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ReservedLoan],
-      $#phas_type($cal(D)$, $Delta$, $#lkill($Gamma$, $alpha^?$)$,
-        $emptyset$, $v_c$, $tau_p$)
+      $#phas_type_mixed($cal(D)$, $Delta$, $#lkill($Gamma$, $alpha^?$)$,
+        $emptyset$, $v_c$, $tau_p$, g: $#lghosts($Gamma$)$)
         quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$)$,
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$,
         $Alpha$, $#kw("inside")$,
         $#tmutl($beta^?$, $#platest($tau_f$, $tau_s$)$)$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
@@ -3017,7 +3028,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ActivatedReservedLoan],
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v_l$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
@@ -3026,7 +3037,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-CyclicReservedLoan],
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)$,
@@ -3060,7 +3071,8 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-MutableBorrow],
-      $cal(D), #tobc($Delta$), Gamma."kill"(beta^?), emptyset tack.r #tobc($v_c$) <= tau_p
+      $#jsubmixed($cal(D)$, $Delta$, $#lkill($Gamma$, $beta^?$)$, $emptyset$, $#tobc($v_c$)$, $tau_p$,
+          g: $#lghosts($Gamma$)$)
         quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avmb($ell$, $beta_0$, $beta^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)$,
@@ -3077,7 +3089,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       $not #kw("cons") arrow.r.double
         exists #ov($alpha^?$). thin #ov($alpha^?$)^? = #psome($#ov($alpha^?$)$) and
         #dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length") and
-        #jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
+        #jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
           $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
       $forall k. quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $upsilon_k$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
@@ -3087,7 +3099,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     $ #nrule(
       name: [Forgettable-IfThenElse],
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$)$,
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$, $tau$)$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)$,
     ) $),),
@@ -4211,23 +4223,25 @@ every value premise retains the supplied target $Gamma$.
 *Definition ($#box[#raw("endable_source")]$):* a BC type, located where the
 enclosing shared loans are $Alpha$, is an *endable source* if it has an endable or
 forgettable supertype (forgettable at $#kw("inside") = #kw("true")$, as in the premise of
-`Subtype-MutableLoan-Right`). Like forgettability, it is read in $Gamma$, its supertype
-included (_Mixed judgements_, @sec-llbca-statements):
+`Subtype-MutableLoan-Right`). Like forgettability, it is a member of the mixed judgements
+(_Mixed judgements_, @sec-llbca-statements): its supertype is read in the mixed subtyping
+$tack.r_"ghost"$ of $Gamma$ and its forgettable disjunct in the mixed forgettability; only its
+endable disjunct, BC's judgement $#box[#raw("endable")]$, is read in $Gamma$:
 $
   #pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$) ::= &
-    exists tau'. thin #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $tau$, $tau'$)
+    exists tau'. thin #jsubmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$, $tau'$)
     and (#pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau'$) \
-  & quad or #jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("true")$, $tau'$))
+  & quad or #jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $tau'$))
 $
 
 *Definition ($#box[#raw("endable_dying")]$):* every borrow that dies can give
 back. Whether a borrow dies is decided by its concrete lifetimes only ($alpha_0$,
 $beta_0$); the definition is used with $Gamma$ the killed context. These deadness guards and the
-filters of enclosing shared loans, the endable sources and the forgettability of the content
-of a reserved loan are read in $Gamma$, while the subtyping payloads (the conditions
-$... <= tau_p$ and $... <= tau_f$ under the guards) relate views to promises and future types
-and are read in the mixed subtyping $tack.r_"ghost"$ of $Gamma$ (_Mixed judgements_,
-@sec-llbca-statements). As in the
+filters of enclosing shared loans are read in $Gamma$, while the subtyping payloads (the
+conditions $... <= tau_p$ and $... <= tau_f$ under the guards), which relate views to promises
+and future types, are read in the mixed subtyping $tack.r_"ghost"$ of $Gamma$, and the endable
+sources and the forgettability of the content of a reserved loan are members of the mixed
+judgements as well (_Mixed judgements_, @sec-llbca-statements). As in the
 well-formedness of values ($#box[#raw("wf_value")]$), $Alpha$ is the set of enclosing shared loans. BC types are never entered.
 #[
   #show math.equation: set block(breakable: true)
@@ -5399,21 +5413,31 @@ underlying BC contexts and $#lghosts($Gamma$) = #lghosts($Gamma'$)$.
 Every comparison between types in the rules of #llbca and in its invariant is read in the
 _mixed judgements_ of an #llbca lifetime context $Gamma$. For a set $G$ of lifetimes (in
 practice $G subset.eq #lghosts($Gamma$)$), the mixed subtyping
-$#jsubmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$, $tau'$, g: $G$)$ and the mixed shared
-subtyping $#jssubmixed($cal(D)$, $Delta$, $Gamma$, $tau$, $tau'$, g: $G$)$ are defined by the
-rules of BC's subtyping and shared subtyping (BC reference, _Subtyping_), with the same premises
-in the same order (@fig-llbca-mixed-sub and @fig-llbca-mixed-ssub):
+$#jsubmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$, $tau'$, g: $G$)$, the mixed
+forgettability $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau$, g: $G$)$
+of BC types and the mixed shared subtyping
+$#jssubmixed($cal(D)$, $Delta$, $Gamma$, $tau$, $tau'$, g: $G$)$ are defined by the rules of BC's
+subtyping, forgettability and shared subtyping (BC reference, _Subtyping_), with the same premises
+in the same order (@fig-llbca-mixed-sub, @fig-llbca-mixed-forget and @fig-llbca-mixed-ssub); as
+in BC, the mixed subtyping and the mixed forgettability are mutually recursive:
 - the lifetime premises (orderings, deadness, the filters
-  $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$ and the lifetime comparisons
-  $#vlftcomp($Gamma$, $#kw("variance")$, $alpha^?$, $beta^?$)$ of the ADT rules) and the
-  forgettability premises are read in $Gamma$ (in its underlying BC context);
-- every premise comparing types is read in the mixed judgements at the same $G$ (in
-  #box[SubtypeMixed-MutableLoan-Right] and #box[SharedSubtypeMixed-MutableLoan-Right], in the
-  lifted $#lkill($Gamma$, $alpha^?$)$, which keeps the live ghosts);
+  $#plftfilter($Gamma$, $alpha^?$, $Alpha$)$, the lifetime comparisons
+  $#vlftcomp($Gamma$, $#kw("variance")$, $alpha^?$, $beta^?$)$ of the ADT rules, and in
+  forgettability the conditions $#kw("inside") = #kw("true") or Gamma tack.r #ldead($beta^?$)$,
+  the subsumption $exists gamma^? in Alpha, Gamma tack.r beta^? <= gamma^?$ and
+  $#padtlftforgettable($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$)$) are read in $Gamma$ (in its
+  underlying BC context);
+- every premise comparing types is read in the mixed subtyping or shared subtyping at the same
+  $G$ (in #box[SubtypeMixed-MutableLoan-Right], #box[SharedSubtypeMixed-MutableLoan-Right] and in
+  the give-back of #box[ForgettableMixed-MutableBorrow], in the lifted
+  $#lkill($Gamma$, $alpha^?$)$ or $#lkill($Gamma$, $beta^?$)$, which keeps the live ghosts), and
+  every forgettability premise (of #box[SubtypeMixed-Bot], #box[SubtypeMixed-MutableLoan-Right],
+  #box[SubtypeMixed-ReservedLoan-Activate] and of the mixed forgettability rules themselves) in
+  the mixed forgettability at the same $G$;
 - except in the rules for function pointers, #box[SubtypeMixed-FnPtr] and
   #box[SharedSubtypeMixed-FnPtr], which read the whole BC instance (#box[Subtype-FnPtr],
   #box[SharedSubtype-FnPtr]) in $#lkill($Gamma$, $G$)$, in which the lifetimes of $G$, and the
-  lifetimes below them, have ended.
+  lifetimes below them, have ended (#box[ForgettableMixed-FnPtr] has no premise, as in BC).
 The variance-indexed comparisons of the ADT rules are
 $
   #vsubmixed($cal(D)$, $Delta$, $Gamma$, $#vcovar$, $tau$, $tau'$, g: $G$)
@@ -5435,16 +5459,40 @@ We write $tack.r_"ghost"$ for $tack.r_(#lghosts($Gamma$))$, whose function-point
 are thus read in the typing context $#lghost($Gamma$)$ (and likewise
 $#box[#raw("subtype")]_"ghost"$ and $#box[#raw("shared_subtype")]_"ghost"$): every use of the
 mixed judgements in this document is at $G = #lghosts($Gamma$)$, for the lifetime context
-$Gamma$ of the use. The #llbca judgements defined from these comparisons read them in
+$Gamma$ of the use, except for the premises read in a lifted $#lkill($Gamma$, $beta^?$)$ (the
+give-backs and #box[MutableLoan-Right]), which keep the $G$ of the enclosing judgement. The #llbca judgements defined from these comparisons read them in
 $tack.r_"ghost"$ of their own lifetime context, and their lifetime premises in $Gamma$: the
 subtype sequences of the loans, the mixed typing
 $#phas_type_mixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$)$ of values and the shared
 subtyping of #llbca values (@sec-llbca-basic-defs), the subtyping of #llbca values and its
 sequences $#box[#raw("subtypedValSequence")]$ (@sec-llbca-subtyping), and the subtyping of
-environments (@sec-llbca-env-subtyping). Forgettability (of BC types and of #llbca values,
-including its give-back comparisons) and the endable sources ($#box[#raw("endable_source")]$)
-are read in $Gamma$: they decide whether a value may be dropped or given back, which the
-assignment, free, call and ending rules check in $Gamma$, as BC does.
+environments (@sec-llbca-env-subtyping). Forgettability (of BC types and of #llbca values)
+and the endable sources ($#box[#raw("endable_source")]$) are members of the family as well:
+their lifetime premises are read in $Gamma$, their give-back comparisons and supertypes in
+$tack.r_"ghost"$ (the give-backs of #box[Forgettable-MutableBorrow] and the typing of
+#box[Forgettable-ReservedLoan] in the lifted $#lkill($Gamma$, $beta^?$)$ or
+$#lkill($Gamma$, $alpha^?$)$ at $G = #lghosts($Gamma$)$, that is, at the $G$ of the enclosing
+context, as in #box[ForgettableMixed-MutableBorrow]), their forgettability premises on BC types
+in the mixed forgettability $tack.r_"ghost"$; only the endable disjunct of
+$#box[#raw("endable_source")]$, BC's judgement $#box[#raw("endable")]$, is read in $Gamma$. The
+checks of BC on type arguments (the forget clauses of #box[Rv-FnPtr], of the function pointers
+of $#box[#raw("wf_value")]$ and of type-variable contexts) remain BC's forgettability in
+$Gamma$: they are never transported along comparisons between values.
+
+The mixed forgettability accepts more than BC's forgettability in $Gamma$: a mutable borrow
+whose give-back holds only once a ghost has ended inside function-pointer types (its content
+a function pointer retyped by the entry of a pointer call, its promise frozen before the entry)
+is forgettable at $G = #lghosts($Gamma$)$ but not in $Gamma$. #llbca may thus forget values
+that BC would not forget in $Gamma$, which is harmless for our purposes: in the simulation of
+BC by #llbca, the #llbca step constructed for a BC step matches it, and BC checks the
+forgettability of the BC image in $Gamma$, which gives the mixed one. The premises which carry the borrow-safety content of dropping a value (no live loan
+is dropped: the deadness and subsumption conditions of the loans) are read in $Gamma$, as in
+BC. When the lifetime of a forgotten borrow ends, its content is given back through
+$#box[#raw("subtypedValSequence")]$, whose comparisons are themselves read in
+$tack.r_"ghost"$, like those of every function pointer retyped by an entry. Conversely,
+reading forgettability in $Gamma$ would not be preserved by the invariant: a value below a
+forgettable one in a comparison read in $tack.r_"ghost"$ need not be forgettable in
+$Gamma$.
 
 The principle is the following. Ghost lifetimes need a special reading only inside
 function-pointer types. In a callee entered through a pointer call
@@ -5464,16 +5512,19 @@ $Gamma$ alone would reject the function-pointer comparisons which the pointer-ca
 establishes, and the rules which consume them (the shared reads, the copies, and the ending
 rules which give a value back to a loan through $#box[#raw("subtypedValSequence")]$, whose
 first step relates the value to a future type frozen before the entry). A derivation in
-$Gamma$ (BC's judgement) gives one at any $G$, which gives one in $#lkill($Gamma$, $G$)$; on two
-function-pointer types the mixed judgement at $G$ is the latter; and, as in BC, the mixed
-subtyping of a well-formed type implies its mixed shared subtyping. These are proof
-obligations of the mechanization.
+$Gamma$ (BC's judgement) gives one at any $G$, which gives one in $#lkill($Gamma$, $G$)$, for
+the subtyping, the shared subtyping and the forgettability; on two function-pointer types the
+mixed subtyping at $G$ is BC's subtyping in $#lkill($Gamma$, $G$)$; as in BC, the mixed subtyping
+of a well-formed type implies its mixed shared subtyping; and, for a well-formed declaration context and a well-formed (closed) source type, as for
+BC's forgettability, the mixed forgettability is transported backwards along the mixed
+subtyping at the same $G$: a type below a forgettable one is forgettable. These are proof obligations of the mechanization.
 
 #[
   #show figure: set block(breakable: true)
   #let jsubmixed = jsubmixed.with(g: $G$)
   #let jssubmixed = jssubmixed.with(g: $G$)
   #let vsubmixed = vsubmixed.with(g: $G$)
+  #let jforgetmixed = jforgetmixed.with(g: $G$)
 #figure(
   grid(
     columns: 2,
@@ -5559,7 +5610,7 @@ obligations of the mechanization.
       name: [SubtypeMixed-ReservedLoan-Activate],
       $Gamma tack.r #ldead($alpha^?$)$,
       $#jcompat($cal(D)$, $tau_c$, $tau_f$)$,
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#kw("false")$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$,
         $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
       $#jsubmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$,
         $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
@@ -5594,7 +5645,7 @@ obligations of the mechanization.
     ) $,
     $ #nrule(
       name: [SubtypeMixed-Bot],
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("false")$, $tau$)
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("false")$, $tau$)
         quad #jcompat($cal(D)$, $tau_b$, $tau$)$,
       $cal(D), Delta, Gamma, Alpha tack.r_G tau <= #tbot($tau_b$)$,
     ) $,
@@ -5611,7 +5662,7 @@ obligations of the mechanization.
     $ #nrule(
       name: [SubtypeMixed-MutableLoan-Right],
       $cal(D), Delta, #lkill($Gamma$, $alpha^?$), Alpha tack.r_G tau <= tau'$,
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("true")$, $tau$)$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $tau$)$,
       $cal(D), Delta, Gamma, Alpha tack.r_G tau <= #tmutl($alpha^?$, $tau'$)$,
     ) $,
     $ #nrule(
@@ -5722,6 +5773,151 @@ obligations of the mechanization.
   ),
   caption: [Mixed subtyping (definition)],
 ) <fig-llbca-mixed-sub>
+]
+
+#[
+  #show figure: set block(breakable: true)
+  #let jforgetmixed = jforgetmixed.with(g: $G$)
+  #let jsubmixed = jsubmixed.with(g: $G$)
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [ForgettableMixed-Var],
+      $#jtyforget($Delta$, $a$)$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [ForgettableMixed-Box],
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $tau$)$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#tbox($tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ForgettableMixed-Literal],
+      $$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau_"lit"$)$,
+    ) $,
+    $ #nrule(
+      name: [ForgettableMixed-SharedBorrow],
+      $$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tshrb($beta^?$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ForgettableMixed-Bot],
+      $$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tbot($tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ForgettableMixed-FnPtr],
+      $$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tfnptr($n$, $C$, $#ov($tau$)$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ForgettableMixed-Tuple],
+      $forall i. quad #jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau_i$)$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $(#ov($tau_i$))$)$,
+    ) $,
+    $ #nrule(
+      name: [ForgettableMixed-MutableLoan],
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau$)
+        quad #kw("inside") = #kw("true") or Gamma tack.r #ldead($beta^?$)$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tmutl($beta^?$, $tau$)$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [ForgettableMixed-SharedLoan],
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau$)$,
+      $#kw("inside") = #kw("true") or Gamma tack.r #ldead($beta^?$)
+        or (exists gamma^? in Alpha, Gamma tack.r beta^? <= gamma^?)$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tshrl($beta^?$, $tau$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [ForgettableMixed-MutableBorrow],
+      $#jsubmixed($cal(D)$, $Delta$, $#lkill($Gamma$, $beta^?$)$, $emptyset$, $tau_c$, $tau_p$)
+        quad #jforgetmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$,
+          $tau_c$)$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tmutb($beta^?$, $tau_p$, $tau_c$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [ForgettableMixed-ReservedBorrow],
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tmutb($beta^?$, $tau_f$, $tau_p$)$)$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [ForgettableMixed-ReservedLoan],
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$,
+        $Alpha$, $#kw("inside")$, $#tmutl($beta^?$, $tau_f$)$)$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [ForgettableMixed-Adt],
+      $#dlookup($cal(D)$, $Tau$) = T_d$,
+      $#dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length")
+        quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length")$,
+      $#padtlftforgettable($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$)$,
+      $forall j. quad #dat($T_d$, "forget", $j$) arrow.r.double
+        #jforgetmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$,
+          $#kw("false")$, $tau_j$)$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau_j$)$]$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [ForgettableMixed-Cons],
+      $#dlookup($cal(D)$, $Tau$) = T_d$,
+      $#dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
+      $n < #dfield($T_d$, "constructors").#kw("length")$,
+      $#ov($upsilon_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
+      $forall k. quad #jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $upsilon_k$)$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [ForgettableMixed-Struct],
+      $#dlookup($cal(D)$, $Tau$) = T_d$,
+      $#dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?_i$).#kw("length")
+        quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length")$,
+      $#dfield($T_d$, "constructors").#kw("length") = 1$,
+      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
+        #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
+      $forall k. quad #jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        tsubst($sigma$, dconsfield($T_d$, $0$, $k$)))$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]$)$,
+    ) $),
+    $ #nrule(
+      name: [ForgettableMixed-Symbolic],
+      $$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tsymb($s$, $tau_"lit"$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ForgettableMixed-IfThenElse],
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau_0$)
+        quad #jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau_1$)$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tite($s$, $tau_0$, $tau_1$)$)$,
+    ) $,),
+  caption: [Mixed forgettability (definition)],
+) <fig-llbca-mixed-forget>
 ]
 
 #[

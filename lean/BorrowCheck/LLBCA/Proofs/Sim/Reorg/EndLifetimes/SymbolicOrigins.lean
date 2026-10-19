@@ -155,16 +155,16 @@ private theorem Value.returnObservations_iff {v : Value} {a : ReturnObservation}
     (Read.returnObservations (v := v) (w := w) (P := P) hr) (ReturnObservation.mem_head ha)⟩
 
 private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v w : Value}
     (h : Subtype D Δ Γ Α Λ v w) : w.returnObservations ⊆ v.returnObservations := by
   apply Subtype.rec (t := h)
-    (motive_1 := fun _ _ v w _ => w.returnObservations ⊆ v.returnObservations)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_1 := fun Γ _ _ v w _ => w.returnObservations ⊆ v.returnObservations)
+    (motive_2 := fun _ _ _ _ _ => True)
   case refl =>
     intros; subst_vars
     exact List.Subset.refl _
   case transRule =>
-    intro Α Λ v mid w hs ht ihs iht a ha
+    intro Γ Α Λ v mid w hs ht ihs iht a ha
     exact ihs (iht ha)
   case literalValue | cyclicMutBorrow | deadMutBorrow | deadShrBorrow | shrBorrow | mutLoan | cyclicMutLoan | resBorrow
     | cyclicResBorrow | cyclicResLoan | botBotEmpty
@@ -179,7 +179,7 @@ private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
     simp only [Value.returnObservations]
     assumption
   case virtualMutLoanDeadLeft =>
-    intro Α Λ v w inner a₀ α f fs vl hv hd hlen hstart hend hsteps htypes ih
+    intro Γ Α Λ v w inner a₀ α f fs vl hv hd hlen hstart hend hsteps htypes ih
     subst hv
     have chain (k : Nat) (hk : k < vl.length) :
         vl[k].returnObservations ⊆ vl[0].returnObservations := by
@@ -191,7 +191,7 @@ private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [Value.returnObservations, hstart, hend] using
       chain (f :: fs).length (by omega)
   case tuple =>
-    intro Α Λ v w vs ws hv hw hlen hi ih
+    intro Γ Α Λ v w vs ws hv hw hlen hi ih
     subst_vars
     simp only [Value.returnObservations]
     intro a ha
@@ -229,7 +229,7 @@ private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     trivial
 
-private theorem SubtypeSteps.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem SubtypeSteps.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {v w : Value} (h : SubtypeSteps D Δ Γ v w) :
     w.returnObservations ⊆ v.returnObservations := by
   induction h with
@@ -333,7 +333,7 @@ private theorem EnvWrite.returnOrigins_of_subset {Ω Ω' : Env} {π : Path} {old
     (fun _ ha => hr.returnObservations (hn ha))
 
 private theorem DirectReorgEnd.returnOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω') :
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω') :
     Ω.ReturnOrigins Ω' := by
   cases h with
   | deadMutBorrow hr hw | deadShrBorrow hr hw =>
@@ -437,7 +437,7 @@ private theorem Env.ReturnOrigins.conditionalOrigin {Ω Ω' : Env}
 
 /-- Ending operations never introduce a physical symbolic identifier or change its raw literal. -/
 theorem DirectReorgEnd.symbolicOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω')
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω')
     {π : Path} {s : SymbolId} {vis : Bool} {lv : Literal}
     (hr : EnvRead Ω' π (.lit (some (s, vis)) lv)) :
     ∃ ρ vis₀ lv₀, EnvRead Ω ρ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit :=
@@ -445,14 +445,14 @@ theorem DirectReorgEnd.symbolicOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Ending operations retain every surviving conditional's guard and selected bit. -/
 theorem DirectReorgEnd.conditionalOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω')
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env} (h : DirectReorgEnd D Δ Γ Ω Ω')
     {π : Path} {s : SymbolId} {b : Bool} {v : Value} {τ_i_0 τ : BC.Value}
     (hr : EnvRead Ω' π (.ifThenElse s b v τ_i_0 τ)) :
     ∃ ρ v₀ τ₀_i_0 τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀_i_0 τ₀) :=
   Env.ReturnOrigins.conditionalOrigin h.returnOrigins hr
 
 private theorem EnvWrite.returnedOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} {π_b π_l π_c : Path}
+    {Γ : LLBCA.LftCtx} {Ω Ω₁ Ω₂ : Env} {π_b π_l π_c : Path}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {current restored : Value} {vis : Bool} {α : Option Lifetime}
     (hw₁ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
     (hw₂ : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan α restored else restored) Ω₂)
@@ -470,7 +470,7 @@ private theorem EnvWrite.returnedOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Physical provenance for a two-write give-back, independent of linkage invariants. -/
 theorem EnvWrite.returnedSymbolicOrigins {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} {π_b π_l π_c : Path}
+    {Γ : LLBCA.LftCtx} {Ω Ω₁ Ω₂ : Env} {π_b π_l π_c : Path}
     {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {current restored : Value} {vis : Bool} {α : Option Lifetime}
     (hw₁ : EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c) Ω₁)
     (hw₂ : EnvWrite Ω₁ π_l (if vis then .fakeMutLoan α restored else restored) Ω₂)
