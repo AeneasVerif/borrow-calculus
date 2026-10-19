@@ -82,6 +82,14 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (
   context : ∀ Ξ Ξ',
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → Ξ.Le Ξ' →
     (liftContext Γ Ξ σ.applyLft).Le (liftContext Γ Ξ' σ.applyLft)
+  /-- The callee's widenings that create no ordering between its frozen lifetimes lift to
+      widenings that create none between the frozen lifetimes of the lifted context. -/
+  frozenOrder : ∀ Ξ Ξ', (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → Ξ.Le Ξ' →
+    (∀ γ ∈ Ξ.frozen, ∀ γ' ∈ Ξ.frozen, BC.LftLe Ξ' (some γ) (some γ') →
+      BC.LftLe Ξ (some γ) (some γ')) →
+    ∀ γ ∈ (liftContext Γ Ξ σ.applyLft).frozen, ∀ γ' ∈ (liftContext Γ Ξ σ.applyLft).frozen,
+      BC.LftLe (liftContext Γ Ξ' σ.applyLft) (some γ) (some γ') →
+        BC.LftLe (liftContext Γ Ξ σ.applyLft) (some γ) (some γ')
   valid : ∀ ν Ξ Ω, Function.Injective ν → BC.Env.AllValidLifetimes Ξ Ω →
     BC.Env.AllValidLifetimes (liftContext Γ Ξ σ.applyLft)
       (instantiateEnvWithSymbols ν σ Ω)
@@ -434,7 +442,23 @@ theorem callee_sourceTransport
     obtain ⟨η, hη⟩ := exists_callerImage_permutation saved hν hfallback
     rw [← instantiateValueWithSymbols_conjugate ν σ η hη q, allValidLifetimes_substSymbols]
     exact hlv Ξ _ ((allValidLifetimes_substSymbols _ Ξ q).mpr hq)
-  refine ⟨?_, hm, ?_, ?_, ?_, hle, ?_, ?_, hargsSym, hcl⟩
+  have hfrozenOrder : ∀ Ξ Ξ', (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → Ξ.Le Ξ' →
+      (∀ γ ∈ Ξ.frozen, ∀ γ' ∈ Ξ.frozen, BC.LftLe Ξ' (some γ) (some γ') →
+        BC.LftLe Ξ (some γ) (some γ')) →
+      ∀ γ ∈ (liftContext Γ Ξ σ.applyLft).frozen, ∀ γ' ∈ (liftContext Γ Ξ σ.applyLft).frozen,
+        BC.LftLe (liftContext Γ Ξ' σ.applyLft) (some γ) (some γ') →
+          BC.LftLe (liftContext Γ Ξ σ.applyLft) (some γ) (some γ') := by
+    intro Ξ Ξ' hs₀ hle₀ hfr
+    refine liftContext_frozenOrder hσlft hfresh hs₀ hfr
+      (fun x hx => (hle Ξ Ξ' hs₀ hle₀).1.1 x
+        ((liftContext Γ Ξ σ.applyLft).frozenLive hx)) ?_
+    intro c hc
+    simp only [liftContext, BC.LftCtx.substLifetimes, Finset.mem_union,
+      Finset.mem_image] at hc
+    rcases hc with hc | ⟨c', hc', rfl⟩
+    · exact Or.inl hc
+    · exact Or.inr ⟨c', hc', rfl⟩
+  refine ⟨?_, hm, ?_, ?_, ?_, hle, hfrozenOrder, ?_, ?_, hargsSym, hcl⟩
   · intro ν₀ runtimeEntry callerContinuation
     obtain ⟨hinputs, hbody⟩ :
         (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.symbols = ∅) ∧
@@ -566,7 +590,8 @@ theorem callee_sourceTransport
       (fun Ξ₀ hs₀ {E E' rv τ} hwE hE => hrv Ξ₀ E E' rv τ hs₀ hwE hE)
       hrawCall hrawCallPtr
       (fun Ξ₀ hs₀ v inside hv hf' => hforget Ξ₀ v inside hs₀ hv.toWF hf')
-      hreorgMapped hsubMapped (fun Ξ₀ Ξ₁ h₀ h₁ => (hle Ξ₀ Ξ₁ h₀ h₁).1) hvalidMapped
+      hreorgMapped hsubMapped (fun Ξ₀ Ξ₁ h₀ h₁ => (hle Ξ₀ Ξ₁ h₀ h₁).1) hfrozenOrder
+      hvalidMapped
     have M_r := renamedCheckingBodyMap (f_d := f_d) ρ hD hρ.1
     obtain ⟨Out_r, hchecking, hCr⟩ := M_r.statement hD he hsymS hs hwΩ (Ω.substSymbols ρ)
       (env_wellFormed_substSymbols ρ hwΩ) (.refl _)

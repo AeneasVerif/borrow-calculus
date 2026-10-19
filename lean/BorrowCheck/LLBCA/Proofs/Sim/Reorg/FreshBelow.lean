@@ -386,6 +386,39 @@ theorem LftCtx.freshBelowOn_live (Γ : LftCtx) (γ : Lifetime) :
     Γ.freshBelowOn γ Γ.live = Γ.freshBelow γ :=
   LftCtx.ext' (BC.LftCtx.freshBelowOn_live _ _) rfl
 
+/-- Adding a constraint out of a lifetime `γ` that no stored constraint enters creates no
+    ordering from a live lifetime other than `γ`. -/
+private theorem lftLe_of_addConstraint_source {N : BC.LftCtx} {γ l : Lifetime}
+    (hγl : γ ∈ N.live) (hll : l ∈ N.live)
+    (hin : ∀ c ∈ N.constraints, c.longer ≠ γ) (hlγ : l ≠ γ) {a b : Option Lifetime}
+    (h : BC.LftLe (N.addConstraint ⟨γ, l⟩ hγl hll) a b) :
+    ∀ x, a = some x → x ∈ N.live → x ≠ γ →
+      ∃ y, b = some y ∧ y ≠ γ ∧ BC.LftLe N (some x) (some y) := by
+  induction h with
+  | refl heq =>
+      intro x hx _ hxγ
+      exact ⟨x, heq ▸ hx, hxγ, .refl rfl⟩
+  | assum hc =>
+      intro x hx _ hxγ
+      cases hx
+      simp only [BC.LftCtx.addConstraint, Finset.mem_insert] at hc
+      rcases hc with he | hc
+      · cases he
+        exact absurd rfl hxγ
+      · exact ⟨_, rfl, hin _ hc, .assum hc⟩
+  | trans h₁ _ ih₁ ih₂ =>
+      intro x hx hl hxγ
+      obtain ⟨y, rfl, hyγ, hxy⟩ := ih₁ x hx hl hxγ
+      obtain ⟨y', hy', hyl⟩ := h₁.live_right x hx hl
+      cases hy'
+      obtain ⟨z, rfl, hzγ, hyz⟩ := ih₂ y rfl hyl hyγ
+      exact ⟨z, rfl, hzγ, .trans hxy hyz⟩
+  | deadLe hd =>
+      intro x hx hl _
+      subst hx
+      cases hd with
+      | mem hn => exact absurd hl hn
+
 /-- **The reorganization before `Eval-CallPtr`**: introduce a fresh lifetime `γ`
     and place it below every live lifetime. The environment is unchanged. -/
 theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
@@ -411,7 +444,24 @@ theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLB
         have hγ : BC.LftLive (Γ.freshBelowOn γ S) γ := Finset.mem_insert_self _ _
         have hl' : BC.LftLive (Γ.freshBelowOn γ S) l :=
           Finset.mem_insert_of_mem (Finset.mem_union_left _ hl)
-        exact ⟨hr.trans (Reorg.single (DirectReorg.addConstraint hγ hl' rfl rfl)),
+        have hin : ∀ c ∈ (Γ.freshBelowOn γ S).constraints, c.longer ≠ γ := by
+          intro c hc
+          simp only [LftCtx.freshBelowOn, BC.LftCtx.freshBelowOn, Finset.mem_union,
+            Finset.mem_image] at hc
+          rcases hc with hc | ⟨l', hl'S, rfl⟩
+          · exact (hfresh.2.2 c hc).2
+          · exact fun he => hfresh.1 (he ▸ hS hl'S)
+        have hfrozen : ∀ x ∈ (Γ.freshBelowOn γ S).frozen, ∀ y ∈ (Γ.freshBelowOn γ S).frozen,
+            BC.LftLe ((Γ.freshBelowOn γ S).addConstraint ⟨γ, l⟩) (some x) (some y) →
+            BC.LftLe (Γ.freshBelowOn γ S) (some x) (some y) := by
+          intro x hx y _ hxy
+          have hxγ : x ≠ γ := fun he => hfresh.2.1 (he ▸ hx)
+          obtain ⟨y', hy', _, hle⟩ := lftLe_of_addConstraint_source hγ hl' hin
+            (fun he => hfresh.1 (he ▸ hl)) hxy x rfl
+            ((Γ.freshBelowOn γ S).frozenLive hx) hxγ
+          cases hy'
+          exact hle
+        exact ⟨hr.trans (Reorg.single (DirectReorg.addConstraint hγ hl' hfrozen rfl rfl)),
           hi.addConstraint hγ hl'⟩
   have h := hstep Γ.live (subset_refl _)
   rwa [LftCtx.freshBelowOn_live] at h

@@ -10,6 +10,10 @@ theorem loop_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     {Γ : LLBCA.LftCtx} {Ξ Ξ_f : BC.LftCtx} {σ : BC.Subst} {Ω Ω_f : BC.Env}
     {b : BC.Block} {Out_b Out_b' : Set BC.Outcome}
     (hle : (liftContext Γ Ξ σ.applyLft).Le (liftContext Γ Ξ_f σ.applyLft))
+    (hfrozen : ∀ γ ∈ (liftContext Γ Ξ σ.applyLft).frozen,
+      ∀ γ' ∈ (liftContext Γ Ξ σ.applyLft).frozen,
+      BC.LftLe (liftContext Γ Ξ_f σ.applyLft) (some γ) (some γ') →
+        BC.LftLe (liftContext Γ Ξ σ.applyLft) (some γ) (some γ'))
     (hsub : BC.EnvSubtype D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω) (substEnv σ Ω_f))
     (hall : BC.Env.AllValidLifetimes (liftContext Γ Ξ_f σ.applyLft) (substEnv σ Ω_f))
     (hbody : BC.EvalBlock D Δ (liftContext Γ Ξ_f σ.applyLft) (substEnv σ Ω_f)
@@ -25,7 +29,7 @@ theorem loop_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
       (.loop (BC.Block.subst σ b)) Out ∧
       ∀ o ∈ Out, SourceOutcome D f_d Γ σ {q | ∃ p ∈ Out_b, p.lift = some q} o := by
   refine ⟨{q | ∃ p ∈ Out_b', p.lift = some q}, ?_, ?_⟩
-  · refine .loop rfl hle.1 hsub hall hbody ?_ ?_ rfl
+  · refine .loop rfl hle.1 hsub hfrozen hall hbody ?_ ?_ rfl
     · intro o ho r Ξ₀ Ω₀ he
       subst o
       obtain ⟨Ξ_s, Ω_s, hm, hΞ, hΩ, hsig, hw⟩ := (hwitness _ ho).preimage

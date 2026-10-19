@@ -128,8 +128,8 @@ theorem directReorg_renameSymbols
   | equiv hle hge hΩ => exact .equiv hle hge (congrArg (BC.Env.substSymbols ρ) hΩ)
   | freshLifetime hn hΓ hΩ =>
       exact .freshLifetime hn hΓ (congrArg (BC.Env.substSymbols ρ) hΩ)
-  | addConstraint ha hb hΓ hΩ =>
-      exact .addConstraint ha hb hΓ (congrArg (BC.Env.substSymbols ρ) hΩ)
+  | addConstraint ha hb hf hΓ hΩ =>
+      exact .addConstraint ha hb hf hΓ (congrArg (BC.Env.substSymbols ρ) hΩ)
   | collapseLifetimes hm he hn hf hΓ hΩ =>
       refine .collapseLifetimes hm he hn hf hΓ ?_
       rw [hΩ, env_substSymbols_substLifetimes]
@@ -390,9 +390,9 @@ theorem callee_directReorg
       subst Ξ'; subst Ω'
       exact callee_reorg_fresh hσlft hfresh
         (fun α ha => Ξ.frozenLive (hsig α ha)) hn
-  | addConstraint ha hb hΓ hΩ =>
+  | addConstraint ha hb hfrozen hΓ hΩ =>
       subst Ξ'; subst Ω'
-      exact callee_reorg_addConstraint ha hb
+      exact callee_reorg_addConstraint hσlft hfresh hsig ha hb hfrozen
   | collapseLifetimes hm he hn hf hΓ hΩ =>
       subst Ξ'; subst Ω'
       rw [env_substSymbols_substLifetimes]

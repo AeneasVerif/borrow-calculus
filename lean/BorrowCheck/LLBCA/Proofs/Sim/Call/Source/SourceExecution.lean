@@ -13,6 +13,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSymbolicSwitch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCalls
 public import BorrowCheck.LLBCA.Proofs.ExpandGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtr
+public import BorrowCheck.BC.Proofs.FrozenPersist
 
 @[expose] public section
 
@@ -511,11 +512,22 @@ private theorem source_statement_step
             exact (Finset.notMem_empty s hs).elim
           simp only [statementWithSymbols, hbfixed] at hbc
           cases hbc with
-          | loop he hle hsub hvalid hbody hnot hback hOut =>
+          | loop he hle hsub hfrozen hvalid hbody₀ hnot₀ hback₀ hOut =>
               injection he with hb'
               subst hb'
               subst Out
-              rename_i Ξf Ωf Out_b
+              rename_i Ξf Ωf Out_b₀
+              -- Run the simulation on a body derivation whose state outcomes all keep the
+              -- orderings between the frozen lifetimes of the fixed point.
+              obtain ⟨Out_b, hOut_b, hbody, hpersist⟩ := hbody₀.shrinkFrozen
+              have hnot : ∀ o ∈ Out_b, ∀ r Ξ₀ Ω₀, o = .state r Ξ₀ Ω₀ → r ≠ .unit :=
+                fun o ho => hnot₀ o (hOut_b ho)
+              have hback : ∀ o ∈ Out_b, ∀ Ξ₀ Ω₀, o = .state (.continue 0) Ξ₀ Ω₀ →
+                  Ξ₀.Le Ξf ∧ BC.EnvSubtype D f_d.tyVarCtx Ξ₀ Ω₀ Ωf :=
+                fun o ho => hback₀ o (hOut_b ho)
+              have hliftSub : {q | ∃ p ∈ Out_b, p.lift = some q} ⊆
+                  {q | ∃ p ∈ Out_b₀, p.lift = some q} :=
+                fun _ ⟨p, hp, hl⟩ => ⟨p, hOut_b hp, hl⟩
               have hsigf : ∀ α ∈ f_d.lifetimes, α ∈ Ξf.frozen :=
                 fun α ha => hle.2.1 α (hsig α ha)
               have hwf := envSubtype_wellFormed hD hsub hw
@@ -524,6 +536,7 @@ private theorem source_statement_step
                   hinj₀ himported hprepared hsig hw hsub (fun p hp => (hwf p hp).1.toLCv)
                   (actual_source_wellFormed hinv ν) hb
               have hleActual := ht.context Ξ Ξf hsig hle
+              have hfrozenActual := ht.frozenOrder Ξ Ξf hsig hle hfrozen
               have hvalidActual := ht.valid ν₀ Ξf (Ωf.substSymbols ρe) hinj₀
                 (env_allValid_substSymbols ρe hvalid)
               obtain ⟨E₁, ν₁, hentry, hi₁, hn₁, ha₁, hb₁, hv₁, hf₁⟩ :=
@@ -546,8 +559,9 @@ private theorem source_statement_step
               cases hlift : out.lift with
               | some out' =>
                   have hfinal := SourceResult.recheck himported hroot (hresult₀.lift hlift)
-                  refine ⟨out', .loopExit ?_ rfl hleActual hentry
-                    hi₁.core.wellFormedAndLive.allLive hebody hlift, hfinal.prepend hf₁⟩
+                  refine ⟨out', .loopExit ?_ rfl hleActual hentry hfrozenActual
+                    hi₁.core.wellFormedAndLive.allLive hebody hlift,
+                    (hfinal.prepend hf₁).mono hliftSub⟩
                   simp only [BC.Statement.subst]
               | none =>
                   cases out with
@@ -577,9 +591,19 @@ private theorem source_statement_step
                               | succ k => cases hlift
                               | zero =>
                                   obtain ⟨hleBack, hsubBack⟩ := hback _ hmem _ _ rfl
+                                  -- An ordering of the fixed point between lifetimes frozen
+                                  -- at the back edge already holds there: it holds between
+                                  -- frozen lifetimes of the fixed point, and persists.
+                                  have hfrozenBack : ∀ γ ∈ Ξs.frozen, ∀ γ' ∈ Ξs.frozen,
+                                      BC.LftLe Ξf (some γ) (some γ') →
+                                        BC.LftLe Ξs (some γ) (some γ') :=
+                                    fun γ hγ γ' hγ' h =>
+                                      (hpersist _ hmem _ _ _ rfl).2 γ (hleBack.2.1 γ hγ) γ'
+                                        (hleBack.2.1 γ' hγ') h
                                   have hloop : BC.EvalStmt D f_d.tyVarCtx Ξs Ωs (.loop b)
-                                      {q | ∃ p ∈ Out_b, p.lift = some q} :=
-                                    .loop rfl hleBack hsubBack hvalid hbody hnot hback rfl
+                                      {q | ∃ p ∈ Out_b₀, p.lift = some q} :=
+                                    .loop rfl hleBack hsubBack hfrozenBack hvalid hbody₀
+                                      hnot₀ hback₀ rfl
                                   have hwρh := env_wellFormed_substSymbols ρh hw'
                                   obtain ⟨Cloop, hloopρ, hCloop⟩ :=
                                     (renamedCheckingBodyMap ρh hD hρh.1).statement hD
@@ -599,7 +623,7 @@ private theorem source_statement_step
                                     (SourceResult.of_checkingFamily saved hD ht.closed hinj₀ hρh.1
                                       hCloop hloopResult)
                                   refine ⟨out', .loopContinue ?_ rfl hleActual hentry
-                                    hi₁.core.wellFormedAndLive.allLive hebody heloop,
+                                    hfrozenActual hi₁.core.wellFormedAndLive.allLive hebody heloop,
                                     hfinal.prepend (hf₁.trans hframe.1)⟩
                                   simp only [BC.Statement.subst]
           | assign he | abort he | nop he | «return» he | «break» he | «continue» he

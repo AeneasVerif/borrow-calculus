@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BC.Proofs.EvalRvalue
 public import BorrowCheck.BC.Proofs.Lifetime
+public import BorrowCheck.BC.Proofs.FrozenPersist
 public import BorrowCheck.BC.Proofs.LftVar
 public import BorrowCheck.BC.Proofs.LftVarInj
 public import BorrowCheck.BC.Proofs.Binders

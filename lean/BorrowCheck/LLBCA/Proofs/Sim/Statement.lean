@@ -442,10 +442,16 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       | succ n' =>
           simp only [statementWithSymbols] at hbc
           cases hbc with
-          | loop he hle hsub hvalid hbody hnot hback hOut =>
+          | loop he hle hsub hfrozen hvalid hbody hnot hback hOut =>
               injection he with hb
               subst hb
               subst Out
+              -- Simulate a body derivation whose state outcomes all keep the orderings
+              -- between the frozen lifetimes of the fixed point.
+              obtain ⟨Out_s, hOut_s, hbodyS, hpersist⟩ := hbody.shrinkFrozen
+              have hliftSub : {q | ∃ p ∈ Out_s, p.lift = some q} ⊆
+                  {q | ∃ p ∈ _, BC.Outcome.lift p = some q} :=
+                fun _ ⟨p, hp, hl⟩ => ⟨p, hOut_s hp, hl⟩
               have hv : ∀ p ∈ Ω.bindings, ∀ {P name w},
                   Read p.2 P (.var name w) → w.Frozen Γ := by
                 intro p hp P name w hr
@@ -458,14 +464,14 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               have hsyntax : blockWithSymbols η b = blockWithSymbols ν b :=
                 blockWithSymbols_congr b hagree
               have hbody₀ := hbody
-              rw [← himage, ← hsyntax] at hbody
+              rw [← himage, ← hsyntax] at hbodyS
               obtain ⟨out, hebody, hresult⟩ :=
-                block_sim (n := n') hD hbchk hsymbols η hη hi₁ _ hbody
+                block_sim (n := n') hD hbchk hsymbols η hη hi₁ _ hbodyS
               cases hlift : out.lift with
               | some out' =>
-                  exact ⟨out', .loopExit rfl rfl hleA hentry
+                  exact ⟨out', .loopExit rfl rfl hleA hentry hfrozen
                     hi₁.core.wellFormedAndLive.allLive hebody hlift,
-                    hresult.lift hlift⟩
+                    (hresult.lift hlift).mono hliftSub⟩
               | none =>
                   cases out with
                   | abort => cases hlift
@@ -473,7 +479,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                   | state r Γ' Ω' =>
                       obtain ⟨hi', μ, hμ, hmem⟩ := hresult
                       cases r with
-                      | unit => exact (hnot _ hmem _ _ _ rfl rfl).elim
+                      | unit => exact (hnot _ (hOut_s hmem) _ _ _ rfl rfl).elim
                       | «return» => cases hlift
                       | «break» k =>
                           cases k with
@@ -485,11 +491,16 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                           | zero =>
                               cases n' with
                               | zero =>
-                                  exact ⟨.outOfFuel, .loopContinue rfl rfl hleA hentry
+                                  exact ⟨.outOfFuel, .loopContinue rfl rfl hleA hentry hfrozen
                                     hi₁.core.wellFormedAndLive.allLive hebody
                                     (.loopOutOfFuel rfl rfl rfl), trivial⟩
                               | succ m =>
-                                  obtain ⟨hbackCtx, hbackEnv⟩ := hback _ hmem _ _ rfl
+                                  obtain ⟨hbackCtx, hbackEnv⟩ := hback _ (hOut_s hmem) _ _ rfl
+                                  -- An ordering of the fixed point between lifetimes frozen
+                                  -- at the back edge already holds there.
+                                  have hfrozenBack := fun γ hγ γ₂ hγ₂ h =>
+                                    (hpersist _ hmem _ _ _ rfl).2 γ (hbackCtx.2.1 γ hγ) γ₂
+                                      (hbackCtx.2.1 γ₂ hγ₂) h
                                   have hsyntaxμ : blockWithSymbols μ b = blockWithSymbols ν b :=
                                     blockWithSymbols_congr b (fun a ha =>
                                       (Finset.notMem_empty a (hsymbols ▸ ha)).elim)
@@ -497,11 +508,11 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                                   rw [← hsyntaxμ] at hbodyμ
                                   have hloop : BC.EvalStmt D Δ.toBC Γ' (Ω'.toBCWithSymbols μ)
                                       (statementWithSymbols μ (.loop b)) _ :=
-                                    .loop rfl hbackCtx hbackEnv hvalid hbodyμ hnot hback rfl
+                                    .loop rfl hbackCtx hbackEnv hfrozenBack hvalid hbodyμ hnot hback rfl
                                   obtain ⟨next, hnext, hnextResult⟩ :=
                                     statement_sim (n := m + 1) hD hbchk hsymbols
                                       μ hμ hi' _ hloop
-                                  exact ⟨next, .loopContinue rfl rfl hleA hentry
+                                  exact ⟨next, .loopContinue rfl rfl hleA hentry hfrozen
                                     hi₁.core.wellFormedAndLive.allLive hebody hnext, hnextResult⟩
           | assign he | abort he | nop he | «return» he | «break» he | «continue» he
           | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | call he | callPtr he =>

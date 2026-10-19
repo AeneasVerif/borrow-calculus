@@ -102,20 +102,20 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact absurd ho hne
   case loopContinue =>
       intros
-      rename_i hs hn hleΓ hsubΩ hliveΩ _ _ ihblock ihstmt m hle hne
+      rename_i hs hn hleΓ hsubΩ hfrozen hliveΩ _ _ ihblock ihstmt m hle hne
       cases m with
       | zero => exact absurd hle (by omega)
       | succ m' =>
-          exact .loopContinue hs rfl hleΓ hsubΩ hliveΩ
+          exact .loopContinue hs rfl hleΓ hsubΩ hfrozen hliveΩ
             (ihblock m' (by omega) (by simp))
             (ihstmt m' (by omega) hne)
   case loopExit =>
       intros
-      rename_i hs hn hleΓ hsubΩ hliveΩ _ hlift ih m hle hne
+      rename_i hs hn hleΓ hsubΩ hfrozen hliveΩ _ hlift ih m hle hne
       cases m with
       | zero => exact absurd hle (by omega)
       | succ m' =>
-          refine .loopExit hs rfl hleΓ hsubΩ hliveΩ (ih m' (by omega) ?_) hlift
+          refine .loopExit hs rfl hleΓ hsubΩ hfrozen hliveΩ (ih m' (by omega) ?_) hlift
           intro hbody
           subst hbody
           simp only [Outcome.lift, Option.some.injEq] at hlift

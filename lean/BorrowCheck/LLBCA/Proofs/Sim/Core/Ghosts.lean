@@ -68,7 +68,7 @@ theorem DirectReorg.keepsGhosts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA
   | freshGhost _ hΓ _ =>
       subst hΓ
       exact ⟨fun _ h => Finset.mem_union_left _ (hg.1 h), hg.2⟩
-  | addConstraint _ _ hΓ _ => subst hΓ; exact hg
+  | addConstraint _ _ _ hΓ _ => subst hΓ; exact hg
   | collapseLifetimes _ _ hnot hfixed hΓ _ =>
       subst hΓ
       exact hg.substLifetimes fun α ha => hfixed α (fun he => hnot (he ▸ hg.2 ha))
@@ -177,11 +177,11 @@ theorem EvalStmt.keepsGhosts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
     cases ho.symm.trans heq
   case loopContinue =>
     intros
-    rename_i hle _ _ _ _ ihb ihs hg r Γ'' Ω'' heq
+    rename_i hle _ _ _ _ _ ihb ihs hg r Γ'' Ω'' heq
     exact ihs (ihb (hg.of_le hle) _ _ _ rfl) r Γ'' Ω'' heq
   case loopExit =>
     intros
-    rename_i hle _ _ _ hlift ihb hg r Γ'' Ω'' heq
+    rename_i hle _ _ _ _ hlift ihb hg r Γ'' Ω'' heq
     subst heq
     obtain ⟨r', ho⟩ := Outcome.lift_eq_state hlift
     exact ihb (hg.of_le hle) r' Γ'' Ω'' ho
@@ -281,11 +281,11 @@ theorem EvalBlock.keepsGhosts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCt
     cases ho.symm.trans heq
   case loopContinue =>
     intros
-    rename_i hle _ _ _ _ ihb ihs hg r Γ'' Ω'' heq
+    rename_i hle _ _ _ _ _ ihb ihs hg r Γ'' Ω'' heq
     exact ihs (ihb (hg.of_le hle) _ _ _ rfl) r Γ'' Ω'' heq
   case loopExit =>
     intros
-    rename_i hle _ _ _ hlift ihb hg r Γ'' Ω'' heq
+    rename_i hle _ _ _ _ hlift ihb hg r Γ'' Ω'' heq
     subst heq
     obtain ⟨r', ho⟩ := Outcome.lift_eq_state hlift
     exact ihb (hg.of_le hle) r' Γ'' Ω'' ho

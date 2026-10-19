@@ -59,7 +59,9 @@ theorem reorganization_addConstraint_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {α β : Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hα : BC.LftLive Γ α) (hβ : BC.LftLive Γ β) :
+    (hα : BC.LftLive Γ α) (hβ : BC.LftLive Γ β)
+    (hfrozen : ∀ γ ∈ Γ.frozen, ∀ γ' ∈ Γ.frozen,
+      BC.LftLe (Γ.addConstraint ⟨α, β⟩) (some γ) (some γ') → BC.LftLe Γ (some γ) (some γ')) :
     ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.addConstraint ⟨α, β⟩) Ω.toBC := by
   let Γ' := Γ.addConstraint ⟨α, β⟩
   have hctx : BC.Ctx.Le Γ Γ' := BC.Ctx.Le.addConstraint ⟨α, β⟩
@@ -82,7 +84,7 @@ theorem reorganization_addConstraint_frameTransport
       (fun hc => by
         obtain ⟨τ, ht, hf⟩ := hinv.core.wellFormedAndLive.tyVarsWf.forget hc
         exact ⟨τ, ht, hf.mono hfrozenCtx⟩)
-  exact ⟨Ω, Reorg.single (.addConstraint hα hβ rfl rfl), hi,
+  exact ⟨Ω, Reorg.single (.addConstraint hα hβ hfrozen rfl rfl), hi,
     ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars, FrameTransport.refl _⟩
 
 theorem reorganization_rename_frameTransport

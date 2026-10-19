@@ -39,6 +39,7 @@ theorem renamedCheckingBodyMap
     reorg := ?_
     subtype := ?_
     context := fun _ _ _ h => h
+    frozenOrder := fun _ _ _ _ h => h
     valid := fun _ _ h => env_allValid_substSymbols ρ h
     literal := ?_
     constructor := ?_
@@ -377,6 +378,11 @@ theorem instantiatedCheckingBodyMap
         (instantiateEnvWithSymbols ν σ (Ω'.substSymbols ρ)))
     (hle : ∀ Ξ Ξ', (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
       Ξ.Le Ξ' → (κ Ξ).Le (κ Ξ'))
+    (hfrozenκ : ∀ Ξ Ξ', (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → Ξ.Le Ξ' →
+      (∀ γ ∈ Ξ.frozen, ∀ γ' ∈ Ξ.frozen, BC.LftLe Ξ' (some γ) (some γ') →
+        BC.LftLe Ξ (some γ) (some γ')) →
+      ∀ γ ∈ (κ Ξ).frozen, ∀ γ' ∈ (κ Ξ).frozen, BC.LftLe (κ Ξ') (some γ) (some γ') →
+        BC.LftLe (κ Ξ) (some γ) (some γ'))
     (hvalid : ∀ Ξ Ω, BC.Env.AllValidLifetimes Ξ Ω →
       BC.Env.AllValidLifetimes (κ Ξ) (instantiateEnvWithSymbols ν σ (Ω.substSymbols ρ))) :
     CheckingBodyMap D Δ f_d κ
@@ -418,6 +424,7 @@ theorem instantiatedCheckingBodyMap
     reorg := ?_
     subtype := ?_
     context := hle
+    frozenOrder := hfrozenκ
     valid := hvalid
     literal := ?_
     constructor := ?_

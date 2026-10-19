@@ -185,7 +185,7 @@ theorem scope_directReorg (h : DirectReorg D Δ Γ Ω Γ' Ω') :
   | equiv h₁ h₂ he => exact congrArg envScope he
   | freshLifetime hf hg he => exact congrArg envScope he
   | freshGhost hf hg he => exact congrArg envScope he
-  | addConstraint ha hb hg he => exact congrArg envScope he
+  | addConstraint ha hb _ hg he => exact congrArg envScope he
   | collapseLifetimes hm he hf hfix hg hs =>
       rw [hs]
       exact scope_substLifetimes _ _
@@ -435,10 +435,10 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
   | «match» hs hp hb hr heval =>
       exact (scope_block heval hout).trans (scope_rawRefine hr)
   | loopOutOfFuel hs hn ho => simp [ho] at hout
-  | loopContinue hs hn hg ht hv hb heval =>
+  | loopContinue hs hn hg ht _ hv hb heval =>
       exact (scope_stmt heval hout).trans
         ((scope_block hb rfl).trans (scope_subtype ht))
-  | loopExit hs hn hg ht hv hb hl =>
+  | loopExit hs hn hg ht _ hv hb hl =>
       obtain ⟨r', he⟩ := state_of_lift (hl.trans (congrArg some hout))
       exact (scope_block hb he).trans (scope_subtype ht)
   | callOutOfFuel hs hn ho => simp [ho] at hout

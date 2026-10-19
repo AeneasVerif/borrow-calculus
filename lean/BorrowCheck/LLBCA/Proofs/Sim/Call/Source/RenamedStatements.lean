@@ -238,9 +238,9 @@ theorem DirectReorg.layoutEquivalent
   | freshLifetime hf hΓ hΩ =>
       subst Ω'
       exact ⟨Ω_a, .freshLifetime hf hΓ rfl, hr⟩
-  | addConstraint hα hβ hΓ hΩ =>
+  | addConstraint hα hβ hf hΓ hΩ =>
       subst Ω'
-      exact ⟨Ω_a, .addConstraint hα hβ hΓ rfl, hr⟩
+      exact ⟨Ω_a, .addConstraint hα hβ hf hΓ rfl, hr⟩
   | collapseLifetimes hm he hn hf hΓ hΩ =>
       subst Ω'
       exact ⟨_, .collapseLifetimes hm he hn hf hΓ rfl,

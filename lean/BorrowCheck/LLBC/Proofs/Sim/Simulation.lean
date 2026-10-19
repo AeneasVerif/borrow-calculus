@@ -70,11 +70,11 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeStatementCases.loopOutOfFuel_case hs hn ho
   case loopContinue =>
     intros
-    rename_i hs hn hle hsub hlive hb ht ihb ihs
+    rename_i hs hn hle hsub _ hlive hb ht ihb ihs
     exact CodeStatementCases.loopContinue_case hs hn hle hsub hlive ihb ihs
   case loopExit =>
     intros
-    rename_i hs hn hle hsub hlive hb hl ih
+    rename_i hs hn hle hsub _ hlive hb hl ih
     exact CodeStatementCases.loopExit_case hs hn hle hsub hlive ih hl
   case callOutOfFuel =>
     intros

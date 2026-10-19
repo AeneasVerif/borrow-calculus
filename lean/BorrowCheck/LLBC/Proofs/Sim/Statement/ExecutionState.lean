@@ -149,8 +149,7 @@ theorem Reorg.executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         | freshGhost hfresh hΓ hΩ =>
             subst hΓ; subst hΩ
             exact ⟨hstate.1.recontextualize (hstate.1.tyVarsWf.addLive hfresh), hstate.2⟩
-        | addConstraint hα hβ hΓ hΩ =>
-            rename_i α β
+        | @addConstraint α β hα hβ _ hΓ hΩ =>
             subst hΓ; subst hΩ
             have hctx := BC.Ctx.Le.addConstraint ⟨α, β⟩ hα hβ
             have hle : Γ₁.toLftCtx.Le (Γ₁.addConstraint ⟨α, β⟩ hα hβ).toLftCtx :=

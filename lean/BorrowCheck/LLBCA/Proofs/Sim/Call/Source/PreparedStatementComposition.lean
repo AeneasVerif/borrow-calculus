@@ -204,6 +204,8 @@ theorem loop_mapped
     {Ξ_a : BC.LftCtx} {Ξ_f : BC.LftCtx} {Ω_a Ω_f : BC.Env} {b : BC.Block}
     {Out_b C : Set BC.Outcome}
     (hctx : Ξ_a.Le (κ Ξ_f)) (hsub : BC.EnvSubtype D Δ Ξ_a Ω_a (Φ Ω_f))
+    (hfrozen : ∀ γ ∈ Ξ_a.frozen, ∀ γ' ∈ Ξ_a.frozen, BC.LftLe (κ Ξ_f) (some γ) (some γ') →
+      BC.LftLe Ξ_a (some γ) (some γ'))
     (hvalid : BC.Env.AllValidLifetimes (κ Ξ_f) (Φ Ω_f))
     (hbody : BC.EvalBlock D Δ (κ Ξ_f) (Φ Ω_f) b C)
     (hwitness : ∀ o ∈ C, MappedSourceOutcome D Δ f_d κ Φ Out_b o)
@@ -218,7 +220,7 @@ theorem loop_mapped
       ∀ o ∈ Out, MappedSourceOutcome D Δ f_d κ Φ
         {q | ∃ p ∈ Out_b, p.lift = some q} o := by
   refine ⟨{q | ∃ p ∈ C, p.lift = some q}, ?_, ?_⟩
-  · refine .loop rfl hctx hsub hvalid hbody ?_ ?_ rfl
+  · refine .loop rfl hctx hsub hfrozen hvalid hbody ?_ ?_ rfl
     · intro o ho r Ξ Ω he
       subst o
       obtain ⟨Ξ_s, Ω_s, hm, hΞ, hΩ, hsig, hw, hwa⟩ := (hwitness _ ho).preimage
@@ -278,6 +280,11 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
     BC.EnvSubtype D Δ (κ Ξ) Ω_a (Φ Ω')
   context : ∀ Ξ Ξ', (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     Ξ.Le Ξ' → (κ Ξ).Le (κ Ξ')
+  frozenOrder : ∀ Ξ Ξ', (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → Ξ.Le Ξ' →
+    (∀ γ ∈ Ξ.frozen, ∀ γ' ∈ Ξ.frozen, BC.LftLe Ξ' (some γ) (some γ') →
+      BC.LftLe Ξ (some γ) (some γ')) →
+    ∀ γ ∈ (κ Ξ).frozen, ∀ γ' ∈ (κ Ξ).frozen, BC.LftLe (κ Ξ') (some γ) (some γ') →
+      BC.LftLe (κ Ξ) (some γ) (some γ')
   valid : ∀ Ξ Ω, BC.Env.AllValidLifetimes Ξ Ω →
     BC.Env.AllValidLifetimes (κ Ξ) (Φ Ω)
   literal : ∀ Ξ Ω Ω_a p π τ,
@@ -513,7 +520,7 @@ theorem CheckingBodyMap.statement
         · intro k b hget o ho
           obtain ⟨b_s, hb_s, rfl⟩ := BC.PartialMap.exists_of_getElem?_map hget
           exact (hCs k b_s hb_s).2 o ho
-    | @loop Ξ Ω s Out b Ξ_f Ω_f Out_b hs hctx hsub hvalid hbody hnonunit hback hOut =>
+    | @loop Ξ Ω s Out b Ξ_f Ω_f Out_b hs hctx hsub hfrozen hvalid hbody hnonunit hback hOut =>
         subst s; subst Out
         have hsig_f : ∀ α ∈ f_d.lifetimes, α ∈ Ξ_f.frozen :=
           fun α ha => hctx.2.1 α (hsig α ha)
@@ -524,6 +531,7 @@ theorem CheckingBodyMap.statement
         rw [M.loop_eq]
         apply loop_mapped (M.context Ξ Ξ_f hsig hctx)
           (M.subtype Ξ Ω Ω_f Ω_a hsub (fun p hp => (hvalid p hp).toLCv) hsig hw hwa hr)
+          (M.frozenOrder Ξ Ξ_f hsig hctx hfrozen)
           (M.valid Ξ_f Ω_f hvalid) heval hC hnonunit
         intro Ξ_s Ω_s Ω_t hm hsig_s hw_s hw_t hr_t
         obtain ⟨hle, hsub⟩ := hback _ hm Ξ_s Ω_s rfl

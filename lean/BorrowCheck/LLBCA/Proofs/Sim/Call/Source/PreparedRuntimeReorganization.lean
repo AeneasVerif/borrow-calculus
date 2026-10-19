@@ -315,9 +315,8 @@ theorem callee_runtime_direct
       exact ⟨_, .single (.freshLifetime hnew' rfl rfl), hb,
         E, ν, .single (.freshLifetime hnew' rfl rfl), hi.addLive hnew',
         hν, hagree, rfl, hv, .refl _⟩
-  | addConstraint ha hb' hΓ hΩ =>
+  | @addConstraint α β ha hb' hfz hΓ hΩ =>
       subst Ξ'; subst Ω'
-      rename_i α β
       have ha' : BC.LftLive (liftContext Γ Ξ σ.applyLft) (σ.applyLft α) :=
         (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩)
       have hb'' : BC.LftLive (liftContext Γ Ξ σ.applyLft) (σ.applyLft β) :=
@@ -355,9 +354,10 @@ theorem callee_runtime_direct
           (fun hc => by
             obtain ⟨τ, ht, hf⟩ := hi.core.wellFormedAndLive.tyVarsWf.forget hc
             exact ⟨τ, ht, hf.mono hfctx⟩)
+      have hfz' := liftContext_addConstraint_frozen hσlft hfresh hsig ha hb' hfz ha' hb''
       rw [hcontext]
-      exact ⟨_, .single (.addConstraint ha' hb'' rfl rfl), hb,
-        E, ν, .single (.addConstraint ha' hb'' rfl rfl), hi_same,
+      exact ⟨_, .single (.addConstraint ha' hb'' hfz' rfl rfl), hb,
+        E, ν, .single (.addConstraint ha' hb'' hfz' rfl rfl), hi_same,
         hν, hagree, rfl, hv, .refl _⟩
   | @collapseLifetimes ρ α β hmap heq hnot hfixed hΓ hΩ =>
       subst Ξ'; subst Ω'

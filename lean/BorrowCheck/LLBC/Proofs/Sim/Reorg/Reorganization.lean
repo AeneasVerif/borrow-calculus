@@ -1163,8 +1163,7 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
   | freshGhost hfresh hΓ hΩ =>
       subst hΓ; subst hΩ
       exact ⟨hs.1.recontextualize (hs.1.tyVarsWf.addLive hfresh), hs.2⟩
-  | addConstraint hα hβ hΓ hΩ =>
-      rename_i α β
+  | @addConstraint α β hα hβ _ hΓ hΩ =>
       subst hΓ; subst hΩ
       have hctx := BC.Ctx.Le.addConstraint ⟨α, β⟩ hα hβ
       have hle : Γ.toLftCtx.Le (Γ.addConstraint ⟨α, β⟩ hα hβ).toLftCtx :=

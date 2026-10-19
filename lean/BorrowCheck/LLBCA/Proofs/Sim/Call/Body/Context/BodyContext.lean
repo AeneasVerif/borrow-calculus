@@ -217,6 +217,149 @@ theorem type_argument_endable_lift {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   type_argument_endable hD (fun _ hc => liftContext_caller_constraint hc)
     (liftContext_caller_frozen Γ Ξ σ) hgroup hw hl he
 
+/-- A lifetime whose image is frozen in the lifted context is frozen in the callee: the
+    images of the callee's non-signature lifetimes avoid the caller and the lifetime arguments,
+    and `σ` is injective off the signature. -/
+theorem liftContext_frozen_reflect {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env}
+    (hσ : ∀ (i : Nat) β, f_d.lifetimes[i]? = some β → αs[i]? = some (σ.applyLft β))
+    (hfresh : SubstFresh σ f_d Γ αs τs Ω_r)
+    (hsig : ∀ β ∈ f_d.lifetimes, β ∈ Ξ.frozen) {z : Lifetime}
+    (hz : σ.applyLft z ∈ (liftContext Γ Ξ σ.applyLft).frozen) : z ∈ Ξ.frozen := by
+  by_cases hzs : z ∈ f_d.lifetimes
+  · exact hsig z hzs
+  · have hnz := hfresh.2 z hzs
+    simp only [liftContext, BC.LftCtx.substLifetimes, Finset.mem_union, Finset.mem_image] at hz
+    rcases hz with hc | ⟨w, hw, he⟩
+    · exact absurd hc hnz.1
+    · by_cases hws : w ∈ f_d.lifetimes
+      · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hws
+        have hm := List.mem_of_getElem? (hσ i f_d.lifetimes[i] (List.getElem?_eq_getElem hi))
+        exact absurd (he ▸ hm) hnz.2.1
+      · exact (hfresh.1 z w hzs hws he.symm) ▸ hw
+
+/-- Orderings of the callee from a live lifetime hold, renamed, in the lifted context. -/
+theorem liftContext_le_of_source {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx}
+    {σ : Lifetime → Lifetime} {a b : Option Lifetime} (h : BC.LftLe Ξ a b) :
+    ∀ x, a = some x → BC.LftLive Ξ x →
+      ∃ y, b = some y ∧ BC.LftLe (liftContext Γ Ξ σ) (some (σ x)) (some (σ y)) := by
+  induction h with
+  | refl heq =>
+      intro x hx _
+      exact ⟨x, heq ▸ hx, .refl rfl⟩
+  | assum hc =>
+      intro x hx _
+      cases hx
+      exact ⟨_, rfl, liftContext_source_constraint hc⟩
+  | trans h₁ _ ih₁ ih₂ =>
+      intro x hx hl
+      obtain ⟨y, rfl, hy⟩ := ih₁ x hx hl
+      obtain ⟨y', hy', hyl⟩ := h₁.live_right x hx hl
+      cases hy'
+      obtain ⟨z, rfl, hz⟩ := ih₂ y rfl hyl
+      exact ⟨z, rfl, .trans hy hz⟩
+  | deadLe hd =>
+      intro x hx hl
+      subst hx
+      cases hd with
+      | mem hn => exact absurd hl hn
+
+/-- **Lifting a callee context widening creates no ordering between frozen lifetimes.** Let
+    `M` be a context whose stored constraints are caller constraints or images of constraints of
+    a callee context `Ξ_f`, with every lifetime frozen in the lifted `Ξ` live. If `Ξ_f` derives no
+    new ordering between lifetimes frozen in `Ξ`, then `M` derives no new ordering between
+    lifetimes frozen in the lifted `Ξ`. In the lifted context every caller-live lifetime is
+    frozen; a new ordering would cross the lifted callee constraints between images of frozen
+    callee lifetimes, i.e. come from a new ordering between frozen lifetimes of the callee. -/
+theorem liftContext_frozenOrder {Γ : LLBCA.LftCtx} {Ξ Ξ_f : BC.LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value} {Ω_r : Env}
+    (hσ : ∀ (i : Nat) β, f_d.lifetimes[i]? = some β → αs[i]? = some (σ.applyLft β))
+    (hfresh : SubstFresh σ f_d Γ αs τs Ω_r)
+    (hsig : ∀ β ∈ f_d.lifetimes, β ∈ Ξ.frozen)
+    (hfrozen : ∀ γ ∈ Ξ.frozen, ∀ γ' ∈ Ξ.frozen,
+      BC.LftLe Ξ_f (some γ) (some γ') → BC.LftLe Ξ (some γ) (some γ'))
+    {M : BC.LftCtx} (hMlive : (liftContext Γ Ξ σ.applyLft).frozen ⊆ M.live)
+    (hM : ∀ c ∈ M.constraints, c ∈ Γ.constraints ∨
+      ∃ c' ∈ Ξ_f.constraints, c = ⟨σ.applyLft c'.shorter, σ.applyLft c'.longer⟩) :
+    ∀ γ ∈ (liftContext Γ Ξ σ.applyLft).frozen, ∀ γ' ∈ (liftContext Γ Ξ σ.applyLft).frozen,
+      BC.LftLe M (some γ) (some γ') →
+        BC.LftLe (liftContext Γ Ξ σ.applyLft) (some γ) (some γ') := by
+  intro γ hγ γ' hγ' hle
+  -- `Inv x`: either `x` is frozen and above `γ`, or `x` is the image of a callee lifetime `z`
+  -- off the signature, above (in `Ξ_f`) a frozen `p` whose image is above `γ`.
+  let L := liftContext Γ Ξ σ.applyLft
+  let Inv : Lifetime → Prop := fun x =>
+    (x ∈ L.frozen ∧ BC.LftLe L (some γ) (some x)) ∨
+    (x ∉ L.frozen ∧ ∃ p ∈ Ξ.frozen, ∃ z, z ∉ f_d.lifetimes ∧ σ.applyLft z = x ∧
+      BC.LftLe L (some γ) (some (σ.applyLft p)) ∧ BC.LftLe Ξ_f (some p) (some z))
+  have hsigL : ∀ z ∈ f_d.lifetimes, σ.applyLft z ∈ L.frozen := fun z hz =>
+    Finset.mem_union_right _ (Finset.mem_image.mpr ⟨z, hsig z hz, rfl⟩)
+  -- One lifted callee edge `σ c`, `c ∈ Ξ_f`, preserves `Inv`.
+  have hcallee : ∀ c ∈ Ξ_f.constraints, Inv (σ.applyLft c.shorter) →
+      Inv (σ.applyLft c.longer) := by
+    intro c hc hinv
+    obtain ⟨p, hp, hpγ, hps⟩ : ∃ p ∈ Ξ.frozen, BC.LftLe L (some γ) (some (σ.applyLft p)) ∧
+        BC.LftLe Ξ_f (some p) (some c.shorter) := by
+      rcases hinv with ⟨hfr, hle⟩ | ⟨_, p, hp, z, hzs, hz, hpγ, hpz⟩
+      · exact ⟨c.shorter, liftContext_frozen_reflect hσ hfresh hsig hfr, hle, .refl rfl⟩
+      · have hzc : z = c.shorter := by
+          by_cases hcs : c.shorter ∈ f_d.lifetimes
+          · obtain ⟨i, hi, he⟩ := List.mem_iff_getElem.mp hcs
+            have hm := List.mem_of_getElem?
+              (hσ i f_d.lifetimes[i] (List.getElem?_eq_getElem hi))
+            rw [he, ← hz] at hm
+            exact absurd hm (hfresh.2 z hzs).2.1
+          · exact hfresh.1 z c.shorter hzs hcs hz
+        exact ⟨p, hp, hpγ, hzc ▸ hpz⟩
+    have hpl : BC.LftLe Ξ_f (some p) (some c.longer) := .trans hps (.assum hc)
+    by_cases hv : σ.applyLft c.longer ∈ L.frozen
+    · have hcf := liftContext_frozen_reflect hσ hfresh hsig hv
+      obtain ⟨y, hy, hσle⟩ := liftContext_le_of_source (Γ := Γ) (σ := σ.applyLft)
+        (hfrozen p hp c.longer hcf hpl) p rfl (Ξ.frozenLive hp)
+      cases hy
+      exact Or.inl ⟨hv, .trans hpγ hσle⟩
+    · exact Or.inr ⟨hv, p, hp, c.longer, fun hs => hv (hsigL _ hs), rfl, hpγ, hpl⟩
+  -- One stored edge of `M` preserves `Inv`.
+  have hstep : ∀ u v, (⟨u, v⟩ : BC.LftConstraint) ∈ M.constraints → Inv u → Inv v := by
+    intro u v huv hinv
+    rcases hM _ huv with hc | ⟨c, hc, he⟩
+    · have hv : v ∈ Γ.live := (Γ.liveValid _ hc).2
+      rcases hinv with ⟨_, hle⟩ | ⟨_, _, _, z, hzs, hz, _, _⟩
+      · exact Or.inl ⟨Finset.mem_union_left _ hv,
+          .trans hle (liftContext_caller_constraint (Ξ := Ξ) (σ := σ.applyLft) hc)⟩
+      · exact absurd (hz ▸ (Γ.liveValid _ hc).1) (hfresh.2 z hzs).1
+    · simp only [BC.LftConstraint.mk.injEq] at he
+      obtain ⟨rfl, rfl⟩ := he
+      exact hcallee c hc hinv
+  -- `Inv` propagates along every derivable ordering of `M` from a live lifetime.
+  have hprop : ∀ {a b : Option Lifetime}, BC.LftLe M a b →
+      ∀ x, a = some x → x ∈ M.live → Inv x → ∃ y, b = some y ∧ Inv y := by
+    intro a b h
+    induction h with
+    | refl heq =>
+        intro x hx _ hinv
+        exact ⟨x, heq ▸ hx, hinv⟩
+    | assum hc =>
+        intro x hx _ hinv
+        cases hx
+        exact ⟨_, rfl, hstep _ _ hc hinv⟩
+    | trans h₁ _ ih₁ ih₂ =>
+        intro x hx hl hinv
+        obtain ⟨y, rfl, hy⟩ := ih₁ x hx hl hinv
+        obtain ⟨y', hy', hyl⟩ := h₁.live_right x hx hl
+        cases hy'
+        exact ih₂ y rfl hyl hy
+    | deadLe hd =>
+        intro x hx hl _
+        subst hx
+        cases hd with
+        | mem hn => exact absurd hl hn
+  obtain ⟨y, hy, hinv⟩ := hprop hle γ rfl (hMlive hγ) (Or.inl ⟨hγ, .refl rfl⟩)
+  cases hy
+  rcases hinv with ⟨_, hle'⟩ | ⟨hn, _⟩
+  · exact hle'
+  · exact absurd hγ' hn
+
 end BorrowCheck.LLBCA.Call
 
 end
