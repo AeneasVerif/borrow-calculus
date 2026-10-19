@@ -4,6 +4,8 @@ public import BorrowCheck.BC.Callable
 public import BorrowCheck.BC.Proofs.FnPtrOpen
 public import BorrowCheck.BC.Proofs.HR.Open
 public import BorrowCheck.LLBCA.Subtyping
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedMeta
+public import BorrowCheck.BC.Proofs.Ghost.GhostCtx
 
 @[expose] public section
 
@@ -39,6 +41,12 @@ main:
   `Eval-CallPtr-Body-*` for the argument `x` are jointly unsatisfiable, whatever
   supertype of `V` the pre-call reorganization gives to `x`
   (`LLBCA.e9.callPtrBody_premises_fail`).
+
+Since the ghost design, the rules type the arguments in the mixed typing `⊢_G` (`HasTypeMixed`,
+at the rule's `G`), whose function-pointer comparisons are read in `kill(Γ₀, G)`. The
+obstruction is restated for it: it holds whenever `σ('a)` is live in `kill(Γ₀, G)`
+(`LLBCA.e9.callPtrBody_premises_fail`); at `G = ∅` this is the original statement
+(`LLBCA.e9.callPtrBody_premises_fail_noGhost`).
 
 Not imported by any aggregator (a test). -/
 
@@ -263,24 +271,42 @@ def e9.decl : BC.FunDecl where
   lifetimeConstraints := []
   callable := []
 
-/-- **E9: `Eval-CallPtr-Body-Return` / `Eval-CallPtr-Body-Stop` cannot fire.**
-    Their premises for the lifetime parameter (`σ('a)` live in `Γ₀`) and for the
-    argument `x` (`has_type(Γ₀, υ₀, S_x[σ])`) are jointly unsatisfiable when the
-    value of `x` has the visible type `V` or any supertype of it (as the pre-call
-    reorganization may give it), whereas BC accepts the call (`BC.e9.ptrSubtype`,
-    `BC.e9.argSubtype`, `BC.e9.callable`). -/
-theorem e9.callPtrBody_premises_fail {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    {σ : BC.Subst} {υs : Nat → Value}
-    (hlive : ∀ (i : Nat) α, e9.decl.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α))
-    (hV : BC.Subtype D Δ.toBC Γ₀ ∅ BC.e9.V (υs 0).toBC)
+/-- **E9: `Eval-CallPtr-Body-Return` / `Eval-CallPtr-Body-Stop` cannot fire with a
+    lifetime parameter instantiated by a lifetime live in the typing context.**
+    The rules type their arguments in the mixed typing `⊢_G` (`HasTypeMixed`, at the rule's
+    `G`), whose function-pointer comparisons are BC's in `kill(Γ₀, G)`. Their premise for
+    the argument `x` (`⊢_G υ₀ ≤ S_x[σ]`) is unsatisfiable as soon as `σ('a)` is live in
+    `kill(Γ₀, G)`, when the value of `x` has the visible type `V` or any supertype of it
+    in `Γ₀` (as the pre-call reorganization may give it), whereas BC accepts the call
+    (`BC.e9.ptrSubtype`, `BC.e9.argSubtype`, `BC.e9.callable`). So `σ('a)` must be dead
+    in the typing context: a ghost of `G` (or below one). -/
+theorem e9.callPtrBody_premises_fail {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx}
+    {G : Finset BC.Lifetime} {σ : BC.Subst} {υs : Nat → Value}
+    (hlive : ∀ (i : Nat) α, e9.decl.lifetimes[i]? = some α →
+      BC.LftLive (Γ₀.toLftCtx.killSet G) (σ.applyLft α))
+    (hV : BC.Subtype D Δ.toBC Γ₀.toLftCtx ∅ BC.e9.V (υs 0).toBC)
     (htype : ∀ k < e9.decl.inputs.length, ∀ x τ, e9.decl.inputs[k]? = some (x, τ) →
-      HasType D Δ Γ₀ ∅ (υs k) (τ.subst σ)) :
+      HasTypeMixed D Δ Γ₀ G ∅ (υs k) (τ.subst σ)) :
     False := by
   have hl := hlive 0 ⟨"a"⟩ rfl
   have ht := htype 0 (by simp [e9.decl]) "x" _ rfl
-  simp only [HasType, BC.Value.subst, BC.Subst.shift, List.map, Option.map,
+  simp only [HasTypeMixed, BC.Value.subst, BC.Subst.shift, List.map, Option.map,
     BC.LftVar.rename] at ht
-  exact BC.e9.no_live_instance D Δ.toBC Γ₀ ∅ hl (.transRule hV ht)
+  have hV' := BC.Subtype.mono (BC.Ctx.Le.flat Γ₀.toLftCtx G) hV
+  exact BC.e9.no_live_instance D Δ.toBC _ ∅ hl (.transRule hV' ht.toKill)
+
+/-- **E9 without ghosts** (the meaning of the original test, against the rules before the
+    ghost design): at `G = ∅` the typing context is `Γ₀` itself, and every live
+    instantiation fails. -/
+theorem e9.callPtrBody_premises_fail_noGhost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : LftCtx}
+    {σ : BC.Subst} {υs : Nat → Value}
+    (hlive : ∀ (i : Nat) α, e9.decl.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α))
+    (hV : BC.Subtype D Δ.toBC Γ₀.toLftCtx ∅ BC.e9.V (υs 0).toBC)
+    (htype : ∀ k < e9.decl.inputs.length, ∀ x τ, e9.decl.inputs[k]? = some (x, τ) →
+      HasTypeMixed D Δ Γ₀ ∅ ∅ (υs k) (τ.subst σ)) :
+    False :=
+  e9.callPtrBody_premises_fail
+    (fun i α h => BC.LftLive.killSet_iff.mpr ⟨hlive i α h, by simp⟩) hV htype
 
 end BorrowCheck.LLBCA
 

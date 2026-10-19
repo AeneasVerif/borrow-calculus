@@ -153,6 +153,8 @@ We give the rules for statement evaluation below.
       name: [Eval-Loop],
       $#jlftctxle($Gamma$, $Gamma_f$)
         quad #jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega_f$)$,
+      $forall gamma thin gamma' in Gamma.#kw("frozen"), thin
+        #jlftle($Gamma_f$, $gamma$, $gamma'$) arrow.r.double #jlftle($Gamma$, $gamma$, $gamma'$)$,
       $#jallvalid($Gamma_f$, $Omega_f$)$,
       $#jevalblock($cal(D)$, $Delta$, $Gamma_f$, $Omega_f$, $b$, $#kw("Out")$)$,
       $forall #ostate($r'$, $Gamma'$, $Omega'$) in #kw("Out"), thin
@@ -258,8 +260,10 @@ types to be callable (@sec-callable).
 #link(<fig-statement-eval>)[_Eval-Loop_] is checked against a *fixed point*
 $(Gamma_f, Omega_f)$: the entry state must be included in it
 ($#jlftctxle($Gamma$, $Gamma_f$)$ and
-$#jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega_f$)$), the body is
-evaluated from it, and every way the body loops back --- that is, every
+$#jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega_f$)$), and it must not derive
+any new ordering between lifetimes frozen in $Gamma$ (as for _Reorg-AddConstraint_,
+@sec-reorganization); the body is evaluated from the fixed point, and every way the
+body loops back --- that is, every
 $#rcontinue($0$)$ outcome --- must land back inside it.
 Every evaluation of the body must finish with an explicit #kw("break"), #kw("continue"), #ereturn or #eabort;
 evaluating to #runit is not permitted.

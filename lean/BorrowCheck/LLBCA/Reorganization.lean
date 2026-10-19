@@ -817,6 +817,8 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | addConstraint : ∀ {α β : Lifetime},
       (hα : LftLive Γ α) →
       (hβ : LftLive Γ β) →
+      (hfrozen : ∀ γ ∈ Γ.frozen, ∀ γ' ∈ Γ.frozen,
+        BC.LftLe (Γ.addConstraint ⟨α, β⟩) (some γ) (some γ') → BC.LftLe Γ (some γ) (some γ')) →
       Γ' = Γ.addConstraint ⟨α, β⟩ →
       Ω' = Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'

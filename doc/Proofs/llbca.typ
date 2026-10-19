@@ -4470,6 +4470,8 @@ while preserving binders, frames and loan identifiers.
     $ #nrule(
       name: [Reorg-AddConstraint],
       $Gamma tack.r alpha quad Gamma tack.r beta$,
+      $forall gamma thin gamma' in Gamma.#kw("frozen"), thin
+        #jlftle($Gamma union {alpha <= beta}$, $gamma$, $gamma'$) arrow.r.double #jlftle($Gamma$, $gamma$, $gamma'$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma union {alpha <= beta}$, $Omega$)$,
     ) $,
     $ #nrule(
@@ -6393,6 +6395,8 @@ $gamma$, which removes it from the ghosts).
       name: [Eval-Loop-Continue],
       $#jlftctxle($Gamma$, $Gamma_1$)
         quad #jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega_1$)$,
+      $forall gamma thin gamma' in Gamma.#kw("frozen"), thin
+        #jlftle($Gamma_1$, $gamma$, $gamma'$) arrow.r.double #jlftle($Gamma$, $gamma$, $gamma'$)$,
       $#jallvalid($Gamma_1$, $Omega_1$)$,
       $#jevalblockfuel($cal(D)$, $Delta$, $Gamma_1$, $Omega_1$, $n$, $b$,
         $#ostate($#rcontinue($0$)$, $Gamma'$, $Omega'$)$)$,
@@ -6406,6 +6410,8 @@ $gamma$, which removes it from the ghosts).
       name: [Eval-Loop-Exit],
       $#jlftctxle($Gamma$, $Gamma_1$)
         quad #jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega_1$)$,
+      $forall gamma thin gamma' in Gamma.#kw("frozen"), thin
+        #jlftle($Gamma_1$, $gamma$, $gamma'$) arrow.r.double #jlftle($Gamma$, $gamma$, $gamma'$)$,
       $#jallvalid($Gamma_1$, $Omega_1$)$,
       $#jevalblockfuel($cal(D)$, $Delta$, $Gamma_1$, $Omega_1$, $n$, $b$, $o$)
         quad #olift($o$) = o'$,

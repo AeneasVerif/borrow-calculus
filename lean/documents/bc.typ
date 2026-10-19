@@ -1550,7 +1550,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Eval-Loop],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftctxle($Gamma$, $Gamma_(f)$) quad #jsubenv($D$, $Delta$, $Gamma$, $Omega$, $Omega_(f)$) quad #jallvalid($Gamma_(f)$, $Omega_(f)$) quad #jevalblock($D$, $Delta$, $Gamma_(f)$, $Omega_(f)$, $b$, $"Out"_(b)$)$, $forall o in "Out"_(b), forall r, forall Gamma', forall Omega', o = #ostate($r$, $Gamma'$, $Omega'$) arrow.r.double r != #runit$, $forall o in "Out"_(b), forall Gamma', forall Omega', o = #ostate($#rcontinue($0$)$, $Gamma'$, $Omega'$) arrow.r.double #jlftctxle($Gamma'$, $Gamma_(f)$) and #jsubenv($D$, $Delta$, $Gamma'$, $Omega'$, $Omega_(f)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftctxle($Gamma$, $Gamma_(f)$) quad #jsubenv($D$, $Delta$, $Gamma$, $Omega$, $Omega_(f)$)$, $forall gamma in Gamma."frozen", forall gamma' in Gamma."frozen", #jlftle($Gamma_(f)$, $gamma$, $gamma'$) arrow.r.double #jlftle($Gamma$, $gamma$, $gamma'$) quad #jallvalid($Gamma_(f)$, $Omega_(f)$)$, $#jevalblock($D$, $Delta$, $Gamma_(f)$, $Omega_(f)$, $b$, $"Out"_(b)$) quad forall o in "Out"_(b), forall r, forall Gamma', forall Omega', o = #ostate($r$, $Gamma'$, $Omega'$) arrow.r.double r != #runit$, $forall o in "Out"_(b), forall Gamma', forall Omega', o = #ostate($#rcontinue($0$)$, $Gamma'$, $Omega'$) arrow.r.double #jlftctxle($Gamma'$, $Gamma_(f)$) and #jsubenv($D$, $Delta$, $Gamma'$, $Omega'$, $Omega_(f)$)$),
       $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#eloop($b$)$, ${o' | exists o, o in "Out"_(b) and #olift($o$) = o'}$)$,
     ) $)
   #v(1.4em)
@@ -2341,11 +2341,18 @@
       $#pfresh($Gamma$, $alpha$)$,
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $#laddlive($Gamma$, $alpha$)$, $Omega$)$,
     ) $,
-    $ #nrule(
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
       name: [Reorg-AddConstraint],
-      $#jlftlive($Gamma$, $alpha$) quad #jlftlive($Gamma$, $beta$)$,
+      $#jlftlive($Gamma$, $alpha$) quad #jlftlive($Gamma$, $beta$) quad forall gamma in Gamma."frozen", forall gamma' in Gamma."frozen", #jlftle($#laddconstraint($Gamma$, $#lconstr($alpha$, $beta$)$)$, $gamma$, $gamma'$) arrow.r.double #jlftle($Gamma$, $gamma$, $gamma'$)$,
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $#laddconstraint($Gamma$, $#lconstr($alpha$, $beta$)$)$, $Omega$)$,
-    ) $,
+    ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
     $ #nrule(
       name: [Reorg-CollapseLifetimes],
       grid(columns: 1, align: center, row-gutter: 0.5em, $sigma \(alpha\) = beta quad #jlftEq($Gamma$, $alpha$, $beta$) quad alpha in.not Gamma."frozen"$, $forall alpha', alpha' != alpha arrow.r.double sigma \(alpha'\) = alpha'$),
@@ -6197,16 +6204,24 @@
       $$,
       $#jevalstmtfuel($D$, $Delta$, $Gamma$, $Omega$, $0$, $#eloop($b$)$, $#ooutoffuel$)$,
     ) $,
-    $ #nrule(
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
       name: [Eval-Loop-Continue],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftctxle($Gamma$, $Gamma_(1)$) quad #jsubenv($D$, $Delta$, $Gamma$, $Omega$, $Omega_(1)$) quad #jallvalid($Gamma_(1)$, $Omega_(1)$)$, $#jevalblockfuel($D$, $Delta$, $Gamma_(1)$, $Omega_(1)$, $n'$, $b$, $#ostate($#rcontinue($0$)$, $Gamma'$, $Omega'$)$)$, $#jevalstmtfuel($D$, $Delta$, $Gamma'$, $Omega'$, $n'$, $#eloop($b$)$, $o$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftctxle($Gamma$, $Gamma_(1)$) quad #jsubenv($D$, $Delta$, $Gamma$, $Omega$, $Omega_(1)$)$, $forall gamma in Gamma."frozen", forall gamma' in Gamma."frozen", #jlftle($Gamma_(1)$, $gamma$, $gamma'$) arrow.r.double #jlftle($Gamma$, $gamma$, $gamma'$) quad #jallvalid($Gamma_(1)$, $Omega_(1)$)$, $#jevalblockfuel($D$, $Delta$, $Gamma_(1)$, $Omega_(1)$, $n'$, $b$, $#ostate($#rcontinue($0$)$, $Gamma'$, $Omega'$)$) quad #jevalstmtfuel($D$, $Delta$, $Gamma'$, $Omega'$, $n'$, $#eloop($b$)$, $o$)$),
       $#jevalstmtfuel($D$, $Delta$, $Gamma$, $Omega$, $n' + 1$, $#eloop($b$)$, $o$)$,
-    ) $,
-    $ #nrule(
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
       name: [Eval-Loop-Exit],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftctxle($Gamma$, $Gamma_(1)$) quad #jsubenv($D$, $Delta$, $Gamma$, $Omega$, $Omega_(1)$) quad #jallvalid($Gamma_(1)$, $Omega_(1)$)$, $#jevalblockfuel($D$, $Delta$, $Gamma_(1)$, $Omega_(1)$, $n'$, $b$, $o$) quad #olift($o$) = o'$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftctxle($Gamma$, $Gamma_(1)$) quad #jsubenv($D$, $Delta$, $Gamma$, $Omega$, $Omega_(1)$)$, $forall gamma in Gamma."frozen", forall gamma' in Gamma."frozen", #jlftle($Gamma_(1)$, $gamma$, $gamma'$) arrow.r.double #jlftle($Gamma$, $gamma$, $gamma'$) quad #jallvalid($Gamma_(1)$, $Omega_(1)$)$, $#jevalblockfuel($D$, $Delta$, $Gamma_(1)$, $Omega_(1)$, $n'$, $b$, $o$) quad #olift($o$) = o'$),
       $#jevalstmtfuel($D$, $Delta$, $Gamma$, $Omega$, $n' + 1$, $#eloop($b$)$, $o'$)$,
-    ) $,
+    ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
     $ #nrule(
       name: [Eval-Call-OutOfFuel],
       $$,
@@ -6632,11 +6647,18 @@
       $#pfresh($Gamma$, $alpha$)$,
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $#laddghost($Gamma$, $alpha$)$, $Omega$)$,
     ) $,
-    $ #nrule(
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
       name: [Reorg-AddConstraint],
-      $#jlftlive($Gamma$, $alpha$) quad #jlftlive($Gamma$, $beta$)$,
+      $#jlftlive($Gamma$, $alpha$) quad #jlftlive($Gamma$, $beta$) quad forall gamma in Gamma."frozen", forall gamma' in Gamma."frozen", #jlftle($#laddconstraint($Gamma$, $#lconstr($alpha$, $beta$)$)$, $gamma$, $gamma'$) arrow.r.double #jlftle($Gamma$, $gamma$, $gamma'$)$,
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $#laddconstraint($Gamma$, $#lconstr($alpha$, $beta$)$)$, $Omega$)$,
-    ) $,
+    ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
     $ #nrule(
       name: [Reorg-CollapseLifetimes],
       grid(columns: 1, align: center, row-gutter: 0.5em, $sigma \(alpha\) = beta quad #jlftEq($Gamma$, $alpha$, $beta$) quad alpha in.not Gamma."frozen"$, $forall alpha', alpha' != alpha arrow.r.double sigma \(alpha'\) = alpha'$),

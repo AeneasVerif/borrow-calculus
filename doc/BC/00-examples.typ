@@ -1191,7 +1191,7 @@ fn new() -> S {
 
 == Borrow-checking a function
 
-When borrow-checking a function we evaluate the function body starting with an environment given by the signature inputs and check that: 1. we do not get stuck, 2. upon reaching a return, the lifetime constraints in the environment are implied by the lifetime constraints of the signature. Also, we mark all signature lifetimes as frozen for the duration of the function scope (a frozen lifetime can not be ended).
+When borrow-checking a function we evaluate the function body starting with an environment given by the signature inputs and check that: 1. we do not get stuck, 2. upon reaching a return, the lifetime constraints in the environment are implied by the lifetime constraints of the signature. Moreover, the body may never assume an ordering between signature lifetimes that the signature does not imply. Also, we mark all signature lifetimes as frozen for the duration of the function scope (a frozen lifetime can not be ended).
 
 *Example:* lifetime $alpha$ doesn't live long enough
 
@@ -1204,15 +1204,11 @@ fn id<'a, 'b, T>(x : &'a mut T) -> &'b mut T {
   // x  -> bot
   // out -> &'a mut T
 
-  // We reorganize the context to turn 'a into 'b.
-  // We are only allowed to do so if 'b <= 'a, so we add the constraint
-  // to the lifetime context.
-  // We end up with:
-  // frozen('a), frozen('b), 'b <= 'a
-  // out -> &'b mut T
-  //
-  // The lifetime constraint 'b <= 'a is not implied by the constraints of the
-  // function signature (there are none): we have a borrow checking error.
+  // To return `out`, we would need to reorganize the context to turn 'a
+  // into 'b, which requires 'b <= 'a. Both lifetimes are frozen, and the
+  // constraints of the function signature (there are none) do not imply
+  // 'b <= 'a: we are not allowed to assume it, and we have a borrow
+  // checking error.
   return;
 }
 ```

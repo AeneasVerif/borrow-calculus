@@ -164,6 +164,8 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       s = .loop b →
       Γ.Le Γ_f →
       EnvSubtype D Δ Γ Ω Ω_f →
+      (∀ γ ∈ Γ.frozen, ∀ γ' ∈ Γ.frozen, LftLe Γ_f (some γ) (some γ') →
+        LftLe Γ (some γ) (some γ')) →
       Env.AllValidLifetimes Γ_f Ω_f →
       EvalBlock D Δ Γ_f Ω_f b Out_b →
       (∀ o ∈ Out_b, ∀ r Γ' Ω', o = .state r Γ' Ω' → r ≠ .unit) →

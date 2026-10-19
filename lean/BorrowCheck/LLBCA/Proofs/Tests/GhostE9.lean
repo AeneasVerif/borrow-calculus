@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Tests.CallPtrDeadLifetimeArg
 public import BorrowCheck.LLBCA.Proofs.FnPtrFresh
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedFresh
 
 @[expose] public section
 
@@ -14,9 +15,10 @@ parameter is instantiated with `σ('a) = γ`. Then
 
 * the liveness premise of `Eval-CallPtr-Body-*` (`Γ₀ ⊢ σ('a)` live) holds in the *machine*
   context `Γ₀` (`ghost.e9_param_live`); the BC replay of the callee sees `γ` live and frozen;
-* the argument premise `has_type(Γ₀♭, x, S_x[γ])`, checked in the *typing* context
-  `Γ₀♭ = kill(Γ₀, {γ})`, holds for every argument whose BC type is below `V` in the caller's
+* the argument premise `⊢_ghost x ≤ S_x[γ]` (the mixed typing `HasTypeGhost`, whose
+  function-pointer comparisons are checked in the *typing* context `Γ₀♭ = kill(Γ₀, {γ})`), holds for every argument whose BC type is below `V` in the caller's
   context `Γ` (`ghost.e9_arg_hasType`), where E9's current premise `has_type(Γ₀, x, S_x[λ])`
+  (more generally, the premise at any `G` for which `σ('a)` stays live in `kill(Γ₀, G)`)
   is unsatisfiable for every live `λ` (`e9.callPtrBody_premises_fail`);
 * the ghost is invisible to the typing of the caller: `Γ ≤ Γ₀♭` (`ghost.e9_ctx_le`).
 
@@ -77,27 +79,39 @@ theorem ghost.e9_param_live {Γ : BC.LftCtx} {γ : Lifetime} {σ : BC.Subst}
     rw [hσ]
     exact Finset.mem_insert_self _ _
 
-/-- **E9 under ghosts: the argument premise holds** in the typing context `Γ₀♭`, for every
-    argument `υ` whose BC type is below the visible input `V` in the caller's context (as
-    BC `Eval-CallPtr` guarantees, possibly after the pre-call reorganization). -/
-theorem ghost.e9_arg_hasType {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {γ : Lifetime} {σ : BC.Subst} (hγ : γ ∉ Γ.live) (hσ : σ.applyLft ⟨"a"⟩ = γ)
-    {υs : Nat → Value} (hV : BC.Subtype D Δ.toBC Γ ∅ (υs 0).toBC BC.e9.V) :
+/-- **E9 under ghosts: the argument premise holds** in the mixed typing `⊢_ghost` of
+    `Eval-CallPtr-Body-*` (`HasTypeGhost`, whose function-pointer comparisons are read in
+    `Γ₀^ghost = kill(Γ₀, {γ})`), for every argument `υ` whose BC type is below the visible
+    input `V` in the caller's context `Γ` (as BC `Eval-CallPtr` guarantees, possibly after
+    the pre-call reorganization). `Γ₀` is the machine context `Γ_γ` of the call, with the
+    ghost `γ`; `γ` is fresh, so it does not occur in the argument's type. -/
+theorem ghost.e9_arg_hasType {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Γ₀ : LftCtx}
+    {γ : Lifetime} {σ : BC.Subst} (hγ : γ ∉ Γ.live)
+    (hΓ₀ : Γ₀.toLftCtx = Γ.freshBelow γ) (hG : Γ₀.ghosts = {γ})
+    (hσ : σ.applyLft ⟨"a"⟩ = γ)
+    {υs : Nat → Value} (hV : BC.Subtype D Δ.toBC Γ ∅ (υs 0).toBC BC.e9.V)
+    (hγυ : γ ∉ (υs 0).toBC.allLifetimes) :
     ∀ k < e9.decl.inputs.length, ∀ x τ, e9.decl.inputs[k]? = some (x, τ) →
-      HasType D Δ ((Γ.freshBelow γ).killSet {γ}) ∅ (υs k) (τ.subst σ) := by
+      HasTypeGhost D Δ Γ₀ ∅ (υs k) (τ.subst σ) := by
   intro k hk x τ h
   match k, hk with
   | 0, _ =>
     simp only [e9.decl, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨-, rfl⟩ := h
-    simp only [HasType, BC.Value.subst, BC.Subst.shift, List.map, Option.map,
-      BC.LftVar.rename]
-    have hdead : γ ∉ ((Γ.freshBelow γ).killSet {γ}).live := fun h =>
-      (BC.LftDead.killSet_mem (Γ.freshBelow γ) (Finset.mem_singleton_self γ)).not_live h
-    have := BC.ghost.e9_argSubtype D Δ.toBC _ ∅ hdead
+    simp only [HasTypeGhost, hG, HasTypeMixed, BC.Value.subst, BC.Subst.shift, List.map,
+      Option.map, BC.LftVar.rename]
     have hσ' : σ.lft ⟨"a"⟩ = γ := hσ
     rw [hσ']
-    exact .transRule (BC.Subtype.mono (BC.ghost.e9_ctx_le hγ) hV) this
+    have hdead : γ ∉ (Γ₀.toLftCtx.killSet {γ}).live := fun h =>
+      (BC.LftDead.killSet_mem Γ₀.toLftCtx (Finset.mem_singleton_self γ)).not_live h
+    have h₁ : SubtypeMixed D Δ Γ₀ {γ} ∅ (υs 0).toBC BC.e9.V :=
+      (SubtypeMixed.of_bc (Γ := LftCtx.ofBC Γ) (G := ∅) hV).freshBelow hΓ₀
+        (Finset.empty_subset _) hγ hγυ
+        (by simp [BC.Value.allLifetimes, BC.LftVarConstraint.lifetimes])
+        (by simp [BC.LftSet.lifetimes])
+    have h₂ : SubtypeMixed D Δ Γ₀ {γ} ∅ BC.e9.V (BC.e9.arg (some (.free γ))) :=
+      .fnPtr rfl rfl (BC.ghost.e9_argSubtype D Δ.toBC _ ∅ hdead)
+    exact .transRule h₁ h₂
 
 end BorrowCheck.LLBCA
 

@@ -351,6 +351,8 @@ to every type in the environment.
     $ #nrule(
       name: [Reorg-AddConstraint],
       $Gamma tack.r alpha quad Gamma tack.r beta$,
+      $forall gamma thin gamma' in Gamma.#kw("frozen"), thin
+        #jlftle($Gamma union {alpha <= beta}$, $gamma$, $gamma'$) arrow.r.double #jlftle($Gamma$, $gamma$, $gamma'$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma union {alpha <= beta}$, $Omega$)$,
     ) $,
     $ #nrule(
@@ -411,6 +413,58 @@ to every type in the environment.
   ),
   caption: [Reorganization rules],
 )
+
+The last premise of _Reorg-AddConstraint_ forbids deriving a new ordering between
+lifetimes which are frozen in $Gamma$. At the entry of a function body, the frozen
+lifetimes are exactly the lifetime parameters of its signature, and the body may not
+assume any constraints between them beyond what the signature implies.
+Note that we used to check that no extra constraints had been added only when
+reaching a #return, but this is unsound in the presence of function pointers.
+See counter-example below.
+
+#info[
+Why we need to check the constraints between frozen lifetimes at every step:
+
+```rust
+fn k<'c>(r: &'c u32) -> &'c u32 {
+  return r
+}
+
+fn g<'m>(z: for<1> fn(&⟨0,0⟩ u32) -> &'m u32) {
+  u := new 0;
+  b := &*u;                         // shared loan inside the box, at a fresh λ
+  // u -> Box (shared_loan λ u32)
+  // b -> &λ u32
+  r := z⟨λ⟩(move b);                // BC: r : &'m u32   (z is lifetime-polymorphic in its input)
+  // r -> &'m u32
+
+  end λ;                            // r's type does not mention λ
+  // u -> Box u32
+  // b -> &empty u32
+  // r -> &'m u32
+
+  free u;                           // allowed, no loan left on u
+  v := *r;                          // r : &'m, 'm live → accepted
+  
+  abort
+}
+
+fn f<'a, 'b>(x: fn(for<1> fn(&'a u32) -> &'b u32)) {
+  Reorg-AddConstraint 'b ≤ 'a;            // allowed: both live (frozen), only liveness is checked
+  w := fnptr(k, 1, ['a], []);             // w : for<1> fn(&'a u32) -> &'a u32
+  x⟨⟩(move w);                            // w ≤ for<1> fn(&'a u32) -> &'b u32  (covariant output, 'b ≤ 'a)
+  abort                                   // return check Γ' ⊑ Γ_(f_d) never reached
+}
+
+fn main() {
+  p := fnptr(f, 0, [a₀, l], []);          // p : fn(fn(for<1> fn(&a₀ u32) -> &l u32))
+  end a₀;                                 // p : fn(fn(for<1> fn(&∅ u32) -> &l u32))
+  p ≤ fn(fn(for<1> fn(&⟨0,0⟩ u32) -> &l u32));   // Reorg-Subtype: ∅ ≤ β (Lft-Dead-Le)
+  x := fnptr(g, 0, [l], []);              // x : fn(for<1> fn(&⟨0,0⟩ u32) -> &l u32)
+  p⟨⟩(move x)                             // calls f with g as its argument
+}
+```
+]
 
 #info[
 We use symbolic values (and the rules Reorg-FreshSymbolic and
