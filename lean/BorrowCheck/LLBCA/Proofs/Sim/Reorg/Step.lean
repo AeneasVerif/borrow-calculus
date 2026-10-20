@@ -240,9 +240,12 @@ theorem reorganization_endLifetimes_simWithSymbols {Δ : TyVarCtx}
     the backward inclusion supplying the anti-monotone side conditions
     `hDeadBack`. Context validity is intrinsic. -/
 theorem Env.SimInvariant.equiv {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx} {Ω : Env}
-    (hle : BC.LftCtx.Le Γ Γ') (hge : BC.LftCtx.Le Γ' Γ) (hgh : Γ.ghosts = Γ'.ghosts)
+    (hle : BC.LftCtx.Le Γ Γ') (hge : BC.LftCtx.Le Γ' Γ)
+    (hgha : Γ.ghosts = Γ'.ghosts ∧ Γ.anchors = Γ'.anchors)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ' [] Ω := by
+  obtain ⟨hgh, hanc⟩ := hgha
+  have hA : AnchorT Γ Γ' := AnchorT.of_eq hanc
   /- `LftCtx.frozenOnly` only reads `Γ.frozen` and the derivable orderings, so
      it too is preserved; the forgettability of the type-variable
      concretizations follows by `Forgettable.mono`. -/
@@ -281,10 +284,12 @@ private theorem reorganization_equiv_sim {Δ : TyVarCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hle : BC.LftCtx.Le Γ Γ') (hge : BC.LftCtx.Le Γ' Γ) :
     ∃ Ω',
-      Reorg D Δ Γ Ω ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h)⟩ Ω' ∧ Env.SimInvariant D Δ ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h)⟩ [] Ω' ∧
+      Reorg D Δ Γ Ω ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h), Γ.anchors⟩ Ω' ∧
+      Env.SimInvariant D Δ ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h), Γ.anchors⟩ [] Ω' ∧
       Ω'.toBC = Ω.toBC :=
-  ⟨Ω, Reorg.single (DirectReorg.equiv ⟨hle, rfl⟩ ⟨hge, rfl⟩ rfl),
-    Env.SimInvariant.equiv (Γ' := ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h)⟩) hle hge rfl hinv, rfl⟩
+  ⟨Ω, Reorg.single (DirectReorg.equiv ⟨hle, rfl, rfl⟩ ⟨hge, rfl, rfl⟩ rfl),
+    Env.SimInvariant.equiv (Γ' := ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h), Γ.anchors⟩)
+      hle hge ⟨rfl, rfl⟩ hinv, rfl⟩
 
 private theorem reorganization_freshLifetime_sim {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ω : Env} {α : Lifetime}

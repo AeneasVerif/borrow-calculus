@@ -229,23 +229,24 @@ theorem Safe.rename (ρ : Equiv.Perm BC.Lifetime) {Γ_b : LftCtx} {G : Finset BC
     {Γ : LftCtx} {K : Finset BC.LftConstraint} {B : List BC.Lifetime} {o : BC.Lifetime}
     (h : Safe Γ_b G Γ K B o) :
     ∀ (Γ_bn Γn : LftCtx), Γ_bn.toLftCtx = Γ_b.toLftCtx.substLifetimes ρ →
+      (∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → ρ r ∈ Γ_bn.anchors) →
       Γn.toLftCtx = Γ.toLftCtx.substLifetimes ρ →
       Safe Γ_bn (G.image ρ) Γn (K.image (BC.LftConstraint.substLifetimes ρ)) (B.map ρ)
         (ρ o) := by
   induction h with
-  | anchor hfrz hkill hpath =>
-      rintro Γ_bn Γn hb -
+  | anchor hfrz hanc hkill hpath =>
+      rintro Γ_bn Γn hb ha -
       rename_i r
-      refine .anchor (r := ρ r) ?_ ?_ (hpath.substLifetimes ρ)
+      refine .anchor (r := ρ r) ?_ (ha r hfrz hanc) ?_ (hpath.substLifetimes ρ)
       · show ρ r ∈ Γ_bn.toLftCtx.frozen
         rw [hb]
         exact Finset.mem_image_of_mem ρ hfrz
       · rw [hb, ← BC.LftCtx.killSet_substLifetimes]
         exact (BC.LftLive.substLifetimes_iff ρ).mpr hkill
-  | dead hfrz hkill hpath hdead =>
-      intro Γ_bn Γn hb hΓn
+  | dead hfrz hanc hkill hpath hdead =>
+      intro Γ_bn Γn hb ha hΓn
       rename_i r d
-      refine .dead (r := ρ r) (d := ρ d) ?_ ?_ (hpath.substLifetimes ρ) ?_
+      refine .dead (r := ρ r) (d := ρ d) ?_ (ha r hfrz hanc) ?_ (hpath.substLifetimes ρ) ?_
       · show ρ r ∈ Γ_bn.toLftCtx.frozen
         rw [hb]
         exact Finset.mem_image_of_mem ρ hfrz
@@ -254,13 +255,13 @@ theorem Safe.rename (ρ : Equiv.Perm BC.Lifetime) {Γ_b : LftCtx} {G : Finset BC
       · rw [hΓn]
         exact (BC.LftDead.substLifetimes_iff (ρ := ρ) (a := some d)).mpr hdead
   | bound hB _ ih =>
-      intro Γ_bn Γn hb hΓn
+      intro Γ_bn Γn hb ha hΓn
       refine .bound (List.mem_map_of_mem hB) (fun γ hγ => ?_)
       obtain ⟨⟨cs, cl⟩, hc, hceq⟩ := Finset.mem_image.mp hγ
       simp only [BC.LftConstraint.substLifetimes, BC.LftConstraint.mk.injEq] at hceq
       obtain ⟨h1, rfl⟩ := hceq
       rw [ρ.injective h1] at hc
-      exact ih cl hc Γ_bn Γn hb hΓn
+      exact ih cl hc Γ_bn Γn hb ha hΓn
 
 theorem Finset.image_perm_symm (ρ : Equiv.Perm BC.Lifetime) (G : Finset BC.Lifetime) :
     (G.image ρ).image ρ.symm = G := by
@@ -279,6 +280,7 @@ theorem Value.substLifetimes_perm_symm (ρ : Equiv.Perm BC.Lifetime) (τ : BC.Va
 theorem Protected.rename (ρ : Equiv.Perm BC.Lifetime) {D : BC.DeclCtx}
     {Γ_b Γ_bn Γ Γn : LftCtx} {G : Finset BC.Lifetime} {τ : BC.Value}
     (hb : Γ_bn.toLftCtx = Γ_b.toLftCtx.substLifetimes ρ)
+    (ha : ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → ρ r ∈ Γ_bn.anchors)
     (hΓ : Γn.toLftCtx = Γ.toLftCtx.substLifetimes ρ)
     (h : Protected Γ_b G D Γ τ) :
     Protected Γ_bn (G.image ρ) D Γn (τ.substLifetimes ρ) := by
@@ -295,7 +297,7 @@ theorem Protected.rename (ρ : Equiv.Perm BC.Lifetime) {D : BC.DeclCtx}
   have hlive0 : BC.LftLive Γ0.toLftCtx (ρ.symm o) := by
     rw [hΓ0]
     exact (BC.LftLive.substLifetimes_iff ρ.symm).mpr hlive
-  have hs := (h Γ0 _ _ _ ⟨hocc0, hlive0⟩).rename ρ Γ_bn Γ' hb (by
+  have hs := (h Γ0 _ _ _ ⟨hocc0, hlive0⟩).rename ρ Γ_bn Γ' hb ha (by
     rw [hΓ0]
     exact (BC.LftCtx.substLifetimes_symm (ρ := ρ.symm) _).symm)
   rw [List.map_map, Equiv.apply_symm_apply, Finset.image_image] at hs

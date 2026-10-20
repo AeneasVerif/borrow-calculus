@@ -520,6 +520,7 @@ theorem Safe.pushSubst {Γ_b : LftCtx} {G : Finset BC.Lifetime} {Γ : LftCtx}
     {Bn : List BC.Lifetime} [hb : LftSubstCompat σ Γ_b.toLftCtx]
     [hc : LftSubstCompat σ' Γ.toLftCtx]
     (hbn : Γ_bn.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ_b.toLftCtx)
+    (hanc : ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_bn.anchors)
     (hΓn : Γn.toLftCtx = BC.LftCtx.substLifetimesTight σ' Γ.toLftCtx)
     (hag : ∀ x ∈ Γ_b.lifetimes, σ' x = σ x) (hinv : PullInv σ' Γ K B ∅ Bn) :
     o ∈ BC.LftConstraint.lifetimes K ∪ Γ.live →
@@ -536,12 +537,13 @@ theorem Safe.pushSubst {Γ_b : LftCtx} {G : Finset BC.Lifetime} {Γ : LftCtx}
   have hagr : ∀ r ∈ Γ_b.frozen, σ' r = σ r := fun r hr => hag r (by
     simp [BC.LftCtx.lifetimes, hr])
   induction h with
-  | @anchor _ r hr hkr hpath =>
+  | @anchor _ r hr ha hkr hpath =>
       intro _
-      exact .anchor (r := σ r) (hfrz r hr) (hkill r hkr) (hagr r hr ▸ hpath.substLifetimes σ')
-  | @dead _ r d hr hkr hpath hdead =>
+      exact .anchor (r := σ r) (hfrz r hr) (hanc r hr ha) (hkill r hkr)
+        (hagr r hr ▸ hpath.substLifetimes σ')
+  | @dead _ r d hr ha hkr hpath hdead =>
       intro _
-      refine .dead (r := σ r) (d := σ' d) (hfrz r hr) (hkill r hkr)
+      refine .dead (r := σ r) (d := σ' d) (hfrz r hr) (hanc r hr ha) (hkill r hkr)
         (hagr r hr ▸ hpath.substLifetimes σ') ?_
       rw [hΓn]
       exact BC.LftDead.substLifetimesTight σ' hdead
@@ -562,6 +564,7 @@ theorem Protected.substLifetimesTight {D : BC.DeclCtx} (σ : BC.Lifetime → BC.
     {Γ_b Γ_bn Γ Γn : LftCtx} {G : Finset BC.Lifetime} {τ : BC.Value}
     [hb : LftSubstCompat σ Γ_b.toLftCtx] [hc : LftSubstCompat σ Γ.toLftCtx]
     (hbn : Γ_bn.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ_b.toLftCtx)
+    (hanc : ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_bn.anchors)
     (hΓn : Γn.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ.toLftCtx)
     (h : Protected Γ_b G D Γ τ) :
     Protected Γ_bn (G.image σ) D Γn (τ.substLifetimes σ) := by
@@ -582,7 +585,7 @@ theorem Protected.substLifetimesTight {D : BC.DeclCtx} (σ : BC.Lifetime → BC.
     exact BC.LftLive.substLifetimesTight_inv hlive
   have hs := h Γ' K' B' o ⟨hocc', hlive'⟩
   rw [hK']
-  exact hs.pushSubst σ σ' hbn hΓ'' (fun x hx => hag x (Finset.mem_union_left _ hx)) hinv
+  exact hs.pushSubst σ σ' hbn hanc hΓ'' (fun x hx => hag x (Finset.mem_union_left _ hx)) hinv
     (Finset.mem_union_right _ hlive')
 
 end BorrowCheck.LLBCA

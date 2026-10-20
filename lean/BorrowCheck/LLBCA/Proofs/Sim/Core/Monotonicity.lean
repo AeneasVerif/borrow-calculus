@@ -10,7 +10,7 @@ theorem relatedMutb.mono {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
     (hΓΓ' : BC.Ctx.Le Γ Γ') (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
     (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts) {α_l₀ α_b₀ : Lifetime}
     {τ_f τ_p : BC.Value}
-    (h : relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p) :
+    (h : relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p) (hA : AnchorT Γ Γ' := by anchorT_tac) :
     relatedMutb D Δ Γ' α_l₀ α_b₀ τ_f τ_p :=
   ⟨h.1, h.2.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1⟩
 theorem Env.AnonDroppable.mono {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx} {Ω : Env}

@@ -2401,16 +2401,17 @@ structure LftCtx.BaseLe (Γ Γ_b : LLBCA.LftCtx) : Prop where
   ghost : BC.Ctx.Le Γ.killGhosts Γ_b.killGhosts
   transSub : TransSub Γ.toLftCtx Γ_b.toLftCtx Γ.ghosts Γ.ghosts
   ghostsSup : Γ.ghosts ⊆ Γ_b.ghosts
+  anchors : AnchorT Γ Γ_b
 
 theorem LftCtx.BaseLe.refl (Γ : LLBCA.LftCtx) : LftCtx.BaseLe Γ Γ :=
-  ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, TransSub.refl _ _, subset_rfl⟩
+  ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, TransSub.refl _ _, subset_rfl, AnchorT.refl _⟩
 
 /-- A shared view of the context `Γ` (protected in `Γ`), read in `Γ'` and protected in `Γ_b`. -/
 theorem SharedSubtypeVT.toView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ_b : LLBCA.LftCtx}
     {v : Value} {τ : BC.Value} (hΓ : LftCtx.ViewLe Γ Γ') (hb : LftCtx.BaseLe Γ Γ_b)
     (h : SharedSubtypeVT D Δ Γ v τ) : SharedSubtypeVTP Γ_b D Δ Γ' v τ :=
   SharedSubtypeVTP.mono_base hΓ.le hΓ.ghost hΓ.ghostsSub hΓ.ghostsSub hb.le hb.ghost hb.transSub
-    hb.ghostsSup h
+    hb.ghostsSup h hb.anchors
 
 /-- `Α` is the enclosing target-side shared-loan index of the transformed
     position: `Value.EndTransform.shrLoan` grows it and
@@ -2527,7 +2528,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     subtypeBack := hback
     sharedView := fun hΓΔ hview hb =>
       hview.subtype_of_le hD hΓΔ.le (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) (TransSub.refl _ _) (fun _ h => h) hΓΔ.le hΓΔ.ghost hΓΔ.ghostsSub
-        hb.le hb.ghost hb.transSub hb.ghostsSup hsourceWf hsub
+        hb.le hb.ghost hb.transSub hb.ghostsSup hsourceWf hsub (hAb := hb.anchors)
     placeEval := fun hpe hcap => by
       obtain ⟨out', π', hpe', hsteps⟩ :=
         hsub.placeEval_sameEnv hpe hcap _

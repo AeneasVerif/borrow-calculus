@@ -69,7 +69,8 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       ∃ τ, Δ.types name = some τ ∧
         BC.Forgettable D BC.TyVarCtx.empty
           Γ'.frozenOnly ∅ false τ)
-    (h : Env.WellFormed D Δ Γ Ω allowDead) :
+    (h : Env.WellFormed D Δ Γ Ω allowDead)
+    (hA : AnchorT Γ Γ' := by anchorT_tac) :
     Env.WellFormed D Δ Γ' Ω allowDead := by
   refine
     { declsWf := h.declsWf

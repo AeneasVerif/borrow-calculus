@@ -164,7 +164,7 @@ private theorem source_statement_step
       have hframe : OutcomeFrame Γ₀ E
           (.state .unit (liftContext Γ Ξ σ.applyLft) E') := by
         exact ⟨hout, hv'⟩
-      exact ⟨_, he, SourceResult.of_sim hρ hi hC hn hframe rfl⟩
+      exact ⟨_, he, SourceResult.of_sim hρ hi hC hn hframe ⟨rfl, rfl⟩⟩
   | free p =>
       obtain ⟨ρ, C, hρ, hsource, htarget, hC⟩ := ht.statement ν₀ imported protectedSymbols
         Ξ Ω_s (E.toBCWithSymbols ν) (.free p) Out hinj₀ himported
@@ -175,7 +175,7 @@ private theorem source_statement_step
           EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E n (.free p) out ∧
           Outcome.Sim D Δ C out ∧
           Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out ∧
-          OutcomeFrame Γ₀ E out ∧ OutcomeGhosts (Γ.ghosts ∩ Γ.live) out by
+          OutcomeFrame Γ₀ E out ∧ OutcomeGhosts (Γ.ghosts ∩ Γ.live) (Γ.anchors ∩ Γ.frozen) out by
         obtain ⟨out, he, hi, hn, hf, hg⟩ := hrun
         exact ⟨out, he, SourceResult.of_sim hρ hi hC hn hf hg⟩
       cases htarget with
@@ -192,7 +192,7 @@ private theorem source_statement_step
                 Set BC.Outcome) := by
             simp only [Set.mem_singleton_iff, himage]
           refine ⟨_, heval, ⟨hinv', ν, hinj, hmem⟩,
-            ⟨ν, hinj, hagree, hmem⟩, ⟨?_, hv'⟩, rfl⟩
+            ⟨ν, hinj, hagree, hmem⟩, ⟨?_, hv'⟩, rfl, rfl⟩
           rw [hframes]
           exact FrameTransport.refl _
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
@@ -574,7 +574,7 @@ private theorem source_statement_step
                           obtain ⟨hr', hΞ, hΩ⟩ := hrel
                           subst rs
                           have hΞo : Ξo = liftContext Γ Ξs σ.applyLft :=
-                            LftCtx.ext' hΞ hghosts
+                            LftCtx.ext' hΞ hghosts.1 hghosts.2
                           subst hΞo
                           obtain ⟨hsig', hw', hp'⟩ := hgood r Ξs Ωs rfl
                           cases r with
@@ -756,7 +756,7 @@ private theorem source_block_step
                 obtain ⟨hr', hΞ, hΩ⟩ := hrel
                 subst r
                 have hΞo : Ξo = liftContext Γ Ξs σ.applyLft :=
-                  LftCtx.ext' hΞ hghosts
+                  LftCtx.ext' hΞ hghosts.1 hghosts.2
                 subst hΞo
                 obtain ⟨hsig', hw', hp'⟩ := hgood .unit Ξs Ωs rfl
                 have htail₀ := htail _ hmem Ξs Ωs rfl

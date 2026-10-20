@@ -128,8 +128,11 @@ theorem fnPosHandlers {D : BC.DeclCtx} {Δ : TyVarCtx} : FnPosHandlers D Δ := b
         (BC.SharedSubtype.mono hext (hargs k hk)) (σ := ρ)
       rw [hρext, hτs' k (by omega), hτs k hk] at h
       exact SharedSubtypeMixed.of_bc_le_pol (fun _ h => nomatch h) h (BC.Ctx.Le.refl _)
-    · have h := (ihret _ (G.image ρ.symm) (LftCtx.ofBC (Γ_b.toLftCtx.substLifetimes ρ.symm))
-      hext).substLifetimes_pol ρ hΓnew ⟨Γ_b, rfl, (BC.LftCtx.substLifetimes_symm' ρ _).symm⟩
+    · have h := (ihret _ (G.image ρ.symm) (LftCtx.substLifetimes ρ.symm Γ_b)
+      hext).substLifetimes_pol ρ hΓnew ⟨Γ_b, rfl, (BC.LftCtx.substLifetimes_symm' ρ _).symm,
+        fun r _ ha => by
+          obtain ⟨a, ha', rfl⟩ := Finset.mem_image.mp ha
+          simpa using ha'⟩
       rw [hG, hτ, hτ'] at h
       exact h
   · intro K K₁ Α v₀ v₁ n C C' τs τs' τ τ' βs hv₀ hv₁ hlen hfr hC' hK₁ hC hsat hargs ihret Γ G
@@ -146,8 +149,11 @@ theorem fnPosHandlers {D : BC.DeclCtx} {Δ : TyVarCtx} : FnPosHandlers D Δ := b
         (BC.Subtype.mono hext (hargs k hk)) (σ := ρ)
       rw [hρext, hτs' k (by omega), hτs k hk, Finset.image_empty] at h
       exact SubtypeMixed.of_bc_le_pol (fun _ h => nomatch h) h (BC.Ctx.Le.refl _)
-    · have h := (ihret _ (G.image ρ.symm) (LftCtx.ofBC (Γ_b.toLftCtx.substLifetimes ρ.symm))
-      hext).substLifetimes_pol ρ hΓnew ⟨Γ_b, rfl, (BC.LftCtx.substLifetimes_symm' ρ _).symm⟩
+    · have h := (ihret _ (G.image ρ.symm) (LftCtx.substLifetimes ρ.symm Γ_b)
+      hext).substLifetimes_pol ρ hΓnew ⟨Γ_b, rfl, (BC.LftCtx.substLifetimes_symm' ρ _).symm,
+        fun r _ ha => by
+          obtain ⟨a, ha', rfl⟩ := Finset.mem_image.mp ha
+          simpa using ha'⟩
       rw [hG, hτ, hτ', Finset.image_empty] at h
       exact h
 

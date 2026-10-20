@@ -96,9 +96,11 @@ theorem _root_.BorrowCheck.LLBCA.Polarity.TransRel.refl (G : Finset Lifetime)
     (ε : LLBCA.Polarity) : LLBCA.Polarity.TransRel G G ε ε := by
   cases ε with
   | circ => rfl
-  | pos Γ_b => exact ⟨Γ_b, rfl, LLBCA.ProtT.refl_sub (subset_refl _), subset_refl _⟩
-  | pm Γ_b => exact ⟨Γ_b, rfl, LLBCA.ProtT.refl_sub (subset_refl _), subset_refl _⟩
-  | neg Γ_b => exact ⟨Γ_b, rfl, LLBCA.ProtT.refl_sub (subset_refl _)⟩
+  | pos Γ_b =>
+      exact ⟨Γ_b, rfl, LLBCA.ProtT.refl_sub (subset_refl _), subset_refl _, LLBCA.AnchorT.refl _⟩
+  | pm Γ_b =>
+      exact ⟨Γ_b, rfl, LLBCA.ProtT.refl_sub (subset_refl _), subset_refl _, LLBCA.AnchorT.refl _⟩
+  | neg Γ_b => exact ⟨Γ_b, rfl, LLBCA.ProtT.refl_sub (subset_refl _), LLBCA.AnchorT.refl _⟩
 
 theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.monoM {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
     {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ Γ' : LLBCA.LftCtx} {Α : LftSet} {τ τ' : Value}

@@ -433,13 +433,15 @@ theorem Protected.expandFn {Γ_b Γ : LftCtx} {G : Finset BC.Lifetime} {D : BC.D
   have hp : ProtT Γ_b.toLftCtx Γ_b.toLftCtx G G :=
     ⟨fun r hl => ⟨hl, fun hf => ⟨id, hf⟩⟩, fun r _ hk => BC.LftLive.of_killSet hk⟩
   have hs := Safe.transport (Γ := Γ.toLftCtx) (Γ' := Γ.toLftCtx) (h _ _ _ _ ⟨hsrc, hlive_s⟩)
-    (BC.Ctx.Le.refl _) hst (fun _ _ hu' => absurd ‹_› hu') hp hB (.inr hlive_n)
+    (BC.Ctx.Le.refl _) hst (fun _ _ hu' => absurd ‹_› hu') hp (AnchorT.refl _) hB (.inr hlive_n)
   have hb : Γ_b.toLftCtx = Γ_b.toLftCtx.substLifetimes π.symm :=
     (BC.LftCtx.substLifetimes_eq_self π.symm fun x hx =>
       (Equiv.symm_apply_eq π).mpr (hπ' x (Finset.mem_union_left _ hx)).symm).symm
   have hΓt : Γt.toLftCtx = Γtn.toLftCtx.substLifetimes π.symm := by
     rw [hΓtn, BC.LftCtx.substLifetimes_symm]
-  have hr := hs.rename π.symm Γ_b Γt hb hΓt
+  have hr := hs.rename π.symm Γ_b Γt hb (fun r hr ha => by
+    rwa [(Equiv.symm_apply_eq π).mpr (hπ' r (Finset.mem_union_left _
+      (by unfold BC.LftCtx.lifetimes; simp [hr]))).symm]) hΓt
   have hG : G.image π.symm = G := by
     rw [Finset.image_congr (g := id) (fun x hx =>
       (Equiv.symm_apply_eq π).mpr (hπ' x (Finset.mem_union_right _ hx)).symm), Finset.image_id]

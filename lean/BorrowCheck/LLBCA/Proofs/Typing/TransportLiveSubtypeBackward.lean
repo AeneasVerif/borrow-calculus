@@ -2336,7 +2336,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       (.pm Γ) Α τ τ_inner :=
                     hinner.transportLinkKill.transport_pol (BC.Ctx.Le.refl _)
                       (LLBCA.LftCtx.killGhosts_kill_equiv_ge Γ (some α)) (AlphaRetargetIn.refl _ _)
-                      ⟨Γ, rfl, ProtT.refl_sub (Γ.ghosts_kill_sub _), Γ.ghosts_kill_sub _⟩
+                      ⟨Γ, rfl, ProtT.refl_sub (Γ.ghosts_kill_sub _), Γ.ghosts_kill_sub _, AnchorT.refl _⟩
                   have hforgetV : Forgettable D Δ Γ Α true v :=
                     transportForgettableBackward hD hwf
                       (Value.AllValidLifetimesH.toValid hl hvalid) hto (hforget.pkill hD hwfτ (hto ▸ (hwf.weak hD).toBC_closed))

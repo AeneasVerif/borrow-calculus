@@ -20,21 +20,26 @@ live) and that a lifetime substitution maps them.
 namespace BorrowCheck.LLBCA
 
 /-- An LLBCα lifetime context `Γ`: a BC lifetime context together with the finite
-    set `Γ.ghosts ⊆ Γ.live` of its (live) ghost lifetimes. -/
+    set `Γ.ghosts ⊆ Γ.live` of its (live) ghost lifetimes and the finite set `Γ.anchors` of
+    its anchor lifetimes (RC-11), the only lifetimes that may protect a function-pointer
+    comparison (`Safe-Anchor`, `Safe-Dead`). -/
 structure LftCtx extends BC.LftCtx where
   ghosts : Finset BC.Lifetime
   ghostsLive : ghosts ⊆ live
+  anchors : Finset BC.Lifetime
 
 attribute [typst "lghosts" [true] false] LftCtx.ghosts
+attribute [typst "lanchors" [true] false] LftCtx.anchors
 
 /-- The underlying BC lifetime context, which the reference also writes `Γ`:
     liveness, deadness, validity, freshness, the orderings and the BC judgements
     are read in it. -/
 instance : Coe LftCtx BC.LftCtx := ⟨LftCtx.toLftCtx⟩
 
-/-- A BC lifetime context, read as the LLBCα lifetime context with no ghosts. -/
+/-- A BC lifetime context, read as the LLBCα lifetime context with no ghosts, whose anchors
+    are its frozen lifetimes. -/
 def LftCtx.ofBC (Γ : BC.LftCtx) : LftCtx :=
-  { toLftCtx := Γ, ghosts := ∅, ghostsLive := Finset.empty_subset _ }
+  { toLftCtx := Γ, ghosts := ∅, ghostsLive := Finset.empty_subset _, anchors := Γ.frozen }
 
 /-- `Γ^ghost ::= kill(Γ, Γ.ghosts)`: the typing context of `Γ`, in which its ghost
     lifetimes are ended. -/
@@ -42,10 +47,11 @@ def LftCtx.ofBC (Γ : BC.LftCtx) : LftCtx :=
 noncomputable def LftCtx.killGhosts (Γ : LftCtx) : BC.LftCtx :=
   Γ.toLftCtx.killSet Γ.ghosts
 
-/-- `freeze(Γ)`, keeping the ghosts. -/
+/-- `freeze(Γ)`, keeping the ghosts and the anchors frozen in `Γ` (RC-11). -/
 @[typst "lfreezeall" [true] false]
 def LftCtx.freeze (Γ : LftCtx) : LftCtx :=
-  { toLftCtx := Γ.toLftCtx.freeze, ghosts := Γ.ghosts, ghostsLive := Γ.ghostsLive }
+  { toLftCtx := Γ.toLftCtx.freeze, ghosts := Γ.ghosts, ghostsLive := Γ.ghostsLive
+    anchors := Γ.anchors ∩ Γ.frozen }
 
 /-- `kill(Γ, Α)`: also removes the lifetimes it ends from the ghosts
     (`kill(Γ, Α).ghosts = Γ.ghosts ∩ kill(Γ, Α).live`). -/
@@ -53,7 +59,8 @@ def LftCtx.freeze (Γ : LftCtx) : LftCtx :=
 noncomputable def LftCtx.killSet (Γ : LftCtx) (Alpha : Finset BC.Lifetime) : LftCtx :=
   { toLftCtx := Γ.toLftCtx.killSet Alpha
     ghosts := Γ.ghosts ∩ (Γ.toLftCtx.killSet Alpha).live
-    ghostsLive := Finset.inter_subset_right }
+    ghostsLive := Finset.inter_subset_right
+    anchors := Γ.anchors }
 
 /-- `kill(Γ, α^?)`: `kill(Γ, {α})` for a non-empty `α`, and `Γ` for `∅`; it also
     removes the lifetimes it ends from the ghosts. -/
@@ -61,7 +68,8 @@ noncomputable def LftCtx.killSet (Γ : LftCtx) (Alpha : Finset BC.Lifetime) : Lf
 noncomputable def LftCtx.kill (Γ : LftCtx) (α : Option BC.Lifetime) : LftCtx :=
   { toLftCtx := Γ.toLftCtx.kill α
     ghosts := Γ.ghosts ∩ (Γ.toLftCtx.kill α).live
-    ghostsLive := Finset.inter_subset_right }
+    ghostsLive := Finset.inter_subset_right
+    anchors := Γ.anchors }
 
 /-- `Γ ∪ {β⃗, C}` (`extend`) lifted to LLBCα lifetime contexts (§ *Lifetime contexts and
     ghost lifetimes*): it acts on the underlying BC context and removes the lifetimes it ends
@@ -73,7 +81,8 @@ noncomputable def LftCtx.liftExtend (Γ : LftCtx) (βs : List BC.Lifetime)
     (C : List BC.LftOptConstraint) : LftCtx :=
   { toLftCtx := Γ.toLftCtx.extend βs C
     ghosts := Γ.ghosts ∩ (Γ.toLftCtx.extend βs C).live
-    ghostsLive := Finset.inter_subset_right }
+    ghostsLive := Finset.inter_subset_right
+    anchors := Γ.anchors }
 
 /-- `returned_ghost_min(Γ)` (`doc/Proofs/llbca.typ`, *Returned ghosts*): a ghost that is not
     frozen has no live lifetime below it but itself. The reference states it as a conjunct of
@@ -96,7 +105,8 @@ def LftCtx.GhostsFrozen (Γ : LftCtx) : Prop :=
     keeping the ghosts. -/
 def LftCtx.freshBelow (Γ : LftCtx) (γ : BC.Lifetime) : LftCtx :=
   { toLftCtx := Γ.toLftCtx.freshBelow γ, ghosts := Γ.ghosts
-    ghostsLive := fun _ h => Finset.mem_insert_of_mem (Γ.ghostsLive h) }
+    ghostsLive := fun _ h => Finset.mem_insert_of_mem (Γ.ghostsLive h)
+    anchors := Γ.anchors }
 
 /-- `Γ ∪ {α}`, keeping the ghosts. -/
 @[typst "laddlive" [true, true] false]
@@ -104,7 +114,8 @@ def LftCtx.addLive (Γ : LftCtx) (α : BC.Lifetime) : LftCtx :=
   { toLftCtx := Γ.toLftCtx.addLive α, ghosts := Γ.ghosts
     ghostsLive := fun _ h => by
       have := Γ.ghostsLive h
-      simp [BC.LftCtx.addLive]; grind }
+      simp [BC.LftCtx.addLive]; grind
+    anchors := Γ.anchors }
 
 /-- `Γ ∪^ghost {α}`: `Γ ∪ {α}` with `(Γ ∪^ghost {α}).ghosts ::= Γ.ghosts ∪ {α}`
     (`Reorg-FreshGhost`). -/
@@ -113,7 +124,8 @@ def LftCtx.addGhost (Γ : LftCtx) (α : BC.Lifetime) : LftCtx :=
   { toLftCtx := Γ.toLftCtx.addLive α, ghosts := Γ.ghosts ∪ {α}
     ghostsLive := fun _ h => by
       have := Γ.ghostsLive
-      simp [BC.LftCtx.addLive] at h ⊢; grind }
+      simp [BC.LftCtx.addLive] at h ⊢; grind
+    anchors := Γ.anchors }
 
 /-- `Γ ∪ {α ≤ β}`, keeping the ghosts. -/
 @[typst "laddconstraint" [true, true, false, false] false]
@@ -121,18 +133,18 @@ def LftCtx.addConstraint (Γ : LftCtx) (c : BC.LftConstraint)
     (hshorter : c.shorter ∈ Γ.live := by grind)
     (hlonger : c.longer ∈ Γ.live := by grind) : LftCtx :=
   { toLftCtx := Γ.toLftCtx.addConstraint c hshorter hlonger, ghosts := Γ.ghosts
-    ghostsLive := Γ.ghostsLive }
+    ghostsLive := Γ.ghostsLive, anchors := Γ.anchors }
 
-/-- `σ(Γ)`: the substitution also maps the ghosts. -/
+/-- `σ(Γ)`: the substitution also maps the ghosts and the anchors. -/
 @[typst "lsubst" [true, true] false]
 def LftCtx.substLifetimes (σ : BC.Lifetime → BC.Lifetime) (Γ : LftCtx) : LftCtx :=
   { toLftCtx := BC.LftCtx.substLifetimes σ Γ.toLftCtx, ghosts := Γ.ghosts.image σ
-    ghostsLive := Finset.image_subset_image Γ.ghostsLive }
+    ghostsLive := Finset.image_subset_image Γ.ghostsLive, anchors := Γ.anchors.image σ }
 
-/-- `Γ ≤ Γ'`: the underlying BC contexts satisfy `Γ ≤ Γ'` and the ghosts are the
-    same. -/
+/-- `Γ ≤ Γ'`: the underlying BC contexts satisfy `Γ ≤ Γ'`, and the ghosts and the anchors
+    are the same. -/
 @[typst "jlftctxle" [true, true]]
 def LftCtx.Le (Γ Γ' : LftCtx) : Prop :=
-  Γ.toLftCtx.Le Γ'.toLftCtx ∧ Γ.ghosts = Γ'.ghosts
+  Γ.toLftCtx.Le Γ'.toLftCtx ∧ Γ.ghosts = Γ'.ghosts ∧ Γ.anchors = Γ'.anchors
 
 end BorrowCheck.LLBCA

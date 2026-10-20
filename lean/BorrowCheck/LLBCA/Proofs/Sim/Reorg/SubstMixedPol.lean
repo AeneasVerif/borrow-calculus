@@ -84,11 +84,14 @@ theorem BC.LftCtx.substLifetimesTight_killSet_le (σ : Lifetime → Lifetime) (�
 def Polarity.SubstRel (σ : BC.Lifetime → BC.Lifetime) : Polarity → Polarity → Prop
   | .circ, ε' => ε' = .circ
   | .pos Γ_b, ε' => ∃ (Γ_b' : LLBCA.LftCtx) (hb : LftSubstCompat σ Γ_b.toLftCtx), ε' = .pos Γ_b' ∧
-      Γ_b'.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ_b.toLftCtx (hc := hb)
+      Γ_b'.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ_b.toLftCtx (hc := hb) ∧
+      ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors
   | .pm Γ_b, ε' => ∃ (Γ_b' : LLBCA.LftCtx) (hb : LftSubstCompat σ Γ_b.toLftCtx), ε' = .pm Γ_b' ∧
-      Γ_b'.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ_b.toLftCtx (hc := hb)
+      Γ_b'.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ_b.toLftCtx (hc := hb) ∧
+      ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors
   | .neg Γ_b, ε' => ∃ (Γ_b' : LLBCA.LftCtx) (hb : LftSubstCompat σ Γ_b.toLftCtx), ε' = .neg Γ_b' ∧
-      Γ_b'.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ_b.toLftCtx (hc := hb)
+      Γ_b'.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ_b.toLftCtx (hc := hb) ∧
+      ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors
 
 theorem BC.LftCtx.mem_lifetimes_substLifetimes {σ : BC.Lifetime → BC.Lifetime} {Γ : BC.LftCtx}
     {x : BC.Lifetime} (hx : x ∈ (Γ.substLifetimes σ).lifetimes) : x ∈ Γ.lifetimes.image σ := by
@@ -120,6 +123,7 @@ theorem LftSubstCompat.fnPtrPos_tight {Γ Γn Γ_b Γ_bn : LLBCA.LftCtx} {G : Fi
         ((BC.Value.fnPtr n C' τs' τ').substLifetimes σ').allLifetimes) ∧
       (∀ x ∈ (BC.Value.fnPtr n C τs τ).allLifetimes ∪ (BC.Value.fnPtr n C' τs' τ').allLifetimes,
         σ' x = σ x) ∧
+      (∀ x ∈ Γ_b.lifetimes, σ' x = σ x) ∧
       G.image σ' = G.image σ ∧
       (∃ hb' : LftSubstCompat σ' Γ_b.toLftCtx,
         Γ_bn.toLftCtx = BC.LftCtx.substLifetimesTight σ' Γ_b.toLftCtx (hc := hb')) ∧
@@ -165,7 +169,8 @@ theorem LftSubstCompat.fnPtrPos_tight {Γ Γn Γ_b Γ_bn : LLBCA.LftCtx} {G : Fi
   have hCeq : BC.LftVarConstraint.substLifetimes σ' C' = BC.LftVarConstraint.substLifetimes σ C' := by
     simp only [BC.LftVarConstraint.substLifetimes]
     exact BC.LftVarConstraint.map_rename_congr C' fun x hx => hR' x (hCR x hx)
-  refine ⟨σ', ?_, fun x hx => hR' x (hτR x hx), hGimg, ⟨hb', ?_⟩, hc', ?_⟩
+  refine ⟨σ', ?_, fun x hx => hR' x (hτR x hx), fun x hx => hR' x (hbR x hx), hGimg, ⟨hb', ?_⟩,
+    hc', ?_⟩
   · rw [hmap]
     refine hγs.mono fun x hx => ?_
     simp only [Finset.mem_union] at hx

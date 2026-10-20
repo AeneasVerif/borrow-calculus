@@ -248,6 +248,30 @@ theorem LftConstraint.mem_lifetimes_shorter {K : Finset BC.LftConstraint} {a b :
     (h : (⟨a, b⟩ : BC.LftConstraint) ∈ K) : a ∈ BC.LftConstraint.lifetimes K :=
   Finset.mem_union_left _ (Finset.mem_image.mpr ⟨_, h, rfl⟩)
 
+/-- RC-11: the frozen anchors of a protection context `Γ_b` stay anchors of `Γ_b'`
+    (proof-only). -/
+def AnchorT (Γ_b Γ_b' : LftCtx) : Prop := ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → r ∈ Γ_b'.anchors
+
+theorem AnchorT.refl (Γ_b : LftCtx) : AnchorT Γ_b Γ_b := fun _ _ h => h
+
+theorem AnchorT.of_eq {Γ_b Γ_b' : LftCtx} (h : Γ_b.anchors = Γ_b'.anchors) : AnchorT Γ_b Γ_b' :=
+  fun _ _ ha => h ▸ ha
+
+/-- Discharges `AnchorT Γ Γ'` when the anchors of `Γ'` are (definitionally, or by a
+    hypothesis) those of `Γ`. -/
+macro "anchorT_tac" : tactic =>
+  `(tactic| first
+    | exact AnchorT.of_eq rfl
+    | assumption
+    | exact fun _ hr ha => Finset.mem_inter.mpr ⟨ha, hr⟩
+    | (apply AnchorT.of_eq; assumption)
+    | (apply AnchorT.of_eq; exact ‹LftCtx.Le _ _›.2.2)
+    | (apply AnchorT.of_eq; exact ‹LftCtx.Le _ _›.2.2.symm))
+
+theorem AnchorT.trans {Γ₁ Γ₂ Γ₃ : LftCtx} (h₁ : AnchorT Γ₁ Γ₂) (h₂ : AnchorT Γ₂ Γ₃)
+    (hf : ∀ r ∈ Γ₁.frozen, r ∈ Γ₁.anchors → r ∈ Γ₂.frozen) : AnchorT Γ₁ Γ₃ :=
+  fun r hr ha => h₂ r (hf r hr ha) (h₁ r hr ha)
+
 /-- **`safe` moves along a transport** (RC-7): from the source occurrence (opened context `Γs`,
     stored constraints `Γ.constraints ∪ W`, binders `Bs`) to the target one (`Γt`,
     `Γ′.constraints ∪ W`, `Bt`). A path from an anchor persists or reaches, through a prefix,
@@ -260,28 +284,29 @@ theorem Safe.transport {Γ_b Γ_b' Γs Γt : LftCtx} {G G' : Finset BC.Lifetime}
     (hst : ∀ x, ¬ LftLive Γs.toLftCtx x → LftDead Γt.toLftCtx (some x))
     (hdead : ∀ u ∈ Γ.live, u ∉ Γ'.live → LftDead Γt.toLftCtx (some u))
     (hp : ProtT Γ_b.toLftCtx Γ_b'.toLftCtx G G')
+    (ha : AnchorT Γ_b Γ_b')
     (hB : ∀ b ∈ Bs, (b ∈ BC.LftConstraint.lifetimes (Γ.constraints ∪ W) ∨
       LftLive Γt.toLftCtx b) → b ∈ Bt ∧ b ∉ BC.LftConstraint.lifetimes Γ'.constraints)
     (ho : o ∈ BC.LftConstraint.lifetimes (Γ.constraints ∪ W) ∨ LftLive Γt.toLftCtx o) :
     Safe Γ_b' G' Γt (Γ'.constraints ∪ W) Bt o := by
   generalize hK : Γ.constraints ∪ W = K at h
   induction h with
-  | anchor hr hk hpath =>
+  | anchor hr hanc hk hpath =>
       rename_i r
       subst hK
       have hl' := hp.2 r hr hk
       have ⟨hfrz, hkill⟩ := ((hp.1 r hl').2 hr).symm
       rcases lftPath_transport hΓ hpath with hpath' | ⟨u, hu, hu', hpu⟩
-      · exact .anchor hfrz (hkill hk) hpath'
-      · exact .dead hfrz (hkill hk) hpu (hdead u hu hu')
-  | dead hr hk hpath hd =>
+      · exact .anchor hfrz (ha r hr hanc) (hkill hk) hpath'
+      · exact .dead hfrz (ha r hr hanc) (hkill hk) hpu (hdead u hu hu')
+  | dead hr hanc hk hpath hd =>
       rename_i r d
       subst hK
       have hl' := hp.2 r hr hk
       have ⟨hfrz, hkill⟩ := ((hp.1 r hl').2 hr).symm
       rcases lftPath_transport hΓ hpath with hpath' | ⟨u, hu, hu', hpu⟩
-      · exact .dead hfrz (hkill hk) hpath' (hst d (BC.LftDead.not_live hd))
-      · exact .dead hfrz (hkill hk) hpu (hdead u hu hu')
+      · exact .dead hfrz (ha r hr hanc) (hkill hk) hpath' (hst d (BC.LftDead.not_live hd))
+      · exact .dead hfrz (ha r hr hanc) (hkill hk) hpu (hdead u hu hu')
   | bound hoB hup ih =>
       clear hup
       rename_i o'
@@ -352,6 +377,7 @@ theorem Protected.transport {Γ_b Γ_b' Γ Γ' : LftCtx} {G G' : Finset BC.Lifet
     (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
     (_hK : BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G'))
     (hp : ProtT Γ_b.toLftCtx Γ_b'.toLftCtx G G')
+    (ha : AnchorT Γ_b Γ_b')
     (h : Protected Γ_b G D Γ τ) : Protected Γ_b' G' D Γ' τ := by
   rintro Γt Kt Bt o ⟨hocc, hlive⟩
   obtain ⟨π, Γs, Γtn, W, Bs, hfixb, hfixG, hΓtn, hKt, hsrc, hst, hdead, hB⟩ :=
@@ -363,13 +389,14 @@ theorem Protected.transport {Γ_b Γ_b' Γ Γ' : LftCtx} {G G' : Finset BC.Lifet
     by_contra hn
     exact (hst _ hn).not_live hlive_n
   have hs := Safe.transport (Γ := Γ.toLftCtx) (Γ' := Γ'.toLftCtx) (h _ _ _ _ ⟨hsrc, hlive_s⟩)
-    hΓ hst hdead hp hB (.inr hlive_n)
+    hΓ hst hdead hp ha hB (.inr hlive_n)
   have hb : Γ_b'.toLftCtx = Γ_b'.toLftCtx.substLifetimes π.symm :=
     (BC.LftCtx.substLifetimes_eq_self π.symm fun x hx =>
       (Equiv.symm_apply_eq π).mpr (hfixb x hx).symm).symm
   have hΓt : Γt.toLftCtx = Γtn.toLftCtx.substLifetimes π.symm := by
     rw [hΓtn, BC.LftCtx.substLifetimes_symm]
-  have hr := hs.rename π.symm Γ_b' Γt hb hΓt
+  have hr := hs.rename π.symm Γ_b' Γt hb (fun r hr ha' => by
+    rwa [(Equiv.symm_apply_eq π).mpr (hfixb r (by unfold BC.LftCtx.lifetimes; simp [hr])).symm]) hΓt
   have hG : G'.image π.symm = G' := by
     rw [Finset.image_congr (g := id) (fun x hx =>
       (Equiv.symm_apply_eq π).mpr (hfixG x hx).symm), Finset.image_id]
@@ -388,24 +415,25 @@ theorem Protected.transport {Γ_b Γ_b' Γ Γ' : LftCtx} {G G' : Finset BC.Lifet
 def Polarity.TransRel (G G' : Finset BC.Lifetime) : Polarity → Polarity → Prop
   | .circ, ε' => ε' = .circ
   | .pos Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .pos Γ_b' ∧ ProtT Γ_b.toLftCtx Γ_b'.toLftCtx G G' ∧
-      G' ⊆ G
+      G' ⊆ G ∧ AnchorT Γ_b Γ_b'
   | .pm Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .pm Γ_b' ∧ ProtT Γ_b.toLftCtx Γ_b'.toLftCtx G G' ∧
-      G' ⊆ G
-  | .neg Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .neg Γ_b' ∧ ProtT Γ_b.toLftCtx Γ_b'.toLftCtx G G'
+      G' ⊆ G ∧ AnchorT Γ_b Γ_b'
+  | .neg Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .neg Γ_b' ∧ ProtT Γ_b.toLftCtx Γ_b'.toLftCtx G G' ∧
+      AnchorT Γ_b Γ_b'
 
 theorem Polarity.TransRel.of_posOrPm {G G' : Finset BC.Lifetime} {Γ_b : LftCtx}
     {ε ε' : Polarity} (hεm : ε ∈ ({.pos Γ_b, .pm Γ_b} : Set Polarity))
     (h : Polarity.TransRel G G' ε ε') :
     ∃ Γ_b' : LftCtx, ε' ∈ ({.pos Γ_b', .pm Γ_b'} : Set Polarity) ∧
-      ProtT Γ_b.toLftCtx Γ_b'.toLftCtx G G' ∧ G' ⊆ G := by
+      ProtT Γ_b.toLftCtx Γ_b'.toLftCtx G G' ∧ G' ⊆ G ∧ AnchorT Γ_b Γ_b' := by
   rcases hεm with hε | hε
   · subst hε
-    obtain ⟨Γ_b', rfl, hp, hG⟩ := h
-    exact ⟨Γ_b', Or.inl rfl, hp, hG⟩
+    obtain ⟨Γ_b', rfl, hp, hG, ha⟩ := h
+    exact ⟨Γ_b', Or.inl rfl, hp, hG, ha⟩
   · have hε' : ε = .pm Γ_b := hε
     subst hε'
-    obtain ⟨Γ_b', rfl, hp, hG⟩ := h
-    exact ⟨Γ_b', Or.inr rfl, hp, hG⟩
+    obtain ⟨Γ_b', rfl, hp, hG, ha⟩ := h
+    exact ⟨Γ_b', Or.inr rfl, hp, hG, ha⟩
 
 theorem ProtT.of_sub {Γ Γ' : BC.LftCtx} {G G' : Finset BC.Lifetime} (hΓ : BC.Ctx.Le Γ Γ')
     (h : TransSub Γ Γ' G G')
@@ -616,24 +644,24 @@ private theorem sharedTransportPol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   case fnPtrPos =>
     intros; rename_i hεm he0 he1 hlen hfr hC' hΓo hC hsat _ _ ihargs ihret Γ' G' ε' hΓ hK hε
     subst hΓo
-    obtain ⟨Γb', hεm', hp, hG⟩ := Polarity.TransRel.of_posOrPm hεm hε
+    obtain ⟨Γb', hεm', hp, hG, ha⟩ := Polarity.TransRel.of_posOrPm hεm hε
     obtain ⟨hfr', -, -, -, hext, hKext, hsat'⟩ := fnPos_transport hΓ hK hG hfr.dropBase hsat
     have hfr'' := hfr'.addBase (fun β hβ hm => hfr.not_mem_base β hβ (hp.lifetimes_sub hm))
     refine .fnPtrPos hεm' he0 he1 hlen hfr'' hC' rfl hC hsat' ?_ ?_
-    · exact fun k hk => ihargs k hk _ G' (.neg Γb') hext hKext ⟨Γb', rfl, hp⟩
-    · exact ihret _ G' (.pos Γb') hext hKext ⟨Γb', rfl, hp, hG⟩
+    · exact fun k hk => ihargs k hk _ G' (.neg Γb') hext hKext ⟨Γb', rfl, hp, ha⟩
+    · exact ihret _ G' (.pos Γb') hext hKext ⟨Γb', rfl, hp, hG, ha⟩
   case fnPtrLink =>
     intros; rename_i he0 he1 _ ih Γ' G' ε' hΓ hK hε
-    obtain ⟨Γb', rfl, hp, -⟩ := hε
-    exact .fnPtrLink he0 he1 (ih Γ' G' (.neg Γb') hΓ hK ⟨Γb', rfl, hp⟩)
+    obtain ⟨Γb', rfl, hp, -, ha⟩ := hε
+    exact .fnPtrLink he0 he1 (ih Γ' G' (.neg Γb') hΓ hK ⟨Γb', rfl, hp, ha⟩)
   case fnPtrNegKill =>
     intros; rename_i he0 he1 hfn hpure hprot Γ' G' ε' hΓ hK hε
-    obtain ⟨Γb', hε', hp⟩ := hε
+    obtain ⟨Γb', hε', hp, ha⟩ := hε
     subst hε'
-    exact .fnPtrNegKill he0 he1 (BC.SharedSubtype.mono hK hfn) hpure (hprot.transport hΓ hK hp)
+    exact .fnPtrNegKill he0 he1 (BC.SharedSubtype.mono hK hfn) hpure (hprot.transport hΓ hK hp ha)
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn Γ' G' ε' hΓ hK hε
-    obtain ⟨Γb', hε', -⟩ := hε
+    obtain ⟨Γb', hε', -, -⟩ := hε
     subst hε'
     exact .fnPtrNegLocal he0 he1 (BC.SharedSubtype.mono hΓ hfn)
   case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
@@ -817,26 +845,26 @@ private theorem transportPolBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
   case fnPtrPos =>
     intros; rename_i hεm he0 he1 hlen hfr hC' hΓo hC hsat _ _ ihargs ihret Γ' G' Α' ε' hΓ hK hΑ hε
     subst hΓo
-    obtain ⟨Γb', hεm', hp, hG⟩ := Polarity.TransRel.of_posOrPm hεm hε
+    obtain ⟨Γb', hεm', hp, hG, ha⟩ := Polarity.TransRel.of_posOrPm hεm hε
     obtain ⟨hfr', -, -, -, hext, hKext, hsat'⟩ := fnPos_transport hΓ hK hG hfr.dropBase hsat
     have hfr'' := hfr'.addBase (fun β hβ hm => hfr.not_mem_base β hβ (hp.lifetimes_sub hm))
     refine .fnPtrPos hεm' he0 he1 hlen hfr'' hC' rfl hC hsat' ?_ ?_
     · exact fun k hk =>
-        ihargs k hk _ G' ∅ (.neg Γb') hext hKext (AlphaRetargetIn.empty _ _) ⟨Γb', rfl, hp⟩
-    · exact ihret _ G' ∅ (.pos Γb') hext hKext (AlphaRetargetIn.empty _ _) ⟨Γb', rfl, hp, hG⟩
+        ihargs k hk _ G' ∅ (.neg Γb') hext hKext (AlphaRetargetIn.empty _ _) ⟨Γb', rfl, hp, ha⟩
+    · exact ihret _ G' ∅ (.pos Γb') hext hKext (AlphaRetargetIn.empty _ _) ⟨Γb', rfl, hp, hG, ha⟩
   case fnPtrLink =>
     intros; rename_i he0 he1 _ ih Γ' G' Α' ε' hΓ hK hΑ hε
-    obtain ⟨Γb', rfl, hp, -⟩ := hε
-    exact .fnPtrLink he0 he1 (ih Γ' G' Α' (.neg Γb') hΓ hK hΑ ⟨Γb', rfl, hp⟩)
+    obtain ⟨Γb', rfl, hp, -, ha⟩ := hε
+    exact .fnPtrLink he0 he1 (ih Γ' G' Α' (.neg Γb') hΓ hK hΑ ⟨Γb', rfl, hp, ha⟩)
   case fnPtrNegKill =>
     intros; rename_i he0 he1 hfn hpure hprot Γ' G' Α' ε' hΓ hK hΑ hε
-    obtain ⟨Γb', hε', hp⟩ := hε
+    obtain ⟨Γb', hε', hp, ha⟩ := hε
     subst hε'
     exact .fnPtrNegKill he0 he1 ((BC.Subtype.mono hK hfn).retarget_alpha
-      (hΑ.mono (BC.Ctx.Le.flat Γ'.toLftCtx G'))) hpure (hprot.transport hΓ hK hp)
+      (hΑ.mono (BC.Ctx.Le.flat Γ'.toLftCtx G'))) hpure (hprot.transport hΓ hK hp ha)
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn Γ' G' Α' ε' hΓ hK hΑ hε
-    obtain ⟨Γb', hε', -⟩ := hε
+    obtain ⟨Γb', hε', -, -⟩ := hε
     subst hε'
     exact .fnPtrNegLocal he0 he1 ((BC.Subtype.mono hΓ hfn).retarget_alpha hΑ)
   case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)

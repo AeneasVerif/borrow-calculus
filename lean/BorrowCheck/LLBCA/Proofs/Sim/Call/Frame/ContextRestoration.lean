@@ -35,7 +35,8 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx
     (hΓ : BC.Ctx.Le Γ Γ') (hΓ' : BC.Ctx.Le Γ' Γ) (hgh : Γ.ghosts = Γ'.ghosts)
     (hfrz : ∀ r ∈ Γ.frozen, r ∈ Γ'.live → r ∈ Γ'.frozen)
     (hvars : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ')
-    (h : v.WellFormed D Δ Γ Α allowDead) :
+    (h : v.WellFormed D Δ Γ Α allowDead)
+    (hA : AnchorT Γ Γ' := by anchorT_tac) :
     v.WellFormed D Δ Γ' Α allowDead := by
   have hdead : ∀ α, BC.LftDead Γ' α → BC.LftDead Γ α := fun _ hd => hΓ'.lftDead hd
   have hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts := by
@@ -172,7 +173,8 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hfrz : ∀ r ∈ Γ.frozen, r ∈ Γ'.live → r ∈ Γ'.frozen)
     (hty : TyVarCtx.WellFormed D Δ Γ')
     (hvars : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
-    (h : Env.WellFormedAndLive D Δ Γ Ω) :
+    (h : Env.WellFormedAndLive D Δ Γ Ω)
+    (hA : AnchorT Γ Γ' := by anchorT_tac) :
     Env.WellFormedAndLive D Δ Γ' Ω := by
   have hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts := by
     rw [LftCtx.killGhosts_def, LftCtx.killGhosts_def, ← hgh]
@@ -246,7 +248,8 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ')
     (houter : Env.OuterFramesFrozen Γ' Ω) (hgf : Γ'.GhostsFrozen)
-    (h : Env.SimInvariant D Δ Γ held Ω) :
+    (h : Env.SimInvariant D Δ Γ held Ω)
+    (hA : AnchorT Γ Γ' := by anchorT_tac) :
     Env.SimInvariant D Δ Γ' held Ω := by
   exact ⟨⟨wellFormedAndLive_restore hΓ hΓ' hgh hfrz hty hvars
     h.core.wellFormedAndLive,

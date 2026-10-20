@@ -29,11 +29,11 @@ def AddCtx (Z : Finset BC.Lifetime) (Γ Γ' : BC.LftCtx) : Prop :=
 def Polarity.AddLiveRel (Z : Finset BC.Lifetime) : Polarity → Polarity → Prop
   | .circ, ε' => ε' = .circ
   | .pos Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .pos Γ_b' ∧
-      AddCtx Z Γ_b.toLftCtx Γ_b'.toLftCtx ∧ (∀ z ∈ Z, z ∉ Γ_b.toLftCtx.live)
+      AddCtx Z Γ_b.toLftCtx Γ_b'.toLftCtx ∧ (∀ z ∈ Z, z ∉ Γ_b.toLftCtx.live) ∧ AnchorT Γ_b Γ_b'
   | .pm Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .pm Γ_b' ∧
-      AddCtx Z Γ_b.toLftCtx Γ_b'.toLftCtx ∧ (∀ z ∈ Z, z ∉ Γ_b.toLftCtx.live)
+      AddCtx Z Γ_b.toLftCtx Γ_b'.toLftCtx ∧ (∀ z ∈ Z, z ∉ Γ_b.toLftCtx.live) ∧ AnchorT Γ_b Γ_b'
   | .neg Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .neg Γ_b' ∧
-      AddCtx Z Γ_b.toLftCtx Γ_b'.toLftCtx ∧ (∀ z ∈ Z, z ∉ Γ_b.toLftCtx.live)
+      AddCtx Z Γ_b.toLftCtx Γ_b'.toLftCtx ∧ (∀ z ∈ Z, z ∉ Γ_b.toLftCtx.live) ∧ AnchorT Γ_b Γ_b'
 
 /-- The invariant of the `Reorg-FreshLifetime` induction at every polarity (proof-only): the
     reading context gets the fresh lifetimes `Z`, the ghost set is kept and avoids `Z`, and the
@@ -360,6 +360,7 @@ theorem Safe.addLive {Z : Finset BC.Lifetime} {Γ_b Γ_b' Γs Γt : LftCtx}
     {G : Finset BC.Lifetime} {K : Finset BC.LftConstraint} {B : List BC.Lifetime}
     {o : BC.Lifetime} (h : Safe Γ_b G Γs K B o)
     (hb : AddCtx Z Γ_b.toLftCtx Γ_b'.toLftCtx) (hZb : ∀ z ∈ Z, z ∉ Γ_b.toLftCtx.live)
+    (ha : AnchorT Γ_b Γ_b')
     (hZG : ∀ z ∈ Z, z ∉ G) (hΓ : AddCtx Z Γs.toLftCtx Γt.toLftCtx)
     (hZK : ∀ z ∈ Z, z ∉ BC.LftConstraint.lifetimes K) :
     Safe Γ_b' G Γt K B o := by
@@ -374,10 +375,10 @@ theorem Safe.addLive {Z : Finset BC.Lifetime} {Γ_b Γ_b' Γs Γt : LftCtx}
     rw [hkill.1]
     exact Finset.mem_union_left _ hr
   induction h with
-  | anchor hr hk hpath => exact .anchor (hfrz _ hr) (hlive _ hk) hpath
-  | dead hr hk hpath hd =>
+  | anchor hr hanc hk hpath => exact .anchor (hfrz _ hr) (ha _ hr hanc) (hlive _ hk) hpath
+  | dead hr hanc hk hpath hd =>
       rename_i r d
-      refine .dead (hfrz _ hr) (hlive _ hk) hpath (.mem fun hm => ?_)
+      refine .dead (hfrz _ hr) (ha _ hr hanc) (hlive _ hk) hpath (.mem fun hm => ?_)
       have hm' : d ∈ Γs.toLftCtx.live ∪ Z := hΓ.1 ▸ hm
       rcases Finset.mem_union.mp hm' with hm' | hm'
       · exact BC.LftDead.not_live hd hm'
@@ -393,6 +394,7 @@ theorem Protected.addLive {Z : Finset BC.Lifetime} {Γ_b Γ_b' Γ Γ' : LftCtx}
     {G : Finset BC.Lifetime} {D : BC.DeclCtx} {τ : BC.Value}
     (hΓ : AddCtx Z Γ.toLftCtx Γ'.toLftCtx) (hZ : ∀ z ∈ Z, z ∉ Γ.toLftCtx.live)
     (hb : AddCtx Z Γ_b.toLftCtx Γ_b'.toLftCtx) (hZb : ∀ z ∈ Z, z ∉ Γ_b.toLftCtx.live)
+    (ha : AnchorT Γ_b Γ_b')
     (hZG : ∀ z ∈ Z, z ∉ G) (hZτ : ∀ z ∈ Z, z ∉ τ.allLifetimes)
     (h : Protected Γ_b G D Γ τ) : Protected Γ_b' G D Γ' τ := by
   rintro Γt Kt Bt o ⟨hocc, hlive⟩
@@ -409,7 +411,7 @@ theorem Protected.addLive {Z : Finset BC.Lifetime} {Γ_b Γ_b' Γ Γ' : LftCtx}
     rcases Finset.mem_union.mp hm with hm | hm
     · exact hm
     · exact absurd hm ho
-  exact (h _ _ _ _ ⟨hsrc, hls⟩).addLive hb hZb hZG hΓs hZK'
+  exact (h _ _ _ _ ⟨hsrc, hls⟩).addLive hb hZb ha hZG hΓs hZK'
 
 /-- The lifetimes of the protection context of a polarity (proof-only). -/
 def Polarity.baseLifetimes : Polarity → Finset BC.Lifetime
@@ -448,30 +450,45 @@ theorem Polarity.AddLiveRel.rename (ρ : Equiv.Perm BC.Lifetime) {Z : Finset BC.
       subst h'
       rfl
   | pos Γ_b =>
-      obtain ⟨Γ_b', rfl, hb, -⟩ := h
+      obtain ⟨Γ_b', rfl, hb, -, ha⟩ := h
       exact ⟨.pos (LftCtx.substLifetimes ρ Γ_b'), ⟨_, rfl, hb.rename ρ hfix,
-        fun z hz hl => hout z hz (BC.LftCtx.live_sub_lifetimes _ z hl)⟩, Γ_b', rfl, hback Γ_b'⟩
+        fun z hz hl => hout z hz (BC.LftCtx.live_sub_lifetimes _ z hl),
+        fun r hr hra => Finset.mem_image.mpr ⟨r, ha r hr hra,
+          hfix r (by simp [Polarity.baseLifetimes, BC.LftCtx.lifetimes, hr])⟩⟩,
+        Γ_b', rfl, hback Γ_b', fun r _ hra => by
+          obtain ⟨a, ha', rfl⟩ := Finset.mem_image.mp hra
+          simpa using ha'⟩
   | pm Γ_b =>
-      obtain ⟨Γ_b', rfl, hb, -⟩ := h
+      obtain ⟨Γ_b', rfl, hb, -, ha⟩ := h
       exact ⟨.pm (LftCtx.substLifetimes ρ Γ_b'), ⟨_, rfl, hb.rename ρ hfix,
-        fun z hz hl => hout z hz (BC.LftCtx.live_sub_lifetimes _ z hl)⟩, Γ_b', rfl, hback Γ_b'⟩
+        fun z hz hl => hout z hz (BC.LftCtx.live_sub_lifetimes _ z hl),
+        fun r hr hra => Finset.mem_image.mpr ⟨r, ha r hr hra,
+          hfix r (by simp [Polarity.baseLifetimes, BC.LftCtx.lifetimes, hr])⟩⟩,
+        Γ_b', rfl, hback Γ_b', fun r _ hra => by
+          obtain ⟨a, ha', rfl⟩ := Finset.mem_image.mp hra
+          simpa using ha'⟩
   | neg Γ_b =>
-      obtain ⟨Γ_b', rfl, hb, -⟩ := h
+      obtain ⟨Γ_b', rfl, hb, -, ha⟩ := h
       exact ⟨.neg (LftCtx.substLifetimes ρ Γ_b'), ⟨_, rfl, hb.rename ρ hfix,
-        fun z hz hl => hout z hz (BC.LftCtx.live_sub_lifetimes _ z hl)⟩, Γ_b', rfl, hback Γ_b'⟩
+        fun z hz hl => hout z hz (BC.LftCtx.live_sub_lifetimes _ z hl),
+        fun r hr hra => Finset.mem_image.mpr ⟨r, ha r hr hra,
+          hfix r (by simp [Polarity.baseLifetimes, BC.LftCtx.lifetimes, hr])⟩⟩,
+        Γ_b', rfl, hback Γ_b', fun r _ hra => by
+          obtain ⟨a, ha', rfl⟩ := Finset.mem_image.mp hra
+          simpa using ha'⟩
 
 theorem Polarity.AddLiveRel.not_mem_base {Z : Finset BC.Lifetime} {ε ε' : Polarity}
     (h : Polarity.AddLiveRel Z ε ε') : ∀ z ∈ Z, z ∉ ε.baseLifetimes := by
   cases ε with
   | circ => exact fun _ _ hm => absurd hm (Finset.notMem_empty _)
   | pos Γ_b =>
-      obtain ⟨_, -, -, hZb⟩ := h
+      obtain ⟨_, -, -, hZb, -⟩ := h
       exact fun z hz hm => hZb z hz (BC.LftCtx.lifetimes_sub_live _ z hm)
   | pm Γ_b =>
-      obtain ⟨_, -, -, hZb⟩ := h
+      obtain ⟨_, -, -, hZb, -⟩ := h
       exact fun z hz hm => hZb z hz (BC.LftCtx.lifetimes_sub_live _ z hm)
   | neg Γ_b =>
-      obtain ⟨_, -, -, hZb⟩ := h
+      obtain ⟨_, -, -, hZb, -⟩ := h
       exact fun z hz hm => hZb z hz (BC.LftCtx.lifetimes_sub_live _ z hm)
 
 /-- **The renaming of `Trans` and `-FnPtr-Pos`** (fresh-pm): a permutation `ρ` fixing the source

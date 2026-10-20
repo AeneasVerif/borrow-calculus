@@ -189,7 +189,8 @@ noncomputable def LftCtx.substLifetimesTight
     ghostsLive := by
       intro x hx
       obtain ⟨g, hg, rfl⟩ := Finset.mem_image.mp hx
-      exact BC.LftLive.substLifetimesTight hc (Γ.ghostsLive hg) }
+      exact BC.LftLive.substLifetimesTight hc (Γ.ghostsLive hg)
+    anchors := Γ.anchors.image σ }
 
 instance LftSubstCompat.killLift {σ : Lifetime → Lifetime} {Γ : LftCtx}
     [hc : LftSubstCompat σ Γ.toLftCtx] (α : Option Lifetime) :

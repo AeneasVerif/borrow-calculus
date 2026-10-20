@@ -257,7 +257,7 @@ private theorem killLink {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     (h : SubtypeGhostPol D Δ Γ (.pm Γ) Α τ τ') :
     SubtypeMixed D Δ (Γ.kill β) (Γ.kill β).ghosts (.pm Γ) Α τ τ' :=
   h.transport_pol (BC.Ctx.Le.kill_self _ β) (Γ.killGhosts_le_kill β) (AlphaRetargetIn.refl _ Α)
-    ⟨Γ, rfl, ProtT.refl_sub (Γ.ghosts_kill_sub β), Γ.ghosts_kill_sub β⟩
+    ⟨Γ, rfl, ProtT.refl_sub (Γ.ghosts_kill_sub β), Γ.ghosts_kill_sub β, AnchorT.refl _⟩
 
 theorem Write.rebase_cyclicBase_forgettable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}

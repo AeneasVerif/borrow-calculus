@@ -5578,8 +5578,15 @@ $
 A fresh ghost is added with $#laddghost($Gamma$, $alpha$)$, which is $Gamma union {alpha}$
 with $#lghosts($#laddghost($Gamma$, $alpha$)$) ::= #lghosts($Gamma$) union {alpha}$
 (#box[Reorg-FreshGhost]).
+An #llbca lifetime context also carries a finite set $#lanchors($Gamma$)$ of _anchor_
+lifetimes (RC-11), the only lifetimes that may protect a function-pointer comparison
+(#box[Safe-Anchor], _Protected output lifetimes_ below); a BC lifetime context is read with
+$#lanchors($Gamma$) = Gamma.#kw("frozen")$. The lifted operations keep the anchors, except
+that a lifetime substitution $sigma$ maps them, $#lanchors($sigma(Gamma)$) ::= sigma(#lanchors($Gamma$))$,
+and that freezing keeps only the frozen ones (_Function calls_ below).
 Accordingly, $#jlftctxle($Gamma$, $Gamma'$)$ holds when it holds for the
-underlying BC contexts and $#lghosts($Gamma$) = #lghosts($Gamma'$)$.
+underlying BC contexts, $#lghosts($Gamma$) = #lghosts($Gamma'$)$ and
+$#lanchors($Gamma$) = #lanchors($Gamma'$)$.
 
 *Mixed judgements.* <sec-llbca-mixed>
 Every comparison between types in the rules of #llbca and in its invariant is read in the
@@ -5898,8 +5905,8 @@ $G$ and of $tau$, and continue in $#lextend($Gamma$, $#ov($beta$)$, $#topen($#ov
 on the opened parameters or output. An occurrence is _safe_,
 $#psafe($Gamma_b$, $G$, $Gamma'$, $K$, $B$, $o$)$ (@fig-llbca-safe), read in the opened context
 $Gamma'$, if it is anchored below by a
-protected lifetime (#box[Safe-Anchor]: a lifetime $r$ frozen in $Gamma_b$ and live in
-$#lkill($Gamma_b$, $G$)$, with a path $#ppath($K$, $r$, $o$)$ of stored constraints
+protected lifetime (#box[Safe-Anchor]: a lifetime $r$ frozen in $Gamma_b$, an anchor of
+$Gamma_b$ (RC-11) and live in $#lkill($Gamma_b$, $G$)$, with a path $#ppath($K$, $r$, $o$)$ of stored constraints
 $r <= dots <= o$ in $K$; a chain $o <= dots <= g$ would then give $r <= dots <= g$), or if it
 is one of the binders $B$ and all its upper bounds in $K$ are safe (#box[Safe-Bound]), or if
 such a protected lifetime $r$ has a path $#ppath($K$, $r$, $d$)$ to a lifetime $d$ dead in
@@ -6037,6 +6044,7 @@ the where-clauses.
     $ #nrule(
       name: [Safe-Anchor],
       $r in Gamma_b.#kw("frozen")
+        quad r in #lanchors($Gamma_b$)
         quad #jlftlive($#lkill($Gamma_b$, $G$)$, $r$)
         quad #ppath($K$, $r$, $o$)$,
       $#psafe($Gamma_b$, $G$, $Gamma$, $K$, $B$, $o$)$,
@@ -6044,6 +6052,7 @@ the where-clauses.
     $ #nrule(
       name: [Safe-Dead],
       $r in Gamma_b.#kw("frozen")
+        quad r in #lanchors($Gamma_b$)
         quad #jlftlive($#lkill($Gamma_b$, $G$)$, $r$)
         quad #ppath($K$, $r$, $d$)
         quad #jlftdead($Gamma$, $d$)$,
@@ -6894,8 +6903,15 @@ $
   #lfreezeall($Gamma$) ::= {#kw("live") = Gamma.#kw("live"), thin
     #kw("frozen") = Gamma.#kw("live") union Gamma.#kw("frozen"), thin
     #kw("constraints") = Gamma.#kw("constraints"), thin
-    #kw("ghosts") = #lghosts($Gamma$)}
+    #kw("ghosts") = #lghosts($Gamma$), thin
+    #kw("anchors") = #lanchors($Gamma$) inter Gamma.#kw("frozen")}
 $
+The anchors of the body context are those of the caller that are frozen in the caller (RC-11):
+the body freezes every live lifetime of the caller, but a lifetime frozen only by the call does
+not anchor a protection, so that the links of the values returned to the caller (which the
+callee may have built from the caller's values only by transporting their protections) stay
+protected in the caller context, where the lifetimes live but not frozen in the caller are not
+frozen any more.
 
 $
   #epopframe($#bnil$) &::= #bnil \

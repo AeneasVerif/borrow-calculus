@@ -1124,6 +1124,7 @@
 
 /// Γ.ghosts: the ghost lifetimes of an LLBCα lifetime context
 #let lghosts(g) = $#g.#kw("ghosts")$
+#let lanchors(g) = $#g.#kw("anchors")$
 
 /// Γ^ghost ::= kill(Γ, Γ.ghosts): the typing context of an LLBCα lifetime
 /// context, in which its ghost lifetimes are ended
