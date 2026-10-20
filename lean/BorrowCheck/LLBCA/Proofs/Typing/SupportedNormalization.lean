@@ -58,31 +58,6 @@ theorem Values.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {vs 
 termination_by sizeOf vs
 end
 
-/-- A normalizer whose live support contains the checking context only
-    removes already-dead names. It may therefore normalize intermediate views
-    without changing the checking context. -/
-theorem SharedEndCtx.of_liveSubset {Γ Ξ : BC.LftCtx} (hlive : Γ.live ⊆ Ξ.live) :
-    SharedEndCtx Γ Γ Ξ := by
-  classical
-  have hdead : ∀ {α}, BC.LftDead Ξ α → BC.LftDead Γ α := by
-    intro α hd
-    cases hd with
-    | empty => exact .empty
-    | mem hnot => exact .mem (fun hl => hnot (hlive hl))
-  refine ⟨⟨?_, ?_⟩, hdead⟩
-  · intro α β hle
-    by_cases ha : BC.LftDead Ξ α
-    · simpa only [BC.LftCtx.endLft, if_pos ha] using
-        (BC.LftLe.deadLe (β := BC.LftCtx.endLft Ξ β) BC.LftDead.empty)
-    · by_cases hb : BC.LftDead Ξ β
-      · simpa only [BC.LftCtx.endLft, if_neg ha, if_pos hb] using
-          (BC.LftLe.deadLe (β := none) (BC.LftDead.leDead (hdead hb) hle))
-      · simpa only [BC.LftCtx.endLft, if_neg ha, if_neg hb] using hle
-  · intro α hd
-    by_cases ha : BC.LftDead Ξ α
-    · simpa only [BC.LftCtx.endLft, if_pos ha] using (BC.LftDead.empty (Γ := Γ))
-    · simpa only [BC.LftCtx.endLft, if_neg ha] using hd
-
 theorem BC.Value.AllValidLifetimes.noLifetimeFor {Γ : BC.LftCtx} {v : BC.Value}
     (h : BC.Value.AllValidLifetimes Γ v) : v.noLifetimeFor Γ := by
   induction h with

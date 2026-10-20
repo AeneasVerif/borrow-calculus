@@ -2097,8 +2097,7 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
       have hcEnd := FrozenForget.killRel_endLifetimesRec hD hwc'.toL hkc'.toL
         (BC.KillRel.killOutside Ξ τ'_c) hwc'.closed hkc'.closed
       have hcNormalized := SharedSubtypeVTP.endLifetimesCtxRec hD
-        (SharedEndCtx.of_liveSubset hctx.live) hctx.ghostEndCtx
-        (SharedEndCtx.of_liveSubset hctxb.live) hctxb.ghostEndCtx hc hwc.bcWellFormed hwc'
+        hctx.live hctx.ghostEndCtx hctxb.live hc hwc.bcWellFormed hwc hwc'
         (Value.EndLifetimes.refl_of_valid (hwc.weak hD) hlcΞ) hcEnd hlcΞ
       have hc' := recurse hfreshΓ hctx.targetFresh hwc hlcΞ hcEnd.allValid_right hkc'.closed
         hcNormalized (by apply Prod.Lex.left; simp; omega)
