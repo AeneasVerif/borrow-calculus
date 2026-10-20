@@ -1402,7 +1402,7 @@ private theorem Value.WellFormed.fnPtr_addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCt
   have hαlft : ∀ {τ : BC.Value}, τ.AllValidLifetimes Γ → α ∉ τ.lifetimes :=
     fun hv hm => hαΓ (BC.Value.lifetimes_allLive hv α hm)
   have hliveA : ∀ x, x ∈ (Γ.addLive α).live ↔ x = α ∨ x ∈ Γ.live := fun x => Finset.mem_insert
-  obtain ⟨f_d, hf, -, -, -, -, -, -, hpin0, hpin, -, hwfs, -⟩ := id h
+  obtain ⟨f_d, hf, hlenτ, -, -, -, -, -, hpin0, hpin, -, hwfs, -⟩ := id h
   have hτc : ∀ τ ∈ τs, τ.Closed := fun τ hτ => (hwfs τ hτ).closed
   -- the constraints of the pinned type avoid `α`
   have hαC₀ : ∀ {n C₀ τs_fn τ'}, τ_fn_0 = .fnPtr n C₀ τs_fn τ' →
@@ -1425,9 +1425,9 @@ private theorem Value.WellFormed.fnPtr_addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCt
       · exact hαβ h'
   have hατs : ∀ τ_j ∈ τs, α ∉ τ_j.lifetimes := fun τ_j hτ => hαlft (hτv τ_j hτ)
   have hpin0' : Pin D Δ (Γ.addLive α) f τs τ_fn_0 allowDead :=
-    Pin.addLive hfresh hατs (hαlft hv₀) hpin0
+    Pin.addLive_wf hD ⟨f_d, hf, hlenτ⟩ hwfs hfresh hατs (hαlft hv₀) hpin0
   have hpin' : Pin D Δ (Γ.addLive α) f τs τ_fn allowDead :=
-    Pin.addLive hfresh hατs (hαlft hvfn) hpin
+    Pin.addLive_wf hD ⟨f_d, hf, hlenτ⟩ hwfs hfresh hατs (hαlft hvfn) hpin
   have hτv' : ∀ τ ∈ τs, τ.AllValidLifetimes (Γ.addLive α) :=
     fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive (hτv τ hτ)
   have hstar := Value.WellFormed.fnPtr_star hf h
@@ -2255,7 +2255,8 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
           (by simp [BC.Value.Closed, BC.Value.ClosedIn]) hs)
   | fnPtr heq hτ' hs =>
       subst heq
-      exact .fnPtr rfl hτ' (PinProt.addLive hfreshΓ hfreshb
+      obtain ⟨f_d, hf, hlenτ, -, -, -, -, -, -, -, -, hwτs, -⟩ := id hw
+      exact .fnPtr rfl hτ' (PinProt.addLive_wf hD ⟨f_d, hf, hlenτ⟩ hwτs hfreshΓ hfreshb
         (fun τ_j hτ_j => BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' (hv.1 τ_j hτ_j))
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ) hs)
   | symbolicElim heq hty hs =>

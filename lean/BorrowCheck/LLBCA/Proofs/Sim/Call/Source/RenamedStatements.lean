@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatements
 public import BorrowCheck.BC.Proofs.EndRename
+public import BorrowCheck.BC.Proofs.OffLayoutEq
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
 
 /-! # Evaluation along a layout equivalence
@@ -362,126 +363,6 @@ theorem Value.CallableAt.substSymbols {D : DeclCtx} {Δ : TyVarCtx}
       · have hk' : k < τs.length := by simpa using hk
         simpa only [List.getElem_map, Value.substSymbols_openBody] using ihs k hk'
       · simpa only [Value.substSymbols_openBody] using ih
-
-/-- Callability transfers from the right to the left of a layout equivalence:
-    layout annotations are not inspected, and the binder of a function pointer is
-    re-opened at lifetimes fresh for both values (`Value.CallableAt.fnPtr_forall`). -/
-theorem Value.LayoutEquivalent.callableAt_left {D : DeclCtx} {v w : Value}
-    (h : LayoutEquivalent D v w) {Δ : TyVarCtx} {live : LftCtx → Option Lifetime → Prop}
-    (hl : ∀ (ρ : Equiv.Perm Lifetime) Γ α, live Γ α →
-      live (Γ.substLifetimes ρ) (α.map ρ)) :
-    ∀ {Γ : LftCtx}, w.CallableAt D Δ (live := live) Γ → v.CallableAt D Δ (live := live) Γ := by
-  induction h with
-  | refl hv =>
-      subst hv
-      exact fun hc => hc
-  | tuple hv hw hlen hs ih =>
-      subst hv; subst hw
-      intro Γ hc
-      cases hc with
-      | tuple he hτs =>
-          cases he
-          exact .tuple rfl (fun i hi => ih i hi (hτs i (by omega)))
-      | lit he | var he | mutBorrow he | shrBorrow he | box he | adt he | cons he
-      | fnPtr he => cases he
-  | mutBorrow hv hw hp hc ihp ihc =>
-      subst hv; subst hw
-      intro Γ h'
-      cases h' with
-      | mutBorrow he hlv hp' hc' =>
-          cases he
-          exact .mutBorrow rfl hlv (ihp hp') (ihc hc')
-      | lit he | var he | tuple he | shrBorrow he | box he | adt he | cons he
-      | fnPtr he => cases he
-  | shrBorrow hv hw h ih =>
-      subst hv; subst hw
-      intro Γ h'
-      cases h' with
-      | shrBorrow he hlv h'' =>
-          cases he
-          exact .shrBorrow rfl hlv (ih h'')
-      | lit he | var he | tuple he | mutBorrow he | box he | adt he | cons he
-      | fnPtr he => cases he
-  | mutLoan hv hw h ih =>
-      subst hv; subst hw
-      intro Γ h'
-      cases h' with
-      | lit he | var he | tuple he | mutBorrow he | shrBorrow he | box he | adt he | cons he
-      | fnPtr he => cases he
-  | shrLoan hv hw h ih =>
-      subst hv; subst hw
-      intro Γ h'
-      cases h' with
-      | lit he | var he | tuple he | mutBorrow he | shrBorrow he | box he | adt he | cons he
-      | fnPtr he => cases he
-  | resBorrow hv hw hp hf ihp ihf =>
-      subst hv; subst hw
-      intro Γ h'
-      cases h' with
-      | lit he | var he | tuple he | mutBorrow he | shrBorrow he | box he | adt he | cons he
-      | fnPtr he => cases he
-  | resLoan hv hw hp hc hf ihp ihc ihf =>
-      subst hv; subst hw
-      intro Γ h'
-      cases h' with
-      | lit he | var he | tuple he | mutBorrow he | shrBorrow he | box he | adt he | cons he
-      | fnPtr he => cases he
-  | box hv hw h ih =>
-      subst hv; subst hw
-      intro Γ h'
-      cases h' with
-      | box he h'' =>
-          cases he
-          exact .box rfl (ih h'')
-      | lit he | var he | tuple he | mutBorrow he | shrBorrow he | adt he | cons he
-      | fnPtr he => cases he
-  | adt hv hw hd hlen hs ih =>
-      subst hv; subst hw
-      intro Γ h'
-      cases h' with
-      | adt he hd' hc hαs hτs =>
-          cases he
-          exact .adt rfl hd' hc hαs (fun j hj => ih j hj (hτs j (by omega)))
-      | lit he | var he | tuple he | mutBorrow he | shrBorrow he | box he | cons he
-      | fnPtr he => cases he
-  | cons hv hw hlent ht hlen hs ih =>
-      subst hv; subst hw
-      intro Γ h'
-      cases h' with
-      | cons he hυs =>
-          cases he
-          exact .cons rfl (fun k hk => ih k hk (hυs k (by omega)))
-      | lit he | var he | tuple he | mutBorrow he | shrBorrow he | box he | adt he
-      | fnPtr he => cases he
-  | bot hv hw hc =>
-      subst hv; subst hw
-      intro Γ h'
-      cases h' with
-      | lit he | var he | tuple he | mutBorrow he | shrBorrow he | box he | adt he | cons he
-      | fnPtr he => cases he
-  | ifThenElse hv hw ha hb iha ihb =>
-      subst hv; subst hw
-      intro Γ h'
-      cases h' with
-      | lit he | var he | tuple he | mutBorrow he | shrBorrow he | box he | adt he | cons he
-      | fnPtr he => cases he
-  | @fnPtr v w n C τs τs' τ τ' hv hw hlen hs h ihs ih =>
-      subst hv; subst hw
-      intro Γ h'
-      obtain ⟨βs, hfr⟩ := Fresh.exists (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
-        (Value.fnPtr n C τs' τ').allLifetimes) n
-      have hfr_w : Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs' τ').allLifetimes) :=
-        hfr.mono fun x hx => by
-          simp only [Finset.mem_union] at hx ⊢
-          tauto
-      have hfr_v : Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes) :=
-        hfr.mono fun x hx => by
-          simp only [Finset.mem_union] at hx ⊢
-          tauto
-      obtain ⟨hτs', hτ'⟩ := h'.fnPtr_forall hl hfr_w
-      exact .fnPtr rfl hfr_v
-        (fun k hk => ihs βs hfr.1 k hk (hτs' _ (List.getElem_mem (by omega))))
-        (ih βs hfr.1 hτ')
 
 /-- Inversion of a layout equivalence with a function pointer on the right. -/
 theorem Value.LayoutEquivalent.fnPtr_right {D : DeclCtx} {v : Value} {n : Nat}

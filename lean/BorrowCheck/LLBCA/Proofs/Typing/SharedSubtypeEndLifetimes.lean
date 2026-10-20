@@ -715,6 +715,16 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
           -- be a ghost of `Γ_b'`, and a lifetime dead in `kill(Γ_b, Γ_b.ghosts)` and kept by `Ξ`
           -- must be dead in `kill(Γ_b', Γ_b'.ghosts)` (not given by `SharedEndCtx`); (3) the hypotheses of
           -- `FunDecl.sig_endLifetimes` (well-formed type arguments, `|τ⃗| = |f_d.typeVars|`).
+          -- The protection context `Γ_b'` is otherwise unconstrained: `SharedEndCtx` transports
+          -- orders and deadness only, not `frozen` nor `ghosts`, so (1) has no instance beyond
+          -- `Γ_b' = Γ_b` (`Polarity.endProt_fix`); `EndQFix` also needs `Γ'.ghosts ⊆ Γ.ghosts`,
+          -- not kept by `SharedEndCtx.kill`; and the arity of (3) is not in
+          -- `Value.BCWellFormed`. The only external use (`Sim/Reorg/Fresh.lean`, through
+          -- `SharedEndCtx.of_liveSubset`) has `Γ' = Γ`, `Γ_b' = Γ_b`, `Γ.live ∪ Γ_b.live ⊆ Ξ.live`
+          -- (kept by `.kill`: a lifetime dead in `Ξ` is dead in `Γ`) and the full
+          -- well-formedness of the value; there this case is `Pin.endDead` at `Ξ ⊇ live`
+          -- (`endDead_endDead_of`, `EndQFix Γ_b`, `endProt_fix Γ_b`). Closing it needs those
+          -- hypotheses on this helper (a statement change: coordinator decision).
           exact .fnPtr rfl rfl sorry
       | _ => simp only [reduceCtorEq] at *
   | resLoan hv ha hb hp hcurrent hmem hshared ih =>
