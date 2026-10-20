@@ -5,7 +5,15 @@ This section introduces minimal examples that illustrate subtle cases of the sem
 
 == Design Choices
 
-We design the type system to be permissive: we want to allow more. We introduced some of the heaviest design choices to allow self-referential types and new reference types like `&own T`.
+We design the type system to be permissive: we want to allow more under the constraint of providing memory safety;
+for instance leakage freedom is an orthogonal direction and out of scope of the present work.
+We want to go beyond Rust: some Rust features like panicking are not directly modelled in the type system - it is straightforward
+to encode panicking Rust programs into our language (panicking programs essentially live in a `Result` monad);
+this is what allows us to enable behaviors like moving values from mutable borrows.
+Our type system is actually too permissive for Rust: for instance the signature `fn(&'a mut (mut_loan u32))` is valid for us,
+while not compatible with stacked/tree borrows because of retag; this is fine, as we only need to constrain the system a bit
+to make it compatible, as we do in the implementation that targets Rust.
+We introduce some of the heaviest design choices to allow self-referential types and new reference types like `&own T`.
 When relevant, we explain the additional constraints that need to be introduced to match the behavior of rustc's borrow-checker.
 
 == Conventions
@@ -14,7 +22,7 @@ As we define a type system through a symbolic evaluation we will use the terms "
 
 == Mutable (re-)borrows
 
-Mutable borrows carry two types: the type we *promise* to give back, and the type currently held. Mutable loans only carry the type that we will get back when the loan ends.
+Mutable borrows carry two types: the type we *promise* to give back, and the type currently held. Mutable loans carry the type that we will get back once the loan ends.
 
 ```rust
 let mut x = 0;
@@ -51,64 +59,80 @@ We can express types like `&own T` (as $tmutb(alpha, stbot, tau)$). See the #lin
 
 == Shared (re-)borrows
 
-#todo[Update. Shared borrows now don't use promised/current types. Also add the following explanations:
-
-At some point I considered using promised and current types for shared borrows in a manner similar to mutable borrows. The idea was to have a unified rule to create shared borrows and re-borrows (in the current state we do not use the same rule to create a fresh borrow or a re-borrow: a fresh borrow adds a shared loan in the environment, while a re-borrow is not allowed to do so). I also thought it elegant to have a single mechanism for shared and mutable borrows: they would both express the same idea, but with sligthly different permissions. In practice, it doesn't really work for the main reason that promised and current types naturally give us *invariant* types (we're covariant in the current type and contravariant in the promised type) which is what we want for mutable borrows but not for shared borrows. Tweaking the rules so that shared borrows are covariant naturally led to the current rules: my partial conclusion is, yet ever again, that shared borrows and mutable borrows are objects of a quite different nature.
-]
-
-Shared borrows also have a promised type and a current type, for the same reasons as mutable borrows: self-referential types and reborrows.
+Shared borrows only have a current type: when creating a reborrow, we use a lifetime that is shorter than the last shared borrow we dereferenced.
 
 ```rust
 let x = 0;
 let p1 = &x;
 // x  -> shared_loan 'a u32
-// p1 -> &'a (u32|u32)
+// p1 -> &'a u32
 
 let p2 = &(*p1);
 // x  -> shared_loan 'a u32
-// p1 -> &'a (u32|shared_loan 'b u32)
-// p2 -> &'b (u32|u32)
+// p1 -> &'a u32
+// p2 -> &'b u32
+// 'b <= 'a
 ```
 
-In the final environment, we get that ending `'a` requires ending `'b` first to turn the `shared_loan 'b u32` into `u32`. Not enforcing this would allow the following code snippet to borrow-check:
+The rule for reborrows is actually a bit sutble as we need to be able to reborrow the content of a mutable borrow that appears below a shared borrow: the lifetime of the reborrow needs to be outlived by all the lifetimes we have to dereference starting from the shared borrow we reborrow. Here is an example:
 
 ```rust
 let x = 0;
-let p1 = &x;
-// x  -> shared_loan 'a u32
-// p1 -> &'a (u32|u32)
-
-let p2 = &(*p1);
-// x  -> shared_loan 'a u32
-// p1 -> &'a (u32|shared_loan 'b u32)
-// p2 -> &'b (u32|u32)
-
-// End 'a:
-// x -> u32
-// p1 -> bottom
-// p2 -> &'b (u32|u32)
-drop(x);
-// x -> bottom
-// p1 -> bottom
-// p2 -> &'b (u32|u32)
-// p2 points to an invalid value!
+let p = &mut x;
+let pp1 = &p;
+// x   -> mut_loan 'a u32
+// p   -> shared_loan 'b (&'a mut (u32|u32))
+// pp1 -> &'b (&'a mut (u32|u32))
+let pp2 = &**p1;
+// x   -> mut_loan 'a u32
+// p   -> shared_loan 'b (&'a mut (u32|u32))
+// pp1 -> &'b (&'a mut (u32|u32))
+// pp2 -> &'c u32
+// 'c <= 'a, 'c <= 'b
 ```
-
-Similarly to mutable borrows, we will omit the promised value when the promised and current values are equal (e.g., $stshrb(alpha, tau)$ instead of $tshrbOld(alpha, tau, tau)$).
 
 #info[
-Same as with mutable borrows: removing support for self-referential types removes the need for promised types.
+At some point I considered using promised and current types for shared borrows in a manner similar to mutable borrows. The idea was to have a unified rule to create shared borrows and re-borrows (in the current state we do not use the same rule to create a fresh borrow or a re-borrow: a fresh borrow adds a shared loan in the environment, while a re-borrow is not allowed to do so). I also thought it elegant to have a single mechanism for shared and mutable borrows: they would both express the same idea, but with sligthly different permissions. In practice, it doesn't really work for the main reason that promised and current types naturally give us *invariant* types (they're covariant in the current type and contravariant in the promised type) which is what we want for mutable borrows but not for shared borrows. Tweaking the rules so that shared borrows are covariant naturally led to the current rules: my partial conclusion is, yet ever again, that shared borrows and mutable borrows are objects of a quite different nature.
 ]
 
-== Ending lifetimes, borrows and loans
+== Borrow/loan lifetimes
+
+In practice when creating a borrow we do not have to use the same lifetime for the borrow and the loan, and it is actually useful to do not so
+(more programs are accepted):
+
+*Example:* mutable borrow
+
+```rust
+let mut x = 0;
+let p = &mut x;
+// x -> mut_loan 'a u32
+// p -> &'b mut u32
+// 'b <= 'a
+```
+
+*Example:* shared borrows
+
+```rust
+let x = 0;
+let p0 = &x;
+let p1 = &x;
+// x  -> shared_loan 'a u32
+// p0 -> &'b u32
+// p1 -> &'c u32
+// 'b <= 'a
+// 'c <= 'a
+```
+
+== Reorganization
+
+=== Ending lifetimes
 
 Similarly to LLBC, all statement evaluations are preceded by a reorganization phase that allows modifying the lifetime context and ending borrows and loans. This means that we have to anticipate what needs to be ended before evaluating the statement. For instance, before evaluating `assert!(x == 0)` we have to preemptively end all mutable loans inside `x`. Similarly, before evaluating `*p = &mut x` we have to do the necessary reorganization to make sure we will be allowed to evaluate `&mut x` then write to `*p`. Contrary to LLBC, borrows do not have a unique identifier but are controled by lifetimes: ending a borrow requires ending its corresponding lifetime first.
 
-During a reorganization phase we are allowed to end as many lifetimes, borrows and loans as we want, one at a time, in the order we want (and subject to the rules to end borrows and loans). However, there is a global consistency check at the end of the phase: all borrows and loans remaining in the environment must have a lifetime that is live, and no live lifetime must be outlived by a dead lifetime. The reorganization phase has to be understood as something happening within a single instant: it must preserve the well-formedness of the environment *after the phase is over*, but the order of the reorganization operations within a phase does not really matter (morally they happen at the same time).
-
-Ending borrows and loans are subject to the expected constraints:
-- ending a borrow is possible only if the current value is a subtype of the promised value
-- it is not possible to end a borrow that is itself inside a loan: we must end the loan first (e.g., we must end $alpha$ before $beta$ in $tmutl(alpha, stmutb(beta, tu32))$)
+During a reorganization phase we are allowed to end a group of lifetimes under the following conditions:
+- no lifetimes in the group are frozen (a frozen lifetime is a lifetime that must outlive the scope of a function call - typically a lifetime declared in a function signature - and that we thus "freeze" for the duration of the call)
+- no lifetime outside the group is outlived by a lifetime in the group (when ending a lifetime, we also end the shorter lifetimes)
+- for every mutable borrows that has a dead lifetime, the current type is a subtype of the promised type (under the assumption that the lifetime is dead - see example below)
 
 *Example:*
 ```rust
@@ -118,56 +142,114 @@ let p2 = &mut (*p1);
 // x  -> mut_loan 'a u32
 // p1 -> &'a mut (u32|mut_loan 'b u32)
 // p2 -> &'b mut (u32|u32)
-
-// After reorganization:
-// x  -> mut_loan 'a u32
-// p1 -> &'a mut (u32|mut_loan 'b u32)
-// p2 -> &'b mut (u32|u32)
-
-// **Beginning of reorganization.**
-// We anticipate on the assert by ending the mut_loan in x.
-// We want to end `mut_loan 'a u32`: we first end `'a`, then
 //
+// We need to end the loan in x to evaluate the assert! below.
+// In order to do that, we end both 'a and 'b at the same time:
+// we are allowed to do so if for all mutable borrows with lifetime 'a or 'b,
+// the current type is a subtype of the promised type.
+// For p2, `u32 <= u32` trivially holds (subtyping is reflexive).
+// For p1, we use the fact that `mut_loan 'b u32 <= u32` under the assumption
+// that 'b is dead (dead loans can be eliminated).
 
 assert!(x == 0);
 ```
 
-In the example above, we need to reorganize the environment before the assertion so that `x` recovers full access to its value. We want to end $tmutl(alpha, tu32)$: we first end lifetime $alpha$, then end the mutable loan itself. We get (making explicit which lifetimes are live and dead):
+In the example above, one of the important points is that we have `mut_loan 'b u32 <= u32` under the assumption that `'b` is dead
+(because a dead loan can always be elimniated).
+This is one of the key design points of the type system: we often subtype under the assumption that some lifetimes are dead,
+and consider that ending a lifetime ends it everywhere simultaneously.
 
-$
-&ldead(alpha), beta \
-x &arrow.r.bar tu32 \
-p_1 &arrow.r.bar tmutb(alpha, tu32, tmutl(beta, tu32)) \
-p_2 &arrow.r.bar tmutb(beta, tu32, tu32)
-$
+*Remark:* we refer the read to the dedicated section for precise explanations about subtyping.
 
-This environment is ill-formed: `p1` contains a borrow for lifetime $alpha$ while $alpha$ is dead.
-We do not have that $tmutl(beta, tu32)$ is a subtype of $tu32$: we need to end the loan.
-We thus end $beta$, then turn $tmutl(beta, tu32)$ into $tu32$, which in return allows us to end the borrow in `p1`; we get:
+=== Subtyping, lifetime constraints, etc.
 
-$
-&ldead(alpha), ldead(beta) \
-x &arrow.r.bar tu32 \
-p_1 &arrow.r.bar stbot \
-p_2 &arrow.r.bar tmutb(beta, tu32, tu32)
-$
+Note that reorganizing the environment allows us to do more things than ending lifetimes: we can for instance
+subtype the environment (in particular, it is useful to end lifetimes then subtype), we can add more live lifetimes,
+add lifetime constraints, etc.
 
-The environment is still ill-formed because of `p2`! As $beta$ is already dead, we can end it directly, resulting in the final (well-formed) environment:
+=== Empty lifetime
 
-$
-&ldead(alpha), ldead(beta) \
-x &arrow.r.bar tu32 \
-p_1 &arrow.r.bar stbot \
-p_2 &arrow.r.bar stbot
-$
+*What is the environment we get exactly?*
+In the example above, we put under the rug what really happens when ending a lifetime.
+One may expect that we eliminate loans and borrows; in fact we simply replace their lifetime with the
+empty, dead lifetime $emptyset$. More specifically, the environment above becomes:
 
-We can now end the reorganization phase and proceed with the evaluation of the assertion.
+```
+x  -> mut_loan Ø u32
+p1 -> &Ø mut (u32|mut_loan Ø u32)
+p2 -> &Ø mut (u32|u32)
+```
 
-#info[I considered a different design choice at one point: ending all the lifetimes at once (and this is subject to a global well-formedness check), then ending the borrows and loans individually. I believe this is would make the proofs easier. The current version seems however more natural both in terms of explanations and implementation.]
+We can eliminate a dead loan through subtyping like above: `mut_loan Ø u32 <= u32`.
+We can also eliminate a dead borrow through subtyping: `&Ø mut (u32|u32) <= ⊥` ($bot$ is the invalid element).
 
-#info[*Can we decorrelate ending a lifetime and ending the corresponding borrow?* For instance, is it ok to end a lifetime $alpha$ then lazily end the corresponding borrows later?
 
-In practice no, because there are conditions about ending borrows that are hard to assess if we allow doing this.
+#info[
+*Subtleties about the Ø lifetime:*
+When ending lifetimes, the check about mutable borrows (the current type is a subtype of the promised type) must be done
+over all _dead_ borrows, that is: all borrows that use a lifetime we're about to kill _but also_ all borrows that have the
+Ø lifetime. The reason is that we can always subtype a borrow to shorten its lifetime to Ø: the consequence is that Ø might
+either mean we killed the borrow by ending a lifetime, or that we actually "deactivated" it through subtyping, in which case
+we haven't checked that the current type is a subtype of the promised type (as to why we don't require that when
+shortening a live lifetime to a dead lifetime, see the next paragraph).
+
+*Why do we need it?* Why not direclty eliminating loans and replacing borrows with $bot$?
+I tried hard and it doesn't work for several reasons.
+
+The first reason is that the way we currently do the proofs requires subtyping (and forgettability, see below) to be preserved by subtyping.
+In order words, we need
+that if $Gamma tack.r tau <= tau'$, where $Gamma$ is a lifetime context, then $Gamma.#kw("kill") Alpha tack.r tau <= tau'$ (where
+$Alpha$ is a group of lifetimes). To make this work, we need to make sure ending lifetimes doesn't introduce "discontinuities" -
+replacing a borrow with $bot$ does in some situations (the problem arises in the promised types of nested borrows - very precisely:
+the promised type of a promised type is at a covariant position, and replacing a borrow with lifetime Ø leads at such a position leads
+to issues).
+Requiring that $tau <= tau'$ to subtype `&'a mut (tau|tau') <= &Ø mut (tau|tau')` also introduces discontinuities.
+
+Another reason is ADTs. For instance:
+
+```rust
+struct S<'a>(u32, shared_loan 'a u32)
+
+// s -> S<'a>
+let p = &mut s;
+let x = move *s;
+// s -> mut_loan 'b S<'a>
+// p -> &mut 'b (S<'a>|⊥)
+// x -> S<'a>
+
+// Note that S is contravariant is 'a: we can lengthen it whenever S appears in a
+// covariant position, as 'a is used in a loan (see the subtyping section below:
+// we can always shorten a borrow's lifetime and dually lengthen a loan's lifetime).
+// In particular, we can subtype `s` to `mut_loan 'b S<'c>`:
+//
+// s -> mut_loan 'b S<'c>
+// p -> &mut 'b (S<'a>|⊥)
+// x -> S<'a>
+// 'c >= 'a
+
+// Now let's end 'a, assuming ending a borrow makes it equivalent to ⊥.
+// We now get:
+//
+// s -> mut_loan 'b S<'c>
+// p -> &mut 'b (⊥|⊥)
+// x -> ⊥
+// 'c >= 'a
+//
+// The issue is that p is now allowed to give back ⊥ (we can end 'b already)
+// while s expects a valid value of type S<'c>: unsound!
+// By introducing the Ø lifetime we make it work nicely:
+// s -> mut_loan 'b S<'c>
+// p -> &mut 'b (S<Ø>|⊥)
+// x -> S<Ø>
+// 'c >= 'a
+```
+]
+
+#info[*Can we decorrelate ending a lifetime and ending the corresponding borrow?*
+For instance, is it ok to end a lifetime $alpha$ then lazily end the corresponding borrows later?
+
+Obviously no, because we made the choice of introducing lifetime constraints _lazily_.
+
 Example: the following would work:
 ```rust
 let mut x = 0;
@@ -178,28 +260,30 @@ let p = &mut x;
 // We end 'a. We can imagine just registering the fact that
 // 'a is dead, and later ending `mut_loan 'a u32` and `&'a mut u32`
 // independently (in a sense, if 'a is dead then we simply have that
-// `mut_loan 'a u32 <-> u32` and `&'a mut u32 <-> bot`).
+// `mut_loan 'a u32 <-> u32` and `&'a mut u32 <-> ⊥`).
 assert!(x == 0);
 ```
 
 But this is more problematic:
 ```rust
 let mut x = 0;
-let p = &mut x;
-let pp = &mut p;
+let p1 = &mut x;
+let p2 = &mut *p;
 // x  -> mut_loan 'a u32
-// p  -> mut_loan 'b (&'a mut u32)
-// pp -> &'b mut u32 (&'a mut u32)
+// p  -> &'a mut u32 (u32|mut_loan 'b)
+// pp -> &'b mut u32 (u32|u32)
 
-// We may end 'a before ending 'b. But then, we must make sure we forbid
-// using the mutable borrow inside of *pp.
+// When ending 'a we must make sure we require ending 'b as well.
 assert!(x == 0);
 ```
+
+It would probably work if we introduced the constraint that 'b <= 'a upon creating
+the reborrow.
 ]
 
-#info[*What about allowing to end inner borrows _before_ outer borrows?*
+#info[*Do we have to end outer borrows before inner borrows?* No.
 
-This is allowed. For example:
+For example:
 ```rust
 let mut x = 0;
 let p = &mut x;
@@ -210,14 +294,14 @@ let pp = &mut p;
 
 // End 'a:
 // x  -> u32
-// p  -> mut_loan 'b bottom
-// pp -> &'b mut u32 (bottom|bottom)
+// p  -> mut_loan 'b ⊥
+// pp -> &'b mut u32 (⊥|⊥)
 assert!(x == 0);
 
 *pp = &mut x;
 // x  -> mut_loan 'c u32
-// p  -> mut_loan 'b bottom
-// pp -> &'b mut u32 (bottom|&'c mut u32)
+// p  -> mut_loan 'b ⊥
+// pp -> &'b mut u32 (⊥|&'c mut u32)
 //
 // We can use mutable-borrow subtyping together with Subtype-Bot:
 // 'a >= b
@@ -226,15 +310,69 @@ assert!(x == 0);
 // ================================================
 // &'a mut (tau_p|tau_c) <= &'b mut (tau'_p|tau'_c)
 //
-// As &'c mut u32 is a subtype of bottom, we can turn
+// As &'c mut u32 is a subtype of ⊥, we can turn
 // the environment into:
 // x  -> mut_loan 'c u32
-// p  -> mut_loan 'b bottom
+// p  -> mut_loan 'b ⊥
 // pp -> &'b mut u32 (&'c mut u32|&'c mut u32)
 //
 // And now pp is fully defined again! The following succeeds:
 consume_nested_borrow(move pp);
 ```
+]
+
+#info[
+*Do we have to end the loans in a value before borrowing it?* No, and this is what allows us to support self-referential types and some use cases
+normally covered by view types. It also allows some fun use cases, like this one:
+
+```rust
+let mut x = (0, 1);
+// x -> (u32, u32)
+let p1 = &mut x.0;
+// x  -> (mut_loan 'a u32, u32)
+// p1 -> &'a mut u32
+let p2 = &x;
+// For now, p2 can not access the first element of the tuple (it is borrowed):
+// x  -> shared_loan 'b (mut_loan 'a u32, u32)
+// p1 -> &'a mut u32
+// p2 -> &'b (mut_loan 'a u32, u32)
+
+*p1 = 2; // we can update the first component
+
+end('a)
+// Ending 'a "activates" the use access to the first element:
+// x  -> shared_loan 'b (u32, u32)
+// p1 -> bot
+// p2 -> &'b (u32, u32)
+
+// We can now observe the update that was performed through p1
+assert!(x.0 == 2);
+assert!(p2.0 == 2);
+```
+]
+
+#info[*In our type system, lifetimes end instantly*.
+
+For instance, the following is forbidden by rustc, but accepted by our type system (
+we defer the complete explanations about borrow-checking functions until the relevant
+section - partial explanations are enough here):
+```rust
+fn foo<'a, 'b>(x: &'a mut &'a u32, y: &'b u32) {
+    *x = y;
+    // x -> &'a mut (&'a u32 | &'b u32)
+    // y -> &'b u32
+
+    // We need to check all values are forgettable.
+    // When checking the forgettability of x, we need to check that the current type
+    // (&'b u32) is a subtype of the promised type.
+    return
+}
+```
+Upon reaching the #ereturn, we need to check that all local variables are forgettable.
+When checking the forgettability of `x`, we need to check that the current type `&'b u32`
+is a subtype of the promised type `&'a u32` _under the assumption that `'a` is dead_.
+A dead lifetime is shorter than all the other lifetimes, which gives us that `&'b u32`
+is indeed s subtype of `&'a u32` in this context.
 ]
 
 == Assignments and compatibility
@@ -250,7 +388,7 @@ For bottom values we actually implicitly keep track of the original type of the 
 
 #info[*However,* if we simplify the type system to remove promised and current values, then we need to enforce subtyping at assignment time (the problem is nested borrows: see the mutable iterator example).]
 
-#info[The compatibility relation is all about *layouts*, nothing more. We should need it only in the proof that relates a low-level memory model (with bytes) to the high-level types.]
+#info[The compatibility relation is all about *layouts*, nothing more.]
 
 *Example (independent borrows):*
 ```rust
@@ -325,13 +463,13 @@ p = &mut x;
 // are allowed to do it (the function borrow-checks).
 ```
 
-At the same time, there is no strong incentive to be able to borrow-check this function (the fact that it provides strictly more expressivity in practice is unclear). On the contrary, allowing it might actually confuse the user as to what borrow-checking, in which case enforcing stricter constraints would be a reasonable usability design choice (despite being a soudness requirement).
+At the same time, there is no strong incentive to be able to borrow-check this function (the fact that it provides strictly more expressivity in practice is unclear). On the contrary, allowing it might actually confuse the user as to what borrow-checking does, in which case enforcing stricter constraints would be a reasonable usability design choice (despite being a soudness requirement).
 ]
 
-== Subtyping and equivalence
+== Subtyping
 
 Ending a borrow requires the current value $tau_c$ to be a subtype of the promised value $tau_p$, noted $Gamma tack.r tau_0 subtype tau_1$.
-Subtyping is also performed given a lifetime context $Gamma$, that contains lifetime inequalities (e.g., $alpha <= beta$) as well as information about dead lifetimes $ldead(alpha)$ (not used in this section). Lifetime inequalities are transitive, and two lifetimes $alpha$ and $beta$ are equivalent (noted $Gamma tack.r alpha = beta$) iff $Gamma tack.r alpha <= beta$ and $Gamma tack.r beta <= alpha$. A dead lifetime is smaller than or equal to any lifetime. Because of mutable borrows, we also need an equivalence rule, noted: $Gamma tack.r alpha equiv beta$.
+Subtyping is also performed given a lifetime context $Gamma$, that contains lifetime inequalities (e.g., $alpha <= beta$) as well as information about dead lifetimes $ldead(alpha)$ (not used in this section). Lifetime inequalities are transitive. A dead lifetime is smaller than or equal to any lifetime.
 
 We highlight the most important rules below. Subtyping borrows is contravariant in the lifetime, *contravariant* in the *promised* type, and covariant in the current type:
 
@@ -342,38 +480,23 @@ $ #nrule(
 
 #info[Pay attention to the fact that there is *no invariance* in the mutable borrows. In rustc, mutable borrows are invariant in the inner type: it comes from the fact that once reinterpreted in our borrow-calculus, the promised type and the current type are the same.]
 
-The equivalence rule is straigtforward:
-
-$ #nrule(
-  $Gamma tack.r alpha = beta quad Gamma tack.r tau_p equiv tau'_p quad Gamma tack.r tau_c equiv tau'_c$,
-  $Gamma tack.r tmutb(alpha, tau_p, tau_c) equiv tmutb(beta, tau'_p, tau'_c)$,
-) $
-
 A non-loaned value is a subtype of a loaned value (we show the rule for mutable loans, a similar rule exists for shared loans):
 $ #nrule(
   $Gamma tack.r tau <= tau'$,
   $Gamma tack.r tau <= tmutl(alpha, tau')$,
 ) $
 
-When comparing loans, subtyping is covariant in both the inner type *and the lifetime* (this is different from borrows - we show the rule for mutable loans, the rule for shared loans is similar):
+When comparing loans, subtyping is covariant in both the inner type *and the lifetime* (that is we can _lengthen_ the lifetime - this is different from borrows -
+we show the rule for mutable loans, the rule for shared loans is similar). The reason is that by lengthening a loan's lifetime, we restrict the use of the values
+(we delay further the moment at which we get full access back).
 $ #nrule(
   $Gamma tack.r alpha <= beta$,
   $Gamma tack.r tau <= tau'$,
   $Gamma tack.r tmutl(alpha, tau) <= tmutl(beta, tau')$,
 ) $
 
-An ADT constructor (e.g., #kw("None")) is a subtype of the ADT type itself (e.g., #kw("Option<u32>")), provided some conditions on the type parameters (the instantiation must be consistent between the two - not shown here).
-
-Similarly to loans, we ignore bottom values appearing on the right of the sub-typing relation:
-$ #nrule(
-  $Gamma tack.r tau <= tau'$,
-  $Gamma tack.r tau <= tbot(tau')$,
-) $
-
-$ #nrule(
-  $Gamma tack.r tau <= tau'$,
-  $Gamma tack.r tbot(tau) <= tbot(tau')$,
-) $
+An ADT constructor (e.g., #kw("None")) is a subtype of the ADT type itself (e.g., #kw("Option<u32>")), provided some conditions on the type parameters
+(the field types must be subtypes of the properly instantiated fields of the type declaration for the proper variant).
 
 *Example (nested borrows):*
 ```rust
@@ -392,7 +515,7 @@ let mut pp = &mut p;
 // p  -> mut_loan 'b (mut_borrow 'a u32)
 // pp -> mut_borrow 'b (mut_borrow 'a u32|mut_borrow 'c u32)
 
-// After reorganization:
+// After reorganization (end lifetime + subtyping):
 // dead('a), dead('b), 'a <= 'c
 // x  -> u32
 // y  -> mut_loan 'c u32
@@ -497,6 +620,14 @@ p = &mut (*p);
 // 'b <= 'a
 ```
 
+*Subtype of $bot$:* a type is a subtype of $bot$ exactly when it is forgettable.
+
+#info[
+Forgettable and outer loans: the forgettable judgement actually mixes in one the forgettability conditions we describe above and the absence of outer loans.
+We need this because the "no outer loans" constraint is important when subtyping a current type with a promised type that requires bottom.
+We refer the reader to the formal rules for all the details.
+]
+
 == Moves, copies and shared borrows
 
 We can move a value as long as all its loans are behind a borrow or a pointer (e.g., box) indirection.
@@ -597,82 +728,61 @@ We allow copying tuples, but otherwise *do not allow copying ADTs* (this would t
 
 #info[*Copying ADTs:* of course the implementation will have to be more general than that.]
 
-== Reorganizations
-
-Reorganizations are not useful only to end borrows, loans, and lifetimes.
-For instance, they allow replacing a value with $stbot$ (under some conditions), adding lifetime constraints, shortening a borrow under some conditions (e.g., to replace $stmutb(alpha, tau)$ with $stmutb(beta, tau)$ provided $Gamma tack.r beta <= alpha$), extending a loan under some conditions (e.g., to replace $tmutl(alpha, tau)$ with $tmutl(beta, tau)$ provided $Gamma tack.r beta >= alpha$), etc.
-
-== Creating borrows
-
-In practice when creating a borrow we do not have to use the same lifetime for the borrow and the loan, and it is probably useful to do not so.
-
-*Example:* mutable borrow
-
-```rust
-let mut x = 0;
-let p = &mut x;
-// x -> mut_loan 'a u32
-// p -> &'b mut u32
-// 'b <= 'a
-```
-
-*Example:* shared borrows
-
-```rust
-let x = 0;
-let p0 = &x;
-let p1 = &x;
-// x  -> shared_loan 'a u32
-// p0 -> &'b u32
-// p1 -> &'c u32
-// 'b <= 'a
-// 'c <= 'a
-```
-
 == Reserved borrows
 
-In LLBC creating a reserved borrow would create a shared loan. Then, when promoting the reserved borrow we would use the fact that loans have a unique identifier to eliminate all borrows of the same loan but one (the reserved borrow we want to promote). With BC it is not that convenient as we link loans and borrows with lifetimes, that are coarser than LLBC's loan identifiers. We thus allow shared loans to have an optional unique id.
+Reserved borrows combine a loan (they are not activated initially) and a borrow. Dually, reserved loans
+combine a borrow (the value needs to satisfy a promised type upon activation) with a mutable loan.
+As the borrow needs to be activated, at which point it turns into a mutable borrow, we track two lifetimes: the activation
+lifetime and the borrow lifetime.
+
+The grammar is:
+```
+reserved_loan alpha_activation (tau_promised|tau_current) beta_borrow tau_future
+&res alpha_activation tau_promised beta_borrow tau_future
+```
+After activation, we get:
+```
+mut_loan beta_borrow tau_future
+&mut beta_borrow (tau_future|tau_promised)
+```
 
 *Example:*
 
 ```rust
 let mut x = 0;
 let p0 = &reserved x;
-// x  -> shared_loan 'a l0 u32
-// p0 -> reserved_borrow l0 u32
+// x  -> reserved_loan 'a (u32|u32) 'b u32
+// p0 -> reserved_borrow 'a u32 'b u32
 
 let p1 = &x;
-// x  -> &'a shared_loan l0 u32
-// p0 -> reserved_borrow l0 u32
-// p1 -> &'a u32
+// x  -> reserved_loan 'a (u32|shared_loan 'c u32) 'b u32
+// p0 -> reserved_borrow 'a u32 'b u32
+// p1 -> &'c u32
 
-// We request to end 'a before promoting shared loans
-// The rule is that:
-// - if 'a is dead
-// - the context contains a `shared_loan 'a l tau` which is not inside a shared borrow/loan
-// - the context contains a `reserved_borrow l tau`
-// Then we can turn the `shared_loan 'a l tau` into `mut_borrow 'b tau` and the
-// reserved borrow into `&'b mut tau`.
-// Note that it is possible to have several reserved borrows with the same loan
-// identifier in the context: we are only allowed to end one.
-// Also, one can end a (non-promoted) reserved borrow at any time.
+// We activate the borrow: we need to have (we kill 'c): shared_loan 'c u32 <= u32
+// We get:
+// x  -> mut_loan 'b u32
+// p0 -> &mut 'b (u32|u32)
+// p1 -> bot
 f(move p1);
 ```
 
-#info[A different possibility is to have a dedicated reserved borrow type.]
-
-
 == ADTs with lifetimes
 
-ADTs can have lifetime constraints (though often not written explicitly by the programmer), and these constraints can not be arbitrary. For instance:
-
+Rust's ADT lifetime constraints mostly enforce that outer borrows end before inner borrows.
+Such constraints don't really make sense in our type system.
+We do support constraints, but they are really justified only in some weird cases like the following one:
 ```rust
-struct Wrapper<'a, 'b, T> where 'a <= 'b {
-  x : &'a mut &'b mut T
+struct S<'a, 'b, T> where 'b <= 'a {
+  x : &'a mut (T|mut_loan 'b T)
 }
 ```
 
-It is not completely clear yet how these will play out in the proofs, but a possible well-formedness criteria is to request that the lifetime constraints completely capture the constraints that would be implied by having the expanded form of the ADT in the environment. This is very similar to what we want from the *forgettable* judgement. In the case above, in terms of lifetime constraints, having $alpha <= beta, kw("Wrapper")(alpha, beta, T)$ (collapsed form) or $kw("Wrapper") { stmutb(alpha, stmutb(beta, T)) }$ (expanded form) in the context is intuitively equivalent.
+In practice, we ask constraints to hold only when ending lifetimes, and only if the ADT uses a lifetime that is
+being ended or that is already dead.
+
+Also, ADT constructors (e.g., `Some`, `None`) are first-class types and have type parameters, but only for layout purposes;
+they do not have lifetime parameters (only folded ADTs do).
 
 == Move under a borrow, drops and unwinding
 
@@ -683,29 +793,17 @@ let mut x = 0;
 let p = &mut x;
 let y = move *p;
 // x -> mut_loan 'a u32
-// p -> &'a mut bot
+// p -> &'a mut (u32|bot)
 // y -> u32
 *p = 1;
 // x -> mut_loan 'a u32
-// p -> &'a mut u32
+// p -> &'a mut (u32|u32)
 // y -> u32
 ```
 
-#todo[
-It is still unclear how we should handle that. I see two possibilities.
-
-1. Borrow-check a CFG that includes the unwind paths, that is then not fundamentally different from the rest. This would be rather elegant because general. We would treat the drop instructions as having signature `fn drop<'a>(&'a mut bottom)`, and assume drop elaboration is independent from borrow-checking and correct (the theorem is slightly unclear but that should be doable) - we can't do too precise about the drops because of branching. I wonder about whether it would lead to performance issues.
-
-Example:
-```rust
-let x = Box::new(0):
-if b { drop(x); } // or move x
-// rustc will introduce a drop of x here, but that will dynamically
-// check whether x has already been dropped or not.
-```
-
-2. Whenever evaluating a statement that can panic, check whether it is valid to pop the current stack (dropping all the local variables). This mimicks the unwinding path, without being too precise.
-]
+Rust currently does not support this because of unwinding.
+We solve this by borrow-checking the unwind paths: unwindind is just a special return
+path (we can encode it by using a special `Result` type).
 
 #todo[*Arrays:*
 
@@ -715,12 +813,15 @@ drop(a[i]);
 a[i] = x;
 ```
 
-It is unclear how to properly handle it. Should we model arrays containing bottom values (there shouldn't be more than one at a given time), with all the complexity it introduces (we would need to keep track of symbolic values to assess that we write to the same index)? Or should we ignore this but then what is the theorem we prove about the code? Should we model drops or completely ignore them (cf previous section)? If we model drops, which drops should we model? If we don't, how can we have a treatment of moves under borrows that makes sense?
+We need to encode this properly. Our current solution is to use symbolic values to model the indices,
+and use a special type for an array at which the value at some index `i` has a type different from the
+rest of the array.
 ]
 
 == Polymorphism
 
-We have to be careful with the following example:
+Our type system is too permissive for Rust.
+For instance, it allows the following, which is not compatible with stack/tree borrows:
 ```rust
 fn f<T>(x : Box<T>) {
   let px : &T = &x; // problem because of retag
@@ -733,11 +834,16 @@ f(move b);
 *pb = 0;
 ```
 
-The retag is not stricly a problem for the proof that our type system implies memory safety, so perhaps we can put it aside. The `drop` however is a real issue.
+The retag is not a problem for the proof that our type system implies memory safety, but we have to
+constrain the implementation of the borrow-checker for Rust.
 
-Implicity, all type parameters used in Rust are *moveable* and *droppable* (we need the latter to drop values when they go out of scope but also when _overwritting a value_ during an assignment). In our type system, we will make this explicit with traits (or rather: markers - we will not model traits) and dedicated judgements. A type variable is moveable or droppable if it is explicitly declared as such. `Box<T>` and `&mut T` are always moveable. `&mut T` is droppable, while `Box<T>` is droppable only if `T` is droppable. On the other hand `mut_loan 'a T` and `shared_loan 'a T` are not moveable nor droppable.
+Also, our function signatures keep track of the types that are *moveable* or *forgettable*:
+in Rust, all types are moveable and forgettable, but we make this fact explicit.
+A type variable is moveable or droppable if it is explicitly declared as such.
+`Box<T>` and `&mut T` are always moveable. `&mut T` is droppable, while `Box<T>` is droppable only if `T` is droppable.
+On the other hand `mut_loan 'a T` and `shared_loan 'a T` are not moveable nor droppable.
 
-This would solve the `drop` issue:
+This solves the following `drop` issue:
 ```rust
 fn f<T : Drop>(x : Box<T>) {
   drop(x);
@@ -773,9 +879,7 @@ fn g<T : Drop>(x : T) {
 }
 ```
 
-#todo[Do we need also *borrowable* (would solve the retag issue)? I don't think it's necessary (I don't think it would solve an unsoundness contrary to moveable and droppable).]
-
-#info[*Swap*.
+*Example: Swap*
 
 One cannot swap loans because loans are not moveable:
 ```rust
@@ -787,59 +891,41 @@ fn swap<'a, T : Moveable>(x : &'a mut T, y : &'a mut T) {
   *y = move tmp;
 }
 ```
-]
 
-#todo[
+*ADTs*: ADTs have have special clauses that state whether they are moveable and under which conditions,
+as well as forgettability conditions about their input parameters (we do not model linear ADTs
+for now: all ADTs must be forgettable). We also allow updating their type parameters when ending lifetimes.
 
-We need to think about what happens with data-structures. For instance, what about the following (let's forget that `Vec<T>` can only manipulate moveable and droppable types):
+*Example:*
+
 ```rust
 let x = Box::new(0);
 let p = &mut *x;
 let v = Vec::new();
 v.push(move x); // let's say we keep the loan
+// v -> Vec<mut_loan 'a u32>
 let y = v.get_mut(0);
-// Technically, we're allowed to wait until this point to end the loan,
-// but on the other hand it would also change the type of v
-// (from Vec<mut_loan 'a u32> to Vec<u32>) and
-// I'm not completely sure what is legal and what is not in such cases.
-// It will probably depend on the lifetime/type constraints we put in the
-// declaration of Vec.
+// We're allowed to wait until this point to end the loan.
+// When ending it, it changes the type of v from Vec<mut_loan 'a u32> to Vec<u32>.
+// It's actually fine.
 **y = 1;
 ```
 
-How to deal with this (rejected by the borrow-checker today)?
-```rust
-struct Wrapper<T>(x : T);
-
-let x = 0;
-let w : Wrapper<&'a mut u32> = Wrapper(&mut x);
-assert!(x == 0); // ends 'a
-drop(w); // technically, it's fine because drops ignore borrows
-```
-
-And this (rejected as well):
-```rust
-let mut x = 0;
-let mut w : Wrapper<&mut u32> = Wrapper(&mut x);
-assert!(x == 0); // ends 'a
-w.0 = &mut x; // HERE
-drop(w)
-```
-
-And this (rejected as well):
+Our treatment of ADTs is quite fine-grained.
+For instance we support this (rejected by rustc):
 ```rust
 struct Wrapper<T>(T);
 
-fn main () {
-    let mut x = 0;
-    let mut w = Wrapper((&x, 0));
-    x = 0; // ends 'a
-    assert!(w.0.1 == 0);
-    w.0.0 = &x;
-    drop(w);
-}
+let mut x = 0;
+let mut w = Wrapper((&x, 0)); // use lifetime 'a
+// w -> Wrapper<'a>
+x = 0; // ends 'a
+// w -> Wrapper<empty>
+assert!(w.0.1 == 0);
+w.0.0 = &x;
+// w -> Wrapper(&'b u32, u32) <= Wrapper<'b>
+drop(w);
 ```
-]
 
 == Joins
 
@@ -933,7 +1019,7 @@ else {
 // p1 -> &'d1 mut u32
 ```
 
-== Joins (mutable loan and bottom)
+=== Joins (mutable loan and bottom)
 It happens in practice and requires a hack in Aeneas.
 
 ```rs
@@ -962,7 +1048,7 @@ else {
 // p -> &'c mut u32
 ```
 
-== Joins (shared loan and bottom)
+=== Joins (shared loan and bottom)
 
 Similar to above.
 
@@ -992,7 +1078,7 @@ else {
 // p -> &'c u32
 ```
 
-== Joins (enumerations)
+=== Joins (enumerations)
 
 ```rs
 enum E<'a, 'b, T> {
@@ -1031,7 +1117,112 @@ else {
 
 In the example above: in the borrow-checker implementation it would be nice to keep track of covariance/contravariance/invariant of the parameters (lifetimes and types).
 
-#todo[Write an example with ADTs where we need to keep track of covariance/contravariance of lifetime and type parameters.]
+=== Joins (ADTs with loans)
+
+We carefully crafted the type system to allow joining different ADT constructors that contain loans, so that we can do the following
+(if a constructor contains a borrowed value, we need to push the loan outside to pretend the whole ADT is borrowed):
+
+```rust
+join None Some(mut_loan 'a u32) = mut_loan 'a Option<u32>
+join None Some(shared_loan 'a u32) = shared_loan 'a Option<u32>
+```
+
+We do it in two ways:
+- `Subtype-MutableLoan-Right` allows us to wrap a type $tau$ inside a mutable loan for lifetime $alpha$ and subtype the inner value
+  _under the assumption that $alpha$ is dead_ (this is important to eliminate the mutable loans inside) provided $tau$ is forgettable.
+  In practice, it is as if we created a fake mutable borrow and forgot it (the conditions are similar). Note that we also provide
+  `Subtype-MutableLoan-Same`, that wraps $tau$ inside a mutable loan but subtypes it in the ambient context (without the assumption
+  that $alpha$ is dead)
+- for shared loans, the subtyping judgement keeps track of the lifetimes of the shared loans we dived into. This allows us to eliminate
+  the shared loans that are subsumed by outer shared loans by means of `Subtype-SharedLoan-Subsumed` (as the outer shared loan, if it
+  lives long enough, accounts for the immutability of the inner values). Of course, we need to filter the set of lifetimes when diving
+  into mutable borrows (see `Subtype-MutableBorrow`), because if we end the borrow too soon, the inner value gets moved elsewhere, potentially outside any shared loan.
+
+== Lifetime resurrection
+
+Our lifetime context only tracks the live lifetimes; we do not keep track of the lifetimes that were once live
+and are now dead. This is important to support the use cases below.
+In this regard, our lifetimes should really be interpreted as "bags of loans" (or abstract constraints between sets of borrows and
+sets of loans) rather than as instants in time.
+
+
+=== End in one branch
+
+Our lifetime context only tracks the live lifetimes; we do not keep track of the lifetimes that were once live
+and are now dead. This is important for this kind of use cases:
+
+```rust
+let x = 0;
+let p = &mut x;
+// x -> mut_loan 'a u32
+// p -> &'a mut u32
+if b {
+  x = 1;
+  // x -> u32
+  // p -> bot
+
+  // Below: when doing the join, we want
+  // to be able ignore the fact that 'a was ended in
+  // this branch (otherwise we have to consider
+  // it was ended in the other branch, thus
+  // invalidating p).
+  p = &mut x;
+  // x -> mut_loan 'b u32
+  // p -> &'b mut u32
+  // The join gives us that necessarily: 'b = 'a
+  // (and 'a is allowed to live).
+}
+else {
+  // do nothing
+}
+```
+
+=== Invariant join (Polonius legacy)
+
+The following comes from the official rustc test suite and is supported by Polonius
+legacy (but not by NLL nor Polonius next).
+
+```rust
+use std::cell::Cell;
+
+struct Invariant<'a>(Cell<&'a ()>);
+
+fn create<'a>() -> Invariant<'a> {
+    Invariant(Cell::new(&()))
+}
+
+fn choose<'a, 'b>(choice: bool) -> Result<Invariant<'a>, Invariant<'b>> {
+    let value = create();
+    if choice { out = Ok(value) } else { out = Err(value) };
+    return
+}
+```
+
+We support it in a very subtle way, by leveraging `Reorg-CollapseLifetimes`, which allows us to fuse lifetimes
+(if `'c = 'a` then we can eliminate `'c` from the context and the environment by replacing it everywhere with `'a`).
+We show the typing derivation below:
+```rust
+fn choose<'a, 'b>(choice: bool) -> Result<Invariant<'a>, Invariant<'b>> {
+  let value = create();
+  // 'a, 'b, 'c
+  // value -> Invariant<'c>
+  if choice {
+    out = Ok(value);
+    // 'a, 'b, 'c = 'a
+    // value -> bot
+    // out -> Result<Invariant<'a>, Invariant<'b>>
+    // Now we need to eliminate 'c: we can fuse it with 'a
+    // because 'c = 'a
+    // 'a, 'b
+    // value -> bot
+    // out -> Result<Invariant<'a>, Invariant<'b>>
+   } else {
+    out = Err(value);
+    // Similar, but we fuse 'c with 'b
+   };
+  return
+}
+```
 
 == Loops
 
@@ -1067,9 +1258,9 @@ loop {
         // tl -> &'c mut List<T>
         // out -> &'b mut T
         //
-        // Note that once we have the fixed-point (at the continue) we will need to re-evaluate
-        // the loop starting from the fixed-point to compute the break environments. We should
-        // get almost the same as the environment above.
+        // Note that once we have the fixed-point (at the continue) we will need to
+        // re-evaluate the loop starting from the fixed-point to compute the break
+        // environments. We should get almost the same as the environment above.
         break;
       }
       else {
@@ -1121,12 +1312,10 @@ loop {
 }
 ```
 
-#todo[nested loops with breaks/continues to outer loops. Not fundamentally hard but we will need to think a bit to write the implementation in a not too inefficient way.]
-
 == Disjoint borrows in slices
 
 #todo[
-We need to support the following:
+For now, our formalism does not model the following:
 ```rust
 fn disjoint_borrows_in_slice() {
     struct Test {
@@ -1148,14 +1337,33 @@ We can probably do it by tweaking the slice values: if we treat indexing like a 
 
 == View types
 
-#todo[I see quite a few ways of adding support for this but at the same time I'm not sure it's worth doing it - new references like `&own T` are naturally supported by our type system, but view types would need to tweak.]
+We do not strictly support view types, but our loans as first class types allow us to support some common use cases of view types.
+We do not support the more advanced examples, however.
+
+#todo[
+We don't support the following example, that comes from here: (https://smallcultfollowing.com/babysteps//blog/2021/11/05/view-types/
+
+```rust
+impl WonkaShipmentManifest {
+    fn example_c(&mut self) {
+        let self1 = &{golden_tickets) self;
+
+        for bar in &mut self.bars {
+            println!("tickets = {:#?}", self1.golden_tickets);
+        }
+    }
+}
+```
+
+If we want to extend the type system, the easiest is probably to parameterize mutable borrows with a set of accessible paths
+(and similarly, mutable loans would be parameterized by a set of borrowed paths).
+]
 
 == Self-referential types
 
-#todo[lifetime needs to be existential (example: we can put it in a static/Vec)]
-
 ```rust
-struct S<'a> {
+struct S {
+  exists 'a,
   alloc : Box<mut_loan 'a [u32]>,
   s1 : &'a mut [u32],
   s2 : &'a mut [u32],
@@ -1174,19 +1382,34 @@ fn new() -> S {
   //  s1 : &'a mut [u32],
   //  s2 : &'a mut [u32] }
 
-  // After reorganisation to match the output type (note that we don't
-  // need to introduce a fresh lifetime 'b, but it is useful to show
-  // the general case):
-  // s -> S'b
-  // 'b = 'a
-  //
-  // Note that the equality 'b = 'a comes from the fact that we have
-  // subtyping between *borrows* and *loans*:
-  // - we need to have: &'a mut <: &'b mut, gives: 'a >= 'b
-  // - we need to have: mut_loan 'a <: mut_loan 'b, gives: 'a <= 'b
+  // We can then fold `s` into `S`
 }
 
-// TODO: do something that drops S
+// The interesting case is the following one:
+fn reborrow<'b>(s : &'b mut S) -> &'b mut [u32] {
+  out = &mut s.s1;
+  // s -> &'b mut (S | S {
+  //  alloc : Box<mut_loan 'a [u32]>,
+  //  s1 : &'a mut ([u32] | mut_loan 'b [u32]),
+  //  s2 : &'a mut [u32] })
+  // out -> &'b mut [u32]
+  //
+  // We need to drop s before returning, meaning s needs to be
+  // forgettable. The problem is s1, for which we need to have:
+  // mut_loan 'b [u32] <= [u32]
+  //
+  // We're seemingly stuck, because we would need to add the constraint
+  // 'b <= 'a, but then we would not be allowed to bind 'b in the existential
+  // because the constraint 'b <= 'a would need to hold globally.
+  // The trick we're using is that 'b can only be used in a subtree,
+  // which is inside a mutable borrow (for 'b) that we're forgetting.
+  // This means that we are about to lose access to the loans/borrows that use
+  // lifetime 'b, and we will not get access back before ending 'b (before ending
+  // the borrow, so that the loan recovers this access). This allows us to assume
+  // that 'b <= 'a when subtyping the fields of S, which in turn gives us that
+  // s is forgettable.
+  return;
+}
 ```
 
 == Borrow-checking a function
@@ -1213,8 +1436,6 @@ fn id<'a, 'b, T>(x : &'a mut T) -> &'b mut T {
 }
 ```
 
-#todo[I think the rule must be that, under the final lifetime context, the output value must be a subtype of the output type in the signature. Moreover, for all the lifetimes appearing in the signature (we may introduce fresh lifetimes during the symbolic execution, see the #link(<sec-mutable-iterator-example>)[_mutable iterator example_]) then the constraints coming from the signature imply an inequality iff the final lifetime context implies an inequality.]
-
 *Example:* forgetting a value
 
 ```rust
@@ -1235,6 +1456,22 @@ fn consume_move<'a, T>(x : &'a mut T) {
 Borrow-checking closures requires inferring their signature at borrow-checking time. This is straightforward in our case: in opposition to regular functions (see previous section), rather than checking that borrow-checking closure bodies does not introduce constraints that are unnacounted for in their signature, we simply propagate the constraints that were introduced when evaluating their body.
 
 #todo[Can we have mutual recursion issues that would require computing fixed-points? Probably not: we can have mutual recursion between a regular function and a closure, but it's fine because the signature of the regular function is fully specified (we can't have the really problematic case of a recursive closure that directly calls itself).]
+
+#info[The use of `impl` in a function signature also requires infering lifetimes, and it is possible to create a situation that requires computing a fixed-point (note that rustc does not
+compute such fixed-points).
+
+*Example:* (not supported by rustc)
+```rust
+fn foo<'a, 'b>(x: &'a u32, y: &'b u32) -> impl Copy {
+    if true {
+        (x, y)
+    } else {
+        let (a, b): (&u32, &u32) = foo(x, y);
+        (x, a)
+    }
+}
+```
+]
 
 == Mutable iterator example <sec-mutable-iterator-example>
 
@@ -1274,7 +1511,7 @@ fn next<'a, 'b, T>(it : &'a mut &'b mut List<T>) -> Option<&'b mut T> where 'a <
       // the moment 'b ends - i.e., 'b is dead -, then the current type must
       // be a subtype of the promised type; this requires in particular that
       // under the assumption that 'b is dead then the loans can be ignored,
-      // which is possibile if their corresponding liftimes are dead):
+      // which is possible if their corresponding liftimes are dead):
       // 'b1 <= 'b
       // 'b2 <= 'b
       //
@@ -1300,108 +1537,6 @@ fn next<'a, 'b, T>(it : &'a mut &'b mut List<T>) -> Option<&'b mut T> where 'a <
       // (again, simplifying a bit, the current value must be a subtype of the
       // promised value).
       //
-      // We get:
-      //
-      // frozen('a), frozen('b)
-      // 'a <= 'b, 'b1 <= 'b, 'b2 <= 'b, 'b <= 'b2
-      // out -> Some(&'b1 mut T)
-      // it -> bottom
-      // hd -> bottom
-      // tl -> bottom
-      //
-      // Finally, we need to update the `out` value so that it matches the output
-      // type. We can change the type of `out` to `Some(&'b mut T)` if 'b <= 'b1
-      // (subtyping). We get:
-      //
-      // frozen('a), frozen('b)
-      // 'a <= 'b, 'b1 <= 'b, 'b2 <= 'b, 'b <= 'b2, 'b <= 'b1
-      // out -> Some(&'b mut T)
-      // it -> bottom
-      // hd -> bottom
-      // tl -> bottom
-      //
-      // In the present lifetime context, we have that:
-      //   'b1 = 'b
-      //   'b2 = 'b
-      //
-      // This allows us to substitute 'b1 and 'b2 with 'b and remove
-      // the corresponding constraints (borrow-checking is done!):
-      // 'a <= 'b
-      // out -> Some(&'b mut T)
-      // it -> bottom
-      // hd -> bottom
-      // tl -> bottom
-    }
-  }
-}
-```
-
-#todo[update reorganization section to mention subtyping (we can do strong updates, as long as the old type is a subtype of the new type), and update borrow-checking example]
-
-#todo[Don't add dead lifetime tokens in the context (cleaner). When a lifetime is dead, simply remove it.]
-
-*Example 2:* with simplified types (no promised/current types)
-
-#todo[This example is not fully worked out yet. There are still subtleties with assignments and subtyping.]
-
-```rust
-enum List<T> {
-  Nil,
-  Cons(T, Box<List<T>>), // let's simplify to: Cons(T, List<T>)
-}
-
-// We make the lifetime constraints explicit in the where clause
-fn next<'a, 'b, T>(it : &'a mut &'b mut List<T>) -> Option<&'b mut T> where 'a <= 'b {
-  // frozen('a), frozen('b)
-  // 'a <= 'b
-  // it -> &'a mut (&'b mut List<T>)
-  match discriminant(**it) {
-    Nil => None,
-    Cons => {
-      // frozen('a), frozen('b)
-      // 'a <= 'b
-      // it -> &'a mut (&'b mut (List<T>| Cons T (List<T>)))
-      let hd = &mut (**it as Cons).0;
-      let tl = &mut (**it as Cons).1;
-      // frozen('a), frozen('b)
-      // 'a <= 'b
-      // it -> &'a mut (&'b mut (Cons (mut_loan 'b1 T) (mut_loan 'b2 List<T>)))
-      // hd -> &'b1 mut T
-      // tl -> &'b2 mut List<T>
-      *it = move tl;
-      // In the simplified versions we need two things.
-      // First, the overriden value is forgettable:
-      // |- forgettable (&'b mut (Cons (mut_loan 'b1 T) (mut_loan 'b2 List<T>)))
-      // This requires (skipping the details - what matters here is that inner
-      // loans must end before outer borrows):
-      // 'b1 <= 'b
-      // 'b2 <= 'b
-      //
-      // Moreover, we must ensure that the new type is a subtype of the old type.
-      // I'm not completely sure how to do that:
-      // - there are loans in the old type
-      // - the old type uses Cons, and List is not a subtype of Cons (!)
-      // But it should give us: 'b <= 'b2
-      //
-      // We get:
-      // frozen('a), frozen('b)
-      // 'a <= 'b, 'b1 <= 'b, 'b2 <= 'b, 'b <= 'b2
-      // it -> &'a mut (&'b2 mut List<T>)
-      // hd -> &'b1 mut T
-      // tl -> bottom
-
-      out = Some(move hd); // out is the (reserved) output variable
-      // frozen('a), frozen('b)
-      // 'a <= 'b, 'b1 <= 'b, 'b2 <= 'b
-      // out -> Some(&'b1 mut T)
-      // it -> &'a mut (&'b2 mut List<T>)
-      // hd -> bottom
-      // tl -> bottom
-
-      return;
-      // We need to drop the local values (this is equivalent to writing
-      // bottom to them, and this requires the values to be forgettable).
-      // Dropping `it` adds the (redundant) constraint 'a <= 'b2 (we skip it).
       // We get:
       //
       // frozen('a), frozen('b)

@@ -1,5 +1,7 @@
 #import "@preview/curryst:0.6.0": rule, prooftree
 
+#let llbca = $"LLBC"^alpha$
+
 // ── Proof tree wrapper ─────────────────────────────────────────────────────
 // Curryst 0.6.0 places rule names to the right of the inference bar via the
 // `name:` parameter, which makes wide rules even wider. This wrapper renders
@@ -1099,8 +1101,8 @@
 /// Fuel-indexed block evaluation: 𝒟, Δ, Γ, Ω ⊢_n b ⇓ o
 #let jevalblockfuel(dctx, delta, g, o, n, b, out) = $#dctx, #delta, #g, #o tack.r_#n #b arrow.b.double #out$
 
-/// Successful borrow-checking of a function declaration: 𝒟 ⊢ f_d ✓
-#let jborrowchecks(dctx, fd) = $#dctx tack.r #fd thin checkmark$
+/// Successful borrow-checking of a function declaration: 𝒟 ⊢ f_d
+#let jborrowchecks(dctx, fd) = $#dctx tack.r #fd$
 
 /// The reserved name of the output variable of a function
 #let xout = kw("@out")
