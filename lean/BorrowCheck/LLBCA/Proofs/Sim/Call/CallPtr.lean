@@ -28,8 +28,8 @@ theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA
     {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (h : Env.SimInvariant D Δ Γ [.fnPtr f τs τ_fn τ_fn_0] Ω) :
     Env.SimInvariant D Δ Γ [] Ω := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := h
-  refine ⟨⟨?_, hanon, hfrozen⟩, ?_, hacyc.tail_consAnonList⟩
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hrgm⟩ := h
+  refine ⟨⟨?_, hanon, hfrozen⟩, ?_, hacyc.tail_consAnonList, hrgm⟩
   · simpa [Env.consAnonList] using
       wf_tail_loanFree hwf (by simp [Value.loans])
   · exact Env.ClosedCycles.tail_consAnonList (held := [Value.fnPtr f τs τ_fn τ_fn_0]) hclosed

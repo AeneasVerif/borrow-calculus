@@ -469,15 +469,15 @@ theorem PlaceEval.adt_step
   | enterVirtualMutLoan hv hk hp | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
   | enterVirtualBottom hv hp | fieldTuple hv hi hQ hp => cases hv
 
-theorem SharedSubtypeVT.cons_fields
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+theorem SharedSubtypeVTP.cons_fields
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LLBCA.LftCtx}
     {T : String} {n : Nat} {cons : Bool}
     {αs : Option (List (Option Lifetime))} {τs σs types : List BC.Value} {values : List Value}
-    (h : SharedSubtypeVT D Δ Γ (.adt T n cons αs τs values) (.cons T n σs types)) :
+    (h : SharedSubtypeVTP Γ_b D Δ Γ (.adt T n cons αs τs values) (.cons T n σs types)) :
     ∃ hlenτ : τs.length = σs.length,
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] σs[j]) ∧
       ∃ hlen : values.length = types.length,
-        ∀ i (hi : i < values.length), SharedSubtypeVT D Δ Γ values[i] types[i] := by
+        ∀ i (hi : i < values.length), SharedSubtypeVTP Γ_b D Δ Γ values[i] types[i] := by
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]

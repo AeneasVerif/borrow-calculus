@@ -66,9 +66,15 @@ private theorem alpha_le_of_subset {Γ : LLBCA.LftCtx} {Α Α' : BC.LftSet}
 
 /-- Enlarging the enclosing shared-loan set preserves the mixed subtyping. -/
 theorem SubtypeMixed.mono_alpha {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
-    {Α Α' : BC.LftSet} {τ τ' : BC.Value} (h : SubtypeMixed D Δ Γ G Α τ τ') (hΑ : Α ⊆ Α') :
-    SubtypeMixed D Δ Γ G Α' τ τ' :=
+    {Α Α' : BC.LftSet} {τ τ' : BC.Value} (h : SubtypeMixed D Δ Γ G .circ Α τ τ') (hΑ : Α ⊆ Α') :
+    SubtypeMixed D Δ Γ G .circ Α' τ τ' :=
   h.retarget_alpha (fun β hβ => Or.inr ⟨β, hΑ hβ, BC.LftLe.refl rfl⟩)
+
+/-- `SubtypeMixed.mono_alpha` at the polarity `±` (the links). -/
+theorem SubtypeMixed.mono_alpha_pm {Δ : TyVarCtx} {Γ Γ_b : LLBCA.LftCtx} {G : Finset Lifetime}
+    {Α Α' : BC.LftSet} {τ τ' : BC.Value} (h : SubtypeMixed D Δ Γ G (.pm Γ_b) Α τ τ') (hΑ : Α ⊆ Α') :
+    SubtypeMixed D Δ Γ G (.pm Γ_b) Α' τ τ' :=
+  h.retarget_alpha_pm (fun β hβ => Or.inr ⟨β, hΑ hβ, BC.LftLe.refl rfl⟩)
 
 /-- LLBCα subtyping is monotone in the enclosing shared-loan set, exactly as
     `BC.Subtype.mono_alpha` is: every premise that reads `Α` reads it either
@@ -175,7 +181,7 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
       hseq hbase hforget ih _ Α' hΑ
     exact .virtualMutLoan hsource htarget hle hprefix
       (ih Α' hΑ) (hseq.relax_alpha (alpha_le_of_subset hΑ))
-      (hbase.mono_alpha hΑ)
+      (SubtypeMixed.mono_alpha_pm hbase hΑ)
       (hforget.change_alpha (fun _ _ => Or.inl rfl))
   case fakeMutLoan =>
     intro Γ Α Λ source target inner inner' α β
@@ -248,7 +254,7 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
       hsource htarget hlive hinner hforget hbase hseq ih _ Α' hΑ
     exact .virtualMutLoanRight hsource htarget hlive (ih Α' hΑ)
       (hforget.change_alpha (fun _ _ => Or.inl rfl))
-      (hbase.mono_alpha hΑ)
+      (SubtypeMixed.mono_alpha_pm hbase hΑ)
       (hseq.relax_alpha (alpha_le_of_subset hΑ))
   case fakeMutLoanRight =>
     intro Γ Α Λ source target inner inner' α

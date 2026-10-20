@@ -124,7 +124,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {�
     ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon (wf_consAnon_unbox hwfMoved),
       Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v,
       Env.OuterFramesFrozen.pushAnon (hfrozen.write_place hpl hclosed hwl) _⟩,
-      hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hmut hwl⟩,
+      hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hmut hwl, hinv₀.ghostsFrozen⟩,
     ?_, hout, hv⟩
   simpa using hΩ₁
 

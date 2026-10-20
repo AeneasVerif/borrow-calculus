@@ -49,9 +49,20 @@ private theorem weak_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
       | some => simp only [Value.toBC, BC.Value.shape]
   | true => simp [Value.toBC, BC.Value.shape]
 
-theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
-    (h : SharedSubtypeVT D Δ Γ v τ) (hD : D.WellFormed)
+/-- The visible type of a weakly well-formed function pointer is layout-compatible with any
+    type at which the pointer is pinned, which is well formed. -/
+private theorem pin_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LLBCA.LftCtx}
+    {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 τ : BC.Value} (hD : D.WellFormed)
+    (hw : (Value.fnPtr f τs τ_fn τ_fn_0).WeakWellFormed D Δ) (hp : PinProt D Δ Γ Γ_b f τs τ true) :
+    BC.Compat D τ_fn τ ∧ BC.Value.WellFormed D Δ.toBC τ := by
+  obtain ⟨hτs, -, f_d, hf, ⟨βs, κs, -, hc⟩, hlτ, -, -⟩ := hw
+  obtain ⟨hwτ, βs', κs', -, hc'⟩ := Pin.wf hD hf hlτ hτs hp
+  exact ⟨hc.symm.trans
+    ((BC.FunDecl.sig_compat hD hf βs βs' κs κs' hlτ hlτ hτs hτs rfl).trans hc'), hwτ⟩
+
+theorem SharedSubtypeVTP.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ_b Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
+    (h : SharedSubtypeVTP Γ_b D Δ Γ v τ) (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) : BC.Compat D v.toBC τ := by
   induction h with
   | lit hv ht hs =>
@@ -59,9 +70,8 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact (Value.literal_toBC_compat D _ _).trans (hs.toCompatRec hD (by simp))
   | fnPtr hv _ hs =>
       subst hv
-      obtain ⟨-, -, -, -, -, -, hc₀, hw₀⟩ := hw
       simp only [Value.toBC]
-      exact hc₀.symm.trans (hs.toCompatRec hD hw₀.toL)
+      exact (pin_compat_weak hD hw hs).1
   | symbolicElim hv ht hs ih =>
       rename_i Γ source target s vis lv lt
       subst hv; subst ht
@@ -430,12 +440,11 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.L
       exact ⟨trivial, .refl rfl⟩
   | fnPtr hv hv' hshape hsub hvalid =>
       subst hv; subst hv'
+      obtain ⟨hcomp, hwτ'⟩ := pin_compat_weak hD hw hsub
       obtain ⟨hτs, -, f_d, hf, ⟨n₀, κs₀, hc⟩, hlτ, hc₀, hw₀⟩ := hw
-      have hc' := hsub.toCompatRec hD hw₀.toL
-      refine ⟨⟨hτs, ?_, f_d, hf, ⟨n₀, κs₀, hc.1, (hc.2.trans hc₀.symm).trans hc'⟩, hlτ, hc', hw₀⟩, ?_⟩
-      · exact BC.Value.WellFormed.iff_closed_L.mpr
-          ⟨(BC.Compat.closed_iff hD hc').mp hw₀.closed, (hc'.wellFormedL_iff hD).mp hw₀.toL⟩
-      · simpa only [Value.toBC] using hc₀.symm.trans hc'
+      refine ⟨⟨hτs, hwτ', f_d, hf, ⟨n₀, κs₀, hc.1, hc.2.trans hcomp⟩, hlτ, hc₀.trans hcomp, hw₀⟩,
+        ?_⟩
+      simpa only [Value.toBC] using hcomp
   | var hv hv' hcopy hc ih =>
       subst hv; subst hv'
       obtain ⟨τ, hl, ht, hcompat, hiw⟩ := hw

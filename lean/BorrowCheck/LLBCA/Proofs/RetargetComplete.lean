@@ -36,7 +36,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
       D.WellFormed →
       Value.Retargets D Δ Γ Α Ω Λ v τ' allowDead := by
   intro Ω Λ v hwf hto hal hwt hmutb hshared hvalid hal' hD
-  have hseq : subtypeSequence D Δ Γ Α τ [τ'] := ⟨hsub, trivial⟩
+  have hseq : subtypeSequence D Δ Γ Α τ [τ'] := ⟨SubtypeMixed.linkOfCirc hsub, trivial⟩ -- PN-TODO(PS-7)
   have htargets : ∀ σ ∈ [τ'], BC.Value.AllValidLifetimes Γ σ := by
     intro σ hσ
     simp only [List.mem_singleton] at hσ

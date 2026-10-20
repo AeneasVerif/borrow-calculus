@@ -13,7 +13,7 @@ open BorrowCheck.BC (LftCtx)
 theorem subtypeSequence.snoc {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {τ_f τ' : BC.Value} {τs : List BC.Value}
     (hseq : subtypeSequence D Δ Γ Α τ_f τs)
-    (hsub : SubtypeGhost D Δ Γ Α (latestFuture τ_f τs) τ') :
+    (hsub : SubtypeGhostPol D Δ Γ (.pm Γ) Α (latestFuture τ_f τs) τ') :
     subtypeSequence D Δ Γ Α τ_f (τs ++ [τ']) := by
   induction τs generalizing τ_f with
   | nil => simpa [subtypeSequence, latestFuture] using hsub

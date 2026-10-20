@@ -38,8 +38,8 @@ theorem Value.materialize_activatedResLoan
 private theorem forgettableM_of_subtypeRecV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool} {a b : BC.Value}
     (hD : D.WellFormed) (hwa : a.WellFormedL D Δ.toBC) (hlc : a.Closed)
-    (h : BC.Subtype D Δ.toBC Γ Α a b) (hb : ForgettableMixed D Δ Γ G Α inside b) :
-    ForgettableMixed D Δ Γ G Α inside a :=
+    (h : BC.Subtype D Δ.toBC Γ Α a b) (hb : ForgettableMixed D Δ Γ G .circ Α inside b) :
+    ForgettableMixed D Δ Γ G .circ Α inside a :=
   SubtypeMixed.forgettable_leftRec hD hwa hlc (SubtypeMixed.of_bc h) hb
 
 /-- `BC.SubtypeTF.borrowCurrent_idx` along `⊢_G`: a live borrow subtype compares the
@@ -51,9 +51,9 @@ private theorem SubtypeMixedTF.borrowCurrent_idx {D : BC.DeclCtx} {Δ : TyVarCtx
     {source promise current selected : BC.Value} {β : Lifetime}
     (h : SubtypeMixedTF D Δ G Γ Α source (.mutBorrow (some β) promise current))
     (hproj : source.borrowCurrent = some selected) :
-    SubtypeMixed D Δ Γ G (source.currentIdx Γ.toLftCtx Α) selected current ∧
-      ∀ c', SubtypeMixed D Δ Γ G (source.currentIdx Γ.toLftCtx Α) selected c' →
-        SubtypeMixed D Δ Γ G Α source (.mutBorrow (some β) promise c') := by
+    SubtypeMixed D Δ Γ G .circ (source.currentIdx Γ.toLftCtx Α) selected current ∧
+      ∀ c', SubtypeMixed D Δ Γ G .circ (source.currentIdx Γ.toLftCtx Α) selected c' →
+        SubtypeMixed D Δ Γ G .circ Α source (.mutBorrow (some β) promise c') := by
   generalize ht : BC.Value.mutBorrow (some β) promise current = target at h
   induction h using SubtypeMixedTF.rec (motive_2 := fun _ _ _ _ _ => True)
       generalizing β promise current selected with
@@ -117,8 +117,8 @@ theorem CyclicRepr.hasType_lower
     (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
     (hK : BC.Ctx.Le (Γ.toLftCtx.killSet Γ.ghosts) (Γ'.toLftCtx.killSet G))
     (h : CyclicRepr D Δ Γ v w) (hb : CyclicRepr.OrdinaryBases D Δ Γ v w)
-    (ht : HasTypeMixed D Δ Γ' G Α v τ) :
-    HasTypeMixed D Δ Γ' G Α w τ :=
+    (ht : HasTypeMixed D Δ Γ' G .circ Α v τ) :
+    HasTypeMixed D Δ Γ' G .circ Α w τ :=
   SubtypeMixed.transRule ((h.toBC_subtype hb).mono hΓ hK) ht
 
 theorem CyclicRepr.forgettable_lower
@@ -858,7 +858,7 @@ decreasing_by
       omega
 
 theorem subtypeSequence.replicate_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {τ r : BC.Value} (h : SubtypeMixed D Δ Γ Γ.ghosts Α τ r) (n : Nat) :
+    {Α : BC.LftSet} {τ r : BC.Value} (h : SubtypeMixed D Δ Γ Γ.ghosts (.pm Γ) Α τ r) (n : Nat) :
     subtypeSequence D Δ Γ Α τ (List.replicate n r) := by
   cases n with
   | zero => trivial
@@ -915,7 +915,7 @@ theorem Value.cyclicSnapshot_repr_arb
     (hw : (u.cyclicSnapshot bases hidden Α).WellFormed D Δ ⟨Γ, g, hg⟩ Α allow)
     (hb : (Value.activatedResBorrow α p β f u).SnapshotBounds D Δ ⟨Γ, g, hg⟩ Α bases)
     (hchild : CyclicRepr D Δ ⟨Γ, g, hg⟩ u (u.cyclicSnapshot bases hidden Α))
-    (hdec : SubtypeMixed D Δ ⟨Γ, g, hg⟩ g Α (u.cyclicSnapshot bases hidden Α).toBC u.toBC) :
+    (hdec : SubtypeMixed D Δ ⟨Γ, g, hg⟩ g .circ Α (u.cyclicSnapshot bases hidden Α).toBC u.toBC) :
     CyclicRepr D Δ ⟨Γ, g, hg⟩ (.activatedResBorrow α p β f u)
       ((Value.activatedResBorrow α p β f u).cyclicSnapshot bases hidden Α) := by
   have hctx := hb.ctx
@@ -1002,7 +1002,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
           rw [Value.cyclicSnapshot] at hw ⊢
           refine .resBorrow rfl ?_
           simp only [↓reduceIte] at hw ⊢
-          have hsub : SubtypeMixed D Δ ⟨bases.ctx, g, hg⟩ g Α_f
+          have hsub : SubtypeMixed D Δ ⟨bases.ctx, g, hg⟩ g .circ Α_f
               (.mutBorrow β f (latestFuture p (List.replicate ts.length (bases.bview ℓ))))
               (.mutBorrow β f (latestFuture p ts)) :=
             .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
@@ -1037,7 +1037,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
           rw [Value.cyclicSnapshot] at hw ⊢
           refine .cyclicResBorrow rfl ?_
           simp only [↓reduceIte] at hw ⊢
-          have hsub : SubtypeMixed D Δ ⟨bases.ctx, g, hg⟩ g Α_f
+          have hsub : SubtypeMixed D Δ ⟨bases.ctx, g, hg⟩ g .circ Α_f
               (.mutBorrow β f (latestFuture p (List.replicate ts.length (bases.bview ℓ))))
               (.mutBorrow β f (latestFuture p ts)) :=
             .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
@@ -1275,7 +1275,8 @@ theorem Value.cyclicSnapshot_wellFormed_of
             (latestFuture_replicate_closed hv.2.2.2.2.2.2.2.1.closed hwr.closed)
           simp only [↓reduceIte]
           refine ⟨hv.1, hv.2.1, hv.2.2.1, hv.2.2.2.1,
-            subtypeSequence.replicate_of (SubtypeMixed.of_bc hview.1.sound) ts.length,
+            subtypeSequence.replicate_of
+              (SubtypeMixed.of_bc_le_pm hview.1.sound (BC.Ctx.Le.refl _)) ts.length,
             hp.trans hv.2.2.2.2.2.1, hv.2.2.2.2.2.2.1, hv.2.2.2.2.2.2.2.1,
             hv.2.2.2.2.2.2.2.2.1, ?_⟩
           intro τ hτ
@@ -1293,7 +1294,8 @@ theorem Value.cyclicSnapshot_wellFormed_of
             (latestFuture_replicate_closed hv.2.2.2.2.2.2.1.closed hwr.closed)
           simp only [↓reduceIte]
           refine ⟨hv.1, hv.2.1, hv.2.2.1.trans hp.symm, hv.2.2.2.1,
-            subtypeSequence.replicate_of (SubtypeMixed.of_bc hview.1.sound) ts.length,
+            subtypeSequence.replicate_of
+              (SubtypeMixed.of_bc_le_pm hview.1.sound (BC.Ctx.Le.refl _)) ts.length,
             hv.2.2.2.2.2.1, hv.2.2.2.2.2.2.1, ?_⟩
           intro τ hτ
           obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hτ
@@ -1324,7 +1326,7 @@ theorem Value.cyclicSnapshot_wellFormed_of
           | some β => exact hregular
           | none =>
               have hdec := hr.toBC_subtype (Α := Α) ho
-              have hf : SubtypeMixed D Δ ⟨bases.ctx, g, hg⟩ g Α
+              have hf : SubtypeMixed D Δ ⟨bases.ctx, g, hg⟩ g .circ Α
                   (l.cyclicSnapshot bases true Α).toBC f :=
                 .transRule (.transRule hdec hv.2.2.2) (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
               exact Value.materialize_activatedResLoan hD hv hl
@@ -1395,7 +1397,8 @@ theorem Value.cyclicSnapshot_wellFormed_of
       have hwBase' : (bases ℓ).WellFormed D Δ.toBC :=
         (hb [] vis ℓ Α_c α τ_f τs (.base rfl rfl)).2.wf_bwd hD hv.2.2.2.1
       have hwl := hview.wellFormed (Δ := Δ.toBC) hD hwBase'
-      refine ⟨hv.1, hv.2.1, subtypeSequence.replicate_of (SubtypeMixed.of_bc hview.sound) τs.length,
+      refine ⟨hv.1, hv.2.1, subtypeSequence.replicate_of
+              (SubtypeMixed.of_bc_le_pm hview.sound (BC.Ctx.Le.refl _)) τs.length,
         hwBase', ?_⟩
       intro σ hσ
       obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hσ
@@ -1427,9 +1430,12 @@ theorem Value.cyclicSnapshot_wellFormed_of
       have hc := c.cyclicSnapshot_wellFormed_of hidden hD hv.1 hbc hallow (hs.mono hlt)
       have hr := c.cyclicSnapshot_repr_of hidden hD hv.1 hc hbc (hs.mono hlt)
       have ho := (hs.child (e := .loan) rfl hv.1 hbc hidden).1
-      have ht := hr.hasType_lower (BC.Ctx.Le.kill_self bases.ctx (some α₀))
+      -- PN-TODO(PS-7): `linkOfCirc` placeholder: the payload of the snapshot `VML` is a `±`
+      -- link produced from the `∘` snapshot comparison `snapshot(c) ≤ c` composed with the
+      -- `pkill` of the old payload link (spec § 4.2, PS-7; snapshot = link producer).
+      have ht := SubtypeMixed.linkOfCircAt ⟨bases.ctx, g, hg⟩ (hr.hasType_lower (BC.Ctx.Le.kill_self bases.ctx (some α₀))
         (((BC.Ctx.Le.kill_self bases.ctx (some α₀)).killSet g).trans
-          (LftCtx.killGhosts_kill_equiv_ge ⟨bases.ctx, g, hg⟩ (some α₀))) ho hv.2.2.1
+          (LftCtx.killGhosts_kill_equiv_ge ⟨bases.ctx, g, hg⟩ (some α₀))) ho hv.2.2.1.pkill)
       have hf : Forgettable D Δ ⟨bases.ctx, g, hg⟩ Α true c :=
         hv.2.2.2.2.1.change_alpha (fun _ _ => Or.inl rfl)
       have hf' := hr.forgettable_lower hD ho hv.1 hc (hbc.snapshot_allValid hD _ _) hf
@@ -1658,7 +1664,7 @@ theorem Value.cyclicSnapshot_repr_of
           | none =>
               have hdec := hchild.toBC_subtype (Α := Α)
                 (hs.child (e := .loan) rfl hv.2.2.1 hbc true).1
-              have hf : SubtypeMixed D Δ ⟨bases.ctx, g, hg⟩ g Α
+              have hf : SubtypeMixed D Δ ⟨bases.ctx, g, hg⟩ g .circ Α
                   (v.cyclicSnapshot bases true Α).toBC f :=
                 .transRule (.transRule hdec hv.2.2.2) (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
               exact .inr (hb.eraseLe _ _ _ hf hw.2.2.1.toBC (hw.2.2.1.weak hD).toBC_closed)

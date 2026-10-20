@@ -286,9 +286,9 @@ theorem Value.activationCyclicResLoan_allValid {v_c : Value}
   rw [reservedFutureView_allValid]
   exact ⟨h₀, activationFuture_live h₀ h, hA, hc, hf, hts⟩
 
-theorem SharedSubtypeVT.reservedFutureView {v : Value} {Γ : LftCtx}
-    (h : SharedSubtypeVT D Δ Γ v τ) :
-    SharedSubtypeVT D Δ Γ (v.reservedFutureView vis β) τ := by
+theorem SharedSubtypeVTP.reservedFutureView {v : Value} {Γ_b Γ : LftCtx}
+    (h : SharedSubtypeVTP Γ_b D Δ Γ v τ) :
+    SharedSubtypeVTP Γ_b D Δ Γ (v.reservedFutureView vis β) τ := by
   unfold Value.reservedFutureView
   split
   · exact .fakeMutLoanSkip rfl h
@@ -302,19 +302,20 @@ theorem Value.activationMutLoan_noHard
   · exact ⟨h₀, activationFuture_live h₀ h⟩
   · exact ⟨h₀, activationFuture_live h₀ h⟩
 
-theorem SharedSubtypeVT.activationMutLoan {Γ : LftCtx}
+theorem SharedSubtypeVTP.activationMutLoan {Γ_b Γ : LftCtx}
     (hβ : BC.LftLe Γ (some β₀) β')
     (hm : τ ∈ τ_f :: τs) :
-    SharedSubtypeVT D Δ Γ (Value.activationMutLoan vis ℓ β₀ β τ_f τs) (.mutLoan β' τ) := by
+    SharedSubtypeVTP Γ_b D Δ Γ (Value.activationMutLoan vis ℓ β₀ β τ_f τs) (.mutLoan β' τ) := by
   unfold Value.activationMutLoan
-  exact (SharedSubtypeVT.mutLoan rfl hβ hm (.refl rfl)).reservedFutureView
+  exact SharedSubtypeVTP.reservedFutureView (SharedSubtypeVTP.mutLoan rfl hβ hm (.refl rfl))
 
-theorem SharedSubtypeVT.activationCyclicResLoan {Γ : LftCtx}
+theorem SharedSubtypeVTP.activationCyclicResLoan {Γ_b Γ : LftCtx}
     (hβ : BC.LftLe Γ (some β₀) β')
     (hm : τ ∈ τ_f :: τs) :
-    SharedSubtypeVT D Δ Γ (Value.activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c) (.mutLoan β' τ) := by
+    SharedSubtypeVTP Γ_b D Δ Γ (Value.activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c)
+      (.mutLoan β' τ) := by
   unfold Value.activationCyclicResLoan
-  exact (SharedSubtypeVT.cyclicResLoan rfl hβ hm (.refl rfl)).reservedFutureView
+  exact SharedSubtypeVTP.reservedFutureView (SharedSubtypeVTP.cyclicResLoan rfl hβ hm (.refl rfl))
 
 end BorrowCheck.LLBCA
 

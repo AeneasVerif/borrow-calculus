@@ -63,8 +63,8 @@ private theorem dissolveFrozenOpt_not_dead
 /-- Inversion of `ForgettableMixed-MutableLoan`. -/
 private theorem ForgettableMixed.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G Α inside (.mutLoan β τ)) :
-    ForgettableMixed D Δ Γ G Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
+    (h : ForgettableMixed D Δ Γ G .circ Α inside (.mutLoan β τ)) :
+    ForgettableMixed D Δ Γ G .circ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
   cases h with
   | mutLoan htarget hinner hallow =>
       injection htarget with hβ hτ
@@ -568,7 +568,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     hlocal₁.endable hlocal₁.anonDroppable hrBorrow hwBorrow ?_ ?_ ?_ ?_ ?_ ?_ hl₁ hlNewBorrow
   · intro mode hm hw
     obtain rfl := hm rfl
-    refine ⟨hw.1, ?_, hw.2.2.2.1, ?_, hw.2.2.2.2.2.1⟩
+    refine ⟨hw.1, ?_, hw.2.2.2.1.pkill, ?_, hw.2.2.2.2.2.1⟩
     · simpa only [CompatType, hto] using hw.2.2.1.symm
     · rw [Env.alphaAt_write_disjoint hwLoan hdisj]
       exact hwout

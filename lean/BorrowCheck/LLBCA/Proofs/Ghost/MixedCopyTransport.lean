@@ -13,6 +13,7 @@
 module
 
 public import BorrowCheck.BC.Proofs.CopyTransport
+public import BorrowCheck.Tactics.PolarityCirc
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedBorrowCurrent
 
 @[expose] public section
@@ -25,93 +26,97 @@ set_option maxHeartbeats 1000000 in
 /-- **Relaxed copyability is preserved by going down a mixed subtyping.** -/
 theorem SubtypeMixed.copyableD {D : BC.DeclCtx} {Δ : TyVarCtx} {Δ' : BC.TyVarCtx}
     {Γ : LftCtx} {G : Finset BC.Lifetime} {Α : BC.LftSet} {μ τ : BC.Value}
-    (h : SubtypeMixed D Δ Γ G Α μ τ) :
+    (h : SubtypeMixed D Δ Γ G .circ Α μ τ) :
     τ.CopyableD Γ.toLftCtx Δ' → μ.CopyableD Γ.toLftCtx Δ' := by
   refine @SubtypeMixed.rec D Δ
-    (motive_1 := fun Γ _ _ μ τ _ => τ.CopyableD Γ.toLftCtx Δ' → μ.CopyableD Γ.toLftCtx Δ')
-    (motive_2 := fun _ _ _ _ _ _ => True)
-    (motive_3 := fun _ _ _ _ _ _ => True)
+    (motive_1 := fun Γ _ ε _ μ τ _ => ε = .circ → τ.CopyableD Γ.toLftCtx Δ' → μ.CopyableD Γ.toLftCtx Δ')
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
+    (motive_3 := fun _ _ _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?resBorrow
     ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoan
     ?shrLoanSubsumed ?box ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame
-    ?shrLoanRight ?tuple ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype
+    ?shrLoanRight ?tuple ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype
     ?ifThenElse ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fLit ?fShrBorrow ?fBot ?fFnPtr ?fTuple ?fMutLoan ?fShrLoan ?fMutBorrow
     ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fSymbolic ?fIfThenElse
-    _ _ _ _ _ h
+    _ _ _ _ _ _ h rfl
   case refl =>
-    intros; rename_i he₀ hc
+    pn_circ_intros; rename_i he₀ hc
     subst he₀
     exact hc
   case transRule =>
-    intros; rename_i _ _ ih₀ ih₁ hc
+    pn_circ_intros; rename_i _ _ ih₀ ih₁ hc
     exact ih₀ (ih₁ hc)
-  case literalValue => intros; subst_vars; trivial
-  case symbolicElim => intros; subst_vars; trivial
-  case symbolicSubtype => intros; subst_vars; trivial
+  case literalValue => pn_circ_intros; subst_vars; trivial
+  case fnPtrPos => pn_circ_absurd
+  case fnPtrLink => pn_circ_absurd
+  case fnPtrNegKill => pn_circ_absurd
+  case fnPtrNegLocal => pn_circ_absurd
+  case symbolicElim => pn_circ_intros; subst_vars; trivial
+  case symbolicSubtype => pn_circ_intros; subst_vars; trivial
   case ifThenElse =>
-    intros; rename_i he₀ he₁ _ _ ih₀ ih₁ hc
+    pn_circ_intros; rename_i he₀ he₁ _ _ ih₀ ih₁ hc
     subst he₀; subst he₁
     exact ⟨ih₀ hc.1, ih₁ hc.2⟩
   case resLoan =>
-    intros; rename_i he₀ he₁ _ hβ _ _ _ _ _ ihf hc
+    pn_circ_intros; rename_i he₀ he₁ _ hβ _ _ _ _ _ ihf hc
     subst he₀; subst he₁
     obtain ⟨⟨b, hb, hd⟩, hcf⟩ := hc
     rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
     subst hb
     exact ⟨⟨_, LftVar.monadLift_eq_ofOpt _, .leDead hd hβ⟩, ihf hcf⟩
   case resBorrow =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case resBorrowActivate =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case resBorrowRight =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case resLoanActivate =>
-    intros; rename_i he₀ he₁ _ _ _ _ hc
+    pn_circ_intros; rename_i he₀ he₁ _ _ _ _ hc
     subst he₀; subst he₁
     exact hc
   case resLoanDeadRight =>
-    intros; rename_i he₀ he₁ _ _ _ hc
+    pn_circ_intros; rename_i he₀ he₁ _ _ _ hc
     subst he₀; subst he₁
     exact hc
   /- Every rule whose *target* is a mutable borrow, a box, an ADT, a folded constructor
      application or a bottom is vacuous: those heads are not relaxed-copyable. -/
   case mutBorrow =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case box =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case adt =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case cons =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case consAdt =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case adtStruct =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case bot =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case shrBorrow =>
-    intros; rename_i he₀ he₁ hlft _ hc
+    pn_circ_intros; rename_i he₀ he₁ hlft _ hc
     subst he₀; subst he₁
     simp only [Value.CopyableD] at hc ⊢
     obtain ⟨b, hb, hnd⟩ := hc
@@ -119,35 +124,35 @@ theorem SubtypeMixed.copyableD {D : BC.DeclCtx} {Δ : TyVarCtx} {Δ' : BC.TyVarC
     subst hb
     exact ⟨_, LftVar.monadLift_eq_ofOpt _, fun hdead => hnd (.leDead hdead hlft)⟩
   case mutLoan =>
-    intros; rename_i he₀ he₁ hlft _ ih hc
+    pn_circ_intros; rename_i he₀ he₁ hlft _ ih hc
     subst he₀; subst he₁
     obtain ⟨⟨b, hb, hd⟩, hcτ⟩ := hc
     rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
     subst hb
     exact ⟨⟨_, LftVar.monadLift_eq_ofOpt _, .leDead hd hlft⟩, ih hcτ⟩
   case shrLoan =>
-    intros; rename_i he₀ he₁ _ _ ih hc
+    pn_circ_intros; rename_i he₀ he₁ _ _ ih hc
     subst he₀; subst he₁
     exact ⟨LftVar.closedIn_bind_free [] _, ih hc.2⟩
   case shrLoanSubsumed =>
-    intros; rename_i he₀ he₁ _ _ _ ih hc
+    pn_circ_intros; rename_i he₀ he₁ _ _ _ ih hc
     subst he₀; subst he₁
     exact ⟨LftVar.closedIn_bind_free [] _, ih hc⟩
   case tuple =>
-    intros; rename_i he₀ he₁ hlen _ ih hc
+    pn_circ_intros; rename_i he₀ he₁ hlen _ ih hc
     subst he₀; subst he₁
     refine Values.CopyableD_of_get (fun i hi => ?_)
     exact ih i hi (Values.CopyableD_get hc i (by omega))
   case mutLoanDeadLeft =>
-    intros; rename_i he₀ he₁ hdead _ ih hc
+    pn_circ_intros; rename_i he₀ he₁ hdead _ ih hc
     subst he₀; subst he₁
     exact ⟨⟨_, LftVar.monadLift_eq_ofOpt _, hdead⟩, ih hc⟩
   case shrLoanDeadLeft =>
-    intros; rename_i he₀ he₁ _ _ ih hc
+    pn_circ_intros; rename_i he₀ he₁ _ _ ih hc
     subst he₀; subst he₁
     exact ⟨LftVar.closedIn_bind_free [] _, ih hc⟩
   case mutLoanRight =>
-    intros; rename_i he₀ he₁ _ _ ih _ hc
+    pn_circ_intros; rename_i he₀ he₁ _ _ ih _ hc
     subst he₀; subst he₁
     obtain ⟨⟨b, hb, hd⟩, hcτ⟩ := hc
     rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
@@ -155,120 +160,124 @@ theorem SubtypeMixed.copyableD {D : BC.DeclCtx} {Δ : TyVarCtx} {Δ' : BC.TyVarC
     rw [LftCtx.kill_eq_of_dead hd] at ih
     exact ih hcτ
   case mutLoanSame =>
-    intros; rename_i he₀ he₁ _ ih hc
+    pn_circ_intros; rename_i he₀ he₁ _ ih hc
     subst he₀; subst he₁
     exact ih hc.2
   case shrLoanRight =>
-    intros; rename_i he₀ he₁ _ ih hc
+    pn_circ_intros; rename_i he₀ he₁ _ ih hc
     subst he₀; subst he₁
     exact ih hc.2
-  case fnPtr => intros; subst_vars; trivial
-  case covariant => intros; trivial
-  case contravariant => intros; trivial
-  case invariant => intros; trivial
-  case fVar => intros; trivial
-  case fBox => intros; trivial
-  case fLit => intros; trivial
-  case fShrBorrow => intros; trivial
-  case fBot => intros; trivial
-  case fFnPtr => intros; trivial
-  case fTuple => intros; trivial
-  case fMutLoan => intros; trivial
-  case fShrLoan => intros; trivial
-  case fMutBorrow => intros; trivial
-  case fResBorrow => intros; trivial
-  case fResLoan => intros; trivial
-  case fAdt => intros; trivial
-  case fCons => intros; trivial
-  case fStruct => intros; trivial
-  case fSymbolic => intros; trivial
-  case fIfThenElse => intros; trivial
+  case fnPtr => pn_circ_intros; subst_vars; trivial
+  case covariant => pn_circ_intros; trivial
+  case contravariant => pn_circ_intros; trivial
+  case invariant => pn_circ_intros; trivial
+  case fVar => pn_circ_intros; trivial
+  case fBox => pn_circ_intros; trivial
+  case fLit => pn_circ_intros; trivial
+  case fShrBorrow => pn_circ_intros; trivial
+  case fBot => pn_circ_intros; trivial
+  case fFnPtr => pn_circ_intros; trivial
+  case fTuple => pn_circ_intros; trivial
+  case fMutLoan => pn_circ_intros; trivial
+  case fShrLoan => pn_circ_intros; trivial
+  case fMutBorrow => pn_circ_intros; trivial
+  case fResBorrow => pn_circ_intros; trivial
+  case fResLoan => pn_circ_intros; trivial
+  case fAdt => pn_circ_intros; trivial
+  case fCons => pn_circ_intros; trivial
+  case fStruct => pn_circ_intros; trivial
+  case fSymbolic => pn_circ_intros; trivial
+  case fIfThenElse => pn_circ_intros; trivial
 
 set_option maxHeartbeats 1000000 in
 /-- **Relaxed copyability is preserved by going down a mixed shared subtyping.** -/
 theorem SharedSubtypeMixed.copyableD {D : BC.DeclCtx} {Δ : TyVarCtx} {Δ' : BC.TyVarCtx}
     {Γ : LftCtx} {G : Finset BC.Lifetime} {μ τ : BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G μ τ) :
+    (h : SharedSubtypeMixed D Δ Γ G .circ μ τ) :
     τ.CopyableD Γ.toLftCtx Δ' → μ.CopyableD Γ.toLftCtx Δ' := by
   refine @SharedSubtypeMixed.rec D Δ
-    (motive_1 := fun Γ _ μ τ _ => τ.CopyableD Γ.toLftCtx Δ' → μ.CopyableD Γ.toLftCtx Δ')
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_1 := fun Γ _ ε μ τ _ => ε = .circ → τ.CopyableD Γ.toLftCtx Δ' → μ.CopyableD Γ.toLftCtx Δ')
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
     ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?bot
     ?mutLoanDeadLeft ?shrLoanLeft ?mutLoanRight ?shrLoanRight ?tuple ?adt ?cons ?consAdt
-    ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
-    ?invariant _ _ _ _ h
+    ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
+    ?invariant _ _ _ _ _ h rfl
   case refl =>
-    intros; rename_i he₀ hc
+    pn_circ_intros; rename_i he₀ hc
     subst he₀
     exact hc
   case transRule =>
-    intros; rename_i ih₀ ih₁ hc
+    pn_circ_intros; rename_i ih₀ ih₁ hc
     exact ih₀ (ih₁ hc)
-  case literalValue => intros; subst_vars; trivial
-  case symbolicElim => intros; subst_vars; trivial
-  case symbolicSubtype => intros; subst_vars; trivial
+  case literalValue => pn_circ_intros; subst_vars; trivial
+  case fnPtrPos => pn_circ_absurd
+  case fnPtrLink => pn_circ_absurd
+  case fnPtrNegKill => pn_circ_absurd
+  case fnPtrNegLocal => pn_circ_absurd
+  case symbolicElim => pn_circ_intros; subst_vars; trivial
+  case symbolicSubtype => pn_circ_intros; subst_vars; trivial
   case ifThenElse =>
-    intros; rename_i he₀ he₁ _ _ ih₀ ih₁ hc
+    pn_circ_intros; rename_i he₀ he₁ _ _ ih₀ ih₁ hc
     subst he₀; subst he₁
     exact ⟨ih₀ hc.1, ih₁ hc.2⟩
   case resLoan =>
-    intros; rename_i he₀ he₁ _ hβ _ _ _ _ ihf hc
+    pn_circ_intros; rename_i he₀ he₁ _ hβ _ _ _ _ ihf hc
     subst he₀; subst he₁
     obtain ⟨⟨b, hb, hd⟩, hcf⟩ := hc
     rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
     subst hb
     exact ⟨⟨_, LftVar.monadLift_eq_ofOpt _, .leDead hd hβ⟩, ihf hcf⟩
   case resBorrow =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case resBorrowActivate =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case resBorrowRight =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case resLoanActivate =>
-    intros; rename_i he₀ he₁ _ _ _ hc
+    pn_circ_intros; rename_i he₀ he₁ _ _ _ hc
     subst he₀; subst he₁
     exact hc
   case resLoanDeadRight =>
-    intros; rename_i he₀ he₁ _ _ _ hc
+    pn_circ_intros; rename_i he₀ he₁ _ _ _ hc
     subst he₀; subst he₁
     exact hc
   case mutBorrow =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case box =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case bot =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case adt =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case cons =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case consAdt =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case adtStruct =>
-    intros
+    pn_circ_intros
     subst_vars
     simp only [Value.CopyableD] at *
   case shrBorrow =>
-    intros; rename_i he₀ he₁ hlft _ _ hc
+    pn_circ_intros; rename_i he₀ he₁ hlft _ _ hc
     subst he₀; subst he₁
     simp only [Value.CopyableD] at hc ⊢
     obtain ⟨b, hb, hnd⟩ := hc
@@ -276,31 +285,31 @@ theorem SharedSubtypeMixed.copyableD {D : BC.DeclCtx} {Δ : TyVarCtx} {Δ' : BC.
     subst hb
     exact ⟨_, LftVar.monadLift_eq_ofOpt _, fun hdead => hnd (.leDead hdead hlft)⟩
   case mutLoan =>
-    intros; rename_i he₀ he₁ hlft _ ih hc
+    pn_circ_intros; rename_i he₀ he₁ hlft _ ih hc
     subst he₀; subst he₁
     obtain ⟨⟨b, hb, hd⟩, hcτ⟩ := hc
     rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
     subst hb
     exact ⟨⟨_, LftVar.monadLift_eq_ofOpt _, .leDead hd hlft⟩, ih hcτ⟩
   case shrLoan =>
-    intros; rename_i he₀ he₁ _ ih hc
+    pn_circ_intros; rename_i he₀ he₁ _ ih hc
     subst he₀; subst he₁
     exact ⟨LftVar.closedIn_bind_free [] _, ih hc.2⟩
   case tuple =>
-    intros; rename_i he₀ he₁ hlen _ ih hc
+    pn_circ_intros; rename_i he₀ he₁ hlen _ ih hc
     subst he₀; subst he₁
     refine Values.CopyableD_of_get (fun i hi => ?_)
     exact ih i hi (Values.CopyableD_get hc i (by omega))
   case mutLoanDeadLeft =>
-    intros; rename_i he₀ he₁ hdead _ ih hc
+    pn_circ_intros; rename_i he₀ he₁ hdead _ ih hc
     subst he₀; subst he₁
     exact ⟨⟨_, LftVar.monadLift_eq_ofOpt _, hdead⟩, ih hc⟩
   case shrLoanLeft =>
-    intros; rename_i he₀ he₁ _ ih hc
+    pn_circ_intros; rename_i he₀ he₁ _ ih hc
     subst he₀; subst he₁
     exact ⟨LftVar.closedIn_bind_free [] _, ih hc⟩
   case mutLoanRight =>
-    intros; rename_i he₀ he₁ _ ih hc
+    pn_circ_intros; rename_i he₀ he₁ _ ih hc
     subst he₀; subst he₁
     obtain ⟨⟨b, hb, hd⟩, hcτ⟩ := hc
     rw [LftVar.monadLift_eq_ofOpt, LftVar.ofOpt_inj] at hb
@@ -308,13 +317,13 @@ theorem SharedSubtypeMixed.copyableD {D : BC.DeclCtx} {Δ : TyVarCtx} {Δ' : BC.
     rw [LftCtx.kill_eq_of_dead hd] at ih
     exact ih hcτ
   case shrLoanRight =>
-    intros; rename_i he₀ he₁ _ ih hc
+    pn_circ_intros; rename_i he₀ he₁ _ ih hc
     subst he₀; subst he₁
     exact ih hc.2
-  case fnPtr => intros; subst_vars; trivial
-  case covariant => intros; trivial
-  case contravariant => intros; trivial
-  case invariant => intros; trivial
+  case fnPtr => pn_circ_intros; subst_vars; trivial
+  case covariant => pn_circ_intros; trivial
+  case contravariant => pn_circ_intros; trivial
+  case invariant => pn_circ_intros; trivial
 
 /-! ### Copyability along the mixed subtyping between frozen types -/
 
@@ -384,7 +393,7 @@ theorem SubtypeMixed.copyable {D : BC.DeclCtx} {Δ : TyVarCtx} {Δ' : BC.TyVarCt
     {Γ : LftCtx} {G : Finset BC.Lifetime} {Α : BC.LftSet}
     (hnd : ∀ α : Option BC.Lifetime, BC.LftFrozenOpt Γ.toLftCtx α → ¬ BC.LftDead Γ.toLftCtx α)
     {μ τ : BC.Value} (hμ : μ.AllFrozen Γ.toLftCtx) (hτ : τ.AllFrozen Γ.toLftCtx)
-    (h : SubtypeMixed D Δ Γ G Α μ τ) (hcopy : BC.Copyable Δ' τ) : BC.Copyable Δ' μ :=
+    (h : SubtypeMixed D Δ Γ G .circ Α μ τ) (hcopy : BC.Copyable Δ' τ) : BC.Copyable Δ' μ :=
   BC.MixedCopyAux.copyable_of_CopyableD' hnd hμ
     (h.copyableD (BC.Value.CopyableD_of_copyable hnd hτ hcopy))
 

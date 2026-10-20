@@ -1077,6 +1077,65 @@ theorem fnPtr_swap_fresh {Γ Γ'' : LftCtx} {n : Nat} {C C' : List LftVarConstra
   · simp [hX]
   · simp [hX]
 
+/-- `fnPtr_swap_fresh`, with the new lifetimes `β⃗'` fresh for an arbitrary set `X`: the
+    lifetimes `β⃗` (fresh for `Γ` and the pointers) can be exchanged with them along a
+    permutation fixing the context `Γ` and the pointers. -/
+theorem fnPtr_swap_fresh_set {Γ : LftCtx} (X : Finset Lifetime) {n : Nat}
+    {C C' : List LftVarConstraint}
+    {τs τs' : List Value} {τ τ' : Value} {βs : List Lifetime}
+    (hfr : Fresh n βs (Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
+      (Value.fnPtr n C' τs' τ').allLifetimes)) :
+    ∃ (βs' : List Lifetime) (ρ : Equiv.Perm Lifetime),
+      Fresh n βs' (X ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
+        (Value.fnPtr n C' τs' τ').allLifetimes) ∧
+      βs.map ρ = βs' ∧
+      (∀ x ∈ Γ.lifetimes, ρ x = x) ∧
+      (∀ x ∈ (Value.fnPtr n C τs τ).allLifetimes, ρ x = x) ∧
+      (∀ x ∈ (Value.fnPtr n C' τs' τ').allLifetimes, ρ x = x) ∧
+      (∀ β ∈ βs', β ∉ X) := by
+  obtain ⟨hlenβ, hndβ, hdisjβ⟩ := hfr
+  have hβ : ∀ β ∈ βs, β ∉ Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
+      (Value.fnPtr n C' τs' τ').allLifetimes := by
+    intro β hβ hX
+    have : β ∈ βs.toFinset ∩ _ := Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hβ, hX⟩
+    rw [hdisjβ] at this
+    exact Finset.notMem_empty _ this
+  obtain ⟨βs', hlen', hnd', hfr'⟩ := Lifetime.exists_fresh_list
+    (X ∪ Γ.lifetimes ∪ (Value.fnPtr n C τs τ).allLifetimes ∪
+      (Value.fnPtr n C' τs' τ').allLifetimes ∪ βs.toFinset) n
+  have hdisj : ∀ β ∈ βs, β ∉ βs' := fun β hβ hβ' =>
+    hfr' β hβ' (Finset.mem_union_right _ (List.mem_toFinset.mpr hβ))
+  have hfix : ∀ x, (x ∈ Γ.lifetimes ∨ x ∈ (Value.fnPtr n C τs τ).allLifetimes ∨
+      x ∈ (Value.fnPtr n C' τs' τ').allLifetimes) → Lifetime.swapList βs βs' x = x := by
+    intro x hx
+    apply Lifetime.swapList_fix
+    · intro hxβ
+      apply hβ x hxβ
+      rcases hx with hx | hx | hx
+      · exact Finset.mem_union_left _ (Finset.mem_union_left _ hx)
+      · exact Finset.mem_union_left _ (Finset.mem_union_right _ hx)
+      · exact Finset.mem_union_right _ hx
+    · intro hxβ'
+      apply hfr' x hxβ'
+      rcases hx with hx | hx | hx
+      · simp [hx]
+      · simp [hx]
+      · simp [hx]
+  refine ⟨βs', Lifetime.swapList βs βs', ⟨hlen', hnd', ?_⟩,
+    Lifetime.swapList_map hndβ hnd' hdisj (by omega),
+    fun x hx => hfix x (Or.inl hx), fun x hx => hfix x (Or.inr (Or.inl hx)),
+    fun x hx => hfix x (Or.inr (Or.inr hx)),
+    fun β hβ hΓ => hfr' β hβ (by simp [hΓ])⟩
+  ext x
+  simp only [Finset.mem_inter, List.mem_toFinset, Finset.mem_union, Finset.notMem_empty,
+    iff_false, not_and]
+  intro hx hX
+  apply hfr' x hx
+  rcases hX with (hX | hX) | hX
+  · simp [hX]
+  · simp [hX]
+  · simp [hX]
+
 /-- **Context weakening for `SharedSubtype-FnPtr`.** The premises, which hold in
     every weakening of the opened context, give the rule in any weakening of the
     context: the fresh lifetimes are exchanged with lifetimes also fresh for the

@@ -158,7 +158,7 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.L
     rwa [Env.consAnonList_nil] at hc
   have hinv' := hb.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
     hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic
-    (hinv.core.outerFrozen.update_of_lt hi)
+    (hinv.core.outerFrozen.update_of_lt hi) hinv.ghostsFrozen
   have hplace : Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have haccess : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
@@ -230,7 +230,8 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   · refine ⟨⟨wf_move_relocate hw hto (.refl rfl) hwr hu hmut (by simp),
       Env.AnonDroppable.write_place hinv.core.anonDroppable hpl hclosed hwr,
       Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hpl hclosed hwr⟩, ?_,
-      Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr⟩
+      Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr,
+      hinv.ghostsFrozen⟩
     exact Env.ClosedCycles.movePlace hclosed hpl hwr
       (Value.ClosedCycles.bot (by simp))
   · exact envWrite_toBC hpl hacc hwr hwrBC (by simp only [Value.toBC]) hclosed hmut hu

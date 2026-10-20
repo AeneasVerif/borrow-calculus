@@ -23,36 +23,36 @@ open BorrowCheck.BC (LftComp Variance)
 
 theorem SubtypeMixedV.of_both {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {τ τ' : BC.Value}
-    (h : SubtypeMixed D Δ Γ G ∅ τ τ') (h' : SubtypeMixed D Δ Γ G ∅ τ' τ) :
-    SubtypeMixedV D Δ Γ G p τ τ' := by
+    (h : SubtypeMixed D Δ Γ G .circ ∅ τ τ') (h' : SubtypeMixed D Δ Γ G .circ ∅ τ' τ) :
+    SubtypeMixedV D Δ Γ G .circ p τ τ' := by
   cases p
   · exact .covariant h
   · exact .contravariant h'
   · exact .invariant h h'
 
 theorem SubtypeMixedV.refl_self {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {p : Variance} {τ : BC.Value} : SubtypeMixedV D Δ Γ G p τ τ :=
+    {G : Finset BC.Lifetime} {p : Variance} {τ : BC.Value} : SubtypeMixedV D Δ Γ G .circ p τ τ :=
   SubtypeMixedV.of_both (.refl rfl) (.refl rfl)
 
 theorem SubtypeMixedV.out_cov {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {τ τ' : BC.Value}
-    (h : SubtypeMixedV D Δ Γ G .covariant τ τ') : SubtypeMixed D Δ Γ G ∅ τ τ' := by
+    (h : SubtypeMixedV D Δ Γ G .circ .covariant τ τ') : SubtypeMixed D Δ Γ G .circ ∅ τ τ' := by
   cases h with | covariant h₀ => exact h₀
 
 theorem SubtypeMixedV.out_contra {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {τ τ' : BC.Value}
-    (h : SubtypeMixedV D Δ Γ G .contravariant τ τ') : SubtypeMixed D Δ Γ G ∅ τ' τ := by
+    (h : SubtypeMixedV D Δ Γ G .circ .contravariant τ τ') : SubtypeMixed D Δ Γ G .circ ∅ τ' τ := by
   cases h with | contravariant h₀ => exact h₀
 
 theorem SubtypeMixedV.out_inv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {τ τ' : BC.Value}
-    (h : SubtypeMixedV D Δ Γ G .invariant τ τ') :
-    SubtypeMixed D Δ Γ G ∅ τ τ' ∧ SubtypeMixed D Δ Γ G ∅ τ' τ := by
+    (h : SubtypeMixedV D Δ Γ G .circ .invariant τ τ') :
+    SubtypeMixed D Δ Γ G .circ ∅ τ τ' ∧ SubtypeMixed D Δ Γ G .circ ∅ τ' τ := by
   cases h with | invariant h₀ h₁ => exact ⟨h₀, h₁⟩
 
 theorem SubtypeMixedV.of_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p q : Variance} {τ τ' : BC.Value}
-    (hpq : p ≤ q) (h : SubtypeMixedV D Δ Γ G q τ τ') : SubtypeMixedV D Δ Γ G p τ τ' := by
+    (hpq : p ≤ q) (h : SubtypeMixedV D Δ Γ G .circ q τ τ') : SubtypeMixedV D Δ Γ G .circ p τ τ' := by
   rcases BC.Variance.le_elim hpq with rfl | rfl
   · cases h with
     | invariant h₀ h₁ =>
@@ -64,7 +64,7 @@ theorem SubtypeMixedV.of_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 theorem SubtypeMixedV.of_reverse {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {τ τ' : BC.Value}
-    (h : SubtypeMixedV D Δ Γ G p.reverse τ τ') : SubtypeMixedV D Δ Γ G p τ' τ := by
+    (h : SubtypeMixedV D Δ Γ G .circ p.reverse τ τ') : SubtypeMixedV D Δ Γ G .circ p τ' τ := by
   cases p
   · cases h with | contravariant h₀ => exact .covariant h₀
   · cases h with | covariant h₀ => exact .contravariant h₀
@@ -72,10 +72,10 @@ theorem SubtypeMixedV.of_reverse {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 theorem SubtypeMixedV.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G G' : Finset BC.Lifetime} {p : Variance} {τ τ' : BC.Value}
-    (h : SubtypeMixedV D Δ Γ G p τ τ')
+    (h : SubtypeMixedV D Δ Γ G .circ p τ τ')
     (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
     (hK : BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G')) :
-    SubtypeMixedV D Δ Γ' G' p τ τ' := by
+    SubtypeMixedV D Δ Γ' G' .circ p τ τ' := by
   cases h with
   | covariant h => exact .covariant (h.mono hΓ hK)
   | contravariant h => exact .contravariant (h.mono hΓ hK)
@@ -84,7 +84,7 @@ theorem SubtypeMixedV.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
 /-- `⊢_G` at a variance ⇒ BC's at that variance in `kill(Γ, G)`. -/
 theorem SubtypeMixedV.toKill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {τ τ' : BC.Value}
-    (h : SubtypeMixedV D Δ Γ G p τ τ') :
+    (h : SubtypeMixedV D Δ Γ G .circ p τ τ') :
     BC.SubtypeV D Δ.toBC (Γ.toLftCtx.killSet G) p τ τ' := by
   cases h with
   | covariant h => exact .covariant h.toKill
@@ -98,11 +98,11 @@ theorem SubtypeMixedV.of_kill_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     {τs τs' : List BC.Value} {τ τ' : BC.Value}
     (h : BC.SubtypeV D Δ.toBC (Γ.toLftCtx.killSet G) p (.fnPtr n C τs τ)
       (.fnPtr n C' τs' τ')) :
-    SubtypeMixedV D Δ Γ G p (.fnPtr n C τs τ) (.fnPtr n C' τs' τ') := by
+    SubtypeMixedV D Δ Γ G .circ p (.fnPtr n C τs τ) (.fnPtr n C' τs' τ') := by
   cases h with
-  | covariant h => exact .covariant (.fnPtr rfl rfl h)
-  | contravariant h => exact .contravariant (.fnPtr rfl rfl h)
-  | invariant h h' => exact .invariant (.fnPtr rfl rfl h) (.fnPtr rfl rfl h')
+  | covariant h => exact .covariant (.fnPtr rfl rfl rfl h)
+  | contravariant h => exact .contravariant (.fnPtr rfl rfl rfl h)
+  | invariant h h' => exact .invariant (.fnPtr rfl rfl rfl h) (.fnPtr rfl rfl rfl h')
 
 theorem SubtypeMixedV.adtV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {U : String} {U_d : BC.TypeDecl}
@@ -113,8 +113,8 @@ theorem SubtypeMixedV.adtV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       LftComp Γ.toLftCtx (p.compose (U_d.lftVariance i)) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      SubtypeMixedV D Δ Γ G (p.compose (U_d.tyVarVariance j)) τs[j] τs'[j]) :
-    SubtypeMixedV D Δ Γ G p (.adt U (αs.map BC.LftVar.ofOpt) τs)
+      SubtypeMixedV D Δ Γ G .circ (p.compose (U_d.tyVarVariance j)) τs[j] τs'[j]) :
+    SubtypeMixedV D Δ Γ G .circ p (.adt U (αs.map BC.LftVar.ofOpt) τs)
       (.adt U (αs'.map BC.LftVar.ofOpt) τs') := by
   cases p
   · exact .covariant (.adt rfl rfl hd hlenα hlenτ hα hτ)
@@ -137,8 +137,8 @@ theorem SubtypeMixedV.adtV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem SubtypeMixedV.tupleV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance}
     {τs τs' : List BC.Value} (hlen : τs.length = τs'.length)
-    (h : ∀ i (hi : i < τs.length), SubtypeMixedV D Δ Γ G p τs[i] τs'[i]) :
-    SubtypeMixedV D Δ Γ G p (.tuple τs) (.tuple τs') := by
+    (h : ∀ i (hi : i < τs.length), SubtypeMixedV D Δ Γ G .circ p τs[i] τs'[i]) :
+    SubtypeMixedV D Δ Γ G .circ p (.tuple τs) (.tuple τs') := by
   cases p
   · exact .covariant (.tuple rfl rfl hlen fun i hi => (h i hi).out_cov)
   · exact .contravariant
@@ -148,8 +148,8 @@ theorem SubtypeMixedV.tupleV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 theorem SubtypeMixedV.boxV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {τ τ' : BC.Value}
-    (h : SubtypeMixedV D Δ Γ G p τ τ') :
-    SubtypeMixedV D Δ Γ G p (.box τ) (.box τ') := by
+    (h : SubtypeMixedV D Δ Γ G .circ p τ τ') :
+    SubtypeMixedV D Δ Γ G .circ p (.box τ) (.box τ') := by
   cases p
   · exact .covariant (.box rfl rfl h.out_cov)
   · exact .contravariant (.box rfl rfl h.out_contra)
@@ -159,9 +159,9 @@ theorem SubtypeMixedV.mutBorrowV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance}
     {α β : Option BC.Lifetime} {τ_p τ'_p τ_c τ'_c : BC.Value}
     (hlft : LftComp Γ.toLftCtx p α β)
-    (hp : SubtypeMixedV D Δ Γ G p.reverse τ_p τ'_p)
-    (hc : SubtypeMixedV D Δ Γ G p τ_c τ'_c) :
-    SubtypeMixedV D Δ Γ G p (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) := by
+    (hp : SubtypeMixedV D Δ Γ G .circ p.reverse τ_p τ'_p)
+    (hc : SubtypeMixedV D Δ Γ G .circ p τ_c τ'_c) :
+    SubtypeMixedV D Δ Γ G .circ p (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) := by
   cases p
   · exact .covariant (.mutBorrow rfl rfl hlft hp.out_contra hc.out_cov.of_empty_alpha)
   · exact .contravariant (.mutBorrow rfl rfl hlft hp.out_cov hc.out_contra.of_empty_alpha)
@@ -173,9 +173,9 @@ theorem SubtypeMixedV.resLoanV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance}
     {α α' β β' : Option BC.Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Value}
     (hα : LftComp Γ.toLftCtx p α α') (hβ : LftComp Γ.toLftCtx p.reverse β β')
-    (hp : SubtypeMixedV D Δ Γ G p.reverse τ_p τ'_p)
-    (hc : SubtypeMixedV D Δ Γ G p τ_c τ'_c) (hf : SubtypeMixedV D Δ Γ G p τ_f τ'_f) :
-    SubtypeMixedV D Δ Γ G p (.resLoan α τ_p τ_c β τ_f) (.resLoan α' τ'_p τ'_c β' τ'_f) := by
+    (hp : SubtypeMixedV D Δ Γ G .circ p.reverse τ_p τ'_p)
+    (hc : SubtypeMixedV D Δ Γ G .circ p τ_c τ'_c) (hf : SubtypeMixedV D Δ Γ G .circ p τ_f τ'_f) :
+    SubtypeMixedV D Δ Γ G .circ p (.resLoan α τ_p τ_c β τ_f) (.resLoan α' τ'_p τ'_c β' τ'_f) := by
   cases p with
   | covariant =>
       exact .covariant
@@ -192,8 +192,8 @@ theorem SubtypeMixedV.resBorrowV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance}
     {α α' β β' : Option BC.Lifetime} {τ_p τ'_p τ_f τ'_f : BC.Value}
     (hα : LftComp Γ.toLftCtx p.reverse α α') (hβ : LftComp Γ.toLftCtx p β β')
-    (hp : SubtypeMixedV D Δ Γ G p τ_p τ'_p) (hf : SubtypeMixedV D Δ Γ G p.reverse τ_f τ'_f) :
-    SubtypeMixedV D Δ Γ G p (.resBorrow α τ_p β τ_f) (.resBorrow α' τ'_p β' τ'_f) := by
+    (hp : SubtypeMixedV D Δ Γ G .circ p τ_p τ'_p) (hf : SubtypeMixedV D Δ Γ G .circ p.reverse τ_f τ'_f) :
+    SubtypeMixedV D Δ Γ G .circ p (.resBorrow α τ_p β τ_f) (.resBorrow α' τ'_p β' τ'_f) := by
   cases p with
   | covariant =>
       exact .covariant (.resBorrow rfl rfl hα hβ hp.out_cov.of_empty_alpha hf.out_contra)
@@ -205,8 +205,8 @@ theorem SubtypeMixedV.resBorrowV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 theorem SubtypeMixedV.shrBorrowV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {α β : Option BC.Lifetime} {τ τ' : BC.Value}
-    (hlft : LftComp Γ.toLftCtx p α β) (h : SharedSubtypeMixedV D Δ Γ G p τ τ') :
-    SubtypeMixedV D Δ Γ G p (.shrBorrow α τ) (.shrBorrow β τ') := by
+    (hlft : LftComp Γ.toLftCtx p α β) (h : SharedSubtypeMixedV D Δ Γ G .circ p τ τ') :
+    SubtypeMixedV D Δ Γ G .circ p (.shrBorrow α τ) (.shrBorrow β τ') := by
   cases p
   · exact .covariant (.shrBorrow rfl rfl hlft h.out_cov)
   · exact .contravariant (.shrBorrow rfl rfl hlft h.out_contra)
@@ -215,8 +215,8 @@ theorem SubtypeMixedV.shrBorrowV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 theorem SubtypeMixedV.mutLoanV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {α β : Option BC.Lifetime} {τ τ' : BC.Value}
-    (hlft : LftComp Γ.toLftCtx p.reverse α β) (h : SubtypeMixedV D Δ Γ G p τ τ') :
-    SubtypeMixedV D Δ Γ G p (.mutLoan α τ) (.mutLoan β τ') := by
+    (hlft : LftComp Γ.toLftCtx p.reverse α β) (h : SubtypeMixedV D Δ Γ G .circ p τ τ') :
+    SubtypeMixedV D Δ Γ G .circ p (.mutLoan α τ) (.mutLoan β τ') := by
   cases p
   · exact .covariant (.mutLoan rfl rfl hlft h.out_cov)
   · exact .contravariant (.mutLoan rfl rfl hlft h.out_contra)
@@ -225,8 +225,8 @@ theorem SubtypeMixedV.mutLoanV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 theorem SubtypeMixedV.shrLoanV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {α β : Option BC.Lifetime} {τ τ' : BC.Value}
-    (hlft : LftComp Γ.toLftCtx p.reverse α β) (h : SubtypeMixedV D Δ Γ G p τ τ') :
-    SubtypeMixedV D Δ Γ G p (.shrLoan α τ) (.shrLoan β τ') := by
+    (hlft : LftComp Γ.toLftCtx p.reverse α β) (h : SubtypeMixedV D Δ Γ G .circ p τ τ') :
+    SubtypeMixedV D Δ Γ G .circ p (.shrLoan α τ) (.shrLoan β τ') := by
   cases p
   · exact .covariant (.shrLoan rfl rfl hlft h.out_cov.of_empty_alpha)
   · exact .contravariant (.shrLoan rfl rfl hlft h.out_contra.of_empty_alpha)
@@ -239,8 +239,8 @@ theorem SubtypeMixedV.consV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j])
     (hlen : υs.length = υs'.length)
-    (h : ∀ k (hk : k < υs.length), SubtypeMixedV D Δ Γ G p υs[k] υs'[k]) :
-    SubtypeMixedV D Δ Γ G p (.cons U n τs υs) (.cons U n τs' υs') := by
+    (h : ∀ k (hk : k < υs.length), SubtypeMixedV D Δ Γ G .circ p υs[k] υs'[k]) :
+    SubtypeMixedV D Δ Γ G .circ p (.cons U n τs υs) (.cons U n τs' υs') := by
   cases p with
   | covariant =>
       exact .covariant (.cons rfl rfl hlenτ hτ hlen fun k hk => (h k hk).out_cov)
@@ -256,7 +256,7 @@ theorem SubtypeMixedV.consV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 theorem SubtypeMixedV.botV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {a b : BC.Value} (hc : BC.Compat D a b) :
-    SubtypeMixedV D Δ Γ G p (.bot a) (.bot b) :=
+    SubtypeMixedV D Δ Γ G .circ p (.bot a) (.bot b) :=
   SubtypeMixedV.of_both
     (.bot rfl rfl (.bot rfl) (BC.Compat.symm (BC.Compat.bot rfl hc)))
     (.bot rfl rfl (.bot rfl) (BC.Compat.symm (BC.Compat.bot rfl (BC.Compat.symm hc))))
@@ -273,7 +273,7 @@ open BorrowCheck.LLBCA (SubtypeMixed SubtypeMixedV SharedSubtypeMixedV)
 def VarSubHypMixed (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.LftCtx)
     (G : Finset Lifetime) (T_d : TypeDecl) (τs τs' : List Value) : Prop :=
   ∀ j (hj : j < T_d.typeVars.length),
-    SubtypeMixedV D Δ Γ G (T_d.typeVars[j]).variance
+    SubtypeMixedV D Δ Γ G .circ (T_d.typeVars[j]).variance
       ((T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
       ((T_d.tyArg τs' (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
 
@@ -317,7 +317,7 @@ def SubstDeclMixedStmt (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.LftCtx)
     τ.WellFormed D T_d.boundTyVarCtx →
     τ.ArityOk D →
     τ.noEmptyLifetime →
-    SubtypeMixedV D Δ Γ G p (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
+    SubtypeMixedV D Δ Γ G .circ p (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
       (τ.substDecl T_d (αs'.map LftVar.ofOpt) τs')
 
 private theorem WfVariance.substDeclMixed_nodes {D : DeclCtx} {Δ : LLBCA.TyVarCtx} :
@@ -513,7 +513,7 @@ theorem TypeDecl.tyArg_bridgeMixed {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
     {T_d : TypeDecl} (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup)
     {τs τs' : List Value} (hlen : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      SubtypeMixedV D Δ Γ G (T_d.tyVarVariance j) τs[j] τs'[j]) :
+      SubtypeMixedV D Δ Γ G .circ (T_d.tyVarVariance j) τs[j] τs'[j]) :
     VarSubHypMixed D Δ Γ G T_d τs τs' := by
   intro j hj
   rw [TypeDecl.tyArg_getElem hnd hj, TypeDecl.tyArg_getElem hnd hj,

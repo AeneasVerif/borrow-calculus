@@ -30,7 +30,7 @@ theorem SharedSubtypeVT.resLoan_hidden_future
         rcases List.mem_cons.mp hmem with he | hm
         · subst τ_view
           exact .refl rfl
-        · exact .transRule hs.1 (ih hm hs.2)
+        · exact .transRule hs.1.pkill (ih hm hs.2)
   have hcompat := hpf.trans (BC.Subtype.toCompatRec hD hsub.toKill hf.toL)
   have hcurrent : SharedSubtypeVT D Δ Γ v_c (.bot τ_p) := .bot rfl hcp
   have hactivate : SharedSubtypeGhost D Δ Γ
@@ -56,7 +56,7 @@ theorem SharedSubtypeVT.resBorrow_mutable_view
      *pinned* field (`τ'_f ≤^& τ_f_0`); value well-formedness records the current
      future below the pin, `τ_f ≤ τ_f_0`. -/
   have hpin : SharedSubtypeGhost D Δ Γ τ_f τ_f_0 :=
-    hw.2.2.2.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.2.2.2.1.toL
+    hw.2.2.2.2.2.2.1.pkill.toSharedRec hD hw.2.2.2.2.2.2.2.2.1.toL
   have hdead : BC.LftDead Γ (some α) := hw.2.2.2.1 rfl
   exact .resBorrow rfl hw.1 hw.2.1 (latestFuture_mem τ_p τs) hpin
     (.resBorrowActivate rfl rfl hdead)

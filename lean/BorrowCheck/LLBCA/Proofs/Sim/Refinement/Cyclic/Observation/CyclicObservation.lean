@@ -51,16 +51,16 @@ theorem SharedSubtypeMixed.mutLoan_adt_inv
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
     {α : Option Lifetime} {σ : BC.Value} {T : String}
     {αs : List (Option BC.LftVar)} {τs : List BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G (.mutLoan α σ) (.adt T αs τs)) :
-    BC.LftDead Γ α ∧ SharedSubtypeMixed D Δ Γ G σ (.adt T αs τs) :=
+    (h : SharedSubtypeMixed D Δ Γ G .circ (.mutLoan α σ) (.adt T αs τs)) :
+    BC.LftDead Γ α ∧ SharedSubtypeMixed D Δ Γ G .circ σ (.adt T αs τs) :=
   ⟨h.mutLoan_adt_dead, .transRule (.mutLoanRight rfl rfl (.refl rfl)) h⟩
 
 private theorem SharedSubtypeMixed.shrLoan_adt_inv
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
     {α : Option Lifetime} {σ : BC.Value} {T : String}
     {αs : List (Option BC.LftVar)} {τs : List BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G (.shrLoan α σ) (.adt T αs τs)) :
-    SharedSubtypeMixed D Δ Γ G σ (.adt T αs τs) :=
+    (h : SharedSubtypeMixed D Δ Γ G .circ (.shrLoan α σ) (.adt T αs τs)) :
+    SharedSubtypeMixed D Δ Γ G .circ σ (.adt T αs τs) :=
   .transRule (.shrLoanRight rfl rfl (.refl rfl)) h
 
 /-- The ordinary-decreasing pass exposes an actual constructor without

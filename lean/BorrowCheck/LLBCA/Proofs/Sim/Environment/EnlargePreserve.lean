@@ -146,9 +146,9 @@ theorem Value.toBC_eq_of_eraseCyclicSets {u v : Value}
   rw [← Value.toBC_eraseCyclicSets u, h, Value.toBC_eraseCyclicSets]
 
 theorem HasTypeMixed.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset Lifetime} {Α : BC.LftSet} {v v' : Value} {τ : BC.Value}
-    (h : HasTypeMixed D Δ Γ G Α v τ) (he : v'.eraseCyclicSets = v.eraseCyclicSets) :
-    HasTypeMixed D Δ Γ G Α v' τ := by
+    {G : Finset Lifetime} {ε : Polarity} {Α : BC.LftSet} {v v' : Value} {τ : BC.Value}
+    (h : HasTypeMixed D Δ Γ G ε Α v τ) (he : v'.eraseCyclicSets = v.eraseCyclicSets) :
+    HasTypeMixed D Δ Γ G ε Α v' τ := by
   unfold HasTypeMixed at h ⊢
   rwa [Value.toBC_eq_of_eraseCyclicSets he]
 
@@ -339,9 +339,9 @@ theorem CompatType.of_eraseCyclicSets {D : BC.DeclCtx} {v v' : Value} {τ : BC.V
 
 /-! ### Shared subtyping ignores stored cyclic sets -/
 
-private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {v : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ v τ) :
-    ∀ (v' : Value), v'.eraseCyclicSets = v.eraseCyclicSets → SharedSubtypeVT D Δ Γ v' τ := by
+private theorem SharedSubtypeVTP.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ_b Γ : LftCtx} {v : Value} {τ : BC.Value} (h : SharedSubtypeVTP Γ_b D Δ Γ v τ) :
+    ∀ (v' : Value), v'.eraseCyclicSets = v.eraseCyclicSets → SharedSubtypeVTP Γ_b D Δ Γ v' τ := by
   induction h with
   | lit hv hτ hs =>
       intro v' he
@@ -539,7 +539,7 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
 theorem SharedSubtypeVT.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v v' : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ v τ)
     (he : v'.eraseCyclicSets = v.eraseCyclicSets) : SharedSubtypeVT D Δ Γ v' τ :=
-  SharedSubtypeVT.of_eraseCyclicSets_aux h v' he
+  SharedSubtypeVTP.of_eraseCyclicSets_aux h v' he
 
 /-! ### Well-formedness after growing stored cyclic sets -/
 
@@ -1507,7 +1507,7 @@ theorem EnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx
     {Γ : LftCtx} {Ω Ω' : Env} (h : EnlargeCyclicSets Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hcov : Env.EnlargeCovered Γ Ω Ω') :
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc, hrgm⟩ := hinv
   have heq := h.cyclicSetsEq
   have hwf' : Env.WellFormedAndLive D Δ Γ Ω := hwf
   have hagree := (h.readsBack_agree hwf'.cyclicSetsAgree
@@ -1515,7 +1515,8 @@ theorem EnlargeCyclicSets.preserves_simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx
     (fun h₁ h₂ h₃ h₄ => hwf'.borrowUnique h₁ h₂ h₃ h₄)).2
   have hclosed' : Env.ClosedCycles Ω := hclosed
   have hacyc' : Ω.BorrowDepAcyclic := hacyc
-  refine ⟨⟨⟨?_, hanon.of_cyclicSetsEq heq, hfrozen.of_cyclicSetsEq heq⟩, ?_, ?_⟩, heq.toBC.symm⟩
+  refine ⟨⟨⟨?_, hanon.of_cyclicSetsEq heq, hfrozen.of_cyclicSetsEq heq⟩, ?_, ?_, hrgm⟩,
+    heq.toBC.symm⟩
   case refine_1 => exact h.preserves_wellFormedAndLive hwf' hcov
   case refine_2 => exact hclosed'.of_cyclicSetsEq heq hagree
   case refine_3 =>

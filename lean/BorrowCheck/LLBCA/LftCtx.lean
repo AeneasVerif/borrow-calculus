@@ -63,6 +63,35 @@ noncomputable def LftCtx.kill (Γ : LftCtx) (α : Option BC.Lifetime) : LftCtx :
     ghosts := Γ.ghosts ∩ (Γ.toLftCtx.kill α).live
     ghostsLive := Finset.inter_subset_right }
 
+/-- `Γ ∪ {β⃗, C}` (`extend`) lifted to LLBCα lifetime contexts (§ *Lifetime contexts and
+    ghost lifetimes*): it acts on the underlying BC context and removes the lifetimes it ends
+    from the ghosts, `ghosts(Γ ∪ {β⃗, C}) ::= ghosts(Γ) ∩ (Γ ∪ {β⃗, C}).live`, as for `kill`.
+    Read in `SubtypeMixed-FnPtr-Pos` and `SharedSubtypeMixed-FnPtr-Pos`. Named `liftExtend`
+    so that `Γ.extend` keeps resolving to BC's `extend` on the underlying context. -/
+@[typst "lextend" [true, true, true] false]
+noncomputable def LftCtx.liftExtend (Γ : LftCtx) (βs : List BC.Lifetime)
+    (C : List BC.LftOptConstraint) : LftCtx :=
+  { toLftCtx := Γ.toLftCtx.extend βs C
+    ghosts := Γ.ghosts ∩ (Γ.toLftCtx.extend βs C).live
+    ghostsLive := Finset.inter_subset_right }
+
+/-- `returned_ghost_min(Γ)` (`doc/Proofs/llbca.typ`, *Returned ghosts*): a ghost that is not
+    frozen has no live lifetime below it but itself. The reference states it as a conjunct of
+    `sim_invariant`, which is mechanized in the proof layer
+    (`LLBCA/Proofs/Sim/Environment/Invariant.lean`, `Env.SimInvariant`). -/
+@[typst "preturnedghostmin" [true] false]
+def LftCtx.ReturnedGhostMin (Γ : LftCtx) : Prop :=
+  ∀ g ∈ Γ.ghosts \ Γ.frozen, ∀ x,
+    BC.LftLive Γ.toLftCtx x ∧ BC.LftLe Γ.toLftCtx (some x) (some g) → x = g
+
+/-- `ghosts_frozen(Γ)` (`doc/Proofs/llbca.typ`, *Frozen ghosts*): every ghost is frozen. The
+    reference states it as a conjunct of `sim_invariant` (`Env.SimInvariant`); it implies
+    `returned_ghost_min(Γ)`, which the proofs use for the contexts inside an
+    `Eval-CallPtr-Body-Return` step. -/
+@[typst "pghostsfrozen" [true] false]
+def LftCtx.GhostsFrozen (Γ : LftCtx) : Prop :=
+  Γ.ghosts ⊆ Γ.frozen
+
 /-- `Γ` extended with a fresh live lifetime `γ` below every live lifetime of `Γ`,
     keeping the ghosts. -/
 def LftCtx.freshBelow (Γ : LftCtx) (γ : BC.Lifetime) : LftCtx :=

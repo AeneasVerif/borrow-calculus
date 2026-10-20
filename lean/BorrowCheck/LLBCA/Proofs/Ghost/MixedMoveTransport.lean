@@ -67,8 +67,8 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
 private theorem forgettableMixed_cons_inv {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {Α : LftSet} {ins : Bool} {T : String} {n : Nat}
     {τs υs : List Value}
-    (h : ForgettableMixed D Δ Γ G Α ins (.cons T n τs υs)) :
-    ∀ k (hk : k < υs.length), ForgettableMixed D Δ Γ G Α ins υs[k] := by
+    (h : ForgettableMixed D Δ Γ G .circ Α ins (.cons T n τs υs)) :
+    ∀ k (hk : k < υs.length), ForgettableMixed D Δ Γ G .circ Α ins υs[k] := by
   cases h with
   | cons hv _ _ _ _ hfields =>
       injection hv with hT hn hτs hυ
@@ -116,10 +116,10 @@ private theorem resBorrow_synthetic_size {α β : Option LftVar} {p f : Value} :
 theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.isMoveable_inv_var {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {Α : LftSet} {a : String} {τ₀ : Value}
     (h : SubtypeMixedTF D Δ G Γ Α (.var a) τ₀) (hmv : τ₀.isMoveable D Δ.toBC) :
-    TyVarMove Δ.toBC a ∨ ForgettableMixed D Δ Γ G Α false (.var a) := by
+    TyVarMove Δ.toBC a ∨ ForgettableMixed D Δ Γ G .circ Α false (.var a) := by
   have key : ∀ n, ∀ {τ : Value}, sizeOf τ < n →
       SubtypeMixedTF D Δ G Γ Α (.var a) τ → τ.isMoveable D Δ.toBC →
-      TyVarMove Δ.toBC a ∨ ForgettableMixed D Δ Γ G Α false (.var a) := by
+      TyVarMove Δ.toBC a ∨ ForgettableMixed D Δ Γ G .circ Α false (.var a) := by
     intro n
     induction n with
     | zero => intro τ hs; omega
@@ -179,14 +179,14 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.isMoveable_inv_var {D : DeclCtx}
 theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.isMoveable_inv_tuple {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {Α : LftSet} {μs : List Value} {τ₀ : Value}
     (h : SubtypeMixedTF D Δ G Γ Α (.tuple μs) τ₀) (hmv : τ₀.isMoveable D Δ.toBC) :
-    ForgettableMixed D Δ Γ G Α false (.tuple μs) ∨
+    ForgettableMixed D Δ Γ G .circ Α false (.tuple μs) ∨
       ∀ i (hi : i < μs.length),
-        ∃ ρ, SubtypeMixed D Δ Γ G Α μs[i] ρ ∧ ρ.isMoveable D Δ.toBC := by
+        ∃ ρ, SubtypeMixed D Δ Γ G .circ Α μs[i] ρ ∧ ρ.isMoveable D Δ.toBC := by
   have key : ∀ n, ∀ {τ : Value}, sizeOf τ < n →
       SubtypeMixedTF D Δ G Γ Α (.tuple μs) τ → τ.isMoveable D Δ.toBC →
-      ForgettableMixed D Δ Γ G Α false (.tuple μs) ∨
+      ForgettableMixed D Δ Γ G .circ Α false (.tuple μs) ∨
         ∀ i (hi : i < μs.length),
-          ∃ ρ, SubtypeMixed D Δ Γ G Α μs[i] ρ ∧ ρ.isMoveable D Δ.toBC := by
+          ∃ ρ, SubtypeMixed D Δ Γ G .circ Α μs[i] ρ ∧ ρ.isMoveable D Δ.toBC := by
     intro n
     induction n with
     | zero => intro τ hs; omega
@@ -254,14 +254,14 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.isMoveable_inv_tuple {D : DeclCt
 theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.isMoveable_inv_mutLoan {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {Α : LftSet} {α : Option Lifetime} {τ_i τ₀ : Value}
     (h : SubtypeMixedTF D Δ G Γ Α (.mutLoan α τ_i) τ₀) (hmv : τ₀.isMoveable D Δ.toBC) :
-    ForgettableMixed D Δ Γ G Α false (.mutLoan α τ_i) ∨
+    ForgettableMixed D Δ Γ G .circ Α false (.mutLoan α τ_i) ∨
       ((α = none ∨ LftDead Γ α) ∧
-        ∃ ρ, SubtypeMixed D Δ Γ G Α τ_i ρ ∧ ρ.isMoveable D Δ.toBC) := by
+        ∃ ρ, SubtypeMixed D Δ Γ G .circ Α τ_i ρ ∧ ρ.isMoveable D Δ.toBC) := by
   have key : ∀ n, ∀ {τ : Value}, sizeOf τ < n →
       SubtypeMixedTF D Δ G Γ Α (.mutLoan α τ_i) τ → τ.isMoveable D Δ.toBC →
-      ForgettableMixed D Δ Γ G Α false (.mutLoan α τ_i) ∨
+      ForgettableMixed D Δ Γ G .circ Α false (.mutLoan α τ_i) ∨
         ((α = none ∨ LftDead Γ α) ∧
-          ∃ ρ, SubtypeMixed D Δ Γ G Α τ_i ρ ∧ ρ.isMoveable D Δ.toBC) := by
+          ∃ ρ, SubtypeMixed D Δ Γ G .circ Α τ_i ρ ∧ ρ.isMoveable D Δ.toBC) := by
     intro n
     induction n with
     | zero => intro τ hs; omega
@@ -334,12 +334,12 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.isMoveable_inv_mutLoan {D : Decl
 theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.isMoveable_inv_resLoan {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {Α : LftSet} {α β : Option Lifetime} {p c f τ : Value}
     (h : SubtypeMixedTF D Δ G Γ Α (.resLoan α p c β f) τ) (hmv : τ.isMoveable D Δ.toBC) :
-    ForgettableMixed D Δ Γ G Α false (.resLoan α p c β f) ∨
-      (LftDead Γ β ∧ ∃ ρ, SubtypeMixed D Δ Γ G Α (.mutLoan β f) ρ ∧ ρ.isMoveable D Δ.toBC) := by
+    ForgettableMixed D Δ Γ G .circ Α false (.resLoan α p c β f) ∨
+      (LftDead Γ β ∧ ∃ ρ, SubtypeMixed D Δ Γ G .circ Α (.mutLoan β f) ρ ∧ ρ.isMoveable D Δ.toBC) := by
   have key : ∀ n, ∀ {τ : Value}, sizeOf τ < n →
       SubtypeMixedTF D Δ G Γ Α (.resLoan α p c β f) τ → τ.isMoveable D Δ.toBC →
-      ForgettableMixed D Δ Γ G Α false (.resLoan α p c β f) ∨
-        (LftDead Γ β ∧ ∃ ρ, SubtypeMixed D Δ Γ G Α (.mutLoan β f) ρ ∧ ρ.isMoveable D Δ.toBC) := by
+      ForgettableMixed D Δ Γ G .circ Α false (.resLoan α p c β f) ∨
+        (LftDead Γ β ∧ ∃ ρ, SubtypeMixed D Δ Γ G .circ Α (.mutLoan β f) ρ ∧ ρ.isMoveable D Δ.toBC) := by
     intro n
     induction n with
     | zero => intro τ hs; omega
@@ -370,7 +370,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.isMoveable_inv_resLoan {D : Decl
         | resLoanLeft he hpc hcf hcs hce hforget hsub =>
             injection he
             subst_free
-            have hwitness : ∃ ρ, SubtypeMixed D Δ Γ G Α _ ρ ∧ ρ.isMoveable D Δ.toBC :=
+            have hwitness : ∃ ρ, SubtypeMixed D Δ Γ G .circ Α _ ρ ∧ ρ.isMoveable D Δ.toBC :=
               ⟨_, hsub.toSubtype, hmv⟩
             rcases SubtypeMixedTF.isMoveable_inv_mutLoan hsub hmv with hforget | ⟨hd, ht⟩
             · cases hforget with
@@ -429,14 +429,14 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.isMoveable_inv_resLoan {D : Decl
 theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.isMoveable_inv_shrLoan {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {α : Option Lifetime} {τ_i τ₀ : Value}
     (h : SubtypeMixedTF D Δ G Γ ∅ (.shrLoan α τ_i) τ₀) (hmv : τ₀.isMoveable D Δ.toBC) :
-    ForgettableMixed D Δ Γ G ∅ false (.shrLoan α τ_i) ∨
+    ForgettableMixed D Δ Γ G .circ ∅ false (.shrLoan α τ_i) ∨
       ((α = none ∨ LftDead Γ α) ∧
-        ∃ ρ, SubtypeMixed D Δ Γ G ∅ τ_i ρ ∧ ρ.isMoveable D Δ.toBC) := by
+        ∃ ρ, SubtypeMixed D Δ Γ G .circ ∅ τ_i ρ ∧ ρ.isMoveable D Δ.toBC) := by
   have key : ∀ n, ∀ {τ : Value}, sizeOf τ < n →
       SubtypeMixedTF D Δ G Γ ∅ (.shrLoan α τ_i) τ → τ.isMoveable D Δ.toBC →
-      ForgettableMixed D Δ Γ G ∅ false (.shrLoan α τ_i) ∨
+      ForgettableMixed D Δ Γ G .circ ∅ false (.shrLoan α τ_i) ∨
         ((α = none ∨ LftDead Γ α) ∧
-          ∃ ρ, SubtypeMixed D Δ Γ G ∅ τ_i ρ ∧ ρ.isMoveable D Δ.toBC) := by
+          ∃ ρ, SubtypeMixed D Δ Γ G .circ ∅ τ_i ρ ∧ ρ.isMoveable D Δ.toBC) := by
     intro n
     induction n with
     | zero => intro τ hs; omega
@@ -521,13 +521,13 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.isMoveable_inv_cons {D : DeclCtx
     (hlenτ : τs'.length = T_d.typeVars.length)
     (h : SubtypeMixedTF D Δ G Γ Α (.cons T n τs' μs) τ₀) (hmv : τ₀.isMoveable D Δ.toBC) :
     ∀ k (hk : k < μs.length),
-      (∃ ρ, SubtypeMixed D Δ Γ G Α μs[k] ρ ∧ ρ.isMoveable D Δ.toBC) ∨
-        ForgettableMixed D Δ Γ G Α false μs[k] := by
+      (∃ ρ, SubtypeMixed D Δ Γ G .circ Α μs[k] ρ ∧ ρ.isMoveable D Δ.toBC) ∨
+        ForgettableMixed D Δ Γ G .circ Α false μs[k] := by
   have key : ∀ nn, ∀ {τ : Value}, sizeOf τ < nn →
       SubtypeMixedTF D Δ G Γ Α (.cons T n τs' μs) τ → τ.isMoveable D Δ.toBC →
       ∀ k (hk : k < μs.length),
-        (∃ ρ, SubtypeMixed D Δ Γ G Α μs[k] ρ ∧ ρ.isMoveable D Δ.toBC) ∨
-          ForgettableMixed D Δ Γ G Α false μs[k] := by
+        (∃ ρ, SubtypeMixed D Δ Γ G .circ Α μs[k] ρ ∧ ρ.isMoveable D Δ.toBC) ∨
+          ForgettableMixed D Δ Γ G .circ Α false μs[k] := by
     intro nn
     induction nn with
     | zero => intro τ hs; omega

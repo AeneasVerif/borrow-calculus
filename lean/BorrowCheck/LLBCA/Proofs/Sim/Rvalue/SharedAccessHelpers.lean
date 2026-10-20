@@ -424,7 +424,7 @@ theorem subtypeSequence.mem_subtype {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC
   | cons τ₁ τs ih =>
       rcases List.mem_cons.mp hτ with rfl | hτ
       · exact .refl rfl
-      · exact SubtypeMixed.transRule hseq.1 (ih hseq.2 hτ)
+      · exact SubtypeMixed.transRule hseq.1.pkill (ih hseq.2 hτ)
 
 /-- A value typed at a loan's base future type shared-subtypes every stored
     future view of that loan. -/
@@ -441,9 +441,9 @@ theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftSe
   have hbase : SharedSubtypeVT D Δ Γ v v.toBC := hwf.shared_toBC hD
   have hwfBC : BC.Value.WellFormedL D Δ.toBC v.toBC := hwf.toBC
   have hf : SharedSubtypeVT D Δ Γ v τ_f :=
-    SharedSubtypeVT.transGhost hD hwf hbase (hsub.toSharedRec hD hwfBC (hwf.weak hD).toBC_closed)
+    SharedSubtypeVTP.transGhost hD hwf hbase (hsub.toSharedRec hD hwfBC (hwf.weak hD).toBC_closed)
   have hcτ : τ_f.Closed := (hsub.closed_iff hD).mp (hwf.weak hD).toBC_closed
-  exact SharedSubtypeVT.transGhost hD hwf hf
+  exact SharedSubtypeVTP.transGhost hD hwf hf
     ((hseq.mem_subtype hmem).toSharedRec hD hwfτ hcτ)
 
 /-- Head inversion of `BC.SharedSubtype` at a *mutable loan source*.
@@ -504,11 +504,23 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
 
 private theorem sharedAccessBlockedAux_transportM {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
     (checkCurrent : Bool)
-    {τ σ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G τ σ)
+    {ε : Polarity} {τ σ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G ε τ σ)
     (hb : sharedAccessBlockedAux Γ.toLftCtx checkCurrent τ) : sharedAccessBlockedAux Γ.toLftCtx checkCurrent σ := by
   revert hb
-  induction h using SharedSubtypeMixed.rec (motive_2 := fun _ _ _ _ _ _ => True) with
-  | fnPtr hv hw =>
+  induction h using SharedSubtypeMixed.rec (motive_2 := fun _ _ _ _ _ _ _ => True) with
+  | fnPtr _ hv hw =>
+      subst hv
+      exact fun hb => by simp only [sharedAccessBlockedAux] at hb
+  | fnPtrPos _ hv =>
+      subst hv
+      exact fun hb => by simp only [sharedAccessBlockedAux] at hb
+  | fnPtrLink hv =>
+      subst hv
+      exact fun hb => by simp only [sharedAccessBlockedAux] at hb
+  | fnPtrNegKill hv =>
+      subst hv
+      exact fun hb => by simp only [sharedAccessBlockedAux] at hb
+  | fnPtrNegLocal hv =>
       subst hv
       exact fun hb => by simp only [sharedAccessBlockedAux] at hb
   | resLoan hv hw ha hb hp hc hf ihc ihf =>
@@ -589,7 +601,7 @@ private theorem sharedAccessBlockedAux_transportM {Δ : TyVarCtx} {Γ : LLBCA.Lf
 
 
 private theorem sharedAccessBlocked_transportM {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
-    {τ σ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G τ σ)
+    {τ σ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G .circ τ σ)
     (hb : sharedAccessBlocked Γ.toLftCtx τ) : sharedAccessBlocked Γ.toLftCtx σ :=
   sharedAccessBlockedAux_transportM true h hb
 
@@ -597,7 +609,7 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resLoan_future_not_liveShrBo
     {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {α β : Option Lifetime} {γ : Lifetime}
     {p c f τ : BC.Value}
     (hfuture : ¬ BC.LftDead Γ β) (hγ : BC.LftLive Γ γ)
-    (h : SharedSubtypeMixed D Δ Γ G (.resLoan α p c β f) (.shrBorrow (some γ) τ)) : False := by
+    (h : SharedSubtypeMixed D Δ Γ G .circ (.resLoan α p c β f) (.shrBorrow (some γ) τ)) : False := by
   have hb := sharedAccessBlockedAux_transportM false h (by
     simp only [sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
     exact ⟨trivial, fun hd => (hfuture hd).elim⟩)
@@ -609,7 +621,7 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resLoan_future_not_liveShrBo
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.usableMutLoan_not_copy {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {α : Option Lifetime} {τ σ σ' : BC.Value}
     (hnotDead : ¬ BC.LftDead Γ α)
-    (hsub : SharedSubtypeMixed D Δ Γ G (.mutLoan α τ) σ)
+    (hsub : SharedSubtypeMixed D Δ Γ G .circ (.mutLoan α τ) σ)
     (hal : BC.Value.AllValidLifetimes Γ σ)
     (hcp : BC.Copy Δ.toBC σ σ') : False := by
   have hb := sharedAccessBlocked_transportM hsub (by
@@ -650,7 +662,7 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.access_usableMutLoan {Δ : T
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (hnotDead : ¬ BC.LftDead Γ β)
     (hall : BC.Value.AllValidLifetimes Γ σ)
-    (hshared : SharedSubtypeMixed D Δ Γ G (.mutLoan β τ_view) σ)
+    (hshared : SharedSubtypeMixed D Δ Γ G .circ (.mutLoan β τ_view) σ)
     (hacc : BC.Access Γ σ P k τ Pi) :
     (P = [] ∧ τ = σ ∧ Pi = []) ∨
     ∃ (δ : Option BC.LftVar) (σ_inner : BC.Value)
@@ -659,7 +671,7 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.access_usableMutLoan {Δ : T
         σ = .mutLoan δ σ_inner) ∧
       Pi = .loan :: Pi_inner ∧
       BC.Access Γ σ_inner P k τ Pi_inner ∧
-      SharedSubtypeMixed D Δ Γ G (.mutLoan β τ_view) σ_inner := by
+      SharedSubtypeMixed D Δ Γ G .circ (.mutLoan β τ_view) σ_inner := by
   have hb := sharedAccessBlocked_transportM hshared (by
     simp only [sharedAccessBlocked, sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
     exact fun hd => (hnotDead hd).elim)
@@ -698,9 +710,9 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.access_usableMutLoan_base {�
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (hnotDead : ¬ BC.LftDead Γ β)
     (hall : BC.Value.AllValidLifetimes Γ σ)
-    (hshared : SharedSubtypeMixed D Δ Γ G (.mutLoan β τ_view) σ)
+    (hshared : SharedSubtypeMixed D Δ Γ G .circ (.mutLoan β τ_view) σ)
     (hacc : BC.Access Γ σ P k τ Pi) :
-    P = [] ∧ SharedSubtypeMixed D Δ Γ G (.mutLoan β τ_view) τ := by
+    P = [] ∧ SharedSubtypeMixed D Δ Γ G .circ (.mutLoan β τ_view) τ := by
   rcases hshared.access_usableMutLoan hnotDead hall hacc with
     ⟨hP, hτ, hPi⟩ |
       ⟨δ, σ_inner, Pi_inner, hσ, hPi,
@@ -734,7 +746,7 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.usableMutLoan_not_liveShrBor
     {τ σ : BC.Value}
     (hnotDead : ¬ BC.LftDead Γ α)
     (hβlive : BC.LftLive Γ β)
-    (h : SharedSubtypeMixed D Δ Γ G (.mutLoan α τ) (.shrBorrow (some β) σ)) :
+    (h : SharedSubtypeMixed D Δ Γ G .circ (.mutLoan α τ) (.shrBorrow (some β) σ)) :
     False := by
   have hb := sharedAccessBlocked_transportM h (by
     simp only [sharedAccessBlocked, sharedAccessBlockedAux, BC.LftVar.toFree?_monadLift]
@@ -745,18 +757,18 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.usableMutLoan_not_liveShrBor
 
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.mutLoan_source_inv {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {β : Option Lifetime} {τ_view σ : BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G (.mutLoan β τ_view) σ) :
+    (h : SharedSubtypeMixed D Δ Γ G .circ (.mutLoan β τ_view) σ) :
     (∃ β' σ', σ = .mutLoan β' σ' ∧
-        (SharedSubtypeMixed D Δ Γ G τ_view σ' ∨
+        (SharedSubtypeMixed D Δ Γ G .circ τ_view σ' ∨
          (∀ b : Option Lifetime, β' = (b >>= fun x => pure (BC.LftVar.free x)) →
-          BC.LftDead Γ b → SharedSubtypeMixed D Δ Γ G (.mutLoan β τ_view) σ'))) ∨
+          BC.LftDead Γ b → SharedSubtypeMixed D Δ Γ G .circ (.mutLoan β τ_view) σ'))) ∨
     (∃ ρ σ', σ = .shrLoan ρ σ' ∧
         ∀ r : Option Lifetime, ρ = (r >>= fun x => pure (BC.LftVar.free x)) →
-          SharedSubtypeMixed D Δ Γ G (.mutLoan β τ_view) σ') ∨
+          SharedSubtypeMixed D Δ Γ G .circ (.mutLoan β τ_view) σ') ∨
     (∃ τ_b, σ = .bot τ_b) ∨
     (∃ α τ_p τ_c, σ = .mutBorrow α τ_p τ_c ∧ BC.LftDead Γ (BC.LftVar.toFree? α)) ∨
     (∃ α τ', σ = .shrBorrow α τ' ∧ BC.LftDead Γ (BC.LftVar.toFree? α)) ∨
-    (BC.LftDead Γ β ∧ SharedSubtypeMixed D Δ Γ G τ_view σ) ∨
+    (BC.LftDead Γ β ∧ SharedSubtypeMixed D Δ Γ G .circ τ_view σ) ∨
     (∃ α p c β f, σ = .resLoan α p c β f ∧ BC.LftDead Γ (BC.LftVar.toFree? α)) ∨
     (∃ α p β f, σ = .resBorrow α p β f ∧ BC.LftDead Γ (BC.LftVar.toFree? β)) := by
   by_cases hd : BC.LftDead Γ β

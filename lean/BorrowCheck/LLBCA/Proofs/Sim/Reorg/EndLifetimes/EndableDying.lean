@@ -20,8 +20,8 @@ open private BCValueEndableSource BCValueChildSources BCValueEndableSource_child
     which endability ignores. -/
 private theorem SubtypeMixed.wrapShrLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset Lifetime} (Α : BC.LftSet) :
-    ∀ {τ T : BC.Value}, SubtypeMixed D Δ Γ G Α τ T → T.Endable D Δ.toBC Γ →
-      ∃ T', SubtypeMixed D Δ Γ G ∅ τ T' ∧ T'.Endable D Δ.toBC Γ := by
+    ∀ {τ T : BC.Value}, SubtypeMixed D Δ Γ G .circ Α τ T → T.Endable D Δ.toBC Γ →
+      ∃ T', SubtypeMixed D Δ Γ G .circ ∅ τ T' ∧ T'.Endable D Δ.toBC Γ := by
   induction Α using Finset.induction_on with
   | empty => exact fun hsub hend => ⟨_, hsub, hend⟩
   | insert a S _ ih =>

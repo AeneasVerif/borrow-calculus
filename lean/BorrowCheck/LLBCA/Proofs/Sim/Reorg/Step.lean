@@ -255,15 +255,20 @@ theorem Env.SimInvariant.equiv {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx} {Ω : Env
           ⟨hle.2.1 _ hc.1, hle.2.1 _ hc.2.1, hle.2.2 _ _ hc.2.2⟩)
     · intro x hx
       exact BC.LftDead.mem (fun hfrozen => hx (hge.2.1 x hfrozen))
+  have hgf' : Γ'.GhostsFrozen := fun g hg =>
+    hle.2.1 _ (hinv.ghostsFrozen (hgh ▸ hg))
+  have hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts :=
+    ⟨by rw [hgh], fun _ _ _ _ _ h => hge.2.2 _ _ h, fun r hr _ => hle.2.1 r hr,
+      fun r hr => Γ'.toLftCtx.frozenLive (hle.2.1 r hr)⟩
   refine hinv.mono (BC.Ctx.Le.of_lftCtxLe hle hge)
     (by simpa only [LftCtx.killGhosts, hgh] using
-      (BC.Ctx.Le.of_lftCtxLe hle hge).killSet Γ.ghosts) hle.2.1
+      (BC.Ctx.Le.of_lftCtxLe hle hge).killSet Γ.ghosts) hO1 hgh.subset hle.2.1
     (fun _ hdead => (BC.Ctx.Le.of_lftCtxLe hge hle).lftDead hdead)
     hle.1
     (fun hlookup =>
       BC.Value.AllFrozen.mono hle.2.1
         (hinv.core.wellFormedAndLive.tyVarsWf.frozen hlookup))
-    (fun hconstraint => ?_)
+    (fun hconstraint => ?_) hgf'
   obtain ⟨τ, hlookup, hforget⟩ :=
     hinv.core.wellFormedAndLive.tyVarsWf.forget hconstraint
   exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩
@@ -292,12 +297,26 @@ private theorem reorganization_freshLifetime_sim {Δ : TyVarCtx}
     (DirectReorg.freshLifetime hfresh rfl rfl),
     Env.SimInvariant.addLive hfresh hinv, rfl⟩
 
+/-- **O2′ under a strengthening of the context** (spec § 7 O2′, reports/o2-design.md (d)).
+    At a statement boundary every ghost is frozen (`hgf`, e.g. `liftContext_ghosts_frozen`);
+    then O2′ is vacuous in any context with the same ghosts and more frozen lifetimes. Without
+    `hgf` the statement is false (`Tests/O2Design.lean`, `strengthen_false`). -/
+theorem LftCtx.ReturnedGhostMin.strengthen {Γ Γ' : LLBCA.LftCtx}
+    (hgf : Γ.ghosts ⊆ Γ.frozen) (hfr : Γ.frozen ⊆ Γ'.frozen)
+    (hgh : Γ'.ghosts = Γ.ghosts) : Γ'.ReturnedGhostMin := by
+  intro g hg
+  obtain ⟨hgG, hgF⟩ := Finset.mem_sdiff.mp hg
+  exact absurd (hfr (hgf (hgh ▸ hgG))) hgF
+
 /-- Adding a constraint between live lifetimes preserves the simulation
     invariant: it only adds orderings and never kills a lifetime. -/
 theorem Env.SimInvariant.addConstraint {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ω : Env} {α β : Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hα : BC.LftLive Γ α) (hβ : BC.LftLive Γ β) :
+    (hα : BC.LftLive Γ α) (hβ : BC.LftLive Γ β)
+    (hfrozen : ∀ γ ∈ Γ.frozen, ∀ γ' ∈ Γ.frozen,
+      BC.LftLe (Γ.addConstraint ⟨α, β⟩) (some γ) (some γ') → BC.LftLe Γ (some γ) (some γ'))
+    (hgf : Γ.ghosts ⊆ Γ.frozen) :
     Env.SimInvariant D Δ (Γ.addConstraint ⟨α, β⟩) [] Ω := by
   let Γ' := Γ.addConstraint ⟨α, β⟩
   have hctx : BC.Ctx.Le Γ Γ' :=
@@ -327,26 +346,33 @@ theorem Env.SimInvariant.addConstraint {Δ : TyVarCtx}
         refine BC.LftDead.mem (fun hlive => ?_)
         exact hdead.not_live
           (by simpa [Γ', LftCtx.toLftCtx_addConstraint, BC.LftCtx.addConstraint, BC.LftLive] using hlive)
-  exact hinv.mono hctx (hctx.killSet Γ.ghosts) (fun _ hγ => hγ) hDeadBack hlive
+  have hgf' : Γ'.GhostsFrozen := hgf
+  -- O1 from BC's frozen-order premise of Reorg-AddConstraint and `ghosts ⊆ frozen`.
+  have hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts :=
+    ⟨subset_rfl, fun x hx _ g hg hle => hfrozen x hx g (hgf hg) hle, fun _ hr _ => hr,
+      fun _ hr => Γ'.toLftCtx.frozenLive hr⟩
+  exact hinv.mono hctx (hctx.killSet Γ.ghosts) hO1 subset_rfl (fun _ hγ => hγ) hDeadBack hlive
     (fun hlookup => by
       exact BC.Value.AllFrozen.mono (Γ := Γ) (Γ' := Γ') (fun _ hγ => hγ)
         (hinv.core.wellFormedAndLive.tyVarsWf.frozen hlookup))
     (fun hconstraint => by
       obtain ⟨τ, hlookup, hforget⟩ :=
         hinv.core.wellFormedAndLive.tyVarsWf.forget hconstraint
-      exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
+      exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩) hgf'
 
 private theorem reorganization_addConstraint_sim {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ω : Env} {α β : Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hα : BC.LftLive Γ α) (hβ : BC.LftLive Γ β)
     (hfrozen : ∀ γ ∈ Γ.frozen, ∀ γ' ∈ Γ.frozen,
-      BC.LftLe (Γ.addConstraint ⟨α, β⟩) (some γ) (some γ') → BC.LftLe Γ (some γ) (some γ')) :
+      BC.LftLe (Γ.addConstraint ⟨α, β⟩) (some γ) (some γ') → BC.LftLe Γ (some γ) (some γ'))
+    (hgf : Γ.ghosts ⊆ Γ.frozen) :
     ∃ Ω',
       Reorg D Δ Γ Ω (Γ.addConstraint ⟨α, β⟩) Ω' ∧
       Env.SimInvariant D Δ (Γ.addConstraint ⟨α, β⟩) [] Ω' ∧
       Ω'.toBC = Ω.toBC :=
-  ⟨Ω, Reorg.single (DirectReorg.addConstraint hα hβ hfrozen rfl rfl), hinv.addConstraint hα hβ, rfl⟩
+  ⟨Ω, Reorg.single (DirectReorg.addConstraint hα hβ hfrozen rfl rfl), hinv.addConstraint hα hβ hfrozen hgf,
+    rfl⟩
 
 private theorem symbols_lifetimes_commute (σ : SymbolId → SymbolId)
     (ρ : Lifetime → Lifetime) (v : BC.Value) :
@@ -433,7 +459,9 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ' : BC.Lf
   | addConstraint hα hβ hfrozen hΓ hΩ =>
       subst hΓ
       subst hΩ
-      obtain ⟨Ω', hr, hi, he⟩ := reorganization_addConstraint_sim hinv hα hβ hfrozen
+      -- every ghost is frozen at a statement boundary (`ghosts_frozen`, RC-3)
+      have hgf : Γ.ghosts ⊆ Γ.frozen := hinv.ghostsFrozen
+      obtain ⟨Ω', hr, hi, he⟩ := reorganization_addConstraint_sim hinv hα hβ hfrozen hgf
       exact ⟨_, Ω', rfl, hr, hi, σ, hinjective, congrArg (BC.Env.substSymbols σ) he⟩
   | collapseLifetimes hσ heq hfrz hfix hΓ hΩ =>
       subst hΓ

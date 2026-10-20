@@ -16,7 +16,9 @@ theorem loop_entry_realization
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hle : Γ.Le Γ_f)
+    (hle : Γ.Le Γ_f) (hgf : Γ.ghosts ⊆ Γ.frozen)
+    (hfo : ∀ γ ∈ Γ.frozen, ∀ γ' ∈ Γ.frozen,
+      BC.LftLe Γ_f (some γ) (some γ') → BC.LftLe Γ (some γ) (some γ'))
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_f)
     (hall : BC.Env.AllValidLifetimes Γ_f Ω_f) :
     ∃ Ω₁, EnvSubtype D Δ Γ Ω Ω₁ ∧ Env.SimInvariant D Δ Γ_f [] Ω₁ ∧
@@ -46,9 +48,13 @@ theorem loop_entry_realization
     cases α with
     | none => exact .empty
     | some α => exact .mem (fun hl => hd.not_live (hle.1 α hl))
+  -- O1 from BC's frozen-order premise of Eval-Loop and `ghosts ⊆ frozen`.
+  have hO1 : TransSub Γ.toLftCtx Γ_f.toLftCtx Γ.ghosts Γ_f.ghosts :=
+    ⟨by rw [hgh], fun x hx _ g hg hle' => hfo x hx g (hgf (hgh ▸ hg)) hle',
+      fun r hr _ => hle.2.1 r hr, fun r hr => Γ_f.toLftCtx.frozenLive (hle.2.1 r hr)⟩
   have hi' : Env.SimInvariant D Δ Γ_f [] (Ω.withCurFrame bs) := by
     apply hi.mono hc
-      (by simpa only [LftCtx.killGhosts, hgh] using hc.killSet Γ.ghosts) hle.2.1 hd hle.1
+      (by simpa only [LftCtx.killGhosts, hgh] using hc.killSet Γ.ghosts) hO1 hgh.subset hle.2.1 hd hle.1
     · intro name τ ht
       exact BC.Value.AllFrozen.mono hle.2.1
         (hi.core.wellFormedAndLive.tyVarsWf.frozen ht)
@@ -57,6 +63,7 @@ theorem loop_entry_realization
       exact ⟨τ, ht, FrozenForget.forget_frozenOnly_mono hD hle
         (hi.core.wellFormedAndLive.tyVarsWf.typesWf ht)
         (hi.core.wellFormedAndLive.tyVarsWf.frozen ht) hf⟩
+    · exact fun g hg => hle.2.1 _ (hgf (hgh ▸ hg))
   exact ⟨Ω.withCurFrame bs, hstep, hi', hb, hout,
     envSubtype_preserves_var_frozen hstep hvars⟩
 

@@ -66,13 +66,25 @@
 // `ReorgEnd-MutableBorrow-Kill` and friends, with no helper of its own.
 #let pdisjoint(a, b) = $#box[#raw("disjoint")$(#a, #b)$]$
 
+// Polarities of the mixed judgements (`LLBCA.Polarity`): ∘, +Γ_b, ±Γ_b, −Γ_b. The
+// reference does not write ∘ (`p: none`).
+#let polcirc = $circle.small$
+#let polpos(g) = $+#g$
+#let polpm(g) = $plus.minus #g$
+#let polneg(g) = $-#g$
+#let pol-or-none(e) = if e == $#polcirc$ { none } else { e }
+
 // Mixed judgements. The reference passes the set `G` of `⊢_G` as the named argument
-// `g:`, and omits it for `⊢_ghost` (the instance at `G = Γ.ghosts`); the Lean
-// judgements take `G` positionally after `Γ`, and their instances at `Γ.ghosts` omit it.
+// `g:` and the polarity `ε` as the named argument `p:`, and omits them for `⊢_ghost`
+// (the instance at `G = Γ.ghosts`) and for `ε = ∘`; the Lean judgements take `G` and
+// then `ε` positionally after `Γ`, their instances at `Γ.ghosts` and `ε = ∘` omit both,
+// and their instances at `Γ.ghosts` and any `ε` omit `G` only.
 #let with-g(f, k, args) = {
   let p = args.pos()
-  if p.len() == k + 1 {
-    f(..p.slice(0, 3), ..p.slice(4), g: p.at(3))
+  if p.len() == k + 2 {
+    f(..p.slice(0, 3), ..p.slice(5), g: p.at(3), p: pol-or-none(p.at(4)))
+  } else if p.len() == k + 1 {
+    f(..p.slice(0, 3), ..p.slice(4), p: pol-or-none(p.at(3)))
   } else {
     f(..args)
   }

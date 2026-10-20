@@ -72,7 +72,7 @@ private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
   refine ⟨⟨wellFormed_relocate id hi.core.wellFormedAndLive hw hl hfwd hback
       hsymbol hconditional,
     ?_, hi.core.outerFrozen⟩, closedCycles_relocate id hi.closedCycles hfwd hback,
-    acyclic_relocate id hi.borrowDepAcyclic hback⟩
+    acyclic_relocate id hi.borrowDepAcyclic hback, hi.ghostsFrozen⟩
   intro b w hm hb
   change (b, w) ∈ (.named x, v) :: Ω.bindings at hm
   rcases List.mem_cons.mp hm with heq | hm

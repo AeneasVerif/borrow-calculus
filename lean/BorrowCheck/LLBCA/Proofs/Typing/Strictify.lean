@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.PinStrict
 public import BorrowCheck.LLBCA.Proofs.Typing.StrictIslands
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
@@ -229,8 +230,8 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
           have hf : Forgettable D Δ Γ ∅ true c.strictView := (forget_image hD hw.1 hc
             (Value.strictView_allLive hl.2.2.1) c.strictView_toBC
             hw.2.2.2.2.1.of_empty_alpha).change_alpha (fun _ _ => Or.inl rfl)
-          have ht : HasTypeGhost D Δ (Γ.kill (some α₀)) Α c.strictView f := by
-            simpa only [HasTypeGhost, HasTypeMixed, Value.strictView_toBC] using hw.2.2.1
+          have ht : HasTypeGhostPol D Δ (Γ.kill (some α₀)) (.pm Γ) Α c.strictView f := by
+            simpa only [HasTypeGhostPol, HasTypeMixed, Value.strictView_toBC] using hw.2.2.1
           exact ⟨⟨hc, hw.2.1, ht, hw.2.2.2.1, hf, hw.2.2.2.2.2⟩,
             fun Λ => .virtualMutLoan rfl rfl (.refl rfl) ⟨[], by simp⟩ (hs Λ)
               hw.2.2.2.1 ht hf.of_empty_alpha⟩

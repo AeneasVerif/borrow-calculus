@@ -13,9 +13,11 @@ theorem Value.sharedCore_toBC
     SharedSubtypeGhost D Δ Γ (v.sharedCore D) v.toBC := by
   cases v with
   | fnPtr f τs τ_fn τ_fn_0 =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hss, _⟩ := hw
       simp only [Value.sharedCore, Value.toBC]
-      exact hss
+      -- PN-TODO(R5): `τ_fn,0 ≤& τ_fn` is the mid-point removed by design PN (spec § 1.2, § 5:
+      -- "re-anchor the premises"); this case is not derivable from the two pins, and the
+      -- consumers of `sharedCore_toBC` on function pointers must be re-anchored on pins.
+      sorry
   | lit q lv =>
       have hscalar : SharedSubtypeGhost D Δ Γ
           (.lit (.val lv.lit)) (.lit lv.toBC) := by
@@ -93,7 +95,7 @@ theorem Value.sharedCore_toBC
       have hi := child.sharedCore_toBC hD hw.1
       have hf := ((hw.2.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec hD
         hw.2.2.2.2.2.1.toL)
-      have ht := hw.2.2.1.toSharedRec hD hw.1.toBC
+      have ht := (SubtypeMixed.pkill hw.2.2.1).toSharedRec hD hw.1.toBC
       exact .mutLoanRight rfl rfl
         (.transRule (hi.mono (BC.Ctx.Le.kill_self _ (some a))
             ((BC.Ctx.Le.kill_self _ (some a)).killSet _))
@@ -133,7 +135,7 @@ theorem Value.sharedCore_toBC
   | resBorrow res_b ℓ a₀ a p ts b₀ β f₀ f =>
       have hp := ((hw.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).toSharedRec hD
         hw.2.2.2.2.2.2.2.1.toL)
-      have hf := hw.2.2.2.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.2.2.2.1.toL
+      have hf := hw.2.2.2.2.2.2.1.pkill.toSharedRec hD hw.2.2.2.2.2.2.2.2.1.toL
       cases res_b with
       | false =>
           simp only [Value.sharedCore, Value.toBC]
@@ -146,7 +148,7 @@ theorem Value.sharedCore_toBC
       simp only [Value.sharedCore, Value.toBC]
       have hp := ((hw.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).toSharedRec hD
         hw.2.2.2.2.2.2.1.toL)
-      exact .mutBorrow rfl rfl hw.1 (hw.2.2.2.1.toSharedRec hD hw.2.2.2.2.2.1.toL) hp
+      exact .mutBorrow rfl rfl hw.1 (hw.2.2.2.1.pkill.toSharedRec hD hw.2.2.2.2.2.1.toL) hp
   | resLoan res ℓ a₀ α p child vis b₀ β f ts =>
       have hi := child.sharedCore_toBC hD hw.2.2.2.1
       have hf := ((hw.2.2.2.2.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec hD
@@ -241,7 +243,10 @@ theorem Value.sharedCore_shared
   | fnPtr f τs τ_fn τ_fn_0 =>
       simp only [Value.sharedCore]
       obtain ⟨-, -, n, C, τs', τ', hτ⟩ := hw.fnPtr_pin
-      exact .fnPtr rfl hτ (.refl rfl)
+      refine .fnPtr rfl hτ ?_
+      cases allow with
+      | true => exact hw.fnPtr_pin.1
+      | false => exact hw.fnPtr_pin.1.toAllowDead
   | lit q l =>
       cases q with
       | none =>
@@ -276,13 +281,13 @@ theorem Value.sharedCore_shared
       exact .deadShrBorrow rfl (by simp only [Value.sharedCore]) (.refl rfl) (.refl rfl)
   | virtualMutLoan a₀ a child f ts =>
       simpa only [Value.sharedCore] using
-        SharedSubtypeVT.virtualMutLoanSkip rfl (child.sharedCore_shared D Δ Γ hw.1)
+        SharedSubtypeVTP.virtualMutLoanSkip rfl (child.sharedCore_shared D Δ Γ hw.1)
   | fakeMutLoan α child =>
       simpa only [Value.sharedCore] using
-        SharedSubtypeVT.fakeMutLoanSkip rfl (child.sharedCore_shared D Δ Γ hw)
+        SharedSubtypeVTP.fakeMutLoanSkip rfl (child.sharedCore_shared D Δ Γ hw)
   | shrLoan vis ℓ α child =>
       simpa only [Value.sharedCore] using
-        SharedSubtypeVT.shrLoanLeft rfl (child.sharedCore_shared D Δ Γ hw.2)
+        SharedSubtypeVTP.shrLoanLeft rfl (child.sharedCore_shared D Δ Γ hw.2)
   | mutLoan vis ℓ a₀ a f ts =>
       exact .mutLoan rfl (.refl rfl) List.mem_cons_self
         (.refl (by simp only [Value.sharedCore]; rfl))
@@ -304,10 +309,10 @@ theorem Value.sharedCore_shared
         (.refl (by simp only [Value.sharedCore]; rfl))
   | activatedResLoan α p c β f child =>
       simpa only [Value.sharedCore] using
-        SharedSubtypeVT.activatedResLoanSkip rfl (child.sharedCore_shared D Δ Γ hw.2.2.1)
+        SharedSubtypeVTP.activatedResLoanSkip rfl (child.sharedCore_shared D Δ Γ hw.2.2.1)
   | activatedResBorrow α p β f child =>
       simpa only [Value.sharedCore] using
-        SharedSubtypeVT.activatedResBorrowSkip rfl (child.sharedCore_shared D Δ Γ hw.2.1)
+        SharedSubtypeVTP.activatedResBorrowSkip rfl (child.sharedCore_shared D Δ Γ hw.2.1)
   | adt T n cons as args vs =>
       simp only [Value.sharedCore]
       refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) ?_
@@ -319,7 +324,7 @@ theorem Value.sharedCore_shared
       | none => exact .botBot rfl (by simp only [Value.sharedCore]) (.refl rfl)
       | some child =>
           simpa only [Value.sharedCore] using
-            SharedSubtypeVT.botEnter rfl (child.sharedCore_shared D Δ Γ hw.2.2.1)
+            SharedSubtypeVTP.botEnter rfl (child.sharedCore_shared D Δ Γ hw.2.2.1)
   | ifThenElse s b child τ_i_0 τ =>
       have hi := child.sharedCore_shared D Δ Γ hw.1
       cases b with
@@ -477,9 +482,9 @@ theorem Value.coreChild_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.
 
 /-- Every shared view of a value well formed in a smaller context is bounded
     by its shared core. -/
-theorem SharedSubtypeVT.toSharedCore_le
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
-    {v : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ v τ)
+theorem SharedSubtypeVTP.toSharedCore_le
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LLBCA.LftCtx}
+    {v : Value} {τ : BC.Value} (h : SharedSubtypeVTP Γ_b D Δ Γ v τ)
     (hD : D.WellFormed) {Γ₀ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
     (hw : v.WellFormed D Δ Γ₀ Α allow) (hΓ : BC.Ctx.Le Γ₀ Γ)
     (hg : BC.Ctx.Le Γ₀.killGhosts Γ.killGhosts) :
@@ -493,7 +498,9 @@ theorem SharedSubtypeVT.toSharedCore_le
       subst hv
       subst hτ'
       simp only [Value.sharedCore]
-      exact hs
+      -- PN-TODO(R5): the shared core `τ_fn,0` against a pinned view: not derivable from the pins
+      -- (mid-point removed, spec § 5); consumers to be re-anchored on pins.
+      sorry
   | var hv ht =>
       subst hv; subst ht
       simp only [Value.sharedCore]
@@ -618,7 +625,7 @@ theorem SharedSubtypeVT.toSharedCore_le
       subst hv
       simp only [Value.sharedCore]
       have hcore := Value.sharedCore_toBC hD hw.1
-      have htyped := hw.2.2.1.toSharedRec hD hw.1.toBC
+      have htyped := (SubtypeMixed.pkill hw.2.2.1).toSharedRec hD hw.1.toBC
       have hfuture := (hw.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.1.toL
       exact .transRule (.mutLoanRight rfl rfl
         (.transRule (hcore.mono (hΓ.trans (BC.Ctx.Le.kill_self _ _))
@@ -639,7 +646,7 @@ theorem SharedSubtypeVT.toSharedCore_le
       exact .shrLoanRight rfl rfl (ih hw.2 hΓ hg)
   | activatedResLoan hv ht hd hp hc hi ih =>
       subst hv; subst ht
-      have htarget := SharedSubtypeVT.wellFormed hD hw (.activatedResLoan rfl rfl hd hp hc hi)
+      have htarget := SharedSubtypeVTP.wellFormed hD hw (.activatedResLoan rfl rfl hd hp hc hi)
       have hh := BC.Value.WellFormedL.resLoan_iff.mp htarget
       simp only [Value.sharedCore]
       exact .transRule (ih hw.2.2.1 hΓ hg)
@@ -699,73 +706,77 @@ theorem SharedSubtypeVT.toSharedCore
     the wrapper is well formed. The wrapper's specific rules are replayed on the
     child: shared views read in `Γ` never go through the child's shared core,
     whose pins are compared in `Γ^ghost` only. -/
-private theorem SharedSubtypeVT.coreChild_skip_le {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value} (hD : D.WellFormed)
-    (hs : SharedSubtypeVT D Δ Γ v τ) :
+private theorem SharedSubtypeVTP.coreChild_skip_le {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ_b Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value} (hD : D.WellFormed)
+    (hs : SharedSubtypeVTP Γ_b D Δ Γ v τ) :
     ∀ {Γ₀ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool} {c : Value},
       v.coreChild = some c → v.WellFormed D Δ Γ₀ Α allow →
       BC.Ctx.Le Γ₀ Γ → BC.Ctx.Le Γ₀.killGhosts Γ.killGhosts →
-      SharedSubtypeVT D Δ Γ c τ := by
+      BC.Ctx.Le Γ₀ Γ_b → BC.Ctx.Le Γ₀.killGhosts Γ_b.killGhosts →
+      Γ.ghosts ⊆ Γ₀.ghosts → TransSub Γ₀.toLftCtx Γ_b.toLftCtx Γ₀.ghosts Γ₀.ghosts →
+      Γ₀.ghosts ⊆ Γ_b.ghosts →
+      SharedSubtypeVTP Γ_b D Δ Γ c τ := by
   induction hs with
   | lit hv | var hv | mutBorrow hv | cyclicMutBorrow hv | deadMutBorrow hv | shrBorrow hv
   | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | resBorrow hv | cyclicResBorrow hv
   | resLoan hv | cyclicResLoan hv | box hv | tuple hv | fnPtr hv | adt hv | cons hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
-      intro Γ₀ Α allow c hc _ _ _
+      intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _
       subst hv
       simp [Value.coreChild] at hc
   | virtualMutLoanSkip hv hs _ | fakeMutLoanSkip hv hs _ | shrLoanLeft hv hs _
   | botEnter hv hs _ | activatedResLoanSkip hv hs _ | activatedResBorrowSkip hv hs _ =>
-      intro Γ₀ Α allow c hc _ _ _
+      intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _
       subst hv
       simp only [Value.coreChild, Option.some.injEq] at hc
       subst hc
       exact hs
   | @virtualMutLoan Γc _ _ α₀ α β v_inner τ_f τ_view τ_seq hv hα hm hs =>
-      intro Γ₀ Α allow c hc hw hΓ hg
+      intro Γ₀ Α allow c hc hw hΓ hg hb hgb hG hO1 hgh
       subst hv
       simp only [Value.coreChild, Option.some.injEq] at hc
       subst hc
-      have hcb := (hw.1.shared_toBC hD).mono (hΓ.trans (BC.Ctx.Le.kill_self _ β))
-        (hg.trans (LftCtx.killGhosts_le_kill _ β))
-      have htyped := (hw.2.2.1.toSharedRec hD hw.1.toBC).mono
+      have hcb := SharedSubtypeVTP.mono_base (hΓ.trans (BC.Ctx.Le.kill_self _ β))
+        (hg.trans (LftCtx.killGhosts_le_kill _ β)) ((LftCtx.ghosts_kill_sub _ β).trans hG)
+        ((LftCtx.ghosts_kill_sub _ β).trans hG) hb hgb hO1 hgh (hw.1.shared_toBC hD)
+      have htyped := ((SubtypeMixed.pkill hw.2.2.1).toSharedRec hD hw.1.toBC).mono
         ((hΓ.kill _).trans (BC.Ctx.Le.kill_le hα))
         ((LftCtx.killGhosts_kill_equiv_le _ _).trans ((hg.killSet_kill_both _).trans
           (((BC.Ctx.Le.kill_le hα).killSet _).trans (LftCtx.killGhosts_kill_equiv_ge _ _))))
       have hfuture := ((hw.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.1.toL).mono
         (hΓ.trans (BC.Ctx.Le.kill_self _ β)) (hg.trans (LftCtx.killGhosts_le_kill _ β))
-      exact SharedSubtypeVT.transGhost hD hw.1
-        (.mutLoanRight rfl (SharedSubtypeVT.transGhost hD hw.1
-          (SharedSubtypeVT.transGhost hD hw.1 hcb htyped) hfuture)) hs
+      exact SharedSubtypeVTP.transGhost hD hw.1
+        (.mutLoanRight rfl (SharedSubtypeVTP.transGhost hD hw.1
+          (SharedSubtypeVTP.transGhost hD hw.1 hcb htyped) hfuture)) hs
   | fakeMutLoan hv ht hα hs =>
-      intro Γ₀ Α allow c hc _ _ _
+      intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _
       subst hv
       simp only [Value.coreChild, Option.some.injEq] at hc
       subst hc
-      exact .mutLoanRight ht (hs.mono (BC.Ctx.Le.kill_self _ _) (LftCtx.killGhosts_le_kill _ _))
+      exact .mutLoanRight ht (hs.kill _)
   | shrLoan hv ht hs =>
-      intro Γ₀ Α allow c hc _ _ _
+      intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _
       subst hv
       simp only [Value.coreChild, Option.some.injEq] at hc
       subst hc
       exact .shrLoanRight ht hs
   | activatedResBorrow hv ht hi =>
-      intro Γ₀ Α allow c hc _ _ _
+      intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _
       subst hv
       simp only [Value.coreChild, Option.some.injEq] at hc
       subst hc
       exact .resBorrowRight ht hi
   | activatedResLoan hv ht hd hp hcur hi =>
-      intro Γ₀ Α allow c hc hw _ _
+      intro Γ₀ Α allow c hc hw _ _ _ _ _ _ _
       subst hv
-      have htarget := SharedSubtypeVT.wellFormed hD hw (.activatedResLoan rfl ht hd hp hcur hi)
+      have htarget := SharedSubtypeVTP.wellFormed hD hw (.activatedResLoan rfl ht hd hp hcur hi)
       subst ht
       have hh := BC.Value.WellFormedL.resLoan_iff.mp htarget
       simp only [Value.coreChild, Option.some.injEq] at hc
       subst hc
       exact .resLoanDeadRight rfl hd hh.1 (hh.1.symm.trans hh.2.1) hi
   | @botBot Γc _ _ v_inner τ₀ τ_b hv ht hcompat =>
-      intro Γ₀ Α allow c hc hw _ _
+      intro Γ₀ Α allow c hc hw _ _ _ _ _ _ _
       subst hv
       subst ht
       cases v_inner with
@@ -775,25 +786,26 @@ private theorem SharedSubtypeVT.coreChild_skip_le {D : BC.DeclCtx} {Δ : TyVarCt
           subst hc
           exact .bot rfl (hw.2.1.trans hcompat)
   | bot ht hcompat =>
-      intro Γ₀ Α allow c hc hw _ _
+      intro Γ₀ Α allow c hc hw _ _ _ _ _ _ _
       obtain ⟨Α', allow', hcw⟩ := Value.coreChild_wellFormed hc hw
       have hvc := (Value.sharedCore_toBC hD hw).toCompatRec_target hD hw.toBC
       have hcc := (Value.sharedCore_toBC hD hcw).toCompatRec_target hD hcw.toBC
       rw [Value.coreChild_sharedCore hc] at hvc
       exact .bot ht (hcc.symm.trans (hvc.trans hcompat))
   | mutLoanRight ht hs ih =>
-      intro Γ₀ Α allow c hc hw hΓ hg
+      intro Γ₀ Α allow c hc hw hΓ hg hb hgb hG hO1 hgh
       exact .mutLoanRight ht (ih hc hw (hΓ.trans (BC.Ctx.Le.kill_self _ _))
-        (hg.trans (LftCtx.killGhosts_le_kill _ _)))
+        (hg.trans (LftCtx.killGhosts_le_kill _ _)) hb hgb
+        ((LftCtx.ghosts_kill_sub _ _).trans hG) hO1 hgh)
   | shrLoanRight ht hs ih =>
-      intro Γ₀ Α allow c hc hw hΓ hg
-      exact .shrLoanRight ht (ih hc hw hΓ hg)
+      intro Γ₀ Α allow c hc hw hΓ hg hb hgb hG hO1 hgh
+      exact .shrLoanRight ht (ih hc hw hΓ hg hb hgb hG hO1 hgh)
   | resBorrowRight ht hi ih =>
-      intro Γ₀ Α allow c hc hw hΓ hg
-      exact .resBorrowRight ht (ih hc hw hΓ hg)
+      intro Γ₀ Α allow c hc hw hΓ hg hb hgb hG hO1 hgh
+      exact .resBorrowRight ht (ih hc hw hΓ hg hb hgb hG hO1 hgh)
   | resLoanDeadRight ht hd hp hf hi ih =>
-      intro Γ₀ Α allow c hc hw hΓ hg
-      exact .resLoanDeadRight ht hd hp hf (ih hc hw hΓ hg)
+      intro Γ₀ Α allow c hc hw hΓ hg hb hgb hG hO1 hgh
+      exact .resLoanDeadRight ht hd hp hf (ih hc hw hΓ hg hb hgb hG hO1 hgh)
 
 /-- A shared view of a transparent wrapper is a shared view of its child. -/
 theorem SharedSubtypeVT.coreChild_skip
@@ -801,7 +813,8 @@ theorem SharedSubtypeVT.coreChild_skip
     {v c : Value} {τ : BC.Value} (hD : D.WellFormed) (hc : v.coreChild = some c)
     (hw : v.WellFormed D Δ Γ Α allow) (hs : SharedSubtypeVT D Δ Γ v τ) :
     SharedSubtypeVT D Δ Γ c τ :=
-  hs.coreChild_skip_le hD hc hw (.refl _) (.refl _)
+  hs.coreChild_skip_le hD hc hw (.refl _) (.refl _) (.refl _) (.refl _) subset_rfl
+    (TransSub.refl _ _) subset_rfl
 
 end BorrowCheck.LLBCA
 

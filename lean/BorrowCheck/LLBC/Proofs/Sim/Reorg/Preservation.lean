@@ -76,7 +76,7 @@ theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LL
       exact ⟨hf, (fun _x _hx => (hts _x _hx)), hwv.annotationsWf⟩
   | lit tag lv => simp [Value.AnnotationsWf]
   | fnPtr f τs τ_fn τ_fn_0 =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, hwfτ, _⟩ := h
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hwfτ, _⟩ := h
       simp only [Value.AnnotationsWf]
       exact fun τ hm => (hwfτ τ hm)
   | var a v =>

@@ -108,9 +108,9 @@ theorem ConstructorRefines.project_loan_pathM
     (h : ConstructorRefines D initial target) (hD : D.WellFormed)
     (hi : initial.WellFormedV D Δ.toBC) (hli : initial.AllValidLifetimes Γ.toLftCtx)
     (hp : InitialLoanPath Γ.toLftCtx source projected) (hw : source.WellFormedV D Δ.toBC)
-    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G projected initial)
-    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G source target) :
-    LLBCA.SharedSubtypeMixed D Δ Γ G projected target := by
+    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G .circ projected initial)
+    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G .circ source target) :
+    LLBCA.SharedSubtypeMixed D Δ Γ G .circ projected target := by
   have hl := (h.initial_supportRec hD hi).1 Γ.toLftCtx hli
   have ht := (hnew.wellFormedL_iff hD).mp hw.toL
   unfold ConstructorRefines at h
@@ -134,11 +134,11 @@ theorem ConstructorRefines.project_loan_pathM
       rename_i old α p c new
       obtain ⟨α, rfl⟩ := LftVar.exists_monadLift_of_closed
         (Value.WellFormedV.resLoan_iff.mp hi).2.2.2.2.2.1
-      have hnewFuture : LLBCA.SharedSubtypeMixed D Δ Γ G source new :=
+      have hnewFuture : LLBCA.SharedSubtypeMixed D Δ Γ G .circ source new :=
         .transRule hnew (LLBCA.SharedSubtypeMixed.of_bc
           ((InitialLoanPath.resLoan (α := α) (β := none) rfl .empty (.refl rfl)).toSharedRec ht))
       rcases α with _ | α
-      · have holdFuture : LLBCA.SharedSubtypeMixed D Δ Γ G projected old :=
+      · have holdFuture : LLBCA.SharedSubtypeMixed D Δ Γ G .circ projected old :=
           .transRule hold (LLBCA.SharedSubtypeMixed.of_bc
             ((InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
               (.refl rfl)).toSharedRec hi.2))

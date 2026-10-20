@@ -286,7 +286,7 @@ theorem e9.callPtrBody_premises_fail {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : L
       BC.LftLive (Γ₀.toLftCtx.killSet G) (σ.applyLft α))
     (hV : BC.Subtype D Δ.toBC Γ₀.toLftCtx ∅ BC.e9.V (υs 0).toBC)
     (htype : ∀ k < e9.decl.inputs.length, ∀ x τ, e9.decl.inputs[k]? = some (x, τ) →
-      HasTypeMixed D Δ Γ₀ G ∅ (υs k) (τ.subst σ)) :
+      HasTypeMixed D Δ Γ₀ G .circ ∅ (υs k) (τ.subst σ)) :
     False := by
   have hl := hlive 0 ⟨"a"⟩ rfl
   have ht := htype 0 (by simp [e9.decl]) "x" _ rfl
@@ -303,7 +303,7 @@ theorem e9.callPtrBody_premises_fail_noGhost {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     (hlive : ∀ (i : Nat) α, e9.decl.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α))
     (hV : BC.Subtype D Δ.toBC Γ₀.toLftCtx ∅ BC.e9.V (υs 0).toBC)
     (htype : ∀ k < e9.decl.inputs.length, ∀ x τ, e9.decl.inputs[k]? = some (x, τ) →
-      HasTypeMixed D Δ Γ₀ ∅ ∅ (υs k) (τ.subst σ)) :
+      HasTypeMixed D Δ Γ₀ ∅ .circ ∅ (υs k) (τ.subst σ)) :
     False :=
   e9.callPtrBody_premises_fail
     (fun i α h => BC.LftLive.killSet_iff.mpr ⟨hlive i α h, by simp⟩) hV htype

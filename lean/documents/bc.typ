@@ -4217,37 +4217,43 @@
     $ #nrule(
       name: [SharedSubtype-Literal],
       $#jssubmixed($D$, $Delta$, $Gamma$, $#tlit($#tlit($"lit"$)$)$, $#tlit($tau_("lit")$)$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avlit($#pnone$, $("transparent", "lit")$)$, $#tlit($tau_("lit")$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avlit($#pnone$, $("transparent", "lit")$)$, $#tlit($tau_("lit")$)$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-Var],
       $#tyvarcontains($Delta$, $"name"$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avvar($"name"$, $v_("inner")$)$, $#tvar($"name"$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avvar($"name"$, $v_("inner")$)$, $#tvar($"name"$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-MutableBorrow],
-      $#jlftge($Gamma$, $alpha_(0)$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau'_(p)$, $tau_(p,0)$) quad #jshared_type($D$, $Delta$, $Gamma$, $v_(c)$, $tau'_(c)$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avmb($ell$, $alpha_(0)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$)$, $#tmutb($beta^?$, $tau'_(p)$, $tau'_(c)$)$)$,
+      $#jlftge($Gamma$, $alpha_(0)$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau'_(p)$, $tau_(p,0)$) quad #jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v_(c)$, $tau'_(c)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avmb($ell$, $alpha_(0)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$)$, $#tmutb($beta^?$, $tau'_(p)$, $tau'_(c)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-CyclicMutableBorrow],
       $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau'_(p)$, $tau_(p,0)$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau_(c,0)$, $tau'_(c)$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$)$, $#tmutb($beta^?$, $tau'_(p)$, $tau'_(c)$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$)$, $#tmutb($beta^?$, $tau'_(p)$, $tau'_(c)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-DeadMutableBorrow],
       $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau'_(p)$, $tau_(p,0)$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau_(c,0)$, $tau'_(c)$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avdmb($alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$)$, $#tmutb($beta^?$, $tau'_(p)$, $tau'_(c)$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avdmb($alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$)$, $#tmutb($beta^?$, $tau'_(p)$, $tau'_(c)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-SharedBorrow],
       $#jlftge($Gamma$, $alpha_(0)$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau_(0)$, $tau'$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avsb($ell$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau_(b)$)$, $#tshrb($beta^?$, $tau'$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avsb($ell$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau_(b)$)$, $#tshrb($beta^?$, $tau'$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [SharedSubtype-DeadSharedBorrow],
+      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau_(0)$, $tau'$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avdsb($alpha^?$, $tau_(0)$, $tau_(b)$)$, $#tshrb($beta^?$, $tau'$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -4255,63 +4261,72 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [SharedSubtype-DeadSharedBorrow],
-      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau_(0)$, $tau'$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avdsb($alpha^?$, $tau_(0)$, $tau_(b)$)$, $#tshrb($beta^?$, $tau'$)$)$,
-    ) $,
-    $ #nrule(
       name: [SharedSubtype-MutableLoan],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha_(0)$, $beta^?$) quad tau_("view") in (tau_(f) :: tau_("seq"))$, $#jssubmixed($D$, $Delta$, $Gamma$, $#tmutl($beta^?$, $tau_("view")$)$, $tau$)$),
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avml($"vis"$, $ell$, $alpha_(0)$, $alpha$, $tau_(f)$, $tau_("seq")$)$, $tau$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avml($"vis"$, $ell$, $alpha_(0)$, $alpha$, $tau_(f)$, $tau_("seq")$)$, $tau$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-VirtualMutableLoan],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha_(0)$, $beta^?$) quad tau_("view") in (tau_(f) :: tau_("seq"))$, $#jssubmixed($D$, $Delta$, $Gamma$, $#tmutl($beta^?$, $tau_("view")$)$, $tau$)$),
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avvml($alpha_(0)$, $alpha$, $v_("inner")$, $tau_(f)$, $tau_("seq")$)$, $tau$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedSubtype-CyclicMutableLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $tau_("view") in (tau_(f) :: tau_("seq"))$, $#jssubmixed($D$, $Delta$, $Gamma$, $#tmutl($beta^?$, $tau_("view")$)$, $tau$)$),
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avcml($"vis"$, $ell$, $Α_(c)$, $alpha^?$, $tau_(f)$, $tau_("seq")$)$, $tau$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedSubtype-FakeMutableLoan],
-      $#jlftle($Gamma$, $alpha^?$, $beta^?$) quad #jshared_type($D$, $Delta$, $Gamma$, $v_("inner")$, $tau'$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avfml($alpha^?$, $v_("inner")$)$, $#tmutl($beta^?$, $tau'$)$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedSubtype-VirtualMutableLoan-Skip],
-      $#jshared_type($D$, $Delta$, $Gamma$, $v_("inner")$, $tau$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avvml($alpha_(0)$, $alpha$, $v_("inner")$, $tau_(f)$, $tau_("seq")$)$, $tau$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedSubtype-FakeMutableLoan-Skip],
-      $#jshared_type($D$, $Delta$, $Gamma$, $v_("inner")$, $tau$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avfml($alpha^?$, $v_("inner")$)$, $tau$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedSubtype-SharedLoan],
-      $#jshared_type($D$, $Delta$, $Gamma$, $v_("inner")$, $tau'$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avsl($"vis"$, $ell$, $alpha^?$, $v_("inner")$)$, $#tshrl($beta^?$, $tau'$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avvml($alpha_(0)$, $alpha$, $v_("inner")$, $tau_(f)$, $tau_("seq")$)$, $tau$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
+      name: [SharedSubtype-CyclicMutableLoan],
+      $tau_("view") in (tau_(f) :: tau_("seq")) quad #jssubmixed($D$, $Delta$, $Gamma$, $#tmutl($beta^?$, $tau_("view")$)$, $tau$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avcml($"vis"$, $ell$, $Α_(c)$, $alpha^?$, $tau_(f)$, $tau_("seq")$)$, $tau$)$,
+    ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [SharedSubtype-FakeMutableLoan],
+      $#jlftle($Gamma$, $alpha^?$, $beta^?$) quad #jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v_("inner")$, $tau'$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avfml($alpha^?$, $v_("inner")$)$, $#tmutl($beta^?$, $tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-VirtualMutableLoan-Skip],
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v_("inner")$, $tau$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avvml($alpha_(0)$, $alpha$, $v_("inner")$, $tau_(f)$, $tau_("seq")$)$, $tau$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-FakeMutableLoan-Skip],
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v_("inner")$, $tau$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avfml($alpha^?$, $v_("inner")$)$, $tau$)$,
+    ) $,
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [SharedSubtype-SharedLoan],
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v_("inner")$, $tau'$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avsl($"vis"$, $ell$, $alpha^?$, $v_("inner")$)$, $#tshrl($beta^?$, $tau'$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
       name: [SharedSubtype-ReservedBorrow],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha_(0)$, $alpha'^?$) quad #jlftge($Gamma$, $beta_(0)$, $beta'^?$) quad tau_("view") in (tau_(p) :: tau s) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau'_(f)$, $tau_(f,0)$)$, $#jssubmixed($D$, $Delta$, $Gamma$, $#tresb($alpha'^?$, $tau_("view")$, $beta'^?$, $tau'_(f)$)$, $tau$)$),
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avrb($"res"$, $ell$, $alpha_(0)$, $alpha$, $tau_(p)$, $tau s$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$)$, $tau$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avrb($"res"$, $ell$, $alpha_(0)$, $alpha$, $tau_(p)$, $tau s$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$)$, $tau$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-CyclicReservedBorrow],
       $#jlftge($Gamma$, $beta_(0)$, $beta'^?$) quad tau_("view") in (tau_(p) :: tau s) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau'_(f)$, $tau_(f,0)$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau_("view")$, $tau'_(c)$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avcrb($ell$, $Α_(c)$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$, $tau_(p)$, $tau s$)$, $#tmutb($beta'^?$, $tau'_(f)$, $tau'_(c)$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avcrb($ell$, $Α_(c)$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$, $tau_(p)$, $tau s$)$, $#tmutb($beta'^?$, $tau'_(f)$, $tau'_(c)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-ActivatedReservedBorrow],
-      $#jshared_type($D$, $Delta$, $Gamma$, $v_(b)$, $#tmutb($beta'^?$, $tau'_(f)$, $tau'_(p)$)$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avarb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$, $v_(b)$)$, $#tresb($alpha'^?$, $tau'_(p)$, $beta'^?$, $tau'_(f)$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v_(b)$, $#tmutb($beta'^?$, $tau'_(f)$, $tau'_(p)$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avarb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$, $v_(b)$)$, $#tresb($alpha'^?$, $tau'_(p)$, $beta'^?$, $tau'_(f)$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [SharedSubtype-ActivatedReservedBorrow-Skip],
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v_(b)$, $tau$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avarb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$, $v_(b)$)$, $tau$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -4319,39 +4334,40 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [SharedSubtype-ActivatedReservedBorrow-Skip],
-      $#jshared_type($D$, $Delta$, $Gamma$, $v_(b)$, $tau$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avarb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$, $v_(b)$)$, $tau$)$,
-    ) $,
-    $ #nrule(
       name: [SharedSubtype-ReservedBorrow-Right],
-      $#jshared_type($D$, $Delta$, $Gamma$, $v$, $#tmutb($beta^?$, $tau_(f)$, $tau_(p)$)$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $v$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v$, $#tmutb($beta^?$, $tau_(f)$, $tau_(p)$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-ReservedLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($Gamma$, $alpha_(0)$, $alpha'^?$) quad #jlftle($Gamma$, $beta_(0)$, $beta'^?$) quad #jcompat($D$, $tau_(p)$, $tau'_(p)$) quad #jshared_type($D$, $Delta$, $Gamma$, $v_(c)$, $tau'_(c)$)$, $tau_("view") in (tau_(f) :: tau s) quad #jssubmixed($D$, $Delta$, $Gamma$, $#tresl($alpha'^?$, $tau'_(p)$, $tau'_(c)$, $beta'^?$, $tau_("view")$)$, $tau$)$),
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avrl($"res"$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $"vis"$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau s$)$, $tau$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($Gamma$, $alpha_(0)$, $alpha'^?$) quad #jlftle($Gamma$, $beta_(0)$, $beta'^?$) quad #jcompat($D$, $tau_(p)$, $tau'_(p)$) quad #jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v_(c)$, $tau'_(c)$)$, $tau_("view") in (tau_(f) :: tau s) quad #jssubmixed($D$, $Delta$, $Gamma$, $#tresl($alpha'^?$, $tau'_(p)$, $tau'_(c)$, $beta'^?$, $tau_("view")$)$, $tau$)$),
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avrl($"res"$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $"vis"$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau s$)$, $tau$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-CyclicReservedLoan],
       $#jlftle($Gamma$, $beta_(0)$, $beta'^?$) quad tau_("view") in (tau_(f) :: tau s) quad #jssubmixed($D$, $Delta$, $Gamma$, $#tmutl($beta'^?$, $tau_("view")$)$, $tau$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avcrl($"vis"$, $ell$, $Α_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$, $v_(c)$)$, $tau$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avcrl($"vis"$, $ell$, $Α_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$, $v_(c)$)$, $tau$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-ActivatedReservedLoan],
-      $#jlftdead($Gamma$, $alpha'^?$) quad #jcompat($D$, $tau_(p)$, $tau'_(p)$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau_(c)$, $tau'_(c)$) quad #jshared_type($D$, $Delta$, $Gamma$, $v_(l)$, $#tmutl($beta'^?$, $tau'_(f)$)$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avarl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$, $v_(l)$)$, $#tresl($alpha'^?$, $tau'_(p)$, $tau'_(c)$, $beta'^?$, $tau'_(f)$)$)$,
+      $#jlftdead($Gamma$, $alpha'^?$) quad #jcompat($D$, $tau_(p)$, $tau'_(p)$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau_(c)$, $tau'_(c)$) quad #jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v_(l)$, $#tmutl($beta'^?$, $tau'_(f)$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avarl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$, $v_(l)$)$, $#tresl($alpha'^?$, $tau'_(p)$, $tau'_(c)$, $beta'^?$, $tau'_(f)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-ActivatedReservedLoan-Skip],
-      $#jshared_type($D$, $Delta$, $Gamma$, $v_(l)$, $tau$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avarl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$, $v_(l)$)$, $tau$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v_(l)$, $tau$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avarl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$, $v_(l)$)$, $tau$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [SharedSubtype-ReservedLoan-Dead-Right],
+      $#jlftdead($Gamma$, $alpha^?$) quad #jcompat($D$, $tau_(p)$, $tau_(c)$) quad #jcompat($D$, $tau_(c)$, $tau_(f)$) quad #jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v$, $#tmutl($beta^?$, $tau_(f)$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -4359,26 +4375,21 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [SharedSubtype-ReservedLoan-Dead-Right],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftdead($Gamma$, $alpha^?$) quad #jcompat($D$, $tau_(p)$, $tau_(c)$) quad #jcompat($D$, $tau_(c)$, $tau_(f)$)$, $#jshared_type($D$, $Delta$, $Gamma$, $v$, $#tmutl($beta^?$, $tau_(f)$)$)$),
-      $#jshared_type($D$, $Delta$, $Gamma$, $v$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$)$,
-    ) $,
-    $ #nrule(
       name: [SharedSubtype-Box],
-      $#jshared_type($D$, $Delta$, $Gamma$, $v_("inner")$, $tau'$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#tbox($v_("inner")$)$, $#tbox($tau'$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v_("inner")$, $tau'$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#tbox($v_("inner")$)$, $#tbox($tau'$)$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-Tuple],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\("vs"\) = #kw("len")\(tau s\)$, $forall i < #kw("len")\("vs"\), #jshared_type($D$, $Delta$, $Gamma$, $"vs"_(i)$, $tau s_(i)$)$),
-      $#jshared_type($D$, $Delta$, $Gamma$, $#ttuple($"vs"$)$, $#ttuple($tau s$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\("vs"\) = #kw("len")\(tau s\)$, $forall i < #kw("len")\("vs"\), #jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $"vs"_(i)$, $tau s_(i)$)$),
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#ttuple($"vs"$)$, $#ttuple($tau s$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-FnPtr],
-      $#jssubmixed($D$, $Delta$, $Gamma$, $tau_("fn",0)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'_("out")$)$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avfnptr($f$, $tau s$, $tau_("fn")$, $tau_("fn",0)$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'_("out")$)$)$,
+      $#ppin_prot($D$, $Delta$, $Gamma$, $Gamma_(b)$, $f$, $tau s$, $#tfnptr($n$, $C'$, $tau s'$, $tau'_("out")$)$, $#lltrue$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avfnptr($f$, $tau s$, $tau_("fn")$, $tau_("fn",0)$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'_("out")$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -4388,72 +4399,70 @@
     $ #nrule(
       name: [SharedSubtype-Bot-Bot],
       $#jcompat($D$, $tau_(0)$, $tau_(b)$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avbot($v_("inner")^?$, $tau_(0)$)$, $#tbot($tau_(b)$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avbot($v_("inner")^?$, $tau_(0)$)$, $#tbot($tau_(b)$)$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-Bot-Enter],
-      $#jshared_type($D$, $Delta$, $Gamma$, $v_("inner")$, $tau$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avbot($#psome($v_("inner")$)$, $tau_(0)$)$, $tau$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v_("inner")$, $tau$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avbot($#psome($v_("inner")$)$, $tau_(0)$)$, $tau$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-Bot],
       $#jcompat($D$, $v$, $tau_(b)$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $v$, $#tbot($tau_(b)$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v$, $#tbot($tau_(b)$)$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-SharedLoan-Left],
-      $#jshared_type($D$, $Delta$, $Gamma$, $v_("inner")$, $tau$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avsl($"vis"$, $ell$, $alpha^?$, $v_("inner")$)$, $tau$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v_("inner")$, $tau$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avsl($"vis"$, $ell$, $alpha^?$, $v_("inner")$)$, $tau$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan-Right],
-      $#jshared_type($D$, $Delta$, $#lkill($Gamma$, $alpha^?$)$, $v$, $tau'$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $v$, $#tmutl($alpha^?$, $tau'$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $#lkill($Gamma$, $alpha^?$)$, $v$, $tau'$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v$, $#tmutl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-SharedLoan-Right],
-      $#jshared_type($D$, $Delta$, $Gamma$, $v$, $tau'$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $v$, $#tshrl($alpha^?$, $tau'$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v$, $tau'$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v$, $#tshrl($alpha^?$, $tau'$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha'^?$)\) = #kw("len")\(T_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad n < #kw("len")\(T_(d)."constructors"\) quad #dfieldtypes($T_(d)$, $n$, $#ov($alpha'^?$)$, $tau s'$) = tau f$, $#kw("len")\("vs"\) = #kw("len")\(tau f\) quad forall k < #kw("len")\("vs"\), forall "hk"', #jshared_type($D$, $Delta$, $Gamma$, $"vs"_(k)$, $tau f_(k)$)$),
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $"vs"$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha'^?$)\) = #kw("len")\(T_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad n < #kw("len")\(T_(d)."constructors"\) quad #dfieldtypes($T_(d)$, $n$, $#ov($alpha'^?$)$, $tau s'$) = tau f$, $#kw("len")\("vs"\) = #kw("len")\(tau f\) quad forall k < #kw("len")\("vs"\), forall "hk"', #jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $"vs"_(k)$, $tau f_(k)$)$),
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $"vs"$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-Cons],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad #kw("len")\("vs"\) = #kw("len")\(mu s\)$, $forall k < #kw("len")\("vs"\), #jshared_type($D$, $Delta$, $Gamma$, $"vs"_(k)$, $mu s_(k)$)$),
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $"vs"$)$, $#tcons($T$, $n$, $tau s'$, $mu s$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad #kw("len")\("vs"\) = #kw("len")\(mu s\)$, $forall k < #kw("len")\("vs"\), #jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $"vs"_(k)$, $mu s_(k)$)$),
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $"vs"$)$, $#tcons($T$, $n$, $tau s'$, $mu s$)$)$,
     ) $)
   #v(1.4em)
-  #grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
-    $ #nrule(
+  #align(center, $ #nrule(
       name: [SharedSubtype-Symbolic-Elim],
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avlit($#pnone$, $v_("lit")$)$, $#tlit($tau_("lit")$)$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avlit($#psome($(s, "vis")$)$, $v_("lit")$)$, $#tlit($tau_("lit")$)$)$,
-    ) $,
-    $ #nrule(
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avlit($#pnone$, $v_("lit")$)$, $#tlit($tau_("lit")$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avlit($#psome($(s, "vis")$)$, $v_("lit")$)$, $#tlit($tau_("lit")$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
       name: [SharedSubtype-SymbolicSubtype],
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avlit($#pnone$, $v_("lit")$)$, $#tlit($tau_("lit")$)$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avlit($#psome($(s, "vis")$)$, $v_("lit")$)$, $#tsymb($s$, $tau_("lit")$)$)$,
-    ) $,
-    $ #nrule(
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avlit($#pnone$, $v_("lit")$)$, $#tlit($tau_("lit")$)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avlit($#psome($(s, "vis")$)$, $v_("lit")$)$, $#tsymb($s$, $tau_("lit")$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
       name: [SharedSubtype-IfThenElse-True],
-      $#jshared_type($D$, $Delta$, $Gamma$, $v$, $tau'_(0)$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau_(i,0)$, $tau'_(1)$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avite($s$, $#lltrue$, $v$, $tau_(i,0)$, $tau$)$, $#tite($s$, $tau'_(0)$, $tau'_(1)$)$)$,
-    ) $,
-    $ #nrule(
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v$, $tau'_(0)$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau_(i,0)$, $tau'_(1)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avite($s$, $#lltrue$, $v$, $tau_(i,0)$, $tau$)$, $#tite($s$, $tau'_(0)$, $tau'_(1)$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
       name: [SharedSubtype-IfThenElse-False],
-      $#jssubmixed($D$, $Delta$, $Gamma$, $tau_(i,0)$, $tau'_(0)$) quad #jshared_type($D$, $Delta$, $Gamma$, $v$, $tau'_(1)$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avite($s$, $#llfalse$, $v$, $tau_(i,0)$, $tau$)$, $#tite($s$, $tau'_(0)$, $tau'_(1)$)$)$,
-    ) $,
-  )
+      $#jssubmixed($D$, $Delta$, $Gamma$, $tau_(i,0)$, $tau'_(0)$) quad #jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v$, $tau'_(1)$)$,
+      $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avite($s$, $#llfalse$, $v$, $tau_(i,0)$, $tau$)$, $#tite($s$, $tau'_(0)$, $tau'_(1)$)$)$,
+    ) $)
 ],
   caption: [Shared subtyping from LLBCα values to BC types],
 )
@@ -4533,7 +4542,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-VirtualMutableLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha$, $beta$) quad #pprefix($tau_("seq")$, $tau'_("seq")$) quad #jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_("inner")$, $v'_("inner")$) quad #psubtype_sequence($D$, $Delta$, $Gamma$, $Α$, $tau_(f)$, $tau'_("seq")$)$, $#jsubmixed($D$, $Delta$, $#lkill($Gamma$, $alpha_(0)$)$, $Α$, $#tobc($v'_("inner")$)$, $tau_(f)$) quad #jforgetv($D$, $Delta$, $Gamma$, $Α$, $#lltrue$, $v'_("inner")$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha$, $beta$) quad #pprefix($tau_("seq")$, $tau'_("seq")$) quad #jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_("inner")$, $v'_("inner")$) quad #psubtype_sequence($D$, $Delta$, $Gamma$, $Α$, $tau_(f)$, $tau'_("seq")$)$, $#jsubmixed($D$, $Delta$, $#lkill($Gamma$, $alpha_(0)$)$, $#polpm($Gamma$)$, $Α$, $#tobc($v'_("inner")$)$, $tau_(f)$) quad #jforgetv($D$, $Delta$, $Gamma$, $Α$, $#lltrue$, $v'_("inner")$)$),
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avvml($alpha_(0)$, $alpha$, $v_("inner")$, $tau_(f)$, $tau_("seq")$)$, $(#avvml($alpha_(0)$, $beta$, $v'_("inner")$, $tau_(f)$, $tau'_("seq")$))$)$,
     ) $)
   #v(1.4em)
@@ -4641,7 +4650,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-FnPtr],
-      $#jsubmixed($D$, $Delta$, $Gamma$, $emptyset$, $tau_("fn")$, $#tfnptr($n'$, $C'$, $tau s'$, $tau'$)$)$,
+      $#ppin($D$, $Delta$, $Gamma$, $f$, $tau s$, $#tfnptr($n'$, $C'$, $tau s'$, $tau'$)$, $#lltrue$)$,
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avfnptr($f$, $tau s$, $tau_("fn")$, $tau_("fn",0)$)$, $#avfnptr($f$, $tau s$, $#tfnptr($n'$, $C'$, $tau s'$, $tau'$)$, $tau_("fn",0)$)$)$,
     ) $)
   #v(1.4em)
@@ -4671,7 +4680,7 @@
     ) $,
     $ #nrule(
       name: [Subtype-VirtualMutableLoan-Right],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftlive($Gamma$, $alpha$) quad #jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_("inner")$, $v'_("inner")$)$, $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $#lltrue$, $v'_("inner")$)$, $#jsubmixed($D$, $Delta$, $#lkill($Gamma$, $alpha$)$, $Α$, $#tobc($v'_("inner")$)$, $tau_(f)$)$, $#psubtype_sequence($D$, $Delta$, $Gamma$, $Α$, $tau_(f)$, $tau_("seq")$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftlive($Gamma$, $alpha$) quad #jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_("inner")$, $v'_("inner")$)$, $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $#lltrue$, $v'_("inner")$)$, $#jsubmixed($D$, $Delta$, $#lkill($Gamma$, $alpha$)$, $#polpm($Gamma$)$, $Α$, $#tobc($v'_("inner")$)$, $tau_(f)$)$, $#psubtype_sequence($D$, $Delta$, $Gamma$, $Α$, $tau_(f)$, $tau_("seq")$)$),
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_("inner")$, $(#avvml($alpha$, $alpha$, $v'_("inner")$, $tau_(f)$, $tau_("seq")$))$)$,
     ) $,
     $ #nrule(
@@ -4831,7 +4840,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-ReservedLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#phas_type_mixed($D$, $Delta$, $#lkill($Gamma$, $alpha^?$)$, $#lghosts($Gamma$)$, $emptyset$, $v_(c)$, $tau_(p)$) quad #jforgetv($D$, $Delta$, $Gamma$, $emptyset$, $#lltrue$, $v_(c)$)$, $#jforgetmixed($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tmutl($beta^?$, $#platest($tau_(f)$, $tau s$)$)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#phas_type_mixed($D$, $Delta$, $#lkill($Gamma$, $alpha^?$)$, $#lghosts($Gamma$)$, $#polcirc$, $emptyset$, $v_(c)$, $tau_(p)$) quad #jforgetv($D$, $Delta$, $Gamma$, $emptyset$, $#lltrue$, $v_(c)$)$, $#jforgetmixed($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tmutl($beta^?$, $#platest($tau_(f)$, $tau s$)$)$)$),
       $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avrl($"res"$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $"vis"$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau s$))$)$,
     ) $)
   #v(1.4em)
@@ -4873,7 +4882,7 @@
     ) $,
     $ #nrule(
       name: [Forgettable-MutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubmixed($D$, $Delta$, $#lkill($Gamma$, $beta^?$)$, $#lghosts($Gamma$)$, $emptyset$, $#tobc($v_(c)$)$, $tau_(p)$)$, $#jforgetv($D$, $Delta$, $Gamma$, $emptyset$, $#lltrue$, $v_(c)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubmixed($D$, $Delta$, $#lkill($Gamma$, $beta^?$)$, $#lghosts($Gamma$)$, $#polcirc$, $emptyset$, $#tobc($v_(c)$)$, $tau_(p)$)$, $#jforgetv($D$, $Delta$, $Gamma$, $emptyset$, $#lltrue$, $v_(c)$)$),
       $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avmb($ell$, $beta_(0)$, $beta^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$))$)$,
     ) $,
   )
@@ -5136,7 +5145,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Copy-FnPtr],
-      $#jssubmixed($D$, $Delta$, $Gamma$, $tau_("fn",0)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$) quad #jallvalid($Gamma$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+      $#ppin($D$, $Delta$, $Gamma$, $f$, $tau s$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$, $#lltrue$) quad #jallvalid($Gamma$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
       $#jacopy($D$, $Delta$, $Gamma$, $#avfnptr($f$, $tau s$, $tau_("fn")$, $tau_("fn",0)$)$, $#avfnptr($f$, $tau s$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$, $tau_("fn",0)$)$)$,
     ) $)
 ],
@@ -5524,26 +5533,216 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
+      name: [PosLifetime-SharedBorrow-Lft],
+      $"variance" != #vcontra$,
+      $#pposlft($D$, $"variance"$, $#tshrb($alpha$, $tau$)$, $alpha$)$,
+    ) $,
+    $ #nrule(
+      name: [PosLifetime-SharedBorrow],
+      $#pposlft($D$, $"variance"$, $tau$, $alpha$)$,
+      $#pposlft($D$, $"variance"$, $#tshrb($kappa^?$, $tau$)$, $alpha$)$,
+    ) $,
+    $ #nrule(
+      name: [PosLifetime-MutableBorrow-Lft],
+      $"variance" != #vcontra$,
+      $#pposlft($D$, $"variance"$, $#tmutb($alpha$, $tau_(p)$, $tau_(c)$)$, $alpha$)$,
+    ) $,
+    $ #nrule(
+      name: [PosLifetime-MutableBorrow-Promise],
+      $#pposlft($D$, $#vinv$, $tau_(p)$, $alpha$)$,
+      $#pposlft($D$, $"variance"$, $#tmutb($kappa^?$, $tau_(p)$, $tau_(c)$)$, $alpha$)$,
+    ) $,
+    $ #nrule(
+      name: [PosLifetime-MutableBorrow-Current],
+      $#pposlft($D$, $#vinv$, $tau_(c)$, $alpha$)$,
+      $#pposlft($D$, $"variance"$, $#tmutb($kappa^?$, $tau_(p)$, $tau_(c)$)$, $alpha$)$,
+    ) $,
+    $ #nrule(
+      name: [PosLifetime-Box],
+      $#pposlft($D$, $"variance"$, $tau$, $alpha$)$,
+      $#pposlft($D$, $"variance"$, $#tbox($tau$)$, $alpha$)$,
+    ) $,
+    $ #nrule(
+      name: [PosLifetime-Tuple],
+      $i < #kw("len")\(tau s\) quad #pposlft($D$, $"variance"$, $tau s_(i)$, $alpha$)$,
+      $#pposlft($D$, $"variance"$, $#ttuple($tau s$)$, $alpha$)$,
+    ) $,
+    $ #nrule(
+      name: [PosLifetime-Adt-Lft],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $i < #kw("len")\(#ov($kappa^?$)\) quad #dlookupeq($D$, $T$, $T_(d)$)$, $#ov($kappa^?$)_(i) = alpha quad #vcompose($"variance"$, $#dlftvariance($T_(d)$, $i$)$) != #vcontra$),
+      $#pposlft($D$, $"variance"$, $#tadt($T$, $#ov($kappa^?$)$, $tau s$)$, $alpha$)$,
+    ) $,
+    $ #nrule(
+      name: [PosLifetime-Adt-Arg],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $j < #kw("len")\(tau s\) quad #dlookupeq($D$, $T$, $T_(d)$)$, $#pposlft($D$, $#vcompose($"variance"$, $#dtyvariance($T_(d)$, $j$)$)$, $tau s_(j)$, $alpha$)$),
+      $#pposlft($D$, $"variance"$, $#tadt($T$, $#ov($kappa^?$)$, $tau s$)$, $alpha$)$,
+    ) $,
+    $ #nrule(
+      name: [PosLifetime-FnPtr-Param],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $k < #kw("len")\(tau s\)$, $#pposlft($D$, $#vreverse($"variance"$)$, $tau s_(k)$, $alpha$)$),
+      $#pposlft($D$, $"variance"$, $#tfnptr($n$, $C$, $tau s$, $tau_(o)$)$, $alpha$)$,
+    ) $,
+    $ #nrule(
+      name: [PosLifetime-FnPtr-Out],
+      $#pposlft($D$, $"variance"$, $tau_(o)$, $alpha$)$,
+      $#pposlft($D$, $"variance"$, $#tfnptr($n$, $C$, $tau s$, $tau_(o)$)$, $alpha$)$,
+    ) $,
+    $ #nrule(
+      name: [PosLifetime-IfThenElse],
+      $tau = tau_(0) or tau = tau_(1) quad #pposlft($D$, $"variance"$, $tau$, $alpha$)$,
+      $#pposlft($D$, $"variance"$, $#tite($s$, $tau_(0)$, $tau_(1)$)$, $alpha$)$,
+    ) $,
+  )
+],
+  caption: [Lifetimes of a BC type at a non-contravariant position],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [PosOccurrence-SharedBorrow-Lft],
+      $"variance" != #vcontra$,
+      $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $"variance"$, $#tshrb($alpha$, $tau$)$, $Gamma$, $K$, $B$, $alpha$)$,
+    ) $,
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [PosOccurrence-SharedBorrow],
+      $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $"variance"$, $tau$, $Gamma'$, $K'$, $B'$, $o$)$,
+      $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $"variance"$, $#tshrb($kappa^?$, $tau$)$, $Gamma'$, $K'$, $B'$, $o$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [PosOccurrence-MutableBorrow-Lft],
+      $"variance" != #vcontra$,
+      $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $"variance"$, $#tmutb($alpha$, $tau_(p)$, $tau_(c)$)$, $Gamma$, $K$, $B$, $alpha$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [PosOccurrence-MutableBorrow-Promise],
+      $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $#vinv$, $tau_(p)$, $Gamma'$, $K'$, $B'$, $o$)$,
+      $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $"variance"$, $#tmutb($kappa^?$, $tau_(p)$, $tau_(c)$)$, $Gamma'$, $K'$, $B'$, $o$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [PosOccurrence-MutableBorrow-Current],
+      $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $#vinv$, $tau_(c)$, $Gamma'$, $K'$, $B'$, $o$)$,
+      $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $"variance"$, $#tmutb($kappa^?$, $tau_(p)$, $tau_(c)$)$, $Gamma'$, $K'$, $B'$, $o$)$,
+    ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [PosOccurrence-Box],
+      $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $"variance"$, $tau$, $Gamma'$, $K'$, $B'$, $o$)$,
+      $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $"variance"$, $#tbox($tau$)$, $Gamma'$, $K'$, $B'$, $o$)$,
+    ) $,
+    $ #nrule(
+      name: [PosOccurrence-Tuple],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $i < #kw("len")\(tau s\)$, $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $"variance"$, $tau s_(i)$, $Gamma'$, $K'$, $B'$, $o$)$),
+      $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $"variance"$, $#ttuple($tau s$)$, $Gamma'$, $K'$, $B'$, $o$)$,
+    ) $,
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [PosOccurrence-Adt-Lft],
+      $i < #kw("len")\(#ov($kappa^?$)\) quad #dlookupeq($D$, $T$, $T_(d)$) quad #ov($kappa^?$)_(i) = alpha quad #vcompose($"variance"$, $#dlftvariance($T_(d)$, $i$)$) != #vcontra$,
+      $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $"variance"$, $#tadt($T$, $#ov($kappa^?$)$, $tau s$)$, $Gamma$, $K$, $B$, $alpha$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [PosOccurrence-Adt-Arg],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $j < #kw("len")\(tau s\) quad #dlookupeq($D$, $T$, $T_(d)$)$, $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $#vcompose($"variance"$, $#dtyvariance($T_(d)$, $j$)$)$, $tau s_(j)$, $Gamma'$, $K'$, $B'$, $o$)$),
+      $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $"variance"$, $#tadt($T$, $#ov($kappa^?$)$, $tau s$)$, $Gamma'$, $K'$, $B'$, $o$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, text(size: 8pt, $ #nrule(
+      name: [PosOccurrence-FnPtr-Param],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $k < #kw("len")\(tau s\) quad #pfreshv($n$, $beta s$, $#fsetunion($#fsetunion($#fsetunion($#fsetunion($#plfts($Gamma$)$, $#plfts($K$)$)$, $#plfts($Gamma_(b)$)$)$, $G$)$, $#plfts($#tfnptr($n$, $C$, $tau s$, $tau_(o)$)$)$)$)$, $#pposocc($Gamma_(b)$, $G$, $D$, $#lextend($Gamma$, $beta s$, $#topen($beta s$, $C$)$)$, $#fsetunion($K$, $#pstored($#topen($beta s$, $C$)$)$)$, $#kw("if") thin "variance" = #vcontra thin #kw("then") thin B thin #kw("else") thin (B plus.double beta s)$, $#vreverse($"variance"$)$, $#topen($beta s$, $tau s_(k)$)$, $Gamma'$, $K'$, $B'$, $o$)$),
+      $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $"variance"$, $#tfnptr($n$, $C$, $tau s$, $tau_(o)$)$, $Gamma'$, $K'$, $B'$, $o$)$,
+    ) $))
+  #v(1.4em)
+  #align(center, text(size: 8pt, $ #nrule(
+      name: [PosOccurrence-FnPtr-Out],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#pfreshv($n$, $beta s$, $#fsetunion($#fsetunion($#fsetunion($#fsetunion($#plfts($Gamma$)$, $#plfts($K$)$)$, $#plfts($Gamma_(b)$)$)$, $G$)$, $#plfts($#tfnptr($n$, $C$, $tau s$, $tau_(o)$)$)$)$)$, $#pposocc($Gamma_(b)$, $G$, $D$, $#lextend($Gamma$, $beta s$, $#topen($beta s$, $C$)$)$, $#fsetunion($K$, $#pstored($#topen($beta s$, $C$)$)$)$, $#kw("if") thin "variance" = #vcontra thin #kw("then") thin B thin #kw("else") thin (B plus.double beta s)$, $"variance"$, $#topen($beta s$, $tau_(o)$)$, $Gamma'$, $K'$, $B'$, $o$)$),
+      $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $"variance"$, $#tfnptr($n$, $C$, $tau s$, $tau_(o)$)$, $Gamma'$, $K'$, $B'$, $o$)$,
+    ) $))
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [PosOccurrence-IfThenElse],
+      $tau = tau_(0) or tau = tau_(1) quad #pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $"variance"$, $tau$, $Gamma'$, $K'$, $B'$, $o$)$,
+      $#pposocc($Gamma_(b)$, $G$, $D$, $Gamma$, $K$, $B$, $"variance"$, $#tite($s$, $tau_(0)$, $tau_(1)$)$, $Gamma'$, $K'$, $B'$, $o$)$,
+    ) $)
+],
+  caption: [Output occurrences of a BC type, with the binders opened],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Safe-Anchor],
+      $r in Gamma_(b)."frozen" quad #jlftlive($#lkillset($Gamma_(b)$, $G$)$, $r$) quad #ppath($K$, $r$, $o$)$,
+      $#psafe($Gamma_(b)$, $G$, $Gamma$, $K$, $B$, $o$)$,
+    ) $,
+    $ #nrule(
+      name: [Safe-Dead],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $r in Gamma_(b)."frozen" quad #jlftlive($#lkillset($Gamma_(b)$, $G$)$, $r$) quad #ppath($K$, $r$, $d$)$, $#jlftdead($Gamma$, $d$)$),
+      $#psafe($Gamma_(b)$, $G$, $Gamma$, $K$, $B$, $o$)$,
+    ) $,
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [Safe-Bound],
+      $o in B quad forall gamma, (#lconstr($o$, $gamma$)) in K arrow.r.double #psafe($Gamma_(b)$, $G$, $Gamma$, $K$, $B$, $gamma$)$,
+      $#psafe($Gamma_(b)$, $G$, $Gamma$, $K$, $B$, $o$)$,
+    ) $)
+],
+  caption: [Safe output occurrences],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
       name: [SubtypeMixed-Refl],
       $$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau$, $tau$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau$, $tau$)$,
     ) $,
     $ #nrule(
       name: [SubtypeMixed-Trans],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau_(0)$, $tau_(1)$)$, $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau_(1)$, $tau_(2)$)$),
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau_(0)$, $tau_(2)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau_(0)$, $tau_(1)$)$, $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau_(1)$, $tau_(2)$)$),
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau_(0)$, $tau_(2)$)$,
     ) $,
     $ #nrule(
       name: [SubtypeMixed-Literal-Value],
       $$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tlit($#tlit($"lit"$)$)$, $#vtype($"lit"$)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tlit($#tlit($"lit"$)$)$, $#vtype($"lit"$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SubtypeMixed-MutableBorrow],
-      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jsubmixed($D$, $Delta$, $Gamma$, $G$, $emptyset$, $tau'_(p)$, $tau_(p)$) quad #jsubmixed($D$, $Delta$, $Gamma$, $G$, $#plftfilter($Gamma$, $alpha^?$, $Α$)$, $tau_(c)$, $tau'_(c)$)$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$, $#tmutb($beta^?$, $tau'_(p)$, $tau'_(c)$)$)$,
+      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $emptyset$, $tau'_(p)$, $tau_(p)$) quad #jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#plftfilter($Gamma$, $alpha^?$, $Α$)$, $tau_(c)$, $tau'_(c)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$, $#tmutb($beta^?$, $tau'_(p)$, $tau'_(c)$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -5552,50 +5751,50 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [SubtypeMixed-SharedBorrow],
-      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau$, $tau'$)$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tshrb($alpha^?$, $tau$)$, $#tshrb($beta^?$, $tau'$)$)$,
+      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau$, $tau'$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tshrb($alpha^?$, $tau$)$, $#tshrb($beta^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [SubtypeMixed-MutableLoan],
-      $#jlftle($Gamma$, $alpha^?$, $beta^?$) quad #jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau$, $tau'$)$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tmutl($alpha^?$, $tau$)$, $#tmutl($beta^?$, $tau'$)$)$,
+      $#jlftle($Gamma$, $alpha^?$, $beta^?$) quad #jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau$, $tau'$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tmutl($alpha^?$, $tau$)$, $#tmutl($beta^?$, $tau'$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SubtypeMixed-ReservedBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha^?$, $alpha'^?$) quad #jlftge($Gamma$, $beta^?$, $beta'^?$) quad #jsubmixed($D$, $Delta$, $Gamma$, $G$, $#plftfilter($Gamma$, $beta^?$, $Α$)$, $tau_(p)$, $tau'_(p)$)$, $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $emptyset$, $tau'_(f)$, $tau_(f)$)$),
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$, $#tresb($alpha'^?$, $tau'_(p)$, $beta'^?$, $tau'_(f)$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha^?$, $alpha'^?$) quad #jlftge($Gamma$, $beta^?$, $beta'^?$) quad #jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#plftfilter($Gamma$, $beta^?$, $Α$)$, $tau_(p)$, $tau'_(p)$)$, $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $emptyset$, $tau'_(f)$, $tau_(f)$)$),
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$, $#tresb($alpha'^?$, $tau'_(p)$, $beta'^?$, $tau'_(f)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SubtypeMixed-ReservedBorrow-Activate],
       $#jlftdead($Gamma$, $alpha^?$)$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$, $#tmutb($beta^?$, $tau_(f)$, $tau_(p)$)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$, $#tmutb($beta^?$, $tau_(f)$, $tau_(p)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SubtypeMixed-ReservedBorrow-Right],
       $$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tmutb($beta^?$, $tau_(f)$, $tau_(p)$)$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tmutb($beta^?$, $tau_(f)$, $tau_(p)$)$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SubtypeMixed-ReservedLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($Gamma$, $alpha^?$, $alpha'^?$) quad #jlftle($Gamma$, $beta^?$, $beta'^?$) quad #jsubmixed($D$, $Delta$, $Gamma$, $G$, $emptyset$, $tau'_(p)$, $tau_(p)$)$, $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $#plftfilter($Gamma$, $alpha^?$, $Α$)$, $tau_(c)$, $tau'_(c)$) quad #jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau_(f)$, $tau'_(f)$)$),
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$, $#tresl($alpha'^?$, $tau'_(p)$, $tau'_(c)$, $beta'^?$, $tau'_(f)$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($Gamma$, $alpha^?$, $alpha'^?$) quad #jlftle($Gamma$, $beta^?$, $beta'^?$) quad #jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $emptyset$, $tau'_(p)$, $tau_(p)$)$, $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#plftfilter($Gamma$, $alpha^?$, $Α$)$, $tau_(c)$, $tau'_(c)$) quad #jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau_(f)$, $tau'_(f)$)$),
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$, $#tresl($alpha'^?$, $tau'_(p)$, $tau'_(c)$, $beta'^?$, $tau'_(f)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SubtypeMixed-ReservedLoan-Activate],
-      $#jlftdead($Gamma$, $alpha^?$) quad #jcompat($D$, $tau_(c)$, $tau_(f)$) quad #jforgetmixed($D$, $Delta$, $Gamma$, $G$, $emptyset$, $#llfalse$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$)$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$, $#tmutl($beta^?$, $tau_(f)$)$)$,
+      $#jlftdead($Gamma$, $alpha^?$) quad #jcompat($D$, $tau_(c)$, $tau_(f)$) quad #jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $emptyset$, $#llfalse$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$, $#tmutl($beta^?$, $tau_(f)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SubtypeMixed-ReservedLoan-Dead-Right],
       $#jlftdead($Gamma$, $alpha^?$) quad #jcompat($D$, $tau_(p)$, $tau_(c)$) quad #jcompat($D$, $tau_(c)$, $tau_(f)$)$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tmutl($beta^?$, $tau_(f)$)$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tmutl($beta^?$, $tau_(f)$)$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -5604,85 +5803,109 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [SubtypeMixed-SharedLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha^?$, $beta^?$)$, $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $#fsetinsert($beta^?$, $Α$)$, $tau$, $tau'$)$),
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tshrl($alpha^?$, $tau$)$, $#tshrl($beta^?$, $tau'$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha^?$, $beta^?$)$, $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#fsetinsert($beta^?$, $Α$)$, $tau$, $tau'$)$),
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tshrl($alpha^?$, $tau$)$, $#tshrl($beta^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [SubtypeMixed-SharedLoan-Subsumed],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $beta^? in Α quad #jlftle($Gamma$, $alpha^?$, $beta^?$)$, $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau$, $tau'$)$),
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tshrl($alpha^?$, $tau$)$, $tau'$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $beta^? in Α quad #jlftle($Gamma$, $alpha^?$, $beta^?$)$, $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau$, $tau'$)$),
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tshrl($alpha^?$, $tau$)$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [SubtypeMixed-Box],
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau$, $tau'$)$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tbox($tau$)$, $#tbox($tau'$)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau$, $tau'$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tbox($tau$)$, $#tbox($tau'$)$)$,
     ) $,
     $ #nrule(
       name: [SubtypeMixed-Bot],
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#llfalse$, $tau$) quad #jcompat($D$, $tau_(b)$, $tau$)$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau$, $#tbot($tau_(b)$)$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#llfalse$, $tau$) quad #jcompat($D$, $tau_(b)$, $tau$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau$, $#tbot($tau_(b)$)$)$,
     ) $,
     $ #nrule(
       name: [SubtypeMixed-MutableLoan-Dead-Left],
-      $#jlftdead($Gamma$, $alpha^?$) quad #jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau$, $tau'$)$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tmutl($alpha^?$, $tau$)$, $tau'$)$,
+      $#jlftdead($Gamma$, $alpha^?$) quad #jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau$, $tau'$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tmutl($alpha^?$, $tau$)$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [SubtypeMixed-SharedLoan-Dead-Left],
-      $#jlftdead($Gamma$, $alpha^?$) quad #jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau$, $tau'$)$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tshrl($alpha^?$, $tau$)$, $tau'$)$,
+      $#jlftdead($Gamma$, $alpha^?$) quad #jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau$, $tau'$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tshrl($alpha^?$, $tau$)$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [SubtypeMixed-MutableLoan-Right],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubmixed($D$, $Delta$, $#lkill($Gamma$, $alpha^?$)$, $G$, $Α$, $tau$, $tau'$)$, $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#lltrue$, $tau$)$),
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau$, $#tmutl($alpha^?$, $tau'$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubmixed($D$, $Delta$, $#lkill($Gamma$, $alpha^?$)$, $G$, $epsilon$, $Α$, $tau$, $tau'$)$, $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#lltrue$, $tau$)$),
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau$, $#tmutl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [SubtypeMixed-MutableLoan-Same],
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau$, $tau'$)$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau$, $#tmutl($alpha^?$, $tau'$)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau$, $tau'$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau$, $#tmutl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [SubtypeMixed-SharedLoan-Right],
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $#fsetinsert($alpha^?$, $Α$)$, $tau$, $tau'$)$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau$, $#tshrl($alpha^?$, $tau'$)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#fsetinsert($alpha^?$, $Α$)$, $tau$, $tau'$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau$, $#tshrl($alpha^?$, $tau'$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SubtypeMixed-Tuple],
-      $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall i < #kw("len")\(tau s\), #jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau s_(i)$, $tau s'_(i)$)$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#ttuple($tau s$)$, $#ttuple($tau s'$)$)$,
+      $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall i < #kw("len")\(tau s\), #jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau s_(i)$, $tau s'_(i)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#ttuple($tau s$)$, $#ttuple($tau s'$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SubtypeMixed-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(#ov($alpha'^?$)\) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall i < #kw("len")\(#ov($alpha^?$)\), #vlftcomp($Gamma$, $#dlftvariance($T_(d)$, $i$)$, $#ov($alpha^?$)_(i)$, $#ov($alpha'^?$)_(i)$)$, $forall j < #kw("len")\(tau s\), #vsubmixed($D$, $Delta$, $Gamma$, $G$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$),
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(#ov($alpha'^?$)\) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall i < #kw("len")\(#ov($alpha^?$)\), #vlftcomp($Gamma$, $#dlftvariance($T_(d)$, $i$)$, $#ov($alpha^?$)_(i)$, $#ov($alpha'^?$)_(i)$)$, $forall j < #kw("len")\(tau s\), #vsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$),
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SubtypeMixed-Cons],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad #kw("len")\(upsilon s\) = #kw("len")\(upsilon s'\)$, $forall k < #kw("len")\(upsilon s\), #jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $upsilon s_(k)$, $upsilon s'_(k)$)$),
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$, $#tcons($T$, $n$, $tau s'$, $upsilon s'$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad #kw("len")\(upsilon s\) = #kw("len")\(upsilon s'\)$, $forall k < #kw("len")\(upsilon s\), #jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $upsilon s_(k)$, $upsilon s'_(k)$)$),
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$, $#tcons($T$, $n$, $tau s'$, $upsilon s'$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SubtypeMixed-Cons-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha'^?$)\) = #kw("len")\(T_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad n < #kw("len")\(T_(d)."constructors"\) quad #dfieldtypes($T_(d)$, $n$, $#ov($alpha'^?$)$, $tau s'$) = tau f$, $#kw("len")\(upsilon s\) = #kw("len")\(tau f\) quad forall k < #kw("len")\(upsilon s\), #jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $upsilon s_(k)$, $tau f_(k)$)$),
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha'^?$)\) = #kw("len")\(T_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad n < #kw("len")\(T_(d)."constructors"\) quad #dfieldtypes($T_(d)$, $n$, $#ov($alpha'^?$)$, $tau s'$) = tau f$, $#kw("len")\(upsilon s\) = #kw("len")\(tau f\) quad forall k < #kw("len")\(upsilon s\), #jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $upsilon s_(k)$, $tau f_(k)$)$),
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SubtypeMixed-Adt-Struct],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(T_(d)."lifetimes"\) quad #kw("len")\(T_(d)."constructors"\) = 1 quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad #dfieldtypes($T_(d)$, $0$, $#ov($alpha^?$)$, $tau s$) = tau f$, $#kw("len")\(tau f\) = #kw("len")\(upsilon s\) quad forall k < #kw("len")\(tau f\), #jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau f_(k)$, $upsilon s_(k)$)$),
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $#tcons($T$, $0$, $tau s'$, $upsilon s$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(T_(d)."lifetimes"\) quad #kw("len")\(T_(d)."constructors"\) = 1 quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad #dfieldtypes($T_(d)$, $0$, $#ov($alpha^?$)$, $tau s$) = tau f$, $#kw("len")\(tau f\) = #kw("len")\(upsilon s\) quad forall k < #kw("len")\(tau f\), #jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau f_(k)$, $upsilon s_(k)$)$),
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $#tcons($T$, $0$, $tau s'$, $upsilon s$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SubtypeMixed-FnPtr],
       $#jsubtype($D$, $#tobc($Delta$)$, $#lkillset($Gamma$, $G$)$, $Α$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $#polcirc$, $Α$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [SubtypeMixed-FnPtr-Pos],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $epsilon in #fsetinsert($#polpos($Gamma_(b)$)$, $#fsetsingleton($#polpm($Gamma_(b)$)$)$) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $#pfreshv($n$, $beta s$, $#fsetunion($#fsetunion($#fsetunion($#fsetunion($#plfts($Gamma$)$, $#plfts($Gamma_(b)$)$)$, $G$)$, $#plfts($#tfnptr($n$, $C$, $tau s$, $tau$)$)$)$, $#plfts($#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$)$)$, $#pclosed($#topen($beta s$, $C'$)$) quad #pclosed($#topen($beta s$, $C$)$) quad #lftsatisfies($#lextend($Gamma$, $beta s$, $#topen($beta s$, $C'$)$)$, $#topen($beta s$, $C$)$)$, $forall k < #kw("len")\(tau s\), #jsubmixed($D$, $Delta$, $#lextend($Gamma$, $beta s$, $#topen($beta s$, $C'$)$)$, $G$, $#polneg($Gamma_(b)$)$, $emptyset$, $#topen($beta s$, $tau s'_(k)$)$, $#topen($beta s$, $tau s_(k)$)$)$, $#jsubmixed($D$, $Delta$, $#lextend($Gamma$, $beta s$, $#topen($beta s$, $C'$)$)$, $G$, $#polpos($Gamma_(b)$)$, $emptyset$, $#topen($beta s$, $tau$)$, $#topen($beta s$, $tau'$)$)$),
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [SubtypeMixed-FnPtr-Link],
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $#polneg($Gamma_(b)$)$, $Α$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $#polpm($Gamma_(b)$)$, $Α$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [SubtypeMixed-FnPtr-Neg-Kill],
+      $#jsubtype($D$, $#tobc($Delta$)$, $#lkillset($Gamma$, $G$)$, $Α$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$) quad #pprotected($Gamma_(b)$, $G$, $D$, $Gamma$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $#polneg($Gamma_(b)$)$, $Α$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [SubtypeMixed-FnPtr-Neg-Local],
+      $#jsubtype($D$, $#tobc($Delta$)$, $Gamma$, $Α$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $#polneg($Gamma_(b)$)$, $Α$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -5692,19 +5915,20 @@
     $ #nrule(
       name: [SubtypeMixed-Symbolic-Elim],
       $$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tsymb($s$, $tau_("lit")$)$, $#tlit($tau_("lit")$)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tsymb($s$, $tau_("lit")$)$, $#tlit($tau_("lit")$)$)$,
     ) $,
     $ #nrule(
       name: [SubtypeMixed-SymbolicSubtype],
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tlit($tau_("lit")$)$, $#tlit($tau'_("lit")$)$)$,
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tsymb($s$, $tau_("lit")$)$, $#tsymb($s$, $tau'_("lit")$)$)$,
-    ) $,
-    $ #nrule(
-      name: [SubtypeMixed-IfThenElse],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau_(0)$, $tau'_(0)$)$, $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $tau_(1)$, $tau'_(1)$)$),
-      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#tite($s$, $tau_(0)$, $tau_(1)$)$, $#tite($s$, $tau'_(0)$, $tau'_(1)$)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tlit($tau_("lit")$)$, $#tlit($tau'_("lit")$)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tsymb($s$, $tau_("lit")$)$, $#tsymb($s$, $tau'_("lit")$)$)$,
     ) $,
   )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [SubtypeMixed-IfThenElse],
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau_(0)$, $tau'_(0)$) quad #jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $tau_(1)$, $tau'_(1)$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tite($s$, $tau_(0)$, $tau_(1)$)$, $#tite($s$, $tau'_(0)$, $tau'_(1)$)$)$,
+    ) $)
 ],
   caption: [Mixed subtyping rules],
 )
@@ -5720,49 +5944,56 @@
     $ #nrule(
       name: [ForgettableMixed-Var],
       $#jtyforget($Delta$, $"name"$)$,
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tvar($"name"$)$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tvar($"name"$)$)$,
     ) $,
     $ #nrule(
       name: [ForgettableMixed-Box],
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $#lltrue$, $tau$)$,
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tbox($tau$)$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#lltrue$, $tau$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tbox($tau$)$)$,
     ) $,
     $ #nrule(
       name: [ForgettableMixed-Literal],
       $$,
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tlit($tau_("lit")$)$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tlit($tau_("lit")$)$)$,
     ) $,
     $ #nrule(
       name: [ForgettableMixed-SharedBorrow],
       $$,
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tshrb($beta^?$, $tau$)$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tshrb($beta^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [ForgettableMixed-Bot],
       $$,
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tbot($tau$)$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tbot($tau$)$)$,
     ) $,
     $ #nrule(
       name: [ForgettableMixed-FnPtr],
       $$,
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tfnptr($n$, $C$, $tau s$, $tau$)$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tfnptr($n$, $C$, $tau s$, $tau$)$)$,
     ) $,
-    $ #nrule(
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
       name: [ForgettableMixed-Tuple],
-      $forall i < #kw("len")\(tau s\), #jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $tau s_(i)$)$,
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#ttuple($tau s$)$)$,
-    ) $,
+      $forall i < #kw("len")\(tau s\), #jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $tau s_(i)$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#ttuple($tau s$)$)$,
+    ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
     $ #nrule(
       name: [ForgettableMixed-MutableLoan],
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $tau$) quad "inside" or #jlftdead($Gamma$, $beta^?$)$,
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tmutl($beta^?$, $tau$)$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $tau$) quad "inside" or #jlftdead($Gamma$, $beta^?$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tmutl($beta^?$, $tau$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [ForgettableMixed-SharedLoan],
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $tau$) quad "inside" or (#jlftdead($Gamma$, $beta^?$) or (exists gamma^?, gamma^? in Α and #jlftle($Gamma$, $beta^?$, $gamma^?$)))$,
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tshrl($beta^?$, $tau$)$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $tau$) quad "inside" or (#jlftdead($Gamma$, $beta^?$) or (exists gamma^?, gamma^? in Α and #jlftle($Gamma$, $beta^?$, $gamma^?$)))$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tshrl($beta^?$, $tau$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -5771,25 +6002,38 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [ForgettableMixed-MutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubmixed($D$, $Delta$, $#lkill($Gamma$, $beta^?$)$, $G$, $emptyset$, $tau_(c)$, $tau_(p)$)$, $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $emptyset$, $#lltrue$, $tau_(c)$)$),
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tmutb($beta^?$, $tau_(p)$, $tau_(c)$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubmixed($D$, $Delta$, $#lkill($Gamma$, $beta^?$)$, $G$, $epsilon$, $emptyset$, $tau_(c)$, $tau_(p)$)$, $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $emptyset$, $#lltrue$, $tau_(c)$)$),
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tmutb($beta^?$, $tau_(p)$, $tau_(c)$)$)$,
     ) $,
     $ #nrule(
       name: [ForgettableMixed-ReservedBorrow],
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tmutb($beta^?$, $tau_(f)$, $tau_(p)$)$)$,
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$)$,
-    ) $,
-    $ #nrule(
-      name: [ForgettableMixed-ReservedLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$)$, $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tmutl($beta^?$, $tau_(f)$)$)$),
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tmutb($beta^?$, $tau_(f)$, $tau_(p)$)$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
+      name: [ForgettableMixed-ReservedLoan],
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$) quad #jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tmutl($beta^?$, $tau_(f)$)$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
       name: [ForgettableMixed-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(T_(d)."lifetimes"\) = #kw("len")\(#ov($alpha^?$)\) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau s\)$, $#padtlftforgettable($D$, $Gamma$, $T$, $#ov($alpha^?$)$) quad forall j < #kw("len")\(tau s\), T_(d)."forget"_(j) = #lltrue arrow.r.double #jforgetmixed($D$, $Delta$, $Gamma$, $G$, $emptyset$, $#llfalse$, $tau s_(j)$)$),
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(T_(d)."lifetimes"\) = #kw("len")\(#ov($alpha^?$)\) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau s\)$, $#padtlftforgettable($D$, $Gamma$, $T$, $#ov($alpha^?$)$) quad forall j < #kw("len")\(tau s\), T_(d)."forget"_(j) = #lltrue arrow.r.double #jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $emptyset$, $#llfalse$, $tau s_(j)$)$),
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [ForgettableMixed-Cons],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau s\) quad n < #kw("len")\(T_(d)."constructors"\)$, $#kw("len")\(upsilon s\) = #kw("len")\(#dcons($T_(d)$, $n$)."fields"\) quad forall k < #kw("len")\(upsilon s\), #jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $upsilon s_(k)$)$),
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [ForgettableMixed-Struct],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(T_(d)."lifetimes"\) = #kw("len")\(#ov($alpha^?$)\) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau s\) quad #kw("len")\(T_(d)."constructors"\) = 1$, $#dfieldtypes($T_(d)$, $0$, $#ov($alpha^?$)$, $tau s$) = tau f quad forall k < #kw("len")\(tau f\), #jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $tau f_(k)$)$),
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -5797,24 +6041,14 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [ForgettableMixed-Cons],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau s\)$, $n < #kw("len")\(T_(d)."constructors"\)$, $#kw("len")\(upsilon s\) = #kw("len")\(#dcons($T_(d)$, $n$)."fields"\)$, $forall k < #kw("len")\(upsilon s\), #jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $upsilon s_(k)$)$),
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$)$,
-    ) $,
-    $ #nrule(
-      name: [ForgettableMixed-Struct],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(T_(d)."lifetimes"\) = #kw("len")\(#ov($alpha^?$)\)$, $#kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau s\) quad #kw("len")\(T_(d)."constructors"\) = 1$, $#dfieldtypes($T_(d)$, $0$, $#ov($alpha^?$)$, $tau s$) = tau f$, $forall k < #kw("len")\(tau f\), #jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $tau f_(k)$)$),
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$)$,
-    ) $,
-    $ #nrule(
       name: [ForgettableMixed-Symbolic],
       $$,
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tsymb($s$, $tau_("lit")$)$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tsymb($s$, $tau_("lit")$)$)$,
     ) $,
     $ #nrule(
       name: [ForgettableMixed-IfThenElse],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $tau_(0)$)$, $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $tau_(1)$)$),
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $Α$, $"inside"$, $#tite($s$, $tau_(0)$, $tau_(1)$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $tau_(0)$)$, $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $tau_(1)$)$),
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tite($s$, $tau_(0)$, $tau_(1)$)$)$,
     ) $,
   )
 ],
@@ -5832,24 +6066,24 @@
     $ #nrule(
       name: [SharedSubtypeMixed-Refl],
       $$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau$, $tau$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau$, $tau$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtypeMixed-Trans],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau_(0)$, $tau_(1)$)$, $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau_(1)$, $tau_(2)$)$),
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau_(0)$, $tau_(2)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau_(0)$, $tau_(1)$)$, $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau_(1)$, $tau_(2)$)$),
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau_(0)$, $tau_(2)$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtypeMixed-Literal-Value],
       $$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tlit($#tlit($"lit"$)$)$, $#vtype($"lit"$)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tlit($#tlit($"lit"$)$)$, $#vtype($"lit"$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtypeMixed-MutableBorrow],
-      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau'_(p)$, $tau_(p)$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau_(c)$, $tau'_(c)$)$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$, $#tmutb($beta^?$, $tau'_(p)$, $tau'_(c)$)$)$,
+      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau'_(p)$, $tau_(p)$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau_(c)$, $tau'_(c)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$, $#tmutb($beta^?$, $tau'_(p)$, $tau'_(c)$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -5858,55 +6092,55 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [SharedSubtypeMixed-SharedBorrow],
-      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau$, $tau'$)$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tshrb($alpha^?$, $tau$)$, $#tshrb($beta^?$, $tau'$)$)$,
+      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau$, $tau'$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tshrb($alpha^?$, $tau$)$, $#tshrb($beta^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtypeMixed-MutableLoan],
-      $#jlftle($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau$, $tau'$)$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tmutl($alpha^?$, $tau$)$, $#tmutl($beta^?$, $tau'$)$)$,
+      $#jlftle($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau$, $tau'$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tmutl($alpha^?$, $tau$)$, $#tmutl($beta^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtypeMixed-SharedLoan],
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau$, $tau'$)$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tshrl($alpha^?$, $tau$)$, $#tshrl($beta^?$, $tau'$)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau$, $tau'$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tshrl($alpha^?$, $tau$)$, $#tshrl($beta^?$, $tau'$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtypeMixed-ReservedBorrow],
-      $#jlftle($Gamma$, $alpha^?$, $alpha'^?$) quad #jlftge($Gamma$, $beta^?$, $beta'^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau_(p)$, $tau'_(p)$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau'_(f)$, $tau_(f)$)$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$, $#tresb($alpha'^?$, $tau'_(p)$, $beta'^?$, $tau'_(f)$)$)$,
+      $#jlftle($Gamma$, $alpha^?$, $alpha'^?$) quad #jlftge($Gamma$, $beta^?$, $beta'^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau_(p)$, $tau'_(p)$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau'_(f)$, $tau_(f)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$, $#tresb($alpha'^?$, $tau'_(p)$, $beta'^?$, $tau'_(f)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtypeMixed-ReservedBorrow-Activate],
       $#jlftdead($Gamma$, $alpha^?$)$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$, $#tmutb($beta^?$, $tau_(f)$, $tau_(p)$)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$, $#tmutb($beta^?$, $tau_(f)$, $tau_(p)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtypeMixed-ReservedBorrow-Right],
       $$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tmutb($beta^?$, $tau_(f)$, $tau_(p)$)$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tmutb($beta^?$, $tau_(f)$, $tau_(p)$)$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtypeMixed-ReservedLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($Gamma$, $alpha^?$, $alpha'^?$) quad #jlftle($Gamma$, $beta^?$, $beta'^?$) quad #jcompat($D$, $tau_(p)$, $tau'_(p)$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau_(c)$, $tau'_(c)$)$, $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau_(f)$, $tau'_(f)$)$),
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$, $#tresl($alpha'^?$, $tau'_(p)$, $tau'_(c)$, $beta'^?$, $tau'_(f)$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($Gamma$, $alpha^?$, $alpha'^?$) quad #jlftle($Gamma$, $beta^?$, $beta'^?$) quad #jcompat($D$, $tau_(p)$, $tau'_(p)$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau_(c)$, $tau'_(c)$)$, $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau_(f)$, $tau'_(f)$)$),
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$, $#tresl($alpha'^?$, $tau'_(p)$, $tau'_(c)$, $beta'^?$, $tau'_(f)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtypeMixed-ReservedLoan-Activate],
       $#jlftdead($Gamma$, $alpha^?$) quad #jcompat($D$, $tau_(p)$, $tau_(c)$) quad #jcompat($D$, $tau_(c)$, $tau_(f)$)$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$, $#tmutl($beta^?$, $tau_(f)$)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$, $#tmutl($beta^?$, $tau_(f)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtypeMixed-ReservedLoan-Dead-Right],
       $#jlftdead($Gamma$, $alpha^?$) quad #jcompat($D$, $tau_(p)$, $tau_(c)$) quad #jcompat($D$, $tau_(c)$, $tau_(f)$)$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tmutl($beta^?$, $tau_(f)$)$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tmutl($beta^?$, $tau_(f)$)$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -5915,70 +6149,94 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [SharedSubtypeMixed-Box],
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau$, $tau'$)$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tbox($tau$)$, $#tbox($tau'$)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau$, $tau'$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tbox($tau$)$, $#tbox($tau'$)$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtypeMixed-Bot],
       $#jcompat($D$, $tau$, $tau_(p)$)$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau$, $#tbot($tau_(p)$)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau$, $#tbot($tau_(p)$)$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtypeMixed-MutableLoan-Dead-Left],
-      $#jlftdead($Gamma$, $alpha^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau$, $tau'$)$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tmutl($alpha^?$, $tau$)$, $tau'$)$,
+      $#jlftdead($Gamma$, $alpha^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau$, $tau'$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tmutl($alpha^?$, $tau$)$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtypeMixed-SharedLoan-Left],
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau$, $tau'$)$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tshrl($alpha^?$, $tau$)$, $tau'$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau$, $tau'$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tshrl($alpha^?$, $tau$)$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtypeMixed-MutableLoan-Right],
-      $#jssubmixed($D$, $Delta$, $#lkill($Gamma$, $alpha^?$)$, $G$, $tau$, $tau'$)$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau$, $#tmutl($alpha^?$, $tau'$)$)$,
+      $#jssubmixed($D$, $Delta$, $#lkill($Gamma$, $alpha^?$)$, $G$, $epsilon$, $tau$, $tau'$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau$, $#tmutl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtypeMixed-SharedLoan-Right],
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau$, $tau'$)$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau$, $#tshrl($alpha^?$, $tau'$)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau$, $tau'$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau$, $#tshrl($alpha^?$, $tau'$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtypeMixed-Tuple],
-      $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall i < #kw("len")\(tau s\), #jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau s_(i)$, $tau s'_(i)$)$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#ttuple($tau s$)$, $#ttuple($tau s'$)$)$,
+      $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall i < #kw("len")\(tau s\), #jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau s_(i)$, $tau s'_(i)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#ttuple($tau s$)$, $#ttuple($tau s'$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtypeMixed-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(#ov($alpha'^?$)\) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall i < #kw("len")\(#ov($alpha^?$)\), #vlftcomp($Gamma$, $#dlftvariance($T_(d)$, $i$)$, $#ov($alpha^?$)_(i)$, $#ov($alpha'^?$)_(i)$)$, $forall j < #kw("len")\(tau s\), #vssubmixed($D$, $Delta$, $Gamma$, $G$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$),
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(#ov($alpha'^?$)\) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall i < #kw("len")\(#ov($alpha^?$)\), #vlftcomp($Gamma$, $#dlftvariance($T_(d)$, $i$)$, $#ov($alpha^?$)_(i)$, $#ov($alpha'^?$)_(i)$)$, $forall j < #kw("len")\(tau s\), #vssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$),
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtypeMixed-Cons],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad #kw("len")\(upsilon s\) = #kw("len")\(upsilon s'\)$, $forall k < #kw("len")\(upsilon s\), #jssubmixed($D$, $Delta$, $Gamma$, $G$, $upsilon s_(k)$, $upsilon s'_(k)$)$),
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$, $#tcons($T$, $n$, $tau s'$, $upsilon s'$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad #kw("len")\(upsilon s\) = #kw("len")\(upsilon s'\)$, $forall k < #kw("len")\(upsilon s\), #jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $upsilon s_(k)$, $upsilon s'_(k)$)$),
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$, $#tcons($T$, $n$, $tau s'$, $upsilon s'$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtypeMixed-Cons-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha'^?$)\) = #kw("len")\(T_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad n < #kw("len")\(T_(d)."constructors"\) quad #dfieldtypes($T_(d)$, $n$, $#ov($alpha'^?$)$, $tau s'$) = tau f$, $#kw("len")\(upsilon s\) = #kw("len")\(tau f\) quad forall k < #kw("len")\(upsilon s\), #jssubmixed($D$, $Delta$, $Gamma$, $G$, $upsilon s_(k)$, $tau f_(k)$)$),
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha'^?$)\) = #kw("len")\(T_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad n < #kw("len")\(T_(d)."constructors"\) quad #dfieldtypes($T_(d)$, $n$, $#ov($alpha'^?$)$, $tau s'$) = tau f$, $#kw("len")\(upsilon s\) = #kw("len")\(tau f\) quad forall k < #kw("len")\(upsilon s\), #jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $upsilon s_(k)$, $tau f_(k)$)$),
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtypeMixed-Adt-Struct],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(T_(d)."lifetimes"\) quad #kw("len")\(T_(d)."constructors"\) = 1 quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad #dfieldtypes($T_(d)$, $0$, $#ov($alpha^?$)$, $tau s$) = tau f$, $#kw("len")\(tau f\) = #kw("len")\(upsilon s\) quad forall k < #kw("len")\(tau f\), #jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau f_(k)$, $upsilon s_(k)$)$),
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $#tcons($T$, $0$, $tau s'$, $upsilon s$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(T_(d)."lifetimes"\) quad #kw("len")\(T_(d)."constructors"\) = 1 quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad #dfieldtypes($T_(d)$, $0$, $#ov($alpha^?$)$, $tau s$) = tau f$, $#kw("len")\(tau f\) = #kw("len")\(upsilon s\) quad forall k < #kw("len")\(tau f\), #jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau f_(k)$, $upsilon s_(k)$)$),
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $#tcons($T$, $0$, $tau s'$, $upsilon s$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtypeMixed-FnPtr],
       $#jssubtype($D$, $#tobc($Delta$)$, $#lkillset($Gamma$, $G$)$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#polcirc$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [SharedSubtypeMixed-FnPtr-Pos],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $epsilon in #fsetinsert($#polpos($Gamma_(b)$)$, $#fsetsingleton($#polpm($Gamma_(b)$)$)$) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $#pfreshv($n$, $beta s$, $#fsetunion($#fsetunion($#fsetunion($#fsetunion($#plfts($Gamma$)$, $#plfts($Gamma_(b)$)$)$, $G$)$, $#plfts($#tfnptr($n$, $C$, $tau s$, $tau$)$)$)$, $#plfts($#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$)$)$, $#pclosed($#topen($beta s$, $C'$)$) quad #pclosed($#topen($beta s$, $C$)$) quad #lftsatisfies($#lextend($Gamma$, $beta s$, $#topen($beta s$, $C'$)$)$, $#topen($beta s$, $C$)$)$, $forall k < #kw("len")\(tau s\), #jssubmixed($D$, $Delta$, $#lextend($Gamma$, $beta s$, $#topen($beta s$, $C'$)$)$, $G$, $#polneg($Gamma_(b)$)$, $#topen($beta s$, $tau s'_(k)$)$, $#topen($beta s$, $tau s_(k)$)$)$, $#jssubmixed($D$, $Delta$, $#lextend($Gamma$, $beta s$, $#topen($beta s$, $C'$)$)$, $G$, $#polpos($Gamma_(b)$)$, $#topen($beta s$, $tau$)$, $#topen($beta s$, $tau'$)$)$),
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [SharedSubtypeMixed-FnPtr-Link],
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#polneg($Gamma_(b)$)$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#polpm($Gamma_(b)$)$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [SharedSubtypeMixed-FnPtr-Neg-Kill],
+      $#jssubtype($D$, $#tobc($Delta$)$, $#lkillset($Gamma$, $G$)$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$) quad #pprotected($Gamma_(b)$, $G$, $D$, $Gamma$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#polneg($Gamma_(b)$)$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [SharedSubtypeMixed-FnPtr-Neg-Local],
+      $#jssubtype($D$, $#tobc($Delta$)$, $Gamma$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#polneg($Gamma_(b)$)$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -5988,17 +6246,17 @@
     $ #nrule(
       name: [SharedSubtypeMixed-Symbolic-Elim],
       $$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tsymb($s$, $tau_("lit")$)$, $#tlit($tau_("lit")$)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tsymb($s$, $tau_("lit")$)$, $#tlit($tau_("lit")$)$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtypeMixed-SymbolicSubtype],
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tlit($tau_("lit")$)$, $#tlit($tau'_("lit")$)$)$,
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tsymb($s$, $tau_("lit")$)$, $#tsymb($s$, $tau'_("lit")$)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tlit($tau_("lit")$)$, $#tlit($tau'_("lit")$)$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tsymb($s$, $tau_("lit")$)$, $#tsymb($s$, $tau'_("lit")$)$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtypeMixed-IfThenElse],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau_(0)$, $tau'_(0)$)$, $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $tau_(1)$, $tau'_(1)$)$),
-      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#tite($s$, $tau_(0)$, $tau_(1)$)$, $#tite($s$, $tau'_(0)$, $tau'_(1)$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau_(0)$, $tau'_(0)$)$, $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $tau_(1)$, $tau'_(1)$)$),
+      $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tite($s$, $tau_(0)$, $tau_(1)$)$, $#tite($s$, $tau'_(0)$, $tau'_(1)$)$)$,
     ) $,
   )
 ],

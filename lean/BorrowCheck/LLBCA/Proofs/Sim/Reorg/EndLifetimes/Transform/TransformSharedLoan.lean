@@ -34,11 +34,12 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) :
-    ∀ {Γ' : LLBCA.LftCtx} {τ : BC.Value},
+    ∀ {Γ_b Γ' : LLBCA.LftCtx} {τ : BC.Value},
       LftCtx.ViewLe Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α source) τ →
-      SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α target) τ := by
-  intro Γ' τ hΓΓ' hview
+      SharedSubtypeVTP Γ_b D Δ Γ' (.shrLoan vis ℓ α source) τ →
+      (hb : LftCtx.BaseLe Γ Γ_b := by first | assumption | exact LftCtx.BaseLe.refl _) →
+      SharedSubtypeVTP Γ_b D Δ Γ' (.shrLoan vis ℓ α target) τ := by
+  intro Γ_b Γ' τ hΓΓ' hview hb
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.shrLoan vis ℓ α source) σ →
       CompatType D (Value.shrLoan vis ℓ α target) σ := by
@@ -122,7 +123,7 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
   | cyclicMutLoan hv hmem hshared => cases hv
   | botEnter hv hinner => cases hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
-termination_by Γ' τ _ _ => sizeOf τ
+termination_by _ Γ' τ _ _ _ => sizeOf τ
 
 theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -146,7 +147,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
       | true =>
           simpa only [Value.toBC] using
             BC.Subtype.shrLoan rfl rfl (.refl rfl) hb.of_empty_alpha
-    sharedView := h.shrLoan_sharedView hD vis ℓ α
+    sharedView := fun hΓ hv hb => h.shrLoan_sharedView hD vis ℓ α hΓ hv hb
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_

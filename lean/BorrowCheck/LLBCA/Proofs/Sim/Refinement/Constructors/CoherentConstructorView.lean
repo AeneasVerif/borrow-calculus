@@ -97,10 +97,10 @@ theorem SharedSubtypeMixed.coherent_cons_viewRec
     (hD : D.WellFormed) (hw : source.WellFormedL D Δ.toBC) (hcl : source.Closed)
     (hl : source.AllValidLifetimes Γ.toLftCtx) (hco : AccessCoherentMixed D Δ Γ G source)
     (htl : (BC.Value.cons T n args fields).AllValidLifetimes Γ.toLftCtx)
-    (hs : SharedSubtypeMixed D Δ Γ G source (.cons T n args fields)) :
+    (hs : SharedSubtypeMixed D Δ Γ G .circ source (.cons T n args fields)) :
     ∃ sourceArgs sourceFields,
-      SharedSubtypeMixed D Δ Γ G source (.cons T n sourceArgs sourceFields) ∧
-      SharedSubtypeMixed D Δ Γ G (.cons T n sourceArgs sourceFields) source ∧
+      SharedSubtypeMixed D Δ Γ G .circ source (.cons T n sourceArgs sourceFields) ∧
+      SharedSubtypeMixed D Δ Γ G .circ (.cons T n sourceArgs sourceFields) source ∧
       (BC.Value.cons T n sourceArgs sourceFields).AllValidLifetimes Γ.toLftCtx := by
   classical
   by_cases hm : ∃ α c, source = .mutLoan α c
@@ -108,10 +108,10 @@ theorem SharedSubtypeMixed.coherent_cons_viewRec
     have hd := hs.constructor_mutLoan_dead rfl htl trivial
     obtain ⟨a, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hcl.1
     rw [BC.LftVar.toFree?_monadLift] at hd
-    have hi : SharedSubtypeMixed D Δ Γ G c
+    have hi : SharedSubtypeMixed D Δ Γ G .circ c
         (.mutLoan (a >>= fun x => pure (BC.LftVar.free x)) c) :=
       .mutLoanRight rfl rfl (.refl rfl)
-    have he : SharedSubtypeMixed D Δ Γ G
+    have he : SharedSubtypeMixed D Δ Γ G .circ
         (.mutLoan (a >>= fun x => pure (BC.LftVar.free x)) c) c :=
       .mutLoanDeadLeft rfl rfl hd (.refl rfl)
     obtain ⟨as, fs, hf, hb, hl⟩ := coherent_cons_viewRec hD
@@ -121,10 +121,10 @@ theorem SharedSubtypeMixed.coherent_cons_viewRec
   by_cases hsl : ∃ α c, source = .shrLoan α c
   · obtain ⟨α, c, rfl⟩ := hsl
     obtain ⟨a, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hcl.1
-    have hi : SharedSubtypeMixed D Δ Γ G c
+    have hi : SharedSubtypeMixed D Δ Γ G .circ c
         (.shrLoan (a >>= fun x => pure (BC.LftVar.free x)) c) :=
       .shrLoanRight rfl rfl (.refl rfl)
-    have he : SharedSubtypeMixed D Δ Γ G
+    have he : SharedSubtypeMixed D Δ Γ G .circ
         (.shrLoan (a >>= fun x => pure (BC.LftVar.free x)) c) c :=
       .shrLoanLeft rfl rfl (.refl rfl)
     obtain ⟨as, fs, hf, hb, hl⟩ := coherent_cons_viewRec hD
@@ -140,10 +140,10 @@ theorem SharedSubtypeMixed.coherent_cons_viewRec
     | none =>
         have hh := BC.Value.WellFormedL.resLoan_iff.mp hw
         obtain rfl := hco.resLoan_empty_observer_var hl hcl.1
-        have he : SharedSubtypeMixed D Δ Γ G (.resLoan none p c none f) f :=
+        have he : SharedSubtypeMixed D Δ Γ G .circ (.resLoan none p c none f) f :=
           .of_bc ((BC.InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
             (.refl rfl)).toSharedRec hw)
-        have hi : SharedSubtypeMixed D Δ Γ G f (.resLoan none p c none f) :=
+        have hi : SharedSubtypeMixed D Δ Γ G .circ f (.resLoan none p c none f) :=
           .transRule (.mutLoanRight (α := none) rfl rfl (.refl rfl))
             (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1
               (hh.1.symm.trans hh.2.1))
@@ -159,7 +159,7 @@ theorem SharedSubtypeMixed.coherent_cons_viewRec
       obtain ⟨⟨Td', hd, hα, hτ⟩, hts⟩ := BC.Value.WellFormedL.adt_iff.mp hw
       cases hT.unique hd
       simpa only [List.length_map] using hα.symm
-    have forward : SharedSubtypeMixed D Δ Γ G (.adt U (as.map BC.LftVar.ofOpt) ts)
+    have forward : SharedSubtypeMixed D Δ Γ G .circ (.adt U (as.map BC.LftVar.ofOpt) ts)
         (.cons U 0 ts (Td.fieldTypes 0 as ts)) :=
       .adtStruct rfl rfl hT hlen hone rfl (fun _ _ => .refl rfl) rfl rfl (fun _ _ => .refl rfl)
     obtain ⟨backward, -, hvalid⟩ :=

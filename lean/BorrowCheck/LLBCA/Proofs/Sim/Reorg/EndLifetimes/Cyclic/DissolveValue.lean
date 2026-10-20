@@ -683,10 +683,11 @@ structure Value.DissolveResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftC
   subtypeBack : BC.Subtype D Δ.toBC Γ Α
     (Value.dissolveAt ℓ₀ v_f source).toBC source.toBC
   shape : (Value.dissolveAt ℓ₀ v_f source).toBC.shape = source.toBC.shape
-  sharedView : ∀ {Γ' : LftCtx} {τ : BC.Value},
+  sharedView : ∀ {Γ_b Γ' : LftCtx} {τ : BC.Value},
     LftCtx.ViewLe Γ Γ' →
-    SharedSubtypeVT D Δ Γ' source τ →
-    SharedSubtypeVT D Δ Γ' (Value.dissolveAt ℓ₀ v_f source) τ
+    SharedSubtypeVTP Γ_b D Δ Γ' source τ →
+    (hb : LftCtx.BaseLe Γ Γ_b := by first | assumption | exact LftCtx.BaseLe.refl _) →
+    SharedSubtypeVTP Γ_b D Δ Γ' (Value.dissolveAt ℓ₀ v_f source) τ
 
 private theorem Values.wellFormed_of_get {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool}
     {vs : List Value}
@@ -856,8 +857,8 @@ private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
 private theorem ForgettableMixed.mutLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool}
     {β : Option Lifetime} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G Α inside (.mutLoan β τ)) :
-    ForgettableMixed D Δ Γ G Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
+    (h : ForgettableMixed D Δ Γ G .circ Α inside (.mutLoan β τ)) :
+    ForgettableMixed D Δ Γ G .circ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
   cases h with
   | mutLoan htarget hinner hallow =>
       injection htarget with hβ hτ
@@ -1394,10 +1395,10 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
             hinnerWf
             (fun hread => hunique (.virtualMutLoan rfl rfl hread)) rfl hval.2.2.1
           have htyped' :
-              HasTypeGhost D Δ (Γ.kill (some α₀)) Α
+              HasTypeGhostPol D Δ (Γ.kill (some α₀)) (.pm Γ) Α
                 (Value.dissolveAt ℓ₀ v_f inner) τ'_f :=
             SubtypeMixed.transRule
-              (SubtypeMixed.of_bc_le hinner.2 (BC.MLe.kill_self (G := Γ.ghosts) Γ _).1) hwf.2.2.1
+              (SubtypeMixed.of_bc_le_pm hinner.2 (BC.MLe.kill_self (G := Γ.ghosts) Γ _).1) hwf.2.2.1
           have hforget :
               Forgettable D Δ Γ ∅ true (Value.dissolveAt ℓ₀ v_f inner) :=
             ihf (sizeOf inner) (by simp at hsize ⊢; omega)
@@ -1601,7 +1602,7 @@ is a *function* of the source, so a single induction reaches every constructor.
 The only case with real content is the dissolved cyclic mutable loan, and it is
 the transposition of `Value.returnMutLoan_sharedView`
 (`TransformGiveBackShared.lean`): the shared view was taken at some stored
-future view `τ_view`, and `SharedSubtypeVT.chain_from_stored_view` climbs the
+future view `τ_view`, and `SharedSubtypeVTP.chain_from_stored_view` climbs the
 subtyped chain of `ReorgEnd-CyclicMutableBorrow`'s fifth premise from there to
 the restored value. -/
 
@@ -1609,13 +1610,13 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
     {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
     (hD : D.WellFormed)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l allowDead) :
-    ∀ {Γ' : LftCtx} {v : Value} {τ : BC.Value},
-      SharedSubtypeVT D Δ Γ' v τ →
+    ∀ {Γ_b Γ' : LftCtx} {v : Value} {τ : BC.Value}, LftCtx.BaseLe Γ Γ_b →
+      SharedSubtypeVTP Γ_b D Δ Γ' v τ →
       LftCtx.ViewLe Γ Γ' →
       (∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true ∧
         Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α v) →
-      SharedSubtypeVT D Δ Γ' (Value.dissolveAt ℓ₀ v_f v) τ := by
-  intro Γ' v τ hview
+      SharedSubtypeVTP Γ_b D Δ Γ' (Value.dissolveAt ℓ₀ v_f v) τ := by
+  intro Γ_b Γ' v τ hb hview
   induction hview with
   | resLoanDeadRight ht hd hp hf hi ih =>
       intro hΓ hsource
@@ -1737,20 +1738,19 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
         have hret : ∀ β ∈ Α_l, BC.LftDead Γ β ∨ ∃ γ ∈ Α_r ∪ Α_l, BC.LftLe Γ β γ :=
           fun β hβ => Or.inr ⟨β, Finset.mem_union_right _ hβ, BC.LftLe.refl rfl⟩
         have hsharedInner :=
-          SharedSubtypeVT.chain_from_stored_view_retarget hD
+          SharedSubtypeVTP.chain_from_stored_view_retarget hD
             hlen hfirst hlast hsubs htos
             (fun i hi hwfi hviewi =>
               hviewi.subtype_of_le_retarget hD hΓΓ'.le (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _)
-                hΓΓ'.le hΓΓ'.ghost hret hwfi (hsubs i hi))
-            (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) hret
+                (TransSub.refl _ _) (fun _ h => h) hΓΓ'.le hΓΓ'.ghost hΓΓ'.ghostsSub hb.le hb.ghost hb.transSub hb.ghostsSup hret hwfi (hsubs i hi))
+            (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) (TransSub.refl _ _) (fun _ h => h) hret
             (hretained.mono_alpha Finset.subset_union_left) hmem
             (fun hwfw htoView => by
               have hexact := hwfw.shared_toBC hD
               rw [htoView] at hexact
-              exact SharedSubtypeVT.transGhost hD hwfw
+              exact SharedSubtypeVTP.transGhost hD hwfw
                 (.mutLoanRight rfl
-                  (hexact.mono (hΓΓ'.trans (LftCtx.ViewLe.kill_self _ _)).le
-                    (hΓΓ'.trans (LftCtx.ViewLe.kill_self _ _)).ghost))
+                  (SharedSubtypeVT.toView (hΓΓ'.trans (LftCtx.ViewLe.kill_self _ _)) hb hexact))
                 hshared)
         split
         · exact .fakeMutLoanSkip rfl hsharedInner
@@ -1887,8 +1887,8 @@ theorem Value.dissolveAt_result {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.Lf
   { wellFormed := hback.1
     subtypeBack := hback.2
     shape := (hback.2.toCompatRec hD hback.1.toBC hback.1.toBC_closed).toShape
-    sharedView := fun hΓΓ' hview =>
-      Value.dissolveAt_sharedView hD hdata hview hΓΓ'
+    sharedView := fun hΓΓ' hview hb =>
+      Value.dissolveAt_sharedView hD hdata hb hview hΓΓ'
         ⟨Α, hwf.to_allowDead, hunique⟩ }
 
 end BorrowCheck.LLBCA

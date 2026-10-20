@@ -419,7 +419,7 @@ lifetimes which are frozen in $Gamma$. At the entry of a function body, the froz
 lifetimes are exactly the lifetime parameters of its signature, and the body may not
 assume any constraints between them beyond what the signature implies.
 Note that we used to check that no extra constraints had been added only when
-reaching a #return, but this is unsound in the presence of function pointers.
+reaching a #ereturn, but this is unsound in the presence of function pointers.
 See counter-example below.
 
 #info[

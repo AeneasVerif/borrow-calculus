@@ -55,11 +55,11 @@ private theorem not_mem_allLifetimes_swap {α α' : BC.Lifetime} {τ : BC.Value}
     lifetimes of the endpoints. -/
 theorem SubtypeMixed.addLive_lft {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {G G' : Finset BC.Lifetime} {Α : BC.LftSet} {τ₀ τ₁ : BC.Value}
-    {α : BC.Lifetime} (h : SubtypeMixed D Δ Γ G Α τ₀ τ₁)
+    {α : BC.Lifetime} (h : SubtypeMixed D Δ Γ G .circ Α τ₀ τ₁)
     (hΓ' : Γ'.toLftCtx = Γ.toLftCtx.addLive α) (hG : G ⊆ G') (hα : α ∉ Γ.toLftCtx.lifetimes)
     (hαG : α ∉ G) (hα₀ : α ∉ τ₀.lifetimes) (hα₁ : α ∉ τ₁.lifetimes) (hαA : α ∉ Α.lifetimes)
     (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) :
-    SubtypeMixed D Δ Γ' G' Α τ₀ τ₁ := by
+    SubtypeMixed D Δ Γ' G' .circ Α τ₀ τ₁ := by
   have hw₁ : τ₁.WellFormedL D Δ.toBC := (h.wellFormedL_iff hD hc₀).mp hw₀
   have hc₁ : τ₁.Closed := (h.closed_iff hD).mp hc₀
   obtain ⟨βs, hlen, -, hfr⟩ := BC.Lifetime.exists_fresh_list
@@ -118,11 +118,11 @@ theorem SubtypeMixed.addLive_lft {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVa
 /-- **`Reorg-FreshLifetime` for `⊢_G^inside ≤ ⊥`** (as `SubtypeMixed.addLive_lft`). -/
 theorem ForgettableMixed.addLive_lft {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {G G' : Finset BC.Lifetime} {Α : BC.LftSet} {inside : Bool} {τ₀ : BC.Value}
-    {α : BC.Lifetime} (h : ForgettableMixed D Δ Γ G Α inside τ₀)
+    {α : BC.Lifetime} (h : ForgettableMixed D Δ Γ G .circ Α inside τ₀)
     (hΓ' : Γ'.toLftCtx = Γ.toLftCtx.addLive α) (hG : G ⊆ G') (hα : α ∉ Γ.toLftCtx.lifetimes)
     (hαG : α ∉ G) (hα₀ : α ∉ τ₀.lifetimes) (hαA : α ∉ Α.lifetimes)
     (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) :
-    ForgettableMixed D Δ Γ' G' Α inside τ₀ := by
+    ForgettableMixed D Δ Γ' G' .circ Α inside τ₀ := by
   obtain ⟨βs, hlen, -, hfr⟩ := BC.Lifetime.exists_fresh_list
     (Γ.toLftCtx.lifetimes ∪ τ₀.allLifetimes ∪ Α.lifetimes ∪ G ∪ {α}) 1
   obtain ⟨α', hβs⟩ : ∃ α', βs = [α'] := by
@@ -174,11 +174,11 @@ theorem ForgettableMixed.addLive_lft {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : 
 /-- **`Reorg-FreshLifetime` for `⊢_G ≤&`** (as `SubtypeMixed.addLive_lft`). -/
 theorem SharedSubtypeMixed.addLive_lft {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {G G' : Finset BC.Lifetime} {τ₀ τ₁ : BC.Value}
-    {α : BC.Lifetime} (h : SharedSubtypeMixed D Δ Γ G τ₀ τ₁)
+    {α : BC.Lifetime} (h : SharedSubtypeMixed D Δ Γ G .circ τ₀ τ₁)
     (hΓ' : Γ'.toLftCtx = Γ.toLftCtx.addLive α) (hG : G ⊆ G') (hα : α ∉ Γ.toLftCtx.lifetimes)
     (hαG : α ∉ G) (hα₀ : α ∉ τ₀.lifetimes) (hα₁ : α ∉ τ₁.lifetimes)
     (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) :
-    SharedSubtypeMixed D Δ Γ' G' τ₀ τ₁ := by
+    SharedSubtypeMixed D Δ Γ' G' .circ τ₀ τ₁ := by
   have hw₁ : τ₁.WellFormedL D Δ.toBC := (h.wellFormedL_iff hD hc₀).mp hw₀
   have hc₁ : τ₁.Closed := (h.closed_iff hD).mp hc₀
   obtain ⟨βs, hlen, -, hfr⟩ := BC.Lifetime.exists_fresh_list

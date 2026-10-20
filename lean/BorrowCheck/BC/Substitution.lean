@@ -177,6 +177,85 @@ def Value.mapOptLifetimesNoLayout (g : Option Lifetime → Option Lifetime) : Va
   | .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (τ₀.mapOptLifetimesNoLayout g) (τ₁.mapOptLifetimesNoLayout g)
 
+/-- Two optional lifetimes of types related by `R` on optional free lifetimes: two optional
+    free lifetimes related by `R`, or the same bound lifetime. -/
+inductive LftVar.Rel (R : Option Lifetime → Option Lifetime → Prop) :
+    Option LftVar → Option LftVar → Prop
+  | free {α α' : Option LftVar} (x x' : Option Lifetime) :
+      α = LftVar.ofOpt x → α' = LftVar.ofOpt x' → R x x' → LftVar.Rel R α α'
+  | bound {α α' : Option LftVar} (b : BoundLft) :
+      α = some (.bound b) → α' = some (.bound b) → LftVar.Rel R α α'
+
+/-- Two lists of function-pointer constraints related occurrence by occurrence by `R`. -/
+def LftVarConstraint.Rel (R : Option Lifetime → Option Lifetime → Prop)
+    (C C' : List LftVarConstraint) : Prop :=
+  ∃ hlen : C.length = C'.length, ∀ i (hi : i < C.length),
+    LftVar.Rel R C[i].shorter (C'[i]'(hlen ▸ hi)).shorter ∧
+      LftVar.Rel R C[i].longer (C'[i]'(hlen ▸ hi)).longer
+
+/-- `τ` and `τ'` have the same structure, and any two corresponding occurrences of optional
+    free lifetimes (layout annotations and constraints of function pointers included) are
+    related by `R`, independently at each occurrence; bound lifetimes are equal. -/
+inductive Value.LftRel (R : Option Lifetime → Option Lifetime → Prop) : Value → Value → Prop
+  | lit {τ τ' : Value} (l : Literal.Ty) : τ = .lit l → τ' = .lit l → Value.LftRel R τ τ'
+  | var {τ τ' : Value} (a : String) : τ = .var a → τ' = .var a → Value.LftRel R τ τ'
+  | tuple {τ τ' : Value} {τs τs' : List Value} :
+      τ = .tuple τs → τ' = .tuple τs' →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length), Value.LftRel R τs[i] (τs'[i]'(hlen ▸ hi))) →
+      Value.LftRel R τ τ'
+  | mutBorrow {τ τ' : Value} {α α' : Option LftVar} {τ_p τ_c τ'_p τ'_c : Value} :
+      τ = .mutBorrow α τ_p τ_c → τ' = .mutBorrow α' τ'_p τ'_c →
+      LftVar.Rel R α α' → Value.LftRel R τ_p τ'_p → Value.LftRel R τ_c τ'_c →
+      Value.LftRel R τ τ'
+  | shrBorrow {τ τ' : Value} {α α' : Option LftVar} {τ₀ τ'₀ : Value} :
+      τ = .shrBorrow α τ₀ → τ' = .shrBorrow α' τ'₀ →
+      LftVar.Rel R α α' → Value.LftRel R τ₀ τ'₀ → Value.LftRel R τ τ'
+  | mutLoan {τ τ' : Value} {α α' : Option LftVar} {τ₀ τ'₀ : Value} :
+      τ = .mutLoan α τ₀ → τ' = .mutLoan α' τ'₀ →
+      LftVar.Rel R α α' → Value.LftRel R τ₀ τ'₀ → Value.LftRel R τ τ'
+  | shrLoan {τ τ' : Value} {α α' : Option LftVar} {τ₀ τ'₀ : Value} :
+      τ = .shrLoan α τ₀ → τ' = .shrLoan α' τ'₀ →
+      LftVar.Rel R α α' → Value.LftRel R τ₀ τ'₀ → Value.LftRel R τ τ'
+  | resBorrow {τ τ' : Value} {α α' β β' : Option LftVar} {τ_p τ_f τ'_p τ'_f : Value} :
+      τ = .resBorrow α τ_p β τ_f → τ' = .resBorrow α' τ'_p β' τ'_f →
+      LftVar.Rel R α α' → Value.LftRel R τ_p τ'_p → LftVar.Rel R β β' →
+      Value.LftRel R τ_f τ'_f → Value.LftRel R τ τ'
+  | resLoan {τ τ' : Value} {α α' β β' : Option LftVar} {τ_p τ_c τ_f τ'_p τ'_c τ'_f : Value} :
+      τ = .resLoan α τ_p τ_c β τ_f → τ' = .resLoan α' τ'_p τ'_c β' τ'_f →
+      LftVar.Rel R α α' → Value.LftRel R τ_p τ'_p → Value.LftRel R τ_c τ'_c →
+      LftVar.Rel R β β' → Value.LftRel R τ_f τ'_f → Value.LftRel R τ τ'
+  | box {τ τ' τ₀ τ'₀ : Value} :
+      τ = .box τ₀ → τ' = .box τ'₀ → Value.LftRel R τ₀ τ'₀ → Value.LftRel R τ τ'
+  | adt {τ τ' : Value} {T : String} {αs αs' : List (Option LftVar)} {τs τs' : List Value} :
+      τ = .adt T αs τs → τ' = .adt T αs' τs' →
+      (hlenα : αs.length = αs'.length) →
+      (∀ i (hi : i < αs.length), LftVar.Rel R αs[i] (αs'[i]'(hlenα ▸ hi))) →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length), Value.LftRel R τs[i] (τs'[i]'(hlen ▸ hi))) →
+      Value.LftRel R τ τ'
+  | cons {τ τ' : Value} {T : String} {n : Nat} {τs τs' υs υs' : List Value} :
+      τ = .cons T n τs υs → τ' = .cons T n τs' υs' →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length), Value.LftRel R τs[i] (τs'[i]'(hlen ▸ hi))) →
+      (hlenυ : υs.length = υs'.length) →
+      (∀ i (hi : i < υs.length), Value.LftRel R υs[i] (υs'[i]'(hlenυ ▸ hi))) →
+      Value.LftRel R τ τ'
+  | bot {τ τ' τ₀ τ'₀ : Value} :
+      τ = .bot τ₀ → τ' = .bot τ'₀ → Value.LftRel R τ₀ τ'₀ → Value.LftRel R τ τ'
+  | fnPtr {τ τ' : Value} {n : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value}
+      {τ_o τ'_o : Value} :
+      τ = .fnPtr n C τs τ_o → τ' = .fnPtr n C' τs' τ'_o →
+      LftVarConstraint.Rel R C C' →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length), Value.LftRel R τs[i] (τs'[i]'(hlen ▸ hi))) →
+      Value.LftRel R τ_o τ'_o → Value.LftRel R τ τ'
+  | symbolic {τ τ' : Value} (s : SymbolId) (l : Literal.Ty) :
+      τ = .symbolic s l → τ' = .symbolic s l → Value.LftRel R τ τ'
+  | ifThenElse {τ τ' : Value} {s : SymbolId} {τ₀ τ₁ τ'₀ τ'₁ : Value} :
+      τ = .ifThenElse s τ₀ τ₁ → τ' = .ifThenElse s τ'₀ τ'₁ →
+      Value.LftRel R τ₀ τ'₀ → Value.LftRel R τ₁ τ'₁ → Value.LftRel R τ τ'
+
 /-- `{∅ ↦ γ}(α?)`: replace the empty lifetime by `γ`. -/
 @[typst "lsubstempty" [true, true] false]
 def Lifetime.substEmpty (γ : Lifetime) (α : Option Lifetime) : Lifetime :=

@@ -32,6 +32,16 @@ public import BorrowCheck.LLBCA.Proofs.Ghost.Collapse
 public import BorrowCheck.LLBCA.Proofs.Ghost.CollapseForget
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedVariance
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedRename
+public import BorrowCheck.LLBCA.Proofs.Ghost.Protected
+public import BorrowCheck.LLBCA.Proofs.Ghost.ProtectedRename
+public import BorrowCheck.LLBCA.Proofs.Ghost.ProtectedRechoice
+public import BorrowCheck.LLBCA.Proofs.PinStrict
+public import BorrowCheck.LLBCA.Proofs.Ghost.ProtectedExpand
+public import BorrowCheck.LLBCA.Proofs.ReinstDead
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedTransportPol
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedMonoPos
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedEndPol
+public import BorrowCheck.LLBCA.Proofs.Ghost.ProtectedEnd
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedLeExcept
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedFresh
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedForgetBase

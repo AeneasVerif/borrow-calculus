@@ -49,7 +49,7 @@ theorem restore_call_return_framed
     (hvars : ∀ b ∈ (Env.consAnonList held Ω_r).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hframe : FrameTransport saved Ω_r.outFrames)
-    (houter : Env.OuterFramesFrozen Γ saved)
+    (houter : Env.OuterFramesFrozen Γ saved) (hgf : Γ.GhostsFrozen)
     (hinv : Env.SimInvariant D Δ Γ_b held Ω_r)
     (hd : ∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false p.2) :
     Env.SimInvariant D Δ Γ held Ω_r.popFrame ∧
@@ -67,7 +67,7 @@ theorem restore_call_return_framed
     unfold Env.OuterFramesFrozen
     rw [popFrame_outFrames]
     exact hframe.outerFramesFrozen houter
-  have hi' := return_restore_held hΓ hcon hty hvΓ ho hi
+  have hi' := return_restore_held hΓ hcon hty hvΓ ho hgf hi
   refine ⟨hi', (popFrame_image Ω_r).trans hframe.toBC_eq, ?_, hv⟩
   rw [popFrame_outFrames]
   exact hframe.outFrames

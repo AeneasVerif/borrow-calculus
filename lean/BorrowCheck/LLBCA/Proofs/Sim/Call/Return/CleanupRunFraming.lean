@@ -79,7 +79,7 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : Env.WellFormedAndLive D Δ Γ Ω true)
     (hd : Env.AnonDroppable D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic)
-    (hf : Env.OuterFramesFrozen Γ Ω)
+    (hf : Env.OuterFramesFrozen Γ Ω) (hgf : Γ.GhostsFrozen)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     Reorg D Δ Γ Ω Γ Ω.dropDeadHidden ∧
@@ -95,7 +95,7 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact Value.AllValidLifetimes.erase_dropDeadHidden (hf q hq)
   exact ⟨Reorg.single (.subtype rfl hsub (Env.AllValidLifetimes.dropDeadHidden hw.allLive)),
-    hretarget.simInvariant_of_permissive hw.declsWf hw hd hc hacyc houter,
+    hretarget.simInvariant_of_permissive hw.declsWf hw hd hc hacyc houter hgf,
     Env.toBC_dropDeadHidden Ω, envSubtype_preserves_var_frozen hsub hvars⟩
 
 /-- Actual Reorg-EndLifetimes realization with original opaque provenance.
@@ -123,7 +123,8 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hf' := hif.outerFrozen.endLifetimes hif.group hnone hmetadata
   obtain ⟨hdrop, hout, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
-      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv'
+      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf'
+      (LftCtx.GhostsFrozen.killSet hinv.ghostsFrozen Alpha) hv'
   have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
     Reorg.single (.endLifetimes hgroup hi.endableDying rfl hsteps hnone hclosed hmetadata)
   exact ⟨Ω'.dropDeadHidden, hrun.trans hdrop, hout, hbc.trans hto, hvout⟩

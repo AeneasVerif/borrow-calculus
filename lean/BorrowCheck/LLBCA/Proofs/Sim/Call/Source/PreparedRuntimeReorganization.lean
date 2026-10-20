@@ -329,32 +329,11 @@ theorem callee_runtime_direct
         · rfl
         · simp [liftContext, BC.LftCtx.substLifetimes, BC.LftCtx.addConstraint,
             LftCtx.addConstraint, BC.LftConstraint.substLifetimes]
+      have hfz' := liftContext_addConstraint_frozen hσlft hfresh hsig ha hb' hfz ha' hb''
       have hi_same : Env.SimInvariant D Δ
           ((liftContext Γ Ξ σ.applyLft).addConstraint ⟨σ.applyLft α, σ.applyLft β⟩)
           [] E := by
-        let Γ_l := liftContext Γ Ξ σ.applyLft
-        let Γ' := Γ_l.addConstraint ⟨σ.applyLft α, σ.applyLft β⟩
-        have hctx : BC.Ctx.Le Γ_l Γ' := BC.Ctx.Le.addConstraint ⟨_, _⟩
-        have hfctx : BC.Ctx.Le Γ_l.frozenOnly Γ'.frozenOnly := by
-          constructor
-          · intro c hc
-            obtain ⟨hs, hl, ho⟩ := BC.LftCtx.mem_constraints_frozenOnly.mp hc
-            exact .assum (BC.LftCtx.mem_constraints_frozenOnly.mpr ⟨hs, hl, hctx.lftLe ho⟩)
-          · intro γ hn
-            exact .mem hn
-        have hdead : ∀ γ, BC.LftDead Γ' γ → BC.LftDead Γ_l γ := by
-          intro γ hd
-          cases hd with
-          | empty => exact .empty
-          | mem hn => exact .mem hn
-        exact hi.mono hctx (hctx.killSet Γ_l.ghosts) (fun _ h => h) (fun _ hd => hdead _ hd)
-          (fun _ h => h)
-          (fun ht => BC.Value.AllFrozen.mono (Γ := Γ_l) (fun _ h => h)
-            (hi.core.wellFormedAndLive.tyVarsWf.frozen ht))
-          (fun hc => by
-            obtain ⟨τ, ht, hf⟩ := hi.core.wellFormedAndLive.tyVarsWf.forget hc
-            exact ⟨τ, ht, hf.mono hfctx⟩)
-      have hfz' := liftContext_addConstraint_frozen hσlft hfresh hsig ha hb' hfz ha' hb''
+        exact hi.addConstraint ha' hb'' hfz' (liftContext_ghosts_frozen _ _ _)
       rw [hcontext]
       exact ⟨_, .single (.addConstraint ha' hb'' hfz' rfl rfl), hb,
         E, ν, .single (.addConstraint ha' hb'' hfz' rfl rfl), hi_same,

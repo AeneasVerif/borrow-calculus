@@ -61,8 +61,8 @@ private theorem kill_normalizeL (Γ : LftCtx) (α : Option Lifetime) :
 
 private theorem bcForgettable_normalize_borrow {D Δ} {Γ : LftCtx} {G Α inside}
     {α : Option Lifetime} {p c}
-    (h : ForgettableMixed D Δ Γ G Α inside (.mutBorrow α p c)) :
-    ForgettableMixed D Δ Γ G Α inside (.mutBorrow (BC.LftCtx.endLft Γ α) p c) := by
+    (h : ForgettableMixed D Δ Γ G .circ Α inside (.mutBorrow α p c)) :
+    ForgettableMixed D Δ Γ G .circ Α inside (.mutBorrow (BC.LftCtx.endLft Γ α) p c) := by
   cases h with
   | mutBorrow hv hs hf =>
       injection hv with hα hp hc
@@ -73,8 +73,8 @@ private theorem bcForgettable_normalize_borrow {D Δ} {Γ : LftCtx} {G Α inside
 
 private theorem bcForgettable_normalize_loan {D Δ} {Γ : LftCtx} {G Α inside}
     {α : Option Lifetime} {f}
-    (h : ForgettableMixed D Δ Γ G Α inside (.mutLoan α f)) :
-    ForgettableMixed D Δ Γ G Α inside (.mutLoan (BC.LftCtx.endLft Γ α) f) := by
+    (h : ForgettableMixed D Δ Γ G .circ Α inside (.mutLoan α f)) :
+    ForgettableMixed D Δ Γ G .circ Α inside (.mutLoan (BC.LftCtx.endLft Γ α) f) := by
   cases h with
   | mutLoan hv hf hs =>
       injection hv with hα hf'
@@ -85,8 +85,8 @@ private theorem bcForgettable_normalize_loan {D Δ} {Γ : LftCtx} {G Α inside}
 
 private theorem bcForgettable_normalize_reservedLoan {D Δ} {Γ : LftCtx} {G Α inside}
     {α β : Option Lifetime} {p c f}
-    (h : ForgettableMixed D Δ Γ G Α inside (.resLoan α p c β f)) :
-    ForgettableMixed D Δ Γ G Α inside
+    (h : ForgettableMixed D Δ Γ G .circ Α inside (.resLoan α p c β f)) :
+    ForgettableMixed D Δ Γ G .circ Α inside
       (.resLoan (BC.LftCtx.endLft Γ α) p c (BC.LftCtx.endLft Γ β) f) := by
   cases h with
   | resLoan hv hb hl =>
@@ -99,8 +99,8 @@ private theorem bcForgettable_normalize_reservedLoan {D Δ} {Γ : LftCtx} {G Α 
 
 private theorem bcForgettable_normalize_reservedBorrow {D Δ} {Γ : LftCtx} {G Α inside}
     {α β : Option Lifetime} {p f}
-    (h : ForgettableMixed D Δ Γ G Α inside (.resBorrow α p β f)) :
-    ForgettableMixed D Δ Γ G Α inside
+    (h : ForgettableMixed D Δ Γ G .circ Α inside (.resBorrow α p β f)) :
+    ForgettableMixed D Δ Γ G .circ Α inside
       (.resBorrow (BC.LftCtx.endLft Γ α) p (BC.LftCtx.endLft Γ β) f) := by
   cases h with
   | resBorrow hv hb =>
@@ -129,9 +129,9 @@ private theorem frozenOpt_valid {Γ : BC.LftCtx} {α : Option Lifetime}
 private theorem bcForgettable_mutBorrow_inv {Δ' : TyVarCtx}
     {Γ : LftCtx} {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool}
     {β : Option Lifetime} {τ_p τ_c : BC.Value}
-    (h : ForgettableMixed D Δ' Γ G Α inside (.mutBorrow β τ_p τ_c)) :
-    SubtypeMixed D Δ' (Γ.kill β) G ∅ τ_c τ_p ∧
-      ForgettableMixed D Δ' Γ G ∅ true τ_c := by
+    (h : ForgettableMixed D Δ' Γ G .circ Α inside (.mutBorrow β τ_p τ_c)) :
+    SubtypeMixed D Δ' (Γ.kill β) G .circ ∅ τ_c τ_p ∧
+      ForgettableMixed D Δ' Γ G .circ ∅ true τ_c := by
   cases h with
   | mutBorrow htarget hsub hinner =>
       injection htarget with hβ hp hc
@@ -146,8 +146,8 @@ private theorem bcForgettable_mutBorrow_inv {Δ' : TyVarCtx}
 private theorem bcForgettable_mutLoan_inv {Δ' : TyVarCtx}
     {Γ : LftCtx} {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool}
     {β : Option Lifetime} {τ : BC.Value}
-    (h : ForgettableMixed D Δ' Γ G Α inside (.mutLoan β τ)) :
-    ForgettableMixed D Δ' Γ G Α inside τ := by
+    (h : ForgettableMixed D Δ' Γ G .circ Α inside (.mutLoan β τ)) :
+    ForgettableMixed D Δ' Γ G .circ Α inside τ := by
   cases h with
   | mutLoan htarget hinner _ =>
       injection htarget with hβ hτ

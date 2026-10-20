@@ -84,7 +84,7 @@ theorem Forgettable.mutBorrow_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {β₀ : Lifetime}
     {β : Option Lifetime} {τ_p_0 τ_p : BC.Value} {v : Value}
     (h : Forgettable D Δ Γ Α inside (.mutBorrow ℓ β₀ β τ_p_0 τ_p v)) :
-    SubtypeMixed D Δ (Γ.kill β) Γ.ghosts ∅ v.toBC τ_p ∧
+    SubtypeMixed D Δ (Γ.kill β) Γ.ghosts .circ ∅ v.toBC τ_p ∧
       Forgettable D Δ Γ ∅ true v := by
   cases h with
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
@@ -1335,10 +1335,10 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype hsv.2.2.1 hnv
       have hov : out.AllValidLifetimes Γv := Value.AllValidLifetimes.write hsv.2.2.1 hinner hnv
       have houtTyped :
-          HasTypeGhost D Δ ((Γ.killSet Alpha).kill (some α₀)) Α
+          HasTypeGhostPol D Δ ((Γ.killSet Alpha).kill (some α₀)) (.pm (Γ.killSet Alpha)) Α
             out τ_f :=
         SubtypeMixed.transRule
-            (SubtypeMixed.of_bc_le hpres.subtype
+            (SubtypeMixed.of_bc_le_pm hpres.subtype
               (BC.Ctx.Le.kill_self
                 (Γ.killSet Alpha) (some α₀)))
             hsourceWf.2.2.1
@@ -2371,22 +2371,44 @@ theorem SubtypeSteps.reservedRecords {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {v w : 
   | trans h₀ h₁ ih₀ ih₁ => exact ih₀.trans (fun h h' => h.trans h') ih₁
 
 /-- The contexts in which a shared view of a transformed value is re-checked:
-    weaker than `Γ`, and with a typing context weaker than `Γ^ghost` (the
-    pins and links of the view are read there). Proof-layer helper. -/
+    weaker than `Γ`, with a typing context weaker than `Γ^ghost` (the
+    pins and links of the view are read there) and with fewer ghosts (the reading
+    contexts are kills of `Γ`). Proof-layer helper. -/
 structure LftCtx.ViewLe (Γ Γ' : LLBCA.LftCtx) : Prop where
   le : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx
   ghost : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts
+  ghostsSub : Γ'.ghosts ⊆ Γ.ghosts
 
 theorem LftCtx.ViewLe.refl (Γ : LLBCA.LftCtx) : LftCtx.ViewLe Γ Γ :=
-  ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _⟩
+  ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, subset_rfl⟩
 
 theorem LftCtx.ViewLe.trans {Γ Γ' Γ'' : LLBCA.LftCtx} (h : LftCtx.ViewLe Γ Γ')
     (h' : LftCtx.ViewLe Γ' Γ'') : LftCtx.ViewLe Γ Γ'' :=
-  ⟨h.le.trans h'.le, h.ghost.trans h'.ghost⟩
+  ⟨h.le.trans h'.le, h.ghost.trans h'.ghost, h'.ghostsSub.trans h.ghostsSub⟩
 
 theorem LftCtx.ViewLe.kill_self (Γ : LLBCA.LftCtx) (α : Option Lifetime) :
     LftCtx.ViewLe Γ (Γ.kill α) :=
-  ⟨BC.Ctx.Le.kill_self Γ.toLftCtx α, LftCtx.killGhosts_le_kill Γ α⟩
+  ⟨BC.Ctx.Le.kill_self Γ.toLftCtx α, LftCtx.killGhosts_le_kill Γ α, LftCtx.ghosts_kill_sub Γ α⟩
+
+/-- The protection context `Γ_b` of a shared view of a transformed value (RC-10), relative to
+    the context `Γ` of the transformation: weaker than `Γ` (and `Γ^ghost`), under O1 for the
+    ghosts of `Γ` (`TransSub`), keeping the ghosts of `Γ`. Separate from `LftCtx.ViewLe`, which
+    is closed under killing a ghost (`LftCtx.ViewLe.kill_self`). Proof-layer helper. -/
+structure LftCtx.BaseLe (Γ Γ_b : LLBCA.LftCtx) : Prop where
+  le : BC.Ctx.Le Γ.toLftCtx Γ_b.toLftCtx
+  ghost : BC.Ctx.Le Γ.killGhosts Γ_b.killGhosts
+  transSub : TransSub Γ.toLftCtx Γ_b.toLftCtx Γ.ghosts Γ.ghosts
+  ghostsSup : Γ.ghosts ⊆ Γ_b.ghosts
+
+theorem LftCtx.BaseLe.refl (Γ : LLBCA.LftCtx) : LftCtx.BaseLe Γ Γ :=
+  ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, TransSub.refl _ _, subset_rfl⟩
+
+/-- A shared view of the context `Γ` (protected in `Γ`), read in `Γ'` and protected in `Γ_b`. -/
+theorem SharedSubtypeVT.toView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ_b : LLBCA.LftCtx}
+    {v : Value} {τ : BC.Value} (hΓ : LftCtx.ViewLe Γ Γ') (hb : LftCtx.BaseLe Γ Γ_b)
+    (h : SharedSubtypeVT D Δ Γ v τ) : SharedSubtypeVTP Γ_b D Δ Γ' v τ :=
+  SharedSubtypeVTP.mono_base hΓ.le hΓ.ghost hΓ.ghostsSub hΓ.ghostsSub hb.le hb.ghost hb.transSub
+    hb.ghostsSup h
 
 /-- `Α` is the enclosing target-side shared-loan index of the transformed
     position: `Value.EndTransform.shrLoan` grows it and
@@ -2410,10 +2432,11 @@ structure Value.EndTransform
       shared loans that BC does not see are hidden), so the step back never
       needs an enclosing shared loan. -/
   subtypeBack : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC
-  sharedView : ∀ {Γ' : LLBCA.LftCtx} {τ : BC.Value},
+  sharedView : ∀ {Γ_b Γ' : LLBCA.LftCtx} {τ : BC.Value},
     LftCtx.ViewLe Γ Γ' →
-    SharedSubtypeVT D Δ Γ' source τ →
-    SharedSubtypeVT D Δ Γ' target τ
+    SharedSubtypeVTP Γ_b D Δ Γ' source τ →
+    (hb : LftCtx.BaseLe Γ Γ_b := by first | assumption | exact LftCtx.BaseLe.refl _) →
+    SharedSubtypeVTP Γ_b D Δ Γ' target τ
   placeEval : ∀ {Ω : Env} {π π_out : Path}
     {P : Projs} {capa : Capa} {out : Value},
     PlaceEval Γ Ω π source P capa out π_out →
@@ -2499,9 +2522,9 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     sourceWf := hsourceWf.to_allowDead
     targetWf := hsourceWf.subtype hD hsub
     subtypeBack := hback
-    sharedView := fun hΓΔ hview =>
-      hview.subtype_of_le hD hΓΔ.le (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) hΓΔ.le hΓΔ.ghost
-        hsourceWf hsub
+    sharedView := fun hΓΔ hview hb =>
+      hview.subtype_of_le hD hΓΔ.le (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) (TransSub.refl _ _) (fun _ h => h) hΓΔ.le hΓΔ.ghost hΓΔ.ghostsSub
+        hb.le hb.ghost hb.transSub hb.ghostsSup hsourceWf hsub
     placeEval := fun hpe hcap => by
       obtain ⟨out', π', hpe', hsteps⟩ :=
         hsub.placeEval_sameEnv hpe hcap _

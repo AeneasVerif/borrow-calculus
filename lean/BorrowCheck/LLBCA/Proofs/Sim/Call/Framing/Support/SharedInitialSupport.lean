@@ -40,7 +40,7 @@ theorem prepare_initial_access_supported
   obtain ⟨expanded, leaf, Pi₀, hb, he, ha₀, hs, hl, hf, hwriteRel⟩ :=
     hpin.initial_access hwf.declsWf hw.2.2.1.toL (hw.2.2.1.closed _) hall.2.1 hco
       hall.2.2.2 ha
-  have hv' := SharedSubtypeVT.trans hwf.declsWf
+  have hv' := SharedSubtypeVTP.trans hwf.declsWf
     (Env.wellFormed_read_at hwf.bindingsWf hr_p) hv he
   have hlink : (Value.shrBorrow ℓ α₀ expanded α σ).SharedBorrowLinked D Δ Γ Ω := by
     intro R id γ₀ initial γ current hread

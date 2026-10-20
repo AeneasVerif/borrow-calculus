@@ -24,12 +24,12 @@ theorem CurrentViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- All old shared typings survive checked current-view changes. The spine
     context is independent of both the typing context and the local WF context. -/
 theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s : BC.LftCtx} {Γ Γwf : LLBCA.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
+    {Γ_s : BC.LftCtx} {Γ_b Γ Γwf : LLBCA.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
     {v w : Value} {σ : BC.Value}
     (hD : D.WellFormed) (hrel : CurrentViews D Γ_s v w)
     (hsrc : v.WellFormed D Δ Γwf Α₀ allow₀)
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
-    (h : SharedSubtypeVT D Δ Γ v σ) : SharedSubtypeVT D Δ Γ w σ := by
+    (h : SharedSubtypeVTP Γ_b D Δ Γ v σ) : SharedSubtypeVTP Γ_b D Δ Γ w σ := by
   induction h generalizing w Γwf Α₀ Α₁ allow₀ allow₁ with
   | resLoanDeadRight ht hd hp hf hi ih =>
       exact .resLoanDeadRight ht hd hp hf (ih hrel hsrc hw)

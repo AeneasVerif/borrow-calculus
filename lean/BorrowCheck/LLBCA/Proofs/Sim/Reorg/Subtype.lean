@@ -2680,14 +2680,16 @@ theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
     (hacyc : Ω.BorrowDepAcyclic)
     (hfrozen : Env.OuterFramesFrozen Γ Ω')
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
-      Ω.bindings Ω'.bindings) :
+      Ω.bindings Ω'.bindings)
+    (hgf : Γ.GhostsFrozen) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hpointwise :
       List.Forall₂ (BindingRetargets D Δ Γ Ω)
         Ω.bindings Ω'.bindings :=
     hbindings.forall₂
   have hconsΩ' : Env.consAnonList [] Ω' = Ω' := by simp [Env.consAnonList]
-  refine ⟨⟨?_, BindingRetargets.anonDroppable hpointwise hdrop, hfrozen⟩, ?_, ?_⟩
+  refine ⟨⟨?_, BindingRetargets.anonDroppable hpointwise hdrop, hfrozen⟩, ?_, ?_, ?_⟩
+  case refine_4 => exact hgf
   · rw [hconsΩ']
     exact hbindings.wellFormedAndLive hD hwf
   · rw [hconsΩ']
@@ -2715,7 +2717,7 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
     BindingRetargets.anonDroppable
       hpointwise hinv.core.anonDroppable, hfrozen⟩, ?_,
     hbindings.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed
-      hinv.borrowDepAcyclic⟩
+      hinv.borrowDepAcyclic, hinv.ghostsFrozen⟩
   have hconsΩ : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hconsΩ' : Env.consAnonList [] Ω' = Ω' := by simp [Env.consAnonList]
   have hclosed : Env.ClosedCycles Ω := hconsΩ ▸ hinv.closedCycles

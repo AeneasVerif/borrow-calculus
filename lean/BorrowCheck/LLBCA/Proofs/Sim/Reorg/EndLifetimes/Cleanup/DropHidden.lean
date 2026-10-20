@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.PinStrict
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 
 @[expose] public section
@@ -275,9 +276,9 @@ theorem CompatType.dropDeadHidden {v : Value} {τ : BC.Value}
     (h : CompatType D v τ) : CompatType D v.dropDeadHidden τ := by
   simpa only [CompatType, Value.toBC_dropDeadHidden] using h
 
-theorem HasTypeMixed.dropDeadHidden {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime}
-    {Α : BC.LftSet} {v : Value} {τ : BC.Value} (h : HasTypeMixed D Δ Γ G Α v τ) :
-    HasTypeMixed D Δ Γ G Α v.dropDeadHidden τ := by
+theorem HasTypeMixed.dropDeadHidden {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity}
+    {Α : BC.LftSet} {v : Value} {τ : BC.Value} (h : HasTypeMixed D Δ Γ G ε Α v τ) :
+    HasTypeMixed D Δ Γ G ε Α v.dropDeadHidden τ := by
   simpa only [HasTypeMixed, Value.toBC_dropDeadHidden] using h
 
 /-! ### Lifetime validity -/
@@ -1170,7 +1171,7 @@ theorem Env.dropDeadHidden_sim (hD : D.WellFormed) {Δ : TyVarCtx}
     (hdrop : Env.AnonDroppable D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
     (hacyc : Ω.BorrowDepAcyclic)
-    (hfrozen : Env.OuterFramesFrozen Γ Ω) :
+    (hfrozen : Env.OuterFramesFrozen Γ Ω) (hgf : Γ.GhostsFrozen) :
     ∃ Ω' : Env,
       Reorg D Δ Γ Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧
@@ -1186,7 +1187,7 @@ theorem Env.dropDeadHidden_sim (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Env.outFrames_bindings_dropDeadHidden] at hp
         obtain ⟨q, hq, hpq⟩ := List.mem_map.mp hp
         subst hpq
-        exact Value.AllValidLifetimes.erase_dropDeadHidden (hfrozen q hq)),
+        exact Value.AllValidLifetimes.erase_dropDeadHidden (hfrozen q hq)) hgf,
     Env.toBC_dropDeadHidden Ω⟩
 
 end BorrowCheck.LLBCA

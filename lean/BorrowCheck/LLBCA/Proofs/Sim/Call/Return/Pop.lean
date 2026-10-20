@@ -203,7 +203,7 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.Lft
   have hcl' : (Env.consAnonList held Ω.popFrame).ClosedCycles :=
     closedCycles_relocate id h.closedCycles hfw hbw
   refine ⟨⟨hw', popFrame_droppable hc h.core.anonDroppable, ?_⟩, hcl',
-    acyclic_relocate id h.borrowDepAcyclic hbw⟩
+    acyclic_relocate id h.borrowDepAcyclic hbw, h.ghostsFrozen⟩
   intro p hp
   exact h.core.outerFrozen p (popFrame_outer_subset Ω hp)
 

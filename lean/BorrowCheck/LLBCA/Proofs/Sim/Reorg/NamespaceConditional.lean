@@ -156,7 +156,10 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       | false | true =>
           simp [Env.AllValidLifetimes, conditionalFixtureEnv, Env.bindings,
             conditionalFixtureHead, Value.AllValidLifetimes]
-  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_⟩
+  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_⟩
+  case refine_5 =>
+    intro g hg
+    simp [LftCtx.ofBC] at hg
   · intro binder v hm he
     subst binder
     simp only [conditionalFixtureEnv, Env.bindings, List.filterMap_cons,

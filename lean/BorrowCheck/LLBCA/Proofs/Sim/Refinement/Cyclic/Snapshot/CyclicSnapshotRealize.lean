@@ -219,7 +219,8 @@ theorem SuffixStep.realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       (∀ τ ∈ τs ++ [e], τ.WellFormed D Δ.toBC) ∧
       BC.Compat D (latestFuture b τs) e := by
   have hl := latestFuture_bcWellFormed hb hτs
-  refine ⟨Or.inr ⟨e, rfl, F, he⟩, hseq.snoc (SubtypeMixed.of_bc ((he.sound (Δ := Δ.toBC)).retarget_alpha hFA)),
+  refine ⟨Or.inr ⟨e, rfl, F, he⟩, hseq.snoc
+    (SubtypeMixed.of_bc_le_pm ((he.sound (Δ := Δ.toBC)).retarget_alpha hFA) (BC.Ctx.Le.refl _)),
     ?_, he.compatRec hD hl.toL⟩
   intro τ hτ
   rcases List.mem_append.mp hτ with hτ | hτ
@@ -1241,7 +1242,7 @@ theorem Value.exists_realize_oracle {D : BC.DeclCtx} (hD : D.WellFormed) (Δ : T
         Value,
       (∀ A T n αs τs k s, Value.Realized D Γ s (R A T n αs τs k s)) ∧
       ∀ A T T_d n αs τs k s φ, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
-        s.WellFormed D Δ Γ A true → s.Exposed → SubtypeMixed D Δ Γ Γ.ghosts A s.toBC φ →
+        s.WellFormed D Δ Γ A true → s.Exposed → SubtypeMixed D Δ Γ Γ.ghosts .circ A s.toBC φ →
         s.toBC.LCv [] → φ.LCv [] →
         SubtypeGhost D Δ Γ ∅ (R A T n αs τs k s).toBC φ ∧
           (R A T n αs τs k s).WellFormed D Δ Γ A true := by
@@ -1249,12 +1250,12 @@ theorem Value.exists_realize_oracle {D : BC.DeclCtx} (hD : D.WellFormed) (Δ : T
   have h : ∀ (A : BC.LftSet) (T : String) (n : Nat) (αs : List (Option Lifetime))
       (τs : List BC.Value) (k : Nat) (s : Value), ∃ d, Value.Realized D Γ s d ∧
         ∀ T_d φ, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
-          s.WellFormed D Δ Γ A true → s.Exposed → SubtypeMixed D Δ Γ Γ.ghosts A s.toBC φ →
+          s.WellFormed D Δ Γ A true → s.Exposed → SubtypeMixed D Δ Γ Γ.ghosts .circ A s.toBC φ →
           s.toBC.LCv [] → φ.LCv [] →
           SubtypeGhost D Δ Γ ∅ d.toBC φ ∧ d.WellFormed D Δ Γ A true := by
     intro A T n αs τs k s
     by_cases hpre : ∃ T_d φ, D.HasTypeDecl T T_d ∧ (T_d.fieldTypes n αs τs)[k]? = some φ ∧
-        s.WellFormed D Δ Γ A true ∧ s.Exposed ∧ SubtypeMixed D Δ Γ Γ.ghosts A s.toBC φ ∧
+        s.WellFormed D Δ Γ A true ∧ s.Exposed ∧ SubtypeMixed D Δ Γ Γ.ghosts .circ A s.toBC φ ∧
         s.toBC.LCv [] ∧ φ.LCv []
     · obtain ⟨T_d, φ, hT, hφ, hs, hx, hle, hl₀, hl₁⟩ := hpre
       obtain ⟨e, he, hel⟩ := hle.erasure_pullbackRec hD hs.toBC (hs.weak hD).toBC_closed

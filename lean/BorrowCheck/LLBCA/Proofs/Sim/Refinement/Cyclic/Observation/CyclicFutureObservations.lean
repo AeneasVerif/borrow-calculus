@@ -20,14 +20,14 @@ private theorem lower_member {R : BC.Value → BC.Value → Prop}
 
 /-- Recover any old chosen future observation. This does not assert target
     ordinary-chain validity or retained-payload typing. -/
-theorem cyclic_future_observation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+theorem cyclic_future_observation {D : BC.DeclCtx} {Γ_b : LftCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {β : Option Lifetime}
     {τ_f τ'_f τ_view τ : BC.Value} {τs τs' xs : List BC.Value}
     (hbase : SharedSubtypeGhost D Δ Γ τ'_f τ_f)
     (hseq : List.Forall₂ (SharedSubtypeGhost D Δ Γ) τs' τs)
     (hmem : τ_view ∈ τ_f :: τs)
     (hview : SharedSubtypeGhost D Δ Γ (.mutLoan β τ_view) τ) :
-    SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ'_f (τs' ++ xs)) τ := by
+    SharedSubtypeVTP Γ_b D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ'_f (τs' ++ xs)) τ := by
   obtain ⟨σ, hm, hs⟩ := lower_member (.cons hbase hseq) hmem
   have hm' : σ ∈ τ'_f :: (τs' ++ xs) := by
     rcases List.mem_cons.mp hm with rfl | hm

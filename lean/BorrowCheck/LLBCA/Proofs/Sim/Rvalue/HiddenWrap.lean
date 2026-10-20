@@ -455,7 +455,7 @@ theorem HiddenWrapPath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           obtain ⟨τ, hτ, hwfc, hty, hfz, hτwf, hfg⟩ := hwfRoot
           refine ⟨τ, hτ, ih hw hwfc (by simpa only [Value.alphaAt] using hjust), ?_, ?_,
             hτwf, fun h => hinner.forgettable hw (hfg h)⟩
-          · change SubtypeMixed _ _ _ _ _ _ _
+          · change SubtypeMixed _ _ _ _ .circ _ _ _
             rw [hiddenWrap_toBC hinner hw]
             exact hty
           · exact hfz.write hinner.read hw (fun h => ⟨Or.inl rfl, h⟩)

@@ -30,7 +30,11 @@ theorem normalize_literal_place
     ∃ q lv π_v, PlaceEval Γ Ω pre root P k (.lit q lv) π_v ∧
       lv.lit.HasType (.lit ty) := by
   generalize htarget : BC.Value.lit ty = target at hrel
-  induction hrel generalizing pre ρ root P k π with
+  -- RC-10: diagonal protection context kept apart from the reading context for `induction`.
+  obtain ⟨Γ_b, hΓb, hrel'⟩ : ∃ Γ_b, Γ_b = Γ ∧ SharedSubtypeVTP Γ_b D Δ Γ v target :=
+    ⟨Γ, rfl, hrel⟩
+  clear hrel
+  induction hrel' generalizing pre ρ root P k π with
   | lit hv ht hs =>
       subst hv
       cases htarget.trans ht
@@ -40,11 +44,12 @@ theorem normalize_literal_place
       subst hv
       cases htarget.trans ht
       subst ht
+      subst hΓb
       exact ⟨_, _, π, hpl, literal_hasType_of_view (shared_scalar_view hs)⟩
   | botEnter hv hi ih =>
       subst hv
       exact ih hwf hcap hroot
-        (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal htarget
+        (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal htarget hΓb
   | shrLoanLeft hv hi ih =>
       subst hv
       have hnotMut : k ≠ .mut := by
@@ -52,23 +57,23 @@ theorem normalize_literal_place
         · decide
         · simp
       exact ih hwf hcap hroot
-        (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2 htarget
+        (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2 htarget hΓb
   | virtualMutLoanSkip hv hi ih =>
       subst hv
       exact ih hwf hcap hroot
-        (hpl.then_empty (.enterVirtualMutLoan rfl hcap (.base rfl rfl))) hal.2.2.1 htarget
+        (hpl.then_empty (.enterVirtualMutLoan rfl hcap (.base rfl rfl))) hal.2.2.1 htarget hΓb
   | fakeMutLoanSkip hv hi ih =>
       subst hv
       exact ih hwf hcap hroot
-        (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl))) hal.2 htarget
+        (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl))) hal.2 htarget hΓb
   | activatedResLoanSkip hv hi ih =>
       subst hv
       exact ih hwf hcap hroot
-        (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl))) hal.2.2.1 htarget
+        (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl))) hal.2.2.1 htarget hΓb
   | activatedResBorrowSkip hv hi ih =>
       subst hv
       exact ih hwf hcap hroot
-        (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1 htarget
+        (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1 htarget hΓb
   | resLoan hv ha hb hp hc hm hs ih =>
       subst hv
       rw [← htarget] at hs
@@ -110,6 +115,7 @@ theorem normalize_literal_place
   | bot | mutLoanRight | shrLoanRight
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | resLoanDeadRight
   | resBorrowRight | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
+      subst hΓb
       simp_all only [reduceCtorEq]
   | fnPtr hv hτ' =>
       rw [← htarget] at hτ'
@@ -193,7 +199,7 @@ theorem source_symbolicPlace
   have hwf := hi.core.wellFormedAndLive
   obtain ⟨v, π_v, ρ, hp, hs, hr, hl⟩ := access_shared hwf hi.borrowDepAcyclic hraw
   obtain ⟨Α, hwv⟩ := hwf.wellFormed_of_envRead hr
-  have hscalar := SharedSubtypeVT.trans hwf.declsWf hwv hs
+  have hscalar := SharedSubtypeVTP.trans hwf.declsWf hwv hs
     (BC.SharedSubtype.symbolicElim rfl rfl)
   cases hp with
   | @base i root hfind hlook hplace =>
@@ -223,15 +229,20 @@ theorem normalize_symbolic_place
     ∃ vis lv π_v, PlaceEval Γ Ω pre root P k (.lit (some (s, vis)) lv) π_v ∧
       lv.lit.HasType (.lit ty) := by
   generalize htarget : BC.Value.symbolic s ty = target at hrel
-  induction hrel generalizing pre ρ root P k π with
+  -- RC-10: diagonal protection context kept apart from the reading context for `induction`.
+  obtain ⟨Γ_b, hΓb, hrel'⟩ : ∃ Γ_b, Γ_b = Γ ∧ SharedSubtypeVTP Γ_b D Δ Γ v target :=
+    ⟨Γ, rfl, hrel⟩
+  clear hrel
+  induction hrel' generalizing pre ρ root P k π with
   | symbolicSubtype hv ht hs =>
       subst hv
       cases htarget.trans ht
+      subst hΓb
       exact ⟨_, _, π, hpl, literal_hasType_of_view (shared_scalar_view hs)⟩
   | botEnter hv hi ih =>
       subst hv
       exact ih hwf hcap hroot
-        (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal htarget
+        (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal htarget hΓb
   | shrLoanLeft hv hi ih =>
       subst hv
       have hnotMut : k ≠ .mut := by
@@ -239,23 +250,23 @@ theorem normalize_symbolic_place
         · decide
         · simp
       exact ih hwf hcap hroot
-        (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2 htarget
+        (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2 htarget hΓb
   | virtualMutLoanSkip hv hi ih =>
       subst hv
       exact ih hwf hcap hroot
-        (hpl.then_empty (.enterVirtualMutLoan rfl hcap (.base rfl rfl))) hal.2.2.1 htarget
+        (hpl.then_empty (.enterVirtualMutLoan rfl hcap (.base rfl rfl))) hal.2.2.1 htarget hΓb
   | fakeMutLoanSkip hv hi ih =>
       subst hv
       exact ih hwf hcap hroot
-        (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl))) hal.2 htarget
+        (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl))) hal.2 htarget hΓb
   | activatedResLoanSkip hv hi ih =>
       subst hv
       exact ih hwf hcap hroot
-        (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl))) hal.2.2.1 htarget
+        (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl))) hal.2.2.1 htarget hΓb
   | activatedResBorrowSkip hv hi ih =>
       subst hv
       exact ih hwf hcap hroot
-        (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1 htarget
+        (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1 htarget hΓb
   | resLoan hv ha hb hp hc hm hs ih =>
       subst hv
       rw [← htarget] at hs
@@ -302,6 +313,7 @@ theorem normalize_symbolic_place
   | bot | mutLoanRight | shrLoanRight
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | resLoanDeadRight
   | resBorrowRight | ifThenElseTrue | ifThenElseFalse =>
+      subst hΓb
       simp_all only [reduceCtorEq]
   | fnPtr hv hτ' =>
       rw [← htarget] at hτ'

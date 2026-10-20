@@ -18,7 +18,7 @@ inductive SharedCorePrefix (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.LftCt
     (G : Finset Lifetime) : Value → Value → Prop where
   | refl {source target : Value} : target = source → SharedCorePrefix D Δ Γ G source target
   | shared {source target middle : Value} :
-      LLBCA.SharedSubtypeMixed D Δ Γ G middle source →
+      LLBCA.SharedSubtypeMixed D Δ Γ G .circ middle source →
       middle.WellFormedL D Δ.toBC → middle.AllValidLifetimes Γ.toLftCtx →
       LLBCA.AccessCoherentMixed D Δ Γ G middle →
       SharedCorePrefix D Δ Γ G middle target → SharedCorePrefix D Δ Γ G source target
@@ -66,7 +66,7 @@ theorem SharedCorePrefix.toShared_of_equal_depth
     (hl : source.AllValidLifetimes Γ.toLftCtx) (hc : LLBCA.AccessCoherentMixed D Δ Γ G source)
     (hds : source.sourceDepth = some n) (hdt : target.sourceDepth = some n)
     (hcl : source.Closed := by lcv_close) :
-    LLBCA.SharedSubtypeMixed D Δ Γ G target source := by
+    LLBCA.SharedSubtypeMixed D Δ Γ G .circ target source := by
   induction hp generalizing n with
   | refl he => exact .refl he
   | shared hs hmw hml hmc hp ih =>

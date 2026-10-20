@@ -78,7 +78,9 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
   have hseq : subtypeSequence D Δ (Γ.killSet Alpha)
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       current.toBC (p_b :: ts_b) :=
-    ⟨SubtypeMixed.of_empty_alpha hcurrent, hwBorrow.2.2.2.2.1⟩
+    -- PN-TODO(E-1): `linkOfCirc` placeholder (PS-7): the current is the `±` head link of the
+    -- reserved sequence (spec § 4.3 E-1, re-pin by `repin_link`).
+    ⟨SubtypeMixed.linkOfCirc (SubtypeMixed.of_empty_alpha hcurrent), hwBorrow.2.2.2.2.1⟩
   have hvalid : ∀ t ∈ p_b :: ts_b, t.AllValidLifetimes Γ := by
     intro t ht
     rcases List.mem_cons.mp ht with rfl | ht
@@ -567,7 +569,7 @@ theorem Value.resBorrow_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBC
   obtain ⟨hα, hβ, hαβ, hres, hseq, hc, hpin, hwp, hwf, hwts⟩ := hw
   have hwl := BC.Value.WellFormed.latestFuture hwp hwts
   have hi : (Value.mutBorrow ℓ β₀ β_b f_b_0 f_b returned).WellFormed D Δ Γ Α true := by
-    refine ⟨hβ, ?_, hpin, hr, hwf⟩
+    refine ⟨hβ, ?_, SubtypeMixed.pkill hpin, hr, hwf⟩
     change BC.Compat D returned.toBC f_b
     rw [hto]
     exact hc

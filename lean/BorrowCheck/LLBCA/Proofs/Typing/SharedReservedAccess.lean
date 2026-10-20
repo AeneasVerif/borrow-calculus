@@ -13,7 +13,7 @@ def SharedReservedRoot (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (G :
     (observe : Bool) (observer : Option Lifetime) (current : BC.Value) : BC.Value → Prop
   | .resLoan α _ c β f =>
       (BC.LftDead Γ (BC.LftVar.toFree? α) ∨
-        (observe = true ∧ SharedSubtypeMixed D Δ Γ G current c ∧
+        (observe = true ∧ SharedSubtypeMixed D Δ Γ G .circ current c ∧
           BC.LftLe Γ (BC.LftVar.toFree? α) observer)) ∧
         (BC.LftDead Γ (BC.LftVar.toFree? β) → SharedReservedRoot D Δ Γ G observe observer current f)
   | .resBorrow α _ β _ =>
@@ -27,11 +27,11 @@ def SharedReservedRoot (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (G :
 
 theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : TyVarCtx} {G : Finset Lifetime}
     {Γ : LLBCA.LftCtx} {observe : Bool} {observer : Option Lifetime}
-    {current a b : BC.Value} (h : SharedSubtypeMixed D Δ Γ G a b)
+    {ε : Polarity} {current a b : BC.Value} (h : SharedSubtypeMixed D Δ Γ G ε a b)
     (ha : SharedReservedRoot D Δ Γ G observe observer current a) :
     SharedReservedRoot D Δ Γ G observe observer current b := by
   revert ha
-  induction h using SharedSubtypeMixed.rec (motive_2 := fun _ _ _ _ _ _ => True) with
+  induction h using SharedSubtypeMixed.rec (motive_2 := fun _ _ _ _ _ _ _ => True) with
   | refl he => subst he; exact id
   | transRule h₀ h₁ ih₀ ih₁ => exact fun ha => ih₁ (ih₀ ha)
   | resLoan hs ht hα hβ hp hc hf ihc ihf =>
@@ -41,7 +41,7 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : TyVarCtx} {G : Finse
       refine ⟨?_, fun hd => ihf (ha.2 (BC.LftDead.leDead hd hβ))⟩
       rcases ha.1 with hd | hc₀
       · exact Or.inl (BC.LftDead.leDead hd hα)
-      · exact Or.inr ⟨hc₀.1, .transRule hc₀.2.1 hc, .trans hα hc₀.2.2⟩
+      · exact Or.inr ⟨hc₀.1, .transRule hc₀.2.1 (SharedSubtypeMixed.pkill hc), .trans hα hc₀.2.2⟩
   | resBorrow hs ht hα hβ hc hf ih =>
       subst hs; subst ht
       simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
@@ -98,7 +98,8 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : TyVarCtx} {G : Finse
       exact fun ha => BC.LftDead.leDead ha hl
   | bot hs ht hc => subst ht; exact fun _ => trivial
   | box hs | tuple hs | adt hs | cons hs | consAdt hs | adtStruct hs
-  | literalValue hs | symbolicElim hs | symbolicSubtype hs | ifThenElse hs | fnPtr hs =>
+  | literalValue hs | symbolicElim hs | symbolicSubtype hs | ifThenElse hs | fnPtr _ hs
+  | fnPtrPos _ hs | fnPtrLink hs | fnPtrNegKill hs | fnPtrNegLocal hs =>
       subst hs
       simp only [SharedReservedRoot, false_implies]
   | covariant hs ih | contravariant hs ih | invariant hs hs' ih ih' => trivial
@@ -106,7 +107,7 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : TyVarCtx} {G : Finse
 theorem SharedReservedRoot.resLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {α β : Option Lifetime} {p c f τ : BC.Value}
     (hb : ¬ BC.LftDead Γ β)
-    (h : SharedSubtypeMixed D Δ Γ G (.resLoan α p c β f) τ) :
+    (h : SharedSubtypeMixed D Δ Γ G .circ (.resLoan α p c β f) τ) :
     SharedReservedRoot D Δ Γ G true α c τ :=
   SharedReservedRoot.transport h (by
     simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
@@ -115,7 +116,7 @@ theorem SharedReservedRoot.resLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {G : Finset 
 theorem SharedReservedRoot.resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {α β : Option Lifetime} {p f τ current : BC.Value}
     (ha : ¬ BC.LftDead Γ α)
-    (h : SharedSubtypeMixed D Δ Γ G (.resBorrow α p β f) τ) :
+    (h : SharedSubtypeMixed D Δ Γ G .circ (.resBorrow α p β f) τ) :
     SharedReservedRoot D Δ Γ G false none current τ :=
   SharedReservedRoot.transport h (by
     simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]

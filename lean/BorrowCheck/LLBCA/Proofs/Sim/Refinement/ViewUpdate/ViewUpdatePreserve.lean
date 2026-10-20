@@ -296,9 +296,9 @@ private theorem toBC_set_subtypesM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.
     {G : Finset BC.Lifetime}
     {Α : BC.LftSet} {vs : List Value} {old new : Value} {i : Nat}
     (hget : vs[i]? = some old)
-    (hsub : SubtypeMixed D Δ Γ G Α new.toBC old.toBC) :
+    (hsub : SubtypeMixed D Δ Γ G .circ Α new.toBC old.toBC) :
     ∀ j (hj : j < vs.length),
-      SubtypeMixed D Δ Γ G Α
+      SubtypeMixed D Δ Γ G .circ Α
         ((vs.set i new)[j]'(by simpa using hj)).toBC vs[j].toBC := by
   intro j hj
   by_cases hji : j = i
@@ -315,9 +315,9 @@ theorem Write.subtype_back_atM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftC
     {source target old new : Value} {P : PathElems}
     (hwrite : Write source P new target) (hread : Read source P old)
     (hback : ∀ (Α : BC.LftSet),
-      SubtypeMixed D Δ Γ G Α new.toBC old.toBC) :
+      SubtypeMixed D Δ Γ G .circ Α new.toBC old.toBC) :
     ∀ (Α : BC.LftSet),
-      SubtypeMixed D Δ Γ G Α target.toBC source.toBC := by
+      SubtypeMixed D Δ Γ G .circ Α target.toBC source.toBC := by
   induction hwrite generalizing old with
   | @ifThenElse source new target inner inner' s b τ_i_0 τ P Q hv hP hout hi ih =>
       subst_vars
@@ -821,7 +821,7 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
         subst Ω'
         exact hinv.core.outerFrozen.update_of_lt hlt
   exact hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
-    hinv.core.anonDroppable hc hinv.borrowDepAcyclic hf
+    hinv.core.anonDroppable hc hinv.borrowDepAcyclic hf hinv.ghostsFrozen
 
 end BorrowCheck.LLBCA
 

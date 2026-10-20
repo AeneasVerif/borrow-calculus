@@ -3,6 +3,7 @@ module
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.LLBCA.TypeVariable
 public import BorrowCheck.LLBCA.LftCtx
+public import BorrowCheck.LLBCA.Polarity
 public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
@@ -18,9 +19,13 @@ same order: the lifetime premises are read in `Γ` (in its underlying BC context
 every shared-subtyping premise in the mixed judgement at the same `G` (in
 `SharedSubtypeMixed-MutableLoan-Right`, in the lifted `kill(Γ, α^?)`, which keeps the live
 ghosts), except `SharedSubtypeMixed-FnPtr`, which compares two function-pointer types by
-BC's shared subtyping in `kill(Γ, G)` (`Γ.toLftCtx.killSet G`). `⊢_ghost`
-(`SharedSubtypeGhost`) is the instance at `G = Γ.ghosts`, whose function-pointer
-comparisons are read in the typing context `Γ^ghost`.
+BC's shared subtyping in `kill(Γ, G)` (`Γ.toLftCtx.killSet G`). The judgement also carries
+the polarity `ε` (`Polarity`, paragraph *Polarity*), passed unchanged to every type premise
+of the rules other than the rules for function pointers; `SharedSubtypeMixed-FnPtr` is the
+rule at `∘`, and `-FnPtr-Pos`, `-FnPtr-Link`, `-FnPtr-Neg-Kill`, `-FnPtr-Neg-Local` the rules
+at `+`/`±`, `±` and `−Γ_b`. `⊢_ghost` (`SharedSubtypeGhost`) is the instance at
+`G = Γ.ghosts` and `ε = ∘`, whose function-pointer comparisons are read in the typing context
+`Γ^ghost`; `SharedSubtypeGhostPol` is the instance at `G = Γ.ghosts` and any `ε`.
 -/
 
 namespace BorrowCheck.LLBCA
@@ -32,159 +37,159 @@ mutual
 /-- Mixed shared subtyping `𝒟, Δ, Γ ⊢_G τ ≤ˢ τ'`: its lifetime skeleton is read in `Γ`,
     and function-pointer types are compared in `kill(Γ, G)`. -/
 @[rules "Mixed shared subtyping rules", "SharedSubtypeMixed",
-  typst "jssubmixed" [true, true, true, true, true, true]]
+  typst "jssubmixed" [true, true, true, true, true, true, true]]
 inductive SharedSubtypeMixed :
-    BC.DeclCtx → TyVarCtx → LftCtx → Finset BC.Lifetime → BC.Value → BC.Value → Prop where
+    BC.DeclCtx → TyVarCtx → LftCtx → Finset BC.Lifetime → Polarity → BC.Value → BC.Value → Prop where
   /-- SharedSubtypeMixed-Refl -/
-  | refl : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ τ : BC.Value},
+  | refl : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ τ : BC.Value},
       v₀ = τ →
-      SharedSubtypeMixed D Δ Γ G v₀ τ
+      SharedSubtypeMixed D Δ Γ G ε v₀ τ
   /-- SharedSubtypeMixed-Trans -/
-  | transRule : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {τ₀ τ₁ τ₂ : BC.Value},
-      SharedSubtypeMixed D Δ Γ G τ₀ τ₁ →
-      SharedSubtypeMixed D Δ Γ G τ₁ τ₂ →
-      SharedSubtypeMixed D Δ Γ G τ₀ τ₂
+  | transRule : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {τ₀ τ₁ τ₂ : BC.Value},
+      SharedSubtypeMixed D Δ Γ G ε τ₀ τ₁ →
+      SharedSubtypeMixed D Δ Γ G ε τ₁ τ₂ →
+      SharedSubtypeMixed D Δ Γ G ε τ₀ τ₂
   /-- SharedSubtypeMixed-Literal-Value -/
-  | literalValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | literalValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {v₀ v₁ : BC.Value} {lit : BC.Literal.Val},
       v₀ = .lit (.val lit) →
       v₁ = lit.toType →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-MutableBorrow -/
-  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {α β : Option BC.Lifetime} {τ_p τ'_p τ_c τ'_c : BC.Value},
       v₀ = .mutBorrow α τ_p τ_c →
       v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
-      SharedSubtypeMixed D Δ Γ G τ'_p τ_p →
-      SharedSubtypeMixed D Δ Γ G τ_c τ'_c →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε τ'_p τ_p →
+      SharedSubtypeMixed D Δ Γ G ε τ_c τ'_c →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-SharedBorrow -/
-  | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {α β : Option BC.Lifetime} {τ τ' : BC.Value},
       v₀ = .shrBorrow α τ →
       v₁ = .shrBorrow β τ' →
       LftGe Γ α β →
-      SharedSubtypeMixed D Δ Γ G τ τ' →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε τ τ' →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-MutableLoan -/
-  | mutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | mutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {α β : Option BC.Lifetime} {τ τ' : BC.Value},
       v₀ = .mutLoan α τ →
       v₁ = .mutLoan β τ' →
       LftLe Γ α β →
-      SharedSubtypeMixed D Δ Γ G τ τ' →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε τ τ' →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-SharedLoan (the lifetimes of the shared loans are
       unconstrained) -/
-  | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {α β : Option BC.Lifetime} {τ τ' : BC.Value},
       v₀ = .shrLoan α τ →
       v₁ = .shrLoan β τ' →
-      SharedSubtypeMixed D Δ Γ G τ τ' →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε τ τ' →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-ReservedBorrow -/
-  | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {α α' β β' : Option BC.Lifetime} {τ_p τ'_p τ_f τ'_f : BC.Value},
       v₀ = .resBorrow α τ_p β τ_f →
       v₁ = .resBorrow α' τ'_p β' τ'_f →
       LftLe Γ α α' → LftGe Γ β β' →
-      SharedSubtypeMixed D Δ Γ G τ_p τ'_p →
-      SharedSubtypeMixed D Δ Γ G τ'_f τ_f →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε τ_p τ'_p →
+      SharedSubtypeMixed D Δ Γ G ε τ'_f τ_f →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-ReservedBorrow-Activate -/
-  | resBorrowActivate : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | resBorrowActivate : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {α β : Option BC.Lifetime} {τ_p τ_f : BC.Value},
       v₀ = .resBorrow α τ_p β τ_f →
       v₁ = .mutBorrow β τ_f τ_p →
       LftDead Γ α →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-ReservedBorrow-Right -/
-  | resBorrowRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | resBorrowRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {α β : Option BC.Lifetime} {τ_p τ_f : BC.Value},
       v₀ = .mutBorrow β τ_f τ_p →
       v₁ = .resBorrow α τ_p β τ_f →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-ReservedLoan -/
-  | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {α α' β β' : Option BC.Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Value},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftGe Γ α α' → LftLe Γ β β' →
       BC.Compat D τ_p τ'_p →
-      SharedSubtypeMixed D Δ Γ G τ_c τ'_c →
-      SharedSubtypeMixed D Δ Γ G τ_f τ'_f →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε τ_c τ'_c →
+      SharedSubtypeMixed D Δ Γ G ε τ_f τ'_f →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-ReservedLoan-Activate -/
-  | resLoanActivate : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | resLoanActivate : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {α β : Option BC.Lifetime} {τ_p τ_c τ_f : BC.Value},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       v₁ = .mutLoan β τ_f →
       LftDead Γ α →
       BC.Compat D τ_p τ_c →
       BC.Compat D τ_c τ_f →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-ReservedLoan-Dead-Right -/
-  | resLoanDeadRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | resLoanDeadRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {α β : Option BC.Lifetime} {τ_p τ_c τ_f : BC.Value},
       v₀ = .mutLoan β τ_f →
       v₁ = .resLoan α τ_p τ_c β τ_f →
       LftDead Γ α →
       BC.Compat D τ_p τ_c → BC.Compat D τ_c τ_f →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-Box -/
-  | box : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ τ τ' : BC.Value},
+  | box : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ τ τ' : BC.Value},
       v₀ = .box τ →
       v₁ = .box τ' →
-      SharedSubtypeMixed D Δ Γ G τ τ' →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε τ τ' →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-Bot -/
-  | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ τ τ_p : BC.Value},
+  | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ τ τ_p : BC.Value},
       v₀ = τ →
       v₁ = .bot τ_p →
       BC.Compat D τ τ_p →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-MutableLoan-Dead-Left -/
-  | mutLoanDeadLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | mutLoanDeadLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {α : Option BC.Lifetime} {τ τ' : BC.Value},
       v₀ = .mutLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
-      SharedSubtypeMixed D Δ Γ G τ τ' →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε τ τ' →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-SharedLoan-Left (no dead premise) -/
-  | shrLoanLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | shrLoanLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {α : Option BC.Lifetime} {τ τ' : BC.Value},
       v₀ = .shrLoan α τ →
       v₁ = τ' →
-      SharedSubtypeMixed D Δ Γ G τ τ' →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε τ τ' →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-MutableLoan-Right: the premise is read in the lifted
       `kill(Γ, α^?)`, which keeps the live ghosts, at the same `G`. -/
-  | mutLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | mutLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {α : Option BC.Lifetime} {τ τ' : BC.Value},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
-      SharedSubtypeMixed D Δ (Γ.kill α) G τ τ' →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ (Γ.kill α) G ε τ τ' →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-SharedLoan-Right (no dead premise) -/
-  | shrLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | shrLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {α : Option BC.Lifetime} {τ τ' : BC.Value},
       v₀ = τ →
       v₁ = .shrLoan α τ' →
-      SharedSubtypeMixed D Δ Γ G τ τ' →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε τ τ' →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-Tuple -/
-  | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {τs τs' : List BC.Value},
       v₀ = .tuple τs →
       v₁ = .tuple τs' →
       (hlen : τs.length = τs'.length) →
       (∀ i (hi : i < τs.length),
-        SharedSubtypeMixed D Δ Γ G τs[i] τs'[i]) →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+        SharedSubtypeMixed D Δ Γ G ε τs[i] τs'[i]) →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-Adt -/
-  | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {T : String} {T_d : BC.TypeDecl}
       {αs αs' : List (Option BC.Lifetime)} {τs τs' : List BC.Value},
       v₀ = .adt T (αs.map BC.LftVar.ofOpt) τs →
@@ -195,10 +200,10 @@ inductive SharedSubtypeMixed :
       (∀ i (hi : i < αs.length),
         LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
       (∀ j (hj : j < τs.length),
-        SharedSubtypeMixedV D Δ Γ G (T_d.tyVarVariance j) τs[j] τs'[j]) →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+        SharedSubtypeMixedV D Δ Γ G ε (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-Cons -/
-  | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {T : String} {n : Nat}
       {τs τs' υs υs' : List BC.Value},
       v₀ = .cons T n τs υs →
@@ -206,10 +211,10 @@ inductive SharedSubtypeMixed :
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       (hlenυ : υs.length = υs'.length) →
-      (∀ k (hk : k < υs.length), SharedSubtypeMixed D Δ Γ G υs[k] υs'[k]) →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      (∀ k (hk : k < υs.length), SharedSubtypeMixed D Δ Γ G ε υs[k] υs'[k]) →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-Cons-Adt -/
-  | consAdt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | consAdt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {T : String} {T_d : BC.TypeDecl} {n : Nat}
       {αs' : List (Option BC.Lifetime)} {τs τs' υs τf : List BC.Value},
       v₀ = .cons T n τs υs →
@@ -221,10 +226,10 @@ inductive SharedSubtypeMixed :
       n < T_d.constructors.length →
       T_d.fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
-      (∀ k (hk : k < υs.length), SharedSubtypeMixed D Δ Γ G υs[k] τf[k]) →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      (∀ k (hk : k < υs.length), SharedSubtypeMixed D Δ Γ G ε υs[k] τf[k]) →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-Adt-Struct -/
-  | adtStruct : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {v₀ v₁ : BC.Value}
+  | adtStruct : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {T : String} {T_d : BC.TypeDecl}
       {αs : List (Option BC.Lifetime)} {τs τs' υs τf : List BC.Value},
       v₀ = .adt T (αs.map BC.LftVar.ofOpt) τs →
@@ -237,38 +242,92 @@ inductive SharedSubtypeMixed :
       -- the source is unfolded at its *own* arguments
       T_d.fieldTypes 0 αs τs = τf →
       (hlenυ : τf.length = υs.length) →
-      (∀ k (hk : k < τf.length), SharedSubtypeMixed D Δ Γ G τf[k] υs[k]) →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
-  /-- SharedSubtypeMixed-FnPtr: two function-pointer types are compared by BC's
-      shared subtyping in `kill(Γ, G)` (the whole instance of `SharedSubtype-FnPtr`). -/
-  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {τ_fn τ'_fn : BC.Value}
+      (∀ k (hk : k < τf.length), SharedSubtypeMixed D Δ Γ G ε τf[k] υs[k]) →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
+  /-- SharedSubtypeMixed-FnPtr: at the polarity `∘`, two function-pointer types are compared
+      by BC's shared subtyping in `kill(Γ, G)` (the whole instance of `SharedSubtype-FnPtr`). -/
+  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {τ_fn τ'_fn : BC.Value}
+      {n : Nat} {C C' : List BC.LftVarConstraint}
+      {τs τs' : List BC.Value} {τ τ' : BC.Value},
+      ε = .circ →
+      τ_fn = .fnPtr n C τs τ →
+      τ'_fn = .fnPtr n C' τs' τ' →
+      BC.SharedSubtype D Δ.toBC (Γ.toLftCtx.killSet G) τ_fn τ'_fn →
+      SharedSubtypeMixed D Δ Γ G ε τ_fn τ'_fn
+  /-- SharedSubtypeMixed-FnPtr-Pos: at the polarity `+Γ_b` or `±Γ_b`, the binders are opened as in
+      BC (`Γ' = Γ ∪ {β⃗, open(β⃗, C')}`), the parameters are compared at `−Γ_b` and the output
+      at `+Γ_b` (the inherited protection context `Γ_b`, never `Γ'`), in `Γ'`. The premises `closed(open(β⃗, C'))` and `closed(open(β⃗, C))` are Lean-only
+      artefacts, as in BC's `SharedSubtype-FnPtr`. -/
+  | fnPtrPos : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ_b : LftCtx} {G : Finset BC.Lifetime}
+      {ε : Polarity} {τ_fn τ'_fn : BC.Value}
+      {n : Nat} {C C' : List BC.LftVarConstraint}
+      {τs τs' : List BC.Value} {τ τ' : BC.Value} {βs : List BC.Lifetime},
+      ε ∈ ({.pos Γ_b, .pm Γ_b} : Set Polarity) →
+      τ_fn = .fnPtr n C τs τ →
+      τ'_fn = .fnPtr n C' τs' τ' →
+      (hlen : τs.length = τs'.length) →
+      BC.Fresh n βs (Γ.lifetimes ∪ Γ_b.lifetimes ∪ G ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes) →
+      BC.LftVarConstraint.Closed (BC.LftVarConstraint.openBody (βs.map some) C') →
+      Γ' = Γ.liftExtend βs (BC.LftVarConstraint.openFree (βs.map some) C') →
+      BC.LftVarConstraint.Closed (BC.LftVarConstraint.openBody (βs.map some) C) →
+      Γ'.toLftCtx.SatisfiesList (BC.LftVarConstraint.openFree (βs.map some) C) →
+      (∀ k (hk : k < τs.length),
+        SharedSubtypeMixed D Δ Γ' G (.neg Γ_b)
+          (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some))) →
+      SharedSubtypeMixed D Δ Γ' G (.pos Γ_b) (τ.openBody (βs.map some)) (τ'.openBody (βs.map some)) →
+      SharedSubtypeMixed D Δ Γ G ε τ_fn τ'_fn
+  /-- SharedSubtypeMixed-FnPtr-Link: at the polarity `±Γ_b`, a function-pointer comparison may
+      be read as a negative leaf protected in `Γ_b`. -/
+  | fnPtrLink : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx} {G : Finset BC.Lifetime}
+      {τ_fn τ'_fn : BC.Value}
+      {n : Nat} {C C' : List BC.LftVarConstraint}
+      {τs τs' : List BC.Value} {τ τ' : BC.Value},
+      τ_fn = .fnPtr n C τs τ →
+      τ'_fn = .fnPtr n C' τs' τ' →
+      SharedSubtypeMixed D Δ Γ G (.neg Γ_b) τ_fn τ'_fn →
+      SharedSubtypeMixed D Δ Γ G (.pm Γ_b) τ_fn τ'_fn
+  /-- SharedSubtypeMixed-FnPtr-Neg-Kill: a negative leaf read in `kill(Γ, G)`, under the
+      protection of the output occurrences of the right-hand side, `protected_{Γ_b,G}(𝒟, Γ,
+      τ'_fn)` (every live output occurrence, free or bound, is safe). -/
+  | fnPtrNegKill : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx} {G : Finset BC.Lifetime}
+      {τ_fn τ'_fn : BC.Value}
       {n : Nat} {C C' : List BC.LftVarConstraint}
       {τs τs' : List BC.Value} {τ τ' : BC.Value},
       τ_fn = .fnPtr n C τs τ →
       τ'_fn = .fnPtr n C' τs' τ' →
       BC.SharedSubtype D Δ.toBC (Γ.toLftCtx.killSet G) τ_fn τ'_fn →
-      SharedSubtypeMixed D Δ Γ G τ_fn τ'_fn
+      Protected Γ_b G D Γ τ'_fn →
+      SharedSubtypeMixed D Δ Γ G (.neg Γ_b) τ_fn τ'_fn
+  /-- SharedSubtypeMixed-FnPtr-Neg-Local: a negative leaf read in `Γ`. -/
+  | fnPtrNegLocal : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx} {G : Finset BC.Lifetime}
+      {τ_fn τ'_fn : BC.Value}
+      {n : Nat} {C C' : List BC.LftVarConstraint}
+      {τs τs' : List BC.Value} {τ τ' : BC.Value},
+      τ_fn = .fnPtr n C τs τ →
+      τ'_fn = .fnPtr n C' τs' τ' →
+      BC.SharedSubtype D Δ.toBC Γ.toLftCtx τ_fn τ'_fn →
+      SharedSubtypeMixed D Δ Γ G (.neg Γ_b) τ_fn τ'_fn
   /-- SharedSubtypeMixed-Symbolic-Elim -/
-  | symbolicElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | symbolicElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {v₀ v₁ : BC.Value} {s : BC.SymbolId} {τ_lit : BC.Literal.Ty},
       v₀ = .symbolic s τ_lit →
       v₁ = .lit τ_lit →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-SymbolicSubtype -/
-  | symbolicSubtype : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | symbolicSubtype : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {v₀ v₁ : BC.Value} {s : BC.SymbolId} {τ_lit τ'_lit : BC.Literal.Ty},
       v₀ = .symbolic s τ_lit →
       v₁ = .symbolic s τ'_lit →
-      SharedSubtypeMixed D Δ Γ G (.lit τ_lit) (.lit τ'_lit) →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε (.lit τ_lit) (.lit τ'_lit) →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-IfThenElse -/
-  | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : BC.Value} {s : BC.SymbolId},
       v₀ = .ifThenElse s τ₀ τ₁ →
       v₁ = .ifThenElse s τ'₀ τ'₁ →
-      SharedSubtypeMixed D Δ Γ G τ₀ τ'₀ →
-      SharedSubtypeMixed D Δ Γ G τ₁ τ'₁ →
-      SharedSubtypeMixed D Δ Γ G v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε τ₀ τ'₀ →
+      SharedSubtypeMixed D Δ Γ G ε τ₁ τ'₁ →
+      SharedSubtypeMixed D Δ Γ G ε v₀ v₁
 
 /-- `shared_subtype_G(𝒟, Δ, Γ, variance, τ, τ')`: mixed shared subtyping indexed by a
     variance. Invariance is mixed shared *equivalence*.
@@ -276,23 +335,23 @@ inductive SharedSubtypeMixed :
     Deliberately absent from `documentSections` (`DocGen/Sections.lean`): the
     reference only introduces it as an abbreviation, not as a rule figure. -/
 @[rules "Variance-indexed mixed shared subtyping", "SharedSubtypeMixedV",
-  typst "vssubmixed" [true, true, true, true, true, true, true]]
+  typst "vssubmixed" [true, true, true, true, true, true, true, true]]
 inductive SharedSubtypeMixedV :
-    BC.DeclCtx → TyVarCtx → LftCtx → Finset BC.Lifetime → BC.Variance → BC.Value → BC.Value →
+    BC.DeclCtx → TyVarCtx → LftCtx → Finset BC.Lifetime → Polarity → BC.Variance → BC.Value → BC.Value →
       Prop where
   /-- SharedSubtypeMixedV-Covariant -/
-  | covariant : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {τ τ' : BC.Value},
-      SharedSubtypeMixed D Δ Γ G τ τ' →
-      SharedSubtypeMixedV D Δ Γ G .covariant τ τ'
+  | covariant : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {τ τ' : BC.Value},
+      SharedSubtypeMixed D Δ Γ G ε τ τ' →
+      SharedSubtypeMixedV D Δ Γ G ε .covariant τ τ'
   /-- SharedSubtypeMixedV-Contravariant -/
-  | contravariant : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {τ τ' : BC.Value},
-      SharedSubtypeMixed D Δ Γ G τ' τ →
-      SharedSubtypeMixedV D Δ Γ G .contravariant τ τ'
+  | contravariant : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {τ τ' : BC.Value},
+      SharedSubtypeMixed D Δ Γ G ε τ' τ →
+      SharedSubtypeMixedV D Δ Γ G ε .contravariant τ τ'
   /-- SharedSubtypeMixedV-Invariant -/
-  | invariant : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {τ τ' : BC.Value},
-      SharedSubtypeMixed D Δ Γ G τ τ' →
-      SharedSubtypeMixed D Δ Γ G τ' τ →
-      SharedSubtypeMixedV D Δ Γ G .invariant τ τ'
+  | invariant : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {τ τ' : BC.Value},
+      SharedSubtypeMixed D Δ Γ G ε τ τ' →
+      SharedSubtypeMixed D Δ Γ G ε τ' τ →
+      SharedSubtypeMixedV D Δ Γ G ε .invariant τ τ'
 
 end
 
@@ -321,6 +380,10 @@ attribute [docRule "Cons"] SharedSubtypeMixed.cons
 attribute [docRule "Cons-Adt"] SharedSubtypeMixed.consAdt
 attribute [docRule "Adt-Struct"] SharedSubtypeMixed.adtStruct
 attribute [docRule "FnPtr"] SharedSubtypeMixed.fnPtr
+attribute [docRule "FnPtr-Pos"] SharedSubtypeMixed.fnPtrPos
+attribute [docRule "FnPtr-Link"] SharedSubtypeMixed.fnPtrLink
+attribute [docRule "FnPtr-Neg-Kill"] SharedSubtypeMixed.fnPtrNegKill
+attribute [docRule "FnPtr-Neg-Local"] SharedSubtypeMixed.fnPtrNegLocal
 attribute [docRule "Symbolic-Elim"] SharedSubtypeMixed.symbolicElim
 attribute [docRule "SymbolicSubtype"] SharedSubtypeMixed.symbolicSubtype
 attribute [docRule "IfThenElse"] SharedSubtypeMixed.ifThenElse
@@ -328,12 +391,20 @@ attribute [docRule "Covariant"] SharedSubtypeMixedV.covariant
 attribute [docRule "Contravariant"] SharedSubtypeMixedV.contravariant
 attribute [docRule "Invariant"] SharedSubtypeMixedV.invariant
 
-/-- `𝒟, Δ, Γ ⊢_ghost τ ≤ˢ τ'`: the mixed shared subtyping at `G = Γ.ghosts`, whose
-    function-pointer comparisons are read in the typing context `Γ^ghost`. -/
+/-- `𝒟, Δ, Γ ⊢_ghost τ ≤ˢ τ'`: the mixed shared subtyping at `G = Γ.ghosts` and at the
+    polarity `∘`, whose function-pointer comparisons are read in the typing context
+    `Γ^ghost`. -/
 @[typst "jssubmixed" [true, true, true, true, true]]
 abbrev SharedSubtypeGhost (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ τ' : BC.Value) :
     Prop :=
-  SharedSubtypeMixed D Δ Γ Γ.ghosts τ τ'
+  SharedSubtypeMixed D Δ Γ Γ.ghosts .circ τ τ'
+
+/-- `𝒟, Δ, Γ ⊢_ghost^ε τ ≤ˢ τ'`: the mixed shared subtyping at `G = Γ.ghosts` and at the
+    polarity `ε` (the pins are read at `+`). -/
+@[typst "jssubmixed" [true, true, true, true, true, true]]
+abbrev SharedSubtypeGhostPol (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (ε : Polarity)
+    (τ τ' : BC.Value) : Prop :=
+  SharedSubtypeMixed D Δ Γ Γ.ghosts ε τ τ'
 
 end BorrowCheck.LLBCA
 

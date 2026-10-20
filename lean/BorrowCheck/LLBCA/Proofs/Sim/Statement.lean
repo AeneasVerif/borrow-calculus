@@ -459,8 +459,10 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                   (hinv.core.wellFormedAndLive.bindingsWf p hp) hr
               obtain ⟨Γf, hΓf, hleA⟩ := LftCtx.exists_le_of_toBC hle
               subst hΓf
+              -- every ghost is frozen at a statement boundary (`ghosts_frozen`, RC-3)
+              have hgf : Γ.ghosts ⊆ Γ.frozen := hinv.ghostsFrozen
               obtain ⟨Ω₁, η, hentry, hi₁, hη, hagree, himage, hv₁, hf₁⟩ :=
-                source_loop_entry (blockSymbols b) hinv hinj hv hleA hsub hvalid
+                source_loop_entry (blockSymbols b) hinv hinj hv hleA hgf hfrozen hsub hvalid
               have hsyntax : blockWithSymbols η b = blockWithSymbols ν b :=
                 blockWithSymbols_congr b hagree
               have hbody₀ := hbody

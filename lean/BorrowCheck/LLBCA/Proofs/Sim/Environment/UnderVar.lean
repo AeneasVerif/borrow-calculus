@@ -74,7 +74,7 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hf := ((hs.toCompatRec h.declsWf hlocal.2.2.2.2.2.1.toL).wellFormedL_iff h.declsWf).mpr
         (by simpa only [Value.toBC, BC.Value.WellFormedL.mutLoan_iff] using hw)
       exact ih (henv.append (.virtualMutLoan rfl rfl (.base rfl rfl)))
-        (emptyWf_of_hasType h.declsWf hlocal.1.toBC hlocal.2.2.1 hf)
+        (emptyWf_of_hasType h.declsWf hlocal.1.toBC (SubtypeMixed.pkill hlocal.2.2.1) hf)
   | fakeMutLoan hv hp hi ih =>
       subst_vars
       exact ih (henv.append (.fakeMutLoan rfl rfl (.base rfl rfl)))

@@ -56,6 +56,9 @@ private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
 private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     {Γ Γ' : LLBCA.LftCtx} {allowDead : Bool} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ') (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
+    (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts) (hgh : Γ.ghosts ⊆ Γ'.ghosts)
+    (hrefl : ∀ a b, BC.LftLive Γ'.toLftCtx a → BC.LftLe Γ'.toLftCtx (some a) (some b) →
+      BC.LftLe Γ.toLftCtx (some a) (some b))
     (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen)
     (hDeadBack : allowDead = false →
       ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
@@ -87,7 +90,7 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       conditionalAgreement := h.conditionalAgreement
       sbToSl := ?_ }
   · intro p hp
-    exact (h.bindingsWf p hp).mono h.declsWf hΓΓ' hg hFrozenSubset hDeadBack
+    exact (h.bindingsWf p hp).mono h.declsWf hΓΓ' hg hO1 hgh hFrozenSubset hDeadBack
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
       hborrow, hrel⟩ := h.mlToMb hread
@@ -120,7 +123,7 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht.mono hΓΓ' hg, hf.mono hΓΓ' hg⟩
   · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
-    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono hΓΓ' hg⟩
+    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono hΓΓ' hg hO1 hgh⟩
 /-- Entry into the lifetime-ending phase, given the relaxed endability of the
     named bindings directly (`Env.EndableOrNoHard`). -/
 theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
@@ -224,7 +227,9 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
        is anti-monotone in the context — does not survive the weakening, while
        at the permissive mode it is vacuous. -/
     Env.WellFormed.mono (BC.Ctx.Le.killSet_self Γ Alpha) (LftCtx.killGhosts_le_killSet Γ Alpha)
-      hfrozenSubset
+      (TransSub.killSet Γ Alpha hgroup)
+      (fun g hg => Finset.mem_inter.mpr ⟨hg, hgroup.frozen_live (hinv.ghostsFrozen hg)⟩)
+      (fun a b ha hle => lftLe_of_killSet_live hle ha) hfrozenSubset
       (fun hmode => absurd hmode (by simp))
       (fun hlookup => hallFrozen (hwf.tyVarsWf.frozen hlookup))
       (fun hconstraint => by

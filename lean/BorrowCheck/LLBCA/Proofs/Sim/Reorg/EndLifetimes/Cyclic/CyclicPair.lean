@@ -1116,10 +1116,10 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
       (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs).WellFormed D Δ Γ Α true)
     (hshape : (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs).toBC.shape =
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC.shape) :
-    ∀ {Γ' : LLBCA.LftCtx} {τ : BC.Value},
-      SharedSubtypeVT D Δ Γ' (.mutLoan vis ℓ α₀ α_l τ_f τs) τ →
-      SharedSubtypeVT D Δ Γ' (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) τ := by
-  intro Γ' τ hview
+    ∀ {Γ_b Γ' : LLBCA.LftCtx} {τ : BC.Value},
+      SharedSubtypeVTP Γ_b D Δ Γ' (.mutLoan vis ℓ α₀ α_l τ_f τs) τ →
+      SharedSubtypeVTP Γ_b D Δ Γ' (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) τ := by
+  intro Γ_b Γ' τ hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.mutLoan vis ℓ α₀ α_l τ_f τs) σ →
       CompatType D (Value.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) σ := by
@@ -1181,7 +1181,7 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
   | shrLoanLeft hsource _ => cases hsource
   | adt => simp only [reduceCtorEq] at *
   | cons => simp only [reduceCtorEq] at *
-termination_by Γ' τ _ => sizeOf τ
+termination_by _ Γ' τ _ => sizeOf τ
 
 /-- The local shared-layer step of `ReorgEnd-MutableBorrow-Cyclic` at the loan:
     a mutable loan becomes a cyclic mutable loan. Place evaluation never enters
@@ -1207,7 +1207,7 @@ private theorem Value.SharedTransform.cycleMutLoan {Δ : TyVarCtx} {Γ : LLBCA.L
     sourceWf := ⟨Α, hsourceWf⟩
     targetWf := ⟨Α, htargetWf⟩
     shape := hshape
-    sharedView := fun _ hview =>
+    sharedView := fun _ hview hb =>
       Value.cycleMutLoan_sharedView hD hsourceWf htargetWf hshape hview
     placeDeref := by
       intro Ω' π π_out P δ out _ hpe
@@ -1246,11 +1246,12 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : LLBCA.Lf
       (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c).WellFormed D Δ Γ Α true)
     (hshape : (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c).toBC.shape =
       (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v).toBC.shape) :
-    ∀ {Γ' : LLBCA.LftCtx} {τ : BC.Value},
+    ∀ {Γ_b Γ' : LLBCA.LftCtx} {τ : BC.Value},
       LftCtx.ViewLe Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) τ →
-      SharedSubtypeVT D Δ Γ' (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) τ := by
-  intro Γ' τ hΓΓ' hview
+      SharedSubtypeVTP Γ_b D Δ Γ' (.mutBorrow ℓ α₀ α τ_p_0 τ_p v) τ →
+      (hb : LftCtx.BaseLe Γ Γ_b := by first | assumption | exact LftCtx.BaseLe.refl _) →
+      SharedSubtypeVTP Γ_b D Δ Γ' (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) τ := by
+  intro Γ_b Γ' τ hΓΓ' hview hb
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v) σ →
       CompatType D (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) σ := by
@@ -1320,7 +1321,7 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : LLBCA.Lf
   | shrLoanLeft hsource _ => cases hsource
   | adt => simp only [reduceCtorEq] at *
   | cons => simp only [reduceCtorEq] at *
-termination_by Γ' τ _ _ => sizeOf τ
+termination_by _ Γ' τ _ _ _ => sizeOf τ
 
 /-- The local shared-layer step of `ReorgEnd-MutableBorrow-Cyclic` at the
     borrow. Place evaluation cannot enter the resulting cyclic mutable borrow,
@@ -1348,8 +1349,8 @@ private theorem Value.SharedTransform.cyclicPairBorrow {Δ : TyVarCtx}
     sourceWf := ⟨Α, hsourceWf⟩
     targetWf := ⟨Α, htargetWf⟩
     shape := hshape
-    sharedView :=
-      Value.cyclicPairBorrow_sharedView hD hfixed hcore hsourceWf htargetWf hshape
+    sharedView := fun hΓ hv hb =>
+      Value.cyclicPairBorrow_sharedView hD hfixed hcore hsourceWf htargetWf hshape hΓ hv hb
     placeDeref := by
       intro Ω' π π_out P δ out hlive hpe
       cases hpe with

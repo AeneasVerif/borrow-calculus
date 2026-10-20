@@ -187,14 +187,14 @@ theorem CyclicRepr.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     is transported explicitly to the typing context, including killed contexts.
     The two actual local WF facts supply compatibility and new-base typing. -/
 theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s : LLBCA.LftCtx} {Γ Γwf : LLBCA.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
+    {Γ_s : LLBCA.LftCtx} {Γ_b Γ Γwf : LLBCA.LftCtx} {Α₀ Α₁ : BC.LftSet} {allow₀ allow₁ : Bool}
     {v w : Value} {σ : BC.Value}
     (hD : D.WellFormed) (hΓ : BC.Ctx.Le Γ_s.toLftCtx Γ.toLftCtx)
     (hK : BC.Ctx.Le (Γ_s.toLftCtx.killSet Γ_s.ghosts) (Γ.toLftCtx.killSet Γ.ghosts))
     (hrel : CyclicRepr D Δ Γ_s v w)
     (hsrc : v.WellFormed D Δ Γwf Α₀ allow₀)
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
-    (h : SharedSubtypeVT D Δ Γ v σ) : SharedSubtypeVT D Δ Γ w σ := by
+    (h : SharedSubtypeVTP Γ_b D Δ Γ v σ) : SharedSubtypeVTP Γ_b D Δ Γ w σ := by
   induction h generalizing w Γwf Α₀ Α₁ allow₀ allow₁ with
   | resLoanDeadRight ht hd hp hf hi ih =>
       exact .resLoanDeadRight ht hd hp hf (ih hΓ hK hrel hsrc hw)

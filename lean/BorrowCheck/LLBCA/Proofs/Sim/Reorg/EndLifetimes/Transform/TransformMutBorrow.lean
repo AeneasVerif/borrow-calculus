@@ -37,13 +37,14 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
     (τ_p_0 τ_p : BC.Value) :
-    ∀ {Γ' : LLBCA.LftCtx} {τ : BC.Value},
+    ∀ {Γ_b Γ' : LLBCA.LftCtx} {τ : BC.Value},
       LftCtx.ViewLe Γ Γ' →
-      SharedSubtypeVT D Δ Γ'
+      SharedSubtypeVTP Γ_b D Δ Γ'
         (.mutBorrow ℓ α₀ α τ_p_0 τ_p source) τ →
-      SharedSubtypeVT D Δ Γ'
+      (hb : LftCtx.BaseLe Γ Γ_b := by first | assumption | exact LftCtx.BaseLe.refl _) →
+      SharedSubtypeVTP Γ_b D Δ Γ'
         (.mutBorrow ℓ α₀ α τ_p_0 τ_p target) τ := by
-  intro Γ' τ hΓΓ' hview
+  intro Γ_b Γ' τ hΓΓ' hview hb
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D
         (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p source) σ →
@@ -109,7 +110,7 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
-termination_by Γ' τ _ _ => sizeOf τ
+termination_by _ Γ' τ _ _ _ => sizeOf τ
 
 theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -134,7 +135,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
       simpa only [Value.toBC] using
         BC.Subtype.mutBorrow rfl rfl (BC.LftLe.refl rfl) (.refl rfl)
           h.subtypeBack.of_empty_alpha
-    sharedView := h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p
+    sharedView := fun hΓ hv hb => h.mutBorrow_sharedView hD ℓ α₀ α τ_p_0 τ_p hΓ hv hb
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_

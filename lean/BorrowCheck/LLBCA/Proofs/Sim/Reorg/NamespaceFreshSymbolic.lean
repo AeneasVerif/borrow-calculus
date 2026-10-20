@@ -247,7 +247,7 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
       ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ :=
     .base rfl (.base rfl rfl) rfl
   refine ⟨⟨freshSymbolic_head_wellFormed hinv.core.wellFormedAndLive ht, ?_,
-    hinv.core.outerFrozen.envWrite hr hw (fun _ => trivial)⟩, ?_, ?_⟩
+    hinv.core.outerFrozen.envWrite hr hw (fun _ => trivial)⟩, ?_, ?_, hinv.ghostsFrozen⟩
   · intro b v hm hb
     rcases List.mem_cons.mp hm with he | hm
     · cases he
@@ -685,7 +685,7 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨out, hw, hm', hb⟩ := (hm root hl).replace (new := .lit (some (t, true)) lv)
       have hew : EnvWrite Ω π (.lit (some (t, true)) lv) (Ω.update π.pos out) :=
         .base hl hw rfl
-      refine ⟨Ω.update π.pos out, hew, ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩⟩
+      refine ⟨Ω.update π.pos out, hew, ⟨⟨?_, ?_, ?_⟩, ?_, ?_, hinv.ghostsFrozen⟩⟩
       · exact freshSymbolic_write_wellFormed hinv.core.wellFormedAndLive hl
           (hm root hl) hw hm' hb htag (hu root hl) hn ht
       · intro b v hmem hbanon
@@ -1248,7 +1248,10 @@ private theorem namespaceRegression_invariant :
       exact (noConditional hr).elim
     · simp [namespaceRegressionEnv, Env.bindings, Env.AllValidLifetimes,
         Value.AllValidLifetimes]
-  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_⟩
+  refine ⟨⟨hfull, ?_, ?_⟩, ?_, ?_, ?_⟩
+  case refine_5 =>
+    intro g hg
+    simp [LftCtx.ofBC] at hg
   · intro b v hm he
     subst b
     simp only [namespaceRegressionEnv, Env.bindings, List.filterMap_cons,

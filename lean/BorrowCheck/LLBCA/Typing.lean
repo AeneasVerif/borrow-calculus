@@ -4,7 +4,7 @@
   `HasType` is defined in `LLBCA.Subtyping`, and the mixed typing `HasTypeMixed`
   (with its instance `HasTypeGhost` at `G = Γ.ghosts`) in `LLBCA.SubtypeMixed`:
     D, Δ, Γ, Α ⊢ v ≤ τ := BC.Subtype D Δ.toBC Γ Α v.toBC τ
-    D, Δ, Γ, Α ⊢_G v ≤ τ := SubtypeMixed D Δ Γ G Α v.toBC τ
+    D, Δ, Γ, Α ⊢_G^ε v ≤ τ := SubtypeMixed D Δ Γ G ε Α v.toBC τ
 -/
 module
 

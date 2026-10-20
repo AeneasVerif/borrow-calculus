@@ -13,6 +13,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedSubstTrans
+public import BorrowCheck.Tactics.PolarityCirc
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedSubstDecl
 
 @[expose] public section
@@ -53,9 +54,9 @@ theorem TypeDecl.fieldTypes_forgettableMixed {D : DeclCtx} (hD : D.WellFormed)
     (hτlc : ∀ v ∈ τs, v.ClosedIn [])
     (hlft : AdtLftForgettable D Γ.toLftCtx T αs)
     (hvars : ∀ j (hj : j < τs.length),
-      T_d.forget[j]? = some true → ForgettableMixed D Δ Γ G ∅ false τs[j])
+      T_d.forget[j]? = some true → ForgettableMixed D Δ Γ G .circ ∅ false τs[j])
     (n : Nat) {τ : Value} (hτ : τ ∈ T_d.fieldTypes n αs τs) :
-    ForgettableMixed D Δ Γ G ∅ false τ := by
+    ForgettableMixed D Δ Γ G .circ ∅ false τ := by
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hτ
   have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor] at hf ⊢
@@ -109,17 +110,17 @@ def ForgetCompM (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.LftCtx) (G : Fin
       ∀ {Γ' : LLBCA.LftCtx} {G' : Finset Lifetime} {Α : LftSet} {ins : Bool},
         Ctx.Le Γ.toLftCtx Γ'.toLftCtx →
         Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
-        ForgettableMixed D Δ Γ' G' Α ins b → ForgettableMixed D Δ Γ' G' Α ins a) ∧
+        ForgettableMixed D Δ Γ' G' .circ Α ins b → ForgettableMixed D Δ Γ' G' .circ Α ins a) ∧
   (Variance.contravariant ≤ q →
       ∀ {Γ' : LLBCA.LftCtx} {G' : Finset Lifetime} {Α : LftSet} {ins : Bool},
         Ctx.Le Γ.toLftCtx Γ'.toLftCtx →
         Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
-        ForgettableMixed D Δ Γ' G' Α ins a → ForgettableMixed D Δ Γ' G' Α ins b)
+        ForgettableMixed D Δ Γ' G' .circ Α ins a → ForgettableMixed D Δ Γ' G' .circ Α ins b)
 
 private theorem ForgettableMixed.ifThenElse_inv {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
     {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {Α : LftSet} {inside : Bool} {s : SymbolId}
-    {τ₀ τ₁ : Value} (h : ForgettableMixed D Δ Γ G Α inside (.ifThenElse s τ₀ τ₁)) :
-    ForgettableMixed D Δ Γ G Α inside τ₀ ∧ ForgettableMixed D Δ Γ G Α inside τ₁ := by
+    {τ₀ τ₁ : Value} (h : ForgettableMixed D Δ Γ G .circ Α inside (.ifThenElse s τ₀ τ₁)) :
+    ForgettableMixed D Δ Γ G .circ Α inside τ₀ ∧ ForgettableMixed D Δ Γ G .circ Α inside τ₁ := by
   cases h with
   | ifThenElse he h₀ h₁ => cases he; exact ⟨h₀, h₁⟩
   | _ => simp only [reduceCtorEq] at *
@@ -132,10 +133,10 @@ private theorem giveBack {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ₀ Γ' : LLBCA.
     (hΓ : Ctx.Le Γ₀.toLftCtx Γ'.toLftCtx)
     (hK : Ctx.Le (Γ₀.toLftCtx.killSet G₀) (Γ'.toLftCtx.killSet G'))
     (hle : LftLe Γ₀.toLftCtx β α)
-    (hc : SubtypeMixed D Δ Γ₀ G₀ (LftSet.filterLe Γ₀.toLftCtx α Α) τ_c τ'_c)
-    (hpc : SubtypeMixed D Δ (Γ'.kill β) G' ∅ τ'_c τ'_p)
-    (hp : SubtypeMixed D Δ Γ₀ G₀ ∅ τ'_p τ_p) :
-    SubtypeMixed D Δ (Γ'.kill α) G' ∅ τ_c τ_p := by
+    (hc : SubtypeMixed D Δ Γ₀ G₀ .circ (LftSet.filterLe Γ₀.toLftCtx α Α) τ_c τ'_c)
+    (hpc : SubtypeMixed D Δ (Γ'.kill β) G' .circ ∅ τ'_c τ'_p)
+    (hp : SubtypeMixed D Δ Γ₀ G₀ .circ ∅ τ'_p τ_p) :
+    SubtypeMixed D Δ (Γ'.kill α) G' .circ ∅ τ_c τ_p := by
   have hkα : Ctx.Le Γ'.toLftCtx (Γ'.kill α).toLftCtx := Ctx.Le.kill_self _ α
   have hΓα := hΓ.trans hkα
   have hKα := hK.trans (hkα.killSet G')
@@ -151,65 +152,69 @@ set_option maxHeartbeats 4000000 in
 private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
     (hD : D.WellFormed) :
     ∀ {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {Α : LftSet} {a b : Value},
-      SubtypeMixed D Δ Γ G Α a b →
+      SubtypeMixed D Δ Γ G .circ Α a b →
       a.WellFormedL D Δ.toBC → b.WellFormedL D Δ.toBC → a.Closed → b.Closed →
       ∀ {Γ' : LLBCA.LftCtx} {G' : Finset Lifetime} {Α' : LftSet} {ins : Bool},
         Ctx.Le Γ.toLftCtx Γ'.toLftCtx →
         Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
         (∀ β ∈ Α, ins = true ∨ LftDead Γ'.toLftCtx β ∨ ∃ γ ∈ Α', LftLe Γ'.toLftCtx β γ) →
-        ForgettableMixed D Δ Γ' G' Α' ins b → ForgettableMixed D Δ Γ' G' Α' ins a := by
+        ForgettableMixed D Δ Γ' G' .circ Α' ins b → ForgettableMixed D Δ Γ' G' .circ Α' ins a := by
   intro Γ G Α a b h
   refine @SubtypeMixed.rec D Δ
-    (motive_1 := fun Γ G Α a b _ =>
+    (motive_1 := fun Γ G ε Α a b _ => ε = .circ →
       a.WellFormedL D Δ.toBC → b.WellFormedL D Δ.toBC → a.Closed → b.Closed →
       ∀ {Γ' : LLBCA.LftCtx} {G' : Finset Lifetime} {Α' : LftSet} {ins : Bool},
         Ctx.Le Γ.toLftCtx Γ'.toLftCtx →
         Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
         (∀ β ∈ Α, ins = true ∨ LftDead Γ'.toLftCtx β ∨ ∃ γ ∈ Α', LftLe Γ'.toLftCtx β γ) →
-        ForgettableMixed D Δ Γ' G' Α' ins b → ForgettableMixed D Δ Γ' G' Α' ins a)
-    (motive_2 := fun Γ G q a b _ =>
+        ForgettableMixed D Δ Γ' G' .circ Α' ins b → ForgettableMixed D Δ Γ' G' .circ Α' ins a)
+    (motive_2 := fun Γ G ε q a b _ => ε = .circ →
       a.WellFormedL D Δ.toBC → b.WellFormedL D Δ.toBC → a.Closed → b.Closed →
       ForgetCompM D Δ Γ G q a b)
-    (motive_3 := fun _ _ _ _ _ _ => True)
+    (motive_3 := fun _ _ _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?resBorrow ?resBorrowActivate
     ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoan ?shrLoanSubsumed ?box
     ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?tuple ?adt
-    ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+    ?cons ?consAdt ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
     ?contravariant ?invariant ?fVar ?fBox ?fLit ?fShrBorrow ?fBot ?fFnPtr ?fTuple ?fMutLoan
     ?fShrLoan ?fMutBorrow ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fSymbolic ?fIfThenElse
-    _ _ _ _ _ h
-  case fVar => intros; trivial
-  case fBox => intros; trivial
-  case fLit => intros; trivial
-  case fShrBorrow => intros; trivial
-  case fBot => intros; trivial
-  case fFnPtr => intros; trivial
-  case fTuple => intros; trivial
-  case fMutLoan => intros; trivial
-  case fShrLoan => intros; trivial
-  case fMutBorrow => intros; trivial
-  case fResBorrow => intros; trivial
-  case fResLoan => intros; trivial
-  case fAdt => intros; trivial
-  case fCons => intros; trivial
-  case fStruct => intros; trivial
-  case fSymbolic => intros; trivial
-  case fIfThenElse => intros; trivial
+    _ _ _ _ _ _ h rfl
+  case fVar => pn_circ_intros; trivial
+  case fBox => pn_circ_intros; trivial
+  case fLit => pn_circ_intros; trivial
+  case fShrBorrow => pn_circ_intros; trivial
+  case fBot => pn_circ_intros; trivial
+  case fFnPtr => pn_circ_intros; trivial
+  case fTuple => pn_circ_intros; trivial
+  case fMutLoan => pn_circ_intros; trivial
+  case fShrLoan => pn_circ_intros; trivial
+  case fMutBorrow => pn_circ_intros; trivial
+  case fResBorrow => pn_circ_intros; trivial
+  case fResLoan => pn_circ_intros; trivial
+  case fAdt => pn_circ_intros; trivial
+  case fCons => pn_circ_intros; trivial
+  case fStruct => pn_circ_intros; trivial
+  case fSymbolic => pn_circ_intros; trivial
+  case fIfThenElse => pn_circ_intros; trivial
   case refl =>
-    intro _ _ _ _ _ he₀ _ _ _ _ _ _ _ _ _ _ _ hb
+    pn_circ_intros; rename_i _ _ _ _ _ he₀ _ _ _ _ _ _ _ _ _ _ _ hb
     subst he₀
     exact hb
   case transRule =>
-    intro _ _ _ τ₀ τ₁ τ₂ h₀₁ _ ih₀ ih₁ hw₀ hw₂ hc₀ hc₂ _ _ _ _ hΓ hK hΑ hb
+    pn_circ_intros; rename_i _ _ _ τ₀ τ₁ τ₂ h₀₁ _ ih₀ ih₁ hw₀ hw₂ hc₀ hc₂ _ _ _ _ hΓ hK hΑ hb
     have hc₁ : τ₁.Closed := (h₀₁.closed_iff hD).mp hc₀
     have hw₁ := (h₀₁.wellFormedL_iff hD hc₀).mp hw₀
     exact ih₀ hw₀ hw₁ hc₀ hc₁ hΓ hK hΑ (ih₁ hw₁ hw₂ hc₁ hc₂ hΓ hK hΑ hb)
-  case literalValue => intros; subst_vars; exact .lit rfl
-  case symbolicElim => intros; subst_vars; exact .symbolic rfl
-  case symbolicSubtype => intros; subst_vars; exact .symbolic rfl
-  case fnPtr => intros; subst_vars; exact .fnPtr rfl
+  case literalValue => pn_circ_intros; subst_vars; exact .lit rfl
+  case fnPtrPos => pn_circ_absurd
+  case fnPtrLink => pn_circ_absurd
+  case fnPtrNegKill => pn_circ_absurd
+  case fnPtrNegLocal => pn_circ_absurd
+  case symbolicElim => pn_circ_intros; subst_vars; exact .symbolic rfl
+  case symbolicSubtype => pn_circ_intros; subst_vars; exact .symbolic rfl
+  case fnPtr => pn_circ_intros; subst_vars; exact .fnPtr rfl
   case ifThenElse =>
-    intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ ih₀ ih₁ hw hw' hc hc' _ _ _ _ hΓ hK hΑ hb
+    pn_circ_intros; rename_i _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ ih₀ ih₁ hw hw' hc hc' _ _ _ _ hΓ hK hΑ hb
     subst he₀ he₁
     rw [Value.WellFormedL.ifThenElse_iff] at hw hw'
     simp only [Value.Closed, Value.ClosedIn] at hc hc'
@@ -217,7 +222,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
     exact .ifThenElse rfl (ih₀ hw.2.1 hw'.2.1 hc.1 hc'.1 hΓ hK hΑ hparts.1)
       (ih₁ hw.2.2 hw'.2.2 hc.2 hc'.2 hΓ hK hΑ hparts.2)
   case resLoan =>
-    intro Γ₀ G₀ Α a b α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f
+    pn_circ_intros; rename_i Γ₀ G₀ Α a b α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f
       ha hb' hα hβ hp hc hf _ ihc ihf hwa hwb hca hcb Γ' G' Α' ins hΓ hK hΑ hb
     subst ha hb'
     have hw := Value.WellFormedL.resLoan_iff.mp hwa
@@ -248,7 +253,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
           | _ => simp only [reduceCtorEq] at *
     | _ => simp only [reduceCtorEq] at *
   case resBorrow =>
-    intro Γ₀ G₀ Α a b α α' β β' τ_p τ'_p τ_f τ'_f
+    pn_circ_intros; rename_i Γ₀ G₀ Α a b α α' β β' τ_p τ'_p τ_f τ'_f
       ha hb' hα hβ hp hf ihp _ hwa hwb hca hcb Γ' G' Α' ins hΓ hK hΑ hb
     subst ha hb'
     have hw := Value.WellFormedL.resBorrow_iff.mp hwa
@@ -268,15 +273,15 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
         | _ => simp only [reduceCtorEq] at *
     | _ => simp only [reduceCtorEq] at *
   case resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ ha hb' _ _ hguard _ _ _ _ _ _ _ _ _ hΓ hK _ hb
+    pn_circ_intros; rename_i _ _ _ _ _ _ _ _ _ _ ha hb' _ _ hguard _ _ _ _ _ _ _ _ _ hΓ hK _ hb
     subst ha hb'
     exact .resLoan rfl (hguard.mono hΓ hK).change_indices.of_empty_alpha hb
   case resBorrowActivate =>
-    intro _ _ _ _ _ _ _ _ _ ha hb' _ _ _ _ _ _ _ _ _ _ _ _ hb
+    pn_circ_intros; rename_i _ _ _ _ _ _ _ _ _ ha hb' _ _ _ _ _ _ _ _ _ _ _ _ hb
     subst ha hb'
     exact .resBorrow rfl hb
   case resLoanDeadRight =>
-    intro _ _ _ _ _ _ _ _ _ _ ha hb' _ _ _ _ _ _ _ _ _ _ _ _ _ _ hb
+    pn_circ_intros; rename_i _ _ _ _ _ _ _ _ _ _ ha hb' _ _ _ _ _ _ _ _ _ _ _ _ _ _ hb
     subst ha hb'
     cases hb with
     | resLoan he _ hfuture =>
@@ -285,7 +290,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
         exact hfuture
     | _ => simp only [reduceCtorEq] at *
   case resBorrowRight =>
-    intro _ _ _ _ _ _ _ _ _ ha hb' _ _ _ _ _ _ _ _ _ _ _ hb
+    pn_circ_intros; rename_i _ _ _ _ _ _ _ _ _ ha hb' _ _ _ _ _ _ _ _ _ _ _ hb
     subst ha hb'
     cases hb with
     | resBorrow he hcurrent =>
@@ -294,7 +299,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
         exact hcurrent
     | _ => simp only [reduceCtorEq] at *
   case mutBorrow =>
-    intro Γ₀ G₀ Α a b α β τ_p τ'_p τ_c τ'_c ha hb' hle hp hc _ ihc hwa hwb hca hcb
+    pn_circ_intros; rename_i Γ₀ G₀ Α a b α β τ_p τ'_p τ_c τ'_c ha hb' hle hp hc _ ihc hwa hwb hca hcb
       Γ' G' Α' ins hΓ hK _ hb
     subst ha hb'
     obtain ⟨_, _, hwc⟩ := Value.WellFormedL.mutBorrow_iff.mp hwa
@@ -308,7 +313,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
           (ihc hwc hwc' hca.2.2 hcb.2.2 hΓ hK (fun _ _ => Or.inl rfl) hcurrent)
     | _ => simp only [reduceCtorEq] at *
   case shrBorrow =>
-    intro _ _ _ _ _ _ _ _ _ ha hb' _ _ _ _ _ _ _ _ _ _ _ _ _ hb
+    pn_circ_intros; rename_i _ _ _ _ _ _ _ _ _ ha hb' _ _ _ _ _ _ _ _ _ _ _ _ _ hb
     subst ha hb'
     cases hb with
     | shrBorrow hb' =>
@@ -316,7 +321,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
         exact .shrBorrow rfl
     | _ => simp only [reduceCtorEq] at *
   case mutLoan =>
-    intro _ _ _ _ _ _ _ _ _ ha hb' hle _ ih hwa hwb hca hcb _ _ _ _ hΓ hK hΑ hb
+    pn_circ_intros; rename_i _ _ _ _ _ _ _ _ _ ha hb' hle _ ih hwa hwb hca hcb _ _ _ _ hΓ hK hΑ hb
     subst ha hb'
     have hwi := Value.WellFormedL.mutLoan_iff.mp hwa
     have hwi' := Value.WellFormedL.mutLoan_iff.mp hwb
@@ -329,7 +334,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
           (hallow.imp_right fun hdead => LftDead.leDead hdead (hΓ.lftLe hle))
     | _ => simp only [reduceCtorEq] at *
   case shrLoan =>
-    intro _ _ _ _ _ _ _ _ _ ha hb' hle _ ih hwa hwb hca hcb _ _ _ _ hΓ hK hΑ hb
+    pn_circ_intros; rename_i _ _ _ _ _ _ _ _ _ ha hb' hle _ ih hwa hwb hca hcb _ _ _ _ hΓ hK hΑ hb
     subst ha hb'
     have hwi := Value.WellFormedL.shrLoan_iff.mp hwa
     have hwi' := Value.WellFormedL.shrLoan_iff.mp hwb
@@ -348,7 +353,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
               (fun ⟨γ, hγ, hγle⟩ => ⟨γ, hγ, LftLe.trans (hΓ.lftLe hle) hγle⟩)
     | _ => simp only [reduceCtorEq] at *
   case shrLoanSubsumed =>
-    intro _ _ _ _ _ _ β _ _ ha hb' hmem hle _ ih hwa hwb hca hcb _ _ _ _ hΓ hK hΑ hb
+    pn_circ_intros; rename_i _ _ _ _ _ _ β _ _ ha hb' hmem hle _ ih hwa hwb hca hcb _ _ _ _ hΓ hK hΑ hb
     subst ha hb'
     have hwi := Value.WellFormedL.shrLoan_iff.mp hwa
     simp only [Value.Closed, Value.ClosedIn] at hca
@@ -357,7 +362,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
         hj.imp (fun hdead => LftDead.leDead hdead (hΓ.lftLe hle))
           (fun ⟨γ, hγ, hγle⟩ => ⟨γ, hγ, LftLe.trans (hΓ.lftLe hle) hγle⟩))
   case box =>
-    intro _ _ _ _ _ _ _ ha hb' _ ih hwa hwb hca hcb _ _ _ _ hΓ hK _ hb
+    pn_circ_intros; rename_i _ _ _ _ _ _ _ ha hb' _ ih hwa hwb hca hcb _ _ _ _ hΓ hK _ hb
     subst ha hb'
     have hwi := Value.WellFormedL.box_iff.mp hwa
     have hwi' := Value.WellFormedL.box_iff.mp hwb
@@ -369,7 +374,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
         exact .box rfl (ih hwi hwi' hca hcb hΓ hK (fun _ _ => Or.inl rfl) hforget)
     | _ => simp only [reduceCtorEq] at *
   case tuple =>
-    intro _ _ _ _ _ as bs ha hb' hlen _ ih hwa hwb hca hcb _ _ _ _ hΓ hK hΑ hb
+    pn_circ_intros; rename_i _ _ _ _ _ as bs ha hb' hlen _ ih hwa hwb hca hcb _ _ _ _ hΓ hK hΑ hb
     subst ha hb'
     have hwi := Value.WellFormedL.tuple_iff.mp hwa
     have hwi' := Value.WellFormedL.tuple_iff.mp hwb
@@ -384,25 +389,25 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
             hΓ hK hΑ (hforget i (by omega)))
     | _ => simp only [reduceCtorEq] at *
   case bot =>
-    intro _ _ _ _ _ _ _ ha _ hforget _ _ _ _ _ _ _ _ _ _ hΓ hK hΑ _
+    pn_circ_intros; rename_i _ _ _ _ _ _ _ ha _ hforget _ _ _ _ _ _ _ _ _ _ hΓ hK hΑ _
     subst ha
     exact ((hforget.mono hΓ hK).change_indices).change_alpha hΑ
   case mutLoanDeadLeft =>
-    intro _ _ _ _ _ _ _ _ ha hb' hdead _ ih hwa hwb hca hcb _ _ _ ins hΓ hK hΑ hb
+    pn_circ_intros; rename_i _ _ _ _ _ _ _ _ ha hb' hdead _ ih hwa hwb hca hcb _ _ _ ins hΓ hK hΑ hb
     subst ha hb'
     have hwi := Value.WellFormedL.mutLoan_iff.mp hwa
     simp only [Value.Closed, Value.ClosedIn] at hca
     exact .mutLoan rfl (ih hwi hwb hca.2 hcb hΓ hK hΑ hb)
       (loanAllowed_of_dead ins (hΓ.lftDead hdead))
   case shrLoanDeadLeft =>
-    intro _ _ _ _ _ _ _ _ ha hb' hdead _ ih hwa hwb hca hcb _ _ _ ins hΓ hK hΑ hb
+    pn_circ_intros; rename_i _ _ _ _ _ _ _ _ ha hb' hdead _ ih hwa hwb hca hcb _ _ _ ins hΓ hK hΑ hb
     subst ha hb'
     have hwi := Value.WellFormedL.shrLoan_iff.mp hwa
     simp only [Value.Closed, Value.ClosedIn] at hca
     exact .shrLoan rfl (ih hwi hwb hca.2 hcb hΓ hK hΑ hb)
       ((loanAllowed_of_dead ins (hΓ.lftDead hdead)).imp_right Or.inl)
   case mutLoanRight =>
-    intro Γ₀ G₀ _ _ _ _ _ _ ha hb' _ hsource ih _ hwa hwb hca hcb Γ' G' _ _ hΓ hK hΑ hb
+    pn_circ_intros; rename_i Γ₀ G₀ _ _ _ _ _ _ ha hb' _ hsource ih _ hwa hwb hca hcb Γ' G' _ _ hΓ hK hΑ hb
     subst ha hb'
     cases hb with
     | mutLoan hb' hforget hallow =>
@@ -419,7 +424,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
             hΑ hforget
     | _ => simp only [reduceCtorEq] at *
   case mutLoanSame =>
-    intro _ _ _ _ _ _ _ _ ha hb' _ ih hwa hwb hca hcb _ _ _ _ hΓ hK hΑ hb
+    pn_circ_intros; rename_i _ _ _ _ _ _ _ _ ha hb' _ ih hwa hwb hca hcb _ _ _ _ hΓ hK hΑ hb
     subst ha hb'
     cases hb with
     | mutLoan hb' hforget _ =>
@@ -429,7 +434,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
         exact ih hwa (Value.WellFormedL.mutLoan_iff.mp hwb) hca hcb.2 hΓ hK hΑ hforget
     | _ => simp only [reduceCtorEq] at *
   case shrLoanRight =>
-    intro _ _ _ _ _ _ _ _ ha hb' _ ih hwa hwb hca hcb _ _ _ _ hΓ hK hΑ hb
+    pn_circ_intros; rename_i _ _ _ _ _ _ _ _ ha hb' _ ih hwa hwb hca hcb _ _ _ _ hΓ hK hΑ hb
     subst ha hb'
     cases hb with
     | shrLoan hb' hforget hallow =>
@@ -443,7 +448,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
         · exact hΑ γ hγ
     | _ => simp only [reduceCtorEq] at *
   case adt =>
-    intro Γ₀ G₀ _ _ _ T T_d αs αs' τs τs' ha hb' hd hlenα hlenτ hα hτ ihτ hwa hwb hca hcb
+    pn_circ_intros; rename_i Γ₀ G₀ _ _ _ T T_d αs αs' τs τs' ha hb' hd hlenα hlenτ hα hτ ihτ hwa hwb hca hcb
       Γ' G' _ ins hΓ hK _ hb
     subst ha hb'
     obtain ⟨hndl, hndt⟩ := hD.lookup_nodup hd
@@ -503,7 +508,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
         simp only [TypeDecl.fieldTypes, List.getElem_map]
     | _ => simp only [reduceCtorEq] at *
   case cons =>
-    intro _ _ _ _ _ _ _ _ _ _ _ ha hb' _ _ _ _ ihfields hwa hwb hca hcb _ _ _ _ hΓ hK hΑ hb
+    pn_circ_intros; rename_i _ _ _ _ _ _ _ _ _ _ _ ha hb' _ _ _ _ ihfields hwa hwb hca hcb _ _ _ _ hΓ hK hΑ hb
     subst ha hb'
     obtain ⟨_, ⟨T_d, hd, hlenτ, -⟩, hwυ⟩ := Value.WellFormedL.cons_iff.mp hwa
     obtain ⟨_, _, hwυ'⟩ := Value.WellFormedL.cons_iff.mp hwb
@@ -519,7 +524,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
             hΓ hK hΑ (hfg k (by omega)))
     | _ => simp only [reduceCtorEq] at *
   case consAdt =>
-    intro _ _ _ _ _ T T_d n αs' τs τs' υs _ ha hb' hd _ _ _ hn hτf _ _ ihfields hwa hwb hca hcb
+    pn_circ_intros; rename_i _ _ _ _ _ T T_d n αs' τs τs' υs _ ha hb' hd _ _ _ hn hτf _ _ ihfields hwa hwb hca hcb
       Γ' G' Α' ins hΓ hK hΑ hb
     subst ha hb' hτf
     obtain ⟨_, ⟨T_dc, hdc, hlenτ, _, hlenf, _⟩, hwυ⟩ := Value.WellFormedL.cons_iff.mp hwa
@@ -528,7 +533,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
     rw [hdw'.unique hd] at hlenτ'
     have hcb₀ := hcb
     simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hca hcb
-    have hff : ∀ τ ∈ T_d.fieldTypes n αs' τs', ForgettableMixed D Δ Γ' G' Α' ins τ := by
+    have hff : ∀ τ ∈ T_d.fieldTypes n αs' τs', ForgettableMixed D Δ Γ' G' .circ Α' ins τ := by
       cases hb with
       | adt hb2 hdb _ _ hent hfg =>
           injection hb2 with hT hα hτ
@@ -561,7 +566,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
       (hca.2 _ (List.getElem_mem hk)) hfield.closed hΓ hK hΑ
       (hff _ (List.getElem_mem (by omega)))
   case adtStruct =>
-    intro _ _ _ _ _ T T_d αs τs τs' υs τf he₀ he₁ hd _ hone _ _ hτf _ _ ihfields hwa hwb hca hcb
+    pn_circ_intros; rename_i _ _ _ _ _ T T_d αs τs τs' υs τf he₀ he₁ hd _ hone _ _ hτf _ _ ihfields hwa hwb hca hcb
       Γ' G' _ ins hΓ hK hΑ hb
     subst he₀ he₁ hτf
     obtain ⟨T_dw, hdw, hlenα, hlenτ⟩ := (Value.WellFormedL.adt_iff.mp hwa).1
@@ -579,15 +584,15 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
           hfield.closed (hcb.2 _ (List.getElem_mem (by omega))) hΓ hK hΑ (hfg k (by omega))
     | _ => simp only [reduceCtorEq] at *
   case covariant =>
-    intro _ _ _ _ _ ih hw hw' hc hc'
+    pn_circ_intros; rename_i _ _ _ _ _ ih hw hw' hc hc'
     exact ⟨fun _ _ _ _ _ hΓ hK hf => ih hw hw' hc hc' hΓ hK (by simp) hf,
       fun hp => absurd hp Variance.contravariant_not_le_covariant⟩
   case contravariant =>
-    intro _ _ _ _ _ ih hw hw' hc hc'
+    pn_circ_intros; rename_i _ _ _ _ _ ih hw hw' hc hc'
     exact ⟨fun hp => absurd hp Variance.covariant_not_le_contravariant,
       fun _ _ _ _ _ hΓ hK hf => ih hw' hw hc' hc hΓ hK (by simp) hf⟩
   case invariant =>
-    intro _ _ _ _ _ _ ih ih' hw hw' hc hc'
+    pn_circ_intros; rename_i _ _ _ _ _ _ ih ih' hw hw' hc hc'
     exact ⟨fun _ _ _ _ _ hΓ hK hf => ih hw hw' hc hc' hΓ hK (by simp) hf,
       fun _ _ _ _ _ hΓ hK hf => ih' hw' hw hc' hc hΓ hK (by simp) hf⟩
 
@@ -598,8 +603,8 @@ theorem _root_.BorrowCheck.LLBCA.ForgettableMixed.of_subtype {D : DeclCtx}
     (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
     {Α : LftSet} {inside : Bool} {a b : Value}
     (hwa : a.WellFormedL D Δ.toBC) (hca : a.Closed)
-    (h : SubtypeMixed D Δ Γ G Α a b) (hb : ForgettableMixed D Δ Γ G Α inside b) :
-    ForgettableMixed D Δ Γ G Α inside a :=
+    (h : SubtypeMixed D Δ Γ G .circ Α a b) (hb : ForgettableMixed D Δ Γ G .circ Α inside b) :
+    ForgettableMixed D Δ Γ G .circ Α inside a :=
   forgettableMixed_backward hD h hwa ((h.wellFormedL_iff hD hca).mp hwa) hca
     ((h.closed_iff hD).mp hca) (Ctx.Le.refl _) (Ctx.Le.refl _)
     (fun β hβ => Or.inr (Or.inr ⟨β, hβ, LftLe.refl rfl⟩)) hb
@@ -608,8 +613,8 @@ theorem _root_.BorrowCheck.LLBCA.ForgettableMixed.of_subtype {D : DeclCtx}
 theorem _root_.BorrowCheck.LLBCA.ForgettableMixed.of_subtypeWF {D : DeclCtx}
     (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
     {Α : LftSet} {inside : Bool} {a b : Value} (hwa : a.WellFormed D Δ.toBC)
-    (h : SubtypeMixed D Δ Γ G Α a b) (hb : ForgettableMixed D Δ Γ G Α inside b) :
-    ForgettableMixed D Δ Γ G Α inside a :=
+    (h : SubtypeMixed D Δ Γ G .circ Α a b) (hb : ForgettableMixed D Δ Γ G .circ Α inside b) :
+    ForgettableMixed D Δ Γ G .circ Α inside a :=
   ForgettableMixed.of_subtype hD hwa.toL hwa.closed h hb
 
 
@@ -619,8 +624,8 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.forgettable_leftRec {D : DeclCtx}
     {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {Α : LftSet}
     {inside : Bool} {a b : Value}
     (hD : D.WellFormed) (hwa : a.WellFormedL D Δ.toBC) (hlc : a.Closed)
-    (h : SubtypeMixed D Δ Γ G Α a b) (hb : ForgettableMixed D Δ Γ G Α inside b) :
-    ForgettableMixed D Δ Γ G Α inside a :=
+    (h : SubtypeMixed D Δ Γ G .circ Α a b) (hb : ForgettableMixed D Δ Γ G .circ Α inside b) :
+    ForgettableMixed D Δ Γ G .circ Α inside a :=
   ForgettableMixed.of_subtype hD hwa hlc h hb
 
 end BorrowCheck.BC

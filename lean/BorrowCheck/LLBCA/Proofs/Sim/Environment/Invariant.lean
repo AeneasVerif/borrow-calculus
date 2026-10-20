@@ -280,7 +280,7 @@ private theorem Value.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hread : Read v P (.virtualMutLoan α₀ α w τ_f τs)) :
     ∃ Α' : BC.LftSet, HasTypeGhost D Δ (Γ.kill (some α₀)) Α' w τ_f := by
   obtain ⟨Α', htarget⟩ := hwf.read hread
-  exact ⟨Α', htarget.2.2.1⟩
+  exact ⟨Α', SubtypeMixed.pkill htarget.2.2.1⟩
 
 private theorem Env.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (hwf : Ω.WellFormed D Δ Γ)
@@ -457,6 +457,19 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   closedCycles : Env.ClosedCycles (Env.consAnonList held Ω)
   /-- Every borrow-dependency cycle crosses a pointer indirection. -/
   borrowDepAcyclic : (Env.consAnonList held Ω).BorrowDepAcyclic
+  /-- Every ghost is frozen (`ghosts_frozen(Γ)`). -/
+  ghostsFrozen : Γ.GhostsFrozen
+
+/-- `ghosts_frozen(Γ)` implies `returned_ghost_min(Γ)`: no ghost is not frozen. -/
+theorem LftCtx.GhostsFrozen.returnedGhostMin {Γ : LLBCA.LftCtx} (h : Γ.GhostsFrozen) :
+    Γ.ReturnedGhostMin := by
+  intro g hg
+  exact absurd (h (Finset.mem_sdiff.mp hg).1) (Finset.mem_sdiff.mp hg).2
+
+/-- The derived `returned_ghost_min(Γ)` of the simulation invariant. -/
+theorem Env.SimInvariant.returnedGhostMin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {held : List Value} {Ω : Env} (h : Env.SimInvariant D Δ Γ held Ω) : Γ.ReturnedGhostMin :=
+  h.ghostsFrozen.returnedGhostMin
 
 /-- **A cyclic mutable borrow and its matching cyclic mutable loan always live
     in the same frame.**

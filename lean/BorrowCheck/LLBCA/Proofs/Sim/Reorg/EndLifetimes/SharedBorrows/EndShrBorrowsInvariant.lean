@@ -297,7 +297,7 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
 private theorem HasType.ofSubtypeBack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset Lifetime} {Α : BC.LftSet} {source target : Value} {τ : BC.Value}
     (hback : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC)
-    (h : HasTypeMixed D Δ Γ G Α source τ) : HasTypeMixed D Δ Γ G Α target τ :=
+    (h : HasTypeMixed D Δ Γ G .circ Α source τ) : HasTypeMixed D Δ Γ G .circ Α target τ :=
   SubtypeMixed.transRule (SubtypeMixed.of_bc hback.of_empty_alpha) h
 
 theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
@@ -507,10 +507,10 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
           simp at hsize ⊢
           omega) hwf.1 hval.2.2.1 rfl
         have htyped' :
-            HasTypeGhost D Δ (Γ.kill (some α₀)) Α
+            HasTypeGhostPol D Δ (Γ.kill (some α₀)) (.pm Γ) Α
               (inner.endHardShrBorrows Ξ) τ_f :=
           SubtypeMixed.transRule
-              (SubtypeMixed.of_bc_le hinner.subtypeBack.of_empty_alpha
+              (SubtypeMixed.of_bc_le_pm hinner.subtypeBack.of_empty_alpha
                 (BC.MLe.kill_self (G := Γ.ghosts) Γ _).1)
               hwf.2.2.1
         /- The virtual mutable loan states forgettability at `∅` while its

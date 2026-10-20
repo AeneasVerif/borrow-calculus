@@ -47,9 +47,9 @@ open BorrowCheck.BC (LftCtx LftLive LftLiveOpt LftDead)
     lifetime, and its inner type is itself forgettable. -/
 private theorem mixedForgettable_mutLoan_inv {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {G : Finset Lifetime} {Α : BC.LftSet} {α : Option Lifetime} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G Α false
+    (h : ForgettableMixed D Δ Γ G .circ Α false
       (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) τ)) :
-    LftDead Γ α ∧ ForgettableMixed D Δ Γ G Α false τ := by
+    LftDead Γ α ∧ ForgettableMixed D Δ Γ G .circ Α false τ := by
   cases h with
   | mutLoan hv hinner hd =>
       injection hv with hα hτ
@@ -379,14 +379,14 @@ private theorem bcMoveable_ifThenElse_inv {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {G
     {Α : BC.LftSet} {s : SymbolId} {τ₀ τ₁ target : BC.Value}
     (h : SubtypeMixedTF D Δ G Γ Α (.ifThenElse s τ₀ τ₁) target)
     (hm : target.isMoveable D Δ.toBC) :
-    ForgettableMixed D Δ Γ G Α false (.ifThenElse s τ₀ τ₁) ∨
-      (∃ ρ, SubtypeMixed D Δ Γ G Α τ₀ ρ ∧ ρ.isMoveable D Δ.toBC) ∧
-      (∃ ρ, SubtypeMixed D Δ Γ G Α τ₁ ρ ∧ ρ.isMoveable D Δ.toBC) := by
+    ForgettableMixed D Δ Γ G .circ Α false (.ifThenElse s τ₀ τ₁) ∨
+      (∃ ρ, SubtypeMixed D Δ Γ G .circ Α τ₀ ρ ∧ ρ.isMoveable D Δ.toBC) ∧
+      (∃ ρ, SubtypeMixed D Δ Γ G .circ Α τ₁ ρ ∧ ρ.isMoveable D Δ.toBC) := by
   have key : ∀ n, ∀ {target : BC.Value}, sizeOf target < n →
       SubtypeMixedTF D Δ G Γ Α (.ifThenElse s τ₀ τ₁) target → target.isMoveable D Δ.toBC →
-      ForgettableMixed D Δ Γ G Α false (.ifThenElse s τ₀ τ₁) ∨
-        (∃ ρ, SubtypeMixed D Δ Γ G Α τ₀ ρ ∧ ρ.isMoveable D Δ.toBC) ∧
-        (∃ ρ, SubtypeMixed D Δ Γ G Α τ₁ ρ ∧ ρ.isMoveable D Δ.toBC) := by
+      ForgettableMixed D Δ Γ G .circ Α false (.ifThenElse s τ₀ τ₁) ∨
+        (∃ ρ, SubtypeMixed D Δ Γ G .circ Α τ₀ ρ ∧ ρ.isMoveable D Δ.toBC) ∧
+        (∃ ρ, SubtypeMixed D Δ Γ G .circ Α τ₁ ρ ∧ ρ.isMoveable D Δ.toBC) := by
     intro n
     induction n with
     | zero => intro target hs; omega

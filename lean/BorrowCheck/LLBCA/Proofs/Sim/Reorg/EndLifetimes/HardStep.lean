@@ -577,8 +577,8 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
 
 private theorem ForgettableMixed.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G Α inside (.mutLoan β τ)) :
-    ForgettableMixed D Δ Γ G Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
+    (h : ForgettableMixed D Δ Γ G .circ Α inside (.mutLoan β τ)) :
+    ForgettableMixed D Δ Γ G .circ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
   cases h with
   | mutLoan htarget hinner hallow =>
       injection htarget with hβ hτ

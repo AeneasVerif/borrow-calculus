@@ -43,7 +43,7 @@ structure SubstOkM (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Δ_d : TyVarCtx) (T_d : 
     (G : Finset Lifetime) : Prop where
   lft : LftSubstOk T_d αs Γ_d Γ.toLftCtx
   var : ∀ (a : String), TyVarForget Δ_d a →
-    ForgettableMixed D Δ Γ G ∅ false ((T_d.tyArg ρs a).getD (.var a))
+    ForgettableMixed D Δ Γ G .circ ∅ false ((T_d.tyArg ρs a).getD (.var a))
   len : T_d.typeVars.length ≤ ρs.length
   args : ∀ v ∈ ρs, v.WellFormed D Δ.toBC
 
@@ -93,32 +93,32 @@ private theorem substDeclMixedBlock {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Δ_d : 
       ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx)
         (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G →
         w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d →
-        SharedSubtypeMixed D Δ Γ G (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs)
+        SharedSubtypeMixed D Δ Γ G .circ (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs)
           (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs)) ∧
     (∀ {Γ_d : LftCtx} {Α_d : LftSet} {w₀ w₁ : Value}, Subtype D Δ_d Γ_d Α_d w₀ w₁ →
       ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx)
         (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G →
         w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d →
-        SubtypeMixed D Δ Γ G (Α_d.image (·.bind (T_d.lftArg αs)))
+        SubtypeMixed D Δ Γ G .circ (Α_d.image (·.bind (T_d.lftArg αs)))
           (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs)
           (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs)) ∧
     (∀ {Γ_d : LftCtx} {Α_d : LftSet} {ins : Bool} {w : Value}, Forgettable D Δ_d Γ_d Α_d ins w →
       ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx)
         (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G → w.WellFormed D Δ_d →
-        ForgettableMixed D Δ Γ G (Α_d.image (·.bind (T_d.lftArg αs))) ins
+        ForgettableMixed D Δ Γ G .circ (Α_d.image (·.bind (T_d.lftArg αs))) ins
           (w.substDecl T_d (αs.map LftVar.ofOpt) ρs)) := by
   refine ⟨@SharedSubtype.rec D Δ_d 
     (fun Γ_d w₀ w₁ _ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx) (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G →
-      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SharedSubtypeMixed D Δ Γ G (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SharedSubtypeMixed D Δ Γ G .circ (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d var w₀ w₁ _ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx) (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G →
-      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SharedSubtypeMixedV D Δ Γ G var (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SharedSubtypeMixedV D Δ Γ G .circ var (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d Α_d w₀ w₁ _ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx) (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G →
       w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d →
-        SubtypeMixed D Δ Γ G (Α_d.image (·.bind (T_d.lftArg αs))) (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+        SubtypeMixed D Δ Γ G .circ (Α_d.image (·.bind (T_d.lftArg αs))) (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d p w₀ w₁ _ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx) (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G →
-      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SubtypeMixedV D Δ Γ G p (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SubtypeMixedV D Δ Γ G .circ p (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d Α_d ins w _ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx) (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G → w.WellFormed D Δ_d →
-      ForgettableMixed D Δ Γ G (Α_d.image (·.bind (T_d.lftArg αs))) ins
+      ForgettableMixed D Δ Γ G .circ (Α_d.image (·.bind (T_d.lftArg αs))) ins
         (w.substDecl T_d (αs.map LftVar.ofOpt) ρs)) 
     ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
     ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
@@ -135,16 +135,16 @@ private theorem substDeclMixedBlock {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Δ_d : 
     ?fSymbolic ?fIfThenElse,
     @Subtype.rec D Δ_d 
     (fun Γ_d w₀ w₁ _ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx) (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G →
-      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SharedSubtypeMixed D Δ Γ G (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SharedSubtypeMixed D Δ Γ G .circ (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d var w₀ w₁ _ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx) (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G →
-      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SharedSubtypeMixedV D Δ Γ G var (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SharedSubtypeMixedV D Δ Γ G .circ var (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d Α_d w₀ w₁ _ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx) (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G →
       w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d →
-        SubtypeMixed D Δ Γ G (Α_d.image (·.bind (T_d.lftArg αs))) (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+        SubtypeMixed D Δ Γ G .circ (Α_d.image (·.bind (T_d.lftArg αs))) (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d p w₀ w₁ _ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx) (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G →
-      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SubtypeMixedV D Δ Γ G p (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SubtypeMixedV D Δ Γ G .circ p (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d Α_d ins w _ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx) (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G → w.WellFormed D Δ_d →
-      ForgettableMixed D Δ Γ G (Α_d.image (·.bind (T_d.lftArg αs))) ins
+      ForgettableMixed D Δ Γ G .circ (Α_d.image (·.bind (T_d.lftArg αs))) ins
         (w.substDecl T_d (αs.map LftVar.ofOpt) ρs)) 
     ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
     ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
@@ -161,16 +161,16 @@ private theorem substDeclMixedBlock {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Δ_d : 
     ?fSymbolic ?fIfThenElse,
     @Forgettable.rec D Δ_d 
     (fun Γ_d w₀ w₁ _ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx) (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G →
-      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SharedSubtypeMixed D Δ Γ G (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SharedSubtypeMixed D Δ Γ G .circ (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d var w₀ w₁ _ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx) (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G →
-      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SharedSubtypeMixedV D Δ Γ G var (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SharedSubtypeMixedV D Δ Γ G .circ var (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d Α_d w₀ w₁ _ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx) (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G →
       w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d →
-        SubtypeMixed D Δ Γ G (Α_d.image (·.bind (T_d.lftArg αs))) (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+        SubtypeMixed D Δ Γ G .circ (Α_d.image (·.bind (T_d.lftArg αs))) (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d p w₀ w₁ _ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx) (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G →
-      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SubtypeMixedV D Δ Γ G p (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
+      w₀.WellFormed D Δ_d → w₁.WellFormed D Δ_d → SubtypeMixedV D Δ Γ G .circ p (w₀.substDecl T_d (αs.map LftVar.ofOpt) ρs) (w₁.substDecl T_d (αs.map LftVar.ofOpt) ρs))
     (fun Γ_d Α_d ins w _ => ∀ (T_d : TypeDecl) (αs : List (Option Lifetime)) (ρs : List Value) (Γ : LLBCA.LftCtx) (G : Finset Lifetime), SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G → w.WellFormed D Δ_d →
-      ForgettableMixed D Δ Γ G (Α_d.image (·.bind (T_d.lftArg αs))) ins
+      ForgettableMixed D Δ Γ G .circ (Α_d.image (·.bind (T_d.lftArg αs))) ins
         (w.substDecl T_d (αs.map LftVar.ofOpt) ρs)) 
     ?sRefl ?sTransRule ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan
     ?sResBorrow ?sResBorrowActivate ?sResBorrowRight ?sResLoan ?sResLoanActivate
@@ -657,7 +657,7 @@ private theorem substDeclMixedBlock {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Δ_d : 
         (Γ.toLftCtx.killSet G) hΓ.toK h₀ h₁
       subst he₀ he₁
       simp only [Value.substDecl] at hbc ⊢
-      exact .fnPtr rfl rfl hbc
+      exact .fnPtr rfl rfl rfl hbc
   case fFnPtr =>
       intros; rename_i hv T_d αs ρs Γ G hΓ h₀
       have hw₀ := h₀
@@ -933,7 +933,7 @@ private theorem substDeclMixedBlock {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Δ_d : 
         (Γ.toLftCtx.killSet G) hΓ.toK h₀ h₁
       subst he₀ he₁
       simp only [Value.substDecl] at hbc ⊢
-      exact .fnPtr rfl rfl hbc
+      exact .fnPtr rfl rfl rfl hbc
 
 /-- **Mixed instantiation of a declaration-level forgettability**, at the empty index. -/
 theorem ForgettableMixed.substDecl_empty {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Δ_d : TyVarCtx}
@@ -941,7 +941,7 @@ theorem ForgettableMixed.substDecl_empty {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Δ
     {Γ_d : LftCtx} {inside : Bool} {v : Value} (h : Forgettable D Δ_d Γ_d ∅ inside v)
     {Γ : LLBCA.LftCtx} {G : Finset Lifetime} (hΓ : SubstOkM D Δ Δ_d T_d αs ρs Γ_d Γ G)
     (hw : v.WellFormed D Δ_d) :
-    ForgettableMixed D Δ Γ G ∅ inside (v.substDecl T_d (αs.map LftVar.ofOpt) ρs) := by
+    ForgettableMixed D Δ Γ G .circ ∅ inside (v.substDecl T_d (αs.map LftVar.ofOpt) ρs) := by
   have hf := (substDeclMixedBlock (Δ := Δ) hD).2.2 h T_d αs ρs Γ G hΓ hw
   rwa [Finset.image_empty] at hf
 

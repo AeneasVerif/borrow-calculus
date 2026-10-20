@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.EraseCyclicSets
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportMeasures
 public import BorrowCheck.BC.Proofs.HR.TrivEq
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OpenBinders
+public import BorrowCheck.LLBCA.Proofs.Ghost.ProtectedEnd
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.LCvClose
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.FnPtrEnd
 
@@ -1583,10 +1584,10 @@ private theorem sharedEndWF {Δ : TyVarCtx} (hD : D.WellFormed)
     {Γ Γ' : LftCtx} {G G' : Finset Lifetime} {Ξ : BC.LftCtx}
     (hctx : BC.EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
     (hleaf : BC.EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
-    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G τ₀ τ₁)
+    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G .circ τ₀ τ₁)
     (hw : τ₀.WellFormed D Δ.toBC)
     (h₀ : τ₀.EndLifetimes D Ξ τ'₀) (h₁ : τ₁.EndLifetimes D Ξ τ'₁) :
-    SharedSubtypeMixed D Δ Γ' G' τ'₀ τ'₁ :=
+    SharedSubtypeMixed D Δ Γ' G' .circ τ'₀ τ'₁ :=
   h.endLifetimesRec hD hctx hleaf hw.toL h₀ h₁ hw.closed ((h.closed_iff hD).mp hw.closed)
 
 /-- `SubtypeMixed.endLifetimesCtxRec` from a well-formed source. -/
@@ -1594,11 +1595,26 @@ private theorem subtypeEndWF {Δ : TyVarCtx} (hD : D.WellFormed)
     {Γ Γ' : LftCtx} {G G' : Finset Lifetime} {Ξ : BC.LftCtx}
     (hctx : BC.EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
     (hleaf : BC.EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
-    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SubtypeMixed D Δ Γ G ∅ τ₀ τ₁)
+    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SubtypeMixed D Δ Γ G .circ ∅ τ₀ τ₁)
     (hw : τ₀.WellFormed D Δ.toBC)
     (h₀ : τ₀.EndLifetimes D Ξ τ'₀) (h₁ : τ₁.EndLifetimes D Ξ τ'₁) :
-    SubtypeMixed D Δ Γ' G' ∅ τ'₀ τ'₁ :=
+    SubtypeMixed D Δ Γ' G' .circ ∅ τ'₀ τ'₁ :=
   h.endLifetimesCtxRec hD hctx hleaf hw.toL h₀ h₁ hw.closed ((h.closed_iff hD).mp hw.closed)
+
+/-- `subtypeEndWF` for the links read at `±`. -/
+private theorem subtypeEndWF_pm {Δ : TyVarCtx} (hD : D.WellFormed)
+    {Γ : LftCtx} {G G' : Finset Lifetime} {Ξ : BC.LftCtx}
+    (hctx : BC.EndCtx Γ.toLftCtx Γ.toLftCtx Ξ)
+    (hleaf : BC.EndCtx (Γ.toLftCtx.killSet G) (Γ.toLftCtx.killSet G') Ξ)
+    (hΞ : Γ.live ⊆ Ξ.live) (hG : G' ⊆ G)
+    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SubtypeMixed D Δ Γ G (.pm Γ) ∅ τ₀ τ₁)
+    (hw : τ₀.WellFormed D Δ.toBC)
+    (h₀ : τ₀.EndLifetimes D Ξ τ'₀) (h₁ : τ₁.EndLifetimes D Ξ τ'₁) :
+    SubtypeMixed D Δ Γ G' (.pm Γ) ∅ τ'₀ τ'₁ := by
+  have h' := BC.MixedEndAux.subMixed_endPm hD h hw.toL
+    ((h.pkill.wellFormedL_iff hD hw.closed).mp hw.toL) hw.closed
+    ((h.closed_iff_pol hD).mp hw.closed) hctx hleaf hΞ hG h₀ h₁
+  rwa [Finset.image_empty] at h'
 
 /-- `SubtypeMixed.endLifetimesCtx_imageRec` at an enclosing set fixed by the ending: the
     lifetime skeleton follows the machine triple `hctx`, the function-pointer leaves the
@@ -1608,12 +1624,29 @@ private theorem SubtypeMixed.endLifetimesCtx_alphaRec {Δ : TyVarCtx} (hD : D.We
     (hctx : BC.EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
     (hleaf : BC.EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
     (hΑ : ∀ β ∈ Α, BC.LftCtx.endLft Ξ β = β)
-    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SubtypeMixed D Δ Γ G Α τ₀ τ₁)
+    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SubtypeMixed D Δ Γ G .circ Α τ₀ τ₁)
     (hw : τ₀.WellFormed D Δ.toBC)
     (h₀ : τ₀.EndLifetimes D Ξ τ'₀) (h₁ : τ₁.EndLifetimes D Ξ τ'₁) :
-    SubtypeMixed D Δ Γ' G' Α τ'₀ τ'₁ := by
+    SubtypeMixed D Δ Γ' G' .circ Α τ'₀ τ'₁ := by
   have h' := h.endLifetimesCtx_imageRec hD hctx hleaf hw.toL h₀ h₁ hw.closed
     ((h.closed_iff hD).mp hw.closed)
+  rwa [Finset.image_congr (g := id) (fun x hx => hΑ x hx), Finset.image_id] at h'
+
+/-- `SubtypeMixed.endLifetimesCtx_alphaRec` for the links read at `±` (spec § 7, R2
+    `mixed_endLifetimes` at `ε = ±`). -/
+private theorem SubtypeMixed.endLifetimesCtx_alphaRec_pm {Δ : TyVarCtx} (hD : D.WellFormed)
+    {Γ : LftCtx} {G G' : Finset Lifetime} {Ξ : BC.LftCtx} {Α : BC.LftSet}
+    (hctx : BC.EndCtx Γ.toLftCtx Γ.toLftCtx Ξ)
+    (hleaf : BC.EndCtx (Γ.toLftCtx.killSet G) (Γ.toLftCtx.killSet G') Ξ)
+    (hΞ : Γ.live ⊆ Ξ.live) (hG : G' ⊆ G)
+    (hΑ : ∀ β ∈ Α, BC.LftCtx.endLft Ξ β = β)
+    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SubtypeMixed D Δ Γ G (.pm Γ) Α τ₀ τ₁)
+    (hw : τ₀.WellFormed D Δ.toBC)
+    (h₀ : τ₀.EndLifetimes D Ξ τ'₀) (h₁ : τ₁.EndLifetimes D Ξ τ'₁) :
+    SubtypeMixed D Δ Γ G' (.pm Γ) Α τ'₀ τ'₁ := by
+  have h' := BC.MixedEndAux.subMixed_endPm hD h hw.toL
+    ((h.pkill.wellFormedL_iff hD hw.closed).mp hw.toL) hw.closed
+    ((h.closed_iff_pol hD).mp hw.closed) hctx hleaf hΞ hG h₀ h₁
   rwa [Finset.image_congr (g := id) (fun x hx => hΑ x hx), Finset.image_id] at h'
 
 /-- `ForgettableMixed.endLifetimesCtx_imageRec` at an enclosing set fixed by the ending. -/
@@ -1623,10 +1656,32 @@ private theorem ForgettableMixed.endLifetimesCtx_alphaRec {Δ : TyVarCtx} (hD : 
     (hleaf : BC.EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
     (hΑ : ∀ β ∈ Α, BC.LftCtx.endLft Ξ β = β)
     {inside : Bool} {τ τ' : BC.Value}
-    (h : ForgettableMixed D Δ Γ G Α inside τ) (hw : τ.WellFormed D Δ.toBC)
+    (h : ForgettableMixed D Δ Γ G .circ Α inside τ) (hw : τ.WellFormed D Δ.toBC)
     (hend : τ.EndLifetimes D Ξ τ') :
-    ForgettableMixed D Δ Γ' G' Α inside τ' := by
+    ForgettableMixed D Δ Γ' G' .circ Α inside τ' := by
   have h' := h.endLifetimesCtx_imageRec hD hctx hleaf hw.toL hend hw.closed
+  rwa [Finset.image_congr (g := id) (fun x hx => hΑ x hx), Finset.image_id] at h'
+
+/-- The mixed typing of an LLBCα value under lifetime ending, at `±Γ₀` (spec § 7, R2
+    `mixed_endLifetimes`; the payload link of a virtual mutable loan). -/
+private theorem HasTypeMixed.endLifetimesCtx_pm {Δ : TyVarCtx}
+    (hD : D.WellFormed)
+    {Γ Γ' Γ₀ : LftCtx} {G G' : Finset Lifetime} {Ξ : BC.LftCtx} {Α : BC.LftSet}
+    (hctx : BC.EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
+    (hleaf : BC.EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
+    (hΞ : Γ₀.live ⊆ Ξ.live) (hG : G' ⊆ G)
+    (hΑ : ∀ β ∈ Α, BC.LftCtx.endLft Ξ β = β)
+    {v v' : Value} {τ τ' : BC.Value}
+    (hty : HasTypeMixed D Δ Γ G (.pm Γ₀) Α v τ)
+    (hwfv : v.BCWellFormed D Δ)
+    (hnone : v.noLifetimeFor Ξ)
+    (hendv : v.EndLifetimes D Ξ v')
+    (hend : τ.EndLifetimes D Ξ τ') :
+    HasTypeMixed D Δ Γ' G' (.pm Γ₀) Α v' τ' := by
+  have hw := bcwf hwfv
+  have h' := BC.MixedEndAux.subMixed_endPm hD hty hw.toL
+    ((hty.pkill.wellFormedL_iff hD hw.closed).mp hw.toL) hw.closed
+    ((hty.closed_iff_pol hD).mp hw.closed) hctx hleaf hΞ hG (hendv.toBC hnone) hend
   rwa [Finset.image_congr (g := id) (fun x hx => hΑ x hx), Finset.image_id] at h'
 
 /-- The mixed typing of an LLBCα value under lifetime ending. -/
@@ -1637,12 +1692,12 @@ private theorem HasTypeMixed.endLifetimesCtx {Δ : TyVarCtx}
     (hleaf : BC.EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
     (hΑ : ∀ β ∈ Α, BC.LftCtx.endLft Ξ β = β)
     {v v' : Value} {τ τ' : BC.Value}
-    (hty : HasTypeMixed D Δ Γ G Α v τ)
+    (hty : HasTypeMixed D Δ Γ G .circ Α v τ)
     (hwfv : v.BCWellFormed D Δ)
     (hnone : v.noLifetimeFor Ξ)
     (hendv : v.EndLifetimes D Ξ v')
     (hend : τ.EndLifetimes D Ξ τ') :
-    HasTypeMixed D Δ Γ' G' Α v' τ' :=
+    HasTypeMixed D Δ Γ' G' .circ Α v' τ' :=
   SubtypeMixed.endLifetimesCtx_alphaRec hD hctx hleaf hΑ hty
     (bcwf hwfv) (hendv.toBC hnone) hend
 
@@ -2300,23 +2355,24 @@ private theorem lcvs_of_valid {Γ : BC.LftCtx} {τs : List BC.Value}
 
 private theorem subtypeSequence.endLifetimesCtx {Δ : TyVarCtx}
     (hD : D.WellFormed)
-    {Γ Γ' : LftCtx} {Ξ : BC.LftCtx} {Α : BC.LftSet}
-    (hctx : BC.EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
-    (hleaf : BC.EndCtx (Γ.toLftCtx.killSet Γ.ghosts) (Γ'.toLftCtx.killSet Γ'.ghosts) Ξ)
+    {Γ : LftCtx} {Ξ : BC.LftCtx} {Α : BC.LftSet}
+    (hctx : BC.EndCtx Γ.toLftCtx Γ.toLftCtx Ξ)
+    (hleaf : BC.EndCtx (Γ.toLftCtx.killSet Γ.ghosts) (Γ.toLftCtx.killSet Γ.ghosts) Ξ)
+    (hΞ : Γ.live ⊆ Ξ.live)
     (hΑ : ∀ β ∈ Α, BC.LftCtx.endLft Ξ β = β) :
     ∀ {τ_f τ'_f : BC.Value} {τs τs' : List BC.Value},
       subtypeSequence D Δ Γ Α τ_f τs →
       BC.Value.WellFormed D Δ.toBC τ_f →
       τ_f.EndLifetimes D Ξ τ'_f →
       List.Forall₂ (BC.Value.EndLifetimes D Ξ) τs τs' →
-      subtypeSequence D Δ Γ' Α τ'_f τs' := by
+      subtypeSequence D Δ Γ Α τ'_f τs' := by
   intro τ_f τ'_f τs τs' hseq hwf hf hs
   induction hs generalizing τ_f τ'_f with
   | nil =>
       trivial
   | @cons τ τ' τs τs' hτ htail ih =>
-      exact ⟨SubtypeMixed.endLifetimesCtx_alphaRec hD hctx hleaf hΑ hseq.1 hwf hf hτ,
-        ih hseq.2 (hseq.1.wf_fwd hD hwf) hτ⟩
+      exact ⟨SubtypeMixed.endLifetimesCtx_alphaRec_pm hD hctx hleaf hΞ subset_rfl hΑ hseq.1 hwf hf hτ,
+        ih hseq.2 (hseq.1.pkill.wf_fwd hD hwf) hτ⟩
 
 /-- Ending the lifetimes of a list of well-formed BC types yields well-formed
     BC types. -/
@@ -2908,7 +2964,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
         refine ⟨ha', hb', hab', ih (hΑfilter _ _) hcWf hnone.2.2.2.2 hvalid.2.2.2.2.1,
           hcomp.endLifetimes hD (hcWf.weak hD).toBCWF hc hp,
           hpf.endLifetimesRec hD hpWf.toL hp hf,
-          subtypeSequence.endLifetimesCtx hD hctx hg hΑ hfuture hfWf hf (List.Forall₂.of_get hn hseq),
+          subtypeSequence.endLifetimesCtx hD hctx hg subset_rfl hΑ hfuture hfWf hf (List.Forall₂.of_get hn hseq),
           ?_, ?_, hp.wf_fwd hD hpWf, hf.wf_fwd hD hfWf,
           BCValues.wellFormed_endLifetimes hD (List.Forall₂.of_get hn hseq) hseqWf⟩
         · intro hres
@@ -2938,9 +2994,9 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           BC.endLifetime_free_eq_self hnone.2.2.1] at hab'
         have hlw := BC.Value.WellFormedL.latestFuture hpWf.toL (fun t h => (hseqWf t h).toL)
         refine ⟨ha', hb', hab', ?_,
-          subtypeSequence.endLifetimesCtx hD hctx hg (hΑfilter _ _) hpromise hpWf hp (List.Forall₂.of_get hn hseq),
+          subtypeSequence.endLifetimesCtx hD hctx hg subset_rfl (hΑfilter _ _) hpromise hpWf hp (List.Forall₂.of_get hn hseq),
           hcomp.endLifetimesRec hD hlw (latestFuture.endLifetimes hp hn hseq) hf,
-          subtypeEndWF hD hctx hg hpin hfWf hf hf₀,
+          subtypeEndWF_pm hD hctx hg subset_rfl subset_rfl hpin hfWf hf hf₀,
           hp.wf_fwd hD hpWf, hf.wf_fwd hD hfWf,
           BCValues.wellFormed_endLifetimes hD (List.Forall₂.of_get hn hseq) hseqWf⟩
         intro hr
@@ -2955,7 +3011,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
         rw [BC.endLifetime_free_eq_self hnone.1,
           BC.endLifetime_free_eq_self hnone.2.1] at hb'
         refine ⟨hb', ?_,
-          subtypeSequence.endLifetimesCtx hD hctx hg hΑ hfuture hfWf hf (List.Forall₂.of_get hn hseq),
+          subtypeSequence.endLifetimesCtx hD hctx hg subset_rfl hΑ hfuture hfWf hf (List.Forall₂.of_get hn hseq),
           ih (hΑvalid _) (htoValid hvalid.2.2.1 hcWf) hnone.2.2 hvalid.2.2.2.1,
           Forgettable.endLifetimesTerminal hD hΑempty hcWf.bcWellFormed hnone.2.2 hforget hc
             hvalid.2.2.2.1,
@@ -2988,8 +3044,8 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             (fun _ hd => BC.Ctx.Le.lftDead BC.Ctx.Le.endLifetimes_killSet hd)
             (hΑfilter _ _) hidx hcov,
           hcomp.endLifetimesRec hD hfWf.toL hf (latestFuture.endLifetimes hp hn hseq),
-          subtypeEndWF hD hctx hg hpin hfWf hf hf₀,
-          subtypeSequence.endLifetimesCtx hD hctx hg (hΑfilter _ _) hpromise hpWf hp (List.Forall₂.of_get hn hseq),
+          subtypeEndWF_pm hD hctx hg subset_rfl subset_rfl hpin hfWf hf hf₀,
+          subtypeSequence.endLifetimesCtx hD hctx hg subset_rfl (hΑfilter _ _) hpromise hpWf hp (List.Forall₂.of_get hn hseq),
           hf.wf_fwd hD hfWf, hp.wf_fwd hD hpWf,
           BCValues.wellFormed_endLifetimes hD (List.Forall₂.of_get hn hseq) hseqWf⟩
     | activatedResLoan hs ht hp hc hf hi ih =>
@@ -3091,7 +3147,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           rwa [BorrowCheck.BC.LftCtx.endLft_eq_self hαLive] at hdead
         exact ⟨hle', hhidden,
           subtypeSequence.endLifetimesCtx hD
-            hctx hg hΑ hwf.2.2.1 hwf.2.2.2.1 hf
+            hctx hg subset_rfl hΑ hwf.2.2.1 hwf.2.2.2.1 hf
             (List.Forall₂.of_get hlen hs),
           hf.wf_fwd hD hwf.2.2.2.1,
           BCValues.wellFormed_endLifetimes hD
@@ -3150,7 +3206,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             (fun _ hd => BC.Ctx.Le.lftDead BC.Ctx.Le.endLifetimes_killSet hd)
             hΑ (fun x hx _ => hx) hwf.2.1,
           subtypeSequence.endLifetimesCtx hD
-            hctx hg hΑ hwf.2.2.1 hwf.2.2.2.1 hf
+            hctx hg subset_rfl hΑ hwf.2.2.1 hwf.2.2.2.1 hf
             (List.Forall₂.of_get hlen hs),
           hf.wf_fwd hD hwf.2.2.2.1,
           BCValues.wellFormed_endLifetimes hD
@@ -3196,9 +3252,9 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
         have hkp := endCtx_kill_pair (α := some α₀) hctx hg
           (BC.endLifetime_free_eq_self hnone.1)
         have htype' :
-            HasTypeGhost D Δ ((Γ.endLifetimes Alpha).kill (some α₀)) Α current' τ'_f :=
-          HasTypeMixed.endLifetimesCtx hD hkp.1 hkp.2 hΑ hwf.2.2.1
-            hwf.1.bcWellFormed hnone.2.2 hcurrent hf
+            HasTypeGhostPol D Δ ((Γ.endLifetimes Alpha).kill (some α₀)) (.pm (Γ.endLifetimes Alpha)) Α current' τ'_f := by
+          exact HasTypeMixed.endLifetimesCtx_pm hD hkp.1 hkp.2 subset_rfl subset_rfl hΑ
+            hwf.2.2.1 hwf.1.bcWellFormed hnone.2.2 hcurrent hf
         have hforget :=
           Forgettable.endLifetimesTerminal hD
             hΑ
@@ -3206,7 +3262,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             (hwf.2.2.2.2.1.change_alpha (fun _ _ => Or.inl rfl)) hcurrent hvalid.2.2.1
         exact ⟨hcurrentWf, hle', htype',
           subtypeSequence.endLifetimesCtx hD
-            hctx hg hΑ hwf.2.2.2.1 hwf.2.2.2.2.2.1 hf (List.Forall₂.of_get hlen hs),
+            hctx hg subset_rfl hΑ hwf.2.2.2.1 hwf.2.2.2.2.2.1 hf (List.Forall₂.of_get hlen hs),
           hforget.change_alpha (fun _ _ => Or.inl rfl),
           hf.wf_fwd hD hwf.2.2.2.2.2.1,
           BCValues.wellFormed_endLifetimes hD
@@ -4862,6 +4918,29 @@ theorem Env.BorrowDepAcyclic.metadataEnding {Ξ : BC.LftCtx} {Ω Ω' : Env}
       obtain ⟨v_t, hi₀, htmeta⟩ := hv.read_right hi
       exact .single (.loan hr₀ hb₀ hi₀ (htmeta.toMutOrCyclicLoan_right ht) hn)
 
+/-- `returned_ghost_min` survives the ending of lifetimes (spec § 7, O2′): `kill(Γ, Α)` keeps
+    the surviving ghosts, does not freeze anything, and every ordering from a surviving
+    lifetime is already derivable in `Γ`. -/
+theorem LftCtx.ReturnedGhostMin.killSet {Γ : LLBCA.LftCtx} (h : Γ.ReturnedGhostMin)
+    (Alpha : Finset Lifetime) : (Γ.killSet Alpha).ReturnedGhostMin := by
+  classical
+  intro g hg x hx
+  obtain ⟨hgg, hgf⟩ := Finset.mem_sdiff.mp hg
+  obtain ⟨hgΓ, hglive⟩ := Finset.mem_inter.mp hgg
+  have hgf' : g ∉ Γ.frozen := fun hf =>
+    hgf (Finset.mem_filter.mpr ⟨hf, (Finset.mem_filter.mp hglive).2⟩)
+  exact h g (Finset.mem_sdiff.mpr ⟨hgΓ, hgf'⟩) x
+    ⟨(Finset.mem_filter.mp hx.1).1, BC.LftLe.killSet_live_inv hx.2 hx.1⟩
+
+/-- `ghosts_frozen` survives the ending of lifetimes: `kill(Γ, Α)` keeps the surviving ghosts and
+    the surviving frozen lifetimes. -/
+theorem LftCtx.GhostsFrozen.killSet {Γ : LLBCA.LftCtx} (h : Γ.GhostsFrozen)
+    (Alpha : Finset Lifetime) : (Γ.killSet Alpha).GhostsFrozen := by
+  classical
+  intro g hg
+  obtain ⟨hgΓ, hglive⟩ := Finset.mem_inter.mp hg
+  exact Finset.mem_filter.mpr ⟨h hgΓ, (Finset.mem_filter.mp hglive).2⟩
+
 /-- Metadata ending establishes the outer-frame invariant when all target
     live lifetimes are frozen. Source outer values may be arbitrary.
     Value well-formedness, droppability and closed cycles are transported by
@@ -4883,7 +4962,11 @@ theorem Env.SimInvariant.of_metadataEnding {Δ : TyVarCtx}
   have hvalidFrozen : Env.AllValidLifetimes (Γ.endLifetimes Alpha).frozenOnly Ω' :=
     hwf.allLive.endLifetimes (Γ' := (Γ.endLifetimes Alpha).frozenOnly)
       (fun α ha _ => hfrozen α ha) hnone hend
-  refine ⟨⟨?_, hdrop.endLifetimes hnone hend hwf.toWellFormed hwf' hwf.allLive, ?_⟩, ?_, ?_⟩
+  refine ⟨⟨?_, hdrop.endLifetimes hnone hend hwf.toWellFormed hwf' hwf.allLive, ?_⟩, ?_, ?_, ?_⟩
+  case refine_5 =>
+    -- every live lifetime of the target is frozen (`hfrozen`), hence so is every ghost
+    intro g hg
+    exact hfrozen g ((Γ.killSet Alpha).ghostsLive hg)
   · rw [Env.consAnonList_nil]
     exact { toWellFormed := hwf', allLive := hall' }
   · intro p hp

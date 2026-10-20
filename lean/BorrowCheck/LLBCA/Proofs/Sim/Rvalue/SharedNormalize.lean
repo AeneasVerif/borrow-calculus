@@ -180,7 +180,11 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   | h m decrV =>
   intro Γ Ω V p v π β τ hwf hacyc hVsub hVcard hpl hrel hal hβlive hzr
   generalize htarget : BC.Value.shrBorrow β τ = target at hrel
-  induction hrel generalizing p π with
+  -- RC-10: diagonal protection context kept apart from the reading context for `induction`.
+  obtain ⟨Γ_b, hΓb, hrel'⟩ : ∃ Γ_b, Γ_b = Γ ∧ SharedSubtypeVTP Γ_b D Δ Γ v target :=
+    ⟨Γ, rfl, hrel⟩
+  clear hrel
+  induction hrel' generalizing p π with
   | resLoan hv ha hb hp hc hm hs ih =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
@@ -205,11 +209,11 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   | activatedResLoanSkip hv hi ih =>
       subst hv
       exact ih hwf hpl.enter_output_activatedResLoan hal.2.2.1 hβlive
-        (hzr.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) htarget
+        (hzr.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) htarget hΓb
   | activatedResBorrowSkip hv hi ih =>
       subst hv
       exact ih hwf hpl.enter_output_activatedResBorrow hal.2.2.1 hβlive
-        (hzr.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) htarget
+        (hzr.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) htarget hΓb
   | @shrBorrow _ _ _ ℓ α₀ τ₀ α targetα τ_b τ'
       hv hτ hge hinner =>
       subst hv
@@ -221,7 +225,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       obtain ⟨_, hwf_a⟩ := hwf.wellFormed_of_envRead
         (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
       have hrel_a' :=
-        SharedSubtypeVT.transGhost hwf.declsWf hwf_a
+        SharedSubtypeVTP.transGhost hwf.declsWf hwf_a
           hrel_a hinner
       exact ⟨ℓ, α₀, τ₀, α, τ_b, π, ρ_b, π_l,
         vis, γ, v_l, hpl, hinner, hge, hread_b, hEl,
@@ -229,20 +233,20 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
   | botEnter hv hinner ih =>
       subst hv
       exact ih hwf hpl.enter_output_virtualBottom hal hβlive
-        (hzr.elem (Read.bot rfl rfl (Read.base rfl rfl)) rfl) htarget
+        (hzr.elem (Read.bot rfl rfl (Read.base rfl rfl)) rfl) htarget hΓb
   | shrLoanLeft hv hinner ih =>
       subst hv
       exact ih hwf hpl.enter_output_sharedLoan hal.2 hβlive
-        (hzr.elem (Read.shrLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
+        (hzr.elem (Read.shrLoan rfl rfl (Read.base rfl rfl)) rfl) htarget hΓb
   | virtualMutLoanSkip hv hinner ih =>
       subst hv
       exact ih hwf hpl.enter_output_virtualMutLoan
         hal.2.2.1 hβlive
-        (hzr.elem (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
+        (hzr.elem (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget hΓb
   | fakeMutLoanSkip hv hinner ih =>
       subst hv
       exact ih hwf hpl.enter_output_fakeMutLoan hal.2 hβlive
-        (hzr.elem (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
+        (hzr.elem (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget hΓb
   | deadShrBorrow hv hτ hge hshared =>
       subst hv
       injection (htarget.trans hτ) with hβ
@@ -303,7 +307,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
         obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
         have hviewC :=
           HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.2.1.toL hcmlWf.2.2.1 hmem hty
-        have hrelC := SharedSubtypeVT.transGhost hwf.declsWf hwfC hviewC hsub
+        have hrelC := SharedSubtypeVTP.transGhost hwf.declsWf hwfC hviewC hsub
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
           hread_l.loanSet_subset

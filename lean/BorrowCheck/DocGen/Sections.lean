@@ -54,11 +54,14 @@ def documentSections : List (String × List Lean.Name) :=
         ``LLBCA.Literal.toBC,
         ``LLBCA.Value.toBC,
         ``LLBCA.Value.sharedCore,
-        ``LLBCA.SharedSubtypeVT,
+        ``LLBCA.SharedSubtypeVTP,
         ``LLBCA.Subtype,
         ``LLBCA.Forgettable, ``LLBCA.Overwritable, ``LLBCA.Copy,
         ``LLBCA.Moveable,
         ``LLBCA.EqModComp, ``LLBCA.RawRefine,
+        ``LLBCA.PosLifetime,
+        ``LLBCA.PosOccurrence,
+        ``LLBCA.Safe,
         /- `LLBCA.SubtypeMixedV` and `LLBCA.SharedSubtypeMixedV` are deliberately
            omitted: the reference only introduces them as abbreviations. -/
         ``LLBCA.SubtypeMixed, ``LLBCA.ForgettableMixed, ``LLBCA.SharedSubtypeMixed,

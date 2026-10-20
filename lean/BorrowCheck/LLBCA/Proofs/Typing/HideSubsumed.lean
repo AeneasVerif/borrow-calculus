@@ -495,7 +495,9 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       subst_vars
       have hr := hread.after_child rfl
       have hc' := ih hr hsource.1 (by simpa only [Value.alphaAt] using hcov) rfl
-      exact ⟨hc', hsource.2.1, .transRule (SubtypeMixed.of_bc (hw.hide_image hr _ Α)) hsource.2.2.1,
+      exact ⟨hc', hsource.2.1,
+        .transRule (SubtypeMixed.of_bc_le_pm (hw.hide_image hr _ Α) (BC.Ctx.Le.refl _))
+          hsource.2.2.1,
         hsource.2.2.2.1, hw.hide_forgettable hr hsource.2.2.2.2.1, hsource.2.2.2.2.2⟩
   | shrLoan hv hp hout hw ih =>
       subst_vars

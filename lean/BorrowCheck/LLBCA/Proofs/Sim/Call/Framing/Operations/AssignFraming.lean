@@ -94,9 +94,6 @@ theorem assign_sim_framed_extending_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {n : Nat} {p : BC.Place} {rv : BC.Rvalue}
     {Out : Set BC.Outcome} {ν : SymbolId → SymbolId}
     (hinj : Function.Injective ν) (S : Finset SymbolId)
-    (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
-    (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hsym : RvalueFnArgsSymbolFree rv)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
@@ -130,7 +127,7 @@ theorem assign_sim_framed_extending_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
           Read b.2 P (.var name w) → w.Frozen Γ₀) := by
     intro Ω_i rv τ Ω_r' hbc hsymrv hi hv
     rw [rvalueWithSymbols_eq_self] at hbc
-    exact rvalue_sim_framed_of_permutation η hf hcs hty hbc hsymrv hi hv
+    exact rvalue_sim_framed_of_permutation η hbc hsymrv hi hv
   obtain ⟨Ω', he, hi, hm, hout, hv⟩ :=
     assign_sim_framed_of_namespace η.injective hchoose hsym hinv hvars hbcη
   exact ⟨η, Ω', fun s hs => hη s (Finset.mem_union_right _ hs), he, hi, hm, hout, hv⟩
@@ -138,9 +135,6 @@ theorem assign_sim_framed_extending_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem assign_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {n : Nat} {p : BC.Place} {rv : BC.Rvalue}
     {Out : Set BC.Outcome}
-    (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
-    (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hsym : RvalueFnArgsSymbolFree rv)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
@@ -164,7 +158,7 @@ theorem assign_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro Ω_i rv τ Ω_r' he hsymrv hi hv
     simp only [Env.toBCWithSymbols_id, rvalueWithSymbols_eq_self] at he
     simpa only [Env.toBCWithSymbols_id, Value.toBCWithSymbols_id] using
-      rvalue_sim_framed hf hcs hty he hsymrv hi hv
+      rvalue_sim_framed he hsymrv hi hv
   have hbc₀ : BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols id)
       (statementWithSymbols id (.assign p rv)) Out := by
     simpa only [Env.toBCWithSymbols_id, statementWithSymbols,

@@ -761,19 +761,19 @@ private theorem SharedSubtype.common_cons_fieldsM
     {T : String} {c : Nat}
     {τs υs initialFields targetFields : List Value}
     (hD : D.WellFormed) (hw : source.WellFormedL D Δ.toBC) (hcl : source.Closed)
-    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c τs initialFields))
-    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c υs targetFields)) :
+    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G .circ source (.cons T c τs initialFields))
+    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G .circ source (.cons T c υs targetFields)) :
     ∃ sourceFields : List Value,
       (∃ hlen : sourceFields.length = initialFields.length,
         ∀ i (hi : i < sourceFields.length),
-          LLBCA.SharedSubtypeMixed D Δ Γ G sourceFields[i] initialFields[i]) ∧
+          LLBCA.SharedSubtypeMixed D Δ Γ G .circ sourceFields[i] initialFields[i]) ∧
       (∃ hlen : sourceFields.length = targetFields.length,
         ∀ i (hi : i < sourceFields.length),
-          LLBCA.SharedSubtypeMixed D Δ Γ G sourceFields[i] targetFields[i]) ∧
+          LLBCA.SharedSubtypeMixed D Δ Γ G .circ sourceFields[i] targetFields[i]) ∧
       (∀ newFields (hlen : sourceFields.length = newFields.length),
         (∀ i (hi : i < sourceFields.length),
-          LLBCA.SharedSubtypeMixed D Δ Γ G sourceFields[i] newFields[i]) →
-        LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c τs newFields)) := by
+          LLBCA.SharedSubtypeMixed D Δ Γ G .circ sourceFields[i] newFields[i]) →
+        LLBCA.SharedSubtypeMixed D Δ Γ G .circ source (.cons T c τs newFields)) := by
   obtain ⟨fs, hs, hs', hrebuild⟩ := hold.cons_source_fields hD hw hcl hnew
   refine ⟨fs, ⟨hs.length_eq, fun i hi => hs.get hi (by simpa only [hs.length_eq] using hi)⟩,
     ⟨hs'.length_eq, fun i hi => hs'.get hi (by simpa only [hs'.length_eq] using hi)⟩, ?_⟩
@@ -797,25 +797,25 @@ private theorem SharedSubtype.lift_cons_pullbackM
     {T : String} {c : Nat}
     {τs υs initialFields targetFields : List Value}
     (hD : D.WellFormed) (hw : source.WellFormedL D Δ.toBC) (hcl : source.Closed)
-    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c τs initialFields))
-    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c υs targetFields))
+    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G .circ source (.cons T c τs initialFields))
+    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G .circ source (.cons T c υs targetFields))
     (hlenτ : τs.length = υs.length)
     (hheader : ∀ j (hj : j < τs.length), Compat D τs[j] υs[j])
     (hfields : ∀ i (hi : i < initialFields.length) (hi' : i < targetFields.length)
-      (field : Value), LLBCA.SharedSubtypeMixed D Δ Γ G field initialFields[i] →
-      LLBCA.SharedSubtypeMixed D Δ Γ G field targetFields[i] →
+      (field : Value), LLBCA.SharedSubtypeMixed D Δ Γ G .circ field initialFields[i] →
+      LLBCA.SharedSubtypeMixed D Δ Γ G .circ field targetFields[i] →
       ∃ ζ, ConstructorRefines D initialFields[i] ζ ∧
-        LLBCA.SharedSubtypeMixed D Δ Γ G field ζ ∧
-        LLBCA.SharedSubtypeMixed D Δ Γ Gb ζ targetFields[i]) :
+        LLBCA.SharedSubtypeMixed D Δ Γ G .circ field ζ ∧
+        LLBCA.SharedSubtypeMixed D Δ Γ Gb .circ ζ targetFields[i]) :
     ∃ ζ, ConstructorRefines D (.cons T c τs initialFields) ζ ∧
-      LLBCA.SharedSubtypeMixed D Δ Γ G source ζ ∧
-      LLBCA.SharedSubtypeMixed D Δ Γ Gb ζ (.cons T c υs targetFields) := by
+      LLBCA.SharedSubtypeMixed D Δ Γ G .circ source ζ ∧
+      LLBCA.SharedSubtypeMixed D Δ Γ Gb .circ ζ (.cons T c υs targetFields) := by
   obtain ⟨sourceFields, ⟨hlen₀, hs₀⟩, ⟨hlen₁, hs₁⟩, hrebuild⟩ :=
     SharedSubtype.common_cons_fieldsM hD hw hcl hold hnew
   have hresult (i : Fin sourceFields.length) :
       ∃ ζ, ConstructorRefines D initialFields[i.val] ζ ∧
-        LLBCA.SharedSubtypeMixed D Δ Γ G sourceFields[i.val] ζ ∧
-        LLBCA.SharedSubtypeMixed D Δ Γ Gb ζ targetFields[i.val] :=
+        LLBCA.SharedSubtypeMixed D Δ Γ G .circ sourceFields[i.val] ζ ∧
+        LLBCA.SharedSubtypeMixed D Δ Γ Gb .circ ζ targetFields[i.val] :=
     hfields i.val (by omega) (by omega) sourceFields[i.val] (hs₀ i.val i.isLt) (hs₁ i.val i.isLt)
   choose values hctor hsource htarget using hresult
   let newFields := List.ofFn values
@@ -843,13 +843,13 @@ private theorem SharedSubtype.cons_pullback_formM
     (hmut : ∀ α v, initial ≠ .mutLoan α v)
     (hshared : ∀ α v, initial ≠ .shrLoan α v)
     (hreserved : ∀ α p current β f, initial ≠ .resLoan α p current β f)
-    (hbase : LLBCA.SharedSubtypeMixed D Δ Γ Gb initial (.cons T c υs oldFields))
-    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G source initial)
-    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c υs targetFields)) :
+    (hbase : LLBCA.SharedSubtypeMixed D Δ Γ Gb .circ initial (.cons T c υs oldFields))
+    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G .circ source initial)
+    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G .circ source (.cons T c υs targetFields)) :
     ∃ τs initialFields,
       ConstructorRefines D initial (.cons T c τs initialFields) ∧
-      LLBCA.SharedSubtypeMixed D Δ Γ Gb (.cons T c τs initialFields) (.cons T c υs oldFields) ∧
-      LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c τs initialFields) := by
+      LLBCA.SharedSubtypeMixed D Δ Γ Gb .circ (.cons T c τs initialFields) (.cons T c υs oldFields) ∧
+      LLBCA.SharedSubtypeMixed D Δ Γ G .circ source (.cons T c τs initialFields) := by
   rcases hbase.toKill.cons_source_head hmut hshared with
     ⟨U, as, ts, rfl⟩ | ⟨U, n, ts, vs, rfl⟩ | ⟨α, p, current, β, f, he⟩
   · obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed hcl.1
@@ -870,14 +870,14 @@ private theorem SharedSubtype.adt_pullback_formM
     (hshared : ∀ α v, initial ≠ .shrLoan α v)
     (hreserved : ∀ α p current β f, initial ≠ .resLoan α p current β f)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hbase : LLBCA.SharedSubtypeMixed D Δ Γ Gb initial (.adt T (βs.map LftVar.ofOpt) υs))
-    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G source initial)
-    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c υs targetFields)) :
+    (hbase : LLBCA.SharedSubtypeMixed D Δ Γ Gb .circ initial (.adt T (βs.map LftVar.ofOpt) υs))
+    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G .circ source initial)
+    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G .circ source (.cons T c υs targetFields)) :
     ∃ τs initialFields,
       ConstructorRefines D initial (.cons T c τs initialFields) ∧
-      LLBCA.SharedSubtypeMixed D Δ Γ Gb (.cons T c τs initialFields)
+      LLBCA.SharedSubtypeMixed D Δ Γ Gb .circ (.cons T c τs initialFields)
         (.cons T c υs (T_d.fieldTypes c βs υs)) ∧
-      LLBCA.SharedSubtypeMixed D Δ Γ G source (.cons T c τs initialFields) := by
+      LLBCA.SharedSubtypeMixed D Δ Γ G .circ source (.cons T c τs initialFields) := by
   have hh := LLBCA.sharedAdtHead_backM hbase rfl
   cases initial with
   | symbolic | ifThenElse => cases hh
@@ -913,13 +913,13 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.constructor_pullback_mixed
     (hw : initial.WellFormedV D Δ.toBC) (hicl : initial.Closed)
     (hli : initial.AllValidLifetimes Γ.toLftCtx)
     (hlb : base.AllValidLifetimes Γ.toLftCtx) (hbc : base.Closed)
-    (hbase : LLBCA.SharedSubtypeMixed D Δ Γ Gb initial base) (hctor : ConstructorRefines D base target)
-    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G source initial)
-    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G source target) :
-    ∃ ζ, ConstructorRefines D initial ζ ∧ LLBCA.SharedSubtypeMixed D Δ Γ G source ζ ∧
-      LLBCA.SharedSubtypeMixed D Δ Γ Gb ζ target := by
+    (hbase : LLBCA.SharedSubtypeMixed D Δ Γ Gb .circ initial base) (hctor : ConstructorRefines D base target)
+    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G .circ source initial)
+    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G .circ source target) :
+    ∃ ζ, ConstructorRefines D initial ζ ∧ LLBCA.SharedSubtypeMixed D Δ Γ G .circ source ζ ∧
+      LLBCA.SharedSubtypeMixed D Δ Γ Gb .circ ζ target := by
   classical
-  by_cases hready : LLBCA.SharedSubtypeMixed D Δ Γ Gb initial target
+  by_cases hready : LLBCA.SharedSubtypeMixed D Δ Γ Gb .circ initial target
   · exact ⟨initial, .refl D initial, hold, hready⟩
   have hchanged : target ≠ base := by
     intro he
@@ -943,10 +943,10 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.constructor_pullback_mixed
           have hfw := (Value.WellFormedV.resLoan_iff.mp hw).2.2.2.2.1
           obtain ⟨s, hpath, hs, rebuild⟩ := hold.resLoan_future_lensRec hD hws hw hli
           have hsize := hpath.size_le
-          have lift {ν : Value} (hc : ConstructorRefines D f ν) (hv : LLBCA.SharedSubtypeMixed D Δ Γ G s ν) :
+          have lift {ν : Value} (hc : ConstructorRefines D f ν) (hv : LLBCA.SharedSubtypeMixed D Δ Γ G .circ s ν) :
               ConstructorRefines D (.resLoan (a₀ >>= fun x => pure (LftVar.free x)) p c none f)
                 (.resLoan (a₀ >>= fun x => pure (LftVar.free x)) p c none ν) ∧
-              LLBCA.SharedSubtypeMixed D Δ Γ G source
+              LLBCA.SharedSubtypeMixed D Δ Γ G .circ source
                 (.resLoan (a₀ >>= fun x => pure (LftVar.free x)) p c none ν) ∧
               (Value.resLoan (a₀ >>= fun x => pure (LftVar.free x)) p c none ν).WellFormedL D Δ.toBC := by
             have hcf := hc.resLoan_future (α := (a₀ >>= fun x => pure (LftVar.free x))) (p := p)
@@ -1243,8 +1243,8 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.constructor_pullback_mixed
       have hlenST := hst.length_eq
       have hresult (i : Fin targetFields.length) :
           ∃ ζ, ConstructorRefines D initialFields[i.val] ζ ∧
-            LLBCA.SharedSubtypeMixed D Δ Γ G sourceFields[i.val] ζ ∧
-            LLBCA.SharedSubtypeMixed D Δ Γ Gb ζ targetFields[i.val] := by
+            LLBCA.SharedSubtypeMixed D Δ Γ G .circ sourceFields[i.val] ζ ∧
+            LLBCA.SharedSubtypeMixed D Δ Γ Gb .circ ζ targetFields[i.val] := by
         have hiNew := i.isLt
         have hiInitial : i.val < initialFields.length := by omega
         have hiBase : i.val < baseFields.length := by omega
@@ -1389,7 +1389,7 @@ decreasing_by
 /-- `⊢_∅ ≤ˢ` is BC's shared subtyping in the skeleton `Γ`. -/
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.toBC_empty
     {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {τ τ' : Value}
-    (h : LLBCA.SharedSubtypeMixed D Δ Γ ∅ τ τ') : SharedSubtype D Δ.toBC Γ.toLftCtx τ τ' := by
+    (h : LLBCA.SharedSubtypeMixed D Δ Γ ∅ .circ τ τ') : SharedSubtype D Δ.toBC Γ.toLftCtx τ τ' := by
   have he : Γ.toLftCtx.killSet ∅ = Γ.toLftCtx := by
     apply LftCtx.ext
     · simp [LftCtx.killSet]
@@ -1408,9 +1408,9 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.constructor_pullback
     (hli : initial.AllValidLifetimes Γ.toLftCtx)
     (hlb : base.AllValidLifetimes Γ.toLftCtx) (hbc : base.Closed)
     (hbase : SharedSubtype D Δ.toBC Γ.toLftCtx initial base) (hctor : ConstructorRefines D base target)
-    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G source initial)
-    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G source target) :
-    ∃ ζ, ConstructorRefines D initial ζ ∧ LLBCA.SharedSubtypeMixed D Δ Γ G source ζ ∧
+    (hold : LLBCA.SharedSubtypeMixed D Δ Γ G .circ source initial)
+    (hnew : LLBCA.SharedSubtypeMixed D Δ Γ G .circ source target) :
+    ∃ ζ, ConstructorRefines D initial ζ ∧ LLBCA.SharedSubtypeMixed D Δ Γ G .circ source ζ ∧
       SharedSubtype D Δ.toBC Γ.toLftCtx ζ target := by
   obtain ⟨ζ, hc, hs, ht⟩ := LLBCA.SharedSubtypeMixed.constructor_pullback_mixed (Gb := ∅)
     hD (Finset.empty_subset G) hw hicl hli hlb hbc (.of_bc hbase) hctor hold hnew
@@ -1443,9 +1443,9 @@ namespace BorrowCheck.LLBCA
 /-- A physical conditional has no constructor-sensitive shared view with valid
     lifetimes: its views are conditional types, bottoms, ended borrows, and loan
     or reserved wrappers around such views. -/
-theorem SharedSubtypeVT.conditional_not_constructorHead
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
-    (h : SharedSubtypeVT D Δ Γ v τ) :
+theorem SharedSubtypeVTP.conditional_not_constructorHead
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
+    (h : SharedSubtypeVTP Γ_b D Δ Γ v τ) :
     ∀ {s b child pin other}, v = .ifThenElse s b child pin other →
       τ.AllValidLifetimes Γ → ¬ τ.ConstructorHead := by
   induction h with
@@ -1719,10 +1719,10 @@ private theorem SharedSubtypeVT.crb_components
   | resLoan | cyclicResLoan | activatedResLoan | activatedResLoanSkip | resLoanDeadRight | fnPtr =>
       simp_all only [reduceCtorEq]
 
-theorem SharedSubtypeVT.shrBorrow_components
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
+theorem SharedSubtypeVTP.shrBorrow_components
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LLBCA.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
     {α : Option Lifetime} {initial current τ : BC.Value}
-    (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ initial α current) (.shrBorrow (some β) τ)) :
+    (h : SharedSubtypeVTP Γ_b D Δ Γ (.shrBorrow ℓ α₀ initial α current) (.shrBorrow (some β) τ)) :
     BC.LftGe Γ (some α₀) (some β) ∧ SharedSubtypeGhost D Δ Γ initial τ := by
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
@@ -1883,7 +1883,7 @@ theorem SharedSubtypeVT.constructor_pullback
         have hwi := (BC.Value.WellFormedV.mutLoan_iff.mp hw).1
         have hb := BC.SharedSubtype.transRule
           (BC.SharedSubtype.mutLoanRight (α := none) rfl rfl (.refl rfl)) hbase
-        have hs := SharedSubtypeVT.trans hD hvw hold
+        have hs := SharedSubtypeVTP.trans hD hvw hold
           (BC.SharedSubtype.mutLoanDeadLeft (α := none) rfl rfl (.empty) (.refl rfl))
         obtain ⟨ζ, hc, hs, ht⟩ :=
           constructor_pullback hwf hr hwi hli.unfoldStep.2 hlb hbc hb hctor hs hnew
@@ -1898,7 +1898,7 @@ theorem SharedSubtypeVT.constructor_pullback
     have hwi := (BC.Value.WellFormedV.shrLoan_iff.mp hw).1
     have hb := BC.SharedSubtype.transRule
       (BC.SharedSubtype.shrLoanRight rfl rfl (.refl rfl)) hbase
-    have hs := SharedSubtypeVT.trans hD hvw hold
+    have hs := SharedSubtypeVTP.trans hD hvw hold
       (BC.SharedSubtype.shrLoanLeft rfl rfl (.refl rfl))
     obtain ⟨ζ, hc, hs, ht⟩ :=
       constructor_pullback hwf hr hwi hli.unfoldStep.2 hlb hbc hb hctor hs hnew
@@ -1946,7 +1946,7 @@ theorem SharedSubtypeVT.constructor_pullback
     have ht := hnew.reserved_constructor_base he hvw hD hlt hheadT
     obtain ⟨ζ, hc, hζ, ht⟩ :=
       SharedSubtypeMixed.constructor_pullback hD hw hicl hli hlb hbc hbase hctor hs ht
-    exact ⟨ζ, hc, SharedSubtypeVT.transGhost hD hvw (.reservedViewBase he) hζ, ht⟩
+    exact ⟨ζ, hc, SharedSubtypeVTP.transGhost hD hvw (.reservedViewBase he) hζ, ht⟩
   by_cases hreserved : (∃ α p c β f, initial = .resLoan α p c β f) ∨
       (∃ α p β f, initial = .resBorrow α p β f)
   · rcases hreserved with ⟨α, p, c, β, f, rfl⟩ | ⟨α, p, β, f, rfl⟩
@@ -1962,7 +1962,7 @@ theorem SharedSubtypeVT.constructor_pullback
                     (hh.1.symm.trans hh.2.1))
               have hback := (BC.InitialLoanPath.resLoan (Γ := Γ) (α := none) (β := none) rfl .empty
                 (.refl rfl)).toSharedRec hw.2
-              have hs := SharedSubtypeVT.trans hD hvw hold hback
+              have hs := SharedSubtypeVTP.trans hD hvw hold hback
               obtain ⟨ζ, hc, hv, ht⟩ := constructor_pullback hwf hr hh.2.2.2.2.1 hli.unfoldStep.2.2.2.2
                 hlb hbc (.transRule hforward hbase) hctor hs hnew
               have hζ := hc.sharedSubtypeRec (Γ := Γ) hD hh.2.2.2.2.1
@@ -2085,7 +2085,7 @@ theorem SharedSubtypeVT.constructor_pullback
           have hold' := BC.SharedSubtype.transRule (hc.sharedSubtypeRec hD hproxyW) hproxy
           obtain ⟨ζ, hζ, hs, ht⟩ :=
             BC.SharedSubtype.constructor_pullback hD hw hicl hli hlb hbc hbase hctor hold' ht
-          exact ⟨ζ, hζ, SharedSubtypeVT.trans hD hvw hv hs, ht⟩
+          exact ⟨ζ, hζ, SharedSubtypeVTP.trans hD hvw hv hs, ht⟩
   have hmi : ∀ α v, initial ≠ .mutLoan α v := fun α v he => hmutI ⟨α, v, he⟩
   have hsi : ∀ α v, initial ≠ .shrLoan α v := fun α v he => hshrI ⟨α, v, he⟩
   have hri : ∀ α p current β f, initial ≠ .resLoan α p current β f :=
@@ -2179,7 +2179,7 @@ theorem SharedSubtypeVT.constructor_pullback
   case h_4 =>
       have hb := BC.SharedSubtype.transRule hbase
         (BC.SharedSubtype.mutLoanDeadLeft (α := none) rfl rfl (.empty) (.refl rfl))
-      have ht := SharedSubtypeVT.trans hD hvw hnew
+      have ht := SharedSubtypeVTP.trans hD hvw hnew
         (BC.SharedSubtype.mutLoanDeadLeft (α := none) rfl rfl (.empty) (.refl rfl))
       obtain ⟨ζ, hc, hs, ht⟩ :=
         constructor_pullback hwf hr hw hli hlb.unfoldStep.2 hbc.2 hb hctor hold ht
@@ -2189,7 +2189,7 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨b₀, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hbc.1
       have hb := BC.SharedSubtype.transRule hbase
         (BC.SharedSubtype.shrLoanLeft rfl rfl (.refl rfl))
-      have ht := SharedSubtypeVT.trans hD hvw hnew
+      have ht := SharedSubtypeVTP.trans hD hvw hnew
         (BC.SharedSubtype.shrLoanLeft rfl rfl (.refl rfl))
       obtain ⟨ζ, hc, hs, ht⟩ :=
         constructor_pullback hwf hr hw hli hlb.unfoldStep.2 hbc.2 hb hctor hold ht
@@ -2237,7 +2237,7 @@ theorem SharedSubtypeVT.constructor_pullback
         hbase.cons_pullback_form hD hw.toL hicl hmi hsi hri (BC.SharedSubtype.refl rfl) hbase
       obtain ⟨cons, αv, τv, values, rfl⟩ :=
         hnew.constructor_source hvw hvl hlt hheadT hnc hncy hna hnb hconditional
-      have hold' := SharedSubtypeVT.trans hD hvw hold hnorm
+      have hold' := SharedSubtypeVTP.trans hD hvw hold hnorm
       have hw' := hform.wellFormedV hD hw
       have hli' := (hform.initial_supportRec hD hw).1 Γ hli
       have hicl' := ((hform.sharedSubtypeRec (Γ := Γ) hD hw).closed_iff hD).mpr hicl
@@ -2246,7 +2246,7 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨hlenArgsI, hcompI, hlenVI, hsI⟩ := hold'.cons_fields
       obtain ⟨hlenArgsT, hcompT, hlenVT, hsT⟩ := hnew.cons_fields
       obtain ⟨ζ, hc, hs, ht⟩ :=
-        hold'.lift_cons_pullback hnew hlenτ hheader (by
+        SharedSubtypeVT.lift_cons_pullback hold' hnew hlenτ hheader (by
           intro i hiValue hiInitial hiNew
           have hiBase : i < baseFields.length := by omega
           exact constructor_pullback hwf
@@ -2307,7 +2307,7 @@ theorem SharedSubtypeVT.constructor_pullback
           have hback :=
             (BC.InitialLoanPath.resLoan (Γ := Γ) (α := none) (β := none) rfl .empty
               (.refl rfl)).toSharedRec htw
-          have hn := SharedSubtypeVT.trans hD hvw hnew hback
+          have hn := SharedSubtypeVTP.trans hD hvw hnew hback
           obtain ⟨ν, hc, hv, ht⟩ :=
             constructor_pullback hwf hr hw hli hlb.unfoldStep.2.2.2.2 hbc.2.2.2.2 hb hctor hold hn
           have hh := BC.Value.WellFormedL.resLoan_iff.mp htw

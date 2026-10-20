@@ -96,7 +96,7 @@ theorem DirectRefine.physical_preserves
   have hΩ := hwrite.root_eq hlook
   subst Ω'
   exact hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
-    hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic hf
+    hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic hf hinv.ghostsFrozen
 
 /-- Lift a value-level initial refinement through its actual root write. -/
 theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -156,7 +156,7 @@ theorem DirectRefine.initial_preserves
     (fun p hp => (hguards p hp).2.2.2.1)
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
+  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, hinv.ghostsFrozen⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
@@ -211,7 +211,7 @@ theorem DirectRefine.current_preserves
     (fun p hp => (hguards p hp).2.2.2.1)
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
+  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, hinv.ghostsFrozen⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
@@ -258,7 +258,7 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
     (fun p hp => (hguards p hp).1) hpairs'
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
+  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic, hinv.ghostsFrozen⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon

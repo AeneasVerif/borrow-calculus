@@ -279,12 +279,12 @@ private theorem hwrap_toBC {v v' : Value} {S : PathElems}
     v'.toBC = v.toBC :=
   hw.toBC_congr hr (by simp only [Value.toBC])
 
-private theorem SharedSubtypeVT.hwrap_combine {Γ : LLBCA.LftCtx} {c : Value} {τ : BC.Value}
-    (hc : SharedSubtypeVT D Δ Γ c τ)
+private theorem SharedSubtypeVTP.hwrap_combine {Γ_b Γ : LLBCA.LftCtx} {c : Value} {τ : BC.Value}
+    (hc : SharedSubtypeVTP Γ_b D Δ Γ c τ)
     (ih : ∀ {S : PathElems} {c' : Value}, S ≠ [] → Read c S cur →
-      Write c S (.shrLoan false ℓ' βw cur) c' → SharedSubtypeVT D Δ Γ c' τ)
+      Write c S (.shrLoan false ℓ' βw cur) c' → SharedSubtypeVTP Γ_b D Δ Γ c' τ)
     {S : PathElems} {c' : Value} (hr : Read c S cur)
-    (hw : Write c S (.shrLoan false ℓ' βw cur) c') : SharedSubtypeVT D Δ Γ c' τ := by
+    (hw : Write c S (.shrLoan false ℓ' βw cur) c') : SharedSubtypeVTP Γ_b D Δ Γ c' τ := by
   by_cases hS : S = []
   · subst hS
     cases hw with
@@ -296,10 +296,10 @@ private theorem SharedSubtypeVT.hwrap_combine {Γ : LLBCA.LftCtx} {c : Value} {�
     | _ => simp_all
   · exact ih hS hr hw
 
-private theorem SharedSubtypeVT.hwrap_aux {Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
-    (h : SharedSubtypeVT D Δ Γ v τ) :
+private theorem SharedSubtypeVTP.hwrap_aux {Γ_b Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
+    (h : SharedSubtypeVTP Γ_b D Δ Γ v τ) :
     ∀ {S : PathElems} {v' : Value}, S ≠ [] → Read v S cur →
-      Write v S (.shrLoan false ℓ' βw cur) v' → SharedSubtypeVT D Δ Γ v' τ := by
+      Write v S (.shrLoan false ℓ' βw cur) v' → SharedSubtypeVTP Γ_b D Δ Γ v' τ := by
   induction h with
   | lit hv =>
       intro S v' hS hr hw
@@ -651,7 +651,7 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : LLBCA.LftCtx} {v : Value} {τ : 
 theorem SharedSubtypeVT.hwrap {Γ : LLBCA.LftCtx} {v v' : Value} {τ : BC.Value}
     {S : PathElems} (h : SharedSubtypeVT D Δ Γ v τ) (hr : Read v S cur)
     (hw : Write v S (.shrLoan false ℓ' βw cur) v') : SharedSubtypeVT D Δ Γ v' τ :=
-  hwrap_combine h (fun hS hr hw => h.hwrap_aux hS hr hw) hr hw
+  SharedSubtypeVTP.hwrap_combine h (fun hS hr hw => h.hwrap_aux hS hr hw) hr hw
 
 end SharedSubtype
 
@@ -1796,8 +1796,8 @@ theorem HasType.hwrap_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   exact h
 
 theorem HasTypeMixed.hwrap_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
-    {G : Finset Lifetime} {Α : BC.LftSet} {v v' : Value} {τ : BC.Value}
-    (heq : v'.toBC = v.toBC) (h : HasTypeMixed D Δ Γ G Α v τ) : HasTypeMixed D Δ Γ G Α v' τ := by
+    {G : Finset Lifetime} {ε : Polarity} {Α : BC.LftSet} {v v' : Value} {τ : BC.Value}
+    (heq : v'.toBC = v.toBC) (h : HasTypeMixed D Δ Γ G ε Α v τ) : HasTypeMixed D Δ Γ G ε Α v' τ := by
   unfold HasTypeMixed at *
   rw [heq]
   exact h

@@ -112,7 +112,7 @@ theorem store_held_result
                       hclosed.tail_consAnon hwrite) hforget,
                   Env.OuterFramesFrozen.pushAnon (hinv.core.outerFrozen.write_place hp
                     hclosed.tail_consAnon hwrite) _⟩,
-                  hclosedOut, hacyc⟩
+                  hclosedOut, hacyc, hinv.ghostsFrozen⟩
               obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
                 hi, ?_, hout, hv⟩

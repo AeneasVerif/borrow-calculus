@@ -29,19 +29,19 @@ private theorem accumulatedLoanSet_mono {Λ Λ' : Finset LoanId}
   exact foldLoanSet_mono (vs.take i) hΛ
 
 attribute [aesop safe]
-  SharedSubtypeVT.lit SharedSubtypeVT.var SharedSubtypeVT.tuple
-  SharedSubtypeVT.mutBorrow SharedSubtypeVT.deadMutBorrow
-  SharedSubtypeVT.cyclicMutBorrow SharedSubtypeVT.cyclicMutLoan
-  SharedSubtypeVT.shrBorrow SharedSubtypeVT.deadShrBorrow
-  SharedSubtypeVT.mutLoan
-  SharedSubtypeVT.virtualMutLoan
-  SharedSubtypeVT.fakeMutLoan
-  SharedSubtypeVT.virtualMutLoanSkip
-  SharedSubtypeVT.fakeMutLoanSkip
-  SharedSubtypeVT.shrLoan SharedSubtypeVT.box SharedSubtypeVT.botBot
-  SharedSubtypeVT.botEnter SharedSubtypeVT.bot
-  SharedSubtypeVT.shrLoanLeft SharedSubtypeVT.mutLoanRight
-  SharedSubtypeVT.shrLoanRight
+  SharedSubtypeVTP.lit SharedSubtypeVTP.var SharedSubtypeVTP.tuple
+  SharedSubtypeVTP.mutBorrow SharedSubtypeVTP.deadMutBorrow
+  SharedSubtypeVTP.cyclicMutBorrow SharedSubtypeVTP.cyclicMutLoan
+  SharedSubtypeVTP.shrBorrow SharedSubtypeVTP.deadShrBorrow
+  SharedSubtypeVTP.mutLoan
+  SharedSubtypeVTP.virtualMutLoan
+  SharedSubtypeVTP.fakeMutLoan
+  SharedSubtypeVTP.virtualMutLoanSkip
+  SharedSubtypeVTP.fakeMutLoanSkip
+  SharedSubtypeVTP.shrLoan SharedSubtypeVTP.box SharedSubtypeVTP.botBot
+  SharedSubtypeVTP.botEnter SharedSubtypeVTP.bot
+  SharedSubtypeVTP.shrLoanLeft SharedSubtypeVTP.mutLoanRight
+  SharedSubtypeVTP.shrLoanRight
 
 theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {Λ Λ' : Finset LoanId} {v v' : Value}

@@ -23,25 +23,25 @@ open BorrowCheck.BC (LftComp Variance)
 
 theorem SharedSubtypeMixedV.out_cov {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {τ τ' : BC.Value}
-    (h : SharedSubtypeMixedV D Δ Γ G .covariant τ τ') : SharedSubtypeMixed D Δ Γ G τ τ' := by
+    (h : SharedSubtypeMixedV D Δ Γ G .circ .covariant τ τ') : SharedSubtypeMixed D Δ Γ G .circ τ τ' := by
   cases h with | covariant h₀ => exact h₀
 
 theorem SharedSubtypeMixedV.out_contra {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {τ τ' : BC.Value}
-    (h : SharedSubtypeMixedV D Δ Γ G .contravariant τ τ') :
-    SharedSubtypeMixed D Δ Γ G τ' τ := by
+    (h : SharedSubtypeMixedV D Δ Γ G .circ .contravariant τ τ') :
+    SharedSubtypeMixed D Δ Γ G .circ τ' τ := by
   cases h with | contravariant h₀ => exact h₀
 
 theorem SharedSubtypeMixedV.out_inv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {τ τ' : BC.Value}
-    (h : SharedSubtypeMixedV D Δ Γ G .invariant τ τ') :
-    SharedSubtypeMixed D Δ Γ G τ τ' ∧ SharedSubtypeMixed D Δ Γ G τ' τ := by
+    (h : SharedSubtypeMixedV D Δ Γ G .circ .invariant τ τ') :
+    SharedSubtypeMixed D Δ Γ G .circ τ τ' ∧ SharedSubtypeMixed D Δ Γ G .circ τ' τ := by
   cases h with | invariant h₀ h₁ => exact ⟨h₀, h₁⟩
 
 theorem SharedSubtypeMixedV.of_both {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {τ τ' : BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G τ τ') (h' : SharedSubtypeMixed D Δ Γ G τ' τ) :
-    SharedSubtypeMixedV D Δ Γ G p τ τ' := by
+    (h : SharedSubtypeMixed D Δ Γ G .circ τ τ') (h' : SharedSubtypeMixed D Δ Γ G .circ τ' τ) :
+    SharedSubtypeMixedV D Δ Γ G .circ p τ τ' := by
   cases p
   · exact .covariant h
   · exact .contravariant h'
@@ -49,13 +49,13 @@ theorem SharedSubtypeMixedV.of_both {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
 
 theorem SharedSubtypeMixedV.refl_self {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {τ : BC.Value} :
-    SharedSubtypeMixedV D Δ Γ G p τ τ :=
+    SharedSubtypeMixedV D Δ Γ G .circ p τ τ :=
   SharedSubtypeMixedV.of_both (.refl rfl) (.refl rfl)
 
 theorem SharedSubtypeMixedV.of_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p q : Variance} {τ τ' : BC.Value}
-    (hpq : p ≤ q) (h : SharedSubtypeMixedV D Δ Γ G q τ τ') :
-    SharedSubtypeMixedV D Δ Γ G p τ τ' := by
+    (hpq : p ≤ q) (h : SharedSubtypeMixedV D Δ Γ G .circ q τ τ') :
+    SharedSubtypeMixedV D Δ Γ G .circ p τ τ' := by
   rcases Variance.le_elim hpq with rfl | rfl
   · cases h with
     | invariant h₀ h₁ =>
@@ -67,7 +67,7 @@ theorem SharedSubtypeMixedV.of_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 theorem SharedSubtypeMixedV.of_reverse {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {τ τ' : BC.Value}
-    (h : SharedSubtypeMixedV D Δ Γ G p.reverse τ τ') : SharedSubtypeMixedV D Δ Γ G p τ' τ := by
+    (h : SharedSubtypeMixedV D Δ Γ G .circ p.reverse τ τ') : SharedSubtypeMixedV D Δ Γ G .circ p τ' τ := by
   cases p
   · cases h with | contravariant h₀ => exact .covariant h₀
   · cases h with | covariant h₀ => exact .contravariant h₀
@@ -75,7 +75,7 @@ theorem SharedSubtypeMixedV.of_reverse {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
 
 theorem SharedSubtypeMixedV.toShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {τ τ' : BC.Value}
-    (h : SharedSubtypeMixedV D Δ Γ G p τ τ') : τ.shape = τ'.shape := by
+    (h : SharedSubtypeMixedV D Δ Γ G .circ p τ τ') : τ.shape = τ'.shape := by
   cases h with
   | covariant h => exact h.toShape
   | contravariant h => exact h.toShape.symm
@@ -84,10 +84,10 @@ theorem SharedSubtypeMixedV.toShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
 /-- Weakening of `⊢_G` at a variance (`SharedSubtypeMixed.mono`). -/
 theorem SharedSubtypeMixedV.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G G' : Finset BC.Lifetime} {p : Variance} {τ τ' : BC.Value}
-    (h : SharedSubtypeMixedV D Δ Γ G p τ τ')
+    (h : SharedSubtypeMixedV D Δ Γ G .circ p τ τ')
     (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
     (hK : BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G')) :
-    SharedSubtypeMixedV D Δ Γ' G' p τ τ' := by
+    SharedSubtypeMixedV D Δ Γ' G' .circ p τ τ' := by
   cases h with
   | covariant h => exact .covariant (h.mono hΓ hK)
   | contravariant h => exact .contravariant (h.mono hΓ hK)
@@ -96,7 +96,7 @@ theorem SharedSubtypeMixedV.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftC
 /-- `⊢_G` at a variance ⇒ BC's at that variance in `kill(Γ, G)`. -/
 theorem SharedSubtypeMixedV.toKill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {τ τ' : BC.Value}
-    (h : SharedSubtypeMixedV D Δ Γ G p τ τ') :
+    (h : SharedSubtypeMixedV D Δ Γ G .circ p τ τ') :
     BC.SharedSubtypeV D Δ.toBC (Γ.toLftCtx.killSet G) p τ τ' := by
   cases h with
   | covariant h => exact .covariant h.toKill
@@ -110,11 +110,11 @@ theorem SharedSubtypeMixedV.of_kill_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     {τs τs' : List BC.Value} {τ τ' : BC.Value}
     (h : BC.SharedSubtypeV D Δ.toBC (Γ.toLftCtx.killSet G) p (.fnPtr n C τs τ)
       (.fnPtr n C' τs' τ')) :
-    SharedSubtypeMixedV D Δ Γ G p (.fnPtr n C τs τ) (.fnPtr n C' τs' τ') := by
+    SharedSubtypeMixedV D Δ Γ G .circ p (.fnPtr n C τs τ) (.fnPtr n C' τs' τ') := by
   cases h with
-  | covariant h => exact .covariant (.fnPtr rfl rfl h)
-  | contravariant h => exact .contravariant (.fnPtr rfl rfl h)
-  | invariant h h' => exact .invariant (.fnPtr rfl rfl h) (.fnPtr rfl rfl h')
+  | covariant h => exact .covariant (.fnPtr rfl rfl rfl h)
+  | contravariant h => exact .contravariant (.fnPtr rfl rfl rfl h)
+  | invariant h h' => exact .invariant (.fnPtr rfl rfl rfl h) (.fnPtr rfl rfl rfl h')
 
 theorem SharedSubtypeMixedV.adtV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {U : String} {U_d : BC.TypeDecl}
@@ -125,8 +125,8 @@ theorem SharedSubtypeMixedV.adtV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       LftComp Γ (p.compose (U_d.lftVariance i)) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      SharedSubtypeMixedV D Δ Γ G (p.compose (U_d.tyVarVariance j)) τs[j] τs'[j]) :
-    SharedSubtypeMixedV D Δ Γ G p (.adt U (αs.map BC.LftVar.ofOpt) τs)
+      SharedSubtypeMixedV D Δ Γ G .circ (p.compose (U_d.tyVarVariance j)) τs[j] τs'[j]) :
+    SharedSubtypeMixedV D Δ Γ G .circ p (.adt U (αs.map BC.LftVar.ofOpt) τs)
       (.adt U (αs'.map BC.LftVar.ofOpt) τs') := by
   cases p
   · exact .covariant (.adt rfl rfl hd hlenα hlenτ hα hτ)
@@ -149,8 +149,8 @@ theorem SharedSubtypeMixedV.adtV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem SharedSubtypeMixedV.tupleV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance}
     {τs τs' : List BC.Value} (hlen : τs.length = τs'.length)
-    (h : ∀ i (hi : i < τs.length), SharedSubtypeMixedV D Δ Γ G p τs[i] τs'[i]) :
-    SharedSubtypeMixedV D Δ Γ G p (.tuple τs) (.tuple τs') := by
+    (h : ∀ i (hi : i < τs.length), SharedSubtypeMixedV D Δ Γ G .circ p τs[i] τs'[i]) :
+    SharedSubtypeMixedV D Δ Γ G .circ p (.tuple τs) (.tuple τs') := by
   cases p
   · exact .covariant (.tuple rfl rfl hlen fun i hi => (h i hi).out_cov)
   · exact .contravariant
@@ -160,8 +160,8 @@ theorem SharedSubtypeMixedV.tupleV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 
 theorem SharedSubtypeMixedV.boxV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance}
-    {τ τ' : BC.Value} (h : SharedSubtypeMixedV D Δ Γ G p τ τ') :
-    SharedSubtypeMixedV D Δ Γ G p (.box τ) (.box τ') := by
+    {τ τ' : BC.Value} (h : SharedSubtypeMixedV D Δ Γ G .circ p τ τ') :
+    SharedSubtypeMixedV D Δ Γ G .circ p (.box τ) (.box τ') := by
   cases p
   · exact .covariant (.box rfl rfl h.out_cov)
   · exact .contravariant (.box rfl rfl h.out_contra)
@@ -171,9 +171,9 @@ theorem SharedSubtypeMixedV.mutBorrowV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     {G : Finset BC.Lifetime} {p : Variance} {α β : Option BC.Lifetime}
     {τ_p τ'_p τ_c τ'_c : BC.Value}
     (hlft : LftComp Γ p α β)
-    (hp : SharedSubtypeMixedV D Δ Γ G p.reverse τ_p τ'_p)
-    (hc : SharedSubtypeMixedV D Δ Γ G p τ_c τ'_c) :
-    SharedSubtypeMixedV D Δ Γ G p (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) := by
+    (hp : SharedSubtypeMixedV D Δ Γ G .circ p.reverse τ_p τ'_p)
+    (hc : SharedSubtypeMixedV D Δ Γ G .circ p τ_c τ'_c) :
+    SharedSubtypeMixedV D Δ Γ G .circ p (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) := by
   cases p
   · exact .covariant (.mutBorrow rfl rfl hlft hp.out_contra hc.out_cov)
   · exact .contravariant (.mutBorrow rfl rfl hlft hp.out_cov hc.out_contra)
@@ -186,9 +186,9 @@ theorem SharedSubtypeMixedV.resLoanV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     {τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Value}
     (hα : LftComp Γ p α α') (hβ : LftComp Γ p.reverse β β')
     (hp : BC.Compat D τ_p τ'_p)
-    (hc : SharedSubtypeMixedV D Δ Γ G p τ_c τ'_c)
-    (hf : SharedSubtypeMixedV D Δ Γ G p τ_f τ'_f) :
-    SharedSubtypeMixedV D Δ Γ G p (.resLoan α τ_p τ_c β τ_f)
+    (hc : SharedSubtypeMixedV D Δ Γ G .circ p τ_c τ'_c)
+    (hf : SharedSubtypeMixedV D Δ Γ G .circ p τ_f τ'_f) :
+    SharedSubtypeMixedV D Δ Γ G .circ p (.resLoan α τ_p τ_c β τ_f)
       (.resLoan α' τ'_p τ'_c β' τ'_f) := by
   cases p with
   | covariant => exact .covariant (.resLoan rfl rfl hα hβ hp hc.out_cov hf.out_cov)
@@ -203,9 +203,9 @@ theorem SharedSubtypeMixedV.resBorrowV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     {G : Finset BC.Lifetime} {p : Variance} {α α' β β' : Option BC.Lifetime}
     {τ_p τ'_p τ_f τ'_f : BC.Value}
     (hα : LftComp Γ p.reverse α α') (hβ : LftComp Γ p β β')
-    (hp : SharedSubtypeMixedV D Δ Γ G p τ_p τ'_p)
-    (hf : SharedSubtypeMixedV D Δ Γ G p.reverse τ_f τ'_f) :
-    SharedSubtypeMixedV D Δ Γ G p (.resBorrow α τ_p β τ_f) (.resBorrow α' τ'_p β' τ'_f) := by
+    (hp : SharedSubtypeMixedV D Δ Γ G .circ p τ_p τ'_p)
+    (hf : SharedSubtypeMixedV D Δ Γ G .circ p.reverse τ_f τ'_f) :
+    SharedSubtypeMixedV D Δ Γ G .circ p (.resBorrow α τ_p β τ_f) (.resBorrow α' τ'_p β' τ'_f) := by
   cases p with
   | covariant => exact .covariant (.resBorrow rfl rfl hα hβ hp.out_cov hf.out_contra)
   | contravariant => exact .contravariant (.resBorrow rfl rfl hα hβ hp.out_contra hf.out_cov)
@@ -215,8 +215,8 @@ theorem SharedSubtypeMixedV.resBorrowV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
 
 theorem SharedSubtypeMixedV.shrBorrowV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {α β : Option BC.Lifetime} {τ τ' : BC.Value}
-    (hlft : LftComp Γ p α β) (h : SharedSubtypeMixedV D Δ Γ G p τ τ') :
-    SharedSubtypeMixedV D Δ Γ G p (.shrBorrow α τ) (.shrBorrow β τ') := by
+    (hlft : LftComp Γ p α β) (h : SharedSubtypeMixedV D Δ Γ G .circ p τ τ') :
+    SharedSubtypeMixedV D Δ Γ G .circ p (.shrBorrow α τ) (.shrBorrow β τ') := by
   cases p
   · exact .covariant (.shrBorrow rfl rfl hlft h.out_cov)
   · exact .contravariant (.shrBorrow rfl rfl hlft h.out_contra)
@@ -225,8 +225,8 @@ theorem SharedSubtypeMixedV.shrBorrowV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
 
 theorem SharedSubtypeMixedV.mutLoanV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {α β : Option BC.Lifetime} {τ τ' : BC.Value}
-    (hlft : LftComp Γ p.reverse α β) (h : SharedSubtypeMixedV D Δ Γ G p τ τ') :
-    SharedSubtypeMixedV D Δ Γ G p (.mutLoan α τ) (.mutLoan β τ') := by
+    (hlft : LftComp Γ p.reverse α β) (h : SharedSubtypeMixedV D Δ Γ G .circ p τ τ') :
+    SharedSubtypeMixedV D Δ Γ G .circ p (.mutLoan α τ) (.mutLoan β τ') := by
   cases p
   · exact .covariant (.mutLoan rfl rfl hlft h.out_cov)
   · exact .contravariant (.mutLoan rfl rfl hlft h.out_contra)
@@ -235,8 +235,8 @@ theorem SharedSubtypeMixedV.mutLoanV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
 
 theorem SharedSubtypeMixedV.shrLoanV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {α β : Option BC.Lifetime} {τ τ' : BC.Value}
-    (h : SharedSubtypeMixedV D Δ Γ G p τ τ') :
-    SharedSubtypeMixedV D Δ Γ G p (.shrLoan α τ) (.shrLoan β τ') := by
+    (h : SharedSubtypeMixedV D Δ Γ G .circ p τ τ') :
+    SharedSubtypeMixedV D Δ Γ G .circ p (.shrLoan α τ) (.shrLoan β τ') := by
   cases p
   · exact .covariant (.shrLoan rfl rfl h.out_cov)
   · exact .contravariant (.shrLoan rfl rfl h.out_contra)
@@ -248,8 +248,8 @@ theorem SharedSubtypeMixedV.consV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j])
     (hlen : υs.length = υs'.length)
-    (h : ∀ k (hk : k < υs.length), SharedSubtypeMixedV D Δ Γ G p υs[k] υs'[k]) :
-    SharedSubtypeMixedV D Δ Γ G p (.cons U n τs υs) (.cons U n τs' υs') := by
+    (h : ∀ k (hk : k < υs.length), SharedSubtypeMixedV D Δ Γ G .circ p υs[k] υs'[k]) :
+    SharedSubtypeMixedV D Δ Γ G .circ p (.cons U n τs υs) (.cons U n τs' υs') := by
   cases p with
   | covariant =>
       exact .covariant (.cons rfl rfl hlenτ hτ hlen fun k hk => (h k hk).out_cov)
@@ -265,7 +265,7 @@ theorem SharedSubtypeMixedV.consV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 theorem SharedSubtypeMixedV.botV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {p : Variance} {a b : BC.Value} (hc : BC.Compat D a b) :
-    SharedSubtypeMixedV D Δ Γ G p (.bot a) (.bot b) :=
+    SharedSubtypeMixedV D Δ Γ G .circ p (.bot a) (.bot b) :=
   SharedSubtypeMixedV.of_both
     (.bot rfl rfl (BC.Compat.bot rfl hc))
     (.bot rfl rfl (BC.Compat.bot rfl (BC.Compat.symm hc)))
@@ -282,7 +282,7 @@ open BorrowCheck.LLBCA (SharedSubtypeMixed SharedSubtypeMixedV)
 def VarSharedHypMixed (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.LftCtx)
     (G : Finset Lifetime) (T_d : TypeDecl) (τs τs' : List Value) : Prop :=
   ∀ j (hj : j < T_d.typeVars.length),
-    SharedSubtypeMixedV D Δ Γ G (T_d.typeVars[j]).variance
+    SharedSubtypeMixedV D Δ Γ G .circ (T_d.typeVars[j]).variance
       ((T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
       ((T_d.tyArg τs' (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
 
@@ -306,7 +306,7 @@ def SubstDeclSharedMixedStmt (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.Lft
     τ.WellFormed D T_d.boundTyVarCtx →
     τ.ArityOk D →
     τ.noEmptyLifetime →
-    SharedSubtypeMixedV D Δ Γ G p (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
+    SharedSubtypeMixedV D Δ Γ G .circ p (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
       (τ.substDecl T_d (αs'.map LftVar.ofOpt) τs')
 
 private theorem WfVariance.substDeclSharedMixed_nodes {D : DeclCtx} {Δ : LLBCA.TyVarCtx} :
@@ -512,7 +512,7 @@ theorem TypeDecl.tyArg_bridgeSharedMixed {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
     {T_d : TypeDecl} (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup)
     {τs τs' : List Value} (hlen : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      SharedSubtypeMixedV D Δ Γ G (T_d.tyVarVariance j) τs[j] τs'[j]) :
+      SharedSubtypeMixedV D Δ Γ G .circ (T_d.tyVarVariance j) τs[j] τs'[j]) :
     VarSharedHypMixed D Δ Γ G T_d τs τs' := by
   intro j hj
   rw [TypeDecl.tyArg_getElem hnd hj, TypeDecl.tyArg_getElem hnd hj,
@@ -537,9 +537,9 @@ theorem TypeDecl.fieldTypes_sharedSubtypeMixed {D : DeclCtx} {Δ : LLBCA.TyVarCt
     (hα : ∀ i (hi : i < αs.length), LftComp Γ.toLftCtx (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      SharedSubtypeMixedV D Δ Γ G (T_d.tyVarVariance j) τs[j] τs'[j]) :
+      SharedSubtypeMixedV D Δ Γ G .circ (T_d.tyVarVariance j) τs[j] τs'[j]) :
     ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
-      SharedSubtypeMixed D Δ Γ G (T_d.fieldTypes n αs τs)[k]
+      SharedSubtypeMixed D Δ Γ G .circ (T_d.fieldTypes n αs τs)[k]
         ((T_d.fieldTypes n αs' τs')[k]'(by
           simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
   intro k hk

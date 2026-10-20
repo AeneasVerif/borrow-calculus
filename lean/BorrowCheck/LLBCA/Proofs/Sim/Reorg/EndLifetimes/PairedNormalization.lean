@@ -222,10 +222,12 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
     hwLoan.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
   have hcurWfA := hcurWf.mono_alpha (Finset.empty_subset
     (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b)))
+  -- PN-TODO(E-1): `linkOfCirc` placeholder (PS-7): the returned current is a `±` link of the
+  -- sequence (give-back, spec § 4.3 E-1, re-pin by `repin_link`).
   have hseq : subtypeSequence D Δ (Γ.killSet Alpha)
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       current.toBC (p_b :: ts_b) :=
-    ⟨SubtypeMixed.of_empty_alpha hcurrent, hwBorrow.2.2.2.2.1⟩
+    ⟨SubtypeMixed.linkOfCirc (SubtypeMixed.of_empty_alpha hcurrent), hwBorrow.2.2.2.2.1⟩
   obtain ⟨returned, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet) Finset.Subset.rfl hrCurrent.loanSet_subset
     hcurWfA hnh rfl hlLoan.2.2.2.2.1

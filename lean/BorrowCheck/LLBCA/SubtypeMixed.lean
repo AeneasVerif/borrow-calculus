@@ -4,6 +4,7 @@ public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.LLBCA.TypeVariable
 public import BorrowCheck.LLBCA.LftCtx
 public import BorrowCheck.LLBCA.SharedSubtypeMixed
+public import BorrowCheck.LLBCA.Polarity
 public import BorrowCheck.LLBCA.ToBC
 public import BorrowCheck.DocGen.Attr
 
@@ -27,11 +28,18 @@ the lifted `kill(Γ, α^?)` or `kill(Γ, β^?)`, which keeps the live ghosts), a
 forgettability premise in the mixed forgettability at the same `G`; except
 `SubtypeMixed-FnPtr`, which compares two function-pointer types by BC's subtyping in
 `kill(Γ, G)` (`Γ.toLftCtx.killSet G`) (`ForgettableMixed-FnPtr` has no premise, as in BC).
+The three judgements also carry the polarity `ε` (`Polarity`, paragraph *Polarity*), passed
+unchanged to every type and forgettability premise of the rules other than the rules for
+function pointers: `SubtypeMixed-FnPtr` is the rule at `∘`, `SubtypeMixed-FnPtr-Pos` the rule
+at `+` and `±`, `SubtypeMixed-FnPtr-Link` the negative reading at `±`, and
+`SubtypeMixed-FnPtr-Neg-Kill` / `SubtypeMixed-FnPtr-Neg-Local` the negative leaves at `−Γ_b`.
 
-`⊢_ghost` is the instance at `G = Γ.ghosts` (`SubtypeGhost`, `ForgettableGhost`,
+`⊢_ghost` is the instance at `G = Γ.ghosts` and `ε = ∘` (`SubtypeGhost`, `ForgettableGhost`,
 `SharedSubtypeGhost`, `HasTypeGhost`), whose function-pointer comparisons are read in the
-typing context `Γ^ghost`. The mixed typing of an LLBCα value (`HasTypeMixed`, § Compatibility and typing)
-is the member of the family for the typing of values.
+typing context `Γ^ghost`; `SubtypeGhostPol`, `SharedSubtypeGhostPol` and `HasTypeGhostPol`
+are the instances at `G = Γ.ghosts` and any `ε`. The mixed typing of an LLBCα value
+(`HasTypeMixed`, § Compatibility and typing) is the member of the family for the typing of
+values.
 -/
 
 namespace BorrowCheck.LLBCA
@@ -44,201 +52,201 @@ mutual
     forgettability premises in the mixed forgettability at the same `G`, and
     function-pointer types are compared in `kill(Γ, G)`. -/
 @[rules "Mixed subtyping rules", "SubtypeMixed",
-  typst "jsubmixed" [true, true, true, true, true, true, true]]
+  typst "jsubmixed" [true, true, true, true, true, true, true, true]]
 inductive SubtypeMixed :
-    BC.DeclCtx → TyVarCtx → LftCtx → Finset BC.Lifetime → BC.LftSet → BC.Value → BC.Value →
+    BC.DeclCtx → TyVarCtx → LftCtx → Finset BC.Lifetime → Polarity → BC.LftSet → BC.Value → BC.Value →
       Prop where
   /-- SubtypeMixed-Refl -/
-  | refl : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | refl : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ τ : BC.Value},
       v₀ = τ →
-      SubtypeMixed D Δ Γ G Α v₀ τ
+      SubtypeMixed D Δ Γ G ε Α v₀ τ
   /-- SubtypeMixed-Trans -/
-  | transRule : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | transRule : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {τ₀ τ₁ τ₂ : BC.Value},
-      SubtypeMixed D Δ Γ G Α τ₀ τ₁ →
-      SubtypeMixed D Δ Γ G Α τ₁ τ₂ →
-      SubtypeMixed D Δ Γ G Α τ₀ τ₂
+      SubtypeMixed D Δ Γ G ε Α τ₀ τ₁ →
+      SubtypeMixed D Δ Γ G ε Α τ₁ τ₂ →
+      SubtypeMixed D Δ Γ G ε Α τ₀ τ₂
   /-- SubtypeMixed-Literal-Value -/
-  | literalValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | literalValue : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value} {lit : BC.Literal.Val},
       v₀ = .lit (.val lit) →
       v₁ = lit.toType →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-MutableBorrow -/
-  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {α β : Option BC.Lifetime} {τ_p τ'_p τ_c τ'_c : BC.Value},
       v₀ = .mutBorrow α τ_p τ_c →
       v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
-      SubtypeMixed D Δ Γ G ∅ τ'_p τ_p →
-      SubtypeMixed D Δ Γ G (BC.LftSet.filterLe Γ α Α) τ_c τ'_c →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε ∅ τ'_p τ_p →
+      SubtypeMixed D Δ Γ G ε (BC.LftSet.filterLe Γ α Α) τ_c τ'_c →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-SharedBorrow -/
-  | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {α β : Option BC.Lifetime} {τ τ' : BC.Value},
       v₀ = .shrBorrow α τ →
       v₁ = .shrBorrow β τ' →
       LftGe Γ α β →
-      SharedSubtypeMixed D Δ Γ G τ τ' →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε τ τ' →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-MutableLoan -/
-  | mutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | mutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {α β : Option BC.Lifetime} {τ τ' : BC.Value},
       v₀ = .mutLoan α τ →
       v₁ = .mutLoan β τ' →
       LftLe Γ α β →
-      SubtypeMixed D Δ Γ G Α τ τ' →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε Α τ τ' →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-ReservedBorrow -/
-  | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {α α' β β' : Option BC.Lifetime} {τ_p τ'_p τ_f τ'_f : BC.Value},
       v₀ = .resBorrow α τ_p β τ_f →
       v₁ = .resBorrow α' τ'_p β' τ'_f →
       LftLe Γ α α' → LftGe Γ β β' →
-      SubtypeMixed D Δ Γ G (BC.LftSet.filterLe Γ β Α) τ_p τ'_p →
-      SubtypeMixed D Δ Γ G ∅ τ'_f τ_f →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε (BC.LftSet.filterLe Γ β Α) τ_p τ'_p →
+      SubtypeMixed D Δ Γ G ε ∅ τ'_f τ_f →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-ReservedBorrow-Activate -/
-  | resBorrowActivate : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | resBorrowActivate : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {α β : Option BC.Lifetime} {τ_p τ_f : BC.Value},
       v₀ = .resBorrow α τ_p β τ_f →
       v₁ = .mutBorrow β τ_f τ_p →
       LftDead Γ α →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-ReservedBorrow-Right -/
-  | resBorrowRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | resBorrowRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {α β : Option BC.Lifetime} {τ_p τ_f : BC.Value},
       v₀ = .mutBorrow β τ_f τ_p →
       v₁ = .resBorrow α τ_p β τ_f →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-ReservedLoan -/
-  | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {α α' β β' : Option BC.Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Value},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftGe Γ α α' → LftLe Γ β β' →
-      SubtypeMixed D Δ Γ G ∅ τ'_p τ_p →
-      SubtypeMixed D Δ Γ G (BC.LftSet.filterLe Γ α Α) τ_c τ'_c →
-      SubtypeMixed D Δ Γ G Α τ_f τ'_f →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε ∅ τ'_p τ_p →
+      SubtypeMixed D Δ Γ G ε (BC.LftSet.filterLe Γ α Α) τ_c τ'_c →
+      SubtypeMixed D Δ Γ G ε Α τ_f τ'_f →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-ReservedLoan-Activate: the forgettability premise is the mixed one at
       the same `G`. -/
-  | resLoanActivate : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | resLoanActivate : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {α β : Option BC.Lifetime} {τ_p τ_c τ_f : BC.Value},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       v₁ = .mutLoan β τ_f →
       LftDead Γ α →
       BC.Compat D τ_c τ_f →
-      ForgettableMixed D Δ Γ G ∅ false (.mutBorrow α τ_p τ_c) →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      ForgettableMixed D Δ Γ G ε ∅ false (.mutBorrow α τ_p τ_c) →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-ReservedLoan-Dead-Right -/
-  | resLoanDeadRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | resLoanDeadRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {α β : Option BC.Lifetime} {τ_p τ_c τ_f : BC.Value},
       v₀ = .mutLoan β τ_f →
       v₁ = .resLoan α τ_p τ_c β τ_f →
       LftDead Γ α →
       BC.Compat D τ_p τ_c → BC.Compat D τ_c τ_f →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-SharedLoan -/
-  | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {α β : Option BC.Lifetime} {τ τ' : BC.Value},
       v₀ = .shrLoan α τ →
       v₁ = .shrLoan β τ' →
       LftLe Γ α β →
-      SubtypeMixed D Δ Γ G (insert β Α) τ τ' →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε (insert β Α) τ τ' →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-SharedLoan-Subsumed -/
-  | shrLoanSubsumed : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | shrLoanSubsumed : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {α β : Option BC.Lifetime} {τ τ' : BC.Value},
       v₀ = .shrLoan α τ →
       v₁ = τ' →
       β ∈ Α →
       LftLe Γ α β →
-      SubtypeMixed D Δ Γ G Α τ τ' →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε Α τ τ' →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-Box -/
-  | box : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | box : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ τ τ' : BC.Value},
       v₀ = .box τ →
       v₁ = .box τ' →
-      SubtypeMixed D Δ Γ G Α τ τ' →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε Α τ τ' →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-Bot: the forgettability premise is the mixed one at the same `G`. -/
-  | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ τ τ_b : BC.Value},
       v₀ = τ →
       v₁ = .bot τ_b →
-      ForgettableMixed D Δ Γ G Α false τ →
+      ForgettableMixed D Δ Γ G ε Α false τ →
       BC.Compat D τ_b τ →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-MutableLoan-Dead-Left -/
-  | mutLoanDeadLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | mutLoanDeadLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {α : Option BC.Lifetime} {τ τ' : BC.Value},
       v₀ = .mutLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
-      SubtypeMixed D Δ Γ G Α τ τ' →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε Α τ τ' →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-SharedLoan-Dead-Left -/
-  | shrLoanDeadLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | shrLoanDeadLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {α : Option BC.Lifetime} {τ τ' : BC.Value},
       v₀ = .shrLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
-      SubtypeMixed D Δ Γ G Α τ τ' →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε Α τ τ' →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-MutableLoan-Right: the subtyping premise is read in the lifted
       `kill(Γ, α^?)`, which keeps the live ghosts, at the same `G`; the forgettability
       premise is the mixed one at the same `G`. -/
-  | mutLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | mutLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {α : Option BC.Lifetime} {τ τ' : BC.Value},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
-      SubtypeMixed D Δ (Γ.kill α) G Α τ τ' →
-      ForgettableMixed D Δ Γ G Α true τ →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ (Γ.kill α) G ε Α τ τ' →
+      ForgettableMixed D Δ Γ G ε Α true τ →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-MutableLoan-Same -/
-  | mutLoanSame : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | mutLoanSame : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {α : Option BC.Lifetime} {τ τ' : BC.Value},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
-      SubtypeMixed D Δ Γ G Α τ τ' →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε Α τ τ' →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-SharedLoan-Right -/
-  | shrLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | shrLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {α : Option BC.Lifetime} {τ τ' : BC.Value},
       v₀ = τ →
       v₁ = .shrLoan α τ' →
-      SubtypeMixed D Δ Γ G (insert α Α) τ τ' →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε (insert α Α) τ τ' →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-Tuple -/
-  | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value} {τs τs' : List BC.Value},
       v₀ = .tuple τs →
       v₁ = .tuple τs' →
       (hlen : τs.length = τs'.length) →
       (∀ i (hi : i < τs.length),
-        SubtypeMixed D Δ Γ G Α τs[i] τs'[i]) →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+        SubtypeMixed D Δ Γ G ε Α τs[i] τs'[i]) →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-Adt: the lifetime comparisons are read in `Γ`. -/
-  | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {T : String} {T_d : BC.TypeDecl}
       {αs αs' : List (Option BC.Lifetime)} {τs τs' : List BC.Value},
@@ -250,10 +258,10 @@ inductive SubtypeMixed :
       (∀ i (hi : i < αs.length),
         LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
       (∀ j (hj : j < τs.length),
-        SubtypeMixedV D Δ Γ G (T_d.tyVarVariance j) τs[j] τs'[j]) →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+        SubtypeMixedV D Δ Γ G ε (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-Cons -/
-  | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {T : String} {n : Nat}
       {τs τs' υs υs' : List BC.Value},
@@ -262,10 +270,10 @@ inductive SubtypeMixed :
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       (hlenυ : υs.length = υs'.length) →
-      (∀ k (hk : k < υs.length), SubtypeMixed D Δ Γ G Α υs[k] υs'[k]) →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      (∀ k (hk : k < υs.length), SubtypeMixed D Δ Γ G ε Α υs[k] υs'[k]) →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-Cons-Adt -/
-  | consAdt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | consAdt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {T : String} {T_d : BC.TypeDecl} {n : Nat}
       {αs' : List (Option BC.Lifetime)} {τs τs' υs τf : List BC.Value},
@@ -278,10 +286,10 @@ inductive SubtypeMixed :
       n < T_d.constructors.length →
       T_d.fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
-      (∀ k (hk : k < υs.length), SubtypeMixed D Δ Γ G Α υs[k] τf[k]) →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      (∀ k (hk : k < υs.length), SubtypeMixed D Δ Γ G ε Α υs[k] τf[k]) →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-Adt-Struct -/
-  | adtStruct : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | adtStruct : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {T : String} {T_d : BC.TypeDecl}
       {αs : List (Option BC.Lifetime)} {τs τs' υs τf : List BC.Value},
@@ -295,39 +303,93 @@ inductive SubtypeMixed :
       -- the source is unfolded at its *own* arguments
       T_d.fieldTypes 0 αs τs = τf →
       (hlenυ : τf.length = υs.length) →
-      (∀ k (hk : k < τf.length), SubtypeMixed D Δ Γ G Α τf[k] υs[k]) →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
-  /-- SubtypeMixed-FnPtr: two function-pointer types are compared by BC's subtyping in
-      `kill(Γ, G)` (the whole instance of `Subtype-FnPtr`). -/
-  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+      (∀ k (hk : k < τf.length), SubtypeMixed D Δ Γ G ε Α τf[k] υs[k]) →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
+  /-- SubtypeMixed-FnPtr: at the polarity `∘`, two function-pointer types are compared by
+      BC's subtyping in `kill(Γ, G)` (the whole instance of `Subtype-FnPtr`). -/
+  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
+      {Α : BC.LftSet} {τ_fn τ'_fn : BC.Value}
+      {n : Nat} {C C' : List BC.LftVarConstraint}
+      {τs τs' : List BC.Value} {τ τ' : BC.Value},
+      ε = .circ →
+      τ_fn = .fnPtr n C τs τ →
+      τ'_fn = .fnPtr n C' τs' τ' →
+      BC.Subtype D Δ.toBC (Γ.toLftCtx.killSet G) Α τ_fn τ'_fn →
+      SubtypeMixed D Δ Γ G ε Α τ_fn τ'_fn
+  /-- SubtypeMixed-FnPtr-Pos: at the polarity `+Γ_b` or `±Γ_b`, the binders are opened as in BC
+      (`Γ' = Γ ∪ {β⃗, open(β⃗, C')}`), the parameters are compared at `−Γ_b` and the output
+      at `+Γ_b` (the inherited protection context `Γ_b`, never `Γ'`), in `Γ'`. The premises `closed(open(β⃗, C'))` and `closed(open(β⃗, C))` are Lean-only
+      artefacts, as in BC's `Subtype-FnPtr`. -/
+  | fnPtrPos : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ_b : LftCtx} {G : Finset BC.Lifetime}
+      {ε : Polarity} {Α : BC.LftSet} {τ_fn τ'_fn : BC.Value}
+      {n : Nat} {C C' : List BC.LftVarConstraint}
+      {τs τs' : List BC.Value} {τ τ' : BC.Value} {βs : List BC.Lifetime},
+      ε ∈ ({.pos Γ_b, .pm Γ_b} : Set Polarity) →
+      τ_fn = .fnPtr n C τs τ →
+      τ'_fn = .fnPtr n C' τs' τ' →
+      (hlen : τs.length = τs'.length) →
+      BC.Fresh n βs (Γ.lifetimes ∪ Γ_b.lifetimes ∪ G ∪ τ_fn.allLifetimes ∪ τ'_fn.allLifetimes) →
+      BC.LftVarConstraint.Closed (BC.LftVarConstraint.openBody (βs.map some) C') →
+      Γ' = Γ.liftExtend βs (BC.LftVarConstraint.openFree (βs.map some) C') →
+      BC.LftVarConstraint.Closed (BC.LftVarConstraint.openBody (βs.map some) C) →
+      Γ'.toLftCtx.SatisfiesList (BC.LftVarConstraint.openFree (βs.map some) C) →
+      (∀ k (hk : k < τs.length),
+        SubtypeMixed D Δ Γ' G (.neg Γ_b) ∅
+          (τs'[k].openBody (βs.map some)) (τs[k].openBody (βs.map some))) →
+      SubtypeMixed D Δ Γ' G (.pos Γ_b) ∅ (τ.openBody (βs.map some)) (τ'.openBody (βs.map some)) →
+      SubtypeMixed D Δ Γ G ε Α τ_fn τ'_fn
+  /-- SubtypeMixed-FnPtr-Link: at the polarity `±Γ_b`, a function-pointer comparison may be
+      read as a negative leaf protected in `Γ_b`. -/
+  | fnPtrLink : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx} {G : Finset BC.Lifetime}
+      {Α : BC.LftSet} {τ_fn τ'_fn : BC.Value}
+      {n : Nat} {C C' : List BC.LftVarConstraint}
+      {τs τs' : List BC.Value} {τ τ' : BC.Value},
+      τ_fn = .fnPtr n C τs τ →
+      τ'_fn = .fnPtr n C' τs' τ' →
+      SubtypeMixed D Δ Γ G (.neg Γ_b) Α τ_fn τ'_fn →
+      SubtypeMixed D Δ Γ G (.pm Γ_b) Α τ_fn τ'_fn
+  /-- SubtypeMixed-FnPtr-Neg-Kill: a negative leaf read in `kill(Γ, G)`, under the
+      protection of the output occurrences of the right-hand side, `protected_{Γ_b,G}(𝒟, Γ,
+      τ'_fn)` (every live output occurrence, free or bound, is safe). -/
+  | fnPtrNegKill : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx} {G : Finset BC.Lifetime}
       {Α : BC.LftSet} {τ_fn τ'_fn : BC.Value}
       {n : Nat} {C C' : List BC.LftVarConstraint}
       {τs τs' : List BC.Value} {τ τ' : BC.Value},
       τ_fn = .fnPtr n C τs τ →
       τ'_fn = .fnPtr n C' τs' τ' →
       BC.Subtype D Δ.toBC (Γ.toLftCtx.killSet G) Α τ_fn τ'_fn →
-      SubtypeMixed D Δ Γ G Α τ_fn τ'_fn
+      Protected Γ_b G D Γ τ'_fn →
+      SubtypeMixed D Δ Γ G (.neg Γ_b) Α τ_fn τ'_fn
+  /-- SubtypeMixed-FnPtr-Neg-Local: a negative leaf read in `Γ`. -/
+  | fnPtrNegLocal : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx} {G : Finset BC.Lifetime}
+      {Α : BC.LftSet} {τ_fn τ'_fn : BC.Value}
+      {n : Nat} {C C' : List BC.LftVarConstraint}
+      {τs τs' : List BC.Value} {τ τ' : BC.Value},
+      τ_fn = .fnPtr n C τs τ →
+      τ'_fn = .fnPtr n C' τs' τ' →
+      BC.Subtype D Δ.toBC Γ.toLftCtx Α τ_fn τ'_fn →
+      SubtypeMixed D Δ Γ G (.neg Γ_b) Α τ_fn τ'_fn
   /-- SubtypeMixed-Symbolic-Elim -/
-  | symbolicElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | symbolicElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value} {s : BC.SymbolId} {τ_lit : BC.Literal.Ty},
       v₀ = .symbolic s τ_lit →
       v₁ = .lit τ_lit →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-SymbolicSubtype -/
-  | symbolicSubtype : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | symbolicSubtype : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value} {s : BC.SymbolId} {τ_lit τ'_lit : BC.Literal.Ty},
       v₀ = .symbolic s τ_lit →
       v₁ = .symbolic s τ'_lit →
-      SubtypeMixed D Δ Γ G Α (.lit τ_lit) (.lit τ'_lit) →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε Α (.lit τ_lit) (.lit τ'_lit) →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-IfThenElse -/
-  | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : BC.Value} {s : BC.SymbolId},
       v₀ = .ifThenElse s τ₀ τ₁ →
       v₁ = .ifThenElse s τ'₀ τ'₁ →
-      SubtypeMixed D Δ Γ G Α τ₀ τ'₀ →
-      SubtypeMixed D Δ Γ G Α τ₁ τ'₁ →
-      SubtypeMixed D Δ Γ G Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε Α τ₀ τ'₀ →
+      SubtypeMixed D Δ Γ G ε Α τ₁ τ'₁ →
+      SubtypeMixed D Δ Γ G ε Α v₀ v₁
 
 /-- `subtype_G(𝒟, Δ, Γ, variance, τ, τ')`: mixed subtyping indexed by a variance, at
     `Α = ∅`. Invariance is mixed *equivalence*.
@@ -335,26 +397,26 @@ inductive SubtypeMixed :
     Deliberately absent from `documentSections` (`DocGen/Sections.lean`): the
     reference only introduces it as an abbreviation, not as a rule figure. -/
 @[rules "Variance-indexed mixed subtyping", "SubtypeMixedV",
-  typst "vsubmixed" [true, true, true, true, true, true, true]]
+  typst "vsubmixed" [true, true, true, true, true, true, true, true]]
 inductive SubtypeMixedV :
-    BC.DeclCtx → TyVarCtx → LftCtx → Finset BC.Lifetime → BC.Variance → BC.Value → BC.Value →
+    BC.DeclCtx → TyVarCtx → LftCtx → Finset BC.Lifetime → Polarity → BC.Variance → BC.Value → BC.Value →
       Prop where
   /-- SubtypeMixedV-Covariant -/
-  | covariant : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | covariant : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {τ τ' : BC.Value},
-      SubtypeMixed D Δ Γ G ∅ τ τ' →
-      SubtypeMixedV D Δ Γ G .covariant τ τ'
+      SubtypeMixed D Δ Γ G ε ∅ τ τ' →
+      SubtypeMixedV D Δ Γ G ε .covariant τ τ'
   /-- SubtypeMixedV-Contravariant -/
-  | contravariant : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | contravariant : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {τ τ' : BC.Value},
-      SubtypeMixed D Δ Γ G ∅ τ' τ →
-      SubtypeMixedV D Δ Γ G .contravariant τ τ'
+      SubtypeMixed D Δ Γ G ε ∅ τ' τ →
+      SubtypeMixedV D Δ Γ G ε .contravariant τ τ'
   /-- SubtypeMixedV-Invariant -/
-  | invariant : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | invariant : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {τ τ' : BC.Value},
-      SubtypeMixed D Δ Γ G ∅ τ τ' →
-      SubtypeMixed D Δ Γ G ∅ τ' τ →
-      SubtypeMixedV D Δ Γ G .invariant τ τ'
+      SubtypeMixed D Δ Γ G ε ∅ τ τ' →
+      SubtypeMixed D Δ Γ G ε ∅ τ' τ →
+      SubtypeMixedV D Δ Γ G ε .invariant τ τ'
 
 /-- Mixed forgettability `𝒟, Δ, Γ, Α ⊢_G^inside τ ≤ ⊥` of a BC type (`fig-llbca-mixed-forget`):
     the rules of BC's forgettability (`BC.Forgettable`), same premises in the same order. The
@@ -363,87 +425,87 @@ inductive SubtypeMixedV :
     `ForgettableMixed-MutableBorrow` in the mixed subtyping at the lifted `kill(Γ, β^?)` and the
     same `G`, and the recursive premises at the same `G`. -/
 @[rules "Mixed forgettability rules", "ForgettableMixed",
-  typst "jforgetmixed" [true, true, true, true, true, true, true]]
+  typst "jforgetmixed" [true, true, true, true, true, true, true, true]]
 inductive ForgettableMixed :
-    BC.DeclCtx → TyVarCtx → LftCtx → Finset BC.Lifetime → BC.LftSet → Bool → BC.Value →
+    BC.DeclCtx → TyVarCtx → LftCtx → Finset BC.Lifetime → Polarity → BC.LftSet → Bool → BC.Value →
       Prop where
   /-- ForgettableMixed-Var -/
-  | var : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | var : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v : BC.Value} {name : String},
       v = .var name →
       TyVarForget Δ name →
-      ForgettableMixed D Δ Γ G Α inside v
+      ForgettableMixed D Δ Γ G ε Α inside v
   /-- ForgettableMixed-Box -/
-  | box : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | box : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v τ : BC.Value},
       v = .box τ →
-      ForgettableMixed D Δ Γ G Α true τ →
-      ForgettableMixed D Δ Γ G Α inside v
+      ForgettableMixed D Δ Γ G ε Α true τ →
+      ForgettableMixed D Δ Γ G ε Α inside v
   /-- ForgettableMixed-Literal -/
-  | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v : BC.Value} {τ_lit : BC.Literal.Ty},
       v = .lit τ_lit →
-      ForgettableMixed D Δ Γ G Α inside v
+      ForgettableMixed D Δ Γ G ε Α inside v
   /-- ForgettableMixed-SharedBorrow -/
-  | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v : BC.Value} {β : Option BC.Lifetime} {τ : BC.Value},
       v = .shrBorrow β τ →
-      ForgettableMixed D Δ Γ G Α inside v
+      ForgettableMixed D Δ Γ G ε Α inside v
   /-- ForgettableMixed-Bot -/
-  | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v τ : BC.Value},
       v = .bot τ →
-      ForgettableMixed D Δ Γ G Α inside v
+      ForgettableMixed D Δ Γ G ε Α inside v
   /-- ForgettableMixed-FnPtr: no premise, as in BC. -/
-  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v : BC.Value} {n : Nat} {C : List BC.LftVarConstraint}
       {τs : List BC.Value} {τ : BC.Value},
       v = .fnPtr n C τs τ →
-      ForgettableMixed D Δ Γ G Α inside v
+      ForgettableMixed D Δ Γ G ε Α inside v
   /-- ForgettableMixed-Tuple -/
-  | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v : BC.Value} {τs : List BC.Value},
       v = .tuple τs →
       (∀ i (hi : i < τs.length),
-        ForgettableMixed D Δ Γ G Α inside τs[i]) →
-      ForgettableMixed D Δ Γ G Α inside v
+        ForgettableMixed D Δ Γ G ε Α inside τs[i]) →
+      ForgettableMixed D Δ Γ G ε Α inside v
   /-- ForgettableMixed-MutableLoan -/
-  | mutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | mutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v : BC.Value} {β : Option BC.Lifetime} {τ : BC.Value},
       v = .mutLoan β τ →
-      ForgettableMixed D Δ Γ G Α inside τ →
+      ForgettableMixed D Δ Γ G ε Α inside τ →
       (inside = true ∨ LftDead Γ β) →
-      ForgettableMixed D Δ Γ G Α inside v
+      ForgettableMixed D Δ Γ G ε Α inside v
   /-- ForgettableMixed-SharedLoan -/
-  | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v : BC.Value} {β : Option BC.Lifetime} {τ : BC.Value},
       v = .shrLoan β τ →
-      ForgettableMixed D Δ Γ G Α inside τ →
+      ForgettableMixed D Δ Γ G ε Α inside τ →
       (inside = true ∨ LftDead Γ β ∨ ∃ γ ∈ Α, LftLe Γ β γ) →
-      ForgettableMixed D Δ Γ G Α inside v
+      ForgettableMixed D Δ Γ G ε Α inside v
   /-- ForgettableMixed-MutableBorrow: the give-back is read in the mixed subtyping at the
       lifted `kill(Γ, β^?)`, which keeps the live ghosts, at the same `G`. -/
-  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v : BC.Value} {β : Option BC.Lifetime} {τ_p τ_c : BC.Value},
       v = .mutBorrow β τ_p τ_c →
-      SubtypeMixed D Δ (Γ.kill β) G ∅ τ_c τ_p →
-      ForgettableMixed D Δ Γ G ∅ true τ_c →
-      ForgettableMixed D Δ Γ G Α inside v
+      SubtypeMixed D Δ (Γ.kill β) G ε ∅ τ_c τ_p →
+      ForgettableMixed D Δ Γ G ε ∅ true τ_c →
+      ForgettableMixed D Δ Γ G ε Α inside v
   /-- ForgettableMixed-ReservedBorrow -/
-  | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v : BC.Value} {α β : Option BC.Lifetime} {τ_p τ_f : BC.Value},
       v = .resBorrow α τ_p β τ_f →
-      ForgettableMixed D Δ Γ G Α inside (.mutBorrow β τ_f τ_p) →
-      ForgettableMixed D Δ Γ G Α inside v
+      ForgettableMixed D Δ Γ G ε Α inside (.mutBorrow β τ_f τ_p) →
+      ForgettableMixed D Δ Γ G ε Α inside v
   /-- ForgettableMixed-ReservedLoan -/
-  | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v : BC.Value} {α β : Option BC.Lifetime} {τ_p τ_c τ_f : BC.Value},
       v = .resLoan α τ_p τ_c β τ_f →
-      ForgettableMixed D Δ Γ G Α inside (.mutBorrow α τ_p τ_c) →
-      ForgettableMixed D Δ Γ G Α inside (.mutLoan β τ_f) →
-      ForgettableMixed D Δ Γ G Α inside v
+      ForgettableMixed D Δ Γ G ε Α inside (.mutBorrow α τ_p τ_c) →
+      ForgettableMixed D Δ Γ G ε Α inside (.mutLoan β τ_f) →
+      ForgettableMixed D Δ Γ G ε Α inside v
   /-- ForgettableMixed-Adt: `adt_lft_forgettable` is read in `Γ`. -/
-  | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v : BC.Value} {T : String} {T_d : BC.TypeDecl}
       {αs : List (Option BC.Lifetime)} {τs : List BC.Value},
       v = .adt T (αs.map BC.LftVar.ofOpt) τs →
@@ -453,10 +515,10 @@ inductive ForgettableMixed :
       BC.AdtLftForgettable D Γ T αs →
       (∀ j (hj : j < τs.length),
         T_d.forget[j]? = some true →
-        ForgettableMixed D Δ Γ G ∅ false τs[j]) →
-      ForgettableMixed D Δ Γ G Α inside v
+        ForgettableMixed D Δ Γ G ε ∅ false τs[j]) →
+      ForgettableMixed D Δ Γ G ε Α inside v
   /-- ForgettableMixed-Cons -/
-  | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v : BC.Value} {T : String} {T_d : BC.TypeDecl} {n : Nat}
       {τs υs : List BC.Value},
       v = .cons T n τs υs →
@@ -464,10 +526,10 @@ inductive ForgettableMixed :
       (hlenτ : T_d.typeVars.length = τs.length) →
       (hn : n < T_d.constructors.length) →
       (hlenυ : υs.length = (T_d.ctor n).fields.length) →
-      (∀ k (hk : k < υs.length), ForgettableMixed D Δ Γ G Α inside υs[k]) →
-      ForgettableMixed D Δ Γ G Α inside v
+      (∀ k (hk : k < υs.length), ForgettableMixed D Δ Γ G ε Α inside υs[k]) →
+      ForgettableMixed D Δ Γ G ε Α inside v
   /-- ForgettableMixed-Struct -/
-  | struct : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | struct : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v : BC.Value} {T : String} {T_d : BC.TypeDecl}
       {αs : List (Option BC.Lifetime)} {τs τf : List BC.Value},
       v = .adt T (αs.map BC.LftVar.ofOpt) τs →
@@ -476,20 +538,20 @@ inductive ForgettableMixed :
       (hlenτ : T_d.typeVars.length = τs.length) →
       T_d.constructors.length = 1 →
       T_d.fieldTypes 0 αs τs = τf →
-      (∀ k (hk : k < τf.length), ForgettableMixed D Δ Γ G Α inside τf[k]) →
-      ForgettableMixed D Δ Γ G Α inside v
+      (∀ k (hk : k < τf.length), ForgettableMixed D Δ Γ G ε Α inside τf[k]) →
+      ForgettableMixed D Δ Γ G ε Α inside v
   /-- ForgettableMixed-Symbolic -/
-  | symbolic : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | symbolic : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v : BC.Value} {s : BC.SymbolId} {τ_lit : BC.Literal.Ty},
       v = .symbolic s τ_lit →
-      ForgettableMixed D Δ Γ G Α inside v
+      ForgettableMixed D Δ Γ G ε Α inside v
   /-- ForgettableMixed-IfThenElse -/
-  | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+  | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v τ₀ τ₁ : BC.Value} {s : BC.SymbolId},
       v = .ifThenElse s τ₀ τ₁ →
-      ForgettableMixed D Δ Γ G Α inside τ₀ →
-      ForgettableMixed D Δ Γ G Α inside τ₁ →
-      ForgettableMixed D Δ Γ G Α inside v
+      ForgettableMixed D Δ Γ G ε Α inside τ₀ →
+      ForgettableMixed D Δ Γ G ε Α inside τ₁ →
+      ForgettableMixed D Δ Γ G ε Α inside v
 
 end
 
@@ -520,6 +582,10 @@ attribute [docRule "Cons"] SubtypeMixed.cons
 attribute [docRule "Cons-Adt"] SubtypeMixed.consAdt
 attribute [docRule "Adt-Struct"] SubtypeMixed.adtStruct
 attribute [docRule "FnPtr"] SubtypeMixed.fnPtr
+attribute [docRule "FnPtr-Pos"] SubtypeMixed.fnPtrPos
+attribute [docRule "FnPtr-Link"] SubtypeMixed.fnPtrLink
+attribute [docRule "FnPtr-Neg-Kill"] SubtypeMixed.fnPtrNegKill
+attribute [docRule "FnPtr-Neg-Local"] SubtypeMixed.fnPtrNegLocal
 attribute [docRule "Symbolic-Elim"] SubtypeMixed.symbolicElim
 attribute [docRule "SymbolicSubtype"] SubtypeMixed.symbolicSubtype
 attribute [docRule "IfThenElse"] SubtypeMixed.ifThenElse
@@ -544,33 +610,47 @@ attribute [docRule "Struct"] ForgettableMixed.struct
 attribute [docRule "Symbolic"] ForgettableMixed.symbolic
 attribute [docRule "IfThenElse"] ForgettableMixed.ifThenElse
 
-/-- `𝒟, Δ, Γ, Α ⊢_ghost τ ≤ τ'`: the mixed subtyping at `G = Γ.ghosts`, whose
-    function-pointer comparisons are read in the typing context `Γ^ghost`. -/
+/-- `𝒟, Δ, Γ, Α ⊢_ghost τ ≤ τ'`: the mixed subtyping at `G = Γ.ghosts` and at the polarity
+    `∘`, whose function-pointer comparisons are read in the typing context `Γ^ghost`. -/
 @[typst "jsubmixed" [true, true, true, true, true, true]]
 abbrev SubtypeGhost (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (τ τ' : BC.Value) : Prop :=
-  SubtypeMixed D Δ Γ Γ.ghosts Α τ τ'
+  SubtypeMixed D Δ Γ Γ.ghosts .circ Α τ τ'
+
+/-- `𝒟, Δ, Γ, Α ⊢_ghost^ε τ ≤ τ'`: the mixed subtyping at `G = Γ.ghosts` and at the
+    polarity `ε` (the links are read at `±`). -/
+@[typst "jsubmixed" [true, true, true, true, true, true, true]]
+abbrev SubtypeGhostPol (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (ε : Polarity)
+    (Α : BC.LftSet) (τ τ' : BC.Value) : Prop :=
+  SubtypeMixed D Δ Γ Γ.ghosts ε Α τ τ'
 
 /-- `𝒟, Δ, Γ, Α ⊢_ghost^inside τ ≤ ⊥`: the mixed forgettability at `G = Γ.ghosts`. -/
 @[typst "jforgetmixed" [true, true, true, true, true, true]]
 abbrev ForgettableGhost (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (inside : Bool) (τ : BC.Value) : Prop :=
-  ForgettableMixed D Δ Γ Γ.ghosts Α inside τ
+  ForgettableMixed D Δ Γ Γ.ghosts .circ Α inside τ
 
-/-- Mixed typing of an LLBCα value as a BC type, `𝒟, Δ, Γ, Α ⊢_G v ≤ τ`
+/-- Mixed typing of an LLBCα value as a BC type, `𝒟, Δ, Γ, Α ⊢_G^ε v ≤ τ`
     (§ Compatibility and typing): the value is converted exactly, then its BC type may be
-    widened by the mixed subtyping at `G`. -/
-@[typst "phas_type_mixed" [true, true, true, true, true, true, true]]
+    widened by the mixed subtyping at `G` and `ε`. -/
+@[typst "phas_type_mixed" [true, true, true, true, true, true, true, true]]
 def HasTypeMixed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (G : Finset BC.Lifetime)
-    (Α : BC.LftSet) (v : Value) (τ : BC.Value) : Prop :=
-  SubtypeMixed D Δ Γ G Α v.toBC τ
+    (ε : Polarity) (Α : BC.LftSet) (v : Value) (τ : BC.Value) : Prop :=
+  SubtypeMixed D Δ Γ G ε Α v.toBC τ
 
 /-- `𝒟, Δ, Γ, Α ⊢_ghost v ≤ τ`: the mixed typing at `G = Γ.ghosts`. Every typing of a value
     in the rules and in the invariant of LLBCα is read in it. -/
 @[typst "phas_type_mixed" [true, true, true, true, true, true]]
 abbrev HasTypeGhost (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (v : Value) (τ : BC.Value) : Prop :=
-  HasTypeMixed D Δ Γ Γ.ghosts Α v τ
+  HasTypeMixed D Δ Γ Γ.ghosts .circ Α v τ
+
+/-- `𝒟, Δ, Γ, Α ⊢_ghost^ε v ≤ τ`: the mixed typing at `G = Γ.ghosts` and at the polarity `ε`
+    (the write-back typings against a future type are read at `±`). -/
+@[typst "phas_type_mixed" [true, true, true, true, true, true, true]]
+abbrev HasTypeGhostPol (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (ε : Polarity)
+    (Α : BC.LftSet) (v : Value) (τ : BC.Value) : Prop :=
+  HasTypeMixed D Δ Γ Γ.ghosts ε Α v τ
 
 end BorrowCheck.LLBCA
 

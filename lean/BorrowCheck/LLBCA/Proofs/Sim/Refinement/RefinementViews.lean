@@ -88,16 +88,16 @@ private theorem CompatType.borrow_views {D : BC.DeclCtx}
   simp only [CompatType, Value.toBC] at h ⊢
   exact BC.Compat.trans (.shrBorrow rfl rfl hcurrent) h
 
-private theorem SharedSubtypeVT.borrow_views_aux
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {v : Value} {σ : BC.Value}
-    (h : SharedSubtypeVT D Δ Γ v σ) :
+private theorem SharedSubtypeVTP.borrow_views_aux
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LLBCA.LftCtx} {v : Value} {σ : BC.Value}
+    (h : SharedSubtypeVTP Γ_b D Δ Γ v σ) :
     ∀ {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' : BC.Value}
       {α : Option Lifetime},
       v = .shrBorrow ℓ α₀ τ₀ α τ →
       τ'₀.WellFormed D Δ.toBC →
       BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀ →
       BC.Compat D τ' τ →
-      SharedSubtypeVT D Δ Γ (.shrBorrow ℓ α₀ τ'₀ α τ') σ := by
+      SharedSubtypeVTP Γ_b D Δ Γ (.shrBorrow ℓ α₀ τ'₀ α τ') σ := by
   induction h with
   | shrBorrow hv hσ hge hs =>
       intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent

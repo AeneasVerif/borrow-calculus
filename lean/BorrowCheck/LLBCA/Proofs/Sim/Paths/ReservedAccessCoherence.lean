@@ -198,7 +198,7 @@ private theorem no_live_reserved_empty_future
         .transRule (.mutLoanRight rfl rfl (.refl rfl)) hs
       have hchildTarget := SharedSubtypeMixed.transRule
         (htyped.toSharedRec hwf.declsWf hchild.toBC) (.transRule hbaseView htarget)
-      have hview := SharedSubtypeVT.transGhost hwf.declsWf hchild
+      have hview := SharedSubtypeVTP.transGhost hwf.declsWf hchild
         (hchild.shared_toBC hwf.declsWf) hchildTarget
       have hid : (Value.cyclicMutLoan vis ℓ Α_c a future suffix).toMutOrCyclicLoan = some ℓ := rfl
       have hnot := hz.not_mem hacyc hid
@@ -245,7 +245,7 @@ theorem Env.WellFormedAndLive.accessCoherent
     BC.AccessCoherent D Δ.toBC Γ source := by
   intro σ P Pi α p c f hl hview ha hα
   have hv := Env.wellFormed_read_at hwf.bindingsWf hr
-  have hs' := SharedSubtypeVT.trans hwf.declsWf hv hs hview
+  have hs' := SharedSubtypeVTP.trans hwf.declsWf hv hs hview
   obtain ⟨out, π, hp, ht, hout⟩ := placeEval_shared_subtype hwf hacyc ha (.immut rfl rfl)
     v hs' P rfl σ rfl ρ ρ (hwf.allLive_of_envRead hr) hl hr
   obtain ⟨π', hr'⟩ := hp.envRead_output hr
@@ -258,7 +258,7 @@ theorem Env.WellFormedAndLive.accessCoherent
 def AccessCoherentMixed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (G : Finset BC.Lifetime)
     (source : BC.Value) : Prop :=
   ∀ {σ : BC.Value} {P : BC.Projs} {Pi : BC.PathElems} {α : BC.Lifetime} {p c f : BC.Value},
-    σ.AllValidLifetimes Γ.toLftCtx → SharedSubtypeMixed D Δ Γ G source σ →
+    σ.AllValidLifetimes Γ.toLftCtx → SharedSubtypeMixed D Δ Γ G .circ source σ →
     BC.Access Γ.toLftCtx σ P .immut (.resLoan (some α) p c none f) Pi →
     BC.LftLive Γ.toLftCtx α → False
 
@@ -270,7 +270,7 @@ theorem AccessCoherentMixed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 theorem AccessCoherentMixed.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {source target : BC.Value}
-    (h : AccessCoherentMixed D Δ Γ G source) (hs : SharedSubtypeMixed D Δ Γ G source target) :
+    (h : AccessCoherentMixed D Δ Γ G source) (hs : SharedSubtypeMixed D Δ Γ G .circ source target) :
     AccessCoherentMixed D Δ Γ G target := by
   intro σ P Pi α p c f hl hview ha hα
   exact h hl (.transRule hs hview) ha hα
@@ -339,9 +339,9 @@ private theorem coherent_live_setM {Γ : BC.LftCtx} {vs : List BC.Value} {v : BC
 
 private theorem coherent_shared_setM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {vs : List BC.Value} {i : Nat} {v : BC.Value}
-    (hi : i < vs.length) (h : SharedSubtypeMixed D Δ Γ G vs[i] v) :
+    (hi : i < vs.length) (h : SharedSubtypeMixed D Δ Γ G .circ vs[i] v) :
     ∀ j (hj : j < vs.length),
-      SharedSubtypeMixed D Δ Γ G vs[j] ((vs.set i v)[j]'(by simpa using hj)) := by
+      SharedSubtypeMixed D Δ Γ G .circ vs[j] ((vs.set i v)[j]'(by simpa using hj)) := by
   intro j hj
   by_cases he : j = i
   · subst j

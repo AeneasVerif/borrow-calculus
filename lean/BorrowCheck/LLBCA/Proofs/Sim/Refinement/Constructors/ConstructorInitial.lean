@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorViewFrozen
+public import BorrowCheck.Tactics.PolarityCirc
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
@@ -1228,20 +1229,20 @@ BC's, so every step is its BC twin; function pointers are never constructor head
 
 private abbrev FieldsBelowM (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (G : Finset Lifetime)
     (xs ys : Option (List BC.Value)) : Prop :=
-  ∀ bs, ys = some bs → ∃ as, xs = some as ∧ List.Forall₂ (SharedSubtypeMixed D Δ Γ G) as bs
+  ∀ bs, ys = some bs → ∃ as, xs = some as ∧ List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) as bs
 
 private theorem sharedListM_refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset Lifetime} (xs : List BC.Value) :
-    List.Forall₂ (SharedSubtypeMixed D Δ Γ G) xs xs := by
+    List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) xs xs := by
   induction xs with
   | nil => exact .nil
   | cons x xs ih => exact .cons (.refl rfl) ih
 
 private theorem sharedListM_trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset Lifetime} {xs ys zs : List BC.Value}
-    (h : List.Forall₂ (SharedSubtypeMixed D Δ Γ G) xs ys)
-    (h' : List.Forall₂ (SharedSubtypeMixed D Δ Γ G) ys zs) :
-    List.Forall₂ (SharedSubtypeMixed D Δ Γ G) xs zs := by
+    (h : List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) xs ys)
+    (h' : List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) ys zs) :
+    List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) xs zs := by
   induction h generalizing zs with
   | nil => cases h'; exact .nil
   | cons h hs ih =>
@@ -1250,9 +1251,9 @@ private theorem sharedListM_trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 private theorem sharedListM_map {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G : Finset Lifetime} {xs ys : List BC.Value} {f g : BC.Value → BC.Value}
-    (hfg : ∀ x y, SharedSubtypeMixed D Δ Γ G x y → SharedSubtypeMixed D Δ Γ' G (f x) (g y))
-    (h : List.Forall₂ (SharedSubtypeMixed D Δ Γ G) xs ys) :
-    List.Forall₂ (SharedSubtypeMixed D Δ Γ' G) (xs.map f) (ys.map g) := by
+    (hfg : ∀ x y, SharedSubtypeMixed D Δ Γ G .circ x y → SharedSubtypeMixed D Δ Γ' G .circ (f x) (g y))
+    (h : List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) xs ys) :
+    List.Forall₂ (SharedSubtypeMixed D Δ Γ' G .circ) (xs.map f) (ys.map g) := by
   induction h with
   | nil => exact .nil
   | cons h hs ih => exact .cons (hfg _ _ h) ih
@@ -1278,7 +1279,7 @@ private theorem fieldsBelowM_trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 
 private theorem fieldsBelowM_map {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G : Finset Lifetime} {xs ys : Option (List BC.Value)} {f g : BC.Value → BC.Value}
-    (hfg : ∀ x y, SharedSubtypeMixed D Δ Γ G x y → SharedSubtypeMixed D Δ Γ' G (f x) (g y))
+    (hfg : ∀ x y, SharedSubtypeMixed D Δ Γ G .circ x y → SharedSubtypeMixed D Δ Γ' G .circ (f x) (g y))
     (h : FieldsBelowM D Δ Γ G xs ys) :
     FieldsBelowM D Δ Γ' G (xs.map (List.map f)) (ys.map (List.map g)) := by
   cases ys with
@@ -1291,8 +1292,8 @@ private theorem fieldsBelowM_map {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftC
 
 private theorem sharedListM_of_get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset Lifetime} {xs ys : List BC.Value} (hlen : xs.length = ys.length)
-    (h : ∀ i (hi : i < xs.length), SharedSubtypeMixed D Δ Γ G xs[i] ys[i]) :
-    List.Forall₂ (SharedSubtypeMixed D Δ Γ G) xs ys := by
+    (h : ∀ i (hi : i < xs.length), SharedSubtypeMixed D Δ Γ G .circ xs[i] ys[i]) :
+    List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) xs ys := by
   induction xs generalizing ys with
   | nil =>
       cases ys with
@@ -1308,25 +1309,25 @@ private theorem sharedListM_of_get {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 
 private theorem sharedM_constructorFieldsSource
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {v w : BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G v w) :
+    (h : SharedSubtypeMixed D Δ Γ G .circ v w) :
     ConstructorFieldsSource v → ConstructorFieldsSource w := by
   refine @SharedSubtypeMixed.rec D Δ
-    (motive_1 := fun _ _ v w _ => ConstructorFieldsSource v → ConstructorFieldsSource w)
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_1 := fun _ _ ε v w _ => ε = .circ → ConstructorFieldsSource v → ConstructorFieldsSource w)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
     ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?bot
     ?mutLoanDeadLeft ?shrLoanLeft ?mutLoanRight ?shrLoanRight ?tuple ?adt ?cons ?consAdt
-    ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
-    ?invariant _ _ _ _ h
+    ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
+    ?invariant _ _ _ _ _ h rfl
   case refl =>
-      intro Γ G v w he hs
+      pn_circ_intros; rename_i Γ G v w he hs
       subst he
       exact hs
   case transRule =>
-      intro Γ G v u w h₀ h₁ ih₀ ih₁ hs
+      pn_circ_intros; rename_i Γ G v u w h₀ h₁ ih₀ ih₁ hs
       exact ih₁ (ih₀ hs)
   case literalValue =>
-      intros
+      pn_circ_intros
       subst_vars
       simp only [BC.Literal.Val.toType, ConstructorFieldsSource]
   case mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowRight | box | tuple
@@ -1335,15 +1336,15 @@ private theorem sharedM_constructorFieldsSource
       subst_vars
       trivial
   case mutLoan =>
-      intro Γ G v w α β a b he₀ he₁ hl h ih hs
+      pn_circ_intros; rename_i Γ G v w α β a b he₀ he₁ hl h ih hs
       subst he₀; subst he₁
       exact ih hs
   case shrLoan =>
-      intro Γ G v w α β a b he₀ he₁ h ih hs
+      pn_circ_intros; rename_i Γ G v w α β a b he₀ he₁ h ih hs
       subst he₀; subst he₁
       exact ih hs
   case resLoan =>
-      intro Γ G v w α α' β β' p p' a a' f f' he₀ he₁ ha hb hp hc hf ihc ihf hs
+      pn_circ_intros; rename_i Γ G v w α α' β β' p p' a a' f f' he₀ he₁ ha hb hp hc hf ihc ihf hs
       subst he₀; subst he₁
       exact ihf hs
   case resLoanActivate | resLoanDeadRight =>
@@ -1351,52 +1352,56 @@ private theorem sharedM_constructorFieldsSource
       subst_vars
       assumption
   case mutLoanDeadLeft =>
-      intro Γ G v w α a b he₀ he₁ hd h ih hs
+      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ hd h ih hs
       subst he₀; subst he₁
       exact ih hs
   case shrLoanLeft =>
-      intro Γ G v w α a b he₀ he₁ h ih hs
+      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ h ih hs
       subst he₀; subst he₁
       exact ih hs
   case mutLoanRight =>
-      intro Γ G v w α a b he₀ he₁ h ih hs
+      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ h ih hs
       subst he₀; subst he₁
       exact ih hs
   case shrLoanRight =>
-      intro Γ G v w α a b he₀ he₁ h ih hs
+      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ h ih hs
       subst he₀; subst he₁
       exact ih hs
   case ifThenElse =>
-      intros
+      pn_circ_intros
       subst_vars
       contradiction
-  case covariant => intros; trivial
-  case contravariant => intros; trivial
-  case invariant => intros; trivial
+  case covariant => pn_circ_intros; trivial
+  case contravariant => pn_circ_intros; trivial
+  case fnPtrPos => pn_circ_absurd
+  case fnPtrLink => pn_circ_absurd
+  case fnPtrNegKill => pn_circ_absurd
+  case fnPtrNegLocal => pn_circ_absurd
+  case invariant => pn_circ_intros; trivial
 
 private theorem sharedM_constructorFields
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {v w : BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G v w) :
+    (h : SharedSubtypeMixed D Δ Γ G .circ v w) :
     ∀ (T : String) (T_d : BC.TypeDecl) (c : Nat),
       D.WellFormed → D.HasTypeDecl T T_d → c < T_d.constructors.length →
       v.WellFormedL D Δ.toBC → v.Closed → ConstructorFieldsSource v →
       ∀ xs, constructorFields T T_d c v = some xs →
         ∃ ys, constructorFields T T_d c w = some ys ∧ FieldsBelowM D Δ Γ G xs ys := by
   refine @SharedSubtypeMixed.rec D Δ
-    (motive_1 := fun Γ G v w _ =>
+    (motive_1 := fun Γ G ε v w _ => ε = .circ →
       ∀ (T : String) (T_d : BC.TypeDecl) (c : Nat),
         D.WellFormed → D.HasTypeDecl T T_d → c < T_d.constructors.length →
         v.WellFormedL D Δ.toBC → v.Closed → ConstructorFieldsSource v →
         ∀ xs, constructorFields T T_d c v = some xs →
           ∃ ys, constructorFields T T_d c w = some ys ∧ FieldsBelowM D Δ Γ G xs ys)
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
     ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?bot
     ?mutLoanDeadLeft ?shrLoanLeft ?mutLoanRight ?shrLoanRight ?tuple ?adt ?cons ?consAdt
-    ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
-    ?invariant _ _ _ _ h
+    ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
+    ?invariant _ _ _ _ _ h rfl
   case resLoan =>
-      intro Γ G v w α α' β β' p p' a a' f f' hs ht ha hb hp hc hf ihc ihf
+      pn_circ_intros; rename_i Γ G v w α α' β β' p p' a a' f f' hs ht ha hb hp hc hf ihc ihf
         T Td c hD hT hc₀ hw hcl hsource xs hx
       subst hs; subst ht
       cases hfields : constructorFields T Td c f with
@@ -1416,7 +1421,7 @@ private theorem sharedM_constructorFields
       rename_i xs hw hcl hsource hx
       exact ⟨xs, by simpa only [constructorFields] using hx, fieldsBelowM_refl xs⟩
   case resBorrow =>
-      intro Γ G v w α α' β β' p p' f f' hs ht ha hb hp hf ihp ihf
+      pn_circ_intros; rename_i Γ G v w α α' β β' p p' f f' hs ht ha hb hp hf ihp ihf
         T Td c hD hT hc hw hcl hsource xs hx
       exact ⟨none, by simp only [ht, constructorFields], fieldsBelowM_none xs⟩
   case resBorrowActivate | resBorrowRight =>
@@ -1425,33 +1430,33 @@ private theorem sharedM_constructorFields
       rename_i xs hw hcl hsource hx
       exact ⟨none, by simp only [constructorFields], fieldsBelowM_none xs⟩
   case refl =>
-      intro Γ G v w he T Td c hD hT hc hw hcl hsource xs hx
+      pn_circ_intros; rename_i Γ G v w he T Td c hD hT hc hw hcl hsource xs hx
       subst he
       exact ⟨xs, hx, fieldsBelowM_refl xs⟩
   case transRule =>
-      intro Γ G v u w h₀ h₁ ih₀ ih₁ T Td c hD hT hc hw hcl hsource xs hx
+      pn_circ_intros; rename_i Γ G v u w h₀ h₁ ih₀ ih₁ T Td c hD hT hc hw hcl hsource xs hx
       obtain ⟨ys, hy, hxy⟩ := ih₀ T Td c hD hT hc hw hcl hsource xs hx
       obtain ⟨zs, hz, hyz⟩ :=
         ih₁ T Td c hD hT hc ((h₀.wellFormedL_iff hD).mp hw) ((h₀.closed_iff hD).mp hcl)
           (sharedM_constructorFieldsSource h₀ hsource) ys hy
       exact ⟨zs, hz, fieldsBelowM_trans hxy hyz⟩
   case mutBorrow =>
-      intro Γ G v w α β p p' a b he₀ he₁ hl hp hs ihp ih T Td c hD hT hc hw hcl hsource xs hx
+      pn_circ_intros; rename_i Γ G v w α β p p' a b he₀ he₁ hl hp hs ihp ih T Td c hD hT hc hw hcl hsource xs hx
       exact ⟨none, by simp only [he₁, constructorFields], fieldsBelowM_none xs⟩
   case shrBorrow =>
-      intro Γ G v w α β a b he₀ he₁ hl hs ih T Td c hD hT hc hw hcl hsource xs hx
+      pn_circ_intros; rename_i Γ G v w α β a b he₀ he₁ hl hs ih T Td c hD hT hc hw hcl hsource xs hx
       exact ⟨none, by simp only [he₁, constructorFields], fieldsBelowM_none xs⟩
   case box =>
-      intro Γ G v w a b he₀ he₁ hs ih T Td c hD hT hc hw hcl hsource xs hx
+      pn_circ_intros; rename_i Γ G v w a b he₀ he₁ hs ih T Td c hD hT hc hw hcl hsource xs hx
       exact ⟨none, by simp only [he₁, constructorFields], fieldsBelowM_none xs⟩
   case tuple =>
-      intro Γ G v w as bs he₀ he₁ hn hs ih T Td c hD hT hc hw hcl hsource xs hx
+      pn_circ_intros; rename_i Γ G v w as bs he₀ he₁ hn hs ih T Td c hD hT hc hw hcl hsource xs hx
       exact ⟨none, by simp only [he₁, constructorFields], fieldsBelowM_none xs⟩
   case bot =>
-      intro Γ G v w a b he₀ he₁ hs T Td c hD hT hc hw hcl hsource xs hx
+      pn_circ_intros; rename_i Γ G v w a b he₀ he₁ hs T Td c hD hT hc hw hcl hsource xs hx
       exact ⟨none, by simp only [he₁, constructorFields], fieldsBelowM_none xs⟩
   case mutLoan =>
-      intro Γ G v w α β a b he₀ he₁ hl hs ih T Td c hD hT hc hw hcl hsource xs hx
+      pn_circ_intros; rename_i Γ G v w α β a b he₀ he₁ hl hs ih T Td c hD hT hc hw hcl hsource xs hx
       subst he₀; subst he₁
       cases ha : constructorFields T Td c a with
       | none => simp only [constructorFields, ha, Option.map_none, reduceCtorEq] at hx
@@ -1465,7 +1470,7 @@ private theorem sharedM_constructorFields
             by simp only [constructorFields, hb, Option.map_some],
             fieldsBelowM_map (fun x y hxy => .mutLoan rfl rfl hl hxy) hab⟩
   case shrLoan =>
-      intro Γ G v w α β a b he₀ he₁ hs ih T Td c hD hT hc hw hcl hsource xs hx
+      pn_circ_intros; rename_i Γ G v w α β a b he₀ he₁ hs ih T Td c hD hT hc hw hcl hsource xs hx
       subst he₀; subst he₁
       cases ha : constructorFields T Td c a with
       | none => simp only [constructorFields, ha, Option.map_none, reduceCtorEq] at hx
@@ -1479,7 +1484,7 @@ private theorem sharedM_constructorFields
             by simp only [constructorFields, hb, Option.map_some],
             fieldsBelowM_map (fun x y hxy => .shrLoan rfl rfl hxy) hab⟩
   case mutLoanDeadLeft =>
-      intro Γ G v w α a b he₀ he₁ hd hs ih T Td c hD hT hc hw hcl hsource xs hx
+      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ hd hs ih T Td c hD hT hc hw hcl hsource xs hx
       subst he₀; subst he₁
       cases ha : constructorFields T Td c a with
       | none => simp only [constructorFields, ha, Option.map_none, reduceCtorEq] at hx
@@ -1493,7 +1498,7 @@ private theorem sharedM_constructorFields
           simpa using fieldsBelowM_map (f := BC.Value.mutLoan α) (g := id)
             (fun x y hxy => SharedSubtypeMixed.mutLoanDeadLeft rfl rfl hd hxy) hab
   case shrLoanLeft =>
-      intro Γ G v w α a b he₀ he₁ hs ih T Td c hD hT hc hw hcl hsource xs hx
+      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ hs ih T Td c hD hT hc hw hcl hsource xs hx
       subst he₀; subst he₁
       cases ha : constructorFields T Td c a with
       | none => simp only [constructorFields, ha, Option.map_none, reduceCtorEq] at hx
@@ -1507,7 +1512,7 @@ private theorem sharedM_constructorFields
           simpa using fieldsBelowM_map (f := BC.Value.shrLoan α) (g := id)
             (fun x y hxy => SharedSubtypeMixed.shrLoanLeft rfl rfl hxy) hab
   case mutLoanRight =>
-      intro Γ G v w α a b he₀ he₁ hs ih T Td c hD hT hc hw hcl hsource xs hx
+      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ hs ih T Td c hD hT hc hw hcl hsource xs hx
       subst he₀; subst he₁
       obtain ⟨ys, hy, hxy⟩ := ih T Td c hD hT hc hw hcl hsource xs hx
       refine ⟨ys.map (List.map (BC.Value.mutLoan α)),
@@ -1515,7 +1520,7 @@ private theorem sharedM_constructorFields
       simpa using fieldsBelowM_map (f := id) (g := BC.Value.mutLoan α)
         (fun x y hxy => SharedSubtypeMixed.mutLoanRight rfl rfl hxy) hxy
   case shrLoanRight =>
-      intro Γ G v w α a b he₀ he₁ hs ih T Td c hD hT hc hw hcl hsource xs hx
+      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ hs ih T Td c hD hT hc hw hcl hsource xs hx
       subst he₀; subst he₁
       obtain ⟨ys, hy, hxy⟩ := ih T Td c hD hT hc hw hcl hsource xs hx
       refine ⟨ys.map (List.map (BC.Value.shrLoan α)),
@@ -1523,7 +1528,7 @@ private theorem sharedM_constructorFields
       simpa using fieldsBelowM_map (f := id) (g := BC.Value.shrLoan α)
         (fun x y hxy => SharedSubtypeMixed.shrLoanRight rfl rfl hxy) hxy
   case adt =>
-      intro Γ G v w U Ud as bs ts us he₀ he₁ hd hnα hnτ hl ht ih T Td c hD hT hc hw hcl hsource
+      pn_circ_intros; rename_i Γ G v w U Ud as bs ts us he₀ he₁ hd hnα hnτ hl ht ih T Td c hD hT hc hw hcl hsource
         xs hx
       subst he₀; subst he₁
       by_cases hU : U = T
@@ -1531,7 +1536,7 @@ private theorem sharedM_constructorFields
         obtain rfl := hd.unique hT
         simp only [constructorFields, ↓reduceIte, Option.some.injEq, map_toFree?_map_ofOpt] at hx
         subst xs
-        have hsub : SharedSubtypeMixed D Δ Γ G (.adt T (as.map BC.LftVar.ofOpt) ts)
+        have hsub : SharedSubtypeMixed D Δ Γ G .circ (.adt T (as.map BC.LftVar.ofOpt) ts)
             (.adt T (bs.map BC.LftVar.ofOpt) us) :=
           .adt rfl rfl hd hnα hnτ hl ht
         have hw' := (hsub.wellFormedL_iff hD).mp hw
@@ -1558,7 +1563,7 @@ private theorem sharedM_constructorFields
           (hD.wellFormedCtors hd) hok hnα hl hnτ ht
       · exact ⟨none, by simp only [constructorFields, if_neg hU], fieldsBelowM_none xs⟩
   case cons =>
-      intro Γ G v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih T Td c hD hT hc hw hcl hsource xs hx
+      pn_circ_intros; rename_i Γ G v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih T Td c hD hT hc hw hcl hsource xs hx
       subst he₀; subst he₁
       by_cases hU : U = T
       · subst U
@@ -1573,7 +1578,7 @@ private theorem sharedM_constructorFields
         · simp only [constructorFields, ↓reduceIte, if_neg hn', reduceCtorEq] at hx
       · exact ⟨none, by simp only [constructorFields, if_neg hU], fieldsBelowM_none xs⟩
   case consAdt =>
-      intro Γ G v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih
+      pn_circ_intros; rename_i Γ G v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih
         T Td c hD hT hc hw hcl hsource xs hx
       subst he₀; subst he₁
       by_cases hU : U = T
@@ -1591,7 +1596,7 @@ private theorem sharedM_constructorFields
         · simp only [constructorFields, ↓reduceIte, if_neg hn', reduceCtorEq] at hx
       · exact ⟨none, by simp only [constructorFields, if_neg hU], fieldsBelowM_none xs⟩
   case adtStruct =>
-      intro Γ G v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih
+      pn_circ_intros; rename_i Γ G v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih
         T Td c hD hT hc hw hcl hsource xs hx
       subst he₀; subst he₁
       by_cases hU : U = T
@@ -1608,7 +1613,7 @@ private theorem sharedM_constructorFields
         exact ⟨_, rfl, sharedListM_of_get hlen hs⟩
       · exact ⟨none, by simp only [constructorFields, if_neg hU], fieldsBelowM_none xs⟩
   case literalValue =>
-      intros
+      pn_circ_intros
       subst_vars
       refine ⟨none, ?_, fieldsBelowM_none _⟩
       simp only [BC.Literal.Val.toType, constructorFields]
@@ -1616,21 +1621,25 @@ private theorem sharedM_constructorFields
       intros
       subst_vars
       exact ⟨none, rfl, fieldsBelowM_none _⟩
-  case covariant => intros; trivial
-  case contravariant => intros; trivial
-  case invariant => intros; trivial
+  case covariant => pn_circ_intros; trivial
+  case contravariant => pn_circ_intros; trivial
+  case fnPtrPos => pn_circ_absurd
+  case fnPtrLink => pn_circ_absurd
+  case fnPtrNegKill => pn_circ_absurd
+  case fnPtrNegLocal => pn_circ_absurd
+  case invariant => pn_circ_intros; trivial
 
 /-- `BC.SharedSubtype.constructor_target` under `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.constructor_target
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime}
     {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs' : List (Option BC.Lifetime)} {τs τs' fields : List BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G (.cons T c τs fields)
+    (h : SharedSubtypeMixed D Δ Γ G .circ (.cons T c τs fields)
       (.adt T (αs'.map BC.LftVar.ofOpt) τs'))
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
     (hw : (BC.Value.cons T c τs fields).WellFormedL D Δ.toBC)
     (hcl : (BC.Value.cons T c τs fields).Closed) :
-    SharedSubtypeMixed D Δ Γ G (.cons T c τs fields)
+    SharedSubtypeMixed D Δ Γ G .circ (.cons T c τs fields)
       (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
   obtain ⟨hargs, ⟨Td, hd, hlenτ, hc, hrest⟩, hwfields⟩ := BC.Value.WellFormedL.cons_iff.mp hw
   obtain rfl := hT.unique hd
@@ -1656,19 +1665,19 @@ theorem SharedSubtypeMixed.constructor_target
 /-- `sharedAdtHead_back` under `⊢_G ≤ˢ`: the head is read in the lifetime skeleton `Γ`. -/
 theorem sharedAdtHead_backM
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {v w : BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G v w) :
+    (h : SharedSubtypeMixed D Δ Γ G .circ v w) :
     sharedAdtHead Γ w = true → sharedAdtHead Γ v = true := by
   classical
   refine @SharedSubtypeMixed.rec D Δ
-    (motive_1 := fun Γ _ v w _ => sharedAdtHead Γ w = true → sharedAdtHead Γ v = true)
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_1 := fun Γ _ ε v w _ => ε = .circ → sharedAdtHead Γ w = true → sharedAdtHead Γ v = true)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
     ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?bot
     ?mutLoanDeadLeft ?shrLoanLeft ?mutLoanRight ?shrLoanRight ?tuple ?adt ?cons ?consAdt
-    ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
-    ?invariant _ _ _ _ h
+    ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
+    ?invariant _ _ _ _ _ h rfl
   case resLoan =>
-      intro Γ G v w α α' β β' p p' c c' f f' hs ht ha hb hp hc hf ihc ihf hhead
+      pn_circ_intros; rename_i Γ G v w α α' β β' p p' c c' f f' hs ht ha hb hp hc hf ihc ihf hhead
       subst hs; subst ht
       have hh : BC.LftDead Γ β' ∧ sharedAdtHead Γ f' = true := by
         simpa only [sharedAdtHead, Bool.and_eq_true, decide_eq_true_eq,
@@ -1682,25 +1691,25 @@ theorem sharedAdtHead_backM
       intros; subst_vars
       rename_i hh
       simp only [sharedAdtHead, Bool.false_eq_true] at hh
-  case refl => intro Γ G v w he hh; simpa only [he] using hh
-  case transRule => intro Γ G v u w h₀ h₁ ih₀ ih₁ hh; exact ih₀ (ih₁ hh)
+  case refl => pn_circ_intros; rename_i Γ G v w he hh; simpa only [he] using hh
+  case transRule => pn_circ_intros; rename_i Γ G v u w h₀ h₁ ih₀ ih₁ hh; exact ih₀ (ih₁ hh)
   case mutBorrow =>
-      intro Γ G v w α β p p' a b he₀ he₁ hl hp hs ihp ih hh
+      pn_circ_intros; rename_i Γ G v w α β p p' a b he₀ he₁ hl hp hs ihp ih hh
       simp only [he₁, sharedAdtHead, Bool.false_eq_true] at hh
   case shrBorrow =>
-      intro Γ G v w α β a b he₀ he₁ hl hs ih hh
+      pn_circ_intros; rename_i Γ G v w α β a b he₀ he₁ hl hs ih hh
       simp only [he₁, sharedAdtHead, Bool.false_eq_true] at hh
   case box =>
-      intro Γ G v w a b he₀ he₁ hs ih hh
+      pn_circ_intros; rename_i Γ G v w a b he₀ he₁ hs ih hh
       simp only [he₁, sharedAdtHead, Bool.false_eq_true] at hh
   case tuple =>
-      intro Γ G v w as bs he₀ he₁ hn hs ih hh
+      pn_circ_intros; rename_i Γ G v w as bs he₀ he₁ hn hs ih hh
       simp only [he₁, sharedAdtHead, Bool.false_eq_true] at hh
   case bot =>
-      intro Γ G v w a b he₀ he₁ hs hh
+      pn_circ_intros; rename_i Γ G v w a b he₀ he₁ hs hh
       simp only [he₁, sharedAdtHead, Bool.false_eq_true] at hh
   case mutLoan =>
-      intro Γ G v w α β a b he₀ he₁ hl hs ih hh
+      pn_circ_intros; rename_i Γ G v w α β a b he₀ he₁ hl hs ih hh
       subst he₀; subst he₁
       have ht : BC.LftDead Γ β ∧ sharedAdtHead Γ b = true := by
         simpa only [sharedAdtHead, Bool.and_eq_true, decide_eq_true_eq,
@@ -1709,20 +1718,20 @@ theorem sharedAdtHead_backM
       simp only [sharedAdtHead, BC.LftVar.toFree?_monadLift, decide_eq_true hd, Bool.true_and,
         ih ht.2]
   case shrLoan =>
-      intro Γ G v w α β a b he₀ he₁ hs ih hh
+      pn_circ_intros; rename_i Γ G v w α β a b he₀ he₁ hs ih hh
       subst he₀; subst he₁
       exact ih hh
   case mutLoanDeadLeft =>
-      intro Γ G v w α a b he₀ he₁ hd hs ih hh
+      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ hd hs ih hh
       subst he₀; subst he₁
       simp only [sharedAdtHead, BC.LftVar.toFree?_monadLift, decide_eq_true hd, Bool.true_and,
         ih hh]
   case shrLoanLeft =>
-      intro Γ G v w α a b he₀ he₁ hs ih hh
+      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ hs ih hh
       subst he₀; subst he₁
       exact ih hh
   case mutLoanRight =>
-      intro Γ G v w α a b he₀ he₁ hs ih hh
+      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ hs ih hh
       subst he₀; subst he₁
       have ht : BC.LftDead Γ α ∧ sharedAdtHead Γ b = true := by
         simpa only [sharedAdtHead, Bool.and_eq_true, decide_eq_true_eq,
@@ -1731,7 +1740,7 @@ theorem sharedAdtHead_backM
       have hb := ih (by simpa only [he] using ht.2)
       simpa only [he] using hb
   case shrLoanRight =>
-      intro Γ G v w α a b he₀ he₁ hs ih hh
+      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ hs ih hh
       subst he₀; subst he₁
       exact ih hh
   case adt | cons | consAdt | adtStruct =>
@@ -1739,7 +1748,7 @@ theorem sharedAdtHead_backM
       subst_vars
       simp only [sharedAdtHead]
   case literalValue =>
-      intros
+      pn_circ_intros
       subst_vars
       rename_i hh
       simp only [BC.Literal.Val.toType, sharedAdtHead, Bool.false_eq_true] at hh
@@ -1749,20 +1758,24 @@ theorem sharedAdtHead_backM
       rename_i hh
       simp only [sharedAdtHead, Bool.false_eq_true] at hh
   case fnPtr =>
-      intros
+      pn_circ_intros
       subst_vars
       rename_i hh _
       simp only [sharedAdtHead, Bool.false_eq_true] at hh
-  case covariant => intros; trivial
-  case contravariant => intros; trivial
-  case invariant => intros; trivial
+  case covariant => pn_circ_intros; trivial
+  case contravariant => pn_circ_intros; trivial
+  case fnPtrPos => pn_circ_absurd
+  case fnPtrLink => pn_circ_absurd
+  case fnPtrNegKill => pn_circ_absurd
+  case fnPtrNegLocal => pn_circ_absurd
+  case invariant => pn_circ_intros; trivial
 
 /-- `BC.SharedSubtype.mutLoan_adt_dead` under `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.mutLoan_adt_dead
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime}
     {α : Option BC.Lifetime} {v : BC.Value} {T : String}
     {αs : List (Option BC.LftVar)} {τs : List BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G (.mutLoan α v) (.adt T αs τs)) :
+    (h : SharedSubtypeMixed D Δ Γ G .circ (.mutLoan α v) (.adt T αs τs)) :
     BC.LftDead Γ α := by
   have hh := sharedAdtHead_backM h (by simp only [sharedAdtHead])
   have ht : BC.LftDead Γ α ∧ sharedAdtHead Γ v = true := by
@@ -1775,7 +1788,7 @@ theorem SharedSubtypeMixed.mutLoan_cons_dead
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime}
     {α : Option BC.Lifetime} {v : BC.Value} {T : String} {n : Nat}
     {τs fields : List BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G (.mutLoan α v) (.cons T n τs fields)) :
+    (h : SharedSubtypeMixed D Δ Γ G .circ (.mutLoan α v) (.cons T n τs fields)) :
     BC.LftDead Γ α := by
   have hh := sharedAdtHead_backM h (by simp only [sharedAdtHead])
   have ht : BC.LftDead Γ α ∧ sharedAdtHead Γ v = true := by
@@ -1787,33 +1800,33 @@ theorem SharedSubtypeMixed.mutLoan_cons_dead
 theorem SharedSubtypeMixed.not_bot_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {v : BC.Value}
     {T : String} {αs : List (Option BC.LftVar)} {τs : List BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G (.bot v) (.adt T αs τs)) : False := by
+    (h : SharedSubtypeMixed D Δ Γ G .circ (.bot v) (.adt T αs τs)) : False := by
   have hh := sharedAdtHead_backM h (by simp only [sharedAdtHead])
   simp only [sharedAdtHead, Bool.false_eq_true] at hh
 
 /-- `constructorChoice_back` under `⊢_G ≤ˢ`. -/
 private theorem constructorChoice_backM
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {v w : BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G v w) :
+    (h : SharedSubtypeMixed D Δ Γ G .circ v w) :
     ∀ (T : String) (Td : BC.TypeDecl) (c : Nat), D.HasTypeDecl T Td →
       constructorChoice T Td c w → constructorChoice T Td c v := by
   refine @SharedSubtypeMixed.rec D Δ
-    (motive_1 := fun _ _ v w _ => ∀ (T : String) (Td : BC.TypeDecl) (c : Nat),
+    (motive_1 := fun _ _ ε v w _ => ε = .circ → ∀ (T : String) (Td : BC.TypeDecl) (c : Nat),
       D.HasTypeDecl T Td → constructorChoice T Td c w → constructorChoice T Td c v)
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
     ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?bot
     ?mutLoanDeadLeft ?shrLoanLeft ?mutLoanRight ?shrLoanRight ?tuple ?adt ?cons ?consAdt
-    ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
-    ?invariant _ _ _ _ h
+    ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
+    ?invariant _ _ _ _ _ h rfl
   case refl =>
-      intro Γ G v w he T Td c hT hc
+      pn_circ_intros; rename_i Γ G v w he T Td c hT hc
       simpa only [he] using hc
   case transRule =>
-      intro Γ G v u w h₀ h₁ ih₀ ih₁ T Td c hT hc
+      pn_circ_intros; rename_i Γ G v u w h₀ h₁ ih₀ ih₁ T Td c hT hc
       exact ih₀ T Td c hT (ih₁ T Td c hT hc)
   case resLoan =>
-      intro Γ G v w α α' β β' p p' c c' f f' hs ht ha hb hp hc hf ihc ihf T Td k hT hk
+      pn_circ_intros; rename_i Γ G v w α α' β β' p p' c c' f f' hs ht ha hb hp hc hf ihc ihf T Td k hT hk
       subst hs; subst ht
       simp only [constructorChoice] at hk ⊢
       exact ihf T Td k hT hk
@@ -1823,7 +1836,7 @@ private theorem constructorChoice_backM
       rename_i hc
       simpa only [constructorChoice] using hc
   case mutLoanDeadLeft | shrLoanLeft | mutLoan | shrLoan | mutLoanRight | shrLoanRight =>
-      intros
+      pn_circ_intros
       subst_vars
       rename_i ih T Td c hT hc
       simp only [constructorChoice] at hc ⊢
@@ -1833,13 +1846,13 @@ private theorem constructorChoice_backM
       subst_vars
       assumption
   case consAdt =>
-      intro Γ G v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih T Td c hT hc
+      pn_circ_intros; rename_i Γ G v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih T Td c hT hc
       subst he₀; subst he₁
       obtain ⟨rfl, hone, rfl⟩ := hc
       cases hd.unique hT
       exact ⟨rfl, by omega⟩
   case adtStruct =>
-      intro Γ G v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih T Td c hT hc
+      pn_circ_intros; rename_i Γ G v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih T Td c hT hc
       subst he₀; subst he₁
       obtain ⟨rfl, rfl⟩ := hc
       cases hd.unique hT
@@ -1851,28 +1864,32 @@ private theorem constructorChoice_backM
       rename_i hc
       simp only [constructorChoice] at hc
   case fnPtr =>
-      intros
+      pn_circ_intros
       subst_vars
       rename_i hc _
       simp only [constructorChoice] at hc
   case literalValue =>
-      intros
+      pn_circ_intros
       subst_vars
       rename_i hc
       simp only [BC.Literal.Val.toType, constructorChoice] at hc
-  case covariant => intros; trivial
-  case contravariant => intros; trivial
-  case invariant => intros; trivial
+  case covariant => pn_circ_intros; trivial
+  case contravariant => pn_circ_intros; trivial
+  case fnPtrPos => pn_circ_absurd
+  case fnPtrLink => pn_circ_absurd
+  case fnPtrNegKill => pn_circ_absurd
+  case fnPtrNegLocal => pn_circ_absurd
+  case invariant => pn_circ_intros; trivial
 
 /-- `BC.SharedSubtype.cons_components` under `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.cons_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime}
     {T U : String} {n m : Nat} {τs σs fields fields' : List BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G (.cons T n τs fields) (.cons U m σs fields'))
+    (h : SharedSubtypeMixed D Δ Γ G .circ (.cons T n τs fields) (.cons U m σs fields'))
     (hD : D.WellFormed) (hw : (BC.Value.cons T n τs fields).WellFormedL D Δ.toBC)
     (hcl : (BC.Value.cons T n τs fields).Closed) :
     T = U ∧ n = m ∧ List.Forall₂ (BC.Compat D) τs σs ∧
-      List.Forall₂ (SharedSubtypeMixed D Δ Γ G) fields fields' := by
+      List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) fields fields' := by
   have hshape := h.toShape
   simp only [BC.Value.shape] at hshape
   injection hshape with hU hargs
@@ -1901,9 +1918,9 @@ theorem SharedSubtypeMixed.select_constructor
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
     (hw : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedL D Δ.toBC)
     (hcl : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).Closed)
-    (hold : SharedSubtypeMixed D Δ Γ G source (.adt T (αs.map BC.LftVar.ofOpt) τs))
-    (hnew : SharedSubtypeMixed D Δ Γ G source (.cons T c υs fields)) :
-    SharedSubtypeMixed D Δ Γ G source (.cons T c τs (T_d.fieldTypes c αs τs)) := by
+    (hold : SharedSubtypeMixed D Δ Γ G .circ source (.adt T (αs.map BC.LftVar.ofOpt) τs))
+    (hnew : SharedSubtypeMixed D Δ Γ G .circ source (.cons T c υs fields)) :
+    SharedSubtypeMixed D Δ Γ G .circ source (.cons T c τs (T_d.fieldTypes c αs τs)) := by
   have hsource := (hold.wellFormedL_iff hD).mpr hw
   have hscl := (hold.closed_iff hD).mpr hcl
   have htarget := (hnew.wellFormedL_iff hD).mp hsource
@@ -1936,8 +1953,8 @@ private theorem constructorFields_cons_compareM
     (hD : D.WellFormed) (hT : D.HasTypeDecl T Td) (hc : c < Td.constructors.length)
     (hw : source.WellFormedL D Δ.toBC) (hcl : source.Closed)
     (ho : constructorFields T Td c source = some (some sourceFields))
-    (h : SharedSubtypeMixed D Δ Γ G source (.cons T c args fields)) :
-    List.Forall₂ (SharedSubtypeMixed D Δ Γ G) sourceFields fields := by
+    (h : SharedSubtypeMixed D Δ Γ G .circ source (.cons T c args fields)) :
+    List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) sourceFields fields := by
   obtain ⟨ys, hy, hfields⟩ := sharedM_constructorFields h T Td c hD hT hc hw hcl
     (constructorFieldsSource_of_fields ho) (some sourceFields) ho
   have hy' : ys = some fields := by
@@ -1951,13 +1968,13 @@ theorem SharedSubtypeMixed.cons_source_fields
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {source : BC.Value}
     {T : String} {c : Nat} {args args' initialFields targetFields : List BC.Value}
     (hD : D.WellFormed) (hw : source.WellFormedL D Δ.toBC) (hcl : source.Closed)
-    (hold : SharedSubtypeMixed D Δ Γ G source (.cons T c args initialFields))
-    (hnew : SharedSubtypeMixed D Δ Γ G source (.cons T c args' targetFields)) :
+    (hold : SharedSubtypeMixed D Δ Γ G .circ source (.cons T c args initialFields))
+    (hnew : SharedSubtypeMixed D Δ Γ G .circ source (.cons T c args' targetFields)) :
     ∃ sourceFields,
-      List.Forall₂ (SharedSubtypeMixed D Δ Γ G) sourceFields initialFields ∧
-      List.Forall₂ (SharedSubtypeMixed D Δ Γ G) sourceFields targetFields ∧
-      ∀ newFields, List.Forall₂ (SharedSubtypeMixed D Δ Γ G) sourceFields newFields →
-        SharedSubtypeMixed D Δ Γ G source (.cons T c args newFields) := by
+      List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) sourceFields initialFields ∧
+      List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) sourceFields targetFields ∧
+      ∀ newFields, List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) sourceFields newFields →
+        SharedSubtypeMixed D Δ Γ G .circ source (.cons T c args newFields) := by
   have hwi := (hold.wellFormedL_iff hD).mp hw
   obtain ⟨_, ⟨Td, hT, _, hc, _⟩, _⟩ := BC.Value.WellFormedL.cons_iff.mp hwi
   obtain ⟨sourceArgs, fs, ho, hs⟩ := constructorChoice_source (Γ := Γ.toLftCtx) hT hw hcl
@@ -1981,12 +1998,12 @@ theorem SharedSubtypeMixed.cons_source_fields
 theorem SharedSubtypeMixed.folded_cons_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime}
     {T U : String} {n : Nat} {αs : List (Option BC.Lifetime)} {τs σs fields : List BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G (.adt T (αs.map BC.LftVar.ofOpt) τs) (.cons U n σs fields))
+    (h : SharedSubtypeMixed D Δ Γ G .circ (.adt T (αs.map BC.LftVar.ofOpt) τs) (.cons U n σs fields))
     (hD : D.WellFormed) (hw : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedL D Δ.toBC)
     (hcl : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).Closed) :
     T = U ∧ ∃ Td, D.HasTypeDecl T Td ∧ Td.constructors.length = 1 ∧ n = 0 ∧
       List.Forall₂ (BC.Compat D) τs σs ∧
-      List.Forall₂ (SharedSubtypeMixed D Δ Γ G) (Td.fieldTypes 0 αs τs) fields := by
+      List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) (Td.fieldTypes 0 αs τs) fields := by
   have hshape := h.toShape
   simp only [BC.Value.shape] at hshape
   injection hshape with hU hargs
@@ -2022,13 +2039,13 @@ theorem SharedSubtypeMixed.unfold_constructor_of_subtype
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime}
     {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs αs' : List (Option BC.Lifetime)} {τs τs' : List BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G (.adt T (αs.map BC.LftVar.ofOpt) τs)
+    (h : SharedSubtypeMixed D Δ Γ G .circ (.adt T (αs.map BC.LftVar.ofOpt) τs)
       (.adt T (αs'.map BC.LftVar.ofOpt) τs'))
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
     (hc : c < T_d.constructors.length)
     (hw : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedL D Δ.toBC)
     (hcl : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).Closed) :
-    SharedSubtypeMixed D Δ Γ G
+    SharedSubtypeMixed D Δ Γ G .circ
       (.cons T c τs (T_d.fieldTypes c αs τs))
       (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
   obtain ⟨ys, hy, hfields⟩ := sharedM_constructorFields h T T_d c hD hT hc hw hcl trivial
@@ -2056,12 +2073,12 @@ theorem SharedSubtypeMixed.exposed_fields
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime}
     {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option BC.Lifetime)} {τs υs fields : List BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G (.adt T (αs.map BC.LftVar.ofOpt) τs) (.cons T c υs fields))
+    (h : SharedSubtypeMixed D Δ Γ G .circ (.adt T (αs.map BC.LftVar.ofOpt) τs) (.cons T c υs fields))
     (hD : D.WellFormed)
     (hw : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).WellFormedL D Δ.toBC)
     (hcl : (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).Closed)
     (hT : D.HasTypeDecl T T_d) :
-    SharedSubtypeMixed D Δ Γ G (.cons T c τs (T_d.fieldTypes c αs τs))
+    SharedSubtypeMixed D Δ Γ G .circ (.cons T c τs (T_d.fieldTypes c αs τs))
       (.cons T c υs fields) := by
   obtain ⟨_, Td, hd, _, rfl, hargs, hfields⟩ := h.folded_cons_components hD hw hcl
   cases hd.unique hT

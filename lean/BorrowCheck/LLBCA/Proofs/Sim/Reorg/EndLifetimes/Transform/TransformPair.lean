@@ -35,11 +35,12 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (hlookup : vs[i]? = some source)
     (htargetWf : (Value.tuple (vs.set i target)).WellFormed D Δ Γ Α true) :
-    ∀ {Γ' : LLBCA.LftCtx} {τ : BC.Value},
+    ∀ {Γ_b Γ' : LLBCA.LftCtx} {τ : BC.Value},
       LftCtx.ViewLe Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.tuple vs) τ →
-      SharedSubtypeVT D Δ Γ' (.tuple (vs.set i target)) τ := by
-  intro Γ' τ hΓΓ' hview
+      SharedSubtypeVTP Γ_b D Δ Γ' (.tuple vs) τ →
+      (hb : LftCtx.BaseLe Γ Γ_b := by first | assumption | exact LftCtx.BaseLe.refl _) →
+      SharedSubtypeVTP Γ_b D Δ Γ' (.tuple (vs.set i target)) τ := by
+  intro Γ_b Γ' τ hΓΓ' hview hb
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
@@ -120,7 +121,7 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
-termination_by Γ' τ _ _ => sizeOf τ
+termination_by _ Γ' τ _ _ _ => sizeOf τ
 
 private theorem List.set_lookup_cases
     {vs : List Value} {i j : Nat} {target component : Value}
@@ -172,7 +173,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
           simpa [List.getElem_set, hi, hget] using h.subtypeBack
         · exact .refl (by
             simp [List.getElem_set_ne (fun heq => hji heq.symm)]))
-    sharedView := h.tuple_sharedView hD hlookup htargetWf
+    sharedView := fun hΓ hv hb => h.tuple_sharedView hD hlookup htargetWf hΓ hv hb
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -616,11 +617,12 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
     (htargetWf :
       (Value.adt T n? cons αs τs
         (vs.set i target)).WellFormed D Δ Γ Α true) :
-    ∀ {Γ' : LLBCA.LftCtx} {τ : BC.Value},
+    ∀ {Γ_b Γ' : LLBCA.LftCtx} {τ : BC.Value},
       LftCtx.ViewLe Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs vs) τ →
-      SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs (vs.set i target)) τ := by
-  intro Γ' τ hΓΓ' hview
+      SharedSubtypeVTP Γ_b D Δ Γ' (.adt T n? cons αs τs vs) τ →
+      (hb : LftCtx.BaseLe Γ Γ_b := by first | assumption | exact LftCtx.BaseLe.refl _) →
+      SharedSubtypeVTP Γ_b D Δ Γ' (.adt T n? cons αs τs (vs.set i target)) τ := by
+  intro Γ_b Γ' τ hΓΓ' hview hb
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
@@ -708,7 +710,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
-termination_by Γ' τ _ _ => sizeOf τ
+termination_by _ Γ' τ _ _ _ => sizeOf τ
 
 theorem Value.EndTransform.adt {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -740,7 +742,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     targetWf := htargetWf
     subtypeBack :=
       Value.EndTransform.adt_subtypeBack h hlookup (BC.Ctx.Le.refl Γ)
-    sharedView := h.adt_sharedView hD hlookup htargetWf
+    sharedView := fun hΓ hv hb => h.adt_sharedView hD hlookup htargetWf hΓ hv hb
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_

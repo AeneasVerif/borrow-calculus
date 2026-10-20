@@ -899,8 +899,8 @@ private theorem endable_live_deepSources {Δ : TyVarCtx}
 private theorem ForgettableMixed.mutLoan_invSched {Δ : TyVarCtx}
     {Γ : LftCtx} {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool}
     {β : Option BC.LftVar} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G Α inside (.mutLoan β τ)) :
-    ForgettableMixed D Δ Γ G Α inside τ ∧
+    (h : ForgettableMixed D Δ Γ G .circ Α inside (.mutLoan β τ)) :
+    ForgettableMixed D Δ Γ G .circ Α inside τ ∧
       (inside = true ∨ BC.LftDead Γ (BC.LftVar.toFree? β)) := by
   cases h with
   | mutLoan htarget hinner hallow =>
@@ -914,8 +914,8 @@ private theorem ForgettableMixed.mutLoan_invSched {Δ : TyVarCtx}
 private theorem ForgettableMixed.shrLoan_invSched {Δ : TyVarCtx}
     {Γ : LftCtx} {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool}
     {β : Option BC.LftVar} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G Α inside (.shrLoan β τ)) :
-    ForgettableMixed D Δ Γ G Α inside τ ∧
+    (h : ForgettableMixed D Δ Γ G .circ Α inside (.shrLoan β τ)) :
+    ForgettableMixed D Δ Γ G .circ Α inside τ ∧
       (inside = true ∨ BC.LftDead Γ (BC.LftVar.toFree? β) ∨
         ∃ γ ∈ Α, BC.LftLe Γ (BC.LftVar.toFree? β) γ) := by
   cases h with
@@ -930,9 +930,9 @@ private theorem ForgettableMixed.shrLoan_invSched {Δ : TyVarCtx}
 private theorem ForgettableMixed.mutBorrow_invSched {Δ : TyVarCtx}
     {Γ : LftCtx} {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool}
     {β : Option BC.LftVar} {τ_p τ_c : BC.Value}
-    (h : ForgettableMixed D Δ Γ G Α inside (.mutBorrow β τ_p τ_c)) :
-    SubtypeMixed D Δ (Γ.kill (BC.LftVar.toFree? β)) G ∅ τ_c τ_p ∧
-      ForgettableMixed D Δ Γ G ∅ true τ_c := by
+    (h : ForgettableMixed D Δ Γ G .circ Α inside (.mutBorrow β τ_p τ_c)) :
+    SubtypeMixed D Δ (Γ.kill (BC.LftVar.toFree? β)) G .circ ∅ τ_c τ_p ∧
+      ForgettableMixed D Δ Γ G .circ ∅ true τ_c := by
   cases h with
   | mutBorrow htarget hsub hinner =>
       injection htarget with hβ hp hc
@@ -1202,7 +1202,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
       simp only [BCValueChildSources, List.map_map, Function.comp_def, BC.LftVar.toFree?_ofOpt,
         List.map_id'] at hcs
       have hargs : ∀ j (hj : j < τs.length),
-          SubtypeMixedV D Δ (Γ.killSet Alpha) (Γ.killSet Alpha).ghosts (T_d.tyVarVariance j)
+          SubtypeMixedV D Δ (Γ.killSet Alpha) (Γ.killSet Alpha).ghosts .circ (T_d.tyVarVariance j)
             τs[j] (τs'[j]'(hlenτ ▸ hj)) :=
         fun j hj => (hargsTF j hj).toSubtypeV
       have hview : SubtypeGhost D Δ (Γ.killSet Alpha) Α₀

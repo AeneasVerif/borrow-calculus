@@ -202,7 +202,8 @@ theorem reorganization_endLifetimes_caller_framed_of
   have hf' := hif.outerFrozen.endLifetimes hif.group hnone hmetadata
   obtain ⟨hdrop, hout, hbc, hvout⟩ :=
     dropDeadHidden_framed hw' hd' hc'
-      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv'
+      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf'
+      (LftCtx.GhostsFrozen.killSet hinv.ghostsFrozen Alpha) hv'
   have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
     Reorg.single (.endLifetimes hgroup hi.endableDying rfl hsteps hnone hclosedf hmetadata)
   exact ⟨Ω'.dropDeadHidden, hrun.trans hdrop, hout, hbc.trans hto', hvout,

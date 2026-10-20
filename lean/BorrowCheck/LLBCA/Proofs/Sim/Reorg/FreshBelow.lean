@@ -423,7 +423,7 @@ private theorem lftLe_of_addConstraint_source {N : BC.LftCtx} {γ l : Lifetime}
     and place it below every live lifetime. The environment is unchanged. -/
 theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {γ : Lifetime} {Ω : Env} (hfresh : Γ.fresh γ)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgf : Γ.ghosts ⊆ Γ.frozen) :
     Reorg D Δ Γ Ω (Γ.freshBelow γ) Ω ∧ Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω := by
   have hstep : ∀ S : Finset Lifetime, S ⊆ Γ.live →
       Reorg D Δ Γ Ω (Γ.freshBelowOn γ S) Ω ∧
@@ -462,7 +462,7 @@ theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLB
           cases hy'
           exact hle
         exact ⟨hr.trans (Reorg.single (DirectReorg.addConstraint hγ hl' hfrozen rfl rfl)),
-          hi.addConstraint hγ hl'⟩
+          hi.addConstraint hγ hl' hfrozen hgf⟩
   have h := hstep Γ.live (subset_refl _)
   rwa [LftCtx.freshBelowOn_live] at h
 

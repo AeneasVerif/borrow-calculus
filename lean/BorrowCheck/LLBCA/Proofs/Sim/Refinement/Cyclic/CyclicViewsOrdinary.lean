@@ -304,7 +304,7 @@ theorem CyclicRepr.toBC_subtype
     {Α : BC.LftSet} {v w : Value}
     (h : CyclicRepr D Δ Γ v w)
     (hb : CyclicRepr.OrdinaryBases D Δ Γ v w) :
-    SubtypeMixed D Δ Γ Γ.ghosts Α w.toBC v.toBC :=
+    SubtypeMixed D Δ Γ Γ.ghosts .circ Α w.toBC v.toBC :=
   (h.toBC_subtype_empty hb).of_empty_alpha
 
 
@@ -384,14 +384,14 @@ theorem CyclicRepr.toBC_sharedSubtype
       obtain ⟨d, f', rfl, hf, hr⟩ := h.invert
       rcases hf with rfl | hf
       · exact .refl (by simp only [Value.toBC])
-      · have hsub : SubtypeMixed D Δ Γ Γ.ghosts Α (.resLoan α p c β f')
+      · have hsub : SubtypeMixed D Δ Γ Γ.ghosts .circ Α (.resLoan α p c β f')
             (.resLoan α p c β f) :=
           .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hf.of_empty_alpha
         simp only [Value.toBC]
         exact (hsub.toSharedRec hD hw.2.1.toL)
   | activatedResBorrow α p β f v =>
       obtain ⟨d, p', rfl, hp, hr⟩ := h.invert
-      have hsub : SubtypeMixed D Δ Γ Γ.ghosts Α (.resBorrow α p' β f) (.resBorrow α p β f) :=
+      have hsub : SubtypeMixed D Δ Γ Γ.ghosts .circ Α (.resBorrow α p' β f) (.resBorrow α p β f) :=
         .resBorrow rfl rfl (.refl rfl) (.refl rfl) hp.of_empty_alpha (.refl rfl)
       simp only [Value.toBC]
       exact (hsub.toSharedRec hD hw.1.toL)

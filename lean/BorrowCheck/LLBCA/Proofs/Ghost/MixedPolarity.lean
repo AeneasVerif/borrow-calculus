@@ -1,0 +1,383 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Ghost.Protected
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedMeta
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedTransportPol
+public import BorrowCheck.BC.Proofs.FnPtrOpen
+public import BorrowCheck.BC.Proofs.Ghost.DeadRename
+public import BorrowCheck.BC.Proofs.Ghost.GhostCtx
+
+@[expose] public section
+
+/-!
+# Mixed judgements at a polarity other than `∘` (design PN)
+
+Statements of the facts of `reports/pn-spec.md` § 2.5 (P-kill) and of the transport of the
+links read at `±` (§ 4.2) used by the proof layer. They are temporary `sorry`s of WP-B′,
+closed by WP-C (P-facts) and WP-D/E (protection of the links).
+-/
+
+namespace BorrowCheck.LLBCA
+
+open BorrowCheck.BC (LftDead LftLe)
+
+/-- Killing lifetimes does not add lifetimes to a context. -/
+theorem _root_.BorrowCheck.BC.LftCtx.lifetimes_killSet_subset (Γ : BC.LftCtx)
+    (G : Finset BC.Lifetime) : (Γ.killSet G).lifetimes ⊆ Γ.lifetimes := by
+  intro x hx
+  simp only [BC.LftCtx.lifetimes, BC.LftConstraint.lifetimes, BC.LftCtx.killSet,
+    Finset.mem_union, Finset.mem_filter, Finset.mem_image] at hx ⊢
+  rcases hx with (h | h) | (⟨c, hc, rfl⟩ | ⟨c, hc, rfl⟩)
+  · exact Or.inl (Or.inl h.1)
+  · exact Or.inl (Or.inr h.1)
+  · exact Or.inr (Or.inl ⟨c, hc.1, rfl⟩)
+  · exact Or.inr (Or.inr ⟨c, hc.1, rfl⟩)
+
+/-- The freshness of `-FnPtr-Pos` gives BC's freshness in `kill(Γ, G)`. -/
+theorem _root_.BorrowCheck.BC.Fresh.killSet {n : Nat} {βs : List BC.Lifetime}
+    {Γ : BC.LftCtx} {G X Y : Finset BC.Lifetime} (h : BC.Fresh n βs (Γ.lifetimes ∪ G ∪ X ∪ Y)) :
+    BC.Fresh n βs ((Γ.killSet G).lifetimes ∪ X ∪ Y) := by
+  refine ⟨h.1, h.2.1, Finset.subset_empty.mp ?_⟩
+  rw [← h.2.2]
+  refine Finset.inter_subset_inter_left ?_
+  intro x hx
+  simp only [Finset.mem_union] at hx ⊢
+  rcases hx with (hx | hx) | hx
+  · exact Or.inl (Or.inl (Or.inl (BC.LftCtx.lifetimes_killSet_subset Γ G hx)))
+  · exact Or.inl (Or.inr hx)
+  · exact Or.inr hx
+
+/-- **P-kill** for the mixed shared subtyping (spec § 2.5): a derivation at any polarity
+    gives one at `∘`. -/
+theorem SharedSubtypeMixed.pkill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {G : Finset BC.Lifetime} {ε : Polarity} {τ τ' : BC.Value}
+    (h : SharedSubtypeMixed D Δ Γ G ε τ τ') : SharedSubtypeMixed D Δ Γ G .circ τ τ' := by
+  refine @SharedSubtypeMixed.rec D Δ
+    (motive_1 := fun Γ G _ τ τ' _ => SharedSubtypeMixed D Δ Γ G .circ τ τ')
+    (motive_2 := fun Γ G _ p τ τ' _ => SharedSubtypeMixedV D Δ Γ G .circ p τ τ')
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
+    ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?bot
+    ?mutLoanDeadLeft ?shrLoanLeft ?mutLoanRight ?shrLoanRight ?tuple ?adt ?cons ?consAdt
+    ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim
+    ?symbolicSubtype ?ifThenElse ?covariant ?contravariant ?invariant _ _ _ _ _ h
+  case refl => intros; rename_i heq; exact .refl heq
+  case transRule => intros; rename_i ih₀ ih₁; exact .transRule ih₀ ih₁
+  case literalValue => intros; rename_i he0 he1; exact .literalValue he0 he1
+  case mutBorrow =>
+    intros; rename_i he0 he1 hle _ _ ihp ihc; exact .mutBorrow he0 he1 hle ihp ihc
+  case shrBorrow => intros; rename_i he0 he1 hle _ ih; exact .shrBorrow he0 he1 hle ih
+  case mutLoan => intros; rename_i he0 he1 hle _ ih; exact .mutLoan he0 he1 hle ih
+  case shrLoan => intros; rename_i he0 he1 _ ih; exact .shrLoan he0 he1 ih
+  case resBorrow =>
+    intros; rename_i he0 he1 hα hβ _ _ ihp ihf; exact .resBorrow he0 he1 hα hβ ihp ihf
+  case resBorrowActivate =>
+    intros; rename_i he0 he1 hd; exact .resBorrowActivate he0 he1 hd
+  case resBorrowRight => intros; rename_i he0 he1; exact .resBorrowRight he0 he1
+  case resLoan =>
+    intros; rename_i he0 he1 hα hβ hp _ _ ihc ihf; exact .resLoan he0 he1 hα hβ hp ihc ihf
+  case resLoanActivate =>
+    intros; rename_i he0 he1 hd hpc hcf; exact .resLoanActivate he0 he1 hd hpc hcf
+  case resLoanDeadRight =>
+    intros; rename_i he0 he1 hd hpc hcf; exact .resLoanDeadRight he0 he1 hd hpc hcf
+  case box => intros; rename_i he0 he1 _ ih; exact .box he0 he1 ih
+  case bot => intros; rename_i he0 he1 hc; exact .bot he0 he1 hc
+  case mutLoanDeadLeft =>
+    intros; rename_i he0 he1 hd _ ih; exact .mutLoanDeadLeft he0 he1 hd ih
+  case shrLoanLeft => intros; rename_i he0 he1 _ ih; exact .shrLoanLeft he0 he1 ih
+  case mutLoanRight => intros; rename_i he0 he1 _ ih; exact .mutLoanRight he0 he1 ih
+  case shrLoanRight => intros; rename_i he0 he1 _ ih; exact .shrLoanRight he0 he1 ih
+  case tuple => intros; rename_i he0 he1 hlen _ ih; exact .tuple he0 he1 hlen ih
+  case adt =>
+    intros; rename_i he0 he1 hd hlenα hlenτ hlft _ ih
+    exact .adt he0 he1 hd hlenα hlenτ hlft ih
+  case cons =>
+    intros; rename_i he0 he1 hlenτ hargs hlenυ _ ih
+    exact .cons he0 he1 hlenτ hargs hlenυ ih
+  case consAdt =>
+    intros; rename_i he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ih
+    exact .consAdt he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ ih
+  case adtStruct =>
+    intros; rename_i he0 he1 hd hlenα hone hlenτ hargs hfields hlenυ _ ih
+    exact .adtStruct he0 he1 hd hlenα hone hlenτ hargs hfields hlenυ ih
+  case fnPtr => intros; rename_i he0 he1 hfn; exact .fnPtr rfl he0 he1 hfn
+  case fnPtrPos =>
+    intro Γ Γ' _ G ε τ_fn τ'_fn n C C' τs τs' τ τ' βs _ he0 he1 hlen hfr hcl' hΓ' hcl hsat _ _
+      ihk iho
+    obtain ⟨hβlive, hβG⟩ := BC.Fresh.not_live_not_mem hfr.dropBase
+    have hle : BC.Ctx.Le (Γ'.toLftCtx.killSet G) ((Γ.toLftCtx.killSet G).extend βs
+        (BC.LftVarConstraint.openFree (βs.map some) C')) := by
+      subst hΓ'; exact BC.Ctx.Le.killSet_extend_comm _ hβlive hβG
+    have hext : BC.Ctx.Le Γ'.toLftCtx ((Γ.toLftCtx.killSet G).extend βs
+        (BC.LftVarConstraint.openFree (βs.map some) C')) := by
+      subst hΓ'; exact (BC.Ctx.Le.flat Γ.toLftCtx G).extend hβlive _
+    refine .fnPtr rfl he0 he1 ?_
+    subst he0 he1
+    exact BC.SharedSubtype.fnPtr rfl rfl hlen (BC.Fresh.killSet hfr.dropBase) hcl' rfl hcl
+      (fun c hc => hext.lftLe (hsat c hc))
+      (fun k hk => BC.SharedSubtype.mono hle (ihk k hk).toKill)
+      (BC.SharedSubtype.mono hle iho.toKill)
+  case fnPtrLink => intros; rename_i ih; exact ih
+  case fnPtrNegKill => intros; rename_i he0 he1 hfn _; exact .fnPtr rfl he0 he1 hfn
+  case fnPtrNegLocal =>
+    intros; rename_i he0 he1 hfn
+    exact .fnPtr rfl he0 he1 (BC.SharedSubtype.mono (BC.Ctx.Le.flat _ _) hfn)
+  case symbolicElim => intros; rename_i he0 he1; exact .symbolicElim he0 he1
+  case symbolicSubtype => intros; rename_i he0 he1 _ ih; exact .symbolicSubtype he0 he1 ih
+  case ifThenElse =>
+    intros; rename_i he0 he1 _ _ ih₀ ih₁; exact .ifThenElse he0 he1 ih₀ ih₁
+  case covariant => intros; rename_i ih; exact .covariant ih
+  case contravariant => intros; rename_i ih; exact .contravariant ih
+  case invariant => intros; rename_i ih ih'; exact .invariant ih ih'
+
+/-- **P-kill** (spec § 2.5): a mixed subtyping at any polarity gives the one at `∘` (and so
+    does the mixed forgettability, in the same mutual induction). -/
+theorem SubtypeMixed.pkill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {G : Finset BC.Lifetime} {ε : Polarity} {Α : BC.LftSet} {τ τ' : BC.Value}
+    (h : SubtypeMixed D Δ Γ G ε Α τ τ') : SubtypeMixed D Δ Γ G .circ Α τ τ' := by
+  refine @SubtypeMixed.rec D Δ
+    (motive_1 := fun Γ G _ Α τ τ' _ => SubtypeMixed D Δ Γ G .circ Α τ τ')
+    (motive_2 := fun Γ G _ p τ τ' _ => SubtypeMixedV D Δ Γ G .circ p τ τ')
+    (motive_3 := fun Γ G _ Α inside τ _ => ForgettableMixed D Δ Γ G .circ Α inside τ)
+    ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?resBorrow
+    ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoan
+    ?shrLoanSubsumed ?box ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame
+    ?shrLoanRight ?tuple ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink
+    ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+    ?contravariant ?invariant
+    ?fVar ?fBox ?fLit ?fShrBorrow ?fBot ?fFnPtr ?fTuple ?fMutLoan ?fShrLoan ?fMutBorrow
+    ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fSymbolic ?fIfThenElse
+    _ _ _ _ _ _ h
+  case refl => intros; rename_i heq; exact .refl heq
+  case transRule => intros; rename_i ih₀ ih₁; exact .transRule ih₀ ih₁
+  case literalValue => intros; rename_i he0 he1; exact .literalValue he0 he1
+  case mutBorrow =>
+    intros; rename_i he0 he1 hle _ _ ihp ihc; exact .mutBorrow he0 he1 hle ihp ihc
+  case shrBorrow => intros; rename_i he0 he1 hle hs; exact .shrBorrow he0 he1 hle hs.pkill
+  case mutLoan => intros; rename_i he0 he1 hle _ ih; exact .mutLoan he0 he1 hle ih
+  case resBorrow =>
+    intros; rename_i he0 he1 hα hβ _ _ ihp ihf; exact .resBorrow he0 he1 hα hβ ihp ihf
+  case resBorrowActivate =>
+    intros; rename_i he0 he1 hd; exact .resBorrowActivate he0 he1 hd
+  case resBorrowRight => intros; rename_i he0 he1; exact .resBorrowRight he0 he1
+  case resLoan =>
+    intros; rename_i he0 he1 hα hβ _ _ _ ihp ihc ihf
+    exact .resLoan he0 he1 hα hβ ihp ihc ihf
+  case resLoanActivate =>
+    intros; rename_i he0 he1 hd hcf _ ihf; exact .resLoanActivate he0 he1 hd hcf ihf
+  case resLoanDeadRight =>
+    intros; rename_i he0 he1 hd hpc hcf; exact .resLoanDeadRight he0 he1 hd hpc hcf
+  case shrLoan => intros; rename_i he0 he1 hle _ ih; exact .shrLoan he0 he1 hle ih
+  case shrLoanSubsumed =>
+    intros; rename_i he0 he1 hβ hle _ ih; exact .shrLoanSubsumed he0 he1 hβ hle ih
+  case box => intros; rename_i he0 he1 _ ih; exact .box he0 he1 ih
+  case bot => intros; rename_i he0 he1 _ hc ihf; exact .bot he0 he1 ihf hc
+  case mutLoanDeadLeft =>
+    intros; rename_i he0 he1 hd _ ih; exact .mutLoanDeadLeft he0 he1 hd ih
+  case shrLoanDeadLeft =>
+    intros; rename_i he0 he1 hd _ ih; exact .shrLoanDeadLeft he0 he1 hd ih
+  case mutLoanRight =>
+    intros; rename_i he0 he1 _ _ ih ihf; exact .mutLoanRight he0 he1 ih ihf
+  case mutLoanSame => intros; rename_i he0 he1 _ ih; exact .mutLoanSame he0 he1 ih
+  case shrLoanRight => intros; rename_i he0 he1 _ ih; exact .shrLoanRight he0 he1 ih
+  case tuple => intros; rename_i he0 he1 hlen _ ih; exact .tuple he0 he1 hlen ih
+  case adt =>
+    intros; rename_i he0 he1 hd hlenα hlenτ hlft _ ih
+    exact .adt he0 he1 hd hlenα hlenτ hlft ih
+  case cons =>
+    intros; rename_i he0 he1 hlenτ hargs hlenυ _ ih
+    exact .cons he0 he1 hlenτ hargs hlenυ ih
+  case consAdt =>
+    intros; rename_i he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ih
+    exact .consAdt he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ ih
+  case adtStruct =>
+    intros; rename_i he0 he1 hd hlenα hone hlenτ hargs hfields hlenυ _ ih
+    exact .adtStruct he0 he1 hd hlenα hone hlenτ hargs hfields hlenυ ih
+  case fnPtr => intros; rename_i he0 he1 hfn; exact .fnPtr rfl he0 he1 hfn
+  case fnPtrPos =>
+    intro Γ Γ' _ G ε Α τ_fn τ'_fn n C C' τs τs' τ τ' βs _ he0 he1 hlen hfr hcl' hΓ' hcl hsat _ _
+      ihk iho
+    obtain ⟨hβlive, hβG⟩ := BC.Fresh.not_live_not_mem hfr.dropBase
+    have hle : BC.Ctx.Le (Γ'.toLftCtx.killSet G) ((Γ.toLftCtx.killSet G).extend βs
+        (BC.LftVarConstraint.openFree (βs.map some) C')) := by
+      subst hΓ'; exact BC.Ctx.Le.killSet_extend_comm _ hβlive hβG
+    have hext : BC.Ctx.Le Γ'.toLftCtx ((Γ.toLftCtx.killSet G).extend βs
+        (BC.LftVarConstraint.openFree (βs.map some) C')) := by
+      subst hΓ'; exact (BC.Ctx.Le.flat Γ.toLftCtx G).extend hβlive _
+    refine .fnPtr rfl he0 he1 ?_
+    subst he0 he1
+    exact BC.Subtype.fnPtr rfl rfl hlen (BC.Fresh.killSet hfr.dropBase) hcl' rfl hcl
+      (fun c hc => hext.lftLe (hsat c hc))
+      (fun k hk => BC.Subtype.mono hle (ihk k hk).toKill)
+      (BC.Subtype.mono hle iho.toKill)
+  case fnPtrLink => intros; rename_i ih; exact ih
+  case fnPtrNegKill => intros; rename_i he0 he1 hfn _; exact .fnPtr rfl he0 he1 hfn
+  case fnPtrNegLocal =>
+    intros; rename_i he0 he1 hfn
+    exact .fnPtr rfl he0 he1 (BC.Subtype.mono (BC.Ctx.Le.flat _ _) hfn)
+  case symbolicElim => intros; rename_i he0 he1; exact .symbolicElim he0 he1
+  case symbolicSubtype => intros; rename_i he0 he1 _ ih; exact .symbolicSubtype he0 he1 ih
+  case ifThenElse =>
+    intros; rename_i he0 he1 _ _ ih₀ ih₁; exact .ifThenElse he0 he1 ih₀ ih₁
+  case covariant => intros; rename_i ih; exact .covariant ih
+  case contravariant => intros; rename_i ih; exact .contravariant ih
+  case invariant => intros; rename_i ih ih'; exact .invariant ih ih'
+  case fVar => intros; rename_i he hf; exact .var he hf
+  case fBox => intros; rename_i he _ ih; exact .box he ih
+  case fLit => intros; rename_i he; exact .lit he
+  case fShrBorrow => intros; rename_i he; exact .shrBorrow he
+  case fBot => intros; rename_i he; exact .bot he
+  case fFnPtr => intros; rename_i he; exact .fnPtr he
+  case fTuple => intros; rename_i he _ ih; exact .tuple he ih
+  case fMutLoan => intros; rename_i he _ hd ih; exact .mutLoan he ih hd
+  case fShrLoan => intros; rename_i he _ hd ih; exact .shrLoan he ih hd
+  case fMutBorrow => intros; rename_i he _ _ ihs ihf; exact .mutBorrow he ihs ihf
+  case fResBorrow => intros; rename_i he _ ih; exact .resBorrow he ih
+  case fResLoan => intros; rename_i he _ _ ih₀ ih₁; exact .resLoan he ih₀ ih₁
+  case fAdt =>
+    intros; rename_i he hd hlenα hlenτ hlft _ ih; exact .adt he hd hlenα hlenτ hlft ih
+  case fCons =>
+    intros; rename_i he hd hlenτ hn hlenυ _ ih; exact .cons he hd hlenτ hn hlenυ ih
+  case fStruct =>
+    intros; rename_i he hd hlenα hlenτ hone hfields _ ih
+    exact .struct he hd hlenα hlenτ hone hfields ih
+  case fSymbolic => intros; rename_i he; exact .symbolic he
+  case fIfThenElse => intros; rename_i he _ _ ih₀ ih₁; exact .ifThenElse he ih₀ ih₁
+
+/-- **Transport of a mixed subtyping at the polarity `±`** (the links of § 4.2): the lifetime
+    skeleton follows a weakening of `Γ`, the leaves a weakening of `kill(Γ, G)`, and the
+    enclosing shared-loan set is retargeted. The protection premises of the `-FnPtr-Neg-Kill`
+    leaves move from `Γ` to `Γ′` (the protection context of a top-level link is its context,
+    RC-4) under O1: `G′ ⊆ G`, every ordering in `Γ′` of a frozen lifetime of `Γ` below a lifetime
+    of `G′` is derivable in `Γ`, and the frozen lifetimes of `Γ` that stay live in `Γ′` stay
+    frozen (`SubtypeMixed.transport_pol`); and (RC-7/RC-8) the frozen lifetimes of `Γ`, hence the
+    anchors of `safe`, stay live in `Γ′`. -/
+theorem SubtypeMixed.transport_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {G G' : Finset BC.Lifetime} {Α Α' : BC.LftSet} {τ τ' : BC.Value}
+    (h : SubtypeMixed D Δ Γ G (.pm Γ) Α τ τ')
+    (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
+    (hK : BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G'))
+    (hΑ : AlphaRetargetIn Γ'.toLftCtx Α Α')
+    (hG : G' ⊆ G)
+    (hrev : ∀ x ∈ Γ.frozen, x ∈ Γ'.live → ∀ g ∈ G', LftLe Γ'.toLftCtx (some x) (some g) →
+      LftLe Γ.toLftCtx (some x) (some g))
+    (hfrz : ∀ r ∈ Γ.frozen, r ∈ Γ'.live → r ∈ Γ'.frozen)
+    (hanc : ∀ r ∈ Γ.frozen, BC.LftLive Γ'.toLftCtx r) :
+    SubtypeMixed D Δ Γ' G' (.pm Γ') Α' τ τ' :=
+  have hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx G G' := ⟨hG, hrev, hfrz, hanc⟩
+  h.transport_pol hΓ hK hΑ ⟨Γ', rfl, ProtT.of_sub hΓ hO1 hO1.anchor, hG⟩
+
+open Classical in
+/-- A link read in `kill(Γ, α)` and protected in `Γ` (RC-8), `α` dead in `Γ`, is read in `Γ`:
+    killing a dead lifetime kills nothing (protection context unchanged). -/
+theorem SubtypeMixed.transport_pm_kill_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {α : BC.Lifetime} {Α : BC.LftSet} {τ τ' : BC.Value} (hd : LftDead Γ.toLftCtx (some α))
+    (h : SubtypeMixed D Δ (Γ.kill (some α)) (Γ.kill (some α)).ghosts (.pm Γ) Α τ τ') :
+    SubtypeMixed D Δ Γ Γ.ghosts (.pm Γ) Α τ τ' := by
+  have hlive : ∀ x, x ∈ Γ.live → x ∈ (Γ.toLftCtx.kill (some α)).live := by
+    intro x hx
+    refine BC.LftLive.killSet_iff.mpr ⟨hx, fun ⟨a, ha, hle⟩ => ?_⟩
+    rw [Finset.mem_singleton] at ha
+    subst ha
+    obtain ⟨b, hb, hbl⟩ := BC.LftLe.live_right hle x rfl hx
+    cases hb
+    exact hd.not_live hbl
+  have hG : Γ.ghosts ⊆ (Γ.kill (some α)).ghosts :=
+    fun g hg => Finset.mem_inter.mpr ⟨hg, hlive g (Γ.ghostsLive hg)⟩
+  have hO1 : TransSub Γ.toLftCtx Γ.toLftCtx (Γ.kill (some α)).ghosts Γ.ghosts :=
+    ⟨hG, fun _ _ _ _ _ hle => hle, fun _ hr _ => hr, fun _ hr => Γ.toLftCtx.frozenLive hr⟩
+  exact h.transport_pol (BC.Ctx.Le.kill_dead hd)
+    ((LLBCA.LftCtx.killGhosts_kill_equiv_le Γ _).trans
+      ((BC.Ctx.Le.kill_dead hd).killSet _))
+    (AlphaRetargetIn.refl _ _)
+    ⟨Γ, rfl, ProtT.of_sub (BC.Ctx.Le.refl _) hO1 hO1.anchor, hG⟩
+
+/-- `SubtypeMixed.transport_pm` with O1 packed as `TransSub` (callers: the weakening lemmas
+    `Value.WellFormed.mono`, `Value.WellFormed.subtype_of_le_retarget`, `value_wf_restore`, which
+    thread it from their own hypotheses). -/
+theorem SubtypeMixed.transport_pm_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {G G' : Finset BC.Lifetime} {Α Α' : BC.LftSet} {τ τ' : BC.Value}
+    (h : SubtypeMixed D Δ Γ G (.pm Γ) Α τ τ')
+    (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
+    (hK : BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G'))
+    (hΑ : AlphaRetargetIn Γ'.toLftCtx Α Α')
+    (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx G G') :
+    SubtypeMixed D Δ Γ' G' (.pm Γ') Α' τ τ' :=
+  -- RC-7 anchor obligation, on protection contexts (RC-8): `TransSub`'s last conjunct.
+  h.transport_pm hΓ hK hΑ hO1.1 hO1.2.1 hO1.2.2.1 hO1.2.2.2
+
+/-- RC-8: transport of a link read in `kill(Γ, α)` and protected in `Γ` (the payload of a virtual
+    mutable loan) to `kill(Γ′, α)`, protected in `Γ′`. -/
+theorem SubtypeMixed.transport_pm_kill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {α : Option BC.Lifetime} {Α Α' : BC.LftSet} {τ τ' : BC.Value}
+    (h : SubtypeMixed D Δ (Γ.kill α) (Γ.kill α).ghosts (.pm Γ) Α τ τ')
+    (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
+    (hK : BC.Ctx.Le ((Γ.kill α).toLftCtx.killSet (Γ.kill α).ghosts)
+      ((Γ'.kill α).toLftCtx.killSet (Γ'.kill α).ghosts))
+    (hΑ : AlphaRetargetIn (Γ'.kill α).toLftCtx Α Α')
+    (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts) :
+    SubtypeMixed D Δ (Γ'.kill α) (Γ'.kill α).ghosts (.pm Γ') Α' τ τ' :=
+  have hO1k := TransSub.killGhosts hΓ hO1 α
+  h.transport_pol (hΓ.kill α) hK hΑ ⟨Γ', rfl, ProtT.of_sub hΓ hO1k hO1k.anchor, hO1k.1⟩
+
+/-- **`Reorg-FreshLifetime` for a `±` link** (spec § 6 PS-8), with a protection context `Γ_b`
+    revived together with the reading context `Γ` (RC-8: the payload of a virtual mutable loan
+    is read in `kill(Γ, α₀)`, protected in `Γ`): reviving a fresh lifetime that occurs neither in
+    the compared types nor in `G`, `Α` keeps the link. -/
+theorem SubtypeMixed.addLive_lft_pm_prot {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ Γ' Γ_b Γ_b' : LftCtx} {G : Finset BC.Lifetime} {Α : BC.LftSet} {τ₀ τ₁ : BC.Value}
+    {α : BC.Lifetime} (h : SubtypeMixed D Δ Γ G (.pm Γ_b) Α τ₀ τ₁)
+    (hΓ' : Γ'.toLftCtx = Γ.toLftCtx.addLive α) (hgh : Γ'.ghosts = Γ.ghosts)
+    (hΓ_b' : Γ_b'.toLftCtx = Γ_b.toLftCtx.addLive α) (hgh_b : Γ_b'.ghosts = Γ_b.ghosts)
+    (hα : α ∉ Γ.toLftCtx.lifetimes) (hα_b : α ∉ Γ_b.toLftCtx.lifetimes) (hαG : α ∉ G)
+    (hα₀ : α ∉ τ₀.lifetimes) (hα₁ : α ∉ τ₁.lifetimes) (hαA : α ∉ Α.lifetimes)
+    (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) :
+    SubtypeMixed D Δ Γ' G (.pm Γ_b') Α τ₀ τ₁ := by
+  -- PN-TODO(fresh-pm): spec § 6 PS-8 (`Reorg-FreshLifetime`: each leaf keeps its rule; the new
+  -- lifetime occurs in no pin, so the protection of `-Neg-Kill` is untouched). Extends the
+  -- `∘` proof (`SubtypeMixed.addLive_lft`, swap renaming) to the `-FnPtr-Pos/-Link/-Neg-*`
+  -- rules; needs renaming of `Pin` (`LftRenaming`, PS-8). `Safe-Dead` ("dead stays dead",
+  -- RC-8 (b)): its dead `d` is the anchor, a lifetime of a stored constraint of `Γ`, of a
+  -- where-clause of `τ₁`, or an opened binder (re-chosen away from `α`, `PosOccurrence.rechoose`);
+  -- `hα`, `hα₁` give `d ≠ α`, and the opened contexts kill the same lifetimes besides `α`.
+  sorry
+
+/-- `SubtypeMixed.addLive_lft_pm_prot` protected in the reading context (`±` version of
+    `SubtypeMixed.addLive_lft`). -/
+theorem SubtypeMixed.addLive_lft_pm {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ Γ' : LftCtx} {G : Finset BC.Lifetime} {Α : BC.LftSet} {τ₀ τ₁ : BC.Value}
+    {α : BC.Lifetime} (h : SubtypeMixed D Δ Γ G (.pm Γ) Α τ₀ τ₁)
+    (hΓ' : Γ'.toLftCtx = Γ.toLftCtx.addLive α) (hgh : Γ'.ghosts = Γ.ghosts)
+    (hα : α ∉ Γ.toLftCtx.lifetimes) (hαG : α ∉ G) (hα₀ : α ∉ τ₀.lifetimes)
+    (hα₁ : α ∉ τ₁.lifetimes) (hαA : α ∉ Α.lifetimes)
+    (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) :
+    SubtypeMixed D Δ Γ' G (.pm Γ') Α τ₀ τ₁ :=
+  h.addLive_lft_pm_prot hD hΓ' hgh hΓ' hgh hα hα hαG hα₀ hα₁ hαA hw₀ hc₀
+
+/-- Retargeting the enclosing shared-loan set of a mixed subtyping at `±`. -/
+theorem SubtypeMixed.retarget_alpha_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx}
+    {G : Finset BC.Lifetime} {Α Α' : BC.LftSet} {τ τ' : BC.Value}
+    (h : SubtypeMixed D Δ Γ G (.pm Γ_b) Α τ τ')
+    (hΑ : ∀ β ∈ Α, LftDead Γ.toLftCtx β ∨ ∃ γ ∈ Α', LftLe Γ.toLftCtx β γ) :
+    SubtypeMixed D Δ Γ G (.pm Γ_b) Α' τ τ' :=
+  h.retarget_alpha_pol hΑ
+
+/-- **Placeholder for the link producers** (spec § 4.2, § 6 PS-7): a `∘` comparison used where
+    the reference requires a `±` link. This is **not** a valid lemma in general (a `∘`
+    function-pointer leaf read in `kill(Γ, G)` is a `±` link only under the protection premises
+    of `-Neg-Kill`); every use is a producer site of WP-E/F, to be replaced by a derivation at
+    `±` (`repin_link`). -/
+theorem SubtypeMixed.linkOfCircAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {G : Finset BC.Lifetime} {Α : BC.LftSet} {τ τ' : BC.Value} (Γ_b : LftCtx)
+    (h : SubtypeMixed D Δ Γ G .circ Α τ τ') : SubtypeMixed D Δ Γ G (.pm Γ_b) Α τ τ' := by
+  -- PN-TODO(PS-7): placeholder; see the docstring. Uses are listed in reports/pn-fallout.md.
+  sorry
+
+/-- `SubtypeMixed.linkOfCircAt` protected in the reading context. -/
+theorem SubtypeMixed.linkOfCirc {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {G : Finset BC.Lifetime} {Α : BC.LftSet} {τ τ' : BC.Value}
+    (h : SubtypeMixed D Δ Γ G .circ Α τ τ') : SubtypeMixed D Δ Γ G (.pm Γ) Α τ τ' :=
+  SubtypeMixed.linkOfCircAt Γ h
+
+end BorrowCheck.LLBCA
+
+end

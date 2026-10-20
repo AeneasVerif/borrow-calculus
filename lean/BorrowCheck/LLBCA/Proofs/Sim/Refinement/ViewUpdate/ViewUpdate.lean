@@ -301,11 +301,15 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
   intro Γ Ω V pre ρ root P k v π T T_d αs τs hwf hacyc hVsub hVcard hT hcap hroot hpl hrel hal hzr
   generalize htarget : BC.Value.adt T αs τs = target at hrel
   rw [coeLft_eq_map] at htarget
-  induction hrel generalizing pre ρ root P k π with
+  -- RC-10: diagonal protection context kept apart from the reading context for `induction`.
+  obtain ⟨Γ_b, hΓb, hrel'⟩ : ∃ Γ_b, Γ_b = Γ ∧ SharedSubtypeVTP Γ_b D Δ Γ v target :=
+    ⟨Γ, rfl, hrel⟩
+  clear hrel
+  induction hrel' generalizing pre ρ root P k π with
   | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
       cases htarget.trans ht
   | adt hv hτ hT' hlenα hlenτ hcompat hm' hfields hlen htyping ih =>
-      subst hv
+      subst hv hΓb
       injection (htarget.trans hτ) with hTT hα hτs
       rw [BC.LftVar.map_ofOpt_inj] at hα
       subst hTT hα
@@ -321,7 +325,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       subst hv
       exact ih hwf hcap hroot
         (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal
-        (hzr.elem (Read.bot rfl rfl (Read.base rfl rfl)) rfl) htarget
+        (hzr.elem (Read.bot rfl rfl (Read.base rfl rfl)) rfl) htarget hΓb
   | shrLoanLeft hv _ ih =>
       subst hv
       have hnotMut : k ≠ .mut := by
@@ -330,27 +334,27 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         · simp
       exact ih hwf hcap hroot
         (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2
-        (hzr.elem (Read.shrLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
+        (hzr.elem (Read.shrLoan rfl rfl (Read.base rfl rfl)) rfl) htarget hΓb
   | virtualMutLoanSkip hv _ ih =>
       subst hv
       exact ih hwf hcap hroot
         (hpl.then_empty (.enterVirtualMutLoan rfl hcap (.base rfl rfl))) hal.2.2.1
-        (hzr.elem (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
+        (hzr.elem (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget hΓb
   | fakeMutLoanSkip hv _ ih =>
       subst hv
       exact ih hwf hcap hroot
         (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl))) hal.2
-        (hzr.elem (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
+        (hzr.elem (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget hΓb
   | activatedResLoanSkip hv _ ih =>
       subst hv
       exact ih hwf hcap hroot
         (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl))) hal.2.2.1
-        (hzr.elem (Read.activatedResLoan rfl rfl (.base rfl rfl)) rfl) htarget
+        (hzr.elem (Read.activatedResLoan rfl rfl (.base rfl rfl)) rfl) htarget hΓb
   | activatedResBorrowSkip hv _ ih =>
       subst hv
       exact ih hwf hcap hroot
         (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1
-        (hzr.elem (Read.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) htarget
+        (hzr.elem (Read.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) htarget hΓb
   | resLoan hv ha hb hp hc hm hs ih =>
       subst hv
       rw [← htarget] at hs
@@ -454,8 +458,8 @@ private theorem bcSharedSubtype_mutLoan_cons
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime}
     {α : Option Lifetime} {σ : BC.Value} {T : String} {c : Nat}
     {τs fields : List BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G (.mutLoan α σ) (.cons T c τs fields)) :
-    BC.LftDead Γ α ∧ SharedSubtypeMixed D Δ Γ G σ (.cons T c τs fields) :=
+    (h : SharedSubtypeMixed D Δ Γ G .circ (.mutLoan α σ) (.cons T c τs fields)) :
+    BC.LftDead Γ α ∧ SharedSubtypeMixed D Δ Γ G .circ σ (.cons T c τs fields) :=
   ⟨h.mutLoan_cons_dead, .transRule (.mutLoanRight rfl rfl (.refl rfl)) h⟩
 
 /-- Normalize a shared constructor view without changing its constructor index.
@@ -482,7 +486,10 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
     intro Γ Ω V pre ρ root P k v π T c τs fields
       hwf hacyc hVsub hVcard hcap hroot hpl hrel hal hzr
     generalize htarget : BC.Value.cons T c τs fields = target at hrel
-    induction hrel generalizing pre ρ root P k π with
+    obtain ⟨Γ_b, hΓb, hrel'⟩ : ∃ Γ_b, Γ_b = Γ ∧ SharedSubtypeVTP Γ_b D Δ Γ v target :=
+      ⟨Γ, rfl, hrel⟩
+    clear hrel
+    induction hrel' generalizing pre ρ root P k π with
     | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
         cases htarget.trans ht
     | cons hv ht hlenτ hc hlen hfields ih =>
@@ -493,7 +500,7 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         subst hv
         exact ih hwf hcap hroot
           (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal
-          (hzr.elem (Read.bot rfl rfl (.base rfl rfl)) rfl) htarget
+          (hzr.elem (Read.bot rfl rfl (.base rfl rfl)) rfl) htarget hΓb
     | shrLoanLeft hv h ih =>
         subst hv
         have hnotMut : k ≠ .mut := by
@@ -502,27 +509,27 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
           · simp
         exact ih hwf hcap hroot
           (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2
-          (hzr.elem (Read.shrLoan rfl rfl (.base rfl rfl)) rfl) htarget
+          (hzr.elem (Read.shrLoan rfl rfl (.base rfl rfl)) rfl) htarget hΓb
     | virtualMutLoanSkip hv h ih =>
         subst hv
         exact ih hwf hcap hroot
           (hpl.then_empty (.enterVirtualMutLoan rfl hcap (.base rfl rfl))) hal.2.2.1
-          (hzr.elem (Read.virtualMutLoan rfl rfl (.base rfl rfl)) rfl) htarget
+          (hzr.elem (Read.virtualMutLoan rfl rfl (.base rfl rfl)) rfl) htarget hΓb
     | fakeMutLoanSkip hv h ih =>
         subst hv
         exact ih hwf hcap hroot
           (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl))) hal.2
-          (hzr.elem (Read.fakeMutLoan rfl rfl (.base rfl rfl)) rfl) htarget
+          (hzr.elem (Read.fakeMutLoan rfl rfl (.base rfl rfl)) rfl) htarget hΓb
     | activatedResLoanSkip hv h ih =>
         subst hv
         exact ih hwf hcap hroot
           (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl))) hal.2.2.1
-          (hzr.elem (Read.activatedResLoan rfl rfl (.base rfl rfl)) rfl) htarget
+          (hzr.elem (Read.activatedResLoan rfl rfl (.base rfl rfl)) rfl) htarget hΓb
     | activatedResBorrowSkip hv h ih =>
         subst hv
         exact ih hwf hcap hroot
           (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1
-          (hzr.elem (Read.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) htarget
+          (hzr.elem (Read.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) htarget hΓb
     | resLoan hv ha hb hp hc hm hs ih =>
         subst hv
         rw [← htarget] at hs
@@ -585,6 +592,7 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
     | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
     | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt
     | bot | mutLoanRight | shrLoanRight =>
+        subst hΓb
         simp_all only [reduceCtorEq]
     | fnPtr hv hτ' =>
         rw [← htarget] at hτ'

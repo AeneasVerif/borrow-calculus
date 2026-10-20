@@ -12,7 +12,7 @@ namespace BorrowCheck.LLBCA
 private theorem bc_forgettable_mutLoan_dead {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {G : Finset BC.Lifetime} {Α : BC.LftSet} {α : Option BC.Lifetime}
     {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G Α false
+    (h : ForgettableMixed D Δ Γ G .circ Α false
       (.mutLoan (α >>= fun a => pure (BC.LftVar.free a)) τ)) :
     BC.LftDead Γ α := by
   cases h with

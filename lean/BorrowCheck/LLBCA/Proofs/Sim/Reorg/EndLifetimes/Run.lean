@@ -118,6 +118,7 @@ theorem reorganization_endLifetimes_sim_of {Δ : TyVarCtx}
     Env.dropDeadHidden_sim hinv.core.wellFormedAndLive.declsWf hinv' hdrop' hclosed'
       (hendLift.borrowDepAcyclic hreorgInvFin.borrowDepAcyclic)
       (hreorgInvFin.outerFrozen.endLifetimes hreorgInvFin.group hnoneFin hendLift)
+      (LftCtx.GhostsFrozen.killSet hinv.ghostsFrozen Alpha)
   exact ⟨Ω'',
     (Reorg.single (.endLifetimes hgroup
       hreorgInv.endableDying rfl hendingSteps hnoneFin hclosedFin

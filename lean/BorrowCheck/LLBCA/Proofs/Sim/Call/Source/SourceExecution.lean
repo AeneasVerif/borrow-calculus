@@ -40,7 +40,9 @@ private theorem source_loop_entry
     (S : Finset SymbolId) (hi : Env.SimInvariant D Δ Γ [] E)
     (hν : Function.Injective ν)
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hle : Γ.Le Γf)
+    (hle : Γ.Le Γf) (hgf : Γ.ghosts ⊆ Γ.frozen)
+    (hfo : ∀ γ ∈ Γ.frozen, ∀ γ' ∈ Γ.frozen,
+      BC.LftLe Γf (some γ) (some γ') → BC.LftLe Γ (some γ) (some γ'))
     (hsub : BC.EnvSubtype D Δ.toBC Γ (E.toBCWithSymbols ν) Ωf)
     (hvalid : BC.Env.AllValidLifetimes Γf Ωf) :
     ∃ E' ν', EnvSubtype D Δ Γ E E' ∧ Env.SimInvariant D Δ Γf [] E' ∧
@@ -53,7 +55,7 @@ private theorem source_loop_entry
     (actual_source_wellFormed hi η) hsub
   rw [toBCWithSymbols_perm_pullback] at hs₀
   have hvalid₀ := env_allValid_substSymbols η.symm hvalid
-  obtain ⟨E', hs, hi', hb, hout, hv'⟩ := loop_entry_realization hi hv hle hs₀ hvalid₀
+  obtain ⟨E', hs, hi', hb, hout, hv'⟩ := loop_entry_realization hi hv hle hgf hfo hs₀ hvalid₀
   refine ⟨E', η, hs, hi', η.injective, hagree, ?_, hv', ?_⟩
   · exact (congrArg (BC.Env.substSymbols η) hb).trans (env_substSymbols_perm_symm ..)
   · rw [hout]
@@ -147,17 +149,12 @@ private theorem source_statement_step
         (actual_source_wellFormed hinv ν) hb
       simp only [statementWithSymbols, rvalueWithSymbols_eq_self,
         instantiateStatementWithSymbols, instantiateRvalueWithSymbols_eq_subst] at htarget
-      have hf : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen :=
-        fun α ha => liftContext_caller_frozen Γ Ξ σ.applyLft (hf₀ ha)
-      have hcs : ∀ c ∈ Γ₀.constraints,
-          BC.LftLe (liftContext Γ Ξ σ.applyLft) (some c.shorter) (some c.longer) :=
-        fun c hc => liftContext_caller_constraint (hcs₀ hc)
       have hrvsym : RvalueFnArgsSymbolFree (rv.subst σ) :=
         rvalueFnArgsSymbolFree_subst ht.argsSymbolFree
           (RvalueFnArgsSymbolFree.of_symbols (Finset.subset_empty.mp (hprotectedEmpty ▸ hsymbols)))
       obtain ⟨η, E', hη, he, hi, hm, hout, hv'⟩ :=
         assign_sim_framed_extending_namespace hinj (imported ∪ protectedSymbols)
-          hf hcs hty hrvsym hinv hv
+          hrvsym hinv hv
           (by simpa only [statementWithSymbols, rvalueWithSymbols_eq_self] using htarget)
       have hn : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C
           (.state .unit (liftContext Γ Ξ σ.applyLft) E') := by
@@ -540,7 +537,8 @@ private theorem source_statement_step
               have hvalidActual := ht.valid ν₀ Ξf (Ωf.substSymbols ρe) hinj₀
                 (env_allValid_substSymbols ρe hvalid)
               obtain ⟨E₁, ν₁, hentry, hi₁, hn₁, ha₁, hb₁, hv₁, hf₁⟩ :=
-                source_loop_entry (imported ∪ ∅) hinv hinj hv hleActual hsubActual hvalidActual
+                source_loop_entry (imported ∪ ∅) hinv hinj hv hleActual
+                  (liftContext_ghosts_frozen _ _ _) hfrozenActual hsubActual hvalidActual
               have hagree₁ : NamespaceAgrees (imported ∪ ∅) ν₀ ν₁ :=
                 fun s hs => (ha₁ s hs).trans (hagree s hs)
               have hwρe := env_wellFormed_substSymbols ρe hwf

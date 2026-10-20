@@ -507,18 +507,19 @@ private theorem litSanEnd {Ξ : BC.LftCtx} (l : BC.Literal.Ty) :
     currents of reserved loans) need not be closed: every BC premise is
     transported between sanitized endpoints (`BC.SharedSubtype.endLifetimesSan`),
     the components of the value being closed by its validity. -/
-private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
+private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
     (hD : D.WellFormed)
-    {Γ Γ' : LftCtx} {Ξ : BC.LftCtx}
+    {Γ_b Γ_b' Γ Γ' : LftCtx} {Ξ : BC.LftCtx}
     (hctx : SharedEndCtx Γ Γ' Ξ) (hg : BC.EndCtx Γ.killGhosts Γ'.killGhosts Ξ)
+    (hctxb : SharedEndCtx Γ_b Γ_b' Ξ) (hgb : BC.EndCtx Γ_b.killGhosts Γ_b'.killGhosts Ξ)
     {v v' : Value} {τ τ' : BC.Value}
-    (hty : SharedSubtypeVT D Δ Γ v τ)
+    (hty : SharedSubtypeVTP Γ_b D Δ Γ v τ)
     (hwfv : v.BCWellFormed D Δ)
     (hwfτ : BC.Value.WellFormed D Δ.toBC τ)
     (hendv : v.EndLifetimes D Ξ v')
     (hend : (τ.sanitize []).EndLifetimes D Ξ τ') {Γv : BC.LftCtx}
     (hvv : v.AllValidLifetimes Γv) :
-    SharedSubtypeVT D Δ Γ' v' τ' := by
+    SharedSubtypeVTP Γ_b' D Δ Γ' v' τ' := by
   revert hwfτ hvv
   revert v' τ'
   induction hty generalizing Γ' with
@@ -702,8 +703,19 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
           subst ho
           obtain rfl := list_eq_map_of_getElem hτs hτ
           obtain ⟨τe, τo, w, rfl, -⟩ := hend.fnPtr_inv
-          have hwfn := hs.wf_bwd hD hwfτ
-          exact .fnPtr rfl rfl (shrEndLSG hD hctx.endCtx hg hs hwfn hτ₀ hendS)
+          -- PN-TODO(reinst_end): the pin of the ended pointer at the ended view, from the pin
+          -- `hs` at `τ` read in `Γ` and protected in `Γ_b` (RC-10) and the ending of `τ` and of
+          -- the type arguments (spec § 6 PS-6, § 7 `reinst_end`). The instance
+          -- `Γ_b = Γ = Γ' = Γ_b' = Ξ` is `Pin.endDead` (`FnPtrEnd.lean`, RC-9). Missing for a
+          -- general `SharedEndCtx Γ Γ' Ξ` / `SharedEndCtx Γ_b Γ_b' Ξ` (`hctxb`, `hgb`): (1) an
+          -- `EndProt` instance whose protection-context relation sends `Γ_b` to `Γ_b'` (only
+          -- `Polarity.endProt_fix`, with a
+          -- fixed protection context, exists), for `sharedMixed_endTransportPol` at
+          -- `+Γ_b ↦ +Γ_b'`; (2) the re-instantiation in `Γ_b'`: a ghost of `Γ_b` kept by `Ξ` must
+          -- be a ghost of `Γ_b'`, and a lifetime dead in `kill(Γ_b, Γ_b.ghosts)` and kept by `Ξ`
+          -- must be dead in `kill(Γ_b', Γ_b'.ghosts)` (not given by `SharedEndCtx`); (3) the hypotheses of
+          -- `FunDecl.sig_endLifetimes` (well-formed type arguments, `|τ⃗| = |f_d.typeVars|`).
+          exact .fnPtr rfl rfl sorry
       | _ => simp only [reduceCtorEq] at *
   | resLoan hv ha hb hp hcurrent hmem hshared ih =>
       intro v' τ' hendv hend hwfτ hvv
@@ -1269,6 +1281,22 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
                 (Values.AllValidLifetimes.get hvv.adt_vs k (by grind)))
       | _ => simp only [reduceCtorEq] at *
 
+/-- `SharedSubtypeVTP.endLifetimesSan` with an unsanitized ending of the BC type:
+    the base context is ended alongside the reading context. -/
+theorem SharedSubtypeVTP.endLifetimesCtxRec {Δ : TyVarCtx}
+    (hD : D.WellFormed)
+    {Γ_b Γ_b' Γ Γ' : LftCtx} {Ξ : BC.LftCtx}
+    (hctx : SharedEndCtx Γ Γ' Ξ) (hg : BC.EndCtx Γ.killGhosts Γ'.killGhosts Ξ)
+    (hctxb : SharedEndCtx Γ_b Γ_b' Ξ) (hgb : BC.EndCtx Γ_b.killGhosts Γ_b'.killGhosts Ξ)
+    {v v' : Value} {τ τ' : BC.Value}
+    (hty : SharedSubtypeVTP Γ_b D Δ Γ v τ)
+    (hwfv : v.BCWellFormed D Δ)
+    (hwfτ : BC.Value.WellFormed D Δ.toBC τ)
+    (hendv : v.EndLifetimes D Ξ v')
+    (hend : τ.EndLifetimes D Ξ τ') {Γv : BC.LftCtx} (hvv : v.AllValidLifetimes Γv) :
+    SharedSubtypeVTP Γ_b' D Δ Γ' v' τ' :=
+  hty.endLifetimesSan hD hctx hg hctxb hgb hwfv hwfτ hendv (endSan_of_wf hwfτ hend) hvv
+
 /-- `SharedSubtypeVT.endLifetimesCtx` under structural well-formedness of the
     BC type only: local closure is not preserved along the BC subtyping premises
     the induction crosses. -/
@@ -1283,7 +1311,7 @@ theorem SharedSubtypeVT.endLifetimesCtxRec {Δ : TyVarCtx}
     (hendv : v.EndLifetimes D Ξ v')
     (hend : τ.EndLifetimes D Ξ τ') {Γv : BC.LftCtx} (hvv : v.AllValidLifetimes Γv) :
     SharedSubtypeVT D Δ Γ' v' τ' :=
-  hty.endLifetimesSan hD hctx hg hwfv hwfτ hendv (endSan_of_wf hwfτ hend) hvv
+  hty.endLifetimesSan hD hctx hg hctx hg hwfv hwfτ hendv (endSan_of_wf hwfτ hend) hvv
 
 /-- LLBCα shared typing is preserved by target-context normalization
     in the runtime metadata and the observed BC type. -/

@@ -116,7 +116,7 @@ private theorem alphaRetarget_filterLe_dead {Γ : BC.LftCtx} {μ : Option Lifeti
 private theorem subtypeSequence.append_one {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {τ_f τ' : BC.Value} {τs : List BC.Value}
     (hseq : subtypeSequence D Δ Γ Α τ_f τs)
-    (hsub : SubtypeGhost D Δ Γ Α (latestFuture τ_f τs) τ') :
+    (hsub : SubtypeGhostPol D Δ Γ (.pm Γ) Α (latestFuture τ_f τs) τ') :
     subtypeSequence D Δ Γ Α τ_f (τs ++ [τ']) :=
   hseq.snoc hsub
 
@@ -272,7 +272,8 @@ private theorem hideMutLoanStep {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ' Γh : B
       (Value.mutLoan false ℓ α₀ α τ_f (τs ++ [τ'])).AllValidLifetimesH Γ' Γh := by
   subst hτ
   have hseq : subtypeSequence D Δ Γ Α τ_f (τs ++ [τ']) :=
-    subtypeSequence.append_one hwf.2.2.1 hsub
+    -- PN-TODO(PS-7): a `±` link from a `∘` comparison (see `SubtypeMixed.linkOfCirc`).
+    subtypeSequence.append_one hwf.2.2.1 (SubtypeMixed.linkOfCirc hsub)
   have hwfAll : ∀ σ ∈ τs ++ [τ'], BC.Value.WellFormed D Δ.toBC σ := by
     intro σ hσ
     rcases List.mem_append.mp hσ with hσ | hσ
@@ -315,7 +316,8 @@ private theorem hideCyclicMutLoanStep {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ' �
       (Value.cyclicMutLoan false ℓ Α_c α τ_f (τs ++ [τ'])).AllValidLifetimesH Γ' Γh := by
   subst hτ
   have hseq : subtypeSequence D Δ Γ Α τ_f (τs ++ [τ']) :=
-    subtypeSequence.append_one hwf.2.2.1 hsub
+    -- PN-TODO(PS-7): a `±` link from a `∘` comparison (see `SubtypeMixed.linkOfCirc`).
+    subtypeSequence.append_one hwf.2.2.1 (SubtypeMixed.linkOfCirc hsub)
   have hwfAll : ∀ σ ∈ τs ++ [τ'], BC.Value.WellFormed D Δ.toBC σ := by
     intro σ hσ
     rcases List.mem_append.mp hσ with hσ | hσ
@@ -354,7 +356,9 @@ private theorem hideReservedLoanStep {Δ : TyVarCtx} {Γ : LftCtx} {Γ' Γh : BC
         out.hardCount Alpha ≤ (Value.resLoan false ℓ α₀ α p c false β₀ β f ts).hardCount Alpha) ∧
       out.resTrueCount ≤ (Value.resLoan false ℓ α₀ α p c false β₀ β f ts).resTrueCount := by
   subst σ
-  have hseq := hw.2.2.2.2.2.2.1.snoc hs
+  -- PN-TODO(PS-7): the new future view extends the sequence by a `±` link (spec § 4.2,
+  -- § 6 PS-7); the rule only provides a `∘` comparison.
+  have hseq := hw.2.2.2.2.2.2.1.snoc (SubtypeMixed.linkOfCirc hs)
   have hh := hw.2.2.2.2.2.2.2.1 rfl
   have hstep : Subtype D Δ Γ Α Λ (.resLoan false ℓ α₀ α p c false β₀ β f ts)
       (.resLoan false ℓ α₀ α p c false β₀ β f (ts ++ [τ])) :=
@@ -389,7 +393,9 @@ private theorem hideCyclicReservedLoanStep {Δ : TyVarCtx} {Γ : LftCtx} {Γ' Γ
         out.hardCount Alpha ≤ (Value.cyclicResLoan false ℓ Α_c β₀ β f ts c).hardCount Alpha) ∧
       out.resTrueCount ≤ (Value.cyclicResLoan false ℓ Α_c β₀ β f ts c).resTrueCount := by
   subst σ
-  have hseq := hw.2.2.1.snoc hs
+  -- PN-TODO(PS-7): the new future view extends the sequence by a `±` link (spec § 4.2,
+  -- § 6 PS-7); the rule only provides a `∘` comparison.
+  have hseq := hw.2.2.1.snoc (SubtypeMixed.linkOfCirc hs)
   have hstep : Subtype D Δ Γ Α Λ (.cyclicResLoan false ℓ Α_c β₀ β f ts c)
       (.cyclicResLoan false ℓ Α_c β₀ β f (ts ++ [τ]) c) :=
     .cyclicResLoan rfl rfl (.refl rfl) (List.prefix_append _ _) hseq hw.2.1
@@ -531,7 +537,9 @@ theorem materializeReservedBorrowMutable {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ
     (∀ Alpha : Finset Lifetime,
       (Value.resBorrow false ℓ α₀ α p (ts ++ [p']) β₀ β' f₀ f').hardCount Alpha =
         (Value.resBorrow res ℓ α₀ α p ts β₀ β f₀ f).hardCount Alpha) := by
-  have hs := hw.2.2.2.2.1.snoc hp
+  -- PN-TODO(PS-7): the new future view extends the sequence by a `±` link (spec § 4.2,
+  -- § 6 PS-7); the rule only provides a `∘` comparison.
+  have hs := hw.2.2.2.2.1.snoc (SubtypeMixed.linkOfCirc hp)
   have hstep : Subtype D Δ Γ Α Λ (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f)
       (.resBorrow false ℓ α₀ α p (ts ++ [p']) β₀ β' f₀ f') :=
     .resBorrow rfl rfl (.refl rfl) hb (List.prefix_append _ _) hs hf (fun _ => hd)
@@ -1155,7 +1163,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         simp only [Value.liveTransportWork, bcValueWork, ↓reduceIte,
                           BC.Value.resLoan.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt] at hsize ⊢
                         omega) (by simp only [Value.resTrueCount] at hk; omega)
-                  have hseq := subtypeSequence.append_one hwf.2.2.2.2.2.2.1 hf.toSubtype
+                  have hseq := subtypeSequence.append_one hwf.2.2.2.2.2.2.1
+                    (SubtypeMixed.linkOfCirc hf.toSubtype) -- PN-TODO(PS-7)
                   have hstep : Subtype D Δ Γ Α Λ
                       (.resLoan true ℓ α₀ a p current vis β₀ b f₀ ts)
                       (.resLoan true ℓ α₀ α' p' current' true β₀ β' f₀ (ts ++ [f'])) :=
@@ -1303,7 +1312,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         exact hdeadTarget (.mem hn)
                       have hseq := subtypeSequence.append_one
                         hwf.2.2.2.2.1
-                        (hp.toSubtype.retarget_alpha (BC.AlphaRetarget.filterLe_le hwf.2.1))
+                        (SubtypeMixed.linkOfCirc -- PN-TODO(PS-7)
+                          (hp.toSubtype.retarget_alpha (BC.AlphaRetarget.filterLe_le hwf.2.1)))
                       have hstep : Subtype D Δ Γ Α Λ
                           (.resBorrow true ℓ α₀ a p₀ ts β₀ b fpin f)
                           (.resBorrow true ℓ α₀ a' p₀ (ts ++ [p']) β₀ β' fpin f') :=
@@ -1769,10 +1779,11 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   exact ⟨.virtualMutLoan α α v _ [],
                     .virtualMutLoanRight rfl rfl hlv
                       (.refl rfl)
-                      hforgetV (hto.symm ▸ hinnerG) trivial,
+                      hforgetV (SubtypeMixed.linkOfCircAt Γ (hto.symm ▸ hinnerG)) trivial, -- PN-TODO(PS-7)
                     (by simp only [Value.toBC, latestFuture]; rfl),
                     ⟨hwf, BC.LftLe.refl rfl,
-                      (by simpa only [HasTypeGhost, HasTypeMixed, hto] using hinnerG), trivial,
+                      (by simpa only [HasTypeGhostPol, HasTypeMixed, hto] using
+                        SubtypeMixed.linkOfCircAt Γ hinnerG), trivial, -- PN-TODO(PS-7)
                       hforgetV.change_alpha (fun _ _ => Or.inl rfl),
                       (BC.Value.WellFormed.mutLoan_iff.mp hwfτ'C).1,
                       by simp⟩,
@@ -1981,7 +1992,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   have hcur0 : SubtypeGhost D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α)
                       (latestFuture τ_base τs) τ'_c :=
                     (hcurrent.retarget_alpha (BC.AlphaRetarget.filterLe_le hwf.1)).toSubtype
-                  have hseq := subtypeSequence.append_one hwf.2.2.2.2.1 hcur0
+                  have hseq := subtypeSequence.append_one hwf.2.2.2.2.1
+                    (SubtypeMixed.linkOfCirc hcur0) -- PN-TODO(PS-7)
                   have hstep : Subtype D Δ Γ Α Λ
                       (.cyclicResBorrow ℓ Α_c β₀ γ τ_fpin τ_p τ_base τs)
                       (.cyclicResBorrow ℓ Α_c β₀ β τ_fpin τ'_p τ_base (τs ++ [τ'_c])) :=
@@ -2315,7 +2327,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   rename_i ℓ Α_c current τ_f τs
                   by_cases hβlive : BC.LftLiveOpt Γ β
                   · have hseq :=
-                      subtypeSequence.append_one hwf.2.2.1 hinner.toSubtype
+                      subtypeSequence.append_one hwf.2.2.1
+                        (SubtypeMixed.linkOfCirc hinner.toSubtype) -- PN-TODO(PS-7)
                     exact ⟨.cyclicMutLoan true ℓ Α_c β τ_f (τs ++ [τ'_inner]),
                       .cyclicMutLoan rfl rfl hα ⟨[τ'_inner], rfl⟩ hseq (by simp),
                       (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt,
@@ -2410,7 +2423,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   | some β =>
                       by_cases hβlive : BC.LftLive Γ β
                       · have hseq :=
-                          subtypeSequence.append_one hwf.2.2.1 hinner.toSubtype
+                          subtypeSequence.append_one hwf.2.2.1
+                            (SubtypeMixed.linkOfCirc hinner.toSubtype) -- PN-TODO(PS-7)
                         exact ⟨.mutLoan true ℓ α₀ β τ_f (τs ++ [τ'_inner]),
                           .mutLoan rfl rfl hα ⟨[τ'_inner], rfl⟩ hseq (by simp),
                           (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt,
@@ -2481,10 +2495,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       have hfixedDead :
                           BC.LftDead Γ (some α₀) :=
                         .leDead hcurrentDead hwf.2.1
-                      have hbaseΓ : SubtypeGhost D Δ Γ Α v_inner.toBC τ_f :=
-                        hbase.mono (BC.Ctx.Le.kill_dead_reverse hfixedDead)
-                          ((LLBCA.LftCtx.killGhosts_kill_equiv_le Γ _).trans
-                            ((BC.Ctx.Le.kill_dead_reverse hfixedDead).killSet _))
+                      have hbaseΓ : SubtypeGhostPol D Δ Γ (.pm Γ) Α v_inner.toBC τ_f :=
+                        SubtypeMixed.transport_pm_kill_dead hfixedDead hbase
                       have hfullSeq :
                           subtypeSequence D Δ Γ Α v_inner.toBC (τ_f :: τs) :=
                         ⟨hbaseΓ, hwf.2.2.2.1⟩
@@ -2549,7 +2561,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       · have hbase := hwf.2.2.1
                         have hseq :=
                           subtypeSequence.append_one hwf.2.2.2.1
-                            hinner.toSubtype
+                            (SubtypeMixed.linkOfCirc hinner.toSubtype) -- PN-TODO(PS-7)
                         exact ⟨.virtualMutLoan α₀ β v_inner
                             τ_f (τs ++ [τ'_inner]),
                           .virtualMutLoan rfl rfl hα
@@ -2599,10 +2611,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                           .leDead hcurrentDead hwf.2.1
                         change v_inner.loanSet ⊆ Λ at hΛ
                         have hbase := hwf.2.2.1
-                        have hbaseΓ : SubtypeGhost D Δ Γ Α v_inner.toBC τ_f :=
-                          hbase.mono (BC.Ctx.Le.kill_dead_reverse hfixedDead)
-                            ((LLBCA.LftCtx.killGhosts_kill_equiv_le Γ _).trans
-                              ((BC.Ctx.Le.kill_dead_reverse hfixedDead).killSet _))
+                        have hbaseΓ : SubtypeGhostPol D Δ Γ (.pm Γ) Α v_inner.toBC τ_f :=
+                          SubtypeMixed.transport_pm_kill_dead hfixedDead hbase
                         have hfullSeq :
                             subtypeSequence D Δ Γ Α v_inner.toBC (τ_f :: τs) :=
                           ⟨hbaseΓ, hwf.2.2.2.1⟩
@@ -2716,7 +2726,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   subst ha
                   subst hf
                   have hseq := subtypeSequence.append_one
-                    hwf.2.2.2.2.2.2.1 hinner.toSubtype
+                    hwf.2.2.2.2.2.2.1 (SubtypeMixed.linkOfCirc hinner.toSubtype) -- PN-TODO(PS-7)
                   have hhidden := hwf.2.2.2.2.2.2.2.1 rfl
                   have hstep : Subtype D Δ Γ Α Λ
                       (.resLoan false ℓ α₀ a p current true β₀ b f τs)
@@ -2749,7 +2759,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   subst hf
                   by_cases hdeadTarget : BC.LftDead Γ β
                   · have hd := hdeadTarget.leDead hα
-                    have hseq := hwf.2.2.1.snoc hinner.toSubtype
+                    have hseq := hwf.2.2.1.snoc (SubtypeMixed.linkOfCirc hinner.toSubtype) -- PN-TODO(PS-7)
                     have hs : Subtype D Δ Γ Α Λ
                         (.cyclicResLoan true ℓ Α_c β₀ b f τs current)
                         (.cyclicResLoan false ℓ Α_c β₀ b f (τs ++ [τ'_inner]) current) :=
@@ -2778,7 +2788,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       have hbLive : BC.LftLive Γ b' := by
                         by_contra hn
                         exact hdeadTarget (.mem hn)
-                      have hseq := subtypeSequence.append_one hwf.2.2.1 hinner.toSubtype
+                      have hseq := subtypeSequence.append_one hwf.2.2.1
+                        (SubtypeMixed.linkOfCirc hinner.toSubtype) -- PN-TODO(PS-7)
                       have hstep : Subtype D Δ Γ Α Λ
                           (.cyclicResLoan true ℓ Α_c β₀ b f τs current)
                           (.cyclicResLoan true ℓ Α_c β₀ b' f (τs ++ [τ'_inner]) current) :=
@@ -3085,9 +3096,15 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   intro f τs τ_fn τ_fn_0 hv he
                   subst hv
                   subst he
-                  have hsubV : Subtype D Δ Γ Α Λ (.fnPtr f τs (.fnPtr _ _ _ _) τ_fn_0)
-                      (.fnPtr f τs (.fnPtr _ _ _ _) τ_fn_0) :=
-                    .fnPtr rfl rfl rfl (SubtypeMixed.of_kill_fnPtr rfl rfl hsubFn)
+                  have hsubV := (fun {n C a b n' C' a' b'}
+                      (_ : SubtypeMixed D Δ Γ Γ.ghosts .circ ∅ (.fnPtr n C a b)
+                        (.fnPtr n' C' a' b')) =>
+                    (show Subtype D Δ Γ Α Λ (.fnPtr f τs (.fnPtr n C a b) τ_fn_0)
+                        (.fnPtr f τs (.fnPtr n' C' a' b') τ_fn_0) from
+                      -- PN-TODO(PS-1): the pin at the new visible type, from the pin of `hwf`
+                      -- at `τ_fn` and the comparison `hsubFn` (read in `Γ^ghost`; spec § 6
+                      -- PS-1: P-mono + P-trans, with the `-Neg-Kill` protection).
+                      .fnPtr rfl rfl rfl sorry)) (SubtypeMixed.of_kill_fnPtr rfl rfl hsubFn)
                   exact ⟨_, hsubV, by simp only [Value.toBC], Value.WellFormed.subtype hD hwf hsubV,
                     by
                       simp only [Value.liveTransportWork]
@@ -3456,10 +3473,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   have hfixedDead :
                       BC.LftDead Γ (some α₀) :=
                     .leDead hdead hwf.2.1
-                  have hbaseΓ : SubtypeGhost D Δ Γ Α v_inner.toBC τ_f :=
-                    hbase.mono (BC.Ctx.Le.kill_dead_reverse hfixedDead)
-                      ((LLBCA.LftCtx.killGhosts_kill_equiv_le Γ _).trans
-                        ((BC.Ctx.Le.kill_dead_reverse hfixedDead).killSet _))
+                  have hbaseΓ : SubtypeGhostPol D Δ Γ (.pm Γ) Α v_inner.toBC τ_f :=
+                    SubtypeMixed.transport_pm_kill_dead hfixedDead hbase
                   have hfullSeq :
                       subtypeSequence D Δ Γ Α v_inner.toBC (τ_f :: τs) :=
                     ⟨hbaseΓ, hwf.2.2.2.1⟩
@@ -3560,7 +3575,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   rw [eq_comm] at hb
                   subst hb
                   subst hf
-                  have hseq := hwf.2.2.2.2.2.2.1.snoc hinner.toSubtype
+                  have hseq := hwf.2.2.2.2.2.2.1.snoc
+                    (SubtypeMixed.linkOfCirc hinner.toSubtype) -- PN-TODO(PS-7)
                   have hh := hwf.2.2.2.2.2.2.2.1 rfl
                   have hs : Subtype D Δ Γ Α Λ
                       (.resLoan false ℓ a₀ a p current true b₀ b f ts)
@@ -3587,7 +3603,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   rw [eq_comm] at hb
                   subst hb
                   subst hf
-                  have hseq := hwf.2.2.1.snoc hinner.toSubtype
+                  have hseq := hwf.2.2.1.snoc (SubtypeMixed.linkOfCirc hinner.toSubtype) -- PN-TODO(PS-7)
                   have hs : Subtype D Δ Γ Α Λ
                       (.cyclicResLoan true ℓ Α_c b₀ b f ts current)
                       (.cyclicResLoan false ℓ Α_c b₀ b f (ts ++ [τ']) current) :=
@@ -4901,9 +4917,9 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               obtain ⟨v₁, hsub₁, hto₁, hwf₁, hwork₁,
                   hvalid₁, hclean₁, hrc₁⟩ :=
                 ih.1 hΛ hto hwf hvalid
-                  (hallτs τ' (by simp)) (hseq.1.toTransFreeRec hD hwfτ
+                  (hallτs τ' (by simp)) (hseq.1.pkill.toTransFreeRec hD hwfτ
                     (hto ▸ (hwf.weak hD).toBC_closed)
-                    ((hseq.1.closed_iff hD).mp (hto ▸ (hwf.weak hD).toBC_closed))) (by
+                    ((hseq.1.pkill.closed_iff hD).mp (hto ▸ (hwf.weak hD).toBC_closed))) (by
                     simp only [bcListWork, List.length_cons] at hsize
                     omega) hk
               have hsub₁Base : Subtype D Δ Γ Α Λ₀ v v₁ :=

@@ -248,18 +248,18 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       BC.Compat D τ τ' →
       BC.Value.AllValidLifetimes Γ τ' →
       Copy D Δ Γ source target
-  /-- Copy-FnPtr: the copy may be re-annotated with any function pointer type
-      above its pinned initial visible type by shared subtyping (BC may copy a
+  /-- Copy-FnPtr: the copy may be re-annotated with any function-pointer type at
+      which the pointer can be pinned (`Pin`, with `allowDead = true`; BC may copy a
       function pointer through a shared borrow, at the type given by the shared
-      view, which is anchored on the pinned type). The copy keeps the pinned
-      initial visible type. -/
+      view, which is anchored on the pin). The copy keeps the initial visible
+      type `τ_fn,0`. -/
   | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value} {f : String}
       {τs : List BC.Value} {τ_fn τ'_fn τ' τ_fn_0 : BC.Value}
       {n : Nat} {C' : List BC.LftVarConstraint} {τs' : List BC.Value},
       v = .fnPtr f τs τ_fn τ_fn_0 →
       v' = .fnPtr f τs τ'_fn τ_fn_0 →
       τ'_fn = .fnPtr n C' τs' τ' →
-      SharedSubtypeGhost D Δ Γ τ_fn_0 τ'_fn →
+      Pin D Δ Γ f τs τ'_fn true →
       BC.Value.AllValidLifetimes Γ τ'_fn →
       Copy D Δ Γ v v'
 

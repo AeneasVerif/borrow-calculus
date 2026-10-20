@@ -103,10 +103,11 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
     (h : Value.SharedTransform D Δ Γ source target)
     (hs : (s.wrap source).WellFormed D Δ Γ Α true)
     (ht : (s.wrap target).WellFormed D Δ Γ Α true) :
-    ∀ {Γ' : LftCtx} {τ}, LftCtx.ViewLe Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (s.wrap source) τ →
-      SharedSubtypeVT D Δ Γ' (s.wrap target) τ := by
-  intro Γ' τ hΓ hv
+    ∀ {Γ_b Γ' : LftCtx} {τ}, LftCtx.ViewLe Γ Γ' →
+      SharedSubtypeVTP Γ_b D Δ Γ' (s.wrap source) τ →
+      (hb : LftCtx.BaseLe Γ Γ_b := by first | assumption | exact LftCtx.BaseLe.refl _) →
+      SharedSubtypeVTP Γ_b D Δ Γ' (s.wrap target) τ := by
+  intro Γ_b Γ' τ hΓ hv hb
   have hc : ∀ {σ}, CompatType D (s.wrap source) σ → CompatType D (s.wrap target) σ := by
     intro σ hc
     exact BC.Compat.ofShapeRec ht.toBC (hc.wellFormedL_target hD hs)
@@ -175,7 +176,7 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
   | ifThenElseFalse he | fnPtr he =>
       cases s with
       | loan | cyclicLoan | activatedLoan | activatedBorrow => cases he
-termination_by Γ' τ _ _ => sizeOf τ
+termination_by _ Γ' τ _ _ _ => sizeOf τ
 
 theorem Value.SharedTransform.reservedShell {D Δ Γ source target Α}
     (h : Value.SharedTransform D Δ Γ source target)
@@ -186,7 +187,7 @@ theorem Value.SharedTransform.reservedShell {D Δ Γ source target Α}
   sourceWf := ⟨Α, hs⟩
   targetWf := ⟨Α, ht⟩
   shape := s.shape h
-  sharedView := s.sharedView hD h hs ht
+  sharedView := fun hΓ hv hb => s.sharedView hD h hs ht hΓ hv hb
   placeDeref := by
     intro Ω π π_out P δ out hlive he
     cases he with

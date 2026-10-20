@@ -9,6 +9,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.InitialLoanPath
+public import BorrowCheck.Tactics.PolarityCirc
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedBorrowCurrent
 
 @[expose] public section
@@ -27,142 +28,146 @@ private def FutureObservationM (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.L
         FutureObservationM D Δ Γ G future f
   | source@(.mutBorrow α _ _) | source@(.shrBorrow α _) =>
       (∃ a, α = LftVar.ofOpt a ∧ ¬ LftDead Γ.toLftCtx a) ∧
-        SharedSubtypeMixed D Δ Γ G source future
+        SharedSubtypeMixed D Δ Γ G .circ source future
   | source@(.resBorrow α _ β _) =>
       (∃ a, α = LftVar.ofOpt a ∧ LftDead Γ.toLftCtx a) ∧
         (∃ b, β = LftVar.ofOpt b ∧ ¬ LftDead Γ.toLftCtx b) ∧
-        SharedSubtypeMixed D Δ Γ G source future
+        SharedSubtypeMixed D Δ Γ G .circ source future
   | source@(.box _) | source@(.tuple _) | source@(.adt ..) | source@(.cons ..) =>
-      SharedSubtypeMixed D Δ Γ G source future
+      SharedSubtypeMixed D Δ Γ G .circ source future
   | _ => False
 
 private theorem FutureObservationM.backward
     {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
     {source target future : Value}
-    (h : SharedSubtypeMixed D Δ Γ G source target)
+    (h : SharedSubtypeMixed D Δ Γ G .circ source target)
     (ho : FutureObservationM D Δ Γ G future target) :
     FutureObservationM D Δ Γ G future source := by
   refine @SharedSubtypeMixed.rec D Δ
-    (motive_1 := fun Γ G source target _ =>
+    (motive_1 := fun Γ G ε source target _ => ε = .circ →
       FutureObservationM D Δ Γ G future target → FutureObservationM D Δ Γ G future source)
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
     ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?bot
     ?mutLoanDeadLeft ?shrLoanLeft ?mutLoanRight ?shrLoanRight ?tuple ?adt ?cons ?consAdt
-    ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
-    ?invariant _ _ _ _ h ho
+    ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
+    ?invariant _ _ _ _ _ h rfl ho
   case refl =>
-      intros; rename_i he ho
+      pn_circ_intros; rename_i he ho
       subst he; exact ho
   case transRule =>
-      intros; rename_i ih₀ ih₁ ho
+      pn_circ_intros; rename_i ih₀ ih₁ ho
       exact ih₀ (ih₁ ho)
   case literalValue =>
-      intros; rename_i hs ht ho
+      pn_circ_intros; rename_i hs ht ho
       subst ht
       simp only [Literal.Val.toType, FutureObservationM] at ho
   case symbolicElim | symbolicSubtype | ifThenElse | bot | fnPtr =>
       intros; rename_i ho; subst_vars
       exact ho.elim
   case mutLoan =>
-      intros; rename_i hs ht hl hi ih ho
+      pn_circ_intros; rename_i hs ht hl hi ih ho
       subst hs; subst ht
       exact ⟨LftVar.exists_monadLift_iff.mpr ((LftVar.exists_monadLift_iff.mp ho.1).leDead hl),
         ih ho.2⟩
   case shrLoan =>
-      intros; rename_i hs ht hi ih ho
+      pn_circ_intros; rename_i hs ht hi ih ho
       subst hs; subst ht
       exact ⟨LftVar.closed_monadLift _, ih ho.2⟩
   case resLoan =>
-      intros; rename_i hs ht hα hβ hp hc hf ihc ihf ho
+      pn_circ_intros; rename_i hs ht hα hβ hp hc hf ihc ihf ho
       subst hs; subst ht
       exact ⟨LftVar.closed_monadLift _,
         LftVar.exists_monadLift_iff.mpr ((LftVar.exists_monadLift_iff.mp ho.2.1).leDead hβ),
         ihf ho.2.2⟩
   case resLoanActivate =>
-      intros; rename_i hs ht hd hp hf ho
+      pn_circ_intros; rename_i hs ht hd hp hf ho
       subst hs; subst ht
       exact ⟨LftVar.closed_monadLift _, ho⟩
   case resLoanDeadRight =>
-      intros; rename_i hs ht hd hp hf ho
+      pn_circ_intros; rename_i hs ht hd hp hf ho
       subst hs; subst ht
       exact ho.2
   case mutLoanDeadLeft =>
-      intros; rename_i hs ht hd hi ih ho
+      pn_circ_intros; rename_i hs ht hd hi ih ho
       subst hs; subst ht
       exact ⟨LftVar.exists_monadLift_iff.mpr hd, ih ho⟩
   case shrLoanLeft =>
-      intros; rename_i hs ht hi ih ho
+      pn_circ_intros; rename_i hs ht hi ih ho
       subst hs; subst ht
       exact ⟨LftVar.closed_monadLift _, ih ho⟩
   case mutLoanRight =>
-      intros; rename_i hs ht hi ih ho
+      pn_circ_intros; rename_i hs ht hi ih ho
       subst hs; subst ht
       rw [LLBCA.LftCtx.kill_eq_of_dead (LftVar.exists_monadLift_iff.mp ho.1)] at ih
       exact ih ho.2
   case shrLoanRight =>
-      intros; rename_i hs ht hi ih ho
+      pn_circ_intros; rename_i hs ht hi ih ho
       subst hs; subst ht
       exact ih ho.2
   case mutBorrow =>
-      intros; rename_i hs ht hl hc hi _ _ ho
+      pn_circ_intros; rename_i hs ht hl hc hi _ _ ho
       subst hs; subst ht
       exact ⟨LftVar.exists_monadLift_iff.mpr
           (fun hd => LftVar.exists_monadLift_iff.mp ho.1 (hd.leDead hl)),
         .transRule (.mutBorrow rfl rfl hl hc hi) ho.2⟩
   case shrBorrow =>
-      intros; rename_i hs ht hl hi _ ho
+      pn_circ_intros; rename_i hs ht hl hi _ ho
       subst hs; subst ht
       exact ⟨LftVar.exists_monadLift_iff.mpr
           (fun hd => LftVar.exists_monadLift_iff.mp ho.1 (hd.leDead hl)),
         .transRule (.shrBorrow rfl rfl hl hi) ho.2⟩
   case resBorrow =>
-      intros; rename_i hs ht hα hβ hp hf _ _ ho
+      pn_circ_intros; rename_i hs ht hα hβ hp hf _ _ ho
       subst hs; subst ht
       exact ⟨LftVar.exists_monadLift_iff.mpr ((LftVar.exists_monadLift_iff.mp ho.1).leDead hα),
         LftVar.exists_monadLift_iff.mpr
           (fun hd => LftVar.exists_monadLift_iff.mp ho.2.1 (hd.leDead hβ)),
         .transRule (.resBorrow rfl rfl hα hβ hp hf) ho.2.2⟩
   case resBorrowActivate =>
-      intros; rename_i hs ht hd ho
+      pn_circ_intros; rename_i hs ht hd ho
       subst hs; subst ht
       exact ⟨LftVar.exists_monadLift_iff.mpr hd, ho.1,
         .transRule (.resBorrowActivate rfl rfl hd) ho.2⟩
   case resBorrowRight =>
-      intros; rename_i hs ht ho
+      pn_circ_intros; rename_i hs ht ho
       subst hs; subst ht
       exact ⟨ho.2.1, .transRule (.resBorrowRight rfl rfl) ho.2.2⟩
   case box =>
-      intros; rename_i hs ht hi _ ho
+      pn_circ_intros; rename_i hs ht hi _ ho
       subst hs; subst ht
       exact .transRule (.box rfl rfl hi) ho
   case tuple =>
-      intros; rename_i hs ht hn hi _ ho
+      pn_circ_intros; rename_i hs ht hn hi _ ho
       subst hs; subst ht
       exact .transRule (.tuple rfl rfl hn hi) ho
   case adt =>
-      intros; rename_i hs ht hT hlenα hlenτ hα hτ _ ho
+      pn_circ_intros; rename_i hs ht hT hlenα hlenτ hα hτ _ ho
       subst hs; subst ht
       exact .transRule (.adt rfl rfl hT hlenα hlenτ hα hτ) ho
   case cons =>
-      intros; rename_i hs ht hlenτ hτ hlenf hf _ ho
+      pn_circ_intros; rename_i hs ht hlenτ hτ hlenf hf _ ho
       subst hs; subst ht
       exact .transRule (.cons rfl rfl hlenτ hτ hlenf hf) ho
   case consAdt =>
-      intros; rename_i hs ht hT hα hlenτ hτ hn hfields hlenf hf _ ho
+      pn_circ_intros; rename_i hs ht hT hα hlenτ hτ hn hfields hlenf hf _ ho
       subst hs; subst ht
       exact .transRule (.consAdt rfl rfl hT hα hlenτ hτ hn hfields hlenf hf) ho
   case adtStruct =>
-      intros; rename_i hs ht hT hα hone hlenτ hτ hfields hlenf hf _ ho
+      pn_circ_intros; rename_i hs ht hT hα hone hlenτ hτ hfields hlenf hf _ ho
       subst hs; subst ht
       exact .transRule (.adtStruct rfl rfl hT hα hone hlenτ hτ hfields hlenf hf) ho
+  case fnPtrPos => pn_circ_absurd
+  case fnPtrLink => pn_circ_absurd
+  case fnPtrNegKill => pn_circ_absurd
+  case fnPtrNegLocal => pn_circ_absurd
   case covariant | contravariant | invariant => intros; trivial
 
 private theorem FutureObservationM.toShared
     {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
     {source target : Value}
     (h : FutureObservationM D Δ Γ G target source) (hw : source.WellFormedL D Δ.toBC) :
-    SharedSubtypeMixed D Δ Γ G source target := by
+    SharedSubtypeMixed D Δ Γ G .circ source target := by
   cases source with
   | symbolic => exact h.elim
   | ifThenElse s a b => exact h.elim
@@ -209,13 +214,13 @@ theorem InitialLoanPath.project_observationM
     {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
     {source projected target : Value}
     (hp : InitialLoanPath Γ.toLftCtx source projected) (hw : source.WellFormedL D Δ.toBC)
-    (h : SharedSubtypeMixed D Δ Γ G source target)
+    (h : SharedSubtypeMixed D Δ Γ G .circ source target)
     (hl : target.AllValidLifetimes Γ.toLftCtx)
     (ho : match target with
       | .box _ | .tuple _ | .adt .. | .cons .. | .mutBorrow (some _) _ _
       | .shrBorrow (some _) _ => True
       | _ => False) :
-    SharedSubtypeMixed D Δ Γ G projected target := by
+    SharedSubtypeMixed D Δ Γ G .circ projected target := by
   have ht : FutureObservationM D Δ Γ G target target := by
     cases target with
     | symbolic | ifThenElse => cases ho
@@ -239,8 +244,8 @@ private def LiveInitialLoanM (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.Lft
   | .resLoan α p c β f =>
       ∃ a b, α = LftVar.ofOpt a ∧ β = LftVar.ofOpt b ∧
         ((¬ LftDead Γ.toLftCtx a ∧ LftGe Γ.toLftCtx a (some observer) ∧ LftDead Γ.toLftCtx b ∧
-          Compat D p promise ∧ SharedSubtypeMixed D Δ Γ G c current ∧
-          SharedSubtypeMixed D Δ Γ G f future) ∨
+          Compat D p promise ∧ SharedSubtypeMixed D Δ Γ G .circ c current ∧
+          SharedSubtypeMixed D Δ Γ G .circ f future) ∨
         (LftDead Γ.toLftCtx b ∧ LiveInitialLoanM D Δ Γ G observer promise current future f))
   | .mutLoan α c =>
       (∃ a, α = LftVar.ofOpt a ∧ LftDead Γ.toLftCtx a) ∧
@@ -252,31 +257,31 @@ private def LiveInitialLoanM (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.Lft
 private theorem LiveInitialLoanM.backward
     {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
     {observer : Lifetime} {promise current future source target : Value}
-    (h : SharedSubtypeMixed D Δ Γ G source target)
+    (h : SharedSubtypeMixed D Δ Γ G .circ source target)
     (ho : LiveInitialLoanM D Δ Γ G observer promise current future target) :
     LiveInitialLoanM D Δ Γ G observer promise current future source := by
   refine @SharedSubtypeMixed.rec D Δ
-    (motive_1 := fun Γ G source target _ =>
+    (motive_1 := fun Γ G ε source target _ => ε = .circ →
       LiveInitialLoanM D Δ Γ G observer promise current future target →
         LiveInitialLoanM D Δ Γ G observer promise current future source)
-    (motive_2 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
     ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?bot
     ?mutLoanDeadLeft ?shrLoanLeft ?mutLoanRight ?shrLoanRight ?tuple ?adt ?cons ?consAdt
-    ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
-    ?invariant _ _ _ _ h ho
+    ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
+    ?invariant _ _ _ _ _ h rfl ho
   case refl =>
-      intros; rename_i he ho
+      pn_circ_intros; rename_i he ho
       subst he; exact ho
   case transRule =>
-      intros; rename_i ih₀ ih₁ ho
+      pn_circ_intros; rename_i ih₀ ih₁ ho
       exact ih₀ (ih₁ ho)
   case literalValue =>
-      intros; rename_i hs ht ho
+      pn_circ_intros; rename_i hs ht ho
       subst ht
       simp only [Literal.Val.toType, LiveInitialLoanM] at ho
   case resLoan =>
-      intros; rename_i hs ht hα hβ hp hc hf ihc ihf ho
+      pn_circ_intros; rename_i hs ht hα hβ hp hc hf ihc ihf ho
       subst hs; subst ht
       obtain ⟨a, b, ha, hb, ho⟩ := ho
       obtain rfl := LftVar.monadLift_eq_ofOpt_iff.mp ha
@@ -288,12 +293,12 @@ private theorem LiveInitialLoanM.backward
           .transRule hc ho.2.2.2.2.1, .transRule hf ho.2.2.2.2.2⟩
       · exact .inr ⟨hd.leDead hβ, ihf ho⟩
   case resLoanActivate =>
-      intros; rename_i hs ht hd hp hf ho
+      pn_circ_intros; rename_i hs ht hd hp hf ho
       subst hs; subst ht
       exact ⟨_, _, LftVar.monadLift_eq_ofOpt _, LftVar.monadLift_eq_ofOpt _,
         .inr ⟨LftVar.exists_monadLift_iff.mp ho.1, ho.2⟩⟩
   case resLoanDeadRight =>
-      intros; rename_i hs ht hd hp hf ho
+      pn_circ_intros; rename_i hs ht hd hp hf ho
       subst hs; subst ht
       obtain ⟨a, b, ha, hb, ho⟩ := ho
       obtain rfl := LftVar.monadLift_eq_ofOpt_iff.mp ha
@@ -302,29 +307,29 @@ private theorem LiveInitialLoanM.backward
       · exact (ho.1 hd).elim
       · exact ⟨LftVar.exists_monadLift_iff.mpr ho.1, ho.2⟩
   case mutLoan =>
-      intros; rename_i hs ht hl hi ih ho
+      pn_circ_intros; rename_i hs ht hl hi ih ho
       subst hs; subst ht
       exact ⟨LftVar.exists_monadLift_iff.mpr ((LftVar.exists_monadLift_iff.mp ho.1).leDead hl),
         ih ho.2⟩
   case shrLoan =>
-      intros; rename_i hs ht hi ih ho
+      pn_circ_intros; rename_i hs ht hi ih ho
       subst hs; subst ht
       exact ⟨LftVar.closed_monadLift _, ih ho.2⟩
   case mutLoanDeadLeft =>
-      intros; rename_i hs ht hd hi ih ho
+      pn_circ_intros; rename_i hs ht hd hi ih ho
       subst hs; subst ht
       exact ⟨LftVar.exists_monadLift_iff.mpr hd, ih ho⟩
   case shrLoanLeft =>
-      intros; rename_i hs ht hi ih ho
+      pn_circ_intros; rename_i hs ht hi ih ho
       subst hs; subst ht
       exact ⟨LftVar.closed_monadLift _, ih ho⟩
   case mutLoanRight =>
-      intros; rename_i hs ht hi ih ho
+      pn_circ_intros; rename_i hs ht hi ih ho
       subst hs; subst ht
       rw [LLBCA.LftCtx.kill_eq_of_dead (LftVar.exists_monadLift_iff.mp ho.1)] at ih
       exact ih ho.2
   case shrLoanRight =>
-      intros; rename_i hs ht hi ih ho
+      pn_circ_intros; rename_i hs ht hi ih ho
       subst hs; subst ht
       exact ih ho.2
   case mutBorrow | shrBorrow | resBorrow | resBorrowActivate | resBorrowRight | box | tuple
@@ -332,6 +337,10 @@ private theorem LiveInitialLoanM.backward
       | ifThenElse =>
       intros; rename_i ho; subst_vars
       exact ho.elim
+  case fnPtrPos => pn_circ_absurd
+  case fnPtrLink => pn_circ_absurd
+  case fnPtrNegKill => pn_circ_absurd
+  case fnPtrNegLocal => pn_circ_absurd
   case covariant | contravariant | invariant => intros; trivial
 
 private theorem LiveInitialLoanM.extract
@@ -341,7 +350,7 @@ private theorem LiveInitialLoanM.extract
     ∃ (α : Option Lifetime) (p c : Value) (β : Option Lifetime) (f : Value),
       InitialLoanPath Γ.toLftCtx source (.resLoan α p c β f) ∧
       LftGe Γ.toLftCtx α (some observer) ∧ LftDead Γ.toLftCtx β ∧ Compat D p promise ∧
-      SharedSubtypeMixed D Δ Γ G c current ∧ SharedSubtypeMixed D Δ Γ G f future := by
+      SharedSubtypeMixed D Δ Γ G .circ c current ∧ SharedSubtypeMixed D Δ Γ G .circ f future := by
   cases source with
   | symbolic => exact h.elim
   | ifThenElse s a b => exact h.elim
@@ -372,7 +381,7 @@ private theorem LiveInitialLoanM.toSharedRec
     {observer : Lifetime} {promise current future source : Value}
     (h : LiveInitialLoanM D Δ Γ G observer promise current future source)
     (hw : source.WellFormedL D Δ.toBC) :
-    SharedSubtypeMixed D Δ Γ G source (.resLoan (some observer) promise current none future) := by
+    SharedSubtypeMixed D Δ Γ G .circ source (.resLoan (some observer) promise current none future) := by
   cases source with
   | symbolic => exact h.elim
   | ifThenElse s a b => exact h.elim
@@ -403,13 +412,13 @@ termination_by sizeOf source
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resLoan_initial_projection
     {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
     {observer : Lifetime} {promise current future source : Value}
-    (h : SharedSubtypeMixed D Δ Γ G source
+    (h : SharedSubtypeMixed D Δ Γ G .circ source
       (.resLoan (some observer) promise current none future))
     (hl : LftLive Γ.toLftCtx observer) :
     ∃ (α : Option Lifetime) (p c : Value) (β : Option Lifetime) (f : Value),
       InitialLoanPath Γ.toLftCtx source (.resLoan α p c β f) ∧
       LftGe Γ.toLftCtx α (some observer) ∧ LftDead Γ.toLftCtx β ∧ Compat D p promise ∧
-      SharedSubtypeMixed D Δ Γ G c current ∧ SharedSubtypeMixed D Δ Γ G f future :=
+      SharedSubtypeMixed D Δ Γ G .circ c current ∧ SharedSubtypeMixed D Δ Γ G .circ f future :=
   LiveInitialLoanM.extract (LiveInitialLoanM.backward h ⟨some observer, none, rfl, rfl,
     .inl ⟨fun hd => hd.not_live hl, .refl rfl, .empty, .refl rfl, .refl rfl, .refl rfl⟩⟩)
 
@@ -418,11 +427,11 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resLoan_initial_lensRec
     {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
     {observer : Lifetime} {promise current future source : Value}
     (hw : source.WellFormedL D Δ.toBC) (hl : LftLive Γ.toLftCtx observer)
-    (h : SharedSubtypeMixed D Δ Γ G source
+    (h : SharedSubtypeMixed D Δ Γ G .circ source
       (.resLoan (some observer) promise current none future)) :
-    ∃ f, InitialLoanPath Γ.toLftCtx source f ∧ SharedSubtypeMixed D Δ Γ G f future ∧
-      ∀ f', SharedSubtypeMixed D Δ Γ G f f' →
-        SharedSubtypeMixed D Δ Γ G source (.resLoan (some observer) promise current none f') := by
+    ∃ f, InitialLoanPath Γ.toLftCtx source f ∧ SharedSubtypeMixed D Δ Γ G .circ f future ∧
+      ∀ f', SharedSubtypeMixed D Δ Γ G .circ f f' →
+        SharedSubtypeMixed D Δ Γ G .circ source (.resLoan (some observer) promise current none f') := by
   obtain ⟨α, p, c, β, f, hp, hα, hβ, hpromise, hcurrent, hfuture⟩ :=
     h.resLoan_initial_projection hl
   exact ⟨f, hp.trans (.resLoan rfl hβ (.refl rfl)), hfuture,
@@ -436,12 +445,12 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resLoan_initial_casesRec
     {observer : Lifetime}
     {α β : Option Lifetime} {p c f promise current future : Value}
     (hw : (Value.resLoan α p c β f).WellFormedL D Δ.toBC) (hl : LftLive Γ.toLftCtx observer)
-    (h : SharedSubtypeMixed D Δ Γ G (.resLoan α p c β f)
+    (h : SharedSubtypeMixed D Δ Γ G .circ (.resLoan α p c β f)
       (.resLoan (some observer) promise current none future)) :
     (LftDead Γ.toLftCtx β ∧ LftGe Γ.toLftCtx α (some observer) ∧ Compat D p promise ∧
-      SharedSubtypeMixed D Δ Γ G c current ∧ SharedSubtypeMixed D Δ Γ G f future) ∨
+      SharedSubtypeMixed D Δ Γ G .circ c current ∧ SharedSubtypeMixed D Δ Γ G .circ f future) ∨
     (LftDead Γ.toLftCtx β ∧
-      SharedSubtypeMixed D Δ Γ G f (.resLoan (some observer) promise current none future)) := by
+      SharedSubtypeMixed D Δ Γ G .circ f (.resLoan (some observer) promise current none future)) := by
   have ho := LiveInitialLoanM.backward h ⟨some observer, none, rfl, rfl,
     .inl ⟨fun hd => hd.not_live hl, .refl rfl, .empty, .refl rfl, .refl rfl, .refl rfl⟩⟩
   obtain ⟨a, b, ha, hb, ho⟩ := ho
@@ -458,10 +467,10 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resLoan_future_lensRec
     (hD : D.WellFormed) (hw : source.WellFormedL D Δ.toBC)
     (hi : (Value.resLoan α promise current none future).WellFormedV D Δ.toBC)
     (hl : (Value.resLoan α promise current none future).AllValidLifetimes Γ.toLftCtx)
-    (h : SharedSubtypeMixed D Δ Γ G source (.resLoan α promise current none future)) :
-    ∃ f, InitialLoanPath Γ.toLftCtx source f ∧ SharedSubtypeMixed D Δ Γ G f future ∧
-      ∀ f', SharedSubtypeMixed D Δ Γ G f' future → SharedSubtypeMixed D Δ Γ G f f' →
-        SharedSubtypeMixed D Δ Γ G source (.resLoan α promise current none f') := by
+    (h : SharedSubtypeMixed D Δ Γ G .circ source (.resLoan α promise current none future)) :
+    ∃ f, InitialLoanPath Γ.toLftCtx source f ∧ SharedSubtypeMixed D Δ Γ G .circ f future ∧
+      ∀ f', SharedSubtypeMixed D Δ Γ G .circ f' future → SharedSubtypeMixed D Δ Γ G .circ f f' →
+        SharedSubtypeMixed D Δ Γ G .circ source (.resLoan α promise current none f') := by
   rcases α with _ | α | b
   · refine ⟨source, .refl rfl,
       .transRule h (SharedSubtypeMixed.of_bc ((InitialLoanPath.resLoan (α := none) (β := none)

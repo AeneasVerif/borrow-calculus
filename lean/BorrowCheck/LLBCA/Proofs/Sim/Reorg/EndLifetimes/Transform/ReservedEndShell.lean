@@ -57,7 +57,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     sourceWf := hs
     targetWf := ht
     subtypeBack := ?_
-    sharedView := hshared.sharedView
+    sharedView := fun hΓ hv hb => hshared.sharedView hΓ hv hb
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_

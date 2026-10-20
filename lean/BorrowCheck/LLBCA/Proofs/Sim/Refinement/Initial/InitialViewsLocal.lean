@@ -27,9 +27,9 @@ theorem InitialViews.hasType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
 
 /-- `InitialViews.hasType_exact` for the mixed typing. -/
 theorem InitialViews.hasTypeMixed_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Γ' : LftCtx} {G : Finset Lifetime} {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
-    (h : InitialViews D Δ Γ v w) (ht : HasTypeMixed D Δ Γ' G Α v τ) :
-    HasTypeMixed D Δ Γ' G Α w τ := by
+    {Γ' : LftCtx} {G : Finset Lifetime} {ε : Polarity} {Α : BC.LftSet} {v w : Value}
+    {τ : BC.Value} (h : InitialViews D Δ Γ v w) (ht : HasTypeMixed D Δ Γ' G ε Α v τ) :
+    HasTypeMixed D Δ Γ' G ε Α w τ := by
   simpa only [HasTypeMixed, h.toBC_eq] using ht
 
 /-- Structural forgettability is unchanged by initial-only preparation,

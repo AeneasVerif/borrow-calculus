@@ -18,7 +18,7 @@ private theorem subtypeSequence.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
   | nil => intro τ hτ; simp at hτ
   | cons τ₀ τs ih =>
       intro τ hτ
-      have hwf₀ : BC.Value.WellFormed D Δ.toBC τ₀ := hseq.1.wf_fwd hD hwf
+      have hwf₀ : BC.Value.WellFormed D Δ.toBC τ₀ := hseq.1.pkill.wf_fwd hD hwf
       rcases List.mem_cons.mp hτ with rfl | hmem
       · exact hwf₀
       · exact ih hseq.2 hwf₀ τ hmem
@@ -1281,7 +1281,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     have hparent : Subtype D Δ Γ Α Λ vi (.virtualMutLoan α α vi' τ_f ts) :=
       .virtualMutLoanRight rfl rfl hlive hsub hforget hbase hseq
     obtain ⟨w', hr', hc, hm'⟩ := ih hm hr hweak
-    have hbaseWf := hbase.wf_fwd hD hm'.root.layout.bcWf
+    have hbaseWf := hbase.pkill.wf_fwd hD hm'.root.layout.bcWf
     have hts := subtypeSequence.wellFormed hD hseq hbaseWf
     have hlast := BC.Value.WellFormed.latestFuture hbaseWf hts
     have hrel : ToLLBC D Δ (.virtualMutLoan α α vi' τ_f ts) w' := .virtualMutLoan rfl hr'

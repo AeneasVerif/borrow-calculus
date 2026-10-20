@@ -61,29 +61,10 @@ theorem reorganization_addConstraint_frameTransport
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hα : BC.LftLive Γ α) (hβ : BC.LftLive Γ β)
     (hfrozen : ∀ γ ∈ Γ.frozen, ∀ γ' ∈ Γ.frozen,
-      BC.LftLe (Γ.addConstraint ⟨α, β⟩) (some γ) (some γ') → BC.LftLe Γ (some γ) (some γ')) :
+      BC.LftLe (Γ.addConstraint ⟨α, β⟩) (some γ) (some γ') → BC.LftLe Γ (some γ) (some γ'))
+    (hgf : Γ.ghosts ⊆ Γ.frozen) :
     ReorgFrameResult D Δ Γ₀ Γ Ω (Γ.addConstraint ⟨α, β⟩) Ω.toBC := by
-  let Γ' := Γ.addConstraint ⟨α, β⟩
-  have hctx : BC.Ctx.Le Γ Γ' := BC.Ctx.Le.addConstraint ⟨α, β⟩
-  have hfrozenCtx : BC.Ctx.Le Γ.frozenOnly Γ'.frozenOnly := by
-    constructor
-    · intro c hc
-      obtain ⟨hs, hl, ho⟩ := BC.LftCtx.mem_constraints_frozenOnly.mp hc
-      exact .assum (BC.LftCtx.mem_constraints_frozenOnly.mpr ⟨hs, hl, hctx.lftLe ho⟩)
-    · intro γ hn
-      exact .mem hn
-  have hdead : ∀ γ, BC.LftDead Γ' γ → BC.LftDead Γ γ := by
-    intro γ hd
-    cases hd with
-    | empty => exact .empty
-    | mem hn => exact .mem hn
-  have hi : Env.SimInvariant D Δ Γ' [] Ω :=
-    hinv.mono hctx (hctx.killSet Γ.ghosts) (fun _ hf => hf) (fun _ hd => hdead _ hd) (fun _ hl => hl)
-      (fun ht => BC.Value.AllFrozen.mono (Γ := Γ) (fun _ hf => hf)
-        (hinv.core.wellFormedAndLive.tyVarsWf.frozen ht))
-      (fun hc => by
-        obtain ⟨τ, ht, hf⟩ := hinv.core.wellFormedAndLive.tyVarsWf.forget hc
-        exact ⟨τ, ht, hf.mono hfrozenCtx⟩)
+  have hi : Env.SimInvariant D Δ (Γ.addConstraint ⟨α, β⟩) [] Ω := hinv.addConstraint hα hβ hfrozen hgf
   exact ⟨Ω, Reorg.single (.addConstraint hα hβ hfrozen rfl rfl), hi,
     ⟨id, Function.injective_id, Env.toBCWithSymbols_id _⟩, hvars, FrameTransport.refl _⟩
 

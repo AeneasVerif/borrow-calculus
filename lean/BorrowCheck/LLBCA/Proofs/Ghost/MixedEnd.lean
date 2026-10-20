@@ -12,6 +12,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedMeta
+public import BorrowCheck.Tactics.PolarityCirc
 public import BorrowCheck.BC.Proofs.StrongEnd.Transport
 public import BorrowCheck.BC.Proofs.StrongEnd.SubstDecl
 public import BorrowCheck.BC.Proofs.Reorganization
@@ -119,68 +120,72 @@ set_option maxHeartbeats 1000000 in
 /-- **`⊢_G ≤&` under lifetime ending.** -/
 theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx} :
     ∀ {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {v w : Value},
-      LLBCA.SharedSubtypeMixed D Δ Γ G v w →
+      LLBCA.SharedSubtypeMixed D Δ Γ G .circ v w →
       v.WellFormedL D Δ.toBC → w.WellFormedL D Δ.toBC → v.ClosedIn [] → w.ClosedIn [] →
       ∀ {Ξ : LftCtx} {Γ' : LLBCA.LftCtx} {G' : Finset Lifetime} {τ'₀ τ'₁ : Value},
         EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ →
         EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ →
         v.EndLifetimes D Ξ τ'₀ → w.EndLifetimes D Ξ τ'₁ →
-        LLBCA.SharedSubtypeMixed D Δ Γ' G' τ'₀ τ'₁ := by
+        LLBCA.SharedSubtypeMixed D Δ Γ' G' .circ τ'₀ τ'₁ := by
   intro Γ G v w h
   refine @LLBCA.SharedSubtypeMixed.rec D Δ
-    (motive_1 := fun Γ G v w _ => v.WellFormedL D Δ.toBC → w.WellFormedL D Δ.toBC →
+    (motive_1 := fun Γ G ε v w _ => ε = .circ → v.WellFormedL D Δ.toBC → w.WellFormedL D Δ.toBC →
       v.ClosedIn [] → w.ClosedIn [] →
       ∀ {Ξ : LftCtx} {Γ' : LLBCA.LftCtx} {G' : Finset Lifetime} {τ'₀ τ'₁ : Value},
         EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ →
         EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ →
         v.EndLifetimes D Ξ τ'₀ → w.EndLifetimes D Ξ τ'₁ →
-        LLBCA.SharedSubtypeMixed D Δ Γ' G' τ'₀ τ'₁)
-    (motive_2 := fun Γ G p v w _ => v.WellFormedL D Δ.toBC → w.WellFormedL D Δ.toBC →
+        LLBCA.SharedSubtypeMixed D Δ Γ' G' .circ τ'₀ τ'₁)
+    (motive_2 := fun Γ G ε p v w _ => ε = .circ → v.WellFormedL D Δ.toBC → w.WellFormedL D Δ.toBC →
       v.ClosedIn [] → w.ClosedIn [] →
       ∀ {Ξ : LftCtx} {Γ' : LLBCA.LftCtx} {G' : Finset Lifetime} {τ'₀ τ'₁ : Value},
         EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ →
         EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ →
         v.EndLifetimes D Ξ τ'₀ → w.EndLifetimes D Ξ τ'₁ →
-        LLBCA.SharedSubtypeMixedV D Δ Γ' G' p τ'₀ τ'₁)
+        LLBCA.SharedSubtypeMixedV D Δ Γ' G' .circ p τ'₀ τ'₁)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
     ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?bot
     ?mutLoanDeadLeft ?shrLoanLeft ?mutLoanRight ?shrLoanRight ?tuple ?adt ?cons ?consAdt
-    ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
-    ?invariant _ _ _ _ h
+    ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
+    ?invariant _ _ _ _ _ h rfl
   case transRule =>
-    intro Γ G v₀ v₁ v₂ h₀₁ _ ih₀ ih₁ hw₀ hw₂ hc₀ hc₂ Ξ Γ' G' τ'₀ τ'₂ hctx hleaf e₀ e₂
+    pn_circ_intros; rename_i Γ G v₀ v₁ v₂ h₀₁ _ ih₀ ih₁ hw₀ hw₂ hc₀ hc₂ Ξ Γ' G' τ'₀ τ'₂ hctx hleaf e₀ e₂
     have hc₁ : v₁.ClosedIn [] := (h₀₁.closed_iff hD).mp hc₀
     have hw₁ := (h₀₁.wellFormedL_iff hD hc₀).mp hw₀
     obtain ⟨m, hm⟩ := Value.exists_endLifetimes (D := D) Ξ _ (Value.ClosedIn.toLCv hc₁)
     exact .transRule (ih₀ hw₀ hw₁ hc₀ hc₁ hctx hleaf e₀ hm) (ih₁ hw₁ hw₂ hc₁ hc₂ hctx hleaf hm e₂)
   case fnPtr =>
-    intro Γ G τ_fn τ'_fn n C C' τs τs' τ τ' he₀ he₁ hfn hw₀ hw₁ hc₀ hc₁ Ξ Γ' G' σ₀ σ₁ hctx hleaf
+    pn_circ_intros; rename_i Γ G τ_fn τ'_fn n C C' τs τs' τ τ' he₀ he₁ hfn hw₀ hw₁ hc₀ hc₁ Ξ Γ' G' σ₀ σ₁ hctx hleaf
       e₀ e₁
     subst he₀ he₁
     obtain ⟨C₀, τe₀, τ₀, rfl, -⟩ := e₀.fnPtr_inv
     obtain ⟨C₁, τe₁, τ₁, rfl, -⟩ := e₁.fnPtr_inv
-    exact .fnPtr rfl rfl (hfn.endLifetimesRec hD hleaf hw₀ e₀ e₁ hc₀ hc₁)
+    exact .fnPtr rfl rfl rfl (hfn.endLifetimesRec hD hleaf hw₀ e₀ e₁ hc₀ hc₁)
   case literalValue =>
-      intros; rename_i he₀ he₁ hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       have ho₀ := h₀.lit_inv
       have ho₁ := h₁.lit_inv
       rw [ho₀, ho₁]
       exact .literalValue rfl rfl
+  case fnPtrPos => pn_circ_absurd
+  case fnPtrLink => pn_circ_absurd
+  case fnPtrNegKill => pn_circ_absurd
+  case fnPtrNegLocal => pn_circ_absurd
   case symbolicElim =>
-      intros; rename_i he₀ he₁ hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       rw [MixedEndAux.Value.EndLifetimes.symbolic_inv h₀, h₁.lit_inv]
       exact .symbolicElim rfl rfl
   case symbolicSubtype =>
-      intros; rename_i he₀ he₁ hs ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hs ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       rw [MixedEndAux.Value.EndLifetimes.symbolic_inv h₀, MixedEndAux.Value.EndLifetimes.symbolic_inv h₁]
       exact .symbolicSubtype rfl rfl
         (ih (by simp) (by simp) (by simp [Value.ClosedIn]) (by simp [Value.ClosedIn]) hctx hleaf (.lit rfl rfl)
           (.lit rfl rfl))
   case ifThenElse =>
-      intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       obtain ⟨a₀, a₁, ho₀, ha₀, ha₁⟩ := MixedEndAux.Value.EndLifetimes.ifThenElse_inv h₀
       obtain ⟨b₀, b₁, ho₁, hb₀, hb₁⟩ := MixedEndAux.Value.EndLifetimes.ifThenElse_inv h₁
@@ -189,7 +194,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
       exact .ifThenElse rfl rfl (ih₀ hr.2.1 (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf ha₀ hb₀)
         (ih₁ hr.2.2 (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf ha₁ hb₁)
   case resLoan =>
-      intros; rename_i he₀ he₁ hα hβ hpc hc hf ihc ihf hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hα hβ hpc hc hf ihc ihf hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       obtain ⟨ap, ac, af, ho₀, hep₀, hec₀, hef₀⟩ := MixedEndAux.Value.EndLifetimes.resLoan_inv h₀
       obtain ⟨bp, bc, bf, ho₁, hep₁, hec₁, hef₁⟩ := MixedEndAux.Value.EndLifetimes.resLoan_inv h₁
@@ -200,7 +205,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
         (ihc hr.2.2.2.1 (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf hec₀ hec₁)
         (ihf hr.2.2.2.2 (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf hef₀ hef₁)
   case resBorrow =>
-      intros; rename_i he₀ he₁ hα hβ hp hf ihp ihf hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hα hβ hp hf ihp ihf hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       obtain ⟨ap, af, ho₀, hep₀, hef₀⟩ := MixedEndAux.Value.EndLifetimes.resBorrow_inv h₀
       obtain ⟨bp, bf, ho₁, hep₁, hef₁⟩ := MixedEndAux.Value.EndLifetimes.resBorrow_inv h₁
@@ -210,7 +215,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
         (ihp hr.2.1 (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf hep₀ hep₁)
         (ihf ((hf.wellFormedL_iff hD).mpr hr.2.2) (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf hef₁ hef₀)
   case resLoanActivate =>
-      intros; rename_i he₀ he₁ hd hpc hcf hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hd hpc hcf hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       obtain ⟨ap, ac, af, ho₀, hep₀, hec₀, hef₀⟩ := MixedEndAux.Value.EndLifetimes.resLoan_inv h₀
       obtain ⟨bf, ho₁, hef₁⟩ := h₁.mutLoan_inv
@@ -221,7 +226,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
         (hcf.endLifetimesRec hD hr.2.2.2.1 hec₀ hef₀))
         (.mutLoan rfl rfl (.refl rfl) (LLBCA.SharedSubtypeMixed.of_bc (BC.Value.EndLifetimes.relatedRec hD hef₀ hr.2.2.2.2 (by lcv_close) hef₁).2.2.1))
   case resBorrowActivate =>
-      intros; rename_i he₀ he₁ hd hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hd hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       obtain ⟨ap, af, ho₀, hep₀, hef₀⟩ := MixedEndAux.Value.EndLifetimes.resBorrow_inv h₀
       obtain ⟨bf, bp, ho₁, hef₁, hep₁⟩ := h₁.mutBorrow_inv
@@ -232,7 +237,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
           (LLBCA.SharedSubtypeMixed.of_bc (BC.Value.EndLifetimes.relatedRec hD hef₀ hr.2.2 (by lcv_close) hef₁).2.2.2)
           (LLBCA.SharedSubtypeMixed.of_bc (BC.Value.EndLifetimes.relatedRec hD hep₀ hr.2.1 (by lcv_close) hep₁).2.2.1))
   case resLoanDeadRight =>
-      intros; rename_i he₀ he₁ hd hpc hcf hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hd hpc hcf hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       obtain ⟨af, ho₀, hef₀⟩ := h₀.mutLoan_inv
       obtain ⟨bp, bc, bf, ho₁, hep₁, hec₁, hef₁⟩ := MixedEndAux.Value.EndLifetimes.resLoan_inv h₁
@@ -245,7 +250,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
         (.resLoanDeadRight rfl rfl (hctx.lftDead hd)
           (hpc.endLifetimesRec hD hwp hep₁ hec₁) (hcf.endLifetimesRec hD hwc hec₁ hef₁))
   case resBorrowRight =>
-      intros; rename_i he₀ he₁ hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       obtain ⟨af, ap, ho₀, hef₀, hep₀⟩ := h₀.mutBorrow_inv
       obtain ⟨bp, bf, ho₁, hep₁, hef₁⟩ := MixedEndAux.Value.EndLifetimes.resBorrow_inv h₁
@@ -257,13 +262,13 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
           (LLBCA.SharedSubtypeMixed.of_bc (BC.Value.EndLifetimes.relatedRec hD hep₀ hr.2.2 (by lcv_close) hep₁).2.2.1))
         (.resBorrowRight rfl rfl)
   case refl =>
-      intros; rename_i heq hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i heq hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst heq
       -- `End-Bottom` is non-deterministic, so the two endings need not be
       -- equal; they are however related by shared subtyping
       exact (LLBCA.SharedSubtypeMixed.of_bc (BC.Value.EndLifetimes.relatedRec hD h₀ hw (by lcv_close) h₁).2.2.1)
   case mutBorrow =>
-      intros; rename_i he₀ he₁ hle hp hinner ihp ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hle hp hinner ihp ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
       obtain ⟨a_p, a_c, hout₀, ha_p, ha_c⟩ :=
@@ -277,7 +282,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
         (ihp ((hp.wellFormedL_iff hD).mpr hwb.2.1) (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf hb_p ha_p)
         (ih hwb.2.2 (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf ha_c hb_c)
   case shrBorrow =>
-      intros; rename_i he₀ he₁ hle hinner ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hle hinner ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
       obtain ⟨a, hout₀, ha⟩ :=
@@ -289,7 +294,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
       exact .shrBorrow rfl rfl (hctx.lftLe hle)
         (ih (Value.WellFormedL.shrBorrow_iff.mp hw) (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf ha hb)
   case mutLoan =>
-      intros; rename_i he₀ he₁ hle hinner ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hle hinner ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
       obtain ⟨a, hout₀, ha⟩ :=
@@ -301,7 +306,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
       exact .mutLoan rfl rfl (hctx.lftLe hle)
         (ih (Value.WellFormedL.mutLoan_iff.mp hw) (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf ha hb)
   case shrLoan =>
-      intros; rename_i he₀ he₁ hinner ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hinner ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
       obtain ⟨a, hout₀, ha⟩ :=
@@ -313,7 +318,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
       exact .shrLoan rfl rfl (ih (Value.WellFormedL.shrLoan_iff.mp hw) (by wfr_close)
         (by lcv_close) (by lcv_close) hctx hleaf ha hb)
   case box =>
-      intros; rename_i he₀ he₁ hinner ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hinner ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
       cases h₀ with
@@ -329,7 +334,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
         | _ => simp only [reduceCtorEq] at *
       | _ => simp only [reduceCtorEq] at *
   case tuple =>
-      intros; rename_i τs τs' he₀ he₁ hlen hsubs ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i τs τs' he₀ he₁ hlen hsubs ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
       cases h₀ with
@@ -350,7 +355,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
         | _ => simp only [reduceCtorEq] at *
       | _ => simp only [reduceCtorEq] at *
   case bot =>
-      intros; rename_i he₀ he₁ hc hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hc hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
       cases h₁ with
@@ -363,7 +368,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
             (hc.trans hcb))
       | _ => simp only [reduceCtorEq] at *
   case mutLoanDeadLeft =>
-      intros; rename_i he₀ he₁ hdead hinner ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hdead hinner ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
       obtain ⟨a, hout₀, ha⟩ :=
@@ -373,7 +378,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
         (hctx.lftDead hdead) (ih (Value.WellFormedL.mutLoan_iff.mp hw) (by wfr_close)
           (by lcv_close) (by lcv_close) hctx hleaf ha h₁)
   case shrLoanLeft =>
-      intros; rename_i he₀ he₁ hinner ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hinner ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
       obtain ⟨a, hout₀, ha⟩ :=
@@ -384,7 +389,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
       · rfl
       · exact ih (Value.WellFormedL.shrLoan_iff.mp hw) (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf ha h₁
   case mutLoanRight =>
-      intros; rename_i v₀ v₁ α τ τ' he₀ he₁ hinner ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i v₀ v₁ α τ τ' he₀ he₁ hinner ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
       obtain ⟨b, hout₁, hb⟩ :=
@@ -396,7 +401,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
       · exact ih (Γ' := Γ'.kill (LftCtx.endLft Ξ α)) hw (by wfr_close) (by lcv_close)
           (by lcv_close) (hctx.kill α) (leafKill hleaf α) h₀ hb
   case shrLoanRight =>
-      intros; rename_i he₀ he₁ hinner ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hinner ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
       obtain ⟨b, hout₁, hb⟩ :=
@@ -404,7 +409,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
       rw [hout₁]
       exact .shrLoanRight rfl rfl (ih hw (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf h₀ hb)
   case adt =>
-      intros
+      pn_circ_intros
       rename_i he₀ he₁ hd hlenα hlenτ hlfts hargs ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
@@ -424,7 +429,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
           (by lcv_close) (by lcv_close) hctx hleaf
           (hend₀ j (by omega)) (hend₁ j (by omega))
   case cons =>
-      intros; rename_i he₀ he₁ hlenτ hcompat hlenυ hfields ihυ hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hlenτ hcompat hlenυ hfields ihυ hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
       obtain ⟨τe₀, υe₀, hout₀, hlenτ₀, hlenυ₀, hendτ₀, hendυ₀⟩ :=
@@ -443,7 +448,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
           (by lcv_close) (by lcv_close) hctx hleaf
           (hendυ₀ k (by omega)) (hendυ₁ k (by omega))
   case consAdt =>
-      intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hf hlenυ hfields ihυ hw hwT hlS
+      pn_circ_intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hf hlenυ hfields ihυ hw hwT hlS
         hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       -- The declared field types are instantiated at the *current* arguments,
       -- and `TypeDecl.fieldTypes_endLifetimes` says instantiation commutes
@@ -498,7 +503,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
           (by lcv_close) (fieldTypes_LC_of hD hd hlT hwT hf k (by omega)) hctx hleaf
           (hendυ₀ k (by omega)) (hendf k (by omega))
   case adtStruct =>
-      intros; rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hf hlenυ hfields ihυ hw hwT hlS
+      pn_circ_intros; rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hf hlenυ hfields ihυ hw hwT hlS
         hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
@@ -545,96 +550,96 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
           (fieldTypes_LC_of hD hd hlS hw hf k (by omega)) (by lcv_close) hctx hleaf
           (hendf k (by omega)) (hendυ₁ k (by omega))
   case covariant =>
-      intros; rename_i _ ih hwv hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx' hleaf hs₀ hs₁
+      pn_circ_intros; rename_i _ ih hwv hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx' hleaf hs₀ hs₁
       exact .covariant (ih hwv (by wfr_close) (by lcv_close) (by lcv_close) hctx' hleaf hs₀ hs₁)
   case contravariant =>
-      intros; rename_i hs ih hwv hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx' hleaf hs₀ hs₁
+      pn_circ_intros; rename_i hs ih hwv hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx' hleaf hs₀ hs₁
       exact .contravariant (ih ((hs.wellFormedL_iff hD).mpr hwv) (by wfr_close) (by lcv_close)
         (by lcv_close) hctx' hleaf hs₁ hs₀)
   case invariant =>
-      intros; rename_i hs _ ih ih' hwv hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx' hleaf hs₀ hs₁
+      pn_circ_intros; rename_i hs _ ih ih' hwv hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx' hleaf hs₀ hs₁
       exact .invariant (ih hwv (by wfr_close) (by lcv_close) (by lcv_close) hctx' hleaf hs₀ hs₁)
         (ih' ((hs.wellFormedL_iff hD).mp hwv) (by wfr_close) (by lcv_close) (by lcv_close) hctx' hleaf hs₁ hs₀)
 set_option maxHeartbeats 1000000 in
 /-- **`⊢_G ≤` and `⊢_G^inside ≤ ⊥` under lifetime ending** (proven together). -/
 private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx} :
-    (∀ {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {Α : LftSet} {v w : Value},
-      LLBCA.SubtypeMixed D Δ Γ G Α v w → v.WellFormedL D Δ.toBC → w.WellFormedL D Δ.toBC →
+    (∀ {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} {Α : LftSet} {v w : Value},
+      LLBCA.SubtypeMixed D Δ Γ G ε Α v w → ε = .circ → v.WellFormedL D Δ.toBC → w.WellFormedL D Δ.toBC →
       v.ClosedIn [] → w.ClosedIn [] →
       ∀ {Ξ : LftCtx} {Γ' : LLBCA.LftCtx} {G' : Finset Lifetime} {σ₀ σ₁ : Value},
         EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ →
         EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ →
         v.EndLifetimes D Ξ σ₀ → w.EndLifetimes D Ξ σ₁ →
-        LLBCA.SubtypeMixed D Δ Γ' G' (Α.image (LftCtx.endLft Ξ)) σ₀ σ₁) ∧
-    (∀ {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {Α : LftSet} {inside : Bool} {v : Value},
-      LLBCA.ForgettableMixed D Δ Γ G Α inside v → v.WellFormedL D Δ.toBC → v.ClosedIn [] →
+        LLBCA.SubtypeMixed D Δ Γ' G' .circ (Α.image (LftCtx.endLft Ξ)) σ₀ σ₁) ∧
+    (∀ {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} {Α : LftSet} {inside : Bool} {v : Value},
+      LLBCA.ForgettableMixed D Δ Γ G ε Α inside v → ε = .circ → v.WellFormedL D Δ.toBC → v.ClosedIn [] →
       ∀ {Ξ : LftCtx} {Γ' : LLBCA.LftCtx} {G' : Finset Lifetime} {σ : Value},
         EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ →
         EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ →
         v.EndLifetimes D Ξ σ →
-        LLBCA.ForgettableMixed D Δ Γ' G' (Α.image (LftCtx.endLft Ξ)) inside σ) := by
+        LLBCA.ForgettableMixed D Δ Γ' G' .circ (Α.image (LftCtx.endLft Ξ)) inside σ) := by
   refine ⟨@LLBCA.SubtypeMixed.rec D Δ
-    (motive_1 := fun Γ G Α v w _ => v.WellFormedL D Δ.toBC → w.WellFormedL D Δ.toBC →
+    (motive_1 := fun Γ G ε Α v w _ => ε = .circ → v.WellFormedL D Δ.toBC → w.WellFormedL D Δ.toBC →
       v.ClosedIn [] → w.ClosedIn [] →
       ∀ {Ξ : LftCtx} {Γ' : LLBCA.LftCtx} {G' : Finset Lifetime} {σ₀ σ₁ : Value},
         EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ →
         EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ →
         v.EndLifetimes D Ξ σ₀ → w.EndLifetimes D Ξ σ₁ →
-        LLBCA.SubtypeMixed D Δ Γ' G' (Α.image (LftCtx.endLft Ξ)) σ₀ σ₁)
-    (motive_2 := fun Γ G p v w _ => v.WellFormedL D Δ.toBC → w.WellFormedL D Δ.toBC →
+        LLBCA.SubtypeMixed D Δ Γ' G' .circ (Α.image (LftCtx.endLft Ξ)) σ₀ σ₁)
+    (motive_2 := fun Γ G ε p v w _ => ε = .circ → v.WellFormedL D Δ.toBC → w.WellFormedL D Δ.toBC →
       v.ClosedIn [] → w.ClosedIn [] →
       ∀ {Ξ : LftCtx} {Γ' : LLBCA.LftCtx} {G' : Finset Lifetime} {σ₀ σ₁ : Value},
         EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ →
         EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ →
         v.EndLifetimes D Ξ σ₀ → w.EndLifetimes D Ξ σ₁ →
-        LLBCA.SubtypeMixedV D Δ Γ' G' p σ₀ σ₁)
-    (motive_3 := fun Γ G Α inside v _ => v.WellFormedL D Δ.toBC → v.ClosedIn [] →
+        LLBCA.SubtypeMixedV D Δ Γ' G' .circ p σ₀ σ₁)
+    (motive_3 := fun Γ G ε Α inside v _ => ε = .circ → v.WellFormedL D Δ.toBC → v.ClosedIn [] →
       ∀ {Ξ : LftCtx} {Γ' : LLBCA.LftCtx} {G' : Finset Lifetime} {σ : Value},
         EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ →
         EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ →
         v.EndLifetimes D Ξ σ →
-        LLBCA.ForgettableMixed D Δ Γ' G' (Α.image (LftCtx.endLft Ξ)) inside σ)
+        LLBCA.ForgettableMixed D Δ Γ' G' .circ (Α.image (LftCtx.endLft Ξ)) inside σ)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?resBorrow ?resBorrowActivate
     ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoan ?shrLoanSubsumed ?box
     ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?tuple ?adt
-    ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+    ?cons ?consAdt ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
     ?contravariant ?invariant ?fVar ?fBox ?fLit ?fShrBorrow ?fBot ?fFnPtr ?fTuple ?fMutLoan
     ?fShrLoan ?fMutBorrow ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fSymbolic ?fIfThenElse,
     @LLBCA.ForgettableMixed.rec D Δ
-    (motive_1 := fun Γ G Α v w _ => v.WellFormedL D Δ.toBC → w.WellFormedL D Δ.toBC →
+    (motive_1 := fun Γ G ε Α v w _ => ε = .circ → v.WellFormedL D Δ.toBC → w.WellFormedL D Δ.toBC →
       v.ClosedIn [] → w.ClosedIn [] →
       ∀ {Ξ : LftCtx} {Γ' : LLBCA.LftCtx} {G' : Finset Lifetime} {σ₀ σ₁ : Value},
         EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ →
         EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ →
         v.EndLifetimes D Ξ σ₀ → w.EndLifetimes D Ξ σ₁ →
-        LLBCA.SubtypeMixed D Δ Γ' G' (Α.image (LftCtx.endLft Ξ)) σ₀ σ₁)
-    (motive_2 := fun Γ G p v w _ => v.WellFormedL D Δ.toBC → w.WellFormedL D Δ.toBC →
+        LLBCA.SubtypeMixed D Δ Γ' G' .circ (Α.image (LftCtx.endLft Ξ)) σ₀ σ₁)
+    (motive_2 := fun Γ G ε p v w _ => ε = .circ → v.WellFormedL D Δ.toBC → w.WellFormedL D Δ.toBC →
       v.ClosedIn [] → w.ClosedIn [] →
       ∀ {Ξ : LftCtx} {Γ' : LLBCA.LftCtx} {G' : Finset Lifetime} {σ₀ σ₁ : Value},
         EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ →
         EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ →
         v.EndLifetimes D Ξ σ₀ → w.EndLifetimes D Ξ σ₁ →
-        LLBCA.SubtypeMixedV D Δ Γ' G' p σ₀ σ₁)
-    (motive_3 := fun Γ G Α inside v _ => v.WellFormedL D Δ.toBC → v.ClosedIn [] →
+        LLBCA.SubtypeMixedV D Δ Γ' G' .circ p σ₀ σ₁)
+    (motive_3 := fun Γ G ε Α inside v _ => ε = .circ → v.WellFormedL D Δ.toBC → v.ClosedIn [] →
       ∀ {Ξ : LftCtx} {Γ' : LLBCA.LftCtx} {G' : Finset Lifetime} {σ : Value},
         EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ →
         EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ →
         v.EndLifetimes D Ξ σ →
-        LLBCA.ForgettableMixed D Δ Γ' G' (Α.image (LftCtx.endLft Ξ)) inside σ)
+        LLBCA.ForgettableMixed D Δ Γ' G' .circ (Α.image (LftCtx.endLft Ξ)) inside σ)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?resBorrow ?resBorrowActivate
     ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoan ?shrLoanSubsumed ?box
     ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?tuple ?adt
-    ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+    ?cons ?consAdt ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
     ?contravariant ?invariant ?fVar ?fBox ?fLit ?fShrBorrow ?fBot ?fFnPtr ?fTuple ?fMutLoan
     ?fShrLoan ?fMutBorrow ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fSymbolic ?fIfThenElse⟩
   case transRule =>
-    intro Γ G Α v₀ v₁ v₂ h₀₁ _ ih₀ ih₁ hw₀ hw₂ hc₀ hc₂ Ξ Γ' G' σ₀ σ₂ hctx hleaf e₀ e₂
+    pn_circ_intros; rename_i Γ G Α v₀ v₁ v₂ h₀₁ _ ih₀ ih₁ hw₀ hw₂ hc₀ hc₂ Ξ Γ' G' σ₀ σ₂ hctx hleaf e₀ e₂
     have hc₁ : v₁.ClosedIn [] := (h₀₁.closed_iff hD).mp hc₀
     have hw₁ := (h₀₁.wellFormedL_iff hD hc₀).mp hw₀
     obtain ⟨m, hm⟩ := Value.exists_endLifetimes (D := D) Ξ _ (Value.ClosedIn.toLCv hc₁)
     exact .transRule (ih₀ hw₀ hw₁ hc₀ hc₁ hctx hleaf e₀ hm) (ih₁ hw₁ hw₂ hc₁ hc₂ hctx hleaf hm e₂)
   case shrBorrow =>
-    intro Γ G Α v₀ v₁ α β τ τ' he₀ he₁ hle hs hw hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx hleaf h₀ h₁
+    pn_circ_intros; rename_i Γ G Α v₀ v₁ α β τ τ' he₀ he₁ hle hs hw hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx hleaf h₀ h₁
     subst he₀ he₁
     obtain ⟨a, hout₀, ha⟩ := Value.EndLifetimes.shrBorrow_inv h₀
     obtain ⟨b, hout₁, hb⟩ := Value.EndLifetimes.shrBorrow_inv h₁
@@ -643,31 +648,35 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
       (sharedMixed_endTransport hD hs (Value.WellFormedL.shrBorrow_iff.mp hw) (by wfr_close)
         (by lcv_close) (by lcv_close) hctx hleaf ha hb)
   case fnPtr =>
-    intro Γ G Α τ_fn τ'_fn n C C' τs τs' τ τ' he₀ he₁ hfn hw₀ hw₁ hc₀ hc₁ Ξ Γ' G' σ₀ σ₁ hctx
+    pn_circ_intros; rename_i Γ G Α τ_fn τ'_fn n C C' τs τs' τ τ' he₀ he₁ hfn hw₀ hw₁ hc₀ hc₁ Ξ Γ' G' σ₀ σ₁ hctx
       hleaf e₀ e₁
     subst he₀ he₁
     obtain ⟨C₀, τe₀, τ₀, rfl, -⟩ := e₀.fnPtr_inv
     obtain ⟨C₁, τe₁, τ₁, rfl, -⟩ := e₁.fnPtr_inv
-    exact .fnPtr rfl rfl (hfn.endLifetimesCtx_imageRec hD hleaf hw₀ e₀ e₁ hc₀ hc₁)
+    exact .fnPtr rfl rfl rfl (hfn.endLifetimesCtx_imageRec hD hleaf hw₀ e₀ e₁ hc₀ hc₁)
   case literalValue =>
-      intros; rename_i he₀ he₁ hw hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hw hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       rw [h₀.lit_inv, h₁.lit_inv]
       exact .literalValue rfl rfl
+  case fnPtrPos => pn_circ_absurd
+  case fnPtrLink => pn_circ_absurd
+  case fnPtrNegKill => pn_circ_absurd
+  case fnPtrNegLocal => pn_circ_absurd
   case symbolicElim =>
-      intros; rename_i he₀ he₁ hw hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hw hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       rw [MixedEndAux.Value.EndLifetimes.symbolic_inv h₀, h₁.lit_inv]
       exact .symbolicElim rfl rfl
   case symbolicSubtype =>
-      intros; rename_i he₀ he₁ hs ih hw hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hs ih hw hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       rw [MixedEndAux.Value.EndLifetimes.symbolic_inv h₀, MixedEndAux.Value.EndLifetimes.symbolic_inv h₁]
       exact .symbolicSubtype rfl rfl
         (ih (by simp) (by simp) (by simp [Value.ClosedIn]) (by simp [Value.ClosedIn]) hctx hleaf (.lit rfl rfl)
           (.lit rfl rfl))
   case ifThenElse =>
-      intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ hw hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hs₀ hs₁ ih₀ ih₁ hw hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       obtain ⟨a₀, a₁, ho₀, ha₀, ha₁⟩ := MixedEndAux.Value.EndLifetimes.ifThenElse_inv h₀
       obtain ⟨b₀, b₁, ho₁, hb₀, hb₁⟩ := MixedEndAux.Value.EndLifetimes.ifThenElse_inv h₁
@@ -676,7 +685,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
       exact .ifThenElse rfl rfl (ih₀ hr.2.1 (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf ha₀ hb₀)
         (ih₁ hr.2.2 (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf ha₁ hb₁)
   case resLoan =>
-      intros; rename_i he₀ he₁ hα hβ hp hc hf ihp ihc ihf hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hα hβ hp hc hf ihp ihc ihf hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       obtain ⟨ap, ac, af, ho₀, hep₀, hec₀, hef₀⟩ := MixedEndAux.Value.EndLifetimes.resLoan_inv h₀
       obtain ⟨bp, bc, bf, ho₁, hep₁, hec₁, hef₁⟩ := MixedEndAux.Value.EndLifetimes.resLoan_inv h₁
@@ -690,7 +699,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
         (hsc.change_alpha hctx.filterLe)
         (ihf hr.2.2.2.2 (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf hef₀ hef₁)
   case resBorrow =>
-      intros; rename_i he₀ he₁ hα hβ hp hf ihp ihf hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hα hβ hp hf ihp ihf hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       obtain ⟨ap, af, ho₀, hep₀, hef₀⟩ := MixedEndAux.Value.EndLifetimes.resBorrow_inv h₀
       obtain ⟨bp, bf, ho₁, hep₁, hef₁⟩ := MixedEndAux.Value.EndLifetimes.resBorrow_inv h₁
@@ -702,7 +711,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
       exact .resBorrow rfl rfl (hctx.lftLe hα) (hctx.lftLe hβ)
         (hsp.change_alpha hctx.filterLe) hsf
   case resLoanActivate =>
-      intros; rename_i he₀ he₁ hd hcf _ ihg hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hd hcf _ ihg hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       obtain ⟨ap, ac, af, ho₀, hep₀, hec₀, hef₀⟩ := MixedEndAux.Value.EndLifetimes.resLoan_inv h₀
       obtain ⟨bf, ho₁, hef₁⟩ := h₁.mutLoan_inv
@@ -716,7 +725,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
         (hcf.endLifetimesRec hD hr.2.2.2.1 hec₀ hef₀) hfg)
         (.mutLoan rfl rfl (.refl rfl) (LLBCA.SubtypeMixed.of_bc (BC.Value.EndLifetimes.relatedRec hD hef₀ hr.2.2.2.2 (by lcv_close) hef₁).1.of_empty_alpha))
   case resBorrowActivate =>
-      intros; rename_i he₀ he₁ hd hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hd hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       obtain ⟨ap, af, ho₀, hep₀, hef₀⟩ := MixedEndAux.Value.EndLifetimes.resBorrow_inv h₀
       obtain ⟨bf, bp, ho₁, hef₁, hep₁⟩ := h₁.mutBorrow_inv
@@ -727,7 +736,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
           (LLBCA.SubtypeMixed.of_bc (BC.Value.EndLifetimes.relatedRec hD hef₀ hr.2.2 (by lcv_close) hef₁).2.1)
           (LLBCA.SubtypeMixed.of_bc (BC.Value.EndLifetimes.relatedRec hD hep₀ hr.2.1 (by lcv_close) hep₁).1.of_empty_alpha))
   case resLoanDeadRight =>
-      intros; rename_i he₀ he₁ hd hpc hcf hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hd hpc hcf hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       obtain ⟨af, ho₀, hef₀⟩ := h₀.mutLoan_inv
       obtain ⟨bp, bc, bf, ho₁, hep₁, hec₁, hef₁⟩ := MixedEndAux.Value.EndLifetimes.resLoan_inv h₁
@@ -740,7 +749,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
         (.resLoanDeadRight rfl rfl (hctx.lftDead hd)
           (hpc.endLifetimesRec hD hwp hep₁ hec₁) (hcf.endLifetimesRec hD hwc hec₁ hef₁))
   case resBorrowRight =>
-      intros; rename_i he₀ he₁ hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
+      pn_circ_intros; rename_i he₀ he₁ hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀; subst he₁
       obtain ⟨af, ap, ho₀, hef₀, hep₀⟩ := h₀.mutBorrow_inv
       obtain ⟨bp, bf, ho₁, hep₁, hef₁⟩ := MixedEndAux.Value.EndLifetimes.resBorrow_inv h₁
@@ -752,14 +761,14 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
           (LLBCA.SubtypeMixed.of_bc (BC.Value.EndLifetimes.relatedRec hD hep₀ hr.2.2 (by lcv_close) hep₁).1.of_empty_alpha))
         (.resBorrowRight rfl rfl)
   case refl =>
-      intros
+      pn_circ_intros
       rename_i he₀ hw hwT hlS hlT Ξ _ _ _ _ _ _ h₀ h₁
       subst he₀
       -- `End-Bottom` is non-deterministic, so the two endings need not be
       -- equal; they are however related by subtyping
       exact (LLBCA.SubtypeMixed.of_bc (BC.Value.EndLifetimes.relatedRec hD h₀ hw (by lcv_close) h₁).1.of_empty_alpha)
   case mutBorrow =>
-      intros
+      pn_circ_intros
       rename_i he₀ he₁ hle hp hc ihp ihc hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
@@ -777,7 +786,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
       rw [Finset.image_empty] at hsp
       exact .mutBorrow rfl rfl (hctx.lftLe hle) hsp (hsc.change_alpha hctx.filterLe)
   case mutLoan =>
-      intros
+      pn_circ_intros
       rename_i he₀ he₁ hle hinner ih hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
@@ -789,7 +798,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
       exact .mutLoan rfl rfl (hctx.lftLe hle) (ih (Value.WellFormedL.mutLoan_iff.mp hw)
         (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf ha hb)
   case shrLoan =>
-      intros
+      pn_circ_intros
       rename_i he₀ he₁ hle hinner ih hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
@@ -804,7 +813,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
   case shrLoanSubsumed =>
       /- The enclosing target-side shared loan is still recorded in the index
          after ending, so the source's shared loan is still subsumed. -/
-      intros
+      pn_circ_intros
       rename_i he₀ he₁ hmem hle hinner ih hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
@@ -815,7 +824,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
         (hctx.lftLe hle) (ih (Value.WellFormedL.shrLoan_iff.mp hw) (by wfr_close) (by lcv_close)
           (by lcv_close) hctx hleaf ha h₁)
   case box =>
-      intros
+      pn_circ_intros
       rename_i he₀ he₁ hinner ih hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
@@ -827,7 +836,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
       exact .box rfl rfl (ih (Value.WellFormedL.box_iff.mp hw) (by wfr_close) (by lcv_close)
         (by lcv_close) hctx hleaf ha hb)
   case tuple =>
-      intros
+      pn_circ_intros
       rename_i he₀ he₁ hlen hsubs ih hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
@@ -842,7 +851,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
           (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf
           (ha i (by omega)) (hb i (by omega)))
   case bot =>
-      intros
+      pn_circ_intros
       rename_i he₀ he₁ _ hc ihf hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
@@ -853,7 +862,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
         (Compat.trans hcb.symm
           (Compat.trans hc ((h₀.wellFormedL_compat hD (Δ := Δ.toBC)).2 hw)))
   case mutLoanDeadLeft =>
-      intros
+      pn_circ_intros
       rename_i he₀ he₁ hdead hinner ih hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
@@ -864,7 +873,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
         (hctx.lftDead hdead) (ih (Value.WellFormedL.mutLoan_iff.mp hw) (by wfr_close)
           (by lcv_close) (by lcv_close) hctx hleaf ha h₁)
   case shrLoanDeadLeft =>
-      intros
+      pn_circ_intros
       rename_i he₀ he₁ hdead hinner ih hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
@@ -875,7 +884,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
         (hctx.lftDead hdead) (ih (Value.WellFormedL.shrLoan_iff.mp hw) (by wfr_close)
           (by lcv_close) (by lcv_close) hctx hleaf ha h₁)
   case mutLoanRight =>
-      intro Γ G Α v₀ v₁ α τ τ' he₀ he₁ hinner hforget ih ihf hw hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx hleaf
+      pn_circ_intros; rename_i Γ G Α v₀ v₁ α τ τ' he₀ he₁ hinner hforget ih ihf hw hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx hleaf
         h₀ h₁
       subst he₀
       subst he₁
@@ -887,7 +896,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
           (hctx.kill α) (leafKill hleaf α) h₀ hb)
         (ihf hw (by lcv_close) hctx hleaf h₀)
   case mutLoanSame =>
-      intros
+      pn_circ_intros
       rename_i he₀ he₁ hinner ih hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
@@ -896,7 +905,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
       rw [hout₁]
       exact .mutLoanSame rfl rfl (ih hw (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf h₀ hb)
   case shrLoanRight =>
-      intros
+      pn_circ_intros
       rename_i he₀ he₁ hinner ih hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
@@ -907,7 +916,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
       rw [Finset.image_insert] at hin
       exact .shrLoanRight rfl rfl hin
   case adt =>
-      intros
+      pn_circ_intros
       rename_i he₀ he₁ hd hlenα hlenτ hlfts hargs ih hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
@@ -927,7 +936,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
           (by lcv_close) (by lcv_close) hctx hleaf
           (hend₀ j (by omega)) (hend₁ j (by omega))
   case cons =>
-      intros
+      pn_circ_intros
       rename_i he₀ he₁ hlenτ hcompat hlenυ hfields ihυ hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
@@ -947,7 +956,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
           (by lcv_close) (by lcv_close) hctx hleaf
           (hendυ₀ k (by omega)) (hendυ₁ k (by omega))
   case consAdt =>
-      intros
+      pn_circ_intros
       rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hf hlenυ hfields ihυ hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       -- `TypeDecl.fieldTypes_endLifetimes` says that instantiating the
       -- declared field types commutes with ending; the field induction
@@ -1000,7 +1009,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
           (by lcv_close) (fieldTypes_LC_of hD hd hlT hwT hf k (by omega)) hctx hleaf
           (hendυ₀ k (by omega)) (hendf k (by omega))
   case adtStruct =>
-      intros
+      pn_circ_intros
       rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hf hlenυ hfields ihυ hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       /- Mirror of `Subtype-Cons-Adt` with source and target swapped: the
          source ADT is unfolded at its own arguments, so its declared field
@@ -1052,54 +1061,54 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
           (fieldTypes_LC_of hD hd hlS hw hf k (by omega)) (by lcv_close) hctx hleaf
           (hendf k (by omega)) (hendυ₁ k (by omega))
   case covariant =>
-      intros
+      pn_circ_intros
       rename_i hsub ih hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       exact .covariant (ih hw (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf h₀ h₁)
   case contravariant =>
-      intros
+      pn_circ_intros
       rename_i hsub ih hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       exact .contravariant (ih ((hsub.wellFormedL_iff hD).mpr hw) (by wfr_close) (by lcv_close)
         (by lcv_close) hctx hleaf h₁ h₀)
   case invariant =>
-      intros
+      pn_circ_intros
       rename_i hsub hsub' ih ih' hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       exact .invariant (ih hw (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf h₀ h₁)
         (ih' ((hsub.wellFormedL_iff hD).mp hw) (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf h₁ h₀)
   case fVar =>
-      intros; rename_i hv hc hw hlS Ξ Γ' G' σ hctx hleaf hend
+      pn_circ_intros; rename_i hv hc hw hlS Ξ Γ' G' σ hctx hleaf hend
       subst hv
       rw [Value.EndLifetimes.var_inv hend]
       exact .var rfl hc
   case fBox =>
-      intros; rename_i hv _ ih hw hlS Ξ Γ' G' σ hctx hleaf hend
+      pn_circ_intros; rename_i hv _ ih hw hlS Ξ Γ' G' σ hctx hleaf hend
       subst hv
       obtain ⟨a, hout, ha⟩ := Value.EndLifetimes.box_inv hend
       subst hout
       exact .box rfl (ih (Value.WellFormedL.box_iff.mp hw) (by lcv_close) hctx hleaf ha)
   case fLit =>
-      intros; rename_i hv hw hlS Ξ Γ' G' σ hctx hleaf hend
+      pn_circ_intros; rename_i hv hw hlS Ξ Γ' G' σ hctx hleaf hend
       subst hv
       rw [Value.EndLifetimes.lit_inv hend]
       exact .lit rfl
   case fShrBorrow =>
-      intros; rename_i hv hw hlS Ξ Γ' G' σ hctx hleaf hend
+      pn_circ_intros; rename_i hv hw hlS Ξ Γ' G' σ hctx hleaf hend
       subst hv
       obtain ⟨out, hout, -⟩ := Value.EndLifetimes.shrBorrow_inv hend
       rw [hout]
       exact .shrBorrow rfl
   case fBot =>
-      intros; rename_i hv hw hlS Ξ Γ' G' σ hctx hleaf hend
+      pn_circ_intros; rename_i hv hw hlS Ξ Γ' G' σ hctx hleaf hend
       subst hv
       obtain ⟨out, hout, -⟩ := Value.EndLifetimes.bot_inv hend
       subst hout
       exact .bot rfl
   case fFnPtr =>
-      intros; rename_i hv hw hlS Ξ Γ' G' σ hctx hleaf hend
+      pn_circ_intros; rename_i hv hw hlS Ξ Γ' G' σ hctx hleaf hend
       subst hv
       obtain ⟨C₀, τe₀, τ₀, rfl, -⟩ := hend.fnPtr_inv
       exact .fnPtr rfl
   case fTuple =>
-      intros; rename_i hv _ ih hw hlS Ξ Γ' G' σ hctx hleaf hend
+      pn_circ_intros; rename_i hv _ ih hw hlS Ξ Γ' G' σ hctx hleaf hend
       subst hv
       obtain ⟨a, hout, hlenA, ha⟩ := Value.EndLifetimes.tuple_inv hend
       subst hout
@@ -1107,7 +1116,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
         (Value.WellFormedL.tuple_iff.mp hw _ (List.getElem_mem (by omega))) (by lcv_close)
         hctx hleaf (ha i (by omega)))
   case fMutLoan =>
-      intros; rename_i hv _ hallow ih hw hlS Ξ Γ' G' σ hctx hleaf hend
+      pn_circ_intros; rename_i hv _ hallow ih hw hlS Ξ Γ' G' σ hctx hleaf hend
       subst hv
       obtain ⟨out, hout, houtInner⟩ := Value.EndLifetimes.mutLoan_inv hend
       rw [hout]
@@ -1115,7 +1124,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
         (ih (Value.WellFormedL.mutLoan_iff.mp hw) (by lcv_close) hctx hleaf houtInner)
         (hallow.imp_right hctx.lftDead)
   case fShrLoan =>
-      intros; rename_i hv _ hallow ih hw hlS Ξ Γ' G' σ hctx hleaf hend
+      pn_circ_intros; rename_i hv _ hallow ih hw hlS Ξ Γ' G' σ hctx hleaf hend
       subst hv
       obtain ⟨out, hout, houtInner⟩ := Value.EndLifetimes.shrLoan_inv hend
       rw [hout]
@@ -1126,7 +1135,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
       · exact Or.inr (Or.inl (hctx.lftDead hdead))
       · exact Or.inr (Or.inr ⟨LftCtx.endLft Ξ γ, Finset.mem_image_of_mem _ hγ, hctx.lftLe hle⟩)
   case fMutBorrow =>
-      intros; rename_i β _ _ hv _ _ ihsub ihcur hw hlS Ξ Γ' G' σ hctx hleaf hend
+      pn_circ_intros; rename_i β _ _ hv _ _ ihsub ihcur hw hlS Ξ Γ' G' σ hctx hleaf hend
       subst hv
       obtain ⟨out_p, out_c, hout, hp, hc⟩ := Value.EndLifetimes.mutBorrow_inv hend
       rw [hout]
@@ -1137,7 +1146,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
       rw [Finset.image_empty] at hs hcc
       exact .mutBorrow rfl hs hcc
   case fResBorrow =>
-      intros; rename_i hv _ ih hw hlS Ξ Γ' G' σ hctx hleaf hend
+      pn_circ_intros; rename_i hv _ ih hw hlS Ξ Γ' G' σ hctx hleaf hend
       subst hv
       obtain ⟨p, f, ho, hp, hf⟩ := MixedEndAux.Value.EndLifetimes.resBorrow_inv hend
       rw [ho]
@@ -1146,7 +1155,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
         (ih (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩) (by lcv_close)
           hctx hleaf (MixedEndAux.Value.EndLifetimes.mutBorrow_normalize hf hp))
   case fResLoan =>
-      intros; rename_i hv _ _ ihc ihf hw hlS Ξ Γ' G' σ hctx hleaf hend
+      pn_circ_intros; rename_i hv _ _ ihc ihf hw hlS Ξ Γ' G' σ hctx hleaf hend
       subst hv
       obtain ⟨p, c, f, ho, hp, hc, hf⟩ := MixedEndAux.Value.EndLifetimes.resLoan_inv hend
       rw [ho]
@@ -1157,7 +1166,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
         (ihf (Value.WellFormedL.mutLoan_iff.mpr hr.2.2.2.2) (by lcv_close) hctx hleaf
           (MixedEndAux.Value.EndLifetimes.mutLoan_normalize hf))
   case fAdt =>
-      intros; rename_i hv hd hlenα hlenτ hlft _ ih hw hlS Ξ Γ' G' σ hctx hleaf hend
+      pn_circ_intros; rename_i hv hd hlenα hlenτ hlft _ ih hw hlS Ξ Γ' G' σ hctx hleaf hend
       subst hv
       obtain ⟨τe, hout, hlen, hends⟩ := Value.EndLifetimes.adt_inv hend
       subst hout
@@ -1169,7 +1178,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
             (by lcv_close) hctx hleaf (hends j (by omega))
           rwa [Finset.image_empty] at h')
   case fCons =>
-      intros; rename_i hv hd hlenτd hn hlenυd _ ih hw hlS Ξ Γ' G' σ hctx hleaf hend
+      pn_circ_intros; rename_i hv hd hlenτd hn hlenυd _ ih hw hlS Ξ Γ' G' σ hctx hleaf hend
       subst hv
       obtain ⟨τe, υe, hout, hlenτ, hlenυ, hendτ, hendυ⟩ := Value.EndLifetimes.cons_inv hend
       subst hout
@@ -1178,7 +1187,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
           ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega)))
           (by lcv_close) hctx hleaf (hendυ k (by omega)))
   case fStruct =>
-      intros; rename_i τf hv hd hlenα hlenτ hone hτf _ ih hw hlS Ξ Γ' G' σ hctx hleaf hend
+      pn_circ_intros; rename_i τf hv hd hlenα hlenτ hone hτf _ ih hw hlS Ξ Γ' G' σ hctx hleaf hend
       subst hv
       obtain ⟨τe, hout, hlen, hends⟩ := Value.EndLifetimes.adt_inv hend
       subst hout
@@ -1213,12 +1222,12 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
         ih k (by omega) (hτfwf k (by omega)) (fieldTypes_LC_of hD hd hlS hw hτf k (by omega))
           hctx hleaf (hendf k (by omega)))
   case fSymbolic =>
-      intros; rename_i hv hw hlS Ξ Γ' G' σ hctx hleaf hend
+      pn_circ_intros; rename_i hv hw hlS Ξ Γ' G' σ hctx hleaf hend
       subst hv
       rw [MixedEndAux.Value.EndLifetimes.symbolic_inv hend]
       exact .symbolic rfl
   case fIfThenElse =>
-      intros; rename_i hv _ _ ih₀ ih₁ hw hlS Ξ Γ' G' σ hctx hleaf hend
+      pn_circ_intros; rename_i hv _ _ ih₀ ih₁ hw hlS Ξ Γ' G' σ hctx hleaf hend
       subst hv
       obtain ⟨a₀, a₁, ho, ha₀, ha₁⟩ := MixedEndAux.Value.EndLifetimes.ifThenElse_inv hend
       rw [ho]
@@ -1229,25 +1238,25 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
 /-- **`⊢_G ≤` under lifetime ending.** -/
 theorem subMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx} :
     ∀ {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {Α : LftSet} {v w : Value},
-      LLBCA.SubtypeMixed D Δ Γ G Α v w → v.WellFormedL D Δ.toBC → w.WellFormedL D Δ.toBC →
+      LLBCA.SubtypeMixed D Δ Γ G .circ Α v w → v.WellFormedL D Δ.toBC → w.WellFormedL D Δ.toBC →
       v.ClosedIn [] → w.ClosedIn [] →
       ∀ {Ξ : LftCtx} {Γ' : LLBCA.LftCtx} {G' : Finset Lifetime} {σ₀ σ₁ : Value},
         EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ →
         EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ →
         v.EndLifetimes D Ξ σ₀ → w.EndLifetimes D Ξ σ₁ →
-        LLBCA.SubtypeMixed D Δ Γ' G' (Α.image (LftCtx.endLft Ξ)) σ₀ σ₁ :=
-  fun h => (endBlock hD).1 h
+        LLBCA.SubtypeMixed D Δ Γ' G' .circ (Α.image (LftCtx.endLft Ξ)) σ₀ σ₁ :=
+  fun h => (endBlock hD).1 h rfl
 
 /-- **`⊢_G^inside ≤ ⊥` under lifetime ending.** -/
 theorem forgetMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx} :
     ∀ {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {Α : LftSet} {inside : Bool} {v : Value},
-      LLBCA.ForgettableMixed D Δ Γ G Α inside v → v.WellFormedL D Δ.toBC → v.ClosedIn [] →
+      LLBCA.ForgettableMixed D Δ Γ G .circ Α inside v → v.WellFormedL D Δ.toBC → v.ClosedIn [] →
       ∀ {Ξ : LftCtx} {Γ' : LLBCA.LftCtx} {G' : Finset Lifetime} {σ : Value},
         EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ →
         EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ →
         v.EndLifetimes D Ξ σ →
-        LLBCA.ForgettableMixed D Δ Γ' G' (Α.image (LftCtx.endLft Ξ)) inside σ :=
-  fun h => (endBlock hD).2 h
+        LLBCA.ForgettableMixed D Δ Γ' G' .circ (Α.image (LftCtx.endLft Ξ)) inside σ :=
+  fun h => (endBlock hD).2 h rfl
 end BorrowCheck.BC.MixedEndAux
 
 namespace BorrowCheck.LLBCA
@@ -1263,10 +1272,10 @@ theorem SharedSubtypeMixed.endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) 
     {Γ Γ' : LftCtx} {G G' : Finset BC.Lifetime} {Ξ : BC.LftCtx}
     (hctx : EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
     (hleaf : EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
-    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G τ₀ τ₁)
+    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G .circ τ₀ τ₁)
     (hw : τ₀.WellFormedL D Δ.toBC) (h₀ : τ₀.EndLifetimes D Ξ τ'₀) (h₁ : τ₁.EndLifetimes D Ξ τ'₁)
     (hl₀ : τ₀.ClosedIn [] := by lcv_close) (hl₁ : τ₁.ClosedIn [] := by lcv_close) :
-    SharedSubtypeMixed D Δ Γ' G' τ'₀ τ'₁ :=
+    SharedSubtypeMixed D Δ Γ' G' .circ τ'₀ τ'₁ :=
   sharedMixed_endTransport hD h hw ((h.wellFormedL_iff hD hl₀).mp hw) hl₀ hl₁ hctx hleaf h₀ h₁
 
 /-- **`⊢_G ≤` under lifetime ending**, at the ended enclosing set. -/
@@ -1274,10 +1283,10 @@ theorem SubtypeMixed.endLifetimesCtx_imageRec {D : BC.DeclCtx} (hD : D.WellForme
     {Δ : TyVarCtx} {Γ Γ' : LftCtx} {G G' : Finset BC.Lifetime} {Ξ : BC.LftCtx} {Α : BC.LftSet}
     (hctx : EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
     (hleaf : EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
-    {τ₀ τ₁ σ₀ σ₁ : BC.Value} (h : SubtypeMixed D Δ Γ G Α τ₀ τ₁)
+    {τ₀ τ₁ σ₀ σ₁ : BC.Value} (h : SubtypeMixed D Δ Γ G .circ Α τ₀ τ₁)
     (hw : τ₀.WellFormedL D Δ.toBC) (h₀ : τ₀.EndLifetimes D Ξ σ₀) (h₁ : τ₁.EndLifetimes D Ξ σ₁)
     (hl₀ : τ₀.ClosedIn [] := by lcv_close) (hl₁ : τ₁.ClosedIn [] := by lcv_close) :
-    SubtypeMixed D Δ Γ' G' (Α.image (LftCtx.endLft Ξ)) σ₀ σ₁ :=
+    SubtypeMixed D Δ Γ' G' .circ (Α.image (LftCtx.endLft Ξ)) σ₀ σ₁ :=
   subMixed_endTransport hD h hw ((h.wellFormedL_iff hD hl₀).mp hw) hl₀ hl₁ hctx hleaf h₀ h₁
 
 /-- **`⊢_G ≤` under lifetime ending**, at the empty enclosing set. -/
@@ -1285,10 +1294,10 @@ theorem SubtypeMixed.endLifetimesCtxRec {D : BC.DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ Γ' : LftCtx} {G G' : Finset BC.Lifetime} {Ξ : BC.LftCtx}
     (hctx : EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
     (hleaf : EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
-    {τ₀ τ₁ σ₀ σ₁ : BC.Value} (h : SubtypeMixed D Δ Γ G ∅ τ₀ τ₁)
+    {τ₀ τ₁ σ₀ σ₁ : BC.Value} (h : SubtypeMixed D Δ Γ G .circ ∅ τ₀ τ₁)
     (hw : τ₀.WellFormedL D Δ.toBC) (h₀ : τ₀.EndLifetimes D Ξ σ₀) (h₁ : τ₁.EndLifetimes D Ξ σ₁)
     (hl₀ : τ₀.ClosedIn [] := by lcv_close) (hl₁ : τ₁.ClosedIn [] := by lcv_close) :
-    SubtypeMixed D Δ Γ' G' ∅ σ₀ σ₁ := by
+    SubtypeMixed D Δ Γ' G' .circ ∅ σ₀ σ₁ := by
   have h' := h.endLifetimesCtx_imageRec hD hctx hleaf hw h₀ h₁ hl₀ hl₁
   rwa [Finset.image_empty] at h'
 
@@ -1297,10 +1306,10 @@ theorem SubtypeMixed.endLifetimesCtx {D : BC.DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ Γ' : LftCtx} {G G' : Finset BC.Lifetime} {Ξ : BC.LftCtx}
     (hctx : EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
     (hleaf : EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
-    {τ₀ τ₁ σ₀ σ₁ : BC.Value} (h : SubtypeMixed D Δ Γ G ∅ τ₀ τ₁)
+    {τ₀ τ₁ σ₀ σ₁ : BC.Value} (h : SubtypeMixed D Δ Γ G .circ ∅ τ₀ τ₁)
     (hw : τ₀.WellFormed D Δ.toBC) (h₀ : τ₀.EndLifetimes D Ξ σ₀) (h₁ : τ₁.EndLifetimes D Ξ σ₁)
     (hl₁ : τ₁.ClosedIn [] := by lcv_close) :
-    SubtypeMixed D Δ Γ' G' ∅ σ₀ σ₁ :=
+    SubtypeMixed D Δ Γ' G' .circ ∅ σ₀ σ₁ :=
   h.endLifetimesCtxRec hD hctx hleaf hw.toL h₀ h₁ hw.closed hl₁
 
 /-- `SharedSubtypeMixed.endLifetimesRec` from a well-formed source. -/
@@ -1308,10 +1317,10 @@ theorem SharedSubtypeMixed.endLifetimes {D : BC.DeclCtx} (hD : D.WellFormed) {Δ
     {Γ Γ' : LftCtx} {G G' : Finset BC.Lifetime} {Ξ : BC.LftCtx}
     (hctx : EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
     (hleaf : EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
-    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G τ₀ τ₁)
+    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G .circ τ₀ τ₁)
     (hw : τ₀.WellFormed D Δ.toBC) (h₀ : τ₀.EndLifetimes D Ξ τ'₀) (h₁ : τ₁.EndLifetimes D Ξ τ'₁)
     (hl₁ : τ₁.ClosedIn [] := by lcv_close) :
-    SharedSubtypeMixed D Δ Γ' G' τ'₀ τ'₁ :=
+    SharedSubtypeMixed D Δ Γ' G' .circ τ'₀ τ'₁ :=
   h.endLifetimesRec hD hctx hleaf hw.toL h₀ h₁ hw.closed hl₁
 
 /-- `SharedSubtypeMixed.endLifetimesRec` between endings of the sanitized endpoints (which are
@@ -1320,11 +1329,11 @@ theorem SharedSubtypeMixed.endLifetimesSan {D : BC.DeclCtx} (hD : D.WellFormed) 
     {Γ Γ' : LftCtx} {G G' : Finset BC.Lifetime} {Ξ : BC.LftCtx}
     (hctx : EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
     (hleaf : EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
-    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G τ₀ τ₁)
+    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G .circ τ₀ τ₁)
     (hw : τ₀.WellFormedL D Δ.toBC) (h₀ : (τ₀.sanitize []).EndLifetimes D Ξ τ'₀)
     (h₁ : (τ₁.sanitize []).EndLifetimes D Ξ τ'₁)
     (hl₀ : τ₀.Closed := by lcv_close) (hl₁ : τ₁.Closed := by lcv_close) :
-    SharedSubtypeMixed D Δ Γ' G' τ'₀ τ'₁ := by
+    SharedSubtypeMixed D Δ Γ' G' .circ τ'₀ τ'₁ := by
   rw [BC.Value.sanitize_of_LC _ [] hl₀] at h₀
   rw [BC.Value.sanitize_of_LC _ [] hl₁] at h₁
   exact h.endLifetimesRec hD hctx hleaf hw h₀ h₁ hl₀ hl₁
@@ -1334,11 +1343,11 @@ theorem SubtypeMixed.endLifetimesSan {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : 
     {Γ Γ' : LftCtx} {G G' : Finset BC.Lifetime} {Ξ : BC.LftCtx}
     (hctx : EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
     (hleaf : EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
-    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SubtypeMixed D Δ Γ G ∅ τ₀ τ₁)
+    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SubtypeMixed D Δ Γ G .circ ∅ τ₀ τ₁)
     (hw : τ₀.WellFormedL D Δ.toBC) (h₀ : (τ₀.sanitize []).EndLifetimes D Ξ τ'₀)
     (h₁ : (τ₁.sanitize []).EndLifetimes D Ξ τ'₁)
     (hl₀ : τ₀.Closed := by lcv_close) (hl₁ : τ₁.Closed := by lcv_close) :
-    SubtypeMixed D Δ Γ' G' ∅ τ'₀ τ'₁ := by
+    SubtypeMixed D Δ Γ' G' .circ ∅ τ'₀ τ'₁ := by
   rw [BC.Value.sanitize_of_LC _ [] hl₀] at h₀
   rw [BC.Value.sanitize_of_LC _ [] hl₁] at h₁
   exact h.endLifetimesCtxRec hD hctx hleaf hw h₀ h₁ hl₀ hl₁
@@ -1349,10 +1358,10 @@ theorem ForgettableMixed.endLifetimesCtx_imageRec {D : BC.DeclCtx} (hD : D.WellF
     {Δ : TyVarCtx} {Γ Γ' : LftCtx} {G G' : Finset BC.Lifetime} {Ξ : BC.LftCtx} {Α : BC.LftSet}
     (hctx : EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
     (hleaf : EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
-    {inside : Bool} {τ τ' : BC.Value} (h : ForgettableMixed D Δ Γ G Α inside τ)
+    {inside : Bool} {τ τ' : BC.Value} (h : ForgettableMixed D Δ Γ G .circ Α inside τ)
     (hw : τ.WellFormedL D Δ.toBC) (hend : τ.EndLifetimes D Ξ τ')
     (hl : τ.ClosedIn [] := by lcv_close) :
-    ForgettableMixed D Δ Γ' G' (Α.image (LftCtx.endLft Ξ)) inside τ' :=
+    ForgettableMixed D Δ Γ' G' .circ (Α.image (LftCtx.endLft Ξ)) inside τ' :=
   forgetMixed_endTransport hD h hw hl hctx hleaf hend
 
 /-- `ForgettableMixed.endLifetimesCtx_imageRec` at the empty enclosing set. -/
@@ -1360,10 +1369,10 @@ theorem ForgettableMixed.endLifetimesCtxRec {D : BC.DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ Γ' : LftCtx} {G G' : Finset BC.Lifetime} {Ξ : BC.LftCtx}
     (hctx : EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
     (hleaf : EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
-    {inside : Bool} {τ τ' : BC.Value} (h : ForgettableMixed D Δ Γ G ∅ inside τ)
+    {inside : Bool} {τ τ' : BC.Value} (h : ForgettableMixed D Δ Γ G .circ ∅ inside τ)
     (hw : τ.WellFormedL D Δ.toBC) (hend : τ.EndLifetimes D Ξ τ')
     (hl : τ.ClosedIn [] := by lcv_close) :
-    ForgettableMixed D Δ Γ' G' ∅ inside τ' := by
+    ForgettableMixed D Δ Γ' G' .circ ∅ inside τ' := by
   have h' := h.endLifetimesCtx_imageRec hD hctx hleaf hw hend hl
   rwa [Finset.image_empty] at h'
 

@@ -188,14 +188,14 @@ structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftC
     Read v P (.activatedResBorrow α p (some β) f c) → BC.LftLive Γ β
   ctx : bases.ctx = Γ
   erase : ∀ F x y, BC.SnapErasure D Γ F x (bases.erase F x y)
-  eraseLe : ∀ F x y, SubtypeMixed D Δ Γ Γ.ghosts F x y → x.WellFormedL D Δ.toBC →
+  eraseLe : ∀ F x y, SubtypeMixed D Δ Γ Γ.ghosts .circ F x y → x.WellFormedL D Δ.toBC →
     x.Closed →
     SubtypeGhost D Δ Γ ∅ (bases.erase F x y) y
   decls : bases.decls = D
   realizeLe : ∀ {A : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {n : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {k : Nat} {s : Value}
     {φ : BC.Value}, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
-    s.WellFormed D Δ Γ A true → s.Exposed → SubtypeMixed D Δ Γ Γ.ghosts A s.toBC φ →
+    s.WellFormed D Δ Γ A true → s.Exposed → SubtypeMixed D Δ Γ Γ.ghosts .circ A s.toBC φ →
     s.toBC.LCv [] → φ.LCv [] →
     SubtypeGhost D Δ Γ ∅ (bases.realize A T n αs τs k s).toBC φ ∧
       (bases.realize A T n αs τs k s).WellFormed D Δ Γ A true

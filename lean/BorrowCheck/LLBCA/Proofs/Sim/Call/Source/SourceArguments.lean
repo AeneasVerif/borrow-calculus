@@ -138,9 +138,6 @@ theorem arguments_sim_framed_namespace
     {Ω : Env} {ops : List BC.Operand} {Ωr : Nat → BC.Env} {υr : Nat → BC.Value}
     {ν : SymbolId → SymbolId}
     (hinj : Function.Injective ν)
-    (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
-    (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hstart : Ωr 0 = Ω.toBCWithSymbols ν)
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
       BC.EvalOp D Δ.toBC Γ (Ωr k) (operandWithSymbols ν op) (υr k) (Ωr (k + 1)))
@@ -189,7 +186,7 @@ theorem arguments_sim_framed_namespace
         have hbc := hsteps i hi' ops[i] (List.getElem?_eq_getElem hi')
         rw [← himage] at hbc
         obtain ⟨next, value, heval, hinv_next, himage_next, hto, hout, hv⟩ :=
-          operand_sim_held_framed_of_namespace hinj hf hcs hty hbc hinv_i hvars_i
+          operand_sim_held_framed_of_namespace hinj hbc hinv_i hvars_i
         let Ωs' := fun k => if k = i + 1 then next else Ωs k
         let υs' := fun k => if k = i then value else υs k
         have hprefix : ∀ k ≤ i, (List.range k).map υs' = (List.range k).map υs :=

@@ -492,8 +492,7 @@ theorem call_frozen_induction_step
               BC.EvalOp D Δ.toBC Γ (Ωs k) (operandWithSymbols ν op) (υs k) (Ωs (k + 1)) := by
             simpa only [hmops, operandWithSymbols_eq_self] using hops
           obtain ⟨Ωls, values, hlstart, hchain, hstages, htypes⟩ :=
-            arguments_sim_framed_namespace hinj hf (fun c hc' => .assum (hc hc'))
-              hty hstart hsteps hi hv
+            arguments_sim_framed_namespace hinj hstart hsteps hi hv
           have hwf := hD.2 f f_d hdecl
           have hlenτraw : τs.length = f_d.typeVars.length := by
             simpa only [List.length_map] using hlenτ
@@ -797,7 +796,7 @@ theorem call_frozen_induction_step
                 obtain ⟨hi_return, hreturn_image, hreturn_frame, hv_return⟩ :=
                   restore_call_return_framed hle_b hcon_b hf
                     hi.core.wellFormedAndLive.tyVarsWf
-                    hv_r hframe_r hargInv.core.outerFrozen hi_r hd_r
+                    hv_r hframe_r hargInv.core.outerFrozen hi.ghostsFrozen hi_r hd_r
                 have hcaller_image : Ω_r.popFrame.toBCWithSymbols ν = Ωs m := by
                   rw [Env.toBCWithSymbols, hreturn_image]
                   simpa only [Env.toBCWithSymbols, hmops] using hresidual

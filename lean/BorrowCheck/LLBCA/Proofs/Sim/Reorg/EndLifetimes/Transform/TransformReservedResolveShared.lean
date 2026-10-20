@@ -385,15 +385,16 @@ private theorem resolve_returned_view {τ : BC.Value} (hτ : τ ∈ p :: ts_b) :
   have hs : SubtypeGhost D Δ Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b))
       current.toBC τ :=
     .transRule hcurrent.of_empty_alpha (hwBorrow.2.2.2.2.1.mem_subtype hτ)
-  have hv := SharedSubtypeVT.transGhost hwf.declsWf hwCurrent
+  have hv := SharedSubtypeVTP.transGhost hwf.declsWf hwCurrent
     (hwCurrent.shared_toBC hwf.declsWf) (hs.toSharedRec hwf.declsWf hwCurrent.toBC)
   exact hsequence.subtypeSteps.sharedSubtype hwf.declsWf ⟨_, hwCurrent⟩ hv
 
 include hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in
-private theorem resolve_shared_view {Γ' : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
-    (hview : SharedSubtypeVT D Δ Γ' v τ) :
+private theorem resolve_shared_view {Γ_b Γ' : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
+    (hΓb : LftCtx.BaseLe Γ Γ_b)
+    (hview : SharedSubtypeVTP Γ_b D Δ Γ' v τ) :
     LftCtx.ViewLe Γ Γ' → ∀ {π}, EnvRead Ω π v →
-      SharedSubtypeVT D Δ Γ' (Value.resolveReservedAt ℓ returned v) τ := by
+      SharedSubtypeVTP Γ_b D Δ Γ' (Value.resolveReservedAt ℓ returned v) τ := by
   induction hview with
   | symbolicElim hv ht hi ih =>
       intro hΓ π hr
@@ -546,7 +547,7 @@ private theorem resolve_shared_view {Γ' : LLBCA.LftCtx} {v : Value} {τ : BC.Va
         have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hl).2.2.2.1
         obtain ⟨Α, hwReturned⟩ := hsequence.subtypeSteps.wellFormed hwf.declsWf ⟨_, hwCurrent⟩
         exact .mutBorrow rfl rfl hge hc
-          (SharedSubtypeVT.transGhost hwf.declsWf hwReturned (hbase.mono hΓ.le hΓ.ghost) hs)
+          (SharedSubtypeVTP.transGhost hwf.declsWf hwReturned (SharedSubtypeVT.toView hΓ hΓb hbase) hs)
       · exact .cyclicResBorrow rfl ht hge hm hc hs
   | adt hv ht hd hα hlenτ hcompat hn hf hlen hs ih =>
       intro hΓ π hr
@@ -719,7 +720,7 @@ private theorem resolve_replay
       exact ⟨_, pre', .base rfl rfl,
         resolve_read_wellFormed hwf hl hb hdisj hwl hwb hto hlinks hbindings hroot,
         fun hview => resolve_shared_view hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence
-          hview (LftCtx.ViewLe.refl Γ) hroot⟩
+          (LftCtx.BaseLe.refl Γ) hview (LftCtx.ViewLe.refl Γ) hroot⟩
   | derefBox hv hP hi ih =>
       subst hv
       refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
@@ -890,7 +891,7 @@ theorem Env.resolveReserved_sbToSl
   exact hrel.sharedSubtype hwf.declsWf
     (resolve_read_wellFormed hwf hl hb hdisj hwl hwb hto hlinks hbindings hroot)
     (resolve_shared_view hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence
-      hview (LftCtx.ViewLe.refl Γ) hroot)
+      (LftCtx.BaseLe.refl Γ) hview (LftCtx.ViewLe.refl Γ) hroot)
 
 end
 

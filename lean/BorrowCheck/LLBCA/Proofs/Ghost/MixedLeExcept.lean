@@ -12,6 +12,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedRename
+public import BorrowCheck.Tactics.PolarityCirc
 public import BorrowCheck.BC.Proofs.WeakenExcept
 public import BorrowCheck.BC.Proofs.Ghost.GhostCtx
 
@@ -137,34 +138,35 @@ private theorem trans_rename {Z : Finset BC.Lifetime} {Γ Γ' : LftCtx}
   · obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp hz
     exact (hZ' y hy).1
 
+set_option maxHeartbeats 400000 in
 /-- **`⊢_G ≤&` under a weakening except on `Z`** between types avoiding `Z`. -/
 theorem SharedSubtypeMixed.leExcept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {τ₀ τ₁ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G τ₀ τ₁)
+    {G : Finset BC.Lifetime} {τ₀ τ₁ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G .circ τ₀ τ₁)
     {Γ' : LftCtx} {G' Z : Finset BC.Lifetime}
     (hΓ : BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx)
     (hK : BC.Ctx.LeExcept Z (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G'))
     (hZ : ∀ z ∈ Z, z ∉ Γ.toLftCtx.live) (hz₀ : ∀ z ∈ Z, z ∉ τ₀.allLifetimes)
     (hz₁ : ∀ z ∈ Z, z ∉ τ₁.allLifetimes) :
-    SharedSubtypeMixed D Δ Γ' G' τ₀ τ₁ := by
+    SharedSubtypeMixed D Δ Γ' G' .circ τ₀ τ₁ := by
   refine @SharedSubtypeMixed.rec D Δ
-    (motive_1 := fun Γ G τ₀ τ₁ _ => ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
+    (motive_1 := fun Γ G ε τ₀ τ₁ _ => ε = .circ → ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
       BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx →
       BC.Ctx.LeExcept Z (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
       (∀ z ∈ Z, z ∉ Γ.toLftCtx.live) → (∀ z ∈ Z, z ∉ τ₀.allLifetimes) →
-      (∀ z ∈ Z, z ∉ τ₁.allLifetimes) → SharedSubtypeMixed D Δ Γ' G' τ₀ τ₁)
-    (motive_2 := fun Γ G p τ₀ τ₁ _ => ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
+      (∀ z ∈ Z, z ∉ τ₁.allLifetimes) → SharedSubtypeMixed D Δ Γ' G' .circ τ₀ τ₁)
+    (motive_2 := fun Γ G ε p τ₀ τ₁ _ => ε = .circ → ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
       BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx →
       BC.Ctx.LeExcept Z (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
       (∀ z ∈ Z, z ∉ Γ.toLftCtx.live) → (∀ z ∈ Z, z ∉ τ₀.allLifetimes) →
-      (∀ z ∈ Z, z ∉ τ₁.allLifetimes) → SharedSubtypeMixedV D Δ Γ' G' p τ₀ τ₁)
+      (∀ z ∈ Z, z ∉ τ₁.allLifetimes) → SharedSubtypeMixedV D Δ Γ' G' .circ p τ₀ τ₁)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
     ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?bot
     ?mutLoanDeadLeft ?shrLoanLeft ?mutLoanRight ?shrLoanRight ?tuple ?adt ?cons ?consAdt
-    ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
-    ?invariant _ _ _ _ h Γ' G' Z hΓ hK hZ hz₀ hz₁
-  case refl => intros; rename_i heq _ _ _ _ _ _ _ _; exact .refl heq
+    ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
+    ?invariant _ _ _ _ _ h rfl Γ' G' Z hΓ hK hZ hz₀ hz₁
+  case refl => pn_circ_intros; rename_i heq _ _ _ _ _ _ _ _; exact .refl heq
   case transRule =>
-    intros; rename_i Γ G τ₀ τ₁ τ₂ _ _ ih₀ ih₁ Γ' G' Z hΓ hK hZ hz₀ hz₂
+    pn_circ_intros; rename_i Γ G τ₀ τ₁ τ₂ _ _ ih₀ ih₁ Γ' G' Z hΓ hK hZ hz₀ hz₂
     obtain ⟨ρ, hfix₀, hfix₂, -, -, hΓρ, hKρ, hZρ, hz₀ρ, hz₁ρ, hz₂ρ⟩ :=
       trans_rename (τ₁ := τ₁) ∅ hΓ hK hZ hz₀ hz₂ (fun _ _ => Finset.notMem_empty _)
     have hmid := SharedSubtypeMixed.transRule
@@ -175,96 +177,96 @@ theorem SharedSubtypeMixed.leExcept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       simp [Finset.image_image]
     rwa [BC.Value.substLifetimes_eq_self hfix₀, BC.Value.substLifetimes_eq_self hfix₂,
       hG'] at hback
-  case literalValue => intros; exact .literalValue (by assumption) (by assumption)
+  case literalValue => pn_circ_intros; exact .literalValue (by assumption) (by assumption)
   case mutBorrow =>
-    intros; rename_i he0 he1 hle _ _ ihp ihc Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he0 he1 hle _ _ ihp ihc Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1
     exact .mutBorrow rfl rfl (hΓ.lftLe hle (by avoid_lft hz₁))
       (ihp Γ' G' Z hΓ hK hZ (by avoid_sub hz₁) (by avoid_sub hz₀))
       (ihc Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁))
   case shrBorrow =>
-    intros; rename_i he0 he1 hle _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he0 he1 hle _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1
     exact .shrBorrow rfl rfl (hΓ.lftLe hle (by avoid_lft hz₁))
       (ih Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁))
   case mutLoan =>
-    intros; rename_i he0 he1 hle _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he0 he1 hle _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1
     exact .mutLoan rfl rfl (hΓ.lftLe hle (by avoid_lft hz₀))
       (ih Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁))
   case shrLoan =>
-    intros; rename_i he0 he1 _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he0 he1 _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1
     exact .shrLoan rfl rfl (ih Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁))
   case resBorrow =>
-    intros; rename_i he0 he1 hα hβ _ _ ihp ihf Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he0 he1 hα hβ _ _ ihp ihf Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1
     exact .resBorrow rfl rfl (hΓ.lftLe hα (by avoid_lft hz₀)) (hΓ.lftLe hβ (by avoid_lft hz₁))
       (ihp Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁))
       (ihf Γ' G' Z hΓ hK hZ (by avoid_sub hz₁) (by avoid_sub hz₀))
   case resBorrowActivate =>
-    intros; rename_i he0 he1 hd Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he0 he1 hd Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1
     exact .resBorrowActivate rfl rfl (hΓ.lftDead hd (by avoid_lft hz₀))
   case resBorrowRight =>
-    intros; rename_i he0 he1 _ _ _ _ _ _ _ _; exact .resBorrowRight he0 he1
+    pn_circ_intros; rename_i he0 he1 _ _ _ _ _ _ _ _; exact .resBorrowRight he0 he1
   case resLoan =>
-    intros; rename_i he0 he1 hα hβ hp _ _ ihc ihf Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he0 he1 hα hβ hp _ _ ihc ihf Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1
     exact .resLoan rfl rfl (hΓ.lftLe hα (by avoid_lft hz₁)) (hΓ.lftLe hβ (by avoid_lft hz₀)) hp
       (ihc Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁))
       (ihf Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁))
   case resLoanActivate =>
-    intros; rename_i he0 he1 hd hpc hcf Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he0 he1 hd hpc hcf Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1
     exact .resLoanActivate rfl rfl (hΓ.lftDead hd (by avoid_lft hz₀)) hpc hcf
   case resLoanDeadRight =>
-    intros; rename_i he0 he1 hd hpc hcf Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he0 he1 hd hpc hcf Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1
     exact .resLoanDeadRight rfl rfl (hΓ.lftDead hd (by avoid_lft hz₁)) hpc hcf
   case box =>
-    intros; rename_i he0 he1 _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he0 he1 _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1
     exact .box rfl rfl (ih Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁))
-  case bot => intros; rename_i he0 he1 hc _ _ _ _ _ _ _ _; exact .bot he0 he1 hc
+  case bot => pn_circ_intros; rename_i he0 he1 hc _ _ _ _ _ _ _ _; exact .bot he0 he1 hc
   case mutLoanDeadLeft =>
-    intros; rename_i he0 he1 hd _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he0 he1 hd _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1
     exact .mutLoanDeadLeft rfl rfl (hΓ.lftDead hd (by avoid_lft hz₀))
       (ih Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) hz₁)
   case shrLoanLeft =>
-    intros; rename_i he0 he1 _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he0 he1 _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1
     exact .shrLoanLeft rfl rfl (ih Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) hz₁)
   case mutLoanRight =>
-    intros; rename_i α _ _ he0 he1 _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i α _ _ he0 he1 _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1
     exact .mutLoanRight rfl rfl
       (ih (Γ'.kill α) G' Z (hΓ.kill α) (leExcept_killSet_kill hK hZ α)
         (BC.LftCtx.avoids_kill hZ α) hz₀ (by avoid_sub hz₁))
   case shrLoanRight =>
-    intros; rename_i he0 he1 _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he0 he1 _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1
     exact .shrLoanRight rfl rfl (ih Γ' G' Z hΓ hK hZ hz₀ (by avoid_sub hz₁))
   case tuple =>
-    intros; rename_i he0 he1 hlen _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he0 he1 hlen _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1
     exact .tuple rfl rfl hlen (fun i hi =>
       ih i hi Γ' G' Z hΓ hK hZ (by avoid_get hz₀) (by avoid_get hz₁))
   case adt =>
-    intros; rename_i he0 he1 hd hlenα hlenτ hlft _ ihs Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he0 he1 hd hlenα hlenτ hlft _ ihs Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1
     exact .adt rfl rfl hd hlenα hlenτ
       (fun i hi => (hlft i hi).leExcept hΓ (avoid_lfts hz₀ _ (List.getElem_mem _))
         (avoid_lfts hz₁ _ (List.getElem_mem _)))
       (fun j hj => ihs j hj Γ' G' Z hΓ hK hZ (by avoid_get hz₀) (by avoid_get hz₁))
   case cons =>
-    intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihυ Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihυ Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1
     exact .cons rfl rfl hlenτ hargs hlenυ
       (fun k hk => ihυ k hk Γ' G' Z hΓ hK hZ (by avoid_get hz₀) (by avoid_get hz₁))
   case consAdt =>
-    intros; rename_i he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1 hfields
     exact .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ
       (fun k hk => ihυ k hk Γ' G' Z hΓ hK hZ (by avoid_get hz₀)
@@ -272,7 +274,7 @@ theorem SharedSubtypeMixed.leExcept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           simp only [BC.Value.allLifetimes, Finset.mem_union]
           exact Or.inr (BC.Values.mem_foldl_allLifetimes hτ hm))) _ (List.getElem_mem _)))
   case adtStruct =>
-    intros
+    pn_circ_intros
     rename_i he0 he1 hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he0 he1 hfields
     exact .adtStruct rfl rfl hd hlenα hone hlenτ hargs rfl hlenυ
@@ -282,98 +284,102 @@ theorem SharedSubtypeMixed.leExcept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           exact Or.inr (BC.Values.mem_foldl_allLifetimes hτ hm))) _ (List.getElem_mem _))
         (by avoid_get hz₁))
   case fnPtr =>
-    intros; rename_i he0 he1 hfn Γ' G' Z hΓ hK hZ hz₀ hz₁
-    exact .fnPtr he0 he1 ((BC.subtypeBlock_leExcept (D := D) (Δ := Δ.toBC)).1 hfn _ _ hK
+    pn_circ_intros; rename_i he0 he1 hfn Γ' G' Z hΓ hK hZ hz₀ hz₁
+    exact .fnPtr rfl he0 he1 ((BC.subtypeBlock_leExcept (D := D) (Δ := Δ.toBC)).1 hfn _ _ hK
       (BC.LftCtx.killSet_fresh hZ) hz₀ hz₁)
-  case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
+  case fnPtrPos => pn_circ_absurd
+  case fnPtrLink => pn_circ_absurd
+  case fnPtrNegKill => pn_circ_absurd
+  case fnPtrNegLocal => pn_circ_absurd
+  case symbolicElim => pn_circ_intros; exact .symbolicElim (by assumption) (by assumption)
   case symbolicSubtype =>
-    intros; rename_i he₀ he₁ _ ih Γ' G' Z hΓ hK hZ _ _
+    pn_circ_intros; rename_i he₀ he₁ _ ih Γ' G' Z hΓ hK hZ _ _
     exact .symbolicSubtype he₀ he₁
       (ih Γ' G' Z hΓ hK hZ (by simp [BC.Value.allLifetimes]) (by simp [BC.Value.allLifetimes]))
   case ifThenElse =>
-    intros; rename_i he₀ he₁ _ _ ih₀ ih₁ Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i he₀ he₁ _ _ ih₀ ih₁ Γ' G' Z hΓ hK hZ hz₀ hz₁
     subst he₀ he₁
     exact .ifThenElse rfl rfl (ih₀ Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁))
       (ih₁ Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁))
   case covariant =>
-    intros; rename_i _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
     exact .covariant (ih Γ' G' Z hΓ hK hZ hz₀ hz₁)
   case contravariant =>
-    intros; rename_i _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
     exact .contravariant (ih Γ' G' Z hΓ hK hZ hz₁ hz₀)
   case invariant =>
-    intros; rename_i _ _ ih ih' Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i _ _ ih ih' Γ' G' Z hΓ hK hZ hz₀ hz₁
     exact .invariant (ih Γ' G' Z hΓ hK hZ hz₀ hz₁) (ih' Γ' G' Z hΓ hK hZ hz₁ hz₀)
 
 set_option maxHeartbeats 1600000 in
 /-- Proven together: mixed subtyping and mixed forgettability under a weakening except on
     `Z`. -/
 private theorem leExceptBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
-    (∀ {Γ : LftCtx} {G : Finset BC.Lifetime} {Α : BC.LftSet} {τ₀ τ₁ : BC.Value},
-      SubtypeMixed D Δ Γ G Α τ₀ τ₁ → ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
+    (∀ {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {Α : BC.LftSet} {τ₀ τ₁ : BC.Value},
+      SubtypeMixed D Δ Γ G ε Α τ₀ τ₁ → ε = .circ → ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
       BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx →
       BC.Ctx.LeExcept Z (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
       (∀ z ∈ Z, z ∉ Γ.toLftCtx.live) → (∀ z ∈ Z, z ∉ τ₀.allLifetimes) →
       (∀ z ∈ Z, z ∉ τ₁.allLifetimes) → (∀ z ∈ Z, z ∉ Α.lifetimes) →
-      SubtypeMixed D Δ Γ' G' Α τ₀ τ₁) ∧
-    (∀ {Γ : LftCtx} {G : Finset BC.Lifetime} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value},
-      ForgettableMixed D Δ Γ G Α inside τ → ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
+      SubtypeMixed D Δ Γ' G' .circ Α τ₀ τ₁) ∧
+    (∀ {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value},
+      ForgettableMixed D Δ Γ G ε Α inside τ → ε = .circ → ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
       BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx →
       BC.Ctx.LeExcept Z (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
       (∀ z ∈ Z, z ∉ Γ.toLftCtx.live) → (∀ z ∈ Z, z ∉ τ.allLifetimes) →
       (∀ z ∈ Z, z ∉ Α.lifetimes) →
-      ForgettableMixed D Δ Γ' G' Α inside τ) := by
+      ForgettableMixed D Δ Γ' G' .circ Α inside τ) := by
   refine ⟨@SubtypeMixed.rec D Δ
-    (motive_1 := fun Γ G Α τ₀ τ₁ _ => ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
+    (motive_1 := fun Γ G ε Α τ₀ τ₁ _ => ε = .circ → ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
       BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx →
       BC.Ctx.LeExcept Z (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
       (∀ z ∈ Z, z ∉ Γ.toLftCtx.live) → (∀ z ∈ Z, z ∉ τ₀.allLifetimes) →
       (∀ z ∈ Z, z ∉ τ₁.allLifetimes) → (∀ z ∈ Z, z ∉ Α.lifetimes) →
-      SubtypeMixed D Δ Γ' G' Α τ₀ τ₁)
-    (motive_2 := fun Γ G p τ₀ τ₁ _ => ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
+      SubtypeMixed D Δ Γ' G' .circ Α τ₀ τ₁)
+    (motive_2 := fun Γ G ε p τ₀ τ₁ _ => ε = .circ → ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
       BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx →
       BC.Ctx.LeExcept Z (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
       (∀ z ∈ Z, z ∉ Γ.toLftCtx.live) → (∀ z ∈ Z, z ∉ τ₀.allLifetimes) →
-      (∀ z ∈ Z, z ∉ τ₁.allLifetimes) → SubtypeMixedV D Δ Γ' G' p τ₀ τ₁)
-    (motive_3 := fun Γ G Α inside τ _ => ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
+      (∀ z ∈ Z, z ∉ τ₁.allLifetimes) → SubtypeMixedV D Δ Γ' G' .circ p τ₀ τ₁)
+    (motive_3 := fun Γ G ε Α inside τ _ => ε = .circ → ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
       BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx →
       BC.Ctx.LeExcept Z (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
       (∀ z ∈ Z, z ∉ Γ.toLftCtx.live) → (∀ z ∈ Z, z ∉ τ.allLifetimes) →
       (∀ z ∈ Z, z ∉ Α.lifetimes) →
-      ForgettableMixed D Δ Γ' G' Α inside τ)
+      ForgettableMixed D Δ Γ' G' .circ Α inside τ)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?resBorrow ?resBorrowActivate
     ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoan ?shrLoanSubsumed ?box
     ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?tuple ?adt
-    ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+    ?cons ?consAdt ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
     ?contravariant ?invariant ?fVar ?fBox ?fLit ?fShrBorrow ?fBot ?fFnPtr ?fTuple ?fMutLoan
     ?fShrLoan ?fMutBorrow ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fSymbolic ?fIfThenElse,
     @ForgettableMixed.rec D Δ
-    (motive_1 := fun Γ G Α τ₀ τ₁ _ => ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
+    (motive_1 := fun Γ G ε Α τ₀ τ₁ _ => ε = .circ → ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
       BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx →
       BC.Ctx.LeExcept Z (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
       (∀ z ∈ Z, z ∉ Γ.toLftCtx.live) → (∀ z ∈ Z, z ∉ τ₀.allLifetimes) →
       (∀ z ∈ Z, z ∉ τ₁.allLifetimes) → (∀ z ∈ Z, z ∉ Α.lifetimes) →
-      SubtypeMixed D Δ Γ' G' Α τ₀ τ₁)
-    (motive_2 := fun Γ G p τ₀ τ₁ _ => ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
+      SubtypeMixed D Δ Γ' G' .circ Α τ₀ τ₁)
+    (motive_2 := fun Γ G ε p τ₀ τ₁ _ => ε = .circ → ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
       BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx →
       BC.Ctx.LeExcept Z (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
       (∀ z ∈ Z, z ∉ Γ.toLftCtx.live) → (∀ z ∈ Z, z ∉ τ₀.allLifetimes) →
-      (∀ z ∈ Z, z ∉ τ₁.allLifetimes) → SubtypeMixedV D Δ Γ' G' p τ₀ τ₁)
-    (motive_3 := fun Γ G Α inside τ _ => ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
+      (∀ z ∈ Z, z ∉ τ₁.allLifetimes) → SubtypeMixedV D Δ Γ' G' .circ p τ₀ τ₁)
+    (motive_3 := fun Γ G ε Α inside τ _ => ε = .circ → ∀ (Γ' : LftCtx) (G' Z : Finset BC.Lifetime),
       BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx →
       BC.Ctx.LeExcept Z (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
       (∀ z ∈ Z, z ∉ Γ.toLftCtx.live) → (∀ z ∈ Z, z ∉ τ.allLifetimes) →
       (∀ z ∈ Z, z ∉ Α.lifetimes) →
-      ForgettableMixed D Δ Γ' G' Α inside τ)
+      ForgettableMixed D Δ Γ' G' .circ Α inside τ)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?resBorrow ?resBorrowActivate
     ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoan ?shrLoanSubsumed ?box
     ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?tuple ?adt
-    ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+    ?cons ?consAdt ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
     ?contravariant ?invariant ?fVar ?fBox ?fLit ?fShrBorrow ?fBot ?fFnPtr ?fTuple ?fMutLoan
     ?fShrLoan ?fMutBorrow ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fSymbolic ?fIfThenElse⟩
-  case refl => intros; rename_i heq _ _ _ _ _ _ _ _ _; exact .refl heq
+  case refl => pn_circ_intros; rename_i heq _ _ _ _ _ _ _ _ _; exact .refl heq
   case transRule =>
-    intros; rename_i Γ G Α τ₀ τ₁ τ₂ _ _ ih₀ ih₁ Γ' G' Z hΓ hK hZ hz₀ hz₂ hzA
+    pn_circ_intros; rename_i Γ G Α τ₀ τ₁ τ₂ _ _ ih₀ ih₁ Γ' G' Z hΓ hK hZ hz₀ hz₂ hzA
     obtain ⟨ρ, hfix₀, hfix₂, hfixA, hAρ, hΓρ, hKρ, hZρ, hz₀ρ, hz₁ρ, hz₂ρ⟩ :=
       trans_rename (τ₁ := τ₁) Α.lifetimes hΓ hK hZ hz₀ hz₂ hzA
     have hmid := SubtypeMixed.transRule
@@ -384,9 +390,9 @@ private theorem leExceptBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
       simp [Finset.image_image]
     rwa [BC.Value.substLifetimes_eq_self hfix₀, BC.Value.substLifetimes_eq_self hfix₂,
       hG', BC.LftSet.image_eq_self hfixA] at hback
-  case literalValue => intros; exact .literalValue (by assumption) (by assumption)
+  case literalValue => pn_circ_intros; exact .literalValue (by assumption) (by assumption)
   case mutBorrow =>
-    intros; rename_i he0 he1 hle _ _ ihp ihc Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 hle _ _ ihp ihc Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .mutBorrow rfl rfl (hΓ.lftLe hle (by avoid_lft hz₁))
       (ihp Γ' G' Z hΓ hK hZ (by avoid_sub hz₁) (by avoid_sub hz₀) BC.LftSet.lifetimes_empty)
@@ -394,17 +400,17 @@ private theorem leExceptBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
         (BC.LftSet.lifetimes_filterLe hZ _ _)).change_alpha
         (BC.LftSet.filterLe_leExcept hΓ hZ))
   case shrBorrow =>
-    intros; rename_i he0 he1 hle hs Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 hle hs Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .shrBorrow rfl rfl (hΓ.lftLe hle (by avoid_lft hz₁))
       (hs.leExcept hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁))
   case mutLoan =>
-    intros; rename_i he0 he1 hle _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 hle _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .mutLoan rfl rfl (hΓ.lftLe hle (by avoid_lft hz₀))
       (ih Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁) hzA)
   case resBorrow =>
-    intros; rename_i he0 he1 hα hβ _ _ ihp ihf Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 hα hβ _ _ ihp ihf Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .resBorrow rfl rfl (hΓ.lftLe hα (by avoid_lft hz₀)) (hΓ.lftLe hβ (by avoid_lft hz₁))
       ((ihp Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁)
@@ -412,13 +418,13 @@ private theorem leExceptBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
         (BC.LftSet.filterLe_leExcept hΓ hZ))
       (ihf Γ' G' Z hΓ hK hZ (by avoid_sub hz₁) (by avoid_sub hz₀) BC.LftSet.lifetimes_empty)
   case resBorrowActivate =>
-    intros; rename_i he0 he1 hd Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 hd Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .resBorrowActivate rfl rfl (hΓ.lftDead hd (by avoid_lft hz₀))
   case resBorrowRight =>
-    intros; rename_i he0 he1 _ _ _ _ _ _ _ _ _; exact .resBorrowRight he0 he1
+    pn_circ_intros; rename_i he0 he1 _ _ _ _ _ _ _ _ _; exact .resBorrowRight he0 he1
   case resLoan =>
-    intros; rename_i he0 he1 hα hβ _ _ _ ihp ihc ihf Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 hα hβ _ _ _ ihp ihc ihf Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .resLoan rfl rfl (hΓ.lftLe hα (by avoid_lft hz₁)) (hΓ.lftLe hβ (by avoid_lft hz₀))
       (ihp Γ' G' Z hΓ hK hZ (by avoid_sub hz₁) (by avoid_sub hz₀) BC.LftSet.lifetimes_empty)
@@ -427,80 +433,80 @@ private theorem leExceptBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
         (BC.LftSet.filterLe_leExcept hΓ hZ))
       (ihf Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁) hzA)
   case resLoanActivate =>
-    intros; rename_i he0 he1 hd hcf _ hfg Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 hd hcf _ hfg Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .resLoanActivate rfl rfl (hΓ.lftDead hd (by avoid_lft hz₀)) hcf
       (hfg Γ' G' Z hΓ hK hZ (fun z hz hm => hz₀ z hz (by
         simp only [BC.Value.allLifetimes, Finset.mem_union] at hm ⊢; tauto))
         BC.LftSet.lifetimes_empty)
   case resLoanDeadRight =>
-    intros; rename_i he0 he1 hd hpc hcf Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 hd hpc hcf Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .resLoanDeadRight rfl rfl (hΓ.lftDead hd (by avoid_lft hz₁)) hpc hcf
   case shrLoan =>
-    intros; rename_i he0 he1 hle _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 hle _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .shrLoan rfl rfl (hΓ.lftLe hle (by avoid_lft hz₀))
       (ih Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁)
         (BC.LftSet.lifetimes_insert hzA (by avoid_lft hz₁)))
   case shrLoanSubsumed =>
-    intros; rename_i he0 he1 hmem hle _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 hmem hle _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .shrLoanSubsumed rfl rfl hmem (hΓ.lftLe hle (by avoid_lft hz₀))
       (ih Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) hz₁ hzA)
   case box =>
-    intros; rename_i he0 he1 _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .box rfl rfl (ih Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁) hzA)
   case bot =>
-    intros; rename_i he0 he1 _ hcompat hfg Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 _ hcompat hfg Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .bot rfl rfl (hfg Γ' G' Z hΓ hK hZ hz₀ hzA) hcompat
   case mutLoanDeadLeft =>
-    intros; rename_i he0 he1 hdead _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 hdead _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .mutLoanDeadLeft rfl rfl (hΓ.lftDead hdead (by avoid_lft hz₀))
       (ih Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) hz₁ hzA)
   case shrLoanDeadLeft =>
-    intros; rename_i he0 he1 hdead _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 hdead _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .shrLoanDeadLeft rfl rfl (hΓ.lftDead hdead (by avoid_lft hz₀))
       (ih Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) hz₁ hzA)
   case mutLoanRight =>
-    intros; rename_i α _ _ he0 he1 _ _ ih hfg Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i α _ _ he0 he1 _ _ ih hfg Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .mutLoanRight rfl rfl
       (ih (Γ'.kill α) G' Z (hΓ.kill α) (leExcept_killSet_kill hK hZ α)
         (BC.LftCtx.avoids_kill hZ α) hz₀ (by avoid_sub hz₁) hzA)
       (hfg Γ' G' Z hΓ hK hZ hz₀ hzA)
   case mutLoanSame =>
-    intros; rename_i he0 he1 _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .mutLoanSame rfl rfl (ih Γ' G' Z hΓ hK hZ hz₀ (by avoid_sub hz₁) hzA)
   case shrLoanRight =>
-    intros; rename_i he0 he1 _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .shrLoanRight rfl rfl (ih Γ' G' Z hΓ hK hZ hz₀ (by avoid_sub hz₁)
       (BC.LftSet.lifetimes_insert hzA (by avoid_lft hz₁)))
   case tuple =>
-    intros; rename_i he0 he1 hlen _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 hlen _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .tuple rfl rfl hlen (fun i hi =>
       ih i hi Γ' G' Z hΓ hK hZ (by avoid_get hz₀) (by avoid_get hz₁) hzA)
   case adt =>
-    intros; rename_i he0 he1 hd hlenα hlenτ hlft _ ihs Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 hd hlenα hlenτ hlft _ ihs Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .adt rfl rfl hd hlenα hlenτ
       (fun i hi => (hlft i hi).leExcept hΓ (avoid_lfts hz₀ _ (List.getElem_mem _))
         (avoid_lfts hz₁ _ (List.getElem_mem _)))
       (fun j hj => ihs j hj Γ' G' Z hΓ hK hZ (by avoid_get hz₀) (by avoid_get hz₁))
   case cons =>
-    intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihυ Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihυ Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .cons rfl rfl hlenτ hargs hlenυ
       (fun k hk => ihυ k hk Γ' G' Z hΓ hK hZ (by avoid_get hz₀) (by avoid_get hz₁) hzA)
   case consAdt =>
-    intros
+    pn_circ_intros
     rename_i he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1 hfields
     exact .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ
@@ -510,7 +516,7 @@ private theorem leExceptBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
           exact Or.inr (BC.Values.mem_foldl_allLifetimes hτ hm))) _ (List.getElem_mem _))
         hzA)
   case adtStruct =>
-    intros
+    pn_circ_intros
     rename_i he0 he1 hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ Γ' G' Z hΓ hK hZ hz₀ hz₁
       hzA
     subst he0 he1 hfields
@@ -521,57 +527,61 @@ private theorem leExceptBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
           exact Or.inr (BC.Values.mem_foldl_allLifetimes hτ hm))) _ (List.getElem_mem _))
         (by avoid_get hz₁) hzA)
   case fnPtr =>
-    intros; rename_i he0 he1 hfn Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
-    exact .fnPtr he0 he1 ((BC.subtypeBlock_leExcept (D := D) (Δ := Δ.toBC)).2.1 hfn _ _ hK
+    pn_circ_intros; rename_i he0 he1 hfn Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    exact .fnPtr rfl he0 he1 ((BC.subtypeBlock_leExcept (D := D) (Δ := Δ.toBC)).2.1 hfn _ _ hK
       (BC.LftCtx.killSet_fresh hZ) hz₀ hz₁ hzA)
-  case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
+  case fnPtrPos => pn_circ_absurd
+  case fnPtrLink => pn_circ_absurd
+  case fnPtrNegKill => pn_circ_absurd
+  case fnPtrNegLocal => pn_circ_absurd
+  case symbolicElim => pn_circ_intros; exact .symbolicElim (by assumption) (by assumption)
   case symbolicSubtype =>
-    intros; rename_i he₀ he₁ _ ih Γ' G' Z hΓ hK hZ _ _ hzA
+    pn_circ_intros; rename_i he₀ he₁ _ ih Γ' G' Z hΓ hK hZ _ _ hzA
     exact .symbolicSubtype he₀ he₁
       (ih Γ' G' Z hΓ hK hZ (by simp [BC.Value.allLifetimes]) (by simp [BC.Value.allLifetimes])
         hzA)
   case ifThenElse =>
-    intros; rename_i he₀ he₁ _ _ ih₀ ih₁ Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he₀ he₁ _ _ ih₀ ih₁ Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he₀ he₁
     exact .ifThenElse rfl rfl (ih₀ Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁) hzA)
       (ih₁ Γ' G' Z hΓ hK hZ (by avoid_sub hz₀) (by avoid_sub hz₁) hzA)
   case covariant =>
-    intros; rename_i _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
     exact .covariant (ih Γ' G' Z hΓ hK hZ hz₀ hz₁ BC.LftSet.lifetimes_empty)
   case contravariant =>
-    intros; rename_i _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i _ ih Γ' G' Z hΓ hK hZ hz₀ hz₁
     exact .contravariant (ih Γ' G' Z hΓ hK hZ hz₁ hz₀ BC.LftSet.lifetimes_empty)
   case invariant =>
-    intros; rename_i _ _ ih ih' Γ' G' Z hΓ hK hZ hz₀ hz₁
+    pn_circ_intros; rename_i _ _ ih ih' Γ' G' Z hΓ hK hZ hz₀ hz₁
     exact .invariant (ih Γ' G' Z hΓ hK hZ hz₀ hz₁ BC.LftSet.lifetimes_empty)
       (ih' Γ' G' Z hΓ hK hZ hz₁ hz₀ BC.LftSet.lifetimes_empty)
-  case fVar => intros; rename_i hv hc _ _ _ _ _ _ _ _; exact .var hv hc
+  case fVar => pn_circ_intros; rename_i hv hc _ _ _ _ _ _ _ _; exact .var hv hc
   case fBox =>
-    intros; rename_i hv _ ih Γ' G' Z hΓ hK hZ hzv hzA
+    pn_circ_intros; rename_i hv _ ih Γ' G' Z hΓ hK hZ hzv hzA
     subst hv
     exact .box rfl (ih Γ' G' Z hΓ hK hZ (by avoid_sub hzv) hzA)
-  case fLit => intros; rename_i hv _ _ _ _ _ _ _ _; exact .lit hv
-  case fShrBorrow => intros; rename_i hv _ _ _ _ _ _ _ _; exact .shrBorrow hv
-  case fBot => intros; rename_i hv _ _ _ _ _ _ _ _; exact .bot hv
-  case fFnPtr => intros; rename_i hv _ _ _ _ _ _ _ _; exact .fnPtr hv
+  case fLit => pn_circ_intros; rename_i hv _ _ _ _ _ _ _ _; exact .lit hv
+  case fShrBorrow => pn_circ_intros; rename_i hv _ _ _ _ _ _ _ _; exact .shrBorrow hv
+  case fBot => pn_circ_intros; rename_i hv _ _ _ _ _ _ _ _; exact .bot hv
+  case fFnPtr => pn_circ_intros; rename_i hv _ _ _ _ _ _ _ _; exact .fnPtr hv
   case fTuple =>
-    intros; rename_i hv _ ih Γ' G' Z hΓ hK hZ hzv hzA
+    pn_circ_intros; rename_i hv _ ih Γ' G' Z hΓ hK hZ hzv hzA
     subst hv
     exact .tuple rfl (fun i hi => ih i hi Γ' G' Z hΓ hK hZ (by avoid_get hzv) hzA)
   case fMutLoan =>
-    intros; rename_i hv _ hallow ih Γ' G' Z hΓ hK hZ hzv hzA
+    pn_circ_intros; rename_i hv _ hallow ih Γ' G' Z hΓ hK hZ hzv hzA
     subst hv
     exact .mutLoan rfl (ih Γ' G' Z hΓ hK hZ (by avoid_sub hzv) hzA)
       (hallow.imp_right fun hd => hΓ.lftDead hd (by avoid_lft hzv))
   case fShrLoan =>
-    intros; rename_i hv _ hallow ih Γ' G' Z hΓ hK hZ hzv hzA
+    pn_circ_intros; rename_i hv _ hallow ih Γ' G' Z hΓ hK hZ hzv hzA
     subst hv
     refine .shrLoan rfl (ih Γ' G' Z hΓ hK hZ (by avoid_sub hzv) hzA) (hallow.imp_right ?_)
     rintro (hdead | ⟨γ, hγ, hle⟩)
     · exact Or.inl (hΓ.lftDead hdead (by avoid_lft hzv))
     · exact Or.inr ⟨γ, hγ, hΓ.lftLe hle (by avoid_lft hzv)⟩
   case fMutBorrow =>
-    intros; rename_i β _ _ hv _ _ ihs ihc Γ' G' Z hΓ hK hZ hzv hzA
+    pn_circ_intros; rename_i β _ _ hv _ _ ihs ihc Γ' G' Z hΓ hK hZ hzv hzA
     subst hv
     exact .mutBorrow rfl
       (ihs (Γ'.kill β) G' Z (hΓ.kill β) (leExcept_killSet_kill hK hZ β)
@@ -579,12 +589,12 @@ private theorem leExceptBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
         BC.LftSet.lifetimes_empty)
       (ihc Γ' G' Z hΓ hK hZ (by avoid_sub hzv) BC.LftSet.lifetimes_empty)
   case fResBorrow =>
-    intros; rename_i hv _ ih Γ' G' Z hΓ hK hZ hzv hzA
+    pn_circ_intros; rename_i hv _ ih Γ' G' Z hΓ hK hZ hzv hzA
     subst hv
     exact .resBorrow rfl (ih Γ' G' Z hΓ hK hZ (fun z hz hm => hzv z hz (by
       simp only [BC.Value.allLifetimes, Finset.mem_union] at hm ⊢; tauto)) hzA)
   case fResLoan =>
-    intros; rename_i hv _ _ ihc ihf Γ' G' Z hΓ hK hZ hzv hzA
+    pn_circ_intros; rename_i hv _ _ ihc ihf Γ' G' Z hΓ hK hZ hzv hzA
     subst hv
     exact .resLoan rfl
       (ihc Γ' G' Z hΓ hK hZ (fun z hz hm => hzv z hz (by
@@ -592,26 +602,26 @@ private theorem leExceptBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
       (ihf Γ' G' Z hΓ hK hZ (fun z hz hm => hzv z hz (by
         simp only [BC.Value.allLifetimes, Finset.mem_union] at hm ⊢; tauto)) hzA)
   case fAdt =>
-    intros; rename_i hv hd hlenα hlenτ hlft _ ih Γ' G' Z hΓ hK hZ hzv hzA
+    pn_circ_intros; rename_i hv hd hlenα hlenτ hlft _ ih Γ' G' Z hΓ hK hZ hzv hzA
     subst hv
     exact .adt rfl hd hlenα hlenτ (hlft.leExcept hΓ hZ (avoid_lfts hzv))
       (fun j hj hvar => ih j hj hvar Γ' G' Z hΓ hK hZ (by avoid_get hzv)
         BC.LftSet.lifetimes_empty)
   case fCons =>
-    intros; rename_i hv hd hlenτ hn hlenυ _ ih Γ' G' Z hΓ hK hZ hzv hzA
+    pn_circ_intros; rename_i hv hd hlenτ hn hlenυ _ ih Γ' G' Z hΓ hK hZ hzv hzA
     subst hv
     exact .cons rfl hd hlenτ hn hlenυ
       (fun k hk => ih k hk Γ' G' Z hΓ hK hZ (by avoid_get hzv) hzA)
   case fStruct =>
-    intros; rename_i hv hd hlenα hlenτ hone hτf _ ih Γ' G' Z hΓ hK hZ hzv hzA
+    pn_circ_intros; rename_i hv hd hlenα hlenτ hone hτf _ ih Γ' G' Z hΓ hK hZ hzv hzA
     subst hv hτf
     exact .struct rfl hd hlenα hlenτ hone rfl (fun k hk => ih k hk Γ' G' Z hΓ hK hZ
       (avoid_fieldTypes (avoid_lfts hzv) (fun τ hτ z hz hm => hzv z hz (by
           simp only [BC.Value.allLifetimes, Finset.mem_union]
           exact Or.inr (BC.Values.mem_foldl_allLifetimes hτ hm))) _ (List.getElem_mem _)) hzA)
-  case fSymbolic => intros; rename_i hv _ _ _ _ _ _ _ _; exact .symbolic hv
+  case fSymbolic => pn_circ_intros; rename_i hv _ _ _ _ _ _ _ _; exact .symbolic hv
   case fIfThenElse =>
-    intros; rename_i hv _ _ ih₀ ih₁ Γ' G' Z hΓ hK hZ hzv hzA
+    pn_circ_intros; rename_i hv _ _ ih₀ ih₁ Γ' G' Z hΓ hK hZ hzv hzA
     subst hv
     exact .ifThenElse rfl (ih₀ Γ' G' Z hΓ hK hZ (by avoid_sub hzv) hzA)
       (ih₁ Γ' G' Z hΓ hK hZ (by avoid_sub hzv) hzA)
@@ -620,45 +630,45 @@ private theorem leExceptBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     enclosing shared-loan set avoiding `Z`. -/
 theorem SubtypeMixed.leExcept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {Α : BC.LftSet} {τ₀ τ₁ : BC.Value}
-    (h : SubtypeMixed D Δ Γ G Α τ₀ τ₁)
+    (h : SubtypeMixed D Δ Γ G .circ Α τ₀ τ₁)
     {Γ' : LftCtx} {G' Z : Finset BC.Lifetime}
     (hΓ : BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx)
     (hK : BC.Ctx.LeExcept Z (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G'))
     (hZ : ∀ z ∈ Z, z ∉ Γ.toLftCtx.live) (hz₀ : ∀ z ∈ Z, z ∉ τ₀.allLifetimes)
     (hz₁ : ∀ z ∈ Z, z ∉ τ₁.allLifetimes) (hzA : ∀ z ∈ Z, z ∉ Α.lifetimes) :
-    SubtypeMixed D Δ Γ' G' Α τ₀ τ₁ :=
-  leExceptBlock.1 h Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    SubtypeMixed D Δ Γ' G' .circ Α τ₀ τ₁ :=
+  leExceptBlock.1 h rfl Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
 
 /-- **`⊢_G^inside ≤ ⊥` under a weakening except on `Z`** of a type avoiding `Z`, with an
     enclosing shared-loan set avoiding `Z`. -/
 theorem ForgettableMixed.leExcept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G Α inside τ)
+    (h : ForgettableMixed D Δ Γ G .circ Α inside τ)
     {Γ' : LftCtx} {G' Z : Finset BC.Lifetime}
     (hΓ : BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx)
     (hK : BC.Ctx.LeExcept Z (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G'))
     (hZ : ∀ z ∈ Z, z ∉ Γ.toLftCtx.live) (hz : ∀ z ∈ Z, z ∉ τ.allLifetimes)
     (hzA : ∀ z ∈ Z, z ∉ Α.lifetimes) :
-    ForgettableMixed D Δ Γ' G' Α inside τ :=
-  leExceptBlock.2 h Γ' G' Z hΓ hK hZ hz hzA
+    ForgettableMixed D Δ Γ' G' .circ Α inside τ :=
+  leExceptBlock.2 h rfl Γ' G' Z hΓ hK hZ hz hzA
 
 /-- `⊢_G ≤&` at a fixed ghost set under a weakening except on `Z` of the machine context
     (L6.5: the leaves follow by `Ctx.LeExcept.killSet`). -/
 theorem SharedSubtypeMixed.leExcept_flat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
-    {G Z : Finset BC.Lifetime} {τ₀ τ₁ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G τ₀ τ₁)
+    {G Z : Finset BC.Lifetime} {τ₀ τ₁ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G .circ τ₀ τ₁)
     (hΓ : BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx) (hZ : ∀ z ∈ Z, z ∉ Γ.toLftCtx.live)
     (hz₀ : ∀ z ∈ Z, z ∉ τ₀.allLifetimes) (hz₁ : ∀ z ∈ Z, z ∉ τ₁.allLifetimes) :
-    SharedSubtypeMixed D Δ Γ' G τ₀ τ₁ :=
+    SharedSubtypeMixed D Δ Γ' G .circ τ₀ τ₁ :=
   h.leExcept hΓ hΓ.killSet hZ hz₀ hz₁
 
 /-- `⊢_G ≤` at a fixed ghost set under a weakening except on `Z` of the machine context. -/
 theorem SubtypeMixed.leExcept_flat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G Z : Finset BC.Lifetime} {Α : BC.LftSet} {τ₀ τ₁ : BC.Value}
-    (h : SubtypeMixed D Δ Γ G Α τ₀ τ₁)
+    (h : SubtypeMixed D Δ Γ G .circ Α τ₀ τ₁)
     (hΓ : BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx) (hZ : ∀ z ∈ Z, z ∉ Γ.toLftCtx.live)
     (hz₀ : ∀ z ∈ Z, z ∉ τ₀.allLifetimes) (hz₁ : ∀ z ∈ Z, z ∉ τ₁.allLifetimes)
     (hzA : ∀ z ∈ Z, z ∉ Α.lifetimes) :
-    SubtypeMixed D Δ Γ' G Α τ₀ τ₁ :=
+    SubtypeMixed D Δ Γ' G .circ Α τ₀ τ₁ :=
   h.leExcept hΓ hΓ.killSet hZ hz₀ hz₁ hzA
 
 
@@ -666,10 +676,10 @@ theorem SubtypeMixed.leExcept_flat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lf
     context. -/
 theorem ForgettableMixed.leExcept_flat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G Z : Finset BC.Lifetime} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G Α inside τ)
+    (h : ForgettableMixed D Δ Γ G .circ Α inside τ)
     (hΓ : BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx) (hZ : ∀ z ∈ Z, z ∉ Γ.toLftCtx.live)
     (hz : ∀ z ∈ Z, z ∉ τ.allLifetimes) (hzA : ∀ z ∈ Z, z ∉ Α.lifetimes) :
-    ForgettableMixed D Δ Γ' G Α inside τ :=
+    ForgettableMixed D Δ Γ' G .circ Α inside τ :=
   h.leExcept hΓ hΓ.killSet hZ hz hzA
 
 end BorrowCheck.LLBCA

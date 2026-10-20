@@ -22,9 +22,6 @@ operand choices. Every stage retains its full caller tail and oldest
 original opaque provenance, including all previously evaluated arguments. -/
 theorem arguments_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {ops : List BC.Operand} {Ωr : Nat → BC.Env} {υr : Nat → BC.Value}
-    (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
-    (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hstart : Ωr 0 = Ω.toBC)
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
       BC.EvalOp D Δ.toBC Γ (Ωr k) op (υr k) (Ωr (k + 1)))
@@ -73,7 +70,7 @@ theorem arguments_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
         have hbc := hsteps i hi' ops[i] (List.getElem?_eq_getElem hi')
         rw [← himage] at hbc
         obtain ⟨next, value, heval, hinv_next, himage_next, hto, hout, hv⟩ :=
-          operand_sim_held_framed hf hcs hty hbc hinv_i hvars_i
+          operand_sim_held_framed hbc hinv_i hvars_i
         let Ωs' := fun k => if k = i + 1 then next else Ωs k
         let υs' := fun k => if k = i then value else υs k
         have hprefix : ∀ k ≤ i, (List.range k).map υs' = (List.range k).map υs :=

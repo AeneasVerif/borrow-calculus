@@ -104,12 +104,12 @@ theorem ghost.e9_arg_hasType {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     rw [hσ']
     have hdead : γ ∉ (Γ₀.toLftCtx.killSet {γ}).live := fun h =>
       (BC.LftDead.killSet_mem Γ₀.toLftCtx (Finset.mem_singleton_self γ)).not_live h
-    have h₁ : SubtypeMixed D Δ Γ₀ {γ} ∅ (υs 0).toBC BC.e9.V :=
+    have h₁ : SubtypeMixed D Δ Γ₀ {γ} .circ ∅ (υs 0).toBC BC.e9.V :=
       (SubtypeMixed.of_bc (Γ := LftCtx.ofBC Γ) (G := ∅) hV).freshBelow hΓ₀
         (Finset.empty_subset _) hγ hγυ
         (by simp [BC.Value.allLifetimes, BC.LftVarConstraint.lifetimes])
         (by simp [BC.LftSet.lifetimes])
-    have h₂ : SubtypeMixed D Δ Γ₀ {γ} ∅ BC.e9.V (BC.e9.arg (some (.free γ))) :=
+    have h₂ : SubtypeMixed D Δ Γ₀ {γ} .circ ∅ BC.e9.V (BC.e9.arg (some (.free γ))) :=
       .fnPtr rfl rfl (BC.ghost.e9_argSubtype D Δ.toBC _ ∅ hdead)
     exact .transRule h₁ h₂
 

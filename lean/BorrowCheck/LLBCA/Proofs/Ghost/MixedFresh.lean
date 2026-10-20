@@ -51,23 +51,23 @@ namespace BorrowCheck.LLBCA
 /-- `⊢_G ≤&` under a weakening except on `Z` of the machine context, into a larger ghost
     set. -/
 theorem SharedSubtypeMixed.leExcept_subset {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
-    {G G' Z : Finset BC.Lifetime} {τ₀ τ₁ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G τ₀ τ₁)
+    {G G' Z : Finset BC.Lifetime} {τ₀ τ₁ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G .circ τ₀ τ₁)
     (hΓ : BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx) (hG : G ⊆ G')
     (hZ : ∀ z ∈ Z, z ∉ Γ.toLftCtx.live)
     (hz₀ : ∀ z ∈ Z, z ∉ τ₀.allLifetimes) (hz₁ : ∀ z ∈ Z, z ∉ τ₁.allLifetimes) :
-    SharedSubtypeMixed D Δ Γ' G' τ₀ τ₁ :=
+    SharedSubtypeMixed D Δ Γ' G' .circ τ₀ τ₁ :=
   h.leExcept hΓ (hΓ.killSet_subset hG) hZ hz₀ hz₁
 
 /-- `⊢_G ≤` under a weakening except on `Z` of the machine context, into a larger ghost
     set. -/
 theorem SubtypeMixed.leExcept_subset {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G G' Z : Finset BC.Lifetime} {Α : BC.LftSet} {τ₀ τ₁ : BC.Value}
-    (h : SubtypeMixed D Δ Γ G Α τ₀ τ₁)
+    (h : SubtypeMixed D Δ Γ G .circ Α τ₀ τ₁)
     (hΓ : BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx) (hG : G ⊆ G')
     (hZ : ∀ z ∈ Z, z ∉ Γ.toLftCtx.live)
     (hz₀ : ∀ z ∈ Z, z ∉ τ₀.allLifetimes) (hz₁ : ∀ z ∈ Z, z ∉ τ₁.allLifetimes)
     (hzA : ∀ z ∈ Z, z ∉ Α.lifetimes) :
-    SubtypeMixed D Δ Γ' G' Α τ₀ τ₁ :=
+    SubtypeMixed D Δ Γ' G' .circ Α τ₀ τ₁ :=
   h.leExcept hΓ (hΓ.killSet_subset hG) hZ hz₀ hz₁ hzA
 
 private theorem singleton_avoid {α : BC.Lifetime} {X : Finset BC.Lifetime} (h : α ∉ X) :
@@ -80,20 +80,20 @@ private theorem singleton_avoid {α : BC.Lifetime} {X : Finset BC.Lifetime} (h :
     types may be added to the machine context, and to the ghost set. -/
 theorem SharedSubtypeMixed.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G G' : Finset BC.Lifetime} {τ₀ τ₁ : BC.Value} {α : BC.Lifetime}
-    (h : SharedSubtypeMixed D Δ Γ G τ₀ τ₁)
+    (h : SharedSubtypeMixed D Δ Γ G .circ τ₀ τ₁)
     (hΓ' : Γ'.toLftCtx = Γ.toLftCtx.addLive α) (hG : G ⊆ G') (hα : α ∉ Γ.toLftCtx.live)
     (hα₀ : α ∉ τ₀.allLifetimes) (hα₁ : α ∉ τ₁.allLifetimes) :
-    SharedSubtypeMixed D Δ Γ' G' τ₀ τ₁ :=
+    SharedSubtypeMixed D Δ Γ' G' .circ τ₀ τ₁ :=
   h.leExcept_subset (hΓ' ▸ BC.Ctx.LeExcept.addLive_self Γ.toLftCtx α) hG
     (singleton_avoid hα) (singleton_avoid hα₀) (singleton_avoid hα₁)
 
 /-- **`Reorg-FreshLifetime`** for `⊢_G ≤`. -/
 theorem SubtypeMixed.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G G' : Finset BC.Lifetime} {Α : BC.LftSet} {τ₀ τ₁ : BC.Value} {α : BC.Lifetime}
-    (h : SubtypeMixed D Δ Γ G Α τ₀ τ₁)
+    (h : SubtypeMixed D Δ Γ G .circ Α τ₀ τ₁)
     (hΓ' : Γ'.toLftCtx = Γ.toLftCtx.addLive α) (hG : G ⊆ G') (hα : α ∉ Γ.toLftCtx.live)
     (hα₀ : α ∉ τ₀.allLifetimes) (hα₁ : α ∉ τ₁.allLifetimes) (hαA : α ∉ Α.lifetimes) :
-    SubtypeMixed D Δ Γ' G' Α τ₀ τ₁ :=
+    SubtypeMixed D Δ Γ' G' .circ Α τ₀ τ₁ :=
   h.leExcept_subset (hΓ' ▸ BC.Ctx.LeExcept.addLive_self Γ.toLftCtx α) hG
     (singleton_avoid hα) (singleton_avoid hα₀) (singleton_avoid hα₁) (singleton_avoid hαA)
 
@@ -131,20 +131,20 @@ theorem SubtypeMixed.addLive_ghost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     larger ghost set (e.g. `G ∪ {γ}`, the pre-call ghost). -/
 theorem SharedSubtypeMixed.freshBelow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G G' : Finset BC.Lifetime} {τ₀ τ₁ : BC.Value} {γ : BC.Lifetime}
-    (h : SharedSubtypeMixed D Δ Γ G τ₀ τ₁)
+    (h : SharedSubtypeMixed D Δ Γ G .circ τ₀ τ₁)
     (hΓ' : Γ'.toLftCtx = Γ.toLftCtx.freshBelow γ) (hG : G ⊆ G') (hγ : γ ∉ Γ.toLftCtx.live)
     (hγ₀ : γ ∉ τ₀.allLifetimes) (hγ₁ : γ ∉ τ₁.allLifetimes) :
-    SharedSubtypeMixed D Δ Γ' G' τ₀ τ₁ :=
+    SharedSubtypeMixed D Δ Γ' G' .circ τ₀ τ₁ :=
   h.leExcept_subset (hΓ' ▸ BC.Ctx.LeExcept.freshBelow_self Γ.toLftCtx γ) hG
     (singleton_avoid hγ) (singleton_avoid hγ₀) (singleton_avoid hγ₁)
 
 /-- `freshBelow(Γ, γ)` for `⊢_G ≤`. -/
 theorem SubtypeMixed.freshBelow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G G' : Finset BC.Lifetime} {Α : BC.LftSet} {τ₀ τ₁ : BC.Value} {γ : BC.Lifetime}
-    (h : SubtypeMixed D Δ Γ G Α τ₀ τ₁)
+    (h : SubtypeMixed D Δ Γ G .circ Α τ₀ τ₁)
     (hΓ' : Γ'.toLftCtx = Γ.toLftCtx.freshBelow γ) (hG : G ⊆ G') (hγ : γ ∉ Γ.toLftCtx.live)
     (hγ₀ : γ ∉ τ₀.allLifetimes) (hγ₁ : γ ∉ τ₁.allLifetimes) (hγA : γ ∉ Α.lifetimes) :
-    SubtypeMixed D Δ Γ' G' Α τ₀ τ₁ :=
+    SubtypeMixed D Δ Γ' G' .circ Α τ₀ τ₁ :=
   h.leExcept_subset (hΓ' ▸ BC.Ctx.LeExcept.freshBelow_self Γ.toLftCtx γ) hG
     (singleton_avoid hγ) (singleton_avoid hγ₀) (singleton_avoid hγ₁) (singleton_avoid hγA)
 
@@ -152,20 +152,20 @@ theorem SubtypeMixed.freshBelow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCt
     ghost set. -/
 theorem ForgettableMixed.leExcept_subset {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G G' Z : Finset BC.Lifetime} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G Α inside τ)
+    (h : ForgettableMixed D Δ Γ G .circ Α inside τ)
     (hΓ : BC.Ctx.LeExcept Z Γ.toLftCtx Γ'.toLftCtx) (hG : G ⊆ G')
     (hZ : ∀ z ∈ Z, z ∉ Γ.toLftCtx.live) (hz : ∀ z ∈ Z, z ∉ τ.allLifetimes)
     (hzA : ∀ z ∈ Z, z ∉ Α.lifetimes) :
-    ForgettableMixed D Δ Γ' G' Α inside τ :=
+    ForgettableMixed D Δ Γ' G' .circ Α inside τ :=
   h.leExcept hΓ (hΓ.killSet_subset hG) hZ hz hzA
 
 /-- **`Reorg-FreshLifetime`** for `⊢_G^inside ≤ ⊥`. -/
 theorem ForgettableMixed.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G G' : Finset BC.Lifetime} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
-    {α : BC.Lifetime} (h : ForgettableMixed D Δ Γ G Α inside τ)
+    {α : BC.Lifetime} (h : ForgettableMixed D Δ Γ G .circ Α inside τ)
     (hΓ' : Γ'.toLftCtx = Γ.toLftCtx.addLive α) (hG : G ⊆ G') (hα : α ∉ Γ.toLftCtx.live)
     (hατ : α ∉ τ.allLifetimes) (hαA : α ∉ Α.lifetimes) :
-    ForgettableMixed D Δ Γ' G' Α inside τ :=
+    ForgettableMixed D Δ Γ' G' .circ Α inside τ :=
   h.leExcept_subset (hΓ' ▸ BC.Ctx.LeExcept.addLive_self Γ.toLftCtx α) hG
     (singleton_avoid hα) (singleton_avoid hατ) (singleton_avoid hαA)
 
@@ -188,10 +188,10 @@ theorem ForgettableMixed.addLive_ghost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
 /-- `freshBelow(Γ, γ)` for `⊢_G^inside ≤ ⊥`. -/
 theorem ForgettableMixed.freshBelow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G G' : Finset BC.Lifetime} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
-    {γ : BC.Lifetime} (h : ForgettableMixed D Δ Γ G Α inside τ)
+    {γ : BC.Lifetime} (h : ForgettableMixed D Δ Γ G .circ Α inside τ)
     (hΓ' : Γ'.toLftCtx = Γ.toLftCtx.freshBelow γ) (hG : G ⊆ G') (hγ : γ ∉ Γ.toLftCtx.live)
     (hγτ : γ ∉ τ.allLifetimes) (hγA : γ ∉ Α.lifetimes) :
-    ForgettableMixed D Δ Γ' G' Α inside τ :=
+    ForgettableMixed D Δ Γ' G' .circ Α inside τ :=
   h.leExcept_subset (hΓ' ▸ BC.Ctx.LeExcept.freshBelow_self Γ.toLftCtx γ) hG
     (singleton_avoid hγ) (singleton_avoid hγτ) (singleton_avoid hγA)
 

@@ -10,8 +10,8 @@ namespace BorrowCheck.LLBCA
 private theorem mixedForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool}
     {β : Option BC.LftVar} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G Α inside (.mutLoan β τ)) :
-    ForgettableMixed D Δ Γ G Α inside τ := by
+    (h : ForgettableMixed D Δ Γ G .circ Α inside (.mutLoan β τ)) :
+    ForgettableMixed D Δ Γ G .circ Α inside τ := by
   cases h with
   | mutLoan hv hinner => injection hv with _ hτ; subst hτ; exact hinner
   | _ => simp only [reduceCtorEq] at *

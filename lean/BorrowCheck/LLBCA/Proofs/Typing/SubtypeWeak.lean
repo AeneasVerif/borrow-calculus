@@ -24,8 +24,8 @@ private theorem sequence_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   induction ts generalizing τ with
   | nil => simp
   | cons t ts ih =>
-      have ht := h.1.wf_fwd hD hw
-      have hc := h.1.wf_compat hD hw
+      have ht := h.1.pkill.wf_fwd hD hw
+      have hc := h.1.pkill.wf_compat hD hw
       intro u hu
       rcases List.mem_cons.mp hu with rfl | hu
       · exact ⟨ht, hc⟩
@@ -131,9 +131,10 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst hv; subst hv'
     simp only [Value.toBC]
     obtain ⟨hτs, hτ, f_d, hf, ⟨n, κs, hc⟩, hlτ, hc₀, hw₀⟩ := hw
-    have hc' := hs.wf_compat hD hτ
-    exact ⟨⟨hτs, hs.wf_fwd hD hτ, f_d, hf, ⟨n, κs, hc.1, hc.2.trans hc'⟩, hlτ,
-      hc₀.trans hc', hw₀⟩, hc'⟩
+    obtain ⟨hτ', βs', κs', hlκ', hc''⟩ := Pin.wf hD hf hlτ hτs hs
+    have hc' : BC.Compat D τ_fn τ'_fn := hc.2.symm.trans
+      ((BC.FunDecl.sig_compat hD hf n βs' κs κs' hlτ hlτ hτs hτs rfl).trans hc'')
+    exact ⟨⟨hτs, hτ', f_d, hf, ⟨βs', κs', hlκ', hc''⟩, hlτ, hc₀.trans hc', hw₀⟩, hc'⟩
   case fnPtr => intros; trivial
   case symbolicElim =>
     intros
@@ -315,7 +316,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨hc, hcc⟩ := ih hw.1
     have hts := sequence_weak hD hs hw.2.2.1
     have hn : (Value.virtualMutLoan α₀ β inner' f ts').WeakWellFormed D Δ :=
-      ⟨hc, ht.wf_compat hD hc.toBCWF, hw.2.2.1, hts⟩
+      ⟨hc, ht.pkill.wf_compat hD hc.toBCWF, hw.2.2.1, hts⟩
     have he := (weak_latestFutureWF hw.2.2.1 hw.2.2.2).2.symm.trans
       (weak_latestFutureWF hw.2.2.1 hts).2
     refine ⟨hn, BC.Compat.ofShapeRec hw.toBC hn.toBC hw.toBC_closed hn.toBC_closed ?_⟩
@@ -473,8 +474,8 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro Γ Α Λ v v' inner inner' α f ts hv hv' hl hi hf ht hs ih ihf hw
     subst v; subst v'
     obtain ⟨hc, hcomp⟩ := ih hw
-    have hbase := ht.wf_compat hD hc.toBCWF
-    have hwf := ht.wf_fwd hD hc.toBCWF
+    have hbase := ht.pkill.wf_compat hD hc.toBCWF
+    have hwf := ht.pkill.wf_fwd hD hc.toBCWF
     have hts := sequence_weak hD hs hwf
     have hn : (Value.virtualMutLoan α α inner' f ts).WeakWellFormed D Δ := ⟨hc, hbase, hwf, hts⟩
     refine ⟨hn, BC.Compat.ofShapeRec hw.toBC hn.toBC hw.toBC_closed hn.toBC_closed ?_⟩

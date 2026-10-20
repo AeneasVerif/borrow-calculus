@@ -382,7 +382,8 @@ theorem assign_sim_realization_of_namespace
                     hclosedOut,
                     Env.BorrowDepAcyclic.assign_restore hrv_l
                       hinv₁ (.base hfind hlook_dest hpe)
-                      (EnvWrite.base hlook_new hwrite_new rfl)⟩
+                      (EnvWrite.base hlook_new hwrite_new rfl),
+                    hinv₁.ghostsFrozen⟩
 
 /-- The raw-image specialization preserves the existing primitive-choice API. -/
 theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}

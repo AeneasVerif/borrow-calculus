@@ -123,7 +123,10 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   have hg : BC.Ctx.Le Γ.killGhosts Γ.freeze.killGhosts := hΓ.killSet Γ.ghosts
   have hdrop : Env.AnonDroppable D Δ Γ.freeze Ω :=
     Env.AnonDroppable.mono hΓ hg hinv.core.anonDroppable
-  refine ⟨⟨?_, ?_, ?_⟩, ?_, hacyc'⟩
+  /- Every ghost is live in `Γ`, hence frozen in `Γ.freeze`. -/
+  have hgf : Γ.freeze.GhostsFrozen := fun _ hg =>
+    Finset.mem_union_left _ (Γ.ghostsLive hg)
+  refine ⟨⟨?_, ?_, ?_⟩, ?_, hacyc', hgf⟩
   · rw [Env.consAnonList_nil]
     exact hwf
   · intro b v hm hb

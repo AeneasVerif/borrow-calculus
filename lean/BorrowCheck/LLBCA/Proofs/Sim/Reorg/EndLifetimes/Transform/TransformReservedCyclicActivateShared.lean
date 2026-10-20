@@ -207,7 +207,7 @@ theorem Env.activateCyclic_wellFormed
             ⟨hβ, ?_, hc.symm, hpin, hseq, hwf, hwp, hwts⟩, ?_⟩
           · exact hwNew.2.1.2.1
           · exact .refl (by simp only [Value.toBC])
-    · intro Γ' b t f' hΓ hge hm hc
+    · intro Γb' Γ' b t f' _ hΓ hge hm hc
       exact .cyclicResBorrow rfl rfl hge hm hc (.refl rfl)
   have hforgetCut := transportForgettableBackward hD hwCut hlCut hto (hforget.toBC hwCurrent)
   have hnRoot := Value.resLoan_cyclic_wf (Α_c := Α_c) hD hwLoan hdead hwCut hto hforgetCut
@@ -228,7 +228,7 @@ theorem Env.activateCyclic_wellFormed
         (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
       else .activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut) := by
     apply Value.SharedTransform.activate_resLoan hD hwLoan hnRoot hrootImage hdead
-    intro Γ' b t hΓ hle hm
+    intro Γb' Γ' b t _ hΓ hle hm
     cases res with
     | false => exact .activationCyclicResLoan hle hm
     | true => exact .activatedResLoanSkip rfl (.activationCyclicResLoan hle hm)

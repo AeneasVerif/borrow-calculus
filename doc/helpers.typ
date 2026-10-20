@@ -218,14 +218,21 @@
 #let stequiv = $equiv^\&$
 #let jssubtype(dctx, delta, gamma, t1, t2) = $#dctx, #delta, #gamma tack.r #t1 ssubtype #t2$
 #let jsequiv(dctx, delta, gamma, t1, t2) = $#dctx, #delta, #gamma tack.r #t1 stequiv #t2$
-/// Turnstile of the LLBCα mixed judgements: ⊢_ghost (g: none, i.e. G = Γ.ghosts) or ⊢_G
-#let tackmixed(g) = if g == none { $tack.r_"ghost"$ } else { $tack.r_#g$ }
-/// LLBCα mixed shared subtyping: 𝒟, Δ, Γ ⊢_G τ ≤& τ' (lifetime skeleton in Γ,
-/// function-pointer types in kill(Γ, G)); ⊢_ghost = ⊢_(Γ.ghosts) when g is none
-#let jssubmixed(dctx, delta, gamma, t1, t2, g: none) = $#dctx, #delta, #gamma #tackmixed(g) #t1 ssubtype #t2$
-/// LLBCα mixed subtyping: 𝒟, Δ, Γ, Α ⊢_G τ ≤ τ' (lifetime skeleton in Γ,
-/// function-pointer types in kill(Γ, G)); ⊢_ghost = ⊢_(Γ.ghosts) when g is none
-#let jsubmixed(dctx, delta, gamma, alpha, t1, t2, g: none) = $#dctx, #delta, #gamma, #alpha #tackmixed(g) #t1 <= #t2$
+/// Turnstile of the LLBCα mixed judgements: ⊢_ghost (g: none, i.e. G = Γ.ghosts) or ⊢_G,
+/// with the polarity ε as superscript (p: none is the polarity ∘, not rendered;
+/// otherwise p is +, ± (plus.minus) or −Γ_b): ⊢_G^ε
+#let tackmixed(g, p: none) = {
+  let s = if g == none { $"ghost"$ } else { g }
+  if p == none { $tack.r_#s$ } else { $tack.r_#s^#p$ }
+}
+/// LLBCα mixed shared subtyping: 𝒟, Δ, Γ ⊢_G^ε τ ≤& τ' (lifetime skeleton in Γ,
+/// function-pointer types in kill(Γ, G) at ε = ∘); ⊢_ghost = ⊢_(Γ.ghosts) when g is none;
+/// p is the polarity ε (none = ∘)
+#let jssubmixed(dctx, delta, gamma, t1, t2, g: none, p: none) = $#dctx, #delta, #gamma #tackmixed(g, p: p) #t1 ssubtype #t2$
+/// LLBCα mixed subtyping: 𝒟, Δ, Γ, Α ⊢_G^ε τ ≤ τ' (lifetime skeleton in Γ,
+/// function-pointer types in kill(Γ, G) at ε = ∘); ⊢_ghost = ⊢_(Γ.ghosts) when g is none;
+/// p is the polarity ε (none = ∘)
+#let jsubmixed(dctx, delta, gamma, alpha, t1, t2, g: none, p: none) = $#dctx, #delta, #gamma, #alpha #tackmixed(g, p: p) #t1 <= #t2$
 
 // ── Declarations and variance ───────────────────────────────────────────────
 
@@ -249,12 +256,16 @@
 /// Variance-indexed shared subtyping: shared_subtype(𝒟, Δ, Γ, variance, τ, τ')
 #let vssubtype(dctx, delta, gamma, v, t1, t2) = $#box[#raw("shared_subtype")$(#dctx, #delta, #gamma, #v, #t1, #t2)$]$
 
-/// Subscript of the variance-indexed LLBCα mixed comparisons: "ghost" (g: none) or G
-#let submixed(g) = if g == none { $""_"ghost"$ } else { $""_#g$ }
-/// Variance-indexed LLBCα mixed shared subtyping: shared_subtype_G(𝒟, Δ, Γ, variance, τ, τ')
-#let vssubmixed(dctx, delta, gamma, v, t1, t2, g: none) = $#box[#raw("shared_subtype")$#submixed(g) (#dctx, #delta, #gamma, #v, #t1, #t2)$]$
-/// Variance-indexed LLBCα mixed subtyping: subtype_G(𝒟, Δ, Γ, variance, τ, τ')
-#let vsubmixed(dctx, delta, gamma, v, t1, t2, g: none) = $#box[#raw("subtype")$#submixed(g) (#dctx, #delta, #gamma, #v, #t1, #t2)$]$
+/// Subscript of the variance-indexed LLBCα mixed comparisons: "ghost" (g: none) or G, with the
+/// polarity ε as superscript (p: none is ∘, not rendered)
+#let submixed(g, p: none) = {
+  let s = if g == none { $"ghost"$ } else { g }
+  if p == none { $""_#s$ } else { $""_#s^#p$ }
+}
+/// Variance-indexed LLBCα mixed shared subtyping: shared_subtype_G^ε(𝒟, Δ, Γ, variance, τ, τ')
+#let vssubmixed(dctx, delta, gamma, v, t1, t2, g: none, p: none) = $#box[#raw("shared_subtype")$#submixed(g, p: p) (#dctx, #delta, #gamma, #v, #t1, #t2)$]$
+/// Variance-indexed LLBCα mixed subtyping: subtype_G^ε(𝒟, Δ, Γ, variance, τ, τ')
+#let vsubmixed(dctx, delta, gamma, v, t1, t2, g: none, p: none) = $#box[#raw("subtype")$#submixed(g, p: p) (#dctx, #delta, #gamma, #v, #t1, #t2)$]$
 
 /// Variance-indexed lifetime comparison: lifetime_comp(Γ, variance, α?, β?)
 #let vlftcomp(gamma, v, a, b) = $#box[#raw("lifetime_comp")$(#gamma, #v, #a, #b)$]$
@@ -542,10 +553,15 @@
 /// LLBCα forgettable judgement: 𝒟, Δ, Γ, Α ⊢_inside v ≤ ⊥.
 #let jforgetv(dctx, delta, gamma, alpha, inside, value) = $#dctx, #delta, #gamma, #alpha tack.r_#inside #value <= bot$
 /// LLBCα mixed forgettability of BC types: 𝒟, Δ, Γ, Α ⊢_G^inside τ ≤ ⊥ (lifetime premises in
-/// Γ, give-back comparisons in ⊢_G); ⊢_ghost^inside = ⊢_(Γ.ghosts)^inside when g is none
-#let jforgetmixed(dctx, delta, gamma, alpha, inside, ty, g: none) = {
+/// Γ, give-back comparisons in ⊢_G); ⊢_ghost^inside = ⊢_(Γ.ghosts)^inside when g is none;
+/// p is the polarity ε (none = ∘, not rendered), written after inside: ⊢_G^(inside, ε)
+#let jforgetmixed(dctx, delta, gamma, alpha, inside, ty, g: none, p: none) = {
   let gs = if g == none { $"ghost"$ } else { g }
-  $#dctx, #delta, #gamma, #alpha tack.r_#gs^#inside #ty <= bot$
+  if p == none {
+    $#dctx, #delta, #gamma, #alpha tack.r_#gs^#inside #ty <= bot$
+  } else {
+    $#dctx, #delta, #gamma, #alpha tack.r_#gs^(#inside, #p) #ty <= bot$
+  }
 }
 #let poverwritable(o, v) = $#kw("overwritable") (#o, #v)$
 
@@ -713,6 +729,11 @@
 #let pborrowdep(omega, l, l2, n) = $#box[#raw("borrow_dep")] thin (#omega, #l, #l2, #n)$
 /// Every borrow-dependency cycle crosses an indirection: borrow_dep_acyclic(Ω).
 #let pborrowdepacyclic(omega) = $#box[#raw("borrow_dep_acyclic")] thin (#omega)$
+/// Every ghost of Γ is frozen: ghosts_frozen(Γ).
+#let pghostsfrozen(g) = $#box[#raw("ghosts_frozen")] thin (#g)$
+/// No live lifetime other than itself is below a ghost of Γ that is not frozen:
+/// returned_ghost_min(Γ).
+#let preturnedghostmin(g) = $#box[#raw("returned_ghost_min")] thin (#g)$
 /// Well-formedness of an environment with held intermediates: wf_held(𝒟, Δ, Γ, v⃗_h, Ω).
 #let pwfheld(dctx, delta, gamma, vs, omega) = $#box[#raw("wf_held")] thin (#dctx, #delta, #gamma, #vs, #omega)$
 #let pmutborrowlinked(dctx, delta, gamma, omega, value) = $M_(#omega)(#value)$
@@ -994,14 +1015,23 @@
   $#dctx, #delta, #gamma tack.r #kw("copy") (#v) = #v2$
 }
 
-#let jshared_type(dctx, delta, gamma, v_or_omega, tau_or_v, ..rest) = {
+#let jshared_type(dctx, delta, gamma, v_or_omega, tau_or_v, prot: none, ..rest) = {
   if rest.pos().len() == 0 {
-    $#dctx, #delta, #gamma tack.r #v_or_omega ssubtype #tau_or_v$
+    if prot == none {
+      $#dctx, #delta, #gamma tack.r #v_or_omega ssubtype #tau_or_v$
+    } else {
+      $#dctx, #delta, #gamma tack.r_(#prot) #v_or_omega ssubtype #tau_or_v$
+    }
   } else {
+    assert(prot == none, message: "jshared_type: `prot:` is only meaningful in the 5-argument form")
     let tau = rest.pos().at(0)
     $#dctx, #delta, #gamma, #v_or_omega tack.r #tau_or_v ssubtype #tau$
   }
 }
+
+/// LLBCα shared subtyping read in Γ and protected in Γ_b (RC-10): 𝒟, Δ, Γ ⊢_Γ_b v ≤ˢ τ
+/// (positional form, for the generated documents).
+#let jshared_type_prot(gamma_b, dctx, delta, gamma, v, tau) = jshared_type(dctx, delta, gamma, v, tau, prot: gamma_b)
 
 #let jsubv(dctx, delta, gamma, alpha, lambda_or_omega, v_or_lambda, v2_or_v, ..rest) = {
   if rest.pos().len() == 0 {
@@ -1016,7 +1046,8 @@
 #let phas_type(dctx, delta, gamma, alpha, v, tau) = $#dctx, #delta, #gamma, #alpha tack.r #v subtype #tau$
 /// Mixed (sub-)typing of an LLBCα value as a BC type: 𝒟, Δ, Γ, Α ⊢_G v ≤ τ
 /// (⊢_ghost = ⊢_(Γ.ghosts) when g is none).
-#let phas_type_mixed(dctx, delta, gamma, alpha, v, tau, g: none) = $#dctx, #delta, #gamma, #alpha #tackmixed(g) #v subtype #tau$
+/// p is the polarity ε (none = ∘, not rendered).
+#let phas_type_mixed(dctx, delta, gamma, alpha, v, tau, g: none, p: none) = $#dctx, #delta, #gamma, #alpha #tackmixed(g, p: p) #v subtype #tau$
 
 #let pending_has_type(dctx, delta, gamma, alpha, v, tau) = $#kw("EndingHasType")\(#dctx, #delta, #gamma, #alpha, #v, #tau\)$
 
@@ -1108,6 +1139,46 @@
 
 /// lifetimes(x): the lifetimes occurring in a type, a value or an environment
 #let plfts(x) = $#box[#raw("lifetimes")$(#x)$]$
+
+/// lifetimes⁺(𝒟, τ): the free lifetimes of the BC type τ at a positive or invariant position
+/// (the output lifetimes protected by SubtypeMixed-FnPtr-Neg-Kill)
+#let plftspos(dctx, x) = $#box[#raw("lifetimes")$""^+ (#dctx, #x)$]$
+/// pos_lifetime(𝒟, variance, τ, α): the free lifetime α occurs in the BC type τ at a position
+/// that is not contravariant relative to an enclosing position of the given variance
+#let pposlft(dctx, v, t, a) = $#box[#raw("pos_lifetime")] thin (#dctx, #v, #t, #a)$
+/// pos_occurrence_{Γ_b,G}(𝒟, Γ, K, B, variance, τ, Γ', K', B', o): the lifetime o occurs in
+/// the BC type τ at a position that is not contravariant relative to an enclosing position of
+/// the given variance, read in the context Γ' obtained from Γ by opening the binders of the
+/// function-pointer types enclosing the position; K' extends the stored constraints K with
+/// their where-clauses, B' extends B with the binders at non-contravariant positions
+#let pposocc(gb, g, dctx, gamma, k, b, v, t, gamma2, k2, b2, o) = $#box[#raw("pos_occurrence")]_(#gb, #g) thin (#dctx, #gamma, #k, #b, #v, #t, #gamma2, #k2, #b2, #o)$
+/// stored(C): the constraints between two lifetimes of a list of optional constraints
+#let pstored(c) = $#box[#raw("stored")] (#c)$
+/// r ≤*_K o: a path of stored constraints of K from r to o (reflexive-transitive)
+#let ppath(k, a, b) = $#a lt.eq^*_(#k) #b$
+/// safe_{Γ_b,G}(K, B, o): the occurrence o cannot be ended by kill(·, G) (anchored below by a
+/// protected lifetime through a path of K, or bounded above in K by safe lifetimes when o is
+/// one of the binders B)
+#let psafe(gb, g, gamma, k, b, o) = $#box[#raw("safe")]_(#gb, #g) thin (#gamma, #k, #b, #o)$
+/// protected_{Γ_b,G}(𝒟, Γ, τ): every live output occurrence of τ is safe (the protection
+/// premise of SubtypeMixed-FnPtr-Neg-Kill)
+#let pprotected(gb, g, dctx, gamma, t) = $#box[#raw("protected")]_(#gb, #g) thin (#dctx, #gamma, #t)$
+
+/// pin(𝒟, Δ, Γ, f, τ⃗, τ, allowDead): the function pointer to f at the type arguments τ⃗ is
+/// pinned at the function-pointer type τ (a re-instantiation of the signature of f is a
+/// shared subtype of τ at the polarity +)
+#let ppin(dctx, delta, gamma, f, ts, t, ad, prot: none) = if prot == none {
+  $#box[#raw("pin")$(#dctx, #delta, #gamma, #f, #ts, #t, #ad)$]$
+} else {
+  $#box[#raw("pin")$#h(0pt)_(#prot)(#dctx, #delta, #gamma, #f, #ts, #t, #ad)$]$
+}
+
+/// pin read in Γ and protected in Γ_b (RC-10), positional form for the generated documents.
+#let ppin_prot(dctx, delta, gamma, gamma_b, f, ts, t, ad) = ppin(dctx, delta, gamma, f, ts, t, ad, prot: gamma_b)
+
+/// reinst(Γ, τ, τ'): τ' is τ in which occurrences of lifetimes dead in kill(Γ, Γ.ghosts)
+/// (and of ∅) are independently replaced by ∅ or a ghost (pin of a function pointer)
+#let preinst(gamma, t, tp) = $#box[#raw("reinst")$(#gamma, #t, #tp)$]$
 
 /// wf_fun_decl(𝒟, f_d): f_d is a well-formed function declaration
 #let pwffundecl(dctx, decl) = $#box[#raw("wf_fun_decl")$(#dctx, #decl)$]$

@@ -104,11 +104,11 @@ theorem subtypeSequence.strengthen_base
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet}
     {old new : BC.Value} {suffix : List BC.Value}
     (h : subtypeSequence D Δ Γ Α old suffix)
-    (hs : SubtypeGhost D Δ Γ Α new old) :
+    (hs : SubtypeGhostPol D Δ Γ (.pm Γ) Α new old) :
     subtypeSequence D Δ Γ Α new suffix := by
   cases suffix with
   | nil => trivial
-  | cons head tail => exact ⟨SubtypeMixed.trans hs h.1, h.2⟩
+  | cons head tail => exact ⟨SubtypeMixed.transRule hs h.1, h.2⟩
 
 theorem cyclicResBorrow_refine_local
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
@@ -124,7 +124,8 @@ theorem cyclicResBorrow_refine_local
       (∀ Ξ, BCValueAllFrozenDeep Ξ old → BCValueAllFrozenDeep Ξ new) ∧
       (∀ Ξ, old.AllValidLifetimes Ξ → new.AllValidLifetimes Ξ) := by
   have hnewW := hcf.wellFormed hD hw.2.2.2.2.2.2.1
-  have hseq := hw.2.2.2.2.1.strengthen_base (.of_bc (hcf.subtypeRec hD hw.2.2.2.2.2.2.1.toV))
+  have hseq := hw.2.2.2.2.1.strengthen_base
+    (SubtypeMixed.of_bc_le_pm (hcf.subtypeRec hD hw.2.2.2.2.2.2.1.toV) (BC.Ctx.Le.refl _))
   have hback (Ξ : BC.LftCtx) (Α' : BC.LftSet) :
       BC.Subtype D Δ.toBC Ξ Α' (latestFuture new suffix) (latestFuture old suffix) := by
     cases suffix with
@@ -169,7 +170,10 @@ theorem cyclicResBorrow_rebase_local
         (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix).toBC
         (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix).toBC) := by
   have hnewW : new.WellFormed D Δ.toBC := hs.wf_bwd hD hw.2.2.2.2.2.2.1
-  have hseq := hw.2.2.2.2.1.strengthen_base (SubtypeMixed.of_empty_alpha hs)
+  -- PN-TODO(PS-7): `linkOfCirc` placeholder: rebasing the sequence on `new` produces the head
+  -- link `new ≤^± head` from the `∘` comparison `new ≤ old` (spec § 4.2, PS-7, `repin_link`).
+  have hseq := hw.2.2.2.2.1.strengthen_base
+    (SubtypeMixed.linkOfCirc (SubtypeMixed.of_empty_alpha hs))
   have hback : SubtypeGhost D Δ Γ ∅
       (latestFuture new suffix) (latestFuture old suffix) := by
     cases suffix with
@@ -203,8 +207,8 @@ theorem Write.rebase_cyclicBase_image
 /-- Inversion of `ForgettableMixed-MutableBorrow`. -/
 private theorem forgettable_mutBorrow_invM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool} {β : Option BC.Lifetime}
-    {p c : BC.Value} (h : ForgettableMixed D Δ Γ G Α inside (.mutBorrow β p c)) :
-    SubtypeMixed D Δ (Γ.kill β) G ∅ c p ∧ ForgettableMixed D Δ Γ G ∅ true c := by
+    {p c : BC.Value} (h : ForgettableMixed D Δ Γ G .circ Α inside (.mutBorrow β p c)) :
+    SubtypeMixed D Δ (Γ.kill β) G .circ ∅ c p ∧ ForgettableMixed D Δ Γ G .circ ∅ true c := by
   cases h with
   | mutBorrow he hs hf =>
       injection he with h₁ h₂ h₃
@@ -230,7 +234,7 @@ private theorem forgettable_mutBorrow_invM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
 
 private theorem killM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {G : Finset Lifetime} {Α : BC.LftSet} {τ τ' : BC.Value} (β : Option BC.Lifetime)
-    (h : SubtypeMixed D Δ Γ G Α τ τ') : SubtypeMixed D Δ (Γ.kill β) G Α τ τ' :=
+    (h : SubtypeMixed D Δ Γ G .circ Α τ τ') : SubtypeMixed D Δ (Γ.kill β) G .circ Α τ τ' :=
   h.mono (BC.Ctx.Le.kill_self _ β) ((BC.Ctx.Le.kill_self _ β).killSet G)
 
 private theorem killGhostM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
@@ -578,7 +582,11 @@ theorem Write.rebase_cyclicBase_wellFormed
       have hb := hw.rebase_cyclicBase_image hr hs
       have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.1 rfl
       have hf' := hw.rebase_cyclicBase_forgettable hD hr hs hsource.1 hc' hsource.2.2.2.2.1
-      exact ⟨hc', hsource.2.1, SubtypeMixed.trans (killGhostM _ (hb Α)) hsource.2.2.1,
+      -- PN-TODO(PS-7): `linkOfCirc` placeholder: the rebased payload of the `VML` is a `±`
+      -- link produced from the `∘` image comparison and the `pkill` of the old payload link
+      -- (spec § 4.2, PS-7; the rebase is a link producer).
+      exact ⟨hc', hsource.2.1,
+        SubtypeMixed.linkOfCircAt Γ (SubtypeMixed.trans (killGhostM _ (hb Α)) hsource.2.2.1.pkill),
         hsource.2.2.2.1, hf', hsource.2.2.2.2.2⟩
   | shrLoan hv hp hout hw ih =>
       subst_vars

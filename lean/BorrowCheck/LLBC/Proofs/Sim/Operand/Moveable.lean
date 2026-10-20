@@ -283,8 +283,8 @@ private def wrapperSafe (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Valu
 
 private theorem bc_forget_loan_inner {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {G : Finset Lifetime} {α : Option Lifetime} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G ∅ false (.mutLoan α τ)) :
-    ForgettableMixed D Δ Γ G ∅ false τ := by
+    (h : ForgettableMixed D Δ Γ G .circ ∅ false (.mutLoan α τ)) :
+    ForgettableMixed D Δ Γ G .circ ∅ false τ := by
   cases h with
   | symbolic hv | ifThenElse hv => cases hv
   | mutLoan hv hi hd =>

@@ -41,14 +41,15 @@ private theorem forgettableOfHiddenCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx
 private theorem forgettableConditionalParts {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool} {s : SymbolId}
     {τ₀ τ₁ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G Α inside (.ifThenElse s τ₀ τ₁)) :
-    ForgettableMixed D Δ Γ G Α inside τ₀ ∧ ForgettableMixed D Δ Γ G Α inside τ₁ := by
+    (h : ForgettableMixed D Δ Γ G .circ Α inside (.ifThenElse s τ₀ τ₁)) :
+    ForgettableMixed D Δ Γ G .circ Α inside τ₀ ∧ ForgettableMixed D Δ Γ G .circ Α inside τ₁ := by
   cases h with
   | ifThenElse he h₀ h₁ => cases he; exact ⟨h₀, h₁⟩
   | var he | lit he | tuple he | box he | mutBorrow he | shrBorrow he | mutLoan he
   | shrLoan he | resBorrow he | resLoan he | adt he | cons he | struct he | bot he
   | symbolic he | fnPtr he => cases he
 
+set_option maxHeartbeats 400000 in
 /-- Mixed forgettability (`⊢_ghost`) of the exact functional image of a well-formed value
     implies LLBCα forgettability. -/
 theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -177,7 +178,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                       hD hwf.2.2.2.2.2.1.toL (BC.Value.WellFormed.closed _ hwf.2.2.2.2.2.1) hinner
                   have hkillForget :
                       ForgettableGhost D Δ (Γ.kill (some α₀)) Α false inner.toBC :=
-                    hwf.2.2.1.forgettable_leftRec hD hwf.1.toBC
+                    (SubtypeMixed.pkill hwf.2.2.1).forgettable_leftRec hD hwf.1.toBC
                       (hwf.1.weak hD).toBC_closed
                       (hbaseForget.mono (BC.Ctx.Le.kill_self _ (some α₀))
                         (Γ.killGhosts_le_kill (some α₀)))

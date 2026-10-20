@@ -65,7 +65,7 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
       D Δ (Γ.killSet Alpha) ∅ true :=
     ⟨hb.2.2.1, .empty, hb.2.2.2.2.2.1,
       BC.Value.WellFormed.latestFuture hb.2.2.2.2.2.2.1 hb.2.2.2.2.2.2.2,
-      hb.2.2.2.1,
+      hb.2.2.2.1.pkill,
       (hb.2.2.2.2.1.baseToLatest).toSharedRec hD hb.2.2.2.2.2.2.1.toL,
       hb.2.2.2.2.2.2.1⟩
   have he : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).Endable D Δ (Γ.killSet Alpha) →
@@ -141,8 +141,10 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     hlLoan.2.2.2.1.write hwrite ⟨trivial, hlBorrow.2.2.2.1, hlBorrow.2.2.2.2.1,
       hlBorrow.2.2.2.2.2.1,
       BC.Value.AllValidLifetimes.latestFuture hlBorrow.2.2.2.2.2.1 hlBorrow.2.2.2.2.2.2⟩
+  -- PN-TODO(E-1): `linkOfCirc` placeholder (PS-7): the cut current is a `±` link of the
+  -- sequence (give-back, spec § 4.3 E-1, re-pin by `repin_link`).
   have hseqP : subtypeSequence D Δ (Γ.killSet Alpha) ∅ cut.toBC (p :: ts_b) :=
-    ⟨SubtypeMixed.transRule (SubtypeMixed.of_bc hcut.subtype) hcurrent,
+    ⟨SubtypeMixed.linkOfCirc (SubtypeMixed.transRule (SubtypeMixed.of_bc hcut.subtype) hcurrent),
       hwBorrow.2.2.2.2.1.retarget_alpha
         (fun _ hγ => Or.inl (BC.LftSet.dead_of_mem_filterLe hdead hγ))⟩
   have hlP : ∀ t ∈ p :: ts_b, t.AllValidLifetimes Γ := by
@@ -158,7 +160,9 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     rw [htp']
     exact (SubtypeMixed.trans hreturn hfuture).of_empty_alpha
   have hseqF : subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) v_p.toBC (f_l :: ts_l) :=
-    ⟨htypeF, hwLoan.2.2.1⟩
+    -- PN-TODO(E-1): `linkOfCirc` placeholder (PS-7): give-back link of the owner's future
+    -- sequence (spec § 4.3 E-1, re-pin by `repin_link`).
+    ⟨SubtypeMixed.linkOfCirc htypeF, hwLoan.2.2.1⟩
   have hlF : ∀ t ∈ f_l :: ts_l, t.AllValidLifetimes Γ := by
     intro t ht
     rcases List.mem_cons.mp ht with rfl | ht

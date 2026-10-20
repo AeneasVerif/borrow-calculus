@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
 private theorem subtypeSequence.baseToMem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {τ_f τ : BC.Value} {τs : List BC.Value}
     (h : subtypeSequence D Δ Γ Α τ_f τs) (hm : τ ∈ τ_f :: τs) :
-    SubtypeMixed D Δ Γ Γ.ghosts Α τ_f τ := by
+    SubtypeMixed D Δ Γ Γ.ghosts .circ Α τ_f τ := by
   induction τs generalizing τ_f with
   | nil =>
       rw [List.mem_singleton] at hm
@@ -20,17 +20,17 @@ private theorem subtypeSequence.baseToMem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
   | cons σ τs ih =>
       rcases List.mem_cons.mp hm with rfl | hm'
       · exact .refl rfl
-      · exact .transRule h.1 (ih h.2 hm')
+      · exact .transRule h.1.pkill (ih h.2 hm')
 
-private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ : LLBCA.LftCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {ℓ : LoanId} {β₀ : Lifetime}
+private theorem SharedSubtypeVTP.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ : LLBCA.LftCtx} {Γ_b Γ : LLBCA.LftCtx} {Α : BC.LftSet} {ℓ : LoanId} {β₀ : Lifetime}
     {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value} {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hw : (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).WellFormed D Δ Γ₀ Α true)
     (hd : BC.LftDead Γ₀ (some β₀))
-    (h : SharedSubtypeVT D Δ Γ v τ) :
+    (h : SharedSubtypeVTP Γ_b D Δ Γ v τ) :
     v = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts → LftCtx.ViewLe Γ₀ Γ →
-      SharedSubtypeVT D Δ Γ (.deadMutBorrow none f₀ f p (latestFuture p ts)) τ := by
+      SharedSubtypeVTP Γ_b D Δ Γ (.deadMutBorrow none f₀ f p (latestFuture p ts)) τ := by
   have hcompat : BC.Compat D (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).toBC
       (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).toBC := by
     simp only [Value.toBC]
@@ -87,14 +87,14 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
   have hn : (Value.deadMutBorrow none f₀ f p (latestFuture p ts)).WellFormed D Δ Γ ∅ true :=
     ⟨hw.2.2.1, .empty, hw.2.2.2.2.2.1,
       BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2,
-      hw.2.2.2.1,
+      hw.2.2.2.1.pkill,
       (hw.2.2.2.2.1.baseToLatest).toSharedRec hD hw.2.2.2.2.2.2.1.toL,
       hw.2.2.2.2.2.2.1⟩
   refine {
     sourceWf := ⟨Α, hw⟩
     targetWf := ⟨∅, hn⟩
     shape := by simp only [Value.toBC, BC.Value.shape]
-    sharedView := fun hΓ hs => hs.cut_crb_view hD hw hd rfl hΓ
+    sharedView := fun hΓ hs _ => hs.cut_crb_view hD hw hd rfl hΓ
     placeDeref := ?_ }
   intro Ω π π_out Q δ out hδ hp
   cases hp with
@@ -116,17 +116,18 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
   | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
   | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
 
-private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : LLBCA.LftCtx} {Α : BC.LftSet} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
+private theorem SharedSubtypeVTP.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ_b Γ : LLBCA.LftCtx} {Α : BC.LftSet} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β'_l : Option Lifetime} {f : BC.Value} {ts : List BC.Value} {current returned v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hw : (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f ts current).WellFormed D Δ Γ₀ Α true)
     (hwReturned : returned.WellFormed D Δ Γ₀ Α true)
     (hto : returned.toBC = latestFuture f ts)
     (hviews : ∀ σ ∈ f :: ts, SharedSubtypeVT D Δ Γ₀ returned σ)
-    (h : SharedSubtypeVT D Δ Γ v τ) :
+    (hb : LftCtx.BaseLe Γ₀ Γ_b)
+    (h : SharedSubtypeVTP Γ_b D Δ Γ v τ) :
     v = .cyclicResLoan vis ℓ Α_c β₀ β_l f ts current → LftCtx.ViewLe Γ₀ Γ →
-      SharedSubtypeVT D Δ Γ (if vis then .fakeMutLoan β'_l returned else returned) τ := by
+      SharedSubtypeVTP Γ_b D Δ Γ (if vis then .fakeMutLoan β'_l returned else returned) τ := by
   have hwNew : (if vis then Value.fakeMutLoan β'_l returned else returned).WellFormed D Δ Γ₀ Α true := by
     cases vis with
     | false => exact hwReturned
@@ -156,9 +157,8 @@ private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro he hΓ
       cases hv
       cases he
-      refine SharedSubtypeVT.transGhost hD hwNew (.mutLoanRight rfl ?_) hs
-      exact (hbase _ hm).mono (hΓ.trans (LftCtx.ViewLe.kill_self _ _)).le
-        (hΓ.trans (LftCtx.ViewLe.kill_self _ _)).ghost
+      refine SharedSubtypeVTP.transGhost hD hwNew (.mutLoanRight rfl ?_) hs
+      exact SharedSubtypeVT.toView (hΓ.trans (LftCtx.ViewLe.kill_self _ _)) hb (hbase _ hm)
   | mutLoanRight ht hs ih =>
       intro he hΓ
       exact .mutLoanRight ht (ih he (hΓ.trans (LftCtx.ViewLe.kill_self _ _)))
@@ -204,7 +204,7 @@ theorem Value.SharedTransform.return_cyclicResLoan {D : BC.DeclCtx} {Δ : TyVarC
     sourceWf := ⟨Α, hw⟩
     targetWf := ⟨Α, hwNew⟩
     shape := ?_
-    sharedView := fun hΓ hs => hs.return_crl_view hD hw hwReturned hto hviews rfl hΓ
+    sharedView := fun hΓ hs hb => hs.return_crl_view hD hw hwReturned hto hviews hb rfl hΓ
     placeDeref := ?_ }
   · cases vis with
     | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto]
@@ -216,7 +216,7 @@ theorem Value.SharedTransform.return_cyclicResLoan {D : BC.DeclCtx} {Δ : TyVarC
         cases ho
         exact ⟨_, π, .base hQ rfl,
           fun _ => ⟨⟨Α, hwNew⟩,
-            fun hs => hs.return_crl_view hD hw hwReturned hto hviews rfl (.refl Γ)⟩⟩
+            fun hs => hs.return_crl_view hD hw hwReturned hto hviews (.refl Γ) rfl (.refl Γ)⟩⟩
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv
     | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
@@ -434,7 +434,7 @@ private theorem sequence_return_views {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLB
     ∀ σ ∈ f :: ts, SharedSubtypeVT D Δ Γ target σ := by
   intro σ hσ
   have hs : SubtypeGhost D Δ Γ Α source.toBC σ := .transRule ht (hdecl.mem_subtype hσ)
-  have hv := SharedSubtypeVT.transGhost hD hw (hw.shared_toBC hD) (hs.toSharedRec hD hw.toBC)
+  have hv := SharedSubtypeVTP.transGhost hD hw (hw.shared_toBC hD) (hs.toSharedRec hD hw.toBC)
   exact h.subtypeSteps.sharedSubtype hD ⟨Α, hw⟩ hv
 
 theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
