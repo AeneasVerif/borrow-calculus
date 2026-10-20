@@ -128,8 +128,17 @@ theorem CyclicRepr.hasType_lower
     `SubtypeMixed.linkOfCirc`): the snapshot `w` of a value `v` (`CyclicRepr`, ordinary
     bases) replaces `v` as the payload of a virtual mutable loan, so the snapshot comparison
     `w ≤ v` (`CyclicRepr.toBC_subtype`, read at `∘`) is used in a link (read at `±Γ_b`).
-    Missing: the `±` reading of the snapshot comparison (the snapshot is a link producer,
-    spec § 4.2 and PS-7; `repin_link`, § 7); `CyclicRepr.toBC_subtype` only provides `∘`. -/
+    Missing: the `±` reading of the snapshot comparison. Its `∘` proof
+    (`CyclicRepr.toBC_subtype_empty`) uses the `∘` facts of `CyclicRepr`/`OrdinaryBases`, which
+    the snapshot pass takes from `Value.SnapshotBounds`; the non-BC ones are the residuals
+    `lview ≤ latestFuture`, `bview ≤ latestFuture`, `erase F x y ≤ y`, `realize … ≤ φ` of
+    guided erasures (`SubtypeMixed.guidedErasure_selfRec`, the `erase`/`realize` oracles).
+    Their `±` versions need the erasure pullback (`erasure_pullbackBlock`, MixedSnapErase) at
+    `±`, whose ADT-exposure case (and `adtVia` after cut elimination) compares instantiated
+    field types at `±` (`WfVariance.substDeclMixed` at `±`) — the open H1 obstruction of
+    TransportLiveSubtypeBackward (contravariant ADT arguments are compared at the same `ε`,
+    `SubtypeMixedV-Contravariant`). Also feeds the erased-current case of
+    `Value.cyclicSnapshot_wellFormed_of`. -/
 theorem CyclicRepr.toBC_link
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ_b : LftCtx} {G : Finset Lifetime}
     {Α : BC.LftSet} {v w : Value}
