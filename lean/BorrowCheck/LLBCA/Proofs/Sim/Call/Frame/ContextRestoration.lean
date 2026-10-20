@@ -308,9 +308,13 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LLBCA.Lf
      (b) caller frames (`Ω`): their links are those of the caller environment before the call
          (well formed at `Γ`), up to hidden-loan lifetimes, cyclic sets (restricted to the
          lifetimes valid in the body, enlarged), dropped dead hidden loans and the renaming of
-         non-frozen lifetimes. Needs `FrameTransport` to carry the preservation of
+         non-frozen lifetimes. Needs a certificate of the body realization preserving
          `Value.LinksAt` at the caller context, and the caller-side invariant passed here from
-         `restore_call_return_framed` (proof-only, no rule or invariant change);
+         `restore_call_return_framed` (proof-only, no rule or invariant change). The
+         certificate cannot be a context-free field of `FrameTransport`: the cyclic payloads'
+         links are read at their stored sets, which `select_metadata_outer` restricts to the
+         lifetimes valid in the current body context; only the caller-live members (frozen
+         throughout the body) are kept, so it must be indexed by the caller's live set;
      (c) the held result (`held`, built in the callee): its links were derived in body
          contexts only and may be anchored at `σ('a) ∈ Γ.live \ Γ.frozen`; no caller-side
          derivation exists (`reports/o1-return-design.md` § 1.4, RC-11 candidate: an anchor
