@@ -17,6 +17,10 @@ theorem Value.sharedCore_toBC
       -- PN-TODO(R5): `τ_fn,0 ≤& τ_fn` is the mid-point removed by design PN (spec § 1.2, § 5:
       -- "re-anchor the premises"); this case is not derivable from the two pins, and the
       -- consumers of `sharedCore_toBC` on function pointers must be re-anchored on pins.
+      -- The statement is false on pointers: `r5.sharedCore_toBC_false`
+      -- (`Proofs/Tests/SharedCoreFnPtr.lean`; `f<'a>(x: &'a ())`, `τ_fn,0 = fn(&l₁ ())`,
+      -- `τ_fn = fn(&l₂ ())`, both pinned by `Refl`, `l₁`, `l₂` live and unrelated). Owner
+      -- decision: the shared core of a pointer (`Value.sharedCore`) or this statement.
       sorry
   | lit q lv =>
       have hscalar : SharedSubtypeGhost D Δ Γ
@@ -499,7 +503,8 @@ theorem SharedSubtypeVTP.toSharedCore_le
       subst hτ'
       simp only [Value.sharedCore]
       -- PN-TODO(R5): the shared core `τ_fn,0` against a pinned view: not derivable from the pins
-      -- (mid-point removed, spec § 5); consumers to be re-anchored on pins.
+      -- (mid-point removed, spec § 5); consumers to be re-anchored on pins. False on pointers:
+      -- `r5.toSharedCore_le_false` (`Proofs/Tests/SharedCoreFnPtr.lean`).
       sorry
   | var hv ht =>
       subst hv; subst ht
