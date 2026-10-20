@@ -25,6 +25,7 @@ public import BorrowCheck.BC.Proofs.FreshBelowExtend
 public import BorrowCheck.BC.Proofs.WFReopen
 public import BorrowCheck.BC.Proofs.LftDrop
 public import BorrowCheck.BC.Proofs.LftRel
+public import BorrowCheck.BC.Proofs.OffLayoutEq
 public import BorrowCheck.BC.Proofs.Variance
 public import BorrowCheck.BC.Proofs.VarianceTransport
 public import BorrowCheck.BC.Proofs.SharedTransitivity
