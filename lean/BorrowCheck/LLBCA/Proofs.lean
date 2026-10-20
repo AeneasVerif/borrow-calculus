@@ -33,6 +33,7 @@ public import BorrowCheck.LLBCA.Proofs.Ghost.CollapseForget
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedVariance
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedRename
 public import BorrowCheck.LLBCA.Proofs.Ghost.PureType
+public import BorrowCheck.LLBCA.Proofs.Ghost.AdtGuardedBase
 public import BorrowCheck.LLBCA.Proofs.Ghost.Protected
 public import BorrowCheck.LLBCA.Proofs.Ghost.ProtectedRename
 public import BorrowCheck.LLBCA.Proofs.Ghost.ProtectedRechoice

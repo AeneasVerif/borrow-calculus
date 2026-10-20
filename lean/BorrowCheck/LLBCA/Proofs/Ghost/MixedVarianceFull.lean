@@ -117,14 +117,14 @@ theorem SubtypeMixedV.adtV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     SubtypeMixedV D Δ Γ G .circ p (.adt U (αs.map BC.LftVar.ofOpt) τs)
       (.adt U (αs'.map BC.LftVar.ofOpt) τs') := by
   cases p
-  · exact .covariant (.adt rfl rfl hd hlenα hlenτ hα hτ)
-  · refine .contravariant (.adt rfl rfl hd hlenα.symm hlenτ.symm ?_ ?_)
+  · exact .covariant (.adt rfl rfl hd hlenα hlenτ hα hτ (fun _ _ h => absurd rfl h))
+  · refine .contravariant (.adt rfl rfl hd hlenα.symm hlenτ.symm ?_ ?_ (fun _ _ h => absurd rfl h))
     · intro i hi
       exact BC.LftComp.of_reverse (hα i (by omega))
     · intro j hj
       exact SubtypeMixedV.of_reverse (hτ j (by omega))
-  · refine .invariant (.adt rfl rfl hd hlenα hlenτ ?_ ?_)
-      (.adt rfl rfl hd hlenα.symm hlenτ.symm ?_ ?_)
+  · refine .invariant (.adt rfl rfl hd hlenα hlenτ ?_ ?_ (fun _ _ h => absurd rfl h))
+      (.adt rfl rfl hd hlenα.symm hlenτ.symm ?_ ?_ (fun _ _ h => absurd rfl h))
     · exact fun i hi => BC.LftComp.of_le BC.Variance.le_invariant (hα i hi)
     · exact fun j hj => SubtypeMixedV.of_le BC.Variance.le_invariant (hτ j hj)
     · exact fun i hi =>

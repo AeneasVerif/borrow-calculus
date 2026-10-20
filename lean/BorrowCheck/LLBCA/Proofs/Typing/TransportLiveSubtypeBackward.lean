@@ -1037,7 +1037,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               exact hallτ'.2 _ (List.getElem_mem hj)
             · exact ⟨fun _ _ => Nat.le_refl _, Nat.le_refl _⟩
           cases hcost with
-          | adtVia hne hy hdB hlenα hlft hlenτ hargs hz hcy hcz =>
+          | adtVia hne hy hdB hlenα hlft hlenτ hargs hbcA hz hcy hcz =>
               /- `Subtype-Adt` between two legs (`τ ≤ A ≤ A' ≤ τ'`, proof-only, `ε ≠ ∘`). The
                  first leg is normalized on its cost (`SubtypeMTFCost`): a left-continuation
                  rule is commuted out (`L(y₀) ; A ; z ↦ L(y₀ ; A ; z)`) and a nested `adtVia`
@@ -1048,6 +1048,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               have hstepA : SubtypeGhostPol D Δ Γ (.pm Γ) Α
                   (.adt T (αs.map BC.LftVar.ofOpt) τs) (.adt T (αs'.map BC.LftVar.ofOpt) τs') :=
                 .adt rfl rfl hdB hlenα hlenτ hlft (fun j hj => (hargs j hj).toSubtypeV)
+                  (fun j hj _ hg => hbcA j hj hg)
               have ihc0 := ihc 0 (by omega)
               have hcτ : τ.Closed := hto ▸ (hwf.weak hD).toBC_closed
               /- A trans-free reading of a `±` link out of the source. -/
@@ -1095,7 +1096,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     obtain ⟨hT, -⟩ := BC.Value.adt.inj hs
                     subst hT
                     exact hAdt _ _ ht
-                | adtVia hne₂ hy₂ hd₂ hlenα₂ hlft₂ hlenτ₂ hargs₂ hz₂ hcy₂ hcz₂ =>
+                | adtVia hne₂ hy₂ hd₂ hlenα₂ hlft₂ hlenτ₂ hargs₂ hbc₂ hz₂ hcy₂ hcz₂ =>
                     clear hne₂ hcy₂
                     rename_i c₁ c₂ T₂ T_d₂ αs₂ αs₂' τs₂ τs₂'
                     have hshape₂ := hy₂.toSubtype.pkill.toShape
@@ -1105,7 +1106,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     exact ihz c₂ (by omega) _ _
                       (SubtypeMixed.transRule hB (SubtypeMixed.transRule hy₂.toSubtype
                         (.adt rfl rfl hd₂ hlenα₂ hlenτ₂ hlft₂
-                          (fun j hj => (hargs₂ j hj).toSubtypeV))))
+                          (fun j hj => (hargs₂ j hj).toSubtypeV) (fun j hj _ hg => hbc₂ j hj hg))))
                       hz₂ hcz₂
                 | adtStruct hs ht hd' hlenα' hone hlenτ' hargs' hft hlenυ hfields =>
                     obtain ⟨hT, hα, hτs⟩ := BC.Value.adt.inj hs
@@ -1366,40 +1367,40 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               cases hcy with
               | symbolicLeft hs hin hcin =>
                   exact ihc _ (by omega) Γ Α Λ v τ τ' hΛ hto hwf hvalid hallτ'
-                    (.symbolicLeft hs (.adtVia hne hin hdB hlenα hlft hlenτ hargs hz)
-                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hz hcin hcz)) hsize hk
+                    (.symbolicLeft hs (.adtVia hne hin hdB hlenα hlft hlenτ hargs hbcA hz)
+                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hbcA hz hcin hcz)) hsize hk
               | resLoanLeft hs hpc hcf hcs hce hforget hin hcin =>
                   exact ihc _ (by omega) Γ Α Λ v τ τ' hΛ hto hwf hvalid hallτ'
                     (.resLoanLeft hs hpc hcf hcs hce hforget
-                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hz)
-                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hz hcin hcz)) hsize hk
+                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hbcA hz)
+                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hbcA hz hcin hcz)) hsize hk
               | resBorrowLeft hs hdead hin hcin =>
                   exact ihc _ (by omega) Γ Α Λ v τ τ' hΛ hto hwf hvalid hallτ'
-                    (.resBorrowLeft hs hdead (.adtVia hne hin hdB hlenα hlft hlenτ hargs hz)
-                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hz hcin hcz)) hsize hk
+                    (.resBorrowLeft hs hdead (.adtVia hne hin hdB hlenα hlft hlenτ hargs hbcA hz)
+                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hbcA hz hcin hcz)) hsize hk
               | mutLoanDeadLeft hs ht hdead hin hcin =>
                   subst ht
                   exact ihc _ (by omega) Γ Α Λ v τ τ' hΛ hto hwf hvalid hallτ'
                     (.mutLoanDeadLeft hs rfl hdead
-                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hz)
-                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hz hcin hcz)) hsize hk
+                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hbcA hz)
+                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hbcA hz hcin hcz)) hsize hk
               | shrLoanDeadLeft hs ht hdead hin hcin =>
                   subst ht
                   exact ihc _ (by omega) Γ Α Λ v τ τ' hΛ hto hwf hvalid hallτ'
                     (.shrLoanDeadLeft hs rfl hdead
-                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hz)
-                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hz hcin hcz)) hsize hk
+                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hbcA hz)
+                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hbcA hz hcin hcz)) hsize hk
               | shrLoanSubsumed hs ht hmem hle hin hcin =>
                   subst ht
                   exact ihc _ (by omega) Γ Α Λ v τ τ' hΛ hto hwf hvalid hallτ'
                     (.shrLoanSubsumed hs rfl hmem hle
-                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hz)
-                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hz hcin hcz)) hsize hk
-              | adtVia hne₁ hy₁ hdB₁ hlenα₁ hlft₁ hlenτ₁ hargs₁ hz₁ hcy₁ hcz₁ =>
+                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hbcA hz)
+                      (.adtVia hne hin hdB hlenα hlft hlenτ hargs hbcA hz hcin hcz)) hsize hk
+              | adtVia hne₁ hy₁ hdB₁ hlenα₁ hlft₁ hlenτ₁ hargs₁ hbc₁ hz₁ hcy₁ hcz₁ =>
                   exact ihc _ (by omega) Γ Α Λ v τ τ' hΛ hto hwf hvalid hallτ'
-                    (.adtVia hne₁ hy₁ hdB₁ hlenα₁ hlft₁ hlenτ₁ hargs₁
-                      (.adtVia hne hz₁ hdB hlenα hlft hlenτ hargs hz) hcy₁
-                      (.adtVia hne hz₁ hdB hlenα hlft hlenτ hargs hz hcz₁ hcz)) hsize hk
+                    (.adtVia hne₁ hy₁ hdB₁ hlenα₁ hlft₁ hlenτ₁ hargs₁ hbc₁
+                      (.adtVia hne hz₁ hdB hlenα hlft hlenτ hargs hbcA hz) hcy₁
+                      (.adtVia hne hz₁ hdB hlenα hlft hlenτ hargs hbcA hz hcz₁ hcz)) hsize hk
               | refl he => exact foldHeads (Or.inl ⟨_, _, _, he⟩)
               | adt hs => exact foldHeads (Or.inl ⟨_, _, _, hs⟩)
               | adtStructAdt hs => exact foldHeads (Or.inl ⟨_, _, _, hs⟩)
@@ -4416,7 +4417,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   rename_i hv htype
                   subst hv
                   exact hideCyclicReservedLoanStep hD hwf hvalid hallτ' hlinkBC
-          | adt hsource htarget hdB hlenα hlft hlenτ hargs =>
+          | adt hsource htarget hdB hlenα hlft hlenτ hargs hbcA =>
               rename_i T _ βs βs' τs' τs''
               subst hsource
               subst htarget

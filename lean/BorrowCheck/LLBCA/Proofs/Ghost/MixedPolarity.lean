@@ -183,8 +183,8 @@ theorem SubtypeMixed.pkill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case shrLoanRight => intros; rename_i he0 he1 _ ih; exact .shrLoanRight he0 he1 ih
   case tuple => intros; rename_i he0 he1 hlen _ ih; exact .tuple he0 he1 hlen ih
   case adt =>
-    intros; rename_i he0 he1 hd hlenα hlenτ hlft _ ih
-    exact .adt he0 he1 hd hlenα hlenτ hlft ih
+    intros; rename_i he0 he1 hd hlenα hlenτ hlft _ _ ih
+    exact .adt he0 he1 hd hlenα hlenτ hlft ih (fun _ _ h => absurd rfl h)
   case cons =>
     intros; rename_i he0 he1 hlenτ hargs hlenυ _ ih
     exact .cons he0 he1 hlenτ hargs hlenυ ih
@@ -296,8 +296,8 @@ theorem ForgettableMixed.pkill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case shrLoanRight => intros; rename_i he0 he1 _ ih; exact .shrLoanRight he0 he1 ih
   case tuple => intros; rename_i he0 he1 hlen _ ih; exact .tuple he0 he1 hlen ih
   case adt =>
-    intros; rename_i he0 he1 hd hlenα hlenτ hlft _ ih
-    exact .adt he0 he1 hd hlenα hlenτ hlft ih
+    intros; rename_i he0 he1 hd hlenα hlenτ hlft _ _ ih
+    exact .adt he0 he1 hd hlenα hlenτ hlft ih (fun _ _ h => absurd rfl h)
   case cons =>
     intros; rename_i he0 he1 hlenτ hargs hlenυ _ ih
     exact .cons he0 he1 hlenτ hargs hlenυ ih

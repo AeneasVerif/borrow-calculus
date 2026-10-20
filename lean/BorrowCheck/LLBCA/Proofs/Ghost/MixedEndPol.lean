@@ -879,6 +879,20 @@ theorem sharedMixed_endTransportPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBC
       pn_pol_intros; rename_i hs _ ih ih' hwv hwT hlS hlT Ξ Γ' G' σ₀ σ₁ hctx' hleaf hq hs₀ hs₁
       exact .invariant (ih hwv (by wfr_close) (by lcv_close) (by lcv_close) hctx' hleaf hq hs₀ hs₁)
         (ih' ((hs.wellFormedL_iff_pol hD).mp hwv) (by wfr_close) (by lcv_close) (by lcv_close) hctx' hleaf hq hs₁ hs₀)
+/-- BC's variance-indexed subtyping under lifetime ending (the guarded type arguments of
+    `SubtypeMixed-Adt`, RC-15). -/
+private theorem SubtypeV.endLifetimesCtxRecV {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ Γ' Ξ : LftCtx} (hctx : EndCtx Γ Γ' Ξ) {p : Variance} {τ₀ τ₁ τ'₀ τ'₁ : Value}
+    (h : SubtypeV D Δ Γ p τ₀ τ₁) (hw₀ : τ₀.WellFormedL D Δ) (hw₁ : τ₁.WellFormedL D Δ)
+    (h₀ : τ₀.EndLifetimes D Ξ τ'₀) (h₁ : τ₁.EndLifetimes D Ξ τ'₁) (hl₀ : τ₀.ClosedIn [])
+    (hl₁ : τ₁.ClosedIn []) : SubtypeV D Δ Γ' p τ'₀ τ'₁ := by
+  cases h with
+  | covariant h => exact .covariant (h.endLifetimesCtxRec hD hctx hw₀ h₀ h₁ hl₀ hl₁)
+  | contravariant h => exact .contravariant (h.endLifetimesCtxRec hD hctx hw₁ h₁ h₀ hl₁ hl₀)
+  | invariant h h' =>
+      exact .invariant (h.endLifetimesCtxRec hD hctx hw₀ h₀ h₁ hl₀ hl₁)
+        (h'.endLifetimesCtxRec hD hctx hw₁ h₁ h₀ hl₁ hl₀)
+
 set_option maxHeartbeats 1000000 in
 /-- **`⊢_G ≤` and `⊢_G^inside ≤ ⊥` under lifetime ending** (proven together). -/
 private theorem endBlockPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
@@ -1509,7 +1523,7 @@ private theorem endBlockPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarC
       exact .shrLoanRight rfl rfl hin
   case adt =>
       pn_pol_intros
-      rename_i he₀ he₁ hd hlenα hlenτ hlfts hargs ih hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf hq h₀ h₁
+      rename_i he₀ he₁ hd hlenα hlenτ hlfts hargs hbc ih hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf hq h₀ h₁
       subst he₀
       subst he₁
       obtain ⟨τe₀, hout₀, hlen₀, hend₀⟩ :=
@@ -1519,7 +1533,13 @@ private theorem endBlockPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarC
       subst hout₀
       subst hout₁
       refine .adt rfl rfl hd (by simpa [endLftArgs] using hlenα)
-        (by omega) (fun i hi => ?_) (fun j hj => ?_)
+        (by omega) (fun i hi => ?_) (fun j hj => ?_) (fun j hj hne hg => ?_)
+      rotate_left 2
+      · exact SubtypeV.endLifetimesCtxRecV hD hctx
+          (hbc j (by omega) (fun h => hne (by subst h; exact LLBCA.Polarity.EndRel.circ_left hpε)) hg)
+          ((Value.WellFormedL.adt_iff.mp hw).2 _ (List.getElem_mem (by omega)))
+          ((Value.WellFormedL.adt_iff.mp hwT).2 _ (List.getElem_mem (by omega)))
+          (hend₀ j (by omega)) (hend₁ j (by omega)) (by lcv_close) (by lcv_close)
       · have hlft := hlfts i (by simpa [endLftArgs] using hi)
         simpa only [endLftArgs_eq_map, List.getElem_map] using
           hctx.lftComp hlft

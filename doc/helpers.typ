@@ -701,6 +701,12 @@
 #let pcallableat(live, dctx, delta, gamma, t) = $#box[#raw("callable")]^#live thin (#dctx, #delta, #gamma, #t)$
 /// The BC type has no ⊥, loan, reservation, symbolic value or conditional type: pure_type(τ).
 #let ppuretype(t) = $#box[#raw("pure_type")] thin (#t)$
+/// The type variable a occurs in the declared type τ below a function-pointer type (b: the
+/// position is already below one): guarded_tyvar(𝒟, b, τ, a) (Lean `GuardedTyVar`, RC-15).
+#let ptyguarded(dctx, b, t, a) = $#box[#raw("guarded_tyvar")] thin (#dctx, #b, #t, #a)$
+/// The j-th type parameter of the declaration T_d is guarded: guarded(𝒟, T_d, j) (Lean
+/// `TyParamGuarded`, RC-15).
+#let ptyparamguarded(dctx, decl, j) = $#box[#raw("guarded")] thin (#dctx, #decl, #j)$
 /// Every inspected lifetime of a BC type is nonempty and frozen: Γ ⊢ frozen(τ).
 #let jallfrozen(g, t) = $#g tack.r #kw("frozen") (#t)$
 /// The BC type contains no type variable: no_type_var(τ).

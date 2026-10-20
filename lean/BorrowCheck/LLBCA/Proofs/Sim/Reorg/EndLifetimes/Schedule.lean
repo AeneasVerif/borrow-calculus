@@ -1196,7 +1196,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
       exact ih rfl hval_u.2 hcs hdeep hwfS (by lcv_close)
   case adt =>
       intro Γ₀ Α₀ source target T T_d αs αs' τs τs' hsource htarget hdB hlenα
-        hlft hlenτ hargsTF ihArgs hctx hval hes hds hwfS hlS
+        hlft hlenτ hargsTF _ ihArgs hctx hval hes hds hwfS hlS
       subst_vars
       have hcs := hds.childSources
       simp only [BCValueChildSources, List.map_map, Function.comp_def, BC.LftVar.toFree?_ofOpt,
@@ -1207,7 +1207,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
         fun j hj => (hargsTF j hj).toSubtypeV
       have hview : SubtypeGhost D Δ (Γ.killSet Alpha) Α₀
           (.adt T (αs.map BC.LftVar.ofOpt) τs) (.adt T (αs'.map BC.LftVar.ofOpt) τs') :=
-        .adt rfl rfl hdB hlenα hlenτ hlft hargs
+        .adt rfl rfl hdB hlenα hlenτ hlft hargs (fun _ _ h => absurd rfl h)
       have hwfTarget : BC.Value.WellFormedL D Δ.toBC (.adt T (αs'.map BC.LftVar.ofOpt) τs') :=
         (hview.wellFormedL_iff hD).mp hwfS
       obtain ⟨⟨T_dw, hdw, _, hlenτd⟩, hargsWf⟩ :=

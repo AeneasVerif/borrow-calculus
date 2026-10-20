@@ -5591,6 +5591,109 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
+      name: [GuardedTyVar-Var],
+      $$,
+      $#ptyguarded($D$, $#lltrue$, $#tvar($a$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-Box],
+      $#ptyguarded($D$, $b$, $tau$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tbox($tau$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-Tuple],
+      $i < #kw("len")\(tau s\) quad #ptyguarded($D$, $b$, $tau s_(i)$, $a$)$,
+      $#ptyguarded($D$, $b$, $#ttuple($tau s$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-MutableBorrow-Promise],
+      $#ptyguarded($D$, $b$, $tau_(p)$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tmutb($kappa^?$, $tau_(p)$, $tau_(c)$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-MutableBorrow-Current],
+      $#ptyguarded($D$, $b$, $tau_(c)$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tmutb($kappa^?$, $tau_(p)$, $tau_(c)$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-SharedBorrow],
+      $#ptyguarded($D$, $b$, $tau$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tshrb($kappa^?$, $tau$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-MutableLoan],
+      $#ptyguarded($D$, $b$, $tau$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tmutl($kappa^?$, $tau$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-SharedLoan],
+      $#ptyguarded($D$, $b$, $tau$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tshrl($kappa^?$, $tau$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-ReservedBorrow-Promise],
+      $#ptyguarded($D$, $b$, $tau_(p)$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tresb($kappa^?$, $tau_(p)$, $kappa'^?$, $tau_(f)$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-ReservedBorrow-Future],
+      $#ptyguarded($D$, $b$, $tau_(f)$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tresb($kappa^?$, $tau_(p)$, $kappa'^?$, $tau_(f)$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-ReservedLoan-Promise],
+      $#ptyguarded($D$, $b$, $tau_(p)$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tresl($kappa^?$, $tau_(p)$, $tau_(c)$, $kappa'^?$, $tau_(f)$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-ReservedLoan-Current],
+      $#ptyguarded($D$, $b$, $tau_(c)$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tresl($kappa^?$, $tau_(p)$, $tau_(c)$, $kappa'^?$, $tau_(f)$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-ReservedLoan-Future],
+      $#ptyguarded($D$, $b$, $tau_(f)$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tresl($kappa^?$, $tau_(p)$, $tau_(c)$, $kappa'^?$, $tau_(f)$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-Adt-Arg],
+      $j < #kw("len")\(tau s\) quad #ptyguarded($D$, $b$, $tau s_(j)$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tadt($T$, $#ov($kappa^?$)$, $tau s$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-Adt-Guarded],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $j < #kw("len")\(tau s\) quad #dlookupeq($D$, $T$, $T_(d)$)$, $C in T_(d)."constructors" quad φ in C."fields" quad j < #kw("len")\(T_(d)."typeVars"\)$, $#ptyguarded($D$, $#llfalse$, $φ$, $T_(d)."typeVars"_(j)."name"$) quad #ptyguarded($D$, $#lltrue$, $tau s_(j)$, $a$)$),
+      $#ptyguarded($D$, $b$, $#tadt($T$, $#ov($kappa^?$)$, $tau s$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-Cons],
+      $k < #kw("len")\(upsilon s\) quad #ptyguarded($D$, $b$, $upsilon s_(k)$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-FnPtr-Param],
+      $k < #kw("len")\(tau s\) quad #ptyguarded($D$, $#lltrue$, $tau s_(k)$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tfnptr($n$, $C$, $tau s$, $tau_(o)$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-FnPtr-Out],
+      $#ptyguarded($D$, $#lltrue$, $tau_(o)$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tfnptr($n$, $C$, $tau s$, $tau_(o)$)$, $a$)$,
+    ) $,
+  )
+],
+  caption: [Type variables of a declared type below a function-pointer type],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
       name: [PosLifetime-SharedBorrow-Lft],
       $"variance" != #vcontra$,
       $#pposlft($D$, $"variance"$, $#tshrb($alpha$, $tau$)$, $alpha$)$,
@@ -5923,11 +6026,13 @@
       $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#ttuple($tau s$)$, $#ttuple($tau s'$)$)$,
     ) $)
   #v(1.4em)
-  #align(center, $ #nrule(
+  #align(center, text(size: 8pt, $ #nrule(
       name: [SubtypeMixed-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(#ov($alpha'^?$)\) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall i < #kw("len")\(#ov($alpha^?$)\), #vlftcomp($Gamma$, $#dlftvariance($T_(d)$, $i$)$, $#ov($alpha^?$)_(i)$, $#ov($alpha'^?$)_(i)$)$, $forall j < #kw("len")\(tau s\), #vsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(#ov($alpha'^?$)\) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall i < #kw("len")\(#ov($alpha^?$)\), #vlftcomp($Gamma$, $#dlftvariance($T_(d)$, $i$)$, $#ov($alpha^?$)_(i)$, $#ov($alpha'^?$)_(i)$)$, $forall j < #kw("len")\(tau s\), #vsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$, $& forall j < #kw("len")\(tau s\), epsilon != #polcirc \
+  & quad arrow.r.double #ptyparamguarded($D$, $T_(d)$, $j$) \
+  & quad arrow.r.double #vsubtype($D$, $#tobc($Delta$)$, $Gamma$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$),
       $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
-    ) $)
+    ) $))
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SubtypeMixed-Cons],

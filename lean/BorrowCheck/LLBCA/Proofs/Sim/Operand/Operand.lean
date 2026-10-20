@@ -1370,7 +1370,7 @@ private theorem SubtypeMixedTFP.alpha_free_of_copyShape
     exact .shrLoanRight rfl rfl
       (ih hshape (BC.Copyable.shrLoan_inv hcopy) hfrozen.2 (insert α Α'))
   case adt =>
-    intro _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ hcopy _ _
+    intro _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ hcopy _ _
     subst he₁
     have hbad := BC.Copyable.shapeOk hcopy
     simp [BCCopyableShape] at hbad

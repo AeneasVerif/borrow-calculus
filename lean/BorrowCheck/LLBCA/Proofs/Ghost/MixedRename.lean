@@ -674,14 +674,19 @@ private theorem renameBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
       have hcomponent := ih i (by simpa using hi) σ Γ' ε' hΓ' hε
       simpa only [List.getElem_map] using hcomponent)
   case adt =>
-    intros; rename_i he0 he1 hd hlenα hlenτ hlfts _ ih σ _ Γ' ε' hΓ' hε
+    intros; rename_i he0 he1 hd hlenα hlenτ hlfts _ hbc ih σ _ Γ' ε' hΓ' hε
     subst he0 he1
     simp only [BC.Value.substLifetimes, BC.LftVar.map_map_ofOpt_rename]
     refine .adt rfl rfl hd (by simpa) (by simpa) (fun i hi => ?_) (fun j hj => ?_)
+      (fun j hj hne hg => ?_)
     · have hlft := hlfts i (by simpa using hi)
       simpa only [List.getElem_map, hΓ'] using LftComp.substLifetimesR σ hlft
     · have harg := ih j (by simpa using hj) σ Γ' ε' hΓ' hε
       simpa only [List.getElem_map] using harg
+    · have harg := (hbc j (by simpa using hj) (fun h => hne (by subst h; exact hε)) hg).map
+        (f := fun τ => τ.substLifetimes σ) (fun hxy => by
+          simpa [hΓ'] using (BC.subtypeBlock_substLifetimes (D := D) (Δ := Δ.toBC)).2.1 hxy (σ := σ))
+      rw [hΓ']; simpa only [List.getElem_map] using harg
   case cons =>
     intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihυ σ _ Γ' ε' hΓ' hε
     subst he0 he1

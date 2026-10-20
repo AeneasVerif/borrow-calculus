@@ -1018,7 +1018,7 @@ private theorem erasure_pullbackBlock {D : DeclCtx} (hD : D.WellFormed)
           (hcov.insert_drop hsub) he
   case adt =>
       pn_circ_intros
-      rename_i Γ Gc _ _ _ T T_d αs αs' τs τs' he0 he1 hd hlenα hlenτ hlft hargs ihargs
+      rename_i Γ Gc _ _ _ T T_d αs αs' τs τs' he0 he1 hd hlenα hlenτ hlft hargs _ ihargs
         hw hw' hc hc'
       subst he0 he1
       intro Γ₂ A₂ hΓ hA F G y' hcov hE
@@ -1028,7 +1028,7 @@ private theorem erasure_pullbackBlock {D : DeclCtx} (hD : D.WellFormed)
           SubtypeMixedV D Δ Γ₂ _ .circ (T_d.tyVarVariance j) τs[j] τs'[j] :=
         fun j hj => (hargs j hj).mono hΓ.1 hΓ.2
       rcases hE.inv_adt with rfl | ⟨T_d', υs, hd', hone, hlenα', rfl, hlen, he⟩
-      · exact ⟨_, .refl, .adt rfl rfl hd hlenα hlenτ hlft₂ hargs₂⟩
+      · exact ⟨_, .refl, .adt rfl rfl hd hlenα hlenτ hlft₂ hargs₂ (fun _ _ h => absurd rfl h)⟩
       · obtain rfl := hd.unique hd'
         have hwa := Value.WellFormedL.adt_iff.mp hw
         have hwa' := Value.WellFormedL.adt_iff.mp hw'

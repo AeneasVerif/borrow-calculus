@@ -245,7 +245,9 @@ inductive SubtypeMixed :
       (∀ i (hi : i < τs.length),
         SubtypeMixed D Δ Γ G ε Α τs[i] τs'[i]) →
       SubtypeMixed D Δ Γ G ε Α v₀ v₁
-  /-- SubtypeMixed-Adt: the lifetime comparisons are read in `Γ`. -/
+  /-- SubtypeMixed-Adt: the lifetime comparisons are read in `Γ`; at `ε ≠ ∘` the type
+      arguments at the guarded positions of the declaration (`TyParamGuarded`, RC-15) are also
+      compared in `Γ` by BC's subtyping. -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {v₀ v₁ : BC.Value}
       {T : String} {T_d : BC.TypeDecl}
@@ -259,6 +261,8 @@ inductive SubtypeMixed :
         LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
       (∀ j (hj : j < τs.length),
         SubtypeMixedV D Δ Γ G ε (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      (∀ j (hj : j < τs.length), ε ≠ .circ → TyParamGuarded D T_d j →
+        BC.SubtypeV D Δ.toBC Γ.toLftCtx (T_d.tyVarVariance j) τs[j] τs'[j]) →
       SubtypeMixed D Δ Γ G ε Α v₀ v₁
   /-- SubtypeMixed-Cons -/
   | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
