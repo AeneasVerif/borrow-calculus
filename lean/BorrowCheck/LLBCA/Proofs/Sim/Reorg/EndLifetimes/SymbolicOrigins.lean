@@ -166,12 +166,12 @@ private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
   case transRule =>
     intro Γ Α Λ v mid w hs ht ihs iht a ha
     exact ihs (iht ha)
-  case literalValue | cyclicMutBorrow | deadMutBorrow | deadShrBorrow | shrBorrow | mutLoan | cyclicMutLoan | resBorrow
+  case literalValue | deadMutBorrow | deadShrBorrow | shrBorrow | mutLoan | cyclicMutLoan | resBorrow
     | cyclicResBorrow | cyclicResLoan | botBotEmpty
     | activatedResBorrowRight | activatedResLoanRight | fnPtr =>
     intros; subst_vars
     simpa only [Value.returnObservations] using List.Subset.refl _
-  case mutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | box | bot | botBotValue
+  case mutBorrow | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | box | bot | botBotValue
     | virtualMutLoanRight | fakeMutLoanRight | shrLoanRight | activatedResBorrow
     | activatedResLoan | resLoan | fakeMutLoanDeadLeft | shrLoanDeadLeft
     | activatedResBorrowLeft | activatedResLoanLeft =>

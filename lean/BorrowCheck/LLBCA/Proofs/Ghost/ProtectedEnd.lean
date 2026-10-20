@@ -447,6 +447,30 @@ theorem PosOccurrence.endBack {D : BC.DeclCtx} (hD : D.WellFormed) {Γ_b : LftCt
               (BC.Values.LC_iff.mp hcl.2 _ (List.getElem_mem hj₀)) he₀
           exact ⟨π, Ξf, Γs', Γn', Ks', Bs', hπ, hΓn', hΞ, .adtArg rfl j hj₀ hd hocc, hod, hrel⟩
       | _ => simp only [reduceCtorEq] at *
+  | cons he k hk _ ih =>
+      intro ρ Ξ Γs Γn Ks Bs v hΓn hctx hedge hup hBr hcl hend
+      subst he
+      simp only [BC.Value.substLifetimes] at hend
+      cases hend with
+      | cons h₀ h₁ _ _ hlenυ hends =>
+          obtain ⟨T₀, n₀, τs₀, υs₀, rfl⟩ :
+              ∃ (T₀ : String) (n₀ : Nat) (l l' : List BC.Value),
+                v = BC.Value.cons T₀ n₀ l l' := ⟨_, _, _, _, h₀⟩
+          simp only [BC.Value.cons.injEq] at h₀ h₁
+          obtain ⟨rfl, rfl, rfl, rfl⟩ := h₀
+          obtain ⟨rfl, rfl, -, rfl⟩ := h₁
+          have hk₀ : k < υs₀.length := by rw [hlenυ, List.length_map]; exact hk
+          have he₀ := hends k hk₀
+          simp only [List.getElem_map] at he₀
+          obtain ⟨π, Ξf, Γs', Γn', Ks', Bs', hπ, hΓn', hΞ, hocc, hod, hrel⟩ :=
+            ih ρ Ξ Γs Γn Ks Bs _ hΓn hctx hedge hup (fun x hx hρx => hBr x
+              (read_mono (fun y hy => by
+                simp only [BC.Value.allLifetimes]
+                exact Finset.mem_union_right _
+                  (BC.Values.mem_foldl_allLifetimes (List.getElem_mem hk) hy)) hx) hρx)
+              (BC.Values.LC_iff.mp hcl.2 _ (List.getElem_mem hk₀)) he₀
+          exact ⟨π, Ξf, Γs', Γn', Ks', Bs', hπ, hΓn', hΞ, .cons rfl k hk₀ hocc, hod, hrel⟩
+      | _ => simp only [reduceCtorEq] at *
   | @fnPtrParam Γc _ Kc _ Bc _ var _ τ_o n C τs βs _ _ he k hk hfr hB₁ _ ih =>
       intro ρ Ξ Γs Γn Ks Bs v hΓn hctx hedge hup hBr hcl hend
       subst he hB₁

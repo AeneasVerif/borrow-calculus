@@ -61,7 +61,7 @@ private theorem Env.resolveReserved_identity_weak
       obtain ⟨ρ', b', p'', c', hbr', hp⟩ :=
         Env.resolveReserved_mutBorrow_target hl hb hdisj hwl hwb hlinks hbr
       exact ⟨ρ', b₀, b', p₀, p'', c', hbr',
-        hc.trans (hp.toCompatRec hs.declsWf ((hbr'.weak_value hbindings₂).2.2.1).toL
+        hc.trans (hp.pkill.toCompatRec hs.declsWf ((hbr'.weak_value hbindings₂).2.2.1).toL
           ((hbr'.weak_value hbindings₂).2.2.1).closed).symm⟩
   · intro π k b₀ b p₀ p' c hr
     rcases Env.resolveReserved_mutBorrow_origin hl hwl hwb hlinks hr with ⟨hpath, he⟩ |
@@ -73,7 +73,7 @@ private theorem Env.resolveReserved_identity_weak
       obtain ⟨ρ', visible', a', suffix', hl''⟩ :=
         Env.resolveReserved_mutLoan_target hl hb hdisj hwl hwb hlinks hl'
       exact ⟨ρ', visible', a₀, a', future, suffix', hl'',
-        hc.trans (hp.toCompatRec hs.declsWf ((hr.weak_value hbindings₂).2.2.1).toL
+        hc.trans (hp.pkill.toCompatRec hs.declsWf ((hr.weak_value hbindings₂).2.2.1).toL
           ((hr.weak_value hbindings₂).2.2.1).closed).symm⟩
   · intro π visible k A a future suffix hr
     obtain ⟨π₀, visible₀, a₀, suffix₀, ho⟩ :=

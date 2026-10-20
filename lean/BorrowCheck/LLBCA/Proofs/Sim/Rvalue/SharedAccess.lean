@@ -245,7 +245,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           have hrc := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))
           obtain ⟨Α_c, hwc⟩ := hwf.wellFormed_of_envRead hrc
           have hview :=
-            HasType.sharedView hwf.declsWf hwc hwb.2.2.2.2.2.2.1.toL hwb.2.2.2.2.1 hm hty
+            HasType.sharedView hwf.declsWf hwc hwb.2.2.2.2.2.2.1.toL hwb.2.2.2.2.1 hm hty.pkill
           have hview' := SharedSubtypeVTP.transGhost hwf.declsWf hwc hview hc
           obtain ⟨va, π', he, ht, hla⟩ := decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
             hwf hacyc hVempty hCardEmpty hi hcap c hview' _ rfl _ rfl
@@ -595,7 +595,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       have halC := hwf.allLive_read hreadC
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
       have hviewC :=
-        HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.2.1.toL hcmlWf.2.2.1 hmem hty
+        HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.2.1.toL hcmlWf.2.2.1 hmem hty.pkill
       rcases hshared.mutLoan_source_inv with
         ⟨β', σ', hσ, hcase⟩ | ⟨ρ', σ', hσ, hsub⟩ | ⟨τ_b, hσ⟩ |
         ⟨α_b, τ_p', τ_c', hσ, hdeadb⟩ | ⟨α_b, τ_b, hσ, hdeadb⟩ |

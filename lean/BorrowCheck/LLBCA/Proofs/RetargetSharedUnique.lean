@@ -129,10 +129,10 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
       (hseq.relax_alpha (BC.LftSet.filterLe_relax (alpha_le_of_subset hΑ)))
   case activatedResLoan =>
     intro Γ Α Λ source target l l' α α' β β' p p' c c' f f' hs ht hb hd hl hty ih Α' hΑ
-    exact .activatedResLoan hs ht (hb.mono_alpha hΑ) hd (ih Α' hΑ) (hty.mono_alpha hΑ)
+    exact .activatedResLoan hs ht (hb.mono_alpha hΑ) hd (ih Α' hΑ) (hty.mono_alpha_pm hΑ)
   case activatedResBorrow =>
     intro Γ Α Λ source target b b' α α' β β' p p' f f' hs ht hb hl hty ih Α' hΑ
-    exact .activatedResBorrow hs ht (hb.mono_alpha hΑ) (ih Α' hΑ) (hty.mono_alpha hΑ)
+    exact .activatedResBorrow hs ht (hb.mono_alpha hΑ) (ih Α' hΑ) (hty.mono_alpha_pm hΑ)
   case activatedResLoanLeft =>
     intro Γ Α Λ source target l α β p c f hs hf hd hl he ih Α' hΑ
     exact .activatedResLoanLeft hs hf hd (ih Α' hΑ) he
@@ -141,10 +141,10 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     exact .activatedResBorrowLeft hs hd (ih Α' hΑ) he
   case activatedResLoanRight =>
     intro Γ Α Λ source target α β p c f ht hd hpc hcf hs Α' hΑ
-    exact .activatedResLoanRight ht hd hpc hcf (hs.mono_alpha hΑ)
+    exact .activatedResLoanRight ht hd hpc hcf (hs.mono_alpha_pm hΑ)
   case activatedResBorrowRight =>
     intro Γ Α Λ source target α β p f ht hs Α' hΑ
-    exact .activatedResBorrowRight ht (hs.mono_alpha hΑ)
+    exact .activatedResBorrowRight ht (hs.mono_alpha_pm hΑ)
   case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
     intros; trivial
   case refl =>
@@ -230,7 +230,7 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     obtain ⟨T_d, αs', hsome, hd, hlenα, hnlt, hhas⟩ := hfields hcons'
     refine ⟨T_d, αs', hsome, hd, hlenα, hnlt, ?_⟩
     intro τf hτf k hk hk'
-    exact (hhas τf hτf k hk hk').mono_alpha hΑ
+    exact (hhas τf hτf k hk hk').mono_alpha_pm hΑ
   case bot =>
     intro Γ Α Λ source target inner inner' τ
       hsource htarget hinner hforget hcompat ih _ Α' hΑ
@@ -274,9 +274,9 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     obtain ⟨γ, hγ, hγle⟩ := hguard hvis
     exact ⟨γ, hΑ hγ, hγle⟩
   case cyclicMutBorrow =>
-    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
-      hsource htarget hle hp hc Α' hΑ
-    exact .cyclicMutBorrow hsource htarget hle hp hc
+    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hsource htarget hle hp hc hsubc htype _ Α' hΑ
+    exact .cyclicMutBorrow hsource htarget hle hp hc hsubc htype
   case cyclicMutLoan =>
     intro Γ Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead Α' hΑ
@@ -1420,14 +1420,12 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hchild
         | field _ => simp [Value.childAt] at hchild
   case cyclicMutBorrow =>
-    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
-      hsource htarget hle hp hc hwfS
+    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hsource htarget hle hp hc hsubc htype ih hwfS
     subst source
     subst target
-    /- The retained value is unchanged by `Subtype-CyclicMutableBorrow`, so the
-       sub-result is reflexivity rather than an induction hypothesis. -/
-    have ih : Value.SharedBorrowOrigins D Δ Γ v_c v_c :=
-      Value.SharedBorrowOrigins.refl
+    -- the content moves by `v_c ≤ v'_c` (RC-12 item 7): induction hypothesis
+    have ih := ih hwfS.2.2.2.1
     constructor
     intro Q k γ₀ τ₀ δ τ hread
     cases Q with
@@ -2115,14 +2113,11 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
       Read.shrLoan rfl rfl hread',
       hbranches, hγδ, hsteps⟩
   case cyclicMutBorrow =>
-    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
-      hsource htarget hle hp hc
+    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hsource htarget hle hp hc hsubc htype ih
     subst source
     subst target
-    /- The retained value is unchanged by `Subtype-CyclicMutableBorrow`, so the
-       sub-result is reflexivity rather than an induction hypothesis. -/
-    have ih : Value.SharedLoanTargets D Δ Γ v_c v_c :=
-      Value.SharedLoanTargets.refl
+    -- the content moves by `v_c ≤ v'_c` (RC-12 item 7): induction hypothesis
     constructor
     intro Q visR k γ v_inner hread husable
     cases Q with
@@ -3047,8 +3042,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     exact ⟨out', π',
       .enterSharedLoan rfl hne hpe', hsteps⟩
   case cyclicMutBorrow =>
-    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
-      hsource htarget hle hp hc
+    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hsource htarget hle hp hc hsubc htype ih
     constructor
     intro π π_out P capa out hpe hcap pre'
     subst source
@@ -3062,7 +3057,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         subst hP
         subst hout
         exact ⟨_, pre', .base rfl rfl,
-          .step (.cyclicMutBorrow (Α := Α) (Λ := Λ) rfl rfl hle hp hc)⟩
+          .step (.cyclicMutBorrow (Α := Α) (Λ := Λ) rfl rfl hle hp hc hsubc htype)⟩
     | derefBox hv _ _ => simp at hv
     | derefMutBorrow hv _ _ _ => simp at hv
     | derefMutBorrowDerefCapa hv _ _ _ _ => simp at hv
@@ -4323,16 +4318,17 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | fieldAdt hvalue _ _ _ => simp at hvalue
     | cyclicMutBorrow hvalue _ _ => simp at hvalue
   case cyclicMutBorrow =>
-    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
-      hsource htarget hle hp hc huniq
+    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hsource htarget hle hp hc hsubc htype ih huniq
     subst source
     subst target
     intro Q Q' visQ visQ' k γ γ' u u' hread hread'
-    /- The retained value is unchanged by `Subtype-CyclicMutableBorrow`, so the
-       inner uniqueness comes from the source itself, not from an induction
-       hypothesis. It is established before the inversions below so that the
-       substitutions they perform rewrite it along with everything else. -/
-    have huniqInner : v_c.SharedLoanUnique := by
+    /- The retained value moves by `v_c ≤ v'_c` (RC-12 item 7): the inner uniqueness of the
+       source gives that of `v'_c` by the induction hypothesis. It is established before the
+       inversions below so that the substitutions they perform rewrite it along with
+       everything else. -/
+    have huniqInner : v'_c.SharedLoanUnique := by
+      apply ih
       intro R R' visR visR' j δ δ' w w' h₀ h₁
       exact (List.cons.inj (huniq
         (Read.cyclicMutBorrow rfl rfl h₀)

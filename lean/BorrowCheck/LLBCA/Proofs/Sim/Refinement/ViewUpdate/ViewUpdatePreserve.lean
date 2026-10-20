@@ -293,12 +293,12 @@ theorem Write.subtype_back_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             toBC_set_subtypes hget hb j (by simpa using hj)
 
 private theorem toBC_set_subtypesM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
-    {G : Finset BC.Lifetime}
+    {G : Finset BC.Lifetime} {ε : Polarity}
     {Α : BC.LftSet} {vs : List Value} {old new : Value} {i : Nat}
     (hget : vs[i]? = some old)
-    (hsub : SubtypeMixed D Δ Γ G .circ Α new.toBC old.toBC) :
+    (hsub : SubtypeMixed D Δ Γ G ε Α new.toBC old.toBC) :
     ∀ j (hj : j < vs.length),
-      SubtypeMixed D Δ Γ G .circ Α
+      SubtypeMixed D Δ Γ G ε Α
         ((vs.set i new)[j]'(by simpa using hj)).toBC vs[j].toBC := by
   intro j hj
   by_cases hji : j = i
@@ -311,13 +311,13 @@ private theorem toBC_set_subtypesM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.
     the replacement's BC image lifts through an arbitrary value write. Opaque retained values leave the image
     unchanged; actual BC children use their ordinary subtype congruences. -/
 theorem Write.subtype_back_atM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
-    {G : Finset BC.Lifetime}
+    {G : Finset BC.Lifetime} {ε : Polarity}
     {source target old new : Value} {P : PathElems}
     (hwrite : Write source P new target) (hread : Read source P old)
     (hback : ∀ (Α : BC.LftSet),
-      SubtypeMixed D Δ Γ G .circ Α new.toBC old.toBC) :
+      SubtypeMixed D Δ Γ G ε Α new.toBC old.toBC) :
     ∀ (Α : BC.LftSet),
-      SubtypeMixed D Δ Γ G .circ Α target.toBC source.toBC := by
+      SubtypeMixed D Δ Γ G ε Α target.toBC source.toBC := by
   induction hwrite generalizing old with
   | @ifThenElse source new target inner inner' s b τ_i_0 τ P Q hv hP hout hi ih =>
       subst_vars
@@ -546,7 +546,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 hfc.change_alpha_inside)
             exact hf.change_alpha (fun _ _ => Or.inl rfl)
           · intro hh
-            exact SubtypeMixed.transRule (SubtypeMixed.of_bc hb) (hwf.2.2.2.2.2.2.2.1 hh).2.1
+            exact SubtypeMixed.transRule ((SubtypeMixed.of_bc_le_any hb (BC.Ctx.Le.refl _))) (hwf.2.2.2.2.2.2.2.1 hh).2.1
       | _ => simp_all only [reduceCtorEq, List.cons_ne_nil]
   | @activatedResLoan source inner old P Q a b p c f hv hP hr ih =>
       subst_vars
@@ -558,7 +558,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hs := ih hw hwf.2.2.1
             (by simpa only [Value.loanSet, Value.loans] using hvalid) hsub hback hsv.2.2.1
           have hb := hw.subtype_back hr.toRead hback Γ Α
-          exact .activatedResLoan rfl rfl (.refl rfl) hwf.1 hs (SubtypeMixed.transRule (SubtypeMixed.of_bc hb) hwf.2.2.2)
+          exact .activatedResLoan rfl rfl (.refl rfl) hwf.1 hs (SubtypeMixed.transRule ((SubtypeMixed.of_bc_le_any hb (BC.Ctx.Le.refl _))) hwf.2.2.2)
       | _ => simp_all only [reduceCtorEq, List.cons_ne_nil]
   | @activatedResBorrow source inner old P Q a b p f hv hP hr ih =>
       subst_vars
@@ -570,7 +570,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hs := ih hw hwf.2.1
             (by simpa only [Value.loanSet, Value.loans] using hvalid) hsub hback hsv.2.2.1
           have hb := hw.subtype_back hr.toRead hback Γ Α
-          exact .activatedResBorrow rfl rfl (.refl rfl) hs (SubtypeMixed.transRule (SubtypeMixed.of_bc hb) hwf.2.2)
+          exact .activatedResBorrow rfl rfl (.refl rfl) hs (SubtypeMixed.transRule ((SubtypeMixed.of_bc_le_any hb (BC.Ctx.Le.refl _))) hwf.2.2)
       | _ => simp_all only [reduceCtorEq, List.cons_ne_nil]
   | base hP hv =>
       subst_vars
@@ -745,7 +745,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             · subst j
               rw [List.getElem_set_self]
               rw [hvalue] at htype
-              exact SubtypeMixed.transRule (SubtypeMixed.of_bc hb) htype
+              exact SubtypeMixed.transRule ((SubtypeMixed.of_bc_le_any hb (BC.Ctx.Le.refl _))) htype
             · simpa only [HasType, List.getElem_set, if_neg (Ne.symm hji)] using htype
       | base | var | derefBox | derefMutBorrow
       | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan

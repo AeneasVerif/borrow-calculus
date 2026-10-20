@@ -252,9 +252,9 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v; subst v'
     simpa only [Value.mutLoanView] using ih Q
   case cyclicMutBorrow =>
-    intro Γ Α Λ v v' ℓ A α β tp₀ tp tc₀ tc tp' tc' vc hv hv' hα hp hc Q
+    intro Γ Α Λ v v' ℓ A α β tp₀ tp tc₀ tc tp' tc' vc vc' hv hv' hα hp hc hs ht ih Q
     subst v; subst v'
-    simp only [Value.mutLoanView]
+    simpa only [Value.mutLoanView] using ih Q
   case deadMutBorrow =>
     intro Γ Α Λ v v' α β τ_p_0 tp tp' τ_c_0 tc tc' hv hv' hα hp hc Q
     subst v; subst v'

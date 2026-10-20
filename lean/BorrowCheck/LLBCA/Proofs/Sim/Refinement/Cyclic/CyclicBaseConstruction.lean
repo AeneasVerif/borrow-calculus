@@ -158,22 +158,24 @@ theorem Write.refine_cyclicBase_image
   have hback := (cyclicResBorrow_refine_local hD hlocal hcf).2.1
   exact hw.subtype_back hr hback
 
+/-- Rebasing a cyclic reserved borrow on a new promise `new ≤ old`: `new` becomes the head of
+    the borrow's future sequence, so the rebase comparison is taken as a link (at `±Γ`); its
+    `∘` reading follows by P-kill. -/
 theorem cyclicResBorrow_rebase_local
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime} {future₀ future old new : BC.Value}
     {suffix : List BC.Value}
     (hD : D.WellFormed)
     (hw : (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix).WellFormed D Δ Γ Α allow)
-    (hs : SubtypeGhost D Δ Γ ∅ new old) :
+    (hsL : SubtypeGhostPol D Δ Γ (.pm Γ) ∅ new old) :
     (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix).WellFormed D Δ Γ Α allow ∧
       (∀ Α', SubtypeGhost D Δ Γ Α'
         (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix).toBC
         (Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix).toBC) := by
+  have hs : SubtypeGhost D Δ Γ ∅ new old := hsL.pkill
   have hnewW : new.WellFormed D Δ.toBC := hs.wf_bwd hD hw.2.2.2.2.2.2.1
-  -- PN-TODO(PS-7): `linkOfCirc` placeholder: rebasing the sequence on `new` produces the head
-  -- link `new ≤^± head` from the `∘` comparison `new ≤ old` (spec § 4.2, PS-7, `repin_link`).
   have hseq := hw.2.2.2.2.1.strengthen_base
-    (SubtypeMixed.linkOfCirc (SubtypeMixed.of_empty_alpha hs))
+    (hsL.retarget_alpha_pm (fun _ hβ => absurd hβ (by simp)))
   have hback : SubtypeGhost D Δ Γ ∅
       (latestFuture new suffix) (latestFuture old suffix) := by
     cases suffix with
@@ -188,6 +190,23 @@ theorem cyclicResBorrow_rebase_local
   simp only [Value.toBC]
   exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) (hback.mono_alpha (Finset.empty_subset _))
 
+/-- `Write.rebase_cyclicBase_image` at every polarity. -/
+theorem Write.rebase_cyclicBase_image_pol
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : Polarity}
+    {source target : Value} {P : PathElems} {ℓ : LoanId} {b₀ : Lifetime}
+    {β : Option Lifetime} {future₀ future old new : BC.Value} {suffix : List BC.Value}
+    (hr : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
+    (hs : SubtypeMixed D Δ Γ G ε ∅ new old)
+    (hw : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) target) :
+    ∀ Α, SubtypeMixed D Δ Γ G ε Α target.toBC source.toBC := by
+  apply hw.subtype_back_atM hr
+  intro Α
+  simp only [Value.toBC]
+  apply SubtypeMixed.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+  cases suffix with
+  | nil => exact hs.retarget_alpha_pol (fun _ hβ => absurd hβ (by simp))
+  | cons head tail => exact .refl rfl
+
 theorem Write.rebase_cyclicBase_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {source target : Value} {P : PathElems} {ℓ : LoanId} {b₀ : Lifetime}
@@ -195,14 +214,9 @@ theorem Write.rebase_cyclicBase_image
     (hr : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hs : SubtypeGhost D Δ Γ ∅ new old)
     (hw : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) target) :
-    ∀ Α, SubtypeGhost D Δ Γ Α target.toBC source.toBC := by
-  apply hw.subtype_back_atM hr
-  intro Α
-  simp only [Value.toBC]
-  apply SubtypeMixed.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-  cases suffix with
-  | nil => exact hs.mono_alpha (Finset.empty_subset _)
-  | cons head tail => exact .refl rfl
+    ∀ Α, SubtypeGhost D Δ Γ Α target.toBC source.toBC :=
+  hw.rebase_cyclicBase_image_pol hr hs
+
 
 /-- Inversion of `ForgettableMixed-MutableBorrow`. -/
 private theorem forgettable_mutBorrow_invM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
@@ -237,10 +251,13 @@ private theorem killM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     (h : SubtypeMixed D Δ Γ G .circ Α τ τ') : SubtypeMixed D Δ (Γ.kill β) G .circ Α τ τ' :=
   h.mono (BC.Ctx.Le.kill_self _ β) ((BC.Ctx.Le.kill_self _ β).killSet G)
 
-private theorem killGhostM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+/-- A `±Γ` link of `Γ` is a `±Γ` link of the killed reading context `Γ.kill β`. -/
+private theorem killLink {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {τ τ' : BC.Value} (β : Option BC.Lifetime)
-    (h : SubtypeGhost D Δ Γ Α τ τ') : SubtypeGhost D Δ (Γ.kill β) Α τ τ' :=
-  h.mono (BC.Ctx.Le.kill_self _ β) (Γ.killGhosts_le_kill β)
+    (h : SubtypeGhostPol D Δ Γ (.pm Γ) Α τ τ') :
+    SubtypeMixed D Δ (Γ.kill β) (Γ.kill β).ghosts (.pm Γ) Α τ τ' :=
+  h.transport_pol (BC.Ctx.Le.kill_self _ β) (Γ.killGhosts_le_kill β) (AlphaRetargetIn.refl _ Α)
+    ⟨Γ, rfl, ProtT.refl_sub (Γ.ghosts_kill_sub β), Γ.ghosts_kill_sub β⟩
 
 theorem Write.rebase_cyclicBase_forgettable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
@@ -502,18 +519,19 @@ theorem Write.rebase_cyclicBase_wellFormed
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hD : D.WellFormed)
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
-    (hs : SubtypeGhost D Δ Γ ∅ new old)
+    (hsL : SubtypeGhostPol D Δ Γ (.pm Γ) ∅ new old)
     (hvar : PathElem.var ∈ P → BCValueAllFrozenDeep Γ new)
     (hwrite : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) target)
     (hsource : source.WellFormed D Δ Γ Α allow) :
     target.WellFormed D Δ Γ Α allow := by
+  have hs : SubtypeGhost D Δ Γ ∅ new old := hsL.pkill
   generalize heq : Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix = replacement at hwrite
   induction hwrite generalizing Α allow with
   | base hp hout =>
       subst hp; subst hout; subst heq
       have he := hread.det (.base rfl rfl)
       subst he
-      exact (cyclicResBorrow_rebase_local hD hsource hs).1
+      exact (cyclicResBorrow_rebase_local hD hsource hsL).1
   | derefBox hv hp hout hw ih | fakeMutLoan hv hp hout hw ih =>
       subst_vars
       exact ih (hread.after_child rfl) (fun h => hvar (List.mem_cons_of_mem _ h)) hsource rfl
@@ -542,8 +560,7 @@ theorem Write.rebase_cyclicBase_wellFormed
   | cyclicMutBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hb := hw.rebase_cyclicBase_image hr hs
-      exact ⟨hsource.1, hsource.2.1, SubtypeMixed.trans (hb ∅) hsource.2.2.1,
+      exact ⟨hsource.1, hsource.2.1, .transRule (hw.rebase_cyclicBase_image_pol hr hsL ∅) hsource.2.2.1,
         ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.2.2.2.1 rfl, hsource.2.2.2.2⟩
   | resLoan hv hp hout hw ih =>
       subst_vars
@@ -555,7 +572,7 @@ theorem Write.rebase_cyclicBase_wellFormed
         hfuture, hseq, ?_, hrest⟩
       intro he
       obtain ⟨hd, ht, hf⟩ := hhidden he
-      exact ⟨hd, SubtypeMixed.trans (hb ∅) ht, hw.rebase_cyclicBase_forgettable hD hr hs hc hc' hf⟩
+      exact ⟨hd, .transRule (hw.rebase_cyclicBase_image_pol hr hsL ∅) ht, hw.rebase_cyclicBase_forgettable hD hr hs hc hc' hf⟩
   | cyclicResLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
@@ -566,27 +583,25 @@ theorem Write.rebase_cyclicBase_wellFormed
   | activatedResLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hb := hw.rebase_cyclicBase_image hr hs
       exact ⟨hsource.1, hsource.2.1,
         ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.2.2.1 rfl,
-        SubtypeMixed.trans (hb Α) hsource.2.2.2⟩
+        .transRule (hw.rebase_cyclicBase_image_pol hr hsL Α) hsource.2.2.2⟩
   | activatedResBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hb := hw.rebase_cyclicBase_image hr hs
       exact ⟨hsource.1, ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.2.1 rfl,
-        SubtypeMixed.trans (hb Α) hsource.2.2⟩
+        .transRule (hw.rebase_cyclicBase_image_pol hr hsL Α) hsource.2.2⟩
   | virtualMutLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
       have hb := hw.rebase_cyclicBase_image hr hs
       have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.1 rfl
       have hf' := hw.rebase_cyclicBase_forgettable hD hr hs hsource.1 hc' hsource.2.2.2.2.1
-      -- PN-TODO(PS-7): `linkOfCirc` placeholder: the rebased payload of the `VML` is a `±`
-      -- link produced from the `∘` image comparison and the `pkill` of the old payload link
-      -- (spec § 4.2, PS-7; the rebase is a link producer).
+      /- The rebased payload's link: the `±` image of the rebase, moved to the killed reading
+         context, then the old payload link. -/
+      have hbL := hw.rebase_cyclicBase_image_pol hr hsL
       exact ⟨hc', hsource.2.1,
-        SubtypeMixed.linkOfCircAt Γ (SubtypeMixed.trans (killGhostM _ (hb Α)) hsource.2.2.1.pkill),
+        SubtypeMixed.transRule (killLink _ (hbL Α)) hsource.2.2.1,
         hsource.2.2.2.1, hf', hsource.2.2.2.2.2⟩
   | shrLoan hv hp hout hw ih =>
       subst_vars
@@ -637,8 +652,8 @@ theorem Write.rebase_cyclicBase_wellFormed
         · subst j
           have hold := htyped hfalse i hi hj'
           rw [he] at hold
-          simpa only [List.getElem_set_self, HasTypeGhost, HasTypeMixed] using
-            SubtypeMixed.trans (hb Α) hold
+          simpa only [List.getElem_set_self, HasTypeGhostPol, HasTypeMixed] using
+            .transRule (hw.rebase_cyclicBase_image_pol hr hsL Α) hold
         · simpa [List.getElem_set, Ne.symm hji] using htyped hfalse j hj₀ hj'
 
   | ifThenElse hv hp hout hw ih =>
@@ -663,7 +678,8 @@ theorem Write.refine_cyclicBase_wellFormed
     target.WellFormed D Δ Γ Α allow := by
   have hlocal := hsource.read_at hread
   apply hwrite.rebase_cyclicBase_wellFormed hD hread
-    (.of_bc (hcf.subtypeRec hD hlocal.2.2.2.2.2.2.1.toV)) ?_ hsource
+    (SubtypeMixed.of_bc_le_any (hcf.subtypeRec hD hlocal.2.2.2.2.2.2.1.toV) (BC.Ctx.Le.refl _))
+    ?_ hsource
   intro hvar
   obtain ⟨Q, S, name, payload, hprefix, htail, hpath⟩ := hread.var_ancestor hvar
   obtain ⟨τ, hτ, hchild, htyped, hpayload, hτwf, hforget⟩ := hsource.read_at hprefix

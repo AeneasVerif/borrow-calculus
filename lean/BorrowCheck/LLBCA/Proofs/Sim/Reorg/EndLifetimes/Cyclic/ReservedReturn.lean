@@ -141,10 +141,11 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     hlLoan.2.2.2.1.write hwrite ⟨trivial, hlBorrow.2.2.2.1, hlBorrow.2.2.2.2.1,
       hlBorrow.2.2.2.2.2.1,
       BC.Value.AllValidLifetimes.latestFuture hlBorrow.2.2.2.2.2.1 hlBorrow.2.2.2.2.2.2⟩
-  -- PN-TODO(E-1): `linkOfCirc` placeholder (PS-7): the cut current is a `±` link of the
+  -- PN-TODO(E-1): give-back link (PS-7): the cut current is a `±` link of the
   -- sequence (give-back, spec § 4.3 E-1, re-pin by `repin_link`).
   have hseqP : subtypeSequence D Δ (Γ.killSet Alpha) ∅ cut.toBC (p :: ts_b) :=
-    ⟨SubtypeMixed.linkOfCirc (SubtypeMixed.transRule (SubtypeMixed.of_bc hcut.subtype) hcurrent),
+    ⟨SubtypeMixed.giveBackLinkAt hcut.wellFormed rfl
+        (SubtypeMixed.transRule (SubtypeMixed.of_bc hcut.subtype) hcurrent),
       hwBorrow.2.2.2.2.1.retarget_alpha
         (fun _ hγ => Or.inl (BC.LftSet.dead_of_mem_filterLe hdead hγ))⟩
   have hlP : ∀ t ∈ p :: ts_b, t.AllValidLifetimes Γ := by
@@ -156,13 +157,11 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet ∪ cut.loanSet)
     Finset.subset_union_left Finset.subset_union_right hcut.wellFormed rfl hlCut hlP hseqP
   have htp' : v_p.toBC = latestFuture p ts_b := by simpa [latestFuture] using htp
-  have htypeF : SubtypeGhost D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) v_p.toBC f_l := by
-    rw [htp']
-    exact (SubtypeMixed.trans hreturn hfuture).of_empty_alpha
   have hseqF : subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) v_p.toBC (f_l :: ts_l) :=
-    -- PN-TODO(E-1): `linkOfCirc` placeholder (PS-7): give-back link of the owner's future
+    -- PN-TODO(E-1): give-back link (PS-7): give-back link of the owner's future
     -- sequence (spec § 4.3 E-1, re-pin by `repin_link`).
-    ⟨SubtypeMixed.linkOfCirc htypeF, hwLoan.2.2.1⟩
+    ⟨SubtypeMixed.giveBackLinkAt hwp rfl
+        (by rw [htp']; exact SubtypeMixed.trans hreturn hfuture), hwLoan.2.2.1⟩
   have hlF : ∀ t ∈ f_l :: ts_l, t.AllValidLifetimes Γ := by
     intro t ht
     rcases List.mem_cons.mp ht with rfl | ht

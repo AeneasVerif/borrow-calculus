@@ -9,7 +9,8 @@ namespace BorrowCheck.LLBCA
 
 def Value.HasTypeTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
     (source target : Value) : Prop :=
-  ∀ {τ : BC.Value}, HasTypeGhost D Δ Γ ∅ source τ → HasTypeGhost D Δ Γ ∅ target τ
+  ∀ {ε : Polarity} {τ : BC.Value},
+    HasTypeGhostPol D Δ Γ ε ∅ source τ → HasTypeGhostPol D Δ Γ ε ∅ target τ
 
 theorem Value.HasTypeTransport.refl {D Δ Γ} (v : Value) :
     Value.HasTypeTransport D Δ Γ v v := fun h => h

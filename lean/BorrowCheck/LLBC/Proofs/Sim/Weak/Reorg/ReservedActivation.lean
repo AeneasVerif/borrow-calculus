@@ -216,7 +216,7 @@ theorem Env.activateReserved_identity_weak
       obtain ⟨ρ', b', p', c', hb', hp⟩ :=
         Env.activateReserved_mutBorrow_target hloan hborrow hdisj hlinks hwLoan hwBorrow hb
       have hpwf := (hb'.weak_value hb₂).2.2.1
-      exact ⟨ρ', b₀, b', p₀, p', c', hb', hc.trans (hp.toCompatRec hs.declsWf hpwf.toL).symm⟩
+      exact ⟨ρ', b₀, b', p₀, p', c', hb', hc.trans (hp.pkill.toCompatRec hs.declsWf hpwf.toL).symm⟩
   · intro π k b₀ b p₀ p c hr
     rcases Env.activateReserved_mutBorrow_origin hloan hlinks hwLoan hwBorrow hr with he |
       ⟨π₀, b', p', c', ho, hp⟩
@@ -227,7 +227,7 @@ theorem Env.activateReserved_identity_weak
       obtain ⟨ρ', visible', a', suffix', hl'⟩ :=
         Env.activateReserved_mutLoan_target hloan hborrow hdisj hlinks hwLoan hwBorrow hl
       have hpwf := (hr.weak_value hb₂).2.2.1
-      exact ⟨ρ', visible', a₀, a', future, suffix', hl', hc.trans (hp.toCompatRec hs.declsWf hpwf.toL).symm⟩
+      exact ⟨ρ', visible', a₀, a', future, suffix', hl', hc.trans (hp.pkill.toCompatRec hs.declsWf hpwf.toL).symm⟩
   · intro π visible k A a future suffix hr
     obtain ⟨π₀, visible₀, a₀, suffix₀, ho⟩ :=
       Env.activateReserved_cml_origin hloan hlinks hwLoan hwBorrow hr

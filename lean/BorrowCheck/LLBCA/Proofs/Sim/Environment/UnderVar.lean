@@ -27,9 +27,9 @@ theorem Env.WellFormed.crl_current_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨Α_l, hw_l⟩ := h.wellFormed_read hr
   obtain ⟨Α_b, hw_b⟩ := h.wellFormed_read hb
   have hp := hw_b.2.2.2.2.1.baseToLatest
-  exact (ht.toCompatRec h.declsWf hw_l.2.2.2.1.toBC).trans
+  exact (ht.pkill.toCompatRec h.declsWf hw_l.2.2.2.1.toBC).trans
     ((hp.toCompatRec h.declsWf hw_b.2.2.2.2.2.2.1.toL).trans
-      (hw_b.2.2.1.symm.trans (hf.toCompatRec h.declsWf hw_b.2.2.2.2.2.1.toL)))
+      (hw_b.2.2.1.symm.trans (hf.pkill.toCompatRec h.declsWf hw_b.2.2.2.2.2.1.toL)))
 
 theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ω : Env} {allowDead : Bool}
@@ -66,7 +66,7 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
       simp only [Value.toBC, BC.Value.WellFormedL.mutBorrow_iff] at hw
       exact ih (henv.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
-        (emptyWf_of_hasType h.declsWf hlocal.2.2.2.1.toBC hlocal.2.2.1 hw.2.2)
+        (emptyWf_of_hasType h.declsWf hlocal.2.2.2.1.toBC hlocal.2.2.1.pkill hw.2.2)
   | virtualMutLoan hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
@@ -125,14 +125,14 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
       simp only [Value.toBC, BC.Value.WellFormedL.resLoan_iff] at hw
       exact ih (henv.append (.activatedResLoan rfl rfl (.base rfl rfl)))
-        (emptyWf_of_hasType h.declsWf hlocal.2.2.1.toBC hlocal.2.2.2
+        (emptyWf_of_hasType h.declsWf hlocal.2.2.1.toBC hlocal.2.2.2.pkill
           (BC.Value.WellFormedL.mutLoan_iff.mpr hw.2.2.2.2))
   | activatedResBorrow hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
       simp only [Value.toBC, BC.Value.WellFormedL.resBorrow_iff] at hw
       exact ih (henv.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
-        (emptyWf_of_hasType h.declsWf hlocal.2.1.toBC hlocal.2.2
+        (emptyWf_of_hasType h.declsWf hlocal.2.1.toBC hlocal.2.2.pkill
           (by simp only [BC.Value.WellFormedL.mutBorrow_iff]; exact ⟨hw.1.symm, hw.2.2, hw.2.1⟩))
   | fieldTuple hv hget hp hi ih =>
       subst_vars
@@ -255,7 +255,7 @@ theorem Env.WellFormed.cyclicResPairsUnderVar_of_closed {D : BC.DeclCtx} {Δ : T
     have hs := hw_b.2.2.2.2.1.baseToLatest
     have hpEmpty :=
       ((hs.toCompatRec h.declsWf hw_b.2.2.2.2.2.2.1.toL).wellFormedL_iff h.declsWf).mpr he.2.2
-    have hcurrent := emptyWf_of_hasType h.declsWf hw_l.2.2.2.1.toBC ht hpEmpty
+    have hcurrent := emptyWf_of_hasType h.declsWf hw_l.2.2.2.1.toBC ht.pkill hpEmpty
     have hn := h.read_no_var_of_emptyWf hchild hcurrent hi
     rw [hp] at hm
     change PathElem.var ∈ (π_l.projs ++ [PathElem.loan]) ++ P at hm

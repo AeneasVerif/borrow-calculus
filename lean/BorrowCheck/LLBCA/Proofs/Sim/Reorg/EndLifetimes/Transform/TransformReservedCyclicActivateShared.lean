@@ -177,8 +177,8 @@ private theorem cyclicActivation_sharedBorrow_origin
 include hwf hloan hborrow hcut hto hwrite hwCut hbindings in
 theorem Env.activateCyclic_wellFormed
     (hdead : BC.LftDead Γ (some α₀))
-    (hcurrent : HasTypeGhost D Δ Γ ∅ current p_b)
-    (hfuture : SubtypeGhost D Δ Γ ∅ f_b f_l)
+    (hcurrent : HasTypeGhostPol D Δ Γ (.pm Γ) ∅ current p_b)
+    (hfuture : SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f_b f_l)
     (hforget : Forgettable D Δ Γ ∅ true current)
     (hnosb : Ω.NoHardShrBorrow Γ)
     {Γv : BC.LftCtx} (hlCut : cut.AllValidLifetimes Γv) : Env.WellFormed D Δ Γ Ω' true := by

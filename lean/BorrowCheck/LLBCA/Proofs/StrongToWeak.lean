@@ -54,7 +54,7 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨h.2.2.2.1, strong_sequence_weak hD h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
       obtain ⟨hc, _, hty, hv, hp, hcur, hsub, hshr, hc₀⟩ := h
-      exact ⟨hc, SubtypeMixed.toCompatRec hD hty hv.toBC,
+      exact ⟨hc, SubtypeMixed.toCompatRec hD hty.pkill hv.toBC,
         hv.weak hD, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp,
         hshr.wf_compat hD hc₀, hc₀⟩
   | virtualMutLoan α₀ α v tf ts =>
@@ -82,9 +82,9 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨hlatest.trans hc, hp, hf, hpin.pkill.wf_compat hD hf,
         hpin.pkill.wf_fwd hD hf, strong_sequence_weak hD hs hp hts⟩
   | activatedResLoan =>
-      exact ⟨h.2.1, h.2.2.1.weak hD, SubtypeMixed.toCompatRec hD h.2.2.2 h.2.2.1.toBC⟩
+      exact ⟨h.2.1, h.2.2.1.weak hD, SubtypeMixed.toCompatRec hD h.2.2.2.pkill h.2.2.1.toBC⟩
   | activatedResBorrow =>
-      exact ⟨h.1, h.2.1.weak hD, SubtypeMixed.toCompatRec hD h.2.2 h.2.1.toBC⟩
+      exact ⟨h.1, h.2.1.weak hD, SubtypeMixed.toCompatRec hD h.2.2.pkill h.2.1.toBC⟩
   | cyclicResLoan =>
       exact ⟨h.2.2.2.1.weak hD, h.2.2.2.2.2.1,
         strong_sequence_weak hD h.2.2.1 h.2.2.2.2.2.1 h.2.2.2.2.2.2⟩
@@ -130,22 +130,22 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   · intros; rename_i hl
     obtain ⟨π_b, β₀, β, p₀, p, c, hb, hrel⟩ := h.mlToMb hl
     exact ⟨π_b, β₀, β, p₀, p, c, hb,
-      (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
+      (hrel.2.pkill.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
         ((hb.weak_value hbindings).2.2.1).closed).symm⟩
   · intros; rename_i hb
     obtain ⟨π_l, vis, α₀, α, f, ts, hl, hrel⟩ := h.mbToMl hb
     exact ⟨π_l, vis, α₀, α, f, ts, hl,
-      (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
+      (hrel.2.pkill.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
         ((hb.weak_value hbindings).2.2.1).closed).symm⟩
   · intros; rename_i hl
     obtain ⟨π_b, β, p₀, p, c₀, c, vc, hb, ht⟩ := h.cmlToCmb hl
     exact ⟨π_b, β, p₀, p, c₀, c, vc, hb,
-      SubtypeMixed.toCompatRec h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC
+      SubtypeMixed.toCompatRec h.declsWf ht.pkill (hb.weak_value hbindings).2.2.1.toBC
         (hb.weak_value hbindings).2.2.1.toBC_closed⟩
   · intros; rename_i hb
     obtain ⟨π_l, vis, α, f, ts, hl, ht⟩ := h.cmbToCml hb
     exact ⟨π_l, vis, α, f, ts, hl,
-      SubtypeMixed.toCompatRec h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC
+      SubtypeMixed.toCompatRec h.declsWf ht.pkill (hb.weak_value hbindings).2.2.1.toBC
         (hb.weak_value hbindings).2.2.1.toBC_closed⟩
   · intros; rename_i hl hb
     obtain ⟨π_b, res_b, α, β, p, f₀, f, ts, hb₀, hp, hf⟩ := h.rlToRb hl
@@ -153,7 +153,7 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     rw [hpath] at hb₀
     have he := hb.det hb₀
     cases he
-    exact (hf.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
+    exact (hf.pkill.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
       ((hb.weak_value hbindings).2.2.1).closed).symm
   · intros; rename_i hl hb
     obtain ⟨π_b, β, f₀, f, p, ts, hb₀, ht, hf⟩ := h.crlToCrb hl
@@ -161,7 +161,7 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     rw [hpath] at hb₀
     have he := hb.det hb₀
     cases he
-    exact (hf.toCompatRec h.declsWf ((hb.weak_value hbindings).2.1).toL
+    exact (hf.pkill.toCompatRec h.declsWf ((hb.weak_value hbindings).2.1).toL
       ((hb.weak_value hbindings).2.1).closed).symm
 
 /-- The BC image of a well-formed LLBCα value is well formed

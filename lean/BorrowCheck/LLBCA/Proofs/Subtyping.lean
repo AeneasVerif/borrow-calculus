@@ -80,6 +80,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     subst_vars
     exact .cyclicMutBorrow rfl rfl (by assumption) (by assumption) (by assumption)
+      (by aesop) (by assumption)
   case cyclicMutLoan =>
     intros
     subst_vars

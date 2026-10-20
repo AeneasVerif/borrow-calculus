@@ -22,6 +22,8 @@ public import BorrowCheck.LLBCA.Proofs.Ghost.MixedForget
 public import BorrowCheck.Tactics.PolarityCirc
 public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.LLBCA.Proofs.LftCtx
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedTransportPol
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedPolarity
 
 @[expose] public section
 
@@ -67,19 +69,19 @@ theorem MLe.lftDead {G : Finset Lifetime} {Γ Γ' : LLBCA.LftCtx} (h : MLe G Γ 
   h.1.lftDead hd
 
 theorem _root_.BorrowCheck.LLBCA.SubtypeMixedV.toShape {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
-    {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance} {τ τ' : Value}
-    (h : SubtypeMixedV D Δ Γ G .circ p τ τ') : τ.shape = τ'.shape := by
+    {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ : LLBCA.LftCtx} {p : Variance} {τ τ' : Value}
+    (h : SubtypeMixedV D Δ Γ G ε p τ τ') : τ.shape = τ'.shape := by
   cases h with
-  | covariant h => exact h.toShape
-  | contravariant h => exact h.toShape.symm
-  | invariant h _ => exact h.toShape
+  | covariant h => exact h.pkill.toShape
+  | contravariant h => exact h.pkill.toShape.symm
+  | invariant h _ => exact h.pkill.toShape
 
 /-- A reservation guard survives strengthening its promise (mixed `Forgettable.guardPre`). -/
 theorem _root_.BorrowCheck.LLBCA.ForgettableMixed.guardPre {D : DeclCtx}
-    {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
-    {p p' e : Value} (hg : ForgettableMixed D Δ Γ G .circ ∅ false (.mutBorrow none p' e))
-    (hp : SubtypeMixed D Δ Γ G .circ ∅ p' p) :
-    ForgettableMixed D Δ Γ G .circ ∅ false (.mutBorrow none p e) := by
+    {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ : LLBCA.LftCtx}
+    {p p' e : Value} (hg : ForgettableMixed D Δ Γ G ε ∅ false (.mutBorrow none p' e))
+    (hp : SubtypeMixed D Δ Γ G ε ∅ p' p) :
+    ForgettableMixed D Δ Γ G ε ∅ false (.mutBorrow none p e) := by
   cases hg with
   | mutBorrow he hs hf =>
       injection he
@@ -88,106 +90,214 @@ theorem _root_.BorrowCheck.LLBCA.ForgettableMixed.guardPre {D : DeclCtx}
       exact .mutBorrow (β := none) rfl (by rw [LLBCA.LftCtx.kill_none]; exact .transRule hs hp) hf
   | _ => rename_i he; cases he
 
+/-- Every polarity is related to itself by the transport of polarities at a fixed `G`
+    (the protection context is kept). -/
+theorem _root_.BorrowCheck.LLBCA.Polarity.TransRel.refl (G : Finset Lifetime)
+    (ε : LLBCA.Polarity) : LLBCA.Polarity.TransRel G G ε ε := by
+  cases ε with
+  | circ => rfl
+  | pos Γ_b => exact ⟨Γ_b, rfl, LLBCA.ProtT.refl_sub (subset_refl _), subset_refl _⟩
+  | pm Γ_b => exact ⟨Γ_b, rfl, LLBCA.ProtT.refl_sub (subset_refl _), subset_refl _⟩
+  | neg Γ_b => exact ⟨Γ_b, rfl, LLBCA.ProtT.refl_sub (subset_refl _)⟩
+
 theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.monoM {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
-    {G : Finset Lifetime} {Γ Γ' : LLBCA.LftCtx} {Α : LftSet} {τ τ' : Value}
-    (h : SubtypeMixed D Δ Γ G .circ Α τ τ') (hΓ : MLe G Γ Γ') : SubtypeMixed D Δ Γ' G .circ Α τ τ' :=
-  h.mono hΓ.1 hΓ.2
+    {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ Γ' : LLBCA.LftCtx} {Α : LftSet} {τ τ' : Value}
+    (h : SubtypeMixed D Δ Γ G ε Α τ τ') (hΓ : MLe G Γ Γ') : SubtypeMixed D Δ Γ' G ε Α τ τ' :=
+  h.transport_pol hΓ.1 hΓ.2 (LLBCA.AlphaRetargetIn.refl _ _) (.refl G ε)
 
 theorem _root_.BorrowCheck.LLBCA.ForgettableMixed.monoM {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
-    {G : Finset Lifetime} {Γ Γ' : LLBCA.LftCtx} {Α : LftSet} {inside : Bool} {τ : Value}
-    (h : ForgettableMixed D Δ Γ G .circ Α inside τ) (hΓ : MLe G Γ Γ') :
-    ForgettableMixed D Δ Γ' G .circ Α inside τ :=
-  h.mono hΓ.1 hΓ.2
+    {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ Γ' : LLBCA.LftCtx} {Α : LftSet}
+    {inside : Bool} {τ : Value}
+    (h : ForgettableMixed D Δ Γ G ε Α inside τ) (hΓ : MLe G Γ Γ') :
+    ForgettableMixed D Δ Γ' G ε Α inside τ :=
+  h.transport_pol hΓ.1 hΓ.2 (LLBCA.AlphaRetargetIn.refl _ _) (.refl G ε)
 
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.monoM {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
-    {G : Finset Lifetime} {Γ Γ' : LLBCA.LftCtx} {τ τ' : Value}
-    (h : SharedSubtypeMixed D Δ Γ G .circ τ τ') (hΓ : MLe G Γ Γ') : SharedSubtypeMixed D Δ Γ' G .circ τ τ' :=
-  h.mono hΓ.1 hΓ.2
+    {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ Γ' : LLBCA.LftCtx} {τ τ' : Value}
+    (h : SharedSubtypeMixed D Δ Γ G ε τ τ') (hΓ : MLe G Γ Γ') :
+    SharedSubtypeMixed D Δ Γ' G ε τ τ' :=
+  h.transport_pol hΓ.1 hΓ.2 (.refl G ε)
+
+/-- Proof-only (PMTF-4, H2 of `reports/pn-fallout.md`): the forgettability premise of the
+    trans-free `Subtype-Bot` and `Subtype-MutableLoan-Right` steps `τ ≤ v₁`. Either the mixed
+    forgettability of the source `τ` (always the case at `∘`), or, at `ε ≠ ∘`, *evidence*: the
+    whole step `τ ≤ v₁` at `ε` and a type `b` above `τ` that is forgettable at `ε`. The backward
+    transport of `⊢^ε ≤ ⊥` along `⊢^ε ≤` is not available at `ε ≠ ∘` (for an ADT unfolded by
+    `ForgettableMixed-Struct` it needs the field substitution at `ε`, H1), so the cut keeps the
+    evidence instead; consumers read it at `∘` (`ForgetEvidence.toCirc`). -/
+def ForgetEvidence (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.LftCtx) (G : Finset Lifetime)
+    (ε : LLBCA.Polarity) (Α : LftSet) (ins : Bool) (τ v₁ : Value) : Prop :=
+  ForgettableMixed D Δ Γ G ε Α ins τ ∨
+    (ε ≠ .circ ∧ SubtypeMixed D Δ Γ G ε Α τ v₁ ∧
+      ∃ b, SubtypeMixed D Δ Γ G ε Α τ b ∧ ForgettableMixed D Δ Γ G ε Α ins b)
+
+/-- At `∘` the evidence is the forgettability itself. -/
+theorem ForgetEvidence.circ {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx}
+    {G : Finset Lifetime} {Α : LftSet} {ins : Bool} {τ v₁ : Value}
+    (h : ForgetEvidence D Δ Γ G .circ Α ins τ v₁) : ForgettableMixed D Δ Γ G .circ Α ins τ :=
+  h.resolve_right fun h => h.1 rfl
+
+/-- Weakening of the evidence. -/
+theorem ForgetEvidence.monoM {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
+    {G : Finset Lifetime} {ε : LLBCA.Polarity} {Α : LftSet} {ins : Bool} {τ v₁ : Value}
+    (h : ForgetEvidence D Δ Γ G ε Α ins τ v₁) (hΓ : MLe G Γ Γ') :
+    ForgetEvidence D Δ Γ' G ε Α ins τ v₁ := by
+  rcases h with hf | ⟨hε, hs, b, hb, hf⟩
+  · exact Or.inl (hf.monoM hΓ)
+  · exact Or.inr ⟨hε, hs.monoM hΓ, b, hb.monoM hΓ, hf.monoM hΓ⟩
+
+/-- The evidence along a step on the right. -/
+theorem ForgetEvidence.trans_right {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx}
+    {G : Finset Lifetime} {ε : LLBCA.Polarity} {Α : LftSet} {ins : Bool} {τ v₁ v₂ : Value}
+    (h : ForgetEvidence D Δ Γ G ε Α ins τ v₁) (h₁₂ : SubtypeMixed D Δ Γ G ε Α v₁ v₂) :
+    ForgetEvidence D Δ Γ G ε Α ins τ v₂ := by
+  rcases h with hf | ⟨hε, hs, b, hb, hf⟩
+  · exact Or.inl hf
+  · exact Or.inr ⟨hε, hs.transRule h₁₂, b, hb, hf⟩
+
+/-- Retargeting the enclosing shared-loan set of the evidence. -/
+theorem ForgetEvidence.change_alpha {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx}
+    {G : Finset Lifetime} {ε : LLBCA.Polarity} {Α Α' : LftSet} {ins : Bool} {τ v₁ : Value}
+    (h : ForgetEvidence D Δ Γ G ε Α ins τ v₁) (hΑ : LLBCA.AlphaRetargetIn Γ.toLftCtx Α Α') :
+    ForgetEvidence D Δ Γ G ε Α' ins τ v₁ := by
+  rcases h with hf | ⟨hε, hs, b, hb, hf⟩
+  · exact Or.inl (hf.change_alpha fun β hβ => Or.inr (hΑ β hβ))
+  · exact Or.inr ⟨hε, hs.retarget_alpha_pol hΑ, b, hb.retarget_alpha_pol hΑ,
+      hf.change_alpha fun β hβ => Or.inr (hΑ β hβ)⟩
+
+/-- The evidence along a step on the left, at `ε ≠ ∘` (`hsound`: the step it guards). -/
+theorem ForgetEvidence.of_left {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx}
+    {G : Finset Lifetime} {ε : LLBCA.Polarity} {Α : LftSet} {ins : Bool} {τ₀ τ v₁ : Value}
+    (hε : ε ≠ .circ) (h₀ : SubtypeMixed D Δ Γ G ε Α τ₀ τ)
+    (hsound : SubtypeMixed D Δ Γ G ε Α τ v₁) (h : ForgetEvidence D Δ Γ G ε Α ins τ v₁) :
+    ForgetEvidence D Δ Γ G ε Α ins τ₀ v₁ := by
+  rcases h with hf | ⟨_, hs, b, hb, hf⟩
+  · exact Or.inr ⟨hε, h₀.transRule hsound, τ, h₀, hf⟩
+  · exact Or.inr ⟨hε, h₀.transRule hs, b, h₀.transRule hb, hf⟩
+
+/-- The evidence along a step on the left: at `∘` by the backward transport of the mixed
+    forgettability (`ForgettableMixed.of_subtype`), at `ε ≠ ∘` by `ForgetEvidence.of_left`. -/
+theorem ForgetEvidence.backward {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
+    {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} {Α : LftSet} {ins : Bool}
+    {τ₀ τ v₁ : Value} (hw : τ₀.WellFormedL D Δ.toBC) (hl : τ₀.Closed)
+    (h₀ : SubtypeMixed D Δ Γ G ε Α τ₀ τ) (hsound : SubtypeMixed D Δ Γ G ε Α τ v₁)
+    (h : ForgetEvidence D Δ Γ G ε Α ins τ v₁) :
+    ForgetEvidence D Δ Γ G ε Α ins τ₀ v₁ := by
+  by_cases hε : ε = .circ
+  · subst hε
+    exact Or.inl (LLBCA.ForgettableMixed.of_subtype hD hw hl h₀ h.circ)
+  · exact ForgetEvidence.of_left hε h₀ hsound h
+
+/-- The evidence read at `∘` (PMTF-5): the forgettability itself, read by P-kill, or the
+    backward transport at `∘` (`ForgettableMixed.of_subtype`) of the forgettability of the
+    type above. -/
+theorem ForgetEvidence.pkill {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
+    {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} {Α : LftSet} {ins : Bool}
+    {τ v₁ : Value} (hw : τ.WellFormedL D Δ.toBC) (hl : τ.Closed)
+    (h : ForgetEvidence D Δ Γ G ε Α ins τ v₁) : ForgettableMixed D Δ Γ G .circ Α ins τ := by
+  rcases h with hf | ⟨_, _, b, hb, hf⟩
+  · exact hf.pkill
+  · exact LLBCA.ForgettableMixed.of_subtype hD hw hl hb.pkill hf.pkill
+
+/-- A reservation guard at a dead lifetime `α` is a guard at `none`: `kill(Γ, α) ≡ Γ`. -/
+theorem ForgettableMixed.guard_none_of_dead {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
+    {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} {α : Option Lifetime}
+    {τ_p τ_c : Value} (hd : LftDead Γ.toLftCtx α)
+    (hf : ForgettableMixed D Δ Γ G ε ∅ false (.mutBorrow α τ_p τ_c)) :
+    ForgettableMixed D Δ Γ G ε ∅ false (.mutBorrow none τ_p τ_c) := by
+  cases hf with
+  | mutBorrow he hgb hfc =>
+      injection he
+      subst_free
+      exact .mutBorrow (β := none) rfl
+        (by rw [LLBCA.LftCtx.kill_none]; exact hgb.monoM (MLe.kill_dead hd)) hfc
+  | _ => simp only [reduceCtorEq] at *
 
 mutual
 
 /-- Subtyping without an unrestricted `Subtype-Trans` constructor, enriched
     with a folded structure comparison and focused reserved conversions.
     Recursive continuations retain their explicit height certificates. -/
-inductive _root_.BorrowCheck.LLBCA.SubtypeMixedTF (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifetime) :
+inductive _root_.BorrowCheck.LLBCA.SubtypeMixedTFP (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifetime)
+    (ε : LLBCA.Polarity) :
     LLBCA.LftCtx → LftSet → Value → Value → Prop where
   /-- Subtype-Refl -/
   | refl : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ τ : Value},
       v₀ = τ →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ τ
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ τ
   | literalValue : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value} {lit : Literal.Val},
       v₀ = .lit (.val lit) → v₁ = lit.toType →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   | symbolicElim : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {s : SymbolId} {τ_lit : Literal.Ty},
       v₀ = .symbolic s τ_lit → v₁ = .lit τ_lit →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   | symbolicSubtype : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {s : SymbolId} {τ_lit τ'_lit : Literal.Ty},
       v₀ = .symbolic s τ_lit → v₁ = .symbolic s τ'_lit →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α (.lit τ_lit) (.lit τ'_lit) →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α (.lit τ_lit) (.lit τ'_lit) →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   | ifThenElse : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Value}
       {s : SymbolId},
       v₀ = .ifThenElse s τ₀ τ₁ → v₁ = .ifThenElse s τ'₀ τ'₁ →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α τ₀ τ'₀ → LLBCA.SubtypeMixedTF D Δ G Γ Α τ₁ τ'₁ →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α τ₀ τ'₀ → LLBCA.SubtypeMixedTFP D Δ G ε Γ Α τ₁ τ'₁ →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Focus symbolic elimination at the literal annotation of the source. -/
   | symbolicLeft : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v w : Value}
       {s : SymbolId} {τ_lit : Literal.Ty},
       v = .symbolic s τ_lit →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α (.lit τ_lit) w →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v w
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α (.lit τ_lit) w →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v w
   /-- Subtype-MutableBorrow -/
   | mutBorrow : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
       v₀ = .mutBorrow α τ_p τ_c →
       v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
-      LLBCA.SubtypeMixedTF D Δ G Γ ∅ τ'_p τ_p →
-      LLBCA.SubtypeMixedTF D Δ G Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ ∅ τ'_p τ_p →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-SharedBorrow -/
   | shrBorrow : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrBorrow α τ →
       v₁ = .shrBorrow β τ' →
       LftGe Γ α β →
-      SharedSubtypeMixed D Δ Γ G .circ τ τ' →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      SharedSubtypeMixed D Δ Γ G ε τ τ' →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-MutableLoan -/
   | mutLoan : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .mutLoan α τ →
       v₁ = .mutLoan β τ' →
       LftLe Γ α β →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α τ τ' →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α τ τ' →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-SharedLoan -/
   | shrLoan : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ →
       v₁ = .shrLoan β τ' →
       LftLe Γ α β →
-      LLBCA.SubtypeMixedTF D Δ G Γ (insert β Α) τ τ' →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ (insert β Α) τ τ' →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   | resLoan : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftGe Γ α α' → LftLe Γ β β' →
-      LLBCA.SubtypeMixedTF D Δ G Γ ∅ τ'_p τ_p →
-      LLBCA.SubtypeMixedTF D Δ G Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α τ_f τ'_f →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ ∅ τ'_p τ_p →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α τ_f τ'_f →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   | resBorrow : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value},
       v₀ = .resBorrow α τ_p β τ_f →
       v₁ = .resBorrow α' τ'_p β' τ'_f →
       LftLe Γ α α' → LftGe Γ β β' →
-      LLBCA.SubtypeMixedTF D Δ G Γ (LftSet.filterLe Γ β Α) τ_p τ'_p →
-      LLBCA.SubtypeMixedTF D Δ G Γ ∅ τ'_f τ_f →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ (LftSet.filterLe Γ β Α) τ_p τ'_p →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ ∅ τ'_f τ_f →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Focused activation after shortening the reservation to none. The current
       is first relaxed (core `Subtype`, at the reservation's filter) to an
       intermediate `e`, which carries the activation guard. -/
@@ -195,28 +305,28 @@ inductive _root_.BorrowCheck.LLBCA.SubtypeMixedTF (D : DeclCtx) (Δ : LLBCA.TyVa
       {α β : Option Lifetime} {τ_p τ_c τ_f e : Value},
       v₀ = .resLoan α τ_p τ_c β τ_f →
       Compat D τ_p τ_c → Compat D τ_c τ_f →
-      SubtypeMixed D Δ Γ G .circ (LftSet.filterLe Γ α Α) τ_c e → Compat D τ_c e →
-      ForgettableMixed D Δ Γ G .circ ∅ false (.mutBorrow none τ_p e) →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α (.mutLoan β τ_f) v₁ →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε (LftSet.filterLe Γ α Α) τ_c e → Compat D τ_c e →
+      ForgettableMixed D Δ Γ G ε ∅ false (.mutBorrow none τ_p e) →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α (.mutLoan β τ_f) v₁ →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   | resBorrowLeft : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ_p τ_f : Value},
       v₀ = .resBorrow α τ_p β τ_f →
       LftDead Γ α →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α (.mutBorrow β τ_f τ_p) v₁ →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α (.mutBorrow β τ_f τ_p) v₁ →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   | resLoanRight : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
       v₁ = .resLoan α τ_p τ_c β τ_f →
       LftDead Γ α → Compat D τ_p τ_c → Compat D τ_c τ_f →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ (.mutLoan β τ_f) →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ (.mutLoan β τ_f) →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Reverse at none, followed by the permitted increase of reservation α. -/
   | resBorrowRight : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ_p τ_f : Value},
       v₁ = .resBorrow α τ_p β τ_f →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ (.mutBorrow β τ_f τ_p) →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ (.mutBorrow β τ_f τ_p) →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Subsumed -/
   | shrLoanSubsumed : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ τ' : Value},
@@ -224,67 +334,67 @@ inductive _root_.BorrowCheck.LLBCA.SubtypeMixedTF (D : DeclCtx) (Δ : LLBCA.TyVa
       v₁ = τ' →
       β ∈ Α →
       LftLe Γ α β →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α τ τ' →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α τ τ' →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-Box -/
   | box : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ τ τ' : Value},
       v₀ = .box τ →
       v₁ = .box τ' →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α τ τ' →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α τ τ' →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-Tuple -/
   | tuple : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value} {τs τs' : List Value},
       v₀ = .tuple τs →
       v₁ = .tuple τs' →
       (hlen : τs.length = τs'.length) →
       (∀ i (hi : i < τs.length),
-        LLBCA.SubtypeMixedTF D Δ G Γ Α τs[i] τs'[i]) →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+        LLBCA.SubtypeMixedTFP D Δ G ε Γ Α τs[i] τs'[i]) →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-Bot -/
   | bot : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ τ τ_b : Value},
       v₀ = τ →
       v₁ = .bot τ_b →
-      ForgettableMixed D Δ Γ G .circ Α false τ →
+      ForgetEvidence D Δ Γ G ε Α false τ v₁ →
       Compat D τ_b τ →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Dead-Left -/
   | mutLoanDeadLeft : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = .mutLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α τ τ' →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α τ τ' →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Dead-Left -/
   | shrLoanDeadLeft : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α τ τ' →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α τ τ' →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Right -/
   | mutLoanRight : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
-      LLBCA.SubtypeMixedTF D Δ G (Γ.kill α) Α τ τ' →
-      ForgettableMixed D Δ Γ G .circ Α true τ →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε (Γ.kill α) Α τ τ' →
+      ForgetEvidence D Δ Γ G ε Α true τ v₁ →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Same -/
   | mutLoanSame : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α τ τ' →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α τ τ' →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Right -/
   | shrLoanRight : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .shrLoan α τ' →
-      LLBCA.SubtypeMixedTF D Δ G Γ (insert α Α) τ τ' →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ (insert α Α) τ τ' →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-Adt -/
   | adt : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
@@ -297,8 +407,8 @@ inductive _root_.BorrowCheck.LLBCA.SubtypeMixedTF (D : DeclCtx) (Δ : LLBCA.TyVa
         LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
-        LLBCA.SubtypeMixedVTF D Δ G Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+        LLBCA.SubtypeMixedVTFP D Δ G ε Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-Cons -/
   | cons : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {n : Nat}
@@ -308,8 +418,8 @@ inductive _root_.BorrowCheck.LLBCA.SubtypeMixedTF (D : DeclCtx) (Δ : LLBCA.TyVa
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       (hlenυ : υs.length = υs'.length) →
-      (∀ k (hk : k < υs.length), LLBCA.SubtypeMixedTF D Δ G Γ Α υs[k] υs'[k]) →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      (∀ k (hk : k < υs.length), LLBCA.SubtypeMixedTFP D Δ G ε Γ Α υs[k] υs'[k]) →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-Cons-Adt -/
   | consAdt : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl} {n : Nat}
@@ -323,8 +433,8 @@ inductive _root_.BorrowCheck.LLBCA.SubtypeMixedTF (D : DeclCtx) (Δ : LLBCA.TyVa
       n < T_d.constructors.length →
       T_d.fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
-      (∀ k (hk : k < υs.length), LLBCA.SubtypeMixedTF D Δ G Γ Α υs[k] τf[k]) →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      (∀ k (hk : k < υs.length), LLBCA.SubtypeMixedTFP D Δ G ε Γ Α υs[k] τf[k]) →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-Adt-Struct -/
   | adtStruct : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
@@ -338,8 +448,8 @@ inductive _root_.BorrowCheck.LLBCA.SubtypeMixedTF (D : DeclCtx) (Δ : LLBCA.TyVa
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       T_d.fieldTypes 0 αs τs = τf →
       (hlenυ : τf.length = υs.length) →
-      (∀ k (hk : k < τf.length), LLBCA.SubtypeMixedTF D Δ G Γ Α τf[k] υs[k]) →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      (∀ k (hk : k < τf.length), LLBCA.SubtypeMixedTFP D Δ G ε Γ Α τf[k] υs[k]) →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Proof-only folded comparison via a structure's unfold/refold round trip.
       Metadata is compatible; instantiated fields carry the recursive comparison. -/
   | adtStructAdt : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
@@ -354,168 +464,200 @@ inductive _root_.BorrowCheck.LLBCA.SubtypeMixedTF (D : DeclCtx) (Δ : LLBCA.TyVa
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       (∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
-        LLBCA.SubtypeMixedTF D Δ G Γ Α (T_d.fieldTypes 0 αs τs)[k]
+        LLBCA.SubtypeMixedTFP D Δ G ε Γ Α (T_d.fieldTypes 0 αs τs)[k]
           ((T_d.fieldTypes 0 αs' τs')[k]'(by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk))) →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
-  /-- SubtypeMixed-FnPtr. Function pointer types are opaque to the trans-free normal
-      form: the comparison is BC's subtyping in `kill(Γ, G)` (at `∅`; the rule ignores
-      the index). -/
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
+  /-- SubtypeMixed-FnPtr (and `-FnPtr-Pos`, `-FnPtr-Link`, `-FnPtr-Neg-*`). Function pointer
+      types are opaque to the trans-free normal form: the whole comparison is a leaf of
+      `⊢_G^ε ≤` at `∅` (the function-pointer rules ignore the index); at `∘` it is BC's
+      subtyping in `kill(Γ, G)` (`SubtypeMixed.toKill`, `SubtypeMixed.of_kill_fnPtr`). -/
   | fnPtr : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {n n' : Nat} {C C' : List LftVarConstraint} {τs τs' : List Value} {τ τ' : Value},
       v₀ = .fnPtr n C τs τ → v₁ = .fnPtr n' C' τs' τ' →
-      Subtype D Δ.toBC (Γ.toLftCtx.killSet G) ∅ v₀ v₁ →
-      LLBCA.SubtypeMixedTF D Δ G Γ Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε ∅ v₀ v₁ →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
+  /-- Proof-only (not a rule), available at `ε ≠ ∘` only: transitivity restricted to a
+      middle `Subtype-Adt` step. The cut at `ε ≠ ∘` emits it where the `∘` cut pushes the
+      argument comparisons into instantiated field types (the substitution lemmas are
+      `∘`-only: a contravariant `fn(T)` field needs `B ≤^{−Γ_b} A` from `B ≤^{±Γ_b} A`).
+      Sound by two `transRule`s around `Subtype-Adt`. -/
+  | adtVia : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {T : String} {T_d : TypeDecl}
+      {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
+      ε ≠ .circ →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ (.adt T (αs.map LftVar.ofOpt) τs) →
+      D.HasTypeDecl T T_d →
+      (hlenα : αs.length = αs'.length) →
+      (∀ i (hi : i < αs.length),
+        LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length),
+        LLBCA.SubtypeMixedVTFP D Δ G ε Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α (.adt T (αs'.map LftVar.ofOpt) τs') v₁ →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
 
 /-- Trans-free mirror of `SubtypeV`. Like `SubtypeV` it carries no index; its
     three constructors call `SubtypeMixedTF` at `∅`. -/
-inductive _root_.BorrowCheck.LLBCA.SubtypeMixedVTF (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifetime) :
+inductive _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifetime)
+    (ε : LLBCA.Polarity) :
     LLBCA.LftCtx → Variance → Value → Value → Prop where
   /-- SubtypeV-Covariant -/
   | covariant : ∀ {Γ : LLBCA.LftCtx} {τ τ' : Value},
-      LLBCA.SubtypeMixedTF D Δ G Γ ∅ τ τ' →
-      LLBCA.SubtypeMixedVTF D Δ G Γ .covariant τ τ'
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ ∅ τ τ' →
+      LLBCA.SubtypeMixedVTFP D Δ G ε Γ .covariant τ τ'
   /-- SubtypeV-Contravariant -/
   | contravariant : ∀ {Γ : LLBCA.LftCtx} {τ τ' : Value},
-      LLBCA.SubtypeMixedTF D Δ G Γ ∅ τ' τ →
-      LLBCA.SubtypeMixedVTF D Δ G Γ .contravariant τ τ'
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ ∅ τ' τ →
+      LLBCA.SubtypeMixedVTFP D Δ G ε Γ .contravariant τ τ'
   /-- SubtypeV-Invariant -/
   | invariant : ∀ {Γ : LLBCA.LftCtx} {τ τ' : Value},
-      LLBCA.SubtypeMixedTF D Δ G Γ ∅ τ τ' →
-      LLBCA.SubtypeMixedTF D Δ G Γ ∅ τ' τ →
-      LLBCA.SubtypeMixedVTF D Δ G Γ .invariant τ τ'
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ ∅ τ τ' →
+      LLBCA.SubtypeMixedTFP D Δ G ε Γ ∅ τ' τ →
+      LLBCA.SubtypeMixedVTFP D Δ G ε Γ .invariant τ τ'
 
 end
 
-open LLBCA (SubtypeMixedTF SubtypeMixedVTF)
+/-- The trans-free judgement at `∘` (the form used by the cut elimination below). -/
+abbrev _root_.BorrowCheck.LLBCA.SubtypeMixedTF (D : DeclCtx) (Δ : LLBCA.TyVarCtx)
+    (G : Finset Lifetime) : LLBCA.LftCtx → LftSet → Value → Value → Prop :=
+  LLBCA.SubtypeMixedTFP D Δ G .circ
+
+/-- `SubtypeMixedVTFP` at `∘`. -/
+abbrev _root_.BorrowCheck.LLBCA.SubtypeMixedVTF (D : DeclCtx) (Δ : LLBCA.TyVarCtx)
+    (G : Finset Lifetime) : LLBCA.LftCtx → Variance → Value → Value → Prop :=
+  LLBCA.SubtypeMixedVTFP D Δ G .circ
+
+open LLBCA (SubtypeMixedTF SubtypeMixedVTF SubtypeMixedTFP SubtypeMixedVTFP)
 
 /- Finite certificates count only auxiliary rule nodes. Core shared-subtyping
    and forgettability premises remain opaque leaves. Every recursive premise
    has the predecessor budget, including variance-companion premises. -/
 mutual
 
-inductive SubtypeMTFHeight (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifetime) :
+inductive SubtypeMTFHeight (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifetime)
+    (ε : LLBCA.Polarity) :
     Nat → LLBCA.LftCtx → LftSet → Value → Value → Prop where
   | refl {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ τ} :
-      v₀ = τ → SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ τ
+      v₀ = τ → SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ τ
   | literalValue {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ lit} :
       v₀ = .lit (.val lit) → v₁ = lit.toType →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | symbolicElim {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ s τ_lit} :
       v₀ = .symbolic s τ_lit → v₁ = .lit τ_lit →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | symbolicSubtype {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ s τ_lit τ'_lit} :
       v₀ = .symbolic s τ_lit → v₁ = .symbolic s τ'_lit →
-      SubtypeMTFHeight D Δ G n Γ Α (.lit τ_lit) (.lit τ'_lit) →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      SubtypeMTFHeight D Δ G ε n Γ Α (.lit τ_lit) (.lit τ'_lit) →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | ifThenElse {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ s} :
       v₀ = .ifThenElse s τ₀ τ₁ → v₁ = .ifThenElse s τ'₀ τ'₁ →
-      SubtypeMTFHeight D Δ G n Γ Α τ₀ τ'₀ → SubtypeMTFHeight D Δ G n Γ Α τ₁ τ'₁ →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      SubtypeMTFHeight D Δ G ε n Γ Α τ₀ τ'₀ → SubtypeMTFHeight D Δ G ε n Γ Α τ₁ τ'₁ →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | symbolicLeft {n : Nat} {Γ : LLBCA.LftCtx} {Α v w s τ_lit} :
       v = .symbolic s τ_lit →
-      SubtypeMTFHeight D Δ G n Γ Α (.lit τ_lit) w →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v w
+      SubtypeMTFHeight D Δ G ε n Γ Α (.lit τ_lit) w →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v w
   | mutBorrow {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ_p τ'_p τ_c τ'_c} {α β : Option Lifetime} :
       v₀ = .mutBorrow α τ_p τ_c → v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
-      SubtypeMTFHeight D Δ G n Γ ∅ τ'_p τ_p →
-      SubtypeMTFHeight D Δ G n Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      SubtypeMTFHeight D Δ G ε n Γ ∅ τ'_p τ_p →
+      SubtypeMTFHeight D Δ G ε n Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | shrBorrow {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ τ'} {α β : Option Lifetime} :
       v₀ = .shrBorrow α τ → v₁ = .shrBorrow β τ' →
-      LftGe Γ α β → SharedSubtypeMixed D Δ Γ G .circ τ τ' →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      LftGe Γ α β → SharedSubtypeMixed D Δ Γ G ε τ τ' →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | mutLoan {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ τ'} {α β : Option Lifetime} :
       v₀ = .mutLoan α τ → v₁ = .mutLoan β τ' →
-      LftLe Γ α β → SubtypeMTFHeight D Δ G n Γ Α τ τ' →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      LftLe Γ α β → SubtypeMTFHeight D Δ G ε n Γ Α τ τ' →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | shrLoan {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ τ'} {α β : Option Lifetime} :
       v₀ = .shrLoan α τ → v₁ = .shrLoan β τ' →
-      LftLe Γ α β → SubtypeMTFHeight D Δ G n Γ (insert β Α) τ τ' →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      LftLe Γ α β → SubtypeMTFHeight D Δ G ε n Γ (insert β Α) τ τ' →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | resLoan {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ_p τ'_p τ_c τ'_c τ_f τ'_f} {α α' β β' : Option Lifetime} :
       v₀ = .resLoan α τ_p τ_c β τ_f → v₁ = .resLoan α' τ'_p τ'_c β' τ'_f →
       LftGe Γ α α' → LftLe Γ β β' →
-      SubtypeMTFHeight D Δ G n Γ ∅ τ'_p τ_p →
-      SubtypeMTFHeight D Δ G n Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
-      SubtypeMTFHeight D Δ G n Γ Α τ_f τ'_f →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      SubtypeMTFHeight D Δ G ε n Γ ∅ τ'_p τ_p →
+      SubtypeMTFHeight D Δ G ε n Γ (LftSet.filterLe Γ α Α) τ_c τ'_c →
+      SubtypeMTFHeight D Δ G ε n Γ Α τ_f τ'_f →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | resBorrow {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ_p τ'_p τ_f τ'_f} {α α' β β' : Option Lifetime} :
       v₀ = .resBorrow α τ_p β τ_f → v₁ = .resBorrow α' τ'_p β' τ'_f →
       LftLe Γ α α' → LftGe Γ β β' →
-      SubtypeMTFHeight D Δ G n Γ (LftSet.filterLe Γ β Α) τ_p τ'_p →
-      SubtypeMTFHeight D Δ G n Γ ∅ τ'_f τ_f →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      SubtypeMTFHeight D Δ G ε n Γ (LftSet.filterLe Γ β Α) τ_p τ'_p →
+      SubtypeMTFHeight D Δ G ε n Γ ∅ τ'_f τ_f →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | resLoanLeft {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ_p τ_c τ_f e} {α β : Option Lifetime} :
       v₀ = .resLoan α τ_p τ_c β τ_f →
       Compat D τ_p τ_c → Compat D τ_c τ_f →
-      SubtypeMixed D Δ Γ G .circ (LftSet.filterLe Γ α Α) τ_c e → Compat D τ_c e →
-      ForgettableMixed D Δ Γ G .circ ∅ false (.mutBorrow none τ_p e) →
-      SubtypeMTFHeight D Δ G n Γ Α (.mutLoan β τ_f) v₁ →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      SubtypeMixed D Δ Γ G ε (LftSet.filterLe Γ α Α) τ_c e → Compat D τ_c e →
+      ForgettableMixed D Δ Γ G ε ∅ false (.mutBorrow none τ_p e) →
+      SubtypeMTFHeight D Δ G ε n Γ Α (.mutLoan β τ_f) v₁ →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | resBorrowLeft {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ_p τ_f} {α β : Option Lifetime} :
       v₀ = .resBorrow α τ_p β τ_f → LftDead Γ α →
-      SubtypeMTFHeight D Δ G n Γ Α (.mutBorrow β τ_f τ_p) v₁ →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      SubtypeMTFHeight D Δ G ε n Γ Α (.mutBorrow β τ_f τ_p) v₁ →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | resLoanRight {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ_p τ_c τ_f} {α β : Option Lifetime} :
       v₁ = .resLoan α τ_p τ_c β τ_f →
       LftDead Γ α → Compat D τ_p τ_c → Compat D τ_c τ_f →
-      SubtypeMTFHeight D Δ G n Γ Α v₀ (.mutLoan β τ_f) →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      SubtypeMTFHeight D Δ G ε n Γ Α v₀ (.mutLoan β τ_f) →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | resBorrowRight {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ_p τ_f} {α β : Option Lifetime} :
       v₁ = .resBorrow α τ_p β τ_f →
-      SubtypeMTFHeight D Δ G n Γ Α v₀ (.mutBorrow β τ_f τ_p) →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      SubtypeMTFHeight D Δ G ε n Γ Α v₀ (.mutBorrow β τ_f τ_p) →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | shrLoanSubsumed {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ τ'} {α β : Option Lifetime} :
       v₀ = .shrLoan α τ → v₁ = τ' → β ∈ Α → LftLe Γ α β →
-      SubtypeMTFHeight D Δ G n Γ Α τ τ' →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      SubtypeMTFHeight D Δ G ε n Γ Α τ τ' →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | box {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ τ'} :
-      v₀ = .box τ → v₁ = .box τ' → SubtypeMTFHeight D Δ G n Γ Α τ τ' →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      v₀ = .box τ → v₁ = .box τ' → SubtypeMTFHeight D Δ G ε n Γ Α τ τ' →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | tuple {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τs τs'} :
       v₀ = .tuple τs → v₁ = .tuple τs' →
       (hlen : τs.length = τs'.length) →
-      (∀ i (hi : i < τs.length), SubtypeMTFHeight D Δ G n Γ Α τs[i] τs'[i]) →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      (∀ i (hi : i < τs.length), SubtypeMTFHeight D Δ G ε n Γ Α τs[i] τs'[i]) →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | bot {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ τ_b} :
-      v₀ = τ → v₁ = .bot τ_b → ForgettableMixed D Δ Γ G .circ Α false τ → Compat D τ_b τ →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      v₀ = τ → v₁ = .bot τ_b → ForgetEvidence D Δ Γ G ε Α false τ v₁ → Compat D τ_b τ →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | mutLoanDeadLeft {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ τ'} {α : Option Lifetime} :
       v₀ = .mutLoan α τ → v₁ = τ' → LftDead Γ α →
-      SubtypeMTFHeight D Δ G n Γ Α τ τ' →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      SubtypeMTFHeight D Δ G ε n Γ Α τ τ' →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | shrLoanDeadLeft {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ τ'} {α : Option Lifetime} :
       v₀ = .shrLoan α τ → v₁ = τ' → LftDead Γ α →
-      SubtypeMTFHeight D Δ G n Γ Α τ τ' →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      SubtypeMTFHeight D Δ G ε n Γ Α τ τ' →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | mutLoanRight {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ τ'} {α : Option Lifetime} :
       v₀ = τ → v₁ = .mutLoan α τ' →
-      SubtypeMTFHeight D Δ G n (Γ.kill α) Α τ τ' → ForgettableMixed D Δ Γ G .circ Α true τ →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      SubtypeMTFHeight D Δ G ε n (Γ.kill α) Α τ τ' → ForgetEvidence D Δ Γ G ε Α true τ v₁ →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | mutLoanSame {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ τ'} {α : Option Lifetime} :
-      v₀ = τ → v₁ = .mutLoan α τ' → SubtypeMTFHeight D Δ G n Γ Α τ τ' →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      v₀ = τ → v₁ = .mutLoan α τ' → SubtypeMTFHeight D Δ G ε n Γ Α τ τ' →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | shrLoanRight {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ τ τ'} {α : Option Lifetime} :
       v₀ = τ → v₁ = .shrLoan α τ' →
-      SubtypeMTFHeight D Δ G n Γ (insert α Α) τ τ' →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      SubtypeMTFHeight D Δ G ε n Γ (insert α Α) τ τ' →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | adt {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ T T_d τs τs'} {αs αs' : List (Option Lifetime)} :
       v₀ = .adt T (αs.map LftVar.ofOpt) τs → v₁ = .adt T (αs'.map LftVar.ofOpt) τs' → D.HasTypeDecl T T_d →
       (hlenα : αs.length = αs'.length) →
       (∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
-        SubtypeVMTFHeight D Δ G n Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+        SubtypeVMTFHeight D Δ G ε n Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | cons {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ T i τs τs' υs υs'} :
       v₀ = .cons T i τs υs → v₁ = .cons T i τs' υs' →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       (hlenυ : υs.length = υs'.length) →
-      (∀ k (hk : k < υs.length), SubtypeMTFHeight D Δ G n Γ Α υs[k] υs'[k]) →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      (∀ k (hk : k < υs.length), SubtypeMTFHeight D Δ G ε n Γ Α υs[k] υs'[k]) →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | consAdt {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ T T_d i τs τs' υs τf} {αs' : List (Option Lifetime)} :
       v₀ = .cons T i τs υs → v₁ = .adt T (αs'.map LftVar.ofOpt) τs' → D.HasTypeDecl T T_d →
       αs'.length = T_d.lifetimes.length →
@@ -523,16 +665,16 @@ inductive SubtypeMTFHeight (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifet
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       i < T_d.constructors.length → T_d.fieldTypes i αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
-      (∀ k (hk : k < υs.length), SubtypeMTFHeight D Δ G n Γ Α υs[k] τf[k]) →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      (∀ k (hk : k < υs.length), SubtypeMTFHeight D Δ G ε n Γ Α υs[k] τf[k]) →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | adtStruct {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ T T_d τs τs' υs τf} {αs : List (Option Lifetime)} :
       v₀ = .adt T (αs.map LftVar.ofOpt) τs → v₁ = .cons T 0 τs' υs → D.HasTypeDecl T T_d →
       αs.length = T_d.lifetimes.length → T_d.constructors.length = 1 →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       T_d.fieldTypes 0 αs τs = τf → (hlenυ : τf.length = υs.length) →
-      (∀ k (hk : k < τf.length), SubtypeMTFHeight D Δ G n Γ Α τf[k] υs[k]) →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      (∀ k (hk : k < τf.length), SubtypeMTFHeight D Δ G ε n Γ Α τf[k] υs[k]) →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | adtStructAdt {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ T T_d τs τs'} {αs αs' : List (Option Lifetime)} :
       v₀ = .adt T (αs.map LftVar.ofOpt) τs → v₁ = .adt T (αs'.map LftVar.ofOpt) τs' → D.HasTypeDecl T T_d →
       T_d.constructors.length = 1 →
@@ -540,41 +682,54 @@ inductive SubtypeMTFHeight (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifet
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       (∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
-        SubtypeMTFHeight D Δ G n Γ Α (T_d.fieldTypes 0 αs τs)[k]
+        SubtypeMTFHeight D Δ G ε n Γ Α (T_d.fieldTypes 0 αs τs)[k]
           ((T_d.fieldTypes 0 αs' τs')[k]'(by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk))) →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | fnPtr {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ m m' C C' τs τs' τ τ'} :
       v₀ = .fnPtr m C τs τ → v₁ = .fnPtr m' C' τs' τ' →
-      Subtype D Δ.toBC (Γ.toLftCtx.killSet G) ∅ v₀ v₁ →
-      SubtypeMTFHeight D Δ G (n + 1) Γ Α v₀ v₁
+      LLBCA.SubtypeMixed D Δ Γ G ε ∅ v₀ v₁ →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
+  | adtVia {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ T T_d τs τs'} {αs αs' : List (Option Lifetime)} :
+      ε ≠ .circ →
+      SubtypeMTFHeight D Δ G ε n Γ Α v₀ (.adt T (αs.map LftVar.ofOpt) τs) →
+      D.HasTypeDecl T T_d →
+      (hlenα : αs.length = αs'.length) →
+      (∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length),
+        SubtypeVMTFHeight D Δ G ε n Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      SubtypeMTFHeight D Δ G ε n Γ Α (.adt T (αs'.map LftVar.ofOpt) τs') v₁ →
+      SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
 
-inductive SubtypeVMTFHeight (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifetime) :
+inductive SubtypeVMTFHeight (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifetime)
+    (ε : LLBCA.Polarity) :
     Nat → LLBCA.LftCtx → Variance → Value → Value → Prop where
   | covariant {n : Nat} {Γ : LLBCA.LftCtx} {τ τ'} :
-      SubtypeMTFHeight D Δ G n Γ ∅ τ τ' →
-      SubtypeVMTFHeight D Δ G (n + 1) Γ .covariant τ τ'
+      SubtypeMTFHeight D Δ G ε n Γ ∅ τ τ' →
+      SubtypeVMTFHeight D Δ G ε (n + 1) Γ .covariant τ τ'
   | contravariant {n : Nat} {Γ : LLBCA.LftCtx} {τ τ'} :
-      SubtypeMTFHeight D Δ G n Γ ∅ τ' τ →
-      SubtypeVMTFHeight D Δ G (n + 1) Γ .contravariant τ τ'
+      SubtypeMTFHeight D Δ G ε n Γ ∅ τ' τ →
+      SubtypeVMTFHeight D Δ G ε (n + 1) Γ .contravariant τ τ'
   | invariant {n : Nat} {Γ : LLBCA.LftCtx} {τ τ'} :
-      SubtypeMTFHeight D Δ G n Γ ∅ τ τ' → SubtypeMTFHeight D Δ G n Γ ∅ τ' τ →
-      SubtypeVMTFHeight D Δ G (n + 1) Γ .invariant τ τ'
+      SubtypeMTFHeight D Δ G ε n Γ ∅ τ τ' → SubtypeMTFHeight D Δ G ε n Γ ∅ τ' τ →
+      SubtypeVMTFHeight D Δ G ε (n + 1) Γ .invariant τ τ'
 
 end
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.toSubtype {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (h : SubtypeMixedTF D Δ G Γ Α v₀ v₁) : SubtypeMixed D Δ Γ G .circ Α v₀ v₁ := by
-  refine SubtypeMixedTF.rec
-    (motive_1 := fun Γ Α v₀ v₁ _ => SubtypeMixed D Δ Γ G .circ Α v₀ v₁)
-    (motive_2 := fun Γ q τ τ' _ => SubtypeMixedV D Δ Γ G .circ q τ τ')
+/-- **Soundness of the trans-free judgement at every polarity**: `⊢_TF^ε ≤ ⇒ ⊢_G^ε ≤`. -/
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.toSubtype {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ : LLBCA.LftCtx} {Α : LftSet}
+    {v₀ v₁ : Value} (h : SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁) : SubtypeMixed D Δ Γ G ε Α v₀ v₁ := by
+  refine SubtypeMixedTFP.rec
+    (motive_1 := fun Γ Α v₀ v₁ _ => SubtypeMixed D Δ Γ G ε Α v₀ v₁)
+    (motive_2 := fun Γ q τ τ' _ => SubtypeMixedV D Δ Γ G ε q τ τ')
     ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
+    ?adtStructAdt ?fnPtr ?adtVia ?covariant ?contravariant ?invariant h
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ _ _ _ ihp ihc ihf
       exact .resLoan he₀ he₁ hα hβ ihp ihc ihf
@@ -601,7 +756,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.toSubtype {D : DeclCtx} {Δ : LL
   case refl => intro _ _ _ _ he; exact .refl he
   case fnPtr =>
       intros; rename_i he₀ he₁ h
-      exact LLBCA.SubtypeMixed.of_kill_fnPtr he₀ he₁ h.of_empty_alpha
+      exact h.retarget_alpha_pol (LLBCA.AlphaRetargetIn.empty _ _)
   case literalValue => intros; exact .literalValue (by assumption) (by assumption)
   case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
   case symbolicSubtype =>
@@ -636,7 +791,10 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.toSubtype {D : DeclCtx} {Δ : LL
       exact .tuple he₀ he₁ hlen ih
   case bot =>
       intro _ _ _ _ _ _ he₀ he₁ hf hc
-      exact .bot he₀ he₁ hf hc
+      rcases hf with hf | ⟨_, hs, _⟩
+      · exact .bot he₀ he₁ hf hc
+      · subst he₀ he₁
+        exact hs
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih
       exact .mutLoanDeadLeft he₀ he₁ hdead ih
@@ -645,7 +803,10 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.toSubtype {D : DeclCtx} {Δ : LL
       exact .shrLoanDeadLeft he₀ he₁ hdead ih
   case mutLoanRight =>
       intro _ _ _ _ _ _ _ he₀ he₁ _ hf ih
-      exact .mutLoanRight he₀ he₁ ih hf
+      rcases hf with hf | ⟨_, hs, _⟩
+      · exact .mutLoanRight he₀ he₁ ih hf
+      · subst he₀ he₁
+        exact hs
   case mutLoanSame =>
       intro _ _ _ _ _ _ _ he₀ he₁ _ ih
       exact .mutLoanSame he₀ he₁ ih
@@ -666,7 +827,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.toSubtype {D : DeclCtx} {Δ : LL
       exact .adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ ihυ
   case adtStructAdt =>
       intro Γ Α v₀ v₁ T T_d αs αs' τs τs' he₀ he₁ hd hone hlenα hlenα' hlenτ hcompat _ ih
-      have hu : SubtypeMixed D Δ Γ G .circ Α v₀ (.cons T 0 τs (T_d.fieldTypes 0 αs τs)) :=
+      have hu : SubtypeMixed D Δ Γ G ε Α v₀ (.cons T 0 τs (T_d.fieldTypes 0 αs τs)) :=
         .adtStruct he₀ rfl hd hlenα hone rfl (fun _ _ => .refl rfl)
           rfl rfl (fun _ _ => .refl rfl)
       have hn : 0 < T_d.constructors.length := by omega
@@ -674,31 +835,34 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.toSubtype {D : DeclCtx} {Δ : LL
           (T_d.fieldTypes 0 αs' τs').length := by
         simp only [TypeDecl.fieldTypes, List.length_map]
       exact .transRule hu (.consAdt rfl he₁ hd hlenα' hlenτ hcompat hn rfl hlenf ih)
+  case adtVia =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ hd hlenα hα hlenτ _ _ ihl ihτ ihr
+      exact .transRule (.transRule ihl (.adt rfl rfl hd hlenα hlenτ hα ihτ)) ihr
   case covariant => intro _ _ _ _ ih; exact .covariant ih
   case contravariant => intro _ _ _ _ ih; exact .contravariant ih
   case invariant => intro _ _ _ _ _ ih ih'; exact .invariant ih ih'
 
 /-- Trans-free subtyping relates closed values to closed values. -/
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
-    {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeMixedTF D Δ G Γ Α v₀ v₁) : v₀.Closed ↔ v₁.Closed :=
-  h.toSubtype.closed_iff hD
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ : LLBCA.LftCtx}
+    {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁) : v₀.Closed ↔ v₁.Closed :=
+  h.toSubtype.pkill.closed_iff hD
 
-/-- The `SubtypeMixedVTF` companion of `SubtypeMixedTF.toSubtype`. -/
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.toSubtypeV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
-    {q : Variance} {τ τ' : Value} (h : SubtypeMixedVTF D Δ G Γ q τ τ') :
-    SubtypeMixedV D Δ Γ G .circ q τ τ' := by
+/-- The `SubtypeMixedVTF` companion of `SubtypeMixedTFP.toSubtype`. -/
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.toSubtypeV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ : LLBCA.LftCtx}
+    {q : Variance} {τ τ' : Value} (h : SubtypeMixedVTFP D Δ G ε Γ q τ τ') :
+    SubtypeMixedV D Δ Γ G ε q τ τ' := by
   cases h with
   | covariant h => exact .covariant h.toSubtype
   | contravariant h => exact .contravariant h.toSubtype
   | invariant h h' => exact .invariant h.toSubtype h'.toSubtype
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.retarget_alpha {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.retarget_alpha {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ : LLBCA.LftCtx}
     {Α Α' : LftSet} {v₀ v₁ : Value}
-    (h : SubtypeMixedTF D Δ G Γ Α v₀ v₁) (hΑ : AlphaRetarget Γ Α Α') :
-    SubtypeMixedTF D Δ G Γ Α' v₀ v₁ := by
-  refine SubtypeMixedTF.rec
+    (h : SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁) (hΑ : AlphaRetarget Γ Α Α') :
+    SubtypeMixedTFP D Δ G ε Γ Α' v₀ v₁ := by
+  refine SubtypeMixedTFP.rec
     (motive_1 := fun Γ Α v₀ v₁ _ =>
-      ∀ Α' : LftSet, AlphaRetarget Γ Α Α' → SubtypeMixedTF D Δ G Γ Α' v₀ v₁)
+      ∀ Α' : LftSet, AlphaRetarget Γ Α Α' → SubtypeMixedTFP D Δ G ε Γ Α' v₀ v₁)
     (motive_2 := fun _ _ _ _ _ => True)
     ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
@@ -706,7 +870,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.retarget_alpha {D : DeclCtx} {Δ
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h Α' hΑ
+    ?adtStructAdt ?fnPtr ?adtVia ?covariant ?contravariant ?invariant h Α' hΑ
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ hp _ _ _ ihc ihf Α'' hΑ''
       exact .resLoan he₀ he₁ hα hβ hp (ihc _ hΑ''.filterLe) (ihf Α'' hΑ'')
@@ -715,7 +879,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.retarget_alpha {D : DeclCtx} {Δ
       exact .resBorrow he₀ he₁ hα hβ (ihp _ hΑ''.filterLe) hf
   case resLoanLeft =>
       intros; rename_i he hpc hcf hs hce hf _ ih Α'' hΑ''
-      exact .resLoanLeft he hpc hcf (hs.retarget_alpha hΑ''.filterLe) hce hf (ih Α'' hΑ'')
+      exact .resLoanLeft he hpc hcf (hs.retarget_alpha_pol hΑ''.filterLe) hce hf (ih Α'' hΑ'')
   case resBorrowLeft =>
       intros; rename_i he hd _ ih Α'' hΑ''
       exact .resBorrowLeft he hd (ih Α'' hΑ'')
@@ -765,7 +929,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.retarget_alpha {D : DeclCtx} {Δ
       exact .tuple he₀ he₁ hlen (fun i hi => ih i hi Α'' hΑ'')
   case bot =>
       intro _ _ _ _ _ _ he₀ he₁ hf hc _ hΑ''
-      exact .bot he₀ he₁ (hf.change_alpha hΑ''.forgettable) hc
+      exact .bot he₀ he₁ (hf.change_alpha hΑ'') hc
   case mutLoanDeadLeft =>
       intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih Α'' hΑ''
       exact .mutLoanDeadLeft he₀ he₁ hdead (ih Α'' hΑ'')
@@ -774,7 +938,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.retarget_alpha {D : DeclCtx} {Δ
       exact .shrLoanDeadLeft he₀ he₁ hdead (ih Α'' hΑ'')
   case mutLoanRight =>
       intro _ _ _ _ α _ _ he₀ he₁ _ hf ih Α'' hΑ''
-      exact .mutLoanRight he₀ he₁ (ih Α'' (hΑ''.kill α)) hf.change_alpha_inside
+      exact .mutLoanRight he₀ he₁ (ih Α'' (hΑ''.kill α)) (hf.change_alpha hΑ'')
   case mutLoanSame =>
       intro _ _ _ _ _ _ _ he₀ he₁ _ ih Α'' hΑ''
       exact .mutLoanSame he₀ he₁ (ih Α'' hΑ'')
@@ -799,46 +963,49 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.retarget_alpha {D : DeclCtx} {Δ
       intros; rename_i he₀ he₁ hd hone hlenα hlenα' hlenτ hcompat _ ih Α'' hΑ''
       exact .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hcompat
         (fun k hk => ih k hk Α'' hΑ'')
+  case adtVia =>
+      intro _ _ _ _ _ _ _ _ _ _ hne _ hd hlenα hα hlenτ hτ _ ihl _ ihr Α'' hΑ''
+      exact .adtVia hne (ihl Α'' hΑ'') hd hlenα hα hlenτ hτ (ihr Α'' hΑ'')
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
 
 /-- **Weakening in `Α`.** -/
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.mono_alpha {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.mono_alpha {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ : LLBCA.LftCtx}
     {Α Α' : LftSet} {v₀ v₁ : Value}
-    (h : SubtypeMixedTF D Δ G Γ Α v₀ v₁) (hsub : Α ⊆ Α') :
-    SubtypeMixedTF D Δ G Γ Α' v₀ v₁ :=
+    (h : SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁) (hsub : Α ⊆ Α') :
+    SubtypeMixedTFP D Δ G ε Γ Α' v₀ v₁ :=
   h.retarget_alpha (AlphaRetarget.of_subset hsub)
 
 /-- A derivation with no enclosing shared loan is a derivation at any `Α`. -/
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.of_empty_alpha {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
-    {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeMixedTF D Δ G Γ ∅ v₀ v₁) :
-    SubtypeMixedTF D Δ G Γ Α v₀ v₁ :=
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.of_empty_alpha {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ : LLBCA.LftCtx}
+    {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeMixedTFP D Δ G ε Γ ∅ v₀ v₁) :
+    SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁ :=
   h.mono_alpha (Finset.empty_subset Α)
 
 /-- Moving the innermost element of the index up the lifetime order. -/
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.relax_insert {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {Α : LftSet}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.relax_insert {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ : LLBCA.LftCtx} {Α : LftSet}
     {β β' : Option Lifetime} {v₀ v₁ : Value}
-    (h : SubtypeMixedTF D Δ G Γ (insert β Α) v₀ v₁) (hle : LftLe Γ β β') :
-    SubtypeMixedTF D Δ G Γ (insert β' Α) v₀ v₁ :=
+    (h : SubtypeMixedTFP D Δ G ε Γ (insert β Α) v₀ v₁) (hle : LftLe Γ β β') :
+    SubtypeMixedTFP D Δ G ε Γ (insert β' Α) v₀ v₁ :=
   h.retarget_alpha (AlphaRetarget.same.insert_le hle)
 
 /-! ### Weakening — index-free mirror of `Subtype.mono` -/
 
 /-- Trans-free subtyping is preserved by context weakening. -/
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.mono {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ Γ' : LLBCA.LftCtx} {Α : LftSet}
-    {v₀ v₁ : Value} (hΓΓ' : MLe G Γ Γ') (h : SubtypeMixedTF D Δ G Γ Α v₀ v₁) :
-    SubtypeMixedTF D Δ G Γ' Α v₀ v₁ := by
-  refine SubtypeMixedTF.rec
-    (motive_1 := fun Γ Α v₀ v₁ _ => ∀ Γ', MLe G Γ Γ' → SubtypeMixedTF D Δ G Γ' Α v₀ v₁)
-    (motive_2 := fun Γ q τ τ' _ => ∀ Γ', MLe G Γ Γ' → SubtypeMixedVTF D Δ G Γ' q τ τ')
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.mono {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ Γ' : LLBCA.LftCtx} {Α : LftSet}
+    {v₀ v₁ : Value} (hΓΓ' : MLe G Γ Γ') (h : SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁) :
+    SubtypeMixedTFP D Δ G ε Γ' Α v₀ v₁ := by
+  refine SubtypeMixedTFP.rec
+    (motive_1 := fun Γ Α v₀ v₁ _ => ∀ Γ', MLe G Γ Γ' → SubtypeMixedTFP D Δ G ε Γ' Α v₀ v₁)
+    (motive_2 := fun Γ q τ τ' _ => ∀ Γ', MLe G Γ Γ' → SubtypeMixedVTFP D Δ G ε Γ' q τ τ')
     ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h Γ' hΓΓ'
+    ?adtStructAdt ?fnPtr ?adtVia ?covariant ?contravariant ?invariant h Γ' hΓΓ'
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ _ _ _ ihp ihc ihf _ hΓ
       exact .resLoan he₀ he₁ (hΓ.lftLe hα) (hΓ.lftLe hβ) (ihp _ hΓ)
@@ -852,7 +1019,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.mono {D : DeclCtx} {Δ : LLBCA.T
   case resLoanLeft =>
       intros; rename_i he hpc hcf hs hce hf _ ih _ hΓ
       exact .resLoanLeft he hpc hcf
-        ((hs.monoM hΓ).retarget_alpha (AlphaRetarget.of_mem_or_dead (LftSet.filterLe_ctxLe hΓ.1)))
+        ((hs.monoM hΓ).retarget_alpha_pol (AlphaRetarget.of_mem_or_dead (LftSet.filterLe_ctxLe hΓ.1)))
         hce (hf.monoM hΓ) (ih _ hΓ)
   case resBorrowLeft =>
       intros; rename_i he hd _ ih _ hΓ
@@ -866,7 +1033,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.mono {D : DeclCtx} {Δ : LLBCA.T
   case refl => intro _ _ _ _ he₀ _ _; exact .refl he₀
   case fnPtr =>
       intros; rename_i he₀ he₁ h Γ' hΓ
-      exact .fnPtr he₀ he₁ (h.mono hΓ.2)
+      exact .fnPtr he₀ he₁ (h.monoM hΓ)
   case literalValue => intros; exact .literalValue (by assumption) (by assumption)
   case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
   case symbolicSubtype =>
@@ -937,35 +1104,39 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.mono {D : DeclCtx} {Δ : LLBCA.T
       intros; rename_i he₀ he₁ hd hone hlenα hlenα' hlenτ hcompat _ ih _ hΓ
       exact .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hcompat
         (fun k hk => ih k hk _ hΓ)
+  case adtVia =>
+      intro _ _ _ _ _ _ _ _ _ _ hne _ hd hlenα hα hlenτ _ _ ihl ih ihr _ hΓ
+      exact .adtVia hne (ihl _ hΓ) hd hlenα (fun i hi => LftComp.mono hΓ.1 (hα i hi))
+        hlenτ (fun j hj => ih j hj _ hΓ) (ihr _ hΓ)
   case covariant => intro _ _ _ _ ih _ hΓ; exact .covariant (ih _ hΓ)
   case contravariant => intro _ _ _ _ ih _ hΓ; exact .contravariant (ih _ hΓ)
   case invariant =>
       intro _ _ _ _ _ ih ih' _ hΓ; exact .invariant (ih _ hΓ) (ih' _ hΓ)
 
-/-- The `SubtypeMixedVTF` companion of `SubtypeMixedTF.mono`. -/
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.mono {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ Γ' : LLBCA.LftCtx}
+/-- The `SubtypeMixedVTF` companion of `SubtypeMixedTFP.mono`. -/
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.mono {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ Γ' : LLBCA.LftCtx}
     {q : Variance} {τ τ' : Value} (hΓΓ' : MLe G Γ Γ')
-    (h : SubtypeMixedVTF D Δ G Γ q τ τ') : SubtypeMixedVTF D Δ G Γ' q τ τ' := by
+    (h : SubtypeMixedVTFP D Δ G ε Γ q τ τ') : SubtypeMixedVTFP D Δ G ε Γ' q τ τ' := by
   cases h with
-  | covariant h => exact .covariant (h.mono hΓΓ')
-  | contravariant h => exact .contravariant (h.mono hΓΓ')
-  | invariant h h' => exact .invariant (h.mono hΓΓ') (h'.mono hΓΓ')
+  | covariant h => exact .covariant (SubtypeMixedTFP.mono hΓΓ' h)
+  | contravariant h => exact .contravariant (SubtypeMixedTFP.mono hΓΓ' h)
+  | invariant h h' => exact .invariant (SubtypeMixedTFP.mono hΓΓ' h) (SubtypeMixedTFP.mono hΓΓ' h')
 
 /-! ### Compatibility and well-formedness, routed through soundness -/
 
-private theorem SubtypeMTFHeight.erase {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
+private theorem SubtypeMTFHeight.erase {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {n : Nat} {Γ : LLBCA.LftCtx} {Α : LftSet} {v w : Value}
-    (h : SubtypeMTFHeight D Δ G n Γ Α v w) : SubtypeMixedTF D Δ G Γ Α v w := by
+    (h : SubtypeMTFHeight D Δ G ε n Γ Α v w) : SubtypeMixedTFP D Δ G ε Γ Α v w := by
   refine SubtypeMTFHeight.rec
-    (motive_1 := fun _ Γ Α v w _ => SubtypeMixedTF D Δ G Γ Α v w)
-    (motive_2 := fun _ Γ p v w _ => SubtypeMixedVTF D Δ G Γ p v w)
+    (motive_1 := fun _ Γ Α v w _ => SubtypeMixedTFP D Δ G ε Γ Α v w)
+    (motive_2 := fun _ Γ p v w _ => SubtypeMixedVTFP D Δ G ε Γ p v w)
     ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
+    ?adtStructAdt ?fnPtr ?adtVia ?covariant ?contravariant ?invariant h
   case resLoan =>
     intros; rename_i he₀ he₁ hα hβ _ _ _ ihp ihc ihf
     exact .resLoan he₀ he₁ hα hβ ihp ihc ihf
@@ -1047,42 +1218,45 @@ private theorem SubtypeMTFHeight.erase {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : 
   case adtStructAdt =>
     intros; rename_i he₀ he₁ hd hone hnα hnα' hnτ hc _ ih
     exact .adtStructAdt he₀ he₁ hd hone hnα hnα' hnτ hc ih
+  case adtVia =>
+    intros; rename_i hne _ hd hnα hl hnτ _ _ ihl ih ihr
+    exact .adtVia hne ihl hd hnα hl hnτ ih ihr
   case covariant => intros; rename_i _ ih; exact .covariant ih
   case contravariant => intros; rename_i _ ih; exact .contravariant ih
   case invariant => intros; rename_i _ _ ih ih'; exact .invariant ih ih'
 
-private theorem SubtypeMTFHeight.pos {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
+private theorem SubtypeMTFHeight.pos {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {n : Nat} {Γ : LLBCA.LftCtx} {Α : LftSet} {v w : Value}
-    (h : SubtypeMTFHeight D Δ G n Γ Α v w) : 0 < n := by
+    (h : SubtypeMTFHeight D Δ G ε n Γ Α v w) : 0 < n := by
   cases n with
   | zero => cases h
   | succ n => exact Nat.zero_lt_succ n
 
-private theorem SubtypeVMTFHeight.pos {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
+private theorem SubtypeVMTFHeight.pos {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {n : Nat} {Γ : LLBCA.LftCtx} {p : Variance} {v w : Value}
-    (h : SubtypeVMTFHeight D Δ G n Γ p v w) : 0 < n := by
+    (h : SubtypeVMTFHeight D Δ G ε n Γ p v w) : 0 < n := by
   cases n with
   | zero => cases h
   | succ n => exact Nat.zero_lt_succ n
 
-private theorem SubtypeMTFHeight.transport {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
+private theorem SubtypeMTFHeight.transport {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {n : Nat} {Γ : LLBCA.LftCtx} {Α : LftSet} {v w : Value}
-    (h : SubtypeMTFHeight D Δ G n Γ Α v w) :
+    (h : SubtypeMTFHeight D Δ G ε n Γ Α v w) :
     ∀ {m Γ' Α'}, n ≤ m → MLe G Γ Γ' → AlphaRetarget Γ' Α Α' →
-      SubtypeMTFHeight D Δ G m Γ' Α' v w := by
+      SubtypeMTFHeight D Δ G ε m Γ' Α' v w := by
   refine SubtypeMTFHeight.rec
     (motive_1 := fun n Γ Α v w _ =>
       ∀ {m Γ' Α'}, n ≤ m → MLe G Γ Γ' → AlphaRetarget Γ' Α Α' →
-        SubtypeMTFHeight D Δ G m Γ' Α' v w)
+        SubtypeMTFHeight D Δ G ε m Γ' Α' v w)
     (motive_2 := fun n Γ p v w _ =>
-      ∀ {m Γ'}, n ≤ m → MLe G Γ Γ' → SubtypeVMTFHeight D Δ G m Γ' p v w)
+      ∀ {m Γ'}, n ≤ m → MLe G Γ Γ' → SubtypeVMTFHeight D Δ G ε m Γ' p v w)
     ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
+    ?adtStructAdt ?fnPtr ?adtVia ?covariant ?contravariant ?invariant h
   case resLoan =>
     intros; rename_i he₀ he₁ hα hβ _ _ _ ihp ihc ihf m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
@@ -1099,7 +1273,7 @@ private theorem SubtypeMTFHeight.transport {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {
     intros; rename_i he hpc hcf hs hce hf _ ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
     exact .resLoanLeft he hpc hcf
-      ((hs.monoM hΓ).retarget_alpha (AlphaRetarget.filterLe_ctxLe hΓ.1 hΑ)) hce
+      ((hs.monoM hΓ).retarget_alpha_pol (AlphaRetarget.filterLe_ctxLe hΓ.1 hΑ)) hce
       (hf.monoM hΓ) (ih (by omega) hΓ hΑ)
   case resBorrowLeft =>
     intros; rename_i he hd _ ih m Γ' Α' hn hΓ hΑ
@@ -1124,7 +1298,7 @@ private theorem SubtypeMTFHeight.transport {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {
   case fnPtr =>
     intros; rename_i he₀ he₁ h m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
-    exact .fnPtr he₀ he₁ (h.mono hΓ.2)
+    exact .fnPtr he₀ he₁ (h.monoM hΓ)
   case symbolicElim =>
     intros; rename_i he₀ he₁ m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
@@ -1179,7 +1353,7 @@ private theorem SubtypeMTFHeight.transport {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {
   case bot =>
     intros; rename_i he₀ he₁ hf hc m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
-    exact .bot he₀ he₁ ((hf.monoM hΓ).change_alpha hΑ.forgettable) hc
+    exact .bot he₀ he₁ ((hf.monoM hΓ).change_alpha hΑ) hc
   case mutLoanDeadLeft =>
     intros; rename_i he₀ he₁ hd _ ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
@@ -1192,7 +1366,7 @@ private theorem SubtypeMTFHeight.transport {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {
     intros; rename_i he₀ he₁ _ hf ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
     exact .mutLoanRight he₀ he₁ (ih (by omega) (hΓ.kill _) (hΑ.kill _))
-      (hf.monoM hΓ).change_alpha_inside
+      ((hf.monoM hΓ).change_alpha hΑ)
   case mutLoanSame =>
     intros; rename_i he₀ he₁ _ ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
@@ -1224,6 +1398,11 @@ private theorem SubtypeMTFHeight.transport {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
     exact .adtStructAdt he₀ he₁ hd hone hnα hnα' hnτ hc
       (fun k hk => ih k hk (by omega) hΓ hΑ)
+  case adtVia =>
+    intros; rename_i hne _ hd hnα hl hnτ _ _ ihl ih ihr m Γ' Α' hn hΓ hΑ
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
+    exact .adtVia hne (ihl (by omega) hΓ hΑ) hd hnα (fun i hi => LftComp.mono hΓ.1 (hl i hi))
+      hnτ (fun j hj => ih j hj (by omega) hΓ) (ihr (by omega) hΓ hΑ)
   case covariant =>
     intros; rename_i _ ih m Γ' hn hΓ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
@@ -1238,22 +1417,22 @@ private theorem SubtypeMTFHeight.transport {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {
     exact .invariant (ih (by omega) hΓ AlphaRetarget.empty)
       (ih' (by omega) hΓ AlphaRetarget.empty)
 
-private theorem SubtypeMTFHeight.retarget {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
+private theorem SubtypeMTFHeight.retarget {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {n : Nat} {Γ : LLBCA.LftCtx} {Α Α' : LftSet} {v w : Value}
-    (h : SubtypeMTFHeight D Δ G n Γ Α v w) (hΑ : AlphaRetarget Γ Α Α') :
-    SubtypeMTFHeight D Δ G n Γ Α' v w :=
+    (h : SubtypeMTFHeight D Δ G ε n Γ Α v w) (hΑ : AlphaRetarget Γ Α Α') :
+    SubtypeMTFHeight D Δ G ε n Γ Α' v w :=
   h.transport (Nat.le_refl n) (MLe.refl Γ) hΑ
 
-private theorem SubtypeMTFHeight.widen {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
+private theorem SubtypeMTFHeight.widen {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {n m : Nat} {Γ : LLBCA.LftCtx} {Α : LftSet} {v w : Value}
-    (h : SubtypeMTFHeight D Δ G n Γ Α v w) (hn : n ≤ m) :
-    SubtypeMTFHeight D Δ G m Γ Α v w :=
+    (h : SubtypeMTFHeight D Δ G ε n Γ Α v w) (hn : n ≤ m) :
+    SubtypeMTFHeight D Δ G ε m Γ Α v w :=
   h.transport hn (MLe.refl Γ) AlphaRetarget.same
 
-private theorem SubtypeVMTFHeight.widen {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
+private theorem SubtypeVMTFHeight.widen {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {n m : Nat} {Γ : LLBCA.LftCtx} {p : Variance} {v w : Value}
-    (h : SubtypeVMTFHeight D Δ G n Γ p v w) (hn : n ≤ m) :
-    SubtypeVMTFHeight D Δ G m Γ p v w := by
+    (h : SubtypeVMTFHeight D Δ G ε n Γ p v w) (hn : n ≤ m) :
+    SubtypeVMTFHeight D Δ G ε m Γ p v w := by
   have hm : m ≠ 0 := by have := h.pos; omega
   obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hm
   cases h with
@@ -1262,19 +1441,19 @@ private theorem SubtypeVMTFHeight.widen {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G :
   | invariant h h' => exact .invariant (h.widen (by omega)) (h'.widen (by omega))
 
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.hasHeight {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
-    {Γ : LLBCA.LftCtx} {Α : LftSet} {v w : Value} (h : SubtypeMixedTF D Δ G Γ Α v w) :
-    ∃ n, SubtypeMTFHeight D Δ G n Γ Α v w := by
-  refine SubtypeMixedTF.rec
-    (motive_1 := fun Γ Α v w _ => ∃ n, SubtypeMTFHeight D Δ G n Γ Α v w)
-    (motive_2 := fun Γ p v w _ => ∃ n, SubtypeVMTFHeight D Δ G n Γ p v w)
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.hasHeight {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
+    {Γ : LLBCA.LftCtx} {Α : LftSet} {v w : Value} (h : SubtypeMixedTFP D Δ G ε Γ Α v w) :
+    ∃ n, SubtypeMTFHeight D Δ G ε n Γ Α v w := by
+  refine SubtypeMixedTFP.rec
+    (motive_1 := fun Γ Α v w _ => ∃ n, SubtypeMTFHeight D Δ G ε n Γ Α v w)
+    (motive_2 := fun Γ p v w _ => ∃ n, SubtypeVMTFHeight D Δ G ε n Γ p v w)
     ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
+    ?adtStructAdt ?fnPtr ?adtVia ?covariant ?contravariant ?invariant h
   case resLoan =>
     intros; rename_i he₀ he₁ hα hβ _ _ _ ihp ihc ihf
     obtain ⟨np, hp⟩ := ihp
@@ -1400,6 +1579,14 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.hasHeight {D : DeclCtx} {Δ : LL
     obtain ⟨n, hs⟩ := finiteUniformBound
       (fun _ _ _ hnm h => h.widen hnm) (fun i => ih i.val i.isLt)
     exact ⟨n + 1, .adtStructAdt he₀ he₁ hd hone hnα hnα' hnτ hc (fun k hk => hs ⟨k, hk⟩)⟩
+  case adtVia =>
+    intros; rename_i hne _ hd hnα hl hnτ _ _ ihl ih ihr
+    obtain ⟨n, hs⟩ := finiteUniformBound
+      (fun _ _ _ hnm h => h.widen hnm) (fun i => ih i.val i.isLt)
+    obtain ⟨nl, hl'⟩ := ihl
+    obtain ⟨nr, hr'⟩ := ihr
+    exact ⟨max n (max nl nr) + 1, .adtVia hne (hl'.widen (by omega)) hd hnα hl hnτ
+      (fun j hj => (hs ⟨j, hj⟩).widen (by omega)) (hr'.widen (by omega))⟩
   case covariant =>
     intros; rename_i _ ih
     obtain ⟨n, h⟩ := ih
@@ -1416,23 +1603,23 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.hasHeight {D : DeclCtx} {Δ : LL
       (h.widen (Nat.le_max_left _ _)) (h'.widen (Nat.le_max_right _ _))⟩
 
 /-- Trans-free subtyping implies compatibility (source well formed). -/
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.toCompat {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
-    {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeMixedTF D Δ G Γ Α v₀ v₁)
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.toCompat {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
+    {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁)
     (h₀ : v₀.WellFormedL D Δ.toBC) (hc : v₀.Closed := by lcv_close) : Compat D v₀ v₁ :=
-  h.toSubtype.toCompatRec hD h₀ hc
+  h.toSubtype.pkill.toCompatRec hD h₀ hc
 
-/-- `SubtypeMixedTF.toCompat` read from the target. -/
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.toCompat_target {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
-    {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeMixedTF D Δ G Γ Α v₀ v₁)
+/-- `SubtypeMixedTFP.toCompat` read from the target. -/
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.toCompat_target {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
+    {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁)
     (h₁ : v₁.WellFormedL D Δ.toBC) (hc : v₁.Closed := by lcv_close) : Compat D v₀ v₁ :=
-  h.toSubtype.toCompatRec_target hD h₁ hc
+  h.toSubtype.pkill.toCompatRec_target hD h₁ hc
 
 /-- Trans-free subtyping preserves recursive well-formedness. -/
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.wellFormedL_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
-    {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeMixedTF D Δ G Γ Α v₀ v₁)
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.wellFormedL_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
+    {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁)
     (hc : v₀.Closed := by lcv_close) :
     v₀.WellFormedL D Δ.toBC ↔ v₁.WellFormedL D Δ.toBC :=
-  h.toSubtype.wellFormedL_iff hD hc
+  h.toSubtype.pkill.wellFormedL_iff hD hc
 
 /-! ### The composition package carried at variance-indexed premises
 
@@ -1447,22 +1634,22 @@ composes. -/
     a derivation at `∅` imposes no constraint on the ambient index, since
     `AlphaRetarget Γ ∅ Α` holds for every `Α`. `SubstHdrTF` needs that
     generality. -/
-def _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.Comp (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifetime) (Γ : LLBCA.LftCtx) (q : Variance)
+def _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.Comp (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifetime) (Γ : LLBCA.LftCtx) (q : Variance)
     (a b : Value) : Prop :=
   (Variance.covariant ≤ q → ∀ {Γ' : LLBCA.LftCtx} {Α : LftSet} {z : Value}, MLe G Γ Γ' →
-      a.Closed → z.Closed → SubtypeMixedTF D Δ G Γ' Α b z → SubtypeMixedTF D Δ G Γ' Α a z) ∧
+      a.Closed → z.Closed → SubtypeMixedTFP D Δ G .circ Γ' Α b z → SubtypeMixedTFP D Δ G .circ Γ' Α a z) ∧
   (Variance.covariant ≤ q → ∀ {Γ' : LLBCA.LftCtx} {Α : LftSet} {w : Value}, MLe G Γ Γ' →
-      w.Closed → b.Closed → SubtypeMixedTF D Δ G Γ' Α w a → SubtypeMixedTF D Δ G Γ' Α w b) ∧
+      w.Closed → b.Closed → SubtypeMixedTFP D Δ G .circ Γ' Α w a → SubtypeMixedTFP D Δ G .circ Γ' Α w b) ∧
   (Variance.contravariant ≤ q → ∀ {Γ' : LLBCA.LftCtx} {Α : LftSet} {z : Value}, MLe G Γ Γ' →
-      b.Closed → z.Closed → SubtypeMixedTF D Δ G Γ' Α a z → SubtypeMixedTF D Δ G Γ' Α b z) ∧
+      b.Closed → z.Closed → SubtypeMixedTFP D Δ G .circ Γ' Α a z → SubtypeMixedTFP D Δ G .circ Γ' Α b z) ∧
   (Variance.contravariant ≤ q → ∀ {Γ' : LLBCA.LftCtx} {Α : LftSet} {w : Value}, MLe G Γ Γ' →
-      w.Closed → a.Closed → SubtypeMixedTF D Δ G Γ' Α w b → SubtypeMixedTF D Δ G Γ' Α w a)
+      w.Closed → a.Closed → SubtypeMixedTFP D Δ G .circ Γ' Α w b → SubtypeMixedTFP D Δ G .circ Γ' Α w a)
 
 /-- Compose the package on the left of a variance-indexed partner. -/
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.Comp.compL {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ Γ' : LLBCA.LftCtx}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.Comp.compL {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ Γ' : LLBCA.LftCtx}
     {q : Variance} {a b c : Value}
-    (h : SubtypeMixedVTF.Comp D Δ G Γ q a b) (hΓ : MLe G Γ Γ') (ha : a.Closed) (hc : c.Closed)
-    (g : SubtypeMixedVTF D Δ G Γ' q b c) : SubtypeMixedVTF D Δ G Γ' q a c := by
+    (h : SubtypeMixedVTFP.Comp D Δ G Γ q a b) (hΓ : MLe G Γ Γ') (ha : a.Closed) (hc : c.Closed)
+    (g : SubtypeMixedVTFP D Δ G .circ Γ' q b c) : SubtypeMixedVTFP D Δ G .circ Γ' q a c := by
   cases g with
   | covariant g => exact .covariant (h.1 Variance.le_refl hΓ ha hc g)
   | contravariant g => exact .contravariant (h.2.2.2 Variance.le_refl hΓ hc ha g)
@@ -1471,10 +1658,10 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.Comp.compL {D : DeclCtx} {Δ : 
         (h.2.2.2 Variance.le_invariant hΓ hc ha g')
 
 /-- Compose the package on the right of a variance-indexed partner. -/
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.Comp.compR {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ Γ' : LLBCA.LftCtx}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.Comp.compR {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ Γ' : LLBCA.LftCtx}
     {q : Variance} {a b c : Value}
-    (h : SubtypeMixedVTF.Comp D Δ G Γ q a b) (hΓ : MLe G Γ Γ') (hb : b.Closed) (hc : c.Closed)
-    (g : SubtypeMixedVTF D Δ G Γ' q c a) : SubtypeMixedVTF D Δ G Γ' q c b := by
+    (h : SubtypeMixedVTFP.Comp D Δ G Γ q a b) (hΓ : MLe G Γ Γ') (hb : b.Closed) (hc : c.Closed)
+    (g : SubtypeMixedVTFP D Δ G .circ Γ' q c a) : SubtypeMixedVTFP D Δ G .circ Γ' q c b := by
   cases g with
   | covariant g => exact .covariant (h.2.1 Variance.le_refl hΓ hc hb g)
   | contravariant g => exact .contravariant (h.2.2.1 Variance.le_refl hΓ hb hc g)
@@ -1488,9 +1675,9 @@ Trans-free mirrors of the `SubtypeV.*` congruence combinators in
 `BC/Proofs/Variance.lean`. These are the building blocks of the trans-free
 declared-field-type transport `WfVariance.substDeclTF` below. -/
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.of_le {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.of_le {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {p q : Variance} {τ τ' : Value}
-    (hpq : p ≤ q) (h : SubtypeMixedVTF D Δ G Γ q τ τ') : SubtypeMixedVTF D Δ G Γ p τ τ' := by
+    (hpq : p ≤ q) (h : SubtypeMixedVTFP D Δ G .circ Γ q τ τ') : SubtypeMixedVTFP D Δ G .circ Γ p τ τ' := by
   rcases Variance.le_elim hpq with rfl | rfl
   · cases h with
     | invariant h₀ h₁ =>
@@ -1500,59 +1687,59 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.of_le {D : DeclCtx} {Δ : LLBCA
         · exact .invariant h₀ h₁
   · exact h
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.of_reverse {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.of_reverse {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {p : Variance} {τ τ' : Value}
-    (h : SubtypeMixedVTF D Δ G Γ p.reverse τ τ') : SubtypeMixedVTF D Δ G Γ p τ' τ := by
+    (h : SubtypeMixedVTFP D Δ G .circ Γ p.reverse τ τ') : SubtypeMixedVTFP D Δ G .circ Γ p τ' τ := by
   cases p
   · cases h with | contravariant h₀ => exact .covariant h₀
   · cases h with | covariant h₀ => exact .contravariant h₀
   · cases h with | invariant h₀ h₁ => exact .invariant h₁ h₀
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.out_cov {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {τ τ' : Value}
-    (h : SubtypeMixedVTF D Δ G Γ .covariant τ τ') : SubtypeMixedTF D Δ G Γ ∅ τ τ' := by
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.out_cov {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {τ τ' : Value}
+    (h : SubtypeMixedVTFP D Δ G .circ Γ .covariant τ τ') : SubtypeMixedTFP D Δ G .circ Γ ∅ τ τ' := by
   cases h with | covariant h₀ => exact h₀
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.out_contra {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {τ τ' : Value}
-    (h : SubtypeMixedVTF D Δ G Γ .contravariant τ τ') : SubtypeMixedTF D Δ G Γ ∅ τ' τ := by
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.out_contra {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {τ τ' : Value}
+    (h : SubtypeMixedVTFP D Δ G .circ Γ .contravariant τ τ') : SubtypeMixedTFP D Δ G .circ Γ ∅ τ' τ := by
   cases h with | contravariant h₀ => exact h₀
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.out_inv {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {τ τ' : Value}
-    (h : SubtypeMixedVTF D Δ G Γ .invariant τ τ') :
-    SubtypeMixedTF D Δ G Γ ∅ τ τ' ∧ SubtypeMixedTF D Δ G Γ ∅ τ' τ := by
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.out_inv {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {τ τ' : Value}
+    (h : SubtypeMixedVTFP D Δ G .circ Γ .invariant τ τ') :
+    SubtypeMixedTFP D Δ G .circ Γ ∅ τ τ' ∧ SubtypeMixedTFP D Δ G .circ Γ ∅ τ' τ := by
   cases h with | invariant h₀ h₁ => exact ⟨h₀, h₁⟩
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.of_both {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.of_both {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {p : Variance} {τ τ' : Value}
-    (h : SubtypeMixedTF D Δ G Γ ∅ τ τ') (h' : SubtypeMixedTF D Δ G Γ ∅ τ' τ) :
-    SubtypeMixedVTF D Δ G Γ p τ τ' := by
+    (h : SubtypeMixedTFP D Δ G .circ Γ ∅ τ τ') (h' : SubtypeMixedTFP D Δ G .circ Γ ∅ τ' τ) :
+    SubtypeMixedVTFP D Δ G .circ Γ p τ τ' := by
   cases p
   · exact .covariant h
   · exact .contravariant h'
   · exact .invariant h h'
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.refl_self {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
-    {τ : Value} : SubtypeMixedVTF D Δ G Γ p τ τ :=
-  SubtypeMixedVTF.of_both (.refl rfl) (.refl rfl)
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.refl_self {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
+    {τ : Value} : SubtypeMixedVTFP D Δ G .circ Γ p τ τ :=
+  SubtypeMixedVTFP.of_both (.refl rfl) (.refl rfl)
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.botV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.botV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
     {a b : Value} (hc : Compat D a b) :
-    SubtypeMixedVTF D Δ G Γ p (.bot a) (.bot b) :=
-  SubtypeMixedVTF.of_both
-    (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl hc)))
-    (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl (Compat.symm hc))))
+    SubtypeMixedVTFP D Δ G .circ Γ p (.bot a) (.bot b) :=
+  SubtypeMixedVTFP.of_both
+    (.bot rfl rfl (Or.inl (.bot rfl)) (Compat.symm (Compat.bot rfl hc)))
+    (.bot rfl rfl (Or.inl (.bot rfl)) (Compat.symm (Compat.bot rfl (Compat.symm hc))))
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.boxV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
-    {τ τ' : Value} (h : SubtypeMixedVTF D Δ G Γ p τ τ') :
-    SubtypeMixedVTF D Δ G Γ p (.box τ) (.box τ') := by
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.boxV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
+    {τ τ' : Value} (h : SubtypeMixedVTFP D Δ G .circ Γ p τ τ') :
+    SubtypeMixedVTFP D Δ G .circ Γ p (.box τ) (.box τ') := by
   cases p
   · exact .covariant (.box rfl rfl h.out_cov)
   · exact .contravariant (.box rfl rfl h.out_contra)
   · exact .invariant (.box rfl rfl h.out_inv.1) (.box rfl rfl h.out_inv.2)
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.tupleV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.tupleV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
     {τs τs' : List Value} (hlen : τs.length = τs'.length)
-    (h : ∀ i (hi : i < τs.length), SubtypeMixedVTF D Δ G Γ p τs[i] τs'[i]) :
-    SubtypeMixedVTF D Δ G Γ p (.tuple τs) (.tuple τs') := by
+    (h : ∀ i (hi : i < τs.length), SubtypeMixedVTFP D Δ G .circ Γ p τs[i] τs'[i]) :
+    SubtypeMixedVTFP D Δ G .circ Γ p (.tuple τs) (.tuple τs') := by
   cases p
   · exact .covariant (.tuple rfl rfl hlen fun i hi => (h i hi).out_cov)
   · exact .contravariant
@@ -1560,12 +1747,12 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.tupleV {D : DeclCtx} {Δ : LLBC
   · exact .invariant (.tuple rfl rfl hlen fun i hi => (h i hi).out_inv.1)
       (.tuple rfl rfl hlen.symm fun i hi => (h i (by omega)).out_inv.2)
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.mutBorrowV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.mutBorrowV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
     {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value}
     (hlft : LftComp Γ p α β)
-    (hp : SubtypeMixedVTF D Δ G Γ p.reverse τ_p τ'_p)
-    (hc : SubtypeMixedVTF D Δ G Γ p τ_c τ'_c) :
-    SubtypeMixedVTF D Δ G Γ p (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) := by
+    (hp : SubtypeMixedVTFP D Δ G .circ Γ p.reverse τ_p τ'_p)
+    (hc : SubtypeMixedVTFP D Δ G .circ Γ p τ_c τ'_c) :
+    SubtypeMixedVTFP D Δ G .circ Γ p (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) := by
   cases p
   · exact .covariant (.mutBorrow rfl rfl hlft hp.out_contra hc.out_cov.of_empty_alpha)
   · exact .contravariant (.mutBorrow rfl rfl hlft hp.out_cov hc.out_contra.of_empty_alpha)
@@ -1573,12 +1760,12 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.mutBorrowV {D : DeclCtx} {Δ : 
       (.mutBorrow rfl rfl hlft.2 hp.out_inv.2 hc.out_inv.1.of_empty_alpha)
       (.mutBorrow rfl rfl hlft.1 hp.out_inv.1 hc.out_inv.2.of_empty_alpha)
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.resLoanV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.resLoanV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value}
     (hα : LftComp Γ p α α') (hβ : LftComp Γ p.reverse β β')
-    (hp : SubtypeMixedVTF D Δ G Γ p.reverse τ_p τ'_p)
-    (hc : SubtypeMixedVTF D Δ G Γ p τ_c τ'_c) (hf : SubtypeMixedVTF D Δ G Γ p τ_f τ'_f) :
-    SubtypeMixedVTF D Δ G Γ p (.resLoan α τ_p τ_c β τ_f) (.resLoan α' τ'_p τ'_c β' τ'_f) := by
+    (hp : SubtypeMixedVTFP D Δ G .circ Γ p.reverse τ_p τ'_p)
+    (hc : SubtypeMixedVTFP D Δ G .circ Γ p τ_c τ'_c) (hf : SubtypeMixedVTFP D Δ G .circ Γ p τ_f τ'_f) :
+    SubtypeMixedVTFP D Δ G .circ Γ p (.resLoan α τ_p τ_c β τ_f) (.resLoan α' τ'_p τ'_c β' τ'_f) := by
   cases p with
   | covariant => exact .covariant (.resLoan rfl rfl hα hβ hp.out_contra hc.out_cov.of_empty_alpha hf.out_cov)
   | contravariant => exact .contravariant (.resLoan rfl rfl hα hβ hp.out_cov hc.out_contra.of_empty_alpha hf.out_contra)
@@ -1587,11 +1774,11 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.resLoanV {D : DeclCtx} {Δ : LL
         (.resLoan rfl rfl hα.2 hβ.1 hp.out_inv.2 hc.out_inv.1.of_empty_alpha hf.out_inv.1)
         (.resLoan rfl rfl hα.1 hβ.2 hp.out_inv.1 hc.out_inv.2.of_empty_alpha hf.out_inv.2)
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.resBorrowV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.resBorrowV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value}
     (hα : LftComp Γ p.reverse α α') (hβ : LftComp Γ p β β')
-    (hp : SubtypeMixedVTF D Δ G Γ p τ_p τ'_p) (hf : SubtypeMixedVTF D Δ G Γ p.reverse τ_f τ'_f) :
-    SubtypeMixedVTF D Δ G Γ p (.resBorrow α τ_p β τ_f) (.resBorrow α' τ'_p β' τ'_f) := by
+    (hp : SubtypeMixedVTFP D Δ G .circ Γ p τ_p τ'_p) (hf : SubtypeMixedVTFP D Δ G .circ Γ p.reverse τ_f τ'_f) :
+    SubtypeMixedVTFP D Δ G .circ Γ p (.resBorrow α τ_p β τ_f) (.resBorrow α' τ'_p β' τ'_f) := by
   cases p with
   | covariant =>
       exact .covariant (.resBorrow rfl rfl hα hβ hp.out_cov.of_empty_alpha hf.out_contra)
@@ -1601,39 +1788,39 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.resBorrowV {D : DeclCtx} {Δ : 
       exact .invariant (.resBorrow rfl rfl hα.1 hβ.2 hp.out_inv.1.of_empty_alpha hf.out_inv.2)
         (.resBorrow rfl rfl hα.2 hβ.1 hp.out_inv.2.of_empty_alpha hf.out_inv.1)
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.shrBorrowV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.shrBorrowV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
     {α β : Option Lifetime} {τ τ' : Value}
     (hlft : LftComp Γ p α β) (h : SharedSubtypeMixedV D Δ Γ G .circ p τ τ') :
-    SubtypeMixedVTF D Δ G Γ p (.shrBorrow α τ) (.shrBorrow β τ') := by
+    SubtypeMixedVTFP D Δ G .circ Γ p (.shrBorrow α τ) (.shrBorrow β τ') := by
   cases p
   · exact .covariant (.shrBorrow rfl rfl hlft h.out_cov)
   · exact .contravariant (.shrBorrow rfl rfl hlft h.out_contra)
   · exact .invariant (.shrBorrow rfl rfl hlft.2 h.out_inv.1)
       (.shrBorrow rfl rfl hlft.1 h.out_inv.2)
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.mutLoanV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.mutLoanV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
     {α β : Option Lifetime} {τ τ' : Value}
-    (hlft : LftComp Γ p.reverse α β) (h : SubtypeMixedVTF D Δ G Γ p τ τ') :
-    SubtypeMixedVTF D Δ G Γ p (.mutLoan α τ) (.mutLoan β τ') := by
+    (hlft : LftComp Γ p.reverse α β) (h : SubtypeMixedVTFP D Δ G .circ Γ p τ τ') :
+    SubtypeMixedVTFP D Δ G .circ Γ p (.mutLoan α τ) (.mutLoan β τ') := by
   cases p
   · exact .covariant (.mutLoan rfl rfl hlft h.out_cov)
   · exact .contravariant (.mutLoan rfl rfl hlft h.out_contra)
   · exact .invariant (.mutLoan rfl rfl hlft.1 h.out_inv.1)
       (.mutLoan rfl rfl hlft.2 h.out_inv.2)
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.shrLoanV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.shrLoanV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
     {α β : Option Lifetime} {τ τ' : Value}
-    (hlft : LftComp Γ p.reverse α β) (h : SubtypeMixedVTF D Δ G Γ p τ τ') :
-    SubtypeMixedVTF D Δ G Γ p (.shrLoan α τ) (.shrLoan β τ') := by
+    (hlft : LftComp Γ p.reverse α β) (h : SubtypeMixedVTFP D Δ G .circ Γ p τ τ') :
+    SubtypeMixedVTFP D Δ G .circ Γ p (.shrLoan α τ) (.shrLoan β τ') := by
   /- `Subtype-SharedLoan` recurses under the *target*'s shared loan, so its
-     premise sits at `insert β ∅`; `SubtypeMixedTF.of_empty_alpha` puts it there. -/
+     premise sits at `insert β ∅`; `SubtypeMixedTFP.of_empty_alpha` puts it there. -/
   cases p
   · exact .covariant (.shrLoan rfl rfl hlft h.out_cov.of_empty_alpha)
   · exact .contravariant (.shrLoan rfl rfl hlft h.out_contra.of_empty_alpha)
   · exact .invariant (.shrLoan rfl rfl hlft.1 h.out_inv.1.of_empty_alpha)
       (.shrLoan rfl rfl hlft.2 h.out_inv.2.of_empty_alpha)
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.adt {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.adt {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
     {U : String} {U_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hd : D.HasTypeDecl U U_d)
@@ -1642,34 +1829,34 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.adt {D : DeclCtx} {Δ : LLBCA.T
       LftComp Γ (p.compose (U_d.lftVariance i)) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      SubtypeMixedVTF D Δ G Γ (p.compose (U_d.tyVarVariance j)) τs[j] τs'[j]) :
-    SubtypeMixedVTF D Δ G Γ p (.adt U (αs.map LftVar.ofOpt) τs) (.adt U (αs'.map LftVar.ofOpt) τs') := by
+      SubtypeMixedVTFP D Δ G .circ Γ (p.compose (U_d.tyVarVariance j)) τs[j] τs'[j]) :
+    SubtypeMixedVTFP D Δ G .circ Γ p (.adt U (αs.map LftVar.ofOpt) τs) (.adt U (αs'.map LftVar.ofOpt) τs') := by
   cases p
   · exact .covariant (.adt rfl rfl hd hlenα hα hlenτ hτ)
   · refine .contravariant (.adt rfl rfl hd hlenα.symm ?_ hlenτ.symm ?_)
     · intro i hi
       exact LftComp.of_reverse (hα i (by omega))
     · intro j hj
-      exact SubtypeMixedVTF.of_reverse (hτ j (by omega))
+      exact SubtypeMixedVTFP.of_reverse (hτ j (by omega))
   · refine .invariant (.adt rfl rfl hd hlenα ?_ hlenτ ?_)
       (.adt rfl rfl hd hlenα.symm ?_ hlenτ.symm ?_)
     · exact fun i hi => LftComp.of_le Variance.le_invariant (hα i hi)
-    · exact fun j hj => SubtypeMixedVTF.of_le Variance.le_invariant (hτ j hj)
+    · exact fun j hj => SubtypeMixedVTFP.of_le Variance.le_invariant (hτ j hj)
     · exact fun i hi =>
         LftComp.of_reverse (p := U_d.lftVariance i)
           (LftComp.of_le Variance.le_invariant (hα i (by omega)))
     · exact fun j hj =>
-        SubtypeMixedVTF.of_reverse (p := U_d.tyVarVariance j)
-          (SubtypeMixedVTF.of_le Variance.le_invariant (hτ j (by omega)))
+        SubtypeMixedVTFP.of_reverse (p := U_d.tyVarVariance j)
+          (SubtypeMixedVTFP.of_le Variance.le_invariant (hτ j (by omega)))
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.consV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.consV {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {p : Variance}
     {U : String} {n : Nat}
     {τs τs' υs υs' : List Value}
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
     (hlen : υs.length = υs'.length)
-    (h : ∀ k (hk : k < υs.length), SubtypeMixedVTF D Δ G Γ p υs[k] υs'[k]) :
-    SubtypeMixedVTF D Δ G Γ p (.cons U n τs υs) (.cons U n τs' υs') := by
+    (h : ∀ k (hk : k < υs.length), SubtypeMixedVTFP D Δ G .circ Γ p υs[k] υs'[k]) :
+    SubtypeMixedVTFP D Δ G .circ Γ p (.cons U n τs υs) (.cons U n τs' υs') := by
   cases p with
   | covariant =>
       exact .covariant (.cons rfl rfl hlenτ hτ hlen fun k hk => (h k hk).out_cov)
@@ -1683,10 +1870,10 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.consV {D : DeclCtx} {Δ : LLBCA
         (.cons rfl rfl hlenτ.symm (fun j hj => (hτ j (by omega)).symm)
           hlen.symm fun k hk => (h k (by omega)).out_inv.2)
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.map_shape {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.map_shape {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {ps : Nat → Variance} {τs τs' : List Value} (hlen : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      SubtypeMixedVTF D Δ G Γ (ps j) τs[j] (τs'[j]'(by omega))) :
+      SubtypeMixedVTFP D Δ G .circ Γ (ps j) τs[j] (τs'[j]'(by omega))) :
     τs.map Value.shape = τs'.map Value.shape := by
   refine List.ext_getElem (by simp [hlen]) (fun i h₀ h₁ => ?_)
   simp only [List.length_map] at h₀ h₁
@@ -1798,7 +1985,7 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : 
           (T_d.lftArg αs (T_d.lifetimes[l]).name)
           (T_d.lftArg αs' (T_d.lifetimes[l]).name)) →
       (∀ j (hj : j < T_d.typeVars.length),
-        SubtypeMixedVTF D Δ G Γ (T_d.typeVars[j]).variance
+        SubtypeMixedVTFP D Δ G .circ Γ (T_d.typeVars[j]).variance
           ((T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
           ((T_d.tyArg τs' (T_d.typeVars[j]).name).getD
             (.var (T_d.typeVars[j]).name))) →
@@ -1812,7 +1999,7 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : 
       τ.WellFormed D T_d.boundTyVarCtx →
       τ.ArityOk D →
       τ.noEmptyLifetime →
-      SubtypeMixedVTF D Δ G Γ p (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
+      SubtypeMixedVTFP D Δ G .circ Γ p (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
         (τ.substDecl T_d (αs'.map LftVar.ofOpt) τs') := by
   induction h with
   | @resLoan _ _ _ _ ℓ ℓ' τ_p τ_c τ_f heq hℓ hℓ' _ _ _ ihp ihc ihf =>
@@ -1821,7 +2008,7 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : 
     rw [Value.WellFormed.resLoan_iff] at hw
     simp only [Value.noEmptyLifetime] at hne
     simp only [Value.substDecl, TypeDecl.substLftVar_bind]
-    exact SubtypeMixedVTF.resLoanV (hℓ.lftComp hα)
+    exact SubtypeMixedVTFP.resLoanV (hℓ.lftComp hα)
       (hℓ'.lftComp hα)
       (ihp hsh hs hα hτ hτsh hsh hok hw.2.2.1 ha.1 hne.2.2.1)
       (ihc hs hα hτ hτsh hsh hok hw.2.2.2.1 ha.2.1 hne.2.2.2.1)
@@ -1837,34 +2024,34 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : 
         ha hne
       simp only [Value.substDecl] at hV ⊢
       cases hV with
-      | covariant h => exact .covariant (.fnPtr rfl rfl h.toKill)
-      | contravariant h => exact .contravariant (.fnPtr rfl rfl h.toKill)
-      | invariant h₁ h₂ => exact .invariant (.fnPtr rfl rfl h₁.toKill) (.fnPtr rfl rfl h₂.toKill)
+      | covariant h => exact .covariant (.fnPtr rfl rfl h)
+      | contravariant h => exact .contravariant (.fnPtr rfl rfl h)
+      | invariant h₁ h₂ => exact .invariant (.fnPtr rfl rfl h₁) (.fnPtr rfl rfl h₂)
   | @resBorrow _ _ _ _ ℓ ℓ' τ_p τ_f heq hℓ hℓ' _ _ ihp ihf =>
     subst heq
     intro _ _ _ _ hs hα hτ hτsh hsh hok hw ha hne
     rw [Value.WellFormed.resBorrow_iff] at hw
     simp only [Value.noEmptyLifetime] at hne
     simp only [Value.substDecl, TypeDecl.substLftVar_bind]
-    exact SubtypeMixedVTF.resBorrowV (hℓ.lftComp hα) (hℓ'.lftComp hα)
+    exact SubtypeMixedVTFP.resBorrowV (hℓ.lftComp hα) (hℓ'.lftComp hα)
       (ihp hs hα hτ hτsh hsh hok hw.2.1 ha.1 hne.2.2.1)
       (ihf hs hα hτ hτsh hsh hok hw.2.2.1 ha.2 hne.2.2.2)
   | lit heq =>
       subst heq
       intro _ _ _ _ _ _ _ _ _ _ _ _ _
       simp only [Value.substDecl]
-      exact SubtypeMixedVTF.refl_self
+      exact SubtypeMixedVTFP.refl_self
   | bot heq =>
       subst heq
       intro _ _ _ _ _ _ _ _ _ hok hwfτ haτ _
       rw [Value.WellFormed.bot_iff] at hwfτ
       simp only [Value.substDecl]
-      exact SubtypeMixedVTF.botV (Value.compat_substDecl hok hwfτ)
+      exact SubtypeMixedVTFP.botV (Value.compat_substDecl hok hwfτ)
   | @var _ _ _ _ a i hi heq hname hle =>
       subst heq; subst hname
       intro _ _ _ _ _ _ hτ _ _ _ _ _ _
       simp only [Value.substDecl]
-      exact SubtypeMixedVTF.of_le hle (hτ i hi)
+      exact SubtypeMixedVTFP.of_le hle (hτ i hi)
   | @tuple _ _ _ _ vs heq _ ih =>
       subst heq
       intro _ _ _ _ hs hα hτ hτsh hsh hok hwfτ haτ hne
@@ -1872,7 +2059,7 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : 
       simp only [Value.ArityOk] at haτ
       simp only [Value.noEmptyLifetime] at hne
       simp only [Value.substDecl]
-      refine SubtypeMixedVTF.tupleV (by simp) ?_
+      refine SubtypeMixedVTFP.tupleV (by simp) ?_
       intro i hi
       have hi' : i < vs.length := by simpa using hi
       simp only [List.getElem_map]
@@ -1884,14 +2071,14 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : 
       simp only [Value.substDecl]
       rw [Value.WellFormed.box_iff] at hwfτ
       simp only [Value.noEmptyLifetime] at hne
-      exact SubtypeMixedVTF.boxV (ih hs hα hτ hτsh hsh hok hwfτ haτ hne)
+      exact SubtypeMixedVTFP.boxV (ih hs hα hτ hτsh hsh hok hwfτ haτ hne)
   | @mutBorrow _ _ _ _ ℓ τ_p τ_c heq hℓ _ _ ihp ihc =>
     subst heq
     intro _ _ _ _ hs hα hτ hτsh hsh hok hwfτ haτ hne
     simp only [Value.substDecl, TypeDecl.substLftVar_bind]
     rw [Value.WellFormed.mutBorrow_iff] at hwfτ
     simp only [Value.noEmptyLifetime] at hne
-    exact SubtypeMixedVTF.mutBorrowV (hℓ.lftComp hα)
+    exact SubtypeMixedVTFP.mutBorrowV (hℓ.lftComp hα)
       (ihp hs hα hτ hτsh hsh hok hwfτ.2.1 haτ.1 hne.2.1)
       (ihc hs hα hτ hτsh hsh hok hwfτ.2.2.1 haτ.2 hne.2.2)
   | @shrBorrow _ _ _ _ ℓ τ₀ heq hℓ hwf _ =>
@@ -1900,7 +2087,7 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : 
     simp only [Value.substDecl, TypeDecl.substLftVar_bind]
     rw [Value.WellFormed.shrBorrow_iff] at hwfτ
     simp only [Value.noEmptyLifetime] at hne
-    exact SubtypeMixedVTF.shrBorrowV (hℓ.lftComp hα)
+    exact SubtypeMixedVTFP.shrBorrowV (hℓ.lftComp hα)
       (hwf.substDeclSharedMixed hs hα hτsh hok hwfτ.1 haτ hne.2)
   | @mutLoan _ _ _ _ ℓ τ₀ heq hℓ _ ih =>
     subst heq
@@ -1908,14 +2095,14 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : 
     simp only [Value.substDecl, TypeDecl.substLftVar_bind]
     rw [Value.WellFormed.mutLoan_iff] at hwfτ
     simp only [Value.noEmptyLifetime] at hne
-    exact SubtypeMixedVTF.mutLoanV (hℓ.lftComp hα) (ih hs hα hτ hτsh hsh hok hwfτ.1 haτ hne.2)
+    exact SubtypeMixedVTFP.mutLoanV (hℓ.lftComp hα) (ih hs hα hτ hτsh hsh hok hwfτ.1 haτ hne.2)
   | @shrLoanRegular _ _ _ ℓ τ₀ heq hℓ _ ih =>
     subst heq
     intro _ _ _ _ hs hα hτ hτsh _ hok hwfτ haτ hne
     simp only [Value.substDecl, TypeDecl.substLftVar_bind]
     rw [Value.WellFormed.shrLoan_iff] at hwfτ
     simp only [Value.noEmptyLifetime] at hne
-    exact SubtypeMixedVTF.shrLoanV (hℓ.lftComp hα) (ih hs hα hτ hτsh rfl hok hwfτ.1 haτ hne.2)
+    exact SubtypeMixedVTFP.shrLoanV (hℓ.lftComp hα) (ih hs hα hτ hτsh rfl hok hwfτ.1 haτ hne.2)
   | @shrLoanShared _ _ _ α τ₀ heq _ _ =>
       intro _ _ _ _ _ _ _ _ hsh _ _ _ _
       exact absurd hsh (by simp)
@@ -1928,7 +2115,7 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : 
       obtain ⟨_, _, _, haτ⟩ := haτ
       obtain ⟨_, hwfArgs, hαLC⟩ := hwfτ
       simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]
-      refine SubtypeMixedVTF.adt hd (by simp) ?_ (by simp) ?_
+      refine SubtypeMixedVTFP.adt hd (by simp) ?_ (by simp) ?_
       · intro i hi
         simp only [List.length_map] at hi
         simp only [List.getElem_map]
@@ -1946,7 +2133,7 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : 
       simp only [Value.noEmptyLifetime] at hne
       obtain ⟨U_d, hd, hlend, haτs, haυs⟩ := haτ
       simp only [Value.substDecl]
-      refine SubtypeMixedVTF.consV (by simp) ?_ (by simp) ?_
+      refine SubtypeMixedVTFP.consV (by simp) ?_ (by simp) ?_
       · intro j hj
         simp only [List.getElem_map]
         exact Value.compat_substDecl hok
@@ -1962,9 +2149,9 @@ private theorem TypeDecl.tyArg_bridgeTF {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G :
     {T_d : TypeDecl} (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup)
     {τs τs' : List Value} (hlen : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      SubtypeMixedVTF D Δ G Γ (T_d.tyVarVariance j) τs[j] τs'[j]) :
+      SubtypeMixedVTFP D Δ G .circ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) :
     ∀ j (hj : j < T_d.typeVars.length),
-      SubtypeMixedVTF D Δ G Γ (T_d.typeVars[j]).variance
+      SubtypeMixedVTFP D Δ G .circ Γ (T_d.typeVars[j]).variance
         ((T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
         ((T_d.tyArg τs' (T_d.typeVars[j]).name).getD
           (.var (T_d.typeVars[j]).name)) := by
@@ -1977,12 +2164,12 @@ private theorem TypeDecl.tyArg_bridgeTF {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G :
     exact hτ j hlt
   · rw [List.getElem?_eq_none (by omega),
       List.getElem?_eq_none (show τs'.length ≤ j by omega)]
-    exact SubtypeMixedVTF.refl_self
+    exact SubtypeMixedVTFP.refl_self
 
 /-- **The trans-free declared-field-type transport, positional form.**  Mirror of
     `TypeDecl.fieldTypes_subtype`, built from `WfVariance.substDeclTF`, so it
     stays entirely trans-free. This is what the `Cons-Adt`/`Adt-Struct`
-    first-rule cases of `SubtypeMixedTF.trans` compose with their own field IHs. -/
+    first-rule cases of `SubtypeMixedTFP.trans` compose with their own field IHs. -/
 theorem TypeDecl.fieldTypes_subtypeMixedTF {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     {T_d : TypeDecl} (hcons : T_d.Consistent) (hvar : T_d.WfVarianceCond D)
     (hctors : T_d.WellFormedCtors D)
@@ -1992,9 +2179,9 @@ theorem TypeDecl.fieldTypes_subtypeMixedTF {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      SubtypeMixedVTF D Δ G Γ (T_d.tyVarVariance j) τs[j] τs'[j]) :
+      SubtypeMixedVTFP D Δ G .circ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) :
     ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
-      SubtypeMixedTF D Δ G Γ ∅ (T_d.fieldTypes n αs τs)[k]
+      SubtypeMixedTFP D Δ G .circ Γ ∅ (T_d.fieldTypes n αs τs)[k]
         ((T_d.fieldTypes n αs' τs')[k]'(by
           simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
   have hshape : τs.map Value.shape = τs'.map Value.shape := by
@@ -2029,13 +2216,13 @@ theorem TypeDecl.fieldTypes_subtypeMixedTF {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {
 
 /-! ### The fused trans-free substitution transport
 
-`SubtypeMixedTF.substDeclTrans` composes an ADT header's variance transport onto one
+`SubtypeMixedTFP.substDeclTrans` composes an ADT header's variance transport onto one
 side of an arbitrary partner derivation, by structural recursion on the
 *partner*. It is the trans-free twin of `Subtype.substDeclTrans`
 (`BC/Proofs/SubtypeTransport.lean`), but — mirroring `SharedSubtype.substDeclTrans`
 (`BC/Proofs/VarianceTransport.lean`) — carries only the four directional clauses,
 never the two-instantiation second component. It **never** calls
-`SubtypeMixedTF.trans`, so the `Subtype-Adt` cross-instantiation sub-branches close
+`SubtypeMixedTFP.trans`, so the `Subtype-Adt` cross-instantiation sub-branches close
 without circularity.
 
 `SubstHdrMTF` is the header bundle it recurses under: the shared `SubstHdr` (reused
@@ -2047,33 +2234,33 @@ structure SubstHdrMTF (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifetime) 
   shared : SubstHdrSM D Δ G Γ T_d αs αs' τs τs'
   /- The raw type-argument comparison at binder position `j`. -/
   tyV : ∀ j (hj : j < T_d.typeVars.length),
-    SubtypeMixedVTF D Δ G Γ (T_d.typeVars[j]).variance (tyDTF T_d τs j hj) (tyDTF T_d τs' j hj)
+    SubtypeMixedVTFP D Δ G .circ Γ (T_d.typeVars[j]).variance (tyDTF T_d τs j hj) (tyDTF T_d τs' j hj)
   /- The compositions produce derivations between values closed outside
      their layout annotations, as the forgettability premises need. -/
   post : ∀ j (hj : j < T_d.typeVars.length),
     .covariant ≤ (T_d.typeVars[j]).variance →
     ∀ {Γ' : LLBCA.LftCtx} {Α : LftSet} {w : Value}, MLe G Γ Γ' →
       w.Closed → (tyDTF T_d τs' j hj).Closed →
-      SubtypeMixedTF D Δ G Γ' Α w (tyDTF T_d τs j hj) →
-      SubtypeMixedTF D Δ G Γ' Α w (tyDTF T_d τs' j hj)
+      SubtypeMixedTFP D Δ G .circ Γ' Α w (tyDTF T_d τs j hj) →
+      SubtypeMixedTFP D Δ G .circ Γ' Α w (tyDTF T_d τs' j hj)
   postRev : ∀ j (hj : j < T_d.typeVars.length),
     .contravariant ≤ (T_d.typeVars[j]).variance →
     ∀ {Γ' : LLBCA.LftCtx} {Α : LftSet} {w : Value}, MLe G Γ Γ' →
       w.Closed → (tyDTF T_d τs j hj).Closed →
-      SubtypeMixedTF D Δ G Γ' Α w (tyDTF T_d τs' j hj) →
-      SubtypeMixedTF D Δ G Γ' Α w (tyDTF T_d τs j hj)
+      SubtypeMixedTFP D Δ G .circ Γ' Α w (tyDTF T_d τs' j hj) →
+      SubtypeMixedTFP D Δ G .circ Γ' Α w (tyDTF T_d τs j hj)
   pre : ∀ j (hj : j < T_d.typeVars.length),
     .covariant ≤ (T_d.typeVars[j]).variance →
     ∀ {Γ' : LLBCA.LftCtx} {Α : LftSet} {w : Value}, MLe G Γ Γ' →
       (tyDTF T_d τs j hj).Closed → w.Closed →
-      SubtypeMixedTF D Δ G Γ' Α (tyDTF T_d τs' j hj) w →
-      SubtypeMixedTF D Δ G Γ' Α (tyDTF T_d τs j hj) w
+      SubtypeMixedTFP D Δ G .circ Γ' Α (tyDTF T_d τs' j hj) w →
+      SubtypeMixedTFP D Δ G .circ Γ' Α (tyDTF T_d τs j hj) w
   preRev : ∀ j (hj : j < T_d.typeVars.length),
     .contravariant ≤ (T_d.typeVars[j]).variance →
     ∀ {Γ' : LLBCA.LftCtx} {Α : LftSet} {w : Value}, MLe G Γ Γ' →
       (tyDTF T_d τs' j hj).Closed → w.Closed →
-      SubtypeMixedTF D Δ G Γ' Α (tyDTF T_d τs j hj) w →
-      SubtypeMixedTF D Δ G Γ' Α (tyDTF T_d τs' j hj) w
+      SubtypeMixedTFP D Δ G .circ Γ' Α (tyDTF T_d τs j hj) w →
+      SubtypeMixedTFP D Δ G .circ Γ' Α (tyDTF T_d τs' j hj) w
 
 /-- The header's lifetime comparison at binder position `i`. -/
 private theorem SubstHdrMTF.lftAt {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ Γ' : LLBCA.LftCtx} {T_d : TypeDecl}
@@ -2116,7 +2303,7 @@ private theorem SubstHdrMTF.transport {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : F
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrMTF D Δ G Γ T_d αs αs' τs τs') (hΓ : MLe G Γ Γ')
     {p : Variance} {f : Value} (hf : WfDeclTy D false p T_d f) :
-    SubtypeMixedVTF D Δ G Γ' p (f.substDecl T_d (αs.map LftVar.ofOpt) τs) (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
+    SubtypeMixedVTFP D Δ G .circ Γ' p (f.substDecl T_d (αs.map LftVar.ofOpt) τs) (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') :=
   hf.variance.substDeclTF hdr.shared.shape
     (fun l hl => (hdr.shared.lft l hl).mono hΓ.1)
     (fun j hj => (hdr.tyV j hj).mono hΓ)
@@ -2129,19 +2316,19 @@ private theorem SubstHdrMTF.varTrans {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrMTF D Δ G Γ T_d αs αs' τs τs') (hΓ : MLe G Γ Γ')
     {p : Variance} {a : String} (hf : WfDeclTy D false p T_d (.var a))
-    {Α : LftSet} {v w : Value} (d : SubtypeMixedTF D Δ G Γ' Α v w) :
+    {Α : LftSet} {v w : Value} (d : SubtypeMixedTFP D Δ G .circ Γ' Α v w) :
     (.covariant ≤ p → w = (Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs →
        v.Closed → ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
-       SubtypeMixedTF D Δ G Γ' Α v ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
+       SubtypeMixedTFP D Δ G .circ Γ' Α v ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
     (.contravariant ≤ p → w = (Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs' →
        v.Closed → ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
-       SubtypeMixedTF D Δ G Γ' Α v ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
+       SubtypeMixedTFP D Δ G .circ Γ' Α v ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
     (.covariant ≤ p → v = (Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs' →
        ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → w.Closed →
-       SubtypeMixedTF D Δ G Γ' Α ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
+       SubtypeMixedTFP D Δ G .circ Γ' Α ((Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
     (.contravariant ≤ p → v = (Value.var a).substDecl T_d (αs.map LftVar.ofOpt) τs →
        ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w.Closed →
-       SubtypeMixedTF D Δ G Γ' Α ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
+       SubtypeMixedTFP D Δ G .circ Γ' Α ((Value.var a).substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
   cases hf.variance with
   | @var _ _ _ _ _ i hi heq hname hle =>
       injection heq with ha
@@ -2167,27 +2354,27 @@ private theorem SubstHdrMTF.ofPositional {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G 
     (shared : SubstHdrSM D Δ G Γ T_d αs αs' τs τs')
     (hlenτ : τs.length = τs'.length)
     (htyV : ∀ j (hj : j < τs.length),
-      SubtypeMixedVTF D Δ G Γ (T_d.tyVarVariance j) τs[j] (τs'[j]'(by omega)))
+      SubtypeMixedVTFP D Δ G .circ Γ (T_d.tyVarVariance j) τs[j] (τs'[j]'(by omega)))
     (hpost : ∀ j (hj : j < τs.length),
       Variance.covariant ≤ T_d.tyVarVariance j →
       ∀ {Γ' : LLBCA.LftCtx} {Α : LftSet} {w : Value}, MLe G Γ Γ' →
         w.Closed → (τs'[j]'(by omega)).Closed →
-        SubtypeMixedTF D Δ G Γ' Α w τs[j] → SubtypeMixedTF D Δ G Γ' Α w (τs'[j]'(by omega)))
+        SubtypeMixedTFP D Δ G .circ Γ' Α w τs[j] → SubtypeMixedTFP D Δ G .circ Γ' Α w (τs'[j]'(by omega)))
     (hpostRev : ∀ j (hj : j < τs.length),
       Variance.contravariant ≤ T_d.tyVarVariance j →
       ∀ {Γ' : LLBCA.LftCtx} {Α : LftSet} {w : Value}, MLe G Γ Γ' →
         w.Closed → τs[j].Closed →
-        SubtypeMixedTF D Δ G Γ' Α w (τs'[j]'(by omega)) → SubtypeMixedTF D Δ G Γ' Α w τs[j])
+        SubtypeMixedTFP D Δ G .circ Γ' Α w (τs'[j]'(by omega)) → SubtypeMixedTFP D Δ G .circ Γ' Α w τs[j])
     (hpre : ∀ j (hj : j < τs.length),
       Variance.covariant ≤ T_d.tyVarVariance j →
       ∀ {Γ' : LLBCA.LftCtx} {Α : LftSet} {w : Value}, MLe G Γ Γ' →
         τs[j].Closed → w.Closed →
-        SubtypeMixedTF D Δ G Γ' Α (τs'[j]'(by omega)) w → SubtypeMixedTF D Δ G Γ' Α τs[j] w)
+        SubtypeMixedTFP D Δ G .circ Γ' Α (τs'[j]'(by omega)) w → SubtypeMixedTFP D Δ G .circ Γ' Α τs[j] w)
     (hpreRev : ∀ j (hj : j < τs.length),
       Variance.contravariant ≤ T_d.tyVarVariance j →
       ∀ {Γ' : LLBCA.LftCtx} {Α : LftSet} {w : Value}, MLe G Γ Γ' →
         (τs'[j]'(by omega)).Closed → w.Closed →
-        SubtypeMixedTF D Δ G Γ' Α τs[j] w → SubtypeMixedTF D Δ G Γ' Α (τs'[j]'(by omega)) w) :
+        SubtypeMixedTFP D Δ G .circ Γ' Α τs[j] w → SubtypeMixedTFP D Δ G .circ Γ' Α (τs'[j]'(by omega)) w) :
     SubstHdrMTF D Δ G Γ T_d αs αs' τs τs' := by
   have hin : ∀ j (hj : j < T_d.typeVars.length) (hlt : j < τs.length),
       tyDTF T_d τs j hj = τs[j] ∧ tyDTF T_d τs' j hj = τs'[j]'(by omega) := by
@@ -2212,7 +2399,7 @@ private theorem SubstHdrMTF.ofPositional {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G 
     · rw [(hin j hj hlt).1, (hin j hj hlt).2, hvar j hj hlt]
       exact htyV j hlt
     · rw [← hout j hj hlt]
-      exact SubtypeMixedVTF.refl_self
+      exact SubtypeMixedVTFP.refl_self
   · intro j hj hp Γ' Α w hΓ hl hl' h
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).2]
@@ -2243,16 +2430,16 @@ private theorem SubstHdrMTF.ofPositional {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G 
     · rw [← hout j hj hlt]; exact h
 
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.fwd {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {q : Variance}
-    {a b : Value} (h : SubtypeMixedVTF D Δ G Γ q a b) (hq : Variance.covariant ≤ q) :
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.fwd {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {q : Variance}
+    {a b : Value} (h : SubtypeMixedVTFP D Δ G .circ Γ q a b) (hq : Variance.covariant ≤ q) :
     SubtypeMixed D Δ Γ G .circ ∅ a b := by
   cases h with
   | covariant h₀ => exact h₀.toSubtype
   | contravariant _ => exact absurd hq Variance.covariant_not_le_contravariant
   | invariant h₀ _ => exact h₀.toSubtype
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.bwd {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {q : Variance}
-    {a b : Value} (h : SubtypeMixedVTF D Δ G Γ q a b) (hq : Variance.contravariant ≤ q) :
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.bwd {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {q : Variance}
+    {a b : Value} (h : SubtypeMixedVTFP D Δ G .circ Γ q a b) (hq : Variance.contravariant ≤ q) :
     SubtypeMixed D Δ Γ G .circ ∅ b a := by
   cases h with
   | covariant _ => exact absurd hq Variance.contravariant_not_le_covariant
@@ -2260,63 +2447,63 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.bwd {D : DeclCtx} {Δ : LLBCA.T
   | invariant _ h₁ => exact h₁.toSubtype
 
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} (hD : D.WellFormed)
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.substDeclTrans {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} (hD : D.WellFormed)
     {Γ : LLBCA.LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrMTF D Δ G Γ T_d αs αs' τs τs')
-    {Γ₀ : LLBCA.LftCtx} {Α : LftSet} {v₀ w₀ : Value} (d : SubtypeMixedTF D Δ G Γ₀ Α v₀ w₀) :
+    {Γ₀ : LLBCA.LftCtx} {Α : LftSet} {v₀ w₀ : Value} (d : SubtypeMixedTFP D Δ G .circ Γ₀ Α v₀ w₀) :
     MLe G Γ Γ₀ → ∀ {p : Variance} {f : Value}, WfDeclTy D false p T_d f →
       (.covariant ≤ p → w₀ = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
          v₀.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
-         SubtypeMixedTF D Δ G Γ₀ Α v₀ (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
+         SubtypeMixedTFP D Δ G .circ Γ₀ Α v₀ (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
       (.contravariant ≤ p → w₀ = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
          v₀.Closed → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
-         SubtypeMixedTF D Δ G Γ₀ Α v₀ (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
+         SubtypeMixedTFP D Δ G .circ Γ₀ Α v₀ (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
       (.covariant ≤ p → v₀ = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
          (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → w₀.Closed →
-         SubtypeMixedTF D Δ G Γ₀ Α (f.substDecl T_d (αs.map LftVar.ofOpt) τs) w₀) ∧
+         SubtypeMixedTFP D Δ G .circ Γ₀ Α (f.substDecl T_d (αs.map LftVar.ofOpt) τs) w₀) ∧
       (.contravariant ≤ p → v₀ = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
          (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w₀.Closed →
-         SubtypeMixedTF D Δ G Γ₀ Α (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w₀) := by
-  refine SubtypeMixedTF.rec
+         SubtypeMixedTFP D Δ G .circ Γ₀ Α (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w₀) := by
+  refine SubtypeMixedTFP.rec
     (motive_1 := fun Γ' Α v w _ =>
       MLe G Γ Γ' → ∀ {p : Variance} {f : Value}, WfDeclTy D false p T_d f →
         (.covariant ≤ p → w = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
            v.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
-           SubtypeMixedTF D Δ G Γ' Α v (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
+           SubtypeMixedTFP D Δ G .circ Γ' Α v (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
         (.contravariant ≤ p → w = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
            v.Closed → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
-           SubtypeMixedTF D Δ G Γ' Α v (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
+           SubtypeMixedTFP D Δ G .circ Γ' Α v (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
         (.covariant ≤ p → v = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
            (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → w.Closed →
-           SubtypeMixedTF D Δ G Γ' Α (f.substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
+           SubtypeMixedTFP D Δ G .circ Γ' Α (f.substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
         (.contravariant ≤ p → v = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
            (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w.Closed →
-           SubtypeMixedTF D Δ G Γ' Α (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w))
+           SubtypeMixedTFP D Δ G .circ Γ' Α (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w))
     (motive_2 := fun Γ' q a b _ =>
       MLe G Γ Γ' → ∀ {p : Variance} {f : Value}, WfDeclTy D false p T_d f →
         (q ≤ p → b = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
            a.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
-           SubtypeMixedVTF D Δ G Γ' q a (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
+           SubtypeMixedVTFP D Δ G .circ Γ' q a (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
         (q.reverse ≤ p → b = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
            a.Closed → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
-           SubtypeMixedVTF D Δ G Γ' q a (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
+           SubtypeMixedVTFP D Δ G .circ Γ' q a (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) ∧
         (q ≤ p → a = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
            (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → b.Closed →
-           SubtypeMixedVTF D Δ G Γ' q (f.substDecl T_d (αs.map LftVar.ofOpt) τs) b) ∧
+           SubtypeMixedVTFP D Δ G .circ Γ' q (f.substDecl T_d (αs.map LftVar.ofOpt) τs) b) ∧
         (q.reverse ≤ p → a = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
            (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → b.Closed →
-           SubtypeMixedVTF D Δ G Γ' q (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') b))
+           SubtypeMixedVTFP D Δ G .circ Γ' q (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') b))
     ?refl ?literalValue ?symbolicElim ?symbolicSubtype ?ifThenElse
     ?symbolicLeft ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
     ?resLoan ?resBorrow ?resLoanLeft ?resBorrowLeft ?resLoanRight ?resBorrowRight
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant d
+    ?adtStructAdt ?fnPtr ?adtVia ?covariant ?contravariant ?invariant d
   case fnPtr =>
       intro Γ' Α v w _ _ _ _ _ _ _ _ he₀ he₁ h hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α v w := .fnPtr he₀ he₁ h
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α v w := .fnPtr he₀ he₁ h
       subst he₀; subst he₁
       cases f with
       | var a => exact hdr.varTrans hΓ hf d
@@ -2327,16 +2514,16 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
           refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_⟩
           · simp only [Value.substDecl] at he tr ⊢
             rw [he] at h
-            exact .fnPtr rfl rfl (Subtype.transRule h (tr.fwd hp).toKill)
+            exact .fnPtr rfl rfl (LLBCA.SubtypeMixed.transRule h (tr.fwd hp))
           · simp only [Value.substDecl] at he tr ⊢
             rw [he] at h
-            exact .fnPtr rfl rfl (Subtype.transRule h (tr.bwd hp).toKill)
+            exact .fnPtr rfl rfl (LLBCA.SubtypeMixed.transRule h (tr.bwd hp))
           · simp only [Value.substDecl] at he tr ⊢
             rw [he] at h
-            exact .fnPtr rfl rfl (Subtype.transRule (tr.fwd hp).toKill h)
+            exact .fnPtr rfl rfl (LLBCA.SubtypeMixed.transRule (tr.fwd hp) h)
           · simp only [Value.substDecl] at he tr ⊢
             rw [he] at h
-            exact .fnPtr rfl rfl (Subtype.transRule (tr.bwd hp).toKill h)
+            exact .fnPtr rfl rfl (LLBCA.SubtypeMixed.transRule (tr.bwd hp) h)
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _
       | bot _ =>
@@ -2346,7 +2533,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
             fun _ he => by simp [Value.substDecl] at he⟩
   case symbolicLeft =>
       intro Γ' Α v w s l he hs ih hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α v w := .symbolicLeft he hs
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α v w := .symbolicLeft he hs
       refine ⟨fun hp hw hlv hlw => .symbolicLeft he ((ih hΓ hf).1 hp hw (by lcv_close) (by lcv_close)),
         fun hp hw hlv hlw => .symbolicLeft he ((ih hΓ hf).2.1 hp hw (by lcv_close) (by lcv_close)), ?_⟩
       subst he
@@ -2361,7 +2548,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
             fun _ he => by simp [Value.substDecl] at he⟩
   case literalValue =>
       intro Γ' Α v w lit he₀ he₁ hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α v w := .literalValue he₀ he₁
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α v w := .literalValue he₀ he₁
       subst he₀; subst he₁
       cases f with
       | var a => exact hdr.varTrans hΓ hf d
@@ -2380,7 +2567,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
             fun _ he => by simp [Value.substDecl] at he⟩
   case symbolicElim =>
       intro Γ' Α v w s l he₀ he₁ hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α v w := .symbolicElim he₀ he₁
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α v w := .symbolicElim he₀ he₁
       subst he₀; subst he₁
       cases f with
       | var a => exact hdr.varTrans hΓ hf d
@@ -2399,7 +2586,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
             fun _ he => by simp [Value.substDecl] at he⟩
   case symbolicSubtype =>
       intro Γ' Α v w s l l' he₀ he₁ hs ih hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α v w := .symbolicSubtype he₀ he₁ hs
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α v w := .symbolicSubtype he₀ he₁ hs
       subst he₀; subst he₁
       cases f with
       | var a => exact hdr.varTrans hΓ hf d
@@ -2414,7 +2601,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
             fun _ he => by simp [Value.substDecl] at he⟩
   case ifThenElse =>
       intro Γ' Α v w τ₀ τ₁ τ'₀ τ'₁ s he₀ he₁ hs₀ hs₁ ih₀ ih₁ hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α v w := .ifThenElse he₀ he₁ hs₀ hs₁
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α v w := .ifThenElse he₀ he₁ hs₀ hs₁
       subst he₀; subst he₁
       cases f with
       | var a => exact hdr.varTrans hΓ hf d
@@ -2429,15 +2616,15 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
             fun _ he => by simp [Value.substDecl] at he⟩
   case resLoanLeft =>
       intro Γ' Α₀ v w α β τp τc τf e he hpc₀ hcf₀ hsub hce hguard hs ih hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .resLoanLeft he hpc₀ hcf₀ hsub hce hguard hs
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .resLoanLeft he hpc₀ hcf₀ hsub hce hguard hs
       subst he
       have hpre :
           (.covariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
             (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → w.Closed →
-            SubtypeMixedTF D Δ G Γ' Α₀ (f.substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
+            SubtypeMixedTFP D Δ G .circ Γ' Α₀ (f.substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
           (.contravariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
             (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w.Closed →
-            SubtypeMixedTF D Δ G Γ' Α₀ (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
+            SubtypeMixedTFP D Δ G .circ Γ' Α₀ (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
         cases f with
         | resLoan γ gp gc δ gf =>
             obtain ⟨i, hi, j, hj, rfl, rfl, hqα, hqβ, hgp, hgc, hgf⟩ := hf.resLoan_invTF
@@ -2458,7 +2645,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
               have hcv := ((hdr.transport hΓ hgc).toSubtypeV.of_le hp).out_cov
               have hpv := ((hdr.transport hΓ hgp).toSubtypeV.of_le
                 (Variance.reverse_le_reverse hp)).out_contra
-              apply SubtypeMixedTF.resLoanLeft rfl
+              apply SubtypeMixedTFP.resLoanLeft rfl
                 (hdr.shared.wf.compatSub₀ hpc hgp.wf hgc.wf) (hdr.shared.wf.compatSub₀ hcf hgc.wf hgf.wf)
                 (SubtypeMixed.transRule hcv.of_empty_alpha (hsub.retarget_alpha
                   (AlphaRetarget.filterLe_le (hdr.lftAt hΓ hi (Variance.le_trans hp hqα)))))
@@ -2474,7 +2661,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
               have hcv := ((hdr.transport hΓ hgc).toSubtypeV.of_le hp).out_contra
               have hpv := ((hdr.transport hΓ hgp).toSubtypeV.of_le
                 (Variance.reverse_le_reverse hp)).out_cov
-              apply SubtypeMixedTF.resLoanLeft rfl
+              apply SubtypeMixedTFP.resLoanLeft rfl
                 ((by first | exact hdr.shared.wf.compatSub₀ hpc hgp.wf hgc.wf | exact hdr.shared.wf.compatSub₁ hpc hgp.wf hgc.wf)) ((by first | exact hdr.shared.wf.compatSub₀ hcf hgc.wf hgf.wf | exact hdr.shared.wf.compatSub₁ hcf hgc.wf hgf.wf))
                 (SubtypeMixed.transRule hcv.of_empty_alpha (hsub.retarget_alpha
                   (AlphaRetarget.filterLe_le (hdr.lftAt hΓ hi (Variance.le_trans hp hqα)))))
@@ -2492,15 +2679,15 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
             (by lcv_close) (by lcv_close)), hpre⟩
   case resBorrowLeft =>
       intro Γ' Α₀ v w α β τp τf he hd hs ih hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .resBorrowLeft he hd hs
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .resBorrowLeft he hd hs
       subst he
       have hpre :
           (.covariant ≤ p → Value.resBorrow α τp β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
             (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed → w.Closed →
-            SubtypeMixedTF D Δ G Γ' Α₀ (f.substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
+            SubtypeMixedTFP D Δ G .circ Γ' Α₀ (f.substDecl T_d (αs.map LftVar.ofOpt) τs) w) ∧
           (.contravariant ≤ p → Value.resBorrow α τp β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
             (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed → w.Closed →
-            SubtypeMixedTF D Δ G Γ' Α₀ (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
+            SubtypeMixedTFP D Δ G .circ Γ' Α₀ (f.substDecl T_d (αs'.map LftVar.ofOpt) τs') w) := by
         cases f with
         | resBorrow γ gp δ gf =>
             obtain ⟨i, hi, j, hj, rfl, rfl, hqα, hqβ, hgp, hgf⟩ := hf.resBorrow_invTF
@@ -2520,7 +2707,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
               simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
-              apply SubtypeMixedTF.resBorrowLeft rfl
+              apply SubtypeMixedTFP.resBorrowLeft rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hqα))
               · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
                   (ih hΓ hmb).2.2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
@@ -2529,7 +2716,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
               simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
-              apply SubtypeMixedTF.resBorrowLeft rfl
+              apply SubtypeMixedTFP.resBorrowLeft rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hqα))
               · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
                   (ih hΓ hmb).2.2.2 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
@@ -2541,15 +2728,15 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
         fun hp he hlv hlw => .resBorrowLeft rfl hd ((ih hΓ hf).2.1 hp he (by lcv_close) (by lcv_close)), hpre⟩
   case resLoanRight =>
       intro Γ' Α₀ v w α β τp τc τf he hd hpc hcf hs ih hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .resLoanRight he hd hpc hcf hs
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .resLoanRight he hd hpc hcf hs
       subst he
       have hpost :
           (.covariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
             v.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
-            SubtypeMixedTF D Δ G Γ' Α₀ v (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
+            SubtypeMixedTFP D Δ G .circ Γ' Α₀ v (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
           (.contravariant ≤ p → Value.resLoan α τp τc β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
             v.Closed → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
-            SubtypeMixedTF D Δ G Γ' Α₀ v (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) := by
+            SubtypeMixedTFP D Δ G .circ Γ' Α₀ v (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) := by
         cases f with
         | resLoan γ gp gc δ gf =>
             obtain ⟨i, hi, j, hj, rfl, rfl, hqα, hqβ, hgp, hgc, hgf⟩ := hf.resLoan_invTF
@@ -2566,7 +2753,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
               simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
-              apply SubtypeMixedTF.resLoanRight rfl
+              apply SubtypeMixedTFP.resLoanRight rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans hp hqα))
               · exact (by first | exact hdr.shared.wf.compatSub₀ hw.1 hgp.wf hgc.wf | exact hdr.shared.wf.compatSub₁ hw.1 hgp.wf hgc.wf)
               · exact (by first | exact hdr.shared.wf.compatSub₀ (hw.1.symm.trans hw.2.1) hgc.wf hgf.wf | exact hdr.shared.wf.compatSub₁ (hw.1.symm.trans hw.2.1) hgc.wf hgf.wf)
@@ -2576,7 +2763,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
               simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
-              apply SubtypeMixedTF.resLoanRight rfl
+              apply SubtypeMixedTFP.resLoanRight rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans hp hqα))
               · exact hdr.shared.wf.compatSub₀ hw.1 hgp.wf hgc.wf
               · exact hdr.shared.wf.compatSub₀ (hw.1.symm.trans hw.2.1) hgc.wf hgf.wf
@@ -2591,15 +2778,15 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
         fun hp he hlv hlw => .resLoanRight rfl hd hpc hcf ((ih hΓ hf).2.2.2 hp he (by lcv_close) (by lcv_close))⟩
   case resBorrowRight =>
       intro Γ' Α₀ v w α β τp τf he hs ih hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .resBorrowRight he hs
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .resBorrowRight he hs
       subst he
       have hpost :
           (.covariant ≤ p → Value.resBorrow α τp β τf = f.substDecl T_d (αs.map LftVar.ofOpt) τs →
             v.Closed → (f.substDecl T_d (αs'.map LftVar.ofOpt) τs').Closed →
-            SubtypeMixedTF D Δ G Γ' Α₀ v (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
+            SubtypeMixedTFP D Δ G .circ Γ' Α₀ v (f.substDecl T_d (αs'.map LftVar.ofOpt) τs')) ∧
           (.contravariant ≤ p → Value.resBorrow α τp β τf = f.substDecl T_d (αs'.map LftVar.ofOpt) τs' →
             v.Closed → (f.substDecl T_d (αs.map LftVar.ofOpt) τs).Closed →
-            SubtypeMixedTF D Δ G Γ' Α₀ v (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) := by
+            SubtypeMixedTFP D Δ G .circ Γ' Α₀ v (f.substDecl T_d (αs.map LftVar.ofOpt) τs)) := by
         cases f with
         | resBorrow γ gp δ gf =>
             obtain ⟨i, hi, j, hj, rfl, rfl, hqα, hqβ, hgp, hgf⟩ := hf.resBorrow_invTF
@@ -2619,14 +2806,14 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
               simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
-              apply SubtypeMixedTF.resBorrowRight rfl
+              apply SubtypeMixedTFP.resBorrowRight rfl
               simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
                 (ih hΓ hmb).1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]) (by lcv_close) (by lcv_close)
             · intro hp he hlv hlw
               simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] at he ⊢
               injection he
               subst_free
-              apply SubtypeMixedTF.resBorrowRight rfl
+              apply SubtypeMixedTFP.resBorrowRight rfl
               simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
                 (ih hΓ hmb).2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]) (by lcv_close) (by lcv_close)
         | var a => exact ⟨(hdr.varTrans hΓ hf d).1, (hdr.varTrans hΓ hf d).2.1⟩
@@ -2638,7 +2825,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
   case resLoan =>
       intro Γ' Α₀ v w α α' β β' τp τ'p τc τ'c τf τ'f
         he0 he1 hα hβ hp hc hff ihp ihc ihf hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .resLoan he0 he1 hα hβ hp hc hff
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .resLoan he0 he1 hα hβ hp hc hff
       subst he0; subst he1
       cases f with
       | resLoan γ gp gc δ gf =>
@@ -2688,7 +2875,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
   case resBorrow =>
       intro Γ' Α₀ v w α α' β β' τp τ'p τf τ'f
         he0 he1 hα hβ hp hff ihp ihf hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .resBorrow he0 he1 hα hβ hp hff
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .resBorrow he0 he1 hα hβ hp hff
       subst he0; subst he1
       cases f with
       | resBorrow γ gp δ gf =>
@@ -2740,7 +2927,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
         fun hp he hlv hlw => he ▸ ((hdr.transport hΓ hf).of_le hp).out_contra.of_empty_alpha⟩
   case mutBorrow =>
       intro Γ' Α₀ v w α β τp τ'p τc τ'c he0 he1 hle hprom hcur ihp ihc hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .mutBorrow he0 he1 hle hprom hcur
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .mutBorrow he0 he1 hle hprom hcur
       subst he0; subst he1
       cases f with
       | mutBorrow γ gp gc =>
@@ -2786,7 +2973,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
             fun _ he => by simp [Value.substDecl] at he⟩
   case shrBorrow =>
       intro Γ' Α₀ v w α β τ τ' he0 he1 hle hss hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .shrBorrow he0 he1 hle hss
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .shrBorrow he0 he1 hle hss
       subst he0; subst he1
       cases f with
       | shrBorrow γ g =>
@@ -2822,7 +3009,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
             fun _ he => by simp [Value.substDecl] at he⟩
   case mutLoan =>
       intro Γ' Α₀ v w α β τ τ' he0 he1 hle hs ih hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .mutLoan he0 he1 hle hs
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .mutLoan he0 he1 hle hs
       subst he0; subst he1
       cases f with
       | mutLoan γ g =>
@@ -2861,7 +3048,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
             fun _ he => by simp [Value.substDecl] at he⟩
   case shrLoan =>
       intro Γ' Α₀ v w α β τ τ' he0 he1 hle hs ih hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .shrLoan he0 he1 hle hs
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .shrLoan he0 he1 hle hs
       subst he0; subst he1
       cases f with
       | shrLoan γ g =>
@@ -2905,7 +3092,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
          `Subtype-SharedLoan-Subsumed` is re-applied at the transported source
          lifetime, which is still below the same witness `β? ∈ Α`. -/
       intro Γ' Α₀ v w α β τ τ' he0 he1 hmem hle hs ih hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .shrLoanSubsumed he0 he1 hmem hle hs
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .shrLoanSubsumed he0 he1 hmem hle hs
       subst he0; subst he1
       refine ⟨fun hp he hlv hlw => .shrLoanSubsumed rfl rfl hmem hle ((ih hΓ hf).1 hp he (by lcv_close) (by lcv_close)),
         fun hp he hlv hlw => .shrLoanSubsumed rfl rfl hmem hle ((ih hΓ hf).2.1 hp he (by lcv_close)
@@ -2940,7 +3127,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
         | _ => simp [Value.substDecl] at he
   case box =>
       intro Γ' Α₀ v w τ τ' he0 he1 hs ih hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .box he0 he1 hs
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .box he0 he1 hs
       subst he0; subst he1
       cases f with
       | box g =>
@@ -2958,7 +3145,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
             fun _ he => by simp [Value.substDecl] at he⟩
   case tuple =>
       intro Γ' Α₀ v w as bs he0 he1 hlen hss ih hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .tuple he0 he1 hlen hss
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .tuple he0 he1 hlen hss
       subst he0; subst he1
       cases f with
       | tuple gs =>
@@ -3010,16 +3197,16 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
             fun _ he => by simp [Value.substDecl] at he⟩
   case bot =>
       intro Γ' Α₀ v w τ τb he0 he1 hforget hcompat hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .bot he0 he1 hforget hcompat
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .bot he0 he1 hforget hcompat
       subst he0; subst he1
       refine ⟨?_, ?_,
         fun hp he hlv hlw => .bot rfl rfl
-          (LLBCA.ForgettableMixed.of_subtype hD (hdr.wfInst hf.wf) hlv
-            ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype.of_empty_alpha (he ▸ hforget))
+          (Or.inl <| LLBCA.ForgettableMixed.of_subtype hD (hdr.wfInst hf.wf) hlv
+            ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype.of_empty_alpha (he ▸ hforget.circ))
           (Compat.trans (he ▸ hcompat) ((hdr.compat hf.wf).symm)),
         fun hp he hlv hlw => .bot rfl rfl
-          (LLBCA.ForgettableMixed.of_subtype hD (hdr.wfInst' hf.wf) hlv
-            ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype.of_empty_alpha (he ▸ hforget))
+          (Or.inl <| LLBCA.ForgettableMixed.of_subtype hD (hdr.wfInst' hf.wf) hlv
+            ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype.of_empty_alpha (he ▸ hforget.circ))
           (Compat.trans (he ▸ hcompat) (hdr.compat hf.wf))⟩
       · intro hp he hlv hlw
         cases f with
@@ -3027,7 +3214,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
         | bot g =>
             simp only [Value.substDecl] at he ⊢
             injection he with hg
-            exact .bot rfl rfl hforget
+            exact .bot rfl rfl (Or.inl hforget.circ)
               (Compat.trans ((hdr.compat (Value.WellFormed.bot_iff.mp hf.wf)).symm) (hg ▸ hcompat))
         | _ => simp [Value.substDecl] at he
       · intro hp he hlv hlw
@@ -3036,12 +3223,12 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
         | bot g =>
             simp only [Value.substDecl] at he ⊢
             injection he with hg
-            exact .bot rfl rfl hforget
+            exact .bot rfl rfl (Or.inl hforget.circ)
               (Compat.trans (hdr.compat (Value.WellFormed.bot_iff.mp hf.wf)) (hg ▸ hcompat))
         | _ => simp [Value.substDecl] at he
   case mutLoanDeadLeft =>
       intro Γ' Α₀ v w α τ τ' he0 he1 hd hs ih hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .mutLoanDeadLeft he0 he1 hd hs
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .mutLoanDeadLeft he0 he1 hd hs
       subst he0; subst he1
       refine ⟨fun hp he hlv hlw => .mutLoanDeadLeft rfl rfl hd ((ih hΓ hf).1 hp he (by lcv_close) (by lcv_close)),
         fun hp he hlv hlw => .mutLoanDeadLeft rfl rfl hd ((ih hΓ hf).2.1 hp he (by lcv_close) (by lcv_close)), ?_, ?_⟩
@@ -3073,7 +3260,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
         | _ => simp [Value.substDecl] at he
   case shrLoanDeadLeft =>
       intro Γ' Α₀ v w α τ τ' he0 he1 hd hs ih hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .shrLoanDeadLeft he0 he1 hd hs
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .shrLoanDeadLeft he0 he1 hd hs
       subst he0; subst he1
       refine ⟨fun hp he hlv hlw => .shrLoanDeadLeft rfl rfl hd ((ih hΓ hf).1 hp he (by lcv_close) (by lcv_close)),
         fun hp he hlv hlw => .shrLoanDeadLeft rfl rfl hd ((ih hΓ hf).2.1 hp he (by lcv_close) (by lcv_close)), ?_, ?_⟩
@@ -3105,16 +3292,16 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
         | _ => simp [Value.substDecl] at he
   case mutLoanRight =>
       intro Γ' Α₀ v w α τ τ' he0 he1 hs hforget ih hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .mutLoanRight he0 he1 hs hforget
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .mutLoanRight he0 he1 hs hforget
       subst he0; subst he1
       have hkill : MLe G Γ (Γ'.kill α) := MLe.trans hΓ (MLe.kill_self Γ' α)
       refine ⟨?_, ?_,
         fun hp he hlv hlw => .mutLoanRight rfl rfl ((ih hkill hf).2.2.1 hp he (by lcv_close) (by lcv_close))
-          (LLBCA.ForgettableMixed.of_subtype hD (hdr.wfInst hf.wf) hlv
-            ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype.of_empty_alpha (he ▸ hforget)),
+          (Or.inl <| LLBCA.ForgettableMixed.of_subtype hD (hdr.wfInst hf.wf) hlv
+            ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype.of_empty_alpha (he ▸ hforget.circ)),
         fun hp he hlv hlw => .mutLoanRight rfl rfl ((ih hkill hf).2.2.2 hp he (by lcv_close) (by lcv_close))
-          (LLBCA.ForgettableMixed.of_subtype hD (hdr.wfInst' hf.wf) hlv
-            ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype.of_empty_alpha (he ▸ hforget))⟩
+          (Or.inl <| LLBCA.ForgettableMixed.of_subtype hD (hdr.wfInst' hf.wf) hlv
+            ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype.of_empty_alpha (he ▸ hforget.circ))⟩
       · intro hp he hlv hlw
         cases f with
         | mutLoan γ g =>
@@ -3126,7 +3313,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
             exact .mutLoanRight rfl rfl
               (((ih hkill hg).1 hp hτ' (by lcv_close) (by lcv_close)).mono (MLe.kill_le
                 (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))))
-              hforget
+              (Or.inl hforget.circ)
         | var a => exact (hdr.varTrans hΓ hf d).1 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
       · intro hp he hlv hlw
@@ -3140,12 +3327,12 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
             exact .mutLoanRight rfl rfl
               (((ih hkill hg).2.1 hp hτ' (by lcv_close) (by lcv_close)).mono (MLe.kill_le
                 (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))))
-              hforget
+              (Or.inl hforget.circ)
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
   case mutLoanSame =>
       intro Γ' Α₀ v w α τ τ' he0 he1 hs ih hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .mutLoanSame he0 he1 hs
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .mutLoanSame he0 he1 hs
       subst he0; subst he1
       refine ⟨?_, ?_,
         fun hp he hlv hlw => .mutLoanSame rfl rfl ((ih hΓ hf).2.2.1 hp he (by lcv_close) (by lcv_close)),
@@ -3170,7 +3357,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
         | _ => simp [Value.substDecl] at he
   case shrLoanRight =>
       intro Γ' Α₀ v w α τ τ' he0 he1 hs ih hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .shrLoanRight he0 he1 hs
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .shrLoanRight he0 he1 hs
       subst he0; subst he1
       refine ⟨?_, ?_,
         fun hp he hlv hlw => .shrLoanRight rfl rfl ((ih hΓ hf).2.2.1 hp he (by lcv_close) (by lcv_close)),
@@ -3201,7 +3388,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
         | _ => simp [Value.substDecl] at he
   case adt =>
       intro Γ' Α₀ v w U U_d bs bs' σs σs' he0 he1 hd hlenb hlft hlenσ hsv ihv hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .adt he0 he1 hd hlenb hlft hlenσ hsv
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .adt he0 he1 hd hlenb hlft hlenσ hsv
       subst he0; subst he1
       cases f with
       | adt U' cs gs =>
@@ -3314,7 +3501,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
             fun _ he => by simp [Value.substDecl] at he⟩
   case cons =>
       intro Γ' Α₀ v w U n σs σs' us us' he0 he1 hlenσ hcompat hlenu hus ihus hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w := .cons he0 he1 hlenσ hcompat hlenu hus
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .cons he0 he1 hlenσ hcompat hlenu hus
       subst he0; subst he1
       cases f with
       | cons U' n' gs ws =>
@@ -3389,7 +3576,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
   case consAdt =>
       intro Γ' Α₀ v w U U_d n bs' σs σs' us tf he0 he1 hd hlenb hlenσ hcompat hn htf hlenu hus
         ihus hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w :=
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w :=
         .consAdt he0 he1 hd hlenb hlenσ hcompat hn htf hlenu hus
       subst he0; subst he1
       refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_⟩
@@ -3508,7 +3695,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
   case adtStruct =>
       intro Γ' Α₀ v w U U_d bs σs σs' us tf he0 he1 hd hlenb hcl hlenσ hcompat htf hlenu hus
         ihus hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w :=
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w :=
         .adtStruct he0 he1 hd hlenb hcl hlenσ hcompat htf hlenu hus
       subst he0; subst he1
       refine ⟨fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_, fun hp he hlv hlw => ?_⟩
@@ -3633,7 +3820,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
   case adtStructAdt =>
       intro Γ' Α₀ v w U U_d bs bs' σs σs' he0 he1 hd hone hlenb hlenb' hlenσ hcompat hus
         ihus hΓ p f hf
-      have d : SubtypeMixedTF D Δ G Γ' Α₀ v w :=
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w :=
         .adtStructAdt he0 he1 hd hone hlenb hlenb' hlenσ hcompat hus
       subst he0; subst he1
       cases f with
@@ -3759,6 +3946,9 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
+  case adtVia =>
+    intro _ _ _ _ _ _ _ _ _ _ hne
+    exact absurd rfl hne
   case covariant =>
       intro Γ' a b _ ih hΓ p f hf
       exact ⟨fun hp he hlv hlw => .covariant ((ih hΓ hf).1 hp he (by lcv_close) (by lcv_close)),
@@ -3790,20 +3980,20 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.substDeclTrans {D : DeclCtx} {Δ
 /- The distinguished height bounds the derivation whose two-sided cut property
    is being proved. Partners are unrestricted only in the induction hypothesis
    for strictly smaller distinguished heights. -/
-def MTFHeightComposable (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifetime) (n : Nat) : Prop :=
+def MTFHeightComposable (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifetime) (ε : LLBCA.Polarity) (n : Nat) : Prop :=
   ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {a b : Value},
-    SubtypeMTFHeight D Δ G n Γ Α a b →
+    SubtypeMTFHeight D Δ G ε n Γ Α a b →
     (a.WellFormedL D Δ.toBC → ∀ {c : Value}, a.Closed → c.Closed →
-      SubtypeMixedTF D Δ G Γ Α b c → SubtypeMixedTF D Δ G Γ Α a c) ∧
+      SubtypeMixedTFP D Δ G ε Γ Α b c → SubtypeMixedTFP D Δ G ε Γ Α a c) ∧
     (b.WellFormedL D Δ.toBC → ∀ {c : Value}, c.Closed → b.Closed →
-      SubtypeMixedTF D Δ G Γ Α c a → SubtypeMixedTF D Δ G Γ Α c b)
+      SubtypeMixedTFP D Δ G ε Γ Α c a → SubtypeMixedTFP D Δ G ε Γ Α c b)
 
 private theorem SubtypeVMTFHeight.comp_of_smaller {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
-    {n k : Nat} (ih : ∀ m < n, MTFHeightComposable D Δ G m)
+    {n k : Nat} (ih : ∀ m < n, MTFHeightComposable D Δ G .circ m)
     {Γ : LLBCA.LftCtx} {q : Variance} {a b : Value}
-    (h : SubtypeVMTFHeight D Δ G k Γ q a b) (hk : k < n)
+    (h : SubtypeVMTFHeight D Δ G .circ k Γ q a b) (hk : k < n)
     (hwa : a.WellFormedL D Δ.toBC) (hwb : b.WellFormedL D Δ.toBC) :
-    SubtypeMixedVTF.Comp D Δ G Γ q a b := by
+    SubtypeMixedVTFP.Comp D Δ G Γ q a b := by
   cases h with
   | covariant h =>
     refine ⟨?_, ?_, ?_, ?_⟩
@@ -3836,34 +4026,34 @@ private theorem SubtypeVMTFHeight.comp_of_smaller {D : DeclCtx} {Δ : LLBCA.TyVa
     · intro hq Γ' Α w hΓ hlw hla hwb'
       exact (ih _ (by omega) (h'.transport (Nat.le_refl _) hΓ AlphaRetarget.empty)).2 hwa hlw hla hwb'
 
-private theorem SubtypeVMTFHeight.erase {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
+private theorem SubtypeVMTFHeight.erase {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {n : Nat} {Γ : LLBCA.LftCtx} {p : Variance} {a b : Value}
-    (h : SubtypeVMTFHeight D Δ G n Γ p a b) : SubtypeMixedVTF D Δ G Γ p a b := by
+    (h : SubtypeVMTFHeight D Δ G ε n Γ p a b) : SubtypeMixedVTFP D Δ G ε Γ p a b := by
   cases h with
   | covariant h => exact .covariant h.erase
   | contravariant h => exact .contravariant h.erase
   | invariant h h' => exact .invariant h.erase h'.erase
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTF.compat {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
-    {p : Variance} {a b : Value} (h : SubtypeMixedVTF D Δ G Γ p a b)
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.compat {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ : LLBCA.LftCtx}
+    {p : Variance} {a b : Value} (h : SubtypeMixedVTFP D Δ G ε Γ p a b)
     (hD : D.WellFormed) (hw : a.WellFormedL D Δ.toBC) (hc : a.Closed := by lcv_close) :
     Compat D a b := by
   cases h with
-  | covariant h => exact h.toCompat hD hw
-  | contravariant h => exact (h.toCompat_target hD hw).symm
-  | invariant h h' => exact h.toCompat hD hw
+  | covariant h => exact SubtypeMixedTFP.toCompat hD h hw
+  | contravariant h => exact (SubtypeMixedTFP.toCompat_target hD h hw).symm
+  | invariant h h' => exact SubtypeMixedTFP.toCompat hD h hw
 
 /-- The type arguments of two closed ADT endpoints are closed, as the
     `SubstWfOk.closed`/`closed'` fields ask. -/
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.adt_args_wf {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.adt_args_wf {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx}
     (hD : D.WellFormed) {T : String} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hd : D.HasTypeDecl T T_d) (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ.toBC)
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
-    (ht : ∀ j (hj : j < τs.length), SubtypeMixedVTF D Δ G Γ (T_d.tyVarVariance j) τs[j] τs'[j])
+    (ht : ∀ j (hj : j < τs.length), SubtypeMixedVTFP D Δ G .circ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
     (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
     SubstWfOk D T_d Δ.toBC τs τs' := by
   have hsub : SubtypeMixed D Δ Γ G .circ ∅ (.adt T (αs.map LftVar.ofOpt) τs) (.adt T (αs'.map LftVar.ofOpt) τs') :=
@@ -3875,27 +4065,27 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.adt_args_wf {D : DeclCtx} {Δ : 
   obtain ⟨⟨T₁, hd₁, _, hn₁⟩, hb⟩ := Value.WellFormedL.adt_iff.mp hw'
   obtain rfl := hd.unique hd₁
   have hcl := Value.WellFormedL.adt_args_closed hc hc'
-  exact ⟨hD, hn₀, hn₁, ha, hb, SubtypeMixedVTF.map_shape hlenτ ht, hcl.1, hcl.2⟩
+  exact ⟨hD, hn₀, hn₁, ha, hb, SubtypeMixedVTFP.map_shape hlenτ ht, hcl.1, hcl.2⟩
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.adt_fields {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.adt_fields {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
     {Γ : LLBCA.LftCtx} {Α : LftSet} (hD : D.WellFormed) {T : String} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hd : D.HasTypeDecl T T_d) (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ.toBC)
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
-    (ht : ∀ j (hj : j < τs.length), SubtypeMixedVTF D Δ G Γ (T_d.tyVarVariance j) τs[j] τs'[j])
+    (ht : ∀ j (hj : j < τs.length), SubtypeMixedVTFP D Δ G .circ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
     (i k : Nat) (hk : k < (T_d.fieldTypes i αs τs).length)
     (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
-    SubtypeMixedTF D Δ G Γ Α (T_d.fieldTypes i αs τs)[k]
+    SubtypeMixedTFP D Δ G .circ Γ Α (T_d.fieldTypes i αs τs)[k]
       ((T_d.fieldTypes i αs' τs')[k]'(by
         simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) :=
   (TypeDecl.fieldTypes_subtypeMixedTF (hD.consistent hd) (hD.wfVarianceCond hd)
-    (hD.wellFormedCtors hd) (SubtypeMixedTF.adt_args_wf hD hd hw hlenα hα hlenτ ht)
+    (hD.wellFormedCtors hd) (SubtypeMixedTFP.adt_args_wf hD hd hw hlenα hα hlenτ ht)
     hlenα hα hlenτ ht k hk).of_empty_alpha
 
 private theorem SubstHdrMTF.of_smaller {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
-    {n k : Nat} (hD : D.WellFormed) (ih : ∀ m < n, MTFHeightComposable D Δ G m)
+    {n k : Nat} (hD : D.WellFormed) (ih : ∀ m < n, MTFHeightComposable D Δ G .circ m)
     (hk : k < n) {Γ : LLBCA.LftCtx} {T : String} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hd : D.HasTypeDecl T T_d) (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ.toBC)
@@ -3903,15 +4093,15 @@ private theorem SubstHdrMTF.of_smaller {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : 
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      SubtypeVMTFHeight D Δ G k Γ (T_d.tyVarVariance j) τs[j] τs'[j])
+      SubtypeVMTFHeight D Δ G .circ k Γ (T_d.tyVarVariance j) τs[j] τs'[j])
     (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
     SubstHdrMTF D Δ G Γ T_d αs αs' τs τs' := by
   have ht : ∀ j (hj : j < τs.length),
-      SubtypeMixedVTF D Δ G Γ (T_d.tyVarVariance j) τs[j] τs'[j] :=
+      SubtypeMixedVTFP D Δ G .circ Γ (T_d.tyVarVariance j) τs[j] τs'[j] :=
     fun j hj => (hτ j hj).erase
-  have hok := SubtypeMixedTF.adt_args_wf hD hd hw hlenα hα hlenτ ht
+  have hok := SubtypeMixedTFP.adt_args_wf hD hd hw hlenα hα hlenτ ht
   have hc : ∀ j (hj : j < τs.length),
-      SubtypeMixedVTF.Comp D Δ G Γ (T_d.tyVarVariance j) τs[j] τs'[j] :=
+      SubtypeMixedVTFP.Comp D Δ G Γ (T_d.tyVarVariance j) τs[j] τs'[j] :=
     fun j hj => (hτ j hj).comp_of_smaller ih hk
       (hok.args _ (List.getElem_mem hj)) (hok.args' _ (List.getElem_mem (by omega)))
   have shared : SubstHdrSM D Δ G Γ T_d αs αs' τs τs' :=
@@ -3925,8 +4115,8 @@ private theorem SubstHdrMTF.of_smaller {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : 
     (fun j hj => (hc j hj).1) (fun j hj => (hc j hj).2.2.1)
 
 
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.adt_comp_of_smaller {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
-    {n k : Nat} (hD : D.WellFormed) (ih : ∀ m < n, MTFHeightComposable D Δ G m)
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.adt_comp_of_smaller {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime}
+    {n k : Nat} (hD : D.WellFormed) (ih : ∀ m < n, MTFHeightComposable D Δ G .circ m)
     (hk : k < n) {Γ : LLBCA.LftCtx} {T : String} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hd : D.HasTypeDecl T T_d) (hw : (Value.adt T (αs.map LftVar.ofOpt) τs).WellFormedL D Δ.toBC)
@@ -3934,8 +4124,8 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.adt_comp_of_smaller {D : DeclCtx
     (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      SubtypeVMTFHeight D Δ G k Γ (T_d.tyVarVariance j) τs[j] τs'[j]) :
-    SubtypeMixedVTF.Comp D Δ G Γ .covariant (.adt T (αs.map LftVar.ofOpt) τs) (.adt T (αs'.map LftVar.ofOpt) τs') := by
+      SubtypeVMTFHeight D Δ G .circ k Γ (T_d.tyVarVariance j) τs[j] τs'[j]) :
+    SubtypeMixedVTFP.Comp D Δ G Γ .covariant (.adt T (αs.map LftVar.ofOpt) τs) (.adt T (αs'.map LftVar.ofOpt) τs') := by
   obtain ⟨⟨T₀, hd₀, hnα, hnτ⟩, _⟩ := Value.WellFormedL.adt_iff.mp hw
   obtain rfl := hd.unique hd₀
   simp only [List.length_map] at hnα
@@ -3969,14 +4159,14 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.adt_comp_of_smaller {D : DeclCtx
    the secondary component. Swapping mutable promises also flips focus.
    Ordinary wrapper commutations decrease one input and preserve the other. -/
 set_option maxHeartbeats 2000000 in
-private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} (hD : D.WellFormed)
+private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} (hD : D.WellFormed)
     {n m : Nat} {Γ : LLBCA.LftCtx} {Α : LftSet} {a b c : Value}
-    (h₀ : SubtypeMTFHeight D Δ G n Γ Α a b) (h₁ : SubtypeMTFHeight D Δ G m Γ Α b c)
+    (h₀ : SubtypeMTFHeight D Δ G ε n Γ Α a b) (h₁ : SubtypeMTFHeight D Δ G ε m Γ Α b c)
     (hw : a.WellFormedL D Δ.toBC) (focus : Bool)
     (hlA : a.Closed := by lcv_close) (hlC : c.Closed := by lcv_close) :
-    SubtypeMixedTF D Δ G Γ Α a c := by
+    SubtypeMixedTFP D Δ G ε Γ Α a c := by
   have hlB : b.Closed := (h₀.erase.closed_iff hD).mp hlA
-  have small : ∀ k < (if focus then n else m), MTFHeightComposable D Δ G k := by
+  have small : ∀ k < (if focus then n else m), MTFHeightComposable D Δ G ε k := by
     intro k hk Γ' Α' x y hx
     constructor
     · intro hwx z hlx hlz hyz
@@ -3989,9 +4179,19 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
       exact SubtypeMTFHeight.cut hD hz hx hwz false hlz hly
   have hright := h₁
   cases h₁ with
+  | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      exact .adtVia hne
+        (SubtypeMTFHeight.cut hD h₀ y hw focus hlA ((y.erase.closed_iff hD).mp hlB))
+        hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) z.erase
   | symbolicLeft he h =>
       subst he
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | refl he => subst he; exact hright.erase
       | symbolicSubtype he₀ he₁ g =>
           cases he₁
@@ -4029,6 +4229,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | symbolicElim he₀ he₁ =>
       subst he₀; subst he₁
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | refl he => subst he; exact hright.erase
       | symbolicSubtype he₀ he₁ g =>
           cases he₁
@@ -4066,6 +4272,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | symbolicSubtype he₀ he₁ h =>
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | refl he => subst he; exact hright.erase
       | symbolicSubtype he₀ he g =>
           cases he
@@ -4103,6 +4315,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | literalValue he₀ he₁ =>
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | refl he => subst he; exact hright.erase
       | literalValue he₀ he =>
           rename_i lit
@@ -4146,6 +4364,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | ifThenElse he₀ he₁ h₀' h₁' =>
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | refl he => subst he; exact hright.erase
       | ifThenElse he₀ he g₀ g₁ =>
           cases he
@@ -4191,6 +4415,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | resLoanLeft he hpc₀ hcf₀ hsub hce hguard h =>
       subst he
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -4203,8 +4433,8 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
           have hr := Value.WellFormedL.resLoan_iff.mp hw
           have gc' := gc.erase.toSubtype
           refine .resLoanLeft rfl hr.1 (hr.1.symm.trans hr.2.1)
-            (SubtypeMixed.transRule gc' (hsub.retarget_alpha (AlphaRetarget.filterLe_le hα)))
-            ((gc'.toCompatRec hD hr.2.2.2.1).trans hce) (hguard.guardPre gp.erase.toSubtype)
+            (SubtypeMixed.transRule gc' (hsub.retarget_alpha_pol (AlphaRetarget.filterLe_le hα)))
+            ((gc'.pkill.toCompatRec hD hr.2.2.2.1).trans hce) (hguard.guardPre gp.erase.toSubtype)
             (SubtypeMTFHeight.cut hD (.mutLoan rfl rfl hβ gf) h
               (Value.WellFormedL.mutLoan_iff.mpr hr.2.2.2.2) focus)
       | resLoanRight he hd hpc hcf g =>
@@ -4240,6 +4470,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | resBorrowLeft he hd h =>
       subst he
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -4289,6 +4525,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
       have hfinal := (hright.erase.wellFormedL_iff hD).mp hmid
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -4342,6 +4584,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
       have hfinal := (hright.erase.wellFormedL_iff hD).mp hmid
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -4392,11 +4640,17 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
       exact h₀.erase
   | mutBorrow he₀ he₁ hle hp hc =>
       have hmid := (h₀.erase.wellFormedL_iff hD).mp hw
-      have right : SubtypeMixedTF D Δ G Γ Α b c := .mutBorrow he₀ he₁ hle hp.erase hc.erase
+      have right : SubtypeMixedTFP D Δ G ε Γ Α b c := .mutBorrow he₀ he₁ hle hp.erase hc.erase
       have hfinal := (right.wellFormedL_iff hD).mp hmid
       have hcompat := right.toCompat hD hmid
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -4454,10 +4708,16 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
       | adtStructAdt _ he _ _ _ _ _ _ _ => cases he
       | fnPtr _ he _ => cases he
   | shrBorrow he₀ he₁ hle hs =>
-      have right : SubtypeMixedTF D Δ G Γ Α b c := .shrBorrow he₀ he₁ hle hs
+      have right : SubtypeMixedTFP D Δ G ε Γ Α b c := .shrBorrow he₀ he₁ hle hs
       have hcompat := right.toCompat hD ((h₀.erase.wellFormedL_iff hD).mp hw)
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -4514,6 +4774,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | mutLoan he₀ he₁ hle h =>
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -4563,7 +4829,7 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
             (SubtypeMTFHeight.cut hD
               (g.transport (Nat.le_refl _) (MLe.kill_le hle) AlphaRetarget.same)
               (h.transport (Nat.le_refl _) (MLe.kill_self Γ _) AlphaRetarget.same)
-              hw focus) hf
+              hw focus) (hf.trans_right hright.erase.toSubtype)
       | mutLoanSame he₀ he g =>
           injection he
           subst_free
@@ -4578,6 +4844,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | shrLoan he₀ he₁ hle h =>
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -4640,6 +4912,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | shrLoanSubsumed he₀ he₁ hm hle h =>
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -4703,6 +4981,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | box he₀ he₁ h =>
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -4760,6 +5044,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | tuple he₀ he₁ hlen h =>
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -4818,6 +5108,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | fnPtr he₀ he₁ h =>
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -4867,14 +5163,21 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
       | fnPtr he₀ he h' =>
           cases he
           subst he₀
-          exact .fnPtr rfl he₁ (Subtype.transRule h' h)
+          exact .fnPtr rfl he₁ (LLBCA.SubtypeMixed.transRule h' h)
   | bot he₀ he₁ hf hc =>
       subst he₀
-      exact .bot rfl he₁ (LLBCA.ForgettableMixed.of_subtype hD hw hlA h₀.erase.toSubtype hf)
+      exact .bot rfl he₁
+        (ForgetEvidence.backward hD hw hlA h₀.erase.toSubtype hright.erase.toSubtype hf)
         (hc.trans (h₀.erase.toCompat hD hw).symm)
   | mutLoanDeadLeft he₀ he₁ hd h =>
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -4936,6 +5239,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | shrLoanDeadLeft he₀ he₁ hd h =>
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -5000,7 +5309,7 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
         (SubtypeMTFHeight.cut hD
           (h₀.transport (Nat.le_refl _) (MLe.kill_self Γ _) AlphaRetarget.same)
           h hw focus)
-        (LLBCA.ForgettableMixed.of_subtype hD hw hlA h₀.erase.toSubtype hf)
+        (ForgetEvidence.backward hD hw hlA h₀.erase.toSubtype hright.erase.toSubtype hf)
   | mutLoanSame he₀ he₁ h =>
       subst he₀
       exact .mutLoanSame rfl he₁ (SubtypeMTFHeight.cut hD h₀ h hw focus)
@@ -5011,18 +5320,24 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
           (h₀.transport (Nat.le_refl _) (MLe.refl Γ) (AlphaRetarget.same.insert_right _))
           h hw focus)
   | adt he₀ he₁ hd hnα hl hnτ hτ =>
+      by_cases hε : ε = .circ
+      case neg =>
+        subst he₀ he₁
+        exact .adtVia hε h₀.erase hd hnα hl hnτ (fun j hj => (hτ j hj).erase) (.refl rfl)
+      subst hε
       have hmid := (h₀.erase.wellFormedL_iff hD).mp hw
       subst he₀; subst he₁
       cases focus with
       | false =>
           simp only [Bool.false_eq_true, ↓reduceIte] at small
-          have hc := SubtypeMixedTF.adt_comp_of_smaller hD small (by omega)
+          have hc := SubtypeMixedTFP.adt_comp_of_smaller hD small (by omega)
             hd hmid hnα hl hnτ hτ
           exact hc.2.1 Variance.le_refl (MLe.refl Γ) (by lcv_close) (by lcv_close) h₀.erase
       | true =>
           simp only [↓reduceIte] at small
           have hargs := (Value.WellFormedL.adt_iff.mp hmid).2
           cases h₀ with
+          | adtVia hne => exact absurd rfl hne
           | symbolicLeft he g =>
               subst he
               exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) true)
@@ -5068,7 +5383,7 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
           | adt he₀ he hd' hnα' hl' hnσ g =>
               injection he
               subst_free
-              have hc := SubtypeMixedTF.adt_comp_of_smaller hD small (by omega)
+              have hc := SubtypeMixedTFP.adt_comp_of_smaller hD small (by omega)
                 hd' hw hnα' hl' hnσ g
               exact hc.1 Variance.le_refl (MLe.refl Γ) (by lcv_close) (by lcv_close) hright.erase
           | cons _ he _ _ _ _ => cases he
@@ -5084,7 +5399,7 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
               · intro k hk
                 exact (small _ (by omega) (g k hk)).1
                   ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)) (by lcv_close) (by lcv_close)
-                  (SubtypeMixedTF.adt_fields hD hd hmid hnα hl hnτ
+                  (SubtypeMixedTFP.adt_fields hD hd hmid hnα hl hnτ
                     (fun j hj => (hτ j hj).erase) _ k (by omega))
           | adtStruct _ he _ _ _ _ _ _ _ _ => cases he
           | adtStructAdt he₀ he hd' hone hnα₀ hnα₁ hnσ hc g =>
@@ -5098,12 +5413,18 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
               · intro k hk
                 exact (small _ (by omega) (g k hk)).1
                   (TypeDecl.fieldTypes_wellFormedL hD hd hw k hk) (by lcv_close) (by lcv_close)
-                  (SubtypeMixedTF.adt_fields hD hd hmid hnα hl hnτ
+                  (SubtypeMixedTFP.adt_fields hD hd hmid hnα hl hnτ
                     (fun j hj => (hτ j hj).erase) 0 k (by
                       simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
   | cons he₀ he₁ hnτ hc hnυ hυ =>
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -5166,6 +5487,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | consAdt he₀ he₁ hd hnα hnτ hc hi hf hnυ hυ =>
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -5230,6 +5557,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
       have hmid := (h₀.erase.wellFormedL_iff hD).mp hw
       subst he₀; subst hf
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -5276,10 +5609,14 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
           injection he
           subst_free
           obtain rfl := hd'.unique hd
+          by_cases hε : ε = .circ
+          case neg =>
+            exact .adtVia hε (.refl rfl) hd hnα' hl hnσ (fun j hj => (g j hj).erase) hright.erase
+          subst hε
           cases focus with
           | true =>
               simp only [↓reduceIte] at small
-              exact (SubtypeMixedTF.adt_comp_of_smaller hD small (by omega)
+              exact (SubtypeMixedTFP.adt_comp_of_smaller hD small (by omega)
                 hd hw hnα' hl hnσ g).1 Variance.le_refl (MLe.refl Γ)
                   (by lcv_close) (by lcv_close) hright.erase
           | false =>
@@ -5297,7 +5634,7 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
                   (TypeDecl.fieldTypes_wellFormedL hD hd hmid k (by
                     simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
                 exact (small _ (by omega) hfield).2 hwt (by lcv_close) (by lcv_close)
-                  (SubtypeMixedTF.adt_fields hD hd hw hnα' hl hnσ
+                  (SubtypeMixedTFP.adt_fields hD hd hw hnα' hl hnσ
                     (fun j hj => (g j hj).erase) 0 k hk)
       | cons _ he _ _ _ _ => cases he
       | consAdt he₀ he hd' hnα' hnσ hg hi htf hnᵥ g =>
@@ -5326,6 +5663,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
       have hmid := (h₀.erase.wellFormedL_iff hD).mp hw
       subst he₀
       cases h₀ with
+      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+          have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
+            (fun j hj => (hτ j hj).erase) (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
+              ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
           subst he
           exact .symbolicLeft rfl (SubtypeMTFHeight.cut hD g hright (by simp) focus)
@@ -5372,10 +5715,14 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
           injection he
           subst_free
           obtain rfl := hd'.unique hd
+          by_cases hε : ε = .circ
+          case neg =>
+            exact .adtVia hε (.refl rfl) hd hnα₀ hl hnσ (fun j hj => (g j hj).erase) hright.erase
+          subst hε
           cases focus with
           | true =>
               simp only [↓reduceIte] at small
-              exact (SubtypeMixedTF.adt_comp_of_smaller hD small (by omega)
+              exact (SubtypeMixedTFP.adt_comp_of_smaller hD small (by omega)
                 hd hw hnα₀ hl hnσ g).1 Variance.le_refl (MLe.refl Γ)
                   (by lcv_close) (by lcv_close) hright.erase
           | false =>
@@ -5392,7 +5739,7 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
                   (TypeDecl.fieldTypes_wellFormedL hD hd hmid k (by
                     simpa only [TypeDecl.fieldTypes, List.length_map] using hk))
                 exact (small _ (by omega) hfield).2 hwt (by lcv_close) (by lcv_close)
-                  (SubtypeMixedTF.adt_fields hD hd hw hnα₀ hl hnσ
+                  (SubtypeMixedTFP.adt_fields hD hd hw hnα₀ hl hnσ
                     (fun j hj => (g j hj).erase) 0 k hk)
       | cons _ he _ _ _ _ => cases he
       | consAdt he₀ he hd' hnα₀ hnσ hg hi htf hnυ g =>
@@ -5431,11 +5778,11 @@ decreasing_by
         first | apply Prod.Lex.left; omega | apply natLex_right_of_eq <;> omega
 
 /-- Cut elimination for the enriched trans-free judgement. -/
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTF.trans {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {Α : LftSet}
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.trans {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ : LLBCA.LftCtx} {Α : LftSet}
     {v₀ v₁ v₂ : Value} (hD : D.WellFormed) (hw₀ : v₀.WellFormedL D Δ.toBC)
     (hl₀ : v₀.Closed) (hl₂ : v₂.Closed)
-    (h₀ : SubtypeMixedTF D Δ G Γ Α v₀ v₁) (h₁ : SubtypeMixedTF D Δ G Γ Α v₁ v₂) :
-    SubtypeMixedTF D Δ G Γ Α v₀ v₂ := by
+    (h₀ : SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁) (h₁ : SubtypeMixedTFP D Δ G ε Γ Α v₁ v₂) :
+    SubtypeMixedTFP D Δ G ε Γ Α v₀ v₂ := by
   obtain ⟨n, h₀⟩ := h₀.hasHeight
   obtain ⟨m, h₁⟩ := h₁.hasHeight
   exact SubtypeMTFHeight.cut hD h₀ h₁ hw₀ true hl₀ hl₂
@@ -5454,24 +5801,57 @@ theorem Subtype.fnPtr_reindex {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α Α
     obtain ⟨hlen, hC', hC, hsat, hargs, hres⟩ := hall βs hβ
     exact .fnPtr rfl rfl hlen hβ hC' rfl hC hsat hargs hres
 
+/-- A trans-free comparison between two function pointers is a function-pointer leaf at `∅`
+    (or reflexivity); a function pointer is never trans-free below an ADT type. -/
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.fnPtr_leaf {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
+    {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+    (h : SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁) :
+    ∀ n C τs τ, v₀ = .fnPtr n C τs τ →
+      (∀ n' C' τs' τ', v₁ = .fnPtr n' C' τs' τ' → SubtypeMixed D Δ Γ G ε ∅ v₀ v₁) ∧
+      (∀ T αs τs₁, v₁ ≠ .adt T αs τs₁) := by
+  induction h using SubtypeMixedTFP.rec (motive_2 := fun _ _ _ _ _ => True) with
+  | refl he =>
+      intro _ _ _ _ h0
+      subst he h0
+      exact ⟨fun _ _ _ _ _ => .refl rfl, fun _ _ _ h1 => (by cases h1)⟩
+  | literalValue hs | symbolicElim hs | symbolicSubtype hs | ifThenElse hs | symbolicLeft hs
+  | mutBorrow hs | shrBorrow hs | mutLoan hs | shrLoan hs | resLoan hs | resBorrow hs
+  | resLoanLeft hs | resBorrowLeft hs | shrLoanSubsumed hs | box hs | tuple hs
+  | mutLoanDeadLeft hs | shrLoanDeadLeft hs | adt hs | cons hs | consAdt hs | adtStruct hs
+  | adtStructAdt hs =>
+      intro _ _ _ _ h0
+      cases hs.symm.trans h0
+  | bot _ ho | mutLoanRight _ ho | mutLoanSame _ ho | shrLoanRight _ ho
+  | resLoanRight ho | resBorrowRight ho =>
+      intro _ _ _ _ _
+      exact ⟨fun _ _ _ _ h1 => (by cases ho.symm.trans h1),
+        fun _ _ _ h1 => (by cases ho.symm.trans h1)⟩
+  | fnPtr _ he₁ hs =>
+      intro _ _ _ _ _
+      exact ⟨fun _ _ _ _ _ => hs, fun _ _ _ h1 => (by cases he₁.symm.trans h1)⟩
+  | adtVia _ _ _ _ _ _ _ _ ihl =>
+      intro n C τs τ h0
+      exact ((ihl n C τs τ h0).2 _ _ _ rfl).elim
+  | covariant _ | contravariant _ | invariant _ _ => trivial
+
 /-- **Cut elimination for `⊢_G`**: every mixed subtyping between closed, recursively well
     formed values has a transitivity-free derivation. The induction runs on the mixed
     derivation, its motive carrying both endpoints' well-formedness and closedness; every
     rule but `SubtypeMixed-Trans` maps to its `SubtypeMixedTF` twin, and
-    `SubtypeMixed-Trans` is the cut-elimination theorem `SubtypeMixedTF.trans`. -/
-theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.toTransFreeRec {D : DeclCtx}
-    {Δ : LLBCA.TyVarCtx} (hD : D.WellFormed) {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
-    {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeMixed D Δ Γ G .circ Α v₀ v₁)
+    `SubtypeMixed-Trans` is the cut-elimination theorem `SubtypeMixedTFP.trans`. Holds at every polarity `ε`. -/
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.toTransFreeRecPol {D : DeclCtx}
+    {Δ : LLBCA.TyVarCtx} (hD : D.WellFormed) {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
+    {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeMixed D Δ Γ G ε Α v₀ v₁)
     (hw₀ : v₀.WellFormedL D Δ.toBC) (hc₀ : v₀.Closed) (hc₁ : v₁.Closed) :
-    SubtypeMixedTF D Δ G Γ Α v₀ v₁ := by
-  have hw₁ := (h.wellFormedL_iff hD hc₀).mp hw₀
+    SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁ := by
+  have hw₁ := (h.pkill.wellFormedL_iff hD hc₀).mp hw₀
   refine @SubtypeMixed.rec D Δ
-    (motive_1 := fun Γ G ε Α a b _ => ε = .circ →
+    (motive_1 := fun Γ G ε Α a b _ =>
       a.WellFormedL D Δ.toBC → b.WellFormedL D Δ.toBC → a.Closed → b.Closed →
-      SubtypeMixedTF D Δ G Γ Α a b)
-    (motive_2 := fun Γ G ε q a b _ => ε = .circ →
+      SubtypeMixedTFP D Δ G ε Γ Α a b)
+    (motive_2 := fun Γ G ε q a b _ =>
       a.WellFormedL D Δ.toBC → b.WellFormedL D Δ.toBC → a.Closed → b.Closed →
-      SubtypeMixedVTF D Δ G Γ q a b)
+      SubtypeMixedVTFP D Δ G ε Γ q a b)
     (motive_3 := fun _ _ _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?resBorrow ?resBorrowActivate
     ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoan ?shrLoanSubsumed ?box
@@ -5479,55 +5859,71 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.toTransFreeRec {D : DeclCtx}
     ?cons ?consAdt ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
     ?contravariant ?invariant ?fVar ?fBox ?fLit ?fShrBorrow ?fBot ?fFnPtr ?fTuple ?fMutLoan
     ?fShrLoan ?fMutBorrow ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fSymbolic ?fIfThenElse
-    _ _ _ _ _ _ h rfl hw₀ hw₁ hc₀ hc₁
-  case fVar => pn_circ_intros; trivial
-  case fBox => pn_circ_intros; trivial
-  case fLit => pn_circ_intros; trivial
-  case fShrBorrow => pn_circ_intros; trivial
-  case fBot => pn_circ_intros; trivial
-  case fFnPtr => pn_circ_intros; trivial
-  case fTuple => pn_circ_intros; trivial
-  case fMutLoan => pn_circ_intros; trivial
-  case fShrLoan => pn_circ_intros; trivial
-  case fMutBorrow => pn_circ_intros; trivial
-  case fResBorrow => pn_circ_intros; trivial
-  case fResLoan => pn_circ_intros; trivial
-  case fAdt => pn_circ_intros; trivial
-  case fCons => pn_circ_intros; trivial
-  case fStruct => pn_circ_intros; trivial
-  case fSymbolic => pn_circ_intros; trivial
-  case fIfThenElse => pn_circ_intros; trivial
+    _ _ _ _ _ _ h hw₀ hw₁ hc₀ hc₁
+  case fVar => intros; trivial
+  case fBox => intros; trivial
+  case fLit => intros; trivial
+  case fShrBorrow => intros; trivial
+  case fBot => intros; trivial
+  case fFnPtr => intros; trivial
+  case fTuple => intros; trivial
+  case fMutLoan => intros; trivial
+  case fShrLoan => intros; trivial
+  case fMutBorrow => intros; trivial
+  case fResBorrow => intros; trivial
+  case fResLoan => intros; trivial
+  case fAdt => intros; trivial
+  case fCons => intros; trivial
+  case fStruct => intros; trivial
+  case fSymbolic => intros; trivial
+  case fIfThenElse => intros; trivial
   case refl =>
-      pn_circ_intros; rename_i he₀ _ _ _ _
+      intros; rename_i he₀ _ _ _ _
       exact .refl he₀
   case transRule =>
-      pn_circ_intros; rename_i _ _ _ τ₀ τ₁ τ₂ h₀₁ _ ih₀ ih₁ hw₀ hw₂ hc₀ hc₂
-      have hc₁ : τ₁.Closed := (h₀₁.closed_iff hD).mp hc₀
-      have hw₁ := (h₀₁.wellFormedL_iff hD hc₀).mp hw₀
-      exact SubtypeMixedTF.trans hD hw₀ hc₀ hc₂ (ih₀ hw₀ hw₁ hc₀ hc₁) (ih₁ hw₁ hw₂ hc₁ hc₂)
-  case literalValue => pn_circ_intros; exact .literalValue (by assumption) (by assumption)
-  case fnPtrPos => pn_circ_absurd
-  case fnPtrLink => pn_circ_absurd
-  case fnPtrNegKill => pn_circ_absurd
-  case fnPtrNegLocal => pn_circ_absurd
-  case symbolicElim => pn_circ_intros; exact .symbolicElim (by assumption) (by assumption)
-  case fnPtr =>
-      pn_circ_intros
+      intros; rename_i _ _ _ τ₀ τ₁ τ₂ h₀₁ _ ih₀ ih₁ hw₀ hw₂ hc₀ hc₂
+      have hc₁ : τ₁.Closed := (h₀₁.pkill.closed_iff hD).mp hc₀
+      have hw₁ := (h₀₁.pkill.wellFormedL_iff hD hc₀).mp hw₀
+      exact SubtypeMixedTFP.trans hD hw₀ hc₀ hc₂ (ih₀ hw₀ hw₁ hc₀ hc₁) (ih₁ hw₁ hw₂ hc₁ hc₂)
+  case literalValue => intros; exact .literalValue (by assumption) (by assumption)
+  case fnPtrPos =>
+      intros
+      rename_i hmem he₀ he₁ hlen hfresh hC' hΓ' hC hsat hargs hres _ _ _ _ _ _
+      exact .fnPtr he₀ he₁ (.fnPtrPos hmem he₀ he₁ hlen hfresh hC' hΓ' hC hsat hargs hres)
+  case fnPtrLink =>
+      intros
+      rename_i he₀ he₁ _ ih hw hw' hc hc'
+      subst he₀ he₁
+      exact .fnPtr rfl rfl (.fnPtrLink rfl rfl
+        (((ih hw hw' hc hc').fnPtr_leaf _ _ _ _ rfl).1 _ _ _ _ rfl))
+  case fnPtrNegKill =>
+      intros
+      rename_i he₀ he₁ h hpure hprot _ _ _ _
+      subst he₀ he₁
+      exact .fnPtr rfl rfl (.fnPtrNegKill rfl rfl h.fnPtr_reindex hpure hprot)
+  case fnPtrNegLocal =>
+      intros
       rename_i he₀ he₁ h _ _ _ _
       subst he₀ he₁
-      exact .fnPtr rfl rfl h.fnPtr_reindex
+      exact .fnPtr rfl rfl (.fnPtrNegLocal rfl rfl h.fnPtr_reindex)
+  case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
+  case fnPtr =>
+      intros
+      rename_i hε he₀ he₁ h _ _ _ _
+      subst he₀ he₁
+      exact .fnPtr rfl rfl (.fnPtr hε rfl rfl h.fnPtr_reindex)
   case symbolicSubtype =>
-      pn_circ_intros; rename_i he₀ he₁ _ ih _ _ _ _
+      intros; rename_i he₀ he₁ _ ih _ _ _ _
       exact .symbolicSubtype he₀ he₁ (ih (by simp) (by simp) (by simp [Value.Closed, Value.ClosedIn])
         (by simp [Value.Closed, Value.ClosedIn]))
   case ifThenElse =>
-      pn_circ_intros; rename_i he₀ he₁ _ _ ih₀ ih₁ hw hw' hc hc'
+      intros; rename_i he₀ he₁ _ _ ih₀ ih₁ hw hw' hc hc'
       subst he₀; subst he₁
       rw [Value.WellFormedL.ifThenElse_iff] at hw hw'
       exact .ifThenElse rfl rfl (ih₀ hw.2.1 hw'.2.1 (by lcv_close) (by lcv_close))
         (ih₁ hw.2.2 hw'.2.2 (by lcv_close) (by lcv_close))
   case resLoan =>
-      pn_circ_intros; rename_i he₀ he₁ hα hβ _ _ _ ihp ihc ihf hw hw' hc hc'
+      intros; rename_i he₀ he₁ hα hβ _ _ _ ihp ihc ihf hw hw' hc hc'
       subst he₀; subst he₁
       have hr := Value.WellFormedL.resLoan_iff.mp hw
       have hr' := Value.WellFormedL.resLoan_iff.mp hw'
@@ -5536,102 +5932,99 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.toTransFreeRec {D : DeclCtx}
         (ihc hr.2.2.2.1 hr'.2.2.2.1 (by lcv_close) (by lcv_close))
         (ihf hr.2.2.2.2 hr'.2.2.2.2 (by lcv_close) (by lcv_close))
   case resBorrow =>
-      pn_circ_intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf hw hw' hc hc'
+      intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf hw hw' hc hc'
       subst he₀; subst he₁
       have hr := Value.WellFormedL.resBorrow_iff.mp hw
       have hr' := Value.WellFormedL.resBorrow_iff.mp hw'
       exact .resBorrow rfl rfl hα hβ (ihp hr.2.1 hr'.2.1 (by lcv_close) (by lcv_close))
         (ihf hr'.2.2 hr.2.2 (by lcv_close) (by lcv_close))
   case resLoanActivate =>
-      pn_circ_intros; rename_i he₀ he₁ hd hcf hf _ hw _ hc _
+      intros; rename_i he₀ he₁ hd hcf hf _ hw _ hc _
       subst he₀; subst he₁
       have hr := Value.WellFormedL.resLoan_iff.mp hw
-      have hguard := LLBCA.ForgettableMixed.of_subtype hD
-        (Value.WellFormedL.mutBorrow_iff.mpr ⟨hr.1, hr.2.2.1, hr.2.2.2.1⟩)
-        (by simp only [Value.Closed, Value.ClosedIn] at hc ⊢; exact ⟨LftVar.LC_none [], hc.2.1, hc.2.2.1⟩)
-        (SubtypeMixed.mutBorrow (α := none) rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)) hf
+      have hguard := ForgettableMixed.guard_none_of_dead hd hf
       exact .resLoanLeft rfl hr.1 hcf (.refl rfl) (Compat.refl rfl) hguard (.refl rfl)
   case resBorrowActivate =>
-      pn_circ_intros; rename_i he₀ he₁ hd _ _ _ _
+      intros; rename_i he₀ he₁ hd _ _ _ _
       subst he₁
       exact .resBorrowLeft he₀ hd (.refl rfl)
   case resLoanDeadRight =>
-      pn_circ_intros; rename_i he₀ he₁ hd hpc hcf _ _ _ _
+      intros; rename_i he₀ he₁ hd hpc hcf _ _ _ _
       subst he₀
       exact .resLoanRight he₁ hd hpc hcf (.refl rfl)
   case resBorrowRight =>
-      pn_circ_intros; rename_i he₀ he₁ _ _ _ _
+      intros; rename_i he₀ he₁ _ _ _ _
       subst he₀
       exact .resBorrowRight he₁ (.refl rfl)
   case mutBorrow =>
-      pn_circ_intros; rename_i he₀ he₁ hle hp _ ihp ihc hw hw' hc hc'
+      intros; rename_i he₀ he₁ hle hp _ ihp ihc hw hw' hc hc'
       subst he₀; subst he₁
       obtain ⟨_, hwp, hwc⟩ := Value.WellFormedL.mutBorrow_iff.mp hw
       obtain ⟨_, hwp', hwc'⟩ := Value.WellFormedL.mutBorrow_iff.mp hw'
       exact .mutBorrow rfl rfl hle (ihp hwp' hwp (by lcv_close) (by lcv_close))
         (ihc hwc hwc' (by lcv_close) (by lcv_close))
   case shrBorrow =>
-      pn_circ_intros; rename_i he₀ he₁ hle hss _ _ _ _
+      intros; rename_i he₀ he₁ hle hss _ _ _ _
       subst he₀; subst he₁
       exact .shrBorrow rfl rfl hle hss
   case mutLoan =>
-      pn_circ_intros; rename_i he₀ he₁ hle _ ih hw hw' hc hc'
+      intros; rename_i he₀ he₁ hle _ ih hw hw' hc hc'
       subst he₀; subst he₁
       exact .mutLoan rfl rfl hle (ih (Value.WellFormedL.mutLoan_iff.mp hw)
         (Value.WellFormedL.mutLoan_iff.mp hw') (by lcv_close) (by lcv_close))
   case shrLoan =>
-      pn_circ_intros; rename_i he₀ he₁ hle _ ih hw hw' hc hc'
+      intros; rename_i he₀ he₁ hle _ ih hw hw' hc hc'
       subst he₀; subst he₁
       exact .shrLoan rfl rfl hle (ih (Value.WellFormedL.shrLoan_iff.mp hw)
         (Value.WellFormedL.shrLoan_iff.mp hw') (by lcv_close) (by lcv_close))
   case shrLoanSubsumed =>
-      pn_circ_intros; rename_i he₀ he₁ hmem hle _ ih hw hw' hc hc'
+      intros; rename_i he₀ he₁ hmem hle _ ih hw hw' hc hc'
       subst he₀; subst he₁
       exact .shrLoanSubsumed rfl rfl hmem hle (ih (Value.WellFormedL.shrLoan_iff.mp hw) hw'
         (by lcv_close) (by lcv_close))
   case box =>
-      pn_circ_intros; rename_i he₀ he₁ _ ih hw hw' hc hc'
+      intros; rename_i he₀ he₁ _ ih hw hw' hc hc'
       subst he₀; subst he₁
       exact .box rfl rfl (ih (Value.WellFormedL.box_iff.mp hw)
         (Value.WellFormedL.box_iff.mp hw') (by lcv_close) (by lcv_close))
   case tuple =>
-      pn_circ_intros; rename_i he₀ he₁ hlen _ ih hw hw' hc hc'
+      intros; rename_i he₀ he₁ hlen _ ih hw hw' hc hc'
       subst he₀; subst he₁
       exact .tuple rfl rfl hlen fun i hi => ih i hi
         (Value.WellFormedL.tuple_iff.mp hw _ (List.getElem_mem hi))
         (Value.WellFormedL.tuple_iff.mp hw' _ (List.getElem_mem (by omega)))
         (by lcv_close) (by lcv_close)
   case bot =>
-      pn_circ_intros; rename_i he₀ he₁ hforget hcompat _ _ _ _ _
+      intros; rename_i he₀ he₁ hforget hcompat _ _ _ _ _
       subst he₀; subst he₁
-      exact .bot rfl rfl hforget hcompat
+      exact .bot rfl rfl (Or.inl hforget) hcompat
   case mutLoanDeadLeft =>
-      pn_circ_intros; rename_i he₀ he₁ hdead _ ih hw hw' hc hc'
+      intros; rename_i he₀ he₁ hdead _ ih hw hw' hc hc'
       subst he₀; subst he₁
       exact .mutLoanDeadLeft rfl rfl hdead (ih (Value.WellFormedL.mutLoan_iff.mp hw) hw'
         (by lcv_close) (by lcv_close))
   case shrLoanDeadLeft =>
-      pn_circ_intros; rename_i he₀ he₁ hdead _ ih hw hw' hc hc'
+      intros; rename_i he₀ he₁ hdead _ ih hw hw' hc hc'
       subst he₀; subst he₁
       exact .shrLoanDeadLeft rfl rfl hdead (ih (Value.WellFormedL.shrLoan_iff.mp hw) hw'
         (by lcv_close) (by lcv_close))
   case mutLoanRight =>
-      pn_circ_intros; rename_i he₀ he₁ _ hforget ih _ hw hw' hc hc'
+      intros; rename_i he₀ he₁ _ hforget ih _ hw hw' hc hc'
       subst he₀; subst he₁
       exact .mutLoanRight rfl rfl (ih hw (Value.WellFormedL.mutLoan_iff.mp hw')
-        (by lcv_close) (by lcv_close)) hforget
+        (by lcv_close) (by lcv_close)) (Or.inl hforget)
   case mutLoanSame =>
-      pn_circ_intros; rename_i he₀ he₁ _ ih hw hw' hc hc'
+      intros; rename_i he₀ he₁ _ ih hw hw' hc hc'
       subst he₀; subst he₁
       exact .mutLoanSame rfl rfl (ih hw (Value.WellFormedL.mutLoan_iff.mp hw')
         (by lcv_close) (by lcv_close))
   case shrLoanRight =>
-      pn_circ_intros; rename_i he₀ he₁ _ ih hw hw' hc hc'
+      intros; rename_i he₀ he₁ _ ih hw hw' hc hc'
       subst he₀; subst he₁
       exact .shrLoanRight rfl rfl (ih hw (Value.WellFormedL.shrLoan_iff.mp hw')
         (by lcv_close) (by lcv_close))
   case adt =>
-      pn_circ_intros; rename_i he₀ he₁ hd hlenα hlenτ hα _ ihτ hw hw' hc hc'
+      intros; rename_i he₀ he₁ hd hlenα hlenτ hα _ ihτ hw hw' hc hc'
       subst he₀; subst he₁
       have hwτs := (Value.WellFormedL.adt_iff.mp hw).2
       have hwτs' := (Value.WellFormedL.adt_iff.mp hw').2
@@ -5640,14 +6033,14 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.toTransFreeRec {D : DeclCtx}
         (hwτs _ (List.getElem_mem hj)) (hwτs' _ (List.getElem_mem (by omega)))
         (hc.2 _ (List.getElem_mem hj)) (hc'.2 _ (List.getElem_mem (by omega)))
   case cons =>
-      pn_circ_intros; rename_i he₀ he₁ hlenτ hcompat hlenυ _ ihυ hw hw' hc hc'
+      intros; rename_i he₀ he₁ hlenτ hcompat hlenυ _ ihυ hw hw' hc hc'
       subst he₀; subst he₁
       exact .cons rfl rfl hlenτ hcompat hlenυ fun k hk => ihυ k hk
         ((Value.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
         ((Value.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
         (by lcv_close) (by lcv_close)
   case consAdt =>
-      pn_circ_intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ _ ihυ hw hw' hc hc'
+      intros; rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ _ ihυ hw hw' hc hc'
       subst he₀; subst he₁; subst hτf
       have hwadt := hw'.toWF hc'
       simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc'
@@ -5657,7 +6050,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.toTransFreeRec {D : DeclCtx}
         (by lcv_close)
         (TypeDecl.fieldTypes_wellFormed hD hd hwadt k (by omega)).closed
   case adtStruct =>
-      pn_circ_intros; rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ _ ihυ hw hw' hc hc'
+      intros; rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ _ ihυ hw hw' hc hc'
       subst he₀; subst he₁; subst hτf
       have hwadt := hw.toWF hc
       simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc
@@ -5667,20 +6060,28 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.toTransFreeRec {D : DeclCtx}
         (TypeDecl.fieldTypes_wellFormed hD hd hwadt k hk).closed
         (by lcv_close)
   case covariant =>
-      pn_circ_intros; rename_i ih hw hw' hc hc'
+      intros; rename_i ih hw hw' hc hc'
       exact .covariant (ih hw hw' hc hc')
   case contravariant =>
-      pn_circ_intros; rename_i ih hw hw' hc hc'
+      intros; rename_i ih hw hw' hc hc'
       exact .contravariant (ih hw' hw hc' hc)
   case invariant =>
-      pn_circ_intros; rename_i ih ih' hw hw' hc hc'
+      intros; rename_i ih ih' hw hw' hc hc'
       exact .invariant (ih hw hw' hc hc') (ih' hw' hw hc' hc)
+
+/-- `SubtypeMixed.toTransFreeRecPol` at `∘`. -/
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.toTransFreeRec {D : DeclCtx}
+    {Δ : LLBCA.TyVarCtx} (hD : D.WellFormed) {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeMixed D Δ Γ G .circ Α v₀ v₁)
+    (hw₀ : v₀.WellFormedL D Δ.toBC) (hc₀ : v₀.Closed) (hc₁ : v₁.Closed) :
+    SubtypeMixedTFP D Δ G .circ Γ Α v₀ v₁ :=
+  h.toTransFreeRecPol hD hw₀ hc₀ hc₁
 
 /-- `SubtypeMixed.toTransFreeRec` for a well-formed source. -/
 theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.toTransFree {D : DeclCtx}
     {Δ : LLBCA.TyVarCtx} (hD : D.WellFormed) {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
     {Α : LftSet} {v₀ v₁ : Value} (hwf : v₀.WellFormed D Δ.toBC)
-    (h : SubtypeMixed D Δ Γ G .circ Α v₀ v₁) : SubtypeMixedTF D Δ G Γ Α v₀ v₁ :=
+    (h : SubtypeMixed D Δ Γ G .circ Α v₀ v₁) : SubtypeMixedTFP D Δ G .circ Γ Α v₀ v₁ :=
   h.toTransFreeRec hD hwf.toL hwf.closed ((h.closed_iff hD).mp hwf.closed)
 
 end BorrowCheck.BC

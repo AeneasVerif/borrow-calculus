@@ -368,67 +368,70 @@ theorem _root_.BorrowCheck.LLBCA.PosLifetime.of_expandFn {D : DeclCtx} (s : Symb
   | lit l =>
       intro variance h
       simp only [Value.expandFn] at h
-      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
+      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
   | var a =>
       intro variance h
       simp only [Value.expandFn] at h
-      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
+      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
   | symbolic s' l =>
       intro variance h
       simp only [Value.expandFn] at h
-      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
+      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
   | bot τ₀ _ =>
       intro variance h
       simp only [Value.expandFn] at h
-      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
+      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
   | mutLoan κ τ₀ _ =>
       intro variance h
       simp only [Value.expandFn] at h
-      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
+      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
   | shrLoan κ τ₀ _ =>
       intro variance h
       simp only [Value.expandFn] at h
-      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
+      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
   | resLoan κ τ_p τ_c β τ_f _ _ _ =>
       intro variance h
       simp only [Value.expandFn] at h
-      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
+      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
   | resBorrow κ τ_p β τ_f _ _ =>
       intro variance h
       simp only [Value.expandFn] at h
-      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
-  | cons T n τs υs _ _ =>
+      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
+  | cons T n τs υs _ ihυ =>
       intro variance h
       simp only [Value.expandFn] at h
-      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
+      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, k, hk, hp⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
+      have hk' : k < υs.length := by simpa only [List.length_map] using hk
+      exact .cons rfl k hk'
+        (ihυ _ (List.getElem_mem hk') (by simpa only [List.getElem_map] using hp))
   | shrBorrow κ τ₀ ih =>
       intro variance h
       simp only [Value.expandFn] at h
-      obtain (⟨⟨⟩, hv⟩ | ⟨⟨⟩, hp⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
+      obtain (⟨⟨⟩, hv⟩ | ⟨⟨⟩, hp⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
       · exact .shrBorrowLft rfl hv
       · exact .shrBorrow rfl (ih hp)
   | mutBorrow κ τ_p τ_c ihp ihc =>
       intro variance h
       simp only [Value.expandFn] at h
-      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, hv⟩ | ⟨⟨⟩, hp⟩ | ⟨⟨⟩, hp⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
+      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, hv⟩ | ⟨⟨⟩, hp⟩ | ⟨⟨⟩, hp⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
       · exact .mutBorrowLft rfl hv
       · exact .mutBorrowPromise rfl (ihp hp)
       · exact .mutBorrowCurrent rfl (ihc hp)
   | box τ₀ ih =>
       intro variance h
       simp only [Value.expandFn] at h
-      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, hp⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
+      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, hp⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
       exact .box rfl (ih hp)
   | tuple τs ih =>
       intro variance h
       simp only [Value.expandFn] at h
-      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, i, hi, hp⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
+      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, i, hi, hp⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
       have hi' : i < τs.length := by simpa only [List.length_map] using hi
       exact .tuple rfl i hi' (ih _ (List.getElem_mem hi') (by simpa only [List.getElem_map] using hp))
   | adt T κs τs ih =>
       intro variance h
       simp only [Value.expandFn] at h
-      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, i, hi, hd, hκ, hv⟩ | ⟨⟨⟩, j, hj, hd, hp⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
+      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, i, hi, hd, hκ, hv⟩ | ⟨⟨⟩, j, hj, hd, hp⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩) := h
       · exact .adtLft rfl i hi hd hκ hv
       · have hj' : j < τs.length := by simpa only [List.length_map] using hj
         exact .adtArg rfl j hj' hd
@@ -436,7 +439,7 @@ theorem _root_.BorrowCheck.LLBCA.PosLifetime.of_expandFn {D : DeclCtx} (s : Symb
   | fnPtr n C τs τ_o ihs ih =>
       intro variance h
       simp only [Value.expandFn] at h
-      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, k, hk, hp⟩ | ⟨⟨⟩, hp⟩ | ⟨⟨⟩⟩) := h
+      obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, k, hk, hp⟩ | ⟨⟨⟩, hp⟩ | ⟨⟨⟩⟩) := h
       · have hk' : k < τs.length := by simpa only [List.length_map] using hk
         exact .fnPtrParam rfl k hk'
           (ihs _ (List.getElem_mem hk') (by simpa only [List.getElem_map] using hp))
@@ -453,7 +456,7 @@ theorem _root_.BorrowCheck.LLBCA.PosLifetime.of_expandFn {D : DeclCtx} (s : Symb
             simp only [Value.expandFn, ↓reduceIte, Bool.false_eq_true] at h
             exact .ifThenElse rfl (Or.inr rfl) (ih₁ h)
       · simp only [Value.expandFn, hs, ↓reduceIte] at h
-        obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, hor, hp⟩) := h
+        obtain (⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩⟩ | ⟨⟨⟩, hor, hp⟩) := h
         rcases hor with rfl | rfl
         · exact .ifThenElse rfl (Or.inl rfl) (ih₀ hp)
         · exact .ifThenElse rfl (Or.inr rfl) (ih₁ hp)
@@ -836,12 +839,13 @@ private theorem sharedMixed_expand {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx}
     exact .fnPtrLink rfl rfl h
   case fnPtrNegKill =>
     pn_circ_intros
-    rename_i Γ Γ_b G v w n C C' τs τs' τ τ' he₀ he₁ hsub hprot hw hw' hc hc'
+    rename_i Γ Γ_b G v w n C C' τs τs' τ τ' he₀ he₁ hsub hpure hprot hw hw' hc hc'
     subst he₀ he₁
     have hK := hsub.expandRec hD gs gb hw hc
     have hprot' := LLBCA.Protected.of_expandFn gs gb _ hprot
-    simp only [Value.expandFn] at hK hprot' ⊢
-    exact .fnPtrNegKill rfl rfl hK hprot'
+    have hpure' := hpure.expandFn gs gb
+    simp only [Value.expandFn] at hK hpure' hprot' ⊢
+    exact .fnPtrNegKill rfl rfl hK hpure' hprot'
   case fnPtrNegLocal =>
     pn_circ_intros
     rename_i Γ Γ_b G v w n C C' τs τs' τ τ' he₀ he₁ hsub hw hw' hc hc'
@@ -1221,12 +1225,13 @@ private theorem expandBlock {Δ : LLBCA.TyVarCtx} :
     exact .fnPtrLink rfl rfl h
   case fnPtrNegKill =>
     pn_circ_intros
-    rename_i Γ Γ_b G Α v w n C C' τs τs' τ τ' he₀ he₁ hsub hprot hw hw' hc hc'
+    rename_i Γ Γ_b G Α v w n C C' τs τs' τ τ' he₀ he₁ hsub hpure hprot hw hw' hc hc'
     subst he₀ he₁
     have hK := hsub.expandRec hD gs gb hw hc
     have hprot' := LLBCA.Protected.of_expandFn gs gb _ hprot
-    simp only [Value.expandFn] at hK hprot' ⊢
-    exact .fnPtrNegKill rfl rfl hK hprot'
+    have hpure' := hpure.expandFn gs gb
+    simp only [Value.expandFn] at hK hpure' hprot' ⊢
+    exact .fnPtrNegKill rfl rfl hK hpure' hprot'
   case fnPtrNegLocal =>
     pn_circ_intros
     rename_i Γ Γ_b G Α v w n C C' τs τs' τ τ' he₀ he₁ hsub hw hw' hc hc'

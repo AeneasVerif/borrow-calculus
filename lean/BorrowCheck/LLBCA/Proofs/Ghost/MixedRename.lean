@@ -94,6 +94,11 @@ theorem PosLifetime.substLifetimes {D : BC.DeclCtx} (σ : BC.Lifetime → BC.Lif
       simp only [BC.Value.substLifetimes]
       exact .adtArg rfl j (by simpa only [List.length_map] using hj) hd
         (by simpa only [List.getElem_map] using ih)
+  | cons he k hk _ ih =>
+      subst he
+      simp only [BC.Value.substLifetimes]
+      exact .cons rfl k (by simpa only [List.length_map] using hk)
+        (by simpa only [List.getElem_map] using ih)
   | fnPtrParam he k hk _ ih =>
       subst he
       rw [BC.Value.substLifetimes_fnPtr]
@@ -423,12 +428,13 @@ theorem SharedSubtypeMixed.substLifetimes_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {
       (by rw [he1, BC.Value.substLifetimes_fnPtr])
       (ih σ Γn (.neg Γ_b') hΓn (Polarity.RenameRel.neg σ hb))
   case fnPtrNegKill =>
-    intros; rename_i Γ _ G _ _ _ _ _ _ _ _ _ he0 he1 hfn hprot σ _ Γn εn hΓn hεn
+    intros; rename_i Γ _ G _ _ _ _ _ _ _ _ _ he0 he1 hfn hpure hprot σ _ Γn εn hΓn hεn
     obtain ⟨Γ_b', rfl, hb⟩ := hεn
     have hK := (BC.subtypeBlock_substLifetimes (D := D) (Δ := Δ.toBC)).1 hfn (σ := σ)
     rw [killSet_substLifetimes_of_eq σ hΓn G] at hK
     exact .fnPtrNegKill (by rw [he0, BC.Value.substLifetimes_fnPtr])
-      (by rw [he1, BC.Value.substLifetimes_fnPtr]) hK (hprot.substLifetimes σ hb hΓn)
+      (by rw [he1, BC.Value.substLifetimes_fnPtr]) hK (hpure.substLifetimes σ)
+      (hprot.substLifetimes σ hb hΓn)
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn σ _ Γn εn hΓn hεn
     obtain ⟨Γ_b', rfl, _⟩ := hεn
@@ -771,12 +777,13 @@ private theorem renameBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
       (by rw [he1, BC.Value.substLifetimes_fnPtr])
       (ih σ Γn (.neg Γ_b') hΓn (Polarity.RenameRel.neg σ hb))
   case fnPtrNegKill =>
-    intros; rename_i G _ _ _ _ _ _ _ _ _ _ he0 he1 hfn hprot σ _ Γn εn hΓn hεn
+    intros; rename_i G _ _ _ _ _ _ _ _ _ _ he0 he1 hfn hpure hprot σ _ Γn εn hΓn hεn
     obtain ⟨Γ_b', rfl, hb⟩ := hεn
     have hK := (BC.subtypeBlock_substLifetimes (D := D) (Δ := Δ.toBC)).2.1 hfn (σ := σ)
     rw [killSet_substLifetimes_of_eq σ hΓn G] at hK
     exact .fnPtrNegKill (by rw [he0, BC.Value.substLifetimes_fnPtr])
-      (by rw [he1, BC.Value.substLifetimes_fnPtr]) hK (hprot.substLifetimes σ hb hΓn)
+      (by rw [he1, BC.Value.substLifetimes_fnPtr]) hK (hpure.substLifetimes σ)
+      (hprot.substLifetimes σ hb hΓn)
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn σ _ Γn εn hΓn hεn
     obtain ⟨Γ_b', rfl, _⟩ := hεn

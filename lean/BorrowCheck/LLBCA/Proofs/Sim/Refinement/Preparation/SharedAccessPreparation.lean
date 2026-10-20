@@ -1104,7 +1104,7 @@ private theorem shared_access_preparation_fuel_supported
                       ((hlocal.2.2.2.2.1.mem_subtype hm).toSharedRec hwf.declsWf
                         hlocal.2.2.2.2.2.2.1.toL) hs
                     have hvchild := (hwf.sharedSubtype_refl hrchild rfl).transGhost hwf.declsWf hwchild
-                      (.transRule (htyped.toSharedRec hwf.declsWf hwchild.toBC) hbase)
+                      (.transRule (htyped.pkill.toSharedRec hwf.declsWf hwchild.toBC) hbase)
                     obtain ⟨nextFuel, hnextFuel⟩ :=
                       hpchild.preparationFuel hwf.toWellFormed ⟨_, _, _, _, _, _, rfl⟩
                     obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, htarget, hv, hf, hctor⟩ :=

@@ -907,12 +907,37 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   | cyclicMutBorrowKeep hr hw =>
       rename_i π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c
       have hweak := hweakEnv.read hr
-      apply retag_subtype (Γ := Γ) (Α := ∅) (Λ := Ω.loanSet) hm hEnv hr hw
-        (.cyclicMutBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl))
+      have hshape : (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).toBC.shape =
+          (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v_c).toBC.shape := by
+        simp [Value.toBC, BC.Value.shape]
+      apply value_write_transfer hm hEnv hr hw hweak.toBC_closed
+        (htargetWeak.read hw.readback).toBC_closed hshape
       intro w hv
+      have hmv := hm.read hr
       rw [ToLLBC.cases_iff] at hv
       obtain ⟨τ_w, wi, rfl, hAnn, hi⟩ := hv
-      exact .cyclicMutBorrow rfl ((mut_lifetime_compat D Δ none β τ_p τ_c).trans hAnn) hi rfl
+      have hv₀ : ToLLBC D Δ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)
+          (.cyclicMutBorrow ℓ τ_w wi) := .cyclicMutBorrow rfl hAnn hi rfl
+      have hrel : ToLLBC D Δ (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v_c)
+          (.cyclicMutBorrow ℓ τ_w wi) :=
+        .cyclicMutBorrow rfl ((mut_lifetime_compat D Δ none β τ_p τ_c).trans hAnn) hi rfl
+      refine ⟨_, hrel, ValueChange.refl D Ω.loanSet _, ?_⟩
+      apply Value.MemoryWf.of_shape_layout hm.declsWf
+        (by intro T tag cons αs ts vs he; cases he) hshape hmv hv₀ hrel rfl
+      · have h := hmv.root.layout.bcWf
+        simp only [Value.toBC] at h ⊢
+        have hp := BC.Value.WellFormed.mutBorrow_iff.mp h
+        exact BC.Value.WellFormed.mutBorrow_iff.mpr
+          ⟨hp.1, hp.2.1, hp.2.2.1, by simp [BC.LftVar.ClosedIn]⟩
+      · simpa only [Value.AnnotationsWf] using hmv.root.annotations
+      · intro T tag cons αs ts vs he
+        cases he
+      · intro k α₀ τ₀ α τ he
+        cases he
+      · intro e u hg
+        have he : u = v_c := by unfold Value.childAt at hg; grind
+        subst u
+        exact hmv.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))
   | cyclicMutLoan hr hd hw =>
       rename_i π vis ℓ Α_c α τ_f ts
       have hshape : (Value.cyclicMutLoan vis ℓ Α_c α τ_f ts).toBC.shape =

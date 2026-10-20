@@ -250,10 +250,24 @@ in the links of @sec-llbca-environments, the promise of a mutable borrow, the fu
 reserved borrow and the content of a cyclic mutable borrow against the future type of its loan) are
 the _links_ between a value given back and a future type, read at the polarity $plus.minus$:
 each function-pointer comparison outside function-pointer types in them is read either as in a
-pin or as a negative leaf (#box[SubtypeMixed-FnPtr-Link]). The views $tau_"fn"$ and
+pin or as a negative leaf (#box[SubtypeMixed-FnPtr-Link]). The comparisons which are the
+first step of a give-back are links too, read at $plus.minus$ as well, so that a value given
+back is linked to the future type of its loan by a sequence of links: the content of a reserved
+loan whose reservation has ended ($not #kw("res")$) against its promise and, in the links of
+@sec-llbca-environments, the promise of a reserved loan against the promise of its reserved
+borrow and the content of a cyclic reserved loan against the promise of its cyclic reserved
+borrow (likewise, the give-back payloads of $#box[#raw("endable_dying")]$, @sec-llbca-reorganizations).
+The give-back payloads of a borrow which BC sees are BC facts; those of a borrow inside a content
+which BC does not see are obtained from the BC facts on the type which stands for that content,
+through the typing of the content against that type. These typings are therefore read at
+$plus.minus$ as well: the retained content of a cyclic mutable borrow against its current type,
+the borrow of an activated reserved borrow and the loan of an activated reserved loan against
+the types they stand for, and the fields of a folded ADT against their declared types (as is
+the supertype of an endable source, @sec-llbca-reorganizations).
+The views $tau_"fn"$ and
 $tau_("fn",0)$ of a function pointer are each checked against the signature of the function by
-a pin, read at the polarity $+$. The shared views, the promise checks and the other comparisons
-stay at $circle.small$. Inside a
+a pin, read at the polarity $+$. The shared views, the pinned views, the payload of a type
+variable, the other promise checks and the other comparisons stay at $circle.small$. Inside a
 function-pointer type, a type frozen before the entry of a pointer call may only be below the
 view produced by the entry once the ghost of the call has ended, whereas outside
 function-pointer types the ghost is an ordinary live lifetime, with which other facts read in
@@ -358,7 +372,7 @@ $
   & #Wf($Alpha$, $#avcmb($ell$, $Alpha_c$, $beta^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v$)$, AD) \
   & quad ::= #jcompat($cal(D)$, $tau_p$, $tau_c$)
     and #Dead($beta^?$)
-    and #Ht($Gamma$, $emptyset$, $v$, $tau_c$) \
+    and #HtL($Gamma$, $emptyset$, $v$, $tau_c$) \
   & quad quad and #Wf($Alpha_c$, $v$, $#lltrue$) \
   & quad quad and #Bw($tau_p$)
     and #Bw($tau_c$) \
@@ -403,7 +417,7 @@ $
   & #Wf($Alpha$, $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$, AD) \
   & quad ::= #Bw($#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)
     and #Wf($Alpha$, $v_b$, AD) \
-  & quad quad and #Ht($Gamma$, $Alpha$, $v_b$, $#tmutb($beta^?$, $tau_f$, $tau_p$)$) \
+  & quad quad and #HtL($Gamma$, $Alpha$, $v_b$, $#tmutb($beta^?$, $tau_f$, $tau_p$)$) \
   & #Wf($Alpha$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$, AD) \
   & quad ::= #Le($beta^?$, $beta_0$) \
   & quad quad and (forall gamma. thin gamma in Alpha_c arrow.r.double (AD and #Dead($gamma$)) \
@@ -425,7 +439,7 @@ $
     and #jcompat($cal(D)$, $tau_p$, $tau_f$) \
   & quad quad and #Seq($Alpha$, $tau_f$, $tau_s$) \
   & quad quad and (not #kw("res") arrow.r.double #Dead($alpha^?$)
-    and #Ht($Gamma$, $emptyset$, $v_c$, $tau_p$) \
+    and #HtL($Gamma$, $emptyset$, $v_c$, $tau_p$) \
   & quad quad quad and #Fg($emptyset$, $#lltrue$, $v_c$)) \
   & quad quad and (not #kw("vis") arrow.r.double #Dead($beta^?$)) \
   & quad quad and #Bw($tau_p$)
@@ -435,7 +449,7 @@ $
   & quad ::= #Dead($alpha^?$)
     and #Bw($#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$) \
   & quad quad and #Wf($Alpha$, $v_l$, AD) \
-  & quad quad and #Ht($Gamma$, $Alpha$, $v_l$, $#tmutl($beta^?$, $tau_f$)$) \
+  & quad quad and #HtL($Gamma$, $Alpha$, $v_l$, $#tmutl($beta^?$, $tau_f$)$) \
   & #Wf($Alpha$, $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$, AD) \
   & quad ::= #Le($beta_0$, $beta$)
     and (not #kw("vis") arrow.r.double #Dead($beta$)) \
@@ -458,7 +472,7 @@ $
       #dfieldtypes($T_d$, $n$, $#ov($alpha''^?$)$, $#ov($tau$)$) = #ov($tau'_k$) arrow.r.double
       #Len($#ov($upsilon_k$)$) = #Len($#ov($tau'_k$)$) \
   & quad quad quad quad quad and (forall k. thin #Cp($upsilon_k$, $tau'_k$))
-    and (not #kw("cons") arrow.r.double forall k. thin #Ht($Gamma$, $Alpha$, $upsilon_k$, $tau'_k$))) \
+    and (not #kw("cons") arrow.r.double forall k. thin #HtL($Gamma$, $Alpha$, $upsilon_k$, $tau'_k$))) \
   & quad quad and #Wfs($Alpha$, $#ov($upsilon_k$)$, AD)
     and forall tau in #ov($tau$). thin #Bw($tau$) \
   & #Wf($Alpha$, $#avbot($#pnone$, $tau$)$, AD) ::= #Bw($tau$) \
@@ -846,28 +860,28 @@ $
   & quad quad arrow.r.double exists pi_b, #kw("res")_b, alpha_b, beta_b^?, tau_(p,b), tau_(f,b,0), tau_(f,b), tau_(s,b). \
   & quad quad quad #jread($Omega$, $pi_b$,
       RB($#kw("res")_b$, $alpha_b$, $tau_(p,b)$, $tau_(s,b)$, $beta_b^?$, $tau_(f,b,0)$, $tau_(f,b)$)) \
-  & quad quad quad and #Sub($tau_(p,l)$, $tau_(p,b)$)
+  & quad quad quad and #SubL($tau_(p,l)$, $tau_(p,b)$)
     and #SubL($tau_(f,b)$, $tau_(f,l)$)) \
   & quad and (#jread($Omega$, $pi_b$,
       RB($#kw("res")_b$, $alpha_b$, $tau_(p,b)$, $tau_(s,b)$, $beta_b^?$, $tau_(f,b,0)$, $tau_(f,b)$)) \
   & quad quad arrow.r.double exists pi_l, #kw("res"), #kw("vis"), alpha_l^?, beta_l^?, tau_(p,l), tau_(f,l), tau_(s,l), v_c. \
   & quad quad quad #jread($Omega$, $pi_l$,
       RL($#kw("res")$, $alpha_l^?$, $tau_(p,l)$, $v_c$, $#kw("vis")$, $beta_l^?$, $tau_(f,l)$, $tau_(s,l)$)) \
-  & quad quad quad and #Sub($tau_(p,l)$, $tau_(p,b)$)
+  & quad quad quad and #SubL($tau_(p,l)$, $tau_(p,b)$)
     and #SubL($tau_(f,b)$, $tau_(f,l)$)) \
   & quad and (#jread($Omega$, $pi_l$,
       $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta_l$, $tau_(f,l)$, $tau_(s,l)$, $v_c$)$) \
   & quad quad arrow.r.double exists pi_b, beta_b^?, tau_(f,b,0), tau_(f,b), tau_p, tau_(s,b). \
   & quad quad quad #jread($Omega$, $pi_b$,
       $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta_b^?$, $tau_(f,b,0)$, $tau_(f,b)$, $tau_p$, $tau_(s,b)$)$) \
-  & quad quad quad and #Ht($v_c$, $tau_p$)
+  & quad quad quad and #HtL($v_c$, $tau_p$)
     and #SubL($tau_(f,b)$, $tau_(f,l)$)) \
   & quad and (#jread($Omega$, $pi_b$,
       $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta_b^?$, $tau_(f,b,0)$, $tau_(f,b)$, $tau_p$, $tau_(s,b)$)$) \
   & quad quad arrow.r.double exists pi_l, #kw("vis"), beta_l, tau_(f,l), tau_(s,l), v_c. \
   & quad quad quad #jread($Omega$, $pi_l$,
       $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta_l$, $tau_(f,l)$, $tau_(s,l)$, $v_c$)$) \
-  & quad quad quad and #Ht($v_c$, $tau_p$)
+  & quad quad quad and #HtL($v_c$, $tau_p$)
     and #SubL($tau_(f,b)$, $tau_(f,l)$)) \
   & quad and (#jread($Omega$, $pi$, $v$) arrow.r.double thick #jread($Omega$, $pi'$, $v'$) arrow.r.double
       #ploanid($v$) = #psome($ell$) arrow.r.double #ploanid($v'$) = #psome($ell$) arrow.r.double pi' = pi) \
@@ -2565,7 +2579,20 @@ We reuse BC's $#plftfilter($Gamma$, $alpha$, $Alpha$)$ (see BC subtyping).
 Its premises comparing BC types (subtyping, shared subtyping, typing of a value, subtype
 sequences) are read in the mixed judgements $tack.r_"ghost"$ of $Gamma$ (_Mixed judgements_,
 @sec-llbca-statements), its forgettability premises in the mixed forgettability
-$tack.r_"ghost"$ of $Gamma$, and its lifetime premises in $Gamma$. A function-pointer value
+$tack.r_"ghost"$ of $Gamma$, and its lifetime premises in $Gamma$. The typing premises which
+re-establish a conjunct of $#box[#raw("wf_value")]$ read at the polarity $plus.minus$ (the
+contents which BC does not see, the content of a reserved loan whose reservation ends: in
+#box[Subtype-CyclicMutableBorrow], #box[Subtype-ActivatedReservedBorrow],
+#box[Subtype-ActivatedReservedBorrow-Right], #box[Subtype-ReservedLoan],
+#box[Subtype-ActivatedReservedLoan], #box[Subtype-ActivatedReservedLoan-Right] and
+#box[Subtype-Adt]) are read at $plus.minus Gamma$ too, and so are the premises which move a
+type compared at $plus.minus Gamma$ by a link of @sec-llbca-environments, so that the link is
+re-established: the promise premise of #box[Subtype-MutableBorrow] (compared with the future
+type of the loan), the promise premise of #box[Subtype-ReservedLoan] (compared with the promise
+of the reserved borrow) and the future-type premises of #box[Subtype-ReservedBorrow] and
+#box[Subtype-CyclicReservedBorrow] (compared with the future type of the loan). #box[Subtype-CyclicMutableBorrow] relates
+the retained contents as well, so that the function pointers inside them are re-pinned with
+their new views. A function-pointer value
 is not compared with its old view: #box[Subtype-FnPtr] _re-pins_ it, checking its new view
 against the signature of the function itself
 ($#ppin($cal(D)$, $Delta$, $Gamma$, $f$, $#ov($tau$)$, $tau'_"fn"$, $#lltrue$)$,
@@ -2628,7 +2655,7 @@ value is composed with BC shared subtyping, which needs closed types).
     $ #nrule(
       name: [Subtype-MutableBorrow],
       $Gamma tack.r alpha^? >= beta^?$,
-      $cal(D), Delta, Gamma, emptyset tack.r_"ghost" tau_p >= tau'_p$,
+      $cal(D), Delta, Gamma, emptyset tack.r_"ghost"^(plus.minus Gamma) tau_p >= tau'_p$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$,
           $Lambda union {ell}$, $v_c$, $v'_c$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
@@ -2651,9 +2678,11 @@ value is composed with BC shared subtyping, which needs closed types).
       $Gamma tack.r alpha^? >= beta^?
         quad cal(D), Delta, Gamma, emptyset tack.r_"ghost" tau_p >= tau'_p
         quad cal(D), Delta, Gamma, emptyset tack.r_"ghost" tau_c <= tau'_c$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha_c$, $Lambda union {ell}$, $v_c$, $v'_c$)
+        quad #phas_type_mixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v'_c$, $tau'_c$, p: $plus.minus Gamma$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$,
-        $#avcmb($ell$, $Alpha_c$, $beta^?$, $tau_(p,0)$, $tau'_p$, $tau_(c,0)$, $tau'_c$, $v_c$)$)$,
+        $#avcmb($ell$, $Alpha_c$, $beta^?$, $tau_(p,0)$, $tau'_p$, $tau_(c,0)$, $tau'_c$, $v'_c$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -2749,7 +2778,7 @@ value is composed with BC shared subtyping, which needs closed types).
       $#pprefix($tau_s$, $tau'_s$)
         quad #psubtype_sequence($cal(D)$, $Delta$, $Gamma$,
           $#plftfilter($Gamma$, $beta_0$, $Alpha$)$, $tau_p$, $tau'_s$)$,
-      $#jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau'_f$, $tau_f$)$,
+      $#jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau'_f$, $tau_f$, p: $plus.minus Gamma$)$,
       $not #kw("res")' arrow.r.double Gamma tack.r #ldead($alpha'$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
@@ -2761,7 +2790,7 @@ value is composed with BC shared subtyping, which needs closed types).
     $ #nrule(
       name: [Subtype-CyclicReservedBorrow],
       $Gamma tack.r beta^? >= beta'^? quad #pprefix($tau_s$, $tau'_s$)$,
-      $#jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau'_f$, $tau_f$)$,
+      $#jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau'_f$, $tau_f$, p: $plus.minus Gamma$)$,
       $#psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $beta_0$, $Alpha$)$,
         $tau_p$, $tau'_s$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
@@ -2776,7 +2805,7 @@ value is composed with BC shared subtyping, which needs closed types).
         $#tresb($alpha'^?$, $tau'_p$, $beta'^?$, $tau'_f$)$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v_b$, $v'_b$)$,
       $#phas_type_mixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v'_b$,
-        $#tmutb($beta'^?$, $tau'_f$, $tau'_p$)$)$,
+        $#tmutb($beta'^?$, $tau'_f$, $tau'_p$)$, p: $plus.minus Gamma$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$,
         $#avarb($alpha'^?$, $tau'_p$, $beta'^?$, $tau'_f$, $v'_b$)$)$,
@@ -2794,7 +2823,7 @@ value is composed with BC shared subtyping, which needs closed types).
     $ #nrule(
       name: [Subtype-ActivatedReservedBorrow-Right],
       $#phas_type_mixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$,
-        $#tmutb($beta^?$, $tau_f$, $tau_p$)$)$,
+        $#tmutb($beta^?$, $tau_f$, $tau_p$)$, p: $plus.minus Gamma$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$,
         $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v$)$)$,
     ) $),
@@ -2802,7 +2831,7 @@ value is composed with BC shared subtyping, which needs closed types).
     $ #nrule(
       name: [Subtype-ReservedLoan],
       $Gamma tack.r alpha^? >= alpha'^? quad Gamma tack.r beta^? <= beta'^?$,
-      $#jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau'_p$, $tau_p$)$,
+      $#jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau'_p$, $tau_p$, p: $plus.minus Gamma$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$,
         $Lambda union {ell}$, $v_c$, $v'_c$)$,
       $#pprefix($tau_s$, $tau'_s$)
@@ -2811,7 +2840,7 @@ value is composed with BC shared subtyping, which needs closed types).
         ((Gamma tack.r #ldead($alpha'^?$)) and
           #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v'_c$))$,
       $not #kw("res")' arrow.r.double
-        #phas_type_mixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v'_c$, $tau'_p$)$,
+        #phas_type_mixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v'_c$, $tau'_p$, p: $plus.minus Gamma$)$,
       $not #kw("vis")' arrow.r.double Gamma tack.r #ldead($beta'^?$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
@@ -2839,7 +2868,7 @@ value is composed with BC shared subtyping, which needs closed types).
       $Gamma tack.r #ldead($alpha'^?$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v_l$, $v'_l$)$,
       $#phas_type_mixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v'_l$,
-        $#tmutl($beta'^?$, $tau'_f$)$)$,
+        $#tmutl($beta'^?$, $tau'_f$)$, p: $plus.minus Gamma$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$,
         $#avarl($alpha'^?$, $tau'_p$, $tau'_c$, $beta'^?$, $tau'_f$, $v'_l$)$)$,
@@ -2862,7 +2891,7 @@ value is composed with BC shared subtyping, which needs closed types).
       $#jcompat($cal(D)$, $tau_p$, $tau_c$)
         quad #jcompat($cal(D)$, $tau_c$, $tau_f$)$,
       $#phas_type_mixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$,
-        $#tmutl($beta^?$, $tau_f$)$)$,
+        $#tmutl($beta^?$, $tau_f$)$, p: $plus.minus Gamma$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$,
         $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v$)$)$,
     ) $),
@@ -2978,7 +3007,7 @@ value is composed with BC shared subtyping, which needs closed types).
          #dat($T_d$, "typeVars", $j$) |-> tau'_j} thin #kw("in") \
        quad forall k. quad
          #phas_type_mixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $upsilon'_k$,
-           tsubst($sigma$, dconsfield($T_d$, $n$, $k$))))$,
+           tsubst($sigma$, dconsfield($T_d$, $n$, $k$)), p: $plus.minus Gamma$))$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau_j$)$, $#ov($upsilon_k$)$),
         avadt($Tau$, $n$, $#kw("cons")'$, $#ov($alpha'^?_i$)^?$, $#ov($tau'_j$)$,
@@ -4350,11 +4379,14 @@ enclosing shared loans are $Alpha$, is an *endable source* if it has an endable 
 forgettable supertype (forgettable at $#kw("inside") = #kw("true")$, as in the premise of
 `Subtype-MutableLoan-Right`). Like forgettability, it is a member of the mixed judgements
 (_Mixed judgements_, @sec-llbca-statements): its supertype is read in the mixed subtyping
-$tack.r_"ghost"$ of $Gamma$ and its forgettable disjunct in the mixed forgettability; only its
-endable disjunct, BC's judgement $#box[#raw("endable")]$, is read in $Gamma$:
+$tack.r_"ghost"$ of $Gamma$, at the polarity $plus.minus Gamma$, and its forgettable disjunct in
+the mixed forgettability (at $circle.small$); only its endable disjunct, BC's judgement
+$#box[#raw("endable")]$, is read in $Gamma$. The supertype is read at $plus.minus Gamma$ because
+the give-back payloads of $#box[#raw("endable_dying")]$ (below) of the borrows of a value are
+obtained by composing it with the BC facts of $#box[#raw("endable")]$:
 $
   #pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$) ::= &
-    exists tau'. thin #jsubmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$, $tau'$)
+    exists tau'. thin #jsubmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$, $tau'$, p: $plus.minus Gamma$)
     and (#pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau'$) \
   & quad or #jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $tau'$))
 $
@@ -4366,7 +4398,18 @@ filters of enclosing shared loans are read in $Gamma$, while the subtyping paylo
 conditions $... <= tau_p$ and $... <= tau_f$ under the guards), which relate views to promises
 and future types, are read in the mixed subtyping $tack.r_"ghost"$ of $Gamma$, and the endable
 sources and the forgettability of the content of a reserved loan are members of the mixed
-judgements as well (_Mixed judgements_, @sec-llbca-statements). As in the
+judgements as well (_Mixed judgements_, @sec-llbca-statements). The subtyping payloads are the
+first step of the give-back of the dying borrow (the content of a mutable borrow or of a reserved
+loan against its promise, the latest view of a reserved or cyclic reserved borrow against its
+future type): like the links (_Well-formedness and ghost lifetimes_, before
+$#box[#raw("wf_value")]$), they are read at the polarity $plus.minus Gamma$, protected in the
+killed context $Gamma$ in which they are read, which is the context of the environment after
+#box[Reorg-EndLifetimes]; the forgettability stays at $circle.small$. For a borrow which BC
+sees, a payload is BC's own premise of $#box[#raw("endable")]$ on the BC view
+$#tobc($Omega$)$ (for instance $#tobc($v_c$) <= tau_p$ for a mutable borrow), a BC derivation
+on BC types; for a borrow inside a content which BC does not see, it is BC's premise on the
+type standing for that content composed with the typing of the content against that type, read at
+$plus.minus$ in $#box[#raw("wf_value")]$ for this reason. As in the
 well-formedness of values ($#box[#raw("wf_value")]$), $Alpha$ is the set of enclosing shared loans. BC types are never entered.
 #[
   #show math.equation: set block(breakable: true)
@@ -4379,7 +4422,7 @@ $
     ::= forall i, thin #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v_i$) \
   & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $v_c$)$) \
   & quad ::= ((Gamma tack.r #ldead($alpha_0$)) arrow.r.double
-      #jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#tobc($v_c$)$, $tau_p$)) \
+      #jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#tobc($v_c$)$, $tau_p$, p: $plus.minus Gamma$)) \
   & quad quad and #pendabledying($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$, $v_c$) \
   & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$)
     ::= #kw("true") \
@@ -4409,20 +4452,20 @@ $
         $#platest($tau_p$, $tau_s$)$)) \
   & quad quad and ((Gamma tack.r #ldead($beta_0$)) arrow.r.double
       #jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$,
-        $#platest($tau_p$, $tau_s$)$, $tau_f$)) \
+        $#platest($tau_p$, $tau_s$)$, $tau_f$, p: $plus.minus Gamma$)) \
   & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$)
     ::= #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v_b$) \
   & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$) \
   & quad ::= (Gamma tack.r #ldead($beta_0$)) arrow.r.double
       (#jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$,
-        $#platest($tau_p$, $tau_s$)$, $tau_f$) \
+        $#platest($tau_p$, $tau_s$)$, $tau_f$, p: $plus.minus Gamma$) \
   & quad quad and #pendablesource($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $beta_0$, $Alpha$)$,
         $#platest($tau_p$, $tau_s$)$)) \
   & #pendabledying($cal(D)$, $Delta$, $Gamma$, $Alpha$,
       $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
         $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$) \
   & quad ::= ((#kw("res") and Gamma tack.r #ldead($alpha_0$)) arrow.r.double
-      (#jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#tobc($v_c$)$, $tau_p$) \
+      (#jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#tobc($v_c$)$, $tau_p$, p: $plus.minus Gamma$) \
   & quad quad quad and #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$))) \
   & quad quad and ((Gamma tack.r #ldead($beta_0$)) arrow.r.double
       #pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#platest($tau_f$, $tau_s$)$)) \
@@ -5598,7 +5641,13 @@ whole function-pointer comparison in $#lkill($Gamma$, $G$)$, #box[SubtypeMixed-F
 $tack.r_G^circle.small$. The polarity $+Gamma_b$ is the reading of the pins of function pointers
 ($#ppin($cal(D)$, $Delta$, $Gamma$, $f$, $#ov($tau_j$)$, $tau$, $#kw("allowDead")$)$,
 defined after $#box[#raw("wf_value")]$), $plus.minus Gamma_b$ the reading of the links between a value given back and a
-future type (_Well-formedness and ghost lifetimes_, before $#box[#raw("wf_value")]$), and $-Gamma_b$ the reading of the negative leaves.
+future type (_Well-formedness and ghost lifetimes_, before $#box[#raw("wf_value")]$), including
+the comparisons which are the first step of a give-back (the content of a reserved loan against
+its promise, the promise of a reserved loan against that of its reserved borrow, the content of
+a cyclic reserved loan against the promise of its cyclic reserved borrow, and
+the give-back payloads of $#box[#raw("endable_dying")]$, and the typings of the contents which BC
+does not see and the supertype of an endable source, through which these payloads are
+obtained), and $-Gamma_b$ the reading of the negative leaves.
 The protection context is never an opened context: every top-level use of $+Gamma_b$ or
 $plus.minus Gamma_b$ (a pin, a link, a re-pin) starts with the context $Gamma$ of the judgement as
 $Gamma_b$, and the rules for function pointers pass this inherited $Gamma_b$ down unchanged. This
@@ -5621,7 +5670,10 @@ type $tau_f$ only for the reading after the end of $alpha_0$, and $alpha_0$ neve
 $r <= alpha_0$ holds: ending $alpha_0$ (with any set $A$ containing it) kills the lifetimes
 below $alpha_0$, among which the frozen $r$, which
 $#pendablelifetimectx($Gamma$, $A$)$ forbids; the constraint $r <= alpha_0$ is removed only
-when $r$ or $alpha_0$ ends, and $r$ stays frozen and live. When
+when $r$ or $alpha_0$ ends, and $r$ stays frozen and live. The give-back payloads of
+$#box[#raw("endable_dying")]$ are not an exception: #box[Reorg-EndLifetimes] checks them in
+$#lkill($Gamma$, $Alpha$)$, which is the lifetime context $Gamma'$ after the rule, so their
+protection context is the context of the judgement in which the value given back is read. When
 the protection context is irrelevant, we speak of the polarities $+$ and $plus.minus$. Every
 rule other than the rules for function pointers passes $epsilon$ unchanged to all its type
 premises (the variance flips of the ADT rules, the give-backs, #box[SubtypeMixed-MutableLoan-Right]
@@ -5677,12 +5729,39 @@ constraint added in the current frame can place them below a ghost (the ghosts a
 and $Gamma_b$, never an opened context, has no bound lifetime through which such a constraint
 could be relayed). A leaf of a link under
 #box[SubtypeMixed-FnPtr-Link], or below a parameter of #box[SubtypeMixed-FnPtr-Pos], derived by
-#box[SubtypeMixed-FnPtr-Neg-Kill] is subject to the same premise. No value records which of the
+#box[SubtypeMixed-FnPtr-Neg-Kill] is subject to the same premise. This rule (and
+#box[SharedSubtypeMixed-FnPtr-Neg-Kill]) also asks that the right-hand side be a pure type
+(_Definition (pure types)_, below), in which $#box[#raw("protected")]$ sees every output
+occurrence: otherwise #box[SubtypeMixed-Trans] would bypass the protection of
+$A = #kw("fn") (#tshrb($rho'$, $#tu32$)) arrow.r #tshrb($rho$, $#tu32$)$ ($rho <= g in G$) through the
+protected twin $#kw("fn") (#tshrb($rho'$, $#tu32$)) arrow.r #tmutl($emptyset$, $#tshrb($rho$, $#tu32$)$)$.
+No value records which of the
 two rules derives a leaf: the invariant only asks that each leaf have a derivation by one of them. All the lifetime
 premises outside negative leaves are read in $Gamma$ at every polarity; a lifetime that is dead
 at an input position of a pin's target is handled by the instantiation of the pin
 ($kappa^?_i := emptyset$, or an occurrence of $x$ re-instantiated by $emptyset$), and at a link position by
 #box[SubtypeMixed-FnPtr-Link].
+
+*Definition (pure types):* A BC type is _pure_ when it contains no $bot$, loan, reserved
+borrow or loan, symbolic value or conditional type, at any depth (inside nested function-pointer
+types too), except in the type arguments of a constructor value, which are only compared by
+$#jcompat($cal(D)$, $tau$, $tau'$)$. Below, $kappa^?$ is an optional lifetime, free, bound or
+$emptyset$:
+#[
+  #show math.equation: set block(breakable: true)
+$
+&#ppuretype($tau_"lit"$) = #kw("true") \
+&#ppuretype($a$) = #kw("true") \
+&#ppuretype($(#ov($tau_i$))$) = forall i. #ppuretype($tau_i$) \
+&#ppuretype($#tmutb($kappa^?$, $tau_p$, $tau_c$)$) = #ppuretype($tau_p$) and #ppuretype($tau_c$) \
+&#ppuretype($#tshrb($kappa^?$, $tau$)$) = #ppuretype($tau$) \
+&#ppuretype($#tbox($tau$)$) = #ppuretype($tau$) \
+&#ppuretype($#tadt[$Tau$][$#ov($kappa^?$)$][$#ov($tau_j$)$]$) = forall j. #ppuretype($tau_j$) \
+&#ppuretype($#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$) = forall k. #ppuretype($upsilon_k$) \
+&#ppuretype($#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)$) = (forall k. #ppuretype($tau_k$)) and #ppuretype($tau$) \
+&#ppuretype($tau$) = #kw("false") quad #kw("otherwise")
+$
+]
 
 *Output lifetimes.* The _output lifetimes_ $#plftspos($cal(D)$, $tau$)$ of a BC type are its
 free lifetimes at a positive or invariant position; the output occurrences protected by
@@ -5693,7 +5772,8 @@ enclosing position of variance $#kw("variance")$, is not contravariant. The vari
 reversed at each parameter of a function-pointer type, composed with the declared variance at
 each ADT argument, and becomes invariant under the promise and the current type of a mutable
 borrow; the lifetime of a borrow and the lifetime arguments of an ADT take the current
-variance. The lifetimes of the where-clauses and the bound lifetimes of function-pointer types
+variance; the fields of a constructor value take the current variance, its type arguments are
+not read. The lifetimes of the where-clauses and the bound lifetimes of function-pointer types
 are not included (in @fig-llbca-poslft, $alpha$ designates a free lifetime, while $kappa^?$
 may be bound or $emptyset$). A conditional type $#tite($s$, $tau_0$, $tau_1$)$ has the output
 lifetimes of both of its branches, at the same variance (#box[PosLifetime-IfThenElse]), so
@@ -5761,6 +5841,13 @@ $
         quad #dlookup($cal(D)$, $Tau$) = T_d
         quad #pposlft($cal(D)$, $#vcompose($#kw("variance")$, $dvariance(T_d, "typeVars", j)$)$, $tau_j$, $alpha$)$,
       $#pposlft($cal(D)$, $#kw("variance")$, $#tadt[$Tau$][$#ov($kappa^?$)$][$#ov($tau_j$)$]$, $alpha$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [PosLifetime-Cons],
+      $k < #ov($upsilon_k$).#kw("length")
+        quad #pposlft($cal(D)$, $#kw("variance")$, $upsilon_k$, $alpha$)$,
+      $#pposlft($cal(D)$, $#kw("variance")$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$, $alpha$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -5905,6 +5992,13 @@ the where-clauses.
         quad #dlookup($cal(D)$, $Tau$) = T_d
         quad #pposocc($Gamma_b$, $G$, $cal(D)$, $Gamma$, $K$, $B$, $#vcompose($#kw("variance")$, $dvariance(T_d, "typeVars", j)$)$, $tau_j$, $Gamma'$, $K'$, $B'$, $o$)$,
       $#pposocc($Gamma_b$, $G$, $cal(D)$, $Gamma$, $K$, $B$, $#kw("variance")$, $#tadt[$Tau$][$#ov($kappa^?$)$][$#ov($tau_j$)$]$, $Gamma'$, $K'$, $B'$, $o$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [PosOccurrence-Cons],
+      $k < #ov($upsilon_k$).#kw("length")
+        quad #pposocc($Gamma_b$, $G$, $cal(D)$, $Gamma$, $K$, $B$, $#kw("variance")$, $upsilon_k$, $Gamma'$, $K'$, $B'$, $o$)$,
+      $#pposocc($Gamma_b$, $G$, $cal(D)$, $Gamma$, $K$, $B$, $#kw("variance")$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$, $Gamma'$, $K'$, $B'$, $o$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -6308,7 +6402,8 @@ obligations of the mechanization.
       $tau_"fn" = #tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)
         quad tau'_"fn" = #tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'$)$,
       $#jsubtype($cal(D)$, $#tobc($Delta$)$, $#lkill($Gamma$, $G$)$, $Alpha$, $tau_"fn"$, $tau'_"fn"$)$,
-      $#pprotected($Gamma_b$, $G$, $cal(D)$, $Gamma$, $tau'_"fn"$)$,
+      $#ppuretype($tau'_"fn"$)
+        quad #pprotected($Gamma_b$, $G$, $cal(D)$, $Gamma$, $tau'_"fn"$)$,
       $#jsubmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_"fn"$, $tau'_"fn"$, p: $-Gamma_b$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -6730,7 +6825,8 @@ obligations of the mechanization.
       $tau_"fn" = #tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)
         quad tau'_"fn" = #tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'$)$,
       $#jssubtype($cal(D)$, $#tobc($Delta$)$, $#lkill($Gamma$, $G$)$, $tau_"fn"$, $tau'_"fn"$)$,
-      $#pprotected($Gamma_b$, $G$, $cal(D)$, $Gamma$, $tau'_"fn"$)$,
+      $#ppuretype($tau'_"fn"$)
+        quad #pprotected($Gamma_b$, $G$, $cal(D)$, $Gamma$, $tau'_"fn"$)$,
       $#jssubmixed($cal(D)$, $Delta$, $Gamma$, $tau_"fn"$, $tau'_"fn"$, p: $-Gamma_b$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -6900,15 +6996,61 @@ pointer carries the pin of its new view, read at $#lghosts($Gamma_1$)$. The set 
 only drives the collapse of the type arguments and the premise placing $gamma$ below the live
 lifetimes; the pins are always read at the ghosts of the lifetime context, here
 $#lghosts($Gamma_1$) = #lghosts($Gamma_0$)$, all frozen in $Gamma_1$. The links that the entry
-produces (the comparisons at the polarity $plus.minus$ of the borrows of its arguments against
-their future types) are subject to a proof obligation of the simulation, which concerns the set
+produces (the comparisons at the polarity $plus.minus$ in $#box[#raw("wf_value")]$ and in the links
+of @sec-llbca-environments which the coercion of the entry moves: the borrows of its arguments against
+their future types, the promises and contents of the reserved and cyclic reserved pairs against the
+promises of their borrows, which the environment subtyping moves through
+#box[Subtype-ReservedLoan] and #box[Subtype-ReservedBorrow], the content of a cyclic mutable
+borrow against the future type of its loan (the link between a cyclic mutable loan and its
+borrow, re-established after #box[Subtype-CyclicMutableBorrow] re-pins the content: an output
+lifetime dead in $tau_f$ which the re-pin turns into $gamma$ is compared as
+$#tshrb($gamma$, $tau$)$ against $#tshrb($emptyset$, $tau$)$, which holds; in the steps which
+mirror a BC step, the content is unchanged, $v'_c = v_c$), and the typings of the contents
+which BC does not see) are subject to a proof obligation of the simulation, which concerns the set
 $G$ of the entry and not $#lghosts($Gamma_0$)$: at each position of an output of such a link read
 in $Gamma_1$ (an output reached through references, ADTs and the outputs of function-pointer
 comparisons at $+$, not inside a negative leaf), every lifetime $s$ of the side of the value
 that is dead in $#lkill($Gamma_0$, $G$)$ is dead in $Gamma_0$, so that the collapse does not
 turn it into $gamma$ where the lifetime of the frozen side is live; otherwise the enclosing
 function-pointer comparison is derived by #box[SubtypeMixed-FnPtr-Link], with the outputs of the
-frozen side protected. After the
+frozen side protected. The same obligation applies to the links that the other steps of the
+simulation move or produce without a BC fact: the collapse of the type arguments and the
+lifetime substitutions (which rename both sides of a link), and the return of a pointer call
+(which moves the links of the returned environment back to $Gamma$). The premises of the
+environment subtyping into $Omega_e$ which are read at $plus.minus Gamma$ because they
+re-establish a link (the promise premise of #box[Subtype-MutableBorrow], the promise premise of
+#box[Subtype-ReservedLoan], the future-type premises of #box[Subtype-ReservedBorrow] and
+#box[Subtype-CyclicReservedBorrow]) are subject to the same obligation, as part of the
+requirement that a suitable choice of $G$ exists, with the _old_ type ($tau_p$, resp. $tau_f$,
+before the entry) as the frozen side and the collapsed one ($tau'_p$, resp. $tau'_f$) as the
+side of the value. This subsumes the obligation on the link itself, which follows from the
+premise and the link before the entry by transitivity at $plus.minus$; the converse fails, so
+the link version is not enough. In a nested call, let $tau_f = #tfnptr($0$, $emptyset$, $[]$,
+$#tshrb($emptyset$, $#tu32$)$)$ be the future type of a loan and $tau_p = #tfnptr($0$,
+$emptyset$, $[]$, $#tshrb($y$, $#tu32$)$)$ the promise of its borrow, with $y <= g$ for an
+enclosing ghost $g$, $y$ live in $Gamma_0$, and let the collapse give $tau'_p = #tfnptr($0$,
+$emptyset$, $[]$, $#tshrb($gamma$, $#tu32$)$)$. The link $tau'_p <= tau_f$ holds ($gamma$
+against $emptyset$ at an output position), but the premise $tau_p >= tau'_p$ compares $gamma$
+with the live $y$ at an output position: $G$ must be chosen so that $y$ is not turned into
+$gamma$, or that comparison is derived by #box[SubtypeMixed-FnPtr-Link] with the outputs of
+the old $tau_p$ protected. In the body of a callee, the steps which mirror a BC step produce
+these four premises at $plus.minus Gamma$ from the premises of BC (which are derivations on BC
+types, hence at every polarity), modulo the obligation above on the lifetime substitution
+$sigma$ of the call, which renames both sides of the comparison. A comparison between
+function-pointer types which holds only once the ghost has ended, through a parameter of a
+parameter (the lifetime of the frozen side compared with the ghost being bound and at a
+negative position), is admitted at $plus.minus$ when it lies in such a link: the parameters are
+compared by a negative leaf (#box[SubtypeMixed-FnPtr-Pos]), derived by
+#box[SubtypeMixed-FnPtr-Neg-Kill] in $#lkill($Gamma_1$, $G$)$, whose premises on its right-hand
+side, the parameter of the frozen type, are its purity and the protection of its live
+output occurrences, among which that lifetime is not. The type-side collapse of a content which
+BC does not see is not subject to the obligation: the retained content of a cyclic mutable
+borrow among the arguments is re-pinned by #box[Subtype-CyclicMutableBorrow] together with
+its current type, so a function pointer in it whose view has a dead output lifetime that the
+collapse turns into $gamma$ (e.g. $#tfnptr($0$, $emptyset$, $[]$, $#tshrb($emptyset$, $tau$)$)$ becoming
+$#tfnptr($0$, $emptyset$, $[]$, $#tshrb($gamma$, $tau$)$)$) carries the pin of its new view, which
+the re-instantiation of the dead lifetimes admits ($gamma in Gamma.#kw("ghosts")$), and the
+typing of the content at the new current type compares no old view with the new one. After the
 call, we allow a
 reorganization to go back to the original lifetime context $Gamma$ (in practice: we end
 $gamma$, which removes it from the ghosts).

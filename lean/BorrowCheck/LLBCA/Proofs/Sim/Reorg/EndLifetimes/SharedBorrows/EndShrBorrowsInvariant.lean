@@ -295,10 +295,10 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
 /-- A typing moves back along a BC step of the value's image (lifted to the mixed
     typing). -/
 private theorem HasType.ofSubtypeBack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset Lifetime} {Α : BC.LftSet} {source target : Value} {τ : BC.Value}
+    {G : Finset Lifetime} {ε : Polarity} {Α : BC.LftSet} {source target : Value} {τ : BC.Value}
     (hback : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC)
-    (h : HasTypeMixed D Δ Γ G .circ Α source τ) : HasTypeMixed D Δ Γ G .circ Α target τ :=
-  SubtypeMixed.transRule (SubtypeMixed.of_bc hback.of_empty_alpha) h
+    (h : HasTypeMixed D Δ Γ G ε Α source τ) : HasTypeMixed D Δ Γ G ε Α target τ :=
+  SubtypeMixed.transRule (SubtypeMixed.of_bc_le_any hback.of_empty_alpha (BC.Ctx.Le.refl _)) h
 
 theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx}
@@ -691,7 +691,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                 simp only [List.getElem_map]
               rw [hset]
               have hback := (hresults k hkSource).subtypeBack
-              exact SubtypeMixed.transRule (SubtypeMixed.of_bc hback.of_empty_alpha) hsub_v
+              exact SubtypeMixed.transRule ((SubtypeMixed.of_bc_le_any hback.of_empty_alpha (BC.Ctx.Le.refl _))) hsub_v
         refine {
           wellFormed := by
             simpa only [Value.endHardShrBorrows,

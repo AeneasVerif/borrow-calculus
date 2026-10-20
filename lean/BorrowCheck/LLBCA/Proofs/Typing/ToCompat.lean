@@ -287,21 +287,21 @@ private theorem SharedSubtypeVTP.toBC_shape {Δ : TyVarCtx} {Γ_b Γ Γwf : LftC
   | activatedResBorrow hv hτ hi ih =>
       intro hwf
       subst_vars
-      have he := hwf.2.2.toShape.symm.trans (ih hwf.2.1)
+      have he := hwf.2.2.pkill.toShape.symm.trans (ih hwf.2.1)
       simpa only [Value.toBC, BC.Value.shape] using he
   | activatedResLoanSkip hv hi ih =>
       intro hwf
       subst_vars
       have hr := BC.Value.WellFormedL.resLoan_iff.mp hwf.2.1.toL
       have he := (hr.1.symm.trans hr.2.1).toShape
-      have ht := hwf.2.2.2.toShape
+      have ht := hwf.2.2.2.pkill.toShape
       simp only [BC.Value.shape] at ht
       simpa only [Value.toBC, BC.Value.shape] using
         he.trans (ht.symm.trans (ih hwf.2.2.1))
   | activatedResBorrowSkip hv hi ih =>
       intro hwf
       subst_vars
-      have he := hwf.2.2.toShape.symm.trans (ih hwf.2.1)
+      have he := hwf.2.2.pkill.toShape.symm.trans (ih hwf.2.1)
       simpa only [Value.toBC, BC.Value.shape] using he
   | virtualMutLoan hv hα hmem hshared =>
       rename_i Γ₀ v₀ τ₀ α₀ α β v_inner τ_f τ_view τ_seq
@@ -678,7 +678,7 @@ private theorem SharedSubtypeVTP.wellFormed_closed {Δ : TyVarCtx} {Γ_b Γ Γwf
       have hwfL := BC.Value.WellFormedL.mutLoan_iff.mp hwf'.1
       have hwfC := closed_mutLoan.mp hwf'.2
       have hs := hinner.toBC_shape hwf.2.2.1
-      have ht := hwf.2.2.2.toShape
+      have ht := hwf.2.2.2.pkill.toShape
       simp only [BC.Value.shape] at hs ht
       refine ⟨?_, closed_resLoan.mpr ⟨hwp.2, hwc.2, hwfC⟩⟩
       simp only [BC.Value.WellFormedL]

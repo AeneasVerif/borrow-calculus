@@ -1003,13 +1003,13 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} (hD : D.WellFormed)
     {source target : BC.Value}
     {Α₁ : BC.LftSet}
-    (hsub : SubtypeMixedTF D Δ (Γ.killSet Alpha).ghosts (Γ.killSet Alpha) Α₁ source target) :
+    (hsub : SubtypeMixedTFP D Δ (Γ.killSet Alpha).ghosts .circ (Γ.killSet Alpha) Α₁ source target) :
     target.AllValidLifetimes Γ →
     BCValueEndableSource D Δ Γ Alpha target →
     BCValueDeepSources D Δ Γ Alpha target →
     BC.Value.WellFormedL D Δ.toBC source → source.ClosedIn [] →
     BCValueDeepSources D Δ Γ Alpha source := by
-  refine SubtypeMixedTF.rec
+  refine SubtypeMixedTFP.rec
     (motive_1 := fun ctx _Α₀ source target _ =>
       ctx = Γ.killSet Alpha →
       target.AllValidLifetimes Γ →
@@ -1024,7 +1024,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant hsub rfl
+    ?adtStructAdt ?fnPtr ?adtVia ?covariant ?contravariant ?invariant hsub rfl
   case refl =>
       intro Γ₀ Α₀ v₀ τ he hctx hval hes hds hwf hlS
       subst he
@@ -1158,12 +1158,12 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
       intro Γ₀ Α₀ source target τ τ_b hsource htarget hforget hcompat
         hctx hval hes hds hwfS hlS
       subst Γ₀; subst source
-      exact BCValueDeepSources_of_forgettable hD hwfS hforget
+      exact BCValueDeepSources_of_forgettable hD hwfS hforget.circ
   case mutLoanRight =>
       intro Γ₀ Α₀ source target α τ τ' hsource htarget hinner hforget
         ihInner hctx hval hes hds hwfS hlS
       subst Γ₀; subst source
-      exact BCValueDeepSources_of_forgettable hD hwfS hforget
+      exact BCValueDeepSources_of_forgettable hD hwfS hforget.circ
   case mutLoanDeadLeft =>
       intro Γ₀ Α₀ source target α τ τ' hsource htarget hdead hinner ih
         hctx hval hes hds hwfS hlS
@@ -1303,6 +1303,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
           (hcs (adt_closed_of_compat hD hlenτ hcompat hlS.2) T_d hdB 0 k hk')
       · rw [fieldTypes_eq_nil (by omega)] at hk
         exact absurd hk (by simp)
+  case adtVia => intro _ _ _ _ _ _ _ _ _ _ hne; exact absurd rfl hne
   case covariant | contravariant | invariant => intros; trivial
 
 private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
@@ -1480,10 +1481,10 @@ private theorem BCValueDeadBorrow_of_subtypeTF {Δ : TyVarCtx}
     {Α₁ : BC.LftSet}
     (hD : D.WellFormed)
     (hsourceWf : source.WellFormedL D Δ.toBC) (hsourceL : source.Closed)
-    (hsub : SubtypeMixedTF D Δ (Γ.killSet Alpha).ghosts (Γ.killSet Alpha) Α₁ source target) :
+    (hsub : SubtypeMixedTFP D Δ (Γ.killSet Alpha).ghosts .circ (Γ.killSet Alpha) Α₁ source target) :
     BCValueDeadBorrow D Δ Γ Alpha target →
     BCValueDeadBorrow D Δ Γ Alpha source := by
-  refine SubtypeMixedTF.rec
+  refine SubtypeMixedTFP.rec
     (motive_1 := fun ctx _Α₀ source target _ =>
       ctx = Γ.killSet Alpha →
       source.WellFormedL D Δ.toBC → source.Closed →
@@ -1496,7 +1497,7 @@ private theorem BCValueDeadBorrow_of_subtypeTF {Δ : TyVarCtx}
     ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant hsub rfl hsourceWf hsourceL
+    ?adtStructAdt ?fnPtr ?adtVia ?covariant ?contravariant ?invariant hsub rfl hsourceWf hsourceL
   case refl =>
       intro Γ₀ Α₀ v₀ τ he _ _ _ hd
       subst he
@@ -1588,11 +1589,12 @@ private theorem BCValueDeadBorrow_of_subtypeTF {Δ : TyVarCtx}
   case bot =>
       intro Γ₀ Α₀ source target τ τ_b hsource htarget hforget hcompat hctx hw hl hd
       subst Γ₀; subst source
-      exact BCValueDeadBorrow_of_forgettable hforget
+      exact BCValueDeadBorrow_of_forgettable hforget.circ
   case mutLoanRight =>
       intro Γ₀ Α₀ source target α τ τ' hsource htarget hinner hforget ihInner hctx hw hl hd
       subst Γ₀; subst source
-      exact BCValueDeadBorrow_of_forgettable hforget
+      exact BCValueDeadBorrow_of_forgettable hforget.circ
+  case adtVia => intro _ _ _ _ _ _ _ _ _ _ hne; exact absurd rfl hne
   case covariant | contravariant | invariant => intros; trivial
 
 private theorem BCValueEndableSource.deadBorrow {Δ : TyVarCtx}
@@ -1742,7 +1744,7 @@ private theorem BCValueEndableSource_foldedAdt_field {Δ : TyVarCtx}
   have hiField : i < (T_d.fieldTypes n αs τs).length := by
     rw [← hlenf]; exact hi
   refine BCValueEndableSource_mono hD
-    (Values.WellFormed.get hwfvs i hi).toBC (hhas hcons i hi hiField) ?_
+    (Values.WellFormed.get hwfvs i hi).toBC (hhas hcons i hi hiField).pkill ?_
     ((Value.WellFormed.weak (Values.WellFormed.get hwfvs i hi) hD).toBC_closed)
   have hcs := BCValueEndableSource_childSources hD hwfAdt
     ⟨coeList_LC αs, BC.Values.LC_iff.mpr fun τ hτ => (hwfArgs τ hτ).closed⟩ hsource
@@ -1816,7 +1818,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
           (.mutLoan β f) (.resLoan α p c β f) :=
         .resLoanDeadRight rfl rfl hwf.1 hm.1 (hm.1.symm.trans hm.2.1)
       exact ih henv' hwf.2.2.1 hvalid.2.2.1
-        (.of_hasType hinv.wellFormed.declsWf hwf.2.2.1 hwf.2.2.2 (SubtypeMixed.of_bc hbc)
+        (.of_hasType hinv.wellFormed.declsWf hwf.2.2.1 hwf.2.2.2.pkill (SubtypeMixed.of_bc hbc)
           (by simpa only [Value.toBC] using hs)
           ((hwf.2.2.1.weak hDw).toBC_closed))
   | @activatedResBorrow source result current α β p f P Q hv hP hi ih =>
@@ -1828,7 +1830,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
         .transRule (.resBorrowRight (α := none) rfl rfl)
           (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl))
       exact ih henv' hwf.2.1 hvalid.2.2.1
-        (.of_hasType hinv.wellFormed.declsWf hwf.2.1 hwf.2.2 (SubtypeMixed.of_bc hbc)
+        (.of_hasType hinv.wellFormed.declsWf hwf.2.1 hwf.2.2.pkill (SubtypeMixed.of_bc hbc)
           (by simpa only [Value.toBC] using hs)
           ((hwf.2.1.weak hDw).toBC_closed))
   | base hP htarget =>
@@ -1941,7 +1943,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
               (by simpa [Value.toBC] using hsource)
       exact ih henv' hwf.2.2.2.1 hvalid.2.2.2.2.2.2
         (Value.EndableEvidence.of_hasType hinv.wellFormed.declsWf
-          hwf.2.2.2.1 hwf.2.2.1.of_empty_alpha
+          hwf.2.2.2.1 hwf.2.2.1.pkill.of_empty_alpha
           (SubtypeMixed.refl rfl) hcurrentSource
           ((hwf.2.2.2.1.weak hinv.wellFormed.declsWf).toBC_closed))
   | virtualMutLoan hvalue hP hinner ih =>
@@ -2114,7 +2116,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
                 simp only [map_toFree?_coe] at hsourceFields
                 have hsourceField := hsourceFields index hiField
                 exact Value.EndableEvidence.of_hasType
-                  hinv.wellFormed.declsWf hwfComponent htype
+                  hinv.wellFormed.declsWf hwfComponent htype.pkill
                   (.refl rfl) hsourceField (by lcv_close)
             | true =>
                 simp only [Value.Endable] at hendAdt
@@ -2261,7 +2263,7 @@ private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
   have hDw := hinv.wellFormed.declsWf
   have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr
   cases res with
-  | false => exact (hw.2.2.2.2.2.2.2.1 rfl).2
+  | false => exact ⟨(hw.2.2.2.2.2.2.2.1 rfl).2.1.pkill, (hw.2.2.2.2.2.2.2.1 rfl).2.2⟩
   | true =>
       have he := hinv.endableEvidence_of_deadReal hr hd (fun hf => hf.1) (fun h => h.1)
       have hs := he.toSource hinv.wellFormed.declsWf hw (hinv.allValid.read hr)
@@ -2351,7 +2353,7 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCt
     {τ_f : BC.Value} {τs : List BC.Value}
     (hloan : EnvRead Ω π_l
       (.mutLoan vis ℓ α₀ α_l τ_f τs)) :
-    HasTypeGhost D Δ (Γ.killSet Alpha) ∅ v τ_f := by
+    HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v τ_f := by
   have hcur : π.pos < Ω.curFrame.bindings.length := by
     by_contra hout
     have hfrozen := Env.frozenLifetimes_of_envRead_not_curFrame
@@ -2379,7 +2381,10 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCt
   have hvalue := EnvRead.det hread hborrow'
   injection hvalue
   subst_vars
-  exact SubtypeMixed.trans hpromise hrelated
+  have hwv := Env.wellFormed_read_at hinv.wellFormed.bindingsWf
+    (hread.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+  -- PN-TODO(E-1): the retained value is given back to the loan's future type (`±` link).
+  exact SubtypeMixed.giveBackLink hwv rfl (SubtypeMixed.trans hpromise hrelated.pkill)
 
 inductive Env.HardReady
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop where
@@ -2421,7 +2426,7 @@ inductive Env.HardReady
       (∀ {π_l : Path} {vis : Bool} {α_l : Lifetime}
         {τ_f : BC.Value} {τs : List BC.Value},
         EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
-        HasTypeGhost D Δ (Γ.killSet Alpha) ∅ v τ_f) →
+        HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v τ_f) →
       HardReady D Δ Γ Alpha Ω
   /-- A hard cyclic mutable loan has a nonempty target-dead current lifetime. It
       stores no value and has no initial lifetime, so `ReorgEnd-CyclicMutableLoan`
@@ -2447,7 +2452,7 @@ private theorem Env.ReorgInvariant.ready_resBorrow {Δ : TyVarCtx}
   subst π_l'
   cases hloan.det hloan'
   obtain ⟨ht, hf⟩ := hinv.pending_resLoan_current hloan hd
-  exact ⟨SubtypeMixed.trans ht hp, hf⟩
+  exact ⟨SubtypeMixed.trans ht hp.pkill, hf⟩
 
 private theorem Env.ReorgInvariant.ready_cyclicResBorrow {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
@@ -2594,7 +2599,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
           subst π_i'
           cases hinnerBorrow.det hpartner
           exact hinv.resBorrow_activate_paired_checked hnosb hloan hborrow hinnerBorrow
-            hdead hinnerDead hcurrent hfuture hp_i hf_i hnh hb₀ hb_l
+            hdead hinnerDead hcurrent hfuture hp_i.pkill hf_i hnh hb₀ hb_l
             houterPos hinnerLoanPos hinnerBorrowPos
         case neg =>
           obtain ⟨Ω₁, Ω₂, returned, hseq, hto, hw, hl, hlinks, hwLoan, hwBorrow, hstep, hstrict, htarget⟩ :=
@@ -2694,14 +2699,18 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                   simpa only [Value.activationCyclicResLoan, Value.reservedFutureView,
                     apply_ite Call.varPayloads, Call.varPayloads, ite_self] using he)
               borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic }
+        -- PN-TODO(E-1): the ready reserved loan's current is linked to the promise at `±`.
+        have hcurrentPm := SubtypeMixed.giveBackLink
+          (Env.wellFormed_read_at hinv.wellFormed.bindingsWf
+            (hloan.append (.resLoan rfl rfl (.base rfl rfl)))) rfl hcurrent
         exact Env.activateCyclic_wellFormed hinv.wellFormed hloan hinner hwrite hto houterWrite
-          hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforgetCurrent hnosb hlCut
+          hlocal.wellFormed hlocal'.bindingsWf hdead hcurrentPm hfuture hforgetCurrent hnosb hlCut
   | @cyclicResBorrow π_b ℓ Α_c β₀ β_b f_b_0 f_b p ts_b hborrow hdead hreturn =>
       obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hloan, hcurrent, hfuture⟩ :=
         hinv.wellFormed.crbToCrl hborrow
       rcases hloan.cyclicResBorrow_disjoint_or_inside hborrow with hdisj | hinside
       · exact hinv.end_cyclicResBorrow_disjoint_checked hnosb hloan hborrow
-          hcurrent hfuture hdisj hdead hreturn
+          hcurrent.pkill hfuture hdisj hdead hreturn
       · obtain ⟨P, hP⟩ := hinside.2
         have hpath : π_b = ⟨π_l.pos, (π_l.projs ++ [PathElem.loan]) ++ P⟩ := by
           cases π_b with
@@ -2716,7 +2725,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         subst w
         obtain ⟨cut, v_p, v_f, hwrite, hcut, hseqP, hseqF, htoP, htoF,
             hwF, hlF, hlinksP, hlinksF, hmass, hcutMass⟩ :=
-          hinv.prepare_cyclicResBorrow_return hloan hinner hcurrent hfuture hdead hreturn
+          hinv.prepare_cyclicResBorrow_return hloan hinner hcurrent.pkill hfuture.pkill hdead hreturn
         obtain ⟨Ω', β'_l, hβ, houterWrite, hstep, hstrict, htarget⟩ :=
           hinv.cyclicResBorrow_return_step hloan hinner hdead hwrite hseqP hseqF htoF
             (lt_of_le_of_lt hmass hcutMass)
@@ -2798,7 +2807,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         have htypeF : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ v_p f_l := by
           unfold HasTypeGhost HasTypeMixed
           rw [htoP]
-          exact SubtypeMixed.trans hreturn hfuture
+          exact SubtypeMixed.trans hreturn hfuture.pkill
         have hcutOrigin : ∀ {Q w} {a : ReturnObservation}, Read cut Q w → a.At w →
             ∃ R u, Read current R u ∧ a.At u := by
           intro Q w a hr ha

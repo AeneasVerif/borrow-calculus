@@ -445,12 +445,13 @@ def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : P
     forgettable supertype, forgettable at `inside = true` as in the premise of
     `Subtype-MutableLoan-Right` (`doc/Proofs/llbca.typ`, § Reorganizations). It is a member
     of the mixed judgements: its supertype is read in the mixed subtyping `⊢_ghost` of `Γ`
-    and its forgettable disjunct in the mixed forgettability; only its endable disjunct,
-    BC's `endable`, is read in `Γ`. -/
+    at the polarity `±Γ` (RC-12: the give-back payloads of `endable_dying` are obtained by
+    composing it with the BC facts of `endable`), and its forgettable disjunct in the mixed
+    forgettability (at `∘`); only its endable disjunct, BC's `endable`, is read in `Γ`. -/
 @[typst "pendablesource" [true, true, true, true, true] false]
 def EndableSource (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (τ : BC.Value) : Prop :=
-  ∃ τ', SubtypeGhost D Δ Γ Α τ τ' ∧
+  ∃ τ', SubtypeGhostPol D Δ Γ (.pm Γ) Α τ τ' ∧
     (BC.Value.Endable D Δ.toBC Γ τ' ∨ ForgettableGhost D Δ Γ Α true τ')
 
 mutual
@@ -458,7 +459,9 @@ mutual
     lifetime is dead in `Γ` can give back (`doc/Proofs/llbca.typ`,
     § Reorganizations). `Α` is threaded as in `Value.WellFormed`; BC types are
     never entered. The deadness guards and the filters are read in `Γ`, the subtyping
-    payloads in the mixed subtyping `⊢_ghost` of `Γ` (`SubtypeGhost`); `endable_source`
+    payloads in the mixed subtyping `⊢_ghost` of `Γ` at the polarity `±Γ` (RC-12: they are the
+    first step of the give-back of the dying borrow, protected in the killed context `Γ`);
+    `endable_source`
     and the forgettability of the content of a reserved loan are members of the mixed
     judgements as well. -/
 @[typst "pendabledying" [true, true, true, true, true] false]
@@ -469,7 +472,7 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
   | .var _ v => v.EndableDying D Δ Γ Α
   | .tuple vs => Values.EndableDying D Δ Γ Α vs
   | .mutBorrow _ α₀ _ _ τ_p v_c =>
-      (LftDead Γ (some α₀) → SubtypeGhost D Δ Γ ∅ v_c.toBC τ_p) ∧
+      (LftDead Γ (some α₀) → SubtypeGhostPol D Δ Γ (.pm Γ) ∅ v_c.toBC τ_p) ∧
       v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α)
   | .deadMutBorrow .. => True
   | .cyclicMutBorrow _ Α_c _ _ _ _ _ v_c => v_c.EndableDying D Δ Γ Α_c
@@ -486,16 +489,16 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
       (LftDead Γ (some α₀) →
         EndableSource D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α)
           (latestFuture τ_p τs)) ∧
-      (LftDead Γ (some β₀) → SubtypeGhost D Δ Γ ∅ (latestFuture τ_p τs) τ_f)
+      (LftDead Γ (some β₀) → SubtypeGhostPol D Δ Γ (.pm Γ) ∅ (latestFuture τ_p τs) τ_f)
   | .activatedResBorrow _ _ _ _ v_b => v_b.EndableDying D Δ Γ Α
   | .cyclicResBorrow _ _ β₀ _ _ τ_f τ_p τs =>
       LftDead Γ (some β₀) →
-        SubtypeGhost D Δ Γ ∅ (latestFuture τ_p τs) τ_f ∧
+        SubtypeGhostPol D Δ Γ (.pm Γ) ∅ (latestFuture τ_p τs) τ_f ∧
         EndableSource D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α)
           (latestFuture τ_p τs)
   | .resLoan res _ α₀ _ τ_p v_c _ β₀ _ τ_f τs =>
       (res = true ∧ LftDead Γ (some α₀) →
-        SubtypeGhost D Δ Γ ∅ v_c.toBC τ_p ∧ Forgettable D Δ Γ ∅ true v_c) ∧
+        SubtypeGhostPol D Δ Γ (.pm Γ) ∅ v_c.toBC τ_p ∧ Forgettable D Δ Γ ∅ true v_c) ∧
       (LftDead Γ (some β₀) → EndableSource D Δ Γ Α (latestFuture τ_f τs)) ∧
       v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α)
   | .activatedResLoan _ _ _ _ _ v_l => v_l.EndableDying D Δ Γ Α

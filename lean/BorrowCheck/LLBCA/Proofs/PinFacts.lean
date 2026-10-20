@@ -60,28 +60,6 @@ theorem Pin.toAllowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {f : Stri
   | true => exact h
   | false => exact Pin.toAllowDead_of_strict h
 
-/-- **A pin survives `Reorg-FreshLifetime`** (spec § 6 PS-8): adding a fresh live lifetime,
-    which occurs neither in the type arguments nor in the pinned type, keeps the pin. -/
-theorem PinProt.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx} {f : String}
-    {τs : List BC.Value} {τ : BC.Value} {allowDead : Bool} {α : BC.Lifetime}
-    (hfresh : Γ.toLftCtx.fresh α) (hfreshb : Γ_b.toLftCtx.fresh α) (hατs : ∀ τ_j ∈ τs, α ∉ τ_j.lifetimes)
-    (hατ : α ∉ τ.lifetimes)
-    (h : PinProt D Δ Γ Γ_b f τs τ allowDead) :
-    PinProt D Δ (Γ.addLive α) (Γ_b.addLive α) f τs τ allowDead := by
-  -- PN-TODO(Pin.addLive): spec § 6 PS-8 (`Reorg-FreshLifetime`: `Γ`-facts are kept and the
-  -- protection is untouched, the new lifetime occurring in no pin). The `+` derivation of the
-  -- pin is moved to `Γ ∪ {α}` (the opening names `β⃗` re-chosen away from `α`); `Γ ≤ Γ ∪ {α}`
-  -- does not hold, so `Pin.mono` does not apply. RC-10: the protection context `Γ_b` gets `α`
-  -- too (`Γ_b ∪ {α}`; `α` fresh for `Γ_b`).
-  sorry
-
-theorem Pin.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {f : String}
-    {τs : List BC.Value} {τ : BC.Value} {allowDead : Bool} {α : BC.Lifetime}
-    (hfresh : Γ.toLftCtx.fresh α) (hατs : ∀ τ_j ∈ τs, α ∉ τ_j.lifetimes)
-    (hατ : α ∉ τ.lifetimes)
-    (h : Pin D Δ Γ f τs τ allowDead) : Pin D Δ (Γ.addLive α) f τs τ allowDead :=
-  PinProt.addLive hfresh hfresh hατs hατ h
-
 end BorrowCheck.LLBCA
 
 end

@@ -159,7 +159,7 @@ theorem EnvWrite.refine_cyclicBase
     (hcf : BC.SourceConstructorRefines D Γ old new)
     (howner : ∀ {π_l vis β_l f ts current Α_c},
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f ts current) →
-      HasTypeGhost D Δ Γ ∅ current new)
+      HasTypeGhostPol D Δ Γ (.pm Γ) ∅ current new)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
     Call.SupportedMatchPreparation D Δ Γ Ω Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -263,6 +263,24 @@ theorem EnvWrite.refine_cyclicBase
           have hfrozen' := hwholeFrozen.write hleaf hw (hf Ξ)
           exact hfrozen'
 
+/-- **PN-TODO(RC-12)** (narrowed from the removed `SubtypeMixed.rebaseLink`, PS-7-rebase): the
+    content `v_c` retained by a cyclic reserved loan is typed at the promise `τ_p` of its
+    cyclic reserved borrow (`crbToCrl`), and rebasing the borrow on `toBC(v_c)` makes that
+    comparison the head link of the borrow's future sequence, read at `±Γ`. Missing: the
+    environment link `Ht(v_c, τ_p)` of the CRL/CRB pair is read at `∘` (reference
+    llbca.typ, env links, and `Env.WellFormed.crbToCrl`); RC-12 (pn-fallout.md, WP-E (2))
+    proposes reading it at `±` (`HtL`), as the give-back links E-1. -/
+theorem Env.WellFormed.crbToCrl_link {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {Ω : Env} {allowDead : Bool} {π π_l : Path} {ℓ : LoanId} {b₀ β_l : Lifetime}
+    {β : Option Lifetime} {vis : Bool} {future₀ future old f_l : BC.Value}
+    {suffix ts_l : List BC.Value} {current : Value}
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f_l ts_l current)) :
+    SubtypeGhostPol D Δ Γ (.pm Γ) ∅ current.toBC old := by
+  -- PN-TODO(RC-12): see the docstring.
+  sorry
+
 /-- Rebase a cyclic reserved borrow to its matching owner's pre-write current
 image. The write can change that current, but only decreases its image. -/
 theorem EnvWrite.rebase_cyclicBase_from_current
@@ -279,7 +297,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
-  have hs : SubtypeGhost D Δ Γ ∅ current.toBC old := by
+  have hs : SubtypeGhostPol D Δ Γ (.pm Γ) ∅ current.toBC old := by
     obtain ⟨ρ, vis', β', f', ts', c', hl', ht, hf⟩ := hwf.crbToCrl hr
     have he := hwf.toWellFormed.loanUnique hl hl' rfl rfl
     subst ρ
@@ -287,7 +305,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
     exact ht
   have howner : ∀ {ρ vis' β' f' ts' c' Α_c},
       EnvRead Ω ρ (.cyclicResLoan vis' ℓ Α_c b₀ β' f' ts' c') →
-      HasTypeGhost D Δ Γ ∅ c' current.toBC := by
+      HasTypeGhostPol D Δ Γ (.pm Γ) ∅ c' current.toBC := by
     intro ρ vis' β' f' ts' c' A hl'
     have he := hwf.toWellFormed.loanUnique hl hl' rfl rfl
     subst ρ
@@ -371,8 +389,9 @@ theorem EnvWrite.rebase_cyclicBase_from_current
           ⟨hleaf.1, hleaf.2.1, hleaf.2.2.1, hleaf.2.2.2.1, hleaf.2.2.2.2.1, hnewLive,
             hleaf.2.2.2.2.2.2⟩
       have hroot := hwf.bindingsWf _ hmem
-      have hrepr : CyclicRepr D Δ Γ root target := hwrite.refine_cyclicBase_repr hread hs
-      have ht := hwrite.rebase_cyclicBase_wellFormed hwf.declsWf hread hs
+      have hrepr : CyclicRepr D Δ Γ root target := hwrite.refine_cyclicBase_repr hread hs.pkill
+      have ht := hwrite.rebase_cyclicBase_wellFormed hwf.declsWf hread
+        (hwf.toWellFormed.crbToCrl_link hr hl)
         (hnewFrozen Γ hvars) hroot
       have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root := .base hlook (.base rfl rfl)
       have hal := hall Γ (hwf.allLive_of_envRead hrootRead)
@@ -381,7 +400,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
           hwrite.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmb,
           hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_⟩
         · intro hAnon
-          exact hwrite.rebase_cyclicBase_forgettable hwf.declsWf hread hs hroot ht
+          exact hwrite.rebase_cyclicBase_forgettable hwf.declsWf hread hs.pkill hroot ht
             (hinv.core.anonDroppable hmem hAnon)
         · intro houter
           have houtget : Ω.outFrames.bindings[π.pos - Ω.curFrame.bindings.length]? = some (binder, root) := by

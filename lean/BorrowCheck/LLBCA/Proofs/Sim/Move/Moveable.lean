@@ -326,7 +326,7 @@ private theorem foldedAdt_fields {Δ : TyVarCtx} {Γ : LftCtx}
   obtain ⟨⟨T_d, hd, _, _, hlenτ, hn, hfields⟩, _⟩ := hwf
   simp only [Option.getD_some] at hfields
   obtain ⟨hlen, _, hty⟩ := hfields _ rfl
-  exact ⟨T_d, hd, hlenτ, hn, hlen, fun k hk hk' => hty trivial k hk hk'⟩
+  exact ⟨T_d, hd, hlenτ, hn, hlen, fun k hk hk' => (hty trivial k hk hk').pkill⟩
 
 /-- BC moveability only ever *uses* a `Move` constraint, so it is monotone in the
     type variable context. -/
@@ -377,13 +377,13 @@ private theorem option_sizeOf_pos {β : Type} [SizeOf β] (o : Option β) : 0 < 
     branch unless the whole source is forgettable. -/
 private theorem bcMoveable_ifThenElse_inv {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
     {Α : BC.LftSet} {s : SymbolId} {τ₀ τ₁ target : BC.Value}
-    (h : SubtypeMixedTF D Δ G Γ Α (.ifThenElse s τ₀ τ₁) target)
+    (h : SubtypeMixedTFP D Δ G .circ Γ Α (.ifThenElse s τ₀ τ₁) target)
     (hm : target.isMoveable D Δ.toBC) :
     ForgettableMixed D Δ Γ G .circ Α false (.ifThenElse s τ₀ τ₁) ∨
       (∃ ρ, SubtypeMixed D Δ Γ G .circ Α τ₀ ρ ∧ ρ.isMoveable D Δ.toBC) ∧
       (∃ ρ, SubtypeMixed D Δ Γ G .circ Α τ₁ ρ ∧ ρ.isMoveable D Δ.toBC) := by
   have key : ∀ n, ∀ {target : BC.Value}, sizeOf target < n →
-      SubtypeMixedTF D Δ G Γ Α (.ifThenElse s τ₀ τ₁) target → target.isMoveable D Δ.toBC →
+      SubtypeMixedTFP D Δ G .circ Γ Α (.ifThenElse s τ₀ τ₁) target → target.isMoveable D Δ.toBC →
       ForgettableMixed D Δ Γ G .circ Α false (.ifThenElse s τ₀ τ₁) ∨
         (∃ ρ, SubtypeMixed D Δ Γ G .circ Α τ₀ ρ ∧ ρ.isMoveable D Δ.toBC) ∧
         (∃ ρ, SubtypeMixed D Δ Γ G .circ Α τ₁ ρ ∧ ρ.isMoveable D Δ.toBC) := by
@@ -393,6 +393,7 @@ private theorem bcMoveable_ifThenElse_inv {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {G
     | succ n ih =>
         intro target hs h hm
         cases h with
+        | adtVia hne => exact absurd rfl hne
         | fnPtr hv => cases hv
         | refl he =>
             cases he
@@ -402,7 +403,7 @@ private theorem bcMoveable_ifThenElse_inv {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {G
             cases hv; subst ht
             rw [BC.Value.isMoveable_ifThenElse] at hm
             exact Or.inr ⟨⟨_, h₀.toSubtype, hm.1⟩, ⟨_, h₁.toSubtype, hm.2⟩⟩
-        | bot hv ht hf hc => cases hv; exact Or.inl hf
+        | bot hv ht hf hc => cases hv; exact Or.inl hf.circ
         | mutLoanRight hv ht hi hf =>
             cases hv; subst ht
             simp only [BC.Value.isMoveable_mutLoan, BC.LftVar.monadLift_eq_ofOpt,
@@ -481,7 +482,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         have hμwf : μ.WellFormedL D Δ.toBC := hto ▸ hwf.toBC
         have hμc : μ.Closed := hto ▸ (hwf.weak hD).toBC_closed
         have hτlc : τ.ClosedIn [] := (hsub₀.closed_iff hD).mp hμc
-        have hstf : SubtypeMixedTF D Δ Γ.ghosts Γ ∅ μ τ := hsub₀.toTransFreeRec hD hμwf hμc hτlc
+        have hstf : SubtypeMixedTFP D Δ Γ.ghosts .circ Γ ∅ μ τ := hsub₀.toTransFreeRec hD hμwf hμc hτlc
         have hmv := hmv₀
         clear hsub₀ hmv₀
         have hsub := hstf.toSubtype
@@ -515,13 +516,13 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         case resLoanReserved =>
             intro ℓ α₀ α p c vis β₀ β f ts hv he
             subst hv; subst he
-            rcases SubtypeMixedTF.isMoveable_inv_resLoan hstf hmv with hf | ⟨hd, hm⟩
+            rcases SubtypeMixedTFP.isMoveable_inv_resLoan hstf hmv with hf | ⟨hd, hm⟩
             · exact hescape hf
             · exact ((hd.leDead hwf.2.1).not_live hal.2.2.1).elim
         case resLoanVisible =>
             intro ℓ α₀ α p c β₀ β f ts hv he
             subst hv; subst he
-            rcases SubtypeMixedTF.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hd, hm⟩
+            rcases SubtypeMixedTFP.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hd, hm⟩
             · exact hescape hf
             · rcases hd with he | hd
               · subst he
@@ -538,21 +539,21 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         case activatedResLoan =>
             intro α p c β f inner hv he
             subst hv; subst he
-            rcases SubtypeMixedTF.isMoveable_inv_resLoan hstf hmv with hf | ⟨hd, ρ, hs, hm⟩
+            rcases SubtypeMixedTFP.isMoveable_inv_resLoan hstf hmv with hf | ⟨hd, ρ, hs, hm⟩
             · exact hescape hf
             · simp only [Value.StructMoveable]
               exact ihv (v := inner) (by simp at hsv ⊢; omega) hwf.2.2.1 hal.2.2.1 rfl
-                (.transRule hwf.2.2.2 hs) hm
+                (.transRule hwf.2.2.2.pkill hs) hm
         case activatedResBorrow =>
             intro α p β f inner hv he
             subst hv; subst he
             simp only [Value.StructMoveable]
             exact ihv (v := inner) (by simp at hsv ⊢; omega) hwf.2.1 hal.2.2.1 rfl
-              hwf.2.2 (.mutBorrow rfl)
+              hwf.2.2.pkill (.mutBorrow rfl)
         case cyclicResLoanVisible =>
             intro ℓ Α_c β₀ β f ts inner hv he
             subst hv; subst he
-            rcases SubtypeMixedTF.isMoveable_inv_mutLoan (α := some _) hstf hmv with hf | ⟨hd, hm⟩
+            rcases SubtypeMixedTFP.isMoveable_inv_mutLoan (α := some _) hstf hmv with hf | ⟨hd, hm⟩
             · exact hescape hf
             · rcases hd with he | hd
               · cases he
@@ -602,7 +603,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             /- `toBC`'s visible-ML case: BC sees the loan wrapper, so the BC
                moveability inversion for a mutable loan applies. -/
             subst hv; subst hτ
-            rcases SubtypeMixedTF.isMoveable_inv_mutLoan (α := some _) hstf hmv with hf | ⟨hβ, _⟩
+            rcases SubtypeMixedTFP.isMoveable_inv_mutLoan (α := some _) hstf hmv with hf | ⟨hβ, _⟩
             · exact hescape hf
             · rcases hβ with hnone | hdead
               · simp at hnone
@@ -619,7 +620,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             intros
             rename_i hv hτ
             subst hv; subst hτ
-            rcases SubtypeMixedTF.isMoveable_inv_mutLoan (α := some _) hstf hmv with hf | ⟨hβ, _⟩
+            rcases SubtypeMixedTFP.isMoveable_inv_mutLoan (α := some _) hstf hmv with hf | ⟨hβ, _⟩
             · exact hescape hf
             · rcases hβ with hnone | hdead
               · simp at hnone
@@ -638,7 +639,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                inversion's own certificate — transported from the latest future
                to the base future type — is exactly what the loan must carry. -/
             subst hv; subst hτ
-            rcases SubtypeMixedTF.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hβ, -⟩
+            rcases SubtypeMixedTFP.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hβ, -⟩
             · exact hescape hf
             · simp only [Value.StructMoveable]
               rcases hβ with hnone | hdead
@@ -658,7 +659,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             intros
             rename_i hv hτ
             subst hv; subst hτ
-            rcases SubtypeMixedTF.isMoveable_inv_var hstf hmv with hmvvar | hf
+            rcases SubtypeMixedTFP.isMoveable_inv_var hstf hmv with hmvvar | hf
             · obtain ⟨τ_c, hlookup, hwfInner, htype, _, _, _⟩ := hwf
               obtain ⟨τ_c', hlookup', hmvτ⟩ := htyMove hmvvar
               have hτeq : τ_c' = τ_c :=
@@ -678,7 +679,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             intros
             rename_i hv htoi hτ
             subst hv; subst hτ
-            rcases SubtypeMixedTF.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hβ, ρcert⟩
+            rcases SubtypeMixedTFP.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hβ, ρcert⟩
             · exact hescape hf
             · obtain ⟨ρ, hsubρ, hmvρ⟩ := ρcert
               simp only [Value.StructMoveable]
@@ -695,7 +696,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                also what brings the payload's well-formedness index — grown to
                `insert β ∅` by the visible loan — back down to `∅`. -/
             subst hv; subst hτ
-            rcases SubtypeMixedTF.isMoveable_inv_shrLoan hstf hmv with hf | ⟨hβ, ρcert⟩
+            rcases SubtypeMixedTFP.isMoveable_inv_shrLoan hstf hmv with hf | ⟨hβ, ρcert⟩
             · exact hescape hf
             · obtain ⟨ρ, hsubρ, hmvρ⟩ := ρcert
               have hdead := lftDead_of_none_or_dead hβ
@@ -728,7 +729,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             intros
             rename_i hv hτ hlen htos
             subst hv; subst hτ
-            rcases SubtypeMixedTF.isMoveable_inv_tuple hstf hmv with hf | hcert
+            rcases SubtypeMixedTFP.isMoveable_inv_tuple hstf hmv with hf | hcert
             · exact hescape hf
             · simp only [Value.StructMoveable]
               intro w hw
@@ -748,7 +749,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             have hmemsz := List.sizeOf_lt_of_mem hw
             simp only [Value.adt.sizeOf_spec] at hsv
             obtain ⟨T_d, hd, _, _, hlenτ, _⟩ := hwf.1
-            rcases SubtypeMixedTF.isMoveable_inv_cons hD hd hlenτ hstf hmv
+            rcases SubtypeMixedTFP.isMoveable_inv_cons hD hd hlenτ hstf hmv
               k (by omega) with ⟨ρ, hsubρ, hmvρ⟩ | hforg
             · exact ihv (by omega) (Values.WellFormed.get hwf.2.1 k hk)
                 (Values.AllValidLifetimes.get (adt_fieldsLive hal) k hk) (htos k hk) hsubρ hmvρ
@@ -789,7 +790,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                 (BC.Value.cons T n τs (vs.map Value.toBC)).WellFormedL D Δ.toBC :=
               (hfold.wellFormedL_iff hD hconsC).mpr
                 (by simpa only [Value.toBC, coeLft_eq_map] using hwf.toBC)
-            have hstfcons : SubtypeMixedTF D Δ Γ.ghosts Γ ∅
+            have hstfcons : SubtypeMixedTFP D Δ Γ.ghosts .circ Γ ∅
                 (.cons T n τs (vs.map Value.toBC)) τ :=
               SubtypeMixed.toTransFreeRec hD
                 (SubtypeMixed.transRule hfold (by rwa [coeLft_eq_map] at hsub)) hconswf hconsC hτlc
@@ -800,7 +801,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             simp only [Value.adt.sizeOf_spec] at hsv
             have hkmap : k < (vs.map Value.toBC).length := by
               rw [List.length_map]; exact hk
-            rcases SubtypeMixedTF.isMoveable_inv_cons hD hd hlenτ hstfcons hmv k hkmap with
+            rcases SubtypeMixedTFP.isMoveable_inv_cons hD hd hlenτ hstfcons hmv k hkmap with
               ⟨ρ, hsubρ, hmvρ⟩ | hforg
             · rw [List.getElem_map] at hsubρ
               exact ihv (by omega) (Values.WellFormed.get hwf.2.1 k hk)

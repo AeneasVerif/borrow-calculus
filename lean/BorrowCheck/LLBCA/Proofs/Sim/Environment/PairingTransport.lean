@@ -37,25 +37,25 @@ structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
     EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l v_c vis β₀ β_l f_l ts_l) →
     ∃ π_b res_b α_b β_b p_b f_b₀ f_b ts_b,
       EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b₀ f_b) ∧
-      SubtypeGhost D Δ Γ ∅ p_l p_b ∧ SubtypeGhost D Δ Γ ∅ f_b f_l
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p_l p_b ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f_b f_l
   rbToRl : ∀ {π_b : Path} {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
       {β_b : Option Lifetime} {p_b f_b₀ f_b : BC.Value} {ts_b : List BC.Value},
     EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b₀ f_b) →
     ∃ π_l res vis α_l β_l p_l f_l ts_l v_c,
       EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l v_c vis β₀ β_l f_l ts_l) ∧
-      SubtypeGhost D Δ Γ ∅ p_l p_b ∧ SubtypeGhost D Δ Γ ∅ f_b f_l
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p_l p_b ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f_b f_l
   crlToCrb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β_l : Lifetime}
       {f_l : BC.Value} {ts_l : List BC.Value} {v_c : Value},
     EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l v_c) →
     ∃ π_b β_b f_b₀ f_b p ts_b,
       EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b) ∧
-      HasTypeGhost D Δ Γ ∅ v_c p ∧ SubtypeGhost D Δ Γ ∅ f_b f_l
+      HasTypeGhostPol D Δ Γ (.pm Γ) ∅ v_c p ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f_b f_l
   crbToCrl : ∀ {π_b : Path} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β_b : Option Lifetime}
       {f_b₀ f_b p : BC.Value} {ts_b : List BC.Value},
     EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b) →
     ∃ π_l vis β_l f_l ts_l v_c,
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l v_c) ∧
-      HasTypeGhost D Δ Γ ∅ v_c p ∧ SubtypeGhost D Δ Γ ∅ f_b f_l
+      HasTypeGhostPol D Δ Γ (.pm Γ) ∅ v_c p ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f_b f_l
 
 theorem Env.WellFormed.reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {ad : Bool} (h : Ω.WellFormed D Δ Γ ad) : Ω.ReservedPairs D Δ Γ :=

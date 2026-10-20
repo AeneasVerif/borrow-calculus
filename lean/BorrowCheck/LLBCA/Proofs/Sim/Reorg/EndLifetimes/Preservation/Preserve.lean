@@ -457,11 +457,11 @@ structure Value.EndWritePreserves
     two steps share, and the descent here supplies the step at the ambient one. -/
 private theorem HasType.ofSubtypeBack_alpha {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {source target : Value}
-    {τ : BC.Value}
+    {τ : BC.Value} {ε : Polarity}
     (hback : BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC)
-    (h : HasTypeGhost D Δ Γ Α source τ) :
-    HasTypeGhost D Δ Γ Α target τ :=
-  SubtypeMixed.transRule (SubtypeMixed.of_bc hback) h
+    (h : HasTypeMixed D Δ Γ Γ.ghosts ε Α source τ) :
+    HasTypeMixed D Δ Γ Γ.ghosts ε Α target τ :=
+  SubtypeMixed.transRule (SubtypeMixed.of_bc_le_any hback (BC.Ctx.Le.refl _)) h
 
 private theorem Values.Endable.get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -1064,7 +1064,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1, ?_, hwf.2.2.2.2.2.2.2.2⟩, ?_, ?_, ?_⟩
       · intro hhidden
         obtain ⟨hd, hty, hf⟩ := hwf.2.2.2.2.2.2.2.1 hhidden
-        exact ⟨hd, .transRule (SubtypeMixed.of_bc hsub) hty, hpres.forgettable ForgetSide.inside hf⟩
+        exact ⟨hd, .transRule ((SubtypeMixed.of_bc_le_any hsub (BC.Ctx.Le.refl _))) hty, hpres.forgettable ForgetSide.inside hf⟩
       · intro hvisible
         have hsrc := hend hvisible
         simp only [Value.Endable] at hsrc ⊢
@@ -1123,7 +1123,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       have hread := hr.after_child (show Value.childAt _ .loan = some current from rfl)
       have hpres := ih (hidden := true) hwf.2.2.1 (by intro he; cases he)
         hread hnw hnf hne hnfr hns hsv.2.2.1 hnv
-      refine ⟨⟨hwf.1, hwf.2.1, hpres.wellFormed, .transRule (SubtypeMixed.of_bc hpres.subtype) hwf.2.2.2⟩,
+      refine ⟨⟨hwf.1, hwf.2.1, hpres.wellFormed, .transRule ((SubtypeMixed.of_bc_le_any hpres.subtype (BC.Ctx.Le.refl _))) hwf.2.2.2⟩,
         (by simpa only [Value.Endable] using hend), .refl (by simp only [Value.toBC]), ?_⟩
       intro Α' inside hside hf
       cases hf with
@@ -1139,7 +1139,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       have hread := hr.after_child (show Value.childAt _ .loan = some current from rfl)
       have hpres := ih (hidden := true) hwf.2.1 (by intro he; cases he)
         hread hnw hnf hne hnfr hns hsv.2.2.1 hnv
-      refine ⟨⟨hwf.1, hpres.wellFormed, .transRule (SubtypeMixed.of_bc hpres.subtype) hwf.2.2⟩,
+      refine ⟨⟨hwf.1, hpres.wellFormed, .transRule ((SubtypeMixed.of_bc_le_any hpres.subtype (BC.Ctx.Le.refl _))) hwf.2.2⟩,
         (by simpa only [Value.Endable] using hend), .refl (by simp only [Value.toBC]), ?_⟩
       intro Α' inside hside hf
       cases hf with
@@ -1303,9 +1303,11 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         (fun hhidden => by simp at hhidden)
         hreadInner (fun {mode} hm => hnewWf (fun _ => hm rfl)) hnewForget hnewEndable hnewFrozen
         hnewSubtype hsv.2.2.2.2.2.2 hnv
-      have houtType : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ out τ_c :=
+      have houtType :
+          HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ out τ_c :=
         SubtypeMixed.transRule
-          (SubtypeMixed.of_bc (Value.write_subtype_back hreadInner hinner hnewSubtype))
+          (SubtypeMixed.of_bc_le_any (Value.write_subtype_back hreadInner hinner hnewSubtype)
+            (BC.Ctx.Le.refl _))
           hsourceWf.2.2.1
       refine
         ⟨⟨hsourceWf.1, hsourceWf.2.1, houtType, hpres.wellFormed,
@@ -1633,7 +1635,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
                 htyped hconsFalse index (by simpa using hi) hk'
               rw [hget] at hsub_v
               rw [hsetIndex]
-              exact SubtypeMixed.transRule (SubtypeMixed.of_bc hpres.subtype) hsub_v
+              exact SubtypeMixed.transRule ((SubtypeMixed.of_bc_le_any hpres.subtype (BC.Ctx.Le.refl _))) hsub_v
             · simpa [List.getElem_set_ne
                 (fun h => hki h.symm)] using
                 htyped hconsFalse k (by simpa using hk) hk'
@@ -2248,7 +2250,7 @@ structure Value.MutBorrowEndTargets
       Read target Q' (.mutBorrow ℓ α₀ β τ_p_0 τ'_p v'_c) ∧
       PathElems.borrowTrace Q' =
         PathElems.borrowTrace Q ∧
-      BC.LftGe Γ α β ∧ SubtypeGhost D Δ Γ ∅ τ'_p τ_p
+      BC.LftGe Γ α β ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ τ'_p τ_p
 
 structure Value.SharedLoanEndTargets
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (source target : Value) : Prop where
@@ -2339,8 +2341,8 @@ structure Value.RetainedTransform
   /-- The retained value of a cyclic mutable borrow sits behind a borrow
       indirection, so its index is `∅` (`Value.WellFormed`'s
       `.cyclicMutBorrow` clause, and `Env.WellFormed.cmbToCml`). -/
-  hasType : ∀ {τ_f : BC.Value},
-    HasTypeGhost D Δ Γ ∅ source τ_f → HasTypeGhost D Δ Γ ∅ target τ_f
+  hasType : ∀ {ε : Polarity} {τ_f : BC.Value},
+    HasTypeGhostPol D Δ Γ ε ∅ source τ_f → HasTypeGhostPol D Δ Γ ε ∅ target τ_f
 
 theorem Value.RetainedTransform.refl {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {v : Value} : Value.RetainedTransform D Δ Γ v v where
@@ -2508,7 +2510,8 @@ theorem Value.EndTransform.toRetainedTransform {Δ : TyVarCtx}
     (h : Value.EndTransform D Δ Γ Α Λ source target) :
     Value.RetainedTransform D Δ Γ source target where
   placeEval := h.placeEval
-  hasType := fun htype => SubtypeMixed.transRule (SubtypeMixed.of_bc h.subtypeBack) htype
+  hasType := fun htype =>
+    SubtypeMixed.transRule (SubtypeMixed.of_bc_le_any h.subtypeBack (BC.Ctx.Le.refl _)) htype
 
 theorem Subtype.toEndTransform {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -2845,7 +2848,7 @@ private theorem Env.RootEndTransform.mutBorrowTarget {Δ : TyVarCtx}
         PathElems.borrowTrace π.projs ∧
       PathElems.branches π'.projs =
         PathElems.branches π.projs ∧
-      BC.LftGe Γ α β ∧ SubtypeGhost D Δ Γ ∅ τ'_p τ_p := by
+      BC.LftGe Γ α β ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ τ'_p τ_p := by
   cases hread with
   | @base root hlook hinner =>
       by_cases hpos : π.pos = changed
@@ -3269,8 +3272,7 @@ theorem Env.RootEndTransform.mlToMb {Δ : TyVarCtx}
       hbranchesBorrow, hleBorrow, hpromise⟩ :=
     h.mutBorrowTarget hborrow
   exact ⟨π_b', α_b₀, α_b', τ_p_0, τ_p', v_c', hborrow',
-    hrelated.1,
-    SubtypeMixed.transRule hpromise hrelated.2⟩
+    hrelated.1, .transRule hpromise hrelated.2⟩
 
 theorem Env.RootEndTransform.mbToMl {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {changed : Nat}
@@ -3309,8 +3311,7 @@ theorem Env.RootEndTransform.mbToMl {Δ : TyVarCtx}
       hposLoan, hbranchesLoan, hleLoan, hfuture⟩ :=
     h.mutLoanTarget hloan
   exact ⟨π_l', vis', α_l₀, α_l', τ_f, τs', hloan',
-    hrelated.1,
-    SubtypeMixed.transRule hpromise hrelated.2⟩
+    hrelated.1, .transRule hpromise hrelated.2⟩
 
 
 /-! ### The cyclic pair under a root end-transform
@@ -3453,7 +3454,7 @@ theorem Env.RootEndTransform.cmlToCmb {Δ : TyVarCtx}
       ∃ (π_b' : Path) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value)
         (v_c : Value),
         EnvRead Ω' π_b' (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c) ∧
-        HasTypeGhost D Δ Γ ∅ v_c τ_f := by
+        HasTypeGhostPol D Δ Γ (.pm Γ) ∅ v_c τ_f := by
   intro π_l' vis' ℓ Α_c α' τ_f τs' hloan'
   obtain ⟨π_l, vis, α, τs, hloan, _, _⟩ := h.cyclicMutLoanOrigin hloan'
   obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ := hwf.cmlToCmb hloan
@@ -3473,7 +3474,7 @@ theorem Env.RootEndTransform.cmbToCml {Δ : TyVarCtx}
       ∃ (π_l' : Path) (vis' : Bool) (α' : Option Lifetime)
         (τ_f : BC.Value) (τs' : List BC.Value),
         EnvRead Ω' π_l' (.cyclicMutLoan vis' ℓ Α_c α' τ_f τs') ∧
-        HasTypeGhost D Δ Γ ∅ v_c τ_f := by
+        HasTypeGhostPol D Δ Γ (.pm Γ) ∅ v_c τ_f := by
   intro π_b' ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hborrow'
   obtain ⟨π_b, β₀, τ₀_p_0, τ₀_p, τ₀_c_0, τ₀_c, v₀_c, hborrow, hrel, _, _⟩ :=
     h.cyclicMutBorrowOrigin hborrow'
@@ -3492,14 +3493,13 @@ theorem Env.RootEndTransform.rlToRb {Δ : TyVarCtx}
     (hl : EnvRead Ω' π (.resLoan res ℓ a₀ α p c vis b₀ β f ts)) :
     ∃ π_b res_b α_b β_b p_b f_b₀ f_b ts_b,
       EnvRead Ω' π_b (.resBorrow res_b ℓ a₀ α_b p_b ts_b b₀ β_b f_b₀ f_b) ∧
-      SubtypeGhost D Δ Γ ∅ p p_b ∧ SubtypeGhost D Δ Γ ∅ f_b f := by
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p p_b ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f_b f := by
   have hr := h.reservedRecordsRel
   obtain ⟨ρ_l, res₀, vis₀, α₀, p₀, c₀, β₀, ts₀, hl₀, hp₀, hpos, htrace⟩ := hr.resLoan_origin hl
   obtain ⟨ρ_b, res_b, α_b, β_b, p_b, f_b₀, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
   obtain ⟨π_b, res_b', α_b', ts_b', β_b', g_b', f_b', hb', hf', hpos', htrace'⟩ :=
     hr.resBorrow_target hb
-  exact ⟨π_b, res_b', α_b', β_b', p_b, g_b', f_b', ts_b', hb', .transRule hp₀ hp,
-    .transRule hf' hf⟩
+  exact ⟨π_b, res_b', α_b', β_b', p_b, g_b', f_b', ts_b', hb', .transRule hp₀ hp, .transRule hf' hf⟩
 
 theorem Env.RootEndTransform.rbToRl {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {changed : Nat} {binder : Binder} {source target : Value}
@@ -3509,13 +3509,12 @@ theorem Env.RootEndTransform.rbToRl {Δ : TyVarCtx}
     {p f₀ f : BC.Value} {ts : List BC.Value}
     (hb : EnvRead Ω' π (.resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f)) :
     ∃ π_l res vis α_l β_l p_l f_l ts_l c, EnvRead Ω' π_l (.resLoan res ℓ a₀ α_l p_l c vis b₀ β_l f_l ts_l) ∧
-      SubtypeGhost D Δ Γ ∅ p_l p ∧ SubtypeGhost D Δ Γ ∅ f f_l := by
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p_l p ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f f_l := by
   have hr := h.reservedRecordsRel
   obtain ⟨ρ_b, res₀, α₀, ts₀, β₀, g₀, f₀', hb₀, hf₀, hpos, htrace⟩ := hr.resBorrow_origin hb
   obtain ⟨ρ_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hb₀
   obtain ⟨π_l, res', vis', α_l', p_l', c', β_l', ts_l', hl', hp', hpos', htrace'⟩ := hr.resLoan_target hl
-  exact ⟨π_l, res', vis', α_l', β_l', p_l', f_l, ts_l', c', hl', .transRule hp' hp,
-    .transRule hf₀ hf⟩
+  exact ⟨π_l, res', vis', α_l', β_l', p_l', f_l, ts_l', c', hl', .transRule hp' hp, .transRule hf₀ hf⟩
 
 theorem Env.RootEndTransform.crlToCrb {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ω Ω' : Env} {changed : Nat} {binder : Binder} {source target : Value}
@@ -3526,7 +3525,7 @@ theorem Env.RootEndTransform.crlToCrb {Δ : TyVarCtx}
     (hl : EnvRead Ω' π (.cyclicResLoan vis ℓ Α_c b₀ β f ts c)) :
     ∃ π_b β_b f_b₀ f_b p ts_b,
       EnvRead Ω' π_b (.cyclicResBorrow ℓ Α_c b₀ β_b f_b₀ f_b p ts_b) ∧
-      HasTypeGhost D Δ Γ ∅ c p ∧ SubtypeGhost D Δ Γ ∅ f_b f := by
+      HasTypeGhostPol D Δ Γ (.pm Γ) ∅ c p ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f_b f := by
   have hr := h.reservedRecordsRel
   obtain ⟨ρ_l, vis₀, β₀, ts₀, c₀, hl₀, hcur, hpos, htrace⟩ := hr.cyclicResLoan_origin hl
   obtain ⟨ρ_b, β_b, f_b₀, f_b, p, ts_b, hb, ht, hf⟩ := hwf.crlToCrb hl₀
@@ -3541,7 +3540,7 @@ theorem Env.RootEndTransform.crbToCrl {Δ : TyVarCtx}
     {f₀ f p : BC.Value} {ts : List BC.Value}
     (hb : EnvRead Ω' π (.cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts)) :
     ∃ π_l vis β_l f_l ts_l c, EnvRead Ω' π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f_l ts_l c) ∧
-      HasTypeGhost D Δ Γ ∅ c p ∧ SubtypeGhost D Δ Γ ∅ f f_l := by
+      HasTypeGhostPol D Δ Γ (.pm Γ) ∅ c p ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f f_l := by
   have hr := h.reservedRecordsRel
   obtain ⟨ρ_b, β₀, ts₀, g₀, f₀', hb₀, hf₀, hpos, htrace⟩ := hr.cyclicResBorrow_origin hb
   obtain ⟨ρ_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀

@@ -5,6 +5,7 @@
 module
 
 public import BorrowCheck.LLBCA.Polarity
+public import BorrowCheck.LLBCA.Proofs.Ghost.PureType
 public import BorrowCheck.BC.Proofs.Equivariance
 public import BorrowCheck.BC.Proofs.SubstDeclSyntax
 public import BorrowCheck.BC.Proofs.OpenClose

@@ -1370,7 +1370,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     simp only [Value.AllValidLifetimes] at hvb hvl
     refine ⟨Env.trPath s Ω π_b, α_b₀, α_b, τ_p_0.expandFn s c, τ_p.expandFn s c,
       v_cur.expandFn s c, ?_, hrel.1,
-      hrel.2.expandRec hD s c hwb.2.2.2.2.toL hwb.2.2.2.2.closed⟩
+      hrel.2.expandRec_pol hD s c hwb.2.2.2.2.toL hwb.2.2.2.2.closed⟩
     simpa only [Value.expandFn] using hrb.expandFn (s := s) (c := c)
   · intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
@@ -1383,7 +1383,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     simp only [Value.AllValidLifetimes] at hvb hvl
     refine ⟨Env.trPath s Ω π_l, vis, α_l₀, α_l, τ_f.expandFn s c,
       τs.map (BC.Value.expandFn s c), ?_, hrel.1,
-      hrel.2.expandRec hD s c hwb.2.2.2.2.toL hwb.2.2.2.2.closed⟩
+      hrel.2.expandRec_pol hD s c hwb.2.2.2.2.toL hwb.2.2.2.2.closed⟩
     simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
   · intro π_l vis ℓ Α_c α τ_f τs hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
@@ -1397,7 +1397,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     · have hvb := hvr hrb
       have hvl := hvr hry
       simp only [Value.AllValidLifetimes] at hvb hvl
-      exact HasTypeMixed.expandFn hD s c (hwb.2.2.2.1.weak hD)
+      exact HasTypeMixed.expandFn_pm hD s c (hwb.2.2.2.1.weak hD)
         (Value.GuardsAgree.child (hg.read hrb) (e := .cycle) rfl) hty
   · intro π_b ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
@@ -1412,7 +1412,7 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     · have hvb := hvr hry
       have hvl := hvr hrl
       simp only [Value.AllValidLifetimes] at hvb hvl
-      exact HasTypeMixed.expandFn hD s c (hwb.2.2.2.1.weak hD)
+      exact HasTypeMixed.expandFn_pm hD s c (hwb.2.2.2.1.weak hD)
         (Value.GuardsAgree.child (hg.read hry) (e := .cycle) rfl) hty
   · intro π_l res vis ℓ α₀ β₀ β_l α_l τ_p_l τ_f_l τ_s_l v_c hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
@@ -1428,8 +1428,8 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     simp only [Value.AllValidLifetimes] at hvb hvl
     refine ⟨Env.trPath s Ω π_b, res_b, α_b, β_b, τ_p_b.expandFn s c,
       τ_f_b_0.expandFn s c, τ_f_b.expandFn s c, τ_s_b.map (BC.Value.expandFn s c), ?_,
-      hp.expandRec hD s c hwl.2.2.2.2.2.2.2.2.2.1.toL hwl.2.2.2.2.2.2.2.2.2.1.closed,
-      hf.expandRec hD s c hwb.2.2.2.2.2.2.2.2.1.toL hwb.2.2.2.2.2.2.2.2.1.closed⟩
+      hp.expandRec_pol hD s c hwl.2.2.2.2.2.2.2.2.2.1.toL hwl.2.2.2.2.2.2.2.2.2.1.closed,
+      hf.expandRec_pol hD s c hwb.2.2.2.2.2.2.2.2.1.toL hwb.2.2.2.2.2.2.2.2.1.closed⟩
     simpa only [Value.expandFn] using hrb.expandFn (s := s) (c := c)
   · intro π_b res_b ℓ α₀ α_b β₀ β_b τ_p_b τ_f_b_0 τ_f_b τ_s_b hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
@@ -1444,8 +1444,8 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     simp only [Value.AllValidLifetimes] at hvb hvl
     refine ⟨Env.trPath s Ω π_l, res, vis, α_l, β_l, τ_p_l.expandFn s c,
       τ_f_l.expandFn s c, τ_s_l.map (BC.Value.expandFn s c), v_c.expandFn s c, ?_,
-      hp.expandRec hD s c hwl.2.2.2.2.2.2.2.2.2.1.toL hwl.2.2.2.2.2.2.2.2.2.1.closed,
-      hf.expandRec hD s c hwb.2.2.2.2.2.2.2.2.1.toL hwb.2.2.2.2.2.2.2.2.1.closed⟩
+      hp.expandRec_pol hD s c hwl.2.2.2.2.2.2.2.2.2.1.toL hwl.2.2.2.2.2.2.2.2.2.1.closed,
+      hf.expandRec_pol hD s c hwb.2.2.2.2.2.2.2.2.1.toL hwb.2.2.2.2.2.2.2.2.1.closed⟩
     simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
   · intro π_l vis ℓ Α_c β₀ β_l τ_f_l τ_s_l v_c hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
@@ -1459,9 +1459,9 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     simp only [Value.AllValidLifetimes] at hvb hvl
     refine ⟨Env.trPath s Ω π_b, β_b, τ_f_b_0.expandFn s c, τ_f_b.expandFn s c, τ_p.expandFn s c,
       τ_s_b.map (BC.Value.expandFn s c), ?_, ?_,
-      hf.expandRec hD s c hwb.2.2.2.2.2.1.toL hwb.2.2.2.2.2.1.closed⟩
+      hf.expandRec_pol hD s c hwb.2.2.2.2.2.1.toL hwb.2.2.2.2.2.1.closed⟩
     · simpa only [Value.expandFn] using hrb.expandFn (s := s) (c := c)
-    · exact HasTypeMixed.expandFn hD s c (hwl.2.2.2.1.weak hD)
+    · exact HasTypeMixed.expandFn_pm hD s c (hwl.2.2.2.1.weak hD)
         (Value.GuardsAgree.child (hg.read hry) (e := .loan) rfl) hty
   · intro π_b ℓ Α_c β₀ β_b τ_f_b_0 τ_f_b τ_p τ_s_b hr
     obtain ⟨π₀, y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
@@ -1476,9 +1476,9 @@ theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
     simp only [Value.AllValidLifetimes] at hvb hvl
     refine ⟨Env.trPath s Ω π_l, vis, β_l, τ_f_l.expandFn s c,
       τ_s_l.map (BC.Value.expandFn s c), v_c.expandFn s c, ?_, ?_,
-      hf.expandRec hD s c hwb.2.2.2.2.2.1.toL hwb.2.2.2.2.2.1.closed⟩
+      hf.expandRec_pol hD s c hwb.2.2.2.2.2.1.toL hwb.2.2.2.2.2.1.closed⟩
     · simpa only [Value.expandFn] using hrl.expandFn (s := s) (c := c)
-    · exact HasTypeMixed.expandFn hD s c (hwl.2.2.2.1.weak hD)
+    · exact HasTypeMixed.expandFn_pm hD s c (hwl.2.2.2.1.weak hD)
         (Value.GuardsAgree.child (hg.read hrl) (e := .loan) rfl) hty
   · intro π π' ℓ v v' hr hr' hl hl'
     obtain ⟨π₀, y, hry, rfl, hy, rfl⟩ := EnvRead.of_expand hr

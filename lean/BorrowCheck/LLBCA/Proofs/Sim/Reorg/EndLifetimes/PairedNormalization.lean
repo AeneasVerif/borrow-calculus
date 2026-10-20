@@ -5,6 +5,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ReservedActivation
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedActivateShared
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.GiveBackLink
 
 @[expose] public section
 
@@ -25,7 +26,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
     (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hdisj : Path.Disjoint π_l π_b)
     (hcurrent : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ current p_b)
-    (hfuture : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ f_b f_l)
+    (hfuture : SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ f_b f_l)
     (hs : subtypedValSequence D Δ (Γ.killSet Alpha)
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       Ω.loanSet current (p_b :: ts_b) returned)
@@ -187,7 +188,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
     (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hdisj : Path.Disjoint π_l π_b)
     (hcurrent : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ current p_b)
-    (hfuture : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ f_b f_l)
+    (hfuture : SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ f_b f_l)
     (hnh : current.NoHardPendingIn (Γ.killSet Alpha)) :
     ∃ Ω₁ Ω₂ returned,
       subtypedValSequence D Δ (Γ.killSet Alpha)
@@ -222,12 +223,12 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
     hwLoan.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
   have hcurWfA := hcurWf.mono_alpha (Finset.empty_subset
     (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b)))
-  -- PN-TODO(E-1): `linkOfCirc` placeholder (PS-7): the returned current is a `±` link of the
+  -- PN-TODO(E-1): give-back link (PS-7): the returned current is a `±` link of the
   -- sequence (give-back, spec § 4.3 E-1, re-pin by `repin_link`).
   have hseq : subtypeSequence D Δ (Γ.killSet Alpha)
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       current.toBC (p_b :: ts_b) :=
-    ⟨SubtypeMixed.linkOfCirc (SubtypeMixed.of_empty_alpha hcurrent), hwBorrow.2.2.2.2.1⟩
+    ⟨SubtypeMixed.giveBackLinkAt hcurWf rfl hcurrent, hwBorrow.2.2.2.2.1⟩
   obtain ⟨returned, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet) Finset.Subset.rfl hrCurrent.loanSet_subset
     hcurWfA hnh rfl hlLoan.2.2.2.2.1
@@ -287,7 +288,7 @@ theorem Env.ReorgInvariant.normalize_hidden_resLoan_current
     (hinnerBorrow : EnvRead Ω π_i (.resBorrow res_b_i k a₀ a_b p_ib ts_ib b₀ b_b f_ib_0 f_ib))
     (hinnerDead : BC.LftDead (Γ.killSet Alpha) (some a₀))
     (hpromise : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ p_i p_ib)
-    (hfuture : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ f_ib f_i)
+    (hfuture : SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ f_ib f_i)
     (hnh : current.NoHardPendingIn (Γ.killSet Alpha))
     (houterPos : π_l.pos ≠ π_b.pos)
     (hinnerLoanPos : π_i.pos ≠ π_l.pos)
@@ -303,7 +304,7 @@ theorem Env.ReorgInvariant.normalize_hidden_resLoan_current
   have hinner := hloan.append (.resLoan rfl rfl (.base rfl rfl))
   have hwInner := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hinner
   have htyped : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ current p_ib :=
-    .transRule (hwInner.2.2.2.2.2.2.2.1 rfl).2.1 hpromise
+    .transRule (hwInner.2.2.2.2.2.2.2.1 rfl).2.1.pkill hpromise
   have hdisj : Path.Disjoint (π_l ++ [PathElem.loan]) π_i :=
     Path.disjoint_of_pos_ne (by simpa using hinnerLoanPos.symm)
   obtain ⟨Ω₁, Ω_n, returned, hs, ht, hw, hl, hc, hlinks,
@@ -342,9 +343,10 @@ theorem Env.ReorgInvariant.resBorrow_activate_paired_checked
     (hinnerDead : BC.LftDead (Γ.killSet Alpha) (some a₀))
     (hcurrent : HasTypeGhost D Δ (Γ.killSet Alpha) ∅
       (.resLoan false k a₀ a_l p_i current true b₀ b_l f_i ts_i) p_b)
-    (hfuture : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ f_b f_l)
+    (hfuture : SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ f_b f_l)
     (hpromise_i : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ p_i p_ib)
-    (hfuture_i : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ f_ib f_i)
+    (hfuture_i :
+      SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ f_ib f_i)
     (hnh : current.NoHardPendingIn (Γ.killSet Alpha))
     (hb₀ : BC.LftLive (Γ.killSet Alpha) b₀)
     (hb_l : BC.LftLiveOpt (Γ.killSet Alpha) b_l)

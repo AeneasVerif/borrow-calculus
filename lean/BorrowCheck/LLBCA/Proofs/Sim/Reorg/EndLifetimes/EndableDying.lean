@@ -36,7 +36,12 @@ private theorem EndableSource.of_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     EndableSource D Δ (Γ.killSet Alpha) Α τ := by
   rcases hs with ⟨Α', T, hsub, hend, -⟩ | ⟨Α', inside', hforget⟩
   · obtain ⟨T', hsub', hend'⟩ := SubtypeMixed.wrapShrLoans Α' hsub hend
-    exact ⟨T', hsub'.of_empty_alpha, Or.inl hend'⟩
+    /- PN-TODO(RC-12-endable-source): `endable_source` reads its comparison at `±` (RC-12);
+       the scheduling machinery (`BCValueEndableSource`) only carries `∘`. Reopened by
+       RC-14: the earlier closure read `∘` at `±` through the loan-wrapped twin
+       (`SubtypeMixed.pmOfCirc`), which RC-14 rejects (reports/pn-fallout.md, "RC-14
+       fallout"). -/
+    exact ⟨T', sorry, Or.inl hend'⟩
   · have htrue : ForgettableGhost D Δ (Γ.killSet Alpha) Α' true τ :=
       hforget.mono_inside (fun _ => rfl)
     exact ⟨τ, .refl rfl, Or.inr htrue.change_alpha_inside⟩
@@ -120,7 +125,8 @@ private theorem Value.endableDying_of_read
       refine ⟨fun hd => ?_, Value.endableDying_of_read hinv w
         (EnvRead.child hr (.derefMutBorrow rfl rfl (.base rfl rfl))) hwf.2.2.2.1⟩
       obtain ⟨π, hr⟩ := hr
-      exact hinv.mutBorrow_giveBack hr hd
+      -- PN-TODO(E-1): the give-back of the retained value is a `±` link.
+      exact SubtypeMixed.giveBackLink hwf.2.2.2.1 rfl (hinv.mutBorrow_giveBack hr hd)
   | .deadMutBorrow .., _, _, _ => by simp only [Value.EndableDying]
   | .cyclicMutLoan .., _, _, _ => by simp only [Value.EndableDying]
   | .cyclicMutBorrow _ _ _ _ _ _ _ w, _, hr, hwf => by
@@ -144,7 +150,9 @@ private theorem Value.endableDying_of_read
   | .resBorrow res _ _ _ _ _ _ _ _ _, _, hr, hwf => by
       simp only [Value.EndableDying]
       obtain ⟨π, hr⟩ := hr
-      refine ⟨fun hd => ?_, fun hd => hinv.pending_resBorrow_return hr hd⟩
+      /- PN-TODO(E-1): the reserved borrow's return `latestFuture p ts ≤ f` is a give-back
+         link (`±`); `pending_resBorrow_return` only gives `∘`. -/
+      refine ⟨fun hd => ?_, fun _ => sorry⟩
       have hs := hinv.headSource hr hwf hd (fun hf => hf.1) (fun h => h.1)
       have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
         ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
@@ -163,7 +171,9 @@ private theorem Value.endableDying_of_read
       simp only [Value.EndableDying]
       obtain ⟨π, hr⟩ := hr
       intro hd
-      refine ⟨hinv.pending_cyclicResBorrow_return hr hd, ?_⟩
+      /- PN-TODO(E-1): the cyclic reserved borrow's return is a give-back link (`±`);
+         `pending_cyclicResBorrow_return` only gives `∘`. -/
+      refine ⟨sorry, ?_⟩
       have hs := hinv.headSource hr hwf hd (fun hf => hf.1) (fun h => h)
       have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
         ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs
@@ -177,7 +187,9 @@ private theorem Value.endableDying_of_read
       refine ⟨fun h => ?_, fun hd => ?_, hrest⟩
       · obtain ⟨hres, hd⟩ := h
         subst hres
-        exact hinv.pending_resLoan_current hr hd
+        have hcur := hinv.pending_resLoan_current hr hd
+        -- PN-TODO(E-1): the reserved loan's current is linked to the promise at `±`.
+        exact ⟨SubtypeMixed.giveBackLink hwf.2.2.2.1 rfl hcur.1, hcur.2⟩
       · have hs := hinv.headSource hr hwf hd (fun hf => hf.2.2.1) (fun h => h.2.1)
         have hc := BCValueEndableSource_childSources hinv.wellFormed.declsWf hwf.toBC
           ((hwf.weak hinv.wellFormed.declsWf).toBC_closed) hs

@@ -1087,7 +1087,7 @@ private theorem Env.cyclicPairCreated_wellFormed {Δ : TyVarCtx}
       (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hfixed : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hcore : (v.sharedCore D) = τ_c_0)
-    (hfuture : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ v'_c τ_f)
+    (hfuture : HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v'_c τ_f)
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) v'_c)
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p τ_c_0 τ_c v'_c) Ω₁)
     (hdataInner : EndWriteData D Δ Γ Alpha
@@ -1112,7 +1112,8 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
     (hα₀ : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hloan : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hdichotomy : Path.Disjoint π_l π_b ∨ Path.IsPrefix (π_b ++ [PathElem.deref]) π_l)
-    (hcyclicFuture : ¬ Path.Disjoint π_l π_b → HasTypeGhost D Δ (Γ.killSet Alpha) ∅ v τ_f)
+    (hcyclicFuture : ¬ Path.Disjoint π_l π_b →
+      HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v τ_f)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (hrestored : RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω (Ω.alphaAt (Γ.killSet Alpha) π_l) v τ_f τs) :
     (Path.Disjoint π_l π_b → CheckedMutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∧
@@ -1464,7 +1465,8 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hinv.wellFormed hnosb
         hlocal.bindingsWf hborrow (hπ_l ▸ hloan)
         hα₀ rfl
-        (SubtypeMixed.transRule (SubtypeMixed.of_bc hpres.subtype) (hcyclicFuture hdisj))
+        (SubtypeMixed.transRule (SubtypeMixed.of_bc_le_any hpres.subtype (BC.Ctx.Le.refl _))
+          (hcyclicFuture hdisj))
         hwriteInner hwrite_b
         ⟨(fun {_} {mode} hm => by
             have hmt : mode = true := hm rfl
@@ -1752,13 +1754,13 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_noHard_checked {Δ : TyVarCtx}
     (hfuture : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
-      HasTypeGhost D Δ (Γ.killSet Alpha) ∅ v τ_f)
+      HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v τ_f)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (hnh : v.NoHardPendingIn (Γ.killSet Alpha)) :
     (∃ π_l, CheckedMutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∨
     CheckedMutBorrowCyclicResult D Δ Γ Alpha Ω Ω'_r π_b := by
   obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdichotomy, hrestored⟩ :=
-    hinv.restore_mutBorrow_at_noHard hborrow hα₀ (fun hr => hfuture hr) hnh
+    hinv.restore_mutBorrow_at_noHard hborrow hα₀ (fun hr => (hfuture hr).pkill) hnh
   by_cases hdisj : Path.Disjoint π_l π_b
   · exact .inl ⟨π_l, hinv.end_mutBorrow_disjoint_restored_checked
       hborrow hloan hα₀ hdisj hnosb hrestored⟩
@@ -1778,7 +1780,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
     (hfuture : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
-      HasTypeGhost D Δ (Γ.killSet Alpha) ∅ v τ_f)
+      HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v τ_f)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     (∃ π_l,
       CheckedMutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∨
@@ -1787,7 +1789,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
   by_cases hnh : v.NoHardPendingIn (Γ.killSet Alpha)
   · exact hinv.end_mutBorrow_dead_noHard_checked hborrow hα₀ hfuture hnosb hnh
   · obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdichotomy, hrestored⟩ :=
-      hinv.restore_mutBorrow_at hborrow hα₀ (fun hr => hfuture hr)
+      hinv.restore_mutBorrow_at hborrow hα₀ (fun hr => (hfuture hr).pkill)
     have h := hinv.end_mutBorrow_dead_checked_from_restored hborrow hα₀ hloan
       hdichotomy (fun _ => hfuture hloan) hnosb hrestored
     by_cases hdisj : Path.Disjoint π_l π_b
@@ -1806,7 +1808,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead {Δ : TyVarCtx}
     (hfuture : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
-      HasTypeGhost D Δ (Γ.killSet Alpha) ∅ v τ_f)
+      HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v τ_f)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     (∃ π_l,
       MutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∨
@@ -1829,7 +1831,7 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
     (hfuture : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
-      HasTypeGhost D Δ (Γ.killSet Alpha) ∅ v τ_f)
+      HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v τ_f)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     (∃ π_l, MutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∨
       MutBorrowCyclicResult D Δ Γ Alpha Ω Ω'_r π_b :=

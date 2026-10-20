@@ -627,10 +627,10 @@ private theorem sharedTransportPol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     obtain ⟨Γb', rfl, hp, -⟩ := hε
     exact .fnPtrLink he0 he1 (ih Γ' G' (.neg Γb') hΓ hK ⟨Γb', rfl, hp⟩)
   case fnPtrNegKill =>
-    intros; rename_i he0 he1 hfn hprot Γ' G' ε' hΓ hK hε
+    intros; rename_i he0 he1 hfn hpure hprot Γ' G' ε' hΓ hK hε
     obtain ⟨Γb', hε', hp⟩ := hε
     subst hε'
-    exact .fnPtrNegKill he0 he1 (BC.SharedSubtype.mono hK hfn) (hprot.transport hΓ hK hp)
+    exact .fnPtrNegKill he0 he1 (BC.SharedSubtype.mono hK hfn) hpure (hprot.transport hΓ hK hp)
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn Γ' G' ε' hΓ hK hε
     obtain ⟨Γb', hε', -⟩ := hε
@@ -829,11 +829,11 @@ private theorem transportPolBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     obtain ⟨Γb', rfl, hp, -⟩ := hε
     exact .fnPtrLink he0 he1 (ih Γ' G' Α' (.neg Γb') hΓ hK hΑ ⟨Γb', rfl, hp⟩)
   case fnPtrNegKill =>
-    intros; rename_i he0 he1 hfn hprot Γ' G' Α' ε' hΓ hK hΑ hε
+    intros; rename_i he0 he1 hfn hpure hprot Γ' G' Α' ε' hΓ hK hΑ hε
     obtain ⟨Γb', hε', hp⟩ := hε
     subst hε'
     exact .fnPtrNegKill he0 he1 ((BC.Subtype.mono hK hfn).retarget_alpha
-      (hΑ.mono (BC.Ctx.Le.flat Γ'.toLftCtx G'))) (hprot.transport hΓ hK hp)
+      (hΑ.mono (BC.Ctx.Le.flat Γ'.toLftCtx G'))) hpure (hprot.transport hΓ hK hp)
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn Γ' G' Α' ε' hΓ hK hΑ hε
     obtain ⟨Γb', hε', -⟩ := hε

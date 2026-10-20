@@ -642,33 +642,27 @@ theorem ForgettableMixed.retarget_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     ForgettableMixed D Δ Γ G .circ Α' inside τ :=
   h.transport (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) hΑ
 
-/-- A mixed forgettability at the enclosing set `∅` holds at any enclosing set. -/
-theorem ForgettableMixed.of_empty_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G .circ ∅ inside τ) : ForgettableMixed D Δ Γ G .circ Α inside τ :=
-  h.retarget_alpha (AlphaRetargetIn.empty _ _)
-
 /-- **Retargeting the enclosing shared-loan set of `⊢_G^inside ≤ ⊥`** (as
     `BC.Forgettable.change_alpha`): every lifetime of `Α` is dead, below one of `Α'`, or
     irrelevant because `inside = true`. -/
 theorem ForgettableMixed.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {Α Α' : BC.LftSet} {inside : Bool} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G .circ Α inside τ)
+    {G : Finset BC.Lifetime} {ε : Polarity} {Α Α' : BC.LftSet} {inside : Bool} {τ : BC.Value}
+    (h : ForgettableMixed D Δ Γ G ε Α inside τ)
     (hΑ : ∀ β ∈ Α, inside = true ∨ LftDead Γ.toLftCtx β ∨ ∃ γ ∈ Α', LftLe Γ.toLftCtx β γ) :
-    ForgettableMixed D Δ Γ G .circ Α' inside τ := by
+    ForgettableMixed D Δ Γ G ε Α' inside τ := by
   refine @ForgettableMixed.rec D Δ
     (motive_1 := fun _ _ _ _ _ _ _ => True)
     (motive_2 := fun _ _ _ _ _ _ _ => True)
-    (motive_3 := fun Γ G ε Α inside τ _ => ε = .circ → ∀ Α' : BC.LftSet,
+    (motive_3 := fun Γ G ε Α inside τ _ => ∀ Α' : BC.LftSet,
       (∀ β ∈ Α, inside = true ∨ LftDead Γ.toLftCtx β ∨ ∃ γ ∈ Α', LftLe Γ.toLftCtx β γ) →
-      ForgettableMixed D Δ Γ G .circ Α' inside τ)
+      ForgettableMixed D Δ Γ G ε Α' inside τ)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?resBorrow ?resBorrowActivate
     ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoan ?shrLoanSubsumed ?box
     ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?tuple ?adt
     ?cons ?consAdt ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
     ?contravariant ?invariant ?fVar ?fBox ?fLit ?fShrBorrow ?fBot ?fFnPtr ?fTuple ?fMutLoan
     ?fShrLoan ?fMutBorrow ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fSymbolic ?fIfThenElse
-    _ _ _ _ _ _ h rfl Α' hΑ
+    _ _ _ _ _ _ h Α' hΑ
   case refl => pn_circ_intros; trivial
   case transRule => pn_circ_intros; trivial
   case literalValue => pn_circ_intros; trivial
@@ -744,10 +738,16 @@ theorem ForgettableMixed.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   case fIfThenElse =>
     pn_circ_intros; rename_i hv _ _ ih₀ ih₁ Α' hΑ; exact .ifThenElse hv (ih₀ Α' hΑ) (ih₁ Α' hΑ)
 
+/-- A mixed forgettability at the enclosing set `∅` holds at any enclosing set. -/
+theorem ForgettableMixed.of_empty_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {G : Finset BC.Lifetime} {ε : Polarity} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
+    (h : ForgettableMixed D Δ Γ G ε ∅ inside τ) : ForgettableMixed D Δ Γ G ε Α inside τ :=
+  h.change_alpha fun β hβ => Or.inr (AlphaRetargetIn.empty _ _ β hβ)
+
 /-- Inside a mutable borrow the enclosing set of `⊢_G^true ≤ ⊥` is inert. -/
 theorem ForgettableMixed.change_alpha_inside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {Α Α' : BC.LftSet} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G .circ Α true τ) : ForgettableMixed D Δ Γ G .circ Α' true τ :=
+    {G : Finset BC.Lifetime} {ε : Polarity} {Α Α' : BC.LftSet} {τ : BC.Value}
+    (h : ForgettableMixed D Δ Γ G ε Α true τ) : ForgettableMixed D Δ Γ G ε Α' true τ :=
   h.change_alpha fun _ _ => Or.inl rfl
 
 /-- **Weakening of `⊢_G ≤`.** -/
@@ -1092,8 +1092,8 @@ theorem SubtypeMixed.retarget_alpha_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     exact .fnPtrPos hε he0 he1 hlen hfr hcl' hΓ' hcl hsat hk ho
   case fnPtrLink => intros; rename_i he0 he1 _ ih Α' hΑ; exact .fnPtrLink he0 he1 (ih Α' hΑ)
   case fnPtrNegKill =>
-    intros; rename_i he0 he1 hfn hp _ hΑ
-    exact .fnPtrNegKill he0 he1 (hfn.retarget_alpha (hΑ.mono (BC.Ctx.Le.flat _ _))) hp
+    intros; rename_i he0 he1 hfn hpure hp _ hΑ
+    exact .fnPtrNegKill he0 he1 (hfn.retarget_alpha (hΑ.mono (BC.Ctx.Le.flat _ _))) hpure hp
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn _ hΑ; exact .fnPtrNegLocal he0 he1 (hfn.retarget_alpha hΑ)
   case symbolicElim => intros; rename_i he0 he1 _ _; exact .symbolicElim he0 he1

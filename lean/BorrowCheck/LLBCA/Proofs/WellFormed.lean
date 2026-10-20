@@ -1926,10 +1926,10 @@ theorem Value.WellFormed.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
               hf, hts⟩
         | activatedResLoan =>
             exact ⟨hwf.1, hwf.2.1,
-              ih hwf.2.2.1 hΑ (by simp at hsize; omega), hwf.2.2.2.retarget_alpha hΑ⟩
+              ih hwf.2.2.1 hΑ (by simp at hsize; omega), hwf.2.2.2.retarget_alpha_pol hΑ⟩
         | activatedResBorrow =>
             exact ⟨hwf.1, ih hwf.2.1 hΑ (by simp at hsize; omega),
-              hwf.2.2.retarget_alpha hΑ⟩
+              hwf.2.2.retarget_alpha_pol hΑ⟩
         | cyclicResLoan =>
             exact ⟨hwf.1, hwf.2.1, hwf.2.2.1.retarget_alpha hΑ, hwf.2.2.2⟩
         | cyclicResBorrow =>
@@ -2021,7 +2021,7 @@ theorem Value.WellFormed.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
             refine ⟨hmlt, fun τf hτf => ?_⟩
             obtain ⟨hlen, hcompat, htype⟩ := hrest τf hτf
             exact ⟨hlen, hcompat,
-              fun hc k hk hk' => (htype hc k hk hk').retarget_alpha hΑ⟩
+              fun hc k hk hk' => (htype hc k hk hk').retarget_alpha_pol hΑ⟩
   exact key (sizeOf v + 1) h hΑ (Nat.lt_succ_self _)
 
 /-- **Relaxing the enclosing shared-loan set upwards.** The special case of
@@ -3152,7 +3152,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
             exact ⟨hΓΓ'.lftLe ha, hΓΓ'.lftLe hb, hΓΓ'.lftLe hab,
               (ih hDeadBack hc (by simp at hsize; omega)).change_alpha
                 (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'), hcp, hpf, hs.mono hΓΓ' hg hO1,
-              fun hv => ⟨hΓΓ'.lftDead (hh hv).1, (hh hv).2.1.mono hΓΓ' hg,
+              fun hv => ⟨hΓΓ'.lftDead (hh hv).1, (hh hv).2.1.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1,
                 (hh hv).2.2.mono hΓΓ' hg⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf, hts⟩
         | resBorrow =>
             obtain ⟨ha, hb, hab, hres, hs, hc, hpin, hp, hf, hts⟩ := hwf
@@ -3163,10 +3163,10 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
               hc, hpin.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1, hp, hf, hts⟩
         | activatedResLoan =>
             exact ⟨hΓΓ'.lftDead hwf.1, hwf.2.1,
-              ih hDeadBack hwf.2.2.1 (by simp at hsize; omega), hwf.2.2.2.mono hΓΓ' hg⟩
+              ih hDeadBack hwf.2.2.1 (by simp at hsize; omega), hwf.2.2.2.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1⟩
         | activatedResBorrow =>
             exact ⟨hwf.1, ih hDeadBack hwf.2.1 (by simp at hsize; omega),
-              hwf.2.2.mono hΓΓ' hg⟩
+              hwf.2.2.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1⟩
         | cyclicResLoan =>
             exact ⟨hΓΓ'.lftLe hwf.1, fun hv => hΓΓ'.lftDead (hwf.2.1 hv),
               hwf.2.2.1.mono hΓΓ' hg hO1,
@@ -3190,7 +3190,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
               hwf.2.2.2.1, hwf.2.2.2.2⟩
         | cyclicMutBorrow _ _ _ _ _ _ _ v =>
             exact ⟨hwf.1, hΓΓ'.lftDead hwf.2.1,
-              hwf.2.2.1.mono hΓΓ' hg,
+              hwf.2.2.1.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1,
               ih (fun h => absurd h (by simp)) hwf.2.2.2.1 (by simp_all; omega),
               hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2.1.mono hΓΓ' hg,
               hwf.2.2.2.2.2.2.2.1.mono hΓΓ' hg, hwf.2.2.2.2.2.2.2.2⟩
@@ -3271,7 +3271,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
             refine ⟨hmlt, fun τf hτf => ?_⟩
             obtain ⟨hlen, hcompat, htype⟩ := hrest τf hτf
             exact ⟨hlen, hcompat,
-              fun hc k hk hk' => (htype hc k hk hk').mono hΓΓ' hg⟩
+              fun hc k hk hk' => (htype hc k hk hk').transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1⟩
   exact key (sizeOf v + 1) hDeadBack hwf (Nat.lt_succ_self _)
 theorem subtypeSequence.baseToLatest {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {τ_f : BC.Value} {τs : List BC.Value}
@@ -3617,9 +3617,11 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     subst v'
     exact ih h
   case cyclicMutBorrow =>
-    intros
-    subst_vars
-    assumption
+    intro Γ _ Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hv hv' hα hpromise hcur hinner htype ih h
+    subst v
+    subst v'
+    exact ih h
   case deadMutBorrow | shrBorrow | deadShrBorrow =>
     intros
     subst_vars

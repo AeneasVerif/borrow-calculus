@@ -413,6 +413,19 @@ theorem PosOccurrence.rechoose {Γ_b Γ_b' : LftCtx} {G G' : Finset BC.Lifetime}
       simp only [BC.Value.substLifetimes]
       exact .adtArg rfl j (by simpa only [List.length_map] using hj) hd
         (by simpa only [List.getElem_map] using hocc)
+  | cons he k hk _ ih =>
+      intro ρ U Γs Γn K₀ K₀' W Bs Dd hΓn hle hK hDd hBK hBr
+      subst he
+      obtain ⟨π, Γs', Γn', W', Bs', hπ, hΓn', hK', hocc, hle', hDd', hBK', hBr'⟩ :=
+        ih ρ U Γs Γn K₀ K₀' W Bs Dd hΓn hle hK hDd hBK (fun x hx hρx => hBr x
+          (read_mono (fun y hy => by
+            simp only [BC.Value.allLifetimes]
+            exact Finset.mem_union_right _
+              (BC.Values.mem_foldl_allLifetimes (List.getElem_mem hk) hy)) hx) hρx)
+      refine ⟨π, Γs', Γn', W', Bs', hπ, hΓn', hK', ?_, hle', hDd', hBK', hBr'⟩
+      simp only [BC.Value.substLifetimes]
+      exact .cons rfl k (by simpa only [List.length_map] using hk)
+        (by simpa only [List.getElem_map] using hocc)
   | fnPtrParam he k hk hfr hB₁ _ ih =>
       intro ρ U Γs Γn K₀ K₀' W Bs Dd hΓn hle hK hDd hBK hBr
       subst he hB₁

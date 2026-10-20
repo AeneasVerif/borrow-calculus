@@ -64,7 +64,7 @@ private def lcvRelations : List (Name × Name) :=
     (`BorrowCheck.BC.SharedSubtype, `BorrowCheck.BC.SharedSubtype.closed_iff),
     (`BorrowCheck.BC.Compat, `BorrowCheck.BC.Compat.closed_iff),
     (`BorrowCheck.BC.SubtypeTF, `BorrowCheck.BC.SubtypeTF.closed_iff),
-    (`BorrowCheck.LLBCA.SubtypeMixedTF, `BorrowCheck.LLBCA.SubtypeMixedTF.closed_iff),
+    (`BorrowCheck.LLBCA.SubtypeMixedTFP, `BorrowCheck.LLBCA.SubtypeMixedTFP.closed_iff),
     (`BorrowCheck.LLBCA.SubtypeMixed, `BorrowCheck.LLBCA.SubtypeMixed.closed_iff),
     (`BorrowCheck.LLBCA.SharedSubtypeMixed, `BorrowCheck.LLBCA.SharedSubtypeMixed.closed_iff),
     (`BorrowCheck.BC.Value.LayoutEquivalent, `BorrowCheck.BC.Value.LayoutEquivalent.closed_iff),

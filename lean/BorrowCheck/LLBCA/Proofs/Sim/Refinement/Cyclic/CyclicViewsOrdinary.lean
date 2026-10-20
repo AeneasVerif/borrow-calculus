@@ -554,7 +554,7 @@ theorem CyclicRepr.toBC_sharedSubtype
                   have hcw := (Values.WellFormed.get hcs i hi₀).toBC
                   simpa only [List.getElem_map] using
                     SharedSubtypeMixed.transRule (hsubfields i hi' hi₀)
-                      ((htyped trivial i hi₀ (by omega)).toSharedRec hD hcw)
+                      ((htyped trivial i hi₀ (by omega)).pkill.toSharedRec hD hcw)
 termination_by sizeOf v
 decreasing_by
   all_goals

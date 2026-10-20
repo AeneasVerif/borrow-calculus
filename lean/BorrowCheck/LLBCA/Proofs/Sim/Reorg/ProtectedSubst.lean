@@ -81,6 +81,18 @@ private theorem inv_adt {σ : BC.Lifetime → BC.Lifetime} {τ : BC.Value} {T : 
   | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box
   | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Value.substLifetimes] at h
 
+private theorem inv_cons {σ : BC.Lifetime → BC.Lifetime} {τ : BC.Value} {T : String} {n : Nat}
+    {τsn υsn : List BC.Value} (h : τ.substLifetimes σ = .cons T n τsn υsn) :
+    ∃ τs υs, τ = .cons T n τs υs ∧ τs.map (BC.Value.substLifetimes σ) = τsn ∧
+      υs.map (BC.Value.substLifetimes σ) = υsn := by
+  cases τ with
+  | cons T' n' τs υs =>
+      simp only [BC.Value.substLifetimes, BC.Value.cons.injEq] at h
+      obtain ⟨rfl, rfl, h₁, h₂⟩ := h
+      exact ⟨τs, υs, rfl, h₁, h₂⟩
+  | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box
+  | adt | bot | fnPtr | symbolic | ifThenElse => simp [BC.Value.substLifetimes] at h
+
 private theorem inv_fnPtr {σ : BC.Lifetime → BC.Lifetime} {τ : BC.Value} {n : Nat}
     {Cn : List BC.LftVarConstraint} {τsn : List BC.Value} {τon : BC.Value}
     (h : τ.substLifetimes σ = .fnPtr n Cn τsn τon) :
@@ -428,6 +440,18 @@ theorem PosOccurrence.pullback_subst {Γ_bn : LftCtx} {Gn : Finset BC.Lifetime} 
             exact Finset.mem_union_right _
               (BC.Values.mem_foldl_allLifetimes (List.getElem_mem hj') hy))
       exact ⟨σ', Γ', K', B', o, .adtArg rfl j hj' hd hocc, hag, hc', hK', ho, hinv'⟩
+  | cons he k hk _ ih =>
+      intro Γ_b G σ Γ K B τ _ hΓ hK hτ hbl hG hinv
+      subst hτ
+      obtain ⟨τs, υs, rfl, -, rfl⟩ := inv_cons he
+      have hk' : k < υs.length := by simpa only [List.length_map] using hk
+      obtain ⟨σ', Γ', K', B', o, hocc, hag, hc', hK', ho, hinv'⟩ :=
+        ih Γ_b G σ Γ K B υs[k] hΓ hK (by simp only [List.getElem_map]) hbl hG
+          (hinv.mono fun y hy => by
+            simp only [BC.Value.allLifetimes]
+            exact Finset.mem_union_right _
+              (BC.Values.mem_foldl_allLifetimes (List.getElem_mem hk') hy))
+      exact ⟨σ', Γ', K', B', o, .cons rfl k hk' hocc, hag, hc', hK', ho, hinv'⟩
   | @fnPtrParam _ _ _ _ _ _ var _ _ n _ _ βn _ _ he k hk hfr hB₁ _ ih =>
       intro Γ_b G σ Γ K B τ _ hΓ hK hτ hbl hG hinv
       subst hτ hB₁

@@ -121,6 +121,12 @@ theorem ExpandHead.adt_inv {s : BC.SymbolId} {b : Bool} {v' : BC.Value} {T : Str
   cases h with
   | adt _ _ σs => exact ⟨σs, rfl, rfl⟩
 
+theorem ExpandHead.cons_inv {s : BC.SymbolId} {b : Bool} {v' : BC.Value} {T : String} {n : Nat}
+    {τs ws : List BC.Value} (h : ExpandHead s b v' (.cons T n τs ws)) :
+    ∃ σs, v' = .cons T n τs σs ∧ σs.map (BC.Value.expandFn s b) = ws := by
+  cases h with
+  | cons _ _ _ σs => exact ⟨σs, rfl, rfl⟩
+
 theorem ExpandHead.fnPtr_inv {s : BC.SymbolId} {b : Bool} {v' : BC.Value} {n : Nat}
     {C : List BC.LftVarConstraint} {ws : List BC.Value} {wo : BC.Value}
     (h : ExpandHead s b v' (.fnPtr n C ws wo)) :
@@ -295,6 +301,21 @@ theorem PosOccurrence.expandBack (s : BC.SymbolId) (b : Bool) {Γ_b Γ_b' : LftC
             exact Finset.mem_union_right _
               (BC.Values.mem_foldl_allLifetimes (List.getElem_mem hj) hy)) hx) hρx)
       exact ⟨π, Γs', Γn', W', Bs', hπ, hΓn', hK', hpath.posOccurrence (.adtArg rfl j hj' hd hocc),
+        hle', hDd', hBK', hBr'⟩
+  | cons he k hk _ ih =>
+      intro ρ Γs Γn K₀ K₀' W Bs Dd v hexp hΓn hle hK hDd hBK hBr
+      subst he
+      obtain ⟨v', hpath, hhead⟩ := expand_peel s b v
+      simp only [hexp, BC.Value.substLifetimes] at hhead
+      obtain ⟨σs, rfl, hσs⟩ := hhead.cons_inv
+      obtain ⟨hk', hσ⟩ := expand_getElem hσs k hk
+      obtain ⟨π, Γs', Γn', W', Bs', hπ, hΓn', hK', hocc, hle', hDd', hBK', hBr'⟩ :=
+        ih ρ Γs Γn K₀ K₀' W Bs Dd σs[k] hσ hΓn hle hK hDd hBK (fun x hx hρx => hBr x
+          (read_mono (fun y hy => by
+            simp only [BC.Value.allLifetimes]
+            exact Finset.mem_union_right _
+              (BC.Values.mem_foldl_allLifetimes (List.getElem_mem hk) hy)) hx) hρx)
+      exact ⟨π, Γs', Γn', W', Bs', hπ, hΓn', hK', hpath.posOccurrence (.cons rfl k hk' hocc),
         hle', hDd', hBK', hBr'⟩
   | fnPtrParam he k hk hfr hB₁ _ ih =>
       intro ρ Γs Γn K₀ K₀' W Bs Dd v hexp hΓn hle hK hDd hBK hBr

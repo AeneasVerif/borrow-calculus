@@ -626,7 +626,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           simp only [Value.AllValidLifetimes] at hv
           simp only [Value.expandFn, Value.WellFormed]
           exact ⟨BC.Compat.expandFn s c hpw hqw hcp, hdead,
-            HasTypeMixed.expandFn hD s c (hww.weak hD) hgw hht,
+            HasTypeMixed.expandFn_pm hD s c (hww.weak hD) hgw hht,
             ih (by simp at hsz; omega) hww hv.2.2.2.2.2.2 hgw, hτ hpw, hτ hqw,
             hsub.expandRec hD s c hpw.toL (by lcv_close),
             hshr.expandRec hD s c hc₀w.toL (by lcv_close), hτ hc₀w⟩
@@ -681,7 +681,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           obtain ⟨hrb, hww, hht⟩ := hw
           have hgw : w.GuardsAgree s c := hg.child (e := .loan) rfl
           simp only [Value.AllValidLifetimes] at hv
-          have hht' := HasTypeMixed.expandFn (τ := BC.Value.mutBorrow β f p) hD s c (hww.weak hD) hgw hht
+          have hht' := HasTypeMixed.expandFn_pm (τ := BC.Value.mutBorrow β f p) hD s c (hww.weak hD) hgw hht
           have hrb' := hτ hrb
           simp only [BC.Value.expandFn] at hht' hrb'
           simp only [Value.expandFn, Value.WellFormed]
@@ -712,14 +712,14 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
             forall_wf_map s c hD htw⟩
           intro hr
           obtain ⟨hd, hht, hforg⟩ := hres hr
-          exact ⟨hd, HasTypeMixed.expandFn hD s c hweak hgw hht,
+          exact ⟨hd, HasTypeMixed.expandFn_pm hD s c hweak hgw hht,
             hforg.expandFn hD s c hweak hv.2.2.2.2.1 hgw⟩
       | activatedResLoan α p q β f w =>
           simp only [Value.WellFormed] at hw
           obtain ⟨hdead, hrl, hww, hht⟩ := hw
           have hgw : w.GuardsAgree s c := hg.child (e := .loan) rfl
           simp only [Value.AllValidLifetimes] at hv
-          have hht' := HasTypeMixed.expandFn (τ := BC.Value.mutLoan β f) hD s c (hww.weak hD) hgw hht
+          have hht' := HasTypeMixed.expandFn_pm (τ := BC.Value.mutLoan β f) hD s c (hww.weak hD) hgw hht
           have hrl' := hτ hrl
           simp only [BC.Value.expandFn] at hht' hrl'
           simp only [Value.expandFn, Value.WellFormed]
@@ -817,11 +817,11 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
                 have hk₀ : k < (T_d.fieldTypes n as ts).length := by omega
                 have hsub := BC.TypeDecl.fieldTypes_expand_subtypesRec hD s c hd hadt htsC hn k
                   hk₀ Γ Α
-                have hht := HasTypeMixed.expandFn hD s c (hweak k hk) (hgv k hk)
+                have hht := HasTypeMixed.expandFn_pm hD s c (hweak k hk) (hgv k hk)
                   (hh trivial k hk hk₀)
-                simp only [HasTypeGhost, HasTypeMixed] at hht ⊢
+                simp only [HasTypeGhostPol, HasTypeMixed] at hht ⊢
                 simpa only [List.getElem_map] using
-                  SubtypeMixed.transRule hht (SubtypeMixed.of_bc hsub)
+                  SubtypeMixed.transRule hht (SubtypeMixed.of_bc_le_any hsub (BC.Ctx.Le.refl _))
       | bot ow τ =>
           cases ow with
           | none =>

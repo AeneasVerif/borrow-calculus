@@ -101,7 +101,7 @@ theorem Env.WellFormed.snapshot_table
         exact hcw.toBC
       have hle : SubtypeMixed D Δ Γ Γ.ghosts .circ (Ω.alphaAt Γ π) (base ℓ) (latestFuture τ_f τs) := by
         rw [hbase _ hc]
-        exact (SubtypeMixed.of_empty_alpha ht).trans (hv.2.2.1.mem_subtype (latestFuture_mem τ_f τs))
+        exact (SubtypeMixed.of_empty_alpha ht.pkill).trans (hv.2.2.1.mem_subtype (latestFuture_mem τ_f τs))
       have hcv := (hΩv.read hc).2.2.2.2.2.2
       have hlv := hΩv.read hr
       obtain ⟨e, he, hs⟩ := hle.guidedErasure_selfRec hD hbw
@@ -194,7 +194,7 @@ theorem Env.WellFormed.snapshot_bounds_read
         obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hc, ht⟩ := hΩ.cmlToCmb (hr.append hq)
         rw [htable.cmb hc]
         obtain ⟨Α, hcw⟩ := hΩ.wellFormed_read hc
-        exact ⟨hcw.2.2.2.1.toBC, ht⟩
+        exact ⟨hcw.2.2.2.1.toBC, ht.pkill⟩
       live := hlive
       cmlLive := fun Q vis ℓ A α τ_f τs hq => by
         obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, c', hc, -⟩ := hΩ.cmlToCmb (hr.append hq)
@@ -294,9 +294,9 @@ theorem Value.cyclicSnapshot_pairs
       (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)) rfl
     have hpayloadRepr := c.cyclicSnapshot_repr true hD hcw hpayloadBounds
     refine ⟨Q, β, τ_p_0, τ_p, τ_c_0, τ_c, c.cyclicSnapshot bases true A, hcout, ?_⟩
-    show SubtypeGhost D Δ Γ ∅ _ (bases ℓ)
+    show HasTypeGhostPol D Δ Γ (.pm Γ) ∅ _ (bases ℓ)
     rw [htable]
-    exact hpayloadRepr.toBC_subtype_empty
+    exact hpayloadRepr.toBC_link (.refl _) (.refl _)
       (c.cyclicSnapshot_ordinaryBases true hD hcw hpayloadBounds).1
   · intro P vis ℓ A β₀ β f ts current hr
     obtain ⟨old, hold, hsub⟩ := hrel.read_back hr
@@ -312,9 +312,10 @@ theorem Value.cyclicSnapshot_pairs
     obtain ⟨tsb', rfl, -⟩ := hbstar.inv_cyclicResBorrow
     have hcw := (hv.read_at hold).2.2.2.1
     have hbc := (hb.subread hold).subread_at (Read.cyclicResLoan rfl rfl (.base rfl rfl)) rfl
-    have hdec := (c.cyclicSnapshot_repr true hD hcw hbc).toBC_subtype_empty
+    have hdec := (c.cyclicSnapshot_repr true hD hcw hbc).toBC_link (Α := ∅) (Γ_b := Γ)
+      (.refl _) (.refl _)
       (c.cyclicSnapshot_ordinaryBases true hD hcw hbc).1
-    exact ⟨Q, b, fb₀, fb, p, _, hborrow', hdec.trans ht, hf⟩
+    exact ⟨Q, b, fb₀, fb, p, _, hborrow', .transRule hdec ht, hf⟩
 
 end BorrowCheck.LLBCA
 

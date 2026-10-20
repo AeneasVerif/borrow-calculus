@@ -20,10 +20,11 @@ open BorrowCheck.BC (LftCtx)
 
 /-- Retargeting preserves the original WF mode and ordinary/shared borrow
     linkage. Exact materialization uses source and target validity in the same
-    checking context; it does not depend on generic ending transport. -/
+    checking context; it does not depend on generic ending transport. The comparison
+    `τ ≤ τ'` is a link (read at `±Γ`): the retargeted value is written back at `τ'`. -/
 theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {τ τ' : BC.Value}
-    (hsub : SubtypeGhost D Δ Γ Α τ τ') :
+    (hsub : SubtypeGhostPol D Δ Γ (.pm Γ) Α τ τ') :
     ∀ {Ω : Env} {Λ : Finset LoanId} {v : Value},
       Env.WellFormedAndLive D Δ Γ Ω →
       (v.toBC = τ) →
@@ -36,7 +37,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
       D.WellFormed →
       Value.Retargets D Δ Γ Α Ω Λ v τ' allowDead := by
   intro Ω Λ v hwf hto hal hwt hmutb hshared hvalid hal' hD
-  have hseq : subtypeSequence D Δ Γ Α τ [τ'] := ⟨SubtypeMixed.linkOfCirc hsub, trivial⟩ -- PN-TODO(PS-7)
+  have hseq : subtypeSequence D Δ Γ Α τ [τ'] := ⟨hsub, trivial⟩
   have htargets : ∀ σ ∈ [τ'], BC.Value.AllValidLifetimes Γ σ := by
     intro σ hσ
     simp only [List.mem_singleton] at hσ

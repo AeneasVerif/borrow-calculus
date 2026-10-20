@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementViews
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedResolve
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedFutureView
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.GiveBackLink
 
 @[expose] public section
 
@@ -78,9 +79,9 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
   have hseq : subtypeSequence D Δ (Γ.killSet Alpha)
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       current.toBC (p_b :: ts_b) :=
-    -- PN-TODO(E-1): `linkOfCirc` placeholder (PS-7): the current is the `±` head link of the
+    -- PN-TODO(E-1): give-back link (PS-7): the current is the `±` head link of the
     -- reserved sequence (spec § 4.3 E-1, re-pin by `repin_link`).
-    ⟨SubtypeMixed.linkOfCirc (SubtypeMixed.of_empty_alpha hcurrent), hwBorrow.2.2.2.2.1⟩
+    ⟨SubtypeMixed.giveBackLinkAt hcurWf rfl hcurrent, hwBorrow.2.2.2.2.1⟩
   have hvalid : ∀ t ∈ p_b :: ts_b, t.AllValidLifetimes Γ := by
     intro t ht
     rcases List.mem_cons.mp ht with rfl | ht
@@ -602,7 +603,8 @@ theorem Value.resLoan_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.
       · cases vis with
         | true => exact .refl (by simp only [Value.activationMutLoan_toBC, ↓reduceIte])
         | false =>
-            simp only [HasTypeGhost, HasTypeMixed, Value.activationMutLoan_toBC, Bool.false_eq_true, ↓reduceIte]
+            simp only [HasTypeMixed, Value.activationMutLoan_toBC, Bool.false_eq_true,
+              ↓reduceIte]
             exact .mutLoanSame rfl rfl (.refl rfl)
 
 theorem Env.ReorgInvariant.resBorrow_activation_loan_local
@@ -701,7 +703,7 @@ theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.Lft
       · cases vis with
         | true => exact .refl (by simp only [Value.activationCyclicResLoan_toBC, ↓reduceIte])
         | false =>
-            unfold HasTypeGhost HasTypeMixed
+            unfold HasTypeGhostPol HasTypeMixed
             rw [Value.activationCyclicResLoan_toBC]
             exact .mutLoanSame rfl rfl (.refl rfl)
 

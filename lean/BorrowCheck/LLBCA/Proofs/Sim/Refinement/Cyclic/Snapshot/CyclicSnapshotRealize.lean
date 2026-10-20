@@ -313,7 +313,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         · exact BC.Value.WellFormed.resLoan_iff.mpr
             ⟨hpc, hpf.trans (hf.compatRec hD hfw.toL), hpw, hcw, hf.wellFormed hD hfw, hα, hβ⟩
         · exact .transRule ht (.mutLoan rfl rfl (.refl rfl)
-            (SubtypeMixed.of_bc ((hf.sound (Δ := Δ.toBC)).retarget_alpha hFA)))
+            ((SubtypeMixed.of_bc_le_any ((hf.sound (Δ := Δ.toBC)).retarget_alpha hFA) (BC.Ctx.Le.refl _))))
   | activatedResBorrow α p β f u =>
       obtain ⟨hbc, hu, ht⟩ := hs
       simp only [Value.toBC] at he
@@ -327,7 +327,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         · exact BC.Value.WellFormed.resBorrow_iff.mpr
             ⟨(hp.compatRec hD hpw.toL).symm.trans hpf, hp.wellFormed hD hpw, hfw, hα, hβ⟩
         · exact .transRule ht (.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-            (SubtypeMixed.of_bc ((hp.sound (Δ := Δ.toBC)).retarget_alpha hFA.filterLe)))
+            ((SubtypeMixed.of_bc_le_any ((hp.sound (Δ := Δ.toBC)).retarget_alpha hFA.filterLe) (BC.Ctx.Le.refl _))))
   | mutLoan vis ℓ α₀ α τ_f τs =>
       obtain ⟨hα, hvis, hseq, hfw, hτs⟩ := hs
       cases vis with

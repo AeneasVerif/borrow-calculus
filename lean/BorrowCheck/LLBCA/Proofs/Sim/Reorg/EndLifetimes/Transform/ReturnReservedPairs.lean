@@ -25,7 +25,8 @@ private theorem Write.reserved_types {D Δ} {Γ : LftCtx} {old new source target
       subst_vars
       have hread := hr.after_child rfl
       have hsub := Value.write_subtype_back (Α := ∅) hread hi hback
-      exact .some ⟨rfl, .refl rfl, .some (fun ht => .transRule (SubtypeMixed.of_bc hsub) ht), rfl⟩
+      exact .some ⟨rfl, .refl rfl,
+        .some (fun ht => .transRule (SubtypeMixed.of_bc_le_any hsub (BC.Ctx.Le.refl _)) ht), rfl⟩
   | var hv hp ht hi | derefBox hv hp ht hi | derefMutBorrow hv hp ht hi
   | cyclicMutBorrow hv hp ht hi
   | virtualMutLoan hv hp ht hi | fakeMutLoan hv hp ht hi | shrLoan hv hp ht hi

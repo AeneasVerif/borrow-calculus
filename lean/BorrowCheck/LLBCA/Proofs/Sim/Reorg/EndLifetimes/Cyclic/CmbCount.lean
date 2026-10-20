@@ -163,7 +163,8 @@ private theorem Subtype.cmbCount_le {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {Λ : F
   case cyclicMutBorrow =>
     intros
     subst_vars
-    exact Nat.le_refl _
+    simp only [Value.cmbCount]
+    omega
   case deadMutBorrow =>
     intros
     subst_vars

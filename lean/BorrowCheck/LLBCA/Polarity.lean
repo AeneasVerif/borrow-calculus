@@ -18,6 +18,7 @@ defined by the judgement `pos_lifetime` (`PosLifetime`). Paragraph *Protected ou
 `protected_{Γ_b,G}(𝒟, Γ, τ)` (`Protected`), the protection premise of
 `SubtypeMixed-FnPtr-Neg-Kill` and `SharedSubtypeMixed-FnPtr-Neg-Kill`, asks that every output
 occurrence (`pos_occurrence`, `PosOccurrence`), free or bound, be safe (`safe`, `Safe`).
+Paragraph *Definition (pure types)*: `pure_type(τ)` (`PureType`), their purity premise (RC-14).
 -/
 
 namespace BorrowCheck.LLBCA
@@ -48,7 +49,8 @@ attribute [typst "polneg" [true] false] Polarity.neg
     variance is reversed at each parameter of a function-pointer type, composed with the
     declared variance at each ADT argument, and becomes invariant under the promise and the
     current type of a mutable borrow; the lifetime of a borrow and the lifetime arguments of an
-    ADT take the current variance; both branches of a conditional type `if s then τ_0 else τ_1`
+    ADT take the current variance, as do the fields of a constructor value (`PosLifetime-Cons`;
+    its type arguments are not read); both branches of a conditional type `if s then τ_0 else τ_1`
     are read at the current variance (`PosLifetime-IfThenElse`). The lifetimes of the
     where-clauses and the bound lifetimes
     are not included (the free lifetime `α` is coerced into an optional lifetime of a type,
@@ -117,6 +119,13 @@ inductive PosLifetime : BC.DeclCtx → BC.Variance → BC.Value → BC.Lifetime 
       D.HasTypeDecl T T_d →
       PosLifetime D (variance.compose (T_d.tyVarVariance j)) τs[j] α →
       PosLifetime D variance v₀ α
+  /-- PosLifetime-Cons -/
+  | cons : ∀ {D : BC.DeclCtx} {variance : BC.Variance} {v₀ : BC.Value} {T : String} {n : Nat}
+      {τs υs : List BC.Value} {α : BC.Lifetime},
+      v₀ = .cons T n τs υs →
+      ∀ k (hk : k < υs.length),
+      PosLifetime D variance υs[k] α →
+      PosLifetime D variance v₀ α
   /-- PosLifetime-FnPtr-Param -/
   | fnPtrParam : ∀ {D : BC.DeclCtx} {variance : BC.Variance} {v₀ τ_o : BC.Value} {n : Nat}
       {C : List BC.LftVarConstraint} {τs : List BC.Value} {α : BC.Lifetime},
@@ -147,6 +156,7 @@ attribute [docRule "Box"] PosLifetime.box
 attribute [docRule "Tuple"] PosLifetime.tuple
 attribute [docRule "Adt-Lft"] PosLifetime.adtLft
 attribute [docRule "Adt-Arg"] PosLifetime.adtArg
+attribute [docRule "Cons"] PosLifetime.cons
 attribute [docRule "FnPtr-Param"] PosLifetime.fnPtrParam
 attribute [docRule "FnPtr-Out"] PosLifetime.fnPtrOut
 attribute [docRule "IfThenElse"] PosLifetime.ifThenElse
@@ -275,6 +285,15 @@ inductive PosOccurrence : LftCtx → Finset BC.Lifetime → BC.DeclCtx → LftCt
       D.HasTypeDecl T T_d →
       PosOccurrence Γ_b G D Γ K B (variance.compose (T_d.tyVarVariance j)) τs[j] Γ' K' B' o →
       PosOccurrence Γ_b G D Γ K B variance v₀ Γ' K' B' o
+  /-- PosOccurrence-Cons -/
+  | cons : ∀ {Γ_b : LftCtx} {G : Finset BC.Lifetime} {D : BC.DeclCtx} {Γ Γ' : LftCtx}
+      {K K' : Finset BC.LftConstraint}
+      {B B' : List BC.Lifetime} {variance : BC.Variance} {v₀ : BC.Value} {T : String} {n : Nat}
+      {τs υs : List BC.Value} {o : BC.Lifetime},
+      v₀ = .cons T n τs υs →
+      ∀ k (hk : k < υs.length),
+      PosOccurrence Γ_b G D Γ K B variance υs[k] Γ' K' B' o →
+      PosOccurrence Γ_b G D Γ K B variance v₀ Γ' K' B' o
   /-- PosOccurrence-FnPtr-Param -/
   | fnPtrParam : ∀ {Γ_b : LftCtx} {G : Finset BC.Lifetime} {D : BC.DeclCtx} {Γ Γ' : LftCtx}
       {K K' : Finset BC.LftConstraint}
@@ -323,6 +342,7 @@ attribute [docRule "Box"] PosOccurrence.box
 attribute [docRule "Tuple"] PosOccurrence.tuple
 attribute [docRule "Adt-Lft"] PosOccurrence.adtLft
 attribute [docRule "Adt-Arg"] PosOccurrence.adtArg
+attribute [docRule "Cons"] PosOccurrence.cons
 attribute [docRule "FnPtr-Param"] PosOccurrence.fnPtrParam
 attribute [docRule "FnPtr-Out"] PosOccurrence.fnPtrOut
 attribute [docRule "IfThenElse"] PosOccurrence.ifThenElse
@@ -362,6 +382,66 @@ inductive Safe : LftCtx → Finset BC.Lifetime → LftCtx → Finset BC.LftConst
 attribute [docRule "Anchor"] Safe.anchor
 attribute [docRule "Dead"] Safe.dead
 attribute [docRule "Bound"] Safe.bound
+
+/-- `pure_type(τ)` (`doc/Proofs/llbca.typ`, *Definition (pure types)*, RC-14): the BC type `τ`
+    contains no `⊥`, loan, reserved borrow or loan, symbolic value or conditional type, at any
+    depth (inside nested function-pointer types too), except in the type arguments of a
+    constructor value. The purity premise of `SubtypeMixed-FnPtr-Neg-Kill` and
+    `SharedSubtypeMixed-FnPtr-Neg-Kill`, on their right-hand side.
+
+    The reference defines it by equations; it is mechanized as an inductive predicate with one
+    constructor per equation whose right-hand side is not `false`. As in the reference, the
+    optional lifetimes `κ^?` are free, bound or `∅`, and the parameters and the output of a
+    function-pointer type are read without opening its binders. -/
+@[rules "Pure types", "PureType", typst "ppuretype" [true] false]
+inductive PureType : BC.Value → Prop where
+  | lit : ∀ {v : BC.Value} {τ_lit : BC.Literal.Ty},
+      v = .lit τ_lit →
+      PureType v
+  | var : ∀ {v : BC.Value} {a : String},
+      v = .var a →
+      PureType v
+  | tuple : ∀ {v : BC.Value} {τs : List BC.Value},
+      v = .tuple τs →
+      (∀ i (hi : i < τs.length), PureType τs[i]) →
+      PureType v
+  | mutBorrow : ∀ {v : BC.Value} {κ : Option BC.LftVar} {τ_p τ_c : BC.Value},
+      v = .mutBorrow κ τ_p τ_c →
+      PureType τ_p →
+      PureType τ_c →
+      PureType v
+  | shrBorrow : ∀ {v : BC.Value} {κ : Option BC.LftVar} {τ : BC.Value},
+      v = .shrBorrow κ τ →
+      PureType τ →
+      PureType v
+  | box : ∀ {v τ : BC.Value},
+      v = .box τ →
+      PureType τ →
+      PureType v
+  | adt : ∀ {v : BC.Value} {T : String} {κs : List (Option BC.LftVar)} {τs : List BC.Value},
+      v = .adt T κs τs →
+      (∀ j (hj : j < τs.length), PureType τs[j]) →
+      PureType v
+  | cons : ∀ {v : BC.Value} {T : String} {n : Nat} {τs υs : List BC.Value},
+      v = .cons T n τs υs →
+      (∀ k (hk : k < υs.length), PureType υs[k]) →
+      PureType v
+  | fnPtr : ∀ {v : BC.Value} {n : Nat} {C : List BC.LftVarConstraint} {τs : List BC.Value}
+      {τ : BC.Value},
+      v = .fnPtr n C τs τ →
+      (∀ k (hk : k < τs.length), PureType τs[k]) →
+      PureType τ →
+      PureType v
+
+attribute [docRule "Literal"] PureType.lit
+attribute [docRule "Var"] PureType.var
+attribute [docRule "Tuple"] PureType.tuple
+attribute [docRule "MutBorrow"] PureType.mutBorrow
+attribute [docRule "SharedBorrow"] PureType.shrBorrow
+attribute [docRule "Box"] PureType.box
+attribute [docRule "Adt"] PureType.adt
+attribute [docRule "Cons"] PureType.cons
+attribute [docRule "FnPtr"] PureType.fnPtr
 
 /-- `protected_{Γ_b,G}(𝒟, Γ, τ) ::= ∀ Γ' K' B' o.
     pos_occurrence_{Γ_b,G}(𝒟, Γ, Γ.constraints, ∅, +, τ, Γ', K', B', o) ∧ Γ' ⊢ o ⇒

@@ -363,7 +363,7 @@ private theorem source_constructor_reflection_exact
                 (.of_bc ((BC.InitialLoanPath.resLoan rfl .empty (.refl rfl)).toSharedRec htarget))
               have hchild := (child.sharedCore_shared D Δ _ hw.2.2.1).transGhost hwf.declsWf hw.2.2.1 hn
               have hold : SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg⟩ child.toBC f :=
-                .transRule (hw.2.2.2.toSharedRec hwf.declsWf hw.2.2.1.toBC)
+                .transRule (hw.2.2.2.pkill.toSharedRec hwf.declsWf hw.2.2.1.toBC)
                   (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
               have hread : Read (.activatedResLoan none p c none f child) [PathElem.loan] child :=
                 .activatedResLoan rfl rfl (.base rfl rfl)
@@ -390,7 +390,7 @@ private theorem source_constructor_reflection_exact
               simp only [Value.toBC] at h hc
               exact ⟨hc, h⟩)).1 bases.ctx
             (toBC_allLive (hw.weak hwf.declsWf) hv (by simp only [Value.toBC]))
-          have htyped := hw.2.2.toSharedRec hwf.declsWf hw.2.1.toBC
+          have htyped := hw.2.2.pkill.toSharedRec hwf.declsWf hw.2.1.toBC
           have hhold := (hw.2.1.shared_toBC hwf.declsWf).transGhost hwf.declsWf hw.2.1 htyped
           simp only [Value.sharedCore] at hmax
           have hchildRB := (child.sharedCore_shared D Δ _ hw.2.1).transGhost hwf.declsWf hw.2.1 hmax
@@ -509,7 +509,7 @@ private theorem source_constructor_reflection_exact
                   simpa only [List.get_eq_getElem, List.getElem_map] using hfields.get (i := i) hiκ hif
                 have hchild := (vs[i].sharedCore_shared D Δ _ (Values.WellFormed.get hvalues i hiv)).transGhost
                   hwf.declsWf (Values.WellFormed.get hvalues i hiv) hcurrent
-                have hold := (htypes rfl i hiv hib).toSharedRec hwf.declsWf
+                have hold := (htypes rfl i hiv hib).pkill.toSharedRec hwf.declsWf
                   (Values.WellFormed.get hvalues i hiv).toBC
                 have htov' := BC.Value.AllValidLifetimes_adt.mp htov
                 have hlfield := BC.TypeDecl.fieldTypes_allLive hwf.declsWf hT

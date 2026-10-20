@@ -41,6 +41,22 @@ private theorem BC.Values.AllValidLifetimes.of_mem {Γ : BC.LftCtx}
   | cons τ τs ih =>
       exact (BC.Values.AllValidLifetimes.ofUnfoldStep ⟨h τ (by simp), ih (fun σ hσ => h σ (by simp [hσ]))⟩)
 
+/-- **PN-TODO(PS-7-ADT)** (narrowed from the removed placeholder `SubtypeMixed.linkOfCirc`):
+    retargeting a field `v` of a well-formed folded ADT value at its declared field type `τ`
+    writes `v` back at `τ`, so the field typing of `wf_value` (read at `∘`) is used as a link
+    (read at `±Γ`). Missing: the `±` reading of the field typing, i.e. the field's pins
+    re-pinned at `τ` (`repin_link`, spec § 4.2 and § 7); the ADT clause of `wf_value` only
+    provides the `∘` comparison. -/
+private theorem Value.adtFieldLink {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {T : String} {c : Nat} {αs : List (Option Lifetime)}
+    {τs : List BC.Value} {vs : List Value} {v : Value} {τ : BC.Value}
+    (hwf : Value.WellFormed D Δ Γ Α (.adt T c false αs τs vs))
+    (hv : v ∈ vs)
+    (h : HasTypeGhost D Δ Γ Α v τ) :
+    SubtypeGhostPol D Δ Γ (.pm Γ) Α v.toBC τ := by
+  -- PN-TODO(PS-7-ADT): see the docstring.
+  sorry
+
 /-- A physically reached folded ADT can be unfolded to its declared constructor
     at exactly the index supplied by its local well-formedness proof.
 
@@ -60,6 +76,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     Value.Retargets D Δ Γ Α Ω Ω.loanSet (.adt T c false αs τs vs)
       (.cons T c τs (T_d.fieldTypes c αs τs)) := by
   have hal := hΩ.allLive_of_envRead hr
+  have hwfAdt := hwf
   obtain ⟨⟨T_d', hT', hshape, hαs, hτs, hclt, hfields⟩, hwfs, hhead⟩ := hwf
   have hdecl : T_d' = T_d := Option.some.inj (hT'.symm.trans hT)
   subst T_d'
@@ -104,7 +121,9 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
             (BC.Values.AllValidLifetimes.of_mem hal.2.1) c (List.getElem_mem hiTarget)
         obtain ⟨target, hsubTarget, htoTarget, halTarget,
             hwfTarget, -, hmutTarget, hsharedTarget⟩ :=
-          BC.Subtype.retargetValue (htyped trivial i hiSource hiTarget) hΩ rfl
+          BC.Subtype.retargetValue
+            (Value.adtFieldLink hwfAdt (List.getElem_mem hiSource)
+              (htyped trivial i hiSource hiTarget).pkill) hΩ rfl
             (Values.AllValidLifetimes.get hal.2.2 i hiSource)
             (Values.WellFormed.get hwfs i hiSource)
             (hΩ.mutBorrowLinked_of_envRead hr_i)

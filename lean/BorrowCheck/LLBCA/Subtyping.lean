@@ -516,7 +516,7 @@ inductive Subtype (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Fi
       v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v_c →
       v' = .mutBorrow ℓ α₀ β τ_p_0 τ'_p v'_c →
       LftGe Γ α β →
-      SubtypeGhost D Δ Γ ∅ τ'_p τ_p →
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ τ'_p τ_p →
       Subtype D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) (insert ℓ Λ) v_c v'_c →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-DeadMutableBorrow -/
@@ -532,12 +532,14 @@ inductive Subtype (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Fi
   /-- Subtype-CyclicMutableBorrow -/
   | cyclicMutBorrow : ∀ {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {α β : Option Lifetime}
-      {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value} {v_c : Value},
+      {τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c : BC.Value} {v_c v'_c : Value},
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
-      v' = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c v_c →
+      v' = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c v'_c →
       LftGe Γ α β →
       SubtypeGhost D Δ Γ ∅ τ'_p τ_p →
       SubtypeGhost D Δ Γ ∅ τ_c τ'_c →
+      Subtype D Δ Γ Α_c (insert ℓ Λ) v_c v'_c →
+      HasTypeGhostPol D Δ Γ (.pm Γ) ∅ v'_c τ'_c →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-SharedBorrow -/
   | shrBorrow : ∀ {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
@@ -642,7 +644,7 @@ inductive Subtype (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Fi
       LftLe Γ (some α) (some α') → LftGe Γ β β' →
       List.IsPrefix τs τs' →
       subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) τ_p τs' →
-      SubtypeGhost D Δ Γ ∅ τ'_f τ_f →
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ τ'_f τ_f →
       (res' = false → LftDead Γ (some α')) →
       Subtype D Δ Γ Α Λ v v'
   | cyclicResBorrow : ∀ {Γ : LftCtx}
@@ -652,7 +654,7 @@ inductive Subtype (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Fi
       v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs →
       v' = .cyclicResBorrow ℓ Α_c β₀ β' τ_f_0 τ'_f τ_p τs' →
       LftGe Γ β β' → List.IsPrefix τs τs' →
-      SubtypeGhost D Δ Γ ∅ τ'_f τ_f →
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ τ'_f τ_f →
       subtypeSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) Α) τ_p τs' →
       Subtype D Δ Γ Α Λ v v'
   | activatedResBorrow : ∀ {Γ : LftCtx}
@@ -663,7 +665,7 @@ inductive Subtype (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Fi
       SubtypeGhost D Δ Γ Α (.resBorrow α τ_p β τ_f)
         (.resBorrow α' τ'_p β' τ'_f) →
       Subtype D Δ Γ Α Λ v_b v'_b →
-      HasTypeGhost D Δ Γ Α v'_b (.mutBorrow β' τ'_f τ'_p) →
+      HasTypeGhostPol D Δ Γ (.pm Γ) Α v'_b (.mutBorrow β' τ'_f τ'_p) →
       Subtype D Δ Γ Α Λ v v'
   | activatedResBorrowLeft : ∀ {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_b : Value}
@@ -677,7 +679,7 @@ inductive Subtype (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Fi
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
       {α β : Option Lifetime} {τ_p τ_f : BC.Value},
       v' = .activatedResBorrow α τ_p β τ_f v →
-      HasTypeGhost D Δ Γ Α v (.mutBorrow β τ_f τ_p) →
+      HasTypeGhostPol D Δ Γ (.pm Γ) Α v (.mutBorrow β τ_f τ_p) →
       Subtype D Δ Γ Α Λ v v'
   | resLoan : ∀ {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_c v'_c : Value}
@@ -687,12 +689,12 @@ inductive Subtype (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Fi
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       v' = .resLoan res' ℓ α₀ α' τ'_p v'_c vis' β₀ β' τ_f τs' →
       LftGe Γ α α' → LftLe Γ β β' →
-      SubtypeGhost D Δ Γ ∅ τ'_p τ_p →
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ τ'_p τ_p →
       Subtype D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) (insert ℓ Λ) v_c v'_c →
       List.IsPrefix τs τs' → subtypeSequence D Δ Γ Α τ_f τs' →
       (res' = false → LftDead Γ α') →
       (res' = false → Forgettable D Δ Γ ∅ true v'_c) →
-      (res' = false → HasTypeGhost D Δ Γ ∅ v'_c τ'_p) →
+      (res' = false → HasTypeGhostPol D Δ Γ (.pm Γ) ∅ v'_c τ'_p) →
       (vis' = false → LftDead Γ β') →
       Subtype D Δ Γ Α Λ v v'
   | cyclicResLoan : ∀ {Γ : LftCtx}
@@ -714,7 +716,7 @@ inductive Subtype (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Fi
         (.resLoan α' τ'_p τ'_c β' τ'_f) →
       LftDead Γ α' →
       Subtype D Δ Γ Α Λ v_l v'_l →
-      HasTypeGhost D Δ Γ Α v'_l (.mutLoan β' τ'_f) →
+      HasTypeGhostPol D Δ Γ (.pm Γ) Α v'_l (.mutLoan β' τ'_f) →
       Subtype D Δ Γ Α Λ v v'
   | activatedResLoanLeft : ∀ {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_l : Value}
@@ -731,7 +733,7 @@ inductive Subtype (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Fi
       v' = .activatedResLoan α τ_p τ_c β τ_f v →
       LftDead Γ α →
       BC.Compat D τ_p τ_c → BC.Compat D τ_c τ_f →
-      HasTypeGhost D Δ Γ Α v (.mutLoan β τ_f) →
+      HasTypeGhostPol D Δ Γ (.pm Γ) Α v (.mutLoan β τ_f) →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Box -/
   | box : ∀ {Γ : LftCtx} {Α : BC.LftSet}
@@ -860,7 +862,7 @@ inductive Subtype (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Fi
         n < T_d.constructors.length ∧
         ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' = τf →
           ∀ k (hk : k < vs'.length) (hk' : k < τf.length),
-            HasTypeGhost D Δ Γ Α vs'[k] τf[k]) →
+            HasTypeGhostPol D Δ Γ (.pm Γ) Α vs'[k] τf[k]) →
       Subtype D Δ Γ Α Λ v v'
   | symbolicElim : ∀ {Γ : LftCtx} {Α : BC.LftSet}
       {Λ : Finset LoanId} {v v' : Value} {s : SymbolId} {v_lit : Literal},

@@ -88,11 +88,10 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
          loan's base future type. -/
       BC.Compat D τ_p τ_c ∧
       BC.LftDead Γ β ∧
-      /- Subtyping, not mere compatibility: `Subtype-CyclicMutableBorrow` moves
-         `τ_c` covariantly and leaves `v` alone, so `v.toBC ≤ τ_c ≤ τ'_c`
-         survives the step. Note this subsumes the `CompatType` conjunct that
-         the mutable-borrow clause above carries. -/
-      HasTypeGhost D Δ Γ ∅ v τ_c ∧
+      /- Subtyping, not mere compatibility (this subsumes the `CompatType`
+         conjunct that the mutable-borrow clause above carries); a link, read
+         at `±Γ` (RC-12): BC does not see the content, `τ_c` stands for it. -/
+      HasTypeGhostPol D Δ Γ (.pm Γ) ∅ v τ_c ∧
       /- `v` is the *borrowed* value the cyclic pair retains in place, and
          `Subtype-CyclicMutableBorrow` leaves it untouched, so the enclosing
          `Α` is dropped: the content is checked under the set `Α_c` stored in
@@ -142,7 +141,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
   | .activatedResBorrow α τ_p β τ_f v_b =>
       BC.Value.WellFormed D Δ.toBC (.resBorrow α τ_p β τ_f) ∧
       v_b.WellFormed D Δ Γ Α allowDead ∧
-      HasTypeGhost D Δ Γ Α v_b (.mutBorrow β τ_f τ_p)
+      HasTypeGhostPol D Δ Γ (.pm Γ) Α v_b (.mutBorrow β τ_f τ_p)
   | .cyclicResBorrow _ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
       BC.LftLe Γ β (some β₀) ∧
       /- Coverage of the stored set, as for the cyclic mutable loan; the CRL
@@ -168,7 +167,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       CompatType D v_c τ_p ∧ BC.Compat D τ_p τ_f ∧
       subtypeSequence D Δ Γ Α τ_f τs ∧
       (res = false →
-        BC.LftDead Γ α ∧ HasTypeGhost D Δ Γ ∅ v_c τ_p ∧
+        BC.LftDead Γ α ∧ HasTypeGhostPol D Δ Γ (.pm Γ) ∅ v_c τ_p ∧
           Forgettable D Δ Γ ∅ true v_c) ∧
       (vis = false → BC.LftDead Γ β) ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧
@@ -178,7 +177,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.LftDead Γ α ∧
       BC.Value.WellFormed D Δ.toBC (.resLoan α τ_p τ_c β τ_f) ∧
       v_l.WellFormed D Δ Γ Α allowDead ∧
-      HasTypeGhost D Δ Γ Α v_l (.mutLoan β τ_f)
+      HasTypeGhostPol D Δ Γ (.pm Γ) Α v_l (.mutLoan β τ_f)
   | .cyclicResLoan vis _ Α_c β₀ β τ_f τs v_c =>
       BC.LftLe Γ (some β₀) (some β) ∧
       (vis = false → BC.LftDead Γ (some β)) ∧
@@ -205,7 +204,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
              BC, the fields also have the declared type. -/
           (cons = false →
             ∀ k (hk : k < vs.length) (hk' : k < τf.length),
-              HasTypeGhost D Δ Γ Α vs[k] τf[k])) ∧
+              HasTypeGhostPol D Δ Γ (.pm Γ) Α vs[k] τf[k])) ∧
       Values.WellFormed D Δ Γ Α vs allowDead ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .bot none τ => BC.Value.WellFormed D Δ.toBC τ

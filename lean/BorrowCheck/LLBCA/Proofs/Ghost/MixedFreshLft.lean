@@ -26,11 +26,11 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftLe LftDead)
 
 /-- The swap of a lifetime with a lifetime fresh for `X`, fixing `X`'s other lifetimes. -/
-private theorem swap_fix {α α' x : BC.Lifetime} {X : Finset BC.Lifetime} (hα : α ∉ X)
+theorem swap_fix {α α' x : BC.Lifetime} {X : Finset BC.Lifetime} (hα : α ∉ X)
     (hα' : α' ∉ X) (hx : x ∈ X) : Equiv.swap α α' x = x :=
   Equiv.swap_apply_of_ne_of_ne (fun h => hα (h ▸ hx)) (fun h => hα' (h ▸ hx))
 
-private theorem layout_swap {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
+theorem layout_swap {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarCtx}
     {α α' : BC.Lifetime} {τ : BC.Value} (hw : τ.WellFormedL D Δ) (hc : τ.Closed)
     (hα : α ∉ τ.lifetimes) (hα' : α' ∉ τ.allLifetimes) :
     BC.Value.LayoutEquivalent D τ (τ.substLifetimes (Equiv.swap α α')) := by
@@ -41,7 +41,7 @@ private theorem layout_swap {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.TyVarC
   exact Equiv.swap_apply_of_ne_of_ne (fun h => hα (h ▸ hx))
     (fun h => hα' (h ▸ BC.Value.lifetimes_subset_allLifetimes τ hx))
 
-private theorem not_mem_allLifetimes_swap {α α' : BC.Lifetime} {τ : BC.Value}
+theorem not_mem_allLifetimes_swap {α α' : BC.Lifetime} {τ : BC.Value}
     (hα' : α' ∉ τ.allLifetimes) : α ∉ (τ.substLifetimes (Equiv.swap α α')).allLifetimes := by
   rw [BC.Value.allLifetimes_substLifetimes]
   intro h

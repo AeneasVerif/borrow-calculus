@@ -109,7 +109,7 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     subst_vars
     simp only [varPayloads]
   case mutBorrow => intros; subst_vars; simp only [varPayloads]; assumption
-  case cyclicMutBorrow => intros; subst_vars; simp only [varPayloads]
+  case cyclicMutBorrow => intros; subst_vars; simp only [varPayloads]; assumption
   case deadMutBorrow => intros; subst_vars; simp only [varPayloads]
   case shrBorrow => intros; subst_vars; simp only [varPayloads]
   case deadShrBorrow => intros; subst_vars; simp only [varPayloads]

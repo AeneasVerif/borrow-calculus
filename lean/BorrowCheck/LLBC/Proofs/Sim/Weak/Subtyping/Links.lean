@@ -25,7 +25,7 @@ theorem Env.ReservedRecordsRel.weak_rlRbCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨ρ_b, res_b₀, a₁, ts₁, b₁, g₁, f₁, hb₀, hf, hpos', htrace'⟩ :=
     h.resBorrow_origin hb
   have hfb := (hb.weak_value hw).2.2.1
-  exact (hs.rlRbCompat hl₀ hb₀).trans (hf.toCompatRec hs.declsWf hfb.toL).symm
+  exact (hs.rlRbCompat hl₀ hb₀).trans (hf.pkill.toCompatRec hs.declsWf hfb.toL).symm
 
 theorem Env.ReservedRecordsRel.weak_crlCrbCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
@@ -40,7 +40,7 @@ theorem Env.ReservedRecordsRel.weak_crlCrbCompat {D : BC.DeclCtx} {Δ : TyVarCtx
   obtain ⟨ρ_l, vis₀, b₀, ts₀, hl₀, hpos, htrace⟩ := h.cyclicResLoan_origin hl
   obtain ⟨ρ_b, b₁, ts₁, g₁, f₁, hb₀, hf, hpos', htrace'⟩ := h.cyclicResBorrow_origin hb
   have hfb := (hb.weak_value hw).2.1
-  exact (hs.crlCrbCompat hl₀ hb₀).trans (hf.toCompatRec hs.declsWf hfb.toL).symm
+  exact (hs.crlCrbCompat hl₀ hb₀).trans (hf.pkill.toCompatRec hs.declsWf hfb.toL).symm
 
 theorem EnvSubtypeAux.lookup_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Λ : Finset LoanId} {es es' : List EnvElem} {i : Nat} {v : Value}

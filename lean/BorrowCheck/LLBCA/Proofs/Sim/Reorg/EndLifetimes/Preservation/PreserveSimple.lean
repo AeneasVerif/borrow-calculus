@@ -823,8 +823,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             Subtype D Δ (Γ.killSet Alpha) Α Ω.loanSet
               (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current)
               (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c current) :=
-        fun _ => .cyclicMutBorrow rfl rfl (.deadLe .empty)
-          (.refl rfl) (.refl rfl)
+        fun hwf => .cyclicMutBorrow rfl rfl (.deadLe .empty)
+          (.refl rfl) (.refl rfl) (.refl rfl) hwf.2.2.1
       have hback :
           BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
             (Value.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c current).toBC

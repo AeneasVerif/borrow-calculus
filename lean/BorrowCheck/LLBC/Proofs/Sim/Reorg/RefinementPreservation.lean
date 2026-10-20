@@ -255,8 +255,8 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     intro Γ Α Λ v v' ℓ α₀ α β tp₀ tp tp' vc vc' hv hv' hl hs hp ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢; exact ih h
   case cyclicMutBorrow =>
-    intro Γ Α Λ v v' ℓ Α_c α β tp₀ tp tc₀ tc tp' tc' vc hv hv' hl hp hc h
-    subst v; subst v'; simpa only [Value.CyclicBaseShape] using h
+    intro Γ Α Λ v v' ℓ Α_c α β tp₀ tp tc₀ tc tp' tc' vc vc' hv hv' hl hp hc hs ht ih h
+    subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢; exact ih h
   case deadMutBorrow =>
     intro Γ Α Λ v v' α β τ_p_0 tp tp' τ_c_0 tc tc' hv hv' hl hp hc h
     subst v'; simp [Value.CyclicBaseShape]

@@ -699,6 +699,8 @@
 /// Callability parameterized by the predicate read for its liveness premises:
 /// callable^live(𝒟, Δ, Γ, τ) (Lean `Value.CallableAt (live := …)`).
 #let pcallableat(live, dctx, delta, gamma, t) = $#box[#raw("callable")]^#live thin (#dctx, #delta, #gamma, #t)$
+/// The BC type has no ⊥, loan, reservation, symbolic value or conditional type: pure_type(τ).
+#let ppuretype(t) = $#box[#raw("pure_type")] thin (#t)$
 /// Every inspected lifetime of a BC type is nonempty and frozen: Γ ⊢ frozen(τ).
 #let jallfrozen(g, t) = $#g tack.r #kw("frozen") (#t)$
 /// The BC type contains no type variable: no_type_var(τ).

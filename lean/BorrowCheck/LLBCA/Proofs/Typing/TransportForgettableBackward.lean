@@ -252,7 +252,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                     exact .mutLoan rfl hforget (Or.inr (hwf.2.2.2.2.2.2.2.2.1 rfl))
                 | true => simpa only [Value.toBC] using hforget
               exact .resLoan rfl
-                (SubtypeMixed.mono ht (BC.Ctx.Le.kill_self _ α) ((BC.Ctx.Le.kill_self _ α).killSet _))
+                (SubtypeMixed.mono ht.pkill (BC.Ctx.Le.kill_self _ α) ((BC.Ctx.Le.kill_self _ α).killSet _))
                 hf hfuture
           | true =>
               simp only [Value.toBC] at hforget
@@ -300,7 +300,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               obtain ⟨h₁, rfl, rfl, h₂, rfl⟩ := BC.Value.resLoan.inj he
               simp only [BC.LftVar.monadLift_inj] at h₁ h₂
               subst h₁ h₂
-              have hi := hwf.2.2.2.forgettable_leftRec hD hwf.2.2.1.toBC
+              have hi := hwf.2.2.2.pkill.forgettable_leftRec hD hwf.2.2.1.toBC
                 (hwf.2.2.1.weak hD).toBC_closed hfuture
               exact .activatedResLoan rfl hwhole
                 (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.2.1 hval.2.2.1 rfl hi rfl)
@@ -315,7 +315,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               obtain ⟨h₁, rfl, h₂, rfl⟩ := BC.Value.resBorrow.inj he
               simp only [BC.LftVar.monadLift_inj] at h₁ h₂
               subst h₁ h₂
-              have hi := hwf.2.2.forgettable_leftRec hD hwf.2.1.toBC
+              have hi := hwf.2.2.pkill.forgettable_leftRec hD hwf.2.1.toBC
                 (hwf.2.1.weak hD).toBC_closed hf
               exact .activatedResBorrow rfl hwhole
                 (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.1 hval.2.2.1 rfl hi rfl)
@@ -400,7 +400,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   · have hlt := Values.getElem_sizeOf_lt vs k hk
                     simp only [Value.adt.sizeOf_spec] at hsize
                     omega
-                  · exact hsub.forgettable_leftRec hD
+                  · exact hsub.pkill.forgettable_leftRec hD
                       (Values.WellFormed.get hwf.2.1 k hk).toBC (hlcvs k hk)
                         (BC.TypeDecl.fieldTypes_forgettableMixed hD hd hlenτ
                           (fun _x _hx => (hwf.2.2 _x _hx).toL) (fun τ hτ => (hwf.2.2 τ hτ).closed)
@@ -422,7 +422,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   · have hlt := Values.getElem_sizeOf_lt vs k hk
                     simp only [Value.adt.sizeOf_spec] at hsize
                     omega
-                  · exact hsub.forgettable_leftRec hD
+                  · exact hsub.pkill.forgettable_leftRec hD
                       (Values.WellFormed.get hwf.2.1 k hk).toBC (hlcvs k hk)
                       (hfields k (hlenf ▸ hk))
               case lit | var | tuple | box | mutBorrow | shrBorrow

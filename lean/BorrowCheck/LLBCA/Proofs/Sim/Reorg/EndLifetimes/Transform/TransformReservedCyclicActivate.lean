@@ -365,7 +365,8 @@ theorem Env.activateCyclic_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true) :
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π visible k Α' a f ts}, EnvRead Ω' π (.cyclicMutLoan visible k Α' a f ts) →
-      ∃ π_b b p₀ p t₀ t c, EnvRead Ω' π_b (.cyclicMutBorrow k Α' b p₀ p t₀ t c) ∧ HasTypeGhost D Δ Γ ∅ c f := by
+      ∃ π_b b p₀ p t₀ t c, EnvRead Ω' π_b (.cyclicMutBorrow k Α' b p₀ p t₀ t c) ∧
+        HasTypeGhostPol D Δ Γ (.pm Γ) ∅ c f := by
   intro π visible k A a f ts hr
   rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
     he | he | ⟨π₀, before, hs, he⟩
@@ -377,13 +378,13 @@ theorem Env.activateCyclic_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
     obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hb
       (by intro he; cases he) (by intro he; cases he)
     obtain ⟨c', rfl, hc⟩ := Value.activationEndpoint_cyclicMutBorrow he
-    exact ⟨π', b, p₀, p, t₀, t, c', ht, by simpa only [HasTypeGhost, HasTypeMixed, hc] using htype⟩
+    exact ⟨π', b, p₀, p, t₀, t, c', ht, by simpa only [HasTypeGhostPol, HasTypeMixed, hc] using htype⟩
 
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π k Α' b p₀ p t₀ t c}, EnvRead Ω' π (.cyclicMutBorrow k Α' b p₀ p t₀ t c) →
       ∃ π_l visible a f ts, EnvRead Ω' π_l (.cyclicMutLoan visible k Α' a f ts) ∧
-        HasTypeGhost D Δ Γ ∅ c f := by
+        HasTypeGhostPol D Δ Γ (.pm Γ) ∅ c f := by
   intro π k A b p₀ p t₀ t c hr
   rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
     he | he | ⟨π₀, before, hs, he⟩
@@ -395,7 +396,7 @@ theorem Env.activateCyclic_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
       (by intro he; cases he) (by intro he; cases he)
     have he := Value.activationEndpoint_cyclicMutLoan he
     subst after
-    exact ⟨π', visible, a, f, ts, ht, by simpa only [HasTypeGhost, HasTypeMixed, hc] using htype⟩
+    exact ⟨π', visible, a, f, ts, ht, by simpa only [HasTypeGhostPol, HasTypeMixed, hc] using htype⟩
 
 include hloan hborrow hcut hto hwrite in
 private theorem activation_foreign_loan {π : Path} {v : Value} {k : LoanId}
@@ -419,10 +420,10 @@ private theorem activation_foreign_borrow {π : Path} {v : Value} {k : LoanId}
 
 include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hcurrent : HasTypeGhost D Δ Γ ∅ current p_b)
-    (hfuture : SubtypeGhost D Δ Γ ∅ f_b f_l) : Ω'.ReservedPairs D Δ Γ := by
-  have htype : HasTypeGhost D Δ Γ ∅ cut p_b := by
-    simpa only [HasTypeGhost, HasTypeMixed, hto] using hcurrent
+    (hcurrent : HasTypeGhostPol D Δ Γ (.pm Γ) ∅ current p_b)
+    (hfuture : SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f_b f_l) : Ω'.ReservedPairs D Δ Γ := by
+  have htype : HasTypeGhostPol D Δ Γ (.pm Γ) ∅ cut p_b := by
+    simpa only [HasTypeGhostPol, HasTypeMixed, hto] using hcurrent
   constructor
   · intro π reserved visible k a₀ b₀ b a p f ts c hr
     have hne := activation_foreign_loan hloan hborrow hcut hto hwrite hwf hr rfl (by intro he; cases he)

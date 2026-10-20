@@ -413,7 +413,15 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     intro ℓ' hmem
     rw [hinner.zeroLoans] at hmem
     exact hb.1 ℓ' hmem
-  case cyclicMutBorrow => intros; subst_vars; assumption
+  case cyclicMutBorrow =>
+    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c w_c
+      hsource htarget hge hpromise hcurrent hinner htype ih hb
+    subst source
+    subst target
+    refine ⟨?_, ih hb.2⟩
+    intro ℓ' hmem
+    rw [hinner.zeroLoans] at hmem
+    exact hb.1 ℓ' hmem
   case deadMutBorrow =>
     intro Γ Α Λ source target α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c hs ht hge hp hc hb
     subst source

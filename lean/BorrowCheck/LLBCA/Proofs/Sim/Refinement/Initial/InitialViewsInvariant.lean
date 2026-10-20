@@ -37,9 +37,9 @@ theorem InitialViews.hasType
 /-- `InitialViews.hasType` for the mixed typing (any initial-views context). -/
 theorem InitialViews.hasTypeMixed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
-    {G : Finset Lifetime} {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
+    {G : Finset Lifetime} {ε : Polarity} {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
     (h : InitialViews D Δ Γ₀ v w)
-    (ht : HasTypeMixed D Δ Γ G .circ Α v τ) : HasTypeMixed D Δ Γ G .circ Α w τ := by
+    (ht : HasTypeMixed D Δ Γ G ε Α v τ) : HasTypeMixed D Δ Γ G ε Α w τ := by
   simpa only [HasTypeMixed, h.toBC_eq] using ht
 
 /-- Source-environment checks for each target binding suffice for global

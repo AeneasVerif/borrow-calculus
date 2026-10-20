@@ -32,6 +32,7 @@ public import BorrowCheck.LLBCA.Proofs.Ghost.Collapse
 public import BorrowCheck.LLBCA.Proofs.Ghost.CollapseForget
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedVariance
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedRename
+public import BorrowCheck.LLBCA.Proofs.Ghost.PureType
 public import BorrowCheck.LLBCA.Proofs.Ghost.Protected
 public import BorrowCheck.LLBCA.Proofs.Ghost.ProtectedRename
 public import BorrowCheck.LLBCA.Proofs.Ghost.ProtectedRechoice
@@ -43,6 +44,9 @@ public import BorrowCheck.LLBCA.Proofs.Ghost.MixedMonoPos
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedEndPol
 public import BorrowCheck.LLBCA.Proofs.Ghost.ProtectedEnd
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedLeExcept
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedAddLivePol
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedAddLiveBlock
+public import BorrowCheck.LLBCA.Proofs.PinAddLive
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedFresh
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedForgetBase
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedVarianceFull
@@ -50,6 +54,8 @@ public import BorrowCheck.LLBCA.Proofs.Ghost.MixedSubstTrans
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedSubstDecl
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedForget
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedTransFree
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedTransFreeCost
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedAdtFields
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedSnapErase
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedMoveTransport
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedBorrowCurrent

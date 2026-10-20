@@ -22,7 +22,7 @@ open BorrowCheck.BC (LftCtx)
 /-- Cross-value relation between a mutable loan and its matching mutable borrow. -/
 def relatedMutb (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (α_l₀ α_b₀ : Lifetime)
     (τ_f τ_p : BC.Value) : Prop :=
-  α_l₀ = α_b₀ ∧ SubtypeGhost D Δ Γ ∅ τ_p τ_f
+  α_l₀ = α_b₀ ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ τ_p τ_f
 
 /-- Every mutable borrow read in `v` has a matching mutable loan in `Ω`, whose
     future type is above the promise of the borrow.

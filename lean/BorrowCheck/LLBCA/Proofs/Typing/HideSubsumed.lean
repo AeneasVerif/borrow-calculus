@@ -461,7 +461,7 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   | cyclicMutBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      exact ⟨hsource.1, hsource.2.1, .transRule (SubtypeMixed.of_bc (hw.hide_image hr Γ ∅)) hsource.2.2.1,
+      exact ⟨hsource.1, hsource.2.1, .transRule ((SubtypeMixed.of_bc_le_any (hw.hide_image hr Γ ∅) (BC.Ctx.Le.refl _))) hsource.2.2.1,
         ih hr hsource.2.2.2.1 (by simpa only [Value.alphaAt] using hcov) rfl,
         hsource.2.2.2.2⟩
   | resLoan hv hp hout hw ih =>
@@ -473,7 +473,7 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
         hfuture, hseq, ?_, hrest⟩
       intro he
       obtain ⟨hd, ht, hf⟩ := hhidden he
-      exact ⟨hd, .transRule (SubtypeMixed.of_bc (hw.hide_image hr Γ ∅)) ht, hw.hide_forgettable hr hf⟩
+      exact ⟨hd, .transRule ((SubtypeMixed.of_bc_le_any (hw.hide_image hr Γ ∅) (BC.Ctx.Le.refl _))) ht, hw.hide_forgettable hr hf⟩
   | cyclicResLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
@@ -485,12 +485,12 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       have hr := hread.after_child rfl
       exact ⟨hsource.1, hsource.2.1,
         ih hr hsource.2.2.1 (by simpa only [Value.alphaAt] using hcov) rfl,
-        .transRule (SubtypeMixed.of_bc (hw.hide_image hr Γ Α)) hsource.2.2.2⟩
+        .transRule ((SubtypeMixed.of_bc_le_any (hw.hide_image hr Γ Α) (BC.Ctx.Le.refl _))) hsource.2.2.2⟩
   | activatedResBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
       exact ⟨hsource.1, ih hr hsource.2.1 (by simpa only [Value.alphaAt] using hcov) rfl,
-        .transRule (SubtypeMixed.of_bc (hw.hide_image hr Γ Α)) hsource.2.2⟩
+        .transRule ((SubtypeMixed.of_bc_le_any (hw.hide_image hr Γ Α) (BC.Ctx.Le.refl _))) hsource.2.2⟩
   | virtualMutLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
@@ -548,8 +548,8 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
         · subst j
           have hold := htyped hfalse i hi hj'
           rw [he] at hold
-          simpa only [List.getElem_set_self, HasTypeGhost, HasTypeMixed] using
-            SubtypeMixed.transRule (SubtypeMixed.of_bc (hb Α)) hold
+          simpa only [List.getElem_set_self, HasTypeGhostPol, HasTypeMixed] using
+            SubtypeMixed.transRule ((SubtypeMixed.of_bc_le_any (hb Α) (BC.Ctx.Le.refl _))) hold
         · simpa [List.getElem_set, Ne.symm hji] using htyped hfalse j hj₀ hj'
   | ifThenElse hv hp hout hw ih =>
       subst_vars

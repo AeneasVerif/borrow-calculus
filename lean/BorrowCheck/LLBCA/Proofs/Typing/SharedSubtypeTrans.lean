@@ -2478,14 +2478,14 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
             exact .activatedResLoan rfl (by simp only [Value.toBC]) hwf.1
               (.refl rfl) (.refl rfl)
               (SharedSubtypeVTP.transGhost hD hwf.2.2.1 hi
-                (hwf.2.2.2.toSharedRec hD hwf.2.2.1.toBC))
+                (hwf.2.2.2.pkill.toSharedRec hD hwf.2.2.1.toBC))
         | activatedResBorrow α τ_p β τ_f v_b =>
             have hi := ih hwf.2.1 (by
               simp only [Value.activatedResBorrow.sizeOf_spec] at hsize
               omega)
             exact .activatedResBorrow (α' := α) rfl (by simp only [Value.toBC])
               (SharedSubtypeVTP.transGhost hD hwf.2.1 hi
-                (hwf.2.2.toSharedRec hD hwf.2.1.toBC))
+                (hwf.2.2.pkill.toSharedRec hD hwf.2.1.toBC))
         | shrLoan vis ℓ α v =>
             /- `toBC`'s visible-SL case keeps the BC shared-loan wrapper, so the
                shared view is `SharedSubtype-SharedLoan`; `toBC`'s hidden-SL case
@@ -2549,7 +2549,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                 have hwfk := Values.WellFormed.get hvs k hk
                 have hsub' : SubtypeGhost D Δ Γ Α vs[k].toBC
                     (T_d.fieldTypes m lfts τs)[k] :=
-                  hhas trivial k hk hk'
+                  (hhas trivial k hk hk').pkill
                 exact SharedSubtypeVTP.transGhost hD hwfk (hfields k hk)
                   (hsub'.toSharedRec hD hwfk.toBC)
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)

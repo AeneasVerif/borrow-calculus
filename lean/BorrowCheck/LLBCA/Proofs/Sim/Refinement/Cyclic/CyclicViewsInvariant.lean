@@ -55,7 +55,7 @@ private theorem pairs_envRead
     (hl : EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
     ∃ (π_b : Path) (β : Option Lifetime) (τ_p_0 τ_p τ_c_0 τ_c : BC.Value) (c : Value),
       EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) ∧
-      HasTypeGhost D Δ Γ ∅ c τ_f := by
+      HasTypeGhostPol D Δ Γ (.pm Γ) ∅ c τ_f := by
   cases hl with
   | base hlook hr =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hlook
@@ -70,7 +70,7 @@ private theorem pairs_reserved_envRead
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β f ts c)) :
     ∃ π_b β_b f_b_0 f_b p ts_b,
       EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c b₀ β_b f_b_0 f_b p ts_b) ∧
-      HasTypeGhost D Δ Γ ∅ c p ∧ SubtypeGhost D Δ Γ ∅ f_b f := by
+      HasTypeGhostPol D Δ Γ (.pm Γ) ∅ c p ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f_b f := by
   cases hl with
   | base hlook hr =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hlook

@@ -218,7 +218,7 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
       subst he; subst hp
       obtain ⟨Α, hwf⟩ := hwf
       simp only [Value.toBC, BC.Value.CopyableD] at hcp
-      have hinner := hwf.2.2.2.copyableD hcp
+      have hinner := hwf.2.2.2.pkill.copyableD hcp
       simpa [PathElem.derefCount] using ih hinner ⟨Α, hwf.2.2.1⟩ hal.2.2.1
   | activatedResBorrow he hp hi ih =>
       intro hcp hwf hal
@@ -361,7 +361,7 @@ private theorem Env.WellFormedAndLive.cyclicMutLoan_route {Δ : TyVarCtx} {Γ : 
   injection hvalue with _ _ _ _ _ _ _ hv_c
   rw [← hv_c] at hty
   obtain ⟨Q, hQ⟩ := hprefix.2
-  refine ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, Q, hborrow, ?_, hty⟩
+  refine ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, Q, hborrow, ?_, hty.pkill⟩
   have hreadCyc : EnvRead Ω (π_b ++ [PathElem.cycle]) v_c :=
     hborrow.append
       (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c)

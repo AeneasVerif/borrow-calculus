@@ -382,7 +382,7 @@ private theorem Env.dissolve_mutBorrowOriginFull {allowDead : Bool}
       EnvRead Ω π₀
         (.mutBorrow ℓ δ₀ δ σ_p_0 θ_p sourceCurrent) ∧
       δ₀ = γ₀ ∧
-      SubtypeGhost D Δ Γ ∅ σ_p θ_p ∧
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ σ_p θ_p ∧
       Env.Dissolved π_b π_l π₀ π := by
   rcases hwrite_l.read_cases hread with
     ⟨hdisj, hsource⟩ |
@@ -699,7 +699,7 @@ private theorem Env.dissolve_mutBorrowTarget
       EnvRead Ω₂ π'
         (.mutBorrow ℓ γ₀ δ σ_p_0 σ'_p current') ∧
       BC.LftGe Γ γ δ ∧
-      SubtypeGhost D Δ Γ ∅ σ'_p σ_p ∧
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ σ'_p σ_p ∧
       Env.Dissolved π_b π_l π π' := by
   by_cases hprefix : Path.IsPrefix π_b π
   · have hneq : π ≠ π_b := by
@@ -1735,8 +1735,7 @@ theorem Env.dissolve_mlToMb {allowDead : Bool}
       hwrite_b hwrite_l hlinks hsourceBorrow
   exact ⟨targetBorrow, δ₀, δ', σ_p_0, σ'_p, targetCurrent,
     htargetBorrow,
-    hrelated.1,
-    SubtypeMixed.transRule hpromise hrelated.2⟩
+    hrelated.1, .transRule hpromise hrelated.2⟩
 
 theorem Env.dissolve_mbToMl {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
@@ -1776,15 +1775,14 @@ theorem Env.dissolve_mbToMl {allowDead : Bool}
       hwrite_b hwrite_l hlinks hsourceLoan
   exact ⟨targetLoan, vis_t, ε₀, ε', σ_f, σs',
     htargetLoan,
-    hrelated.1.trans hfixedBorrow,
-    SubtypeMixed.transRule hpromise hrelated.2⟩
+    hrelated.1.trans hfixedBorrow, .transRule hpromise hrelated.2⟩
 
 private theorem Value.dissolve_hasType_of_subtype_toBC {Γ₀ : LftCtx}
-    {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
+    {Α : BC.LftSet} {v w : Value} {τ : BC.Value} {ε : Polarity}
     (hsub : BC.Subtype D Δ.toBC Γ₀ Α v.toBC w.toBC)
-    (htype : HasTypeGhost D Δ Γ₀ Α w τ) :
-    HasTypeGhost D Δ Γ₀ Α v τ :=
-  SubtypeMixed.transRule (SubtypeMixed.of_bc hsub) htype
+    (htype : HasTypeMixed D Δ Γ₀ Γ₀.ghosts ε Α w τ) :
+    HasTypeMixed D Δ Γ₀ Γ₀.ghosts ε Α v τ :=
+  SubtypeMixed.transRule (SubtypeMixed.of_bc_le_any hsub (BC.Ctx.Le.refl _)) htype
 
 private theorem Value.dissolve_retainedWf {allowDead : Bool}
     {Ω : Env} {π : Path}
@@ -1835,7 +1833,7 @@ theorem Env.dissolve_cmlToCmb {allowDead : Bool}
       ∃ (π' : Path) (δ : Option Lifetime) (θ_p_0 θ_p θ_c_0 θ_c : BC.Value)
         (w_c : Value),
         EnvRead Ω₂ π' (.cyclicMutBorrow ℓ Α_c δ θ_p_0 θ_p θ_c_0 θ_c w_c) ∧
-        HasTypeGhost D Δ (Γ.killSet Alpha) ∅ w_c τ_f := by
+        HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ w_c τ_f := by
   intro π vis ℓ Α_c γ τ_f τs hread
   obtain ⟨π₀, vis₀', δ₀, δs, hsource, _⟩ :=
     Env.dissolve_cyclicMutLoanOrigin hborrow hwrite_b hwrite_l hlinks hread
@@ -1890,7 +1888,7 @@ theorem Env.dissolve_cmbToCml {allowDead : Bool}
       ∃ (π' : Path) (vis : Bool) (γ : Option Lifetime)
         (τ_f : BC.Value) (τs : List BC.Value),
         EnvRead Ω₂ π' (.cyclicMutLoan vis ℓ Α_c γ τ_f τs) ∧
-        HasTypeGhost D Δ (Γ.killSet Alpha) ∅ w_c τ_f := by
+        HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ w_c τ_f := by
   intro π ℓ Α_c δ θ_p_0 θ_p θ_c_0 θ_c w_c hread
   obtain ⟨π₀, δ₀, θ₀_p_0, θ₀_p, θ₀_c_0, θ₀_c, u_c, hborrow₀, _⟩ :=
     Env.dissolve_cyclicMutBorrowOriginTrace hborrow hwrite_b hwrite_l

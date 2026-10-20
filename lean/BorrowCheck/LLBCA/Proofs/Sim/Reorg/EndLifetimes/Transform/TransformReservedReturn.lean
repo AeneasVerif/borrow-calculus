@@ -217,7 +217,8 @@ private theorem Write.clear_cmb_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LL
       subst mid
       exact hi.after_child rfl
     have hsub := Value.write_subtype_back (Α := ∅) hrOld hinner hback
-    exact ⟨before, hs, fun ht => .transRule (SubtypeMixed.of_bc hsub) ht⟩
+    exact ⟨before, hs, fun ht =>
+      .transRule (SubtypeMixed.of_bc_le_any hsub (BC.Ctx.Le.refl _)) ht⟩
 
 private theorem Write.cmb_target_outside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {source target old new : Value} {P Q : PathElems}
@@ -245,7 +246,8 @@ private theorem Write.cmb_target_outside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       subst mid
       exact hi.after_child rfl
     have hsub := Value.write_subtype_back (Α := ∅) hrOld hinner hback
-    exact ⟨nextCurrent, houter.readback, fun ht => .transRule (SubtypeMixed.of_bc hsub) ht⟩
+    exact ⟨nextCurrent, houter.readback, fun ht =>
+      .transRule (SubtypeMixed.of_bc_le_any hsub (BC.Ctx.Le.refl _)) ht⟩
   · exact ⟨current, (hw.read_disjoint_value ⟨hn, hpre⟩).mpr hr, fun ht => ht⟩
 
 private theorem EnvWrite.cmb_target_typed_outside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
@@ -278,7 +280,8 @@ private theorem EnvWrite.cmb_target_typed_outside {D : BC.DeclCtx} {Δ : TyVarCt
       subst mid
       exact hi.after_child rfl
     have hsub := Value.write_subtype_back (Α := ∅) hrOld hinner hback
-    exact ⟨nextCurrent, houter.read_written, fun ht => .transRule (SubtypeMixed.of_bc hsub) ht⟩
+    exact ⟨nextCurrent, houter.read_written, fun ht =>
+      .transRule (SubtypeMixed.of_bc_le_any hsub (BC.Ctx.Le.refl _)) ht⟩
   · exact ⟨current, (hw.read_disjoint ⟨hn, hpre⟩).mpr hr, fun ht => ht⟩
 
 private theorem EnvRead.return_leaf_not_prefix {Ω : Env} {p q : Path} {leaf out : Value}
@@ -458,7 +461,7 @@ theorem Env.returnReserved_mutBorrow_target
     ∃ π' b promise' value',
       EnvRead Ω' π' (.mutBorrow k a₀ b promise₀ promise' value') ∧
       π'.pos = π.pos ∧ π'.projs.borrowTrace = π.projs.borrowTrace ∧
-      SubtypeGhost D Δ Γ ∅ promise' promise := by
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ promise' promise := by
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := hloan.below_cyclicResLoan hr hp (by intro he; cases he)
     obtain ⟨cutCurrent, hcutRead⟩ := hcut.clear_mutBorrow_target hborrow hi
@@ -609,7 +612,8 @@ theorem Env.returnReserved_cmb_origin
       exact hi.after_child rfl
     have hsub := Value.write_subtype_back (Α := ∅) hrOld hinner hbackRoot
     exact ⟨π, a, promise₀, promise, currentType₀, currentType, before, hs, rfl, rfl,
-      fun ht => .transRule (SubtypeMixed.of_bc hsub) ht⟩
+      fun ht =>
+      .transRule (SubtypeMixed.of_bc_le_any hsub (BC.Ctx.Le.refl _)) ht⟩
 
 include hloan hborrow hcut hlinks hwrite hbackCut hbackRoot in
 theorem Env.returnReserved_cmb_target
@@ -646,7 +650,7 @@ theorem Env.returnReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
       EnvRead Ω' π (.cyclicMutLoan visible k Α_c a future suffix) →
       ∃ π_b b promise₀ promise currentType₀ currentType value,
         EnvRead Ω' π_b (.cyclicMutBorrow k Α_c b promise₀ promise currentType₀ currentType value) ∧
-          HasTypeGhost D Δ Γ ∅ value future := by
+          HasTypeGhostPol D Δ Γ (.pm Γ) ∅ value future := by
   intro π A visible k a future suffix hr
   obtain ⟨π₀, visible₀, a₁, suffix₀, hs, -, -⟩ :=
     Env.returnReserved_cml_origin hloan hcut hlinks hwrite hr
@@ -661,7 +665,8 @@ theorem Env.returnReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
       {promise₀ promise currentType₀ currentType : BC.Value} {value : Value},
       EnvRead Ω' π (.cyclicMutBorrow k Α_c a promise₀ promise currentType₀ currentType value) →
       ∃ π_l visible b future suffix,
-        EnvRead Ω' π_l (.cyclicMutLoan visible k Α_c b future suffix) ∧ HasTypeGhost D Δ Γ ∅ value future := by
+        EnvRead Ω' π_l (.cyclicMutLoan visible k Α_c b future suffix) ∧
+          HasTypeGhostPol D Δ Γ (.pm Γ) ∅ value future := by
   intro π A k a promise₀ promise currentType₀ currentType value hr
   obtain ⟨π₀, b, promise'₀, promise', currentType'₀, currentType', value₀, hs, -, -, htypes⟩ :=
     Env.returnReserved_cmb_origin hloan hborrow hcut hlinks hwrite hbackCut hbackRoot hr

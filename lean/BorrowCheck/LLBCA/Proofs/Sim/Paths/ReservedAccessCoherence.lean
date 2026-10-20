@@ -197,7 +197,7 @@ private theorem no_live_reserved_empty_future
       have htarget : SharedSubtypeGhost D Δ Γ view (.resLoan (some α) p c none f) :=
         .transRule (.mutLoanRight rfl rfl (.refl rfl)) hs
       have hchildTarget := SharedSubtypeMixed.transRule
-        (htyped.toSharedRec hwf.declsWf hchild.toBC) (.transRule hbaseView htarget)
+        (htyped.pkill.toSharedRec hwf.declsWf hchild.toBC) (.transRule hbaseView htarget)
       have hview := SharedSubtypeVTP.transGhost hwf.declsWf hchild
         (hchild.shared_toBC hwf.declsWf) hchildTarget
       have hid : (Value.cyclicMutLoan vis ℓ Α_c a future suffix).toMutOrCyclicLoan = some ℓ := rfl

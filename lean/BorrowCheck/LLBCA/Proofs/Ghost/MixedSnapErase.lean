@@ -1221,6 +1221,21 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.guidedEraseRec {D : DeclCtx}
     (fun a ha => Or.inl (SnapErasure.subsumed_self a ha)) .refl
   exact ⟨e, SubtypeMixed.of_bc (he.sound (Δ := Δ.toBC)), hs, he.allValidLifetimes hD⟩
 
+/-- `SubtypeMixed.guidedEraseRec` for a relaxation at any polarity, the erasure step read
+    as a `±` link (PMTF-5): the erasure is a BC subtyping in `Γ` (P-mono at `±`,
+    `SubtypeMixed.of_bc_le_pm`); the residual step is at `∘` (P-kill). -/
+theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.guidedEraseRecPm {D : DeclCtx}
+    {Δ : LLBCA.TyVarCtx} {Gh : Finset Lifetime} {Γ : LLBCA.LftCtx} {ε : LLBCA.Polarity}
+    {Γ_b : LLBCA.LftCtx} {F : LftSet}
+    {τ σ : Value} (hD : D.WellFormed) (hw : τ.WellFormedL D Δ.toBC) (hl₀ : τ.Closed)
+    (h : SubtypeMixed D Δ Γ Gh ε F τ σ) :
+    ∃ e, SubtypeMixed D Δ Γ Gh (.pm Γ_b) F τ e ∧ SubtypeMixed D Δ Γ Gh .circ ∅ e σ ∧
+      ∀ Γ' : LftCtx, τ.AllValidLifetimes Γ' → e.AllValidLifetimes Γ' := by
+  obtain ⟨e, he, hs⟩ := h.pkill.erasure_pullbackRec hD hw hl₀
+    (fun a ha => Or.inl (SnapErasure.subsumed_self a ha)) .refl
+  exact ⟨e, SubtypeMixed.of_bc_le_pm (he.sound (Δ := Δ.toBC)) (BC.Ctx.Le.refl _), hs,
+    he.allValidLifetimes hD⟩
+
 /-- **Guided erasure at the source's own index along `⊢_G`** (BC's
     `Subtype.guidedErasure_selfRec`): a relaxation `x ≤_F y` factors through an erasure of
     `x` at `F` below `y` at the empty index. -/

@@ -176,6 +176,14 @@ theorem PosOccurrence.rename (ρ : Equiv.Perm BC.Lifetime) {Γ_b : LftCtx}
       simp only [BC.Value.substLifetimes]
       exact .adtArg rfl j (by simpa only [List.length_map] using hj) hd
         (by simpa only [List.getElem_map] using h')
+  | cons he k hk _ ih =>
+      intro Γ_bn Γn hb hΓn
+      subst he
+      obtain ⟨Γn', hΓn', h'⟩ := ih Γ_bn Γn hb hΓn
+      refine ⟨Γn', hΓn', ?_⟩
+      simp only [BC.Value.substLifetimes]
+      exact .cons rfl k (by simpa only [List.length_map] using hk)
+        (by simpa only [List.getElem_map] using h')
   | fnPtrParam he k hk hfr hB₁ _ ih =>
       intro Γ_bn Γn hb hΓn
       have hfr' := fresh_posOcc_substLifetimes ρ hb hΓn hfr

@@ -108,7 +108,7 @@ theorem Env.WellFormed.cml_payload_view
   obtain ⟨Α_c, hcw⟩ := hΩ.wellFormed_read
     (hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)))
   exact SharedSubtypeMixed.transRule
-    (SubtypeMixed.toSharedRec hD ht hcw.toBC)
+    (SubtypeMixed.toSharedRec hD ht.pkill hcw.toBC)
     ((hlw.2.2.1.mem_subtype hm).toSharedRec hD hlw.2.2.2.1.toL)
 
 private theorem PlaceEval.snapshot_constructor_aux
@@ -178,7 +178,7 @@ private theorem PlaceEval.snapshot_constructor_aux
           exact hfalse.elim
       | none =>
           have hhead := BC.Value.WellFormedL.resLoan_iff.mp hwr.2.1.toL
-          have hchildType := hwr.2.2.2.toSharedRec hΩ.declsWf hwr.2.2.1.toBC
+          have hchildType := hwr.2.2.2.pkill.toSharedRec hΩ.declsWf hwr.2.2.1.toBC
           have hchildView : SharedSubtypeGhost D Δ Γ child.toBC (.adt T (αs'.map BC.LftVar.ofOpt) τs') :=
             .transRule hchildType (.transRule
               (.resLoanDeadRight rfl rfl hwr.1 hhead.1 (hhead.1.symm.trans hhead.2.1)) hs)

@@ -262,10 +262,10 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c)
             hw.2.2.2.1 hl.2.2.2.2.1 hi rfl
           have hhidden : res = false → BC.LftDead Γ α ∧
-              HasTypeGhost D Δ Γ ∅ c.strictView p ∧ Forgettable D Δ Γ ∅ true c.strictView := by
+              HasTypeGhostPol D Δ Γ (.pm Γ) ∅ c.strictView p ∧ Forgettable D Δ Γ ∅ true c.strictView := by
             intro hv
             obtain ⟨hd, ht, hfc⟩ := hw.2.2.2.2.2.2.2.1 hv
-            exact ⟨hd, by simpa only [HasTypeGhost, HasTypeMixed, Value.strictView_toBC] using ht,
+            exact ⟨hd, by simpa only [HasTypeGhostPol, HasTypeMixed, Value.strictView_toBC] using ht,
               forget_image_inside hD hw.2.2.2.1 hc
                 (Value.strictView_allLive hl.2.2.2.2.1) c.strictView_toBC hfc⟩
           refine ⟨⟨hw.1, hw.2.1, hw.2.2.1, hc, ?_, hw.2.2.2.2.2.1,
@@ -279,15 +279,15 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
       | activatedResLoan α p c β f l =>
           obtain ⟨hc, hs⟩ := ih (sizeOf l) (by simp at hsize; omega) (v := l)
             hw.2.2.1 hl.2.2.1 hi rfl
-          have ht : HasTypeGhost D Δ Γ Α l.strictView (.mutLoan β f) := by
-            simpa only [HasTypeGhost, HasTypeMixed, Value.strictView_toBC] using hw.2.2.2
+          have ht : HasTypeGhostPol D Δ Γ (.pm Γ) Α l.strictView (.mutLoan β f) := by
+            simpa only [HasTypeGhostPol, HasTypeMixed, Value.strictView_toBC] using hw.2.2.2
           exact ⟨⟨hw.1, hw.2.1, hc, ht⟩,
             fun Λ => .activatedResLoan rfl rfl (.refl rfl) hw.1 (hs Λ) ht⟩
       | activatedResBorrow α p β f b =>
           obtain ⟨hc, hs⟩ := ih (sizeOf b) (by simp at hsize; omega) (v := b)
             hw.2.1 hl.2.2.1 hi rfl
-          have ht : HasTypeGhost D Δ Γ Α b.strictView (.mutBorrow β f p) := by
-            simpa only [HasTypeGhost, HasTypeMixed, Value.strictView_toBC] using hw.2.2
+          have ht : HasTypeGhostPol D Δ Γ (.pm Γ) Α b.strictView (.mutBorrow β f p) := by
+            simpa only [HasTypeGhostPol, HasTypeMixed, Value.strictView_toBC] using hw.2.2
           exact ⟨⟨hw.1, hc, ht⟩, fun Λ => .activatedResBorrow rfl rfl (.refl rfl) (hs Λ) ht⟩
       | box c =>
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw hl hi rfl

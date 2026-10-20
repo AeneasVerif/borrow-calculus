@@ -15,7 +15,7 @@ def ReservedDescriptor.stableKey (d : ReservedDescriptor) :=
 def ReservedDescriptor.RelR (R : Value → Value → Prop)
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
     (a b : ReservedDescriptor) : Prop :=
-  a.stableKey = b.stableKey ∧ SubtypeGhost D Δ Γ ∅ b.contract a.contract ∧
+  a.stableKey = b.stableKey ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ b.contract a.contract ∧
     Option.Rel R a.fixedCurrent b.fixedCurrent ∧ a.cycleSet = b.cycleSet
 
 def ReservedRecord.RelR (R : Value → Value → Prop)
@@ -353,7 +353,7 @@ theorem Env.ReservedRecordsRelR.resLoan_origin {R : Value → Value → Prop}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (hr : EnvRead Ω' π (.resLoan res ℓ a₀ α p c vis b₀ β f ts)) :
     ∃ ρ res₀ vis₀ α₀ p₀ c₀ β₀ ts₀, EnvRead Ω ρ (.resLoan res₀ ℓ a₀ α₀ p₀ c₀ vis₀ b₀ β₀ f ts₀) ∧
-      SubtypeGhost D Δ Γ ∅ p p₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p p₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
   obtain ⟨ρ, source, d, hs, hd, hrel, hp, ht⟩ := h.origin hr rfl
   have hk : d.stableKey = (0, ℓ, [a₀, b₀], f) := hrel.1
   have hnone := Option.rel_none_right hrel.2.2.1
@@ -368,7 +368,7 @@ theorem Env.ReservedRecordsRelR.resLoan_target {R : Value → Value → Prop}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (hr : EnvRead Ω π (.resLoan res ℓ a₀ α p c vis b₀ β f ts)) :
     ∃ ρ res₁ vis₁ α₁ p₁ c₁ β₁ ts₁, EnvRead Ω' ρ (.resLoan res₁ ℓ a₀ α₁ p₁ c₁ vis₁ b₀ β₁ f ts₁) ∧
-      SubtypeGhost D Δ Γ ∅ p₁ p ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p₁ p ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
   obtain ⟨ρ, target, d, hs, hd, hrel, hp, ht⟩ := h.target hr rfl
   have hk : d.stableKey = (0, ℓ, [a₀, b₀], f) := hrel.1.symm
   have hnone := Option.rel_none_left hrel.2.2.1
@@ -383,7 +383,7 @@ theorem Env.ReservedRecordsRelR.resBorrow_origin {R : Value → Value → Prop}
     {p g f : BC.Value} {ts : List BC.Value}
     (hr : EnvRead Ω' π (.resBorrow res ℓ a₀ α p ts b₀ β g f)) :
     ∃ ρ res₀ α₀ ts₀ β₀ g₀ f₀, EnvRead Ω ρ (.resBorrow res₀ ℓ a₀ α₀ p ts₀ b₀ β₀ g₀ f₀) ∧
-      SubtypeGhost D Δ Γ ∅ f f₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f f₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
   obtain ⟨ρ, source, d, hs, hd, hrel, hp, ht⟩ := h.origin hr rfl
   have hk : d.stableKey = (1, ℓ, [a₀, b₀], p) := hrel.1
   have hnone := Option.rel_none_right hrel.2.2.1
@@ -398,7 +398,7 @@ theorem Env.ReservedRecordsRelR.resBorrow_target {R : Value → Value → Prop}
     {p g f : BC.Value} {ts : List BC.Value}
     (hr : EnvRead Ω π (.resBorrow res ℓ a₀ α p ts b₀ β g f)) :
     ∃ ρ res₁ α₁ ts₁ β₁ g₁ f₁, EnvRead Ω' ρ (.resBorrow res₁ ℓ a₀ α₁ p ts₁ b₀ β₁ g₁ f₁) ∧
-      SubtypeGhost D Δ Γ ∅ f₁ f ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f₁ f ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
   obtain ⟨ρ, target, d, hs, hd, hrel, hp, ht⟩ := h.target hr rfl
   have hk : d.stableKey = (1, ℓ, [a₀, b₀], p) := hrel.1.symm
   have hnone := Option.rel_none_left hrel.2.2.1
@@ -445,7 +445,7 @@ theorem Env.ReservedRecordsRelR.cyclicResBorrow_origin {R : Value → Value → 
     {g f p : BC.Value} {ts : List BC.Value}
     (hr : EnvRead Ω' π (.cyclicResBorrow ℓ Α_c b₀ β g f p ts)) :
     ∃ ρ β₀ ts₀ g₀ f₀, EnvRead Ω ρ (.cyclicResBorrow ℓ Α_c b₀ β₀ g₀ f₀ p ts₀) ∧
-      SubtypeGhost D Δ Γ ∅ f f₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f f₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
   obtain ⟨ρ, source, d, hs, hd, hrel, hp, ht⟩ := h.origin hr rfl
   have hk : d.stableKey = (3, ℓ, [b₀], p) := hrel.1
   have hcs : d.cycleSet = Α_c := hrel.2.2.2
@@ -461,7 +461,7 @@ theorem Env.ReservedRecordsRelR.cyclicResBorrow_target {R : Value → Value → 
     {g f p : BC.Value} {ts : List BC.Value}
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β g f p ts)) :
     ∃ ρ β₁ ts₁ g₁ f₁, EnvRead Ω' ρ (.cyclicResBorrow ℓ Α_c b₀ β₁ g₁ f₁ p ts₁) ∧
-      SubtypeGhost D Δ Γ ∅ f₁ f ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f₁ f ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
   obtain ⟨ρ, target, d, hs, hd, hrel, hp, ht⟩ := h.target hr rfl
   have hk : d.stableKey = (3, ℓ, [b₀], p) := hrel.1.symm
   have hcs : d.cycleSet = Α_c := hrel.2.2.2.symm

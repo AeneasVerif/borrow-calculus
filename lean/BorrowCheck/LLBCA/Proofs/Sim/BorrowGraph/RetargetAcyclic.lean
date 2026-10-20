@@ -440,7 +440,11 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCt
       p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf
     subst hs; subst ht
     simp only [Value.ownerZeroKeys, hc.zeroLoans, ih]
-  case cyclicMutBorrow | cyclicResLoan | resBorrow | cyclicResBorrow
+  case cyclicMutBorrow =>
+    intro Γ Α Λ source target ℓ Α_c α β p₀ p c₀ c p' c' v v' hs ht ha hp hc hv hty ih
+    subst hs; subst ht
+    simp only [Value.ownerZeroKeys, hv.zeroLoans, ih]
+  case cyclicResLoan | resBorrow | cyclicResBorrow
   | mutLoan | cyclicMutLoan | botBotEmpty
   | activatedResLoanRight | activatedResBorrowRight =>
     intros; subst_vars; rfl

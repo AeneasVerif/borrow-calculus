@@ -203,7 +203,7 @@ private theorem activatedLoan_payload_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hr := BC.Value.WellFormedL.resLoan_iff.mp hw.2.1.toL
   apply BC.Compat.ofShapeRec hw.2.2.1.toBC hw.toBC (hw.2.2.1.weak hD).toBC_closed
     (hw.weak hD).toBC_closed
-  have he := hw.2.2.2.toShape
+  have he := hw.2.2.2.pkill.toShape
   simp only [BC.Value.shape] at he
   simpa only [Value.toBC, BC.Value.shape] using
     he.trans (hr.1.symm.trans hr.2.1).toShape.symm
@@ -216,7 +216,7 @@ private theorem activatedBorrow_payload_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     BC.Compat D v.toBC (Value.activatedResBorrow α p β f v).toBC := by
   apply BC.Compat.ofShapeRec hw.2.1.toBC hw.toBC (hw.2.1.weak hD).toBC_closed
     (hw.weak hD).toBC_closed
-  simpa only [Value.toBC, BC.Value.shape] using hw.2.2.toShape
+  simpa only [Value.toBC, BC.Value.shape] using hw.2.2.pkill.toShape
 
 /- The loan payload eliminator uses generic reserved-right directly. The
    borrow eliminator remains conditional at live reservation lifetimes. -/
@@ -1190,8 +1190,8 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
       | cons hv _ _ _ _ => simp at hv
       | cyclicMutBorrow hv _ _ _ _ => simp at hv
     case cyclicMutBorrow =>
-      intro Γ Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c hv hv'
-        hα hpromise hcurrent fuel
+      intro Γ Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c hv hv'
+        hα hpromise hcurrent hsubc htype _ fuel
       induction fuel
       case zero =>
         intro Γ' τ hsize
@@ -1202,8 +1202,8 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
       subst v'
       have hsubSelf : Subtype D Δ Γ Α Λ
           (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)
-          (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c v_c) :=
-        .cyclicMutBorrow rfl rfl hα hpromise hcurrent
+          (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c v'_c) :=
+        .cyclicMutBorrow rfl rfl hα hpromise hcurrent hsubc htype
       cases hshared with
       | symbolicElim hv _ _ => simp at hv
       | fnPtr hv _ => simp at hv
@@ -2317,6 +2317,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
                 (ihFuel _ _ (by have hlt := resBorrowRight_rank ht; omega) hΓΓ' hΓw hWfΓ' hgWf hGWf Αw hret hwf hi)
           | resLoan hv ha₀ hb₀ hp₀ hcurrent hmem hview =>
               cases hv
+              have hp := hp.pkill
               have hpc := (hp.closed_iff hD).mpr hwf.2.2.2.2.2.2.2.2.2.1.closed
               have hpwf := (hp.wellFormedL_iff hD hpc).mpr hwf.2.2.2.2.2.2.2.2.2.1.toL
               have hmem' := List.mem_cons.mpr (show _ = f ∨ _ ∈ ts' from

@@ -888,13 +888,12 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
   case cyclicMutBorrow =>
     /- A cyclic mutable borrow is entered through `cycle`, exactly as an
        ordinary mutable borrow is entered through `deref`. -/
-    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
-      hsource htarget hle hp hc hwfS
+    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hsource htarget hle hp hc hsubc htype ih hwfS
     subst source
     subst target
-    /- The retained value is unchanged by `Subtype-CyclicMutableBorrow`, so the
-       sub-result is reflexivity rather than an induction hypothesis. -/
-    have ih : Value.MutLoanTargets D Δ Γ v_c v_c := Value.MutLoanTargets.refl
+    -- the content moves by `v_c ≤ v'_c` (RC-12 item 7): induction hypothesis
+    have ih := ih hwfS.2.2.2.1
     constructor
     intro Q vis_k k γ₀ γ σ_f σs hread
     cases Q with
@@ -1711,13 +1710,12 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
   case cyclicMutBorrow =>
     /- A cyclic mutable borrow is entered through `cycle`, exactly as an
        ordinary mutable borrow is entered through `deref`. -/
-    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
-      hsource htarget hle hp hc hwfS
+    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hsource htarget hle hp hc hsubc htype ih hwfS
     subst source
     subst target
-    /- The retained value is unchanged by `Subtype-CyclicMutableBorrow`, so the
-       sub-result is reflexivity rather than an induction hypothesis. -/
-    have ih : Value.MutLoanOrigins D Δ Γ v_c v_c := Value.MutLoanOrigins.refl
+    -- the content moves by `v_c ≤ v'_c` (RC-12 item 7): induction hypothesis
+    have ih := ih hwfS.2.2.2.1
     constructor
     intro Q vis_k k γ₀ γ σ_f σs hread
     cases Q with
@@ -1804,7 +1802,7 @@ structure Value.MutBorrowTargets
       (τ'_p : BC.Value) (v'_c : Value),
       Read target Q' (.mutBorrow ℓ α₀ β τ_p_0 τ'_p v'_c) ∧
       PathElems.borrowTrace Q' = PathElems.borrowTrace Q ∧
-      BC.LftGe Γ α β ∧ SubtypeGhost D Δ Γ ∅ τ'_p τ_p ∧
+      BC.LftGe Γ α β ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ τ'_p τ_p ∧
       SubtypeSteps D Δ Γ v_c v'_c
 
 private theorem Value.MutBorrowTargets.refl {Δ : TyVarCtx}
@@ -2517,13 +2515,12 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
   case cyclicMutBorrow =>
     /- A cyclic mutable borrow is entered through `cycle`, exactly as an
        ordinary mutable borrow is entered through `deref`. -/
-    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
-      hsource htarget hle hp hc hwfS
+    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hsource htarget hle hp hc hsubc htype ih hwfS
     subst source
     subst target
-    /- The retained value is unchanged by `Subtype-CyclicMutableBorrow`, so the
-       sub-result is reflexivity rather than an induction hypothesis. -/
-    have ih : Value.MutBorrowTargets D Δ Γ v_c v_c := Value.MutBorrowTargets.refl
+    -- the content moves by `v_c ≤ v'_c` (RC-12 item 7): induction hypothesis
+    have ih := ih hwfS.2.2.2.1
     constructor
     intro Q k γ₀ γ pin σ_p w hread
     cases Q with
@@ -2595,7 +2592,7 @@ theorem Subtype.mutBorrowTarget (hD : D.WellFormed) {Δ : TyVarCtx}
       (τ'_p : BC.Value) (v'_c : Value),
       Read v' Q' (.mutBorrow ℓ α₀ β τ_p_0 τ'_p v'_c) ∧
       PathElems.borrowTrace Q' = PathElems.borrowTrace Q ∧
-      BC.LftGe Γ α β ∧ SubtypeGhost D Δ Γ ∅ τ'_p τ_p ∧
+      BC.LftGe Γ α β ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ τ'_p τ_p ∧
       SubtypeSteps D Δ Γ v_c v'_c :=
   (hsub.mutBorrowTargets hD hwf).read hread
 
@@ -3264,13 +3261,11 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
   case cyclicMutBorrow =>
     /- A cyclic mutable borrow is entered through `cycle`, exactly as an
        ordinary mutable borrow is entered through `deref`. -/
-    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
-      hsource htarget hle hp hc
+    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hsource htarget hle hp hc hsubc htype ih
     subst source
     subst target
-    /- The retained value is unchanged by `Subtype-CyclicMutableBorrow`, so the
-       sub-result is reflexivity rather than an induction hypothesis. -/
-    have ih : Value.MutBorrowOrigins v_c v_c := Value.MutBorrowOrigins.refl
+    -- the content moves by `v_c ≤ v'_c` (RC-12 item 7): induction hypothesis
     constructor
     intro Q k γ₀ γ pin σ_p w hread
     cases Q with
@@ -4061,14 +4056,11 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
   case cyclicMutBorrow =>
     /- A cyclic mutable borrow is entered through `cycle`, exactly as an
        ordinary mutable borrow is entered through `deref`. -/
-    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
-      hsource htarget hle hp hc
+    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hsource htarget hle hp hc hsubc htype ih
     subst source
     subst target
-    /- The retained value is unchanged by `Subtype-CyclicMutableBorrow`, so the
-       sub-result is reflexivity rather than an induction hypothesis. -/
-    have ih : Value.SharedLoanOriginsOrFresh (insert ℓ Λ) v_c v_c :=
-      Value.SharedLoanOriginsOrFresh.refl
+    -- the content moves by `v_c ≤ v'_c` (RC-12 item 7): induction hypothesis
     constructor
     intro Q visT ℓ γ w hread
     cases Q with
@@ -4764,19 +4756,13 @@ theorem Value.CyclicLinksR.cyclicMutBorrow {R : Value → Value → Prop}
       exact ⟨.cycle :: Q', γ, ρ_p_0, ρ_p, ρ_c_0, ρ_c, w₀,
         Read.cyclicMutBorrow rfl rfl hread', hrel', by simp [hb]⟩
 
-private theorem Value.CyclicLinks.cyclicMutBorrow {ℓ : LoanId} {Α_c : BC.LftSet}
-    {α β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value} {v_c : Value} :
-    (Value.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c).CyclicLinks
-      (.cyclicMutBorrow ℓ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c v_c) :=
-  Value.CyclicLinksR.cyclicMutBorrow rfl Value.CyclicLinks.refl
-
 
 /-- Cyclic mutable loans and cyclic mutable borrows correspond, in both
     directions, across a single `Subtype` step. Neither of the two rules that
     relate them touches the payload of `Env.WellFormed.{cmlToCmb,cmbToCml}`:
     `Subtype-CyclicMutableLoan` fixes the base future type `τ_f` and
-    `Subtype-CyclicMutableBorrow` fixes the retained value `v_c`. -/
+    `Subtype-CyclicMutableBorrow` fixes the retained value `v_c` (RC-12 item 7 lets it move:
+    PN-TODO(RC-12-cmb-content) below). -/
 theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v') :
@@ -5269,11 +5255,17 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | field => simp_all [Value.childAt])
       rfl trivial (fun _ => rfl) (fun _ => rfl)
   case cyclicMutBorrow =>
-    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c
-      hsource htarget hle hp hc
+    intro Γ Α Λ source target ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c v_c v'_c
+      hsource htarget hle hp hc hsubc htype ih
     subst source
     subst target
-    exact Value.CyclicLinks.cyclicMutBorrow
+    /- PN-TODO(RC-12-cmb-content): `Value.CyclicLinks` keeps the CMB content fixed (`R = Eq`),
+       which its consumers use to carry the links `cmlToCmb`/`cmbToCml` (`HtL(v_c, τ_f)`) across
+       the step. RC-12 item 7 lets `Subtype-CyclicMutableBorrow` move the content
+       (`v_c ≤ v'_c`); in BC-mirroring steps `v'_c = v_c`, at the pointer-call entry the link is
+       re-established under the extended O5′ (reference, review 3). Needs either that equality
+       threaded as a hypothesis or the links re-proved for `v'_c`. -/
+    exact Value.CyclicLinksR.cyclicMutBorrow sorry ih
   case cyclicMutLoan =>
     intro Γ Α Λ source target vis vis' ℓ Α_c α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead

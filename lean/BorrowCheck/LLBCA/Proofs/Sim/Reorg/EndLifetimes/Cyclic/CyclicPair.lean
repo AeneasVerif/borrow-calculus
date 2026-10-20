@@ -1548,11 +1548,11 @@ private theorem Env.cyclicPair_sharedTransform
 
 private theorem Value.hasType_of_subtype_toBC_cyc {Δ : TyVarCtx}
     {Γ' : LftCtx} {Α : BC.LftSet}
-    {w w' : Value} {τ : BC.Value}
+    {w w' : Value} {τ : BC.Value} {ε : Polarity}
     (hsub : BC.Subtype D Δ.toBC Γ' Α w.toBC w'.toBC)
-    (htype : HasTypeGhost D Δ Γ' Α w' τ) :
-    HasTypeGhost D Δ Γ' Α w τ :=
-  SubtypeMixed.transRule (SubtypeMixed.of_bc hsub) htype
+    (htype : HasTypeMixed D Δ Γ' Γ'.ghosts ε Α w' τ) :
+    HasTypeMixed D Δ Γ' Γ'.ghosts ε Α w τ :=
+  SubtypeMixed.transRule (SubtypeMixed.of_bc_le_any hsub (BC.Ctx.Le.refl _)) htype
 
 /-- `Env.WellFormed.cmlToCmb` for `Ω₁`. The freshly created cyclic mutable loan
     is matched by the freshly created cyclic mutable borrow at `π_b`, whose
@@ -1566,7 +1566,7 @@ private theorem Env.cyclicPair_cmlToCmb
     (hreadInner : Read v P_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) v'_c)
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) Ω₁)
-    (hfuture : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ v'_c τ_f)
+    (hfuture : HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v'_c τ_f)
     (hdataInner : EndWriteData D Δ Γ Alpha
       (.mutLoan vis ℓ α₀ α_l τ_f τs)
       (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) allowDead)
@@ -1578,7 +1578,7 @@ private theorem Env.cyclicPair_cmlToCmb
       EnvRead Ω₁ π (.cyclicMutLoan vis' ℓ' Α' γ σ_f σs) →
       ∃ (π' : Path) (δ : Option Lifetime) (θ_p_0 θ_p θ_c_0 θ_c : BC.Value) (w : Value),
         EnvRead Ω₁ π' (.cyclicMutBorrow ℓ' Α' δ θ_p_0 θ_p θ_c_0 θ_c w) ∧
-        HasTypeGhost D Δ (Γ.killSet Alpha) ∅ w σ_f := by
+        HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ w σ_f := by
   intro π Α' vis' ℓ' γ σ_f σs hread
   rcases Env.cyclicPair_cyclicMutLoanOrigin hborrow hwriteInner hwrite
       hread with
@@ -1607,7 +1607,7 @@ private theorem Env.cyclicPair_cmbToCml
     (hreadInner : Read v P_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) v'_c)
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) Ω₁)
-    (hfuture : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ v'_c τ_f)
+    (hfuture : HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v'_c τ_f)
     (hdataInner : EndWriteData D Δ Γ Alpha
       (.mutLoan vis ℓ α₀ α_l τ_f τs)
       (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) allowDead)
@@ -1620,7 +1620,7 @@ private theorem Env.cyclicPair_cmbToCml
       ∃ (π' : Path) (vis' : Bool) (γ : Option Lifetime)
         (σ_f : BC.Value) (σs : List BC.Value),
         EnvRead Ω₁ π' (.cyclicMutLoan vis' ℓ' Α' γ σ_f σs) ∧
-        HasTypeGhost D Δ (Γ.killSet Alpha) ∅ w σ_f := by
+        HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ w σ_f := by
   intro π Α' ℓ' δ θ_p_0 θ_p θ_c_0 θ_c w hread
   rcases Env.cyclicPair_cyclicMutBorrowOrigin hborrow hwriteInner hwrite
       hread with
@@ -1692,7 +1692,7 @@ theorem Env.cyclicPairCreated
       (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hfixed : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hcore : (v.sharedCore D) = τ_c_0)
-    (hfuture : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ v'_c τ_f)
+    (hfuture : HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v'_c τ_f)
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ Α_c α'_l τ_f τs) v'_c)
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p τ_c_0 τ_c v'_c) Ω₁)
     (hdataInner : EndWriteData D Δ Γ Alpha
@@ -1782,7 +1782,7 @@ theorem Env.cyclicPairCreated
       subst π_rl'
       have he := hr.det hl'
       cases he
-      exact ⟨π_rb', b_b, f_b₀, f_b, p_b, ts_b, hb', SubtypeMixed.transRule (SubtypeMixed.of_bc hsub) htype, hfb⟩
+      exact ⟨π_rb', b_b, f_b₀, f_b, p_b, ts_b, hb', SubtypeMixed.transRule ((SubtypeMixed.of_bc_le_any hsub (BC.Ctx.Le.refl _))) htype, hfb⟩
     crbToCrl := by
       intro π k A b₀ b f₀ f p ts hr
       obtain ⟨π₀, hr₀, hp⟩ := Env.cyclicPair_reservedLeafOrigin
@@ -1792,7 +1792,7 @@ theorem Env.cyclicPairCreated
       obtain ⟨π_rl, vis_r, b_l, f_l, ts_l, current, hl, ht, hf⟩ := hwf.crbToCrl hr₀
       obtain ⟨π_rl', c', hl', hsub⟩ := Env.cyclicPair_cyclicResLoanTarget
         hwf.declsWf hwf hborrow hreadInner hwriteInner hwrite hdataInner hdataOuter hl
-      exact ⟨π_rl', vis_r, b_l, f_l, ts_l, c', hl', SubtypeMixed.transRule (SubtypeMixed.of_bc hsub) ht, hf⟩
+      exact ⟨π_rl', vis_r, b_l, f_l, ts_l, c', hl', SubtypeMixed.transRule ((SubtypeMixed.of_bc_le_any hsub (BC.Ctx.Le.refl _))) ht, hf⟩
     mlToMb :=
       Env.cyclicPair_mlToMb hwf hborrow hloan hreadInner hwriteInner hwrite
     mbToMl :=

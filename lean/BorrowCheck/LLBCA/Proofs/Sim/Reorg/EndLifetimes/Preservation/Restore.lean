@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
 public import BorrowCheck.LLBCA.Proofs.Retarget
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedBorrowCurrent
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.GiveBackLink
 
 @[expose] public section
 
@@ -387,15 +388,15 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
     hfuture hloan
   have hwfLoan :=
     Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
-  have hseq :
-      subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l)
-        v_c.toBC (τ_f :: τs) :=
-    -- PN-TODO(E-1): the give-back link `v_c ≤^± τ_f` (spec § 4.3 E-1, PS-7).
-    ⟨SubtypeMixed.linkOfCirc hcurrent.of_empty_alpha, hwfLoan.2.2.1⟩
   have hvalueWf :
       v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true :=
     (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow).2.2.2.1.change_alpha
       fun _ hβ => Or.inl (BC.LftSet.dead_of_mem_filterLe hα₀ hβ)
+  have hseq :
+      subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l)
+        v_c.toBC (τ_f :: τs) :=
+    -- PN-TODO(E-1): the give-back link `v_c ≤^± τ_f` (spec § 4.3 E-1, PS-7).
+    ⟨SubtypeMixed.giveBackLinkAt hvalueWf rfl hcurrent, hwfLoan.2.2.1⟩
   have hvalueValid :=
     (hinv.allValid.read hborrow).2.2.2.2
   have hroot :=
@@ -571,7 +572,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at_noHard {Δ : TyVarCtx}
   have hseq : subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l)
       v_c.toBC (τ_f :: τs) :=
     -- PN-TODO(E-1): the give-back link `v_c ≤^± τ_f` (spec § 4.3 E-1, PS-7).
-    ⟨SubtypeMixed.linkOfCirc (hfuture hloan).of_empty_alpha, hwLoan.2.2.1⟩
+    ⟨SubtypeMixed.giveBackLinkAt hwCurrent rfl (hfuture hloan), hwLoan.2.2.1⟩
   have hlLoan := hinv.allValid.read hloan
   have hroot := hborrow.append (.derefMutBorrow rfl rfl (.base rfl rfl))
   obtain ⟨out, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward

@@ -466,8 +466,8 @@ theorem sharedMixed_endTransportPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBC
       exact .fnPtrLink rfl rfl (ih (ε' := .neg Γ_b') hpε hw₀ hw₁ hc₀ hc₁ hctx hleaf hq e₀ e₁)
     | neg _ => exact hpε.elim
   case fnPtrNegKill =>
-    pn_pol_intros; rename_i Γ Γ_b G τ_fn τ'_fn n C C' τs τs' τ τ' he₀ he₁ hfn hprot hw₀ hw₁ hc₀
-      hc₁ Ξ Γ' G' σ₀ σ₁ hctx hleaf hq e₀ e₁
+    pn_pol_intros; rename_i Γ Γ_b G τ_fn τ'_fn n C C' τs τs' τ τ' he₀ he₁ hfn hpure hprot hw₀ hw₁
+      hc₀ hc₁ Ξ Γ' G' σ₀ σ₁ hctx hleaf hq e₀ e₁
     subst he₀ he₁
     have hfn' := hfn.endLifetimesRec hD hleaf hw₀ e₀ e₁ hc₀ hc₁
     obtain ⟨C₀, τe₀, τ₀, rfl, -⟩ := e₀.fnPtr_inv
@@ -476,7 +476,9 @@ theorem sharedMixed_endTransportPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBC
     | circ => exact hpε.elim
     | pos _ => exact hpε.elim
     | pm _ => exact hpε.elim
-    | neg Γ_b' => exact .fnPtrNegKill rfl rfl hfn' (hRprot hpε hctx hleaf hq hw₁ hc₁ e₁ hprot)
+    | neg Γ_b' =>
+      exact .fnPtrNegKill rfl rfl hfn' (hpure.endLifetimes e₁)
+        (hRprot hpε hctx hleaf hq hw₁ hc₁ e₁ hprot)
   case fnPtrNegLocal =>
     pn_pol_intros; rename_i Γ Γ_b G τ_fn τ'_fn n C C' τs τs' τ τ' he₀ he₁ hfn hw₀ hw₁ hc₀ hc₁
       Ξ Γ' G' σ₀ σ₁ hctx hleaf hq e₀ e₁
@@ -1228,8 +1230,8 @@ private theorem endBlockPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarC
       exact .fnPtrLink rfl rfl (ih (ε' := .neg Γ_b') hpε hw₀ hw₁ hc₀ hc₁ hctx hleaf hq e₀ e₁)
     | neg _ => exact hpε.elim
   case fnPtrNegKill =>
-    pn_pol_intros; rename_i Γ Γ_b G Α τ_fn τ'_fn n C C' τs τs' τ τ' he₀ he₁ hfn hprot hw₀ hw₁ hc₀
-      hc₁ Ξ Γ' G' σ₀ σ₁ hctx hleaf hq e₀ e₁
+    pn_pol_intros; rename_i Γ Γ_b G Α τ_fn τ'_fn n C C' τs τs' τ τ' he₀ he₁ hfn hpure hprot hw₀ hw₁
+      hc₀ hc₁ Ξ Γ' G' σ₀ σ₁ hctx hleaf hq e₀ e₁
     subst he₀ he₁
     have hfn' := hfn.endLifetimesCtx_imageRec hD hleaf hw₀ e₀ e₁ hc₀ hc₁
     obtain ⟨C₀, τe₀, τ₀, rfl, -⟩ := e₀.fnPtr_inv
@@ -1238,7 +1240,9 @@ private theorem endBlockPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarC
     | circ => exact hpε.elim
     | pos _ => exact hpε.elim
     | pm _ => exact hpε.elim
-    | neg Γ_b' => exact .fnPtrNegKill rfl rfl hfn' (hRprot hpε hctx hleaf hq hw₁ hc₁ e₁ hprot)
+    | neg Γ_b' =>
+      exact .fnPtrNegKill rfl rfl hfn' (hpure.endLifetimes e₁)
+        (hRprot hpε hctx hleaf hq hw₁ hc₁ e₁ hprot)
   case fnPtrNegLocal =>
     pn_pol_intros; rename_i Γ Γ_b G Α τ_fn τ'_fn n C C' τs τs' τ τ' he₀ he₁ hfn hw₀ hw₁ hc₀ hc₁
       Ξ Γ' G' σ₀ σ₁ hctx hleaf hq e₀ e₁

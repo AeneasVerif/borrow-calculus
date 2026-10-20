@@ -1235,18 +1235,18 @@ private theorem BC.Copyable.shrLoan_inv {Δc : BC.TyVarCtx}
     `-MutableLoan-Right` have a target that is not copyable, and
     `-SharedBorrow-Dead-Right` needs a dead lifetime where the target is
     frozen. -/
-private theorem SubtypeMixedTF.alpha_free_of_copyShape
+private theorem SubtypeMixedTFP.alpha_free_of_copyShape
     {Δ : TyVarCtx} {Δc : BC.TyVarCtx} {G : Finset Lifetime} {Γ : LftCtx}
     {Α : BC.LftSet} {μ τ : BC.Value}
-    (h : SubtypeMixedTF D Δ G Γ Α μ τ) :
+    (h : SubtypeMixedTFP D Δ G .circ Γ Α μ τ) :
     BCCopyShape μ → BC.Copyable Δc τ →
     BC.Value.AllFrozen Γ.toLftCtx τ →
-    ∀ Α' : BC.LftSet, SubtypeMixedTF D Δ G Γ Α' μ τ := by
-  apply SubtypeMixedTF.rec (t := h)
+    ∀ Α' : BC.LftSet, SubtypeMixedTFP D Δ G .circ Γ Α' μ τ := by
+  apply SubtypeMixedTFP.rec (t := h)
     (motive_1 := fun Γ₀ _ v₀ v₁ _ =>
       BCCopyShape v₀ → BC.Copyable Δc v₁ →
       BC.Value.AllFrozen Γ₀.toLftCtx v₁ →
-      ∀ Α' : BC.LftSet, SubtypeMixedTF D Δ G Γ₀ Α' v₀ v₁)
+      ∀ Α' : BC.LftSet, SubtypeMixedTFP D Δ G .circ Γ₀ Α' v₀ v₁)
     (motive_2 := fun _ _ _ _ _ => True)
   case literalValue =>
     intro Γ Α v₀ v₁ lit hs ht hshape hcopy hf Α'
@@ -1312,7 +1312,7 @@ private theorem SubtypeMixedTF.alpha_free_of_copyShape
     simp [BCCopyShape] at hshape
   case shrBorrow =>
     intro _ _ _ _ _ _ _ _ he₀ he₁ hge hshared _ _ _ Α'
-    exact SubtypeMixedTF.shrBorrow he₀ he₁ hge hshared
+    exact SubtypeMixedTFP.shrBorrow he₀ he₁ hge hshared
   case mutLoan =>
     intro _ _ _ _ _ _ _ _ he₀ _ _ _ _ hshape _ _ _
     subst he₀
@@ -1397,6 +1397,7 @@ private theorem SubtypeMixedTF.alpha_free_of_copyShape
       he₀ he₁ hd hone hlenα hlenα' hlenτ hcomp hfields ih hshape hcopy hfrozen Α'
     subst he₀
     simp [BCCopyShape] at hshape
+  case adtVia => intro _ _ _ _ _ _ _ _ _ _ hne; exact absurd rfl hne
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
@@ -1415,7 +1416,7 @@ private theorem SubtypeMixed.alpha_free_of_copy {Δ : TyVarCtx} {Δc : BC.TyVarC
     (hcopy : BC.Copyable Δc τ)
     (hfrozen : BC.Value.AllFrozen Γ.toLftCtx τ) :
     SubtypeMixed D Δ Γ G .circ ∅ μ τ :=
-  (SubtypeMixedTF.alpha_free_of_copyShape (h.toTransFreeRec hD hwfμ hlμ hlτ)
+  (SubtypeMixedTFP.alpha_free_of_copyShape (h.toTransFreeRec hD hwfμ hlμ hlτ)
     hshape hcopy hfrozen ∅).toSubtype
 
 private theorem ToBC.frozenDeep

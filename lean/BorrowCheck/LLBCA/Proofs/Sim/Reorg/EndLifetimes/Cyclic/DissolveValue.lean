@@ -726,11 +726,11 @@ private theorem CompatType.ofSubtypeBack (hD : D.WellFormed) {Γ : LftCtx} {allo
     (A private copy of `Preserve.lean`'s `HasType.ofSubtypeBack_alpha`.) -/
 private theorem HasType.ofSubtypeBack_alpha {Γ : LftCtx}
     {Α : BC.LftSet} {source target : Value}
-    {τ : BC.Value}
+    {τ : BC.Value} {ε : Polarity}
     (hback : BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC)
-    (h : HasTypeGhost D Δ Γ Α source τ) :
-    HasTypeGhost D Δ Γ Α target τ :=
-  SubtypeMixed.transRule (SubtypeMixed.of_bc hback) h
+    (h : HasTypeMixed D Δ Γ Γ.ghosts ε Α source τ) :
+    HasTypeMixed D Δ Γ Γ.ghosts ε Α target τ :=
+  SubtypeMixed.transRule (SubtypeMixed.of_bc_le_any hback (BC.Ctx.Le.refl _)) h
 
 /-- **The BC image moves down at every index.** Dissolving changes the BC
     image only at the dissolved cyclic mutable borrow, whose lifetime becomes
@@ -1217,7 +1217,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                 (Value.dissolveAt ℓ₀ v_f c).toBC c.toBC :=
               Value.dissolveAt_toBC_subtype_any hdata.restoredToBC _ rfl hwf.2.2.2.1
                 hocc.toUnique ∅
-            exact ⟨hd, .transRule (SubtypeMixed.of_bc hc0) ht,
+            exact ⟨hd, .transRule ((SubtypeMixed.of_bc_le_any hc0 (BC.Ctx.Le.refl _))) ht,
               ihf (sizeOf c) (by simp at hsize; omega) hwf.2.2.2.1 hocc (.inside rfl) rfl hf
                 hval.2.2.2.2.1⟩
           · cases res with
@@ -1231,12 +1231,12 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
       | activatedResLoan α p c β f inner =>
           have hi := ihw (sizeOf inner) (by simp at hsize; omega) hwf.2.2.1
             (fun hr => hunique (.activatedResLoan rfl rfl hr)) rfl hval.2.2.1
-          exact ⟨⟨hwf.1, hwf.2.1, hi.1, .transRule (SubtypeMixed.of_bc hi.2) hwf.2.2.2⟩,
+          exact ⟨⟨hwf.1, hwf.2.1, hi.1, .transRule ((SubtypeMixed.of_bc_le_any hi.2 (BC.Ctx.Le.refl _))) hwf.2.2.2⟩,
             .refl (by simp only [Value.dissolveAt, Value.toBC])⟩
       | activatedResBorrow α p β f inner =>
           have hi := ihw (sizeOf inner) (by simp at hsize; omega) hwf.2.1
             (fun hr => hunique (.activatedResBorrow rfl rfl hr)) rfl hval.2.2.1
-          exact ⟨⟨hwf.1, hi.1, .transRule (SubtypeMixed.of_bc hi.2) hwf.2.2⟩,
+          exact ⟨⟨hwf.1, hi.1, .transRule ((SubtypeMixed.of_bc_le_any hi.2 (BC.Ctx.Le.refl _))) hwf.2.2⟩,
             .refl (by simp only [Value.dissolveAt, Value.toBC])⟩
       | cyclicResLoan vis ℓ Α_c b₀ β f ss current =>
           have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α_c current :=
@@ -1522,7 +1522,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                 simp only [List.getElem_map]
               rw [hset]
               have hback := (hresults k hkSource).2
-              exact SubtypeMixed.transRule (SubtypeMixed.of_bc hback) hsub_v
+              exact SubtypeMixed.transRule ((SubtypeMixed.of_bc_le_any hback (BC.Ctx.Le.refl _))) hsub_v
           refine ⟨by
               simpa only [Value.dissolveAt, Values.dissolveAt_eq_map]
                 using htargetWf, ?_⟩

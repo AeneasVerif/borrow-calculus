@@ -121,14 +121,14 @@ theorem Value.sharedCore_toBC
   | activatedResBorrow α p β f child =>
       simp only [Value.sharedCore, Value.toBC]
       have hi := child.sharedCore_toBC hD hw.2.1
-      have ht := (hw.2.2.toSharedRec hD hw.2.1.toBC)
+      have ht := (hw.2.2.pkill.toSharedRec hD hw.2.1.toBC)
       exact .transRule (.transRule hi ht)
         (.transRule (.resBorrowRight rfl rfl)
           (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
   | activatedResLoan α p c β f child =>
       simp only [Value.sharedCore, Value.toBC]
       have hi := child.sharedCore_toBC hD hw.2.2.1
-      have ht := (hw.2.2.2.toSharedRec hD hw.2.2.1.toBC)
+      have ht := (hw.2.2.2.pkill.toSharedRec hD hw.2.2.1.toBC)
       have hh := BC.Value.WellFormedL.resLoan_iff.mp hw.2.1.toL
       exact .transRule (.transRule hi ht)
         (.resLoanDeadRight rfl rfl hw.1 hh.1 (hh.1.symm.trans hh.2.1))
@@ -207,7 +207,7 @@ theorem Value.sharedCore_toBC
               intro i hi
               have hiv : i < vs.length := by simpa only [List.length_map] using hi
               simpa only [List.getElem_map] using
-                ((htyped rfl i hiv (by omega)).toSharedRec hD
+                ((htyped rfl i hiv (by omega)).pkill.toSharedRec hD
                   (Values.WellFormed.get hvalues i hiv).toBC)
   | bot child τ =>
       cases child with

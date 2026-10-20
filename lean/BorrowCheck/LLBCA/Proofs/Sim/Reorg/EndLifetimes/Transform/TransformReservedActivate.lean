@@ -121,7 +121,7 @@ theorem Env.activateReserved_mutBorrow_target
     {promise₀ promise : BC.Value} {value : Value}
     (hr : EnvRead Ω π (.mutBorrow k a₀ a promise₀ promise value)) :
     ∃ π' b promise' value', EnvRead Ω₂ π' (.mutBorrow k a₀ b promise₀ promise' value') ∧
-      SubtypeGhost D Δ Γ ∅ promise' promise := by
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ promise' promise := by
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current)
       hloan hr hp
@@ -142,7 +142,7 @@ theorem Env.activateReserved_mutBorrow_target
 
 include hloan hborrow hdisj hlinks hwLoan hwBorrow in
 theorem Env.activateReserved_mlToMb (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hfuture : SubtypeGhost D Δ Γ ∅ f_b f_l) :
+    (hfuture : SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f_b f_l) :
     ∀ {π visible k a₀ a future suffix},
       EnvRead Ω₂ π (.mutLoan visible k a₀ a future suffix) →
       ∃ π_b b₀ b promise₀ promise value,
@@ -183,7 +183,7 @@ theorem Env.activateReserved_mutBorrow_origin
     (hr : EnvRead Ω₂ π (.mutBorrow k a₀ a promise₀ promise value)) :
     (Value.mutBorrow k a₀ a promise₀ promise value = .mutBorrow ℓ β₀ β_b f_b_0 f_b returned) ∨
       ∃ π₀ b promise' value₀, EnvRead Ω π₀ (.mutBorrow k a₀ b promise₀ promise' value₀) ∧
-        SubtypeGhost D Δ Γ ∅ promise promise' := by
+        SubtypeGhostPol D Δ Γ (.pm Γ) ∅ promise promise' := by
   rcases hwBorrow.read_cases hr with ⟨hd, hs⟩ | ⟨Q, hπ, hs⟩ |
     ⟨Q, hπ, hn, old, hs, hw⟩
   · obtain ⟨before, ho⟩ := Env.activateReserved_midBorrow_origin hwLoan hs
@@ -235,7 +235,7 @@ theorem Env.activateReserved_mutLoan_target
 
 include hloan hborrow hdisj hlinks hwLoan hwBorrow in
 theorem Env.activateReserved_mbToMl (hwf : Env.WellFormed D Δ Γ Ω true)
-    (hfuture : SubtypeGhost D Δ Γ ∅ f_b f_l) :
+    (hfuture : SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f_b f_l) :
     ∀ {π k b₀ b promise₀ promise value}, EnvRead Ω₂ π (.mutBorrow k b₀ b promise₀ promise value) →
       ∃ π' visible a₀ a future suffix, EnvRead Ω₂ π' (.mutLoan visible k a₀ a future suffix) ∧
         relatedMutb D Δ Γ a₀ b₀ future promise := by
@@ -403,28 +403,30 @@ theorem Env.activateReserved_cmlToCmb (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π visible k a future suffix Α_c}, EnvRead Ω₂ π (.cyclicMutLoan visible k Α_c a future suffix) →
       ∃ π' b promise₀ promise stored₀ stored value,
         EnvRead Ω₂ π' (.cyclicMutBorrow k Α_c b promise₀ promise stored₀ stored value) ∧
-        HasTypeGhost D Δ Γ ∅ value future := by
+        HasTypeGhostPol D Δ Γ (.pm Γ) ∅ value future := by
   intro π visible k a future suffix A hr
   obtain ⟨π₀, visible₀, a₀, suffix₀, hs⟩ :=
     Env.activateReserved_cml_origin hloan hlinks hwLoan hwBorrow hr
   obtain ⟨π₀b, b, promise₀, promise, stored₀, stored, value, hb, htype⟩ := hwf.cmlToCmb hs
   obtain ⟨π', b', p'₀, p', s'₀, s', value', ht, hbelow⟩ :=
     Env.activateReserved_cmb_target hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow hb
-  exact ⟨π', b', p'₀, p', s'₀, s', value', ht, .transRule (SubtypeMixed.of_bc hbelow) htype⟩
+  exact ⟨π', b', p'₀, p', s'₀, s', value', ht, .transRule
+    (SubtypeMixed.of_bc_le_any hbelow (BC.Ctx.Le.refl _)) htype⟩
 
 include hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow in
 theorem Env.activateReserved_cmbToCml (hwf : Env.WellFormed D Δ Γ Ω true) :
     ∀ {π k b promise₀ promise stored₀ stored value Α_c},
       EnvRead Ω₂ π (.cyclicMutBorrow k Α_c b promise₀ promise stored₀ stored value) →
       ∃ π' visible a future suffix, EnvRead Ω₂ π' (.cyclicMutLoan visible k Α_c a future suffix) ∧
-        HasTypeGhost D Δ Γ ∅ value future := by
+        HasTypeGhostPol D Δ Γ (.pm Γ) ∅ value future := by
   intro π k b promise₀ promise stored₀ stored value A hr
   obtain ⟨π₀, b₀, p₀₀, p₀, s₀₀, s₀, value₀, hs, hbelow⟩ :=
     Env.activateReserved_cmb_origin hloan hborrow hdisj hlinks hreturn hwLoan hwBorrow hr
   obtain ⟨π₀l, visible, a, future, suffix, hl, htype⟩ := hwf.cmbToCml hs
   obtain ⟨π', visible', a', suffix', ht⟩ :=
     Env.activateReserved_cml_target hloan hborrow hdisj hlinks hwLoan hwBorrow hl
-  exact ⟨π', visible', a', future, suffix', ht, .transRule (SubtypeMixed.of_bc hbelow) htype⟩
+  exact ⟨π', visible', a', future, suffix', ht, .transRule
+    (SubtypeMixed.of_bc_le_any hbelow (BC.Ctx.Le.refl _)) htype⟩
 
 private theorem Option.activation_types_origin {Γ₀ : LLBCA.LftCtx} {a : Option ReservedDescriptor}
     {d : ReservedDescriptor}

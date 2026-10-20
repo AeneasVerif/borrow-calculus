@@ -104,7 +104,16 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     · intro e
       cases e with
       | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
-  case deadMutBorrow | deadShrBorrow | cyclicMutBorrow | cyclicResLoan =>
+  case cyclicMutBorrow =>
+    intro Γ Α Λ v v' ℓ Α_c α β p₀ p c₀ c p' c' vc vc' hv hv' ha hp hc hi ht ih h
+    subst v; subst v'
+    apply child_unary (e := .cycle)
+    · trivial
+    · intro e
+      cases e with
+      | var | deref | loan | cycle | bot | field i | ifThenElse => rfl
+    · exact ih (h.child (e := .cycle) rfl)
+  case deadMutBorrow | deadShrBorrow | cyclicResLoan =>
     intros
     subst_vars
     rename_i h

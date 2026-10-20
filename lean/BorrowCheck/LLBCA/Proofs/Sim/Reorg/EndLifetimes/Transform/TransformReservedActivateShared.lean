@@ -391,7 +391,7 @@ include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂
 theorem Env.activateReserved_wellFormed
     (hdead : BC.LftDead Γ (some α₀))
     (hcurrent : HasTypeGhost D Δ Γ ∅ current p_b)
-    (hfuture : SubtypeGhost D Δ Γ ∅ f_b f_l)
+    (hfuture : SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f_b f_l)
     (hseq : subtypedValSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b))
       Ω.loanSet current (p_b :: ts_b) returned)
     (hwReturned : returned.WellFormed D Δ Γ

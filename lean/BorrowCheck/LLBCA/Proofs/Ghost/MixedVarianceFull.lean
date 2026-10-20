@@ -22,37 +22,37 @@ open BorrowCheck.BC (LftComp Variance)
 /-! ### Variance-indexed mixed subtyping -/
 
 theorem SubtypeMixedV.of_both {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {p : Variance} {τ τ' : BC.Value}
-    (h : SubtypeMixed D Δ Γ G .circ ∅ τ τ') (h' : SubtypeMixed D Δ Γ G .circ ∅ τ' τ) :
-    SubtypeMixedV D Δ Γ G .circ p τ τ' := by
+    {G : Finset BC.Lifetime} {ε : Polarity} {p : Variance} {τ τ' : BC.Value}
+    (h : SubtypeMixed D Δ Γ G ε ∅ τ τ') (h' : SubtypeMixed D Δ Γ G ε ∅ τ' τ) :
+    SubtypeMixedV D Δ Γ G ε p τ τ' := by
   cases p
   · exact .covariant h
   · exact .contravariant h'
   · exact .invariant h h'
 
 theorem SubtypeMixedV.refl_self {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {p : Variance} {τ : BC.Value} : SubtypeMixedV D Δ Γ G .circ p τ τ :=
+    {G : Finset BC.Lifetime} {ε : Polarity} {p : Variance} {τ : BC.Value} : SubtypeMixedV D Δ Γ G ε p τ τ :=
   SubtypeMixedV.of_both (.refl rfl) (.refl rfl)
 
 theorem SubtypeMixedV.out_cov {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {τ τ' : BC.Value}
-    (h : SubtypeMixedV D Δ Γ G .circ .covariant τ τ') : SubtypeMixed D Δ Γ G .circ ∅ τ τ' := by
+    {G : Finset BC.Lifetime} {ε : Polarity} {τ τ' : BC.Value}
+    (h : SubtypeMixedV D Δ Γ G ε .covariant τ τ') : SubtypeMixed D Δ Γ G ε ∅ τ τ' := by
   cases h with | covariant h₀ => exact h₀
 
 theorem SubtypeMixedV.out_contra {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {τ τ' : BC.Value}
-    (h : SubtypeMixedV D Δ Γ G .circ .contravariant τ τ') : SubtypeMixed D Δ Γ G .circ ∅ τ' τ := by
+    {G : Finset BC.Lifetime} {ε : Polarity} {τ τ' : BC.Value}
+    (h : SubtypeMixedV D Δ Γ G ε .contravariant τ τ') : SubtypeMixed D Δ Γ G ε ∅ τ' τ := by
   cases h with | contravariant h₀ => exact h₀
 
 theorem SubtypeMixedV.out_inv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {τ τ' : BC.Value}
-    (h : SubtypeMixedV D Δ Γ G .circ .invariant τ τ') :
-    SubtypeMixed D Δ Γ G .circ ∅ τ τ' ∧ SubtypeMixed D Δ Γ G .circ ∅ τ' τ := by
+    {G : Finset BC.Lifetime} {ε : Polarity} {τ τ' : BC.Value}
+    (h : SubtypeMixedV D Δ Γ G ε .invariant τ τ') :
+    SubtypeMixed D Δ Γ G ε ∅ τ τ' ∧ SubtypeMixed D Δ Γ G ε ∅ τ' τ := by
   cases h with | invariant h₀ h₁ => exact ⟨h₀, h₁⟩
 
 theorem SubtypeMixedV.of_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {p q : Variance} {τ τ' : BC.Value}
-    (hpq : p ≤ q) (h : SubtypeMixedV D Δ Γ G .circ q τ τ') : SubtypeMixedV D Δ Γ G .circ p τ τ' := by
+    {G : Finset BC.Lifetime} {ε : Polarity} {p q : Variance} {τ τ' : BC.Value}
+    (hpq : p ≤ q) (h : SubtypeMixedV D Δ Γ G ε q τ τ') : SubtypeMixedV D Δ Γ G ε p τ τ' := by
   rcases BC.Variance.le_elim hpq with rfl | rfl
   · cases h with
     | invariant h₀ h₁ =>
@@ -63,8 +63,8 @@ theorem SubtypeMixedV.of_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   · exact h
 
 theorem SubtypeMixedV.of_reverse {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {p : Variance} {τ τ' : BC.Value}
-    (h : SubtypeMixedV D Δ Γ G .circ p.reverse τ τ') : SubtypeMixedV D Δ Γ G .circ p τ' τ := by
+    {G : Finset BC.Lifetime} {ε : Polarity} {p : Variance} {τ τ' : BC.Value}
+    (h : SubtypeMixedV D Δ Γ G ε p.reverse τ τ') : SubtypeMixedV D Δ Γ G ε p τ' τ := by
   cases p
   · cases h with | contravariant h₀ => exact .covariant h₀
   · cases h with | covariant h₀ => exact .contravariant h₀

@@ -39,7 +39,7 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftDead LftGe LftLe LftComp LftRenaming LftAvoids)
 
-private theorem avoid_lfts {Z : Finset BC.Lifetime} {T : String}
+theorem avoid_lfts {Z : Finset BC.Lifetime} {T : String}
     {αs : List (Option BC.Lifetime)} {τs : List BC.Value}
     (h : ∀ z ∈ Z, z ∉ (BC.Value.adt T (αs.map BC.LftVar.ofOpt) τs).allLifetimes) :
     ∀ α ∈ αs, LftAvoids Z α := by
@@ -50,7 +50,7 @@ private theorem avoid_lfts {Z : Finset BC.Lifetime} {T : String}
     List.mem_map]
   exact Or.inl ⟨_, ⟨some z, hα, rfl⟩, by simp [BC.LftVar.ofOpt, BC.LftVar.toFree?]⟩
 
-private theorem avoid_fieldTypes {Z : Finset BC.Lifetime} {T_d : BC.TypeDecl} {n : Nat}
+theorem avoid_fieldTypes {Z : Finset BC.Lifetime} {T_d : BC.TypeDecl} {n : Nat}
     {αs : List (Option BC.Lifetime)} {τs : List BC.Value} (hα : ∀ α ∈ αs, LftAvoids Z α)
     (hτ : ∀ τ ∈ τs, ∀ z ∈ Z, z ∉ τ.allLifetimes) :
     ∀ τ ∈ T_d.fieldTypes n αs τs, ∀ z ∈ Z, z ∉ τ.allLifetimes := by

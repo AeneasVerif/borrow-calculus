@@ -56,7 +56,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx
         hcp, hpf, hseq.mono hΓ hg hO1, ?_, (fun hv => hΓ.lftDead (hvis hv)), hp, hf, hts⟩
       intro hv
       obtain ⟨hd, ht, hforget⟩ := hh hv
-      exact ⟨hΓ.lftDead hd, ht.mono hΓ hg, hforget.mono hΓ hg⟩
+      exact ⟨hΓ.lftDead hd, ht.transport_pm_le hΓ hg (AlphaRetargetIn.refl _ _) hO1, hforget.mono hΓ hg⟩
   | resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f =>
       exact ⟨hΓ.lftLe h.1, hΓ.lftLe h.2.1, hΓ.lftLe h.2.2.1,
         fun hr => hΓ.lftDead (h.2.2.2.1 hr),
@@ -74,11 +74,11 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx
   | activatedResLoan α p c β f current =>
       exact ⟨hΓ.lftDead h.1, h.2.1,
         value_wf_restore hD hΓ hΓ' hgh hfrz (fun hr => hvars (.activatedResLoan rfl rfl hr)) h.2.2.1,
-        h.2.2.2.mono hΓ hg⟩
+        h.2.2.2.transport_pm_le hΓ hg (AlphaRetargetIn.refl _ _) hO1⟩
   | activatedResBorrow α p β f current =>
       exact ⟨h.1,
         value_wf_restore hD hΓ hΓ' hgh hfrz (fun hr => hvars (.activatedResBorrow rfl rfl hr)) h.2.1,
-        h.2.2.mono hΓ hg⟩
+        h.2.2.transport_pm_le hΓ hg (AlphaRetargetIn.refl _ _) hO1⟩
   | lit q l => trivial
   | fnPtr f τs τ_fn => exact Value.WellFormed.fnPtr_mono_equiv hΓ hΓ' hg hO1 hgh.subset h
   | var name v =>
@@ -106,7 +106,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx
       exact ⟨fun hv => hΓ.lftDead (h.1 hv), CyclicCover.mono hΓ (fun _ => hdead) h.2.1,
         h.2.2.1.mono hΓ hg hO1, h.2.2.2.1, h.2.2.2.2⟩
   | cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
-      exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1.mono hΓ hg,
+      exact ⟨h.1, hΓ.lftDead h.2.1, h.2.2.1.transport_pm_le hΓ hg (AlphaRetargetIn.refl _ _) hO1,
         value_wf_restore hD hΓ hΓ' hgh hfrz (fun hr => hvars (.cyclicMutBorrow rfl rfl hr))
           h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1.mono hΓ hg,
         h.2.2.2.2.2.2.2.1.mono hΓ hg, h.2.2.2.2.2.2.2.2⟩
@@ -139,7 +139,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx
       · dsimp only
         intro τf he
         obtain ⟨hlen, hc, ht⟩ := hfields τf he
-        exact ⟨hlen, hc, fun hcons i hi hi' => (ht hcons i hi hi').mono hΓ hg⟩
+        exact ⟨hlen, hc, fun hcons i hi hi' => (ht hcons i hi hi').transport_pm_le hΓ hg (AlphaRetargetIn.refl _ _) hO1⟩
       · apply values_wf_of_get
         intro i hi
         exact value_wf_restore hD hΓ hΓ' hgh hfrz
@@ -181,6 +181,10 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     by_contra hn
     cases hΓ'.2 α hn with
     | mem hd => exact hd ha
+  have hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts :=
+    ⟨hgh ▸ subset_rfl, fun _ _ _ _ _ hle => hΓ'.lftLe hle, hfrz, fun r hr => by
+      by_contra hn
+      exact (hΓ'.2 r hn).not_live (Γ.toLftCtx.frozenLive hr)⟩
   refine
     { declsWf := h.declsWf
       tyVarsWf := hty
@@ -196,41 +200,37 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
       rlToRb := by
         intro π res vis ℓ a₀ b₀ b α p f ts current hr
         obtain ⟨π_b, res_b, a_b, b_b, p_b, f_b₀, f_b, ts_b, hb, hp, hf⟩ := h.rlToRb hr
-        exact ⟨π_b, res_b, a_b, b_b, p_b, f_b₀, f_b, ts_b, hb, hp.mono hΓ hg, hf.mono hΓ hg⟩
+        exact ⟨π_b, res_b, a_b, b_b, p_b, f_b₀, f_b, ts_b, hb, hp.transport_pm_le hΓ hg (AlphaRetargetIn.refl _ _) hO1, hf.transport_pm_le hΓ hg (AlphaRetargetIn.refl _ _) hO1⟩
       rbToRl := by
         intro π res_b ℓ a₀ α b₀ β p f_0 f ts hr
         obtain ⟨π_l, res, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hp, hf⟩ := h.rbToRl hr
-        exact ⟨π_l, res, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hp.mono hΓ hg, hf.mono hΓ hg⟩
+        exact ⟨π_l, res, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hp.transport_pm_le hΓ hg (AlphaRetargetIn.refl _ _) hO1, hf.transport_pm_le hΓ hg (AlphaRetargetIn.refl _ _) hO1⟩
       crlToCrb := by
         intro π vis ℓ A b₀ β f ts current hr
         obtain ⟨π_b, b_b, f_b₀, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hr
-        exact ⟨π_b, b_b, f_b₀, f_b, p, ts_b, hb, ht.mono hΓ hg, hf.mono hΓ hg⟩
+        exact ⟨π_b, b_b, f_b₀, f_b, p, ts_b, hb, ht.transport_pm_le hΓ hg (AlphaRetargetIn.refl _ _) hO1, hf.transport_pm_le hΓ hg (AlphaRetargetIn.refl _ _) hO1⟩
       crbToCrl := by
         intro π ℓ A b₀ β f_0 f p ts hr
         obtain ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht, hf⟩ := h.crbToCrl hr
-        exact ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht.mono hΓ hg, hf.mono hΓ hg⟩
+        exact ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht.transport_pm_le hΓ hg (AlphaRetargetIn.refl _ _) hO1, hf.transport_pm_le hΓ hg (AlphaRetargetIn.refl _ _) hO1⟩
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       sbToSl := ?_
       allLive := fun p hp => Value.AllValidLifetimes.monoLive hlive (h.allLive p hp) }
   · intro π vis ℓ α₀ α τ_f τs hr
     obtain ⟨π', β₀, β, τ_p₀, τ_p, v, hr', hrel⟩ := h.mlToMb hr
-    exact ⟨π', β₀, β, τ_p₀, τ_p, v, hr', hrel.1, hrel.2.mono hΓ hg⟩
+    exact ⟨π', β₀, β, τ_p₀, τ_p, v, hr', hrel.1, hrel.2.transport_pm_le hΓ hg (AlphaRetargetIn.refl _ _) hO1⟩
   · intro π ℓ α₀ α τ_p₀ τ_p v hr
     obtain ⟨π', vis, β₀, β, τ_f, τs, hr', hrel⟩ := h.mbToMl hr
-    exact ⟨π', vis, β₀, β, τ_f, τs, hr', hrel.1, hrel.2.mono hΓ hg⟩
+    exact ⟨π', vis, β₀, β, τ_f, τs, hr', hrel.1, hrel.2.transport_pm_le hΓ hg (AlphaRetargetIn.refl _ _) hO1⟩
   · intro π vis ℓ A α τ_f τs hr
     obtain ⟨π', β, τ_p_0, τ_p, τ_c_0, τ_c, v, hr', ht⟩ := h.cmlToCmb hr
-    exact ⟨π', β, τ_p_0, τ_p, τ_c_0, τ_c, v, hr', ht.mono hΓ hg⟩
+    exact ⟨π', β, τ_p_0, τ_p, τ_c_0, τ_c, v, hr', ht.transport_pm_le hΓ hg (AlphaRetargetIn.refl _ _) hO1⟩
   · intro π ℓ A β τ_p_0 τ_p τ_c_0 τ_c v hr
     obtain ⟨π', vis, α, τ_f, τs, hr', ht⟩ := h.cmbToCml hr
-    exact ⟨π', vis, α, τ_f, τs, hr', ht.mono hΓ hg⟩
+    exact ⟨π', vis, α, τ_f, τs, hr', ht.transport_pm_le hΓ hg (AlphaRetargetIn.refl _ _) hO1⟩
   · intro π ℓ α₀ τ₀ α τ hr
     obtain ⟨π_l, vis, β, v_l, hr', hl, hs⟩ := h.sbToSl hr
-    have hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts :=
-      ⟨hgh ▸ subset_rfl, fun _ _ _ _ _ hle => hΓ'.lftLe hle, hfrz, fun r hr => by
-        by_contra hn
-        exact (hΓ'.2 r hn).not_live (Γ.toLftCtx.frozenLive hr)⟩
     exact ⟨π_l, vis, β, v_l, hr', hΓ.lftLe hl,
       hs.mono hΓ hg hO1 hgh.subset⟩
 

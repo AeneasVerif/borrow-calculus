@@ -1063,8 +1063,8 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     have hbc := hm.root.layout.bcWf
     simp only [Value.toBC] at hbc
     have hbc' := BC.Value.WellFormed.mutBorrow_iff.mp hbc
-    have hpwf := hp.wf_bwd hD hbc'.2.1
-    have hpc := hp.toCompatRec hD hpwf.toL
+    have hpwf := hp.pkill.wf_bwd hD hbc'.2.1
+    have hpc := hp.pkill.toCompatRec hD hpwf.toL
     have hcurrent := (hsub.weak_compat hD hweak.2.1).2
     have hrel : ToLLBC D Δ (.mutBorrow ℓ α₀ β τ_p_0 τ'_p vi') (.mutBorrow ℓ wi') := .mutBorrow rfl hr' rfl
     refine ⟨.mutBorrow ℓ wi', hrel, hc.mutBorrow, ?_⟩
@@ -1084,10 +1084,12 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst u
       exact hm'
   case cyclicMutBorrow =>
-    intro Γ Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c vi hv hv' hα hp hc hm w hr hweak
+    intro Γ Α Λ v v' ℓ Α_c α β τ_p_0 τ_p τ_c_0 τ_c τ'_p τ'_c vi vi' hv hv' hα hp hc hsub
+      htype ih hm w hr hweak
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c vi)
-        (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c vi) := .cyclicMutBorrow rfl rfl hα hp hc
+        (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c vi') :=
+      .cyclicMutBorrow rfl rfl hα hp hc hsub htype
     have hb : SubtypeGhost D Δ Γ ∅ (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) :=
       .mutBorrow rfl rfl hα hp (hc.mono_alpha (Finset.empty_subset _))
     have hw₀ : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC := by
@@ -1096,25 +1098,30 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hw₁
     have hσ := Call.compat_layout (Δ := Δ) hD hw₀.toL.arityOk
       (hb.toCompatRec hD hw₀.toL)
-    have hr' : ToLLBC D Δ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c vi) w := by
-      rw [ToLLBC.cases_iff] at hr
-      obtain ⟨τ_w, wi, rfl, hAnn, hri⟩ := hr
-      exact .cyclicMutBorrow rfl (hσ.symm.trans hAnn) hri rfl
+    have hi := hm.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))
+    rw [ToLLBC.cases_iff] at hr
+    obtain ⟨τ_w, wi, rfl, hAnn, hri⟩ := hr
+    obtain ⟨wi', hr', hcv, hm'⟩ := ih hi hri hweak.2.2.1
+    have hrel : ToLLBC D Δ (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ'_p τ_c_0 τ'_c vi')
+        (.cyclicMutBorrow ℓ τ_w wi') := .cyclicMutBorrow rfl (hσ.symm.trans hAnn) hr' rfl
+    have hcw : ValueChange D Λ (.cyclicMutBorrow ℓ τ_w wi) (.cyclicMutBorrow ℓ τ_w wi') :=
+      hcv.under (.cyclicMutBorrow ℓ τ_w .hole) (by simp [ValueContext.loans])
     have ha := hm.root.annotations
     simp only [Value.AnnotationsWf] at ha
-    refine ⟨w, hr', ValueChange.refl D Λ w, ?_⟩
-    apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he) hparent hm hr hr' rfl
+    refine ⟨.cyclicMutBorrow ℓ τ_w wi', hrel, hcw, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
+      hparent hm (.cyclicMutBorrow rfl hAnn hri rfl) hrel hcw.layout
     · simpa only [Value.toBC] using hw₁
     · simp only [Value.AnnotationsWf]
-      exact ⟨hparts.2.1, hparts.2.2.1, ha.2.2⟩
+      exact ⟨hparts.2.1, hparts.2.2.1, hm'.root.annotations⟩
     · intro T tag cons αs ts vs he
       cases he
     · intro k α₀ τ₀ α τ he
       cases he
     · intro e u hg
-      have he : u = vi := by unfold Value.childAt at hg; grind
+      have he : u = vi' := by unfold Value.childAt at hg; grind
       subst u
-      exact hm.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))
+      exact hm'
   case deadMutBorrow =>
     intro Γ Α Λ v v' α β τ_p_0 τ_p τ'_p τ_c_0 τ_c τ'_c hv hv' hα hp hc hm w hr hweak
     subst v; subst v'

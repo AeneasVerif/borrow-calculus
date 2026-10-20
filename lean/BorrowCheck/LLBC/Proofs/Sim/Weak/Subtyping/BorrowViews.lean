@@ -251,11 +251,11 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
   case mutBorrow =>
     intro Γ Α Λ v v' ℓ α₀ α β tp₀ tp tp' vc vc' hv hv' hα hp hs ih
     subst v; subst v'
-    simp only [Value.mutBorrowViews, hp.toShape, ih]
+    simp only [Value.mutBorrowViews, hp.pkill.toShape, ih]
   case cyclicMutBorrow =>
-    intro Γ Α Λ v v' ℓ A α β tp₀ tp tc₀ tc tp' tc' vc hv hv' hα hp hc
+    intro Γ Α Λ v v' ℓ A α β tp₀ tp tc₀ tc tp' tc' vc vc' hv hv' hα hp hc hs ht ih
     subst v; subst v'
-    simp only [Value.mutBorrowViews]
+    simp only [Value.mutBorrowViews, ih]
   case deadMutBorrow =>
     intro Γ Α Λ v v' α β τ_p_0 tp tp' τ_c_0 tc tc' hv hv' hα hp hc
     subst v; subst v'

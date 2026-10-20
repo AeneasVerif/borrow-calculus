@@ -45,7 +45,7 @@ theorem Value.adt_constructor_image_shared
           intro i hi
           have hiv : i < values.length := by simpa using hi
           simpa only [List.getElem_map] using
-            SubtypeMixed.toSharedRec hD (htyped rfl i hiv (by omega))
+            SubtypeMixed.toSharedRec hD (htyped rfl i hiv (by omega)).pkill
               (Values.WellFormed.get hvalues i hiv).toBC
               ((Values.WellFormed.get hvalues i hiv).weak hD).toBC_closed
 
@@ -307,7 +307,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           have hhead := hw.2.1
           rw [BC.Value.WellFormed.resLoan_iff] at hhead
           have hi : SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg⟩ child.toBC τ₀ :=
-            .transRule (hw.2.2.2.toSharedRec hD hw.2.2.1.toBC)
+            .transRule (hw.2.2.2.pkill.toSharedRec hD hw.2.2.1.toBC)
               (.transRule (.resLoanDeadRight rfl rfl hw.1 hhead.1
                 (hhead.1.symm.trans hhead.2.1)) himage)
           have hread : Read (.activatedResLoan α p c none f child) [.loan] child :=
@@ -480,7 +480,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           subst v
           have himage' := himage
           simp only [Value.toBC] at himage'
-          have hi := SharedSubtypeMixed.transRule (hw.2.2.toSharedRec hD hw.2.1.toBC)
+          have hi := SharedSubtypeMixed.transRule (hw.2.2.pkill.toSharedRec hD hw.2.1.toBC)
             (.transRule (.resBorrowRight rfl rfl) himage')
           have hchild := Value.cyclicSnapshot_constructor_reflection hD hw.2.1 hv.2.2.1
             hl hlc (hb.subread (.activatedResBorrow rfl rfl (.base rfl rfl))) hi hc hcfWhole
@@ -822,7 +822,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
             have hchild := hs.activatedBorrow_reserved_current hD hw hv hbLive hnewLive
             have hi : SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg⟩ child.toBC
                 (.mutBorrow (some β) f old) :=
-              .transRule (hw.2.2.toSharedRec hD hw.2.1.toBC) (.mutBorrow rfl rfl hβ hf hp)
+              .transRule (hw.2.2.pkill.toSharedRec hD hw.2.1.toBC) (.mutBorrow rfl rfl hβ hf hp)
             have hctor : BC.ConstructorRefines D (.mutBorrow (some β) f old) (.mutBorrow (some β) f new) := by
               rw [BC.ConstructorRefines]
               exact ⟨rfl, rfl, hcf⟩
@@ -844,7 +844,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
                 rw [BC.Value.WellFormed.resLoan_iff] at hh
                 have hi : SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg⟩ child.toBC
                     (.resBorrow (a₀ >>= fun x => pure (BC.LftVar.free x)) old (some β) f) :=
-                  .transRule (hw.2.2.2.toSharedRec hD hw.2.2.1.toBC)
+                  .transRule (hw.2.2.2.pkill.toSharedRec hD hw.2.2.1.toBC)
                     (.transRule (.resLoanDeadRight rfl rfl hw.1 hh.1 (hh.1.symm.trans hh.2.1)) himg)
                 have hchild := hs.activatedResLoan_constructor hnewLive trivial (hs.wellFormed hD hw)
                 have hresult := Value.cyclicSnapshot_constructor_reflection hD hw.2.2.1 hv.2.2.1

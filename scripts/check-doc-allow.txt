@@ -78,7 +78,7 @@ Overwritable-IfThenElse
 
 # --- Equational definitions mechanized as inductive judgements --------------
 # The reference defines callable (09-callable), moveable (09-operand), all_valid /
-# all_live (04-lifetimes), no_lifetime_for (llbca), has_dead_borrow / strong_endable
+# all_live (04-lifetimes), no_lifetime_for and pure_type (llbca), has_dead_borrow / strong_endable
 # (17-strong-reorg), endable (11-reorganization) and well_formed (12-well-formed) by
 # equations, one clause per type former. Lean mechanizes each as an inductive
 # judgement with one constructor per clause (one per disjunct / branch), so that its
@@ -182,6 +182,15 @@ NoLifetimeFor-SharedLoan
 NoLifetimeFor-Symbolic
 NoLifetimeFor-Tuple
 NoLifetimeFor-Var
+PureType-Adt
+PureType-Box
+PureType-Cons
+PureType-FnPtr
+PureType-Literal
+PureType-MutBorrow
+PureType-SharedBorrow
+PureType-Tuple
+PureType-Var
 StrongEndable-Adt
 StrongEndable-Adt-Dead
 StrongEndable-Bottom
