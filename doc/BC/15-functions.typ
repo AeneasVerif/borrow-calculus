@@ -116,35 +116,44 @@ contexts.
 
 == Borrow-checking a function <sec-borrow-checking>
 
-We now define what it means for a function to *borrow-check*, written
-$#jborrowchecks($cal(D)$, $f_d$)$. In the simulation proof we assume, in addition
-to well-formedness, that every function of the declaration context borrow-checks.
+We now define what it means for a function to _borrow-check_, written
+$#jborrowchecks($cal(D)$, $f_d$)$. First of all, we require
+that all declarations in the declaration context $cal(D)$ are well-formed.
 
-Borrow-checking evaluates the body of the function in the contexts induced by its
-signature:
+When borrow-checking a function, we simply check that, starting in an environment
+derived from the signature (with the lifetimes, lifetimes constraints, type variables
+with their relevant clauses, input variables, etc. declared in the signature),
+when evaluating the function body,
+whenever we reach a return, the output value has the proper type and
+the lifetime context doesn't contain more lifetimes or constraints that what is
+declared in the signature. Note that we provide several reorganization rules,
+such as `Reorg-CollapseLifetimes`, to eliminate all the local lifetimes so
+as to produce exactly the needed lifetime context.
+
+Formally, we evaluate the body of the function using the following contexts:
 - the type-variable context is $#dtyvarctx($f_d$)$, the type-variable context of
   $f_d$ defined above;
 - the lifetime context is
-  $Gamma_(f_d) ::= {#kw("live") = #dfield($f_d$, "lifetimes"), thin
+  $Gamma(f_d) ::= {#kw("live") = #dfield($f_d$, "lifetimes"), thin
     #kw("frozen") = #dfield($f_d$, "lifetimes"), thin
     #kw("constraints") = #dfield($f_d$, "lifetimeConstraints")}$.
   All the signature lifetimes are frozen: they must outlive the function body
   (@sec-lifetimes);
-- the environment $Omega_(f_d)$ contains the inputs initialized at their declared types,
+- the environment $Omega(f_d)$ contains the inputs initialized at their declared types,
   while the remaining local variables and the output variable are initialized at $bot$:
 $
-  Omega_(f_d) ::=
+  Omega(f_d) ::=
     #ov($x_#kw("local") |-> bot(tau_#kw("local"))$),
     #ov($x_#kw("arg") |-> tau_#kw("arg")$),
     #xout |-> bot(#dfield($f_d$, "output"))
 $
   The variables are pushed in declaration order, so the environment lists them in
-  reverse: the *last* declared local is the first binding.
+  reverse: the last declared local is the first binding.
 
 $#jborrowchecks($cal(D)$, $f_d$)$ then holds when
 there exists an outcome set $#kw("Out")$ such that
 $
-  #jevalblock($cal(D)$, $#dtyvarctx($f_d$)$, $Gamma_(f_d)$, $Omega_(f_d)$,
+  #jevalblock($cal(D)$, $#dtyvarctx($f_d$)$, $Gamma(f_d)$, $Omega(f_d)$,
     $#dfield($f_d$, "body")$, $#kw("Out")$)
 $
 and every outcome of $#kw("Out")$ is either an aborts or a return with the proper state:
@@ -161,7 +170,8 @@ $
 $
 
 The three conditions on a returning outcome are, in order: every input and every
-local has been dropped to $bot$; the
+local has been subtyped to $bot$ (we are about to pop the stack, so all local
+variables should be forgettable); the
 output variable holds a value of the declared output type; and the final lifetime
-context is subsumed in the signature context (@sec-lft-ctx-le) (borrow-checking the call
-does not require more constraints than what is declared by the signature).
+context is subsumed by the signature context (@sec-lft-ctx-le) (borrow-checking the call
+does not require more constraints than what is declared in the signature).

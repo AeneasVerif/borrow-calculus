@@ -1,7 +1,5 @@
 #import "../helpers.typ": *
 
-#let llbca = $"LLBC"^alpha$
-
 $"LLBC"^alpha$ is LLBC with type annotations. The types $tau$ referred to below are BC types.
 Note that we make all typing explicit. For instance, the $bot$ value contains a type _and_ an optional value (e.g., $#avbot($v^?$, $tau$)$): if it contains no value, then it is a "real" bottom (that is, an uninitialized value, a moved value, or a borrow that ended), while if it contains a value then it means it is a value that we type as a bottom. We also introduce "virtual" mutable loans (e.g., $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $(#ov($tau_f^i$))$)$) for the same reason (we sometimes want to type a value as a mutable loan).
 Fake mutable loans $#avfml($alpha^?$, $v$)$ represent the simpler

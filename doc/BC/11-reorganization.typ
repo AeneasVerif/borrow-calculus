@@ -421,3 +421,92 @@ thus conditionally drop it later on. We model drop flags with
 $#tsymb($s$, $#tbool$)$, and such conditionally dropped values with
 $#tite($s$, $tau$, $#tbot($tau$)$)$.
 ]
+
+#info[
+*Some existing limitations:*
+The current design choices come with constraints. For instance, they allow full support of
+owned borrows (encoded as `&mut (bot|T)`) but not of uninitialized borrows (e.g., `&mut (T|bot)`).
+The reason is that when ending an outer borrow, we require all the inner borrows to be forgettable:
+it works for, e.g., `&mut &mut (bot|T)$`, but not for `&mut &mut (T|bot)` as it would require `bot <= T`.
+For now we observe that there seems to be more interest in owned types than in uninitiliazed borrows,
+but this may change.
+
+*We used to have a weaker notion of endability.* We would recursively explore the context,
+only exploring the current types, and stopping whenever we find a mutable borrow whose
+lifetime is dead: in that case we would only require the current type to be a subtype of the
+promised type (importantly, we would not recursive into the current type to gather additional conditions
+about the inner borrows). For instance, all the following types would be endable for 'a (using the
+convention that `&'a mut T` is syntactic sugar for `&'a mut (T|T)`):
+```rust
+// We need (refl): &'b mut (T|bot) <= &'b mut (T|bot):
+&'a mut (&'b mut (T|bot))
+
+// No condition for outermost borrow of lifetime 'a, and the condition for the middle borrow
+// of lifetime 'a is the same as in the previous example:
+&'b mut (&'a mut (&'b mut (T|bot) | &'b mut (T|bot)))
+
+// We stop at the first borrow of lifetime 'a:
+// - we only require: &'a mut (T|bot) <= &'a mut (T|bot)
+// - we don't need: bot <= T
+&'a mut &'a mut (T|bot)
+```
+
+The proof used to rely on the (non-local) relation between a borrow and its loan.
+Essentially, endability would give us information about the outermost dead borrow, 
+but not the inner ones. This is fine, because we could gather information about the
+inner borrows by looking at the corresponding loan (in the proof of simulation betwee #llbca and BC,
+where we know the concrete link between a borrow and its loan).
+For example:
+
+```rust
+let x = 0;
+let p = &mut x;
+let pp = &mut pp;
+// x  -> mut_loan 'a u32
+// p  -> &'a mut (u32|mut_loan 'a u32)
+// pp -> &'a mut (&'a mut (u32|u32)|&'a mut (u32|u32))
+```
+
+When ending 'a, in the #llbca environment (which makes the links between borrows and loans concrete),
+we require that for all borrows of lifetime 'a, the current type is a subtype of the promised type.
+Endability directly gives us the relation for `pp`, but doesn't tell us (generally speaking)
+that the borrows inside `pp` satisfy this. However, endability also applies to `p`: by using
+the information from the loan (and the fact that the promised type of the borrow is a subtype
+of the future type expected by the loan - we maintain that in the invariant), we get that the inner
+borrow also satisfies the required contract.
+
+Unfortunately, this broked once we introduce recursive ADTs, as the combination of recursive
+ADTs and loans as first-class values introduces cyclic values. For instance:
+
+```rust
+struct T<'a> {
+    slot: Option<Box<T<'a>>>,
+}
+
+let mut x = Box::new(T { slot: None });
+let l = &mut *x;
+// x -> Box<mut_loan 'b T<'a>>
+// l -> &'b mut T<'a>
+l.slot = Some(x);
+// l contains its own loan!
+// x -> bot
+// l -> &'b mut (T<'a> | { slot: Option<Box<mut_loan 'b T<'a>>> }
+```
+
+The issue is that we don't have any information about the loan corresponding to the
+borrow `l`, because this loan is hidden inside the borrow itself (we have no forgettability
+information, like with anonymous values or values subtyped to $bot$, and endability does
+not have to dive into the current value of the mutable borrow - if, let's say, we end
+'a and 'b at the same time: we would stop at the outermost 'b). As a consequence,
+we strengthened the endability predicate.
+
+A different solution would be to require the mutable borrows inside shared borrows to
+be endable (currently, endability ignores shared borrows). This may allow us
+to re-establish the contract for all observable values; non observable values
+might not satisfy the contract but they are not observable anyway so it might be
+fine (they would just leak).
+
+On the other hand, cyclic values are not a good thing generally speaking as they lead to memory
+leaks, so it's probably a better idea to explore a way of constraining the use of loans to forbid
+such values from appearing in the first place.
+]
