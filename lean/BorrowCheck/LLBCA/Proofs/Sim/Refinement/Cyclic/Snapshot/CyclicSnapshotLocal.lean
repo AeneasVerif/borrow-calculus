@@ -47,17 +47,19 @@ private theorem forgettableM_of_subtypeRecV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     the projection, and any type above the projection at that index can replace the
     current. -/
 private theorem SubtypeMixedTFP.borrowCurrent_idx {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {G : Finset Lifetime} {Γ : LftCtx} {Α : BC.LftSet}
+    {G : Finset Lifetime} {ε : Polarity} {Γ : LftCtx} {Α : BC.LftSet}
     {source promise current selected : BC.Value} {β : Lifetime}
-    (h : SubtypeMixedTFP D Δ G .circ Γ Α source (.mutBorrow (some β) promise current))
+    (h : SubtypeMixedTFP D Δ G ε Γ Α source (.mutBorrow (some β) promise current))
     (hproj : source.borrowCurrent = some selected) :
-    SubtypeMixed D Δ Γ G .circ (source.currentIdx Γ.toLftCtx Α) selected current ∧
-      ∀ c', SubtypeMixed D Δ Γ G .circ (source.currentIdx Γ.toLftCtx Α) selected c' →
-        SubtypeMixed D Δ Γ G .circ Α source (.mutBorrow (some β) promise c') := by
+    SubtypeMixed D Δ Γ G ε (source.currentIdx Γ.toLftCtx Α) selected current ∧
+      ∀ c', SubtypeMixed D Δ Γ G ε (source.currentIdx Γ.toLftCtx Α) selected c' →
+        SubtypeMixed D Δ Γ G ε Α source (.mutBorrow (some β) promise c') := by
   generalize ht : BC.Value.mutBorrow (some β) promise current = target at h
   induction h using SubtypeMixedTFP.rec (motive_2 := fun _ _ _ _ _ => True)
       generalizing β promise current selected with
-  | adtVia hne => exact absurd rfl hne
+  | adtVia _ _ _ _ _ _ _ hy =>
+      subst ht
+      exact absurd hy.toSubtype.pkill.toShape (by simp [BC.Value.shape])
   | literalValue hs ho =>
       have he := ht.trans ho
       simp [BC.Literal.Val.toType] at he
@@ -126,8 +128,17 @@ theorem CyclicRepr.hasType_lower
     `SubtypeMixed.linkOfCirc`): the snapshot `w` of a value `v` (`CyclicRepr`, ordinary
     bases) replaces `v` as the payload of a virtual mutable loan, so the snapshot comparison
     `w ≤ v` (`CyclicRepr.toBC_subtype`, read at `∘`) is used in a link (read at `±Γ_b`).
-    Missing: the `±` reading of the snapshot comparison (the snapshot is a link producer,
-    spec § 4.2 and PS-7; `repin_link`, § 7); `CyclicRepr.toBC_subtype` only provides `∘`. -/
+    Missing: the `±` reading of the snapshot comparison. Its `∘` proof
+    (`CyclicRepr.toBC_subtype_empty`) uses the `∘` facts of `CyclicRepr`/`OrdinaryBases`, which
+    the snapshot pass takes from `Value.SnapshotBounds`; the non-BC ones are the residuals
+    `lview ≤ latestFuture`, `bview ≤ latestFuture`, `erase F x y ≤ y`, `realize … ≤ φ` of
+    guided erasures (`SubtypeMixed.guidedErasure_selfRec`, the `erase`/`realize` oracles).
+    Their `±` versions need the erasure pullback (`erasure_pullbackBlock`, MixedSnapErase) at
+    `±`, whose ADT-exposure case (and `adtVia` after cut elimination) compares instantiated
+    field types at `±` (`WfVariance.substDeclMixed` at `±`) — the open H1 obstruction of
+    TransportLiveSubtypeBackward (contravariant ADT arguments are compared at the same `ε`,
+    `SubtypeMixedV-Contravariant`). Also feeds the erased-current case of
+    `Value.cyclicSnapshot_wellFormed_of`. -/
 theorem CyclicRepr.toBC_link
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ_b : LftCtx} {G : Finset Lifetime}
     {Α : BC.LftSet} {v w : Value}
@@ -1396,10 +1407,16 @@ theorem Value.cyclicSnapshot_wellFormed_of
                     Option.map_some, Option.getD_some]
                   refine ⟨?_, hb', ?hlink⟩
                   case hlink =>
-                    /- PN-TODO(PS-7-snapshot): the erased-current snapshot comparison is a link
-                       (read at `±`, RC-12); `SubtypeMixedTFP.borrowCurrent_idx` only gives the
-                       `∘` reading `hrep _ (SubtypeMixed.of_bc he.sound)`. -/
-                    sorry
+                    -- the erased-current snapshot comparison as a link (`±`): the snapshot link
+                    -- (`CyclicRepr.toBC_link`) then the old link, read trans-free at `±`
+                    have hsubPm : SubtypeMixed D Δ ⟨bases.ctx, g, hg⟩ g (.pm ⟨bases.ctx, g, hg⟩) Α
+                        (b.cyclicSnapshot bases true Α).toBC (.mutBorrow (some (.free β)) f p) :=
+                      .transRule (hr.toBC_link (.refl _) (.refl _)
+                        (hs.child (e := .loan) rfl hv.2.1 hbc true).1) hv.2.2
+                    have htfPm := hsubPm.toTransFreeRecPol hD hb'.toBC hb'.toBC_closed
+                      ((hsub.closed_iff hD).mp hb'.toBC_closed)
+                    obtain ⟨-, hrepPm⟩ := SubtypeMixedTFP.borrowCurrent_idx htfPm hproj
+                    exact hrepPm _ (SubtypeMixed.of_bc_le_any he.sound (BC.Ctx.Le.refl _))
                   have hh := BC.Value.WellFormed.resBorrow_iff.mp hv.1
                   have hpw' : BC.Value.WellFormed D Δ.toBC
                       (bases.erase ((b.cyclicSnapshot bases true Α).toBC.currentIdx bases.ctx Α)

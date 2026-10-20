@@ -263,13 +263,8 @@ theorem EnvWrite.refine_cyclicBase
           have hfrozen' := hwholeFrozen.write hleaf hw (hf Ξ)
           exact hfrozen'
 
-/-- **PN-TODO(RC-12)** (narrowed from the removed `SubtypeMixed.rebaseLink`, PS-7-rebase): the
-    content `v_c` retained by a cyclic reserved loan is typed at the promise `τ_p` of its
-    cyclic reserved borrow (`crbToCrl`), and rebasing the borrow on `toBC(v_c)` makes that
-    comparison the head link of the borrow's future sequence, read at `±Γ`. Missing: the
-    environment link `Ht(v_c, τ_p)` of the CRL/CRB pair is read at `∘` (reference
-    llbca.typ, env links, and `Env.WellFormed.crbToCrl`); RC-12 (pn-fallout.md, WP-E (2))
-    proposes reading it at `±` (`HtL`), as the give-back links E-1. -/
+/-- The content `v_c` retained by a cyclic reserved loan is typed at the promise `τ_p` of its
+    cyclic reserved borrow: the `crbToCrl` link of `Env.WellFormed`, read at `±Γ`. -/
 theorem Env.WellFormed.crbToCrl_link {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {allowDead : Bool} {π π_l : Path} {ℓ : LoanId} {b₀ β_l : Lifetime}
     {β : Option Lifetime} {vis : Bool} {future₀ future old f_l : BC.Value}
@@ -278,8 +273,11 @@ theorem Env.WellFormed.crbToCrl_link {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBC
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f_l ts_l current)) :
     SubtypeGhostPol D Δ Γ (.pm Γ) ∅ current.toBC old := by
-  -- PN-TODO(RC-12): see the docstring.
-  sorry
+  obtain ⟨π_l', vis', β_l', f_l', ts_l', current', hl', ht, -⟩ := hwf.crbToCrl hr
+  have hπ : π_l = π_l' := hwf.loanUnique hl' hl rfl rfl
+  subst hπ
+  cases hl.det hl'
+  exact ht
 
 /-- Rebase a cyclic reserved borrow to its matching owner's pre-write current
 image. The write can change that current, but only decreases its image. -/
