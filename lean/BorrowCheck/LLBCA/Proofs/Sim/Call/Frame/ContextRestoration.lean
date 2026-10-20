@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Context.BodyContext
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.LinkRestoration
 import BorrowCheck.Tactics.Termination
 
 @[expose] public section
@@ -298,15 +299,35 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LLBCA.Lf
     (h : Env.SimInvariant D Δ Γ_b held Ω) :
     Env.SimInvariant D Δ Γ held Ω := by
   obtain ⟨hc, hc'⟩ := return_context_transport hΓ.toBC hcon
-  -- PN-TODO(link-transport-O1-return): the `±Γ_b` links of the held values are transported to
-  -- `±Γ` (RC-4) and their `-FnPtr-Neg-Kill` leaves need their protected lifetimes, frozen in the
-  -- body context `Γ_b`, to stay frozen in the caller context `Γ` (`TransSub` part 3). The body
-  -- freezes every caller-live lifetime (`Γ_b ≤ freeze(Γ)`), so a protected lifetime frozen in
-  -- `Γ_b` need not be frozen in `Γ`. Needs either the original caller-side derivations of the
-  -- held links (protected in the caller context before the call) or an invariant recording that
-  -- the protected lifetimes of held links are frozen in the caller.
-  have hfrz : ∀ r ∈ Γ_b.frozen, r ∈ Γ.live → r ∈ Γ.frozen := sorry
-  exact simInvariant_restore_held hc hc' hΓ.ghosts hfrz hty hvars houter hgf h
+  /- PN-TODO(link-transport-O1-return): the links (`Value.LinksAt`, `Env.CrossLinksAt`: the
+     `±Γ_b` subtypings and typings and the `+Γ_b` pins) of the restored environment cannot be
+     transported from the body context `Γ_b` to the caller context `Γ`: their
+     `-FnPtr-Neg-Kill` leaves may be protected by a caller-live lifetime frozen in `Γ_b` only
+     (`Γ_b ≤ freeze(Γ)`; test `O1ReturnCex`), so they are required at `Γ` directly
+     (`simInvariant_relink`); every other conjunct is transported. Missing:
+     (b) caller frames (`Ω`): their links are those of the caller environment before the call
+         (well formed at `Γ`), up to hidden-loan lifetimes, cyclic sets (restricted to the
+         lifetimes valid in the body, enlarged), dropped dead hidden loans and the renaming of
+         non-frozen lifetimes. Needs `FrameTransport` to carry the preservation of
+         `Value.LinksAt` at the caller context, and the caller-side invariant passed here from
+         `restore_call_return_framed` (proof-only, no rule or invariant change);
+     (c) the held result (`held`, built in the callee): its links were derived in body
+         contexts only and may be anchored at `σ('a) ∈ Γ.live \ Γ.frozen`; no caller-side
+         derivation exists (`reports/o1-return-design.md` § 1.4, RC-11 candidate: an anchor
+         set in the invariant, an owner decision);
+     (b+c) cross links between a loan and a borrow are needed for every matched pair, and a
+         pair may straddle the held result and the caller frames. -/
+  have hlinksΩ : ∀ p ∈ Ω.bindings, p.2.LinksAt D Δ Γ ∅ false := sorry
+  have hlinksHeld : ∀ v ∈ held, v.LinksAt D Δ Γ ∅ false := sorry
+  have hcross : Env.CrossLinksAt D Δ Γ (Env.consAnonList held Ω) := sorry
+  have hlinks : ∀ p ∈ (Env.consAnonList held Ω).bindings, p.2.LinksAt D Δ Γ ∅ false := by
+    intro p hp
+    rw [Env.bindings_consAnonList, List.mem_append] at hp
+    rcases hp with hp | hp
+    · obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hp
+      exact hlinksHeld v hv
+    · exact hlinksΩ p hp
+  exact simInvariant_relink hc hc' hΓ.ghosts hty hvars hlinks hcross houter hgf h
 
 end BorrowCheck.LLBCA.Call
 
