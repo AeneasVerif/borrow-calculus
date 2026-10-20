@@ -1683,9 +1683,10 @@ private theorem RetargetedBindings.envRead_sharedLoan_target {Δ : TyVarCtx}
 /-! ### Transporting the cyclic loan/borrow pair
 
 `Subtype-CyclicMutableLoan` preserves the loan identifier and the base future
-type, `Subtype-CyclicMutableBorrow` preserves the loan identifier and the
-retained value, so the payloads of `Env.WellFormed.{cmlToCmb,cmbToCml}` cross a
-retargeting step unchanged (`Subtype.cyclicLinks`). -/
+type, `Subtype-CyclicMutableBorrow` preserves the loan identifier and moves the
+retained value by `Subtype` steps (RC-12 item 7, `Subtype.cyclicLinksSteps`). The
+payloads of `Env.WellFormed.{cmlToCmb,cmbToCml}` are carried by the `Eq` readings
+(`…Eq`, PN-TODO(RC-12-cmb-content)). -/
 
 private theorem BindingRetargets.envRead_cyclicMutLoan_target {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
@@ -1713,7 +1714,7 @@ private theorem BindingRetargets.envRead_cyclicMutLoan_target {Δ : TyVarCtx}
       unfold BindingRetargets at hrel
       rw [hsourceValue] at hrel
       obtain ⟨Q', vis', β, τs', htarget, hbranches⟩ :=
-        hrel.2.2.1.cyclicLinks.loanTarget hinner
+        hrel.2.2.1.cyclicLinksSub.loanTarget hinner
       exact ⟨⟨π.pos, Q'⟩, vis', β, τs',
         EnvRead.base htargetLook htarget, rfl, hbranches⟩
 
@@ -1743,11 +1744,80 @@ private theorem BindingRetargets.envRead_cyclicMutLoan_origin {Δ : TyVarCtx}
       unfold BindingRetargets at hrel
       rw [htargetValue] at hrel
       obtain ⟨Q₀, vis₀, β, τs₀, hsource, hbranches⟩ :=
-        hrel.2.2.1.cyclicLinks.loanOrigin hinner
+        hrel.2.2.1.cyclicLinksSub.loanOrigin hinner
       exact ⟨⟨π.pos, Q₀⟩, vis₀, β, τs₀,
         EnvRead.base hsourceLook hsource, rfl, hbranches⟩
 
 private theorem BindingRetargets.envRead_cyclicMutBorrow_target {Δ : TyVarCtx}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
+    (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
+      Ω.bindings Ω'.bindings)
+    {π : Path} {ℓ : LoanId} {α : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    (hread : EnvRead Ω π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
+    ∃ (π' : Path) (β : Option Lifetime) (τ'_p_0 τ'_p τ'_c_0 τ'_c : BC.Value) (v'_c : Value),
+      EnvRead Ω' π' (.cyclicMutBorrow ℓ Α_c β τ'_p_0 τ'_p τ'_c_0 τ'_c v'_c) ∧
+      SubtypeSteps D Δ Γ v_c v'_c ∧
+      π'.pos = π.pos ∧
+      PathElems.borrowTrace π'.projs = PathElems.borrowTrace π.projs ∧
+      PathElems.branches π'.projs = PathElems.branches π.projs := by
+  cases hread with
+  | @base source hlook hinner =>
+      obtain ⟨sourceBinding, hsourceGet, hsourceValue⟩ :=
+        Option.map_eq_some_iff.mp hlook
+      obtain ⟨targetBinding, htargetGet, hrel⟩ :=
+        BindingRetargets.getElem?_source h hsourceGet
+      have htargetLook :
+          Ω'.lookup π.pos = some targetBinding.2 := by
+        unfold Env.lookup
+        rw [htargetGet]
+        rfl
+      unfold BindingRetargets at hrel
+      rw [hsourceValue] at hrel
+      obtain ⟨Q', β, τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, htarget, hsteps, htrace⟩ :=
+        hrel.2.2.1.cyclicLinksSteps.borrowTarget hinner
+      exact ⟨⟨π.pos, Q'⟩, β, τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c,
+        EnvRead.base htargetLook htarget, hsteps, rfl, htrace,
+        PathElems.branches_eq_of_borrowTrace_eq htrace⟩
+
+private theorem BindingRetargets.envRead_cyclicMutBorrow_origin {Δ : TyVarCtx}
+    {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
+    (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
+      Ω.bindings Ω'.bindings)
+    {π : Path} {ℓ : LoanId} {α : Option Lifetime}
+    {τ_p_0 τ_p τ_c_0 τ_c : BC.Value} {v_c : Value}
+    (hread : EnvRead Ω' π (.cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c)) :
+    ∃ (π₀ : Path) (β : Option Lifetime) (τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c : BC.Value) (v₀_c : Value),
+      EnvRead Ω π₀ (.cyclicMutBorrow ℓ Α_c β τ₀_p_0 τ₀_p τ₀_c_0 τ₀_c v₀_c) ∧
+      SubtypeSteps D Δ Γ v₀_c v_c ∧
+      π₀.pos = π.pos ∧
+      PathElems.borrowTrace π₀.projs = PathElems.borrowTrace π.projs ∧
+      PathElems.branches π₀.projs = PathElems.branches π.projs := by
+  cases hread with
+  | @base target hlook hinner =>
+      obtain ⟨targetBinding, htargetGet, htargetValue⟩ :=
+        Option.map_eq_some_iff.mp hlook
+      obtain ⟨sourceBinding, hsourceGet, hrel⟩ :=
+        BindingRetargets.getElem?_target h htargetGet
+      have hsourceLook :
+          Ω.lookup π.pos = some sourceBinding.2 := by
+        unfold Env.lookup
+        rw [hsourceGet]
+        rfl
+      unfold BindingRetargets at hrel
+      rw [htargetValue] at hrel
+      obtain ⟨Q₀, β, τ₀_p_0, τ₀_p, τ₀_c_0, τ₀_c, v₀_c, hsource, hsteps, htrace⟩ :=
+        hrel.2.2.1.cyclicLinksSteps.borrowOrigin hinner
+      exact ⟨⟨π.pos, Q₀⟩, β, τ₀_p_0, τ₀_p, τ₀_c_0, τ₀_c, v₀_c,
+        EnvRead.base hsourceLook hsource, hsteps, rfl, htrace,
+        PathElems.branches_eq_of_borrowTrace_eq htrace⟩
+
+/-- The `Eq` reading (retained value kept) of `BindingRetargets.envRead_cyclicMutBorrow_target`,
+    through `Subtype.cyclicLinks`: **PN-TODO(RC-12-cmb-content)** — false in general since
+    RC-12 item 7 (the content may move); used only to carry the CML/CMB link
+    `HtL(v_c, τ_f)` (`cmlToCmbData`/`cmbToCmlData`), which needs "contents kept" from the
+    producers of the retargeting steps. -/
+private theorem BindingRetargets.envRead_cyclicMutBorrow_targetEq {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -1778,7 +1848,12 @@ private theorem BindingRetargets.envRead_cyclicMutBorrow_target {Δ : TyVarCtx}
         EnvRead.base htargetLook htarget, rfl, htrace,
         PathElems.branches_eq_of_borrowTrace_eq htrace⟩
 
-private theorem BindingRetargets.envRead_cyclicMutBorrow_origin {Δ : TyVarCtx}
+/-- The `Eq` reading (retained value kept) of `BindingRetargets.envRead_cyclicMutBorrow_origin`,
+    through `Subtype.cyclicLinks`: **PN-TODO(RC-12-cmb-content)** — false in general since
+    RC-12 item 7 (the content may move); used only to carry the CML/CMB link
+    `HtL(v_c, τ_f)` (`cmlToCmbData`/`cmbToCmlData`), which needs "contents kept" from the
+    producers of the retargeting steps. -/
+private theorem BindingRetargets.envRead_cyclicMutBorrow_originEq {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -1946,14 +2021,16 @@ private theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
          loan identifier and the retained value, so the jump lands at the
          retargeted borrow and continues in the very same value. -/
       subst hv
-      obtain ⟨π_b', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, hborrow', _, _, _⟩ :=
+      obtain ⟨π_b', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v'_c, hborrow', hcsteps, _, _, _⟩ :=
         BindingRetargets.envRead_cyclicMutBorrow_target
           hbindings.forall₂ hborrow
       have hroot' := hborrow.append
         (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
-      obtain ⟨out', π', hpe', hsteps⟩ :=
+      obtain ⟨mid, π_mid, hmid, hsteps₀⟩ :=
         ih hroot' hcap (π_b' ++ [PathElem.cycle])
-      exact ⟨out', π', .cyclicMutLoan rfl hborrow' hpe', hsteps⟩
+      obtain ⟨out', π', hpe', hsteps₁⟩ :=
+        hcsteps.placeEval_sameEnv hmid hcap (π_b' ++ [PathElem.cycle])
+      exact ⟨out', π', .cyclicMutLoan rfl hborrow' hpe', .trans hsteps₀ hsteps₁⟩
   | enterVirtualBottom hv hinner ih =>
       subst hv
       have hroot' := hroot.append
@@ -2418,7 +2495,7 @@ private theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
     · obtain ⟨π₀, β₀, β, σ_p, w₀, hsource, hpos, htrace, _⟩ :=
         BindingRetargets.envRead_mutBorrow_origin h hread
       exact ⟨π₀, _, hsource, rfl, rfl, hpos, htrace⟩
-    · obtain ⟨π₀, γ, σ_p_0, σ_p, σ_c_0, σ_c, hsource, hpos, htrace, _⟩ :=
+    · obtain ⟨π₀, γ, σ_p_0, σ_p, σ_c_0, σ_c, _, hsource, _, hpos, htrace, _⟩ :=
         BindingRetargets.envRead_cyclicMutBorrow_origin h hread
       exact ⟨π₀, _, hsource, rfl, rfl, hpos, htrace⟩
     · obtain ⟨π₀, res₀, α₀, ts₀, β₀, g₀, f₀, hsource, hf, hpos, htrace⟩ :=
@@ -2494,7 +2571,7 @@ private theorem BindingRetargets.cmlToCmbData {Δ : TyVarCtx}
     BindingRetargets.envRead_cyclicMutLoan_origin h hloan'
   obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ := hwf.cmlToCmb hloan
   obtain ⟨π_b', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, hborrow', _, _, _⟩ :=
-    BindingRetargets.envRead_cyclicMutBorrow_target h hborrow
+    BindingRetargets.envRead_cyclicMutBorrow_targetEq h hborrow
   exact ⟨π_b', β', τ'_p_0, τ'_p, τ'_c_0, τ'_c, v_c, hborrow', htype⟩
 
 private theorem BindingRetargets.cmbToCmlData {Δ : TyVarCtx}
@@ -2510,7 +2587,7 @@ private theorem BindingRetargets.cmbToCmlData {Δ : TyVarCtx}
       EnvRead Ω' π_l' (.cyclicMutLoan vis' ℓ Α_c α' τ_f τs') ∧
       HasTypeGhostPol D Δ Γ (.pm Γ) ∅ v'_c τ_f := by
   obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, hborrow, _, _, _⟩ :=
-    BindingRetargets.envRead_cyclicMutBorrow_origin h hborrow'
+    BindingRetargets.envRead_cyclicMutBorrow_originEq h hborrow'
   obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ := hwf.cmbToCml hborrow
   obtain ⟨π_l', vis', α', τs', hloan', _, _⟩ :=
     BindingRetargets.envRead_cyclicMutLoan_target h hloan

@@ -4711,15 +4711,16 @@ theorem Value.CyclicLinksR.cyclicMutBorrow {R : Value → Value → Prop}
     relation `R` on the retained values that contains the content steps of
     `Subtype-CyclicMutableBorrow` (`v_c ≤ v'_c`, RC-12 item 7).
     `Subtype-CyclicMutableLoan` fixes the base future type `τ_f`. -/
-theorem Subtype.cyclicLinksR {Δ : TyVarCtx} {R : Value → Value → Prop}
-    (hRrefl : ∀ x : Value, R x x) (hRtrans : ∀ a b c : Value, R a b → R b c → R a c)
+theorem Subtype.cyclicLinksR {Δ : TyVarCtx} {R : LftCtx → Value → Value → Prop}
+    (hRrefl : ∀ (Γ' : LftCtx) (x : Value), R Γ' x x)
+    (hRtrans : ∀ (Γ' : LftCtx) (a b c : Value), R Γ' a b → R Γ' b c → R Γ' a c)
     (hcmb : ∀ {Γ' : LftCtx} {Α' : BC.LftSet} {Λ' : Finset LoanId} {v_c v'_c : Value},
-      Subtype D Δ Γ' Α' Λ' v_c v'_c → R v_c v'_c)
+      Subtype D Δ Γ' Α' Λ' v_c v'_c → R Γ' v_c v'_c)
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v') :
-    Value.CyclicLinksR R v v' := by
+    Value.CyclicLinksR (R Γ) v v' := by
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun Γ _ _ source target _ => Value.CyclicLinksR R source target)
+    (motive_1 := fun Γ _ _ source target _ => Value.CyclicLinksR (R Γ) source target)
     (motive_2 := fun _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
@@ -4805,7 +4806,7 @@ theorem Subtype.cyclicLinksR {Δ : TyVarCtx} {R : Value → Value → Prop}
     · rfl
     · trivial
     · trivial
-    · exact Value.CyclicLinksR.refl hRrefl
+    · exact Value.CyclicLinksR.refl (hRrefl _)
   case resBorrow | cyclicResBorrow =>
     intros
     subst_vars
@@ -4844,16 +4845,16 @@ theorem Subtype.cyclicLinksR {Δ : TyVarCtx} {R : Value → Value → Prop}
     · trivial
     · intro Q; rfl
     · intro Q; rfl
-    · exact Value.CyclicLinksR.refl hRrefl
+    · exact Value.CyclicLinksR.refl (hRrefl _)
   case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
     intros; trivial
   case refl =>
     intro Γ Α Λ source target heq
     subst target
-    exact Value.CyclicLinksR.refl hRrefl
+    exact Value.CyclicLinksR.refl (hRrefl _)
   case transRule =>
     intro Γ Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂
-    exact ih₀₁.trans hRtrans ih₁₂
+    exact ih₀₁.trans (hRtrans _) ih₁₂
   case mutBorrow =>
     intro Γ Α Λ source target ℓ α₀ α β τ_p_0 τ_p τ'_p v_c v'_c
       hsource htarget hle hp hcur ih
@@ -4969,8 +4970,8 @@ theorem Subtype.cyclicLinksR {Δ : TyVarCtx} {R : Value → Value → Prop}
       hsource hdead hlen hfirst hlast hsubs htos ih
     subst source
     obtain ⟨hfirst', hlast', ih'⟩ := listChain_getD hlen hfirst hlast ih
-    have hchain : Value.CyclicLinksR R inner target :=
-      Value.CyclicLinksR.chain hRrefl hRtrans hfirst' hlast' ih'
+    have hchain : Value.CyclicLinksR (R _) inner target :=
+      Value.CyclicLinksR.chain (hRrefl _) (hRtrans _) hfirst' hlast' ih'
     exact hchain.wrapLeft (e := .loan)
       (by
         intro e' u hc
@@ -5246,8 +5247,17 @@ theorem Subtype.cyclicLinksSub {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v') :
     Value.CyclicLinksR (Value.SubtypeContentRel D Δ) v v' :=
-  hsub.cyclicLinksR (fun _ => .refl) (fun _ _ _ h h' => h.trans h')
-    (fun h => .single ⟨_, _, _, h⟩)
+  hsub.cyclicLinksR (R := fun _ => Value.SubtypeContentRel D Δ) (fun _ _ => .refl)
+    (fun _ _ _ _ h h' => h.trans h') (fun h => .single ⟨_, _, _, h⟩)
+
+/-- `Subtype.cyclicLinksR` at the `Subtype` steps of the step's own context (every premise of
+    `Subtype` is read in the same context). -/
+theorem Subtype.cyclicLinksSteps {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype D Δ Γ Α Λ v v') :
+    Value.CyclicLinksR (SubtypeSteps D Δ Γ) v v' :=
+  hsub.cyclicLinksR (R := fun Γ => SubtypeSteps D Δ Γ) (fun _ _ => .refl)
+    (fun _ _ _ _ h h' => .trans h h') (fun h => .step h)
 
 /-- Cyclic mutable loans and cyclic mutable borrows correspond across a single `Subtype`
     step, the retained values being *equal* (the `Eq` reading consumed for the payload of
@@ -5267,7 +5277,7 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v') :
     v.CyclicLinks v' :=
-  hsub.cyclicLinksR (fun _ => rfl) (fun _ _ _ h h' => h.trans h')
+  hsub.cyclicLinksR (R := fun _ => Eq) (fun _ _ => rfl) (fun _ _ _ _ h h' => h.trans h')
     -- PN-TODO(RC-12-cmb-content): see the docstring (false in general).
     (fun _ => sorry)
 

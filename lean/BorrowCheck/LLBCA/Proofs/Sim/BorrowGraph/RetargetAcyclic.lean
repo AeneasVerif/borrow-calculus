@@ -162,6 +162,16 @@ theorem SubtypeSteps.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftC
   | step hsub => exact hsub.zeroLoans
   | trans h₀ h₁ ih₀ ih₁ => exact ih₁.trans ih₀
 
+/-- The content relation of cyclic mutable borrows (chains of `Subtype` steps) preserves the
+    zero-distance loans. -/
+theorem Value.SubtypeContentRel.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {v w : Value}
+    (h : Value.SubtypeContentRel D Δ v w) : w.zeroLoans = v.zeroLoans := by
+  induction h with
+  | refl => rfl
+  | tail _ hstep ih =>
+      obtain ⟨Γ, Α, Λ, hsub⟩ := hstep
+      exact hsub.zeroLoans.trans ih
+
 private theorem Value.root_loan_mem_zeroLoans {v : Value} {ℓ : LoanId}
     (h : v.toMutOrCyclicLoan = some ℓ) : ℓ ∈ v.zeroLoans := by
   cases v with
@@ -666,9 +676,9 @@ theorem RetargetedBindings.borrow_zeroLoans_origin
       | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
           simp only [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, Option.some.injEq, Prod.mk.injEq] at hid
           rcases hid with ⟨rfl, rfl⟩
-          obtain ⟨Q₀, β, σ_p_0, σ_p, σ_c_0, σ_c, hread₀, htrace⟩ :=
-            hsub.cyclicLinks.borrowOrigin hinner
-          exact ⟨⟨π.pos, Q₀⟩, _, inner, .base hlook₀ hread₀, rfl, rfl⟩
+          obtain ⟨Q₀, β, σ_p_0, σ_p, σ_c_0, σ_c, inner₀, hread₀, hrel, htrace⟩ :=
+            hsub.cyclicLinksSub.borrowOrigin hinner
+          exact ⟨⟨π.pos, Q₀⟩, _, inner₀, .base hlook₀ hread₀, rfl, hrel.zeroLoans.symm⟩
       | lit l
       | var name v
       | tuple vs
