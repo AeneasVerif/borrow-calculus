@@ -49,7 +49,7 @@ theorem runtimeSource_write
 
 theorem runtimeSource_wellFormed
     {D : BC.DeclCtx} {Δ Δ_s : BC.TyVarCtx} {σ : BC.Subst}
-    (η θ : SymbolId → SymbolId) (hD : D.WellFormed)
+    (η θ : SymbolId → SymbolId)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D Δ_s → (τ.subst σ).WellFormed D Δ)
     {Ω : BC.Env} (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ_s) :
     ∀ p ∈ (runtimeSourceEnv η θ σ Ω).bindings, p.2.WellFormedV D Δ := by
@@ -144,7 +144,7 @@ theorem callee_runtime_direct
         (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ S := by
   have hm := liftContext_source_morphism hσlft hfresh
     (fun α ha => Ξ.frozenLive (hsig α ha))
-  have hws := runtimeSource_wellFormed (↑η) θ hD hσ hwΩ
+  have hws := runtimeSource_wellFormed (↑η) θ hσ hwΩ
   have hcl : ∀ a, (σ.ty a).ClosedIn [] := by
     intro a
     by_cases ha : a ∈ f_d.typeVars
@@ -278,7 +278,7 @@ theorem callee_runtime_direct
           (fun _ hc => liftContext_caller_constraint hc))
         (callee_type_variable_wellFormed hσty hw) htypes
         (fun p hp => (hwθ p hp).toWF) hsθ
-      have hsB := envSubtype_renameSymbols (↑η) hD (env_wellFormed_subst hD hσ hwθ) hsraw
+      have hsB := envSubtype_renameSymbols (↑η) hD (env_wellFormed_subst hσ hwθ) hsraw
       have hvalidB : BC.Env.AllValidLifetimes (liftContext Γ Ξ σ.applyLft)
           (runtimeSourceEnv η θ σ Ω') := by
         intro p hp
@@ -440,8 +440,8 @@ theorem callee_runtime_direct
             callee_endLifetimes_subst hD hσlft hσty hfallback hfresh hsig hg hl hcl _ hZ ha hs.2⟩)
           hfinishθ (fun p hp => (hwθ p hp).arityOk)
       have hendB := hendraw.substSymbolsRec hD
-        (fun p hp => (env_wellFormed_subst hD hσ hwθ p hp).toL)
-        (fun p hp => (env_wellFormed_subst hD hσ hwθ p hp).1) (↑η)
+        (fun p hp => (env_wellFormed_subst hσ hwθ p hp).toL)
+        (fun p hp => (env_wellFormed_subst hσ hwθ p hp).1) (↑η)
       have hfinishB := hfinishraw.substSymbols (↑η)
       have hendactual := hb.symm.endable hD hws hwa hendB
       have hfinishactual := hb.endLifetimes_left hfinishB

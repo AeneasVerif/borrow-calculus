@@ -356,7 +356,7 @@ private def lcvMemAtoms (atoms : Array (Expr × Expr)) (goal : Expr) :
     for (pm, a, _) in mems do
       if let some t ← observing? (do
           let t := mkApp2 e a pm
-          let tty ← inferType t
+          let _ ← inferType t
           Meta.check t
           pure t) then
         let prev := out

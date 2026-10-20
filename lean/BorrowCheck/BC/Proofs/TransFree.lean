@@ -2641,7 +2641,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               have hpv := ((hdr.transport hΓ hgp).toSubtypeV.of_le
                 (Variance.reverse_le_reverse hp)).out_contra
               apply SubtypeTF.resLoanLeft rfl
-                ((by first | exact hdr.shared.wf.compatSub₀ hpc hgp.wf hgc.wf | exact hdr.shared.wf.compatSub₁ hpc hgp.wf hgc.wf)) ((by first | exact hdr.shared.wf.compatSub₀ hcf hgc.wf hgf.wf | exact hdr.shared.wf.compatSub₁ hcf hgc.wf hgf.wf))
+                (hdr.shared.wf.compatSub₀ hpc hgp.wf hgc.wf) (hdr.shared.wf.compatSub₀ hcf hgc.wf hgf.wf)
                 (Subtype.trans hcv.of_empty_alpha (hsub.retarget_alpha
                   (AlphaRetarget.filterLe_le (hdr.lftAt hΓ hi (Variance.le_trans hp hqα)))))
                 ((hcv.toCompatRec hD (hdr.wfInst hgc.wf)).trans hce)
@@ -2760,8 +2760,8 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               subst_free
               apply SubtypeTF.resLoanRight rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans hp hqα))
-              · exact (by first | exact hdr.shared.wf.compatSub₀ hw.1 hgp.wf hgc.wf | exact hdr.shared.wf.compatSub₁ hw.1 hgp.wf hgc.wf)
-              · exact (by first | exact hdr.shared.wf.compatSub₀ (hw.1.symm.trans hw.2.1) hgc.wf hgf.wf | exact hdr.shared.wf.compatSub₁ (hw.1.symm.trans hw.2.1) hgc.wf hgf.wf)
+              · exact hdr.shared.wf.compatSub₀ hw.1 hgp.wf hgc.wf
+              · exact hdr.shared.wf.compatSub₀ (hw.1.symm.trans hw.2.1) hgc.wf hgf.wf
               · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
                   (ih hΓ hml).2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                       (by lcv_close) (by lcv_close)
@@ -4151,7 +4151,7 @@ theorem TypeDecl.headerTemplate_wf {D : DeclCtx} {T : String} {T_d : TypeDecl}
       exact Variance.le_refl
     · intro j hj
       have hj' : j < T_d.typeVars.length := by simpa [TypeDecl.headerTemplate] using hj
-      simp only [TypeDecl.headerTemplate, List.getElem_map]
+      simp only [List.getElem_map]
       refine .var hj' rfl rfl ?_
       simp only [Variance.compose, TypeDecl.tyVarVariance, List.getElem?_eq_getElem hj',
         Option.map_some, Option.getD_some]

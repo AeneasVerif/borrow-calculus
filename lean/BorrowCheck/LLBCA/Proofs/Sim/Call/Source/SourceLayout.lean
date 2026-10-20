@@ -11,7 +11,7 @@ open private BorrowCheck.BC.Compat.cons_of_wellFormedL
   from BorrowCheck.BC.Proofs.SubstDecl
 
 theorem layout_compat_of_wellFormed
-    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed) {v w : BC.Value}
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v w : BC.Value}
     (h : BC.Value.LayoutEquivalent D v w) (hw : v.WellFormedL D Δ) (hlc : v.LCv []) :
     BC.Compat D v w := by
   induction hsz : v.size using Nat.strong_induction_on generalizing v w with
@@ -145,7 +145,7 @@ theorem layout_wellFormed
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v w : BC.Value}
     (hD : D.WellFormed) (h : BC.Value.LayoutEquivalent D v w)
     (hw : v.WellFormedL D Δ) (hlc : v.Closed) : w.WellFormedL D Δ :=
-  ((layout_compat_of_wellFormed hD h hw hlc.toLCv).wellFormedL_iff hD hlc).mp hw
+  ((layout_compat_of_wellFormed h hw hlc.toLCv).wellFormedL_iff hD hlc).mp hw
 
 theorem source_fieldTypes_instantiate_layout
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}

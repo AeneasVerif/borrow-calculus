@@ -715,7 +715,7 @@ theorem evalRv_instantiateRenamed_layout
   obtain ⟨τ_r, Ω_r, he_r, hτ_r, hΩ_r, hwτ_r, hwΩ_r⟩ :=
     evalRv_renameSymbols_layout θ hD he hsym hw (Ω.substSymbols θ) hwθ (.refl _)
   have he_i := hraw hwθ he_r
-  have hw_i := env_wellFormed_subst hD hσ hwθ
+  have hw_i := env_wellFormed_subst hσ hwθ
   obtain ⟨τ_a, Ω_a', he_a, hτ_a, hΩ_a, hwτ_a, hwΩ_a⟩ :=
     evalRv_renameSymbols_layout η hD he_i
       (by simpa only [rvalueWithSymbols_eq_self] using rvalueFnArgsSymbolFree_subst hσsym hsym)
@@ -795,9 +795,9 @@ theorem evalAssign_instantiateRenamed_layout
       simp only [substCapa] at ha_i
       obtain ⟨dest, ha_a, hdest⟩ := hΩ_a₁.access ha_i
       have hwdest_a := envAccess_wellFormed hwΩ_a₁ ha_a
-      have hwτ_i := instantiateValueWithSymbols_wellFormed ν σ η hη hσ hD
+      have hwτ_i := instantiateValueWithSymbols_wellFormed ν σ η hη hσ
         (hwτ.substSymbols ρ)
-      have hwdest_i := instantiateValueWithSymbols_wellFormed ν σ η hη hσ hD
+      have hwdest_i := instantiateValueWithSymbols_wellFormed ν σ η hη hσ
         (hwdest.substSymbols ρ)
       have hf_i := forgettable_instantiateRenamed ν ρ σ η hη hD hσ hf hwdest hdrop
       have hf_a := hdest.symm.forgettableV hD hwdest_i hwdest_a.toL hf_i
@@ -855,8 +855,8 @@ theorem evalFree_instantiateRenamed_layout
       obtain ⟨u, rfl, hu⟩ := hv.box_right
       have hwbox_a := envAccess_wellFormed hwa ha_a
       have hwu := BC.Value.WellFormedV.box_iff.mp hwbox_a
-      have hwτ_i := instantiateValueWithSymbols_wellFormed ν σ η hη hσ hD (hwτ.substSymbols ρ)
-      have hwbox_i := instantiateValueWithSymbols_wellFormed ν σ η hη hσ hD
+      have hwτ_i := instantiateValueWithSymbols_wellFormed ν σ η hη hσ (hwτ.substSymbols ρ)
+      have hwbox_i := instantiateValueWithSymbols_wellFormed ν σ η hη hσ
         (hwbox.substSymbols ρ)
       have hf_i := forgettable_instantiateRenamed ν ρ σ η hη hD hσ hf hwτ hdrop
       have hf_a := hu.symm.forgettableV hD hwτ_i hwu.toL hf_i
@@ -927,7 +927,7 @@ theorem evalCall_instantiateRenamed_layout
     evalCall_renameSymbols_layout θ hD he hτsym hw (Ω.substSymbols θ) hwθ (.refl _)
   simp only [statementWithSymbols] at he_r
   have he_i := hraw hwθ he_r
-  have hw_i := env_wellFormed_subst hD hσ hwθ
+  have hw_i := env_wellFormed_subst hσ hwθ
   obtain ⟨Ω_i, Ω_a', hOut_i, he_a, hΩ_a, hwΩ_i, hwΩ_a⟩ :=
     evalCall_renameSymbols_layout η hD he_i (fun τ hτ => by
         obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hτ
@@ -983,7 +983,7 @@ theorem evalCallPtr_instantiateRenamed_layout
     evalCallPtr_renameSymbols_layout θ hD he hw (Ω.substSymbols θ) hwθ (.refl _)
   simp only [statementWithSymbols] at he_r
   have he_i := hraw hwθ he_r
-  have hw_i := env_wellFormed_subst hD hσ hwθ
+  have hw_i := env_wellFormed_subst hσ hwθ
   obtain ⟨Ω_i, Ω_a', hOut_i, he_a, hΩ_a, hwΩ_i, hwΩ_a⟩ :=
     evalCallPtr_renameSymbols_layout η hD he_i hw_i Ω_a hwa
       (by simpa only [hconjE] using hr)

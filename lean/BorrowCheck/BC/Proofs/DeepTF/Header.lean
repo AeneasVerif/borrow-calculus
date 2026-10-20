@@ -505,7 +505,7 @@ private theorem Value.WellFormedL.tyvars_sub {D : DeclCtx} {Δ : TyVarCtx} :
     · exact ih₁ hw.2.2 x hx
 
 /-- The type-variable statement of `Value.tyvars_substDecl`, at a fixed value. -/
-private def TyvarsSubstStmt (D : DeclCtx) (U_d : TypeDecl) (g : Value) : Prop :=
+private def TyvarsSubstStmt (_D : DeclCtx) (U_d : TypeDecl) (g : Value) : Prop :=
   ∀ (βs : List (Option Lifetime)) (υs : List Value) (hlen : U_d.typeVars.length ≤ υs.length),
     (∀ a ∈ g.tyvars, a ∈ U_d.boundTyVarCtx.names) →
       ∀ x ∈ (g.substDecl U_d (βs.map LftVar.ofOpt) υs).tyvars,

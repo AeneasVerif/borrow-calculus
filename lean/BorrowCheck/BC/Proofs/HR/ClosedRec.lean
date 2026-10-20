@@ -49,12 +49,12 @@ private theorem fin₁ (hD : D.WellFormed) {v : Value} (hv : v.WellFormedL D Δ)
   ⟨Value.WellFormedL.sanitize hD v hv, Value.closedIn_sanitize v []⟩
 
 private theorem ssan (hD : D.WellFormed) {Γ : LftCtx} {v w : Value}
-    (h : SharedSubtype D Δ Γ v w) (hv : v.WellFormedL D Δ) (hw : w.WellFormedL D Δ) :
+    (h : SharedSubtype D Δ Γ v w) (_hv : v.WellFormedL D Δ) (_hw : w.WellFormedL D Δ) :
     SharedSubtype D Δ Γ (v.sanitize []) (w.sanitize []) :=
   (subtypeBlock_sanitize hD).1 h
 
 private theorem tsan (hD : D.WellFormed) {Γ : LftCtx} {Α : LftSet} {v w : Value}
-    (h : Subtype D Δ Γ Α v w) (hv : v.WellFormedL D Δ) (hw : w.WellFormedL D Δ) :
+    (h : Subtype D Δ Γ Α v w) (_hv : v.WellFormedL D Δ) (_hw : w.WellFormedL D Δ) :
     Subtype D Δ Γ Α (v.sanitize []) (w.sanitize []) :=
   (subtypeBlock_sanitize hD).2.1 h
 
@@ -64,7 +64,7 @@ private theorem tsan₀ (hD : D.WellFormed) {Γ : LftCtx} {v w : Value}
   tsan hD h hv hw
 
 private theorem fsan (hD : D.WellFormed) {Γ : LftCtx} {Α : LftSet} {inside : Bool}
-    {v : Value} (h : Forgettable D Δ Γ Α inside v) (hv : v.WellFormedL D Δ) :
+    {v : Value} (h : Forgettable D Δ Γ Α inside v) (_hv : v.WellFormedL D Δ) :
     Forgettable D Δ Γ Α inside (v.sanitize []) :=
   (subtypeBlock_sanitize hD).2.2 h
 

@@ -355,7 +355,7 @@ private theorem avoid_fieldTypes {Z : Finset Lifetime} {T_d : TypeDecl} {n : Nat
 private theorem avoid_list {Z : Finset Lifetime} {τs : List Value}
     (h : ∀ z ∈ Z, z ∉ τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅) :
     ∀ τ ∈ τs, ∀ z ∈ Z, z ∉ τ.allLifetimes :=
-  fun τ hτ z hz hm => h z hz (Values.mem_foldl_allLifetimes hτ hm)
+  fun _ hτ z hz hm => h z hz (Values.mem_foldl_allLifetimes hτ hm)
 
 /-! ### Renaming `Z` away -/
 

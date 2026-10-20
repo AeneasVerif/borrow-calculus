@@ -740,7 +740,7 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               have hpv := ((hdr.transport hΓ hgp).toSubtypeV.of_le
                 (Variance.reverse_le_reverse hp)).out_contra
               apply SubtypeDTF.resLoanLeft rfl
-                ((by first | exact hdr.wf.compatSub₀ hpc hgp.ty.wf hgc.ty.wf | exact hdr.wf.compatSub₁ hpc hgp.ty.wf hgc.ty.wf)) ((by first | exact hdr.wf.compatSub₀ hcf hgc.ty.wf hgf.ty.wf | exact hdr.wf.compatSub₁ hcf hgc.ty.wf hgf.ty.wf))
+                (hdr.wf.compatSub₀ hpc hgp.ty.wf hgc.ty.wf) (hdr.wf.compatSub₀ hcf hgc.ty.wf hgf.ty.wf)
                 (Subtype.trans hcv.of_empty_alpha (hsub.retarget_alpha
                   (AlphaRetarget.filterLe_le (hdr.lftAt hΓ hi (Variance.le_trans hp hqα)))))
                 ((hcv.toCompatRec hD (hdr.wfInst hgc.ty.wf)).trans hce)
@@ -866,8 +866,8 @@ theorem SubtypeDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
               subst_free
               apply SubtypeDTF.resLoanRight rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans hp hqα))
-              · exact (by first | exact hdr.wf.compatSub₀ hw.1 hgp.ty.wf hgc.ty.wf | exact hdr.wf.compatSub₁ hw.1 hgp.ty.wf hgc.ty.wf)
-              · exact (by first | exact hdr.wf.compatSub₀ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf | exact hdr.wf.compatSub₁ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf)
+              · exact hdr.wf.compatSub₀ hw.1 hgp.ty.wf hgc.ty.wf
+              · exact hdr.wf.compatSub₀ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf
               · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                   (ih hΓ hml).2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                       (by lcv_close) (by lcv_close)
@@ -2588,8 +2588,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               injection he
               subst_free
               apply SharedDTF.resLoanLeft rfl
-                ((by first | exact hdr.wf.compatSub₀ hpc hgp hgc.ty.wf | exact hdr.wf.compatSub₁ hpc hgp hgc.ty.wf))
-                ((by first | exact hdr.wf.compatSub₀ hcf hgc.ty.wf hgf.ty.wf | exact hdr.wf.compatSub₁ hcf hgc.ty.wf hgf.ty.wf))
+                (hdr.wf.compatSub₀ hpc hgp hgc.ty.wf)
+                (hdr.wf.compatSub₀ hcf hgc.ty.wf hgf.ty.wf)
               simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                 (ih hΓ hml).2.2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                   (by lcv_close) (by lcv_close)
@@ -2647,8 +2647,8 @@ theorem SharedDTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
               subst_free
               apply SharedDTF.resLoanRightF rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans hp hqα))
-              · exact (by first | exact hdr.wf.compatSub₀ hw.1 hgp hgc.ty.wf | exact hdr.wf.compatSub₁ hw.1 hgp hgc.ty.wf)
-              · exact (by first | exact hdr.wf.compatSub₀ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf | exact hdr.wf.compatSub₁ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf)
+              · exact hdr.wf.compatSub₀ hw.1 hgp hgc.ty.wf
+              · exact hdr.wf.compatSub₀ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf
               · simpa only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt] using
                   (ih hΓ hml).2.1 hp (by simp only [Value.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt])
                     (by lcv_close) (by lcv_close)

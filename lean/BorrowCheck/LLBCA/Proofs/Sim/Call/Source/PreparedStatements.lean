@@ -876,7 +876,7 @@ theorem env_wellFormed_substSymbols
 
 theorem env_wellFormed_subst
     {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Ω : BC.Env} {σ : BC.Subst}
-    (hD : D.WellFormed) (hσ : ∀ v : BC.Value, v.WellFormed D Δ → (v.subst σ).WellFormed D Δ')
+    (hσ : ∀ v : BC.Value, v.WellFormed D Δ → (v.subst σ).WellFormed D Δ')
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D Δ) :
     ∀ p ∈ (substEnv σ Ω).bindings, p.2.WellFormedV D Δ' := by
   intro p hp

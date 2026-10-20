@@ -210,7 +210,7 @@ theorem envSubtype_instantiateRenamed
   have hw' : ∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ_s := envSubtype_wellFormed hD he hw
   have heθ := envSubtype_renameSymbols θ hD hw he
   have heσ := hraw _ _ hwθ heθ
-  have heη := envSubtype_renameSymbols η hD (env_wellFormed_subst hD hσ hwθ) heσ
+  have heη := envSubtype_renameSymbols η hD (env_wellFormed_subst hσ hwθ) heσ
   have hconj (E : BC.Env) :
       (substEnv σ (E.substSymbols θ)).substSymbols η =
         instantiateEnvWithSymbols ν σ (E.substSymbols ρ) := by
@@ -392,7 +392,7 @@ theorem instantiatedCheckingBodyMap
     intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hq
-    exact instantiateValueWithSymbols_wellFormed ν σ η hη hσ hD ((hw r hr).substSymbols ρ)
+    exact instantiateValueWithSymbols_wellFormed ν σ η hη hσ ((hw r hr).substSymbols ρ)
   have hLit (bs : BC.PartialMap BC.Literal.Val BC.Block) :
       instantiateLiteralBranchesWithSymbols ν σ (literalBranchesWithSymbols ρ bs) =
         bs.map B := by
@@ -618,7 +618,7 @@ theorem callee_reorg_instantiateRenamed
     exact havoid s a hmem
   have hraw := callee_reorg_checking hD hσlft hσty hfallback hfresh hsig
     hw hl heargs hf hθ havoidθ hwΩ he
-  have hwraw := env_wellFormed_subst hD hσ (env_wellFormed_substSymbols θ hwΩ)
+  have hwraw := env_wellFormed_subst hσ (env_wellFormed_substSymbols θ hwΩ)
   have hinst := (reorg_renameSymbols η.injective hD hwraw hraw).1
   have hconj (E : BC.Env) :
       (substEnv σ (E.substSymbols θ)).substSymbols η =

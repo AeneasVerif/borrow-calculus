@@ -605,7 +605,7 @@ theorem callee_sourceTransport
     refine ⟨ρ, hρ, hchecking, hr.subtype_leftV hD (fun p hp => (hwa p hp).toL) ?_ hinst, hp⟩
     intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-    exact instantiateValueWithSymbols_wellFormed ν σ η hη hwv hD (hwΩ q hq)
+    exact instantiateValueWithSymbols_wellFormed ν σ η hη hwv (hwΩ q hq)
   · intro ν Ξ Ω hν hv p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     exact hinstValid ν hν Ξ q.2 (hv q hq)

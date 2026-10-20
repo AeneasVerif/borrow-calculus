@@ -96,7 +96,7 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
     (hr : EnvRead Ω pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future base suffix))
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f_l ts_l current))
     (hbase : BC.SharedSubtype D Δ.toBC Γ base initial)
-    (hli : initial.AllValidLifetimes Γ) (hlci : initial.LCv [])
+    (hli : initial.AllValidLifetimes Γ)
     (hprep : Call.SupportedMatchPreparation D Δ Γ Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_l ++ [PathElem.loan]) w)
     (hnew : SharedSubtypeVT D Δ Γ w η)

@@ -245,7 +245,7 @@ theorem instantiateValueWithSymbols_wellFormed
     (ν : SymbolId → SymbolId) (σ : BC.Subst) (η : Equiv.Perm SymbolId)
     (hη : ∀ a, (σ.applyTy a).substSymbols η = (σ.applyTy a).substSymbols ν)
     (hσ : ∀ τ : BC.Value, τ.WellFormed D Δ_d → (τ.subst σ).WellFormed D Δ)
-    (hD : D.WellFormed) {τ : BC.Value} (hw : τ.WellFormedV D Δ_d) :
+    {τ : BC.Value} (hw : τ.WellFormedV D Δ_d) :
     (instantiateValueWithSymbols ν σ τ).WellFormedV D Δ := by
   simpa only [instantiateValueWithSymbols_conjugate ν σ η hη] using
     (subst_wellFormedV_of_full hσ _ (hw.substSymbols η.symm)).substSymbols η
@@ -308,7 +308,7 @@ theorem move_instantiateWithSymbols_layout
   obtain ⟨τ_a, haa, hτa⟩ := hr.access hat
   have hwt := envAccess_wellFormed hw ha
   have hwta := envAccess_wellFormed hwa haa
-  have hwti := instantiateValueWithSymbols_wellFormed ν σ η hη hσ hD hwt
+  have hwti := instantiateValueWithSymbols_wellFormed ν σ η hη hσ hwt
   have hmti : (instantiateValueWithSymbols ν σ τ).isMoveable D Δ := by
     have hm₀ := (BC.Value.isMoveable_substSymbols τ η.symm).mpr hτ
     have hm₁ := hmove _ hm₀
@@ -483,7 +483,7 @@ theorem evalOp_instantiateWithSymbols_layout
           (hcompat i hi)
         have hc₁ := instantiateValueWithSymbols_compat ν σ η hη hD hσ hwv
         have hc₂ := ((hPs ⟨i, by omega⟩).2.1.compatV hD (hPs ⟨i, by omega⟩).2.2.2
-          (instantiateValueWithSymbols_wellFormed ν σ η hη hσ hD hwv)).symm
+          (instantiateValueWithSymbols_wellFormed ν σ η hη hσ hwv)).symm
         exact hc₀.trans (hc₁.trans hc₂)
       have hf' : T_d.fieldTypes n ((αs.map σ.applyLft).map some) (τargs.map (BC.Value.subst σ)) =
           τf.map (BC.Value.subst σ) := by

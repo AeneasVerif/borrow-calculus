@@ -424,7 +424,7 @@ private theorem LftVarConstraint.openFree_substConstraints_prepend {T_d : TypeDe
     arguments and the type arguments. -/
 private theorem fnPtr_substDecl_setup {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx} {n : Nat}
-    (hΓ : SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ) (X : Finset Lifetime) :
+    (_hΓ : SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ) (X : Finset Lifetime) :
     ∃ γs : List Lifetime, Fresh n γs (Γ.lifetimes ∪ X) ∧ (∀ γ ∈ γs, γ ∉ Γ.live) ∧
       (∀ γ ∈ γs, some γ ∉ αs) ∧ (∀ γ ∈ γs, ∀ v ∈ ρs, γ ∉ v.allLifetimes) := by
   obtain ⟨γs, hγ⟩ := Fresh.exists (Γ.lifetimes ∪ X ∪ (αs.filterMap id).toFinset ∪
