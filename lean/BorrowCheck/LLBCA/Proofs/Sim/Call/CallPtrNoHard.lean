@@ -34,10 +34,15 @@ theorem Value.noHard_of_callable_bound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LL
   induction hsize : sizeOf v using Nat.strong_induction_on
     generalizing v Α Α' allowDead T with
   | h n ih =>
-    /- Port gap of the open-binders port (the statement does not depend on E9), used only by
-       the pointer-call simulation (`CallPtr.lean`, B18, blocked by counterexample E9) and
-       not reachable from the top-level simulation theorems; not ported (old proof:
-       `git show a13f833e~1:lean/BorrowCheck/LLBCA/Proofs/Sim/Call/CallPtrNoHard.lean`). -/
+    /- PN-TODO(B18-S4): port gap of the open-binders port (old proof:
+       `git show a13f833e~1:lean/BorrowCheck/LLBCA/Proofs/Sim/Call/CallPtrNoHard.lean`). Not used
+       at present: in the ghost design (`CallPtr.lean`, `callPtr_ghost_call`), the output of the
+       call is below the visible output only in `kill(Γ₀, {γ}) = Γ`, not in BC at
+       `Γ.freshBelow γ`, and it may hold the ghost `γ` (collapsed type arguments, the instance
+       `lγ`), so the endability of the result (the inline PN-TODO(B18-S4) of
+       `callPtr_ghost_call`) needs a variant of this statement: no hard head at `γ` outside the
+       parts typed at `γ`, which are endable. Whether this statement is kept, restated, or
+       removed is an owner decision (it is an internal B18 lemma). -/
     sorry
 
 end BorrowCheck.LLBCA.Call
