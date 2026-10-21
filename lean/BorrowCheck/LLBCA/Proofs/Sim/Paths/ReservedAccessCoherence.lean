@@ -253,12 +253,12 @@ theorem Env.WellFormedAndLive.accessCoherent
 
 /-! ### Access coherence along `⊢_G ≤ˢ` -/
 
-/-- `BC.AccessCoherent` along the mixed shared subtyping `⊢_G ≤ˢ`: no mixed shared view of
+/-- `BC.AccessCoherent` along the mixed shared subtyping `⊢_G^ε ≤ˢ`: no mixed shared view of
     the source accesses a live reserved loan with an empty future. -/
 def AccessCoherentMixed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (G : Finset BC.Lifetime)
-    (source : BC.Value) : Prop :=
+    (source : BC.Value) (ε : Polarity := .circ) : Prop :=
   ∀ {σ : BC.Value} {P : BC.Projs} {Pi : BC.PathElems} {α : BC.Lifetime} {p c f : BC.Value},
-    σ.AllValidLifetimes Γ.toLftCtx → SharedSubtypeMixed D Δ Γ G .circ source σ →
+    σ.AllValidLifetimes Γ.toLftCtx → SharedSubtypeMixed D Δ Γ G ε source σ →
     BC.Access Γ.toLftCtx σ P .immut (.resLoan (some α) p c none f) Pi →
     BC.LftLive Γ.toLftCtx α → False
 
@@ -269,9 +269,9 @@ theorem AccessCoherentMixed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   exact h hl (.of_bc hview) ha hα
 
 theorem AccessCoherentMixed.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {source target : BC.Value}
-    (h : AccessCoherentMixed D Δ Γ G source) (hs : SharedSubtypeMixed D Δ Γ G .circ source target) :
-    AccessCoherentMixed D Δ Γ G target := by
+    {G : Finset BC.Lifetime} {ε : Polarity} {source target : BC.Value}
+    (h : AccessCoherentMixed D Δ Γ G source ε) (hs : SharedSubtypeMixed D Δ Γ G ε source target) :
+    AccessCoherentMixed D Δ Γ G target ε := by
   intro σ P Pi α p c f hl hview ha hα
   exact h hl (.transRule hs hview) ha hα
 
@@ -282,6 +282,10 @@ def AccessCoherentPm (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source : BC
     σ.AllValidLifetimes Γ.toLftCtx → SharedSubtypeGhostPol D Δ Γ (.pm Γ) source σ →
     BC.Access Γ.toLftCtx σ P .immut (.resLoan (some α) p c none f) Pi →
     BC.LftLive Γ.toLftCtx α → False
+
+theorem AccessCoherentPm.toMixed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {source : BC.Value} (h : AccessCoherentPm D Δ Γ source) :
+    AccessCoherentMixed D Δ Γ Γ.ghosts source (.pm Γ) := h
 
 theorem AccessCoherentPm.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source : BC.Value} (h : AccessCoherentPm D Δ Γ source) :
@@ -305,25 +309,27 @@ theorem AccessCoherentPm.resLoan_empty_observer_var
   BC.AccessCoherent.resLoan_empty_observer_var h.toBC hl hlc
 
 theorem AccessCoherentMixed.resLoan_empty_observer_var
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
     {α : Option BC.LftVar} {p c f : BC.Value}
-    (h : AccessCoherentMixed D Δ Γ G (.resLoan α p c none f))
+    (h : AccessCoherentMixed D Δ Γ G (.resLoan α p c none f) ε)
     (hl : (BC.Value.resLoan α p c none f).AllValidLifetimes Γ.toLftCtx)
-    (hlc : BC.LftVar.ClosedIn [] α) : α = none :=
-  BC.AccessCoherent.resLoan_empty_observer_var h.toBC hl hlc
+    (hlc : BC.LftVar.ClosedIn [] α) (hεp : ∀ Γ_b, ε ≠ .pos Γ_b := by intro _ h; nomatch h) :
+    α = none :=
+  BC.AccessCoherent.resLoan_empty_observer_var
+    (fun hl' hview ha hα => h hl' (.of_bc_le_pol hεp hview (BC.Ctx.Le.refl _)) ha hα) hl hlc
 
 theorem AccessCoherentMixed.box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {c : BC.Value}
-    (h : AccessCoherentMixed D Δ Γ G (.box c)) : AccessCoherentMixed D Δ Γ G c := by
+    {G : Finset BC.Lifetime} {ε : Polarity} {c : BC.Value}
+    (h : AccessCoherentMixed D Δ Γ G (.box c) ε) : AccessCoherentMixed D Δ Γ G c ε := by
   intro σ P Pi α p c' f hl hs ha hα
   exact h (σ := .box σ) (BC.Value.AllValidLifetimes.ofUnfoldStep hl) (.box rfl rfl hs)
     (.derefBox rfl rfl rfl ha) hα
 
 theorem AccessCoherentMixed.mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {a : BC.Lifetime} {p c : BC.Value}
-    (h : AccessCoherentMixed D Δ Γ G (.mutBorrow (some a) p c))
+    {G : Finset BC.Lifetime} {ε : Polarity} {a : BC.Lifetime} {p c : BC.Value}
+    (h : AccessCoherentMixed D Δ Γ G (.mutBorrow (some a) p c) ε)
     (hl : (BC.Value.mutBorrow (some a) p c).AllValidLifetimes Γ.toLftCtx) :
-    AccessCoherentMixed D Δ Γ G c := by
+    AccessCoherentMixed D Δ Γ G c ε := by
   intro σ P Pi α p' c' f hlσ hs ha hα
   exact h (σ := .mutBorrow (some a) p σ)
     (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hlσ⟩)
@@ -331,10 +337,10 @@ theorem AccessCoherentMixed.mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     (.derefMutBorrow rfl rfl rfl (.inr (.inl rfl)) ha) hα
 
 theorem AccessCoherentMixed.shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {a : BC.Lifetime} {c : BC.Value}
-    (h : AccessCoherentMixed D Δ Γ G (.shrBorrow (some a) c))
+    {G : Finset BC.Lifetime} {ε : Polarity} {a : BC.Lifetime} {c : BC.Value}
+    (h : AccessCoherentMixed D Δ Γ G (.shrBorrow (some a) c) ε)
     (hl : (BC.Value.shrBorrow (some a) c).AllValidLifetimes Γ.toLftCtx) :
-    AccessCoherentMixed D Δ Γ G c := by
+    AccessCoherentMixed D Δ Γ G c ε := by
   intro σ P Pi α p c' f hlσ hs ha hα
   exact h (σ := .shrBorrow (some a) σ)
     (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hlσ⟩)
@@ -342,10 +348,10 @@ theorem AccessCoherentMixed.shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     (.derefSharedBorrow rfl rfl rfl (.inl rfl) ha) hα
 
 theorem AccessCoherentMixed.resLoan_current {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {a : BC.Lifetime} {β : Option BC.Lifetime} {p c f : BC.Value}
-    (h : AccessCoherentMixed D Δ Γ G (.resLoan (some a) p c ↑β f))
+    {G : Finset BC.Lifetime} {ε : Polarity} {a : BC.Lifetime} {β : Option BC.Lifetime} {p c f : BC.Value}
+    (h : AccessCoherentMixed D Δ Γ G (.resLoan (some a) p c ↑β f) ε)
     (hl : (BC.Value.resLoan (some a) p c ↑β f).AllValidLifetimes Γ.toLftCtx) :
-    AccessCoherentMixed D Δ Γ G c := by
+    AccessCoherentMixed D Δ Γ G c ε := by
   intro σ P Pi α p' c' f' hlσ hs ha hα
   exact h (σ := .resLoan (some a) p σ ↑β f)
     (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1,
@@ -379,10 +385,10 @@ private theorem coherent_shared_setM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     exact .refl rfl
 
 theorem AccessCoherentMixed.tuple_field {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {vs : List BC.Value} {i : Nat} (hi : i < vs.length)
-    (h : AccessCoherentMixed D Δ Γ G (.tuple vs))
+    {G : Finset BC.Lifetime} {ε : Polarity} {vs : List BC.Value} {i : Nat} (hi : i < vs.length)
+    (h : AccessCoherentMixed D Δ Γ G (.tuple vs) ε)
     (hl : BC.Values.AllValidLifetimes Γ.toLftCtx vs) :
-    AccessCoherentMixed D Δ Γ G vs[i] := by
+    AccessCoherentMixed D Δ Γ G vs[i] ε := by
   intro σ P Pi α p c f hlσ hs ha hα
   exact h (σ := .tuple (vs.set i σ))
     (BC.Value.AllValidLifetimes.ofUnfoldStep (coherent_live_setM hl hlσ i))
@@ -391,10 +397,10 @@ theorem AccessCoherentMixed.tuple_field {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     (.fieldTuple (i := i) rfl (by simp [hi]) rfl rfl ha) hα
 
 theorem AccessCoherentMixed.cons_field {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {T : String} {n : Nat} {args vs : List BC.Value} {i : Nat}
-    (hi : i < vs.length) (h : AccessCoherentMixed D Δ Γ G (.cons T n args vs))
+    {G : Finset BC.Lifetime} {ε : Polarity} {T : String} {n : Nat} {args vs : List BC.Value} {i : Nat}
+    (hi : i < vs.length) (h : AccessCoherentMixed D Δ Γ G (.cons T n args vs) ε)
     (hl : BC.Values.AllValidLifetimes Γ.toLftCtx vs) :
-    AccessCoherentMixed D Δ Γ G vs[i] := by
+    AccessCoherentMixed D Δ Γ G vs[i] ε := by
   intro σ P Pi α p c f hlσ hs ha hα
   exact h (σ := .cons T n args (vs.set i σ))
     (BC.Value.AllValidLifetimes.ofUnfoldStep (coherent_live_setM hl hlσ i))

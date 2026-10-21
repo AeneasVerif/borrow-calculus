@@ -92,82 +92,83 @@ namespace BorrowCheck.LLBCA
 
 /-- `BC.SharedSubtype.coherent_cons_viewRec` along `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.coherent_cons_viewRec
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {source : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {source : BC.Value}
     {T : String} {n : Nat} {args fields : List BC.Value}
     (hD : D.WellFormed) (hw : source.WellFormedL D Δ.toBC) (hcl : source.Closed)
-    (hl : source.AllValidLifetimes Γ.toLftCtx) (hco : AccessCoherentMixed D Δ Γ G source)
+    (hl : source.AllValidLifetimes Γ.toLftCtx) (hco : AccessCoherentMixed D Δ Γ G source ε)
     (htl : (BC.Value.cons T n args fields).AllValidLifetimes Γ.toLftCtx)
-    (hs : SharedSubtypeMixed D Δ Γ G .circ source (.cons T n args fields)) :
+    (hs : SharedSubtypeMixed D Δ Γ G ε source (.cons T n args fields))
+    (hεp : ∀ Γ_b, ε ≠ .pos Γ_b := by intro _ h; nomatch h) :
     ∃ sourceArgs sourceFields,
-      SharedSubtypeMixed D Δ Γ G .circ source (.cons T n sourceArgs sourceFields) ∧
-      SharedSubtypeMixed D Δ Γ G .circ (.cons T n sourceArgs sourceFields) source ∧
+      SharedSubtypeMixed D Δ Γ G ε source (.cons T n sourceArgs sourceFields) ∧
+      SharedSubtypeMixed D Δ Γ G ε (.cons T n sourceArgs sourceFields) source ∧
       (BC.Value.cons T n sourceArgs sourceFields).AllValidLifetimes Γ.toLftCtx := by
   classical
   by_cases hm : ∃ α c, source = .mutLoan α c
   · obtain ⟨α, c, rfl⟩ := hm
-    have hd := hs.constructor_mutLoan_dead rfl htl trivial
+    have hd := hs.pkill.constructor_mutLoan_dead rfl htl trivial
     obtain ⟨a, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hcl.1
     rw [BC.LftVar.toFree?_monadLift] at hd
-    have hi : SharedSubtypeMixed D Δ Γ G .circ c
+    have hi : SharedSubtypeMixed D Δ Γ G ε c
         (.mutLoan (a >>= fun x => pure (BC.LftVar.free x)) c) :=
       .mutLoanRight rfl rfl (.refl rfl)
-    have he : SharedSubtypeMixed D Δ Γ G .circ
+    have he : SharedSubtypeMixed D Δ Γ G ε
         (.mutLoan (a >>= fun x => pure (BC.LftVar.free x)) c) c :=
       .mutLoanDeadLeft rfl rfl hd (.refl rfl)
     obtain ⟨as, fs, hf, hb, hl⟩ := coherent_cons_viewRec hD
       (BC.Value.WellFormedL.mutLoan_iff.mp hw) hcl.2 hl.unfoldStep.2 (hco.mono he) htl
-      (.transRule hi hs)
+      (.transRule hi hs) hεp
     exact ⟨as, fs, .transRule he hf, .transRule hb hi, hl⟩
   by_cases hsl : ∃ α c, source = .shrLoan α c
   · obtain ⟨α, c, rfl⟩ := hsl
     obtain ⟨a, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hcl.1
-    have hi : SharedSubtypeMixed D Δ Γ G .circ c
+    have hi : SharedSubtypeMixed D Δ Γ G ε c
         (.shrLoan (a >>= fun x => pure (BC.LftVar.free x)) c) :=
       .shrLoanRight rfl rfl (.refl rfl)
-    have he : SharedSubtypeMixed D Δ Γ G .circ
+    have he : SharedSubtypeMixed D Δ Γ G ε
         (.shrLoan (a >>= fun x => pure (BC.LftVar.free x)) c) c :=
       .shrLoanLeft rfl rfl (.refl rfl)
     obtain ⟨as, fs, hf, hb, hl⟩ := coherent_cons_viewRec hD
       (BC.Value.WellFormedL.shrLoan_iff.mp hw) hcl.2 hl.unfoldStep.2 (hco.mono he) htl
-      (.transRule hi hs)
+      (.transRule hi hs) hεp
     exact ⟨as, fs, .transRule he hf, .transRule hb hi, hl⟩
   by_cases hrl : ∃ α p c β f, source = .resLoan α p c β f
   · obtain ⟨α, p, c, β, f, rfl⟩ := hrl
-    have hd := hs.constructor_resLoan_dead rfl htl trivial
+    have hd := hs.pkill.constructor_resLoan_dead rfl htl trivial
     obtain ⟨b, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hcl.2.2.2.1
     cases b with
     | some b => exact (BC.LftLiveOptV.not_dead_toFree hl.unfoldStep.2.1 (by simp) hd).elim
     | none =>
         have hh := BC.Value.WellFormedL.resLoan_iff.mp hw
-        obtain rfl := hco.resLoan_empty_observer_var hl hcl.1
-        have he : SharedSubtypeMixed D Δ Γ G .circ (.resLoan none p c none f) f :=
-          .of_bc ((BC.InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
-            (.refl rfl)).toSharedRec hw)
-        have hi : SharedSubtypeMixed D Δ Γ G .circ f (.resLoan none p c none f) :=
+        obtain rfl := hco.resLoan_empty_observer_var hl hcl.1 hεp
+        have he : SharedSubtypeMixed D Δ Γ G ε (.resLoan none p c none f) f :=
+          .of_bc_le_pol hεp ((BC.InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
+            (.refl rfl)).toSharedRec hw) (BC.Ctx.Le.refl _)
+        have hi : SharedSubtypeMixed D Δ Γ G ε f (.resLoan none p c none f) :=
           .transRule (.mutLoanRight (α := none) rfl rfl (.refl rfl))
             (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1
               (hh.1.symm.trans hh.2.1))
         obtain ⟨as, fs, hf, hb, hl⟩ := coherent_cons_viewRec hD hh.2.2.2.2 hcl.2.2.2.2
-          hl.unfoldStep.2.2.2.2 (hco.mono he) htl (.transRule hi hs)
+          hl.unfoldStep.2.2.2.2 (hco.mono he) htl (.transRule hi hs) hεp
         exact ⟨as, fs, .transRule he hf, .transRule hb hi, hl⟩
-  rcases hs.toKill.cons_source_head (by simpa only [not_exists] using hm)
+  rcases hs.pkill.toKill.cons_source_head (by simpa only [not_exists] using hm)
     (by simpa only [not_exists] using hsl) with hadt | hcons | hreserved
   · obtain ⟨U, as, ts, rfl⟩ := hadt
     obtain ⟨as, rfl⟩ := BC.LftVar.exists_map_ofOpt_of_closed hcl.1
-    obtain ⟨rfl, Td, hT, hone, rfl, -, -⟩ := hs.toKill.folded_cons_components hD hw hcl
+    obtain ⟨rfl, Td, hT, hone, rfl, -, -⟩ := hs.pkill.toKill.folded_cons_components hD hw hcl
     have hlen : as.length = Td.lifetimes.length := by
       obtain ⟨⟨Td', hd, hα, hτ⟩, hts⟩ := BC.Value.WellFormedL.adt_iff.mp hw
       cases hT.unique hd
       simpa only [List.length_map] using hα.symm
-    have forward : SharedSubtypeMixed D Δ Γ G .circ (.adt U (as.map BC.LftVar.ofOpt) ts)
+    have forward : SharedSubtypeMixed D Δ Γ G ε (.adt U (as.map BC.LftVar.ofOpt) ts)
         (.cons U 0 ts (Td.fieldTypes 0 as ts)) :=
       .adtStruct rfl rfl hT hlen hone rfl (fun _ _ => .refl rfl) rfl rfl (fun _ _ => .refl rfl)
     obtain ⟨backward, -, hvalid⟩ :=
       (BC.SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
         (Γ := Γ.toLftCtx) (c := 0) hD hT (by omega) hw hcl
-    exact ⟨ts, _, forward, .of_bc backward, hvalid Γ.toLftCtx hl⟩
+    exact ⟨ts, _, forward, .of_bc_le_pol hεp backward (BC.Ctx.Le.refl _), hvalid Γ.toLftCtx hl⟩
   · obtain ⟨U, k, ts, fs, rfl⟩ := hcons
-    obtain ⟨rfl, rfl, -, -⟩ := hs.cons_components hD hw hcl
+    obtain ⟨rfl, rfl, -, -⟩ := hs.pkill.cons_components hD hw hcl
     exact ⟨ts, fs, .refl rfl, .refl rfl, hl⟩
   · exact (hrl hreserved).elim
 termination_by sizeOf source
