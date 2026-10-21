@@ -14,6 +14,7 @@ public import BorrowCheck.LLBCA.Proofs.Ghost.MixedTransFreeCost
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedAdtFields
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedAdtFieldsPm
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedSnapErase
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedSnapErasePol
 public import BorrowCheck.BC.Proofs.SnapErase
 public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.LLBCA.Typing
@@ -1969,6 +1970,18 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     | adt he | cons he | struct he | bot he | symbolic he | ifThenElse he
                     | fnPtr he =>
                     cases he
+              have hgivePm : SubtypeGhostPol D Δ Γ (.pm Γ) ∅ e p := by
+                cases hforget with
+                | mutBorrow he hs _ =>
+                    injection he with h1 h2 h3
+                    subst_free
+                    rw [LLBCA.LftCtx.kill_none] at hs
+                    exact hs
+                | lit he | var he | tuple he | box he | shrBorrow he
+                    | mutLoan he | shrLoan he | resBorrow he | resLoan he
+                    | adt he | cons he | struct he | bot he | symbolic he | ifThenElse he
+                    | fnPtr he =>
+                    cases he
               apply Value.toBC_cases hto
               case fnPtr =>
                   intro _ _ _ _ hv he
@@ -2005,13 +2018,13 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                      transport `current` there; this consumes the pending reservation,
                      so the outer measure decreases however large `e₀` is. -/
                   have hcc : current.toBC.Closed := (hwf.2.2.2.1.weak hD).toBC_closed
-                  obtain ⟨e₀, hce₀, he₀e, hvalid₀⟩ := SubtypeMixed.guidedEraseRecPm (Γ_b := Γ) hD hwc hcc hcs
+                  obtain ⟨e₀, hce₀, he₀e, hvalid₀⟩ :=
+                    SubtypeMixed.guidedEraseRecPol (BC.PullPol.pm Γ) hD hwc hcc hcs
                   have hwe₀ : BC.Value.WellFormedL D Δ.toBC e₀ :=
                     (hce₀.pkill.wellFormedL_iff hD hcc).mp hwc
                   have hce₀c : e₀.Closed := (hce₀.pkill.closed_iff hD).mp hcc
-                  have he₀p : SubtypeGhost D Δ Γ ∅ e₀ p := SubtypeMixed.transRule he₀e hcurrent.1
                   have hfe₀ : ForgettableGhost D Δ Γ ∅ true e₀ :=
-                    ForgettableMixed.of_subtype hD hwe₀ hce₀c he₀e hcurrent.2
+                    ForgettableMixed.of_subtype hD hwe₀ hce₀c he₀e.pkill hcurrent.2
                   have hΛc : current.loanSet ⊆ insert ℓ Λ := by
                     intro l hl
                     exact Finset.mem_insert_of_mem (hΛ (by
@@ -2038,18 +2051,9 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     .resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl)
                       hs ⟨[], by simp⟩ hwf.2.2.2.2.2.2.1
                       (fun _ => .empty) (fun _ => hfc)
-                      /- PN-TODO(RC-12-tlsb): the `¬res'` typing `current' ≤ p` at `±` needs
-                         `e₀ ≤ p` at `±` (`SubtypeMixed.guidedEraseRecPm` gives `e₀ ≤ e` at `∘`
-                         only). Porting the erasure pullback to `±` does not give it: the
-                         guided erasure at `±` is false in general (reports/pD2-log.md, F1):
-                         below `SubtypeMixed-MutableLoan-Right` the erasure of the source must
-                         stay forgettable at `±`, and unfolding an ADT forgettable by
-                         `ForgettableMixed-Adt` (forget-marked arguments read at `±`) can
-                         expose a field whose declared give-back compares a function pointer
-                         over the argument, forgettable only at `+`. Needs either a valid
-                         interpolant `current ≤_F e₀ ≤_∅ p` at `±` that is not an erasure, or
-                         an owner decision on `ForgettableMixed-Adt` at `ε ≠ ∘`. -/
-                      (fun _ => sorry) (by simp)
+                      (fun _ => by
+                        simp only [HasTypeGhostPol, HasTypeMixed, he']
+                        exact he₀e.transRule hgivePm) (by simp)
                   have hl : (Value.resLoan false ℓ α₀ none p current' true β₀ b f₀
                       ts).AllValidLifetimesH Γ' Γh :=
                     ⟨hvalid.1, trivial, hvalid.2.2.1, hvalid.2.2.2.1, hl', hvalid.2.2.2.2.2⟩

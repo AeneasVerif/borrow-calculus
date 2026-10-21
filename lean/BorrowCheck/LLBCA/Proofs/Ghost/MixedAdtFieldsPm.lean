@@ -901,7 +901,7 @@ def SubstDeclPolStmt (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.LftCtx)
     SubtypeMixedV D Δ Γ G ε p (τ.substDecl T_d (αs.map LftVar.ofOpt) τs)
       (τ.substDecl T_d (αs'.map LftVar.ofOpt) τs')
 
-private theorem WfVariance.substDeclPol_nodes {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
+theorem WfVariance.substDeclPol_nodes {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
     {ε : LLBCA.Polarity} (hεpos : ∀ Γ_b, ε ≠ .pos Γ_b) {T_d : TypeDecl}
     (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup) :
     ∀ (N : Nat) (τ : Value), τ.nodes < N →
