@@ -602,6 +602,134 @@ theorem SharedSubtypeVT.pending_current
   | activatedResBorrowSkip hv | fnPtr hv => cases hv
   | mutLoanRight ht | shrLoanRight ht => cases ht
 
+/-- The value-level pullback of a source-constructor refinement `base → target`: every
+    value read in `Ω` whose shared views are `initial ⊑_Gb base` and `target` has a shared
+    view refining `initial` and bounding `target`. Unlike `BC.SourceConstructorRefines.Pullback`,
+    the two views keep their common origin, the value itself, so the function pointers it
+    holds are compared through their own pins (R5). -/
+def SourceConstructorPullbackVT (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Ω : Env)
+    (Gb : Finset Lifetime) (base target : BC.Value) : Prop :=
+  ∀ {pre : Path} {v : Value} {initial : BC.Value}, EnvRead Ω pre v →
+    initial.WellFormedV D Δ.toBC → initial.AllValidLifetimes Γ →
+    base.AllValidLifetimes Γ → base.Closed →
+    SharedSubtypeMixed D Δ Γ Gb .circ initial base →
+    SharedSubtypeVT D Δ Γ v initial → SharedSubtypeVT D Δ Γ v target →
+    ∃ ζ, BC.SourceConstructorRefines D Γ initial ζ ∧
+      SharedSubtypeVT D Δ Γ v ζ ∧ SharedSubtypeMixed D Δ Γ Gb .circ ζ target
+
+/-- Without function-pointer values, the shared core of the value is a common all-valid
+    `⊢_ghost` lower bound of both views, and the type-level pullback applies to it. -/
+private theorem pullbackVT_noFnPtr
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Gb : Finset Lifetime} {Ω : Env}
+    {pre : Path} {v : Value} {initial base target : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hG : Gb ⊆ Γ.ghosts)
+    (hctor : BC.SourceConstructorRefines D Γ base target)
+    (hr : EnvRead Ω pre v) (hn : v.NoFnPtr)
+    (hw : initial.WellFormedV D Δ.toBC) (hli : initial.AllValidLifetimes Γ)
+    (hlb : base.AllValidLifetimes Γ) (hbc : base.Closed)
+    (hbase : SharedSubtypeMixed D Δ Γ Gb .circ initial base)
+    (hold : SharedSubtypeVT D Δ Γ v initial) (hnew : SharedSubtypeVT D Δ Γ v target) :
+    ∃ ζ, BC.SourceConstructorRefines D Γ initial ζ ∧
+      SharedSubtypeVT D Δ Γ v ζ ∧ SharedSubtypeMixed D Δ Γ Gb .circ ζ target := by
+  have hD := hwf.declsWf
+  have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
+  have hσ := v.sharedCore_shared D Δ Γ hvw
+  have hicl : initial.Closed := SharedSubtypeVTP.closed hD hvw hold
+  obtain ⟨ζ, hc, hs, ht⟩ := hctor.pullback hD hG hw hicl hli hlb hbc
+    (Value.sharedCore_allLive (hwf.allLive_of_envRead hr)) (hwf.accessCoherentGhost hacyc hr hσ)
+    hbase (hold.toSharedCore_le_of_noFnPtr hD hvw hn (.refl _) (.refl _))
+    (hnew.toSharedCore_le_of_noFnPtr hD hvw hn (.refl _) (.refl _))
+  exact ⟨ζ, hc, hσ.transGhost hD hvw hs, ht⟩
+
+private theorem pullbackVT_legacy
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Gb : Finset Lifetime} {Ω : Env}
+    {base target : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hG : Gb ⊆ Γ.ghosts)
+    (h : BC.ConstructorRefines D base target) :
+    SourceConstructorPullbackVT D Δ Γ Ω Gb base target := by
+  intro pre v initial hr hw hli hlb hbc hbase hold hnew
+  obtain ⟨ζ, hc, hv, ht⟩ :=
+    SharedSubtypeVT.constructor_pullback hwf hr hG hw hli hlb hbc hbase h hold hnew
+  exact ⟨ζ, .legacy hc, hv, ht⟩
+
+private theorem pullbackVT_trans
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Gb : Finset Lifetime} {Ω : Env}
+    {base middle target : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (h₀ : BC.SourceConstructorRefines D Γ base middle)
+    (h₁ : BC.SourceConstructorRefines D Γ middle target)
+    (ih₀ : SourceConstructorPullbackVT D Δ Γ Ω Gb base middle)
+    (ih₁ : SourceConstructorPullbackVT D Δ Γ Ω Gb middle target) :
+    SourceConstructorPullbackVT D Δ Γ Ω Gb base target := by
+  intro pre v initial hr hw hli hlb hbc hbase hold hnew
+  have hD := hwf.declsWf
+  have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
+  have hwb : base.WellFormedV D Δ.toBC := ⟨hbc, (hbase.wellFormedL_iff hD).mp hw.toL⟩
+  have hwm := h₀.wellFormedV hD hwb
+  have hlm := (h₀.initial_supportRec hD hwb).1 Γ.toLftCtx hlb
+  obtain ⟨ζ₀, hc₀, hs₀, ht₀⟩ := ih₀ hr hw hli hlb hbc hbase hold
+    (SharedSubtypeVTP.trans hD hvw hnew (h₁.sharedSubtypeRec hD hwm))
+  have hw₀ := hc₀.wellFormedV hD hw
+  have hl₀ := (hc₀.initial_supportRec hD hw).1 Γ.toLftCtx hli
+  obtain ⟨ζ₁, hc₁, hs₁, ht₁⟩ := ih₁ hr hw₀ hl₀ hlm hwm.1 ht₀ hs₀ hnew
+  exact ⟨ζ₁, .trans hc₀ hc₁, hs₁, ht₁⟩
+
+private theorem pullbackVT_mutLoan
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Gb : Finset Lifetime} {Ω : Env}
+    {old new : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (ih : SourceConstructorPullbackVT D Δ Γ Ω Gb old new) :
+    SourceConstructorPullbackVT D Δ Γ Ω Gb (.mutLoan none old) (.mutLoan none new) := by
+  intro pre v initial hr hw hli hlb hbc hbase hold hnew
+  have hD := hwf.declsWf
+  have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
+  obtain ⟨ζ, hc, hv, ht⟩ := ih hr hw hli hlb.unfoldStep.2 hbc.2
+    (.transRule hbase (.mutLoanDeadLeft (α := none) rfl rfl .empty (.refl rfl))) hold
+    (SharedSubtypeVTP.trans hD hvw hnew
+      (BC.SharedSubtype.mutLoanDeadLeft (α := none) rfl rfl (.empty) (.refl rfl)))
+  exact ⟨ζ, hc, hv, .mutLoanRight (α := none) rfl rfl
+    (by rw [LLBCA.LftCtx.kill_none]; exact ht)⟩
+
+private theorem pullbackVT_shrLoan
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Gb : Finset Lifetime} {Ω : Env}
+    {a : Option BC.LftVar} {old new : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (ih : SourceConstructorPullbackVT D Δ Γ Ω Gb old new) :
+    SourceConstructorPullbackVT D Δ Γ Ω Gb (.shrLoan a old) (.shrLoan a new) := by
+  intro pre v initial hr hw hli hlb hbc hbase hold hnew
+  have hD := hwf.declsWf
+  have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
+  obtain ⟨a₀, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hbc.1
+  obtain ⟨ζ, hc, hv, ht⟩ := ih hr hw hli hlb.unfoldStep.2 hbc.2
+    (.transRule hbase (.shrLoanLeft rfl rfl (.refl rfl))) hold
+    (SharedSubtypeVTP.trans hD hvw hnew (BC.SharedSubtype.shrLoanLeft rfl rfl (.refl rfl)))
+  exact ⟨ζ, hc, hv, .shrLoanRight rfl rfl ht⟩
+
+private theorem pullbackVT_resLoanFuture
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Gb : Finset Lifetime} {Ω : Env}
+    {a : Option BC.LftVar} {p c old new : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hG : Gb ⊆ Γ.ghosts)
+    (h : BC.SourceConstructorRefines D Γ old new)
+    (ih : SourceConstructorPullbackVT D Δ Γ Ω Gb old new) :
+    SourceConstructorPullbackVT D Δ Γ Ω Gb (.resLoan a p c none old) (.resLoan a p c none new) := by
+  intro pre v initial hr hw hli hlb hbc hbase hold hnew
+  have hD := hwf.declsWf
+  have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
+  have hcb : AccessCoherentMixed D Δ Γ Γ.ghosts (.resLoan a p c none old) :=
+    AccessCoherentMixed.mono (hwf.accessCoherentGhost hacyc hr hold)
+      (hbase.mono (BC.Ctx.Le.refl _) (BC.Ctx.Le.killSet_subset _ hG))
+  obtain rfl := hcb.resLoan_empty_observer_var hlb hbc.1
+  have hwb : (BC.Value.resLoan none p c none old).WellFormedV D Δ.toBC :=
+    ⟨hbc, (hbase.wellFormedL_iff hD).mp hw.toL⟩
+  have hwt := (h.resLoanFuture (a := none) (p := p) (c := c)).wellFormedV hD hwb
+  obtain ⟨ζ, hc, hv, ht⟩ := ih hr hw hli hlb.unfoldStep.2.2.2.2 hbc.2.2.2.2
+    (.transRule hbase (.of_bc ((BC.InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
+      (.refl rfl)).toSharedRec hwb.2))) hold
+    (SharedSubtypeVTP.trans hD hvw hnew ((BC.InitialLoanPath.resLoan (α := none) (β := none) rfl
+      .empty (.refl rfl)).toSharedRec hwt.2))
+  have hh := BC.Value.WellFormedV.resLoan_iff.mp hwt
+  exact ⟨ζ, hc, hv, .transRule
+    (.mutLoanRight (α := none) rfl rfl (by rw [LLBCA.LftCtx.kill_none]; exact ht))
+    (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))⟩
+
 /-- The LLBCα pullback of a source-constructor refinement `base → target`:
     every value having shared views `initial ⊑ base` and `target` has a shared
     view refining `initial` and bounding `target`. Without function-pointer values, the shared
