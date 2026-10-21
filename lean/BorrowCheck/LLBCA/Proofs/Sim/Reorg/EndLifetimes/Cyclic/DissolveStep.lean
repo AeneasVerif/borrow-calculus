@@ -302,7 +302,8 @@ theorem Env.ReorgInvariant.end_cyclicResBorrow_disjoint_checked {Δ : TyVarCtx}
     (hfuture : SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ f_b f_l)
     (hdisj : Path.Disjoint π_l π_b)
     (hdead : BC.LftDead (Γ.killSet Alpha) (some β₀))
-    (hreturn : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ (latestFuture p ts_b) f_b) :
+    (hreturn : SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅
+      (latestFuture p ts_b) f_b) :
     ∃ Ω',
       ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
@@ -315,12 +316,10 @@ theorem Env.ReorgInvariant.end_cyclicResBorrow_disjoint_checked {Δ : TyVarCtx}
         (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
       (fun hβ₀ => absurd hβ₀ hdead.not_live)
   have htyped : HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ out f_l := by
-    have hwout := Env.wellFormed_read_at hinv₁.wellFormed.bindingsWf
-      (hborrow₁.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
     unfold HasTypeGhostPol HasTypeMixed
     rw [hto]
-    -- PN-TODO(E-1): the returned value is given back to `f_b` (give-back link at `±`).
-    exact .transRule (SubtypeMixed.giveBackLink hwout hto hreturn) hfuture
+    -- the readiness `±` link of the return, then the pair's `±` future link
+    exact .transRule hreturn hfuture
   have hfutureAny : ∀ {π : Path} {vis' : Bool} {α_l : Lifetime}
       {f : BC.Value} {ts : List BC.Value},
       EnvRead Ω₁ π (.mutLoan vis' ℓ β₀ α_l f ts) →

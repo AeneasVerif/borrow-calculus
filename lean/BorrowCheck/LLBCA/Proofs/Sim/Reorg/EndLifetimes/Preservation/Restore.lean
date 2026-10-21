@@ -369,7 +369,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
     (hfuture : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
-      HasTypeGhost D Δ (Γ.killSet Alpha) ∅ v_c τ_f) :
+      HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v_c τ_f) :
     ∃ π_l vis α_l τ_f τs,
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) ∧
       (Path.Disjoint π_l π_b ∨
@@ -384,7 +384,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
     EnvRead.mutLoan_disjoint_or_inside hloan hborrow
   have hfixed : α_l₀ = α₀ := hrel.1
   subst α_l₀
-  have hcurrent : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ v_c.toBC τ_f :=
+  have hcurrent : SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v_c.toBC τ_f :=
     hfuture hloan
   have hwfLoan :=
     Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
@@ -395,8 +395,8 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
   have hseq :
       subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l)
         v_c.toBC (τ_f :: τs) :=
-    -- PN-TODO(E-1): the give-back link `v_c ≤^± τ_f` (spec § 4.3 E-1, PS-7).
-    ⟨SubtypeMixed.giveBackLinkAt hvalueWf rfl hcurrent, hwfLoan.2.2.1⟩
+    -- the give-back link `v_c ≤^± τ_f` (spec § 4.3 E-1, PS-7): the readiness `±` link
+    ⟨hcurrent.retarget_alpha_pm (fun _ hβ => absurd hβ (by simp)), hwfLoan.2.2.1⟩
   have hvalueValid :=
     (hinv.allValid.read hborrow).2.2.2.2
   have hroot :=
@@ -437,7 +437,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
     (hfuture : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
-      HasTypeGhost D Δ (Γ.killSet Alpha) ∅ v_c τ_f) :
+      HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v_c τ_f) :
     ∃ π_l vis α_l τ_f τs,
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) ∧
       (Path.Disjoint π_l π_b ∨
@@ -555,7 +555,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at_noHard {Δ : TyVarCtx}
     (hfuture : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
-      HasTypeGhost D Δ (Γ.killSet Alpha) ∅ v_c τ_f)
+      HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v_c τ_f)
     (hnh : v_c.NoHardPendingIn (Γ.killSet Alpha)) :
     ∃ π_l vis α_l τ_f τs,
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) ∧
@@ -571,8 +571,8 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at_noHard {Δ : TyVarCtx}
       fun _ hβ => Or.inl (BC.LftSet.dead_of_mem_filterLe hα₀ hβ)
   have hseq : subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l)
       v_c.toBC (τ_f :: τs) :=
-    -- PN-TODO(E-1): the give-back link `v_c ≤^± τ_f` (spec § 4.3 E-1, PS-7).
-    ⟨SubtypeMixed.giveBackLinkAt hwCurrent rfl (hfuture hloan), hwLoan.2.2.1⟩
+    -- the give-back link `v_c ≤^± τ_f` (spec § 4.3 E-1, PS-7): the readiness `±` link
+    ⟨(hfuture hloan).retarget_alpha_pm (fun _ hβ => absurd hβ (by simp)), hwLoan.2.2.1⟩
   have hlLoan := hinv.allValid.read hloan
   have hroot := hborrow.append (.derefMutBorrow rfl rfl (.base rfl rfl))
   obtain ⟨out, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward

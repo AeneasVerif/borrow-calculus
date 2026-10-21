@@ -1760,7 +1760,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_noHard_checked {Δ : TyVarCtx}
     (∃ π_l, CheckedMutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∨
     CheckedMutBorrowCyclicResult D Δ Γ Alpha Ω Ω'_r π_b := by
   obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdichotomy, hrestored⟩ :=
-    hinv.restore_mutBorrow_at_noHard hborrow hα₀ (fun hr => (hfuture hr).pkill) hnh
+    hinv.restore_mutBorrow_at_noHard hborrow hα₀ hfuture hnh
   by_cases hdisj : Path.Disjoint π_l π_b
   · exact .inl ⟨π_l, hinv.end_mutBorrow_disjoint_restored_checked
       hborrow hloan hα₀ hdisj hnosb hrestored⟩
@@ -1789,7 +1789,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
   by_cases hnh : v.NoHardPendingIn (Γ.killSet Alpha)
   · exact hinv.end_mutBorrow_dead_noHard_checked hborrow hα₀ hfuture hnosb hnh
   · obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdichotomy, hrestored⟩ :=
-      hinv.restore_mutBorrow_at hborrow hα₀ (fun hr => (hfuture hr).pkill)
+      hinv.restore_mutBorrow_at hborrow hα₀ hfuture
     have h := hinv.end_mutBorrow_dead_checked_from_restored hborrow hα₀ hloan
       hdichotomy (fun _ => hfuture hloan) hnosb hrestored
     by_cases hdisj : Path.Disjoint π_l π_b
