@@ -275,6 +275,35 @@ theorem AccessCoherentMixed.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   intro σ P Pi α p c f hl hview ha hα
   exact h hl (.transRule hs hview) ha hα
 
+/-- `AccessCoherentMixed` for the views at `±Γ` (proof-only, RC-18): the views of a value read
+    in the environment are compared with its shared views at the polarity of these. -/
+def AccessCoherentPm (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source : BC.Value) : Prop :=
+  ∀ {σ : BC.Value} {P : BC.Projs} {Pi : BC.PathElems} {α : BC.Lifetime} {p c f : BC.Value},
+    σ.AllValidLifetimes Γ.toLftCtx → SharedSubtypeGhostPol D Δ Γ (.pm Γ) source σ →
+    BC.Access Γ.toLftCtx σ P .immut (.resLoan (some α) p c none f) Pi →
+    BC.LftLive Γ.toLftCtx α → False
+
+theorem AccessCoherentPm.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {source : BC.Value} (h : AccessCoherentPm D Δ Γ source) :
+    BC.AccessCoherent D Δ.toBC Γ.toLftCtx source := by
+  intro σ P Pi α p c f hl hview ha hα
+  exact h hl (.of_bc_pm hview) ha hα
+
+theorem AccessCoherentPm.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {source target : BC.Value}
+    (h : AccessCoherentPm D Δ Γ source) (hs : SharedSubtypeGhostPol D Δ Γ (.pm Γ) source target) :
+    AccessCoherentPm D Δ Γ target := by
+  intro σ P Pi α p c f hl hview ha hα
+  exact h hl (.transRule hs hview) ha hα
+
+theorem AccessCoherentPm.resLoan_empty_observer_var
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {α : Option BC.LftVar} {p c f : BC.Value}
+    (h : AccessCoherentPm D Δ Γ (.resLoan α p c none f))
+    (hl : (BC.Value.resLoan α p c none f).AllValidLifetimes Γ.toLftCtx)
+    (hlc : BC.LftVar.ClosedIn [] α) : α = none :=
+  BC.AccessCoherent.resLoan_empty_observer_var h.toBC hl hlc
+
 theorem AccessCoherentMixed.resLoan_empty_observer_var
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
     {α : Option BC.LftVar} {p c f : BC.Value}
@@ -373,22 +402,16 @@ theorem AccessCoherentMixed.cons_field {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       (coherent_shared_setM hi hs))
     (.fieldCons (f := i) rfl (by simp [hi]) rfl rfl ha) hα
 
-/-- `Env.WellFormedAndLive.accessCoherent` along `⊢_ghost ≤ˢ`. -/
+/-- `Env.WellFormedAndLive.accessCoherent` along the views at `±Γ` (RC-18). -/
 theorem Env.WellFormedAndLive.accessCoherentGhost
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     {ρ : Path} {v : Value} {source : BC.Value}
     (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ Γ v source) :
-    AccessCoherentMixed D Δ Γ Γ.ghosts source := by
-  intro σ P Pi α p c f hl _hview ha hα
+    AccessCoherentPm D Δ Γ source := by
+  intro σ P Pi α p c f hl hview ha hα
   have hv := Env.wellFormed_read_at hwf.bindingsWf hr
-  /- PN-TODO(RC-18-coherence): RC-18 reads the shared views stored in `v` at `±Γ`, so
-     `transGhost` composes `hs` only with a `±Γ` view of `source`, while the coherence is stated
-     (and consumed, by the `∘` constructor pullbacks) for every `∘` view `hview`. Closing this
-     needs either the consumers at `±Γ` (the polarity-generic constructor pullback, see
-     PN-TODO(RC-18-pullback)) or the fact that a `∘` view reaching a reserved loan by an access
-     can be re-derived at `±Γ` (accesses do not enter function-pointer types). -/
-  have hs' := hs.transGhost hwf.declsWf hv (sorry : SharedSubtypeGhostPol D Δ Γ (.pm Γ) source σ)
+  have hs' := hs.transGhost hwf.declsWf hv hview
   obtain ⟨out, π, hp, ht, hout⟩ := placeEval_shared_subtype hwf hacyc ha (.immut rfl rfl)
     v hs' P rfl σ rfl ρ ρ (hwf.allLive_of_envRead hr) hl hr
   obtain ⟨π', hr'⟩ := hp.envRead_output hr

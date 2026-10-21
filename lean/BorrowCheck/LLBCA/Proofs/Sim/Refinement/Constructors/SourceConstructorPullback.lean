@@ -645,15 +645,18 @@ private theorem pullbackVT_noFnPtr
   have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
   have hσ := v.sharedCore_shared D Δ Γ hvw
   have hicl : initial.Closed := SharedSubtypeVTP.closed hD hvw hold
-  obtain ⟨ζ, hc, hs, ht⟩ := hctor.pullback hD hG.sub hw hicl hli hlb hbc
-    (Value.sharedCore_allLive (hwf.allLive_of_envRead hr)) (hwf.accessCoherentGhost hacyc hr hσ)
-    hbase.pkill (hold.toSharedCore_le_of_noFnPtr hD hvw hn (.refl _) (.refl _))
-    (hnew.toSharedCore_le_of_noFnPtr hD hvw hn (.refl _) (.refl _))
   /- PN-TODO(RC-18-pullback): the type-level pullback `BC.SourceConstructorRefines.pullback` is
      a `∘` comparison on both sides; RC-18 needs `hs` at `±Γ` (the shared-core bound of the
      views, `toSharedCore_le_of_noFnPtr`, is only a `∘` comparison: the promise premises of the
-     mutable borrows stay at `∘`) and `ht` at the base polarity `εb`. Missing: the type-level
-     pullback generic in the two polarities, and a source for the `±Γ` view side. -/
+     mutable borrows stay at `∘`) and `ht` at the base polarity `εb`, and the access coherence
+     of the shared core holds for its views at `±Γ` (`accessCoherentGhost`), not at `∘`.
+     Missing: the type-level pullback generic in the two polarities, with its coherence
+     hypothesis at the view polarity, and a source for the `±Γ` view side. -/
+  obtain ⟨ζ, hc, hs, ht⟩ := hctor.pullback hD hG.sub hw hicl hli hlb hbc
+    (Value.sharedCore_allLive (hwf.allLive_of_envRead hr))
+    (sorry : AccessCoherentMixed D Δ Γ Γ.ghosts (v.sharedCore D))
+    hbase.pkill (hold.toSharedCore_le_of_noFnPtr hD hvw hn (.refl _) (.refl _))
+    (hnew.toSharedCore_le_of_noFnPtr hD hvw hn (.refl _) (.refl _))
   exact ⟨ζ, hc, hσ.transGhost hD hvw (sorry : SharedSubtypeGhostPol D Δ Γ (.pm Γ) _ ζ),
     (sorry : SharedSubtypeMixed D Δ Γ Gb εb ζ target)⟩
 
@@ -730,9 +733,8 @@ private theorem pullbackVT_resLoanFuture
   intro pre v initial hr hw hli hlb hbc hbase hold hnew
   have hD := hwf.declsWf
   have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
-  have hcb : AccessCoherentMixed D Δ Γ Γ.ghosts (.resLoan a p c none old) :=
-    AccessCoherentMixed.mono (hwf.accessCoherentGhost hacyc hr hold)
-      (hbase.pkill.mono (BC.Ctx.Le.refl _) (BC.Ctx.Le.killSet_subset _ hG.sub))
+  have hcb : AccessCoherentPm D Δ Γ (.resLoan a p c none old) :=
+    AccessCoherentPm.mono (hwf.accessCoherentGhost hacyc hr hold) (hG.grow hbase)
   obtain rfl := hcb.resLoan_empty_observer_var hlb hbc.1
   have hwb : (BC.Value.resLoan none p c none old).WellFormedV D Δ.toBC :=
     ⟨hbc, (hbase.pkill.wellFormedL_iff hD).mp hw.toL⟩
@@ -818,7 +820,7 @@ private theorem pullbackVT_prelude
     cases β with
     | some β => exact hheadI.elim
     | none =>
-        obtain rfl := AccessCoherentMixed.resLoan_empty_observer_var
+        obtain rfl := AccessCoherentPm.resLoan_empty_observer_var
           (hwf.accessCoherentGhost hacyc hr hold) hli hicl.1
         have hh := BC.Value.WellFormedV.resLoan_iff.mp hw
         have hforward : BC.SharedSubtype D Δ.toBC Γ f (.resLoan none p c none f) :=
@@ -1214,7 +1216,7 @@ private theorem pullbackVT_reserved
   rcases hbase.live_reserved_source (β := some b) ha with ⟨α, p₀, c₀, β, f₀, rfl⟩ | hml | hsl
   · cases β with
     | none =>
-        have hαn := AccessCoherentMixed.resLoan_empty_observer_var
+        have hαn := AccessCoherentPm.resLoan_empty_observer_var
           (hwf.accessCoherentGhost hacyc hr hold) hli hw.1.1
         cases α with
         | some α => simp at hαn
