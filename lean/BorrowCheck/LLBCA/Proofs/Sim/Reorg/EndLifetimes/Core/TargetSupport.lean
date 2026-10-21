@@ -95,6 +95,34 @@ def Values.NoHardPendingIn (Γ : BC.LftCtx) : List Value → Prop
   | v :: vs => v.NoHardPendingIn Γ ∧ Values.NoHardPendingIn Γ vs
 end
 
+/-- The head conjuncts of `Value.NoHardPendingIn`: the *hard* lifetimes of the
+    head of `v` (not of its children) are live in `Γ`. -/
+def Value.HeadLive (Γ : BC.LftCtx) : Value → Prop
+  | .mutLoan _ _ α₀ α _ _ => BC.LftLive Γ α₀ ∧ BC.LftLive Γ α
+  | .mutBorrow _ α₀ _ _ _ _ => BC.LftLive Γ α₀
+  | .cyclicMutLoan _ _ _ α _ _ => BC.LftLiveOpt Γ α
+  | .virtualMutLoan α₀ α _ _ _ => BC.LftLive Γ α₀ ∧ BC.LftLive Γ α
+  | .shrBorrow _ α₀ _ _ _ => BC.LftLive Γ α₀
+  | .resLoan _ _ α₀ _ _ _ _ β₀ _ _ _ =>
+      BC.LftLive Γ α₀ ∧ BC.LftLive Γ β₀ ∧ BC.LftLive Γ β₀
+  | .resBorrow _ _ α₀ α _ _ β₀ _ _ _ =>
+      BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧ BC.LftLive Γ β₀
+  | .cyclicResLoan _ _ _ β₀ β _ _ _ => BC.LftLive Γ β₀ ∧ BC.LftLive Γ β
+  | .cyclicResBorrow _ _ β₀ _ _ _ _ _ => BC.LftLive Γ β₀
+  | _ => True
+
+theorem Value.NoHardPendingIn.headLive {Γ : BC.LftCtx} {v : Value}
+    (h : v.NoHardPendingIn Γ) : v.HeadLive Γ := by
+  cases v with
+  | mutLoan | cyclicMutLoan | resBorrow | shrBorrow | cyclicResBorrow => exact h
+  | mutBorrow => exact h.1
+  | virtualMutLoan => exact ⟨h.1, h.2.1⟩
+  | resLoan => exact ⟨h.1, h.2.1, h.2.2.1⟩
+  | cyclicResLoan => exact ⟨h.1, h.2.1⟩
+  | lit | tuple | deadMutBorrow | cyclicMutBorrow | fakeMutLoan | shrLoan | deadShrBorrow
+  | activatedResBorrow | activatedResLoan | box | adt | bot | ifThenElse | fnPtr | var =>
+      trivial
+
 private theorem Values.hardCount_eq_countP_of
     (Alpha : Finset Lifetime) (vs : List Value)
     (h : ∀ v ∈ vs, v.hardCount Alpha =

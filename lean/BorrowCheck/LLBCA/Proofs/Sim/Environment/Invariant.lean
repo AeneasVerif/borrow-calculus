@@ -25,6 +25,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Defs
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.DeclWellFormed
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.TargetSupport
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WriteReadCases
 
 @[expose] public section
 
@@ -723,19 +724,185 @@ theorem Env.CyclicPairsSameFrame.envWrite₂ {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact Env.CyclicPairsSameFrame.of_untouchedSide h hwf hwf₂
     (hlen₂.trans hlen₁) huntouched
 
+/-- Proof-only: the endability evidence a subvalue `u` can provide for the hard
+    heads below it: `u` is endable, or its BC view is below an endable type with
+    valid lifetimes (an *endable source*). -/
+def Value.EndableAnchor (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (u : Value) : Prop :=
+  u.Endable D Δ Γ ∨
+    ∃ τ' : BC.Value, BC.Subtype D Δ.toBC Γ ∅ u.toBC τ' ∧ τ'.Endable D Δ.toBC Γ ∧
+      τ'.AllValidLifetimes Γ
+
+/-- Proof-only (RC-23): every subvalue of `v` whose head is hard in `Γ` (a
+    borrow or loan whose concrete lifetime is not live) lies below a subvalue
+    that is an `EndableAnchor`. An endable value is its own anchor, and a value
+    with no hard head pending needs none. -/
+def Value.EndableOrNoHardDeep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (v : Value) : Prop :=
+  ∀ ⦃P : PathElems⦄ ⦃w : Value⦄, Read v P w → ¬ w.HeadLive Γ →
+    ∃ Q R u, P = Q ++ R ∧ Read v Q u ∧ u.EndableAnchor D Δ Γ
+
+theorem Value.EndableOrNoHardDeep.of_anchor {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {v : Value} (h : v.EndableAnchor D Δ Γ) :
+    v.EndableOrNoHardDeep D Δ Γ :=
+  fun P _ _ _ => ⟨[], P, v, rfl, Read.base rfl rfl, h⟩
+
+theorem Value.EndableOrNoHardDeep.of_endable {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {v : Value} (h : v.Endable D Δ Γ) :
+    v.EndableOrNoHardDeep D Δ Γ :=
+  Value.EndableOrNoHardDeep.of_anchor (Or.inl h)
+
+theorem Value.EndableOrNoHardDeep.of_noHard {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {v : Value} (h : v.NoHardPendingIn Γ) :
+    v.EndableOrNoHardDeep D Δ Γ :=
+  fun _ _ hread hhard => absurd (h.read hread).headLive hhard
+
+/-- A write below the head keeps the head, hence its hard lifetimes. -/
+theorem Write.headLive_iff {Γ : BC.LftCtx} {v n out : Value} {e : PathElem}
+    {P : PathElems} (h : Write v (e :: P) n out) : out.HeadLive Γ ↔ v.HeadLive Γ := by
+  cases h with
+  | base hP => cases hP
+  | var hv _ ho | derefBox hv _ ho | derefMutBorrow hv _ ho | cyclicMutBorrow hv _ ho
+  | virtualMutLoan hv _ ho | fakeMutLoan hv _ ho | bot hv _ ho | shrLoan hv _ ho
+  | activatedResBorrow hv _ ho | resLoan hv _ ho | activatedResLoan hv _ ho
+  | cyclicResLoan hv _ ho | ifThenElse hv _ ho =>
+      subst hv ho
+      exact Iff.rfl
+  | fieldTuple hv _ _ ho | fieldAdt hv _ _ ho =>
+      subst hv ho
+      exact Iff.rfl
+
+/-- The anchor of a hard head above or at the write position moves with the write. -/
+private theorem Value.EndableOrNoHardDeep.transport {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {root target new u : Value} {W Q R : PathElems}
+    (hwrite : Write root W new target) (hW : W = Q ++ R) (hu : Read root Q u)
+    (hanchor : ∀ {Q R : PathElems} {u u' : Value}, W = Q ++ R → Read root Q u →
+      Write u R new u' → u.EndableAnchor D Δ Γ → u'.EndableAnchor D Δ Γ)
+    (ha : u.EndableAnchor D Δ Γ) :
+    ∃ u', Read target Q u' ∧ u'.EndableAnchor D Δ Γ := by
+  rw [hW] at hwrite
+  obtain ⟨v₁, v₁', hr₁, hw₁, hw₀⟩ := Write.split hwrite
+  have heq : v₁ = u := Read.det hr₁ hu
+  subst heq
+  exact ⟨v₁', Write.readback hw₀, hanchor hW hr₁ hw₁ ha⟩
+
+/-- **The deep endability survives a write**, provided the anchors above the write
+    position survive it (`hanchor`), and the written value is deeply endable whenever
+    the overwritten one is, has a live head, and has no anchor above it (`hnew`). -/
+theorem Value.EndableOrNoHardDeep.write {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {root target old new : Value} {W : PathElems}
+    (hsrc : root.EndableOrNoHardDeep D Δ Γ)
+    (hread : Read root W old) (hwrite : Write root W new target)
+    (hanchor : ∀ {Q R : PathElems} {u u' : Value}, W = Q ++ R → Read root Q u →
+      Write u R new u' → u.EndableAnchor D Δ Γ → u'.EndableAnchor D Δ Γ)
+    (hnew : old.HeadLive Γ → old.EndableOrNoHardDeep D Δ Γ →
+      new.EndableOrNoHardDeep D Δ Γ) :
+    target.EndableOrNoHardDeep D Δ Γ := by
+  intro P w hr hhard
+  rcases Write.read_cases hwrite hr with ⟨hdisj, hr₀⟩ | ⟨S, rfl, hrS⟩ |
+      ⟨S, hWS, hS, old', hrold', hwold'⟩
+  · obtain ⟨Q, R, u, rfl, hu, ha⟩ := hsrc hr₀ hhard
+    by_cases hQW : Q <+: W
+    · obtain ⟨R', hR'⟩ := hQW
+      obtain ⟨u', hu', ha'⟩ := Value.EndableOrNoHardDeep.transport hwrite hR'.symm hu hanchor ha
+      exact ⟨Q, R, u', rfl, hu', ha'⟩
+    · have hWQ : ¬ W <+: Q := fun h => hdisj.1 (h.trans (List.prefix_append Q R))
+      exact ⟨Q, R, u, rfl, (Write.read_disjoint_value hwrite ⟨hWQ, hQW⟩).mpr hu, ha⟩
+  · by_cases hA : ∃ Q R u, W = Q ++ R ∧ Read root Q u ∧ u.EndableAnchor D Δ Γ
+    · obtain ⟨Q, R, u, hQR, hu, ha⟩ := hA
+      obtain ⟨u', hu', ha'⟩ := Value.EndableOrNoHardDeep.transport hwrite hQR hu hanchor ha
+      exact ⟨Q, R ++ S, u', by rw [hQR, List.append_assoc], hu', ha'⟩
+    · have hhead : old.HeadLive Γ := by
+        by_contra hh
+        exact hA (hsrc hread hh)
+      have hold : old.EndableOrNoHardDeep D Δ Γ := by
+        intro S' x hx hxh
+        obtain ⟨Q, R, u, hQR, hu, ha⟩ := hsrc (Read.append hread hx) hxh
+        rcases List.append_eq_append_iff.mp hQR with ⟨a', hQ, hS'⟩ | ⟨c', hW, hR⟩
+        · obtain ⟨y, hy, hyu⟩ := Read.split (hQ ▸ hu)
+          have hyo : y = old := Read.det hy hread
+          subst hyo
+          exact ⟨a', R, u, hS', hyu, ha⟩
+        · exact absurd ⟨Q, c', u, hW, hu, ha⟩ hA
+      obtain ⟨Q', R', u, hQR', hu, ha⟩ := hnew hhead hold hrS hhard
+      exact ⟨W ++ Q', R', u, by rw [hQR', List.append_assoc],
+        Read.append (Write.readback hwrite) hu, ha⟩
+  · obtain ⟨e, S', rfl⟩ := List.exists_cons_of_ne_nil hS
+    have hhard' : ¬ old'.HeadLive Γ := fun h => hhard ((Write.headLive_iff hwold').mpr h)
+    obtain ⟨Q, R, u, rfl, hu, ha⟩ := hsrc hrold' hhard'
+    obtain ⟨u', hu', ha'⟩ := Value.EndableOrNoHardDeep.transport hwrite
+      (by rw [hWS, List.append_assoc]) hu hanchor ha
+    exact ⟨Q, R, u', rfl, hu', ha'⟩
+
+/-- Writing a deeply endable value into a value without hard heads pending yields a
+    deeply endable value. -/
+theorem Value.EndableOrNoHardDeep.write_of_noHard {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {root target new : Value} {W : PathElems}
+    (hsrc : root.NoHardPendingIn Γ) (hwrite : Write root W new target)
+    (hnew : new.EndableOrNoHardDeep D Δ Γ) :
+    target.EndableOrNoHardDeep D Δ Γ := by
+  intro P w hr hhard
+  rcases Write.read_cases hwrite hr with ⟨_, hr₀⟩ | ⟨S, rfl, hrS⟩ |
+      ⟨S, _, hS, old', hrold', hwold'⟩
+  · exact absurd (hsrc.read hr₀).headLive hhard
+  · obtain ⟨Q', R', u, hQR', hu, ha⟩ := hnew hrS hhard
+    exact ⟨W ++ Q', R', u, by rw [hQR', List.append_assoc],
+      Read.append (Write.readback hwrite) hu, ha⟩
+  · obtain ⟨e, S', rfl⟩ := List.exists_cons_of_ne_nil hS
+    exact absurd ((Write.headLive_iff hwold').mpr (hsrc.read hrold').headLive) hhard
+
+/-- A value with the same children as a deeply endable value, a live head whenever the
+    latter has one, and a BC view below it, is deeply endable. -/
+theorem Value.EndableOrNoHardDeep.of_childAt_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {old new : Value}
+    (hchild : ∀ e : PathElem, old.childAt e = new.childAt e)
+    (hhead : old.HeadLive Γ → new.HeadLive Γ)
+    (hend : old.Endable D Δ Γ → new.Endable D Δ Γ)
+    (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
+    (hold : old.EndableOrNoHardDeep D Δ Γ) :
+    new.EndableOrNoHardDeep D Δ Γ := by
+  have hanchor : old.EndableAnchor D Δ Γ → new.EndableAnchor D Δ Γ := by
+    rintro (h | ⟨τ', hsub, hτ, hτv⟩)
+    · exact Or.inl (hend h)
+    · exact Or.inr ⟨τ', .transRule hback hsub, hτ, hτv⟩
+  intro P w hr hhard
+  cases P with
+  | nil =>
+      have hw : w = new := Read.det hr (Read.base rfl rfl)
+      subst hw
+      obtain ⟨Q, R, u, hQR, hu, ha⟩ := hold (Read.base rfl rfl) (fun h => hhard (hhead h))
+      obtain ⟨rfl, -⟩ := List.append_eq_nil_iff.mp hQR.symm
+      have hu' : u = old := Read.det hu (Read.base rfl rfl)
+      subst hu'
+      exact ⟨[], [], w, rfl, Read.base rfl rfl, hanchor ha⟩
+  | cons e S =>
+      obtain ⟨c, hc, hcS⟩ := Read.cons_iff.mp hr
+      obtain ⟨Q, R, u, hQR, hu, ha⟩ :=
+        hold (Read.cons_iff.mpr ⟨c, (hchild e).trans hc, hcS⟩) hhard
+      cases Q with
+      | nil =>
+          have hu' : u = old := Read.det hu (Read.base rfl rfl)
+          subst hu'
+          exact ⟨[], e :: S, new, rfl, Read.base rfl rfl, hanchor ha⟩
+      | cons e' Q' =>
+          obtain ⟨c', hc', hc'Q⟩ := Read.cons_iff.mp hu
+          exact ⟨e' :: Q', R, u, hQR,
+            Read.cons_iff.mpr ⟨c', (hchild e').symm.trans hc', hc'Q⟩, ha⟩
+
 /-- The relaxed endability of the lifetime-ending pipeline: every named binding
-    of the current frame is either endable (the reference's `endable`, which is
-    what a BC ending provides), or has no *hard* head at all (no borrow or loan
-    whose concrete lifetime dies), so that the ending never needs a give-back
-    fact inside it. The second option is used when ending the fresh lifetime of
-    `Eval-CallPtr-Body-Return`, where caller memory need not be endable. -/
+    of the current frame is deeply endable (`Value.EndableOrNoHardDeep`): each of
+    its hard heads (a borrow or loan whose concrete lifetime dies) lies below an
+    endable subvalue or an endable source. An endable binding (the reference's
+    `endable`, which is what a BC ending provides) and a binding without hard
+    heads are deeply endable. The relaxation is used when ending the fresh
+    lifetime of `Eval-CallPtr-Body-Return`, where caller memory need not be
+    endable and the written output is anchored by the visible output type. -/
 def Env.EndableOrNoHard (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ {x : String} {v : Value},
-    (.named x, v) ∈ Ω.curFrame.bindings → v.Endable D Δ Γ ∨ v.NoHardPendingIn Γ
+    (.named x, v) ∈ Ω.curFrame.bindings → v.EndableOrNoHardDeep D Δ Γ
 
 theorem Endable.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Endable D Δ Γ Ω) : Env.EndableOrNoHard D Δ Γ Ω :=
-  fun hmem => Or.inl (h hmem)
+  fun hmem => Value.EndableOrNoHardDeep.of_endable (h hmem)
 
 /-- Invariant maintained while simulating `Reorg-EndLifetimes`.
     `Ω'_r` is the final BC environment fixed by the source derivation.
@@ -744,7 +911,7 @@ theorem Endable.endableOrNoHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 
     `endable` is the reference's own `endable(D, Δ, Γ.kill Α, Ω)`
     (`doc/Proofs/llbca.typ`, § Reorganizations), relaxed root by root to
-    `NoHardPendingIn` (`Env.EndableOrNoHard`), and looks at the named
+    deep endability (`Env.EndableOrNoHard`, RC-23), and looks at the named
     bindings of the *current frame* only. Nothing more is needed: by
     `outerFrozen` a value outside the current frame has only `∅` or frozen
     lifetimes, while `group` keeps every frozen lifetime live after killing
@@ -761,7 +928,7 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx
   /-- Killing the predecessors of `Α` preserves every frozen lifetime of `Γ`. -/
   group : BC.EndableLifetimeCtx Γ Alpha
   /-- The reference's `endable(D, Δ, Γ.kill Α, Ω)`, relaxed root by root to
-      "no hard head" (`Env.EndableOrNoHard`). -/
+      deep endability (`Env.EndableOrNoHard`). -/
   endable : Env.EndableOrNoHard D Δ (Γ.killSet Alpha) Ω
   /-- Every lifetime stored in the environment is valid. -/
   allValid : Env.AllValidLifetimes Γ Ω

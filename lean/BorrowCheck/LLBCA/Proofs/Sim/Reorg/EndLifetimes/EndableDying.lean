@@ -57,7 +57,7 @@ private theorem Env.ReorgInvariant.headSource
     (hwf : v.WellFormed D Δ (Γ.killSet Alpha) Α true)
     (hd : BC.LftDead (Γ.killSet Alpha) (some a))
     (hreal : v.FrozenLifetimes Γ → a ∈ Γ.frozen)
-    (hnh : v.NoHardPendingIn (Γ.killSet Alpha) → BC.LftLive (Γ.killSet Alpha) a) :
+    (hnh : v.HeadLive (Γ.killSet Alpha) → BC.LftLive (Γ.killSet Alpha) a) :
     BCValueEndableSource D Δ Γ Alpha v.toBC :=
   (hinv.endableEvidence_of_deadReal hr hd hreal hnh).toSource hinv.wellFormed.declsWf hwf
     (hinv.allValid.read hr)
@@ -74,7 +74,7 @@ private theorem Env.ReorgInvariant.mutBorrow_giveBack
     by_contra hout
     have hfrozen := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hr hout
     exact hα₀ (hinv.group.frozen_live hfrozen.1)
-  rcases hinv.envRead_endableTargetFact hr hcur (fun h => hα₀ h.1) (Or.inl ⟨α₀, α, τ_p_0, τ_p, v, rfl⟩) with
+  rcases hinv.envRead_endableTargetFact hr hcur (fun h => hα₀ h) (Or.inl ⟨α₀, α, τ_p_0, τ_p, v, rfl⟩) with
     ⟨α'₀, α', τ'_p_0, τ'_p, current', heq, htype⟩ | ⟨vis', α'₀, α', τ'_f, τs', heq, -⟩
   · injection heq
     subst_vars

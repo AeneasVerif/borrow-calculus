@@ -521,7 +521,7 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hn : new.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) true)
     (hto : new.toBC = old.toBC)
     (hnotFrozen : ¬ old.Frozen (Γ.killSet Alpha))
-    (hnoHard : ¬ old.NoHardPendingIn (Γ.killSet Alpha))
+    (hnoHard : ¬ old.HeadLive (Γ.killSet Alpha))
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω) (hnewVal : new.AllValidLifetimes Γv) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' true := by
   classical
@@ -551,7 +551,7 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
       have he : mode = true := hm rfl
       subst mode
       exact hn)
-    hforget he (fun h => (hnoHard h).elim) (fun hf => (hnotFrozen hf).elim) (.refl hto)
+    hforget he (fun h _ => (hnoHard h).elim) (fun hf => (hnotFrozen hf).elim) (.refl hto)
     hval hnewVal
 
 theorem Value.resBorrow_activated_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}

@@ -212,7 +212,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
       hinv.anonDroppable
       hborrow hdeadWf
       hdeadEnd
-      (fun h => absurd h.1 hα₀.not_live)
+      (fun h _ => absurd h hα₀.not_live)
       (by
         intro hfrozen
         simp only [Value.Frozen] at hfrozen
@@ -336,7 +336,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
         have hmt : mode = true := hm rfl
         subst hmt
         exact hfakeWf) hloanForget hfakeEnd
-      (fun h => absurd h.1 hα₀.not_live) hloanFrozen
+      (fun h _ => absurd h.1 hα₀.not_live) hloanFrozen
       hloanBack hvalid₁ hnewVal
   exact ⟨hlocal₁.bindingsWf,
     ⟨hlocal₂.bindingsWf, hlocal₂.endable,
