@@ -4261,8 +4261,51 @@ theorem Value.CyclicLinksR.refl {R : Value → Value → Prop}
   · intro Q ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hread
     exact ⟨Q, α, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hread, hR _, rfl⟩
 
-private theorem Value.CyclicLinks.refl {v : Value} : v.CyclicLinks v :=
+theorem Value.CyclicLinks.refl {v : Value} : v.CyclicLinks v :=
   Value.CyclicLinksR.refl (fun _ => rfl)
+
+/-- Two values with the same children under every path element, neither of which is a
+    cyclic pair half, have the same cyclic reads (an in-place rewrite of a node's own
+    metadata). -/
+theorem Value.CyclicLinksR.of_childAt_eq {R : Value → Value → Prop}
+    (hR : ∀ x : Value, R x x) {S T : Value}
+    (hchild : ∀ e : PathElem, S.childAt e = T.childAt e)
+    (hS : S.NotCyclicRoot) (hT : T.NotCyclicRoot) : Value.CyclicLinksR R S T := by
+  have move : ∀ {A B : Value}, (∀ e : PathElem, A.childAt e = B.childAt e) →
+      A.NotCyclicRoot → ∀ {Q : PathElems} {w : Value}, Read A Q w → w.NotCyclicRoot ∨
+        Read B Q w := by
+    intro A B hAB hA Q w hread
+    cases Q with
+    | nil =>
+        obtain rfl := Read.det (Read.base rfl rfl) hread
+        exact Or.inl hA
+    | cons e Q =>
+        obtain ⟨child, hc, hr⟩ := Read.cons_iff.mp hread
+        exact Or.inr (Read.cons_iff.mpr ⟨child, (hAB e) ▸ hc, hr⟩)
+  have hTS : ∀ e : PathElem, T.childAt e = S.childAt e := fun e => (hchild e).symm
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro Q vis ℓ Α_c α τ_f τs hread
+    rcases move hchild hS hread with h | h
+    · simp [Value.NotCyclicRoot] at h
+    · exact ⟨Q, vis, α, τs, h, rfl⟩
+  · intro Q vis ℓ Α_c α τ_f τs hread
+    rcases move hTS hT hread with h | h
+    · simp [Value.NotCyclicRoot] at h
+    · exact ⟨Q, vis, α, τs, h, rfl⟩
+  · intro Q ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hread
+    rcases move hchild hS hread with h | h
+    · simp [Value.NotCyclicRoot] at h
+    · exact ⟨Q, α, τ_p_0, τ_p, τ_c_0, τ_c, v_c, h, hR _, rfl⟩
+  · intro Q ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hread
+    rcases move hTS hT hread with h | h
+    · simp [Value.NotCyclicRoot] at h
+    · exact ⟨Q, α, τ_p_0, τ_p, τ_c_0, τ_c, v_c, h, hR _, rfl⟩
+
+/-- `Value.CyclicLinksR.of_childAt_eq` at `Eq`. -/
+theorem Value.CyclicLinks.of_childAt_eq {S T : Value}
+    (hchild : ∀ e : PathElem, S.childAt e = T.childAt e)
+    (hS : S.NotCyclicRoot) (hT : T.NotCyclicRoot) : S.CyclicLinks T :=
+  Value.CyclicLinksR.of_childAt_eq (fun _ => rfl) hchild hS hT
 
 private theorem Value.CyclicLinksR.trans {R : Value → Value → Prop}
     (hR : ∀ a b c : Value, R a b → R b c → R a c) {u v w : Value}
@@ -4607,7 +4650,7 @@ theorem cyclicLinksR_fields {R : Value → Value → Prop}
 
 /-- `Subtype-CyclicMutableLoan` keeps the loan identifier and the base future
     type; a cyclic mutable loan is a leaf. -/
-private theorem Value.CyclicLinksR.cyclicMutLoan {R : Value → Value → Prop}
+theorem Value.CyclicLinksR.cyclicMutLoan {R : Value → Value → Prop}
     {vis vis' : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
     {α β : Option Lifetime} {τ_f : BC.Value} {τs τs' : List BC.Value} :
     Value.CyclicLinksR R (Value.cyclicMutLoan vis ℓ Α_c α τ_f τs)
@@ -5269,10 +5312,15 @@ theorem Subtype.cyclicLinksSteps {Δ : TyVarCtx}
     only missing fact is `v_c = v'_c` at each content step (`Subtype.cyclicLinksR` does the
     rest; `Subtype.cyclicLinksSub` is the form that holds). In BC-mirroring steps
     `v'_c = v_c`; at the pointer-call entry the CML/CMB link is re-established under the
-    extended O5′ (reference, RC-12 review 3). Closing it needs the consumers (Reorg/Subtype
-    `cmlToCmbData`/`cmbToCmlData`, RetargetAcyclic, Preserve, Restore, ReservedReturn) to carry
-    "contents kept / link re-established" from the producers of their retargeting steps, or to
-    switch to `Subtype.cyclicLinksSub` and re-prove the link. -/
+    extended O5′ (reference, RC-12 review 3). Remaining consumers (the others take the fact
+    from their producers: `Subtype.toEndTransform`'s `hkeep`, `SequenceLinks` in
+    `TransformVirtualToFake`): Reorg/Subtype `BindingRetargets.envRead_cyclicMutBorrow_*Eq`
+    (`cmlToCmbData`/`cmbToCmlData`) and Restore `subtypedValSequence.links`. Closing it needs
+    "contents kept" (`source.CyclicLinks target`) carried from their producers: the
+    `transportSubtypeBackwardCoreH` sequences (whose only CMB case keeps the content), the
+    callers of `RetargetedBindings.updateAt`/`updateNamed` (incl. `Sim/Call/Return/Output`),
+    `Env.dropDeadHidden_retargets`, and `Schedule`'s call of `Env.returnReserved_sbToSl` (plan
+    in `reports/pC2-log.md`). -/
 theorem Subtype.cyclicLinks {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v') :
@@ -5280,15 +5328,6 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
   hsub.cyclicLinksR (R := fun _ => Eq) (fun _ _ => rfl) (fun _ _ _ _ h h' => h.trans h')
     -- PN-TODO(RC-12-cmb-content): see the docstring (false in general).
     (fun _ => sorry)
-
-theorem SubtypeSteps.cyclicLinks {Δ : TyVarCtx}
-    {Γ : LftCtx} {v v' : Value}
-    (hsteps : SubtypeSteps D Δ Γ v v') :
-    v.CyclicLinks v' := by
-  induction hsteps with
-  | refl => exact Value.CyclicLinks.refl
-  | step hsub => exact hsub.cyclicLinks
-  | trans _ _ ih₀ ih₁ => exact ih₀.trans ih₁
 
 end BorrowCheck.LLBCA
 

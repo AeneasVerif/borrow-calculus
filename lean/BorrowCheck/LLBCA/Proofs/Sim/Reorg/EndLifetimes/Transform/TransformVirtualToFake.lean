@@ -217,7 +217,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
         | bot => simp [Value.childAt] at hc
         | cycle => simp [Value.childAt] at hc
         | field i | ifThenElse => simp [Value.childAt] at hc)
-      rfl rfl trivial trivial (hsteps.cyclicLinks.toR (fun _ => .refl))
+      rfl rfl trivial trivial (hlinks.cyclicLinks.toR (fun _ => .refl))
     sharedLoanUnique := ?_
     reservedRecords := hsteps.reservedRecords.wrap rfl rfl
     borrowEdgeOrigin := ?_
