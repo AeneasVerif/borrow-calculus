@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.MetadataChoice
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FreshBelowGhost
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedTransportLocal
 
 @[expose] public section
 
@@ -28,6 +29,45 @@ open BorrowCheck.BC (Lifetime)
 
 open scoped Classical
 
+/-- **RC-11b, argument (iii), for a link** (B18, WP5-end, non-nested call): a link read at
+    `±Γ₁` in the body context `Γ₁ = freeze_ptr(Γ₀)` of a pointer call outside any other one
+    (`Γ.ghosts = ∅`) is a link read at `±` in `kill(Γ₀, {γ})`, where `γ` is dead and no ghost is
+    left: its `-FnPtr-Neg-Kill` leaves, BC in `kill(Γ₁, {γ})`, become `-FnPtr-Neg-Local` ones
+    (`SubtypeMixed.transport_polL`). -/
+theorem SubtypeMixed.endGhost_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ : Lifetime}
+    {Α : BC.LftSet} {τ τ' : BC.Value} (hγ : γ ∉ Γ.live) (hng : Γ.ghosts = ∅)
+    (h : SubtypeMixed D Δ (Γ.freshBelowGhost γ).freezePtr (Γ.freshBelowGhost γ).freezePtr.ghosts
+      (.pm (Γ.freshBelowGhost γ).freezePtr) Α τ τ') :
+    SubtypeMixed D Δ ((Γ.freshBelowGhost γ).killSet {γ}) ((Γ.freshBelowGhost γ).killSet {γ}).ghosts
+      (.pm ((Γ.freshBelowGhost γ).killSet {γ})) Α τ τ' := by
+  have hk : ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx = Γ.toLftCtx :=
+    LftCtx.killSet_freshBelowGhost hγ
+  have hgh : (Γ.freshBelowGhost γ).ghosts = {γ} := by
+    simp [LftCtx.freshBelowGhost, hng]
+  have hg₂ : ((Γ.freshBelowGhost γ).killSet {γ}).ghosts = ∅ := by
+    change (Γ.freshBelowGhost γ).ghosts ∩ ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx.live = ∅
+    rw [hgh, hk]
+    exact Finset.singleton_inter_of_notMem hγ
+  have hΓ : BC.Ctx.Le (Γ.freshBelowGhost γ).freezePtr.toLftCtx
+      ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx :=
+    (BC.Ctx.Le.freeze_back _).trans (BC.Ctx.Le.killSet_self _ {γ})
+  have hK : BC.Ctx.Le ((Γ.freshBelowGhost γ).freezePtr.toLftCtx.killSet
+      (Γ.freshBelowGhost γ).freezePtr.ghosts)
+      (((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx.killSet ∅) := by
+    rw [killSet_empty_bc]
+    change BC.Ctx.Le ((Γ.freshBelowGhost γ).toLftCtx.freeze.killSet (Γ.freshBelowGhost γ).ghosts)
+      ((Γ.freshBelowGhost γ).toLftCtx.killSet {γ})
+    rw [hgh]
+    exact (BC.Ctx.Le.freeze_back _).killSet {γ}
+  have hlt : ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx.lifetimes ⊆
+      (Γ.freshBelowGhost γ).freezePtr.toLftCtx.lifetimes := by
+    intro x hx
+    rw [BC.LftCtx.mem_lifetimes_iff_live] at hx ⊢
+    by_contra hn
+    exact (hΓ.2 x hn).not_live hx
+  rw [hg₂]
+  exact h.transport_polL hΓ hK (AlphaRetargetIn.refl _ _) ⟨_, rfl, hlt, rfl⟩
+
 /-- **RC-11b, argument (iii)/(iv)**: the environment well-formedness in the body context
     `freeze_ptr(Γ₀)` of a pointer call gives the permissive one in `kill(Γ₀, {γ})`, where `γ`
     is dead and is no longer a ghost. -/
@@ -44,8 +84,13 @@ theorem Env.WellFormed.endGhost_ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
          `G = Γ.ghosts ∪ {γ}` is protected by anchors of `Γ₁` that need not be anchors (nor
          frozen) in `Γ`. When `Γ.ghosts = ∅` (no enclosing pointer call), `kill(·, ∅)` is the
          reading context itself, so every such leaf is a `-FnPtr-Neg-Local` one in `Γ`
-         (RC-11b argument (iii)): a transport `G ↦ ∅` turning `-Neg-Kill` into `-Neg-Local`
-         (the binders of `-FnPtr-Pos` stay fresh: the target has fewer lifetimes). When
+         (RC-11b argument (iii)): the transport `G ↦ ∅` turning `-Neg-Kill` into `-Neg-Local`
+         is `SubtypeMixed.transport_polL` (`Ghost/MixedTransportLocal.lean`; the binders of
+         `-FnPtr-Pos` stay fresh: the target has fewer lifetimes). Its use for the links of
+         `Env.WellFormed` still needs the value-level transport (the `.mono` family of
+         `Proofs/WellFormed.lean` with `TransSub`/`ProtT` replaced by `Polarity.TransRelL`),
+         which goes through the pins of the function-pointer values (`PinProt.mono`,
+         `SharedSubtypeVT.mono`): see (b). When
          `Γ.ghosts ≠ ∅` (nested pointer call), a leaf that needs an enclosing ghost dead and is
          anchored only at a lifetime frozen by the call is not protected in `Γ` — the
          reference records this as a simulation obligation (RC-11b argument (iv),
