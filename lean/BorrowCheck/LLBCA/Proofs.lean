@@ -61,6 +61,7 @@ public import BorrowCheck.LLBCA.Proofs.Ghost.MixedAdtFields
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedAdtFieldsPm
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedForgetPol
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedSnapErasePol
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedForgetBackPol
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedSnapErase
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedMoveTransport
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedBorrowCurrent

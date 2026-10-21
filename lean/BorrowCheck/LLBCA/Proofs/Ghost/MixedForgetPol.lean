@@ -846,7 +846,7 @@ theorem AdtLftForgettable.of_declTy {D : DeclCtx} (hD : D.WellFormed) {T : Strin
     simpa only [TypeDecl.lftArg_map (f := (·.bind (T_d.lftArg αs'))) rfl] using hle
 
 /-- The components of a declared reserved loan. -/
-private theorem WfDeclTy.resLoan_parts {D : DeclCtx} {p : Variance} {T_d : TypeDecl}
+theorem WfDeclTy.resLoan_parts {D : DeclCtx} {p : Variance} {T_d : TypeDecl}
     {α β : Option LftVar} {gp gc gf : Value}
     (h : WfDeclTy D false p T_d (.resLoan α gp gc β gf)) :
     WfDeclTy D false p T_d (.mutBorrow α gp gc) ∧ WfDeclTy D false p T_d (.mutLoan β gf) := by
