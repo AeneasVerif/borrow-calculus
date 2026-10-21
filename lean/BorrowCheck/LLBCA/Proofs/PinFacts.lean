@@ -41,10 +41,10 @@ def PinForgetCl (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (f_d : BC.FunD
       (βs' : List BC.Lifetime),
       sig = .fnPtr n C_κ τs_s τ_s ∧
       let Γ' := Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C_κ)
-      let τ'_j := Value.collapse Γ' γ τ_j
+      let τγ_j := Value.collapse Γ' γ τ_j
       BC.Value.WellFormed D Δ.toBC τ_j ∧
       BC.Fresh n βs' (Γ.lifetimes ∪ {γ} ∪ sig.allLifetimes ∪ τ_j.allLifetimes) ∧
-      BC.Forgettable D Δ.toBC (Γ'.freshBelow γ) ∅ false τ'_j
+      BC.Forgettable D Δ.toBC (Γ'.freshBelow γ) ∅ false τγ_j
 
 /-- A lifetime dead in `Γ` and not opened stays dead in an extension of `Γ`. -/
 theorem extend_dead_of_dead {Γ : BC.LftCtx} {βs : List Lifetime} {C : List BC.LftOptConstraint}

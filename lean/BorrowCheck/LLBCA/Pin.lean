@@ -68,11 +68,11 @@ def PinProt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ_b : LftCtx) (f : String) (τ
         (βs' : List BC.Lifetime),
         f_d.sig βs κs τs' = .fnPtr n C_κ τs_s τ_s ∧
         let Γ' := Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C_κ)
-        let τ'_j := Value.collapse Γ' γ τ_j
+        let τγ_j := Value.collapse Γ' γ τ_j
         BC.Value.WellFormed D Δ.toBC τ_j ∧
         BC.Fresh n βs'
           (Γ.lifetimes ∪ {γ} ∪ (f_d.sig βs κs τs').allLifetimes ∪ τ_j.allLifetimes) ∧
-        BC.Forgettable D Δ.toBC (Γ'.freshBelow γ) ∅ false τ'_j)
+        BC.Forgettable D Δ.toBC (Γ'.freshBelow γ) ∅ false τγ_j)
 
 /-- `pin(𝒟, Δ, Γ, f, τ⃗_j, τ, allowDead)`: the pin protected in its reading context
     (`Γ_b = Γ`). -/
