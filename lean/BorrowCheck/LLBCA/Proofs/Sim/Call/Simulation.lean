@@ -17,7 +17,8 @@ theorem callee_body_simulation
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf)
     (n : Nat) : SourceBlockAt D Δ Γ₀ n :=
-  source_block_with_frozen_calls hD (call_frozen_induction_step hD hbchk) n
+  source_block_with_frozen_calls hD (call_frozen_induction_step hD hbchk)
+    (callPtr_frozen_induction_step hD hbchk) n
 
 theorem call_simulation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {n : Nat}
@@ -56,7 +57,7 @@ theorem callPtr_simulation
     intro q hq P name w hr
     exact var_payload_frozen_of_wf (hi.core.wellFormedAndLive.bindingsWf q hq) hr
   obtain ⟨out, he, ho, -⟩ :=
-    callPtr_frozen_induction_step (n := n)
+    callPtr_frozen_induction_step hD hbchk (n := n)
       (protectedSymbols := ∅)
       (fun m _ => callee_body_simulation hD hbchk m)
       hinj hi.core.wellFormedAndLive.tyVarsWf

@@ -66,6 +66,7 @@ The CALL interface can recurse only on strictly smaller runtime fuel. -/
 private theorem source_statement_step
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {n : Nat}
     (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀)
+    (hcallPtr : CallPtrFrozenInductionStep D Δ Γ₀)
     (hLower : ∀ m, m < n → SourceStatementLayoutAt D Δ Γ₀ m ∧ SourceBlockLayoutAt D Δ Γ₀ m)
     (s : BC.Statement)
     (hBlocks : ∀ b : BC.Block, BC.Statement.blockRank b < BC.Statement.rank s →
@@ -697,7 +698,7 @@ private theorem source_statement_step
         fun c hc => Finset.mem_union_left _ (hcs₀ hc)
       simp only [BC.Statement.subst] at htarget ⊢
       obtain ⟨out, he, hi, hn, hframe, hghosts⟩ :=
-        callPtr_frozen_induction_step
+        hcallPtr
           (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2)
           (protectedSymbols := imported ∪ protectedSymbols)
           hinj hty hf hcs hinv hv htarget
@@ -822,7 +823,8 @@ private theorem source_block_step
             simp only [BC.Block.subst]
 
 private theorem source_at_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀) (n : Nat) :
+    (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀)
+    (hcallPtr : CallPtrFrozenInductionStep D Δ Γ₀) (n : Nat) :
     SourceStatementLayoutAt D Δ Γ₀ n ∧ SourceBlockLayoutAt D Δ Γ₀ n := by
   induction n using Nat.strong_induction_on with
   | h n ih =>
@@ -833,7 +835,7 @@ private theorem source_at_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : B
         | h k ihsyntax =>
             constructor
             · intro s hs
-              exact source_statement_step hD hcall ih s
+              exact source_statement_step hD hcall hcallPtr ih s
                 (fun b hb => (ihsyntax (BC.Statement.blockRank b) (hb.trans_eq hs)).2 b rfl)
             · intro b hb
               exact source_block_step hD b
@@ -844,18 +846,21 @@ private theorem source_at_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : B
         fun b => (hsyntax (BC.Statement.blockRank b)).2 b rfl⟩
 
 theorem source_statement_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    (hD : D.WellFormed) (hcall : CallInductionStep D Δ Γ₀) (n : Nat) :
+    (hD : D.WellFormed) (hcall : CallInductionStep D Δ Γ₀)
+    (hcallPtr : CallPtrFrozenInductionStep D Δ Γ₀) (n : Nat) :
     SourceStatementAt D Δ Γ₀ n :=
-  SourceStatementLayoutAt.exact (source_at_with_calls hD hcall.frozen n).1
+  SourceStatementLayoutAt.exact (source_at_with_calls hD hcall.frozen hcallPtr n).1
 
 theorem source_block_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    (hD : D.WellFormed) (hcall : CallInductionStep D Δ Γ₀) (n : Nat) :
+    (hD : D.WellFormed) (hcall : CallInductionStep D Δ Γ₀)
+    (hcallPtr : CallPtrFrozenInductionStep D Δ Γ₀) (n : Nat) :
     SourceBlockAt D Δ Γ₀ n :=
-  SourceBlockLayoutAt.exact (source_at_with_calls hD hcall.frozen n).2
+  SourceBlockLayoutAt.exact (source_at_with_calls hD hcall.frozen hcallPtr n).2
 
 theorem source_block_with_frozen_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀) (n : Nat) :
+    (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀)
+    (hcallPtr : CallPtrFrozenInductionStep D Δ Γ₀) (n : Nat) :
     SourceBlockAt D Δ Γ₀ n :=
-  SourceBlockLayoutAt.exact (source_at_with_calls hD hcall n).2
+  SourceBlockLayoutAt.exact (source_at_with_calls hD hcall hcallPtr n).2
 
 end BorrowCheck.LLBCA.Call
