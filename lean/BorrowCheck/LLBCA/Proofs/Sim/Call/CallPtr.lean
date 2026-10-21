@@ -568,14 +568,8 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ�
 theorem EvalOp.promoteGhost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {γ : Lifetime}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value} (hfresh : Γ.fresh γ)
     (h : EvalOp D Δ (Γ.freshBelow γ) Ω op v Ω') :
-    EvalOp D Δ (Γ.freshBelowGhost γ) Ω op v Ω' := by
-  /- PN-TODO(B18-WP1-ghost): `EvalOp` reads the ghosts only through `Copy`: `Copy-SharedBorrow`
-     (`SharedSubtypeGhost`, at `∘`, where a larger ghost set is admissible:
-     `SharedSubtypeMixed.leExcept_subset`, Ghost/MixedFresh.lean) and `Copy-FnPtr` (`Pin`, read
-     at `+Γ` with the ghosts as re-instantiation targets of the dead lifetimes), which needs the
-     ghost growth `G ↦ G ∪ {γ}` of `SharedSubtypeGhostPol` at a positive polarity, as in
-     `Env.SimInvariant.promoteGhost`. -/
-  sorry
+    EvalOp D Δ (Γ.freshBelowGhost γ) Ω op v Ω' :=
+  h.grow (LftCtx.freshBelow_ghostGrow hfresh)
 
 /-- **Mixed retargeting of the current frame** (B18, WP4): the analogue of
     `Env.exists_retargeted_subtype_withCurFrame` in which every binding of the current frame is
@@ -680,8 +674,7 @@ theorem callPtr_declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
     satisfying the simulation invariant read in the body context `freeze_ptr(Γ₀)` (RC-11b),
     whose BC image widens to the BC result `Ω'` in `kill(Γ₀, {γ}) = Γ`. The analogue of
     `call_frozen_induction_step`, with `freeze_ptr(Γ₀)` as the caller context of the callee
-    simulation; the open obligations are the ghost promotion of the evaluations and of the
-    invariant (PN-TODO(B18-WP1-ghost)), the mixed retargeting of the entry
+    simulation; the open obligations are the mixed retargeting of the entry
     (`Env.exists_retargeted_subtypeGhost_withCurFrame`, PN-TODO(B18-WP4)) and the endability of
     the result (PN-TODO(B18-S4)). -/
 theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {n' : Nat}
