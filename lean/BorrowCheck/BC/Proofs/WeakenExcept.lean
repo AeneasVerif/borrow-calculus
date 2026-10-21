@@ -11,8 +11,7 @@ open scoped Classical
 /-!
 # Weakening along a fresh extension
 
-`(W)` of the investigation report (`reports/investigation-uncertain-sorries.md`):
-the subtyping judgements hold in `Γ ∪ {β⃗, C}` as soon as they hold in `Γ` and `β⃗`
+`(W)`: the subtyping judgements hold in `Γ ∪ {β⃗, C}` as soon as they hold in `Γ` and `β⃗`
 does not occur in `Γ`, in the compared types nor in the index `Α`, for every `C`.
 
 `Ctx.Le Γ (Γ ∪ {β⃗, C})` fails only at `β⃗` (dead in `Γ`, live after the extension), so

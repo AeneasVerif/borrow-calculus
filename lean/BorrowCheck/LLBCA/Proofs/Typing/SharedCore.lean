@@ -1296,19 +1296,18 @@ private theorem SharedSubtypeVTP.coreChild_skip_le {D : BC.DeclCtx} {Δ : TyVarC
       subst hv
       simp only [Value.coreChild, Option.some.injEq] at hc
       subst hc
-      have hcb := SharedSubtypeVTP.mono_base hD (hΓ.trans (BC.Ctx.Le.kill_self _ β))
-        (hg.trans (LftCtx.killGhosts_le_kill _ β)) ((LftCtx.ghosts_kill_sub _ β).trans hG)
-        ((LftCtx.ghosts_kill_sub _ β).trans hG) hb hgb hO1 hgh (hw.1.shared_toBC hD)
-      /- PN-TODO(RC-18-sharedcore): the steps from the payload typing `hw.2.2.1` (read at `±Γc`
-         in `kill(Γc, α₀)`) and from the future snapshot `hm` were moved here at `∘`
-         (`toSharedRec`, `mono`); RC-18's `transGhost` needs them at `±Γ_b` in `kill(Γc, β)`. Missing: their transport with the
-         protection context moved from `Γc` to `Γ_b` (`transport_pol`, `ProtT.of_transSub_sub hb
-         hO1`, as `SharedSubtypeVTP.mono_base` does for the pins); reports/pA4-log.md. -/
-      exact SharedSubtypeVTP.transGhost hD hw.1
-        (.mutLoanRight rfl (SharedSubtypeVTP.transGhost hD hw.1
-          (SharedSubtypeVTP.transGhost hD hw.1 hcb
-            (sorry : SharedSubtypeGhostPol D Δ (Γc.kill β) (.pm Γ_b) v_inner.toBC τ_f))
-          (sorry : SharedSubtypeGhostPol D Δ (Γc.kill β) (.pm Γ_b) τ_f τ_view))) hs
+      have hbase := (hw.1.shared_toBC hD).kill hD (some α₀)
+      have hpay : SharedSubtypeGhostPol D Δ (Γ₀.kill (some α₀)) (.pm Γ₀) v_inner.toBC τ_f :=
+        hw.2.2.1.toSharedRecPol hD (hw.1.weak hD).toBC
+      have hview : SharedSubtypeGhostPol D Δ (Γ₀.kill (some α₀)) (.pm Γ₀) τ_f τ_view :=
+        ((hw.2.2.2.1.mem_subtypePm hm).toSharedRecPol hD hw.2.2.2.2.2.1.toL).transport_pol
+          (by rw [LftCtx.toLftCtx_kill]; exact BC.Ctx.Le.kill_self _ _) (LftCtx.killGhosts_le_kill Γ₀ (some α₀))
+          (.pm_sub (LftCtx.ghosts_kill_sub _ _))
+      have h₀ : SharedSubtypeVTP Γ₀ D Δ Γ₀ v_inner (.mutLoan (some α₀) τ_view) :=
+        .mutLoanRight rfl (SharedSubtypeVTP.transGhost hD hw.1
+          (SharedSubtypeVTP.transGhost hD hw.1 hbase hpay) hview)
+      have h₁ := h₀.mono_base hD hΓ hg hG hG hb hgb hO1 hgh hA
+      exact SharedSubtypeVTP.transGhost hD hw.1 h₁ (.transRule (.mutLoan rfl rfl hα (.refl rfl)) hs)
   | fakeMutLoan hv ht hα hs =>
       intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _ _
       subst hv
