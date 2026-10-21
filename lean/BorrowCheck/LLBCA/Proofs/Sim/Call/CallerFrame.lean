@@ -3,11 +3,12 @@
   named bindings of the caller's current frame across a call.
 
   `Eval-CallPtr-Body-Return` ends a fresh lifetime `γ` after the call. The
-  ending needs every named binding of the caller's current frame to have no
-  hard head whose lifetime dies (`Env.EndableOrNoHard`). The bindings that the
-  call does not overwrite keep the validity of their erased view
-  (`ErasedValidTransport`), which excludes such heads; the destination root
-  additionally receives the written output.
+  ending needs every named binding of the caller's current frame to be deeply
+  endable (`Env.EndableOrNoHard`): each hard head whose lifetime dies lies below
+  an endable anchor. The bindings that the call does not overwrite keep the
+  validity of their erased view (`ErasedValidTransport`), which excludes such
+  heads; the destination root additionally receives the written output, whose
+  anchor is its own.
 -/
 module
 
@@ -441,26 +442,27 @@ theorem Value.NoHardPendingIn.of_erasedValid {Γ : BC.LftCtx} {v : Value}
   Value.NoHardPendingIn.of_eraseHidden
     (Value.NoHardPendingIn.of_eraseCyclicSets h.noHardPendingIn)
 
-/-- **The caller's frame after a returning call has no hard head pending in `Γ`**, provided
-    the caller's named bindings were valid in `Γ` before the call and the written output has
-    no hard head pending in `Γ`: the bindings the call does not overwrite keep the validity of
-    their erased view, and the destination root receives the output by a `Write`. -/
+/-- **The caller's frame after a returning call is deeply endable in `Γ`**, provided
+    the caller's named bindings were valid in `Γ` before the call and the written output is
+    deeply endable in `Γ`: the bindings the call does not overwrite keep the validity of their
+    erased view, so have no hard head pending, and the destination root receives the output
+    by a `Write`. -/
 theorem Env.EndableOrNoHard.of_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω_m Ω_r Ω_dest : Env} {π : Path} {v v_dest : Value}
     (hvalid : ∀ {x : String} {u : Value}, (.named x, u) ∈ Ω.curFrame.bindings →
       u.AllValidLifetimes Γ)
     (hargs : CallerTransport Ω Ω_m) (hcallee : FrameTransport Ω_m Ω_r.outFrames)
-    (hw : EnvWrite Ω_r.popFrame π v Ω_dest) (hv : v.NoHardPendingIn Γ) :
+    (hw : EnvWrite Ω_r.popFrame π v Ω_dest) (hv : v.EndableOrNoHardDeep D Δ Γ) :
     Env.EndableOrNoHard D Δ Γ (Ω_dest.pushAnon v_dest) := by
   intro x u' hmem
-  refine Or.inr ?_
-  obtain ⟨u, hm, hu⟩ := OutcomeCallerFrame.of_return_mem (Pv := fun w => w.NoHardPendingIn Γ)
-    hargs hcallee hw hv hmem
+  obtain ⟨u, hm, hu⟩ := OutcomeCallerFrame.of_return_mem
+    (Pv := fun w => w.EndableOrNoHardDeep D Δ Γ) hargs hcallee hw hv hmem
   have herased : u.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ :=
     (hvalid hm).eraseHidden.eraseCyclicSets
   rcases hu with ht | ⟨u_mid, P, w, ht, hw', hwr⟩
-  · exact Value.NoHardPendingIn.of_erasedValid (ht Γ herased)
-  · exact (Value.NoHardPendingIn.of_erasedValid (ht Γ herased)).write hw' hwr
+  · exact Value.EndableOrNoHardDeep.of_noHard (Value.NoHardPendingIn.of_erasedValid (ht Γ herased))
+  · exact Value.EndableOrNoHardDeep.write_of_noHard
+      (Value.NoHardPendingIn.of_erasedValid (ht Γ herased)) hwr hw'
 
 end BorrowCheck.LLBCA.Call
 

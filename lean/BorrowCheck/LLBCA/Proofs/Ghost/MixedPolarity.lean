@@ -14,9 +14,8 @@ public import BorrowCheck.BC.Proofs.Ghost.GhostCtx
 /-!
 # Mixed judgements at a polarity other than `∘` (design PN)
 
-Statements of the facts of `reports/pn-spec.md` § 2.5 (P-kill) and of the transport of the
-links read at `±` (§ 4.2) used by the proof layer (WP-C: P-facts; WP-D/E: protection of the
-links; RC-22: ghost subsets of the `-FnPtr-Neg-Kill` leaves).
+The facts of `reports/pn-spec.md` § 2.5 (P-kill) and the transport of the links read at `±`
+(§ 4.2) used by the proof layer.
 -/
 
 namespace BorrowCheck.LLBCA

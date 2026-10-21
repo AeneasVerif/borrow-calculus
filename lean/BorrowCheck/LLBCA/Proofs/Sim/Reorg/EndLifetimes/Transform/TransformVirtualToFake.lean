@@ -118,7 +118,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
             rw [hto] at hexact
             exact SharedSubtypeVTP.transGhost hD hwf
               (.mutLoanRight rfl
-                (SharedSubtypeVT.toView (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)) hb hexact))
+                (SharedSubtypeVT.toView hD (hΓΓ'.trans (LftCtx.ViewLe.kill_self Γ' _)) hb hexact))
               hview)
       exact .fakeMutLoanSkip rfl hsharedInner
   | virtualMutLoanSkip hsource hinner =>

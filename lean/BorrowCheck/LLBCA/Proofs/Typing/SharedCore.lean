@@ -1296,7 +1296,7 @@ private theorem SharedSubtypeVTP.coreChild_skip_le {D : BC.DeclCtx} {Δ : TyVarC
       subst hv
       simp only [Value.coreChild, Option.some.injEq] at hc
       subst hc
-      have hcb := SharedSubtypeVTP.mono_base (hΓ.trans (BC.Ctx.Le.kill_self _ β))
+      have hcb := SharedSubtypeVTP.mono_base hD (hΓ.trans (BC.Ctx.Le.kill_self _ β))
         (hg.trans (LftCtx.killGhosts_le_kill _ β)) (hG.kill β).1
         (hG.kill β).1 hb hgb hO1 hgh (hw.1.shared_toBC hD) (hd := (hG.kill β).2)
       have htyped := ((SubtypeMixed.pkill hw.2.2.1).toSharedRec hD hw.1.toBC).mono
@@ -1313,7 +1313,7 @@ private theorem SharedSubtypeVTP.coreChild_skip_le {D : BC.DeclCtx} {Δ : TyVarC
       subst hv
       simp only [Value.coreChild, Option.some.injEq] at hc
       subst hc
-      exact .mutLoanRight ht (hs.kill _)
+      exact .mutLoanRight ht (hs.kill hD _)
   | shrLoan hv ht hs =>
       intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _ _
       subst hv

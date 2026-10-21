@@ -1392,7 +1392,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
             (hGWf.kill _)
               Αw hret hwf
-              (hinner.kill _)))
+              (hinner.kill hD _)))
       | fakeMutLoanSkip hsource hinner =>
           injection hsource
           subst_vars
@@ -1495,7 +1495,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
               rw [htoa] at hexact
               exact SharedSubtypeVTP.transGhost hD hwfa
                 (.mutLoanRight rfl
-                  (SharedSubtypeVTP.mono_base (BC.Ctx.Le.trans hWfΓ'
+                  (SharedSubtypeVTP.mono_base hD (BC.Ctx.Le.trans hWfΓ'
                    (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
                    (hGWf.kill _).1 (hGWf.kill _).1
                    hWfb hgWfb hO1b hghb hexact (hd := (hGWf.kill _).2)))
@@ -1592,7 +1592,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
             (hGWf.kill _)
               Αw hret hwf
-              (hinner.kill _))
+              (hinner.kill hD _))
       | fakeMutLoanSkip hsource hinner =>
           injection hsource
           subst_vars

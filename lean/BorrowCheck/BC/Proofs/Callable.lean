@@ -508,6 +508,25 @@ theorem Values.AllLiveLifetimes.endable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (h : ∀ τ ∈ τs, τ.AllLiveLifetimes Γ) : Values.Endable D Δ Γ τs :=
   fun τ hτ => Value.AllLiveLifetimes.endable τ (hw τ hτ) (h τ hτ)
 
+/-- A callable type is endable: its lifetimes are live, so it has no give-back
+    obligation and no pending ADT, and every position `endable` recurses into is callable. -/
+theorem Value.Callable.endable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ : Value}
+    (h : τ.Callable D Δ Γ) : τ.Endable D Δ Γ := by
+  unfold Value.Callable at h
+  induction h with
+  | lit hv => exact .lit hv
+  | var hv _ => exact .var hv
+  | tuple hv _ ih => exact .tuple hv ih
+  | mutBorrow hv hα _ _ _ ihc =>
+      exact .mutBorrow hv (fun hd => absurd hd (LftLiveNonempty.not_dead hα)) ihc
+  | shrBorrow hv _ _ _ => exact .shrBorrow hv
+  | box hv _ ih => exact .box hv ih
+  | adt hv hd _ hαs _ ih =>
+      exact .adt hv hd (fun ⟨i, hi, hdead⟩ => LftLiveNonempty.not_dead (hαs i hi) hdead)
+        (fun j hj _ => ih j hj)
+  | cons hv _ ih => exact .cons hv ih
+  | fnPtr hv _ _ _ _ _ => exact .fnPtr hv
+
 /-- Callability implies callability where `∅` is considered live. -/
 theorem Value.Callable.callableAtValid {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ : Value}
     (h : τ.Callable D Δ Γ) :

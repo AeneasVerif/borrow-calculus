@@ -1753,7 +1753,7 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
               rw [htoView] at hexact
               exact SharedSubtypeVTP.transGhost hD hwfw
                 (.mutLoanRight rfl
-                  (SharedSubtypeVT.toView (hΓΓ'.trans (LftCtx.ViewLe.kill_self _ _)) hb hexact))
+                  (SharedSubtypeVT.toView hD (hΓΓ'.trans (LftCtx.ViewLe.kill_self _ _)) hb hexact))
                 hshared)
         split
         · exact .fakeMutLoanSkip rfl hsharedInner
