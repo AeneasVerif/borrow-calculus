@@ -2397,10 +2397,11 @@ theorem LftCtx.BaseLe.refl (Γ : LLBCA.LftCtx) : LftCtx.BaseLe Γ Γ :=
   ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, TransSub.refl _ _, subset_rfl, AnchorT.refl _⟩
 
 /-- A shared view of the context `Γ` (protected in `Γ`), read in `Γ'` and protected in `Γ_b`. -/
-theorem SharedSubtypeVT.toView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ_b : LLBCA.LftCtx}
+theorem SharedSubtypeVT.toView {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ Γ' Γ_b : LLBCA.LftCtx}
     {v : Value} {τ : BC.Value} (hΓ : LftCtx.ViewLe Γ Γ') (hb : LftCtx.BaseLe Γ Γ_b)
     (h : SharedSubtypeVT D Δ Γ v τ) : SharedSubtypeVTP Γ_b D Δ Γ' v τ :=
-  SharedSubtypeVTP.mono_base hΓ.le hΓ.ghost hΓ.ghostsSub hΓ.ghostsSub hb.le hb.ghost hb.transSub
+  SharedSubtypeVTP.mono_base hD hΓ.le hΓ.ghost hΓ.ghostsSub hΓ.ghostsSub hb.le hb.ghost hb.transSub
     hb.ghostsSup h hb.anchors
 
 /-- `Α` is the enclosing target-side shared-loan index of the transformed

@@ -63,7 +63,8 @@ theorem PinProt.endDead_live {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     (hwfs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) (hwτ : BC.Value.WellFormed D Δ.toBC τ)
     (h : PinProt D Δ Γ Γ_b f τs τ true) (hτ : BC.Value.EndLifetimes D Ξ τ τ') :
     PinProt D Δ Γ Γ_b f (τs.map (BC.Value.endDeadLifetimes Ξ)) τ' true := by
-  obtain ⟨f_d', n, C, τs_k, τ_o, βs, κs, τsθ, hf', rfl, hfr, hlenκ, hlen', hre, hsub, hcall⟩ := h
+  obtain ⟨f_d', n, C, τs_k, τ_o, βs, κs, τsθ, hf', rfl, hfr, hlenκ, hlen', hre, hsub, hcall,
+    hcl⟩ := h
   obtain rfl : f_d = f_d' := Option.some.inj (hf.symm.trans hf')
   obtain ⟨C', τe, τ'', rfl, -⟩ := hτ.fnPtr_inv
   have hwθ := ReinstDead.wellFormed_list hD hlen' hre hwfs
@@ -93,7 +94,7 @@ theorem PinProt.endDead_live {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     exact hfr'.not_mem hx (Finset.mem_union_right _
       (Finset.mem_biUnion.mpr ⟨some x, List.mem_toFinset.mpr hκ, by simp⟩))
   have hsig := BC.FunDecl.sig_rename_fresh f_d ρ hmap hfix hκβ' hτβ' hτβ
-  rw [← hsig] at hsub
+  rw [← hsig] at hsub hcl
   have hlenβ : βs'.length = n := hfr'.1
   have hβ : BC.Fresh βs'.length βs' Ξ.lifetimes := by
     rw [hlenβ]
@@ -157,7 +158,10 @@ theorem PinProt.endDead_live {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     | mem hn => exact .mem fun hl => hn (hlive hl)
   refine ⟨f_d, n, C', τe, τ'', βs', BC.endLftArgs (Ξ.addLives βs') (κs.map (Option.map ρ)),
     τsθ.map (BC.Value.endDeadLifetimes Ξ), hf, rfl, ?_, by simp [BC.endLftArgs, hlenκ],
-    by simp [hlen'], ?_, hsub', ?_⟩
+    by simp [hlen'], ?_, hsub', ?_,
+    (PinForgetCl.endDeadArgs (Γ := Γ.toLftCtx) (n := n) hD (fun x h => hdeadΞ _ h) hcl).endConstraints
+      (fun x h => hdeadΞ _ h)
+      (fun C₀ τs_s τ_s hsig => BC.Value.EndLifetimes.fnPtr_constraints (hsig ▸ hsigEnd))⟩
   · refine hfr'.mono fun x hx => ?_
     simp only [Finset.mem_union] at hx ⊢
     rcases hx with (h | h) | h

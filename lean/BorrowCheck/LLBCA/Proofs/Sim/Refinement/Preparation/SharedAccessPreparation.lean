@@ -671,7 +671,7 @@ private theorem shared_access_preparation_fuel_supported
                   (.transRule (.mutLoanRight rfl rfl (.refl rfl)) hsub)
                   hwholeAccess hT hc hp hwrite
               refine ⟨Ω₁, w, .mutLoan α η, hprep, hr₁,
-                .mutLoanRight rfl (SharedSubtypeVTP.kill α hv₁),
+                .mutLoanRight rfl (SharedSubtypeVTP.kill hwf.declsWf α hv₁),
                 .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl hd ht,
                 fun Ξ h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hv Ξ h.unfoldStep.2⟩), ?_, hctor.mutLoan_of_dead hd hl₀⟩
               intro Ξ h
@@ -773,7 +773,7 @@ private theorem shared_access_preparation_fuel_supported
                 (BC.Value.WellFormedV.mutLoan_iff.mp hw).1 hl₀.unfoldStep.2 hl hσc hinner
                 (.base rfl rfl rfl) hT hc hp (.base rfl rfl)
             refine ⟨Ω₁, w, .mutLoan α η, hprep, hr₁,
-              .mutLoanRight rfl (SharedSubtypeVTP.kill α hv₁),
+              .mutLoanRight rfl (SharedSubtypeVTP.kill hwf.declsWf α hv₁),
               .mutLoan rfl rfl (.refl rfl) hb,
               .mutLoanDeadLeft rfl rfl hdead ht,
               fun Γ' h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hv Γ' h.unfoldStep.2⟩), ?_,
@@ -935,7 +935,7 @@ private theorem shared_access_preparation_fuel_supported
                 (BC.Value.WellFormedV.mutLoan_iff.mp hw).1 hl₀.unfoldStep.2 hl hσc hs
                 (.derefBox rfl rfl rfl hacc) hT hc hp (.derefBox rfl rfl rfl hwrite₁)
             refine ⟨Ω₁, w, .mutLoan α η, hprep, hr₁,
-              .mutLoanRight rfl (SharedSubtypeVTP.kill α hv₁),
+              .mutLoanRight rfl (SharedSubtypeVTP.kill hwf.declsWf α hv₁),
               .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl hd ht,
               fun Γ' h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hv Γ' h.unfoldStep.2⟩), ?_,
               hctor.mutLoan_of_dead hd hl₀⟩
@@ -1177,7 +1177,7 @@ private theorem shared_access_preparation_fuel_supported
                 (.derefMutBorrow rfl rfl rfl hk hacc) hT hc hp
                 (.derefMutBorrow (α := some _) rfl rfl rfl hwrite₁)
             refine ⟨Ω₁, w, .mutLoan α η, hprep, hr₁,
-              .mutLoanRight rfl (SharedSubtypeVTP.kill α hv₁),
+              .mutLoanRight rfl (SharedSubtypeVTP.kill hwf.declsWf α hv₁),
               .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl hd ht,
               fun Γ' h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hv Γ' h.unfoldStep.2⟩), ?_,
               hctor.mutLoan_of_dead hd hl₀⟩
@@ -1453,7 +1453,7 @@ private theorem shared_access_preparation_fuel_supported
                 (.derefSharedBorrow rfl rfl rfl hk hacc) hT hc hp
                 (.derefShrBorrow (α := some _) rfl rfl rfl hwrite₁)
             refine ⟨Ω₁, w, .mutLoan α η, hprep, hr₁,
-              .mutLoanRight rfl (SharedSubtypeVTP.kill α hv₁),
+              .mutLoanRight rfl (SharedSubtypeVTP.kill hwf.declsWf α hv₁),
               .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl hd ht,
               fun Γ' h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hv Γ' h.unfoldStep.2⟩), ?_,
               hctor.mutLoan_of_dead hd hl₀⟩
@@ -1685,7 +1685,7 @@ private theorem shared_access_preparation_fuel_supported
                 (.fieldTuple rfl hget rfl rfl hacc) hT hc hp
                 (.fieldTuple rfl hget rfl rfl hwrite₁)
             refine ⟨Ω₁, w, .mutLoan α η, hprep, hr₁,
-              .mutLoanRight rfl (SharedSubtypeVTP.kill α hv₁),
+              .mutLoanRight rfl (SharedSubtypeVTP.kill hwf.declsWf α hv₁),
               .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl hd ht,
               fun Γ' h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hv Γ' h.unfoldStep.2⟩), ?_,
               hctor.mutLoan_of_dead hd hl₀⟩
@@ -1956,7 +1956,7 @@ private theorem shared_access_preparation_fuel_supported
                 (.fieldCons rfl hget rfl rfl hacc) hT hc hp
                 (.fieldCons rfl hget rfl rfl hwrite₁)
             refine ⟨Ω₁, w, _, hprep, hr₁,
-              .mutLoanRight rfl (SharedSubtypeVTP.kill _ hv₁),
+              .mutLoanRight rfl (SharedSubtypeVTP.kill hwf.declsWf _ hv₁),
               .mutLoan rfl rfl (.refl rfl) hb, .mutLoanDeadLeft rfl rfl hd ht,
               fun Γ' h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, hv Γ' h.unfoldStep.2⟩), ?_,
               hctor.mutLoan_of_dead hd hl₀⟩

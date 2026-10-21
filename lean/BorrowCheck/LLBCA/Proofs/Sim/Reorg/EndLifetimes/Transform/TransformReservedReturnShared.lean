@@ -159,7 +159,7 @@ private theorem SharedSubtypeVTP.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx
       cases hv
       cases he
       refine SharedSubtypeVTP.transGhost hD hwNew (.mutLoanRight rfl ?_) hs
-      exact SharedSubtypeVT.toView (hΓ.trans (LftCtx.ViewLe.kill_self _ _)) hb (hbase _ hm)
+      exact SharedSubtypeVT.toView hD (hΓ.trans (LftCtx.ViewLe.kill_self _ _)) hb (hbase _ hm)
   | mutLoanRight ht hs ih =>
       intro he hΓ
       exact .mutLoanRight ht (ih he (hΓ.trans (LftCtx.ViewLe.kill_self _ _)))

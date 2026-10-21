@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubstFnPtr
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedMonoPos
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedEndPol
 public import BorrowCheck.BC.Proofs.OffLayoutEq
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.FnPtrEnd
 
 @[expose] public section
 
@@ -20,19 +21,135 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (Lifetime)
 
+/-- **The forget clause of a pin after swapping two dead lifetimes in its signature**
+    (RC-21): the constraints of the new signature are those of the old one renamed by the swap
+    `σ` of `α` and `α'`, both dead in `Γ` and `α'` not occurring in the old signature; opened,
+    they extend `Γ` as the old ones (`BC.LftCtx.extend_congr_dead`). -/
+theorem PinForgetCl.swapDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {f_d : BC.FunDecl} {n : Nat} {S S' : BC.Value} {us : List BC.Value} {α α' : BC.Lifetime}
+    (hα : α ∉ Γ.live) (hα' : α' ∉ Γ.live) (hα'S : α' ∉ S.allLifetimes)
+    (hS' : ∀ C₀ τs_s τ_s, S = .fnPtr n C₀ τs_s τ_s → ∃ τs_s' τ_s',
+      S' = .fnPtr n (BC.LftVarConstraint.substLifetimes (Equiv.swap α α') C₀) τs_s' τ_s')
+    (h : PinForgetCl D Δ Γ f_d n S us) : PinForgetCl D Δ Γ f_d n S' us := by
+  refine h.changeSig (fun C₀ τs_s τ_s hsig => ?_)
+  obtain ⟨τs_s', τ_s', hsig'⟩ := hS' _ _ _ hsig
+  set σ := Equiv.swap α α' with hσdef
+  obtain ⟨hCv, -, -⟩ := BC.Value.allLifetimes_fnPtr_components (n := n) (C := C₀)
+    (τs := τs_s) (τ := τ_s)
+  rw [← hsig] at hCv
+  obtain ⟨hCv', -, -⟩ := BC.Value.allLifetimes_fnPtr_components (n := n)
+    (C := BC.LftVarConstraint.substLifetimes σ C₀) (τs := τs_s') (τ := τ_s')
+  rw [← hsig'] at hCv'
+  refine ⟨_, τs_s', τ_s', hsig', fun βs hβ => ?_⟩
+  have hα'C : α' ∉ BC.LftVarConstraint.lifetimes C₀ := fun hm => hα'S (hCv _ hm)
+  by_cases hαC : α ∈ BC.LftVarConstraint.lifetimes C₀
+  · have hαβ : α ∉ βs := fun hb => (hβ α hb).1 (hCv _ hαC)
+    have hα'σ : α' ∈ BC.LftVarConstraint.lifetimes (BC.LftVarConstraint.substLifetimes σ C₀) := by
+      rw [BC.LftVarConstraint.lifetimes_substLifetimes]
+      exact Finset.mem_image.mpr ⟨α, hαC, Equiv.swap_apply_left α α'⟩
+    have hα'β : α' ∉ βs := fun hb => (hβ α' hb).2 (hCv' _ hα'σ)
+    have hfixβ : βs.map σ = βs := List.map_congr_left (fun b hb =>
+        Equiv.swap_apply_of_ne_of_ne (fun he : b = α => hαβ (he ▸ hb))
+          (fun he : b = α' => hα'β (he ▸ hb)))
+      |>.trans (List.map_id' βs)
+    have hopen : BC.LftVarConstraint.openFree (βs.map some)
+        (BC.LftVarConstraint.substLifetimes σ C₀) =
+        BC.LftOptConstraint.substLifetimes σ (BC.LftVarConstraint.openFree (βs.map some) C₀) := by
+      rw [BC.LftVarConstraint.substLifetimes_openFree, hfixβ]
+    rw [hopen]
+    refine BC.LftCtx.extend_congr_dead ⟨by simp [BC.LftOptConstraint.substLifetimes],
+      fun i hi => ?_⟩
+    have hend : ∀ x : Option BC.Lifetime,
+        (∀ y, x = some y → y ∈ BC.LftVarConstraint.lifetimes C₀ ∨ y ∈ βs) →
+        EndpointAgree Γ βs x (x.map σ) := by
+      rintro (_ | y) hy
+      · exact Or.inl rfl
+      · by_cases hyα : y = α
+        · subst hyα
+          refine Or.inr ⟨fun a ha => ?_, fun a ha => ?_⟩
+          · cases ha; exact ⟨hα, hαβ⟩
+          · simp only [Option.map_some, Option.some.injEq] at ha
+            rw [← ha, Equiv.swap_apply_left]
+            exact ⟨hα', hα'β⟩
+        · have hyα' : y ≠ α' := fun he => by
+            subst he
+            rcases hy _ rfl with h' | h'
+            · exact hα'C h'
+            · exact hα'β h'
+          left
+          show some y = some (σ y)
+          rw [Equiv.swap_apply_of_ne_of_ne hyα hyα']
+    have hmem := List.getElem_mem hi
+    simp only [BC.LftOptConstraint.substLifetimes, List.getElem_map]
+    exact ⟨hend _ fun y hy => BC.LftVarConstraint.mem_openFree hmem (Or.inl hy),
+      hend _ fun y hy => BC.LftVarConstraint.mem_openFree hmem (Or.inr hy)⟩
+  · rw [BC.LftVarConstraint.substLifetimes_eq_self (fun x hx =>
+      Equiv.swap_apply_of_ne_of_ne (fun he : x = α => hαC (he ▸ hx))
+        (fun he : x = α' => hα'C (he ▸ hx)))]
+
+/-- **The forget clause of a pin under `Reorg-FreshLifetime`** (RC-21): the pin's choices are
+    renamed by the swap `σ` of `α` (fresh) with `α'` (fresh for everything); the type arguments
+    of the signature may change arbitrarily, its constraints only depending on the lifetime
+    arguments (`PinForgetCl.swapDead`), then `α` is added live (`PinForgetCl.addSink`). -/
+theorem PinForgetCl.addLive_swap {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : LftCtx} {α α' : BC.Lifetime} {f_d : BC.FunDecl} {n : Nat} {βs : List BC.Lifetime}
+    {κs : List (Option BC.Lifetime)} {τs' τs₂ us : List BC.Value}
+    (hn : βs.length = n) (hαΓ : α ∉ Γ.toLftCtx.live) (hα'Γ : α' ∉ Γ.toLftCtx.live)
+    (hα'S : α' ∉ (f_d.sig βs κs τs').allLifetimes) (hus : ∀ u ∈ us, α ∉ u.lifetimes)
+    (h : PinForgetCl D Δ Γ.toLftCtx f_d n (f_d.sig βs κs τs') us) :
+    PinForgetCl D Δ (Γ.addLive α).toLftCtx f_d n
+      (f_d.sig (βs.map (Equiv.swap α α')) (κs.map (Option.map (Equiv.swap α α'))) τs₂) us := by
+  set σ := Equiv.swap α α' with hσdef
+  have hsh : ∀ C₀ ts t, f_d.sig βs κs τs' = .fnPtr n C₀ ts t → ∃ ts' t',
+      f_d.sig (βs.map σ) (κs.map (Option.map σ)) τs₂ =
+        .fnPtr n (BC.LftVarConstraint.substLifetimes σ C₀) ts' t' := by
+    intro C₀ ts t hsig
+    have e := BC.FunDecl.sig_substLifetimes σ.injective f_d βs κs τs'
+    rw [hsig, BC.Value.substLifetimes_fnPtr] at e
+    simp only [BC.FunDecl.sig] at e ⊢
+    injection e with hn' hC
+    exact ⟨_, _, by rw [hn', hC]⟩
+  have e : f_d.sig βs κs τs' = .fnPtr n
+      (BC.LftOptConstraint.closeBody βs (f_d.instConstraints κs))
+      (f_d.inputs.map (fun p =>
+        (p.2.substDecl f_d.binders (κs.map BC.LftVar.ofOpt) τs').closeBody βs))
+      ((f_d.output.substDecl f_d.binders (κs.map BC.LftVar.ofOpt) τs').closeBody βs) := by
+    rw [← hn]; rfl
+  obtain ⟨hCv, -, -⟩ := BC.Value.allLifetimes_fnPtr_components (n := n)
+    (C := BC.LftOptConstraint.closeBody βs (f_d.instConstraints κs))
+    (τs := f_d.inputs.map (fun p =>
+        (p.2.substDecl f_d.binders (κs.map BC.LftVar.ofOpt) τs').closeBody βs))
+    (τ := (f_d.output.substDecl f_d.binders (κs.map BC.LftVar.ofOpt) τs').closeBody βs)
+  rw [← e] at hCv
+  refine (h.swapDead hαΓ hα'Γ hα'S hsh).addSink hD (fun x => Finset.mem_insert) (fun c hc => hc)
+    (fun c hc => Or.inl hc) hαΓ hus ?_
+  intro C₁ ts t h1
+  obtain ⟨ts', t', h2⟩ := hsh _ _ _ e
+  rw [h1] at h2
+  injection h2 with _ hC
+  rw [hC, BC.LftVarConstraint.lifetimes_substLifetimes]
+  intro hm
+  obtain ⟨x, hx, hxe⟩ := Finset.mem_image.mp hm
+  have hx' : x = α' := by
+    have := congrArg σ hxe
+    rwa [hσdef, Equiv.swap_apply_self, Equiv.swap_apply_left] at this
+  exact hα'S (hx' ▸ hCv x hx)
+
 /-- **A pin survives `Reorg-FreshLifetime`**, when the fresh lifetime `α` occurs nowhere in the
     type arguments and the pinned type, bottom annotations included. The pin's own choices (its
     opening names `β⃗`, lifetime arguments `κ⃗`) may mention `α`: they are renamed by the swap of
     `α` with a lifetime `α′` fresh for everything, dead in `Γ ∪ {α}`, and the `±` derivation is
     renamed along (`SharedSubtypeMixed.substLifetimes_pol`), then moved to `Γ ∪ {α}`
     (`SharedSubtypeMixed.addLive_pol`). -/
-theorem PinProt.addLive_of_allLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx}
+theorem PinProt.addLive_of_allLifetimes {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ Γ_b : LftCtx}
     {f : String} {τs : List BC.Value} {τ : BC.Value} {allowDead : Bool} {α : BC.Lifetime}
     (hfresh : Γ.toLftCtx.fresh α) (hfreshb : Γ_b.toLftCtx.fresh α)
     (hατs : ∀ τ_j ∈ τs, α ∉ τ_j.allLifetimes) (hατ : α ∉ τ.allLifetimes)
     (h : PinProt D Δ Γ Γ_b f τs τ allowDead) :
     PinProt D Δ (Γ.addLive α) (Γ_b.addLive α) f τs τ allowDead := by
-  obtain ⟨f_d, n, C, τs_k, τ_o, βs, κs, τs', hf, hτ, hfr, hlenκ, hlen, hre, hsub, hcall⟩ := h
+  obtain ⟨f_d, n, C, τs_k, τ_o, βs, κs, τs', hf, hτ, hfr, hlenκ, hlen, hre, hsub, hcall,
+    hcl⟩ := h
   set κs₂ := if allowDead then κs.map Γ.endLft else κs with hκs₂
   set τs₂ := if allowDead then τs'.map (BC.Value.endDeadLifetimes Γ) else τs' with hτs₂
   have hαΓ : α ∉ Γ.toLftCtx.lifetimes := fun hm =>
@@ -121,7 +238,10 @@ theorem PinProt.addLive_of_allLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_
     (fun z hz => Finset.mem_singleton.mp hz ▸ not_mem_allLifetimes_swap hα'τ)
   rw [hsigσ κs τs' hτs'σ, hτσ] at h₂
   refine ⟨f_d, n, C, τs_k, τ_o, βs.map σ, κs.map (Option.map σ), τs', hf, hτ, ?_,
-    by simp [hlenκ], hlen, fun j hj => ?_, h₂, ?_⟩
+    by simp [hlenκ], hlen, fun j hj => ?_, h₂, ?_,
+    PinForgetCl.addLive_swap hD hfr.1 hfresh.1
+      (fun hl => hα'Γ (BC.LftCtx.live_sub_lifetimes _ _ hl)) hα'S
+      (fun u hu hm => hατs u hu (BC.Value.lifetimes_subset_allLifetimes u hm)) hcl⟩
   · -- the renamed opening names are fresh for the larger contexts
     refine ⟨by simp [hfr.1], hfr.2.1.map σ.injective, ?_⟩
     refine Finset.eq_empty_of_forall_notMem fun y hy => ?_
@@ -283,7 +403,8 @@ theorem PinProt.addLive_keep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx}
     (hsub : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) (f_d.sig βs κs τs') τ)
     (hcall : (f_d.sig βs (if allowDead then κs.map Γ.endLft else κs)
       (if allowDead then τs'.map (BC.Value.endDeadLifetimes Γ) else τs')).CallableAt
-        (live := BC.LftLiveOpt) D Δ.toBC Γ) :
+        (live := BC.LftLiveOpt) D Δ.toBC Γ)
+    (hcl : PinForgetCl D Δ Γ.toLftCtx f_d n (f_d.sig βs κs τs') τs) :
     PinProt D Δ (Γ.addLive α) (Γ_b.addLive α) f τs τ allowDead := by
   set κs₂ := if allowDead then κs.map Γ.endLft else κs with hκs₂
   have hαΓ : α ∉ Γ.toLftCtx.lifetimes := fun hm =>
@@ -402,7 +523,9 @@ theorem PinProt.addLive_keep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx}
         hwS₂.closed)
       (.transRule h₂ (SharedSubtypeMixed.of_layoutEquivalent hD hleτ.symm hwτσL hwτL hcτσ hcτ))
   refine ⟨f_d, n, C, τs_k, τ_o, βs.map σ, κs.map (Option.map σ), τs', hf, hτ, ?_,
-    by simp [hlenκ], hlen, fun j hj => ?_, hsubNew, ?_⟩
+    by simp [hlenκ], hlen, fun j hj => ?_, hsubNew, ?_,
+    PinForgetCl.addLive_swap hD hfr.1 hfresh.1
+      (fun hl => hα'Γ (BC.LftCtx.live_sub_lifetimes _ _ hl)) hα'S hατs hcl⟩
   · -- the renamed opening names are fresh for the larger contexts
     refine ⟨by simp [hfr.1], hnd, ?_⟩
     refine Finset.eq_empty_of_forall_notMem fun y hy => ?_
@@ -584,7 +707,8 @@ theorem PinProt.addLive_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx} {
     (hατs : ∀ τ_j ∈ τs, α ∉ τ_j.lifetimes) (hατ : α ∉ τ.lifetimes)
     (h : PinProt D Δ Γ Γ_b f τs τ allowDead) :
     PinProt D Δ (Γ.addLive α) (Γ_b.addLive α) f τs τ allowDead := by
-  obtain ⟨f_d, n, C, τs_k, τ_o, βs, κs, τs', hf, hτ, hfr, hlenκ, hlen, hre, hsub, hcall⟩ := h
+  obtain ⟨f_d, n, C, τs_k, τ_o, βs, κs, τs', hf, hτ, hfr, hlenκ, hlen, hre, hsub, hcall,
+    hcl⟩ := h
   have hlτ' : τs.length = f_d.typeVars.length := by
     obtain ⟨f_d₀, hf₀, hl₀⟩ := hlτ
     rwa [Option.some.inj (hf.symm.trans hf₀)]
@@ -640,8 +764,15 @@ theorem PinProt.addLive_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx} {
       have hle := hE id κs
       rw [hmapId, hmapId] at hle
       exact hle.callableAt_left hl hcall
+  -- the forget clause at `τ⃗₂`: the constraints of the signature do not depend on the type
+  -- arguments
+  have hcl₂ : PinForgetCl D Δ Γ.toLftCtx f_d n (f_d.sig βs κs τs₂) τs :=
+    PinForgetCl.changeSig (K := Γ.toLftCtx) (n := n) (fun C₀ ts t hsig => by
+      simp only [BC.FunDecl.sig] at hsig
+      injection hsig with hn hC
+      exact ⟨C₀, _, _, by simp only [BC.FunDecl.sig]; rw [← hn, ← hC], fun _ _ => rfl⟩) hcl
   exact PinProt.addLive_keep hD hfresh hfreshb hατs hατ hf hlτ' hwτs hτ hfr hlenκ hlen₂ hre₂
-    hsub₂ hcall₂
+    hsub₂ hcall₂ hcl₂
 
 /-- A pin survives `Reorg-FreshLifetime` (`PinProt.addLive_wf` at `Γ_b = Γ`). -/
 theorem Pin.addLive_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {f : String}
