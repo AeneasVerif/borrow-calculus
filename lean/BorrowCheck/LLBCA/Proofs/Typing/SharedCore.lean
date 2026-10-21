@@ -273,25 +273,10 @@ decreasing_by
     | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hiv)
       omega
 
-/-- The shared core of a well-formed value is a shared subtype of its BC image. **False on
-    function pointers under PN** (R5): use `Value.sharedCore_toBC_of_noFnPtr` or
-    `Value.sharedCore_compat_toBC`. Kept for the remaining callers in
-    `Sim/Reorg/EndLifetimes/**` (agent A; changes recorded in `reports/pC-log.md`). -/
-theorem Value.sharedCore_toBC
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool} {v : Value}
-    (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow) :
-    SharedSubtypeGhost D Δ Γ (v.sharedCore D) v.toBC :=
-  (fun _ => by
-      -- PN-TODO(R5): `τ_fn,0 ≤& τ_fn` is the mid-point removed by design PN (spec § 1.2,
-      -- § 5); false on pointers: `r5.sharedCore_toBC_false` (`Proofs/Tests/SharedCoreFnPtr.lean`;
-      -- `f<'a>(x: &'a ())`, `τ_fn,0 = fn(&l₁ ())`, `τ_fn = fn(&l₂ ())`, both pinned by `Refl`).
-      -- Decision (coordinator): re-anchor the consumers on pins; this statement stays only for
-      -- the A-owned callers (HardStep, PreserveGiveBack).
-      sorry) hw
-
 /-- **The shared core of a well-formed value without function pointers is a shared subtype
-    of its BC image** (`Value.sharedCore_toBC` away from the pointers, where it fails under
-    PN, R5). -/
+    of its BC image.** The comparison fails on function pointers under PN (R5: the shared core
+    `τ_fn,0` and the BC image `τ_fn` of a pointer are two independent pins, counterexample in
+    `Proofs/Tests/SharedCoreFnPtr.lean`); there, use `Value.sharedCore_core_toBC`. -/
 theorem Value.sharedCore_toBC_of_noFnPtr
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool} {v : Value}
     (hD : D.WellFormed) (hn : v.NoFnPtr) (hw : v.WellFormed D Δ Γ Α allow) :
@@ -413,7 +398,7 @@ decreasing_by
 /-- **The shared core of a well-formed value is compatible with its BC image** (R5,
     re-anchored): the shared core is a shared view (`Value.sharedCore_shared`), and every
     shared view of a well-formed value is compatible with it (`SharedSubtypeVTP.toCompat`). Unlike
-    `Value.sharedCore_toBC`, this holds on function pointers (the two pinned types of a pointer
+    `Value.sharedCore_toBC_of_noFnPtr`, this holds on function pointers (the two pinned types of a pointer
     have the same layout). -/
 theorem Value.sharedCore_compat_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {v : Value} (hD : D.WellFormed)
@@ -1264,27 +1249,10 @@ theorem SharedSubtypeVT.toSharedCore_core
     SharedSubtypeCore D Δ Γ (v.sharedCore D) τ :=
   h.toSharedCore_core_le hD hw (.refl _) (.refl _)
 
-/-- Every shared view of a value well formed in a smaller context is bounded by its shared
-    core. **False on function pointers under PN** (R5): use
-    `SharedSubtypeVTP.toSharedCore_le_of_noFnPtr`. Kept for the remaining callers in
-    `Sim/Reorg/EndLifetimes/**` (agent A; changes recorded in `reports/pC-log.md`). -/
-theorem SharedSubtypeVTP.toSharedCore_le
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LLBCA.LftCtx}
-    {v : Value} {τ : BC.Value} (h : SharedSubtypeVTP Γ_b D Δ Γ v τ)
-    (hD : D.WellFormed) {Γ₀ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
-    (hw : v.WellFormed D Δ Γ₀ Α allow) (hΓ : BC.Ctx.Le Γ₀ Γ)
-    (hg : BC.Ctx.Le Γ₀.killGhosts Γ.killGhosts) :
-    SharedSubtypeGhost D Δ Γ (v.sharedCore D) τ :=
-  (fun _ => by
-      -- PN-TODO(R5): the shared core `τ_fn,0` against a pinned view: not derivable from the
-      -- pins (mid-point removed, spec § 5); false on pointers: `r5.toSharedCore_le_false`
-      -- (`Proofs/Tests/SharedCoreFnPtr.lean`). Decision (coordinator): re-anchor the consumers
-      -- on pins; kept for the A-owned callers (CyclicPair, TransformGiveBackShared).
-      sorry) hw
-
 /-- **Every shared view of a value without function pointers, well formed in a smaller
-    context, is bounded by its shared core** (`SharedSubtypeVTP.toSharedCore_le` away from the
-    pointers, where it fails under PN, R5). -/
+    context, is bounded by its shared core.** The bound fails on function pointers under PN (R5:
+    the views of a pointer are its pins, and no type is below all of them); there, use
+    `SharedSubtypeVTP.toSharedCore_core_le`. -/
 theorem SharedSubtypeVTP.toSharedCore_le_of_noFnPtr
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LLBCA.LftCtx}
     {v : Value} {τ : BC.Value} (h : SharedSubtypeVTP Γ_b D Δ Γ v τ)
@@ -1293,15 +1261,6 @@ theorem SharedSubtypeVTP.toSharedCore_le_of_noFnPtr
     (hg : BC.Ctx.Le Γ₀.killGhosts Γ.killGhosts) :
     SharedSubtypeGhost D Δ Γ (v.sharedCore D) τ :=
   h.toSharedCore_le_gen hD hw hn hΓ hg
-
-/-- Every shared view of a well-formed value is bounded by its shared core. -/
-theorem SharedSubtypeVT.toSharedCore
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
-    {v : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ v τ)
-    (hD : D.WellFormed) {Α : BC.LftSet} {allow : Bool}
-    (hw : v.WellFormed D Δ Γ Α allow) :
-    SharedSubtypeGhost D Δ Γ (v.sharedCore D) τ :=
-  h.toSharedCore_le hD hw (.refl _) (.refl _)
 
 /-- `SharedSubtypeVT.coreChild_skip`, generalized over a smaller context in which
     the wrapper is well formed. The wrapper's specific rules are replayed on the

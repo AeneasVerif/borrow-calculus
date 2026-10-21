@@ -20,6 +20,7 @@ public import BorrowCheck.LLBCA.Proofs.ExpandTyping
 public import BorrowCheck.BC.Proofs.FreshBelowExtend
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedFreshLft
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedEnd
+public import BorrowCheck.BC.Proofs.OffLayoutEq
 
 @[expose] public section
 
@@ -491,24 +492,272 @@ private theorem SharedSubtypeGhost.addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   SharedSubtypeMixed.addLiveF hD hfresh rfl (LftCtx.fresh_not_mem_ghosts (Γ := Γ) hfresh) hw₀ h₀ h₁
     hlc₀ h
 
-/-- `SharedSubtypeGhost.addLive` for the core comparison (RC-20). -/
+/-- Renaming outside the layout annotations agrees with the full renaming outside the layout
+    annotations. -/
+private theorem offLayoutEq_mapOptNoLayout_mapOpt (g : Option Lifetime → Option Lifetime) :
+    ∀ τ : BC.Value, BC.Value.OffLayoutEq (τ.mapOptLifetimesNoLayout g) (τ.mapOptLifetimes g) := by
+  intro τ
+  induction τ using BC.Value.induct with
+  | lit l =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+      exact .lit l
+  | var a =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+      exact .var a
+  | symbolic s l =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+      exact .symbolic s l
+  | tuple τs ih =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+      exact .tuple (by simp only [List.length_map]) fun i hi _ => by
+        simp only [List.getElem_map]
+        exact ih _ (List.getElem_mem (by simpa only [List.length_map] using hi))
+  | mutBorrow α p c ihp ihc =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+      exact .mutBorrow _ ihp ihc
+  | shrBorrow α τ ih =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+      exact .shrBorrow _ ih
+  | mutLoan α τ ih =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+      exact .mutLoan _ ih
+  | shrLoan α τ ih =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+      exact .shrLoan _ ih
+  | resLoan α p c β f ihp ihc ihf =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+      exact .resLoan _ _ ihp ihc ihf
+  | resBorrow α p β f ihp ihf =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+      exact .resBorrow _ _ ihp ihf
+  | box τ ih =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+      exact .box ih
+  | adt T αs τs ih =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+      exact .adt T _ (by simp only [List.length_map]) fun i hi _ => by
+        simp only [List.getElem_map]
+        exact ih _ (List.getElem_mem (by simpa only [List.length_map] using hi))
+  | cons T n τs υs ihτ ihυ =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+      exact .cons T n (by simp only [List.length_map])
+        (fun i hi _ => by
+          simp only [List.getElem_map, BC.Value.eraseFree_mapOptLifetimes])
+        (by simp only [List.length_map]) fun i hi _ => by
+          simp only [List.getElem_map]
+          exact ihυ _ (List.getElem_mem (by simpa only [List.length_map] using hi))
+  | bot τ ih =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+      exact .bot (BC.Value.eraseFree_mapOptLifetimes g τ).symm
+  | fnPtr n C τs τ ihs ih =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+      exact .fnPtr n _ (by simp only [List.length_map]) (fun i hi _ => by
+        simp only [List.getElem_map]
+        exact ihs _ (List.getElem_mem (by simpa only [List.length_map] using hi))) ih
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      simp only [BC.Value.mapOptLifetimesNoLayout, BC.Value.mapOptLifetimes]
+      exact .ifThenElse s ih₀ ih₁
+
+/-- Erasing the function-pointer types commutes with a renaming outside the layout
+    annotations. -/
+private theorem fnErase_mapOptNoLayout (g : Option Lifetime → Option Lifetime) :
+    ∀ τ : BC.Value, fnErase (τ.mapOptLifetimesNoLayout g) = (fnErase τ).mapOptLifetimesNoLayout g
+  | .lit _ | .var _ | .symbolic _ _ | .bot _ => by
+      simp only [BC.Value.mapOptLifetimesNoLayout, fnErase]
+  | .fnPtr _ _ _ _ => by
+      simp only [BC.Value.mapOptLifetimesNoLayout, fnErase, List.map_nil,
+        BC.LftVarConstraint.mapFree]
+  | .tuple τs => by
+      simp only [BC.Value.mapOptLifetimesNoLayout, fnErase, List.map_map]
+      congr 1
+      exact List.map_congr_left fun τ _ => fnErase_mapOptNoLayout g τ
+  | .mutBorrow α τ_p τ_c => by
+      simp only [BC.Value.mapOptLifetimesNoLayout, fnErase, fnErase_mapOptNoLayout g τ_p,
+        fnErase_mapOptNoLayout g τ_c]
+  | .shrBorrow α τ => by
+      simp only [BC.Value.mapOptLifetimesNoLayout, fnErase, fnErase_mapOptNoLayout g τ]
+  | .mutLoan α τ => by
+      simp only [BC.Value.mapOptLifetimesNoLayout, fnErase, fnErase_mapOptNoLayout g τ]
+  | .shrLoan α τ => by
+      simp only [BC.Value.mapOptLifetimesNoLayout, fnErase, fnErase_mapOptNoLayout g τ]
+  | .resBorrow α τ_p β τ_f => by
+      simp only [BC.Value.mapOptLifetimesNoLayout, fnErase, fnErase_mapOptNoLayout g τ_p,
+        fnErase_mapOptNoLayout g τ_f]
+  | .resLoan α τ_p τ_c β τ_f => by
+      simp only [BC.Value.mapOptLifetimesNoLayout, fnErase, fnErase_mapOptNoLayout g τ_p,
+        fnErase_mapOptNoLayout g τ_c, fnErase_mapOptNoLayout g τ_f]
+  | .box τ => by
+      simp only [BC.Value.mapOptLifetimesNoLayout, fnErase, fnErase_mapOptNoLayout g τ]
+  | .adt T αs τs => by
+      simp only [BC.Value.mapOptLifetimesNoLayout, fnErase, List.map_map]
+      congr 1
+      exact List.map_congr_left fun τ _ => fnErase_mapOptNoLayout g τ
+  | .cons T n τs υs => by
+      simp only [BC.Value.mapOptLifetimesNoLayout, fnErase, List.map_map]
+      congr 1
+      exact List.map_congr_left fun τ _ => fnErase_mapOptNoLayout g τ
+  | .ifThenElse s τ₀ τ₁ => by
+      simp only [BC.Value.mapOptLifetimesNoLayout, fnErase, fnErase_mapOptNoLayout g τ₀,
+        fnErase_mapOptNoLayout g τ₁]
+
+/-- Erasing the function-pointer types does not add lifetimes. -/
+private theorem fnErase_lifetimes_subset :
+    ∀ τ : BC.Value, ∀ x ∈ (fnErase τ).lifetimes, x ∈ τ.lifetimes := by
+  intro τ
+  induction τ using BC.Value.induct with
+  | lit | var | symbolic | bot => intro x hx; simp only [fnErase, BC.Value.lifetimes] at hx; simp at hx
+  | fnPtr => intro x hx; simp [fnErase, BC.Value.lifetimes, BC.LftVarConstraint.lifetimes] at hx
+  | tuple τs ih =>
+      intro x hx
+      simp only [fnErase, BC.Value.lifetimes, mem_foldl_union] at hx ⊢
+      rcases hx with hx | ⟨y, hy, hx⟩
+      · exact Or.inl hx
+      · obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hy
+        exact Or.inr ⟨z, hz, ih z hz x hx⟩
+  | mutBorrow α p c ihp ihc =>
+      intro x hx
+      simp only [fnErase, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+      rcases hx with (hx | hx) | hx
+      · exact Or.inl (Or.inl hx)
+      · exact Or.inl (Or.inr (ihp x hx))
+      · exact Or.inr (ihc x hx)
+  | shrBorrow α τ ih | mutLoan α τ ih | shrLoan α τ ih =>
+      intro x hx
+      simp only [fnErase, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+      rcases hx with hx | hx
+      · exact Or.inl hx
+      · exact Or.inr (ih x hx)
+  | resLoan α p c β f ihp ihc ihf =>
+      intro x hx
+      simp only [fnErase, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+      rcases hx with (((hx | hx) | hx) | hx) | hx
+      · exact Or.inl (Or.inl (Or.inl (Or.inl hx)))
+      · exact Or.inl (Or.inl (Or.inl (Or.inr (ihp x hx))))
+      · exact Or.inl (Or.inl (Or.inr (ihc x hx)))
+      · exact Or.inl (Or.inr hx)
+      · exact Or.inr (ihf x hx)
+  | resBorrow α p β f ihp ihf =>
+      intro x hx
+      simp only [fnErase, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+      rcases hx with ((hx | hx) | hx) | hx
+      · exact Or.inl (Or.inl (Or.inl hx))
+      · exact Or.inl (Or.inl (Or.inr (ihp x hx)))
+      · exact Or.inl (Or.inr hx)
+      · exact Or.inr (ihf x hx)
+  | box τ ih =>
+      intro x hx
+      simp only [fnErase, BC.Value.lifetimes] at hx ⊢
+      exact ih x hx
+  | adt T αs τs ih =>
+      intro x hx
+      simp only [fnErase, BC.Value.lifetimes, Finset.mem_union, mem_foldl_union] at hx ⊢
+      rcases hx with hx | hx | ⟨y, hy, hx⟩
+      · exact Or.inl hx
+      · exact Or.inr (Or.inl hx)
+      · obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hy
+        exact Or.inr (Or.inr ⟨z, hz, ih z hz x hx⟩)
+  | cons T n τs υs ihτ ihυ =>
+      intro x hx
+      simp only [fnErase, BC.Value.lifetimes, mem_foldl_union] at hx ⊢
+      rcases hx with hx | ⟨y, hy, hx⟩
+      · exact Or.inl hx
+      · obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hy
+        exact Or.inr ⟨z, hz, ihυ z hz x hx⟩
+  | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
+      intro x hx
+      simp only [fnErase, BC.Value.lifetimes, Finset.mem_union] at hx ⊢
+      rcases hx with hx | hx
+      · exact Or.inl (ih₀ x hx)
+      · exact Or.inr (ih₁ x hx)
+
+/-- `SharedSubtypeGhost.addLive` for the core comparison (RC-20). The witness `τ_m` may hold the
+    fresh `α` inside its function-pointer types (it only agrees with `τ₀` outside them): its
+    lifetimes are first renamed outside the layout annotations along the swap of `α` with a
+    lifetime `α'` fresh for everything. The renamed witness agrees with `τ₀` outside the
+    function-pointer types (the swap fixes the lifetimes of `τ₀`), and it is layout equivalent to
+    the fully renamed witness, below the renamed `τ₁`, itself layout equivalent to `τ₁`. -/
 private theorem SharedSubtypeCore.addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {α : Lifetime} {τ₀ τ₁ : BC.Value}
     (hD : D.WellFormed) (hfresh : Γ.toLftCtx.fresh α)
-    (hw₀ : τ₀.WellFormed D Δ.toBC)
     (h₀ : α ∉ τ₀.lifetimes) (h₁ : α ∉ τ₁.lifetimes)
     (h : SharedSubtypeCore D Δ Γ τ₀ τ₁) :
     SharedSubtypeCore D Δ (Γ.addLive α) τ₀ τ₁ := by
-  -- PN-TODO(R5-fresh): the witness `τ_m` of the core comparison agrees with `τ₀` outside its
-  -- function-pointer types, so `α` can only occur in `τ_m` inside a function-pointer type, where
-  -- `SharedSubtypeMixed.addLiveF` cannot be applied (it needs `α ∉ τ_m.lifetimes`). Missing:
-  -- rename `α` to a lifetime `β` fresh for `Γ, τ₀, τ₁, τ_m` in `τ_m` only
-  -- (`SharedSubtypeMixed.substLifetimes` with `Equiv.swap α β`; `fnErase_substLifetimes`;
-  -- `BC.Compat.substLifetimes`; `BC.Value.WellFormed.renameLifetimes`). The renaming also
-  -- touches the layout annotations of `τ₁` (`α ∉ τ₁.lifetimes` does not cover them), so a lemma
-  -- "`⊢_ghost ≤ˢ` only reads the layout annotations up to compatibility" is needed too.
-  -- Alternative: add `lifetimes(τ_m) ⊆ lifetimes(τ₀) ∪ lifetimes(τ)` to the definition.
-  sorry
+  obtain ⟨τ_m, he, hc, hwm, hs⟩ := h
+  obtain ⟨βs, hlen, -, hfr⟩ := BC.Lifetime.exists_fresh_list
+    (Γ.toLftCtx.lifetimes ∪ τ₀.allLifetimes ∪ τ₁.allLifetimes ∪ τ_m.allLifetimes ∪ Γ.ghosts ∪
+      {α}) 1
+  obtain ⟨α', hβs⟩ : ∃ α', βs = [α'] := by
+    match βs, hlen with
+    | [a], _ => exact ⟨a, rfl⟩
+  subst hβs
+  have hα'all := hfr α' (List.mem_singleton_self _)
+  simp only [Finset.mem_union, Finset.mem_singleton, not_or] at hα'all
+  obtain ⟨⟨⟨⟨⟨hα'Γ, hα'₀⟩, hα'₁⟩, hα'm⟩, hα'G⟩, hα'α⟩ := hα'all
+  have hαΓ : α ∉ Γ.toLftCtx.lifetimes := BC.LftCtx.fresh_not_mem_lifetimes hfresh
+  have hαG : α ∉ Γ.ghosts := LftCtx.fresh_not_mem_ghosts (Γ := Γ) hfresh
+  let σ := Equiv.swap α α'
+  have hσΓ : Γ.toLftCtx = BC.LftCtx.substLifetimes σ Γ.toLftCtx :=
+    (BC.LftCtx.substLifetimes_eq_self (ρ := σ) fun x hx => swap_fix hαΓ hα'Γ hx).symm
+  have hσG : Γ.ghosts.image σ = Γ.ghosts := by
+    ext x
+    constructor
+    · intro hx
+      obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp hx
+      rw [swap_fix hαG hα'G hy]
+      exact hy
+    · intro hx
+      exact Finset.mem_image.mpr ⟨x, hx, swap_fix hαG hα'G hx⟩
+  have hcm : τ_m.Closed := BC.Value.WellFormed.closed τ_m hwm
+  have hwmL : τ_m.WellFormedL D Δ.toBC := hwm.toL
+  have hc₁ : τ₁.Closed := (hs.closed_iff hD).mp hcm
+  have hw₁ : τ₁.WellFormedL D Δ.toBC := (hs.wellFormedL_iff hD hcm).mp hwmL
+  -- the fully renamed witness is below `τ₁` in `Γ`, then in `Γ` revived at `α`
+  have hsσ := hs.substLifetimes σ (Γ' := Γ) hσΓ
+  rw [hσG] at hsσ
+  have hw₁σ : (τ₁.substLifetimes σ).WellFormedL D Δ.toBC := by
+    rw [BC.Value.substLifetimes_eq_mapOpt]
+    exact (BC.Value.WellFormedL.mapOptLifetimes_iff hD τ₁ _ hc₁).mpr hw₁
+  have he₁ := layout_swap hD hw₁ hc₁ h₁ hα'₁
+  have hl₁ := ((he₁.subtypeRecV hD Δ.toBC Γ.toLftCtx ∅ hc₁ (by lcv_close) hw₁ hw₁σ).2).toSharedRec
+    hD hw₁σ
+  have hmσ : SharedSubtypeGhost D Δ Γ (τ_m.substLifetimes σ) τ₁ :=
+    .transRule hsσ (SharedSubtypeMixed.of_bc hl₁)
+  have hwmσ : (τ_m.substLifetimes σ).WellFormedL D Δ.toBC := by
+    rw [BC.Value.substLifetimes_eq_mapOpt]
+    exact (BC.Value.WellFormedL.mapOptLifetimes_iff hD τ_m _ hcm).mpr hwmL
+  have hcmσ : (τ_m.substLifetimes σ).Closed := by
+    rw [BC.Value.substLifetimes_eq_mapOpt]
+    exact BC.Value.closed_of_eraseFree_eq (BC.Value.eraseFree_mapOptLifetimes _ τ_m) hcm
+  have hαmσ : α ∉ (τ_m.substLifetimes σ).lifetimes := fun hx =>
+    not_mem_allLifetimes_swap hα'm (BC.Value.lifetimes_subset_allLifetimes _ hx)
+  have hrev := SharedSubtypeGhost.addLive hD hfresh hwmσ hαmσ h₁ hcmσ hmσ
+  -- the witness renamed outside its layout annotations
+  let g : Option Lifetime → Option Lifetime := Option.map σ
+  have hwg : (τ_m.mapOptLifetimesNoLayout g).WellFormedL D Δ.toBC :=
+    (BC.Value.WellFormedL.mapOptLifetimesNoLayout_iff hD g τ_m hcm).mpr hwmL
+  have hcg : (τ_m.mapOptLifetimesNoLayout g).Closed :=
+    BC.Value.closed_of_eraseFree_eq (BC.Value.mapOptLifetimes_const_mapOptLifetimesNoLayout g τ_m)
+      hcm
+  have hlay : BC.Value.LayoutEquivalent D (τ_m.mapOptLifetimesNoLayout g) (τ_m.substLifetimes σ) := by
+    rw [BC.Value.substLifetimes_eq_mapOpt]
+    rw [BC.Value.substLifetimes_eq_mapOpt] at hwmσ hcmσ
+    exact BC.Value.OffLayoutEq.layoutEquivalent hD _ _ (offLayoutEq_mapOptNoLayout_mapOpt g τ_m)
+      hwg hwmσ hcg hcmσ
+  have hlow := ((hlay.subtypeRecV hD Δ.toBC (Γ.addLive α).toLftCtx ∅ hcg hcmσ hwg hwmσ).1).toSharedRec
+    hD hwg
+  have hfix : ∀ x ∈ (fnErase τ₀).lifetimes, g (some x) = some x := by
+    intro x hx
+    have hx₀ := fnErase_lifetimes_subset τ₀ x hx
+    have hxα : x ≠ α := fun e => h₀ (e ▸ hx₀)
+    have hxα' : x ≠ α' := fun e => hα'₀ (e ▸ BC.Value.lifetimes_subset_allLifetimes _ hx₀)
+    simp only [g, Option.map_some]
+    exact congrArg some (Equiv.swap_apply_of_ne_of_ne hxα hxα')
+  refine ⟨τ_m.mapOptLifetimesNoLayout g, ?_, ?_, hwg.toWF hcg,
+    .transRule (SharedSubtypeMixed.of_bc hlow) hrev⟩
+  · rw [fnErase_mapOptNoLayout, ← he,
+      mapOptNoLayout_congr_lifetimes (g := fun x => x) rfl _ hfix, BC.Value.mapOptLifetimesNoLayout_id]
+  · exact hc.trans (BC.Compat.ofShapeRec hwmL hwg hcm hcg
+      (BC.Value.shape_mapOptLifetimesNoLayout g τ_m).symm)
 
 /-- `SubtypeMixed.addLiveF` at `⊢_ghost`. -/
 private theorem SubtypeGhost.addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
@@ -2119,7 +2368,7 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.1)
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.1)
                 (h.2.2.1.closed _) h.2.2.2.2.1,
-              SharedSubtypeCore.addLive hD hfresh h.2.2.2.2.2.2
+              SharedSubtypeCore.addLive hD hfresh
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.1)
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.2)
                 h.2.2.2.2.2.1,
@@ -2145,7 +2394,7 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.1)
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.1)
                 (h.2.2.2.2.1.closed _) h.2.2.2.2.2.2.1,
-              SharedSubtypeCore.addLive hD hfresh h.2.2.2.2.2.2.2.2
+              SharedSubtypeCore.addLive hD hfresh
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.2.1)
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.2.2.1)
                 h.2.2.2.2.2.2.2.1,
@@ -2758,7 +3007,7 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ_u.2.1)
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hv.2.1)
           hτc.2.1 hp)
-        (SharedSubtypeCore.addLive hD hfreshΓ hwv.2.2.2.2.2.2
+        (SharedSubtypeCore.addLive hD hfreshΓ
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hv.2.2.2.1)
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ_u.2.2) hc)
   | cyclicMutBorrow heq hty hle hp hc =>
@@ -2774,7 +3023,7 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ_u.2.1)
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hv.2.2.1)
           hτc.2.1 hp)
-        (SharedSubtypeCore.addLive hD hfreshΓ hwv.2.2.2.2.2.2.2.2
+        (SharedSubtypeCore.addLive hD hfreshΓ
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hv.2.2.2.2.1)
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ_u.2.2) hc)
   | cyclicMutLoan heq hmem hshared =>
