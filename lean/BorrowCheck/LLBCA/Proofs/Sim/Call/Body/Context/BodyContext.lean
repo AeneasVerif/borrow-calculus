@@ -33,7 +33,8 @@ def liftContext (Γ : LLBCA.LftCtx) (Ξ : BC.LftCtx) (σ : Lifetime → Lifetime
           Finset.mem_union_right _ (Ξσ.liveValid c hc).2⟩
     ghosts := Γ.ghosts ∩ Γ.live
     ghostsLive := fun _ hg => Finset.mem_union_left _ (Finset.mem_inter.mp hg).2
-    anchors := Γ.anchors ∩ Γ.frozen }
+    anchors := Γ.anchors ∩ Γ.frozen
+    anchorsFrozen := fun _ h => Finset.mem_union_left _ (Γ.frozenLive (Finset.mem_inter.mp h).2) }
 
 theorem liftContext_ghosts_frozen (Γ : LLBCA.LftCtx) (Ξ : BC.LftCtx)
     (σ : Lifetime → Lifetime) :

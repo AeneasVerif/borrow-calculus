@@ -2557,7 +2557,11 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
             · exact absurd (Γ.ghostsLive hg) hfreshΓ.1
             · exact ⟨hg, hx⟩
           · rintro ⟨hg, hx⟩
-            exact ⟨hg, Or.inr hx⟩)
+            exact ⟨hg, Or.inr hx⟩) (by
+          change Γ.anchors ∩ ((Γ.toLftCtx.addLive α).kill _).frozen =
+            Γ.anchors ∩ (Γ.toLftCtx.kill _).frozen
+          rw [hbc]
+          rfl)
       rw [← heq] at hinner
       exact .mutLoanRight rfl hinner
   | shrLoanRight hty hinner =>

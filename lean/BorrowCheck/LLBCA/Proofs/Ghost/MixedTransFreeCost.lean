@@ -199,7 +199,7 @@ inductive SubtypeMTFCost (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifetim
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
         LLBCA.SubtypeMixedVTFP D Δ G ε Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
-      (∀ j (hj : j < τs.length), ε ≠ .circ → LLBCA.TyParamGuarded D T_d j →
+      (∀ j (hj : j < τs.length), ε ≠ .circ → LLBCA.Guarded D T_d j →
         SubtypeV D Δ.toBC Γ.toLftCtx (T_d.tyVarVariance j) τs[j] τs'[j]) →
       SubtypeMTFCost D Δ G ε 0 Γ Α v₀ v₁
   | cons : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
@@ -273,7 +273,7 @@ inductive SubtypeMTFCost (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifetim
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
         LLBCA.SubtypeMixedVTFP D Δ G ε Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
-      (∀ j (hj : j < τs.length), LLBCA.TyParamGuarded D T_d j →
+      (∀ j (hj : j < τs.length), LLBCA.Guarded D T_d j →
         SubtypeV D Δ.toBC Γ.toLftCtx (T_d.tyVarVariance j) τs[j] τs'[j]) →
       LLBCA.SubtypeMixedTFP D Δ G ε Γ Α (.adt T (αs'.map LftVar.ofOpt) τs') v₁ →
       SubtypeMTFCost D Δ G ε c Γ Α v₀ (.adt T (αs.map LftVar.ofOpt) τs) →

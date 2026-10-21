@@ -430,7 +430,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
         BC.LftLe Γ₀ (some (σ.applyLft c.shorter)) (some (σ.applyLft c.longer))) →
       SubstFresh σ f_d Γ₀ (f_d.lifetimes.map σ.applyLft) (f_d.typeVars.map σ.applyTy)
         (Ωs (m + 1)) →
-      Γ₁ = Γ₀.freeze →
+      Γ₁ = Γ₀.freezePtr →
       EnvSubtype D Δ Γ₁
         ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs (m + 1)))
         Ω_e →
@@ -491,7 +491,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
         BC.LftLe Γ₀ (some (σ.applyLft c.shorter)) (some (σ.applyLft c.longer))) →
       SubstFresh σ f_d Γ₀ (f_d.lifetimes.map σ.applyLft) (f_d.typeVars.map σ.applyTy)
         (Ωs (m + 1)) →
-      Γ₁ = Γ₀.freeze →
+      Γ₁ = Γ₀.freezePtr →
       EnvSubtype D Δ Γ₁
         ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs (m + 1)))
         Ω_e →

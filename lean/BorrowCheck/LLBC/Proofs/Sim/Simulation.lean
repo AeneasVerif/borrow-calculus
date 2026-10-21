@@ -91,7 +91,8 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
       Program.statement_erasure_inv hcode
     simp only [List.length_map] at hαCode
     obtain ⟨b_l, Ω_e_l, o_b_l, hinit_l, hbody_l, hbody_rel, hbody_state⟩ :=
-      Call.initialized_body hd (hαCode.symm.trans hα) hτ hwargs hm hi hst hz hops hinputs hΓ
+      Call.initialized_body hd (hαCode.symm.trans hα) hτ hwargs hm hi hst hz hops hinputs
+        (by rw [hΓ]; rfl)
         hsub hbody (fun _ => ih) htypesCode hopsCode hstate hEnv
     obtain ⟨Ω_b_l, rfl, hEnv_b⟩ := hbody_rel.state_inv
     simp only [Outcome.ExecutionState] at hbody_state
@@ -141,7 +142,8 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
       Program.statement_erasure_inv hcode
     simp only [List.length_map] at hαCode
     obtain ⟨b_l, Ω_e_l, o_b_l, hinit_l, hbody_l, hbody_rel, hbody_state⟩ :=
-      Call.initialized_body hd (hαCode.symm.trans hα) hτ hwargs hm hi hst hz hops hinputs hΓ
+      Call.initialized_body hd (hαCode.symm.trans hα) hτ hwargs hm hi hst hz hops hinputs
+        (by rw [hΓ]; rfl)
         hsub hbody (fun _ => ih) htypesCode hopsCode hstate hEnv
     exact ⟨o_b_l, .callBodyStop rfl hn hinit_l hbody_l
       (hbody_rel.stop hstop), hbody_rel, hbody_state⟩

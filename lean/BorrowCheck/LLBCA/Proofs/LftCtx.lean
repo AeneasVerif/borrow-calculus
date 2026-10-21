@@ -91,6 +91,26 @@ theorem Le.ghosts {Γ Γ' : LftCtx} (h : Γ.Le Γ') : Γ.ghosts = Γ'.ghosts := 
 
 theorem Le.anchors {Γ Γ' : LftCtx} (h : Γ.Le Γ') : Γ.anchors = Γ'.anchors := h.2.2
 
+/-- A frozen lifetime which `kill(Γ, Α)` keeps live stays frozen there. -/
+theorem mem_killSet_frozen {Γ : BC.LftCtx} {A : Finset BC.Lifetime} {r : BC.Lifetime}
+    (hr : r ∈ Γ.frozen) (hl : BC.LftLive (Γ.killSet A) r) : r ∈ (Γ.killSet A).frozen := by
+  classical
+  simp only [BC.LftLive, BC.LftCtx.killSet, Finset.mem_filter] at hl ⊢
+  exact ⟨hr, hl.2⟩
+
+/-- `kill(Γ, Α)` keeps the anchors which it keeps live (RC-11b, `anchors ⊆ frozen`). -/
+theorem mem_anchors_killSet {Γ : LftCtx} {A : Finset BC.Lifetime} {r : BC.Lifetime}
+    (ha : r ∈ Γ.anchors) (hl : BC.LftLive (Γ.toLftCtx.killSet A) r) :
+    r ∈ (Γ.killSet A).anchors :=
+  Finset.mem_inter.mpr ⟨ha, mem_killSet_frozen (Γ.anchorsFrozen ha) hl⟩
+
+/-- When `kill(Γ, Α)` ends no frozen lifetime, it keeps all the anchors. -/
+theorem anchors_killSet_of_frozen_live {Γ : LftCtx} {A : Finset BC.Lifetime}
+    (h : ∀ r ∈ Γ.frozen, BC.LftLive (Γ.toLftCtx.killSet A) r) :
+    (Γ.killSet A).anchors = Γ.anchors :=
+  Finset.inter_eq_left.mpr fun _ ha =>
+    mem_killSet_frozen (Γ.anchorsFrozen ha) (h _ (Γ.anchorsFrozen ha))
+
 end LftCtx
 
 end BorrowCheck.LLBCA

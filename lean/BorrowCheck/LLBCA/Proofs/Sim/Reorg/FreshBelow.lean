@@ -370,7 +370,7 @@ noncomputable def LftCtx.freshBelowOn (Γ : LftCtx) (γ : Lifetime) (S : Finset 
     LftCtx :=
   { toLftCtx := Γ.toLftCtx.freshBelowOn γ S, ghosts := Γ.ghosts
     ghostsLive := fun _ h => Finset.mem_insert_of_mem (Finset.mem_union_left _ (Γ.ghostsLive h))
-    anchors := Γ.anchors }
+    anchors := Γ.anchors, anchorsFrozen := Γ.anchorsFrozen }
 
 theorem LftCtx.freshBelowOn_empty (Γ : LftCtx) (γ : Lifetime) :
     Γ.freshBelowOn γ ∅ = Γ.addLive γ :=
@@ -488,7 +488,10 @@ theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA
     LftCtx.ext' hk (by
       change Γ.ghosts ∩ (LftCtx.killSet (Γ.freshBelow γ) {γ}).toLftCtx.live = Γ.ghosts
       rw [hk]
-      exact Finset.inter_eq_left.mpr Γ.ghostsLive)
+      exact Finset.inter_eq_left.mpr Γ.ghostsLive) (by
+      change Γ.anchors ∩ (LftCtx.killSet (Γ.freshBelow γ) {γ}).toLftCtx.frozen = Γ.anchors
+      rw [hk]
+      exact Finset.inter_eq_left.mpr Γ.anchorsFrozen)
   rw [hctx] at hreorg hinv'
   exact ⟨Ω', hreorg, hinv', hto⟩
 
