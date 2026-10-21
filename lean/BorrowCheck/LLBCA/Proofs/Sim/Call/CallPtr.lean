@@ -339,7 +339,8 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
      by the ghost `γ`, which is dead in `kill(Γ₀, ghosts)`, so the opened comparisons hold by
      `Lft-Dead-Le` (E9 positive, `Tests/E9GhostInstance.lean`; E2/E3 for the output widening,
      which is read in BC at `kill(Γ₀, {γ}) = Γ`). The clauses of the collapsed type arguments
-     at `freeze_ptr(Γ₀)` (same live lifetimes and constraints as `Γ₀`) follow from the (*) conditions of the function-pointer well-formedness, read in an
+     at `freeze_ptr(Γ₀)` (same live lifetimes and constraints as `Γ₀`) follow from the (*)
+     conditions of the function-pointer well-formedness, read in an
      extension `Γ ∪ {β⃗', C₀}` of `Γ` whose dead lifetimes may differ from those of `Γ`
      (`LftCtx.liftExtend`), hence a transport of the collapse between the two contexts. -/
   sorry
@@ -676,12 +677,13 @@ theorem callPtr_declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
     (simulated in `Γ.freshBelow γ`, where the simulation invariant holds) and the instance of
     `callPtr_bc_reduction`: either the callee stops, or it returns and every premise of
     `Eval-CallPtr-Body-Return` but the final reorganization holds, at an environment `Ω'₆`
-    satisfying the in-step invariant whose BC image widens to the BC result `Ω'` in
-    `kill(Γ₀, {γ}) = Γ`. The analogue of `call_frozen_induction_step`; the open obligations
-    are the ghost promotion of the evaluations and of the invariant (PN-TODO(B18-WP1-ghost)),
-    the mixed entry (`callPtr_declared_entry_framed`, PN-TODO(B18-WP4)), the caller-side return
-    from the in-step invariant (PN-TODO(B18-WP5-weak)) and the endability of the result
-    (PN-TODO(B18-S4)). -/
+    satisfying the simulation invariant read in the body context `freeze_ptr(Γ₀)` (RC-11b),
+    whose BC image widens to the BC result `Ω'` in `kill(Γ₀, {γ}) = Γ`. The analogue of
+    `call_frozen_induction_step`, with `freeze_ptr(Γ₀)` as the caller context of the callee
+    simulation; the open obligations are the ghost promotion of the evaluations and of the
+    invariant (PN-TODO(B18-WP1-ghost)), the mixed retargeting of the entry
+    (`Env.exists_retargeted_subtypeGhost_withCurFrame`, PN-TODO(B18-WP4)) and the endability of
+    the result (PN-TODO(B18-S4)). -/
 theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {n' : Nat}
     (hD : D.WellFormed)
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
