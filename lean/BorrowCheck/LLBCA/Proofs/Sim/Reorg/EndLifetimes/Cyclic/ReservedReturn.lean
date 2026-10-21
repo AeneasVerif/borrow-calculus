@@ -101,7 +101,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hborrow : Read current P (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
-    (hcurrent : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ current p)
+    (hcurrent : HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ current p)
     (hfuture : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ f_b f_l)
     (hdead : BC.LftDead (Γ.killSet Alpha) (some β₀))
     (hreturn : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ (latestFuture p ts_b) f_b) :
@@ -141,11 +141,10 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     hlLoan.2.2.2.1.write hwrite ⟨trivial, hlBorrow.2.2.2.1, hlBorrow.2.2.2.2.1,
       hlBorrow.2.2.2.2.2.1,
       BC.Value.AllValidLifetimes.latestFuture hlBorrow.2.2.2.2.2.1 hlBorrow.2.2.2.2.2.2⟩
-  -- PN-TODO(E-1): give-back link (PS-7): the cut current is a `±` link of the
-  -- sequence (give-back, spec § 4.3 E-1, re-pin by `repin_link`).
+  -- The cut current is a `±` link of the sequence: the cut is a BC step (P-mono), followed by
+  -- the cyclic pair's `±` link of the retained content (`crbToCrl`, RC-12).
   have hseqP : subtypeSequence D Δ (Γ.killSet Alpha) ∅ cut.toBC (p :: ts_b) :=
-    ⟨SubtypeMixed.giveBackLinkAt hcut.wellFormed rfl
-        (SubtypeMixed.transRule (SubtypeMixed.of_bc hcut.subtype) hcurrent),
+    ⟨SubtypeMixed.transRule (SubtypeMixed.of_bc_le_pm hcut.subtype (BC.Ctx.Le.refl _)) hcurrent,
       hwBorrow.2.2.2.2.1.retarget_alpha
         (fun _ hγ => Or.inl (BC.LftSet.dead_of_mem_filterLe hdead hγ))⟩
   have hlP : ∀ t ∈ p :: ts_b, t.AllValidLifetimes Γ := by

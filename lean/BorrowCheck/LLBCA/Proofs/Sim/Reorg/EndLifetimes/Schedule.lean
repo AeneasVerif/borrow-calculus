@@ -2710,7 +2710,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         hinv.wellFormed.crbToCrl hborrow
       rcases hloan.cyclicResBorrow_disjoint_or_inside hborrow with hdisj | hinside
       · exact hinv.end_cyclicResBorrow_disjoint_checked hnosb hloan hborrow
-          hcurrent.pkill hfuture hdisj hdead hreturn
+          hcurrent hfuture hdisj hdead hreturn
       · obtain ⟨P, hP⟩ := hinside.2
         have hpath : π_b = ⟨π_l.pos, (π_l.projs ++ [PathElem.loan]) ++ P⟩ := by
           cases π_b with
@@ -2725,7 +2725,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         subst w
         obtain ⟨cut, v_p, v_f, hwrite, hcut, hseqP, hseqF, htoP, htoF,
             hwF, hlF, hlinksP, hlinksF, hmass, hcutMass⟩ :=
-          hinv.prepare_cyclicResBorrow_return hloan hinner hcurrent.pkill hfuture.pkill hdead hreturn
+          hinv.prepare_cyclicResBorrow_return hloan hinner hcurrent hfuture.pkill hdead hreturn
         obtain ⟨Ω', β'_l, hβ, houterWrite, hstep, hstrict, htarget⟩ :=
           hinv.cyclicResBorrow_return_step hloan hinner hdead hwrite hseqP hseqF htoF
             (lt_of_le_of_lt hmass hcutMass)

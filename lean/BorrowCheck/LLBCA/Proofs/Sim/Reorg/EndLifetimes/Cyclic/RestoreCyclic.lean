@@ -229,7 +229,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
-    (hcurrent : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ current p) :
+    (hcurrent : HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ current p) :
     ∃ out,
       subtypedValSequence D Δ (Γ.killSet Alpha)
         (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
@@ -248,12 +248,11 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
   have hwCurrent := hwLoan.2.2.2.1.change_alpha
     (Α' := BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
     (hinv.cyclicResLoan_set_replay hloan hborrow)
-  -- PN-TODO(E-1): give-back link (PS-7): the restored current is a `±` link of the
-  -- sequence (give-back, spec § 4.3 E-1, re-pin by `repin_link`).
+  -- The restored current is a `±` link of the sequence: the cyclic pair's link (`crbToCrl`).
   have hseq : subtypeSequence D Δ (Γ.killSet Alpha)
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       current.toBC (p :: ts_b) :=
-    ⟨SubtypeMixed.giveBackLinkAt hwCurrent rfl hcurrent, hwBorrow.2.2.2.2.1⟩
+    ⟨hcurrent.retarget_alpha_pm (fun _ hβ => absurd hβ (by simp)), hwBorrow.2.2.2.2.1⟩
   have hroot := hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
@@ -353,7 +352,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
-    (hcurrent : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ current p)
+    (hcurrent : HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ current p)
     (hnh : current.NoHardPendingIn (Γ.killSet Alpha)) :
     ∃ out,
       subtypedValSequence D Δ (Γ.killSet Alpha)
@@ -373,12 +372,11 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
   have hwCurrent := hwLoan.2.2.2.1.change_alpha
     (Α' := BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
     (hinv.cyclicResLoan_set_replay hloan hborrow)
-  -- PN-TODO(E-1): give-back link (PS-7): the restored current is a `±` link of the
-  -- sequence (give-back, spec § 4.3 E-1, re-pin by `repin_link`).
+  -- The restored current is a `±` link of the sequence: the cyclic pair's link (`crbToCrl`).
   have hseq : subtypeSequence D Δ (Γ.killSet Alpha)
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       current.toBC (p :: ts_b) :=
-    ⟨SubtypeMixed.giveBackLinkAt hwCurrent rfl hcurrent, hwBorrow.2.2.2.2.1⟩
+    ⟨hcurrent.retarget_alpha_pm (fun _ hβ => absurd hβ (by simp)), hwBorrow.2.2.2.2.1⟩
   have hroot := hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
