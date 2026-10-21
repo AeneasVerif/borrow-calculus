@@ -311,10 +311,10 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
                 cases hτ
                 -- PN-TODO(PS-2): re-pin the pointer at the target of the `∘` step `hstep` from its pin
                 -- `hs'`. Not provable from a `∘` step (it reads the whole function-pointer
-                -- comparison in `kill(Γ, G)`; a pin is a `+` derivation), and the pin of the view is
-                -- consumed (`Value.sharedCopy`, `Copy-FnPtr`). Decision (reports/pA2-log.md, PS-2):
-                -- read the function-pointer comparisons of the shared-view premises at `−Γ`
-                -- (`-Neg-Local`/`-Neg-Kill` leaves); this case then becomes `reinst_val` (PS-1).
+                -- comparison in `kill(Γ, G)`, without protection; a pin is a `±` derivation, RC-19),
+                -- and the pin of the view is consumed (`Value.sharedCopy`, `Copy-FnPtr`). Plan
+                -- (reports/pA3-log.md, RC-18): read the shared-core chain at `±Γ_b`; this case is
+                -- then `PinProt.linkShared` on the step transported into `(Γ, Γ.ghosts)`.
                 exact .fnPtr hv rfl sorry
             | lit hv ht hs => cases ht
             | symbolicElim hv ht hi => cases ht
