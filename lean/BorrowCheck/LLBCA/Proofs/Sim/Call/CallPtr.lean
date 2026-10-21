@@ -399,12 +399,20 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
        for every fresh `γ'`, the forgettability of `collapse_{Γ',γ'}(τ_j)` in `Γ'_γ'`, where
        `Γ' = Γ.freshBelow γ ∪ {β⃗', open(β⃗', C_κ)}` and `C_κ` are the constraints of
        `sig(f)[β⃗, κ⃗, τ⃗'']` (`PinForgetCl`). What remains is
-       `Forgettable.collapse_of_gammaClause(_at)` with `C₀ := C_κ`: its hypothesis
+       `Forgettable.collapse_of_gammaClause(_at)` with `C₀ := C_κ`. Its hypothesis
        `open(α⃗, C_κ)` holds in `Φ = kill(Γ₀, ghosts(Γ) ∪ {γ})` by F-inst
-       (`SharedSubtype.fnPtr_inst`, the step `hsatSig` of `callPtr_pin_lifetimes`), and must be
-       moved to the context of the clause (the non-nested case `ghosts(Γ) = ∅` only kills `γ`);
-       the nested case needs the RC-19 restatement of this lemma (output and arguments read at
-       `±Γ`, reports/pA4-log.md). -/
+       (`SharedSubtype.fnPtr_inst`, the step `hsatSig` of `callPtr_pin_lifetimes`), but it
+       cannot be moved back to the clause's context `Γ.freshBelow γ`: satisfaction transfers
+       from that context to `Φ`, not conversely (nested: a pin lifetime may be a ghost live in
+       `Γ.freshBelow γ` and dead in `Φ`; non-nested: nothing rules out a pin lifetime equal to
+       `γ`). Route: generalise `collapse_of_gammaClause(_at)` (`Ghost/CollapseForget.lean`) to
+       take the satisfaction in `Φ` under `CollapseCtx Θ Φ γ`, i.e. build the renaming
+       morphism of the extension into `Φ` instead of the base context, and map the orderings of
+       `C_κ` through the collapse with `collapse_lftLe_of_killSet`, as `callPtr_pin_lifetimes`
+       does; its "dead in `Γ'` ⇒ dead in `Φ`" step only needs the satisfaction in `Φ`. This
+       covers the nested case without the RC-19 restatement. Then relate the clause's
+       `collapse_{Γ',γ'}(τ_j)` to the `{∅ ↦ γ'}(end_{Γ'}(τ_j))` form of the lemma, and
+       instantiate `Θ = freeze_ptr(Γ₀)`, `Φ = Γ`. -/
     sorry
   · have hτm := List.mem_of_getElem? hj
     exact (callPtr_typeArg_collapse hD hfresh.1 (hwτs τ hτm) (hsym τ hτm) (hval τ hτm)
