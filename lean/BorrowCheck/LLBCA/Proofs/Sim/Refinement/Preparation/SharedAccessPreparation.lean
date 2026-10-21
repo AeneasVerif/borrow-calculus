@@ -1112,14 +1112,11 @@ private theorem shared_access_preparation_fuel_supported
                         (BC.Value.WellFormedV.mutBorrow_iff.mp hw).2.2.1
                         hl₀.unfoldStep.2.2 hl.unfoldStep.2.2 hσc.2.2 hsinner hacc hT hc hpchild hwrite₁
                     obtain ⟨Ω₂, base₂, suffix₂, hprep₂, hr₂, hbase₂⟩ :=
-                      hprep.finish_reserved_current hinv hr hloan hbase.pkill hl₀.unfoldStep.2.2
+                      hprep.finish_reserved_current hinv hr hloan hbase hl₀.unfoldStep.2.2
                         hr₁ hv₁ hctor
-                    /- PN-TODO(RC-18-cyclicsnapshot): RC-18 reads the base of a cyclic reserved
-                       borrow at `±Γ`; `finish_reserved_current` gives it at `∘` (its snapshot
-                       reflection `Value.source_constructor_reflection` is a `∘` comparison). -/
                     refine ⟨Ω₂, _, .mutBorrow (some a) promise η, hprep₂, hr₂,
                       .cyclicResBorrow rfl rfl hborrowLife List.mem_cons_self hfutureCompat
-                        (hbase₂.atPol sorry),
+                        hbase₂,
                       .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hb,
                       .mutBorrow rfl rfl hge hpromiseInv htarget,
                       fun Ξ h => (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, h.unfoldStep.2.1, hv Ξ h.unfoldStep.2.2⟩), ?_, .mutBorrow hctor⟩

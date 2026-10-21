@@ -481,14 +481,6 @@ theorem Polarity.TransRel.pm_sub {G G' : Finset BC.Lifetime} {Γ_b : LftCtx} (hG
     Polarity.TransRel G G' (.pm Γ_b) (.pm Γ_b) :=
   ⟨Γ_b, rfl, ProtT.refl_sub, hG⟩
 
-/-- Bookkeeping for the open RC-18 obligations: a `∘` comparison `_h` together with the same
-    comparison at `ε`, given separately (`_h` only fixes the endpoints, so that the missing
-    `ε`-comparison is stated at the point of use). -/
-theorem SharedSubtypeMixed.atPol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {ε : Polarity} {τ τ' : BC.Value}
-    (_h : SharedSubtypeMixed D Δ Γ G .circ τ τ') (h' : SharedSubtypeMixed D Δ Γ G ε τ τ') :
-    SharedSubtypeMixed D Δ Γ G ε τ τ' := h'
-
 /-- A BC shared subtyping in `Γ` is a mixed one at `±Γ_b` (RC-18 producers; P-mono). -/
 theorem SharedSubtypeMixed.of_bc_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx}
     {G : Finset BC.Lifetime} {τ τ' : BC.Value}

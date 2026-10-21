@@ -50,7 +50,7 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
   cases (hborrow₁.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))).det hwread
   obtain ⟨bases₁, hsnap₁, htable₁, hi₂⟩ := SupportedMatchPreparation.snapshot_all hi₁
   have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
-    hwread hl htable₁ himage'.pkill hs hcf
+    hwread hl htable₁ himage' hs hcf
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
       (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current (w.cyclicSnapshot bases₁ true Α_c)) :=
     hborrow₁.cyclicSnapshot_cmb bases₁
@@ -63,9 +63,6 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
   apply SharedSubtypeMixed.mutLoanDeadLeft rfl rfl (.empty)
   rw [Env.alphaAt_append hborrow₁] at hreflect
   simp only [hentry, Value.alphaAt] at hreflect ⊢
-  /- PN-TODO(RC-18-cyclicsnapshot): RC-18 reads the view of a cyclic mutable loan at `±Γ`, but
-     the snapshot reflection `hreflect` (`Value.cyclicSnapshot_constructor_reflection`) is a `∘`
-     comparison, its image `himage` being one; closing this needs the reflection at `±Γ`. -/
-  exact hreflect.atPol sorry
+  exact hreflect
 
 end BorrowCheck.LLBCA.Call

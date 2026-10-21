@@ -131,7 +131,7 @@ private theorem Value.cyclicSnapshot_cml_observed
 
 /-- Local copy of the pre-open-binders `SharedSubtypeVT.pendingBorrow_initial_current`
     (removed upstream). -/
-private theorem SharedSubtypeVT.pendingBorrow_initial_currentSim
+theorem SharedSubtypeVT.pendingBorrow_initial_currentSim
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ γ : Lifetime} {β : Option Lifetime}
     {reservation : Option Lifetime}
@@ -166,7 +166,7 @@ private theorem SharedSubtypeVT.pendingBorrow_initial_currentSim
 
 /-- Local copy of the pre-open-binders `SharedSubtypeVT.cyclicBorrow_live_current`
     (removed upstream). -/
-private theorem SharedSubtypeVTP.cyclicBorrow_live_currentSim
+theorem SharedSubtypeVTP.cyclicBorrow_live_currentSim
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
     {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ γ : Lifetime} {β : Option Lifetime}
     {p f₀ f promise current : BC.Value} {ts : List BC.Value}

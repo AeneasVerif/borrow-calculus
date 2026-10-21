@@ -95,7 +95,7 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future base suffix))
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f_l ts_l current))
-    (hbase : SharedSubtypeGhost D Δ Γ base initial)
+    (hbase : SharedSubtypeGhostPol D Δ Γ (.pm Γ) base initial)
     (hli : initial.AllValidLifetimes Γ)
     (hprep : Call.SupportedMatchPreparation D Δ Γ Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_l ++ [PathElem.loan]) w)
@@ -104,7 +104,7 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
     ∃ Ω₂ base₂ suffix₂,
       Call.SupportedMatchPreparation D Δ Γ Ω Ω₂ ∧
       EnvRead Ω₂ pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future base₂ suffix₂) ∧
-      SharedSubtypeGhost D Δ Γ base₂ η := by
+      SharedSubtypeGhostPol D Δ Γ (.pm Γ) base₂ η := by
   have hi₁ := hprep.refinement.preserves hinv
   have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
     simpa only [Env.consAnonList_nil] using hi₁.core.wellFormedAndLive
@@ -117,9 +117,9 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
   cases hloan₁.det hloan'
   have hcurrentW := Env.wellFormed_read_at hwf₁.bindingsWf hwread
   have hbase₁c : base₁.Closed := (Env.wellFormed_read_at hwf₁.bindingsWf hr₁).2.2.2.2.2.2.1.closed
-  have himage : SharedSubtypeGhost D Δ Γ w.toBC initial :=
-    .transRule (htyped.pkill.toSharedRec hwf₁.declsWf hcurrentW.toBC)
-      (.transRule (hbase₁.pkill.toSharedRec hwf₁.declsWf
+  have himage : SharedSubtypeGhostPol D Δ Γ (.pm Γ) w.toBC initial :=
+    .transRule (htyped.toSharedRecPol hwf₁.declsWf hcurrentW.toBC)
+      (.transRule (hbase₁.toSharedRecPol hwf₁.declsWf
         (Env.wellFormed_read_at hwf₁.bindingsWf hr₁).2.2.2.2.2.2.1.toL hbase₁c) hbase)
   obtain ⟨bases, hsnap, htable, hi₂⟩ := Call.SupportedMatchPreparation.snapshot_all hi₁
   have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
