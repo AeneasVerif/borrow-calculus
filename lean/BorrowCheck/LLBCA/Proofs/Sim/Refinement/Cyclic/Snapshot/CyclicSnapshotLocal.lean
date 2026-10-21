@@ -2097,13 +2097,8 @@ theorem Value.cyclicSnapshot_linkBases_of
             intros
             rename_i hx
             cases hx
-            -- PN-TODO(PS-7-snapshot/RC-18): the hidden snapshot replaces the current view `τ`
-            -- of a shared borrow by its initial view `τ₀`, so its link reading needs
-            -- `τ₀ ≤ˢ τ` at `±Γ`; `wf_value` (shared borrow) gives `τ₀ ≤ˢ τ` at `∘` only
-            -- (`hv.2.1`), and `∘ ⇒ ±` fails at function pointers (`-FnPtr-Neg-Kill` needs
-            -- `pure_type`/`protected`). Closed by RC-18 (the shared-view conjuncts of
-            -- `wf_value` read at `±Γ`), which is an owner decision (rule/invariant change).
-            sorry
+            -- RC-18: the shared-borrow conjunct of `wf_value` is read at `±Γ`.
+            exact hv.2.1
     | activatedResLoan α p c β f u =>
         cases hidden with
         | false =>
