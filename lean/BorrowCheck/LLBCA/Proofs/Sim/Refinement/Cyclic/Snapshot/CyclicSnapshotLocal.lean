@@ -142,7 +142,26 @@ theorem CyclicRepr.hasType_lower
     (the snapshot pass relaxing at `±Γ_b` and recording the `±` residuals of
     `guidedEraseRecPol`), i.e. the statement specialised to that `Γ_b`. Also feeds the
     erased-current case of
-    `Value.cyclicSnapshot_wellFormed_of`. -/
+    `Value.cyclicSnapshot_wellFormed_of`.
+
+    Redesign (round 4, not landed): every caller instantiates `Γ_b := Γ = bases.ctx`
+    (CyclicSnapshotSource `cyclicSnapshot_pairs`, CyclicSnapshotLocal), so the statement can be
+    specialised to `Γ_b = Γ` and its inputs taken at `±Γ` from the invariant, where they are
+    links: the CMB/CML pair link (`cmlToCmb`, used `.pkill`ed by `snapshot_table`), the
+    `subtypeSequence` steps (read at `±Γ`), the field typings of abstract ADTs
+    (`HasTypeGhostPol (.pm Γ)` in `wf_value`). Steps: (1) `Env.WellFormed.snapshot_table`
+    chooses `lview`/`bview` by `SubtypeMixed.guidedEraseRecPol (PullPol.pm Γ)` on the `±`
+    relaxation (residual at `±Γ`, its `∘` form by `pkill`); (2) the `erase` oracle by choice:
+    the `±Γ` guided erasure when `x ≤^{±Γ} y`, else `SubtypeMixed.exists_snapErasure_oracle`
+    (giving both `eraseLe` and a `±` analogue); (3) the `realize` oracle likewise needs a `±Γ`
+    port of `Value.exists_realize_oracle` (CyclicSnapshotRealize, ~1850 lines, the value-level
+    guided erasure) — the main cost; (4) `±Γ` fields in `Value.SnapshotBounds`, then in
+    `CyclicRepr` itself (its `∘` facts at the `resLoan`/`cyclicResLoan`/`mutLoan`/
+    `virtualMutLoan` views, `shrBorrow`, `activatedResLoan`/`activatedResBorrow`,
+    `ifThenElse`; CheckedCyclicRefinement.lean) or a `±` twin of it produced by
+    `Value.cyclicSnapshot_repr`, and in `CyclicRepr.OrdinaryBases`
+    (`Value.cyclicSnapshot_ordinaryBases`); (5) a `±Γ` port of `CyclicRepr.toBC_subtype_empty`
+    (CyclicViewsOrdinary; its rules are polarity-uniform, the `ifThenElse` BC leaf by P-mono). -/
 theorem CyclicRepr.toBC_link
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ_b : LftCtx} {G : Finset Lifetime}
     {Α : BC.LftSet} {v w : Value}
