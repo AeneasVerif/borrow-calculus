@@ -2520,7 +2520,11 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hsourceWf : source.WellFormed D Δ Γ Α allowDead)
     (hsub : Subtype D Δ Γ Α Λ source target)
-    (hback : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC) :
+    (hback : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC)
+    /- The retained values of the cyclic mutable borrows are kept: `Subtype` alone does not
+       give it (`Subtype-CyclicMutableBorrow` may move the content, RC-12 item 7), it comes
+       from the producer of the step (reference: the steps which mirror a BC step keep it). -/
+    (hkeep : source.CyclicLinks target) :
     Value.EndTransform D Δ Γ Α Λ source target := by
   refine {
     sourceWf := hsourceWf.to_allowDead
@@ -2543,7 +2547,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     sharedLoanOriginsOrFresh :=
       hsub.sharedLoanOriginsOrFresh
     sharedBorrowOrigins := hsub.sharedBorrowOrigins hD hsourceWf
-    cyclicLinks := hsub.cyclicLinks.toR (fun _ => .refl)
+    cyclicLinks := hkeep.toR (fun _ => .refl)
     reservedRecords := Value.ReservedRecordsR.of_subtype (fun _ => .refl) hsub
     sharedLoanUnique := fun huniq =>
       hsub.sharedLoanUnique_of_retarget huniq
@@ -2660,48 +2664,6 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
         obtain ⟨R₀, δ₀, δ, θ_p, u, hinner₀⟩ :=
           hsteps.mutBorrowOrigin hinner
         exact .mutBorrow hsource hinner₀
-
-private theorem Value.EndTransform.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
-    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
-    {allowDead : Bool} {source target : Value}
-    {α₀ α : Lifetime} {β : Option Lifetime}
-    {τ_f : BC.Value} {τs : List BC.Value}
-    (hD : D.WellFormed)
-    (hsourceWf :
-      (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed D Δ Γ Α allowDead)
-    (hsourceLoans : source.loanSet ⊆ Λ)
-    (hdead : BC.LftDead Γ (some α))
-    (hsequence :
-      subtypedValSequence D Δ Γ Α Λ source (τ_f :: τs) target)
-    (hto : target.toBC = latestFuture τ_f τs)
-    (hβ : BC.LftLe Γ β (some α)) :
-    Value.EndTransform D Δ Γ Α Λ
-      (.virtualMutLoan α₀ α source τ_f τs)
-      (.fakeMutLoan β target) := by
-  have hexpose :
-      Subtype D Δ Γ Α Λ
-        (.virtualMutLoan α₀ α source τ_f τs) target :=
-    Subtype.virtualMutLoanDeadLeftRule rfl hdead hsequence
-  have hwrap :
-      Subtype D Δ Γ Α Λ target (.fakeMutLoan β target) :=
-    .fakeMutLoanRight rfl rfl (.refl rfl)
-  have hsourceLoans' :
-      (Value.virtualMutLoan α₀ α source τ_f τs).loanSet ⊆ Λ := by
-    simpa [Value.loanSet, Value.loans] using hsourceLoans
-  have hsub :
-      Subtype D Δ Γ Α Λ
-        (.virtualMutLoan α₀ α source τ_f τs)
-        (.fakeMutLoan β target) :=
-    Subtype.trans hexpose hwrap
-      (Finset.union_subset Finset.Subset.rfl hsourceLoans')
-  have hback :
-      BC.Subtype D Δ.toBC Γ ∅
-        (Value.fakeMutLoan β target).toBC
-        (Value.virtualMutLoan α₀ α source τ_f τs).toBC := by
-    simp only [Value.toBC]
-    rw [hto]
-    exact .mutLoan rfl rfl hβ (.refl rfl)
-  exact hsub.toEndTransform hD hsourceWf hback
 
 structure Env.RootEndTransform
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Ω Ω' : Env)

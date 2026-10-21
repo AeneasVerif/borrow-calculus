@@ -211,14 +211,15 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       old.WellFormed D Δ (Γ.killSet Alpha) Α true →
       Subtype D Δ (Γ.killSet Alpha) Α Ω.loanSet old new)
     (hback :
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC) :
+      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
+    (hkeep : old.CyclicLinks new) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hlocalTransform : ∀ {Α : BC.LftSet},
       old.WellFormed D Δ (Γ.killSet Alpha) Α true →
       Value.EndTransform D Δ (Γ.killSet Alpha) Α Ω.loanSet old new :=
     fun hwf =>
-      (hsub hwf).toEndTransform hinv.wellFormed.declsWf hwf hback
+      (hsub hwf).toEndTransform hinv.wellFormed.declsWf hwf hback hkeep
   have hnewVal : new.AllValidLifetimes Γ :=
     (hstep.allValid hinv.allValid).read hwrite.read_written
   have hlocalPres :=
@@ -309,6 +310,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       refine hinv.preserve_simple_write hnosb hread hwrite
         (.activatedResLoan hread hmem hwrite)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h) ?_ hsub ?_
+          (Value.CyclicLinks.of_childAt_eq (fun e => by
+            cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
       · intro Α inside hf
         cases hf with
         | ifThenElse hv => cases hv
@@ -361,6 +364,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       refine hinv.preserve_simple_write hnosb hread hwrite
         (.activatedResBorrow hread hmem hwrite)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h) ?_ hsub ?_
+          (Value.CyclicLinks.of_childAt_eq (fun e => by
+            cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
       · intro Α inside hf
         cases hf with
         | ifThenElse hv => cases hv
@@ -400,6 +405,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       refine hinv.preserve_simple_write hnosb hread hwrite
         (.resLoanKeep hread hmem hlive hwrite)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h) ?_ hsub ?_
+          (Value.CyclicLinks.of_childAt_eq (fun e => by
+            cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
       · intro Α inside hf
         cases hf with
         | ifThenElse hv => cases hv
@@ -446,6 +453,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       refine hinv.preserve_simple_write hnosb hread hwrite
         (.resBorrowKeep hread hmem hlive hwrite)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h) ?_ hsub ?_
+          (Value.CyclicLinks.of_childAt_eq (fun e => by
+            cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
       · intro Α inside hf
         cases hf with
         | ifThenElse hv => cases hv
@@ -485,6 +494,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       refine hinv.preserve_simple_write hnosb hread hwrite
         (.cyclicResBorrowKeep hread hmem hlive hwrite)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h) ?_ hsub ?_
+          (Value.CyclicLinks.of_childAt_eq (fun e => by
+            cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
       · intro Α inside hf
         cases hf with
         | ifThenElse hv => cases hv
@@ -567,6 +578,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.deadMutBorrow hread hmem hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
+          (Value.CyclicLinks.of_childAt_eq (fun e => by
+            cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
   | deadShrBorrow hread hmem hwrite =>
       rename_i π α τ₀ τ
       have hdead : BC.LftDead (Γ.killSet Alpha) α := by
@@ -618,6 +631,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.deadShrBorrow hread hmem hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
+          (Value.CyclicLinks.of_childAt_eq (fun e => by
+            cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
   | shrBorrowKeep hread hmem hdead hlive hwrite =>
       rename_i π ℓ α₀ τ₀ α τ
       have hnewWf : ∀ {Α : BC.LftSet},
@@ -664,6 +679,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.shrBorrowKeep hread hmem hdead hlive hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
+          (Value.CyclicLinks.of_childAt_eq (fun e => by
+            cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
   | shrLoan hread hmem hdead hwrite =>
       rename_i π vis ℓ α inner
       /- The payload moves from `insert α Α` to `insert none Α`; the extra
@@ -733,6 +750,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.shrLoan hread hmem hdead hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
+          (Value.CyclicLinks.of_childAt_eq (fun e => by
+            cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
   | mutBorrowKeep hread hmem hdead hlive hwrite =>
       rename_i π ℓ α₀ α τ_p_0 τ_p current
       have hnewWf : ∀ {Α : BC.LftSet},
@@ -788,6 +807,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.mutBorrowKeep hread hmem hdead hlive hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
+          (Value.CyclicLinks.of_childAt_eq (fun e => by
+            cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
   | cyclicMutBorrowKeep hread hmem hwrite =>
       rename_i π ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c current
       have hdead : BC.LftDead (Γ.killSet Alpha) β := by
@@ -843,6 +864,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.cyclicMutBorrowKeep hread hmem hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
+          (Value.CyclicLinksR.cyclicMutBorrow rfl Value.CyclicLinks.refl)
   | fakeMutLoan hread hmem hdead hwrite =>
       rename_i π α inner
       have hnewWf : ∀ {Α : BC.LftSet},
@@ -888,6 +910,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.fakeMutLoan hread hmem hdead hwrite)
         hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
+          (Value.CyclicLinks.of_childAt_eq (fun e => by
+            cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
   | cyclicMutLoan hread hmem hdead hwrite =>
       rename_i π vis ℓ Α_c α τ_f τs
       have hnewWf : ∀ {Α : BC.LftSet},
@@ -945,6 +969,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         (.cyclicMutLoan hread hmem hdead hwrite)
         hnewWf hnewForget hnewEnd
         (fun _ => by simp only [Value.NoHardPendingIn, BC.LftLiveOpt]) hnewFrozen hsub hback
+          Value.CyclicLinksR.cyclicMutLoan
 
 theorem SimpleReorgEnd.preserve {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
