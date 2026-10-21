@@ -11,8 +11,7 @@ public import BorrowCheck.BC.Proofs.LftMapTransport
 /-!
 # Facts on the pin of a function pointer (`doc/Proofs/llbca.typ`, Definition (pin))
 
-Pin-level lemma statements of design PN (`reports/pn-spec.md` § 7). They are temporary
-`sorry`s of WP-B′, closed by WP-C.
+Pin-level lemmas of design PN (`reports/pn-spec.md` § 7).
 -/
 
 namespace BorrowCheck.LLBCA
