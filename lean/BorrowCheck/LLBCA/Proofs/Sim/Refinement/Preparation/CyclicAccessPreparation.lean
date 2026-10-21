@@ -96,7 +96,7 @@ theorem MatchPreparation.finish_cyclic_observation
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child))
-    (himage : SharedSubtypeGhost D Δ Γ child.toBC τ₀)
+    (himage : SharedSubtypeGhostPol D Δ Γ (.pm Γ) child.toBC τ₀)
     (hl : τ₀.AllValidLifetimes Γ)
     (hprep : MatchPreparation D Δ Γ Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_b ++ [PathElem.cycle]) w)
@@ -117,7 +117,7 @@ theorem MatchPreparation.finish_cyclic_observation
   have hreflect := Value.cyclicSnapshot_constructor_reflection hwf₁.declsWf
     (Env.wellFormed_read_at hwf₁.bindingsWf hwread)
     (hwf₁.allLive_of_envRead hwread) hl
-    ((himage'.closed_iff hwf₁.declsWf).mp
+    ((himage'.pkill.closed_iff hwf₁.declsWf).mp
       ((Env.wellFormed_read_at hwf₁.bindingsWf hwread).weak hwf₁.declsWf).toBC_closed)
     hbounds himage' hs hcf
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
@@ -132,10 +132,7 @@ theorem MatchPreparation.finish_cyclic_observation
   apply SharedSubtypeMixed.mutLoanDeadLeft rfl rfl (.empty)
   rw [Env.alphaAt_append hborrow₁] at hreflect
   simp only [hentry, Value.alphaAt] at hreflect ⊢
-  /- PN-TODO(RC-18-cyclicsnapshot): RC-18 reads the view of a cyclic mutable loan at `±Γ`, but
-     the snapshot reflection `hreflect` (`Value.cyclicSnapshot_constructor_reflection`) is a `∘`
-     comparison, its image `himage` being one; closing this needs the reflection at `±Γ`. -/
-  exact hreflect.atPol sorry
+  exact hreflect
 
 end BorrowCheck.LLBCA
 

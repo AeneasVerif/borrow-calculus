@@ -209,9 +209,9 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       have hsource := SharedSubtypeMixed.transRule hbase hview
       subst P
       subst out
-      obtain ⟨tables, w, ht, hw, -, href, hi, hbc⟩ :=
+      obtain ⟨tables, w, ht, hw, hobs, href, hi, hbc⟩ :=
         hp.snapshot_constructor hinv hchild
-          (List.mem_append_right _ (by simp)) hT hsource.pkill.pkill
+          (List.mem_append_right _ (by simp)) hT hsource
       have hwf : Env.WellFormed D Δ Γ (Ω.cyclicSnapshots tables) := by
         simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive.toWellFormed
       obtain ⟨bases, htable⟩ := hwf.snapshot_table
@@ -226,12 +226,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
       apply SharedSubtypeMixed.mutLoanDeadLeft (α := none) rfl rfl (.empty)
       rw [hentry, hc]
-      /- PN-TODO(RC-18-cyclicsnapshot): the snapshot observation `hobs`
-         (`PlaceEval.snapshot_constructor`, built from `Value.cyclicSnapshot_constructor` and
-         `toBC_sharedSubtype`) is read at `∘`; the view premise of the new cyclic mutable loan is
-         read at `±Γ` (RC-18). Missing: the snapshot construction at `±Γ` (its source, the
-         payload view `cml_payload_view`, is already at `±Γ`); reports/pA4-log.md. -/
-      exact sorry
+      exact hobs
 
 /-- Finite shared-view constructor preparation, including live-current cyclic
     loans. Only the retained-payload recursive call uses a BC-image premise;

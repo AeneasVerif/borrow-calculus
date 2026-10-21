@@ -1105,7 +1105,7 @@ theorem ViewExt.suffixStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} 
   · exact ⟨xs, rfl, hle⟩
   · refine ⟨xs ++ [e], by simp, ?_⟩
     rw [latestFuture_append_one]
-    exact (SubtypeMixed.of_bc (he.le Δ.toBC Γ.toLftCtx ∅)).trans hle
+    exact (SubtypeMixed.of_bc_le_any (he.le Δ.toBC Γ.toLftCtx ∅) (BC.Ctx.Le.refl _)).transRule hle
 
 theorem CyclicReprList.of_getElem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {vs ws : List Value} (hlen : vs.length = ws.length)
@@ -1201,12 +1201,12 @@ theorem CyclicRepr.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
       obtain ⟨u₀, f₀, rfl, hf₀, hu⟩ := hrel.invert_back
       refine ⟨rfl, Or.inr ?_, hu⟩
       rcases hf₀ with rfl | hf₀
-      · exact SubtypeMixed.of_bc (hf.le Δ.toBC Γ.toLftCtx ∅)
-      · exact (SubtypeMixed.of_bc (hf.le Δ.toBC Γ.toLftCtx ∅)).trans hf₀
+      · exact SubtypeMixed.of_bc_le_any (hf.le Δ.toBC Γ.toLftCtx ∅) (BC.Ctx.Le.refl _)
+      · exact (SubtypeMixed.of_bc_le_any (hf.le Δ.toBC Γ.toLftCtx ∅) (BC.Ctx.Le.refl _)).transRule hf₀
   | activatedResBorrow hv hw hp =>
       subst hv hw
       obtain ⟨u₀, p₀, rfl, hp₀, hu⟩ := hrel.invert_back
-      exact ⟨rfl, (SubtypeMixed.of_bc (hp.le Δ.toBC Γ.toLftCtx ∅)).trans hp₀, hu⟩
+      exact ⟨rfl, (SubtypeMixed.of_bc_le_any (hp.le Δ.toBC Γ.toLftCtx ∅) (BC.Ctx.Le.refl _)).transRule hp₀, hu⟩
 
 /-- Realizing the target of a cyclic representation keeps its image facts. -/
 theorem CyclicRepr.OrdinaryBases.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ' : BC.LftCtx}

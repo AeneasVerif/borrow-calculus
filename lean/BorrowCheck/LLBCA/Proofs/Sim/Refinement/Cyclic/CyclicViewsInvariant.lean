@@ -186,7 +186,7 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     have hwout₁ := Env.wellFormed_read_at hbindings
       (hl'.append (.shrLoan rfl rfl (.base rfl rfl)))
     exact ⟨π_l, vis', β, d, hl', hle,
-      hd.sharedSubtype hwf.declsWf (BC.Ctx.Le.refl Γ) (BC.Ctx.Le.refl _) hwout₀ hwout₁ ht⟩
+      hd.sharedSubtype hwf.declsWf (BC.Ctx.Le.refl Γ) ⟨subset_rfl, GhostsDropDead.of_sub subset_rfl⟩ hwout₀ hwout₁ ht⟩
 
 /-- Target local WF already supplies every retained CRL current's Forget fact. -/
 theorem Env.CyclicRepr.wellFormed

@@ -988,7 +988,8 @@ theorem Value.cyclicSnapshot_repr_arb
     (hw : (u.cyclicSnapshot bases hidden Α).WellFormed D Δ ⟨Γ, g, hg, anc, hanc⟩ Α allow)
     (hb : (Value.activatedResBorrow α p β f u).SnapshotBounds D Δ ⟨Γ, g, hg, anc, hanc⟩ Α bases)
     (hchild : CyclicRepr D Δ ⟨Γ, g, hg, anc, hanc⟩ u (u.cyclicSnapshot bases hidden Α))
-    (hdec : SubtypeMixed D Δ ⟨Γ, g, hg, anc, hanc⟩ g .circ Α (u.cyclicSnapshot bases hidden Α).toBC u.toBC) :
+    (hdec : SubtypeMixed D Δ ⟨Γ, g, hg, anc, hanc⟩ g (.pm ⟨Γ, g, hg, anc, hanc⟩) Α
+      (u.cyclicSnapshot bases hidden Α).toBC u.toBC) :
     CyclicRepr D Δ ⟨Γ, g, hg, anc, hanc⟩ (.activatedResBorrow α p β f u)
       ((Value.activatedResBorrow α p β f u).cyclicSnapshot bases hidden Α) := by
   have hctx := hb.ctx
@@ -1010,9 +1011,9 @@ theorem Value.cyclicSnapshot_repr_arb
           | some c =>
               simp only [Bool.true_and, Option.isSome_some, ↓reduceIte, Option.map_some,
                 Option.getD_some]
-              have hsub := hdec.trans hv.2.2.pkill
-              have htf := hsub.toTransFreeRec hD hw.toBC hw.toBC_closed
-                ((hsub.closed_iff hD).mp hw.toBC_closed)
+              have hsub := hdec.transRule hv.2.2
+              have htf := hsub.toTransFreeRecPol hD hw.toBC hw.toBC_closed
+                ((hsub.pkill.closed_iff hD).mp hw.toBC_closed)
               obtain ⟨hcur, -⟩ := SubtypeMixedTFP.borrowCurrent_idx htf hc
               have hhead := hv.1
               rw [BC.Value.WellFormed.resBorrow_iff] at hhead
@@ -1020,7 +1021,8 @@ theorem Value.cyclicSnapshot_repr_arb
                 (u.cyclicSnapshot_allValid true Α hb.live.2.2.1
                   ((hb.lives hD).subread (Read.activatedResBorrow rfl rfl (.base rfl rfl)))) rfl)
                 hc).toLCv
-              exact hb.eraseLe _ _ _ hcur ((hcur.wellFormedL_iff hD).mpr hhead.2.1.toL)
+              have hcur₀ := hcur.pkill
+              exact hb.eraseLePm _ _ _ hcur ((hcur₀.wellFormedL_iff hD).mpr hhead.2.1.toL)
                 (by lcv_close)
 
 -- The `ghostsLive` proof threaded through the contexts `⟨Γ, g, hg, anc, hanc⟩` and the mixed
@@ -1159,7 +1161,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
       rw [Value.cyclicSnapshot] at hw
       have hchild := u.cyclicSnapshot_repr_of hidden hD hv.2.1 hw.2.1 hbc (hs.mono hlt)
       have hrep := Value.cyclicSnapshot_repr_arb hidden hD hv hw.2.1 hb hchild
-        (hchild.toBC_subtype (hs.child (e := .loan) rfl hv.2.1 hbc hidden).1)
+        (hchild.toBC_link (.refl _) subset_rfl (hs.childLink (e := .loan) rfl hv.2.1 hbc hidden))
       rw [Value.cyclicSnapshot] at hrep ⊢
       refine .activatedResBorrow rfl ?_
         (Value.cyclicSnapshot_frozen_forgettable hidden hD hv.2.1 hw.2.1
@@ -1171,7 +1173,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
       have hsl := hw.toBC_closed
       simp only [Value.toBC] at hsl
       exact SubtypeMixed.forgettable_leftRec hD hwbc hsl
-        (.resBorrow rfl rfl (.refl rfl) (.refl rfl) (SubtypeMixed.of_empty_alpha hrep.2.1)
+        (.resBorrow rfl rfl (.refl rfl) (.refl rfl) (SubtypeMixed.of_empty_alpha hrep.2.1.pkill)
           (.refl rfl)) htype
   | var heq hx =>
       subst v
@@ -1734,9 +1736,10 @@ theorem Value.cyclicSnapshot_repr_of
       | true =>
           refine ⟨rfl, _, ?_, ViewExt.refl⟩
           have hview := ((hb.rb (.base rfl rfl)).1.shared (Δ := Δ.toBC)) bases.ctx
-          have hbelow : ∀ τ ∈ ts, SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ (bases.bview ℓ) τ :=
-            fun τ hτ => .transRule (SharedSubtypeMixed.of_bc hview)
-              ((hv.2.2.2.2.1.mem_subtype (.tail _ hτ)).toSharedRec hD hv.2.2.2.2.2.2.2.1.toL)
+          have hbelow : ∀ τ ∈ ts, SharedSubtypeGhostPol D Δ ⟨bases.ctx, g, hg, anc, hanc⟩
+              (.pm ⟨bases.ctx, g, hg, anc, hanc⟩) (bases.bview ℓ) τ :=
+            fun τ hτ => .transRule (SharedSubtypeMixed.of_bc_pm hview)
+              ((hv.2.2.2.2.1.mem_subtypePm (.tail _ hτ)).toSharedRecPol hD hv.2.2.2.2.2.2.2.1.toL)
           clear hv hw hb hview hs
           induction ts with
           | nil => exact .nil
@@ -1753,19 +1756,19 @@ theorem Value.cyclicSnapshot_repr_of
       | true =>
           cases β with
           | none =>
-              have hdec := hchild.toBC_subtype (Α := Α)
-                (hs.child (e := .loan) rfl hv.2.2.1 hbc true).1
-              have hf : SubtypeMixed D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ g .circ Α
-                  (v.cyclicSnapshot bases true Α).toBC f :=
-                .transRule (.transRule hdec hv.2.2.2.pkill) (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
-              exact .inr (hb.eraseLe _ _ _ hf hw.2.2.1.toBC (hw.2.2.1.weak hD).toBC_closed)
+              have hdec := hchild.toBC_link (Α := Α) (.refl _) subset_rfl
+                (hs.childLink (e := .loan) rfl hv.2.2.1 hbc true)
+              have hf : SubtypeMixed D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ g
+                  (.pm ⟨bases.ctx, g, hg, anc, hanc⟩) Α (v.cyclicSnapshot bases true Α).toBC f :=
+                .transRule (.transRule hdec hv.2.2.2) (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+              exact .inr (hb.eraseLePm _ _ _ hf hw.2.2.1.toBC (hw.2.2.1.weak hD).toBC_closed)
           | some β => exact .inl rfl
   | activatedResBorrow α p β f v =>
       have hbc := hb.subread (Read.activatedResBorrow rfl rfl (.base rfl rfl))
       have hlt := Value.sizeOf_childAt (v := .activatedResBorrow α p β f v) (e := .loan) rfl
       have hchild := v.cyclicSnapshot_repr_of hidden hD hv.2.1 hw.2.1 hbc (hs.mono hlt)
       have h := Value.cyclicSnapshot_repr_arb hidden hD hv hw.2.1 hb hchild
-        (hchild.toBC_subtype (hs.child (e := .loan) rfl hv.2.1 hbc hidden).1)
+        (hchild.toBC_link (.refl _) subset_rfl (hs.childLink (e := .loan) rfl hv.2.1 hbc hidden))
       rw [Value.cyclicSnapshot] at h
       exact h
   | cyclicResLoan vis ℓ Α_c β₀ β f ts c =>
@@ -1778,9 +1781,10 @@ theorem Value.cyclicSnapshot_repr_of
       | true =>
           refine ⟨rfl, .refl rfl, _, ?_, ViewExt.refl⟩
           have hview := ((hb.crb (.base rfl rfl)).1.shared (Δ := Δ.toBC)) bases.ctx
-          have hbelow : ∀ τ ∈ ts, SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ (bases.bview ℓ) τ :=
-            fun τ hτ => .transRule (SharedSubtypeMixed.of_bc hview)
-              ((hv.2.2.2.2.1.mem_subtype (.tail _ hτ)).toSharedRec hD hv.2.2.2.2.2.2.1.toL)
+          have hbelow : ∀ τ ∈ ts, SharedSubtypeGhostPol D Δ ⟨bases.ctx, g, hg, anc, hanc⟩
+              (.pm ⟨bases.ctx, g, hg, anc, hanc⟩) (bases.bview ℓ) τ :=
+            fun τ hτ => .transRule (SharedSubtypeMixed.of_bc_pm hview)
+              ((hv.2.2.2.2.1.mem_subtypePm (.tail _ hτ)).toSharedRecPol hD hv.2.2.2.2.2.2.1.toL)
           clear hv hw hb hview hs
           induction ts with
           | nil => exact .nil
@@ -1799,7 +1803,7 @@ theorem Value.cyclicSnapshot_repr_of
   | shrBorrow ℓ α₀ τ₀ α τ =>
       cases hidden with
       | false => exact ⟨rfl, rfl, rfl, rfl, .refl rfl⟩
-      | true => exact ⟨rfl, rfl, rfl, rfl, hv.2.1.pkill⟩
+      | true => exact ⟨rfl, rfl, rfl, rfl, hv.2.1⟩
   | box c =>
       exact c.cyclicSnapshot_repr_of hidden hD hv hw
         (hb.subread (Read.derefBox rfl rfl (.base rfl rfl)))
@@ -1837,12 +1841,13 @@ theorem Value.cyclicSnapshot_repr_of
             (hb.subread (Read.bot rfl rfl (.base rfl rfl)))
             (hs.mono (Value.sizeOf_childAt (v := .bot (some c) τ) (e := .bot) rfl))⟩
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
-      obtain ⟨hwBase, hbase⟩ := hb [] vis ℓ Α_c α τ_f τs (.base rfl rfl)
-      have hsh := hbase.toSharedRec hD hwBase
+      obtain ⟨hwBase, -⟩ := hb [] vis ℓ Α_c α τ_f τs (.base rfl rfl)
+      have hsh := (hb.cmlPm (.base rfl rfl)).toSharedRecPol hD hwBase
       have hview := ((hb.cmlView (.base rfl rfl)).1.shared (Δ := Δ.toBC)) bases.ctx
-      have hbelow : ∀ τ ∈ τs, SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ (bases.lview ℓ) τ :=
-        fun τ hτ => .transRule (SharedSubtypeMixed.of_bc hview) (.transRule hsh
-          ((hv.2.2.1.mem_subtype (.tail _ hτ)).toSharedRec hD hv.2.2.2.1.toL))
+      have hbelow : ∀ τ ∈ τs, SharedSubtypeGhostPol D Δ ⟨bases.ctx, g, hg, anc, hanc⟩
+          (.pm ⟨bases.ctx, g, hg, anc, hanc⟩) (bases.lview ℓ) τ :=
+        fun τ hτ => .transRule (SharedSubtypeMixed.of_bc_pm hview) (.transRule hsh
+          ((hv.2.2.1.mem_subtypePm (.tail _ hτ)).toSharedRecPol hD hv.2.2.2.1.toL))
       refine ⟨rfl, rfl, rfl, rfl, hsh, _, ?_, ViewExt.refl⟩
       clear hv hw hb hview hsh hs
       induction τs with

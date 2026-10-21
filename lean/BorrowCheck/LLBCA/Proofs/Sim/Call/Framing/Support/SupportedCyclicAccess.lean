@@ -32,7 +32,7 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child))
-    (himage : SharedSubtypeGhost D Δ Γ child.toBC τ₀)
+    (himage : SharedSubtypeGhostPol D Δ Γ (.pm Γ) child.toBC τ₀)
     (hl : τ₀.AllValidLifetimes Γ)
     (hprep : SupportedMatchPreparation D Δ Γ Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_b ++ [PathElem.cycle]) w)
@@ -50,7 +50,7 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
   cases (hborrow₁.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))).det hwread
   obtain ⟨bases₁, hsnap₁, htable₁, hi₂⟩ := SupportedMatchPreparation.snapshot_all hi₁
   have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
-    hwread hl htable₁ himage' hs hcf
+    hwread hl htable₁ himage'.pkill hs hcf
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
       (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current (w.cyclicSnapshot bases₁ true Α_c)) :=
     hborrow₁.cyclicSnapshot_cmb bases₁

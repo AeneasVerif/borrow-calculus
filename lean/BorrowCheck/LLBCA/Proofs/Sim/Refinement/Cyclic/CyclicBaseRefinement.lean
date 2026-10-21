@@ -89,7 +89,8 @@ theorem EnvWrite.refine_cyclicBase_raw
             exact hread
       have hrepr : CyclicRepr D Δ Γ root target :=
         hwrite.refine_cyclicBase_repr hread
-          (.of_bc (hcf.subtypeRec hwf.declsWf (hroot.read_at hread).2.2.2.2.2.2.1.toV))
+          (.of_bc_le_any (hcf.subtypeRec hwf.declsWf (hroot.read_at hread).2.2.2.2.2.2.1.toV)
+            (BC.Ctx.Le.refl _))
       have htarget := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcf hroot
       exact .eqModComp (EnvEqModComp.update
         (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf) hlook
@@ -201,7 +202,7 @@ theorem EnvWrite.refine_cyclicBase
       have hroot := hwf.bindingsWf _ hmem
       have hrepr : CyclicRepr D Δ Γ root target :=
         hwrite.refine_cyclicBase_repr hread
-          (.of_bc (hcf.subtypeRec hwf.declsWf hlocal.2.2.2.2.2.2.1.toV))
+          (.of_bc_le_any (hcf.subtypeRec hwf.declsWf hlocal.2.2.2.2.2.2.1.toV) (BC.Ctx.Le.refl _))
       have ht := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcf hroot
       have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root := .base hlook (.base rfl rfl)
       have hal := (hwf.allLive_of_envRead hrootRead).write hwrite (hall Γ (hwf.allLive_of_envRead hr))
@@ -387,7 +388,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
           ⟨hleaf.1, hleaf.2.1, hleaf.2.2.1, hleaf.2.2.2.1, hleaf.2.2.2.2.1, hnewLive,
             hleaf.2.2.2.2.2.2⟩
       have hroot := hwf.bindingsWf _ hmem
-      have hrepr : CyclicRepr D Δ Γ root target := hwrite.refine_cyclicBase_repr hread hs.pkill
+      have hrepr : CyclicRepr D Δ Γ root target := hwrite.refine_cyclicBase_repr hread hs
       have ht := hwrite.rebase_cyclicBase_wellFormed hwf.declsWf hread
         (hwf.toWellFormed.crbToCrl_link hr hl)
         (hnewFrozen Γ hvars) hroot

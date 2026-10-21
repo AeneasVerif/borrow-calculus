@@ -71,7 +71,7 @@ theorem MatchPreparation.read_sharedBorrow
     (hr : EnvRead Ω π (.shrBorrow ℓ α₀ initial α current)) :
     ∃ initial' current', EnvRead Ω' π (.shrBorrow ℓ α₀ initial' α current') ∧
       BC.SharedSubtype D Δ.toBC Γ initial' initial ∧
-      SharedSubtypeGhost D Δ Γ current' current := by
+      SharedSubtypeGhostPol D Δ Γ (.pm Γ) current' current := by
   induction h generalizing initial current with
   | initial h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr

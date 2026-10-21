@@ -613,7 +613,7 @@ private theorem shared_access_preparation_fuel_supported
                           hw hl₀ hl hσc hsub hwholeAccess hT hc hpchild hwrite
                       obtain ⟨Ω₂, root, hprep₂, hr₂, hv₂⟩ :=
                         Call.SupportedMatchPreparation.finish_cyclic_observation hinv hr hborrow
-                          himage.pkill hl₀ hprep hr₁ hv₁ hctor
+                          himage hl₀ hprep hr₁ hv₁ hctor
                       exact ⟨Ω₂, root, η, hprep₂, hr₂, hv₂, hb, ht, hv, hf, hctor⟩
                   | virtualMutLoanSkip he hs | fakeMutLoanSkip he hs
                   | botEnter he hs | shrLoanLeft he hs
@@ -887,7 +887,7 @@ private theorem shared_access_preparation_fuel_supported
                     (.derefBox rfl rfl rfl hwrite₁)
                 obtain ⟨Ω₂, root, hprep₂, hr₂, hv₂⟩ :=
                   Call.SupportedMatchPreparation.finish_cyclic_observation hinv hr hborrow
-                    himage.pkill hl₀ hprep hr₁ hv₁ hctor
+                    himage hl₀ hprep hr₁ hv₁ hctor
                 exact ⟨Ω₂, root, η, hprep₂, hr₂, hv₂, hb, ht, hv, hf, hctor⟩
             | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs =>
                 subst v
@@ -1082,7 +1082,7 @@ private theorem shared_access_preparation_fuel_supported
                         (.derefMutBorrow (α := some _) rfl rfl rfl hwrite₁)
                     obtain ⟨Ω₂, root, hprep₂, hr₂, hv₂⟩ :=
                       Call.SupportedMatchPreparation.finish_cyclic_observation hinv hr hborrow
-                        himage.pkill hl₀ hprep hr₁ hv₁ hctor
+                        himage hl₀ hprep hr₁ hv₁ hctor
                     exact ⟨Ω₂, root, η, hprep₂, hr₂, hv₂, hb, ht, hv, hf, hctor⟩
                 | cyclicMutBorrow hv ht hge hc hs =>
                     subst v
@@ -1401,7 +1401,7 @@ private theorem shared_access_preparation_fuel_supported
                         (.derefShrBorrow (α := some _) rfl rfl rfl hwrite₁)
                     obtain ⟨Ω₂, root, hprep₂, hr₂, hv₂⟩ :=
                       Call.SupportedMatchPreparation.finish_cyclic_observation hinv hr hborrow
-                        himage.pkill hl₀ hprep hr₁ hv₁ hctor
+                        himage hl₀ hprep hr₁ hv₁ hctor
                     exact ⟨Ω₂, root, η, hprep₂, hr₂, hv₂, hb, ht, hv, hf, hctor⟩
                 | deadShrBorrow hv ht hge hs =>
                     subst v
@@ -1641,7 +1641,7 @@ private theorem shared_access_preparation_fuel_supported
                     (.fieldTuple rfl hget rfl rfl hwrite₁)
                 obtain ⟨Ω₂, root, hprep₂, hr₂, hv₂⟩ :=
                   Call.SupportedMatchPreparation.finish_cyclic_observation hinv hr hborrow
-                    himage.pkill hl₀ hprep hr₁ hv₁ hctor
+                    himage hl₀ hprep hr₁ hv₁ hctor
                 exact ⟨Ω₂, root, η, hprep₂, hr₂, hv₂, hb, ht, hv, hf, hctor⟩
             | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs =>
                 subst v
@@ -1874,7 +1874,7 @@ private theorem shared_access_preparation_fuel_supported
                   (.fieldCons rfl hget rfl rfl hwrite₁)
               obtain ⟨Ω₂, root, hprep₂, hr₂, hv₂⟩ :=
                 Call.SupportedMatchPreparation.finish_cyclic_observation hinv hr hborrow
-                  himage.pkill hl₀ hprep hr₁ hv₁ hctor
+                  himage hl₀ hprep hr₁ hv₁ hctor
               exact ⟨Ω₂, root, η, hprep₂, hr₂, hv₂, hb, ht, hv, hf, hctor⟩
           | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs =>
               subst v

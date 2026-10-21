@@ -52,7 +52,7 @@ theorem Write.refine_cyclicBase_repr
     {source target : Value} {P : PathElems} {ℓ : LoanId} {b₀ : Lifetime}
     {β : Option Lifetime} {future₀ future old new : BC.Value} {suffix : List BC.Value}
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
-    (hs : SubtypeGhost D Δ Γ ∅ new old)
+    (hs : SubtypeGhostPol D Δ Γ (.pm Γ) ∅ new old)
     (hwrite : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) target) :
     CyclicRepr D Δ Γ source target := by
   generalize heq : Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix = replacement at hwrite

@@ -3082,7 +3082,7 @@ private theorem SharedSubtypeGhostPol.substT {Δ : TyVarCtx} (σ : Lifetime → 
       (.pm (LftCtx.substLifetimesTight σ Γ_b)) (τ.substLifetimes σ) (τ'.substLifetimes σ) :=
   SharedSubtypeMixed.substLifetimesTight_pol h σ (Γ' := LftCtx.substLifetimesTight σ Γ)
     (ε' := .pm (LftCtx.substLifetimesTight σ Γ_b)) rfl
-    ⟨_, hcb, rfl, rfl, fun g r _ ha => Finset.mem_image_of_mem (Prod.map σ σ) ha⟩
+    ⟨_, hcb, rfl, rfl, fun _ _ _ ha => Finset.mem_image_of_mem (Prod.map σ σ) ha⟩
 
 /-- `SharedSubtypeGhost.substT` for the core comparison (RC-20). -/
 private theorem SharedSubtypeCore.substT {Δ : TyVarCtx} (σ : Lifetime → Lifetime)

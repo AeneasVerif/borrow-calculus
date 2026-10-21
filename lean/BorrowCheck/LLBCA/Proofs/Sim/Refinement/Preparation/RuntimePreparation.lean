@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsSharedIm
 
 namespace BorrowCheck.LLBCA
 
-/-- Retain an OLD local BC-image bound through actual mixed preparation.
+/-- Retain an OLD local BC-image bound (read at `±Γ`, RC-18) through actual mixed preparation.
     The bound is shared: a generic whole-chain cyclic change is not assumed
     to preserve local images or to decrease them ordinarily. -/
 theorem MatchPreparation.shared_image_bound
@@ -15,8 +15,8 @@ theorem MatchPreparation.shared_image_bound
     {pre : Path} {v : Value} {τ : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω pre v) (hs : SharedSubtypeGhost D Δ Γ v.toBC τ) :
-    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeGhost D Δ Γ w.toBC τ := by
+    (hr : EnvRead Ω pre v) (hs : SharedSubtypeGhostPol D Δ Γ (.pm Γ) v.toBC τ) :
+    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeGhostPol D Δ Γ (.pm Γ) w.toBC τ := by
   induction h generalizing v with
   | initial h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr

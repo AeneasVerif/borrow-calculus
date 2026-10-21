@@ -2313,15 +2313,15 @@ private theorem obs_deadM {Γ : BC.LftCtx} {α : Option BC.LftVar} {a : Option L
 theorem Value.preparationChild_imageM
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
-    {v child : Value} {e : PathElem} {τ : BC.Value}
+    {v child : Value} {e : PathElem} {τ : BC.Value} {ε : Polarity}
     (hw : v.WellFormed D Δ Γ Α allow) (hv : v.AllValidLifetimes Γ)
     (ho : τ.ObservationHead) (hl : τ.AllValidLifetimes Γ)
     (hr : v.preparationChild = some (e, child))
-    (hs : SharedSubtypeGhost D Δ Γ v.toBC τ) :
-    SharedSubtypeGhost D Δ Γ child.toBC τ ∧
-      (∀ η, SharedSubtypeGhost D Δ Γ
+    (hs : SharedSubtypeGhostPol D Δ Γ ε v.toBC τ) :
+    SharedSubtypeGhostPol D Δ Γ ε child.toBC τ ∧
+      (∀ η, SharedSubtypeGhostPol D Δ Γ ε
           (child.cyclicSnapshot bases true (Value.alphaAt bases.ctx Α v [e])).toBC η →
-        SharedSubtypeGhost D Δ Γ (v.cyclicSnapshot bases true Α).toBC η) := by
+        SharedSubtypeGhostPol D Δ Γ ε (v.cyclicSnapshot bases true Α).toBC η) := by
   unfold Value.preparationChild at hr
   split at hr
   case h_1 =>
@@ -2334,7 +2334,7 @@ theorem Value.preparationChild_imageM
           · intro η hη
             simpa only [Value.cyclicSnapshot, Value.toBC, Value.alphaAt] using hη
       | true =>
-          have hi : SharedSubtypeGhost D Δ Γ child.toBC (.shrLoan α child.toBC) :=
+          have hi : SharedSubtypeGhostPol D Δ Γ ε child.toBC (.shrLoan α child.toBC) :=
             .shrLoanRight rfl rfl (.refl rfl)
           have hc := SharedSubtypeMixed.transRule hi
             (by simpa only [Value.toBC] using hs)
@@ -2346,7 +2346,7 @@ theorem Value.preparationChild_imageM
   case h_2 =>
       cases hr
       simp only [Value.toBC] at hs
-      have hd := obs_deadM (BC.LftVar.toFree?_monadLift _) (hs.observation_source ho hl)
+      have hd := obs_deadM (BC.LftVar.toFree?_monadLift _) (hs.pkill.observation_source ho hl)
       have hc := SharedSubtypeMixed.transRule (.mutLoanRight rfl rfl (.refl rfl)) hs
       refine ⟨hc, ?_⟩
       intro η hη
@@ -2355,12 +2355,12 @@ theorem Value.preparationChild_imageM
   case h_3 =>
       cases hr
       simp only [Value.toBC] at hs
-      have hd := obs_deadM rfl (hs.observation_source ho hl)
+      have hd := obs_deadM rfl (hs.pkill.observation_source ho hl)
       exact (hd.not_live hv.2.1).elim
   case h_4 =>
       cases hr
       simp only [Value.toBC] at hs
-      exact (hs.observation_source ho hl).elim
+      exact (hs.pkill.observation_source ho hl).elim
   case h_5 => cases hr
 
 /-- `BC.SharedSubtype.mutBorrow_promise` under `⊢_G ≤ˢ`. -/

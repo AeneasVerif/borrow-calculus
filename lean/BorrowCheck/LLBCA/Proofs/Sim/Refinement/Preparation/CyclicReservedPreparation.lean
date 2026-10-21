@@ -38,7 +38,7 @@ theorem MatchPreparation.read_crb
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future initial suffix)) :
     ∃ initial' suffix', EnvRead Ω' pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future initial' suffix') ∧
-      SubtypeGhost D Δ Γ ∅ initial' initial := by
+      SubtypeGhostPol D Δ Γ (.pm Γ) ∅ initial' initial := by
   induction h generalizing initial suffix with
   | initial h =>
       obtain ⟨w, hr', hv⟩ := h.views.read hr
@@ -51,7 +51,7 @@ theorem MatchPreparation.read_crb
   | trans h₀ h₁ ih₀ ih₁ =>
       obtain ⟨p₀, ts₀, hr₀, hp₀⟩ := ih₀ hinv hr
       obtain ⟨p₁, ts₁, hr₁, hp₁⟩ := ih₁ (h₀.refinement.preserves hinv) hr₀
-      exact ⟨p₁, ts₁, hr₁, SubtypeMixed.trans hp₁ hp₀⟩
+      exact ⟨p₁, ts₁, hr₁, SubtypeMixed.transRule hp₁ hp₀⟩
 
 theorem EnvRead.cyclicSnapshot_crl_current
     {Ω : Env} {pre : Path} {vis : Bool} {ℓ : LoanId} {b₀ β : Lifetime}
@@ -119,7 +119,7 @@ theorem Call.SupportedMatchPreparation.finish_reserved_current
   have hbase₁c : base₁.Closed := (Env.wellFormed_read_at hwf₁.bindingsWf hr₁).2.2.2.2.2.2.1.closed
   have himage : SharedSubtypeGhost D Δ Γ w.toBC initial :=
     .transRule (htyped.pkill.toSharedRec hwf₁.declsWf hcurrentW.toBC)
-      (.transRule (hbase₁.toSharedRec hwf₁.declsWf
+      (.transRule (hbase₁.pkill.toSharedRec hwf₁.declsWf
         (Env.wellFormed_read_at hwf₁.bindingsWf hr₁).2.2.2.2.2.2.1.toL hbase₁c) hbase)
   obtain ⟨bases, hsnap, htable, hi₂⟩ := Call.SupportedMatchPreparation.snapshot_all hi₁
   have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic

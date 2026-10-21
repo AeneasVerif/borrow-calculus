@@ -81,7 +81,7 @@ theorem VisibleViewSpine.write_wellFormed
     (hw : Write source Pi (.shrBorrow ℓ α₀ τ₀ α τ') target)
     (hsrc : source.WellFormed D Δ Γ Α) : target.WellFormed D Δ Γ Α := by
   have hleaf : CyclicRepr D Δ Γ (.shrBorrow ℓ α₀ τ₀ α τ)
-      (.shrBorrow ℓ α₀ τ₀ α τ') := ⟨rfl, rfl, rfl, rfl, .of_bc hc⟩
+      (.shrBorrow ℓ α₀ τ₀ α τ') := ⟨rfl, rfl, rfl, rfl, .of_bc_pm hc⟩
   generalize heq : Value.shrBorrow ℓ α₀ τ₀ α τ' = new at hw
   induction hw generalizing Α with
   | ifThenElse hv hp hout hw ih => subst_vars; cases hs
@@ -254,7 +254,7 @@ theorem EnvWrite.visible_currentRefine
     cases heq
     exact hwf.sbToSl hborrow
   have hleaf : CyclicRepr D Δ Γ (.shrBorrow ℓ α₀ τ₀ α τ)
-      (.shrBorrow ℓ α₀ τ₀ α τ') := ⟨rfl, rfl, rfl, rfl, .of_bc hcurrent⟩
+      (.shrBorrow ℓ α₀ τ₀ α τ') := ⟨rfl, rfl, rfl, rfl, .of_bc_pm hcurrent⟩
   cases hwrite with
   | @base root out hlook hw hΩ =>
       subst Ω'
