@@ -315,7 +315,7 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
       have he := (OperandSafety.read_leaf_self (by intro e; simp [Value.childAt]) hr).2
       injection he with hℓ ha ht hb hs
       subst ℓ₁; subst α₁; subst τ₁; subst β₁; subst σ₁
-      exact ⟨[], α₀, τ₀, α, τ, .base rfl rfl, hsub.toCompatRec hD hw.2.1.toL⟩
+      exact ⟨[], α₀, τ₀, α, τ, .base rfl rfl, hsub.pkill.toCompatRec hD hw.2.1.toL⟩
   | @tuple v v' vs vs' hv hv' hlen hc ih =>
       intro Q ℓ α₀ τ₀ α τ hr
       subst hv; subst hv'

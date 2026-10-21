@@ -199,14 +199,14 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
   case shrBorrow =>
     intro Γ Α Λ v v' ℓ α₀ τ₀ α β τ τ' hv hv' ha hs hw
     subst v; subst v'
-    have hc := hs.wf_compat hD hw.2.2
-    exact ⟨⟨hw.1.trans hc, hw.2.1, hs.wf_fwd hD hw.2.2⟩,
+    have hc := hs.pkill.wf_compat hD hw.2.2
+    exact ⟨⟨hw.1.trans hc, hw.2.1, hs.pkill.wf_fwd hD hw.2.2⟩,
       by simpa only [Value.toBC] using BC.Compat.shrBorrow rfl rfl hc⟩
   case deadShrBorrow =>
     intro Γ Α Λ v v' α β τ₀ τ τ' hv hv' ha hs hw
     subst v; subst v'
-    have hc := hs.wf_compat hD hw.1
-    exact ⟨⟨hs.wf_fwd hD hw.1, hw.2.1.trans hc, hw.2.2⟩,
+    have hc := hs.pkill.wf_compat hD hw.1
+    exact ⟨⟨hs.pkill.wf_fwd hD hw.1, hw.2.1.trans hc, hw.2.2⟩,
       by simpa only [Value.toBC] using BC.Compat.shrBorrow rfl rfl hc⟩
   case mutLoan =>
     intro Γ Α Λ v v' vis vis' ℓ α₀ α β f ts ts' hv hv' ha hpre hs hd hw

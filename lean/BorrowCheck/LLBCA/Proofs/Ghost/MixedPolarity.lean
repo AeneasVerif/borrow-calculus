@@ -89,8 +89,8 @@ theorem SharedSubtypeMixed.pkill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case shrLoanRight => intros; rename_i he0 he1 _ ih; exact .shrLoanRight he0 he1 ih
   case tuple => intros; rename_i he0 he1 hlen _ ih; exact .tuple he0 he1 hlen ih
   case adt =>
-    intros; rename_i he0 he1 hd hlenα hlenτ hlft _ ih
-    exact .adt he0 he1 hd hlenα hlenτ hlft ih
+    intros; rename_i he0 he1 hd hlenα hlenτ hlft _ _ ih
+    exact .adt he0 he1 hd hlenα hlenτ hlft ih (fun _ _ hne => absurd rfl hne)
   case cons =>
     intros; rename_i he0 he1 hlenτ hargs hlenυ _ ih
     exact .cons he0 he1 hlenτ hargs hlenυ ih
@@ -464,6 +464,56 @@ theorem GhostsShrink.kill {Γ Γ' : LftCtx} (h : GhostsShrink Γ Γ') (α : Opti
     | none => exact h.2 g hg hgΓ' hl
     | some a => exact h.2 g hg hgΓ' (BC.LftLive.of_killSet hl)
 
+/-- `SharedSubtypeMixed.transport_pol` at a variance. -/
+theorem SharedSubtypeMixedV.transport_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {G G' : Finset BC.Lifetime} {ε ε' : Polarity} {p : BC.Variance} {τ τ' : BC.Value}
+    (h : SharedSubtypeMixedV D Δ Γ G ε p τ τ') (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
+    (hK : KillSubPol ε Γ.toLftCtx Γ'.toLftCtx G G')
+    (hε : Polarity.TransRel G G' ε ε') :
+    SharedSubtypeMixedV D Δ Γ' G' ε' p τ τ' := by
+  cases h with
+  | covariant h => exact .covariant (h.transport_pol hΓ hK hε)
+  | contravariant h => exact .contravariant (h.transport_pol hΓ hK hε)
+  | invariant h h' => exact .invariant (h.transport_pol hΓ hK hε) (h'.transport_pol hΓ hK hε)
+
+/-- The polarity `±Γ_b` read at fewer ghosts (`G' ⊆ G`), the protection context fixed. -/
+theorem Polarity.TransRel.pm_sub {G G' : Finset BC.Lifetime} {Γ_b : LftCtx} (hG : G' ⊆ G) :
+    Polarity.TransRel G G' (.pm Γ_b) (.pm Γ_b) :=
+  ⟨Γ_b, rfl, ProtT.refl_sub, hG⟩
+
+/-- A BC shared subtyping in `Γ` is a mixed one at `±Γ_b` (RC-18 producers; P-mono). -/
+theorem SharedSubtypeMixed.of_bc_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx}
+    {G : Finset BC.Lifetime} {τ τ' : BC.Value}
+    (h : BC.SharedSubtype D Δ.toBC Γ.toLftCtx τ τ') : SharedSubtypeMixed D Δ Γ G (.pm Γ_b) τ τ' :=
+  SharedSubtypeMixed.of_bc_le_pol (fun _ h => nomatch h) h (BC.Ctx.Le.refl _)
+
+/-- `SubtypeMixed.transport_pm_le` for the mixed shared subtyping (RC-18: the shared views of
+    `wf_value` read at `±Γ`). -/
+theorem SharedSubtypeMixed.transport_pm_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {G G' : Finset BC.Lifetime} {τ τ' : BC.Value}
+    (h : SharedSubtypeMixed D Δ Γ G (.pm Γ) τ τ')
+    (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
+    (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx G G')
+    (hA : AnchorT Γ Γ' := by anchorT_tac)
+    (hd : GhostsDropDead Γ'.toLftCtx G G' := by dropDead_tac) :
+    SharedSubtypeMixed D Δ Γ' G' (.pm Γ') τ τ' :=
+  h.transport_pol hΓ (KillSub.of_le_dead hΓ hd) ⟨Γ', rfl, ProtT.of_sub hΓ hO1 hA, hO1.1⟩
+
+/-- `SharedSubtypeMixed.kill_mono` at `±Γ_b` (the protection context and `G` kept). -/
+theorem SharedSubtypeMixed.kill_mono_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx}
+    {G : Finset BC.Lifetime} {τ τ' : BC.Value} (α : Option BC.Lifetime)
+    (h : SharedSubtypeMixed D Δ Γ G (.pm Γ_b) τ τ') :
+    SharedSubtypeMixed D Δ (Γ.kill α) G (.pm Γ_b) τ τ' :=
+  h.transport_pol (BC.Ctx.Le.kill_self _ α) (KillSub.of_le_sub (BC.Ctx.Le.kill_self _ α) subset_rfl)
+    (.pm_sub subset_rfl)
+
+/-- `SubtypeMixed.of_empty_alpha` at `±Γ_b`. -/
+theorem SubtypeMixed.of_empty_alpha_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx}
+    {G : Finset BC.Lifetime} {Α : BC.LftSet} {τ τ' : BC.Value}
+    (h : SubtypeMixed D Δ Γ G (.pm Γ_b) ∅ τ τ') : SubtypeMixed D Δ Γ G (.pm Γ_b) Α τ τ' :=
+  h.transport_pol (BC.Ctx.Le.refl _) (KillSub.of_le_sub (BC.Ctx.Le.refl _) subset_rfl)
+    (AlphaRetargetIn.empty _ _) (.pm_sub subset_rfl)
+
 /-- RC-8: transport of a link read in `kill(Γ, α)` and protected in `Γ` (the payload of a virtual
     mutable loan) to `kill(Γ′, α)`, protected in `Γ′`. -/
 theorem SubtypeMixed.transport_pm_kill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
@@ -541,6 +591,64 @@ theorem SubtypeMixed.addLive_lft_pm_prot {D : BC.DeclCtx} (hD : D.WellFormed) {�
   have hl₁ := (he₁.subtypeRecV hD Δ.toBC (Γ'.toLftCtx) Α hc₁ (by lcv_close) hw₁ hw₁').2
   exact .transRule (SubtypeMixed.of_bc_le_pm hl₀ (BC.Ctx.Le.refl _))
     (.transRule h₂ (SubtypeMixed.of_bc_le_pm hl₁ (BC.Ctx.Le.refl _)))
+
+/-- `SubtypeMixed.addLive_lft_pm_prot` for the mixed shared subtyping (RC-18: the shared views
+    read at `±Γ_b`). -/
+theorem SharedSubtypeMixed.addLive_lft_pm_prot {D : BC.DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ Γ' Γ_b Γ_b' : LftCtx} {G : Finset BC.Lifetime} {τ₀ τ₁ : BC.Value}
+    {α : BC.Lifetime} (h : SharedSubtypeMixed D Δ Γ G (.pm Γ_b) τ₀ τ₁)
+    (hΓ' : Γ'.toLftCtx = Γ.toLftCtx.addLive α)
+    (hΓ_b' : Γ_b'.toLftCtx = Γ_b.toLftCtx.addLive α)
+    (hα : α ∉ Γ.toLftCtx.lifetimes) (hα_b : α ∉ Γ_b.toLftCtx.lifetimes) (hαG : α ∉ G)
+    (hα₀ : α ∉ τ₀.lifetimes) (hα₁ : α ∉ τ₁.lifetimes)
+    (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed)
+    (hA : AnchorT Γ_b Γ_b' := by anchorT_tac) :
+    SharedSubtypeMixed D Δ Γ' G (.pm Γ_b') τ₀ τ₁ := by
+  have hw₁ : τ₁.WellFormedL D Δ.toBC := (h.pkill.wellFormedL_iff hD hc₀).mp hw₀
+  have hc₁ : τ₁.Closed := (h.pkill.closed_iff hD).mp hc₀
+  obtain ⟨βs, hlen, -, hfr⟩ := BC.Lifetime.exists_fresh_list
+    (Γ.toLftCtx.lifetimes ∪ Γ_b.toLftCtx.lifetimes ∪ τ₀.allLifetimes ∪ τ₁.allLifetimes ∪
+      G ∪ {α}) 1
+  obtain ⟨α', hβs⟩ : ∃ α', βs = [α'] := by
+    match βs, hlen with
+    | [a], _ => exact ⟨a, rfl⟩
+  subst hβs
+  have hα'all := hfr α' (List.mem_singleton_self _)
+  simp only [Finset.mem_union, Finset.mem_singleton, not_or] at hα'all
+  obtain ⟨⟨⟨⟨⟨hα'Γ, hα'b⟩, hα'₀⟩, hα'₁⟩, hα'G⟩, -⟩ := hα'all
+  let σ := Equiv.swap α α'
+  have hσΓ : Γ.toLftCtx = BC.LftCtx.substLifetimes σ Γ.toLftCtx :=
+    (BC.LftCtx.substLifetimes_eq_self (ρ := σ) fun x hx => swap_fix hα hα'Γ hx).symm
+  have hσb : Γ_b.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx :=
+    (BC.LftCtx.substLifetimes_eq_self (ρ := σ) fun x hx => swap_fix hα_b hα'b hx).symm
+  have h₁ := h.substLifetimes_pol σ (Γ' := Γ) (ε' := .pm Γ_b) hσΓ ⟨Γ_b, rfl, hσb,
+    anchors_rename_fix (fun x hx => swap_fix hα_b hα'b hx) (fun _ h => h)⟩
+  rw [finset_image_fix (fun x hx => swap_fix hαG hα'G hx)] at h₁
+  have hZ : ∀ z ∈ ({α} : Finset BC.Lifetime), z ∉ Γ.toLftCtx.live := fun z hz hl => hα (by
+    rw [Finset.mem_singleton.mp hz] at hl
+    exact BC.LftCtx.live_sub_lifetimes _ _ hl)
+  have hZb : ∀ z ∈ ({α} : Finset BC.Lifetime), z ∉ Γ_b.toLftCtx.live := fun z hz hl => hα_b (by
+    rw [Finset.mem_singleton.mp hz] at hl
+    exact BC.LftCtx.live_sub_lifetimes _ _ hl)
+  have hX : AddLiveInv {α} Γ Γ' G G (.pm Γ_b) (.pm Γ_b') :=
+    ⟨hΓ' ▸ AddCtx.addLive Γ.toLftCtx α, rfl, fun z hz => Finset.mem_singleton.mp hz ▸ hαG,
+      Γ_b', rfl, hΓ_b' ▸ AddCtx.addLive Γ_b.toLftCtx α, hZb, hA⟩
+  have h₂ := h₁.addLive_pol hX hZ
+    (fun z hz => Finset.mem_singleton.mp hz ▸ not_mem_allLifetimes_swap hα'₀)
+    (fun z hz => Finset.mem_singleton.mp hz ▸ not_mem_allLifetimes_swap hα'₁)
+  have he₀ := layout_swap hD hw₀ hc₀ hα₀ hα'₀
+  have he₁ := layout_swap hD hw₁ hc₁ hα₁ hα'₁
+  have hw₀' : (τ₀.substLifetimes σ).WellFormedL D Δ.toBC := by
+    rw [BC.Value.substLifetimes_eq_mapOpt]
+    exact (BC.Value.WellFormedL.mapOptLifetimes_iff hD τ₀ _ hc₀).mpr hw₀
+  have hw₁' : (τ₁.substLifetimes σ).WellFormedL D Δ.toBC := by
+    rw [BC.Value.substLifetimes_eq_mapOpt]
+    exact (BC.Value.WellFormedL.mapOptLifetimes_iff hD τ₁ _ hc₁).mpr hw₁
+  have hl₀ := ((he₀.subtypeRecV hD Δ.toBC (Γ'.toLftCtx) ∅ hc₀ (by lcv_close) hw₀ hw₀').1).toSharedRec
+    hD hw₀
+  have hl₁ := ((he₁.subtypeRecV hD Δ.toBC (Γ'.toLftCtx) ∅ hc₁ (by lcv_close) hw₁ hw₁').2).toSharedRec
+    hD hw₁'
+  exact .transRule (SharedSubtypeMixed.of_bc_pm hl₀) (.transRule h₂ (SharedSubtypeMixed.of_bc_pm hl₁))
 
 /-- `SubtypeMixed.addLive_lft_pm_prot` protected in the reading context (`±` version of
     `SubtypeMixed.addLive_lft`). -/

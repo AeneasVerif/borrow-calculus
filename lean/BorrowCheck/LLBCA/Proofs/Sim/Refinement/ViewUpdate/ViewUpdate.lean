@@ -358,16 +358,16 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | resLoan hv ha hb hp hc hm hs ih =>
       subst hv
       rw [← htarget] at hs
-      have hf : False := SharedReservedRoot.resLoan
-        (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs
+      have hf := SharedReservedRoot.resLoan
+        (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs.pkill
       exact hf.elim
   | cyclicResLoan hv hb hm hs =>
       subst hv
       rw [← htarget] at hs
-      exact ((BC.LftDead.leDead hs.mutLoan_adt_dead hb).not_live hal.1).elim
+      exact ((BC.LftDead.leDead hs.pkill.mutLoan_adt_dead hb).not_live hal.1).elim
   | resBorrow hv ha hb hm hf hs =>
       rw [← htarget] at hs
-      have hh := hs.toShape
+      have hh := hs.pkill.toShape
       simp only [BC.Value.shape, reduceCtorEq] at hh
   | mutLoan hv hle hmem hshared =>
       /- A concrete mutable loan is anchored at its *initial* lifetime `α₀`,
@@ -378,13 +378,13 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       have hnotDead : ¬ BC.LftDead _ _ :=
         not_dead_of_live_le hal.1 hle
       rw [← htarget] at hshared
-      exact (hnotDead hshared.mutLoan_adt_dead).elim
+      exact (hnotDead hshared.pkill.mutLoan_adt_dead).elim
   | virtualMutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         not_dead_of_live_le hal.1 hle
       rw [← htarget] at hshared
-      exact (hnotDead hshared.mutLoan_adt_dead).elim
+      exact (hnotDead hshared.pkill.mutLoan_adt_dead).elim
   | @cyclicMutLoan _ _ _ vis ℓ Α_c α β_v τ_f τ_view τ_seq hv hmem hshared =>
       /- A *cyclic* mutable loan has no live anchor, so
          `SharedSubtype-MutableLoan-Dead-Left` survives and forces the
@@ -406,8 +406,8 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
       have halC := hwf.allLive_read hreadC
       obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
       have hviewC :=
-        HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.2.1.toL hcmlWf.2.2.1 hmem hty.pkill
-      have hrelC := hviewC.transGhost hwf.declsWf hwfC hsub
+        HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.2.1.toL hcmlWf.2.2.1 hmem hty
+      have hrelC := hviewC.transGhost hwf.declsWf hwfC (by subst hΓb; exact hsub)
       have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
       have hmemΩ : ℓ ∈ Ω.loanSet :=
         hread_l.loanSet_subset
@@ -533,16 +533,16 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
     | resLoan hv ha hb hp hc hm hs ih =>
         subst hv
         rw [← htarget] at hs
-        have hf : False := SharedReservedRoot.resLoan
-          (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs
+        have hf := SharedReservedRoot.resLoan
+          (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs.pkill
         exact hf.elim
     | cyclicResLoan hv hb hm hs =>
         subst hv
         rw [← htarget] at hs
-        exact ((BC.LftDead.leDead hs.mutLoan_cons_dead hb).not_live hal.1).elim
+        exact ((BC.LftDead.leDead hs.pkill.mutLoan_cons_dead hb).not_live hal.1).elim
     | resBorrow hv ha hb hm hf hs =>
         rw [← htarget] at hs
-        have hh := hs.toShape
+        have hh := hs.pkill.toShape
         simp only [BC.Value.shape, reduceCtorEq] at hh
     | activatedResLoan | activatedResBorrow | cyclicResBorrow
     | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
@@ -551,17 +551,17 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         have hn : ¬ BC.LftDead _ _ :=
           not_dead_of_live_le hal.1 hle
         rw [← htarget] at hs
-        exact (hn (bcSharedSubtype_mutLoan_cons hs).1).elim
+        exact (hn (bcSharedSubtype_mutLoan_cons hs.pkill).1).elim
     | virtualMutLoan hv hle hmem hs =>
         subst hv
         have hn : ¬ BC.LftDead _ _ :=
           not_dead_of_live_le hal.1 hle
         rw [← htarget] at hs
-        exact (hn (bcSharedSubtype_mutLoan_cons hs).1).elim
+        exact (hn (bcSharedSubtype_mutLoan_cons hs.pkill).1).elim
     | @cyclicMutLoan Γ v target vis ℓ Α_c α β_v τ_f τ_view τ_seq hv hmem hs =>
         subst v
         rw [← htarget] at hs
-        have hsub := (bcSharedSubtype_mutLoan_cons hs).2
+        have hsub := SharedSubtypeMixed.transRule (.mutLoanRight rfl rfl (.refl rfl)) hs
         have hloanId :
             (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ := rfl
         obtain ⟨ρ_l, hread_l⟩ := hpl.outputEnvRead hroot
@@ -574,8 +574,8 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         have halC := hwf.allLive_read hreadC
         obtain ⟨Α_c, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
         have hviewC :=
-          HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.2.1.toL hcmlWf.2.2.1 hmem hty.pkill
-        have hrelC := hviewC.transGhost hwf.declsWf hwfC hsub
+          HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.2.1.toL hcmlWf.2.2.1 hmem hty
+        have hrelC := hviewC.transGhost hwf.declsWf hwfC (by subst hΓb; exact hsub)
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
           hread_l.loanSet_subset

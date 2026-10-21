@@ -19,7 +19,7 @@ theorem SharedSubtypeVTP.pendingBorrow_not_live_mutBorrow
   cases h with
   | resBorrow he hα hβ hm hf hs =>
       cases he
-      exact ((hs.resBorrow_view hγ).1.leDead hα).not_live hv.1
+      exact ((hs.pkill.resBorrow_view hγ).1.leDead hα).not_live hv.1
   | lit he | var he | mutBorrow he | cyclicMutBorrow he | deadMutBorrow he
   | shrBorrow he | deadShrBorrow he
   | mutLoan he | virtualMutLoan he | cyclicMutLoan he | fakeMutLoan he

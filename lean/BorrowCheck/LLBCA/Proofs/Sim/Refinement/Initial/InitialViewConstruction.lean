@@ -53,7 +53,7 @@ theorem Write.initial_wellFormed
       have heq := hread.det (.base rfl rfl)
       rw [← heq] at hsrc
       have hnewwf : BC.Value.WellFormed D Δ.toBC τ'₀ := hsub.wf_bwd hD hsrc.2.2.1
-      exact ⟨hsrc.1, SharedSubtypeMixed.transRule (SharedSubtypeMixed.of_bc hsub) hsrc.2.1,
+      exact ⟨hsrc.1, SharedSubtypeMixed.transRule (SharedSubtypeMixed.of_bc_pm hsub) hsrc.2.1,
         hnewwf, hsrc.2.2.2⟩
   | var hv hPi hout hw ih =>
       subst_vars
@@ -180,7 +180,7 @@ theorem EnvWrite.initialRefine
   have hold := Env.wellFormed_read_at hwf.bindingsWf hborrow
   have hwtype := (hsub.wellFormedL_iff hwf.declsWf
     ((hsub.closed_iff hwf.declsWf).mpr hold.2.2.1.closed)).mpr hold.2.2.1.toL
-  have hcurrent := SharedSubtypeMixed.transRule (SharedSubtypeMixed.of_bc hsub) hold.2.1
+  have hcurrent := SharedSubtypeMixed.transRule (SharedSubtypeMixed.of_bc_pm hsub) hold.2.1
   have hnewlive (Γ' : BC.LftCtx)
       (hal : (Value.shrBorrow ℓ α₀ τ₀ α τ).AllValidLifetimes Γ') :
       (Value.shrBorrow ℓ α₀ τ'₀ α τ).AllValidLifetimes Γ' :=
@@ -211,7 +211,7 @@ theorem EnvWrite.initialRefine
         hw.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hroot) hmbnew
       have hsbout : out.SharedBorrowLinked D Δ Γ Ω :=
         hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hroot) hlink
-      refine .step (.initial hlook hr hsub hcurrent hw ?_
+      refine .step (.initial hlook hr hsub hcurrent.pkill hw ?_
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
       refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_⟩
       · intro hAnon

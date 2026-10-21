@@ -2861,12 +2861,12 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1
-      exact ((SharedReservedRoot.resLoan hnotDead hs).copy halτ hcp).elim
+      exact ((SharedReservedRoot.resLoan hnotDead hs.pkill).copy halτ hcp).elim
   | resBorrow hv ha hb hm hf hs =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd ha).not_live hal.1
-      exact ((SharedReservedRoot.resBorrow (current := .tuple []) hnotDead hs).copy halτ hcp).elim
+      exact ((SharedReservedRoot.resBorrow (current := .tuple []) hnotDead hs.pkill).copy halτ hcp).elim
   | cyclicResLoan hv hb hm hs =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
@@ -3103,8 +3103,8 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           have hwfτb :
               BC.Value.WellFormed D Δ.toBC τ := by
             obtain ⟨_, hwfv⟩ := hwf.wellFormed_of_envRead hread
-            exact BC.Value.WellFormedL.toWF ((hshared.wellFormedL_iff hD).mp hwfv.2.2.1.toL)
-              ((hshared.closed_iff hD).mp (hwfv.2.2.1.closed _))
+            exact BC.Value.WellFormedL.toWF ((hshared.pkill.wellFormedL_iff hD).mp hwfv.2.2.1.toL)
+              ((hshared.pkill.closed_iff hD).mp (hwfv.2.2.1.closed _))
           have hwtCopied : copied.WellFormed D Δ Γ ∅ :=
             ⟨.refl rfl, .refl rfl, hwfτb, hwfτb⟩
           have halCopied : copied.AllValidLifetimes Γ :=
@@ -3251,7 +3251,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
          borrow would have nothing behind an indirection, while `BorrowDep-Loan`
          makes the pair depend on itself at a positive count. -/
       subst hv
-      exact (sharedView_not_copyable hwf hclosed hacyc hread hmem hshared halτ
+      exact (sharedView_not_copyable hwf hclosed hacyc hread hmem hshared.pkill halτ
         (copyable_of_copy hcp)).elim
   | mutBorrow hv hτ hge hcompat hinner
   | cyclicMutBorrow hv hτ hge hcompat hshared

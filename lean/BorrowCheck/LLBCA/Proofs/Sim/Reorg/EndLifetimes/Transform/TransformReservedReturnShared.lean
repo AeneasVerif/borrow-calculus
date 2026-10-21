@@ -48,7 +48,7 @@ private theorem SharedSubtypeVTP.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hshared := ((subtypeSequence.baseToMem hw.2.2.2.2.1 hm).toSharedRec hD hwp.toL).mono
         hΓ.le hΓ.ghost
       have hβ' := (hΓ.le.lftDead hd).leDead hge
-      exact .deadMutBorrow rfl ht (.deadLe hβ') hc (.of_ghost (hshared.transRule hs) hwp)
+      exact .deadMutBorrow rfl ht (.deadLe hβ') hc.pkill (.of_ghost (hshared.transRule hs.pkill) hwp)
   | mutLoanRight ht hs ih =>
       intro he hΓ
       exact .mutLoanRight ht (ih he (hΓ.trans (LftCtx.ViewLe.kill_self _ _)))
@@ -430,12 +430,12 @@ private theorem sequence_return_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.
 private theorem sequence_return_views {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {source target : Value} {f : BC.Value} {ts : List BC.Value}
     (hD : D.WellFormed) (hw : source.WellFormed D Δ Γ Α true)
-    (ht : HasTypeGhost D Δ Γ Α source f) (hdecl : subtypeSequence D Δ Γ Α f ts)
+    (ht : HasTypeGhostPol D Δ Γ (.pm Γ) Α source f) (hdecl : subtypeSequence D Δ Γ Α f ts)
     (h : subtypedValSequence D Δ Γ Α Λ source (f :: ts) target) :
     ∀ σ ∈ f :: ts, SharedSubtypeVT D Δ Γ target σ := by
   intro σ hσ
-  have hs : SubtypeGhost D Δ Γ Α source.toBC σ := .transRule ht (hdecl.mem_subtype hσ)
-  have hv := SharedSubtypeVTP.transGhost hD hw (hw.shared_toBC hD) (hs.toSharedRec hD hw.toBC)
+  have hs : SubtypeGhostPol D Δ Γ (.pm Γ) Α source.toBC σ := .transRule ht (hdecl.mem_subtypePm hσ)
+  have hv := SharedSubtypeVTP.transGhost hD hw (hw.shared_toBC hD) (hs.toSharedRecPol hD hw.toBC)
   exact h.subtypeSteps.sharedSubtype hD ⟨Α, hw⟩ hv
 
 theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
@@ -450,7 +450,7 @@ theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.L
     (hseqP : subtypedValSequence D Δ Γ ∅ Ω.loanSet cut (p :: ts_b) v_p)
     (hseqF : subtypedValSequence D Δ Γ (Ω.alphaAt Γ π_l) Ω.loanSet v_p (f_l :: ts_l) v_f)
     (hkeepP : cut.CyclicLinks v_p) (hkeepF : v_p.CyclicLinks v_f)
-    (htypeF : HasTypeGhost D Δ Γ ∅ v_p f_l)
+    (htypeF : HasTypeGhostPol D Δ Γ (.pm Γ) ∅ v_p f_l)
     (htoF : v_f.toBC = latestFuture f_l ts_l)
     (hwF : v_f.WellFormed D Δ Γ (Ω.alphaAt Γ π_l) true)
     (hdead : BC.LftDead Γ (some β₀))
@@ -469,7 +469,7 @@ theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.L
   have hwP := sequence_return_wf hD hwCut hseqP
   have hviews : ∀ σ ∈ f_l :: ts_l, SharedSubtypeVT D Δ Γ v_f σ :=
     sequence_return_views hD hwP.of_empty_alpha
-      (SubtypeMixed.of_empty_alpha htypeF) hwLoan.2.2.1 hseqF
+      (SubtypeMixed.of_empty_alpha_pm htypeF) hwLoan.2.2.1 hseqF
   have hlocalRoot := Value.SharedTransform.return_cyclicResLoan (β'_l := β'_l) hD hwLoan hwF htoF hviews
   have hlinksP := subtypedValSequence.links hD hwCut hseqP hkeepP
   have hlinksF := subtypedValSequence.links hD hwP.of_empty_alpha hseqF hkeepF

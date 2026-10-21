@@ -460,7 +460,7 @@ theorem SharedSubtypeVTP.constructor_child
   | virtualMutLoan hv hle hm hs =>
       intro Α allow e child hdesc hw hvl htl hh
       subst_vars
-      have hd := hs.constructor_mutLoan_dead rfl htl hh
+      have hd := hs.pkill.constructor_mutLoan_dead rfl htl hh
       rw [BC.LftVar.toFree?_monadLift] at hd
       exact (not_dead_of_live_le hvl.1 hle hd).elim
   | fakeMutLoan hv ht hle hs ih =>
@@ -549,7 +549,7 @@ theorem SharedSubtypeVTP.cml_constructor_base
       cases hv
       cases he
       have hb := (hw.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.1.toL
-      refine SharedSubtypeMixed.transRule ?_ hs
+      refine SharedSubtypeMixed.transRule ?_ hs.pkill
       exact .mutLoanRight rfl rfl
         (hb.mono (BC.Ctx.Le.kill_self _ _) ((BC.Ctx.Le.kill_self _ _).killSet _))
   | mutLoanRight ht hs ih =>
@@ -606,6 +606,84 @@ theorem SharedSubtypeVTP.cml_constructor_base
       cases hv
       cases he
 
+/-- `SharedSubtypeVTP.cml_constructor_base` at `±Γ` (RC-18), for a view protected in its reading
+    context. -/
+theorem SharedSubtypeVTP.cml_constructor_base_pm
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
+    (h : SharedSubtypeVTP Γ_b D Δ Γ v τ) :
+    ∀ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {future : BC.Value}
+      {suffix : List BC.Value} {Α : BC.LftSet} {allow : Bool},
+      v = .cyclicMutLoan vis ℓ Α_c α future suffix →
+      v.WellFormed D Δ Γ Α allow → D.WellFormed →
+      τ.AllValidLifetimes Γ → τ.ConstructorHead → Γ_b = Γ →
+      SharedSubtypeGhostPol D Δ Γ (.pm Γ) future τ := by
+  induction h with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh hΓb
+      cases hv
+      cases he
+  | cyclicMutLoan hv hm hs =>
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh hΓb
+      cases hv
+      cases he
+      subst hΓb
+      have hb := (hw.2.2.1.mem_subtypePm hm).toSharedRecPol hD hw.2.2.2.1.toL
+      refine SharedSubtypeMixed.transRule ?_ hs
+      exact .mutLoanRight rfl rfl (hb.kill_mono_pm _)
+  | mutLoanRight ht hs ih =>
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh hΓb
+      cases ht
+      rename_i β inner
+      cases β with
+      | none =>
+          simp only [LLBCA.LftCtx.kill_none] at ih
+          refine .mutLoanRight rfl rfl ?_
+          rw [LLBCA.LftCtx.kill_none]
+          exact ih he hw hD hl.unfoldStep.2 hh hΓb
+      | some β => exact hh.elim
+  | shrLoanRight ht hs ih =>
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh hΓb
+      cases ht
+      exact .shrLoanRight rfl rfl (ih he hw hD hl.unfoldStep.2 hh hΓb)
+  | resLoanDeadRight ht hd hpc hcf hs ih =>
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh hΓb
+      cases ht
+      exact .transRule (ih he hw hD (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2.2⟩) hh.resLoan_inner hΓb)
+        (.resLoanDeadRight rfl rfl hd hpc hcf)
+  | resBorrowRight ht hs ih =>
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh hΓb
+      cases ht
+      exact .transRule (ih he hw hD (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2, hl.unfoldStep.2.2.1⟩) hh.resBorrow_inner hΓb)
+        (.transRule (.resBorrowRight rfl rfl)
+          (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
+  | bot ht hc =>
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh hΓb
+      cases ht
+      exact hh.elim
+  | lit hv ht | var hv ht hx | tuple hv ht hlen hs ih
+  | mutBorrow hv ht hge hc hs ih | cyclicMutBorrow hv ht hge hc hs
+  | deadMutBorrow hv ht hge hc hs
+  | shrBorrow hv ht hge hs | deadShrBorrow hv ht hge hs
+  | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs
+  | fakeMutLoan hv ht hle hs ih | virtualMutLoanSkip hv hs ih | fakeMutLoanSkip hv hs ih
+  | shrLoan hv ht hs ih | box hv ht hs ih | botBot hv ht hc | botEnter hv hs ih
+  | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
+  | cons hv ht hlenτ hc hlen hs ih | shrLoanLeft hv hs ih | fnPtr hv =>
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh hΓb
+      cases hv
+      cases he
+  | resLoan hv hge hle hc hs hm hb ih
+  | resBorrow hv hle hge hm hc hs
+  | cyclicResLoan hv hle hm hs
+  | cyclicResBorrow hv ht hge hm hc hs
+  | activatedResLoan hv ht hd hc hs hp ih
+  | activatedResBorrow hv ht hs ih
+  | activatedResLoanSkip hv hs ih
+  | activatedResBorrowSkip hv hs ih =>
+      intro vis ℓ Α_c α future suffix Α allow he hw hD hl hh hΓb
+      cases hv
+      cases he
+
 def Value.reservedViewBase : Value → Option BC.Value
   | .resBorrow _ _ α₀ _ p _ β₀ _ f₀ _ => some (.resBorrow (some α₀) p (some β₀) f₀)
   | .cyclicResBorrow _ _ β₀ _ f₀ _ p _ => some (.mutBorrow (some β₀) f₀ p)
@@ -644,13 +722,13 @@ theorem SharedSubtypeVTP.reserved_constructor_base
       subst hv
       cases Option.some.inj he
       have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.1.toL
-      exact .transRule (.resBorrow rfl rfl hα hβ hp hf) hs
+      exact .transRule (.resBorrow rfl rfl hα hβ hp hf.pkill) hs.pkill
   | cyclicResBorrow hv ht hβ hm hf hs =>
       intro base Α allow he hw hD hl hh
       subst hv; subst ht
       cases Option.some.inj he
       have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.1.toL
-      exact .mutBorrow rfl rfl hβ hf (.transRule hp hs)
+      exact .mutBorrow rfl rfl hβ hf.pkill (.transRule hp hs.pkill)
   | mutLoanRight ht hs ih =>
       intro base Α allow he hw hD hl hh
       cases ht
@@ -697,6 +775,78 @@ theorem SharedSubtypeVTP.reserved_constructor_base
       subst hv
       cases he
 
+/-- `SharedSubtypeVTP.reserved_constructor_base` at `±Γ` (RC-18c: the promise premise of the
+    reserved-borrow views is read at `±Γ_b`). -/
+theorem SharedSubtypeVTP.reserved_constructor_base_pm
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
+    (h : SharedSubtypeVTP Γ_b D Δ Γ v τ) :
+    ∀ {base : BC.Value} {Α : BC.LftSet} {allow : Bool},
+      v.reservedViewBase = some base → v.WellFormed D Δ Γ Α allow →
+      D.WellFormed → τ.AllValidLifetimes Γ → τ.ConstructorHead → Γ_b = Γ →
+      SharedSubtypeGhostPol D Δ Γ (.pm Γ) base τ := by
+  induction h with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
+      intro base Α allow he hw hD hl hh hΓb
+      subst hv
+      cases he
+  | resBorrow hv hα hβ hm hf hs =>
+      intro base Α allow he hw hD hl hh hΓb
+      subst hv hΓb
+      cases Option.some.inj he
+      have hp := (hw.2.2.2.2.1.mem_subtypePm hm).toSharedRecPol hD hw.2.2.2.2.2.2.2.1.toL
+      exact .transRule (.resBorrow rfl rfl hα hβ hp hf) hs
+  | cyclicResBorrow hv ht hβ hm hf hs =>
+      intro base Α allow he hw hD hl hh hΓb
+      subst hv ht hΓb
+      cases Option.some.inj he
+      have hp := (hw.2.2.2.2.1.mem_subtypePm hm).toSharedRecPol hD hw.2.2.2.2.2.2.1.toL
+      exact .mutBorrow rfl rfl hβ hf (.transRule hp hs)
+  | mutLoanRight ht hs ih =>
+      intro base Α allow he hw hD hl hh hΓb
+      cases ht
+      rename_i β inner
+      cases β with
+      | none =>
+          simp only [LLBCA.LftCtx.kill_none] at ih
+          refine .mutLoanRight rfl rfl ?_
+          rw [LLBCA.LftCtx.kill_none]
+          exact ih he hw hD hl.unfoldStep.2 hh hΓb
+      | some β => exact hh.elim
+  | shrLoanRight ht hs ih =>
+      intro base Α allow he hw hD hl hh hΓb
+      cases ht
+      exact .shrLoanRight rfl rfl (ih he hw hD hl.unfoldStep.2 hh hΓb)
+  | resLoanDeadRight ht hd hpc hcf hs ih =>
+      intro base Α allow he hw hD hl hh hΓb
+      cases ht
+      exact .transRule (ih he hw hD (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2.2⟩) hh.resLoan_inner hΓb)
+        (.resLoanDeadRight rfl rfl hd hpc hcf)
+  | resBorrowRight ht hs ih =>
+      intro base Α allow he hw hD hl hh hΓb
+      cases ht
+      exact .transRule (ih he hw hD (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2, hl.unfoldStep.2.2.1⟩) hh.resBorrow_inner hΓb)
+        (.transRule (.resBorrowRight rfl rfl)
+          (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
+  | bot ht hc =>
+      intro base Α allow he hw hD hl hh hΓb
+      cases ht
+      exact hh.elim
+  | lit hv ht | var hv ht hx | tuple hv ht hlen hs ih
+  | mutBorrow hv ht hge hc hs ih | cyclicMutBorrow hv ht hge hc hs
+  | deadMutBorrow hv ht hge hc hs
+  | shrBorrow hv ht hge hs | deadShrBorrow hv ht hge hs
+  | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs | cyclicMutLoan hv hm hs
+  | fakeMutLoan hv ht hle hs ih | virtualMutLoanSkip hv hs ih | fakeMutLoanSkip hv hs ih
+  | shrLoan hv ht hs ih | box hv ht hs ih | botBot hv ht hc | botEnter hv hs ih
+  | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
+  | cons hv ht hlenτ hc hlen hs ih | shrLoanLeft hv hs ih
+  | resLoan hv hge hle hc hs hm hb ih | cyclicResLoan hv hle hm hs
+  | activatedResLoan hv ht hd hc hs hp ih | activatedResBorrow hv ht hs ih
+  | activatedResLoanSkip hv hs ih | activatedResBorrowSkip hv hs ih | fnPtr hv =>
+      intro base Α allow he hw hD hl hh hΓb
+      subst hv
+      cases he
+
 private def Value.reservedEntryChild : Value → Option Value
   | .resLoan _ _ _ _ _ child _ _ _ _ _
   | .activatedResLoan _ _ _ _ _ child
@@ -718,7 +868,7 @@ private theorem SharedSubtypeVTP.constructor_reserved_child
   | resLoan hv hge hle hc hs hm hb ih =>
       intro child he hvl htl hh htw
       cases hv
-      have hd := hb.constructor_resLoan_dead rfl htl hh
+      have hd := hb.pkill.constructor_resLoan_dead rfl htl hh
       rw [BC.LftVar.toFree?_monadLift] at hd
       exact (not_dead_of_live_le hvl.2.2.1 hle hd).elim
   | activatedResLoanSkip hv hs ih | activatedResBorrowSkip hv hs ih =>
@@ -893,8 +1043,8 @@ theorem PlaceEval.constructor_observation_forward
           (hs.wellFormed hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr)))
   | cyclicMutLoan hv hb hp ih =>
       cases hv
-      have hbase := hs.cml_constructor_base rfl
-        (Env.wellFormed_read_at hwf.bindingsWf hr) hwf.declsWf htl hh
+      have hbase := hs.cml_constructor_base_pm rfl
+        (Env.wellFormed_read_at hwf.bindingsWf hr) hwf.declsWf htl hh rfl
       have hrchild := hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hcw := Env.wellFormed_read_at hwf.bindingsWf hrchild
       have himage := hwf.toWellFormed.cml_payload_view hwf.declsWf hr hb (List.mem_cons_self)
@@ -1597,24 +1747,24 @@ The mixed ports of `BC.SharedSubtype.preserves_accessFields`, `preserves_promise
 source views `box/tuple/mutBorrow/shrBorrow_source_viewRec`: the fields are read in the lifetime
 skeleton `Γ`, the field comparisons are mixed at the same `G`. -/
 
-abbrev AccessFieldsBelowM (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (G : Finset Lifetime)
+abbrev AccessFieldsBelowM (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (G : Finset Lifetime) (ε : Polarity)
     (xs ys : Option (Option Lifetime × List BC.Value)) : Prop :=
   ∀ β bs, ys = some (β, bs) →
     ∃ α as, xs = some (α, as) ∧ BC.LftGe Γ α β ∧
-      List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) as bs
+      List.Forall₂ (SharedSubtypeMixed D Δ Γ G ε) as bs
 
 private theorem sharedListM_reflO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset Lifetime} (xs : List BC.Value) :
-    List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) xs xs := by
+    {G : Finset Lifetime} {ε : Polarity} (xs : List BC.Value) :
+    List.Forall₂ (SharedSubtypeMixed D Δ Γ G ε) xs xs := by
   induction xs with
   | nil => exact .nil
   | cons x xs ih => exact .cons (.refl rfl) ih
 
 private theorem sharedListM_transO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset Lifetime} {xs ys zs : List BC.Value}
-    (h : List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) xs ys)
-    (h' : List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) ys zs) :
-    List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) xs zs := by
+    {G : Finset Lifetime} {ε : Polarity} {xs ys zs : List BC.Value}
+    (h : List.Forall₂ (SharedSubtypeMixed D Δ Γ G ε) xs ys)
+    (h' : List.Forall₂ (SharedSubtypeMixed D Δ Γ G ε) ys zs) :
+    List.Forall₂ (SharedSubtypeMixed D Δ Γ G ε) xs zs := by
   induction h generalizing zs with
   | nil => cases h'; exact .nil
   | cons hxy _ ih =>
@@ -1622,9 +1772,9 @@ private theorem sharedListM_transO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       | cons hyz hrest => exact .cons (.transRule hxy hyz) (ih hrest)
 
 private theorem sharedListM_of_getO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset Lifetime} {xs ys : List BC.Value} (hlen : xs.length = ys.length)
-    (h : ∀ i (hi : i < xs.length), SharedSubtypeMixed D Δ Γ G .circ xs[i] (ys[i]'(hlen ▸ hi))) :
-    List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) xs ys := by
+    {G : Finset Lifetime} {ε : Polarity} {xs ys : List BC.Value} (hlen : xs.length = ys.length)
+    (h : ∀ i (hi : i < xs.length), SharedSubtypeMixed D Δ Γ G ε xs[i] (ys[i]'(hlen ▸ hi))) :
+    List.Forall₂ (SharedSubtypeMixed D Δ Γ G ε) xs ys := by
   induction xs generalizing ys with
   | nil => cases ys with
     | nil => exact .nil
@@ -1638,30 +1788,30 @@ private theorem sharedListM_of_getO {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           exact h (i + 1) (by simp; omega)
 
 private theorem accessFieldsBelowM_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset Lifetime} {xs ys : Option (Option Lifetime × List BC.Value)} (he : ys = none) :
-    AccessFieldsBelowM D Δ Γ G xs ys := by
+    {G : Finset Lifetime} {ε : Polarity} {xs ys : Option (Option Lifetime × List BC.Value)} (he : ys = none) :
+    AccessFieldsBelowM D Δ Γ G ε xs ys := by
   intro β bs hb
   rw [he] at hb
   cases hb
 
 private theorem accessFieldsBelowM_refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset Lifetime} (xs : Option (Option Lifetime × List BC.Value)) :
-    AccessFieldsBelowM D Δ Γ G xs xs := by
+    {G : Finset Lifetime} {ε : Polarity} (xs : Option (Option Lifetime × List BC.Value)) :
+    AccessFieldsBelowM D Δ Γ G ε xs xs := by
   intro β bs hb
   exact ⟨β, bs, hb, .refl rfl, sharedListM_reflO bs⟩
 
 private theorem accessFieldsBelowM_some {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset Lifetime} {α β : Option Lifetime} {as bs : List BC.Value}
-    (hl : BC.LftGe Γ α β) (hs : List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) as bs) :
-    AccessFieldsBelowM D Δ Γ G (some (α, as)) (some (β, bs)) := by
+    {G : Finset Lifetime} {ε : Polarity} {α β : Option Lifetime} {as bs : List BC.Value}
+    (hl : BC.LftGe Γ α β) (hs : List.Forall₂ (SharedSubtypeMixed D Δ Γ G ε) as bs) :
+    AccessFieldsBelowM D Δ Γ G ε (some (α, as)) (some (β, bs)) := by
   intro γ cs hc
   cases Option.some.inj hc
   exact ⟨α, as, rfl, hl, hs⟩
 
 private theorem accessFieldsBelowM_trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset Lifetime} {xs ys zs : Option (Option Lifetime × List BC.Value)}
-    (h : AccessFieldsBelowM D Δ Γ G xs ys) (h' : AccessFieldsBelowM D Δ Γ G ys zs) :
-    AccessFieldsBelowM D Δ Γ G xs zs := by
+    {G : Finset Lifetime} {ε : Polarity} {xs ys zs : Option (Option Lifetime × List BC.Value)}
+    (h : AccessFieldsBelowM D Δ Γ G ε xs ys) (h' : AccessFieldsBelowM D Δ Γ G ε ys zs) :
+    AccessFieldsBelowM D Δ Γ G ε xs zs := by
   intro γ cs hc
   obtain ⟨β, bs, hb, hbc, hbs⟩ := h' γ cs hc
   obtain ⟨α, as, ha, hab, has⟩ := h β bs hb
@@ -1669,33 +1819,32 @@ private theorem accessFieldsBelowM_trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
 
 /-- `BC.SharedSubtype.preserves_accessFields` under `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.preserves_accessFields
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {v w : BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G .circ v w) :
-    ∀ kind, AccessFieldsBelowM D Δ Γ G (BC.accessFields kind Γ v) (BC.accessFields kind Γ w) := by
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity} {v w : BC.Value}
+    (h : SharedSubtypeMixed D Δ Γ G ε v w) :
+    ∀ kind, AccessFieldsBelowM D Δ Γ G ε (BC.accessFields kind Γ v) (BC.accessFields kind Γ w) := by
   classical
   refine @SharedSubtypeMixed.rec D Δ
-    (motive_1 := fun Γ G ε v w _ => ε = .circ →
-      ∀ kind, AccessFieldsBelowM D Δ Γ G (BC.accessFields kind Γ v) (BC.accessFields kind Γ w))
+    (motive_1 := fun Γ G ε v w _ => 
+      ∀ kind, AccessFieldsBelowM D Δ Γ G ε (BC.accessFields kind Γ v) (BC.accessFields kind Γ w))
     (motive_2 := fun _ _ _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
     ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?bot
     ?mutLoanDeadLeft ?shrLoanLeft ?mutLoanRight ?shrLoanRight ?tuple ?adt ?cons ?consAdt
     ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
-    ?invariant _ _ _ _ _ h rfl
-  case fnPtrPos | fnPtrLink | fnPtrNegKill | fnPtrNegLocal => pn_circ_absurd
+    ?invariant _ _ _ _ _ h
   case literalValue =>
-      pn_circ_intros; rename_i Γ G v₀ v₁ lit hv hw kind
+      intros; rename_i Γ G ε v₀ v₁ lit hv hw kind
       exact accessFieldsBelowM_none (by simp [hw, BC.Literal.Val.toType, BC.accessFields])
   case symbolicElim | symbolicSubtype | ifThenElse | bot | adt | cons | consAdt | adtStruct =>
       intros
       subst_vars
       exact accessFieldsBelowM_none (by simp only [BC.accessFields])
-  case fnPtr =>
-      pn_circ_intros
+  case fnPtr | fnPtrPos | fnPtrLink | fnPtrNegKill | fnPtrNegLocal =>
+      intros
       subst_vars
       exact accessFieldsBelowM_none (by simp only [BC.accessFields])
   case resLoan =>
-      pn_circ_intros; rename_i Γ G v w α α' β β' p p' c c' f f' hv hw ha hb hp hc hf ihc ihf kind
+      intros; rename_i Γ G ε v w α α' β β' p p' c c' f f' hv hw ha hb hp hc hf ihc ihf kind
       subst hv; subst hw
       by_cases hd : BC.LftDead Γ β'
       · have hd₀ := BC.LftDead.leDead hd hb
@@ -1704,7 +1853,7 @@ theorem SharedSubtypeMixed.preserves_accessFields
       · exact accessFieldsBelowM_none
           (by simp only [BC.accessFields, if_neg hd, BC.LftVar.toFree?_monadLift])
   case resBorrow =>
-      pn_circ_intros; rename_i Γ G v w α α' β β' p p' f f' hv hw ha hb hp hf ih ihf kind
+      intros; rename_i Γ G ε v w α α' β β' p p' f f' hv hw ha hb hp hf ih ihf kind
       subst hv; subst hw
       by_cases hk : kind = 2
       · subst kind
@@ -1721,14 +1870,14 @@ theorem SharedSubtypeMixed.preserves_accessFields
       subst_vars
       exact accessFieldsBelowM_refl _
   case refl =>
-      pn_circ_intros; rename_i Γ G v w he kind
+      intros; rename_i Γ G ε v w he kind
       subst he
       exact accessFieldsBelowM_refl _
   case transRule =>
-      pn_circ_intros; rename_i Γ G v u w h₀ h₁ ih₀ ih₁ kind
+      intros; rename_i Γ G ε v u w h₀ h₁ ih₀ ih₁ kind
       exact accessFieldsBelowM_trans (ih₀ kind) (ih₁ kind)
   case mutBorrow =>
-      pn_circ_intros; rename_i Γ G v w α β p p' a b he₀ he₁ hl hp hs ihp ih kind
+      intros; rename_i Γ G ε v w α β p p' a b he₀ he₁ hl hp hs ihp ih kind
       subst he₀; subst he₁
       by_cases hk : kind = 2
       · subst kind
@@ -1742,7 +1891,7 @@ theorem SharedSubtypeMixed.preserves_accessFields
       · exact accessFieldsBelowM_none
           (by simp only [BC.accessFields, if_neg hk, BC.LftVar.toFree?_monadLift])
   case shrBorrow =>
-      pn_circ_intros; rename_i Γ G v w α β a b he₀ he₁ hl hs ih kind
+      intros; rename_i Γ G ε v w α β a b he₀ he₁ hl hs ih kind
       subst he₀; subst he₁
       by_cases hk : kind = 3
       · subst kind
@@ -1756,7 +1905,7 @@ theorem SharedSubtypeMixed.preserves_accessFields
       · exact accessFieldsBelowM_none
           (by simp only [BC.accessFields, if_neg hk, BC.LftVar.toFree?_monadLift])
   case mutLoan =>
-      pn_circ_intros; rename_i Γ G v w α β a b he₀ he₁ hl hs ih kind
+      intros; rename_i Γ G ε v w α β a b he₀ he₁ hl hs ih kind
       subst he₀; subst he₁
       by_cases hd : BC.LftDead Γ β
       · have hdα := BC.LftDead.leDead hd hl
@@ -1765,10 +1914,10 @@ theorem SharedSubtypeMixed.preserves_accessFields
       · exact accessFieldsBelowM_none
           (by simp only [BC.accessFields, if_neg hd, BC.LftVar.toFree?_monadLift])
   case shrLoan =>
-      pn_circ_intros; rename_i Γ G v w α β a b he₀ he₁ hs ih kind
+      intros; rename_i Γ G ε v w α β a b he₀ he₁ hs ih kind
       simpa only [he₀, he₁, BC.accessFields, BC.LftVar.toFree?_monadLift] using ih kind
   case box =>
-      pn_circ_intros; rename_i Γ G v w a b he₀ he₁ hs ih kind
+      intros; rename_i Γ G ε v w a b he₀ he₁ hs ih kind
       subst he₀; subst he₁
       by_cases hk : kind = 0
       · simpa only [BC.accessFields, if_pos hk, BC.LftVar.toFree?_monadLift] using
@@ -1776,7 +1925,7 @@ theorem SharedSubtypeMixed.preserves_accessFields
             (List.Forall₂.cons hs .nil)
       · exact accessFieldsBelowM_none (by simp only [BC.accessFields, if_neg hk])
   case tuple =>
-      pn_circ_intros; rename_i Γ G v w as bs he₀ he₁ hn hs ih kind
+      intros; rename_i Γ G ε v w as bs he₀ he₁ hn hs ih kind
       subst he₀; subst he₁
       by_cases hk : kind = 1
       · simpa only [BC.accessFields, if_pos hk, BC.LftVar.toFree?_monadLift] using
@@ -1784,13 +1933,13 @@ theorem SharedSubtypeMixed.preserves_accessFields
             (sharedListM_of_getO hn hs)
       · exact accessFieldsBelowM_none (by simp only [BC.accessFields, if_neg hk])
   case mutLoanDeadLeft =>
-      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ hd hs ih kind
+      intros; rename_i Γ G ε v w α a b he₀ he₁ hd hs ih kind
       simpa only [he₀, he₁, BC.accessFields, if_pos hd, BC.LftVar.toFree?_monadLift] using ih kind
   case shrLoanLeft =>
-      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ hs ih kind
+      intros; rename_i Γ G ε v w α a b he₀ he₁ hs ih kind
       simpa only [he₀, he₁, BC.accessFields, BC.LftVar.toFree?_monadLift] using ih kind
   case mutLoanRight =>
-      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ hs ih kind
+      intros; rename_i Γ G ε v w α a b he₀ he₁ hs ih kind
       subst he₀; subst he₁
       by_cases hd : BC.LftDead Γ α
       · have he := LftCtx.kill_eq_of_dead hd
@@ -1799,59 +1948,58 @@ theorem SharedSubtypeMixed.preserves_accessFields
       · exact accessFieldsBelowM_none
           (by simp only [BC.accessFields, if_neg hd, BC.LftVar.toFree?_monadLift])
   case shrLoanRight =>
-      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ hs ih kind
+      intros; rename_i Γ G ε v w α a b he₀ he₁ hs ih kind
       simpa only [he₀, he₁, BC.accessFields, BC.LftVar.toFree?_monadLift] using ih kind
-  case covariant => pn_circ_intros; trivial
-  case contravariant => pn_circ_intros; trivial
-  case invariant => pn_circ_intros; trivial
+  case covariant => intros; trivial
+  case contravariant => intros; trivial
+  case invariant => intros; trivial
 
 /-- Promise slots are related contravariantly along `⊢_G ≤ˢ`. -/
-abbrev PromiseFieldBelowM (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (G : Finset Lifetime)
+abbrev PromiseFieldBelowM (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (G : Finset Lifetime) (ε : Polarity)
     (xs ys : Option BC.Value) : Prop :=
-  ∀ q, ys = some q → ∃ p, xs = some p ∧ SharedSubtypeMixed D Δ Γ G .circ q p
+  ∀ q, ys = some q → ∃ p, xs = some p ∧ SharedSubtypeMixed D Δ Γ G ε q p
 
 private theorem promiseFieldBelowM_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset Lifetime} {xs ys : Option BC.Value} (he : ys = none) :
-    PromiseFieldBelowM D Δ Γ G xs ys := by
+    {G : Finset Lifetime} {ε : Polarity} {xs ys : Option BC.Value} (he : ys = none) :
+    PromiseFieldBelowM D Δ Γ G ε xs ys := by
   intro q hq
   rw [he] at hq
   cases hq
 
 private theorem promiseFieldBelowM_refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset Lifetime} (xs : Option BC.Value) : PromiseFieldBelowM D Δ Γ G xs xs := by
+    {G : Finset Lifetime} {ε : Polarity} (xs : Option BC.Value) : PromiseFieldBelowM D Δ Γ G ε xs xs := by
   intro q hq
   exact ⟨q, hq, .refl rfl⟩
 
 /-- `BC.SharedSubtype.preserves_promiseField` under `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.preserves_promiseField
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {v w : BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G .circ v w) :
-    PromiseFieldBelowM D Δ Γ G (BC.promiseField Γ v) (BC.promiseField Γ w) := by
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity} {v w : BC.Value}
+    (h : SharedSubtypeMixed D Δ Γ G ε v w) :
+    PromiseFieldBelowM D Δ Γ G ε (BC.promiseField Γ v) (BC.promiseField Γ w) := by
   classical
   refine @SharedSubtypeMixed.rec D Δ
-    (motive_1 := fun Γ G ε v w _ => ε = .circ →
-      PromiseFieldBelowM D Δ Γ G (BC.promiseField Γ v) (BC.promiseField Γ w))
+    (motive_1 := fun Γ G ε v w _ => 
+      PromiseFieldBelowM D Δ Γ G ε (BC.promiseField Γ v) (BC.promiseField Γ w))
     (motive_2 := fun _ _ _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
     ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?bot
     ?mutLoanDeadLeft ?shrLoanLeft ?mutLoanRight ?shrLoanRight ?tuple ?adt ?cons ?consAdt
     ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
-    ?invariant _ _ _ _ _ h rfl
-  case fnPtrPos | fnPtrLink | fnPtrNegKill | fnPtrNegLocal => pn_circ_absurd
+    ?invariant _ _ _ _ _ h
   case literalValue =>
-      pn_circ_intros; rename_i Γ G v₀ v₁ lit hv hw
+      intros; rename_i Γ G ε v₀ v₁ lit hv hw
       exact promiseFieldBelowM_none (by simp [hw, BC.Literal.Val.toType, BC.promiseField])
   case symbolicElim | symbolicSubtype | ifThenElse | bot | adt | cons | consAdt | adtStruct
       | box | tuple | shrBorrow =>
       intros
       subst_vars
       exact promiseFieldBelowM_none (by simp only [BC.promiseField])
-  case fnPtr =>
-      pn_circ_intros
+  case fnPtr | fnPtrPos | fnPtrLink | fnPtrNegKill | fnPtrNegLocal =>
+      intros
       subst_vars
       exact promiseFieldBelowM_none (by simp only [BC.promiseField])
   case resLoan =>
-      pn_circ_intros; rename_i Γ G v w α α' β β' p p' c c' f f' hv hw ha hb hp hc hf ihc ihf
+      intros; rename_i Γ G ε v w α α' β β' p p' c c' f f' hv hw ha hb hp hc hf ihc ihf
       subst hv; subst hw
       by_cases hd : BC.LftDead Γ β'
       · have hd₀ := BC.LftDead.leDead hd hb
@@ -1859,7 +2007,7 @@ theorem SharedSubtypeMixed.preserves_promiseField
       · exact promiseFieldBelowM_none
           (by simp only [BC.promiseField, BC.LftVar.toFree?_monadLift, if_neg hd])
   case resBorrow =>
-      pn_circ_intros; rename_i Γ G v w α α' β β' p p' f f' hv hw ha hb hp hf ih ihf
+      intros; rename_i Γ G ε v w α α' β β' p p' f f' hv hw ha hb hp hf ih ihf
       subst hv; subst hw
       by_cases hd : BC.LftDead Γ β'
       · exact promiseFieldBelowM_none
@@ -1875,16 +2023,16 @@ theorem SharedSubtypeMixed.preserves_promiseField
       subst_vars
       exact promiseFieldBelowM_refl _
   case refl =>
-      pn_circ_intros; rename_i Γ G v w he
+      intros; rename_i Γ G ε v w he
       subst he
       exact promiseFieldBelowM_refl _
   case transRule =>
-      pn_circ_intros; intro r hr; rename_i Γ G v u w h₀ h₁ ih₀ ih₁
+      intros; intro r hr; rename_i Γ G v u w h₀ h₁ ih₀ ih₁
       obtain ⟨q, hq, hrq⟩ := ih₁ r hr
       obtain ⟨p, hp, hqp⟩ := ih₀ q hq
       exact ⟨p, hp, .transRule hrq hqp⟩
   case mutBorrow =>
-      pn_circ_intros; rename_i Γ G v w α β p p' a b he₀ he₁ hl hp hs ihp ih
+      intros; rename_i Γ G ε v w α β p p' a b he₀ he₁ hl hp hs ihp ih
       subst he₀; subst he₁
       by_cases hd : BC.LftDead Γ β
       · exact promiseFieldBelowM_none
@@ -1896,7 +2044,7 @@ theorem SharedSubtypeMixed.preserves_promiseField
         subst hq
         exact ⟨p, by simp only [BC.promiseField, BC.LftVar.toFree?_monadLift, if_neg hdα], hp⟩
   case mutLoan =>
-      pn_circ_intros; rename_i Γ G v w α β a b he₀ he₁ hl hs ih
+      intros; rename_i Γ G ε v w α β a b he₀ he₁ hl hs ih
       subst he₀; subst he₁
       by_cases hd : BC.LftDead Γ β
       · have hdα := BC.LftDead.leDead hd hl
@@ -1904,16 +2052,16 @@ theorem SharedSubtypeMixed.preserves_promiseField
       · exact promiseFieldBelowM_none
           (by simp only [BC.promiseField, BC.LftVar.toFree?_monadLift, if_neg hd])
   case shrLoan =>
-      pn_circ_intros; rename_i Γ G v w α β a b he₀ he₁ hs ih
+      intros; rename_i Γ G ε v w α β a b he₀ he₁ hs ih
       simpa only [he₀, he₁, BC.promiseField] using ih
   case mutLoanDeadLeft =>
-      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ hd hs ih
+      intros; rename_i Γ G ε v w α a b he₀ he₁ hd hs ih
       simpa only [he₀, he₁, BC.promiseField, BC.LftVar.toFree?_monadLift, if_pos hd] using ih
   case shrLoanLeft =>
-      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ hs ih
+      intros; rename_i Γ G ε v w α a b he₀ he₁ hs ih
       simpa only [he₀, he₁, BC.promiseField] using ih
   case mutLoanRight =>
-      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ hs ih
+      intros; rename_i Γ G ε v w α a b he₀ he₁ hs ih
       subst he₀; subst he₁
       by_cases hd : BC.LftDead Γ α
       · have he := LftCtx.kill_eq_of_dead hd
@@ -1922,19 +2070,19 @@ theorem SharedSubtypeMixed.preserves_promiseField
       · exact promiseFieldBelowM_none
           (by simp only [BC.promiseField, BC.LftVar.toFree?_monadLift, if_neg hd])
   case shrLoanRight =>
-      pn_circ_intros; rename_i Γ G v w α a b he₀ he₁ hs ih
+      intros; rename_i Γ G ε v w α a b he₀ he₁ hs ih
       simpa only [he₀, he₁, BC.promiseField] using ih
-  case covariant => pn_circ_intros; trivial
-  case contravariant => pn_circ_intros; trivial
-  case invariant => pn_circ_intros; trivial
+  case covariant => intros; trivial
+  case contravariant => intros; trivial
+  case invariant => intros; trivial
 
 private theorem SharedSubtypeMixed.accessFields_compare
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {source target : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity} {source target : BC.Value}
     {kind : Nat} {α β : Option Lifetime} {fs gs : List BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G .circ source target)
+    (h : SharedSubtypeMixed D Δ Γ G ε source target)
     (hs : BC.accessFields kind Γ source = some (α, fs))
     (ht : BC.accessFields kind Γ target = some (β, gs)) :
-    BC.LftGe Γ α β ∧ List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) fs gs := by
+    BC.LftGe Γ α β ∧ List.Forall₂ (SharedSubtypeMixed D Δ Γ G ε) fs gs := by
   obtain ⟨α', fs', he, hge, hfields⟩ := h.preserves_accessFields kind β gs ht
   have heq := Option.some.inj (hs.symm.trans he)
   cases heq
@@ -1942,11 +2090,11 @@ private theorem SharedSubtypeMixed.accessFields_compare
 
 /-- `BC.SharedSubtype.box_source` under `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.box_source
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {source target : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity} {source target : BC.Value}
     (hmut : ∀ α v, source ≠ .mutLoan α v) (hshared : ∀ α v, source ≠ .shrLoan α v)
     (hreserved : ∀ α p current β f, source ≠ .resLoan α p current β f)
-    (h : SharedSubtypeMixed D Δ Γ G .circ source (.box target)) :
-    ∃ inner, source = .box inner ∧ SharedSubtypeMixed D Δ Γ G .circ inner target := by
+    (h : SharedSubtypeMixed D Δ Γ G ε source (.box target)) :
+    ∃ inner, source = .box inner ∧ SharedSubtypeMixed D Δ Γ G ε inner target := by
   obtain ⟨α, as, ha, _, hs⟩ := h.preserves_accessFields 0 none [target] rfl
   cases source with
   | symbolic | ifThenElse => simp [BC.accessFields] at ha
@@ -1962,14 +2110,14 @@ theorem SharedSubtypeMixed.box_source
 
 /-- `BC.SharedSubtype.shrBorrow_source` under `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.shrBorrow_source
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity}
     {source target : BC.Value} {β : Lifetime}
     (hdβ : ¬ BC.LftDead Γ (some β))
     (hmut : ∀ α v, source ≠ .mutLoan α v) (hshared : ∀ α v, source ≠ .shrLoan α v)
     (hreserved : ∀ α p current β f, source ≠ .resLoan α p current β f)
-    (h : SharedSubtypeMixed D Δ Γ G .circ source (.shrBorrow (some (.free β)) target)) :
+    (h : SharedSubtypeMixed D Δ Γ G ε source (.shrBorrow (some (.free β)) target)) :
     ∃ α : Lifetime, ∃ inner, source = .shrBorrow (some (.free α)) inner ∧
-      BC.LftGe Γ (some α) (some β) ∧ SharedSubtypeMixed D Δ Γ G .circ inner target := by
+      BC.LftGe Γ (some α) (some β) ∧ SharedSubtypeMixed D Δ Γ G ε inner target := by
   classical
   obtain ⟨γ, as, ha, hge, hs⟩ := h.preserves_accessFields 3 (some β) [target]
     (by simp only [BC.accessFields, ↓reduceIte, BC.LftVar.toFree?, hdβ])
@@ -1993,13 +2141,13 @@ theorem SharedSubtypeMixed.shrBorrow_source
 
 /-- `BC.SharedSubtype.tuple_source` under `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.tuple_source
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity}
     {source : BC.Value} {types : List BC.Value}
     (hmut : ∀ α v, source ≠ .mutLoan α v) (hshared : ∀ α v, source ≠ .shrLoan α v)
     (hreserved : ∀ α p current β f, source ≠ .resLoan α p current β f)
-    (h : SharedSubtypeMixed D Δ Γ G .circ source (.tuple types)) :
+    (h : SharedSubtypeMixed D Δ Γ G ε source (.tuple types)) :
     ∃ fields, source = .tuple fields ∧ ∃ hlen : fields.length = types.length,
-      ∀ i (hi : i < fields.length), SharedSubtypeMixed D Δ Γ G .circ fields[i] types[i] := by
+      ∀ i (hi : i < fields.length), SharedSubtypeMixed D Δ Γ G ε fields[i] types[i] := by
   obtain ⟨α, as, ha, _, hs⟩ := h.preserves_accessFields 1 none types rfl
   cases source with
   | symbolic | ifThenElse => simp [BC.accessFields] at ha
@@ -2016,53 +2164,56 @@ theorem SharedSubtypeMixed.tuple_source
 
 /-- `BC.SharedSubtype.box_source_viewRec` under `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.box_source_viewRec
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {source target : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity} {source target : BC.Value}
     (hw : source.WellFormedL D Δ.toBC) (hcl : source.LCv [])
-    (h : SharedSubtypeMixed D Δ Γ G .circ source (.box target)) :
-    ∃ c, BC.accessHead source = .box c ∧ SharedSubtypeMixed D Δ Γ G .circ source (.box c) ∧
-      SharedSubtypeMixed D Δ Γ G .circ c target := by
-  have hr := h.accessReady_back 0 rfl
+    (h : SharedSubtypeMixed D Δ Γ G ε source (.box target))
+    (hεp : ∀ Γ_b, ε ≠ .pos Γ_b := by intro _ h; nomatch h) :
+    ∃ c, BC.accessHead source = .box c ∧ SharedSubtypeMixed D Δ Γ G ε source (.box c) ∧
+      SharedSubtypeMixed D Δ Γ G ε c target := by
+  have hr := h.pkill.accessReady_back 0 rfl
   obtain ⟨c, he⟩ := BC.accessHead_form hr
   have ha : BC.accessFields 0 Γ source = some (none, [c]) := by
     rw [← BC.accessHead_fields hr 0, he]
     rfl
   have hs := (h.accessFields_compare ha rfl).2
-  exact ⟨c, he, SharedSubtypeMixed.of_bc (he ▸ BC.accessHead_subtype hw hcl hr),
+  exact ⟨c, he, SharedSubtypeMixed.of_bc_le_pol hεp (hK := BC.Ctx.Le.refl _) (he ▸ BC.accessHead_subtype hw hcl hr),
     hs.get (i := 0) (by simp) (by simp)⟩
 
 /-- `BC.SharedSubtype.tuple_source_viewRec` under `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.tuple_source_viewRec
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {source : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity} {source : BC.Value}
     {target : List BC.Value}
     (hw : source.WellFormedL D Δ.toBC) (hcl : source.LCv [])
-    (h : SharedSubtypeMixed D Δ Γ G .circ source (.tuple target)) :
-    ∃ fs, BC.accessHead source = .tuple fs ∧ SharedSubtypeMixed D Δ Γ G .circ source (.tuple fs) ∧
-      List.Forall₂ (SharedSubtypeMixed D Δ Γ G .circ) fs target := by
-  have hr := h.accessReady_back 1 rfl
+    (h : SharedSubtypeMixed D Δ Γ G ε source (.tuple target))
+    (hεp : ∀ Γ_b, ε ≠ .pos Γ_b := by intro _ h; nomatch h) :
+    ∃ fs, BC.accessHead source = .tuple fs ∧ SharedSubtypeMixed D Δ Γ G ε source (.tuple fs) ∧
+      List.Forall₂ (SharedSubtypeMixed D Δ Γ G ε) fs target := by
+  have hr := h.pkill.accessReady_back 1 rfl
   obtain ⟨fs, he⟩ := BC.accessHead_form hr
   have ha : BC.accessFields 1 Γ source = some (none, fs) := by
     rw [← BC.accessHead_fields hr 1, he]
     rfl
-  exact ⟨fs, he, SharedSubtypeMixed.of_bc (he ▸ BC.accessHead_subtype hw hcl hr),
+  exact ⟨fs, he, SharedSubtypeMixed.of_bc_le_pol hεp (hK := BC.Ctx.Le.refl _) (he ▸ BC.accessHead_subtype hw hcl hr),
     (h.accessFields_compare ha rfl).2⟩
 
 /-- `BC.SharedSubtype.mutBorrow_source_viewRec` under `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.mutBorrow_source_viewRec
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity}
     {source promise target : BC.Value} {β : Lifetime}
     (hw : source.WellFormedL D Δ.toBC) (hcl : source.LCv []) (hl : BC.LftLive Γ β)
-    (h : SharedSubtypeMixed D Δ Γ G .circ source (.mutBorrow (some (.free β)) promise target)) :
+    (h : SharedSubtypeMixed D Δ Γ G ε source (.mutBorrow (some (.free β)) promise target))
+    (hεp : ∀ Γ_b, ε ≠ .pos Γ_b := by intro _ h; nomatch h) :
     ∃ (α : Lifetime) (p c : BC.Value),
       BC.accessHead source = .mutBorrow (some (.free α)) p c ∧
-      SharedSubtypeMixed D Δ Γ G .circ source (.mutBorrow (some (.free α)) p c) ∧
-      BC.LftGe Γ (some α) (some β) ∧ SharedSubtypeMixed D Δ Γ G .circ promise p ∧
-      SharedSubtypeMixed D Δ Γ G .circ c target := by
+      SharedSubtypeMixed D Δ Γ G ε source (.mutBorrow (some (.free α)) p c) ∧
+      BC.LftGe Γ (some α) (some β) ∧ SharedSubtypeMixed D Δ Γ G ε promise p ∧
+      SharedSubtypeMixed D Δ Γ G ε c target := by
   classical
   have hdβ : ¬ BC.LftDead Γ (some β) := BC.LftLiveOpt.not_dead hl
-  have hr := h.accessReady_back 2 ⟨rfl, hdβ⟩
+  have hr := h.pkill.accessReady_back 2 ⟨rfl, hdβ⟩
   obtain ⟨α, p, c, he, hdα⟩ := BC.accessHead_form hr
-  have hn : SharedSubtypeMixed D Δ Γ G .circ source (.mutBorrow (some (.free α)) p c) :=
-    SharedSubtypeMixed.of_bc (he ▸ BC.accessHead_subtype hw hcl hr)
+  have hn : SharedSubtypeMixed D Δ Γ G ε source (.mutBorrow (some (.free α)) p c) :=
+    SharedSubtypeMixed.of_bc_le_pol hεp (hK := BC.Ctx.Le.refl _) (he ▸ BC.accessHead_subtype hw hcl hr)
   have ha : BC.accessFields 2 Γ source = some (some α, [c]) := by
     rw [← BC.accessHead_fields hr 2, he]
     simp only [BC.accessFields, ↓reduceIte, BC.LftVar.toFree?, hdα, ↓reduceIte]
@@ -2079,15 +2230,16 @@ theorem SharedSubtypeMixed.mutBorrow_source_viewRec
 
 /-- `BC.SharedSubtype.shrBorrow_source_viewRec` under `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.shrBorrow_source_viewRec
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity}
     {source target : BC.Value} {β : Lifetime}
     (hw : source.WellFormedL D Δ.toBC) (hcl : source.LCv []) (hl : BC.LftLive Γ β)
-    (h : SharedSubtypeMixed D Δ Γ G .circ source (.shrBorrow (some (.free β)) target)) :
+    (h : SharedSubtypeMixed D Δ Γ G ε source (.shrBorrow (some (.free β)) target))
+    (hεp : ∀ Γ_b, ε ≠ .pos Γ_b := by intro _ h; nomatch h) :
     ∃ (α : Lifetime) (c : BC.Value), BC.accessHead source = .shrBorrow (some (.free α)) c ∧
-      SharedSubtypeMixed D Δ Γ G .circ source (.shrBorrow (some (.free α)) c) ∧
-      BC.LftGe Γ (some α) (some β) ∧ SharedSubtypeMixed D Δ Γ G .circ c target := by
+      SharedSubtypeMixed D Δ Γ G ε source (.shrBorrow (some (.free α)) c) ∧
+      BC.LftGe Γ (some α) (some β) ∧ SharedSubtypeMixed D Δ Γ G ε c target := by
   have hdβ : ¬ BC.LftDead Γ (some β) := BC.LftLiveOpt.not_dead hl
-  have hr := h.accessReady_back 3 ⟨rfl, hdβ⟩
+  have hr := h.pkill.accessReady_back 3 ⟨rfl, hdβ⟩
   obtain ⟨α, c, he, hdα⟩ := BC.accessHead_form hr
   have ha : BC.accessFields 3 Γ source = some (some α, [c]) := by
     rw [← BC.accessHead_fields hr 3, he]
@@ -2096,7 +2248,7 @@ theorem SharedSubtypeMixed.shrBorrow_source_viewRec
       some (some β, [target]) := by
     simp only [BC.accessFields, ↓reduceIte, BC.LftVar.toFree?, hdβ, ↓reduceIte]
   obtain ⟨hge, hfields⟩ := h.accessFields_compare ha hb
-  exact ⟨α, c, he, SharedSubtypeMixed.of_bc (he ▸ BC.accessHead_subtype hw hcl hr), hge,
+  exact ⟨α, c, he, SharedSubtypeMixed.of_bc_le_pol hεp (hK := BC.Ctx.Le.refl _) (he ▸ BC.accessHead_subtype hw hcl hr), hge,
     hfields.get (i := 0) (by simp) (by simp)⟩
 
 /-! ### Observation images along `⊢_G ≤ˢ`
@@ -2106,9 +2258,9 @@ The mixed ports of `BC.SharedSubtype.observed_head`, `observation_source` and
 
 /-- `BC.SharedSubtype.observed_head` under `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.observed_head
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {source target : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity} {source target : BC.Value}
     (ho : target.ObservationHead) (hl : target.AllValidLifetimes Γ)
-    (h : SharedSubtypeMixed D Δ Γ G .circ source target) :
+    (h : SharedSubtypeMixed D Δ Γ G ε source target) :
     sharedAdtHead Γ source = true ∨
       ∃ kind α vs, BC.accessFields kind Γ source = some (α, vs) := by
   rcases BC.SharedSubtype.observed_head (D := D) (Δ := Δ.toBC) ho hl (.refl rfl) with
@@ -2119,9 +2271,9 @@ theorem SharedSubtypeMixed.observed_head
 
 /-- `BC.SharedSubtype.observation_source` under `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.observation_source
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {source target : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity} {source target : BC.Value}
     (ho : target.ObservationHead)
-    (hl : target.AllValidLifetimes Γ) (h : SharedSubtypeMixed D Δ Γ G .circ source target) :
+    (hl : target.AllValidLifetimes Γ) (h : SharedSubtypeMixed D Δ Γ G ε source target) :
     match source with
     | .mutLoan α _ => BC.LftDead Γ (BC.LftVar.toFree? α)
     | .mutBorrow α _ _ | .shrBorrow α _ => ¬ BC.LftDead Γ (BC.LftVar.toFree? α)
@@ -2161,15 +2313,15 @@ private theorem obs_deadM {Γ : BC.LftCtx} {α : Option BC.LftVar} {a : Option L
 theorem Value.preparationChild_imageM
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
-    {v child : Value} {e : PathElem} {τ : BC.Value}
+    {v child : Value} {e : PathElem} {τ : BC.Value} {ε : Polarity}
     (hw : v.WellFormed D Δ Γ Α allow) (hv : v.AllValidLifetimes Γ)
     (ho : τ.ObservationHead) (hl : τ.AllValidLifetimes Γ)
     (hr : v.preparationChild = some (e, child))
-    (hs : SharedSubtypeGhost D Δ Γ v.toBC τ) :
-    SharedSubtypeGhost D Δ Γ child.toBC τ ∧
-      (∀ η, SharedSubtypeGhost D Δ Γ
+    (hs : SharedSubtypeGhostPol D Δ Γ ε v.toBC τ) :
+    SharedSubtypeGhostPol D Δ Γ ε child.toBC τ ∧
+      (∀ η, SharedSubtypeGhostPol D Δ Γ ε
           (child.cyclicSnapshot bases true (Value.alphaAt bases.ctx Α v [e])).toBC η →
-        SharedSubtypeGhost D Δ Γ (v.cyclicSnapshot bases true Α).toBC η) := by
+        SharedSubtypeGhostPol D Δ Γ ε (v.cyclicSnapshot bases true Α).toBC η) := by
   unfold Value.preparationChild at hr
   split at hr
   case h_1 =>
@@ -2182,7 +2334,7 @@ theorem Value.preparationChild_imageM
           · intro η hη
             simpa only [Value.cyclicSnapshot, Value.toBC, Value.alphaAt] using hη
       | true =>
-          have hi : SharedSubtypeGhost D Δ Γ child.toBC (.shrLoan α child.toBC) :=
+          have hi : SharedSubtypeGhostPol D Δ Γ ε child.toBC (.shrLoan α child.toBC) :=
             .shrLoanRight rfl rfl (.refl rfl)
           have hc := SharedSubtypeMixed.transRule hi
             (by simpa only [Value.toBC] using hs)
@@ -2194,7 +2346,7 @@ theorem Value.preparationChild_imageM
   case h_2 =>
       cases hr
       simp only [Value.toBC] at hs
-      have hd := obs_deadM (BC.LftVar.toFree?_monadLift _) (hs.observation_source ho hl)
+      have hd := obs_deadM (BC.LftVar.toFree?_monadLift _) (hs.pkill.observation_source ho hl)
       have hc := SharedSubtypeMixed.transRule (.mutLoanRight rfl rfl (.refl rfl)) hs
       refine ⟨hc, ?_⟩
       intro η hη
@@ -2203,21 +2355,21 @@ theorem Value.preparationChild_imageM
   case h_3 =>
       cases hr
       simp only [Value.toBC] at hs
-      have hd := obs_deadM rfl (hs.observation_source ho hl)
+      have hd := obs_deadM rfl (hs.pkill.observation_source ho hl)
       exact (hd.not_live hv.2.1).elim
   case h_4 =>
       cases hr
       simp only [Value.toBC] at hs
-      exact (hs.observation_source ho hl).elim
+      exact (hs.pkill.observation_source ho hl).elim
   case h_5 => cases hr
 
 /-- `BC.SharedSubtype.mutBorrow_promise` under `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.mutBorrow_promise
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity}
     {α : Option BC.LftVar} {β : BC.LftVar}
     {p q σ τ : BC.Value} (hβ : ¬ BC.LftDead Γ (BC.LftVar.toFree? (some β)))
-    (h : SharedSubtypeMixed D Δ Γ G .circ (.mutBorrow α p σ) (.mutBorrow (some β) q τ)) :
-    SharedSubtypeMixed D Δ Γ G .circ q p := by
+    (h : SharedSubtypeMixed D Δ Γ G ε (.mutBorrow α p σ) (.mutBorrow (some β) q τ)) :
+    SharedSubtypeMixed D Δ Γ G ε q p := by
   classical
   obtain ⟨p', hp', hqp⟩ := h.preserves_promiseField q
     (by simp only [BC.promiseField, if_neg hβ])
@@ -2229,16 +2381,16 @@ theorem SharedSubtypeMixed.mutBorrow_promise
 
 /-- `BC.SharedSubtype.mutBorrow_source` under `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.mutBorrow_source
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity}
     {source promise target : BC.Value} {β : Lifetime}
     (hdβ : ¬ BC.LftDead Γ (some β))
     (hmut : ∀ α v, source ≠ .mutLoan α v) (hshared : ∀ α v, source ≠ .shrLoan α v)
     (hreservedLoan : ∀ α p current β f, source ≠ .resLoan α p current β f)
     (hreservedBorrow : ∀ α p β f, source ≠ .resBorrow α p β f)
-    (h : SharedSubtypeMixed D Δ Γ G .circ source (.mutBorrow (some (.free β)) promise target)) :
+    (h : SharedSubtypeMixed D Δ Γ G ε source (.mutBorrow (some (.free β)) promise target)) :
     ∃ α : Lifetime, ∃ p inner, source = .mutBorrow (some (.free α)) p inner ∧
-      BC.LftGe Γ (some α) (some β) ∧ SharedSubtypeMixed D Δ Γ G .circ promise p ∧
-      SharedSubtypeMixed D Δ Γ G .circ inner target := by
+      BC.LftGe Γ (some α) (some β) ∧ SharedSubtypeMixed D Δ Γ G ε promise p ∧
+      SharedSubtypeMixed D Δ Γ G ε inner target := by
   classical
   obtain ⟨γ, as, ha, hge, hs⟩ := h.preserves_accessFields 2 (some β) [target]
     (by simp only [BC.accessFields, ↓reduceIte, BC.LftVar.toFree?, hdβ])
@@ -2264,27 +2416,28 @@ theorem SharedSubtypeMixed.mutBorrow_source
 
 /-- `BC.SharedSubtype.structural_componentsRec` under `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.structural_componentsRec
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {source target : BC.Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity} {source target : BC.Value}
     (hD : D.WellFormed) (hw : source.WellFormedL D Δ.toBC) (hcl : source.Closed)
     (hl : target.AllValidLifetimes Γ)
-    (h : SharedSubtypeMixed D Δ Γ G .circ source target) :
+    (h : SharedSubtypeMixed D Δ Γ G ε source target)
+    (hεp : ∀ Γ_b, ε ≠ .pos Γ_b := by intro _ h; nomatch h) :
     match source, target with
-    | .box σ, .box τ => SharedSubtypeMixed D Δ Γ G .circ σ τ
+    | .box σ, .box τ => SharedSubtypeMixed D Δ Γ G ε σ τ
     | .mutBorrow α p σ, .mutBorrow (some β) q τ =>
         BC.LftGe Γ (BC.LftVar.toFree? α) (BC.LftVar.toFree? (some β)) ∧ BC.Compat D p q ∧
-          SharedSubtypeMixed D Δ Γ G .circ σ τ
+          SharedSubtypeMixed D Δ Γ G ε σ τ
     | .shrBorrow α σ, .shrBorrow (some β) τ =>
         BC.LftGe Γ (BC.LftVar.toFree? α) (BC.LftVar.toFree? (some β)) ∧
-          SharedSubtypeMixed D Δ Γ G .circ σ τ
+          SharedSubtypeMixed D Δ Γ G ε σ τ
     | .tuple vs, .tuple ws =>
         ∃ hlen : vs.length = ws.length,
-          ∀ i (hi : i < vs.length), SharedSubtypeMixed D Δ Γ G .circ vs[i] ws[i]
+          ∀ i (hi : i < vs.length), SharedSubtypeMixed D Δ Γ G ε vs[i] ws[i]
     | .cons T n τs vs, .cons U m σs ws =>
         U = T ∧ m = n ∧
           ∃ hlenτ : τs.length = σs.length,
           (∀ j (hj : j < τs.length), BC.Compat D τs[j] σs[j]) ∧
           ∃ hlen : vs.length = ws.length,
-            ∀ i (hi : i < vs.length), SharedSubtypeMixed D Δ Γ G .circ vs[i] ws[i]
+            ∀ i (hi : i < vs.length), SharedSubtypeMixed D Δ Γ G ε vs[i] ws[i]
     | _, _ => True := by
   classical
   split
@@ -2302,8 +2455,9 @@ theorem SharedSubtypeMixed.structural_componentsRec
       simp only [BC.accessFields, ↓reduceIte, if_neg hdα, Option.some.injEq,
         Prod.mk.injEq] at ha
       rcases ha with ⟨rfl, rfl⟩
-      have hw' := (h.wellFormedL_iff hD).mp hw
-      have hqp := h.mutBorrow_promise hdβ
+      have h0 := h.pkill
+      have hw' := (h0.wellFormedL_iff hD).mp hw
+      have hqp := (h.mutBorrow_promise hdβ).pkill
       exact ⟨hge, (hqp.toCompatRec hD (BC.Value.WellFormedL.mutBorrow_iff.mp hw').2.1).symm,
         hs.get (i := 0) (by simp) (by simp)⟩
   case h_3 α σ β τ hw hcl hl h =>
@@ -2322,7 +2476,7 @@ theorem SharedSubtypeMixed.structural_componentsRec
       rcases ha with ⟨rfl, rfl⟩
       exact ⟨hs.length_eq, fun i hi => hs.get hi (by simpa only [hs.length_eq] using hi)⟩
   case h_5 T n τs vs U m σs ws hw hcl hl h =>
-      obtain ⟨hT, hn, hargs, hfields⟩ := h.cons_components hD hw hcl
+      obtain ⟨hT, hn, hargs, hfields⟩ := h.cons_components hD hw hcl hεp
       exact ⟨hT.symm, hn.symm, hargs.length_eq,
         fun j hj => hargs.get hj (by simpa only [hargs.length_eq] using hj),
         hfields.length_eq,

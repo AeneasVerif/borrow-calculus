@@ -703,6 +703,49 @@ private theorem shrEndSLG (hD : D.WellFormed) {Δ : TyVarCtx} {Γ Γ' : LftCtx} 
   h.endLifetimesSan hD hctx hg ha.toL h₀ (endSan_of_wf (h.wf_fwd hD ha) h₁) ha.closed
     ((h.closed_iff hD).mp ha.closed)
 
+/-- The hypothesis of `SharedSubtypeVTP.endLifetimesSan` moving a view read at `±Γ_b` (RC-18)
+    along a non-strong ending (proof-only). -/
+private def ViewEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (Γ_b Γ_b' : LftCtx) : Prop :=
+  ∀ {Γ₀ Γ₀' : LftCtx} {a b a' b' : BC.Value}, SharedEndCtx Γ₀ Γ₀' Ξ →
+    BC.EndCtx Γ₀.killGhosts Γ₀'.killGhosts Ξ →
+    SharedSubtypeGhostPol D Δ Γ₀ (.pm Γ_b) a b → a.WellFormedL D Δ.toBC → a.Closed →
+    (a.sanitize []).EndLifetimes D Ξ a' → (b.sanitize []).EndLifetimes D Ξ b' →
+    SharedSubtypeGhostPol D Δ Γ₀' (.pm Γ_b') a' b'
+
+/-- `SharedSubtypeMixed.endLifetimesSan` for a view read at `±Γ_b` (RC-18): along a strong
+    ending (the reading and protection contexts unchanged, their live lifetimes kept by `Ξ`) by
+    the polarized ending transport at the fixed protection context, as for the pins
+    (`PinProt.endDead_live`); otherwise by the hypothesis `hview`. -/
+private theorem shrPmSan (hD : D.WellFormed) {Δ : TyVarCtx} {Γ_b Γ_b' Γ Γ' : LftCtx}
+    {Ξ : BC.LftCtx} {strong : Bool} (hctx : SharedEndCtx Γ Γ' Ξ)
+    (hg : BC.EndCtx Γ.killGhosts Γ'.killGhosts Ξ)
+    (hP : strong = true → Γ' = Γ ∧ Γ.toLftCtx.live ⊆ Ξ.live)
+    (hb : strong = true → Γ_b' = Γ_b ∧ Γ_b.toLftCtx.live ⊆ Ξ.live)
+    (hview : strong = false → ViewEnd D Δ Ξ Γ_b Γ_b')
+    {a b a' b' : BC.Value} (h : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) a b)
+    (hw : a.WellFormedL D Δ.toBC) (h₀ : (a.sanitize []).EndLifetimes D Ξ a')
+    (h₁ : (b.sanitize []).EndLifetimes D Ξ b') (hl₀ : a.Closed := by lcv_close) :
+    SharedSubtypeGhostPol D Δ Γ' (.pm Γ_b') a' b' := by
+  cases strong with
+  | false => exact hview rfl hctx hg h hw hl₀ h₀ h₁
+  | true =>
+      obtain ⟨hΓe, hlive⟩ := hP rfl
+      obtain ⟨hbe, hliveb⟩ := hb rfl
+      rw [hΓe, hbe]
+      rw [hΓe] at hg
+      have hl₁ : b.Closed := (h.closed_iff_pol hD).mp hl₀
+      have hw₁ : b.WellFormedL D Δ.toBC := (h.wellFormedL_iff_pol hD hl₀).mp hw
+      rw [BC.Value.sanitize_of_LC _ [] hl₀] at h₀
+      rw [BC.Value.sanitize_of_LC _ [] hl₁] at h₁
+      exact BC.MixedEndAux.sharedMixed_endTransportPol hD (Polarity.endLft_fix Γ_b)
+        (Polarity.endQ_fix Γ_b) (Polarity.endProt_fix hD Δ.toBC Γ_b) (ε := .pm Γ_b)
+        (ε' := .pm Γ_b) ⟨rfl, rfl⟩ h hw hw₁ hl₀ hl₁
+        (SharedEndCtx.of_liveSubset hlive).endCtx
+        (fun G₀ h₀ => by
+          rw [Finset.inter_eq_left.mpr h₀]
+          exact (SharedEndCtx.of_liveSubset fun x hx => hlive (BC.LftLive.of_killSet hx)).endCtx)
+        ⟨hliveb, subset_refl _⟩ h₀ h₁
+
 /-- Compatibility with a sanitized type. -/
 private theorem compat_s0 (hD : D.WellFormed) {a b : BC.Value} (h : BC.Compat D a b)
     (ha : a.WellFormed D Δb) : BC.Compat D a (b.sanitize []) := by
@@ -772,6 +815,7 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
       (∀ τ_j ∈ τs, BC.Value.WellFormed D Δ.toBC τ_j) → BC.Value.WellFormed D Δ.toBC τ →
       PinProt D Δ Γ₀ Γ_b f τs τ true → BC.Value.EndLifetimes D Ξ τ τ' →
       PinProt D Δ Γ₀' Γ_b' f (τs.map (BC.Value.endDeadLifetimes Ξ)) τ' true)
+    (hview : strong = false → ViewEnd D Δ Ξ Γ_b Γ_b')
     {v v' : Value} {τ τ' : BC.Value}
     (hty : SharedSubtypeVTP Γ_b D Δ Γ v τ)
     (hwfv : v.BCWellFormed D Δ) (hwv : strong = true → v.WellFormed D Δ Γw Αw allow)
@@ -938,7 +982,7 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
       obtain ⟨τ'', rfl, hend'⟩ := hend.shrBorrow_inv
       have hle := hctx.lftLeLeft hα'
       exact .shrBorrow rfl rfl hle
-        (shrEndLSG hD hctx.endCtx hg hshared hwfv.1 hend₀ hend')
+        (shrPmSan hD hctx hg hP hb hview hshared hwfv.1.toL (endSan_of_wf hwfv.1 hend₀) hend')
   | deadShrBorrow hv hτ hα hshared =>
       intro v' τ' hendv hend hwfτ hvv
       subst hv
@@ -950,7 +994,7 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
         hendv.deadShrBorrow_inv
       have hle := hctx.lftLeLeft hα'
       exact .deadShrBorrow rfl rfl hle
-        (shrEndLSG hD hctx.endCtx hg hshared hwfv.2 hend₀ hend')
+        (shrPmSan hD hctx hg hP hb hview hshared hwfv.2.toL (endSan_of_wf hwfv.2 hend₀) hend')
   | fnPtr hv hτ' hs =>
       intro v' τ' hendv hend hwfτ hvv
       subst hv
@@ -977,12 +1021,12 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
               exact .fnPtr rfl rfl
                 (PinProt.endDead_live hD hlive hliveb hf hlen hwτs hwfτ hs hendS)
       | _ => simp only [reduceCtorEq] at *
-  | resLoan hv ha hb hp hcurrent hmem hshared ih =>
+  | resLoan hv ha hβl hp hcurrent hmem hshared ih =>
       intro v' τ' hendv hend hwfτ hvv
       subst hv
       have ha' := ha
-      have hb' := hb
-      have hwres := hshared.wf_bwd hD hwfτ
+      have hb' := hβl
+      have hwres := hshared.pkill.wf_bwd hD hwfτ
       have hwview := BC.Value.WellFormed.resLoan_iff.mp hwres
       cases hendv with
       | resLoan hv ho hep hec hef hlen hes =>
@@ -994,7 +1038,7 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
           obtain ⟨c', hec'⟩ := BC.Value.existsEndLifetimes (D := D) Ξ (BC.Value.sanitize [] _)
             (BC.Value.ClosedIn.toLCv (BC.Value.closedIn_sanitize _ []))
           have hsrc := endSan_of_wf hwview.2.2.2.2.1 heview
-          have hbc := hshared.endLifetimesSan hD hctx.endCtx hg hwres.toL
+          have hbc := shrPmSan hD hctx hg hP hb hview hshared hwres.toL
             (by
               simp only [BC.Value.sanitize, BC.LftVar.sanitize_bind_free]
               exact BC.Value.EndLifetimes.resLoan rfl rfl rfl rfl hep' hec' hsrc) hend
@@ -1008,11 +1052,11 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
       | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv
       | resBorrow hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
       | cyclicResBorrow hv | box hv | adt hv | cons hv | botNone hv | botSome hv | fnPtr hv => cases hv
-  | resBorrow hv ha hb hmem hf hshared =>
+  | resBorrow hv ha hβl hmem hf hshared =>
       intro v' τ' hendv hend hwfτ hvv
       subst hv
       have ha' := ha
-      have hb' := hb
+      have hb' := hβl
       cases hendv with
       | resBorrow hv ho hep hlen hes hef₀ _ =>
           cases hv
@@ -1020,33 +1064,37 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
           obtain ⟨view', hmem', heview⟩ := ended_view hep hlen hes hmem
           obtain ⟨f', hef'⟩ := BC.Value.existsEndLifetimes (D := D) Ξ (BC.Value.sanitize [] _)
             (BC.Value.ClosedIn.toLCv (BC.Value.closedIn_sanitize _ []))
-          have hwres := hshared.wf_bwd hD hwfτ
+          have hwres := hshared.pkill.wf_bwd hD hwfτ
           have hwview := BC.Value.WellFormed.resBorrow_iff.mp hwres
           have hsrc := endSan_of_wf hwview.2.1 heview
-          have hbc := hshared.endLifetimesSan hD hctx.endCtx hg hwres.toL
+          have hbc := shrPmSan hD hctx hg hP hb hview hshared hwres.toL
             (by
               simp only [BC.Value.sanitize, BC.LftVar.sanitize_bind_free]
               exact BC.Value.EndLifetimes.resBorrow rfl rfl rfl rfl hsrc hef') hend
           exact .resBorrow rfl (hctx.lftLeRight ha') (hctx.lftLeLeft hb') hmem'
-            (shrEndSLG hD hctx.endCtx hg hf hwview.2.2.1 hef' hef₀) hbc
+            (shrPmSan hD hctx hg hP hb hview hf hwview.2.2.1.toL hef'
+              (by
+                rw [BC.Value.sanitize_of_LC _ [] ((hf.closed_iff_pol hD).mp hwview.2.2.1.closed)]
+                exact hef₀)
+              hwview.2.2.1.closed) hbc
       | lit hv | var hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrow hv
       | ifThenElse hv
       | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv
       | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
       | cyclicResBorrow hv | box hv | adt hv | cons hv | botNone hv | botSome hv | fnPtr hv => cases hv
-  | cyclicResLoan hv hb hmem hshared =>
+  | cyclicResLoan hv hβl hmem hshared =>
       intro v' τ' hendv hend hwfτ hvv
       subst hv
-      have hb' := hb
+      have hb' := hβl
       cases hendv with
       | cyclicResLoan hv ho hef hlen hes hec =>
           cases hv
           subst ho
           obtain ⟨view', hmem', heview⟩ := ended_view hef hlen hes hmem
-          have hwres := hshared.wf_bwd hD hwfτ
+          have hwres := hshared.pkill.wf_bwd hD hwfτ
           have hsrc := endSan_of_wf (BC.Value.WellFormed.mutLoan_iff.mp hwres).1 heview
-          have hbc := hshared.endLifetimesSan hD hctx.endCtx hg hwres.toL
+          have hbc := shrPmSan hD hctx hg hP hb hview hshared hwres.toL
             (by
               simp only [BC.Value.sanitize, BC.LftVar.sanitize_bind_free]
               exact BC.Value.EndLifetimes.mutLoan_normalized hsrc) hend
@@ -1057,12 +1105,12 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
       | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv
       | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
       | cyclicResBorrow hv | box hv | adt hv | cons hv | botNone hv | botSome hv | fnPtr hv => cases hv
-  | cyclicResBorrow hv hτ hb hmem hf hcurrent =>
+  | cyclicResBorrow hv hτ hβl hmem hf hcurrent =>
       rename_i Γ₀ v₀ τ₀ f fview p cview view ts ℓ Α_c β₀ β βview
       intro v' τ' hendv hend hwfτ hvv
       subst hv; subst hτ
       simp only [BC.Value.sanitize, BC.LftVar.sanitize_bind_free] at hend
-      have hb' := hb
+      have hb' := hβl
       obtain ⟨f', c', ho, hef', hec'⟩ := hend.mutBorrow_inv
       rw [ho]
       cases hendv with
@@ -1074,10 +1122,14 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
             rcases List.mem_cons.mp hmem with rfl | hm
             · exact hwfv.2.2.1
             · exact hwfv.2.2.2 _ hm
+          have hwf := (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ).2.1
           exact .cyclicResBorrow rfl rfl (hctx.lftLeLeft hb') hmem'
-            (shrEndSLG hD hctx.endCtx hg hf
-              (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ).2.1 hef' hef₀)
-            (shrEndLSG hD hctx.endCtx hg hcurrent hwview heview hec')
+            (shrPmSan hD hctx hg hP hb hview hf hwf.toL hef'
+              (by
+                rw [BC.Value.sanitize_of_LC _ [] ((hf.closed_iff_pol hD).mp hwf.closed)]
+                exact hef₀)
+              hwf.closed)
+            (shrPmSan hD hctx hg hP hb hview hcurrent hwview.toL (endSan_of_wf hwview heview) hec')
       | lit hv | var hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrow hv
       | ifThenElse hv
       | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv
@@ -1204,7 +1256,7 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
           (endSan_of_wf hwfview hendview)
       exact .mutLoan rfl
         (hctx.lftLeRight hα') hmem'
-        (hshared.endLifetimesSan hD hctx.endCtx hg
+        (shrPmSan hD hctx hg hP hb hview hshared
           (BC.Value.WellFormedL.mutLoan_iff.mpr hwfview.toL) hsource hend)
   | @cyclicMutLoan Γ₀ v₀ τ₀ vis ℓ Α_c α β τ_f τ_view τ_seq
       hv hmem hshared =>
@@ -1234,7 +1286,7 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
         exact BC.Value.EndLifetimes.mutLoan_normalized
           (endSan_of_wf hwfview hendview)
       exact .cyclicMutLoan rfl hmem'
-        (hshared.endLifetimesSan hD hctx.endCtx hg
+        (shrPmSan hD hctx hg hP hb hview hshared
           (BC.Value.WellFormedL.mutLoan_iff.mpr hwfview.toL) hsource hend)
   | @virtualMutLoan Γ₀ v₀ τ₀ α₀ α β v_inner
       τ_f τ_view τ_seq hv hα hmem hshared =>
@@ -1267,7 +1319,7 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
           (endSan_of_wf hwfview hendview)
       exact .virtualMutLoan rfl
         (hctx.lftLeRight hα') hmem'
-        (hshared.endLifetimesSan hD hctx.endCtx hg
+        (shrPmSan hD hctx hg hP hb hview hshared
           (BC.Value.WellFormedL.mutLoan_iff.mpr hwfview.toL) hsource hend)
   | fakeMutLoan hv hτ hα hinner ih =>
       intro v' τ' hendv hend hwfτ hvv
@@ -1561,7 +1613,8 @@ theorem SharedSubtypeVTP.endLifetimesCtxRec {Δ : TyVarCtx}
     SharedSubtypeVTP Γ_b D Δ Γ v' τ' :=
   hty.endLifetimesSan (strong := true) hD (SharedEndCtx.of_liveSubset hlive) hg
     (fun _ => ⟨rfl, hlive⟩) (fun _ => ⟨rfl, hliveb⟩)
-    (fun h => absurd h (by simp)) hwfv (fun _ => hwv) hwfτ hendv (endSan_of_wf hwfτ hend) hvv
+    (fun h => absurd h (by simp)) (fun h => absurd h (by simp)) hwfv (fun _ => hwv) hwfτ hendv
+    (endSan_of_wf hwfτ hend) hvv
 
 end BorrowCheck.LLBCA
 

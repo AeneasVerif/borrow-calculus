@@ -26,10 +26,10 @@ private theorem _root_.BorrowCheck.BC.SharedSubtype.shrLoan_cons_inv
 private theorem SharedSubtypeMixed.mutLoan_cons_inv
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
     {α : Option Lifetime} {σ : BC.Value} {T : String} {n : Nat}
-    {τs fields : List BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G .circ (.mutLoan α σ) (.cons T n τs fields)) :
-    BC.LftDead Γ α ∧ SharedSubtypeMixed D Δ Γ G .circ σ (.cons T n τs fields) :=
-  ⟨h.mutLoan_cons_dead, .transRule (.mutLoanRight rfl rfl (.refl rfl)) h⟩
+    {τs fields : List BC.Value} {ε : Polarity}
+    (h : SharedSubtypeMixed D Δ Γ G ε (.mutLoan α σ) (.cons T n τs fields)) :
+    BC.LftDead Γ α ∧ SharedSubtypeMixed D Δ Γ G ε σ (.cons T n τs fields) :=
+  ⟨h.pkill.mutLoan_cons_dead, .transRule (.mutLoanRight rfl rfl (.refl rfl)) h⟩
 
 /-- A partial constructor observation, not a physical path: conditional left
     alternatives and loan futures determine the tag; folded structs have tag zero. -/
@@ -334,7 +334,7 @@ private theorem SharedSubtypeVT.cml_cons_future
       SharedSubtypeGhost D Δ Γ τ_view (.cons T c τs' fields) := by
   cases h with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
-  | cyclicMutLoan hv hm hs => cases hv; exact ⟨_, hm, hs.mutLoan_cons_inv.2⟩
+  | cyclicMutLoan hv hm hs => cases hv; exact ⟨_, hm, hs.mutLoan_cons_inv.2.pkill⟩
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow
   | mutLoan | virtualMutLoan | fakeMutLoan | virtualMutLoanSkip
@@ -405,15 +405,15 @@ theorem SharedSubtypeVT.cons_index_eq
   | resLoan hv ha hb hp hc hm hs =>
       subst v
       have hl := (hΩ.allLive_of_envRead hr).2.2.1
-      have hfalse : False :=
-        SharedReservedRoot.resLoan (fun hd => (BC.LftDead.leDead hd hb).not_live hl) hs
-      exact hfalse.elim
+      have hroot := SharedReservedRoot.resLoan (fun hd => (BC.LftDead.leDead hd hb).not_live hl)
+        hs.pkill
+      exact hroot.elim
   | cyclicResLoan hv hb hm hs =>
       subst v
       have hl := (hΩ.allLive_of_envRead hr).1
       exact ((BC.LftDead.leDead hs.mutLoan_cons_inv.1 hb).not_live hl).elim
   | resBorrow hv ha hb hm hf hs =>
-      have hh := hs.toShape
+      have hh := hs.pkill.toShape
       simp only [BC.Value.shape, reduceCtorEq] at hh
   | virtualMutLoanSkip hv hs =>
       subst v
@@ -448,8 +448,8 @@ theorem SharedSubtypeVT.cons_index_eq
       have hw := Env.wellFormed_read_at hΩ.bindingsWf hc
       have hbase := hΩ.toWellFormed.cml_payload_view hΩ.declsWf hr hb hm
       have hbase' := hΩ.toWellFormed.cml_payload_view hΩ.declsWf hr hb hm'
-      have hleft := SharedSubtypeMixed.transRule hbase hs.mutLoan_cons_inv.2
-      have hright := SharedSubtypeMixed.transRule hbase' hs'
+      have hleft := SharedSubtypeMixed.transRule hbase.pkill hs.mutLoan_cons_inv.2.pkill
+      have hright := SharedSubtypeMixed.transRule hbase'.pkill hs'
       exact hleft.common_source_cons_index hright hΩ.declsWf hw.toBC
   | lit hv ht => simp only [reduceCtorEq] at ht
   | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow

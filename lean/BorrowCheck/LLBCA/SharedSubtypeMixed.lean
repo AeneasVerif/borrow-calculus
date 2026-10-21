@@ -15,7 +15,9 @@ public import BorrowCheck.DocGen.Attr
 (`fig-llbca-mixed-ssub`): for a set `G` of lifetimes (in practice `G ⊆ Γ.ghosts`), the
 mixed shared subtyping `𝒟, Δ, Γ ⊢_G τ ≤ˢ τ'` of an LLBCα lifetime context `Γ`. Its rules
 are those of BC's shared subtyping (`BC.SharedSubtype`), with the same premises in the
-same order: the lifetime premises are read in `Γ` (in its underlying BC context), and
+same order (and, in `SharedSubtypeMixed-Adt` at `ε ≠ ∘`, BC's shared subtyping in `Γ` of the
+guarded type arguments, RC-18b): the lifetime premises are read in `Γ` (in its underlying BC
+context), and
 every shared-subtyping premise in the mixed judgement at the same `G` (in
 `SharedSubtypeMixed-MutableLoan-Right`, in the lifted `kill(Γ, α^?)`, which keeps the live
 ghosts), except `SharedSubtypeMixed-FnPtr`, which compares two function-pointer types by
@@ -188,7 +190,8 @@ inductive SharedSubtypeMixed :
       (∀ i (hi : i < τs.length),
         SharedSubtypeMixed D Δ Γ G ε τs[i] τs'[i]) →
       SharedSubtypeMixed D Δ Γ G ε v₀ v₁
-  /-- SharedSubtypeMixed-Adt -/
+  /-- SharedSubtypeMixed-Adt: at `ε ≠ ∘` the type arguments at the guarded positions of the
+      declaration (`Guarded`) are also compared in `Γ` by BC's shared subtyping (RC-18b). -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}
       {T : String} {T_d : BC.TypeDecl}
       {αs αs' : List (Option BC.Lifetime)} {τs τs' : List BC.Value},
@@ -201,6 +204,8 @@ inductive SharedSubtypeMixed :
         LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
       (∀ j (hj : j < τs.length),
         SharedSubtypeMixedV D Δ Γ G ε (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      (∀ j (hj : j < τs.length), ε ≠ .circ → Guarded D T_d j →
+        BC.SharedSubtypeV D Δ.toBC Γ.toLftCtx (T_d.tyVarVariance j) τs[j] τs'[j]) →
       SharedSubtypeMixed D Δ Γ G ε v₀ v₁
   /-- SharedSubtypeMixed-Cons -/
   | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity} {v₀ v₁ : BC.Value}

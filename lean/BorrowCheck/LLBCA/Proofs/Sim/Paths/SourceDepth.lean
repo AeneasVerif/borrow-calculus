@@ -216,38 +216,39 @@ namespace BorrowCheck.LLBCA
 /-- `BC.SharedSubtype.coherent_reserved_currentL` along `⊢_G ≤ˢ`: the views of the source
     and of its reserved current are mixed, the lifetime facts are read in the skeleton `Γ`. -/
 theorem SharedSubtypeMixed.coherent_reserved_currentL
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
     {source p c f : BC.Value} {a : BC.Lifetime} {b : Option BC.Lifetime}
     (hD : D.WellFormed) (hw : source.WellFormedL D Δ.toBC)
-    (hl : source.AllValidLifetimes Γ.toLftCtx) (hco : AccessCoherentMixed D Δ Γ G source)
+    (hl : source.AllValidLifetimes Γ.toLftCtx) (hco : AccessCoherentMixed D Δ Γ G source ε)
     (ha : BC.LftLive Γ.toLftCtx a)
-    (hs : SharedSubtypeMixed D Δ Γ G .circ source (.resLoan (some a) p c b f)) :
+    (hs : SharedSubtypeMixed D Δ Γ G ε source (.resLoan (some a) p c b f))
+    (hεp : ∀ Γ_b, ε ≠ .pos Γ_b := by intro _ h; nomatch h) :
     ∃ current, source.reservedCurrent = some current ∧
       source.sourceDepth = current.sourceDepth.map Nat.succ ∧ current.WellFormedL D Δ.toBC ∧
-      current.AllValidLifetimes Γ.toLftCtx ∧ AccessCoherentMixed D Δ Γ G current ∧
-      SharedSubtypeMixed D Δ Γ G .circ current c ∧
-      ∀ c', SharedSubtypeMixed D Δ Γ G .circ current c' →
-        SharedSubtypeMixed D Δ Γ G .circ source (.resLoan (some a) p c' b f) := by
+      current.AllValidLifetimes Γ.toLftCtx ∧ AccessCoherentMixed D Δ Γ G current ε ∧
+      SharedSubtypeMixed D Δ Γ G ε current c ∧
+      ∀ c', SharedSubtypeMixed D Δ Γ G ε current c' →
+        SharedSubtypeMixed D Δ Γ G ε source (.resLoan (some a) p c' b f) := by
   classical
   rcases hs.live_reserved_source ha with ⟨α, p₀, c₀, β, f₀, rfl⟩ | ⟨α, child, rfl⟩ |
       ⟨α, child, rfl⟩
   · have hh := BC.Value.WellFormedL.resLoan_iff.mp hw
     have hl' := hl.unfoldStep
     rcases β with _ | β
-    · have forward : SharedSubtypeMixed D Δ Γ G .circ (.resLoan α p₀ c₀ none f₀) f₀ :=
+    · have forward : SharedSubtypeMixed D Δ Γ G ε (.resLoan α p₀ c₀ none f₀) f₀ :=
         .transRule (.resLoan (α' := none) rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl)
             (.refl rfl) (.refl rfl))
           (.transRule (.resLoanActivate (β := none) rfl rfl .empty hh.1
               (hh.1.symm.trans hh.2.1))
             (.mutLoanDeadLeft (α := none) rfl rfl .empty (.refl rfl)))
-      have hsf : SharedSubtypeMixed D Δ Γ G .circ f₀ (.resLoan (some a) p c b f) := by
+      have hsf : SharedSubtypeMixed D Δ Γ G ε f₀ (.resLoan (some a) p c b f) := by
         rcases α with _ | α
         · exact .transRule (.transRule (.mutLoanRight (α := none) rfl rfl (.refl rfl))
             (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1
               (hh.1.symm.trans hh.2.1))) hs
-        · exact absurd (hco.resLoan_empty_observer_var hl hl'.1.closed) (by simp)
+        · exact absurd (hco.resLoan_empty_observer_var hl hl'.1.closed hεp) (by simp)
       obtain ⟨current, he, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
-        coherent_reserved_currentL hD hh.2.2.2.2 hl'.2.2.2.2 (hco.mono forward) ha hsf
+        coherent_reserved_currentL hD hh.2.2.2.2 hl'.2.2.2.2 (hco.mono forward) ha hsf hεp
       exact ⟨current, he, hdepth, hwc, hlc, hcc, hsc,
         fun c' hc => .transRule forward (rebuild c' hc)⟩
     · obtain ⟨hα, hβ, hp, hc, hf⟩ :=
@@ -257,7 +258,7 @@ theorem SharedSubtypeMixed.coherent_reserved_currentL
       · exact ⟨c₀, rfl, rfl, hh.2.2.2.1,
           hl'.2.2.2.1, hco.resLoan_current hl, hc,
           fun c' hc' => .resLoan rfl rfl hα hβ hp hc' hf⟩
-  · have hi : SharedSubtypeMixed D Δ Γ G .circ child (.mutLoan α child) :=
+  · have hi : SharedSubtypeMixed D Δ Γ G ε child (.mutLoan α child) :=
       .mutLoanRight rfl rfl (.refl rfl)
     have hd : BC.LftDead Γ.toLftCtx α := by
       by_contra hn
@@ -267,40 +268,41 @@ theorem SharedSubtypeMixed.coherent_reserved_currentL
       rcases hout.1 with hd | hobs
       · exact hd.not_live ha
       · cases hobs.1
-    have he : SharedSubtypeMixed D Δ Γ G .circ (.mutLoan α child) child :=
+    have he : SharedSubtypeMixed D Δ Γ G ε (.mutLoan α child) child :=
       .mutLoanDeadLeft rfl rfl hd (.refl rfl)
     rcases α with _ | α
     · obtain ⟨current, heq, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
         coherent_reserved_currentL hD (BC.Value.WellFormedL.mutLoan_iff.mp hw) hl.unfoldStep.2
-          (hco.mono he) ha (.transRule hi hs)
+          (hco.mono he) ha (.transRule hi hs) hεp
       exact ⟨current, heq, hdepth, hwc, hlc, hcc, hsc,
         fun c' hc => .mutLoanDeadLeft rfl rfl hd (rebuild c' hc)⟩
     · exact (hd.not_live (BC.LftLiveOptV_free.mp hl.unfoldStep.1)).elim
-  · have hi : SharedSubtypeMixed D Δ Γ G .circ child (.shrLoan α child) :=
+  · have hi : SharedSubtypeMixed D Δ Γ G ε child (.shrLoan α child) :=
       .shrLoanRight rfl rfl (.refl rfl)
-    have he : SharedSubtypeMixed D Δ Γ G .circ (.shrLoan α child) child :=
+    have he : SharedSubtypeMixed D Δ Γ G ε (.shrLoan α child) child :=
       .shrLoanLeft rfl rfl (.refl rfl)
     obtain ⟨current, heq, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
       coherent_reserved_currentL hD (BC.Value.WellFormedL.shrLoan_iff.mp hw) hl.unfoldStep.2
-        (hco.mono he) ha (.transRule hi hs)
+        (hco.mono he) ha (.transRule hi hs) hεp
     exact ⟨current, heq, hdepth, hwc, hlc, hcc, hsc,
       fun c' hc => .shrLoanLeft rfl rfl (rebuild c' hc)⟩
 termination_by sizeOf source
 
 /-- `BC.SharedSubtype.sourceDepth` along `⊢_G ≤ˢ`. -/
 theorem SharedSubtypeMixed.sourceDepth
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
     {source target : BC.Value} {n : Nat}
     (hD : D.WellFormed) (hw : source.WellFormedL D Δ.toBC)
     (hls : source.AllValidLifetimes Γ.toLftCtx) (hlt : target.AllValidLifetimes Γ.toLftCtx)
-    (hco : AccessCoherentMixed D Δ Γ G source)
-    (hs : SharedSubtypeMixed D Δ Γ G .circ source target) (hd : target.sourceDepth = some n)
-    (hcl : source.Closed := by lcv_close) :
+    (hco : AccessCoherentMixed D Δ Γ G source ε)
+    (hs : SharedSubtypeMixed D Δ Γ G ε source target) (hd : target.sourceDepth = some n)
+    (hcl : source.Closed := by lcv_close)
+    (hεp : ∀ Γ_b, ε ≠ .pos Γ_b := by intro _ h; nomatch h) :
     source.sourceDepth = some n := by
   induction n generalizing source target with
   | zero =>
       exact (source.sourceDepth_zero_iff).mpr
-        (hs.constructor_head hls hlt ((target.sourceDepth_zero_iff).mp hd))
+        (hs.pkill.constructor_head hls hlt ((target.sourceDepth_zero_iff).mp hd))
   | succ n ih =>
       obtain ⟨a, p, c, b, f, hp, hc, hlroot⟩ := target.sourceDepth_succ hlt hd
       obtain ⟨a, rfl⟩ : ∃ a', a = .free a' := by
@@ -311,13 +313,14 @@ theorem SharedSubtypeMixed.sourceDepth
         rcases b with b | k
         · exact ⟨b, rfl⟩
         · exact (BC.LftLiveOptV_bound hlroot.unfoldStep.2.1).elim
-      have hwt := (hs.wellFormedL_iff hD hcl).mp hw
-      have hview := SharedSubtypeMixed.transRule hs (.of_bc (hp.toSharedRec hwt))
+      have hwt := (hs.pkill.wellFormedL_iff hD hcl).mp hw
+      have hview := SharedSubtypeMixed.transRule hs
+        (.of_bc_le_pol hεp (hp.toSharedRec hwt) (BC.Ctx.Le.refl _))
       obtain ⟨current, he, hdepth, hwc, hlc, hcc, hsc, rebuild⟩ :=
         hview.coherent_reserved_currentL (b := some b) hD hw hls hco
-          (BC.LftLiveOptV_free.mp hlroot.unfoldStep.1)
+          (BC.LftLiveOptV_free.mp hlroot.unfoldStep.1) hεp
       have hcurCl : current.Closed :=
-        (hsc.closed_iff hD).mpr ((hview.closed_iff hD).mp hcl).2.2.1
+        (hsc.pkill.closed_iff hD).mpr ((hview.pkill.closed_iff hD).mp hcl).2.2.1
       have hcurrent := ih hwc hlc hlroot.unfoldStep.2.2.2.1 hcc hsc hc hcurCl
       rw [hdepth, hcurrent]
       rfl

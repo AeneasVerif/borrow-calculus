@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.WellFormed
 public import BorrowCheck.BC.Proofs.SubstDecl
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedAdtFieldsPm
 
 @[expose] public section
 
@@ -33,13 +34,13 @@ theorem SharedSubtypeVT.resLoan_hidden_future
         · exact .transRule hs.1.pkill (ih hm hs.2)
   have hcompat := hpf.trans (BC.Subtype.toCompatRec hD hsub.toKill hf.toL)
   have hcurrent : SharedSubtypeVT D Δ Γ v_c (.bot τ_p) := .bot rfl hcp
-  have hactivate : SharedSubtypeGhost D Δ Γ
+  have hactivate : SharedSubtypeGhostPol D Δ Γ (.pm Γ)
       (.resLoan (none : Option Lifetime) τ_p (.bot τ_p) β τ_view)
       (.mutLoan β τ_view) :=
     .resLoanActivate rfl rfl .empty
       (BC.Compat.bot rfl (.refl rfl)).symm (BC.Compat.bot rfl hcompat)
-  have hhide : SharedSubtypeGhost D Δ Γ (.mutLoan β τ_view) τ :=
-    .mutLoanDeadLeft rfl rfl hdead (.of_bc hshared)
+  have hhide : SharedSubtypeGhostPol D Δ Γ (.pm Γ) (.mutLoan β τ_view) τ :=
+    .mutLoanDeadLeft rfl rfl hdead (.of_bc_pm hshared)
   exact .resLoan rfl (.deadLe .empty) hb (.refl rfl) hcurrent hmem
     (.transRule hactivate hhide)
 
@@ -55,8 +56,8 @@ theorem SharedSubtypeVT.resBorrow_mutable_view
   /- `SharedSubtype-ReservedBorrow` compares the exposed future view against the
      *pinned* field (`τ'_f ≤^& τ_f_0`); value well-formedness records the current
      future below the pin, `τ_f ≤ τ_f_0`. -/
-  have hpin : SharedSubtypeGhost D Δ Γ τ_f τ_f_0 :=
-    hw.2.2.2.2.2.2.1.pkill.toSharedRec hD hw.2.2.2.2.2.2.2.2.1.toL
+  have hpin : SharedSubtypeGhostPol D Δ Γ (.pm Γ) τ_f τ_f_0 :=
+    hw.2.2.2.2.2.2.1.toSharedRecPol hD hw.2.2.2.2.2.2.2.2.1.toL
   have hdead : BC.LftDead Γ (some α) := hw.2.2.2.1 rfl
   exact .resBorrow rfl hw.1 hw.2.1 (latestFuture_mem τ_p τs) hpin
     (.resBorrowActivate rfl rfl hdead)

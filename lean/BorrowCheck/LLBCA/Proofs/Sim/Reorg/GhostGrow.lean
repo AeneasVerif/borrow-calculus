@@ -388,10 +388,10 @@ theorem Value.WellFormed.grow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
                 · exact absurd (hDeadBack (by simpa using hAD) γ hdγ) hnd
               · exact Or.inr ⟨γ, hγ, hΓΓ'.lftLe hle, hdγ⟩
         | shrBorrow _ _ _ _ _ =>
-            exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1.mono hΓΓ' hg,
+            exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1.grow_pm hgr hgr.read,
               hwf.2.2.1, hwf.2.2.2⟩
         | deadShrBorrow _ _ _ =>
-            exact ⟨hΓΓ'.lftDead hwf.1, hwf.2.1, hwf.2.2.1.mono hΓΓ' hg, hwf.2.2.2⟩
+            exact ⟨hΓΓ'.lftDead hwf.1, hwf.2.1, hwf.2.2.1.grow_pm hgr hgr.read, hwf.2.2.2⟩
         | box v =>
             change v.WellFormed D Δ Γ Α allowDead at hwf
             apply ih hDeadBack hwf
@@ -440,6 +440,7 @@ theorem SharedSubtypeVT.grow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} 
     SharedSubtypeVT D Δ Γ' v τ :=
   SharedSubtypeVTP.mono_gen (Γ_b := Γ) (Γ_b' := Γ') (fun X X' => LftCtx.ReadGrow Γ Γ' X X')
     (fun α _ hP => hP.kill α) (fun _ _ hP hpin => PinProt.grow hgr hP hpin)
+    (fun _ _ hP hs => hs.grow_pm hgr hP)
     hgr.read.ctxLe hgr.read.killGhostsLe hgr.read h
 
 /-- `Env.WellFormedAndLive.mono` when the ghosts grow (`LftCtx.GhostGrow`). -/
@@ -511,7 +512,8 @@ theorem Env.CoreSimInvariant.grow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lft
     fun hmem hb => (h.anonDroppable hmem hb).grow_pm hgr,
     Env.OuterFramesFrozen.mono (fun _ hr => hgr.frozen_eq ▸ hr) h.outerFrozen⟩
 
-/-- `Copy` when the ghosts grow: `Copy-SharedBorrow` reads `⊢_ghost` at `∘`, `Copy-FnPtr` a pin. -/
+/-- `Copy` when the ghosts grow: `Copy-SharedBorrow` reads `⊢_ghost` at `±` (RC-18), `Copy-FnPtr`
+    a pin. -/
 theorem Copy.grow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v v' : Value}
     (h : Copy D Δ Γ v v') : Γ.GhostGrow Γ' → Copy D Δ Γ' v v' := by
   induction h with
@@ -520,7 +522,7 @@ theorem Copy.grow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v v' : Val
   | literalValue hv hv' hq => exact fun _ => .literalValue hv hv' hq
   | shrBorrow hv hv' hs hge =>
       intro hgr
-      refine .shrBorrow hv hv' (hs.mono hgr.read.ctxLe hgr.read.killGhostsLe) ?_
+      refine .shrBorrow hv hv' (hs.grow_pm hgr hgr.read) ?_
       rw [hgr.bc]
       exact hge
   | tuple hv hv' hlen _ ih => exact fun hgr => .tuple hv hv' hlen (fun i hi => ih i hi hgr)

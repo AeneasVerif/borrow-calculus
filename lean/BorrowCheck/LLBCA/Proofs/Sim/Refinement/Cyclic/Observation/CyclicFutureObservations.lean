@@ -23,10 +23,10 @@ private theorem lower_member {R : BC.Value → BC.Value → Prop}
 theorem cyclic_future_observation {D : BC.DeclCtx} {Γ_b : LftCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {β : Option Lifetime}
     {τ_f τ'_f τ_view τ : BC.Value} {τs τs' xs : List BC.Value}
-    (hbase : SharedSubtypeGhost D Δ Γ τ'_f τ_f)
-    (hseq : List.Forall₂ (SharedSubtypeGhost D Δ Γ) τs' τs)
+    (hbase : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) τ'_f τ_f)
+    (hseq : List.Forall₂ (SharedSubtypeGhostPol D Δ Γ (.pm Γ_b)) τs' τs)
     (hmem : τ_view ∈ τ_f :: τs)
-    (hview : SharedSubtypeGhost D Δ Γ (.mutLoan β τ_view) τ) :
+    (hview : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) (.mutLoan β τ_view) τ) :
     SharedSubtypeVTP Γ_b D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ'_f (τs' ++ xs)) τ := by
   obtain ⟨σ, hm, hs⟩ := lower_member (.cons hbase hseq) hmem
   have hm' : σ ∈ τ'_f :: (τs' ++ xs) := by

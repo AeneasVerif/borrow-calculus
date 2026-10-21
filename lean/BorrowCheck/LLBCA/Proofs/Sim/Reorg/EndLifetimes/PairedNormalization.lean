@@ -26,7 +26,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
     (hborrow : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
     (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hdisj : Path.Disjoint π_l π_b)
-    (hcurrent : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ current p_b)
+    (hcurrent : HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ current p_b)
     (hfuture : SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ f_b f_l)
     (hs : subtypedValSequence D Δ (Γ.killSet Alpha)
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
@@ -249,7 +249,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
         (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
       else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
   obtain ⟨hsteps, hi, hn, hm⟩ := hinv.resBorrow_activate_from_sequence_checked hnosb
-    hloan hborrow hdead hdisj hcurrent.pkill hfuture hs hkeep hw hl hto
+    hloan hborrow hdead hdisj hcurrent hfuture hs hkeep hw hl hto
     (Value.hardCountIn_le_of_forall hc) hwL hwB
   exact ⟨Ω₁, Ω₂, returned, hs, hto, hw, hl, hc,
     subtypedValSequence.links hD hcurWfA hs hkeep, hwL, hwB, hsteps, hi, hn, hm⟩

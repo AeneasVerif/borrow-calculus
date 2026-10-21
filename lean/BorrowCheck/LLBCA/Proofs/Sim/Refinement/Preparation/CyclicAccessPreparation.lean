@@ -37,11 +37,11 @@ theorem Env.WellFormed.cml_payload_observation
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child))
     (hm : view ∈ future :: suffix)
-    (hs : SharedSubtypeGhost D Δ Γ (.mutLoan γ view) target) :
-    SharedSubtypeGhost D Δ Γ child.toBC target := by
+    (hs : SharedSubtypeGhostPol D Δ Γ (.pm Γ) (.mutLoan γ view) target) :
+    SharedSubtypeGhostPol D Δ Γ (.pm Γ) child.toBC target := by
   have hview := hwf.cml_payload_view hD hr hb hm
-  have hloan : SharedSubtypeGhost D Δ Γ child.toBC (.mutLoan γ view) :=
-    .mutLoanRight rfl rfl (hview.kill_mono γ)
+  have hloan : SharedSubtypeGhostPol D Δ Γ (.pm Γ) child.toBC (.mutLoan γ view) :=
+    .mutLoanRight rfl rfl (hview.kill_mono_pm γ)
   exact SharedSubtypeMixed.transRule hloan hs
 
 theorem MatchPreparation.read_cmb
@@ -96,7 +96,7 @@ theorem MatchPreparation.finish_cyclic_observation
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix))
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child))
-    (himage : SharedSubtypeGhost D Δ Γ child.toBC τ₀)
+    (himage : SharedSubtypeGhostPol D Δ Γ (.pm Γ) child.toBC τ₀)
     (hl : τ₀.AllValidLifetimes Γ)
     (hprep : MatchPreparation D Δ Γ Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_b ++ [PathElem.cycle]) w)
@@ -117,7 +117,7 @@ theorem MatchPreparation.finish_cyclic_observation
   have hreflect := Value.cyclicSnapshot_constructor_reflection hwf₁.declsWf
     (Env.wellFormed_read_at hwf₁.bindingsWf hwread)
     (hwf₁.allLive_of_envRead hwread) hl
-    ((himage'.closed_iff hwf₁.declsWf).mp
+    ((himage'.pkill.closed_iff hwf₁.declsWf).mp
       ((Env.wellFormed_read_at hwf₁.bindingsWf hwread).weak hwf₁.declsWf).toBC_closed)
     hbounds himage' hs hcf
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
@@ -131,7 +131,8 @@ theorem MatchPreparation.finish_cyclic_observation
   refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
   apply SharedSubtypeMixed.mutLoanDeadLeft rfl rfl (.empty)
   rw [Env.alphaAt_append hborrow₁] at hreflect
-  simpa only [hentry, Value.alphaAt] using hreflect
+  simp only [hentry, Value.alphaAt] at hreflect ⊢
+  exact hreflect
 
 end BorrowCheck.LLBCA
 

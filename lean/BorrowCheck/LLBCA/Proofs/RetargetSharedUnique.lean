@@ -962,7 +962,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         injection heq with hk hγ₀ hσ₀ hδ hσ
         subst_vars
         exact ⟨[], α, τ, Read.base rfl rfl,
-          rfl, hle, hshared⟩
+          rfl, hle, hshared.pkill⟩
     | cons e Q =>
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread

@@ -882,7 +882,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (.shrBorrow ℓ α₀ τ₀ β τ') := .shrBorrow rfl rfl hα hshared
     have ha := hm.root.annotations
     simp only [Value.AnnotationsWf] at ha
-    have hc := hshared.toCompatRec hD ha.2.toL
+    have hc := hshared.pkill.toCompatRec hD ha.2.toL
     have hτ' := hc.wf_fwd hD ha.2
     have hσ := Call.compat_layout (Δ := Δ) hD ha.2.toL.arityOk hc
     have hr' : ToLLBC D Δ (.shrBorrow ℓ α₀ τ₀ β τ') w := by
@@ -1159,7 +1159,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       .deadShrBorrow rfl rfl hα hs
     have ha := hm.root.annotations
     simp only [Value.AnnotationsWf] at ha
-    have hc := hs.toCompatRec hD ha.toL
+    have hc := hs.pkill.toCompatRec hD ha.toL
     have hw' := hc.wf_fwd hD ha
     have hσ := Call.compat_layout (Δ := Δ) hD ha.toL.arityOk hc
     have hfull : BC.Compat D ((BC.Value.shrBorrow α τ).subst Δ.layoutSubst)

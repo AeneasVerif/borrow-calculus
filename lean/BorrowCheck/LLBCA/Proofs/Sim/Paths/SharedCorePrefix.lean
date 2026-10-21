@@ -97,7 +97,7 @@ theorem EnvRead.sharedCore_facts
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hr : EnvRead Ω pre v) :
     (v.sharedCore D).WellFormedL D Δ.toBC ∧ (v.sharedCore D).AllValidLifetimes Γ ∧
-      AccessCoherentMixed D Δ Γ Γ.ghosts (v.sharedCore D) := by
+      AccessCoherentPm D Δ Γ (v.sharedCore D) := by
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr
   have hc := v.sharedCore_shared D Δ Γ hw
   exact ⟨hc.wellFormed hwf.declsWf hw, Value.sharedCore_allLive (hwf.allLive_of_envRead hr),

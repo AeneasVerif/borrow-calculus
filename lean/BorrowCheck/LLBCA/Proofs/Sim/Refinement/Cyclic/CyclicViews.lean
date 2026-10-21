@@ -16,7 +16,7 @@ theorem ViewExt.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {b : B
   ⟨[], by simp, .refl rfl⟩
 
 theorem List.forall₂_sharedSubtype_refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
-    (τs : List BC.Value) : List.Forall₂ (SharedSubtypeGhost D Δ Γ) τs τs := by
+    (τs : List BC.Value) : List.Forall₂ (SharedSubtypeGhostPol D Δ Γ (.pm Γ)) τs τs := by
   induction τs with
   | nil => exact .nil
   | cons τ τs ih => exact .cons (.refl rfl) ih
@@ -34,7 +34,7 @@ theorem ViewExt.shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {b : 
     {τs τs' : List BC.Value} (h : ViewExt D Δ Γ b τs τs') :
     (latestFuture b τs').shape = (latestFuture b τs).shape := by
   obtain ⟨xs, -, hle⟩ := h
-  exact SubtypeMixed.toShape hle
+  exact SubtypeMixed.toShape hle.pkill
 
 mutual
 theorem CyclicRepr.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
@@ -177,7 +177,7 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
         ∃ vis' d, w = .shrLoan vis' ℓ α d ∧ (vis' = vis ∨ vis' = false) ∧
           CyclicRepr D Δ Γ c d
     | .shrBorrow ℓ α₀ τ₀ α τ =>
-        ∃ τ', w = .shrBorrow ℓ α₀ τ₀ α τ' ∧ SharedSubtypeGhost D Δ Γ τ' τ
+        ∃ τ', w = .shrBorrow ℓ α₀ τ₀ α τ' ∧ SharedSubtypeGhostPol D Δ Γ (.pm Γ) τ' τ
     | .deadShrBorrow α τ₀ τ => w = .deadShrBorrow α τ₀ τ
     | .bot c τ => ∃ d, w = .bot d τ ∧ CyclicReprOpt D Δ Γ c d
     | .adt T n q αs τs cs =>
@@ -186,28 +186,28 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
           CyclicReprList D Δ Γ cs ds
     | .cyclicMutLoan vis ℓ Α_c α τ_f τs =>
         ∃ σ_f σs, w = .cyclicMutLoan vis ℓ Α_c α σ_f σs ∧
-          SharedSubtypeGhost D Δ Γ σ_f τ_f ∧
-          ∃ σs₀, List.Forall₂ (SharedSubtypeGhost D Δ Γ) σs₀ τs ∧
+          SharedSubtypeGhostPol D Δ Γ (.pm Γ) σ_f τ_f ∧
+          ∃ σs₀, List.Forall₂ (SharedSubtypeGhostPol D Δ Γ (.pm Γ)) σs₀ τs ∧
             ViewExt D Δ Γ σ_f σs₀ σs
     | .resLoan res ℓ a₀ α p c vis b₀ β f ts =>
         ∃ d ts', w = .resLoan res ℓ a₀ α p d vis b₀ β f ts' ∧ ViewExt D Δ Γ f ts ts' ∧
           CyclicRepr D Δ Γ c d
     | .resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f =>
         ∃ ts', w = .resBorrow res_b ℓ a₀ α p ts' b₀ β f₀ f ∧
-          ∃ σs, List.Forall₂ (SharedSubtypeGhost D Δ Γ) σs ts ∧ ViewExt D Δ Γ p σs ts'
+          ∃ σs, List.Forall₂ (SharedSubtypeGhostPol D Δ Γ (.pm Γ)) σs ts ∧ ViewExt D Δ Γ p σs ts'
     | .activatedResLoan α p c β f v =>
         ∃ d f', w = .activatedResLoan α p c β f' d ∧
-          (f' = f ∨ SubtypeGhost D Δ Γ ∅ f' f) ∧ CyclicRepr D Δ Γ v d
+          (f' = f ∨ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f' f) ∧ CyclicRepr D Δ Γ v d
     | .activatedResBorrow α p β f v =>
         ∃ d p', w = .activatedResBorrow α p' β f d ∧
-          SubtypeGhost D Δ Γ ∅ p' p ∧ CyclicRepr D Δ Γ v d
+          SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p' p ∧ CyclicRepr D Δ Γ v d
     | .cyclicResLoan vis ℓ Α_c b₀ β f ts c =>
         ∃ d ts', w = .cyclicResLoan vis ℓ Α_c b₀ β f ts' d ∧ ViewExt D Δ Γ f ts ts' ∧
           CyclicRepr D Δ Γ c d
     | .cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
         ∃ p' ts', w = .cyclicResBorrow ℓ Α_c b₀ β f₀ f p' ts' ∧
-          SubtypeGhost D Δ Γ ∅ p' p ∧
-          ∃ σs, List.Forall₂ (SharedSubtypeGhost D Δ Γ) σs ts ∧ ViewExt D Δ Γ p' σs ts'
+          SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p' p ∧
+          ∃ σs, List.Forall₂ (SharedSubtypeGhostPol D Δ Γ (.pm Γ)) σs ts ∧ ViewExt D Δ Γ p' σs ts'
     | .ifThenElse s b c τ_i_0 τ =>
         ∃ d τ', w = .ifThenElse s b d τ_i_0 τ' ∧ (∃ F, BC.SnapErasure D Γ F τ τ') ∧
           CyclicRepr D Δ Γ c d
@@ -288,7 +288,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
       obtain ⟨p', ts', rfl, hp, hviews⟩ := h.invert
       have hpW := hw.2.2.2.2.2.2.1
-      exact .cyclicResBorrow rfl rfl ((hp.toCompatRec hD hpW.toL).symm) (.refl rfl)
+      exact .cyclicResBorrow rfl rfl ((hp.pkill.toCompatRec hD hpW.toL).symm) (.refl rfl)
         (fun τ hτ => ((hw.weak hD).2.2.2.2.2 τ hτ).2)
   | activatedResLoan α p c β f v =>
       obtain ⟨w, f', rfl, hf, hc⟩ := h.invert
@@ -302,7 +302,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
       obtain ⟨w, p', rfl, hp, hc⟩ := h.invert
       have hsource := hv.1
       rw [BC.Value.WellFormed.resBorrow_iff] at hsource
-      exact .activatedResBorrow rfl rfl (hp.toCompatRec_target hD hsource.2.1.toL).symm
+      exact .activatedResBorrow rfl rfl (hp.pkill.toCompatRec_target hD hsource.2.1.toL).symm
         (.refl rfl) (hc.toRaw hD hv.2.1 hw.2.1)
   | cyclicResLoan vis ℓ Α_c b₀ β f ts c =>
       obtain ⟨d, ts', rfl, -, hc⟩ := h.invert
@@ -365,7 +365,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   | shrBorrow ℓ α₀ τ₀ α τ =>
       obtain ⟨τ', rfl, hs⟩ := h.invert
       simp only [Value.WellFormed] at hw
-      exact .shrBorrow rfl (.refl rfl) (hs.toCompatRec hD hw.2.2.2.toL).symm rfl
+      exact .shrBorrow rfl (.refl rfl) (hs.pkill.toCompatRec hD hw.2.2.2.toL).symm rfl
   | deadShrBorrow α τ₀ τ =>
       rw [show w = _ from h.invert]
       exact .deadShrBorrow rfl (.refl rfl) rfl
@@ -399,7 +399,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       obtain ⟨σ_f, σs, rfl, hb, hs⟩ := h.invert
       simp only [Value.WellFormed] at hw
-      refine .cyclicMutLoan rfl (hb.toCompatRec hD hw.2.2.2.1.toL).symm ?_ rfl
+      refine .cyclicMutLoan rfl (hb.pkill.toCompatRec hD hw.2.2.2.1.toL).symm ?_ rfl
       intro τ hτ
       exact (hw.2.2.1.mem_subtype (List.mem_cons_of_mem _ hτ)).toCompatRec hD hw.2.2.2.1.toL
   | ifThenElse s b c τ_i_0 τ =>
@@ -467,7 +467,7 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftC
         ∃ vis c, v = .shrLoan vis ℓ α c ∧ (vis' = vis ∨ vis' = false) ∧
           CyclicRepr D Δ Γ c d
     | .shrBorrow ℓ α₀ τ₀ α τ =>
-        ∃ τ', v = .shrBorrow ℓ α₀ τ₀ α τ' ∧ SharedSubtypeGhost D Δ Γ τ τ'
+        ∃ τ', v = .shrBorrow ℓ α₀ τ₀ α τ' ∧ SharedSubtypeGhostPol D Δ Γ (.pm Γ) τ τ'
     | .deadShrBorrow α τ₀ τ => v = .deadShrBorrow α τ₀ τ
     | .bot d τ => ∃ c, v = .bot c τ ∧ CyclicReprOpt D Δ Γ c d
     | .adt T n q' αs τs ds =>
@@ -476,28 +476,28 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftC
           CyclicReprList D Δ Γ cs ds
     | .cyclicMutLoan vis ℓ Α_c α σ_f σs =>
         ∃ τ_f τs, v = .cyclicMutLoan vis ℓ Α_c α τ_f τs ∧
-          SharedSubtypeGhost D Δ Γ σ_f τ_f ∧
-          ∃ σs₀, List.Forall₂ (SharedSubtypeGhost D Δ Γ) σs₀ τs ∧
+          SharedSubtypeGhostPol D Δ Γ (.pm Γ) σ_f τ_f ∧
+          ∃ σs₀, List.Forall₂ (SharedSubtypeGhostPol D Δ Γ (.pm Γ)) σs₀ τs ∧
             ViewExt D Δ Γ σ_f σs₀ σs
     | .resLoan res ℓ a₀ α p d vis b₀ β f ts =>
         ∃ c ts₀, v = .resLoan res ℓ a₀ α p c vis b₀ β f ts₀ ∧ ViewExt D Δ Γ f ts₀ ts ∧
           CyclicRepr D Δ Γ c d
     | .resBorrow res_b ℓ a₀ α p ts b₀ β fpin f =>
         ∃ ts₀, v = .resBorrow res_b ℓ a₀ α p ts₀ b₀ β fpin f ∧
-          ∃ σs, List.Forall₂ (SharedSubtypeGhost D Δ Γ) σs ts₀ ∧ ViewExt D Δ Γ p σs ts
+          ∃ σs, List.Forall₂ (SharedSubtypeGhostPol D Δ Γ (.pm Γ)) σs ts₀ ∧ ViewExt D Δ Γ p σs ts
     | .activatedResLoan α p c β f w =>
         ∃ d f₀, v = .activatedResLoan α p c β f₀ d ∧
-          (f = f₀ ∨ SubtypeGhost D Δ Γ ∅ f f₀) ∧ CyclicRepr D Δ Γ d w
+          (f = f₀ ∨ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f f₀) ∧ CyclicRepr D Δ Γ d w
     | .activatedResBorrow α p β f w =>
         ∃ d p₀, v = .activatedResBorrow α p₀ β f d ∧
-          SubtypeGhost D Δ Γ ∅ p p₀ ∧ CyclicRepr D Δ Γ d w
+          SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p p₀ ∧ CyclicRepr D Δ Γ d w
     | .cyclicResLoan vis ℓ Α_c b₀ β f ts d =>
         ∃ c ts₀, v = .cyclicResLoan vis ℓ Α_c b₀ β f ts₀ c ∧ ViewExt D Δ Γ f ts₀ ts ∧
           CyclicRepr D Δ Γ c d
     | .cyclicResBorrow ℓ Α_c b₀ β fpin f p ts =>
         ∃ p₀ ts₀, v = .cyclicResBorrow ℓ Α_c b₀ β fpin f p₀ ts₀ ∧
-          SubtypeGhost D Δ Γ ∅ p p₀ ∧
-          ∃ σs, List.Forall₂ (SharedSubtypeGhost D Δ Γ) σs ts₀ ∧ ViewExt D Δ Γ p σs ts
+          SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p p₀ ∧
+          ∃ σs, List.Forall₂ (SharedSubtypeGhostPol D Δ Γ (.pm Γ)) σs ts₀ ∧ ViewExt D Δ Γ p σs ts
     | .ifThenElse s b d τ_i_0 τ =>
         ∃ c τ₀, v = .ifThenElse s b c τ_i_0 τ₀ ∧ (∃ F, BC.SnapErasure D Γ F τ₀ τ) ∧
           CyclicRepr D Δ Γ c d

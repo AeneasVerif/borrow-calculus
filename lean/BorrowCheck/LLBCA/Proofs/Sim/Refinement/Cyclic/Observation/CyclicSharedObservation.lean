@@ -33,7 +33,7 @@ private theorem SharedSubtypeVT.adt_transparent
   | virtualMutLoan hv hle hmem hs =>
       subst hv
       have hn : ¬ BC.LftDead Γ _ := not_dead_of_live_le hal.1 hle
-      exact (hn hs.mutLoan_adt_inv.1).elim
+      exact (hn hs.pkill.mutLoan_adt_inv.1).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | fakeMutLoan
   | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight | fnPtr =>
@@ -49,7 +49,7 @@ private theorem SharedSubtypeVT.cml_adt_future
     {αs : List (Option BC.LftVar)} {τs' : List BC.Value}
     (h : SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) (.adt T αs τs')) :
     ∃ τ_view, τ_view ∈ τ_f :: τs ∧
-      SharedSubtypeGhost D Δ Γ τ_view (.adt T αs τs') := by
+      SharedSubtypeGhostPol D Δ Γ (.pm Γ) τ_view (.adt T αs τs') := by
   cases h with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | cyclicMutLoan hv hm hs =>
@@ -77,7 +77,7 @@ private theorem SharedSubtypeVT.resLoan_not_adt
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | resLoan hv ha hb hp hc hm hs =>
       cases hv
-      exact SharedReservedRoot.resLoan (fun hd => (BC.LftDead.leDead hd hb).not_live hl) hs
+      exact SharedReservedRoot.resLoan (fun hd => (BC.LftDead.leDead hd hb).not_live hl) hs.pkill
   | var | lit | tuple | box | mutBorrow | deadMutBorrow | shrBorrow
   | deadShrBorrow | mutLoan | cyclicMutBorrow | cyclicMutLoan
   | virtualMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan

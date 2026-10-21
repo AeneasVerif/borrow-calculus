@@ -55,7 +55,7 @@ theorem finish_constructor_caller_image
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
-      SharedSubtypeGhost D Δ Γ η τ')
+      SharedSubtypeGhostPol D Δ Γ (.pm Γ) η τ')
     (hchosen : ∀ η,
       ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :

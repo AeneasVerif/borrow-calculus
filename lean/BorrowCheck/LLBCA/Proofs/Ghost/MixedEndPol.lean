@@ -168,6 +168,21 @@ private theorem leafExtend {Γ Γt Ξ : LftCtx} {G Gt : Finset Lifetime}
     (Ctx.Le.extend_killSet_comm Γt Gt ηs _)
     (endCtx_extend h hηΞ (fun η hη hl => hηΓ η hη (LftLive.of_killSet hl)) C)
 
+/-- BC's variance-indexed shared subtyping under lifetime ending (the guarded type arguments of
+    `SharedSubtypeMixed-Adt`, RC-18b). -/
+private theorem SharedSubtypeV.endLifetimesCtxRecV {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ Γ' Ξ : LftCtx} (hctx : EndCtx Γ Γ' Ξ) {p : Variance}
+    {τ₀ τ₁ τ'₀ τ'₁ : Value}
+    (h : SharedSubtypeV D Δ Γ p τ₀ τ₁) (hw₀ : τ₀.WellFormedL D Δ) (hw₁ : τ₁.WellFormedL D Δ)
+    (h₀ : τ₀.EndLifetimes D Ξ τ'₀) (h₁ : τ₁.EndLifetimes D Ξ τ'₁) (hl₀ : τ₀.ClosedIn [])
+    (hl₁ : τ₁.ClosedIn []) : SharedSubtypeV D Δ Γ' p τ'₀ τ'₁ := by
+  cases h with
+  | covariant h => exact .covariant (h.endLifetimesRec hD hctx hw₀ h₀ h₁ hl₀ hl₁)
+  | contravariant h => exact .contravariant (h.endLifetimesRec hD hctx hw₁ h₁ h₀ hl₁ hl₀)
+  | invariant h h' =>
+      exact .invariant (h.endLifetimesRec hD hctx hw₀ h₀ h₁ hl₀ hl₁)
+        (h'.endLifetimesRec hD hctx hw₁ h₁ h₀ hl₁ hl₀)
+
 set_option maxHeartbeats 1000000 in
 /-- **`⊢_G ≤&` under lifetime ending.** -/
 theorem sharedMixed_endTransportPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
@@ -750,7 +765,7 @@ theorem sharedMixed_endTransportPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBC
       exact .shrLoanRight rfl rfl (ih hw (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf hq h₀ hb)
   case adt =>
       pn_pol_intros
-      rename_i he₀ he₁ hd hlenα hlenτ hlfts hargs ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf hq h₀ h₁
+      rename_i he₀ he₁ hd hlenα hlenτ hlfts hargs hbc ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf hq h₀ h₁
       subst he₀
       subst he₁
       obtain ⟨τe₀, hout₀, hlen₀, hend₀⟩ :=
@@ -760,7 +775,13 @@ theorem sharedMixed_endTransportPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBC
       subst hout₀
       subst hout₁
       refine .adt rfl rfl hd (by simpa [endLftArgs] using hlenα)
-        (by omega) (fun i hi => ?_) (fun j hj => ?_)
+        (by omega) (fun i hi => ?_) (fun j hj => ?_) (fun j hj hne hg => ?_)
+      rotate_left 2
+      · exact SharedSubtypeV.endLifetimesCtxRecV hD hctx
+          (hbc j (by omega) (fun h => hne (by subst h; exact LLBCA.Polarity.EndRel.circ_left hpε)) hg)
+          ((Value.WellFormedL.adt_iff.mp hw).2 _ (List.getElem_mem (by omega)))
+          ((Value.WellFormedL.adt_iff.mp hwT).2 _ (List.getElem_mem (by omega)))
+          (hend₀ j (by omega)) (hend₁ j (by omega)) (by lcv_close) (by lcv_close)
       · have hlft := hlfts i (by simpa [endLftArgs] using hi)
         simpa only [endLftArgs_eq_map, List.getElem_map] using
           hctx.lftComp hlft

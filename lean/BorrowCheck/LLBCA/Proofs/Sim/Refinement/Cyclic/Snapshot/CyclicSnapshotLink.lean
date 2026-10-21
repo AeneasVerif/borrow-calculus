@@ -366,23 +366,6 @@ theorem CyclicRepr.toBC_link_of
   (h.toBC_link_empty hb).transport_pol hΓ (KillSub.of_le_dead hΓ hd) (AlphaRetargetIn.empty _ _)
     ⟨Γ, rfl, ProtT.refl_sub, hG⟩
 
-/-- `subtypeSequence.mem_subtype` as a link: the steps of a future-view sequence are read at
-    `±Γ`, so the base lies below every view at `±Γ`. -/
-theorem subtypeSequence.mem_subtypePm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
-    {Α : BC.LftSet} {τ_f : BC.Value} {τs : List BC.Value}
-    (hseq : subtypeSequence D Δ Γ Α τ_f τs)
-    {τ : BC.Value} (hτ : τ ∈ τ_f :: τs) :
-    SubtypeGhostPol D Δ Γ (.pm Γ) Α τ_f τ := by
-  induction τs generalizing τ_f with
-  | nil =>
-      simp at hτ
-      subst τ
-      exact .refl rfl
-  | cons τ₁ τs ih =>
-      rcases List.mem_cons.mp hτ with rfl | hτ
-      · exact .refl rfl
-      · exact SubtypeMixed.transRule hseq.1 (ih hseq.2 hτ)
-
 /-! ### Oracles with `±Γ` residuals -/
 
 /-- **Erasure oracle with `±Γ` residuals**: `SubtypeMixed.exists_snapErasure_oracle` whose

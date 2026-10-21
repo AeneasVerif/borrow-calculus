@@ -133,9 +133,9 @@ private theorem SharedSubtypeVTP.activate_borrow_view {D : BC.DeclCtx} {Δ : TyV
     (hD : D.WellFormed)
     (hn : (if res_b then Value.activatedResBorrow (some α) (latestFuture p ts) β f inner
       else inner).WellFormed D Δ Γ₀ Α true)
-    (hpin : SharedSubtypeGhost D Δ Γ₀ f f₀)
+    (hpin : SharedSubtypeGhostPol D Δ Γ₀ (.pm Γ₀) f f₀)
     (hviews : ∀ {Γb' Γ' : LftCtx} {b t f'}, LftCtx.BaseLe Γ₀ Γb' → LftCtx.ViewLe Γ₀ Γ' →
-      BC.LftGe Γ' (some β₀) b → t ∈ p :: ts → SharedSubtypeGhost D Δ Γ' f' f₀ →
+      BC.LftGe Γ' (some β₀) b → t ∈ p :: ts → SharedSubtypeGhostPol D Δ Γ' (.pm Γb') f' f₀ →
       SharedSubtypeVTP Γb' D Δ Γ' inner (.mutBorrow b f' t))
     (hb : LftCtx.BaseLe Γ₀ Γ_b)
     (h : SharedSubtypeVTP Γ_b D Δ Γ v τ) :
@@ -192,12 +192,12 @@ theorem Value.SharedTransform.activate_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
     (hn : (if res_b then Value.activatedResBorrow (some α) (latestFuture p ts) β f inner
       else inner).WellFormed D Δ Γ Α true)
     (hviews : ∀ {Γb' Γ' : LftCtx} {b t f'}, LftCtx.BaseLe Γ Γb' → LftCtx.ViewLe Γ Γ' →
-      BC.LftGe Γ' (some β₀) b → t ∈ p :: ts → SharedSubtypeGhost D Δ Γ' f' f₀ →
+      BC.LftGe Γ' (some β₀) b → t ∈ p :: ts → SharedSubtypeGhostPol D Δ Γ' (.pm Γb') f' f₀ →
       SharedSubtypeVTP Γb' D Δ Γ' inner (.mutBorrow b f' t)) :
     Value.SharedTransform D Δ Γ (.resBorrow res_b ℓ α₀ α p ts β₀ β f₀ f)
       (if res_b then .activatedResBorrow (some α) (latestFuture p ts) β f inner else inner) := by
-  have hpin : SharedSubtypeGhost D Δ Γ f f₀ :=
-    hw.2.2.2.2.2.2.1.pkill.toSharedRec hD hw.2.2.2.2.2.2.2.2.1.toL
+  have hpin : SharedSubtypeGhostPol D Δ Γ (.pm Γ) f f₀ :=
+    hw.2.2.2.2.2.2.1.toSharedRecPol hD hw.2.2.2.2.2.2.2.2.1.toL
   refine {
     sourceWf := ⟨Α, hw⟩
     targetWf := ⟨Α, hn⟩
@@ -390,7 +390,7 @@ theorem Env.activateReserved_sbToSl (hnosb : Ω.NoHardShrBorrow Γ) :
 include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ in
 theorem Env.activateReserved_wellFormed
     (hdead : BC.LftDead Γ (some α₀))
-    (hcurrent : HasTypeGhost D Δ Γ ∅ current p_b)
+    (hcurrent : HasTypeGhostPol D Δ Γ (.pm Γ) ∅ current p_b)
     (hfuture : SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f_b f_l)
     (hseq : subtypedValSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b))
       Ω.loanSet current (p_b :: ts_b) returned)
@@ -426,16 +426,16 @@ theorem Env.activateReserved_wellFormed
   have hlocalLoan := Value.SharedTransform.activate_resLoan hD hwL hnL hloanImage hdead @hloanViews
   have hreturnedViews : ∀ t ∈ p_b :: ts_b, SharedSubtypeVT D Δ Γ returned t := by
     intro t hm
-    have ht : SubtypeGhost D Δ Γ _ current.toBC t :=
-      .transRule (SubtypeMixed.of_empty_alpha hcurrent) (hwB.2.2.2.2.1.mem_subtype hm)
+    have ht : SubtypeGhostPol D Δ Γ (.pm Γ) _ current.toBC t :=
+      .transRule (SubtypeMixed.of_empty_alpha_pm hcurrent) (hwB.2.2.2.2.1.mem_subtypePm hm)
     have hv := SharedSubtypeVTP.transGhost hD hwCurrent (hwCurrent.shared_toBC hD)
-      (ht.toSharedRec hD hwCurrent.toBC)
+      (ht.toSharedRecPol hD hwCurrent.toBC)
     exact hseq.subtypeSteps.sharedSubtype hD ⟨_, hwCurrent⟩ hv
   have hborrowViews : ∀ {Γb' Γ' : LftCtx} {b t f'}, LftCtx.BaseLe Γ Γb' → LftCtx.ViewLe Γ Γ' →
-      BC.LftGe Γ' (some β₀) b → t ∈ p_b :: ts_b → SharedSubtypeGhost D Δ Γ' f' f_b_0 →
+      BC.LftGe Γ' (some β₀) b → t ∈ p_b :: ts_b → SharedSubtypeGhostPol D Δ Γ' (.pm Γb') f' f_b_0 →
       SharedSubtypeVTP Γb' D Δ Γ' (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned) (.mutBorrow b f' t) := by
     intro Γb' Γ' b t f' hb hΓ hge hm hc
-    exact .mutBorrow rfl rfl hge hc (SharedSubtypeVT.toView hD hΓ hb (hreturnedViews t hm))
+    exact .mutBorrow rfl rfl hge hc.pkill (SharedSubtypeVT.toView hD hΓ hb (hreturnedViews t hm))
   have hlocalBorrow := Value.SharedTransform.activate_resBorrow hD hwB hnB @hborrowViews
   have hreserved :=
     Env.activateReserved_reservedPairs hloan hborrow hdisj hlinks hto hwLoan hwBorrow hwf

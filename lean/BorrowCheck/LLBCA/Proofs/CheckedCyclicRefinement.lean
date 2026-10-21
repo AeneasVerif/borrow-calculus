@@ -18,10 +18,10 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx)
 
 /-- A future-view sequence extended at its end, whose latest view decreases at the
-    empty index. -/
+    empty index, by a link (`±Γ`). -/
 def ViewExt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (b : BC.Value)
     (τs τs' : List BC.Value) : Prop :=
-  ∃ xs, τs' = τs ++ xs ∧ SubtypeGhost D Δ Γ ∅ (latestFuture b τs') (latestFuture b τs)
+  ∃ xs, τs' = τs ++ xs ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ (latestFuture b τs') (latestFuture b τs)
 
 mutual
 /-- Structural cyclic representation permits ADT exposure and shared lowering
@@ -43,7 +43,8 @@ mutual
     optional identifier/visibility tag and literal; conditionals preserve their guard
     and stored Boolean while relating actual payloads. Cyclic
     values keep their stored lifetime set, so cyclic partners keep sharing it. Every
-    comparison is the invariant's own (`⊢_ghost`), as the typings it is built from. -/
+    comparison is the invariant's own (`⊢_ghost`) read at `±Γ` (RC-18), as the typings and
+    the shared views it is built from. -/
 @[typst "pcyclicrepr" [true, true, true, true, true] false]
 def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) :
     Value → Value → Prop
@@ -69,7 +70,7 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) :
       (vis' = vis ∨ vis' = false) ∧ ℓ' = ℓ ∧ α' = α ∧ CyclicRepr D Δ Γ v v'
   | .shrBorrow ℓ α₀ τ₀ α τ, .shrBorrow ℓ' α'₀ τ'₀ α' τ' =>
       ℓ' = ℓ ∧ α'₀ = α₀ ∧ τ'₀ = τ₀ ∧ α' = α ∧
-      SharedSubtypeGhost D Δ Γ τ' τ
+      SharedSubtypeGhostPol D Δ Γ (.pm Γ) τ' τ
   | .deadShrBorrow α τ₀ τ, .deadShrBorrow α' τ'₀ τ' =>
       α' = α ∧ τ'₀ = τ₀ ∧ τ' = τ
   | .bot v τ, .bot v' τ' =>
@@ -80,28 +81,28 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) :
       CyclicReprList D Δ Γ vs vs'
   | .cyclicMutLoan vis ℓ Α_c α τ_f τ_s, .cyclicMutLoan vis' ℓ' Α_c' α' τ'_f τ'_s =>
       vis' = vis ∧ ℓ' = ℓ ∧ Α_c' = Α_c ∧ α' = α ∧
-      SharedSubtypeGhost D Δ Γ τ'_f τ_f ∧
-      ∃ σs, List.Forall₂ (SharedSubtypeGhost D Δ Γ) σs τ_s ∧ ViewExt D Δ Γ τ'_f σs τ'_s
+      SharedSubtypeGhostPol D Δ Γ (.pm Γ) τ'_f τ_f ∧
+      ∃ σs, List.Forall₂ (SharedSubtypeGhostPol D Δ Γ (.pm Γ)) σs τ_s ∧ ViewExt D Δ Γ τ'_f σs τ'_s
   | .resLoan res ℓ a₀ α p c vis b₀ β f ts, .resLoan res' k a'₀ α' p' c' vis' b'₀ β' f' ts' =>
       (res', k, a'₀, α', p', vis', b'₀, β', f') =
         (res, ℓ, a₀, α, p, vis, b₀, β, f) ∧ ViewExt D Δ Γ f ts ts' ∧
         CyclicRepr D Δ Γ c c'
   | .resBorrow res ℓ a₀ α p ts b₀ β f₀ f, .resBorrow res' k a'₀ α' p' ts' b'₀ β' f'₀ f' =>
       (res', k, a'₀, α', p', b'₀, β', f'₀, f') = (res, ℓ, a₀, α, p, b₀, β, f₀, f) ∧
-        ∃ σs, List.Forall₂ (SharedSubtypeGhost D Δ Γ) σs ts ∧ ViewExt D Δ Γ p σs ts'
+        ∃ σs, List.Forall₂ (SharedSubtypeGhostPol D Δ Γ (.pm Γ)) σs ts ∧ ViewExt D Δ Γ p σs ts'
   | .activatedResLoan α p c β f v, .activatedResLoan α' p' c' β' f' w =>
       (α', p', c', β') = (α, p, c, β) ∧
-        (f' = f ∨ SubtypeGhost D Δ Γ ∅ f' f) ∧ CyclicRepr D Δ Γ v w
+        (f' = f ∨ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f' f) ∧ CyclicRepr D Δ Γ v w
   | .activatedResBorrow α p β f v, .activatedResBorrow α' p' β' f' w =>
       (α', β', f') = (α, β, f) ∧
-        SubtypeGhost D Δ Γ ∅ p' p ∧ CyclicRepr D Δ Γ v w
+        SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p' p ∧ CyclicRepr D Δ Γ v w
   | .cyclicResLoan vis ℓ Α_c b₀ β f ts v, .cyclicResLoan vis' k Α_c' b'₀ β' f' ts' w =>
       (vis', k, Α_c', b'₀, β', f') = (vis, ℓ, Α_c, b₀, β, f) ∧ ViewExt D Δ Γ f ts ts' ∧
         CyclicRepr D Δ Γ v w
   | .cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts, .cyclicResBorrow k Α_c' b'₀ β' f'₀ f' p' ts' =>
       (k, Α_c', b'₀, β', f'₀, f') = (ℓ, Α_c, b₀, β, f₀, f) ∧
-        SubtypeGhost D Δ Γ ∅ p' p ∧
-        ∃ σs, List.Forall₂ (SharedSubtypeGhost D Δ Γ) σs ts ∧ ViewExt D Δ Γ p' σs ts'
+        SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p' p ∧
+        ∃ σs, List.Forall₂ (SharedSubtypeGhostPol D Δ Γ (.pm Γ)) σs ts ∧ ViewExt D Δ Γ p' σs ts'
   | .ifThenElse s b v τ_i_0 τ, .ifThenElse s' b' v' τ'_i_0 τ' =>
       s' = s ∧ b' = b ∧ τ'_i_0 = τ_i_0 ∧ (∃ F, BC.SnapErasure D Γ F τ τ') ∧
         CyclicRepr D Δ Γ v v'

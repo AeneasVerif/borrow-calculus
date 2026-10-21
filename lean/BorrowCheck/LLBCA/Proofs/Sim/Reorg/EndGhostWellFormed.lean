@@ -71,6 +71,14 @@ theorem SubtypeMixed.pm_monoL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   h.transport_pol hΓΓ' (KillSubPol.of_killSub (KillSub.of_le_dead hΓΓ' hsh.2))
     (AlphaRetargetIn.refl _ _) ⟨Γ', rfl, hP, hsh.1⟩
 
+/-- A shared view read at `±Γ` (RC-18) is one read at `±Γ′` for a target with fewer ghosts. -/
+theorem SharedSubtypeMixed.pm_monoL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {τ τ' : BC.Value} (h : SharedSubtypeMixed D Δ Γ Γ.ghosts (.pm Γ) τ τ')
+    (hΓΓ' : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) (hsh : GhostsShrink Γ Γ')
+    (hP : ProtT Γ Γ' Γ.ghosts Γ'.ghosts) :
+    SharedSubtypeMixed D Δ Γ' Γ'.ghosts (.pm Γ') τ τ' :=
+  h.transport_pol hΓΓ' (KillSub.of_le_dead hΓΓ' hsh.2) ⟨Γ', rfl, hP, hsh.1⟩
+
 /-- A link read in `kill(Γ, α)` at `±Γ` (RC-8) is one read in `kill(Γ′, α)` at `±Γ′`, for a
     target with fewer ghosts. -/
 theorem SubtypeMixed.pm_kill_monoL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
@@ -124,20 +132,25 @@ theorem relatedMutb.monoL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
 theorem SharedSubtypeVT.monoL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value}
     {τ : BC.Value}
     (hΓΓ' : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
-    (hsh : GhostsShrink Γ Γ')
+    (hsh : GhostsShrink Γ Γ') (hP_b : ProtT Γ Γ' Γ.ghosts Γ'.ghosts)
     (hpin : EndGhostPinTransport D Δ Γ Γ')
     (h : SharedSubtypeVT D Δ Γ v τ) :
     SharedSubtypeVT D Δ Γ' v τ :=
   SharedSubtypeVTP.mono_gen
-    (fun _ X' => X'.ghosts ⊆ Γ'.ghosts ∧ ∀ g ∈ Γ.ghosts, g ∉ Γ'.ghosts → ¬ BC.LftLive X'.toLftCtx g)
-    (fun {_ X'} α _ hP => ⟨(LftCtx.ghosts_kill_sub X' α).trans hP.1,
-      fun g hgΓ hgΓ' hl => hP.2 g hgΓ hgΓ' (by
+    (fun X X' => X'.ghosts ⊆ Γ'.ghosts ∧ (∀ g ∈ Γ.ghosts, g ∉ Γ'.ghosts → ¬ BC.LftLive X'.toLftCtx g) ∧
+      X.ghosts ⊆ Γ.ghosts ∧ X'.ghosts ⊆ X.ghosts ∧ GhostsDropDead X'.toLftCtx X.ghosts X'.ghosts)
+    (fun {X X'} α hle hP => ⟨(LftCtx.ghosts_kill_sub X' α).trans hP.1,
+      fun g hgΓ hgΓ' hl => hP.2.1 g hgΓ hgΓ' (by
         by_contra hn
         have hd := (BC.Ctx.Le.kill_self X'.toLftCtx α).lftDead (BC.LftDead.some_iff.mpr hn)
         rw [LftCtx.toLftCtx_kill] at hl
-        exact BC.LftDead.some_iff.mp hd hl)⟩)
-    (fun hle hgX hP hp => hpin hle hgX hP.1 hP.2 hp)
-    hΓΓ' hg ⟨subset_rfl, hsh.2⟩ h
+        exact BC.LftDead.some_iff.mp hd hl),
+      (LftCtx.ghosts_kill_sub X α).trans hP.2.2.1, LftCtx.ghosts_kill_anti hle hP.2.2.2.1 α,
+      hP.2.2.2.2.kill α⟩)
+    (fun hle hgX hP hp => hpin hle hgX hP.1 hP.2.1 hp)
+    (fun hle _ hP hs => hs.transport_pm hle hP.2.2.2.2 hP.2.2.2.1
+      (hP_b.mono hP.2.2.1 hP.1))
+    hΓΓ' hg ⟨subset_rfl, hsh.2, subset_rfl, hsh.1, hsh.2⟩ h
 
 /-- The function-pointer case of `Value.WellFormed.monoL`: the two pins move along the pin
     transport; the (*) conditions and the forget clauses survive any weakening
@@ -330,10 +343,11 @@ theorem Value.WellFormed.monoL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx
               · exact Or.inl ⟨rfl, BC.LftDead.leDead hdγ (hΓΓ'.lftLe hle)⟩
               · exact Or.inr ⟨γ, hγ, hΓΓ'.lftLe hle, hdγ⟩
         | shrBorrow _ _ _ _ _ =>
-            exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1.mono hΓΓ' hg,
+            exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1.pm_monoL hΓΓ' hsh hP,
               hwf.2.2.1, hwf.2.2.2⟩
         | deadShrBorrow _ _ _ =>
-            exact ⟨hΓΓ'.lftDead hwf.1, hwf.2.1, hwf.2.2.1.mono hΓΓ' hg, hwf.2.2.2⟩
+            exact ⟨hΓΓ'.lftDead hwf.1, hwf.2.1,
+              hwf.2.2.1.pm_monoL hΓΓ' hsh hP, hwf.2.2.2⟩
         | box v =>
             change v.WellFormed D Δ Γ Α true at hwf
             apply ih (hvars.sub (Read.derefBox rfl rfl (Read.base rfl rfl))) hwf
@@ -442,7 +456,7 @@ theorem Env.WellFormed.monoL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} 
       hf.pm_monoL hΓΓ' hg hsh hP⟩
   · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
-    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.monoL hΓΓ' hg hsh hpin⟩
+    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.monoL hΓΓ' hg hsh hP hpin⟩
 
 end BorrowCheck.LLBCA
 

@@ -58,6 +58,15 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.pm_return (hΓ : BC.Ctx.Le Γ Γ')
   h.transport_pol hΓ (KillSubPol.of_killSub (KillSub.of_le_sub hΓ hgh.subset))
     (AlphaRetargetIn.refl _ _) ⟨Γ', rfl, ProtT.of_equiv hΓ hΓ' hanc hA, hgh ▸ subset_rfl⟩
 
+/-- The shared views read at `±Γ` (RC-18), as `SubtypeMixed.pm_return`. -/
+theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.pm_return (hΓ : BC.Ctx.Le Γ Γ')
+    (hΓ' : BC.Ctx.Le Γ' Γ) (hgh : Γ.ghosts = Γ'.ghosts)
+    (hanc : ∀ g r, r ∈ Γ.frozen → (g, r) ∈ Γ.anchors → r ∈ Γ'.frozen) (hA : AnchorT Γ Γ')
+    {τ τ' : BC.Value} (h : SharedSubtypeMixed D Δ Γ Γ.ghosts (.pm Γ) τ τ') :
+    SharedSubtypeMixed D Δ Γ' Γ'.ghosts (.pm Γ') τ τ' :=
+  h.transport_pol hΓ (KillSub.of_le_sub hΓ hgh.subset)
+    ⟨Γ', rfl, ProtT.of_equiv hΓ hΓ' hanc hA, hgh ▸ subset_rfl⟩
+
 /-- RC-8 payload links (read in `kill(Γ, α)`, protected in `Γ`), as `SubtypeMixed.pm_return`. -/
 theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.pm_kill_return (hΓ : BC.Ctx.Le Γ Γ') (hΓ' : BC.Ctx.Le Γ' Γ)
     (hgh : Γ.ghosts = Γ'.ghosts)
@@ -91,6 +100,7 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeVT.return (hD : D.WellFormed) (hΓ
       LftCtx.ghosts_kill_anti hle hP.2.1 α, hP.2.2.kill α⟩)
     (fun hle _ hP hpin => PinProt.mono hD hle hP.2.2 (ProtT.of_equiv hΓ hΓ' hanc hA)
       hP.2.1 hg hgh.subset (fun h => nomatch h) hpin)
+    (fun hle _ hP hs => hs.transport_pm hle hP.2.2 hP.2.1 (ProtT.of_equiv hΓ hΓ' hanc hA))
     hΓ hg ⟨subset_rfl, hgh ▸ subset_rfl, GhostsDropDead.of_sub hgh.subset⟩ h
 
 /-- Function pointers (their pins read at `+Γ`), as `Value.WellFormed.fnPtr_mono_equiv`. -/
@@ -240,8 +250,9 @@ theorem value_wf_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
       · exact Or.inl ⟨hd.1, hΓ.lftDead hd.2⟩
       · exact Or.inr ⟨γ, hγ, hΓ.lftLe hl, fun hd => hn (hdead γ hd)⟩
   | shrBorrow ℓ α₀ τ₀ α τ =>
-      exact ⟨hΓ.lftLe h.1, h.2.1.mono hΓ hg, h.2.2.1, h.2.2.2⟩
-  | deadShrBorrow α τ₀ τ => exact ⟨hΓ.lftDead h.1, h.2.1, h.2.2.1.mono hΓ hg, h.2.2.2⟩
+      exact ⟨hΓ.lftLe h.1, h.2.1.pm_return hΓ hΓ' hgh hanc hA, h.2.2.1, h.2.2.2⟩
+  | deadShrBorrow α τ₀ τ =>
+      exact ⟨hΓ.lftDead h.1, h.2.1, h.2.2.1.pm_return hΓ hΓ' hgh hanc hA, h.2.2.2⟩
   | box v =>
       change v.WellFormed D Δ Γ Α allowDead at h
       change v.WellFormed D Δ Γ' Α allowDead

@@ -1788,10 +1788,11 @@ private theorem SharedSubtypeMixed.substLifetimesTight {D : BC.DeclCtx} {Δ : Ty
       have hcomponent := ih i (by simpa using hi) σ Γ' hΓ'
       simpa only [List.getElem_map] using hcomponent)
   case adt =>
-    pn_circ_intros; rename_i he0 he1 hd hlenα hlenτ hlfts _ ih σ _ Γ' hΓ'
+    pn_circ_intros; rename_i he0 he1 hd hlenα hlenτ hlfts _ _ ih σ _ Γ' hΓ'
     subst he0 he1
     simp only [BC.Value.substLifetimes, BC.LftVar.map_map_ofOpt_rename]
     refine .adt rfl rfl hd (by simpa) (by simpa) (fun i hi => ?_) (fun j hj => ?_)
+      (fun _ _ hne => absurd rfl hne)
     · have hlft := hlfts i (by simpa using hi)
       simpa only [List.getElem_map, hΓ'] using BC.LftComp.substLifetimesTight σ hlft
     · have harg := ih j (by simpa using hj) σ Γ' hΓ'
@@ -2408,14 +2409,19 @@ private theorem SharedSubtypeMixed.substLifetimesTight_pol {D : BC.DeclCtx} {Δ 
       have hcomponent := ih i (by simpa using hi) σ Γ' ε' hΓ' hε
       simpa only [List.getElem_map] using hcomponent)
   case adt =>
-    intros; rename_i he0 he1 hd hlenα hlenτ hlfts _ ih σ _ Γ' ε' hΓ' hε
+    intros; rename_i he0 he1 hd hlenα hlenτ hlfts _ hbc ih σ _ Γ' ε' hΓ' hε
     subst he0 he1
     simp only [BC.Value.substLifetimes, BC.LftVar.map_map_ofOpt_rename]
     refine .adt rfl rfl hd (by simpa) (by simpa) (fun i hi => ?_) (fun j hj => ?_)
+      (fun j hj hne hg => ?_)
     · have hlft := hlfts i (by simpa using hi)
       simpa only [List.getElem_map, hΓ'] using BC.LftComp.substLifetimesTight σ hlft
     · have harg := ih j (by simpa using hj) σ Γ' ε' hΓ' hε
       simpa only [List.getElem_map] using harg
+    · have harg := (hbc j (by simpa using hj) (fun h => hne (by subst h; exact hε)) hg).map
+        (f := fun τ => τ.substLifetimes σ) (fun hxy => by
+          simpa using (BC.substLifetimesBlock (D := D) (Δ := Δ)).1 hxy (σ := σ))
+      rw [hΓ']; simpa only [List.getElem_map] using harg
   case cons =>
     intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihυ σ _ Γ' ε' hΓ' hε
     subst he0 he1
@@ -3066,6 +3072,17 @@ private theorem SharedSubtypeGhost.substT {Δ : TyVarCtx} (σ : Lifetime → Lif
     SharedSubtypeGhost D Δ (LftCtx.substLifetimesTight σ Γ)
       (τ.substLifetimes σ) (τ'.substLifetimes σ) :=
   SharedSubtypeMixed.substLifetimesTight h σ rfl
+
+/-- `SharedSubtypeGhost.substT` for a view read at `±Γ_b` (RC-18), the protection context
+    renamed alongside (as for the pins, `PinProt.substT`). -/
+private theorem SharedSubtypeGhostPol.substT {Δ : TyVarCtx} (σ : Lifetime → Lifetime)
+    {Γ Γ_b : LftCtx} [LftSubstCompat σ Γ.toLftCtx] [hcb : LftSubstCompat σ Γ_b.toLftCtx]
+    {τ τ' : BC.Value} (h : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) τ τ') :
+    SharedSubtypeGhostPol D Δ (LftCtx.substLifetimesTight σ Γ)
+      (.pm (LftCtx.substLifetimesTight σ Γ_b)) (τ.substLifetimes σ) (τ'.substLifetimes σ) :=
+  SharedSubtypeMixed.substLifetimesTight_pol h σ (Γ' := LftCtx.substLifetimesTight σ Γ)
+    (ε' := .pm (LftCtx.substLifetimesTight σ Γ_b)) rfl
+    ⟨_, hcb, rfl, rfl, fun _ _ _ ha => Finset.mem_image_of_mem (Prod.map σ σ) ha⟩
 
 /-- `SharedSubtypeGhost.substT` for the core comparison (RC-20). -/
 private theorem SharedSubtypeCore.substT {Δ : TyVarCtx} (σ : Lifetime → Lifetime)
@@ -5246,7 +5263,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
             simp only [Value.substLifetimes, Value.WellFormed, 
               ] at h ⊢
             exact ⟨BC.LftLe.substLifetimesTight σ h.1,
-              SharedSubtypeGhost.substT σ h.2.1,
+              SharedSubtypeGhostPol.substT σ h.2.1,
               BC.Value.WellFormed.renameLifetimes σ h.2.2.1,
               BC.Value.WellFormed.renameLifetimes σ h.2.2.2⟩
         | deadShrBorrow α τ₀ τ =>
@@ -5254,7 +5271,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               ] at h ⊢
             exact ⟨BC.LftDead.substLifetimesTight σ h.1,
               BC.Value.WellFormed.renameLifetimes σ h.2.1,
-              SharedSubtypeGhost.substT σ h.2.2.1,
+              SharedSubtypeGhostPol.substT σ h.2.2.1,
               BC.Value.WellFormed.renameLifetimes σ h.2.2.2⟩
         | box v =>
             simp only [Value.substLifetimes]
@@ -5357,7 +5374,7 @@ private theorem SharedSubtypeVTP.substLifetimes {Δ : TyVarCtx} (hD : D.WellForm
   | resLoan hv ha hb hp hc hm hs ih =>
       subst hv
       simp only [Value.substLifetimes]
-      have hs' := SharedSubtypeGhost.substT σ hs
+      have hs' := SharedSubtypeGhostPol.substT σ hs
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename] at hs'
       exact .resLoan rfl (BC.LftLe.substLifetimesTight σ ha)
         (BC.LftLe.substLifetimesTight σ hb) (BC.Compat.substLifetimes σ hp)
@@ -5365,15 +5382,15 @@ private theorem SharedSubtypeVTP.substLifetimes {Δ : TyVarCtx} (hD : D.WellForm
   | resBorrow hv ha hb hm hf hs =>
       subst hv
       simp only [Value.substLifetimes]
-      have hs' := SharedSubtypeGhost.substT σ hs
+      have hs' := SharedSubtypeGhostPol.substT σ hs
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename] at hs'
       exact .resBorrow rfl (BC.LftLe.substLifetimesTight σ ha)
         (BC.LftLe.substLifetimesTight σ hb) (List.mem_map.mpr ⟨_, hm, rfl⟩)
-        (SharedSubtypeGhost.substT σ hf) hs'
+        (SharedSubtypeGhostPol.substT σ hf) hs'
   | cyclicResLoan hv hb hm hs =>
       subst hv
       simp only [Value.substLifetimes]
-      have hs' := SharedSubtypeGhost.substT σ hs
+      have hs' := SharedSubtypeGhostPol.substT σ hs
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename] at hs'
       exact .cyclicResLoan rfl (BC.LftLe.substLifetimesTight σ hb)
         (List.mem_map.mpr ⟨_, hm, rfl⟩) hs'
@@ -5381,8 +5398,8 @@ private theorem SharedSubtypeVTP.substLifetimes {Δ : TyVarCtx} (hD : D.WellForm
       subst hv; subst ht
       simp only [Value.substLifetimes, BC.Value.substLifetimes, ← bindFree_map_rename]
       exact .cyclicResBorrow rfl rfl (BC.LftLe.substLifetimesTight σ hb)
-        (List.mem_map.mpr ⟨_, hm, rfl⟩) (SharedSubtypeGhost.substT σ hf)
-        (SharedSubtypeGhost.substT σ hc)
+        (List.mem_map.mpr ⟨_, hm, rfl⟩) (SharedSubtypeGhostPol.substT σ hf)
+        (SharedSubtypeGhostPol.substT σ hc)
   | activatedResLoan hv ht hd hp hc hi ih =>
       subst hv; subst ht
       simp only [Value.substLifetimes, BC.Value.substLifetimes, ← bindFree_map_rename]
@@ -5451,17 +5468,17 @@ private theorem SharedSubtypeVTP.substLifetimes {Δ : TyVarCtx} (hD : D.WellForm
       simp only [Value.substLifetimes, BC.Value.substLifetimes, ← bindFree_map_rename]
       exact .shrBorrow rfl rfl
         (BC.LftLe.substLifetimesTight σ hle)
-        (SharedSubtypeGhost.substT σ hshared)
+        (SharedSubtypeGhostPol.substT σ hshared)
   | deadShrBorrow hv hτ hle hshared =>
       subst_vars
       simp only [Value.substLifetimes, BC.Value.substLifetimes, ← bindFree_map_rename]
       exact .deadShrBorrow rfl rfl
         (BC.LftLe.substLifetimesTight σ hle)
-        (SharedSubtypeGhost.substT σ hshared)
+        (SharedSubtypeGhostPol.substT σ hshared)
   | mutLoan hv hle hmem hshared =>
       subst_vars
       have hshared' :=
-        SharedSubtypeGhost.substT σ hshared
+        SharedSubtypeGhostPol.substT σ hshared
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename] at hshared'
       simp only [Value.substLifetimes]
       exact .mutLoan rfl
@@ -5471,7 +5488,7 @@ private theorem SharedSubtypeVTP.substLifetimes {Δ : TyVarCtx} (hD : D.WellForm
   | virtualMutLoan hv hle hmem hshared =>
       subst_vars
       have hshared' :=
-        SharedSubtypeGhost.substT σ hshared
+        SharedSubtypeGhostPol.substT σ hshared
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename] at hshared'
       simp only [Value.substLifetimes]
       exact .virtualMutLoan rfl
@@ -5481,7 +5498,7 @@ private theorem SharedSubtypeVTP.substLifetimes {Δ : TyVarCtx} (hD : D.WellForm
   | cyclicMutLoan hv hmem hshared =>
       subst_vars
       have hshared' :=
-        SharedSubtypeGhost.substT σ hshared
+        SharedSubtypeGhostPol.substT σ hshared
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename] at hshared'
       simp only [Value.substLifetimes]
       exact .cyclicMutLoan rfl

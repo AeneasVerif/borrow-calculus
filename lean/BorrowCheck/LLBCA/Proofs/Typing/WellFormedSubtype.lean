@@ -203,16 +203,16 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     subst v
     subst v'
     exact ⟨BC.LftLe.trans (hΓΓ'.lftLe hα) hwf.1,
-      SharedSubtypeMixed.transRule hwf.2.1 (hshared.mono hΓΓ' hg),
+      SharedSubtypeMixed.transRule hwf.2.1 (hshared.transport_pm_le hΓΓ' hO1 hA),
       hwf.2.2.1,
-      hshared.wf_fwd hD hwf.2.2.2⟩
+      hshared.pkill.wf_fwd hD hwf.2.2.2⟩
   case deadShrBorrow =>
     intro Γ Α Λ v v' α β τ₀ τ τ' hv hv' hα hshared hΓΓ' hg hO1 hgh hA Αw hret hwf
     subst v
     subst v'
     exact ⟨BC.LftDead.leDead hwf.1 (hΓΓ'.lftLe hα),
-      hshared.wf_fwd hD hwf.2.1,
-      SharedSubtypeMixed.transRule hwf.2.2.1 (hshared.mono hΓΓ' hg), hwf.2.2.2⟩
+      hshared.pkill.wf_fwd hD hwf.2.1,
+      SharedSubtypeMixed.transRule hwf.2.2.1 (hshared.transport_pm_le hΓΓ' hO1 hA), hwf.2.2.2⟩
   case mutLoan =>
     intro Γ Α Λ v v' vis vis' ℓ α₀ α β τ_f τs τs'
       hv hv' hα hprefix hseq hdead hΓΓ' hg hO1 hgh hA Αw hret hwf

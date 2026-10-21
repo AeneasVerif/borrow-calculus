@@ -488,7 +488,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
       exact .shrLoanRight rfl rfl (ih hw (by wfr_close) (by lcv_close) (by lcv_close) hctx hleaf h₀ hb)
   case adt =>
       pn_circ_intros
-      rename_i he₀ he₁ hd hlenα hlenτ hlfts hargs ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
+      rename_i he₀ he₁ hd hlenα hlenτ hlfts hargs _ ih hw hwT hlS hlT Ξ Γ' G' τ'₀ τ'₁ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
       obtain ⟨τe₀, hout₀, hlen₀, hend₀⟩ :=
@@ -498,7 +498,7 @@ theorem sharedMixed_endTransport {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.T
       subst hout₀
       subst hout₁
       refine .adt rfl rfl hd (by simpa [endLftArgs] using hlenα)
-        (by omega) (fun i hi => ?_) (fun j hj => ?_)
+        (by omega) (fun i hi => ?_) (fun j hj => ?_) (fun _ _ hne => absurd rfl hne)
       · have hlft := hlfts i (by simpa [endLftArgs] using hi)
         simpa only [endLftArgs_eq_map, List.getElem_map] using
           hctx.lftComp hlft

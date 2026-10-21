@@ -2829,10 +2829,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   subst_lft
                   rename_i ℓ α₀ τ₀ α τ_inner
                   exact ⟨.shrBorrow ℓ α₀ τ₀ β τ'_inner,
-                    .shrBorrow rfl rfl hα hshared.pkill,
+                    .shrBorrow rfl rfl hα hshared,
                     (by simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt]),
                     ⟨BC.LftLe.trans hα hwf.1,
-                      SharedSubtypeMixed.transRule hwf.2.1 hshared.pkill,
+                      SharedSubtypeMixed.transRule hwf.2.1 hshared,
                       hwf.2.2.1, (BC.Value.WellFormed.shrBorrow_iff.mp hwfτ'C).1⟩,
                     by
                       simp only [Value.liveTransportWork, bcValueWork,
@@ -2847,10 +2847,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   rename_i hv htype
                   injection htype
                   subst_lft
-                  exact ⟨.deadShrBorrow β _ τ'_inner, .deadShrBorrow rfl rfl hα hshared.pkill,
+                  exact ⟨.deadShrBorrow β _ τ'_inner, .deadShrBorrow rfl rfl hα hshared,
                     (by simp only [Value.toBC,
                         BC.LftVar.monadLift_eq_ofOpt]), hwf.subtype hD (Subtype.deadShrBorrow
-                            (Λ := Λ) rfl rfl hα hshared.pkill),
+                            (Λ := Λ) rfl rfl hα hshared),
                     by
                       simp only [Value.liveTransportWork, bcValueWork,
                         BC.Value.shrBorrow.sizeOf_spec, BC.LftVar.monadLift_eq_ofOpt]
