@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FreshBelow
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.GhostGrow
 
 @[expose] public section
 
@@ -229,6 +230,32 @@ theorem Env.GhostSimInvariant.toSim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (hgf : Γ.GhostsFrozen) : Env.SimInvariant D Δ Γ held Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, hgf⟩
 
+/-- Promoting the fresh lifetime `γ` of `Γ.freshBelow γ` to a ghost grows the ghosts: `γ` is a
+    lifetime of `Γ.freshBelow γ`, and no frozen lifetime is below it (only `γ` is). -/
+theorem LftCtx.freshBelow_ghostGrow {Γ : LftCtx} {γ : Lifetime} (hfresh : Γ.fresh γ) :
+    (Γ.freshBelow γ).GhostGrow (Γ.freshBelowGhost γ) where
+  bc := rfl
+  anchors := rfl
+  sub := Finset.subset_union_left
+  newLft := by
+    intro g hg hgΓ
+    have hgγ : g = γ := by
+      rcases Finset.mem_union.mp hg with h | h
+      · exact absurd h hgΓ
+      · exact Finset.mem_singleton.mp h
+    subst hgγ
+    exact (BC.LftCtx.mem_lifetimes_iff_live _).mpr (Finset.mem_insert_self _ _)
+  newFrozen := by
+    intro g hg hgΓ r hr hle
+    have hgγ : g = γ := by
+      rcases Finset.mem_union.mp hg with h | h
+      · exact absurd h hgΓ
+      · exact Finset.mem_singleton.mp h
+    subst hgγ
+    rcases BC.LftLe.freshBelow_to_fresh hfresh.1 hle rfl with h | h
+    · exact hfresh.2.1 (Option.some.inj h ▸ hr)
+    · exact BC.LftDead.not_live h ((Γ.freshBelow g).toLftCtx.frozenLive hr)
+
 /-- **Promoting the fresh lifetime to a ghost** (B18, WP1): the invariant at
     `Γ.freshBelow γ` (where `γ` is live but not a ghost, as established by
     `reorganization_freshBelow_sim`) gives the in-step invariant at `Γ.freshBelowGhost γ`, which
@@ -237,22 +264,8 @@ theorem Env.SimInvariant.promoteGhost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     {γ : Lifetime} {held : List Value} {Ω : Env} (hfresh : Γ.fresh γ)
     (hgf : Γ.GhostsFrozen) (h : Env.SimInvariant D Δ (Γ.freshBelow γ) held Ω) :
     Env.GhostSimInvariant D Δ (Γ.freshBelowGhost γ) held Ω := by
-  refine ⟨?_, h.closedCycles, h.borrowDepAcyclic,
+  exact ⟨h.core.grow (LftCtx.freshBelow_ghostGrow hfresh), h.closedCycles, h.borrowDepAcyclic,
     LftCtx.freshBelowGhost_returnedGhostMin hfresh hgf⟩
-  /- PN-TODO(B18-WP1-ghost): the core invariant (`Env.WellFormedAndLive`,
-     `Env.AnonDroppable`; `Env.OuterFramesFrozen` only reads the unchanged frozen set) under the
-     growth of the ghost set from `Γ.ghosts` to `Γ.ghosts ∪ {γ}` with the same BC context
-     `Γ.freshBelow γ`. The mixed judgements `⊢_G` of the invariant are read at `G = ghosts`;
-     `Env.WellFormedAndLive.mono` (Sim/Reorg/Substitution.lean) only allows equal ghost sets
-     (its `TransSub` asks `G' ⊆ G`). Needed: the transport of `HasTypeGhostPol`/
-     `SubtypeGhostPol` (both polarities) from `G` to `G ∪ {γ}` for values not mentioning `γ`,
-     where `γ` is a fresh lifetime below every live lifetime: for `G ≠ ∅`,
-     `kill(Γ.freshBelow γ, G) = kill(Γ.freshBelow γ, G ∪ {γ})` (killing any `g ∈ G` kills its
-     predecessor `γ`), and for `G = ∅`, `kill(Γ.freshBelow γ, {γ}) = Γ` (`killSet_freshBelow`)
-     while the values only mention lifetimes of `Γ`. `Ghost/MixedFresh.lean` has the `∘`-polarity
-     cases (`SubtypeMixed.freshBelow`, into a larger ghost set); the `±` cases (links, `Safe-*`
-     protections) are missing. -/
-  sorry
 
 
 /-! ### `freeze_ptr` (RC-11b): the body context of a pointer call -/

@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FreshBelow
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FreshBelowGhost
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceArguments
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndGhost
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.ReorgFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrReduction
 public import BorrowCheck.BC.Proofs.ToShared
@@ -475,6 +476,7 @@ theorem reorganization_endGhost_frameTransport
     {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen) (hfresh : Γ.fresh γ) (hgf : Γ.GhostsFrozen)
     (hinv : Env.SimInvariant D Δ (Γ.freshBelowGhost γ).freezePtr [] Ω)
+    (hof : Env.OuterFramesFrozen Γ Ω)
     (hendable : Env.EndableOrNoHard D Δ Γ Ω)
     (hend : BC.Env.EndLifetimes D Γ.toLftCtx Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
@@ -484,20 +486,18 @@ theorem reorganization_endGhost_frameTransport
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames := by
-  /- PN-TODO(B18-WP5-end): the ending pipeline (`reorganization_endLifetimes_frameTransport_of`)
-     runs in the actual context `Γ₀` (where `γ` is not frozen, hence endable), while the
-     invariant is only known in `freeze_ptr(Γ₀)`, which has the same live lifetimes,
-     constraints and ghosts but more frozen lifetimes and anchors. Needed: (1) a variant of the
-     pipeline whose invariant is read in `freeze_ptr(Γ₀)` and transported, at the end, to
-     `kill(Γ₀, {γ}) = Γ` (`LftCtx.endLifetimes_freshBelowGhost`): the links protected by an
-     anchor of `freeze_ptr(Γ₀)` that is not an anchor of `Γ` must become `-Neg-Local` once `γ`
-     is dead — RC-11b argument (iii), which holds when `γ` is the only ghost read by the link
-     (`kill(Γ, ∅) = Γ`); in a nested pointer call (`Γ.ghosts ≠ ∅`), argument (iv): a leaf that
-     needs an enclosing ghost dead and is anchored only at a lifetime frozen by the call must
-     not reach the caller; (2) the ghost-shrinking entry of the pipeline (`Initialize.lean`
-     keeps every ghost, `Env.WellFormed.mono` with equal ghost sets; here `γ ∈ ghosts` is
-     ended). `ghosts_frozen(Γ)` (`hgf`) restores `Env.SimInvariant` at `Γ`. -/
-  sorry
+  -- the pipeline from the reorganization invariant built in `freeze_ptr(Γ₀)` (`EndGhost.lean`;
+  -- the RC-11b transport of the well-formedness is `Env.WellFormed.endGhost_ofFreezePtr`)
+  have hctx : (Γ.freshBelowGhost γ).killSet {γ} = Γ := LftCtx.endLifetimes_freshBelowGhost hfresh.1
+  have hgfk : ((Γ.freshBelowGhost γ).killSet {γ}).GhostsFrozen := by
+    rw [hctx]
+    exact hgf
+  obtain ⟨Ω', hre, hsi, hto, hv, hft⟩ :=
+    reorganization_endLifetimes_frameTransport_ofReorg (Γ := Γ.freshBelowGhost γ) hf
+      (Env.ReorgInvariant.ofFreezePtr hfresh hgf hinv hof hendable hend) hinv.closedCycles hgfk
+      hvars
+  rw [LftCtx.endLifetimes_freshBelowGhost hfresh.1] at hre hsi
+  exact ⟨Ω', hre, hsi, hto, hv, hft⟩
 
 /-- **The reorganization after `Eval-CallPtr`** (B18, WP5): end the ghost `γ`, then widen the
     written output to the visible output type at `Γ`. The widening is given on the BC image, in
@@ -514,6 +514,7 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ�
     (hwiden : BC.EnvSubtype D Δ.toBC Γ (Ω''.toBCWithSymbols ν') Ω')
     (hvalid : BC.Env.AllValidLifetimes Γ Ω')
     (hv : ∀ q ∈ Ω''.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
+    (hof : Env.OuterFramesFrozen Γ Ω'')
     (hL1 : Env.EndableOrNoHard D Δ Γ Ω'') :
     ∃ Ω_fin, Reorg D Δ (Γ.freshBelowGhost γ) Ω'' Γ Ω_fin ∧ Env.SimInvariant D Δ Γ [] Ω_fin ∧
       (∃ η : Equiv.Perm SymbolId, (∀ s ∈ S, η s = ν' s) ∧ Ω_fin.toBCWithSymbols η = Ω') ∧
@@ -537,7 +538,7 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ�
       (by simpa only [Env.toBCWithSymbols_id, Env.consAnonList_nil] using
         image_bindings_lcv hi.core.wellFormedAndLive id)
   obtain ⟨Ω_e, hre, hie, htoe, hve, hfe⟩ :=
-    reorganization_endGhost_frameTransport hf hfresh hgf hi hL1 hend hv
+    reorganization_endGhost_frameTransport hf hfresh hgf hi hof hL1 hend hv
   have hsubΓ : BC.EnvSubtype D Δ.toBC Γ Ω_e.toBC (Ω'.substSymbols η.symm) := by
     rw [htoe]
     refine envSubtype_endLifetimes hD (BC.EndCtx.refl _) ?_ ?_ hwiden₀ hend ?_
@@ -568,14 +569,8 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ�
 theorem EvalOp.promoteGhost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {γ : Lifetime}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value} (hfresh : Γ.fresh γ)
     (h : EvalOp D Δ (Γ.freshBelow γ) Ω op v Ω') :
-    EvalOp D Δ (Γ.freshBelowGhost γ) Ω op v Ω' := by
-  /- PN-TODO(B18-WP1-ghost): `EvalOp` reads the ghosts only through `Copy`: `Copy-SharedBorrow`
-     (`SharedSubtypeGhost`, at `∘`, where a larger ghost set is admissible:
-     `SharedSubtypeMixed.leExcept_subset`, Ghost/MixedFresh.lean) and `Copy-FnPtr` (`Pin`, read
-     at `+Γ` with the ghosts as re-instantiation targets of the dead lifetimes), which needs the
-     ghost growth `G ↦ G ∪ {γ}` of `SharedSubtypeGhostPol` at a positive polarity, as in
-     `Env.SimInvariant.promoteGhost`. -/
-  sorry
+    EvalOp D Δ (Γ.freshBelowGhost γ) Ω op v Ω' :=
+  h.grow (LftCtx.freshBelow_ghostGrow hfresh)
 
 /-- **Mixed retargeting of the current frame** (B18, WP4): the analogue of
     `Env.exists_retargeted_subtype_withCurFrame` in which every binding of the current frame is
@@ -594,18 +589,28 @@ theorem Env.exists_retargeted_subtypeGhost_withCurFrame {D : BC.DeclCtx} {Δ : T
       EnvSubtype D Δ Γ Ω (Ω.withCurFrame out) ∧
       Env.SimInvariant D Δ Γ [] (Ω.withCurFrame out) ∧
       (Ω.withCurFrame out).toBC = Ω_r' := by
-  /- PN-TODO(B18-WP4): the mixed analogue of the retargeting machinery
-     (`Env.exists_retargeted_withCurFrame`, `retargetBindingsAux`, `RetargetedBindings`,
-     Sim/Reorg/Subtype.lean, RetargetLinks.lean): it builds the LLBCα environment subtyping
-     (`Reorg-Subtype`) and the invariant from BC subtypings in `Γ`; here the subtypings are
-     mixed. At a function-pointer comparison holding only in `kill(Γ, ghosts)`, the retargeted
-     value must be re-pinned (`Subtype-FnPtr` against the signature, pins read at
-     `ghosts(Γ)`, PS-1 `reinst_val`), and each link created by the `±Γ` premises (promises of
-     `Subtype-MutableBorrow`/`-ReservedLoan`, futures of `-ReservedBorrow`) whose comparison holds
-     only with a ghost dead is a `-FnPtr-Neg-Kill` leaf whose output is protected by
-     `Safe-Anchor` at a live lifetime, an anchor by `hanch` (RC-11b; agent A,
-     `Tests/RC11bEntry.lean`, `rc11b_entry_safe`). -/
-  sorry
+  -- the retargeting machinery consumes links read at `±Γ` (`BC.Subtype.retargetValue`); the
+  -- BC case lifts BC subtypings by P-mono, here the mixed typings must be lifted
+  have hlink : List.Forall₂ (fun p p' : String × BC.Value =>
+      p.1 = p'.1 ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p.2 p'.2) Ω.toBC.bindings Ω_r'.bindings := by
+    /- PN-TODO(B18-WP4): the lift of the mixed typings `⊢_ghost` (`∘`, function-pointer
+       comparisons in `kill(Γ, ghosts)`) to links read at `±Γ`, in a context whose live
+       lifetimes are all anchors (`hanch`, RC-11b). `∘` and `±` derivations differ only at:
+       (1) the function-pointer leaves: `SubtypeMixed-FnPtr` (BC in `kill(Γ, G)`) becomes
+       `-FnPtr-Pos` where the comparison holds in `Γ`, and otherwise `-FnPtr-Link` +
+       `-FnPtr-Neg-Kill`, which needs `pure_type` of the right-hand side and
+       `protected_{Γ,G}`: a live output occurrence live in `kill(Γ, G)` is anchored at itself
+       (`Safe-Anchor`, empty path, every live lifetime an anchor); an occurrence killed by `G`
+       (e.g. the ghost `γ` of a collapsed type argument) must instead be compared under
+       `-FnPtr-Pos` (agent A, `Tests/RC11bEntry.lean`, `rc11b_entry_safe`); a per-leaf choice,
+       as in `SubtypeMixed.of_bc_le_any` (`Ghost/MixedMonoPos.lean`);
+       (2) `SubtypeMixed-Adt`/`ForgettableMixed-Adt` at `ε ≠ ∘` (RC-15/RC-16): the guarded type
+       arguments are also compared (forgotten) by BC in `Γ`, not only in `kill(Γ, G)`.
+       The rest of the mixed retargeting is `Env.exists_retargeted_link_subtype_withCurFrame`
+       (Sim/Reorg/Subtype.lean). -/
+    sorry
+  obtain ⟨out, -, hs, hi, hb⟩ := Env.exists_retargeted_link_subtype_withCurFrame hinv hlink hall hD
+  exact ⟨out, hs, hi, hb⟩
 
 /-- The arguments of a pointer call, typed in `⊢_ghost` of the caller's context `Γ`, give the
     mixed environment subtyping of the entry frame into the declared environment, read in
@@ -680,8 +685,7 @@ theorem callPtr_declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
     satisfying the simulation invariant read in the body context `freeze_ptr(Γ₀)` (RC-11b),
     whose BC image widens to the BC result `Ω'` in `kill(Γ₀, {γ}) = Γ`. The analogue of
     `call_frozen_induction_step`, with `freeze_ptr(Γ₀)` as the caller context of the callee
-    simulation; the open obligations are the ghost promotion of the evaluations and of the
-    invariant (PN-TODO(B18-WP1-ghost)), the mixed retargeting of the entry
+    simulation; the open obligations are the mixed retargeting of the entry
     (`Env.exists_retargeted_subtypeGhost_withCurFrame`, PN-TODO(B18-WP4)) and the endability of
     the result (PN-TODO(B18-S4)). -/
 theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {n' : Nat}
@@ -1287,7 +1291,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
               | state r Γ' Ω'' => simp [Outcome.isAbort, Outcome.isOutOfFuel] at hstop
           · obtain ⟨Ω_fin, hpost, hifin, ⟨η, hηagree, himgfin⟩, hframefin, hvarsfin⟩ :=
               callPtr_return protectedSymbols hinj' hfresh hi.ghostsFrozen hf hiG₆ hwiden hvalΩ'
-                hvars₆ hL1
+                hvars₆ (Env.OuterFramesFrozen.of_outFrames_transport hframe₆ hi.core.outerFrozen)
+                hL1
             have hmemOut : BC.Outcome.state .unit Γ (Ω_fin.toBCWithSymbols η) ∈ Out := by
               rw [hOut, himgfin]
               exact Set.mem_insert_of_mem _ (Set.mem_singleton _)
