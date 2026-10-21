@@ -447,12 +447,15 @@ attribute [docRule "FnPtr"] PureType.fnPtr
 
 /-- `guarded_tyvar(𝒟, b, τ, a)` (`doc/Proofs/llbca.typ`, *Definition (guarded type
     parameters)*, `fig-llbca-tyguarded`, RC-15): the type variable `a` occurs in the declared
-    type `τ` below a function-pointer type, directly or in a type argument that the declaration
-    of an ADT places below one (`GuardedTyVar-Adt-Guarded`); `b` records that the position is
-    already below one. Every position substituted by `Value.substDecl` is read (constructor type
+    type `τ` below a function-pointer type or in a give-back position (the promise and current
+    type of a mutable borrow, the promise and future of a reserved borrow, the promise and
+    current type of a reserved loan; RC-17), directly or in a type argument that the declaration
+    of an ADT places at such a position (`GuardedTyVar-Adt-Guarded`); `b` records that the
+    position is already one. Every position substituted by `Value.substDecl` is read (constructor type
     arguments, bottoms and conditional types included). The premise
     `j < T_d.typeVars.length` of `GuardedTyVar-Adt-Guarded` is a Lean-only indexing artefact. -/
-@[rules "Type variables of a declared type below a function-pointer type", "GuardedTyVar",
+@[rules "Type variables of a declared type below a function-pointer type or a give-back",
+  "GuardedTyVar",
   typst "ptyguarded" [true, true, true, true]]
 inductive GuardedTyVar : BC.DeclCtx → Bool → BC.Value → String → Prop where
   | var : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {a : String},
@@ -472,12 +475,12 @@ inductive GuardedTyVar : BC.DeclCtx → Bool → BC.Value → String → Prop wh
   | mutBorrowPromise : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ : Option BC.LftVar}
       {τ_p τ_c : BC.Value} {a : String},
       v = .mutBorrow κ τ_p τ_c →
-      GuardedTyVar D b τ_p a →
+      GuardedTyVar D true τ_p a →
       GuardedTyVar D b v a
   | mutBorrowCurrent : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ : Option BC.LftVar}
       {τ_p τ_c : BC.Value} {a : String},
       v = .mutBorrow κ τ_p τ_c →
-      GuardedTyVar D b τ_c a →
+      GuardedTyVar D true τ_c a →
       GuardedTyVar D b v a
   | shrBorrow : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ : Option BC.LftVar}
       {τ : BC.Value} {a : String},
@@ -497,22 +500,22 @@ inductive GuardedTyVar : BC.DeclCtx → Bool → BC.Value → String → Prop wh
   | resBorrowPromise : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ κ' : Option BC.LftVar}
       {τ_p τ_f : BC.Value} {a : String},
       v = .resBorrow κ τ_p κ' τ_f →
-      GuardedTyVar D b τ_p a →
+      GuardedTyVar D true τ_p a →
       GuardedTyVar D b v a
   | resBorrowFuture : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ κ' : Option BC.LftVar}
       {τ_p τ_f : BC.Value} {a : String},
       v = .resBorrow κ τ_p κ' τ_f →
-      GuardedTyVar D b τ_f a →
+      GuardedTyVar D true τ_f a →
       GuardedTyVar D b v a
   | resLoanPromise : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ κ' : Option BC.LftVar}
       {τ_p τ_c τ_f : BC.Value} {a : String},
       v = .resLoan κ τ_p τ_c κ' τ_f →
-      GuardedTyVar D b τ_p a →
+      GuardedTyVar D true τ_p a →
       GuardedTyVar D b v a
   | resLoanCurrent : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ κ' : Option BC.LftVar}
       {τ_p τ_c τ_f : BC.Value} {a : String},
       v = .resLoan κ τ_p τ_c κ' τ_f →
-      GuardedTyVar D b τ_c a →
+      GuardedTyVar D true τ_c a →
       GuardedTyVar D b v a
   | resLoanFuture : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ κ' : Option BC.LftVar}
       {τ_p τ_c τ_f : BC.Value} {a : String},
@@ -601,7 +604,8 @@ attribute [docRule "FnPtr-Out"] GuardedTyVar.fnPtrOut
 /-- `guarded(𝒟, T_d, j) ::= ∃ C ∈ T_d.constructors, φ ∈ C.fields.
     guarded_tyvar(𝒟, false, φ, T_d.typeVars[j].name)` (`doc/Proofs/llbca.typ`, *Definition
     (guarded type parameters)*, RC-15): the `j`-th type parameter of `T_d` occurs below a
-    function-pointer type in a field of one of its constructors. The premise
+    function-pointer type or in a give-back position (RC-17) in a field of one of its
+    constructors. The premise
     `j < T_d.typeVars.length` is a Lean-only indexing artefact. At the polarities other than
     `∘`, `SubtypeMixed-Adt` also compares the type arguments at these positions in `Γ`. -/
 @[typst "ptyparamguarded" [true, true, true] false]

@@ -5607,12 +5607,12 @@
     ) $,
     $ #nrule(
       name: [GuardedTyVar-MutableBorrow-Promise],
-      $#ptyguarded($D$, $b$, $tau_(p)$, $a$)$,
+      $#ptyguarded($D$, $#lltrue$, $tau_(p)$, $a$)$,
       $#ptyguarded($D$, $b$, $#tmutb($kappa^?$, $tau_(p)$, $tau_(c)$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-MutableBorrow-Current],
-      $#ptyguarded($D$, $b$, $tau_(c)$, $a$)$,
+      $#ptyguarded($D$, $#lltrue$, $tau_(c)$, $a$)$,
       $#ptyguarded($D$, $b$, $#tmutb($kappa^?$, $tau_(p)$, $tau_(c)$)$, $a$)$,
     ) $,
     $ #nrule(
@@ -5632,22 +5632,22 @@
     ) $,
     $ #nrule(
       name: [GuardedTyVar-ReservedBorrow-Promise],
-      $#ptyguarded($D$, $b$, $tau_(p)$, $a$)$,
+      $#ptyguarded($D$, $#lltrue$, $tau_(p)$, $a$)$,
       $#ptyguarded($D$, $b$, $#tresb($kappa^?$, $tau_(p)$, $kappa'^?$, $tau_(f)$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-ReservedBorrow-Future],
-      $#ptyguarded($D$, $b$, $tau_(f)$, $a$)$,
+      $#ptyguarded($D$, $#lltrue$, $tau_(f)$, $a$)$,
       $#ptyguarded($D$, $b$, $#tresb($kappa^?$, $tau_(p)$, $kappa'^?$, $tau_(f)$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-ReservedLoan-Promise],
-      $#ptyguarded($D$, $b$, $tau_(p)$, $a$)$,
+      $#ptyguarded($D$, $#lltrue$, $tau_(p)$, $a$)$,
       $#ptyguarded($D$, $b$, $#tresl($kappa^?$, $tau_(p)$, $tau_(c)$, $kappa'^?$, $tau_(f)$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-ReservedLoan-Current],
-      $#ptyguarded($D$, $b$, $tau_(c)$, $a$)$,
+      $#ptyguarded($D$, $#lltrue$, $tau_(c)$, $a$)$,
       $#ptyguarded($D$, $b$, $#tresl($kappa^?$, $tau_(p)$, $tau_(c)$, $kappa'^?$, $tau_(f)$)$, $a$)$,
     ) $,
     $ #nrule(
@@ -5702,7 +5702,7 @@
     ) $,
   )
 ],
-  caption: [Type variables of a declared type below a function-pointer type],
+  caption: [Type variables of a declared type below a function-pointer type or a give-back],
 )
 
 #v(2em)
