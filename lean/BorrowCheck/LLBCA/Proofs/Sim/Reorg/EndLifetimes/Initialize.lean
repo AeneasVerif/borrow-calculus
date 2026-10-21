@@ -124,7 +124,7 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1, hf.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1⟩
   · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
-    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono hΓΓ' hg hO1 hgh⟩
+    exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, hsub.mono h.declsWf hΓΓ' hg hO1 hgh⟩
 /-- Entry into the lifetime-ending phase, given the relaxed endability of the
     named bindings directly (`Env.EndableOrNoHard`). -/
 theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}

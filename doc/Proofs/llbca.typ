@@ -561,7 +561,24 @@ behaves as $emptyset$, and #box[EndValue-FnPtr] merges distinct dead lifetimes o
 arguments into $emptyset$, whose occurrences must then be re-instantiated independently. As in
 the clause FnPtr of $#box[#raw("wf_value")]$, $#ov($tau'_j$)'$ is $#ov($tau'_j$)$ in which the
 dead lifetimes are ended (outside the layout annotations) when $#kw("allowDead")$ holds, and the
-callability is checked at the lifetime arguments ended likewise.
+callability is checked at the lifetime arguments ended likewise. Finally (RC-21), the pin carries
+the forget clause of the $gamma$-clause of the clause FnPtr of $#box[#raw("wf_value")]$ at its own
+signature instance: for every lifetime $gamma$ fresh for $Gamma$, every type argument $tau_j$
+for which $f$ has the forget clause is well formed and has its collapse $tau'_j = #pcollapse($Gamma'$, $gamma$, $tau_j$)$ forgettable in $Gamma'_gamma$, where
+$Gamma'$ extends $Gamma$ by the constraints $C_kappa$ of the re-instantiated signature, opened at
+fresh $#ov($beta'$)$, also fresh for $tau_j$ (the clause FnPtr reads them in the constraints
+$C_0$ of $tau_("fn",0)$ instead). The collapse ends the dead lifetimes of $tau_j$, so the clause
+does not depend on $#kw("allowDead")$. A pointer call instantiates the lifetime parameters of $f$ by the instance
+$#ov($kappa^?$)$ of the pin of the current view opened at the call lifetimes, which satisfies
+the constraints of $f$ (#box[Eval-CallPtr]), hence $#topen($#ov($alpha$)$, $C_kappa$)$; this is
+the hypothesis under which the clause gives the forget clause of _Eval-Call_ for the collapsed
+type arguments. The instance being kept by the links and by every transport of a pin, the clause
+holds for every view of the pointer, whereas the constraints of a view (or of
+$tau_("fn",0)$) need not entail those of the instance a call uses: a view
+`for<1> fn(&⟨0,0⟩ u32, &⟨0,0⟩ u32)` of `f2<'a, 'b, T: forget>(&'a u32, &'b u32) where 'b ≤ 'a`,
+created at $[rho_1, rho_2]$ with `T = &ρ₀ mut (&ρ₂ u32 | &ρ₁ u32)`, may be pinned at
+$kappa = [beta, beta]$ only if `T` is forgettable without $rho_2 <= rho_1$, which a call at
+that instance needs.
 The pin is read at $plus.minus Gamma_b$ (RC-19), as the links: a link from a pinned view
 then gives a pin of its target by #box[SharedSubtypeMixed-Trans], whereas a pin at $+Gamma_b$ is
 not preserved by the links. For instance, let `f` return a pointer of type `for<c> fn(&c u32)`
@@ -590,7 +607,20 @@ $
       $#tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#ov($kappa^?$)$, $#ov($tau'_j$)$)$, $tau$, p: $plus.minus Gamma_b$) \
   & quad and #Cl($Gamma$, $#tfnsig($cal(D)$, $f$, $#ov($beta$)$,
       $(#kw("if") AD #kw("then") #pendc($Gamma$, $#ov($kappa^?$)$) #kw("else") #ov($kappa^?$))$,
-      $#ov($tau'_j$)'$)$)
+      $#ov($tau'_j$)'$)$) \
+  & quad and (forall gamma. thin #pfresh($Gamma$, $gamma$) arrow.r.double
+      forall j, tau_j. thin #ov($tau_j$)\[j\] = tau_j arrow.r.double
+      #dat($f_d$, "forget", $j$) arrow.r.double \
+  & quad quad exists C_kappa, #ov($tau^s_k$), tau^s_o, #ov($beta'$). thin
+      #tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#ov($kappa^?$)$, $#ov($tau'_j$)$)
+        = #tfnptr($n$, $C_kappa$, $#ov($tau^s_k$)$, $tau^s_o$) and \
+  & quad quad quad #kw("let") Gamma' = #lextend($Gamma$, $#ov($beta'$)$, $#topen($#ov($beta'$)$, $C_kappa$)$)
+      #kw("and") tau'_j = #pcollapse($Gamma'$, $gamma$, $tau_j$) #kw("in") \
+  & quad quad quad quad #pwellformed($cal(D)$, $#tobc($Delta$)$, $tau_j$)
+      and #pfreshv($n$, $#ov($beta'$)$, $#plfts($Gamma$) union {gamma}
+        union #plfts($#tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#ov($kappa^?$)$, $#ov($tau'_j$)$)$)
+        union #plfts($tau_j$)$) \
+  & quad quad quad quad and #jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma'_gamma$, $emptyset$, $#llfalse$, $tau'_j$))
 $
 ]
 
