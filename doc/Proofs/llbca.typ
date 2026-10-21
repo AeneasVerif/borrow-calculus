@@ -564,7 +564,16 @@ behaves as $emptyset$, and #box[EndValue-FnPtr] merges distinct dead lifetimes o
 arguments into $emptyset$, whose occurrences must then be re-instantiated independently. As in
 the clause FnPtr of $#box[#raw("wf_value")]$, $#ov($tau'_j$)'$ is $#ov($tau'_j$)$ in which the
 dead lifetimes are ended (outside the layout annotations) when $#kw("allowDead")$ holds, and the
-callability is checked at the lifetime arguments ended likewise.
+callability is checked at the lifetime arguments ended likewise. Finally (RC-21), the pin
+carries the forget clause of the $gamma$-clause of the clause FnPtr at its own signature instance:
+for every $gamma$ fresh for $Gamma$, every type argument $tau_j$ for which $f$ has the forget clause
+is well formed and its collapse $tau^gamma_j$ in the extension $Gamma'$ of $Gamma$ by the
+constraints $C_kappa$ of the re-instantiated signature (opened at $#ov($beta'$)$ fresh, also for
+$tau_j$) is forgettable in $Gamma'_gamma$. A pointer call opens the instance of the pin of the
+current view at the call lifetimes, which satisfy the constraints of $f$
+(#box[Eval-CallPtr]), hence $#topen($#ov($alpha$)$, $C_kappa$)$, under which the clause gives the
+forget clause of _Eval-Call_ for the collapsed type arguments; the instance is kept by the links
+and transported by the other pin transports.
 The pin is read at $plus.minus Gamma_b$ (RC-19), as the links: a link from a pinned view
 then gives a pin of its target by #box[SharedSubtypeMixed-Trans], whereas a pin at $+Gamma_b$ is
 not preserved by the links (_Remark (pins at $plus.minus Gamma_b$)_ below).
@@ -587,7 +596,20 @@ $
       $#tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#ov($kappa^?$)$, $#ov($tau'_j$)$)$, $tau$, p: $plus.minus Gamma_b$) \
   & quad and #Cl($Gamma$, $#tfnsig($cal(D)$, $f$, $#ov($beta$)$,
       $(#kw("if") AD #kw("then") #pendc($Gamma$, $#ov($kappa^?$)$) #kw("else") #ov($kappa^?$))$,
-      $#ov($tau'_j$)'$)$)
+      $#ov($tau'_j$)'$)$) \
+  & quad and (forall gamma. thin #pfresh($Gamma$, $gamma$) arrow.r.double
+      forall j, tau_j. thin #ov($tau_j$)\[j\] = tau_j arrow.r.double
+      #dat($f_d$, "forget", $j$) arrow.r.double \
+  & quad quad exists C_kappa, #ov($tau^s_k$), tau^s_o, #ov($beta'$). thin
+      #tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#ov($kappa^?$)$, $#ov($tau'_j$)$)
+        = #tfnptr($n$, $C_kappa$, $#ov($tau^s_k$)$, $tau^s_o$) and \
+  & quad quad quad #kw("let") Gamma' = #lextend($Gamma$, $#ov($beta'$)$, $#topen($#ov($beta'$)$, $C_kappa$)$)
+      #kw("and") tau^gamma_j = #pcollapse($Gamma'$, $gamma$, $tau_j$) #kw("in") \
+  & quad quad quad quad #pwellformed($cal(D)$, $#tobc($Delta$)$, $tau_j$)
+      and #pfreshv($n$, $#ov($beta'$)$, $#plfts($Gamma$) union {gamma}
+        union #plfts($#tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#ov($kappa^?$)$, $#ov($tau'_j$)$)$)
+        union #plfts($tau_j$)$) \
+  & quad quad quad quad and #jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma'_gamma$, $emptyset$, $#llfalse$, $tau^gamma_j$))
 $
 ]
 

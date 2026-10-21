@@ -33,7 +33,7 @@ private theorem adtArgs_toShape {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lif
     carries a view of the payload `f` below `β`. The split avoids needing `β` to
     be dead in `Γ.kill β`, which fails for a bound `β` (reachable in BC through
     `Lft-Dead-Le`). -/
-private theorem SharedSubtypeVTP.loanView {Δ : TyVarCtx} {Γ_b Γ : LftCtx}
+private theorem SharedSubtypeVTP.loanView (hD : D.WellFormed) {Δ : TyVarCtx} {Γ_b Γ : LftCtx}
     {v : Value} {τ : BC.Value} (h : SharedSubtypeVTP Γ_b D Δ Γ v τ) :
     ∀ {β : Option Lifetime} {f}, τ = .mutLoan β f →
       (∀ {τ'}, SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) (.mutLoan β f) τ' →
@@ -75,7 +75,7 @@ private theorem SharedSubtypeVTP.loanView {Δ : TyVarCtx} {Γ_b Γ : LftCtx}
       injection he with hβ hf
       rw [BC.LftVar.monadLift_inj] at hβ
       subst hβ hf
-      exact .inr (.fakeMutLoanSkip hv (SharedSubtypeVTP.kill _ hi))
+      exact .inr (.fakeMutLoanSkip hv (SharedSubtypeVTP.kill hD _ hi))
   | virtualMutLoanSkip hv hi ih =>
       intro β f he
       rcases ih he with hl | hr
@@ -635,7 +635,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
             have hctx := BC.Ctx.Le.kill_self Γ α
             exact .mutLoanRight rfl
               (ihInner rfl (BC.Ctx.Le.kill hΓ _) (killCtx_le hK _)
-                ((LftCtx.ghosts_kill_sub _ _).trans hG) (h.kill α))
+                ((LftCtx.ghosts_kill_sub _ _).trans hG) (h.kill hD α))
         | shrLoanRight hsource htarget hinner ihInner =>
             subst hε
             intro Γ hΓ hK hG h
@@ -714,12 +714,12 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
                 rw [BC.Value.WellFormedL.resLoan_iff] at hwt
                 refine .resLoanDeadRight rfl (hd.leDead ha) hwt.1
                   (hwt.1.symm.trans hwt.2.1) ?_
-                rcases hi.loanView rfl with hl | hr
+                rcases hi.loanView hD rfl with hl | hr
                 · exact hl (.mutLoan rfl rfl hb hf)
                 · exact .mutLoanRight rfl (ihF (by trivial) (hΓ.trans (BC.Ctx.Le.kill_self Γ β'))
                     (hK.trans (LftCtx.killGhosts_le_kill Γ β'))
                     ((LftCtx.ghosts_kill_sub _ _).trans hG)
-                    (hr.mono_read
+                    (hr.mono_read hD
                       (by rw [LftCtx.toLftCtx_kill, LftCtx.toLftCtx_kill]; exact BC.Ctx.Le.kill_le hb)
                       (LftCtx.killGhosts_kill_le_of_lftLe hb)
                       (LftCtx.ghosts_kill_of_le (LftCtx.ghosts_kill_sub _ _)
@@ -1280,7 +1280,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
                   (ihCurrent (by trivial) (BC.Ctx.Le.trans hΓ (BC.Ctx.Le.kill_self Γ β))
                     (hK.trans (LftCtx.killGhosts_le_kill Γ β))
                     ((LftCtx.ghosts_kill_sub _ _).trans hG)
-                    (hinner.mono_read hctx (LftCtx.killGhosts_kill_le_of_lftLe hα)
+                    (hinner.mono_read hD hctx (LftCtx.killGhosts_kill_le_of_lftLe hα)
                       (LftCtx.ghosts_kill_of_le (LftCtx.ghosts_kill_sub _ _) hctx)))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
@@ -1708,7 +1708,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
                     have hback := BC.Ctx.Le.kill_dead_reverse hdead
                     exact (ihCurrent (by trivial) (hΓ.trans hkill)
                       (hK.trans (LftCtx.killGhosts_le_kill Γ (some α₀)))
-                      ((LftCtx.ghosts_kill_sub _ _).trans hG) hinner).mono_read hback
+                      ((LftCtx.ghosts_kill_sub _ _).trans hG) hinner).mono_read hD hback
                       (LftCtx.kill_dead_killGhosts_le hdead) (LftCtx.ghosts_kill_of_le subset_rfl hback)
             | virtualMutLoanSkip hv hinner =>
                 subst_vars

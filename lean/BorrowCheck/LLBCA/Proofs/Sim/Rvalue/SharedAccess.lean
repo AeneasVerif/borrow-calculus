@@ -870,7 +870,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           injection hv
           subst_free
           have hinnerΓ :=
-            hinner.mono_read (BC.Ctx.Le.kill_dead hdead)
+            hinner.mono_read hwf.declsWf (BC.Ctx.Le.kill_dead hdead)
               ((LftCtx.killGhosts_kill_le _ _).trans
                 (BC.Ctx.Le.kill_dead ((LftCtx.le_killGhosts _).lftDead hdead)))
               (LftCtx.ghosts_kill_of_le subset_rfl (BC.Ctx.Le.kill_dead hdead))

@@ -336,7 +336,7 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
           (Value.collapse Γ.toLftCtx γ τ)) ∧
       (∀ j τ, τs_v[j]? = some τ → f_d.callableClause j = true →
         (Value.collapse Γ.toLftCtx γ τ).Callable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr) ∧
-      BC.Env.AllValidLifetimes Γ Ω' ∧
+      (τ_out.AllValidLifetimes Γ ∧ BC.Env.AllValidLifetimes Γ Ω') ∧
       BC.CallWF D Δ.toBC BC.LftLiveNonempty Γ τ_out := by
   have hD : D.WellFormed := hi.core.wellFormedAndLive.declsWf
   obtain ⟨f_d, hdecl, hlenτ, hpin, hwτfn, hwτs, hsym, hval, hmove, hcall⟩ :=
@@ -394,22 +394,25 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
   · have hτm := List.mem_of_getElem? hj
     exact callPtr_typeArg_collapse_moveable hD (hwτs τ hτm) (hcall τ hτm) (hmove j τ hj hmc)
   · /- PN-TODO(B18-WP2-forget): the forget clause of the collapsed type arguments in
-       `freeze_ptr(Γ₀)`. `Forgettable.collapse_of_gammaClause_at` (`Ghost/CollapseForget.lean`)
-       transports the γ-clause of the well-formedness, which is read in the extension by the
-       constraints `C₀` of the initial view `τ_fn,0`, once `open(α⃗, C₀)` holds in `Γ₀`. The call
-       only provides `open(α⃗, C)` for the constraints `C` of the current view `τ_fn`, and the
-       invariant pins `τ_fn` and `τ_fn,0` independently: nothing relates `C` to `C₀` (see the
-       proposal in reports/pD5-log.md).
-       RC-21 analysis (reports/pD6-log.md): this conclusion is not derivable from the current
-       definitions, whatever the anchor of the clause in the function-pointer well-formedness
-       (`τ_fn,0`, `τ_fn`, or the generic constraints of `f`): every view of a pointer (current
-       view, shared view, copy) is characterized by its pin only, and a pin may choose a
-       signature instance whose constraints carry none of the facts the forget clause of the
-       creation instance relies on (e.g. `f<'a, 'b, T: forget>(x: &'a u32, y: &'b u32) where
-       'b ≤ 'a` created at `[ρ₁, ρ₂]` with `T = &ρ₀ mut (&ρ₂ u32 | &ρ₁ u32)`, re-viewed at
-       `for<1> fn(&⟨0,0⟩ u32, &⟨0,0⟩ u32) where ⟨0,0⟩ ≤ ⟨0,0⟩`, pinned at `κ = [β, β]`).
-       The fix must anchor the clause on the signature instance of each pin (a conjunct of the
-       pin, `doc/Proofs/llbca.typ`, *Definition (pin of a function pointer)*). -/
+       `freeze_ptr(Γ₀)`. RC-21 (reports/pA5-log.md) puts the forget clause on every pin, at the
+       pin's own signature instance: the pin `hpin` of `τ_fn` (read in `Γ.freshBelow γ`) gives,
+       for every fresh `γ'`, the forgettability of `collapse_{Γ',γ'}(τ_j)` in `Γ'_γ'`, where
+       `Γ' = Γ.freshBelow γ ∪ {β⃗', open(β⃗', C_κ)}` and `C_κ` are the constraints of
+       `sig(f)[β⃗, κ⃗, τ⃗'']` (`PinForgetCl`). What remains is
+       `Forgettable.collapse_of_gammaClause(_at)` with `C₀ := C_κ`. Its hypothesis
+       `open(α⃗, C_κ)` holds in `Φ = kill(Γ₀, ghosts(Γ) ∪ {γ})` by F-inst
+       (`SharedSubtype.fnPtr_inst`, the step `hsatSig` of `callPtr_pin_lifetimes`), but it
+       cannot be moved back to the clause's context `Γ.freshBelow γ`: satisfaction transfers
+       from that context to `Φ`, not conversely (nested: a pin lifetime may be a ghost live in
+       `Γ.freshBelow γ` and dead in `Φ`; non-nested: nothing rules out a pin lifetime equal to
+       `γ`). Route: generalise `collapse_of_gammaClause(_at)` (`Ghost/CollapseForget.lean`) to
+       take the satisfaction in `Φ` under `CollapseCtx Θ Φ γ`, i.e. build the renaming
+       morphism of the extension into `Φ` instead of the base context, and map the orderings of
+       `C_κ` through the collapse with `collapse_lftLe_of_killSet`, as `callPtr_pin_lifetimes`
+       does; its "dead in `Γ'` ⇒ dead in `Φ`" step only needs the satisfaction in `Φ`. This
+       covers the nested case without the RC-19 restatement. Then relate the clause's
+       `collapse_{Γ',γ'}(τ_j)` to the `{∅ ↦ γ'}(end_{Γ'}(τ_j))` form of the lemma, and
+       instantiate `Θ = freeze_ptr(Γ₀)`, `Φ = Γ`. -/
     sorry
   · have hτm := List.mem_of_getElem? hj
     exact (callPtr_typeArg_collapse hD hfresh.1 (hwτs τ hτm) (hsym τ hτm) (hval τ hτm)
@@ -430,7 +433,7 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
       have h' := BC.Value.AllValidLifetimes.rename (Γ' := Γ.toLftCtx) (σ := id)
         (fun α hα => (BC.LftLive.addLives_iff.mp hα).elim id (hαlive α)) h
       rwa [BC.Value.substLifetimes_id, ← hτout] at h'
-    exact BC.EnvWrite.allValid hwrite (hchain m le_rfl) hτv
+    exact ⟨hτv, BC.EnvWrite.allValid hwrite (hchain m le_rfl) hτv⟩
 
 private theorem image_bindings_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
@@ -732,7 +735,8 @@ theorem callPtr_declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
     `call_frozen_induction_step`, with `freeze_ptr(Γ₀)` as the caller context of the callee
     simulation; the entry frame is retargeted along the argument typings at `±Γ₁`
     (`callPtr_declared_entry_framed`), whose P-kill gives the typings `⊢_ghost` of `Γ₀` checked
-    by the rule; the open obligation is the endability of the result (PN-TODO(B18-S4)). -/
+    by the rule. The caller's frame is deeply endable in `Γ` (RC-23): the output is anchored by
+    the visible output type `τ'_out`, which is callable (`hτout_end`) and valid in `Γ`. -/
 theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {n' : Nat}
     (hD : D.WellFormed)
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
@@ -794,7 +798,8 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
       BC.Forgettable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr ∅ false
           (Value.collapse Γ.toLftCtx γ τ))
     (hcallC : ∀ j τ, τs_v[j]? = some τ → f_d.callableClause j = true →
-      (Value.collapse Γ.toLftCtx γ τ).Callable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr) :
+      (Value.collapse Γ.toLftCtx γ τ).Callable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr)
+    (hτout_valid : τ_out.AllValidLifetimes Γ) (hτout_end : τ_out.Endable D Δ.toBC Γ) :
     (∃ out, (out.isAbort ∨ out.isOutOfFuel) ∧
       EvalStmt D Δ Γ Ω (n' + 1) (.callPtr p op αs ops) out ∧ Outcome.Sim D Δ Out out) ∨
     (∃ (Ω'₆ : Env) (ν' : SymbolId → SymbolId),
@@ -1225,20 +1230,14 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
             have h := hi.core.wellFormedAndLive.allLive _
               (Env.mem_bindings_of_mem_curFrame hmem)
             simpa only [Env.consAnonList_nil] using h
-          have hnoHard : v_out.NoHardPendingIn Γ := by
-            /- PN-TODO(B18-S4): the written output has no hard head pending in
-               `kill(Γ₀, {γ}) = Γ`. It is valid in `freeze_ptr(Γ₀)`, whose only live lifetime
-               dead in `Γ` is `γ`; its BC view `f_d.output.subst σ` is below the visible output
-               `τ'_out`, callable (all lifetimes live) in `Γ`. A visible borrow of hard lifetime
-               `γ` has a view `α ≤ γ` (in `freeze_ptr(Γ₀)`), dead in `Γ`, below which the live
-               visible lifetime would be dead. Open: the inversion of the BC subtyping towards a
-               callable target (`Subtype → SubtypeDTF` completeness was removed), and the
-               folded-ADT fields, typed only in `freeze_ptr(Γ₀)`; with a declared field type
-               containing a loan (allowed by `WfVariance`), a loan at `γ` nested in a boxed field
-               is consistent with every available fact (see reports/pD9-log.md). -/
-            sorry
+          /- The written output is anchored by the visible output type: `v_out` is read in BC
+             at the instantiated output `out σ`, which is below `τ'_out` in `Γ`; `τ'_out` is
+             callable, hence endable, and valid in `Γ`. -/
+          have hout : v_out.EndableOrNoHardDeep D Δ Γ.toLftCtx :=
+            Value.EndableOrNoHardDeep.of_anchor
+              (Or.inr ⟨τ_out, by rw [htype_out]; exact houtσ, hτout_end, hτout_valid⟩)
           exact @Env.EndableOrNoHard.of_return D Δ Γ.toLftCtx Ω _ Ω_r Ω_dest _ v_out v_dest
-            hcallerValid hargsCaller hframe_r hwrite_dest hnoHard
+            hcallerValid hargsCaller hframe_r hwrite_dest hout
 
 /-- **BC→LLBCα simulation of `Eval-CallPtr`** (B18, WP6): the pre-call reorganization
     `Reorg-FreshGhost` + `Reorg-AddConstraint` to `Γ₀ = Γ.freshBelowGhost γ` (WP1), the
@@ -1329,7 +1328,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
             exact List.mem_reverse.mpr
               (List.mem_map.mpr ⟨k, List.mem_range.mpr (hmops ▸ hk), rfl⟩)
           obtain ⟨f_d, lγ, hdecl, hlenα, hlγ, hlenτ, hminputs, hcons, hσ, hτi, hmoveC,
-            hforgetC, hcallC, hvalΩ', hcwf⟩ :=
+            hforgetC, hcallC, ⟨hτoutValid, hvalΩ'⟩, hcwf⟩ :=
             callPtr_bc_reduction hi hfresh hwfv hvalidv hτfn hstart hop hαlen hαlive hlen' hτs'
               hτout hclosed hsat hcallables hcallable hmops hmτs hops hargs hacc hforget
               hcompat hwrite (values := values) (fun k hk => hatypes k (hmops ▸ hk)) hwvals
@@ -1348,7 +1347,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
           rcases callPtr_ghost_call hD hbchk hLower hinj hty hf hc hi hfresh hpre heop
               hframes₁ ha0 hachain (by simpa only [hmops] using himgm) hinvm
               hframem hvarsm hmops haccG hforgetG hcompat hwrite hOut hdecl hlenα hlγ hlenτ
-              hminputs hcons hσ hτi hmoveC hforgetC hcallC with
+              hminputs hcons hσ hτi hmoveC hforgetC hcallC hτoutValid
+              (BC.Value.Callable.endable hcallable) with
             ⟨out, hstop, hrule, hsim⟩ |
             ⟨Ω'₆, ν', hhole, hiG₆, hinj', hagree', hwiden, hframe₆, hvars₆, hL1⟩
           · refine ⟨out, hrule, hsim, ?_, ?_, ?_⟩

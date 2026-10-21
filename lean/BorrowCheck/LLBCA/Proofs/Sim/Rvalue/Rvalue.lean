@@ -1285,28 +1285,17 @@ private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} 
     exact (h1.union_of_not_mem hβsig).mono fun x hx => by
       simp only [Finset.mem_union] at hx ⊢
       tauto
-  -- the pointer is pinned at its own type: the re-instantiation is the identity
-  have hpinF : Pin D Δ Γ f τs τ_fn false := by
-    refine ⟨f_d, n, C, τs', τ', βs, BC.LftVar.openFreeList (βs.map some) κs, τs, hf,
-      hshape, hfresh.mono fun x hx => by
-        rcases Finset.mem_union.mp hx with hx | hx
-        · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.union_self (Γ.lifetimes) ▸ hx))
-        · exact Finset.mem_union_right _ hx,
-      by simp [BC.LftVar.openFreeList, hlκ], rfl, fun j _ => ReinstDead.refl Γ _, ?_, ?_⟩
-    · exact SharedSubtypeMixed.refl hsigeq.symm
-    · simp only [Bool.false_eq_true, ↓reduceIte]
-      exact hsigeq ▸ BC.Value.CallableAt.mono (fun _ _ h => BC.LftLiveNonempty.liveOpt h) _ _
-        hcallsig
-  refine ⟨⟨f_d, hf, hlτ, n, C, τs', τ', hshape, hpinF, hpinF,
-    hwsig, hτw, hτsym, hτv, hmove, fun j τ_j hj hc => ?_,
-    fun τ_j hτ_j => BC.Value.CallableAt.mono (fun _ _ h => BC.LftLiveNonempty.liveOpt h) _ _
-      (hcall τ_j hτ_j),
-    fun γ hγ j τ_j hj => ?_, hwsig, ⟨n, C, τs', τ', hshape⟩⟩,
-    ⟨hτv, hvsig, hvsig⟩⟩
-  · -- the forget clause, at the opening lifetimes of `Rv-FnPtr`
-    exact ⟨βs, hfrF, hΓ' ▸ hforget j τ_j hj hc⟩
-  · -- the `γ`-instance is the type argument itself: the extension kills nothing, so
-    -- ending the type argument in it changes nothing, and its lifetimes are nonempty
+  -- the `γ`-instance is the type argument itself: the extension kills nothing, so ending the
+  -- type argument in it changes nothing, and its lifetimes are nonempty
+  have hγcore : ∀ γ, Γ.fresh γ → ∀ j τ_j, τs[j]? = some τ_j →
+      ∃ βs₁ : List BC.Lifetime,
+        BC.Fresh n βs₁ (Γ.lifetimes ∪ {γ} ∪ (τ_fn.allLifetimes ∪ τ_j.allLifetimes)) ∧
+        Value.collapse (Γ.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some) C)) γ τ_j =
+          τ_j ∧
+        (f_d.forgetClause j = true → BC.Forgettable D Δ.toBC
+          ((Γ.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some) C)).freshBelow γ) ∅ false
+            τ_j) := by
+    intro γ hγ j τ_j hj
     have hτj : τ_j ∈ τs := List.mem_of_getElem? hj
     have hγΓ : γ ∉ Γ.live := hγ.1
     obtain ⟨βs₁, ρ, hfr₁, hmap, hfix, -, -⟩ :=
@@ -1350,16 +1339,50 @@ private theorem Value.WellFormed.of_rvFnPtr {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} 
       hγΓ (BC.Value.lifetimes_allLive (hτv τ_j hτj) γ hm)
     have hγA : γ ∉ (Γ.extend βs₁ (BC.LftVarConstraint.openFree (βs₁.map some) C)).live :=
       BC.LftCtx.not_mem_extend_live hγΓ hγβ₁
-    refine ⟨βs₁, ?_⟩
-    dsimp only
-    rw [hcol]
-    refine ⟨hfr₁.mono fun x hx => by
-        simp only [Finset.mem_union, Finset.mem_singleton] at hx ⊢
-        tauto, hτw τ_j hτj, fun hm => hmove j τ_j hj hm, fun hc => ?_⟩
+    refine ⟨βs₁, hfr₁, hcol, fun hc => ?_⟩
     have hF₁ := BC.Forgettable.substLifetimesR ρ (hΓ' ▸ hforget j τ_j hj hc)
     rw [hE, BC.Value.substLifetimes_eq_self
       (fun x hx => hfixX x (Finset.mem_union_right _ hx)), Finset.image_empty] at hF₁
     exact BC.Forgettable.freshBelow hD hγA hγτ (hτw τ_j hτj).toL (hτc τ_j hτj) hF₁
+  -- the pointer is pinned at its own type: the re-instantiation is the identity
+  have hpinF : Pin D Δ Γ f τs τ_fn false := by
+    refine ⟨f_d, n, C, τs', τ', βs, BC.LftVar.openFreeList (βs.map some) κs, τs, hf,
+      hshape, hfresh.mono fun x hx => by
+        rcases Finset.mem_union.mp hx with hx | hx
+        · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.union_self (Γ.lifetimes) ▸ hx))
+        · exact Finset.mem_union_right _ hx,
+      by simp [BC.LftVar.openFreeList, hlκ], rfl, fun j _ => ReinstDead.refl Γ _, ?_, ?_, ?_⟩
+    · exact SharedSubtypeMixed.refl hsigeq.symm
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      exact hsigeq ▸ BC.Value.CallableAt.mono (fun _ _ h => BC.LftLiveNonempty.liveOpt h) _ _
+        hcallsig
+    · -- the forget clause (RC-21) at the creation instance
+      intro γ hγ j τ_j hj hfc
+      obtain ⟨βs₁, hfr₁, hcol, hF⟩ := hγcore γ hγ j τ_j hj
+      refine ⟨C, τs', τ', βs₁, hsigeq.symm.trans hshape, hτw τ_j (List.mem_of_getElem? hj),
+        ?_, ?_⟩
+      · rw [← hsigeq]
+        exact hfr₁.mono fun x hx => by
+          simp only [Finset.mem_union, Finset.mem_singleton] at hx ⊢
+          tauto
+      · show BC.Forgettable D Δ.toBC _ ∅ false (Value.collapse _ γ τ_j)
+        rw [hcol]
+        exact hF hfc
+  refine ⟨⟨f_d, hf, hlτ, n, C, τs', τ', hshape, hpinF, hpinF,
+    hwsig, hτw, hτsym, hτv, hmove, fun j τ_j hj hc => ?_,
+    fun τ_j hτ_j => BC.Value.CallableAt.mono (fun _ _ h => BC.LftLiveNonempty.liveOpt h) _ _
+      (hcall τ_j hτ_j),
+    fun γ hγ j τ_j hj => ?_, hwsig, ⟨n, C, τs', τ', hshape⟩⟩,
+    ⟨hτv, hvsig, hvsig⟩⟩
+  · -- the forget clause, at the opening lifetimes of `Rv-FnPtr`
+    exact ⟨βs, hfrF, hΓ' ▸ hforget j τ_j hj hc⟩
+  · obtain ⟨βs₁, hfr₁, hcol, hF⟩ := hγcore γ hγ j τ_j hj
+    refine ⟨βs₁, ?_⟩
+    dsimp only
+    rw [hcol]
+    exact ⟨hfr₁.mono fun x hx => by
+        simp only [Finset.mem_union, Finset.mem_singleton] at hx ⊢
+        tauto, hτw τ_j (List.mem_of_getElem? hj), fun hm => hmove j τ_j hj hm, hF⟩
 
 private theorem rvFnPtr_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Γ' : BC.LftCtx} {Ω : Env}
     {f : String} {f_d : BC.FunDecl} {n : Nat} {κs : List BC.LftVar} {τs : List BC.Value}

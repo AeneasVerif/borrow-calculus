@@ -435,7 +435,7 @@ theorem Env.activateReserved_wellFormed
       BC.LftGe Γ' (some β₀) b → t ∈ p_b :: ts_b → SharedSubtypeGhost D Δ Γ' f' f_b_0 →
       SharedSubtypeVTP Γb' D Δ Γ' (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned) (.mutBorrow b f' t) := by
     intro Γb' Γ' b t f' hb hΓ hge hm hc
-    exact .mutBorrow rfl rfl hge hc (SharedSubtypeVT.toView hΓ hb (hreturnedViews t hm))
+    exact .mutBorrow rfl rfl hge hc (SharedSubtypeVT.toView hD hΓ hb (hreturnedViews t hm))
   have hlocalBorrow := Value.SharedTransform.activate_resBorrow hD hwB hnB @hborrowViews
   have hreserved :=
     Env.activateReserved_reservedPairs hloan hborrow hdisj hlinks hto hwLoan hwBorrow hwf

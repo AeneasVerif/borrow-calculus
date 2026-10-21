@@ -202,9 +202,10 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
     (hnewEndable :
       old.Endable D Δ (Γ.killSet Alpha) →
       new.Endable D Δ (Γ.killSet Alpha))
-    (hnewNoHard :
-      old.NoHardPendingIn (Γ.killSet Alpha) →
-      new.NoHardPendingIn (Γ.killSet Alpha))
+    (hnewHead :
+      old.HeadLive (Γ.killSet Alpha) →
+      new.HeadLive (Γ.killSet Alpha))
+    (hchild : ∀ e : PathElem, old.childAt e = new.childAt e)
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -231,7 +232,9 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       hread (fun {mode} hm => by
         have hmt : mode = true := hm rfl
         subst hmt
-        exact hnewWf) hnewForget hnewEndable hnewNoHard hnewFrozen hback
+        exact hnewWf) hnewForget hnewEndable
+        (fun _ => Value.EndableOrNoHardDeep.of_childAt_eq hchild hnewHead hnewEndable hback)
+        hnewFrozen hback
       hinv.allValid hnewVal
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
@@ -310,7 +313,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           (SubtypeMixed.transRule hw.2.2.2 (.mutLoan rfl rfl (le_normalizeL β) (.refl rfl)))
       refine hinv.preserve_simple_write hnosb hread hwrite
         (.activatedResLoan hread hmem hwrite)
-        (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h) ?_ hsub ?_
+        (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) ?_ hsub ?_
           (Value.CyclicLinks.of_childAt_eq (fun e => by
             cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
       · intro ε Α inside hε hf
@@ -364,7 +368,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (.mutBorrow rfl rfl (normalizeL_le β) (.refl rfl) (.refl rfl)))
       refine hinv.preserve_simple_write hnosb hread hwrite
         (.activatedResBorrow hread hmem hwrite)
-        (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h) ?_ hsub ?_
+        (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) ?_ hsub ?_
           (Value.CyclicLinks.of_childAt_eq (fun e => by
             cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
       · intro ε Α inside hε hf
@@ -405,7 +410,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           hw.2.2.2.2.2.2.2.2.1
       refine hinv.preserve_simple_write hnosb hread hwrite
         (.resLoanKeep hread hmem hlive hwrite)
-        (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h) ?_ hsub ?_
+        (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) ?_ hsub ?_
           (Value.CyclicLinks.of_childAt_eq (fun e => by
             cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
       · intro ε Α inside hε hf
@@ -453,7 +459,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           hw.2.2.2.2.1 (.refl rfl) hw.2.2.2.1
       refine hinv.preserve_simple_write hnosb hread hwrite
         (.resBorrowKeep hread hmem hlive hwrite)
-        (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h) ?_ hsub ?_
+        (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) ?_ hsub ?_
           (Value.CyclicLinks.of_childAt_eq (fun e => by
             cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
       · intro ε Α inside hε hf
@@ -494,7 +501,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           (.refl rfl) hw.2.2.2.2.1
       refine hinv.preserve_simple_write hnosb hread hwrite
         (.cyclicResBorrowKeep hread hmem hlive hwrite)
-        (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h) ?_ hsub ?_
+        (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ (fun h => h)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) ?_ hsub ?_
           (Value.CyclicLinks.of_childAt_eq (fun e => by
             cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
       · intro ε Α inside hε hf
@@ -579,7 +587,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (.refl rfl) (.refl rfl)
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.deadMutBorrow hread hmem hwrite)
-        hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
+        hnewWf hnewForget hnewEnd (fun h => h)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hnewFrozen hsub hback
           (Value.CyclicLinks.of_childAt_eq (fun e => by
             cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
   | deadShrBorrow hread hmem hwrite =>
@@ -633,7 +642,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           BC.Subtype.shrBorrow rfl rfl (.deadLe hdead) (.refl rfl)
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.deadShrBorrow hread hmem hwrite)
-        hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
+        hnewWf hnewForget hnewEnd (fun h => h)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hnewFrozen hsub hback
           (Value.CyclicLinks.of_childAt_eq (fun e => by
             cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
   | shrBorrowKeep hread hmem hdead hlive hwrite =>
@@ -682,7 +692,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           hfrozen.2.2.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.shrBorrowKeep hread hmem hdead hlive hwrite)
-        hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
+        hnewWf hnewForget hnewEnd (fun h => h)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hnewFrozen hsub hback
           (Value.CyclicLinks.of_childAt_eq (fun e => by
             cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
   | shrLoan hread hmem hdead hwrite =>
@@ -754,7 +765,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         · exact (frozenOpt_not_dead hα hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.shrLoan hread hmem hdead hwrite)
-        hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
+        hnewWf hnewForget hnewEnd (fun h => h)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hnewFrozen hsub hback
           (Value.CyclicLinks.of_childAt_eq (fun e => by
             cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
   | mutBorrowKeep hread hmem hdead hlive hwrite =>
@@ -812,7 +824,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         exact (frozenOpt_not_dead hfrozen.2.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.mutBorrowKeep hread hmem hdead hlive hwrite)
-        hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
+        hnewWf hnewForget hnewEnd (fun h => h)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hnewFrozen hsub hback
           (Value.CyclicLinks.of_childAt_eq (fun e => by
             cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
   | cyclicMutBorrowKeep hread hmem hwrite =>
@@ -870,7 +883,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         exact (frozenOpt_not_dead hfrozen.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.cyclicMutBorrowKeep hread hmem hwrite)
-        hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
+        hnewWf hnewForget hnewEnd (fun h => h)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hnewFrozen hsub hback
           (Value.CyclicLinksR.cyclicMutBorrow rfl Value.CyclicLinks.refl)
   | fakeMutLoan hread hmem hdead hwrite =>
       rename_i π α inner
@@ -917,7 +931,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         exact (frozenOpt_not_dead hfrozen.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.fakeMutLoan hread hmem hdead hwrite)
-        hnewWf hnewForget hnewEnd (fun h => h) hnewFrozen hsub hback
+        hnewWf hnewForget hnewEnd (fun h => h)
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hnewFrozen hsub hback
           (Value.CyclicLinks.of_childAt_eq (fun e => by
             cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) trivial trivial)
   | cyclicMutLoan hread hmem hdead hwrite =>
@@ -977,7 +992,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.cyclicMutLoan hread hmem hdead hwrite)
         hnewWf hnewForget hnewEnd
-        (fun _ => by simp only [Value.NoHardPendingIn, BC.LftLiveOpt]) hnewFrozen hsub hback
+        (fun _ => by simp only [Value.HeadLive, BC.LftLiveOpt])
+          (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl) hnewFrozen hsub hback
           Value.CyclicLinksR.cyclicMutLoan
 
 theorem SimpleReorgEnd.preserve {Δ : TyVarCtx}

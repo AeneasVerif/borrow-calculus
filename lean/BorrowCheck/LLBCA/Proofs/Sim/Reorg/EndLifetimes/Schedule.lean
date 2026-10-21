@@ -2190,10 +2190,11 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
 
 /-- **The endable evidence available at a read of the current frame.**
 
-    A read starts at a binding: a named one is `Endable` by
-    `Env.ReorgInvariant.endable`, an anonymous one is `Forgettable` by
-    `Env.ReorgInvariant.anonDroppable`. Both are `Value.EndableEvidence`, which
-    `read_endableEvidence` then carries down to the read target, with the
+    A read starts at a binding. In a named one, the hard head read lies below an
+    endable anchor (endable, or an endable source) by `Env.ReorgInvariant.endable`;
+    an anonymous one is `Forgettable` by `Env.ReorgInvariant.anonDroppable`. Both
+    are `Value.EndableEvidence`, which `read_endableEvidence` then carries down
+    from the anchor or the binding to the read target, with the
     precisely documented retained-CRL boundary above.
 
     The `endable` field is the reference's `endable(D, Δ, Γ, Α, Ω)`
@@ -2210,7 +2211,7 @@ private theorem Env.ReorgInvariant.envRead_endableEvidence {Δ : TyVarCtx}
     {π : Path} {target : Value}
     (htarget : EnvRead Ω π target)
     (hcur : π.pos < Ω.curFrame.bindings.length)
-    (hhard : ¬ target.NoHardPendingIn (Γ.killSet Alpha)) :
+    (hhard : ¬ target.HeadLive (Γ.killSet Alpha)) :
     target.EndableEvidence D Δ Γ Alpha := by
   cases htarget with
   | @base root hlook hinner =>
@@ -2221,28 +2222,36 @@ private theorem Env.ReorgInvariant.envRead_endableEvidence {Δ : TyVarCtx}
       have hmemCur : binding ∈ Ω.curFrame.bindings :=
         List.mem_of_getElem?
           (by rw [Env.curFrame_bindings_getElem? hcur]; exact hget)
-      have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root :=
-        EnvRead.base hlook (Read.base rfl rfl)
-      have hrootWf :=
-        Env.wellFormed_read_at hinv.wellFormed.bindingsWf hrootRead
-      have hrootValid :=
-        hinv.allValid.read hrootRead
-      have hevidence :
-          root.EndableEvidence D Δ Γ Alpha := by
-        obtain ⟨binder, root'⟩ := binding
-        change root' = root at hroot
-        subst root'
-        cases binder with
-        | named x =>
-            rcases hinv.endable hmemCur with hend | hnh
+      obtain ⟨binder, root'⟩ := binding
+      change root' = root at hroot
+      subst root'
+      cases binder with
+      | named x =>
+          /- RC-23: the hard head lies below an endable anchor of the binding. -/
+          obtain ⟨Q, R, u, hQR, hu, ha⟩ := hinv.endable hmemCur hinner hhard
+          rw [hQR] at hinner
+          obtain ⟨u', hu', huR⟩ := Read.split hinner
+          have heq : u' = u := Read.det hu' hu
+          subst heq
+          have huRead : EnvRead Ω ⟨π.pos, Q⟩ u' := EnvRead.base hlook hu
+          have hevidence : u'.EndableEvidence D Δ Γ Alpha := by
+            rcases ha with hend | ⟨τ', hsub, hτ, hτv⟩
             · exact .endable rfl hend
-            · exact absurd (hnh.read hinner) hhard
-        | anon =>
-            have hanon : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω :=
-              hinv.anonDroppable
-            exact .forgettable rfl
-              (hanon (b := .anon) (v := root) hmem rfl)
-      exact hinv.read_endableEvidence hrootRead hrootWf hrootValid hevidence hinner
+            · exact .source rfl (Or.inl ⟨∅, τ',
+                SubtypeMixed.of_bc_le_pm hsub (BC.Ctx.Le.refl _), hτ,
+                BC.Value.AllValidLifetimes.monoLive (fun _ h => BC.LftLive.of_killSet h) hτv⟩)
+          exact hinv.read_endableEvidence huRead
+            (Env.wellFormed_read_at hinv.wellFormed.bindingsWf huRead)
+            (hinv.allValid.read huRead) hevidence huR
+      | anon =>
+          have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root :=
+            EnvRead.base hlook (Read.base rfl rfl)
+          have hanon : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω :=
+            hinv.anonDroppable
+          exact hinv.read_endableEvidence hrootRead
+            (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hrootRead)
+            (hinv.allValid.read hrootRead)
+            (.forgettable rfl (hanon (b := .anon) (v := root) hmem rfl)) hinner
 
 private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
@@ -2251,7 +2260,7 @@ private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
     {π : Path} {target : Value} {ℓ : LoanId}
     (htarget : EnvRead Ω π target)
     (hcur : π.pos < Ω.curFrame.bindings.length)
-    (hhard : ¬ target.NoHardPendingIn (Γ.killSet Alpha))
+    (hhard : ¬ target.HeadLive (Γ.killSet Alpha))
     (hshape : EndableTargetShape ℓ target) :
     EndableTargetFact D Δ Γ Alpha ℓ target :=
   (hinv.envRead_endableEvidence htarget hcur hhard).targetFact hinv.wellFormed.declsWf
@@ -2264,7 +2273,7 @@ private theorem Env.ReorgInvariant.endableEvidence_of_deadReal {Δ : TyVarCtx}
     {π : Path} {v : Value} {a : Lifetime} (hr : EnvRead Ω π v)
     (hd : BC.LftDead (Γ.killSet Alpha) (some a))
     (hreal : v.FrozenLifetimes Γ → a ∈ Γ.frozen)
-    (hnh : v.NoHardPendingIn (Γ.killSet Alpha) → BC.LftLive (Γ.killSet Alpha) a) :
+    (hnh : v.HeadLive (Γ.killSet Alpha) → BC.LftLive (Γ.killSet Alpha) a) :
     v.EndableEvidence D Δ Γ Alpha := by
   have hcur : π.pos < Ω.curFrame.bindings.length := by
     by_contra hout
@@ -2381,7 +2390,7 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCt
       hinv.outerFrozen hread hout
     exact hα₀ (hinv.group.frozen_live hfrozen.1)
   have htarget :=
-    hinv.envRead_endableTargetFact hread hcur (fun h => hα₀ h.1)
+    hinv.envRead_endableTargetFact hread hcur (fun h => hα₀ h)
       (Or.inl ⟨α₀, α, τ_p_0, τ_p, v, rfl⟩)
   have hpromise :
       HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v τ_p := by

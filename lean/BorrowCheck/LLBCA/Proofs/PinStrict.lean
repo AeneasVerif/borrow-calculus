@@ -26,7 +26,8 @@ theorem Pin.toStrict_of_valid {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
     (hτs : ∀ τ_j ∈ τs, τ_j.AllValidLifetimes Γ.toLftCtx)
     (hwτ : BC.Value.WellFormed D Δ.toBC τ) (hτv : τ.AllValidLifetimes Γ.toLftCtx)
     (h : Pin D Δ Γ f τs τ true) : Pin D Δ Γ f τs τ false := by
-  obtain ⟨f_d', n, C, τs_k, τ_o, βs, κs, τsθ, hf', rfl, hfr, hlenκ, hlen', hre, hsub, hcall⟩ := h
+  obtain ⟨f_d', n, C, τs_k, τ_o, βs, κs, τsθ, hf', rfl, hfr, hlenκ, hlen', hre, hsub, hcall,
+    hcl⟩ := h
   obtain rfl : f_d = f_d' := Option.some.inj (hf.symm.trans hf')
   have hτ : BC.Value.EndLifetimes D Γ (.fnPtr n C τs_k τ_o) (.fnPtr n C τs_k τ_o) :=
     BC.Value.EndLifetimes.refl_of_noLifetime hτv.noLifetimeFor
@@ -98,7 +99,9 @@ theorem Pin.toStrict_of_valid {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
           exact Γ.ghostsLive ha
   refine ⟨f_d, n, C, τs_k, τ_o, βs, BC.endLftArgs (Γ.addLives βs) κs,
     τsθ.map (BC.Value.endDeadLifetimes Γ), hf, rfl, hfr,
-    by simp [BC.endLftArgs, hlenκ], by simp [hlen'], ?_, hsub', ?_⟩
+    by simp [BC.endLftArgs, hlenκ], by simp [hlen'], ?_, hsub', ?_,
+    PinForgetCl.endConstraints (K := Γ.toLftCtx) (Ξ := Γ.toLftCtx) (n := n) (fun _ h => h)
+      (fun C₀ τs_s τ_s hsig => BC.Value.EndLifetimes.fnPtr_constraints (hsig ▸ hsigEnd)) hcl⟩
   · intro j hj
     simp only [List.getElem_map]
     have hr := BC.Value.LftRel.mapNoLayout Γ.toLftCtx.endLft hg (fun _ _ h => h) (hre j hj)

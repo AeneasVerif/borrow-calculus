@@ -1296,7 +1296,7 @@ private theorem SharedSubtypeVTP.coreChild_skip_le {D : BC.DeclCtx} {Δ : TyVarC
       subst hv
       simp only [Value.coreChild, Option.some.injEq] at hc
       subst hc
-      have hcb := SharedSubtypeVTP.mono_base (hΓ.trans (BC.Ctx.Le.kill_self _ β))
+      have hcb := SharedSubtypeVTP.mono_base hD (hΓ.trans (BC.Ctx.Le.kill_self _ β))
         (hg.trans (LftCtx.killGhosts_le_kill _ β)) ((LftCtx.ghosts_kill_sub _ β).trans hG)
         ((LftCtx.ghosts_kill_sub _ β).trans hG) hb hgb hO1 hgh (hw.1.shared_toBC hD)
       /- PN-TODO(RC-18-sharedcore): the steps from the payload typing `hw.2.2.1` (read at `±Γc`
@@ -1314,7 +1314,7 @@ private theorem SharedSubtypeVTP.coreChild_skip_le {D : BC.DeclCtx} {Δ : TyVarC
       subst hv
       simp only [Value.coreChild, Option.some.injEq] at hc
       subst hc
-      exact .mutLoanRight ht (hs.kill _)
+      exact .mutLoanRight ht (hs.kill hD _)
   | shrLoan hv ht hs =>
       intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _ _
       subst hv
