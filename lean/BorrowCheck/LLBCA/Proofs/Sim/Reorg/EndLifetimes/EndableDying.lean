@@ -19,9 +19,9 @@ open private BCValueEndableSource BCValueChildSources BCValueEndableSource_child
     member of `Α` becomes a target-side shared loan (`Subtype-SharedLoan-Right`),
     which endability ignores. -/
 private theorem SubtypeMixed.wrapShrLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset Lifetime} (Α : BC.LftSet) :
-    ∀ {τ T : BC.Value}, SubtypeMixed D Δ Γ G .circ Α τ T → T.Endable D Δ.toBC Γ →
-      ∃ T', SubtypeMixed D Δ Γ G .circ ∅ τ T' ∧ T'.Endable D Δ.toBC Γ := by
+    {G : Finset Lifetime} {ε : Polarity} (Α : BC.LftSet) :
+    ∀ {τ T : BC.Value}, SubtypeMixed D Δ Γ G ε Α τ T → T.Endable D Δ.toBC Γ →
+      ∃ T', SubtypeMixed D Δ Γ G ε ∅ τ T' ∧ T'.Endable D Δ.toBC Γ := by
   induction Α using Finset.induction_on with
   | empty => exact fun hsub hend => ⟨_, hsub, hend⟩
   | insert a S _ ih =>
@@ -36,12 +36,7 @@ private theorem EndableSource.of_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     EndableSource D Δ (Γ.killSet Alpha) Α τ := by
   rcases hs with ⟨Α', T, hsub, hend, -⟩ | ⟨Α', inside', hforget⟩
   · obtain ⟨T', hsub', hend'⟩ := SubtypeMixed.wrapShrLoans Α' hsub hend
-    /- PN-TODO(RC-12-endable-source): `endable_source` reads its comparison at `±` (RC-12);
-       the scheduling machinery (`BCValueEndableSource`) only carries `∘`. Reopened by
-       RC-14: the earlier closure read `∘` at `±` through the loan-wrapped twin
-       (`SubtypeMixed.pmOfCirc`), which RC-14 rejects (reports/pn-fallout.md, "RC-14
-       fallout"). -/
-    exact ⟨T', sorry, Or.inl hend'⟩
+    exact ⟨T', hsub'.mono_alpha_pm (Finset.empty_subset _), Or.inl hend'⟩
   · have htrue : ForgettableGhost D Δ (Γ.killSet Alpha) Α' true τ :=
       hforget.mono_inside (fun _ => rfl)
     exact ⟨τ, .refl rfl, Or.inr htrue.change_alpha_inside⟩
