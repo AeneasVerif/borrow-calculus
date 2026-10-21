@@ -740,6 +740,16 @@ theorem SubtypeMixed.addLive_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftC
     SubtypeMixed D Δ Γ' G ε' Α τ₀ τ₁ :=
   addLiveBlock.1 h Γ' G Z ε' hX hX.1.leExcept (hX.killSet hZ).leExcept hZ hz₀ hz₁ hzA
 
+/-- **`Reorg-FreshLifetime` for `⊢_G^{ε,inside} ≤ ⊥` at every polarity** (as
+    `SubtypeMixed.addLive_pol`). -/
+theorem ForgettableMixed.addLive_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {G Z : Finset BC.Lifetime} {ε ε' : Polarity} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
+    (h : ForgettableMixed D Δ Γ G ε Α inside τ) (hX : AddLiveInv Z Γ Γ' G G ε ε')
+    (hZ : ∀ z ∈ Z, z ∉ Γ.toLftCtx.live) (hz : ∀ z ∈ Z, z ∉ τ.allLifetimes)
+    (hzA : ∀ z ∈ Z, z ∉ Α.lifetimes) :
+    ForgettableMixed D Δ Γ' G ε' Α inside τ :=
+  addLiveBlock.2 h Γ' G Z ε' hX hX.1.leExcept (hX.killSet hZ).leExcept hZ hz hzA
+
 end BorrowCheck.LLBCA
 
 end

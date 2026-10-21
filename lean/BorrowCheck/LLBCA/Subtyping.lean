@@ -594,7 +594,7 @@ inductive Subtype (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Fi
       /- BC's counterpart `Subtype-MutableLoan-Right` keeps `Α`. -/
       /- RC-8: read in `kill(Γ, α₀)`, protected in `Γ`. -/
       SubtypeGhostPol D Δ (Γ.kill (some α₀)) (.pm Γ) Α v'_inner.toBC τ_f →
-      Forgettable D Δ Γ Α true v'_inner →
+      ForgettablePol D Δ Γ (.pm Γ) Α true v'_inner →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-FakeMutableLoan -/
   | fakeMutLoan : ∀ {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -693,7 +693,7 @@ inductive Subtype (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Fi
       Subtype D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α) (insert ℓ Λ) v_c v'_c →
       List.IsPrefix τs τs' → subtypeSequence D Δ Γ Α τ_f τs' →
       (res' = false → LftDead Γ α') →
-      (res' = false → Forgettable D Δ Γ ∅ true v'_c) →
+      (res' = false → ForgettablePol D Δ Γ (.pm Γ) ∅ true v'_c) →
       (res' = false → HasTypeGhostPol D Δ Γ (.pm Γ) ∅ v'_c τ'_p) →
       (vis' = false → LftDead Γ β') →
       Subtype D Δ Γ Α Λ v v'
@@ -761,7 +761,7 @@ inductive Subtype (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Fi
       v = v_inner →
       v' = .bot (some v'_inner) τ_b →
       Subtype D Δ Γ Α Λ v_inner v'_inner →
-      Forgettable D Δ Γ Α false v'_inner →
+      ForgettablePol D Δ Γ (.pm Γ) Α false v'_inner →
       CompatType D v'_inner τ_b →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Bot-Bot-Empty -/
@@ -779,7 +779,7 @@ inductive Subtype (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Fi
       v' = .bot (some w_inner) τ' →
       BC.Compat D τ τ' →
       Subtype D Δ Γ Α Λ v_inner w_inner →
-      Forgettable D Δ Γ Α false w_inner →
+      ForgettablePol D Δ Γ (.pm Γ) Α false w_inner →
       CompatType D w_inner τ' →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-SharedLoan-Dead-Left -/
@@ -797,7 +797,7 @@ inductive Subtype (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Fi
       v' = .virtualMutLoan α α v'_inner τ_f τ_seq →
       BC.LftLive Γ α →
       Subtype D Δ Γ Α Λ v_inner v'_inner →
-      Forgettable D Δ Γ Α true v'_inner →
+      ForgettablePol D Δ Γ (.pm Γ) Α true v'_inner →
       /- RC-8: read in `kill(Γ, α)`, protected in `Γ`. -/
       SubtypeGhostPol D Δ (Γ.kill (some α)) (.pm Γ) Α v'_inner.toBC τ_f →
       subtypeSequence D Δ Γ Α τ_f τ_seq →
@@ -885,184 +885,189 @@ inductive Subtype (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Fi
       SubtypeGhost D Δ Γ Α τ τ' →
       Subtype D Δ Γ Α Λ source target
 
-/-- Forgettability of an LLBC^α value, `Γ, Α ⊢_inside v ≤ ⊥`. The structural judgement
+/-- Forgettability of an LLBC^α value at the polarity `ε`, `Γ, Α ⊢_inside^ε v ≤ ⊥` (RC-16a).
+    The structural judgement
     mirrors BC forgettability: `inside` records whether the current position is inside a
     mutable borrow, and `Α` is the same set of enclosing target-side shared-loan lifetimes
     that subtyping carries. It has no environment parameter and performs no loan lookup.
-    It is a member of the mixed judgements: its premises on BC types are read in the mixed
-    forgettability `⊢_ghost` of `Γ` (`ForgettableGhost`), its give-back comparisons
+    It is a member of the mixed judgements, at a polarity `ε` which every rule passes
+    unchanged to its premises: its premises on BC types are read in the mixed
+    forgettability `⊢_ghost` of `Γ` at `ε` (`ForgettableGhostPol`), its give-back comparisons
     (`Forgettable-MutableBorrow`, `Forgettable-CyclicMutableBorrow`) and the typing of the
     content of a reserved loan (`Forgettable-ReservedLoan`) in the mixed subtyping at
-    `G = Γ.ghosts` (in the lifted `kill(Γ, β^?)` and `kill(Γ, α^?)` for the first and the
-    last), and its lifetime premises in `Γ`.
+    `G = Γ.ghosts` and `ε` (in the lifted `kill(Γ, β^?)` and `kill(Γ, α^?)` for the first and
+    the last, with the same `ε`, so that `±Γ` keeps the protection context `Γ`), and its
+    lifetime premises in `Γ`. `Forgettable` is its instance at `∘` (the evaluation rules);
+    the invariant and the subtyping rules which re-establish it read it at `±Γ`.
 
     Note that at `inside = true` the index is inert: `Forgettable-SharedLoan`'s first
     disjunct always fires, so `Forgettable Α true v ↔ Forgettable ∅ true v`. The rules
     where the choice of index is load-bearing are the `inside = false` ones. -/
-@[rules "LLBCα forgettability rules", "Forgettable", typst "jforgetv" [true, true, true, true, true]]
-inductive Forgettable (D : BC.DeclCtx) (Δ : TyVarCtx) :
-    LftCtx → BC.LftSet → Bool → Value → Prop where
+@[rules "LLBCα forgettability rules", "Forgettable",
+  typst "jforgetv" [true, true, true, true, true, true, true]]
+inductive ForgettablePol (D : BC.DeclCtx) (Δ : TyVarCtx) :
+    LftCtx → Polarity → BC.LftSet → Bool → Value → Prop where
   /-- Forgettable-Var -/
-  | var : ∀ {Γ : LftCtx} {Α : BC.LftSet}
+  | var : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet}
       {inside : Bool} {v v_inner : Value} {name : String},
       v = .var name v_inner →
       TyVarForget Δ name →
-      Forgettable D Δ Γ Α inside v
+      ForgettablePol D Δ Γ ε Α inside v
   /-- Forgettable-Literal -/
-  | lit : ∀ {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
+  | lit : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
       {v : Value} {q : Option (SymbolId × Bool)} {lv : Literal},
       v = .lit q lv →
-      Forgettable D Δ Γ Α inside v
+      ForgettablePol D Δ Γ ε Α inside v
   /-- Forgettable-DeadMutableBorrow -/
-  | deadMutBorrow : ∀ {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
+  | deadMutBorrow : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
       {v : Value} {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
       v = .deadMutBorrow β τ_p_0 τ_p τ_c_0 τ_c →
-      ForgettableGhost D Δ Γ Α inside (.mutBorrow β τ_p τ_c) →
-      Forgettable D Δ Γ Α inside v
+      ForgettableGhostPol D Δ Γ ε Α inside (.mutBorrow β τ_p τ_c) →
+      ForgettablePol D Δ Γ ε Α inside v
   /-- Forgettable-MutableLoan -/
-  | mutLoan : ∀ {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
+  | mutLoan : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
       {v : Value} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
       {τ_f : BC.Value} {τ_seq : List BC.Value},
       v = .mutLoan vis ℓ β₀ β τ_f τ_seq →
-      ForgettableGhost D Δ Γ Α inside
+      ForgettableGhostPol D Δ Γ ε Α inside
         (.mutLoan (some β) (latestFuture τ_f τ_seq)) →
-      Forgettable D Δ Γ Α inside v
+      ForgettablePol D Δ Γ ε Α inside v
   /-- Forgettable-CyclicMutableLoan -/
-  | cyclicMutLoan : ∀ {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
+  | cyclicMutLoan : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
       {v : Value} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
       {τ_f : BC.Value} {τ_seq : List BC.Value},
       v = .cyclicMutLoan vis ℓ Α_c β τ_f τ_seq →
-      ForgettableGhost D Δ Γ Α inside
+      ForgettableGhostPol D Δ Γ ε Α inside
         (.mutLoan β (latestFuture τ_f τ_seq)) →
-      Forgettable D Δ Γ Α inside v
+      ForgettablePol D Δ Γ ε Α inside v
   /-- Forgettable-CyclicMutableBorrow: a cyclic mutable borrow is a dead borrow,
       so this matches BC's `Forgettable-MutableBorrow-Endable` at the empty
       lifetime. The obligation uses the stored current type `τ_c`, not a new
       conversion of the retained value. -/
-  | cyclicMutBorrow : ∀ {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
+  | cyclicMutBorrow : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
       {v v_c : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime}
       {τ_p_0 τ_p τ_c_0 τ_c : BC.Value},
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c →
-      SubtypeGhost D Δ Γ ∅ τ_c τ_p →
-      ForgettableGhost D Δ Γ Α true τ_c →
-      Forgettable D Δ Γ Α inside v
+      SubtypeGhostPol D Δ Γ ε ∅ τ_c τ_p →
+      ForgettableGhostPol D Δ Γ ε Α true τ_c →
+      ForgettablePol D Δ Γ ε Α inside v
   /-- Forgettable-VirtualMutableLoan -/
-  | virtualMutLoan : ∀ {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
+  | virtualMutLoan : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
       {v v_inner : Value} {β₀ β : Lifetime}
       {τ_f : BC.Value} {τ_seq : List BC.Value},
       v = .virtualMutLoan β₀ β v_inner τ_f τ_seq →
-      ForgettableGhost D Δ Γ Α inside
+      ForgettableGhostPol D Δ Γ ε Α inside
         (.mutLoan (some β) (latestFuture τ_f τ_seq)) →
-      Forgettable D Δ Γ Α inside v_inner →
-      Forgettable D Δ Γ Α inside v
+      ForgettablePol D Δ Γ ε Α inside v_inner →
+      ForgettablePol D Δ Γ ε Α inside v
   /-- Forgettable-FakeMutableLoan -/
-  | fakeMutLoan : ∀ {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
+  | fakeMutLoan : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
       {v v_inner : Value} {β : Option Lifetime},
       v = .fakeMutLoan β v_inner →
       (inside = true ∨ LftDead Γ β) →
-      Forgettable D Δ Γ Α inside v_inner →
-      Forgettable D Δ Γ Α inside v
+      ForgettablePol D Δ Γ ε Α inside v_inner →
+      ForgettablePol D Δ Γ ε Α inside v
   /-- Forgettable-SharedLoan.
 
       Only a *visible* shared loan carries the loan obligation: BC does not see a
       hidden one at all (`ToBc-SharedLoan-Hidden`), so forgetting it is exactly
       forgetting its content. -/
-  | shrLoan : ∀ {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
+  | shrLoan : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
       {v v_inner : Value} {vis : Bool} {ℓ : LoanId} {β : Option Lifetime},
       v = .shrLoan vis ℓ β v_inner →
       (vis = true → inside = true ∨ LftDead Γ β ∨ ∃ γ ∈ Α, LftLe Γ β γ) →
-      Forgettable D Δ Γ Α inside v_inner →
-      Forgettable D Δ Γ Α inside v
+      ForgettablePol D Δ Γ ε Α inside v_inner →
+      ForgettablePol D Δ Γ ε Α inside v
   /-- Forgettable-SharedBorrow -/
-  | shrBorrow : ∀ {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
+  | shrBorrow : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
       {v : Value} {ℓ : LoanId} {β₀ : Lifetime} {τ₀ : BC.Value}
       {β : Option Lifetime} {τ : BC.Value},
       v = .shrBorrow ℓ β₀ τ₀ β τ →
-      Forgettable D Δ Γ Α inside v
+      ForgettablePol D Δ Γ ε Α inside v
   /-- Forgettable-DeadSharedBorrow -/
-  | deadShrBorrow : ∀ {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
+  | deadShrBorrow : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
       {v : Value} {β : Option Lifetime} {τ₀ τ : BC.Value},
       v = .deadShrBorrow β τ₀ τ →
-      Forgettable D Δ Γ Α inside v
-  | resBorrow : ∀ {Γ : LftCtx}
+      ForgettablePol D Δ Γ ε Α inside v
+  | resBorrow : ∀ {Γ : LftCtx} {ε : Polarity}
       {Α : BC.LftSet} {inside res : Bool} {v : Value} {ℓ : LoanId}
       {α₀ α β₀ : Lifetime} {β : Option Lifetime}
       {τ_p τ_f_0 τ_f : BC.Value} {τs : List BC.Value},
       v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f →
-      ForgettableGhost D Δ Γ Α inside (.mutBorrow β τ_f (latestFuture τ_p τs)) →
-      Forgettable D Δ Γ Α inside v
-  | activatedResBorrow : ∀ {Γ : LftCtx}
+      ForgettableGhostPol D Δ Γ ε Α inside (.mutBorrow β τ_f (latestFuture τ_p τs)) →
+      ForgettablePol D Δ Γ ε Α inside v
+  | activatedResBorrow : ∀ {Γ : LftCtx} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v v_b : Value}
       {α β : Option Lifetime} {τ_p τ_f : BC.Value},
       v = .activatedResBorrow α τ_p β τ_f v_b →
-      ForgettableGhost D Δ Γ Α inside (.resBorrow α τ_p β τ_f) →
-      Forgettable D Δ Γ Α inside v_b →
-      Forgettable D Δ Γ Α inside v
-  | cyclicResBorrow : ∀ {Γ : LftCtx}
+      ForgettableGhostPol D Δ Γ ε Α inside (.resBorrow α τ_p β τ_f) →
+      ForgettablePol D Δ Γ ε Α inside v_b →
+      ForgettablePol D Δ Γ ε Α inside v
+  | cyclicResBorrow : ∀ {Γ : LftCtx} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v : Value}
       {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime} {β : Option Lifetime}
       {τ_f_0 τ_f τ_p : BC.Value} {τs : List BC.Value},
       v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs →
-      ForgettableGhost D Δ Γ Α inside (.mutBorrow β τ_f (latestFuture τ_p τs)) →
-      Forgettable D Δ Γ Α inside v
-  | resLoan : ∀ {Γ : LftCtx}
+      ForgettableGhostPol D Δ Γ ε Α inside (.mutBorrow β τ_f (latestFuture τ_p τs)) →
+      ForgettablePol D Δ Γ ε Α inside v
+  | resLoan : ∀ {Γ : LftCtx} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v v_c : Value}
       {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
       {τ_p τ_f : BC.Value} {τs : List BC.Value},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
-      HasTypeMixed D Δ (Γ.kill α) Γ.ghosts .circ ∅ v_c τ_p →
-      Forgettable D Δ Γ ∅ true v_c →
-      ForgettableGhost D Δ Γ Α inside
+      HasTypeMixed D Δ (Γ.kill α) Γ.ghosts ε ∅ v_c τ_p →
+      ForgettablePol D Δ Γ ε ∅ true v_c →
+      ForgettableGhostPol D Δ Γ ε Α inside
         (.mutLoan β (latestFuture τ_f τs)) →
-      Forgettable D Δ Γ Α inside v
-  | activatedResLoan : ∀ {Γ : LftCtx}
+      ForgettablePol D Δ Γ ε Α inside v
+  | activatedResLoan : ∀ {Γ : LftCtx} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v v_l : Value}
       {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
-      ForgettableGhost D Δ Γ Α inside (.resLoan α τ_p τ_c β τ_f) →
-      Forgettable D Δ Γ Α inside v_l →
-      Forgettable D Δ Γ Α inside v
-  | cyclicResLoan : ∀ {Γ : LftCtx}
+      ForgettableGhostPol D Δ Γ ε Α inside (.resLoan α τ_p τ_c β τ_f) →
+      ForgettablePol D Δ Γ ε Α inside v_l →
+      ForgettablePol D Δ Γ ε Α inside v
+  | cyclicResLoan : ∀ {Γ : LftCtx} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v v_c : Value}
       {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Value}
       {τs : List BC.Value},
       v = .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c →
-      ForgettableGhost D Δ Γ Α inside (.mutLoan (some β) (latestFuture τ_f τs)) →
-      Forgettable D Δ Γ Α inside v
+      ForgettableGhostPol D Δ Γ ε Α inside (.mutLoan (some β) (latestFuture τ_f τs)) →
+      ForgettablePol D Δ Γ ε Α inside v
   /-- Forgettable-Box -/
-  | box : ∀ {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
+  | box : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
       {v v_inner : Value},
       v = .box v_inner →
-      Forgettable D Δ Γ Α true v_inner →
-      Forgettable D Δ Γ Α inside v
+      ForgettablePol D Δ Γ ε Α true v_inner →
+      ForgettablePol D Δ Γ ε Α inside v
   /-- Forgettable-Bottom -/
-  | bot : ∀ {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
+  | bot : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
       {v : Value} {v_inner : Option Value} {τ : BC.Value},
       v = .bot v_inner τ →
-      Forgettable D Δ Γ Α inside v
+      ForgettablePol D Δ Γ ε Α inside v
   /-- Forgettable-FnPtr -/
-  | fnPtr : ∀ {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
+  | fnPtr : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
       {v : Value} {f : String} {τs : List BC.Value}
       {τ_fn τ_fn_0 : BC.Value},
       v = .fnPtr f τs τ_fn τ_fn_0 →
-      Forgettable D Δ Γ Α inside v
+      ForgettablePol D Δ Γ ε Α inside v
   /-- Forgettable-Tuple -/
-  | tuple : ∀ {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
+  | tuple : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
       {v : Value} {vs : List Value},
       v = .tuple vs →
       (∀ i (hi : i < vs.length),
-        Forgettable D Δ Γ Α inside vs[i]) →
-      Forgettable D Δ Γ Α inside v
+        ForgettablePol D Δ Γ ε Α inside vs[i]) →
+      ForgettablePol D Δ Γ ε Α inside v
   /-- Forgettable-MutableBorrow: the structural counterpart of the canonical BC rule. -/
-  | mutBorrow : ∀ {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
+  | mutBorrow : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
       {v v_c : Value} {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
       {τ_p_0 τ_p : BC.Value},
       v = .mutBorrow ℓ β₀ β τ_p_0 τ_p v_c →
-      SubtypeMixed D Δ (Γ.kill β) Γ.ghosts .circ ∅ v_c.toBC τ_p →
-      Forgettable D Δ Γ ∅ true v_c →
-      Forgettable D Δ Γ Α inside v
+      SubtypeMixed D Δ (Γ.kill β) Γ.ghosts ε ∅ v_c.toBC τ_p →
+      ForgettablePol D Δ Γ ε ∅ true v_c →
+      ForgettablePol D Δ Γ ε Α inside v
   /-- Forgettable-Adt -/
-  | adt : ∀ {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
+  | adt : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
       {v : Value} {T : String} {T_d : BC.TypeDecl} {n : Nat}
       {cons : Bool}
       {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
@@ -1085,17 +1090,24 @@ inductive Forgettable (D : BC.DeclCtx) (Δ : TyVarCtx) :
       -- the folded `BC.Value.adt` and must satisfy `ForgettableMixed-Adt` outright
       (cons = false →
         ∃ αs, αs? = some αs ∧ T_d.lifetimes.length = αs.length ∧
-          ForgettableGhost D Δ Γ Α inside (.adt T (αs.map BC.LftVar.ofOpt) τs)) →
-      (∀ k (hk : k < vs.length), Forgettable D Δ Γ Α inside vs[k]) →
-      Forgettable D Δ Γ Α inside v
-  | ifThenElse : ∀ {Γ : LftCtx} {Α : BC.LftSet}
+          ForgettableGhostPol D Δ Γ ε Α inside (.adt T (αs.map BC.LftVar.ofOpt) τs)) →
+      (∀ k (hk : k < vs.length), ForgettablePol D Δ Γ ε Α inside vs[k]) →
+      ForgettablePol D Δ Γ ε Α inside v
+  | ifThenElse : ∀ {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet}
       {inside : Bool} {source v : Value} {s : SymbolId} {b : Bool} {τ_i_0 τ : BC.Value},
       source = .ifThenElse s b v τ_i_0 τ →
-      Forgettable D Δ Γ Α inside v →
-      ForgettableGhost D Δ Γ Α inside τ →
-      Forgettable D Δ Γ Α inside source
+      ForgettablePol D Δ Γ ε Α inside v →
+      ForgettableGhostPol D Δ Γ ε Α inside τ →
+      ForgettablePol D Δ Γ ε Α inside source
 
 end
+
+/-- `𝒟, Δ, Γ, Α ⊢_inside v ≤ ⊥`: the LLBCα value forgettability at the polarity `∘` (the
+    evaluation rules; RC-16a). -/
+@[typst "jforgetv" [true, true, true, true, true, true]]
+abbrev Forgettable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
+    (inside : Bool) (v : Value) : Prop :=
+  ForgettablePol D Δ Γ .circ Α inside v
 
 /-- Successive subtyping steps whose targets realize the stored BC future
     views, ending at `v_f`. The intermediate values are valid in some lifetime
@@ -1153,30 +1165,30 @@ attribute [docRule "Adt"] Subtype.adt
 attribute [docRule "Symbolic-Elim"] Subtype.symbolicElim
 attribute [docRule "SymbolicSubtype"] Subtype.symbolicSubtype
 attribute [docRule "IfThenElse"] Subtype.ifThenElse
-attribute [docRule "Var"] Forgettable.var
-attribute [docRule "Literal"] Forgettable.lit
-attribute [docRule "DeadMutableBorrow"] Forgettable.deadMutBorrow
-attribute [docRule "MutableLoan"] Forgettable.mutLoan
-attribute [docRule "CyclicMutableLoan"] Forgettable.cyclicMutLoan
-attribute [docRule "CyclicMutableBorrow"] Forgettable.cyclicMutBorrow
-attribute [docRule "VirtualMutableLoan"] Forgettable.virtualMutLoan
-attribute [docRule "FakeMutableLoan"] Forgettable.fakeMutLoan
-attribute [docRule "SharedLoan"] Forgettable.shrLoan
-attribute [docRule "SharedBorrow"] Forgettable.shrBorrow
-attribute [docRule "DeadSharedBorrow"] Forgettable.deadShrBorrow
-attribute [docRule "ReservedBorrow"] Forgettable.resBorrow
-attribute [docRule "ActivatedReservedBorrow"] Forgettable.activatedResBorrow
-attribute [docRule "CyclicReservedBorrow"] Forgettable.cyclicResBorrow
-attribute [docRule "ReservedLoan"] Forgettable.resLoan
-attribute [docRule "ActivatedReservedLoan"] Forgettable.activatedResLoan
-attribute [docRule "CyclicReservedLoan"] Forgettable.cyclicResLoan
-attribute [docRule "Box"] Forgettable.box
-attribute [docRule "Bottom"] Forgettable.bot
-attribute [docRule "FnPtr"] Forgettable.fnPtr
-attribute [docRule "Tuple"] Forgettable.tuple
-attribute [docRule "MutableBorrow"] Forgettable.mutBorrow
-attribute [docRule "Adt"] Forgettable.adt
-attribute [docRule "IfThenElse"] Forgettable.ifThenElse
+attribute [docRule "Var"] ForgettablePol.var
+attribute [docRule "Literal"] ForgettablePol.lit
+attribute [docRule "DeadMutableBorrow"] ForgettablePol.deadMutBorrow
+attribute [docRule "MutableLoan"] ForgettablePol.mutLoan
+attribute [docRule "CyclicMutableLoan"] ForgettablePol.cyclicMutLoan
+attribute [docRule "CyclicMutableBorrow"] ForgettablePol.cyclicMutBorrow
+attribute [docRule "VirtualMutableLoan"] ForgettablePol.virtualMutLoan
+attribute [docRule "FakeMutableLoan"] ForgettablePol.fakeMutLoan
+attribute [docRule "SharedLoan"] ForgettablePol.shrLoan
+attribute [docRule "SharedBorrow"] ForgettablePol.shrBorrow
+attribute [docRule "DeadSharedBorrow"] ForgettablePol.deadShrBorrow
+attribute [docRule "ReservedBorrow"] ForgettablePol.resBorrow
+attribute [docRule "ActivatedReservedBorrow"] ForgettablePol.activatedResBorrow
+attribute [docRule "CyclicReservedBorrow"] ForgettablePol.cyclicResBorrow
+attribute [docRule "ReservedLoan"] ForgettablePol.resLoan
+attribute [docRule "ActivatedReservedLoan"] ForgettablePol.activatedResLoan
+attribute [docRule "CyclicReservedLoan"] ForgettablePol.cyclicResLoan
+attribute [docRule "Box"] ForgettablePol.box
+attribute [docRule "Bottom"] ForgettablePol.bot
+attribute [docRule "FnPtr"] ForgettablePol.fnPtr
+attribute [docRule "Tuple"] ForgettablePol.tuple
+attribute [docRule "MutableBorrow"] ForgettablePol.mutBorrow
+attribute [docRule "Adt"] ForgettablePol.adt
+attribute [docRule "IfThenElse"] ForgettablePol.ifThenElse
 attribute [docRule "Literal"] SharedSubtypeVTP.lit
 attribute [docRule "Var"] SharedSubtypeVTP.var
 attribute [docRule "MutableBorrow"] SharedSubtypeVTP.mutBorrow

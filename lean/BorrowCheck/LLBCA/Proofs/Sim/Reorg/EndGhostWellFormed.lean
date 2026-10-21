@@ -65,6 +65,21 @@ theorem SubtypeMixed.pm_kill_monoL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lf
   exact h.transport_polL hΓk (LftCtx.killGhosts_kill_mono hg _) (AlphaRetargetIn.refl _ _)
     ⟨Γ', rfl, hlt, hgk⟩
 
+/-- The LLBCα forgettability read at `±Γ` (RC-16a) is read at `±Γ′` for a target without
+    ghosts, its premises moved as the links are (`SubtypeMixed.pm_monoL`). -/
+theorem ForgettablePol.pm_monoL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {Α : BC.LftSet} {inside : Bool} {v : Value}
+    (h : ForgettablePol D Δ Γ (.pm Γ) Α inside v)
+    (hΓΓ' : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
+    (hng : Γ'.ghosts = ∅) (hlt : Γ'.toLftCtx.lifetimes ⊆ Γ.toLftCtx.lifetimes) :
+    ForgettablePol D Δ Γ' (.pm Γ') Α inside v :=
+  ForgettablePol.map (ε := .pm Γ) (ε' := .pm Γ')
+    (fun hf => hf.transport_polL hΓΓ' hg (AlphaRetargetIn.refl _ _) ⟨Γ', rfl, hlt, hng⟩)
+    (fun hs => hs.transport_polL hΓΓ' hg (AlphaRetargetIn.refl _ _) ⟨Γ', rfl, hlt, hng⟩)
+    (fun hs => hs.transport_polL (hΓΓ'.kill _) (hg.killSet_kill_both _) (AlphaRetargetIn.refl _ _)
+      ⟨Γ', rfl, hlt, hng⟩)
+    hΓΓ'.lftDead hΓΓ'.lftLe h
+
 /-- Future-view sequences move to a target without ghosts. -/
 theorem subtypeSequence.monoL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {Α : BC.LftSet} {τ_f : BC.Value} {τs : List BC.Value}
@@ -216,7 +231,7 @@ theorem Value.WellFormed.monoL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx
                 (by simp at hsize; omega)).change_alpha
                 (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'), hcp, hpf, hs.monoL hΓΓ' hg hng hlt,
               fun hv => ⟨hΓΓ'.lftDead (hh hv).1, (hh hv).2.1.pm_monoL hΓΓ' hg hng hlt,
-                (hh hv).2.2.mono hΓΓ' hg⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf, hts⟩
+                (hh hv).2.2.pm_monoL hΓΓ' hg hng hlt⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf, hts⟩
         | resBorrow =>
             obtain ⟨ha, hb, hab, hres, hs, hc, hpin', hp, hf, hts⟩ := hwf
             exact ⟨hΓΓ'.lftLe ha, hΓΓ'.lftLe hb, hΓΓ'.lftLe hab,
@@ -239,7 +254,7 @@ theorem Value.WellFormed.monoL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx
               hwf.2.2.1.monoL hΓΓ' hg hng hlt,
               ih (hvars.sub (Read.cyclicResLoan rfl rfl (Read.base rfl rfl))) hwf.2.2.2.1
                 (by simp at hsize; omega),
-              hwf.2.2.2.2.1.mono hΓΓ' hg, hwf.2.2.2.2.2⟩
+              hwf.2.2.2.2.1.pm_monoL hΓΓ' hg hng hlt, hwf.2.2.2.2.2⟩
         | cyclicResBorrow =>
             exact ⟨hΓΓ'.lftLe hwf.1,
               (CyclicCover.mono hΓΓ' hnoDeadBack hwf.2.1).retarget
@@ -269,7 +284,7 @@ theorem Value.WellFormed.monoL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx
               hΓΓ'.lftLe hwf.2.1,
               SubtypeMixed.pm_kill_monoL hwf.2.2.1 hΓΓ' hg hng hlt,
               hwf.2.2.2.1.monoL hΓΓ' hg hng hlt,
-              hwf.2.2.2.2.1.mono hΓΓ' hg,
+              hwf.2.2.2.2.1.pm_monoL hΓΓ' hg hng hlt,
               hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
         | fakeMutLoan α v =>
             change v.WellFormed D Δ Γ Α true at hwf
@@ -312,7 +327,7 @@ theorem Value.WellFormed.monoL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx
             cases vopt with
             | none => exact hwf
             | some v =>
-                exact ⟨hwf.1.mono hΓΓ' hg, hwf.2.1,
+                exact ⟨hwf.1.pm_monoL hΓΓ' hg hng hlt, hwf.2.1,
                   ih (hvars.sub (Read.bot rfl rfl (Read.base rfl rfl))) hwf.2.2.1
                     (by simp_all; omega), hwf.2.2.2⟩
         | adt T n? cons αs τs vs =>

@@ -109,7 +109,8 @@ theorem store_held_result
                 ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon hwRestored,
                   Env.AnonDroppable.pushAnon
                     (Env.AnonDroppable.write_place hinv.core.anonDroppable hp
-                      hclosed.tail_consAnon hwrite) hforget,
+                      hclosed.tail_consAnon hwrite)
+                    (ForgettablePol.of_toBC_pm hD hw_old hal_old hto_old hdrop),
                   Env.OuterFramesFrozen.pushAnon (hinv.core.outerFrozen.write_place hp
                     hclosed.tail_consAnon hwrite) _⟩,
                   hclosedOut, hacyc, hinv.ghostsFrozen⟩

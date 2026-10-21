@@ -338,13 +338,8 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             hpf, hs, ?_, hrest⟩
           intro hv
           obtain ⟨hd, ht, hf⟩ := hh hv
-          have hf' : Forgettable D Δ Γ ∅ true (current.endHardShrBorrows Ξ) :=
-            (transportForgettableBackward hD hcurrent.wellFormed
-              (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.2.1) rfl
-              (SubtypeMixed.forgettable_leftRec hD hcurrent.wellFormed.toBC
-                hcurrent.wellFormed.toBC_closed
-                (SubtypeMixed.of_bc hcurrent.subtypeBack.of_empty_alpha)
-                (hf.toBC hc).change_alpha_inside)).change_alpha
+          have hf' : ForgettablePol D Δ Γ (.pm Γ) ∅ true (current.endHardShrBorrows Ξ) :=
+            (ForgettablePol.of_bcSubtype (Or.inr rfl) hD hcurrent.wellFormed (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.2.1) hcurrent.subtypeBack.of_empty_alpha (hf.toBC hc).change_alpha_inside).change_alpha
               (fun _ _ => Or.inl rfl)
           exact ⟨hd, HasType.ofSubtypeBack hcurrent.subtypeBack ht, hf'⟩
         refine ⟨htarget, ?_, hcurrent.shared.reservedShell
@@ -361,13 +356,8 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
     | cyclicResLoan vis ℓ Α_c β₀ β f ts current =>
         have hcurrent := ih (sizeOf current) (by simp at hsize ⊢; omega)
           hwf.2.2.2.1 hval.2.2.2.1 rfl
-        have hforget : Forgettable D Δ Γ ∅ true (current.endHardShrBorrows Ξ) :=
-          (transportForgettableBackward hD hcurrent.wellFormed
-            (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.1) rfl
-          ((SubtypeMixed.of_bc hcurrent.subtypeBack.of_empty_alpha).forgettable_leftRec hD
-            hcurrent.wellFormed.toBC
-            hcurrent.wellFormed.toBC_closed
-            (hwf.2.2.2.2.1.toBC hwf.2.2.2.1).change_alpha_inside)).change_alpha
+        have hforget : ForgettablePol D Δ Γ (.pm Γ) ∅ true (current.endHardShrBorrows Ξ) :=
+          (ForgettablePol.of_bcSubtype (Or.inr rfl) hD hcurrent.wellFormed (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.2.1) hcurrent.subtypeBack.of_empty_alpha (hwf.2.2.2.2.1.toBC hwf.2.2.2.1).change_alpha_inside).change_alpha
           (fun _ _ => Or.inl rfl)
         have htarget :
             (Value.cyclicResLoan vis ℓ Α_c β₀ β f ts (current.endHardShrBorrows Ξ)).WellFormed
@@ -519,17 +509,11 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
            inert at `inside = true`, so the transport runs at `Α` and the
            result is moved back to `∅`. -/
         have hforgetΑ :
-            Forgettable D Δ Γ Α true
+            ForgettablePol D Δ Γ (.pm Γ) Α true
               (inner.endHardShrBorrows Ξ) :=
-          transportForgettableBackward hD
-            hinner.wellFormed (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.1)
-              rfl
-            ((SubtypeMixed.of_bc hinner.subtypeBack.of_empty_alpha).forgettable_leftRec hD
-              hinner.wellFormed.toBC
-              hinner.wellFormed.toBC_closed
-              (hwf.2.2.2.2.1.toBC hwf.1).change_alpha_inside)
+          ForgettablePol.of_bcSubtype (Or.inr rfl) hD hinner.wellFormed (Value.AllValidLifetimes.endHardShrBorrows hval.2.2.1) hinner.subtypeBack.of_empty_alpha (hwf.2.2.2.2.1.toBC hwf.1).change_alpha_inside
         have hforget :
-            Forgettable D Δ Γ ∅ true
+            ForgettablePol D Δ Γ (.pm Γ) ∅ true
               (inner.endHardShrBorrows Ξ) :=
           hforgetΑ.change_alpha (fun _ _ => Or.inl rfl)
         have htargetWf :
@@ -623,15 +607,9 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             have hcompat :=
               hinner.shared.compatType hD hwf.2.1
             have hforget :
-                Forgettable D Δ Γ Α false
+                ForgettablePol D Δ Γ (.pm Γ) Α false
                   (inner.endHardShrBorrows Ξ) :=
-              transportForgettableBackward hD
-                hinner.wellFormed (Value.AllValidLifetimes.endHardShrBorrows (v := inner) hval)
-                  rfl
-                ((SubtypeMixed.of_bc hinner.subtypeBack.of_empty_alpha).forgettable_leftRec hD
-                  hinner.wellFormed.toBC
-                  hinner.wellFormed.toBC_closed
-                  (hwf.1.toBC hwf.2.2.1))
+              ForgettablePol.of_bcSubtype (Or.inr rfl) hD hinner.wellFormed (Value.AllValidLifetimes.endHardShrBorrows (v := inner) hval) hinner.subtypeBack.of_empty_alpha (hwf.1.toBC hwf.2.2.1)
             have htargetWf :
                 (Value.bot
                   (some (inner.endHardShrBorrows Ξ)) τ).WellFormed

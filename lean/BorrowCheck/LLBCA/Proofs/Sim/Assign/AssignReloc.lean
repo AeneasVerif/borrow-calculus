@@ -474,7 +474,7 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
 theorem Env.AnonDroppable.pushAnon {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {v : Value}
     (hdrop : Env.AnonDroppable D Δ Γ Ω)
-    (hv : Forgettable D Δ Γ ∅ false v) :
+    (hv : ForgettablePol D Δ Γ (.pm Γ) ∅ false v) :
     Env.AnonDroppable D Δ Γ (Ω.pushAnon v) := by
   intro b value hmem hAnon
   simp only [Env.bindings_pushAnon, List.mem_cons] at hmem

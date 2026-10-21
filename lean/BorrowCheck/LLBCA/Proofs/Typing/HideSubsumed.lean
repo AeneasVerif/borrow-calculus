@@ -90,10 +90,10 @@ theorem subtypeSequence.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.Lf
   h.retarget_alpha hΑ
 
 /-- LLBCα forgettability is monotone along the cover preorder. -/
-theorem Forgettable.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+theorem Forgettable.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {ε : Polarity}
     {Α Α' : BC.LftSet} {inside : Bool} {v : Value}
-    (h : Forgettable D Δ Γ Α inside v) (hΑ : BC.AlphaRetarget Γ Α Α') :
-    Forgettable D Δ Γ Α' inside v :=
+    (h : ForgettablePol D Δ Γ ε Α inside v) (hΑ : BC.AlphaRetarget Γ Α Α') :
+    ForgettablePol D Δ Γ ε Α' inside v :=
   h.change_alpha hΑ.forgettable
 
 /-- The side condition of a hidden shared loan, as in `Value.WellFormed`. -/
@@ -176,10 +176,10 @@ theorem Value.toBC_visible_subtype_hidden {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 
 /-- Hiding preserves forgettability: the side condition of
     `Forgettable-SharedLoan` only constrains visible loans. -/
-theorem Forgettable.hide {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+theorem Forgettable.hide {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {ε : Polarity}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
-    (h : Forgettable D Δ Γ Α inside (.shrLoan true ℓ α v)) :
-    Forgettable D Δ Γ Α inside (.shrLoan false ℓ α v) := by
+    (h : ForgettablePol D Δ Γ ε Α inside (.shrLoan true ℓ α v)) :
+    ForgettablePol D Δ Γ ε Α inside (.shrLoan false ℓ α v) := by
   cases h with
   | shrLoan hv _ hi =>
       cases hv
@@ -221,20 +221,20 @@ theorem Write.hide_frozen {Γ : BC.LftCtx}
 
 /-- Hiding a shared loan at a path preserves forgettability, at any index and
     mode. -/
-theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {ε : Polarity}
     {source target u : Value} {P : PathElems} {ℓ : LoanId} {α : Option Lifetime}
     {Α : BC.LftSet} {inside : Bool}
     (hread : Read source P (.shrLoan true ℓ α u))
     (hwrite : Write source P (.shrLoan false ℓ α u) target)
-    (hf : Forgettable D Δ Γ Α inside source) :
-    Forgettable D Δ Γ Α inside target := by
+    (hf : ForgettablePol D Δ Γ ε Α inside source) :
+    ForgettablePol D Δ Γ ε Α inside target := by
   generalize heq : Value.shrLoan false ℓ α u = replacement at hwrite
   induction hwrite generalizing Γ Α inside with
   | base hp hout =>
       subst hp; subst hout; subst heq
       have he := hread.det (.base rfl rfl)
       subst he
-      exact hf.hide
+      exact Forgettable.hide hf
   | var hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -274,7 +274,7 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftC
       | mutBorrow hv ht hi =>
           cases hv
           have hr := hread.after_child rfl
-          exact .mutBorrow rfl (.transRule (SubtypeMixed.of_bc (hw.hide_image hr _ ∅)) ht)
+          exact .mutBorrow rfl (.transRule (SubtypeMixed.of_bc_le_any (hw.hide_image hr _ ∅) (BC.Ctx.Le.refl _)) ht)
             (ih hr hi rfl)
       | ifThenElse hv | lit hv | var hv | tuple hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv
@@ -287,7 +287,7 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftC
       | resLoan hv ht hi hf =>
           cases hv
           have hr := hread.after_child rfl
-          exact .resLoan rfl (.transRule (SubtypeMixed.of_bc (hw.hide_image hr _ ∅)) ht) (ih hr hi rfl) hf
+          exact .resLoan rfl (.transRule (SubtypeMixed.of_bc_le_any (hw.hide_image hr _ ∅) (BC.Ctx.Le.refl _)) ht) (ih hr hi rfl) hf
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv

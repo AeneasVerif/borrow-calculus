@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.WellFormed
 public import BorrowCheck.BC.Proofs.Substitution
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedForget
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedForgetBackPol
 
 @[expose] public section
 
@@ -12,55 +13,68 @@ namespace BorrowCheck.LLBCA
 /-- A hidden mutable loan's arbitrary functional image can be forgotten once
     its wrapper is rebuilt at the dead current lifetime. -/
 private theorem forgettableOfHiddenMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
+    {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
     {v : Value} {τ : BC.Value} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hv : v = .mutLoan false ℓ α₀ α τ_f τs)
     (hτ : τ = latestFuture τ_f τs)
-    (hforget : ForgettableGhost D Δ Γ Α inside τ) :
-    Forgettable D Δ Γ Α inside v := by
+    (hforget : ForgettableGhostPol D Δ Γ ε Α inside τ) :
+    ForgettablePol D Δ Γ ε Α inside v := by
   subst hτ
   subst hv
   exact .mutLoan rfl (.mutLoan rfl hforget (Or.inr (hwf.2.1 rfl)))
 
 /-- The analogous reconstruction for a hidden cyclic mutable loan. -/
 private theorem forgettableOfHiddenCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
+    {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
     {v : Value} {τ : BC.Value} {ℓ : LoanId}
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hv : v = .cyclicMutLoan false ℓ Α_c α τ_f τs)
     (hτ : τ = latestFuture τ_f τs)
-    (hforget : ForgettableGhost D Δ Γ Α inside τ) :
-    Forgettable D Δ Γ Α inside v := by
+    (hforget : ForgettableGhostPol D Δ Γ ε Α inside τ) :
+    ForgettablePol D Δ Γ ε Α inside v := by
   subst hτ
   subst hv
   exact .cyclicMutLoan rfl (.mutLoan rfl hforget (Or.inr (hwf.1 rfl)))
 
 private theorem forgettableConditionalParts {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool} {s : SymbolId}
-    {τ₀ τ₁ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G .circ Α inside (.ifThenElse s τ₀ τ₁)) :
-    ForgettableMixed D Δ Γ G .circ Α inside τ₀ ∧ ForgettableMixed D Δ Γ G .circ Α inside τ₁ := by
+    {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
+    {s : SymbolId} {τ₀ τ₁ : BC.Value}
+    (h : ForgettableMixed D Δ Γ G ε Α inside (.ifThenElse s τ₀ τ₁)) :
+    ForgettableMixed D Δ Γ G ε Α inside τ₀ ∧ ForgettableMixed D Δ Γ G ε Α inside τ₁ := by
   cases h with
   | ifThenElse he h₀ h₁ => cases he; exact ⟨h₀, h₁⟩
   | var he | lit he | tuple he | box he | mutBorrow he | shrBorrow he | mutLoan he
   | shrLoan he | resBorrow he | resLoan he | adt he | cons he | struct he | bot he
   | symbolic he | fnPtr he => cases he
 
+/-- `ForgettableMixed.of_subtype` at `ε ∈ {∘, ±Γ_b}`. -/
+theorem ForgettableMixed.of_subtypeCP {D : BC.DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ Γ_b : LftCtx} {G : Finset Lifetime} {ε : Polarity}
+    (hε : ε = .circ ∨ ε = .pm Γ_b) {Α : BC.LftSet} {inside : Bool} {a b : BC.Value}
+    (hwa : a.WellFormedL D Δ.toBC) (hca : a.Closed)
+    (h : SubtypeMixed D Δ Γ G ε Α a b) (hb : ForgettableMixed D Δ Γ G ε Α inside b) :
+    ForgettableMixed D Δ Γ G ε Α inside a := by
+  rcases hε with rfl | rfl
+  · exact ForgettableMixed.of_subtype hD hwa hca h hb
+  · exact ForgettableMixed.of_subtypePol hD (BC.PullPol.pm _) hwa hca h hb
+
 set_option maxHeartbeats 400000 in
 /-- Mixed forgettability (`⊢_ghost`) of the exact functional image of a well-formed value
-    implies LLBCα forgettability. -/
-theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
+    implies LLBCα forgettability, at `ε ∈ {∘, ±Γ}` (RC-16a: the facts of `wf_value` are read at
+    `±Γ`). -/
+theorem transportForgettableBackwardPol {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {ε : Polarity} (hε : ε = .circ ∨ ε = .pm Γ)
+    {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
     {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
     (hto : v.toBC = τ)
-    (hforget : ForgettableGhost D Δ Γ Α inside τ) :
-    Forgettable D Δ Γ Α inside v := by
+    (hforget : ForgettableGhostPol D Δ Γ ε Α inside τ) :
+    ForgettablePol D Δ Γ ε Α inside v := by
   induction hsize : sizeOf v using Nat.strong_induction_on
       generalizing v τ Α inside with
   | h n ih =>
@@ -149,7 +163,9 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [BC.LftVar.monadLift_inj] at hl
               subst hl
               exact .cyclicMutBorrow rfl
-                (hsub.mono (BC.Ctx.Le.kill_dead hwf.2.1) ((BC.Ctx.Le.kill_dead hwf.2.1).killSet _))
+                (hsub.transport_pol (BC.Ctx.Le.kill_dead hwf.2.1)
+                  ((BC.Ctx.Le.kill_dead hwf.2.1).killSet _) (AlphaRetargetIn.refl _ _)
+                  (Polarity.TransRel.refl _ _))
                 hinner.of_empty_alpha
           case lit | var | tuple | box | shrBorrow | mutLoan
               | shrLoan | bot | adt | struct | cons => contradiction
@@ -165,7 +181,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               subst hl
               cases inside with
               | true =>
-                  exact .virtualMutLoan rfl hwhole hwf.2.2.2.2.1.of_empty_alpha
+                  exact .virtualMutLoan rfl hwhole (hwf.2.2.2.2.1.ofPm hε).of_empty_alpha
               | false =>
                   have hcurrentDead : BC.LftDead Γ (some α) := by
                     rcases hdead with he | hd
@@ -173,18 +189,22 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                     · exact hd
                   have hfixedDead : BC.LftDead Γ (some α₀) :=
                     .leDead hcurrentDead hwf.2.1
-                  have hbaseForget : ForgettableGhost D Δ Γ Α false τ_f :=
-                    (hwf.2.2.2.1.baseToLatest).forgettable_leftRec
-                      hD hwf.2.2.2.2.2.1.toL (BC.Value.WellFormed.closed _ hwf.2.2.2.2.2.1) hinner
+                  have hbaseForget : ForgettableGhostPol D Δ Γ ε Α false τ_f :=
+                    ForgettableMixed.of_subtypeCP hD hε hwf.2.2.2.2.2.1.toL
+                      (BC.Value.WellFormed.closed _ hwf.2.2.2.2.2.1)
+                      (hwf.2.2.2.1.baseToLatestPm.ofPm hε) hinner
                   have hkillForget :
-                      ForgettableGhost D Δ (Γ.kill (some α₀)) Α false inner.toBC :=
-                    (SubtypeMixed.pkill hwf.2.2.1).forgettable_leftRec hD hwf.1.toBC
-                      (hwf.1.weak hD).toBC_closed
-                      (hbaseForget.mono (BC.Ctx.Le.kill_self _ (some α₀))
-                        (Γ.killGhosts_le_kill (some α₀)))
-                  have hcurrentForget : ForgettableGhost D Δ Γ Α false inner.toBC :=
-                    hkillForget.mono (BC.Ctx.Le.kill_dead_reverse hfixedDead)
-                      (LftCtx.kill_dead_killGhosts_le hfixedDead)
+                      ForgettableGhostPol D Δ (Γ.kill (some α₀)) ε Α false inner.toBC :=
+                    ForgettableMixed.of_subtypeCP hD hε hwf.1.toBC
+                      (hwf.1.weak hD).toBC_closed (SubtypeMixed.ofPm hε hwf.2.2.1)
+                      (hbaseForget.transport_pol (BC.Ctx.Le.kill_self _ (some α₀))
+                        (Γ.killGhosts_le_kill (some α₀)) (AlphaRetargetIn.refl _ _)
+                        (Polarity.TransRel.refl_sub (Γ.ghosts_kill_sub _) _))
+                  have hcurrentForget : ForgettableGhostPol D Δ Γ ε Α false inner.toBC :=
+                    hkillForget.transport_pol (BC.Ctx.Le.kill_dead_reverse hfixedDead)
+                      (LftCtx.kill_dead_killGhosts_le hfixedDead) (AlphaRetargetIn.refl _ _)
+                      (Polarity.TransRel.refl_sub (LftCtx.ghosts_kill_of_le (subset_refl _)
+                        (BC.Ctx.Le.kill_dead_reverse hfixedDead)) _)
                   refine .virtualMutLoan rfl hwhole ?_
                   exact ih (sizeOf inner) (by
                     simp only [Value.virtualMutLoan.sizeOf_spec] at hsize
@@ -224,7 +244,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   simp only [BC.LftVar.monadLift_inj] at hl
                   subst hl
                   refine .shrLoan rfl (fun _ => hdead)
-                    (Forgettable.change_alpha (Α := insert α Α) ?_ ?_)
+                    (ForgettablePol.change_alpha (Α := insert α Α) ?_ ?_)
                   · exact ih (sizeOf inner) (by
                       simp only [Value.shrLoan.sizeOf_spec] at hsize
                       omega) hwf.2 hval.2 rfl
@@ -244,7 +264,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases res with
           | false =>
               obtain ⟨hd, ht, hf⟩ := hwf.2.2.2.2.2.2.2.1 rfl
-              have hfuture : ForgettableGhost D Δ Γ Α inside
+              have hfuture : ForgettableGhostPol D Δ Γ ε Α inside
                   (.mutLoan β (latestFuture τ_f τs)) := by
                 cases vis with
                 | false =>
@@ -252,8 +272,10 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                     exact .mutLoan rfl hforget (Or.inr (hwf.2.2.2.2.2.2.2.2.1 rfl))
                 | true => simpa only [Value.toBC] using hforget
               exact .resLoan rfl
-                (SubtypeMixed.mono ht.pkill (BC.Ctx.Le.kill_self _ α) ((BC.Ctx.Le.kill_self _ α).killSet _))
-                hf hfuture
+                ((SubtypeMixed.ofPm hε ht).transport_pol (BC.Ctx.Le.kill_self _ α)
+                  ((BC.Ctx.Le.kill_self _ α).killSet _) (AlphaRetargetIn.refl _ _)
+                  (Polarity.TransRel.refl _ _))
+                (hf.ofPm hε) hfuture
           | true =>
               simp only [Value.toBC] at hforget
               cases hforget with
@@ -300,8 +322,8 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               obtain ⟨h₁, rfl, rfl, h₂, rfl⟩ := BC.Value.resLoan.inj he
               simp only [BC.LftVar.monadLift_inj] at h₁ h₂
               subst h₁ h₂
-              have hi := hwf.2.2.2.pkill.forgettable_leftRec hD hwf.2.2.1.toBC
-                (hwf.2.2.1.weak hD).toBC_closed hfuture
+              have hi := ForgettableMixed.of_subtypeCP hD hε hwf.2.2.1.toBC
+                (hwf.2.2.1.weak hD).toBC_closed (SubtypeMixed.ofPm hε hwf.2.2.2) hfuture
               exact .activatedResLoan rfl hwhole
                 (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.2.1 hval.2.2.1 rfl hi rfl)
           | var | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan
@@ -315,8 +337,8 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               obtain ⟨h₁, rfl, h₂, rfl⟩ := BC.Value.resBorrow.inj he
               simp only [BC.LftVar.monadLift_inj] at h₁ h₂
               subst h₁ h₂
-              have hi := hwf.2.2.pkill.forgettable_leftRec hD hwf.2.1.toBC
-                (hwf.2.1.weak hD).toBC_closed hf
+              have hi := ForgettableMixed.of_subtypeCP hD hε hwf.2.1.toBC
+                (hwf.2.1.weak hD).toBC_closed (SubtypeMixed.ofPm hε hwf.2.2) hf
               exact .activatedResBorrow rfl hwhole
                 (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.1 hval.2.2.1 rfl hi rfl)
           | var | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan
@@ -386,7 +408,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [Value.toBC] at hforget
               have hwhole := hforget
               cases hforget
-              case adt hdB hlenαB hlenτB hlft _ hvars he =>
+              case adt hdB hlenαB hlenτB hlft hbcF hvars he =>
                   obtain ⟨rfl, hl, rfl⟩ := BC.Value.adt.inj he
                   rw [coeLft_eq_map, BC.LftVar.map_ofOpt_inj] at hl
                   subst hl
@@ -400,11 +422,17 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   · have hlt := Values.getElem_sizeOf_lt vs k hk
                     simp only [Value.adt.sizeOf_spec] at hsize
                     omega
-                  · exact hsub.pkill.forgettable_leftRec hD
+                  · refine ForgettableMixed.of_subtypeCP hD hε
                       (Values.WellFormed.get hwf.2.1 k hk).toBC (hlcvs k hk)
-                        (BC.TypeDecl.fieldTypes_forgettableMixed hD hd hlenτ
-                          (fun _x _hx => (hwf.2.2 _x _hx).toL) (fun τ hτ => (hwf.2.2 τ hτ).closed)
-                          hlft hvars m (List.getElem_mem (hlenf ▸ hk))).change_indices.of_empty_alpha
+                      (SubtypeMixed.ofPm hε hsub) ?_
+                    rcases hε with rfl | rfl
+                    · exact (BC.TypeDecl.fieldTypes_forgettableMixed hD hd hlenτ
+                        (fun _x _hx => (hwf.2.2 _x _hx).toL) (fun τ hτ => (hwf.2.2 τ hτ).closed)
+                        hlft hvars m (List.getElem_mem (hlenf ▸ hk))).change_indices.of_empty_alpha
+                    · exact (BC.TypeDecl.fieldTypes_forgettableMixedPol hD hd hlenτ
+                        (fun _x _hx => (hwf.2.2 _x _hx).toL) (fun τ hτ => (hwf.2.2 τ hτ).closed)
+                        hlft hvars (fun j hj hf hg => hbcF j hj (by simp) hf hg) m
+                        (List.getElem_mem (hlenf ▸ hk))).change_indices_pol.of_empty_alpha
               case struct hdB hlenαB hlenτB hone hfieldsEq hfields he =>
                   obtain ⟨rfl, hl, rfl⟩ := BC.Value.adt.inj he
                   rw [coeLft_eq_map, BC.LftVar.map_ofOpt_inj] at hl
@@ -422,14 +450,43 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   · have hlt := Values.getElem_sizeOf_lt vs k hk
                     simp only [Value.adt.sizeOf_spec] at hsize
                     omega
-                  · exact hsub.pkill.forgettable_leftRec hD
+                  · exact ForgettableMixed.of_subtypeCP hD hε
                       (Values.WellFormed.get hwf.2.1 k hk).toBC (hlcvs k hk)
-                      (hfields k (hlenf ▸ hk))
+                      (SubtypeMixed.ofPm hε hsub) (hfields k (hlenf ▸ hk))
               case lit | var | tuple | box | mutBorrow | shrBorrow
                   | mutLoan | shrLoan | bot | cons => contradiction
               case resLoan | resBorrow => contradiction
               case symbolic | ifThenElse | fnPtr => contradiction
       | bot inner τ => exact .bot rfl
+
+/-- A value whose conversion is BC-below a type forgettable at `ε ∈ {∘, ±Γ}` is forgettable at
+    `ε` (`ForgettableMixed.of_subtypeCP`, then `transportForgettableBackwardPol`). -/
+theorem ForgettablePol.of_bcSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {ε : Polarity} (hε : ε = .circ ∨ ε = .pm Γ)
+    {Α : BC.LftSet} {inside : Bool} {allowDead : Bool} {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γ Α allowDead)
+    {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
+    (hsub : BC.Subtype D Δ.toBC Γ.toLftCtx Α v.toBC τ)
+    (hτ : ForgettableGhostPol D Δ Γ ε Α inside τ) :
+    ForgettablePol D Δ Γ ε Α inside v := by
+  have hsub' : SubtypeMixed D Δ Γ Γ.ghosts ε Α v.toBC τ := by
+    rcases hε with rfl | rfl
+    · exact SubtypeMixed.of_bc hsub
+    · exact SubtypeMixed.of_bc_le_pm hsub (BC.Ctx.Le.refl _)
+  exact transportForgettableBackwardPol hε hD hwf hval rfl
+    (ForgettableMixed.of_subtypeCP hD hε hwf.toBC (hwf.weak hD).toBC_closed hsub' hτ)
+
+/-- `transportForgettableBackwardPol` at `∘`. -/
+theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
+    {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γ Α allowDead)
+    {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
+    (hto : v.toBC = τ)
+    (hforget : ForgettableGhost D Δ Γ Α inside τ) :
+    Forgettable D Δ Γ Α inside v :=
+  transportForgettableBackwardPol (Or.inl rfl) hD hwf hval hto hforget
 
 end BorrowCheck.LLBCA
 

@@ -373,7 +373,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
           ∀ Αw : BC.LftSet, (∀ β ∈ Α, BC.LftDead Γwf β ∨ ∃ γ ∈ Αw, BC.LftLe Γwf β γ) →
           v.WellFormed D Δ Γwf Αw true →
           SharedSubtypeVTP Γ_b D Δ Γ' v τ → SharedSubtypeVTP Γ_b D Δ Γ' v' τ)
-      (motive_2 := fun _ _ _ _ _ => True)
+      (motive_2 := fun _ _ _ _ _ _ => True)
     case refl =>
       intro Γ Α Λ v v' hv fuel Γ' τ hsize hΓΓ' hΓw hAw hWfΓ' hgWf hGWf Αw hret hwf hshared
       subst v'

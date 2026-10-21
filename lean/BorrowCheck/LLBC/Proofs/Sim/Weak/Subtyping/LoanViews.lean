@@ -175,7 +175,7 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∀ Q, v.mutLoanView Q = v'.mutLoanView Q := by
   apply Subtype.rec (t := h)
     (motive_1 := fun _ _ _ v v' _ => ∀ Q, v.mutLoanView Q = v'.mutLoanView Q)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case refl =>
     intro Γ Α Λ v v' he Q
     subst v'

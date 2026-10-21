@@ -842,7 +842,7 @@ theorem Subtype.closedCyclesExcept {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ _ _ source target _ =>
       ∀ L, source.ClosedCyclesExcept L → target.ClosedCyclesExcept L)
-    (motive_2 := fun Γ _ _ _ _ => True)
+    (motive_2 := fun Γ _ _ _ _ _ => True)
   case refl =>
     intros
     subst_vars

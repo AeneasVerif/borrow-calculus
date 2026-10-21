@@ -61,10 +61,10 @@ private theorem dissolveFrozenOpt_not_dead
       exact hdead.not_live (Γ.frozenLive hfrozen)
 
 /-- Inversion of `ForgettableMixed-MutableLoan`. -/
-private theorem ForgettableMixed.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem ForgettableMixed.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx} {ε : Polarity}
     {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G .circ Α inside (.mutLoan β τ)) :
-    ForgettableMixed D Δ Γ G .circ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
+    (h : ForgettableMixed D Δ Γ G ε Α inside (.mutLoan β τ)) :
+    ForgettableMixed D Δ Γ G ε Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
   cases h with
   | mutLoan htarget hinner hallow =>
       injection htarget with hβ hτ
@@ -75,11 +75,11 @@ private theorem ForgettableMixed.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | _ => simp only [reduceCtorEq] at *
 
 /-- Inversion of `Forgettable-CyclicMutableLoan`. -/
-private theorem Forgettable.cyclicMutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Forgettable.cyclicMutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx} {ε : Polarity}
     {Α : BC.LftSet} {inside : Bool} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
-    (h : Forgettable D Δ Γ Α inside (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
-    ForgettableGhost D Δ Γ Α inside (.mutLoan α (latestFuture τ_f τs)) := by
+    (h : ForgettablePol D Δ Γ ε Α inside (.cyclicMutLoan vis ℓ Α_c α τ_f τs)) :
+    ForgettableGhostPol D Δ Γ ε Α inside (.mutLoan α (latestFuture τ_f τs)) := by
   cases h with
   | cyclicMutLoan htarget hbc =>
       injection htarget with hvis hℓ hA hα hf hs
@@ -195,28 +195,29 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
      formed at the loan position's descent index, so a transport at an unrelated
      index needs `ForgetSide`. The `Frozen` disjunct is refuted outright — a
      cyclic mutable loan is never frozen. -/
-  have hloanForget : ∀ {Α' : BC.LftSet} {Α_c : BC.LftSet} {inside : Bool},
+  have hloanForget : ∀ {ε : Polarity} {Α' : BC.LftSet} {Α_c : BC.LftSet} {inside : Bool},
+      (ε = .circ ∨ ε = .pm (Γ.killSet Alpha)) →
       ForgetSide Γ Alpha (Ω₁.alphaAt (Γ.killSet Alpha) π_l) Α' inside
         (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) →
-      Forgettable D Δ (Γ.killSet Alpha) Α' inside
+      ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside
         (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) →
-      Forgettable D Δ (Γ.killSet Alpha) Α' inside
+      ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside
         (if vis then Value.fakeMutLoan α_l restored else restored) := by
-    intro Α' A inside hside hf
+    intro ε Α' A inside hε hside hf
     obtain ⟨hbcInner, hallow⟩ :=
       ForgettableMixed.mutLoan_inv (Forgettable.cyclicMutLoan_inv hf)
     have hrestoredForget :
-        Forgettable D Δ (Γ.killSet Alpha) Α' inside restored := by
+        ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside restored := by
       rcases hside with hins | hfrozen | hretarget
       · subst hins
         have h₀ :
-            Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true restored :=
-          transportForgettableBackward hinv.wellFormed.declsWf hrestoredWf hrestoredVal
+            ForgettablePol D Δ (Γ.killSet Alpha) ε (Ω.alphaAt (Γ.killSet Alpha) π_l) true restored :=
+          transportForgettableBackwardPol hε hinv.wellFormed.declsWf hrestoredWf hrestoredVal
             htoRestored hbcInner.change_alpha_inside
         exact h₀.change_alpha (fun _ _ => Or.inl rfl)
       · exact hfrozen.elim
       · rw [halpha] at hretarget
-        exact transportForgettableBackward hinv.wellFormed.declsWf
+        exact transportForgettableBackwardPol hε hinv.wellFormed.declsWf
           (hrestoredWf.change_alpha (fun β hβ => hretarget β hβ)) hrestoredVal
           htoRestored hbcInner
     cases vis with
@@ -545,7 +546,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
       hinv.endable hinv.anonDroppable hloan hwLoan ?_ ?_ ?_ ?_ ?_ ?_ hinv.allValid hlNewLoan
     · intro mode hm hw
       exact ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.2.2.1, hw.2.2.2.2.2.2⟩
-    · intro Α inside hside hf
+    · intro ε Α inside hε hside hf
       cases hf with
       | ifThenElse hv => cases hv
       | cyclicResLoan hv hf => cases hv; exact .mutLoan rfl hf
@@ -572,7 +573,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     · simpa only [CompatType, hto] using hw.2.2.1.symm
     · rw [Env.alphaAt_write_disjoint hwLoan hdisj]
       exact hwout
-  · intro Α inside hside hf
+  · intro ε Α inside hε hside hf
     cases hf with
     | ifThenElse hv => cases hv
     | cyclicResBorrow hv hf =>
@@ -583,9 +584,9 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
             injection hv with hβ hp hc'
             rw [BC.LftVar.monadLift_inj] at hβ
             subst hβ hp hc'
-            apply Forgettable.mutBorrow rfl
+            apply ForgettablePol.mutBorrow rfl
             · simpa only [HasType, hto] using hs
-            · exact (transportForgettableBackward hD hwout houtVal hto
+            · exact (transportForgettableBackwardPol hε hD hwout houtVal hto
                 (hc.change_alpha (fun _ _ => .inl rfl))).change_alpha (fun _ _ => .inl rfl)
         | lit hv | var hv | tuple hv | box hv | adt hv | cons hv | struct hv | bot hv
         | shrBorrow hv | mutLoan hv | shrLoan hv | resLoan hv | resBorrow hv | fnPtr hv => cases hv

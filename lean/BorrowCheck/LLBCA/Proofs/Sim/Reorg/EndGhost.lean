@@ -134,6 +134,44 @@ theorem Env.WellFormed.endGhost_ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
        *Function calls*); it is not discharged by the current invariant. -/
     sorry
 
+/-- The droppability of the anonymous bindings (read at `±`, RC-16a) moved from
+    `freeze_ptr(Γ₀)` to `kill(Γ₀, {γ})`, as `Env.WellFormed.endGhost_ofFreezePtr` moves the
+    well-formedness. -/
+theorem Env.AnonDroppable.endGhost_ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {γ : Lifetime} {Ω : Env} (hfresh : Γ.fresh γ)
+    (h : Env.AnonDroppable D Δ (Γ.freshBelowGhost γ).freezePtr Ω) :
+    Env.AnonDroppable D Δ ((Γ.freshBelowGhost γ).killSet {γ}) Ω := by
+  by_cases hng : Γ.ghosts = ∅
+  · -- RC-11b argument (iii), as in `Env.WellFormed.endGhost_ofFreezePtr`
+    have hk : ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx = Γ.toLftCtx :=
+      LftCtx.killSet_freshBelowGhost hfresh.1
+    have hgh : (Γ.freshBelowGhost γ).ghosts = {γ} := by
+      simp [LftCtx.freshBelowGhost, hng]
+    have hg₂ : ((Γ.freshBelowGhost γ).killSet {γ}).ghosts = ∅ := by
+      change (Γ.freshBelowGhost γ).ghosts ∩ ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx.live = ∅
+      rw [hgh, hk]
+      exact Finset.singleton_inter_of_notMem hfresh.1
+    have hΓ : BC.Ctx.Le (Γ.freshBelowGhost γ).freezePtr.toLftCtx
+        ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx :=
+      (BC.Ctx.Le.freeze_back _).trans (BC.Ctx.Le.killSet_self _ {γ})
+    have hg : BC.Ctx.Le (Γ.freshBelowGhost γ).freezePtr.killGhosts
+        ((Γ.freshBelowGhost γ).killSet {γ}).killGhosts :=
+      ((BC.Ctx.Le.freeze_back (Γ.freshBelowGhost γ).toLftCtx).killSet
+        (Γ.freshBelowGhost γ).ghosts).trans (LftCtx.killGhosts_le_killSet _ {γ})
+    have hlt : ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx.lifetimes ⊆
+        (Γ.freshBelowGhost γ).freezePtr.toLftCtx.lifetimes := by
+      intro x hx
+      rw [BC.LftCtx.mem_lifetimes_iff_live] at hx ⊢
+      by_contra hn
+      exact (hΓ.2 x hn).not_live hx
+    exact fun hmem hb => (h hmem hb).pm_monoL hΓ hg hg₂ hlt
+  · /- PN-TODO(RC-16a-endGhost-nested): the `±` forgettability (RC-16a) of the anonymous
+       bindings, in a nested pointer call (`Γ.ghosts ≠ ∅`): its premises are links read at
+       `±freeze_ptr(Γ₀)`, so this is PN-TODO(B18-WP5-end-nested) above (RC-11b argument (iv))
+       for the premises of `ForgettablePol` instead of the links of `wf_value`; it closes with
+       it (`ForgettablePol.map`). Before RC-16a the `∘` reading moved by `Forgettable.mono`. -/
+    sorry
+
 /-- The reorganization invariant of the ending of `γ` in `Γ₀ = Γ.freshBelowGhost γ`, from the
     simulation invariant read in `freeze_ptr(Γ₀)`. -/
 theorem Env.ReorgInvariant.ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -163,9 +201,6 @@ theorem Env.ReorgInvariant.ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       have hpath : π_l₀ = π_l := hwf.loanUnique hloan hloan₀ rfl rfl
       have hpos : π_l.pos = π_b.pos := hpath ▸ hprefix.1
       rw [hpos]
-  have hK : BC.Ctx.Le (Γ.freshBelowGhost γ).freezePtr.toLftCtx
-      ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx :=
-    (BC.Ctx.Le.freeze_back _).trans (BC.Ctx.Le.killSet_self _ {γ})
   refine
     { group := BC.LftCtx.endableLifetimeCtx_freshBelow hfresh.1
       endable := ?_
@@ -177,7 +212,7 @@ theorem Env.ReorgInvariant.ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
         (fun _ h => h) (hof p hp)
       bcEnd := ⟨Ω.toBC, rfl, ?_⟩
       wellFormed := Env.WellFormed.endGhost_ofFreezePtr hfresh hgf hwf htv hvars
-      anonDroppable := Env.AnonDroppable.mono hK ?_ hinv.core.anonDroppable
+      anonDroppable := Env.AnonDroppable.endGhost_ofFreezePtr hfresh hinv.core.anonDroppable
       cyclicPairsSameFrame := hsame
       cyclicResPairsUnderVar := hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed
       borrowDepAcyclic := hinv.borrowDepAcyclic }
@@ -187,8 +222,6 @@ theorem Env.ReorgInvariant.ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
   · change BC.Env.EndLifetimes D ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx Ω.toBC Ω_r
     rw [hk]
     exact hend
-  · exact ((BC.Ctx.Le.freeze_back (Γ.freshBelowGhost γ).toLftCtx).killSet
-      (Γ.freshBelowGhost γ).ghosts).trans (LftCtx.killGhosts_le_killSet _ {γ})
 
 open Call in
 /-- `reorganization_endLifetimes_frameTransport_of` started from the reorganization invariant,

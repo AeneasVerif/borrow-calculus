@@ -70,7 +70,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   apply Subtype.rec (t := hs)
     (motive_1 := fun Γ _ _ v v' _ =>
       v.ReadProperty (rootLinked D Δ Γ Ω) → v'.ReadProperty (rootLinked D Δ Γ Ω))
-    (motive_2 := fun Γ _ _ _ _ => True)
+    (motive_2 := fun Γ _ _ _ _ _ => True)
   case refl => intros; subst_vars; assumption
   case transRule =>
     intro Γ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ h

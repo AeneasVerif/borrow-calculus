@@ -558,7 +558,12 @@
 /// BC forgettable judgement: 𝒟, Δ, Γ, Α ⊢_inside τ ≤ ⊥.
 #let jforgetbc(dctx, delta, gamma, alpha, inside, ty) = $#dctx, #delta, #gamma, #alpha tack.r_#inside #ty <= bot$
 /// LLBCα forgettable judgement: 𝒟, Δ, Γ, Α ⊢_inside v ≤ ⊥.
-#let jforgetv(dctx, delta, gamma, alpha, inside, value) = $#dctx, #delta, #gamma, #alpha tack.r_#inside #value <= bot$
+/// LLBCα value forgettability Γ, Α ⊢_inside^ε v ≤ ⊥; p is the polarity ε (none = ∘, not rendered)
+#let jforgetv(dctx, delta, gamma, alpha, inside, value, p: none) = if p == none {
+  $#dctx, #delta, #gamma, #alpha tack.r_#inside #value <= bot$
+} else {
+  $#dctx, #delta, #gamma, #alpha tack.r_#inside^#p #value <= bot$
+}
 /// LLBCα mixed forgettability of BC types: 𝒟, Δ, Γ, Α ⊢_G^inside τ ≤ ⊥ (lifetime premises in
 /// Γ, give-back comparisons in ⊢_G); ⊢_ghost^inside = ⊢_(Γ.ghosts)^inside when g is none;
 /// p is the polarity ε (none = ∘, not rendered), written after inside: ⊢_G^(inside, ε)

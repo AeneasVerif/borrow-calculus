@@ -210,7 +210,7 @@ theorem EnvWrite.refine_cyclicBase
           hwrite.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmb,
           hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_⟩
         · intro hAnon
-          exact hwrite.refine_cyclicBase_forgettable hwf.declsWf hread hcf hroot ht
+          exact hwrite.refine_cyclicBase_forgettable hwf.declsWf (Or.inr rfl) hread hcf hroot ht
             (hinv.core.anonDroppable hmem hAnon)
         · intro houter
           have houtget : Ω.outFrames.bindings[π.pos - Ω.curFrame.bindings.length]? = some (binder, root) := by
@@ -398,7 +398,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
           hwrite.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hrootRead) hmb,
           hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsb, ?_, ?_⟩
         · intro hAnon
-          exact hwrite.rebase_cyclicBase_forgettable hwf.declsWf hread hs.pkill hroot ht
+          exact hwrite.rebase_cyclicBase_forgettable hwf.declsWf (Or.inr rfl) hread hs hroot ht
             (hinv.core.anonDroppable hmem hAnon)
         · intro houter
           have houtget : Ω.outFrames.bindings[π.pos - Ω.curFrame.bindings.length]? = some (binder, root) := by

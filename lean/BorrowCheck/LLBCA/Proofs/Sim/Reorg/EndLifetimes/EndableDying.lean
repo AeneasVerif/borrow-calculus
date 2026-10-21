@@ -38,7 +38,7 @@ private theorem EndableSource.of_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
   · obtain ⟨T', hsub', hend'⟩ := SubtypeMixed.wrapShrLoans Α' hsub hend
     exact ⟨T', hsub'.mono_alpha_pm (Finset.empty_subset _), Or.inl hend'⟩
   · have htrue : ForgettableGhost D Δ (Γ.killSet Alpha) Α' true τ :=
-      hforget.mono_inside (fun _ => rfl)
+      hforget.pkill.mono_inside (fun _ => rfl)
     exact ⟨τ, .refl rfl, Or.inr htrue.change_alpha_inside⟩
 
 private theorem EnvRead.child {Ω : Env} {v w : Value} {e : PathElem}

@@ -55,7 +55,7 @@ theorem CheckBinding.bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∀ p ∈ (Ω.update i v').bindings,
       p.2.WellFormed D Δ Γ ∅ false ∧ p.2.AllValidLifetimes Γ ∧
       p.2.MutBorrowLinked D Δ Γ Ω ∧ p.2.SharedBorrowLinked D Δ Γ Ω ∧
-      (p.1 = .anon → Forgettable D Δ Γ ∅ false p.2) := by
+      (p.1 = .anon → ForgettablePol D Δ Γ (.pm Γ) ∅ false p.2) := by
   obtain ⟨b, old, hget, hwf', hal, hmb, hsb, hforget, hfrozen⟩ := h
   intro p hp
   rw [Env.bindings_update Ω i v' hget] at hp

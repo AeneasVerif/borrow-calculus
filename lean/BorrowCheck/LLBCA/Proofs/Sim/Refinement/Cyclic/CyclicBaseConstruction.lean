@@ -220,9 +220,9 @@ theorem Write.rebase_cyclicBase_image
 
 /-- Inversion of `ForgettableMixed-MutableBorrow`. -/
 private theorem forgettable_mutBorrow_invM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
-    {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool} {β : Option BC.Lifetime}
-    {p c : BC.Value} (h : ForgettableMixed D Δ Γ G .circ Α inside (.mutBorrow β p c)) :
-    SubtypeMixed D Δ (Γ.kill β) G .circ ∅ c p ∧ ForgettableMixed D Δ Γ G .circ ∅ true c := by
+    {G : Finset Lifetime} {ε : Polarity} {Α : BC.LftSet} {inside : Bool} {β : Option BC.Lifetime}
+    {p c : BC.Value} (h : ForgettableMixed D Δ Γ G ε Α inside (.mutBorrow β p c)) :
+    SubtypeMixed D Δ (Γ.kill β) G ε ∅ c p ∧ ForgettableMixed D Δ Γ G ε ∅ true c := by
   cases h with
   | mutBorrow he hs hf =>
       injection he with h₁ h₂ h₃
@@ -247,9 +247,10 @@ private theorem forgettable_mutBorrow_invM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
   | symbolic he => cases he
 
 private theorem killM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
-    {G : Finset Lifetime} {Α : BC.LftSet} {τ τ' : BC.Value} (β : Option BC.Lifetime)
-    (h : SubtypeMixed D Δ Γ G .circ Α τ τ') : SubtypeMixed D Δ (Γ.kill β) G .circ Α τ τ' :=
-  h.mono (BC.Ctx.Le.kill_self _ β) ((BC.Ctx.Le.kill_self _ β).killSet G)
+    {G : Finset Lifetime} {ε : Polarity} {Α : BC.LftSet} {τ τ' : BC.Value} (β : Option BC.Lifetime)
+    (h : SubtypeMixed D Δ Γ G ε Α τ τ') : SubtypeMixed D Δ (Γ.kill β) G ε Α τ τ' :=
+  h.transport_pol (BC.Ctx.Le.kill_self _ β) ((BC.Ctx.Le.kill_self _ β).killSet G)
+    (AlphaRetargetIn.refl _ _) (Polarity.TransRel.refl _ _)
 
 /-- A `±Γ` link of `Γ` is a `±Γ` link of the killed reading context `Γ.kill β`. -/
 private theorem killLink {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
@@ -260,18 +261,18 @@ private theorem killLink {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     ⟨Γ, rfl, ProtT.refl_sub (Γ.ghosts_kill_sub β), Γ.ghosts_kill_sub β, AnchorT.refl _⟩
 
 theorem Write.rebase_cyclicBase_forgettable
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {ε : Polarity}
     {source target : Value} {P : PathElems} {Α Αwf : BC.LftSet} {allow inside : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
-    (hD : D.WellFormed)
+    (hD : D.WellFormed) (hε : ε = .circ ∨ ε = .pm Γ)
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
-    (hs : SubtypeGhost D Δ Γ ∅ new old)
+    (hs : SubtypeGhostPol D Δ Γ ε ∅ new old)
     (hwrite : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) target)
     (hsource : source.WellFormed D Δ Γ Αwf allow)
     (htarget : target.WellFormed D Δ Γ Αwf allow)
-    (hf : Forgettable D Δ Γ Α inside source) :
-    Forgettable D Δ Γ Α inside target := by
+    (hf : ForgettablePol D Δ Γ ε Α inside source) :
+    ForgettablePol D Δ Γ ε Α inside target := by
   generalize heq : Value.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix = replacement at hwrite
   induction hwrite generalizing Α Αwf allow inside with
   | base hp hout =>
@@ -287,10 +288,10 @@ theorem Write.rebase_cyclicBase_forgettable
           | cons head tail => exact hfb
           | nil =>
               obtain ⟨hsub, hi⟩ := forgettable_mutBorrow_invM hfb
-              have hnc : new.Closed := (hs.closed_iff hD).mpr hsource.2.2.2.2.2.2.1.closed
-              have hnewW := (hs.wellFormedL_iff hD hnc).mpr hsource.2.2.2.2.2.2.1.toL
-              exact .mutBorrow rfl (SubtypeMixed.trans (killM _ hs) hsub)
-                (ForgettableMixed.of_subtype hD hnewW hnc hs hi)
+              have hnc : new.Closed := (hs.pkill.closed_iff hD).mpr hsource.2.2.2.2.2.2.1.closed
+              have hnewW := (hs.pkill.wellFormedL_iff hD hnc).mpr hsource.2.2.2.2.2.2.1.toL
+              exact .mutBorrow rfl (SubtypeMixed.transRule (killM _ hs) hsub)
+                (ForgettableMixed.of_subtypeCP hD hε hnewW hnc hs hi)
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
@@ -331,12 +332,12 @@ theorem Write.rebase_cyclicBase_forgettable
   | derefMutBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hb := hw.rebase_cyclicBase_image hr hs
+      have hb := hw.rebase_cyclicBase_image_pol hr hs
       cases hf with
       | ifThenElse hv => cases hv
       | mutBorrow hv ht hi =>
           cases hv
-          exact .mutBorrow rfl (SubtypeMixed.trans (killM _ (hb ∅)) ht)
+          exact .mutBorrow rfl (SubtypeMixed.transRule (killM _ (hb ∅)) ht)
             (ih hr hsource.2.2.2.1 htarget.2.2.2.1 hi rfl)
       | lit hv | var hv | tuple hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
@@ -346,12 +347,12 @@ theorem Write.rebase_cyclicBase_forgettable
   | resLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hb := hw.rebase_cyclicBase_image hr hs
+      have hb := hw.rebase_cyclicBase_image_pol hr hs
       cases hf with
       | ifThenElse hv => cases hv
       | resLoan hv ht hi hf =>
           cases hv
-          exact .resLoan rfl (SubtypeMixed.trans (killM _ (hb ∅)) ht)
+          exact .resLoan rfl (SubtypeMixed.transRule (killM _ (hb ∅)) ht)
             (ih hr hsource.2.2.2.1 htarget.2.2.2.1 hi rfl) hf
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
       | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
@@ -497,20 +498,21 @@ theorem Write.rebase_cyclicBase_forgettable
 
 
 theorem Write.refine_cyclicBase_forgettable
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {ε : Polarity}
     {source target : Value} {P : PathElems} {Α Αwf : BC.LftSet} {allow inside : Bool}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future old new : BC.Value} {suffix : List BC.Value}
-    (hD : D.WellFormed)
+    (hD : D.WellFormed) (hε : ε = .circ ∨ ε = .pm Γ)
     (hread : Read source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
     (hcf : BC.SourceConstructorRefines D Γ old new)
     (hwrite : Write source P (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) target)
     (hsource : source.WellFormed D Δ Γ Αwf allow)
     (htarget : target.WellFormed D Δ Γ Αwf allow)
-    (hf : Forgettable D Δ Γ Α inside source) :
-    Forgettable D Δ Γ Α inside target := by
-  exact hwrite.rebase_cyclicBase_forgettable hD hread
-    (.of_bc (hcf.subtypeRec hD (hsource.read_at hread).2.2.2.2.2.2.1.toV)) hsource htarget hf
+    (hf : ForgettablePol D Δ Γ ε Α inside source) :
+    ForgettablePol D Δ Γ ε Α inside target := by
+  exact hwrite.rebase_cyclicBase_forgettable hD hε hread
+    (SubtypeMixed.of_bc_le_any (hcf.subtypeRec hD (hsource.read_at hread).2.2.2.2.2.2.1.toV)
+      (BC.Ctx.Le.refl _)) hsource htarget hf
 
 theorem Write.rebase_cyclicBase_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
@@ -549,7 +551,7 @@ theorem Write.rebase_cyclicBase_wellFormed
       have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hchild rfl
       refine ⟨τ, hτ, hc', htyped', hfrozen.write hr hw hnewf, hτwf, ?_⟩
       intro hforgettable
-      exact hw.rebase_cyclicBase_forgettable hD hr hs hchild hc' (hforget hforgettable)
+      exact hw.rebase_cyclicBase_forgettable hD (Or.inl rfl) hr hs hchild hc' (hforget hforgettable)
   | derefMutBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
@@ -572,13 +574,13 @@ theorem Write.rebase_cyclicBase_wellFormed
         hfuture, hseq, ?_, hrest⟩
       intro he
       obtain ⟨hd, ht, hf⟩ := hhidden he
-      exact ⟨hd, .transRule (hw.rebase_cyclicBase_image_pol hr hsL ∅) ht, hw.rebase_cyclicBase_forgettable hD hr hs hc hc' hf⟩
+      exact ⟨hd, .transRule (hw.rebase_cyclicBase_image_pol hr hsL ∅) ht, hw.rebase_cyclicBase_forgettable hD (Or.inr rfl) hr hsL hc hc' hf⟩
   | cyclicResLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
       have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.2.2.2.1 rfl
       exact ⟨hsource.1, hsource.2.1, hsource.2.2.1,
-        hc', hw.rebase_cyclicBase_forgettable hD hr hs hsource.2.2.2.1 hc'
+        hc', hw.rebase_cyclicBase_forgettable hD (Or.inr rfl) hr hsL hsource.2.2.2.1 hc'
           hsource.2.2.2.2.1, hsource.2.2.2.2.2⟩
   | activatedResLoan hv hp hout hw ih =>
       subst_vars
@@ -596,7 +598,7 @@ theorem Write.rebase_cyclicBase_wellFormed
       have hr := hread.after_child rfl
       have hb := hw.rebase_cyclicBase_image hr hs
       have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.1 rfl
-      have hf' := hw.rebase_cyclicBase_forgettable hD hr hs hsource.1 hc' hsource.2.2.2.2.1
+      have hf' := hw.rebase_cyclicBase_forgettable hD (Or.inr rfl) hr hsL hsource.1 hc' hsource.2.2.2.2.1
       /- The rebased payload's link: the `±` image of the rebase, moved to the killed reading
          context, then the old payload link. -/
       have hbL := hw.rebase_cyclicBase_image_pol hr hsL
@@ -612,7 +614,7 @@ theorem Write.rebase_cyclicBase_wellFormed
       have hr := hread.after_child rfl
       have hb := hw.rebase_cyclicBase_image hr hs
       have hc' := ih hr (fun h => hvar (List.mem_cons_of_mem _ h)) hsource.2.2.1 rfl
-      have hf' := hw.rebase_cyclicBase_forgettable hD hr hs hsource.2.2.1 hc' hsource.1
+      have hf' := hw.rebase_cyclicBase_forgettable hD (Or.inr rfl) hr hsL hsource.2.2.1 hc' hsource.1
       exact ⟨hf', (hb Α).toCompatRec hD hc'.toBC |>.trans hsource.2.1,
         hc', hsource.2.2.2⟩
   | fieldTuple hv hget hp hout hw ih =>

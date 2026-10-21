@@ -644,6 +644,13 @@ abbrev ForgettableGhost (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.
     (inside : Bool) (τ : BC.Value) : Prop :=
   ForgettableMixed D Δ Γ Γ.ghosts .circ Α inside τ
 
+/-- `𝒟, Δ, Γ, Α ⊢_ghost^(inside, ε) τ ≤ ⊥`: the mixed forgettability at `G = Γ.ghosts` and at
+    the polarity `ε` (the premises of the LLBCα value forgettability at `ε`, RC-16a). -/
+@[typst "jforgetmixed" [true, true, true, true, true, true, true]]
+abbrev ForgettableGhostPol (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (ε : Polarity)
+    (Α : BC.LftSet) (inside : Bool) (τ : BC.Value) : Prop :=
+  ForgettableMixed D Δ Γ Γ.ghosts ε Α inside τ
+
 /-- Mixed typing of an LLBCα value as a BC type, `𝒟, Δ, Γ, Α ⊢_G^ε v ≤ τ`
     (§ Compatibility and typing): the value is converted exactly, then its BC type may be
     widened by the mixed subtyping at `G` and `ε`. -/

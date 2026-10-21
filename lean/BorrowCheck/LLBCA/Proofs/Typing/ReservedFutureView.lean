@@ -258,7 +258,7 @@ theorem Value.activationCyclicResLoan_wellFormed {v_c : Value} {Γ : LftCtx}
     (hvis : vis = false → BC.LftDead Γ β)
     (hs : subtypeSequence D Δ Γ Α τ_f τs)
     (hc : v_c.WellFormed D Δ Γ Α_c true)
-    (hforget : Forgettable D Δ Γ ∅ true v_c)
+    (hforget : ForgettablePol D Δ Γ (.pm Γ) ∅ true v_c)
     (hf : BC.Value.WellFormed D Δ.toBC τ_f)
     (hts : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) :
     (activationCyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c).WellFormed D Δ Γ Α allowDead := by

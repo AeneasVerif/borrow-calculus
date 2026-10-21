@@ -539,11 +539,8 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           · intro hh
             have hfc := (hwf.2.2.2.2.2.2.2.1 hh).2.2.toBC hwf.2.2.2.1
             have hcv := Value.AllValidLifetimes.write hsv.2.2.2.2.1 hw hnv
-            have hf := transportForgettableBackward hD hwf' hcv rfl
-              (SubtypeMixed.forgettable_leftRec hD hwf'.toBC
-                hwf'.toBC_closed
-                (SubtypeMixed.of_bc (hb.mono_alpha (Finset.empty_subset _)))
-                hfc.change_alpha_inside)
+            have hf := ForgettablePol.of_bcSubtype (Or.inr rfl) hD hwf' hcv
+              (hb.mono_alpha (Finset.empty_subset _)) hfc.change_alpha_inside
             exact hf.change_alpha (fun _ _ => Or.inl rfl)
           · intro hh
             exact SubtypeMixed.transRule ((SubtypeMixed.of_bc_le_any hb (BC.Ctx.Le.refl _))) (hwf.2.2.2.2.2.2.2.1 hh).2.1
@@ -662,9 +659,8 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hwf' := hwf.2.2.1.subtype hD hs
           have hb := hw.subtype_back hr.toRead hback Γ Α
           have hcv := Value.AllValidLifetimes.write (w := inner) hsv hw hnv
-          have hf := transportForgettableBackward hD hwf' hcv rfl
-            (SubtypeMixed.forgettable_leftRec hD hwf'.toBC hwf'.toBC_closed
-              (SubtypeMixed.of_bc hb) (hwf.1.toBC hwf.2.2.1))
+          have hf := ForgettablePol.of_bcSubtype (Or.inr rfl) hD hwf' hcv hb
+            (hwf.1.toBC hwf.2.2.1)
           have hc := CompatType.subtype hD hwf.2.1 hs hwf.2.2.1.to_allowDead hwf'
           exact .botBotValue rfl rfl (.refl rfl) hs hf hc
       | base | var | derefBox | derefMutBorrow

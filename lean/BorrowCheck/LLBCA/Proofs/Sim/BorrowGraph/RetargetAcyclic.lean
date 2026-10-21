@@ -65,7 +65,7 @@ theorem Subtype.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     (h : Subtype D Δ Γ Α Λ v w) : w.zeroLoans = v.zeroLoans := by
   apply Subtype.rec (t := h)
     (motive_1 := fun Γ _ _ v w _ => w.zeroLoans = v.zeroLoans)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros; subst_vars; simp only [Value.zeroLoans]
   case ifThenElse =>
@@ -431,7 +431,7 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCt
     (h : Subtype D Δ Γ Α Λ v w) : w.ownerZeroKeys = v.ownerZeroKeys := by
   apply Subtype.rec (t := h)
     (motive_1 := fun Γ _ _ v w _ => w.ownerZeroKeys = v.ownerZeroKeys)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros; subst_vars; simp only [Value.ownerZeroKeys]
   case ifThenElse =>
