@@ -604,8 +604,8 @@ theorem SharedSubtypeVT.pending_current
 
 /-- The LLBCα pullback of a source-constructor refinement `base → target`:
     every value having shared views `initial ⊑ base` and `target` has a shared
-    view refining `initial` and bounding `target`. The shared core of the value
-    is a common all-valid `⊢_ghost` lower bound of both views, so the
+    view refining `initial` and bounding `target`. Without function-pointer values, the shared
+    core of the value is a common all-valid `⊢_ghost` lower bound of both views, so the
     mixed-source pullback applies to it. The base comparison and the bound are
     `⊢_Gb ≤ˢ` comparisons for some `Gb ⊆ Γ.ghosts`. -/
 theorem SharedSubtypeVT.source_constructor_pullback_mixed
@@ -625,10 +625,22 @@ theorem SharedSubtypeVT.source_constructor_pullback_mixed
   have hσ := v.sharedCore_shared D Δ Γ hvw
   have hicl : initial.Closed :=
     SharedSubtypeVTP.closed hD hvw hold
-  obtain ⟨ζ, hc, hs, ht⟩ := hctor.pullback hD hG hw hicl hli hlb hbc
-    (Value.sharedCore_allLive (hwf.allLive_of_envRead hr)) (hwf.accessCoherentGhost hacyc hr hσ)
-    hbase (hold.toSharedCore hD hvw) (hnew.toSharedCore hD hvw)
-  exact ⟨ζ, hc, hσ.transGhost hD hvw hs, ht⟩
+  by_cases hn : v.NoFnPtr
+  · obtain ⟨ζ, hc, hs, ht⟩ := hctor.pullback hD hG hw hicl hli hlb hbc
+      (Value.sharedCore_allLive (hwf.allLive_of_envRead hr)) (hwf.accessCoherentGhost hacyc hr hσ)
+      hbase (hold.toSharedCore_le_of_noFnPtr hD hvw hn (.refl _) (.refl _))
+      (hnew.toSharedCore_le_of_noFnPtr hD hvw hn (.refl _) (.refl _))
+    exact ⟨ζ, hc, hσ.transGhost hD hvw hs, ht⟩
+  · /- PN-TODO(R5-pullback): `v` holds a function-pointer value (or a dead/cyclic mutable
+       borrow, whose pinned current is only compared up to its function-pointer types, RC-20).
+       The shared core is then no lower bound of the two views (R5: two pins of a pointer are
+       independent), so `SourceConstructorRefines.pullback` has no common source. The statement
+       is believed true: at a pointer leaf, the refinement keeps the leaf of `base`, which is
+       above the leaf of `initial` (`hbase`), so `initial`'s leaf is a lower bound of both views
+       there. Missing: a common lower bound taking its pointer leaves from `initial` (a view of
+       `v` agreeing with the shared core outside the pointers), and its comparison with `target`,
+       which follows `hbase` and `hctor` position-wise (see `reports/pC5-log.md`). -/
+    sorry
 
 /-- `SharedSubtypeVT.source_constructor_pullback_mixed` for a BC base comparison and bound. -/
 theorem SharedSubtypeVT.source_constructor_pullback

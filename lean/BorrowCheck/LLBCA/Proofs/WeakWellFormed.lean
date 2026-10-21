@@ -635,7 +635,7 @@ private theorem compat_mutLoan_inner {D : BC.DeclCtx} {α : Option Lifetime} {τ
 mutual
 
 /-- The shared core of a weakly well-formed value is layout-compatible with its
-    BC image. This is the weak counterpart of `Value.sharedCore_toBC`, used to
+    BC image. This is the weak counterpart of `Value.sharedCore_compat_toBC`, used to
     re-establish the weak pin conjuncts when a pin is created from a shared core. -/
 theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : v.WeakWellFormed D Δ) : BC.Compat D (v.sharedCore D) v.toBC := by
