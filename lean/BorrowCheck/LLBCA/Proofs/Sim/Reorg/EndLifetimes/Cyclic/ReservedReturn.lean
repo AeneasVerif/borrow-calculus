@@ -330,10 +330,10 @@ theorem Env.cyclicResBorrow_return_noHardShrBorrow {D : BC.DeclCtx} {Δ : TyVarC
   exact hnosb hs
 
 private theorem Forgettable.cyclicResLoan_future {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {vis : Bool} {ℓ : LoanId}
+    {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool} {vis : Bool} {ℓ : LoanId}
     {β₀ β : Lifetime} {f : BC.Value} {ts : List BC.Value} {current : Value}
-    (h : Forgettable D Δ Γ Α inside (.cyclicResLoan vis ℓ Α_c β₀ β f ts current)) :
-    ForgettableGhost D Δ Γ Α inside (latestFuture f ts) ∧
+    (h : ForgettablePol D Δ Γ ε Α inside (.cyclicResLoan vis ℓ Α_c β₀ β f ts current)) :
+    ForgettableGhostPol D Δ Γ ε Α inside (latestFuture f ts) ∧
       (inside = true ∨ BC.LftDead Γ (some β)) := by
   cases h with
   | cyclicResLoan hv hf =>
@@ -373,22 +373,25 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
     cases vis with
     | false => exact hwf
     | true => exact hwf
-  have hforget : ∀ {Α' : BC.LftSet} {inside : Bool},
+  have hforget : ∀ {ε : Polarity} {Α' : BC.LftSet} {inside : Bool},
+      (ε = .circ ∨ ε = .pm (Γ.killSet Alpha)) →
       ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π_l) Α' inside
         (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current) →
-      Forgettable D Δ (Γ.killSet Alpha) Α' inside (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current) →
-      Forgettable D Δ (Γ.killSet Alpha) Α' inside
+      ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside
+        (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current) →
+      ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside
         (if vis then Value.fakeMutLoan β'_l v_f else v_f) := by
-    intro Α' inside hside hf
-    obtain ⟨hinner, hallow⟩ := hf.cyclicResLoan_future
-    have hvalue : Forgettable D Δ (Γ.killSet Alpha) Α' inside v_f := by
+    intro ε Α' inside hε hside hf
+    obtain ⟨hinner, hallow⟩ := Forgettable.cyclicResLoan_future hf
+    have hvalue : ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside v_f := by
       rcases hside with hins | hfrozen | hretarget
       · subst hins
-        have h₀ : Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true v_f :=
-          transportForgettableBackward hD hwf hlF hto hinner.change_alpha_inside
+        have h₀ : ForgettablePol D Δ (Γ.killSet Alpha) ε (Ω.alphaAt (Γ.killSet Alpha) π_l) true
+            v_f :=
+          transportForgettableBackwardPol hε hD hwf hlF hto hinner.change_alpha_inside
         exact h₀.change_alpha (fun _ _ => .inl rfl)
       · exact (hdead.not_live ((Γ.killSet Alpha).frozenLive hfrozen.1)).elim
-      · exact transportForgettableBackward hD
+      · exact transportForgettableBackwardPol hε hD
           (hwf.change_alpha (fun a ha => hretarget a ha)) hlF hto hinner
     have hallow' : inside = true ∨ BC.LftDead (Γ.killSet Alpha) β'_l := by
       rcases hallow with hi | hd

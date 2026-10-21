@@ -56,7 +56,7 @@ def documentSections : List (String × List Lean.Name) :=
         ``LLBCA.Value.sharedCore,
         ``LLBCA.SharedSubtypeVTP,
         ``LLBCA.Subtype,
-        ``LLBCA.Forgettable, ``LLBCA.Overwritable, ``LLBCA.Copy,
+        ``LLBCA.ForgettablePol, ``LLBCA.Overwritable, ``LLBCA.Copy,
         ``LLBCA.Moveable,
         ``LLBCA.EqModComp, ``LLBCA.RawRefine,
         ``LLBCA.PureType,

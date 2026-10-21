@@ -237,7 +237,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                 exact ih (v := w) (by
                     simp only [Value.bot.sizeOf_spec, Option.some.sizeOf_spec] at hsize
                     omega)
-                  hwf.2.2.1 hal hwf.1
+                  hwf.2.2.1 hal hwf.1.pkill
         | mutLoan hv hbc =>
             subst hv
             exact absurd hal.2.1
@@ -596,7 +596,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             | none => simp only [Value.StructMoveable]
             | some w =>
                 simp only [Value.StructMoveable]
-                exact Forgettable.structMoveable hwf.2.2.1 hal hwf.1
+                exact Forgettable.structMoveable hwf.2.2.1 hal hwf.1.pkill
         case mutLoanVisible =>
             intros
             rename_i hv hτ

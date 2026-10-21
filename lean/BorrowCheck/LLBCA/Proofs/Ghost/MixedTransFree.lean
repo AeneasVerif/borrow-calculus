@@ -90,18 +90,6 @@ theorem _root_.BorrowCheck.LLBCA.ForgettableMixed.guardPre {D : DeclCtx}
       exact .mutBorrow (β := none) rfl (by rw [LLBCA.LftCtx.kill_none]; exact .transRule hs hp) hf
   | _ => rename_i he; cases he
 
-/-- Every polarity is related to itself by the transport of polarities at a fixed `G`
-    (the protection context is kept). -/
-theorem _root_.BorrowCheck.LLBCA.Polarity.TransRel.refl (G : Finset Lifetime)
-    (ε : LLBCA.Polarity) : LLBCA.Polarity.TransRel G G ε ε := by
-  cases ε with
-  | circ => rfl
-  | pos Γ_b =>
-      exact ⟨Γ_b, rfl, LLBCA.ProtT.refl_sub (subset_refl _), subset_refl _, LLBCA.AnchorT.refl _⟩
-  | pm Γ_b =>
-      exact ⟨Γ_b, rfl, LLBCA.ProtT.refl_sub (subset_refl _), subset_refl _, LLBCA.AnchorT.refl _⟩
-  | neg Γ_b => exact ⟨Γ_b, rfl, LLBCA.ProtT.refl_sub (subset_refl _), LLBCA.AnchorT.refl _⟩
-
 theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.monoM {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
     {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ Γ' : LLBCA.LftCtx} {Α : LftSet} {τ τ' : Value}
     (h : SubtypeMixed D Δ Γ G ε Α τ τ') (hΓ : MLe G Γ Γ') : SubtypeMixed D Δ Γ' G ε Α τ τ' :=

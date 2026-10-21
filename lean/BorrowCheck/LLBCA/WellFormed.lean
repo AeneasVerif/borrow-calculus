@@ -110,7 +110,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       -- protected in `Γ`)
       HasTypeGhostPol D Δ (Γ.kill (some α₀)) (.pm Γ) Α v τ_f ∧
       subtypeSequence D Δ Γ Α τ_f τs ∧
-      Forgettable D Δ Γ ∅ true v ∧
+      ForgettablePol D Δ Γ (.pm Γ) ∅ true v ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .fakeMutLoan _ v => v.WellFormed D Δ Γ Α allowDead
@@ -169,7 +169,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       subtypeSequence D Δ Γ Α τ_f τs ∧
       (res = false →
         BC.LftDead Γ α ∧ HasTypeGhostPol D Δ Γ (.pm Γ) ∅ v_c τ_p ∧
-          Forgettable D Δ Γ ∅ true v_c) ∧
+          ForgettablePol D Δ Γ (.pm Γ) ∅ true v_c) ∧
       (vis = false → BC.LftDead Γ β) ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
@@ -185,7 +185,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       subtypeSequence D Δ Γ Α τ_f τs ∧
       -- the retained content is checked under the set `Α_c` stored in the cyclic pair
       v_c.WellFormed D Δ Γ Α_c true ∧
-      Forgettable D Δ Γ ∅ true v_c ∧
+      ForgettablePol D Δ Γ (.pm Γ) ∅ true v_c ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .box v => v.WellFormed D Δ Γ Α allowDead
@@ -210,7 +210,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .bot none τ => BC.Value.WellFormed D Δ.toBC τ
   | .bot (some v) τ =>
-      Forgettable D Δ Γ Α false v ∧
+      ForgettablePol D Δ Γ (.pm Γ) Α false v ∧
       CompatType D v τ ∧
       v.WellFormed D Δ Γ Α allowDead ∧
       BC.Value.WellFormed D Δ.toBC τ

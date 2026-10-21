@@ -44,7 +44,7 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (h : Subtype D Δ Γ Α Λ v w) : Subtype D Δ Γ Α (Λ ∪ v.loanSet) v w := by
   apply Subtype.rec (t := h)
     (motive_1 := fun Γ Α Λ v w _ => Subtype D Δ Γ Α (Λ ∪ v.loanSet) v w)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case literalValue =>
     intro Γ Α Λ v w lit hv hw
     exact .literalValue hv hw

@@ -121,7 +121,7 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
       hr.mutBorrowLinked_source (hΩ.mutBorrowLinked_of_envRead hroot),
       hr.sharedBorrowLinked_source (hΩ.sharedBorrowLinked_of_envRead hroot), ?_, ?_⟩
     · intro hAnon
-      exact hr.forgettable_lower hΩ.declsWf
+      exact hr.forgettable_lower_pm hΩ.declsWf
         (v.cyclicSnapshot_ordinaryBases false hΩ.declsWf hv hb).1 hv hw hsv
           (hinv.core.anonDroppable hmem hAnon)
     · intro houter

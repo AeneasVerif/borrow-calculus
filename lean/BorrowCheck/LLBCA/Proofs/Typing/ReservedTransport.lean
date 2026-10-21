@@ -160,7 +160,7 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   apply Subtype.rec (t := h)
     (motive_1 := fun Γ _ _ v w _ =>
       List.Forall₂ (ReservedRecord.Rel D Δ Γ) v.reservedRecords w.reservedRecords)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case refl => intros; subst_vars; exact ReservedRecords.refl _
   case transRule =>
     intro Γ Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁

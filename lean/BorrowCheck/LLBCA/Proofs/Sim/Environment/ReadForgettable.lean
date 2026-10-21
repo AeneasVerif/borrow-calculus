@@ -101,7 +101,7 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
   | virtualMutLoan hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := hwf.wellFormed_read henv
-      exact ih (henv.append (.virtualMutLoan rfl rfl (.base rfl rfl))) hlocal.2.2.2.2.1
+      exact ih (henv.append (.virtualMutLoan rfl rfl (.base rfl rfl))) hlocal.2.2.2.2.1.pkill
   | fakeMutLoan hv hp hi ih =>
       subst_vars
       cases hf with
@@ -115,7 +115,7 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst_vars
       obtain ⟨Α, hlocal⟩ := hwf.wellFormed_read henv
       exact ih (henv.append (.bot rfl rfl (.base rfl rfl)))
-        (hlocal.1.inside_empty hwf.declsWf hlocal.2.2.1 (hval.read henv :))
+        (hlocal.1.pkill.inside_empty hwf.declsWf hlocal.2.2.1 (hval.read henv :))
   | shrLoan hv hp hi ih =>
       subst_vars
       cases hf with
@@ -136,7 +136,7 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
   | cyclicResLoan hv hp hi ih =>
       subst_vars
-      exact ih (henv.append (.cyclicResLoan rfl rfl (.base rfl rfl))) (hwf.crlCurrentForgettable henv)
+      exact ih (henv.append (.cyclicResLoan rfl rfl (.base rfl rfl))) (hwf.crlCurrentForgettable henv).pkill
   | activatedResLoan hv hp hi ih =>
       subst_vars
       cases hf with
@@ -200,7 +200,7 @@ theorem Env.WellFormed.crb_base_forgettable_of_closed
   obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hl, hpre⟩ := hclosed.2 hb
   have hchild := hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))
   obtain ⟨P, he, hi⟩ := hchild.read_of_prefix hb hpre
-  have hforget := hwf.read_forgettable hval hcmb hchild (hwf.crlCurrentForgettable hl) hi
+  have hforget := hwf.read_forgettable hval hcmb hchild (hwf.crlCurrentForgettable hl).pkill hi
   obtain ⟨Α, hw⟩ := hwf.wellFormed_read hb
   cases hforget with
   | ifThenElse hv => cases hv

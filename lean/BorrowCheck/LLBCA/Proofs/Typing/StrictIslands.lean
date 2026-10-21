@@ -92,7 +92,7 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCt
     v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ := by
   apply Subtype.rec (t := hs)
     (motive_1 := fun Γ _ _ v v' _ => v.StrictIslands D Δ Γ → v'.StrictIslands D Δ Γ)
-    (motive_2 := fun Γ _ _ _ _ => True)
+    (motive_2 := fun Γ _ _ _ _ _ => True)
   case literalValue => intros; subst_vars; trivial
   case symbolicElim => intros; subst_vars; trivial
   case symbolicSubtype => intros; subst_vars; trivial

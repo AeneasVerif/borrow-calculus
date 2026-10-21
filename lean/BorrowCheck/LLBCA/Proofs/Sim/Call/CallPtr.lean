@@ -1119,7 +1119,7 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
             hmove_out_rt hi_r hbottoms_raw hget_out himage_r
         have hover_frame : ∀ bv ∈ Ω_w.curFrame.bindings, Overwritable Ω_w bv.2 :=
           hi_w.curFrame_overwritable_of_move hlook_w hmove_out_rt.moveable_of_move
-            (by rw [← hΩ_r]; exact hd_r)
+            (by rw [← hΩ_r]; exact fun p hp => (hd_r p hp).pkill)
         have hle_b : Γ_b.Le (Γ.freshBelowGhost γ).freezePtr.freeze := by
           refine ⟨?_, hghosts_b.1.trans (Finset.inter_eq_left.mpr hghosts), hghosts_b.2⟩
           rw [hcontext_b]
@@ -1195,7 +1195,7 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
             (LftCtx.freshBelowGhost_below hfresh.1) hdecl rfl hleninputs hlenτ
             hσlftP hσtyP hchainP hinputTypesGhost hwargsP hconsσ hfreshP rfl
             hentrySubtype hentryFrame hbodyExec
-            hle_bP hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt hd_r rfl
+            hle_bP hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt (fun p hp => (hd_r p hp).pkill) rfl
             hplace_destG hcompat_dest hforget_destG hover_dest hwrite_dest rfl hpost rfl
         · rw [hframes_final]
           simpa only [hframem, hframes₁] using hreturn_frame

@@ -101,7 +101,7 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     cases v with
     | none => rfl
     | some v =>
-        have hsm := hwf.1.structMoveable_of_wellFormed hwf.2.2.1 hal
+        have hsm := hwf.1.pkill.structMoveable_of_wellFormed hwf.2.2.1 hal
         exact ih v rfl hsm hwf.2.2.1 hal
           (hc.read_without_cycle (.bot rfl rfl (.base rfl rfl)) (by simp))
   case tuple =>

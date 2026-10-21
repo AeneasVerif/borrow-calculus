@@ -140,6 +140,21 @@ theorem SharedSubtypeMixed.grow_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' X X'
     SharedSubtypeMixed D Δ X' X'.ghosts (.pm Γ') τ τ' :=
   h.transport_polG hX.ctxLe hX.killGhostsLe (Polarity.TransRelG.grow_pm hgr hX)
 
+/-- **LLBCα forgettability at `±` grows with the ghosts** (RC-16a): its premises move as the
+    links do (`SubtypeMixed.grow_pm`), the killed ones at the ghosts of the context. -/
+theorem ForgettablePol.grow_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {Α : BC.LftSet} {inside : Bool} {v : Value} (hgr : Γ.GhostGrow Γ')
+    (h : ForgettablePol D Δ Γ (.pm Γ) Α inside v) :
+    ForgettablePol D Δ Γ' (.pm Γ') Α inside v :=
+  h.map
+    (fun hf => hf.transport_polG hgr.read.ctxLe hgr.read.killGhostsLe (AlphaRetargetIn.refl _ _)
+      (Polarity.TransRelG.grow_pm hgr hgr.read))
+    (fun hs => hs.transport_polG hgr.read.ctxLe hgr.read.killGhostsLe (AlphaRetargetIn.refl _ _)
+      (Polarity.TransRelG.grow_pm hgr hgr.read))
+    (fun hs => hs.transport_polG (hgr.read.ctxLe.kill _) (hgr.read.killGhostsLe.killSet_kill_both _)
+      (AlphaRetargetIn.refl _ _) (Polarity.TransRelG.grow_pm hgr hgr.read))
+    hgr.read.ctxLe.lftDead hgr.read.ctxLe.lftLe
+
 theorem subtypeSequence.grow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     {τ_f : BC.Value} {τs : List BC.Value} (hgr : Γ.GhostGrow Γ')
     (h : subtypeSequence D Δ Γ Α τ_f τs) : subtypeSequence D Δ Γ' Α τ_f τs := by
@@ -299,7 +314,7 @@ theorem Value.WellFormed.grow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
               (ih hDeadBack hc (by simp at hsize; omega)).change_alpha
                 (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'), hcp, hpf, hs.grow hgr,
               fun hv => ⟨hΓΓ'.lftDead (hh hv).1, (hh hv).2.1.grow_pm hgr hgr.read,
-                (hh hv).2.2.mono hΓΓ' hg⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf, hts⟩
+                (hh hv).2.2.grow_pm hgr⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf, hts⟩
         | resBorrow =>
             obtain ⟨ha, hb, hab, hres, hs, hc, hpin, hp, hf, hts⟩ := hwf
             exact ⟨hΓΓ'.lftLe ha, hΓΓ'.lftLe hb, hΓΓ'.lftLe hab,
@@ -317,7 +332,7 @@ theorem Value.WellFormed.grow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
             exact ⟨hΓΓ'.lftLe hwf.1, fun hv => hΓΓ'.lftDead (hwf.2.1 hv),
               hwf.2.2.1.grow hgr,
               ih (fun h => absurd h (by simp)) hwf.2.2.2.1 (by simp at hsize; omega),
-              hwf.2.2.2.2.1.mono hΓΓ' hg, hwf.2.2.2.2.2⟩
+              hwf.2.2.2.2.1.grow_pm hgr, hwf.2.2.2.2.2⟩
         | cyclicResBorrow =>
             exact ⟨hΓΓ'.lftLe hwf.1,
               (CyclicCover.mono hΓΓ' hDeadBack hwf.2.1).retarget
@@ -345,7 +360,7 @@ theorem Value.WellFormed.grow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
               hΓΓ'.lftLe hwf.2.1,
               SubtypeMixed.grow_pm hgr (hgr.read.kill _) hwf.2.2.1,
               hwf.2.2.2.1.grow hgr,
-              hwf.2.2.2.2.1.mono hΓΓ' hg,
+              hwf.2.2.2.2.1.grow_pm hgr,
               hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
         | fakeMutLoan α v =>
             change v.WellFormed D Δ Γ Α allowDead at hwf
@@ -389,7 +404,7 @@ theorem Value.WellFormed.grow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
             cases vopt with
             | none => exact hwf
             | some v =>
-                exact ⟨hwf.1.mono hΓΓ' hg, hwf.2.1,
+                exact ⟨hwf.1.grow_pm hgr, hwf.2.1,
                   ih hDeadBack hwf.2.2.1 (by simp_all; omega), hwf.2.2.2⟩
         | adt T n? cons αs τs vs =>
             simp only [Value.WellFormed] at hwf ⊢
@@ -493,7 +508,7 @@ theorem Env.CoreSimInvariant.grow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lft
     {held : List Value} {Ω : Env} (hgr : Γ.GhostGrow Γ')
     (h : Env.CoreSimInvariant D Δ Γ held Ω) : Env.CoreSimInvariant D Δ Γ' held Ω :=
   ⟨h.wellFormedAndLive.grow hgr,
-    Env.AnonDroppable.mono hgr.read.ctxLe hgr.read.killGhostsLe h.anonDroppable,
+    fun hmem hb => (h.anonDroppable hmem hb).grow_pm hgr,
     Env.OuterFramesFrozen.mono (fun _ hr => hgr.frozen_eq ▸ hr) h.outerFrozen⟩
 
 /-- `Copy` when the ghosts grow: `Copy-SharedBorrow` reads `⊢_ghost` at `∘`, `Copy-FnPtr` a pin. -/

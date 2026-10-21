@@ -14,9 +14,9 @@ private theorem forget_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
     {Α : BC.LftSet} {inside ad₀ ad₁ : Bool} {v w : Value}
     (hD : D.WellFormed) (hw₀ : v.WellFormed D Δ Γ Α ad₀)
     (hw₁ : w.WellFormed D Δ Γ Α ad₁) {Γv : BC.LftCtx} (hval : w.AllValidLifetimes Γv)
-    (he : w.toBC = v.toBC) (hf : Forgettable D Δ Γ Α inside v) :
-    Forgettable D Δ Γ Α inside w :=
-  transportForgettableBackward hD hw₁ hval he (hf.toBC hw₀)
+    (he : w.toBC = v.toBC) (hf : ForgettablePol D Δ Γ (.pm Γ) Α inside v) :
+    ForgettablePol D Δ Γ (.pm Γ) Α inside w :=
+  transportForgettableBackwardPol (Or.inr rfl) hD hw₁ hval he (hf.toBC hw₀)
 
 /-- `forget_image` at `inside = true`, where the index is inert, so the two
     values may be well formed at arbitrary indices. -/
@@ -24,9 +24,9 @@ private theorem forget_image_inside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA
     {Α Α₀ Α₁ : BC.LftSet} {ad₀ ad₁ : Bool} {v w : Value}
     (hD : D.WellFormed) (hw₀ : v.WellFormed D Δ Γ Α₀ ad₀)
     (hw₁ : w.WellFormed D Δ Γ Α₁ ad₁) {Γv : BC.LftCtx} (hval : w.AllValidLifetimes Γv)
-    (he : w.toBC = v.toBC) (hf : Forgettable D Δ Γ Α true v) :
-    Forgettable D Δ Γ Α true w :=
-  (transportForgettableBackward hD hw₁ hval he
+    (he : w.toBC = v.toBC) (hf : ForgettablePol D Δ Γ (.pm Γ) Α true v) :
+    ForgettablePol D Δ Γ (.pm Γ) Α true w :=
+  (transportForgettableBackwardPol (Or.inr rfl) hD hw₁ hval he
     (((hf.change_alpha (Α' := Α₀) (fun _ _ => Or.inl rfl)).toBC hw₀).change_alpha
       (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)
 
@@ -227,7 +227,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
       | virtualMutLoan α₀ α c f ts =>
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c)
             hw.1 hl.2.2.1 hi rfl
-          have hf : Forgettable D Δ Γ ∅ true c.strictView := (forget_image hD hw.1 hc
+          have hf : ForgettablePol D Δ Γ (.pm Γ) ∅ true c.strictView := (forget_image hD hw.1 hc
             (Value.strictView_allLive hl.2.2.1) c.strictView_toBC
             hw.2.2.2.2.1.of_empty_alpha).change_alpha (fun _ _ => Or.inl rfl)
           have ht : HasTypeGhostPol D Δ (Γ.kill (some α₀)) (.pm Γ) Α c.strictView f := by
@@ -262,7 +262,8 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c)
             hw.2.2.2.1 hl.2.2.2.2.1 hi rfl
           have hhidden : res = false → BC.LftDead Γ α ∧
-              HasTypeGhostPol D Δ Γ (.pm Γ) ∅ c.strictView p ∧ Forgettable D Δ Γ ∅ true c.strictView := by
+              HasTypeGhostPol D Δ Γ (.pm Γ) ∅ c.strictView p ∧
+                ForgettablePol D Δ Γ (.pm Γ) ∅ true c.strictView := by
             intro hv
             obtain ⟨hd, ht, hfc⟩ := hw.2.2.2.2.2.2.2.1 hv
             exact ⟨hd, by simpa only [HasTypeGhostPol, HasTypeMixed, Value.strictView_toBC] using ht,

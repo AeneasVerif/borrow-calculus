@@ -372,7 +372,8 @@ theorem assign_sim_realization_of_namespace
                         hclosed₁.tail_consAnon
                         (EnvWrite.base hlook_new
                           hwrite_new rfl))
-                      hforget_dest,
+                      (ForgettablePol.of_toBC_pm hD hwf_dest (hwf₁.allLive_read hreadHeld)
+                        hto_dest hdrop),
                     Env.OuterFramesFrozen.pushAnon
                       (hfrozen₁.write_place
                         (.base hfind hlook_dest hpe)

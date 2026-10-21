@@ -111,7 +111,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ _ _ v v' _ =>
       v.WeakWellFormed D Δ → v'.WeakWellFormed D Δ ∧ BC.Compat D v.toBC v'.toBC)
-    (motive_2 := fun Γ _ _ _ _ => True)
+    (motive_2 := fun Γ _ _ _ _ _ => True)
   case refl =>
     intro Γ Α Λ v v' he hw
     subst v'

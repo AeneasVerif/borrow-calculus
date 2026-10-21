@@ -189,7 +189,7 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   clear h
   apply Subtype.rec (t := hs)
     (motive_1 := fun _ _ _ v v' _ => v.CyclicBaseShape → v'.CyclicBaseShape)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars

@@ -208,13 +208,13 @@ theorem Write.inv_fieldAdt {T : String} {n : Nat} {cons : Bool}
 
 /-- Forgettability survives the wrap: a hidden shared loan is forgotten by
     forgetting its content, and the BC image under every borrow is unchanged. -/
-theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {ε : Polarity}
     {root v_a out : Value} {Pi : PathElems} {Α : BC.LftSet} {ins : Bool}
     {ℓ : LoanId} {β : Option Lifetime}
     (hpath : HiddenWrapPath root Pi v_a)
     (hwrite : Write root Pi (.shrLoan false ℓ β v_a) out)
-    (hf : Forgettable D Δ Γ Α ins root) :
-    Forgettable D Δ Γ Α ins out := by
+    (hf : ForgettablePol D Δ Γ ε Α ins root) :
+    ForgettablePol D Δ Γ ε Α ins out := by
   induction hpath generalizing Α ins out with
   | base =>
       cases hwrite with
@@ -923,7 +923,7 @@ theorem hiddenWrap_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have halOut : out.AllValidLifetimes Γ :=
         Value.AllValidLifetimes.write (hwf.allLive_of_envRead hrootRead) hw
           ⟨by simpa [BC.LftLiveOpt] using hβ, hwf.allLive_of_envRead hread⟩
-      have hforget : b = .anon → Forgettable D Δ Γ ∅ false out :=
+      have hforget : b = .anon → ForgettablePol D Δ Γ (.pm Γ) ∅ false out :=
         fun hb => hpath.forgettable hw (hanon (List.mem_of_getElem? hget) hb)
       subst hΩ
       refine ⟨Env.WellFormedAndLive.hwrap hwf hget hreadRoot hw hΛ hwfOut halOut, ?_,

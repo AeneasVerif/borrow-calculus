@@ -50,7 +50,7 @@ theorem popFrame_outer_subset (Ω : Env) :
               exact ih
 
 theorem popFrame_droppable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
-    (hcur : ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2)
+    (hcur : ∀ p ∈ Ω.curFrame.bindings, ForgettablePol D Δ Γ (.pm Γ) ∅ false p.2)
     (hdrop : Env.AnonDroppable D Δ Γ Ω) :
     Env.AnonDroppable D Δ Γ Ω.popFrame := by
   cases Ω with
@@ -65,10 +65,10 @@ theorem popFrame_droppable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} 
               intro b v hm hb
               exact hdrop hm hb
           | binding b₀ v₀ =>
-              have hv₀ : Forgettable D Δ Γ ∅ false v₀ :=
+              have hv₀ : ForgettablePol D Δ Γ (.pm Γ) ∅ false v₀ :=
                 hcur (b₀, v₀) (by simp [Env.curFrame, Env.bindings])
               have hc : ∀ p ∈ (Env.mk es).curFrame.bindings,
-                  Forgettable D Δ Γ ∅ false p.2 := by
+                  ForgettablePol D Δ Γ (.pm Γ) ∅ false p.2 := by
                 intro p hp
                 apply hcur p
                 change p ∈ (b₀, v₀) :: (Env.mk es).curFrame.bindings
@@ -183,7 +183,7 @@ while their links participate in the full invariant and counted acyclicity. -/
 theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {held : List Value} {Ω : Env}
     (h : Env.SimInvariant D Δ Γ held Ω)
-    (hc : ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2) :
+    (hc : ∀ p ∈ Ω.curFrame.bindings, ForgettablePol D Δ Γ (.pm Γ) ∅ false p.2) :
     Env.SimInvariant D Δ Γ held Ω.popFrame := by
   have hv : (Env.consAnonList held Ω.popFrame).bindings.map Prod.snd =
       (Env.consAnonList held Ω).bindings.map Prod.snd := by
@@ -211,7 +211,7 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.Lft
     counted acyclicity once the exiting frame's values are droppable. -/
 theorem popFrame_invariant {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     (h : Env.SimInvariant D Δ Γ [] Ω)
-    (hc : ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2) :
+    (hc : ∀ p ∈ Ω.curFrame.bindings, ForgettablePol D Δ Γ (.pm Γ) ∅ false p.2) :
     Env.SimInvariant D Δ Γ [] Ω.popFrame := by
   simpa only [Env.consAnonList_nil] using popFrame_invariant_held h hc
 
@@ -222,14 +222,14 @@ theorem current_droppable_of_binding_bottoms
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     (hd : Env.AnonDroppable D Δ Γ Ω)
     (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ) :
-    ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2 := by
+    ∀ p ∈ Ω.curFrame.bindings, ForgettablePol D Δ Γ (.pm Γ) ∅ false p.2 := by
   rintro ⟨b, v⟩ hp
   have hm := Env.mem_bindings_of_mem_curFrame hp
   cases b with
   | anon => exact hd hm rfl
   | named x =>
       obtain ⟨τ, ht⟩ := hb x v hp
-      exact Forgettable.of_toBC hD (hw _ hm) (hval _ hm) ht (.bot rfl)
+      exact ForgettablePol.of_toBC_pm hD (hw _ hm) (hval _ hm) ht (.bot rfl)
 
 /-- The BC bottom facts after moving the output give the concrete
     droppability required by pop; virtual retained values are not discarded. -/
@@ -238,7 +238,7 @@ theorem current_droppable_of_named_bottoms
     (hw : Env.WellFormed D Δ Γ Ω) {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     (hd : Env.AnonDroppable D Δ Γ Ω)
     (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ) :
-    ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2 := by
+    ∀ p ∈ Ω.curFrame.bindings, ForgettablePol D Δ Γ (.pm Γ) ∅ false p.2 := by
   exact current_droppable_of_binding_bottoms hw.declsWf hw.bindingsWf hval hd hb
 
 end BorrowCheck.LLBCA.Call

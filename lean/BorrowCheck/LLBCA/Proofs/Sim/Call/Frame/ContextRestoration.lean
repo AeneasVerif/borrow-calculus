@@ -128,6 +128,16 @@ theorem Value.WellFormed.fnPtr_return {Α : BC.LftSet} {allowDead : Bool} {f : S
   rw [hend]
   exact hstar.mono_equiv hΓΓ' hΓ'Γ
 
+/-- The forgettability read at `±Γ` (RC-16a), as `SubtypeMixed.pm_return`. -/
+theorem _root_.BorrowCheck.LLBCA.ForgettablePol.pm_return (hΓ : BC.Ctx.Le Γ Γ')
+    (hΓ' : BC.Ctx.Le Γ' Γ)
+    (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts) (hgh : Γ.ghosts = Γ'.ghosts)
+    (hanc : ∀ r ∈ Γ.frozen, r ∈ Γ.anchors → r ∈ Γ'.frozen) (hA : AnchorT Γ Γ')
+    {Α : BC.LftSet} {inside : Bool} {v : Value} (h : ForgettablePol D Δ Γ (.pm Γ) Α inside v) :
+    ForgettablePol D Δ Γ' (.pm Γ') Α inside v :=
+  ForgettablePol.transport (ε := .pm Γ) hΓ hg
+    ⟨Γ', rfl, ProtT.of_equiv hΓ hΓ' hanc (hgh ▸ subset_rfl), hgh ▸ subset_rfl, hA⟩ h
+
 end ReturnTransport
 
 /-- Context transport needs no global frozen-set inclusion when each opaque
@@ -156,7 +166,7 @@ theorem value_wf_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
         hcp, hpf, subtypeSequence.return hΓ hΓ' hg hgh hanc hA hseq, ?_, (fun hv => hΓ.lftDead (hvis hv)), hp, hf, hts⟩
       intro hv
       obtain ⟨hd, ht, hforget⟩ := hh hv
-      exact ⟨hΓ.lftDead hd, ht.pm_return hΓ hΓ' hg hgh hanc hA, hforget.mono hΓ hg⟩
+      exact ⟨hΓ.lftDead hd, ht.pm_return hΓ hΓ' hg hgh hanc hA, hforget.pm_return hΓ hΓ' hg hgh hanc hA⟩
   | resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f =>
       exact ⟨hΓ.lftLe h.1, hΓ.lftLe h.2.1, hΓ.lftLe h.2.2.1,
         fun hr => hΓ.lftDead (h.2.2.2.1 hr),
@@ -165,7 +175,7 @@ theorem value_wf_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
   | cyclicResLoan vis ℓ Α_c b₀ β f ts current =>
       exact ⟨hΓ.lftLe h.1, fun hv => hΓ.lftDead (h.2.1 hv), subtypeSequence.return hΓ hΓ' hg hgh hanc hA h.2.2.1,
         value_wf_return hD hΓ hΓ' hgh hanc (fun hr => hvars (.cyclicResLoan rfl rfl hr)) h.2.2.2.1,
-        h.2.2.2.2.1.mono hΓ hg, h.2.2.2.2.2⟩
+        h.2.2.2.2.1.pm_return hΓ hΓ' hg hgh hanc hA, h.2.2.2.2.2⟩
   | cyclicResBorrow ℓ Α_c b₀ β f₀ f p ts =>
       exact ⟨hΓ.lftLe h.1,
         (CyclicCover.mono hΓ (fun _ => hdead) h.2.1).retarget (filterLe_ctx_restore hΓ),
@@ -214,7 +224,7 @@ theorem value_wf_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
       exact ⟨value_wf_return hD hΓ hΓ' hgh hanc (fun hr => hvars (.virtualMutLoan rfl rfl hr)) h.1,
         hΓ.lftLe h.2.1,
         h.2.2.1.pm_kill_return hΓ hΓ' hg hgh hanc hA, subtypeSequence.return hΓ hΓ' hg hgh hanc hA h.2.2.2.1,
-        h.2.2.2.2.1.mono hΓ hg, h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
+        h.2.2.2.2.1.pm_return hΓ hΓ' hg hgh hanc hA, h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
   | fakeMutLoan α v =>
       change v.WellFormed D Δ Γ Α allowDead at h
       change v.WellFormed D Δ Γ' Α allowDead
@@ -248,7 +258,7 @@ theorem value_wf_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
       cases v with
       | none => exact h
       | some v =>
-          exact ⟨h.1.mono hΓ hg, h.2.1,
+          exact ⟨h.1.pm_return hΓ hΓ' hg hgh hanc hA, h.2.1,
             value_wf_return hD hΓ hΓ' hgh hanc (fun hr => hvars (.bot rfl rfl hr)) h.2.2.1,
             h.2.2.2⟩
 termination_by sizeOf v
@@ -346,9 +356,9 @@ theorem simInvariant_return {D : BC.DeclCtx} {Δ : TyVarCtx}
     Env.SimInvariant D Δ Γ' held Ω := by
   exact ⟨⟨wellFormedAndLive_return hΓ hΓ' hgh hanc hty hvars
     h.core.wellFormedAndLive,
-    Env.AnonDroppable.mono hΓ
+    fun hmem hb => (h.core.anonDroppable hmem hb).pm_return hΓ hΓ'
       (by rw [LftCtx.killGhosts_def, LftCtx.killGhosts_def, ← hgh]; exact hΓ.killSet _)
-      h.core.anonDroppable, houter⟩, h.closedCycles,
+      hgh hanc hA, houter⟩, h.closedCycles,
     h.borrowDepAcyclic, hgf⟩
 
 /-- Original caller well-formedness supplies frozen provenance for every

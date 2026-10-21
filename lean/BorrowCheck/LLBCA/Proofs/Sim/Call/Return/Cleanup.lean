@@ -162,7 +162,7 @@ theorem return_frame_cleanup_held {Γ : LftCtx} {f_d : BC.FunDecl} {held : List 
       ∃ τ', Ω_b.toBC.lookupVar x = some (.bot τ'))
     (hindex : Ω_b.toBC.bindings[i]? = some (BC.outVar, τ_old))
     (himage : Ω_r.toBC = Ω_b.toBC.update i (.bot τ_bot)) :
-    (∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false p.2) ∧
+    (∀ p ∈ Ω_r.curFrame.bindings, ForgettablePol D Δ Γ_b (.pm Γ_b) ∅ false p.2) ∧
     Env.SimInvariant D Δ Γ_b held Ω_r.popFrame ∧
     Ω_r.popFrame.toBC = Ω_r.outFrames.toBC ∧
     Ω_r.popFrame.bindings.map Prod.snd = Ω_r.bindings.map Prod.snd ∧
@@ -214,7 +214,7 @@ theorem return_frame_cleanup {Γ : LftCtx} {f_d : BC.FunDecl}
       ∃ τ', Ω_b.toBC.lookupVar x = some (.bot τ'))
     (hindex : Ω_b.toBC.bindings[i]? = some (BC.outVar, τ_old))
     (himage : Ω_r.toBC = Ω_b.toBC.update i (.bot τ_bot)) :
-    (∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false p.2) ∧
+    (∀ p ∈ Ω_r.curFrame.bindings, ForgettablePol D Δ Γ_b (.pm Γ_b) ∅ false p.2) ∧
     Env.SimInvariant D Δ Γ_b [] Ω_r.popFrame ∧
     Ω_r.popFrame.toBC = Ω_r.outFrames.toBC ∧
     Ω_r.popFrame.bindings.map Prod.snd = Ω_r.bindings.map Prod.snd ∧

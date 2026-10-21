@@ -7,7 +7,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementViews
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedResolve
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedFutureView
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.GiveBackLink
+public import BorrowCheck.LLBCA.WellFormed
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedPolarity
 
 @[expose] public section
 
@@ -291,19 +292,15 @@ theorem Value.wrap_resBorrow_cyclic {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro mode hm hold
     obtain rfl := hm rfl
     exact hmk hold
-  · intro Α' inside hside hforget
+  · intro ε Α' inside hε hside hforget
     rcases hside with hin | hfr | hret
     · subst hin
       have hn := hmk hb
-      exact (transportForgettableBackward hD hn hnv rfl
-        ((SubtypeMixed.of_bc hsub.of_empty_alpha).forgettable_leftRec hD hn.toBC
-          hn.toBC_closed ((hforget.change_alpha (fun _ _ => Or.inl rfl)).toBC hb))).change_alpha
+      exact (ForgettablePol.of_bcSubtype hε hD hn hnv hsub.of_empty_alpha ((hforget.change_alpha (fun _ _ => Or.inl rfl)).toBC hb)).change_alpha
         (fun _ _ => Or.inl rfl)
     · exact (hd.not_live ((Γ.killSet Alpha).frozenLive hfr.1)).elim
     · have hn := (hmk hb).change_alpha hret
-      exact transportForgettableBackward hD hn hnv rfl
-        ((SubtypeMixed.of_bc hsub.of_empty_alpha).forgettable_leftRec hD hn.toBC
-          hn.toBC_closed (hforget.toBC hb))
+      exact ForgettablePol.of_bcSubtype hε hD hn hnv hsub.of_empty_alpha (hforget.toBC hb)
 
 theorem Env.ReorgInvariant.resBorrow_cyclic_step {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
@@ -529,21 +526,22 @@ theorem EnvWrite.activation_local {D : BC.DeclCtx} {Δ : TyVarCtx}
     Env.EndWritePreserves D Δ Γ Alpha Ω' true := by
   classical
   have ho := Env.wellFormed_read_at hbindings hr
-  have hforget : ∀ {Α' : BC.LftSet} {inside : Bool},
+  have hforget : ∀ {ε : Polarity} {Α' : BC.LftSet} {inside : Bool},
+      (ε = .circ ∨ ε = .pm (Γ.killSet Alpha)) →
       ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α' inside old →
-      Forgettable D Δ (Γ.killSet Alpha) Α' inside old →
-      Forgettable D Δ (Γ.killSet Alpha) Α' inside new := by
-    intro Α' inside hside hf
+      ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside old →
+      ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside new := by
+    intro ε Α' inside hε hside hf
     rcases hside with hins | hfrozen | hretarget
     · subst hins
-      have hfo : Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π) true old :=
+      have hfo : ForgettablePol D Δ (Γ.killSet Alpha) ε (Ω.alphaAt (Γ.killSet Alpha) π) true old :=
         hf.change_alpha (fun _ _ => .inl rfl)
-      have hfn := transportForgettableBackward hD hn hnewVal hto (hfo.toBC ho)
+      have hfn := transportForgettableBackwardPol hε hD hn hnewVal hto (hfo.toBC ho)
       exact hfn.change_alpha (fun _ _ => .inl rfl)
     · exact (hnotFrozen hfrozen).elim
     · have ho' := ho.change_alpha (fun a ha => hretarget a ha)
       have hn' := hn.change_alpha (fun a ha => hretarget a ha)
-      exact transportForgettableBackward hD hn' hnewVal hto (hf.toBC ho')
+      exact transportForgettableBackwardPol hε hD hn' hnewVal hto (hf.toBC ho')
   have he : old.Endable D Δ (Γ.killSet Alpha) → new.Endable D Δ (Γ.killSet Alpha) := by
     intro he
     exact Value.Endable.of_toBC hto (fun a ha => (Finset.mem_filter.mp ha).1)
@@ -685,7 +683,7 @@ theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.Lft
     (hD : D.WellFormed)
     (hw : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).WellFormed D Δ Γ Α true)
     (hd : BC.LftDead Γ (some α₀)) (hc : cut.WellFormed D Δ Γ ∅ true)
-    (hto : cut.toBC = current.toBC) (hforget : Forgettable D Δ Γ ∅ true cut) :
+    (hto : cut.toBC = current.toBC) (hforget : ForgettablePol D Δ Γ (.pm Γ) ∅ true cut) :
     (if res then
       Value.activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
         (.activationCyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l cut)
@@ -714,7 +712,7 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCt
     (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
     (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hwCut : cut.WellFormed D Δ (Γ.killSet Alpha) ∅ true) (hto : cut.toBC = current.toBC)
-    (hforgetCut : Forgettable D Δ (Γ.killSet Alpha) ∅ true cut)
+    (hforgetCut : ForgettablePol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ true cut)
     (hlCut : cut.AllValidLifetimes Γ)
     (hwrite : EnvWrite Ω π_l
       (if res then .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)

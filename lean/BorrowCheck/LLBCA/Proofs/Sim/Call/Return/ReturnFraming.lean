@@ -51,7 +51,7 @@ theorem restore_call_return_framed
     (hframe : FrameTransport saved Ω_r.outFrames)
     (houter : Env.OuterFramesFrozen Γ saved) (hgf : Γ.GhostsFrozen)
     (hinv : Env.SimInvariant D Δ Γ_b held Ω_r)
-    (hd : ∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false p.2) :
+    (hd : ∀ p ∈ Ω_r.curFrame.bindings, ForgettablePol D Δ Γ_b (.pm Γ_b) ∅ false p.2) :
     Env.SimInvariant D Δ Γ held Ω_r.popFrame ∧
       Ω_r.popFrame.toBC = saved.toBC ∧
       FrameTransport saved.outFrames Ω_r.popFrame.outFrames ∧

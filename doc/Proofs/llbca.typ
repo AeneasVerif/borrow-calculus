@@ -331,6 +331,7 @@ $#pvaluefrozen($Gamma$, $v$)$ are defined after $#box[#raw("wf_value")]$.
   #let Ht(g, a, v, t) = $#phas_type_mixed($cal(D)$, $Delta$, g, a, v, t)$
   #let HtL(g, a, v, t) = $#phas_type_mixed($cal(D)$, $Delta$, g, a, v, t, p: $plus.minus Gamma$)$
   #let Fg(a, i, v) = $#jforgetv($cal(D)$, $Delta$, $Gamma$, a, i, v)$
+  #let FgL(a, i, v) = $#jforgetv($cal(D)$, $Delta$, $Gamma$, a, i, v, p: $plus.minus Gamma$)$
   #let Cp(a, b) = $#jcompat($cal(D)$, a, b)$
   #let Len(x) = $#x.#kw("length")$
   #let Snap = $forall tau in tau_s. thin #Bw($tau$)$
@@ -387,7 +388,7 @@ $
     and #Le($alpha_0$, $alpha$) \
   & quad quad and #HtL($#lkill($Gamma$, $alpha_0$)$, $Alpha$, $v$, $tau_f$) \
   & quad quad and #Seq($Alpha$, $tau_f$, $tau_s$) \
-  & quad quad and #Fg($emptyset$, $#lltrue$, $v$) \
+  & quad quad and #FgL($emptyset$, $#lltrue$, $v$) \
   & quad quad and #Bw($tau_f$)
     and #Snap \
   & #Wf($Alpha$, $#avfml($alpha^?$, $v$)$, AD) ::= #Wf($Alpha$, $v$, AD) \
@@ -443,7 +444,7 @@ $
   & quad quad and #Seq($Alpha$, $tau_f$, $tau_s$) \
   & quad quad and (not #kw("res") arrow.r.double #Dead($alpha^?$)
     and #HtL($Gamma$, $emptyset$, $v_c$, $tau_p$) \
-  & quad quad quad and #Fg($emptyset$, $#lltrue$, $v_c$)) \
+  & quad quad quad and #FgL($emptyset$, $#lltrue$, $v_c$)) \
   & quad quad and (not #kw("vis") arrow.r.double #Dead($beta^?$)) \
   & quad quad and #Bw($tau_p$)
     and #Bw($tau_f$) \
@@ -458,7 +459,7 @@ $
     and (not #kw("vis") arrow.r.double #Dead($beta$)) \
   & quad quad and #Seq($Alpha$, $tau_f$, $tau_s$) \
   & quad quad and #Wf($Alpha_c$, $v_c$, $#lltrue$) \
-  & quad quad and #Fg($emptyset$, $#lltrue$, $v_c$) \
+  & quad quad and #FgL($emptyset$, $#lltrue$, $v_c$) \
   & quad quad and #Bw($tau_f$)
     and #Snap \
   & #Wf($Alpha$, $#avbox($v$)$, AD) ::= #Wf($Alpha$, $v$, AD) \
@@ -480,7 +481,7 @@ $
     and forall tau in #ov($tau$). thin #Bw($tau$) \
   & #Wf($Alpha$, $#avbot($#pnone$, $tau$)$, AD) ::= #Bw($tau$) \
   & #Wf($Alpha$, $#avbot($#psome($v$)$, $tau$)$, AD) \
-  & quad ::= #Fg($Alpha$, $#llfalse$, $v$)
+  & quad ::= #FgL($Alpha$, $#llfalse$, $v$)
     and #Cp($v$, $tau$) \
   & quad quad and #Wf($Alpha$, $v$, AD)
     and #Bw($tau$) \
@@ -942,11 +943,12 @@ $
 *Definition (droppable anonymous values):* the values held by the anonymous bindings of a
 persistent environment $Omega$ are forgettable outside an indirection (in the forgettability
 of #llbca values, whose type comparisons are read in the mixed judgements of $Gamma$, as the
-assignment, free and call rules check it):
+assignment, free and call rules check it; read at $plus.minus Gamma$, RC-16a, as the rest of the
+invariant, since the borrows they hold are given back when their lifetimes end):
 $
   #panondroppable($cal(D)$, $Delta$, $Gamma$, $Omega$) ::=
     forall b, v. thin (b, v) in Omega.#kw("bindings") arrow.r.double b = \_ arrow.r.double
-    #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $v$)
+    #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $v$, p: $plus.minus Gamma$)
 $
 
 *Definition (well-formedness with held intermediates):* the environment, held intermediates
@@ -2094,7 +2096,7 @@ This is the member of the mixed judgements (_Mixed judgements_,
 write $#phas_type_mixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$)$ for its instance at
 $G = #lghosts($Gamma$)$ and $epsilon = circle.small$. Every typing of a value in the rules and in the invariant of #llbca is
 read in it (in #box[Forgettable-ReservedLoan], in the lifted $#lkill($Gamma$, $alpha^?$)$ at
-$G = #lghosts($Gamma$)$).
+$G = #lghosts($Gamma$)$ and at the polarity of the forgettability).
 
 *Definition (an #llbca value has valid lifetimes):*\
 We overload BC's validity notation $#jallvalid($Gamma$, $tau$)$ ("every lifetime
@@ -2223,16 +2225,23 @@ $
 
 *Definition (forgettable #llbca value):*\
 The structural judgement
-$#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$)$ mirrors BC
+$#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$, p: $epsilon$)$ mirrors BC
 forgettability. Like it, it is a member of the mixed judgements (_Mixed judgements_,
-@sec-llbca-statements): its premises on BC types are read in the mixed forgettability
-$tack.r_"ghost"$ of $Gamma$, its give-back comparisons (#box[Forgettable-MutableBorrow],
+@sec-llbca-statements), at a polarity $epsilon$ which all its rules pass unchanged to their
+premises: its premises on BC types are read in the mixed forgettability
+$tack.r_"ghost"$ of $Gamma$ at $epsilon$, its give-back comparisons (#box[Forgettable-MutableBorrow],
 #box[Forgettable-CyclicMutableBorrow]) and the typing of the content of a reserved loan
-(#box[Forgettable-ReservedLoan]) in the mixed subtyping at $G = #lghosts($Gamma$)$ (in the
+(#box[Forgettable-ReservedLoan]) in the mixed subtyping at $G = #lghosts($Gamma$)$ and $epsilon$ (in the
 lifted $#lkill($Gamma$, $beta^?$)$ and $#lkill($Gamma$, $alpha^?$)$ for the first and the last, so
 that the give-back of #box[Forgettable-MutableBorrow] is the premise of
-#box[ForgettableMixed-MutableBorrow] at $G = #lghosts($Gamma$)$), and its lifetime premises in
-$Gamma$.
+#box[ForgettableMixed-MutableBorrow] at $G = #lghosts($Gamma$)$; at $epsilon = plus.minus Gamma$
+the protection context stays the $Gamma$ of the judgement, as for the links read in a killed
+context), and its lifetime premises in $Gamma$. We do not write $epsilon = circle.small$. The
+evaluation rules read it at $circle.small$; the invariant ($#box[#raw("wf_value")]$,
+$#box[#raw("anon_droppable")]$, the reserved-loan clause of $#box[#raw("endable_dying")]$) and
+the subtyping rules which re-establish it read it at $plus.minus Gamma$ (RC-16a): a forgotten
+mutable borrow is given back to its promise when its lifetime ends, a write-back, which is a
+link (RC-12).
 
 *Definition (shared subtyping of an #llbca value as a BC type):*\
 The judgement $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$, $tau$)$ does not
@@ -2759,7 +2768,7 @@ value is composed with BC shared subtyping, which needs closed types).
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)$,
       $#psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_f$, $tau'_s$)$,
       $cal(D), Delta, #lkill($Gamma$, $alpha_0$), Alpha tack.r_"ghost"^(plus.minus Gamma) #tobc($v'$) <= tau_f$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $v'$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $v'$, p: $plus.minus Gamma$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$,
         $#avvml($alpha_0$, $beta$, $v'$, $tau_f$, $tau'_s$)$)$,
@@ -2869,7 +2878,7 @@ value is composed with BC shared subtyping, which needs closed types).
         quad #psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_f$, $tau'_s$)$,
       $not #kw("res")' arrow.r.double
         ((Gamma tack.r #ldead($alpha'^?$)) and
-          #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v'_c$))$,
+          #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v'_c$, p: $plus.minus Gamma$))$,
       $not #kw("res")' arrow.r.double
         #phas_type_mixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v'_c$, $tau'_p$, p: $plus.minus Gamma$)$,
       $not #kw("vis")' arrow.r.double Gamma tack.r #ldead($beta'^?$)$,
@@ -2944,7 +2953,7 @@ value is composed with BC shared subtyping, which needs closed types).
     $ #nrule(
       name: [Subtype-Bot],
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("false")$, $v'$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("false")$, $v'$, p: $plus.minus Gamma$)$,
       $cal(D) tack.r v' ~ tau_b$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$,
         $#avbot($#psome($v'$)$, $tau_b$)$)$,
@@ -2960,7 +2969,7 @@ value is composed with BC shared subtyping, which needs closed types).
       name: [Subtype-Bot-Bot-Value],
       $#jcompat($cal(D)$, $tau$, $tau'$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $w$)$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("false")$, $w$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("false")$, $w$, p: $plus.minus Gamma$)$,
       $cal(D) tack.r w ~ tau'$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         $#avbot($#psome($v$)$, $tau$)$,
@@ -2977,7 +2986,7 @@ value is composed with BC shared subtyping, which needs closed types).
       name: [Subtype-VirtualMutableLoan-Right],
       $Gamma tack.r alpha$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $v'$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $v'$, p: $plus.minus Gamma$)$,
       $cal(D), Delta, #lkill($Gamma$, $alpha$), Alpha tack.r_"ghost"^(plus.minus Gamma) #tobc($v'$) <= tau_f$,
       $#psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_f$, $tau_s$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$,
@@ -3096,56 +3105,56 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       name: [Forgettable-Var],
       $#jtyforget($Delta$, $a$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avvar($a$, $v$)$)$,
+        $#avvar($a$, $v$)$, p: $epsilon$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Literal],
       $$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$)$,
+        $#avlit($(s, #kw("vis"))^?$, $v_"lit"$)$, p: $epsilon$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-DeadMutableBorrow],
       $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tmutb($beta^?$, $tau_p$, $tau_c$)$)$,
+        $#tmutb($beta^?$, $tau_p$, $tau_c$)$, p: $epsilon$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avdmb($beta^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$)$,
+        $#avdmb($beta^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$, p: $epsilon$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-MutableLoan],
       $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
+        $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$, p: $epsilon$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avml($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$)$)$,
+        $#avml($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$)$, p: $epsilon$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-CyclicMutableLoan],
       $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tmutl($beta^?$, $#platest($tau_f$, $tau_s$)$)$)$,
+        $#tmutl($beta^?$, $#platest($tau_f$, $tau_s$)$)$, p: $epsilon$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avcml($#kw("vis")$, $ell$, $Alpha_c$, $beta^?$, $tau_f$, $tau_s$)$)$,
+        $#avcml($#kw("vis")$, $ell$, $Alpha_c$, $beta^?$, $tau_f$, $tau_s$)$, p: $epsilon$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-CyclicMutableBorrow],
-      $#jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_c$, $tau_p$)$,
-      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $tau_c$)$,
+      $#jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_c$, $tau_p$, p: $epsilon$)$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $tau_c$, p: $epsilon$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$)$,
+        $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$, p: $epsilon$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-VirtualMutableLoan],
       $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$)$,
+        $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$, p: $epsilon$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$, p: $epsilon$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avvml($beta_0$, $beta$, $v$, $tau_f$, $tau_s$)$)$,
+        $#avvml($beta_0$, $beta$, $v$, $tau_f$, $tau_s$)$, p: $epsilon$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-FakeMutableLoan],
       $#kw("inside") = #kw("true") or Gamma tack.r #ldead($beta^?$)$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$, p: $epsilon$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avfml($beta^?$, $v$)$)$,
+        $#avfml($beta^?$, $v$)$, p: $epsilon$)$,
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
@@ -3153,95 +3162,95 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       $#kw("vis") = #lltrue arrow.r.double
         (#kw("inside") = #kw("true") or Gamma tack.r #ldead($beta^?$)
           or (exists gamma^? in Alpha, Gamma tack.r beta^? <= gamma^?))$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$, p: $epsilon$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avsl($#kw("vis")$, $ell$, $beta^?$, $v$)$)$,
+        $#avsl($#kw("vis")$, $ell$, $beta^?$, $v$)$, p: $epsilon$)$,
     ) $),
     $ #nrule(
       name: [Forgettable-SharedBorrow],
       $$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avsb($ell$, $beta_0$, $tau_0$, $beta^?$, $tau$)$)$,
+        $#avsb($ell$, $beta_0$, $tau_0$, $beta^?$, $tau$)$, p: $epsilon$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-DeadSharedBorrow],
       $$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avdsb($beta^?$, $tau_0$, $tau$)$)$,
+        $#avdsb($beta^?$, $tau_0$, $tau$)$, p: $epsilon$)$,
     ) $,
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ReservedBorrow],
       $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$)$,
+        $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$, p: $epsilon$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
-          $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$)$,
+          $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$)$, p: $epsilon$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ActivatedReservedBorrow],
       $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v_b$)$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$, p: $epsilon$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v_b$, p: $epsilon$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$)$,
+        $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$, p: $epsilon$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-CyclicReservedBorrow],
       $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$)$,
+        $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$, p: $epsilon$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$)$,
+        $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$, p: $epsilon$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ReservedLoan],
       $#phas_type_mixed($cal(D)$, $Delta$, $#lkill($Gamma$, $alpha^?$)$,
-        $emptyset$, $v_c$, $tau_p$, g: $#lghosts($Gamma$)$)
-        quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$)$,
+        $emptyset$, $v_c$, $tau_p$, g: $#lghosts($Gamma$)$, p: $epsilon$)
+        quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$, p: $epsilon$)$,
       $#jforgetmixed($cal(D)$, $Delta$, $Gamma$,
         $Alpha$, $#kw("inside")$,
-        $#tmutl($beta^?$, $#platest($tau_f$, $tau_s$)$)$)$,
+        $#tmutl($beta^?$, $#platest($tau_f$, $tau_s$)$)$, p: $epsilon$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-          $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$)$,
+          $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$, p: $epsilon$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-ActivatedReservedLoan],
       $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v_l$)$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$, p: $epsilon$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v_l$, p: $epsilon$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$)$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$, p: $epsilon$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Forgettable-CyclicReservedLoan],
       $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
+        $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$, p: $epsilon$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)$,
+        $#avcrl($#kw("vis")$, $ell$, $Alpha_c$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$, p: $epsilon$)$,
     ) $),
     $ #nrule(
       name: [Forgettable-Box],
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $v$)$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avbox($v$)$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $v$, p: $epsilon$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avbox($v$)$, p: $epsilon$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Bottom],
       $$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avbot($v^?$, $tau$)$)$,
+        $#avbot($v^?$, $tau$)$, p: $epsilon$)$,
     ) $,
 
     $ #nrule(
       name: [Forgettable-Tuple],
-      $forall i. quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v_i$)$,
+      $forall i. quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v_i$, p: $epsilon$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $(#ov($v_i$))$)$,
+        $(#ov($v_i$))$, p: $epsilon$)$,
     ) $,
     [],
     grid.cell(x: 0, colspan: 2,
@@ -3249,16 +3258,16 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       name: [Forgettable-FnPtr],
       $$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$)$,
+        $#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$)$, p: $epsilon$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-MutableBorrow],
       $#jsubmixed($cal(D)$, $Delta$, $#lkill($Gamma$, $beta^?$)$, $emptyset$, $#tobc($v_c$)$, $tau_p$,
-          g: $#lghosts($Gamma$)$)
-        quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$)$,
+          g: $#lghosts($Gamma$)$, p: $epsilon$)
+        quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$, p: $epsilon$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avmb($ell$, $beta_0$, $beta^?$, $tau_(p,0)$, $tau_p$, $v_c$)$)$,
+        $#avmb($ell$, $beta_0$, $beta^?$, $tau_(p,0)$, $tau_p$, $v_c$)$, p: $epsilon$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -3273,18 +3282,18 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
         exists #ov($alpha^?$). thin #ov($alpha^?$)^? = #psome($#ov($alpha^?$)$) and
         #dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length") and
         #jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-          $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
-      $forall k. quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $upsilon_k$)$,
+          $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$, p: $epsilon$)$,
+      $forall k. quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $upsilon_k$, p: $epsilon$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$))$,
+        avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon_k$)$), p: $epsilon$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-IfThenElse],
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$)$,
-      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$, p: $epsilon$)$,
+      $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau$, p: $epsilon$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)$,
+        $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$, p: $epsilon$)$,
     ) $),),
   caption: [#llbca forgettability rules],
 )
@@ -4435,7 +4444,8 @@ loan against its promise, the latest view of a reserved or cyclic reserved borro
 future type): like the links (_Well-formedness and ghost lifetimes_, before
 $#box[#raw("wf_value")]$), they are read at the polarity $plus.minus Gamma$, protected in the
 killed context $Gamma$ in which they are read, which is the context of the environment after
-#box[Reorg-EndLifetimes]; the forgettability stays at $circle.small$. For a borrow which BC
+#box[Reorg-EndLifetimes], and so is the forgettability of the content of a reserved loan
+(RC-16a: the borrows it holds are given back in turn). For a borrow which BC
 sees, a payload is BC's own premise of $#box[#raw("endable")]$ on the BC view
 $#tobc($Omega$)$ (for instance $#tobc($v_c$) <= tau_p$ for a mutable borrow), a BC derivation
 on BC types; for a borrow inside a content which BC does not see, it is BC's premise on the
@@ -4497,7 +4507,7 @@ $
         $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$) \
   & quad ::= ((#kw("res") and Gamma tack.r #ldead($alpha_0$)) arrow.r.double
       (#jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#tobc($v_c$)$, $tau_p$, p: $plus.minus Gamma$) \
-  & quad quad quad and #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$))) \
+  & quad quad quad and #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$, p: $plus.minus Gamma$))) \
   & quad quad and ((Gamma tack.r #ldead($beta_0$)) arrow.r.double
       #pendablesource($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#platest($tau_f$, $tau_s$)$)) \
   & quad quad and #pendabledying($cal(D)$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha_0$, $Alpha$)$, $v_c$) \
@@ -7346,7 +7356,10 @@ lifetime substitutions (which rename both sides of a link), and the return of a 
 environment subtyping into $Omega_e$ which are read at $plus.minus Gamma$ because they
 re-establish a link (the promise premise of #box[Subtype-MutableBorrow], the promise premise of
 #box[Subtype-ReservedLoan], the future-type premises of #box[Subtype-ReservedBorrow] and
-#box[Subtype-CyclicReservedBorrow]) are subject to the same obligation, as part of the
+#box[Subtype-CyclicReservedBorrow], and, RC-16a, the forgettability premises of
+#box[Subtype-VirtualMutableLoan] and #box[Subtype-VirtualMutableLoan-Right] on $v'$, of
+#box[Subtype-ReservedLoan] on $v'_c$, of #box[Subtype-Bot] on $v'$ and of
+#box[Subtype-Bot-Bot-Value] on $w$, whose give-backs are links) are subject to the same obligation, as part of the
 requirement that a suitable choice of $G$ exists, with the _old_ type ($tau_p$, resp. $tau_f$,
 before the entry) as the frozen side and the collapsed one ($tau'_p$, resp. $tau'_f$) as the
 side of the value. This subsumes the obligation on the link itself, which follows from the

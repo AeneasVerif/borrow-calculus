@@ -122,7 +122,8 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {�
     .free rfl hpl hforget_v
       (hinv₀.overwritable_box_payload hpl hforget_v) hcompat_v hwl rfl rfl,
     ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon (wf_consAnon_unbox hwfMoved),
-      Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v,
+      Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl)
+        (ForgettablePol.of_toBC_pm hD hwf_v hal_box hto_v hdrop),
       Env.OuterFramesFrozen.pushAnon (hfrozen.write_place hpl hclosed hwl) _⟩,
       hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hmut hwl, hinv₀.ghostsFrozen⟩,
     ?_, hout, hv⟩

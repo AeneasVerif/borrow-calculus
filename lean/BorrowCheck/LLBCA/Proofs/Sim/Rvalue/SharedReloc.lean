@@ -1429,7 +1429,7 @@ theorem RetargetedBindings.updateAt {Δ : TyVarCtx}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     {i : Nat} {b : Binder} {old out : Value}
     (hget : Ω.bindings[i]? = some (b, old))
-    (hforget : b = .anon → Forgettable D Δ Γ ∅ false out)
+    (hforget : b = .anon → ForgettablePol D Δ Γ (.pm Γ) ∅ false out)
     (hsub : Subtype D Δ Γ ∅ Ω.loanSet old out)
     (halOut : Value.AllValidLifetimes Γ out)
     (hwfOut : Value.WellFormed D Δ Γ ∅ out)

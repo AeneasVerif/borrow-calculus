@@ -25,10 +25,11 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
        the index `Α` at which forgettability is asked are reconciled, which is
        what lets it move the replacement's well-formedness across with
        `Value.WellFormed.change_alpha`. The unguarded form implies it. -/
-    (hnewForget : ∀ {Α : BC.LftSet} {inside : Bool},
+    (hnewForget : ∀ {ε : Polarity} {Α : BC.LftSet} {inside : Bool},
+      (ε = .circ ∨ ε = .pm (Γ.killSet Alpha)) →
       ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α inside old →
-      Forgettable D Δ (Γ.killSet Alpha) Α inside old →
-      Forgettable D Δ (Γ.killSet Alpha) Α inside new)
+      ForgettablePol D Δ (Γ.killSet Alpha) ε Α inside old →
+      ForgettablePol D Δ (Γ.killSet Alpha) ε Α inside new)
     (hback :
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
     (hnewEndable :

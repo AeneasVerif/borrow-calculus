@@ -1543,18 +1543,18 @@ theorem subtypeSequence.relax_alpha {Δ : TyVarCtx} {Γ : LftCtx} {Α Α' : BC.L
     Every other rule either threads `Α` into a BC premise -- retargeted by
     `BC.Forgettable.change_alpha` under the very same hypothesis -- or resets it
     to `∅`. -/
-theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α Α' : BC.LftSet} {inside : Bool} {v : Value}
-    (h : Forgettable D Δ Γ Α inside v)
+theorem ForgettablePol.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {ε : Polarity} {Α Α' : BC.LftSet} {inside : Bool} {v : Value}
+    (h : ForgettablePol D Δ Γ ε Α inside v)
     (hΑ : ∀ β ∈ Α, inside = true ∨ BC.LftDead Γ β ∨ ∃ γ ∈ Α', BC.LftLe Γ β γ) :
-    Forgettable D Δ Γ Α' inside v := by
+    ForgettablePol D Δ Γ ε Α' inside v := by
   revert Α'
-  apply Forgettable.rec (t := h)
+  apply ForgettablePol.rec (t := h)
     (motive_1 := fun _ _ _ _ _ _ => True)
-    (motive_2 := fun Γ Α inside v _ =>
+    (motive_2 := fun Γ ε Α inside v _ =>
       ∀ Α' : BC.LftSet,
         (∀ β ∈ Α, inside = true ∨ BC.LftDead Γ β ∨ ∃ γ ∈ Α', BC.LftLe Γ β γ) →
-        Forgettable D Δ Γ Α' inside v)
+        ForgettablePol D Δ Γ ε Α' inside v)
   case literalValue => intros; trivial
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
@@ -1702,20 +1702,20 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- A forgettability derivation with no enclosing shared loan is a derivation at
     any `Α`. -/
-theorem Forgettable.of_empty_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {inside : Bool} {v : Value}
-    (h : Forgettable D Δ Γ ∅ inside v) :
-    Forgettable D Δ Γ Α inside v :=
+theorem ForgettablePol.of_empty_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {ε : Polarity} {Α : BC.LftSet} {inside : Bool} {v : Value}
+    (h : ForgettablePol D Δ Γ ε ∅ inside v) :
+    ForgettablePol D Δ Γ ε Α inside v :=
   h.change_alpha (fun β hβ => absurd hβ (Finset.notMem_empty β))
 
 /-- The `BC.AlphaRetarget`-shaped special case of `Forgettable.change_alpha`:
     every lifetime of `Α` is either dead or subsumed by one of `Α'`, whatever
     `inside` is. -/
-theorem Forgettable.retarget_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α Α' : BC.LftSet} {inside : Bool} {v : Value}
-    (h : Forgettable D Δ Γ Α inside v)
+theorem ForgettablePol.retarget_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {ε : Polarity} {Α Α' : BC.LftSet} {inside : Bool} {v : Value}
+    (h : ForgettablePol D Δ Γ ε Α inside v)
     (hΑ : ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Α', BC.LftLe Γ β γ) :
-    Forgettable D Δ Γ Α' inside v :=
+    ForgettablePol D Δ Γ ε Α' inside v :=
   h.change_alpha (fun β hβ => Or.inr (hΑ β hβ))
 
 /-- Retargeting `Α` retargets its filter below `μ`. -/
@@ -2103,18 +2103,21 @@ theorem Values.WellFormed.to_empty_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   h.change_alpha (fun β hβ => Or.inl (hdead β hβ))
 
 
-/-- LLBCα forgettability is preserved by lifetime-context weakening. -/
-theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
-    {inside : Bool} {v : Value}
+/-- LLBCα forgettability is preserved by lifetime-context weakening, at every polarity
+    (RC-16a): the premises are transported by the mixed transports at `ε ↦ ε'`. -/
+theorem ForgettablePol.transport {Δ : TyVarCtx} {Γ Γ' : LftCtx} {ε ε' : Polarity}
+    {Α : BC.LftSet} {inside : Bool} {v : Value}
     (hΓΓ' : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
-    (h : Forgettable D Δ Γ Α inside v) :
-    Forgettable D Δ Γ' Α inside v := by
-  revert hg; revert hΓΓ'; revert Γ'
-  apply Forgettable.rec (t := h)
+    (hε : Polarity.TransRel Γ.ghosts Γ'.ghosts ε ε')
+    (h : ForgettablePol D Δ Γ ε Α inside v) :
+    ForgettablePol D Δ Γ' ε' Α inside v := by
+  revert hε; revert hg; revert hΓΓ'; revert ε'; revert Γ'
+  apply ForgettablePol.rec (t := h)
     (motive_1 := fun _ _ _ _ _ _ => True)
-    (motive_2 := fun Γ Α inside v _ =>
-      ∀ Γ' : LftCtx, BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx →
-        BC.Ctx.Le Γ.killGhosts Γ'.killGhosts → Forgettable D Δ Γ' Α inside v)
+    (motive_2 := fun Γ ε Α inside v _ =>
+      ∀ (Γ' : LftCtx) (ε' : Polarity), BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx →
+        BC.Ctx.Le Γ.killGhosts Γ'.killGhosts → Polarity.TransRel Γ.ghosts Γ'.ghosts ε ε' →
+        ForgettablePol D Δ Γ' ε' Α inside v)
   case literalValue => intros; trivial
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
@@ -2122,8 +2125,8 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
   case fnPtr => intros; trivial
   case fnPtr => intros; exact .fnPtr (by assumption)
   case ifThenElse =>
-      intros; rename_i he _ ht ih Γ₁ hle hg
-      exact .ifThenElse he (ih Γ₁ hle hg) (ht.mono hle hg)
+      intros; rename_i he _ ht ih Γ₁ ε₁ hle hg hε
+      exact .ifThenElse he (ih Γ₁ ε₁ hle hg hε) (ht.transport_pol hle hg (AlphaRetargetIn.refl _ _) hε)
   case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
@@ -2162,36 +2165,36 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     intros
     exact .lit (by assumption)
   case var =>
-    intros; rename_i hv hc _ _ _
+    intros; rename_i hv hc _ _ _ _ _
     exact .var hv hc
   case tuple =>
-    intros; rename_i hv _ ih Γ₁ hle hg
-    exact .tuple hv (fun i hi => ih i hi Γ₁ hle hg)
+    intros; rename_i hv _ ih Γ₁ ε₁ hle hg hε
+    exact .tuple hv (fun i hi => ih i hi Γ₁ ε₁ hle hg hε)
   case mutBorrow =>
-    intros; rename_i hv hsub _ ih Γ₁ hle hg
-    exact .mutBorrow hv (hsub.mono (hle.kill _) (hg.killSet_kill_both _)) (ih Γ₁ hle hg)
+    intros; rename_i hv hsub _ ih Γ₁ ε₁ hle hg hε
+    exact .mutBorrow hv (hsub.transport_pol (hle.kill _) (hg.killSet_kill_both _) (AlphaRetargetIn.refl _ _) hε) (ih Γ₁ ε₁ hle hg hε)
   case deadMutBorrow =>
-    intros; rename_i hv hf Γ₁ hle hg
-    exact .deadMutBorrow hv (hf.mono hle hg)
+    intros; rename_i hv hf Γ₁ ε₁ hle hg hε
+    exact .deadMutBorrow hv (hf.transport_pol hle hg (AlphaRetargetIn.refl _ _) hε)
   case mutLoan =>
-    intros; rename_i hv hf Γ₁ hle hg
-    exact .mutLoan hv (hf.mono hle hg)
+    intros; rename_i hv hf Γ₁ ε₁ hle hg hε
+    exact .mutLoan hv (hf.transport_pol hle hg (AlphaRetargetIn.refl _ _) hε)
   case cyclicMutLoan =>
-    intros; rename_i hv hf Γ₁ hle hg
-    exact .cyclicMutLoan hv (hf.mono hle hg)
+    intros; rename_i hv hf Γ₁ ε₁ hle hg hε
+    exact .cyclicMutLoan hv (hf.transport_pol hle hg (AlphaRetargetIn.refl _ _) hε)
   case cyclicMutBorrow =>
-    intros; rename_i hv hs hf Γ₁ hle hg
-    exact .cyclicMutBorrow hv (hs.mono hle hg) (hf.mono hle hg)
+    intros; rename_i hv hs hf Γ₁ ε₁ hle hg hε
+    exact .cyclicMutBorrow hv (hs.transport_pol hle hg (AlphaRetargetIn.refl _ _) hε) (hf.transport_pol hle hg (AlphaRetargetIn.refl _ _) hε)
   case virtualMutLoan =>
-    intros; rename_i hv hf _ ih Γ₁ hle hg
-    exact .virtualMutLoan hv (hf.mono hle hg) (ih Γ₁ hle hg)
+    intros; rename_i hv hf _ ih Γ₁ ε₁ hle hg hε
+    exact .virtualMutLoan hv (hf.transport_pol hle hg (AlphaRetargetIn.refl _ _) hε) (ih Γ₁ ε₁ hle hg hε)
   case fakeMutLoan =>
-    intros; rename_i hv hor _ ih Γ₁ hle hg
-    exact .fakeMutLoan hv (hor.imp_right hle.lftDead) (ih Γ₁ hle hg)
+    intros; rename_i hv hor _ ih Γ₁ ε₁ hle hg hε
+    exact .fakeMutLoan hv (hor.imp_right hle.lftDead) (ih Γ₁ ε₁ hle hg hε)
   case shrLoan =>
     intros
-    rename_i he hvis _ ih Γ₁ hle hg
-    refine .shrLoan he (fun hv => ?_) (ih Γ₁ hle hg)
+    rename_i he hvis _ ih Γ₁ ε₁ hle hg hε
+    refine .shrLoan he (fun hv => ?_) (ih Γ₁ ε₁ hle hg hε)
     rcases hvis hv with hin | hdead | ⟨γ, hγ, hl⟩
     · exact Or.inl hin
     · exact Or.inr (Or.inl (hle.lftDead hdead))
@@ -2203,42 +2206,372 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     intros
     exact .deadShrBorrow (by assumption)
   case box =>
-    intros; rename_i hv _ ih Γ₁ hle hg
-    exact .box hv (ih Γ₁ hle hg)
+    intros; rename_i hv _ ih Γ₁ ε₁ hle hg hε
+    exact .box hv (ih Γ₁ ε₁ hle hg hε)
   case adt =>
     intros
-    rename_i he hd hshape hlenτ' hm hlenvs hclause _ ih Γ₁ hle hg
+    rename_i he hd hshape hlenτ' hm hlenvs hclause _ ih Γ₁ ε₁ hle hg hε
     exact .adt he hd hshape hlenτ' hm hlenvs
       (fun hc => by
         obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
-        exact ⟨αs, hsome, hlenα, hforget.mono hle hg⟩) (fun k hk => ih k hk Γ₁ hle hg)
+        exact ⟨αs, hsome, hlenα, hforget.transport_pol hle hg (AlphaRetargetIn.refl _ _) hε⟩) (fun k hk => ih k hk Γ₁ ε₁ hle hg hε)
   case bot =>
     intros
     exact .bot (by assumption)
   case resLoan =>
     intros
-    rename_i hv ht _ hf ih Γ₁ hle hg
-    exact .resLoan hv (SubtypeMixed.mono ht (hle.kill _) (hg.killSet_kill_both _)) (ih Γ₁ hle hg) (hf.mono hle hg)
+    rename_i hv ht _ hf ih Γ₁ ε₁ hle hg hε
+    exact .resLoan hv (SubtypeMixed.transport_pol ht (hle.kill _) (hg.killSet_kill_both _) (AlphaRetargetIn.refl _ _) hε) (ih Γ₁ ε₁ hle hg hε) (hf.transport_pol hle hg (AlphaRetargetIn.refl _ _) hε)
   case resBorrow =>
     intros
-    rename_i hv hf Γ₁ hle hg
-    exact .resBorrow hv (hf.mono hle hg)
+    rename_i hv hf Γ₁ ε₁ hle hg hε
+    exact .resBorrow hv (hf.transport_pol hle hg (AlphaRetargetIn.refl _ _) hε)
   case activatedResLoan =>
     intros
-    rename_i hv hf _ ih Γ₁ hle hg
-    exact .activatedResLoan hv (hf.mono hle hg) (ih Γ₁ hle hg)
+    rename_i hv hf _ ih Γ₁ ε₁ hle hg hε
+    exact .activatedResLoan hv (hf.transport_pol hle hg (AlphaRetargetIn.refl _ _) hε) (ih Γ₁ ε₁ hle hg hε)
   case activatedResBorrow =>
     intros
-    rename_i hv hf _ ih Γ₁ hle hg
-    exact .activatedResBorrow hv (hf.mono hle hg) (ih Γ₁ hle hg)
+    rename_i hv hf _ ih Γ₁ ε₁ hle hg hε
+    exact .activatedResBorrow hv (hf.transport_pol hle hg (AlphaRetargetIn.refl _ _) hε) (ih Γ₁ ε₁ hle hg hε)
   case cyclicResLoan =>
     intros
-    rename_i hv hf Γ₁ hle hg
-    exact .cyclicResLoan hv (hf.mono hle hg)
+    rename_i hv hf Γ₁ ε₁ hle hg hε
+    exact .cyclicResLoan hv (hf.transport_pol hle hg (AlphaRetargetIn.refl _ _) hε)
   case cyclicResBorrow =>
     intros
-    rename_i hv hf Γ₁ hle hg
-    exact .cyclicResBorrow hv (hf.mono hle hg)
+    rename_i hv hf Γ₁ ε₁ hle hg hε
+    exact .cyclicResBorrow hv (hf.transport_pol hle hg (AlphaRetargetIn.refl _ _) hε)
+
+/-- LLBCα forgettability is preserved by any change of the context and the polarity which
+    transports its premises (RC-16a): the mixed forgettability and subtyping read at the ghosts
+    of the context (`hF`, `hS`), the give-back comparisons and reserved-loan typings read in a
+    killed context (`hK`), and the lifetime premises (`hdead`, `hle`). -/
+theorem ForgettablePol.map {Δ : TyVarCtx} {Γ Γ' : LftCtx} {ε ε' : Polarity}
+    {Α : BC.LftSet} {inside : Bool} {v : Value}
+    (hF : ∀ {Α : BC.LftSet} {inside : Bool} {τ : BC.Value},
+      ForgettableMixed D Δ Γ Γ.ghosts ε Α inside τ → ForgettableMixed D Δ Γ' Γ'.ghosts ε' Α inside τ)
+    (hS : ∀ {Α : BC.LftSet} {τ τ' : BC.Value},
+      SubtypeMixed D Δ Γ Γ.ghosts ε Α τ τ' → SubtypeMixed D Δ Γ' Γ'.ghosts ε' Α τ τ')
+    (hK : ∀ {β : Option Lifetime} {Α : BC.LftSet} {τ τ' : BC.Value},
+      SubtypeMixed D Δ (Γ.kill β) Γ.ghosts ε Α τ τ' →
+        SubtypeMixed D Δ (Γ'.kill β) Γ'.ghosts ε' Α τ τ')
+    (hdead : ∀ {β : Option Lifetime}, BC.LftDead Γ.toLftCtx β → BC.LftDead Γ'.toLftCtx β)
+    (hle : ∀ {β γ : Option Lifetime}, BC.LftLe Γ.toLftCtx β γ → BC.LftLe Γ'.toLftCtx β γ)
+    (h : ForgettablePol D Δ Γ ε Α inside v) :
+    ForgettablePol D Δ Γ' ε' Α inside v := by
+  revert hle; revert hdead; revert hK; revert hS; revert hF; revert ε'; revert Γ'
+  apply ForgettablePol.rec (t := h)
+    (motive_1 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun Γ ε Α inside v _ =>
+      ∀ (Γ' : LftCtx) (ε' : Polarity),
+        (∀ {Α : BC.LftSet} {inside : Bool} {τ : BC.Value},
+          ForgettableMixed D Δ Γ Γ.ghosts ε Α inside τ →
+            ForgettableMixed D Δ Γ' Γ'.ghosts ε' Α inside τ) →
+        (∀ {Α : BC.LftSet} {τ τ' : BC.Value},
+          SubtypeMixed D Δ Γ Γ.ghosts ε Α τ τ' → SubtypeMixed D Δ Γ' Γ'.ghosts ε' Α τ τ') →
+        (∀ {β : Option Lifetime} {Α : BC.LftSet} {τ τ' : BC.Value},
+          SubtypeMixed D Δ (Γ.kill β) Γ.ghosts ε Α τ τ' →
+            SubtypeMixed D Δ (Γ'.kill β) Γ'.ghosts ε' Α τ τ') →
+        (∀ {β : Option Lifetime}, BC.LftDead Γ.toLftCtx β → BC.LftDead Γ'.toLftCtx β) →
+        (∀ {β γ : Option Lifetime}, BC.LftLe Γ.toLftCtx β γ → BC.LftLe Γ'.toLftCtx β γ) →
+        ForgettablePol D Δ Γ' ε' Α inside v)
+  case literalValue => intros; trivial
+  case symbolicElim => intros; trivial
+  case symbolicSubtype => intros; trivial
+  case ifThenElse => intros; trivial
+  case fnPtr => intros; trivial
+  case fnPtr => intros; exact .fnPtr (by assumption)
+  case ifThenElse =>
+      intros; rename_i he _ ht ih Γ₁ ε₁ hF hS hK hd hl
+      exact .ifThenElse he (ih Γ₁ ε₁ hF hS hK hd hl) (hF ht)
+  case refl => intros; trivial
+  case transRule => intros; trivial
+  case mutBorrow => intros; trivial
+  case deadMutBorrow => intros; trivial
+  case shrBorrow => intros; trivial
+  case deadShrBorrow => intros; trivial
+  case mutLoan => intros; trivial
+  case cyclicMutLoan => intros; trivial
+  case cyclicMutBorrow => intros; trivial
+  case virtualMutLoan => intros; trivial
+  case fakeMutLoan => intros; trivial
+  case virtualMutLoanDeadLeft => intros; trivial
+  case fakeMutLoanDeadLeft => intros; trivial
+  case shrLoan => intros; trivial
+  case shrLoanDeadLeft => intros; trivial
+  case box => intros; trivial
+  case tuple => intros; trivial
+  case bot => intros; trivial
+  case botBotEmpty => intros; trivial
+  case botBotValue => intros; trivial
+  case virtualMutLoanRight => intros; trivial
+  case fakeMutLoanRight => intros; trivial
+  case shrLoanRight => intros; trivial
+  case adt => intros; trivial
+  case resLoan => intros; trivial
+  case resBorrow => intros; trivial
+  case activatedResLoan => intros; trivial
+  case activatedResBorrow => intros; trivial
+  case cyclicResLoan => intros; trivial
+  case cyclicResBorrow => intros; trivial
+  case activatedResLoanLeft => intros; trivial
+  case activatedResBorrowLeft => intros; trivial
+  case activatedResLoanRight => intros; trivial
+  case activatedResBorrowRight => intros; trivial
+  case lit =>
+    intros
+    exact .lit (by assumption)
+  case var =>
+    intros; rename_i hv hc _ _ _ _ _ _ _
+    exact .var hv hc
+  case tuple =>
+    intros; rename_i hv _ ih Γ₁ ε₁ hF hS hK hd hl
+    exact .tuple hv (fun i hi => ih i hi Γ₁ ε₁ hF hS hK hd hl)
+  case mutBorrow =>
+    intros; rename_i hv hsub _ ih Γ₁ ε₁ hF hS hK hd hl
+    exact .mutBorrow hv (hK hsub) (ih Γ₁ ε₁ hF hS hK hd hl)
+  case deadMutBorrow =>
+    intros; rename_i hv hf Γ₁ ε₁ hF hS hK hd hl
+    exact .deadMutBorrow hv (hF hf)
+  case mutLoan =>
+    intros; rename_i hv hf Γ₁ ε₁ hF hS hK hd hl
+    exact .mutLoan hv (hF hf)
+  case cyclicMutLoan =>
+    intros; rename_i hv hf Γ₁ ε₁ hF hS hK hd hl
+    exact .cyclicMutLoan hv (hF hf)
+  case cyclicMutBorrow =>
+    intros; rename_i hv hs hf Γ₁ ε₁ hF hS hK hd hl
+    exact .cyclicMutBorrow hv (hS hs) (hF hf)
+  case virtualMutLoan =>
+    intros; rename_i hv hf _ ih Γ₁ ε₁ hF hS hK hd hl
+    exact .virtualMutLoan hv (hF hf) (ih Γ₁ ε₁ hF hS hK hd hl)
+  case fakeMutLoan =>
+    intros; rename_i hv hor _ ih Γ₁ ε₁ hF hS hK hd hl
+    exact .fakeMutLoan hv (hor.imp_right hd) (ih Γ₁ ε₁ hF hS hK hd hl)
+  case shrLoan =>
+    intros
+    rename_i he hvis _ ih Γ₁ ε₁ hF hS hK hd hl
+    refine .shrLoan he (fun hv => ?_) (ih Γ₁ ε₁ hF hS hK hd hl)
+    rcases hvis hv with hin | hdead | ⟨γ, hγ, hl'⟩
+    · exact Or.inl hin
+    · exact Or.inr (Or.inl (hd hdead))
+    · exact Or.inr (Or.inr ⟨γ, hγ, hl hl'⟩)
+  case shrBorrow =>
+    intros
+    exact .shrBorrow (by assumption)
+  case deadShrBorrow =>
+    intros
+    exact .deadShrBorrow (by assumption)
+  case box =>
+    intros; rename_i hv _ ih Γ₁ ε₁ hF hS hK hd hl
+    exact .box hv (ih Γ₁ ε₁ hF hS hK hd hl)
+  case adt =>
+    intros
+    rename_i he hdecl hshape hlenτ' hm hlenvs hclause _ ih Γ₁ ε₁ hF hS hK hd hl
+    exact .adt he hdecl hshape hlenτ' hm hlenvs
+      (fun hc => by
+        obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
+        exact ⟨αs, hsome, hlenα, hF hforget⟩) (fun k hk => ih k hk Γ₁ ε₁ hF hS hK hd hl)
+  case bot =>
+    intros
+    exact .bot (by assumption)
+  case resLoan =>
+    intros
+    rename_i hv ht _ hf ih Γ₁ ε₁ hF hS hK hd hl
+    exact .resLoan hv (hK ht) (ih Γ₁ ε₁ hF hS hK hd hl) (hF hf)
+  case resBorrow =>
+    intros
+    rename_i hv hf Γ₁ ε₁ hF hS hK hd hl
+    exact .resBorrow hv (hF hf)
+  case activatedResLoan =>
+    intros
+    rename_i hv hf _ ih Γ₁ ε₁ hF hS hK hd hl
+    exact .activatedResLoan hv (hF hf) (ih Γ₁ ε₁ hF hS hK hd hl)
+  case activatedResBorrow =>
+    intros
+    rename_i hv hf _ ih Γ₁ ε₁ hF hS hK hd hl
+    exact .activatedResBorrow hv (hF hf) (ih Γ₁ ε₁ hF hS hK hd hl)
+  case cyclicResLoan =>
+    intros
+    rename_i hv hf Γ₁ ε₁ hF hS hK hd hl
+    exact .cyclicResLoan hv (hF hf)
+  case cyclicResBorrow =>
+    intros
+    rename_i hv hf Γ₁ ε₁ hF hS hK hd hl
+    exact .cyclicResBorrow hv (hF hf)
+
+/-- **P-kill** for the LLBCα forgettability (RC-16a): at any polarity it gives the one at `∘`. -/
+theorem ForgettablePol.pkill {Δ : TyVarCtx} {Γ : LftCtx} {ε : Polarity}
+    {Α : BC.LftSet} {inside : Bool} {v : Value}
+    (h : ForgettablePol D Δ Γ ε Α inside v) :
+    Forgettable D Δ Γ Α inside v := by
+  apply ForgettablePol.rec (t := h)
+    (motive_1 := fun _ _ _ _ _ _ => True)
+    (motive_2 := fun Γ _ Α inside v _ => Forgettable D Δ Γ Α inside v)
+  case literalValue => intros; trivial
+  case symbolicElim => intros; trivial
+  case symbolicSubtype => intros; trivial
+  case ifThenElse => intros; trivial
+  case fnPtr => intros; trivial
+  case fnPtr => intros; exact .fnPtr (by assumption)
+  case ifThenElse =>
+      intros; rename_i he _ ht ih
+      exact .ifThenElse he ih (ht.pkill)
+  case refl => intros; trivial
+  case transRule => intros; trivial
+  case mutBorrow => intros; trivial
+  case deadMutBorrow => intros; trivial
+  case shrBorrow => intros; trivial
+  case deadShrBorrow => intros; trivial
+  case mutLoan => intros; trivial
+  case cyclicMutLoan => intros; trivial
+  case cyclicMutBorrow => intros; trivial
+  case virtualMutLoan => intros; trivial
+  case fakeMutLoan => intros; trivial
+  case virtualMutLoanDeadLeft => intros; trivial
+  case fakeMutLoanDeadLeft => intros; trivial
+  case shrLoan => intros; trivial
+  case shrLoanDeadLeft => intros; trivial
+  case box => intros; trivial
+  case tuple => intros; trivial
+  case bot => intros; trivial
+  case botBotEmpty => intros; trivial
+  case botBotValue => intros; trivial
+  case virtualMutLoanRight => intros; trivial
+  case fakeMutLoanRight => intros; trivial
+  case shrLoanRight => intros; trivial
+  case adt => intros; trivial
+  case resLoan => intros; trivial
+  case resBorrow => intros; trivial
+  case activatedResLoan => intros; trivial
+  case activatedResBorrow => intros; trivial
+  case cyclicResLoan => intros; trivial
+  case cyclicResBorrow => intros; trivial
+  case activatedResLoanLeft => intros; trivial
+  case activatedResBorrowLeft => intros; trivial
+  case activatedResLoanRight => intros; trivial
+  case activatedResBorrowRight => intros; trivial
+  case lit =>
+    intros
+    exact .lit (by assumption)
+  case var =>
+    intros; rename_i hv hc
+    exact .var hv hc
+  case tuple =>
+    intros; rename_i hv _ ih
+    exact .tuple hv (fun i hi => ih i hi)
+  case mutBorrow =>
+    intros; rename_i hv hsub _ ih
+    exact .mutBorrow hv hsub.pkill ih
+  case deadMutBorrow =>
+    intros; rename_i hv hf
+    exact .deadMutBorrow hv hf.pkill
+  case mutLoan =>
+    intros; rename_i hv hf
+    exact .mutLoan hv hf.pkill
+  case cyclicMutLoan =>
+    intros; rename_i hv hf
+    exact .cyclicMutLoan hv hf.pkill
+  case cyclicMutBorrow =>
+    intros; rename_i hv hs hf
+    exact .cyclicMutBorrow hv (hs.pkill) hf.pkill
+  case virtualMutLoan =>
+    intros; rename_i hv hf _ ih
+    exact .virtualMutLoan hv hf.pkill ih
+  case fakeMutLoan =>
+    intros; rename_i hv hor _ ih
+    exact .fakeMutLoan hv hor ih
+  case shrLoan =>
+    intros
+    rename_i he hvis _ ih
+    exact .shrLoan he hvis ih
+  case shrBorrow =>
+    intros
+    exact .shrBorrow (by assumption)
+  case deadShrBorrow =>
+    intros
+    exact .deadShrBorrow (by assumption)
+  case box =>
+    intros; rename_i hv _ ih
+    exact .box hv ih
+  case adt =>
+    intros
+    rename_i he hd hshape hlenτ' hm hlenvs hclause _ ih
+    exact .adt he hd hshape hlenτ' hm hlenvs
+      (fun hc => by
+        obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
+        exact ⟨αs, hsome, hlenα, hforget.pkill⟩) (fun k hk => ih k hk)
+  case bot =>
+    intros
+    exact .bot (by assumption)
+  case resLoan =>
+    intros
+    rename_i hv ht _ hf ih
+    exact .resLoan hv ht.pkill ih hf.pkill
+  case resBorrow =>
+    intros
+    rename_i hv hf
+    exact .resBorrow hv hf.pkill
+  case activatedResLoan =>
+    intros
+    rename_i hv hf _ ih
+    exact .activatedResLoan hv hf.pkill ih
+  case activatedResBorrow =>
+    intros
+    rename_i hv hf _ ih
+    exact .activatedResBorrow hv hf.pkill ih
+  case cyclicResLoan =>
+    intros
+    rename_i hv hf
+    exact .cyclicResLoan hv hf.pkill
+  case cyclicResBorrow =>
+    intros
+    rename_i hv hf
+    exact .cyclicResBorrow hv hf.pkill
+
+/-- LLBCα forgettability (at `∘`) is preserved by lifetime-context weakening. -/
+theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
+    {inside : Bool} {v : Value}
+    (hΓΓ' : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
+    (h : Forgettable D Δ Γ Α inside v) :
+    Forgettable D Δ Γ' Α inside v :=
+  ForgettablePol.transport (ε := .circ) hΓΓ' hg rfl h
+
+/-- RC-16a: the LLBCα forgettability read at `±Γ` is transported to `±Γ'` as the links are
+    (`SubtypeMixed.transport_pm_le`). -/
+theorem ForgettablePol.transport_pm_le {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
+    {inside : Bool} {v : Value}
+    (h : ForgettablePol D Δ Γ (.pm Γ) Α inside v)
+    (hΓΓ' : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
+    (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts)
+    (hA : AnchorT Γ Γ' := by anchorT_tac) :
+    ForgettablePol D Δ Γ' (.pm Γ') Α inside v :=
+  ForgettablePol.transport (ε := .pm Γ) hΓΓ' hg ⟨Γ', rfl, ProtT.of_sub hΓΓ' hO1 hO1.anchor, hO1.1, hA⟩ h
+
+/-- A link read at `±Γ_b` gives the one at `ε ∈ {∘, ±Γ_b}` (RC-16a; `∘` by P-kill). -/
+theorem SubtypeMixed.ofPm {Δ : TyVarCtx} {X Γ_b : LftCtx} {G : Finset BC.Lifetime}
+    {ε : Polarity} {Α : BC.LftSet} {τ τ' : BC.Value} (hε : ε = .circ ∨ ε = .pm Γ_b)
+    (h : SubtypeMixed D Δ X G (.pm Γ_b) Α τ τ') : SubtypeMixed D Δ X G ε Α τ τ' := by
+  rcases hε with rfl | rfl
+  · exact h.pkill
+  · exact h
+
+/-- The forgettability counterpart of `SubtypeMixed.ofPm`. -/
+theorem ForgettableMixed.ofPm {Δ : TyVarCtx} {X Γ_b : LftCtx} {G : Finset BC.Lifetime}
+    {ε : Polarity} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value} (hε : ε = .circ ∨ ε = .pm Γ_b)
+    (h : ForgettableMixed D Δ X G (.pm Γ_b) Α inside τ) : ForgettableMixed D Δ X G ε Α inside τ := by
+  rcases hε with rfl | rfl
+  · exact h.pkill
+  · exact h
+
+/-- The LLBCα forgettability counterpart of `SubtypeMixed.ofPm`. -/
+theorem ForgettablePol.ofPm {Δ : TyVarCtx} {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet}
+    {inside : Bool} {v : Value} (hε : ε = .circ ∨ ε = .pm Γ)
+    (h : ForgettablePol D Δ Γ (.pm Γ) Α inside v) : ForgettablePol D Δ Γ ε Α inside v := by
+  rcases hε with rfl | rfl
+  · exact h.pkill
+  · exact h
 
 /-- The (*) conditions survive a change between two contexts deriving the same
     orderings (each a weakening of the other): both contexts have the same live
@@ -3085,6 +3418,15 @@ theorem Value.Frozen.mono {Γ Γ' : BC.LftCtx} {v : Value}
                 fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (htypes τ hτ)⟩
   exact key (sizeOf v + 1) h (Nat.lt_succ_self _)
 
+/-- `subtypeSequence.baseToLatest` at `±Γ` (the links themselves). -/
+theorem subtypeSequence.baseToLatestPm {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+    {τ_f : BC.Value} {τs : List BC.Value}
+    (h : subtypeSequence D Δ Γ Α τ_f τs) :
+    SubtypeGhostPol D Δ Γ (.pm Γ) Α τ_f (latestFuture τ_f τs) := by
+  induction τs generalizing τ_f with
+  | nil => exact .refl rfl
+  | cons τ τs ih => exact .transRule h.1 (ih h.2)
+
 /-- Value well-formedness is preserved by lifetime-context weakening.
 
     The shared-loan clause requires a hidden loan's justifier to be *live*, and
@@ -3158,7 +3500,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
               (ih hDeadBack hc (by simp at hsize; omega)).change_alpha
                 (BC.LftSet.filterLe_ctxLe_retarget hΓΓ'), hcp, hpf, hs.mono hΓΓ' hg hO1,
               fun hv => ⟨hΓΓ'.lftDead (hh hv).1, (hh hv).2.1.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1,
-                (hh hv).2.2.mono hΓΓ' hg⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf, hts⟩
+                (hh hv).2.2.transport_pm_le hΓΓ' hg hO1⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf, hts⟩
         | resBorrow =>
             obtain ⟨ha, hb, hab, hres, hs, hc, hpin, hp, hf, hts⟩ := hwf
             exact ⟨hΓΓ'.lftLe ha, hΓΓ'.lftLe hb, hΓΓ'.lftLe hab,
@@ -3176,7 +3518,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
             exact ⟨hΓΓ'.lftLe hwf.1, fun hv => hΓΓ'.lftDead (hwf.2.1 hv),
               hwf.2.2.1.mono hΓΓ' hg hO1,
               ih (fun h => absurd h (by simp)) hwf.2.2.2.1 (by simp at hsize; omega),
-              hwf.2.2.2.2.1.mono hΓΓ' hg, hwf.2.2.2.2.2⟩
+              hwf.2.2.2.2.1.transport_pm_le hΓΓ' hg hO1, hwf.2.2.2.2.2⟩
         | cyclicResBorrow =>
             exact ⟨hΓΓ'.lftLe hwf.1,
               (CyclicCover.mono hΓΓ' hDeadBack hwf.2.1).retarget
@@ -3205,7 +3547,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
               SubtypeMixed.transport_pm_kill hwf.2.2.1 hΓΓ' (LftCtx.killGhosts_kill_mono hg _)
                 (AlphaRetargetIn.refl _ _) hO1,
               hwf.2.2.2.1.mono hΓΓ' hg hO1,
-              hwf.2.2.2.2.1.mono hΓΓ' hg,
+              hwf.2.2.2.2.1.transport_pm_le hΓΓ' hg hO1,
               hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
         | fakeMutLoan α v =>
             change v.WellFormed D Δ Γ Α allowDead at hwf
@@ -3249,7 +3591,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
             cases vopt with
             | none => exact hwf
             | some v =>
-                exact ⟨hwf.1.mono hΓΓ' hg, hwf.2.1,
+                exact ⟨hwf.1.transport_pm_le hΓΓ' hg hO1, hwf.2.1,
                   ih hDeadBack hwf.2.2.1 (by simp_all; omega), hwf.2.2.2⟩
         | adt T n? cons αs τs vs =>
             simp only [Value.WellFormed] at hwf ⊢
@@ -3597,7 +3939,7 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ _ _ v v' _ =>
       v.MutLoansLive Γ → v'.MutLoansLive Γ)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case fnPtr => intros; subst_vars; trivial
   case fnPtr => intros; trivial
   case literalValue => intros; subst_vars; trivial

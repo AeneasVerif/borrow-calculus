@@ -61,6 +61,22 @@ theorem Env.WellFormed.endGhost_ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
          simulation). -/
   sorry
 
+/-- The droppability of the anonymous bindings (read at `±`, RC-16a) moved from
+    `freeze_ptr(Γ₀)` to `kill(Γ₀, {γ})`, as `Env.WellFormed.endGhost_ofFreezePtr` moves the
+    well-formedness. -/
+theorem Env.AnonDroppable.endGhost_ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {γ : Lifetime} {Ω : Env} (hfresh : Γ.fresh γ) (hgf : Γ.GhostsFrozen)
+    (h : Env.AnonDroppable D Δ (Γ.freshBelowGhost γ).freezePtr Ω) :
+    Env.AnonDroppable D Δ ((Γ.freshBelowGhost γ).killSet {γ}) Ω := by
+  /- PN-TODO(RC-16a-endGhost): the `±` forgettability of the anonymous bindings (RC-16a) moved
+     from `Γ₁ = freeze_ptr(Γ₀)` to `kill(Γ₀, {γ})`. Its premises are links read at `±Γ₁`, so
+     this is exactly item (a) of PN-TODO(B18-WP5-end) above (a `-FnPtr-Neg-Kill` leaf at
+     `G = Γ.ghosts ∪ {γ}` protected by anchors of `Γ₁` that need not be anchors in `Γ`), for the
+     premises of `ForgettablePol` instead of the links of `wf_value`; it closes with it, by
+     `ForgettablePol.map` and the same transport of the mixed premises. Before RC-16a this was
+     `Forgettable.mono` at `∘`, which the `∘` reading allowed. -/
+  sorry
+
 /-- The reorganization invariant of the ending of `γ` in `Γ₀ = Γ.freshBelowGhost γ`, from the
     simulation invariant read in `freeze_ptr(Γ₀)`. -/
 theorem Env.ReorgInvariant.ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -102,7 +118,7 @@ theorem Env.ReorgInvariant.ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
         (fun _ h => h) (hof p hp)
       bcEnd := ⟨Ω.toBC, rfl, ?_⟩
       wellFormed := Env.WellFormed.endGhost_ofFreezePtr hfresh hgf hwf
-      anonDroppable := Env.AnonDroppable.mono hK ?_ hinv.core.anonDroppable
+      anonDroppable := Env.AnonDroppable.endGhost_ofFreezePtr hfresh hgf hinv.core.anonDroppable
       cyclicPairsSameFrame := hsame
       cyclicResPairsUnderVar := hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed
       borrowDepAcyclic := hinv.borrowDepAcyclic }
@@ -112,8 +128,6 @@ theorem Env.ReorgInvariant.ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
   · change BC.Env.EndLifetimes D ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx Ω.toBC Ω_r
     rw [hk]
     exact hend
-  · exact ((BC.Ctx.Le.freeze_back (Γ.freshBelowGhost γ).toLftCtx).killSet
-      (Γ.freshBelowGhost γ).ghosts).trans (LftCtx.killGhosts_le_killSet _ {γ})
 
 open Call in
 /-- `reorganization_endLifetimes_frameTransport_of` started from the reorganization invariant,
