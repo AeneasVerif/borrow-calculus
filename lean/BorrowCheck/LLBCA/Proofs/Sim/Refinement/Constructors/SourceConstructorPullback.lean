@@ -624,7 +624,7 @@ theorem SharedSubtypeVT.source_constructor_pullback_mixed
   have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
   have hσ := v.sharedCore_shared D Δ Γ hvw
   have hicl : initial.Closed :=
-    ((hold.toSharedCore hD hvw).closed_iff hD).mp (hvw.weak hD).sharedCore_closed
+    SharedSubtypeVTP.closed hD hvw hold
   obtain ⟨ζ, hc, hs, ht⟩ := hctor.pullback hD hG hw hicl hli hlb hbc
     (Value.sharedCore_allLive (hwf.allLive_of_envRead hr)) (hwf.accessCoherentGhost hacyc hr hσ)
     hbase (hold.toSharedCore hD hvw) (hnew.toSharedCore hD hvw)

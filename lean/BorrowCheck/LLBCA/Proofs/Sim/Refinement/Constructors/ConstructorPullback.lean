@@ -1864,7 +1864,7 @@ theorem SharedSubtypeVT.constructor_pullback
   have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
   have hvl := hwf.allLive_of_envRead hr
   have hicl : initial.Closed :=
-    ((hold.toSharedCore hD hvw).closed_iff hD).mp (hvw.weak hD).sharedCore_closed
+    SharedSubtypeVTP.closed hD hvw hold
   have hchanged : target ≠ base := by
     intro he
     subst target

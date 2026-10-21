@@ -7,21 +7,67 @@ public import BorrowCheck.LLBCA.ToBC
 
 namespace BorrowCheck.LLBCA
 
-theorem Value.sharedCore_toBC
+mutual
+/-- `v` holds no function-pointer value (proof-only): the shared core of such a value is a
+    shared subtype of its BC image (`Value.sharedCore_toBC_of_noFnPtr`), which fails on pointers
+    under PN (R5). -/
+def Value.NoFnPtr : Value → Prop
+  | .lit _ _ => True
+  | .var _ v => v.NoFnPtr
+  | .tuple vs => Values.NoFnPtr vs
+  | .mutLoan _ _ _ _ _ _ => True
+  | .mutBorrow _ _ _ _ _ v => v.NoFnPtr
+  | .deadMutBorrow _ _ _ _ _ => True
+  | .cyclicMutLoan _ _ _ _ _ _ => True
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v => v.NoFnPtr
+  | .virtualMutLoan _ _ v _ _ => v.NoFnPtr
+  | .fakeMutLoan _ v => v.NoFnPtr
+  | .shrLoan _ _ _ v => v.NoFnPtr
+  | .shrBorrow _ _ _ _ _ => True
+  | .deadShrBorrow _ _ _ => True
+  | .resBorrow _ _ _ _ _ _ _ _ _ _ => True
+  | .activatedResBorrow _ _ _ _ v => v.NoFnPtr
+  | .cyclicResBorrow _ _ _ _ _ _ _ _ => True
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ => v.NoFnPtr
+  | .activatedResLoan _ _ _ _ _ v => v.NoFnPtr
+  | .cyclicResLoan _ _ _ _ _ _ _ v => v.NoFnPtr
+  | .box v => v.NoFnPtr
+  | .adt _ _ _ _ _ vs => Values.NoFnPtr vs
+  | .bot none _ => True
+  | .bot (some v) _ => v.NoFnPtr
+  | .fnPtr _ _ _ _ => False
+  | .ifThenElse _ _ v _ _ => v.NoFnPtr
+
+def Values.NoFnPtr : List Value → Prop
+  | [] => True
+  | v :: vs => v.NoFnPtr ∧ Values.NoFnPtr vs
+end
+
+theorem Values.NoFnPtr.get {vs : List Value} (h : Values.NoFnPtr vs) (i : Nat)
+    (hi : i < vs.length) : vs[i].NoFnPtr := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons v vs ih =>
+      simp only [Values.NoFnPtr] at h
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
+private theorem Value.sharedCore_toBC_gen
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool} {v : Value}
-    (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow) :
+    (hD : D.WellFormed) {strong : Bool} (hn : strong = true → v.NoFnPtr)
+    (hfn : strong = false → ∀ {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+      {Α' : BC.LftSet} {allow' : Bool},
+      (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α' allow' →
+      SharedSubtypeGhost D Δ Γ τ_fn_0 τ_fn)
+    (hw : v.WellFormed D Δ Γ Α allow) :
     SharedSubtypeGhost D Δ Γ (v.sharedCore D) v.toBC := by
   cases v with
   | fnPtr f τs τ_fn τ_fn_0 =>
       simp only [Value.sharedCore, Value.toBC]
-      -- PN-TODO(R5): `τ_fn,0 ≤& τ_fn` is the mid-point removed by design PN (spec § 1.2, § 5:
-      -- "re-anchor the premises"); this case is not derivable from the two pins, and the
-      -- consumers of `sharedCore_toBC` on function pointers must be re-anchored on pins.
-      -- The statement is false on pointers: `r5.sharedCore_toBC_false`
-      -- (`Proofs/Tests/SharedCoreFnPtr.lean`; `f<'a>(x: &'a ())`, `τ_fn,0 = fn(&l₁ ())`,
-      -- `τ_fn = fn(&l₂ ())`, both pinned by `Refl`, `l₁`, `l₂` live and unrelated). Owner
-      -- decision: the shared core of a pointer (`Value.sharedCore`) or this statement.
-      sorry
+      cases strong with
+      | true => exact absurd (hn rfl) (by simp [Value.NoFnPtr])
+      | false => exact hfn rfl hw
   | lit q lv =>
       have hscalar : SharedSubtypeGhost D Δ Γ
           (.lit (.val lv.lit)) (.lit lv.toBC) := by
@@ -51,18 +97,18 @@ theorem Value.sharedCore_toBC
       exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) (hsub.toSharedRec hD hwfP.toL) hshr
   | box c =>
       simp only [Value.sharedCore, Value.toBC]
-      exact .box rfl rfl (c.sharedCore_toBC hD hw)
+      exact .box rfl rfl (c.sharedCore_toBC_gen hD (fun h => by simpa [Value.NoFnPtr] using hn h) hfn hw)
   | tuple vs =>
       simp only [Value.sharedCore, Value.toBC]
       refine .tuple rfl rfl (by simp) ?_
       intro i hi
       have hiv : i < vs.length := by simpa only [List.length_map] using hi
       simpa only [List.getElem_map] using
-        (vs[i].sharedCore_toBC hD (Values.WellFormed.get hw i hiv))
+        (vs[i].sharedCore_toBC_gen hD (fun h => Values.NoFnPtr.get (by simpa [Value.NoFnPtr] using hn h) i hiv) hfn (Values.WellFormed.get hw i hiv))
   | mutBorrow ℓ a₀ α p₀ p c =>
       simp only [Value.sharedCore, Value.toBC]
       exact .mutBorrow rfl rfl hw.1 (hw.2.2.1.toSharedRec hD hw.2.2.2.2.toL)
-        (c.sharedCore_toBC hD hw.2.2.2.1)
+        (c.sharedCore_toBC_gen hD (fun h => by simpa [Value.NoFnPtr] using hn h) hfn hw.2.2.2.1)
   | shrBorrow ℓ a₀ initial α current =>
       simp only [Value.sharedCore, Value.toBC]
       exact .shrBorrow rfl rfl hw.1 hw.2.1
@@ -96,7 +142,7 @@ theorem Value.sharedCore_toBC
           exact hf
   | virtualMutLoan a₀ a child f ts =>
       simp only [Value.sharedCore, Value.toBC]
-      have hi := child.sharedCore_toBC hD hw.1
+      have hi := child.sharedCore_toBC_gen hD (fun h => by simpa [Value.NoFnPtr] using hn h) hfn hw.1
       have hf := ((hw.2.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec hD
         hw.2.2.2.2.2.1.toL)
       have ht := (SubtypeMixed.pkill hw.2.2.1).toSharedRec hD hw.1.toBC
@@ -111,10 +157,10 @@ theorem Value.sharedCore_toBC
   | fakeMutLoan α child =>
       simp only [Value.sharedCore, Value.toBC]
       exact .mutLoanRight rfl rfl
-        ((child.sharedCore_toBC hD hw).mono (BC.Ctx.Le.kill_self _ α)
+        ((child.sharedCore_toBC_gen hD (fun h => by simpa [Value.NoFnPtr] using hn h) hfn hw).mono (BC.Ctx.Le.kill_self _ α)
           ((BC.Ctx.Le.kill_self _ α).killSet _))
   | shrLoan vis ℓ α child =>
-      have hi := child.sharedCore_toBC hD hw.2
+      have hi := child.sharedCore_toBC_gen hD (fun h => by simpa [Value.NoFnPtr] using hn h) hfn hw.2
       cases vis with
       | false =>
           simp only [Value.sharedCore, Value.toBC]
@@ -124,14 +170,14 @@ theorem Value.sharedCore_toBC
           exact .shrLoanRight rfl rfl hi
   | activatedResBorrow α p β f child =>
       simp only [Value.sharedCore, Value.toBC]
-      have hi := child.sharedCore_toBC hD hw.2.1
+      have hi := child.sharedCore_toBC_gen hD (fun h => by simpa [Value.NoFnPtr] using hn h) hfn hw.2.1
       have ht := (hw.2.2.pkill.toSharedRec hD hw.2.1.toBC)
       exact .transRule (.transRule hi ht)
         (.transRule (.resBorrowRight rfl rfl)
           (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
   | activatedResLoan α p c β f child =>
       simp only [Value.sharedCore, Value.toBC]
-      have hi := child.sharedCore_toBC hD hw.2.2.1
+      have hi := child.sharedCore_toBC_gen hD (fun h => by simpa [Value.NoFnPtr] using hn h) hfn hw.2.2.1
       have ht := (hw.2.2.2.pkill.toSharedRec hD hw.2.2.1.toBC)
       have hh := BC.Value.WellFormedL.resLoan_iff.mp hw.2.1.toL
       exact .transRule (.transRule hi ht)
@@ -154,7 +200,7 @@ theorem Value.sharedCore_toBC
         hw.2.2.2.2.2.2.1.toL)
       exact .mutBorrow rfl rfl hw.1 (hw.2.2.2.1.pkill.toSharedRec hD hw.2.2.2.2.2.1.toL) hp
   | resLoan res ℓ a₀ α p child vis b₀ β f ts =>
-      have hi := child.sharedCore_toBC hD hw.2.2.2.1
+      have hi := child.sharedCore_toBC_gen hD (fun h => by simpa [Value.NoFnPtr] using hn h) hfn hw.2.2.2.1
       have hf := ((hw.2.2.2.2.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec hD
         hw.2.2.2.2.2.2.2.2.2.2.1.toL)
       cases res with
@@ -194,7 +240,7 @@ theorem Value.sharedCore_toBC
         intro i hi
         have hiv : i < vs.length := by simpa only [List.length_map] using hi
         simpa only [List.getElem_map] using
-          (vs[i].sharedCore_toBC hD (Values.WellFormed.get hw.2.1 i hiv))
+          (vs[i].sharedCore_toBC_gen hD (fun h => Values.NoFnPtr.get (by simpa [Value.NoFnPtr] using hn h) i hiv) hfn (Values.WellFormed.get hw.2.1 i hiv))
       cases cons with
       | true => simpa only [Value.sharedCore, Value.toBC] using hcore
       | false =>
@@ -218,10 +264,10 @@ theorem Value.sharedCore_toBC
       | none => simp only [Value.sharedCore, Value.toBC]; exact .refl rfl
       | some child =>
           simp only [Value.sharedCore, Value.toBC]
-          have hi := child.sharedCore_toBC hD hw.2.2.1
+          have hi := child.sharedCore_toBC_gen hD (fun h => by simpa [Value.NoFnPtr] using hn h) hfn hw.2.2.1
           exact .bot rfl rfl ((hi.toCompatRec_target hD hw.2.2.1.toBC).trans hw.2.1)
   | ifThenElse s b child τ_i_0 τ =>
-      have hi := child.sharedCore_toBC hD hw.1
+      have hi := child.sharedCore_toBC_gen hD (fun h => by simpa [Value.NoFnPtr] using hn h) hfn hw.1
       cases b with
       | false =>
           simp only [Value.sharedCore, Value.toBC, Bool.false_eq_true, if_false]
@@ -238,6 +284,34 @@ decreasing_by
     | omega
     | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hiv)
       omega
+
+/-- The shared core of a well-formed value is a shared subtype of its BC image. **False on
+    function pointers under PN** (R5): use `Value.sharedCore_toBC_of_noFnPtr` or
+    `Value.sharedCore_compat_toBC`. Kept for the remaining callers in
+    `Sim/Reorg/EndLifetimes/**` (agent A; changes recorded in `reports/pC-log.md`). -/
+theorem Value.sharedCore_toBC
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool} {v : Value}
+    (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow) :
+    SharedSubtypeGhost D Δ Γ (v.sharedCore D) v.toBC :=
+  v.sharedCore_toBC_gen hD (strong := false) (fun h => absurd h (by simp))
+    (fun _ => by
+      intros
+      -- PN-TODO(R5): `τ_fn,0 ≤& τ_fn` is the mid-point removed by design PN (spec § 1.2,
+      -- § 5); false on pointers: `r5.sharedCore_toBC_false` (`Proofs/Tests/SharedCoreFnPtr.lean`;
+      -- `f<'a>(x: &'a ())`, `τ_fn,0 = fn(&l₁ ())`, `τ_fn = fn(&l₂ ())`, both pinned by `Refl`).
+      -- Decision (coordinator): re-anchor the consumers on pins; this statement stays only for
+      -- the A-owned callers (HardStep, PreserveGiveBack).
+      sorry)
+    hw
+
+/-- **The shared core of a well-formed value without function pointers is a shared subtype
+    of its BC image** (`Value.sharedCore_toBC` away from the pointers, where it fails under
+    PN, R5). -/
+theorem Value.sharedCore_toBC_of_noFnPtr
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool} {v : Value}
+    (hD : D.WellFormed) (hn : v.NoFnPtr) (hw : v.WellFormed D Δ Γ Α allow) :
+    SharedSubtypeGhost D Δ Γ (v.sharedCore D) v.toBC :=
+  v.sharedCore_toBC_gen hD (strong := true) (fun _ => hn) (fun h => absurd h (by simp)) hw
 
 theorem Value.sharedCore_shared
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (v : Value)
@@ -348,6 +422,17 @@ decreasing_by
     | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
       omega
 
+
+/-- **The shared core of a well-formed value is compatible with its BC image** (R5,
+    re-anchored): the shared core is a shared view (`Value.sharedCore_shared`), and every
+    shared view of a well-formed value is compatible with it (`SharedSubtypeVTP.toCompat`). Unlike
+    `Value.sharedCore_toBC`, this holds on function pointers (the two pinned types of a pointer
+    have the same layout). -/
+theorem Value.sharedCore_compat_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {Α : BC.LftSet} {allow : Bool} {v : Value} (hD : D.WellFormed)
+    (hw : v.WellFormed D Δ Γ Α allow) :
+    BC.Compat D (v.sharedCore D) v.toBC :=
+  ((v.sharedCore_shared D Δ Γ hw).toCompat hD hw).symm
 
 private theorem sharedCore_map_live {Γ : BC.LftCtx} {vs : List Value}
     (h : ∀ i (hi : i < vs.length), (vs[i].sharedCore D).AllValidLifetimes Γ) :
@@ -486,12 +571,22 @@ theorem Value.coreChild_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.
 
 /-- Every shared view of a value well formed in a smaller context is bounded
     by its shared core. -/
-theorem SharedSubtypeVTP.toSharedCore_le
+private theorem SharedSubtypeVTP.toSharedCore_le_gen
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LLBCA.LftCtx}
     {v : Value} {τ : BC.Value} (h : SharedSubtypeVTP Γ_b D Δ Γ v τ)
-    (hD : D.WellFormed) {Γ₀ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
-    (hw : v.WellFormed D Δ Γ₀ Α allow) (hΓ : BC.Ctx.Le Γ₀ Γ)
-    (hg : BC.Ctx.Le Γ₀.killGhosts Γ.killGhosts) :
+    (hD : D.WellFormed) {strong : Bool}
+    (hfn : strong = false → ∀ {Γ Γ₀ : LLBCA.LftCtx} {f : String} {τs : List BC.Value}
+      {τ_fn τ_fn_0 τ' : BC.Value} {Α : BC.LftSet} {allow : Bool},
+      (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ₀ Α allow → BC.Ctx.Le Γ₀ Γ →
+      BC.Ctx.Le Γ₀.killGhosts Γ.killGhosts → PinProt D Δ Γ Γ_b f τs τ' true →
+      SharedSubtypeGhost D Δ Γ τ_fn_0 τ')
+    (hfnC : strong = false → ∀ {Γ₀ : LLBCA.LftCtx} {f : String} {τs : List BC.Value}
+      {τ_fn τ_fn_0 : BC.Value} {Α : BC.LftSet} {allow : Bool},
+      (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ₀ Α allow →
+      SharedSubtypeGhost D Δ Γ₀ τ_fn_0 τ_fn)
+    {Γ₀ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    (hw : v.WellFormed D Δ Γ₀ Α allow) (hnf : strong = true → v.NoFnPtr)
+    (hΓ : BC.Ctx.Le Γ₀ Γ) (hg : BC.Ctx.Le Γ₀.killGhosts Γ.killGhosts) :
     SharedSubtypeGhost D Δ Γ (v.sharedCore D) τ := by
   induction h generalizing Γ₀ Α allow with
   | lit hv ht hsub =>
@@ -502,10 +597,9 @@ theorem SharedSubtypeVTP.toSharedCore_le
       subst hv
       subst hτ'
       simp only [Value.sharedCore]
-      -- PN-TODO(R5): the shared core `τ_fn,0` against a pinned view: not derivable from the pins
-      -- (mid-point removed, spec § 5); consumers to be re-anchored on pins. False on pointers:
-      -- `r5.toSharedCore_le_false` (`Proofs/Tests/SharedCoreFnPtr.lean`).
-      sorry
+      cases strong with
+      | true => exact absurd (hnf rfl) (by simp [Value.NoFnPtr])
+      | false => exact hfn rfl hw hΓ hg hs
   | var hv ht =>
       subst hv; subst ht
       simp only [Value.sharedCore]
@@ -517,15 +611,15 @@ theorem SharedSubtypeVTP.toSharedCore_le
       intro i hi
       simp only [List.getElem_map]
       simp only [List.length_map] at hi
-      exact ih i hi (Values.WellFormed.get hw i hi) hΓ hg
+      exact ih i hi (Values.WellFormed.get hw i hi) (fun h => Values.NoFnPtr.get (by simpa [Value.NoFnPtr] using hnf h) i hi) hΓ hg
   | box hv ht hs ih =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      exact .box rfl rfl (ih hw hΓ hg)
+      exact .box rfl rfl (ih hw (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg)
   | mutBorrow hv ht hα hp hs ih =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      exact .mutBorrow rfl rfl hα hp (ih hw.2.2.2.1 hΓ hg)
+      exact .mutBorrow rfl rfl hα hp (ih hw.2.2.2.1 (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg)
   | cyclicMutBorrow hv ht hα hp hs =>
       subst hv; subst ht
       simp only [Value.sharedCore]
@@ -545,53 +639,52 @@ theorem SharedSubtypeVTP.toSharedCore_le
   | virtualMutLoanSkip hv hs ih =>
       subst hv
       simp only [Value.sharedCore]
-      exact ih hw.1 hΓ hg
+      exact ih hw.1 (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg
   | fakeMutLoanSkip hv hs ih =>
       subst hv
       simp only [Value.sharedCore]
-      exact ih hw hΓ hg
+      exact ih hw (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg
   | shrLoanLeft hv hs ih =>
       subst hv
       simp only [Value.sharedCore]
-      exact ih hw.2 hΓ hg
+      exact ih hw.2 (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg
   | botEnter hv hs ih =>
       subst hv
       simp only [Value.sharedCore]
-      exact ih hw.2.2.1 hΓ hg
+      exact ih hw.2.2.1 (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg
   | activatedResLoanSkip hv hs ih =>
       subst hv
       simp only [Value.sharedCore]
-      exact ih hw.2.2.1 hΓ hg
+      exact ih hw.2.2.1 (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg
   | activatedResBorrowSkip hv hs ih =>
       subst hv
       simp only [Value.sharedCore]
-      exact ih hw.2.1 hΓ hg
+      exact ih hw.2.1 (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg
   | mutLoanRight ht hs ih =>
       subst ht
-      exact .mutLoanRight rfl rfl ((ih hw (hΓ.trans (BC.Ctx.Le.kill_self _ _))
+      exact .mutLoanRight rfl rfl ((ih hw (fun h => by simpa [Value.NoFnPtr] using hnf h) (hΓ.trans (BC.Ctx.Le.kill_self _ _))
         (hg.trans (LftCtx.killGhosts_le_kill _ _))).mono (BC.Ctx.Le.refl _)
           (LftCtx.killGhosts_kill_equiv_le _ _))
   | shrLoanRight ht hs ih =>
       subst ht
-      exact .shrLoanRight rfl rfl (ih hw hΓ hg)
+      exact .shrLoanRight rfl rfl (ih hw (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg)
   | bot ht hc =>
       subst ht
-      have hcore := Value.sharedCore_toBC hD hw
-      exact .bot rfl rfl ((hcore.toCompatRec_target hD hw.toBC).trans hc)
+      exact .bot rfl rfl ((Value.sharedCore_compat_toBC hD hw).trans hc)
   | resBorrowRight ht hi ih =>
       subst ht
-      exact .transRule (ih hw hΓ hg)
+      exact .transRule (ih hw (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg)
         (.transRule (.resBorrowRight rfl rfl)
           (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
   | activatedResBorrow hv ht hi ih =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      exact .transRule (ih hw.2.1 hΓ hg)
+      exact .transRule (ih hw.2.1 (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg)
         (.transRule (.resBorrowRight rfl rfl)
           (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
   | resLoanDeadRight ht hd hp hf hi ih =>
       subst ht
-      exact .transRule (ih hw hΓ hg) (.resLoanDeadRight rfl rfl hd hp hf)
+      exact .transRule (ih hw (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg) (.resLoanDeadRight rfl rfl hd hp hf)
   | mutLoan hv hα hm hs =>
       subst hv
       simp only [Value.sharedCore]
@@ -613,7 +706,7 @@ theorem SharedSubtypeVTP.toSharedCore_le
       subst hv
       simp only [Value.sharedCore]
       have hf := (hw.2.2.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.2.2.2.1.toL
-      exact .transRule (.resLoan rfl rfl hα hβ hp (ih hw.2.2.2.1 hΓ hg)
+      exact .transRule (.resLoan rfl rfl hα hβ hp (ih hw.2.2.2.1 (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg)
         (hf.mono hΓ hg)) hs
   | resBorrow hv hα hβ hm hf hs =>
       subst hv
@@ -629,7 +722,8 @@ theorem SharedSubtypeVTP.toSharedCore_le
   | virtualMutLoan hv hα hm hs =>
       subst hv
       simp only [Value.sharedCore]
-      have hcore := Value.sharedCore_toBC hD hw.1
+      have hcore := Value.sharedCore_toBC_gen hD (strong := strong)
+        (fun h => by simpa [Value.NoFnPtr] using hnf h) (fun h => hfnC h) hw.1
       have htyped := (SubtypeMixed.pkill hw.2.2.1).toSharedRec hD hw.1.toBC
       have hfuture := (hw.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.1.toL
       exact .transRule (.mutLoanRight rfl rfl
@@ -643,23 +737,22 @@ theorem SharedSubtypeVTP.toSharedCore_le
   | fakeMutLoan hv ht hα hs ih =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      exact .mutLoanRight rfl rfl ((ih hw hΓ hg).mono (BC.Ctx.Le.kill_self _ _)
+      exact .mutLoanRight rfl rfl ((ih hw (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg).mono (BC.Ctx.Le.kill_self _ _)
         ((BC.Ctx.Le.kill_self _ _).killSet _))
   | shrLoan hv ht hs ih =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      exact .shrLoanRight rfl rfl (ih hw.2 hΓ hg)
+      exact .shrLoanRight rfl rfl (ih hw.2 (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg)
   | activatedResLoan hv ht hd hp hc hi ih =>
       subst hv; subst ht
       have htarget := SharedSubtypeVTP.wellFormed hD hw (.activatedResLoan rfl rfl hd hp hc hi)
       have hh := BC.Value.WellFormedL.resLoan_iff.mp htarget
       simp only [Value.sharedCore]
-      exact .transRule (ih hw.2.2.1 hΓ hg)
+      exact .transRule (ih hw.2.2.1 (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg)
         (.resLoanDeadRight rfl rfl hd hh.1 (hh.1.symm.trans hh.2.1))
   | botBot hv ht hc =>
       subst hv; subst ht
-      have hcore := Value.sharedCore_toBC hD hw
-      have hcompat := hcore.toCompatRec_target hD hw.toBC
+      have hcompat := Value.sharedCore_compat_toBC hD hw
       simp only [Value.toBC] at hcompat
       exact .bot rfl rfl (hcompat.trans (.bot rfl hc))
   | @adt Γc _ _ T T_d n cons αs? τs αs' τs' τf vs hv ht hd hlenα hlenτ hcompat hn hfields hlen hs ih =>
@@ -670,7 +763,7 @@ theorem SharedSubtypeVTP.toSharedCore_le
       intro i hi
       simp only [List.getElem_map]
       simp only [List.length_map] at hi
-      exact ih i hi (by omega) (Values.WellFormed.get hw.2.1 i hi) hΓ hg
+      exact ih i hi (by omega) (Values.WellFormed.get hw.2.1 i hi) (fun h => Values.NoFnPtr.get (by simpa [Value.NoFnPtr] using hnf h) i hi) hΓ hg
   | @cons Γc _ _ T n cons αs? τs τs' vs μs hv ht hlenτ hcompat hlen hs ih =>
       subst hv; subst ht
       simp only [Value.sharedCore]
@@ -678,25 +771,61 @@ theorem SharedSubtypeVTP.toSharedCore_le
       intro i hi
       simp only [List.getElem_map]
       simp only [List.length_map] at hi
-      exact ih i hi (Values.WellFormed.get hw.2.1 i hi) hΓ hg
+      exact ih i hi (Values.WellFormed.get hw.2.1 i hi) (fun h => Values.NoFnPtr.get (by simpa [Value.NoFnPtr] using hnf h) i hi) hΓ hg
   | symbolicElim hv ht hs ih =>
       subst hv; subst ht
-      have hκ := ih (Α := Α) (allow := allow) (by trivial) hΓ hg
+      have hκ := ih (Α := Α) (allow := allow) (by trivial) (fun _ => trivial) hΓ hg
       simp only [Value.sharedCore] at hκ ⊢
       exact .transRule (.symbolicElim rfl rfl) hκ
   | symbolicSubtype hv ht hs ih =>
       subst hv; subst ht
-      have hκ := ih (Α := Α) (allow := allow) (by trivial) hΓ hg
+      have hκ := ih (Α := Α) (allow := allow) (by trivial) (fun _ => trivial) hΓ hg
       simp only [Value.sharedCore] at hκ ⊢
       exact .symbolicSubtype rfl rfl hκ
   | ifThenElseTrue hv ht hs hi ih =>
       subst hv; subst ht
       simp only [Value.sharedCore, if_true]
-      exact .ifThenElse rfl rfl (ih hw.1 hΓ hg) hi
+      exact .ifThenElse rfl rfl (ih hw.1 (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg) hi
   | ifThenElseFalse hv ht hi hs ih =>
       subst hv; subst ht
       simp only [Value.sharedCore, Bool.false_eq_true, if_false]
-      exact .ifThenElse rfl rfl hi (ih hw.1 hΓ hg)
+      exact .ifThenElse rfl rfl hi (ih hw.1 (fun h => by simpa [Value.NoFnPtr] using hnf h) hΓ hg)
+
+/-- Every shared view of a value well formed in a smaller context is bounded by its shared
+    core. **False on function pointers under PN** (R5): use
+    `SharedSubtypeVTP.toSharedCore_le_of_noFnPtr`. Kept for the remaining callers in
+    `Sim/Reorg/EndLifetimes/**` (agent A; changes recorded in `reports/pC-log.md`). -/
+theorem SharedSubtypeVTP.toSharedCore_le
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LLBCA.LftCtx}
+    {v : Value} {τ : BC.Value} (h : SharedSubtypeVTP Γ_b D Δ Γ v τ)
+    (hD : D.WellFormed) {Γ₀ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    (hw : v.WellFormed D Δ Γ₀ Α allow) (hΓ : BC.Ctx.Le Γ₀ Γ)
+    (hg : BC.Ctx.Le Γ₀.killGhosts Γ.killGhosts) :
+    SharedSubtypeGhost D Δ Γ (v.sharedCore D) τ :=
+  h.toSharedCore_le_gen hD (strong := false)
+    (fun _ => by
+      intros
+      -- PN-TODO(R5): the shared core `τ_fn,0` against a pinned view: not derivable from the
+      -- pins (mid-point removed, spec § 5); false on pointers: `r5.toSharedCore_le_false`
+      -- (`Proofs/Tests/SharedCoreFnPtr.lean`). Decision (coordinator): re-anchor the consumers
+      -- on pins; kept for the A-owned callers (CyclicPair, TransformGiveBackShared).
+      sorry)
+    (fun _ _ _ _ _ _ _ _ hw => by
+      simpa only [Value.sharedCore, Value.toBC] using Value.sharedCore_toBC hD hw)
+    hw (fun h => absurd h (by simp)) hΓ hg
+
+/-- **Every shared view of a value without function pointers, well formed in a smaller
+    context, is bounded by its shared core** (`SharedSubtypeVTP.toSharedCore_le` away from the
+    pointers, where it fails under PN, R5). -/
+theorem SharedSubtypeVTP.toSharedCore_le_of_noFnPtr
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LLBCA.LftCtx}
+    {v : Value} {τ : BC.Value} (h : SharedSubtypeVTP Γ_b D Δ Γ v τ)
+    (hD : D.WellFormed) {Γ₀ : LLBCA.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    (hw : v.WellFormed D Δ Γ₀ Α allow) (hn : v.NoFnPtr) (hΓ : BC.Ctx.Le Γ₀ Γ)
+    (hg : BC.Ctx.Le Γ₀.killGhosts Γ.killGhosts) :
+    SharedSubtypeGhost D Δ Γ (v.sharedCore D) τ :=
+  h.toSharedCore_le_gen hD (strong := true) (fun h => absurd h (by simp))
+    (fun h => absurd h (by simp)) hw (fun _ => hn) hΓ hg
 
 /-- Every shared view of a well-formed value is bounded by its shared core. -/
 theorem SharedSubtypeVT.toSharedCore
@@ -793,8 +922,8 @@ private theorem SharedSubtypeVTP.coreChild_skip_le {D : BC.DeclCtx} {Δ : TyVarC
   | bot ht hcompat =>
       intro Γ₀ Α allow c hc hw _ _ _ _ _ _ _
       obtain ⟨Α', allow', hcw⟩ := Value.coreChild_wellFormed hc hw
-      have hvc := (Value.sharedCore_toBC hD hw).toCompatRec_target hD hw.toBC
-      have hcc := (Value.sharedCore_toBC hD hcw).toCompatRec_target hD hcw.toBC
+      have hvc := Value.sharedCore_compat_toBC hD hw
+      have hcc := Value.sharedCore_compat_toBC hD hcw
       rw [Value.coreChild_sharedCore hc] at hvc
       exact .bot ht (hcc.symm.trans (hvc.trans hcompat))
   | mutLoanRight ht hs ih =>
