@@ -445,6 +445,170 @@ attribute [docRule "Adt"] PureType.adt
 attribute [docRule "Cons"] PureType.cons
 attribute [docRule "FnPtr"] PureType.fnPtr
 
+/-- `guarded_tyvar(𝒟, b, τ, a)` (`doc/Proofs/llbca.typ`, *Definition (guarded type
+    parameters)*, `fig-llbca-tyguarded`, RC-15): the type variable `a` occurs in the declared
+    type `τ` below a function-pointer type, directly or in a type argument that the declaration
+    of an ADT places below one (`GuardedTyVar-Adt-Guarded`); `b` records that the position is
+    already below one. Every position substituted by `Value.substDecl` is read (constructor type
+    arguments, bottoms and conditional types included). The premise
+    `j < T_d.typeVars.length` of `GuardedTyVar-Adt-Guarded` is a Lean-only indexing artefact. -/
+@[rules "Type variables of a declared type below a function-pointer type", "GuardedTyVar",
+  typst "ptyguarded" [true, true, true, true]]
+inductive GuardedTyVar : BC.DeclCtx → Bool → BC.Value → String → Prop where
+  | var : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {a : String},
+      b = true →
+      v = .var a →
+      GuardedTyVar D b v a
+  | box : ∀ {D : BC.DeclCtx} {b : Bool} {v τ : BC.Value} {a : String},
+      v = .box τ →
+      GuardedTyVar D b τ a →
+      GuardedTyVar D b v a
+  | tuple : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {τs : List BC.Value} {a : String}
+      {i : Nat},
+      v = .tuple τs →
+      (hi : i < τs.length) →
+      GuardedTyVar D b τs[i] a →
+      GuardedTyVar D b v a
+  | mutBorrowPromise : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ : Option BC.LftVar}
+      {τ_p τ_c : BC.Value} {a : String},
+      v = .mutBorrow κ τ_p τ_c →
+      GuardedTyVar D b τ_p a →
+      GuardedTyVar D b v a
+  | mutBorrowCurrent : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ : Option BC.LftVar}
+      {τ_p τ_c : BC.Value} {a : String},
+      v = .mutBorrow κ τ_p τ_c →
+      GuardedTyVar D b τ_c a →
+      GuardedTyVar D b v a
+  | shrBorrow : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ : Option BC.LftVar}
+      {τ : BC.Value} {a : String},
+      v = .shrBorrow κ τ →
+      GuardedTyVar D b τ a →
+      GuardedTyVar D b v a
+  | mutLoan : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ : Option BC.LftVar}
+      {τ : BC.Value} {a : String},
+      v = .mutLoan κ τ →
+      GuardedTyVar D b τ a →
+      GuardedTyVar D b v a
+  | shrLoan : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ : Option BC.LftVar}
+      {τ : BC.Value} {a : String},
+      v = .shrLoan κ τ →
+      GuardedTyVar D b τ a →
+      GuardedTyVar D b v a
+  | resBorrowPromise : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ κ' : Option BC.LftVar}
+      {τ_p τ_f : BC.Value} {a : String},
+      v = .resBorrow κ τ_p κ' τ_f →
+      GuardedTyVar D b τ_p a →
+      GuardedTyVar D b v a
+  | resBorrowFuture : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ κ' : Option BC.LftVar}
+      {τ_p τ_f : BC.Value} {a : String},
+      v = .resBorrow κ τ_p κ' τ_f →
+      GuardedTyVar D b τ_f a →
+      GuardedTyVar D b v a
+  | resLoanPromise : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ κ' : Option BC.LftVar}
+      {τ_p τ_c τ_f : BC.Value} {a : String},
+      v = .resLoan κ τ_p τ_c κ' τ_f →
+      GuardedTyVar D b τ_p a →
+      GuardedTyVar D b v a
+  | resLoanCurrent : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ κ' : Option BC.LftVar}
+      {τ_p τ_c τ_f : BC.Value} {a : String},
+      v = .resLoan κ τ_p τ_c κ' τ_f →
+      GuardedTyVar D b τ_c a →
+      GuardedTyVar D b v a
+  | resLoanFuture : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ κ' : Option BC.LftVar}
+      {τ_p τ_c τ_f : BC.Value} {a : String},
+      v = .resLoan κ τ_p τ_c κ' τ_f →
+      GuardedTyVar D b τ_f a →
+      GuardedTyVar D b v a
+  | adtArg : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {T : String}
+      {κs : List (Option BC.LftVar)} {τs : List BC.Value} {a : String} {j : Nat},
+      v = .adt T κs τs →
+      (hj : j < τs.length) →
+      GuardedTyVar D b τs[j] a →
+      GuardedTyVar D b v a
+  | adtGuarded : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {T : String}
+      {κs : List (Option BC.LftVar)} {τs : List BC.Value} {a : String} {j : Nat}
+      {T_d : BC.TypeDecl} {C : BC.Constructor} {φ : BC.Value},
+      v = .adt T κs τs →
+      (hj : j < τs.length) →
+      D.HasTypeDecl T T_d →
+      C ∈ T_d.constructors →
+      φ ∈ C.fields →
+      (hj' : j < T_d.typeVars.length) →
+      GuardedTyVar D false φ (T_d.typeVars[j]).name →
+      GuardedTyVar D true τs[j] a →
+      GuardedTyVar D b v a
+  | consArg : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {T : String} {n : Nat}
+      {τs υs : List BC.Value} {a : String} {j : Nat},
+      v = .cons T n τs υs →
+      (hj : j < τs.length) →
+      GuardedTyVar D b τs[j] a →
+      GuardedTyVar D b v a
+  | cons : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {T : String} {n : Nat}
+      {τs υs : List BC.Value} {a : String} {k : Nat},
+      v = .cons T n τs υs →
+      (hk : k < υs.length) →
+      GuardedTyVar D b υs[k] a →
+      GuardedTyVar D b v a
+  | bot : ∀ {D : BC.DeclCtx} {b : Bool} {v τ : BC.Value} {a : String},
+      v = .bot τ →
+      GuardedTyVar D b τ a →
+      GuardedTyVar D b v a
+  | ifThenElseThen : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {s : BC.SymbolId}
+      {τ₀ τ₁ : BC.Value} {a : String},
+      v = .ifThenElse s τ₀ τ₁ →
+      GuardedTyVar D b τ₀ a →
+      GuardedTyVar D b v a
+  | ifThenElseElse : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {s : BC.SymbolId}
+      {τ₀ τ₁ : BC.Value} {a : String},
+      v = .ifThenElse s τ₀ τ₁ →
+      GuardedTyVar D b τ₁ a →
+      GuardedTyVar D b v a
+  | fnPtrParam : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {n : Nat}
+      {C : List BC.LftVarConstraint} {τs : List BC.Value} {τ_o : BC.Value} {a : String} {k : Nat},
+      v = .fnPtr n C τs τ_o →
+      (hk : k < τs.length) →
+      GuardedTyVar D true τs[k] a →
+      GuardedTyVar D b v a
+  | fnPtrOut : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {n : Nat}
+      {C : List BC.LftVarConstraint} {τs : List BC.Value} {τ_o : BC.Value} {a : String},
+      v = .fnPtr n C τs τ_o →
+      GuardedTyVar D true τ_o a →
+      GuardedTyVar D b v a
+
+attribute [docRule "Var"] GuardedTyVar.var
+attribute [docRule "Box"] GuardedTyVar.box
+attribute [docRule "Tuple"] GuardedTyVar.tuple
+attribute [docRule "MutableBorrow-Promise"] GuardedTyVar.mutBorrowPromise
+attribute [docRule "MutableBorrow-Current"] GuardedTyVar.mutBorrowCurrent
+attribute [docRule "SharedBorrow"] GuardedTyVar.shrBorrow
+attribute [docRule "MutableLoan"] GuardedTyVar.mutLoan
+attribute [docRule "SharedLoan"] GuardedTyVar.shrLoan
+attribute [docRule "ReservedBorrow-Promise"] GuardedTyVar.resBorrowPromise
+attribute [docRule "ReservedBorrow-Future"] GuardedTyVar.resBorrowFuture
+attribute [docRule "ReservedLoan-Promise"] GuardedTyVar.resLoanPromise
+attribute [docRule "ReservedLoan-Current"] GuardedTyVar.resLoanCurrent
+attribute [docRule "ReservedLoan-Future"] GuardedTyVar.resLoanFuture
+attribute [docRule "Adt-Arg"] GuardedTyVar.adtArg
+attribute [docRule "Adt-Guarded"] GuardedTyVar.adtGuarded
+attribute [docRule "Cons-Arg"] GuardedTyVar.consArg
+attribute [docRule "Cons"] GuardedTyVar.cons
+attribute [docRule "Bottom"] GuardedTyVar.bot
+attribute [docRule "IfThenElse-Then"] GuardedTyVar.ifThenElseThen
+attribute [docRule "IfThenElse-Else"] GuardedTyVar.ifThenElseElse
+attribute [docRule "FnPtr-Param"] GuardedTyVar.fnPtrParam
+attribute [docRule "FnPtr-Out"] GuardedTyVar.fnPtrOut
+
+/-- `guarded(𝒟, T_d, j) ::= ∃ C ∈ T_d.constructors, φ ∈ C.fields.
+    guarded_tyvar(𝒟, false, φ, T_d.typeVars[j].name)` (`doc/Proofs/llbca.typ`, *Definition
+    (guarded type parameters)*, RC-15): the `j`-th type parameter of `T_d` occurs below a
+    function-pointer type in a field of one of its constructors. The premise
+    `j < T_d.typeVars.length` is a Lean-only indexing artefact. At the polarities other than
+    `∘`, `SubtypeMixed-Adt` also compares the type arguments at these positions in `Γ`. -/
+@[typst "ptyparamguarded" [true, true, true] false]
+def TyParamGuarded (D : BC.DeclCtx) (T_d : BC.TypeDecl) (j : Nat) : Prop :=
+  ∃ C ∈ T_d.constructors, ∃ φ ∈ C.fields, ∃ hj : j < T_d.typeVars.length,
+    GuardedTyVar D false φ (T_d.typeVars[j]).name
+
 /-- `protected_{Γ_b,G}(𝒟, Γ, τ) ::= ∀ Γ' K' B' o.
     pos_occurrence_{Γ_b,G}(𝒟, Γ, Γ.constraints, ∅, +, τ, Γ', K', B', o) ∧ Γ' ⊢ o ⇒
     safe_{Γ_b,G}(Γ', K', B', o)` (`doc/Proofs/llbca.typ`, *Protected output lifetimes*): every live

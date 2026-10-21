@@ -448,7 +448,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
         · exact hΑ γ hγ
     | _ => simp only [reduceCtorEq] at *
   case adt =>
-    pn_circ_intros; rename_i Γ₀ G₀ _ _ _ T T_d αs αs' τs τs' ha hb' hd hlenα hlenτ hα hτ ihτ hwa hwb hca hcb
+    pn_circ_intros; rename_i Γ₀ G₀ _ _ _ T T_d αs αs' τs τs' ha hb' hd hlenα hlenτ hα hτ _ ihτ hwa hwb hca hcb
       Γ' G' _ ins hΓ hK _ hb
     subst ha hb'
     obtain ⟨hndl, hndt⟩ := hD.lookup_nodup hd

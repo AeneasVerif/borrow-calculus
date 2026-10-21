@@ -494,12 +494,12 @@ private theorem leExceptBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     exact .tuple rfl rfl hlen (fun i hi =>
       ih i hi Γ' G' Z hΓ hK hZ (by avoid_get hz₀) (by avoid_get hz₁) hzA)
   case adt =>
-    pn_circ_intros; rename_i he0 he1 hd hlenα hlenτ hlft _ ihs Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
+    pn_circ_intros; rename_i he0 he1 hd hlenα hlenτ hlft _ _ ihs Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .adt rfl rfl hd hlenα hlenτ
       (fun i hi => (hlft i hi).leExcept hΓ (avoid_lfts hz₀ _ (List.getElem_mem _))
         (avoid_lfts hz₁ _ (List.getElem_mem _)))
-      (fun j hj => ihs j hj Γ' G' Z hΓ hK hZ (by avoid_get hz₀) (by avoid_get hz₁))
+      (fun j hj => ihs j hj Γ' G' Z hΓ hK hZ (by avoid_get hz₀) (by avoid_get hz₁)) (fun _ _ h => absurd rfl h)
   case cons =>
     pn_circ_intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihυ Γ' G' Z hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1

@@ -917,7 +917,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
       exact .shrLoanRight rfl rfl hin
   case adt =>
       pn_circ_intros
-      rename_i he₀ he₁ hd hlenα hlenτ hlfts hargs ih hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
+      rename_i he₀ he₁ hd hlenα hlenτ hlfts hargs _ ih hw hwT hlS hlT Ξ Γ' G' _ _ hctx hleaf h₀ h₁
       subst he₀
       subst he₁
       obtain ⟨τe₀, hout₀, hlen₀, hend₀⟩ :=
@@ -927,7 +927,7 @@ private theorem endBlock {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
       subst hout₀
       subst hout₁
       refine .adt rfl rfl hd (by simpa [endLftArgs] using hlenα)
-        (by omega) (fun i hi => ?_) (fun j hj => ?_)
+        (by omega) (fun i hi => ?_) (fun j hj => ?_) (fun _ _ h => absurd rfl h)
       · have hlft := hlfts i (by simpa [endLftArgs] using hi)
         simpa only [endLftArgs_eq_map, List.getElem_map] using
           hctx.lftComp hlft

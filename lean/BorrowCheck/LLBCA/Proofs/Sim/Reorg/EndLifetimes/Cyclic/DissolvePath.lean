@@ -149,7 +149,7 @@ theorem Env.brokenCycle_disjoint {Γ : LLBCA.LftCtx} {Ω : Env}
       (ts ts_b : List BC.Value) (current : Value),
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β f ts current) ∧
       EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b) ∧
-      HasTypeGhost D Δ Γ ∅ current p ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f_b f ∧
+      HasTypeGhostPol D Δ Γ (.pm Γ) ∅ current p ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f_b f ∧
       Path.Disjoint π_l π_b) := by
   have hcases : (¬ (∀ {π_l vis ℓ Α_c α f ts},
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ Α_c α f ts) →
@@ -194,7 +194,7 @@ theorem Env.brokenCycle_disjoint {Γ : LLBCA.LftCtx} {Ω : Env}
     obtain ⟨π_l, vis, β, f, ts, current, hl, ht, hf⟩ := hwf.crbToCrl hb
     rcases hl.cyclicReserved_disjoint_or_inside hb with hd | hp
     · exact (hn ⟨π_l, π_b, vis, ℓ, A, β₀, β, β_b, f, f_b₀, f_b, p, ts, ts_b,
-        current, hl, hb, ht.pkill, hf, hd⟩).elim
+        current, hl, hb, ht, hf, hd⟩).elim
     · exact ⟨π_l, vis, β, f, ts, current, hl, hp⟩
 
 end BorrowCheck.LLBCA

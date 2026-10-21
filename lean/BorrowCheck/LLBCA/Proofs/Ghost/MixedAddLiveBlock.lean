@@ -506,12 +506,16 @@ private theorem addLiveBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     exact .tuple rfl rfl hlen (fun i hi =>
       ih i hi Γ' G' Z ε' hX hΓ hK hZ (by avoid_get hz₀) (by avoid_get hz₁) hzA)
   case adt =>
-    intros; rename_i he0 he1 hd hlenα hlenτ hlft _ ihs Γ' G' Z ε' hX hΓ hK hZ hz₀ hz₁ hzA
+    intros; rename_i he0 he1 hd hlenα hlenτ hlft _ hbc ihs Γ' G' Z ε' hX hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1
     exact .adt rfl rfl hd hlenα hlenτ
       (fun i hi => (hlft i hi).leExcept hΓ (avoid_lfts hz₀ _ (List.getElem_mem _))
         (avoid_lfts hz₁ _ (List.getElem_mem _)))
       (fun j hj => ihs j hj Γ' G' Z ε' hX hΓ hK hZ (by avoid_get hz₀) (by avoid_get hz₁))
+      (fun j hj hne hg => (hbc j hj (fun h => hne (by subst h; exact hX.2.2.2)) hg).mapP
+        (P := fun x => ∀ z ∈ Z, z ∉ x.allLifetimes) (by avoid_get hz₀) (by avoid_get hz₁)
+        (fun hx hy h => (BC.subtypeBlock_leExcept (D := D) (Δ := Δ.toBC)).2.1 h _ _ hΓ hZ hx hy
+          BC.LftSet.lifetimes_empty))
   case cons =>
     intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihυ Γ' G' Z ε' hX hΓ hK hZ hz₀ hz₁ hzA
     subst he0 he1

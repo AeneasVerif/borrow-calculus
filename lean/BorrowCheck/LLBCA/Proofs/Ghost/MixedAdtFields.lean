@@ -6,8 +6,8 @@
   The proof reads an arbitrary derivation with a well-formed source in its trans-free normal
   form: `Subtype-Adt` by `TypeDecl.fieldTypes_subtypeMixedTF`, the proof-only `adtStructAdt` by
   its own field premises, `Subtype-Cons-Adt` by its field premises. (Moved from the retired
-  `MixedCircPm.lean`, RC-14 fallout; the `±` versions, H1, are open: PN-TODO(H1) in
-  `Typing/TransportLiveSubtypeBackward.lean`.)
+  `MixedCircPm.lean`, RC-14 fallout; the `±` versions, H1, are `SubtypeMixed.adtFieldsPm` /
+  `consAdtFieldsPm` in `Ghost/MixedAdtFieldsPm.lean`, under RC-15.)
 -/
 module
 

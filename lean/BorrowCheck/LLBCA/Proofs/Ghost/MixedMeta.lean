@@ -27,6 +27,7 @@ public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.SubtypeToShared
 public import BorrowCheck.BC.Proofs.FnPtrOpen
 public import BorrowCheck.BC.Proofs.CompatClosed
+public import BorrowCheck.LLBCA.Proofs.Ghost.AdtGuardedBase
 
 @[expose] public section
 
@@ -514,9 +515,9 @@ private theorem transportBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     pn_circ_intros; rename_i he0 he1 hlen _ ih Γ' G' Α' hΓ hK hΑ
     exact .tuple he0 he1 hlen (fun i hi => ih i hi Γ' G' Α' hΓ hK hΑ)
   case adt =>
-    pn_circ_intros; rename_i he0 he1 hd hlenα hlenτ hlft _ ih Γ' G' Α' hΓ hK hΑ
+    pn_circ_intros; rename_i he0 he1 hd hlenα hlenτ hlft _ _ ih Γ' G' Α' hΓ hK hΑ
     exact .adt he0 he1 hd hlenα hlenτ (fun i hi => LftComp.mono hΓ (hlft i hi))
-      (fun j hj => ih j hj Γ' G' hΓ hK)
+      (fun j hj => ih j hj Γ' G' hΓ hK) (fun _ _ h => absurd rfl h)
   case cons =>
     pn_circ_intros; rename_i he0 he1 hlenτ hargs hlenυ _ ih Γ' G' Α' hΓ hK hΑ
     exact .cons he0 he1 hlenτ hargs hlenυ (fun k hk => ih k hk Γ' G' Α' hΓ hK hΑ)
@@ -882,7 +883,7 @@ private theorem toBCBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     pn_circ_intros; rename_i he0 he1 hlen _ ih K hK
     exact .tuple he0 he1 hlen (fun i hi => ih i hi K hK)
   case adt =>
-    pn_circ_intros; rename_i Γ G _ _ _ _ _ _ _ _ _ he0 he1 hd hlenα hlenτ hlft _ ih K hK
+    pn_circ_intros; rename_i Γ G _ _ _ _ _ _ _ _ _ he0 he1 hd hlenα hlenτ hlft _ _ ih K hK
     have hΓ := (BC.Ctx.Le.flat Γ.toLftCtx G).trans hK
     exact .adt he0 he1 hd hlenα (fun i hi => LftComp.mono hΓ (hlft i hi)) hlenτ
       (fun j hj => ih j hj K hK)
@@ -1072,8 +1073,8 @@ theorem SubtypeMixed.retarget_alpha_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     intros; rename_i he0 he1 hlen _ ih Α' hΑ
     exact .tuple he0 he1 hlen (fun i hi => ih i hi Α' hΑ)
   case adt =>
-    intros; rename_i he0 he1 hd hlenα hlenτ hlft _ ih _ _
-    exact .adt he0 he1 hd hlenα hlenτ hlft ih
+    intros; rename_i he0 he1 hd hlenα hlenτ hlft _ hbc ih _ _
+    exact .adt he0 he1 hd hlenα hlenτ hlft ih hbc
   case cons =>
     intros; rename_i he0 he1 hlenτ hargs hlenυ _ ih Α' hΑ
     exact .cons he0 he1 hlenτ hargs hlenυ (fun k hk => ih k hk Α' hΑ)
@@ -1143,6 +1144,13 @@ theorem SubtypeMixed.retarget_alpha_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
   case fSymbolic => intros; rename_i he _ _; exact .symbolic he
   case fIfThenElse =>
     intros; rename_i he _ _ ih₀ ih₁ Α' hΑ; exact .ifThenElse he (ih₀ Α' hΑ) (ih₁ Α' hΑ)
+
+
+/-- `SubtypeMixed.of_empty_alpha` at every polarity. -/
+theorem SubtypeMixed.of_empty_alpha_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {G : Finset BC.Lifetime} {ε : Polarity} {Α : BC.LftSet} {τ τ' : BC.Value}
+    (h : SubtypeMixed D Δ Γ G ε ∅ τ τ') : SubtypeMixed D Δ Γ G ε Α τ τ' :=
+  h.retarget_alpha_pol (AlphaRetargetIn.empty _ _)
 
 /-- The function-pointer case of P-mono at `+Γ_b` (at every `Γ_b`) (`-FnPtr-Pos` over BC's `SharedSubtype-FnPtr`
     and `Subtype-FnPtr`), given the induction hypothesis for the output. Discharged in
@@ -1410,9 +1418,9 @@ theorem ofBCBlock {D : BC.DeclCtx} {Δ : TyVarCtx} (P : Polarity → Prop)
   case shrLoanRight =>
     intros; rename_i he0 he1 _ ih Γ' G ε hε hle; exact .shrLoanRight he0 he1 (ih Γ' G ε hε hle)
   case adt =>
-    intros; rename_i he0 he1 hd hlenα hlft hlenτ _ ih Γ' G ε hε hle
+    intros; rename_i he0 he1 hd hlenα hlft hlenτ hargs ih Γ' G ε hε hle
     exact .adt he0 he1 hd hlenα hlenτ (fun i hi => LftComp.mono hle (hlft i hi))
-      (fun j hj => ih j hj Γ' G ε hε hle)
+      (fun j hj => ih j hj Γ' G ε hε hle) (fun j hj _ _ => (hargs j hj).mono hle)
   case cons =>
     intros; rename_i he0 he1 hlenτ hargs hlenυ _ ih Γ' G ε hε hle
     exact .cons he0 he1 hlenτ hargs hlenυ (fun k hk => ih k hk Γ' G ε hε hle)
@@ -1699,7 +1707,7 @@ theorem SubtypeMixed.toSharedRec {D : BC.DeclCtx} (hD : D.WellFormed)
     rw [BC.Value.WellFormedL.shrLoan_iff] at hw₁
     exact .shrLoanRight rfl rfl (ih (by lcv_close) (by lcv_close) hw₀ hw₁)
   case adt =>
-    pn_circ_intros; rename_i he0 he1 hd hlenα hlenτ hlft _ ih _ _ hw₀ hw₁
+    pn_circ_intros; rename_i he0 he1 hd hlenα hlenτ hlft _ _ ih _ _ hw₀ hw₁
     subst he0; subst he1
     rw [BC.Value.WellFormedL.adt_iff] at hw₀ hw₁
     exact .adt rfl rfl hd hlenα hlenτ hlft

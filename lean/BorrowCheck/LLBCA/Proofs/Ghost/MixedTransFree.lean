@@ -410,6 +410,8 @@ inductive _root_.BorrowCheck.LLBCA.SubtypeMixedTFP (D : DeclCtx) (Δ : LLBCA.TyV
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
         LLBCA.SubtypeMixedVTFP D Δ G ε Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      (∀ j (hj : j < τs.length), ε ≠ .circ → LLBCA.TyParamGuarded D T_d j →
+        SubtypeV D Δ.toBC Γ.toLftCtx (T_d.tyVarVariance j) τs[j] τs'[j]) →
       LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-Cons -/
   | cons : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
@@ -496,6 +498,8 @@ inductive _root_.BorrowCheck.LLBCA.SubtypeMixedTFP (D : DeclCtx) (Δ : LLBCA.TyV
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
         LLBCA.SubtypeMixedVTFP D Δ G ε Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      (∀ j (hj : j < τs.length), LLBCA.TyParamGuarded D T_d j →
+        SubtypeV D Δ.toBC Γ.toLftCtx (T_d.tyVarVariance j) τs[j] τs'[j]) →
       LLBCA.SubtypeMixedTFP D Δ G ε Γ Α (.adt T (αs'.map LftVar.ofOpt) τs') v₁ →
       LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
 
@@ -652,6 +656,8 @@ inductive SubtypeMTFHeight (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifet
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
         SubtypeVMTFHeight D Δ G ε n Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      (∀ j (hj : j < τs.length), ε ≠ .circ → LLBCA.TyParamGuarded D T_d j →
+        SubtypeV D Δ.toBC Γ.toLftCtx (T_d.tyVarVariance j) τs[j] τs'[j]) →
       SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | cons {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ T i τs τs' υs υs'} :
       v₀ = .cons T i τs υs → v₁ = .cons T i τs' υs' →
@@ -701,6 +707,8 @@ inductive SubtypeMTFHeight (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifet
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
         SubtypeVMTFHeight D Δ G ε n Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      (∀ j (hj : j < τs.length), LLBCA.TyParamGuarded D T_d j →
+        SubtypeV D Δ.toBC Γ.toLftCtx (T_d.tyVarVariance j) τs[j] τs'[j]) →
       SubtypeMTFHeight D Δ G ε n Γ Α (.adt T (αs'.map LftVar.ofOpt) τs') v₁ →
       SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
 
@@ -816,8 +824,8 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.toSubtype {D : DeclCtx} {Δ : L
       intro _ _ _ _ _ _ _ he₀ he₁ _ ih
       exact .shrLoanRight he₀ he₁ ih
   case adt =>
-      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hα hlenτ _ ihτ
-      exact .adt he₀ he₁ hd hlenα hlenτ hα ihτ
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hα hlenτ _ hbc ihτ
+      exact .adt he₀ he₁ hd hlenα hlenτ hα ihτ hbc
   case cons =>
       intros; rename_i he₀ he₁ hlenτ hcompat hlenυ _ ihυ
       exact .cons he₀ he₁ hlenτ hcompat hlenυ ihυ
@@ -838,8 +846,9 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.toSubtype {D : DeclCtx} {Δ : L
         simp only [TypeDecl.fieldTypes, List.length_map]
       exact .transRule hu (.consAdt rfl he₁ hd hlenα' hlenτ hcompat hn rfl hlenf ih)
   case adtVia =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ hd hlenα hα hlenτ _ _ ihl ihτ ihr
-      exact .transRule (.transRule ihl (.adt rfl rfl hd hlenα hlenτ hα ihτ)) ihr
+      intro _ _ _ _ _ _ _ _ _ _ hne _ hd hlenα hα hlenτ _ hbc _ ihl ihτ ihr
+      exact .transRule (.transRule ihl (.adt rfl rfl hd hlenα hlenτ hα ihτ
+        (fun j hj _ hg => hbc j hj hg))) ihr
   case covariant => intro _ _ _ _ ih; exact .covariant ih
   case contravariant => intro _ _ _ _ ih; exact .contravariant ih
   case invariant => intro _ _ _ _ _ ih ih'; exact .invariant ih ih'
@@ -948,8 +957,8 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.retarget_alpha {D : DeclCtx} {�
       intro _ _ _ _ α _ _ he₀ he₁ _ ih Α'' hΑ''
       exact .shrLoanRight he₀ he₁ (ih (insert α Α'') (hΑ''.insert_le (LftLe.refl rfl)))
   case adt =>
-      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hα hlenτ hτ _ _ _
-      exact .adt he₀ he₁ hd hlenα hα hlenτ hτ
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hα hlenτ hτ hbc _ _ _
+      exact .adt he₀ he₁ hd hlenα hα hlenτ hτ hbc
   case cons =>
       intros; rename_i he₀ he₁ hlenτ hcompat hlenυ _ ihυ Α'' hΑ''
       exact .cons he₀ he₁ hlenτ hcompat hlenυ (fun k hk => ihυ k hk Α'' hΑ'')
@@ -966,8 +975,8 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.retarget_alpha {D : DeclCtx} {�
       exact .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hcompat
         (fun k hk => ih k hk Α'' hΑ'')
   case adtVia =>
-      intro _ _ _ _ _ _ _ _ _ _ hne _ hd hlenα hα hlenτ hτ _ ihl _ ihr Α'' hΑ''
-      exact .adtVia hne (ihl Α'' hΑ'') hd hlenα hα hlenτ hτ (ihr Α'' hΑ'')
+      intro _ _ _ _ _ _ _ _ _ _ hne _ hd hlenα hα hlenτ hτ hbc _ ihl _ ihr Α'' hΑ''
+      exact .adtVia hne (ihl Α'' hΑ'') hd hlenα hα hlenτ hτ hbc (ihr Α'' hΑ'')
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
@@ -1088,9 +1097,9 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.mono {D : DeclCtx} {Δ : LLBCA.
       intro _ _ _ _ _ _ _ he₀ he₁ _ ih _ hΓ
       exact .shrLoanRight he₀ he₁ (ih _ hΓ)
   case adt =>
-      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hα hlenτ _ ih _ hΓ
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hα hlenτ _ hbc ih _ hΓ
       exact .adt he₀ he₁ hd hlenα (fun i hi => LftComp.mono hΓ.1 (hα i hi))
-        hlenτ (fun j hj => ih j hj _ hΓ)
+        hlenτ (fun j hj => ih j hj _ hΓ) (fun j hj hne hg => (hbc j hj hne hg).mono hΓ.1)
   case cons =>
       intros; rename_i he₀ he₁ hlenτ hcompat hlenυ _ ihυ _ hΓ
       exact .cons he₀ he₁ hlenτ hcompat hlenυ (fun k hk => ihυ k hk _ hΓ)
@@ -1107,9 +1116,9 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.mono {D : DeclCtx} {Δ : LLBCA.
       exact .adtStructAdt he₀ he₁ hd hone hlenα hlenα' hlenτ hcompat
         (fun k hk => ih k hk _ hΓ)
   case adtVia =>
-      intro _ _ _ _ _ _ _ _ _ _ hne _ hd hlenα hα hlenτ _ _ ihl ih ihr _ hΓ
+      intro _ _ _ _ _ _ _ _ _ _ hne _ hd hlenα hα hlenτ _ hbc _ ihl ih ihr _ hΓ
       exact .adtVia hne (ihl _ hΓ) hd hlenα (fun i hi => LftComp.mono hΓ.1 (hα i hi))
-        hlenτ (fun j hj => ih j hj _ hΓ) (ihr _ hΓ)
+        hlenτ (fun j hj => ih j hj _ hΓ) (fun j hj hg => (hbc j hj hg).mono hΓ.1) (ihr _ hΓ)
   case covariant => intro _ _ _ _ ih _ hΓ; exact .covariant (ih _ hΓ)
   case contravariant => intro _ _ _ _ ih _ hΓ; exact .contravariant (ih _ hΓ)
   case invariant =>
@@ -1206,8 +1215,8 @@ private theorem SubtypeMTFHeight.erase {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : 
     intros; rename_i he₀ he₁ _ ih
     exact .shrLoanRight he₀ he₁ ih
   case adt =>
-    intros; rename_i he₀ he₁ hd hnα hl hnτ _ ih
-    exact .adt he₀ he₁ hd hnα hl hnτ ih
+    intros; rename_i he₀ he₁ hd hnα hl hnτ _ hbc ih
+    exact .adt he₀ he₁ hd hnα hl hnτ ih hbc
   case cons =>
     intros; rename_i he₀ he₁ hnτ hc hnυ _ ih
     exact .cons he₀ he₁ hnτ hc hnυ ih
@@ -1221,8 +1230,8 @@ private theorem SubtypeMTFHeight.erase {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : 
     intros; rename_i he₀ he₁ hd hone hnα hnα' hnτ hc _ ih
     exact .adtStructAdt he₀ he₁ hd hone hnα hnα' hnτ hc ih
   case adtVia =>
-    intros; rename_i hne _ hd hnα hl hnτ _ _ ihl ih ihr
-    exact .adtVia hne ihl hd hnα hl hnτ ih ihr
+    intros; rename_i hne _ hd hnα hl hnτ _ hbc _ ihl ih ihr
+    exact .adtVia hne ihl hd hnα hl hnτ ih hbc ihr
   case covariant => intros; rename_i _ ih; exact .covariant ih
   case contravariant => intros; rename_i _ ih; exact .contravariant ih
   case invariant => intros; rename_i _ _ ih ih'; exact .invariant ih ih'
@@ -1378,10 +1387,10 @@ private theorem SubtypeMTFHeight.transport {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
     exact .shrLoanRight he₀ he₁ (ih (by omega) hΓ (hΑ.insert_le (.refl rfl)))
   case adt =>
-    intros; rename_i he₀ he₁ hd hnα hl hnτ _ ih m Γ' Α' hn hΓ hΑ
+    intros; rename_i he₀ he₁ hd hnα hl hnτ _ hbc ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
     exact .adt he₀ he₁ hd hnα (fun i hi => LftComp.mono hΓ.1 (hl i hi)) hnτ
-      (fun j hj => ih j hj (by omega) hΓ)
+      (fun j hj => ih j hj (by omega) hΓ) (fun j hj hne hg => (hbc j hj hne hg).mono hΓ.1)
   case cons =>
     intros; rename_i he₀ he₁ hnτ hc hnυ _ ih m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
@@ -1401,10 +1410,11 @@ private theorem SubtypeMTFHeight.transport {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {
     exact .adtStructAdt he₀ he₁ hd hone hnα hnα' hnτ hc
       (fun k hk => ih k hk (by omega) hΓ hΑ)
   case adtVia =>
-    intros; rename_i hne _ hd hnα hl hnτ _ _ ihl ih ihr m Γ' Α' hn hΓ hΑ
+    intros; rename_i hne _ hd hnα hl hnτ _ hbc _ ihl ih ihr m Γ' Α' hn hΓ hΑ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
     exact .adtVia hne (ihl (by omega) hΓ hΑ) hd hnα (fun i hi => LftComp.mono hΓ.1 (hl i hi))
-      hnτ (fun j hj => ih j hj (by omega) hΓ) (ihr (by omega) hΓ hΑ)
+      hnτ (fun j hj => ih j hj (by omega) hΓ) (fun j hj hg => (hbc j hj hg).mono hΓ.1)
+      (ihr (by omega) hΓ hΑ)
   case covariant =>
     intros; rename_i _ ih m Γ' hn hΓ
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
@@ -1557,10 +1567,10 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.hasHeight {D : DeclCtx} {Δ : L
     obtain ⟨n, h⟩ := ih
     exact ⟨n + 1, .shrLoanRight he₀ he₁ h⟩
   case adt =>
-    intros; rename_i he₀ he₁ hd hnα hl hnτ _ ih
+    intros; rename_i he₀ he₁ hd hnα hl hnτ _ hbc ih
     obtain ⟨n, hs⟩ := finiteUniformBound
       (fun _ _ _ hnm h => h.widen hnm) (fun i => ih i.val i.isLt)
-    exact ⟨n + 1, .adt he₀ he₁ hd hnα hl hnτ (fun j hj => hs ⟨j, hj⟩)⟩
+    exact ⟨n + 1, .adt he₀ he₁ hd hnα hl hnτ (fun j hj => hs ⟨j, hj⟩) hbc⟩
   case cons =>
     intros; rename_i he₀ he₁ hnτ hc hnυ _ ih
     obtain ⟨n, hs⟩ := finiteUniformBound
@@ -1582,13 +1592,13 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.hasHeight {D : DeclCtx} {Δ : L
       (fun _ _ _ hnm h => h.widen hnm) (fun i => ih i.val i.isLt)
     exact ⟨n + 1, .adtStructAdt he₀ he₁ hd hone hnα hnα' hnτ hc (fun k hk => hs ⟨k, hk⟩)⟩
   case adtVia =>
-    intros; rename_i hne _ hd hnα hl hnτ _ _ ihl ih ihr
+    intros; rename_i hne _ hd hnα hl hnτ _ hbc _ ihl ih ihr
     obtain ⟨n, hs⟩ := finiteUniformBound
       (fun _ _ _ hnm h => h.widen hnm) (fun i => ih i.val i.isLt)
     obtain ⟨nl, hl'⟩ := ihl
     obtain ⟨nr, hr'⟩ := ihr
     exact ⟨max n (max nl nr) + 1, .adtVia hne (hl'.widen (by omega)) hd hnα hl hnτ
-      (fun j hj => (hs ⟨j, hj⟩).widen (by omega)) (hr'.widen (by omega))⟩
+      (fun j hj => (hs ⟨j, hj⟩).widen (by omega)) hbc (hr'.widen (by omega))⟩
   case covariant =>
     intros; rename_i _ ih
     obtain ⟨n, h⟩ := ih
@@ -1834,14 +1844,14 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedVTFP.adt {D : DeclCtx} {Δ : LLBCA.
       SubtypeMixedVTFP D Δ G .circ Γ (p.compose (U_d.tyVarVariance j)) τs[j] τs'[j]) :
     SubtypeMixedVTFP D Δ G .circ Γ p (.adt U (αs.map LftVar.ofOpt) τs) (.adt U (αs'.map LftVar.ofOpt) τs') := by
   cases p
-  · exact .covariant (.adt rfl rfl hd hlenα hα hlenτ hτ)
-  · refine .contravariant (.adt rfl rfl hd hlenα.symm ?_ hlenτ.symm ?_)
+  · exact .covariant (.adt rfl rfl hd hlenα hα hlenτ hτ (fun _ _ h => absurd rfl h))
+  · refine .contravariant (.adt rfl rfl hd hlenα.symm ?_ hlenτ.symm ?_ (fun _ _ h => absurd rfl h))
     · intro i hi
       exact LftComp.of_reverse (hα i (by omega))
     · intro j hj
       exact SubtypeMixedVTFP.of_reverse (hτ j (by omega))
-  · refine .invariant (.adt rfl rfl hd hlenα ?_ hlenτ ?_)
-      (.adt rfl rfl hd hlenα.symm ?_ hlenτ.symm ?_)
+  · refine .invariant (.adt rfl rfl hd hlenα ?_ hlenτ ?_ (fun _ _ h => absurd rfl h))
+      (.adt rfl rfl hd hlenα.symm ?_ hlenτ.symm ?_ (fun _ _ h => absurd rfl h))
     · exact fun i hi => LftComp.of_le Variance.le_invariant (hα i hi)
     · exact fun j hj => SubtypeMixedVTFP.of_le Variance.le_invariant (hτ j hj)
     · exact fun i hi =>
@@ -3389,8 +3399,8 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.substDeclTrans {D : DeclCtx} {�
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he (by lcv_close) (by lcv_close)
         | _ => simp [Value.substDecl] at he
   case adt =>
-      intro Γ' Α₀ v w U U_d bs bs' σs σs' he0 he1 hd hlenb hlft hlenσ hsv ihv hΓ p f hf
-      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .adt he0 he1 hd hlenb hlft hlenσ hsv
+      intro Γ' Α₀ v w U U_d bs bs' σs σs' he0 he1 hd hlenb hlft hlenσ hsv hbc ihv hΓ p f hf
+      have d : SubtypeMixedTFP D Δ G .circ Γ' Α₀ v w := .adt he0 he1 hd hlenb hlft hlenσ hsv hbc
       subst he0; subst he1
       cases f with
       | adt U' cs gs =>
@@ -3429,7 +3439,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.substDeclTrans {D : DeclCtx} {�
             have hbc : bs.length = cs.length := by simpa only [List.length_map] using hlenb
             have hgc : σs.length = gs.length := by simpa only [List.length_map] using hlenσ
             refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
-              (by simp only [List.length_map]; omega) ?_
+              (by simp only [List.length_map]; omega) ?_ (fun _ _ h => absurd rfl h)
             · intro i hi
               have hprev := hlft i hi
               simp only [List.getElem_map] at hprev ⊢
@@ -3446,7 +3456,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.substDeclTrans {D : DeclCtx} {�
             have hbc : bs.length = cs.length := by simpa only [List.length_map] using hlenb
             have hgc : σs.length = gs.length := by simpa only [List.length_map] using hlenσ
             refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
-              (by simp only [List.length_map]; omega) ?_
+              (by simp only [List.length_map]; omega) ?_ (fun _ _ h => absurd rfl h)
             · intro i hi
               have hprev := hlft i hi
               simp only [List.getElem_map] at hprev ⊢
@@ -3463,7 +3473,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.substDeclTrans {D : DeclCtx} {�
             have hbc : cs.length = bs'.length := by simpa only [List.length_map] using hlenb
             have hgc : gs.length = σs'.length := by simpa only [List.length_map] using hlenσ
             refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
-              (by simp only [List.length_map]; omega) ?_
+              (by simp only [List.length_map]; omega) ?_ (fun _ _ h => absurd rfl h)
             · intro i hi
               simp only [List.length_map] at hi
               have hprev := hlft i (by simpa only [List.length_map] using hi)
@@ -3483,7 +3493,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.substDeclTrans {D : DeclCtx} {�
             have hbc : cs.length = bs'.length := by simpa only [List.length_map] using hlenb
             have hgc : gs.length = σs'.length := by simpa only [List.length_map] using hlenσ
             refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
-              (by simp only [List.length_map]; omega) ?_
+              (by simp only [List.length_map]; omega) ?_ (fun _ _ h => absurd rfl h)
             · intro i hi
               simp only [List.length_map] at hi
               have hprev := hlft i (by simpa only [List.length_map] using hi)
@@ -4059,7 +4069,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.adt_args_wf {D : DeclCtx} {Δ :
     (hc : (Value.adt T (αs.map LftVar.ofOpt) τs).Closed := by lcv_close) :
     SubstWfOk D T_d Δ.toBC τs τs' := by
   have hsub : SubtypeMixed D Δ Γ G .circ ∅ (.adt T (αs.map LftVar.ofOpt) τs) (.adt T (αs'.map LftVar.ofOpt) τs') :=
-    .adt rfl rfl hd hlenα hlenτ hα (fun j hj => (ht j hj).toSubtypeV)
+    .adt rfl rfl hd hlenα hlenτ hα (fun j hj => (ht j hj).toSubtypeV) (fun _ _ h => absurd rfl h)
   have hw' := (hsub.wellFormedL_iff hD hc).mp hw
   have hc' := (hsub.closed_iff hD).mp hc
   obtain ⟨⟨T₀, hd₀, _, hn₀⟩, ha⟩ := Value.WellFormedL.adt_iff.mp hw
@@ -4181,17 +4191,17 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
       exact SubtypeMTFHeight.cut hD hz hx hwz false hlz hly
   have hright := h₁
   cases h₁ with
-  | adtVia hne y hd hlenα hα hlenτ hτ z =>
+  | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
       exact .adtVia hne
         (SubtypeMTFHeight.cut hD h₀ y hw focus hlA ((y.erase.closed_iff hD).mp hlB))
-        hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) z.erase
+        hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc z.erase
   | symbolicLeft he h =>
       subst he
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | refl he => subst he; exact hright.erase
@@ -4231,10 +4241,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | symbolicElim he₀ he₁ =>
       subst he₀; subst he₁
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | refl he => subst he; exact hright.erase
@@ -4274,10 +4284,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | symbolicSubtype he₀ he₁ h =>
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | refl he => subst he; exact hright.erase
@@ -4317,10 +4327,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | literalValue he₀ he₁ =>
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | refl he => subst he; exact hright.erase
@@ -4366,10 +4376,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | ifThenElse he₀ he₁ h₀' h₁' =>
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | refl he => subst he; exact hright.erase
@@ -4417,10 +4427,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | resLoanLeft he hpc₀ hcf₀ hsub hce hguard h =>
       subst he
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -4472,10 +4482,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | resBorrowLeft he hd h =>
       subst he
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -4527,10 +4537,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
       have hfinal := (hright.erase.wellFormedL_iff hD).mp hmid
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -4586,10 +4596,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
       have hfinal := (hright.erase.wellFormedL_iff hD).mp hmid
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -4647,10 +4657,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
       have hcompat := right.toCompat hD hmid
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -4714,10 +4724,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
       have hcompat := right.toCompat hD ((h₀.erase.wellFormedL_iff hD).mp hw)
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -4776,10 +4786,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | mutLoan he₀ he₁ hle h =>
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -4846,10 +4856,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | shrLoan he₀ he₁ hle h =>
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -4914,10 +4924,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | shrLoanSubsumed he₀ he₁ hm hle h =>
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -4983,10 +4993,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | box he₀ he₁ h =>
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -5046,10 +5056,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | tuple he₀ he₁ hlen h =>
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -5110,10 +5120,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | fnPtr he₀ he₁ h =>
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -5174,10 +5184,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | mutLoanDeadLeft he₀ he₁ hd h =>
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -5241,10 +5251,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | shrLoanDeadLeft he₀ he₁ hd h =>
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -5321,11 +5331,12 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
         (SubtypeMTFHeight.cut hD
           (h₀.transport (Nat.le_refl _) (MLe.refl Γ) (AlphaRetarget.same.insert_right _))
           h hw focus)
-  | adt he₀ he₁ hd hnα hl hnτ hτ =>
+  | adt he₀ he₁ hd hnα hl hnτ hτ hbc =>
       by_cases hε : ε = .circ
       case neg =>
         subst he₀ he₁
-        exact .adtVia hε h₀.erase hd hnα hl hnτ (fun j hj => (hτ j hj).erase) (.refl rfl)
+        exact .adtVia hε h₀.erase hd hnα hl hnτ (fun j hj => (hτ j hj).erase)
+          (fun j hj hg => hbc j hj hε hg) (.refl rfl)
       subst hε
       have hmid := (h₀.erase.wellFormedL_iff hD).mp hw
       subst he₀; subst he₁
@@ -5421,10 +5432,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | cons he₀ he₁ hnτ hc hnυ hυ =>
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -5489,10 +5500,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
   | consAdt he₀ he₁ hd hnα hnτ hc hi hf hnυ hυ =>
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -5559,10 +5570,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
       have hmid := (h₀.erase.wellFormedL_iff hD).mp hw
       subst he₀; subst hf
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -5607,13 +5618,14 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
       | mutLoanRight _ he _ _ => cases he
       | mutLoanSame _ he _ => cases he
       | shrLoanRight _ he _ => cases he
-      | adt he₀ he hd' hnα' hl hnσ g =>
+      | adt he₀ he hd' hnα' hl hnσ g hbc =>
           injection he
           subst_free
           obtain rfl := hd'.unique hd
           by_cases hε : ε = .circ
           case neg =>
-            exact .adtVia hε (.refl rfl) hd hnα' hl hnσ (fun j hj => (g j hj).erase) hright.erase
+            exact .adtVia hε (.refl rfl) hd hnα' hl hnσ (fun j hj => (g j hj).erase)
+              (fun j hj hg => hbc j hj hε hg) hright.erase
           subst hε
           cases focus with
           | true =>
@@ -5665,10 +5677,10 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
       have hmid := (h₀.erase.wellFormedL_iff hD).mp hw
       subst he₀
       cases h₀ with
-      | adtVia hne y hd hlenα hα hlenτ hτ z =>
+      | adtVia hne y hd hlenα hα hlenτ hτ hbc z =>
           have hm : SubtypeMixedTFP D Δ G ε _ _ _ _ := .adtVia hne y.erase hd hlenα hα hlenτ
-            (fun j hj => (hτ j hj).erase) (.refl rfl)
-          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase)
+            (fun j hj => (hτ j hj).erase) hbc (.refl rfl)
+          exact .adtVia hne y.erase hd hlenα hα hlenτ (fun j hj => (hτ j hj).erase) hbc
             (SubtypeMTFHeight.cut hD z hright ((hm.wellFormedL_iff hD).mp hw) focus
               ((hm.closed_iff hD).mp hlA) hlC)
       | symbolicLeft he g =>
@@ -5713,13 +5725,14 @@ private theorem SubtypeMTFHeight.cut {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Fi
       | mutLoanRight _ he _ _ => cases he
       | mutLoanSame _ he _ => cases he
       | shrLoanRight _ he _ => cases he
-      | adt he₀ he hd' hnα₀ hl hnσ g =>
+      | adt he₀ he hd' hnα₀ hl hnσ g hbc =>
           injection he
           subst_free
           obtain rfl := hd'.unique hd
           by_cases hε : ε = .circ
           case neg =>
-            exact .adtVia hε (.refl rfl) hd hnα₀ hl hnσ (fun j hj => (g j hj).erase) hright.erase
+            exact .adtVia hε (.refl rfl) hd hnα₀ hl hnσ (fun j hj => (g j hj).erase)
+              (fun j hj hg => hbc j hj hε hg) hright.erase
           subst hε
           cases focus with
           | true =>
@@ -5831,7 +5844,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.fnPtr_leaf {D : DeclCtx} {Δ : 
   | fnPtr _ he₁ hs =>
       intro _ _ _ _ _
       exact ⟨fun _ _ _ _ _ => hs, fun _ _ _ h1 => (by cases he₁.symm.trans h1)⟩
-  | adtVia _ _ _ _ _ _ _ _ ihl =>
+  | adtVia _ _ _ _ _ _ _ _ _ ihl =>
       intro n C τs τ h0
       exact ((ihl n C τs τ h0).2 _ _ _ rfl).elim
   | covariant _ | contravariant _ | invariant _ _ => trivial
@@ -6026,14 +6039,14 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.toTransFreeRecPol {D : DeclCtx}
       exact .shrLoanRight rfl rfl (ih hw (Value.WellFormedL.shrLoan_iff.mp hw')
         (by lcv_close) (by lcv_close))
   case adt =>
-      intros; rename_i he₀ he₁ hd hlenα hlenτ hα _ ihτ hw hw' hc hc'
+      intros; rename_i he₀ he₁ hd hlenα hlenτ hα _ hbc ihτ hw hw' hc hc'
       subst he₀; subst he₁
       have hwτs := (Value.WellFormedL.adt_iff.mp hw).2
       have hwτs' := (Value.WellFormedL.adt_iff.mp hw').2
       simp only [Value.Closed, Value.ClosedIn, Values.LC_iff] at hc hc'
-      exact .adt rfl rfl hd hlenα hα hlenτ fun j hj => ihτ j hj
+      exact .adt rfl rfl hd hlenα hα hlenτ (fun j hj => ihτ j hj
         (hwτs _ (List.getElem_mem hj)) (hwτs' _ (List.getElem_mem (by omega)))
-        (hc.2 _ (List.getElem_mem hj)) (hc'.2 _ (List.getElem_mem (by omega)))
+        (hc.2 _ (List.getElem_mem hj)) (hc'.2 _ (List.getElem_mem (by omega)))) hbc
   case cons =>
       intros; rename_i he₀ he₁ hlenτ hcompat hlenυ _ ihυ hw hw' hc hc'
       subst he₀; subst he₁

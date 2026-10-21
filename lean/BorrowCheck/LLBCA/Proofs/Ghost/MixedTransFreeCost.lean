@@ -199,6 +199,8 @@ inductive SubtypeMTFCost (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifetim
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
         LLBCA.SubtypeMixedVTFP D Δ G ε Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      (∀ j (hj : j < τs.length), ε ≠ .circ → LLBCA.TyParamGuarded D T_d j →
+        SubtypeV D Δ.toBC Γ.toLftCtx (T_d.tyVarVariance j) τs[j] τs'[j]) →
       SubtypeMTFCost D Δ G ε 0 Γ Α v₀ v₁
   | cons : ∀ {Γ : LLBCA.LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {n : Nat}
@@ -271,6 +273,8 @@ inductive SubtypeMTFCost (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifetim
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
         LLBCA.SubtypeMixedVTFP D Δ G ε Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      (∀ j (hj : j < τs.length), LLBCA.TyParamGuarded D T_d j →
+        SubtypeV D Δ.toBC Γ.toLftCtx (T_d.tyVarVariance j) τs[j] τs'[j]) →
       LLBCA.SubtypeMixedTFP D Δ G ε Γ Α (.adt T (αs'.map LftVar.ofOpt) τs') v₁ →
       SubtypeMTFCost D Δ G ε c Γ Α v₀ (.adt T (αs.map LftVar.ofOpt) τs) →
       SubtypeMTFCost D Δ G ε c₂ Γ Α (.adt T (αs'.map LftVar.ofOpt) τs') v₁ →
@@ -306,13 +310,13 @@ theorem SubtypeMTFCost.toTFP {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {G : Finset Lif
   | mutLoanRight h1 h2 h3 h4 => exact .mutLoanRight h1 h2 h3 h4
   | mutLoanSame h1 h2 h3 => exact .mutLoanSame h1 h2 h3
   | shrLoanRight h1 h2 h3 => exact .shrLoanRight h1 h2 h3
-  | adt h1 h2 h3 h4 h5 h6 h7 => exact .adt h1 h2 h3 h4 h5 h6 h7
+  | adt h1 h2 h3 h4 h5 h6 h7 h8 => exact .adt h1 h2 h3 h4 h5 h6 h7 h8
   | cons h1 h2 h3 h4 h5 h6 => exact .cons h1 h2 h3 h4 h5 h6
   | consAdt h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 => exact .consAdt h1 h2 h3 h4 h5 h6 h7 h8 h9 h10
   | adtStruct h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 => exact .adtStruct h1 h2 h3 h4 h5 h6 h7 h8 h9 h10
   | adtStructAdt h1 h2 h3 h4 h5 h6 h7 h8 h9 => exact .adtStructAdt h1 h2 h3 h4 h5 h6 h7 h8 h9
   | fnPtr h1 h2 h3 => exact .fnPtr h1 h2 h3
-  | adtVia h1 h2 h3 h4 h5 h6 h7 h8 _ _ => exact .adtVia h1 h2 h3 h4 h5 h6 h7 h8
+  | adtVia h1 h2 h3 h4 h5 h6 h7 h8 h9 _ _ => exact .adtVia h1 h2 h3 h4 h5 h6 h7 h8 h9
 
 /-- Every trans-free derivation has a cost certificate. -/
 theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.toCost {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
@@ -411,7 +415,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.toCost {D : DeclCtx} {Δ : LLBC
     exact ⟨0, .shrLoanRight (by assumption) (by assumption) (by assumption)⟩
   case adt =>
     intros
-    exact ⟨0, .adt (by assumption) (by assumption) (by assumption) (by assumption) (by assumption) (by assumption) (by assumption)⟩
+    exact ⟨0, .adt (by assumption) (by assumption) (by assumption) (by assumption) (by assumption) (by assumption) (by assumption) (by assumption)⟩
   case cons =>
     intros
     exact ⟨0, .cons (by assumption) (by assumption) (by assumption) (by assumption) (by assumption) (by assumption)⟩
@@ -432,7 +436,7 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixedTFP.toCost {D : DeclCtx} {Δ : LLBC
     rename_i ihy _ ihz
     obtain ⟨c, hc⟩ := ihy
     obtain ⟨c₂, hc₂⟩ := ihz
-    exact ⟨2 * c + c₂ + 1, .adtVia (by assumption) (by assumption) (by assumption) (by assumption) (by assumption) (by assumption) (by assumption) (by assumption) hc hc₂⟩
+    exact ⟨2 * c + c₂ + 1, .adtVia (by assumption) (by assumption) (by assumption) (by assumption) (by assumption) (by assumption) (by assumption) (by assumption) (by assumption) hc hc₂⟩
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial

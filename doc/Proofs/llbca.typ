@@ -5686,7 +5686,11 @@ rule other than the rules for function pointers passes $epsilon$ unchanged to al
 premises (the variance flips of the ADT rules, the give-backs, #box[SubtypeMixed-MutableLoan-Right]
 and the forgettability premises included), and its lifetime premises (orderings, deadness,
 filters, forgettability conditions) are read in $Gamma$ at every $epsilon$, as above; in the
-figures below, the polarity of these rules is not written. #box[ForgettableMixed-FnPtr] keeps
+figures below, the polarity of these rules is not written, except in the premise of
+#box[SubtypeMixed-Adt] which, at $epsilon != circle.small$, also compares in $Gamma$ (BC's
+judgement) the type arguments at the guarded positions of the declaration (RC-15,
+_Definition (guarded type parameters)_ below), so that the comparison of the arguments yields
+that of the instantiated fields. #box[ForgettableMixed-FnPtr] keeps
 no premise. With the polarity $+Gamma_b$, the rules for
 function pointers instead compare parameters at $-Gamma_b$ and outputs at $+Gamma_b$ in $Gamma$ extended by
 the opened binders (#box[SubtypeMixed-FnPtr-Pos]; as in BC's _Subtype-FnPtr_, the mechanization
@@ -5770,6 +5774,170 @@ $
 $
 ]
 
+*Definition (guarded type parameters):* At the polarities other than $circle.small$,
+#box[SubtypeMixed-Adt] compares the type arguments of an ADT at the polarity of the rule, but
+its declaration may place a type parameter below a function-pointer type, where the instantiated
+fields are compared by #box[SubtypeMixed-FnPtr-Pos] and negative leaves: the comparison of the
+argument at $epsilon$ does not give that of the instantiated fields (for
+$#tadt[$Tau$][$$][$X$]$ with a field $#kw("fn") (#kw("fn") (X) arrow.r ()) arrow.r ()$, an
+argument comparison $tau <= tau'$ derived at $plus.minus Gamma_b$ by #box[SubtypeMixed-FnPtr-Pos],
+with outputs related only in $#lkill($Gamma$, $G$)$, gives a field comparison whose parameter
+$#kw("fn") (tau') arrow.r () <= #kw("fn") (tau) arrow.r ()$ is a negative leaf which neither
+holds in $Gamma$ nor is protected when $tau$ and $tau'$ have unsafe output occurrences). The
+type arguments at such _guarded_ positions are therefore also compared in $Gamma$ (BC's
+judgement, as a leaf read by #box[SubtypeMixed-FnPtr-Neg-Local]), RC-15. The judgement
+$#ptyguarded($cal(D)$, $b$, $tau$, $a$)$ (@fig-llbca-tyguarded) states that the type variable $a$
+occurs in the declared type $tau$ below a function-pointer type, directly or in a type argument
+that the declaration of an ADT places below one; $b$ records that the position is already below
+one. The $j$-th type parameter of a declaration $T_d$ is guarded when it occurs so in a field of
+one of its constructors:
+$
+  #ptyparamguarded($cal(D)$, $T_d$, $j$) ::= exists C in T_d.#kw("constructors"), phi in C.#kw("fields").
+    thin #ptyguarded($cal(D)$, $#llfalse$, $phi$, $#dat($T_d$, "typeVars", $j$).#kw("name")$)
+$
+Every position at which the instantiation of a declared type substitutes its type parameters
+is read, the type arguments of a constructor value and the contents of a bottom or of a
+conditional type included, so that below a function-pointer type every occurring type variable
+is guarded.
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [GuardedTyVar-Var],
+      $$,
+      $#ptyguarded($cal(D)$, $#lltrue$, $a$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-Box],
+      $#ptyguarded($cal(D)$, $b$, $tau$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tbox($tau$)$, $a$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GuardedTyVar-Tuple],
+      $i < #ov($tau_i$).#kw("length")
+        quad #ptyguarded($cal(D)$, $b$, $tau_i$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#ttuple($#ov($tau_i$)$)$, $a$)$,
+    ) $),
+    $ #nrule(
+      name: [GuardedTyVar-MutableBorrow-Promise],
+      $#ptyguarded($cal(D)$, $b$, $tau_p$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tmutb($kappa^?$, $tau_p$, $tau_c$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-MutableBorrow-Current],
+      $#ptyguarded($cal(D)$, $b$, $tau_c$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tmutb($kappa^?$, $tau_p$, $tau_c$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-SharedBorrow],
+      $#ptyguarded($cal(D)$, $b$, $tau$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tshrb($kappa^?$, $tau$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-MutableLoan],
+      $#ptyguarded($cal(D)$, $b$, $tau$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tmutl($kappa^?$, $tau$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-SharedLoan],
+      $#ptyguarded($cal(D)$, $b$, $tau$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tshrl($kappa^?$, $tau$)$, $a$)$,
+    ) $,
+    [],
+    $ #nrule(
+      name: [GuardedTyVar-ReservedBorrow-Promise],
+      $#ptyguarded($cal(D)$, $b$, $tau_p$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tresb($kappa^?$, $tau_p$, $kappa'^?$, $tau_f$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-ReservedBorrow-Future],
+      $#ptyguarded($cal(D)$, $b$, $tau_f$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tresb($kappa^?$, $tau_p$, $kappa'^?$, $tau_f$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-ReservedLoan-Promise],
+      $#ptyguarded($cal(D)$, $b$, $tau_p$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tresl($kappa^?$, $tau_p$, $tau_c$, $kappa'^?$, $tau_f$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-ReservedLoan-Current],
+      $#ptyguarded($cal(D)$, $b$, $tau_c$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tresl($kappa^?$, $tau_p$, $tau_c$, $kappa'^?$, $tau_f$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-ReservedLoan-Future],
+      $#ptyguarded($cal(D)$, $b$, $tau_f$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tresl($kappa^?$, $tau_p$, $tau_c$, $kappa'^?$, $tau_f$)$, $a$)$,
+    ) $,
+    [],
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GuardedTyVar-Adt-Arg],
+      $j < #ov($tau_j$).#kw("length")
+        quad #ptyguarded($cal(D)$, $b$, $tau_j$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tadt[$Tau$][$#ov($kappa^?$)$][$#ov($tau_j$)$]$, $a$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GuardedTyVar-Adt-Guarded],
+      $j < #ov($tau_j$).#kw("length")
+        quad #dlookup($cal(D)$, $Tau$) = T_d
+        quad C in T_d.#kw("constructors")
+        quad phi in C.#kw("fields")$,
+      $#ptyguarded($cal(D)$, $#llfalse$, $phi$, $#dat($T_d$, "typeVars", $j$).#kw("name")$)
+        quad #ptyguarded($cal(D)$, $#lltrue$, $tau_j$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tadt[$Tau$][$#ov($kappa^?$)$][$#ov($tau_j$)$]$, $a$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GuardedTyVar-Cons-Arg],
+      $j < #ov($tau_j$).#kw("length")
+        quad #ptyguarded($cal(D)$, $b$, $tau_j$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tcons($Tau$, $n$, $#ov($tau_j$)$, $#ov($upsilon$)$)$, $a$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GuardedTyVar-Cons],
+      $k < #ov($upsilon_k$).#kw("length")
+        quad #ptyguarded($cal(D)$, $b$, $upsilon_k$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$, $a$)$,
+    ) $),
+    $ #nrule(
+      name: [GuardedTyVar-Bottom],
+      $#ptyguarded($cal(D)$, $b$, $tau$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tbot($tau$)$, $a$)$,
+    ) $,
+    [],
+    $ #nrule(
+      name: [GuardedTyVar-IfThenElse-Then],
+      $#ptyguarded($cal(D)$, $b$, $tau_0$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tite($s$, $tau_0$, $tau_1$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-IfThenElse-Else],
+      $#ptyguarded($cal(D)$, $b$, $tau_1$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tite($s$, $tau_0$, $tau_1$)$, $a$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GuardedTyVar-FnPtr-Param],
+      $k < #ov($tau_k$).#kw("length")
+        quad #ptyguarded($cal(D)$, $#lltrue$, $tau_k$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tfnptr($n$, $C$, $#ov($tau_k$)$, $tau_o$)$, $a$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [GuardedTyVar-FnPtr-Out],
+      $#ptyguarded($cal(D)$, $#lltrue$, $tau_o$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tfnptr($n$, $C$, $#ov($tau$)$, $tau_o$)$, $a$)$,
+    ) $),
+  ),
+  caption: [Type variables of a declared type below a function-pointer type],
+) <fig-llbca-tyguarded>
 *Output lifetimes.* The _output lifetimes_ $#plftspos($cal(D)$, $tau$)$ of a BC type are its
 free lifetimes at a positive or invariant position; the output occurrences protected by
 #box[SubtypeMixed-FnPtr-Neg-Kill] (_Protected output lifetimes_, below) extend them to the bound
@@ -6147,7 +6315,14 @@ for a well-formed declaration context and a well-formed (closed) source type, as
 BC's forgettability, the mixed forgettability is transported backwards along the mixed
 subtyping at the same $G$ and $epsilon$: a type below a forgettable one is forgettable. These
 facts hold for the subtyping, the shared subtyping and the forgettability; they are proof
-obligations of the mechanization.
+obligations of the mechanization. (P-fields) For a well-formed declaration context and a
+well-formed source, two instantiations of an ADT related at $plus.minus Gamma_b$ have their
+instantiated fields related at $plus.minus Gamma_b$ (and the fields of a constructor value below
+an ADT type likewise): outside function-pointer types the fields are compared at the polarity
+of the comparison from the arguments, and every function-pointer type of a field, or argument
+of a nested ADT at a guarded position, mentions only guarded parameters, whose arguments are
+also related in $Gamma$ by #box[SubtypeMixed-Adt] (RC-15), so that BC's variance soundness and
+(P-mono) relate their instances.
 
 #[
   #show figure: set block(breakable: true)
@@ -6323,6 +6498,8 @@ obligations of the mechanization.
         quad #ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")$,
       $forall i. quad vlftcomp(Gamma, dvariance(T_d, "lifetimes", i), alpha^?_i, alpha'^?_i)$,
       $forall j. quad vsubmixed(cal(D), Delta, Gamma, dvariance(T_d, "typeVars", j), tau_j, tau'_j)$,
+      $forall j. quad epsilon != circle.small and #ptyparamguarded($cal(D)$, $T_d$, $j$) arrow.r.double
+        #vsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $dvariance(T_d, "typeVars", j)$, $tau_j$, $tau'_j$)$,
       $cal(D), Delta, Gamma, Alpha tack.r_G #tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]
         <= #tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$,
     ) $),

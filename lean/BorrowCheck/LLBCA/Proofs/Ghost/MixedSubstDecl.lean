@@ -418,7 +418,7 @@ private theorem substDeclMixedBlock {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Δ_d : 
       obtain ⟨_, _, _, h₀⟩ := h₀
       obtain ⟨_, _, _, h₁⟩ := h₁
       refine .adt rfl rfl hd (by simpa using hlenα) (by simpa using hlenτ) (fun i hi => ?_)
-        (fun j hj => ?_)
+        (fun j hj => ?_) (fun _ _ h => absurd rfl h)
       · simp only [List.length_map] at hi
         simp only [List.getElem_map]
         exact LftComp.substDecl hΓ.lft (hcomp i hi)

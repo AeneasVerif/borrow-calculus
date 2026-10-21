@@ -1196,7 +1196,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
       exact ih rfl hval_u.2 hcs hdeep hwfS (by lcv_close)
   case adt =>
       intro Γ₀ Α₀ source target T T_d αs αs' τs τs' hsource htarget hdB hlenα
-        hlft hlenτ hargsTF ihArgs hctx hval hes hds hwfS hlS
+        hlft hlenτ hargsTF _ ihArgs hctx hval hes hds hwfS hlS
       subst_vars
       have hcs := hds.childSources
       simp only [BCValueChildSources, List.map_map, Function.comp_def, BC.LftVar.toFree?_ofOpt,
@@ -1207,7 +1207,7 @@ private theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
         fun j hj => (hargsTF j hj).toSubtypeV
       have hview : SubtypeGhost D Δ (Γ.killSet Alpha) Α₀
           (.adt T (αs.map BC.LftVar.ofOpt) τs) (.adt T (αs'.map BC.LftVar.ofOpt) τs') :=
-        .adt rfl rfl hdB hlenα hlenτ hlft hargs
+        .adt rfl rfl hdB hlenα hlenτ hlft hargs (fun _ _ h => absurd rfl h)
       have hwfTarget : BC.Value.WellFormedL D Δ.toBC (.adt T (αs'.map BC.LftVar.ofOpt) τs') :=
         (hview.wellFormedL_iff hD).mp hwfS
       obtain ⟨⟨T_dw, hdw, _, hlenτd⟩, hargsWf⟩ :=
@@ -2710,7 +2710,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         hinv.wellFormed.crbToCrl hborrow
       rcases hloan.cyclicResBorrow_disjoint_or_inside hborrow with hdisj | hinside
       · exact hinv.end_cyclicResBorrow_disjoint_checked hnosb hloan hborrow
-          hcurrent.pkill hfuture hdisj hdead hreturn
+          hcurrent hfuture hdisj hdead hreturn
       · obtain ⟨P, hP⟩ := hinside.2
         have hpath : π_b = ⟨π_l.pos, (π_l.projs ++ [PathElem.loan]) ++ P⟩ := by
           cases π_b with
@@ -2725,7 +2725,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         subst w
         obtain ⟨cut, v_p, v_f, hwrite, hcut, hseqP, hseqF, htoP, htoF,
             hwF, hlF, hlinksP, hlinksF, hmass, hcutMass⟩ :=
-          hinv.prepare_cyclicResBorrow_return hloan hinner hcurrent.pkill hfuture.pkill hdead hreturn
+          hinv.prepare_cyclicResBorrow_return hloan hinner hcurrent hfuture.pkill hdead hreturn
         obtain ⟨Ω', β'_l, hβ, houterWrite, hstep, hstrict, htarget⟩ :=
           hinv.cyclicResBorrow_return_step hloan hinner hdead hwrite hseqP hseqF htoF
             (lt_of_le_of_lt hmass hcutMass)
