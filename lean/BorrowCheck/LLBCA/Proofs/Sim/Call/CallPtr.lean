@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndGhost
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.ReorgFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrReduction
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrInstance
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrForget
 public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.LLBCA.Proofs.EmptyInst
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.ExecutionStep
@@ -393,27 +394,24 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
       |>.imp_right fun h => ⟨h.1, h.2.1⟩
   · have hτm := List.mem_of_getElem? hj
     exact callPtr_typeArg_collapse_moveable hD (hwτs τ hτm) (hcall τ hτm) (hmove j τ hj hmc)
-  · /- PN-TODO(B18-WP2-forget): the forget clause of the collapsed type arguments in
-       `freeze_ptr(Γ₀)`. RC-21 (reports/pA5-log.md) puts the forget clause on every pin, at the
-       pin's own signature instance: the pin `hpin` of `τ_fn` (read in `Γ.freshBelow γ`) gives,
-       for every fresh `γ'`, the forgettability of `collapse_{Γ',γ'}(τ_j)` in `Γ'_γ'`, where
-       `Γ' = Γ.freshBelow γ ∪ {β⃗', open(β⃗', C_κ)}` and `C_κ` are the constraints of
-       `sig(f)[β⃗, κ⃗, τ⃗'']` (`PinForgetCl`). What remains is
-       `Forgettable.collapse_of_gammaClause(_at)` with `C₀ := C_κ`. Its hypothesis
-       `open(α⃗, C_κ)` holds in `Φ = kill(Γ₀, ghosts(Γ) ∪ {γ})` by F-inst
-       (`SharedSubtype.fnPtr_inst`, the step `hsatSig` of `callPtr_pin_lifetimes`), but it
-       cannot be moved back to the clause's context `Γ.freshBelow γ`: satisfaction transfers
-       from that context to `Φ`, not conversely (nested: a pin lifetime may be a ghost live in
-       `Γ.freshBelow γ` and dead in `Φ`; non-nested: nothing rules out a pin lifetime equal to
-       `γ`). Route: generalise `collapse_of_gammaClause(_at)` (`Ghost/CollapseForget.lean`) to
-       take the satisfaction in `Φ` under `CollapseCtx Θ Φ γ`, i.e. build the renaming
-       morphism of the extension into `Φ` instead of the base context, and map the orderings of
-       `C_κ` through the collapse with `collapse_lftLe_of_killSet`, as `callPtr_pin_lifetimes`
-       does; its "dead in `Γ'` ⇒ dead in `Φ`" step only needs the satisfaction in `Φ`. This
-       covers the nested case without the RC-19 restatement. Then relate the clause's
-       `collapse_{Γ',γ'}(τ_j)` to the `{∅ ↦ γ'}(end_{Γ'}(τ_j))` form of the lemma, and
-       instantiate `Θ = freeze_ptr(Γ₀)`, `Φ = Γ`. -/
-    sorry
+  · intro j τ hj hfc
+    by_cases hng : Γ.ghosts = ∅
+    · exact callPtr_typeArg_collapse_forgettable hD hfresh.1 hng hdecl hlenτ hwτs hsym hpin hwτfn
+        hτfn hαlen hsat j τ hj hfc
+    · /- PN-TODO(B18-WP2-forget, nested): the forget clause of the collapsed type arguments in
+         `freeze_ptr(Γ₀)` when `Γ` has ghosts. The pin's forget clause (RC-21, `PinForgetCl`)
+         is transported by `Forgettable.collapse_of_gammaClause_typing_at` as soon as the
+         opened constraints `open(α⃗, C_κ)` of the pinned signature hold in the typing context
+         `Φ` of the collapse (`callPtr_typeArg_collapse_forgettable`). F-inst on the pin only
+         gives them in `Ψ = kill(Γ₀, ghosts(Γ) ∪ {γ})`, which is `Γ` exactly when
+         `ghosts(Γ) = ∅`. With ghosts, the collapse fixed by `Eval-CallPtr-Body-*` is taken in
+         `kill(Γ₀, {γ}) = Γ`, where the ghosts are live: a constraint `g ≤ β'` or `g ≤ x` of
+         `C_κ` with a ghost `g`, trivial in `Ψ` (where `g` is dead), has no counterpart in
+         `Γ`, and the collapse in `Ψ` (the lemma with `Φ = Ψ`) differs from the collapse in
+         `Γ` on the ghosts occurring in `τ_j`. This is the nested case of B18-WP2 (the
+         collapse must be taken in `kill(Γ₀, G)` with the enclosing ghosts in `G`,
+         reports/pD5-log.md) and of RC-19. -/
+      sorry
   · have hτm := List.mem_of_getElem? hj
     exact (callPtr_typeArg_collapse hD hfresh.1 (hwτs τ hτm) (hsym τ hτm) (hval τ hτm)
       (hcall τ hτm)).2.2.2
