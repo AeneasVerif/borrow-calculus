@@ -6,6 +6,7 @@ public import BorrowCheck.BC.Substitution
 public import BorrowCheck.LLBCA.LftCtx
 public import BorrowCheck.LLBCA.Polarity
 public import BorrowCheck.LLBCA.SharedSubtypeMixed
+public import BorrowCheck.LLBCA.TypeVariable
 public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
@@ -37,7 +38,11 @@ def ReinstDead (Γ : LftCtx) (τ τ' : BC.Value) : Prop :=
     per occurrence). `τ⃗'_j'` (defined in the prose of the reference) is `τ⃗'_j` in which the
     dead lifetimes are ended outside the layout annotations (`BC.Value.endDeadLifetimes`) when
     `allowDead` holds, and the callability is checked at the lifetime arguments ended
-    likewise, reading `∅` as live.
+    likewise, reading `∅` as live. RC-21: the pin carries the forget clause of the `γ`-clause
+    of the function-pointer well-formedness at its own signature instance (the constraints
+    `C_κ` of `sig(f)[β⃗, κ⃗, τ⃗'_j]`, opened at `β⃗'` fresh for `τ_j` too), for the stored type
+    arguments `τ⃗_j` (the collapse ends their dead lifetimes, so the clause does not depend on
+    `allowDead`).
 
     `pin_{Γ_b}(𝒟, Δ, Γ, f, τ⃗_j, τ, allowDead)` (RC-10): the pin is read in `Γ` and protected
     in `Γ_b`: the binders `β⃗` are fresh for `Γ_b` too, the dead lifetimes re-instantiated
@@ -56,7 +61,18 @@ def PinProt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ_b : LftCtx) (f : String) (τ
     SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) (f_d.sig βs κs τs') τ ∧
     (f_d.sig βs (if allowDead then κs.map Γ.endLft else κs)
       (if allowDead then τs'.map (BC.Value.endDeadLifetimes Γ) else τs')).CallableAt
-        (live := BC.LftLiveOpt) D Δ.toBC Γ
+        (live := BC.LftLiveOpt) D Δ.toBC Γ ∧
+    -- RC-21: the forget clause of the `γ`-clause at the pin's own signature instance
+    (∀ γ, Γ.fresh γ → ∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
+      ∃ (C_κ : List BC.LftVarConstraint) (τs_s : List BC.Value) (τ_s : BC.Value)
+        (βs' : List BC.Lifetime),
+        f_d.sig βs κs τs' = .fnPtr n C_κ τs_s τ_s ∧
+        let Γ' := Γ.extend βs' (BC.LftVarConstraint.openFree (βs'.map some) C_κ)
+        let τ'_j := Value.collapse Γ' γ τ_j
+        BC.Value.WellFormed D Δ.toBC τ_j ∧
+        BC.Fresh n βs'
+          (Γ.lifetimes ∪ {γ} ∪ (f_d.sig βs κs τs').allLifetimes ∪ τ_j.allLifetimes) ∧
+        BC.Forgettable D Δ.toBC (Γ'.freshBelow γ) ∅ false τ'_j)
 
 /-- `pin(𝒟, Δ, Γ, f, τ⃗_j, τ, allowDead)`: the pin protected in its reading context
     (`Γ_b = Γ`). -/

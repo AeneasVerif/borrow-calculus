@@ -540,6 +540,26 @@ theorem FnPtrSig.endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {K
     rw [h₁, h₂]
     exact hcall
 
+/-! ### The forget clause of a pin after ending (RC-21) -/
+
+/-- `PinForgetCl.changeSig` for a signature whose constraints are the original ones with the
+    lifetimes dead in `Ξ` ended, those being dead in the reading context `K`
+    (`BC.LftCtx.extend_congr_dead`). -/
+theorem PinForgetCl.endConstraints {D : BC.DeclCtx} {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
+    {f_d : BC.FunDecl} {n : Nat} {sig sig' : BC.Value} {us : List BC.Value}
+    (hΞ : ∀ x, BC.LftDead Ξ (some x) → BC.LftDead K (some x))
+    (hC : ∀ C₀ τs_s τ_s, sig = .fnPtr n C₀ τs_s τ_s →
+      ∃ τs_s' τ_s', sig' = .fnPtr n (BC.LftVarConstraint.mapFree Ξ.endLft C₀) τs_s' τ_s')
+    (h : PinForgetCl D Δ K f_d n sig us) : PinForgetCl D Δ K f_d n sig' us := by
+  refine h.changeSig (fun C₀ τs_s τ_s hsig => ?_)
+  obtain ⟨τs_s', τ_s', hsig'⟩ := hC _ _ _ hsig
+  obtain ⟨hCv, -, -⟩ := BC.Value.allLifetimes_fnPtr_components (n := n) (C := C₀)
+    (τs := τs_s) (τ := τ_s)
+  rw [← hsig] at hCv
+  exact ⟨_, τs_s', τ_s', hsig', fun βs hβ => BC.LftCtx.extend_congr_dead
+    (constraintsAgree_openFree_endLft
+      (fun a ha hd => ⟨BC.LftDead.some_iff.mp (hΞ a hd), fun hb => (hβ a hb).1 (hCv a ha)⟩))⟩
+
 /-! ### The pin after ending -/
 
 /-- **Ending the dead lifetimes of a pinned function pointer** (`EndValue-FnPtr`; spec § 6 PS-6,
@@ -555,7 +575,8 @@ theorem Pin.endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {K : Lf
     (hwfs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) (hwτ : BC.Value.WellFormed D Δ.toBC τ)
     (h : Pin D Δ K f τs τ allowDead) (hτ : BC.Value.EndLifetimes D K τ τ') :
     Pin D Δ K f (τs.map (BC.Value.endDeadLifetimes K)) τ' allowDead := by
-  obtain ⟨f_d', n, C, τs_k, τ_o, βs, κs, τsθ, hf', rfl, hfr, hlenκ, hlen', hre, hsub, hcall⟩ := h
+  obtain ⟨f_d', n, C, τs_k, τ_o, βs, κs, τsθ, hf', rfl, hfr, hlenκ, hlen', hre, hsub, hcall,
+    hcl⟩ := h
   obtain rfl : f_d = f_d' := Option.some.inj (hf.symm.trans hf')
   obtain ⟨C', τe, τ'', rfl, -⟩ := hτ.fnPtr_inv
   have hβ : BC.Fresh βs.length βs K.lifetimes :=
@@ -626,7 +647,10 @@ theorem Pin.endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {K : Lf
           exact K.ghostsLive ha
   refine ⟨f_d, n, C', τe, τ'', βs, BC.endLftArgs (K.addLives βs) κs,
     τsθ.map (BC.Value.endDeadLifetimes K), hf, rfl, hfr.mono ?_,
-    by simp [BC.endLftArgs, hlenκ], by simp [hlen'], ?_, hsub', ?_⟩
+    by simp [BC.endLftArgs, hlenκ], by simp [hlen'], ?_, hsub', ?_,
+    (PinForgetCl.endDeadArgs (Γ := K.toLftCtx) (n := n) hD (fun _ h => h) hcl).endConstraints
+      (fun _ h => h)
+      (fun C₀ τs_s τ_s hsig => BC.Value.EndLifetimes.fnPtr_constraints (hsig ▸ hsigEnd))⟩
   · intro x hx
     rcases Finset.mem_union.mp hx with h | h
     · exact Finset.mem_union_left _ h

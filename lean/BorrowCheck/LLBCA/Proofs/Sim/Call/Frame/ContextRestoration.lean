@@ -78,19 +78,19 @@ theorem subtypeSequence.return (hΓ : BC.Ctx.Le Γ Γ') (hΓ' : BC.Ctx.Le Γ' Γ
   | cons τ τs ih => exact ⟨h.1.pm_return hΓ hΓ' hg hgh hanc hA, ih h.2⟩
 
 /-- Shared views (their pins read at `+Γ`), as `SubtypeMixed.pm_return`. -/
-theorem _root_.BorrowCheck.LLBCA.SharedSubtypeVT.return (hΓ : BC.Ctx.Le Γ Γ') (hΓ' : BC.Ctx.Le Γ' Γ)
+theorem _root_.BorrowCheck.LLBCA.SharedSubtypeVT.return (hD : D.WellFormed) (hΓ : BC.Ctx.Le Γ Γ') (hΓ' : BC.Ctx.Le Γ' Γ)
     (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts) (hgh : Γ.ghosts = Γ'.ghosts)
     (hanc : ∀ r ∈ Γ.frozen, r ∈ Γ.anchors → r ∈ Γ'.frozen) (hA : AnchorT Γ Γ')
     {v : Value} {τ : BC.Value} (h : SharedSubtypeVT D Δ Γ v τ) : SharedSubtypeVT D Δ Γ' v τ :=
   SharedSubtypeVTP.mono_gen (fun X X' => X'.ghosts ⊆ Γ'.ghosts ∧ X'.ghosts ⊆ X.ghosts)
     (fun α hle hP => ⟨(LftCtx.ghosts_kill_sub _ α).trans hP.1,
       LftCtx.ghosts_kill_anti hle hP.2 α⟩)
-    (fun hle hgX hP hpin => PinProt.mono hle hgX (ProtT.of_equiv hΓ hΓ' hanc hP.2)
+    (fun hle hgX hP hpin => PinProt.mono hD hle hgX (ProtT.of_equiv hΓ hΓ' hanc hP.2)
       hP.2 hg hgh.subset (fun h => nomatch h) hpin hA)
     hΓ hg ⟨subset_rfl, hgh ▸ subset_rfl⟩ h
 
 /-- Function pointers (their pins read at `+Γ`), as `Value.WellFormed.fnPtr_mono_equiv`. -/
-theorem Value.WellFormed.fnPtr_return {Α : BC.LftSet} {allowDead : Bool} {f : String}
+theorem Value.WellFormed.fnPtr_return (hD : D.WellFormed) {Α : BC.LftSet} {allowDead : Bool} {f : String}
     {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
     (hΓΓ' : BC.Ctx.Le Γ Γ') (hΓ'Γ : BC.Ctx.Le Γ' Γ)
     (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts) (hgh : Γ.ghosts = Γ'.ghosts)
@@ -115,10 +115,10 @@ theorem Value.WellFormed.fnPtr_return {Α : BC.LftSet} {allowDead : Bool} {f : S
     simp only [BC.Value.endDeadLifetimes, hdead]
   have hp : ProtT Γ Γ' Γ.ghosts Γ'.ghosts := ProtT.of_equiv hΓΓ' hΓ'Γ hanc (hgh ▸ subset_rfl)
   refine Value.WellFormed.fnPtr_of_star hf hwf
-    (PinProt.mono hΓΓ' hg hp (hgh ▸ subset_rfl) hg hgh.subset
+    (PinProt.mono hD hΓΓ' hg hp (hgh ▸ subset_rfl) hg hgh.subset
       (fun _ α hd => (hdead α).mp hd) hwf.fnPtr_pin.1 hA)
     (fun n C₀ τs_fn τ' heq j τ_j hj hF => hF.mono hΓΓ' (fun x hx => ?_) (fun x hx => ?_)) ?_
-    (PinProt.mono hΓΓ' hg hp (hgh ▸ subset_rfl) hg hgh.subset
+    (PinProt.mono hD hΓΓ' hg hp (hgh ▸ subset_rfl) hg hgh.subset
       (fun _ α hd => (hdead α).mp hd) hwf.fnPtr_pinVisible hA)
   · exact Finset.mem_union_right _ (BC.Values.mem_foldl_allLifetimes_iff.mpr
       (Or.inr ⟨τ_j, List.mem_of_getElem? hj, hx⟩))
@@ -190,7 +190,7 @@ theorem value_wf_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
         value_wf_return hD hΓ hΓ' hgh hanc (fun hr => hvars (.activatedResBorrow rfl rfl hr)) h.2.1,
         h.2.2.pm_return hΓ hΓ' hg hgh hanc hA⟩
   | lit q l => trivial
-  | fnPtr f τs τ_fn => exact Value.WellFormed.fnPtr_return hΓ hΓ' hg hgh hanc hA h
+  | fnPtr f τs τ_fn => exact Value.WellFormed.fnPtr_return hD hΓ hΓ' hg hgh hanc hA h
   | var name v =>
       obtain ⟨τ, ht, hw, htype, hf, hwt, hforget⟩ := h
       have hw' := value_wf_return hD hΓ hΓ' hgh hanc (fun hr => hvars (.var rfl rfl hr)) hw
@@ -338,7 +338,7 @@ theorem wellFormedAndLive_return {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro π ℓ α₀ τ₀ α τ hr
     obtain ⟨π_l, vis, β, v_l, hr', hl, hs⟩ := h.sbToSl hr
     exact ⟨π_l, vis, β, v_l, hr', hΓ.lftLe hl,
-      hs.return hΓ hΓ' hg hgh hanc hA⟩
+      hs.return h.declsWf hΓ hΓ' hg hgh hanc hA⟩
 
 /-- Restore the full held invariant without discarding the selected result
 or any original-context frozen obligation. The provenance inputs must be

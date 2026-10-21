@@ -154,7 +154,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
     subst hv; subst hv'
     obtain ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ'', hτ0, hpin0, -, -, hwfs, hsym, hvalid, hmove,
       hforget, hcallc, hfresh, hw0, -⟩ := hwf
-    exact ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ'', hτ0, hpin0, hs.mono hΓΓ' hg hO1 hgh (fun h => nomatch h),
+    exact ⟨f_d, hf, hlτ, n, C₀, τs_fn, τ'', hτ0, hpin0, hs.mono hD hΓΓ' hg hO1 hgh (fun h => nomatch h),
       (Pin.wf hD hf hlτ hwfs hs).1, hwfs, hsym, hvalid, hmove, hforget, hcallc, hfresh, hw0,
       _, _, _, _, hshape⟩
   case fnPtr => intros; trivial
