@@ -2395,17 +2395,6 @@ private theorem BC.endLifetime_eq_self'
     BC.LftCtx.endLft Ξ α = α :=
   BorrowCheck.BC.LftCtx.endLft_eq_self hα
 
-private theorem SharedEndCtx.terminal
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    (hctx : BC.EndCtx (Γ.killSet Alpha)
-      (Γ.endLifetimes Alpha) (Γ.killSet Alpha)) :
-    SharedEndCtx (Γ.killSet Alpha)
-      (Γ.endLifetimes Alpha) (Γ.killSet Alpha) where
-  endCtx := hctx
-  endedDead := by
-    intro α hα
-    exact hα
-
 /-- The BC view of an ADT whose lifetime arguments come from an LLBCα value. -/
 private theorem lcv_adt_coe {Γ : BC.LftCtx} {T : String} {βs : List (Option Lifetime)}
     {f : Option Lifetime → Option BC.LftVar} (hf : ∀ a, BC.LftVar.ClosedIn [] (f a))
@@ -4342,8 +4331,6 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
   have hg : BC.EndCtx (Γ.killSet Alpha).killGhosts (Γ.endLifetimes Alpha).killGhosts
       (Γ.killSet Alpha).toLftCtx :=
     BC.EndCtx.flat_self _ _
-  have hshared : SharedEndCtx (Γ.killSet Alpha) (Γ.endLifetimes Alpha) (Γ.killSet Alpha) :=
-    SharedEndCtx.terminal hctx
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
@@ -4605,9 +4592,12 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
           BC.endLifetime_eq_self' hloanNone.1] at hle'
         have hrootLoan := hloan.append
           (Read.shrLoan rfl rfl (Read.base rfl rfl))
-        have hsub' :=
-          hsub.endLifetimesCtxRec hwf.declsWf hshared hg
+        -- `Γ.endLifetimes Alpha` is `Γ.killSet Alpha`: the contexts do not move, only the
+        -- dead lifetimes of the value and of the view are ended.
+        have hsub' : SharedSubtypeVT D Δ (Γ.endLifetimes Alpha) _ _ :=
+          SharedSubtypeVTP.endLifetimesCtxRec hwf.declsWf subset_rfl hg subset_rfl hsub
             (Env.wellFormed_read_at hwf.bindingsWf hrootLoan).bcWellFormed
+            (Env.wellFormed_read_at hwf.bindingsWf hrootLoan)
             (Env.wellFormed_read_at hwf.bindingsWf hborrow).2.2.1 hv_l h₀
             (hvalid.read hrootLoan)
         exact ⟨π_l, vis_l, β, _, hloan', hle', hsub'⟩

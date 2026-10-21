@@ -729,7 +729,7 @@ private theorem litSanEnd {Ξ : BC.LftCtx} (l : BC.Literal.Ty) :
   simp only [BC.Value.sanitize]
   exact .lit rfl rfl
 
-/-- `SharedSubtypeVT.endLifetimesCtxRec` towards the sanitized target: the
+/-- `SharedSubtypeVTP.endLifetimesCtxRec` towards the sanitized target: the
     observed BC type is ended through its sanitized form, so that the BC types
     the rules existentially choose (lifetimes of the views, promises and
     currents of reserved loans) need not be closed: every BC premise is
@@ -1538,47 +1538,6 @@ theorem SharedSubtypeVTP.endLifetimesCtxRec {Δ : TyVarCtx}
   hty.endLifetimesSan (strong := true) hD (SharedEndCtx.of_liveSubset hlive) hg
     (fun _ => ⟨rfl, hlive⟩) (fun _ => ⟨rfl, hliveb⟩)
     (fun h => absurd h (by simp)) hwfv (fun _ => hwv) hwfτ hendv (endSan_of_wf hwfτ hend) hvv
-
-/-- `SharedSubtypeVT.endLifetimesCtx` under structural well-formedness of the BC type only,
-    for a general ending of the contexts. -/
-theorem SharedSubtypeVT.endLifetimesCtxRec {Δ : TyVarCtx}
-    (hD : D.WellFormed)
-    {Γ Γ' : LftCtx} {Ξ : BC.LftCtx}
-    (hctx : SharedEndCtx Γ Γ' Ξ) (hg : BC.EndCtx Γ.killGhosts Γ'.killGhosts Ξ)
-    {v v' : Value} {τ τ' : BC.Value}
-    (hty : SharedSubtypeVT D Δ Γ v τ)
-    (hwfv : v.BCWellFormed D Δ)
-    (hwfτ : BC.Value.WellFormed D Δ.toBC τ)
-    (hendv : v.EndLifetimes D Ξ v')
-    (hend : τ.EndLifetimes D Ξ τ') {Γv : BC.LftCtx} (hvv : v.AllValidLifetimes Γv) :
-    SharedSubtypeVT D Δ Γ' v' τ' :=
-  hty.endLifetimesSan (strong := false) (Γw := Γ) (Αw := ∅) (allow := false) hD hctx hg
-    (fun h => absurd h (by simp)) (fun h => absurd h (by simp))
-    (fun _ => by
-      intros
-      -- PN-TODO(reinst_end-general): the pin of an ended pointer for a general
-      -- `SharedEndCtx Γ Γ' Ξ` with the protection context moved along (`Γ_b = Γ ↦ Γ'`): the
-      -- protection of `Γ'` (its `frozen`/`ghosts`) is not constrained by `SharedEndCtx`, nor the
-      -- arity of the pointer's type arguments; the instance used by `Reorg-FreshLifetime` is
-      -- proved (`SharedSubtypeVTP.endLifetimesCtxRec`). Remaining caller (agent A):
-      -- `Sim/Reorg/EndLifetimes/Finish.lean` (terminal ending `kill(Γ, A) ↦ Γ.endLifetimes A`).
-      sorry)
-    hwfv (fun h => absurd h (by simp)) hwfτ hendv (endSan_of_wf hwfτ hend) hvv
-
-/-- LLBCα shared typing is preserved by target-context normalization
-    in the runtime metadata and the observed BC type. -/
-theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
-    (hD : D.WellFormed)
-    {Γ Γ' : LftCtx} {Ξ : BC.LftCtx}
-    (hctx : SharedEndCtx Γ Γ' Ξ) (hg : BC.EndCtx Γ.killGhosts Γ'.killGhosts Ξ)
-    {v v' : Value} {τ τ' : BC.Value}
-    (hty : SharedSubtypeVT D Δ Γ v τ)
-    (hwfv : v.BCWellFormed D Δ)
-    (hwfτ : BC.Value.WellFormed D Δ.toBC τ)
-    (hendv : v.EndLifetimes D Ξ v')
-    (hend : τ.EndLifetimes D Ξ τ') {Γv : BC.LftCtx} (hvv : v.AllValidLifetimes Γv) :
-    SharedSubtypeVT D Δ Γ' v' τ' :=
-  hty.endLifetimesCtxRec hD hctx hg hwfv hwfτ hendv hend hvv
 
 end BorrowCheck.LLBCA
 
