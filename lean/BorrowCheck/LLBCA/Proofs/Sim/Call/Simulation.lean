@@ -56,7 +56,7 @@ theorem callPtr_simulation
     intro q hq P name w hr
     exact var_payload_frozen_of_wf (hi.core.wellFormedAndLive.bindingsWf q hq) hr
   obtain ⟨out, he, ho, -⟩ :=
-    callPtr_frozen_induction_step (call_frozen_induction_step hD hbchk) (n := n)
+    callPtr_frozen_induction_step (n := n)
       (protectedSymbols := ∅)
       (fun m _ => callee_body_simulation hD hbchk m)
       hinj hi.core.wellFormedAndLive.tyVarsWf

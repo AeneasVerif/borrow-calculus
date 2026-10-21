@@ -697,7 +697,7 @@ private theorem source_statement_step
         fun c hc => Finset.mem_union_left _ (hcs₀ hc)
       simp only [BC.Statement.subst] at htarget ⊢
       obtain ⟨out, he, hi, hn, hframe, hghosts⟩ :=
-        callPtr_frozen_induction_step hcall
+        callPtr_frozen_induction_step
           (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2)
           (protectedSymbols := imported ∪ protectedSymbols)
           hinj hty hf hcs hinv hv htarget
