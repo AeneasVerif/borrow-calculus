@@ -459,7 +459,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       · simp [hout, Outcome.isAbort] at ha
       · simp [hout, Outcome.isOutOfFuel] at hf
   | callPtrOutOfFuel hs hn ho => simp [ho] at hout
-  | callPtrBodyReturn hs hn hr₀ hop hγ hγg hGsub hbelow hd hm hi htl hσl hσt hops hinputs hwfσ hcons hf hg
+  | callPtrBodyReturn hs hn hr₀ hop hγ hγg hGsub hbelow hd hm hi htl hσl hlen'' hre'' hσt hops hinputs hwfσ hcons hf hg
       ht he hb hle hp hoSub hwout hover hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest
       hfinal hr₁ ho =>
       rw [ho] at hout
@@ -473,7 +473,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact (scope_write hwDest).trans
         ((congrArg envScope hpop).trans
           (hpopScope.trans (hargsScope.trans ((scope_op hop).trans (scope_reorg hr₀)))))
-  | callPtrBodyStop _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hstop =>
+  | callPtrBodyStop _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hstop =>
       rcases hstop with ha | hf
       · simp [hout, Outcome.isAbort] at ha
       · simp [hout, Outcome.isOutOfFuel] at hf

@@ -11,7 +11,7 @@ open scoped Classical
 /-!
 # Weakening along a fresh extension
 
-`(W)` of the investigation report:
+`(W)` of the investigation report on uncertain proof obligations:
 the subtyping judgements hold in `Γ ∪ {β⃗, C}` as soon as they hold in `Γ` and `β⃗`
 does not occur in `Γ`, in the compared types nor in the index `Α`, for every `C`.
 

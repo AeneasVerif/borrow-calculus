@@ -7250,7 +7250,13 @@ $#tfnptr($0$, $#nil$, $#tshrb($gamma$, $#tu32$)$, $#tshrb($o$, $#tu32$)$)$ of an
 borrow against its future type
 $#tfnptr($0$, $#nil$, $#tshrb($emptyset$, $#tu32$)$, $#tshrb($o$, $#tu32$)$)$, for a lifetime
 $o$ local to the caller; the parameters compare as $gamma <= emptyset$), and whose subset of
-ghosts is $G' = {gamma}$. Their protection needs these lifetimes as anchors for $gamma$, and
+ghosts is $G' = {gamma}$ as long as the comparison needs no enclosing ghost dead: always in a
+caller that is not itself in the body of a pointer call. In a nested call, an argument whose
+re-instantiation replaces an occurrence of an enclosing ghost $g$ (or of a lifetime below it) by
+$gamma$ while its future type keeps $g$ gives a leaf comparing $g$ with $gamma$, at
+$G' supset.eq {g, gamma}$, whose output occurrences need anchors for $g$ too; a lifetime local
+to the body of the outer call is an anchor for $gamma$ only, so the entry of such a nested call
+is a proof obligation of the simulation (RC-24). Their protection needs these lifetimes as anchors for $gamma$, and
 they are stable anchors for $gamma$ throughout the body: frozen there, as $gamma$, so that no
 step of the body places them below $gamma$ (#box[Reorg-AddConstraint]
 never orders two frozen lifetimes, and #box[Reorg-EndLifetimes] never ends a frozen lifetime).
@@ -7319,21 +7325,28 @@ function-pointer types (_Mixed judgements_ above): the arguments are typed in th
 $Gamma_0$, and the coercion of the entry environment, an environment subtyping, reads its
 comparisons in the mixed judgements of $Gamma_1$, as in a regular call. The lifetime
 parameters are instantiated with live lifetimes, in practice $gamma$ when the stored or call
-lifetime has ended, and the type arguments are _collapsed_: every lifetime dead in
-$#lkill($Gamma_0$, $G$)$, $emptyset$ included, becomes $gamma$. Here $G$ is a set of ghosts of
-$Gamma_0$ containing $gamma$: the rule allows any such $G$ satisfying its premises, and the
-simulation proof chooses it. Outside any other pointer call, $gamma$ is in practice the only
-ghost, so it chooses $G = {gamma}$ and the collapse is over the typing context
-$#lghost($Gamma_0$)$. In a nested call, made by the body of an outer pointer call whose ghost is
-still live in $Gamma_0$, the intended choice puts in $G$ the ghost $gamma$ and the enclosing
-ghosts that the caller's view of the call (the visible type $tau_"fn"$ of the pointer) does not
-mention: like the ended lifetimes, those are collapsed into $gamma$, so that an argument whose
-real lifetime is younger than the enclosing ghost still has a view below its real lifetime. An
-enclosing ghost that this view mentions is kept: the values that the callee returns, or gives
-back through a borrow, then carry it, as BC expects; collapsing it into $gamma$ would leave them
-with a view mentioning $gamma$, which the reorganization ending $gamma$ after the call cannot
-raise back to the enclosing ghost. That such a choice always exists is a proof obligation of
-the simulation. For a lifetime context $Gamma$,
+lifetime has ended. The type arguments are first _re-instantiated_ as in a pin
+($#preinst($Gamma_0$, $tau_j$, $tau''_j$)$, _Definition (re-instantiation of the dead
+lifetimes)_: an occurrence of a lifetime dead in $#lkill($Gamma_0$, $#lghosts($Gamma_0$)$)$,
+$emptyset$ included, may become $emptyset$ or a ghost, $gamma$ included, independently at each
+occurrence), then _collapsed_: every lifetime dead in $#lkill($Gamma_0$, $G$)$, $emptyset$
+included, becomes $gamma$. Here $G$ is a set of ghosts of $Gamma_0$ containing $gamma$: the rule
+allows any such $G$ and any such re-instantiation satisfying its premises, and the simulation
+proof chooses them (RC-24). It instantiates the callee at the instance of the pin of the
+visible type $tau_"fn"$ of the pointer: the lifetime parameters at its instance $#ov($kappa$)$
+opened at the call lifetimes, and the type arguments at its re-instantiated type arguments
+$#ov($tau'_j$)$, where the occurrences that the comparison of the pin reads dead are moved to
+$gamma$; with this per-occurrence choice, $G = {gamma}$ suffices, and the collapse is over the
+typing context $#lghost($Gamma_0$)$ outside any other pointer call. A per-lifetime collapse
+of the stored type arguments is not enough in a nested call, made by the body of an outer
+pointer call whose ghost $g$ is still live in $Gamma_0$: the pin may read one occurrence of $g$
+(or of a lifetime below it) dead, so that the argument typing needs $gamma$ there, and keep
+another one at an invariant position of the view, where the argument typing needs $g$ itself.
+An enclosing ghost kept at such a position is also what the values that the callee returns, or
+gives back through a borrow, must carry, as BC expects: collapsing it into $gamma$ would leave
+them with a view mentioning $gamma$, which the reorganization ending $gamma$ after the call
+cannot raise back to the enclosing ghost. That this instance satisfies the premises of the rule
+and the clauses of $f$ is a proof obligation of the simulation. For a lifetime context $Gamma$,
 $
   #pcollapse($Gamma$, $gamma$, $tau$) ::=
     #tsubst(${emptyset |-> gamma}$, $#tsubst(${beta |-> emptyset | Gamma tack.r #ldead($beta$)}$, $tau$)$)
@@ -7671,8 +7684,10 @@ $gamma$, which removes it from the ghosts).
         quad m = #ov($o p_k$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
       $#ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
       $forall i, thin #jlftlive($Gamma_0$, $sigma(#dat($f_d$, "lifetimes", $i$))$)
-        quad forall j, thin sigma(#dat($f_d$, "typeVars", $j$))
-          = #pcollapse($#lkill($Gamma_0$, $G$)$, $gamma$, $tau_j$)$,
+        quad #ov($tau''_j$).#kw("length") = #ov($tau_j$).#kw("length")
+        quad forall j, thin #preinst($Gamma_0$, $tau_j$, $tau''_j$)$,
+      $forall j, thin sigma(#dat($f_d$, "typeVars", $j$))
+          = #pcollapse($#lkill($Gamma_0$, $G$)$, $gamma$, $tau''_j$)$,
       $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma_0$,
           $(\_ |-> v_(k-1), ..., \_ |-> v_0, Omega_k)$,
           $o p_k$, $v_k$,
@@ -7732,8 +7747,10 @@ $gamma$, which removes it from the ghosts).
         quad m = #ov($o p_k$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
       $#ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
       $forall i, thin #jlftlive($Gamma_0$, $sigma(#dat($f_d$, "lifetimes", $i$))$)
-        quad forall j, thin sigma(#dat($f_d$, "typeVars", $j$))
-          = #pcollapse($#lkill($Gamma_0$, $G$)$, $gamma$, $tau_j$)$,
+        quad #ov($tau''_j$).#kw("length") = #ov($tau_j$).#kw("length")
+        quad forall j, thin #preinst($Gamma_0$, $tau_j$, $tau''_j$)$,
+      $forall j, thin sigma(#dat($f_d$, "typeVars", $j$))
+          = #pcollapse($#lkill($Gamma_0$, $G$)$, $gamma$, $tau''_j$)$,
       $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma_0$,
           $(\_ |-> v_(k-1), ..., \_ |-> v_0, Omega_k)$,
           $o p_k$, $v_k$,
