@@ -1145,6 +1145,13 @@ theorem SubtypeMixed.retarget_alpha_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
   case fIfThenElse =>
     intros; rename_i he _ _ ih₀ ih₁ Α' hΑ; exact .ifThenElse he (ih₀ Α' hΑ) (ih₁ Α' hΑ)
 
+
+/-- `SubtypeMixed.of_empty_alpha` at every polarity. -/
+theorem SubtypeMixed.of_empty_alpha_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {G : Finset BC.Lifetime} {ε : Polarity} {Α : BC.LftSet} {τ τ' : BC.Value}
+    (h : SubtypeMixed D Δ Γ G ε ∅ τ τ') : SubtypeMixed D Δ Γ G ε Α τ τ' :=
+  h.retarget_alpha_pol (AlphaRetargetIn.empty _ _)
+
 /-- The function-pointer case of P-mono at `+Γ_b` (at every `Γ_b`) (`-FnPtr-Pos` over BC's `SharedSubtype-FnPtr`
     and `Subtype-FnPtr`), given the induction hypothesis for the output. Discharged in
     `Ghost/MixedMonoPos.lean`, which needs the renaming of `+` derivations. Proof-only. -/

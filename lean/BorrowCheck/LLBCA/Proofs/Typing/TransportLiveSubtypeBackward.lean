@@ -12,6 +12,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.HiddenValidity
 public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedTransFreeCost
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedAdtFields
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedAdtFieldsPm
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedSnapErase
 public import BorrowCheck.BC.Proofs.SnapErase
 public import BorrowCheck.BC.Proofs.KillLifetimes
@@ -653,7 +654,8 @@ set_option maxHeartbeats 400000 in
    `-ActivatedReservedBorrow` (and their Right variants), `-CyclicMutableBorrow`, `-Adt` from a
    constructor or a structure) are its sub-derivations; the field typings at `±` read by
    `Subtype-Adt` (`¬cons'`) and by the proof-only `adtVia` case are `hH1adt`/`hH1cons`.
-   Open: PN-TODO(H1) ×2 (`hH1adt`/`hH1cons`, reopened by RC-14), PN-TODO(RC-12-tlsb)
+   H1 (`hH1adt`/`hH1cons`) is `SubtypeMixed.adtFieldsPm`/`consAdtFieldsPm` (RC-15). Open:
+   PN-TODO(RC-12-tlsb)
    (`Subtype-ReservedLoan`'s `¬res'` typing after relaxing the content to an erasure),
    PN-TODO(PS-1). Measure:
    `(resTrueCount, work, SubtypeMTFCost)` lexicographically; only `adtVia` recurses at the same
@@ -910,14 +912,11 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                 intros
                 rename_i he
                 cases he
-          /- PN-TODO(H1): the instantiated fields of two ADT types related at `±Γ` are related
-             at `±Γ` — the field substitution at `±` (the field typing at `±` that
-             `Subtype-Adt` (`¬cons'`) reads, RC-12); `hH1cons` is the same for a constructor.
-             At `∘` it is `SubtypeMixed.adtFieldsCirc` / `consAdtFieldsCirc`
-             (`Ghost/MixedAdtFields.lean`). Reopened by RC-14: the earlier closure read the `∘`
-             result back at `±` through the loan-wrapped twin (`SubtypeMixed.pmOfCirc`), which
-             RC-14's purity premise of `-FnPtr-Neg-Kill` rejects (reports/pn-fallout.md,
-             "RC-14 fallout"). The source is always the key's source type `τ`. -/
+          /- H1: the instantiated fields of two ADT types related at `±Γ` are related at `±Γ`
+             (the field typing at `±` that `Subtype-Adt` (`¬cons'`) reads, RC-12):
+             `SubtypeMixed.adtFieldsPm` (`Ghost/MixedAdtFieldsPm.lean`, under RC-15's premise
+             on the guarded type arguments); `hH1cons` is the same for a constructor. The source
+             is always the key's source type `τ`. -/
           have hτWF : BC.Value.WellFormed D Δ.toBC τ := hto ▸ (hwf.weak hD).toBCWF
           have hH1adt : ∀ {T : String} {T_d : BC.TypeDecl} {m : Nat}
               {αs βs : List (Option Lifetime)} {σs ρs : List BC.Value},
@@ -929,9 +928,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                 (hk' : k < (T_d.fieldTypes m βs ρs).length),
               SubtypeGhostPol D Δ Γ (.pm Γ) Α (T_d.fieldTypes m αs σs)[k]
                 (T_d.fieldTypes m βs ρs)[k] :=
-            fun _ _ _ _ _ _ => by
-              -- PN-TODO(H1): see the comment above.
-              sorry
+            fun hd hwfA hlink k hk hk' => SubtypeMixed.adtFieldsPm hD hd hwfA hlink _ k hk hk'
           have hH1cons : ∀ {T : String} {T_d : BC.TypeDecl} {m : Nat}
               {σs μs : List BC.Value} {βs : List (Option Lifetime)} {ρs : List BC.Value},
               D.HasTypeDecl T T_d →
@@ -940,9 +937,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                 (.adt T (βs.map BC.LftVar.ofOpt) ρs) →
               ∀ k (hk : k < μs.length) (hk' : k < (T_d.fieldTypes m βs ρs).length),
               SubtypeGhostPol D Δ Γ (.pm Γ) Α μs[k] (T_d.fieldTypes m βs ρs)[k] :=
-            fun _ _ _ _ _ _ => by
-              -- PN-TODO(H1): see `hH1adt`.
-              sorry
+            fun hd hwfC hlink k hk hk' => SubtypeMixed.consAdtFieldsPm hD hd hwfC hlink k hk hk'
           /- A folded ADT value transported to a folded ADT type: only the type metadata
              changes (`Subtype-Adt`); the fields keep their values, typed at `±` by `hH1adt`. -/
           have foldAdt : ∀ {T : String} {nn : Nat} {lfts βs : List (Option Lifetime)}

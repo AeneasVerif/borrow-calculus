@@ -5666,9 +5666,29 @@
       $#ptyguarded($D$, $b$, $#tadt($T$, $#ov($kappa^?$)$, $tau s$)$, $a$)$,
     ) $,
     $ #nrule(
+      name: [GuardedTyVar-Cons-Arg],
+      $j < #kw("len")\(tau s\) quad #ptyguarded($D$, $b$, $tau s_(j)$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$, $a$)$,
+    ) $,
+    $ #nrule(
       name: [GuardedTyVar-Cons],
       $k < #kw("len")\(upsilon s\) quad #ptyguarded($D$, $b$, $upsilon s_(k)$, $a$)$,
       $#ptyguarded($D$, $b$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-Bottom],
+      $#ptyguarded($D$, $b$, $tau$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tbot($tau$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-IfThenElse-Then],
+      $#ptyguarded($D$, $b$, $tau_(0)$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tite($s$, $tau_(0)$, $tau_(1)$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-IfThenElse-Else],
+      $#ptyguarded($D$, $b$, $tau_(1)$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tite($s$, $tau_(0)$, $tau_(1)$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-FnPtr-Param],

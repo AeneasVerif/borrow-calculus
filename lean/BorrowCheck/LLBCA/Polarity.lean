@@ -447,7 +447,8 @@ attribute [docRule "FnPtr"] PureType.fnPtr
     parameters)*, `fig-llbca-tyguarded`, RC-15): the type variable `a` occurs in the declared
     type `τ` below a function-pointer type, directly or in a type argument that the declaration
     of an ADT places below one (`GuardedTyVar-Adt-Guarded`); `b` records that the position is
-    already below one. The type arguments of a constructor value are not read. The premise
+    already below one. Every position substituted by `Value.substDecl` is read (constructor type
+    arguments, bottoms and conditional types included). The premise
     `j < T_d.typeVars.length` of `GuardedTyVar-Adt-Guarded` is a Lean-only indexing artefact. -/
 @[rules "Type variables of a declared type below a function-pointer type", "GuardedTyVar",
   typst "ptyguarded" [true, true, true, true]]
@@ -534,11 +535,31 @@ inductive GuardedTyVar : BC.DeclCtx → Bool → BC.Value → String → Prop wh
       GuardedTyVar D false φ (T_d.typeVars[j]).name →
       GuardedTyVar D true τs[j] a →
       GuardedTyVar D b v a
+  | consArg : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {T : String} {n : Nat}
+      {τs υs : List BC.Value} {a : String} {j : Nat},
+      v = .cons T n τs υs →
+      (hj : j < τs.length) →
+      GuardedTyVar D b τs[j] a →
+      GuardedTyVar D b v a
   | cons : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {T : String} {n : Nat}
       {τs υs : List BC.Value} {a : String} {k : Nat},
       v = .cons T n τs υs →
       (hk : k < υs.length) →
       GuardedTyVar D b υs[k] a →
+      GuardedTyVar D b v a
+  | bot : ∀ {D : BC.DeclCtx} {b : Bool} {v τ : BC.Value} {a : String},
+      v = .bot τ →
+      GuardedTyVar D b τ a →
+      GuardedTyVar D b v a
+  | ifThenElseThen : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {s : BC.SymbolId}
+      {τ₀ τ₁ : BC.Value} {a : String},
+      v = .ifThenElse s τ₀ τ₁ →
+      GuardedTyVar D b τ₀ a →
+      GuardedTyVar D b v a
+  | ifThenElseElse : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {s : BC.SymbolId}
+      {τ₀ τ₁ : BC.Value} {a : String},
+      v = .ifThenElse s τ₀ τ₁ →
+      GuardedTyVar D b τ₁ a →
       GuardedTyVar D b v a
   | fnPtrParam : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {n : Nat}
       {C : List BC.LftVarConstraint} {τs : List BC.Value} {τ_o : BC.Value} {a : String} {k : Nat},
@@ -567,7 +588,11 @@ attribute [docRule "ReservedLoan-Current"] GuardedTyVar.resLoanCurrent
 attribute [docRule "ReservedLoan-Future"] GuardedTyVar.resLoanFuture
 attribute [docRule "Adt-Arg"] GuardedTyVar.adtArg
 attribute [docRule "Adt-Guarded"] GuardedTyVar.adtGuarded
+attribute [docRule "Cons-Arg"] GuardedTyVar.consArg
 attribute [docRule "Cons"] GuardedTyVar.cons
+attribute [docRule "Bottom"] GuardedTyVar.bot
+attribute [docRule "IfThenElse-Then"] GuardedTyVar.ifThenElseThen
+attribute [docRule "IfThenElse-Else"] GuardedTyVar.ifThenElseElse
 attribute [docRule "FnPtr-Param"] GuardedTyVar.fnPtrParam
 attribute [docRule "FnPtr-Out"] GuardedTyVar.fnPtrOut
 

@@ -5788,9 +5788,10 @@ $
   #ptyparamguarded($cal(D)$, $T_d$, $j$) ::= exists C in T_d.#kw("constructors"), phi in C.#kw("fields").
     thin #ptyguarded($cal(D)$, $#llfalse$, $phi$, $#dat($T_d$, "typeVars", $j$).#kw("name")$)
 $
-The type arguments of a constructor value are not read (they are only compared by
-$#jcompat($cal(D)$, $tau$, $tau'$)$), nor are the conditional types, the symbolic values and the
-bottoms, which a declared type does not contain below a type variable.
+Every position at which the instantiation of a declared type substitutes its type parameters
+is read, the type arguments of a constructor value and the contents of a bottom or of a
+conditional type included, so that below a function-pointer type every occurring type variable
+is guarded.
 
 #figure(
   grid(
@@ -5886,11 +5887,34 @@ bottoms, which a declared type does not contain below a type variable.
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
+      name: [GuardedTyVar-Cons-Arg],
+      $j < #ov($tau_j$).#kw("length")
+        quad #ptyguarded($cal(D)$, $b$, $tau_j$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tcons($Tau$, $n$, $#ov($tau_j$)$, $#ov($upsilon$)$)$, $a$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
       name: [GuardedTyVar-Cons],
       $k < #ov($upsilon_k$).#kw("length")
         quad #ptyguarded($cal(D)$, $b$, $upsilon_k$, $a$)$,
       $#ptyguarded($cal(D)$, $b$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$, $a$)$,
     ) $),
+    $ #nrule(
+      name: [GuardedTyVar-Bottom],
+      $#ptyguarded($cal(D)$, $b$, $tau$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tbot($tau$)$, $a$)$,
+    ) $,
+    [],
+    $ #nrule(
+      name: [GuardedTyVar-IfThenElse-Then],
+      $#ptyguarded($cal(D)$, $b$, $tau_0$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tite($s$, $tau_0$, $tau_1$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-IfThenElse-Else],
+      $#ptyguarded($cal(D)$, $b$, $tau_1$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tite($s$, $tau_0$, $tau_1$)$, $a$)$,
+    ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [GuardedTyVar-FnPtr-Param],
@@ -6282,7 +6306,14 @@ for a well-formed declaration context and a well-formed (closed) source type, as
 BC's forgettability, the mixed forgettability is transported backwards along the mixed
 subtyping at the same $G$ and $epsilon$: a type below a forgettable one is forgettable. These
 facts hold for the subtyping, the shared subtyping and the forgettability; they are proof
-obligations of the mechanization.
+obligations of the mechanization. (P-fields) For a well-formed declaration context and a
+well-formed source, two instantiations of an ADT related at $plus.minus Gamma_b$ have their
+instantiated fields related at $plus.minus Gamma_b$ (and the fields of a constructor value below
+an ADT type likewise): outside function-pointer types the fields are compared at the polarity
+of the comparison from the arguments, and every function-pointer type of a field, or argument
+of a nested ADT at a guarded position, mentions only guarded parameters, whose arguments are
+also related in $Gamma$ by #box[SubtypeMixed-Adt] (RC-15), so that BC's variance soundness and
+(P-mono) relate their instances.
 
 #[
   #show figure: set block(breakable: true)
