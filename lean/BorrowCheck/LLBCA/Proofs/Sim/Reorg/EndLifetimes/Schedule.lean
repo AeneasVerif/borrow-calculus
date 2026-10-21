@@ -2682,7 +2682,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
           have hlocal₁ := hinv.resBorrow_activation_loan_local hloan hdead hwLoan
           exact Env.activateReserved_wellFormed hinv.wellFormed hloan hborrow hdisj hlinks
             hwLoan hwBorrow hlocal₁.bindingsWf hlocal.bindingsWf
-            hdead hcurrent.pkill hfuture hseq hw hto hnosb
+            hdead hcurrent hfuture hseq hw hto hnosb
       · obtain ⟨Ω', cut, hwrite, hlocal, hto, houterWrite, hstep, hstrict, htarget⟩ :=
           hinv.resBorrow_cyclic_step hloan hinner hdead
         have hnosb' : Ω'.NoHardShrBorrow (Γ.killSet Alpha) :=
@@ -2828,10 +2828,10 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
           Env.returnReserved_cut_sharedLoanUnique hloan hwrite hinv.wellFormed
         have hreturnedShared : v_f.SharedLoanUnique :=
           hseqF.sharedLoanUnique (hseqP.sharedLoanUnique hcutShared)
-        have htypeF : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ v_p f_l := by
-          unfold HasTypeGhost HasTypeMixed
+        have htypeF : HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v_p f_l := by
+          unfold HasTypeGhostPol HasTypeMixed
           rw [htoP]
-          exact (SubtypeMixed.transRule hreturn hfuture).pkill
+          exact SubtypeMixed.transRule hreturn hfuture
         have hcutOrigin : ∀ {Q w} {a : ReturnObservation}, Read cut Q w → a.At w →
             ∃ R u, Read current R u ∧ a.At u := by
           intro Q w a hr ha

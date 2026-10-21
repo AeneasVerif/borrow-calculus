@@ -25,9 +25,10 @@ namespace BorrowCheck.LLBCA
 
 /-- The polarity `ε ::= ∘ | +Γ_b | ±Γ_b | −Γ_b` of the mixed judgements: `∘` is the reading of
     the whole function-pointer comparison in `kill(Γ, G)` (not written in the reference), `+Γ_b`
-    the reading of the pins of function pointers, `±Γ_b` the reading of the links between a
-    value given back and a future type, and `−Γ_b` the reading of the negative leaves, protected
-    in the protection context `Γ_b`. -/
+    the reading of the outputs of the function-pointer comparisons (`-FnPtr-Pos`), `±Γ_b` the
+    reading of the pins of function pointers (RC-19), of the links between a value given back
+    and a future type and of the views of values reached by a shared view (RC-18), and `−Γ_b`
+    the reading of the negative leaves, protected in the protection context `Γ_b`. -/
 inductive Polarity where
   /-- `∘` -/
   | circ

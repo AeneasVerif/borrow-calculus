@@ -71,8 +71,8 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
         hw₀⟩
   | shrLoan vis ℓ α v => exact h.2.weak hD
   | shrBorrow ℓ α₀ τ₀ α τ =>
-      exact ⟨h.2.1.toCompatRec hD h.2.2.1.toL, h.2.2.1, h.2.2.2⟩
-  | deadShrBorrow α τ₀ τ => exact ⟨h.2.1, h.2.2.1.toCompatRec hD h.2.2.2.toL, h.2.2.2⟩
+      exact ⟨h.2.1.pkill.toCompatRec hD h.2.2.1.toL, h.2.2.1, h.2.2.2⟩
+  | deadShrBorrow α τ₀ τ => exact ⟨h.2.1, h.2.2.1.pkill.toCompatRec hD h.2.2.2.toL, h.2.2.2⟩
   | resLoan =>
       obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := h
       exact ⟨hc.weak hD, hcp, hpf, hp, hf, strong_sequence_weak hD hs hf hts⟩

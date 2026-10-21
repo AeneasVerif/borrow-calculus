@@ -231,7 +231,7 @@ theorem EnvWrite.visible_currentRefine
     (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hspine : ∀ root, Ω.lookup π.pos = some root →
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
-    (hinitial : SharedSubtypeGhost D Δ Γ τ₀ τ')
+    (hinitial : SharedSubtypeGhostPol D Δ Γ (.pm Γ) τ₀ τ')
     (hcurrent : BC.SharedSubtype D Δ.toBC Γ τ' τ)
     (hlive : τ'.AllValidLifetimes Γ)
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
@@ -294,7 +294,7 @@ theorem EnvWrite.visible_current_constructor_refines
     (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hspine : ∀ root, Ω.lookup π.pos = some root →
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
-    (hprepared : SharedSubtypeGhost D Δ Γ τ₀ τ')
+    (hprepared : SharedSubtypeGhostPol D Δ Γ (.pm Γ) τ₀ τ')
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
@@ -333,7 +333,7 @@ theorem MatchPreparation.finish_visible_constructor
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
-      SharedSubtypeGhost D Δ Γ η τ')
+      SharedSubtypeGhostPol D Δ Γ (.pm Γ) η τ')
     (hchosen : ∀ η,
       ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧ selected.toBC = Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧ Ω_l.toBC = Ω_c := by

@@ -122,11 +122,11 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
         ∃ γ ∈ Α, BC.LftLe Γ α γ ∧ ¬ BC.LftDead Γ γ) ∧
       v.WellFormed D Δ Γ (if vis then insert α Α else Α) allowDead
   | .shrBorrow _ α₀ τ₀ α τ =>
-      BC.LftLe Γ α (some α₀) ∧ SharedSubtypeGhost D Δ Γ τ₀ τ ∧
+      BC.LftLe Γ α (some α₀) ∧ SharedSubtypeGhostPol D Δ Γ (.pm Γ) τ₀ τ ∧
       BC.Value.WellFormed D Δ.toBC τ₀ ∧ BC.Value.WellFormed D Δ.toBC τ
   | .deadShrBorrow α τ₀ τ =>
       BC.LftDead Γ α ∧ BC.Value.WellFormed D Δ.toBC τ ∧
-      SharedSubtypeGhost D Δ Γ τ₀ τ ∧ BC.Value.WellFormed D Δ.toBC τ₀
+      SharedSubtypeGhostPol D Δ Γ (.pm Γ) τ₀ τ ∧ BC.Value.WellFormed D Δ.toBC τ₀
   | .resBorrow res _ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
       BC.LftLe Γ (some α₀) (some α) ∧
       BC.LftLe Γ β (some β₀) ∧

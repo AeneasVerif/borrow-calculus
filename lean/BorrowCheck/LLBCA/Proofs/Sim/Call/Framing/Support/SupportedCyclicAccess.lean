@@ -62,6 +62,10 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
   refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
   apply SharedSubtypeMixed.mutLoanDeadLeft rfl rfl (.empty)
   rw [Env.alphaAt_append hborrow₁] at hreflect
-  simpa only [hentry, Value.alphaAt] using hreflect
+  simp only [hentry, Value.alphaAt] at hreflect ⊢
+  /- PN-TODO(RC-18-cyclicsnapshot): RC-18 reads the view of a cyclic mutable loan at `±Γ`, but
+     the snapshot reflection `hreflect` (`Value.cyclicSnapshot_constructor_reflection`) is a `∘`
+     comparison, its image `himage` being one; closing this needs the reflection at `±Γ`. -/
+  exact hreflect.atPol sorry
 
 end BorrowCheck.LLBCA.Call

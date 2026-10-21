@@ -576,7 +576,7 @@ theorem SharedSubtypeVT.pending_current
     ∃ view, view ∈ f :: ts ∧ BC.LftGe Γ (some a₀) (some a) ∧
       BC.LftLe Γ (some b₀) b ∧ BC.Compat D p promise ∧
       SharedSubtypeVT D Δ Γ v_c current ∧
-      SharedSubtypeGhost D Δ Γ view future := by
+      SharedSubtypeGhostPol D Δ Γ (.pm Γ) view future := by
   cases hs with
   | resLoan hv hα hβ hp hc hm hs =>
       cases hv
@@ -628,7 +628,10 @@ theorem SharedSubtypeVT.source_constructor_pullback_mixed
   obtain ⟨ζ, hc, hs, ht⟩ := hctor.pullback hD hG hw hicl hli hlb hbc
     (Value.sharedCore_allLive (hwf.allLive_of_envRead hr)) (hwf.accessCoherentGhost hacyc hr hσ)
     hbase (hold.toSharedCore hD hvw) (hnew.toSharedCore hD hvw)
-  exact ⟨ζ, hc, hσ.transGhost hD hvw hs, ht⟩
+  /- PN-TODO(RC-18-pullback): `transGhost` composes the shared core's views (read at `±Γ` under
+     RC-18) only with a `±Γ` comparison; the source-constructor pullback `hctor.pullback`
+     yields `hs` at `∘`. Closing this needs the pullback at `±Γ`. -/
+  exact ⟨ζ, hc, hσ.transGhost hD hvw (sorry : SharedSubtypeGhostPol D Δ Γ (.pm Γ) _ ζ), ht⟩
 
 /-- `SharedSubtypeVT.source_constructor_pullback_mixed` for a BC base comparison and bound. -/
 theorem SharedSubtypeVT.source_constructor_pullback

@@ -71,6 +71,10 @@ decreasing_by
   remove_invImage_assumptions
   exact Prod.Lex.right _ (by omega)
 
+/- PN-TODO(RC-18-sharedcore): every `X.atPol sorry` below stands for the `±Γ` version of a
+   comparison `X` of a shared core with a view (`hcurrent`, `hn`, `hmax`, `htyped`), which the shared-core toolkit (`toSharedCore`,
+   `box_source`, …) produces at `∘`, while RC-18 reads the views of the child at `±Γ`, so
+   `transGhost` needs it at `±Γ`. Closing these needs the shared-core decompositions at `±Γ`. -/
 private theorem source_constructor_reflection_exact
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
     {bases : SnapTable} {pre : Path} {v : Value} {η : BC.Value}
@@ -130,7 +134,8 @@ private theorem source_constructor_reflection_exact
         (by intros; simp) (by intros; simp)
       cases he
       have hcw : child.WellFormed D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ (Ω.alphaAt bases.ctx pre) true := hw
-      have hchild := (child.sharedCore_shared D Δ _ hcw).transGhost hwf.declsWf hcw hcurrent
+      have hchild := (child.sharedCore_shared D Δ _ hcw).transGhost hwf.declsWf hcw
+        (hcurrent.atPol sorry)
       have hread : Read (.box child) [PathElem.deref] child := .derefBox rfl rfl (.base rfl rfl)
       have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
         htable hchild hc
@@ -151,7 +156,7 @@ private theorem source_constructor_reflection_exact
           simp only [BC.Value.borrowCurrent] at he
           cases Option.some.inj he
           have hchild := (child.sharedCore_shared D Δ _ hw.2.2.2.1).transGhost
-            hwf.declsWf hw.2.2.2.1 hcurrent
+            hwf.declsWf hw.2.2.2.1 (hcurrent.atPol sorry)
           have hread : Read (.mutBorrow ℓ a₀ (some a) p₀ p child) [PathElem.deref] child :=
             .derefMutBorrow rfl rfl (.base rfl rfl)
           have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
@@ -232,7 +237,7 @@ private theorem source_constructor_reflection_exact
               obtain ⟨hα, hβ, hp, hcurrent, hf⟩ :=
                 hmax.live_reserved_current (α := some a₀) (β := some b₀) (β' := some β) hv.2.1 hbn
               have hchild := (child.sharedCore_shared D Δ _ hw.2.2.2.1).transGhost
-                hwf.declsWf hw.2.2.2.1 hcurrent
+                hwf.declsWf hw.2.2.2.1 (hcurrent.atPol sorry)
               have hread : Read (.resLoan true ℓ a₀ (some α) p child true b₀ β f ts) [PathElem.loan] child :=
                 .resLoan rfl rfl (.base rfl rfl)
               have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
@@ -312,7 +317,7 @@ private theorem source_constructor_reflection_exact
           simp only [Value.sharedCore] at hmax
           have hn := SharedSubtypeMixed.transRule hmax (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
           have hcw : child.WellFormed D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ (Ω.alphaAt bases.ctx pre) true := hw
-          have hchild := (child.sharedCore_shared D Δ _ hcw).transGhost hwf.declsWf hcw hn
+          have hchild := (child.sharedCore_shared D Δ _ hcw).transGhost hwf.declsWf hcw (hn.atPol sorry)
           have hread : Read (.fakeMutLoan none child) [PathElem.loan] child :=
             .fakeMutLoan rfl rfl (.base rfl rfl)
           have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
@@ -328,7 +333,7 @@ private theorem source_constructor_reflection_exact
       cases vis with
       | false =>
           simp only [Value.toBC] at hcf
-          have hchild := (child.sharedCore_shared D Δ _ hw.2).transGhost hwf.declsWf hw.2 hmax
+          have hchild := (child.sharedCore_shared D Δ _ hw.2).transGhost hwf.declsWf hw.2 (hmax.atPol sorry)
           have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
             htable hchild hcf
           rw [Env.alphaAt_append' hr] at hbound
@@ -338,7 +343,7 @@ private theorem source_constructor_reflection_exact
           simp only [Value.toBC] at hcf
           obtain ⟨new, rfl, hc⟩ := hcf.shrLoan_inv
           have hn := SharedSubtypeMixed.transRule hmax (.shrLoanLeft rfl rfl (.refl rfl))
-          have hchild := (child.sharedCore_shared D Δ _ hw.2).transGhost hwf.declsWf hw.2 hn
+          have hchild := (child.sharedCore_shared D Δ _ hw.2).transGhost hwf.declsWf hw.2 (hn.atPol sorry)
           have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
             htable hchild hc
           rw [Env.alphaAt_append' hr] at hbound
@@ -361,7 +366,7 @@ private theorem source_constructor_reflection_exact
               simp only [Value.sharedCore] at hmax
               have hn := SharedSubtypeMixed.transRule hmax
                 (.of_bc ((BC.InitialLoanPath.resLoan rfl .empty (.refl rfl)).toSharedRec htarget))
-              have hchild := (child.sharedCore_shared D Δ _ hw.2.2.1).transGhost hwf.declsWf hw.2.2.1 hn
+              have hchild := (child.sharedCore_shared D Δ _ hw.2.2.1).transGhost hwf.declsWf hw.2.2.1 (hn.atPol sorry)
               have hold : SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ child.toBC f :=
                 .transRule (hw.2.2.2.pkill.toSharedRec hwf.declsWf hw.2.2.1.toBC)
                   (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
@@ -391,9 +396,11 @@ private theorem source_constructor_reflection_exact
               exact ⟨hc, h⟩)).1 bases.ctx
             (toBC_allLive (hw.weak hwf.declsWf) hv (by simp only [Value.toBC]))
           have htyped := hw.2.2.pkill.toSharedRec hwf.declsWf hw.2.1.toBC
-          have hhold := (hw.2.1.shared_toBC hwf.declsWf).transGhost hwf.declsWf hw.2.1 htyped
+          have hhold := (hw.2.1.shared_toBC hwf.declsWf).transGhost hwf.declsWf hw.2.1
+            (hw.2.2.toSharedRecPol hwf.declsWf hw.2.1.toBC)
           simp only [Value.sharedCore] at hmax
-          have hchildRB := (child.sharedCore_shared D Δ _ hw.2.1).transGhost hwf.declsWf hw.2.1 hmax
+          have hchildRB := (child.sharedCore_shared D Δ _ hw.2.1).transGhost hwf.declsWf hw.2.1
+            (hmax.atPol sorry)
           have hlold : (BC.Value.mutBorrow (some β) f p).AllValidLifetimes bases.ctx :=
             (BC.Value.AllValidLifetimes.ofUnfoldStep
               ⟨BC.LftLiveOptV_free.mpr hv.2.1, hv.2.2.2.2, hv.2.2.2.1⟩)
@@ -427,7 +434,7 @@ private theorem source_constructor_reflection_exact
       have hcurrent : SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ (vs[i].sharedCore D) fields[i] := by
         simpa only [List.getElem_map] using hfields i hiκ
       have hchild := (vs[i].sharedCore_shared D Δ _ (Values.WellFormed.get hw i hiv)).transGhost
-        hwf.declsWf (Values.WellFormed.get hw i hiv) hcurrent
+        hwf.declsWf (Values.WellFormed.get hw i hiv) (hcurrent.atPol sorry)
       have hcfchild : BC.SourceConstructorRefines D bases.ctx vs[i].toBC fields[i] := by
         have hh := hc i (by simpa only [List.length_map] using hiv) hif
         simp only [List.getElem_map] at hh
@@ -462,7 +469,7 @@ private theorem source_constructor_reflection_exact
           have hcurrent : SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ (vs[i].sharedCore D) fields[i] := by
             simpa only [List.get_eq_getElem, List.getElem_map] using hfields.get (i := i) hiκ hif
           have hchild := (vs[i].sharedCore_shared D Δ _ (Values.WellFormed.get hw.2.1 i hiv)).transGhost
-            hwf.declsWf (Values.WellFormed.get hw.2.1 i hiv) hcurrent
+            hwf.declsWf (Values.WellFormed.get hw.2.1 i hiv) (hcurrent.atPol sorry)
           have hcfchild : BC.SourceConstructorRefines D bases.ctx vs[i].toBC fields[i] := by
             have hh := hc i (by simpa only [List.length_map] using hiv) hif
             simp only [List.getElem_map] at hh
@@ -508,7 +515,7 @@ private theorem source_constructor_reflection_exact
                 have hcurrent : SharedSubtypeGhost D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ (vs[i].sharedCore D) fields[i] := by
                   simpa only [List.get_eq_getElem, List.getElem_map] using hfields.get (i := i) hiκ hif
                 have hchild := (vs[i].sharedCore_shared D Δ _ (Values.WellFormed.get hvalues i hiv)).transGhost
-                  hwf.declsWf (Values.WellFormed.get hvalues i hiv) hcurrent
+                  hwf.declsWf (Values.WellFormed.get hvalues i hiv) (hcurrent.atPol sorry)
                 have hold := (htypes rfl i hiv hib).pkill.toSharedRec hwf.declsWf
                   (Values.WellFormed.get hvalues i hiv).toBC
                 have htov' := BC.Value.AllValidLifetimes_adt.mp htov

@@ -159,17 +159,17 @@ theorem SharedSubtypeVTP.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | shrBorrow hv ht hl hs =>
       subst hv; subst ht
       simp only [Value.toBC]
-      exact .shrBorrow rfl rfl (hw.1.symm.trans (hs.toCompatRec hD hw.2.1.toL))
+      exact .shrBorrow rfl rfl (hw.1.symm.trans (hs.pkill.toCompatRec hD hw.2.1.toL))
   | deadShrBorrow hv ht hl hs =>
       subst hv; subst ht
       simp only [Value.toBC]
-      exact .shrBorrow rfl rfl (hw.2.1.symm.trans (hs.toCompatRec hD hw.2.2.toL))
+      exact .shrBorrow rfl rfl (hw.2.1.symm.trans (hs.pkill.toCompatRec hD hw.2.2.toL))
   | mutLoan hv hl hm hs =>
       rename_i Γ v τ vis ℓ α₀ α β base view ts
       subst hv
       obtain ⟨ht, hc⟩ := weak_future hw.1 hw.2 hm
       have hc' := (BC.Compat.mutLoan rfl hc.symm).symm.trans
-        (hs.toCompatRec hD (BC.Value.WellFormedL.mutLoan_iff.mpr ht.toL))
+        (hs.pkill.toCompatRec hD (BC.Value.WellFormedL.mutLoan_iff.mpr ht.toL))
       cases vis with
       | false => simpa only [Value.toBC] using hc'
       | true =>
@@ -180,7 +180,7 @@ theorem SharedSubtypeVTP.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv
       obtain ⟨ht, hc⟩ := weak_future hw.1 hw.2 hm
       have hc' := (BC.Compat.mutLoan rfl hc.symm).symm.trans
-        (hs.toCompatRec hD (BC.Value.WellFormedL.mutLoan_iff.mpr ht.toL))
+        (hs.pkill.toCompatRec hD (BC.Value.WellFormedL.mutLoan_iff.mpr ht.toL))
       cases vis with
       | false => simpa only [Value.toBC] using hc'
       | true => simpa only [Value.toBC] using BC.Compat.mutLoan (α := α) rfl hc'
@@ -189,7 +189,7 @@ theorem SharedSubtypeVTP.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨ht, hc⟩ := weak_future hw.2.2.1 hw.2.2.2 hm
       simp only [Value.toBC]
       exact .mutLoan (α := some _) rfl ((BC.Compat.mutLoan rfl hc.symm).symm.trans
-        (hs.toCompatRec hD (BC.Value.WellFormedL.mutLoan_iff.mpr ht.toL)))
+        (hs.pkill.toCompatRec hD (BC.Value.WellFormedL.mutLoan_iff.mpr ht.toL)))
   | fakeMutLoan hv ht hl hs ih =>
       subst hv; subst ht
       simp only [Value.toBC]
@@ -276,12 +276,12 @@ theorem SharedSubtypeVTP.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       | false =>
           simp only [Value.toBC]
           exact (BC.Compat.mutBorrow rfl rfl hf hlatest).trans
-            ((BC.Compat.resBorrow rfl (.refl rfl)).symm.trans (hs.toCompatRec hD hwr))
+            ((BC.Compat.resBorrow rfl (.refl rfl)).symm.trans (hs.pkill.toCompatRec hD hwr))
       | true =>
           simp only [Value.toBC]
           exact (BC.Compat.resBorrow (α := some _) rfl
             (.mutBorrow rfl rfl hf hlatest)).trans
-            ((BC.Compat.resBorrow rfl (.refl rfl)).symm.trans (hs.toCompatRec hD hwr))
+            ((BC.Compat.resBorrow rfl (.refl rfl)).symm.trans (hs.pkill.toCompatRec hD hwr))
   | cyclicResBorrow hv ht hge hm hc hs =>
       subst hv; subst ht
       obtain ⟨hfp, hwf, hfpin, hwfpin, hp, hts⟩ := hw
@@ -290,7 +290,7 @@ theorem SharedSubtypeVTP.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hf := hfpin.trans
         (hc.toCompatRec hD ((hc.wellFormedL_iff hD hcc).mpr hwfpin.toL) hcc).symm
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl hf (hlatest.trans (hs.toCompatRec hD hview.toL))
+      exact .mutBorrow rfl rfl hf (hlatest.trans (hs.pkill.toCompatRec hD hview.toL))
   | activatedResBorrow hv ht hs ih =>
       subst hv; subst ht
       simp only [Value.toBC]
@@ -319,7 +319,7 @@ theorem SharedSubtypeVTP.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
         ⟨hpc', hpc'.trans hcf', (hp.wellFormedL_iff hD).mp hwp.toL,
           (hcur.wellFormedL_iff hD).mp hwc.toBC, hwview.toL⟩
       have htarget := (BC.Compat.resLoan rfl hpc' hcf' hcur.symm).symm.trans
-        (hsub.toCompatRec hD hwr)
+        (hsub.pkill.toCompatRec hD hwr)
       cases res with
       | false =>
           cases vis with
@@ -335,7 +335,7 @@ theorem SharedSubtypeVTP.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv
       obtain ⟨ht, hc⟩ := weak_future hw.2.1 hw.2.2 hm
       have hc' := (BC.Compat.mutLoan rfl hc.symm).symm.trans
-        (hs.toCompatRec hD (BC.Value.WellFormedL.mutLoan_iff.mpr ht.toL))
+        (hs.pkill.toCompatRec hD (BC.Value.WellFormedL.mutLoan_iff.mpr ht.toL))
       cases vis with
       | false => simpa only [Value.toBC] using hc'
       | true =>
@@ -457,12 +457,12 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.L
       subst hv; subst hv'
       rename_i _ _ _ _ _ _ τ'
       have hτ : BC.Value.WellFormed D Δ.toBC τ' := by
-        have hcτ := hs.toCompatRec hD hw.2.1.toL
+        have hcτ := hs.pkill.toCompatRec hD hw.2.1.toL
         exact BC.Value.WellFormed.iff_closed_L.mpr
           ⟨(BC.Compat.closed_iff hD hcτ).mp hw.2.1.closed, (hcτ.wellFormedL_iff hD).mp hw.2.1.toL⟩
       refine ⟨⟨.refl rfl, hτ, hτ⟩, ?_⟩
       simp only [Value.toBC]
-      exact .shrBorrow rfl rfl (hw.1.symm.trans (hs.toCompatRec hD hw.2.1.toL))
+      exact .shrBorrow rfl rfl (hw.1.symm.trans (hs.pkill.toCompatRec hD hw.2.1.toL))
   | @tuple v v' vs vs' hv hv' hlen hc ih =>
       subst hv; subst hv'
       simp only [Value.WeakWellFormed] at hw

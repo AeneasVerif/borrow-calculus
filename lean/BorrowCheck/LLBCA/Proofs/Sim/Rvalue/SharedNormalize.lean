@@ -190,9 +190,9 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1
       rw [← htarget] at hs
-      exact (hs.resLoan_future_not_liveShrBorrow hnotDead hβlive).elim
+      exact (hs.pkill.resLoan_future_not_liveShrBorrow hnotDead hβlive).elim
   | resBorrow hv ha hb hm hf hs =>
-      have he := hs.toShape
+      have he := hs.pkill.toShape
       rw [← htarget] at he
       simp only [BC.Value.shape] at he
       cases he
@@ -201,7 +201,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd hb).not_live hal.1
       rw [← htarget] at hs
-      exact (hs.usableMutLoan_not_liveShrBorrow hnotDead hβlive).elim
+      exact (hs.pkill.usableMutLoan_not_liveShrBorrow hnotDead hβlive).elim
   | cyclicResBorrow hv ht hb hm hf hc | activatedResLoan hv ht hd hp hc hl ih
   | activatedResBorrow hv ht hb ih =>
       have he := htarget.trans ht
@@ -228,7 +228,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
         SharedSubtypeVTP.transGhost hwf.declsWf hwf_a
           hrel_a hinner
       exact ⟨ℓ, α₀, τ₀, α, τ_b, π, ρ_b, π_l,
-        vis, γ, v_l, hpl, hinner, hge, hread_b, hEl,
+        vis, γ, v_l, hpl, hinner.pkill, hge, hread_b, hEl,
         BC.LftLe.trans hge hα₀γ, hrel_a'⟩
   | botEnter hv hinner ih =>
       subst hv
@@ -262,13 +262,13 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ := not_dead_of_live_le hal.1 hle
       rw [← htarget] at hshared
-      exact (hshared.usableMutLoan_not_liveShrBorrow
+      exact (hshared.pkill.usableMutLoan_not_liveShrBorrow
         hnotDead hβlive).elim
   | virtualMutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ := not_dead_of_live_le hal.1 hle
       rw [← htarget] at hshared
-      exact (hshared.usableMutLoan_not_liveShrBorrow
+      exact (hshared.pkill.usableMutLoan_not_liveShrBorrow
         hnotDead hβlive).elim
   | @cyclicMutLoan _ _ _ vis ℓ Α_c α β_v τ_f τ_view τ_seq hv hmem hshared =>
       /- Five of the six `BC.SharedSubtype` shapes that can present a cyclic
@@ -306,8 +306,8 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
         have halC := hwf.allLive_read hreadC
         obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
         have hviewC :=
-          HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.2.1.toL hcmlWf.2.2.1 hmem hty.pkill
-        have hrelC := SharedSubtypeVTP.transGhost hwf.declsWf hwfC hviewC hsub
+          HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.2.1.toL hcmlWf.2.2.1 hmem hty
+        have hrelC := SharedSubtypeVTP.transGhost hwf.declsWf hwfC hviewC (by subst hΓb; exact hsub)
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
           hread_l.loanSet_subset

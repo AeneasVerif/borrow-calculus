@@ -215,24 +215,28 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           (ViewExt.mem hx (List.mem_cons_of_mem _ (List.getElem_mem hi'))) hf
           (.transRule ?_ hs)
         refine .resBorrow rfl rfl (.refl rfl) (.refl rfl) ?_ (.refl rfl)
-        exact SharedSubtypeMixed.mono (hviews.get hi' hi) hΓ hK
+        -- PN-TODO(RC-18-cyclicrepr) (see the cyclic reserved borrow case below).
+        sorry
   | cyclicResLoan hv hb hm hs =>
       rw [hv] at hrel
       obtain ⟨c, ts', rfl, hx, hr⟩ := hrel.invert
       exact .cyclicResLoan rfl hb (ViewExt.mem hx hm) hs
   | cyclicResBorrow hv ht hb hm hf hc =>
       rw [hv] at hrel hsrc
-      obtain ⟨p', ts', rfl, hbase, σs, hviews, hx⟩ := hrel.invert
-      have hp := hbase.toSharedRec hD hw.2.2.2.2.2.2.1.toL
+      obtain ⟨p', ts', rfl, -, σs, hviews, hx⟩ := hrel.invert
+      /- PN-TODO(RC-18-cyclicrepr): `CyclicRepr` relates the old and new snapshots of a cyclic
+         reserved borrow (and the futures of a cyclic mutable loan, below) at `∘` in `Γ_s`
+         (`hrel.invert`), while RC-18 reads the view premises of `SharedSubtype-*` at `±Γ_b` in
+         `Γ`. Missing: `CyclicRepr`'s view comparisons read at `±Γ_s` (its producers build them
+         from typings, which are read at `±`) and a move of their protection context from `Γ_s`
+         to `Γ_b` (`ProtT`, as for the pins); reports/pA4-log.md, RC-18 open items. -/
       rcases List.mem_cons.mp hm with he | hm
       · subst he
-        exact .cyclicResBorrow rfl ht hb List.mem_cons_self hf
-          (.transRule (SharedSubtypeMixed.mono hp hΓ hK) hc)
+        exact .cyclicResBorrow rfl ht hb List.mem_cons_self hf (.transRule sorry hc)
       · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
         have hi' : i < σs.length := by rw [hviews.length_eq]; exact hi
         exact .cyclicResBorrow rfl ht hb
-          (ViewExt.mem hx (List.mem_cons_of_mem _ (List.getElem_mem hi'))) hf
-          (.transRule (SharedSubtypeMixed.mono (hviews.get hi' hi) hΓ hK) hc)
+          (ViewExt.mem hx (List.mem_cons_of_mem _ (List.getElem_mem hi'))) hf (.transRule sorry hc)
   | activatedResLoan hv ht hd hp hc hl ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, f', rfl, hf, hr⟩ := hrel.invert
@@ -300,11 +304,9 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .virtualMutLoan rfl hge (ViewExt.mem hx hmem) hs
   | @cyclicMutLoan Γ v τ vis ℓ Α_c α β τ_f τ_view τs hv hmem hs =>
       rw [hv] at hrel
-      obtain ⟨σ_f, σs, rfl, hbase, σs₀, hseq, xs, rfl, -⟩ := hrel.invert
-      have hseq' : List.Forall₂ (SharedSubtypeGhost D Δ Γ) σs₀ τs := by
-        exact hseq.imp (fun _ _ h => SharedSubtypeMixed.mono h hΓ hK)
-      exact cyclic_future_observation (τs' := σs₀) (xs := xs)
-        (SharedSubtypeMixed.mono hbase hΓ hK) hseq' hmem hs
+      obtain ⟨σ_f, σs, rfl, -, σs₀, -, xs, rfl, -⟩ := hrel.invert
+      -- PN-TODO(RC-18-cyclicrepr) (see the cyclic reserved borrow case above).
+      exact cyclic_future_observation (τs' := σs₀) (xs := xs) sorry sorry hmem hs
   | fakeMutLoan hv hσ hle hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨c, rfl, hr⟩ := hrel.invert

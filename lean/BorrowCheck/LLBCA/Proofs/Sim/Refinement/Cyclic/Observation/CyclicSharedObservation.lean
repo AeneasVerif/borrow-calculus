@@ -33,7 +33,7 @@ private theorem SharedSubtypeVT.adt_transparent
   | virtualMutLoan hv hle hmem hs =>
       subst hv
       have hn : ¬ BC.LftDead Γ _ := not_dead_of_live_le hal.1 hle
-      exact (hn hs.mutLoan_adt_inv.1).elim
+      exact (hn hs.pkill.mutLoan_adt_inv.1).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | fakeMutLoan
   | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight | fnPtr =>
@@ -49,7 +49,7 @@ private theorem SharedSubtypeVT.cml_adt_future
     {αs : List (Option BC.LftVar)} {τs' : List BC.Value}
     (h : SharedSubtypeVT D Δ Γ (.cyclicMutLoan vis ℓ Α_c α τ_f τs) (.adt T αs τs')) :
     ∃ τ_view, τ_view ∈ τ_f :: τs ∧
-      SharedSubtypeGhost D Δ Γ τ_view (.adt T αs τs') := by
+      SharedSubtypeGhostPol D Δ Γ (.pm Γ) τ_view (.adt T αs τs') := by
   cases h with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | cyclicMutLoan hv hm hs =>
@@ -77,7 +77,7 @@ private theorem SharedSubtypeVT.resLoan_not_adt
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | resLoan hv ha hb hp hc hm hs =>
       cases hv
-      exact SharedReservedRoot.resLoan (fun hd => (BC.LftDead.leDead hd hb).not_live hl) hs
+      exact SharedReservedRoot.resLoan (fun hd => (BC.LftDead.leDead hd hb).not_live hl) hs.pkill
   | var | lit | tuple | box | mutBorrow | deadMutBorrow | shrBorrow
   | deadShrBorrow | mutLoan | cyclicMutBorrow | cyclicMutLoan
   | virtualMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
@@ -209,9 +209,9 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       have hsource := SharedSubtypeMixed.transRule hbase hview
       subst P
       subst out
-      obtain ⟨tables, w, ht, hw, hobs, href, hi, hbc⟩ :=
+      obtain ⟨tables, w, ht, hw, -, href, hi, hbc⟩ :=
         hp.snapshot_constructor hinv hchild
-          (List.mem_append_right _ (by simp)) hT hsource
+          (List.mem_append_right _ (by simp)) hT hsource.pkill.pkill
       have hwf : Env.WellFormed D Δ Γ (Ω.cyclicSnapshots tables) := by
         simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive.toWellFormed
       obtain ⟨bases, htable⟩ := hwf.snapshot_table
@@ -226,7 +226,12 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       refine .cyclicMutLoan (β := none) rfl (List.mem_cons_self) ?_
       apply SharedSubtypeMixed.mutLoanDeadLeft (α := none) rfl rfl (.empty)
       rw [hentry, hc]
-      exact hobs
+      /- PN-TODO(RC-18-cyclicsnapshot): the snapshot observation `hobs`
+         (`PlaceEval.snapshot_constructor`, built from `Value.cyclicSnapshot_constructor` and
+         `toBC_sharedSubtype`) is read at `∘`; the view premise of the new cyclic mutable loan is
+         read at `±Γ` (RC-18). Missing: the snapshot construction at `±Γ` (its source, the
+         payload view `cml_payload_view`, is already at `±Γ`); reports/pA4-log.md. -/
+      exact sorry
 
 /-- Finite shared-view constructor preparation, including live-current cyclic
     loans. Only the retained-payload recursive call uses a BC-image premise;

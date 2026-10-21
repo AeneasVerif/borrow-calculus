@@ -1167,6 +1167,60 @@ theorem TypeDecl.fieldTypes_subtypeMixedPol {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
     (hcons.2.1 _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk))).out_cov
 
 
+/-- **The declared-field-type transport for the mixed shared subtyping at `ε ∉ {∘, +}`**
+    (RC-18, the shared analogue of `TypeDecl.fieldTypes_subtypeMixedPol`): the instantiated
+    fields of two instantiations whose lifetime arguments are related in `Γ`, whose type
+    arguments are related at `ε` and whose guarded type arguments are also related by BC in `Γ`
+    are related at `ε`. -/
+theorem TypeDecl.fieldTypes_sharedSubtypeMixedPol {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
+    {G : Finset Lifetime} {Γ : LLBCA.LftCtx} {ε : LLBCA.Polarity}
+    (hεpos : ∀ Γ_b, ε ≠ .pos Γ_b) {T_d : TypeDecl} (hcons : T_d.Consistent)
+    (hvar : T_d.WfVarianceCond D) (hctors : T_d.WellFormedCtors D)
+    {n : Nat} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (hok : SubstWfOk D T_d Δ.toBC τs τs')
+    (hlenα : αs.length = αs'.length)
+    (hα : ∀ i (hi : i < αs.length), LftComp Γ.toLftCtx (T_d.lftVariance i) αs[i] αs'[i])
+    (hlenτ : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length),
+      SharedSubtypeMixedV D Δ Γ G ε (T_d.tyVarVariance j) τs[j] τs'[j])
+    (hbc : ∀ j (hj : j < τs.length), Guarded D T_d j →
+      SubtypeV D Δ.toBC Γ.toLftCtx (T_d.tyVarVariance j) τs[j] τs'[j]) :
+    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
+      SharedSubtypeMixed D Δ Γ G ε (T_d.fieldTypes n αs τs)[k]
+        ((T_d.fieldTypes n αs' τs')[k]'(by
+          simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
+  have hnd := hcons.2.2.2.2.1
+  intro k hk
+  simp only [TypeDecl.fieldTypes, List.length_map] at hk
+  simp only [TypeDecl.fieldTypes, List.getElem_map]
+  have hn : n < T_d.constructors.length := by
+    by_contra hn
+    have hempty : T_d.ctor n = ⟨[]⟩ := by
+      simp only [TypeDecl.ctor,
+        List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega),
+        Option.getD_none]
+    rw [hempty] at hk
+    simp at hk
+  have hwf : WfVariance D false .covariant T_d ((T_d.ctor n).fields[k]'hk) :=
+    hvar _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk)
+  have hwff : ((T_d.ctor n).fields[k]'hk).WellFormed D T_d.boundTyVarCtx :=
+    hctors _ (TypeDecl.ctor_mem hn) k hk
+  have hctx : GuardCtx D T_d ((T_d.ctor n).fields[k]'hk) := fun a h j hj hname =>
+    ⟨T_d.ctor n, TypeDecl.ctor_mem hn, _, List.getElem_mem hk, hj, by rw [hname]; exact h⟩
+  have hgd : VarGuardHyp D Δ.toBC Γ.toLftCtx T_d τs τs' := fun j hj hg =>
+    TypeDecl.tyArg_bridgeRel hnd hlenτ
+      (fun j v x y => Guarded D T_d j → SubtypeV D Δ.toBC Γ.toLftCtx v x y)
+      (fun _ _ _ _ => SubtypeV.of_both (.refl rfl) (.refl rfl))
+      (fun j hj hg => hbc j hj hg) j hj hg
+  have hshr : VarSharedHypMixedPol D Δ Γ G ε T_d τs τs' :=
+    TypeDecl.tyArg_bridgeRel hnd hlenτ (fun _ v x y => SharedSubtypeMixedV D Δ Γ G ε v x y)
+      (fun _ _ _ => SharedSubtypeMixedV.refl_self) hτ
+  exact (WfVariance.substDeclSharedPol_nodes hεpos hnd _ _ (Nat.lt_succ_self _) hwf hctx
+    hok.shape (TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hα) ⟨hshr, hgd⟩ hok hwff
+    (Value.WellFormed.arityOk hwff)
+    (hcons.2.1 _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk))).out_cov
+
+
 end BorrowCheck.BC
 
 

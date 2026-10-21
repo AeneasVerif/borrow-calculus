@@ -139,15 +139,15 @@ private theorem no_live_reserved_empty_future
   cases hs with
   | resLoan he ha hb hp hc hm hs =>
       subst v
-      have hview := (hs.wellFormedL_iff hwf.declsWf ((hs.closed_iff hwf.declsWf).mpr htc)).mpr ht
-      rcases hs.resLoan_initial_casesRec hview hα with ⟨hd, hrest⟩ | ⟨hd, hrest⟩
+      have hview := (hs.pkill.wellFormedL_iff hwf.declsWf ((hs.pkill.closed_iff hwf.declsWf).mpr htc)).mpr ht
+      rcases hs.pkill.resLoan_initial_casesRec hview hα with ⟨hd, hrest⟩ | ⟨hd, hrest⟩
       · exact (hd.leDead hb).not_live hv.2.2.1
       · exact (hd.leDead hb).not_live hv.2.2.1
   | mutLoan he hl hm hs | virtualMutLoan he hl hm hs | cyclicResLoan he hl hm hs =>
       subst v
-      exact ((hs.live_reserved_mutLoan_dead (b := none) hα).leDead hl).not_live hv.1
+      exact ((hs.pkill.live_reserved_mutLoan_dead (b := none) hα).leDead hl).not_live hv.1
   | resBorrow he ha hb hm hf hs =>
-      exact hs.resBorrow_not_live_resLoan (b := none) hα
+      exact hs.pkill.resBorrow_not_live_resLoan (b := none) hα
   | activatedResLoan he htarget hd hp hc hi =>
       injection htarget with hα'
       rw [BC.LftVar.some_free_eq_monadLift] at hα'
@@ -193,11 +193,11 @@ private theorem no_live_reserved_empty_future
       obtain ⟨π_b, b, promise₀, promise, current₀, current, child, hborrow, htyped⟩ := hwf.cmlToCmb hr
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := Env.wellFormed_read_at hwf.bindingsWf hread
-      have hbaseView := (hw.2.2.1.mem_subtype hm).toSharedRec hwf.declsWf hw.2.2.2.1.toL
-      have htarget : SharedSubtypeGhost D Δ Γ view (.resLoan (some α) p c none f) :=
+      have hbaseView := (hw.2.2.1.mem_subtypePm hm).toSharedRecPol hwf.declsWf hw.2.2.2.1.toL
+      have htarget : SharedSubtypeGhostPol D Δ Γ (.pm Γ) view (.resLoan (some α) p c none f) :=
         .transRule (.mutLoanRight rfl rfl (.refl rfl)) hs
       have hchildTarget := SharedSubtypeMixed.transRule
-        (htyped.pkill.toSharedRec hwf.declsWf hchild.toBC) (.transRule hbaseView htarget)
+        (htyped.toSharedRecPol hwf.declsWf hchild.toBC) (.transRule hbaseView htarget)
       have hview := SharedSubtypeVTP.transGhost hwf.declsWf hchild
         (hchild.shared_toBC hwf.declsWf) hchildTarget
       have hid : (Value.cyclicMutLoan vis ℓ Α_c a future suffix).toMutOrCyclicLoan = some ℓ := rfl
@@ -338,10 +338,10 @@ private theorem coherent_live_setM {Γ : BC.LftCtx} {vs : List BC.Value} {v : BC
           exact (BC.Values.AllValidLifetimes.ofUnfoldStep ⟨h.unfoldStep.1, ih h.unfoldStep.2 i⟩)
 
 private theorem coherent_shared_setM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {G : Finset BC.Lifetime} {vs : List BC.Value} {i : Nat} {v : BC.Value}
-    (hi : i < vs.length) (h : SharedSubtypeMixed D Δ Γ G .circ vs[i] v) :
+    {G : Finset BC.Lifetime} {ε : Polarity} {vs : List BC.Value} {i : Nat} {v : BC.Value}
+    (hi : i < vs.length) (h : SharedSubtypeMixed D Δ Γ G ε vs[i] v) :
     ∀ j (hj : j < vs.length),
-      SharedSubtypeMixed D Δ Γ G .circ vs[j] ((vs.set i v)[j]'(by simpa using hj)) := by
+      SharedSubtypeMixed D Δ Γ G ε vs[j] ((vs.set i v)[j]'(by simpa using hj)) := by
   intro j hj
   by_cases he : j = i
   · subst j
@@ -380,9 +380,15 @@ theorem Env.WellFormedAndLive.accessCoherentGhost
     {ρ : Path} {v : Value} {source : BC.Value}
     (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ Γ v source) :
     AccessCoherentMixed D Δ Γ Γ.ghosts source := by
-  intro σ P Pi α p c f hl hview ha hα
+  intro σ P Pi α p c f hl _hview ha hα
   have hv := Env.wellFormed_read_at hwf.bindingsWf hr
-  have hs' := hs.transGhost hwf.declsWf hv hview
+  /- PN-TODO(RC-18-coherence): RC-18 reads the shared views stored in `v` at `±Γ`, so
+     `transGhost` composes `hs` only with a `±Γ` view of `source`, while the coherence is stated
+     (and consumed, by the `∘` constructor pullbacks) for every `∘` view `hview`. Closing this
+     needs either the consumers at `±Γ` (the polarity-generic constructor pullback, see
+     PN-TODO(RC-18-pullback)) or the fact that a `∘` view reaching a reserved loan by an access
+     can be re-derived at `±Γ` (accesses do not enter function-pointer types). -/
+  have hs' := hs.transGhost hwf.declsWf hv (sorry : SharedSubtypeGhostPol D Δ Γ (.pm Γ) source σ)
   obtain ⟨out, π, hp, ht, hout⟩ := placeEval_shared_subtype hwf hacyc ha (.immut rfl rfl)
     v hs' P rfl σ rfl ρ ρ (hwf.allLive_of_envRead hr) hl hr
   obtain ⟨π', hr'⟩ := hp.envRead_output hr

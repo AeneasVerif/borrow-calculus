@@ -202,7 +202,7 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       borrowUnique := Env.resolveReserved_borrowUnique hinv.wellFormed.borrowUnique
         hloan hborrow hdisj hwLoan hwBorrow hlinks
       sbToSl := Env.resolveReserved_sbToSl hinv.wellFormed
-        hloan hborrow hdisj hwLoan hwBorrow hto hlinks hcurrent.pkill hsequence
+        hloan hborrow hdisj hwLoan hwBorrow hto hlinks hcurrent hsequence
         hlocal.bindingsWf hnosb }
   have hpairs : Env.CyclicPairsSameFrame Ω₂ := by
     have hsame := hinv.cyclicPairsSameFrame.2 hloan hborrow

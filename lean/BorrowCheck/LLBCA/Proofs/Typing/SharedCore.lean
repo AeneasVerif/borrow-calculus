@@ -102,11 +102,11 @@ private theorem Value.sharedCore_toBC_gen
         (c.sharedCore_toBC_gen hD (by simpa [Value.NoFnPtr] using hn) hw.2.2.2.1)
   | shrBorrow ℓ a₀ initial α current =>
       simp only [Value.sharedCore, Value.toBC]
-      exact .shrBorrow rfl rfl hw.1 hw.2.1
+      exact .shrBorrow rfl rfl hw.1 hw.2.1.pkill
   | deadMutBorrow => exact absurd hn (by simp [Value.NoFnPtr])
   | deadShrBorrow α τ₀ τ =>
       simp only [Value.sharedCore, Value.toBC]
-      exact .shrBorrow rfl rfl (BC.LftLe.refl rfl) hw.2.2.1
+      exact .shrBorrow rfl rfl (BC.LftLe.refl rfl) hw.2.2.1.pkill
   | mutLoan vis ℓ a₀ a f ts =>
       have hf := ((hw.2.2.1.mem_subtype (latestFuture_mem f ts)).toSharedRec hD
         hw.2.2.2.1.toL)
@@ -826,12 +826,12 @@ private theorem SharedSubtypeVTP.toSharedCore_le_gen
   | shrBorrow hv ht hα hs =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      exact .shrBorrow rfl rfl hα hs
+      exact .shrBorrow rfl rfl hα hs.pkill
   | deadMutBorrow hv => subst hv; exact absurd hnf (by simp [Value.NoFnPtr])
   | deadShrBorrow hv ht hα hs =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      exact .shrBorrow rfl rfl hα hs
+      exact .shrBorrow rfl rfl hα hs.pkill
   | virtualMutLoanSkip hv hs ih =>
       subst hv
       simp only [Value.sharedCore]
@@ -885,36 +885,36 @@ private theorem SharedSubtypeVTP.toSharedCore_le_gen
       subst hv
       simp only [Value.sharedCore]
       have hf := (hw.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.1.toL
-      exact .transRule (.mutLoan rfl rfl hα (hf.mono hΓ hg)) hs
+      exact .transRule (.mutLoan rfl rfl hα (hf.mono hΓ hg)) hs.pkill
   | cyclicMutLoan hv hm hs =>
       subst hv
       simp only [Value.sharedCore]
       have hf := (hw.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.1.toL
       exact .transRule (.mutLoanRight rfl rfl
         (hf.mono (hΓ.trans (BC.Ctx.Le.kill_self _ _))
-          (hg.trans ((BC.Ctx.Le.kill_self _ _).killSet _)))) hs
+          (hg.trans ((BC.Ctx.Le.kill_self _ _).killSet _)))) hs.pkill
   | cyclicResLoan hv hβ hm hs =>
       subst hv
       simp only [Value.sharedCore]
       have hf := (hw.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.1.toL
-      exact .transRule (.mutLoan rfl rfl hβ (hf.mono hΓ hg)) hs
+      exact .transRule (.mutLoan rfl rfl hβ (hf.mono hΓ hg)) hs.pkill
   | resLoan hv hα hβ hp hc hm hs ih =>
       subst hv
       simp only [Value.sharedCore]
       have hf := (hw.2.2.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.2.2.2.1.toL
       exact .transRule (.resLoan rfl rfl hα hβ hp (ih hw.2.2.2.1 (by simpa [Value.NoFnPtr] using hnf) hΓ hg)
-        (hf.mono hΓ hg)) hs
+        (hf.mono hΓ hg)) hs.pkill
   | resBorrow hv hα hβ hm hf hs =>
       subst hv
       simp only [Value.sharedCore]
       have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.1.toL
-      exact .transRule (.resBorrow rfl rfl hα hβ (hp.mono hΓ hg) hf) hs
+      exact .transRule (.resBorrow rfl rfl hα hβ (hp.mono hΓ hg) hf) hs.pkill
   | cyclicResBorrow hv ht hβ hm hf hs =>
       subst hv; subst ht
       simp only [Value.sharedCore]
       have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.1.toL
       exact .mutBorrow rfl rfl hβ hf
-        (.transRule (hp.mono hΓ hg) hs)
+        (.transRule (hp.mono hΓ hg) hs.pkill)
   | virtualMutLoan hv hα hm hs =>
       subst hv
       simp only [Value.sharedCore]
@@ -929,7 +929,7 @@ private theorem SharedSubtypeVTP.toSharedCore_le_gen
               ((LftCtx.killGhosts_kill_equiv_le _ _).trans
                 ((hg.killSet_kill_both _).trans ((BC.Ctx.Le.kill_le hα).killSet _))))
             (hfuture.mono (hΓ.trans (BC.Ctx.Le.kill_self _ _))
-              (hg.trans ((BC.Ctx.Le.kill_self _ _).killSet _)))))) hs
+              (hg.trans ((BC.Ctx.Le.kill_self _ _).killSet _)))))) hs.pkill
   | fakeMutLoan hv ht hα hs ih =>
       subst hv; subst ht
       simp only [Value.sharedCore]
@@ -1050,7 +1050,7 @@ private theorem SharedSubtypeVTP.toSharedCore_core_gen
   | shrBorrow hv ht hα hs =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      exact ⟨_, rfl, .shrBorrow rfl rfl hα hs⟩
+      exact ⟨_, rfl, .shrBorrow rfl rfl hα hs.pkill⟩
   | deadMutBorrow hv ht hα hp hs =>
       subst hv; subst ht
       obtain ⟨τ_m, he, -, -, hshr⟩ := hs
@@ -1060,7 +1060,7 @@ private theorem SharedSubtypeVTP.toSharedCore_core_gen
   | deadShrBorrow hv ht hα hs =>
       subst hv; subst ht
       simp only [Value.sharedCore]
-      exact ⟨_, rfl, .shrBorrow rfl rfl hα hs⟩
+      exact ⟨_, rfl, .shrBorrow rfl rfl hα hs.pkill⟩
   | virtualMutLoanSkip hv hs ih =>
       subst hv
       simp only [Value.sharedCore]
@@ -1119,37 +1119,37 @@ private theorem SharedSubtypeVTP.toSharedCore_core_gen
       subst hv
       simp only [Value.sharedCore]
       have hf := (hw.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.1.toL
-      exact ⟨_, rfl, .transRule (.mutLoan rfl rfl hα (hf.mono hΓ hg)) hs⟩
+      exact ⟨_, rfl, .transRule (.mutLoan rfl rfl hα (hf.mono hΓ hg)) hs.pkill⟩
   | cyclicMutLoan hv hm hs =>
       subst hv
       simp only [Value.sharedCore]
       have hf := (hw.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.1.toL
       exact ⟨_, rfl, .transRule (.mutLoanRight rfl rfl
         (hf.mono (hΓ.trans (BC.Ctx.Le.kill_self _ _))
-          (hg.trans ((BC.Ctx.Le.kill_self _ _).killSet _)))) hs⟩
+          (hg.trans ((BC.Ctx.Le.kill_self _ _).killSet _)))) hs.pkill⟩
   | cyclicResLoan hv hβ hm hs =>
       subst hv
       simp only [Value.sharedCore]
       have hf := (hw.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.1.toL
-      exact ⟨_, rfl, .transRule (.mutLoan rfl rfl hβ (hf.mono hΓ hg)) hs⟩
+      exact ⟨_, rfl, .transRule (.mutLoan rfl rfl hβ (hf.mono hΓ hg)) hs.pkill⟩
   | resLoan hv hα hβ hp hc hm hs ih =>
       subst hv
       obtain ⟨m, hm', hi⟩ := ih hw.2.2.2.1 hΓ hg
       simp only [Value.sharedCore]
       have hf := (hw.2.2.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.2.2.2.1.toL
-      refine ⟨_, ?_, .transRule (.resLoan rfl rfl hα hβ hp hi (hf.mono hΓ hg)) hs⟩
+      refine ⟨_, ?_, .transRule (.resLoan rfl rfl hα hβ hp hi (hf.mono hΓ hg)) hs.pkill⟩
       simp only [fnErase, hm']
       rfl
   | resBorrow hv hα hβ hm hf hs =>
       subst hv
       simp only [Value.sharedCore]
       have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.1.toL
-      exact ⟨_, rfl, .transRule (.resBorrow rfl rfl hα hβ (hp.mono hΓ hg) hf) hs⟩
+      exact ⟨_, rfl, .transRule (.resBorrow rfl rfl hα hβ (hp.mono hΓ hg) hf) hs.pkill⟩
   | cyclicResBorrow hv ht hβ hm hf hs =>
       subst hv; subst ht
       simp only [Value.sharedCore]
       have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.1.toL
-      exact ⟨_, rfl, .mutBorrow rfl rfl hβ hf (.transRule (hp.mono hΓ hg) hs)⟩
+      exact ⟨_, rfl, .mutBorrow rfl rfl hβ hf (.transRule (hp.mono hΓ hg) hs.pkill)⟩
   | virtualMutLoan hv hα hm hs =>
       subst hv
       simp only [Value.sharedCore]
@@ -1163,7 +1163,7 @@ private theorem SharedSubtypeVTP.toSharedCore_core_gen
               ((LftCtx.killGhosts_kill_equiv_le _ _).trans
                 ((hg.killSet_kill_both _).trans ((BC.Ctx.Le.kill_le hα).killSet _))))
             (hfuture.mono (hΓ.trans (BC.Ctx.Le.kill_self _ _))
-              (hg.trans ((BC.Ctx.Le.kill_self _ _).killSet _)))))) hs⟩
+              (hg.trans ((BC.Ctx.Le.kill_self _ _).killSet _)))))) hs.pkill⟩
   | fakeMutLoan hv ht hα hs ih =>
       subst hv; subst ht
       obtain ⟨m, hm, hi⟩ := ih hw hΓ hg
@@ -1340,15 +1340,16 @@ private theorem SharedSubtypeVTP.coreChild_skip_le {D : BC.DeclCtx} {Δ : TyVarC
       have hcb := SharedSubtypeVTP.mono_base (hΓ.trans (BC.Ctx.Le.kill_self _ β))
         (hg.trans (LftCtx.killGhosts_le_kill _ β)) ((LftCtx.ghosts_kill_sub _ β).trans hG)
         ((LftCtx.ghosts_kill_sub _ β).trans hG) hb hgb hO1 hgh (hw.1.shared_toBC hD)
-      have htyped := ((SubtypeMixed.pkill hw.2.2.1).toSharedRec hD hw.1.toBC).mono
-        ((hΓ.kill _).trans (BC.Ctx.Le.kill_le hα))
-        ((LftCtx.killGhosts_kill_equiv_le _ _).trans ((hg.killSet_kill_both _).trans
-          (((BC.Ctx.Le.kill_le hα).killSet _).trans (LftCtx.killGhosts_kill_equiv_ge _ _))))
-      have hfuture := ((hw.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.1.toL).mono
-        (hΓ.trans (BC.Ctx.Le.kill_self _ β)) (hg.trans (LftCtx.killGhosts_le_kill _ β))
+      /- PN-TODO(RC-18-sharedcore): the steps from the payload typing `hw.2.2.1` (read at `±Γc`
+         in `kill(Γc, α₀)`) and from the future snapshot `hm` were moved here at `∘`
+         (`toSharedRec`, `mono`); RC-18's `transGhost` needs them at `±Γ_b` in `kill(Γc, β)`. Missing: their transport with the
+         protection context moved from `Γc` to `Γ_b` (`transport_pol`, `ProtT.of_transSub_sub hb
+         hO1`, as `SharedSubtypeVTP.mono_base` does for the pins); reports/pA4-log.md. -/
       exact SharedSubtypeVTP.transGhost hD hw.1
         (.mutLoanRight rfl (SharedSubtypeVTP.transGhost hD hw.1
-          (SharedSubtypeVTP.transGhost hD hw.1 hcb htyped) hfuture)) hs
+          (SharedSubtypeVTP.transGhost hD hw.1 hcb
+            (sorry : SharedSubtypeGhostPol D Δ (Γc.kill β) (.pm Γ_b) v_inner.toBC τ_f))
+          (sorry : SharedSubtypeGhostPol D Δ (Γc.kill β) (.pm Γ_b) τ_f τ_view))) hs
   | fakeMutLoan hv ht hα hs =>
       intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _ _
       subst hv

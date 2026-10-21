@@ -1551,7 +1551,7 @@ theorem SharedSubtypeVT.constructor_source
       | some β' => exact .inr (.inr ⟨ℓ, A, β₀, β, future₀, future, promise, suffix, hv⟩)
   | resLoan hv ha hb hp hc hm hs =>
       subst v
-      have hd := hs.constructor_resLoan_dead rfl htl hh
+      have hd := hs.pkill.constructor_resLoan_dead rfl htl hh
       rw [BC.LftVar.toFree?_monadLift] at hd
       exact ((BC.LftDead.leDead hd hb).not_live hvl.2.2.1).elim
   | resBorrow hv ha hb hm hc hs =>
@@ -1559,27 +1559,27 @@ theorem SharedSubtypeVT.constructor_source
       cases τ with
       | symbolic | ifThenElse => trivial
       | box | tuple | cons =>
-          have hd := hs.constructor_resBorrow_dead htl trivial
+          have hd := hs.pkill.constructor_resBorrow_dead htl trivial
           rw [BC.LftVar.toFree?_monadLift] at hd
           exact ((BC.LftDead.leDead hd ha).not_live hvl.1).elim
       | mutBorrow α p c =>
           cases α with
           | none => trivial
           | some =>
-              have hd := hs.constructor_resBorrow_dead htl trivial
+              have hd := hs.pkill.constructor_resBorrow_dead htl trivial
               rw [BC.LftVar.toFree?_monadLift] at hd
               exact ((BC.LftDead.leDead hd ha).not_live hvl.1).elim
       | shrBorrow α c =>
           cases α with
           | none => trivial
           | some =>
-              have hd := hs.constructor_resBorrow_dead htl trivial
+              have hd := hs.pkill.constructor_resBorrow_dead htl trivial
               rw [BC.LftVar.toFree?_monadLift] at hd
               exact ((BC.LftDead.leDead hd ha).not_live hvl.1).elim
       | lit | var | mutLoan | shrLoan | resLoan | resBorrow | adt | bot | fnPtr => trivial
   | cyclicResLoan hv hb hm hs =>
       subst v
-      have hd := hs.constructor_mutLoan_dead rfl htl hh
+      have hd := hs.pkill.constructor_mutLoan_dead rfl htl hh
       rw [BC.LftVar.toFree?_monadLift] at hd
       exact ((BC.LftDead.leDead hd hb).not_live hvl.1).elim
   | activatedResLoan hv ht hd hp hc hs | activatedResLoanSkip hv hs =>
@@ -1621,7 +1621,7 @@ theorem SharedSubtypeVT.constructor_source
       exact (hchild _ _ (by rw [hv]; rfl)).elim
   | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs =>
       subst v
-      have hd := hs.constructor_mutLoan_dead rfl htl hh
+      have hd := hs.pkill.constructor_mutLoan_dead rfl htl hh
       rw [BC.LftVar.toFree?_monadLift] at hd
       exact (not_dead_of_live_le hvl.1 hle hd).elim
   | cyclicMutLoan hv hm hs => exact (hcyclic _ _ _ _ _ _ hv).elim
@@ -1710,7 +1710,7 @@ private theorem SharedSubtypeVT.crb_components
       rw [BC.LftVar.some_free_eq_monadLift] at hβ
       subst hβ hp hτ
       exact ⟨hge, hc, .transRule
-        ((hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.1.toL) hs⟩
+        ((hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.1.toL) hs.pkill⟩
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | virtualMutLoan | cyclicMutLoan
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
@@ -1723,7 +1723,7 @@ theorem SharedSubtypeVTP.shrBorrow_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LLBCA.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
     {α : Option Lifetime} {initial current τ : BC.Value}
     (h : SharedSubtypeVTP Γ_b D Δ Γ (.shrBorrow ℓ α₀ initial α current) (.shrBorrow (some β) τ)) :
-    BC.LftGe Γ (some α₀) (some β) ∧ SharedSubtypeGhost D Δ Γ initial τ := by
+    BC.LftGe Γ (some α₀) (some β) ∧ SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) initial τ := by
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
@@ -1938,15 +1938,20 @@ theorem SharedSubtypeVT.constructor_pullback
     have ht := hnew.cml_constructor_base rfl hvw hD hlt hheadT
     obtain ⟨ζ, hc, hs, ht⟩ :=
       SharedSubtypeMixed.constructor_pullback hD hw hicl hli hlb hbc hbase hctor hs ht
+    /- PN-TODO(RC-18-pullback): RC-18 reads this view premise at `±Γ`, but the mixed constructor
+         pullback (`SharedSubtypeMixed.constructor_pullback_mixed`) is proved at `∘` only; closing
+         this needs its polarity-generic version (its helper lemmas `resLoan_future_lensRec`,
+         `constructor_head`, … at `±Γ`). -/
     exact ⟨ζ, hc, .cyclicMutLoan (β := none) rfl (List.mem_cons_self)
-      (.mutLoanDeadLeft rfl rfl (.empty) hs), ht⟩
+      (.mutLoanDeadLeft rfl rfl (.empty) sorry), ht⟩
   by_cases hreservedBase : ∃ σ, v.reservedViewBase = some σ
   · obtain ⟨σ, he⟩ := hreservedBase
     have hs := hold.reserved_constructor_base he hvw hD hli hheadI
     have ht := hnew.reserved_constructor_base he hvw hD hlt hheadT
     obtain ⟨ζ, hc, hζ, ht⟩ :=
       SharedSubtypeMixed.constructor_pullback hD hw hicl hli hlb hbc hbase hctor hs ht
-    exact ⟨ζ, hc, SharedSubtypeVTP.transGhost hD hvw (.reservedViewBase he) hζ, ht⟩
+    /- PN-TODO(RC-18-pullback) (see the cyclic mutable loan case above). -/
+    exact ⟨ζ, hc, SharedSubtypeVTP.transGhost hD hvw (.reservedViewBase he) sorry, ht⟩
   by_cases hreserved : (∃ α p c β f, initial = .resLoan α p c β f) ∨
       (∃ α p β f, initial = .resBorrow α p β f)
   · rcases hreserved with ⟨α, p, c, β, f, rfl⟩ | ⟨α, p, β, f, rfl⟩
@@ -1980,8 +1985,8 @@ theorem SharedSubtypeVT.constructor_pullback
               | ifThenElseFalse he ht => cases ht
               | resLoan he hge hle hc hi hm hs =>
                   subst v
-                  have hws := (hs.wellFormedL_iff hD ((hs.closed_iff hD).mpr hicl)).mpr hw.toL
-                  rcases hs.resLoan_initial_casesRec (observer := observer) hws
+                  have hws := (hs.pkill.wellFormedL_iff hD ((hs.pkill.closed_iff hD).mpr hicl)).mpr hw.toL
+                  rcases hs.pkill.resLoan_initial_casesRec (observer := observer) hws
                     (BC.LftLiveOptV_free.mp hli.unfoldStep.1) with
                     ⟨hd, hrest⟩ | ⟨hd, hrest⟩
                   · exact ((hd.leDead hle).not_live hvl.2.2.1).elim
@@ -1989,7 +1994,7 @@ theorem SharedSubtypeVT.constructor_pullback
               | mutLoan he hle hm hs | virtualMutLoan he hle hm hs | cyclicResLoan he hle hm hs =>
                   subst v
                   obtain ⟨a, p', c', b, f', hp, hrest⟩ :=
-                    hs.resLoan_initial_projection (BC.LftLiveOptV_free.mp hli.unfoldStep.1)
+                    hs.pkill.resLoan_initial_projection (BC.LftLiveOptV_free.mp hli.unfoldStep.1)
                   cases hp with
                   | refl he => cases he
                   | mutLoan he hd hp =>
@@ -2150,7 +2155,8 @@ theorem SharedSubtypeVT.constructor_pullback
             BC.ConstructorRefines D (.mutBorrow (some a) p i) (.mutBorrow (some a) p ζ) := by
           rw [BC.ConstructorRefines]
           exact ⟨rfl, rfl, hc⟩
-        exact ⟨_, hc', .cyclicResBorrow rfl rfl hgeS (List.mem_cons_self) hpS hs,
+        -- PN-TODO(RC-18-pullback) (see the cyclic mutable loan case of `constructor_pullback`).
+        exact ⟨_, hc', .cyclicResBorrow rfl rfl hgeS (List.mem_cons_self) hpS sorry,
           .mutBorrow rfl rfl hgeI hpI ht⟩
   case h_3 =>
       obtain ⟨rfl, hctor⟩ := hctor
@@ -2164,11 +2170,12 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨hgeT, hsT⟩ := hnew.shrBorrow_components
       obtain ⟨ζ, hc, hs, ht⟩ :=
         SharedSubtypeMixed.constructor_pullback hD
-          (BC.Value.WellFormedV.shrBorrow_iff.mp hw).1 hicl.2 hli.unfoldStep.2 hlb.unfoldStep.2 hbc.2 hbi hctor hsI hsT
+          (BC.Value.WellFormedV.shrBorrow_iff.mp hw).1 hicl.2 hli.unfoldStep.2 hlb.unfoldStep.2 hbc.2 hbi hctor hsI.pkill hsT.pkill
       have hc' : BC.ConstructorRefines D (.shrBorrow (some a) i) (.shrBorrow (some a) ζ) := by
         rw [BC.ConstructorRefines]
         exact ⟨rfl, hc⟩
-      exact ⟨_, hc', .shrBorrow rfl rfl hgeS hs, .shrBorrow rfl rfl hgeI ht⟩
+      -- PN-TODO(RC-18-pullback) (see the cyclic mutable loan case of `constructor_pullback`).
+      exact ⟨_, hc', .shrBorrow rfl rfl hgeS sorry, .shrBorrow rfl rfl hgeI ht⟩
   case h_4 =>
       have hb := BC.SharedSubtype.transRule hbase
         (BC.SharedSubtype.mutLoanDeadLeft (α := none) rfl rfl (.empty) (.refl rfl))

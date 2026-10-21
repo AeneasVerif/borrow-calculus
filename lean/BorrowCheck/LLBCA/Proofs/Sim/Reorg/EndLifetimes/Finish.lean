@@ -1634,6 +1634,21 @@ private theorem subtypeEndWF_pm {Δ : TyVarCtx} (hD : D.WellFormed)
     ((h.closed_iff_pol hD).mp hw.closed) hctx hleaf hΞ hG h₀ h₁
   rwa [Finset.image_empty] at h'
 
+/-- `subtypeEndWF_pm` for the shared views read at `±` (RC-18). -/
+private theorem sharedEndWF_pm {Δ : TyVarCtx} (hD : D.WellFormed)
+    {Γ : LftCtx} {G G' : Finset Lifetime} {Ξ : BC.LftCtx}
+    (hctx : BC.EndCtx Γ.toLftCtx Γ.toLftCtx Ξ)
+    (hleaf : BC.EndCtx (Γ.toLftCtx.killSet G) (Γ.toLftCtx.killSet G') Ξ)
+    (hΞ : Γ.live ⊆ Ξ.live) (hG : G' ⊆ G)
+    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SharedSubtypeMixed D Δ Γ G (.pm Γ) τ₀ τ₁)
+    (hw : τ₀.WellFormed D Δ.toBC)
+    (h₀ : τ₀.EndLifetimes D Ξ τ'₀) (h₁ : τ₁.EndLifetimes D Ξ τ'₁) :
+    SharedSubtypeMixed D Δ Γ G' (.pm Γ) τ'₀ τ'₁ :=
+  BC.MixedEndAux.sharedMixed_endTransportPol hD (Polarity.endLft_fix Γ)
+    (Polarity.endQ_fix Γ) (Polarity.endProt_fix hD Δ.toBC Γ) (ε := .pm Γ) (ε' := .pm Γ) ⟨rfl, rfl⟩ h hw.toL
+    ((h.pkill.wellFormedL_iff hD hw.closed).mp hw.toL) hw.closed
+    ((h.closed_iff_pol hD).mp hw.closed) hctx hleaf ⟨hΞ, hG⟩ h₀ h₁
+
 /-- `SubtypeMixed.endLifetimesCtx_imageRec` at an enclosing set fixed by the ending: the
     lifetime skeleton follows the machine triple `hctx`, the function-pointer leaves the
     typing triple `hleaf`. -/
@@ -3328,7 +3343,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             BorrowCheck.BC.LftCtx.endLft_eq_self hα₀] at hle
           exact hle
         exact ⟨hle',
-          sharedEndWF hD hctx hg hwf.2.1 hwf.2.2.1 h₀ hτ,
+          sharedEndWF_pm hD hctx hg subset_rfl subset_rfl hwf.2.1 hwf.2.2.1 h₀ hτ,
           h₀.wf_fwd hD hwf.2.2.1,
           hτ.wf_fwd hD hwf.2.2.2⟩
     | deadShrBorrow hsource htarget hτ₀ hτ =>
@@ -3339,7 +3354,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             have hdead :=
               hctx.lftDead hwf.1
             refine ⟨?_, hτ.wf_fwd hD hwf.2.1,
-              sharedEndWF hD hctx hg hwf.2.2.1 hwf.2.2.2 hτ₀ hτ,
+              sharedEndWF_pm hD hctx hg subset_rfl subset_rfl hwf.2.2.1 hwf.2.2.2 hτ₀ hτ,
               hτ₀.wf_fwd hD hwf.2.2.2⟩
             simpa [BC.endLifetime_ofOpt_eq_self hnone] using hdead
     | box hsource htarget hcurrent ih =>

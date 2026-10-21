@@ -534,6 +534,19 @@ private theorem SubtypeGhostPol.addLive_pm {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     (LftCtx.fresh_not_mem_ghosts (Γ := Γ) hfresh) h₀ h₁ (BC.LftSet.not_mem_lifetimes_of_ne hΑ)
     hw₀ hlc₀
 
+/-- `SharedSubtypeGhost.addLive` for a view read at `±Γ_b` (RC-18), the protection context
+    reviving the fresh lifetime too. -/
+private theorem SharedSubtypeGhostPol.addLive_prot {Δ : TyVarCtx} {Γ Γ_b : LLBCA.LftCtx}
+    {α : Lifetime} {τ₀ τ₁ : BC.Value}
+    (hD : D.WellFormed) (hfresh : Γ.toLftCtx.fresh α) (hfreshb : Γ_b.toLftCtx.fresh α)
+    (hw₀ : τ₀.WellFormedL D Δ.toBC)
+    (h₀ : α ∉ τ₀.lifetimes) (h₁ : α ∉ τ₁.lifetimes) (hlc₀ : τ₀.Closed)
+    (h : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) τ₀ τ₁) :
+    SharedSubtypeGhostPol D Δ (Γ.addLive α) (.pm (Γ_b.addLive α)) τ₀ τ₁ :=
+  SharedSubtypeMixed.addLive_lft_pm_prot hD h rfl rfl (BC.LftCtx.fresh_not_mem_lifetimes hfresh)
+    (BC.LftCtx.fresh_not_mem_lifetimes hfreshb) (LftCtx.fresh_not_mem_ghosts (Γ := Γ) hfresh)
+    h₀ h₁ hw₀ hlc₀
+
 /-- `ForgettableMixed.addLiveF` at `⊢_ghost`. -/
 private theorem ForgettableGhost.addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {α : Lifetime} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
@@ -1839,7 +1852,7 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
         | shrBorrow ℓ α₀ τ₀ β τ =>
             exact ⟨BC.LftLe.addLive_of_ne hfresh
               (BC.LftLiveOpt.ne_fresh hfresh hal.2.2.1) h.1,
-              SharedSubtypeGhost.addLive hD hfresh h.2.2.1.toL
+              SharedSubtypeGhostPol.addLive_prot hD hfresh hfresh h.2.2.1.toL
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.1)
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh
                   hal.2.2.2) (h.2.2.1.closed _) h.2.1,
@@ -1847,7 +1860,7 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
         | deadShrBorrow β τ₀ τ =>
             exact ⟨BC.LftDead.addLive_of_ne hfresh
               (BC.LftLiveOpt.ne_fresh hfresh hal.1) h.1, h.2.1,
-              SharedSubtypeGhost.addLive hD hfresh h.2.2.2.toL
+              SharedSubtypeGhostPol.addLive_prot hD hfresh hfresh h.2.2.2.toL
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.1)
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2)
                 (h.2.2.2.closed _) h.2.2.1,
@@ -1869,9 +1882,9 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
 `SharedSubtype-MutableLoan-Right` makes the payload a shared subtype of the loan.
 The accepted core transRule composes that derivation with the supplied view. -/
 private theorem SharedSubtypeMixed.mutLoan_source_drop {Δ : TyVarCtx}
-    {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {α : Option Lifetime} {τ τ' : BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G .circ (.mutLoan ↑α τ) τ') :
-    SharedSubtypeMixed D Δ Γ G .circ τ τ' :=
+    {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : Polarity} {α : Option Lifetime} {τ τ' : BC.Value}
+    (h : SharedSubtypeMixed D Δ Γ G ε (.mutLoan ↑α τ) τ') :
+    SharedSubtypeMixed D Δ Γ G ε τ τ' :=
   .transRule (.mutLoanRight rfl rfl (.refl rfl)) h
 
 /-! ### Normalizing the existential witnesses of the reserved views
@@ -2008,13 +2021,41 @@ private theorem SharedSubtypeMixed.addLive_killRel {Δ : TyVarCtx} {Γ : LLBCA.L
     (FrozenForget.killRel_endLifetimesRec hD hwb.toL hwb'.toL hrb hwb.closed hwb'.closed)
     hwa.closed hwb.closed
 
+/-- `SharedSubtypeMixed.addLive_killRel` for a view read at `±Γ_b` (RC-18): the witnesses are
+    first normalized by the ending `Ξ` in `Γ`, the protection context fixed (it keeps the live
+    lifetimes of `Γ` and `Γ_b`), then `α`, which no longer occurs, is revived in both contexts. -/
+private theorem SharedSubtypeMixed.addLive_killRel_pm {Δ : TyVarCtx} {Γ Γ_b : LLBCA.LftCtx}
+    {Ξ : BC.LftCtx} {α : Lifetime} {a b a' b' : BC.Value}
+    (hD : D.WellFormed) (hfresh : FreshSupport Γ.toLftCtx Ξ α)
+    (hfreshb : FreshSupport Γ_b.toLftCtx Ξ α)
+    (h : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) a b)
+    (hwa : a.WellFormed D Δ.toBC) (hwb : b.WellFormed D Δ.toBC)
+    (hwa' : a'.WellFormed D Δ.toBC) (hwb' : b'.WellFormed D Δ.toBC)
+    (hra : BC.KillRel Ξ a a') (hrb : BC.KillRel Ξ b b') :
+    SharedSubtypeGhostPol D Δ (Γ.addLive α) (.pm (Γ_b.addLive α)) a' b' := by
+  have e₀ := FrozenForget.killRel_endLifetimesRec hD hwa.toL hwa'.toL hra hwa.closed hwa'.closed
+  have e₁ := FrozenForget.killRel_endLifetimesRec hD hwb.toL hwb'.toL hrb hwb.closed hwb'.closed
+  have hE : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) a' b' :=
+    BC.MixedEndAux.sharedMixed_endTransportPol hD (Polarity.endLft_fix Γ_b)
+      (Polarity.endQ_fix Γ_b) (Polarity.endProt_fix hD Δ.toBC Γ_b) (ε := .pm Γ_b)
+      (ε' := .pm Γ_b) ⟨rfl, rfl⟩ h hwa.toL hwb.toL hwa.closed hwb.closed
+      (SharedEndCtx.of_liveSubset hfresh.live).endCtx hfresh.ghostEndCtx
+      ⟨hfreshb.live, subset_refl _⟩ e₀ e₁
+  exact SharedSubtypeMixed.addLive_lft_pm_prot hD hE rfl rfl
+    (BC.LftCtx.fresh_not_mem_lifetimes hfresh.sourceFresh)
+    (BC.LftCtx.fresh_not_mem_lifetimes hfreshb.sourceFresh)
+    (LftCtx.fresh_not_mem_ghosts (Γ := Γ) hfresh.sourceFresh)
+    (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh.targetFresh e₀.allValid_right)
+    (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh.targetFresh e₁.allValid_right)
+    hwa'.toL hwa'.closed
+
 /-- A valid type and its `killOutside` image (the type itself) are mixed shared subtypes of
     each other. -/
 private theorem SharedSubtypeMixed.killOutside_both {Δ : TyVarCtx} {Ξ : BC.LftCtx}
-    {Γ₀ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {Γ₀ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : Polarity}
     {τ : BC.Value} (hv : BC.Value.AllValidLifetimes Ξ τ) :
-    SharedSubtypeMixed D Δ Γ₀ G .circ τ (τ.killOutside Ξ) ∧
-      SharedSubtypeMixed D Δ Γ₀ G .circ (τ.killOutside Ξ) τ := by
+    SharedSubtypeMixed D Δ Γ₀ G ε τ (τ.killOutside Ξ) ∧
+      SharedSubtypeMixed D Δ Γ₀ G ε (τ.killOutside Ξ) τ := by
   rw [BC.Value.killOutside_eq_of_valid hv]
   exact ⟨.refl rfl, .refl rfl⟩
 
@@ -2094,19 +2135,19 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
         BC.Value.WellFormedL.resLoan_iff.mpr ⟨hp.symm.trans (hcp.symm.trans hcCompat),
           hp.symm.trans (hpf.trans hview.2), hwp'.toL, hwc'.toL, hview.1.toL⟩
       have hτwf : BC.Value.WellFormed D Δ.toBC τ :=
-        ((hs.wellFormedL_iff hD).mp hsynL).toWF hτc
-      have hsyn := hs.wf_bwd hD hτwf
-      have hs₁ := SharedSubtypeMixed.addLive_killRel hD hctx hs hsyn hτwf
+        ((hs.pkill.wellFormedL_iff hD).mp hsynL).toWF hτc
+      have hsyn := hs.pkill.wf_bwd hD hτwf
+      have hs₁ := SharedSubtypeMixed.addLive_killRel_pm hD hctx hctxb hs hsyn hτwf
         (BC.Value.wellFormed_killOutside' (Ξ := Ξ) hD hsyn)
         (BC.Value.wellFormed_killOutside' (Ξ := Ξ) hD hτwf)
         (BC.KillRel.killOutside Ξ _) (BC.KillRel.killOutside Ξ τ)
-      replace hs₁ : SharedSubtypeGhost D Δ (Γ.addLive α)
+      replace hs₁ : SharedSubtypeGhostPol D Δ (Γ.addLive α) (.pm (Γ_b.addLive α))
           (.resLoan (Ξ.endLft a') (τ'_p.killOutside Ξ) (τ'_c.killOutside Ξ) (Ξ.endLft b')
             (τ_view.killOutside Ξ)) (τ.killOutside Ξ) := by
         simpa only [BC.Value.killOutside, BC.LftVar.monadLift_eq_ofOpt,
           BC.LftCtx.killOpt_ofOpt] using hs₁
-      have hview₂ := SharedSubtypeMixed.killOutside_both (D := D) (Δ := Δ) (Γ₀ := Γ.addLive α) (G := Γ.ghosts) hviewLiveΞ
-      have hτ₂ := SharedSubtypeMixed.killOutside_both (D := D) (Δ := Δ) (Γ₀ := Γ.addLive α) (G := Γ.ghosts) hτLiveΞ
+      have hview₂ := SharedSubtypeMixed.killOutside_both (D := D) (Δ := Δ) (Γ₀ := Γ.addLive α) (G := Γ.ghosts) (ε := .pm (Γ_b.addLive α)) hviewLiveΞ
+      have hτ₂ := SharedSubtypeMixed.killOutside_both (D := D) (Δ := Δ) (Γ₀ := Γ.addLive α) (G := Γ.ghosts) (ε := .pm (Γ_b.addLive α)) hτLiveΞ
       have hs' := SharedSubtypeMixed.transRule (SharedSubtypeMixed.transRule
         (SharedSubtypeMixed.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl)
           hview₂.1) hs₁) hτ₂.2
@@ -2133,8 +2174,8 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
   | @resBorrow _ _ _ τ_p τ_f_0 τ_f τ'_f τ_view τs res ℓ a₀ a b₀ a' b b'
       he ha hb hm hf hs =>
       subst he
-      let Ξ := BC.LftCtx.without (Γ.live ∪ Γ'.live) α
-      obtain ⟨hctx, hlive⟩ := FreshSupport.twoContexts hfreshΓ hfreshΓ'
+      let Ξ := BC.LftCtx.without (Γ_b.live ∪ Γ.live ∪ Γ'.live) α
+      obtain ⟨hctx, hctxb, hlive⟩ := FreshSupport.threeContexts hfreshb hfreshΓ hfreshΓ'
       have hview : BC.Value.WellFormed D Δ.toBC τ_view ∧ BC.Compat D τ_p τ_view := by
         rcases List.mem_cons.mp hm with rfl | hm
         · exact ⟨hwv.2.1, .refl rfl⟩
@@ -2155,19 +2196,19 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
         BC.Value.WellFormedL.resBorrow_iff.mpr
           ⟨hview.2.symm.trans (hwv.1.trans hff'), hview.1.toL, hwf'.toL⟩
       have hτwf : BC.Value.WellFormed D Δ.toBC τ :=
-        ((hs.wellFormedL_iff hD).mp hsynL).toWF hτc
-      have hsyn := hs.wf_bwd hD hτwf
-      have hs₁ := SharedSubtypeMixed.addLive_killRel hD hctx hs hsyn hτwf
+        ((hs.pkill.wellFormedL_iff hD).mp hsynL).toWF hτc
+      have hsyn := hs.pkill.wf_bwd hD hτwf
+      have hs₁ := SharedSubtypeMixed.addLive_killRel_pm hD hctx hctxb hs hsyn hτwf
         (BC.Value.wellFormed_killOutside' (Ξ := Ξ) hD hsyn)
         (BC.Value.wellFormed_killOutside' (Ξ := Ξ) hD hτwf)
         (BC.KillRel.killOutside Ξ _) (BC.KillRel.killOutside Ξ τ)
-      replace hs₁ : SharedSubtypeGhost D Δ (Γ.addLive α)
+      replace hs₁ : SharedSubtypeGhostPol D Δ (Γ.addLive α) (.pm (Γ_b.addLive α))
           (.resBorrow (Ξ.endLft a') (τ_view.killOutside Ξ) (Ξ.endLft b')
             (τ'_f.killOutside Ξ)) (τ.killOutside Ξ) := by
         simpa only [BC.Value.killOutside, BC.LftVar.monadLift_eq_ofOpt,
           BC.LftCtx.killOpt_ofOpt] using hs₁
-      have hview₂ := SharedSubtypeMixed.killOutside_both (D := D) (Δ := Δ) (Γ₀ := Γ.addLive α) (G := Γ.ghosts) hviewLiveΞ
-      have hτ₂ := SharedSubtypeMixed.killOutside_both (D := D) (Δ := Δ) (Γ₀ := Γ.addLive α) (G := Γ.ghosts) hτLiveΞ
+      have hview₂ := SharedSubtypeMixed.killOutside_both (D := D) (Δ := Δ) (Γ₀ := Γ.addLive α) (G := Γ.ghosts) (ε := .pm (Γ_b.addLive α)) hviewLiveΞ
+      have hτ₂ := SharedSubtypeMixed.killOutside_both (D := D) (Δ := Δ) (Γ₀ := Γ.addLive α) (G := Γ.ghosts) (ε := .pm (Γ_b.addLive α)) hτLiveΞ
       have hs' := SharedSubtypeMixed.transRule (SharedSubtypeMixed.transRule
         (SharedSubtypeMixed.resBorrow rfl rfl (.refl rfl) (.refl rfl) hview₂.1 (.refl rfl))
         hs₁) hτ₂.2
@@ -2197,7 +2238,7 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
       by_cases hγ : β = some α
       · subst hγ
         obtain ⟨δ, -, hdead, hle'⟩ := BC.LftLe.addLive_to_fresh hfreshΓ hsourceNe hle
-        have hinner' := SharedSubtypeGhost.addLive hD hfreshΓ
+        have hinner' := SharedSubtypeGhostPol.addLive_prot hD hfreshΓ hfreshb
           hwView.toL
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hview) (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ) hwView.closed
           (SharedSubtypeMixed.mutLoan_source_drop hshared)
@@ -2210,7 +2251,7 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
             simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?, Ne.symm hb,
               BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hview]
         exact .cyclicResLoan rfl (BC.LftLe.addLive_of_ne hfreshΓ hsourceNe hle) hmem
-          (SharedSubtypeGhost.addLive hD hfreshΓ (BC.Value.WellFormedL.mutLoan_iff.mpr hwView.toL)
+          (SharedSubtypeGhostPol.addLive_prot hD hfreshΓ hfreshb (BC.Value.WellFormedL.mutLoan_iff.mpr hwView.toL)
             hsource
             (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ) ⟨by cases β <;> trivial, hwView.closed⟩ hshared)
   | cyclicResBorrow he ht hb hm hf hc =>
@@ -2228,7 +2269,7 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
         hτc.2.1 hf
       exact .cyclicResBorrow rfl rfl
         (BC.LftLe.addLive_of_ne hfreshΓ (BC.LftLiveOpt.ne_fresh hfreshΓ' hτ_u.1) hb)
-        hm hf' (SharedSubtypeGhost.addLive hD hfreshΓ
+        hm hf' (SharedSubtypeGhostPol.addLive_prot hD hfreshΓ hfreshb
           hview.toL
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hviewLive)
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ_u.2.2) (hview.closed _) hc)
@@ -2423,7 +2464,7 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
         · exact hv.2.2.2 _ hmem'
       exact .cyclicMutLoan rfl hmem
         (.mutLoanDeadLeft rfl rfl BC.LftDead.empty
-          (SharedSubtypeGhost.addLive hD hfreshΓ
+          (SharedSubtypeGhostPol.addLive_prot hD hfreshΓ hfreshb
             hwView.toL
             (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hview) (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ) (hwView.closed _)
             (SharedSubtypeMixed.mutLoan_source_drop hshared)))
@@ -2435,7 +2476,7 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
       exact .shrBorrow rfl rfl
         (BC.LftLe.addLive_of_ne hfreshΓ
           (BC.LftLiveOpt.ne_fresh hfreshΓ' hτ_u.1) hle)
-        (SharedSubtypeGhost.addLive hD hfreshΓ hwv.2.1.toL
+        (SharedSubtypeGhostPol.addLive_prot hD hfreshΓ hfreshb hwv.2.1.toL
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hv.2.1)
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ_u.2)
           (hwv.2.1.closed _) hshared)
@@ -2447,7 +2488,7 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
       exact .deadShrBorrow rfl rfl
         (BC.LftLe.addLive_of_ne hfreshΓ
           (BC.LftLiveOpt.ne_fresh hfreshΓ' hτ_u.1) hle)
-        (SharedSubtypeGhost.addLive hD hfreshΓ hwv.2.2.toL
+        (SharedSubtypeGhostPol.addLive_prot hD hfreshΓ hfreshb hwv.2.2.toL
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hv.2.1)
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ_u.2)
           (hwv.2.2.closed _) hshared)
@@ -2464,7 +2505,7 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
       by_cases hγ : β = some α
       · subst hγ
         obtain ⟨δ, -, hdead, hle'⟩ := BC.LftLe.addLive_to_fresh hfreshΓ hsourceNe hle
-        have hinner' := SharedSubtypeGhost.addLive hD hfreshΓ
+        have hinner' := SharedSubtypeGhostPol.addLive_prot hD hfreshΓ hfreshb
           hwView.toL
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hview) (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ) hwView.closed
           (SharedSubtypeMixed.mutLoan_source_drop hshared)
@@ -2477,7 +2518,7 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
             simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?, Ne.symm hb,
               BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hview]
         exact .mutLoan rfl (BC.LftLe.addLive_of_ne hfreshΓ hsourceNe hle) hmem
-          (SharedSubtypeGhost.addLive hD hfreshΓ (BC.Value.WellFormedL.mutLoan_iff.mpr hwView.toL)
+          (SharedSubtypeGhostPol.addLive_prot hD hfreshΓ hfreshb (BC.Value.WellFormedL.mutLoan_iff.mpr hwView.toL)
             hsource
             (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ) ⟨by cases β <;> trivial, hwView.closed⟩ hshared)
   | @virtualMutLoan _ _ _ α₀ α₁ β v_inner τ_f τ_view τs heq hle hmem hshared =>
@@ -2493,7 +2534,7 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
       by_cases hγ : β = some α
       · subst hγ
         obtain ⟨δ, -, hdead, hle'⟩ := BC.LftLe.addLive_to_fresh hfreshΓ hsourceNe hle
-        have hinner' := SharedSubtypeGhost.addLive hD hfreshΓ
+        have hinner' := SharedSubtypeGhostPol.addLive_prot hD hfreshΓ hfreshb
           hwView.toL
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hview) (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ) hwView.closed
           (SharedSubtypeMixed.mutLoan_source_drop hshared)
@@ -2506,7 +2547,7 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
             simp [BC.Value.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?, Ne.symm hb,
               BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hview]
         exact .virtualMutLoan rfl (BC.LftLe.addLive_of_ne hfreshΓ hsourceNe hle) hmem
-          (SharedSubtypeGhost.addLive hD hfreshΓ (BC.Value.WellFormedL.mutLoan_iff.mpr hwView.toL)
+          (SharedSubtypeGhostPol.addLive_prot hD hfreshΓ hfreshb (BC.Value.WellFormedL.mutLoan_iff.mpr hwView.toL)
             hsource
             (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ) ⟨by cases β <;> trivial, hwView.closed⟩ hshared)
   | fakeMutLoan heq hty hle hinner =>

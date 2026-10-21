@@ -3233,10 +3233,11 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
                 · exact absurd (hDeadBack (by simpa using hAD) γ hdγ) hnd
               · exact Or.inr ⟨γ, hγ, hΓΓ'.lftLe hle, hdγ⟩
         | shrBorrow _ _ _ _ _ =>
-            exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1.mono hΓΓ' hg,
+            exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1.transport_pm_le hΓΓ' hg hO1,
               hwf.2.2.1, hwf.2.2.2⟩
         | deadShrBorrow _ _ _ =>
-            exact ⟨hΓΓ'.lftDead hwf.1, hwf.2.1, hwf.2.2.1.mono hΓΓ' hg, hwf.2.2.2⟩
+            exact ⟨hΓΓ'.lftDead hwf.1, hwf.2.1, hwf.2.2.1.transport_pm_le hΓΓ' hg hO1,
+              hwf.2.2.2⟩
         | box v =>
             change v.WellFormed D Δ Γ Α allowDead at hwf
             apply ih hDeadBack hwf
@@ -3434,6 +3435,9 @@ theorem SharedSubtypeVTP.mono_gen {Δ : TyVarCtx} {Γ_b Γ_b' : LftCtx}
     (hPpin : ∀ {Γ Γ' : LftCtx} {f : String} {τs : List BC.Value} {τ : BC.Value},
       BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx → BC.Ctx.Le Γ.killGhosts Γ'.killGhosts → P Γ Γ' →
       PinProt D Δ Γ Γ_b f τs τ true → PinProt D Δ Γ' Γ_b' f τs τ true)
+    (hPview : ∀ {Γ Γ' : LftCtx} {τ τ' : BC.Value},
+      BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx → BC.Ctx.Le Γ.killGhosts Γ'.killGhosts → P Γ Γ' →
+      SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) τ τ' → SharedSubtypeGhostPol D Δ Γ' (.pm Γ_b') τ τ')
     {Γ Γ' : LftCtx} {v : Value} {τ : BC.Value}
     (hΓΓ' : BC.Ctx.Le Γ Γ') (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts) (hP : P Γ Γ')
     (h : SharedSubtypeVTP Γ_b D Δ Γ v τ) :
@@ -3457,23 +3461,24 @@ theorem SharedSubtypeVTP.mono_gen {Δ : TyVarCtx} {Γ_b Γ_b' : LftCtx}
       exact .deadMutBorrow hv hτ (hΓΓ'.lftLe hα)
         (hpromise.mono hΓΓ' hg) (hcurrent.mono hΓΓ' hg)
   | shrBorrow hv hτ hα hshared =>
-      exact .shrBorrow hv hτ (hΓΓ'.lftLe hα) (hshared.mono hΓΓ' hg)
+      exact .shrBorrow hv hτ (hΓΓ'.lftLe hα) (hPview hΓΓ' hg hP hshared)
   | deadShrBorrow hv hτ hα hshared =>
       exact .deadShrBorrow hv hτ (hΓΓ'.lftLe hα)
-        (hshared.mono hΓΓ' hg)
+        (hPview hΓΓ' hg hP hshared)
   | mutLoan hv hα hmem hshared =>
-      exact .mutLoan hv (hΓΓ'.lftLe hα) hmem (hshared.mono hΓΓ' hg)
+      exact .mutLoan hv (hΓΓ'.lftLe hα) hmem (hPview hΓΓ' hg hP hshared)
   | cyclicMutLoan hv hmem hshared =>
-      exact .cyclicMutLoan hv hmem (hshared.mono hΓΓ' hg)
+      exact .cyclicMutLoan hv hmem (hPview hΓΓ' hg hP hshared)
   | resLoan hv ha hb hp hi hmem hs ih =>
       exact .resLoan hv (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hp
-        (ih hΓΓ' hg hP) hmem (hs.mono hΓΓ' hg)
+        (ih hΓΓ' hg hP) hmem (hPview hΓΓ' hg hP hs)
   | resBorrow hv ha hb hmem hf hs =>
-      exact .resBorrow hv (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hmem (hf.mono hΓΓ' hg) (hs.mono hΓΓ' hg)
+      exact .resBorrow hv (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hmem (hf.mono hΓΓ' hg)
+        (hPview hΓΓ' hg hP hs)
   | cyclicResLoan hv hb hmem hs =>
-      exact .cyclicResLoan hv (hΓΓ'.lftLe hb) hmem (hs.mono hΓΓ' hg)
+      exact .cyclicResLoan hv (hΓΓ'.lftLe hb) hmem (hPview hΓΓ' hg hP hs)
   | cyclicResBorrow hv ht hb hmem hf hc =>
-      exact .cyclicResBorrow hv ht (hΓΓ'.lftLe hb) hmem (hf.mono hΓΓ' hg) (hc.mono hΓΓ' hg)
+      exact .cyclicResBorrow hv ht (hΓΓ'.lftLe hb) hmem (hf.mono hΓΓ' hg) (hPview hΓΓ' hg hP hc)
   | activatedResLoan hv ht hd hp hc hi ih =>
       exact .activatedResLoan hv ht (hΓΓ'.lftDead hd) hp (hc.mono hΓΓ' hg) (ih hΓΓ' hg hP)
   | activatedResBorrow hv ht hi ih =>
@@ -3481,7 +3486,7 @@ theorem SharedSubtypeVTP.mono_gen {Δ : TyVarCtx} {Γ_b Γ_b' : LftCtx}
   | activatedResLoanSkip hv hi ih => exact .activatedResLoanSkip hv (ih hΓΓ' hg hP)
   | activatedResBorrowSkip hv hi ih => exact .activatedResBorrowSkip hv (ih hΓΓ' hg hP)
   | virtualMutLoan hv hα hmem hshared =>
-      exact .virtualMutLoan hv (hΓΓ'.lftLe hα) hmem (hshared.mono hΓΓ' hg)
+      exact .virtualMutLoan hv (hΓΓ'.lftLe hα) hmem (hPview hΓΓ' hg hP hshared)
   | fakeMutLoan hv hτ hα _ ih =>
       exact .fakeMutLoan hv hτ (hΓΓ'.lftLe hα) (ih hΓΓ' hg hP)
   | virtualMutLoanSkip hv _ ih =>
@@ -3523,6 +3528,8 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ :
       LftCtx.ghosts_kill_anti hle hP.2 α⟩)
     (fun hle hgX hP hpin => PinProt.mono hle hgX (ProtT.of_transSub_sub hΓΓ' hO1 hP.1 hP.2)
       hP.2 hg hgh (fun h => nomatch h) hpin)
+    (fun hle hgX hP hs => hs.transport_pol hle hgX
+      ⟨Γ', rfl, ProtT.of_transSub_sub hΓΓ' hO1 hP.1 hP.2, hP.2, hA⟩)
     hΓΓ' hg ⟨subset_rfl, hO1.1⟩ h
 
 /-- **Reading a shared view in a weaker context with fewer ghosts** (RC-10), the protection
@@ -3536,6 +3543,8 @@ theorem SharedSubtypeVTP.mono_read {Δ : TyVarCtx} {Γ_b Γ Γ' : LftCtx} {v : V
     (fun α hle hP => LftCtx.ghosts_kill_anti hle hP α)
     (fun hle hgX hP hpin => PinProt.mono hle hgX (ProtT.refl_sub hP) hP
       (BC.Ctx.Le.refl _) subset_rfl (fun h => nomatch h) hpin)
+    (fun hle hgX hP hs => hs.transport_pol hle hgX
+      ⟨Γ_b, rfl, ProtT.refl_sub hP, hP, AnchorT.refl _⟩)
     hΓΓ' hg hG h
 
 /-- `SharedSubtypeVTP.mono_read` into `kill(Γ, α^?)`. -/
@@ -3562,6 +3571,8 @@ theorem SharedSubtypeVTP.mono_base {Δ : TyVarCtx} {Γ_b Γ_b' Γ Γ' : LftCtx} 
       (LftCtx.ghosts_kill_sub _ α).trans hP.2⟩)
     (fun hle hgX hP hpin => PinProt.mono hle hgX (ProtT.of_transSub_sub hb hO1 hP.2 hP.1)
       hP.1 hbg hgh (fun h => nomatch h) hpin)
+    (fun hle hgX hP hs => hs.transport_pol hle hgX
+      ⟨Γ_b', rfl, ProtT.of_transSub_sub hb hO1 hP.2 hP.1, hP.1, hA⟩)
     hΓΓ' hg ⟨hG, hGG⟩ h
 
 /-- LLBCα subtyping preserves liveness of every concrete mutable loan. -/

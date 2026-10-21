@@ -50,10 +50,10 @@ private theorem _root_.BorrowCheck.BC.SharedSubtype.not_adt_bot
 theorem SharedSubtypeMixed.mutLoan_adt_inv
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
     {α : Option Lifetime} {σ : BC.Value} {T : String}
-    {αs : List (Option BC.LftVar)} {τs : List BC.Value}
-    (h : SharedSubtypeMixed D Δ Γ G .circ (.mutLoan α σ) (.adt T αs τs)) :
-    BC.LftDead Γ α ∧ SharedSubtypeMixed D Δ Γ G .circ σ (.adt T αs τs) :=
-  ⟨h.mutLoan_adt_dead, .transRule (.mutLoanRight rfl rfl (.refl rfl)) h⟩
+    {αs : List (Option BC.LftVar)} {τs : List BC.Value} {ε : Polarity}
+    (h : SharedSubtypeMixed D Δ Γ G ε (.mutLoan α σ) (.adt T αs τs)) :
+    BC.LftDead Γ α ∧ SharedSubtypeMixed D Δ Γ G ε σ (.adt T αs τs) :=
+  ⟨h.pkill.mutLoan_adt_dead, .transRule (.mutLoanRight rfl rfl (.refl rfl)) h⟩
 
 private theorem SharedSubtypeMixed.shrLoan_adt_inv
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
@@ -98,7 +98,7 @@ theorem Env.WellFormed.cml_payload_view
     (hl : EnvRead Ω π (.cyclicMutLoan vis ℓ Α_c α τ_f τs))
     (hb : EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v))
     (hm : τ_view ∈ τ_f :: τs) :
-    SharedSubtypeGhost D Δ Γ v.toBC τ_view := by
+    SharedSubtypeGhostPol D Δ Γ (.pm Γ) v.toBC τ_view := by
   obtain ⟨Α, hlw⟩ := hΩ.wellFormed_read hl
   obtain ⟨π_b', β', τ_p'_0, τ_p', τ_c'_0, τ_c', v', hb', ht⟩ := hΩ.cmlToCmb hl
   have hπ := hΩ.cmbUnique hb hb'
@@ -108,8 +108,8 @@ theorem Env.WellFormed.cml_payload_view
   obtain ⟨Α_c, hcw⟩ := hΩ.wellFormed_read
     (hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)))
   exact SharedSubtypeMixed.transRule
-    (SubtypeMixed.toSharedRec hD ht.pkill hcw.toBC)
-    ((hlw.2.2.1.mem_subtype hm).toSharedRec hD hlw.2.2.2.1.toL)
+    (SubtypeMixed.toSharedRecPol hD ht hcw.toBC)
+    ((hlw.2.2.1.mem_subtypePm hm).toSharedRecPol hD hlw.2.2.2.1.toL)
 
 private theorem PlaceEval.snapshot_constructor_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
@@ -316,7 +316,7 @@ private theorem PlaceEval.snapshot_constructor_aux
         | true =>
             simp only [Value.toBC] at hs
             exact hs.mutLoan_adt_inv.2
-      have hsource := SharedSubtypeMixed.transRule hlatest hfuture
+      have hsource := SharedSubtypeMixed.transRule hlatest.pkill hfuture
       obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn hchild
         (List.mem_append_right _ (by simp)) hT hsource
       obtain ⟨href, hi, hbc⟩ := ht.refines hinv

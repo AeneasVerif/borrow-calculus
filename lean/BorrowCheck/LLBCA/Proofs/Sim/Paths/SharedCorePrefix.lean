@@ -166,7 +166,7 @@ theorem PlaceEval.sharedCorePrefix
       have hb := hwf.toWellFormed.cml_payload_view hwf.declsWf hr hborrow List.mem_cons_self
       obtain ⟨hcw, hcl, hcc⟩ := hread.sharedCore_facts hwf hacyc
       simp only [Value.sharedCore]
-      exact .shared (.transRule (Value.sharedCore_toBC hwf.declsWf hchild) hb)
+      exact .shared (.transRule (Value.sharedCore_toBC hwf.declsWf hchild) hb.pkill)
         hcw hcl hcc (ih hP hread)
 
 /-- The shared core has the source depth of every all-valid shared view of a
@@ -284,7 +284,10 @@ theorem PlaceEval.sharedCore_observation_forward
         intro σ hσ
         have hκ := hσ.toSharedCore hD hw
         simp only [Value.sharedCore] at hκ
-        exact (hchild.shared_toBC hD).transGhost hD hchild (.transRule hb hκ)
+        /- PN-TODO(RC-18-sharedcore): the shared core comparison `hκ` is produced at `∘`
+           (`toSharedCore`), while RC-18 reads the payload's views at `±Γ`, so `transGhost`
+           needs `hκ` at `±Γ`. -/
+        exact (hchild.shared_toBC hD).transGhost hD hchild (.transRule hb sorry)
       exact ih hP hread (forward hsbase) htbase (forward hs)
         (hread.sharedCore_sourceDepth hwf hacyc (forward hsbase) hlb hd)
 

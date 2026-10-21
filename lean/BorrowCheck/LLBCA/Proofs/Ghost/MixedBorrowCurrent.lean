@@ -249,113 +249,113 @@ The mixed port of `Typing/ReservedInitialProjection.lean`'s `InitialBorrowView` 
 (`mutLoan_to_resBorrow_dead`, `resLoan_to_resBorrow_dead`, `resBorrow_to_mutBorrow`). -/
 
 private def InitialBorrowViewM (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.LftCtx)
-    (G : Finset Lifetime) (reservation : Option Lifetime) (observer : Lifetime)
+    (G : Finset Lifetime) (ε : LLBCA.Polarity) (reservation : Option Lifetime) (observer : Lifetime)
     (future current : Value) : Value → Prop
   | .mutBorrow α p c =>
       ¬ LftDead Γ.toLftCtx (LftVar.toFree? α) ∧
         LftGe Γ.toLftCtx (LftVar.toFree? α) (some observer) ∧
-        SharedSubtypeMixed D Δ Γ G .circ future p ∧ SharedSubtypeMixed D Δ Γ G .circ c current
+        SharedSubtypeMixed D Δ Γ G ε future p ∧ SharedSubtypeMixed D Δ Γ G ε c current
   | .resBorrow α p β f =>
       LftLe Γ.toLftCtx (LftVar.toFree? α) reservation ∧ ¬ LftDead Γ.toLftCtx (LftVar.toFree? β) ∧
         LftGe Γ.toLftCtx (LftVar.toFree? β) (some observer) ∧
-        SharedSubtypeMixed D Δ Γ G .circ future f ∧ SharedSubtypeMixed D Δ Γ G .circ p current
+        SharedSubtypeMixed D Δ Γ G ε future f ∧ SharedSubtypeMixed D Δ Γ G ε p current
   | .mutLoan α c =>
       LftDead Γ.toLftCtx (LftVar.toFree? α) ∧
-        InitialBorrowViewM D Δ Γ G reservation observer future current c
-  | .shrLoan _ c => InitialBorrowViewM D Δ Γ G reservation observer future current c
+        InitialBorrowViewM D Δ Γ G ε reservation observer future current c
+  | .shrLoan _ c => InitialBorrowViewM D Δ Γ G ε reservation observer future current c
   | .resLoan _ _ _ β f =>
       LftDead Γ.toLftCtx (LftVar.toFree? β) ∧
-        InitialBorrowViewM D Δ Γ G reservation observer future current f
+        InitialBorrowViewM D Δ Γ G ε reservation observer future current f
   | _ => False
 
 private theorem InitialBorrowViewM.backward
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {reservation : Option Lifetime} {observer : Lifetime}
     {source target future current : Value}
-    (h : SharedSubtypeMixed D Δ Γ G .circ source target)
-    (ho : InitialBorrowViewM D Δ Γ G reservation observer future current target) :
-    InitialBorrowViewM D Δ Γ G reservation observer future current source := by
+    (h : SharedSubtypeMixed D Δ Γ G ε source target)
+    (ho : InitialBorrowViewM D Δ Γ G ε reservation observer future current target) :
+    InitialBorrowViewM D Δ Γ G ε reservation observer future current source := by
   refine @SharedSubtypeMixed.rec D Δ
-    (motive_1 := fun Γ G ε source target _ => ε = .circ →
-      InitialBorrowViewM D Δ Γ G reservation observer future current target →
-        InitialBorrowViewM D Δ Γ G reservation observer future current source)
+    (motive_1 := fun Γ G ε source target _ =>
+      InitialBorrowViewM D Δ Γ G ε reservation observer future current target →
+        InitialBorrowViewM D Δ Γ G ε reservation observer future current source)
     (motive_2 := fun _ _ _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
     ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?bot
     ?mutLoanDeadLeft ?shrLoanLeft ?mutLoanRight ?shrLoanRight ?tuple ?adt ?cons ?consAdt
     ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
-    ?invariant _ _ _ _ _ h rfl ho
+    ?invariant _ _ _ _ _ h ho
   case refl =>
-      pn_circ_intros; rename_i he ho
+      intros; rename_i he ho
       subst he; exact ho
   case transRule =>
-      pn_circ_intros; rename_i ih₀ ih₁ ho
+      intros; rename_i ih₀ ih₁ ho
       exact ih₀ (ih₁ ho)
   case literalValue =>
-      pn_circ_intros; rename_i hs ht ho
+      intros; rename_i hs ht ho
       subst ht
       simp only [Literal.Val.toType, InitialBorrowViewM] at ho
   case mutBorrow =>
-      pn_circ_intros; rename_i hs ht hl hc hi _ _ ho
+      intros; rename_i hs ht hl hc hi _ _ ho
       subst hs; subst ht
       simp only [InitialBorrowViewM, LftVar.toFree?_monadLift] at ho ⊢
       exact ⟨fun hd => ho.1 (hd.leDead hl), .trans ho.2.1 hl,
         .transRule ho.2.2.1 hc, .transRule hi ho.2.2.2⟩
   case resBorrow =>
-      pn_circ_intros; rename_i hs ht hα hβ hp hf _ _ ho
+      intros; rename_i hs ht hα hβ hp hf _ _ ho
       subst hs; subst ht
       simp only [InitialBorrowViewM, LftVar.toFree?_monadLift] at ho ⊢
       exact ⟨.trans hα ho.1, fun hd => ho.2.1 (hd.leDead hβ),
         .trans ho.2.2.1 hβ, .transRule ho.2.2.2.1 hf, .transRule hp ho.2.2.2.2⟩
   case mutLoan =>
-      pn_circ_intros; rename_i hs ht hl _ ih ho
+      intros; rename_i hs ht hl _ ih ho
       subst hs; subst ht
       simp only [InitialBorrowViewM, LftVar.toFree?_monadLift] at ho ⊢
       exact ⟨ho.1.leDead hl, ih ho.2⟩
   case shrLoan =>
-      pn_circ_intros; rename_i hs ht _ ih ho
+      intros; rename_i hs ht _ ih ho
       subst hs; subst ht
       exact ih ho
   case resLoan =>
-      pn_circ_intros; rename_i hs ht hα hβ _ _ _ _ ihf ho
+      intros; rename_i hs ht hα hβ _ _ _ _ ihf ho
       subst hs; subst ht
       simp only [InitialBorrowViewM, LftVar.toFree?_monadLift] at ho ⊢
       exact ⟨ho.1.leDead hβ, ihf ho.2⟩
   case resLoanActivate =>
-      pn_circ_intros; rename_i hs ht _ _ _ ho
+      intros; rename_i hs ht _ _ _ ho
       subst hs; subst ht
       exact ho
   case resBorrowActivate =>
-      pn_circ_intros; rename_i hs ht hd ho
+      intros; rename_i hs ht hd ho
       subst hs; subst ht
       simp only [InitialBorrowViewM, LftVar.toFree?_monadLift] at ho ⊢
       exact ⟨.deadLe hd, ho⟩
   case resLoanDeadRight =>
-      pn_circ_intros; rename_i hs ht _ _ _ ho
+      intros; rename_i hs ht _ _ _ ho
       subst hs; subst ht
       exact ho
   case resBorrowRight =>
-      pn_circ_intros; rename_i hs ht ho
+      intros; rename_i hs ht ho
       subst hs; subst ht
       simp only [InitialBorrowViewM, LftVar.toFree?_monadLift] at ho ⊢
       exact ho.2
   case mutLoanDeadLeft =>
-      pn_circ_intros; rename_i hs ht hd _ ih ho
+      intros; rename_i hs ht hd _ ih ho
       subst hs; subst ht
       simp only [InitialBorrowViewM, LftVar.toFree?_monadLift]
       exact ⟨hd, ih ho⟩
   case shrLoanLeft =>
-      pn_circ_intros; rename_i hs ht _ ih ho
+      intros; rename_i hs ht _ ih ho
       subst hs; subst ht
       exact ih ho
   case mutLoanRight =>
-      pn_circ_intros; rename_i hs ht _ ih ho
+      intros; rename_i hs ht _ ih ho
       subst hs; subst ht
       simp only [InitialBorrowViewM, LftVar.toFree?_monadLift] at ho
       rw [LLBCA.LftCtx.kill_eq_of_dead ho.1] at ih
       exact ih ho.2
   case shrLoanRight =>
-      pn_circ_intros; rename_i hs ht _ ih ho
+      intros; rename_i hs ht _ ih ho
       subst hs; subst ht
       exact ih ho
   case shrBorrow | box | tuple | adt | cons | consAdt | adtStruct | bot | fnPtr | ifThenElse
@@ -363,19 +363,19 @@ private theorem InitialBorrowViewM.backward
       intros; rename_i ho
       subst_vars
       simp only [InitialBorrowViewM] at ho
-  case fnPtrPos => pn_circ_absurd
-  case fnPtrLink => pn_circ_absurd
-  case fnPtrNegKill => pn_circ_absurd
-  case fnPtrNegLocal => pn_circ_absurd
+  case fnPtrPos => intros; subst_vars; simp only [InitialBorrowViewM] at *
+  case fnPtrLink => intros; subst_vars; simp only [InitialBorrowViewM] at *
+  case fnPtrNegKill => intros; subst_vars; simp only [InitialBorrowViewM] at *
+  case fnPtrNegLocal => intros; subst_vars; simp only [InitialBorrowViewM] at *
   case covariant | contravariant | invariant => intros; trivial
 
 private theorem InitialBorrowViewM.realize_mutBorrow
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {reservation : Option Lifetime} {observer : Lifetime} {source future current : Value}
-    (h : InitialBorrowViewM D Δ Γ G reservation observer future current source)
+    (h : InitialBorrowViewM D Δ Γ G ε reservation observer future current source)
     (hr : source.BorrowReady Γ.toLftCtx) (hw : source.WellFormedL D Δ.toBC)
     (hlc : source.LCv []) :
-    SharedSubtypeMixed D Δ Γ G .circ source (.mutBorrow (some observer) future current) := by
+    SharedSubtypeMixed D Δ Γ G ε source (.mutBorrow (some observer) future current) := by
   cases source with
   | symbolic => exact h.elim
   | ifThenElse s a b => exact h.elim
@@ -430,10 +430,10 @@ termination_by sizeOf source
 
 /-- `BC.SharedSubtype.mutLoan_to_resBorrow_dead` under `⊢_G ≤ˢ`. -/
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.mutLoan_to_resBorrow_dead
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {α reservation : Option Lifetime} {observer : Lifetime} {c promise future : Value}
     (hl : LftLive Γ.toLftCtx observer)
-    (h : SharedSubtypeMixed D Δ Γ G .circ (.mutLoan α c)
+    (h : SharedSubtypeMixed D Δ Γ G ε (.mutLoan α c)
       (.resBorrow reservation promise (some observer) future)) :
     LftDead Γ.toLftCtx α := by
   have ho := InitialBorrowViewM.backward h
@@ -444,10 +444,10 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.mutLoan_to_resBorrow_dead
 
 /-- `BC.SharedSubtype.resLoan_to_resBorrow_dead` under `⊢_G ≤ˢ`. -/
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resLoan_to_resBorrow_dead
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {α β reservation : Option Lifetime} {observer : Lifetime} {p c f promise future : Value}
     (hl : LftLive Γ.toLftCtx observer)
-    (h : SharedSubtypeMixed D Δ Γ G .circ (.resLoan α p c β f)
+    (h : SharedSubtypeMixed D Δ Γ G ε (.resLoan α p c β f)
       (.resBorrow reservation promise (some observer) future)) :
     LftDead Γ.toLftCtx β := by
   have ho := InitialBorrowViewM.backward h
@@ -458,27 +458,27 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resLoan_to_resBorrow_dead
 
 /-- `BC.SharedSubtype.resBorrow_to_mutBorrow` under `⊢_G ≤ˢ`. -/
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resBorrow_to_mutBorrow
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {reservation : Option Lifetime} {observer oldObserver : Lifetime}
     {source promise future oldPromise oldCurrent : Value}
-    (h : SharedSubtypeMixed D Δ Γ G .circ source
+    (h : SharedSubtypeMixed D Δ Γ G ε source
       (.resBorrow reservation promise (some observer) future))
     (hw : source.WellFormedL D Δ.toBC) (hlc : source.LCv []) (hl : LftLive Γ.toLftCtx observer)
     (hold : SharedSubtypeMixed D Δ Γ G .circ source
       (.mutBorrow (some oldObserver) oldPromise oldCurrent))
     (hlold : LftLive Γ.toLftCtx oldObserver) :
-    SharedSubtypeMixed D Δ Γ G .circ source (.mutBorrow (some observer) future promise) := by
+    SharedSubtypeMixed D Δ Γ G ε source (.mutBorrow (some observer) future promise) := by
   have ho := InitialBorrowViewM.backward h
     ⟨.refl (LftVar.toFree?_monadLift _), fun hd => hd.not_live hl, .refl rfl, .refl rfl,
       .refl rfl⟩
   exact ho.realize_mutBorrow (hold.borrowReady hlold) hw hlc
 
 private theorem InitialBorrowViewM.project
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {reservation : Option Lifetime} {observer : Lifetime}
     {source future current : Value}
-    (h : InitialBorrowViewM D Δ Γ G reservation observer future current source) :
-    ∃ c, source.borrowCurrent = some c ∧ SharedSubtypeMixed D Δ Γ G .circ c current := by
+    (h : InitialBorrowViewM D Δ Γ G ε reservation observer future current source) :
+    ∃ c, source.borrowCurrent = some c ∧ SharedSubtypeMixed D Δ Γ G ε c current := by
   cases source with
   | symbolic => exact h.elim
   | ifThenElse s a b => exact h.elim
@@ -491,13 +491,13 @@ private theorem InitialBorrowViewM.project
 termination_by sizeOf source
 
 private theorem InitialBorrowViewM.replace
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {reservation : Option Lifetime} {observer : Lifetime}
     {source future current selected new : Value}
-    (h : InitialBorrowViewM D Δ Γ G reservation observer future current source)
+    (h : InitialBorrowViewM D Δ Γ G ε reservation observer future current source)
     (he : source.borrowCurrent = some selected)
-    (hn : SharedSubtypeMixed D Δ Γ G .circ selected new) :
-    InitialBorrowViewM D Δ Γ G reservation observer future new source := by
+    (hn : SharedSubtypeMixed D Δ Γ G ε selected new) :
+    InitialBorrowViewM D Δ Γ G ε reservation observer future new source := by
   cases source with
   | symbolic => exact h.elim
   | ifThenElse s a b => cases he
@@ -514,11 +514,11 @@ private theorem InitialBorrowViewM.replace
 termination_by sizeOf source
 
 private theorem InitialBorrowViewM.realize
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {reservation : Option Lifetime} {observer : Lifetime} {source future current : Value}
-    (h : InitialBorrowViewM D Δ Γ G reservation observer future current source)
+    (h : InitialBorrowViewM D Δ Γ G ε reservation observer future current source)
     (hw : source.WellFormedL D Δ.toBC) (hlc : source.LCv []) :
-    SharedSubtypeMixed D Δ Γ G .circ source (.resBorrow reservation current (some observer) future) := by
+    SharedSubtypeMixed D Δ Γ G ε source (.resBorrow reservation current (some observer) future) := by
   cases source with
   | symbolic => exact h.elim
   | ifThenElse s a b => exact h.elim
@@ -567,13 +567,13 @@ termination_by sizeOf source
 
 /-- `BC.SharedSubtype.resBorrow_initial_projectionRec` under `⊢_G ≤ˢ`. -/
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resBorrow_initial_projectionRec
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {α : Option Lifetime} {β : Lifetime} {source p f : Value}
     (hw : source.WellFormedL D Δ.toBC) (hlc : source.LCv []) (hβ : LftLive Γ.toLftCtx β)
-    (h : SharedSubtypeMixed D Δ Γ G .circ source (.resBorrow α p (some β) f)) :
-    ∃ c, source.borrowCurrent = some c ∧ SharedSubtypeMixed D Δ Γ G .circ c p ∧
-      ∀ p', SharedSubtypeMixed D Δ Γ G .circ c p' →
-        SharedSubtypeMixed D Δ Γ G .circ source (.resBorrow α p' (some β) f) := by
+    (h : SharedSubtypeMixed D Δ Γ G ε source (.resBorrow α p (some β) f)) :
+    ∃ c, source.borrowCurrent = some c ∧ SharedSubtypeMixed D Δ Γ G ε c p ∧
+      ∀ p', SharedSubtypeMixed D Δ Γ G ε c p' →
+        SharedSubtypeMixed D Δ Γ G ε source (.resBorrow α p' (some β) f) := by
   have ho := InitialBorrowViewM.backward h
     ⟨.refl (LftVar.toFree?_monadLift _), fun hd => hd.not_live hβ, .refl rfl, .refl rfl,
       .refl rfl⟩
@@ -582,12 +582,12 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resBorrow_initial_projection
 
 /-- `BC.SharedSubtype.resBorrow_components` under `⊢_G ≤ˢ`. -/
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resBorrow_components
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {α α' β : Option Lifetime} {β' : Lifetime} {p p' f f' : Value}
     (hβ : LftLive Γ.toLftCtx β')
-    (h : SharedSubtypeMixed D Δ Γ G .circ (.resBorrow α p β f) (.resBorrow α' p' (some β') f')) :
-    LftLe Γ.toLftCtx α α' ∧ LftGe Γ.toLftCtx β (some β') ∧ SharedSubtypeMixed D Δ Γ G .circ f' f ∧
-      SharedSubtypeMixed D Δ Γ G .circ p p' := by
+    (h : SharedSubtypeMixed D Δ Γ G ε (.resBorrow α p β f) (.resBorrow α' p' (some β') f')) :
+    LftLe Γ.toLftCtx α α' ∧ LftGe Γ.toLftCtx β (some β') ∧ SharedSubtypeMixed D Δ Γ G ε f' f ∧
+      SharedSubtypeMixed D Δ Γ G ε p p' := by
   have ho := InitialBorrowViewM.backward h
     ⟨.refl (LftVar.toFree?_monadLift _), fun hd => hd.not_live hβ, .refl rfl, .refl rfl,
       .refl rfl⟩
@@ -596,13 +596,13 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resBorrow_components
 
 /-- `BC.SharedSubtype.mutBorrow_resBorrow_components` under `⊢_G ≤ˢ`. -/
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.mutBorrow_resBorrow_components
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {α reservation : Option Lifetime} {observer : Lifetime} {p c promise future : Value}
     (hl : LftLive Γ.toLftCtx observer)
-    (h : SharedSubtypeMixed D Δ Γ G .circ (.mutBorrow α p c)
+    (h : SharedSubtypeMixed D Δ Γ G ε (.mutBorrow α p c)
       (.resBorrow reservation promise (some observer) future)) :
-    LftGe Γ.toLftCtx α (some observer) ∧ SharedSubtypeMixed D Δ Γ G .circ future p ∧
-      SharedSubtypeMixed D Δ Γ G .circ c promise := by
+    LftGe Γ.toLftCtx α (some observer) ∧ SharedSubtypeMixed D Δ Γ G ε future p ∧
+      SharedSubtypeMixed D Δ Γ G ε c promise := by
   have ho := InitialBorrowViewM.backward h
     ⟨.refl (LftVar.toFree?_monadLift _), fun hd => hd.not_live hl, .refl rfl, .refl rfl,
       .refl rfl⟩
@@ -611,10 +611,10 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.mutBorrow_resBorrow_componen
 
 /-- `BC.SharedSubtype.resBorrow_nonloan_source` under `⊢_G ≤ˢ`. -/
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resBorrow_nonloan_source
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {reservation : Option Lifetime} {observer : Lifetime} {source promise future : Value}
     (hl : LftLive Γ.toLftCtx observer)
-    (h : SharedSubtypeMixed D Δ Γ G .circ source
+    (h : SharedSubtypeMixed D Δ Γ G ε source
       (.resBorrow reservation promise (some observer) future))
     (hm : ∀ α c, source ≠ .mutLoan α c)
     (hs : ∀ α c, source ≠ .shrLoan α c)
@@ -622,7 +622,7 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resBorrow_nonloan_source
     (hb : ∀ α p β f, source ≠ .resBorrow α p β f) :
     ∃ (α : Lifetime) (p c : Value), source = .mutBorrow (some α) p c ∧
       LftGe Γ.toLftCtx (some α) (some observer) ∧
-      SharedSubtypeMixed D Δ Γ G .circ future p ∧ SharedSubtypeMixed D Δ Γ G .circ c promise := by
+      SharedSubtypeMixed D Δ Γ G ε future p ∧ SharedSubtypeMixed D Δ Γ G ε c promise := by
   have ho := InitialBorrowViewM.backward h
     ⟨.refl (LftVar.toFree?_monadLift _), fun hd => hd.not_live hl, .refl rfl, .refl rfl,
       .refl rfl⟩
@@ -642,31 +642,31 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resBorrow_nonloan_source
 
 /-- `BC.SharedSubtype.resBorrow_nonloan_to_mutBorrow` under `⊢_G ≤ˢ`. -/
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resBorrow_nonloan_to_mutBorrow
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {reservation : Option Lifetime} {observer : Lifetime} {source promise future : Value}
     (hl : LftLive Γ.toLftCtx observer)
-    (h : SharedSubtypeMixed D Δ Γ G .circ source
+    (h : SharedSubtypeMixed D Δ Γ G ε source
       (.resBorrow reservation promise (some observer) future))
     (hm : ∀ α c, source ≠ .mutLoan α c)
     (hs : ∀ α c, source ≠ .shrLoan α c)
     (hr : ∀ α p c β f, source ≠ .resLoan α p c β f)
     (hb : ∀ α p β f, source ≠ .resBorrow α p β f) :
-    SharedSubtypeMixed D Δ Γ G .circ source (.mutBorrow (some observer) future promise) := by
+    SharedSubtypeMixed D Δ Γ G ε source (.mutBorrow (some observer) future promise) := by
   obtain ⟨α, p, c, he, hα, hf, hc⟩ := h.resBorrow_nonloan_source hl hm hs hr hb
   exact .mutBorrow he rfl hα hf hc
 
 
 /-- `BC.SharedSubtype.resLoan_resBorrow_future` under `⊢_G ≤ˢ`. -/
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resLoan_resBorrow_future
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {α β reservation : Option Lifetime} {observer : Lifetime}
     {p c f promise future : Value}
     (hw : (Value.resLoan α p c β f).WellFormedL D Δ.toBC)
     (hlc : (Value.resLoan α p c β f).LCv [])
     (hl : LftLive Γ.toLftCtx observer)
-    (h : SharedSubtypeMixed D Δ Γ G .circ (.resLoan α p c β f)
+    (h : SharedSubtypeMixed D Δ Γ G ε (.resLoan α p c β f)
       (.resBorrow reservation promise (some observer) future)) :
-    SharedSubtypeMixed D Δ Γ G .circ f (.resBorrow reservation promise (some observer) future) := by
+    SharedSubtypeMixed D Δ Γ G ε f (.resBorrow reservation promise (some observer) future) := by
   have ho := InitialBorrowViewM.backward h
     ⟨.refl (LftVar.toFree?_monadLift _), fun hd => hd.not_live hl, .refl rfl, .refl rfl,
       .refl rfl⟩

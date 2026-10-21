@@ -390,7 +390,7 @@ theorem Env.activateReserved_sbToSl (hnosb : Ω.NoHardShrBorrow Γ) :
 include hwf hloan hborrow hdisj hlinks hwLoan hwBorrow hbindings₁ hbindings₂ in
 theorem Env.activateReserved_wellFormed
     (hdead : BC.LftDead Γ (some α₀))
-    (hcurrent : HasTypeGhost D Δ Γ ∅ current p_b)
+    (hcurrent : HasTypeGhostPol D Δ Γ (.pm Γ) ∅ current p_b)
     (hfuture : SubtypeGhostPol D Δ Γ (.pm Γ) ∅ f_b f_l)
     (hseq : subtypedValSequence D Δ Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b))
       Ω.loanSet current (p_b :: ts_b) returned)
@@ -426,10 +426,10 @@ theorem Env.activateReserved_wellFormed
   have hlocalLoan := Value.SharedTransform.activate_resLoan hD hwL hnL hloanImage hdead @hloanViews
   have hreturnedViews : ∀ t ∈ p_b :: ts_b, SharedSubtypeVT D Δ Γ returned t := by
     intro t hm
-    have ht : SubtypeGhost D Δ Γ _ current.toBC t :=
-      .transRule (SubtypeMixed.of_empty_alpha hcurrent) (hwB.2.2.2.2.1.mem_subtype hm)
+    have ht : SubtypeGhostPol D Δ Γ (.pm Γ) _ current.toBC t :=
+      .transRule (SubtypeMixed.of_empty_alpha_pm hcurrent) (hwB.2.2.2.2.1.mem_subtypePm hm)
     have hv := SharedSubtypeVTP.transGhost hD hwCurrent (hwCurrent.shared_toBC hD)
-      (ht.toSharedRec hD hwCurrent.toBC)
+      (ht.toSharedRecPol hD hwCurrent.toBC)
     exact hseq.subtypeSteps.sharedSubtype hD ⟨_, hwCurrent⟩ hv
   have hborrowViews : ∀ {Γb' Γ' : LftCtx} {b t f'}, LftCtx.BaseLe Γ Γb' → LftCtx.ViewLe Γ Γ' →
       BC.LftGe Γ' (some β₀) b → t ∈ p_b :: ts_b → SharedSubtypeGhost D Δ Γ' f' f_b_0 →

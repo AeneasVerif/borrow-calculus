@@ -374,7 +374,7 @@ private theorem resolve_read_toBC {π : Path} {v : Value} (hr : EnvRead Ω π v)
   · rw [Value.resolveReservedAt_id hn]
   · exact he
 
-variable {Αs : BC.LftSet} (hcurrent : HasTypeGhost D Δ Γ ∅ current p)
+variable {Αs : BC.LftSet} (hcurrent : HasTypeGhostPol D Δ Γ (.pm Γ) ∅ current p)
   (hsequence : subtypedValSequence D Δ Γ Αs Ω.loanSet current (p :: ts_b) returned)
 
 include hwf hl hb hcurrent hsequence in
@@ -382,11 +382,11 @@ private theorem resolve_returned_view {τ : BC.Value} (hτ : τ ∈ p :: ts_b) :
     SharedSubtypeVT D Δ Γ returned τ := by
   have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hl).2.2.2.1
   have hwBorrow := Env.wellFormed_read_at hwf.bindingsWf hb
-  have hs : SubtypeGhost D Δ Γ (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b))
+  have hs : SubtypeGhostPol D Δ Γ (.pm Γ) (BC.LftSet.filterLe Γ (some β₀) (Ω.alphaAt Γ π_b))
       current.toBC τ :=
-    .transRule hcurrent.of_empty_alpha (hwBorrow.2.2.2.2.1.mem_subtype hτ)
+    .transRule hcurrent.of_empty_alpha_pm (hwBorrow.2.2.2.2.1.mem_subtypePm hτ)
   have hv := SharedSubtypeVTP.transGhost hwf.declsWf hwCurrent
-    (hwCurrent.shared_toBC hwf.declsWf) (hs.toSharedRec hwf.declsWf hwCurrent.toBC)
+    (hwCurrent.shared_toBC hwf.declsWf) (hs.toSharedRecPol hwf.declsWf hwCurrent.toBC)
   exact hsequence.subtypeSteps.sharedSubtype hwf.declsWf ⟨_, hwCurrent⟩ hv
 
 include hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in

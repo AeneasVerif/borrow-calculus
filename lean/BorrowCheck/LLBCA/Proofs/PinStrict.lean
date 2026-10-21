@@ -15,7 +15,7 @@ and pinned type have valid lifetimes is a strict pin.
 namespace BorrowCheck.LLBCA
 
 /-- The direction `→` of `Pin.allowDead_iff`. The witness: the lifetime arguments
-    `endLftArgs(Γ ∪ β⃗, κ⃗)` and the type arguments `end_Γ(τ⃗′_j)`. The `+Γ` derivation is moved
+    `endLftArgs(Γ ∪ β⃗, κ⃗)` and the type arguments `end_Γ(τ⃗′_j)`. The `±Γ` derivation is moved
     by the ending `end_Γ` (`sharedMixed_endTransportPol` at `EndRelFix Γ`), which fixes the
     pinned type (its lifetimes are valid); the strict callability is the permissive one in which
     the `∅` standing for the binders `β⃗` are filled back (`Value.CallableAt.ofLftUndrop`). -/

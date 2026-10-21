@@ -33,13 +33,13 @@ theorem SharedSubtypeVT.resLoan_hidden_future
         · exact .transRule hs.1.pkill (ih hm hs.2)
   have hcompat := hpf.trans (BC.Subtype.toCompatRec hD hsub.toKill hf.toL)
   have hcurrent : SharedSubtypeVT D Δ Γ v_c (.bot τ_p) := .bot rfl hcp
-  have hactivate : SharedSubtypeGhost D Δ Γ
+  have hactivate : SharedSubtypeGhostPol D Δ Γ (.pm Γ)
       (.resLoan (none : Option Lifetime) τ_p (.bot τ_p) β τ_view)
       (.mutLoan β τ_view) :=
     .resLoanActivate rfl rfl .empty
       (BC.Compat.bot rfl (.refl rfl)).symm (BC.Compat.bot rfl hcompat)
-  have hhide : SharedSubtypeGhost D Δ Γ (.mutLoan β τ_view) τ :=
-    .mutLoanDeadLeft rfl rfl hdead (.of_bc hshared)
+  have hhide : SharedSubtypeGhostPol D Δ Γ (.pm Γ) (.mutLoan β τ_view) τ :=
+    .mutLoanDeadLeft rfl rfl hdead (.of_bc_pm hshared)
   exact .resLoan rfl (.deadLe .empty) hb (.refl rfl) hcurrent hmem
     (.transRule hactivate hhide)
 

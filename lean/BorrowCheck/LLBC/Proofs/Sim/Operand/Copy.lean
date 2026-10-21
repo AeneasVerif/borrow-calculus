@@ -70,7 +70,7 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
       have hc := Call.compat_layout (Δ := Δ) hD hw₀.arityOk
         hcurrent
       have hc' := Call.compat_layout (Δ := Δ) hD hw₀.arityOk
-        (hsub.toCompatRec hD hw₀.toL)
+        (hsub.pkill.toCompatRec hD hw₀.toL)
       exact ⟨.shrBorrow ℓ τ_w, .shrBorrow rfl rfl (.refl rfl),
         .shrBorrow rfl (hc'.symm.trans (hc.trans hAnn)) rfl⟩
   | @tuple v v' vs vs' hv hv' hlen hc ih =>

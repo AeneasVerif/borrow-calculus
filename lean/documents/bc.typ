@@ -4246,13 +4246,13 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-SharedBorrow],
-      $#jlftge($Gamma$, $alpha_(0)$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau_(0)$, $tau'$)$,
+      $#jlftge($Gamma$, $alpha_(0)$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $#polpm($Gamma_(b)$)$, $tau_(0)$, $tau'$)$,
       $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avsb($ell$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau_(b)$)$, $#tshrb($beta^?$, $tau'$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-DeadSharedBorrow],
-      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau_(0)$, $tau'$)$,
+      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $#polpm($Gamma_(b)$)$, $tau_(0)$, $tau'$)$,
       $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avdsb($alpha^?$, $tau_(0)$, $tau_(b)$)$, $#tshrb($beta^?$, $tau'$)$)$,
     ) $)
   #v(1.4em)
@@ -4262,19 +4262,19 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [SharedSubtype-MutableLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha_(0)$, $beta^?$) quad tau_("view") in (tau_(f) :: tau_("seq"))$, $#jssubmixed($D$, $Delta$, $Gamma$, $#tmutl($beta^?$, $tau_("view")$)$, $tau$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha_(0)$, $beta^?$) quad tau_("view") in (tau_(f) :: tau_("seq"))$, $#jssubmixed($D$, $Delta$, $Gamma$, $#polpm($Gamma_(b)$)$, $#tmutl($beta^?$, $tau_("view")$)$, $tau$)$),
       $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avml($"vis"$, $ell$, $alpha_(0)$, $alpha$, $tau_(f)$, $tau_("seq")$)$, $tau$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-VirtualMutableLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha_(0)$, $beta^?$) quad tau_("view") in (tau_(f) :: tau_("seq"))$, $#jssubmixed($D$, $Delta$, $Gamma$, $#tmutl($beta^?$, $tau_("view")$)$, $tau$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha_(0)$, $beta^?$) quad tau_("view") in (tau_(f) :: tau_("seq"))$, $#jssubmixed($D$, $Delta$, $Gamma$, $#polpm($Gamma_(b)$)$, $#tmutl($beta^?$, $tau_("view")$)$, $tau$)$),
       $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avvml($alpha_(0)$, $alpha$, $v_("inner")$, $tau_(f)$, $tau_("seq")$)$, $tau$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-CyclicMutableLoan],
-      $tau_("view") in (tau_(f) :: tau_("seq")) quad #jssubmixed($D$, $Delta$, $Gamma$, $#tmutl($beta^?$, $tau_("view")$)$, $tau$)$,
+      $tau_("view") in (tau_(f) :: tau_("seq")) quad #jssubmixed($D$, $Delta$, $Gamma$, $#polpm($Gamma_(b)$)$, $#tmutl($beta^?$, $tau_("view")$)$, $tau$)$,
       $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avcml($"vis"$, $ell$, $Α_(c)$, $alpha^?$, $tau_(f)$, $tau_("seq")$)$, $tau$)$,
     ) $)
   #v(1.4em)
@@ -4307,13 +4307,13 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-ReservedBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha_(0)$, $alpha'^?$) quad #jlftge($Gamma$, $beta_(0)$, $beta'^?$) quad tau_("view") in (tau_(p) :: tau s) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau'_(f)$, $tau_(f,0)$)$, $#jssubmixed($D$, $Delta$, $Gamma$, $#tresb($alpha'^?$, $tau_("view")$, $beta'^?$, $tau'_(f)$)$, $tau$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha_(0)$, $alpha'^?$) quad #jlftge($Gamma$, $beta_(0)$, $beta'^?$) quad tau_("view") in (tau_(p) :: tau s) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau'_(f)$, $tau_(f,0)$)$, $#jssubmixed($D$, $Delta$, $Gamma$, $#polpm($Gamma_(b)$)$, $#tresb($alpha'^?$, $tau_("view")$, $beta'^?$, $tau'_(f)$)$, $tau$)$),
       $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avrb($"res"$, $ell$, $alpha_(0)$, $alpha$, $tau_(p)$, $tau s$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$)$, $tau$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-CyclicReservedBorrow],
-      $#jlftge($Gamma$, $beta_(0)$, $beta'^?$) quad tau_("view") in (tau_(p) :: tau s) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau'_(f)$, $tau_(f,0)$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau_("view")$, $tau'_(c)$)$,
+      $#jlftge($Gamma$, $beta_(0)$, $beta'^?$) quad tau_("view") in (tau_(p) :: tau s) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau'_(f)$, $tau_(f,0)$) quad #jssubmixed($D$, $Delta$, $Gamma$, $#polpm($Gamma_(b)$)$, $tau_("view")$, $tau'_(c)$)$,
       $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avcrb($ell$, $Α_(c)$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$, $tau_(p)$, $tau s$)$, $#tmutb($beta'^?$, $tau'_(f)$, $tau'_(c)$)$)$,
     ) $)
   #v(1.4em)
@@ -4342,13 +4342,13 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-ReservedLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($Gamma$, $alpha_(0)$, $alpha'^?$) quad #jlftle($Gamma$, $beta_(0)$, $beta'^?$) quad #jcompat($D$, $tau_(p)$, $tau'_(p)$) quad #jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v_(c)$, $tau'_(c)$)$, $tau_("view") in (tau_(f) :: tau s) quad #jssubmixed($D$, $Delta$, $Gamma$, $#tresl($alpha'^?$, $tau'_(p)$, $tau'_(c)$, $beta'^?$, $tau_("view")$)$, $tau$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($Gamma$, $alpha_(0)$, $alpha'^?$) quad #jlftle($Gamma$, $beta_(0)$, $beta'^?$) quad #jcompat($D$, $tau_(p)$, $tau'_(p)$) quad #jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $v_(c)$, $tau'_(c)$)$, $tau_("view") in (tau_(f) :: tau s) quad #jssubmixed($D$, $Delta$, $Gamma$, $#polpm($Gamma_(b)$)$, $#tresl($alpha'^?$, $tau'_(p)$, $tau'_(c)$, $beta'^?$, $tau_("view")$)$, $tau$)$),
       $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avrl($"res"$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $"vis"$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau s$)$, $tau$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-CyclicReservedLoan],
-      $#jlftle($Gamma$, $beta_(0)$, $beta'^?$) quad tau_("view") in (tau_(f) :: tau s) quad #jssubmixed($D$, $Delta$, $Gamma$, $#tmutl($beta'^?$, $tau_("view")$)$, $tau$)$,
+      $#jlftle($Gamma$, $beta_(0)$, $beta'^?$) quad tau_("view") in (tau_(f) :: tau s) quad #jssubmixed($D$, $Delta$, $Gamma$, $#polpm($Gamma_(b)$)$, $#tmutl($beta'^?$, $tau_("view")$)$, $tau$)$,
       $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avcrl($"vis"$, $ell$, $Α_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$, $v_(c)$)$, $tau$)$,
     ) $)
   #v(1.4em)
@@ -4513,7 +4513,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-SharedBorrow],
-      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau$, $tau'$)$,
+      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $#polpm($Gamma$)$, $tau$, $tau'$)$,
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avsb($ell$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$)$, $(#avsb($ell$, $alpha_(0)$, $tau_(0)$, $beta^?$, $tau'$))$)$,
     ) $)
   #v(1.4em)
@@ -4523,7 +4523,7 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Subtype-DeadSharedBorrow],
-      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau$, $tau'$)$,
+      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $#polpm($Gamma$)$, $tau$, $tau'$)$,
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avdsb($alpha^?$, $tau_(0)$, $tau$)$, $(#avdsb($beta^?$, $tau_(0)$, $tau'$))$)$,
     ) $,
   )
@@ -5075,7 +5075,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Copy-SharedBorrow],
-      $#jssubmixed($D$, $Delta$, $Gamma$, $tau_(0)$, $tau'$) quad #jlftge($Gamma$, $alpha_(0)$, $beta$)$,
+      $#jssubmixed($D$, $Delta$, $Gamma$, $#polpm($Gamma$)$, $tau_(0)$, $tau'$) quad #jlftge($Gamma$, $alpha_(0)$, $beta$)$,
       $#jacopy($D$, $Delta$, $Gamma$, $#avsb($ell$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$)$, $#avsb($ell$, $beta$, $tau'$, $beta$, $tau'$)$)$,
     ) $)
   #v(1.4em)

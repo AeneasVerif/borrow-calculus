@@ -78,13 +78,13 @@ theorem normalize_literal_place
       subst hv
       rw [← htarget] at hs
       exact ((SharedReservedRoot.resLoan
-        (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs).copy
+        (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs.pkill).copy
         (.lit rfl) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
   | resBorrow hv ha hb hm hf hs =>
       subst hv
       rw [← htarget] at hs
       exact ((SharedReservedRoot.resBorrow (current := .tuple [])
-        (fun hd => (BC.LftDead.leDead hd ha).not_live hal.1) hs).copy
+        (fun hd => (BC.LftDead.leDead hd ha).not_live hal.1) hs.pkill).copy
         (.lit rfl) (BC.Copy.lit (Δ := Δ.toBC) rfl rfl)).elim
   | cyclicResLoan hv hb hm hs =>
       subst hv
@@ -108,7 +108,7 @@ theorem normalize_literal_place
       subst hv
       rw [← htarget] at hs
       obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
-      exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hs
+      exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hs.pkill
         (.lit rfl) (.lit rfl)).elim
   | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons
@@ -271,14 +271,14 @@ theorem normalize_symbolic_place
       subst hv
       rw [← htarget] at hs
       exact ((SharedReservedRoot.resLoan
-        (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs).copy
+        (fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1) hs.pkill).copy
         (.symbolic rfl)
         (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
   | resBorrow hv ha hb hm hf hs =>
       subst hv
       rw [← htarget] at hs
       exact ((SharedReservedRoot.resBorrow (current := .tuple [])
-        (fun hd => (BC.LftDead.leDead hd ha).not_live hal.1) hs).copy
+        (fun hd => (BC.LftDead.leDead hd ha).not_live hal.1) hs.pkill).copy
         (.symbolic rfl)
         (BC.Copy.symbolic (Δ := Δ.toBC) rfl rfl)).elim
   | cyclicResLoan hv hb hm hs =>
@@ -306,7 +306,7 @@ theorem normalize_symbolic_place
       subst hv
       rw [← htarget] at hs
       obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
-      exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hs
+      exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hs.pkill
         (.symbolic rfl) (.symbolic rfl)).elim
   | lit | symbolicElim | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons

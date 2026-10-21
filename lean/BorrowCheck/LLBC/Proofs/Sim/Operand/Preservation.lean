@@ -1028,7 +1028,7 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
       intro ht hw
       subst hv; subst hv'
       obtain ⟨hw₀, hcurrent⟩ := ht.root.copyView rfl
-      have hnew := hsub.toCompatRec hD hw₀.toL
+      have hnew := hsub.pkill.toCompatRec hD hw₀.toL
       have hw' := hnew.wf_fwd hD hw₀
       have hs₀ := Call.compat_layout (Δ := Δ) hD hw₀.arityOk hcurrent
       have hs' := Call.compat_layout (Δ := Δ) hD hw₀.arityOk hnew
