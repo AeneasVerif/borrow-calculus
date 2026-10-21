@@ -1409,7 +1409,7 @@ theorem Value.cyclicSnapshot_wellFormed_of
                   case hlink =>
                     -- the erased-current snapshot comparison as a link (`±`): the snapshot link
                     -- (`CyclicRepr.toBC_link`) then the old link, read trans-free at `±`
-                    have hsubPm : SubtypeMixed D Δ ⟨bases.ctx, g, hg⟩ g (.pm ⟨bases.ctx, g, hg⟩) Α
+                    have hsubPm : SubtypeMixed D Δ ⟨bases.ctx, g, hg, anc⟩ g (.pm ⟨bases.ctx, g, hg, anc⟩) Α
                         (b.cyclicSnapshot bases true Α).toBC (.mutBorrow (some (.free β)) f p) :=
                       .transRule (hr.toBC_link (.refl _) (.refl _)
                         (hs.child (e := .loan) rfl hv.2.1 hbc true).1) hv.2.2
