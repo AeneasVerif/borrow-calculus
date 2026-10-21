@@ -502,6 +502,54 @@ private theorem forall_wf_map {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (s : SymbolId)
     ⟨closedIn_expand s c τ₀ (BC.Value.WellFormed.closed _ (h τ₀ h₀)),
       ((BC.Value.compat_expand s c τ₀ (h τ₀ h₀)).wellFormedL_iff hD).mpr (h τ₀ h₀).toL⟩
 
+/-- Erasing the function-pointer types commutes with simplification (RC-20). -/
+theorem fnErase_expandFn (s : SymbolId) (b : Bool) :
+    ∀ τ : BC.Value, fnErase (τ.expandFn s b) = (fnErase τ).expandFn s b
+  | .lit _ | .var _ | .symbolic _ _ | .bot _ | .fnPtr _ _ _ _ => by
+      simp only [BC.Value.expandFn, fnErase, List.map_nil]
+  | .tuple τs => by
+      simp only [BC.Value.expandFn, fnErase, List.map_map]
+      congr 1
+      exact List.map_congr_left fun τ _ => fnErase_expandFn s b τ
+  | .mutBorrow α τ_p τ_c => by
+      simp only [BC.Value.expandFn, fnErase, fnErase_expandFn s b τ_p, fnErase_expandFn s b τ_c]
+  | .shrBorrow α τ => by simp only [BC.Value.expandFn, fnErase, fnErase_expandFn s b τ]
+  | .mutLoan α τ => by simp only [BC.Value.expandFn, fnErase, fnErase_expandFn s b τ]
+  | .shrLoan α τ => by simp only [BC.Value.expandFn, fnErase, fnErase_expandFn s b τ]
+  | .resBorrow α τ_p β τ_f => by
+      simp only [BC.Value.expandFn, fnErase, fnErase_expandFn s b τ_p, fnErase_expandFn s b τ_f]
+  | .resLoan α τ_p τ_c β τ_f => by
+      simp only [BC.Value.expandFn, fnErase, fnErase_expandFn s b τ_p, fnErase_expandFn s b τ_c,
+        fnErase_expandFn s b τ_f]
+  | .box τ => by simp only [BC.Value.expandFn, fnErase, fnErase_expandFn s b τ]
+  | .adt T αs τs => by
+      simp only [BC.Value.expandFn, fnErase, List.map_map]
+      congr 1
+      exact List.map_congr_left fun τ _ => fnErase_expandFn s b τ
+  | .cons T n τs υs => by
+      simp only [BC.Value.expandFn, fnErase, List.map_map]
+      congr 1
+      exact List.map_congr_left fun τ _ => fnErase_expandFn s b τ
+  | .ifThenElse s' τ₀ τ₁ => by
+      by_cases h : s = s'
+      · subst h
+        cases b with
+        | true => simp only [BC.Value.expandFn, fnErase, if_true, fnErase_expandFn s true τ₀]
+        | false => simp only [BC.Value.expandFn, fnErase, if_true, Bool.false_eq_true,
+            if_false, fnErase_expandFn s false τ₁]
+      · simp only [BC.Value.expandFn, fnErase, h, if_false, fnErase_expandFn s b τ₀,
+          fnErase_expandFn s b τ₁]
+
+/-- **Simplification preserves the core comparison** (RC-20) from a well-formed source. -/
+theorem SharedSubtypeCore.expandRec {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
+    (s : SymbolId) (c : Bool) {Γ : LftCtx} {a b : BC.Value}
+    (h : SharedSubtypeCore D Δ Γ a b) (ha : a.WellFormed D Δ.toBC) :
+    SharedSubtypeCore D Δ Γ (a.expandFn s c) (b.expandFn s c) := by
+  obtain ⟨m, he, hc, hm, hs⟩ := h
+  exact ⟨m.expandFn s c, by rw [fnErase_expandFn, fnErase_expandFn, he],
+    BC.Compat.expandFn s c ha hm hc, wellFormed_expand hD s c hm,
+    hs.expandRec hD s c hm.toL (BC.Value.WellFormed.closed _ hm)⟩
+
 /-- **Simplification preserves local well-formedness** of values whose conditionals
     on the guard select the simplified branch. Type-variable concretizations are
     symbol free, hence unchanged. -/
@@ -611,7 +659,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
           simp only [Value.AllValidLifetimes] at hv
           exact ⟨BC.Compat.expandFn s c hpw hqw hcp, hdead, hτ hpw, hτ hqw,
             hsub.expandRec hD s c hpw.toL (by lcv_close),
-            hshr.expandRec hD s c hc₀w.toL (by lcv_close), hτ hc₀w⟩
+            hshr.expandRec hD s c hc₀w, hτ hc₀w⟩
       | cyclicMutLoan vis ℓ Α_c α f ts =>
           simp only [Value.WellFormed] at hw
           simp only [Value.AllValidLifetimes] at hv
@@ -629,7 +677,7 @@ theorem Value.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
             HasTypeMixed.expandFn_pm hD s c (hww.weak hD) hgw hht,
             ih (by simp at hsz; omega) hww hv.2.2.2.2.2.2 hgw, hτ hpw, hτ hqw,
             hsub.expandRec hD s c hpw.toL (by lcv_close),
-            hshr.expandRec hD s c hc₀w.toL (by lcv_close), hτ hc₀w⟩
+            hshr.expandRec hD s c hc₀w, hτ hc₀w⟩
       | virtualMutLoan α₀ α w f ts =>
           simp only [Value.WellFormed] at hw
           obtain ⟨hww, hle, hht, hseq, hforg, hfw, htw⟩ := hw
@@ -980,7 +1028,7 @@ private theorem SharedSubtypeVTP.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.expandFn, BC.Value.expandFn]
       exact .cyclicMutBorrow rfl rfl hge
         (shr_left hD s c hc hτ.2.1 (by lcv_close))
-        (shr_left hD s c hss hw.2.2.2.2.2.2.2.2.toL hw.2.2.2.2.2.2.2.2.closed)
+        (hss.expandRec hD s c hw.2.2.2.2.2.2.2.2)
   | deadMutBorrow hv ht hge hc hss =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv; subst ht
@@ -990,7 +1038,7 @@ private theorem SharedSubtypeVTP.expand_closed {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.expandFn, BC.Value.expandFn]
       exact .deadMutBorrow rfl rfl hge
         (shr_left hD s c hc hτ.2.1 (by lcv_close))
-        (shr_left hD s c hss hw.2.2.2.2.2.2.toL hw.2.2.2.2.2.2.closed)
+        (hss.expandRec hD s c hw.2.2.2.2.2.2)
   | shrBorrow hv ht hge hss =>
       intro Γwf Αwf allowDead Γv hw hτ hτc hav hg
       subst hv; subst ht

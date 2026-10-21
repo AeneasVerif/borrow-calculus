@@ -490,6 +490,25 @@ private theorem SharedSubtypeGhost.addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   SharedSubtypeMixed.addLiveF hD hfresh rfl (LftCtx.fresh_not_mem_ghosts (Γ := Γ) hfresh) hw₀ h₀ h₁
     hlc₀ h
 
+/-- `SharedSubtypeGhost.addLive` for the core comparison (RC-20). -/
+private theorem SharedSubtypeCore.addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {α : Lifetime} {τ₀ τ₁ : BC.Value}
+    (hD : D.WellFormed) (hfresh : Γ.toLftCtx.fresh α)
+    (hw₀ : τ₀.WellFormed D Δ.toBC)
+    (h₀ : α ∉ τ₀.lifetimes) (h₁ : α ∉ τ₁.lifetimes)
+    (h : SharedSubtypeCore D Δ Γ τ₀ τ₁) :
+    SharedSubtypeCore D Δ (Γ.addLive α) τ₀ τ₁ := by
+  -- PN-TODO(R5-fresh): the witness `τ_m` of the core comparison agrees with `τ₀` outside its
+  -- function-pointer types, so `α` can only occur in `τ_m` inside a function-pointer type, where
+  -- `SharedSubtypeMixed.addLiveF` cannot be applied (it needs `α ∉ τ_m.lifetimes`). Missing:
+  -- rename `α` to a lifetime `β` fresh for `Γ, τ₀, τ₁, τ_m` in `τ_m` only
+  -- (`SharedSubtypeMixed.substLifetimes` with `Equiv.swap α β`; `fnErase_substLifetimes`;
+  -- `BC.Compat.substLifetimes`; `BC.Value.WellFormed.renameLifetimes`). The renaming also
+  -- touches the layout annotations of `τ₁` (`α ∉ τ₁.lifetimes` does not cover them), so a lemma
+  -- "`⊢_ghost ≤ˢ` only reads the layout annotations up to compatibility" is needed too.
+  -- Alternative: add `lifetimes(τ_m) ⊆ lifetimes(τ₀) ∪ lifetimes(τ)` to the definition.
+  sorry
+
 /-- `SubtypeMixed.addLiveF` at `⊢_ghost`. -/
 private theorem SubtypeGhost.addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {α : Lifetime} {Α : BC.LftSet} {τ₀ τ₁ : BC.Value}
@@ -1732,10 +1751,10 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.1)
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.1)
                 (h.2.2.1.closed _) h.2.2.2.2.1,
-              SharedSubtypeGhost.addLive hD hfresh h.2.2.2.2.2.2.toL
+              SharedSubtypeCore.addLive hD hfresh h.2.2.2.2.2.2
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.1)
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.2)
-                (h.2.2.2.2.2.2.closed _) h.2.2.2.2.2.1,
+                h.2.2.2.2.2.1,
               h.2.2.2.2.2.2⟩
         | cyclicMutLoan vis ℓ Α_c β τ_f τs =>
             exact ⟨fun hvis => BC.LftDead.addLive_of_ne hfresh
@@ -1758,10 +1777,10 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.1)
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.1)
                 (h.2.2.2.2.1.closed _) h.2.2.2.2.2.2.1,
-              SharedSubtypeGhost.addLive hD hfresh h.2.2.2.2.2.2.2.2.toL
+              SharedSubtypeCore.addLive hD hfresh h.2.2.2.2.2.2.2.2
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.2.1)
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.2.2.1)
-                (h.2.2.2.2.2.2.2.2.closed _) h.2.2.2.2.2.2.2.1,
+                h.2.2.2.2.2.2.2.1,
               h.2.2.2.2.2.2.2.2⟩
         | virtualMutLoan α₀ β v τ_f τs =>
             have hty := h.2.2.1
@@ -2371,10 +2390,9 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ_u.2.1)
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hv.2.1)
           hτc.2.1 hp)
-        (SharedSubtypeGhost.addLive hD hfreshΓ hwv.2.2.2.2.2.2.toL
+        (SharedSubtypeCore.addLive hD hfreshΓ hwv.2.2.2.2.2.2
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hv.2.2.2.1)
-          (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ_u.2.2)
-          (hwv.2.2.2.2.2.2.closed _) hc)
+          (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ_u.2.2) hc)
   | cyclicMutBorrow heq hty hle hp hc =>
       subst heq
       subst hty
@@ -2388,10 +2406,9 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ_u.2.1)
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hv.2.2.1)
           hτc.2.1 hp)
-        (SharedSubtypeGhost.addLive hD hfreshΓ hwv.2.2.2.2.2.2.2.2.toL
+        (SharedSubtypeCore.addLive hD hfreshΓ hwv.2.2.2.2.2.2.2.2
           (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hv.2.2.2.2.1)
-          (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ_u.2.2)
-          (hwv.2.2.2.2.2.2.2.2.closed _) hc)
+          (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ_u.2.2) hc)
   | cyclicMutLoan heq hmem hshared =>
       /- `SharedSubtype-CyclicMutableLoan` carries no lower bound on the view's
          lifetime, so — unlike `SharedSubtype-MutableLoan` — the view can simply

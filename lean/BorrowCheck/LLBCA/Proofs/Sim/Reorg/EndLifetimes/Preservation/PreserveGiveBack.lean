@@ -166,16 +166,18 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
       BC.Compat D τ_p τ_c := by
     rw [← htoCurrent]
     exact hcurrentCompat.symm
-  have hcoreShared : SharedSubtypeGhost D Δ (Γ.killSet Alpha) τ_c_0 τ_c := by
+  have hcoreShared : SharedSubtypeCore D Δ (Γ.killSet Alpha) τ_c_0 τ_c := by
     rw [← htoCore, ← htoCurrent]
-    exact Value.sharedCore_toBC hinv.wellFormed.declsWf hborrowWf.2.2.2.1
+    exact Value.sharedCore_core_toBC hinv.wellFormed.declsWf hborrowWf.2.2.2.1
+  have hcoreWf : BC.Value.WellFormed D Δ.toBC τ_c_0 := by
+    rw [← htoCore]
+    exact Value.sharedCore_wf hinv.wellFormed.declsWf hborrowWf.2.2.2.1
   have hwfc : BC.Value.WellFormed D Δ.toBC τ_c :=
     htoCurrent ▸ (hborrowWf.2.2.2.1.weak hinv.wellFormed.declsWf).toBCWF
   have hdeadWf : ∀ {Α : BC.LftSet},
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).WellFormed
         D Δ (Γ.killSet Alpha) Α true :=
-    ⟨hpromiseCompat, .empty, hborrowWf.2.2.2.2, hwfc, hborrowWf.2.2.1, hcoreShared,
-      hcoreShared.wf_bwd hinv.wellFormed.declsWf hwfc⟩
+    ⟨hpromiseCompat, .empty, hborrowWf.2.2.2.2, hwfc, hborrowWf.2.2.1, hcoreShared, hcoreWf⟩
   have hdeadEnd :
       (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p current).Endable D Δ (Γ.killSet Alpha) →
       (Value.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c).Endable
@@ -454,13 +456,16 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     have hpromiseCompat : BC.Compat D τ_p τ_c := by
       rw [← htoCurrent]
       exact hcurrentCompat.symm
-    have hcoreShared : SharedSubtypeGhost D Δ (Γ.killSet Alpha) τ_c_0 τ_c := by
+    have hcoreShared : SharedSubtypeCore D Δ (Γ.killSet Alpha) τ_c_0 τ_c := by
       rw [← htoCore, ← htoCurrent]
-      exact Value.sharedCore_toBC hinv.wellFormed.declsWf hsourceWf.2.2.2.1
+      exact Value.sharedCore_core_toBC hinv.wellFormed.declsWf hsourceWf.2.2.2.1
+    have hcoreWf : BC.Value.WellFormed D Δ.toBC τ_c_0 := by
+      rw [← htoCore]
+      exact Value.sharedCore_wf hinv.wellFormed.declsWf hsourceWf.2.2.2.1
     have hwfc : BC.Value.WellFormed D Δ.toBC τ_c :=
       htoCurrent ▸ (hsourceWf.2.2.2.1.weak hinv.wellFormed.declsWf).toBCWF
     exact ⟨hpromiseCompat, .empty, hsourceWf.2.2.2.2, hwfc, hsourceWf.2.2.1, hcoreShared,
-      hcoreShared.wf_bwd hinv.wellFormed.declsWf hwfc⟩
+      hcoreWf⟩
   have hborrowShared :=
     Value.SharedTransform.returnMutBorrow hinv.wellFormed.declsWf
       hα₀

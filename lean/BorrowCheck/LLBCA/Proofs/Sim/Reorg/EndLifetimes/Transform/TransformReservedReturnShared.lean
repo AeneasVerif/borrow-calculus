@@ -48,7 +48,7 @@ private theorem SharedSubtypeVTP.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hshared := ((subtypeSequence.baseToMem hw.2.2.2.2.1 hm).toSharedRec hD hwp.toL).mono
         hΓ.le hΓ.ghost
       have hβ' := (hΓ.le.lftDead hd).leDead hge
-      exact .deadMutBorrow rfl ht (.deadLe hβ') hc (hshared.transRule hs)
+      exact .deadMutBorrow rfl ht (.deadLe hβ') hc (.of_ghost (hshared.transRule hs) hwp)
   | mutLoanRight ht hs ih =>
       intro he hΓ
       exact .mutLoanRight ht (ih he (hΓ.trans (LftCtx.ViewLe.kill_self _ _)))
@@ -88,7 +88,8 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
     ⟨hw.2.2.1, .empty, hw.2.2.2.2.2.1,
       BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2,
       hw.2.2.2.1.pkill,
-      (hw.2.2.2.2.1.baseToLatest).toSharedRec hD hw.2.2.2.2.2.2.1.toL,
+      .of_ghost ((hw.2.2.2.2.1.baseToLatest).toSharedRec hD hw.2.2.2.2.2.2.1.toL)
+        hw.2.2.2.2.2.2.1,
       hw.2.2.2.2.2.2.1⟩
   refine {
     sourceWf := ⟨Α, hw⟩

@@ -670,6 +670,22 @@ private theorem shrEndLSG (hD : D.WellFormed) {Δ : TyVarCtx} {Γ Γ' : LftCtx} 
   h.endLifetimesSan hD hctx hg ha.toL (endSan_of_wf ha h₀) h₁ ha.closed
     ((h.closed_iff hD).mp ha.closed)
 
+/-- `shrEndLSG` for the core comparison (RC-20): the witness is ended alongside the source
+    (`fnErase_endLifetimes_mirror`). -/
+theorem SharedSubtypeCore.endLifetimesLS (hD : D.WellFormed) {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {Ξ : BC.LftCtx}
+    (hctx : BC.EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ) (hg : BC.EndCtx Γ.killGhosts Γ'.killGhosts Ξ)
+    {a b a' b' : BC.Value} (h : SharedSubtypeCore D Δ Γ a b) (ha : a.WellFormed D Δ.toBC)
+    (h₀ : a.EndLifetimes D Ξ a') (h₁ : (b.sanitize []).EndLifetimes D Ξ b') :
+    SharedSubtypeCore D Δ Γ' a' b' := by
+  obtain ⟨m, he, hc, hm, hs⟩ := h
+  obtain ⟨m', hm', he'⟩ :=
+    fnErase_endLifetimes_mirror h₀ he (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hm))
+  have hca := (h₀.wellFormedL_compat (Δ := Δ.toBC) hD (BC.Value.WellFormed.closed _ ha)).2 ha.toL
+  have hcm := (hm'.wellFormedL_compat (Δ := Δ.toBC) hD (BC.Value.WellFormed.closed _ hm)).2 hm.toL
+  exact ⟨m', he', hca.symm.trans (hc.trans hcm), hm'.wf_fwd hD hm,
+    shrEndLSG hD hctx hg hs hm hm' h₁⟩
+
 /-- `⊢_ghost ≤&` from an ending of a sanitized source to a closed target. -/
 private theorem shrEndSLG (hD : D.WellFormed) {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ξ : BC.LftCtx}
     (hctx : BC.EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ) (hg : BC.EndCtx Γ.killGhosts Γ'.killGhosts Ξ)
@@ -887,7 +903,7 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
       exact .deadMutBorrow rfl rfl hle
         (shrEndSLG hD hctx.endCtx hg hpromise
           (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ).2.1 hendp' hendp₀)
-        (shrEndLSG hD hctx.endCtx hg hcurrent hwfv.2.2.2 hendc₀ hendc')
+        (hcurrent.endLifetimesLS hD hctx.endCtx hg hwfv.2.2.2 hendc₀ hendc')
   | cyclicMutBorrow hv hτ hα hpromise hcurrent =>
       intro v' τ' hendv hend hwfτ hvv
       subst hv
@@ -902,7 +918,7 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
       exact .cyclicMutBorrow rfl rfl hle
         (shrEndSLG hD hctx.endCtx hg hpromise
           (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ).2.1 hendp' hendp₀)
-        (shrEndLSG hD hctx.endCtx hg hcurrent hwfv.2.2.2.2 hendc₀ hendc')
+        (hcurrent.endLifetimesLS hD hctx.endCtx hg hwfv.2.2.2.2 hendc₀ hendc')
   | shrBorrow hv hτ hα hshared =>
       intro v' τ' hendv hend hwfτ hvv
       subst hv

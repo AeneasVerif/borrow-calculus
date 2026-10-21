@@ -1590,6 +1590,24 @@ private theorem sharedEndWF {Δ : TyVarCtx} (hD : D.WellFormed)
     SharedSubtypeMixed D Δ Γ' G' .circ τ'₀ τ'₁ :=
   h.endLifetimesRec hD hctx hleaf hw.toL h₀ h₁ hw.closed ((h.closed_iff hD).mp hw.closed)
 
+/-- `sharedEndWF` for the core comparison (RC-20): the witness is ended alongside the source
+    (`fnErase_endLifetimes_mirror`). -/
+private theorem coreEndWF {Δ : TyVarCtx} (hD : D.WellFormed)
+    {Γ Γ' : LftCtx} {Ξ : BC.LftCtx}
+    (hctx : BC.EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
+    (hleaf : BC.EndCtx (Γ.toLftCtx.killSet Γ.ghosts) (Γ'.toLftCtx.killSet Γ'.ghosts) Ξ)
+    {τ₀ τ₁ τ'₀ τ'₁ : BC.Value} (h : SharedSubtypeCore D Δ Γ τ₀ τ₁)
+    (hw : τ₀.WellFormed D Δ.toBC)
+    (h₀ : τ₀.EndLifetimes D Ξ τ'₀) (h₁ : τ₁.EndLifetimes D Ξ τ'₁) :
+    SharedSubtypeCore D Δ Γ' τ'₀ τ'₁ := by
+  obtain ⟨m, he, hc, hm, hs⟩ := h
+  obtain ⟨m', hm', he'⟩ :=
+    fnErase_endLifetimes_mirror h₀ he (BC.Value.ClosedIn.toLCv (BC.Value.WellFormed.closed _ hm))
+  have hca := (h₀.wellFormedL_compat (Δ := Δ.toBC) hD (BC.Value.WellFormed.closed _ hw)).2 hw.toL
+  have hcm := (hm'.wellFormedL_compat (Δ := Δ.toBC) hD (BC.Value.WellFormed.closed _ hm)).2 hm.toL
+  exact ⟨m', he', hca.symm.trans (hc.trans hcm), hm'.wf_fwd hD hm,
+    sharedEndWF hD hctx hleaf hs hm hm' h₁⟩
+
 /-- `SubtypeMixed.endLifetimesCtxRec` from a well-formed source. -/
 private theorem subtypeEndWF {Δ : TyVarCtx} (hD : D.WellFormed)
     {Γ Γ' : LftCtx} {G G' : Finset Lifetime} {Ξ : BC.LftCtx}
@@ -3176,7 +3194,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
               hp.wf_fwd hD hwf.2.2.1,
               hc.wf_fwd hD hwf.2.2.2.1,
               subtypeEndWF hD hctx hg hwf.2.2.2.2.1 hwf.2.2.1 hp hp₀,
-              sharedEndWF hD hctx hg hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2 hc₀ hc,
+              coreEndWF hD hctx hg hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2 hc₀ hc,
               hc₀.wf_fwd hD hwf.2.2.2.2.2.2⟩
     | cyclicMutLoan hsource htarget hf hlen hs =>
         rename_i vis ℓ Α_c α τ_f τ'_f τs τs'
@@ -3222,7 +3240,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           hp.wf_fwd hD hwf.2.2.2.2.1,
           hc.wf_fwd hD hwf.2.2.2.2.2.1,
           subtypeEndWF hD hctx hg hwf.2.2.2.2.2.2.1 hwf.2.2.2.2.1 hp hp₀,
-          sharedEndWF hD hctx hg hwf.2.2.2.2.2.2.2.1 hwf.2.2.2.2.2.2.2.2 hc₀ hc,
+          coreEndWF hD hctx hg hwf.2.2.2.2.2.2.2.1 hwf.2.2.2.2.2.2.2.2 hc₀ hc,
           hc₀.wf_fwd hD hwf.2.2.2.2.2.2.2.2⟩
     | virtualMutLoan hsource htarget hcurrent hf hlen hs ih =>
         rename_i current current' α₀ α τ_f τ'_f τs τs'

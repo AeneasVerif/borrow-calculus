@@ -18,6 +18,7 @@ public import BorrowCheck.BC.Proofs.FreshBelowExtend
 public import BorrowCheck.BC.Proofs.Ghost.LayoutBridge
 public import BorrowCheck.LLBCA.Proofs.Ghost.Collapse
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedMeta
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedCore
 
 @[expose] public section
 

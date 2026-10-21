@@ -1,0 +1,226 @@
+⚠ [799/896] Replayed BorrowCheck.Tactics.LCv
+warning: BorrowCheck/Tactics/LCv.lean:364:14: Variable name `tty` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _tty
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+⚠ [845/1029] Replayed BorrowCheck.BC.Proofs.WeakenExcept
+warning: BorrowCheck/BC/Proofs/WeakenExcept.lean:358:6: Variable name `τ` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _τ
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+⚠ [854/1029] Replayed BorrowCheck.BC.Proofs.Substitution
+warning: BorrowCheck/BC/Proofs/Substitution.lean:427:5: Variable name `hΓ` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hΓ
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+⚠ [859/1029] Replayed BorrowCheck.BC.Proofs.HR.ClosedRec
+warning: BorrowCheck/BC/Proofs/HR/ClosedRec.lean:52:35: Variable name `hv` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hv
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+warning: BorrowCheck/BC/Proofs/HR/ClosedRec.lean:52:60: Variable name `hw` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hw
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+warning: BorrowCheck/BC/Proofs/HR/ClosedRec.lean:57:31: Variable name `hv` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hv
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+warning: BorrowCheck/BC/Proofs/HR/ClosedRec.lean:57:56: Variable name `hw` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hw
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+warning: BorrowCheck/BC/Proofs/HR/ClosedRec.lean:67:52: Variable name `hv` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hv
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+⚠ [866/1029] Replayed BorrowCheck.BC.Proofs.TransFree
+warning: BorrowCheck/BC/Proofs/TransFree.lean:2644:80: Unused tactic linter: `exact hdr.shared.wf.compatSub₁ hpc hgp.wf hgc.wf` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+warning: BorrowCheck/BC/Proofs/TransFree.lean:2644:195: Unused tactic linter: `exact hdr.shared.wf.compatSub₁ hcf hgc.wf hgf.wf` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+warning: BorrowCheck/BC/Proofs/TransFree.lean:2763:86: Unused tactic linter: `exact hdr.shared.wf.compatSub₁ hw.1 hgp.wf hgc.wf` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+warning: BorrowCheck/BC/Proofs/TransFree.lean:2764:106: Unused tactic linter: `exact hdr.shared.wf.compatSub₁ (hw.1.symm.trans hw.2.1) hgc.wf hgf.wf` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+warning: BorrowCheck/BC/Proofs/TransFree.lean:2644:80: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+warning: BorrowCheck/BC/Proofs/TransFree.lean:2644:195: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+warning: BorrowCheck/BC/Proofs/TransFree.lean:2763:86: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+warning: BorrowCheck/BC/Proofs/TransFree.lean:2764:106: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+warning: BorrowCheck/BC/Proofs/TransFree.lean:4154:17: This simp argument is unused:
+  TypeDecl.headerTemplate
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [List.getElem_map]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [923/1141] Replayed BorrowCheck.BC.Proofs.DeepTF.Header
+warning: BorrowCheck/BC/Proofs/DeepTF/Header.lean:508:29: Variable name `D` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _D
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+⚠ [924/1141] Replayed BorrowCheck.BC.Proofs.DeepTF.SubstDeclTrans
+warning: BorrowCheck/BC/Proofs/DeepTF/SubstDeclTrans.lean:743:79: Unused tactic linter: `exact hdr.wf.compatSub₁ hpc hgp.ty.wf hgc.ty.wf` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+warning: BorrowCheck/BC/Proofs/DeepTF/SubstDeclTrans.lean:743:192: Unused tactic linter: `exact hdr.wf.compatSub₁ hcf hgc.ty.wf hgf.ty.wf` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+warning: BorrowCheck/BC/Proofs/DeepTF/SubstDeclTrans.lean:869:85: Unused tactic linter: `exact hdr.wf.compatSub₁ hw.1 hgp.ty.wf hgc.ty.wf` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+warning: BorrowCheck/BC/Proofs/DeepTF/SubstDeclTrans.lean:870:105: Unused tactic linter: `exact hdr.wf.compatSub₁ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+warning: BorrowCheck/BC/Proofs/DeepTF/SubstDeclTrans.lean:2591:73: Unused tactic linter: `exact hdr.wf.compatSub₁ hpc hgp hgc.ty.wf` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+warning: BorrowCheck/BC/Proofs/DeepTF/SubstDeclTrans.lean:2592:79: Unused tactic linter: `exact hdr.wf.compatSub₁ hcf hgc.ty.wf hgf.ty.wf` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+warning: BorrowCheck/BC/Proofs/DeepTF/SubstDeclTrans.lean:2650:79: Unused tactic linter: `exact hdr.wf.compatSub₁ hw.1 hgp hgc.ty.wf` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+warning: BorrowCheck/BC/Proofs/DeepTF/SubstDeclTrans.lean:2651:105: Unused tactic linter: `exact hdr.wf.compatSub₁ (hw.1.symm.trans hw.2.1) hgc.ty.wf hgf.ty.wf` does nothing
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+warning: BorrowCheck/BC/Proofs/DeepTF/SubstDeclTrans.lean:743:79: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+warning: BorrowCheck/BC/Proofs/DeepTF/SubstDeclTrans.lean:743:192: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+warning: BorrowCheck/BC/Proofs/DeepTF/SubstDeclTrans.lean:869:85: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+warning: BorrowCheck/BC/Proofs/DeepTF/SubstDeclTrans.lean:870:105: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+warning: BorrowCheck/BC/Proofs/DeepTF/SubstDeclTrans.lean:2591:73: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+warning: BorrowCheck/BC/Proofs/DeepTF/SubstDeclTrans.lean:2592:79: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+warning: BorrowCheck/BC/Proofs/DeepTF/SubstDeclTrans.lean:2650:79: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+warning: BorrowCheck/BC/Proofs/DeepTF/SubstDeclTrans.lean:2651:105: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+⚠ [994/1326] Replayed BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.GiveBackLink
+warning: BorrowCheck/LLBCA/Proofs/Sim/Reorg/EndLifetimes/GiveBackLink.lean:26:8: declaration uses `sorry`
+✔ [2167/3192] Built BorrowCheck.LLBCA.Proofs.Ghost.MixedCore (8.6s)
+⚠ [2245/3192] Replayed BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
+warning: BorrowCheck/LLBCA/Proofs/Typing/SharedSubtypeTrans.lean:162:8: declaration uses `sorry`
+⚠ [2266/3192] Replayed BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
+warning: BorrowCheck/LLBCA/Proofs/Typing/TransportLiveSubtypeBackward.lean:671:8: declaration uses `sorry`
+⚠ [2301/3192] Replayed BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Initialize
+warning: BorrowCheck/LLBCA/Proofs/Sim/Reorg/EndLifetimes/Initialize.lean:60:5: Variable name `hrefl` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hrefl
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+⚠ [2447/3192] Replayed BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.AssignmentZeroLoans
+warning: BorrowCheck/LLBCA/Proofs/Sim/BorrowGraph/AssignmentZeroLoans.lean:27:36: Variable name `hD` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hD
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+⚠ [2457/3192] Replayed BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnapshotLocal
+warning: BorrowCheck/LLBCA/Proofs/Sim/Refinement/Cyclic/Snapshot/CyclicSnapshotLocal.lean:146:8: declaration uses `sorry`
+⚠ [2467/3192] Replayed BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdate
+warning: BorrowCheck/LLBCA/Proofs/Sim/Refinement/ViewUpdate/ViewUpdate.lean:1132:34: Variable name `D` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _D
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+warning: BorrowCheck/LLBCA/Proofs/Sim/Refinement/ViewUpdate/ViewUpdate.lean:1132:51: Variable name `Δ` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _Δ
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+⚠ [2597/3192] Built BorrowCheck.LLBCA.Proofs.Typing.SharedCore (8.4s)
+warning: BorrowCheck/LLBCA/Proofs/Typing/SharedCore.lean:280:8: declaration uses `sorry`
+warning: BorrowCheck/LLBCA/Proofs/Typing/SharedCore.lean:1271:8: declaration uses `sorry`
+✔ [2675/3192] Built BorrowCheck.LLBCA.Proofs.ExpandTyping (9.4s)
+✔ [2679/3192] Built BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeEndLifetimes (10s)
+⚠ [2685/3192] Built BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fresh (9.5s)
+warning: BorrowCheck/LLBCA/Proofs/Sim/Reorg/Fresh.lean:494:16: declaration uses `sorry`
+✔ [2689/3192] Built BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish (10s)
+✔ [2761/3192] Built BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution (10s)
+⚠ [2901/3192] Replayed BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
+warning: BorrowCheck/LLBCA/Proofs/Sim/Call/Source/PreparedOperands.lean:248:5: Variable name `hD` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hD
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+⚠ [2909/3192] Replayed BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatements
+warning: BorrowCheck/LLBCA/Proofs/Sim/Call/Source/PreparedStatements.lean:879:5: Variable name `hD` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hD
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+⚠ [2940/3192] Replayed BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceLayout
+warning: BorrowCheck/LLBCA/Proofs/Sim/Call/Source/SourceLayout.lean:14:40: Variable name `hD` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hD
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+⚠ [2953/3192] Replayed BorrowCheck.LLBCA.Proofs.Sim.Reorg.FreshBelow
+warning: BorrowCheck/LLBCA/Proofs/Sim/Reorg/FreshBelow.lean:394:47: Variable name `hlγ` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hlγ
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+⚠ [2955/3192] Replayed BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndGhost
+warning: BorrowCheck/LLBCA/Proofs/Sim/Reorg/EndGhost.lean:34:8: declaration uses `sorry`
+⚠ [3123/3192] Replayed BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtr
+warning: BorrowCheck/LLBCA/Proofs/Sim/Call/CallPtr.lean:269:8: declaration uses `sorry`
+warning: BorrowCheck/LLBCA/Proofs/Sim/Call/CallPtr.lean:580:8: declaration uses `sorry`
+warning: BorrowCheck/LLBCA/Proofs/Sim/Call/CallPtr.lean:691:8: declaration uses `sorry`
+✔ [3179/3192] Built BorrowCheck.LLBC (9.8s)
+✔ [3181/3192] Built BorrowCheck.PL.Proofs (10s)
+✔ [3182/3192] Built BorrowCheck.LLBCA (10s)
+✔ [3185/3192] Built BorrowCheck.PL (8.9s)
+✔ [3187/3192] Built BorrowCheck (8.0s)
+✔ [3190/3192] Built Main (8.9s)
+Build completed successfully (3192 jobs).

@@ -49,14 +49,14 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | deadMutBorrow α τ_p_0 tp τ_c_0 tc =>
       obtain ⟨hc, _, hp, hcur, hsub, hshr, hc₀⟩ := h
       exact ⟨hc, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp,
-        hshr.wf_compat hD hc₀, hc₀⟩
+        hshr.toCompat hD, hc₀⟩
   | cyclicMutLoan vis ℓ Α_c α tf ts =>
       exact ⟨h.2.2.2.1, strong_sequence_weak hD h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
       obtain ⟨hc, _, hty, hv, hp, hcur, hsub, hshr, hc₀⟩ := h
       exact ⟨hc, SubtypeMixed.toCompatRec hD hty.pkill hv.toBC,
         hv.weak hD, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp,
-        hshr.wf_compat hD hc₀, hc₀⟩
+        hshr.toCompat hD, hc₀⟩
   | virtualMutLoan α₀ α v tf ts =>
       exact ⟨h.1.weak hD, SubtypeMixed.toCompatRec hD (SubtypeMixed.pkill h.2.2.1) h.1.toBC,
         h.2.2.2.2.2.1, strong_sequence_weak hD h.2.2.2.1 h.2.2.2.2.2.1 h.2.2.2.2.2.2⟩

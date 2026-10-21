@@ -1309,13 +1309,12 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
           exact .refl rfl
     have hvUp : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v.toBC v'_c.toBC :=
       Value.write_subtype_forward hreadInner hwriteInner hcmlUp
-    have hcoreBC := Value.sharedCore_toBC hD hvWf
+    have hcoreBC := Value.sharedCore_core_toBC hD hvWf
     have hcoreWf : BC.Value.WellFormed D Δ.toBC (v.sharedCore D) :=
-      hcoreBC.wf_bwd hD (hvWf.weak hD).toBCWF
+      Value.sharedCore_wf hD hvWf
     have hcoreShared :
-        SharedSubtypeGhost D Δ (Γ.killSet Alpha) (v.sharedCore D) v'_c.toBC :=
-      SharedSubtypeMixed.transRule hcoreBC
-        (SharedSubtypeMixed.of_bc (hvUp.toSharedRec hD hvWf.toBC))
+        SharedSubtypeCore D Δ (Γ.killSet Alpha) (v.sharedCore D) v'_c.toBC :=
+      hcoreBC.transGhost (SharedSubtypeMixed.of_bc (hvUp.toSharedRec hD hvWf.toBC))
     have hcmbWf :
         (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c).WellFormed
           D Δ (Γ.killSet Alpha) ∅ true :=

@@ -142,20 +142,20 @@ theorem SharedSubtypeVTP.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .mutBorrow rfl rfl hcp (ih hwv)
   | cyclicMutBorrow hv ht hl hp hc =>
       subst hv; subst ht
-      obtain ⟨-, -, -, -, -, hcp, hwp₀, hcc, hwc₀⟩ := hw
+      obtain ⟨-, -, -, -, -, hcp, hwp₀, hcc, -⟩ := hw
       have hpc := (hp.closed_iff hD).mpr (BC.Value.WellFormed.closed _ hwp₀)
       have hwp' := (hp.wellFormedL_iff hD hpc).mpr hwp₀.toL
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (hcp.trans (hp.toCompatRec hD hwp' hpc).symm)
-        (hcc.symm.trans (hc.toCompatRec hD hwc₀.toL))
+        (hcc.symm.trans (hc.toCompat hD))
   | deadMutBorrow hv ht hl hp hc =>
       subst hv; subst ht
-      obtain ⟨-, -, -, hcp, hwp₀, hcc, hwc₀⟩ := hw
+      obtain ⟨-, -, -, hcp, hwp₀, hcc, -⟩ := hw
       have hpc := (hp.closed_iff hD).mpr (BC.Value.WellFormed.closed _ hwp₀)
       have hwp' := (hp.wellFormedL_iff hD hpc).mpr hwp₀.toL
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (hcp.trans (hp.toCompatRec hD hwp' hpc).symm)
-        (hcc.symm.trans (hc.toCompatRec hD hwc₀.toL))
+        (hcc.symm.trans (hc.toCompat hD))
   | shrBorrow hv ht hl hs =>
       subst hv; subst ht
       simp only [Value.toBC]

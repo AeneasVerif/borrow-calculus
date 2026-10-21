@@ -155,7 +155,7 @@ inductive SharedSubtypeVTP (Γ_b : LftCtx) :
       τ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
       SharedSubtypeGhost D Δ Γ τ'_p τ_p_0 →
-      SharedSubtypeGhost D Δ Γ τ_c_0 τ'_c →
+      SharedSubtypeCore D Δ Γ τ_c_0 τ'_c →
       SharedSubtypeVTP Γ_b D Δ Γ v τ
   /-- SharedSubtype-DeadMutableBorrow -/
   | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -164,7 +164,7 @@ inductive SharedSubtypeVTP (Γ_b : LftCtx) :
       τ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
       SharedSubtypeGhost D Δ Γ τ'_p τ_p_0 →
-      SharedSubtypeGhost D Δ Γ τ_c_0 τ'_c →
+      SharedSubtypeCore D Δ Γ τ_c_0 τ'_c →
       SharedSubtypeVTP Γ_b D Δ Γ v τ
   /-- SharedSubtype-SharedBorrow (uses the borrow's stored initial view `τ₀`, not a
       loan lookup). -/

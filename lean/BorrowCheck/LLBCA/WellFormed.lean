@@ -60,10 +60,11 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.Compat D τ_p τ_c ∧ BC.LftDead Γ α ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
       /- The current promise stays below the pinned initial one, and the pinned
-         initial current view stays below the current one: `Subtype-DeadMutableBorrow`
-         moves `τ_p` contravariantly and `τ_c` covariantly. -/
+         initial current view stays below the current one, up to its function-pointer
+         types (core comparison, RC-20): `Subtype-DeadMutableBorrow` moves `τ_p`
+         contravariantly and `τ_c` covariantly. -/
       SubtypeGhost D Δ Γ ∅ τ_p τ_p_0 ∧
-      SharedSubtypeGhost D Δ Γ τ_c_0 τ_c ∧
+      SharedSubtypeCore D Δ Γ τ_c_0 τ_c ∧
       BC.Value.WellFormed D Δ.toBC τ_c_0
   | .cyclicMutLoan vis _ Α_c α τ_f τs =>
       /- The cyclic loan has no initial lifetime: the borrow it belongs to has
@@ -100,7 +101,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
       -- the pinned initial views bound the current ones, as for `DMB`
       SubtypeGhost D Δ Γ ∅ τ_p τ_p_0 ∧
-      SharedSubtypeGhost D Δ Γ τ_c_0 τ_c ∧
+      SharedSubtypeCore D Δ Γ τ_c_0 τ_c ∧
       BC.Value.WellFormed D Δ.toBC τ_c_0
   | .virtualMutLoan α₀ α v τ_f τs =>
       v.WellFormed D Δ Γ Α allowDead ∧

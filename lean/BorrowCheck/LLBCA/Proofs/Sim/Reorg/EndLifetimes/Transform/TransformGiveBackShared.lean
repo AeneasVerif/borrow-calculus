@@ -198,7 +198,7 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
          by its shared core. -/
       cases hsource
       subst hτ
-      have hcoreLe := hinner.toSharedCore_le hD hsourceWf.2.2.2.1 hΓΓ'.le hΓΓ'.ghost
+      have hcoreLe := hinner.toSharedCore_core_le hD hsourceWf.2.2.2.1 hΓΓ'.le hΓΓ'.ghost
       rw [hcore] at hcoreLe
       exact .deadMutBorrow rfl rfl (.deadLe ((hΓΓ'.le.lftDead hfixed).leDead hle)) hpromise
         hcoreLe
