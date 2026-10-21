@@ -429,7 +429,7 @@ theorem Value.sharedCore_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   ((v.sharedCore_shared D Δ Γ hw).wellFormed hD hw).toWF
     ((v.sharedCore_shared D Δ Γ hw).closed hD hw)
 
-/-! ### The shared core against the BC image, up to function pointers (RC-19) -/
+/-! ### The shared core against the BC image, up to function pointers (RC-20) -/
 
 /-- `Value.sharedCore_toBC_gen` up to the function-pointer types of the shared core: some
     `τ_m` agreeing with the shared core outside its function-pointer types is below the BC
@@ -635,7 +635,7 @@ decreasing_by
       omega
 
 /-- **The shared core of a well-formed value is below its BC image up to its function-pointer
-    types** (RC-19): `⊢_ghost sharedCore(v) ≤ˢ^fn v.toBC`. The comparison `≤ˢ` itself fails on
+    types** (RC-20): `⊢_ghost sharedCore(v) ≤ˢ^fn v.toBC`. The comparison `≤ˢ` itself fails on
     function pointers under PN (R5), the pinned type `τ_fn,0` and the current type `τ_fn` being
     two independent pins. -/
 theorem Value.sharedCore_core_toBC
@@ -988,7 +988,7 @@ private theorem SharedSubtypeVTP.toSharedCore_le_gen
       exact .ifThenElse rfl rfl hi (ih hw.1 (by simpa [Value.NoFnPtr] using hnf) hΓ hg)
 
 /-- `SharedSubtypeVTP.toSharedCore_le_gen` up to the function-pointer types of the shared core
-    (RC-19): some `τ_m` agreeing with the shared core outside its function-pointer types is
+    (RC-20): some `τ_m` agreeing with the shared core outside its function-pointer types is
     below the view. At a function pointer, `τ_m` is the pinned view itself; at a dead or cyclic
     mutable borrow, it is the witness of the view's core comparison. -/
 private theorem SharedSubtypeVTP.toSharedCore_core_gen
@@ -1238,7 +1238,7 @@ private theorem SharedSubtypeVTP.toSharedCore_core_gen
       simp only [fnErase, hm]
 
 /-- **Every shared view of a value well formed in a smaller context is bounded by its shared
-    core up to its function-pointer types** (RC-19): `⊢_ghost sharedCore(v) ≤ˢ^fn τ`. The
+    core up to its function-pointer types** (RC-20): `⊢_ghost sharedCore(v) ≤ˢ^fn τ`. The
     comparison `≤ˢ` itself fails on function pointers under PN (R5): the views of a pointer
     are its pins, and no type is below all of them. -/
 theorem SharedSubtypeVTP.toSharedCore_core_le

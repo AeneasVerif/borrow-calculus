@@ -2020,7 +2020,7 @@ $
 $
 ]
 
-*Definition (core comparison, RC-19):* the core $#psharedcore($v$)$ of a value holding a function
+*Definition (core comparison, RC-20):* the core $#psharedcore($v$)$ of a value holding a function
 pointer is $tau_("fn",0)$ at that pointer, while the views of the pointer are the types at which
 it can be pinned: the two types of a pointer are pinned independently, and no type is below all
 its pinned views. The pinned initial current view $tau_(c,0)$ of a dead or cyclic mutable borrow

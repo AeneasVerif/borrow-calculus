@@ -3,7 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedMeta
 
 /-!
-# The core comparison `⊢_ghost τ₀ ≤ˢ^fn τ` (RC-19)
+# The core comparison `⊢_ghost τ₀ ≤ˢ^fn τ` (RC-20)
 
 Structural facts on `SharedSubtypeCore`: it contains `⊢_ghost ≤ˢ`, composes with it on the
 right, and is preserved by every transformation of the comparison of `τ_m` with `τ` that keeps
@@ -340,7 +340,7 @@ private theorem mirror_list {D : BC.DeclCtx} {Ξ : BC.LftCtx} {τs τs' ms : Lis
   simp only [List.getElem_map]
   exact (hms' i (by simpa using h₂)).2
 
-/-- **Endings are mirrored outside the function-pointer types** (RC-19): an ending of `a` is
+/-- **Endings are mirrored outside the function-pointer types** (RC-20): an ending of `a` is
     mirrored by an ending of every closed `m` agreeing with `a` outside its function-pointer
     types, and the two endings agree outside their function-pointer types. -/
 theorem fnErase_endLifetimes_mirror {D : BC.DeclCtx} {Ξ : BC.LftCtx} {a a' : BC.Value}

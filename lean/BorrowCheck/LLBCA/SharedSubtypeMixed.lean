@@ -412,7 +412,7 @@ abbrev SharedSubtypeGhostPol (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (ε 
 /-- `⌊τ⌋_fn`: `τ` with every function-pointer type replaced by the placeholder
     `for⟨0⟩ fn() → () where ∅`, the map being applied to the component types under every
     other type constructor, except the layout annotations (the type carried by a bottom and
-    the type arguments of a constructor application), which are kept (RC-19). See `doc/Proofs/llbca.typ` (§ Conversion from LLBCα to BC,
+    the type arguments of a constructor application), which are kept (RC-20). See `doc/Proofs/llbca.typ` (§ Conversion from LLBCα to BC,
     Definition (core comparison)). -/
 @[typst "pfnerase" [true] false]
 def fnErase : BC.Value → BC.Value
@@ -433,7 +433,7 @@ def fnErase : BC.Value → BC.Value
   | .symbolic s l => .symbolic s l
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s (fnErase τ₀) (fnErase τ₁)
 
-/-- `𝒟, Δ, Γ ⊢_ghost τ₀ ≤ˢ^fn τ`: the core comparison (RC-19). `τ₀` is a shared subtype of
+/-- `𝒟, Δ, Γ ⊢_ghost τ₀ ≤ˢ^fn τ`: the core comparison (RC-20). `τ₀` is a shared subtype of
     `τ` in `⊢_ghost` up to its function-pointer types, which are only required to be
     compatible: some well-formed `τ_m` agreeing with `τ₀` outside the function-pointer types is
     below `τ`.

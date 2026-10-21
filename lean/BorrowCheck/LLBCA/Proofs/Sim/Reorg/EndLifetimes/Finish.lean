@@ -1590,7 +1590,7 @@ private theorem sharedEndWF {Δ : TyVarCtx} (hD : D.WellFormed)
     SharedSubtypeMixed D Δ Γ' G' .circ τ'₀ τ'₁ :=
   h.endLifetimesRec hD hctx hleaf hw.toL h₀ h₁ hw.closed ((h.closed_iff hD).mp hw.closed)
 
-/-- `sharedEndWF` for the core comparison (RC-19): the witness is ended alongside the source
+/-- `sharedEndWF` for the core comparison (RC-20): the witness is ended alongside the source
     (`fnErase_endLifetimes_mirror`). -/
 private theorem coreEndWF {Δ : TyVarCtx} (hD : D.WellFormed)
     {Γ Γ' : LftCtx} {Ξ : BC.LftCtx}

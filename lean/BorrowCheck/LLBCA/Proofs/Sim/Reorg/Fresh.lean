@@ -490,7 +490,7 @@ private theorem SharedSubtypeGhost.addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   SharedSubtypeMixed.addLiveF hD hfresh rfl (LftCtx.fresh_not_mem_ghosts (Γ := Γ) hfresh) hw₀ h₀ h₁
     hlc₀ h
 
-/-- `SharedSubtypeGhost.addLive` for the core comparison (RC-19). -/
+/-- `SharedSubtypeGhost.addLive` for the core comparison (RC-20). -/
 private theorem SharedSubtypeCore.addLive {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {α : Lifetime} {τ₀ τ₁ : BC.Value}
     (hD : D.WellFormed) (hfresh : Γ.toLftCtx.fresh α)

@@ -670,7 +670,7 @@ private theorem shrEndLSG (hD : D.WellFormed) {Δ : TyVarCtx} {Γ Γ' : LftCtx} 
   h.endLifetimesSan hD hctx hg ha.toL (endSan_of_wf ha h₀) h₁ ha.closed
     ((h.closed_iff hD).mp ha.closed)
 
-/-- `shrEndLSG` for the core comparison (RC-19): the witness is ended alongside the source
+/-- `shrEndLSG` for the core comparison (RC-20): the witness is ended alongside the source
     (`fnErase_endLifetimes_mirror`). -/
 theorem SharedSubtypeCore.endLifetimesLS (hD : D.WellFormed) {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {Ξ : BC.LftCtx}
