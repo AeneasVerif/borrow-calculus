@@ -39,10 +39,14 @@ private theorem entry_forall {P : Value → Prop} {locals args rest : List Value
     supplied argument enters once, all caller values remain, and the new
     local/output bottoms keep their actual substituted types. No ending
     prefix or Endable premise is needed. -/
-theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+theorem callee_entry_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ
+    (hcore : Env.CoreSimInvariant D Δ Γ
       ((List.range f_d.inputs.length).map values).reverse Ω)
+    (hclosedIn : Env.ClosedCycles
+      (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω))
+    (hacycIn : (Env.consAnonList
+      ((List.range f_d.inputs.length).map values).reverse Ω).BorrowDepAcyclic)
     (htypes : ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       (τ.subst σ).WellFormed D Δ.toBC) :
     Env.SimInvariant D Δ Γ.freeze []
@@ -77,7 +81,7 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   have houtLive : out.AllValidLifetimes Γ.freeze := by simp [out, Value.AllValidLifetimes]
   have houtLoans : out.loans = [] := by simp [out, Value.loans]
   have hsourceWF : Env.WellFormedAndLive D Δ Γ.freeze source :=
-    hinv.core.wellFormedAndLive.freeze
+    hcore.wellFormedAndLive.freeze
   have hsWF : ∀ v ∈ args ++ Ω.bindings.map Prod.snd, v.WellFormed D Δ Γ.freeze ∅ := by
     rw [← hsource]
     intro v hv
@@ -116,13 +120,13 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     obtain ⟨π₀, hr₀⟩ := horigin (fun τ he => by cases he) hr
     exact ⟨π₀, v, τ_i_0, τ, hr₀⟩
   have hwf := wellFormed_relocate _ hsourceWF htWF htLive hfwd hback hsymbol hconditional
-  have hclosed : target.ClosedCycles := closedCycles_relocate _ hinv.closedCycles hfwd hback
-  have hacyc' : target.BorrowDepAcyclic := acyclic_relocate _ hinv.borrowDepAcyclic hback
+  have hclosed : target.ClosedCycles := closedCycles_relocate _ hclosedIn hfwd hback
+  have hacyc' : target.BorrowDepAcyclic := acyclic_relocate _ hacycIn hback
   have hΓ : BC.Ctx.Le Γ Γ.freeze :=
     ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
   have hg : BC.Ctx.Le Γ.killGhosts Γ.freeze.killGhosts := hΓ.killSet Γ.ghosts
   have hdrop : Env.AnonDroppable D Δ Γ.freeze Ω :=
-    Env.AnonDroppable.mono hΓ hg hinv.core.anonDroppable
+    Env.AnonDroppable.mono hΓ hg hcore.anonDroppable
   /- Every ghost is live in `Γ`, hence frozen in `Γ.freeze`. -/
   have hgf : Γ.freeze.GhostsFrozen := fun _ hg =>
     Finset.mem_union_left _ (Γ.ghostsLive hg)
@@ -143,6 +147,17 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
       (htLive p (Env.mem_bindings_of_mem_outFrames hp)).eraseHidden.eraseCyclicSets
   · rw [Env.consAnonList_nil]
     exact hclosed
+
+/-- `callee_entry_core` from the full held-argument invariant. -/
+theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
+    (hinv : Env.SimInvariant D Δ Γ
+      ((List.range f_d.inputs.length).map values).reverse Ω)
+    (htypes : ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
+      (τ.subst σ).WellFormed D Δ.toBC) :
+    Env.SimInvariant D Δ Γ.freeze []
+      ((FunDecl.envCall f_d σ values).pushCallFrame Ω) :=
+  callee_entry_core hinv.core hinv.closedCycles hinv.borrowDepAcyclic htypes
 
 end BorrowCheck.LLBCA.Call
 

@@ -17,7 +17,8 @@ theorem callee_body_simulation
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf)
     (n : Nat) : SourceBlockAt D Δ Γ₀ n :=
-  source_block_with_frozen_calls hD (call_frozen_induction_step hD hbchk) n
+  source_block_with_frozen_calls hD (call_frozen_induction_step hD hbchk)
+    (callPtr_frozen_induction_step hD hbchk) n
 
 theorem call_simulation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {n : Nat}
@@ -50,9 +51,17 @@ theorem callPtr_simulation
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
     StmtSim D Δ Γ n Ω s := by
-  /- B18 (genuine, blocked by counterexample E9): the simulation of `Eval-CallPtr` fails with
-     the current LLBCα rules (E9, `Tests/CallPtrDeadLifetimeArg.lean`, see `callPtr_bc_reduction`);
-     not ported to the open-binders rules pending the owner's decision on E9. -/
-  sorry
+  intro ν hinj hi Out hbc
+  subst s
+  have hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ := by
+    intro q hq P name w hr
+    exact var_payload_frozen_of_wf (hi.core.wellFormedAndLive.bindingsWf q hq) hr
+  obtain ⟨out, he, ho, -⟩ :=
+    callPtr_frozen_induction_step hD hbchk (n := n)
+      (protectedSymbols := ∅)
+      (fun m _ => callee_body_simulation hD hbchk m)
+      hinj hi.core.wellFormedAndLive.tyVarsWf
+      (fun _ h => h) (fun _ h => h) hi hv hbc
+  exact ⟨out, he, ho⟩
 
 end BorrowCheck.LLBCA.Call

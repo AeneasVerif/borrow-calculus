@@ -66,6 +66,7 @@ The CALL interface can recurse only on strictly smaller runtime fuel. -/
 private theorem source_statement_step
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {n : Nat}
     (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀)
+    (hcallPtr : CallPtrFrozenInductionStep D Δ Γ₀)
     (hLower : ∀ m, m < n → SourceStatementLayoutAt D Δ Γ₀ m ∧ SourceBlockLayoutAt D Δ Γ₀ m)
     (s : BC.Statement)
     (hBlocks : ∀ b : BC.Block, BC.Statement.blockRank b < BC.Statement.rank s →
@@ -669,11 +670,46 @@ private theorem source_statement_step
             exact ⟨ν', hn', fun s hs => (ha' s hs).trans (hagree s hs), hm⟩
       exact ⟨out, he, SourceResult.of_sim hρ hi hC hn₀ hframe hghosts⟩
   | callPtr p op αs ops =>
-    /- B18 (genuine, blocked by counterexample E9): the simulation of `Eval-CallPtr` fails with
-       the current LLBCα rules (E9, `Tests/CallPtrDeadLifetimeArg.lean`, see
-       `callPtr_bc_reduction`);
-       not ported to the open-binders rules pending the owner's decision on E9. -/
-    sorry
+      have hsempty : statementSymbols (.callPtr p op αs ops) = ∅ :=
+        Finset.subset_empty.mp (hprotectedEmpty ▸ hsymbols)
+      have hsyntax (η : SymbolId → SymbolId) :
+          statementWithSymbols η (.callPtr p op αs ops) = .callPtr p op αs ops := by
+        apply checking_statement_fixed
+        intro s hs
+        rw [hsempty] at hs
+        exact (Finset.notMem_empty s hs).elim
+      rw [hsyntax ν₀] at hbc
+      obtain ⟨ρ, C, hρ, hsource, htarget, hC⟩ := ht.statement ν₀ imported protectedSymbols
+        Ξ Ω_s (E.toBCWithSymbols ν) (.callPtr p op αs ops) Out hinj₀ himported
+        (by rw [hsempty]; exact Finset.empty_subset _) hprotectedEmpty hprepared hbc hsig hw
+        (actual_source_wellFormed hinv ν) hb
+      have hinst : instantiateStatementWithSymbols ν₀ σ (.callPtr p op αs ops) =
+          statementWithSymbols ν ((BC.Statement.callPtr p op αs ops).subst σ) := by
+        have hoperand : instantiateOperandWithSymbols ν₀ σ = BC.Operand.subst σ :=
+          funext (instantiateOperandWithSymbols_eq_subst ν₀ σ)
+        have hrename : operandWithSymbols ν = id := funext (operandWithSymbols_eq_self ν)
+        have hlft : σ.applyLft = σ.lft := by funext α; rfl
+        simp only [instantiateStatementWithSymbols, BC.Statement.subst, statementWithSymbols,
+          hoperand, hrename, List.map_id, hlft, id_eq]
+      rw [hsyntax ρ, hinst] at htarget
+      have hf : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen :=
+        fun α ha => liftContext_caller_frozen Γ Ξ σ.applyLft (hf₀ ha)
+      have hcs : Γ₀.constraints ⊆ (liftContext Γ Ξ σ.applyLft).constraints :=
+        fun c hc => Finset.mem_union_left _ (hcs₀ hc)
+      simp only [BC.Statement.subst] at htarget ⊢
+      obtain ⟨out, he, hi, hn, hframe, hghosts⟩ :=
+        hcallPtr
+          (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2)
+          (protectedSymbols := imported ∪ protectedSymbols)
+          hinj hty hf hcs hinv hv htarget
+      have hn₀ : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out := by
+        cases out with
+        | outOfFuel => trivial
+        | abort => exact hn
+        | state r Ξ' E' =>
+            obtain ⟨ν', hn', ha', hm⟩ := hn
+            exact ⟨ν', hn', fun s hs => (ha' s hs).trans (hagree s hs), hm⟩
+      exact ⟨out, he, SourceResult.of_sim hρ hi hC hn₀ hframe hghosts⟩
 
 /-- The source block chooses a prepared reorganization before its head. -/
 private theorem source_block_step
@@ -787,7 +823,8 @@ private theorem source_block_step
             simp only [BC.Block.subst]
 
 private theorem source_at_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀) (n : Nat) :
+    (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀)
+    (hcallPtr : CallPtrFrozenInductionStep D Δ Γ₀) (n : Nat) :
     SourceStatementLayoutAt D Δ Γ₀ n ∧ SourceBlockLayoutAt D Δ Γ₀ n := by
   induction n using Nat.strong_induction_on with
   | h n ih =>
@@ -798,7 +835,7 @@ private theorem source_at_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : B
         | h k ihsyntax =>
             constructor
             · intro s hs
-              exact source_statement_step hD hcall ih s
+              exact source_statement_step hD hcall hcallPtr ih s
                 (fun b hb => (ihsyntax (BC.Statement.blockRank b) (hb.trans_eq hs)).2 b rfl)
             · intro b hb
               exact source_block_step hD b
@@ -809,18 +846,21 @@ private theorem source_at_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : B
         fun b => (hsyntax (BC.Statement.blockRank b)).2 b rfl⟩
 
 theorem source_statement_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    (hD : D.WellFormed) (hcall : CallInductionStep D Δ Γ₀) (n : Nat) :
+    (hD : D.WellFormed) (hcall : CallInductionStep D Δ Γ₀)
+    (hcallPtr : CallPtrFrozenInductionStep D Δ Γ₀) (n : Nat) :
     SourceStatementAt D Δ Γ₀ n :=
-  SourceStatementLayoutAt.exact (source_at_with_calls hD hcall.frozen n).1
+  SourceStatementLayoutAt.exact (source_at_with_calls hD hcall.frozen hcallPtr n).1
 
 theorem source_block_with_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    (hD : D.WellFormed) (hcall : CallInductionStep D Δ Γ₀) (n : Nat) :
+    (hD : D.WellFormed) (hcall : CallInductionStep D Δ Γ₀)
+    (hcallPtr : CallPtrFrozenInductionStep D Δ Γ₀) (n : Nat) :
     SourceBlockAt D Δ Γ₀ n :=
-  SourceBlockLayoutAt.exact (source_at_with_calls hD hcall.frozen n).2
+  SourceBlockLayoutAt.exact (source_at_with_calls hD hcall.frozen hcallPtr n).2
 
 theorem source_block_with_frozen_calls {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀) (n : Nat) :
+    (hD : D.WellFormed) (hcall : CallFrozenInductionStep D Δ Γ₀)
+    (hcallPtr : CallPtrFrozenInductionStep D Δ Γ₀) (n : Nat) :
     SourceBlockAt D Δ Γ₀ n :=
-  SourceBlockLayoutAt.exact (source_at_with_calls hD hcall n).2
+  SourceBlockLayoutAt.exact (source_at_with_calls hD hcall hcallPtr n).2
 
 end BorrowCheck.LLBCA.Call
