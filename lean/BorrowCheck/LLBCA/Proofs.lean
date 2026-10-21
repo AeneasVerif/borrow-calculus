@@ -39,6 +39,7 @@ public import BorrowCheck.LLBCA.Proofs.Ghost.Protected
 public import BorrowCheck.LLBCA.Proofs.Ghost.ProtectedRename
 public import BorrowCheck.LLBCA.Proofs.Ghost.ProtectedRechoice
 public import BorrowCheck.LLBCA.Proofs.PinStrict
+public import BorrowCheck.LLBCA.Proofs.PinLink
 public import BorrowCheck.LLBCA.Proofs.Ghost.ProtectedExpand
 public import BorrowCheck.LLBCA.Proofs.ReinstDead
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedTransportPol

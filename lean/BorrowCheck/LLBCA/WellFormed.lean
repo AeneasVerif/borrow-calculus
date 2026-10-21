@@ -221,7 +221,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
      initial visible type `τ_fn,0` binds `n` lifetimes under the constraints `C₀`;
      `τ_fn,0` and the visible type `τ_fn` (which subtyping may change) are each
      pinned (`Pin`): a re-instantiation of the signature of `f` is a shared subtype
-     of the view at the polarity `+`, and this signature is callable. The two pins
+     of the view at the polarity `±`, and this signature is callable. The two pins
      are independent. The conditions marked with (*) are stated on the
      instantiation `τs'`: in the intermediate states of the lifetime-ending
      reorganization (`allowDead`), it is the instantiation in which the dead

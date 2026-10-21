@@ -403,7 +403,7 @@ abbrev SharedSubtypeGhost (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ τ'
   SharedSubtypeMixed D Δ Γ Γ.ghosts .circ τ τ'
 
 /-- `𝒟, Δ, Γ ⊢_ghost^ε τ ≤ˢ τ'`: the mixed shared subtyping at `G = Γ.ghosts` and at the
-    polarity `ε` (the pins are read at `+`). -/
+    polarity `ε` (the pins are read at `±`). -/
 @[typst "jssubmixed" [true, true, true, true, true, true]]
 abbrev SharedSubtypeGhostPol (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (ε : Polarity)
     (τ τ' : BC.Value) : Prop :=

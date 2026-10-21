@@ -3081,7 +3081,7 @@ private theorem SubtypeMixed.substLifetimesTight_pm {D : BC.DeclCtx} {Δ : TyVar
   SubtypeMixed.substLifetimesTight_pm_prot h σ hΓ' hΓ' hA
 
 /-- **Renaming a pin** along a compatible, possibly merging renaming (spec § 6 PS-8: `Pin` is
-    stable under `LftRenaming`). The `+` derivation is renamed by `σ`
+    stable under `LftRenaming`). The `±` derivation is renamed by `σ`
     (`SharedSubtypeMixed.substLifetimesTight_pol`); the instantiated signature, whose free
     lifetimes avoid the opening names `β⃗`, is renamed equally by the modification `σ'` of `σ`
     sending `β⃗` to names `γ⃗` fresh for the renamed context and no other lifetime into `γ⃗`
@@ -3193,9 +3193,9 @@ private theorem PinProt.substT {Δ : TyVarCtx} (σ : Lifetime → Lifetime) {Γ 
         rcases hx' with rfl | ⟨g, hg, rfl⟩
         · exact Or.inl rfl
         · exact Or.inr ⟨σ g, ⟨g, hg, rfl⟩, rfl⟩
-  · -- the `+` derivation, renamed along `σ`
+  · -- the `±` derivation, renamed along `σ`
     have hs := SharedSubtypeMixed.substLifetimesTight_pol hsub σ
-      (Γ' := LftCtx.substLifetimesTight σ Γ) (ε' := .pos (LftCtx.substLifetimesTight σ Γ_b)) rfl
+      (Γ' := LftCtx.substLifetimesTight σ Γ) (ε' := .pm (LftCtx.substLifetimesTight σ Γ_b)) rfl
       ⟨_, hcb, rfl, rfl, fun r _ ha => Finset.mem_image_of_mem σ ha⟩
     rw [hsigσ κs τs' (fun x hx => Finset.mem_union_left _ (Finset.mem_union_left _
       (Finset.mem_union_left _ hx))) hτs'X, BC.Value.substLifetimes_fnPtr] at hs

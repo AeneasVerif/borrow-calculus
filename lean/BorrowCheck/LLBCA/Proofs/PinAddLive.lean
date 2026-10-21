@@ -23,7 +23,7 @@ open BorrowCheck.BC (Lifetime)
 /-- **A pin survives `Reorg-FreshLifetime`**, when the fresh lifetime `α` occurs nowhere in the
     type arguments and the pinned type, bottom annotations included. The pin's own choices (its
     opening names `β⃗`, lifetime arguments `κ⃗`) may mention `α`: they are renamed by the swap of
-    `α` with a lifetime `α′` fresh for everything, dead in `Γ ∪ {α}`, and the `+` derivation is
+    `α` with a lifetime `α′` fresh for everything, dead in `Γ ∪ {α}`, and the `±` derivation is
     renamed along (`SharedSubtypeMixed.substLifetimes_pol`), then moved to `Γ ∪ {α}`
     (`SharedSubtypeMixed.addLive_pol`). -/
 theorem PinProt.addLive_of_allLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx}
@@ -104,16 +104,16 @@ theorem PinProt.addLive_of_allLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_
   have hZb : ∀ z ∈ ({α} : Finset BC.Lifetime), z ∉ Γ_b.toLftCtx.live := fun z hz hl => hαb (by
     rw [Finset.mem_singleton.mp hz] at hl
     exact BC.LftCtx.live_sub_lifetimes _ _ hl)
-  -- the `+` derivation: rename by `σ`, then add `α` live
+  -- the `±` derivation: rename by `σ`, then add `α` live
   have hσΓ : Γ.toLftCtx = BC.LftCtx.substLifetimes σ Γ.toLftCtx :=
     (BC.LftCtx.substLifetimes_eq_self (ρ := σ) fun x hx => swap_fix hαΓ hα'Γ hx).symm
   have hσb : Γ_b.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx :=
     (BC.LftCtx.substLifetimes_eq_self (ρ := σ) fun x hx => swap_fix hαb hα'b hx).symm
-  have h₁ := SharedSubtypeMixed.substLifetimes_pol hsub σ (Γ' := Γ) (ε' := .pos Γ_b) hσΓ
+  have h₁ := SharedSubtypeMixed.substLifetimes_pol hsub σ (Γ' := Γ) (ε' := .pm Γ_b) hσΓ
     ⟨Γ_b, rfl, hσb, fun r hr ha => by
       rwa [swap_fix hαb hα'b (by unfold BC.LftCtx.lifetimes; simp [hr])]⟩
   rw [finset_image_fix (fun x hx => swap_fix hαG hα'G hx)] at h₁
-  have hX : AddLiveInv {α} Γ (Γ.addLive α) Γ.ghosts Γ.ghosts (.pos Γ_b) (.pos (Γ_b.addLive α)) :=
+  have hX : AddLiveInv {α} Γ (Γ.addLive α) Γ.ghosts Γ.ghosts (.pm Γ_b) (.pm (Γ_b.addLive α)) :=
     ⟨AddCtx.addLive Γ.toLftCtx α, rfl, fun z hz => Finset.mem_singleton.mp hz ▸ hαG,
       Γ_b.addLive α, rfl, AddCtx.addLive Γ_b.toLftCtx α, hZb, AnchorT.refl _⟩
   have h₂ := h₁.addLive_pol hX hZ
@@ -260,7 +260,7 @@ theorem SharedSubtypeMixed.of_layoutEquivalent {D : BC.DeclCtx} (hD : D.WellForm
     `Reorg-FreshLifetime`.** The re-instantiation `τ⃗'_j` of the pin keeps every occurrence of
     `α` in `τ⃗_j` (which occurs there only inside layout annotations): it stays a
     re-instantiation in `Γ_b ∪ {α}`. The pin's own choices are renamed by the swap `σ` of `α`
-    with a lifetime `α′` fresh for everything; the renamed `+` derivation is moved to
+    with a lifetime `α′` fresh for everything; the renamed `±` derivation is moved to
     `Γ ∪ {α}` (`SharedSubtypeMixed.addLive_pol`), and its endpoints, which differ from the
     wanted ones by the layout occurrences of `α` and `α′` only, are adjusted by layout
     equivalences (`layout_swap`). -/
@@ -280,7 +280,7 @@ theorem PinProt.addLive_keep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx}
       ((y = x ∨ (¬ BC.LftLiveNonempty (Γ_b.toLftCtx.killSet Γ_b.ghosts) x ∧
         y ∈ ({none} : Finset (Option BC.Lifetime)) ∪ Γ_b.ghosts.image some)) ∧ x ≠ some α))
       τs[j] (τs'[j]'(hlen ▸ hj)))
-    (hsub : SharedSubtypeGhostPol D Δ Γ (.pos Γ_b) (f_d.sig βs κs τs') τ)
+    (hsub : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) (f_d.sig βs κs τs') τ)
     (hcall : (f_d.sig βs (if allowDead then κs.map Γ.endLft else κs)
       (if allowDead then τs'.map (BC.Value.endDeadLifetimes Γ) else τs')).CallableAt
         (live := BC.LftLiveOpt) D Δ.toBC Γ) :
@@ -364,16 +364,16 @@ theorem PinProt.addLive_keep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx}
     obtain ⟨v₀, hv₀, rfl⟩ := List.mem_map.mp hv
     exact hwσ v₀ (hwτs' v₀ hv₀)
   have hnd : (βs.map σ).Nodup := hfr.2.1.map σ.injective
-  -- the `+` derivation: rename by `σ`, then add `α` live
+  -- the `±` derivation: rename by `σ`, then add `α` live
   have hσΓ : Γ.toLftCtx = BC.LftCtx.substLifetimes σ Γ.toLftCtx :=
     (BC.LftCtx.substLifetimes_eq_self (ρ := σ) fun x hx => swap_fix hαΓ hα'Γ hx).symm
   have hσb : Γ_b.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx :=
     (BC.LftCtx.substLifetimes_eq_self (ρ := σ) fun x hx => swap_fix hαb hα'b hx).symm
-  have h₁ := SharedSubtypeMixed.substLifetimes_pol hsub σ (Γ' := Γ) (ε' := .pos Γ_b) hσΓ
+  have h₁ := SharedSubtypeMixed.substLifetimes_pol hsub σ (Γ' := Γ) (ε' := .pm Γ_b) hσΓ
     ⟨Γ_b, rfl, hσb, fun r hr ha => by
       rwa [swap_fix hαb hα'b (by unfold BC.LftCtx.lifetimes; simp [hr])]⟩
   rw [finset_image_fix (fun x hx => swap_fix hαG hα'G hx)] at h₁
-  have hX : AddLiveInv {α} Γ (Γ.addLive α) Γ.ghosts Γ.ghosts (.pos Γ_b) (.pos (Γ_b.addLive α)) :=
+  have hX : AddLiveInv {α} Γ (Γ.addLive α) Γ.ghosts Γ.ghosts (.pm Γ_b) (.pm (Γ_b.addLive α)) :=
     ⟨AddCtx.addLive Γ.toLftCtx α, rfl, fun z hz => Finset.mem_singleton.mp hz ▸ hαG,
       Γ_b.addLive α, rfl, AddCtx.addLive Γ_b.toLftCtx α, hZb, AnchorT.refl _⟩
   have h₂ := h₁.addLive_pol hX hZ
@@ -396,7 +396,7 @@ theorem PinProt.addLive_keep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx}
     rw [BC.Value.substLifetimes_eq_mapOpt]
     exact (BC.Value.WellFormedL.mapOptLifetimes_iff hD τ _ hcτ).mpr hwτL
   have hcτσ : (τ.substLifetimes σ).Closed := (hleτ.closed_iff hD).mp hcτ
-  have hsubNew : SharedSubtypeGhostPol D Δ (Γ.addLive α) (.pos (Γ_b.addLive α))
+  have hsubNew : SharedSubtypeGhostPol D Δ (Γ.addLive α) (.pm (Γ_b.addLive α))
       (f_d.sig (βs.map σ) (κs.map (Option.map σ)) τs') τ :=
     .transRule (SharedSubtypeMixed.of_layoutEquivalent hD hleS hwS₁.toL hwS₂.toL hwS₁.closed
         hwS₂.closed)
@@ -618,8 +618,8 @@ theorem PinProt.addLive_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx} {
   have hmapId : ∀ vs : List BC.Value, vs.map (BC.Value.mapOptLifetimesNoLayout id) = vs :=
     fun vs => (List.map_congr_left fun v _ => BC.Value.mapOptLifetimesNoLayout_id v).trans
       (List.map_id' vs)
-  -- the `+` derivation at `τ⃗₂`
-  have hsub₂ : SharedSubtypeGhostPol D Δ Γ (.pos Γ_b) (f_d.sig βs κs τs₂) τ := by
+  -- the `±` derivation at `τ⃗₂`
+  have hsub₂ : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) (f_d.sig βs κs τs₂) τ := by
     have hle := hE id κs
     rw [hmapId, hmapId] at hle
     have hwS₂ := BC.FunDecl.sig_wellFormed hD hf βs κs (hlen₂.trans hlτ') hwτs₂

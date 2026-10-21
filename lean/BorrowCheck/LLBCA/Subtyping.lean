@@ -343,7 +343,7 @@ inductive SharedSubtypeVTP (Γ_b : LftCtx) :
         SharedSubtypeVTP Γ_b D Δ Γ vs[i] τs[i]) →
       SharedSubtypeVTP Γ_b D Δ Γ v τ
   /-- SharedSubtype-FnPtr: the pointer is anchored on its pin: the view `τ'` is checked
-      against the signature of the function itself (`Pin`, at the polarity `+`, with
+      against the signature of the function itself (`Pin`, at the polarity `±`, with
       `allowDead = true`), protected in `Γ_b`. -/
   | fnPtr : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ' : BC.Value}
       {f : String} {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}

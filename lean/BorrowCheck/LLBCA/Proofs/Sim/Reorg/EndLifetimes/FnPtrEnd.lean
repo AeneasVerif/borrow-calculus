@@ -595,11 +595,11 @@ theorem Pin.endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {K : Lf
     exact BC.Value.EndLifetimes.endDead hD _ (hwθ _ (List.getElem_mem hj))
   have hsigEnd := BC.FunDecl.sig_endLifetimes hD hf hβ (κs := κs) hok (by simp) hends
   have hwsig := BC.FunDecl.sig_wellFormed hD hf (Δ := Δ.toBC) βs κs hlτθ hwθ
-  have hsub' : SharedSubtypeGhostPol D Δ K (.pos K)
+  have hsub' : SharedSubtypeGhostPol D Δ K (.pm K)
       (f_d.sig βs (BC.endLftArgs (K.addLives βs) κs) (τsθ.map (BC.Value.endDeadLifetimes K)))
       (.fnPtr n C' τe τ'') :=
     BC.MixedEndAux.sharedMixed_endTransportPol hD (Polarity.endLft_fix K) (Polarity.endQ_fix K)
-      (Polarity.endProt_fix hD Δ.toBC K) (ε := .pos K) (ε' := .pos K) ⟨rfl, rfl⟩ hsub
+      (Polarity.endProt_fix hD Δ.toBC K) (ε := .pm K) (ε' := .pm K) ⟨rfl, rfl⟩ hsub
       hwsig.toL hwτ.toL hwsig.closed hwτ.closed (BC.EndCtx.refl _) (BC.EndCtx.flat_self _ _)
       ⟨subset_refl _, subset_refl _⟩ hsigEnd hτ
   have hg : ∀ x x' : Option BC.Lifetime,
