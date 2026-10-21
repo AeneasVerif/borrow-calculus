@@ -3671,8 +3671,11 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     (show Subtype D Δ Γ Α Λ (.fnPtr f τs (.fnPtr n C a b) τ_fn_0)
                         (.fnPtr f τs (.fnPtr n' C' a' b') τ_fn_0) from
                       -- PN-TODO(PS-1): the pin at the new visible type, from the pin of `hwf`
-                      -- at `τ_fn` and the comparison `hsubFn` (read in `Γ^ghost`; spec § 6
-                      -- PS-1: P-mono + P-trans, with the `-Neg-Kill` protection).
+                      -- at `τ_fn` and the `±Γ` comparison `hsubFn` (`repin_link`, spec § 7):
+                      -- `-FnPtr-Pos` steps compose at `+Γ` (P-sub `toSharedRecPol`, `Trans`),
+                      -- `-Neg-Local` leaves by P-mono (`of_bc_le_any`), `-Neg-Kill` leaves by
+                      -- `reinst_val` (witness `sub_G(ι)`); missing: trans elimination between pure
+                      -- endpoints (RC-14) and `reinst_val` (reports/pA2-log.md, PS-1).
                       .fnPtr rfl rfl rfl sorry)) hsubFn.pkill
                   exact ⟨_, hsubV, by simp only [Value.toBC], Value.WellFormed.subtype hD hwf hsubV,
                     by
