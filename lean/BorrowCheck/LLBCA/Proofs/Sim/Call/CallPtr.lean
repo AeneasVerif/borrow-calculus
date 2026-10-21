@@ -589,18 +589,28 @@ theorem Env.exists_retargeted_subtypeGhost_withCurFrame {D : BC.DeclCtx} {Δ : T
       EnvSubtype D Δ Γ Ω (Ω.withCurFrame out) ∧
       Env.SimInvariant D Δ Γ [] (Ω.withCurFrame out) ∧
       (Ω.withCurFrame out).toBC = Ω_r' := by
-  /- PN-TODO(B18-WP4): the mixed analogue of the retargeting machinery
-     (`Env.exists_retargeted_withCurFrame`, `retargetBindingsAux`, `RetargetedBindings`,
-     Sim/Reorg/Subtype.lean, RetargetLinks.lean): it builds the LLBCα environment subtyping
-     (`Reorg-Subtype`) and the invariant from BC subtypings in `Γ`; here the subtypings are
-     mixed. At a function-pointer comparison holding only in `kill(Γ, ghosts)`, the retargeted
-     value must be re-pinned (`Subtype-FnPtr` against the signature, pins read at
-     `ghosts(Γ)`, PS-1 `reinst_val`), and each link created by the `±Γ` premises (promises of
-     `Subtype-MutableBorrow`/`-ReservedLoan`, futures of `-ReservedBorrow`) whose comparison holds
-     only with a ghost dead is a `-FnPtr-Neg-Kill` leaf whose output is protected by
-     `Safe-Anchor` at a live lifetime, an anchor by `hanch` (RC-11b; agent A,
-     `Tests/RC11bEntry.lean`, `rc11b_entry_safe`). -/
-  sorry
+  -- the retargeting machinery consumes links read at `±Γ` (`BC.Subtype.retargetValue`); the
+  -- BC case lifts BC subtypings by P-mono, here the mixed typings must be lifted
+  have hlink : List.Forall₂ (fun p p' : String × BC.Value =>
+      p.1 = p'.1 ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p.2 p'.2) Ω.toBC.bindings Ω_r'.bindings := by
+    /- PN-TODO(B18-WP4): the lift of the mixed typings `⊢_ghost` (`∘`, function-pointer
+       comparisons in `kill(Γ, ghosts)`) to links read at `±Γ`, in a context whose live
+       lifetimes are all anchors (`hanch`, RC-11b). `∘` and `±` derivations differ only at:
+       (1) the function-pointer leaves: `SubtypeMixed-FnPtr` (BC in `kill(Γ, G)`) becomes
+       `-FnPtr-Pos` where the comparison holds in `Γ`, and otherwise `-FnPtr-Link` +
+       `-FnPtr-Neg-Kill`, which needs `pure_type` of the right-hand side and
+       `protected_{Γ,G}`: a live output occurrence live in `kill(Γ, G)` is anchored at itself
+       (`Safe-Anchor`, empty path, every live lifetime an anchor); an occurrence killed by `G`
+       (e.g. the ghost `γ` of a collapsed type argument) must instead be compared under
+       `-FnPtr-Pos` (agent A, `Tests/RC11bEntry.lean`, `rc11b_entry_safe`); a per-leaf choice,
+       as in `SubtypeMixed.of_bc_le_any` (`Ghost/MixedMonoPos.lean`);
+       (2) `SubtypeMixed-Adt`/`ForgettableMixed-Adt` at `ε ≠ ∘` (RC-15/RC-16): the guarded type
+       arguments are also compared (forgotten) by BC in `Γ`, not only in `kill(Γ, G)`.
+       The rest of the mixed retargeting is `Env.exists_retargeted_link_subtype_withCurFrame`
+       (Sim/Reorg/Subtype.lean). -/
+    sorry
+  obtain ⟨out, -, hs, hi, hb⟩ := Env.exists_retargeted_link_subtype_withCurFrame hinv hlink hall hD
+  exact ⟨out, hs, hi, hb⟩
 
 /-- The arguments of a pointer call, typed in `⊢_ghost` of the caller's context `Γ`, give the
     mixed environment subtyping of the entry frame into the declared environment, read in
