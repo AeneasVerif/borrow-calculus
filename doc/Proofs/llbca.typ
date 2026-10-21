@@ -5852,14 +5852,11 @@ their arguments in $Gamma$ (RC-15), and #box[ForgettableMixed-Adt], which asks t
 arguments to be forgettable in $Gamma$ (RC-16): each guarded position tightens both rules at
 $epsilon != circle.small$. The give-back positions are guarded (RC-17) because the forgettability
 of a declared borrow compares its current type with its promise by an arbitrary derivation of the
-declaration: at $epsilon != circle.small$ (see (P-fields-forget) below) this derivation is
-instantiated by BC in $Gamma$, at the arguments of the guarded parameters and at $()$ for the
-other ones (which also covers the intermediate types of the derivation), which yields the
-comparison of the instantiated give-back when its endpoints mention only guarded parameters.
+declaration, which (P-fields-forget) below instantiates by BC in $Gamma$ at $epsilon != circle.small$.
 When the two endpoints are equal, the instantiated give-back is derived by #box[SubtypeMixed-Refl]
-at $epsilon$ instead and the borrowed type is not a guarded position
-(#box[GuardedTyVar-MutableBorrow-Refl], #box[GuardedTyVar-ReservedBorrow-Refl],
-#box[GuardedTyVar-ReservedLoan-Refl], RC-17b): a field $r : #tmutb($alpha$, $X$, $X$)$ does not
+at $epsilon$ instead and the borrowed type is not _made_ a guarded position: it is read at the flag
+of the enclosing position (#box[GuardedTyVar-MutableBorrow-Refl],
+#box[GuardedTyVar-ReservedBorrow-Refl], #box[GuardedTyVar-ReservedLoan-Refl], RC-17b): a field $r : #tmutb($alpha$, $X$, $X$)$ does not
 guard $X$, so that two instantiations of its ADT are still compared at $epsilon$ only, e.g. at
 the entry of a call through a function pointer. The $j$-th type parameter of a declaration $T_d$ is guarded when it occurs so in a field of
 one of its constructors:
