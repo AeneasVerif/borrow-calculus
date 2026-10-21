@@ -1225,20 +1225,22 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
             have h := hi.core.wellFormedAndLive.allLive _
               (Env.mem_bindings_of_mem_curFrame hmem)
             simpa only [Env.consAnonList_nil] using h
-          have hnoHard : v_out.NoHardPendingIn Γ := by
-            /- PN-TODO(B18-S4): the written output has no hard head pending in
-               `kill(Γ₀, {γ}) = Γ`. It is valid in `freeze_ptr(Γ₀)`, whose only live lifetime
-               dead in `Γ` is `γ`; its BC view `f_d.output.subst σ` is below the visible output
-               `τ'_out`, callable (all lifetimes live) in `Γ`. A visible borrow of hard lifetime
-               `γ` has a view `α ≤ γ` (in `freeze_ptr(Γ₀)`), dead in `Γ`, below which the live
-               visible lifetime would be dead. Open: the inversion of the BC subtyping towards a
-               callable target (`Subtype → SubtypeDTF` completeness was removed), and the
-               folded-ADT fields, typed only in `freeze_ptr(Γ₀)`; with a declared field type
-               containing a loan (allowed by `WfVariance`), a loan at `γ` nested in a boxed field
-               is consistent with every available fact (see reports/pD9-log.md). -/
+          rcases Classical.em (v_out.NoHardPendingIn Γ) with hnoHard | hhard
+          · exact @Env.EndableOrNoHard.of_return D Δ Γ.toLftCtx Ω _ Ω_r Ω_dest _ v_out v_dest
+              hcallerValid hargsCaller hframe_r hwrite_dest hnoHard
+          · /- PN-TODO(B18-S4): the written output has a hard head pending in
+               `kill(Γ₀, {γ}) = Γ`. This case is reachable (reports/pD10-log.md): with
+               `struct S<'a> { f: Box<mut_loan 'a u32> }` and a callee
+               `f<'a>() -> S<'a>` that borrows `*b` at `'a` for a local `b : Box<u32>` and
+               returns `S { f: move b }`, a pointer to `f` pinned at a lifetime ended before the
+               call is instantiated at `σ('a) = γ`, and `v_out` holds `mut_loan ℓ γ γ u32` in a
+               boxed field (its borrow is a popped, anonymous callee binding, which
+               `ReorgEnd-MutableBorrow-Kill` ends with `γ`). So `NoHardPendingIn` of the output
+               is not a fact of the callee, and the root of the destination needs
+               `Value.Endable` in `Γ` instead, which the per-root disjunction of
+               `Env.EndableOrNoHard` does not compose with the `NoHardPendingIn` of the
+               caller's part of that root. -/
             sorry
-          exact @Env.EndableOrNoHard.of_return D Δ Γ.toLftCtx Ω _ Ω_r Ω_dest _ v_out v_dest
-            hcallerValid hargsCaller hframe_r hwrite_dest hnoHard
 
 /-- **BC→LLBCα simulation of `Eval-CallPtr`** (B18, WP6): the pre-call reorganization
     `Reorg-FreshGhost` + `Reorg-AddConstraint` to `Γ₀ = Γ.freshBelowGhost γ` (WP1), the
