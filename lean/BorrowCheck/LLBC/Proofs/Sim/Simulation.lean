@@ -153,7 +153,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeStatementCases.callPtrOutOfFuel_case hs hn ho
   case callPtrBodyReturn =>
     intros
-    rename_i hs hn hr hop hγ hγG hGgh hbelow hd hm hi hτ hσl hσt hops hinputs hwfσ hcons hfresh hΓ
+    rename_i hs hn hr hop hγ hγG hGgh hbelow hd hm hi hτ hσl hlen'' hre'' hσt hops hinputs hwfσ hcons hfresh hΓ
       hsub
       hframe hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hpDest hcDest hfDest
       hOverwriteDest hwDest hfinal hr' ho ih
@@ -168,7 +168,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [ToLLBC.cases_iff] at hfn
     obtain ⟨τs_l, hτs_l, rfl⟩ := hfn
     obtain ⟨b_l, Ω_e_l, o_b_l, hinit_l, hbody_l, hbody_rel, hbody_state⟩ :=
-      Call.callPtr_initialized_body hd hm hi hτ hσt hops hinputs hwfσ hΓ hsub hbody
+      Call.callPtr_initialized_body hd hm hi hτ hlen'' hre'' hσt hops hinputs hwfσ hΓ hsub hbody
         (fun _ => ih) hτs_l hopsCode hstate₁ hEnv₁
     obtain ⟨Ω_b_l, rfl, hEnv_b⟩ := hbody_rel.state_inv
     simp only [Outcome.ExecutionState] at hbody_state
@@ -211,7 +211,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
       hover_l hcompat hw_l rfl hr'_l rfl
   case callPtrBodyStop =>
     intros
-    rename_i hs hn hr hop hγ hγG hGgh hbelow hd hm hi hτ hσl hσt hops hinputs hwfσ hcons hfresh hΓ
+    rename_i hs hn hr hop hγ hγG hGgh hbelow hd hm hi hτ hσl hlen'' hre'' hσt hops hinputs hwfσ hcons hfresh hΓ
       hsub
       hframe hbody hstop ih
     intro sl hcode hstate Ω_l hEnv
@@ -225,7 +225,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [ToLLBC.cases_iff] at hfn
     obtain ⟨τs_l, hτs_l, rfl⟩ := hfn
     obtain ⟨b_l, Ω_e_l, o_b_l, hinit_l, hbody_l, hbody_rel, hbody_state⟩ :=
-      Call.callPtr_initialized_body hd hm hi hτ hσt hops hinputs hwfσ hΓ hsub hbody
+      Call.callPtr_initialized_body hd hm hi hτ hlen'' hre'' hσt hops hinputs hwfσ hΓ hsub hbody
         (fun _ => ih) hτs_l hopsCode hstate₁ hEnv₁
     exact ⟨o_b_l, .callPtrBodyStop rfl hn hr_l hop_l hd hinit_l hbody_l
       (hbody_rel.stop hstop), hbody_rel, hbody_state⟩

@@ -90,19 +90,22 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LLBCA.LftC
   exact ⟨b_l, Ω_init_l, o_l, hinit, hbody_l.preReorg hreorg, hrel, hstate⟩
 
 /-- `Call.initialized_body` for `Eval-CallPtr-Body-*`: the callee is instantiated
-    with the collapse `σ(a_j) = collapse_K^γ(τ_j)` on the LLBCα side, and with the type arguments
+    with the collapse `σ(a_j) = collapse_K^γ(τ''_j)` of a re-instantiation `τ''_j` of the stored
+    type arguments (RC-24) on the LLBCα side, and with the type arguments
     `τs_l` of the LLBC function pointer (related to `τs` up to lifetimes by
     `ToLLBC-FnPtr`) and erased lifetime arguments on the LLBC side. The code
     observation is up to lifetimes, so both instantiations agree. -/
 theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ : LLBCA.LftCtx}
     {Ω_e : Env} {Ω_l : LLBC.Env} {n m : Nat} {K : BC.LftCtx} {γ : Lifetime}
     {f : String} {f_d : BC.FunDecl} {σ : BC.Subst}
-    {τs τs_l : List BC.Value} {ops ops_l : List BC.Operand}
+    {τs τs'' τs_l : List BC.Value} {ops ops_l : List BC.Operand}
     {Ωs : Nat → Env} {υs : Nat → Value} {o_b : Outcome}
     (hd : D.HasFunDecl f f_d) (hm : m = ops.length) (hi : m = f_d.inputs.length)
     (hτ : τs.length = f_d.typeVars.length)
-    (hσt : ∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-      σ.applyTy a = Value.collapse K γ τ)
+    (hlen'' : τs''.length = τs.length)
+    (hre'' : ∀ (j : Nat) τ τ'', τs[j]? = some τ → τs''[j]? = some τ'' → ReinstDead Γ₀ τ τ'')
+    (hσt : ∀ (j : Nat) a τ'', f_d.typeVars[j]? = some a → τs''[j]? = some τ'' →
+      σ.applyTy a = Value.collapse K γ τ'')
     (hops : ∀ k < m, ∀ op_k, ops[k]? = some op_k →
       EvalOp D Δ Γ₀
         (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))
@@ -146,10 +149,16 @@ theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ :
     · intro j hj hj'
       simp only [List.length_map] at hj hj'
       simp only [List.getElem_map]
-      have hσj := hσt j f_d.typeVars[j] τs[j] (List.getElem?_eq_getElem hj)
-        (List.getElem?_eq_getElem hj')
+      have hj'' : j < τs''.length := hlen'' ▸ hj'
+      have hσj := hσt j f_d.typeVars[j] τs''[j] (List.getElem?_eq_getElem hj)
+        (List.getElem?_eq_getElem hj'')
+      have hrel : BC.Value.LftRel _ τs[j] τs''[j] :=
+        hre'' j τs[j] τs''[j] (List.getElem?_eq_getElem hj') (List.getElem?_eq_getElem hj'')
       rw [hσj, Value.collapse, BC.Value.eraseLifetimes_subst_mapOptNoLayout,
-        BC.Value.endDeadLifetimes, BC.Value.eraseLifetimes_subst_mapOptNoLayout]
+        BC.Value.endDeadLifetimes, BC.Value.eraseLifetimes_subst_mapOptNoLayout,
+        ← BC.Value.eraseLifetimes_subst_mapOpt (fun _ => none),
+        ← BC.Value.eraseLifetimes_subst_mapOpt (fun _ => none) _ τs[j]]
+      exact congrArg (fun v => (BC.Value.subst _ v).eraseLifetimes) hrel.eraseFree_eq
   exact initialized_body (Ωs := fun k => Ωs (k + 1)) (Ω := Ωs 1) hd
     (by simp only [LLBC.FunDecl.erasedArgs, List.length_replicate]) hlenσ hwargs hm hi hst rfl
     hops hinputs (by rw [hΓ]; rfl) hsub hbody ih htypesCode hopsCode hs hEnv

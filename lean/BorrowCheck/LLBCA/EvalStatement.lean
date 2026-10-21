@@ -381,13 +381,13 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       function-pointer comparisons of the mixed judgements `⊢_ghost` are read: the
       arguments are typed in the mixed typing of `Γ₀` (`HasTypeGhost`), and the
       coercion of the entry environment is checked in the environment subtyping of
-      `Γ₁`, whose comparisons are mixed. The type arguments are collapsed (`Value.collapse`: every
-      lifetime dead in `kill(Γ₀, G)` (`Γ₀.toLftCtx.killSet G`), `∅` included,
-      becomes `γ`), for any set `G ⊆ Γ₀.ghosts` of ghosts containing `γ` such
-      that `γ` is below every lifetime live in `kill(Γ₀, G)`: the simulation
-      proof chooses `G` (`{γ}` outside nested pointer calls, so that the
-      collapse is over `Γ₀^ghost`; in a nested call, also the enclosing ghosts
-      that the visible type of the pointer does not mention). A reorganization
+      `Γ₁`, whose comparisons are mixed. The type arguments `τs` are first re-instantiated as in a
+      pin (`ReinstDead Γ₀`, per occurrence, giving `τs''`) and then collapsed
+      (`Value.collapse`: every lifetime dead in `kill(Γ₀, G)` (`Γ₀.toLftCtx.killSet G`), `∅`
+      included, becomes `γ`), for any set `G ⊆ Γ₀.ghosts` of ghosts containing `γ` such
+      that `γ` is below every lifetime live in `kill(Γ₀, G)` (RC-24): the simulation proof
+      chooses the re-instantiation (that of the pin of the visible type, with the occurrences
+      the pin reads dead moved to `γ`) and `G` (`{γ}`). A reorganization
       after the call goes back to the original lifetime context `Γ`.
 
       Environments follow the reference: `Ω` is the initial environment, `Ω_r`
@@ -401,7 +401,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       {p op f f_d n' σ Γ₀ Ω_r Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
        v_dest π_dest Ω'₅ Ω'₆ Ω''} {γ : Lifetime} {G : Finset Lifetime}
       {m : Nat} {Ω_c Ω_e : Env}
-      {τs : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
+      {τs τs'' : List BC.Value} {τ_fn τ_fn_0 : BC.Value}
       {ops : List BC.Operand} {αs : List Lifetime} {Ωs : Nat → Env} {υs : Nat → Value},
       s = .callPtr p op αs ops →
       n = n' + 1 →
@@ -416,8 +416,10 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       m = f_d.inputs.length →
       τs.length = f_d.typeVars.length →
       (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α)) →
-      (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-        σ.applyTy a = Value.collapse (Γ₀.toLftCtx.killSet G) γ τ) →
+      τs''.length = τs.length →
+      (∀ (j : Nat) τ τ'', τs[j]? = some τ → τs''[j]? = some τ'' → ReinstDead Γ₀ τ τ'') →
+      (∀ (j : Nat) a τ'', f_d.typeVars[j]? = some a → τs''[j]? = some τ'' →
+        σ.applyTy a = Value.collapse (Γ₀.toLftCtx.killSet G) γ τ'') →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ₀
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))
@@ -461,7 +463,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       after evaluating `op_f`; `Ωs 0` is unconstrained). -/
   | callPtrBodyStop : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome} {p op f f_d n' σ Γ₀ Ω_r Γ₁} {γ : Lifetime}
-      {G : Finset Lifetime} {m : Nat} {Ω_c Ω_e : Env} {τs : List BC.Value}
+      {G : Finset Lifetime} {m : Nat} {Ω_c Ω_e : Env} {τs τs'' : List BC.Value}
       {τ_fn τ_fn_0 : BC.Value} {ops : List BC.Operand} {αs : List Lifetime}
       {Ωs : Nat → Env} {υs : Nat → Value},
       s = .callPtr p op αs ops →
@@ -477,8 +479,10 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       m = f_d.inputs.length →
       τs.length = f_d.typeVars.length →
       (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (σ.applyLft α)) →
-      (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-        σ.applyTy a = Value.collapse (Γ₀.toLftCtx.killSet G) γ τ) →
+      τs''.length = τs.length →
+      (∀ (j : Nat) τ τ'', τs[j]? = some τ → τs''[j]? = some τ'' → ReinstDead Γ₀ τ τ'') →
+      (∀ (j : Nat) a τ'', f_d.typeVars[j]? = some a → τs''[j]? = some τ'' →
+        σ.applyTy a = Value.collapse (Γ₀.toLftCtx.killSet G) γ τ'') →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ₀
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))

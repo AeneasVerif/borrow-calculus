@@ -204,6 +204,15 @@ theorem callPtr_operand_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCt
   obtain ⟨f, τs_v, τ_fn, τ_fn_0, rfl⟩ := hfn
   exact ⟨f, τs_v, τ_fn, τ_fn_0, rfl, by simpa [Value.toBCWithSymbols, Value.toBC] using hto⟩
 
+/-- The trivial re-instantiation of the type arguments of a pointer call (RC-24), chosen when
+    the call instantiates the stored type arguments themselves. -/
+theorem reinstDead_list_refl (Γ : LftCtx) (τs : List BC.Value) :
+    ∀ (j : Nat) τ τ'', τs[j]? = some τ → τs[j]? = some τ'' → ReinstDead Γ τ τ'' :=
+  fun _ _ _ h₁ h₂ => by
+    rw [h₁, Option.some.injEq] at h₂
+    subst h₂
+    exact ReinstDead.refl _ _
+
 /-- The instantiation equations of `Eval-Call` for the live lifetimes `lγ` and
     `γ`-instances `τs_i` of the type arguments `τs_v`, in the form of
     `Eval-CallPtr`. -/
@@ -411,9 +420,12 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
          `kill(Γ₀, {γ}) = Γ`, where the ghosts are live: a constraint `g ≤ β'` or `g ≤ x` of
          `C_κ` with a ghost `g`, trivial in `Ψ` (where `g` is dead), has no counterpart in
          `Γ`, and the collapse in `Ψ` (the lemma with `Φ = Ψ`) differs from the collapse in
-         `Γ` on the ghosts occurring in `τ_j`. This is the nested case of B18-WP2 (the
-         collapse must be taken in `kill(Γ₀, G)` with the enclosing ghosts in `G`,
-         reports/pD5-log.md) and of RC-19. -/
+         `Γ` on the ghosts occurring in `τ_j`. RC-24 (reports/pA7-log.md): `Eval-CallPtr-Body-*`
+         now instantiates the type parameters with the collapse of a re-instantiation `τ''_j`
+         of the stored type arguments; the nested case restates this lemma with the pin's own
+         re-instantiated type arguments (occurrences read dead by the pin moved to `γ`,
+         `G = {γ}`), and needs the forget clause of the pin at those type arguments (RC-24,
+         part 2, an invariant change planned in the log). -/
       sorry
   · have hτm := List.mem_of_getElem? hj
     exact (callPtr_typeArg_collapse hD hfresh.1 (hwτs τ hτm) (hsym τ hτm) (hval τ hτm)
@@ -1023,7 +1035,7 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
           rfl rfl hpre heopP (LftCtx.freshBelowGhost_live_self Γ γ)
           (Finset.mem_singleton_self _) (LftCtx.freshBelowGhost_ghosts Γ γ)
           (LftCtx.freshBelowGhost_below hfresh.1) hdecl rfl hleninputs hlenτ
-          hσlftP hσtyP hchainP hinputTypesGhost hwargsP hconsσ hfreshP rfl
+          hσlftP rfl (reinstDead_list_refl _ _) hσtyP hchainP hinputTypesGhost hwargsP hconsσ hfreshP rfl
           hentrySubtype hentryFrame hbodyExec
           (Or.inr (by simp only [Outcome.isOutOfFuel])), trivial⟩
   | abort =>
@@ -1036,7 +1048,7 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
           rfl rfl hpre heopP (LftCtx.freshBelowGhost_live_self Γ γ)
           (Finset.mem_singleton_self _) (LftCtx.freshBelowGhost_ghosts Γ γ)
           (LftCtx.freshBelowGhost_below hfresh.1) hdecl rfl hleninputs hlenτ
-          hσlftP hσtyP hchainP hinputTypesGhost hwargsP hconsσ hfreshP rfl
+          hσlftP rfl (reinstDead_list_refl _ _) hσtyP hchainP hinputTypesGhost hwargsP hconsσ hfreshP rfl
           hentrySubtype hentryFrame hbodyExec
           (Or.inl (by simp only [Outcome.isAbort])), hm⟩
   | state r Γ_b Ω_b =>
@@ -1212,7 +1224,7 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
             rfl rfl hpre heopP (LftCtx.freshBelowGhost_live_self Γ γ)
             (Finset.mem_singleton_self _) (LftCtx.freshBelowGhost_ghosts Γ γ)
             (LftCtx.freshBelowGhost_below hfresh.1) hdecl rfl hleninputs hlenτ
-            hσlftP hσtyP hchainP hinputTypesGhost hwargsP hconsσ hfreshP rfl
+            hσlftP rfl (reinstDead_list_refl _ _) hσtyP hchainP hinputTypesGhost hwargsP hconsσ hfreshP rfl
             hentrySubtype hentryFrame hbodyExec
             hle_bP hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt (fun p hp => (hd_r p hp).pkill) rfl
             hplace_destG hcompat_dest hforget_destG hover_dest hwrite_dest rfl hpost rfl

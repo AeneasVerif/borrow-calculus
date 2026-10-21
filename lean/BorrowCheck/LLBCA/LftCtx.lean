@@ -14,8 +14,8 @@ lifetimes*: an LLBCα lifetime context is a BC lifetime context together with a
 finite set of *ghost* lifetimes. The BC operations on lifetime contexts are
 lifted: they act on the underlying BC context and keep the ghosts, except that
 killing removes the lifetimes it ends from the ghosts (so that the ghosts stay
-live) and the anchors whose anchor lifetime it unfreezes (so that the anchors stay frozen), and
-that a lifetime substitution maps them.
+live) and the anchor pairs `(g, r)` one of whose components it unfreezes (so that both
+components of every pair stay frozen), and that a lifetime substitution maps them.
 -/
 
 namespace BorrowCheck.LLBCA
