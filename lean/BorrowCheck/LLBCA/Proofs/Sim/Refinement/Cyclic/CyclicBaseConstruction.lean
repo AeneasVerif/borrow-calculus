@@ -249,7 +249,8 @@ private theorem forgettable_mutBorrow_invM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
 private theorem killM {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {G : Finset Lifetime} {ε : Polarity} {Α : BC.LftSet} {τ τ' : BC.Value} (β : Option BC.Lifetime)
     (h : SubtypeMixed D Δ Γ G ε Α τ τ') : SubtypeMixed D Δ (Γ.kill β) G ε Α τ τ' :=
-  h.transport_pol (BC.Ctx.Le.kill_self _ β) ((BC.Ctx.Le.kill_self _ β).killSet G)
+  h.transport_pol (BC.Ctx.Le.kill_self _ β)
+    (KillSubPol.of_killSub (KillSub.of_le_sub (BC.Ctx.Le.kill_self _ β) subset_rfl))
     (AlphaRetargetIn.refl _ _) (Polarity.TransRel.refl _ _)
 
 /-- A `±Γ` link of `Γ` is a `±Γ` link of the killed reading context `Γ.kill β`. -/
@@ -257,8 +258,10 @@ private theorem killLink {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Α : BC.LftSet} {τ τ' : BC.Value} (β : Option BC.Lifetime)
     (h : SubtypeGhostPol D Δ Γ (.pm Γ) Α τ τ') :
     SubtypeMixed D Δ (Γ.kill β) (Γ.kill β).ghosts (.pm Γ) Α τ τ' :=
-  h.transport_pol (BC.Ctx.Le.kill_self _ β) (Γ.killGhosts_le_kill β) (AlphaRetargetIn.refl _ Α)
-    ⟨Γ, rfl, ProtT.refl_sub (Γ.ghosts_kill_sub β), Γ.ghosts_kill_sub β, AnchorT.refl _⟩
+  h.transport_pol (BC.Ctx.Le.kill_self _ β)
+    (KillSubPol.of_killSub (KillSub.of_le_dead (BC.Ctx.Le.kill_self _ β)
+      (GhostsDropDead.kill_self Γ β))) (AlphaRetargetIn.refl _ Α)
+    ⟨Γ, rfl, ProtT.refl_sub, Γ.ghosts_kill_sub β⟩
 
 theorem Write.rebase_cyclicBase_forgettable
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {ε : Polarity}

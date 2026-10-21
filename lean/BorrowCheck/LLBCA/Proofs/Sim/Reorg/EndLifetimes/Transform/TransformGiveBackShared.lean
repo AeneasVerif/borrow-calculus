@@ -122,6 +122,7 @@ theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
       intro Γ_b Γ'' τ hΓΔ hview hb
       exact hsteps.sharedSubtype_of_le hD hΓΔ.le
         (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) (TransSub.refl _ _) (fun _ h => h) hΓΔ.le hΓΔ.ghost hΓΔ.ghostsSub hb.le hb.ghost hb.transSub hb.ghostsSup (hAb := hb.anchors)
+              (hdWf := hΓΔ.ghostsDead)
         ⟨Α, hsourceWf⟩ hview
     placeDeref := by
       intro Ω π π_out P δ out hlive hpe
@@ -424,7 +425,8 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
           hlen hfirst hlast hsubs htos
           (fun i hi hwf hview =>
             hview.subtype_of_le hD hΓΓ'.le (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _)
-              (TransSub.refl _ _) (fun _ h => h) hΓΓ'.le hΓΓ'.ghost hΓΓ'.ghostsSub hb.le hb.ghost hb.transSub hb.ghostsSup (hAb := hb.anchors) hwf (hsubs i hi))
+              (TransSub.refl _ _) (fun _ h => h) hΓΓ'.le hΓΓ'.ghost hΓΓ'.ghostsSub hb.le hb.ghost hb.transSub hb.ghostsSup (hAb := hb.anchors)
+              (hdWf := hΓΓ'.ghostsDead) hwf (hsubs i hi))
           (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) (TransSub.refl _ _) (fun _ h => h) hcurrentWf hmem
           (fun hwf htoView => by
             have hexact := hwf.shared_toBC hD

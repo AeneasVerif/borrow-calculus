@@ -176,7 +176,7 @@ private theorem source_statement_step
           EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E n (.free p) out ∧
           Outcome.Sim D Δ C out ∧
           Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out ∧
-          OutcomeFrame Γ₀ E out ∧ OutcomeGhosts (Γ.ghosts ∩ Γ.live) (Γ.anchors ∩ Γ.frozen) out by
+          OutcomeFrame Γ₀ E out ∧ OutcomeGhosts (Γ.ghosts ∩ Γ.live) (Γ.anchors.filter fun p => p.1 ∈ Γ.frozen ∧ p.2 ∈ Γ.frozen) out by
         obtain ⟨out, he, hi, hn, hf, hg⟩ := hrun
         exact ⟨out, he, SourceResult.of_sim hρ hi hC hn hf hg⟩
       cases htarget with

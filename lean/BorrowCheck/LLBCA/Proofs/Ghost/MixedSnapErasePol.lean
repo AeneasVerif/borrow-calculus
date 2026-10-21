@@ -835,12 +835,13 @@ private theorem erasure_pullbackBlockPol {D : DeclCtx} (hD : D.WellFormed)
       rw [hx.inv_fnPtr] at hs
       exact ⟨_, .refl, .fnPtrLink rfl rfl hs⟩
   case fnPtrNegKill =>
-      intros; rename_i he₀ he₁ hbc hpure hprot _ _ _ _ _
+      intros; rename_i he₀ he₁ hG₀ hbc hpure hprot _ _ _ _ _
       subst he₀ he₁
       intro Γ₂ A₂ hΓ _ F G y' _ hE
       rw [hE.inv_fnPtr]
       exact ⟨_, .refl,
-        (SubtypeMixed.fnPtrNegKill rfl rfl (hbc.fnPtr_reindex (Α' := G)) hpure hprot).monoM hΓ⟩
+        (SubtypeMixed.fnPtrNegKill rfl rfl hG₀ (hbc.fnPtr_reindex (Α' := G)) hpure
+          hprot).monoM hΓ⟩
   case fnPtrNegLocal =>
       intros; rename_i he₀ he₁ hbc _ _ _ _ _
       subst he₀ he₁

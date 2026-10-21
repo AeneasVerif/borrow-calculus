@@ -273,11 +273,12 @@ private theorem sharedAddLiveBlock {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     exact .fnPtrLink he0 he1
       (ih Γ' G' Z (.neg Γb') ⟨hA, hG, hZG, Γb', rfl, hb, hZb, hanc⟩ hΓ hK hZ hz₀ hz₁)
   case fnPtrNegKill =>
-    intros; rename_i he0 he1 hfn hpure hprot Γ' G' Z ε' hX hΓ hK hZ hz₀ hz₁
+    intros; rename_i he0 he1 hG₀ hfn hpure hprot Γ' G' Z ε' hX hΓ hK hZ hz₀ hz₁
     obtain ⟨hA, hG, hZG, Γb', rfl, hb, hZb, hanc⟩ := hX
     subst hG
-    exact .fnPtrNegKill he0 he1 ((BC.subtypeBlock_leExcept (D := D) (Δ := Δ.toBC)).1 hfn _ _ hK
-      (BC.LftCtx.killSet_fresh hZ) hz₀ hz₁) hpure (hprot.addLive hA hZ hb hZb hanc hZG hz₁)
+    exact .fnPtrNegKill he0 he1 hG₀ ((BC.subtypeBlock_leExcept (D := D) (Δ := Δ.toBC)).1 hfn _ _
+      hΓ.killSet (BC.LftCtx.killSet_fresh hZ) hz₀ hz₁) hpure
+      (hprot.addLive hA hZ hb hZb hanc (fun z hz hm => hZG z hz (hG₀ hm)) hz₁)
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn Γ' G' Z ε' hX hΓ hK hZ hz₀ hz₁
     obtain ⟨-, -, -, Γb', rfl, -, -⟩ := hX
@@ -608,11 +609,12 @@ private theorem addLiveBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     exact .fnPtrLink he0 he1
       (ih Γ' G' Z (.neg Γb') ⟨hA, hG, hZG, Γb', rfl, hb, hZb, hanc⟩ hΓ hK hZ hz₀ hz₁ hzA)
   case fnPtrNegKill =>
-    intros; rename_i he0 he1 hfn hpure hprot Γ' G' Z ε' hX hΓ hK hZ hz₀ hz₁ hzA
+    intros; rename_i he0 he1 hG₀ hfn hpure hprot Γ' G' Z ε' hX hΓ hK hZ hz₀ hz₁ hzA
     obtain ⟨hA, hG, hZG, Γb', rfl, hb, hZb, hanc⟩ := hX
     subst hG
-    exact .fnPtrNegKill he0 he1 ((BC.subtypeBlock_leExcept (D := D) (Δ := Δ.toBC)).2.1 hfn _ _ hK
-      (BC.LftCtx.killSet_fresh hZ) hz₀ hz₁ hzA) hpure (hprot.addLive hA hZ hb hZb hanc hZG hz₁)
+    exact .fnPtrNegKill he0 he1 hG₀ ((BC.subtypeBlock_leExcept (D := D) (Δ := Δ.toBC)).2.1 hfn _ _
+      hΓ.killSet (BC.LftCtx.killSet_fresh hZ) hz₀ hz₁ hzA) hpure
+      (hprot.addLive hA hZ hb hZb hanc (fun z hz hm => hZG z hz (hG₀ hm)) hz₁)
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn Γ' G' Z ε' hX hΓ hK hZ hz₀ hz₁ hzA
     obtain ⟨-, -, -, Γb', rfl, -, -⟩ := hX

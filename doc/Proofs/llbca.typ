@@ -5641,22 +5641,27 @@ $
 A fresh ghost is added with $#laddghost($Gamma$, $alpha$)$, which is $Gamma union {alpha}$
 with $#lghosts($#laddghost($Gamma$, $alpha$)$) ::= #lghosts($Gamma$) union {alpha}$
 (#box[Reorg-FreshGhost]).
-An #llbca lifetime context also carries a finite set
-$#lanchors($Gamma$) subset.eq Gamma.#kw("frozen")$ of _anchor_ lifetimes (RC-11), the only
-lifetimes that may protect a function-pointer comparison (#box[Safe-Anchor] and
-#box[Safe-Dead], _Protected output lifetimes_ below): frozen lifetimes which no step can place
-below a ghost of the context while they are anchors. A BC lifetime context is read with
-$#lanchors($Gamma$) = Gamma.#kw("frozen")$. The lifted operations keep the anchors, except
-that killing and extending keep only the anchors that stay frozen, like the ghosts,
+An #llbca lifetime context also carries a finite set $#lanchors($Gamma$)$ of _anchors_, pairs
+$(g, r)$ of frozen lifetimes, $g, r in Gamma.#kw("frozen")$ (RC-11, RC-22): $r$ is an anchor
+_for_ the ghost $g$. The anchors are the only lifetimes that may protect a function-pointer comparison
+which holds once some ghosts are ended (#box[Safe-Anchor] and #box[Safe-Dead], _Protected output
+lifetimes_ below), and an anchor for $g$ is one that no step can place below $g$ while it is
+an anchor for $g$: it stays frozen as long as $g$ is a ghost. The anchors are indexed by the
+ghosts (RC-22) because the ghosts of nested function-pointer calls do not have the same stable
+lifetimes: the lifetimes frozen by the entry of the innermost call are stable for its own ghost
+only (_Function calls_ below). A BC lifetime context, which has no ghost, is read with
+$#lanchors($Gamma$) = emptyset$. The lifted operations keep the anchors, except that killing
+and extending keep only the anchors that stay frozen, like the ghosts,
 $
-  #lanchors($(#lkill($Gamma$, $Alpha$))$) &::= #lanchors($Gamma$) inter (#lkill($Gamma$, $Alpha$)).#kw("frozen") \
-  #lanchors($(#lextend($Gamma$, $#ov($beta$)$, $C$))$) &::= #lanchors($Gamma$) inter (#lextend($Gamma$, $#ov($beta$)$, $C$)).#kw("frozen") \
-  #lanchors($sigma(Gamma)$) &::= sigma(#lanchors($Gamma$))
+  #lanchors($(#lkill($Gamma$, $Alpha$))$) &::= {(g, r) in #lanchors($Gamma$) | g, r in (#lkill($Gamma$, $Alpha$)).#kw("frozen")} \
+  #lanchors($(#lextend($Gamma$, $#ov($beta$)$, $C$))$) &::= {(g, r) in #lanchors($Gamma$) | g, r in (#lextend($Gamma$, $#ov($beta$)$, $C$)).#kw("frozen")} \
+  #lanchors($sigma(Gamma)$) &::= {(sigma(g), sigma(r)) | (g, r) in #lanchors($Gamma$)}
 $
 (a lifetime substitution $sigma$ maps them), and that the two freezing operations of the calls
 set them: $#lfreezeall($Gamma$)$ keeps only the anchors frozen in $Gamma$ (RC-11), and
-$#lfreezeptr($Gamma$)$, the body context of a function-pointer call, anchors every lifetime
-live in $Gamma$ (RC-11b; _Function calls_ below).
+$#lfreezeptr($Gamma$)$, the body context of a function-pointer call, adds every lifetime
+live in $Gamma$ as an anchor for the ghost of the call, the only ghost not frozen in $Gamma$
+(RC-11b, RC-22; _Function calls_ below).
 Accordingly, $#jlftctxle($Gamma$, $Gamma'$)$ holds when it holds for the
 underlying BC contexts, $#lghosts($Gamma$) = #lghosts($Gamma'$)$ and
 $#lanchors($Gamma$) = #lanchors($Gamma'$)$.
@@ -5776,7 +5781,7 @@ additionally requires the opened constraints to be closed, see the convention on
 in the BC grammar; the opened lifetimes $#ov($beta$)$ are also fresh for $G$, so that the leaves
 read in $#lkill($Gamma'$, $G$)$ do not end them, which makes (P-kill) below hold, and fresh for
 the lifetimes of $Gamma_b$, so that renaming them never moves the protection context); at $-Gamma_b$ the whole BC instance is read
-either in $#lkill($Gamma$, $G$)$, under the protection of the output occurrences of the right-hand side
+either in $#lkill($Gamma$, $G'$)$ for a subset $G' subset.eq G$, under the protection against $G'$ of the output occurrences of the right-hand side
 ($#box[#raw("protected")]$, below; #box[SubtypeMixed-FnPtr-Neg-Kill]: the future argument is
 re-instantiated), or in $Gamma$ (#box[SubtypeMixed-FnPtr-Neg-Local]). #box[SubtypeMixed-FnPtr-Pos]
 reads its parameters in $Gamma'$, which opens the constraints $C'$ of the right-hand side, but
@@ -5809,15 +5814,18 @@ the reading of the sides frozen before an entry (the arguments retyped by the en
 types frozen before it), or by #box[SubtypeMixed-FnPtr-Neg-Local], the reading of the leaves of
 the types produced in the current frame. #box[SubtypeMixed-FnPtr-Neg-Kill] asks that every
 output occurrence of the right-hand side, free or bound, be safe (_Protected output lifetimes_
-below): anchored below by an anchor of the protection context (_Lifetime contexts and ghost
-lifetimes_ above) live in $#lkill($Gamma_b$, $G$)$; or such that the where-clauses place such
-an anchor below a lifetime dead in the opened context (the function pointer can then not be
-called); or, for the binders of the right-hand side itself at non-contravariant positions,
-bounded above by safe occurrences only. The anchors are frozen in $Gamma_b$, so that no later
-constraint added in the current frame can place them below a ghost (the ghosts are frozen too,
-and $Gamma_b$, never an opened context, has no bound lifetime through which such a constraint
-could be relayed), and they stay frozen as long as they are anchors (RC-11, RC-11b: a call
-returns to its caller only the caller's anchors). A leaf of a link under
+below): anchored below by a lifetime of the protection context that is an anchor for every
+ghost the leaf reads as ended (_Lifetime contexts and ghost lifetimes_ above) and is live once
+they are ended; or such that the where-clauses place such an anchor below a lifetime dead in
+the opened context (the function pointer can then not be called); or, for the binders of the
+right-hand side itself at non-contravariant positions, bounded above by safe occurrences only.
+The leaf reads its comparison in $#lkill($Gamma$, $G'$)$ for a subset $G' subset.eq G$ of the
+ghosts, the ones it needs ended (RC-22), and is protected against these ghosts only. The
+anchors are frozen in $Gamma_b$, so that no later constraint added in the current frame can
+place them below a ghost (the ghosts are frozen too, and $Gamma_b$, never an opened context,
+has no bound lifetime through which such a constraint could be relayed), and an anchor for $g$
+stays frozen as long as $g$ is a ghost (RC-11, RC-11b, RC-22: a call returns to its caller only
+the caller's anchors for the caller's ghosts). A leaf of a link under
 #box[SubtypeMixed-FnPtr-Link], or below a parameter of #box[SubtypeMixed-FnPtr-Pos], derived by
 #box[SubtypeMixed-FnPtr-Neg-Kill] is subject to the same premise. This rule (and
 #box[SharedSubtypeMixed-FnPtr-Neg-Kill]) also asks that the right-hand side be a pure type
@@ -6154,7 +6162,8 @@ $
 ) <fig-llbca-poslft>
 
 *Protected output lifetimes.* A leaf derived by #box[SubtypeMixed-FnPtr-Neg-Kill] reads its
-comparison in $#lkill($Gamma$, $G$)$. At the non-contravariant positions of the right-hand side
+comparison in $#lkill($Gamma$, $G'$)$, for a subset $G' subset.eq G$ (RC-22); in this paragraph
+we write $G$ for this subset. At the non-contravariant positions of the right-hand side
 $tau'_"fn"$, this comparison orders the lifetimes $o$ occurring there, in the contexts opened by
 the binders of $tau'_"fn"$ and of the function-pointer types nested in it, and it differs from
 the reading in $Gamma$ only where $o$ is ended by $#lkill($dot$, $G$)$, that is, where a chain
@@ -6179,8 +6188,8 @@ on the opened parameters or output. An occurrence is _safe_,
 $#psafe($Gamma_b$, $G$, $Gamma'$, $K$, $B$, $o$)$ (@fig-llbca-safe), read in the opened context
 $Gamma'$, if it is anchored below by a
 protected lifetime (#box[Safe-Anchor]: a lifetime $r$ frozen in $Gamma_b$, an anchor of
-$Gamma_b$ (RC-11; the first premise follows from the second, since
-$#lanchors($Gamma_b$) subset.eq Gamma_b.#kw("frozen")$, and is kept explicit) and live in
+$Gamma_b$ for every ghost $g in G$ (RC-11, RC-22; the first premise follows from the second
+when $G$ is not empty, since every anchor is frozen) and live in
 $#lkill($Gamma_b$, $G$)$, with a path $#ppath($K$, $r$, $o$)$ of stored constraints
 $r <= dots <= o$ in $K$; a chain $o <= dots <= g$ would then give $r <= dots <= g$), or if it
 is one of the binders $B$ and all its upper bounds in $K$ are safe (#box[Safe-Bound]), or if
@@ -6212,7 +6221,7 @@ Only the binders of the protected type itself (started from the empty list $B = 
 their upper bounds: the binders of the enclosing function-pointer types, opened in $Gamma$ by
 #box[SubtypeMixed-FnPtr-Pos], must be anchored. For an output lifetime
 $o in #plftspos($cal(D)$, $tau'_"fn"$)$, #box[Safe-Anchor] with $r = o$ asks that $o$ be frozen
-in $Gamma_b$, an anchor of $Gamma_b$ and live in $#lkill($Gamma_b$, $G$)$; $#box[#raw("protected")]$ also accepts the
+in $Gamma_b$, an anchor of $Gamma_b$ for every $g in G$ and live in $#lkill($Gamma_b$, $G$)$; $#box[#raw("protected")]$ also accepts the
 lifetimes above such an anchor, and covers the bound lifetimes and the lifetimes constrained by
 the where-clauses.
 
@@ -6319,7 +6328,7 @@ the where-clauses.
     $ #nrule(
       name: [Safe-Anchor],
       $r in Gamma_b.#kw("frozen")
-        quad r in #lanchors($Gamma_b$)
+        quad forall g in G. thin (g, r) in #lanchors($Gamma_b$)
         quad #jlftlive($#lkill($Gamma_b$, $G$)$, $r$)
         quad #ppath($K$, $r$, $o$)$,
       $#psafe($Gamma_b$, $G$, $Gamma$, $K$, $B$, $o$)$,
@@ -6327,7 +6336,7 @@ the where-clauses.
     $ #nrule(
       name: [Safe-Dead],
       $r in Gamma_b.#kw("frozen")
-        quad r in #lanchors($Gamma_b$)
+        quad forall g in G. thin (g, r) in #lanchors($Gamma_b$)
         quad #jlftlive($#lkill($Gamma_b$, $G$)$, $r$)
         quad #ppath($K$, $r$, $d$)
         quad #jlftdead($Gamma$, $d$)$,
@@ -6414,7 +6423,7 @@ fused. (P-kill) A derivation at the polarity $+Gamma_b$ or $plus.minus Gamma_b$ 
 the same $G$: the positive premises in $Gamma$ and the leaves derived by
 #box[SubtypeMixed-FnPtr-Neg-Local] give their counterparts in $#lkill($Gamma$, $G$)$, and the
 leaves derived by #box[SubtypeMixed-FnPtr-Neg-Kill] are already read in
-$#lkill($Gamma$, $G$)$, including those below #box[SubtypeMixed-FnPtr-Link]; every pin and every
+$#lkill($Gamma$, $G'$)$ for some $G' subset.eq G$, hence in $#lkill($Gamma$, $G$)$, including those below #box[SubtypeMixed-FnPtr-Link]; every pin and every
 link thus yields a comparison at $circle.small$. On two function-pointer types, the mixed subtyping at $G$
 and $circle.small$ is BC's subtyping in $#lkill($Gamma$, $G$)$. (P-sub) As in BC, the mixed
 subtyping of a well-formed type implies its mixed shared subtyping at the same $epsilon$; and,
@@ -6694,10 +6703,11 @@ also related in $Gamma$ by #box[SubtypeMixed-Adt] (RC-15), so that BC's variance
     $ #nrule(
       name: [SubtypeMixed-FnPtr-Neg-Kill],
       $tau_"fn" = #tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)
-        quad tau'_"fn" = #tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'$)$,
-      $#jsubtype($cal(D)$, $#tobc($Delta$)$, $#lkill($Gamma$, $G$)$, $Alpha$, $tau_"fn"$, $tau'_"fn"$)$,
+        quad tau'_"fn" = #tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'$)
+        quad G' subset.eq G$,
+      $#jsubtype($cal(D)$, $#tobc($Delta$)$, $#lkill($Gamma$, $G'$)$, $Alpha$, $tau_"fn"$, $tau'_"fn"$)$,
       $#ppuretype($tau'_"fn"$)
-        quad #pprotected($Gamma_b$, $G$, $cal(D)$, $Gamma$, $tau'_"fn"$)$,
+        quad #pprotected($Gamma_b$, $G'$, $cal(D)$, $Gamma$, $tau'_"fn"$)$,
       $#jsubmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_"fn"$, $tau'_"fn"$, p: $-Gamma_b$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -7136,10 +7146,11 @@ $Gamma$, not only at $plus.minus Gamma_b$.
     $ #nrule(
       name: [SharedSubtypeMixed-FnPtr-Neg-Kill],
       $tau_"fn" = #tfnptr($n$, $C$, $#ov($tau_k$)$, $tau$)
-        quad tau'_"fn" = #tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'$)$,
-      $#jssubtype($cal(D)$, $#tobc($Delta$)$, $#lkill($Gamma$, $G$)$, $tau_"fn"$, $tau'_"fn"$)$,
+        quad tau'_"fn" = #tfnptr($n$, $C'$, $#ov($tau'_k$)$, $tau'$)
+        quad G' subset.eq G$,
+      $#jssubtype($cal(D)$, $#tobc($Delta$)$, $#lkill($Gamma$, $G'$)$, $tau_"fn"$, $tau'_"fn"$)$,
       $#ppuretype($tau'_"fn"$)
-        quad #pprotected($Gamma_b$, $G$, $cal(D)$, $Gamma$, $tau'_"fn"$)$,
+        quad #pprotected($Gamma_b$, $G'$, $cal(D)$, $Gamma$, $tau'_"fn"$)$,
       $#jssubmixed($cal(D)$, $Delta$, $Gamma$, $tau_"fn"$, $tau'_"fn"$, p: $-Gamma_b$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -7208,12 +7219,13 @@ $
     #kw("frozen") = Gamma.#kw("live") union Gamma.#kw("frozen"), thin
     #kw("constraints") = Gamma.#kw("constraints"), thin
     #kw("ghosts") = #lghosts($Gamma$), thin
-    #kw("anchors") = #lanchors($Gamma$) inter Gamma.#kw("frozen")} \
+    #kw("anchors") = {(g, r) in #lanchors($Gamma$) | g, r in Gamma.#kw("frozen")}} \
   #lfreezeptr($Gamma$) ::= {#kw("live") = Gamma.#kw("live"), thin
     #kw("frozen") = Gamma.#kw("live") union Gamma.#kw("frozen"), thin
     #kw("constraints") = Gamma.#kw("constraints"), thin
-    #kw("ghosts") = #lghosts($Gamma$), thin
-    #kw("anchors") = Gamma.#kw("live")}
+    #kw("ghosts") = #lghosts($Gamma$), \
+    quad quad #kw("anchors") = #lanchors($Gamma$) union
+      (#lghosts($Gamma$) without Gamma.#kw("frozen")) times Gamma.#kw("live")}
 $
 The anchors of the body context of a regular call (#box[Eval-Call-Body-Return],
 #box[Eval-Call-Body-Stop]) are those of the caller that are frozen in the caller (RC-11): the
@@ -7225,8 +7237,10 @@ and may be placed below a ghost of the caller.
 
 The body context $#lfreezeptr($Gamma_0$)$ of a function-pointer call
 (#box[Eval-CallPtr-Body-Return], #box[Eval-CallPtr-Body-Stop]) differs from
-$#lfreezeall($Gamma_0$)$ only by its anchors, which are all the lifetimes live in the caller
-(RC-11b). The entry creates protections: its environment subtyping moves an argument whose type
+$#lfreezeall($Gamma_0$)$ only by its anchors: every lifetime live in the caller is an anchor
+for the ghost $gamma$ of the call, the only ghost not frozen in the caller (the ghosts of the
+enclosing pointer calls are frozen by their own entries), and the anchors for the other ghosts
+are those of the caller (RC-11b, RC-22). The entry creates protections: its environment subtyping moves an argument whose type
 mentions a lifetime dead in $#lkill($Gamma_0$, $G$)$ to the collapse, which mentions $gamma$
 instead, while the future types frozen before the entry keep the dead lifetime. A link between
 such a content and its future type then holds only once $gamma$ is dead, as a
@@ -7235,22 +7249,25 @@ lifetimes which are in general live but not frozen in the caller (for instance, 
 $#tfnptr($0$, $#nil$, $#tshrb($gamma$, $#tu32$)$, $#tshrb($o$, $#tu32$)$)$ of an argument
 borrow against its future type
 $#tfnptr($0$, $#nil$, $#tshrb($emptyset$, $#tu32$)$, $#tshrb($o$, $#tu32$)$)$, for a lifetime
-$o$ local to the caller; the parameters compare as $gamma <= emptyset$). Their protection needs
-these lifetimes as anchors, and they are stable anchors throughout the body: frozen there, as
-every ghost, so that no step of the body places them below a ghost (#box[Reorg-AddConstraint]
+$o$ local to the caller; the parameters compare as $gamma <= emptyset$), and whose subset of
+ghosts is $G' = {gamma}$. Their protection needs these lifetimes as anchors for $gamma$, and
+they are stable anchors for $gamma$ throughout the body: frozen there, as $gamma$, so that no
+step of the body places them below $gamma$ (#box[Reorg-AddConstraint]
 never orders two frozen lifetimes, and #box[Reorg-EndLifetimes] never ends a frozen lifetime).
 At the return, the lifetimes frozen only by the call are not frozen any more in the caller,
 whose anchors are its own: a protection of a returned value anchored at such a lifetime is not
 one in the caller. The simulation therefore ends $gamma$ in the reorganization after the call
-(the last premise of #box[Eval-CallPtr-Body-Return]), whose ghost has nothing below it (_Returned
-ghosts_) and is the only ghost of a caller that is not itself in the body of a pointer call: a
-leaf of a returned value whose comparison held once $gamma$ was dead then holds in the caller
-context itself, by #box[SubtypeMixed-FnPtr-Neg-Local], and needs no protection. In a nested call
-(in the body of an outer pointer call, whose ghost $g$ is frozen in $Gamma_0$ and stays a ghost
-after the return), a leaf whose comparison also needs $g$ dead and whose protection is anchored
-only at a lifetime frozen by the inner call is not protected in the caller, which may place that
-lifetime below $g$: the simulation must show that such leaves do not reach the caller (an
-obligation of the proof, RC-11b).
+(the last premise of #box[Eval-CallPtr-Body-Return]), whose ghost has nothing below it
+(_Returned ghosts_). A leaf of a returned value read in $#lkill($dot$, $G'$)$ is then read in
+$#lkill($dot$, $G' without {gamma}$)$, in the caller: when $G' = {gamma}$ (always, in a caller
+that is not itself in the body of a pointer call, whose only ghost is $gamma$), its comparison
+holds in the caller context itself, by #box[SubtypeMixed-FnPtr-Neg-Local], and needs no
+protection. In a nested call (in the body of an outer pointer call, whose ghost $g$ is frozen in
+$Gamma_0$ and stays a ghost after the return), a leaf whose comparison also needs $g$ dead has
+$g in G'$, so its protection is anchored at anchors for $g$, which are the caller's anchors for
+$g$, frozen in the caller: it stays a protection against $G' without {gamma}$ in the caller
+(RC-22). Without the indexing by the ghosts, such a leaf could be anchored only at a lifetime
+frozen by the inner call, which the caller may place below $g$ after the return (RC-11b).
 
 $
   #epopframe($#bnil$) &::= #bnil \
@@ -7399,7 +7416,7 @@ function-pointer types which holds only once the ghost has ended, through a para
 parameter (the lifetime of the frozen side compared with the ghost being bound and at a
 negative position), is admitted at $plus.minus$ when it lies in such a link: the parameters are
 compared by a negative leaf (#box[SubtypeMixed-FnPtr-Pos]), derived by
-#box[SubtypeMixed-FnPtr-Neg-Kill] in $#lkill($Gamma_1$, $G$)$, whose premises on its right-hand
+#box[SubtypeMixed-FnPtr-Neg-Kill] in $#lkill($Gamma_1$, $G'$)$ ($gamma in G' subset.eq G$), whose premises on its right-hand
 side, the parameter of the frozen type, are its purity and the protection of its live
 output occurrences, among which that lifetime is not. The type-side collapse of a content which
 BC does not see is not subject to the obligation: the retained content of a cyclic mutable

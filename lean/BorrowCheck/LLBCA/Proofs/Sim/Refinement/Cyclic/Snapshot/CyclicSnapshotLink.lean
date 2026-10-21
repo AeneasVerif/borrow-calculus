@@ -359,12 +359,12 @@ theorem CyclicRepr.toBC_link_of
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx} {G : Finset Lifetime}
     {Α : BC.LftSet} {v w : Value}
     (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
-    (hK : BC.Ctx.Le (Γ.toLftCtx.killSet Γ.ghosts) (Γ'.toLftCtx.killSet G))
     (hG : G ⊆ Γ.ghosts)
-    (h : CyclicRepr D Δ Γ v w) (hb : CyclicRepr.LinkBases D Δ Γ v w) :
+    (h : CyclicRepr D Δ Γ v w) (hb : CyclicRepr.LinkBases D Δ Γ v w)
+    (hd : GhostsDropDead Γ'.toLftCtx Γ.ghosts G := by dropDead_tac) :
     SubtypeMixed D Δ Γ' G (.pm Γ) Α w.toBC v.toBC :=
-  (h.toBC_link_empty hb).transport_pol hΓ hK (AlphaRetargetIn.empty _ _)
-    ⟨Γ, rfl, ProtT.refl_sub hG, hG, AnchorT.refl _⟩
+  (h.toBC_link_empty hb).transport_pol hΓ (KillSub.of_le_dead hΓ hd) (AlphaRetargetIn.empty _ _)
+    ⟨Γ, rfl, ProtT.refl_sub, hG⟩
 
 /-- `subtypeSequence.mem_subtype` as a link: the steps of a future-view sequence are read at
     `±Γ`, so the base lies below every view at `±Γ`. -/

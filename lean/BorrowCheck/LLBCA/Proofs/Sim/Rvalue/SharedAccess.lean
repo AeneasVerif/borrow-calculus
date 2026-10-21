@@ -868,6 +868,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
               ((LftCtx.killGhosts_kill_le _ _).trans
                 (BC.Ctx.Le.kill_dead ((LftCtx.le_killGhosts _).lftDead hdead)))
               (LftCtx.ghosts_kill_of_le subset_rfl (BC.Ctx.Le.kill_dead hdead))
+              (GhostsDropDead.of_sub (LftCtx.ghosts_kill_sub _ _))
           exact decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
             hwf hacyc hVempty hCardEmpty haccInner hcap _ hinnerΓ
             P₀ rfl targetInner rfl pre ρ

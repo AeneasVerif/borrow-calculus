@@ -78,34 +78,34 @@ theorem LftCtx.ReadGrow.killGhostsLe {Γ Γ' X X' : LftCtx} (h : LftCtx.ReadGrow
   rw [h.bc]
   exact BC.Ctx.Le.killSet_subset _ h.sub
 
+/-- The per-subset weakening of a reading context of the grown context (RC-22: a leaf keeps its
+    subset of ghosts). -/
+theorem LftCtx.ReadGrow.killSub {Γ Γ' X X' : LftCtx} (h : LftCtx.ReadGrow Γ Γ' X X')
+    (ε : Polarity) : KillSubPol ε X.toLftCtx X'.toLftCtx X.ghosts X'.ghosts :=
+  KillSubPol.of_killSub (KillSub.of_le_sub h.ctxLe h.sub)
+
 theorem LftCtx.GhostGrow.anchorT {Γ Γ' : LftCtx} (h : Γ.GhostGrow Γ') : AnchorT Γ Γ' :=
-  fun _ _ ha => h.anchors ▸ ha
+  fun _ _ _ ha => h.anchors ▸ ha
 
 theorem LftCtx.GhostGrow.frozen_eq {Γ Γ' : LftCtx} (h : Γ.GhostGrow Γ') :
     Γ'.frozen = Γ.frozen :=
   congrArg BC.LftCtx.frozen h.bc
 
-/-- The protection of the links moves to the grown context: a frozen lifetime is below no new
-    ghost. -/
-theorem ProtT.grow {Γ Γ' : LftCtx} {G G' : Finset Lifetime} (hgr : Γ.GhostGrow Γ')
-    (hG' : ∀ g ∈ G', g ∈ G ∨ (g ∈ Γ'.ghosts ∧ g ∉ Γ.ghosts)) : ProtT Γ Γ' G G' := by
-  refine ⟨fun r hl => ?_, fun r _ _ hk => ?_⟩
-  · have hlΓ : LftLive Γ.toLftCtx r := hgr.bc ▸ hl
-    refine ⟨hlΓ, fun hf _ => ⟨fun hk => ?_, hgr.frozen_eq ▸ hf⟩⟩
-    rw [BC.LftLive.killSet_iff] at hk ⊢
-    rw [hgr.bc]
-    refine ⟨hk.1, fun ⟨g, hg, hle⟩ => ?_⟩
-    rcases hG' g hg with hg | ⟨hg₁, hg₂⟩
-    · exact hk.2 ⟨g, hg, hle⟩
-    · exact hgr.newFrozen g hg₁ hg₂ r hf hle
-  · rw [hgr.bc]
-    exact (BC.LftLive.killSet_iff.mp hk).1
+/-- The protection of the links moves to the grown context: same BC context and anchors, and a
+    leaf keeps its subset of ghosts (RC-22), so no new ghost is protected against. -/
+theorem ProtT.grow {Γ Γ' : LftCtx} {G G' : Finset Lifetime} (hgr : Γ.GhostGrow Γ') :
+    ProtT Γ Γ' G G' := by
+  refine ⟨fun r hl => hgr.bc ▸ hl, fun G₀ _ _ r hr hanc hk => ⟨hgr.frozen_eq ▸ hr,
+    fun g hg => hgr.anchors ▸ hanc g (Finset.mem_inter.mp hg).1, ?_⟩⟩
+  rw [BC.LftLive.killSet_iff] at hk ⊢
+  rw [hgr.bc]
+  exact ⟨hk.1, fun ⟨g, hg, hle⟩ => hk.2 ⟨g, (Finset.mem_inter.mp hg).1, hle⟩⟩
 
 /-- The polarity `±Γ` moves to `±Γ'` for a reading context of the grown context. -/
 theorem Polarity.TransRelG.grow_pm {Γ Γ' X X' : LftCtx} (hgr : Γ.GhostGrow Γ')
     (hX : LftCtx.ReadGrow Γ Γ' X X') :
     Polarity.TransRelG X.ghosts X'.ghosts (.pm Γ) (.pm Γ') := by
-  refine ⟨Γ', rfl, ProtT.grow hgr hX.new, fun g hg => ?_, hgr.anchorT⟩
+  refine ⟨Γ', rfl, ProtT.grow hgr, fun g hg => ?_⟩
   rcases hX.new g hg with hg | ⟨hg₁, hg₂⟩
   · exact Finset.mem_union_left _ hg
   · exact Finset.mem_union_right _ (hgr.newLft g hg₁ hg₂)
@@ -113,7 +113,7 @@ theorem Polarity.TransRelG.grow_pm {Γ Γ' X X' : LftCtx} (hgr : Γ.GhostGrow Γ
 theorem Polarity.TransRelG.grow_pos {Γ Γ' X X' : LftCtx} (hgr : Γ.GhostGrow Γ')
     (hX : LftCtx.ReadGrow Γ Γ' X X') :
     Polarity.TransRelG X.ghosts X'.ghosts (.pos Γ) (.pos Γ') := by
-  refine ⟨Γ', rfl, ProtT.grow hgr hX.new, fun g hg => ?_, hgr.anchorT⟩
+  refine ⟨Γ', rfl, ProtT.grow hgr, fun g hg => ?_⟩
   rcases hX.new g hg with hg | ⟨hg₁, hg₂⟩
   · exact Finset.mem_union_left _ hg
   · exact Finset.mem_union_right _ (hgr.newLft g hg₁ hg₂)
@@ -125,20 +125,20 @@ theorem SubtypeMixed.grow_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' X X' : Lft
     {Α : BC.LftSet} {τ τ' : BC.Value} (hgr : Γ.GhostGrow Γ') (hX : LftCtx.ReadGrow Γ Γ' X X')
     (h : SubtypeMixed D Δ X X.ghosts (.pm Γ) Α τ τ') :
     SubtypeMixed D Δ X' X'.ghosts (.pm Γ') Α τ τ' :=
-  h.transport_polG hX.ctxLe hX.killGhostsLe (AlphaRetargetIn.refl _ _)
+  h.transport_polG hX.ctxLe (hX.killSub _) (AlphaRetargetIn.refl _ _)
     (Polarity.TransRelG.grow_pm hgr hX)
 
 theorem SharedSubtypeMixed.grow_pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' X X' : LftCtx}
     {τ τ' : BC.Value} (hgr : Γ.GhostGrow Γ') (hX : LftCtx.ReadGrow Γ Γ' X X')
     (h : SharedSubtypeMixed D Δ X X.ghosts (.pos Γ) τ τ') :
     SharedSubtypeMixed D Δ X' X'.ghosts (.pos Γ') τ τ' :=
-  h.transport_polG hX.ctxLe hX.killGhostsLe (Polarity.TransRelG.grow_pos hgr hX)
+  h.transport_polG hX.ctxLe (hX.killSub _) (Polarity.TransRelG.grow_pos hgr hX)
 
 theorem SharedSubtypeMixed.grow_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' X X' : LftCtx}
     {τ τ' : BC.Value} (hgr : Γ.GhostGrow Γ') (hX : LftCtx.ReadGrow Γ Γ' X X')
     (h : SharedSubtypeMixed D Δ X X.ghosts (.pm Γ) τ τ') :
     SharedSubtypeMixed D Δ X' X'.ghosts (.pm Γ') τ τ' :=
-  h.transport_polG hX.ctxLe hX.killGhostsLe (Polarity.TransRelG.grow_pm hgr hX)
+  h.transport_polG hX.ctxLe (hX.killSub _) (Polarity.TransRelG.grow_pm hgr hX)
 
 /-- **LLBCα forgettability at `±` grows with the ghosts** (RC-16a): its premises move as the
     links do (`SubtypeMixed.grow_pm`), the killed ones at the ghosts of the context. -/
@@ -147,11 +147,11 @@ theorem ForgettablePol.grow_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx
     (h : ForgettablePol D Δ Γ (.pm Γ) Α inside v) :
     ForgettablePol D Δ Γ' (.pm Γ') Α inside v :=
   h.map
-    (fun hf => hf.transport_polG hgr.read.ctxLe hgr.read.killGhostsLe (AlphaRetargetIn.refl _ _)
+    (fun hf => hf.transport_polG hgr.read.ctxLe (hgr.read.killSub _) (AlphaRetargetIn.refl _ _)
       (Polarity.TransRelG.grow_pm hgr hgr.read))
-    (fun hs => hs.transport_polG hgr.read.ctxLe hgr.read.killGhostsLe (AlphaRetargetIn.refl _ _)
+    (fun hs => hs.transport_polG hgr.read.ctxLe (hgr.read.killSub _) (AlphaRetargetIn.refl _ _)
       (Polarity.TransRelG.grow_pm hgr hgr.read))
-    (fun hs => hs.transport_polG (hgr.read.ctxLe.kill _) (hgr.read.killGhostsLe.killSet_kill_both _)
+    (fun hs => hs.transport_polG (hgr.read.ctxLe.kill _) (KillSubPol.kill_both (hgr.read.killSub _) _)
       (AlphaRetargetIn.refl _ _) (Polarity.TransRelG.grow_pm hgr hgr.read))
     hgr.read.ctxLe.lftDead hgr.read.ctxLe.lftLe
 

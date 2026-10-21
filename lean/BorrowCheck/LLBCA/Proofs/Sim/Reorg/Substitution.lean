@@ -1442,29 +1442,35 @@ theorem LftCtx.substLifetimesTight_kill_eq (σ : Lifetime → Lifetime)
       exact BC.LftLive.substLifetimesTight_inv (hc := LftSubstCompat.kill (Γ := Γ.toLftCtx) α) hl
   have han : (LLBCA.LftCtx.substLifetimesTight σ (Γ.kill α)).anchors =
       ((LLBCA.LftCtx.substLifetimesTight σ Γ).kill (α.map σ)).anchors := by
-    ext x
-    change x ∈ (Γ.anchors ∩ (Γ.toLftCtx.kill α).frozen).image σ ↔
-      x ∈ Γ.anchors.image σ ∩ ((LLBCA.LftCtx.substLifetimesTight σ Γ).kill (α.map σ)).frozen
-    constructor
-    · intro hx
-      have hfz := (LLBCA.LftCtx.substLifetimesTight σ (Γ.kill α)).anchorsFrozen hx
-      obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hx
-      refine Finset.mem_inter.mpr ⟨Finset.mem_image_of_mem _ (Finset.mem_inter.mp ha).1, ?_⟩
-      change σ a ∈ ((LLBCA.LftCtx.substLifetimesTight σ Γ).kill (α.map σ)).toLftCtx.frozen
-      rw [← hctx]
-      exact hfz
-    · intro hx
-      obtain ⟨hxa, hxf⟩ := Finset.mem_inter.mp hx
-      obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hxa
-      refine Finset.mem_image.mpr ⟨a, Finset.mem_inter.mpr ⟨ha, ?_⟩, rfl⟩
+    have hback : ∀ b ∈ Γ.frozen,
+        σ b ∈ ((LLBCA.LftCtx.substLifetimesTight σ Γ).kill (α.map σ)).toLftCtx.frozen →
+        b ∈ (Γ.toLftCtx.kill α).frozen := by
+      intro b hb hxf
       have hl : BC.LftLive ((LLBCA.LftCtx.substLifetimesTight σ Γ).kill (α.map σ)).toLftCtx
-          (σ a) := ((LLBCA.LftCtx.substLifetimesTight σ Γ).kill (α.map σ)).frozenLive hxf
+          (σ b) := ((LLBCA.LftCtx.substLifetimesTight σ Γ).kill (α.map σ)).frozenLive hxf
       rw [← hctx] at hl
       have hl' := BC.LftLive.substLifetimesTight_inv
         (hc := LftSubstCompat.kill (Γ := Γ.toLftCtx) α) hl
       cases α with
-      | none => exact Γ.anchorsFrozen ha
-      | some b => exact LftCtx.mem_killSet_frozen (Γ.anchorsFrozen ha) hl'
+      | none => exact hb
+      | some c => exact LftCtx.mem_killSet_frozen hb hl'
+    ext ⟨x, y⟩
+    constructor
+    · intro hx
+      have hfz := (LLBCA.LftCtx.substLifetimesTight σ (Γ.kill α)).anchorsFrozen _ hx
+      obtain ⟨⟨g, a⟩, ha, he⟩ := Finset.mem_image.mp hx
+      refine Finset.mem_filter.mpr ⟨Finset.mem_image.mpr ⟨_, (Finset.mem_filter.mp ha).1, he⟩, ?_⟩
+      change x ∈ ((LLBCA.LftCtx.substLifetimesTight σ Γ).kill (α.map σ)).toLftCtx.frozen ∧
+        y ∈ ((LLBCA.LftCtx.substLifetimesTight σ Γ).kill (α.map σ)).toLftCtx.frozen
+      rw [← hctx]
+      exact hfz
+    · intro hx
+      obtain ⟨hxa, hxf⟩ := Finset.mem_filter.mp hx
+      obtain ⟨⟨g, a⟩, ha, he⟩ := Finset.mem_image.mp hxa
+      simp only [Prod.map, Prod.mk.injEq] at he
+      obtain ⟨rfl, rfl⟩ := he
+      exact Finset.mem_image.mpr ⟨(g, a), Finset.mem_filter.mpr ⟨ha,
+        hback g (Γ.anchorsFrozen _ ha).1 hxf.1, hback a (Γ.anchorsFrozen _ ha).2 hxf.2⟩, rfl⟩
   exact LftCtx.ext' hctx hgh han
 
 /-- Renaming commutes with killing a lifetime, on the typing contexts. -/
@@ -2462,7 +2468,7 @@ private theorem SharedSubtypeMixed.substLifetimesTight_pol {D : BC.DeclCtx} {Δ 
     obtain ⟨Γ_bn, hb, hεn', hbn, hanc⟩ : ∃ (Γ_bn : LftCtx) (hb : LftSubstCompat σ Γ_b.toLftCtx),
         εn ∈ ({.pos Γ_bn, .pm Γ_bn} : Set Polarity) ∧
         Γ_bn.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ_b.toLftCtx (hc := hb) ∧
-        ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_bn.anchors := by
+        ∀ g r, r ∈ Γ_b.frozen → (g, r) ∈ Γ_b.anchors → (σ g, σ r) ∈ Γ_bn.anchors := by
       have hεm' : ε = .pos Γ_b ∨ ε = .pm Γ_b := by simpa using hεm
       rcases hεm' with rfl | rfl
       · obtain ⟨Γ_bn, hb, rfl, hbn, hanc⟩ := hεn
@@ -2494,10 +2500,16 @@ private theorem SharedSubtypeMixed.substLifetimesTight_pol {D : BC.DeclCtx} {Δ 
       exact BC.LftLe.substLifetimesTight σ' (hsat c₀ hc₀)
     · intro k hk
       have hk' : k < τs.length := by simpa only [List.length_map] using hk
-      have ih := ihargs k hk' σ' _ (.neg Γ_bn) hΓnew ⟨Γ_bn, hb', rfl, hbn', fun r hr ha => (hagb r (by simp [BC.LftCtx.lifetimes, hr])) ▸ hanc r hr ha⟩
+      have ih := ihargs k hk' σ' _ (.neg Γ_bn) hΓnew ⟨Γ_bn, hb', rfl, hbn', fun g r hr ha => by
+        have hg := Γ_b.frozenLive (Γ_b.anchorsFrozen _ ha).1
+        rw [hagb r (by simp [BC.LftCtx.lifetimes, hr]), hagb g (by simp [BC.LftCtx.lifetimes, hg])]
+        exact hanc g r hr ha⟩
       rw [BC.Value.substLifetimes_openBody, BC.Value.substLifetimes_openBody] at ih
       simpa only [List.getElem_map] using ih
-    · have ih := ihret σ' _ (.pos Γ_bn) hΓnew ⟨Γ_bn, hb', rfl, hbn', fun r hr ha => (hagb r (by simp [BC.LftCtx.lifetimes, hr])) ▸ hanc r hr ha⟩
+    · have ih := ihret σ' _ (.pos Γ_bn) hΓnew ⟨Γ_bn, hb', rfl, hbn', fun g r hr ha => by
+        have hg := Γ_b.frozenLive (Γ_b.anchorsFrozen _ ha).1
+        rw [hagb r (by simp [BC.LftCtx.lifetimes, hr]), hagb g (by simp [BC.LftCtx.lifetimes, hg])]
+        exact hanc g r hr ha⟩
       rw [BC.Value.substLifetimes_openBody, BC.Value.substLifetimes_openBody] at ih
       exact ih
   case fnPtrLink =>
@@ -2507,16 +2519,17 @@ private theorem SharedSubtypeMixed.substLifetimesTight_pol {D : BC.DeclCtx} {Δ 
       (by rw [he1, BC.Value.substLifetimes_fnPtr])
       (ih σ Γn (.neg Γ_bn) hΓn ⟨Γ_bn, hb, rfl, hbn, hanc⟩)
   case fnPtrNegKill =>
-    intros; rename_i Γ Γ_b G _ _ _ _ _ _ _ _ _ he0 he1 hfn hpure hprot σ _ Γn εn hΓn hεn
+    intros; rename_i Γ Γ_b G G₀ _ _ _ _ _ _ _ _ _ he0 he1 hG₀ hfn hpure hprot σ _ Γn εn hΓn hεn
     obtain ⟨Γ_bn, hb, rfl, hbn, hanc⟩ := hεn
-    have : LftSubstCompat σ (Γ.toLftCtx.killSet G) := LftSubstCompat.killSet inferInstance G
-    have hle : BC.Ctx.Le (BC.LftCtx.substLifetimesTight σ (Γ.toLftCtx.killSet G))
-        (Γn.toLftCtx.killSet (G.image σ)) := by
+    have : LftSubstCompat σ (Γ.toLftCtx.killSet G₀) := LftSubstCompat.killSet inferInstance G₀
+    have hle : BC.Ctx.Le (BC.LftCtx.substLifetimesTight σ (Γ.toLftCtx.killSet G₀))
+        (Γn.toLftCtx.killSet (G₀.image σ)) := by
       rw [hΓn]
-      exact BC.LftCtx.substLifetimesTight_killSet_le σ Γ.toLftCtx G
+      exact BC.LftCtx.substLifetimesTight_killSet_le σ Γ.toLftCtx G₀
     have hK := ((BC.substLifetimesBlock (D := D) (Δ := Δ)).1 hfn (σ := σ)).mono hle
     exact .fnPtrNegKill (by rw [he0, BC.Value.substLifetimes_fnPtr])
-      (by rw [he1, BC.Value.substLifetimes_fnPtr]) hK (hpure.substLifetimes σ)
+      (by rw [he1, BC.Value.substLifetimes_fnPtr]) (Finset.image_subset_image hG₀) hK
+      (hpure.substLifetimes σ)
       (Protected.substLifetimesTight σ (hb := hb) hbn hanc hΓn hprot)
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn σ _ Γn εn hΓn hεn
@@ -2806,7 +2819,7 @@ private theorem substTightPolBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     obtain ⟨Γ_bn, hb, hεn', hbn, hanc⟩ : ∃ (Γ_bn : LftCtx) (hb : LftSubstCompat σ Γ_b.toLftCtx),
         εn ∈ ({.pos Γ_bn, .pm Γ_bn} : Set Polarity) ∧
         Γ_bn.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ_b.toLftCtx (hc := hb) ∧
-        ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_bn.anchors := by
+        ∀ g r, r ∈ Γ_b.frozen → (g, r) ∈ Γ_b.anchors → (σ g, σ r) ∈ Γ_bn.anchors := by
       have hεm' : ε = .pos Γ_b ∨ ε = .pm Γ_b := by simpa using hεm
       rcases hεm' with rfl | rfl
       · obtain ⟨Γ_bn, hb, rfl, hbn, hanc⟩ := hεn
@@ -2838,11 +2851,17 @@ private theorem substTightPolBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
       exact BC.LftLe.substLifetimesTight σ' (hsat c₀ hc₀)
     · intro k hk
       have hk' : k < τs.length := by simpa only [List.length_map] using hk
-      have ih := ihargs k hk' σ' _ (.neg Γ_bn) hΓnew ⟨Γ_bn, hb', rfl, hbn', fun r hr ha => (hagb r (by simp [BC.LftCtx.lifetimes, hr])) ▸ hanc r hr ha⟩
+      have ih := ihargs k hk' σ' _ (.neg Γ_bn) hΓnew ⟨Γ_bn, hb', rfl, hbn', fun g r hr ha => by
+        have hg := Γ_b.frozenLive (Γ_b.anchorsFrozen _ ha).1
+        rw [hagb r (by simp [BC.LftCtx.lifetimes, hr]), hagb g (by simp [BC.LftCtx.lifetimes, hg])]
+        exact hanc g r hr ha⟩
       rw [BC.Value.substLifetimes_openBody, BC.Value.substLifetimes_openBody,
         Finset.image_empty] at ih
       simpa only [List.getElem_map] using ih
-    · have ih := ihret σ' _ (.pos Γ_bn) hΓnew ⟨Γ_bn, hb', rfl, hbn', fun r hr ha => (hagb r (by simp [BC.LftCtx.lifetimes, hr])) ▸ hanc r hr ha⟩
+    · have ih := ihret σ' _ (.pos Γ_bn) hΓnew ⟨Γ_bn, hb', rfl, hbn', fun g r hr ha => by
+        have hg := Γ_b.frozenLive (Γ_b.anchorsFrozen _ ha).1
+        rw [hagb r (by simp [BC.LftCtx.lifetimes, hr]), hagb g (by simp [BC.LftCtx.lifetimes, hg])]
+        exact hanc g r hr ha⟩
       rw [BC.Value.substLifetimes_openBody, BC.Value.substLifetimes_openBody,
         Finset.image_empty] at ih
       exact ih
@@ -2853,16 +2872,17 @@ private theorem substTightPolBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
       (by rw [he1, BC.Value.substLifetimes_fnPtr])
       (ih σ Γn (.neg Γ_bn) hΓn ⟨Γ_bn, hb, rfl, hbn, hanc⟩)
   case fnPtrNegKill =>
-    intros; rename_i Γ Γ_b G _ _ _ _ _ _ _ _ _ _ he0 he1 hfn hpure hprot σ _ Γn εn hΓn hεn
+    intros; rename_i Γ Γ_b G G₀ _ _ _ _ _ _ _ _ _ _ he0 he1 hG₀ hfn hpure hprot σ _ Γn εn hΓn hεn
     obtain ⟨Γ_bn, hb, rfl, hbn, hanc⟩ := hεn
-    have : LftSubstCompat σ (Γ.toLftCtx.killSet G) := LftSubstCompat.killSet inferInstance G
-    have hle : BC.Ctx.Le (BC.LftCtx.substLifetimesTight σ (Γ.toLftCtx.killSet G))
-        (Γn.toLftCtx.killSet (G.image σ)) := by
+    have : LftSubstCompat σ (Γ.toLftCtx.killSet G₀) := LftSubstCompat.killSet inferInstance G₀
+    have hle : BC.Ctx.Le (BC.LftCtx.substLifetimesTight σ (Γ.toLftCtx.killSet G₀))
+        (Γn.toLftCtx.killSet (G₀.image σ)) := by
       rw [hΓn]
-      exact BC.LftCtx.substLifetimesTight_killSet_le σ Γ.toLftCtx G
+      exact BC.LftCtx.substLifetimesTight_killSet_le σ Γ.toLftCtx G₀
     have hK := ((BC.substLifetimesBlock (D := D) (Δ := Δ)).2 hfn (σ := σ)).mono hle
     exact .fnPtrNegKill (by rw [he0, BC.Value.substLifetimes_fnPtr])
-      (by rw [he1, BC.Value.substLifetimes_fnPtr]) hK (hpure.substLifetimes σ)
+      (by rw [he1, BC.Value.substLifetimes_fnPtr]) (Finset.image_subset_image hG₀) hK
+      (hpure.substLifetimes σ)
       (Protected.substLifetimesTight σ (hb := hb) hbn hanc hΓn hprot)
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn σ _ Γn εn hΓn hεn
@@ -3075,7 +3095,7 @@ private theorem SubtypeMixed.substLifetimesTight_pm_prot {D : BC.DeclCtx} {Δ : 
     [LftSubstCompat σ Γ_b.toLftCtx] {Γ' Γ_b' : LftCtx}
     (hΓ' : Γ'.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ.toLftCtx)
     (hΓ_b' : Γ_b'.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ_b.toLftCtx)
-    (hA : ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors := by first | (intro r _ ha; exact Finset.mem_image_of_mem _ ha) | assumption) :
+    (hA : ∀ g r, r ∈ Γ_b.frozen → (g, r) ∈ Γ_b.anchors → (σ g, σ r) ∈ Γ_b'.anchors := by first | (intro g r _ ha; exact Finset.mem_image_of_mem (Prod.map _ _) ha) | assumption) :
     SubtypeMixed D Δ Γ' (G.image σ) (.pm Γ_b') (Α.image (Option.map σ)) (τ.substLifetimes σ)
       (τ'.substLifetimes σ) :=
   substTightPolBlock.1 h σ Γ' (.pm Γ_b') hΓ' ⟨Γ_b', inferInstance, rfl, hΓ_b', hA⟩
@@ -3086,7 +3106,7 @@ private theorem SubtypeMixed.substLifetimesTight_pm {D : BC.DeclCtx} {Δ : TyVar
     (h : SubtypeMixed D Δ Γ G (.pm Γ) Α τ τ')
     (σ : BC.Lifetime → BC.Lifetime) [LftSubstCompat σ Γ.toLftCtx] {Γ' : LftCtx}
     (hΓ' : Γ'.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ.toLftCtx)
-    (hA : ∀ r ∈ Γ.frozen, r ∈ Γ.anchors → σ r ∈ Γ'.anchors := by first | (intro r _ ha; exact Finset.mem_image_of_mem _ ha) | assumption) :
+    (hA : ∀ g r, r ∈ Γ.frozen → (g, r) ∈ Γ.anchors → (σ g, σ r) ∈ Γ'.anchors := by first | (intro g r _ ha; exact Finset.mem_image_of_mem (Prod.map _ _) ha) | assumption) :
     SubtypeMixed D Δ Γ' (G.image σ) (.pm Γ') (Α.image (Option.map σ)) (τ.substLifetimes σ)
       (τ'.substLifetimes σ) :=
   SubtypeMixed.substLifetimesTight_pm_prot h σ hΓ' hΓ' hA
@@ -3390,7 +3410,7 @@ private theorem PinProt.substT {Δ : TyVarCtx} (hD : D.WellFormed) (σ : Lifetim
   · -- the `±` derivation, renamed along `σ`
     have hs := SharedSubtypeMixed.substLifetimesTight_pol hsub σ
       (Γ' := LftCtx.substLifetimesTight σ Γ) (ε' := .pm (LftCtx.substLifetimesTight σ Γ_b)) rfl
-      ⟨_, hcb, rfl, rfl, fun r _ ha => Finset.mem_image_of_mem σ ha⟩
+      ⟨_, hcb, rfl, rfl, fun g r _ ha => Finset.mem_image_of_mem (Prod.map σ σ) ha⟩
     rw [hsigσ κs τs' (fun x hx => Finset.mem_union_left _ (Finset.mem_union_left _
       (Finset.mem_union_left _ hx))) hτs'X, BC.Value.substLifetimes_fnPtr] at hs
     exact hs
@@ -3817,7 +3837,7 @@ private theorem ForgettableGhostPol.substT_pm {Δ : TyVarCtx} (σ : Lifetime →
     ForgettableGhostPol D Δ (LftCtx.substLifetimesTight σ Γ) (.pm (LftCtx.substLifetimesTight σ Γ))
       (Α.image (Option.map σ)) inside (τ.substLifetimes σ) :=
   substTightPolBlock.2 h σ _ _ rfl
-    ⟨_, inferInstance, rfl, rfl, fun _ _ ha => Finset.mem_image_of_mem _ ha⟩
+    ⟨_, inferInstance, rfl, rfl, fun _ _ _ ha => Finset.mem_image_of_mem (Prod.map _ _) ha⟩
 
 /-- `SubtypeMixed.substT_kill` for a premise protected in `Γ` (RC-16a). -/
 private theorem SubtypeMixed.substT_kill_pm {Δ : TyVarCtx} (σ : Lifetime → Lifetime)
@@ -7756,19 +7776,19 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCt
       rlToRb := by
         intro π res vis ℓ a₀ b₀ β α p f ts c hr
         obtain ⟨ρ, res_b, a, b, p', f₀', f', ts', hb, hp, hf⟩ := h.rlToRb hr
-        exact ⟨ρ, res_b, a, b, p', f₀', f', ts', hb, hp.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1, hf.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1⟩
+        exact ⟨ρ, res_b, a, b, p', f₀', f', ts', hb, hp.transport_pm_le hΓΓ' (AlphaRetargetIn.refl _ _) hO1, hf.transport_pm_le hΓΓ' (AlphaRetargetIn.refl _ _) hO1⟩
       rbToRl := by
         intro π res_b ℓ a₀ a b₀ b p f_0 f ts hr
         obtain ⟨ρ, res, vis, α, β, p', f', ts', c, hl, hp, hf⟩ := h.rbToRl hr
-        exact ⟨ρ, res, vis, α, β, p', f', ts', c, hl, hp.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1, hf.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1⟩
+        exact ⟨ρ, res, vis, α, β, p', f', ts', c, hl, hp.transport_pm_le hΓΓ' (AlphaRetargetIn.refl _ _) hO1, hf.transport_pm_le hΓΓ' (AlphaRetargetIn.refl _ _) hO1⟩
       crlToCrb := by
         intro π vis ℓ A b₀ b f ts c hr
         obtain ⟨ρ, β, f₀', f', p, ts', hb, ht, hf⟩ := h.crlToCrb hr
-        exact ⟨ρ, β, f₀', f', p, ts', hb, ht.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1, hf.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1⟩
+        exact ⟨ρ, β, f₀', f', p, ts', hb, ht.transport_pm_le hΓΓ' (AlphaRetargetIn.refl _ _) hO1, hf.transport_pm_le hΓΓ' (AlphaRetargetIn.refl _ _) hO1⟩
       crbToCrl := by
         intro π ℓ A b₀ β f_0 f p ts hr
         obtain ⟨ρ, vis, b, f', ts', c, hl, ht, hf⟩ := h.crbToCrl hr
-        exact ⟨ρ, vis, b, f', ts', c, hl, ht.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1, hf.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1⟩
+        exact ⟨ρ, vis, b, f', ts', c, hl, ht.transport_pm_le hΓΓ' (AlphaRetargetIn.refl _ _) hO1, hf.transport_pm_le hΓΓ' (AlphaRetargetIn.refl _ _) hO1⟩
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       symbolicAgreement := fun hr hr' => h.symbolicAgreement hr hr'
@@ -7787,18 +7807,18 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCt
     obtain ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
       hborrow, hrel⟩ := h.mlToMb hread
     exact ⟨π_b, α_b₀, α_b, τ_p_0, τ_p, v_cur,
-      hborrow, hrel.1, hrel.2.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1⟩
+      hborrow, hrel.1, hrel.2.transport_pm_le hΓΓ' (AlphaRetargetIn.refl _ _) hO1⟩
   · intro π_b ℓ α_b₀ α_b τ_p_0 τ_p v_cur hread
     obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
       hloan, hrel⟩ := h.mbToMl hread
     exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
-      hloan, hrel.1, hrel.2.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1⟩
+      hloan, hrel.1, hrel.2.transport_pm_le hΓΓ' (AlphaRetargetIn.refl _ _) hO1⟩
   · intro π_l vis ℓ A α τ_f τs hread
     obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype⟩ := h.cmlToCmb hread
-    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1⟩
+    exact ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v_c, hborrow, htype.transport_pm_le hΓΓ' (AlphaRetargetIn.refl _ _) hO1⟩
   · intro π_b ℓ A β τ_p_0 τ_p τ_c_0 τ_c v_c hread
     obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ := h.cmbToCml hread
-    exact ⟨π_l, vis, α, τ_f, τs, hloan, htype.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1⟩
+    exact ⟨π_l, vis, α, τ_f, τs, hloan, htype.transport_pm_le hΓΓ' (AlphaRetargetIn.refl _ _) hO1⟩
   · intro π_b ℓ α₀ τ₀ α τ hread
     obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hread
     exact ⟨π_l, vis, β, v_l, hloan, hΓΓ'.lftLe hle, SharedSubtypeVT.mono h.declsWf hΓΓ' hg hO1 hgh hsub⟩
@@ -7905,7 +7925,7 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx} {Ω : Env}
     Env.SimInvariant D Δ Γ' [] Ω := by
   exact ⟨⟨h.core.wellFormedAndLive.mono hΓΓ' hg hO1 hgh hfrozen hDeadBack hlive
       htyVarsFrozen htyVarsForget,
-    Env.AnonDroppable.mono hΓΓ' hg hO1 h.core.anonDroppable hA,
+    Env.AnonDroppable.mono hΓΓ' hO1 h.core.anonDroppable hA,
     Env.OuterFramesFrozen.mono hfrozen h.core.outerFrozen⟩, h.closedCycles,
     h.borrowDepAcyclic, hgf⟩
 

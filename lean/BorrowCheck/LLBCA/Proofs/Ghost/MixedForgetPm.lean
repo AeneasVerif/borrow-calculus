@@ -48,8 +48,8 @@ theorem ForgettableMixed.addLive_lft_pm_prot {D : BC.DeclCtx} (hD : D.WellFormed
     (BC.LftCtx.substLifetimes_eq_self (ρ := σ) fun x hx => swap_fix hα hα'Γ hx).symm
   have hσb : Γ_b.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx :=
     (BC.LftCtx.substLifetimes_eq_self (ρ := σ) fun x hx => swap_fix hα_b hα'b hx).symm
-  have h₁ := h.substLifetimes_pol σ (Γ' := Γ) (ε' := .pm Γ_b) hσΓ ⟨Γ_b, rfl, hσb, fun r hr ha => by
-    rwa [swap_fix hα_b hα'b (by unfold BC.LftCtx.lifetimes; simp [hr])]⟩
+  have h₁ := h.substLifetimes_pol σ (Γ' := Γ) (ε' := .pm Γ_b) hσΓ ⟨Γ_b, rfl, hσb, anchors_rename_fix (fun x hx => swap_fix hα_b hα'b hx)
+    (fun _ h => h)⟩
   rw [finset_image_fix (fun x hx => swap_fix hαG hα'G hx),
     BC.LftSet.image_eq_self (fun x hx => swap_fix hαA hα'A hx)] at h₁
   have hZ : ∀ z ∈ ({α} : Finset BC.Lifetime), z ∉ Γ.toLftCtx.live := fun z hz hl => hα (by

@@ -36,8 +36,13 @@ theorem toLftCtx_kill (Γ : LftCtx) (α : Option BC.Lifetime) :
   simp only [kill, BC.LftCtx.kill]
   exact Finset.inter_eq_left.mpr Γ.ghostsLive
 
+theorem anchors_kill_none (Γ : LftCtx) : (Γ.kill none).anchors = Γ.anchors := by
+  simp only [kill, BC.LftCtx.kill]
+  exact Finset.filter_true_of_mem fun p hp => Γ.anchorsFrozen p hp
+
 theorem kill_none (Γ : LftCtx) : Γ.kill none = Γ := by
   have h := ghosts_kill_none Γ
+  have h' := anchors_kill_none Γ
   cases Γ
   simp_all [kill, BC.LftCtx.kill]
 
@@ -98,18 +103,21 @@ theorem mem_killSet_frozen {Γ : BC.LftCtx} {A : Finset BC.Lifetime} {r : BC.Lif
   simp only [BC.LftLive, BC.LftCtx.killSet, Finset.mem_filter] at hl ⊢
   exact ⟨hr, hl.2⟩
 
-/-- `kill(Γ, Α)` keeps the anchors which it keeps live (RC-11b, `anchors ⊆ frozen`). -/
-theorem mem_anchors_killSet {Γ : LftCtx} {A : Finset BC.Lifetime} {r : BC.Lifetime}
-    (ha : r ∈ Γ.anchors) (hl : BC.LftLive (Γ.toLftCtx.killSet A) r) :
-    r ∈ (Γ.killSet A).anchors :=
-  Finset.mem_inter.mpr ⟨ha, mem_killSet_frozen (Γ.anchorsFrozen ha) hl⟩
+/-- `kill(Γ, Α)` keeps the anchors which it keeps live (RC-11b, RC-22: anchors are frozen). -/
+theorem mem_anchors_killSet {Γ : LftCtx} {A : Finset BC.Lifetime} {g r : BC.Lifetime}
+    (ha : (g, r) ∈ Γ.anchors) (hg : BC.LftLive (Γ.toLftCtx.killSet A) g)
+    (hl : BC.LftLive (Γ.toLftCtx.killSet A) r) :
+    (g, r) ∈ (Γ.killSet A).anchors :=
+  Finset.mem_filter.mpr ⟨ha, mem_killSet_frozen (Γ.anchorsFrozen _ ha).1 hg,
+    mem_killSet_frozen (Γ.anchorsFrozen _ ha).2 hl⟩
 
 /-- When `kill(Γ, Α)` ends no frozen lifetime, it keeps all the anchors. -/
 theorem anchors_killSet_of_frozen_live {Γ : LftCtx} {A : Finset BC.Lifetime}
     (h : ∀ r ∈ Γ.frozen, BC.LftLive (Γ.toLftCtx.killSet A) r) :
     (Γ.killSet A).anchors = Γ.anchors :=
-  Finset.inter_eq_left.mpr fun _ ha =>
-    mem_killSet_frozen (Γ.anchorsFrozen ha) (h _ (Γ.anchorsFrozen ha))
+  Finset.filter_true_of_mem fun p hp =>
+    ⟨mem_killSet_frozen (Γ.anchorsFrozen p hp).1 (h _ (Γ.anchorsFrozen p hp).1),
+      mem_killSet_frozen (Γ.anchorsFrozen p hp).2 (h _ (Γ.anchorsFrozen p hp).2)⟩
 
 end LftCtx
 
