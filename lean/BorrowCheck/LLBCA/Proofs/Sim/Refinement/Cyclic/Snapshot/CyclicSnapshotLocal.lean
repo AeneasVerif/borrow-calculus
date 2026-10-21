@@ -133,11 +133,17 @@ theorem CyclicRepr.hasType_lower
     the snapshot pass takes from `Value.SnapshotBounds`; the non-BC ones are the residuals
     `lview ≤ latestFuture`, `bview ≤ latestFuture`, `erase F x y ≤ y`, `realize … ≤ φ` of
     guided erasures (`SubtypeMixed.guidedErasure_selfRec`, the `erase`/`realize` oracles).
-    Their `±` versions need the erasure pullback (`erasure_pullbackBlock`, MixedSnapErase) at
-    `±`, whose ADT-exposure case (and `adtVia` after cut elimination) compares instantiated
-    field types at `±` (`WfVariance.substDeclMixed` at `±`) — the open H1 obstruction of
-    TransportLiveSubtypeBackward (contravariant ADT arguments are compared at the same `ε`,
-    `SubtypeMixedV-Contravariant`). Also feeds the erased-current case of
+    Their `±` versions would need the erasure pullback (`erasure_pullbackBlock`,
+    MixedSnapErase) at `±`. H1 (the field substitution at `±`) is now available
+    (`SubtypeMixed.adtFieldsPm`), but the pullback at `±` is false in general
+    (reports/pD2-log.md, F1): its `SubtypeMixed-MutableLoan-Right` case needs the erasure of
+    the source forgettable at `±`, and unfolding an ADT forgettable by `ForgettableMixed-Adt`
+    (forget-marked arguments read at `±`) can expose a field whose declared give-back compares
+    a function pointer over such an argument, which is forgettable at `±` only through
+    `-FnPtr-Link`/`-Neg-Kill` and not at `+`. As stated (`∘` hypotheses, any `Γ_b`), this
+    lemma is `∘ ⇒ ±`; closing it needs `±` facts in `CyclicRepr.OrdinaryBases` /
+    `Value.SnapshotBounds` whose views are not erasures, or an owner decision on
+    `ForgettableMixed-Adt` at `ε ≠ ∘`. Also feeds the erased-current case of
     `Value.cyclicSnapshot_wellFormed_of`. -/
 theorem CyclicRepr.toBC_link
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ_b : LftCtx} {G : Finset Lifetime}

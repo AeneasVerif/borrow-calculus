@@ -2038,9 +2038,17 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     .resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl)
                       hs ⟨[], by simp⟩ hwf.2.2.2.2.2.2.1
                       (fun _ => .empty) (fun _ => hfc)
-                      /- PN-TODO(RC-12-tlsb): the `¬res'` typing `current' ≤ p` at `±` needs the
-                         residual `e₀ ≤ e` of the guided erasure at `±`
-                         (`SubtypeMixed.guidedEraseRecPm` gives it at `∘` only). -/
+                      /- PN-TODO(RC-12-tlsb): the `¬res'` typing `current' ≤ p` at `±` needs
+                         `e₀ ≤ p` at `±` (`SubtypeMixed.guidedEraseRecPm` gives `e₀ ≤ e` at `∘`
+                         only). Porting the erasure pullback to `±` does not give it: the
+                         guided erasure at `±` is false in general (reports/pD2-log.md, F1):
+                         below `SubtypeMixed-MutableLoan-Right` the erasure of the source must
+                         stay forgettable at `±`, and unfolding an ADT forgettable by
+                         `ForgettableMixed-Adt` (forget-marked arguments read at `±`) can
+                         expose a field whose declared give-back compares a function pointer
+                         over the argument, forgettable only at `+`. Needs either a valid
+                         interpolant `current ≤_F e₀ ≤_∅ p` at `±` that is not an erasure, or
+                         an owner decision on `ForgettableMixed-Adt` at `ε ≠ ∘`. -/
                       (fun _ => sorry) (by simp)
                   have hl : (Value.resLoan false ℓ α₀ none p current' true β₀ b f₀
                       ts).AllValidLifetimesH Γ' Γh :=
