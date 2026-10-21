@@ -22,7 +22,11 @@ def BindingRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Ω : 
   Value.WellFormed D Δ Γ ∅ target.2 ∧
   target.2.MutLoanLinked D Δ Γ ∧
   target.2.MutBorrowLinked D Δ Γ Ω ∧
-  target.2.SharedBorrowLinked D Δ Γ Ω
+  target.2.SharedBorrowLinked D Δ Γ Ω ∧
+  /- The retained values of the cyclic mutable borrows are kept: not a consequence of the
+     `Subtype` step (`Subtype-CyclicMutableBorrow` may move the content, RC-12 item 7), but of
+     its producer; it carries the cyclic pairs' link `HtL(v_c, τ_f)` of `Env.WellFormed`. -/
+  source.2.CyclicLinks target.2
 
 inductive RetargetedBindings (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Ω : Env) :
     Finset LoanId →

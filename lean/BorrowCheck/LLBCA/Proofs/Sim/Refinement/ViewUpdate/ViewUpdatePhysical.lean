@@ -77,7 +77,8 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
       Value.AllValidLifetimes Γ outs[i] ∧
       Value.WellFormed D Δ Γ Α outs[i] ∧
       outs[i].MutBorrowLinked D Δ Γ Ω ∧
-      outs[i].SharedBorrowLinked D Δ Γ Ω
+      outs[i].SharedBorrowLinked D Δ Γ Ω ∧
+      vs[i].CyclicLinks outs[i]
   have build : ∀ i (hi : i ≤ vs.length),
       ∃ outs : List Value, outs.length = i ∧
         ∀ j (hj : j < i) (hjSource : j < vs.length)
@@ -103,7 +104,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
           BC.TypeDecl.fieldTypes_allLive hD hT (fun α hα => hal.1 α hα)
             (BC.Values.AllValidLifetimes.of_mem hal.2.1) c (List.getElem_mem hiTarget)
         obtain ⟨target, hsubTarget, htoTarget, halTarget,
-            hwfTarget, -, hmutTarget, hsharedTarget⟩ :=
+            hwfTarget, -, hmutTarget, hsharedTarget, hkeepTarget⟩ :=
           BC.Subtype.retargetValue
             (htyped trivial i hiSource hiTarget) hΩ rfl
             (Values.AllValidLifetimes.get hal.2.2 i hiSource)
@@ -130,8 +131,10 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
               Value.AllValidLifetimes Γ target ∧
               Value.WellFormed D Δ Γ Α target ∧
               target.MutBorrowLinked D Δ Γ Ω ∧
-              target.SharedBorrowLinked D Δ Γ Ω from
-              ⟨hsubTarget, htoTarget, halTarget, hwfTarget, hmutTarget, hsharedTarget⟩)
+              target.SharedBorrowLinked D Δ Γ Ω ∧
+              vs[i].CyclicLinks target from
+              ⟨hsubTarget, htoTarget, halTarget, hwfTarget, hmutTarget, hsharedTarget,
+                hkeepTarget⟩)
   obtain ⟨outs, hlenOut, hgood⟩ := build vs.length le_rfl
   have hlenTarget : outs.length = targetTypes.length := by omega
   have hto_out : (Value.adt T c true none τs outs).toBC =
@@ -172,7 +175,9 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
       (by simp), hto_out,
     Values.AllValidLifetimes.of_get (fun i hi =>
       (hgood i (by omega) (by omega) (by omega) hi).2.2.1),
-    hwf_out, hwf_out.mutLoanLinked, ?_, ?_⟩
+    hwf_out, hwf_out.mutLoanLinked, ?_, ?_,
+    Value.CyclicLinks.keepAdt hlenOut.symm (fun i hi ho =>
+      (hgood i hi hi (by omega) ho).2.2.2.2.2.2)⟩
   · intro Q ℓ α₀ α τ_p_0 τ_p v_c hread
     cases hread with
     | fieldAdt hv hlookup hQ hread =>
@@ -189,7 +194,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
         subst_vars
         obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
         rw [← hget] at hread
-        exact (hgood _ (by omega) (by omega) (by omega) hi).2.2.2.2.2 hread
+        exact (hgood _ (by omega) (by omega) (by omega) hi).2.2.2.2.2.1 hread
     | _ => simp only [reduceCtorEq] at *
 
 end BorrowCheck.LLBCA

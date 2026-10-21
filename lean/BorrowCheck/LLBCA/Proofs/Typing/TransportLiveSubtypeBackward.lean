@@ -29,6 +29,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.TargetSupport
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
+open Value.CyclicLinks (keepSame keepWrap keepWrapRight keepWrapLeft keepFakeRight keepTuple
+  keepAdt keepTrans)
 
 mutual
 noncomputable def Value.liveTransportWork : Value → Nat
@@ -273,128 +275,6 @@ private theorem Subtype.antiLoanSet {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Α : BC
     (hsub : Subtype D Δ Γ Α Λ' v v') :
     Subtype D Δ Γ Α Λ v v' :=
   hsub.narrowLoans hΛ
-
-/-! ### Kept cyclic-borrow contents
-
-The transport never moves the retained value of a cyclic mutable borrow: its only
-`Subtype-CyclicMutableBorrow` step keeps the content (`.refl`). Each result therefore
-carries `v.CyclicLinks v'`, built from the shape of the rebuilt node by the lemmas below. -/
-
-/-- A node rewritten in place (same children, not a cyclic pair half). -/
-private theorem keepSame {S T : Value}
-    (h : ∀ e : PathElem, S.childAt e = T.childAt e := by
-      intro e
-      cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-    (hS : S.NotCyclicRoot := by trivial) (hT : T.NotCyclicRoot := by trivial) :
-    S.CyclicLinks T :=
-  Value.CyclicLinks.of_childAt_eq h hS hT
-
-/-- A node with a single child on each side, under the same path element. -/
-private theorem keepWrap {S T inner inner' : Value} {e : PathElem}
-    (hlink : inner.CyclicLinks inner')
-    (hSinv : ∀ {e' : PathElem} {u : Value}, S.childAt e' = some u → e' = e ∧ u = inner := by
-      intro e' u hc
-      cases e' with
-      | var | deref | loan | cycle | bot | field | ifThenElse =>
-          simp only [Value.childAt, reduceCtorEq, Option.some.injEq] at hc
-          try exact ⟨rfl, hc.symm⟩)
-    (hTinv : ∀ {e' : PathElem} {u : Value}, T.childAt e' = some u → e' = e ∧ u = inner' := by
-      intro e' u hc
-      cases e' with
-      | var | deref | loan | cycle | bot | field | ifThenElse =>
-          simp only [Value.childAt, reduceCtorEq, Option.some.injEq] at hc
-          try exact ⟨rfl, hc.symm⟩)
-    (hSchild : S.childAt e = some inner := by rfl) (hTchild : T.childAt e = some inner' := by rfl)
-    (hS : S.NotCyclicRoot := by trivial) (hT : T.NotCyclicRoot := by trivial) :
-    S.CyclicLinks T :=
-  Value.CyclicLinksR.wrap hSinv hTinv hSchild hTchild hS hT hlink
-
-/-- A wrapper added around the source (`loan`, `var` or `bot`, invisible to the traces). -/
-private theorem keepWrapRight {S T inner' : Value} {e : PathElem}
-    (hlink : S.CyclicLinks inner')
-    (hTinv : ∀ {e' : PathElem} {u : Value}, T.childAt e' = some u → e' = e ∧ u = inner' := by
-      intro e' u hc
-      cases e' with
-      | var | deref | loan | cycle | bot | field | ifThenElse =>
-          simp only [Value.childAt, reduceCtorEq, Option.some.injEq] at hc
-          try exact ⟨rfl, hc.symm⟩)
-    (hTchild : T.childAt e = some inner' := by rfl) (hT : T.NotCyclicRoot := by trivial)
-    (hbranch : ∀ Q : PathElems, PathElems.branches (e :: Q) = PathElems.branches Q := by
-      intro Q; rfl)
-    (htrace : ∀ Q : PathElems, PathElems.borrowTrace (e :: Q) = PathElems.borrowTrace Q := by
-      intro Q; rfl) :
-    S.CyclicLinks T :=
-  Value.CyclicLinksR.wrapRight hTinv hTchild hT hbranch htrace hlink
-
-/-- A wrapper of the source dropped (`loan`, `var` or `bot`, invisible to the traces). -/
-private theorem keepWrapLeft {S T inner : Value} {e : PathElem}
-    (hlink : inner.CyclicLinks T)
-    (hSinv : ∀ {e' : PathElem} {u : Value}, S.childAt e' = some u → e' = e ∧ u = inner := by
-      intro e' u hc
-      cases e' with
-      | var | deref | loan | cycle | bot | field | ifThenElse =>
-          simp only [Value.childAt, reduceCtorEq, Option.some.injEq] at hc
-          try exact ⟨rfl, hc.symm⟩)
-    (hSchild : S.childAt e = some inner := by rfl) (hS : S.NotCyclicRoot := by trivial)
-    (hbranch : ∀ Q : PathElems, PathElems.branches (e :: Q) = PathElems.branches Q := by
-      intro Q; rfl)
-    (htrace : ∀ Q : PathElems, PathElems.borrowTrace (e :: Q) = PathElems.borrowTrace Q := by
-      intro Q; rfl) :
-    S.CyclicLinks T :=
-  Value.CyclicLinksR.wrapLeft hSinv hSchild hS hbranch htrace hlink
-
-/-- A fake mutable loan wrapped around the target. -/
-private theorem keepFakeRight {S w : Value} {β : Option Lifetime} (h : S.CyclicLinks w) :
-    S.CyclicLinks (.fakeMutLoan β w) :=
-  keepWrapRight (e := .loan) h
-
-/-- Positional nodes (tuples, ADTs) rebuilt field by field. -/
-private theorem keepFields {S T : Value} {vs outs : List Value}
-    (hS : ∀ e, S.childAt e = (match e with | .field i => vs[i]? | _ => none))
-    (hT : ∀ e, T.childAt e = (match e with | .field i => outs[i]? | _ => none))
-    (hlen : vs.length = outs.length)
-    (h : ∀ i (hi : i < vs.length) (ho : i < outs.length), vs[i].CyclicLinks outs[i])
-    (hSr : S.NotCyclicRoot := by trivial) (hTr : T.NotCyclicRoot := by trivial) :
-    S.CyclicLinks T := by
-  refine cyclicLinksR_fields (vs := vs) (vs' := outs) ?_ ?_ ?_ ?_ hSr hTr hlen
-    (fun i hi => h i hi (hlen ▸ hi))
-  · intro e u hc
-    rw [hS e] at hc
-    cases e with
-    | field i => exact ⟨i, rfl, hc⟩
-    | var | deref | loan | cycle | bot | ifThenElse => cases hc
-  · intro e u hc
-    rw [hT e] at hc
-    cases e with
-    | field i => exact ⟨i, rfl, hc⟩
-    | var | deref | loan | cycle | bot | ifThenElse => cases hc
-  · intro i _
-    exact hS (.field i)
-  · intro i _
-    exact hT (.field i)
-
-private theorem keepTuple {vs outs : List Value} (hlen : vs.length = outs.length)
-    (h : ∀ i (hi : i < vs.length) (ho : i < outs.length), vs[i].CyclicLinks outs[i]) :
-    (Value.tuple vs).CyclicLinks (.tuple outs) :=
-  keepFields
-    (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-    (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-    hlen h
-
-private theorem keepAdt {T T' : String} {n n' : Nat} {c c' : Bool}
-    {αs αs' : Option (List (Option Lifetime))} {ts ts' : List BC.Value} {vs outs : List Value}
-    (hlen : vs.length = outs.length)
-    (h : ∀ i (hi : i < vs.length) (ho : i < outs.length), vs[i].CyclicLinks outs[i]) :
-    (Value.adt T n c αs ts vs).CyclicLinks (.adt T' n' c' αs' ts' outs) :=
-  keepFields
-    (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-    (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-    hlen h
-
-/-- The kept contents along a sequence of steps. -/
-private theorem keepTrans {u v w : Value} (h₀ : u.CyclicLinks v) (h₁ : v.CyclicLinks w) :
-    u.CyclicLinks w :=
-  Value.CyclicLinks.trans h₀ h₁
 
 /-- The single move a concrete mutable loan whose current lifetime is dead can
     always make: append the BC target type to its stored future chain and hide

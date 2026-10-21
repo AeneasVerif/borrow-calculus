@@ -766,7 +766,8 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt Γ π))
     (halNew : new.AllValidLifetimes Γ)
     (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
-    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω) :
+    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω)
+    (hkeep : old.CyclicLinks new) :
     RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings := by
   cases hwrite with
   | @base root out hlook hw hΩ =>
@@ -788,6 +789,9 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hrootRead) hsbNew
       exact RetargetedBindings.updateNamed hwf hget (Env.binder_of_findVarPos hfind hget)
         hs halOut hwfOut hmbOut hsbOut
+        (hw.cyclicLinks hr.cycle_not_mem (fun hrd => by
+          obtain rfl := Read.det hrd hr.toRead
+          exact hkeep))
 
 /-- Full preservation for the particular physical replacement selected below a
     named current-frame root, including every global linkage and counted
@@ -804,14 +808,17 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt Γ π))
     (halNew : new.AllValidLifetimes Γ)
     (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
-    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω) :
+    /- With the kept retained values of the cyclic mutable borrows (grouped as in
+       `PhysicalViewUpdatePlaceResult`). -/
+    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω ∧ old.CyclicLinks new) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hc : Env.ClosedCycles Ω := by
     have h : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
     rwa [Env.consAnonList_nil] at h
-  have hbindings := hwrite.retargetNamed hwf hfind hread hsub hback hwfNew halNew hmbNew hsbNew
+  have hbindings :=
+    hwrite.retargetNamed hwf hfind hread hsub hback hwfNew halNew hmbNew hsbNew.1 hsbNew.2
   have hlt : π.pos < Ω.curFrame.bindings.length := by
     rw [Env.findVarPos, List.findIdx?_eq_some_iff_getElem] at hfind
     exact hfind.1

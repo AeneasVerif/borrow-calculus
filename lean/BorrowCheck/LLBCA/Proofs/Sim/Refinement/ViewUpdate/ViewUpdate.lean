@@ -1280,7 +1280,10 @@ def PhysicalViewUpdatePlaceResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     Subtype D Δ Γ (Ω.alphaAt Γ π_w) Ω.loanSet v w ∧ w.toBC = τ_n ∧
     w.AllValidLifetimes Γ ∧ w.WellFormed D Δ Γ (Ω.alphaAt Γ π_w) ∧
     w.MutLoanLinked D Δ Γ ∧ w.MutBorrowLinked D Δ Γ Ω ∧
-    w.SharedBorrowLinked D Δ Γ Ω ∧
+    /- Grouped with the shared-borrow linkage (the last fact about the written value that the
+       consumers forward to `EnvWrite.retarget_preserves` / `EnvWrite.physicalRefine`): the
+       retained values of the cyclic mutable borrows are kept (RC-12 item 7). -/
+    (w.SharedBorrowLinked D Δ Γ Ω ∧ v.CyclicLinks w) ∧
     EnvWrite Ω π_w w Ω_l ∧ Ω_l.toBC = Ω_c
 
 private theorem coeLfts_inj {as bs : List (Option Lifetime)}

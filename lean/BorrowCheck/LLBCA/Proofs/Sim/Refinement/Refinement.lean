@@ -77,6 +77,7 @@ theorem DirectRefine.physical_preserves
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v)
     (hsub : Subtype D Δ Γ ∅ Ω.loanSet v v')
+    (hkeep : v.CyclicLinks v')
     (hcheck : CheckBinding D Δ Γ Ω i v')
     (hwrite : EnvWrite Ω ⟨i, []⟩ v' Ω') :
     Env.SimInvariant D Δ Γ [] Ω' := by
@@ -92,7 +93,7 @@ theorem DirectRefine.physical_preserves
   have heq : old = v := Option.some.inj (hlookOld.symm.trans hlook)
   subst old
   have hbindings :=
-    RetargetedBindings.updateAt hwf hget hforget hsub hal hwf' hmb hsb
+    RetargetedBindings.updateAt hwf hget hforget hsub hal hwf' hmb hsb hkeep
   have hΩ := hwrite.root_eq hlook
   subst Ω'
   exact hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
@@ -284,8 +285,8 @@ theorem DirectRefine.preserves
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   cases h with
-  | physical hlook hs hc hw =>
-      exact DirectRefine.physical_preserves hinv hlook hs hc hw
+  | physical hlook hs hc hw hk =>
+      exact DirectRefine.physical_preserves hinv hlook hs hk hc hw
   | initial hlook hr hs hcurrent hw hc hroot =>
       exact DirectRefine.initial_preserves hinv hlook hr hs hw hc hroot
   | current hlook hspine hnonempty hinitial hs hw hc hroot =>
@@ -325,10 +326,12 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hwfNew : new.WellFormed D Δ Γ (Ω.alphaAt Γ π))
     (halNew : new.AllValidLifetimes Γ)
     (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
-    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω) :
+    /- With the kept retained values of the cyclic mutable borrows (grouped as in
+       `PhysicalViewUpdatePlaceResult`). -/
+    (hsbNew : new.SharedBorrowLinked D Δ Γ Ω ∧ old.CyclicLinks new) :
     Refine D Δ Γ Ω Ω' := by
   have hbindings :=
-    hwrite.retargetNamed hwf hfind hread hsub hback hwfNew halNew hmbNew hsbNew
+    hwrite.retargetNamed hwf hfind hread hsub hback hwfNew halNew hmbNew hsbNew.1 hsbNew.2
   cases hwrite with
   | @base root out hlook hw hΩ =>
       subst Ω'
@@ -344,12 +347,12 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       change BindingRetargets D Δ Γ Ω Ω.bindings[π.pos]
         (Ω.update π.pos out).bindings[π.pos] at hroot
       rw [hvalue, hvalue'] at hroot
-      obtain ⟨hb, hdrop, hs, hal, hwfOut, hml, hmb, hsb⟩ := hroot
+      obtain ⟨hb, hdrop, hs, hal, hwfOut, hml, hmb, hsb, hkeep⟩ := hroot
       have hnamed := Env.binder_of_findVarPos hfind hget
       have hlt : π.pos < Ω.curFrame.bindings.length := by
         rw [Env.findVarPos, List.findIdx?_eq_some_iff_getElem] at hfind
         exact hfind.1
-      refine .step (.physical hlook hs ?_ (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
+      refine .step (.physical hlook hs ?_ (.base hlook (.base rfl rfl) rfl) hkeep) (.refl rfl)
       refine ⟨b, root, hget, hwfOut, hal, hmb, hsb, ?_, ?_⟩
       · intro hAnon
         rw [hnamed] at hAnon

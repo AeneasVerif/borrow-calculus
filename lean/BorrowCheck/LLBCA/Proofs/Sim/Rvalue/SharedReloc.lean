@@ -1386,7 +1386,7 @@ private theorem BindingRetargets.reflAt {Δ : TyVarCtx}
     hwfv,
     hwfv.mutLoanLinked,
     hwf.mutBorrowLinked_of_envRead hread,
-    hwf.sharedBorrowLinked_of_envRead hread⟩
+    hwf.sharedBorrowLinked_of_envRead hread, Value.CyclicLinks.refl⟩
 
 private theorem RetargetedBindings.reflFrom {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
@@ -1434,7 +1434,8 @@ theorem RetargetedBindings.updateAt {Δ : TyVarCtx}
     (halOut : Value.AllValidLifetimes Γ out)
     (hwfOut : Value.WellFormed D Δ Γ ∅ out)
     (hmutOut : out.MutBorrowLinked D Δ Γ Ω)
-    (hsharedOut : out.SharedBorrowLinked D Δ Γ Ω) :
+    (hsharedOut : out.SharedBorrowLinked D Δ Γ Ω)
+    (hkeep : old.CyclicLinks out) :
     RetargetedBindings D Δ Γ Ω Ω.loanSet
       Ω.bindings (Ω.update i out).bindings := by
   let pre := Ω.bindings.take i
@@ -1451,7 +1452,7 @@ theorem RetargetedBindings.updateAt {Δ : TyVarCtx}
   have htargetRel :
       BindingRetargets D Δ Γ Ω (b, old) (b, out) := by
     exact ⟨rfl, fun hAnon _ => hforget hAnon, hsub, halOut, hwfOut,
-      hwfOut.mutLoanLinked, hmutOut, hsharedOut⟩
+      hwfOut.mutLoanLinked, hmutOut, hsharedOut, hkeep⟩
   have htail :
       RetargetedBindings D Δ Γ Ω
         (Ω.loanSet ∪ out.loanSet) tail tail := by
@@ -1536,10 +1537,11 @@ theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
     (halOut : Value.AllValidLifetimes Γ out)
     (hwfOut : Value.WellFormed D Δ Γ ∅ out)
     (hmutOut : out.MutBorrowLinked D Δ Γ Ω)
-    (hsharedOut : out.SharedBorrowLinked D Δ Γ Ω) :
+    (hsharedOut : out.SharedBorrowLinked D Δ Γ Ω)
+    (hkeep : old.CyclicLinks out) :
     RetargetedBindings D Δ Γ Ω Ω.loanSet
       Ω.bindings (Ω.update i out).bindings := by
-  apply updateAt hwf hget _ hsub halOut hwfOut hmutOut hsharedOut
+  apply updateAt hwf hget _ hsub halOut hwfOut hmutOut hsharedOut hkeep
   intro hAnon
   rw [hb] at hAnon
   cases hAnon
@@ -1553,6 +1555,7 @@ private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
     (hclosed : Env.ClosedCycles Ω)
     (hpl : Place Γ Ω p .noShrDeref v_a ⟨i, Pi⟩)
     (hsub : Subtype D Δ Γ ∅ Ω.loanSet v_a v_l)
+    (hkeep : v_a.CyclicLinks v_l)
     /- The payload's strict-mode well formedness, supplied as a *transport*
        from the accessed value. `Rv-SharedBorrow-Fresh` writes the accessed
        value itself, so the caller discharges this with `id`; a caller holding
@@ -1637,6 +1640,9 @@ private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
               hshared_l
           exact RetargetedBindings.updateNamed hwf hget hb
             hrootSub halOut hwfOut hmutOut hsharedOut
+            (hwriteValue.cyclicLinks hreadA.cycle_not_mem (fun hr => by
+              obtain rfl := Read.det hr hreadA.toRead
+              exact Value.CyclicLinks.keepWrapRight (e := .loan) hkeep))
 
 theorem sharedLoan_write_preserves {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
@@ -1647,6 +1653,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
     (hclosed : Env.ClosedCycles Ω)
     (hpl : Place Γ Ω p .noShrDeref v_a ⟨i, Pi⟩)
     (hsub : Subtype D Δ Γ ∅ Ω.loanSet v_a v_l)
+    (hkeep : v_a.CyclicLinks v_l)
     /- The payload's strict-mode well formedness, supplied as a *transport*
        from the accessed value. `Rv-SharedBorrow-Fresh` writes the accessed
        value itself, so the caller discharges this with `id`; a caller holding
@@ -1732,6 +1739,9 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
           have hbindings :=
             RetargetedBindings.updateNamed hwf hget hb
               hrootSub halOut hwfOut hmutOut hsharedOut
+              (hwriteValue.cyclicLinks hreadA.cycle_not_mem (fun hr => by
+                obtain rfl := Read.det hr hreadA.toRead
+                exact Value.CyclicLinks.keepWrapRight (e := .loan) hkeep))
           exact hbindings.wellFormedAndLive hwf.declsWf hwf.mono_allowDead
 
 /-- The `Env.OuterFramesFrozen` counterpart of

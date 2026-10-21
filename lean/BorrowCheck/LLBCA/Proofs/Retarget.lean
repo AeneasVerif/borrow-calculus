@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.WellFormed
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
+public import BorrowCheck.LLBCA.Proofs.RetargetLinks
 
 @[expose] public section
 
@@ -56,7 +57,10 @@ def Value.Retargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftS
     Value.WellFormed D Δ Γ Α target allowDead ∧
     target.MutLoanLinked D Δ Γ ∧
     target.MutBorrowLinked D Δ Γ Ω ∧
-    target.SharedBorrowLinked D Δ Γ Ω
+    target.SharedBorrowLinked D Δ Γ Ω ∧
+    /- The retained values of the cyclic mutable borrows are kept (RC-12 item 7: not a
+       consequence of the `Subtype` step). -/
+    source.CyclicLinks target
 
 def Value.CoreRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Α : BC.LftSet) (Ω : Env)

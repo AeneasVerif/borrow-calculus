@@ -1098,6 +1098,78 @@ theorem Value.SharedBorrowLinked.dropDeadHidden {Δ : TyVarCtx} {Γ : LLBCA.LftC
   obtain ⟨Q', hsource⟩ := Read.dropDeadHidden_shrBorrow hread
   exact h hsource
 
+mutual
+/-- The drop leaves the cyclic pairs untouched: the retained values of the cyclic mutable
+    borrows are kept. -/
+theorem Value.cyclicLinks_dropDeadHidden : ∀ v : Value, v.CyclicLinks v.dropDeadHidden
+  | .tuple vs => by
+      obtain ⟨hlen, h⟩ := Values.cyclicLinks_dropDeadHidden vs
+      simp only [Value.dropDeadHidden]
+      exact Value.CyclicLinks.keepTuple hlen.symm h
+  | .mutBorrow _ _ _ _ _ v => by
+      simp only [Value.dropDeadHidden]
+      exact Value.CyclicLinks.keepWrap (e := .deref) (Value.cyclicLinks_dropDeadHidden v)
+  | .virtualMutLoan _ _ v _ _ => by
+      simp only [Value.dropDeadHidden]
+      exact Value.CyclicLinks.keepWrap (e := .loan) (Value.cyclicLinks_dropDeadHidden v)
+  | .fakeMutLoan _ v => by
+      simp only [Value.dropDeadHidden]
+      exact Value.CyclicLinks.keepWrap (e := .loan) (Value.cyclicLinks_dropDeadHidden v)
+  | .shrLoan false _ none v => by
+      simp only [Value.dropDeadHidden]
+      exact Value.CyclicLinks.keepWrapLeft (e := .loan) (Value.cyclicLinks_dropDeadHidden v)
+  | .shrLoan false _ (some _) v => by
+      simp only [Value.dropDeadHidden]
+      exact Value.CyclicLinks.keepWrap (e := .loan) (Value.cyclicLinks_dropDeadHidden v)
+  | .shrLoan true _ _ v => by
+      simp only [Value.dropDeadHidden]
+      exact Value.CyclicLinks.keepWrap (e := .loan) (Value.cyclicLinks_dropDeadHidden v)
+  | .resLoan _ _ _ _ _ c _ _ _ _ _ => by
+      simp only [Value.dropDeadHidden]
+      exact Value.CyclicLinks.keepWrap (e := .loan) (Value.cyclicLinks_dropDeadHidden c)
+  | .activatedResLoan _ _ _ _ _ v => by
+      simp only [Value.dropDeadHidden]
+      exact Value.CyclicLinks.keepWrap (e := .loan) (Value.cyclicLinks_dropDeadHidden v)
+  | .activatedResBorrow _ _ _ _ v => by
+      simp only [Value.dropDeadHidden]
+      exact Value.CyclicLinks.keepWrap (e := .loan) (Value.cyclicLinks_dropDeadHidden v)
+  | .box v => by
+      simp only [Value.dropDeadHidden]
+      exact Value.CyclicLinks.keepWrap (e := .deref) (Value.cyclicLinks_dropDeadHidden v)
+  | .adt _ _ _ _ _ vs => by
+      obtain ⟨hlen, h⟩ := Values.cyclicLinks_dropDeadHidden vs
+      simp only [Value.dropDeadHidden]
+      exact Value.CyclicLinks.keepAdt hlen.symm h
+  | .bot (some v) _ => by
+      simp only [Value.dropDeadHidden]
+      exact Value.CyclicLinks.keepWrap (e := .bot) (Value.cyclicLinks_dropDeadHidden v)
+  | .ifThenElse _ _ v _ _ => by
+      simp only [Value.dropDeadHidden]
+      exact Value.CyclicLinks.keepWrap (e := .ifThenElse) (Value.cyclicLinks_dropDeadHidden v)
+  | .lit _ _ | .var _ _ | .mutLoan _ _ _ _ _ _ | .deadMutBorrow _ _ _ _ _
+  | .cyclicMutLoan _ _ _ _ _ _ | .cyclicMutBorrow _ _ _ _ _ _ _ _ | .shrBorrow _ _ _ _ _
+  | .deadShrBorrow _ _ _ | .resBorrow _ _ _ _ _ _ _ _ _ _ | .cyclicResBorrow _ _ _ _ _ _ _ _
+  | .cyclicResLoan _ _ _ _ _ _ _ _ | .bot none _ | .fnPtr _ _ _ _ => by
+      simp only [Value.dropDeadHidden]
+      exact Value.CyclicLinks.refl
+
+theorem Values.cyclicLinks_dropDeadHidden : ∀ vs : List Value,
+    (Values.dropDeadHidden vs).length = vs.length ∧
+      ∀ i (hi : i < vs.length) (ho : i < (Values.dropDeadHidden vs).length),
+        vs[i].CyclicLinks (Values.dropDeadHidden vs)[i]
+  | [] => ⟨by simp [Values.dropDeadHidden], fun _ hi => absurd hi (by simp)⟩
+  | v :: vs => by
+      obtain ⟨hlen, h⟩ := Values.cyclicLinks_dropDeadHidden vs
+      have hv := Value.cyclicLinks_dropDeadHidden v
+      refine ⟨by simp [Values.dropDeadHidden, hlen], ?_⟩
+      intro i hi ho
+      cases i with
+      | zero => simpa [Values.dropDeadHidden] using hv
+      | succ i =>
+          simpa [Values.dropDeadHidden] using
+            h i (by simpa using hi) (by simpa [Values.dropDeadHidden] using ho)
+end
+
 /-! ### The environment-level step
 
 The drop is one `Reorg-Subtype`. Every field of `Env.WellFormed` beyond
@@ -1147,7 +1219,8 @@ private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
           Subtype.dropDeadHidden v hwt_v,
           Value.AllValidLifetimes.dropDeadHidden hal_v,
           hwt_out, hwt_out.mutLoanLinked,
-          hborrow_v.dropDeadHidden, hshared_v.dropDeadHidden⟩
+          hborrow_v.dropDeadHidden, hshared_v.dropDeadHidden,
+          Value.cyclicLinks_dropDeadHidden v⟩
         (Subtype.dropDeadHidden v hwt_v)
         (ih (pre ++ [(b, v)]) _ hbindings_tail)
 

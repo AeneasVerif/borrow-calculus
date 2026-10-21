@@ -142,6 +142,23 @@ inductive WriteRead : Value → PathElems → Value → Prop where
       Pi = .field i :: Q →
       WriteRead v_i Q out → WriteRead v Pi out
 
+/-- A writable path never enters a cyclic mutable borrow. -/
+theorem WriteRead.cycle_not_mem {v out : Value} {Pi : PathElems}
+    (h : WriteRead v Pi out) : PathElem.cycle ∉ Pi := by
+  induction h with
+  | base hPi _ => subst hPi; simp
+  | ifThenElse _ hPi _ ih => subst hPi; simpa using ih
+  | derefBox _ hPi _ ih => subst hPi; simpa using ih
+  | derefMutBorrow _ hPi _ ih => subst hPi; simpa using ih
+  | shrLoan _ hPi _ ih => subst hPi; simpa using ih
+  | fakeMutLoan _ hPi _ ih => subst hPi; simpa using ih
+  | resLoan _ hPi _ ih => subst hPi; simpa using ih
+  | activatedResLoan _ hPi _ ih => subst hPi; simpa using ih
+  | activatedResBorrow _ hPi _ ih => subst hPi; simpa using ih
+  | virtualBottom _ hPi _ ih => subst hPi; simpa using ih
+  | fieldTuple _ _ hPi _ ih => subst hPi; simpa using ih
+  | fieldAdt _ _ hPi _ ih => subst hPi; simpa using ih
+
 theorem WriteRead.toRead {v out : Value} {Pi : PathElems}
     (hread : WriteRead v Pi out) : Read v Pi out := by
   induction hread with

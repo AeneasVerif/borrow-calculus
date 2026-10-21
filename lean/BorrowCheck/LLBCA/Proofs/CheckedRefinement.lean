@@ -9,6 +9,7 @@ module
 public import BorrowCheck.LLBCA.WellFormed
 public import BorrowCheck.LLBCA.Proofs.Linkage
 public import BorrowCheck.LLBCA.Proofs.CheckedCyclicRefinement
+public import BorrowCheck.LLBCA.Proofs.RetargetLinks
 
 @[expose] public section
 
@@ -54,6 +55,10 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
       Subtype D Δ Γ ∅ Ω.loanSet v v' →
       CheckBinding D Δ Γ Ω i v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
+      /- The checked step keeps the retained values of the cyclic mutable borrows (the
+         `Subtype` step alone may move them, RC-12 item 7; `Env.WellFormed`'s cyclic-pair
+         link `HtL(v_c, τ_f)` reads them). -/
+      v.CyclicLinks v' →
       DirectRefine D Δ Γ Ω Ω'
   | initial : ∀ {i : Nat} {v v' : Value} {Pi : PathElems}
       {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
