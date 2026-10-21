@@ -669,11 +669,46 @@ private theorem source_statement_step
             exact ⟨ν', hn', fun s hs => (ha' s hs).trans (hagree s hs), hm⟩
       exact ⟨out, he, SourceResult.of_sim hρ hi hC hn₀ hframe hghosts⟩
   | callPtr p op αs ops =>
-    /- B18 (genuine, blocked by counterexample E9): the simulation of `Eval-CallPtr` fails with
-       the current LLBCα rules (E9, `Tests/CallPtrDeadLifetimeArg.lean`, see
-       `callPtr_bc_reduction`);
-       not ported to the open-binders rules pending the owner's decision on E9. -/
-    sorry
+      have hsempty : statementSymbols (.callPtr p op αs ops) = ∅ :=
+        Finset.subset_empty.mp (hprotectedEmpty ▸ hsymbols)
+      have hsyntax (η : SymbolId → SymbolId) :
+          statementWithSymbols η (.callPtr p op αs ops) = .callPtr p op αs ops := by
+        apply checking_statement_fixed
+        intro s hs
+        rw [hsempty] at hs
+        exact (Finset.notMem_empty s hs).elim
+      rw [hsyntax ν₀] at hbc
+      obtain ⟨ρ, C, hρ, hsource, htarget, hC⟩ := ht.statement ν₀ imported protectedSymbols
+        Ξ Ω_s (E.toBCWithSymbols ν) (.callPtr p op αs ops) Out hinj₀ himported
+        (by rw [hsempty]; exact Finset.empty_subset _) hprotectedEmpty hprepared hbc hsig hw
+        (actual_source_wellFormed hinv ν) hb
+      have hinst : instantiateStatementWithSymbols ν₀ σ (.callPtr p op αs ops) =
+          statementWithSymbols ν ((BC.Statement.callPtr p op αs ops).subst σ) := by
+        have hoperand : instantiateOperandWithSymbols ν₀ σ = BC.Operand.subst σ :=
+          funext (instantiateOperandWithSymbols_eq_subst ν₀ σ)
+        have hrename : operandWithSymbols ν = id := funext (operandWithSymbols_eq_self ν)
+        have hlft : σ.applyLft = σ.lft := by funext α; rfl
+        simp only [instantiateStatementWithSymbols, BC.Statement.subst, statementWithSymbols,
+          hoperand, hrename, List.map_id, hlft, id_eq]
+      rw [hsyntax ρ, hinst] at htarget
+      have hf : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen :=
+        fun α ha => liftContext_caller_frozen Γ Ξ σ.applyLft (hf₀ ha)
+      have hcs : Γ₀.constraints ⊆ (liftContext Γ Ξ σ.applyLft).constraints :=
+        fun c hc => Finset.mem_union_left _ (hcs₀ hc)
+      simp only [BC.Statement.subst] at htarget ⊢
+      obtain ⟨out, he, hi, hn, hframe, hghosts⟩ :=
+        callPtr_frozen_induction_step hcall
+          (fun m hm => SourceBlockLayoutAt.exact (hLower m hm).2)
+          (protectedSymbols := imported ∪ protectedSymbols)
+          hinj hty hf hcs hinv hv htarget
+      have hn₀ : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) C out := by
+        cases out with
+        | outOfFuel => trivial
+        | abort => exact hn
+        | state r Ξ' E' =>
+            obtain ⟨ν', hn', ha', hm⟩ := hn
+            exact ⟨ν', hn', fun s hs => (ha' s hs).trans (hagree s hs), hm⟩
+      exact ⟨out, he, SourceResult.of_sim hρ hi hC hn₀ hframe hghosts⟩
 
 /-- The source block chooses a prepared reorganization before its head. -/
 private theorem source_block_step

@@ -16,12 +16,27 @@ namespace BorrowCheck.LLBCA.Call
 
 
 /-- The frozen-induction interface of a call through a function pointer, the
-    exact analogue of `CallFrozenInductionStep` for `Eval-CallPtr`. -/
-def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Prop := by
-  /- B18 (genuine, blocked by counterexample E9): the simulation of `Eval-CallPtr` fails with
-     the current LLBCα rules (E9, `Tests/CallPtrDeadLifetimeArg.lean`, see `callPtr_bc_reduction`);
-     not ported to the open-binders rules pending the owner's decision on E9. -/
-  sorry
+    exact analogue of `CallFrozenInductionStep` for `Eval-CallPtr`. The statement has no type
+    arguments, so there is no symbol-freedom premise, and the caller-frame conclusion
+    (`OutcomeCallerFrame`, specific to `Eval-Call`) is not provided. -/
+def CallPtrFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Prop :=
+  ∀ {n : Nat},
+    (∀ m, m < n → SourceBlockAt D Δ Γ₀ m) →
+    ∀ {Γ : LLBCA.LftCtx} {Ω : Env} {p : BC.Place} {op : BC.Operand}
+      {αs : List Lifetime} {ops : List BC.Operand}
+      {ν : SymbolId → SymbolId} {protectedSymbols : Finset SymbolId} {Out : Set BC.Outcome},
+    Function.Injective ν →
+    TyVarCtx.WellFormed D Δ Γ₀ →
+    Γ₀.frozen ⊆ Γ.frozen →
+    Γ₀.constraints ⊆ Γ.constraints →
+    Env.SimInvariant D Δ Γ [] Ω →
+    (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
+    BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbols ν)
+      (statementWithSymbols ν (.callPtr p op αs ops)) Out →
+    ∃ out, EvalStmt D Δ Γ Ω n (.callPtr p op αs ops) out ∧
+      Outcome.Sim D Δ Out out ∧ Outcome.NamespaceResult ν protectedSymbols Out out ∧
+      OutcomeFrame Γ₀ Ω out ∧
+      OutcomeGhosts Γ.ghosts Γ.anchors out
 
 /-- Dropping a held function pointer: it owns no loan. -/
 theorem Env.SimInvariant.drop_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env}
