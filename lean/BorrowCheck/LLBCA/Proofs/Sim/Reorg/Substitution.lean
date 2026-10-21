@@ -3047,7 +3047,7 @@ private theorem SharedSubtypeGhost.substT {Δ : TyVarCtx} (σ : Lifetime → Lif
       (τ.substLifetimes σ) (τ'.substLifetimes σ) :=
   SharedSubtypeMixed.substLifetimesTight h σ rfl
 
-/-- `SharedSubtypeGhost.substT` for the core comparison (RC-17). -/
+/-- `SharedSubtypeGhost.substT` for the core comparison (RC-19). -/
 private theorem SharedSubtypeCore.substT {Δ : TyVarCtx} (σ : Lifetime → Lifetime)
     {Γ : LftCtx} [LftSubstCompat σ Γ.toLftCtx] {τ τ' : BC.Value}
     (h : SharedSubtypeCore D Δ Γ τ τ') :

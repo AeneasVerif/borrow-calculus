@@ -502,7 +502,7 @@ private theorem forall_wf_map {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (s : SymbolId)
     ⟨closedIn_expand s c τ₀ (BC.Value.WellFormed.closed _ (h τ₀ h₀)),
       ((BC.Value.compat_expand s c τ₀ (h τ₀ h₀)).wellFormedL_iff hD).mpr (h τ₀ h₀).toL⟩
 
-/-- Erasing the function-pointer types commutes with simplification (RC-17). -/
+/-- Erasing the function-pointer types commutes with simplification (RC-19). -/
 theorem fnErase_expandFn (s : SymbolId) (b : Bool) :
     ∀ τ : BC.Value, fnErase (τ.expandFn s b) = (fnErase τ).expandFn s b
   | .lit _ | .var _ | .symbolic _ _ | .bot _ | .fnPtr _ _ _ _ => by
@@ -540,7 +540,7 @@ theorem fnErase_expandFn (s : SymbolId) (b : Bool) :
       · simp only [BC.Value.expandFn, fnErase, h, if_false, fnErase_expandFn s b τ₀,
           fnErase_expandFn s b τ₁]
 
-/-- **Simplification preserves the core comparison** (RC-17) from a well-formed source. -/
+/-- **Simplification preserves the core comparison** (RC-19) from a well-formed source. -/
 theorem SharedSubtypeCore.expandRec {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     (s : SymbolId) (c : Bool) {Γ : LftCtx} {a b : BC.Value}
     (h : SharedSubtypeCore D Δ Γ a b) (ha : a.WellFormed D Δ.toBC) :

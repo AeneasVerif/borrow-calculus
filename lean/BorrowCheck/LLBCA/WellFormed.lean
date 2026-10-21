@@ -61,7 +61,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
       /- The current promise stays below the pinned initial one, and the pinned
          initial current view stays below the current one, up to its function-pointer
-         types (core comparison, RC-17): `Subtype-DeadMutableBorrow` moves `τ_p`
+         types (core comparison, RC-19): `Subtype-DeadMutableBorrow` moves `τ_p`
          contravariantly and `τ_c` covariantly. -/
       SubtypeGhost D Δ Γ ∅ τ_p τ_p_0 ∧
       SharedSubtypeCore D Δ Γ τ_c_0 τ_c ∧
