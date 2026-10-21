@@ -467,6 +467,27 @@ theorem ProtT.refl_sub {Γ_b : LftCtx} {G G' : Finset BC.Lifetime} (hGG : G' ⊆
   · rw [BC.LftLive.killSet_iff] at hk
     exact hk.1
 
+/-- Every polarity is related to itself by the transport of polarities at a fixed `G`
+    (the protection context is kept). -/
+theorem Polarity.TransRel.refl (G : Finset BC.Lifetime)
+    (ε : Polarity) : Polarity.TransRel G G ε ε := by
+  cases ε with
+  | circ => rfl
+  | pos Γ_b =>
+      exact ⟨Γ_b, rfl, ProtT.refl_sub (subset_refl _), subset_refl _, AnchorT.refl _⟩
+  | pm Γ_b =>
+      exact ⟨Γ_b, rfl, ProtT.refl_sub (subset_refl _), subset_refl _, AnchorT.refl _⟩
+  | neg Γ_b => exact ⟨Γ_b, rfl, ProtT.refl_sub (subset_refl _), AnchorT.refl _⟩
+
+/-- A polarity is related to itself when the ghosts shrink (the protection context is kept). -/
+theorem Polarity.TransRel.refl_sub {G G' : Finset BC.Lifetime} (hGG : G' ⊆ G)
+    (ε : Polarity) : Polarity.TransRel G G' ε ε := by
+  cases ε with
+  | circ => rfl
+  | pos Γ_b => exact ⟨Γ_b, rfl, ProtT.refl_sub hGG, hGG, AnchorT.refl _⟩
+  | pm Γ_b => exact ⟨Γ_b, rfl, ProtT.refl_sub hGG, hGG, AnchorT.refl _⟩
+  | neg Γ_b => exact ⟨Γ_b, rfl, ProtT.refl_sub hGG, AnchorT.refl _⟩
+
 /-- O1 between two protection contexts (`TransSub` at their ghosts) protects reading contexts
     whose ghosts `G' ⊆ G` are ghosts of the target (RC-10: killed reading contexts). -/
 theorem ProtT.of_transSub_sub {Γ Γ' : LftCtx} {G₀ G₀' G G' : Finset BC.Lifetime}

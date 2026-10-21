@@ -92,7 +92,7 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ Α Λ source target _ =>
       ∀ Α' : BC.LftSet, Α ⊆ Α' → Subtype D Δ Γ Α' Λ source target)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case fnPtr =>
     intro Γ Α Λ source target f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hs ht hshape hsub Α' hΑ
     exact .fnPtr hs ht hshape hsub
@@ -786,7 +786,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ Α _ source target _ =>
       source.WellFormed D Δ Γ Α true → source.SharedBorrowOrigins D Δ Γ target)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
@@ -1514,7 +1514,7 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ _ _ source target _ =>
       source.SharedLoanTargets D Δ Γ target)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
@@ -2194,7 +2194,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ _ _ source target _ =>
       source.PlaceEvalTargetsSameEnv D Δ Γ Ω target)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case literalValue =>
     intro Γ Α Λ source target lit hs ht
     subst hs; subst ht
@@ -3275,7 +3275,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ _ _ source target _ =>
       source.SharedLoanUnique → target.SharedLoanUnique)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case fnPtr =>
     intro Γ Α Λ source target f τs τ_fn τ'_fn τ_fn_0 n' C' τs' τ' hs ht hshape hsub hu
     subst ht

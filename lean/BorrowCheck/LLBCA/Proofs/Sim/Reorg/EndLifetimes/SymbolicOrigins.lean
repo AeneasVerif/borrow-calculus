@@ -159,7 +159,7 @@ private theorem Subtype.returnObservations {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : Subtype D Δ Γ Α Λ v w) : w.returnObservations ⊆ v.returnObservations := by
   apply Subtype.rec (t := h)
     (motive_1 := fun Γ _ _ v w _ => w.returnObservations ⊆ v.returnObservations)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case refl =>
     intros; subst_vars
     exact List.Subset.refl _

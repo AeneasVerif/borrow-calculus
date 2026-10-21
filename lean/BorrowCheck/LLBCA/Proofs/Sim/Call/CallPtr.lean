@@ -9,6 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndGhost
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.ReorgFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrReduction
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrInstance
 public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.LLBCA.Proofs.EmptyInst
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.ExecutionStep
@@ -250,16 +251,22 @@ theorem callPtr_inst_facts {f_d : BC.FunDecl} {σ : BC.Subst} {γ : Lifetime}
 
 /-- **The BC side of `Eval-CallPtr` in the ghost design** (B18, WP2). The function-pointer
     value `fnPtr f τs_v τ_fn τ_fn_0` of the operand, read in `Γ.freshBelow γ`, is called with a
-    lifetime instance `lγ` live in `Γ₀ = Γ.freshBelowGhost γ` (the ghost `γ` where the lifetime
-    stored or opened at the call has ended, a live lifetime otherwise) and with the type
+    lifetime instance `lγ` live in `Γ₀ = Γ.freshBelowGhost γ` (`callPtr_pin_lifetimes`: the
+    instance `κ⃗'` of the pin opened at the lifetimes of the statement, collapsed in
+    `kill(Γ₀, ghosts(Γ) ∪ {γ})`: the ghost `γ` where `κ'_i` is dead there) and with the type
     arguments collapsed in `kill(Γ₀, {γ}) = Γ` (every lifetime dead in `Γ`, `∅` included, becomes
     `γ`: the instance fixed by `Eval-CallPtr-Body-*`). For every substitution `σ` agreeing with
     these instances on the parameters of `f`:
     - the constraints of `f` hold in `Γ₀`;
     - the LLBCα argument values (whose BC images are the arguments `υs k` of `Eval-CallPtr`)
-      have the instantiated inputs as types in the mixed typing `⊢_ghost` of `Γ₀`
-      (function-pointer comparisons in `kill(Γ₀, ghosts)`, where `γ` is dead; this is where the
-      counterexample E9 of the former BC-typed design is accepted);
+      have the instantiated inputs as types in the mixed typing of `Γ₁ = freeze_ptr(Γ₀)` read
+      at `±Γ₁` (the links consumed by the retargeting of the callee's entry frame; their
+      function-pointer leaves are either `-FnPtr-Pos` comparisons in `Γ₁` or `-Neg-Kill` leaves
+      in `kill(Γ₁, ghosts)`, where `γ` is dead; this is where the counterexample E9 of the former
+      BC-typed design is accepted). By P-kill they give the typing `⊢_ghost` of `Γ₀` checked by
+      `Eval-CallPtr-Body-*` (`callPtr_ghost_call`). They cannot be obtained from the `⊢_ghost`
+      typings alone (WP4, reports/pD7-log.md: `fn() → &∅ u32 ≤ fn() → &γ u32` holds at `∘` but
+      not at `±Γ₁`);
     - the instantiated output is below the opened visible output `τ_out` in BC at
       `kill(Γ₀, {γ}) = Γ`, where `γ` is dead (the widening of E2/E3).
     The collapsed type arguments satisfy the clauses of `f` in `freeze_ptr(Γ₀)`, the body
@@ -316,7 +323,8 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
           BC.LftLe (Γ.freshBelowGhost γ) (some (σ.applyLft c.shorter))
             (some (σ.applyLft c.longer))) ∧
         (∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
-          HasTypeGhost D Δ (Γ.freshBelowGhost γ) ∅ (values k) (τ.subst σ)) ∧
+          HasTypeGhostPol D Δ (Γ.freshBelowGhost γ).freezePtr
+            (.pm (Γ.freshBelowGhost γ).freezePtr) ∅ (values k) (τ.subst σ)) ∧
         BC.Subtype D Δ.toBC Γ ∅ (f_d.output.subst σ) τ_out) ∧
       (∀ τ ∈ τs_v, let τ_i := Value.collapse Γ.toLftCtx γ τ
         BC.Value.WellFormed D Δ.toBC τ_i ∧ τ_i.symbols = ∅ ∧
@@ -330,21 +338,99 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
         (Value.collapse Γ.toLftCtx γ τ).Callable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr) ∧
       BC.Env.AllValidLifetimes Γ Ω' ∧
       BC.CallWF D Δ.toBC BC.LftLiveNonempty Γ τ_out := by
-  /- PN-TODO(B18-WP2): the higher-ranked content of the pointer call. The pinned visible type
-     `τ_fn` of the value (`Pin`, in the well-formedness `hwfv`) relates the signature of `f`,
-     instantiated with the stored type arguments `τs_v`, to `fnPtr n C τs τ_fnout`; opening it at
-     the lifetimes `αs` of the statement (`hτs'`, `hτout`, `hsat`) needs the opening of shared
-     subtyping between function-pointer types (contravariant inputs, entailment of the bound
-     constraints; `Subtype.fnPtr_open_at` and the `DeepTF` machinery) at the instance `lγ`, in
-     the mixed typing of `Γ₀`. A lifetime of the pointer that has ended in `Γ` is instantiated
-     by the ghost `γ`, which is dead in `kill(Γ₀, ghosts)`, so the opened comparisons hold by
-     `Lft-Dead-Le` (E9 positive, `Tests/E9GhostInstance.lean`; E2/E3 for the output widening,
-     which is read in BC at `kill(Γ₀, {γ}) = Γ`). The clauses of the collapsed type arguments
-     at `freeze_ptr(Γ₀)` (same live lifetimes and constraints as `Γ₀`) follow from the (*)
-     conditions of the function-pointer well-formedness, read in an
-     extension `Γ ∪ {β⃗', C₀}` of `Γ` whose dead lifetimes may differ from those of `Γ`
-     (`LftCtx.liftExtend`), hence a transport of the collapse between the two contexts. -/
-  sorry
+  have hD : D.WellFormed := hi.core.wellFormedAndLive.declsWf
+  obtain ⟨f_d, hdecl, hlenτ, hpin, hwτfn, hwτs, hsym, hval, hmove, hcall⟩ :=
+    fnPtr_wellFormed_unpack hwfv
+  obtain ⟨lγ, hlenα, hlγ, hleninputs, hcons⟩ :=
+    callPtr_pin_lifetimes hD hdecl hlenτ hwτs hsym hpin hwτfn hτfn hαlen hsat
+  have hwτfn' : BC.Value.WellFormed D Δ.toBC (.fnPtr n C τs τ_fnout) :=
+    hτfn ▸ hwτfn.substSymbols ν
+  have hnd : f_d.lifetimes.Nodup := (hD.2 f f_d hdecl).1
+  refine ⟨f_d, lγ, hdecl, hlenα, hlγ, hlenτ, hmτs.trans hleninputs, hcons, ?_,
+    fun τ hτ => ?_, fun j τ hj hmc => ?_, ?_, fun j τ hj _ => ?_, ?_,
+    ⟨hcallable, hτout ▸ (BC.Value.WellFormed.fnPtr_at hD hwτfn' hαlen).2.2⟩⟩
+  · intro σ hσlft _
+    refine ⟨fun c hc => ?_, ?_⟩
+    · obtain ⟨hs, hl⟩ := (hD.2 f f_d hdecl).validLftCtx c hc
+      have h := hcons c hc
+      rwa [lftSubst_of_inst hnd hσlft hs, lftSubst_of_inst hnd hσlft hl] at h
+    · /- PN-TODO(B18-WP2): the argument typings at `±Γ₁` of `Γ₁ = freeze_ptr(Γ₀)` and the
+         output widening.
+         `callPtr_pin_lifetimes` gives the instance `lγ = collapse_Φ(κ⃗')` of the pin, opened at
+         `αs` by F-inst (`Φ = kill(Γ₀, ghosts(Γ) ∪ {γ})`). Remaining (non-nested case,
+         `Γ.ghosts = ∅`, so `Φ = Γ`): F-inst also gives `τ'_k ≤ˢ X_k` (input of the pinned
+         signature at `κ⃗'`, `τ⃗''`) and `X_out ≤ˢ τ_out` in `Φ`, both callable (Lemma R,
+         `SharedSubtype.toSubtype_of_callable`); `X_k`, `X_out` are equivalent in `Φ` to the
+         instances at `lγ` and at the collapsed type arguments (L2, `CallFrag.deadMove` with
+         `LftDeadMove.collapse`, up to layout equivalence of the re-instantiated type arguments),
+         which settles the output in BC at `Γ`. For the inputs the comparison must be moved to
+         the mixed typing of `Γ₀` (top level in `Γ₀`, where `γ` is live; function-pointer leaves
+         in `Φ`): a deep trans-free induction on the shared derivation in `Φ` between the
+         callable `τ'_k` (lifetimes live in `Φ`) and the collapsed instance (lifetimes `γ` or
+         live in `Γ₀`), transferring each lifetime premise from `Φ` to `Γ₀` (`γ` is below every
+         lifetime live in `Φ`, `LftLe.killSet_live_inv`), then `υ_k ≤ τ'_k` lifted by P-mono.
+         WP4 (reports/pD7-log.md): the typings are required at `±Γ₁`, `Γ₁ = freeze_ptr(Γ₀)` (the
+         links of the callee's entry frame), and cannot be lifted from `⊢_ghost` afterwards
+         (`fn() → &∅ u32 ≤ fn() → &γ u32` holds at `∘` only). The induction above must therefore
+         produce `±Γ₁` derivations directly, with a per-leaf choice at the function-pointer
+         leaves: `-FnPtr-Pos` (comparison in `Γ₁`, `γ` live and below every lifetime live in
+         `Φ`) when the leaf's right-hand side has an output occurrence at `γ`, otherwise
+         `-FnPtr-Link` + `-Neg-Kill` (BC in `kill(Γ₁, ghosts)`; every live output occurrence
+         other than `γ` is its own anchor in `Γ₁`, `Safe-Anchor`, RC-11b); the guarded type
+         arguments of `SubtypeMixed-Adt`/`ForgettableMixed-Adt` (RC-15/RC-16) must be compared
+         by BC in `Γ₁` as well. In the non-nested case, the pattern that breaks both choices
+         (value side `∅`, declared side `γ` at the same position) is excluded because `τ'_k`
+         is callable (all its lifetimes live).
+         Nested case: the collapse must be taken in `kill(Γ₀, G)` with the enclosing ghosts in
+         `G`; see reports/pD5-log.md.
+         ON HOLD (RC-19): with pins read at `±Γ_b`, a pin may be a whole `-Neg-Kill` leaf in a
+         nested call, and the conclusions on the constraints, the argument typings and the
+         output widening may fail (agent A's PS-1 counterexample
+         `R = fn() → for<c where c ≤ g> fn(&r u32)` for the output); the statement of this lemma
+         is pending A's restatement. -/
+      sorry
+  · exact callPtr_typeArg_collapse hD hfresh.1 (hwτs τ hτ) (hsym τ hτ) (hval τ hτ) (hcall τ hτ)
+      |>.imp_right fun h => ⟨h.1, h.2.1⟩
+  · have hτm := List.mem_of_getElem? hj
+    exact callPtr_typeArg_collapse_moveable hD (hwτs τ hτm) (hcall τ hτm) (hmove j τ hj hmc)
+  · /- PN-TODO(B18-WP2-forget): the forget clause of the collapsed type arguments in
+       `freeze_ptr(Γ₀)`. `Forgettable.collapse_of_gammaClause_at` (`Ghost/CollapseForget.lean`)
+       transports the γ-clause of the well-formedness, which is read in the extension by the
+       constraints `C₀` of the initial view `τ_fn,0`, once `open(α⃗, C₀)` holds in `Γ₀`. The call
+       only provides `open(α⃗, C)` for the constraints `C` of the current view `τ_fn`, and the
+       invariant pins `τ_fn` and `τ_fn,0` independently: nothing relates `C` to `C₀` (see the
+       proposal in reports/pD5-log.md).
+       RC-21 analysis (reports/pD6-log.md): this conclusion is not derivable from the current
+       definitions, whatever the anchor of the clause in the function-pointer well-formedness
+       (`τ_fn,0`, `τ_fn`, or the generic constraints of `f`): every view of a pointer (current
+       view, shared view, copy) is characterized by its pin only, and a pin may choose a
+       signature instance whose constraints carry none of the facts the forget clause of the
+       creation instance relies on (e.g. `f<'a, 'b, T: forget>(x: &'a u32, y: &'b u32) where
+       'b ≤ 'a` created at `[ρ₁, ρ₂]` with `T = &ρ₀ mut (&ρ₂ u32 | &ρ₁ u32)`, re-viewed at
+       `for<1> fn(&⟨0,0⟩ u32, &⟨0,0⟩ u32) where ⟨0,0⟩ ≤ ⟨0,0⟩`, pinned at `κ = [β, β]`).
+       The fix must anchor the clause on the signature instance of each pin (a conjunct of the
+       pin, `doc/Proofs/llbca.typ`, *Definition (pin of a function pointer)*). -/
+    sorry
+  · have hτm := List.mem_of_getElem? hj
+    exact (callPtr_typeArg_collapse hD hfresh.1 (hwτs τ hτm) (hsym τ hτm) (hval τ hτm)
+      (hcall τ hτm)).2.2.2
+  · have hΩ0 : BC.Env.AllValidLifetimes Γ (Ωs 0) :=
+      hstart ▸ Env.SimInvariant.image_allValid hi ν
+    have hchain : ∀ k ≤ m, BC.Env.AllValidLifetimes Γ (Ωs (k + 1)) := by
+      intro k
+      induction k with
+      | zero => intro _; exact (BC.EvalOp.freshBelow (γ := γ) hop hΩ0).2
+      | succ k ih =>
+          intro hk
+          obtain ⟨op_k, hopk⟩ : ∃ op_k, ops[k]? = some op_k :=
+            ⟨ops[k], List.getElem?_eq_getElem (by omega)⟩
+          exact (BC.EvalOp.freshBelow (γ := γ) (hops k (by omega) op_k hopk) (ih (by omega))).2
+    have hτv : τ_out.AllValidLifetimes Γ := by
+      have h := (BC.Value.AllValidLifetimes.fnPtr_at (evalOp_value_allValid hop hΩ0) hαlen).2.2
+      have h' := BC.Value.AllValidLifetimes.rename (Γ' := Γ.toLftCtx) (σ := id)
+        (fun α hα => (BC.LftLive.addLives_iff.mp hα).elim id (hαlive α)) h
+      rwa [BC.Value.substLifetimes_id, ← hτout] at h'
+    exact BC.EnvWrite.allValid hwrite (hchain m le_rfl) hτv
 
 private theorem image_bindings_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
@@ -480,7 +566,8 @@ theorem reorganization_endGhost_frameTransport
     (hendable : Env.EndableOrNoHard D Δ Γ Ω)
     (hend : BC.Env.EndLifetimes D Γ.toLftCtx Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (htv : TyVarCtx.WellFormed D Δ Γ.toLftCtx) :
     ∃ Ω', Reorg D Δ (Γ.freshBelowGhost γ) Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
@@ -494,7 +581,8 @@ theorem reorganization_endGhost_frameTransport
     exact hgf
   obtain ⟨Ω', hre, hsi, hto, hv, hft⟩ :=
     reorganization_endLifetimes_frameTransport_ofReorg (Γ := Γ.freshBelowGhost γ) hf
-      (Env.ReorgInvariant.ofFreezePtr hfresh hgf hinv hof hendable hend) hinv.closedCycles hgfk
+      (Env.ReorgInvariant.ofFreezePtr hfresh hgf hinv hof hendable hend htv
+        (fun b hb _ _ _ hr => (hvars b hb hr).mono hf)) hinv.closedCycles hgfk
       hvars
   rw [LftCtx.endLifetimes_freshBelowGhost hfresh.1] at hre hsi
   exact ⟨Ω', hre, hsi, hto, hv, hft⟩
@@ -515,7 +603,7 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ�
     (hvalid : BC.Env.AllValidLifetimes Γ Ω')
     (hv : ∀ q ∈ Ω''.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
     (hof : Env.OuterFramesFrozen Γ Ω'')
-    (hL1 : Env.EndableOrNoHard D Δ Γ Ω'') :
+    (hL1 : Env.EndableOrNoHard D Δ Γ Ω'') (htv : TyVarCtx.WellFormed D Δ Γ.toLftCtx) :
     ∃ Ω_fin, Reorg D Δ (Γ.freshBelowGhost γ) Ω'' Γ Ω_fin ∧ Env.SimInvariant D Δ Γ [] Ω_fin ∧
       (∃ η : Equiv.Perm SymbolId, (∀ s ∈ S, η s = ν' s) ∧ Ω_fin.toBCWithSymbols η = Ω') ∧
       FrameTransport Ω''.outFrames Ω_fin.outFrames ∧
@@ -538,7 +626,7 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ�
       (by simpa only [Env.toBCWithSymbols_id, Env.consAnonList_nil] using
         image_bindings_lcv hi.core.wellFormedAndLive id)
   obtain ⟨Ω_e, hre, hie, htoe, hve, hfe⟩ :=
-    reorganization_endGhost_frameTransport hf hfresh hgf hi hof hL1 hend hv
+    reorganization_endGhost_frameTransport hf hfresh hgf hi hof hL1 hend hv htv
   have hsubΓ : BC.EnvSubtype D Δ.toBC Γ Ω_e.toBC (Ω'.substSymbols η.symm) := by
     rw [htoe]
     refine envSubtype_endLifetimes hD (BC.EndCtx.refl _) ?_ ?_ hwiden₀ hend ?_
@@ -572,62 +660,19 @@ theorem EvalOp.promoteGhost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     EvalOp D Δ (Γ.freshBelowGhost γ) Ω op v Ω' :=
   h.grow (LftCtx.freshBelow_ghostGrow hfresh)
 
-/-- **Mixed retargeting of the current frame** (B18, WP4): the analogue of
-    `Env.exists_retargeted_subtype_withCurFrame` in which every binding of the current frame is
-    below its target only in the mixed typing `⊢_ghost` of `Γ` (function-pointer comparisons in
-    `kill(Γ, ghosts)`), in a context whose live lifetimes are all anchors (RC-11b,
-    `freeze_ptr`). -/
-theorem Env.exists_retargeted_subtypeGhost_withCurFrame {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LLBCA.LftCtx} {Ω : Env} {Ω_r' : BC.Env}
-    (hanch : Γ.live ⊆ Γ.anchors)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hsub : List.Forall₂ (fun p p' : String × BC.Value =>
-      p.1 = p'.1 ∧ SubtypeGhost D Δ Γ ∅ p.2 p'.2) Ω.toBC.bindings Ω_r'.bindings)
-    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
-    (hD : D.WellFormed) :
-    ∃ out : List (Binder × Value),
-      EnvSubtype D Δ Γ Ω (Ω.withCurFrame out) ∧
-      Env.SimInvariant D Δ Γ [] (Ω.withCurFrame out) ∧
-      (Ω.withCurFrame out).toBC = Ω_r' := by
-  -- the retargeting machinery consumes links read at `±Γ` (`BC.Subtype.retargetValue`); the
-  -- BC case lifts BC subtypings by P-mono, here the mixed typings must be lifted
-  have hlink : List.Forall₂ (fun p p' : String × BC.Value =>
-      p.1 = p'.1 ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p.2 p'.2) Ω.toBC.bindings Ω_r'.bindings := by
-    /- PN-TODO(B18-WP4): the lift of the mixed typings `⊢_ghost` (`∘`, function-pointer
-       comparisons in `kill(Γ, ghosts)`) to links read at `±Γ`, in a context whose live
-       lifetimes are all anchors (`hanch`, RC-11b). `∘` and `±` derivations differ only at:
-       (1) the function-pointer leaves: `SubtypeMixed-FnPtr` (BC in `kill(Γ, G)`) becomes
-       `-FnPtr-Pos` where the comparison holds in `Γ`, and otherwise `-FnPtr-Link` +
-       `-FnPtr-Neg-Kill`, which needs `pure_type` of the right-hand side and
-       `protected_{Γ,G}`: a live output occurrence live in `kill(Γ, G)` is anchored at itself
-       (`Safe-Anchor`, empty path, every live lifetime an anchor); an occurrence killed by `G`
-       (e.g. the ghost `γ` of a collapsed type argument) must instead be compared under
-       `-FnPtr-Pos` (agent A, `Tests/RC11bEntry.lean`, `rc11b_entry_safe`); a per-leaf choice,
-       as in `SubtypeMixed.of_bc_le_any` (`Ghost/MixedMonoPos.lean`);
-       (2) `SubtypeMixed-Adt`/`ForgettableMixed-Adt` at `ε ≠ ∘` (RC-15/RC-16): the guarded type
-       arguments are also compared (forgotten) by BC in `Γ`, not only in `kill(Γ, G)`.
-       The rest of the mixed retargeting is `Env.exists_retargeted_link_subtype_withCurFrame`
-       (Sim/Reorg/Subtype.lean). -/
-    sorry
-  obtain ⟨out, -, hs, hi, hb⟩ := Env.exists_retargeted_link_subtype_withCurFrame hinv hlink hall hD
-  exact ⟨out, hs, hi, hb⟩
-
-/-- The arguments of a pointer call, typed in `⊢_ghost` of the caller's context `Γ`, give the
-    mixed environment subtyping of the entry frame into the declared environment, read in
-    `freeze_ptr(Γ)` (same live lifetimes, constraints and ghosts as `Γ`). -/
-theorem declaredEnv_subtypeGhost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+/-- The arguments of a pointer call, typed at `±Γ₁` in the body context `Γ₁ = freeze_ptr(Γ₀)`,
+    give the links of the entry frame into the declared environment. -/
+theorem declaredEnv_subtypeGhostPol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} (Ω : Env)
     (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
-      HasTypeGhost D Δ Γ ∅ (values k) (τ.subst σ)) :
+      HasTypeGhostPol D Δ Γ (.pm Γ) ∅ (values k) (τ.subst σ)) :
     List.Forall₂ (fun p p' : String × BC.Value =>
-      p.1 = p'.1 ∧ SubtypeGhost D Δ Γ.freezePtr ∅ p.2 p'.2)
+      p.1 = p'.1 ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p.2 p'.2)
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω).toBC.bindings
       (declaredEnv f_d σ).bindings := by
-  have hle : BC.Ctx.LeExcept ∅ Γ.toLftCtx Γ.freezePtr.toLftCtx :=
-    ⟨fun _ hc => .assum hc, fun _ _ hl => .mem hl⟩
   have hi : List.Forall₂
       (fun p p' : String × BC.Value =>
-        p.1 = p'.1 ∧ SubtypeGhost D Δ Γ.freezePtr ∅ p.2 p'.2)
+        p.1 = p'.1 ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p.2 p'.2)
       (f_d.inputs.zipIdx.map (fun q => (q.1.1, (values q.2).toBC)))
       (f_d.inputs.map (fun p => (p.1, p.2.subst σ))) := by
     apply List.forall₂_iff_get.mpr
@@ -635,10 +680,7 @@ theorem declaredEnv_subtypeGhost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.Lf
     intro i hi hi'
     simp only [List.length_map, List.length_zipIdx] at hi
     simp only [List.get_eq_getElem, List.getElem_map, List.getElem_zipIdx, Nat.zero_add]
-    refine ⟨trivial, ?_⟩
-    exact SubtypeMixed.leExcept_subset (hargs i hi f_d.inputs[i].1 f_d.inputs[i].2
-      (List.getElem?_eq_getElem hi)) hle (Finset.Subset.refl _) (by simp) (by simp) (by simp)
-      (by simp)
+    exact ⟨trivial, hargs i hi f_d.inputs[i].1 f_d.inputs[i].2 (List.getElem?_eq_getElem hi)⟩
   rw [FunDecl.envCall_pushCallFrame_toBC, FunDecl.envCall_toBC, declaredEnv_eq]
   apply List.rel_append
   · apply List.rel_append
@@ -647,9 +689,12 @@ theorem declaredEnv_subtypeGhost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.Lf
   · exact .cons ⟨rfl, .refl rfl⟩ .nil
 
 /-- **The entry of `Eval-CallPtr-Body-*`** (B18, WP4): the analogue of `declared_entry_framed`
-    in which the arguments are typed in the mixed typing `⊢_ghost` of the caller's context `Γ`
-    (`Γ₀ = Γ.freshBelowGhost γ` in the pointer call) instead of BC, and the body context is
-    `freeze_ptr(Γ)` (RC-11b: every lifetime live in `Γ` is an anchor). -/
+    in which the arguments are typed at `±Γ₁` in the body context `Γ₁ = freeze_ptr(Γ)`
+    (`Γ = Γ.freshBelowGhost γ` in the pointer call; RC-11b: every lifetime live in `Γ` is an
+    anchor) instead of BC: these typings are the links of the retargeted entry frame
+    (`Env.exists_retargeted_link_subtype_withCurFrame`). They are not obtained from the typings
+    `⊢_ghost` checked by the rule, which do not determine them (reports/pD7-log.md, WP4), but
+    from the argument typing of the call (`callPtr_bc_reduction`). -/
 theorem callPtr_declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {Γ : LLBCA.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ.freezePtr []
@@ -657,7 +702,7 @@ theorem callPtr_declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
     (hvars : ∀ b ∈ ((FunDecl.envCall f_d σ values).pushCallFrame Ω).bindings,
       ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
-      HasTypeGhost D Δ Γ ∅ (values k) (τ.subst σ))
+      HasTypeGhostPol D Δ Γ.freezePtr (.pm Γ.freezePtr) ∅ (values k) (τ.subst σ))
     (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ.freezePtr) :
     ∃ Ω_c Ω_e : Env,
       EnvSubtype D Δ Γ.freezePtr ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
@@ -667,8 +712,8 @@ theorem callPtr_declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
       (∀ b ∈ Ω_e.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   have hD := hinv.core.wellFormedAndLive.declsWf
-  obtain ⟨bs, hs, hi, ht⟩ := Env.exists_retargeted_subtypeGhost_withCurFrame
-    (fun _ h => h) hinv (declaredEnv_subtypeGhost Ω hargs) (declaredEnv_allValid hlive) hD
+  obtain ⟨bs, -, hs, hi, ht⟩ := Env.exists_retargeted_link_subtype_withCurFrame
+    hinv (declaredEnv_subtypeGhostPol Ω hargs) (declaredEnv_allValid hlive) hD
   have hf : (((FunDecl.envCall f_d σ values).pushCallFrame Ω).withCurFrame bs).outFrames =
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω).outFrames :=
     congrArg (fun E : Env => Env.mk (E.elems.drop 1)) (Env.afterCurFrame_withCurFrame _ bs)
@@ -685,9 +730,9 @@ theorem callPtr_declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
     satisfying the simulation invariant read in the body context `freeze_ptr(Γ₀)` (RC-11b),
     whose BC image widens to the BC result `Ω'` in `kill(Γ₀, {γ}) = Γ`. The analogue of
     `call_frozen_induction_step`, with `freeze_ptr(Γ₀)` as the caller context of the callee
-    simulation; the open obligations are the mixed retargeting of the entry
-    (`Env.exists_retargeted_subtypeGhost_withCurFrame`, PN-TODO(B18-WP4)) and the endability of
-    the result (PN-TODO(B18-S4)). -/
+    simulation; the entry frame is retargeted along the argument typings at `±Γ₁`
+    (`callPtr_declared_entry_framed`), whose P-kill gives the typings `⊢_ghost` of `Γ₀` checked
+    by the rule; the open obligation is the endability of the result (PN-TODO(B18-S4)). -/
 theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {n' : Nat}
     (hD : D.WellFormed)
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
@@ -737,7 +782,8 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
         BC.LftLe (Γ.freshBelowGhost γ) (some (σ.applyLft c.shorter))
           (some (σ.applyLft c.longer))) ∧
       (∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
-        HasTypeGhost D Δ (Γ.freshBelowGhost γ) ∅ (values k) (τ.subst σ)) ∧
+        HasTypeGhostPol D Δ (Γ.freshBelowGhost γ).freezePtr
+          (.pm (Γ.freshBelowGhost γ).freezePtr) ∅ (values k) (τ.subst σ)) ∧
       BC.Subtype D Δ.toBC Γ ∅ (f_d.output.subst σ) τ_out)
     (hτi : ∀ τ ∈ τs_v, let τ_i := Value.collapse Γ.toLftCtx γ τ
       BC.Value.WellFormed D Δ.toBC τ_i ∧ τ_i.symbols = ∅ ∧
@@ -853,10 +899,22 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
     simpa only [hleninputs] using hvarsm
   have hentry := (callee_entry_core (f_d := f_d) (σ := σ) hinvG.core hinvG.closedCycles
     hinvG.borrowDepAcyclic hdeclared).toFreezePtr
+  have hinputTypesPol : ∀ k < ops.length, ∀ x τ,
+      f_d.inputs[k]? = some (x, τ) →
+        HasTypeGhostPol D Δ (Γ.freshBelowGhost γ).freezePtr
+          (.pm (Γ.freshBelowGhost γ).freezePtr) ∅ (values k) (τ.subst σ) :=
+    fun k hk => hargsσ k (hmops ▸ hk)
+  -- the typings `⊢_ghost` of `Γ₀` checked by the rule: P-kill, and `freeze_ptr(Γ₀)` has the
+  -- live lifetimes, the constraints and the ghosts of `Γ₀`
   have hinputTypesGhost : ∀ k < ops.length, ∀ x τ,
       f_d.inputs[k]? = some (x, τ) →
-        HasTypeGhost D Δ (Γ.freshBelowGhost γ) ∅ (values k) (τ.subst σ) :=
-    fun k hk => hargsσ k (hmops ▸ hk)
+        HasTypeGhost D Δ (Γ.freshBelowGhost γ) ∅ (values k) (τ.subst σ) := by
+    intro k hk x τ hget
+    have hle : BC.Ctx.LeExcept ∅ (Γ.freshBelowGhost γ).freezePtr.toLftCtx
+        (Γ.freshBelowGhost γ).toLftCtx :=
+      ⟨fun _ hc => .assum hc, fun _ _ hl => .mem hl⟩
+    exact SubtypeMixed.leExcept_subset (hinputTypesPol k hk x τ hget).pkill hle
+      (Finset.Subset.refl _) (by simp) (by simp) (by simp) (by simp)
   have hsignatureLive : ∀ τ ∈ f_d.inputs.map Prod.snd,
       (τ.subst σ).AllValidLifetimes (Γ.freshBelowGhost γ).freezePtr := by
     intro τ hτ
@@ -864,7 +922,7 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
       (fun τ hτ => (hwargsRaw τ hτ).closed) (List.mem_append_left _ hτ)
   obtain ⟨Ω_c, Ω_e, hentrySubtype, hentryFrame, hi_e, hb_e, hf_e, hv_e⟩ :=
     callPtr_declared_entry_framed hentry (callee_entry_held_var_frozen hentryVars)
-      (fun k hk => hinputTypesGhost k (by omega)) hsignatureLive
+      (fun k hk => hinputTypesPol k (by omega)) hsignatureLive
   -- the callee body, as for `Eval-Call`
   have hentryImage : Ω_e.toBC = substEnv σ f_d.env :=
     hb_e.trans (declaredEnv_eq_substEnv f_d σ)
@@ -1074,7 +1132,7 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
             hmove_out_rt hi_r hbottoms_raw hget_out himage_r
         have hover_frame : ∀ bv ∈ Ω_w.curFrame.bindings, Overwritable Ω_w bv.2 :=
           hi_w.curFrame_overwritable_of_move hlook_w hmove_out_rt.moveable_of_move
-            (by rw [← hΩ_r]; exact hd_r)
+            (by rw [← hΩ_r]; exact fun p hp => (hd_r p hp).pkill)
         have hle_b : Γ_b.Le (Γ.freshBelowGhost γ).freezePtr.freeze := by
           refine ⟨?_, hghosts_b.1.trans (Finset.inter_eq_left.mpr hghosts), hghosts_b.2⟩
           rw [hcontext_b]
@@ -1150,20 +1208,37 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
             (LftCtx.freshBelowGhost_below hfresh.1) hdecl rfl hleninputs hlenτ
             hσlftP hσtyP hchainP hinputTypesGhost hwargsP hconsσ hfreshP rfl
             hentrySubtype hentryFrame hbodyExec
-            hle_bP hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt hd_r rfl
+            hle_bP hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt (fun p hp => (hd_r p hp).pkill) rfl
             hplace_destG hcompat_dest hforget_destG hover_dest hwrite_dest rfl hpost rfl
         · rw [hframes_final]
           simpa only [hframem, hframes₁] using hreturn_frame
-        · /- PN-TODO(B18-S4): the endability of the result before `γ` is ended. The caller's
-             named bindings keep their erased validity at `Γ` (`OutcomeCallerFrame.of_return_mem`
-             with `CallerTransport` along the operand chain), so they have no hard head at `γ`;
-             the written output has the instantiated output type, whose lifetimes may include
-             the ghost `γ` (the collapse of the type arguments, the instance `lγ`), and it is only
-             below the visible output in `kill(Γ₀, {γ}) = Γ` (the former
-             `Value.noHard_of_callable_bound`, stated for a BC subtyping in `Γ.freshBelow γ`, was
-             removed as inapplicable). The output parts at `γ` must be shown endable
-             (`Value.Endable` at `Γ`), the others free of hard heads. -/
-          sorry
+        · -- the caller's named bindings keep their erased validity at `Γ`; the destination root
+          -- receives the output
+          have hargsCaller : CallerTransport Ω (Ωa ops.length) := by
+            refine CallerTransport.trans (EvalOp.callerTransport heop) ?_
+            rw [← ha0]
+            exact CallerTransport.of_chain (fun k hk =>
+              EvalOp.callerTransport (hachain k hk ops[k] (List.getElem?_eq_getElem hk)))
+          have hcallerValid : ∀ {x : String} {u : Value},
+              (.named x, u) ∈ Ω.curFrame.bindings → u.AllValidLifetimes Γ := by
+            intro x u hmem
+            have h := hi.core.wellFormedAndLive.allLive _
+              (Env.mem_bindings_of_mem_curFrame hmem)
+            simpa only [Env.consAnonList_nil] using h
+          have hnoHard : v_out.NoHardPendingIn Γ := by
+            /- PN-TODO(B18-S4): the written output has no hard head pending in
+               `kill(Γ₀, {γ}) = Γ`. It is valid in `freeze_ptr(Γ₀)`, whose only live lifetime
+               dead in `Γ` is `γ`; its BC view `f_d.output.subst σ` is below the visible output
+               `τ'_out`, callable (all lifetimes live) in `Γ`. A visible borrow of hard lifetime
+               `γ` has a view `α ≤ γ` (in `freeze_ptr(Γ₀)`), dead in `Γ`, below which the live
+               visible lifetime would be dead. Open: the inversion of the BC subtyping towards a
+               callable target (`Subtype → SubtypeDTF` completeness was removed), and the
+               folded-ADT fields, typed only in `freeze_ptr(Γ₀)`; with a declared field type
+               containing a loan (allowed by `WfVariance`), a loan at `γ` nested in a boxed field
+               is consistent with every available fact (see reports/pD9-log.md). -/
+            sorry
+          exact @Env.EndableOrNoHard.of_return D Δ Γ.toLftCtx Ω _ Ω_r Ω_dest _ v_out v_dest
+            hcallerValid hargsCaller hframe_r hwrite_dest hnoHard
 
 /-- **BC→LLBCα simulation of `Eval-CallPtr`** (B18, WP6): the pre-call reorganization
     `Reorg-FreshGhost` + `Reorg-AddConstraint` to `Γ₀ = Γ.freshBelowGhost γ` (WP1), the
@@ -1292,7 +1367,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
           · obtain ⟨Ω_fin, hpost, hifin, ⟨η, hηagree, himgfin⟩, hframefin, hvarsfin⟩ :=
               callPtr_return protectedSymbols hinj' hfresh hi.ghostsFrozen hf hiG₆ hwiden hvalΩ'
                 hvars₆ (Env.OuterFramesFrozen.of_outFrames_transport hframe₆ hi.core.outerFrozen)
-                hL1
+                hL1 hi.core.wellFormedAndLive.tyVarsWf
             have hmemOut : BC.Outcome.state .unit Γ (Ω_fin.toBCWithSymbols η) ∈ Out := by
               rw [hOut, himgfin]
               exact Set.mem_insert_of_mem _ (Set.mem_singleton _)

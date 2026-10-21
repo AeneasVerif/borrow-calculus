@@ -15,8 +15,8 @@ def BindingRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (Ω : 
      loans at `∅` (`Sim/Reorg/EndLifetimes/Cleanup/DropHidden.lean`) reaches every
      binding, anonymous ones included. -/
   (source.1 = .anon →
-    Forgettable D Δ Γ ∅ false source.2 →
-    Forgettable D Δ Γ ∅ false target.2) ∧
+    ForgettablePol D Δ Γ (.pm Γ) ∅ false source.2 →
+    ForgettablePol D Δ Γ (.pm Γ) ∅ false target.2) ∧
   Subtype D Δ Γ ∅ Ω.loanSet source.2 target.2 ∧
   Value.AllValidLifetimes Γ target.2 ∧
   Value.WellFormed D Δ Γ ∅ target.2 ∧

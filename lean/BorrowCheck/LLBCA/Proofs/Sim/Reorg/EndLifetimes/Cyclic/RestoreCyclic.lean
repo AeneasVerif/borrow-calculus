@@ -3,7 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.DissolvePath
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.GiveBackLink
+public import BorrowCheck.LLBCA.WellFormed
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedPolarity
 
 @[expose] public section
 

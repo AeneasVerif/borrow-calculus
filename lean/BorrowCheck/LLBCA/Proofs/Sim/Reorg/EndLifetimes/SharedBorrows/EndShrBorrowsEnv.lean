@@ -1266,12 +1266,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     have hresult :=
       Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead hsourceWf hsv
     have hrv := Value.AllValidLifetimes.endHardShrBorrows (Ξ := Γ.killSet Alpha) hsv
-    exact transportForgettableBackward hinv.wellFormed.declsWf
-      hresult.wellFormed hrv rfl
-      ((SubtypeMixed.of_bc hresult.subtypeBack).forgettable_leftRec hinv.wellFormed.declsWf
-        hresult.wellFormed.toBC
-        hresult.wellFormed.toBC_closed
-        (hsourceDrop.toBC hsourceWf))
+    exact ForgettablePol.of_bcSubtype (Or.inr rfl) hinv.wellFormed.declsWf hresult.wellFormed hrv hresult.subtypeBack (hsourceDrop.toBC hsourceWf)
   have hshared :=
     Env.SharedTransform.endHardShrBorrows
       hdead hinv.wellFormed hinv.allValid

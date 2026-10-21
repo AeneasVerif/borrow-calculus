@@ -43,10 +43,10 @@ structure Env.GiveBackLocalPreserves
     Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω
 
 /-- Inversion of `ForgettableMixed-MutableLoan`. -/
-private theorem ForgettableMixed.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem ForgettableMixed.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx} {ε : Polarity}
     {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G .circ Α inside (.mutLoan β τ)) :
-    ForgettableMixed D Δ Γ G .circ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
+    (h : ForgettableMixed D Δ Γ G ε Α inside (.mutLoan β τ)) :
+    ForgettableMixed D Δ Γ G ε Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
   cases h with
   | mutLoan htarget hinner hallow =>
       injection htarget with hβ hτ
@@ -57,11 +57,11 @@ private theorem ForgettableMixed.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | _ => simp only [reduceCtorEq] at *
 
 /-- Inversion of `Forgettable-MutableLoan` at a concrete mutable loan. -/
-private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx} {ε : Polarity}
     {Α : BC.LftSet} {inside vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (h : Forgettable D Δ Γ Α inside (.mutLoan vis ℓ α₀ α τ_f τs)) :
-    ForgettableGhost D Δ Γ Α inside
+    (h : ForgettablePol D Δ Γ ε Α inside (.mutLoan vis ℓ α₀ α τ_f τs)) :
+    ForgettableGhostPol D Δ Γ ε Α inside
       (.mutLoan (some α) (latestFuture τ_f τs)) := by
   cases h with
   | ifThenElse hv => cases hv
@@ -295,29 +295,30 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     | false => exact hnewVal
   have hvalid₁ : Env.AllValidLifetimes Γ Ω₁ :=
     EnvWrite.allValid hinv.allValid hborrow hdeadVal hwrite_b
-  have hloanForget : ∀ {Α' : BC.LftSet} {inside : Bool},
+  have hloanForget : ∀ {ε : Polarity} {Α' : BC.LftSet} {inside : Bool},
+      (ε = .circ ∨ ε = .pm (Γ.killSet Alpha)) →
       ForgetSide Γ Alpha (Ω₁.alphaAt (Γ.killSet Alpha) π_l) Α' inside
         (.mutLoan vis ℓ α₀ α_l τ_f τs) →
-      Forgettable D Δ (Γ.killSet Alpha) Α' inside
+      ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside
         (.mutLoan vis ℓ α₀ α_l τ_f τs) →
-      Forgettable D Δ (Γ.killSet Alpha) Α' inside
+      ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside
         (if vis then Value.fakeMutLoan α'_l restored else restored) := by
-    intro Α' inside hside hf
+    intro ε Α' inside hε hside hf
     obtain ⟨hbcInner, hallow⟩ :=
       ForgettableMixed.mutLoan_inv (β := some α_l) (Forgettable.mutLoan_inv hf)
     have hrestoredForget :
-        Forgettable D Δ (Γ.killSet Alpha) Α' inside restored := by
+        ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside restored := by
       rcases hside with hins | hfrozen | hretarget
       · subst hins
         have h₀ :
-            Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) true restored :=
-          transportForgettableBackward hinv.wellFormed.declsWf hrestoredWf hrestoredVal
+            ForgettablePol D Δ (Γ.killSet Alpha) ε (Ω.alphaAt (Γ.killSet Alpha) π_l) true restored :=
+          transportForgettableBackwardPol hε hinv.wellFormed.declsWf hrestoredWf hrestoredVal
             htoRestored hbcInner.change_alpha_inside
         exact h₀.change_alpha (fun _ _ => Or.inl rfl)
       · simp only [Value.Frozen] at hfrozen
         exact (hα₀.not_live ((Γ.killSet Alpha).frozenLive hfrozen.1)).elim
       · rw [halpha] at hretarget
-        exact transportForgettableBackward hinv.wellFormed.declsWf
+        exact transportForgettableBackwardPol hε hinv.wellFormed.declsWf
           (hrestoredWf.change_alpha
             (fun β hβ => hretarget β hβ)) hrestoredVal
           htoRestored hbcInner

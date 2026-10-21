@@ -96,27 +96,6 @@ theorem SubstHdrMPol.varForget {Δ : LLBCA.TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
       exact hdr.forget i hi (Variance.le_trans hp hle) hΓ (he ▸ h)
   | _ => simp only [reduceCtorEq] at *
 
-private theorem WfDeclTy.resBorrow_componentPol {p : Variance} {T_d : TypeDecl}
-    {α β : Option LftVar} {gp gf : Value}
-    (h : WfDeclTy D false p T_d (.resBorrow α gp β gf)) :
-    WfDeclTy D false p T_d (.mutBorrow β gf gp) := by
-  obtain ⟨hv, hw, hne, hsc⟩ := h
-  rw [Value.WellFormed.resBorrow_iff] at hw
-  simp only [Value.noEmptyLifetime] at hne
-  obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2.2.2.1
-  obtain ⟨b, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2.2.2.2
-  rw [← LftVar.monadLift_eq_ofOpt a, ← LftVar.monadLift_eq_ofOpt b] at hv
-  cases hv with
-  | resBorrow he hα hβ hp hf =>
-      injection he with ha hp' hb hf'
-      rw [LftVar.monadLift_inj] at ha hb
-      subst ha hb hp' hf'
-      exact ⟨by rw [← LftVar.monadLift_eq_ofOpt]; exact .mutBorrow rfl hβ hf hp,
-        Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2.1, hw.2.1, hw.2.2.2.2⟩,
-        by simp only [Value.noEmptyLifetime]; exact ⟨hne.2.1, hne.2.2.2, hne.2.2.1⟩,
-        fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩
-  | _ => simp only [reduceCtorEq] at *
-
 /-- BC's subtyping at a variance not below `covariant`, read covariantly. -/
 private theorem SubtypeV.toCov {Δ : TyVarCtx} {Γ : LftCtx} {q : Variance} {a b : Value}
     (hq : Variance.covariant ≤ q) (h : SubtypeV D Δ Γ q a b) : Subtype D Δ Γ ∅ a b := by
@@ -355,9 +334,9 @@ theorem ForgettableMixed.substDeclTransPol (hD : D.WellFormed) {Δ : LLBCA.TyVar
           obtain ⟨i, hi, rfl, hq, hgc⟩ := hf.mutBorrow_inv
           have hgp := hf.mutBorrow_inv_promise
           have tc := hdr.transport hε.2 hnd hkill hgc
-            (fun a h => hg a (.mutBorrowCurrent rfl h.flag_true))
+            (fun a h => hg a h.mutBorrow_of_current)
           have tp := hdr.transport hε.2 hnd hkill hgp
-            (fun a h => hg a (.mutBorrowPromise rfl h.flag_true))
+            (fun a h => hg a h.mutBorrow_of_promise)
           simp only [Value.substDecl, TypeDecl.substLftVar_bind, Option.bind_some] at he ⊢
           injection he with hβ hep hec
           rw [LftVar.monadLift_inj] at hβ
@@ -368,7 +347,7 @@ theorem ForgettableMixed.substDeclTransPol (hD : D.WellFormed) {Δ : LLBCA.TyVar
             ((SubtypeMixed.transRule (tc.of_le hp).out_cov
               (SubtypeMixed.transRule hsub
                 (tp.of_le (Variance.reverse_le_reverse hp)).out_contra)).monoM hle)
-            (ihfc rfl rfl hΓ hp hgc (fun a h => hg a (.mutBorrowCurrent rfl h.flag_true)) rfl)
+            (ihfc rfl rfl hΓ hp hgc (fun a h => hg a h.mutBorrow_of_current) rfl)
       | var a => exact hdr.varForget hΓ hp hf (.mutBorrow hv hsub hfc) he
       | _ => subst hv; simp [Value.substDecl] at he
   case fResBorrow =>
@@ -388,8 +367,7 @@ theorem ForgettableMixed.substDeclTransPol (hD : D.WellFormed) {Δ : LLBCA.TyVar
           subst_vars
           apply ForgettableMixed.resBorrow rfl
           simpa only [Value.substDecl, TypeDecl.substLftVar_bind, Option.bind_some] using
-            ih rfl rfl hΓ hp hmb (fun a h => hg a (h.mutBorrow_inv.elim
-              (fun h => .resBorrowFuture rfl h) (fun h => .resBorrowPromise rfl h)))
+            ih rfl rfl hΓ hp hmb (fun a h => hg a h.resBorrow_of_mutBorrow)
               (by simp only [Value.substDecl, TypeDecl.substLftVar_bind])
       | var a => exact hdr.varForget hΓ hp hf (.resBorrow hv hcurrent) he
       | _ => subst hv; simp [Value.substDecl] at he
@@ -410,8 +388,7 @@ theorem ForgettableMixed.substDeclTransPol (hD : D.WellFormed) {Δ : LLBCA.TyVar
           subst_vars
           refine .resLoan rfl ?_ ?_
           · simpa only [Value.substDecl, TypeDecl.substLftVar_bind, Option.bind_some] using
-              ihc rfl rfl hΓ hp hmb (fun a h => hg a (h.mutBorrow_inv.elim
-                (fun h => .resLoanPromise rfl h) (fun h => .resLoanCurrent rfl h)))
+              ihc rfl rfl hΓ hp hmb (fun a h => hg a h.resLoan_of_mutBorrow)
                 (by simp only [Value.substDecl, TypeDecl.substLftVar_bind])
           · simpa only [Value.substDecl, TypeDecl.substLftVar_bind, Option.bind_some] using
               ihf rfl rfl hΓ hp hml (fun a h => hg a (.resLoanFuture rfl h.mutLoan_inv))

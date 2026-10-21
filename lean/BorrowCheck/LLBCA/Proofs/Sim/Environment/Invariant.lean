@@ -247,7 +247,7 @@ private theorem Env.virtualBottomForgettable_of_bindingsWf {D : BC.DeclCtx} {Δ 
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf (b, _) hmem
       obtain ⟨Α, hbot⟩ := hroot.read hr
-      exact ⟨Α, hbot.1⟩
+      exact ⟨Α, hbot.1.pkill⟩
 
 private theorem Env.WellFormed.virtualBottomForgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (h : Env.WellFormed D Δ Γ Ω)
@@ -260,7 +260,7 @@ private theorem Env.WellFormed.virtualBottomForgettable {D : BC.DeclCtx} {Δ : T
     a separate prefix and are intentionally excluded from this predicate. -/
 def Env.AnonDroppable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {b : Binder} {v : Value}, (b, v) ∈ Ω.bindings → b = .anon →
-    Forgettable D Δ Γ ∅ false v
+    ForgettablePol D Δ Γ (.pm Γ) ∅ false v
 
 private theorem Value.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {v : Value} (hwf : v.WellFormed D Δ Γ Α) :
@@ -800,7 +800,7 @@ theorem Env.WellFormed.crlCurrentForgettable
     {π : Path} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
     (hread : EnvRead Ω π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s v_c)) :
-    Forgettable D Δ Γ ∅ true v_c := by
+    ForgettablePol D Δ Γ (.pm Γ) ∅ true v_c := by
   obtain ⟨Α, hw⟩ := hwf.readValue hread
   exact hw.2.2.2.2.1
 

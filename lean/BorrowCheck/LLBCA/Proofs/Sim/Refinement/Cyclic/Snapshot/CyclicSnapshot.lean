@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsOrdinary
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnapshotRealize
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnapshotLink
 public import BorrowCheck.LLBCA.Proofs.Typing.BorrowCurrent
 public import BorrowCheck.BC.Proofs.SnapErase
 
@@ -21,6 +22,19 @@ theorem latestFuture_replicate_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.L
     {b τ_f r : BC.Value} {τs : List BC.Value}
     (h₀ : SubtypeGhost D Δ Γ ∅ b τ_f) (h₁ : SubtypeGhost D Δ Γ ∅ r (latestFuture τ_f τs)) :
     SubtypeGhost D Δ Γ ∅ (latestFuture b (List.replicate τs.length r))
+      (latestFuture τ_f τs) := by
+  cases τs with
+  | nil => simpa only [List.length_nil, List.replicate_zero, latestFuture] using h₀
+  | cons τ τs =>
+      simpa only [List.length_cons, List.replicate_succ, latestFuture,
+        latestFuture_repeat_eq] using h₁
+
+/-- `latestFuture_replicate_le` as a link (`±Γ`). -/
+theorem latestFuture_replicate_lePm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {b τ_f r : BC.Value} {τs : List BC.Value}
+    (h₀ : SubtypeGhostPol D Δ Γ (.pm Γ) ∅ b τ_f)
+    (h₁ : SubtypeGhostPol D Δ Γ (.pm Γ) ∅ r (latestFuture τ_f τs)) :
+    SubtypeGhostPol D Δ Γ (.pm Γ) ∅ (latestFuture b (List.replicate τs.length r))
       (latestFuture τ_f τs) := by
   cases τs with
   | nil => simpa only [List.length_nil, List.replicate_zero, latestFuture] using h₀
@@ -199,6 +213,33 @@ structure Value.SnapshotBounds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftC
     s.toBC.LCv [] → φ.LCv [] →
     SubtypeGhost D Δ Γ ∅ (bases.realize A T n αs τs k s).toBC φ ∧
       (bases.realize A T n αs τs k s).WellFormed D Δ Γ A true
+  /-- The base of a cyclic mutable loan lies below its future type by a link (`±Γ`): the payload
+      typing of its partner borrow (`Env.WellFormed.cmlToCmb`). -/
+  cmlPm : ∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+    {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
+    Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) → SubtypeGhostPol D Δ Γ (.pm Γ) ∅ (bases ℓ) τ_f
+  /-- The `±Γ` residuals of the rollback views, of the erasure oracle and of the realization
+      oracle (`CyclicRepr.LinkBases` of the pass). -/
+  cmlViewPm : ∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+    {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
+    Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+    SubtypeGhostPol D Δ Γ (.pm Γ) ∅ (bases.lview ℓ) (latestFuture τ_f τs)
+  rbPm : ∀ {P : PathElems} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Value}
+    {ts : List BC.Value} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Value},
+    Read v P (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) →
+    SubtypeGhostPol D Δ Γ (.pm Γ) ∅ (bases.bview ℓ) (latestFuture p ts)
+  crbPm : ∀ {P : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
+    {β : Option Lifetime} {f₀ f p : BC.Value} {ts : List BC.Value},
+    Read v P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
+    SubtypeGhostPol D Δ Γ (.pm Γ) ∅ (bases.bview ℓ) (latestFuture p ts)
+  eraseLePm : ∀ F x y, SubtypeMixed D Δ Γ Γ.ghosts (.pm Γ) F x y →
+    x.WellFormedL D Δ.toBC → x.Closed →
+    SubtypeGhostPol D Δ Γ (.pm Γ) ∅ (bases.erase F x y) y
+  realizeLePm : ∀ {A : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {n : Nat}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {k : Nat} {s : Value}
+    {φ : BC.Value}, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
+    s.WellFormed D Δ Γ A true → s.Exposed → SubtypeMixed D Δ Γ Γ.ghosts (.pm Γ) A s.toBC φ →
+    SubtypeGhostPol D Δ Γ (.pm Γ) ∅ (bases.realize A T n αs τs k s).toBC φ
 
 instance : CoeFun (Value.SnapshotBounds D Δ Γ Α bases v)
     (fun _ => ∀ P vis ℓ Α_c α τ_f τs, Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
@@ -228,6 +269,12 @@ theorem Value.SnapshotBounds.subread
   eraseLe := h.eraseLe
   decls := h.decls
   realizeLe := h.realizeLe
+  cmlPm hc := h.cmlPm (hr.append hc)
+  cmlViewPm hc := h.cmlViewPm (hr.append hc)
+  rbPm hc := h.rbPm (hr.append hc)
+  crbPm hc := h.crbPm (hr.append hc)
+  eraseLePm := h.eraseLePm
+  realizeLePm := h.realizeLePm
 
 theorem Value.alphaAt_fieldTuple {Γ : BC.LftCtx} {Α : BC.LftSet} {vs : List Value}
     {i : Nat} (hi : i < vs.length) :

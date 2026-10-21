@@ -931,6 +931,22 @@ theorem subMixed_endPm {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
     (LLBCA.Polarity.endProt_fix hD Δ.toBC Γ₀) h (ε' := .pm Γ₀) ⟨rfl, rfl⟩ hw₀ hw₁ hc₀ hc₁
     hctx hleaf ⟨hΞ, hG⟩ e₀ e₁
 
+/-- **`⊢_G^inside ≤ ⊥` at `±Γ₀` under the ending of `Reorg-EndLifetimes`** (as `subMixed_endPm`;
+    RC-16a: the forgettability premises of the invariant). -/
+theorem forgetMixed_endPm {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
+    {Γ Γ' Γ₀ : LLBCA.LftCtx} {G G' : Finset Lifetime} {Ξ : LftCtx} {Α : LftSet}
+    {inside : Bool} {v σ : Value}
+    (h : LLBCA.ForgettableMixed D Δ Γ G (.pm Γ₀) Α inside v)
+    (hw : v.WellFormedL D Δ.toBC) (hc : v.ClosedIn [])
+    (hctx : EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
+    (hleaf : EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
+    (hΞ : Γ₀.live ⊆ Ξ.live) (hG : G' ⊆ G)
+    (e : v.EndLifetimes D Ξ σ) :
+    LLBCA.ForgettableMixed D Δ Γ' G' (.pm Γ₀) (Α.image (LftCtx.endLft Ξ)) inside σ :=
+  forgetMixed_endTransportPol hD (LLBCA.Polarity.endLft_fix Γ₀) (LLBCA.Polarity.endQ_fix Γ₀)
+    (LLBCA.Polarity.endProt_fix hD Δ.toBC Γ₀) h (ε' := .pm Γ₀) ⟨rfl, rfl⟩ hw hc
+    hctx hleaf ⟨hΞ, hG⟩ e
+
 end BorrowCheck.BC.MixedEndAux
 
 end

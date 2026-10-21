@@ -176,7 +176,7 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : Subtype D Δ Γ Α Λ v v') : v.mutBorrowViews = v'.mutBorrowViews := by
   apply Subtype.rec (t := h)
     (motive_1 := fun _ _ _ v v' _ => v.mutBorrowViews = v'.mutBorrowViews)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case refl =>
     intro Γ Α Λ v v' he
     subst v'

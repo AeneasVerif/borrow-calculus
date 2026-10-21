@@ -634,7 +634,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_1 := fun Γ Α Λ v v' _ =>
       v.MemoryWf D Δ → ∀ {w : LLBC.Value}, ToLLBC D Δ v w →
         v.WeakWellFormed D Δ → SubtypeResult D Δ Λ v' w)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case refl =>
     intro Γ Α Λ v v' he hm w hr hweak
     subst v'

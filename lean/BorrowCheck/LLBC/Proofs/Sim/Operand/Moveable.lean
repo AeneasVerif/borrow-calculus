@@ -400,7 +400,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.Lft
       | none => simp only [moveShape]
       | some v =>
           simp only [moveShape]
-          exact forgotten_shape hD hw.2.2.1 hal hw.1
+          exact forgotten_shape hD hw.2.2.1 hal hw.1.pkill
 termination_by sizeOf v
 
 private theorem safe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
@@ -462,7 +462,7 @@ private theorem safe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
       | none => simp only [wrapperSafe]
       | some v =>
           simp only [wrapperSafe]
-          exact forgotten_shape hD hw.2.2.1 hal hw.1
+          exact forgotten_shape hD hw.2.2.1 hal hw.1.pkill
 termination_by sizeOf v
 
 private theorem safe_of_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

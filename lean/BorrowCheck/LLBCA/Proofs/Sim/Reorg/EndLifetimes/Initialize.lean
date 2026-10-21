@@ -240,7 +240,7 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
       hwf.toWellFormed.mono_allowDead,
     Env.AnonDroppable.mono (Γ' := Γ.killSet Alpha)
       (BC.Ctx.Le.killSet_self Γ.toLftCtx Alpha) (LftCtx.killGhosts_le_killSet Γ Alpha)
-      hinv.core.anonDroppable,
+      (TransSub.killSet Γ Alpha hgroup) hinv.core.anonDroppable,
     hsame,
     hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed,
     hinv.borrowDepAcyclic⟩

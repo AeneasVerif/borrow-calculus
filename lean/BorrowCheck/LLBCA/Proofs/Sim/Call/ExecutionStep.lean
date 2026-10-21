@@ -776,7 +776,7 @@ theorem call_frozen_induction_step
                     hmove_out_rt hi_r hbottoms_raw hget_out himage_r
                 have hover_frame : ∀ bv ∈ Ω_w.curFrame.bindings, Overwritable Ω_w bv.2 :=
                   hi_w.curFrame_overwritable_of_move hlook_w hmove_out_rt.moveable_of_move
-                    (by rw [← hΩ_r]; exact hd_r)
+                    (by rw [← hΩ_r]; exact fun p hp => (hd_r p hp).pkill)
                 have hle_b : Γ_b.Le Γ.freeze := by
                   /- The body keeps the caller's ghosts (`SourceResult`, WP7 F1). -/
                   refine ⟨?_, hghosts_b.1.trans (Finset.inter_eq_left.mpr hghosts), hghosts_b.2⟩
@@ -825,7 +825,7 @@ theorem call_frozen_induction_step
                     (Ω_c := Ω_c) (Ω_e := Ω_e)
                     rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs hσlft hσty hlstart hchain
                     hinputTypesGhost hfresh rfl hentrySubtype hentryFrame hbodyExec
-                    hle_b hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt hd_r rfl
+                    hle_b hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt (fun p hp => (hd_r p hp).pkill) rfl
                     hplace_dest hcompat_dest hforget_dest hover_dest hwrite_dest rfl rfl,
                   ⟨hi_final, ν, hinj, hmember⟩,
                   ⟨ν, hinj, fun _ _ => rfl, hmember⟩, ⟨?_, hv_final⟩, ?_, rfl, rfl⟩

@@ -8,10 +8,10 @@ namespace BorrowCheck.LLBCA
 
 /-- Mixed inversion of `ForgettableMixed-MutableLoan`. -/
 private theorem mixedForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool}
+    {Γ : LftCtx} {G : Finset Lifetime} {ε : Polarity} {Α : BC.LftSet} {inside : Bool}
     {β : Option BC.LftVar} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G .circ Α inside (.mutLoan β τ)) :
-    ForgettableMixed D Δ Γ G .circ Α inside τ := by
+    (h : ForgettableMixed D Δ Γ G ε Α inside (.mutLoan β τ)) :
+    ForgettableMixed D Δ Γ G ε Α inside τ := by
   cases h with
   | mutLoan hv hinner => injection hv with _ hτ; subst hτ; exact hinner
   | _ => simp only [reduceCtorEq] at *
@@ -20,31 +20,31 @@ private theorem mixedForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
     forgettability of the BC image. A hidden mutable view exposes the forgettable future payload.
     The WF ambient index is independent
     of the forgettability index, as visible shared-loan descent requires. -/
-theorem Forgettable.toBC {Δ : TyVarCtx}
-    {Γ : LLBCA.LftCtx} {Α Αwf : BC.LftSet}
+theorem ForgettablePol.toBC {Δ : TyVarCtx}
+    {Γ : LLBCA.LftCtx} {ε : Polarity} {Α Αwf : BC.LftSet}
     {inside allowDead : Bool} {v : Value}
-    (hforget : Forgettable D Δ Γ Α inside v)
+    (hforget : ForgettablePol D Δ Γ ε Α inside v)
     (hwf : v.WellFormed D Δ Γ Αwf allowDead) :
-    ForgettableGhost D Δ Γ Α inside v.toBC := by
+    ForgettableGhostPol D Δ Γ ε Α inside v.toBC := by
   revert Αwf allowDead
-  apply Forgettable.rec (t := hforget)
+  apply ForgettablePol.rec (t := hforget)
     (motive_1 := fun _ _ _ _ _ _ => True)
-    (motive_2 := fun Γ Α inside v _ =>
+    (motive_2 := fun Γ ε Α inside v _ =>
       ∀ (Αwf : BC.LftSet) (allowDead : Bool), v.WellFormed D Δ Γ Αwf allowDead →
-        ForgettableGhost D Δ Γ Α inside v.toBC)
+        ForgettableGhostPol D Δ Γ ε Α inside v.toBC)
   case literalValue => intros; trivial
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
   case ifThenElse => intros; trivial
   case fnPtr => intros; trivial
   case fnPtr =>
-      intro Γ Α inside v f τs τ_fn τ_fn_0 hv Αwf allowDead hwf
+      intro Γ ε Α inside v f τs τ_fn τ_fn_0 hv Αwf allowDead hwf
       subst hv
       obtain ⟨n, C, τs', τ', hτ⟩ := hwf.fnPtr_shape
       simp only [Value.toBC]
       exact .fnPtr hτ
   case ifThenElse =>
-      intro Γ Α inside source v s b τ_i_0 τ he hf hτ ih Αwf allowDead hwf
+      intro Γ ε Α inside source v s b τ_i_0 τ he hf hτ ih Αwf allowDead hwf
       subst source
       have hv := ih Αwf allowDead hwf.1
       cases b with
@@ -89,7 +89,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case activatedResLoanRight => intros; trivial
   case activatedResBorrowRight => intros; trivial
   case lit =>
-      intro Γ Α inside source q lv he Αwf allowDead hwf
+      intro Γ ε Α inside source q lv he Αwf allowDead hwf
       subst source
       cases q with
       | none =>
@@ -173,7 +173,8 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
          supplies in `Γ`, and its recursive premise is the cyclic rule's own
          `Forgettable τ_c`. -/
       simp only [Value.toBC]
-      exact .mutBorrow rfl (hsub.mono (BC.Ctx.Le.kill_self _ _) ((BC.Ctx.Le.kill_self _ _).killSet _))
+      exact .mutBorrow rfl (hsub.transport_pol (BC.Ctx.Le.kill_self _ _)
+        ((BC.Ctx.Le.kill_self _ _).killSet _) (AlphaRetargetIn.refl _ _) (Polarity.TransRel.refl _ _))
         hforget.change_alpha_inside
   case virtualMutLoan =>
       intros
@@ -213,7 +214,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       simp only [Value.toBC]
       exact .shrBorrow rfl
   case resLoan =>
-      intro Γ Α inside v current res vis ℓ α₀ β₀ α β p f ts hv ht hf hfuture ih Αwf allowDead hwf
+      intro Γ ε Α inside v current res vis ℓ α₀ β₀ α β p f ts hv ht hf hfuture ih Αwf allowDead hwf
       subst v
       cases res with
       | true =>
@@ -224,7 +225,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
           | true => simpa only [Value.toBC] using hfuture
           | false => simpa only [Value.toBC] using mixedForgettable_mutLoan_inv hfuture
   case resBorrow =>
-      intro Γ Α inside res v ℓ α₀ α β₀ β p f₀ f ts hv hbc Αwf allowDead hwf
+      intro Γ ε Α inside res v ℓ α₀ α β₀ β p f₀ f ts hv hbc Αwf allowDead hwf
       subst v
       cases res with
       | false => simpa only [Value.toBC] using hbc
@@ -242,7 +243,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       rename_i hbc hi ih Αwf allowDead hwf
       simpa only [Value.toBC] using hbc
   case cyclicResLoan =>
-      intro Γ Α inside v current vis ℓ _ β₀ β f ts hv hbc Αwf allowDead hwf
+      intro Γ ε Α inside v current vis ℓ _ β₀ β f ts hv hbc Αwf allowDead hwf
       subst v
       cases vis with
       | true => simpa only [Value.toBC] using hbc
@@ -285,6 +286,15 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
           subst αs
           simpa only [Value.toBC, coeLft_eq_map] using hbc
 
+/-- `ForgettablePol.toBC` at `∘`. -/
+theorem Forgettable.toBC {Δ : TyVarCtx}
+    {Γ : LLBCA.LftCtx} {Α Αwf : BC.LftSet}
+    {inside allowDead : Bool} {v : Value}
+    (hforget : Forgettable D Δ Γ Α inside v)
+    (hwf : v.WellFormed D Δ Γ Αwf allowDead) :
+    ForgettableGhost D Δ Γ Α inside v.toBC :=
+  ForgettablePol.toBC hforget hwf
+
 /-- An LLBCα lifetime, read as a BC lifetime variable, is locally closed. -/
 theorem lftVar_LC_ofOpt (a : Option Lifetime) (A : List Nat) :
     BC.LftVar.ClosedIn A (BC.LftVar.ofOpt a) := by
@@ -310,6 +320,20 @@ theorem Forgettable.of_toBC {Δ : TyVarCtx}
     (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
     Forgettable D Δ Γ Α inside v := by
   exact transportForgettableBackward hD hwf hval hto (ForgettableMixed.of_bc hforget)
+
+/-- `Forgettable.of_toBC` at `±Γ` (RC-16a): BC's forgettability gives the mixed one at every
+    non-positive polarity. -/
+theorem ForgettablePol.of_toBC_pm {Δ : TyVarCtx}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
+    {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γ Α allowDead)
+    {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
+    (hto : v.toBC = τ)
+    (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
+    ForgettablePol D Δ Γ (.pm Γ) Α inside v :=
+  transportForgettableBackwardPol (Or.inr rfl) hD hwf hval hto
+    (ForgettableMixed.of_bc_le_pol (fun _ h => nomatch h) hforget (BC.Ctx.Le.refl _))
 
 /-- At `inside = true` the forgettability index is inert, so the value may be
     well formed at any index `Α'`. -/

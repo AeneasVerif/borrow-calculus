@@ -17,6 +17,7 @@ public import BorrowCheck.LLBCA.Proofs.Ghost.MixedAdtFieldsPm
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedSnapErase
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedSnapErasePol
 public import BorrowCheck.LLBCA.Proofs.PinLink
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedForgetPm
 public import BorrowCheck.BC.Proofs.SnapErase
 public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.LLBCA.Typing
@@ -1972,13 +1973,13 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
               subst hsource
               rename_i α β p c f e
               have hcurrent : SubtypeGhost D Δ Γ ∅ e p ∧
-                  ForgettableGhost D Δ Γ ∅ true e := by
+                  ForgettableGhostPol D Δ Γ (.pm Γ) ∅ true e := by
                 cases hforget with
                 | mutBorrow he hs hf =>
                     injection he with h1 h2 h3
                     subst_free
                     rw [LLBCA.LftCtx.kill_none] at hs
-                    exact ⟨hs.pkill, hf.pkill⟩
+                    exact ⟨hs.pkill, hf⟩
                 | lit he | var he | tuple he | box he | shrBorrow he
                     | mutLoan he | shrLoan he | resBorrow he | resLoan he
                     | adt he | cons he | struct he | bot he | symbolic he | ifThenElse he
@@ -2037,8 +2038,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   have hwe₀ : BC.Value.WellFormedL D Δ.toBC e₀ :=
                     (hce₀.pkill.wellFormedL_iff hD hcc).mp hwc
                   have hce₀c : e₀.Closed := (hce₀.pkill.closed_iff hD).mp hcc
-                  have hfe₀ : ForgettableGhost D Δ Γ ∅ true e₀ :=
-                    ForgettableMixed.of_subtype hD hwe₀ hce₀c he₀e.pkill hcurrent.2
+                  have hfe₀ : ForgettableGhostPol D Δ Γ (.pm Γ) ∅ true e₀ :=
+                    ForgettableMixed.of_subtypePol hD (BC.PullPol.pm _) hwe₀ hce₀c he₀e hcurrent.2
                   have hΛc : current.loanSet ⊆ insert ℓ Λ := by
                     intro l hl
                     exact Finset.mem_insert_of_mem (hΛ (by
@@ -2055,8 +2056,8 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                       ((hce₀.retarget_alpha_pm (BC.AlphaRetarget.filterLe_le hwf.1)).toTransFreeRecPol
                         hD hwc hcc hce₀c)
                       (Nat.lt_succ_self _) (Nat.le_refl _)
-                  have hfc : Forgettable D Δ Γ ∅ true current' :=
-                    (transportForgettableBackward hD hw' (Value.AllValidLifetimesH.toValid hl hl') he'
+                  have hfc : ForgettablePol D Δ Γ (.pm Γ) ∅ true current' :=
+                    (transportForgettableBackwardPol (Or.inr rfl) hD hw' (Value.AllValidLifetimesH.toValid hl hl') he'
                       (hfe₀.change_alpha (fun _ _ => Or.inl rfl))).change_alpha
                       (fun _ _ => Or.inl rfl)
                   have hfirst : Subtype D Δ Γ Α Λ
@@ -2130,7 +2131,7 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                         ((BC.Ctx.Le.kill_self _ a).killSet _))
                       (ForgettableMixed.of_subtype hD
                         (BC.Value.WellFormedL.resLoan_iff.mp hwfτ).2.2.2.1
-                        hcLCv hce₀ hcurrent.2)
+                        hcLCv hce₀ hcurrent.2.pkill)
                   have hfirst : Subtype D Δ Γ Α Λ
                       (.activatedResLoan a p c b f inner) middle :=
                     .activatedResLoanLeft rfl hforgetα hwf.1 hs he'
@@ -2316,9 +2317,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
           | bot hsource htarget hforget hcompat =>
               subst hsource
               subst htarget
-              have hforgetV : Forgettable D Δ Γ Α false v :=
-                transportForgettableBackward hD hwf (Value.AllValidLifetimesH.toValid hl hvalid)
-                  hto (hforget.pkill hD hwfτ (hto ▸ (hwf.weak hD).toBC_closed))
+              have hforgetV : ForgettablePol D Δ Γ (.pm Γ) Α false v :=
+                transportForgettableBackwardPol (Or.inr rfl) hD hwf
+                  (Value.AllValidLifetimesH.toValid hl hvalid)
+                  hto (hforget.pm hD hwfτ (hto ▸ (hwf.weak hD).toBC_closed))
               exact ⟨.bot (some v) _, .bot rfl rfl (.refl rfl)
                 hforgetV (by simpa only [CompatType, hto] using BC.Compat.symm hcompat),
                 (by simp only [Value.toBC]), ⟨hforgetV,
@@ -2363,9 +2365,10 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                     hinner.transportLinkKill.transport_pol (BC.Ctx.Le.refl _)
                       (LLBCA.LftCtx.killGhosts_kill_equiv_ge Γ (some α)) (AlphaRetargetIn.refl _ _)
                       ⟨Γ, rfl, ProtT.refl_sub (Γ.ghosts_kill_sub _), Γ.ghosts_kill_sub _, AnchorT.refl _⟩
-                  have hforgetV : Forgettable D Δ Γ Α true v :=
-                    transportForgettableBackward hD hwf
-                      (Value.AllValidLifetimesH.toValid hl hvalid) hto (hforget.pkill hD hwfτ (hto ▸ (hwf.weak hD).toBC_closed))
+                  have hforgetV : ForgettablePol D Δ Γ (.pm Γ) Α true v :=
+                    transportForgettableBackwardPol (Or.inr rfl) hD hwf
+                      (Value.AllValidLifetimesH.toValid hl hvalid) hto
+                      (hforget.pm hD hwfτ (hto ▸ (hwf.weak hD).toBC_closed))
                   exact ⟨.virtualMutLoan α α v _ [],
                     .virtualMutLoanRight rfl rfl hlv
                       (.refl rfl)

@@ -15,10 +15,11 @@ theorem relatedMutb.mono {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx}
   ⟨h.1, h.2.transport_pm_le hΓΓ' hg (AlphaRetargetIn.refl _ _) hO1⟩
 theorem Env.AnonDroppable.mono {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ') (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
-    (h : Env.AnonDroppable D Δ Γ Ω) :
+    (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts)
+    (h : Env.AnonDroppable D Δ Γ Ω) (hA : AnchorT Γ Γ' := by anchorT_tac) :
     Env.AnonDroppable D Δ Γ' Ω := by
   intro b v hmem hb
-  exact (h hmem hb).mono hΓΓ' hg
+  exact (h hmem hb).transport_pm_le hΓΓ' hg hO1 hA
 end BorrowCheck.LLBCA
 
 end

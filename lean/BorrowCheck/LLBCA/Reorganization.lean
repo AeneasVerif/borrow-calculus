@@ -498,7 +498,8 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
           (latestFuture τ_p τs)
   | .resLoan res _ α₀ _ τ_p v_c _ β₀ _ τ_f τs =>
       (res = true ∧ LftDead Γ (some α₀) →
-        SubtypeGhostPol D Δ Γ (.pm Γ) ∅ v_c.toBC τ_p ∧ Forgettable D Δ Γ ∅ true v_c) ∧
+        SubtypeGhostPol D Δ Γ (.pm Γ) ∅ v_c.toBC τ_p ∧
+          ForgettablePol D Δ Γ (.pm Γ) ∅ true v_c) ∧
       (LftDead Γ (some β₀) → EndableSource D Δ Γ Α (latestFuture τ_f τs)) ∧
       v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α)
   | .activatedResLoan _ _ _ _ _ v_l => v_l.EndableDying D Δ Γ Α

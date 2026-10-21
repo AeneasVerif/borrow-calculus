@@ -35,9 +35,9 @@ theorem InitialViews.hasTypeMixed_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
 /-- Structural forgettability is unchanged by initial-only preparation,
     including retained values and named-variable forget constraints. -/
 theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ_s : BC.LftCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool} {v w : Value}
-    (h : InitialViews D Δ Γ_s v w) (hf : Forgettable D Δ Γ Α inside v) :
-    Forgettable D Δ Γ Α inside w := by
+    {Γ_s : BC.LftCtx} {Γ : LftCtx} {ε : Polarity} {Α : BC.LftSet} {inside : Bool} {v w : Value}
+    (h : InitialViews D Δ Γ_s v w) (hf : ForgettablePol D Δ Γ ε Α inside v) :
+    ForgettablePol D Δ Γ ε Α inside w := by
   cases hf with
   | resLoan hv ht hc hf =>
       subst v
@@ -75,7 +75,7 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       rw [h.invert]
       exact .fnPtr rfl
-  | @tuple _ Α inside v vs hv hf =>
+  | @tuple _ _ Α inside v vs hv hf =>
       subst v
       obtain ⟨ds, rfl, hr⟩ := h.invert
       have hlen := hr.forall₂.length_eq
@@ -119,7 +119,7 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       obtain ⟨σ₀, rfl, hs⟩ := h.invert
       exact .shrBorrow rfl
-  | @deadShrBorrow _ Α inside v β τ c hv =>
+  | @deadShrBorrow _ _ Α inside v β τ c hv =>
       subst v
       rw [h.invert]
       exact .deadShrBorrow rfl
@@ -127,7 +127,7 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
       exact .box rfl (hr.forgettable hf)
-  | @adt _ Α inside v T T_d n cons αs τs vs hv hT hα hτ hc hlen hfold hf =>
+  | @adt _ _ Α inside v T T_d n cons αs τs vs hv hT hα hτ hc hlen hfold hf =>
       subst v
       obtain ⟨ds, rfl, hr⟩ := h.invert
       have hlen' := hr.forall₂.length_eq
@@ -135,7 +135,7 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro i hi
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem (show i < vs.length by omega))
       exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega))
-  | @bot _ Α inside v c τ hv =>
+  | @bot _ _ Α inside v c τ hv =>
       subst v
       cases c with
       | none =>

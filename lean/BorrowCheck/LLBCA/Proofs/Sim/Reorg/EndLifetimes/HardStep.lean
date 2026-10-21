@@ -509,11 +509,11 @@ theorem Env.outerSharedLoans_alphaAt_of_noVar {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
 
 /-! ### Local inversion of `Forgettable` at the loan shapes -/
 
-private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx} {ε : Polarity}
     {Α : BC.LftSet} {inside vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (h : Forgettable D Δ Γ Α inside (.mutLoan vis ℓ α₀ α τ_f τs)) :
-    ForgettableGhost D Δ Γ Α inside
+    (h : ForgettablePol D Δ Γ ε Α inside (.mutLoan vis ℓ α₀ α τ_f τs)) :
+    ForgettableGhostPol D Δ Γ ε Α inside
       (.mutLoan (some α) (latestFuture τ_f τs)) := by
   cases h with
   | ifThenElse hv => cases hv
@@ -541,13 +541,13 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | adt htarget _ _ _ _ _ _ _ => simp at htarget
   | bot htarget => simp at htarget
 
-private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx} {ε : Polarity}
     {Α : BC.LftSet} {inside : Bool} {β₀ β : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (h : Forgettable D Δ Γ Α inside (.virtualMutLoan β₀ β v τ_f τs)) :
-    ForgettableGhost D Δ Γ Α inside
+    (h : ForgettablePol D Δ Γ ε Α inside (.virtualMutLoan β₀ β v τ_f τs)) :
+    ForgettableGhostPol D Δ Γ ε Α inside
         (.mutLoan (some β) (latestFuture τ_f τs)) ∧
-      Forgettable D Δ Γ Α inside v := by
+      ForgettablePol D Δ Γ ε Α inside v := by
   cases h with
   | ifThenElse hv => cases hv
   | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
@@ -575,10 +575,10 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | adt htarget _ _ _ _ _ _ _ => simp at htarget
   | bot htarget => simp at htarget
 
-private theorem ForgettableMixed.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem ForgettableMixed.mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx} {ε : Polarity}
     {G : Finset Lifetime} {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime} {τ : BC.Value}
-    (h : ForgettableMixed D Δ Γ G .circ Α inside (.mutLoan β τ)) :
-    ForgettableMixed D Δ Γ G .circ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
+    (h : ForgettableMixed D Δ Γ G ε Α inside (.mutLoan β τ)) :
+    ForgettableMixed D Δ Γ G ε Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
   cases h with
   | mutLoan htarget hinner hallow =>
       injection htarget with hβ hτ
@@ -723,20 +723,21 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
      `inside = true` makes the index inert, a `Frozen` source is impossible
      here because the initial anchor is target-dead, and the remaining disjunct is
      `Value.WellFormed.change_alpha`'s premise verbatim. -/
-  have hforget_r : ∀ {Α' : BC.LftSet} {inside : Bool},
+  have hforget_r : ∀ {ε : Polarity} {Α' : BC.LftSet} {inside : Bool},
+      (ε = .circ ∨ ε = .pm (Γ.killSet Alpha)) →
       ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α' inside
         (Value.virtualMutLoan α₀ α v τ_f τs) →
-      ForgettableGhost D Δ (Γ.killSet Alpha) Α' inside
+      ForgettableGhostPol D Δ (Γ.killSet Alpha) ε Α' inside
         (latestFuture τ_f τs) →
-      Forgettable D Δ (Γ.killSet Alpha) Α' inside v_r := by
-    intro Α' inside hside hbc
+      ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside v_r := by
+    intro ε Α' inside hε hside hbc
     rcases hside with hins | hfroz | hretarget
     · subst hins
-      exact (transportForgettableBackward hD hwf_r hvalid_r hto_r
+      exact (transportForgettableBackwardPol hε hD hwf_r hvalid_r hto_r
         hbc.change_alpha_inside).change_alpha (fun _ _ => Or.inl rfl)
     · simp only [Value.Frozen] at hfroz
       exact (hα₀.not_live ((Γ.killSet Alpha).frozenLive hfroz.1)).elim
-    · exact transportForgettableBackward hD
+    · exact transportForgettableBackwardPol hε hD
         (hwf_r.change_alpha hretarget) hvalid_r hto_r hbc
   /- The transport reports the hard-obligation *bound*; the virtual mutable
      loan's own retained value is hard-free by `hhard`, so the transported value
@@ -822,17 +823,18 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         hinv.wellFormed.declsWf
         hsourceWf hwf_r hsequence hto_r hlinks_r
         (BC.LftLe.deadLe .empty)
-    have hnewForget : ∀ {Α' : BC.LftSet} {inside : Bool},
+    have hnewForget : ∀ {ε : Polarity} {Α' : BC.LftSet} {inside : Bool},
+        (ε = .circ ∨ ε = .pm (Γ.killSet Alpha)) →
         ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α' inside
           (Value.virtualMutLoan α₀ α v τ_f τs) →
-        Forgettable D Δ (Γ.killSet Alpha) Α' inside
+        ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside
           (Value.virtualMutLoan α₀ α v τ_f τs) →
-        Forgettable D Δ (Γ.killSet Alpha) Α' inside
+        ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside
           (Value.fakeMutLoan α' v_r) := by
-      intro Α' inside hside hf
+      intro ε Α' inside hε hside hf
       obtain ⟨hbc, _⟩ := Forgettable.virtualMutLoan_inv hf
       obtain ⟨hbcInner, _⟩ := ForgettableMixed.mutLoan_inv (β := some α) hbc
-      exact .fakeMutLoan rfl (Or.inr .empty) (hforget_r hside hbcInner)
+      exact .fakeMutLoan rfl (Or.inr .empty) (hforget_r hε hside hbcInner)
     /- The BC step back is read off the two `toBC` images directly: both are
        mutable loans of the same future type, and the new one's lifetime is
        below the old one's. -/
@@ -921,17 +923,18 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         hinv.wellFormed.declsWf
         hsourceWf hwf_r hsequence hto_r hlinks_r
         (BC.LftLe.refl rfl)
-    have hnewForget : ∀ {Α' : BC.LftSet} {inside : Bool},
+    have hnewForget : ∀ {ε : Polarity} {Α' : BC.LftSet} {inside : Bool},
+        (ε = .circ ∨ ε = .pm (Γ.killSet Alpha)) →
         ForgetSide Γ Alpha (Ω.alphaAt (Γ.killSet Alpha) π) Α' inside
           (Value.virtualMutLoan α₀ α v τ_f τs) →
-        Forgettable D Δ (Γ.killSet Alpha) Α' inside
+        ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside
           (Value.virtualMutLoan α₀ α v τ_f τs) →
-        Forgettable D Δ (Γ.killSet Alpha) Α' inside
+        ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside
           (Value.fakeMutLoan α' v_r) := by
-      intro Α' inside hside hf
+      intro ε Α' inside hε hside hf
       obtain ⟨hbc, _⟩ := Forgettable.virtualMutLoan_inv hf
       obtain ⟨hbcInner, hallow⟩ := ForgettableMixed.mutLoan_inv (β := some α) hbc
-      exact .fakeMutLoan rfl hallow (hforget_r hside hbcInner)
+      exact .fakeMutLoan rfl hallow (hforget_r hε hside hbcInner)
     have hback :
         BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
           (Value.fakeMutLoan α' v_r).toBC
@@ -1218,12 +1221,13 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
         hold.2.2.2.1, hold.2.2.2.2⟩
       intro hhidden
       exact BC.LftDead.leDead (hold.2.1 hhidden) hα'le
-    have hcmlForget : ∀ {Α' : BC.LftSet} {inside : Bool},
-        Forgettable D Δ (Γ.killSet Alpha) Α' inside
+    have hcmlForget : ∀ {ε : Polarity} {Α' : BC.LftSet} {inside : Bool},
+        (ε = .circ ∨ ε = .pm (Γ.killSet Alpha)) →
+        ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside
           (Value.mutLoan vis ℓ α₀ α_l τ_f τs) →
-        Forgettable D Δ (Γ.killSet Alpha) Α' inside
+        ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside
           (Value.cyclicMutLoan vis ℓ ∅ α'_l τ_f τs) := by
-      intro Α' inside hold
+      intro ε Α' inside hε hold
       obtain ⟨hbcInner, hallow⟩ :=
         ForgettableMixed.mutLoan_inv (β := some α_l) (Forgettable.mutLoan_inv hold)
       refine .cyclicMutLoan rfl (.mutLoan rfl hbcInner ?_)
@@ -1363,17 +1367,14 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
       ⟨trivial, fun _ h => by simp at h, hborrowValid.2.2.1, hborrowValid.2.2.2.1,
         Value.sharedCore_allLive hborrowValid.2.2.2.2,
         toBC_allLive (hv'Wf.weak hD) hv'Valid rfl, hv'Valid⟩
-    have hcmbForget : ∀ {Α : BC.LftSet} {inside : Bool},
-        Forgettable D Δ (Γ.killSet Alpha) Α inside
+    have hcmbForget : ∀ {ε : Polarity} {Α : BC.LftSet} {inside : Bool},
+        (ε = .circ ∨ ε = .pm (Γ.killSet Alpha)) →
+        ForgettablePol D Δ (Γ.killSet Alpha) ε Α inside
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v) →
-        Forgettable D Δ (Γ.killSet Alpha) Α inside
+        ForgettablePol D Δ (Γ.killSet Alpha) ε Α inside
           (Value.cyclicMutBorrow ℓ ∅ none τ_p_0 τ_p (v.sharedCore D) v'_c.toBC v'_c) := by
-      intro Α inside hf
-      exact transportForgettableBackward hD hcmbWf.of_empty_alpha hcmbValid
-        rfl
-        (SubtypeMixed.forgettable_leftRec hD hcmbWf.toBC
-          hcmbWf.toBC_closed
-          (SubtypeMixed.of_bc hcmbSub.of_empty_alpha) (hf.toBC hborrowWf))
+      intro ε Α inside hε hf
+      exact ForgettablePol.of_bcSubtype hε hD hcmbWf.of_empty_alpha hcmbValid hcmbSub.of_empty_alpha (hf.toBC hborrowWf)
     have hlocal :=
       hwrite_b.endWrite_preserves hD
         hinv.wellFormed.bindingsWf hinv.endable

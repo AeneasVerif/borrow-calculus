@@ -259,7 +259,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ Α _ source target _ =>
       source.WellFormed D Δ Γ Α true → source.MutLoanTargets D Δ Γ target)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
@@ -1083,7 +1083,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ Α _ source target _ =>
       source.WellFormed D Δ Γ Α true → source.MutLoanOrigins D Δ Γ target)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
@@ -1906,7 +1906,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ Α _ source target _ =>
       source.WellFormed D Δ Γ Α true → source.MutBorrowTargets D Δ Γ target)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
@@ -2693,7 +2693,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ _ _ source target _ =>
       source.MutBorrowOrigins target)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
@@ -3463,7 +3463,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ _ Λ source target _ =>
       source.SharedLoanOriginsOrFresh Λ target)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
@@ -5039,7 +5039,7 @@ theorem Subtype.cyclicLinksR {Δ : TyVarCtx} {R : LftCtx → Value → Value →
     Value.CyclicLinksR (R Γ) v v' := by
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ _ _ source target _ => Value.CyclicLinksR (R Γ) source target)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars

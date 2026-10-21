@@ -1479,6 +1479,16 @@ theorem _root_.BorrowCheck.LLBCA.ForgettableMixed.expandRec {D : DeclCtx} (hD : 
     LLBCA.ForgettableMixed D Δ Γ G .circ Α inside (v.expandFn s b) :=
   forgetMixed_expand hD (fun hw hlc => (Value.compat_expandRec s b _ hw hlc).symm) h hw hcv
 
+/-- **Simplification preserves the mixed forgettability at any polarity** (the `∘` instance is
+    `ForgettableMixed.expandRec`). -/
+theorem _root_.BorrowCheck.LLBCA.ForgettableMixed.expandRec_pol {D : DeclCtx}
+    (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {ε : LLBCA.Polarity} {Α : LftSet} {inside : Bool} {v : Value} (s : SymbolId) (b : Bool)
+    (h : LLBCA.ForgettableMixed D Δ Γ G ε Α inside v) (hw : v.WellFormedL D Δ.toBC)
+    (hcv : v.Closed) :
+    LLBCA.ForgettableMixed D Δ Γ G ε Α inside (v.expandFn s b) :=
+  forgetMixed_expand hD (fun hw hlc => (Value.compat_expandRec s b _ hw hlc).symm) h hw hcv
+
 /-- **Simplification preserves the mixed subtyping at any polarity** (the `∘` instance is
     `SubtypeMixed.expandRec`). -/
 theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.expandRec_pol {D : DeclCtx} (hD : D.WellFormed)

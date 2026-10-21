@@ -376,7 +376,7 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   revert hb
   apply Subtype.rec (t := h)
     (motive_1 := fun Γ _ _ v w _ => v.BorrowBound R → w.BorrowBound R)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros; subst_vars; trivial
   case ifThenElse =>

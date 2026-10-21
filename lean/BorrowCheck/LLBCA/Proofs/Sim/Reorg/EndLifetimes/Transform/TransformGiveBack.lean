@@ -1828,9 +1828,10 @@ structure EndWriteData (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx)
     new.WellFormed D Δ (Γ.killSet Alpha) Α mode
   /-- Forgettability transport, which the `∅`-indexed `newWf` used to supply on
       its own through `transportForgettableBackward`. -/
-  newForget : ∀ {Α : BC.LftSet} {inside : Bool},
-    Forgettable D Δ (Γ.killSet Alpha) Α inside old →
-    Forgettable D Δ (Γ.killSet Alpha) Α inside new
+  newForget : ∀ {ε : Polarity} {Α : BC.LftSet} {inside : Bool},
+    (ε = .circ ∨ ε = .pm (Γ.killSet Alpha)) →
+    ForgettablePol D Δ (Γ.killSet Alpha) ε Α inside old →
+    ForgettablePol D Δ (Γ.killSet Alpha) ε Α inside new
   newEndable : old.Endable D Δ (Γ.killSet Alpha) → new.Endable D Δ (Γ.killSet Alpha)
   newFrozen : old.Frozen (Γ.killSet Alpha) → new.Frozen (Γ.killSet Alpha)
   newSubtype :

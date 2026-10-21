@@ -39,7 +39,7 @@ private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
     v'.namespaceAtoms ⊆ v.namespaceAtoms := by
   apply Subtype.rec (t := h)
     (motive_1 := fun _ _ _ v v' _ => v'.namespaceAtoms ⊆ v.namespaceAtoms)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case refl =>
     intros
     subst_vars
@@ -1336,10 +1336,10 @@ private theorem BindingRetargets.anonDroppable {Δ : TyVarCtx}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω) source targets)
     (hdrop : ∀ {b : Binder} {v : Value},
       (b, v) ∈ source → b = .anon →
-      Forgettable D Δ Γ ∅ false v) :
+      ForgettablePol D Δ Γ (.pm Γ) ∅ false v) :
     ∀ {b : Binder} {v : Value},
       (b, v) ∈ targets → b = .anon →
-      Forgettable D Δ Γ ∅ false v := by
+      ForgettablePol D Δ Γ (.pm Γ) ∅ false v := by
   induction h with
   | nil =>
       intro b v hmem

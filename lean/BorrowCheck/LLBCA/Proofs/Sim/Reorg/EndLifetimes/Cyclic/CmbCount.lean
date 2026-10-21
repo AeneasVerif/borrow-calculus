@@ -122,7 +122,7 @@ private theorem Subtype.cmbCount_le {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {Λ : F
     v'.cmbCount ≤ v.cmbCount := by
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Γ _ _ v v' _ => v'.cmbCount ≤ v.cmbCount)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ _ => True)
   case literalValue | symbolicElim | symbolicSubtype | fnPtr =>
     intros
     subst_vars
