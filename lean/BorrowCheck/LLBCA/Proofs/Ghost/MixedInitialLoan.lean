@@ -142,9 +142,9 @@ private theorem FutureObservationM.backward
       subst hs; subst ht
       exact .transRule (.tuple rfl rfl hn hi) ho
   case adt =>
-      pn_circ_intros; rename_i hs ht hT hlenα hlenτ hα hτ _ ho
+      pn_circ_intros; rename_i hs ht hT hlenα hlenτ hα hτ hg _ ho
       subst hs; subst ht
-      exact .transRule (.adt rfl rfl hT hlenα hlenτ hα hτ) ho
+      exact .transRule (.adt rfl rfl hT hlenα hlenτ hα hτ hg) ho
   case cons =>
       pn_circ_intros; rename_i hs ht hlenτ hτ hlenf hf _ ho
       subst hs; subst ht

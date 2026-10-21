@@ -711,12 +711,22 @@ private theorem sharedMixed_expand {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx}
     simp only [Value.expandFn]
     exact .shrLoanRight rfl rfl (ih hw hw' hc hc'.2)
   case adt =>
-    pn_circ_intros; rename_i Γ G ε v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hlen hl ht ih hw hw' hc hc'
+    pn_circ_intros; rename_i Γ G ε v w T T_d αs αs' vs ws he₀ he₁ hd hlenα hlen hl ht hbc ih hw hw' hc hc'
     subst he₀; subst he₁
     unfold_wfr hw hw'
     simp only [Value.ClosedIn, Values.LC_iff] at hc hc'
     simp only [Value.expandFn]
-    refine .adt rfl rfl hd hlenα (by simpa using hlen) hl ?_
+    refine .adt rfl rfl hd hlenα (by simpa using hlen) hl ?_ ?_
+    rotate_left
+    · intro j hj hne hg
+      simp only [List.length_map] at hj
+      simp only [List.getElem_map]
+      have hwj := hw.2 _ (List.getElem_mem hj)
+      have hwj' := hw'.2 _ (List.getElem_mem (show j < ws.length by omega))
+      have hcj := hc.2 _ (List.getElem_mem hj)
+      have hcj' := hc'.2 _ (List.getElem_mem (show j < ws.length by omega))
+      exact (hbc j hj hne hg).mapSrc (P := fun x => x.WellFormedL D Δ.toBC ∧ x.Closed)
+        ⟨hwj, hcj⟩ ⟨hwj', hcj'⟩ (fun hx h => h.expandRec hD gs gb hx.1 hx.2)
     intro i hi
     simp only [List.length_map] at hi
     simpa only [List.getElem_map] using

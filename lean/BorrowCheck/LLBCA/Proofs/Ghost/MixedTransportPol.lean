@@ -654,9 +654,10 @@ private theorem sharedTransportPol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     intros; rename_i he0 he1 hlen _ ih Γ' G' ε' hΓ hK hε
     exact .tuple he0 he1 hlen (fun i hi => ih i hi Γ' G' ε' hΓ hK hε)
   case adt =>
-    intros; rename_i he0 he1 hd hlenα hlenτ hlft _ ih Γ' G' ε' hΓ hK hε
+    intros; rename_i he0 he1 hd hlenα hlenτ hlft _ hbc ih Γ' G' ε' hΓ hK hε
     exact .adt he0 he1 hd hlenα hlenτ (fun i hi => LftComp.mono hΓ (hlft i hi))
       (fun j hj => ih j hj Γ' G' ε' hΓ hK hε)
+      (fun j hj hne hg => (hbc j hj (fun h => hne (by subst h; exact hε)) hg).mono hΓ)
   case cons =>
     intros; rename_i he0 he1 hlenτ hargs hlenυ _ ih Γ' G' ε' hΓ hK hε
     exact .cons he0 he1 hlenτ hargs hlenυ (fun k hk => ih k hk Γ' G' ε' hΓ hK hε)

@@ -5773,7 +5773,8 @@ figures below, the polarity of these rules is not written, except in the premise
 #box[SubtypeMixed-Adt] which, at $epsilon != circle.small$, also compares in $Gamma$ (BC's
 judgement) the type arguments at the guarded positions of the declaration (RC-15,
 _Definition (guarded type parameters)_ below), so that the comparison of the arguments yields
-that of the instantiated fields, and in that of #box[ForgettableMixed-Adt] which, at
+that of the instantiated fields, in that of #box[SharedSubtypeMixed-Adt] which likewise compares
+them in $Gamma$ by BC's shared subtyping (RC-18b), and in that of #box[ForgettableMixed-Adt] which, at
 $epsilon != circle.small$, also asks the forget-marked arguments at the guarded positions to be
 forgettable in $Gamma$ (BC's forgettability, RC-16), so that the forgettability of the arguments
 yields that of the instantiated fields. #box[ForgettableMixed-FnPtr] keeps
@@ -5878,9 +5879,10 @@ occurs in the declared type $tau$ below a function-pointer type or in a _give-ba
 promise or the current type of a mutable borrow, the promise or the future of a reserved borrow,
 the promise or the current type of a reserved loan, when these two endpoints differ), directly or
 in a type argument that the declaration of an ADT places at such a position; $b$ records that the
-position is already one. The guarded positions serve both #box[SubtypeMixed-Adt], which compares
-their arguments in $Gamma$ (RC-15), and #box[ForgettableMixed-Adt], which asks their forget-marked
-arguments to be forgettable in $Gamma$ (RC-16): each guarded position tightens both rules at
+position is already one. The guarded positions serve #box[SubtypeMixed-Adt], which compares
+their arguments in $Gamma$ (RC-15), #box[SharedSubtypeMixed-Adt], which compares them in $Gamma$
+by BC's shared subtyping (RC-18b), and #box[ForgettableMixed-Adt], which asks their forget-marked
+arguments to be forgettable in $Gamma$ (RC-16): each guarded position tightens the three rules at
 $epsilon != circle.small$. The give-back positions are guarded (RC-17) because the forgettability
 of a declared borrow compares its current type with its promise by an arbitrary derivation of the
 declaration, which (P-fields-forget) below instantiates by BC in $Gamma$ at $epsilon != circle.small$.
@@ -6439,8 +6441,11 @@ an ADT type likewise): outside function-pointer types the fields are compared at
 of the comparison from the arguments, and every function-pointer type of a field, or argument
 of a nested ADT at a guarded position, mentions only guarded parameters, whose arguments are
 also related in $Gamma$ by #box[SubtypeMixed-Adt] (RC-15), so that BC's variance soundness and
-(P-mono) relate their instances. The shared analogue of (P-fields) is not claimed:
-#box[SharedSubtypeMixed-Adt] has no premise in $Gamma$ on the guarded arguments.
+(P-mono) relate their instances. The shared analogue of (P-fields) holds likewise: the guarded
+arguments are also related in $Gamma$ by BC's shared subtyping (#box[SharedSubtypeMixed-Adt],
+RC-18b), so that BC's shared variance soundness relates the instances of the function-pointer
+types of the fields in $Gamma$, a negative leaf read by #box[SharedSubtypeMixed-FnPtr-Neg-Local]
+below #box[SharedSubtypeMixed-FnPtr-Link].
 
 #[
   #show figure: set block(breakable: true)
@@ -7060,6 +7065,8 @@ $Gamma$, not only at $plus.minus Gamma_b$.
       $forall i. quad vlftcomp(Gamma, dvariance(T_d, "lifetimes", i), alpha^?_i, alpha'^?_i)$,
       $forall j. quad
         vssubmixed(cal(D), Delta, Gamma, dvariance(T_d, "typeVars", j), tau_j, tau'_j)$,
+      $forall j. quad epsilon != circle.small arrow.r.double #ptyparamguarded($cal(D)$, $T_d$, $j$) arrow.r.double
+        #vssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $dvariance(T_d, "typeVars", j)$, $tau_j$, $tau'_j$)$,
       $cal(D), Delta, Gamma tack.r_G #tadt[$Tau$][$#ov($alpha^?_i$)$][$#ov($tau_j$)$]
         ssubtype #tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$,
     ) $),

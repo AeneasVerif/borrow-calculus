@@ -116,6 +116,17 @@ theorem SharedSubtypeMixedV.of_kill_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
   | contravariant h => exact .contravariant (.fnPtr rfl rfl rfl h)
   | invariant h h' => exact .invariant (.fnPtr rfl rfl rfl h) (.fnPtr rfl rfl rfl h')
 
+/-- BC's variance-indexed shared subtyping at a reversed variance. -/
+theorem bcSharedSubtypeV_of_reverse {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {p : Variance} {τ τ' : BC.Value} (h : BC.SharedSubtypeV D Δ Γ p.reverse τ τ') :
+    BC.SharedSubtypeV D Δ Γ p τ' τ := by
+  cases p
+  · cases h with | contravariant h₀ => exact .covariant h₀
+  · cases h with | covariant h₀ => exact .contravariant h₀
+  · cases h with | invariant h₀ h₁ => exact .invariant h₁ h₀
+
+/-- `SharedSubtypeMixed-Adt` at a variance: at `ε ≠ ∘` the guarded type arguments are also
+    related by BC's shared subtyping in `Γ` (RC-18b). -/
 theorem SharedSubtypeMixedV.adtV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {ε : Polarity} {p : Variance} {U : String} {U_d : BC.TypeDecl}
     {αs αs' : List (Option BC.Lifetime)} {τs τs' : List BC.Value}
@@ -125,26 +136,34 @@ theorem SharedSubtypeMixedV.adtV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       LftComp Γ (p.compose (U_d.lftVariance i)) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      SharedSubtypeMixedV D Δ Γ G ε (p.compose (U_d.tyVarVariance j)) τs[j] τs'[j]) :
+      SharedSubtypeMixedV D Δ Γ G ε (p.compose (U_d.tyVarVariance j)) τs[j] τs'[j])
+    (hbc : ∀ j (hj : j < τs.length), ε ≠ .circ → Guarded D U_d j →
+      BC.SharedSubtypeV D Δ.toBC Γ.toLftCtx (p.compose (U_d.tyVarVariance j)) τs[j] τs'[j]) :
     SharedSubtypeMixedV D Δ Γ G ε p (.adt U (αs.map BC.LftVar.ofOpt) τs)
       (.adt U (αs'.map BC.LftVar.ofOpt) τs') := by
   cases p
-  · exact .covariant (.adt rfl rfl hd hlenα hlenτ hα hτ)
-  · refine .contravariant (.adt rfl rfl hd hlenα.symm hlenτ.symm ?_ ?_)
+  · exact .covariant (.adt rfl rfl hd hlenα hlenτ hα hτ hbc)
+  · refine .contravariant (.adt rfl rfl hd hlenα.symm hlenτ.symm ?_ ?_ ?_)
     · intro i hi
       exact LftComp.of_reverse (hα i (by omega))
     · intro j hj
       exact SharedSubtypeMixedV.of_reverse (hτ j (by omega))
-  · refine .invariant (.adt rfl rfl hd hlenα hlenτ ?_ ?_)
-      (.adt rfl rfl hd hlenα.symm hlenτ.symm ?_ ?_)
+    · intro j hj hne hg
+      exact bcSharedSubtypeV_of_reverse (hbc j (by omega) hne hg)
+  · refine .invariant (.adt rfl rfl hd hlenα hlenτ ?_ ?_ ?_)
+      (.adt rfl rfl hd hlenα.symm hlenτ.symm ?_ ?_ ?_)
     · exact fun i hi => LftComp.of_le Variance.le_invariant (hα i hi)
     · exact fun j hj => SharedSubtypeMixedV.of_le Variance.le_invariant (hτ j hj)
+    · exact fun j hj hne hg => BC.SharedSubtypeV.of_le Variance.le_invariant (hbc j hj hne hg)
     · exact fun i hi =>
         LftComp.of_reverse (p := U_d.lftVariance i)
           (LftComp.of_le Variance.le_invariant (hα i (by omega)))
     · exact fun j hj =>
         SharedSubtypeMixedV.of_reverse (p := U_d.tyVarVariance j)
           (SharedSubtypeMixedV.of_le Variance.le_invariant (hτ j (by omega)))
+    · exact fun j hj hne hg =>
+        bcSharedSubtypeV_of_reverse (p := U_d.tyVarVariance j)
+          (BC.SharedSubtypeV.of_le Variance.le_invariant (hbc j (by omega) hne hg))
 
 theorem SharedSubtypeMixedV.tupleV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {ε : Polarity} {p : Variance}
@@ -464,7 +483,7 @@ private theorem WfVariance.substDeclSharedMixed_nodes {D : DeclCtx} {Δ : LLBCA.
       have heq := hd.unique hd'
       subst U_d'
       simp only [Value.substDecl, TypeDecl.map_substLftVar_ofOpt]
-      refine SharedSubtypeMixedV.adtV hd (by simp) ?_ (by simp) ?_
+      refine SharedSubtypeMixedV.adtV hd (by simp) ?_ (by simp) ?_ (fun _ _ hne => absurd rfl hne)
       · intro i hi
         simp only [List.length_map] at hi
         simp only [List.getElem_map]

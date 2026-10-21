@@ -1528,7 +1528,7 @@ private theorem sharedM_constructorFields
       simpa using fieldsBelowM_map (f := id) (g := BC.Value.shrLoan α)
         (fun x y hxy => SharedSubtypeMixed.shrLoanRight rfl rfl hxy) hxy
   case adt =>
-      pn_circ_intros; rename_i Γ G v w U Ud as bs ts us he₀ he₁ hd hnα hnτ hl ht ih T Td c hD hT hc hw hcl hsource
+      pn_circ_intros; rename_i Γ G v w U Ud as bs ts us he₀ he₁ hd hnα hnτ hl ht _ ih T Td c hD hT hc hw hcl hsource
         xs hx
       subst he₀; subst he₁
       by_cases hU : U = T
@@ -1538,7 +1538,7 @@ private theorem sharedM_constructorFields
         subst xs
         have hsub : SharedSubtypeMixed D Δ Γ G .circ (.adt T (as.map BC.LftVar.ofOpt) ts)
             (.adt T (bs.map BC.LftVar.ofOpt) us) :=
-          .adt rfl rfl hd hnα hnτ hl ht
+          .adt rfl rfl hd hnα hnτ hl ht (fun _ _ hne => absurd rfl hne)
         have hw' := (hsub.wellFormedL_iff hD).mp hw
         obtain ⟨⟨Td₀, hd₀, _, hnt₀⟩, hargs⟩ := BC.Value.WellFormedL.adt_iff.mp hw
         obtain rfl := hd.unique hd₀

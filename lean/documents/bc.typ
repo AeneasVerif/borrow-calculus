@@ -6398,11 +6398,13 @@
       $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#ttuple($tau s$)$, $#ttuple($tau s'$)$)$,
     ) $)
   #v(1.4em)
-  #align(center, $ #nrule(
+  #align(center, text(size: 8pt, $ #nrule(
       name: [SharedSubtypeMixed-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(#ov($alpha'^?$)\) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall i < #kw("len")\(#ov($alpha^?$)\), #vlftcomp($Gamma$, $#dlftvariance($T_(d)$, $i$)$, $#ov($alpha^?$)_(i)$, $#ov($alpha'^?$)_(i)$)$, $forall j < #kw("len")\(tau s\), #vssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(#ov($alpha^?$)\) = #kw("len")\(#ov($alpha'^?$)\) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall i < #kw("len")\(#ov($alpha^?$)\), #vlftcomp($Gamma$, $#dlftvariance($T_(d)$, $i$)$, $#ov($alpha^?$)_(i)$, $#ov($alpha'^?$)_(i)$)$, $forall j < #kw("len")\(tau s\), #vssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$, $& forall j < #kw("len")\(tau s\), epsilon != #polcirc \
+  & quad arrow.r.double #ptyparamguarded($D$, $T_(d)$, $j$) \
+  & quad arrow.r.double #vssubtype($D$, $#tobc($Delta$)$, $Gamma$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$),
       $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
-    ) $)
+    ) $))
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtypeMixed-Cons],

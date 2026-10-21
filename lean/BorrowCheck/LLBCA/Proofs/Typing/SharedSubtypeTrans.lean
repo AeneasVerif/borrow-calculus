@@ -156,9 +156,10 @@ private theorem SharedSubtypeVTP.literal_view {Δ : TyVarCtx} {Γ_b Γ : LftCtx}
   | bot ht | mutLoanRight ht | shrLoanRight ht
   | resLoanDeadRight ht | resBorrowRight ht => cases ht
 
-/-- **Shared P-fields at `±Γ_b`** (RC-18): two instantiations of an ADT related by
+/-- **Shared P-fields at `±Γ_b`** (RC-18, RC-18b): two instantiations of an ADT related by
     `SharedSubtypeMixed-Adt` at `±Γ_b` have their instantiated fields related at `±Γ_b`, from the
-    argument steps (`BC.TypeDecl.fieldTypes_sharedSubtypeMixedPol`) when no argument is guarded. -/
+    argument steps and the comparisons in `Γ` of the guarded arguments
+    (`BC.TypeDecl.fieldTypes_sharedSubtypeMixedPol`). -/
 private theorem adtFields_pm {Δ : TyVarCtx} {Γ Γ_b : LftCtx} (hD : D.WellFormed)
     {T : String} {T_d : BC.TypeDecl} (hdB : D.HasTypeDecl T T_d) {n : Nat}
     {αs αs' : List (Option BC.Lifetime)} {τs τs' : List BC.Value}
@@ -166,24 +167,16 @@ private theorem adtFields_pm {Δ : TyVarCtx} {Γ Γ_b : LftCtx} (hD : D.WellForm
     (hα : ∀ i (hi : i < αs.length), BC.LftComp Γ.toLftCtx (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
-      SharedSubtypeMixedV D Δ Γ Γ.ghosts (.pm Γ_b) (T_d.tyVarVariance j) τs[j] τs'[j]) :
+      SharedSubtypeMixedV D Δ Γ Γ.ghosts (.pm Γ_b) (T_d.tyVarVariance j) τs[j] τs'[j])
+    (hbc : ∀ j (hj : j < τs.length), Guarded D T_d j →
+      BC.SharedSubtypeV D Δ.toBC Γ.toLftCtx (T_d.tyVarVariance j) τs[j] τs'[j]) :
     ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
       SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) (T_d.fieldTypes n αs τs)[k]
         ((T_d.fieldTypes n αs' τs')[k]'(by
-          simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk)) := by
-  by_cases hg : ∀ j (hj : j < τs.length), ¬ Guarded D T_d j
-  · exact BC.TypeDecl.fieldTypes_sharedSubtypeMixedPol (fun _ h => by cases h)
-      (hD.consistent hdB) (hD.wfVarianceCond hdB) (hD.wellFormedCtors hdB) hok
-      hlenα hα hlenτ hτ (fun j hj hgj => absurd hgj (hg j hj))
-  · /- PN-TODO(RC-18b): a guarded argument (one occurring under a function-pointer type of a
-       field) is related by `SharedSubtypeMixed-Adt` at `±Γ_b` only, which does not relate the
-       instances of the function-pointer types of the fields at `±Γ_b` (the counterexample of
-       reports/pA3-log.md, RC-15b, `Contra<fn() → X>`, applies to the shared judgement; llbca.typ
-       (P-fields): "The shared analogue of (P-fields) is not claimed"). Missing: the guarded
-       premise of `SubtypeMixed-Adt` (RC-15, BC in `Γ` on the guarded arguments at `ε ≠ ∘`) on
-       `SharedSubtypeMixed-Adt`, proposal RC-18b (reports/pA4-log.md), to be aligned with agent
-       B's RC-17b refinement of `Guarded`; with it this case is the first one. -/
-    sorry
+          simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk)) :=
+  BC.TypeDecl.fieldTypes_sharedSubtypeMixedPol (fun _ h => by cases h)
+    (hD.consistent hdB) (hD.wfVarianceCond hdB) (hD.wellFormedCtors hdB) hok
+    hlenα hα hlenτ hτ hbc
 
 /-- The function-pointer leaves of a mixed derivation in `Γ₀` at `G₀` weaken into
     `Γ^ghost`; after killing `α^?` on both sides they weaken into `kill(Γ, α^?)^ghost`. -/
@@ -1868,14 +1861,15 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
                     hinner
                     houter)
             | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
-        | adt hsource htarget hdB hlenα hlenτ hlft hargs ihArgs =>
+        | adt hsource htarget hdB hlenα hlenτ hlft hargs hbc ihArgs =>
             subst hε
             intro Γ hΓ hK hG h
             replace hlft := fun i hi => (hlft i hi).mono hΓ
             replace hargs := fun i hi => (hargs i hi).transport_pol hΓ hK (.pm_sub hG)
+            replace hbc := fun j hj hne hg => (hbc j hj hne hg).mono hΓ
             subst hsource
             subst htarget
-            have hstep : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) _ _ := SharedSubtypeMixed.adt rfl rfl hdB hlenα hlenτ hlft hargs
+            have hstep : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) _ _ := SharedSubtypeMixed.adt rfl rfl hdB hlenα hlenτ hlft hargs hbc
             cases h with
             | fnPtr hv hτ => cases hτ
             | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
@@ -1918,7 +1912,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
                 have hcCur := SharedSubtypeVTP.closed hD hwf
                   (.adt rfl rfl hdV hlenαV hlenτV hcompat hm rfl hlen hfields)
                 obtain rfl := hdB.unique hdV
-                have hstep : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) _ _ := SharedSubtypeMixed.adt rfl rfl hdB hlenα hlenτ hlft hargs
+                have hstep : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) _ _ := SharedSubtypeMixed.adt rfl rfl hdB hlenα hlenτ hlft hargs hbc
                 have hwfTgt := (hstep.pkill.wellFormedL_iff hD hcCur).mp hwfCur
                 obtain ⟨⟨_, hdCur, _, hlenTVcur⟩, hargsCur⟩ :=
                   BC.Value.WellFormedL.adt_iff.mp hwfCur
@@ -1949,14 +1943,14 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
                     omega) (fun k hk hk' => ?_)
                 have hkS := hlen ▸ hk
                 refine ihv (Values.WellFormed.get hwf.2.1 k hk) (hfields k hk hkS)
-                  (adtFields_pm hD hdB hok hlenα hlft hlenτ hargs k hkS) ?_
+                  (adtFields_pm hD hdB hok hlenα hlft hlenτ hargs (fun j hj hg => hbc j hj (by simp) hg) k hkS) ?_
                 have hvlt := Values.getElem_sizeOf_lt _ k hk
                 simp only [Value.adt.sizeOf_spec]
                 omega
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
-                  (ihv hwf.1 hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs) (by
+                  (ihv hwf.1 hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs hbc) (by
                       simp only [Value.virtualMutLoan.sizeOf_spec]
                       omega))
             | fakeMutLoanSkip hv hinner =>
@@ -1964,7 +1958,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
                 rename_i a0 tsrc vinner
                 change vinner.WellFormed D Δ Γwf Αwf allowDead at hwf
                 exact .fakeMutLoanSkip rfl
-                  (ihv hwf hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs) (by
+                  (ihv hwf hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs hbc) (by
                       simp only [Value.fakeMutLoan.sizeOf_spec]
                       omega))
             | shrLoanLeft hv hinner =>
@@ -1972,25 +1966,25 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
                 rename_i l0 a0 vinner
                 obtain ⟨-, hwf⟩ := hwf
                 exact .shrLoanLeft rfl
-                  (ihv hwf hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs) (by
+                  (ihv hwf hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs hbc) (by
                       simp only [Value.shrLoan.sizeOf_spec]
                       omega))
             | botEnter hv hinner =>
                 subst_vars
                 exact .botEnter rfl
-                  (ihv hwf.2.2.1 hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs) (by
+                  (ihv hwf.2.2.1 hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs hbc) (by
                       simp only [Value.bot.sizeOf_spec, Option.some.sizeOf_spec]
                       omega))
             | mutLoan hv ha0 hmem hinner =>
                 subst hv
                 exact .mutLoan rfl ha0 hmem
                   (SharedSubtypeMixed.transRule
-                    hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs))
+                    hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs hbc))
             | virtualMutLoan hv ha0 hmem hinner =>
                 subst hv
                 exact .virtualMutLoan rfl ha0 hmem
                   (SharedSubtypeMixed.transRule
-                    hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs))
+                    hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs hbc))
             | var hv hτ hcontains => simp at hτ
             | lit hv hτ => simp at hτ
             | tuple hv hτ hlen hcomponents => simp at hτ
@@ -2010,7 +2004,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
                 subst hv
                 exact .cyclicMutLoan rfl hmem
                   (SharedSubtypeMixed.transRule
-                    hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs))
+                    hinner (.adt rfl rfl hdB hlenα hlenτ hlft hargs hbc))
             | cyclicMutBorrow hv hτ ha0 hpromise hinner => simp at hτ
         | cons hsource htarget hlenτ hargs hlenυ hfields ihFields =>
             subst hε

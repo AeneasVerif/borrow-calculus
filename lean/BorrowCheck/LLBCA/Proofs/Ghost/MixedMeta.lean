@@ -172,7 +172,7 @@ theorem SharedSubtypeMixed.toBC_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     pn_circ_intros; rename_i he0 he1 hlen _ ih K hK
     exact .tuple he0 he1 hlen (fun i hi => ih i hi K hK)
   case adt =>
-    pn_circ_intros; rename_i Γ G _ _ _ _ _ _ _ _ he0 he1 hd hlenα hlenτ hlft _ ih K hK
+    pn_circ_intros; rename_i Γ G _ _ _ _ _ _ _ _ he0 he1 hd hlenα hlenτ hlft _ _ ih K hK
     have hΓ := (BC.Ctx.Le.flat Γ.toLftCtx G).trans hK
     exact .adt he0 he1 hd hlenα (fun i hi => LftComp.mono hΓ (hlft i hi)) hlenτ
       (fun j hj => ih j hj K hK)
@@ -272,9 +272,9 @@ theorem SharedSubtypeMixed.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCt
     pn_circ_intros; rename_i he0 he1 hlen _ ih Γ' G' hΓ hK
     exact .tuple he0 he1 hlen (fun i hi => ih i hi Γ' G' hΓ hK)
   case adt =>
-    pn_circ_intros; rename_i he0 he1 hd hlenα hlenτ hlft _ ih Γ' G' hΓ hK
+    pn_circ_intros; rename_i he0 he1 hd hlenα hlenτ hlft _ hg ih Γ' G' hΓ hK
     exact .adt he0 he1 hd hlenα hlenτ (fun i hi => LftComp.mono hΓ (hlft i hi))
-      (fun j hj => ih j hj Γ' G' hΓ hK)
+      (fun j hj => ih j hj Γ' G' hΓ hK) (fun j hj hne hgj => (hg j hj hne hgj).mono hΓ)
   case cons =>
     pn_circ_intros; rename_i he0 he1 hlenτ hargs hlenυ _ ih Γ' G' hΓ hK
     exact .cons he0 he1 hlenτ hargs hlenυ (fun k hk => ih k hk Γ' G' hΓ hK)
@@ -1319,9 +1319,9 @@ theorem ofBCBlock {D : BC.DeclCtx} {Δ : TyVarCtx} (P : Polarity → Prop)
   case sShrLoanRight =>
     intros; rename_i he0 he1 _ ih Γ' G ε hε hle; exact .shrLoanRight he0 he1 (ih Γ' G ε hε hle)
   case sAdt =>
-    intros; rename_i he0 he1 hd hlenα hlft hlenτ _ ih Γ' G ε hε hle
+    intros; rename_i he0 he1 hd hlenα hlft hlenτ hτ ih Γ' G ε hε hle
     exact .adt he0 he1 hd hlenα hlenτ (fun i hi => LftComp.mono hle (hlft i hi))
-      (fun j hj => ih j hj Γ' G ε hε hle)
+      (fun j hj => ih j hj Γ' G ε hε hle) (fun j hj _ _ => (hτ j hj).mono hle)
   case sCons =>
     intros; rename_i he0 he1 hlenτ hargs hlenυ _ ih Γ' G ε hε hle
     exact .cons he0 he1 hlenτ hargs hlenυ (fun k hk => ih k hk Γ' G ε hε hle)
@@ -1715,7 +1715,7 @@ theorem SubtypeMixed.toSharedRec {D : BC.DeclCtx} (hD : D.WellFormed)
     rw [BC.Value.WellFormedL.adt_iff] at hw₀ hw₁
     exact .adt rfl rfl hd hlenα hlenτ hlft
       (fun j hj => ih j hj (by lcv_close) (by lcv_close) (hw₀.2 _ (List.getElem_mem hj))
-        (hw₁.2 _ (List.getElem_mem (by omega))))
+        (hw₁.2 _ (List.getElem_mem (by omega)))) (fun _ _ hne => absurd rfl hne)
   case cons =>
     pn_circ_intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihυ _ _ hw₀ hw₁
     subst he0; subst he1
