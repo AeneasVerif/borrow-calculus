@@ -498,11 +498,11 @@ theorem SnapErasure.pullback_substDeclMPol {D : DeclCtx} (hD : D.WellFormed) {Δ
           obtain rfl := substLftVar_name_eqPol hαt
           have hle' : LftLe Γ (T_d.lftArg αs' (T_d.lifetimes[i]).name)
               (T_d.lftArg αs (T_d.lifetimes[i]).name) := LftComp.of_le hle (hlft i hi)
-          obtain ⟨e, he, hs⟩ := ih rfl hgc (fun a h => hgd a (.mutBorrowCurrent rfl h.flag_true))
+          obtain ⟨e, he, hs⟩ := ih rfl hgc (fun a h => hgd a h.mutBorrow_of_current)
             (SnapErasure.filterLe_subsumed hle' hF)
             (LftSet.filterLe Γ (T_d.lftArg αs (T_d.lifetimes[i]).name) G)
           simp only [Value.substDecl, TypeDecl.substLftVar_bind, Option.bind_some]
-          exact ⟨_, .mutBorrow he, .mutBorrow rfl rfl hle' (hsub hgp (fun a h => hgd a (.mutBorrowPromise rfl h.flag_true))).out_contra hs⟩
+          exact ⟨_, .mutBorrow he, .mutBorrow rfl rfl hle' (hsub hgp (fun a h => hgd a h.mutBorrow_of_promise)).out_contra hs⟩
       | lit _ | tuple _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Value.substDecl] at hf
   | @mutLoan F₁ αt τt τt' h ih =>
       intro f hf hv hgd F₂ hF G
@@ -563,12 +563,12 @@ theorem SnapErasure.pullback_substDeclMPol {D : DeclCtx} (hD : D.WellFormed) {Δ
           obtain rfl := substLftVar_name_eqPol hβt
           have hβ' : LftLe Γ (T_d.lftArg αs' (T_d.lifetimes[j]).name)
               (T_d.lftArg αs (T_d.lifetimes[j]).name) := LftComp.of_le hβle (hlft j hj)
-          obtain ⟨e, he, hs⟩ := ih rfl hfp (fun a h => hgd a (.resBorrowPromise rfl h.flag_true))
+          obtain ⟨e, he, hs⟩ := ih rfl hfp (fun a h => hgd a h.resBorrow_of_promise)
             (SnapErasure.filterLe_subsumed hβ' hF)
             (LftSet.filterLe Γ (T_d.lftArg αs (T_d.lifetimes[j]).name) G)
           simp only [Value.substDecl, substLftVar_namePol]
           exact ⟨_, .resBorrow he, .resBorrow rfl rfl (LftComp.of_le hαle (hlft i hi)) hβ' hs
-            (hsub hff (fun a h => hgd a (.resBorrowFuture rfl h.flag_true))).out_contra⟩
+            (hsub hff (fun a h => hgd a h.resBorrow_of_future)).out_contra⟩
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Value.substDecl] at hf
   | @resLoan F₁ αt βt pt ct ct' ft ft' hc hf' ihc ihf =>
       intro f hf hv hgd F₂ hF G
@@ -583,13 +583,13 @@ theorem SnapErasure.pullback_substDeclMPol {D : DeclCtx} (hD : D.WellFormed) {Δ
           obtain rfl := substLftVar_name_eqPol hβt
           have hα' : LftLe Γ (T_d.lftArg αs' (T_d.lifetimes[i]).name)
               (T_d.lftArg αs (T_d.lifetimes[i]).name) := LftComp.of_le hαle (hlft i hi)
-          obtain ⟨ec, hec, hsc⟩ := ihc rfl hfc (fun a h => hgd a (.resLoanCurrent rfl h.flag_true))
+          obtain ⟨ec, hec, hsc⟩ := ihc rfl hfc (fun a h => hgd a h.resLoan_of_current)
             (SnapErasure.filterLe_subsumed hα' hF)
             (LftSet.filterLe Γ (T_d.lftArg αs (T_d.lifetimes[i]).name) G)
           obtain ⟨ef, hef, hsf⟩ := ihf rfl hff (fun a h => hgd a (.resLoanFuture rfl h)) hF G
           simp only [Value.substDecl, substLftVar_namePol]
           exact ⟨_, .resLoan hec hef, .resLoan rfl rfl hα' (LftComp.of_le hβle (hlft j hj))
-            (hsub hfp (fun a h => hgd a (.resLoanPromise rfl h.flag_true))).out_contra hsc hsf⟩
+            (hsub hfp (fun a h => hgd a h.resLoan_of_promise)).out_contra hsc hsf⟩
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Value.substDecl] at hf
   | @box F₁ τt τt' h ih =>
       intro f hf hv hgd F₂ hF G

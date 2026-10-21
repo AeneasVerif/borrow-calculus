@@ -5607,13 +5607,18 @@
     ) $,
     $ #nrule(
       name: [GuardedTyVar-MutableBorrow-Promise],
-      $#ptyguarded($D$, $#lltrue$, $tau_(p)$, $a$)$,
+      $tau_(p) != tau_(c) quad #ptyguarded($D$, $#lltrue$, $tau_(p)$, $a$)$,
       $#ptyguarded($D$, $b$, $#tmutb($kappa^?$, $tau_(p)$, $tau_(c)$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-MutableBorrow-Current],
-      $#ptyguarded($D$, $#lltrue$, $tau_(c)$, $a$)$,
+      $tau_(p) != tau_(c) quad #ptyguarded($D$, $#lltrue$, $tau_(c)$, $a$)$,
       $#ptyguarded($D$, $b$, $#tmutb($kappa^?$, $tau_(p)$, $tau_(c)$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-MutableBorrow-Refl],
+      $#ptyguarded($D$, $b$, $tau$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tmutb($kappa^?$, $tau$, $tau$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-SharedBorrow],
@@ -5632,23 +5637,33 @@
     ) $,
     $ #nrule(
       name: [GuardedTyVar-ReservedBorrow-Promise],
-      $#ptyguarded($D$, $#lltrue$, $tau_(p)$, $a$)$,
+      $tau_(p) != tau_(f) quad #ptyguarded($D$, $#lltrue$, $tau_(p)$, $a$)$,
       $#ptyguarded($D$, $b$, $#tresb($kappa^?$, $tau_(p)$, $kappa'^?$, $tau_(f)$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-ReservedBorrow-Future],
-      $#ptyguarded($D$, $#lltrue$, $tau_(f)$, $a$)$,
+      $tau_(p) != tau_(f) quad #ptyguarded($D$, $#lltrue$, $tau_(f)$, $a$)$,
       $#ptyguarded($D$, $b$, $#tresb($kappa^?$, $tau_(p)$, $kappa'^?$, $tau_(f)$)$, $a$)$,
     ) $,
     $ #nrule(
+      name: [GuardedTyVar-ReservedBorrow-Refl],
+      $#ptyguarded($D$, $b$, $tau$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tresb($kappa^?$, $tau$, $kappa'^?$, $tau$)$, $a$)$,
+    ) $,
+    $ #nrule(
       name: [GuardedTyVar-ReservedLoan-Promise],
-      $#ptyguarded($D$, $#lltrue$, $tau_(p)$, $a$)$,
+      $tau_(p) != tau_(c) quad #ptyguarded($D$, $#lltrue$, $tau_(p)$, $a$)$,
       $#ptyguarded($D$, $b$, $#tresl($kappa^?$, $tau_(p)$, $tau_(c)$, $kappa'^?$, $tau_(f)$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-ReservedLoan-Current],
-      $#ptyguarded($D$, $#lltrue$, $tau_(c)$, $a$)$,
+      $tau_(p) != tau_(c) quad #ptyguarded($D$, $#lltrue$, $tau_(c)$, $a$)$,
       $#ptyguarded($D$, $b$, $#tresl($kappa^?$, $tau_(p)$, $tau_(c)$, $kappa'^?$, $tau_(f)$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-ReservedLoan-Refl],
+      $#ptyguarded($D$, $b$, $tau$, $a$)$,
+      $#ptyguarded($D$, $b$, $#tresl($kappa^?$, $tau$, $tau$, $kappa'^?$, $tau_(f)$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-ReservedLoan-Future],

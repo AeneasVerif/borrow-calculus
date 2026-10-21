@@ -53,19 +53,28 @@ theorem GuardedTyVar.of_shiftLft {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {a :
           simp only [List.length_map] at hi
           exact .tuple rfl hi (ih (List.getElem_map ..).symm)
       | _ => simp [BC.Value.shiftLft] at hτ
-  | mutBorrowPromise he _ ih =>
+  | mutBorrowPromise he hne _ ih =>
       intro c τ hτ; subst he
       cases τ with
       | mutBorrow κ p q =>
           simp only [BC.Value.shiftLft, BC.Value.mutBorrow.injEq] at hτ
-          exact .mutBorrowPromise rfl (ih hτ.2.1)
+          exact .mutBorrowPromise rfl (by rintro rfl; exact hne (hτ.2.1.symm.trans hτ.2.2))
+            (ih hτ.2.1)
       | _ => simp [BC.Value.shiftLft] at hτ
-  | mutBorrowCurrent he _ ih =>
+  | mutBorrowCurrent he hne _ ih =>
       intro c τ hτ; subst he
       cases τ with
       | mutBorrow κ p q =>
           simp only [BC.Value.shiftLft, BC.Value.mutBorrow.injEq] at hτ
-          exact .mutBorrowCurrent rfl (ih hτ.2.2)
+          exact .mutBorrowCurrent rfl (by rintro rfl; exact hne (hτ.2.1.symm.trans hτ.2.2))
+            (ih hτ.2.2)
+      | _ => simp [BC.Value.shiftLft] at hτ
+  | mutBorrowRefl he _ ih =>
+      intro c τ hτ; subst he
+      cases τ with
+      | mutBorrow κ p q =>
+          simp only [BC.Value.shiftLft, BC.Value.mutBorrow.injEq] at hτ
+          exact (ih hτ.2.2).mutBorrow_of_current
       | _ => simp [BC.Value.shiftLft] at hτ
   | shrBorrow he _ ih =>
       intro c τ hτ; subst he
@@ -88,33 +97,51 @@ theorem GuardedTyVar.of_shiftLft {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {a :
           simp only [BC.Value.shiftLft, BC.Value.shrLoan.injEq] at hτ
           exact .shrLoan rfl (ih hτ.2)
       | _ => simp [BC.Value.shiftLft] at hτ
-  | resBorrowPromise he _ ih =>
+  | resBorrowPromise he hne _ ih =>
       intro c τ hτ; subst he
       cases τ with
       | resBorrow κ p κ' f =>
           simp only [BC.Value.shiftLft, BC.Value.resBorrow.injEq] at hτ
-          exact .resBorrowPromise rfl (ih hτ.2.1)
+          exact .resBorrowPromise rfl (by rintro rfl; exact hne (hτ.2.1.symm.trans hτ.2.2.2))
+            (ih hτ.2.1)
       | _ => simp [BC.Value.shiftLft] at hτ
-  | resBorrowFuture he _ ih =>
+  | resBorrowFuture he hne _ ih =>
       intro c τ hτ; subst he
       cases τ with
       | resBorrow κ p κ' f =>
           simp only [BC.Value.shiftLft, BC.Value.resBorrow.injEq] at hτ
-          exact .resBorrowFuture rfl (ih hτ.2.2.2)
+          exact .resBorrowFuture rfl (by rintro rfl; exact hne (hτ.2.1.symm.trans hτ.2.2.2))
+            (ih hτ.2.2.2)
       | _ => simp [BC.Value.shiftLft] at hτ
-  | resLoanPromise he _ ih =>
+  | resBorrowRefl he _ ih =>
+      intro c τ hτ; subst he
+      cases τ with
+      | resBorrow κ p κ' f =>
+          simp only [BC.Value.shiftLft, BC.Value.resBorrow.injEq] at hτ
+          exact (ih hτ.2.2.2).resBorrow_of_future
+      | _ => simp [BC.Value.shiftLft] at hτ
+  | resLoanPromise he hne _ ih =>
       intro c τ hτ; subst he
       cases τ with
       | resLoan κ p q κ' f =>
           simp only [BC.Value.shiftLft, BC.Value.resLoan.injEq] at hτ
-          exact .resLoanPromise rfl (ih hτ.2.1)
+          exact .resLoanPromise rfl (by rintro rfl; exact hne (hτ.2.1.symm.trans hτ.2.2.1))
+            (ih hτ.2.1)
       | _ => simp [BC.Value.shiftLft] at hτ
-  | resLoanCurrent he _ ih =>
+  | resLoanCurrent he hne _ ih =>
       intro c τ hτ; subst he
       cases τ with
       | resLoan κ p q κ' f =>
           simp only [BC.Value.shiftLft, BC.Value.resLoan.injEq] at hτ
-          exact .resLoanCurrent rfl (ih hτ.2.2.1)
+          exact .resLoanCurrent rfl (by rintro rfl; exact hne (hτ.2.1.symm.trans hτ.2.2.1))
+            (ih hτ.2.2.1)
+      | _ => simp [BC.Value.shiftLft] at hτ
+  | resLoanRefl he _ ih =>
+      intro c τ hτ; subst he
+      cases τ with
+      | resLoan κ p q κ' f =>
+          simp only [BC.Value.shiftLft, BC.Value.resLoan.injEq] at hτ
+          exact (ih hτ.2.2.1).resLoan_of_current
       | _ => simp [BC.Value.shiftLft] at hτ
   | resLoanFuture he _ ih =>
       intro c τ hτ; subst he
@@ -286,27 +313,40 @@ theorem GuardedTyVar.of_substDecl {D : BC.DeclCtx} {U_d : BC.TypeDecl}
           · exact ⟨j, hj, .inl h'⟩
           · exact ⟨j, hj, .inr ⟨h₁, .tuple rfl hi h₂⟩⟩
       | _ => simp [BC.Value.substDecl] at hs
-  | mutBorrowPromise he h₀ ih =>
+  | mutBorrowPromise he hne h₀ ih =>
       intro ψ κs σs hψ hσ hs; subst he
       cases ψ with
-      | var Y => exact guardedFromArg_var hnd hψ hσ hs (.mutBorrowPromise rfl h₀)
+      | var Y => exact guardedFromArg_var hnd hψ hσ hs (.mutBorrowPromise rfl hne h₀)
       | mutBorrow κ p q =>
           simp only [BC.Value.substDecl, BC.Value.mutBorrow.injEq] at hs
           obtain ⟨j, hj, ⟨hf, -⟩ | ⟨h₁, h₂⟩⟩ := ih
             (fun x hx => hψ (by simp [BC.Value.typeVars, hx])) hσ hs.2.1
           · cases hf
-          · exact ⟨j, hj, .inr ⟨h₁, .mutBorrowPromise rfl h₂⟩⟩
+          · exact ⟨j, hj, .inr ⟨h₁, .mutBorrowPromise rfl
+              (by rintro rfl; exact hne (hs.2.1.symm.trans hs.2.2)) h₂⟩⟩
       | _ => simp [BC.Value.substDecl] at hs
-  | mutBorrowCurrent he h₀ ih =>
+  | mutBorrowCurrent he hne h₀ ih =>
       intro ψ κs σs hψ hσ hs; subst he
       cases ψ with
-      | var Y => exact guardedFromArg_var hnd hψ hσ hs (.mutBorrowCurrent rfl h₀)
+      | var Y => exact guardedFromArg_var hnd hψ hσ hs (.mutBorrowCurrent rfl hne h₀)
       | mutBorrow κ p q =>
           simp only [BC.Value.substDecl, BC.Value.mutBorrow.injEq] at hs
           obtain ⟨j, hj, ⟨hf, -⟩ | ⟨h₁, h₂⟩⟩ := ih
             (fun x hx => hψ (by simp [BC.Value.typeVars, hx])) hσ hs.2.2
           · cases hf
-          · exact ⟨j, hj, .inr ⟨h₁, .mutBorrowCurrent rfl h₂⟩⟩
+          · exact ⟨j, hj, .inr ⟨h₁, .mutBorrowCurrent rfl
+              (by rintro rfl; exact hne (hs.2.1.symm.trans hs.2.2)) h₂⟩⟩
+      | _ => simp [BC.Value.substDecl] at hs
+  | mutBorrowRefl he h₀ ih =>
+      intro ψ κs σs hψ hσ hs; subst he
+      cases ψ with
+      | var Y => exact guardedFromArg_var hnd hψ hσ hs (.mutBorrowRefl rfl h₀)
+      | mutBorrow κ p q =>
+          simp only [BC.Value.substDecl, BC.Value.mutBorrow.injEq] at hs
+          obtain ⟨j, hj, h' | ⟨h₁, h₂⟩⟩ := ih
+            (fun x hx => hψ (by simp [BC.Value.typeVars, hx])) hσ hs.2.2
+          · exact ⟨j, hj, .inl h'⟩
+          · exact ⟨j, hj, .inr ⟨h₁, h₂.mutBorrow_of_current⟩⟩
       | _ => simp [BC.Value.substDecl] at hs
   | shrBorrow he h₀ ih =>
       intro ψ κs σs hψ hσ hs; subst he
@@ -338,49 +378,75 @@ theorem GuardedTyVar.of_substDecl {D : BC.DeclCtx} {U_d : BC.TypeDecl}
           · exact ⟨j, hj, .inl h'⟩
           · exact ⟨j, hj, .inr ⟨h₁, .shrLoan rfl h₂⟩⟩
       | _ => simp [BC.Value.substDecl] at hs
-  | resBorrowPromise he h₀ ih =>
+  | resBorrowPromise he hne h₀ ih =>
       intro ψ κs σs hψ hσ hs; subst he
       cases ψ with
-      | var Y => exact guardedFromArg_var hnd hψ hσ hs (.resBorrowPromise rfl h₀)
+      | var Y => exact guardedFromArg_var hnd hψ hσ hs (.resBorrowPromise rfl hne h₀)
       | resBorrow κ p κ' f =>
           simp only [BC.Value.substDecl, BC.Value.resBorrow.injEq] at hs
           obtain ⟨j, hj, ⟨hf, -⟩ | ⟨h₁, h₂⟩⟩ := ih
             (fun x hx => hψ (by simp [BC.Value.typeVars, hx])) hσ hs.2.1
           · cases hf
-          · exact ⟨j, hj, .inr ⟨h₁, .resBorrowPromise rfl h₂⟩⟩
+          · exact ⟨j, hj, .inr ⟨h₁, .resBorrowPromise rfl
+              (by rintro rfl; exact hne (hs.2.1.symm.trans hs.2.2.2)) h₂⟩⟩
       | _ => simp [BC.Value.substDecl] at hs
-  | resBorrowFuture he h₀ ih =>
+  | resBorrowFuture he hne h₀ ih =>
       intro ψ κs σs hψ hσ hs; subst he
       cases ψ with
-      | var Y => exact guardedFromArg_var hnd hψ hσ hs (.resBorrowFuture rfl h₀)
+      | var Y => exact guardedFromArg_var hnd hψ hσ hs (.resBorrowFuture rfl hne h₀)
       | resBorrow κ p κ' f =>
           simp only [BC.Value.substDecl, BC.Value.resBorrow.injEq] at hs
           obtain ⟨j, hj, ⟨hf, -⟩ | ⟨h₁, h₂⟩⟩ := ih
             (fun x hx => hψ (by simp [BC.Value.typeVars, hx])) hσ hs.2.2.2
           · cases hf
-          · exact ⟨j, hj, .inr ⟨h₁, .resBorrowFuture rfl h₂⟩⟩
+          · exact ⟨j, hj, .inr ⟨h₁, .resBorrowFuture rfl
+              (by rintro rfl; exact hne (hs.2.1.symm.trans hs.2.2.2)) h₂⟩⟩
       | _ => simp [BC.Value.substDecl] at hs
-  | resLoanPromise he h₀ ih =>
+  | resBorrowRefl he h₀ ih =>
       intro ψ κs σs hψ hσ hs; subst he
       cases ψ with
-      | var Y => exact guardedFromArg_var hnd hψ hσ hs (.resLoanPromise rfl h₀)
+      | var Y => exact guardedFromArg_var hnd hψ hσ hs (.resBorrowRefl rfl h₀)
+      | resBorrow κ p κ' f =>
+          simp only [BC.Value.substDecl, BC.Value.resBorrow.injEq] at hs
+          obtain ⟨j, hj, h' | ⟨h₁, h₂⟩⟩ := ih
+            (fun x hx => hψ (by simp [BC.Value.typeVars, hx])) hσ hs.2.2.2
+          · exact ⟨j, hj, .inl h'⟩
+          · exact ⟨j, hj, .inr ⟨h₁, h₂.resBorrow_of_future⟩⟩
+      | _ => simp [BC.Value.substDecl] at hs
+  | resLoanPromise he hne h₀ ih =>
+      intro ψ κs σs hψ hσ hs; subst he
+      cases ψ with
+      | var Y => exact guardedFromArg_var hnd hψ hσ hs (.resLoanPromise rfl hne h₀)
       | resLoan κ p q κ' f =>
           simp only [BC.Value.substDecl, BC.Value.resLoan.injEq] at hs
           obtain ⟨j, hj, ⟨hf, -⟩ | ⟨h₁, h₂⟩⟩ := ih
             (fun x hx => hψ (by simp [BC.Value.typeVars, hx])) hσ hs.2.1
           · cases hf
-          · exact ⟨j, hj, .inr ⟨h₁, .resLoanPromise rfl h₂⟩⟩
+          · exact ⟨j, hj, .inr ⟨h₁, .resLoanPromise rfl
+              (by rintro rfl; exact hne (hs.2.1.symm.trans hs.2.2.1)) h₂⟩⟩
       | _ => simp [BC.Value.substDecl] at hs
-  | resLoanCurrent he h₀ ih =>
+  | resLoanCurrent he hne h₀ ih =>
       intro ψ κs σs hψ hσ hs; subst he
       cases ψ with
-      | var Y => exact guardedFromArg_var hnd hψ hσ hs (.resLoanCurrent rfl h₀)
+      | var Y => exact guardedFromArg_var hnd hψ hσ hs (.resLoanCurrent rfl hne h₀)
       | resLoan κ p q κ' f =>
           simp only [BC.Value.substDecl, BC.Value.resLoan.injEq] at hs
           obtain ⟨j, hj, ⟨hf, -⟩ | ⟨h₁, h₂⟩⟩ := ih
             (fun x hx => hψ (by simp [BC.Value.typeVars, hx])) hσ hs.2.2.1
           · cases hf
-          · exact ⟨j, hj, .inr ⟨h₁, .resLoanCurrent rfl h₂⟩⟩
+          · exact ⟨j, hj, .inr ⟨h₁, .resLoanCurrent rfl
+              (by rintro rfl; exact hne (hs.2.1.symm.trans hs.2.2.1)) h₂⟩⟩
+      | _ => simp [BC.Value.substDecl] at hs
+  | resLoanRefl he h₀ ih =>
+      intro ψ κs σs hψ hσ hs; subst he
+      cases ψ with
+      | var Y => exact guardedFromArg_var hnd hψ hσ hs (.resLoanRefl rfl h₀)
+      | resLoan κ p q κ' f =>
+          simp only [BC.Value.substDecl, BC.Value.resLoan.injEq] at hs
+          obtain ⟨j, hj, h' | ⟨h₁, h₂⟩⟩ := ih
+            (fun x hx => hψ (by simp [BC.Value.typeVars, hx])) hσ hs.2.2.1
+          · exact ⟨j, hj, .inl h'⟩
+          · exact ⟨j, hj, .inr ⟨h₁, h₂.resLoan_of_current⟩⟩
       | _ => simp [BC.Value.substDecl] at hs
   | resLoanFuture he h₀ ih =>
       intro ψ κs σs hψ hσ hs; subst he
@@ -518,28 +584,31 @@ theorem GuardedTyVar.of_substDecl {D : BC.DeclCtx} {U_d : BC.TypeDecl}
       | _ => simp [BC.Value.substDecl] at hs
 
 /-- Inversion of `guarded_tyvar` at a mutable borrow: both components are guarded positions
-    (RC-17). -/
+    (RC-17; with equal endpoints, RC-17b, read at the flag of the borrow, hence at `true`). -/
 theorem GuardedTyVar.mutBorrow_inv {D : BC.DeclCtx} {b : Bool} {κ : Option BC.LftVar}
     {p c : BC.Value} {a : String} (h : GuardedTyVar D b (.mutBorrow κ p c) a) :
     GuardedTyVar D true p a ∨ GuardedTyVar D true c a := by
   cases h with
-  | mutBorrowPromise he h => cases he; exact .inl h
-  | mutBorrowCurrent he h => cases he; exact .inr h
+  | mutBorrowPromise he _ h => cases he; exact .inl h
+  | mutBorrowCurrent he _ h => cases he; exact .inr h
+  | mutBorrowRefl he h => cases he; exact .inr h.flag_true
   | _ => contradiction
 
-/-- A guarded variable of a mutable borrow is guarded at any flag. -/
+/-- A guarded variable of a mutable borrow with different endpoints is guarded at any flag. -/
 theorem GuardedTyVar.mutBorrow_any {D : BC.DeclCtx} {b b' : Bool} {κ : Option BC.LftVar}
-    {p c : BC.Value} {a : String} (h : GuardedTyVar D b (.mutBorrow κ p c) a) :
+    {p c : BC.Value} {a : String} (hne : p ≠ c) (h : GuardedTyVar D b (.mutBorrow κ p c) a) :
     GuardedTyVar D b' (.mutBorrow κ p c) a :=
-  h.mutBorrow_inv.elim (fun h => .mutBorrowPromise rfl h) (fun h => .mutBorrowCurrent rfl h)
+  h.mutBorrow_inv.elim (fun h => .mutBorrowPromise rfl hne h)
+    (fun h => .mutBorrowCurrent rfl hne h)
 
-/-- A guarded variable of a reserved borrow is guarded at any flag. -/
+/-- A guarded variable of a reserved borrow with different endpoints is guarded at any flag. -/
 theorem GuardedTyVar.resBorrow_any {D : BC.DeclCtx} {b b' : Bool} {κ κ' : Option BC.LftVar}
-    {p f : BC.Value} {a : String} (h : GuardedTyVar D b (.resBorrow κ p κ' f) a) :
+    {p f : BC.Value} {a : String} (hne : p ≠ f) (h : GuardedTyVar D b (.resBorrow κ p κ' f) a) :
     GuardedTyVar D b' (.resBorrow κ p κ' f) a := by
   cases h with
-  | resBorrowPromise he h => cases he; exact .resBorrowPromise rfl h
-  | resBorrowFuture he h => cases he; exact .resBorrowFuture rfl h
+  | resBorrowPromise he _ h => cases he; exact .resBorrowPromise rfl hne h
+  | resBorrowFuture he _ h => cases he; exact .resBorrowFuture rfl hne h
+  | resBorrowRefl he _ => cases he; exact absurd rfl hne
   | _ => contradiction
 
 /-- Inversion of `guarded_tyvar` at a mutable loan. -/
@@ -547,6 +616,40 @@ theorem GuardedTyVar.mutLoan_inv {D : BC.DeclCtx} {b : Bool} {κ : Option BC.Lft
     {τ : BC.Value} {a : String} (h : GuardedTyVar D b (.mutLoan κ τ) a) : GuardedTyVar D b τ a := by
   cases h with
   | mutLoan he h => cases he; exact h
+  | _ => contradiction
+
+/-- Inversion of `guarded_tyvar` at a mutable borrow with equal endpoints (RC-17b). -/
+theorem GuardedTyVar.mutBorrow_refl_inv {D : BC.DeclCtx} {b : Bool} {κ : Option BC.LftVar}
+    {τ : BC.Value} {a : String} (h : GuardedTyVar D b (.mutBorrow κ τ τ) a) :
+    GuardedTyVar D b τ a := by
+  cases h with
+  | mutBorrowPromise he hne _ => cases he; exact absurd rfl hne
+  | mutBorrowCurrent he hne _ => cases he; exact absurd rfl hne
+  | mutBorrowRefl he h => cases he; exact h
+  | _ => contradiction
+
+/-- A variable guarded in the mutable-borrow component `&κ mut (τ_f | τ_p)` of a reserved borrow
+    is guarded in the reserved borrow. -/
+theorem GuardedTyVar.resBorrow_of_mutBorrow {D : BC.DeclCtx} {b : Bool}
+    {κ κ' : Option BC.LftVar} {τ_p τ_f : BC.Value} {a : String}
+    (h : GuardedTyVar D b (.mutBorrow κ τ_f τ_p) a) :
+    GuardedTyVar D b (.resBorrow κ' τ_p κ τ_f) a := by
+  cases h with
+  | mutBorrowPromise he hne h => cases he; exact .resBorrowFuture rfl (Ne.symm hne) h
+  | mutBorrowCurrent he hne h => cases he; exact .resBorrowPromise rfl (Ne.symm hne) h
+  | mutBorrowRefl he h => cases he; exact .resBorrowRefl rfl h
+  | _ => contradiction
+
+/-- A variable guarded in the mutable-borrow component `&κ mut (τ_p | τ_c)` of a reserved loan
+    is guarded in the reserved loan. -/
+theorem GuardedTyVar.resLoan_of_mutBorrow {D : BC.DeclCtx} {b : Bool}
+    {κ κ' : Option BC.LftVar} {τ_p τ_c τ_f : BC.Value} {a : String}
+    (h : GuardedTyVar D b (.mutBorrow κ τ_p τ_c) a) :
+    GuardedTyVar D b (.resLoan κ τ_p τ_c κ' τ_f) a := by
+  cases h with
+  | mutBorrowPromise he hne h => cases he; exact .resLoanPromise rfl hne h
+  | mutBorrowCurrent he hne h => cases he; exact .resLoanCurrent rfl hne h
+  | mutBorrowRefl he h => cases he; exact .resLoanRefl rfl h
   | _ => contradiction
 
 /-- **A variable guarded in an instantiated field of an ADT is guarded in the ADT.** -/
@@ -845,6 +948,28 @@ theorem AdtLftForgettable.of_declTy {D : DeclCtx} (hD : D.WellFormed) {T : Strin
   · have hle := hsub.1 (hconsU c hc)
     simpa only [TypeDecl.lftArg_map (f := (·.bind (T_d.lftArg αs'))) rfl] using hle
 
+/-- The mutable borrow `&β mut (τ_f | τ_p)` of a declared reserved borrow is a declared type. -/
+theorem WfDeclTy.resBorrow_componentPol {D : DeclCtx} {p : Variance} {T_d : TypeDecl}
+    {α β : Option LftVar} {gp gf : Value}
+    (h : WfDeclTy D false p T_d (.resBorrow α gp β gf)) :
+    WfDeclTy D false p T_d (.mutBorrow β gf gp) := by
+  obtain ⟨hv, hw, hne, hsc⟩ := h
+  rw [Value.WellFormed.resBorrow_iff] at hw
+  simp only [Value.noEmptyLifetime] at hne
+  obtain ⟨a, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2.2.2.1
+  obtain ⟨b, rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp hw.2.2.2.2
+  rw [← LftVar.monadLift_eq_ofOpt a, ← LftVar.monadLift_eq_ofOpt b] at hv
+  cases hv with
+  | resBorrow he hα hβ hp hf =>
+      injection he with ha hp' hb hf'
+      rw [LftVar.monadLift_inj] at ha hb
+      subst ha hb hp' hf'
+      exact ⟨by rw [← LftVar.monadLift_eq_ofOpt]; exact .mutBorrow rfl hβ hf hp,
+        Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2.1, hw.2.1, hw.2.2.2.2⟩,
+        by simp only [Value.noEmptyLifetime]; exact ⟨hne.2.1, hne.2.2.2, hne.2.2.1⟩,
+        fun x hx => hsc x (by simp only [Value.allLifetimes, Finset.mem_union] at hx ⊢; tauto)⟩
+  | _ => simp only [reduceCtorEq] at *
+
 /-- The components of a declared reserved loan. -/
 theorem WfDeclTy.resLoan_parts {D : DeclCtx} {p : Variance} {T_d : TypeDecl}
     {α β : Option LftVar} {gp gc gf : Value}
@@ -1025,11 +1150,19 @@ theorem ForgettableMixed.substDeclPol {D : DeclCtx} (hD : D.WellFormed)
     simp only [Value.substDecl]
     exact .lit rfl
   case fmutBorrow =>
-    intro Γ' Α ins' v β τp τc hv hsub hfc _ _ hΓ' hΑ p hp hw hg
-    subst hv hΓ' hΑ
-    exact ForgettableMixed.of_bc_le_any
-      (hBC hp hw (fun a h j hj hname => hg a h.mutBorrow_any j hj hname)
-        (.mutBorrow rfl hsub hfc)) (Ctx.Le.refl _)
+    intro Γ' Α ins' v β τp τc hv hsub hfc _ ihc hΓ' hΑ p hp hw hg
+    subst hv
+    by_cases hpc : τp = τc
+    · -- RC-17b: equal endpoints, the give-back is `SubtypeMixed-Refl` at `ε`
+      subst hpc
+      obtain ⟨-, -, -, -, hwc⟩ := hw.mutBorrow_inv
+      have ih' := ihc hΓ' rfl hp hwc (fun a h => hg a h.mutBorrow_of_current)
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind]
+      exact .mutBorrow rfl (.refl rfl) ih'
+    · subst hΓ' hΑ
+      exact ForgettableMixed.of_bc_le_any
+        (hBC hp hw (fun a h j hj hname => hg a (h.mutBorrow_any hpc) j hj hname)
+          (.mutBorrow rfl hsub hfc)) (Ctx.Le.refl _)
   case fshrBorrow =>
     intro Γ' Α ins' v β τ hv hΓ' hΑ p hp hw hg
     subst hv
@@ -1056,21 +1189,36 @@ theorem ForgettableMixed.substDeclPol {D : DeclCtx} (hD : D.WellFormed)
     · exact .inr (.inl (LftDead.of_lftCtx h))
     · exact absurd hγ (Finset.notMem_empty _)
   case fresBorrow =>
-    intro Γ' Α ins' v α β τp τf hv hm _ hΓ' hΑ p hp hw hg
-    subst hv hΓ' hΑ
-    exact ForgettableMixed.of_bc_le_any
-      (hBC hp hw (fun a h j hj hname => hg a h.resBorrow_any j hj hname)
-        (.resBorrow rfl hm)) (Ctx.Le.refl _)
+    intro Γ' Α ins' v α β τp τf hv hm ihm hΓ' hΑ p hp hw hg
+    subst hv
+    by_cases hpf : τp = τf
+    · -- RC-17b: equal endpoints, through the mutable borrow `&β mut (τf | τp)`
+      subst hpf
+      have ih' := ihm hΓ' hΑ hp (WfDeclTy.resBorrow_componentPol hw)
+        (fun a h => hg a h.mutBorrow_refl_inv.resBorrow_of_promise)
+      simp only [Value.substDecl, TypeDecl.substLftVar_bind] at ih' ⊢
+      exact .resBorrow rfl ih'
+    · subst hΓ' hΑ
+      exact ForgettableMixed.of_bc_le_any
+        (hBC hp hw (fun a h j hj hname => hg a (h.resBorrow_any hpf) j hj hname)
+          (.resBorrow rfl hm)) (Ctx.Le.refl _)
   case fresLoan =>
-    intro Γ' Α ins' v α β τp τc τf hv hm hl _ ihl hΓ' hΑ p hp hw hg
+    intro Γ' Α ins' v α β τp τc τf hv hm hl ihm ihl hΓ' hΑ p hp hw hg
     subst hv
     obtain ⟨hwm, hwl⟩ := WfDeclTy.resLoan_parts hw
     have hl' := ihl hΓ' hΑ hp hwl (fun a h => hg a (.resLoanFuture rfl h.mutLoan_inv))
     subst hΓ' hΑ
-    have hm' := ForgettableMixed.of_bc_le_any (G := G) (ε := ε) (Γ := Γ)
-      (hBC hp hwm (fun a h j hj hname => hg a (h.mutBorrow_inv.elim
-        (fun h => .resLoanPromise rfl h) (fun h => .resLoanCurrent rfl h)) j hj hname) hm)
-      (Ctx.Le.refl _)
+    have hm' : ForgettableMixed D Δ Γ G ε ∅ ins'
+        ((Value.mutBorrow α τp τc).substDecl T_d (αs.map LftVar.ofOpt) τs) := by
+      by_cases hpc : τp = τc
+      · -- RC-17b: equal endpoints, through the mutable borrow `&α mut (τc | τc)`
+        subst hpc
+        exact ihm rfl rfl hp hwm (fun a h => hg a h.mutBorrow_refl_inv.resLoan_of_current)
+      · exact ForgettableMixed.of_bc_le_any
+          (hBC hp hwm (fun a h j hj hname => hg a (h.mutBorrow_inv.elim
+            (fun h => .resLoanPromise rfl hpc h) (fun h => .resLoanCurrent rfl hpc h)) j hj hname)
+            hm)
+          (Ctx.Le.refl _)
     simp only [Value.substDecl, TypeDecl.substLftVar_bind] at hm' hl' ⊢
     exact .resLoan rfl hm' hl'
   case fadt =>

@@ -5700,7 +5700,10 @@ figures below, the polarity of these rules is not written, except in the premise
 #box[SubtypeMixed-Adt] which, at $epsilon != circle.small$, also compares in $Gamma$ (BC's
 judgement) the type arguments at the guarded positions of the declaration (RC-15,
 _Definition (guarded type parameters)_ below), so that the comparison of the arguments yields
-that of the instantiated fields. #box[ForgettableMixed-FnPtr] keeps
+that of the instantiated fields, and in that of #box[ForgettableMixed-Adt] which, at
+$epsilon != circle.small$, also asks the forget-marked arguments at the guarded positions to be
+forgettable in $Gamma$ (BC's forgettability, RC-16), so that the forgettability of the arguments
+yields that of the instantiated fields. #box[ForgettableMixed-FnPtr] keeps
 no premise. With the polarity $+Gamma_b$, the rules for
 function pointers instead compare parameters at $-Gamma_b$ and outputs at $+Gamma_b$ in $Gamma$ extended by
 the opened binders (#box[SubtypeMixed-FnPtr-Pos]; as in BC's _Subtype-FnPtr_, the mechanization
@@ -5799,12 +5802,23 @@ judgement, as a leaf read by #box[SubtypeMixed-FnPtr-Neg-Local]), RC-15. The jud
 $#ptyguarded($cal(D)$, $b$, $tau$, $a$)$ (@fig-llbca-tyguarded) states that the type variable $a$
 occurs in the declared type $tau$ below a function-pointer type or in a _give-back position_ (the
 promise or the current type of a mutable borrow, the promise or the future of a reserved borrow,
-the promise or the current type of a reserved loan), directly or in a type argument that the
-declaration of an ADT places at such a position; $b$ records that the position is already one.
-The give-back positions are guarded (RC-17) because the forgettability of a declared borrow
-compares its promise and its current type by an arbitrary derivation of the declaration, whose
-instantiation at $epsilon != circle.small$ is only available in $Gamma$ (see (P-fields-forget)
-below). The $j$-th type parameter of a declaration $T_d$ is guarded when it occurs so in a field of
+the promise or the current type of a reserved loan, when these two endpoints differ), directly or
+in a type argument that the declaration of an ADT places at such a position; $b$ records that the
+position is already one. The guarded positions serve both #box[SubtypeMixed-Adt], which compares
+their arguments in $Gamma$ (RC-15), and #box[ForgettableMixed-Adt], which asks their forget-marked
+arguments to be forgettable in $Gamma$ (RC-16): each guarded position tightens both rules at
+$epsilon != circle.small$. The give-back positions are guarded (RC-17) because the forgettability
+of a declared borrow compares its current type with its promise by an arbitrary derivation of the
+declaration: at $epsilon != circle.small$ (see (P-fields-forget) below) this derivation is
+instantiated by BC in $Gamma$, at the arguments of the guarded parameters and at $()$ for the
+other ones (which also covers the intermediate types of the derivation), which yields the
+comparison of the instantiated give-back when its endpoints mention only guarded parameters.
+When the two endpoints are equal, the instantiated give-back is derived by #box[SubtypeMixed-Refl]
+at $epsilon$ instead and the borrowed type is not a guarded position
+(#box[GuardedTyVar-MutableBorrow-Refl], #box[GuardedTyVar-ReservedBorrow-Refl],
+#box[GuardedTyVar-ReservedLoan-Refl], RC-17b): a field $r : #tmutb($alpha$, $X$, $X$)$ does not
+guard $X$, so that two instantiations of its ADT are still compared at $epsilon$ only, e.g. at
+the entry of a call through a function pointer. The $j$-th type parameter of a declaration $T_d$ is guarded when it occurs so in a field of
 one of its constructors:
 $
   #ptyparamguarded($cal(D)$, $T_d$, $j$) ::= exists C in T_d.#kw("constructors"), phi in C.#kw("fields").
@@ -5839,13 +5853,18 @@ occurring type variable is guarded.
     ) $),
     $ #nrule(
       name: [GuardedTyVar-MutableBorrow-Promise],
-      $#ptyguarded($cal(D)$, $#lltrue$, $tau_p$, $a$)$,
+      $tau_p != tau_c quad #ptyguarded($cal(D)$, $#lltrue$, $tau_p$, $a$)$,
       $#ptyguarded($cal(D)$, $b$, $#tmutb($kappa^?$, $tau_p$, $tau_c$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-MutableBorrow-Current],
-      $#ptyguarded($cal(D)$, $#lltrue$, $tau_c$, $a$)$,
+      $tau_p != tau_c quad #ptyguarded($cal(D)$, $#lltrue$, $tau_c$, $a$)$,
       $#ptyguarded($cal(D)$, $b$, $#tmutb($kappa^?$, $tau_p$, $tau_c$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-MutableBorrow-Refl],
+      $#ptyguarded($cal(D)$, $b$, $tau$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tmutb($kappa^?$, $tau$, $tau$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-SharedBorrow],
@@ -5862,33 +5881,42 @@ occurring type variable is guarded.
       $#ptyguarded($cal(D)$, $b$, $tau$, $a$)$,
       $#ptyguarded($cal(D)$, $b$, $#tshrl($kappa^?$, $tau$)$, $a$)$,
     ) $,
-    [],
     $ #nrule(
       name: [GuardedTyVar-ReservedBorrow-Promise],
-      $#ptyguarded($cal(D)$, $#lltrue$, $tau_p$, $a$)$,
+      $tau_p != tau_f quad #ptyguarded($cal(D)$, $#lltrue$, $tau_p$, $a$)$,
       $#ptyguarded($cal(D)$, $b$, $#tresb($kappa^?$, $tau_p$, $kappa'^?$, $tau_f$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-ReservedBorrow-Future],
-      $#ptyguarded($cal(D)$, $#lltrue$, $tau_f$, $a$)$,
+      $tau_p != tau_f quad #ptyguarded($cal(D)$, $#lltrue$, $tau_f$, $a$)$,
       $#ptyguarded($cal(D)$, $b$, $#tresb($kappa^?$, $tau_p$, $kappa'^?$, $tau_f$)$, $a$)$,
     ) $,
     $ #nrule(
+      name: [GuardedTyVar-ReservedBorrow-Refl],
+      $#ptyguarded($cal(D)$, $b$, $tau$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tresb($kappa^?$, $tau$, $kappa'^?$, $tau$)$, $a$)$,
+    ) $,
+    [],
+    $ #nrule(
       name: [GuardedTyVar-ReservedLoan-Promise],
-      $#ptyguarded($cal(D)$, $#lltrue$, $tau_p$, $a$)$,
+      $tau_p != tau_c quad #ptyguarded($cal(D)$, $#lltrue$, $tau_p$, $a$)$,
       $#ptyguarded($cal(D)$, $b$, $#tresl($kappa^?$, $tau_p$, $tau_c$, $kappa'^?$, $tau_f$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-ReservedLoan-Current],
-      $#ptyguarded($cal(D)$, $#lltrue$, $tau_c$, $a$)$,
+      $tau_p != tau_c quad #ptyguarded($cal(D)$, $#lltrue$, $tau_c$, $a$)$,
       $#ptyguarded($cal(D)$, $b$, $#tresl($kappa^?$, $tau_p$, $tau_c$, $kappa'^?$, $tau_f$)$, $a$)$,
+    ) $,
+    $ #nrule(
+      name: [GuardedTyVar-ReservedLoan-Refl],
+      $#ptyguarded($cal(D)$, $b$, $tau$, $a$)$,
+      $#ptyguarded($cal(D)$, $b$, $#tresl($kappa^?$, $tau$, $tau$, $kappa'^?$, $tau_f$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-ReservedLoan-Future],
       $#ptyguarded($cal(D)$, $b$, $tau_f$, $a$)$,
       $#ptyguarded($cal(D)$, $b$, $#tresl($kappa^?$, $tau_p$, $tau_c$, $kappa'^?$, $tau_f$)$, $a$)$,
     ) $,
-    [],
     grid.cell(colspan: 2,
     $ #nrule(
       name: [GuardedTyVar-Adt-Arg],
@@ -6796,10 +6824,13 @@ guarded positions (RC-15) to be forgettable in $Gamma$ by BC's forgettability (R
 (P-fields-forget) For a well-formed declaration context, the instantiated fields of an ADT
 forgettable at $epsilon$ are forgettable at $epsilon$: the declaration's own forgettability is
 instantiated node by node, the structural nodes at $epsilon$, a forget-marked parameter at an
-unguarded position by the forgettability of its argument at $epsilon$, and a declared borrow
-(whose give-back is an arbitrary derivation of the declaration, possibly through intermediate
-types) or a nested ADT argument at a guarded position, which mention only guarded parameters
-(RC-17), by BC's own instantiation in $Gamma$ and (P-mono).
+unguarded position by the forgettability of its argument at $epsilon$, a declared borrow with
+different endpoints (whose give-back is an arbitrary derivation of the declaration, possibly
+through intermediate types) or a nested ADT argument at a guarded position, whose endpoints
+mention only guarded parameters (RC-17), by BC's own instantiation in $Gamma$ at the arguments
+of the guarded parameters and at $()$ for the other ones (which covers the intermediate types)
+and (P-mono), and a declared borrow with equal endpoints by #box[SubtypeMixed-Refl] at $epsilon$
+for its give-back and the forgettability of its borrowed type at $epsilon$ (RC-17b).
 Without the premise this fails at $plus.minus Gamma_b$: a give-back
 $"fn"() -> tau <= "fn"() -> bot_tau$ of a field needs $tau$ forgettable at $+Gamma_b$ or in
 $Gamma$, not only at $plus.minus Gamma_b$.
