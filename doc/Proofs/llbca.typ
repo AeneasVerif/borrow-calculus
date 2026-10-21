@@ -7317,10 +7317,6 @@ $g in G'$, so its protection is anchored at anchors for $g$, which are the calle
 $g$, frozen in the caller: it stays a protection against $G' without {gamma}$ in the caller
 (RC-22). Without the indexing by the ghosts, such a leaf could be anchored only at a lifetime
 frozen by the inner call, which the caller may place below $g$ after the return (RC-11b).
-This covers every comparison read at $plus.minus Gamma_b$ of a returned value, not only its
-links: the pins of its function pointers (RC-19, a pin may be a whole
-#box[SharedSubtypeMixed-FnPtr-Link] leaf) and the shared views of its shared borrows and loans
-(RC-18).
 
 $
   #epopframe($#bnil$) &::= #bnil \
