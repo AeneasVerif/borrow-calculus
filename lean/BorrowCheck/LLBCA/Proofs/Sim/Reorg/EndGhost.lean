@@ -30,147 +30,117 @@ open BorrowCheck.BC (Lifetime)
 
 open scoped Classical
 
-/-- **RC-11b, argument (iii), for a link** (B18, WP5-end, non-nested call): a link read at
-    `±Γ₁` in the body context `Γ₁ = freeze_ptr(Γ₀)` of a pointer call outside any other one
-    (`Γ.ghosts = ∅`) is a link read at `±` in `kill(Γ₀, {γ})`, where `γ` is dead and no ghost is
-    left: its `-FnPtr-Neg-Kill` leaves, BC in `kill(Γ₁, {γ})`, become `-FnPtr-Neg-Local` ones
-    (`SubtypeMixed.transport_polL`). -/
-theorem SubtypeMixed.endGhost_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ : Lifetime}
-    {Α : BC.LftSet} {τ τ' : BC.Value} (hγ : γ ∉ Γ.live) (hng : Γ.ghosts = ∅)
-    (h : SubtypeMixed D Δ (Γ.freshBelowGhost γ).freezePtr (Γ.freshBelowGhost γ).freezePtr.ghosts
-      (.pm (Γ.freshBelowGhost γ).freezePtr) Α τ τ') :
-    SubtypeMixed D Δ ((Γ.freshBelowGhost γ).killSet {γ}) ((Γ.freshBelowGhost γ).killSet {γ}).ghosts
-      (.pm ((Γ.freshBelowGhost γ).killSet {γ})) Α τ τ' := by
-  have hk : ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx = Γ.toLftCtx :=
+/-- The reading context `kill(Γ₀, {γ})` after a pointer call has the ghosts of `Γ`, which are
+    ghosts of the body context `freeze_ptr(Γ₀)`; the ghost `γ` it drops is dead. -/
+theorem LftCtx.endGhost_shrink {Γ : LftCtx} {γ : Lifetime} :
+    GhostsShrink (Γ.freshBelowGhost γ).freezePtr ((Γ.freshBelowGhost γ).killSet {γ}) :=
+  ⟨Finset.inter_subset_left, fun _ hg hn hl => hn (Finset.mem_inter.mpr ⟨hg, hl⟩)⟩
+
+/-- **RC-11b, argument (iv) (RC-22)**: the protections of the body context `Γ₁ = freeze_ptr(Γ₀)`
+    of a pointer call move to the caller `kill(Γ₀, {γ})`. A leaf protected against a set `G₀`
+    of ghosts of `Γ₁` keeps its protection against the enclosing ghosts `G₀ ∖ {γ}` when there is
+    one: the enclosing ghosts are frozen in `Γ₀` (`hgf`), so their anchors in `Γ₁` are anchors
+    of `Γ₀` (`freeze_ptr` anchors the caller's live lifetimes for `γ` only), frozen in `Γ`, and
+    the orderings of `Γ = kill(Γ₀, {γ})` hold in `Γ₁`. -/
+theorem LftCtx.endGhost_protT {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ.live)
+    (hgf : Γ.GhostsFrozen) :
+    ProtT (Γ.freshBelowGhost γ).freezePtr ((Γ.freshBelowGhost γ).killSet {γ})
+      (Γ.freshBelowGhost γ).freezePtr.ghosts ((Γ.freshBelowGhost γ).killSet {γ}).ghosts := by
+  have hk : (Γ.freshBelowGhost γ).toLftCtx.killSet {γ} = Γ.toLftCtx :=
     LftCtx.killSet_freshBelowGhost hγ
-  have hgh : (Γ.freshBelowGhost γ).ghosts = {γ} := by
-    simp [LftCtx.freshBelowGhost, hng]
-  have hg₂ : ((Γ.freshBelowGhost γ).killSet {γ}).ghosts = ∅ := by
-    change (Γ.freshBelowGhost γ).ghosts ∩ ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx.live = ∅
-    rw [hgh, hk]
-    exact Finset.singleton_inter_of_notMem hγ
   have hΓ : BC.Ctx.Le (Γ.freshBelowGhost γ).freezePtr.toLftCtx
       ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx :=
     (BC.Ctx.Le.freeze_back _).trans (BC.Ctx.Le.killSet_self _ {γ})
-  have hK : BC.Ctx.Le ((Γ.freshBelowGhost γ).freezePtr.toLftCtx.killSet
-      (Γ.freshBelowGhost γ).freezePtr.ghosts)
-      (((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx.killSet ∅) := by
-    rw [killSet_empty_bc]
-    change BC.Ctx.Le ((Γ.freshBelowGhost γ).toLftCtx.freeze.killSet (Γ.freshBelowGhost γ).ghosts)
-      ((Γ.freshBelowGhost γ).toLftCtx.killSet {γ})
-    rw [hgh]
-    exact (BC.Ctx.Le.freeze_back _).killSet {γ}
-  have hlt : ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx.lifetimes ⊆
-      (Γ.freshBelowGhost γ).freezePtr.toLftCtx.lifetimes := by
-    intro x hx
-    rw [BC.LftCtx.mem_lifetimes_iff_live] at hx ⊢
-    by_contra hn
-    exact (hΓ.2 x hn).not_live hx
-  rw [hg₂]
-  exact h.transport_polL hΓ hK rfl (AlphaRetargetIn.refl _ _) ⟨_, rfl, hlt, rfl⟩
+  refine ⟨ProtT.live_of_le hΓ, fun G₀ _ hne r hr hanc hkl => ?_⟩
+  -- the enclosing ghosts kept: ghosts of `Γ`, frozen in `Γ`
+  have hgc : ∀ g ∈ G₀ ∩ ((Γ.freshBelowGhost γ).killSet {γ}).ghosts,
+      g ∈ G₀ ∧ g ∈ Γ.ghosts ∧ g ∈ Γ.frozen := by
+    intro g hg
+    obtain ⟨hg₀, hgk⟩ := Finset.mem_inter.mp hg
+    obtain ⟨hg₁, hgl⟩ := Finset.mem_inter.mp hgk
+    have hgl' : g ∈ Γ.live := by
+      have : g ∈ ((Γ.freshBelowGhost γ).toLftCtx.killSet {γ}).live := hgl
+      rwa [hk] at this
+    rcases Finset.mem_union.mp hg₁ with hg₁ | hg₁
+    · exact ⟨hg₀, hg₁, hgf hg₁⟩
+    · rw [Finset.mem_singleton.mp hg₁] at hgl'
+      exact absurd hgl' hγ
+  -- their anchors in `Γ₁` are anchors of `Γ`
+  have hanc₀ : ∀ g ∈ G₀ ∩ ((Γ.freshBelowGhost γ).killSet {γ}).ghosts, (g, r) ∈ Γ.anchors := by
+    intro g hg
+    obtain ⟨hg₀, -, hgfz⟩ := hgc g hg
+    rcases Finset.mem_union.mp (hanc g hg₀) with h | h
+    · exact h
+    · exact absurd hgfz (Finset.mem_sdiff.mp (Finset.mem_product.mp h).1).2
+  obtain ⟨g₀, hg₀⟩ := hne
+  have hrf : r ∈ Γ.frozen := (Γ.anchorsFrozen _ (hanc₀ g₀ hg₀)).2
+  have hfz : ((Γ.freshBelowGhost γ).killSet {γ}).frozen = Γ.frozen :=
+    congrArg BC.LftCtx.frozen hk
+  refine ⟨hfz ▸ hrf, fun g hg => ?_, ?_⟩
+  · refine Finset.mem_filter.mpr ⟨hanc₀ g hg, ?_⟩
+    change g ∈ ((Γ.freshBelowGhost γ).killSet {γ}).frozen ∧
+      r ∈ ((Γ.freshBelowGhost γ).killSet {γ}).frozen
+    rw [hfz]
+    exact ⟨(hgc g hg).2.2, hrf⟩
+  · change BC.LftLive (((Γ.freshBelowGhost γ).toLftCtx.killSet {γ}).killSet _) r
+    rw [hk, BC.LftLive.killSet_iff]
+    refine ⟨Γ.toLftCtx.frozenLive hrf, fun ⟨g, hg, hle⟩ => ?_⟩
+    have hle₁ : BC.LftLe (Γ.freshBelowGhost γ).freezePtr.toLftCtx (some r) (some g) :=
+      (BC.Ctx.Le.freeze_self _).lftLe
+        (BC.LftLe.freshBelow_of_live hle (Γ.toLftCtx.frozenLive hrf))
+    exact (BC.LftLive.killSet_iff.mp hkl).2 ⟨g, (hgc g hg).1, hle₁⟩
 
 /-- **RC-11b, argument (iii)/(iv)**: the environment well-formedness in the body context
     `freeze_ptr(Γ₀)` of a pointer call gives the permissive one in `kill(Γ₀, {γ})`, where `γ`
-    is dead and is no longer a ghost. The type-variable context invariant and the frozen
-    variables are read in the caller context `Γ` (`htv`, `hvars`): `freeze_ptr(Γ₀)` freezes
-    every live lifetime of `Γ₀`, so it says nothing about the frozen lifetimes of `Γ`. -/
+    is dead and is no longer a ghost, in a nested call as well: the protections against the
+    enclosing ghosts move by `LftCtx.endGhost_protT` (RC-22). The type-variable context
+    invariant and the frozen variables are read in the caller context `Γ` (`htv`, `hvars`):
+    `freeze_ptr(Γ₀)` freezes every live lifetime of `Γ₀`, so it says nothing about the frozen
+    lifetimes of `Γ`. -/
 theorem Env.WellFormed.endGhost_ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {γ : Lifetime} {Ω : Env} (hfresh : Γ.fresh γ) (hgf : Γ.GhostsFrozen)
     (hwf : Env.WellFormedAndLive D Δ (Γ.freshBelowGhost γ).freezePtr Ω)
     (htv : TyVarCtx.WellFormed D Δ Γ.toLftCtx)
     (hvars : ∀ b ∈ Ω.bindings, b.2.VarsFrozen Γ.toLftCtx) :
     Env.WellFormed D Δ ((Γ.freshBelowGhost γ).killSet {γ}) Ω true := by
-  by_cases hng : Γ.ghosts = ∅
-  · -- RC-11b argument (iii): no enclosing pointer call, `kill(Γ₀, {γ})` has no ghost
-    have hk : ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx = Γ.toLftCtx :=
-      LftCtx.killSet_freshBelowGhost hfresh.1
-    have hgh : (Γ.freshBelowGhost γ).ghosts = {γ} := by
-      simp [LftCtx.freshBelowGhost, hng]
-    have hg₂ : ((Γ.freshBelowGhost γ).killSet {γ}).ghosts = ∅ := by
-      change (Γ.freshBelowGhost γ).ghosts ∩ ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx.live = ∅
-      rw [hgh, hk]
-      exact Finset.singleton_inter_of_notMem hfresh.1
-    have hΓ : BC.Ctx.Le (Γ.freshBelowGhost γ).freezePtr.toLftCtx
-        ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx :=
-      (BC.Ctx.Le.freeze_back _).trans (BC.Ctx.Le.killSet_self _ {γ})
-    have hg : BC.Ctx.Le (Γ.freshBelowGhost γ).freezePtr.killGhosts
-        ((Γ.freshBelowGhost γ).killSet {γ}).killGhosts :=
-      ((BC.Ctx.Le.freeze_back (Γ.freshBelowGhost γ).toLftCtx).killSet
-        (Γ.freshBelowGhost γ).ghosts).trans (LftCtx.killGhosts_le_killSet _ {γ})
-    have hlt : ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx.lifetimes ⊆
-        (Γ.freshBelowGhost γ).freezePtr.toLftCtx.lifetimes := by
-      intro x hx
-      rw [BC.LftCtx.mem_lifetimes_iff_live] at hx ⊢
-      by_contra hn
-      exact (hΓ.2 x hn).not_live hx
-    have hgd : ∀ g ∈ (Γ.freshBelowGhost γ).freezePtr.ghosts,
-        ¬ BC.LftLive ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx g := by
-      intro g hgm hl
-      change g ∈ (Γ.freshBelowGhost γ).ghosts at hgm
-      rw [hgh, Finset.mem_singleton] at hgm
-      subst hgm
-      rw [hk] at hl
-      exact hfresh.1 hl
-    have hpin : EndGhostPinTransport D Δ (Γ.freshBelowGhost γ).freezePtr
-        ((Γ.freshBelowGhost γ).killSet {γ}) := by
-      /- PN-TODO(B18-WP5-pin): the pins move from `freeze_ptr(Γ₀)` to `kill(Γ₀, {γ})` (on hold:
-         agent A's pin restatement, RC-19 revision, RC-21 forget/γ-clause on pins, RC-18 shared
-         view chain). With the current `PinProt`: the opening names stay fresh (fewer
-         lifetimes), the `±` derivation moves by `SharedSubtypeMixed.transport_polL`
-         (`-FnPtr-Neg-Kill` leaves read locally, `kill(Γ₁, {γ}) ≤ X′`), the callability survives
-         the weakening (permissive mode, `PinProt.mono`); what is missing is the re-choice of the
-         re-instantiation (`ReinstDead`, targets `{∅} ∪ ghosts`): an occurrence re-instantiated
-         at the ghost `γ` must be re-instantiated at `∅` in `kill(Γ₀, {γ})` (no ghost), i.e. a
-         renaming of the dead lifetime `γ` (dead in `X′`) to `∅` in the `±` derivation. -/
-      sorry
-    exact Env.WellFormed.monoL hΓ hg hg₂ hlt hgd hpin (hk ▸ htv)
-      (fun b hb => hk ▸ hvars b hb) hwf.toWellFormed.mono_allowDead
-  · /- PN-TODO(B18-WP5-end-nested): RC-11b argument (iv), nested pointer call
-       (`Γ.ghosts ≠ ∅`). A `-FnPtr-Neg-Kill` leaf at `G = Γ.ghosts ∪ {γ}` that needs an
-       enclosing ghost dead and is anchored only at a lifetime frozen by the call is not
-       protected in `kill(Γ₀, {γ})` (whose ghosts are `Γ.ghosts`, so `kill(·, Γ.ghosts)` is not
-       the reading context and the leaf cannot become a `-FnPtr-Neg-Local` one). The reference
-       records this as a simulation obligation (RC-11b argument (iv), `doc/Proofs/llbca.typ`,
-       *Function calls*); it is not discharged by the current invariant. -/
+  have hk : ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx = Γ.toLftCtx :=
+    LftCtx.killSet_freshBelowGhost hfresh.1
+  have hΓ : BC.Ctx.Le (Γ.freshBelowGhost γ).freezePtr.toLftCtx
+      ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx :=
+    (BC.Ctx.Le.freeze_back _).trans (BC.Ctx.Le.killSet_self _ {γ})
+  have hsh := LftCtx.endGhost_shrink (Γ := Γ) (γ := γ)
+  have hg : BC.Ctx.Le (Γ.freshBelowGhost γ).freezePtr.killGhosts
+      ((Γ.freshBelowGhost γ).killSet {γ}).killGhosts :=
+    (KillSub.of_le_dead hΓ hsh.2).le
+  have hpin : EndGhostPinTransport D Δ (Γ.freshBelowGhost γ).freezePtr
+      ((Γ.freshBelowGhost γ).killSet {γ}) := by
+    /- PN-TODO(B18-WP5-pin): the pins move from `freeze_ptr(Γ₀)` to `kill(Γ₀, {γ})` (on hold:
+       agent A's pin restatement, RC-19 revision, RC-21 forget/γ-clause on pins, RC-18 shared
+       view chain). With the current `PinProt`: the opening names stay fresh (fewer
+       lifetimes), the `±` derivation moves as the links do (`SubtypeMixed.pm_monoL`, RC-22:
+       `-FnPtr-Neg-Kill` leaves at `G₀` move to `G₀ ∖ {γ}`), the callability survives the
+       weakening (permissive mode, `PinProt.mono`); what is missing is the re-choice of the
+       re-instantiation (`ReinstDead`, targets `{∅} ∪ ghosts`): an occurrence re-instantiated
+       at the ghost `γ` must be re-instantiated at `∅` (or at an enclosing ghost) in
+       `kill(Γ₀, {γ})`, i.e. a renaming of the dead lifetime `γ` in the `±` derivation. -/
     sorry
+  exact Env.WellFormed.monoL hΓ hg hsh (LftCtx.endGhost_protT hfresh.1 hgf) hpin (hk ▸ htv)
+    (fun b hb => hk ▸ hvars b hb) hwf.toWellFormed.mono_allowDead
 
 /-- The droppability of the anonymous bindings (read at `±`, RC-16a) moved from
     `freeze_ptr(Γ₀)` to `kill(Γ₀, {γ})`, as `Env.WellFormed.endGhost_ofFreezePtr` moves the
     well-formedness. -/
 theorem Env.AnonDroppable.endGhost_ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {γ : Lifetime} {Ω : Env} (hfresh : Γ.fresh γ)
+    {γ : Lifetime} {Ω : Env} (hfresh : Γ.fresh γ) (hgf : Γ.GhostsFrozen)
     (h : Env.AnonDroppable D Δ (Γ.freshBelowGhost γ).freezePtr Ω) :
     Env.AnonDroppable D Δ ((Γ.freshBelowGhost γ).killSet {γ}) Ω := by
-  by_cases hng : Γ.ghosts = ∅
-  · -- RC-11b argument (iii), as in `Env.WellFormed.endGhost_ofFreezePtr`
-    have hk : ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx = Γ.toLftCtx :=
-      LftCtx.killSet_freshBelowGhost hfresh.1
-    have hgh : (Γ.freshBelowGhost γ).ghosts = {γ} := by
-      simp [LftCtx.freshBelowGhost, hng]
-    have hg₂ : ((Γ.freshBelowGhost γ).killSet {γ}).ghosts = ∅ := by
-      change (Γ.freshBelowGhost γ).ghosts ∩ ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx.live = ∅
-      rw [hgh, hk]
-      exact Finset.singleton_inter_of_notMem hfresh.1
-    have hΓ : BC.Ctx.Le (Γ.freshBelowGhost γ).freezePtr.toLftCtx
-        ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx :=
-      (BC.Ctx.Le.freeze_back _).trans (BC.Ctx.Le.killSet_self _ {γ})
-    have hg : BC.Ctx.Le (Γ.freshBelowGhost γ).freezePtr.killGhosts
-        ((Γ.freshBelowGhost γ).killSet {γ}).killGhosts :=
-      ((BC.Ctx.Le.freeze_back (Γ.freshBelowGhost γ).toLftCtx).killSet
-        (Γ.freshBelowGhost γ).ghosts).trans (LftCtx.killGhosts_le_killSet _ {γ})
-    have hlt : ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx.lifetimes ⊆
-        (Γ.freshBelowGhost γ).freezePtr.toLftCtx.lifetimes := by
-      intro x hx
-      rw [BC.LftCtx.mem_lifetimes_iff_live] at hx ⊢
-      by_contra hn
-      exact (hΓ.2 x hn).not_live hx
-    exact fun hmem hb => (h hmem hb).pm_monoL hΓ hg hg₂ hlt
-  · /- PN-TODO(RC-16a-endGhost-nested): the `±` forgettability (RC-16a) of the anonymous
-       bindings, in a nested pointer call (`Γ.ghosts ≠ ∅`): its premises are links read at
-       `±freeze_ptr(Γ₀)`, so this is PN-TODO(B18-WP5-end-nested) above (RC-11b argument (iv))
-       for the premises of `ForgettablePol` instead of the links of `wf_value`; it closes with
-       it (`ForgettablePol.map`). Before RC-16a the `∘` reading moved by `Forgettable.mono`. -/
-    sorry
+  have hΓ : BC.Ctx.Le (Γ.freshBelowGhost γ).freezePtr.toLftCtx
+      ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx :=
+    (BC.Ctx.Le.freeze_back _).trans (BC.Ctx.Le.killSet_self _ {γ})
+  have hsh := LftCtx.endGhost_shrink (Γ := Γ) (γ := γ)
+  intro _ _ hmem hb
+  exact (h hmem hb).pm_monoL hΓ (KillSub.of_le_dead hΓ hsh.2).le hsh
+    (LftCtx.endGhost_protT hfresh.1 hgf)
 
 /-- The reorganization invariant of the ending of `γ` in `Γ₀ = Γ.freshBelowGhost γ`, from the
     simulation invariant read in `freeze_ptr(Γ₀)`. -/
@@ -212,7 +182,7 @@ theorem Env.ReorgInvariant.ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
         (fun _ h => h) (hof p hp)
       bcEnd := ⟨Ω.toBC, rfl, ?_⟩
       wellFormed := Env.WellFormed.endGhost_ofFreezePtr hfresh hgf hwf htv hvars
-      anonDroppable := Env.AnonDroppable.endGhost_ofFreezePtr hfresh hinv.core.anonDroppable
+      anonDroppable := Env.AnonDroppable.endGhost_ofFreezePtr hfresh hgf hinv.core.anonDroppable
       cyclicPairsSameFrame := hsame
       cyclicResPairsUnderVar := hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed
       borrowDepAcyclic := hinv.borrowDepAcyclic }
