@@ -30,128 +30,125 @@ theorem _root_.BorrowCheck.LLBCA.LftCtx.kill_eq_of_dead {Γ : LLBCA.LftCtx}
 
 /-- The observation of a current through a live mutable-borrow view, along `⊢_G`. -/
 private def CurrentObservationM (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.LftCtx)
-    (G : Finset Lifetime) (observer : Lifetime) (promise current : Value) : Value → Prop
+    (G : Finset Lifetime) (ε : LLBCA.Polarity) (observer : Lifetime) (promise current : Value) : Value → Prop
   | .mutBorrow α p c =>
       ¬ LftDead Γ.toLftCtx (LftVar.toFree? α) ∧
         LftGe Γ.toLftCtx (LftVar.toFree? α) (some observer) ∧
-        SharedSubtypeMixed D Δ Γ G .circ promise p ∧ SharedSubtypeMixed D Δ Γ G .circ c current
+        SharedSubtypeMixed D Δ Γ G ε promise p ∧ SharedSubtypeMixed D Δ Γ G ε c current
   | .resBorrow α p β f =>
       LftDead Γ.toLftCtx (LftVar.toFree? α) ∧ ¬ LftDead Γ.toLftCtx (LftVar.toFree? β) ∧
         LftGe Γ.toLftCtx (LftVar.toFree? β) (some observer) ∧
-        SharedSubtypeMixed D Δ Γ G .circ promise f ∧ SharedSubtypeMixed D Δ Γ G .circ p current
+        SharedSubtypeMixed D Δ Γ G ε promise f ∧ SharedSubtypeMixed D Δ Γ G ε p current
   | .mutLoan α c =>
       LftDead Γ.toLftCtx (LftVar.toFree? α) ∧
-        CurrentObservationM D Δ Γ G observer promise current c
-  | .shrLoan _ c => CurrentObservationM D Δ Γ G observer promise current c
+        CurrentObservationM D Δ Γ G ε observer promise current c
+  | .shrLoan _ c => CurrentObservationM D Δ Γ G ε observer promise current c
   | .resLoan _ _ _ β f =>
       LftDead Γ.toLftCtx (LftVar.toFree? β) ∧
-        CurrentObservationM D Δ Γ G observer promise current f
+        CurrentObservationM D Δ Γ G ε observer promise current f
   | _ => False
 
 private theorem CurrentObservationM.backward
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {source target promise current : Value} {observer : Lifetime}
-    (h : SharedSubtypeMixed D Δ Γ G .circ source target)
-    (ho : CurrentObservationM D Δ Γ G observer promise current target) :
-    CurrentObservationM D Δ Γ G observer promise current source := by
+    (h : SharedSubtypeMixed D Δ Γ G ε source target)
+    (ho : CurrentObservationM D Δ Γ G ε observer promise current target) :
+    CurrentObservationM D Δ Γ G ε observer promise current source := by
   refine @SharedSubtypeMixed.rec D Δ
-    (motive_1 := fun Γ G ε source target _ => ε = .circ →
-      CurrentObservationM D Δ Γ G observer promise current target →
-        CurrentObservationM D Δ Γ G observer promise current source)
+    (motive_1 := fun Γ G ε source target _ => 
+      CurrentObservationM D Δ Γ G ε observer promise current target →
+        CurrentObservationM D Δ Γ G ε observer promise current source)
     (motive_2 := fun _ _ _ _ _ _ _ => True)
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
     ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?bot
     ?mutLoanDeadLeft ?shrLoanLeft ?mutLoanRight ?shrLoanRight ?tuple ?adt ?cons ?consAdt
     ?adtStruct ?fnPtr ?fnPtrPos ?fnPtrLink ?fnPtrNegKill ?fnPtrNegLocal ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant ?contravariant
-    ?invariant _ _ _ _ _ h rfl ho
+    ?invariant _ _ _ _ _ h ho
   case refl =>
-      pn_circ_intros; rename_i he ho
+      intros; rename_i he ho
       subst he; exact ho
   case transRule =>
-      pn_circ_intros; rename_i ih₀ ih₁ ho
+      intros; rename_i ih₀ ih₁ ho
       exact ih₀ (ih₁ ho)
   case literalValue =>
-      pn_circ_intros; rename_i hs ht ho
+      intros; rename_i hs ht ho
       subst ht
       simp only [Literal.Val.toType, CurrentObservationM] at ho
   case mutBorrow =>
-      pn_circ_intros; rename_i hs ht hl hc hi _ _ ho
+      intros; rename_i hs ht hl hc hi _ _ ho
       subst hs; subst ht
       simp only [CurrentObservationM, LftVar.toFree?_monadLift] at ho ⊢
       exact ⟨fun hd => ho.1 (hd.leDead hl), .trans ho.2.1 hl,
         .transRule ho.2.2.1 hc, .transRule hi ho.2.2.2⟩
   case resBorrow =>
-      pn_circ_intros; rename_i hs ht hα hβ hp hf _ _ ho
+      intros; rename_i hs ht hα hβ hp hf _ _ ho
       subst hs; subst ht
       simp only [CurrentObservationM, LftVar.toFree?_monadLift] at ho ⊢
       exact ⟨ho.1.leDead hα, fun hd => ho.2.1 (hd.leDead hβ),
         .trans ho.2.2.1 hβ, .transRule ho.2.2.2.1 hf, .transRule hp ho.2.2.2.2⟩
   case mutLoan =>
-      pn_circ_intros; rename_i hs ht hl _ ih ho
+      intros; rename_i hs ht hl _ ih ho
       subst hs; subst ht
       simp only [CurrentObservationM, LftVar.toFree?_monadLift] at ho ⊢
       exact ⟨ho.1.leDead hl, ih ho.2⟩
   case shrLoan =>
-      pn_circ_intros; rename_i hs ht _ ih ho
+      intros; rename_i hs ht _ ih ho
       subst hs; subst ht
       exact ih ho
   case resLoan =>
-      pn_circ_intros; rename_i hs ht hα hβ _ _ _ _ ihf ho
+      intros; rename_i hs ht hα hβ _ _ _ _ ihf ho
       subst hs; subst ht
       simp only [CurrentObservationM, LftVar.toFree?_monadLift] at ho ⊢
       exact ⟨ho.1.leDead hβ, ihf ho.2⟩
   case resLoanActivate =>
-      pn_circ_intros; rename_i hs ht _ _ _ ho
+      intros; rename_i hs ht _ _ _ ho
       subst hs; subst ht
       exact ho
   case resBorrowActivate =>
-      pn_circ_intros; rename_i hs ht hd ho
+      intros; rename_i hs ht hd ho
       subst hs; subst ht
       simp only [CurrentObservationM, LftVar.toFree?_monadLift] at ho ⊢
       exact ⟨hd, ho⟩
   case resLoanDeadRight =>
-      pn_circ_intros; rename_i hs ht _ _ _ ho
+      intros; rename_i hs ht _ _ _ ho
       subst hs; subst ht
       exact ho
   case resBorrowRight =>
-      pn_circ_intros; rename_i hs ht ho
+      intros; rename_i hs ht ho
       subst hs; subst ht
       simp only [CurrentObservationM, LftVar.toFree?_monadLift] at ho ⊢
       exact ho.2
   case mutLoanDeadLeft =>
-      pn_circ_intros; rename_i hs ht hd _ ih ho
+      intros; rename_i hs ht hd _ ih ho
       subst hs; subst ht
       simp only [CurrentObservationM, LftVar.toFree?_monadLift]
       exact ⟨hd, ih ho⟩
   case shrLoanLeft =>
-      pn_circ_intros; rename_i hs ht _ ih ho
+      intros; rename_i hs ht _ ih ho
       subst hs; subst ht
       exact ih ho
   case mutLoanRight =>
-      pn_circ_intros; rename_i hs ht _ ih ho
+      intros; rename_i hs ht _ ih ho
       subst hs; subst ht
       simp only [CurrentObservationM, LftVar.toFree?_monadLift] at ho
       rw [LLBCA.LftCtx.kill_eq_of_dead ho.1] at ih
       exact ih ho.2
   case shrLoanRight =>
-      pn_circ_intros; rename_i hs ht _ ih ho
+      intros; rename_i hs ht _ ih ho
       subst hs; subst ht
       exact ih ho
-  case shrBorrow | box | tuple | adt | cons | consAdt | adtStruct | bot | fnPtr | ifThenElse | symbolicElim | symbolicSubtype =>
+  case shrBorrow | box | tuple | adt | cons | consAdt | adtStruct | bot | fnPtr | fnPtrPos | fnPtrLink
+      | fnPtrNegKill | fnPtrNegLocal | ifThenElse | symbolicElim | symbolicSubtype =>
       intros; rename_i ho
       subst_vars
       simp only [CurrentObservationM] at ho
-  case fnPtrPos => pn_circ_absurd
-  case fnPtrLink => pn_circ_absurd
-  case fnPtrNegKill => pn_circ_absurd
-  case fnPtrNegLocal => pn_circ_absurd
   case covariant | contravariant | invariant => intros; trivial
 
 private theorem CurrentObservationM.project
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {source promise current : Value} {observer : Lifetime}
-    (h : CurrentObservationM D Δ Γ G observer promise current source) :
-    ∃ c, source.borrowCurrent = some c ∧ SharedSubtypeMixed D Δ Γ G .circ c current := by
+    (h : CurrentObservationM D Δ Γ G ε observer promise current source) :
+    ∃ c, source.borrowCurrent = some c ∧ SharedSubtypeMixed D Δ Γ G ε c current := by
   cases source with
   | symbolic => exact h.elim
   | ifThenElse s a b => exact h.elim
@@ -164,21 +161,21 @@ private theorem CurrentObservationM.project
 termination_by sizeOf source
 
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.borrowCurrent
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {source promise current : Value} {β : Lifetime}
-    (h : SharedSubtypeMixed D Δ Γ G .circ source (.mutBorrow (some β) promise current))
+    (h : SharedSubtypeMixed D Δ Γ G ε source (.mutBorrow (some β) promise current))
     (hβ : LftLive Γ.toLftCtx β) :
-    ∃ c, source.borrowCurrent = some c ∧ SharedSubtypeMixed D Δ Γ G .circ c current :=
+    ∃ c, source.borrowCurrent = some c ∧ SharedSubtypeMixed D Δ Γ G ε c current :=
   CurrentObservationM.project (CurrentObservationM.backward h
     ⟨fun hd => hd.not_live hβ, .refl rfl, .refl rfl, .refl rfl⟩)
 
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resBorrow_view
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {α β : Option Lifetime} {γ : Lifetime} {p f promise current : Value}
-    (h : SharedSubtypeMixed D Δ Γ G .circ (.resBorrow α p β f) (.mutBorrow (some γ) promise current))
+    (h : SharedSubtypeMixed D Δ Γ G ε (.resBorrow α p β f) (.mutBorrow (some γ) promise current))
     (hγ : LftLive Γ.toLftCtx γ) :
-    LftDead Γ.toLftCtx α ∧ LftGe Γ.toLftCtx β (some γ) ∧ SharedSubtypeMixed D Δ Γ G .circ promise f ∧
-      SharedSubtypeMixed D Δ Γ G .circ p current := by
+    LftDead Γ.toLftCtx α ∧ LftGe Γ.toLftCtx β (some γ) ∧ SharedSubtypeMixed D Δ Γ G ε promise f ∧
+      SharedSubtypeMixed D Δ Γ G ε p current := by
   have ho := CurrentObservationM.backward h
     ⟨fun hd => hd.not_live hγ, .refl rfl, .refl rfl, .refl rfl⟩
   simp only [CurrentObservationM, LftVar.toFree?_monadLift] at ho
@@ -186,43 +183,43 @@ theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resBorrow_view
 
 /-- `SharedSubtypeMixed.borrowCurrent` for an observer that is not dead. -/
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.borrowCurrentVar
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {source promise current : Value} {β : Lifetime}
-    (h : SharedSubtypeMixed D Δ Γ G .circ source (.mutBorrow (some β) promise current))
+    (h : SharedSubtypeMixed D Δ Γ G ε source (.mutBorrow (some β) promise current))
     (hβ : ¬ LftDead Γ.toLftCtx (some β)) :
-    ∃ c, source.borrowCurrent = some c ∧ SharedSubtypeMixed D Δ Γ G .circ c current :=
+    ∃ c, source.borrowCurrent = some c ∧ SharedSubtypeMixed D Δ Γ G ε c current :=
   CurrentObservationM.project (CurrentObservationM.backward h
     ⟨hβ, .refl rfl, .refl rfl, .refl rfl⟩)
 
 /-- `SharedSubtypeMixed.resBorrow_view` for an observer that is not dead. -/
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.resBorrow_viewVar
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {α β : Option Lifetime} {γ : Lifetime} {p f promise current : Value}
-    (h : SharedSubtypeMixed D Δ Γ G .circ (.resBorrow α p β f) (.mutBorrow (some γ) promise current))
+    (h : SharedSubtypeMixed D Δ Γ G ε (.resBorrow α p β f) (.mutBorrow (some γ) promise current))
     (hγ : ¬ LftDead Γ.toLftCtx (some γ)) :
-    LftDead Γ.toLftCtx α ∧ LftGe Γ.toLftCtx β (some γ) ∧ SharedSubtypeMixed D Δ Γ G .circ promise f ∧
-      SharedSubtypeMixed D Δ Γ G .circ p current := by
+    LftDead Γ.toLftCtx α ∧ LftGe Γ.toLftCtx β (some γ) ∧ SharedSubtypeMixed D Δ Γ G ε promise f ∧
+      SharedSubtypeMixed D Δ Γ G ε p current := by
   have ho := CurrentObservationM.backward h ⟨hγ, .refl rfl, .refl rfl, .refl rfl⟩
   simp only [CurrentObservationM, LftVar.toFree?_monadLift] at ho
   exact ⟨ho.1, ho.2.2⟩
 
 /-- A live mutable-borrow view of a mutable borrow, along `⊢_G`. -/
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.mutBorrow_view
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {α : Option Lifetime} {γ : Lifetime} {p c promise current : Value}
-    (h : SharedSubtypeMixed D Δ Γ G .circ (.mutBorrow α p c) (.mutBorrow (some γ) promise current))
+    (h : SharedSubtypeMixed D Δ Γ G ε (.mutBorrow α p c) (.mutBorrow (some γ) promise current))
     (hγ : LftLive Γ.toLftCtx γ) :
     ¬ LftDead Γ.toLftCtx α ∧ LftGe Γ.toLftCtx α (some γ) ∧
-      SharedSubtypeMixed D Δ Γ G .circ promise p ∧ SharedSubtypeMixed D Δ Γ G .circ c current := by
+      SharedSubtypeMixed D Δ Γ G ε promise p ∧ SharedSubtypeMixed D Δ Γ G ε c current := by
   have ho := CurrentObservationM.backward h
     ⟨fun hd => hd.not_live hγ, .refl rfl, .refl rfl, .refl rfl⟩
   simp only [CurrentObservationM, LftVar.toFree?_monadLift] at ho
   exact ho
 
 private theorem CurrentObservationM.ready
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {observer : Lifetime} {promise current source : Value}
-    (h : CurrentObservationM D Δ Γ G observer promise current source) :
+    (h : CurrentObservationM D Δ Γ G ε observer promise current source) :
     source.BorrowReady Γ.toLftCtx := by
   cases source with
   | symbolic => exact h.elim
@@ -236,9 +233,9 @@ private theorem CurrentObservationM.ready
 termination_by sizeOf source
 
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.borrowReady
-    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime}
+    {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx} {G : Finset Lifetime} {ε : LLBCA.Polarity}
     {source promise current : Value} {β : Lifetime}
-    (h : SharedSubtypeMixed D Δ Γ G .circ source (.mutBorrow (some β) promise current))
+    (h : SharedSubtypeMixed D Δ Γ G ε source (.mutBorrow (some β) promise current))
     (hβ : LftLive Γ.toLftCtx β) : source.BorrowReady Γ.toLftCtx :=
   CurrentObservationM.ready (CurrentObservationM.backward h
     ⟨fun hd => hd.not_live hβ, .refl rfl, .refl rfl, .refl rfl⟩)
