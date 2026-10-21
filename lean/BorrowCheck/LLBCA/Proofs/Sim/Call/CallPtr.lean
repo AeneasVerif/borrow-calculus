@@ -380,16 +380,38 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
        constraints `C₀` of the initial view `τ_fn,0`, once `open(α⃗, C₀)` holds in `Γ₀`. The call
        only provides `open(α⃗, C)` for the constraints `C` of the current view `τ_fn`, and the
        invariant pins `τ_fn` and `τ_fn,0` independently: nothing relates `C` to `C₀` (see the
-       proposal in reports/pD5-log.md). -/
+       proposal in reports/pD5-log.md).
+       RC-21 analysis (reports/pD6-log.md): this conclusion is not derivable from the current
+       definitions, whatever the anchor of the clause in the function-pointer well-formedness
+       (`τ_fn,0`, `τ_fn`, or the generic constraints of `f`): every view of a pointer (current
+       view, shared view, copy) is characterized by its pin only, and a pin may choose a
+       signature instance whose constraints carry none of the facts the forget clause of the
+       creation instance relies on (e.g. `f<'a, 'b, T: forget>(x: &'a u32, y: &'b u32) where
+       'b ≤ 'a` created at `[ρ₁, ρ₂]` with `T = &ρ₀ mut (&ρ₂ u32 | &ρ₁ u32)`, re-viewed at
+       `for<1> fn(&⟨0,0⟩ u32, &⟨0,0⟩ u32) where ⟨0,0⟩ ≤ ⟨0,0⟩`, pinned at `κ = [β, β]`).
+       The fix must anchor the clause on the signature instance of each pin (a conjunct of the
+       pin, `doc/Proofs/llbca.typ`, *Definition (pin of a function pointer)*). -/
     sorry
   · have hτm := List.mem_of_getElem? hj
     exact (callPtr_typeArg_collapse hD hfresh.1 (hwτs τ hτm) (hsym τ hτm) (hval τ hτm)
       (hcall τ hτm)).2.2.2
-  · /- PN-TODO(B18-WP2): validity of the written environment: `Ωs (m + 1)` is valid in `Γ`
-       (`BC.EvalOp.freshBelow` along the operand chain) and `τ_out` is the opening at the live
-       `αs` of the valid output of the operand value (`evalOp_value_allValid`); missing: the
-       opening of a valid function-pointer type at live lifetimes. -/
-    sorry
+  · have hΩ0 : BC.Env.AllValidLifetimes Γ (Ωs 0) :=
+      hstart ▸ Env.SimInvariant.image_allValid hi ν
+    have hchain : ∀ k ≤ m, BC.Env.AllValidLifetimes Γ (Ωs (k + 1)) := by
+      intro k
+      induction k with
+      | zero => intro _; exact (BC.EvalOp.freshBelow (γ := γ) hop hΩ0).2
+      | succ k ih =>
+          intro hk
+          obtain ⟨op_k, hopk⟩ : ∃ op_k, ops[k]? = some op_k :=
+            ⟨ops[k], List.getElem?_eq_getElem (by omega)⟩
+          exact (BC.EvalOp.freshBelow (γ := γ) (hops k (by omega) op_k hopk) (ih (by omega))).2
+    have hτv : τ_out.AllValidLifetimes Γ := by
+      have h := (BC.Value.AllValidLifetimes.fnPtr_at (evalOp_value_allValid hop hΩ0) hαlen).2.2
+      have h' := BC.Value.AllValidLifetimes.rename (Γ' := Γ.toLftCtx) (σ := id)
+        (fun α hα => (BC.LftLive.addLives_iff.mp hα).elim id (hαlive α)) h
+      rwa [BC.Value.substLifetimes_id, ← hτout] at h'
+    exact BC.EnvWrite.allValid hwrite (hchain m le_rfl) hτv
 
 private theorem image_bindings_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
