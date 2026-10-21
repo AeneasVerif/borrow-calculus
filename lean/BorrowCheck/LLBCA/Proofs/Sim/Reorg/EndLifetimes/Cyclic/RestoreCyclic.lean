@@ -156,7 +156,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
   have hloanValid :=
     hinv.allValid.read hloan
   obtain ⟨v_f, hsequence, hto_f, hwf_f,
-      hvalidOut, hclean_f, hfrozen_f⟩ :=
+      hvalidOut, hclean_f, hfrozen_f, hkeep⟩ :=
     transportSubtypeSequenceBackwardFrozen
       (P := ¬ π_l.pos < Ω.curFrame.bindings.length)
       hinv.wellFormed.declsWf
@@ -195,7 +195,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
     v_f, hsequence, by simpa [latestFuture] using hto_f,
     hwf_f, hvalidOut, hclean_f,
     subtypedValSequence.links
-      hinv.wellFormed.declsWf hvalueWf hsequence, hfrozen_f⟩
+      hinv.wellFormed.declsWf hvalueWf hsequence hkeep, hfrozen_f⟩
 
 /-- The index-existential form of
     `Env.ReorgInvariant.restore_cyclicMutBorrow_at`. -/
@@ -256,7 +256,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
   have hroot := hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
-  obtain ⟨out, hs, ht, hw, hl, hn, hf⟩ := transportSubtypeSequenceBackwardFrozen
+  obtain ⟨out, hs, ht, hw, hl, hn, hf, hkeep⟩ := transportSubtypeSequenceBackwardFrozen
     (P := ¬ π_b.pos < Ω.curFrame.bindings.length)
     hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
     Finset.Subset.rfl hroot.loanSet_subset hwCurrent rfl hlLoan.2.2.2.1
@@ -277,7 +277,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
       · exact hfb.2.2.2.2.2.2 t ht)
     hseq
   exact ⟨out, hs, by simpa [latestFuture] using ht, hw, hl, hn,
-    subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, hf⟩
+    subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs hkeep, hf⟩
 
 /-- The cyclic-dissolution caller supplies no-hard support for the retained
     current. It permits independent original/frozen validity without using
@@ -317,7 +317,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
     ⟨hcurrent.retarget_alpha_pm (fun _ hβ => absurd hβ (by simp)), hwLoan.2.2.1⟩
   have hroot := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
   have hlLoan := hinv.allValid.read hloan
-  obtain ⟨out, hs, ht, hw, hl, hc, hf⟩ := transportNoHardSubtypeSequenceBackwardFrozen
+  obtain ⟨out, hs, ht, hw, hl, hc, hf, hkeep⟩ := transportNoHardSubtypeSequenceBackwardFrozen
     (P := ¬ π_l.pos < Ω.curFrame.bindings.length)
     hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
     Finset.Subset.rfl hroot.loanSet_subset hwCurrent hnh rfl
@@ -341,7 +341,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
     hseq
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, out, hs,
     by simpa [latestFuture] using ht, hw, hl, hc,
-    subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, hf⟩
+    subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs hkeep, hf⟩
 
 /-- Return a no-hard cyclic reservation current through its exact promise
     sequence, retaining the original outer-frame lifetime support. -/
@@ -380,7 +380,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
   have hroot := hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hborrow
-  obtain ⟨out, hs, ht, hw, hl, hc, hf⟩ := transportNoHardSubtypeSequenceBackwardFrozen
+  obtain ⟨out, hs, ht, hw, hl, hc, hf, hkeep⟩ := transportNoHardSubtypeSequenceBackwardFrozen
     (P := ¬ π_b.pos < Ω.curFrame.bindings.length)
     hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
     Finset.Subset.rfl hroot.loanSet_subset hwCurrent hnh rfl hlLoan.2.2.2.1
@@ -401,7 +401,7 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
       · exact hfBorrow.2.2.2.2.2.2 τ hτ)
     hseq
   exact ⟨out, hs, by simpa [latestFuture] using ht, hw, hl, hc,
-    subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, hf⟩
+    subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs hkeep, hf⟩
 
 end BorrowCheck.LLBCA
 

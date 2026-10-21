@@ -4244,7 +4244,7 @@ theorem Value.CyclicLinks.borrowOrigin {v w : Value} (h : v.CyclicLinks w)
   subst hrel
   exact ⟨Q₀, β, σ_p_0, σ_p, σ_c_0, σ_c, hread₀, hb⟩
 
-private theorem Value.CyclicLinksR.symm {R : Value → Value → Prop} {v w : Value}
+theorem Value.CyclicLinksR.symm {R : Value → Value → Prop} {v w : Value}
     (h : Value.CyclicLinksR R v w) :
     Value.CyclicLinksR (fun a b => R b a) w v :=
   ⟨h.loanOrigin, h.loanTarget, h.borrowOrigin, h.borrowTarget⟩
@@ -4301,13 +4301,68 @@ theorem Value.CyclicLinksR.of_childAt_eq {R : Value → Value → Prop}
     · simp [Value.NotCyclicRoot] at h
     · exact ⟨Q, α, τ_p_0, τ_p, τ_c_0, τ_c, v_c, h, hR _, rfl⟩
 
+/-- Two values, neither a cyclic pair half, whose children under each path element exist on
+    both sides together and are pairwise linked (a node rebuilt in place around linked
+    children). -/
+theorem Value.CyclicLinksR.of_children {R : Value → Value → Prop} {S T : Value}
+    (hst : ∀ {e : PathElem} {c : Value}, S.childAt e = some c →
+      ∃ c', T.childAt e = some c' ∧ Value.CyclicLinksR R c c')
+    (hts : ∀ {e : PathElem} {c' : Value}, T.childAt e = some c' →
+      ∃ c, S.childAt e = some c ∧ Value.CyclicLinksR R c c')
+    (hS : S.NotCyclicRoot) (hT : T.NotCyclicRoot) : Value.CyclicLinksR R S T := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro Q vis ℓ Α_c α τ_f τs hread
+    cases Q with
+    | nil =>
+        obtain rfl := Read.det (Read.base rfl rfl) hread
+        simp [Value.NotCyclicRoot] at hS
+    | cons e Q =>
+        obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp hread
+        obtain ⟨c', hc', hl⟩ := hst hc
+        obtain ⟨Q', vis', β, τs', hr', hb⟩ := hl.loanTarget hr
+        exact ⟨e :: Q', vis', β, τs', Read.cons_iff.mpr ⟨c', hc', hr'⟩,
+          by unfold PathElems.branches at hb ⊢; simp only [List.filterMap_cons, hb]⟩
+  · intro Q vis ℓ Α_c α τ_f τs hread
+    cases Q with
+    | nil =>
+        obtain rfl := Read.det (Read.base rfl rfl) hread
+        simp [Value.NotCyclicRoot] at hT
+    | cons e Q =>
+        obtain ⟨c', hc', hr⟩ := Read.cons_iff.mp hread
+        obtain ⟨c, hc, hl⟩ := hts hc'
+        obtain ⟨Q₀, vis₀, β, τs₀, hr₀, hb⟩ := hl.loanOrigin hr
+        exact ⟨e :: Q₀, vis₀, β, τs₀, Read.cons_iff.mpr ⟨c, hc, hr₀⟩,
+          by unfold PathElems.branches at hb ⊢; simp only [List.filterMap_cons, hb]⟩
+  · intro Q ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hread
+    cases Q with
+    | nil =>
+        obtain rfl := Read.det (Read.base rfl rfl) hread
+        simp [Value.NotCyclicRoot] at hS
+    | cons e Q =>
+        obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp hread
+        obtain ⟨c', hc', hl⟩ := hst hc
+        obtain ⟨Q', β, σ_p_0, σ_p, σ_c_0, σ_c, w, hr', hrel, hb⟩ := hl.borrowTarget hr
+        exact ⟨e :: Q', β, σ_p_0, σ_p, σ_c_0, σ_c, w, Read.cons_iff.mpr ⟨c', hc', hr'⟩, hrel,
+          by unfold PathElems.borrowTrace at hb ⊢; simp only [List.filterMap_cons, hb]⟩
+  · intro Q ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hread
+    cases Q with
+    | nil =>
+        obtain rfl := Read.det (Read.base rfl rfl) hread
+        simp [Value.NotCyclicRoot] at hT
+    | cons e Q =>
+        obtain ⟨c', hc', hr⟩ := Read.cons_iff.mp hread
+        obtain ⟨c, hc, hl⟩ := hts hc'
+        obtain ⟨Q₀, β, σ_p_0, σ_p, σ_c_0, σ_c, w, hr₀, hrel, hb⟩ := hl.borrowOrigin hr
+        exact ⟨e :: Q₀, β, σ_p_0, σ_p, σ_c_0, σ_c, w, Read.cons_iff.mpr ⟨c, hc, hr₀⟩, hrel,
+          by unfold PathElems.borrowTrace at hb ⊢; simp only [List.filterMap_cons, hb]⟩
+
 /-- `Value.CyclicLinksR.of_childAt_eq` at `Eq`. -/
 theorem Value.CyclicLinks.of_childAt_eq {S T : Value}
     (hchild : ∀ e : PathElem, S.childAt e = T.childAt e)
     (hS : S.NotCyclicRoot) (hT : T.NotCyclicRoot) : S.CyclicLinks T :=
   Value.CyclicLinksR.of_childAt_eq (fun _ => rfl) hchild hS hT
 
-private theorem Value.CyclicLinksR.trans {R : Value → Value → Prop}
+theorem Value.CyclicLinksR.trans {R : Value → Value → Prop}
     (hR : ∀ a b c : Value, R a b → R b c → R a c) {u v w : Value}
     (h₀ : Value.CyclicLinksR R u v) (h₁ : Value.CyclicLinksR R v w) :
     Value.CyclicLinksR R u w := by
@@ -4329,7 +4384,7 @@ private theorem Value.CyclicLinksR.trans {R : Value → Value → Prop}
     obtain ⟨Q₂, γ, ρ_p_0, ρ_p, ρ_c_0, ρ_c, v₂_c, hread₂, hrel₂, hb₂⟩ := h₀.borrowOrigin hread₁
     exact ⟨Q₂, γ, ρ_p_0, ρ_p, ρ_c_0, ρ_c, v₂_c, hread₂, hR _ _ _ hrel₂ hrel₁, hb₂.trans hb₁⟩
 
-private theorem Value.CyclicLinks.trans {u v w : Value}
+theorem Value.CyclicLinks.trans {u v w : Value}
     (h₀ : u.CyclicLinks v) (h₁ : v.CyclicLinks w) :
     u.CyclicLinks w :=
   Value.CyclicLinksR.trans (fun _ _ _ h h' => h.trans h') h₀ h₁
@@ -4478,7 +4533,7 @@ theorem Value.CyclicLinks.wrap {S T inner inner' : Value} {e : PathElem}
 /-- Transport through a wrapper added on the *target* side only. The path
     element must be invisible to both `branches` and `borrowTrace`, i.e. one of
     `loan`, `bot`, `var`. -/
-private theorem Value.CyclicLinksR.wrapRight {R : Value → Value → Prop}
+theorem Value.CyclicLinksR.wrapRight {R : Value → Value → Prop}
     {S T inner' : Value} {e : PathElem}
     (hTinv : ∀ {e' : PathElem} {u : Value},
       T.childAt e' = some u → e' = e ∧ u = inner')
@@ -4516,7 +4571,7 @@ private theorem Value.CyclicLinksR.wrapRight {R : Value → Value → Prop}
       exact ⟨Q', β, σ_p_0, σ_p, σ_c_0, σ_c, v₀_c, hread', hrel, by rw [htrace]; exact hb⟩
 
 /-- Transport through a wrapper present on the *source* side only. -/
-private theorem Value.CyclicLinksR.wrapLeft {R : Value → Value → Prop}
+theorem Value.CyclicLinksR.wrapLeft {R : Value → Value → Prop}
     {S T inner : Value} {e : PathElem}
     (hSinv : ∀ {e' : PathElem} {u : Value},
       S.childAt e' = some u → e' = e ∧ u = inner)
@@ -4542,7 +4597,7 @@ private theorem read_of_leaf {S : Value}
       exact absurd hchild hS
 
 /-- Two leaves carry no cyclic read at all. -/
-private theorem Value.CyclicLinksR.leaf {R : Value → Value → Prop} {S T : Value}
+theorem Value.CyclicLinksR.leaf {R : Value → Value → Prop} {S T : Value}
     (hS : ∀ {e : PathElem} {u : Value}, S.childAt e ≠ some u)
     (hT : ∀ {e : PathElem} {u : Value}, T.childAt e ≠ some u)
     (hSroot : S.NotCyclicRoot) (hTroot : T.NotCyclicRoot) :
@@ -4748,6 +4803,226 @@ theorem Value.CyclicLinksR.cyclicMutBorrow {R : Value → Value → Prop}
       exact ⟨.cycle :: Q', γ, ρ_p_0, ρ_p, ρ_c_0, ρ_c, w₀,
         Read.cyclicMutBorrow rfl rfl hread', hrel', by simp [hb]⟩
 
+
+/-! ### Kept cyclic-borrow contents
+
+Building `v.CyclicLinks v'` (the retained values of the cyclic mutable borrows kept) for a
+value rebuilt node by node: by the producers of retargeting steps that never move a retained
+value (`transportSubtypeBackwardCoreH`, `Value.strictView`, `Value.dropDeadHidden`). -/
+
+/-- A node rewritten in place (same children, not a cyclic pair half). -/
+theorem Value.CyclicLinks.keepSame {S T : Value}
+    (h : ∀ e : PathElem, S.childAt e = T.childAt e := by
+      intro e
+      cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+    (hS : S.NotCyclicRoot := by trivial) (hT : T.NotCyclicRoot := by trivial) :
+    S.CyclicLinks T :=
+  Value.CyclicLinks.of_childAt_eq h hS hT
+
+/-- A node with a single child on each side, under the same path element. -/
+theorem Value.CyclicLinks.keepWrap {S T inner inner' : Value} {e : PathElem}
+    (hlink : inner.CyclicLinks inner')
+    (hSinv : ∀ {e' : PathElem} {u : Value}, S.childAt e' = some u → e' = e ∧ u = inner := by
+      intro e' u hc
+      cases e' with
+      | var | deref | loan | cycle | bot | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq, Option.some.injEq] at hc
+          try exact ⟨rfl, hc.symm⟩)
+    (hTinv : ∀ {e' : PathElem} {u : Value}, T.childAt e' = some u → e' = e ∧ u = inner' := by
+      intro e' u hc
+      cases e' with
+      | var | deref | loan | cycle | bot | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq, Option.some.injEq] at hc
+          try exact ⟨rfl, hc.symm⟩)
+    (hSchild : S.childAt e = some inner := by rfl) (hTchild : T.childAt e = some inner' := by rfl)
+    (hS : S.NotCyclicRoot := by trivial) (hT : T.NotCyclicRoot := by trivial) :
+    S.CyclicLinks T :=
+  Value.CyclicLinksR.wrap hSinv hTinv hSchild hTchild hS hT hlink
+
+/-- A wrapper added around the source (`loan`, `var` or `bot`, invisible to the traces). -/
+theorem Value.CyclicLinks.keepWrapRight {S T inner' : Value} {e : PathElem}
+    (hlink : S.CyclicLinks inner')
+    (hTinv : ∀ {e' : PathElem} {u : Value}, T.childAt e' = some u → e' = e ∧ u = inner' := by
+      intro e' u hc
+      cases e' with
+      | var | deref | loan | cycle | bot | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq, Option.some.injEq] at hc
+          try exact ⟨rfl, hc.symm⟩)
+    (hTchild : T.childAt e = some inner' := by rfl) (hT : T.NotCyclicRoot := by trivial)
+    (hbranch : ∀ Q : PathElems, PathElems.branches (e :: Q) = PathElems.branches Q := by
+      intro Q; rfl)
+    (htrace : ∀ Q : PathElems, PathElems.borrowTrace (e :: Q) = PathElems.borrowTrace Q := by
+      intro Q; rfl) :
+    S.CyclicLinks T :=
+  Value.CyclicLinksR.wrapRight hTinv hTchild hT hbranch htrace hlink
+
+/-- A wrapper of the source dropped (`loan`, `var` or `bot`, invisible to the traces). -/
+theorem Value.CyclicLinks.keepWrapLeft {S T inner : Value} {e : PathElem}
+    (hlink : inner.CyclicLinks T)
+    (hSinv : ∀ {e' : PathElem} {u : Value}, S.childAt e' = some u → e' = e ∧ u = inner := by
+      intro e' u hc
+      cases e' with
+      | var | deref | loan | cycle | bot | field | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq, Option.some.injEq] at hc
+          try exact ⟨rfl, hc.symm⟩)
+    (hSchild : S.childAt e = some inner := by rfl) (hS : S.NotCyclicRoot := by trivial)
+    (hbranch : ∀ Q : PathElems, PathElems.branches (e :: Q) = PathElems.branches Q := by
+      intro Q; rfl)
+    (htrace : ∀ Q : PathElems, PathElems.borrowTrace (e :: Q) = PathElems.borrowTrace Q := by
+      intro Q; rfl) :
+    S.CyclicLinks T :=
+  Value.CyclicLinksR.wrapLeft hSinv hSchild hS hbranch htrace hlink
+
+/-- A fake mutable loan wrapped around the target. -/
+theorem Value.CyclicLinks.keepFakeRight {S w : Value} {β : Option Lifetime}
+    (h : S.CyclicLinks w) :
+    S.CyclicLinks (.fakeMutLoan β w) :=
+  Value.CyclicLinks.keepWrapRight (e := .loan) h
+
+/-- Positional nodes (tuples, ADTs) rebuilt field by field. -/
+theorem Value.CyclicLinks.keepFields {S T : Value} {vs outs : List Value}
+    (hS : ∀ e, S.childAt e = (match e with | .field i => vs[i]? | _ => none))
+    (hT : ∀ e, T.childAt e = (match e with | .field i => outs[i]? | _ => none))
+    (hlen : vs.length = outs.length)
+    (h : ∀ i (hi : i < vs.length) (ho : i < outs.length), vs[i].CyclicLinks outs[i])
+    (hSr : S.NotCyclicRoot := by trivial) (hTr : T.NotCyclicRoot := by trivial) :
+    S.CyclicLinks T := by
+  refine cyclicLinksR_fields (vs := vs) (vs' := outs) ?_ ?_ ?_ ?_ hSr hTr hlen
+    (fun i hi => h i hi (hlen ▸ hi))
+  · intro e u hc
+    rw [hS e] at hc
+    cases e with
+    | field i => exact ⟨i, rfl, hc⟩
+    | var | deref | loan | cycle | bot | ifThenElse => cases hc
+  · intro e u hc
+    rw [hT e] at hc
+    cases e with
+    | field i => exact ⟨i, rfl, hc⟩
+    | var | deref | loan | cycle | bot | ifThenElse => cases hc
+  · intro i _
+    exact hS (.field i)
+  · intro i _
+    exact hT (.field i)
+
+theorem Value.CyclicLinks.keepTuple {vs outs : List Value} (hlen : vs.length = outs.length)
+    (h : ∀ i (hi : i < vs.length) (ho : i < outs.length), vs[i].CyclicLinks outs[i]) :
+    (Value.tuple vs).CyclicLinks (.tuple outs) :=
+  Value.CyclicLinks.keepFields
+    (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+    (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+    hlen h
+
+theorem Value.CyclicLinks.keepAdt {T T' : String} {n n' : Nat} {c c' : Bool}
+    {αs αs' : Option (List (Option Lifetime))} {ts ts' : List BC.Value} {vs outs : List Value}
+    (hlen : vs.length = outs.length)
+    (h : ∀ i (hi : i < vs.length) (ho : i < outs.length), vs[i].CyclicLinks outs[i]) :
+    (Value.adt T n c αs ts vs).CyclicLinks (.adt T' n' c' αs' ts' outs) :=
+  Value.CyclicLinks.keepFields
+    (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+    (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+    hlen h
+
+/-- The kept contents along a sequence of steps. -/
+theorem Value.CyclicLinks.keepTrans {u v w : Value} (h₀ : u.CyclicLinks v)
+    (h₁ : v.CyclicLinks w) :
+    u.CyclicLinks w :=
+  Value.CyclicLinks.trans h₀ h₁
+
+/-- A write at a path that does not enter a cyclic mutable borrow keeps the retained values,
+    provided the written value keeps those of the value it replaces. -/
+theorem Write.cyclicLinks {v w v' : Value} {P : PathElems} (hw : Write v P w v')
+    (hcyc : PathElem.cycle ∉ P)
+    (hkeep : ∀ {u : Value}, Read v P u → u.CyclicLinks w) : v.CyclicLinks v' := by
+  induction hw with
+  | base hP hout =>
+      subst hP hout
+      exact hkeep (Read.base rfl rfl)
+  | var hv hP hout _ ih =>
+      subst hv hP hout
+      exact Value.CyclicLinks.keepWrap (e := .var)
+        (ih (fun h => hcyc (List.mem_cons_of_mem _ h))
+          (fun hr => hkeep (Read.cons_iff.mpr ⟨_, rfl, hr⟩)))
+  | derefBox hv hP hout _ ih =>
+      subst hv hP hout
+      exact Value.CyclicLinks.keepWrap (e := .deref)
+        (ih (fun h => hcyc (List.mem_cons_of_mem _ h))
+          (fun hr => hkeep (Read.cons_iff.mpr ⟨_, rfl, hr⟩)))
+  | derefMutBorrow hv hP hout _ ih =>
+      subst hv hP hout
+      exact Value.CyclicLinks.keepWrap (e := .deref)
+        (ih (fun h => hcyc (List.mem_cons_of_mem _ h))
+          (fun hr => hkeep (Read.cons_iff.mpr ⟨_, rfl, hr⟩)))
+  | cyclicMutBorrow hv hP _ _ _ =>
+      subst hP
+      exact absurd List.mem_cons_self hcyc
+  | virtualMutLoan hv hP hout _ ih =>
+      subst hv hP hout
+      exact Value.CyclicLinks.keepWrap (e := .loan)
+        (ih (fun h => hcyc (List.mem_cons_of_mem _ h))
+          (fun hr => hkeep (Read.cons_iff.mpr ⟨_, rfl, hr⟩)))
+  | fakeMutLoan hv hP hout _ ih =>
+      subst hv hP hout
+      exact Value.CyclicLinks.keepWrap (e := .loan)
+        (ih (fun h => hcyc (List.mem_cons_of_mem _ h))
+          (fun hr => hkeep (Read.cons_iff.mpr ⟨_, rfl, hr⟩)))
+  | bot hv hP hout _ ih =>
+      subst hv hP hout
+      exact Value.CyclicLinks.keepWrap (e := .bot)
+        (ih (fun h => hcyc (List.mem_cons_of_mem _ h))
+          (fun hr => hkeep (Read.cons_iff.mpr ⟨_, rfl, hr⟩)))
+  | shrLoan hv hP hout _ ih =>
+      subst hv hP hout
+      exact Value.CyclicLinks.keepWrap (e := .loan)
+        (ih (fun h => hcyc (List.mem_cons_of_mem _ h))
+          (fun hr => hkeep (Read.cons_iff.mpr ⟨_, rfl, hr⟩)))
+  | activatedResBorrow hv hP hout _ ih =>
+      subst hv hP hout
+      exact Value.CyclicLinks.keepWrap (e := .loan)
+        (ih (fun h => hcyc (List.mem_cons_of_mem _ h))
+          (fun hr => hkeep (Read.cons_iff.mpr ⟨_, rfl, hr⟩)))
+  | resLoan hv hP hout _ ih =>
+      subst hv hP hout
+      exact Value.CyclicLinks.keepWrap (e := .loan)
+        (ih (fun h => hcyc (List.mem_cons_of_mem _ h))
+          (fun hr => hkeep (Read.cons_iff.mpr ⟨_, rfl, hr⟩)))
+  | activatedResLoan hv hP hout _ ih =>
+      subst hv hP hout
+      exact Value.CyclicLinks.keepWrap (e := .loan)
+        (ih (fun h => hcyc (List.mem_cons_of_mem _ h))
+          (fun hr => hkeep (Read.cons_iff.mpr ⟨_, rfl, hr⟩)))
+  | cyclicResLoan hv hP hout _ ih =>
+      subst hv hP hout
+      exact Value.CyclicLinks.keepWrap (e := .loan)
+        (ih (fun h => hcyc (List.mem_cons_of_mem _ h))
+          (fun hr => hkeep (Read.cons_iff.mpr ⟨_, rfl, hr⟩)))
+  | @fieldTuple _ _ _ vi vi' vs i _ Pi hv hget hP hout _ ih =>
+      subst hv hP hout
+      have hi := (List.getElem?_eq_some_iff.mp hget).1
+      have hinner := ih (fun h => hcyc (List.mem_cons_of_mem _ h))
+        (fun hr => hkeep (Read.cons_iff.mpr ⟨_, by simpa [Value.childAt] using hget, hr⟩))
+      refine Value.CyclicLinks.keepTuple (by simp) (fun j hj ho => ?_)
+      by_cases hji : j = i
+      · subst hji
+        have hvi : vs[j] = vi := (List.getElem?_eq_some_iff.mp hget).2
+        simpa [hvi] using hinner
+      · simpa [List.getElem_set, Ne.symm hji] using
+          (Value.CyclicLinks.refl (v := vs[j]))
+  | @fieldAdt _ _ _ vf vf' T n cons αs τs vs f _ Pi hv hget hP hout _ ih =>
+      subst hv hP hout
+      have hinner := ih (fun h => hcyc (List.mem_cons_of_mem _ h))
+        (fun hr => hkeep (Read.cons_iff.mpr ⟨_, by simpa [Value.childAt] using hget, hr⟩))
+      refine Value.CyclicLinks.keepAdt (by simp) (fun j hj ho => ?_)
+      by_cases hjf : j = f
+      · subst hjf
+        have hvf : vs[j] = vf := (List.getElem?_eq_some_iff.mp hget).2
+        simpa [hvf] using hinner
+      · simpa [List.getElem_set, Ne.symm hjf] using
+          (Value.CyclicLinks.refl (v := vs[j]))
+  | ifThenElse hsrc hP htgt _ ih =>
+      subst hsrc hP htgt
+      exact Value.CyclicLinks.keepWrap (e := .ifThenElse)
+        (ih (fun h => hcyc (List.mem_cons_of_mem _ h))
+          (fun hr => hkeep (Read.cons_iff.mpr ⟨_, rfl, hr⟩)))
 
 /-- Cyclic mutable loans and cyclic mutable borrows correspond, in both
     directions, across a single `Subtype` step, for every reflexive and transitive
@@ -5302,32 +5577,6 @@ theorem Subtype.cyclicLinksSteps {Δ : TyVarCtx}
   hsub.cyclicLinksR (R := fun Γ => SubtypeSteps D Δ Γ) (fun _ _ => .refl)
     (fun _ _ _ _ h h' => .trans h h') (fun h => .step h)
 
-/-- Cyclic mutable loans and cyclic mutable borrows correspond across a single `Subtype`
-    step, the retained values being *equal* (the `Eq` reading consumed for the payload of
-    `Env.WellFormed.{cmlToCmb,cmbToCml}`).
-
-    **PN-TODO(RC-12-cmb-content)**: false as stated since RC-12 item 7 —
-    `Subtype-CyclicMutableBorrow` lets the retained value move (`v_c ≤ v'_c`);
-    counterexample `Tests/RC12CmbContentCyclicLinks.lean` (`rc12cmb.cyclicLinks_false`). The
-    only missing fact is `v_c = v'_c` at each content step (`Subtype.cyclicLinksR` does the
-    rest; `Subtype.cyclicLinksSub` is the form that holds). In BC-mirroring steps
-    `v'_c = v_c`; at the pointer-call entry the CML/CMB link is re-established under the
-    extended O5′ (reference, RC-12 review 3). Remaining consumers (the others take the fact
-    from their producers: `Subtype.toEndTransform`'s `hkeep`, `SequenceLinks` in
-    `TransformVirtualToFake`): Reorg/Subtype `BindingRetargets.envRead_cyclicMutBorrow_*Eq`
-    (`cmlToCmbData`/`cmbToCmlData`) and Restore `subtypedValSequence.links`. Closing it needs
-    "contents kept" (`source.CyclicLinks target`) carried from their producers: the
-    `transportSubtypeBackwardCoreH` sequences (whose only CMB case keeps the content), the
-    callers of `RetargetedBindings.updateAt`/`updateNamed` (incl. `Sim/Call/Return/Output`),
-    `Env.dropDeadHidden_retargets`, and `Schedule`'s call of `Env.returnReserved_sbToSl` (plan
-    in `reports/pC2-log.md`). -/
-theorem Subtype.cyclicLinks {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype D Δ Γ Α Λ v v') :
-    v.CyclicLinks v' :=
-  hsub.cyclicLinksR (R := fun _ => Eq) (fun _ _ => rfl) (fun _ _ _ _ h h' => h.trans h')
-    -- PN-TODO(RC-12-cmb-content): see the docstring (false in general).
-    (fun _ => sorry)
 
 end BorrowCheck.LLBCA
 

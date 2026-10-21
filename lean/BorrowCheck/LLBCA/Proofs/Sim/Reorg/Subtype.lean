@@ -1065,7 +1065,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : En
           exact ⟨(b, v) :: out,
             .cons
               ⟨hb.symm, fun _ hforget => hforget, .refl rfl, hal_v, hwt_v,
-                hmut_v, hborrow_v, hshared_v⟩ (.refl rfl) hout,
+                hmut_v, hborrow_v, hshared_v, Value.CyclicLinks.refl⟩ (.refl rfl) hout,
             by simpa [bindingsToBC, hb] using hto⟩
       | named x =>
           simp only [bindingsToBC, List.filterMap_cons, hb] at hbc
@@ -1082,7 +1082,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : En
               have hal_target : BC.Value.AllValidLifetimes Γ τ' :=
                 hall (x, τ') (by simp)
               obtain ⟨out, hsub_out, hto_out, hal_out,
-                  hwt_out, hmut_out, hborrow_out, hshared_out⟩ :=
+                  hwt_out, hmut_out, hborrow_out, hshared_out, hkeep_out⟩ :=
                 BorrowCheck.LLBCA.BC.Subtype.retargetValue
                   (SubtypeMixed.of_bc_le_any hsub (BC.Ctx.Le.refl _)) hwf
                   rfl hal_v hwt_v hborrow_v hshared_v
@@ -1106,7 +1106,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : En
               exact ⟨(b, out) :: out_tail,
                 .cons
                   ⟨hb.symm, (by simp), hsub_base, hal_out, hwt_out,
-                    hmut_out, hborrow_out, hshared_out⟩
+                    hmut_out, hborrow_out, hshared_out, hkeep_out⟩
                   hsub_out hout_tail,
                 by
                   simp only [bindingsToBC, List.filterMap_cons, hb]
@@ -1154,7 +1154,7 @@ private theorem retargetBindingsIdAux {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : 
       intro Λ
       exact .cons
         ⟨rfl, fun _ hforget => hforget, .refl rfl, hal_v, hwt_v,
-          hmut_v, hborrow_v, hshared_v⟩
+          hmut_v, hborrow_v, hshared_v, Value.CyclicLinks.refl⟩
         (.refl rfl) (ih (pre ++ [(b, v)]) hbindings_tail _)
 
 /-- Concatenating two retargetings. The loan set threaded through the second one
@@ -1686,7 +1686,7 @@ private theorem RetargetedBindings.envRead_sharedLoan_target {Δ : TyVarCtx}
 type, `Subtype-CyclicMutableBorrow` preserves the loan identifier and moves the
 retained value by `Subtype` steps (RC-12 item 7, `Subtype.cyclicLinksSteps`). The
 payloads of `Env.WellFormed.{cmlToCmb,cmbToCml}` are carried by the `Eq` readings
-(`…Eq`, PN-TODO(RC-12-cmb-content)). -/
+(`…Eq`), from the kept contents that `BindingRetargets` records. -/
 
 private theorem BindingRetargets.envRead_cyclicMutLoan_target {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
@@ -1813,10 +1813,9 @@ private theorem BindingRetargets.envRead_cyclicMutBorrow_origin {Δ : TyVarCtx}
         PathElems.branches_eq_of_borrowTrace_eq htrace⟩
 
 /-- The `Eq` reading (retained value kept) of `BindingRetargets.envRead_cyclicMutBorrow_target`,
-    through `Subtype.cyclicLinks`: **PN-TODO(RC-12-cmb-content)** — false in general since
-    RC-12 item 7 (the content may move); used only to carry the CML/CMB link
-    `HtL(v_c, τ_f)` (`cmlToCmbData`/`cmbToCmlData`), which needs "contents kept" from the
-    producers of the retargeting steps. -/
+    from the kept contents recorded by `BindingRetargets` (the `Subtype` step alone may move
+    them, RC-12 item 7); it carries the CML/CMB link `HtL(v_c, τ_f)`
+    (`cmlToCmbData`/`cmbToCmlData`). -/
 private theorem BindingRetargets.envRead_cyclicMutBorrow_targetEq {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -1843,16 +1842,13 @@ private theorem BindingRetargets.envRead_cyclicMutBorrow_targetEq {Δ : TyVarCtx
       unfold BindingRetargets at hrel
       rw [hsourceValue] at hrel
       obtain ⟨Q', β, τ'_p_0, τ'_p, τ'_c_0, τ'_c, htarget, htrace⟩ :=
-        hrel.2.2.1.cyclicLinks.borrowTarget hinner
+        hrel.2.2.2.2.2.2.2.2.borrowTarget hinner
       exact ⟨⟨π.pos, Q'⟩, β, τ'_p_0, τ'_p, τ'_c_0, τ'_c,
         EnvRead.base htargetLook htarget, rfl, htrace,
         PathElems.branches_eq_of_borrowTrace_eq htrace⟩
 
 /-- The `Eq` reading (retained value kept) of `BindingRetargets.envRead_cyclicMutBorrow_origin`,
-    through `Subtype.cyclicLinks`: **PN-TODO(RC-12-cmb-content)** — false in general since
-    RC-12 item 7 (the content may move); used only to carry the CML/CMB link
-    `HtL(v_c, τ_f)` (`cmlToCmbData`/`cmbToCmlData`), which needs "contents kept" from the
-    producers of the retargeting steps. -/
+    from the kept contents recorded by `BindingRetargets`. -/
 private theorem BindingRetargets.envRead_cyclicMutBorrow_originEq {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -1879,7 +1875,7 @@ private theorem BindingRetargets.envRead_cyclicMutBorrow_originEq {Δ : TyVarCtx
       unfold BindingRetargets at hrel
       rw [htargetValue] at hrel
       obtain ⟨Q₀, β, τ₀_p_0, τ₀_p, τ₀_c_0, τ₀_c, hsource, htrace⟩ :=
-        hrel.2.2.1.cyclicLinks.borrowOrigin hinner
+        hrel.2.2.2.2.2.2.2.2.borrowOrigin hinner
       exact ⟨⟨π.pos, Q₀⟩, β, τ₀_p_0, τ₀_p, τ₀_c_0, τ₀_c,
         EnvRead.base hsourceLook hsource, rfl, htrace,
         PathElems.branches_eq_of_borrowTrace_eq htrace⟩

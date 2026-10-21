@@ -30,6 +30,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
     (hs : subtypedValSequence D Δ (Γ.killSet Alpha)
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       Ω.loanSet current (p_b :: ts_b) returned)
+    (hkeep : current.CyclicLinks returned)
     (hw : returned.WellFormed D Δ (Γ.killSet Alpha)
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b)) true)
     (hl : returned.AllValidLifetimes Γ)
@@ -53,7 +54,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_from_sequence_checked
     (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan).2.2.2.1.to_empty_alpha
       (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
   have hlinks := subtypedValSequence.links hD
-    (hwCurrent.mono_alpha (Finset.empty_subset _)) hs
+    (hwCurrent.mono_alpha (Finset.empty_subset _)) hs hkeep
   have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
   obtain ⟨π_src, v_src, P_src, hsrc, houter⟩ :
       ∃ (π_src : Path) (v_src : Value) (P_src : Projs),
@@ -228,7 +229,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       current.toBC (p_b :: ts_b) :=
     ⟨hcurrent.retarget_alpha_pm (fun _ hβ => absurd hβ (by simp)), hwBorrow.2.2.2.2.1⟩
-  obtain ⟨returned, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward hD
+  obtain ⟨returned, hs, ht, hw, hl, hc, hkeep⟩ := transportNoHardSubtypeSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet) Finset.Subset.rfl hrCurrent.loanSet_subset
     hcurWfA hnh rfl hlLoan.2.2.2.2.1
     (by
@@ -247,10 +248,10 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
         (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
       else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
   obtain ⟨hsteps, hi, hn, hm⟩ := hinv.resBorrow_activate_from_sequence_checked hnosb
-    hloan hborrow hdead hdisj hcurrent.pkill hfuture hs hw hl hto
+    hloan hborrow hdead hdisj hcurrent.pkill hfuture hs hkeep hw hl hto
     (Value.hardCountIn_le_of_forall hc) hwL hwB
   exact ⟨Ω₁, Ω₂, returned, hs, hto, hw, hl, hc,
-    subtypedValSequence.links hD hcurWfA hs, hwL, hwB, hsteps, hi, hn, hm⟩
+    subtypedValSequence.links hD hcurWfA hs hkeep, hwL, hwB, hsteps, hi, hn, hm⟩
 
 private theorem EnvWrite.resLoan_current_read
     {Ω Ω' : Env} {π : Path} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β : Option Lifetime}

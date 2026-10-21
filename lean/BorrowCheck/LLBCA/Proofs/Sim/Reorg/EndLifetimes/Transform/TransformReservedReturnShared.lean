@@ -448,6 +448,7 @@ theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.L
     (hwCut : cut.WellFormed D Δ Γ ∅ true)
     (hseqP : subtypedValSequence D Δ Γ ∅ Ω.loanSet cut (p :: ts_b) v_p)
     (hseqF : subtypedValSequence D Δ Γ (Ω.alphaAt Γ π_l) Ω.loanSet v_p (f_l :: ts_l) v_f)
+    (hkeepP : cut.CyclicLinks v_p) (hkeepF : v_p.CyclicLinks v_f)
     (htypeF : HasTypeGhost D Δ Γ ∅ v_p f_l)
     (htoF : v_f.toBC = latestFuture f_l ts_l)
     (hwF : v_f.WellFormed D Δ Γ (Ω.alphaAt Γ π_l) true)
@@ -469,8 +470,8 @@ theorem Env.returnReserved_sbToSl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.L
     sequence_return_views hD hwP.of_empty_alpha
       (SubtypeMixed.of_empty_alpha htypeF) hwLoan.2.2.1 hseqF
   have hlocalRoot := Value.SharedTransform.return_cyclicResLoan (β'_l := β'_l) hD hwLoan hwF htoF hviews
-  have hlinksP := subtypedValSequence.links hD hwCut hseqP
-  have hlinksF := subtypedValSequence.links hD hwP.of_empty_alpha hseqF
+  have hlinksP := subtypedValSequence.links hD hwCut hseqP hkeepP
+  have hlinksF := subtypedValSequence.links hD hwP.of_empty_alpha hseqF hkeepF
   have hlinks := hlinksP.compose hlinksF
   intro π_b k a₀ initial b t hr
   exact Env.sbToSl_of_live_targets

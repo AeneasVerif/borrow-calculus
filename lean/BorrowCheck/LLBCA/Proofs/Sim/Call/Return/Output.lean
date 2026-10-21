@@ -148,11 +148,11 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.L
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hread : EnvRead Ω ⟨i, []⟩ old := .base hlook (.base rfl rfl)
   have hwt := hwf.bindingsWf (.named x, old) (List.mem_of_getElem? hget)
-  obtain ⟨out, hs, ht, hal, hwtOut, hml, hmb, hsb⟩ :=
+  obtain ⟨out, hs, ht, hal, hwtOut, hml, hmb, hsb, hkeep⟩ :=
     BorrowCheck.LLBCA.BC.Subtype.retargetValue (SubtypeMixed.of_bc_le_any hsub (BC.Ctx.Le.refl _)) hwf htoEq
       (hwf.allLive_of_envRead hread) hwt (hwf.mutBorrowLinked_of_envRead hread)
       (hwf.sharedBorrowLinked_of_envRead hread) hread.loanSet_subset hvalid hwf.declsWf
-  have hb := RetargetedBindings.updateNamed hwf hget rfl hs hal hwtOut hmb hsb
+  have hb := RetargetedBindings.updateNamed hwf hget rfl hs hal hwtOut hmb hsb hkeep
   have hclosed : Ω.ClosedCycles := by
     have hc : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
     rwa [Env.consAnonList_nil] at hc

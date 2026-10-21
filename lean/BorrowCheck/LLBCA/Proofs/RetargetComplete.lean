@@ -18,6 +18,78 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+mutual
+/-- `strictView` only drops hidden empty shared wrappers: the retained values of the cyclic
+    mutable borrows are kept. -/
+theorem Value.cyclicLinks_strictView : ∀ v : Value, v.CyclicLinks v.strictView
+  | .tuple vs => by
+      obtain ⟨hlen, h⟩ := Values.cyclicLinks_strictView vs
+      simp only [Value.strictView]
+      exact Value.CyclicLinks.keepTuple hlen.symm h
+  | .mutBorrow _ _ _ _ _ v => by
+      simp only [Value.strictView]
+      exact Value.CyclicLinks.keepWrap (e := .deref) (Value.cyclicLinks_strictView v)
+  | .virtualMutLoan _ _ v _ _ => by
+      simp only [Value.strictView]
+      exact Value.CyclicLinks.keepWrap (e := .loan) (Value.cyclicLinks_strictView v)
+  | .fakeMutLoan _ v => by
+      simp only [Value.strictView]
+      exact Value.CyclicLinks.keepWrap (e := .loan) (Value.cyclicLinks_strictView v)
+  | .shrLoan false _ none v => by
+      simp only [Value.strictView]
+      exact Value.CyclicLinks.keepWrapLeft (e := .loan) (Value.cyclicLinks_strictView v)
+  | .shrLoan false _ (some _) v => by
+      simp only [Value.strictView]
+      exact Value.CyclicLinks.keepWrap (e := .loan) (Value.cyclicLinks_strictView v)
+  | .shrLoan true _ _ v => by
+      simp only [Value.strictView]
+      exact Value.CyclicLinks.keepWrap (e := .loan) (Value.cyclicLinks_strictView v)
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ => by
+      simp only [Value.strictView]
+      exact Value.CyclicLinks.keepWrap (e := .loan) (Value.cyclicLinks_strictView v)
+  | .activatedResLoan _ _ _ _ _ v => by
+      simp only [Value.strictView]
+      exact Value.CyclicLinks.keepWrap (e := .loan) (Value.cyclicLinks_strictView v)
+  | .activatedResBorrow _ _ _ _ v => by
+      simp only [Value.strictView]
+      exact Value.CyclicLinks.keepWrap (e := .loan) (Value.cyclicLinks_strictView v)
+  | .box v => by
+      simp only [Value.strictView]
+      exact Value.CyclicLinks.keepWrap (e := .deref) (Value.cyclicLinks_strictView v)
+  | .adt _ _ _ _ _ vs => by
+      obtain ⟨hlen, h⟩ := Values.cyclicLinks_strictView vs
+      simp only [Value.strictView]
+      exact Value.CyclicLinks.keepAdt hlen.symm h
+  | .bot (some v) _ => by
+      simp only [Value.strictView]
+      exact Value.CyclicLinks.keepWrap (e := .bot) (Value.cyclicLinks_strictView v)
+  | .ifThenElse _ _ v _ _ => by
+      simp only [Value.strictView]
+      exact Value.CyclicLinks.keepWrap (e := .ifThenElse) (Value.cyclicLinks_strictView v)
+  | .lit _ _ | .var _ _ | .mutLoan _ _ _ _ _ _ | .deadMutBorrow _ _ _ _ _
+  | .cyclicMutLoan _ _ _ _ _ _ | .cyclicMutBorrow _ _ _ _ _ _ _ _ | .shrBorrow _ _ _ _ _
+  | .deadShrBorrow _ _ _ | .resBorrow _ _ _ _ _ _ _ _ _ _ | .cyclicResBorrow _ _ _ _ _ _ _ _
+  | .cyclicResLoan _ _ _ _ _ _ _ _ | .bot none _ | .fnPtr _ _ _ _ => by
+      simp only [Value.strictView]
+      exact Value.CyclicLinks.refl
+
+theorem Values.cyclicLinks_strictView : ∀ vs : List Value,
+    (Values.strictView vs).length = vs.length ∧
+      ∀ i (hi : i < vs.length) (ho : i < (Values.strictView vs).length),
+        vs[i].CyclicLinks (Values.strictView vs)[i]
+  | [] => ⟨by simp [Values.strictView], fun _ hi => absurd hi (by simp)⟩
+  | v :: vs => by
+      obtain ⟨hlen, h⟩ := Values.cyclicLinks_strictView vs
+      have hv := Value.cyclicLinks_strictView v
+      refine ⟨by simp [Values.strictView, hlen], ?_⟩
+      intro i hi ho
+      cases i with
+      | zero => simpa [Values.strictView] using hv
+      | succ i =>
+          simpa [Values.strictView] using
+            h i (by simpa using hi) (by simpa [Values.strictView] using ho)
+end
+
 /-- Retargeting preserves the original WF mode and ordinary/shared borrow
     linkage. Exact materialization uses source and target validity in the same
     checking context; it does not depend on generic ending transport. The comparison
@@ -42,7 +114,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     intro σ hσ
     simp only [List.mem_singleton] at hσ
     exact hσ ▸ hal'
-  obtain ⟨w, hsteps, he, hw, hl, hcount⟩ :=
+  obtain ⟨w, hsteps, he, hw, hl, -, hkeep⟩ :=
     transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwt hto hal htargets hseq
   obtain ⟨u, hsu, heu, -, htail⟩ := hsteps
   change u = w at htail
@@ -50,7 +122,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
   cases allowDead with
   | true =>
       obtain ⟨hmb, hsb⟩ := hsu.linked hmutb hshared
-      exact ⟨w, hsu, heu, hl, hw, hw.mutLoanLinked, hmb, hsb⟩
+      exact ⟨w, hsu, heu, hl, hw, hw.mutLoanLinked, hmb, hsb, hkeep⟩
   | false =>
       have hislands := hsu.strictIslands hwt.strictIslands
       obtain ⟨hstrict, hcleanup⟩ := w.strictify hD hw hl hislands
@@ -58,7 +130,8 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
         .transRule hsu (hcleanup (Λ ∪ v.loanSet))
       obtain ⟨hmb, hsb⟩ := hcombined.linked hmutb hshared
       exact ⟨w.strictView, hcombined, w.strictView_toBC.trans heu, Value.strictView_allLive hl,
-        hstrict, hstrict.mutLoanLinked, hmb, hsb⟩
+        hstrict, hstrict.mutLoanLinked, hmb, hsb,
+        Value.CyclicLinks.keepTrans hkeep (Value.cyclicLinks_strictView w)⟩
 
 end BorrowCheck.LLBCA
 
