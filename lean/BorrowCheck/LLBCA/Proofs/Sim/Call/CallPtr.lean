@@ -9,6 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndGhost
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.ReorgFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrReduction
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrInstance
 public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.LLBCA.Proofs.EmptyInst
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.ExecutionStep
@@ -250,8 +251,9 @@ theorem callPtr_inst_facts {f_d : BC.FunDecl} {σ : BC.Subst} {γ : Lifetime}
 
 /-- **The BC side of `Eval-CallPtr` in the ghost design** (B18, WP2). The function-pointer
     value `fnPtr f τs_v τ_fn τ_fn_0` of the operand, read in `Γ.freshBelow γ`, is called with a
-    lifetime instance `lγ` live in `Γ₀ = Γ.freshBelowGhost γ` (the ghost `γ` where the lifetime
-    stored or opened at the call has ended, a live lifetime otherwise) and with the type
+    lifetime instance `lγ` live in `Γ₀ = Γ.freshBelowGhost γ` (`callPtr_pin_lifetimes`: the
+    instance `κ⃗'` of the pin opened at the lifetimes of the statement, collapsed in
+    `kill(Γ₀, ghosts(Γ) ∪ {γ})`: the ghost `γ` where `κ'_i` is dead there) and with the type
     arguments collapsed in `kill(Γ₀, {γ}) = Γ` (every lifetime dead in `Γ`, `∅` included, becomes
     `γ`: the instance fixed by `Eval-CallPtr-Body-*`). For every substitution `σ` agreeing with
     these instances on the parameters of `f`:
@@ -330,21 +332,64 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
         (Value.collapse Γ.toLftCtx γ τ).Callable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr) ∧
       BC.Env.AllValidLifetimes Γ Ω' ∧
       BC.CallWF D Δ.toBC BC.LftLiveNonempty Γ τ_out := by
-  /- PN-TODO(B18-WP2): the higher-ranked content of the pointer call. The pinned visible type
-     `τ_fn` of the value (`Pin`, in the well-formedness `hwfv`) relates the signature of `f`,
-     instantiated with the stored type arguments `τs_v`, to `fnPtr n C τs τ_fnout`; opening it at
-     the lifetimes `αs` of the statement (`hτs'`, `hτout`, `hsat`) needs the opening of shared
-     subtyping between function-pointer types (contravariant inputs, entailment of the bound
-     constraints; `Subtype.fnPtr_open_at` and the `DeepTF` machinery) at the instance `lγ`, in
-     the mixed typing of `Γ₀`. A lifetime of the pointer that has ended in `Γ` is instantiated
-     by the ghost `γ`, which is dead in `kill(Γ₀, ghosts)`, so the opened comparisons hold by
-     `Lft-Dead-Le` (E9 positive, `Tests/E9GhostInstance.lean`; E2/E3 for the output widening,
-     which is read in BC at `kill(Γ₀, {γ}) = Γ`). The clauses of the collapsed type arguments
-     at `freeze_ptr(Γ₀)` (same live lifetimes and constraints as `Γ₀`) follow from the (*)
-     conditions of the function-pointer well-formedness, read in an
-     extension `Γ ∪ {β⃗', C₀}` of `Γ` whose dead lifetimes may differ from those of `Γ`
-     (`LftCtx.liftExtend`), hence a transport of the collapse between the two contexts. -/
-  sorry
+  have hD : D.WellFormed := hi.core.wellFormedAndLive.declsWf
+  obtain ⟨f_d, hdecl, hlenτ, hpin, hwτfn, hwτs, hsym, hval, hmove, hcall⟩ :=
+    fnPtr_wellFormed_unpack hwfv
+  obtain ⟨lγ, hlenα, hlγ, hleninputs, hcons⟩ :=
+    callPtr_pin_lifetimes hD hdecl hlenτ hwτs hsym hpin hwτfn hτfn hαlen hsat
+  have hwτfn' : BC.Value.WellFormed D Δ.toBC (.fnPtr n C τs τ_fnout) :=
+    hτfn ▸ hwτfn.substSymbols ν
+  have hnd : f_d.lifetimes.Nodup := (hD.2 f f_d hdecl).1
+  refine ⟨f_d, lγ, hdecl, hlenα, hlγ, hlenτ, hmτs.trans hleninputs, hcons, ?_,
+    fun τ hτ => ?_, fun j τ hj hmc => ?_, ?_, fun j τ hj _ => ?_, ?_,
+    ⟨hcallable, hτout ▸ (BC.Value.WellFormed.fnPtr_at hD hwτfn' hαlen).2.2⟩⟩
+  · intro σ hσlft _
+    refine ⟨fun c hc => ?_, ?_⟩
+    · obtain ⟨hs, hl⟩ := (hD.2 f f_d hdecl).validLftCtx c hc
+      have h := hcons c hc
+      rwa [lftSubst_of_inst hnd hσlft hs, lftSubst_of_inst hnd hσlft hl] at h
+    · /- PN-TODO(B18-WP2): the argument typings at `⊢_ghost` of `Γ₀` and the output widening.
+         `callPtr_pin_lifetimes` gives the instance `lγ = collapse_Φ(κ⃗')` of the pin, opened at
+         `αs` by F-inst (`Φ = kill(Γ₀, ghosts(Γ) ∪ {γ})`). Remaining (non-nested case,
+         `Γ.ghosts = ∅`, so `Φ = Γ`): F-inst also gives `τ'_k ≤ˢ X_k` (input of the pinned
+         signature at `κ⃗'`, `τ⃗''`) and `X_out ≤ˢ τ_out` in `Φ`, both callable (Lemma R,
+         `SharedSubtype.toSubtype_of_callable`); `X_k`, `X_out` are equivalent in `Φ` to the
+         instances at `lγ` and at the collapsed type arguments (L2, `CallFrag.deadMove` with
+         `LftDeadMove.collapse`, up to layout equivalence of the re-instantiated type arguments),
+         which settles the output in BC at `Γ`. For the inputs the comparison must be moved to
+         the mixed typing of `Γ₀` (top level in `Γ₀`, where `γ` is live; function-pointer leaves
+         in `Φ`): a deep trans-free induction on the shared derivation in `Φ` between the
+         callable `τ'_k` (lifetimes live in `Φ`) and the collapsed instance (lifetimes `γ` or
+         live in `Γ₀`), transferring each lifetime premise from `Φ` to `Γ₀` (`γ` is below every
+         lifetime live in `Φ`, `LftLe.killSet_live_inv`), then `υ_k ≤ τ'_k` lifted by P-mono.
+         Nested case: the collapse must be taken in `kill(Γ₀, G)` with the enclosing ghosts in
+         `G`; see reports/pD5-log.md.
+         ON HOLD (RC-19): with pins read at `±Γ_b`, a pin may be a whole `-Neg-Kill` leaf in a
+         nested call, and the conclusions on the constraints, the argument typings and the
+         output widening may fail (agent A's PS-1 counterexample
+         `R = fn() → for<c where c ≤ g> fn(&r u32)` for the output); the statement of this lemma
+         is pending A's restatement. -/
+      sorry
+  · exact callPtr_typeArg_collapse hD hfresh.1 (hwτs τ hτ) (hsym τ hτ) (hval τ hτ) (hcall τ hτ)
+      |>.imp_right fun h => ⟨h.1, h.2.1⟩
+  · have hτm := List.mem_of_getElem? hj
+    exact callPtr_typeArg_collapse_moveable hD (hwτs τ hτm) (hcall τ hτm) (hmove j τ hj hmc)
+  · /- PN-TODO(B18-WP2-forget): the forget clause of the collapsed type arguments in
+       `freeze_ptr(Γ₀)`. `Forgettable.collapse_of_gammaClause_at` (`Ghost/CollapseForget.lean`)
+       transports the γ-clause of the well-formedness, which is read in the extension by the
+       constraints `C₀` of the initial view `τ_fn,0`, once `open(α⃗, C₀)` holds in `Γ₀`. The call
+       only provides `open(α⃗, C)` for the constraints `C` of the current view `τ_fn`, and the
+       invariant pins `τ_fn` and `τ_fn,0` independently: nothing relates `C` to `C₀` (see the
+       proposal in reports/pD5-log.md). -/
+    sorry
+  · have hτm := List.mem_of_getElem? hj
+    exact (callPtr_typeArg_collapse hD hfresh.1 (hwτs τ hτm) (hsym τ hτm) (hval τ hτm)
+      (hcall τ hτm)).2.2.2
+  · /- PN-TODO(B18-WP2): validity of the written environment: `Ωs (m + 1)` is valid in `Γ`
+       (`BC.EvalOp.freshBelow` along the operand chain) and `τ_out` is the opening at the live
+       `αs` of the valid output of the operand value (`evalOp_value_allValid`); missing: the
+       opening of a valid function-pointer type at live lifetimes. -/
+    sorry
 
 private theorem image_bindings_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
