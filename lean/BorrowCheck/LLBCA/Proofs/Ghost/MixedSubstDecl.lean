@@ -596,7 +596,7 @@ private theorem substDeclMixedBlock {D : DeclCtx} {Δ : LLBCA.TyVarCtx} {Δ_d : 
       obtain ⟨_, _, _, h₀⟩ := h₀
       refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
         (by simpa only [List.length_map] using hlenτ) ?_
-        (fun j hj hcj => ?_)
+        (fun j hj hcj => ?_) (fun _ _ h => absurd rfl h)
       · obtain ⟨T_dβ, hdβ, βs', hlenβ, hcompβ, hconsβ⟩ := hlftE
         refine ⟨T_dβ, hdβ,
           βs'.map (·.bind (T_d.lftArg αs)),

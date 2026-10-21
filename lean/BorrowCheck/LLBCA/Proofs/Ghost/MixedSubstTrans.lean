@@ -609,9 +609,9 @@ theorem ForgettableMixed.substDeclTrans (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx
                fun _ he => by simp [Value.substDecl] at he⟩
   case fAdt =>
       pn_circ_intros; rename_i Γ' G' Α₀ ins v U U_d bs σs
-        he hd hlenα hlenτ hent hfg ih hΓ hK p f hf
+        he hd hlenα hlenτ hent hfg hbc ih hΓ hK p f hf
       have d : LLBCA.ForgettableMixed D Δ Γ' G' .circ Α₀ ins v :=
-        .adt he hd hlenα hlenτ hent hfg
+        .adt he hd hlenα hlenτ hent hfg hbc
       subst he
       cases f with
       | adt U' cs gs =>
@@ -626,6 +626,7 @@ theorem ForgettableMixed.substDeclTrans (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx
             obtain ⟨_, hcl, _, hgl⟩ := hf.adt_inv hd
             refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
               (by simpa only [List.length_map] using hlenτ) ?_ ?_
+              (fun _ _ h => absurd rfl h)
             · refine AdtLftForgettable.ofComp hd
                 (by simp only [List.length_map]) ?_ hent
               intro i hi
@@ -653,6 +654,7 @@ theorem ForgettableMixed.substDeclTrans (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx
             obtain ⟨_, hcl, _, hgl⟩ := hf.adt_inv hd
             refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
               (by simpa only [List.length_map] using hlenτ) ?_ ?_
+              (fun _ _ h => absurd rfl h)
             · refine AdtLftForgettable.ofComp hd
                 (by simp only [List.length_map]) ?_ hent
               intro i hi

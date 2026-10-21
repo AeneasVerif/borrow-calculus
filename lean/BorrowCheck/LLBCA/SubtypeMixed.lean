@@ -511,7 +511,9 @@ inductive ForgettableMixed :
       ForgettableMixed D Δ Γ G ε Α inside (.mutBorrow α τ_p τ_c) →
       ForgettableMixed D Δ Γ G ε Α inside (.mutLoan β τ_f) →
       ForgettableMixed D Δ Γ G ε Α inside v
-  /-- ForgettableMixed-Adt: `adt_lft_forgettable` is read in `Γ`. -/
+  /-- ForgettableMixed-Adt: `adt_lft_forgettable` is read in `Γ`; at `ε ≠ ∘` the forget-marked
+      arguments at guarded positions are also forgettable in `Γ` by BC's forgettability
+      (RC-16, the forgettability counterpart of RC-15). -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}
       {Α : BC.LftSet} {inside : Bool} {v : BC.Value} {T : String} {T_d : BC.TypeDecl}
       {αs : List (Option BC.Lifetime)} {τs : List BC.Value},
@@ -523,6 +525,8 @@ inductive ForgettableMixed :
       (∀ j (hj : j < τs.length),
         T_d.forget[j]? = some true →
         ForgettableMixed D Δ Γ G ε ∅ false τs[j]) →
+      (∀ j (hj : j < τs.length), ε ≠ .circ → T_d.forget[j]? = some true → Guarded D T_d j →
+        BC.Forgettable D Δ.toBC Γ.toLftCtx ∅ false τs[j]) →
       ForgettableMixed D Δ Γ G ε Α inside v
   /-- ForgettableMixed-Cons -/
   | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {G : Finset BC.Lifetime} {ε : Polarity}

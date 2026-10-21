@@ -20,6 +20,7 @@ public import BorrowCheck.LLBCA.Proofs.Ghost.MixedPolarity
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedMonoPos
 public import BorrowCheck.BC.Proofs.SigWellFormed
 public import BorrowCheck.BC.Proofs.LayoutSubstDecl
+public import BorrowCheck.BC.Proofs.LayoutEquivalentCapabilities
 
 @[expose] public section
 
@@ -239,19 +240,22 @@ private theorem forgettableMixed_layout {D : DeclCtx} (hD : D.WellFormed) {Δ : 
           ⟨⟨hw.1.2.2.2.1, hw.1.2.2.2.2⟩, Value.WellFormedL.mutLoan_iff.mpr hw.2.2.2.2.2⟩)
     | _ => simp only [reduceCtorEq] at *
   case fAdt =>
-    intro _ _ _ _ _ v T T_d αs τs he hd hlenα hlenτ hlft hall ih w hl hv hw
+    intro _ _ _ _ _ v T T_d αs τs he hd hlenα hlenτ hlft hall hbc ih w hl hv hw
     subst he
     cases hl with
-    | refl e => subst e; exact .adt rfl hd hlenα hlenτ hlft hall
+    | refl e => subst e; exact .adt rfl hd hlenα hlenτ hlft hall hbc
     | adt e₁ e₂ _ hlen hab =>
       cases e₁
       subst e₂
       simp only [Value.WellFormedV, Value.Closed, Value.ClosedIn, Values.LC_iff,
         Value.WellFormedL.adt_iff] at hv hw
-      exact .adt rfl hd hlenα (hlenτ.trans hlen) hlft fun j hj hfg =>
+      exact .adt rfl hd hlenα (hlenτ.trans hlen) hlft (fun j hj hfg =>
         ih j (hlen ▸ hj) hfg (hab j (hlen ▸ hj))
           ⟨hv.1.2 _ (List.getElem_mem _), hv.2.2 _ (List.getElem_mem _)⟩
-          ⟨hw.1.2 _ (List.getElem_mem hj), hw.2.2 _ (List.getElem_mem hj)⟩
+          ⟨hw.1.2 _ (List.getElem_mem hj), hw.2.2 _ (List.getElem_mem hj)⟩)
+        (fun j hj hne hfg hg => (hab j (hlen ▸ hj)).forgettableV hD
+          ⟨hv.1.2 _ (List.getElem_mem _), hv.2.2 _ (List.getElem_mem _)⟩
+          (hw.2.2 _ (List.getElem_mem hj)) (hbc j (hlen ▸ hj) hne hfg hg))
     | _ => simp only [reduceCtorEq] at *
   case fCons =>
     intro _ _ _ _ _ v T T_d n τs υs he hd hlenτ hn hlenυ hall ih w hl hv hw
@@ -1359,12 +1363,16 @@ private theorem expandBlock {Δ : LLBCA.TyVarCtx} :
     simp only [Value.expandFn] at hp' hf' ⊢
     exact .resLoan rfl hp' hf'
   case fAdt =>
-    pn_circ_intros; rename_i Γ G ε Α inside v T T_d αs ts he hd hlenα hlenτ hl hf ih hw hc
+    pn_circ_intros; rename_i Γ G ε Α inside v T T_d αs ts he hd hlenα hlenτ hl hf hbc ih hw hc
     subst he
     unfold_wfr hw
     simp only [Value.ClosedIn, Values.LC_iff] at hc
     simp only [Value.expandFn]
-    refine .adt rfl hd hlenα (by simpa using hlenτ) hl ?_
+    refine .adt rfl hd hlenα (by simpa using hlenτ) hl ?_ (fun i hi hne hcf hg => ?_)
+    rotate_left
+    · simp only [List.length_map] at hi
+      simpa only [List.getElem_map] using (hbc i hi hne hcf hg).expandRec hD gs gb
+        (hw.2 _ (List.getElem_mem hi)) (hc.2 _ (List.getElem_mem hi))
     intro i hi hcf
     simp only [List.length_map] at hi
     simpa only [List.getElem_map] using

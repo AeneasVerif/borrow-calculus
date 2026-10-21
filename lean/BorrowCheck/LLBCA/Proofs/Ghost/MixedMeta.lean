@@ -589,9 +589,10 @@ private theorem transportBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     pn_circ_intros; rename_i hv _ _ ihc ihf Γ' G' Α' hΓ hK hΑ
     exact .resLoan hv (ihc Γ' G' Α' hΓ hK hΑ) (ihf Γ' G' Α' hΓ hK hΑ)
   case fAdt =>
-    pn_circ_intros; rename_i hv hd hlenα hlenτ hlft _ ih Γ' G' Α' hΓ hK hΑ
+    pn_circ_intros; rename_i hv hd hlenα hlenτ hlft _ _ ih Γ' G' Α' hΓ hK hΑ
     exact .adt hv hd hlenα hlenτ (hlft.mono hΓ)
       (fun j hj hf => ih j hj hf Γ' G' ∅ hΓ hK (AlphaRetargetIn.empty _ _))
+      (fun _ _ h => absurd rfl h)
   case fCons =>
     pn_circ_intros; rename_i hv hd hlenτ hn hlenυ _ ih Γ' G' Α' hΓ hK hΑ
     exact .cons hv hd hlenτ hn hlenυ (fun k hk => ih k hk Γ' G' Α' hΓ hK hΑ)
@@ -727,8 +728,8 @@ theorem ForgettableMixed.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   case fResLoan =>
     pn_circ_intros; rename_i hv _ _ ihc ihf Α' hΑ; exact .resLoan hv (ihc Α' hΑ) (ihf Α' hΑ)
   case fAdt =>
-    pn_circ_intros; rename_i hv hd hlenα hlenτ hlft hfields _ _ _
-    exact .adt hv hd hlenα hlenτ hlft hfields
+    pn_circ_intros; rename_i hv hd hlenα hlenτ hlft hfields hbc _ _ _
+    exact .adt hv hd hlenα hlenτ hlft hfields hbc
   case fCons =>
     pn_circ_intros; rename_i hv hd hlenτ hn hlenυ _ ih Α' hΑ
     exact .cons hv hd hlenτ hn hlenυ (fun k hk => ih k hk Α' hΑ)
@@ -938,7 +939,7 @@ private theorem toBCBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
   case fResLoan =>
     pn_circ_intros; rename_i hv _ _ ihc ihf K hK; exact .resLoan hv (ihc K hK) (ihf K hK)
   case fAdt =>
-    pn_circ_intros; rename_i Γ G _ _ _ _ _ _ _ hv hd hlenα hlenτ hlft _ ih K hK
+    pn_circ_intros; rename_i Γ G _ _ _ _ _ _ _ hv hd hlenα hlenτ hlft _ _ ih K hK
     have hΓ := (BC.Ctx.Le.flat Γ.toLftCtx G).trans hK
     exact .adt hv hd hlenα hlenτ (hlft.mono hΓ) (fun j hj hf => ih j hj hf K hK)
   case fCons =>
@@ -1133,8 +1134,9 @@ theorem SubtypeMixed.retarget_alpha_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
   case fResLoan =>
     intros; rename_i he _ _ ih₀ ih₁ Α' hΑ; exact .resLoan he (ih₀ Α' hΑ) (ih₁ Α' hΑ)
   case fAdt =>
-    intros; rename_i he hd hlenα hlenτ hlft _ ih _ _
+    intros; rename_i he hd hlenα hlenτ hlft _ hbc ih _ _
     exact .adt he hd hlenα hlenτ hlft (fun j hj hf => ih j hj hf ∅ (AlphaRetargetIn.empty _ _))
+      hbc
   case fCons =>
     intros; rename_i he hd hlenτ hn hlenυ _ ih Α' hΑ
     exact .cons he hd hlenτ hn hlenυ (fun k hk => ih k hk Α' hΑ)
@@ -1482,8 +1484,9 @@ theorem ofBCBlock {D : BC.DeclCtx} {Δ : TyVarCtx} (P : Polarity → Prop)
     intros; rename_i hv _ _ ihc ihf Γ' G ε hε hle
     exact .resLoan hv (ihc Γ' G ε hε hle) (ihf Γ' G ε hε hle)
   case fAdt =>
-    intros; rename_i hv hd hlenα hlenτ hlft _ ih Γ' G ε hε hle
+    intros; rename_i hv hd hlenα hlenτ hlft hargs ih Γ' G ε hε hle
     exact .adt hv hd hlenα hlenτ (hlft.mono hle) (fun j hj hf => ih j hj hf Γ' G ε hε hle)
+      (fun j hj _ hf _ => (hargs j hj hf).mono hle)
   case fCons =>
     intros; rename_i hv hd hlenτ hn hlenυ _ ih Γ' G ε hε hle
     exact .cons hv hd hlenτ hn hlenυ (fun k hk => ih k hk Γ' G ε hε hle)

@@ -6738,6 +6738,9 @@ also related in $Gamma$ by #box[SubtypeMixed-Adt] (RC-15), so that BC's variance
       $forall j. quad #dat($T_d$, "forget", $j$) arrow.r.double
         #jforgetmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$,
           $#kw("false")$, $tau_j$)$,
+      $forall j. quad epsilon != circle.small arrow.r.double #dat($T_d$, "forget", $j$) arrow.r.double
+        #ptyparamguarded($cal(D)$, $T_d$, $j$) arrow.r.double
+        #jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#kw("false")$, $tau_j$)$,
       $#jforgetmixed($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau_j$)$]$)$,
     ) $),
@@ -6782,6 +6785,18 @@ also related in $Gamma$ by #box[SubtypeMixed-Adt] (RC-15), so that BC's variance
   caption: [Mixed forgettability (definition)],
 ) <fig-llbca-mixed-forget>
 ]
+
+At $epsilon != circle.small$, #box[ForgettableMixed-Adt] also asks the forget-marked arguments at
+guarded positions (RC-15) to be forgettable in $Gamma$ by BC's forgettability (RC-16).
+(P-fields-forget) For a well-formed declaration context, the instantiated fields of an ADT
+forgettable at $epsilon$ are forgettable at $epsilon$: the declaration's own forgettability is
+instantiated node by node, the structural nodes at $epsilon$, a forget-marked parameter at an
+unguarded position by the forgettability of its argument at $epsilon$, and a function-pointer
+type of a field, whose comparisons relate the same arguments on both sides with
+$a <= bot_a$ as only non-reflexive leaf, by BC's own instantiation in $Gamma$ and (P-mono).
+Without the premise this fails at $plus.minus Gamma_b$: a give-back
+$"fn"() -> tau <= "fn"() -> bot_tau$ of a field needs $tau$ forgettable at $+Gamma_b$ or in
+$Gamma$, not only at $plus.minus Gamma_b$.
 
 #[
   #show figure: set block(breakable: true)

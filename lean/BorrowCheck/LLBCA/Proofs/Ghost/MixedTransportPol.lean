@@ -933,9 +933,10 @@ private theorem transportPolBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     intros; rename_i hv _ _ ihc ihf Γ' G' Α' ε' hΓ hK hΑ hε
     exact .resLoan hv (ihc Γ' G' Α' ε' hΓ hK hΑ hε) (ihf Γ' G' Α' ε' hΓ hK hΑ hε)
   case fAdt =>
-    intros; rename_i hv hd hlenα hlenτ hlft _ ih Γ' G' Α' ε' hΓ hK hΑ hε
+    intros; rename_i hv hd hlenα hlenτ hlft _ hbc ih Γ' G' Α' ε' hΓ hK hΑ hε
     exact .adt hv hd hlenα hlenτ (hlft.mono hΓ)
       (fun j hj hf => ih j hj hf Γ' G' ∅ ε' hΓ hK (AlphaRetargetIn.empty _ _) hε)
+      (fun j hj hne hf hg => (hbc j hj (fun h => hne (by subst h; exact hε)) hf hg).mono hΓ)
   case fCons =>
     intros; rename_i hv hd hlenτ hn hlenυ _ ih Γ' G' Α' ε' hΓ hK hΑ hε
     exact .cons hv hd hlenτ hn hlenυ (fun k hk => ih k hk Γ' G' Α' ε' hΓ hK hΑ hε)

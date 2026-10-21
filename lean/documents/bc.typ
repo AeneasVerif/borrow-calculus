@@ -6212,11 +6212,14 @@
       $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$)$,
     ) $)
   #v(1.4em)
-  #align(center, $ #nrule(
+  #align(center, text(size: 8pt, $ #nrule(
       name: [ForgettableMixed-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(T_(d)."lifetimes"\) = #kw("len")\(#ov($alpha^?$)\) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau s\)$, $#padtlftforgettable($D$, $Gamma$, $T$, $#ov($alpha^?$)$) quad forall j < #kw("len")\(tau s\), T_(d)."forget"_(j) = #lltrue arrow.r.double #jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $emptyset$, $#llfalse$, $tau s_(j)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(T_(d)."lifetimes"\) = #kw("len")\(#ov($alpha^?$)\) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau s\)$, $#padtlftforgettable($D$, $Gamma$, $T$, $#ov($alpha^?$)$) quad forall j < #kw("len")\(tau s\), T_(d)."forget"_(j) = #lltrue arrow.r.double #jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $emptyset$, $#llfalse$, $tau s_(j)$)$, $& forall j < #kw("len")\(tau s\), epsilon != #polcirc \
+  & quad arrow.r.double T_(d)."forget"_(j) = #lltrue \
+  & quad arrow.r.double #ptyparamguarded($D$, $T_(d)$, $j$) \
+  & quad arrow.r.double #jforgetbc($D$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#llfalse$, $tau s_(j)$)$),
       $#jforgetmixed($D$, $Delta$, $Gamma$, $G$, $epsilon$, $Α$, $"inside"$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$)$,
-    ) $)
+    ) $))
   #v(1.4em)
   #align(center, $ #nrule(
       name: [ForgettableMixed-Cons],

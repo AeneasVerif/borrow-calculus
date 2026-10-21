@@ -236,7 +236,8 @@ theorem SubtypeMixed.pkill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case fResBorrow => intros; rename_i he _ ih; exact .resBorrow he ih
   case fResLoan => intros; rename_i he _ _ ih₀ ih₁; exact .resLoan he ih₀ ih₁
   case fAdt =>
-    intros; rename_i he hd hlenα hlenτ hlft _ ih; exact .adt he hd hlenα hlenτ hlft ih
+    intros; rename_i he hd hlenα hlenτ hlft _ _ ih
+    exact .adt he hd hlenα hlenτ hlft ih (fun _ _ h => absurd rfl h)
   case fCons =>
     intros; rename_i he hd hlenτ hn hlenυ _ ih; exact .cons he hd hlenτ hn hlenυ ih
   case fStruct =>
@@ -349,7 +350,8 @@ theorem ForgettableMixed.pkill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case fResBorrow => intros; rename_i he _ ih; exact .resBorrow he ih
   case fResLoan => intros; rename_i he _ _ ih₀ ih₁; exact .resLoan he ih₀ ih₁
   case fAdt =>
-    intros; rename_i he hd hlenα hlenτ hlft _ ih; exact .adt he hd hlenα hlenτ hlft ih
+    intros; rename_i he hd hlenα hlenτ hlft _ _ ih
+    exact .adt he hd hlenα hlenτ hlft ih (fun _ _ h => absurd rfl h)
   case fCons =>
     intros; rename_i he hd hlenτ hn hlenυ _ ih; exact .cons he hd hlenτ hn hlenυ ih
   case fStruct =>
