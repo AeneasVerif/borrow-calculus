@@ -48,7 +48,7 @@ private theorem SharedSubtypeVTP.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hshared := ((subtypeSequence.baseToMem hw.2.2.2.2.1 hm).toSharedRec hD hwp.toL).mono
         hΓ.le hΓ.ghost
       have hβ' := (hΓ.le.lftDead hd).leDead hge
-      exact .deadMutBorrow rfl ht (.deadLe hβ') hc (.of_ghost (hshared.transRule hs.pkill) hwp)
+      exact .deadMutBorrow rfl ht (.deadLe hβ') hc.pkill (.of_ghost (hshared.transRule hs.pkill) hwp)
   | mutLoanRight ht hs ih =>
       intro he hΓ
       exact .mutLoanRight ht (ih he (hΓ.trans (LftCtx.ViewLe.kill_self _ _)))

@@ -546,7 +546,7 @@ private theorem resolve_shared_view {Γ_b Γ' : LLBCA.LftCtx} {v : Value} {τ : 
         have hbase := resolve_returned_view hwf hl hb hcurrent hsequence hm
         have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hl).2.2.2.1
         obtain ⟨Α, hwReturned⟩ := hsequence.subtypeSteps.wellFormed hwf.declsWf ⟨_, hwCurrent⟩
-        exact .mutBorrow rfl rfl hge hc
+        exact .mutBorrow rfl rfl hge hc.pkill
           (SharedSubtypeVTP.transGhost hwf.declsWf hwReturned (SharedSubtypeVT.toView hwf.declsWf hΓ hΓb hbase) hs)
       · exact .cyclicResBorrow rfl ht hge hm hc hs
   | adt hv ht hd hα hlenτ hcompat hn hf hlen hs ih =>

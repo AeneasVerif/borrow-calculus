@@ -722,13 +722,13 @@ theorem SharedSubtypeVTP.reserved_constructor_base
       subst hv
       cases Option.some.inj he
       have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.1.toL
-      exact .transRule (.resBorrow rfl rfl hα hβ hp hf) hs.pkill
+      exact .transRule (.resBorrow rfl rfl hα hβ hp hf.pkill) hs.pkill
   | cyclicResBorrow hv ht hβ hm hf hs =>
       intro base Α allow he hw hD hl hh
       subst hv; subst ht
       cases Option.some.inj he
       have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.1.toL
-      exact .mutBorrow rfl rfl hβ hf (.transRule hp hs.pkill)
+      exact .mutBorrow rfl rfl hβ hf.pkill (.transRule hp hs.pkill)
   | mutLoanRight ht hs ih =>
       intro base Α allow he hw hD hl hh
       cases ht

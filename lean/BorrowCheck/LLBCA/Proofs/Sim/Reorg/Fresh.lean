@@ -2805,10 +2805,10 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
         hviewLive.mono (fun _ hl => hlive hl)
       have hτLiveΞ : BC.Value.AllValidLifetimes Ξ τ := hτ.mono (fun _ hl => hlive hl)
       have hwf₀ : BC.Value.WellFormed D Δ.toBC τ_f_0 := hwv.2.2.2.2.1
-      have hwf' : BC.Value.WellFormed D Δ.toBC τ'_f := hf.wf_bwd hD hwf₀
+      have hwf' : BC.Value.WellFormed D Δ.toBC τ'_f := hf.pkill.wf_bwd hD hwf₀
       have hff' : BC.Compat D τ_f τ'_f :=
         BC.Compat.ofShapeRec hwv.2.2.1.toL hwf'.toL hwv.2.2.1.closed hwf'.closed
-          (hwv.2.2.2.1.toShape.trans hf.toShape.symm)
+          (hwv.2.2.2.1.toShape.trans hf.pkill.toShape.symm)
       have hsynL : BC.Value.WellFormedL D Δ.toBC (.resBorrow a' τ_view b' τ'_f) :=
         BC.Value.WellFormedL.resBorrow_iff.mpr
           ⟨hview.2.symm.trans (hwv.1.trans hff'), hview.1.toL, hwf'.toL⟩
@@ -2838,7 +2838,7 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
         rwa [hb₀] at he
       · have hkf' := BC.Value.wellFormed_killOutside' (Ξ := Ξ) hD hwf'
         have hkf₀ := BC.Value.wellFormed_killOutside' (Ξ := Ξ) hD hwf₀
-        have hf₁ := SharedSubtypeMixed.addLive_killRel hD hctx hf hwf' hwf₀ hkf' hkf₀
+        have hf₁ := SharedSubtypeMixed.addLive_killRel_pm hD hctx hctxb hf hwf' hwf₀ hkf' hkf₀
           (BC.KillRel.killOutside Ξ τ'_f) (BC.KillRel.killOutside Ξ τ_f_0)
         exact SharedSubtypeMixed.transRule hf₁ (SharedSubtypeMixed.killOutside_both
           (hv.2.2.2.2.2.1.mono (fun _ hl => hlive hl))).2
@@ -2880,7 +2880,8 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
       have hviewLive := (List.forall_mem_cons (p := fun τ => BC.Value.AllValidLifetimes Γ' τ)).mpr
         ⟨hv.2.2.2.2.2.1, hv.2.2.2.2.2.2⟩ _ hm
       have hwf₀ := (hw.2.2.2.1.pkill.wellFormedL_iff hD).mp hwv.2.1.toL
-      have hf' := SharedSubtypeGhost.addLive hD hfreshΓ ((hf.wellFormedL_iff hD).mpr hwf₀)
+      have hf' := SharedSubtypeGhostPol.addLive_prot hD hfreshΓ hfreshb
+        ((hf.pkill.wellFormedL_iff hD).mpr hwf₀)
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hτ_u.2.1)
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfreshΓ' hv.2.2.2.1)
         hτc.2.1 hf

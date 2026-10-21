@@ -2298,7 +2298,15 @@ with the shared view of the value it describes (#box[SharedSubtypeMixed-Trans]):
 function pointer in that value is preserved by a comparison at $plus.minus Gamma_b$ (#box[SharedSubtypeMixed-FnPtr-Link]
 leaves, protected in $Gamma_b$, or #box[SharedSubtypeMixed-FnPtr-Pos]), not by one at
 $circle.small$, which reads the whole function-pointer comparison in $#lkill($Gamma$, $G$)$
-without protection. The other type premises (the promises $tau_(p,0)$ and $tau_(f,0)$, the
+without protection. The promise premise $tau'_f ssubtype tau_(f,0)$ of a reserved borrow, live
+or cyclic, is read at $plus.minus Gamma_b$ too (RC-18c): together with the view premise it
+compares the reserved-borrow type built from the pins of the borrow
+($#tresb($alpha_0$, $tau_p$, $beta_0$, $tau_(f,0)$)$, resp.
+$#tmutb($beta_0$, $tau_(f,0)$, $tau_p$)$) with the view as a whole, and a shared read which
+reflects the view on the type of the borrow composes this comparison with the shared view of
+the value; the invariant already relates the future type to the pin at $plus.minus Gamma$
+($tau_f <= tau_(f,0)$ in $#box[#raw("wf_value")]$). The other type premises (the promise
+$tau_(p,0)$ of a mutable borrow, the
 literal, the initial view $tau_(i,0)$ of the branch not taken, the current view of an activated
 reserved loan and the core comparison) describe no value that a shared read reaches through the
 view, and stay at $circle.small$. A function pointer is instead anchored on its pin
@@ -2439,7 +2447,7 @@ judgement outside its own rules starts with $Gamma_b = Gamma$.
       name: [SharedSubtype-ReservedBorrow],
       $Gamma tack.r alpha_0 <= alpha'^? quad Gamma tack.r beta_0 >= beta'^?$,
       $tau_"&" in tau_p :: tau_s
-        quad #jssubmixed($cal(D)$, $Delta$, $Gamma$, $tau'_f$, $tau_(f,0)$)$,
+        quad #jssubmixed($cal(D)$, $Delta$, $Gamma$, $tau'_f$, $tau_(f,0)$, p: $plus.minus Gamma_b$)$,
       $#jssubmixed($cal(D)$, $Delta$, $Gamma$,
         $#tresb($alpha'^?$, $tau_"&"$, $beta'^?$, $tau'_f$)$, $tau$, p: $plus.minus Gamma_b$)$,
       $#jshared_type(prot: $Gamma_b$, $cal(D)$, $Delta$, $Gamma$,
@@ -2450,7 +2458,7 @@ judgement outside its own rules starts with $Gamma_b = Gamma$.
     $ #nrule(
       name: [SharedSubtype-CyclicReservedBorrow],
       $Gamma tack.r beta_0 >= beta'^? quad tau_"&" in tau_p :: tau_s$,
-      $#jssubmixed($cal(D)$, $Delta$, $Gamma$, $tau'_f$, $tau_(f,0)$)
+      $#jssubmixed($cal(D)$, $Delta$, $Gamma$, $tau'_f$, $tau_(f,0)$, p: $plus.minus Gamma_b$)
         quad #jssubmixed($cal(D)$, $Delta$, $Gamma$, $tau_"&"$, $tau'_c$, p: $plus.minus Gamma_b$)$,
       $#jshared_type(prot: $Gamma_b$, $cal(D)$, $Delta$, $Gamma$,
         $#avcrb($ell$, $Alpha_c$, $beta_0$, $beta^?$, $tau_(f,0)$, $tau_f$, $tau_p$, $tau_s$)$,
@@ -6384,7 +6392,9 @@ mixed judgements in this document is at $G = #lghosts($Gamma$)$, for the lifetim
 $Gamma$ of the use, except for the premises read in a lifted $#lkill($Gamma$, $beta^?$)$ (the
 give-backs and #box[MutableLoan-Right]), which keep the $G$ of the enclosing judgement; and
 every use is at the polarity $circle.small$, except the pins and the links ($plus.minus Gamma$),
-the comparisons of the views of values reached by a shared view ($plus.minus Gamma$ or $plus.minus Gamma_b$, RC-18, see
+the comparisons of the views of values reached by a shared view and the promise premises of
+#box[SharedSubtype-ReservedBorrow] and #box[SharedSubtype-CyclicReservedBorrow] ($plus.minus Gamma$ or
+$plus.minus Gamma_b$, RC-18, RC-18c, see
 _Definition (shared subtyping of an #llbca value as a BC type)_), and the premises of the rules for function pointers at these polarities. The #llbca judgements defined from these comparisons read them in
 $tack.r_"ghost"$ of their own lifetime context, and their lifetime premises in $Gamma$: the
 subtype sequences of the loans, the mixed typing

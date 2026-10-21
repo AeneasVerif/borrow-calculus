@@ -4153,12 +4153,12 @@ theorem SharedSubtypeVTP.mono_gen {Δ : TyVarCtx} {Γ_b Γ_b' : LftCtx}
       exact .resLoan hv (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hp
         (ih hΓΓ' hg hP) hmem (hPview hΓΓ' hg hP hs)
   | resBorrow hv ha hb hmem hf hs =>
-      exact .resBorrow hv (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hmem (hf.mono hΓΓ' hg)
+      exact .resBorrow hv (hΓΓ'.lftLe ha) (hΓΓ'.lftLe hb) hmem (hPview hΓΓ' hg hP hf)
         (hPview hΓΓ' hg hP hs)
   | cyclicResLoan hv hb hmem hs =>
       exact .cyclicResLoan hv (hΓΓ'.lftLe hb) hmem (hPview hΓΓ' hg hP hs)
   | cyclicResBorrow hv ht hb hmem hf hc =>
-      exact .cyclicResBorrow hv ht (hΓΓ'.lftLe hb) hmem (hf.mono hΓΓ' hg) (hPview hΓΓ' hg hP hc)
+      exact .cyclicResBorrow hv ht (hΓΓ'.lftLe hb) hmem (hPview hΓΓ' hg hP hf) (hPview hΓΓ' hg hP hc)
   | activatedResLoan hv ht hd hp hc hi ih =>
       exact .activatedResLoan hv ht (hΓΓ'.lftDead hd) hp (hc.mono hΓΓ' hg) (ih hΓΓ' hg hP)
   | activatedResBorrow hv ht hi ih =>

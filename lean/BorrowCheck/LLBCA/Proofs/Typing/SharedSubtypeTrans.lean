@@ -233,7 +233,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
         injection ht
         subst_free
         exact .cyclicResBorrow rfl rfl (BC.LftLe.trans hα hb) hm
-          (.transRule hpromise.pkill hf) (SharedSubtypeMixed.transRule hc hcurrent)
+          (.transRule hpromise hf) (SharedSubtypeMixed.transRule hc hcurrent)
     | activatedResLoan hv ht => simp at ht
     | activatedResBorrow hv ht => simp at ht
     | activatedResLoanSkip hv hi =>
@@ -1006,7 +1006,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
                 injection ht
                 subst_free
                 exact .cyclicResBorrow rfl rfl (BC.LftLe.trans hα hb) hm
-                  (.transRule hpromise.pkill hf) (SharedSubtypeMixed.transRule hc hcurrent)
+                  (.transRule hpromise hf) (SharedSubtypeMixed.transRule hc hcurrent)
             | activatedResLoan hv ht => simp at ht
             | activatedResBorrow hv ht => simp at ht
             | activatedResLoanSkip hv hi =>
@@ -2503,7 +2503,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                 simpa only [Value.toBC] using SharedSubtypeVT.resBorrow_mutable_view hD hwf
             | true =>
                 exact .resBorrow rfl hwf.1 hwf.2.1 (latestFuture_mem τ_p τs)
-                  (hwf.2.2.2.2.2.2.1.pkill.toSharedRec hD hwf.2.2.2.2.2.2.2.2.1.toL)
+                  (hwf.2.2.2.2.2.2.1.toSharedRecPol hD hwf.2.2.2.2.2.2.2.2.1.toL)
                   (.refl (by simp only [Value.toBC]; rfl))
         | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
             cases vis with
@@ -2516,7 +2516,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                     (hwf.2.1 rfl) (.refl rfl))
         | cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
             exact .cyclicResBorrow rfl (by simp only [Value.toBC]) hwf.1
-              (latestFuture_mem τ_p τs) (hwf.2.2.2.1.pkill.toSharedRec hD hwf.2.2.2.2.2.1.toL)
+              (latestFuture_mem τ_p τs) (hwf.2.2.2.1.toSharedRecPol hD hwf.2.2.2.2.2.1.toL)
               (.refl rfl)
         | activatedResLoan α τ_p τ_c β τ_f v_l =>
             have hi := ih hwf.2.2.1 (by

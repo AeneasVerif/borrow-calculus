@@ -893,12 +893,12 @@ private theorem SharedSubtypeVTP.toSharedCore_le_gen
       subst hv
       simp only [Value.sharedCore]
       have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.1.toL
-      exact .transRule (.resBorrow rfl rfl hα hβ (hp.mono hΓ hg) hf) hs.pkill
+      exact .transRule (.resBorrow rfl rfl hα hβ (hp.mono hΓ hg) hf.pkill) hs.pkill
   | cyclicResBorrow hv ht hβ hm hf hs =>
       subst hv; subst ht
       simp only [Value.sharedCore]
       have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.1.toL
-      exact .mutBorrow rfl rfl hβ hf
+      exact .mutBorrow rfl rfl hβ hf.pkill
         (.transRule (hp.mono hΓ hg) hs.pkill)
   | virtualMutLoan hv hα hm hs =>
       subst hv
@@ -1129,12 +1129,12 @@ private theorem SharedSubtypeVTP.toSharedCore_core_gen
       subst hv
       simp only [Value.sharedCore]
       have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.2.1.toL
-      exact ⟨_, rfl, .transRule (.resBorrow rfl rfl hα hβ (hp.mono hΓ hg) hf) hs.pkill⟩
+      exact ⟨_, rfl, .transRule (.resBorrow rfl rfl hα hβ (hp.mono hΓ hg) hf.pkill) hs.pkill⟩
   | cyclicResBorrow hv ht hβ hm hf hs =>
       subst hv; subst ht
       simp only [Value.sharedCore]
       have hp := (hw.2.2.2.2.1.mem_subtype hm).toSharedRec hD hw.2.2.2.2.2.2.1.toL
-      exact ⟨_, rfl, .mutBorrow rfl rfl hβ hf (.transRule (hp.mono hΓ hg) hs.pkill)⟩
+      exact ⟨_, rfl, .mutBorrow rfl rfl hβ hf.pkill (.transRule (hp.mono hΓ hg) hs.pkill)⟩
   | virtualMutLoan hv hα hm hs =>
       subst hv
       simp only [Value.sharedCore]

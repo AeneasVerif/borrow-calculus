@@ -115,8 +115,10 @@ def subtypeSequence (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftS
     comparing a view of a value that the shared view reaches (`τ₀` of a live or dead shared
     borrow, the loans' views, the current snapshot of a cyclic reserved borrow) are read at the
     polarity `±Γ_b` (`SharedSubtypeGhostPol`, RC-18), as the pins, so that a later shared read
-    composing them with the shared view of that value preserves its pins; the other type
-    premises stay at `∘`. The lifetime
+    composing them with the shared view of that value preserves its pins; so is the promise
+    premise `τ'_f ≤ˢ τ_f_0` of a live or cyclic reserved borrow (RC-18c), which compares, with
+    the view premise, the reserved-borrow type built from the pins of the borrow with the view
+    as a whole; the other type premises stay at `∘`. The lifetime
     premises and the other premises are read in `Γ`.
 
     The judgement carries a protection context `Γ_b`, `𝒟, Δ, Γ ⊢_{Γ_b} v ≤ˢ τ` (RC-10): the
@@ -258,7 +260,7 @@ inductive SharedSubtypeVTP (Γ_b : LftCtx) :
       {β : Option Lifetime} {β' : Option Lifetime},
       v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f →
       LftLe Γ (some α₀) α' → LftGe Γ (some β₀) β' →
-      τ_view ∈ τ_p :: τs → SharedSubtypeGhost D Δ Γ τ'_f τ_f_0 →
+      τ_view ∈ τ_p :: τs → SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) τ'_f τ_f_0 →
       SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) (.resBorrow α' τ_view β' τ'_f) τ →
       SharedSubtypeVTP Γ_b D Δ Γ v τ
   | cyclicResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -268,7 +270,7 @@ inductive SharedSubtypeVTP (Γ_b : LftCtx) :
       v = .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs →
       τ = .mutBorrow β' τ'_f τ'_c →
       LftGe Γ (some β₀) β' → τ_view ∈ τ_p :: τs →
-      SharedSubtypeGhost D Δ Γ τ'_f τ_f_0 →
+      SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) τ'_f τ_f_0 →
       SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) τ_view τ'_c →
       SharedSubtypeVTP Γ_b D Δ Γ v τ
   | activatedResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

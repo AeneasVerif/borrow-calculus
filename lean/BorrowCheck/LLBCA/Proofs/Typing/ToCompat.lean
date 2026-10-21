@@ -260,7 +260,7 @@ private theorem SharedSubtypeVTP.toBC_shape {Δ : TyVarCtx} {Γ_b Γ Γwf : LftC
       simp only [BC.Value.shape] at ht
       simp only [Value.resBorrow_toBC_shape]
       exact (congrArg₂ BC.Shape.mutBorrow
-        (hwf.2.2.2.2.2.2.1.pkill.toShape.trans hf.toShape.symm) hc).trans ht
+        (hwf.2.2.2.2.2.2.1.pkill.toShape.trans hf.pkill.toShape.symm) hc).trans ht
   | cyclicResLoan hv hb hmem hshared =>
       rename_i Γ₀ v₀ v_c τ₀ τ_f τ_view τs vis ℓ Α_c β₀ β β'
       intro hwf
@@ -279,7 +279,7 @@ private theorem SharedSubtypeVTP.toBC_shape {Δ : TyVarCtx} {Γ_b Γ Γwf : LftC
       have he := hs.latestFuture_shape.trans
         ((subtypeSequence.mem_shape hs hmem).trans hcurrent.pkill.toShape)
       simp only [Value.toBC, BC.Value.shape]
-      exact congrArg₂ BC.Shape.mutBorrow (hwf.2.2.2.1.pkill.toShape.trans hf.toShape.symm) he
+      exact congrArg₂ BC.Shape.mutBorrow (hwf.2.2.2.1.pkill.toShape.trans hf.pkill.toShape.symm) he
   | activatedResLoan hv hτ hd hp hc hi ih =>
       intro hwf
       subst_vars
@@ -633,13 +633,13 @@ private theorem SharedSubtypeVTP.wellFormed_closed {Δ : TyVarCtx} {Γ_b Γ Γwf
         · exact wfc (hts _ hm)
       have hpin' : _ ∧ _ := ⟨(hpin.pkill.wellFormedL_iff hD).mp hwf.toL,
         BC.Value.WellFormed.closed _ hwk.2.2.2.2.1⟩
-      have hwf' := sharedBwd hD hf hpin'
+      have hwf' := sharedBwd hD hf.pkill hpin'
       have hguard : (BC.Value.resBorrow α' τ_view β' τ'_f).WellFormedL D Δ.toBC := by
         rw [BC.Value.WellFormedL.resBorrow_iff]
         exact ⟨BC.Compat.ofShapeRec hwview.1 hwf'.1 hwview.2 hwf'.2
             ((subtypeSequence.mem_shape hs hmem).symm.trans
               (hs.latestFuture_shape.symm.trans
-                (hc.toShape.trans (hpin.pkill.toShape.trans hf.toShape.symm)))),
+                (hc.toShape.trans (hpin.pkill.toShape.trans hf.pkill.toShape.symm)))),
           hwview.1, hwf'.1⟩
       exact sharedFwd hD hshared.pkill ⟨hguard, closed_resBorrow.mpr ⟨hwview.2, hwf'.2⟩⟩
   | cyclicResLoan hv hb hmem hshared =>
@@ -660,11 +660,11 @@ private theorem SharedSubtypeVTP.wellFormed_closed {Δ : TyVarCtx} {Γ_b Γ Γwf
         List.forall_mem_cons.mpr ⟨wfc hwfp, fun t ht => wfc (hts t ht)⟩
       have hpin : _ ∧ _ := ⟨(hsub.pkill.wellFormedL_iff hD).mp hwff.toL,
         BC.Value.WellFormed.closed _ hwk.2.2.2.1⟩
-      have hwf' := sharedBwd hD hf hpin
+      have hwf' := sharedBwd hD hf.pkill hpin
       have hwc' := sharedFwd hD hcurrent.pkill (hwview _ hmem)
       exact ⟨BC.Value.WellFormedL.mutBorrow_iff.mpr
         ⟨BC.Compat.ofShapeRec hwf'.1 hwc'.1 hwf'.2 hwc'.2
-          ((hf.toShape.trans hsub.pkill.toShape.symm).trans (hcl.toShape.trans
+          ((hf.pkill.toShape.trans hsub.pkill.toShape.symm).trans (hcl.toShape.trans
             (hseq.latestFuture_shape.trans
               ((subtypeSequence.mem_shape hseq hmem).trans hcurrent.pkill.toShape)))),
           hwf'.1, hwc'.1⟩,

@@ -1064,7 +1064,11 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
               simp only [BC.Value.sanitize, BC.LftVar.sanitize_bind_free]
               exact BC.Value.EndLifetimes.resBorrow rfl rfl rfl rfl hsrc hef') hend
           exact .resBorrow rfl (hctx.lftLeRight ha') (hctx.lftLeLeft hb') hmem'
-            (shrEndSLG hD hctx.endCtx hg hf hwview.2.2.1 hef' hef₀) hbc
+            (shrPmSan hD hctx hg hP hb hview hf hwview.2.2.1.toL hef'
+              (by
+                rw [BC.Value.sanitize_of_LC _ [] ((hf.closed_iff_pol hD).mp hwview.2.2.1.closed)]
+                exact hef₀)
+              hwview.2.2.1.closed) hbc
       | lit hv | var hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrow hv
       | ifThenElse hv
       | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv
@@ -1110,9 +1114,13 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
             rcases List.mem_cons.mp hmem with rfl | hm
             · exact hwfv.2.2.1
             · exact hwfv.2.2.2 _ hm
+          have hwf := (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ).2.1
           exact .cyclicResBorrow rfl rfl (hctx.lftLeLeft hb') hmem'
-            (shrEndSLG hD hctx.endCtx hg hf
-              (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ).2.1 hef' hef₀)
+            (shrPmSan hD hctx hg hP hb hview hf hwf.toL hef'
+              (by
+                rw [BC.Value.sanitize_of_LC _ [] ((hf.closed_iff_pol hD).mp hwf.closed)]
+                exact hef₀)
+              hwf.closed)
             (shrPmSan hD hctx hg hP hb hview hcurrent hwview.toL (endSan_of_wf hwview heview) hec')
       | lit hv | var hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrow hv
       | ifThenElse hv

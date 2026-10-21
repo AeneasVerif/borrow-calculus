@@ -262,6 +262,7 @@ theorem SharedSubtypeVTP.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | resBorrow hv hle hge hm hc hs =>
       rename_i Γ v τ p f₀ f f' view ts res ℓ α₀ α β₀ α' β β'
       subst hv
+      replace hc := hc.pkill
       obtain ⟨hpf, hp, hwf, hfpin, hwfpin, hts⟩ := hw
       obtain ⟨hview, hlatest⟩ := weak_future hp hts hm
       have hbase := (weak_latestFuture hp.toL (fun _x _hx => ⟨(hts _x _hx).1.toL, (hts _x _hx).2⟩)).2
@@ -284,6 +285,7 @@ theorem SharedSubtypeVTP.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
             ((BC.Compat.resBorrow rfl (.refl rfl)).symm.trans (hs.pkill.toCompatRec hD hwr))
   | cyclicResBorrow hv ht hge hm hc hs =>
       subst hv; subst ht
+      replace hc := hc.pkill
       obtain ⟨hfp, hwf, hfpin, hwfpin, hp, hts⟩ := hw
       obtain ⟨hview, hlatest⟩ := weak_future hp hts hm
       have hcc := (hc.closed_iff hD).mpr (BC.Value.WellFormed.closed _ hwfpin)

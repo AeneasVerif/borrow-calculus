@@ -5366,7 +5366,7 @@ private theorem SharedSubtypeVTP.substLifetimes {Δ : TyVarCtx} (hD : D.WellForm
       simp only [BC.Value.substLifetimes, ← bindFree_map_rename] at hs'
       exact .resBorrow rfl (BC.LftLe.substLifetimesTight σ ha)
         (BC.LftLe.substLifetimesTight σ hb) (List.mem_map.mpr ⟨_, hm, rfl⟩)
-        (SharedSubtypeGhost.substT σ hf) hs'
+        (SharedSubtypeGhostPol.substT σ hf) hs'
   | cyclicResLoan hv hb hm hs =>
       subst hv
       simp only [Value.substLifetimes]
@@ -5378,7 +5378,7 @@ private theorem SharedSubtypeVTP.substLifetimes {Δ : TyVarCtx} (hD : D.WellForm
       subst hv; subst ht
       simp only [Value.substLifetimes, BC.Value.substLifetimes, ← bindFree_map_rename]
       exact .cyclicResBorrow rfl rfl (BC.LftLe.substLifetimesTight σ hb)
-        (List.mem_map.mpr ⟨_, hm, rfl⟩) (SharedSubtypeGhost.substT σ hf)
+        (List.mem_map.mpr ⟨_, hm, rfl⟩) (SharedSubtypeGhostPol.substT σ hf)
         (SharedSubtypeGhostPol.substT σ hc)
   | activatedResLoan hv ht hd hp hc hi ih =>
       subst hv; subst ht

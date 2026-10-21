@@ -1728,7 +1728,7 @@ private theorem SharedSubtypeVT.crb_components
     (hw : (Value.cyclicResBorrow ℓ Α_c β₀ α future₀ future promise suffix).WellFormed D Δ Γ Α allow)
     (h : SharedSubtypeVT D Δ Γ (.cyclicResBorrow ℓ Α_c β₀ α future₀ future promise suffix)
       (.mutBorrow (some β) p τ)) :
-    BC.LftGe Γ (some β₀) (some β) ∧ SharedSubtypeGhost D Δ Γ p future₀ ∧
+    BC.LftGe Γ (some β₀) (some β) ∧ SharedSubtypeGhostPol D Δ Γ (.pm Γ) p future₀ ∧
       SharedSubtypeGhost D Δ Γ promise τ := by
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.WellFormed
 public import BorrowCheck.BC.Proofs.SubstDecl
+public import BorrowCheck.LLBCA.Proofs.Ghost.MixedAdtFieldsPm
 
 @[expose] public section
 
@@ -55,8 +56,8 @@ theorem SharedSubtypeVT.resBorrow_mutable_view
   /- `SharedSubtype-ReservedBorrow` compares the exposed future view against the
      *pinned* field (`τ'_f ≤^& τ_f_0`); value well-formedness records the current
      future below the pin, `τ_f ≤ τ_f_0`. -/
-  have hpin : SharedSubtypeGhost D Δ Γ τ_f τ_f_0 :=
-    hw.2.2.2.2.2.2.1.pkill.toSharedRec hD hw.2.2.2.2.2.2.2.2.1.toL
+  have hpin : SharedSubtypeGhostPol D Δ Γ (.pm Γ) τ_f τ_f_0 :=
+    hw.2.2.2.2.2.2.1.toSharedRecPol hD hw.2.2.2.2.2.2.2.2.1.toL
   have hdead : BC.LftDead Γ (some α) := hw.2.2.2.1 rfl
   exact .resBorrow rfl hw.1 hw.2.1 (latestFuture_mem τ_p τs) hpin
     (.resBorrowActivate rfl rfl hdead)
