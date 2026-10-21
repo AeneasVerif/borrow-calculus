@@ -430,8 +430,8 @@ theorem Protected.expandFn {Γ_b Γ : LftCtx} {G : Finset BC.Lifetime} {D : BC.D
         obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp hl'
         exact ⟨x, Finset.mem_union_left _ hx, rfl⟩
     exact List.mem_map_of_mem (hBr x hx hb)
-  have hp : ProtT Γ_b.toLftCtx Γ_b.toLftCtx G G :=
-    ⟨fun r hl => ⟨hl, fun hf => ⟨id, hf⟩⟩, fun r _ hk => BC.LftLive.of_killSet hk⟩
+  have hp : ProtT Γ_b Γ_b G G :=
+    ⟨fun r hl => ⟨hl, fun hf _ => ⟨id, hf⟩⟩, fun r _ _ hk => BC.LftLive.of_killSet hk⟩
   have hs := Safe.transport (Γ := Γ.toLftCtx) (Γ' := Γ.toLftCtx) (h _ _ _ _ ⟨hsrc, hlive_s⟩)
     (BC.Ctx.Le.refl _) hst (fun _ _ hu' => absurd ‹_› hu') hp (AnchorT.refl _) hB (.inr hlive_n)
   have hb : Γ_b.toLftCtx = Γ_b.toLftCtx.substLifetimes π.symm :=

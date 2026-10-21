@@ -2292,7 +2292,7 @@ theorem FnPtrStar.mono_equiv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCt
 theorem PinProt.mono {Δ : TyVarCtx} {Γ Γ' Γ_b Γ_b' : LftCtx} {f : String}
     {τs : List BC.Value} {τ : BC.Value} {allowDead : Bool}
     (hΓΓ' : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
-    (hprot : ProtT Γ_b.toLftCtx Γ_b'.toLftCtx Γ.ghosts Γ'.ghosts) (hG : Γ'.ghosts ⊆ Γ.ghosts)
+    (hprot : ProtT Γ_b Γ_b' Γ.ghosts Γ'.ghosts) (hG : Γ'.ghosts ⊆ Γ.ghosts)
     (hgb : BC.Ctx.Le Γ_b.killGhosts Γ_b'.killGhosts) (hghb : Γ_b.ghosts ⊆ Γ_b'.ghosts)
     (hDeadBack : allowDead = false →
       ∀ α : Option BC.Lifetime, BC.LftDead Γ'.toLftCtx α → BC.LftDead Γ.toLftCtx α)

@@ -21,7 +21,6 @@ public import BorrowCheck.LLBCA.Proofs.Retarget
 public import BorrowCheck.LLBCA.Proofs.RetargetComplete
 public import BorrowCheck.LLBCA.Proofs.RetargetLinks
 public import BorrowCheck.LLBCA.Proofs.Sim
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.LinkRestoration
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespaceBridges
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceConditional

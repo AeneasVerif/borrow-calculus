@@ -408,7 +408,7 @@ theorem SubtypeMixed.transport_pm_kill_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     ⟨Γ, rfl, ProtT.of_sub (BC.Ctx.Le.refl _) hO1 hO1.anchor, hG, AnchorT.refl _⟩
 
 /-- `SubtypeMixed.transport_pm` with O1 packed as `TransSub` (callers: the weakening lemmas
-    `Value.WellFormed.mono`, `Value.WellFormed.subtype_of_le_retarget`, `value_wf_restore`, which
+    `Value.WellFormed.mono`, `Value.WellFormed.subtype_of_le_retarget`, which
     thread it from their own hypotheses). -/
 theorem SubtypeMixed.transport_pm_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G G' : Finset BC.Lifetime} {Α Α' : BC.LftSet} {τ τ' : BC.Value}

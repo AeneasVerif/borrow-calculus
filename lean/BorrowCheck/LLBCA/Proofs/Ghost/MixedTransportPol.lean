@@ -174,20 +174,22 @@ def TransSub (Γ Γ' : BC.LftCtx) (G G' : Finset BC.Lifetime) : Prop :=
     (∀ r ∈ Γ.frozen, LftLive Γ' r)
 
 /-- The protection premises of `-FnPtr-Neg-Kill` move from `Γ_b` to `Γ′_b` (proof-only); only
-    the frozen lifetimes of `Γ_b` are protected. Second conjunct (RC-7): the anchors of `safe`
-    (frozen in `Γ_b`, live in `kill(Γ_b, G)`) stay live in `Γ′_b`. -/
-def ProtT (Γ_b Γ_b' : BC.LftCtx) (G G' : Finset BC.Lifetime) : Prop :=
-  (∀ r, LftLive Γ_b' r → LftLive Γ_b r ∧
-    (r ∈ Γ_b.frozen → (LftLive (Γ_b.killSet G) r → LftLive (Γ_b'.killSet G') r) ∧
+    the frozen anchors of `Γ_b` are protected (RC-11). Second conjunct (RC-7): the anchors of
+    `safe` (frozen anchors of `Γ_b`, live in `kill(Γ_b, G)`) stay live in `Γ′_b`. -/
+def ProtT (Γ_b Γ_b' : LftCtx) (G G' : Finset BC.Lifetime) : Prop :=
+  (∀ r, LftLive Γ_b'.toLftCtx r → LftLive Γ_b.toLftCtx r ∧
+    (r ∈ Γ_b.frozen → r ∈ Γ_b.anchors →
+      (LftLive (Γ_b.toLftCtx.killSet G) r → LftLive (Γ_b'.toLftCtx.killSet G') r) ∧
       r ∈ Γ_b'.frozen)) ∧
-  (∀ r ∈ Γ_b.frozen, LftLive (Γ_b.killSet G) r → LftLive Γ_b' r)
+  (∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → LftLive (Γ_b.toLftCtx.killSet G) r →
+    LftLive Γ_b'.toLftCtx r)
 
 /-- The protection-context lifetimes of the target are lifetimes of the source (RC-5: the
     binders of `-FnPtr-Pos` are fresh for `lifetimes(Γ_b)`). -/
-theorem ProtT.lifetimes_sub {Γ_b Γ_b' : BC.LftCtx} {G G' : Finset BC.Lifetime}
-    (hp : ProtT Γ_b Γ_b' G G') {x : BC.Lifetime} (hx : x ∈ Γ_b'.lifetimes) :
-    x ∈ Γ_b.lifetimes := by
-  have hl : x ∈ Γ_b.live := (hp.1 x (Γ_b'.lifetimes_sub_live x hx)).1
+theorem ProtT.lifetimes_sub {Γ_b Γ_b' : LftCtx} {G G' : Finset BC.Lifetime}
+    (hp : ProtT Γ_b Γ_b' G G') {x : BC.Lifetime} (hx : x ∈ Γ_b'.toLftCtx.lifetimes) :
+    x ∈ Γ_b.toLftCtx.lifetimes := by
+  have hl : x ∈ Γ_b.live := (hp.1 x (Γ_b'.toLftCtx.lifetimes_sub_live x hx)).1
   unfold BC.LftCtx.lifetimes
   exact Finset.mem_union_left _ (Finset.mem_union_left _ hl)
 
@@ -283,7 +285,7 @@ theorem Safe.transport {Γ_b Γ_b' Γs Γt : LftCtx} {G G' : Finset BC.Lifetime}
     (hΓ : BC.Ctx.Le Γ Γ')
     (hst : ∀ x, ¬ LftLive Γs.toLftCtx x → LftDead Γt.toLftCtx (some x))
     (hdead : ∀ u ∈ Γ.live, u ∉ Γ'.live → LftDead Γt.toLftCtx (some u))
-    (hp : ProtT Γ_b.toLftCtx Γ_b'.toLftCtx G G')
+    (hp : ProtT Γ_b Γ_b' G G')
     (ha : AnchorT Γ_b Γ_b')
     (hB : ∀ b ∈ Bs, (b ∈ BC.LftConstraint.lifetimes (Γ.constraints ∪ W) ∨
       LftLive Γt.toLftCtx b) → b ∈ Bt ∧ b ∉ BC.LftConstraint.lifetimes Γ'.constraints)
@@ -294,16 +296,16 @@ theorem Safe.transport {Γ_b Γ_b' Γs Γt : LftCtx} {G G' : Finset BC.Lifetime}
   | anchor hr hanc hk hpath =>
       rename_i r
       subst hK
-      have hl' := hp.2 r hr hk
-      have ⟨hfrz, hkill⟩ := ((hp.1 r hl').2 hr).symm
+      have hl' := hp.2 r hr hanc hk
+      have ⟨hfrz, hkill⟩ := ((hp.1 r hl').2 hr hanc).symm
       rcases lftPath_transport hΓ hpath with hpath' | ⟨u, hu, hu', hpu⟩
       · exact .anchor hfrz (ha r hr hanc) (hkill hk) hpath'
       · exact .dead hfrz (ha r hr hanc) (hkill hk) hpu (hdead u hu hu')
   | dead hr hanc hk hpath hd =>
       rename_i r d
       subst hK
-      have hl' := hp.2 r hr hk
-      have ⟨hfrz, hkill⟩ := ((hp.1 r hl').2 hr).symm
+      have hl' := hp.2 r hr hanc hk
+      have ⟨hfrz, hkill⟩ := ((hp.1 r hl').2 hr hanc).symm
       rcases lftPath_transport hΓ hpath with hpath' | ⟨u, hu, hu', hpu⟩
       · exact .dead hfrz (ha r hr hanc) (hkill hk) hpath' (hst d (BC.LftDead.not_live hd))
       · exact .dead hfrz (ha r hr hanc) (hkill hk) hpu (hdead u hu hu')
@@ -376,7 +378,7 @@ theorem Protected.transport {Γ_b Γ_b' Γ Γ' : LftCtx} {G G' : Finset BC.Lifet
     {D : BC.DeclCtx} {τ : BC.Value}
     (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
     (_hK : BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G'))
-    (hp : ProtT Γ_b.toLftCtx Γ_b'.toLftCtx G G')
+    (hp : ProtT Γ_b Γ_b' G G')
     (ha : AnchorT Γ_b Γ_b')
     (h : Protected Γ_b G D Γ τ) : Protected Γ_b' G' D Γ' τ := by
   rintro Γt Kt Bt o ⟨hocc, hlive⟩
@@ -414,18 +416,18 @@ theorem Protected.transport {Γ_b Γ_b' Γ Γ' : LftCtx} {G G' : Finset BC.Lifet
     protection context is never an opened context (RC-4). -/
 def Polarity.TransRel (G G' : Finset BC.Lifetime) : Polarity → Polarity → Prop
   | .circ, ε' => ε' = .circ
-  | .pos Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .pos Γ_b' ∧ ProtT Γ_b.toLftCtx Γ_b'.toLftCtx G G' ∧
+  | .pos Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .pos Γ_b' ∧ ProtT Γ_b Γ_b' G G' ∧
       G' ⊆ G ∧ AnchorT Γ_b Γ_b'
-  | .pm Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .pm Γ_b' ∧ ProtT Γ_b.toLftCtx Γ_b'.toLftCtx G G' ∧
+  | .pm Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .pm Γ_b' ∧ ProtT Γ_b Γ_b' G G' ∧
       G' ⊆ G ∧ AnchorT Γ_b Γ_b'
-  | .neg Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .neg Γ_b' ∧ ProtT Γ_b.toLftCtx Γ_b'.toLftCtx G G' ∧
+  | .neg Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .neg Γ_b' ∧ ProtT Γ_b Γ_b' G G' ∧
       AnchorT Γ_b Γ_b'
 
 theorem Polarity.TransRel.of_posOrPm {G G' : Finset BC.Lifetime} {Γ_b : LftCtx}
     {ε ε' : Polarity} (hεm : ε ∈ ({.pos Γ_b, .pm Γ_b} : Set Polarity))
     (h : Polarity.TransRel G G' ε ε') :
     ∃ Γ_b' : LftCtx, ε' ∈ ({.pos Γ_b', .pm Γ_b'} : Set Polarity) ∧
-      ProtT Γ_b.toLftCtx Γ_b'.toLftCtx G G' ∧ G' ⊆ G ∧ AnchorT Γ_b Γ_b' := by
+      ProtT Γ_b Γ_b' G G' ∧ G' ⊆ G ∧ AnchorT Γ_b Γ_b' := by
   rcases hεm with hε | hε
   · subst hε
     obtain ⟨Γ_b', rfl, hp, hG, ha⟩ := h
@@ -435,22 +437,23 @@ theorem Polarity.TransRel.of_posOrPm {G G' : Finset BC.Lifetime} {Γ_b : LftCtx}
     obtain ⟨Γ_b', rfl, hp, hG, ha⟩ := h
     exact ⟨Γ_b', Or.inr rfl, hp, hG, ha⟩
 
-theorem ProtT.of_sub {Γ Γ' : BC.LftCtx} {G G' : Finset BC.Lifetime} (hΓ : BC.Ctx.Le Γ Γ')
-    (h : TransSub Γ Γ' G G')
-    (hanc : ∀ r ∈ Γ.frozen, LftLive (Γ.killSet G) r → LftLive Γ' r) : ProtT Γ Γ' G G' := by
-  refine ⟨fun r hl => ?_, hanc⟩
-  have hlΓ : LftLive Γ r := by
+theorem ProtT.of_sub {Γ Γ' : LftCtx} {G G' : Finset BC.Lifetime}
+    (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) (h : TransSub Γ.toLftCtx Γ'.toLftCtx G G')
+    (hanc : ∀ r ∈ Γ.frozen, LftLive (Γ.toLftCtx.killSet G) r → LftLive Γ'.toLftCtx r) :
+    ProtT Γ Γ' G G' := by
+  refine ⟨fun r hl => ?_, fun r hr _ hk => hanc r hr hk⟩
+  have hlΓ : LftLive Γ.toLftCtx r := by
     by_contra hn
     exact (hΓ.2 r hn).not_live hl
-  refine ⟨hlΓ, fun hf => ⟨fun hk => ?_, h.2.2.1 r hf hl⟩⟩
+  refine ⟨hlΓ, fun hf _ => ⟨fun hk => ?_, h.2.2.1 r hf hl⟩⟩
   rw [BC.LftLive.killSet_iff] at hk ⊢
   exact ⟨hl, fun ⟨g, hg, hle⟩ => hk.2 ⟨g, h.1 hg, h.2.1 r hf hl g hg hle⟩⟩
 
 /-- A fixed protection context protects a reading context with fewer ghosts (RC-10: the
     payload of `SharedSubtype-MutableLoan-Right`, read in `kill(Γ, α^?)`, keeps `Γ_b`). -/
-theorem ProtT.refl_sub {Γ_b : BC.LftCtx} {G G' : Finset BC.Lifetime} (hGG : G' ⊆ G) :
+theorem ProtT.refl_sub {Γ_b : LftCtx} {G G' : Finset BC.Lifetime} (hGG : G' ⊆ G) :
     ProtT Γ_b Γ_b G G' := by
-  refine ⟨fun r hl => ⟨hl, fun hf => ⟨fun hk => ?_, hf⟩⟩, fun r _ hk => ?_⟩
+  refine ⟨fun r hl => ⟨hl, fun hf _ => ⟨fun hk => ?_, hf⟩⟩, fun r _ _ hk => ?_⟩
   · rw [BC.LftLive.killSet_iff] at hk ⊢
     exact ⟨hk.1, fun ⟨g, hg, hle⟩ => hk.2 ⟨g, hGG hg, hle⟩⟩
   · rw [BC.LftLive.killSet_iff] at hk
@@ -458,14 +461,15 @@ theorem ProtT.refl_sub {Γ_b : BC.LftCtx} {G G' : Finset BC.Lifetime} (hGG : G' 
 
 /-- O1 between two protection contexts (`TransSub` at their ghosts) protects reading contexts
     whose ghosts `G' ⊆ G` are ghosts of the target (RC-10: killed reading contexts). -/
-theorem ProtT.of_transSub_sub {Γ Γ' : BC.LftCtx} {G₀ G₀' G G' : Finset BC.Lifetime}
-    (hΓ : BC.Ctx.Le Γ Γ') (h : TransSub Γ Γ' G₀ G₀') (hG₀ : G' ⊆ G₀') (hGG : G' ⊆ G) :
+theorem ProtT.of_transSub_sub {Γ Γ' : LftCtx} {G₀ G₀' G G' : Finset BC.Lifetime}
+    (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) (h : TransSub Γ.toLftCtx Γ'.toLftCtx G₀ G₀')
+    (hG₀ : G' ⊆ G₀') (hGG : G' ⊆ G) :
     ProtT Γ Γ' G G' := by
-  refine ⟨fun r hl => ?_, fun r hr _ => h.2.2.2 r hr⟩
-  have hlΓ : LftLive Γ r := by
+  refine ⟨fun r hl => ?_, fun r hr _ _ => h.2.2.2 r hr⟩
+  have hlΓ : LftLive Γ.toLftCtx r := by
     by_contra hn
     exact (hΓ.2 r hn).not_live hl
-  refine ⟨hlΓ, fun hf => ⟨fun hk => ?_, h.2.2.1 r hf hl⟩⟩
+  refine ⟨hlΓ, fun hf _ => ⟨fun hk => ?_, h.2.2.1 r hf hl⟩⟩
   rw [BC.LftLive.killSet_iff] at hk ⊢
   exact ⟨hl, fun ⟨g, hg, hle⟩ => hk.2 ⟨g, hGG hg, h.2.1 r hf hl g (hG₀ hg) hle⟩⟩
 
