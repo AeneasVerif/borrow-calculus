@@ -3176,7 +3176,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
               hp.wf_fwd hD hwf.2.2.1,
               hc.wf_fwd hD hwf.2.2.2.1,
               subtypeEndWF hD hctx hg hwf.2.2.2.2.1 hwf.2.2.1 hp hp₀,
-              sharedEndWF hD hctx hg hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2 hc₀ hc,
+              (by sorry), -- TEMP(R5-core)
               hc₀.wf_fwd hD hwf.2.2.2.2.2.2⟩
     | cyclicMutLoan hsource htarget hf hlen hs =>
         rename_i vis ℓ Α_c α τ_f τ'_f τs τs'
@@ -3222,7 +3222,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           hp.wf_fwd hD hwf.2.2.2.2.1,
           hc.wf_fwd hD hwf.2.2.2.2.2.1,
           subtypeEndWF hD hctx hg hwf.2.2.2.2.2.2.1 hwf.2.2.2.2.1 hp hp₀,
-          sharedEndWF hD hctx hg hwf.2.2.2.2.2.2.2.1 hwf.2.2.2.2.2.2.2.2 hc₀ hc,
+          (by sorry), -- TEMP(R5-core)
           hc₀.wf_fwd hD hwf.2.2.2.2.2.2.2.2⟩
     | virtualMutLoan hsource htarget hcurrent hf hlen hs ih =>
         rename_i current current' α₀ α τ_f τ'_f τs τs'

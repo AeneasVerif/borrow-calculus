@@ -4234,13 +4234,13 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-CyclicMutableBorrow],
-      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau'_(p)$, $tau_(p,0)$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau_(c,0)$, $tau'_(c)$)$,
+      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau'_(p)$, $tau_(p,0)$) quad #jssubcore($D$, $Delta$, $Gamma$, $tau_(c,0)$, $tau'_(c)$)$,
       $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$)$, $#tmutb($beta^?$, $tau'_(p)$, $tau'_(c)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-DeadMutableBorrow],
-      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau'_(p)$, $tau_(p,0)$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau_(c,0)$, $tau'_(c)$)$,
+      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubmixed($D$, $Delta$, $Gamma$, $tau'_(p)$, $tau_(p,0)$) quad #jssubcore($D$, $Delta$, $Gamma$, $tau_(c,0)$, $tau'_(c)$)$,
       $#jshared_type_prot($Gamma_(b)$, $D$, $Delta$, $Gamma$, $#avdmb($alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$)$, $#tmutb($beta^?$, $tau'_(p)$, $tau'_(c)$)$)$,
     ) $)
   #v(1.4em)

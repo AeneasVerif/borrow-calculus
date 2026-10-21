@@ -3047,6 +3047,17 @@ private theorem SharedSubtypeGhost.substT {Δ : TyVarCtx} (σ : Lifetime → Lif
       (τ.substLifetimes σ) (τ'.substLifetimes σ) :=
   SharedSubtypeMixed.substLifetimesTight h σ rfl
 
+/-- `SharedSubtypeGhost.substT` for the core comparison (RC-17). -/
+private theorem SharedSubtypeCore.substT {Δ : TyVarCtx} (σ : Lifetime → Lifetime)
+    {Γ : LftCtx} [LftSubstCompat σ Γ.toLftCtx] {τ τ' : BC.Value}
+    (h : SharedSubtypeCore D Δ Γ τ τ') :
+    SharedSubtypeCore D Δ (LftCtx.substLifetimesTight σ Γ)
+      (τ.substLifetimes σ) (τ'.substLifetimes σ) := by
+  obtain ⟨m, he, hc, hm, hs⟩ := h
+  exact ⟨m.substLifetimes σ, by rw [fnErase_substLifetimes, fnErase_substLifetimes, he],
+    BC.Compat.substLifetimes σ hc, BC.Value.WellFormed.renameLifetimes σ hm,
+    SharedSubtypeGhost.substT σ hs⟩
+
 private theorem ForgettableGhost.substT {Δ : TyVarCtx} (σ : Lifetime → Lifetime)
     {Γ : LftCtx} [LftSubstCompat σ Γ.toLftCtx] {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
     (h : ForgettableGhost D Δ Γ Α inside τ) :
@@ -4685,7 +4696,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               BC.Value.WellFormed.renameLifetimes σ h.2.2.2.1,
               by simpa only [Finset.image_empty] using
                 SubtypeGhost.substT σ h.2.2.2.2.1,
-              SharedSubtypeGhost.substT σ h.2.2.2.2.2.1,
+              SharedSubtypeCore.substT σ h.2.2.2.2.2.1,
               BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.2⟩
         | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
             simp only [Value.substLifetimes, Value.WellFormed, 
@@ -4712,7 +4723,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.1,
               by simpa only [Finset.image_empty] using
                 SubtypeGhost.substT σ h.2.2.2.2.2.2.1,
-              SharedSubtypeGhost.substT σ h.2.2.2.2.2.2.2.1,
+              SharedSubtypeCore.substT σ h.2.2.2.2.2.2.2.1,
               BC.Value.WellFormed.renameLifetimes σ h.2.2.2.2.2.2.2.2⟩
         | virtualMutLoan α₀ α v τ_f τs =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
@@ -4956,7 +4967,7 @@ private theorem SharedSubtypeVTP.substLifetimes {Δ : TyVarCtx}
       exact .deadMutBorrow rfl rfl
         (BC.LftLe.substLifetimesTight σ hle)
         (SharedSubtypeGhost.substT σ hp)
-        (SharedSubtypeGhost.substT σ hc)
+        (SharedSubtypeCore.substT σ hc)
   | shrBorrow hv hτ hle hshared =>
       subst_vars
       simp only [Value.substLifetimes, BC.Value.substLifetimes, ← bindFree_map_rename]
@@ -5004,7 +5015,7 @@ private theorem SharedSubtypeVTP.substLifetimes {Δ : TyVarCtx}
       exact .cyclicMutBorrow rfl rfl
         (BC.LftLe.substLifetimesTight σ hge)
         (SharedSubtypeGhost.substT σ hp)
-        (SharedSubtypeGhost.substT σ hc)
+        (SharedSubtypeCore.substT σ hc)
   | fakeMutLoan hv hτ hle _ ih =>
       subst_vars
       simp only [Value.substLifetimes, BC.Value.substLifetimes, ← bindFree_map_rename]

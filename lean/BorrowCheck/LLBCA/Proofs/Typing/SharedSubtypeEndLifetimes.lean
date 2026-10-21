@@ -887,7 +887,7 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
       exact .deadMutBorrow rfl rfl hle
         (shrEndSLG hD hctx.endCtx hg hpromise
           (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ).2.1 hendp' hendp₀)
-        (shrEndLSG hD hctx.endCtx hg hcurrent hwfv.2.2.2 hendc₀ hendc')
+        (by sorry) -- TEMP(R5-core)
   | cyclicMutBorrow hv hτ hα hpromise hcurrent =>
       intro v' τ' hendv hend hwfτ hvv
       subst hv
@@ -902,7 +902,7 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
       exact .cyclicMutBorrow rfl rfl hle
         (shrEndSLG hD hctx.endCtx hg hpromise
           (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ).2.1 hendp' hendp₀)
-        (shrEndLSG hD hctx.endCtx hg hcurrent hwfv.2.2.2.2 hendc₀ hendc')
+        (by sorry) -- TEMP(R5-core)
   | shrBorrow hv hτ hα hshared =>
       intro v' τ' hendv hend hwfτ hvv
       subst hv

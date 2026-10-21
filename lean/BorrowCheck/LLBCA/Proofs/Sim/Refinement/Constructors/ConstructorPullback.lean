@@ -1672,7 +1672,7 @@ private theorem SharedSubtypeVT.cmb_components
     (h : SharedSubtypeVT D Δ Γ (.cyclicMutBorrow ℓ Α_c α promise₀ promise current₀ current child)
       (.mutBorrow (some β) p τ)) :
     BC.LftGe Γ α (some β) ∧ SharedSubtypeGhost D Δ Γ p promise₀ ∧
-      SharedSubtypeGhost D Δ Γ current₀ τ := by
+      SharedSubtypeCore D Δ Γ current₀ τ := by
   cases h with
   | symbolicElim | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
       simp_all only [reduceCtorEq]
@@ -2136,17 +2136,10 @@ theorem SharedSubtypeVT.constructor_pullback
           rw [BC.ConstructorRefines]
           exact ⟨rfl, rfl, hc⟩
         exact ⟨_, hc', .mutBorrow rfl rfl hgeS hpS hs, .mutBorrow rfl rfl hgeI hpI ht⟩
-      · obtain ⟨hgeS, hpS, hsI⟩ := hold.cmb_components
-        obtain ⟨hgeT, hpT, hsT⟩ := hnew.cmb_components
-        obtain ⟨ζ, hc, hs, ht⟩ :=
-          SharedSubtypeMixed.constructor_pullback hD
-            (BC.Value.WellFormedV.mutBorrow_iff.mp hw).2.2.1 hicl.2.2
-            hli.unfoldStep.2.2 hlb.unfoldStep.2.2 hbc.2.2 hbi hctor hsI hsT
-        have hc' :
-            BC.ConstructorRefines D (.mutBorrow (some a) p i) (.mutBorrow (some a) p ζ) := by
-          rw [BC.ConstructorRefines]
-          exact ⟨rfl, rfl, hc⟩
-        exact ⟨_, hc', .cyclicMutBorrow rfl rfl hgeS hpS hs, .mutBorrow rfl rfl hgeI hpI ht⟩
+      · -- A cyclic borrow is dead, so none of its views has the live lifetime of the base.
+        obtain ⟨hgeS, -, -⟩ := hold.cmb_components
+        exact absurd ((hvw.2.1.leDead hgeS).leDead hgeI)
+          (BC.LftLiveOpt.not_dead (BC.LftLiveOptV_free.mp hlb.unfoldStep.1))
       · obtain ⟨hgeS, hpS, hsI⟩ := hold.crb_components hD hvw
         obtain ⟨hgeT, hpT, hsT⟩ := hnew.crb_components hD hvw
         obtain ⟨ζ, hc, hs, ht⟩ :=

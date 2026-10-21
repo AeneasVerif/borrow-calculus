@@ -147,9 +147,11 @@ initial promise/current views $tau_(p,0)$ and $tau_(c,0)$, unchanged by subtypin
 cyclic mutable borrows carry the same pins. A dead shared borrow
 $#avdsb($alpha^?$, $tau_0$, $tau$)$ similarly retains its optional lifetime and
 exact BC type, together with a pinned initial view $tau_0$. Well-formed values
-satisfy $tau_p <= tau_(p,0)$ (DMB, CMB) in the mixed subtyping of $Gamma$, and
-$tau_(c,0) ssubtype tau_c$ (DMB, CMB) and $tau_0 ssubtype tau$ (DSB) in the mixed shared
-subtyping of $Gamma$. A retained nonempty
+satisfy $tau_p <= tau_(p,0)$ (DMB, CMB) in the mixed subtyping of $Gamma$,
+$tau_0 ssubtype tau$ (DSB) in the mixed shared subtyping of $Gamma$, and
+$tau_(c,0) ssubtype^"fn" tau_c$ (DMB, CMB) in the core comparison of $Gamma$ (defined after
+$#psharedcore($v$)$): the pinned core fixes the shared view of the borrowed value outside
+function-pointer types, a function pointer being checked through its own pins. A retained nonempty
 lifetime is temporary during lifetime-ending reorganization and is replaced
 by $emptyset$ before that phase completes.
 
@@ -324,6 +326,7 @@ $#pvaluefrozen($Gamma$, $v$)$ are defined after $#box[#raw("wf_value")]$.
   #let Sub(a, b) = $#jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, a, b)$
   #let SubL(a, b) = $#jsubmixed($cal(D)$, $Delta$, $Gamma$, $emptyset$, a, b, p: $plus.minus Gamma$)$
   #let SSub(a, b) = $#jssubmixed($cal(D)$, $Delta$, $Gamma$, a, b)$
+  #let SSubCore(a, b) = $#jssubcore($cal(D)$, $Delta$, $Gamma$, a, b)$
   #let Seq(a, t, ts) = $#psubtype_sequence($cal(D)$, $Delta$, $Gamma$, a, t, ts)$
   #let Ht(g, a, v, t) = $#phas_type_mixed($cal(D)$, $Delta$, g, a, v, t)$
   #let HtL(g, a, v, t) = $#phas_type_mixed($cal(D)$, $Delta$, g, a, v, t, p: $plus.minus Gamma$)$
@@ -360,7 +363,7 @@ $
     and #Bw($tau_p$) \
   & quad quad and #Bw($tau_c$) \
   & quad quad and #Sub($tau_p$, $tau_(p,0)$) \
-  & quad quad and #SSub($tau_(c,0)$, $tau_c$) \
+  & quad quad and #SSubCore($tau_(c,0)$, $tau_c$) \
   & quad quad and #Bw($tau_(c,0)$) \
   & #Wf($Alpha$, $#avcml($#kw("vis")$, $ell$, $Alpha_c$, $alpha^?$, $tau_f$, $tau_s$)$, AD) \
   & quad ::= (not #kw("vis") arrow.r.double #Dead($alpha^?$)) \
@@ -377,7 +380,7 @@ $
   & quad quad and #Bw($tau_p$)
     and #Bw($tau_c$) \
   & quad quad and #Sub($tau_p$, $tau_(p,0)$) \
-  & quad quad and #SSub($tau_(c,0)$, $tau_c$) \
+  & quad quad and #SSubCore($tau_(c,0)$, $tau_c$) \
   & quad quad and #Bw($tau_(c,0)$) \
   & #Wf($Alpha$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$, AD) \
   & quad ::= #Wf($Alpha$, $v$, AD)
@@ -2017,6 +2020,25 @@ $
 $
 ]
 
+*Definition (core comparison, RC-17):* the core $#psharedcore($v$)$ of a value holding a function
+pointer is $tau_("fn",0)$ at that pointer, while the views of the pointer are the types at which
+it can be pinned: the two types of a pointer are pinned independently, and no type is below all
+its pinned views. The pinned initial current view $tau_(c,0)$ of a dead or cyclic mutable borrow
+is therefore compared with the current views up to its function-pointer types. $#pfnerase($tau$)$
+replaces every function-pointer type in $tau$ by a placeholder and is applied to the component
+types under every other type constructor, except the layout annotations (the type carried by
+$bot$ and the type arguments of a constructor application), which are kept:
+$
+  #pfnerase($#tfnptr($n$, $C$, $#ov($tau$)$, $tau$)$) ::= #tfnptr($0$, $emptyset$, $$, $()$)
+$
+and
+$
+  #jssubcore($cal(D)$, $Delta$, $Gamma$, $tau_0$, $tau$) ::= exists tau_m. thin
+    #pfnerase($tau_0$) = #pfnerase($tau_m$) and #jcompat($cal(D)$, $tau_0$, $tau_m$)
+    and #pwellformed($cal(D)$, $#tobc($Delta$)$, $tau_m$)
+    and #jssubmixed($cal(D)$, $Delta$, $Gamma$, $tau_m$, $tau$)
+$
+
 We lift this function to environments: $#tobc($Omega$)$ retains the named
 bindings of the current frame in their original order, replacing each value
 $v$ by $#tobc($v$)$, while *discarding anonymous bindings and stopping at the first
@@ -2263,7 +2285,7 @@ judgement outside its own rules starts with $Gamma_b = Gamma$.
       name: [SharedSubtype-CyclicMutableBorrow],
       $Gamma tack.r alpha^? >= beta^?$,
       $cal(D), Delta, Gamma tack.r_"ghost" tau'_p ssubtype tau_(p,0)
-        quad cal(D), Delta, Gamma tack.r_"ghost" tau_(c,0) ssubtype tau'_c$,
+        quad #jssubcore($cal(D)$, $Delta$, $Gamma$, $tau_(c,0)$, $tau'_c$)$,
       $#jshared_type(prot: $Gamma_b$, $cal(D)$, $Delta$, $Gamma$,
         $#avcmb($ell$, $Alpha_c$, $alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $v_c$)$,
         $#tmutb($beta^?$, $tau'_p$, $tau'_c$)$)$,
@@ -2272,7 +2294,7 @@ judgement outside its own rules starts with $Gamma_b = Gamma$.
       name: [SharedSubtype-DeadMutableBorrow],
       $Gamma tack.r alpha^? >= beta^?$,
       $cal(D), Delta, Gamma tack.r_"ghost" tau'_p ssubtype tau_(p,0)$,
-      $cal(D), Delta, Gamma tack.r_"ghost" tau_(c,0) ssubtype tau'_c$,
+      $#jssubcore($cal(D)$, $Delta$, $Gamma$, $tau_(c,0)$, $tau'_c$)$,
       $#jshared_type(prot: $Gamma_b$, $cal(D)$, $Delta$, $Gamma$,
         $#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$)$,
         $#tmutb($beta^?$, $tau'_p$, $tau'_c$)$)$,

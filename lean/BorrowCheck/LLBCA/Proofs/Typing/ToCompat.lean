@@ -578,7 +578,8 @@ private theorem SharedSubtypeVTP.wellFormed_closed {Δ : TyVarCtx} {Γ_b Γ Γwf
       have hpin : _ ∧ _ := ⟨(hsub.wellFormedL_iff hD).mp hwfp.toL,
         BC.Value.WellFormed.closed _ hwk.2.2.2.2.1⟩
       have hp := sharedBwd hD hpromise hpin
-      have hc := sharedFwd hD hcurrent (wfc hwfc₀)
+      have hc : _ ∧ _ := ⟨(hcurrent.wf_fwd hD).toL,
+        BC.Value.WellFormed.closed _ (hcurrent.wf_fwd hD)⟩
       exact ⟨BC.Value.WellFormedL.mutBorrow_iff.mpr
         ⟨BC.Compat.ofShapeRec hp.1 hc.1 hp.2 hc.2
           (hpromise.toShape.trans (hsub.toShape.symm.trans (hpc.toShape.trans
@@ -594,7 +595,8 @@ private theorem SharedSubtypeVTP.wellFormed_closed {Δ : TyVarCtx} {Γ_b Γ Γwf
       have hpin : _ ∧ _ := ⟨(hsub.wellFormedL_iff hD).mp hwfp.toL,
         BC.Value.WellFormed.closed _ hwk.2.2.2.2.2.2.1⟩
       have hp := sharedBwd hD hpromise hpin
-      have hc := sharedFwd hD hcurrent (wfc hwfc₀)
+      have hc : _ ∧ _ := ⟨(hcurrent.wf_fwd hD).toL,
+        BC.Value.WellFormed.closed _ (hcurrent.wf_fwd hD)⟩
       exact ⟨BC.Value.WellFormedL.mutBorrow_iff.mpr
         ⟨BC.Compat.ofShapeRec hp.1 hc.1 hp.2 hc.2
           (hpromise.toShape.trans (hsub.toShape.symm.trans (hpc.toShape.trans

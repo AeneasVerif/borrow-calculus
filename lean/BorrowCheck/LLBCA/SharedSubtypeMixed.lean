@@ -409,6 +409,42 @@ abbrev SharedSubtypeGhostPol (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (ε 
     (τ τ' : BC.Value) : Prop :=
   SharedSubtypeMixed D Δ Γ Γ.ghosts ε τ τ'
 
+/-- `⌊τ⌋_fn`: `τ` with every function-pointer type replaced by the placeholder
+    `for⟨0⟩ fn() → () where ∅`, the map being applied to the component types under every
+    other type constructor, except the layout annotations (the type carried by a bottom and
+    the type arguments of a constructor application), which are kept (RC-17). See `doc/Proofs/llbca.typ` (§ Conversion from LLBCα to BC,
+    Definition (core comparison)). -/
+@[typst "pfnerase" [true] false]
+def fnErase : BC.Value → BC.Value
+  | .lit l => .lit l
+  | .var a => .var a
+  | .tuple τs => .tuple (τs.map fnErase)
+  | .mutBorrow α τ_p τ_c => .mutBorrow α (fnErase τ_p) (fnErase τ_c)
+  | .shrBorrow α τ => .shrBorrow α (fnErase τ)
+  | .mutLoan α τ => .mutLoan α (fnErase τ)
+  | .shrLoan α τ => .shrLoan α (fnErase τ)
+  | .resBorrow α τ_p β τ_f => .resBorrow α (fnErase τ_p) β (fnErase τ_f)
+  | .resLoan α τ_p τ_c β τ_f => .resLoan α (fnErase τ_p) (fnErase τ_c) β (fnErase τ_f)
+  | .box τ => .box (fnErase τ)
+  | .adt T αs τs => .adt T αs (τs.map fnErase)
+  | .cons T n τs υs => .cons T n τs (υs.map fnErase)
+  | .bot τ => .bot τ
+  | .fnPtr _ _ _ _ => .fnPtr 0 [] [] (.tuple [])
+  | .symbolic s l => .symbolic s l
+  | .ifThenElse s τ₀ τ₁ => .ifThenElse s (fnErase τ₀) (fnErase τ₁)
+
+/-- `𝒟, Δ, Γ ⊢_ghost τ₀ ≤ˢ^fn τ`: the core comparison (RC-17). `τ₀` is a shared subtype of
+    `τ` in `⊢_ghost` up to its function-pointer types, which are only required to be
+    compatible: some well-formed `τ_m` agreeing with `τ₀` outside the function-pointer types is
+    below `τ`.
+    It compares the pinned initial current view of a dead or cyclic mutable borrow (the shared
+    core of the borrowed value, whose function pointers are read at their own pins) with the
+    current views. See `doc/Proofs/llbca.typ` (Definition (core comparison)). -/
+@[typst "jssubcore" [true, true, true, true, true]]
+def SharedSubtypeCore (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ₀ τ : BC.Value) : Prop :=
+  ∃ τ_m, fnErase τ₀ = fnErase τ_m ∧ BC.Compat D τ₀ τ_m ∧ BC.Value.WellFormed D Δ.toBC τ_m ∧
+    SharedSubtypeGhost D Δ Γ τ_m τ
+
 end BorrowCheck.LLBCA
 
 end

@@ -231,6 +231,11 @@
 /// function-pointer types in kill(Γ, G) at ε = ∘); ⊢_ghost = ⊢_(Γ.ghosts) when g is none;
 /// p is the polarity ε (none = ∘)
 #let jssubmixed(dctx, delta, gamma, t1, t2, g: none, p: none) = $#dctx, #delta, #gamma #tackmixed(g, p: p) #t1 ssubtype #t2$
+/// ⌊τ⌋_fn: τ with every function-pointer type replaced by the placeholder fn() → () (RC-17)
+#let pfnerase(t) = $floor.l #t floor.r_"fn"$
+/// LLBCα core comparison 𝒟, Δ, Γ ⊢_ghost τ_0 ≤&^fn τ: shared subtyping up to the
+/// function-pointer types of τ_0, which are only compared up to compatibility (RC-17)
+#let jssubcore(dctx, delta, gamma, t1, t2) = $#dctx, #delta, #gamma tack.r_"ghost" #t1 ssubtype^"fn" #t2$
 /// LLBCα mixed subtyping: 𝒟, Δ, Γ, Α ⊢_G^ε τ ≤ τ' (lifetime skeleton in Γ,
 /// function-pointer types in kill(Γ, G) at ε = ∘); ⊢_ghost = ⊢_(Γ.ghosts) when g is none;
 /// p is the polarity ε (none = ∘)

@@ -195,7 +195,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
         (BC.Compat.trans hpc (hcurrent.toCompatRec hD hwfC.toL)),
       BC.LftDead.leDead hdead (hΓΓ'.lftLe hα), hwfP', hwfC',
       SubtypeMixed.transRule (hpromise.mono hΓΓ' hg) hsub,
-      SharedSubtypeMixed.transRule hshr ((hcurrent.mono hΓΓ' hg).toSharedRec hD hwfC.toL),
+      hshr.transGhost ((hcurrent.mono hΓΓ' hg).toSharedRec hD hwfC.toL),
       hwfC₀⟩
   case shrBorrow =>
     intro Γ Α Λ v v' ℓ α₀ τ₀ α β τ τ'
@@ -253,7 +253,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       ih hΓΓ' hg hO1 hgh hA Α_c (fun γ hγ => Or.inr ⟨γ, hγ, BC.LftLe.refl rfl⟩) hwfInner,
       hwfP', hwfC',
       SubtypeMixed.transRule (hpromise.mono hΓΓ' hg) hsub,
-      SharedSubtypeMixed.transRule hshr ((hcurrent.mono hΓΓ' hg).toSharedRec hD hwfC.toL),
+      hshr.transGhost ((hcurrent.mono hΓΓ' hg).toSharedRec hD hwfC.toL),
       hwfC₀⟩
   case virtualMutLoan =>
     intro Γ Α Λ v v' v_inner v'_inner α₀ α β τ_f
