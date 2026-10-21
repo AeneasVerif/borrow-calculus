@@ -4542,7 +4542,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-VirtualMutableLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha$, $beta$) quad #pprefix($tau_("seq")$, $tau'_("seq")$) quad #jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_("inner")$, $v'_("inner")$) quad #psubtype_sequence($D$, $Delta$, $Gamma$, $Α$, $tau_(f)$, $tau'_("seq")$)$, $#jsubmixed($D$, $Delta$, $#lkill($Gamma$, $alpha_(0)$)$, $#polpm($Gamma$)$, $Α$, $#tobc($v'_("inner")$)$, $tau_(f)$) quad #jforgetv($D$, $Delta$, $Gamma$, $Α$, $#lltrue$, $v'_("inner")$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha$, $beta$) quad #pprefix($tau_("seq")$, $tau'_("seq")$) quad #jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_("inner")$, $v'_("inner")$) quad #psubtype_sequence($D$, $Delta$, $Gamma$, $Α$, $tau_(f)$, $tau'_("seq")$)$, $#jsubmixed($D$, $Delta$, $#lkill($Gamma$, $alpha_(0)$)$, $#polpm($Gamma$)$, $Α$, $#tobc($v'_("inner")$)$, $tau_(f)$) quad #jforgetv($D$, $Delta$, $Gamma$, $#polpm($Gamma$)$, $Α$, $#lltrue$, $v'_("inner")$)$),
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avvml($alpha_(0)$, $alpha$, $v_("inner")$, $tau_(f)$, $tau_("seq")$)$, $(#avvml($alpha_(0)$, $beta$, $v'_("inner")$, $tau_(f)$, $tau'_("seq")$))$)$,
     ) $)
   #v(1.4em)
@@ -4609,7 +4609,7 @@
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [Subtype-ReservedLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($Gamma$, $alpha^?$, $alpha'^?$) quad #jlftle($Gamma$, $beta^?$, $beta'^?$) quad #jsubmixed($D$, $Delta$, $Gamma$, $#polpm($Gamma$)$, $emptyset$, $tau'_(p)$, $tau_(p)$)$, $#jsubv($D$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha_(0)$, $Α$)$, $#fsetinsert($ell$, $Λ$)$, $v_(c)$, $v'_(c)$) quad #pprefix($tau s$, $tau s'$) quad #psubtype_sequence($D$, $Delta$, $Gamma$, $Α$, $tau_(f)$, $tau s'$)$, $not ("res"') arrow.r.double #jlftdead($Gamma$, $alpha'^?$) quad not ("res"') arrow.r.double #jforgetv($D$, $Delta$, $Gamma$, $emptyset$, $#lltrue$, $v'_(c)$)$, $not ("res"') arrow.r.double #phas_type_mixed($D$, $Delta$, $Gamma$, $#polpm($Gamma$)$, $emptyset$, $v'_(c)$, $tau'_(p)$) quad not ("vis"') arrow.r.double #jlftdead($Gamma$, $beta'^?$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($Gamma$, $alpha^?$, $alpha'^?$) quad #jlftle($Gamma$, $beta^?$, $beta'^?$) quad #jsubmixed($D$, $Delta$, $Gamma$, $#polpm($Gamma$)$, $emptyset$, $tau'_(p)$, $tau_(p)$)$, $#jsubv($D$, $Delta$, $Gamma$, $#plftfilter($Gamma$, $alpha_(0)$, $Α$)$, $#fsetinsert($ell$, $Λ$)$, $v_(c)$, $v'_(c)$) quad #pprefix($tau s$, $tau s'$) quad #psubtype_sequence($D$, $Delta$, $Gamma$, $Α$, $tau_(f)$, $tau s'$)$, $not ("res"') arrow.r.double #jlftdead($Gamma$, $alpha'^?$) quad not ("res"') arrow.r.double #jforgetv($D$, $Delta$, $Gamma$, $#polpm($Gamma$)$, $emptyset$, $#lltrue$, $v'_(c)$)$, $not ("res"') arrow.r.double #phas_type_mixed($D$, $Delta$, $Gamma$, $#polpm($Gamma$)$, $emptyset$, $v'_(c)$, $tau'_(p)$) quad not ("vis"') arrow.r.double #jlftdead($Gamma$, $beta'^?$)$),
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avrl($"res"$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $"vis"$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau s$)$, $(#avrl($"res"'$, $ell$, $alpha_(0)$, $alpha'^?$, $tau'_(p)$, $v'_(c)$, $"vis"'$, $beta_(0)$, $beta'^?$, $tau_(f)$, $tau s'$))$)$,
     ) $))
   #v(1.4em)
@@ -4660,7 +4660,7 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Subtype-Bot],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_("inner")$, $v'_("inner")$) quad #jforgetv($D$, $Delta$, $Gamma$, $Α$, $#llfalse$, $v'_("inner")$)$, $#jcompat($D$, $v'_("inner")$, $tau_(b)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_("inner")$, $v'_("inner")$)$, $#jforgetv($D$, $Delta$, $Gamma$, $#polpm($Gamma$)$, $Α$, $#llfalse$, $v'_("inner")$) quad #jcompat($D$, $v'_("inner")$, $tau_(b)$)$),
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_("inner")$, $#avbot($#psome($v'_("inner")$)$, $tau_(b)$)$)$,
     ) $,
     $ #nrule(
@@ -4670,7 +4670,7 @@
     ) $,
     $ #nrule(
       name: [Subtype-Bot-Bot-Value],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jcompat($D$, $tau$, $tau'$) quad #jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_("inner")$, $w_("inner")$)$, $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $#llfalse$, $w_("inner")$) quad #jcompat($D$, $w_("inner")$, $tau'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jcompat($D$, $tau$, $tau'$) quad #jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_("inner")$, $w_("inner")$)$, $#jforgetv($D$, $Delta$, $Gamma$, $#polpm($Gamma$)$, $Α$, $#llfalse$, $w_("inner")$) quad #jcompat($D$, $w_("inner")$, $tau'$)$),
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $#avbot($#psome($v_("inner")$)$, $tau$)$, $#avbot($#psome($w_("inner")$)$, $tau'$)$)$,
     ) $,
     $ #nrule(
@@ -4680,7 +4680,7 @@
     ) $,
     $ #nrule(
       name: [Subtype-VirtualMutableLoan-Right],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftlive($Gamma$, $alpha$) quad #jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_("inner")$, $v'_("inner")$)$, $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $#lltrue$, $v'_("inner")$)$, $#jsubmixed($D$, $Delta$, $#lkill($Gamma$, $alpha$)$, $#polpm($Gamma$)$, $Α$, $#tobc($v'_("inner")$)$, $tau_(f)$)$, $#psubtype_sequence($D$, $Delta$, $Gamma$, $Α$, $tau_(f)$, $tau_("seq")$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftlive($Gamma$, $alpha$) quad #jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_("inner")$, $v'_("inner")$)$, $#jforgetv($D$, $Delta$, $Gamma$, $#polpm($Gamma$)$, $Α$, $#lltrue$, $v'_("inner")$)$, $#jsubmixed($D$, $Delta$, $#lkill($Gamma$, $alpha$)$, $#polpm($Gamma$)$, $Α$, $#tobc($v'_("inner")$)$, $tau_(f)$)$, $#psubtype_sequence($D$, $Delta$, $Gamma$, $Α$, $tau_(f)$, $tau_("seq")$)$),
       $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v_("inner")$, $(#avvml($alpha$, $alpha$, $v'_("inner")$, $tau_(f)$, $tau_("seq")$))$)$,
     ) $,
     $ #nrule(
@@ -4747,34 +4747,34 @@
     $ #nrule(
       name: [Forgettable-Var],
       $#jtyforget($Delta$, $"name"$)$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avvar($"name"$, $v_("inner")$))$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avvar($"name"$, $v_("inner")$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Literal],
       $$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avlit($q$, $"lv"$))$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avlit($q$, $"lv"$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-DeadMutableBorrow],
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tmutb($beta^?$, $tau_(p)$, $tau_(c)$)$)$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avdmb($beta^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$))$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#tmutb($beta^?$, $tau_(p)$, $tau_(c)$)$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avdmb($beta^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-MutableLoan],
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tmutl($beta$, $#platest($tau_(f)$, $tau_("seq")$)$)$)$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avml($"vis"$, $ell$, $beta_(0)$, $beta$, $tau_(f)$, $tau_("seq")$))$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#tmutl($beta$, $#platest($tau_(f)$, $tau_("seq")$)$)$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avml($"vis"$, $ell$, $beta_(0)$, $beta$, $tau_(f)$, $tau_("seq")$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-CyclicMutableLoan],
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tmutl($beta^?$, $#platest($tau_(f)$, $tau_("seq")$)$)$)$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avcml($"vis"$, $ell$, $Α_(c)$, $beta^?$, $tau_(f)$, $tau_("seq")$))$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#tmutl($beta^?$, $#platest($tau_(f)$, $tau_("seq")$)$)$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avcml($"vis"$, $ell$, $Α_(c)$, $beta^?$, $tau_(f)$, $tau_("seq")$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-CyclicMutableBorrow],
-      $#jsubmixed($D$, $Delta$, $Gamma$, $emptyset$, $tau_(c)$, $tau_(p)$) quad #jforgetmixed($D$, $Delta$, $Gamma$, $Α$, $#lltrue$, $tau_(c)$)$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$))$)$,
+      $#jsubmixed($D$, $Delta$, $Gamma$, $epsilon$, $emptyset$, $tau_(c)$, $tau_(p)$) quad #jforgetmixed($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $#lltrue$, $tau_(c)$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avcmb($ell$, $Α_(c)$, $alpha^?$, $tau_(p,0)$, $tau_(p)$, $tau_(c,0)$, $tau_(c)$, $v_(c)$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -4783,20 +4783,20 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Forgettable-VirtualMutableLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jforgetmixed($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tmutl($beta$, $#platest($tau_(f)$, $tau_("seq")$)$)$)$, $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $v_("inner")$)$),
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avvml($beta_(0)$, $beta$, $v_("inner")$, $tau_(f)$, $tau_("seq")$))$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jforgetmixed($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#tmutl($beta$, $#platest($tau_(f)$, $tau_("seq")$)$)$)$, $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $v_("inner")$)$),
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avvml($beta_(0)$, $beta$, $v_("inner")$, $tau_(f)$, $tau_("seq")$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-FakeMutableLoan],
-      $"inside" or #jlftdead($Gamma$, $beta^?$) quad #jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $v_("inner")$)$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avfml($beta^?$, $v_("inner")$))$)$,
+      $"inside" or #jlftdead($Gamma$, $beta^?$) quad #jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $v_("inner")$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avfml($beta^?$, $v_("inner")$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-SharedLoan],
-      $"vis" arrow.r.double "inside" or (#jlftdead($Gamma$, $beta^?$) or (exists gamma^?, gamma^? in Α and #jlftle($Gamma$, $beta^?$, $gamma^?$))) quad #jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $v_("inner")$)$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avsl($"vis"$, $ell$, $beta^?$, $v_("inner")$))$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $"vis" arrow.r.double "inside" or (#jlftdead($Gamma$, $beta^?$) or (exists gamma^?, gamma^? in Α and #jlftle($Gamma$, $beta^?$, $gamma^?$)))$, $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $v_("inner")$)$),
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avsl($"vis"$, $ell$, $beta^?$, $v_("inner")$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -4806,19 +4806,19 @@
     $ #nrule(
       name: [Forgettable-SharedBorrow],
       $$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avsb($ell$, $beta_(0)$, $tau_(0)$, $beta^?$, $tau$))$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avsb($ell$, $beta_(0)$, $tau_(0)$, $beta^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-DeadSharedBorrow],
       $$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avdsb($beta^?$, $tau_(0)$, $tau$))$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avdsb($beta^?$, $tau_(0)$, $tau$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-ReservedBorrow],
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tmutb($beta^?$, $tau_(f)$, $#platest($tau_(p)$, $tau s$)$)$)$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avrb($"res"$, $ell$, $alpha_(0)$, $alpha$, $tau_(p)$, $tau s$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$))$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#tmutb($beta^?$, $tau_(f)$, $#platest($tau_(p)$, $tau s$)$)$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avrb($"res"$, $ell$, $alpha_(0)$, $alpha$, $tau_(p)$, $tau s$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -4827,33 +4827,33 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Forgettable-ActivatedReservedBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jforgetmixed($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$)$, $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $v_(b)$)$),
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avarb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$, $v_(b)$))$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jforgetmixed($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#tresb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$)$)$, $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $v_(b)$)$),
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avarb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$, $v_(b)$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-CyclicReservedBorrow],
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tmutb($beta^?$, $tau_(f)$, $#platest($tau_(p)$, $tau s$)$)$)$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avcrb($ell$, $Α_(c)$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$, $tau_(p)$, $tau s$))$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#tmutb($beta^?$, $tau_(f)$, $#platest($tau_(p)$, $tau s$)$)$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avcrb($ell$, $Α_(c)$, $beta_(0)$, $beta^?$, $tau_(f,0)$, $tau_(f)$, $tau_(p)$, $tau s$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-ReservedLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#phas_type_mixed($D$, $Delta$, $#lkill($Gamma$, $alpha^?$)$, $#lghosts($Gamma$)$, $#polcirc$, $emptyset$, $v_(c)$, $tau_(p)$) quad #jforgetv($D$, $Delta$, $Gamma$, $emptyset$, $#lltrue$, $v_(c)$)$, $#jforgetmixed($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tmutl($beta^?$, $#platest($tau_(f)$, $tau s$)$)$)$),
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avrl($"res"$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $"vis"$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau s$))$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#phas_type_mixed($D$, $Delta$, $#lkill($Gamma$, $alpha^?$)$, $#lghosts($Gamma$)$, $epsilon$, $emptyset$, $v_(c)$, $tau_(p)$) quad #jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $emptyset$, $#lltrue$, $v_(c)$)$, $#jforgetmixed($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#tmutl($beta^?$, $#platest($tau_(f)$, $tau s$)$)$)$),
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avrl($"res"$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $"vis"$, $beta_(0)$, $beta^?$, $tau_(f)$, $tau s$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-ActivatedReservedLoan],
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$) quad #jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $v_(l)$)$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avarl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$, $v_(l)$))$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$) quad #jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $v_(l)$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avarl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$, $v_(l)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-CyclicReservedLoan],
-      $#jforgetmixed($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tmutl($beta$, $#platest($tau_(f)$, $tau s$)$)$)$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avcrl($"vis"$, $ell$, $Α_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$, $v_(c)$))$)$,
+      $#jforgetmixed($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#tmutl($beta$, $#platest($tau_(f)$, $tau s$)$)$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avcrl($"vis"$, $ell$, $Α_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$, $v_(c)$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -4862,38 +4862,39 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Forgettable-Box],
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $#lltrue$, $v_("inner")$)$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#tbox($v_("inner")$))$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $#lltrue$, $v_("inner")$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#tbox($v_("inner")$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Bottom],
       $$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#avbot($v_("inner")^?$, $tau$)$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avbot($v_("inner")^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-FnPtr],
       $$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#avfnptr($f$, $tau s$, $tau_("fn")$, $tau_("fn",0)$)$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avfnptr($f$, $tau s$, $tau_("fn")$, $tau_("fn",0)$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Tuple],
-      $forall i < #kw("len")\("vs"\), #jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $"vs"_(i)$)$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#ttuple($"vs"$)$)$,
-    ) $,
-    $ #nrule(
-      name: [Forgettable-MutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubmixed($D$, $Delta$, $#lkill($Gamma$, $beta^?$)$, $#lghosts($Gamma$)$, $#polcirc$, $emptyset$, $#tobc($v_(c)$)$, $tau_(p)$)$, $#jforgetv($D$, $Delta$, $Gamma$, $emptyset$, $#lltrue$, $v_(c)$)$),
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avmb($ell$, $beta_(0)$, $beta^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$))$)$,
+      $forall i < #kw("len")\("vs"\), #jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $"vs"_(i)$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#ttuple($"vs"$)$)$,
     ) $,
   )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [Forgettable-MutableBorrow],
+      $#jsubmixed($D$, $Delta$, $#lkill($Gamma$, $beta^?$)$, $#lghosts($Gamma$)$, $epsilon$, $emptyset$, $#tobc($v_(c)$)$, $tau_(p)$) quad #jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $emptyset$, $#lltrue$, $v_(c)$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avmb($ell$, $beta_(0)$, $beta^?$, $tau_(p,0)$, $tau_(p)$, $v_(c)$)$)$,
+    ) $)
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [Forgettable-Adt],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #iffprop($"cons"$, $#ov($alpha^?$)^? = #pnone$) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau s\) quad n < #kw("len")\(T_(d)."constructors"\)$, $#kw("len")\("vs"\) = #kw("len")\(#dcons($T_(d)$, $n$)."fields"\)$, $& not ("cons") \
   & quad arrow.r.double exists #ov($alpha^?$), #ov($alpha^?$)^? = #psome($#ov($alpha^?$)$) \
   & quad and #kw("len")\(T_(d)."lifetimes"\) = #kw("len")\(#ov($alpha^?$)\) \
-  & quad and #jforgetmixed($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$)$, $forall k < #kw("len")\("vs"\), #jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $"vs"_(k)$)$),
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $"vs"$))$)$,
+  & quad and #jforgetmixed($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$)$, $forall k < #kw("len")\("vs"\), #jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $"vs"_(k)$)$),
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $"vs"$)$)$,
     ) $))
   #v(1.4em)
   #grid(
@@ -4902,8 +4903,8 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Forgettable-IfThenElse],
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $v$) quad #jforgetmixed($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $tau$)$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $v$) quad #jforgetmixed($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $tau$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $epsilon$, $Α$, $"inside"$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)$,
     ) $,
   )
 ],
