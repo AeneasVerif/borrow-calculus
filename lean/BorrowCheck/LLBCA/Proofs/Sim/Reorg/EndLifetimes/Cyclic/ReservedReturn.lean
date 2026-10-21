@@ -153,7 +153,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     rcases List.mem_cons.mp ht with rfl | ht
     · exact hlBorrow.2.2.2.2.2.1
     · exact hlBorrow.2.2.2.2.2.2 t ht
-  obtain ⟨v_p, hsp, htp, hwp, hlp, hcp⟩ := transportSubtypeSequenceBackward hD
+  obtain ⟨v_p, hsp, htp, hwp, hlp, hcp, hkp⟩ := transportSubtypeSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet ∪ cut.loanSet)
     Finset.subset_union_left Finset.subset_union_right hcut.wellFormed rfl hlCut hlP hseqP
   have htp' : v_p.toBC = latestFuture p ts_b := by simpa [latestFuture] using htp
@@ -168,7 +168,7 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     rcases List.mem_cons.mp ht with rfl | ht
     · exact hlLoan.2.2.2.2.1
     · exact hlLoan.2.2.2.2.2 t ht
-  obtain ⟨v_f, hsf, htf, hwf, hlf, hcf⟩ := transportSubtypeSequenceBackward hD
+  obtain ⟨v_f, hsf, htf, hwf, hlf, hcf, hkf⟩ := transportSubtypeSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet ∪ v_p.loanSet)
     Finset.subset_union_left Finset.subset_union_right hwp.of_empty_alpha rfl hlp hlF hseqF
   have htf' : v_f.toBC = latestFuture f_l ts_l := by simpa [latestFuture] using htf
@@ -179,8 +179,8 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     have hn : ¬ BC.LftLive (Γ.killSet Alpha) β₀ := fun h => hdead.not_live h
     simp [Value.hardCountIn, Value.endingLifetimes, hn]
   exact ⟨cut, v_p, v_f, hwrite, hcut, hsp, hsf, htp', htf', hwf, hlf,
-    subtypedValSequence.links hD hcut.wellFormed hsp,
-    subtypedValSequence.links hD hwp.of_empty_alpha hsf, hmass, hcutMass⟩
+    subtypedValSequence.links hD hcut.wellFormed hsp hkp,
+    subtypedValSequence.links hD hwp.of_empty_alpha hsf hkf, hmass, hcutMass⟩
 
 private theorem BC.Value.EndLifetimes.normalized_mutLoan_left
     {D : BC.DeclCtx} {Γ : BC.LftCtx} {β : Lifetime} {f target : BC.Value}

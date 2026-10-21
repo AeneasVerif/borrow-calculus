@@ -4244,7 +4244,7 @@ theorem Value.CyclicLinks.borrowOrigin {v w : Value} (h : v.CyclicLinks w)
   subst hrel
   exact ⟨Q₀, β, σ_p_0, σ_p, σ_c_0, σ_c, hread₀, hb⟩
 
-private theorem Value.CyclicLinksR.symm {R : Value → Value → Prop} {v w : Value}
+theorem Value.CyclicLinksR.symm {R : Value → Value → Prop} {v w : Value}
     (h : Value.CyclicLinksR R v w) :
     Value.CyclicLinksR (fun a b => R b a) w v :=
   ⟨h.loanOrigin, h.loanTarget, h.borrowOrigin, h.borrowTarget⟩
@@ -4301,13 +4301,68 @@ theorem Value.CyclicLinksR.of_childAt_eq {R : Value → Value → Prop}
     · simp [Value.NotCyclicRoot] at h
     · exact ⟨Q, α, τ_p_0, τ_p, τ_c_0, τ_c, v_c, h, hR _, rfl⟩
 
+/-- Two values, neither a cyclic pair half, whose children under each path element exist on
+    both sides together and are pairwise linked (a node rebuilt in place around linked
+    children). -/
+theorem Value.CyclicLinksR.of_children {R : Value → Value → Prop} {S T : Value}
+    (hst : ∀ {e : PathElem} {c : Value}, S.childAt e = some c →
+      ∃ c', T.childAt e = some c' ∧ Value.CyclicLinksR R c c')
+    (hts : ∀ {e : PathElem} {c' : Value}, T.childAt e = some c' →
+      ∃ c, S.childAt e = some c ∧ Value.CyclicLinksR R c c')
+    (hS : S.NotCyclicRoot) (hT : T.NotCyclicRoot) : Value.CyclicLinksR R S T := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro Q vis ℓ Α_c α τ_f τs hread
+    cases Q with
+    | nil =>
+        obtain rfl := Read.det (Read.base rfl rfl) hread
+        simp [Value.NotCyclicRoot] at hS
+    | cons e Q =>
+        obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp hread
+        obtain ⟨c', hc', hl⟩ := hst hc
+        obtain ⟨Q', vis', β, τs', hr', hb⟩ := hl.loanTarget hr
+        exact ⟨e :: Q', vis', β, τs', Read.cons_iff.mpr ⟨c', hc', hr'⟩,
+          by unfold PathElems.branches at hb ⊢; simp only [List.filterMap_cons, hb]⟩
+  · intro Q vis ℓ Α_c α τ_f τs hread
+    cases Q with
+    | nil =>
+        obtain rfl := Read.det (Read.base rfl rfl) hread
+        simp [Value.NotCyclicRoot] at hT
+    | cons e Q =>
+        obtain ⟨c', hc', hr⟩ := Read.cons_iff.mp hread
+        obtain ⟨c, hc, hl⟩ := hts hc'
+        obtain ⟨Q₀, vis₀, β, τs₀, hr₀, hb⟩ := hl.loanOrigin hr
+        exact ⟨e :: Q₀, vis₀, β, τs₀, Read.cons_iff.mpr ⟨c, hc, hr₀⟩,
+          by unfold PathElems.branches at hb ⊢; simp only [List.filterMap_cons, hb]⟩
+  · intro Q ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hread
+    cases Q with
+    | nil =>
+        obtain rfl := Read.det (Read.base rfl rfl) hread
+        simp [Value.NotCyclicRoot] at hS
+    | cons e Q =>
+        obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp hread
+        obtain ⟨c', hc', hl⟩ := hst hc
+        obtain ⟨Q', β, σ_p_0, σ_p, σ_c_0, σ_c, w, hr', hrel, hb⟩ := hl.borrowTarget hr
+        exact ⟨e :: Q', β, σ_p_0, σ_p, σ_c_0, σ_c, w, Read.cons_iff.mpr ⟨c', hc', hr'⟩, hrel,
+          by unfold PathElems.borrowTrace at hb ⊢; simp only [List.filterMap_cons, hb]⟩
+  · intro Q ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c hread
+    cases Q with
+    | nil =>
+        obtain rfl := Read.det (Read.base rfl rfl) hread
+        simp [Value.NotCyclicRoot] at hT
+    | cons e Q =>
+        obtain ⟨c', hc', hr⟩ := Read.cons_iff.mp hread
+        obtain ⟨c, hc, hl⟩ := hts hc'
+        obtain ⟨Q₀, β, σ_p_0, σ_p, σ_c_0, σ_c, w, hr₀, hrel, hb⟩ := hl.borrowOrigin hr
+        exact ⟨e :: Q₀, β, σ_p_0, σ_p, σ_c_0, σ_c, w, Read.cons_iff.mpr ⟨c, hc, hr₀⟩, hrel,
+          by unfold PathElems.borrowTrace at hb ⊢; simp only [List.filterMap_cons, hb]⟩
+
 /-- `Value.CyclicLinksR.of_childAt_eq` at `Eq`. -/
 theorem Value.CyclicLinks.of_childAt_eq {S T : Value}
     (hchild : ∀ e : PathElem, S.childAt e = T.childAt e)
     (hS : S.NotCyclicRoot) (hT : T.NotCyclicRoot) : S.CyclicLinks T :=
   Value.CyclicLinksR.of_childAt_eq (fun _ => rfl) hchild hS hT
 
-private theorem Value.CyclicLinksR.trans {R : Value → Value → Prop}
+theorem Value.CyclicLinksR.trans {R : Value → Value → Prop}
     (hR : ∀ a b c : Value, R a b → R b c → R a c) {u v w : Value}
     (h₀ : Value.CyclicLinksR R u v) (h₁ : Value.CyclicLinksR R v w) :
     Value.CyclicLinksR R u w := by
@@ -4329,7 +4384,7 @@ private theorem Value.CyclicLinksR.trans {R : Value → Value → Prop}
     obtain ⟨Q₂, γ, ρ_p_0, ρ_p, ρ_c_0, ρ_c, v₂_c, hread₂, hrel₂, hb₂⟩ := h₀.borrowOrigin hread₁
     exact ⟨Q₂, γ, ρ_p_0, ρ_p, ρ_c_0, ρ_c, v₂_c, hread₂, hR _ _ _ hrel₂ hrel₁, hb₂.trans hb₁⟩
 
-private theorem Value.CyclicLinks.trans {u v w : Value}
+theorem Value.CyclicLinks.trans {u v w : Value}
     (h₀ : u.CyclicLinks v) (h₁ : v.CyclicLinks w) :
     u.CyclicLinks w :=
   Value.CyclicLinksR.trans (fun _ _ _ h h' => h.trans h') h₀ h₁
@@ -4478,7 +4533,7 @@ theorem Value.CyclicLinks.wrap {S T inner inner' : Value} {e : PathElem}
 /-- Transport through a wrapper added on the *target* side only. The path
     element must be invisible to both `branches` and `borrowTrace`, i.e. one of
     `loan`, `bot`, `var`. -/
-private theorem Value.CyclicLinksR.wrapRight {R : Value → Value → Prop}
+theorem Value.CyclicLinksR.wrapRight {R : Value → Value → Prop}
     {S T inner' : Value} {e : PathElem}
     (hTinv : ∀ {e' : PathElem} {u : Value},
       T.childAt e' = some u → e' = e ∧ u = inner')
@@ -4516,7 +4571,7 @@ private theorem Value.CyclicLinksR.wrapRight {R : Value → Value → Prop}
       exact ⟨Q', β, σ_p_0, σ_p, σ_c_0, σ_c, v₀_c, hread', hrel, by rw [htrace]; exact hb⟩
 
 /-- Transport through a wrapper present on the *source* side only. -/
-private theorem Value.CyclicLinksR.wrapLeft {R : Value → Value → Prop}
+theorem Value.CyclicLinksR.wrapLeft {R : Value → Value → Prop}
     {S T inner : Value} {e : PathElem}
     (hSinv : ∀ {e' : PathElem} {u : Value},
       S.childAt e' = some u → e' = e ∧ u = inner)
@@ -4542,7 +4597,7 @@ private theorem read_of_leaf {S : Value}
       exact absurd hchild hS
 
 /-- Two leaves carry no cyclic read at all. -/
-private theorem Value.CyclicLinksR.leaf {R : Value → Value → Prop} {S T : Value}
+theorem Value.CyclicLinksR.leaf {R : Value → Value → Prop} {S T : Value}
     (hS : ∀ {e : PathElem} {u : Value}, S.childAt e ≠ some u)
     (hT : ∀ {e : PathElem} {u : Value}, T.childAt e ≠ some u)
     (hSroot : S.NotCyclicRoot) (hTroot : T.NotCyclicRoot) :
