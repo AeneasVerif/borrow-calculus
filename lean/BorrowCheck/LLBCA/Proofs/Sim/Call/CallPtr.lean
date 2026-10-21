@@ -478,7 +478,10 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ�
     LftCtx.ext' hk (by
       change Γ.ghosts ∩ (LftCtx.killSet (Γ.freshBelow γ) {γ}).toLftCtx.live = Γ.ghosts
       rw [hk]
-      exact Finset.inter_eq_left.mpr Γ.ghostsLive)
+      exact Finset.inter_eq_left.mpr Γ.ghostsLive) (by
+      change Γ.anchors ∩ (LftCtx.killSet (Γ.freshBelow γ) {γ}).toLftCtx.frozen = Γ.anchors
+      rw [hk]
+      exact Finset.inter_eq_left.mpr Γ.anchorsFrozen)
   rw [hctx] at hre hie
   have hsubΓ : BC.EnvSubtype D Δ.toBC Γ Ω_e.toBC (Ω'.substSymbols η.symm) := by
     rw [htoe, ← hk]

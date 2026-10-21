@@ -9,7 +9,7 @@ public import BorrowCheck.LLBCA.Polarity
 # Guarded type arguments (RC-15): basic transport
 
 `SubtypeMixed-Adt` compares, at `ε ≠ ∘`, the type arguments at the guarded positions of the
-declaration (`TyParamGuarded`) by BC's variance-indexed subtyping in `Γ`. The transports of
+declaration (`Guarded`) by BC's variance-indexed subtyping in `Γ`. The transports of
 the mixed judgements carry this premise by mapping BC's subtyping (`BC.SubtypeV.map`).
 -/
 

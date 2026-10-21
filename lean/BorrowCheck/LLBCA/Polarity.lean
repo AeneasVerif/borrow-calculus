@@ -605,7 +605,7 @@ attribute [docRule "FnPtr-Out"] GuardedTyVar.fnPtrOut
     `j < T_d.typeVars.length` is a Lean-only indexing artefact. At the polarities other than
     `∘`, `SubtypeMixed-Adt` also compares the type arguments at these positions in `Γ`. -/
 @[typst "ptyparamguarded" [true, true, true] false]
-def TyParamGuarded (D : BC.DeclCtx) (T_d : BC.TypeDecl) (j : Nat) : Prop :=
+def Guarded (D : BC.DeclCtx) (T_d : BC.TypeDecl) (j : Nat) : Prop :=
   ∃ C ∈ T_d.constructors, ∃ φ ∈ C.fields, ∃ hj : j < T_d.typeVars.length,
     GuardedTyVar D false φ (T_d.typeVars[j]).name
 

@@ -175,7 +175,16 @@ theorem liftContext_killSet_ghosts {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {f_d : B
     (hgroup : BC.EndableLifetimeCtx Ξ Alpha) :
     (liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft) =
       liftContext Γ (Ξ.killSet Alpha) σ.applyLft := by
-  refine LftCtx.ext' (liftContext_killSet hσ hfresh hsig hgroup) ?_
+  refine LftCtx.ext' (liftContext_killSet hσ hfresh hsig hgroup) ?_ ?_
+  rotate_left
+  · change (Γ.anchors ∩ Γ.frozen) ∩ ((liftContext Γ Ξ σ.applyLft).toLftCtx.killSet
+        (Alpha.image σ.applyLft)).frozen = Γ.anchors ∩ Γ.frozen
+    refine Finset.inter_eq_left.mpr fun x hx => ?_
+    have hl : x ∈ ((liftContext Γ Ξ σ.applyLft).toLftCtx.killSet (Alpha.image σ.applyLft)).live :=
+      (liftContext_kill_live_iff hσ hfresh hsig hgroup x).mpr
+        ((liftContext_live _ _ _ _).mpr (Or.inl (Γ.frozenLive (Finset.mem_inter.mp hx).2)))
+    exact LftCtx.mem_killSet_frozen
+      (Finset.mem_union_left _ (Γ.frozenLive (Finset.mem_inter.mp hx).2)) hl
   change (Γ.ghosts ∩ Γ.live) ∩ ((liftContext Γ Ξ σ.applyLft).toLftCtx.killSet
       (Alpha.image σ.applyLft)).live = Γ.ghosts ∩ Γ.live
   refine Finset.inter_eq_left.mpr fun x hx => ?_

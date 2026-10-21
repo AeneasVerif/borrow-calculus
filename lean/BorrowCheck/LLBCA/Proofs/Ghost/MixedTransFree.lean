@@ -410,7 +410,7 @@ inductive _root_.BorrowCheck.LLBCA.SubtypeMixedTFP (D : DeclCtx) (Δ : LLBCA.TyV
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
         LLBCA.SubtypeMixedVTFP D Δ G ε Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
-      (∀ j (hj : j < τs.length), ε ≠ .circ → LLBCA.TyParamGuarded D T_d j →
+      (∀ j (hj : j < τs.length), ε ≠ .circ → LLBCA.Guarded D T_d j →
         SubtypeV D Δ.toBC Γ.toLftCtx (T_d.tyVarVariance j) τs[j] τs'[j]) →
       LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
   /-- Subtype-Cons -/
@@ -498,7 +498,7 @@ inductive _root_.BorrowCheck.LLBCA.SubtypeMixedTFP (D : DeclCtx) (Δ : LLBCA.TyV
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
         LLBCA.SubtypeMixedVTFP D Δ G ε Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
-      (∀ j (hj : j < τs.length), LLBCA.TyParamGuarded D T_d j →
+      (∀ j (hj : j < τs.length), LLBCA.Guarded D T_d j →
         SubtypeV D Δ.toBC Γ.toLftCtx (T_d.tyVarVariance j) τs[j] τs'[j]) →
       LLBCA.SubtypeMixedTFP D Δ G ε Γ Α (.adt T (αs'.map LftVar.ofOpt) τs') v₁ →
       LLBCA.SubtypeMixedTFP D Δ G ε Γ Α v₀ v₁
@@ -656,7 +656,7 @@ inductive SubtypeMTFHeight (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifet
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
         SubtypeVMTFHeight D Δ G ε n Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
-      (∀ j (hj : j < τs.length), ε ≠ .circ → LLBCA.TyParamGuarded D T_d j →
+      (∀ j (hj : j < τs.length), ε ≠ .circ → LLBCA.Guarded D T_d j →
         SubtypeV D Δ.toBC Γ.toLftCtx (T_d.tyVarVariance j) τs[j] τs'[j]) →
       SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁
   | cons {n : Nat} {Γ : LLBCA.LftCtx} {Α v₀ v₁ T i τs τs' υs υs'} :
@@ -707,7 +707,7 @@ inductive SubtypeMTFHeight (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (G : Finset Lifet
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
         SubtypeVMTFHeight D Δ G ε n Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
-      (∀ j (hj : j < τs.length), LLBCA.TyParamGuarded D T_d j →
+      (∀ j (hj : j < τs.length), LLBCA.Guarded D T_d j →
         SubtypeV D Δ.toBC Γ.toLftCtx (T_d.tyVarVariance j) τs[j] τs'[j]) →
       SubtypeMTFHeight D Δ G ε n Γ Α (.adt T (αs'.map LftVar.ofOpt) τs') v₁ →
       SubtypeMTFHeight D Δ G ε (n + 1) Γ Α v₀ v₁

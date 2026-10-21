@@ -23,10 +23,10 @@ theorem _root_.BorrowCheck.LLBCA.LftCtx.kill_eq_of_dead {Γ : LLBCA.LftCtx}
   rcases α with _ | a
   · exact LLBCA.LftCtx.kill_none Γ
   · have h1 : Γ.toLftCtx.kill (some a) = Γ.toLftCtx := LftCtx.kill_eq_of_dead h
-    obtain ⟨Γ₀, gh, hgl, anc⟩ := Γ
+    obtain ⟨Γ₀, gh, hgl, anc, haf⟩ := Γ
     simp only [LLBCA.LftCtx.kill] at h1 ⊢
     simp only [h1, LLBCA.LftCtx.mk.injEq, true_and]
-    exact ⟨Finset.inter_eq_left.mpr hgl, trivial⟩
+    exact ⟨Finset.inter_eq_left.mpr hgl, Finset.inter_eq_left.mpr haf⟩
 
 /-- The observation of a current through a live mutable-borrow view, along `⊢_G`. -/
 private def CurrentObservationM (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.LftCtx)

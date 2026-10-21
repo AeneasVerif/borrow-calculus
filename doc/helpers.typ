@@ -705,7 +705,7 @@
 /// position is already below one): guarded_tyvar(𝒟, b, τ, a) (Lean `GuardedTyVar`, RC-15).
 #let ptyguarded(dctx, b, t, a) = $#box[#raw("guarded_tyvar")] thin (#dctx, #b, #t, #a)$
 /// The j-th type parameter of the declaration T_d is guarded: guarded(𝒟, T_d, j) (Lean
-/// `TyParamGuarded`, RC-15).
+/// `Guarded`, RC-15).
 #let ptyparamguarded(dctx, decl, j) = $#box[#raw("guarded")] thin (#dctx, #decl, #j)$
 /// Every inspected lifetime of a BC type is nonempty and frozen: Γ ⊢ frozen(τ).
 #let jallfrozen(g, t) = $#g tack.r #kw("frozen") (#t)$
@@ -1127,6 +1127,9 @@
 
 /// freeze(Γ): Γ with all its lifetimes frozen
 #let lfreezeall(g) = $#kw("freeze") (#g)$
+/// freeze_ptr(Γ): the body context of a function-pointer call (freeze(Γ), anchoring every
+/// lifetime live in Γ, RC-11b)
+#let lfreezeptr(g) = $#kw("freeze_ptr") (#g)$
 
 /// Γ.ghosts: the ghost lifetimes of an LLBCα lifetime context
 #let lghosts(g) = $#g.#kw("ghosts")$

@@ -354,14 +354,14 @@ open Classical in
 /-- The mixed argument list: `σ_j` at the guarded type parameters of `T_d`, `ρ_j` elsewhere. -/
 noncomputable def guardMix (D : BC.DeclCtx) (T_d : BC.TypeDecl) (σs ρs : List BC.Value) :
     List BC.Value :=
-  List.ofFn (n := σs.length) fun j => if TyParamGuarded D T_d j.1 then σs[j] else ρs.getD j.1 σs[j]
+  List.ofFn (n := σs.length) fun j => if Guarded D T_d j.1 then σs[j] else ρs.getD j.1 σs[j]
 
 theorem guardMix_length {D : BC.DeclCtx} {T_d : BC.TypeDecl} {σs ρs : List BC.Value} :
     (guardMix D T_d σs ρs).length = σs.length := by
   simp only [guardMix, List.length_ofFn]
 
 theorem guardMix_getElem_pos {D : BC.DeclCtx} {T_d : BC.TypeDecl} {σs ρs : List BC.Value}
-    {j : Nat} (hj : j < σs.length) (hg : TyParamGuarded D T_d j) :
+    {j : Nat} (hj : j < σs.length) (hg : Guarded D T_d j) :
     (guardMix D T_d σs ρs)[j]? = σs[j]? := by
   have hj' : j < (guardMix D T_d σs ρs).length := by rw [guardMix_length]; exact hj
   rw [List.getElem?_eq_getElem hj', List.getElem?_eq_getElem hj]
@@ -370,7 +370,7 @@ theorem guardMix_getElem_pos {D : BC.DeclCtx} {T_d : BC.TypeDecl} {σs ρs : Lis
 
 theorem guardMix_getElem_neg {D : BC.DeclCtx} {T_d : BC.TypeDecl} {σs ρs : List BC.Value}
     (hlen : σs.length = ρs.length) {j : Nat} (hj : j < σs.length)
-    (hg : ¬ TyParamGuarded D T_d j) :
+    (hg : ¬ Guarded D T_d j) :
     (guardMix D T_d σs ρs)[j]? = ρs[j]? := by
   have hj' : j < (guardMix D T_d σs ρs).length := by rw [guardMix_length]; exact hj
   rw [List.getElem?_eq_getElem hj', List.getElem?_eq_getElem (show j < ρs.length by omega)]
@@ -382,7 +382,7 @@ theorem guardMix_mem {D : BC.DeclCtx} {T_d : BC.TypeDecl} {σs ρs : List BC.Val
     v ∈ σs ∨ v ∈ ρs := by
   obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
   have hj' : j < σs.length := by rw [guardMix_length] at hj; exact hj
-  by_cases hg : TyParamGuarded D T_d j
+  by_cases hg : Guarded D T_d j
   · have h := guardMix_getElem_pos (ρs := ρs) hj' hg
     rw [List.getElem?_eq_getElem hj, List.getElem?_eq_getElem hj'] at h
     exact .inl (Option.some.inj h ▸ List.getElem_mem hj')
@@ -398,7 +398,7 @@ theorem guardMix_shape {D : BC.DeclCtx} {T_d : BC.TypeDecl} {σs ρs : List BC.V
   intro j
   simp only [List.getElem?_map]
   by_cases hj : j < σs.length
-  · by_cases hg : TyParamGuarded D T_d j
+  · by_cases hg : Guarded D T_d j
     · rw [guardMix_getElem_pos hj hg]
       have h := congrArg (fun l => l[j]?) hs
       simpa only [List.getElem?_map] using h
@@ -409,7 +409,7 @@ theorem guardMix_shape {D : BC.DeclCtx} {T_d : BC.TypeDecl} {σs ρs : List BC.V
 /-- The binder-indexed BC hypothesis on the guarded type arguments (RC-15). -/
 def VarGuardHyp (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (T_d : BC.TypeDecl)
     (τs τs' : List BC.Value) : Prop :=
-  ∀ j (hj : j < T_d.typeVars.length), TyParamGuarded D T_d j →
+  ∀ j (hj : j < T_d.typeVars.length), Guarded D T_d j →
     BC.SubtypeV D Δ Γ (T_d.typeVars[j]).variance
       ((T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
       ((T_d.tyArg τs' (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
@@ -420,7 +420,7 @@ private theorem guardMix_data {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
     {T_d : BC.TypeDecl} (hnd : (T_d.typeVars.map BC.TyVarBinder.name).Nodup)
     {τ : BC.Value}
     (hctx : ∀ a, GuardedTyVar D true τ a → ∀ j (hj : j < T_d.typeVars.length),
-      (T_d.typeVars[j]).name = a → TyParamGuarded D T_d j)
+      (T_d.typeVars[j]).name = a → Guarded D T_d j)
     {αs : List (Option BC.Lifetime)} {τs τs' : List BC.Value}
     (hg : VarGuardHyp D Δ Γ T_d τs τs') (hok : BC.SubstWfOk D T_d Δ τs τs') :
     τ.substDecl T_d (αs.map BC.LftVar.ofOpt) τs =
@@ -449,13 +449,13 @@ private theorem guardMix_data {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
       fun v hv => (guardMix_mem hlen hv).elim (hok.closed v) (hok.closed' v), hok.closed'⟩
   have hargs : ∀ j (hj : j < T_d.typeVars.length),
       (T_d.tyArg (guardMix D T_d τs τs') (T_d.typeVars[j]).name =
-          T_d.tyArg τs (T_d.typeVars[j]).name ∧ TyParamGuarded D T_d j) ∨
+          T_d.tyArg τs (T_d.typeVars[j]).name ∧ Guarded D T_d j) ∨
         T_d.tyArg (guardMix D T_d τs τs') (T_d.typeVars[j]).name =
           T_d.tyArg τs' (T_d.typeVars[j]).name := by
     intro j hj
     rw [BC.TypeDecl.tyArg_getElem hnd hj, BC.TypeDecl.tyArg_getElem hnd hj,
       BC.TypeDecl.tyArg_getElem hnd hj]
-    by_cases hgj : TyParamGuarded D T_d j
+    by_cases hgj : Guarded D T_d j
     · exact .inl ⟨guardMix_getElem_pos (hok.len ▸ hj) hgj, hgj⟩
     · exact .inr (guardMix_getElem_neg hlen (hok.len ▸ hj) hgj)
   have hwarg : ∀ j (hj : j < T_d.typeVars.length),
@@ -481,7 +481,7 @@ theorem WfVariance.substDecl_guarded {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : B
     {shared : Bool} {p : BC.Variance} {τ : BC.Value} (h : BC.WfVariance D shared p T_d τ)
     (hsh : shared = false)
     (hctx : ∀ a, GuardedTyVar D true τ a → ∀ j (hj : j < T_d.typeVars.length),
-      (T_d.typeVars[j]).name = a → TyParamGuarded D T_d j)
+      (T_d.typeVars[j]).name = a → Guarded D T_d j)
     {αs αs' : List (Option BC.Lifetime)} {τs τs' : List BC.Value}
     (hα : ∀ l (hl : l < T_d.lifetimes.length), BC.LftComp Γ (T_d.lifetimes[l]).variance
       (T_d.lftArg αs (T_d.lifetimes[l]).name) (T_d.lftArg αs' (T_d.lifetimes[l]).name))
@@ -498,7 +498,7 @@ theorem WfVariance.substDeclShared_guarded {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {
     {T_d : BC.TypeDecl} (hnd : (T_d.typeVars.map BC.TyVarBinder.name).Nodup)
     {shared : Bool} {p : BC.Variance} {τ : BC.Value} (h : BC.WfVariance D shared p T_d τ)
     (hctx : ∀ a, GuardedTyVar D true τ a → ∀ j (hj : j < T_d.typeVars.length),
-      (T_d.typeVars[j]).name = a → TyParamGuarded D T_d j)
+      (T_d.typeVars[j]).name = a → Guarded D T_d j)
     {αs αs' : List (Option BC.Lifetime)} {τs τs' : List BC.Value}
     (hα : ∀ l (hl : l < T_d.lifetimes.length), BC.LftComp Γ (T_d.lifetimes[l]).variance
       (T_d.lftArg αs (T_d.lifetimes[l]).name) (T_d.lftArg αs' (T_d.lifetimes[l]).name))
@@ -584,7 +584,7 @@ theorem SubtypeMixedV.adtVPol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
       SubtypeMixedV D Δ Γ G ε (p.compose (U_d.tyVarVariance j)) τs[j] τs'[j])
-    (hbc : ∀ j (hj : j < τs.length), TyParamGuarded D U_d j →
+    (hbc : ∀ j (hj : j < τs.length), Guarded D U_d j →
       BC.SubtypeV D Δ.toBC Γ.toLftCtx (p.compose (U_d.tyVarVariance j)) τs[j] τs'[j]) :
     SubtypeMixedV D Δ Γ G ε p (.adt U (αs.map BC.LftVar.ofOpt) τs)
       (.adt U (αs'.map BC.LftVar.ofOpt) τs') := by
@@ -617,7 +617,7 @@ end BorrowCheck.LLBCA
 namespace BorrowCheck.BC
 
 open BorrowCheck.LLBCA (SubtypeMixed SubtypeMixedV SharedSubtypeMixed SharedSubtypeMixedV
-  GuardedTyVar TyParamGuarded VarGuardHyp)
+  GuardedTyVar Guarded VarGuardHyp)
 
 /-! ### Variance soundness at `ε ∉ {∘, +}` below the guarded positions (RC-15) -/
 
@@ -641,7 +641,7 @@ def VarSubHypMixedPol (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.LftCtx)
     parameters of `T_d`. -/
 def GuardCtx (D : DeclCtx) (T_d : TypeDecl) (τ : Value) : Prop :=
   ∀ a, GuardedTyVar D false τ a → ∀ j (hj : j < T_d.typeVars.length),
-    (T_d.typeVars[j]).name = a → TyParamGuarded D T_d j
+    (T_d.typeVars[j]).name = a → Guarded D T_d j
 
 /-- The shared half of variance soundness at `ε` (RC-15). -/
 def SubstDeclSharedPolStmt (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.LftCtx)
@@ -1095,7 +1095,7 @@ theorem TypeDecl.fieldTypes_subtypeMixedPol {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
     (hα : ∀ i (hi : i < αs.length), LftComp Γ.toLftCtx (T_d.lftVariance i) αs[i] αs'[i])
     (hlenτ : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length), SubtypeMixedV D Δ Γ G ε (T_d.tyVarVariance j) τs[j] τs'[j])
-    (hbc : ∀ j (hj : j < τs.length), TyParamGuarded D T_d j →
+    (hbc : ∀ j (hj : j < τs.length), Guarded D T_d j →
       SubtypeV D Δ.toBC Γ.toLftCtx (T_d.tyVarVariance j) τs[j] τs'[j]) :
     ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
       SubtypeMixed D Δ Γ G ε ∅ (T_d.fieldTypes n αs τs)[k]
@@ -1121,7 +1121,7 @@ theorem TypeDecl.fieldTypes_subtypeMixedPol {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
     ⟨T_d.ctor n, TypeDecl.ctor_mem hn, _, List.getElem_mem hk, hj, by rw [hname]; exact h⟩
   have hgd : VarGuardHyp D Δ.toBC Γ.toLftCtx T_d τs τs' := fun j hj hg =>
     TypeDecl.tyArg_bridgeRel hnd hlenτ
-      (fun j v x y => TyParamGuarded D T_d j → SubtypeV D Δ.toBC Γ.toLftCtx v x y)
+      (fun j v x y => Guarded D T_d j → SubtypeV D Δ.toBC Γ.toLftCtx v x y)
       (fun _ _ _ _ => SubtypeV.of_both (.refl rfl) (.refl rfl))
       (fun j hj hg => hbc j hj hg) j hj hg
   have hsub : VarSubHypMixedPol D Δ Γ G ε T_d τs τs' :=
