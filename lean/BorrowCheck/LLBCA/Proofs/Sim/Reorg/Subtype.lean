@@ -1016,7 +1016,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : En
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hbc : List.Forall₂
       (fun p p' =>
-        p.1 = p'.1 ∧ BC.Subtype D Δ.toBC Γ ∅ p.2 p'.2)
+        p.1 = p'.1 ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p.2 p'.2)
       (bindingsToBC suffix) targets)
     (hall : ∀ p ∈ targets, BC.Value.AllValidLifetimes Γ p.2) :
     ∃ out,
@@ -1052,7 +1052,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : En
       | anon =>
           have hbc_tail : List.Forall₂
               (fun p p' =>
-                p.1 = p'.1 ∧ BC.Subtype D Δ.toBC Γ ∅ p.2 p'.2)
+                p.1 = p'.1 ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p.2 p'.2)
               (bindingsToBC tail) targets := by
             simpa [bindingsToBC, hb] using hbc
           have hbindings_tail :
@@ -1083,8 +1083,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : En
                 hall (x, τ') (by simp)
               obtain ⟨out, hsub_out, hto_out, hal_out,
                   hwt_out, hmut_out, hborrow_out, hshared_out, hkeep_out⟩ :=
-                BorrowCheck.LLBCA.BC.Subtype.retargetValue
-                  (SubtypeMixed.of_bc_le_any hsub (BC.Ctx.Le.refl _)) hwf
+                BorrowCheck.LLBCA.BC.Subtype.retargetValue hsub hwf
                   rfl hal_v hwt_v hborrow_v hshared_v
                   (Finset.Subset.trans hread.loanSet_subset hΩΛ)
                   hal_target hD
@@ -1171,10 +1170,14 @@ private theorem RetargetedBindings.append {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   | nil => exact h' _
   | cons hhead hsub _ ih => exact .cons hhead hsub ih
 
-private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+/-- The retargeting of the current frame from links: every binding is below its target in the
+    mixed subtyping read at `±Γ` (`SubtypeGhostPol`), the form consumed by
+    `BC.Subtype.retargetValue`. -/
+private theorem Env.exists_retargeted_link_withCurFrame {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
+    (hsub : List.Forall₂ (fun p p' : String × BC.Value =>
+      p.1 = p'.1 ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p.2 p'.2) Ω.toBC.bindings Ω_r'.bindings)
     (hall : BC.Env.AllValidLifetimes Γ Ω_r')
     (hD : D.WellFormed) :
     ∃ out : List (Binder × Value),
@@ -1186,8 +1189,8 @@ private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : LLBCA.L
   cases Ω_r' with
   | mk targets =>
       change List.Forall₂
-        (fun p p' =>
-          p.1 = p'.1 ∧ BC.Subtype D Δ.toBC Γ ∅ p.2 p'.2)
+        (fun p p' : String × BC.Value =>
+          p.1 = p'.1 ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p.2 p'.2)
         (bindingsToBC Ω.curFrame.bindings) targets at hsub
       obtain ⟨out, hout, hto⟩ :=
         retargetBindingsAux [] Ω.curFrame.bindings
@@ -1204,6 +1207,22 @@ private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : LLBCA.L
       · unfold Env.toBC
         rw [Env.curFrame_bindings_withCurFrame]
         exact congrArg BC.Env.mk hto
+
+private theorem Env.exists_retargeted_withCurFrame {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {Ω : Env} {Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
+    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hD : D.WellFormed) :
+    ∃ out : List (Binder × Value),
+      RetargetedBindings D Δ Γ Ω Ω.loanSet
+        Ω.bindings (Ω.withCurFrame out).bindings ∧
+      Ω.frames = (Ω.withCurFrame out).frames ∧
+      (Ω.withCurFrame out).toBC = Ω_r' ∧
+      Env.OuterFramesFrozen Γ (Ω.withCurFrame out) :=
+  Env.exists_retargeted_link_withCurFrame hinv
+    (List.Forall₂.imp (fun _ _ h => ⟨h.1, SubtypeMixed.of_bc_le_any h.2 (BC.Ctx.Le.refl _)⟩)
+      hsub) hall hD
 
 private theorem Env.exists_retargeted {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
@@ -2855,6 +2874,25 @@ theorem Env.exists_retargeted_subtype_withCurFrame {Δ : TyVarCtx} {Γ : LLBCA.L
       (Ω.withCurFrame out).toBC = Ω_r' := by
   obtain ⟨out, hr, hf, ht, ho⟩ :=
     Env.exists_retargeted_withCurFrame hinv hsub hall hD
+  exact ⟨out, hr, hr.envSubtype hf, hr.simInvariant hD hinv ho, ht⟩
+
+/-- `Env.exists_retargeted_subtype_withCurFrame` from links read at `±Γ` (B18, WP4: the
+    mixed retargeting reduces to lifting its typings to links). -/
+theorem Env.exists_retargeted_link_subtype_withCurFrame {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {Ω : Env} {Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hsub : List.Forall₂ (fun p p' : String × BC.Value =>
+      p.1 = p'.1 ∧ SubtypeGhostPol D Δ Γ (.pm Γ) ∅ p.2 p'.2) Ω.toBC.bindings Ω_r'.bindings)
+    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hD : D.WellFormed) :
+    ∃ out : List (Binder × Value),
+      RetargetedBindings D Δ Γ Ω Ω.loanSet
+        Ω.bindings (Ω.withCurFrame out).bindings ∧
+      EnvSubtype D Δ Γ Ω (Ω.withCurFrame out) ∧
+      Env.SimInvariant D Δ Γ [] (Ω.withCurFrame out) ∧
+      (Ω.withCurFrame out).toBC = Ω_r' := by
+  obtain ⟨out, hr, hf, ht, ho⟩ :=
+    Env.exists_retargeted_link_withCurFrame hinv hsub hall hD
   exact ⟨out, hr, hr.envSubtype hf, hr.simInvariant hD hinv ho, ht⟩
 
 theorem Env.exists_retargeted_sim {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
