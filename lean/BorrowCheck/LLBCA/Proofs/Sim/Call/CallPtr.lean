@@ -566,7 +566,8 @@ theorem reorganization_endGhost_frameTransport
     (hendable : Env.EndableOrNoHard D Δ Γ Ω)
     (hend : BC.Env.EndLifetimes D Γ.toLftCtx Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (htv : TyVarCtx.WellFormed D Δ Γ.toLftCtx) :
     ∃ Ω', Reorg D Δ (Γ.freshBelowGhost γ) Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω_r ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
@@ -580,7 +581,8 @@ theorem reorganization_endGhost_frameTransport
     exact hgf
   obtain ⟨Ω', hre, hsi, hto, hv, hft⟩ :=
     reorganization_endLifetimes_frameTransport_ofReorg (Γ := Γ.freshBelowGhost γ) hf
-      (Env.ReorgInvariant.ofFreezePtr hfresh hgf hinv hof hendable hend) hinv.closedCycles hgfk
+      (Env.ReorgInvariant.ofFreezePtr hfresh hgf hinv hof hendable hend htv
+        (fun b hb _ _ _ hr => (hvars b hb hr).mono hf)) hinv.closedCycles hgfk
       hvars
   rw [LftCtx.endLifetimes_freshBelowGhost hfresh.1] at hre hsi
   exact ⟨Ω', hre, hsi, hto, hv, hft⟩
@@ -601,7 +603,7 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ�
     (hvalid : BC.Env.AllValidLifetimes Γ Ω')
     (hv : ∀ q ∈ Ω''.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
     (hof : Env.OuterFramesFrozen Γ Ω'')
-    (hL1 : Env.EndableOrNoHard D Δ Γ Ω'') :
+    (hL1 : Env.EndableOrNoHard D Δ Γ Ω'') (htv : TyVarCtx.WellFormed D Δ Γ.toLftCtx) :
     ∃ Ω_fin, Reorg D Δ (Γ.freshBelowGhost γ) Ω'' Γ Ω_fin ∧ Env.SimInvariant D Δ Γ [] Ω_fin ∧
       (∃ η : Equiv.Perm SymbolId, (∀ s ∈ S, η s = ν' s) ∧ Ω_fin.toBCWithSymbols η = Ω') ∧
       FrameTransport Ω''.outFrames Ω_fin.outFrames ∧
@@ -624,7 +626,7 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ�
       (by simpa only [Env.toBCWithSymbols_id, Env.consAnonList_nil] using
         image_bindings_lcv hi.core.wellFormedAndLive id)
   obtain ⟨Ω_e, hre, hie, htoe, hve, hfe⟩ :=
-    reorganization_endGhost_frameTransport hf hfresh hgf hi hof hL1 hend hv
+    reorganization_endGhost_frameTransport hf hfresh hgf hi hof hL1 hend hv htv
   have hsubΓ : BC.EnvSubtype D Δ.toBC Γ Ω_e.toBC (Ω'.substSymbols η.symm) := by
     rw [htoe]
     refine envSubtype_endLifetimes hD (BC.EndCtx.refl _) ?_ ?_ hwiden₀ hend ?_
@@ -1348,7 +1350,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
           · obtain ⟨Ω_fin, hpost, hifin, ⟨η, hηagree, himgfin⟩, hframefin, hvarsfin⟩ :=
               callPtr_return protectedSymbols hinj' hfresh hi.ghostsFrozen hf hiG₆ hwiden hvalΩ'
                 hvars₆ (Env.OuterFramesFrozen.of_outFrames_transport hframe₆ hi.core.outerFrozen)
-                hL1
+                hL1 hi.core.wellFormedAndLive.tyVarsWf
             have hmemOut : BC.Outcome.state .unit Γ (Ω_fin.toBCWithSymbols η) ∈ Out := by
               rw [hOut, himgfin]
               exact Set.mem_insert_of_mem _ (Set.mem_singleton _)

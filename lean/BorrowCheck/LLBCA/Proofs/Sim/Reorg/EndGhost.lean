@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.MetadataChoic
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FreshBelowGhost
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedTransportLocal
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndGhostWellFormed
 
 @[expose] public section
 
@@ -70,41 +71,68 @@ theorem SubtypeMixed.endGhost_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
 
 /-- **RC-11b, argument (iii)/(iv)**: the environment well-formedness in the body context
     `freeze_ptr(Γ₀)` of a pointer call gives the permissive one in `kill(Γ₀, {γ})`, where `γ`
-    is dead and is no longer a ghost. -/
+    is dead and is no longer a ghost. The type-variable context invariant and the frozen
+    variables are read in the caller context `Γ` (`htv`, `hvars`): `freeze_ptr(Γ₀)` freezes
+    every live lifetime of `Γ₀`, so it says nothing about the frozen lifetimes of `Γ`. -/
 theorem Env.WellFormed.endGhost_ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {γ : Lifetime} {Ω : Env} (hfresh : Γ.fresh γ) (hgf : Γ.GhostsFrozen)
-    (hwf : Env.WellFormedAndLive D Δ (Γ.freshBelowGhost γ).freezePtr Ω) :
+    (hwf : Env.WellFormedAndLive D Δ (Γ.freshBelowGhost γ).freezePtr Ω)
+    (htv : TyVarCtx.WellFormed D Δ Γ.toLftCtx)
+    (hvars : ∀ b ∈ Ω.bindings, b.2.VarsFrozen Γ.toLftCtx) :
     Env.WellFormed D Δ ((Γ.freshBelowGhost γ).killSet {γ}) Ω true := by
-  /- PN-TODO(B18-WP5-end): the transport of the well-formedness from `Γ₁ = freeze_ptr(Γ₀)`
-     (ghosts `Γ.ghosts ∪ {γ}`, every live lifetime frozen and an anchor) to `kill(Γ₀, {γ})`
-     (BC context `Γ`, ghosts `Γ.ghosts`, anchors and frozen lifetimes those of `Γ`). The typings
-     at `∘` move along `Γ₁ ≤ Γ` and `kill(Γ₁, Γ.ghosts ∪ {γ}) ≤ kill(Γ, Γ.ghosts)`
-     (`SubtypeMixed.mono`). Missing:
-     (a) the links read at `±` (and the pins at `+`): a `-FnPtr-Neg-Kill` leaf at
-         `G = Γ.ghosts ∪ {γ}` is protected by anchors of `Γ₁` that need not be anchors (nor
-         frozen) in `Γ`. When `Γ.ghosts = ∅` (no enclosing pointer call), `kill(·, ∅)` is the
-         reading context itself, so every such leaf is a `-FnPtr-Neg-Local` one in `Γ`
-         (RC-11b argument (iii)): the transport `G ↦ ∅` turning `-Neg-Kill` into `-Neg-Local`
-         is `SubtypeMixed.transport_polL` (`Ghost/MixedTransportLocal.lean`; the binders of
-         `-FnPtr-Pos` stay fresh: the target has fewer lifetimes). Its use for the links of
-         `Env.WellFormed` still needs the value-level transport (the `.mono` family of
-         `Proofs/WellFormed.lean` with `TransSub`/`ProtT` replaced by `Polarity.TransRelL`),
-         which goes through the pins of the function-pointer values (`PinProt.mono`,
-         `SharedSubtypeVT.mono`): see (b). When
-         `Γ.ghosts ≠ ∅` (nested pointer call), a leaf that needs an enclosing ghost dead and is
-         anchored only at a lifetime frozen by the call is not protected in `Γ` — the
-         reference records this as a simulation obligation (RC-11b argument (iv),
-         `doc/Proofs/llbca.typ`, *Function calls*); it is not discharged by the current
-         invariant;
-     (b) the pins whose re-instantiation uses `γ` as a ghost target (`ReinstDead`, targets in
-         `{∅} ∪ ghosts`): in `kill(Γ₀, {γ})` `γ` is no longer a ghost, so these pins must be
-         re-chosen with `∅` in place of `γ` (`γ` is dead there: a dead-lifetime renaming of the
-         `+` derivation);
-     (c) the frozen-lifetime conditions (`Value.Frozen`, the frozen clause of the type
-         variables) read in `Γ` instead of `Γ₁` (the values are those of the caller and of the
-         callee's result, whose frozen variables are frozen in the outer `Γ₀` of the
-         simulation). -/
-  sorry
+  by_cases hng : Γ.ghosts = ∅
+  · -- RC-11b argument (iii): no enclosing pointer call, `kill(Γ₀, {γ})` has no ghost
+    have hk : ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx = Γ.toLftCtx :=
+      LftCtx.killSet_freshBelowGhost hfresh.1
+    have hgh : (Γ.freshBelowGhost γ).ghosts = {γ} := by
+      simp [LftCtx.freshBelowGhost, hng]
+    have hg₂ : ((Γ.freshBelowGhost γ).killSet {γ}).ghosts = ∅ := by
+      change (Γ.freshBelowGhost γ).ghosts ∩ ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx.live = ∅
+      rw [hgh, hk]
+      exact Finset.singleton_inter_of_notMem hfresh.1
+    have hΓ : BC.Ctx.Le (Γ.freshBelowGhost γ).freezePtr.toLftCtx
+        ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx :=
+      (BC.Ctx.Le.freeze_back _).trans (BC.Ctx.Le.killSet_self _ {γ})
+    have hg : BC.Ctx.Le (Γ.freshBelowGhost γ).freezePtr.killGhosts
+        ((Γ.freshBelowGhost γ).killSet {γ}).killGhosts :=
+      ((BC.Ctx.Le.freeze_back (Γ.freshBelowGhost γ).toLftCtx).killSet
+        (Γ.freshBelowGhost γ).ghosts).trans (LftCtx.killGhosts_le_killSet _ {γ})
+    have hlt : ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx.lifetimes ⊆
+        (Γ.freshBelowGhost γ).freezePtr.toLftCtx.lifetimes := by
+      intro x hx
+      rw [BC.LftCtx.mem_lifetimes_iff_live] at hx ⊢
+      by_contra hn
+      exact (hΓ.2 x hn).not_live hx
+    have hgd : ∀ g ∈ (Γ.freshBelowGhost γ).freezePtr.ghosts,
+        ¬ BC.LftLive ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx g := by
+      intro g hgm hl
+      change g ∈ (Γ.freshBelowGhost γ).ghosts at hgm
+      rw [hgh, Finset.mem_singleton] at hgm
+      subst hgm
+      rw [hk] at hl
+      exact hfresh.1 hl
+    have hpin : EndGhostPinTransport D Δ (Γ.freshBelowGhost γ).freezePtr
+        ((Γ.freshBelowGhost γ).killSet {γ}) := by
+      /- PN-TODO(B18-WP5-pin): the pins move from `freeze_ptr(Γ₀)` to `kill(Γ₀, {γ})` (on hold:
+         agent A's pin restatement, RC-19 revision, RC-21 forget/γ-clause on pins, RC-18 shared
+         view chain). With the current `PinProt`: the opening names stay fresh (fewer
+         lifetimes), the `±` derivation moves by `SharedSubtypeMixed.transport_polL`
+         (`-FnPtr-Neg-Kill` leaves read locally, `kill(Γ₁, {γ}) ≤ X′`), the callability survives
+         the weakening (permissive mode, `PinProt.mono`); what is missing is the re-choice of the
+         re-instantiation (`ReinstDead`, targets `{∅} ∪ ghosts`): an occurrence re-instantiated
+         at the ghost `γ` must be re-instantiated at `∅` in `kill(Γ₀, {γ})` (no ghost), i.e. a
+         renaming of the dead lifetime `γ` (dead in `X′`) to `∅` in the `±` derivation. -/
+      sorry
+    exact Env.WellFormed.monoL hΓ hg hg₂ hlt hgd hpin (hk ▸ htv)
+      (fun b hb => hk ▸ hvars b hb) hwf.toWellFormed.mono_allowDead
+  · /- PN-TODO(B18-WP5-end-nested): RC-11b argument (iv), nested pointer call
+       (`Γ.ghosts ≠ ∅`). A `-FnPtr-Neg-Kill` leaf at `G = Γ.ghosts ∪ {γ}` that needs an
+       enclosing ghost dead and is anchored only at a lifetime frozen by the call is not
+       protected in `kill(Γ₀, {γ})` (whose ghosts are `Γ.ghosts`, so `kill(·, Γ.ghosts)` is not
+       the reading context and the leaf cannot become a `-FnPtr-Neg-Local` one). The reference
+       records this as a simulation obligation (RC-11b argument (iv), `doc/Proofs/llbca.typ`,
+       *Function calls*); it is not discharged by the current invariant. -/
+    sorry
 
 /-- The reorganization invariant of the ending of `γ` in `Γ₀ = Γ.freshBelowGhost γ`, from the
     simulation invariant read in `freeze_ptr(Γ₀)`. -/
@@ -113,7 +141,9 @@ theorem Env.ReorgInvariant.ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     (hinv : Env.SimInvariant D Δ (Γ.freshBelowGhost γ).freezePtr [] Ω)
     (hof : Env.OuterFramesFrozen Γ Ω)
     (hendable : Env.EndableOrNoHard D Δ Γ Ω)
-    (hend : BC.Env.EndLifetimes D Γ.toLftCtx Ω.toBC Ω_r) :
+    (hend : BC.Env.EndLifetimes D Γ.toLftCtx Ω.toBC Ω_r)
+    (htv : TyVarCtx.WellFormed D Δ Γ.toLftCtx)
+    (hvars : ∀ b ∈ Ω.bindings, b.2.VarsFrozen Γ.toLftCtx) :
     Env.ReorgInvariant D Δ (Γ.freshBelowGhost γ) {γ} Ω_r Ω := by
   have hk : ((Γ.freshBelowGhost γ).killSet {γ}).toLftCtx = Γ.toLftCtx :=
     LftCtx.killSet_freshBelowGhost hfresh.1
@@ -146,7 +176,7 @@ theorem Env.ReorgInvariant.ofFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
         (Γ := Γ.toLftCtx.frozenOnly) (Γ' := (Γ.freshBelowGhost γ).toLftCtx.frozenOnly)
         (fun _ h => h) (hof p hp)
       bcEnd := ⟨Ω.toBC, rfl, ?_⟩
-      wellFormed := Env.WellFormed.endGhost_ofFreezePtr hfresh hgf hwf
+      wellFormed := Env.WellFormed.endGhost_ofFreezePtr hfresh hgf hwf htv hvars
       anonDroppable := Env.AnonDroppable.mono hK ?_ hinv.core.anonDroppable
       cyclicPairsSameFrame := hsame
       cyclicResPairsUnderVar := hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed
