@@ -5797,9 +5797,14 @@ when the occurrences of $tau$ at negative positions are not safe, by protection)
 type arguments at such _guarded_ positions are therefore also compared in $Gamma$ (BC's
 judgement, as a leaf read by #box[SubtypeMixed-FnPtr-Neg-Local]), RC-15. The judgement
 $#ptyguarded($cal(D)$, $b$, $tau$, $a$)$ (@fig-llbca-tyguarded) states that the type variable $a$
-occurs in the declared type $tau$ below a function-pointer type, directly or in a type argument
-that the declaration of an ADT places below one; $b$ records that the position is already below
-one. The $j$-th type parameter of a declaration $T_d$ is guarded when it occurs so in a field of
+occurs in the declared type $tau$ below a function-pointer type or in a _give-back position_ (the
+promise or the current type of a mutable borrow, the promise or the future of a reserved borrow,
+the promise or the current type of a reserved loan), directly or in a type argument that the
+declaration of an ADT places at such a position; $b$ records that the position is already one.
+The give-back positions are guarded (RC-17) because the forgettability of a declared borrow
+compares its promise and its current type by an arbitrary derivation of the declaration, whose
+instantiation at $epsilon != circle.small$ is only available in $Gamma$ (see (P-fields-forget)
+below). The $j$-th type parameter of a declaration $T_d$ is guarded when it occurs so in a field of
 one of its constructors:
 $
   #ptyparamguarded($cal(D)$, $T_d$, $j$) ::= exists C in T_d.#kw("constructors"), phi in C.#kw("fields").
@@ -5807,8 +5812,8 @@ $
 $
 Every position at which the instantiation of a declared type substitutes its type parameters
 is read, the type arguments of a constructor value and the contents of a bottom or of a
-conditional type included, so that below a function-pointer type every occurring type variable
-is guarded.
+conditional type included, so that below a function-pointer type or a give-back position every
+occurring type variable is guarded.
 
 #figure(
   grid(
@@ -5834,12 +5839,12 @@ is guarded.
     ) $),
     $ #nrule(
       name: [GuardedTyVar-MutableBorrow-Promise],
-      $#ptyguarded($cal(D)$, $b$, $tau_p$, $a$)$,
+      $#ptyguarded($cal(D)$, $#lltrue$, $tau_p$, $a$)$,
       $#ptyguarded($cal(D)$, $b$, $#tmutb($kappa^?$, $tau_p$, $tau_c$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-MutableBorrow-Current],
-      $#ptyguarded($cal(D)$, $b$, $tau_c$, $a$)$,
+      $#ptyguarded($cal(D)$, $#lltrue$, $tau_c$, $a$)$,
       $#ptyguarded($cal(D)$, $b$, $#tmutb($kappa^?$, $tau_p$, $tau_c$)$, $a$)$,
     ) $,
     $ #nrule(
@@ -5860,22 +5865,22 @@ is guarded.
     [],
     $ #nrule(
       name: [GuardedTyVar-ReservedBorrow-Promise],
-      $#ptyguarded($cal(D)$, $b$, $tau_p$, $a$)$,
+      $#ptyguarded($cal(D)$, $#lltrue$, $tau_p$, $a$)$,
       $#ptyguarded($cal(D)$, $b$, $#tresb($kappa^?$, $tau_p$, $kappa'^?$, $tau_f$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-ReservedBorrow-Future],
-      $#ptyguarded($cal(D)$, $b$, $tau_f$, $a$)$,
+      $#ptyguarded($cal(D)$, $#lltrue$, $tau_f$, $a$)$,
       $#ptyguarded($cal(D)$, $b$, $#tresb($kappa^?$, $tau_p$, $kappa'^?$, $tau_f$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-ReservedLoan-Promise],
-      $#ptyguarded($cal(D)$, $b$, $tau_p$, $a$)$,
+      $#ptyguarded($cal(D)$, $#lltrue$, $tau_p$, $a$)$,
       $#ptyguarded($cal(D)$, $b$, $#tresl($kappa^?$, $tau_p$, $tau_c$, $kappa'^?$, $tau_f$)$, $a$)$,
     ) $,
     $ #nrule(
       name: [GuardedTyVar-ReservedLoan-Current],
-      $#ptyguarded($cal(D)$, $b$, $tau_c$, $a$)$,
+      $#ptyguarded($cal(D)$, $#lltrue$, $tau_c$, $a$)$,
       $#ptyguarded($cal(D)$, $b$, $#tresl($kappa^?$, $tau_p$, $tau_c$, $kappa'^?$, $tau_f$)$, $a$)$,
     ) $,
     $ #nrule(
@@ -5946,7 +5951,7 @@ is guarded.
       $#ptyguarded($cal(D)$, $b$, $#tfnptr($n$, $C$, $#ov($tau$)$, $tau_o$)$, $a$)$,
     ) $),
   ),
-  caption: [Type variables of a declared type below a function-pointer type],
+  caption: [Type variables of a declared type below a function-pointer type or a give-back],
 ) <fig-llbca-tyguarded>
 *Output lifetimes.* The _output lifetimes_ $#plftspos($cal(D)$, $tau$)$ of a BC type are its
 free lifetimes at a positive or invariant position; the output occurrences protected by
@@ -6791,9 +6796,10 @@ guarded positions (RC-15) to be forgettable in $Gamma$ by BC's forgettability (R
 (P-fields-forget) For a well-formed declaration context, the instantiated fields of an ADT
 forgettable at $epsilon$ are forgettable at $epsilon$: the declaration's own forgettability is
 instantiated node by node, the structural nodes at $epsilon$, a forget-marked parameter at an
-unguarded position by the forgettability of its argument at $epsilon$, and a function-pointer
-type of a field, whose comparisons relate the same arguments on both sides with
-$a <= bot_a$ as only non-reflexive leaf, by BC's own instantiation in $Gamma$ and (P-mono).
+unguarded position by the forgettability of its argument at $epsilon$, and a declared borrow
+(whose give-back is an arbitrary derivation of the declaration, possibly through intermediate
+types) or a nested ADT argument at a guarded position, which mention only guarded parameters
+(RC-17), by BC's own instantiation in $Gamma$ and (P-mono).
 Without the premise this fails at $plus.minus Gamma_b$: a give-back
 $"fn"() -> tau <= "fn"() -> bot_tau$ of a field needs $tau$ forgettable at $+Gamma_b$ or in
 $Gamma$, not only at $plus.minus Gamma_b$.
