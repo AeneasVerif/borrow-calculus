@@ -1179,6 +1179,50 @@ theorem Values.NoHardPendingIn.endHardShrBorrows {Γ Ξ : BC.LftCtx} :
         Values.NoHardPendingIn.endHardShrBorrows h.2⟩
 end
 
+/-- Killing the hard shared borrows keeps a live head live: a shared borrow is either
+    kept or replaced by an inert dead one, and every other head is untouched. -/
+private theorem Value.HeadLive.endHardShrBorrows {Γ : BC.LftCtx} {v : Value}
+    (h : v.HeadLive Γ) : (v.endHardShrBorrows Γ).HeadLive Γ := by
+  cases v with
+  | shrBorrow ℓ α₀ τ₀ α τ =>
+      by_cases hl : BC.LftLive Γ α₀
+      · simpa only [Value.endHardShrBorrows, hl, not_true_eq_false, ↓reduceIte] using h
+      · simp only [Value.endHardShrBorrows, hl, not_false_eq_true, ↓reduceIte, Value.HeadLive]
+  | mutLoan | mutBorrow | cyclicMutLoan | virtualMutLoan | resLoan | resBorrow
+  | cyclicResLoan | cyclicResBorrow =>
+      simpa only [Value.endHardShrBorrows, Value.HeadLive] using h
+  | bot o τ =>
+      cases o with
+      | none => simp only [Value.endHardShrBorrows, Value.HeadLive]
+      | some w => simp only [Value.endHardShrBorrows, Value.HeadLive]
+  | lit | tuple | deadMutBorrow | cyclicMutBorrow | fakeMutLoan | shrLoan | deadShrBorrow
+  | activatedResBorrow | activatedResLoan | box | adt | ifThenElse | fnPtr | var =>
+      simp only [Value.endHardShrBorrows, Value.HeadLive]
+
+/-- Killing the hard shared borrows keeps a value deeply endable (RC-23): a hard head
+    after the transformation was a hard head before, and its anchor is transformed with
+    it. -/
+private theorem Value.EndableOrNoHardDeep.endHardShrBorrows {Δ : TyVarCtx}
+    {Γ : LLBCA.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
+    {allowDead : Bool} {v : Value}
+    (hD : D.WellFormed)
+    (hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
+      BC.LftDead (Γ.killSet Alpha) (some α))
+    (hwf : v.WellFormed D Δ (Γ.killSet Alpha) Α allowDead)
+    {Γv : BC.LftCtx} (hval : v.AllValidLifetimes Γv)
+    (h : v.EndableOrNoHardDeep D Δ (Γ.killSet Alpha)) :
+    (v.endHardShrBorrows (Γ.killSet Alpha)).EndableOrNoHardDeep D Δ (Γ.killSet Alpha) := by
+  intro P w' hr hhard
+  obtain ⟨w, hw, rfl⟩ := Read.endHardShrBorrows_inv _ hr
+  obtain ⟨Q, R, u, rfl, hu, ha⟩ := h hw (fun hl => hhard hl.endHardShrBorrows)
+  refine ⟨Q, R, u.endHardShrBorrows _, rfl, Read.endHardShrBorrows hu, ?_⟩
+  have hwfu := hwf.read_at hu
+  have hvalu := hval.read hu
+  rcases ha with hend | ⟨τ', hsub, hτ, hτv⟩
+  · exact Or.inl (Value.Endable.endHardShrBorrows hD hdead hwfu hvalu hend)
+  · exact Or.inr ⟨τ', .transRule
+      (Value.endHardShrBorrows_result hD hdead hwfu hvalu).subtypeBack hsub, hτ, hτv⟩
+
 theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     {Γ : LLBCA.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
@@ -1238,13 +1282,10 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     injection hpq with hbinder hvalue
     subst hbinder
     subst hvalue
-    rcases hinv.endable hsource with hend | hnoHard
-    · exact Or.inl (hend.endHardShrBorrows
-        hinv.wellFormed.declsWf hdead
-        (hinv.wellFormed.bindingsWf _
-          (Env.mem_bindings_of_mem_curFrame hsource))
-        (hinv.allValid _ (Env.mem_bindings_of_mem_curFrame hsource)))
-    · exact Or.inr hnoHard.endHardShrBorrows
+    exact Value.EndableOrNoHardDeep.endHardShrBorrows
+      hinv.wellFormed.declsWf hdead
+      (hinv.wellFormed.bindingsWf _ (Env.mem_bindings_of_mem_curFrame hsource))
+      (hinv.allValid _ (Env.mem_bindings_of_mem_curFrame hsource)) (hinv.endable hsource)
   have hdrop :
       Env.AnonDroppable D Δ Γ'
         (Ω.endHardShrBorrows (Γ.killSet Alpha)) := by

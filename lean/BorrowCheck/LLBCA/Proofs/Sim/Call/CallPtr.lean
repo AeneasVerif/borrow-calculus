@@ -336,7 +336,7 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
           (Value.collapse Γ.toLftCtx γ τ)) ∧
       (∀ j τ, τs_v[j]? = some τ → f_d.callableClause j = true →
         (Value.collapse Γ.toLftCtx γ τ).Callable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr) ∧
-      BC.Env.AllValidLifetimes Γ Ω' ∧
+      (τ_out.AllValidLifetimes Γ ∧ BC.Env.AllValidLifetimes Γ Ω') ∧
       BC.CallWF D Δ.toBC BC.LftLiveNonempty Γ τ_out := by
   have hD : D.WellFormed := hi.core.wellFormedAndLive.declsWf
   obtain ⟨f_d, hdecl, hlenτ, hpin, hwτfn, hwτs, hsym, hval, hmove, hcall⟩ :=
@@ -425,7 +425,7 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
       have h' := BC.Value.AllValidLifetimes.rename (Γ' := Γ.toLftCtx) (σ := id)
         (fun α hα => (BC.LftLive.addLives_iff.mp hα).elim id (hαlive α)) h
       rwa [BC.Value.substLifetimes_id, ← hτout] at h'
-    exact BC.EnvWrite.allValid hwrite (hchain m le_rfl) hτv
+    exact ⟨hτv, BC.EnvWrite.allValid hwrite (hchain m le_rfl) hτv⟩
 
 private theorem image_bindings_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {Ω : Env} (hw : Env.WellFormedAndLive D Δ Γ Ω) (σ : SymbolId → SymbolId) :
@@ -727,7 +727,8 @@ theorem callPtr_declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
     `call_frozen_induction_step`, with `freeze_ptr(Γ₀)` as the caller context of the callee
     simulation; the entry frame is retargeted along the argument typings at `±Γ₁`
     (`callPtr_declared_entry_framed`), whose P-kill gives the typings `⊢_ghost` of `Γ₀` checked
-    by the rule; the open obligation is the endability of the result (PN-TODO(B18-S4)). -/
+    by the rule. The caller's frame is deeply endable in `Γ` (RC-23): the output is anchored by
+    the visible output type `τ'_out`, which is callable (`hτout_end`) and valid in `Γ`. -/
 theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {n' : Nat}
     (hD : D.WellFormed)
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
@@ -789,7 +790,8 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
       BC.Forgettable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr ∅ false
           (Value.collapse Γ.toLftCtx γ τ))
     (hcallC : ∀ j τ, τs_v[j]? = some τ → f_d.callableClause j = true →
-      (Value.collapse Γ.toLftCtx γ τ).Callable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr) :
+      (Value.collapse Γ.toLftCtx γ τ).Callable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr)
+    (hτout_valid : τ_out.AllValidLifetimes Γ) (hτout_end : τ_out.Endable D Δ.toBC Γ) :
     (∃ out, (out.isAbort ∨ out.isOutOfFuel) ∧
       EvalStmt D Δ Γ Ω (n' + 1) (.callPtr p op αs ops) out ∧ Outcome.Sim D Δ Out out) ∨
     (∃ (Ω'₆ : Env) (ν' : SymbolId → SymbolId),
@@ -1220,22 +1222,14 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
             have h := hi.core.wellFormedAndLive.allLive _
               (Env.mem_bindings_of_mem_curFrame hmem)
             simpa only [Env.consAnonList_nil] using h
-          rcases Classical.em (v_out.NoHardPendingIn Γ) with hnoHard | hhard
-          · exact @Env.EndableOrNoHard.of_return D Δ Γ.toLftCtx Ω _ Ω_r Ω_dest _ v_out v_dest
-              hcallerValid hargsCaller hframe_r hwrite_dest hnoHard
-          · /- PN-TODO(B18-S4): the written output has a hard head pending in
-               `kill(Γ₀, {γ}) = Γ`. This case is reachable (reports/pD10-log.md): with
-               `struct S<'a> { f: Box<mut_loan 'a u32> }` and a callee
-               `f<'a>() -> S<'a>` that borrows `*b` at `'a` for a local `b : Box<u32>` and
-               returns `S { f: move b }`, a pointer to `f` pinned at a lifetime ended before the
-               call is instantiated at `σ('a) = γ`, and `v_out` holds `mut_loan ℓ γ γ u32` in a
-               boxed field (its borrow is a popped, anonymous callee binding, which
-               `ReorgEnd-MutableBorrow-Kill` ends with `γ`). So `NoHardPendingIn` of the output
-               is not a fact of the callee, and the root of the destination needs
-               `Value.Endable` in `Γ` instead, which the per-root disjunction of
-               `Env.EndableOrNoHard` does not compose with the `NoHardPendingIn` of the
-               caller's part of that root. -/
-            sorry
+          /- The written output is anchored by the visible output type: `v_out` is read in BC
+             at the instantiated output `out σ`, which is below `τ'_out` in `Γ`; `τ'_out` is
+             callable, hence endable, and valid in `Γ`. -/
+          have hout : v_out.EndableOrNoHardDeep D Δ Γ.toLftCtx :=
+            Value.EndableOrNoHardDeep.of_anchor
+              (Or.inr ⟨τ_out, by rw [htype_out]; exact houtσ, hτout_end, hτout_valid⟩)
+          exact @Env.EndableOrNoHard.of_return D Δ Γ.toLftCtx Ω _ Ω_r Ω_dest _ v_out v_dest
+            hcallerValid hargsCaller hframe_r hwrite_dest hout
 
 /-- **BC→LLBCα simulation of `Eval-CallPtr`** (B18, WP6): the pre-call reorganization
     `Reorg-FreshGhost` + `Reorg-AddConstraint` to `Γ₀ = Γ.freshBelowGhost γ` (WP1), the
@@ -1326,7 +1320,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
             exact List.mem_reverse.mpr
               (List.mem_map.mpr ⟨k, List.mem_range.mpr (hmops ▸ hk), rfl⟩)
           obtain ⟨f_d, lγ, hdecl, hlenα, hlγ, hlenτ, hminputs, hcons, hσ, hτi, hmoveC,
-            hforgetC, hcallC, hvalΩ', hcwf⟩ :=
+            hforgetC, hcallC, ⟨hτoutValid, hvalΩ'⟩, hcwf⟩ :=
             callPtr_bc_reduction hi hfresh hwfv hvalidv hτfn hstart hop hαlen hαlive hlen' hτs'
               hτout hclosed hsat hcallables hcallable hmops hmτs hops hargs hacc hforget
               hcompat hwrite (values := values) (fun k hk => hatypes k (hmops ▸ hk)) hwvals
@@ -1345,7 +1339,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
           rcases callPtr_ghost_call hD hbchk hLower hinj hty hf hc hi hfresh hpre heop
               hframes₁ ha0 hachain (by simpa only [hmops] using himgm) hinvm
               hframem hvarsm hmops haccG hforgetG hcompat hwrite hOut hdecl hlenα hlγ hlenτ
-              hminputs hcons hσ hτi hmoveC hforgetC hcallC with
+              hminputs hcons hσ hτi hmoveC hforgetC hcallC hτoutValid
+              (BC.Value.Callable.endable hcallable) with
             ⟨out, hstop, hrule, hsim⟩ |
             ⟨Ω'₆, ν', hhole, hiG₆, hinj', hagree', hwiden, hframe₆, hvars₆, hL1⟩
           · refine ⟨out, hrule, hsim, ?_, ?_, ?_⟩

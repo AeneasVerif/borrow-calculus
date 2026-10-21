@@ -1815,9 +1815,10 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
     (hnewEndable :
       old.Endable D Δ (Γ.killSet Alpha) →
       new.Endable D Δ (Γ.killSet Alpha))
-    (hnewNoHard :
-      old.NoHardPendingIn (Γ.killSet Alpha) →
-      new.NoHardPendingIn (Γ.killSet Alpha))
+    (hnewDeep :
+      old.HeadLive (Γ.killSet Alpha) →
+      old.EndableOrNoHardDeep D Δ (Γ.killSet Alpha) →
+      new.EndableOrNoHardDeep D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       PathElem.var ∈ π.projs →
       old.Frozen (Γ.killSet Alpha) →
@@ -1848,9 +1849,35 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
           have houtVal : out.AllValidLifetimes Γv :=
             Value.AllValidLifetimes.write hrootVal hwriteValue hnewVal
           simp only [Env.alphaAt, hlook] at hnewWf hnewForget
-          /- A position outside the current frame, or inside a root without
-             hard heads, counts as *hidden*: the reference's `endable` is only
-             needed (and only re-established) for an endable root. -/
+          /- An endable anchor above the write position moves with the write (RC-23). -/
+          have hanchor : ∀ {Q R : PathElems} {u u' : Value}, π.projs = Q ++ R →
+              Read root Q u → Write u R new u' →
+              u.EndableAnchor D Δ (Γ.killSet Alpha) →
+              u'.EndableAnchor D Δ (Γ.killSet Alpha) := by
+            intro Q R u u' hQR hu hwu ha
+            have hold : Read u R old := by
+              rw [hQR] at hreadValue
+              obtain ⟨y, hy, hyr⟩ := Read.split hreadValue
+              rwa [Read.det hy hu] at hyr
+            rcases ha with hend | ⟨τ', hsub, hτend, hτval⟩
+            · refine Or.inl ((Value.endWrite_preserves_transport_var (hidden := false)
+                (allowDead := true) hD (hsourceWf.read_at hu) (fun _ => hend) hold hwu
+                ?_ ?_ hnewEndable ?_ hnewSubtype (hrootVal.read hu) hnewVal).endable rfl)
+              · intro mode hm h
+                obtain rfl := hm rfl
+                rw [← Value.alphaAt_append hu, ← hQR] at h ⊢
+                exact hnewWf (fun _ => rfl) h
+              · intro ε Α' inside hε hside hf
+                rw [← Value.alphaAt_append hu, ← hQR] at hside
+                exact hnewForget hε hside hf
+              · intro hvar
+                exact hnewFrozen (hQR ▸ List.mem_append_right Q hvar)
+            · exact Or.inr ⟨τ', .transRule (Value.write_subtype_back hold hwu hnewSubtype) hsub,
+                hτend, hτval⟩
+          /- A position outside the current frame, or inside a root that is not
+             endable, counts as *hidden*: the reference's `endable` is only needed
+             (and only re-established) for an endable root; any other named root
+             keeps its deep endability by `Value.EndableOrNoHardDeep.write`. -/
           by_cases hEnd : root.Endable D Δ (Γ.killSet Alpha)
           · have hpres :=
               Value.endWrite_preserves_transport_var (hidden := false) hD
@@ -1875,7 +1902,7 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
                 · exact hall hp
                 · injection heq with hbinder hvalue
                   subst hvalue
-                  exact Or.inl (hpres.endable rfl)
+                  exact Value.EndableOrNoHardDeep.of_endable (hpres.endable rfl)
               · rw [Env.curFrame_bindings_update_of_none Ω π.pos out
                   (List.getElem?_eq_none (by omega))] at hp
                 exact hall hp
@@ -1918,9 +1945,8 @@ theorem EnvWrite.endWrite_preserves_transport_var {Δ : TyVarCtx}
                 · injection heq with hbinder hvalue
                   subst hvalue
                   subst b
-                  have hroot : root.NoHardPendingIn (Γ.killSet Alpha) :=
-                    (hall (List.mem_of_getElem? hgetC)).resolve_left hEnd
-                  exact Or.inr (hroot.write (hnewNoHard (hroot.read hreadValue)) hwriteValue)
+                  exact Value.EndableOrNoHardDeep.write (hall (List.mem_of_getElem? hgetC))
+                    hreadValue hwriteValue hanchor hnewDeep
               · rw [Env.curFrame_bindings_update_of_none Ω π.pos out
                   (List.getElem?_eq_none (by omega))] at hp
                 exact hall hp
@@ -1959,16 +1985,17 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
       ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside old →
       ForgettablePol D Δ (Γ.killSet Alpha) ε Α' inside new)
     (hnewEndable : old.Endable D Δ (Γ.killSet Alpha) → new.Endable D Δ (Γ.killSet Alpha))
-    (hnewNoHard :
-      old.NoHardPendingIn (Γ.killSet Alpha) →
-      new.NoHardPendingIn (Γ.killSet Alpha))
+    (hnewDeep :
+      old.HeadLive (Γ.killSet Alpha) →
+      old.EndableOrNoHardDeep D Δ (Γ.killSet Alpha) →
+      new.EndableOrNoHardDeep D Δ (Γ.killSet Alpha))
     (hnewFrozen : old.Frozen (Γ.killSet Alpha) → new.Frozen (Γ.killSet Alpha))
     (hnewSubtype : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
     {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv Ω)
     (hnewVal : new.AllValidLifetimes Γv) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' allowDead :=
   hwrite.endWrite_preserves_transport_var hD hbindingsWf hall hdrop hread
-    hnewWf hnewForget hnewEndable hnewNoHard (fun _ => hnewFrozen) hnewSubtype hval hnewVal
+    hnewWf hnewForget hnewEndable hnewDeep (fun _ => hnewFrozen) hnewSubtype hval hnewVal
 
 theorem EnvRead.frozen_of_var_path {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value}
     (hvars : ∀ {π name inner}, EnvRead Ω π (.var name inner) → inner.Frozen Γ)
@@ -2010,9 +2037,10 @@ theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
     (hnewEndable :
       old.Endable D Δ (Γ.killSet Alpha) →
       new.Endable D Δ (Γ.killSet Alpha))
-    (hnewNoHard :
-      old.NoHardPendingIn (Γ.killSet Alpha) →
-      new.NoHardPendingIn (Γ.killSet Alpha))
+    (hnewDeep :
+      old.HeadLive (Γ.killSet Alpha) →
+      old.EndableOrNoHardDeep D Δ (Γ.killSet Alpha) →
+      new.EndableOrNoHardDeep D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -2022,7 +2050,7 @@ theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
     (hnewVal : new.AllValidLifetimes Γv) :
     Env.EndWritePreserves D Δ Γ Alpha Ω' allowDead :=
   hwrite.endWrite_preserves_transport_side hD hbindingsWf hall hdrop hread
-    hnewWf (fun hε _ hf => hnewForget hε hf) hnewEndable hnewNoHard hnewFrozen hnewSubtype
+    hnewWf (fun hε _ hf => hnewForget hε hf) hnewEndable hnewDeep hnewFrozen hnewSubtype
     hval hnewVal
 
 /-- The `∅`-indexed special case of `EnvWrite.endWrite_preserves_transport`. -/
@@ -2041,9 +2069,10 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
     (hnewEndable :
       old.Endable D Δ (Γ.killSet Alpha) →
       new.Endable D Δ (Γ.killSet Alpha))
-    (hnewNoHard :
-      old.NoHardPendingIn (Γ.killSet Alpha) →
-      new.NoHardPendingIn (Γ.killSet Alpha))
+    (hnewDeep :
+      old.HeadLive (Γ.killSet Alpha) →
+      old.EndableOrNoHardDeep D Δ (Γ.killSet Alpha) →
+      new.EndableOrNoHardDeep D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -2063,7 +2092,7 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
     (fun {_} {Α'} {_} hε hf =>
       ForgettablePol.of_bcSubtype hε hD hnewWf.of_empty_alpha hnewVal
         (hnewSubtype.of_empty_alpha (Α := Α')) (hf.toBC (Env.wellFormed_read_at hbindingsWf hread)))
-    hnewEndable hnewNoHard hnewFrozen hnewSubtype hval hnewVal
+    hnewEndable hnewDeep hnewFrozen hnewSubtype hval hnewVal
 
 private theorem Read.virtualMutLoan_inner
     {α₀ α : Lifetime} {v : Value}

@@ -170,7 +170,8 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       hinv.wellFormed.bindingsWf
       hinv.endable
       hinv.anonDroppable
-      hborrow hdeadWf hdeadEnd (fun _ => trivial) hborrowFrozen hborrowBack
+      hborrow hdeadWf hdeadEnd
+      (fun _ _ => Value.EndableOrNoHardDeep.of_noHard trivial) hborrowFrozen hborrowBack
       hinv.allValid hdeadVal
   have hloan₁ : EnvRead Ω₁ π_l
       (.cyclicMutLoan vis ℓ Α_c α_l τ_f τs) :=
@@ -257,10 +258,8 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
     intro hfrozen
     simp only [Value.Frozen] at hfrozen
   have hfakeNoHard :
-      (Value.cyclicMutLoan vis ℓ Α_c α_l τ_f τs).NoHardPendingIn (Γ.killSet Alpha) →
       (if vis then Value.fakeMutLoan α_l restored else restored).NoHardPendingIn
         (Γ.killSet Alpha) := by
-    intro _
     cases vis with
     | true => exact hrestoredNoHard
     | false => exact hrestoredNoHard
@@ -272,7 +271,8 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
       (fun {mode} hm => by
         have hmt : mode = true := hm rfl
         subst hmt
-        exact hfakeWf) hloanForget hfakeEnd hfakeNoHard hloanFrozen hloanBack
+        exact hfakeWf) hloanForget hfakeEnd
+        (fun _ _ => Value.EndableOrNoHardDeep.of_noHard hfakeNoHard) hloanFrozen hloanBack
       hvalid₁ hnewVal
   exact ⟨hlocal₁.bindingsWf,
     ⟨hlocal₂.bindingsWf, hlocal₂.endable, hlocal₂.anonDroppable⟩,
@@ -557,8 +557,9 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
       | cyclicResBorrow hv | fnPtr hv => cases hv
     · intro he
       simpa only [Value.Endable] using he
-    · intro hn
-      exact ⟨hn.1, hn.2.1⟩
+    · intro hn _
+      simp only [Value.HeadLive] at hn
+      exact Value.EndableOrNoHardDeep.of_noHard hn
     · intro hf
       exact ⟨hf.1, hf.2.1, hf.2.2.2.1, hf.2.2.2.2⟩
     · cases vis with
@@ -604,8 +605,8 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     · intro α ha
       change α ∈ (Γ.killSet Alpha).frozen at ha
       exact (Finset.mem_filter.mp ha).1
-  · intro hn
-    exact ⟨hn, houtNoHard hn⟩
+  · intro hn _
+    exact Value.EndableOrNoHardDeep.of_noHard ⟨hn, houtNoHard hn⟩
   · intro hvar hf
     exact (hnoVar hvar).elim
   · exact .refl (by simp only [Value.toBC, hto])

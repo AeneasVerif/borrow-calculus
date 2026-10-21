@@ -129,7 +129,7 @@ private theorem Values.endHardShrBorrows_eq_map
           | cycle => rfl
           | field i | ifThenElse => rfl
 
-private theorem Read.endHardShrBorrows
+theorem Read.endHardShrBorrows
     {Γ : BC.LftCtx} {v r : Value}
     {Q : PathElems}
     (hread : Read v Q r) :
@@ -196,7 +196,7 @@ private theorem Read.endHardShrBorrows
       · exact hQ
       · exact ih
 
-private theorem Read.endHardShrBorrows_inv
+theorem Read.endHardShrBorrows_inv
     (Γ : BC.LftCtx) :
     ∀ {v r' : Value} {Q : PathElems},
       Read (v.endHardShrBorrows Γ) Q r' →
