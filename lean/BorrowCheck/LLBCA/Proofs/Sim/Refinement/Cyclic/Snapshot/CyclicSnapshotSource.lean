@@ -336,7 +336,7 @@ theorem Value.cyclicSnapshot_pairs
     refine ⟨Q, β, τ_p_0, τ_p, τ_c_0, τ_c, c.cyclicSnapshot bases true A, hcout, ?_⟩
     show HasTypeGhostPol D Δ Γ (.pm Γ) ∅ _ (bases ℓ)
     rw [htable]
-    exact hpayloadRepr.toBC_link (.refl _) (.refl _) subset_rfl
+    exact hpayloadRepr.toBC_link (.refl _) subset_rfl
       (c.cyclicSnapshot_ordinaryBases true hD hcw hpayloadBounds).2.2
   · intro P vis ℓ A β₀ β f ts current hr
     obtain ⟨old, hold, hsub⟩ := hrel.read_back hr
@@ -353,7 +353,7 @@ theorem Value.cyclicSnapshot_pairs
     have hcw := (hv.read_at hold).2.2.2.1
     have hbc := (hb.subread hold).subread_at (Read.cyclicResLoan rfl rfl (.base rfl rfl)) rfl
     have hdec := (c.cyclicSnapshot_repr true hD hcw hbc).toBC_link (Α := ∅)
-      (.refl _) (.refl _) subset_rfl
+      (.refl _) subset_rfl
       (c.cyclicSnapshot_ordinaryBases true hD hcw hbc).2.2
     exact ⟨Q, b, fb₀, fb, p, _, hborrow', .transRule hdec ht, hf⟩
 

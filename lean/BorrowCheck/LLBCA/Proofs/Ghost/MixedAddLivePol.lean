@@ -375,10 +375,12 @@ theorem Safe.addLive {Z : Finset BC.Lifetime} {Γ_b Γ_b' Γs Γt : LftCtx}
     rw [hkill.1]
     exact Finset.mem_union_left _ hr
   induction h with
-  | anchor hr hanc hk hpath => exact .anchor (hfrz _ hr) (ha _ hr hanc) (hlive _ hk) hpath
+  | anchor hr hanc hk hpath =>
+      exact .anchor (hfrz _ hr) (fun g hg => ha g _ hr (hanc g hg)) (hlive _ hk) hpath
   | dead hr hanc hk hpath hd =>
       rename_i r d
-      refine .dead (hfrz _ hr) (ha _ hr hanc) (hlive _ hk) hpath (.mem fun hm => ?_)
+      refine .dead (hfrz _ hr) (fun g hg => ha g _ hr (hanc g hg)) (hlive _ hk) hpath
+        (.mem fun hm => ?_)
       have hm' : d ∈ Γs.toLftCtx.live ∪ Z := hΓ.1 ▸ hm
       rcases Finset.mem_union.mp hm' with hm' | hm'
       · exact BC.LftDead.not_live hd hm'
@@ -453,28 +455,43 @@ theorem Polarity.AddLiveRel.rename (ρ : Equiv.Perm BC.Lifetime) {Z : Finset BC.
       obtain ⟨Γ_b', rfl, hb, -, ha⟩ := h
       exact ⟨.pos (LftCtx.substLifetimes ρ Γ_b'), ⟨_, rfl, hb.rename ρ hfix,
         fun z hz hl => hout z hz (BC.LftCtx.live_sub_lifetimes _ z hl),
-        fun r hr hra => Finset.mem_image.mpr ⟨r, ha r hr hra,
-          hfix r (by simp [Polarity.baseLifetimes, BC.LftCtx.lifetimes, hr])⟩⟩,
-        Γ_b', rfl, hback Γ_b', fun r _ hra => by
-          obtain ⟨a, ha', rfl⟩ := Finset.mem_image.mp hra
+        fun g r hr hra => Finset.mem_image.mpr ⟨(g, r), ha g r hr hra, by
+          have hg := Γ_b.frozenLive (Γ_b.anchorsFrozen _ hra).1
+          simp only [Prod.map, Prod.mk.injEq]
+          exact ⟨hfix g (by simp [Polarity.baseLifetimes, BC.LftCtx.lifetimes, hg]),
+            hfix r (by simp [Polarity.baseLifetimes, BC.LftCtx.lifetimes, hr])⟩⟩⟩,
+        Γ_b', rfl, hback Γ_b', fun g r _ hra => by
+          obtain ⟨⟨g₀, a₀⟩, ha', he⟩ := Finset.mem_image.mp hra
+          simp only [Prod.map, Prod.mk.injEq] at he
+          obtain ⟨rfl, rfl⟩ := he
           simpa using ha'⟩
   | pm Γ_b =>
       obtain ⟨Γ_b', rfl, hb, -, ha⟩ := h
       exact ⟨.pm (LftCtx.substLifetimes ρ Γ_b'), ⟨_, rfl, hb.rename ρ hfix,
         fun z hz hl => hout z hz (BC.LftCtx.live_sub_lifetimes _ z hl),
-        fun r hr hra => Finset.mem_image.mpr ⟨r, ha r hr hra,
-          hfix r (by simp [Polarity.baseLifetimes, BC.LftCtx.lifetimes, hr])⟩⟩,
-        Γ_b', rfl, hback Γ_b', fun r _ hra => by
-          obtain ⟨a, ha', rfl⟩ := Finset.mem_image.mp hra
+        fun g r hr hra => Finset.mem_image.mpr ⟨(g, r), ha g r hr hra, by
+          have hg := Γ_b.frozenLive (Γ_b.anchorsFrozen _ hra).1
+          simp only [Prod.map, Prod.mk.injEq]
+          exact ⟨hfix g (by simp [Polarity.baseLifetimes, BC.LftCtx.lifetimes, hg]),
+            hfix r (by simp [Polarity.baseLifetimes, BC.LftCtx.lifetimes, hr])⟩⟩⟩,
+        Γ_b', rfl, hback Γ_b', fun g r _ hra => by
+          obtain ⟨⟨g₀, a₀⟩, ha', he⟩ := Finset.mem_image.mp hra
+          simp only [Prod.map, Prod.mk.injEq] at he
+          obtain ⟨rfl, rfl⟩ := he
           simpa using ha'⟩
   | neg Γ_b =>
       obtain ⟨Γ_b', rfl, hb, -, ha⟩ := h
       exact ⟨.neg (LftCtx.substLifetimes ρ Γ_b'), ⟨_, rfl, hb.rename ρ hfix,
         fun z hz hl => hout z hz (BC.LftCtx.live_sub_lifetimes _ z hl),
-        fun r hr hra => Finset.mem_image.mpr ⟨r, ha r hr hra,
-          hfix r (by simp [Polarity.baseLifetimes, BC.LftCtx.lifetimes, hr])⟩⟩,
-        Γ_b', rfl, hback Γ_b', fun r _ hra => by
-          obtain ⟨a, ha', rfl⟩ := Finset.mem_image.mp hra
+        fun g r hr hra => Finset.mem_image.mpr ⟨(g, r), ha g r hr hra, by
+          have hg := Γ_b.frozenLive (Γ_b.anchorsFrozen _ hra).1
+          simp only [Prod.map, Prod.mk.injEq]
+          exact ⟨hfix g (by simp [Polarity.baseLifetimes, BC.LftCtx.lifetimes, hg]),
+            hfix r (by simp [Polarity.baseLifetimes, BC.LftCtx.lifetimes, hr])⟩⟩⟩,
+        Γ_b', rfl, hback Γ_b', fun g r _ hra => by
+          obtain ⟨⟨g₀, a₀⟩, ha', he⟩ := Finset.mem_image.mp hra
+          simp only [Prod.map, Prod.mk.injEq] at he
+          obtain ⟨rfl, rfl⟩ := he
           simpa using ha'⟩
 
 theorem Polarity.AddLiveRel.not_mem_base {Z : Finset BC.Lifetime} {ε ε' : Polarity}

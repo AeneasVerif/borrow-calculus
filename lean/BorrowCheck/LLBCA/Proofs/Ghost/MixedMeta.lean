@@ -1094,8 +1094,8 @@ theorem SubtypeMixed.retarget_alpha_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     exact .fnPtrPos hε he0 he1 hlen hfr hcl' hΓ' hcl hsat hk ho
   case fnPtrLink => intros; rename_i he0 he1 _ ih Α' hΑ; exact .fnPtrLink he0 he1 (ih Α' hΑ)
   case fnPtrNegKill =>
-    intros; rename_i he0 he1 hfn hpure hp _ hΑ
-    exact .fnPtrNegKill he0 he1 (hfn.retarget_alpha (hΑ.mono (BC.Ctx.Le.flat _ _))) hpure hp
+    intros; rename_i he0 he1 hG hfn hpure hp _ hΑ
+    exact .fnPtrNegKill he0 he1 hG (hfn.retarget_alpha (hΑ.mono (BC.Ctx.Le.flat _ _))) hpure hp
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn _ hΑ; exact .fnPtrNegLocal he0 he1 (hfn.retarget_alpha hΑ)
   case symbolicElim => intros; rename_i he0 he1 _ _; exact .symbolicElim he0 he1

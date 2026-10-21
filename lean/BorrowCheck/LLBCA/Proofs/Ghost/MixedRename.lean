@@ -37,20 +37,20 @@ def Polarity.RenameRel (σ : BC.Lifetime → BC.Lifetime) : Polarity → Polarit
   | .circ, ε' => ε' = .circ
   | .pos Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .pos Γ_b' ∧
       Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx ∧
-      ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors
+      ∀ g r, r ∈ Γ_b.frozen → (g, r) ∈ Γ_b.anchors → (σ g, σ r) ∈ Γ_b'.anchors
   | .pm Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .pm Γ_b' ∧
       Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx ∧
-      ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors
+      ∀ g r, r ∈ Γ_b.frozen → (g, r) ∈ Γ_b.anchors → (σ g, σ r) ∈ Γ_b'.anchors
   | .neg Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .neg Γ_b' ∧
       Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx ∧
-      ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors
+      ∀ g r, r ∈ Γ_b.frozen → (g, r) ∈ Γ_b.anchors → (σ g, σ r) ∈ Γ_b'.anchors
 
 theorem Polarity.RenameRel.refl_circ (σ : BC.Lifetime → BC.Lifetime) :
     Polarity.RenameRel σ .circ .circ := rfl
 
 theorem Polarity.RenameRel.neg (σ : BC.Lifetime → BC.Lifetime) {Γ_b Γ_b' : LftCtx}
     (h : Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx)
-    (ha : ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors) :
+    (ha : ∀ g r, r ∈ Γ_b.frozen → (g, r) ∈ Γ_b.anchors → (σ g, σ r) ∈ Γ_b'.anchors) :
     Polarity.RenameRel σ (.neg Γ_b) (.neg Γ_b') := ⟨Γ_b', rfl, h, ha⟩
 
 /-- An output lifetime is renamed with its type. -/
@@ -167,7 +167,7 @@ theorem Fresh.substLifetimesRGB (σ : BC.Lifetime → BC.Lifetime) [LftRenaming 
 theorem Protected.substLifetimes {D : BC.DeclCtx} (σ : BC.Lifetime → BC.Lifetime)
     [LftRenaming σ] {Γ_b Γ_b' Γ Γn : LftCtx} {G : Finset BC.Lifetime} {τ' : BC.Value}
     (hb : Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx)
-    (ha : ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors)
+    (ha : ∀ g r, r ∈ Γ_b.frozen → (g, r) ∈ Γ_b.anchors → (σ g, σ r) ∈ Γ_b'.anchors)
     (hΓ : Γn.toLftCtx = BC.LftCtx.substLifetimes σ Γ.toLftCtx)
     (h : Protected Γ_b G D Γ τ') :
     Protected Γ_b' (G.image σ) D Γn (τ'.substLifetimes σ) :=
@@ -392,7 +392,7 @@ theorem SharedSubtypeMixed.substLifetimes_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {
     subst hv₀ hv₁ hΓ₁
     obtain ⟨Γ_b', hεn', hb⟩ : ∃ Γ_b' : LftCtx, εn ∈ ({.pos Γ_b', .pm Γ_b'} : Set Polarity) ∧
         Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx ∧
-        ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors := by
+        ∀ g r, r ∈ Γ_b.frozen → (g, r) ∈ Γ_b.anchors → (σ g, σ r) ∈ Γ_b'.anchors := by
       have hεm' : ε = .pos Γ_b ∨ ε = .pm Γ_b := by simpa using hεm
       rcases hεm' with rfl | rfl
       · obtain ⟨Γ_b', rfl, hb⟩ := hεn
@@ -439,12 +439,13 @@ theorem SharedSubtypeMixed.substLifetimes_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {
       (by rw [he1, BC.Value.substLifetimes_fnPtr])
       (ih σ Γn (.neg Γ_b') hΓn (Polarity.RenameRel.neg σ hb.1 hb.2))
   case fnPtrNegKill =>
-    intros; rename_i Γ _ G _ _ _ _ _ _ _ _ _ he0 he1 hfn hpure hprot σ _ Γn εn hΓn hεn
+    intros; rename_i Γ _ G G₀ _ _ _ _ _ _ _ _ _ he0 he1 hG₀ hfn hpure hprot σ _ Γn εn hΓn hεn
     obtain ⟨Γ_b', rfl, hb⟩ := hεn
     have hK := (BC.subtypeBlock_substLifetimes (D := D) (Δ := Δ.toBC)).1 hfn (σ := σ)
-    rw [killSet_substLifetimes_of_eq σ hΓn G] at hK
+    rw [killSet_substLifetimes_of_eq σ hΓn G₀] at hK
     exact .fnPtrNegKill (by rw [he0, BC.Value.substLifetimes_fnPtr])
-      (by rw [he1, BC.Value.substLifetimes_fnPtr]) hK (hpure.substLifetimes σ)
+      (by rw [he1, BC.Value.substLifetimes_fnPtr]) (Finset.image_subset_image hG₀) hK
+      (hpure.substLifetimes σ)
       (hprot.substLifetimes σ hb.1 hb.2 hΓn)
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn σ _ Γn εn hΓn hεn
@@ -745,7 +746,7 @@ private theorem renameBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     subst hv₀ hv₁ hΓ₁
     obtain ⟨Γ_b', hεn', hb⟩ : ∃ Γ_b' : LftCtx, εn ∈ ({.pos Γ_b', .pm Γ_b'} : Set Polarity) ∧
         Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx ∧
-        ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors := by
+        ∀ g r, r ∈ Γ_b.frozen → (g, r) ∈ Γ_b.anchors → (σ g, σ r) ∈ Γ_b'.anchors := by
       have hεm' : ε = .pos Γ_b ∨ ε = .pm Γ_b := by simpa using hεm
       rcases hεm' with rfl | rfl
       · obtain ⟨Γ_b', rfl, hb⟩ := hεn
@@ -794,12 +795,13 @@ private theorem renameBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
       (by rw [he1, BC.Value.substLifetimes_fnPtr])
       (ih σ Γn (.neg Γ_b') hΓn (Polarity.RenameRel.neg σ hb.1 hb.2))
   case fnPtrNegKill =>
-    intros; rename_i G _ _ _ _ _ _ _ _ _ _ he0 he1 hfn hpure hprot σ _ Γn εn hΓn hεn
+    intros; rename_i G G₀ _ _ _ _ _ _ _ _ _ _ he0 he1 hG₀ hfn hpure hprot σ _ Γn εn hΓn hεn
     obtain ⟨Γ_b', rfl, hb⟩ := hεn
     have hK := (BC.subtypeBlock_substLifetimes (D := D) (Δ := Δ.toBC)).2.1 hfn (σ := σ)
-    rw [killSet_substLifetimes_of_eq σ hΓn G] at hK
+    rw [killSet_substLifetimes_of_eq σ hΓn G₀] at hK
     exact .fnPtrNegKill (by rw [he0, BC.Value.substLifetimes_fnPtr])
-      (by rw [he1, BC.Value.substLifetimes_fnPtr]) hK (hpure.substLifetimes σ)
+      (by rw [he1, BC.Value.substLifetimes_fnPtr]) (Finset.image_subset_image hG₀) hK
+      (hpure.substLifetimes σ)
       (hprot.substLifetimes σ hb.1 hb.2 hΓn)
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn σ _ Γn εn hΓn hεn

@@ -2656,7 +2656,8 @@ private theorem SharedSubtypeMixed.addLive_killRel_pm {Δ : TyVarCtx} {Γ Γ_b :
     BC.MixedEndAux.sharedMixed_endTransportPol hD (Polarity.endLft_fix Γ_b)
       (Polarity.endQ_fix Γ_b) (Polarity.endProt_fix hD Δ.toBC Γ_b) (ε := .pm Γ_b)
       (ε' := .pm Γ_b) ⟨rfl, rfl⟩ h hwa.toL hwb.toL hwa.closed hwb.closed
-      (SharedEndCtx.of_liveSubset hfresh.live).endCtx hfresh.ghostEndCtx
+      (SharedEndCtx.of_liveSubset hfresh.live).endCtx
+      (BC.MixedEndAux.EndLeaf.of_ctx (SharedEndCtx.of_liveSubset hfresh.live).endCtx subset_rfl)
       ⟨hfreshb.live, subset_refl _⟩ e₀ e₁
   exact SharedSubtypeMixed.addLive_lft_pm_prot hD hE rfl rfl
     (BC.LftCtx.fresh_not_mem_lifetimes hfresh.sourceFresh)
@@ -3234,8 +3235,10 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
             · exact ⟨hg, hx⟩
           · rintro ⟨hg, hx⟩
             exact ⟨hg, Or.inr hx⟩) (by
-          change Γ.anchors ∩ ((Γ.toLftCtx.addLive α).kill _).frozen =
-            Γ.anchors ∩ (Γ.toLftCtx.kill _).frozen
+          change Γ.anchors.filter (fun p => p.1 ∈ ((Γ.toLftCtx.addLive α).kill _).frozen ∧
+              p.2 ∈ ((Γ.toLftCtx.addLive α).kill _).frozen) =
+            Γ.anchors.filter (fun p => p.1 ∈ (Γ.toLftCtx.kill _).frozen ∧
+              p.2 ∈ (Γ.toLftCtx.kill _).frozen)
           rw [hbc]
           rfl)
       rw [← heq] at hinner

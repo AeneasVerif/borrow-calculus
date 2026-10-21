@@ -59,7 +59,7 @@ theorem EndSafeRel.path {Ξf : BC.LftCtx} {Γs Γt : LftCtx} {Ks Kt : Finset BC.
     an anchor persists or is broken by the ending, which yields `Safe-Dead`. -/
 theorem Safe.endLifetimes {Γ_b Γs Γt : LftCtx} {G G' : Finset BC.Lifetime} {Ξf : BC.LftCtx}
     {Ks Kt : Finset BC.LftConstraint} {Bs Bt : List BC.Lifetime} {o : BC.Lifetime}
-    (h : Safe Γ_b G Γs Ks Bs o) (hr : EndSafeRel Ξf Γs Γt Ks Kt Bs Bt)
+    (h : Safe Γ_b G Γs Ks Bs o) (hr : EndSafeRel Ξf Γs Γt Ks Kt Bs Bt) (hGG : G' ⊆ G)
     (hA : ∀ r ∈ Γ_b.frozen, LftLive (Γ_b.toLftCtx.killSet G) r →
       ¬ LftDead Ξf (some r) ∧ LftLive (Γ_b.toLftCtx.killSet G') r)
     (ho : ¬ LftDead Ξf (some o)) (hrd : o ∈ BC.LftConstraint.lifetimes Kt ∨ LftLive Γt.toLftCtx o) :
@@ -68,13 +68,13 @@ theorem Safe.endLifetimes {Γ_b Γs Γt : LftCtx} {G G' : Finset BC.Lifetime} {�
   | anchor hfr hanc hk hpath =>
       obtain ⟨hr₀, hk'⟩ := hA _ hfr hk
       rcases hr.path hpath hr₀ with ⟨_, hp⟩ | ⟨u, hp, hu⟩
-      · exact .anchor hfr hanc hk' hp
-      · exact .dead hfr hanc hk' hp hu
+      · exact .anchor hfr (fun g hg => hanc g (hGG hg)) hk' hp
+      · exact .dead hfr (fun g hg => hanc g (hGG hg)) hk' hp hu
   | dead hfr hanc hk hpath hd =>
       obtain ⟨hr₀, hk'⟩ := hA _ hfr hk
       rcases hr.path hpath hr₀ with ⟨hdn, hp⟩ | ⟨u, hp, hu⟩
-      · exact .dead hfr hanc hk' hp (hr.dead _ hd hdn)
-      · exact .dead hfr hanc hk' hp hu
+      · exact .dead hfr (fun g hg => hanc g (hGG hg)) hk' hp (hr.dead _ hd hdn)
+      · exact .dead hfr (fun g hg => hanc g (hGG hg)) hk' hp hu
   | bound hoB _ ih =>
       refine .bound (hr.binder _ hoB hrd) (fun γ hγ => ?_)
       obtain ⟨hγs, hγd⟩ := hr.up _ hoB _ hγ
@@ -833,7 +833,7 @@ theorem PosOccurrence.endLifetimes_back {D : BC.DeclCtx} (hD : D.WellFormed) {Γ
 theorem Protected.endLifetimes {D : BC.DeclCtx} (hD : D.WellFormed) {Γ_b Γ Γ' : LftCtx}
     {G G' : Finset BC.Lifetime} {Ξ : BC.LftCtx} {τ τ' : BC.Value}
     (hctx : BC.EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ) (hτ : τ.ClosedIn []) (hend : τ.EndLifetimes D Ξ τ')
-    (hA : ∀ r ∈ Γ_b.frozen, LftLive (Γ_b.toLftCtx.killSet G) r →
+    (hGG : G' ⊆ G) (hA : ∀ r ∈ Γ_b.frozen, LftLive (Γ_b.toLftCtx.killSet G) r →
       r ∈ Ξ.live ∧ LftLive (Γ_b.toLftCtx.killSet G') r)
     (h : Protected Γ_b G D Γ τ) : Protected Γ_b G' D Γ' τ' := by
   rintro Γt Kt Bt o ⟨hocc, hlive⟩
@@ -845,7 +845,7 @@ theorem Protected.endLifetimes {D : BC.DeclCtx} (hD : D.WellFormed) {Γ_b Γ Γ'
   have hlive_s : LftLive Γs.toLftCtx (π o) := by
     by_contra hn
     exact (hrel.dead _ (LftDead.some_iff.mpr hn) hod).not_live hlive_n
-  have hs := Safe.endLifetimes (h _ _ _ _ ⟨hsrc, hlive_s⟩) hrel
+  have hs := Safe.endLifetimes (h _ _ _ _ ⟨hsrc, hlive_s⟩) hrel hGG
     (fun r hr hk => ⟨fun hd => (LftDead.some_iff.mp hd) (hΞf (hA r hr hk).1), (hA r hr hk).2⟩) hod
     (.inr hlive_n)
   have hb : Γ_b.toLftCtx = Γ_b.toLftCtx.substLifetimes π.symm :=
@@ -853,8 +853,10 @@ theorem Protected.endLifetimes {D : BC.DeclCtx} (hD : D.WellFormed) {Γ_b Γ Γ'
       (Equiv.symm_apply_eq π).mpr (hfixb x hx).symm).symm
   have hΓt : Γt.toLftCtx = Γtn.toLftCtx.substLifetimes π.symm := by
     rw [hΓtn, BC.LftCtx.substLifetimes_symm]
-  have hr := hs.rename π.symm Γ_b Γt hb (fun r hr ha => by
-    rwa [(Equiv.symm_apply_eq π).mpr (hfixb r (by unfold BC.LftCtx.lifetimes; simp [hr])).symm]) hΓt
+  have hr := hs.rename π.symm Γ_b Γt hb (fun g _ r hr ha => by
+    have hg := Γ_b.frozenLive (Γ_b.anchorsFrozen _ ha).1
+    rwa [(Equiv.symm_apply_eq π).mpr (hfixb r (by unfold BC.LftCtx.lifetimes; simp [hr])).symm,
+      (Equiv.symm_apply_eq π).mpr (hfixb g (by unfold BC.LftCtx.lifetimes; simp [hg])).symm]) hΓt
   have hG : G'.image π.symm = G' := by
     rw [Finset.image_congr (g := id) (fun x hx =>
       (Equiv.symm_apply_eq π).mpr (hfixG x hx).symm), Finset.image_id]
@@ -901,12 +903,13 @@ theorem Polarity.endQ_fix (Γ₀ : LftCtx) :
 
 theorem Polarity.endProt_fix {D : BC.DeclCtx} (hD : D.WellFormed) (Δ : BC.TyVarCtx) (Γ₀ : LftCtx) :
     Polarity.EndProt D Δ (Polarity.EndRelFix Γ₀) (Polarity.EndQFix Γ₀) := by
-  rintro Γ_b Γ_b' G G' Γ Γ' Ξ τ τ' ⟨h₁, h₂⟩ hctx _ ⟨hΞ, hG⟩ _ hc hend hprot
+  rintro Γ_b Γ_b' G G' G₀ Γ Γ' Ξ τ τ' ⟨h₁, h₂⟩ hctx _ ⟨hΞ, -⟩ - _ hc hend hprot
   rw [h₁] at hprot
   rw [h₂]
-  refine Protected.endLifetimes hD hctx hc hend (fun r hr hk => ⟨hΞ (Γ₀.frozenLive hr), ?_⟩) hprot
+  refine Protected.endLifetimes hD hctx hc hend Finset.inter_subset_left
+    (fun r hr hk => ⟨hΞ (Γ₀.frozenLive hr), ?_⟩) hprot
   simp only [LftLive, BC.LftCtx.killSet, Finset.mem_filter] at hk ⊢
-  exact ⟨hk.1, fun ⟨α, hα, hle⟩ => hk.2 ⟨α, hG hα, hle⟩⟩
+  exact ⟨hk.1, fun ⟨α, hα, hle⟩ => hk.2 ⟨α, (Finset.mem_inter.mp hα).1, hle⟩⟩
 
 end BorrowCheck.LLBCA
 
@@ -923,7 +926,7 @@ theorem subMixed_endPm {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx}
     (hw₀ : v.WellFormedL D Δ.toBC) (hw₁ : w.WellFormedL D Δ.toBC)
     (hc₀ : v.ClosedIn []) (hc₁ : w.ClosedIn [])
     (hctx : EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
-    (hleaf : EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
+    (hleaf : EndLeaf Γ.toLftCtx Γ'.toLftCtx Ξ G G')
     (hΞ : Γ₀.live ⊆ Ξ.live) (hG : G' ⊆ G)
     (e₀ : v.EndLifetimes D Ξ σ₀) (e₁ : w.EndLifetimes D Ξ σ₁) :
     LLBCA.SubtypeMixed D Δ Γ' G' (.pm Γ₀) (Α.image (LftCtx.endLft Ξ)) σ₀ σ₁ :=
@@ -939,7 +942,7 @@ theorem forgetMixed_endPm {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarCtx
     (h : LLBCA.ForgettableMixed D Δ Γ G (.pm Γ₀) Α inside v)
     (hw : v.WellFormedL D Δ.toBC) (hc : v.ClosedIn [])
     (hctx : EndCtx Γ.toLftCtx Γ'.toLftCtx Ξ)
-    (hleaf : EndCtx (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') Ξ)
+    (hleaf : EndLeaf Γ.toLftCtx Γ'.toLftCtx Ξ G G')
     (hΞ : Γ₀.live ⊆ Ξ.live) (hG : G' ⊆ G)
     (e : v.EndLifetimes D Ξ σ) :
     LLBCA.ForgettableMixed D Δ Γ' G' (.pm Γ₀) (Α.image (LftCtx.endLft Ξ)) inside σ :=

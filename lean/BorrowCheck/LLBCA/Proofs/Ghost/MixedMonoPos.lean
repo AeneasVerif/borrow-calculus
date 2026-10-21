@@ -130,8 +130,10 @@ theorem fnPosHandlers {D : BC.DeclCtx} {Δ : TyVarCtx} : FnPosHandlers D Δ := b
       exact SharedSubtypeMixed.of_bc_le_pol (fun _ h => nomatch h) h (BC.Ctx.Le.refl _)
     · have h := (ihret _ (G.image ρ.symm) (LftCtx.substLifetimes ρ.symm Γ_b)
       hext).substLifetimes_pol ρ hΓnew ⟨Γ_b, rfl, (BC.LftCtx.substLifetimes_symm' ρ _).symm,
-        fun r _ ha => by
-          obtain ⟨a, ha', rfl⟩ := Finset.mem_image.mp ha
+        fun g r _ ha => by
+          obtain ⟨⟨g₀, a₀⟩, ha', he⟩ := Finset.mem_image.mp ha
+          simp only [Prod.map, Prod.mk.injEq] at he
+          obtain ⟨rfl, rfl⟩ := he
           simpa using ha'⟩
       rw [hG, hτ, hτ'] at h
       exact h
@@ -151,8 +153,10 @@ theorem fnPosHandlers {D : BC.DeclCtx} {Δ : TyVarCtx} : FnPosHandlers D Δ := b
       exact SubtypeMixed.of_bc_le_pol (fun _ h => nomatch h) h (BC.Ctx.Le.refl _)
     · have h := (ihret _ (G.image ρ.symm) (LftCtx.substLifetimes ρ.symm Γ_b)
       hext).substLifetimes_pol ρ hΓnew ⟨Γ_b, rfl, (BC.LftCtx.substLifetimes_symm' ρ _).symm,
-        fun r _ ha => by
-          obtain ⟨a, ha', rfl⟩ := Finset.mem_image.mp ha
+        fun g r _ ha => by
+          obtain ⟨⟨g₀, a₀⟩, ha', he⟩ := Finset.mem_image.mp ha
+          simp only [Prod.map, Prod.mk.injEq] at he
+          obtain ⟨rfl, rfl⟩ := he
           simpa using ha'⟩
       rw [hG, hτ, hτ', Finset.image_empty] at h
       exact h

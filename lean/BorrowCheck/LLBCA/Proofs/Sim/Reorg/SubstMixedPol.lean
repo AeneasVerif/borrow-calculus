@@ -85,13 +85,13 @@ def Polarity.SubstRel (σ : BC.Lifetime → BC.Lifetime) : Polarity → Polarity
   | .circ, ε' => ε' = .circ
   | .pos Γ_b, ε' => ∃ (Γ_b' : LLBCA.LftCtx) (hb : LftSubstCompat σ Γ_b.toLftCtx), ε' = .pos Γ_b' ∧
       Γ_b'.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ_b.toLftCtx (hc := hb) ∧
-      ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors
+      ∀ g r, r ∈ Γ_b.frozen → (g, r) ∈ Γ_b.anchors → (σ g, σ r) ∈ Γ_b'.anchors
   | .pm Γ_b, ε' => ∃ (Γ_b' : LLBCA.LftCtx) (hb : LftSubstCompat σ Γ_b.toLftCtx), ε' = .pm Γ_b' ∧
       Γ_b'.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ_b.toLftCtx (hc := hb) ∧
-      ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors
+      ∀ g r, r ∈ Γ_b.frozen → (g, r) ∈ Γ_b.anchors → (σ g, σ r) ∈ Γ_b'.anchors
   | .neg Γ_b, ε' => ∃ (Γ_b' : LLBCA.LftCtx) (hb : LftSubstCompat σ Γ_b.toLftCtx), ε' = .neg Γ_b' ∧
       Γ_b'.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ_b.toLftCtx (hc := hb) ∧
-      ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors
+      ∀ g r, r ∈ Γ_b.frozen → (g, r) ∈ Γ_b.anchors → (σ g, σ r) ∈ Γ_b'.anchors
 
 theorem BC.LftCtx.mem_lifetimes_substLifetimes {σ : BC.Lifetime → BC.Lifetime} {Γ : BC.LftCtx}
     {x : BC.Lifetime} (hx : x ∈ (Γ.substLifetimes σ).lifetimes) : x ∈ Γ.lifetimes.image σ := by

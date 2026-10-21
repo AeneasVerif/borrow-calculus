@@ -351,7 +351,8 @@ attribute [docRule "IfThenElse"] PosOccurrence.ifThenElse
 /-- `safe_{Γ_b,G}(Γ, K, B, o)` (`doc/Proofs/llbca.typ`, *Protected output lifetimes*,
     `fig-llbca-safe`), read in the opened context `Γ`: the occurrence `o` is anchored below,
     through a path of stored constraints of `K`, by a lifetime `r` frozen in `Γ_b`, an anchor of
-    `Γ_b` (RC-11) and live in `kill(Γ_b, G)` (`Safe-Anchor`), or such an `r` has a path of `K` to a lifetime dead in `Γ`
+    `Γ_b` for every ghost of `G` (RC-11, RC-22: `(g, r) ∈ anchors(Γ_b)`) and live in
+    `kill(Γ_b, G)` (`Safe-Anchor`), or such an `r` has a path of `K` to a lifetime dead in `Γ`
     (`Safe-Dead`, RC-7: the function pointer can then not be called), or `o` is one of the
     binders `B` whose upper bounds in `K` are all safe (`Safe-Bound`). -/
 @[rules "Safe output occurrences", "Safe",
@@ -362,7 +363,7 @@ inductive Safe : LftCtx → Finset BC.Lifetime → LftCtx → Finset BC.LftConst
   | anchor : ∀ {Γ_b : LftCtx} {G : Finset BC.Lifetime} {Γ : LftCtx}
       {K : Finset BC.LftConstraint} {B : List BC.Lifetime} {o r : BC.Lifetime},
       r ∈ Γ_b.frozen →
-      r ∈ Γ_b.anchors →
+      (∀ g ∈ G, (g, r) ∈ Γ_b.anchors) →
       BC.LftLive (Γ_b.toLftCtx.killSet G) r →
       LftPath K r o →
       Safe Γ_b G Γ K B o
@@ -370,7 +371,7 @@ inductive Safe : LftCtx → Finset BC.Lifetime → LftCtx → Finset BC.LftConst
   | dead : ∀ {Γ_b : LftCtx} {G : Finset BC.Lifetime} {Γ : LftCtx}
       {K : Finset BC.LftConstraint} {B : List BC.Lifetime} {o r d : BC.Lifetime},
       r ∈ Γ_b.frozen →
-      r ∈ Γ_b.anchors →
+      (∀ g ∈ G, (g, r) ∈ Γ_b.anchors) →
       BC.LftLive (Γ_b.toLftCtx.killSet G) r →
       LftPath K r d →
       BC.LftDead Γ.toLftCtx (some d) →

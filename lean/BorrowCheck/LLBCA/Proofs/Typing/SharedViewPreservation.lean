@@ -333,7 +333,8 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
     (hwf : v.WellFormed D Δ Γwf Αw true)
     (hshared : SharedSubtypeVTP Γ_b D Δ Γ' v τ)
     (hsub : Subtype D Δ Γ Α Λ v v') (hAw : AnchorT Γ Γwf := by anchorT_tac)
-    (hAb : AnchorT Γwf Γ_b := by anchorT_tac) :
+    (hAb : AnchorT Γwf Γ_b := by anchorT_tac)
+    (hdWf : GhostsDropDead Γ'.toLftCtx Γwf.ghosts Γ'.ghosts := by dropDead_tac) :
     SharedSubtypeVTP Γ_b D Δ Γ' v' τ := by
   have key : ∀ {Γ_b Γ Γwf : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value},
       Subtype D Δ Γ Α Λ v v' →
@@ -347,7 +348,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
         TransSub Γ.toLftCtx Γwf.toLftCtx Γ.ghosts Γwf.ghosts ∧ Γ.ghosts ⊆ Γwf.ghosts) →
       AnchorT Γ Γwf →
       BC.Ctx.Le Γwf Γ' →
-      BC.Ctx.Le Γwf.killGhosts Γ'.killGhosts → Γ'.ghosts ⊆ Γwf.ghosts →
+      BC.Ctx.Le Γwf.killGhosts Γ'.killGhosts → GhostsShrink Γwf Γ' →
       ∀ Αw : BC.LftSet, (∀ β ∈ Α, BC.LftDead Γwf β ∨ ∃ γ ∈ Αw, BC.LftLe Γwf β γ) →
       v.WellFormed D Δ Γwf Αw true →
       SharedSubtypeVTP Γ_b D Δ Γ' v τ →
@@ -369,7 +370,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
         TransSub Γ.toLftCtx Γwf.toLftCtx Γ.ghosts Γwf.ghosts ∧ Γ.ghosts ⊆ Γwf.ghosts) →
           AnchorT Γ Γwf →
           BC.Ctx.Le Γwf Γ' →
-          BC.Ctx.Le Γwf.killGhosts Γ'.killGhosts → Γ'.ghosts ⊆ Γwf.ghosts →
+          BC.Ctx.Le Γwf.killGhosts Γ'.killGhosts → GhostsShrink Γwf Γ' →
           ∀ Αw : BC.LftSet, (∀ β ∈ Α, BC.LftDead Γwf β ∨ ∃ γ ∈ Αw, BC.LftLe Γwf β γ) →
           v.WellFormed D Δ Γwf Αw true →
           SharedSubtypeVTP Γ_b D Δ Γ' v τ → SharedSubtypeVTP Γ_b D Δ Γ' v' τ)
@@ -420,7 +421,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -495,7 +496,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -563,7 +564,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -633,7 +634,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -710,7 +711,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ' hinner =>
           refine .shrLoanRight hτ' ?_
@@ -785,7 +786,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -860,7 +861,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -930,7 +931,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -1003,7 +1004,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -1082,7 +1083,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -1169,7 +1170,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -1243,7 +1244,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -1327,7 +1328,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -1389,7 +1390,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
               omega)
               (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
               Αw hret hwf
               (hinner.kill hD _)))
       | fakeMutLoanSkip hsource hinner =>
@@ -1408,7 +1409,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -1496,8 +1497,8 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
                 (.mutLoanRight rfl
                   (SharedSubtypeVTP.mono_base hD (BC.Ctx.Le.trans hWfΓ'
                    (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-                   ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf) ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
-                   hWfb hgWfb hO1b hghb hexact))
+                   (hGWf.kill _).1 (hGWf.kill _).1
+                   hWfb hgWfb hO1b hghb hexact (hd := (hGWf.kill _).2)))
                 hview)
           exact hsharedMid
       | virtualMutLoanSkip hsource hinner =>
@@ -1528,7 +1529,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -1589,7 +1590,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
               omega)
               (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
               Αw hret hwf
               (hinner.kill hD _))
       | fakeMutLoanSkip hsource hinner =>
@@ -1608,7 +1609,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -1731,7 +1732,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -1819,7 +1820,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -1890,7 +1891,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -1971,7 +1972,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -2050,7 +2051,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -2129,7 +2130,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -2272,7 +2273,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
             omega)
             (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self Γ' _)) hΓw hAw
             (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _)) (hgWf.trans (LftCtx.killGhosts_le_kill Γ' _))
-            ((LftCtx.ghosts_kill_sub Γ' _).trans hGWf)
+            (hGWf.kill _)
             Αw hret hwf hinner
       | shrLoanRight hτ hinner =>
           refine .shrLoanRight hτ ?_
@@ -2339,7 +2340,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
               exact ihFuel _ _ (by rw [hτ] at hsize; simp at hsize; omega)
                 (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self _ _)) hΓw hAw
                 (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self _ _)) (hgWf.trans (LftCtx.killGhosts_le_kill _ _))
-                ((LftCtx.ghosts_kill_sub _ _).trans hGWf) Αw hret hwf hinner
+                (hGWf.kill _) Αw hret hwf hinner
           | shrLoanRight hτ hinner =>
               exact .shrLoanRight hτ
                 (ihFuel _ _ (by rw [hτ] at hsize; simp at hsize; omega) hΓΓ' hΓw hAw hWfΓ' hgWf hGWf Αw hret hwf hinner)
@@ -2383,7 +2384,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
               exact ihFuel _ _ (by rw [hτ] at hsize; simp at hsize; omega)
                 (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self _ _)) hΓw hAw
                 (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self _ _)) (hgWf.trans (LftCtx.killGhosts_le_kill _ _))
-                ((LftCtx.ghosts_kill_sub _ _).trans hGWf) Αw hret hwf hinner
+                (hGWf.kill _) Αw hret hwf hinner
           | shrLoanRight hτ hinner =>
               exact .shrLoanRight hτ
                 (ihFuel _ _ (by rw [hτ] at hsize; simp at hsize; omega) hΓΓ' hΓw hAw hWfΓ' hgWf hGWf Αw hret hwf hinner)
@@ -2427,7 +2428,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
               exact ihFuel _ _ (by rw [hτ] at hsize; simp at hsize; omega)
                 (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self _ _)) hΓw hAw
                 (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self _ _)) (hgWf.trans (LftCtx.killGhosts_le_kill _ _))
-                ((LftCtx.ghosts_kill_sub _ _).trans hGWf) Αw hret hwf hinner
+                (hGWf.kill _) Αw hret hwf hinner
           | shrLoanRight hτ hinner =>
               exact .shrLoanRight hτ
                 (ihFuel _ _ (by rw [hτ] at hsize; simp at hsize; omega) hΓΓ' hΓw hAw hWfΓ' hgWf hGWf Αw hret hwf hinner)
@@ -2471,7 +2472,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
               exact ihFuel _ _ (by rw [hτ] at hsize; simp at hsize; omega)
                 (BC.Ctx.Le.trans hΓΓ' (BC.Ctx.Le.kill_self _ _)) hΓw hAw
                 (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self _ _)) (hgWf.trans (LftCtx.killGhosts_le_kill _ _))
-                ((LftCtx.ghosts_kill_sub _ _).trans hGWf) Αw hret hwf hinner
+                (hGWf.kill _) Αw hret hwf hinner
           | shrLoanRight hτ hinner =>
               exact .shrLoanRight hτ
                 (ihFuel _ _ (by rw [hτ] at hsize; simp at hsize; omega) hΓΓ' hΓw hAw hWfΓ' hgWf hGWf Αw hret hwf hinner)
@@ -2539,7 +2540,7 @@ private theorem SharedSubtypeVTP.subtype_structural {Δ : TyVarCtx} {Γ_b Γ Γ'
     case bot => intros; trivial
     case adt => intros; trivial
     case ifThenElse => intros; trivial
-  exact key hsub hWfb hgWfb hO1b hghb hAb (sizeOf τ + 1) Γ' τ (by omega) hΓΓ' ⟨hΓwf, hgΓwf, hO1w, hghw⟩ hAw hWfΓ' hgWf hGWf Αw hret
+  exact key hsub hWfb hgWfb hO1b hghb hAb (sizeOf τ + 1) Γ' τ (by omega) hΓΓ' ⟨hΓwf, hgΓwf, hO1w, hghw⟩ hAw hWfΓ' hgWf ⟨hGWf, hdWf⟩ Αw hret
     hwf hshared
 
 /-- Shared views are preserved by a subtyping step of a well-formed value. -/
@@ -2571,7 +2572,8 @@ theorem SharedSubtypeVT.subtype_of_le {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx}
     (hwf : v.WellFormed D Δ Γwf Α allowDead)
     (hshared : SharedSubtypeVT D Δ Γ' v τ)
     (hsub : Subtype D Δ Γ Α Λ v v') (hAw : AnchorT Γ Γwf := by anchorT_tac)
-    (hAb : AnchorT Γwf Γ' := by anchorT_tac) :
+    (hAb : AnchorT Γwf Γ' := by anchorT_tac)
+    (hdWf : GhostsDropDead Γ'.toLftCtx Γwf.ghosts Γ'.ghosts := by dropDead_tac) :
     SharedSubtypeVT D Δ Γ' v' τ :=
   SharedSubtypeVTP.subtype_structural hD
     hΓΓ' hΓwf hgΓwf hO1w hghw hWfΓ' hgWf hGWf hWfΓ' hgWf hO1b hghb (fun β hβ => Or.inr ⟨β, hβ, BC.LftLe.refl rfl⟩)
@@ -2594,7 +2596,8 @@ theorem SharedSubtypeVTP.subtype_of_le {Δ : TyVarCtx} {Γ_b Γ Γ' Γwf : LftCt
     (hwf : v.WellFormed D Δ Γwf Α allowDead)
     (hshared : SharedSubtypeVTP Γ_b D Δ Γ' v τ)
     (hsub : Subtype D Δ Γ Α Λ v v') (hAw : AnchorT Γ Γwf := by anchorT_tac)
-    (hAb : AnchorT Γwf Γ_b := by anchorT_tac) :
+    (hAb : AnchorT Γwf Γ_b := by anchorT_tac)
+    (hdWf : GhostsDropDead Γ'.toLftCtx Γwf.ghosts Γ'.ghosts := by dropDead_tac) :
     SharedSubtypeVTP Γ_b D Δ Γ' v' τ :=
   SharedSubtypeVTP.subtype_structural hD
     hΓΓ' hΓwf hgΓwf hO1w hghw hWfΓ' hgWf hGWf hWfb hgWfb hO1b hghb (fun β hβ => Or.inr ⟨β, hβ, BC.LftLe.refl rfl⟩)
@@ -2617,7 +2620,8 @@ theorem SharedSubtypeVT.subtype_of_le_retarget {Δ : TyVarCtx} {Γ Γ' Γwf : Lf
     (hwf : v.WellFormed D Δ Γwf Αw allowDead)
     (hshared : SharedSubtypeVT D Δ Γ' v τ)
     (hsub : Subtype D Δ Γ Α Λ v v') (hAw : AnchorT Γ Γwf := by anchorT_tac)
-    (hAb : AnchorT Γwf Γ' := by anchorT_tac) :
+    (hAb : AnchorT Γwf Γ' := by anchorT_tac)
+    (hdWf : GhostsDropDead Γ'.toLftCtx Γwf.ghosts Γ'.ghosts := by dropDead_tac) :
     SharedSubtypeVT D Δ Γ' v' τ :=
   SharedSubtypeVTP.subtype_structural hD
     hΓΓ' hΓwf hgΓwf hO1w hghw hWfΓ' hgWf hGWf hWfΓ' hgWf hO1b hghb hret hwf.to_allowDead hshared hsub hAw hAb
@@ -2640,7 +2644,8 @@ theorem SharedSubtypeVTP.subtype_of_le_retarget {Δ : TyVarCtx} {Γ_b Γ Γ' Γw
     (hwf : v.WellFormed D Δ Γwf Αw allowDead)
     (hshared : SharedSubtypeVTP Γ_b D Δ Γ' v τ)
     (hsub : Subtype D Δ Γ Α Λ v v') (hAw : AnchorT Γ Γwf := by anchorT_tac)
-    (hAb : AnchorT Γwf Γ_b := by anchorT_tac) :
+    (hAb : AnchorT Γwf Γ_b := by anchorT_tac)
+    (hdWf : GhostsDropDead Γ'.toLftCtx Γwf.ghosts Γ'.ghosts := by dropDead_tac) :
     SharedSubtypeVTP Γ_b D Δ Γ' v' τ :=
   SharedSubtypeVTP.subtype_structural hD
     hΓΓ' hΓwf hgΓwf hO1w hghw hWfΓ' hgWf hGWf hWfb hgWfb hO1b hghb hret hwf.to_allowDead hshared hsub hAw hAb

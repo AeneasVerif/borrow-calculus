@@ -23,9 +23,10 @@ theorem killSet_emptyL (Γ : LLBCA.LftCtx) : Γ.killSet ∅ = Γ :=
     change Γ.ghosts ∩ (Γ.toLftCtx.killSet ∅).live = Γ.ghosts
     rw [killSet_empty]
     exact Finset.inter_eq_left.mpr Γ.ghostsLive) (by
-    change Γ.anchors ∩ (Γ.toLftCtx.killSet ∅).frozen = Γ.anchors
+    change Γ.anchors.filter (fun p => p.1 ∈ (Γ.toLftCtx.killSet ∅).frozen ∧
+      p.2 ∈ (Γ.toLftCtx.killSet ∅).frozen) = Γ.anchors
     rw [killSet_empty]
-    exact Finset.inter_eq_left.mpr Γ.anchorsFrozen)
+    exact Finset.filter_true_of_mem fun p hp => Γ.anchorsFrozen p hp)
 
 theorem endable_empty (Γ : BC.LftCtx) : BC.EndableLifetimeCtx Γ ∅ := by
   rw [BC.EndableLifetimeCtx, killSet_empty]

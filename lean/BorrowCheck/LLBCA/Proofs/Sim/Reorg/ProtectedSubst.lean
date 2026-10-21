@@ -520,7 +520,7 @@ theorem Safe.pushSubst {Γ_b : LftCtx} {G : Finset BC.Lifetime} {Γ : LftCtx}
     {Bn : List BC.Lifetime} [hb : LftSubstCompat σ Γ_b.toLftCtx]
     [hc : LftSubstCompat σ' Γ.toLftCtx]
     (hbn : Γ_bn.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ_b.toLftCtx)
-    (hanc : ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_bn.anchors)
+    (hanc : ∀ g r, r ∈ Γ_b.frozen → (g, r) ∈ Γ_b.anchors → (σ g, σ r) ∈ Γ_bn.anchors)
     (hΓn : Γn.toLftCtx = BC.LftCtx.substLifetimesTight σ' Γ.toLftCtx)
     (hag : ∀ x ∈ Γ_b.lifetimes, σ' x = σ x) (hinv : PullInv σ' Γ K B ∅ Bn) :
     o ∈ BC.LftConstraint.lifetimes K ∪ Γ.live →
@@ -536,14 +536,18 @@ theorem Safe.pushSubst {Γ_b : LftCtx} {G : Finset BC.Lifetime} {Γ : LftCtx}
     exact BC.LftLive.substLifetimesTight (hb.killSet G) hr
   have hagr : ∀ r ∈ Γ_b.frozen, σ' r = σ r := fun r hr => hag r (by
     simp [BC.LftCtx.lifetimes, hr])
+  have hancG : ∀ r ∈ Γ_b.frozen, (∀ g ∈ G, (g, r) ∈ Γ_b.anchors) →
+      ∀ g ∈ G.image σ, (g, σ r) ∈ Γ_bn.anchors := fun r hr ha g hg => by
+    obtain ⟨g₀, hg₀, rfl⟩ := Finset.mem_image.mp hg
+    exact hanc g₀ r hr (ha g₀ hg₀)
   induction h with
   | @anchor _ r hr ha hkr hpath =>
       intro _
-      exact .anchor (r := σ r) (hfrz r hr) (hanc r hr ha) (hkill r hkr)
+      exact .anchor (r := σ r) (hfrz r hr) (hancG r hr ha) (hkill r hkr)
         (hagr r hr ▸ hpath.substLifetimes σ')
   | @dead _ r d hr ha hkr hpath hdead =>
       intro _
-      refine .dead (r := σ r) (d := σ' d) (hfrz r hr) (hanc r hr ha) (hkill r hkr)
+      refine .dead (r := σ r) (d := σ' d) (hfrz r hr) (hancG r hr ha) (hkill r hkr)
         (hagr r hr ▸ hpath.substLifetimes σ') ?_
       rw [hΓn]
       exact BC.LftDead.substLifetimesTight σ' hdead
@@ -564,7 +568,7 @@ theorem Protected.substLifetimesTight {D : BC.DeclCtx} (σ : BC.Lifetime → BC.
     {Γ_b Γ_bn Γ Γn : LftCtx} {G : Finset BC.Lifetime} {τ : BC.Value}
     [hb : LftSubstCompat σ Γ_b.toLftCtx] [hc : LftSubstCompat σ Γ.toLftCtx]
     (hbn : Γ_bn.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ_b.toLftCtx)
-    (hanc : ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_bn.anchors)
+    (hanc : ∀ g r, r ∈ Γ_b.frozen → (g, r) ∈ Γ_b.anchors → (σ g, σ r) ∈ Γ_bn.anchors)
     (hΓn : Γn.toLftCtx = BC.LftCtx.substLifetimesTight σ Γ.toLftCtx)
     (h : Protected Γ_b G D Γ τ) :
     Protected Γ_bn (G.image σ) D Γn (τ.substLifetimes σ) := by

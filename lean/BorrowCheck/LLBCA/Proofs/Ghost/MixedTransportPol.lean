@@ -173,23 +173,80 @@ def TransSub (Γ Γ' : BC.LftCtx) (G G' : Finset BC.Lifetime) : Prop :=
     (∀ r ∈ Γ.frozen, r ∈ Γ'.live → r ∈ Γ'.frozen) ∧
     (∀ r ∈ Γ.frozen, LftLive Γ' r)
 
-/-- The protection premises of `-FnPtr-Neg-Kill` move from `Γ_b` to `Γ′_b` (proof-only); only
-    the frozen anchors of `Γ_b` are protected (RC-11). Second conjunct (RC-7): the anchors of
-    `safe` (frozen anchors of `Γ_b`, live in `kill(Γ_b, G)`) stay live in `Γ′_b`. -/
+/-- The anchor obligation of one `-FnPtr-Neg-Kill` leaf moved from `(Γ_b, G)` to `(Γ′_b, G′)`
+    (proof-only; RC-7, RC-11, RC-22): a lifetime frozen in `Γ_b`, an anchor of `Γ_b` for every
+    ghost of `G` and live in `kill(Γ_b, G)` is frozen in `Γ′_b`, an anchor of `Γ′_b` for every
+    ghost of `G′` and live in `kill(Γ′_b, G′)`. -/
+def AnchorKeep (Γ_b Γ_b' : LftCtx) (G G' : Finset BC.Lifetime) : Prop :=
+  ∀ r ∈ Γ_b.frozen, (∀ g ∈ G, (g, r) ∈ Γ_b.anchors) → LftLive (Γ_b.toLftCtx.killSet G) r →
+    r ∈ Γ_b'.frozen ∧ (∀ g ∈ G', (g, r) ∈ Γ_b'.anchors) ∧ LftLive (Γ_b'.toLftCtx.killSet G') r
+
+theorem AnchorKeep.refl (Γ_b : LftCtx) (G : Finset BC.Lifetime) : AnchorKeep Γ_b Γ_b G G :=
+  fun _ hr hanc hk => ⟨hr, hanc, hk⟩
+
+/-- The protection premises of `-FnPtr-Neg-Kill` move from `Γ_b` to `Γ′_b` (proof-only): the
+    live lifetimes of `Γ′_b` are live in `Γ_b` (RC-5), and a leaf protected against a subset
+    `G₀ ⊆ G` (RC-22) is protected against `G₀ ∩ G′` when this subset is not empty (an empty one
+    is a `-FnPtr-Neg-Local` leaf, which needs no protection). -/
 def ProtT (Γ_b Γ_b' : LftCtx) (G G' : Finset BC.Lifetime) : Prop :=
-  (∀ r, LftLive Γ_b'.toLftCtx r → LftLive Γ_b.toLftCtx r ∧
-    (r ∈ Γ_b.frozen → r ∈ Γ_b.anchors →
-      (LftLive (Γ_b.toLftCtx.killSet G) r → LftLive (Γ_b'.toLftCtx.killSet G') r) ∧
-      r ∈ Γ_b'.frozen)) ∧
-  (∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → LftLive (Γ_b.toLftCtx.killSet G) r →
-    LftLive Γ_b'.toLftCtx r)
+  (∀ r, LftLive Γ_b'.toLftCtx r → LftLive Γ_b.toLftCtx r) ∧
+  ∀ G₀ ⊆ G, (G₀ ∩ G').Nonempty → AnchorKeep Γ_b Γ_b' G₀ (G₀ ∩ G')
+
+/-- The per-subset weakening of the typing contexts read by `-FnPtr-Neg-Kill` (proof-only,
+    RC-22): a leaf read in `kill(Γ, G₀)`, `G₀ ⊆ G`, moves to `kill(Γ′, G₀ ∩ G′)`. -/
+def KillSub (Γ Γ' : BC.LftCtx) (G G' : Finset BC.Lifetime) : Prop :=
+  ∀ G₀ ⊆ G, BC.Ctx.Le (Γ.killSet G₀) (Γ'.killSet (G₀ ∩ G'))
+
+theorem KillSub.le {Γ Γ' : BC.LftCtx} {G G' : Finset BC.Lifetime} (h : KillSub Γ Γ' G G') :
+    BC.Ctx.Le (Γ.killSet G) (Γ'.killSet G') :=
+  (h G subset_rfl).trans (BC.Ctx.Le.killSet_subset Γ' Finset.inter_subset_right)
+
+/-- A weakening at more ghosts keeps every leaf's subset. -/
+theorem KillSub.of_le_sub {Γ Γ' : BC.LftCtx} {G G' : Finset BC.Lifetime}
+    (hΓ : BC.Ctx.Le Γ Γ') (hG : G ⊆ G') : KillSub Γ Γ' G G' := fun G₀ h₀ => by
+  rw [Finset.inter_eq_left.mpr (h₀.trans hG)]
+  exact hΓ.killSet G₀
+
+/-- A weakening dropping ghosts dead in the target. -/
+theorem KillSub.of_le_dead {Γ Γ' : BC.LftCtx} {G G' : Finset BC.Lifetime}
+    (hΓ : BC.Ctx.Le Γ Γ') (hd : ∀ g ∈ G, g ∉ G' → g ∉ Γ'.live) : KillSub Γ Γ' G G' :=
+  fun G₀ h₀ => by
+    have he : G₀ ∩ G' = G₀ \ (G₀ \ G') := by
+      ext x
+      simp only [Finset.mem_inter, Finset.mem_sdiff]
+      tauto
+    rw [he]
+    exact (hΓ.killSet G₀).trans (BC.Ctx.Le.killSet_sdiff_dead fun a ha =>
+      hd a (h₀ (Finset.mem_sdiff.mp ha).1) (Finset.mem_sdiff.mp ha).2)
+
+/-- The ghosts dropped by a transport (`G ∖ G′`) are dead in the target (proof-only, RC-22): the
+    leaves read in `kill(·, G₀)` keep their reading in `kill(Γ′, G₀ ∩ G′)`. -/
+def GhostsDropDead (Γ' : BC.LftCtx) (G G' : Finset BC.Lifetime) : Prop :=
+  ∀ g ∈ G, g ∉ G' → g ∉ Γ'.live
+
+theorem GhostsDropDead.of_sub {Γ' : BC.LftCtx} {G G' : Finset BC.Lifetime} (h : G ⊆ G') :
+    GhostsDropDead Γ' G G' := fun _ hg hn => absurd (h hg) hn
+
+/-- Discharges `GhostsDropDead` when no ghost is dropped. -/
+macro "dropDead_tac" : tactic =>
+  `(tactic| first
+    | assumption
+    | exact GhostsDropDead.of_sub (by assumption)
+    | exact GhostsDropDead.of_sub subset_rfl
+    | exact GhostsDropDead.of_sub (le_of_eq (by assumption))
+    | exact GhostsDropDead.of_sub (ge_of_eq (by assumption)))
+
+theorem KillSub.kill_both {Γ Γ' : BC.LftCtx} {G G' : Finset BC.Lifetime}
+    (h : KillSub Γ Γ' G G') (α : Option BC.Lifetime) :
+    KillSub (Γ.kill α) (Γ'.kill α) G G' :=
+  fun G₀ h₀ => (h G₀ h₀).killSet_kill_both α
 
 /-- The protection-context lifetimes of the target are lifetimes of the source (RC-5: the
     binders of `-FnPtr-Pos` are fresh for `lifetimes(Γ_b)`). -/
 theorem ProtT.lifetimes_sub {Γ_b Γ_b' : LftCtx} {G G' : Finset BC.Lifetime}
     (hp : ProtT Γ_b Γ_b' G G') {x : BC.Lifetime} (hx : x ∈ Γ_b'.toLftCtx.lifetimes) :
     x ∈ Γ_b.toLftCtx.lifetimes := by
-  have hl : x ∈ Γ_b.live := (hp.1 x (Γ_b'.toLftCtx.lifetimes_sub_live x hx)).1
+  have hl : x ∈ Γ_b.live := hp.1 x (Γ_b'.toLftCtx.lifetimes_sub_live x hx)
   unfold BC.LftCtx.lifetimes
   exact Finset.mem_union_left _ (Finset.mem_union_left _ hl)
 
@@ -250,21 +307,25 @@ theorem LftConstraint.mem_lifetimes_shorter {K : Finset BC.LftConstraint} {a b :
     (h : (⟨a, b⟩ : BC.LftConstraint) ∈ K) : a ∈ BC.LftConstraint.lifetimes K :=
   Finset.mem_union_left _ (Finset.mem_image.mpr ⟨_, h, rfl⟩)
 
-/-- RC-11: the frozen anchors of a protection context `Γ_b` stay anchors of `Γ_b'`
-    (proof-only). -/
-def AnchorT (Γ_b Γ_b' : LftCtx) : Prop := ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → r ∈ Γ_b'.anchors
+/-- RC-11, RC-22: the frozen anchors of a protection context `Γ_b` stay anchors of `Γ_b'` for
+    the same ghost (proof-only). -/
+def AnchorT (Γ_b Γ_b' : LftCtx) : Prop :=
+  ∀ g r, r ∈ Γ_b.frozen → (g, r) ∈ Γ_b.anchors → (g, r) ∈ Γ_b'.anchors
 
-theorem AnchorT.refl (Γ_b : LftCtx) : AnchorT Γ_b Γ_b := fun _ _ h => h
+theorem AnchorT.refl (Γ_b : LftCtx) : AnchorT Γ_b Γ_b := fun _ _ _ h => h
 
 theorem AnchorT.of_eq {Γ_b Γ_b' : LftCtx} (h : Γ_b.anchors = Γ_b'.anchors) : AnchorT Γ_b Γ_b' :=
-  fun _ _ ha => h ▸ ha
+  fun _ _ _ ha => h ▸ ha
 
 /-- `kill(Γ, Α)` keeps the frozen anchors when it ends no frozen lifetime
     (`endable_lifetime_ctx`). -/
 theorem AnchorT.killSet {Γ : LftCtx} {A : Finset BC.Lifetime}
     (h : ∀ r ∈ Γ.frozen, LftLive (Γ.toLftCtx.killSet A) r) : AnchorT Γ (Γ.killSet A) :=
-  fun r hr ha => Finset.mem_inter.mpr
-    ⟨ha, Finset.mem_filter.mpr ⟨Γ.anchorsFrozen ha, (Finset.mem_filter.mp (h r hr)).2⟩⟩
+  fun g r _ ha => Finset.mem_filter.mpr
+    ⟨ha, Finset.mem_filter.mpr ⟨(Γ.anchorsFrozen _ ha).1,
+        (Finset.mem_filter.mp (h g (Γ.anchorsFrozen _ ha).1)).2⟩,
+      Finset.mem_filter.mpr ⟨(Γ.anchorsFrozen _ ha).2,
+        (Finset.mem_filter.mp (h r (Γ.anchorsFrozen _ ha).2)).2⟩⟩
 
 /-- Discharges `AnchorT Γ Γ'` when the anchors of `Γ'` are (definitionally, or by a
     hypothesis) those of `Γ`. -/
@@ -272,15 +333,15 @@ macro "anchorT_tac" : tactic =>
   `(tactic| first
     | exact AnchorT.of_eq rfl
     | assumption
-    | exact fun _ hr ha => Finset.mem_inter.mpr ⟨ha, hr⟩
+    | exact fun _ _ _ ha => Finset.mem_filter.mpr ⟨ha, LftCtx.anchorsFrozen _ _ ha⟩
     | (apply AnchorT.of_eq; assumption)
     | (apply AnchorT.of_eq; exact ‹LftCtx.Le _ _›.2.2)
     | (apply AnchorT.of_eq; exact ‹LftCtx.Le _ _›.2.2.symm)
     | exact AnchorT.killSet (fun _ hr => BC.EndableLifetimeCtx.frozen_live ‹_› hr))
 
 theorem AnchorT.trans {Γ₁ Γ₂ Γ₃ : LftCtx} (h₁ : AnchorT Γ₁ Γ₂) (h₂ : AnchorT Γ₂ Γ₃)
-    (hf : ∀ r ∈ Γ₁.frozen, r ∈ Γ₁.anchors → r ∈ Γ₂.frozen) : AnchorT Γ₁ Γ₃ :=
-  fun r hr ha => h₂ r (hf r hr ha) (h₁ r hr ha)
+    (hf : ∀ g r, r ∈ Γ₁.frozen → (g, r) ∈ Γ₁.anchors → r ∈ Γ₂.frozen) : AnchorT Γ₁ Γ₃ :=
+  fun g r hr ha => h₂ g r (hf g r hr ha) (h₁ g r hr ha)
 
 /-- **`safe` moves along a transport** (RC-7): from the source occurrence (opened context `Γs`,
     stored constraints `Γ.constraints ∪ W`, binders `Bs`) to the target one (`Γt`,
@@ -293,30 +354,27 @@ theorem Safe.transport {Γ_b Γ_b' Γs Γt : LftCtx} {G G' : Finset BC.Lifetime}
     (hΓ : BC.Ctx.Le Γ Γ')
     (hst : ∀ x, ¬ LftLive Γs.toLftCtx x → LftDead Γt.toLftCtx (some x))
     (hdead : ∀ u ∈ Γ.live, u ∉ Γ'.live → LftDead Γt.toLftCtx (some u))
-    (hp : ProtT Γ_b Γ_b' G G')
-    (ha : AnchorT Γ_b Γ_b')
+    (hk : AnchorKeep Γ_b Γ_b' G G')
     (hB : ∀ b ∈ Bs, (b ∈ BC.LftConstraint.lifetimes (Γ.constraints ∪ W) ∨
       LftLive Γt.toLftCtx b) → b ∈ Bt ∧ b ∉ BC.LftConstraint.lifetimes Γ'.constraints)
     (ho : o ∈ BC.LftConstraint.lifetimes (Γ.constraints ∪ W) ∨ LftLive Γt.toLftCtx o) :
     Safe Γ_b' G' Γt (Γ'.constraints ∪ W) Bt o := by
   generalize hK : Γ.constraints ∪ W = K at h
   induction h with
-  | anchor hr hanc hk hpath =>
+  | anchor hr hanc hkl hpath =>
       rename_i r
       subst hK
-      have hl' := hp.2 r hr hanc hk
-      have ⟨hfrz, hkill⟩ := ((hp.1 r hl').2 hr hanc).symm
+      obtain ⟨hfrz, hanc', hkill⟩ := hk r hr hanc hkl
       rcases lftPath_transport hΓ hpath with hpath' | ⟨u, hu, hu', hpu⟩
-      · exact .anchor hfrz (ha r hr hanc) (hkill hk) hpath'
-      · exact .dead hfrz (ha r hr hanc) (hkill hk) hpu (hdead u hu hu')
-  | dead hr hanc hk hpath hd =>
+      · exact .anchor hfrz hanc' hkill hpath'
+      · exact .dead hfrz hanc' hkill hpu (hdead u hu hu')
+  | dead hr hanc hkl hpath hd =>
       rename_i r d
       subst hK
-      have hl' := hp.2 r hr hanc hk
-      have ⟨hfrz, hkill⟩ := ((hp.1 r hl').2 hr hanc).symm
+      obtain ⟨hfrz, hanc', hkill⟩ := hk r hr hanc hkl
       rcases lftPath_transport hΓ hpath with hpath' | ⟨u, hu, hu', hpu⟩
-      · exact .dead hfrz (ha r hr hanc) (hkill hk) hpath' (hst d (BC.LftDead.not_live hd))
-      · exact .dead hfrz (ha r hr hanc) (hkill hk) hpu (hdead u hu hu')
+      · exact .dead hfrz hanc' hkill hpath' (hst d (BC.LftDead.not_live hd))
+      · exact .dead hfrz hanc' hkill hpu (hdead u hu hu')
   | bound hoB hup ih =>
       clear hup
       rename_i o'
@@ -378,16 +436,14 @@ theorem PosOccurrence.transport_back {Γ_b Γ_b' Γ Γ' : LftCtx} {G G' : Finset
       exact ⟨x, Finset.mem_union_left _ hx, rfl⟩
   exact List.mem_map_of_mem (hBr x hx hb)
 
-/-- `protected` moves along a transport of the reading context (`Γ ≤ Γ′`,
-    `kill(Γ, G) ≤ kill(Γ′, G′)`) and of the protection context (`ProtT`, whose second conjunct
-    keeps the anchors live in `Γ′_b`), RC-7: a target occurrence comes from a source one
-    (`PosOccurrence.transport_back`), whose `safe` moves (`Safe.transport`) and is renamed back. -/
+/-- `protected` moves along a transport of the reading context (`Γ ≤ Γ′`) and of the
+    protection context (`AnchorKeep`, which keeps the anchors frozen, anchors and live), RC-7:
+    a target occurrence comes from a source one (`PosOccurrence.transport_back`), whose `safe`
+    moves (`Safe.transport`) and is renamed back. -/
 theorem Protected.transport {Γ_b Γ_b' Γ Γ' : LftCtx} {G G' : Finset BC.Lifetime}
     {D : BC.DeclCtx} {τ : BC.Value}
     (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
-    (_hK : BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G'))
-    (hp : ProtT Γ_b Γ_b' G G')
-    (ha : AnchorT Γ_b Γ_b')
+    (hk : AnchorKeep Γ_b Γ_b' G G')
     (h : Protected Γ_b G D Γ τ) : Protected Γ_b' G' D Γ' τ := by
   rintro Γt Kt Bt o ⟨hocc, hlive⟩
   obtain ⟨π, Γs, Γtn, W, Bs, hfixb, hfixG, hΓtn, hKt, hsrc, hst, hdead, hB⟩ :=
@@ -399,14 +455,15 @@ theorem Protected.transport {Γ_b Γ_b' Γ Γ' : LftCtx} {G G' : Finset BC.Lifet
     by_contra hn
     exact (hst _ hn).not_live hlive_n
   have hs := Safe.transport (Γ := Γ.toLftCtx) (Γ' := Γ'.toLftCtx) (h _ _ _ _ ⟨hsrc, hlive_s⟩)
-    hΓ hst hdead hp ha hB (.inr hlive_n)
+    hΓ hst hdead hk hB (.inr hlive_n)
   have hb : Γ_b'.toLftCtx = Γ_b'.toLftCtx.substLifetimes π.symm :=
     (BC.LftCtx.substLifetimes_eq_self π.symm fun x hx =>
       (Equiv.symm_apply_eq π).mpr (hfixb x hx).symm).symm
   have hΓt : Γt.toLftCtx = Γtn.toLftCtx.substLifetimes π.symm := by
     rw [hΓtn, BC.LftCtx.substLifetimes_symm]
-  have hr := hs.rename π.symm Γ_b' Γt hb (fun r hr ha' => by
-    rwa [(Equiv.symm_apply_eq π).mpr (hfixb r (by unfold BC.LftCtx.lifetimes; simp [hr])).symm]) hΓt
+  have hr := hs.rename π.symm Γ_b' Γt hb (fun g hg r hr ha' => by
+    rwa [(Equiv.symm_apply_eq π).mpr (hfixb r (by unfold BC.LftCtx.lifetimes; simp [hr])).symm,
+      (Equiv.symm_apply_eq π).mpr (hfixG g hg).symm]) hΓt
   have hG : G'.image π.symm = G' := by
     rw [Finset.image_congr (g := id) (fun x hx =>
       (Equiv.symm_apply_eq π).mpr (hfixG x hx).symm), Finset.image_id]
@@ -424,48 +481,54 @@ theorem Protected.transport {Γ_b Γ_b' Γ Γ' : LftCtx} {G G' : Finset BC.Lifet
     protection context is never an opened context (RC-4). -/
 def Polarity.TransRel (G G' : Finset BC.Lifetime) : Polarity → Polarity → Prop
   | .circ, ε' => ε' = .circ
-  | .pos Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .pos Γ_b' ∧ ProtT Γ_b Γ_b' G G' ∧
-      G' ⊆ G ∧ AnchorT Γ_b Γ_b'
-  | .pm Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .pm Γ_b' ∧ ProtT Γ_b Γ_b' G G' ∧
-      G' ⊆ G ∧ AnchorT Γ_b Γ_b'
-  | .neg Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .neg Γ_b' ∧ ProtT Γ_b Γ_b' G G' ∧
-      AnchorT Γ_b Γ_b'
+  | .pos Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .pos Γ_b' ∧ ProtT Γ_b Γ_b' G G' ∧ G' ⊆ G
+  | .pm Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .pm Γ_b' ∧ ProtT Γ_b Γ_b' G G' ∧ G' ⊆ G
+  | .neg Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .neg Γ_b' ∧ ProtT Γ_b Γ_b' G G'
 
 theorem Polarity.TransRel.of_posOrPm {G G' : Finset BC.Lifetime} {Γ_b : LftCtx}
     {ε ε' : Polarity} (hεm : ε ∈ ({.pos Γ_b, .pm Γ_b} : Set Polarity))
     (h : Polarity.TransRel G G' ε ε') :
     ∃ Γ_b' : LftCtx, ε' ∈ ({.pos Γ_b', .pm Γ_b'} : Set Polarity) ∧
-      ProtT Γ_b Γ_b' G G' ∧ G' ⊆ G ∧ AnchorT Γ_b Γ_b' := by
+      ProtT Γ_b Γ_b' G G' ∧ G' ⊆ G := by
   rcases hεm with hε | hε
   · subst hε
-    obtain ⟨Γ_b', rfl, hp, hG, ha⟩ := h
-    exact ⟨Γ_b', Or.inl rfl, hp, hG, ha⟩
+    obtain ⟨Γ_b', rfl, hp, hG⟩ := h
+    exact ⟨Γ_b', Or.inl rfl, hp, hG⟩
   · have hε' : ε = .pm Γ_b := hε
     subst hε'
-    obtain ⟨Γ_b', rfl, hp, hG, ha⟩ := h
-    exact ⟨Γ_b', Or.inr rfl, hp, hG, ha⟩
+    obtain ⟨Γ_b', rfl, hp, hG⟩ := h
+    exact ⟨Γ_b', Or.inr rfl, hp, hG⟩
+
+/-- O1 (`TransSub`) and `AnchorT` keep the anchors of a leaf protected against `G₀` and moved
+    to a subset `G₀′ ⊆ G₀` of the target ghosts. -/
+theorem AnchorKeep.of_transSub {Γ Γ' : LftCtx} {G₁ G₁' G₀ G₀' : Finset BC.Lifetime}
+    (hO : TransSub Γ.toLftCtx Γ'.toLftCtx G₁ G₁') (hA : AnchorT Γ Γ') (hG : G₀' ⊆ G₁')
+    (hsub : G₀' ⊆ G₀) : AnchorKeep Γ Γ' G₀ G₀' := by
+  intro r hr hanc hk
+  have hl' := hO.2.2.2 r hr
+  refine ⟨hO.2.2.1 r hr hl', fun g hg => hA g r hr (hanc g (hsub hg)), ?_⟩
+  rw [BC.LftLive.killSet_iff] at hk ⊢
+  exact ⟨hl', fun ⟨g, hg, hle⟩ => hk.2 ⟨g, hsub hg, hO.2.1 r hr hl' g (hG hg) hle⟩⟩
+
+theorem ProtT.live_of_le {Γ Γ' : LftCtx} (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) :
+    ∀ r, LftLive Γ'.toLftCtx r → LftLive Γ.toLftCtx r := fun r hl => by
+  by_contra hn
+  exact (hΓ.2 r hn).not_live hl
 
 theorem ProtT.of_sub {Γ Γ' : LftCtx} {G G' : Finset BC.Lifetime}
     (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) (h : TransSub Γ.toLftCtx Γ'.toLftCtx G G')
-    (hanc : ∀ r ∈ Γ.frozen, LftLive (Γ.toLftCtx.killSet G) r → LftLive Γ'.toLftCtx r) :
-    ProtT Γ Γ' G G' := by
-  refine ⟨fun r hl => ?_, fun r hr _ hk => hanc r hr hk⟩
-  have hlΓ : LftLive Γ.toLftCtx r := by
-    by_contra hn
-    exact (hΓ.2 r hn).not_live hl
-  refine ⟨hlΓ, fun hf _ => ⟨fun hk => ?_, h.2.2.1 r hf hl⟩⟩
-  rw [BC.LftLive.killSet_iff] at hk ⊢
-  exact ⟨hl, fun ⟨g, hg, hle⟩ => hk.2 ⟨g, h.1 hg, h.2.1 r hf hl g hg hle⟩⟩
+    (hA : AnchorT Γ Γ') : ProtT Γ Γ' G G' :=
+  ⟨ProtT.live_of_le hΓ, fun _ _ _ =>
+    AnchorKeep.of_transSub h hA Finset.inter_subset_right Finset.inter_subset_left⟩
 
 /-- A fixed protection context protects a reading context with fewer ghosts (RC-10: the
-    payload of `SharedSubtype-MutableLoan-Right`, read in `kill(Γ, α^?)`, keeps `Γ_b`). -/
-theorem ProtT.refl_sub {Γ_b : LftCtx} {G G' : Finset BC.Lifetime} (hGG : G' ⊆ G) :
-    ProtT Γ_b Γ_b G G' := by
-  refine ⟨fun r hl => ⟨hl, fun hf _ => ⟨fun hk => ?_, hf⟩⟩, fun r _ _ hk => ?_⟩
-  · rw [BC.LftLive.killSet_iff] at hk ⊢
-    exact ⟨hk.1, fun ⟨g, hg, hle⟩ => hk.2 ⟨g, hGG hg, hle⟩⟩
-  · rw [BC.LftLive.killSet_iff] at hk
-    exact hk.1
+    payload of `SharedSubtype-MutableLoan-Right`, read in `kill(Γ, α^?)`, keeps `Γ_b`); a leaf
+    protected against `G₀` is protected against any subset of `G₀` (RC-22). -/
+theorem ProtT.refl_sub {Γ_b : LftCtx} {G G' : Finset BC.Lifetime} : ProtT Γ_b Γ_b G G' := by
+  refine ⟨fun _ hl => hl, fun G₀ _ _ r hr hanc hk => ⟨hr, fun g hg => hanc g
+    (Finset.mem_inter.mp hg).1, ?_⟩⟩
+  rw [BC.LftLive.killSet_iff] at hk ⊢
+  exact ⟨hk.1, fun ⟨g, hg, hle⟩ => hk.2 ⟨g, (Finset.mem_inter.mp hg).1, hle⟩⟩
 
 /-- Every polarity is related to itself by the transport of polarities at a fixed `G`
     (the protection context is kept). -/
@@ -473,34 +536,27 @@ theorem Polarity.TransRel.refl (G : Finset BC.Lifetime)
     (ε : Polarity) : Polarity.TransRel G G ε ε := by
   cases ε with
   | circ => rfl
-  | pos Γ_b =>
-      exact ⟨Γ_b, rfl, ProtT.refl_sub (subset_refl _), subset_refl _, AnchorT.refl _⟩
-  | pm Γ_b =>
-      exact ⟨Γ_b, rfl, ProtT.refl_sub (subset_refl _), subset_refl _, AnchorT.refl _⟩
-  | neg Γ_b => exact ⟨Γ_b, rfl, ProtT.refl_sub (subset_refl _), AnchorT.refl _⟩
+  | pos Γ_b => exact ⟨Γ_b, rfl, ProtT.refl_sub, subset_refl _⟩
+  | pm Γ_b => exact ⟨Γ_b, rfl, ProtT.refl_sub, subset_refl _⟩
+  | neg Γ_b => exact ⟨Γ_b, rfl, ProtT.refl_sub⟩
 
 /-- A polarity is related to itself when the ghosts shrink (the protection context is kept). -/
 theorem Polarity.TransRel.refl_sub {G G' : Finset BC.Lifetime} (hGG : G' ⊆ G)
     (ε : Polarity) : Polarity.TransRel G G' ε ε := by
   cases ε with
   | circ => rfl
-  | pos Γ_b => exact ⟨Γ_b, rfl, ProtT.refl_sub hGG, hGG, AnchorT.refl _⟩
-  | pm Γ_b => exact ⟨Γ_b, rfl, ProtT.refl_sub hGG, hGG, AnchorT.refl _⟩
-  | neg Γ_b => exact ⟨Γ_b, rfl, ProtT.refl_sub hGG, AnchorT.refl _⟩
+  | pos Γ_b => exact ⟨Γ_b, rfl, ProtT.refl_sub, hGG⟩
+  | pm Γ_b => exact ⟨Γ_b, rfl, ProtT.refl_sub, hGG⟩
+  | neg Γ_b => exact ⟨Γ_b, rfl, ProtT.refl_sub⟩
 
 /-- O1 between two protection contexts (`TransSub` at their ghosts) protects reading contexts
-    whose ghosts `G' ⊆ G` are ghosts of the target (RC-10: killed reading contexts). -/
+    whose ghosts `G'` are ghosts of the target (RC-10: killed reading contexts). -/
 theorem ProtT.of_transSub_sub {Γ Γ' : LftCtx} {G₀ G₀' G G' : Finset BC.Lifetime}
     (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) (h : TransSub Γ.toLftCtx Γ'.toLftCtx G₀ G₀')
-    (hG₀ : G' ⊆ G₀') (hGG : G' ⊆ G) :
-    ProtT Γ Γ' G G' := by
-  refine ⟨fun r hl => ?_, fun r hr _ _ => h.2.2.2 r hr⟩
-  have hlΓ : LftLive Γ.toLftCtx r := by
-    by_contra hn
-    exact (hΓ.2 r hn).not_live hl
-  refine ⟨hlΓ, fun hf _ => ⟨fun hk => ?_, h.2.2.1 r hf hl⟩⟩
-  rw [BC.LftLive.killSet_iff] at hk ⊢
-  exact ⟨hl, fun ⟨g, hg, hle⟩ => hk.2 ⟨g, hGG hg, h.2.1 r hf hl g (hG₀ hg) hle⟩⟩
+    (hG₀ : G' ⊆ G₀') (hA : AnchorT Γ Γ') :
+    ProtT Γ Γ' G G' :=
+  ⟨ProtT.live_of_le hΓ, fun _ _ _ =>
+    AnchorKeep.of_transSub h hA (Finset.inter_subset_right.trans hG₀) Finset.inter_subset_left⟩
 
 theorem TransSub.refl (Γ : BC.LftCtx) (G : Finset BC.Lifetime) : TransSub Γ Γ G G :=
   ⟨subset_rfl, fun _ _ _ _ _ h => h, fun _ hr _ => hr, fun _ hr => Γ.frozenLive hr⟩
@@ -555,15 +611,14 @@ theorem TransSub.killGhosts {Γ Γ' : LftCtx} (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.t
 theorem fnPos_transport {Γ Γ' : LftCtx} {G G' X Y : Finset BC.Lifetime} {n : Nat}
     {βs : List BC.Lifetime} {Co Cs : List BC.LftOptConstraint}
     (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
-    (hK : BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G'))
+    (hK : KillSub Γ.toLftCtx Γ'.toLftCtx G G')
     (hG : G' ⊆ G)
     (hfr : BC.Fresh n βs (Γ.lifetimes ∪ G ∪ X ∪ Y))
     (hsat : (Γ.liftExtend βs Co).toLftCtx.SatisfiesList Cs) :
     BC.Fresh n βs (Γ'.lifetimes ∪ G' ∪ X ∪ Y) ∧ (∀ β ∈ βs, β ∉ Γ.live) ∧ (∀ β ∈ βs, β ∉ G) ∧
       (∀ β ∈ βs, β ∉ Γ'.live) ∧
       BC.Ctx.Le (Γ.liftExtend βs Co).toLftCtx (Γ'.liftExtend βs Co).toLftCtx ∧
-      BC.Ctx.Le ((Γ.liftExtend βs Co).toLftCtx.killSet G)
-        ((Γ'.liftExtend βs Co).toLftCtx.killSet G') ∧
+      KillSub (Γ.liftExtend βs Co).toLftCtx (Γ'.liftExtend βs Co).toLftCtx G G' ∧
       (Γ'.liftExtend βs Co).toLftCtx.SatisfiesList Cs := by
   obtain ⟨hβΓ, hβG⟩ := BC.Fresh.not_live_not_mem hfr
   have hliveΓ : ∀ x, x ∈ Γ'.live → x ∈ Γ.live := fun x hx => by
@@ -577,26 +632,120 @@ theorem fnPos_transport {Γ Γ' : LftCtx} {G G' X Y : Finset BC.Lifetime} {n : N
       (Finset.union_subset_union hlt hG) subset_rfl) subset_rfl)
   have hβΓ' : ∀ β ∈ βs, β ∉ Γ'.live := fun β hβ hl => hβΓ β hβ (hliveΓ β hl)
   have hext := hΓ.extend hβΓ Co
-  exact ⟨hfr', hβΓ, hβG, hβΓ', hext, killSet_extend_le Co hK hβΓ hβG,
+  exact ⟨hfr', hβΓ, hβG, hβΓ', hext,
+    fun G₀ h₀ => killSet_extend_le Co (hK G₀ h₀) hβΓ (fun β hβ hm => hβG β hβ (h₀ hm)),
     fun c hc => hext.lftLe (hsat c hc)⟩
+
+theorem killSet_empty_bc (Γ : BC.LftCtx) : Γ.killSet ∅ = Γ := by
+  apply BC.LftCtx.ext
+  · simp [BC.LftCtx.killSet]
+  · simp [BC.LftCtx.killSet]
+  · simp [BC.LftCtx.killSet]
+
+/-- A target without ghosts: every leaf subset moves to `∅`. -/
+theorem KillSub.of_empty {Γ Γ' : BC.LftCtx} {G : Finset BC.Lifetime}
+    (hK : BC.Ctx.Le (Γ.killSet G) (Γ'.killSet ∅)) : KillSub Γ Γ' G ∅ := fun G₀ h₀ => by
+  rw [Finset.inter_empty]
+  exact (BC.Ctx.Le.killSet_subset Γ h₀).trans hK
+
+/-- The weakening of the typing contexts read by a transport at the polarity `ε` (proof-only):
+    at `∘` (no negative leaf, `-FnPtr` reads `kill(Γ, G)`), `kill(Γ, G) ≤ kill(Γ′, G′)`; at the
+    other polarities, the per-subset `KillSub` of the `-FnPtr-Neg-Kill` leaves (RC-22). -/
+def KillSubPol : Polarity → BC.LftCtx → BC.LftCtx → Finset BC.Lifetime → Finset BC.Lifetime →
+    Prop
+  | .circ, Γ, Γ', G, G' => BC.Ctx.Le (Γ.killSet G) (Γ'.killSet G')
+  | _, Γ, Γ', G, G' => KillSub Γ Γ' G G'
+
+theorem KillSubPol.le {ε : Polarity} {Γ Γ' : BC.LftCtx} {G G' : Finset BC.Lifetime}
+    (h : KillSubPol ε Γ Γ' G G') : BC.Ctx.Le (Γ.killSet G) (Γ'.killSet G') := by
+  cases ε with
+  | circ => exact h
+  | pos _ => exact KillSub.le h
+  | pm _ => exact KillSub.le h
+  | neg _ => exact KillSub.le h
+
+theorem KillSubPol.of_killSub {ε : Polarity} {Γ Γ' : BC.LftCtx} {G G' : Finset BC.Lifetime}
+    (h : KillSub Γ Γ' G G') : KillSubPol ε Γ Γ' G G' := by
+  cases ε with
+  | circ => exact h.le
+  | pos _ => exact h
+  | pm _ => exact h
+  | neg _ => exact h
+
+theorem KillSubPol.kill_both {ε : Polarity} {Γ Γ' : BC.LftCtx} {G G' : Finset BC.Lifetime}
+    (h : KillSubPol ε Γ Γ' G G') (α : Option BC.Lifetime) :
+    KillSubPol ε (Γ.kill α) (Γ'.kill α) G G' := by
+  cases ε with
+  | circ => exact BC.Ctx.Le.killSet_kill_both h α
+  | pos _ => exact KillSub.kill_both h α
+  | pm _ => exact KillSub.kill_both h α
+  | neg _ => exact KillSub.kill_both h α
+
+theorem KillSubPol.of_posOrPm {ε : Polarity} {Γ_b : LftCtx} {Γ Γ' : BC.LftCtx}
+    {G G' : Finset BC.Lifetime} (hε : ε ∈ ({.pos Γ_b, .pm Γ_b} : Set Polarity))
+    (h : KillSubPol ε Γ Γ' G G') : KillSub Γ Γ' G G' := by
+  rcases hε with rfl | hε
+  · exact h
+  · have hε' : ε = .pm Γ_b := hε
+    subst hε'
+    exact h
+
+/-- **A `-FnPtr-Neg-Kill` leaf moves along a transport** (RC-22): its subset `G₀` becomes
+    `G₀ ∩ G′`, read in `kill(Γ′, G₀ ∩ G′)`, protected by `ProtT`; an empty subset gives a
+    `-FnPtr-Neg-Local` leaf. -/
+theorem SharedSubtypeMixed.negKill_transport {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Γ' Γ_b Γ_b' : LftCtx} {G G' G₀ : Finset BC.Lifetime} {τ_fn τ'_fn : BC.Value}
+    {n : Nat} {C C' : List BC.LftVarConstraint} {τs τs' : List BC.Value} {τ τ' : BC.Value}
+    (he0 : τ_fn = .fnPtr n C τs τ) (he1 : τ'_fn = .fnPtr n C' τs' τ') (hG₀ : G₀ ⊆ G)
+    (hfn : BC.SharedSubtype D Δ.toBC (Γ.toLftCtx.killSet G₀) τ_fn τ'_fn)
+    (hpure : PureType τ'_fn) (hprot : Protected Γ_b G₀ D Γ τ'_fn)
+    (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) (hK : KillSub Γ.toLftCtx Γ'.toLftCtx G G')
+    (hp : ProtT Γ_b Γ_b' G G') :
+    SharedSubtypeMixed D Δ Γ' G' (.neg Γ_b') τ_fn τ'_fn := by
+  by_cases hne : (G₀ ∩ G').Nonempty
+  · exact .fnPtrNegKill he0 he1 Finset.inter_subset_right
+      (BC.SharedSubtype.mono (hK G₀ hG₀) hfn) hpure (hprot.transport hΓ (hp.2 G₀ hG₀ hne))
+  · have h := hK G₀ hG₀
+    rw [Finset.not_nonempty_iff_eq_empty.mp hne, killSet_empty_bc] at h
+    exact .fnPtrNegLocal he0 he1 (BC.SharedSubtype.mono h hfn)
+
+/-- `SharedSubtypeMixed.negKill_transport` for `⊢_G ≤`, with a retargeting of `Α`. -/
+theorem SubtypeMixed.negKill_transport {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Γ' Γ_b Γ_b' : LftCtx} {G G' G₀ : Finset BC.Lifetime} {Α Α' : BC.LftSet}
+    {τ_fn τ'_fn : BC.Value}
+    {n : Nat} {C C' : List BC.LftVarConstraint} {τs τs' : List BC.Value} {τ τ' : BC.Value}
+    (he0 : τ_fn = .fnPtr n C τs τ) (he1 : τ'_fn = .fnPtr n C' τs' τ') (hG₀ : G₀ ⊆ G)
+    (hfn : BC.Subtype D Δ.toBC (Γ.toLftCtx.killSet G₀) Α τ_fn τ'_fn)
+    (hpure : PureType τ'_fn) (hprot : Protected Γ_b G₀ D Γ τ'_fn)
+    (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) (hK : KillSub Γ.toLftCtx Γ'.toLftCtx G G')
+    (hΑ : AlphaRetargetIn Γ'.toLftCtx Α Α') (hp : ProtT Γ_b Γ_b' G G') :
+    SubtypeMixed D Δ Γ' G' (.neg Γ_b') Α' τ_fn τ'_fn := by
+  by_cases hne : (G₀ ∩ G').Nonempty
+  · exact .fnPtrNegKill he0 he1 Finset.inter_subset_right
+      ((BC.Subtype.mono (hK G₀ hG₀) hfn).retarget_alpha
+        (hΑ.mono (BC.Ctx.Le.flat Γ'.toLftCtx (G₀ ∩ G')))) hpure
+      (hprot.transport hΓ (hp.2 G₀ hG₀ hne))
+  · have h := hK G₀ hG₀
+    rw [Finset.not_nonempty_iff_eq_empty.mp hne, killSet_empty_bc] at h
+    exact .fnPtrNegLocal he0 he1 ((BC.Subtype.mono h hfn).retarget_alpha hΑ)
 
 /-- **Transport of `⊢_G^ε ≤&` at every polarity** (`transport_pol`, shared part). -/
 private theorem sharedTransportPol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {G : Finset BC.Lifetime} {ε : Polarity} {τ τ' : BC.Value}
     (h : SharedSubtypeMixed D Δ Γ G ε τ τ') (Γ' : LftCtx) (G' : Finset BC.Lifetime) (ε' : Polarity)
     (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
-    (hK : BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G'))
+    (hK : KillSubPol ε Γ.toLftCtx Γ'.toLftCtx G G')
     (hε : Polarity.TransRel G G' ε ε') :
     SharedSubtypeMixed D Δ Γ' G' ε' τ τ' := by
   refine @SharedSubtypeMixed.rec D Δ
     (motive_1 := fun Γ G ε τ τ' _ => ∀ (Γ' : LftCtx) (G' : Finset BC.Lifetime) (ε' : Polarity),
       BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx →
-      BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
+      KillSubPol ε Γ.toLftCtx Γ'.toLftCtx G G' →
       Polarity.TransRel G G' ε ε' →
       SharedSubtypeMixed D Δ Γ' G' ε' τ τ')
     (motive_2 := fun Γ G ε p τ τ' _ => ∀ (Γ' : LftCtx) (G' : Finset BC.Lifetime) (ε' : Polarity),
       BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx →
-      BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
+      KillSubPol ε Γ.toLftCtx Γ'.toLftCtx G G' →
       Polarity.TransRel G G' ε ε' →
       SharedSubtypeMixedV D Δ Γ' G' ε' p τ τ')
     ?refl ?transRule ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow
@@ -647,7 +796,7 @@ private theorem sharedTransportPol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     intros; rename_i he0 he1 _ ih Γ' G' ε' hΓ hK hε; exact .shrLoanLeft he0 he1 (ih Γ' G' ε' hΓ hK hε)
   case mutLoanRight =>
     intros; rename_i α _ _ he0 he1 _ ih Γ' G' ε' hΓ hK hε
-    exact .mutLoanRight he0 he1 (ih (Γ'.kill α) G' ε' (hΓ.kill α) (hK.killSet_kill_both α) hε)
+    exact .mutLoanRight he0 he1 (ih (Γ'.kill α) G' ε' (hΓ.kill α) (KillSubPol.kill_both hK α) hε)
   case shrLoanRight =>
     intros; rename_i he0 he1 _ ih Γ' G' ε' hΓ hK hε; exact .shrLoanRight he0 he1 (ih Γ' G' ε' hΓ hK hε)
   case tuple =>
@@ -674,28 +823,28 @@ private theorem sharedTransportPol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     subst hεc
     have hε' : ε' = .circ := hε
     subst hε'
-    exact .fnPtr rfl he0 he1 (BC.SharedSubtype.mono hK hfn)
+    exact .fnPtr rfl he0 he1 (BC.SharedSubtype.mono (KillSubPol.le hK) hfn)
   case fnPtrPos =>
     intros; rename_i hεm he0 he1 hlen hfr hC' hΓo hC hsat _ _ ihargs ihret Γ' G' ε' hΓ hK hε
     subst hΓo
-    obtain ⟨Γb', hεm', hp, hG, ha⟩ := Polarity.TransRel.of_posOrPm hεm hε
-    obtain ⟨hfr', -, -, -, hext, hKext, hsat'⟩ := fnPos_transport hΓ hK hG hfr.dropBase hsat
+    obtain ⟨Γb', hεm', hp, hG⟩ := Polarity.TransRel.of_posOrPm hεm hε
+    obtain ⟨hfr', -, -, -, hext, hKext, hsat'⟩ := fnPos_transport hΓ (KillSubPol.of_posOrPm hεm hK) hG hfr.dropBase hsat
     have hfr'' := hfr'.addBase (fun β hβ hm => hfr.not_mem_base β hβ (hp.lifetimes_sub hm))
     refine .fnPtrPos hεm' he0 he1 hlen hfr'' hC' rfl hC hsat' ?_ ?_
-    · exact fun k hk => ihargs k hk _ G' (.neg Γb') hext hKext ⟨Γb', rfl, hp, ha⟩
-    · exact ihret _ G' (.pos Γb') hext hKext ⟨Γb', rfl, hp, hG, ha⟩
+    · exact fun k hk => ihargs k hk _ G' (.neg Γb') hext hKext ⟨Γb', rfl, hp⟩
+    · exact ihret _ G' (.pos Γb') hext hKext ⟨Γb', rfl, hp, hG⟩
   case fnPtrLink =>
     intros; rename_i he0 he1 _ ih Γ' G' ε' hΓ hK hε
-    obtain ⟨Γb', rfl, hp, -, ha⟩ := hε
-    exact .fnPtrLink he0 he1 (ih Γ' G' (.neg Γb') hΓ hK ⟨Γb', rfl, hp, ha⟩)
+    obtain ⟨Γb', rfl, hp, -⟩ := hε
+    exact .fnPtrLink he0 he1 (ih Γ' G' (.neg Γb') hΓ hK ⟨Γb', rfl, hp⟩)
   case fnPtrNegKill =>
-    intros; rename_i he0 he1 hfn hpure hprot Γ' G' ε' hΓ hK hε
-    obtain ⟨Γb', hε', hp, ha⟩ := hε
+    intros; rename_i he0 he1 hG₀ hfn hpure hprot Γ' G' ε' hΓ hK hε
+    obtain ⟨Γb', hε', hp⟩ := hε
     subst hε'
-    exact .fnPtrNegKill he0 he1 (BC.SharedSubtype.mono hK hfn) hpure (hprot.transport hΓ hK hp ha)
+    exact SharedSubtypeMixed.negKill_transport he0 he1 hG₀ hfn hpure hprot hΓ hK hp
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn Γ' G' ε' hΓ hK hε
-    obtain ⟨Γb', hε', -, -⟩ := hε
+    obtain ⟨Γb', hε', -⟩ := hε
     subst hε'
     exact .fnPtrNegLocal he0 he1 (BC.SharedSubtype.mono hΓ hfn)
   case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
@@ -718,7 +867,7 @@ private theorem transportPolBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
       SubtypeMixed D Δ Γ G ε Α τ τ' →
       ∀ (Γ' : LftCtx) (G' : Finset BC.Lifetime) (Α' : BC.LftSet) (ε' : Polarity),
         BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx →
-        BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
+        KillSubPol ε Γ.toLftCtx Γ'.toLftCtx G G' →
         AlphaRetargetIn Γ'.toLftCtx Α Α' →
         Polarity.TransRel G G' ε ε' →
         SubtypeMixed D Δ Γ' G' ε' Α' τ τ') ∧
@@ -726,26 +875,26 @@ private theorem transportPolBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
       ForgettableMixed D Δ Γ G ε Α inside τ →
       ∀ (Γ' : LftCtx) (G' : Finset BC.Lifetime) (Α' : BC.LftSet) (ε' : Polarity),
         BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx →
-        BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
+        KillSubPol ε Γ.toLftCtx Γ'.toLftCtx G G' →
         AlphaRetargetIn Γ'.toLftCtx Α Α' →
         Polarity.TransRel G G' ε ε' →
         ForgettableMixed D Δ Γ' G' ε' Α' inside τ) := by
   refine ⟨@SubtypeMixed.rec D Δ
     (motive_1 := fun Γ G ε Α τ τ' _ => ∀ (Γ' : LftCtx) (G' : Finset BC.Lifetime) (Α' : BC.LftSet) (ε' : Polarity),
       BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx →
-      BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
+      KillSubPol ε Γ.toLftCtx Γ'.toLftCtx G G' →
       AlphaRetargetIn Γ'.toLftCtx Α Α' →
       Polarity.TransRel G G' ε ε' →
       SubtypeMixed D Δ Γ' G' ε' Α' τ τ')
     (motive_2 := fun Γ G ε p τ τ' _ => ∀ (Γ' : LftCtx) (G' : Finset BC.Lifetime) (ε' : Polarity),
       BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx →
-      BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
+      KillSubPol ε Γ.toLftCtx Γ'.toLftCtx G G' →
       Polarity.TransRel G G' ε ε' →
       SubtypeMixedV D Δ Γ' G' ε' p τ τ')
     (motive_3 := fun Γ G ε Α inside τ _ =>
       ∀ (Γ' : LftCtx) (G' : Finset BC.Lifetime) (Α' : BC.LftSet) (ε' : Polarity),
       BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx →
-      BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
+      KillSubPol ε Γ.toLftCtx Γ'.toLftCtx G G' →
       AlphaRetargetIn Γ'.toLftCtx Α Α' →
       Polarity.TransRel G G' ε ε' →
       ForgettableMixed D Δ Γ' G' ε' Α' inside τ)
@@ -759,19 +908,19 @@ private theorem transportPolBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     @ForgettableMixed.rec D Δ
     (motive_1 := fun Γ G ε Α τ τ' _ => ∀ (Γ' : LftCtx) (G' : Finset BC.Lifetime) (Α' : BC.LftSet) (ε' : Polarity),
       BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx →
-      BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
+      KillSubPol ε Γ.toLftCtx Γ'.toLftCtx G G' →
       AlphaRetargetIn Γ'.toLftCtx Α Α' →
       Polarity.TransRel G G' ε ε' →
       SubtypeMixed D Δ Γ' G' ε' Α' τ τ')
     (motive_2 := fun Γ G ε p τ τ' _ => ∀ (Γ' : LftCtx) (G' : Finset BC.Lifetime) (ε' : Polarity),
       BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx →
-      BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
+      KillSubPol ε Γ.toLftCtx Γ'.toLftCtx G G' →
       Polarity.TransRel G G' ε ε' →
       SubtypeMixedV D Δ Γ' G' ε' p τ τ')
     (motive_3 := fun Γ G ε Α inside τ _ =>
       ∀ (Γ' : LftCtx) (G' : Finset BC.Lifetime) (Α' : BC.LftSet) (ε' : Polarity),
       BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx →
-      BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G') →
+      KillSubPol ε Γ.toLftCtx Γ'.toLftCtx G G' →
       AlphaRetargetIn Γ'.toLftCtx Α Α' →
       Polarity.TransRel G G' ε ε' →
       ForgettableMixed D Δ Γ' G' ε' Α' inside τ)
@@ -842,7 +991,7 @@ private theorem transportPolBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
   case mutLoanRight =>
     intros; rename_i α _ _ he0 he1 _ _ ih ihf Γ' G' Α' ε' hΓ hK hΑ hε
     exact .mutLoanRight he0 he1
-      (ih (Γ'.kill α) G' Α' ε' (hΓ.kill α) (hK.killSet_kill_both α)
+      (ih (Γ'.kill α) G' Α' ε' (hΓ.kill α) (KillSubPol.kill_both hK α)
         (hΑ.mono (BC.Ctx.Le.kill_self _ α)) hε)
       (ihf Γ' G' Α' ε' hΓ hK hΑ hε)
   case mutLoanSame =>
@@ -875,31 +1024,30 @@ private theorem transportPolBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     subst hεc
     have hε' : ε' = .circ := hε
     subst hε'
-    exact .fnPtr rfl he0 he1 ((BC.Subtype.mono hK hfn).retarget_alpha
+    exact .fnPtr rfl he0 he1 ((BC.Subtype.mono (KillSubPol.le hK) hfn).retarget_alpha
       (hΑ.mono (BC.Ctx.Le.flat Γ'.toLftCtx G')))
   case fnPtrPos =>
     intros; rename_i hεm he0 he1 hlen hfr hC' hΓo hC hsat _ _ ihargs ihret Γ' G' Α' ε' hΓ hK hΑ hε
     subst hΓo
-    obtain ⟨Γb', hεm', hp, hG, ha⟩ := Polarity.TransRel.of_posOrPm hεm hε
-    obtain ⟨hfr', -, -, -, hext, hKext, hsat'⟩ := fnPos_transport hΓ hK hG hfr.dropBase hsat
+    obtain ⟨Γb', hεm', hp, hG⟩ := Polarity.TransRel.of_posOrPm hεm hε
+    obtain ⟨hfr', -, -, -, hext, hKext, hsat'⟩ := fnPos_transport hΓ (KillSubPol.of_posOrPm hεm hK) hG hfr.dropBase hsat
     have hfr'' := hfr'.addBase (fun β hβ hm => hfr.not_mem_base β hβ (hp.lifetimes_sub hm))
     refine .fnPtrPos hεm' he0 he1 hlen hfr'' hC' rfl hC hsat' ?_ ?_
     · exact fun k hk =>
-        ihargs k hk _ G' ∅ (.neg Γb') hext hKext (AlphaRetargetIn.empty _ _) ⟨Γb', rfl, hp, ha⟩
-    · exact ihret _ G' ∅ (.pos Γb') hext hKext (AlphaRetargetIn.empty _ _) ⟨Γb', rfl, hp, hG, ha⟩
+        ihargs k hk _ G' ∅ (.neg Γb') hext hKext (AlphaRetargetIn.empty _ _) ⟨Γb', rfl, hp⟩
+    · exact ihret _ G' ∅ (.pos Γb') hext hKext (AlphaRetargetIn.empty _ _) ⟨Γb', rfl, hp, hG⟩
   case fnPtrLink =>
     intros; rename_i he0 he1 _ ih Γ' G' Α' ε' hΓ hK hΑ hε
-    obtain ⟨Γb', rfl, hp, -, ha⟩ := hε
-    exact .fnPtrLink he0 he1 (ih Γ' G' Α' (.neg Γb') hΓ hK hΑ ⟨Γb', rfl, hp, ha⟩)
+    obtain ⟨Γb', rfl, hp, -⟩ := hε
+    exact .fnPtrLink he0 he1 (ih Γ' G' Α' (.neg Γb') hΓ hK hΑ ⟨Γb', rfl, hp⟩)
   case fnPtrNegKill =>
-    intros; rename_i he0 he1 hfn hpure hprot Γ' G' Α' ε' hΓ hK hΑ hε
-    obtain ⟨Γb', hε', hp, ha⟩ := hε
+    intros; rename_i he0 he1 hG₀ hfn hpure hprot Γ' G' Α' ε' hΓ hK hΑ hε
+    obtain ⟨Γb', hε', hp⟩ := hε
     subst hε'
-    exact .fnPtrNegKill he0 he1 ((BC.Subtype.mono hK hfn).retarget_alpha
-      (hΑ.mono (BC.Ctx.Le.flat Γ'.toLftCtx G'))) hpure (hprot.transport hΓ hK hp ha)
+    exact SubtypeMixed.negKill_transport he0 he1 hG₀ hfn hpure hprot hΓ hK hΑ hp
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn Γ' G' Α' ε' hΓ hK hΑ hε
-    obtain ⟨Γb', hε', -, -⟩ := hε
+    obtain ⟨Γb', hε', -⟩ := hε
     subst hε'
     exact .fnPtrNegLocal he0 he1 ((BC.Subtype.mono hΓ hfn).retarget_alpha hΑ)
   case symbolicElim => intros; exact .symbolicElim (by assumption) (by assumption)
@@ -945,7 +1093,7 @@ private theorem transportPolBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
   case fMutBorrow =>
     intros; rename_i β _ _ hv _ _ ihs ihc Γ' G' Α' ε' hΓ hK hΑ hε
     exact .mutBorrow hv
-      (ihs (Γ'.kill β) G' ∅ ε' (hΓ.kill β) (hK.killSet_kill_both β) (AlphaRetargetIn.empty _ _)
+      (ihs (Γ'.kill β) G' ∅ ε' (hΓ.kill β) (KillSubPol.kill_both hK β) (AlphaRetargetIn.empty _ _)
         hε)
       (ihc Γ' G' ∅ ε' hΓ hK (AlphaRetargetIn.empty _ _) hε)
   case fResBorrow =>
@@ -975,7 +1123,7 @@ private theorem transportPolBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
 theorem SharedSubtypeMixed.transport_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G G' : Finset BC.Lifetime} {ε ε' : Polarity} {τ τ' : BC.Value}
     (h : SharedSubtypeMixed D Δ Γ G ε τ τ') (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
-    (hK : BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G'))
+    (hK : KillSubPol ε Γ.toLftCtx Γ'.toLftCtx G G')
     (hε : Polarity.TransRel G G' ε ε') :
     SharedSubtypeMixed D Δ Γ' G' ε' τ τ' :=
   sharedTransportPol h Γ' G' ε' hΓ hK hε
@@ -985,7 +1133,7 @@ theorem SharedSubtypeMixed.transport_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ
 theorem SubtypeMixed.transport_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G G' : Finset BC.Lifetime} {ε ε' : Polarity} {Α Α' : BC.LftSet} {τ τ' : BC.Value}
     (h : SubtypeMixed D Δ Γ G ε Α τ τ') (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
-    (hK : BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G'))
+    (hK : KillSubPol ε Γ.toLftCtx Γ'.toLftCtx G G')
     (hΑ : AlphaRetargetIn Γ'.toLftCtx Α Α')
     (hε : Polarity.TransRel G G' ε ε') :
     SubtypeMixed D Δ Γ' G' ε' Α' τ τ' :=
@@ -996,7 +1144,7 @@ theorem ForgettableMixed.transport_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' 
     {G G' : Finset BC.Lifetime} {ε ε' : Polarity} {Α Α' : BC.LftSet} {inside : Bool}
     {τ : BC.Value} (h : ForgettableMixed D Δ Γ G ε Α inside τ)
     (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
-    (hK : BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G'))
+    (hK : KillSubPol ε Γ.toLftCtx Γ'.toLftCtx G G')
     (hΑ : AlphaRetargetIn Γ'.toLftCtx Α Α')
     (hε : Polarity.TransRel G G' ε ε') :
     ForgettableMixed D Δ Γ' G' ε' Α' inside τ :=

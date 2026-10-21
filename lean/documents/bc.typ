@@ -5903,12 +5903,12 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Safe-Anchor],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $r in Gamma_(b)."frozen" quad r in #lanchors($Gamma_(b)$)$, $#jlftlive($#lkillset($Gamma_(b)$, $G$)$, $r$) quad #ppath($K$, $r$, $o$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $r in Gamma_(b)."frozen" quad forall g in G, (g, r) in #lanchors($Gamma_(b)$)$, $#jlftlive($#lkillset($Gamma_(b)$, $G$)$, $r$) quad #ppath($K$, $r$, $o$)$),
       $#psafe($Gamma_(b)$, $G$, $Gamma$, $K$, $B$, $o$)$,
     ) $,
     $ #nrule(
       name: [Safe-Dead],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $r in Gamma_(b)."frozen" quad r in #lanchors($Gamma_(b)$)$, $#jlftlive($#lkillset($Gamma_(b)$, $G$)$, $r$) quad #ppath($K$, $r$, $d$) quad #jlftdead($Gamma$, $d$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $r in Gamma_(b)."frozen" quad forall g in G, (g, r) in #lanchors($Gamma_(b)$)$, $#jlftlive($#lkillset($Gamma_(b)$, $G$)$, $r$) quad #ppath($K$, $r$, $d$) quad #jlftdead($Gamma$, $d$)$),
       $#psafe($Gamma_(b)$, $G$, $Gamma$, $K$, $B$, $o$)$,
     ) $,
   )
@@ -6108,7 +6108,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SubtypeMixed-FnPtr-Neg-Kill],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubtype($D$, $#tobc($Delta$)$, $#lkillset($Gamma$, $G$)$, $Α$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$) quad #ppuretype($#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$, $#pprotected($Gamma_(b)$, $G$, $D$, $Gamma$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $G' <= G quad #jsubtype($D$, $#tobc($Delta$)$, $#lkillset($Gamma$, $G'$)$, $Α$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$) quad #ppuretype($#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$, $#pprotected($Gamma_(b)$, $G'$, $D$, $Gamma$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$),
       $#jsubmixed($D$, $Delta$, $Gamma$, $G$, $#polneg($Gamma_(b)$)$, $Α$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
     ) $)
   #v(1.4em)
@@ -6444,7 +6444,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtypeMixed-FnPtr-Neg-Kill],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jssubtype($D$, $#tobc($Delta$)$, $#lkillset($Gamma$, $G$)$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$) quad #ppuretype($#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$, $#pprotected($Gamma_(b)$, $G$, $D$, $Gamma$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $G' <= G quad #jssubtype($D$, $#tobc($Delta$)$, $#lkillset($Gamma$, $G'$)$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$) quad #ppuretype($#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$, $#pprotected($Gamma_(b)$, $G'$, $D$, $Gamma$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$),
       $#jssubmixed($D$, $Delta$, $Gamma$, $G$, $#polneg($Gamma_(b)$)$, $#tfnptr($n$, $C$, $tau s$, $tau$)$, $#tfnptr($n$, $C'$, $tau s'$, $tau'$)$)$,
     ) $)
   #v(1.4em)

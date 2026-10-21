@@ -92,7 +92,8 @@ private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
     {τ : BC.Value}
     (hview : SharedSubtypeVTP Γ_b D Δ Γ' source τ)
     (hAw : AnchorT Γ Γwf := by anchorT_tac)
-    (hAb : AnchorT Γwf Γ_b := by anchorT_tac) :
+    (hAb : AnchorT Γwf Γ_b := by anchorT_tac)
+    (hdWf : GhostsDropDead Γ'.toLftCtx Γwf.ghosts Γ'.ghosts := by dropDead_tac) :
     SharedSubtypeVTP Γ_b D Δ Γ' target τ := by
   induction hsteps with
   | refl =>
@@ -125,7 +126,8 @@ theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
     {τ : BC.Value}
     (hview : SharedSubtypeVTP Γ_b D Δ Γ' source τ)
     (hAw : AnchorT Γ Γwf := by anchorT_tac)
-    (hAb : AnchorT Γwf Γ_b := by anchorT_tac) :
+    (hAb : AnchorT Γwf Γ_b := by anchorT_tac)
+    (hdWf : GhostsDropDead Γ'.toLftCtx Γwf.ghosts Γ'.ghosts := by dropDead_tac) :
     SharedSubtypeVTP Γ_b D Δ Γ' target τ :=
   hsteps.sharedSubtype_of_le_true hD hΓΓ' hΓwf hgΓwf hO1w hghw hWfΓ' hgWf hGWf hWfb hgWfb hO1b hghb
     (hwf.imp fun _ hw => hw.to_allowDead) hview

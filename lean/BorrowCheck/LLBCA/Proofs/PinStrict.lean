@@ -73,7 +73,7 @@ theorem Pin.toStrict_of_valid {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
       (.fnPtr n C τs_k τ_o) :=
     BC.MixedEndAux.sharedMixed_endTransportPol hD (Polarity.endLft_fix Γ) (Polarity.endQ_fix Γ)
       (Polarity.endProt_fix hD Δ.toBC Γ) (ε := .pm Γ) (ε' := .pm Γ) ⟨rfl, rfl⟩ hsub
-      hwsig.toL hwτ.toL hwsig.closed hwτ.closed (BC.EndCtx.refl _) (BC.EndCtx.flat_self _ _)
+      hwsig.toL hwτ.toL hwsig.closed hwτ.closed (BC.EndCtx.refl _) (BC.MixedEndAux.EndLeaf.flat_self _ _)
       ⟨subset_refl _, subset_refl _⟩ hsigEnd hτ
   have hg : ∀ x x' : Option BC.Lifetime,
       (x' = x ∨ (¬ BC.LftLiveNonempty (Γ.toLftCtx.killSet Γ.ghosts) x ∧

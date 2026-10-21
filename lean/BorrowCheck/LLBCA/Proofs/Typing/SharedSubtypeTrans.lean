@@ -186,6 +186,17 @@ private theorem killCtx_le {Γ₀ Γ : LftCtx} {G₀ : Finset BC.Lifetime}
   ((BC.Ctx.Le.kill_killSet Γ₀.toLftCtx α G₀).trans (hK.kill α)).trans
     (Γ.kill_killGhosts_le α)
 
+/-- Killing a lifetime in the reading context keeps the ghosts of `G` it drops dead. -/
+private theorem GhostsDropDead.kill_right {Γ : LftCtx} {G : Finset BC.Lifetime}
+    (h : GhostsDropDead Γ.toLftCtx G Γ.ghosts) (α : Option BC.Lifetime) :
+    GhostsDropDead (Γ.kill α).toLftCtx G (Γ.kill α).ghosts := by
+  intro g hg hn hl
+  by_cases hgΓ : g ∈ Γ.ghosts
+  · exact hn (Finset.mem_inter.mpr ⟨hgΓ, hl⟩)
+  · cases α with
+    | none => exact h g hg hgΓ hl
+    | some a => exact h g hg hgΓ (BC.LftLive.of_killSet hl)
+
 set_option maxHeartbeats 1000000 in
 /-- Shared subtyping from well-formed LLBCα values composes with a `⊢_ghost` shared
     subtyping step. -/
@@ -316,7 +327,8 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
       ∀ {Γ₀ : LftCtx} {G₀ : Finset BC.Lifetime} {τ τ' : BC.Value},
       SharedSubtypeMixed D Δ Γ₀ G₀ (.pm Γ_b) τ τ' →
       ∀ {Γ : LftCtx}, BC.Ctx.Le Γ₀.toLftCtx Γ.toLftCtx →
-      BC.Ctx.Le (Γ₀.toLftCtx.killSet G₀) Γ.killGhosts → Γ.ghosts ⊆ G₀ →
+      BC.Ctx.Le (Γ₀.toLftCtx.killSet G₀) Γ.killGhosts →
+      Γ.ghosts ⊆ G₀ ∧ GhostsDropDead Γ.toLftCtx G₀ Γ.ghosts →
       SharedSubtypeVTP Γ_b D Δ Γ v τ →
       SharedSubtypeVTP Γ_b D Δ Γ v τ' := by
     intro Γ_b Γwf Αwf allowDead v ihv hwf Γ₀ G₀ τ τ' h'
@@ -383,15 +395,15 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
             subst hε
             intro Γ hΓ hK hG h
             have hstep := (SharedSubtypeMixed.fnPtrPos hmem hsource htarget hlen hfr hcl' hΓ' hcl
-              hsat hpar hout).transport_pol hΓ hK (.pm_sub hG)
+              hsat hpar hout).transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
             subst hsource; subst htarget
             exact fnCase hstep h
         | fnPtrLink hsource htarget hneg ihNeg =>
             injection hε with hb
             subst hb
             intro Γ hΓ hK hG h
-            have hstep := (SharedSubtypeMixed.fnPtrLink hsource htarget hneg).transport_pol hΓ hK
-              (.pm_sub hG)
+            have hstep := (SharedSubtypeMixed.fnPtrLink hsource htarget hneg).transport_pol hΓ (KillSub.of_le_dead hΓ hG.2)
+              (.pm_sub hG.1)
             subst hsource; subst htarget
             exact fnCase hstep h
         | fnPtrNegKill => cases hε
@@ -514,7 +526,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
             subst hε
             intro Γ hΓ hK hG h
             subst src; subst tgt
-            have hl := hinner.transport_pol hΓ hK (.pm_sub hG)
+            have hl := hinner.transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
             have hstep : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) _ _ := SharedSubtypeMixed.symbolicSubtype (s := s) rfl rfl hl
             cases h with
             | fnPtr hv hτ => cases hτ
@@ -564,8 +576,8 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
             subst hε
             intro Γ hΓ hK hG h
             subst src; subst tgt
-            have hb₀ := h₀.transport_pol hΓ hK (.pm_sub hG)
-            have hb₁ := h₁.transport_pol hΓ hK (.pm_sub hG)
+            have hb₀ := h₀.transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
+            have hb₁ := h₁.transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
             have hstep : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) _ _ := SharedSubtypeMixed.ifThenElse (s := s) rfl rfl hb₀ hb₁
             cases h with
             | fnPtr hv hτ => cases hτ
@@ -635,7 +647,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
             have hctx := BC.Ctx.Le.kill_self Γ α
             exact .mutLoanRight rfl
               (ihInner rfl (BC.Ctx.Le.kill hΓ _) (killCtx_le hK _)
-                ((LftCtx.ghosts_kill_sub _ _).trans hG) (h.kill hD α))
+                ⟨(LftCtx.ghosts_kill_sub _ _).trans hG.1, hG.2.kill_right _⟩ (h.kill hD α))
         | shrLoanRight hsource htarget hinner ihInner =>
             subst hε
             intro Γ hΓ hK hG h
@@ -658,8 +670,8 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
             intro Γ hΓ hK hG h
             replace ha := hΓ.lftLe ha
             replace hb := hΓ.lftLe hb
-            replace hc := hc.transport_pol hΓ hK (.pm_sub hG)
-            replace hf := hf.transport_pol hΓ hK (.pm_sub hG)
+            replace hc := hc.transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
+            replace hf := hf.transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
             subst hsource
             subst htarget
             rename_i α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f
@@ -718,13 +730,14 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
                 · exact hl (.mutLoan rfl rfl hb hf)
                 · exact .mutLoanRight rfl (ihF (by trivial) (hΓ.trans (BC.Ctx.Le.kill_self Γ β'))
                     (hK.trans (LftCtx.killGhosts_le_kill Γ β'))
-                    ((LftCtx.ghosts_kill_sub _ _).trans hG)
+                    ⟨(LftCtx.ghosts_kill_sub _ _).trans hG.1, hG.2.kill_right _⟩
                     (hr.mono_read hD
                       (by rw [LftCtx.toLftCtx_kill, LftCtx.toLftCtx_kill]; exact BC.Ctx.Le.kill_le hb)
                       (LftCtx.killGhosts_kill_le_of_lftLe hb)
                       (LftCtx.ghosts_kill_of_le (LftCtx.ghosts_kill_sub _ _)
                         (by rw [LftCtx.toLftCtx_kill, LftCtx.toLftCtx_kill]
-                            exact BC.Ctx.Le.kill_le hb))))
+                            exact BC.Ctx.Le.kill_le hb))
+                      (GhostsDropDead.kill_of_sub Γ β' (LftCtx.ghosts_kill_sub _ _))))
             | virtualMutLoanSkip hv hi =>
                 subst hv
                 exact .virtualMutLoanSkip rfl (ihv hwf.1 hi hstep
@@ -754,8 +767,8 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
             intro Γ hΓ hK hG h
             replace ha := hΓ.lftLe ha
             replace hb := hΓ.lftLe hb
-            replace hp := hp.transport_pol hΓ hK (.pm_sub hG)
-            replace hf := hf.transport_pol hΓ hK (.pm_sub hG)
+            replace hp := hp.transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
+            replace hf := hf.transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
             subst hsource
             subst htarget
             have hstep : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) _ _ := SharedSubtypeMixed.resBorrow rfl rfl ha hb hp hf
@@ -986,8 +999,8 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
             subst hε
             intro Γ hΓ hK hG h
             replace hα := hΓ.lftLe hα
-            replace hpromise := hpromise.transport_pol hΓ hK (.pm_sub hG)
-            replace hcurrent := hcurrent.transport_pol hΓ hK (.pm_sub hG)
+            replace hpromise := hpromise.transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
+            replace hcurrent := hcurrent.transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
             subst hsource
             subst htarget
             rename_i α β τ_p τ'_p τ_c τ'_c
@@ -1110,7 +1123,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
             subst hε
             intro Γ hΓ hK hG h
             replace hα := hΓ.lftLe hα
-            replace hcurrent := hcurrent.transport_pol hΓ hK (.pm_sub hG)
+            replace hcurrent := hcurrent.transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
             subst hsource
             subst htarget
             rename_i α β τ_inner τ'_inner
@@ -1219,7 +1232,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
             subst hε
             intro Γ hΓ hK hG h
             replace hα := hΓ.lftLe hα
-            replace hcurrent := hcurrent.transport_pol hΓ hK (.pm_sub hG)
+            replace hcurrent := hcurrent.transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
             subst hsource
             subst htarget
             have hstep : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) _ _ := SharedSubtypeMixed.mutLoan rfl rfl hα hcurrent
@@ -1279,9 +1292,10 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
                 exact .mutLoanRight rfl
                   (ihCurrent (by trivial) (BC.Ctx.Le.trans hΓ (BC.Ctx.Le.kill_self Γ β))
                     (hK.trans (LftCtx.killGhosts_le_kill Γ β))
-                    ((LftCtx.ghosts_kill_sub _ _).trans hG)
+                    ⟨(LftCtx.ghosts_kill_sub _ _).trans hG.1, hG.2.kill_right _⟩
                     (hinner.mono_read hD hctx (LftCtx.killGhosts_kill_le_of_lftLe hα)
-                      (LftCtx.ghosts_kill_of_le (LftCtx.ghosts_kill_sub _ _) hctx)))
+                      (LftCtx.ghosts_kill_of_le (LftCtx.ghosts_kill_sub _ _) hctx)
+                      (GhostsDropDead.kill_of_sub Γ β (LftCtx.ghosts_kill_sub _ _))))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -1337,7 +1351,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
         | shrLoan hsource htarget hcurrent ihCurrent =>
             subst hε
             intro Γ hΓ hK hG h
-            replace hcurrent := hcurrent.transport_pol hΓ hK (.pm_sub hG)
+            replace hcurrent := hcurrent.transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
             subst hsource
             subst htarget
             rename_i α β τ_inner τ'_inner
@@ -1447,7 +1461,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
         | box hsource htarget hcurrent ihCurrent =>
             subst hε
             intro Γ hΓ hK hG h
-            replace hcurrent := hcurrent.transport_pol hΓ hK (.pm_sub hG)
+            replace hcurrent := hcurrent.transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
             subst hsource
             subst htarget
             rename_i τ_inner τ'_inner
@@ -1547,7 +1561,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
         | @tuple Γbase G₀ ε₀ src tgt τs τs' hsource htarget hlen hcomponents ihComponents =>
             subst hε
             intro Γ hΓ hK hG h
-            replace hcomponents := fun i hi => (hcomponents i hi).transport_pol hΓ hK (.pm_sub hG)
+            replace hcomponents := fun i hi => (hcomponents i hi).transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
             subst hsource
             subst htarget
             have htuple : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) (.tuple τs) (.tuple τs') :=
@@ -1648,7 +1662,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
             subst hε
             intro Γ hΓ hK hG h
             replace hdead := hΓ.lftDead hdead
-            replace hcurrent := hcurrent.transport_pol hΓ hK (.pm_sub hG)
+            replace hcurrent := hcurrent.transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
             subst hsource
             subst htarget
             have houter : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) _ _ := SharedSubtypeMixed.mutLoanDeadLeft rfl rfl hdead hcurrent
@@ -1708,8 +1722,9 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
                     have hback := BC.Ctx.Le.kill_dead_reverse hdead
                     exact (ihCurrent (by trivial) (hΓ.trans hkill)
                       (hK.trans (LftCtx.killGhosts_le_kill Γ (some α₀)))
-                      ((LftCtx.ghosts_kill_sub _ _).trans hG) hinner).mono_read hD hback
+                      ⟨(LftCtx.ghosts_kill_sub _ _).trans hG.1, hG.2.kill_right _⟩ hinner).mono_read hD hback
                       (LftCtx.kill_dead_killGhosts_le hdead) (LftCtx.ghosts_kill_of_le subset_rfl hback)
+                      (GhostsDropDead.of_sub (LftCtx.ghosts_kill_sub _ _))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -1760,7 +1775,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
         | @shrLoanLeft Γbase G₀ ε₀ src tgt α_lft τ_source τ_target hsource htarget hcurrent ihCurrent =>
             subst hε
             intro Γ hΓ hK hG h
-            replace hcurrent := hcurrent.transport_pol hΓ hK (.pm_sub hG)
+            replace hcurrent := hcurrent.transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
             subst hsource
             subst htarget
             have houter : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) _ _ := SharedSubtypeMixed.shrLoanLeft (α := α_lft) rfl rfl hcurrent
@@ -1865,7 +1880,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
             subst hε
             intro Γ hΓ hK hG h
             replace hlft := fun i hi => (hlft i hi).mono hΓ
-            replace hargs := fun i hi => (hargs i hi).transport_pol hΓ hK (.pm_sub hG)
+            replace hargs := fun i hi => (hargs i hi).transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
             replace hbc := fun j hj hne hg => (hbc j hj hne hg).mono hΓ
             subst hsource
             subst htarget
@@ -2009,7 +2024,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
         | cons hsource htarget hlenτ hargs hlenυ hfields ihFields =>
             subst hε
             intro Γ hΓ hK hG h
-            replace hfields := fun i hi => (hfields i hi).transport_pol hΓ hK (.pm_sub hG)
+            replace hfields := fun i hi => (hfields i hi).transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
             subst hsource
             subst htarget
             rename_i T m τs τs' υs υs'
@@ -2112,7 +2127,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
         | consAdt hsource htarget hdB hlenα hlenτ hargs hnidx hfieldTypes hlenυ hfields ihFields =>
             subst hε
             intro Γ hΓ hK hG h
-            replace hfields := fun i hi => (hfields i hi).transport_pol hΓ hK (.pm_sub hG)
+            replace hfields := fun i hi => (hfields i hi).transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
             subst hsource
             subst htarget
             have hstep : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) _ _ := SharedSubtypeMixed.consAdt rfl rfl hdB hlenα hlenτ hargs
@@ -2215,7 +2230,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
         | adtStruct hsource htarget hdB hlenα hone hlenτ hargs hfieldTypes hlenυ hfields ihFields =>
             subst hε
             intro Γ hΓ hK hG h
-            replace hfields := fun i hi => (hfields i hi).transport_pol hΓ hK (.pm_sub hG)
+            replace hfields := fun i hi => (hfields i hi).transport_pol hΓ (KillSub.of_le_dead hΓ hG.2) (.pm_sub hG.1)
             subst hsource
             subst htarget
             have hstep : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) _ _ := SharedSubtypeMixed.adtStruct rfl rfl hdB hlenα hone hlenτ
@@ -2339,7 +2354,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
         intro Γ_b Γ Γwf Αwf allowDead v τ τ' hwf h h' hv
         exact keyInner
           (fun hwf₀ h₀ h₀' hlt => ihN hwf₀ h₀ h₀' (by omega)) hwf
-          h' (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) subset_rfl h
+          h' (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) ⟨subset_rfl, GhostsDropDead.of_sub subset_rfl⟩ h
   exact key (sizeOf v + 1) hwf h h' (by omega)
 
 /-- Shared subtyping from well-formed LLBCα values composes with BC shared

@@ -10,6 +10,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndGhost
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.ReorgFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrReduction
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrInstance
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrForget
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrOutput
 public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.LLBCA.Proofs.EmptyInst
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.ExecutionStep
@@ -356,64 +358,63 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
       rwa [lftSubst_of_inst hnd hσlft hs, lftSubst_of_inst hnd hσlft hl] at h
     · /- PN-TODO(B18-WP2): the argument typings at `±Γ₁` of `Γ₁ = freeze_ptr(Γ₀)` and the
          output widening.
-         `callPtr_pin_lifetimes` gives the instance `lγ = collapse_Φ(κ⃗')` of the pin, opened at
-         `αs` by F-inst (`Φ = kill(Γ₀, ghosts(Γ) ∪ {γ})`). Remaining (non-nested case,
-         `Γ.ghosts = ∅`, so `Φ = Γ`): F-inst also gives `τ'_k ≤ˢ X_k` (input of the pinned
-         signature at `κ⃗'`, `τ⃗''`) and `X_out ≤ˢ τ_out` in `Φ`, both callable (Lemma R,
-         `SharedSubtype.toSubtype_of_callable`); `X_k`, `X_out` are equivalent in `Φ` to the
-         instances at `lγ` and at the collapsed type arguments (L2, `CallFrag.deadMove` with
-         `LftDeadMove.collapse`, up to layout equivalence of the re-instantiated type arguments),
-         which settles the output in BC at `Γ`. For the inputs the comparison must be moved to
-         the mixed typing of `Γ₀` (top level in `Γ₀`, where `γ` is live; function-pointer leaves
-         in `Φ`): a deep trans-free induction on the shared derivation in `Φ` between the
-         callable `τ'_k` (lifetimes live in `Φ`) and the collapsed instance (lifetimes `γ` or
-         live in `Γ₀`), transferring each lifetime premise from `Φ` to `Γ₀` (`γ` is below every
-         lifetime live in `Φ`, `LftLe.killSet_live_inv`), then `υ_k ≤ τ'_k` lifted by P-mono.
-         WP4 (reports/pD7-log.md): the typings are required at `±Γ₁`, `Γ₁ = freeze_ptr(Γ₀)` (the
-         links of the callee's entry frame), and cannot be lifted from `⊢_ghost` afterwards
-         (`fn() → &∅ u32 ≤ fn() → &γ u32` holds at `∘` only). The induction above must therefore
-         produce `±Γ₁` derivations directly, with a per-leaf choice at the function-pointer
-         leaves: `-FnPtr-Pos` (comparison in `Γ₁`, `γ` live and below every lifetime live in
-         `Φ`) when the leaf's right-hand side has an output occurrence at `γ`, otherwise
-         `-FnPtr-Link` + `-Neg-Kill` (BC in `kill(Γ₁, ghosts)`; every live output occurrence
-         other than `γ` is its own anchor in `Γ₁`, `Safe-Anchor`, RC-11b); the guarded type
-         arguments of `SubtypeMixed-Adt`/`ForgettableMixed-Adt` (RC-15/RC-16) must be compared
-         by BC in `Γ₁` as well. In the non-nested case, the pattern that breaks both choices
-         (value side `∅`, declared side `γ` at the same position) is excluded because `τ'_k`
-         is callable (all its lifetimes live).
-         Nested case: the collapse must be taken in `kill(Γ₀, G)` with the enclosing ghosts in
-         `G`; see reports/pD5-log.md.
-         ON HOLD (RC-19): with pins read at `±Γ_b`, a pin may be a whole `-Neg-Kill` leaf in a
-         nested call, and the conclusions on the constraints, the argument typings and the
-         output widening may fail (agent A's PS-1 counterexample
-         `R = fn() → for<c where c ≤ g> fn(&r u32)` for the output); the statement of this lemma
-         is pending A's restatement. -/
+         Arguments (BLOCKED, owner decision; reports/pD12-log.md): the conjunct is false even
+         when `Γ` has no ghost. Counterexample: `f<'a>(p : for<b,b2 where b ≤ 'a> fn(&b2 u32)
+         → &b u32)`, called through a pointer of visible type
+         `fn(for<b,b2 where b ≤ b2> fn(&b2 u32) → &b u32)` (from `f<ρ>` after `ρ` ended, pin
+         instance `'a ↦ ∅`), with an argument of type `τ' = for<b,b2 where b ≤ b2> fn(&b2 u32)
+         → &b u32`. The collapse gives `'a ↦ γ` and the declared type
+         `Y = for<b,b2 where b ≤ γ> fn(&b2 u32) → &b u32`. At `±Γ₁`, `τ' ≤ Y` has no
+         derivation: `-FnPtr-Pos` and `-Neg-Local` need `b ≤ b2` in `Γ₁ ∪ {b, b2, b ≤ γ}`
+         (false, `b` stays live), and `-Neg-Kill` (whose BC comparison holds in
+         `kill(Γ₁, {γ})`, where opening kills `b`) is not protected: the output occurrence
+         `b` of `Y` is live in the opened `Γ₁` and unsafe (its only upper bound is `γ`). The
+         WP4 analysis (reports/pD7-log.md) only covered free lifetimes; a where-clause on a collapsed
+         lifetime is the missing case. Proposal (P-SafeGhost): a rule `Safe-Ghost`
+         (`o ≤*_K g` with `g ∈ G` makes `o` safe), or reading the liveness of the output
+         occurrences of `protected` in `kill(Γ', G)`. With it, such leaves are `-FnPtr-Link`
+         + `-Neg-Kill` leaves; the per-leaf construction (`-FnPtr-Pos` where a leaf compares
+         live lifetimes only, BC in `Γ₁` by `Subtype.freshBelow` and P-mono) remains to be
+         written; the step `υ_k ≤ τ'_k` lifts by `Subtype.freshBelow` and
+         `SubtypeMixed.of_bc_le_pm`.
+         Output, no ghost in `Γ` (`Φ = Γ`): `BC.FunDecl.sig_output_inst`
+         (`Sim/Call/CallPtrOutput.lean`) gives `Γ ⊢ X_out ≤ τ_out` for the pinned instance
+         `X_out = output[κ⃗[β⃗ ↦ α⃗], τ⃗''[β⃗ ↦ α⃗]]`. Remaining: `Γ ⊢ output.subst σ ≤ X_out`,
+         with (i) `callPtr_pin_lifetimes` exposing `lγ = collapse_Γ(κ⃗[β⃗ ↦ α⃗])` for the same
+         pin witnesses (a dead move of the lifetime arguments, `LftDeadMove.lftComp`);
+         (ii) the type arguments: `τ⃗''` is fixed by the renaming (`β⃗` fresh for `τ⃗_v`) and
+         off-layout equal to `τ⃗_v` (`τ⃗_v` is callable with `∅` read as live, so it has no
+         dead lifetime outside its layout annotations), hence layout equivalent; `τ_j` and
+         `collapse_Γ(τ_j)` are equivalent in `Γ` (`Value.CallableAt.deadMove` with
+         `LftDeadMove.collapse`); (iii) the congruence of the instantiation of `f`'s
+         (invariant) binders at equivalent arguments (`SubstHdr.transport` needs `WfDeclTy`
+         of the signature types, or a direct induction).
+         Nested case (ghosts in `Γ`): part of the nested design of all WP2 parts (RC-24,
+         agent A); see agent A's PS-1 counterexample `R = fn() → for<c where c ≤ g> fn(&r u32)`
+         for the output. -/
       sorry
   · exact callPtr_typeArg_collapse hD hfresh.1 (hwτs τ hτ) (hsym τ hτ) (hval τ hτ) (hcall τ hτ)
       |>.imp_right fun h => ⟨h.1, h.2.1⟩
   · have hτm := List.mem_of_getElem? hj
     exact callPtr_typeArg_collapse_moveable hD (hwτs τ hτm) (hcall τ hτm) (hmove j τ hj hmc)
-  · /- PN-TODO(B18-WP2-forget): the forget clause of the collapsed type arguments in
-       `freeze_ptr(Γ₀)`. RC-21 (reports/pA5-log.md) puts the forget clause on every pin, at the
-       pin's own signature instance: the pin `hpin` of `τ_fn` (read in `Γ.freshBelow γ`) gives,
-       for every fresh `γ'`, the forgettability of `collapse_{Γ',γ'}(τ_j)` in `Γ'_γ'`, where
-       `Γ' = Γ.freshBelow γ ∪ {β⃗', open(β⃗', C_κ)}` and `C_κ` are the constraints of
-       `sig(f)[β⃗, κ⃗, τ⃗'']` (`PinForgetCl`). What remains is
-       `Forgettable.collapse_of_gammaClause(_at)` with `C₀ := C_κ`. Its hypothesis
-       `open(α⃗, C_κ)` holds in `Φ = kill(Γ₀, ghosts(Γ) ∪ {γ})` by F-inst
-       (`SharedSubtype.fnPtr_inst`, the step `hsatSig` of `callPtr_pin_lifetimes`), but it
-       cannot be moved back to the clause's context `Γ.freshBelow γ`: satisfaction transfers
-       from that context to `Φ`, not conversely (nested: a pin lifetime may be a ghost live in
-       `Γ.freshBelow γ` and dead in `Φ`; non-nested: nothing rules out a pin lifetime equal to
-       `γ`). Route: generalise `collapse_of_gammaClause(_at)` (`Ghost/CollapseForget.lean`) to
-       take the satisfaction in `Φ` under `CollapseCtx Θ Φ γ`, i.e. build the renaming
-       morphism of the extension into `Φ` instead of the base context, and map the orderings of
-       `C_κ` through the collapse with `collapse_lftLe_of_killSet`, as `callPtr_pin_lifetimes`
-       does; its "dead in `Γ'` ⇒ dead in `Φ`" step only needs the satisfaction in `Φ`. This
-       covers the nested case without the RC-19 restatement. Then relate the clause's
-       `collapse_{Γ',γ'}(τ_j)` to the `{∅ ↦ γ'}(end_{Γ'}(τ_j))` form of the lemma, and
-       instantiate `Θ = freeze_ptr(Γ₀)`, `Φ = Γ`. -/
-    sorry
+  · intro j τ hj hfc
+    by_cases hng : Γ.ghosts = ∅
+    · exact callPtr_typeArg_collapse_forgettable hD hfresh.1 hng hdecl hlenτ hwτs hsym hpin hwτfn
+        hτfn hαlen hsat j τ hj hfc
+    · /- PN-TODO(B18-WP2-forget, nested): the forget clause of the collapsed type arguments in
+         `freeze_ptr(Γ₀)` when `Γ` has ghosts. The pin's forget clause (RC-21, `PinForgetCl`)
+         is transported by `Forgettable.collapse_of_gammaClause_typing_at` as soon as the
+         opened constraints `open(α⃗, C_κ)` of the pinned signature hold in the typing context
+         `Φ` of the collapse (`callPtr_typeArg_collapse_forgettable`). F-inst on the pin only
+         gives them in `Ψ = kill(Γ₀, ghosts(Γ) ∪ {γ})`, which is `Γ` exactly when
+         `ghosts(Γ) = ∅`. With ghosts, the collapse fixed by `Eval-CallPtr-Body-*` is taken in
+         `kill(Γ₀, {γ}) = Γ`, where the ghosts are live: a constraint `g ≤ β'` or `g ≤ x` of
+         `C_κ` with a ghost `g`, trivial in `Ψ` (where `g` is dead), has no counterpart in
+         `Γ`, and the collapse in `Ψ` (the lemma with `Φ = Ψ`) differs from the collapse in
+         `Γ` on the ghosts occurring in `τ_j`. This is the nested case of B18-WP2 (the
+         collapse must be taken in `kill(Γ₀, G)` with the enclosing ghosts in `G`,
+         reports/pD5-log.md) and of RC-19. -/
+      sorry
   · have hτm := List.mem_of_getElem? hj
     exact (callPtr_typeArg_collapse hD hfresh.1 (hwτs τ hτm) (hsym τ hτm) (hval τ hτm)
       (hcall τ hτm)).2.2.2

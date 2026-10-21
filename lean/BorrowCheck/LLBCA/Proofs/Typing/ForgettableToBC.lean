@@ -174,7 +174,7 @@ theorem ForgettablePol.toBC {Δ : TyVarCtx}
          `Forgettable τ_c`. -/
       simp only [Value.toBC]
       exact .mutBorrow rfl (hsub.transport_pol (BC.Ctx.Le.kill_self _ _)
-        ((BC.Ctx.Le.kill_self _ _).killSet _) (AlphaRetargetIn.refl _ _) (Polarity.TransRel.refl _ _))
+        (KillSubPol.of_killSub (KillSub.of_le_sub (BC.Ctx.Le.kill_self _ _) subset_rfl)) (AlphaRetargetIn.refl _ _) (Polarity.TransRel.refl _ _))
         hforget.change_alpha_inside
   case virtualMutLoan =>
       intros
