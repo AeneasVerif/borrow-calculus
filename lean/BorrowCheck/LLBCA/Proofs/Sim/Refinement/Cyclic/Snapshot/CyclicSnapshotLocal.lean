@@ -124,64 +124,33 @@ theorem CyclicRepr.hasType_lower
     HasTypeMixed D Δ Γ' G .circ Α w τ :=
   SubtypeMixed.transRule ((h.toBC_subtype hb).mono hΓ hK) ht
 
-/-- **PN-TODO(PS-7-snapshot)** (narrowed from the removed placeholder
-    `SubtypeMixed.linkOfCirc`): the snapshot `w` of a value `v` (`CyclicRepr`, ordinary
-    bases) replaces `v` as the payload of a virtual mutable loan, so the snapshot comparison
-    `w ≤ v` (`CyclicRepr.toBC_subtype`, read at `∘`) is used in a link (read at `±Γ_b`).
-    Missing: the `±` reading of the snapshot comparison. Its `∘` proof
-    (`CyclicRepr.toBC_subtype_empty`) uses the `∘` facts of `CyclicRepr`/`OrdinaryBases`, which
-    the snapshot pass takes from `Value.SnapshotBounds`; the non-BC ones are the residuals
-    `lview ≤ latestFuture`, `bview ≤ latestFuture`, `erase F x y ≤ y`, `realize … ≤ φ` of
-    guided erasures (`SubtypeMixed.guidedErasure_selfRec`, the `erase`/`realize` oracles).
-    Their `±` versions are now available *as erasures*: the erasure pullback and the guided
-    erasure hold at every `ε ∉ {∘, +}` (`SubtypeMixed.erasure_pullbackRecPol`,
-    `SubtypeMixed.guidedEraseRecPol`, Ghost/MixedSnapErasePol; F1 is gone with RC-16b and RC-17),
-    but only for a relaxation given at that `ε` and with a residual at the same `Γ_b`. As stated
-    (`∘` hypotheses, *any* `Γ_b`), this lemma is `∘ ⇒ ±`: closing it needs `±` facts in
-    `CyclicRepr.OrdinaryBases` / `Value.SnapshotBounds` at the protection context of the link
-    (the snapshot pass relaxing at `±Γ_b` and recording the `±` residuals of
-    `guidedEraseRecPol`), i.e. the statement specialised to that `Γ_b`. Also feeds the
-    erased-current case of
-    `Value.cyclicSnapshot_wellFormed_of`.
-
-    Redesign (round 4, not landed): every caller instantiates `Γ_b := Γ = bases.ctx`
-    (CyclicSnapshotSource `cyclicSnapshot_pairs`, CyclicSnapshotLocal), so the statement can be
-    specialised to `Γ_b = Γ` and its inputs taken at `±Γ` from the invariant, where they are
-    links: the CMB/CML pair link (`cmlToCmb`, used `.pkill`ed by `snapshot_table`), the
-    `subtypeSequence` steps (read at `±Γ`), the field typings of abstract ADTs
-    (`HasTypeGhostPol (.pm Γ)` in `wf_value`). Steps: (1) `Env.WellFormed.snapshot_table`
-    chooses `lview`/`bview` by `SubtypeMixed.guidedEraseRecPol (PullPol.pm Γ)` on the `±`
-    relaxation (residual at `±Γ`, its `∘` form by `pkill`); (2) the `erase` oracle by choice:
-    the `±Γ` guided erasure when `x ≤^{±Γ} y`, else `SubtypeMixed.exists_snapErasure_oracle`
-    (giving both `eraseLe` and a `±` analogue); (3) the `realize` oracle likewise needs a `±Γ`
-    port of `Value.exists_realize_oracle` (CyclicSnapshotRealize, ~1850 lines, the value-level
-    guided erasure) — the main cost; (4) `±Γ` fields in `Value.SnapshotBounds`, then in
-    `CyclicRepr` itself (its `∘` facts at the `resLoan`/`cyclicResLoan`/`mutLoan`/
-    `virtualMutLoan` views, `shrBorrow`, `activatedResLoan`/`activatedResBorrow`,
-    `ifThenElse`; CheckedCyclicRefinement.lean) or a `±` twin of it produced by
-    `Value.cyclicSnapshot_repr`, and in `CyclicRepr.OrdinaryBases`
-    (`Value.cyclicSnapshot_ordinaryBases`); (5) a `±Γ` port of `CyclicRepr.toBC_subtype_empty`
-    (CyclicViewsOrdinary; its rules are polarity-uniform, the `ifThenElse` BC leaf by P-mono). -/
+/-- The snapshot `w` of a value `v` (`CyclicRepr`) replaces `v` as the payload of a virtual
+    mutable loan, of a cyclic pair or of an activated reservation, so the snapshot comparison
+    `w ≤ v` is used in a link, read at `±Γ` (the protection context of the representation's own
+    context `Γ`; every caller reads it there, in `Γ` itself or in `kill(Γ, α₀)`). It is
+    `CyclicRepr.toBC_link_of`, from the `±Γ` facts of the pass (`CyclicRepr.LinkBases`,
+    produced by `Value.cyclicSnapshot_ordinaryBases`). -/
 theorem CyclicRepr.toBC_link
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ_b : LftCtx} {G : Finset Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {G : Finset Lifetime}
     {Α : BC.LftSet} {v w : Value}
     (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
     (hK : BC.Ctx.Le (Γ.toLftCtx.killSet Γ.ghosts) (Γ'.toLftCtx.killSet G))
-    (h : CyclicRepr D Δ Γ v w) (hb : CyclicRepr.OrdinaryBases D Δ Γ v w) :
-    SubtypeMixed D Δ Γ' G (.pm Γ_b) Α w.toBC v.toBC := by
-  -- PN-TODO(PS-7-snapshot): see the docstring.
-  sorry
+    (hG : G ⊆ Γ.ghosts)
+    (h : CyclicRepr D Δ Γ v w) (hb : CyclicRepr.LinkBases D Δ Γ v w) :
+    SubtypeMixed D Δ Γ' G (.pm Γ) Α w.toBC v.toBC :=
+  h.toBC_link_of hΓ hK hG hb
 
-/-- `CyclicRepr.hasType_lower` for a link (read at `±Γ_b`). -/
+/-- `CyclicRepr.hasType_lower` for a link (read at `±Γ`). -/
 theorem CyclicRepr.hasType_lower_link
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ_b : LftCtx} {G : Finset Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {G : Finset Lifetime}
     {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
     (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
     (hK : BC.Ctx.Le (Γ.toLftCtx.killSet Γ.ghosts) (Γ'.toLftCtx.killSet G))
-    (h : CyclicRepr D Δ Γ v w) (hb : CyclicRepr.OrdinaryBases D Δ Γ v w)
-    (ht : HasTypeMixed D Δ Γ' G (.pm Γ_b) Α v τ) :
-    HasTypeMixed D Δ Γ' G (.pm Γ_b) Α w τ :=
-  SubtypeMixed.transRule (CyclicRepr.toBC_link hΓ hK h hb) ht
+    (hG : G ⊆ Γ.ghosts)
+    (h : CyclicRepr D Δ Γ v w) (hb : CyclicRepr.LinkBases D Δ Γ v w)
+    (ht : HasTypeMixed D Δ Γ' G (.pm Γ) Α v τ) :
+    HasTypeMixed D Δ Γ' G (.pm Γ) Α w τ :=
+  SubtypeMixed.transRule (CyclicRepr.toBC_link hΓ hK hG h hb) ht
 
 theorem CyclicRepr.forgettable_lower
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
@@ -943,15 +912,16 @@ theorem latestFuture_replicate_closed {τ r : BC.Value} {n : Nat} (hτ : τ.Clos
   · rw [(List.mem_replicate.mp hm).2]
     exact hr
 
-/-- The image facts and the exposure of the pass, for every value smaller than `v`.
-    They are established by `Value.cyclicSnapshot_ordinaryBases`, by induction on the
+/-- The image facts, the exposure and the `±Γ` facts of the pass, for every value smaller
+    than `v`. They are established by `Value.cyclicSnapshot_ordinaryBases`, by induction on the
     size of the value; well-formedness and representation of the pass consume them. -/
 def Value.SnapSmaller (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LLBCA.LftCtx) (bases : SnapTable)
     (v : Value) : Prop :=
   ∀ (c : Value) (A : BC.LftSet) (hidden : Bool), sizeOf c < sizeOf v →
     c.WellFormed D Δ Γ A true → c.SnapshotBounds D Δ Γ A bases →
     CyclicRepr.OrdinaryBases D Δ Γ c (c.cyclicSnapshot bases hidden A) ∧
-      (hidden = true → (c.cyclicSnapshot bases hidden A).Exposed)
+      (hidden = true → (c.cyclicSnapshot bases hidden A).Exposed) ∧
+      CyclicRepr.LinkBases D Δ Γ c (c.cyclicSnapshot bases hidden A)
 
 theorem Value.SnapSmaller.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
     {bases : SnapTable} {v c : Value} (hs : v.SnapSmaller D Δ Γ bases)
@@ -964,8 +934,18 @@ theorem Value.SnapSmaller.child {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.Lft
     (hw : c.WellFormed D Δ Γ A allow) (hb : c.SnapshotBounds D Δ Γ A bases)
     (hidden : Bool) :
     CyclicRepr.OrdinaryBases D Δ Γ c (c.cyclicSnapshot bases hidden A) ∧
-      (hidden = true → (c.cyclicSnapshot bases hidden A).Exposed) :=
+      (hidden = true → (c.cyclicSnapshot bases hidden A).Exposed) ∧
+      CyclicRepr.LinkBases D Δ Γ c (c.cyclicSnapshot bases hidden A) :=
   hs c A hidden (Value.sizeOf_childAt hc) hw.to_allowDead hb
+
+/-- The `±Γ` facts of the pass at a child (`Value.SnapSmaller.child`). -/
+theorem Value.SnapSmaller.childLink {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {bases : SnapTable} {v c : Value} {e : PathElem} {A : BC.LftSet} {allow : Bool}
+    (hs : v.SnapSmaller D Δ Γ bases) (hc : v.childAt e = some c)
+    (hw : c.WellFormed D Δ Γ A allow) (hb : c.SnapshotBounds D Δ Γ A bases)
+    (hidden : Bool) :
+    CyclicRepr.LinkBases D Δ Γ c (c.cyclicSnapshot bases hidden A) :=
+  (hs.child hc hw hb hidden).2.2
 
 /-- The representation step of an activated reserved borrow, from the decrease of its
     payload. -/
@@ -1322,7 +1302,8 @@ theorem Value.cyclicSnapshot_wellFormed_of
         hv.2.2.2.2.2.1, hv.2.2.2.2.2.2.1, ?_, hv.2.2.2.2.2.2.2.2⟩
       intro he
       obtain ⟨hd, ht, hf⟩ := hv.2.2.2.2.2.2.2.1 he
-      exact ⟨hd, SubtypeMixed.transRule (hr.toBC_link (.refl _) (.refl _) ho) ht,
+      have hoL := hs.childLink (e := .loan) rfl hv.2.2.2.1 hbc hidden
+      exact ⟨hd, SubtypeMixed.transRule (hr.toBC_link (.refl _) (.refl _) subset_rfl hoL) ht,
         (hr.forgettable_lower hD ho hv.2.2.2.1 hc (hbc.snapshot_allValid hD _ _)
           (hf.change_alpha (fun _ _ => Or.inl rfl))).change_alpha (fun _ _ => Or.inl rfl)⟩
   | resBorrow res_b ℓ a₀ α p ts b₀ β f₀ f =>
@@ -1380,7 +1361,8 @@ theorem Value.cyclicSnapshot_wellFormed_of
       have ho := (hs.child (e := .loan) rfl hv.2.2.1 hbc hidden).1
       have hregular : (Value.activatedResLoan α p c β f
           (l.cyclicSnapshot bases hidden Α)).WellFormed D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ Α allow :=
-        ⟨hv.1, hv.2.1, hl, hr.hasType_lower_link (.refl _) (.refl _) ho hv.2.2.2⟩
+        ⟨hv.1, hv.2.1, hl, hr.hasType_lower_link (.refl _) (.refl _) subset_rfl
+          (hs.childLink (e := .loan) rfl hv.2.2.1 hbc hidden) hv.2.2.2⟩
       cases hidden with
       | false => exact hregular
       | true =>
@@ -1401,16 +1383,19 @@ theorem Value.cyclicSnapshot_wellFormed_of
       have hr := b.cyclicSnapshot_repr_of hidden hD hv.2.1 hb' hbc (hs.mono hlt)
       have hdec := hr.toBC_subtype (Α := Α) (hs.child (e := .loan) rfl hv.2.1 hbc hidden).1
       cases hidden with
-      | false => exact ⟨hv.1, hb', (.transRule (hr.toBC_link (.refl _) (.refl _) (hs.child (e := .loan) rfl hv.2.1 hbc hidden).1) hv.2.2)⟩
+      | false => exact ⟨hv.1, hb', (.transRule (hr.toBC_link (.refl _) (.refl _) subset_rfl
+            (hs.childLink (e := .loan) rfl hv.2.1 hbc hidden)) hv.2.2)⟩
       | true =>
           cases β with
-          | none => exact ⟨hv.1, hb', (.transRule (hr.toBC_link (.refl _) (.refl _) (hs.child (e := .loan) rfl hv.2.1 hbc hidden).1) hv.2.2)⟩
+          | none => exact ⟨hv.1, hb', (.transRule (hr.toBC_link (.refl _) (.refl _) subset_rfl
+            (hs.childLink (e := .loan) rfl hv.2.1 hbc hidden)) hv.2.2)⟩
           | some β =>
               cases hproj : (b.cyclicSnapshot bases true Α).toBC.borrowCurrent with
               | none =>
                   simp only [Bool.true_and, Option.isSome_some, ↓reduceIte, hproj,
                     Option.map_none, Option.getD_none]
-                  exact ⟨hv.1, hb', (.transRule (hr.toBC_link (.refl _) (.refl _) (hs.child (e := .loan) rfl hv.2.1 hbc hidden).1) hv.2.2)⟩
+                  exact ⟨hv.1, hb', (.transRule (hr.toBC_link (.refl _) (.refl _) subset_rfl
+            (hs.childLink (e := .loan) rfl hv.2.1 hbc hidden)) hv.2.2)⟩
               | some c =>
                   have hsub := hdec.trans hv.2.2.pkill
                   have htf := hsub.toTransFreeRec hD hb'.toBC hb'.toBC_closed
@@ -1434,8 +1419,8 @@ theorem Value.cyclicSnapshot_wellFormed_of
                     -- (`CyclicRepr.toBC_link`) then the old link, read trans-free at `±`
                     have hsubPm : SubtypeMixed D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ g (.pm ⟨bases.ctx, g, hg, anc, hanc⟩) Α
                         (b.cyclicSnapshot bases true Α).toBC (.mutBorrow (some (.free β)) f p) :=
-                      .transRule (hr.toBC_link (.refl _) (.refl _)
-                        (hs.child (e := .loan) rfl hv.2.1 hbc true).1) hv.2.2
+                      .transRule (hr.toBC_link (.refl _) (.refl _) subset_rfl
+                        (hs.childLink (e := .loan) rfl hv.2.1 hbc true)) hv.2.2
                     have htfPm := hsubPm.toTransFreeRecPol hD hb'.toBC hb'.toBC_closed
                       ((hsub.closed_iff hD).mp hb'.toBC_closed)
                     obtain ⟨-, hrepPm⟩ := SubtypeMixedTFP.borrowCurrent_idx htfPm hproj
@@ -1495,7 +1480,8 @@ theorem Value.cyclicSnapshot_wellFormed_of
       have hr := c.cyclicSnapshot_repr_of true hD hv.2.2.2.1 hc hbc (hs.mono hlt)
       have ht : HasTypeGhostPol D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ (.pm ⟨bases.ctx, g, hg, anc, hanc⟩) ∅ (c.cyclicSnapshot bases true Α_c) τ_c :=
         .transRule
-          (hr.toBC_link (.refl _) (.refl _) (hs.child (e := .cycle) rfl hv.2.2.2.1 hbc true).1)
+          (hr.toBC_link (.refl _) (.refl _) subset_rfl
+            (hs.childLink (e := .cycle) rfl hv.2.2.2.1 hbc true))
           hv.2.2.1
       exact ⟨hv.1, hv.2.1, ht, hc, hv.2.2.2.2⟩
   | virtualMutLoan α₀ α c τ_f τs =>
@@ -1504,11 +1490,13 @@ theorem Value.cyclicSnapshot_wellFormed_of
       have hc := c.cyclicSnapshot_wellFormed_of hidden hD hv.1 hbc hallow (hs.mono hlt)
       have hr := c.cyclicSnapshot_repr_of hidden hD hv.1 hc hbc (hs.mono hlt)
       have ho := (hs.child (e := .loan) rfl hv.1 hbc hidden).1
-      -- PN-TODO(PS-7-snapshot): the payload of the snapshot `VML` is a `±` link: the snapshot
-      -- comparison `snapshot(c) ≤ c` at `±` (`CyclicRepr.toBC_link`), then the old payload link.
+      -- the payload of the snapshot `VML` is a `±` link: the snapshot comparison
+      -- `snapshot(c) ≤ c` at `±Γ` (`CyclicRepr.toBC_link`, read in `kill(Γ, α₀)`), then the old
+      -- payload link
       have ht := hr.hasType_lower_link (BC.Ctx.Le.kill_self bases.ctx (some α₀))
         (((BC.Ctx.Le.kill_self bases.ctx (some α₀)).killSet g).trans
-          (LftCtx.killGhosts_kill_equiv_ge ⟨bases.ctx, g, hg, anc, hanc⟩ (some α₀))) ho hv.2.2.1
+          (LftCtx.killGhosts_kill_equiv_ge ⟨bases.ctx, g, hg, anc, hanc⟩ (some α₀)))
+        Finset.inter_subset_left (hs.childLink (e := .loan) rfl hv.1 hbc hidden) hv.2.2.1
       have hf : Forgettable D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ Α true c :=
         hv.2.2.2.2.1.change_alpha (fun _ _ => Or.inl rfl)
       have hf' := hr.forgettable_lower hD ho hv.1 hc (hbc.snapshot_allValid hD _ _) hf
@@ -1633,7 +1621,7 @@ theorem Value.cyclicSnapshot_wellFormed_of
                       hwi (hbcs i hi) true)
                     have hlv := hb.live
                     obtain ⟨hle, hwr⟩ := hb.realizeLe hT
-                      (List.getElem?_eq_getElem hi') (hnew i hi) (ho.2 rfl)
+                      (List.getElem?_eq_getElem hi') (hnew i hi) (ho.2.1 rfl)
                       (((hrep i hi).toBC_subtype ho.1).trans (htyped rfl i hi hi').pkill)
                       (Value.toBC_LCv hD (hnew i hi) ((hbcs i hi).snapshot_allValid hD _ _))
                       (BC.TypeDecl.fieldTypes_LCv hD hT
@@ -1668,9 +1656,9 @@ theorem Value.cyclicSnapshot_wellFormed_of
           simp only [SnapTable.realizeAt]
           rw [Values.cyclicSnapshot_get bases false _ cs i hi₀]
           have hwi := Values.WellFormed.get hcs i hi₀
-          exact (hrep i hi₀).hasType_lower_link (.refl _) (.refl _)
-            (hs.child (e := .field i) (by simp only [Value.childAt, List.getElem?_eq_getElem hi₀])
-              hwi (hbcs i hi₀) false).1
+          exact (hrep i hi₀).hasType_lower_link (.refl _) (.refl _) subset_rfl
+            (hs.childLink (e := .field i) (by simp only [Value.childAt, List.getElem?_eq_getElem hi₀])
+              hwi (hbcs i hi₀) false)
             (htyped rfl i hi₀ hi')
       · apply Values.WellFormed.of_forall_get
         intro i hi
@@ -1941,19 +1929,262 @@ decreasing_by
     subst_vars
     simp_wf <;> omega
 
-/-- The image facts and the exposure of the pass. -/
+/-- The `±Γ` facts of the pass (`CyclicRepr.LinkBases`), from the `±Γ` facts of the source
+    (`Value.SnapshotBounds`) and those of the smaller values. -/
+theorem Value.cyclicSnapshot_linkBases_of
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {g : Finset Lifetime} {hg : g ⊆ Γ.live}
+    {anc : Finset Lifetime} {hanc : anc ⊆ Γ.frozen}
+    {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
+    (v : Value) (hidden : Bool) (hD : D.WellFormed)
+    (hv : v.WellFormed D Δ ⟨Γ, g, hg, anc, hanc⟩ Α allow)
+    (hb : v.SnapshotBounds D Δ ⟨Γ, g, hg, anc, hanc⟩ Α bases)
+    (hs : v.SnapSmaller D Δ ⟨Γ, g, hg, anc, hanc⟩ bases) :
+    CyclicRepr.LinkBases D Δ ⟨Γ, g, hg, anc, hanc⟩ v (v.cyclicSnapshot bases hidden Α) := by
+  have hctx := hb.ctx
+  simp only at hctx
+  subst hctx
+  refine CyclicRepr.LinkBases.of_childAt ⟨?view, ?abs⟩ ?child
+  case child =>
+    intro e c hc
+    obtain ⟨d, hd, hrel⟩ := Value.cyclicSnapshot_childAt hc bases hidden Α
+    have hr : Read v [e] c := Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩
+    have ho := (hs c _ (v.snapshotChildMode hidden) (Value.sizeOf_childAt hc)
+      (hv.read_at hr) (hb.subread hr)).2.2
+    rw [hb.decls] at hrel
+    exact ⟨d, hd, ho.realized hrel⟩
+  case abs =>
+    intro T n αs τs cs he
+    subst he
+    obtain ⟨⟨T_d, hT, hshape, hα, hτ, hn, hfields⟩, hcs, hhead⟩ := hv
+    cases hidden with
+    | false =>
+        rw [Value.cyclicSnapshot]
+        cases αs with
+        | none =>
+            exact .refl (by simp only [Value.toBC, Bool.or_false, Bool.not_false,
+              Bool.and_false, Bool.false_eq_true, ↓reduceIte])
+        | some αs =>
+            exact .refl (by simp only [Value.toBC, Bool.or_false, Bool.not_false,
+              Bool.and_false, Bool.false_eq_true, ↓reduceIte])
+    | true =>
+        cases αs with
+        | none => exact absurd (hshape.mpr rfl) (by simp)
+        | some αs =>
+            simp only [Option.getD_some] at hfields
+            obtain ⟨hl, -, htyped⟩ := hfields (T_d.fieldTypes n αs τs) rfl
+            rw [Value.cyclicSnapshot]
+            simp only [Bool.false_or, Bool.not_false, Bool.true_and, ↓reduceIte, Value.toBC]
+            refine .consAdt rfl (by rw [coeLft_eq_map]) hT (by simpa using hα αs rfl) rfl
+              (fun _ _ => .refl rfl) hn rfl
+              (by simp [SnapTable.realizeFields_length, Values.cyclicSnapshot_length, hl]) ?_
+            intro i hi
+            have hi₀ : i < cs.length := by
+              simpa only [List.length_map, SnapTable.realizeFields_length,
+                Values.cyclicSnapshot_length] using hi
+            have hi' : i < (T_d.fieldTypes n αs τs).length := by omega
+            have hwi := (Values.WellFormed.get hcs i hi₀).to_allowDead
+            have hbc := hb.subread_at
+              (Read.fieldAdt rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))
+              (Value.alphaAt_fieldAdt hi₀)
+            have hci : (Value.adt T n false (some αs) τs cs).childAt (.field i) = some cs[i] := by
+              simp only [Value.childAt, List.getElem?_eq_getElem hi₀]
+            have hlt := Value.sizeOf_childAt hci
+            have hnew := cs[i].cyclicSnapshot_wellFormed_of true hD hwi hbc (fun _ => rfl)
+              (hs.mono hlt)
+            have hrep := cs[i].cyclicSnapshot_repr_of true hD hwi hnew hbc (hs.mono hlt)
+            have ho := hs.child hci hwi hbc true
+            have hle := hb.realizeLePm hT (List.getElem?_eq_getElem hi') hnew (ho.2.1 rfl)
+              ((hrep.toBC_link (.refl _) (.refl _) subset_rfl ho.2.2).transRule
+                (htyped trivial i hi₀ hi'))
+            simpa only [List.getElem_map, SnapTable.realizeFields_getElem,
+              Values.cyclicSnapshot_get bases true Α cs i hi₀, SnapTable.realizeAt] using hle
+  case view =>
+    cases v with
+    | lit | fnPtr | ifThenElse | var | tuple | box | mutBorrow | deadMutBorrow
+    | cyclicMutBorrow | fakeMutLoan | shrLoan | deadShrBorrow | bot | adt =>
+        rw [Value.cyclicSnapshot]
+        trivial
+    | mutLoan | virtualMutLoan | resLoan | cyclicResLoan =>
+        rw [Value.cyclicSnapshot]
+        dsimp only [CyclicRepr.NodeView]
+        intros
+        rename_i hx
+        cases hx
+        exact .refl rfl
+    | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+        rw [Value.cyclicSnapshot]
+        dsimp only [CyclicRepr.NodeView]
+        intros
+        rename_i hx
+        cases hx
+        exact latestFuture_replicate_lePm (hb.cmlPm (.base rfl rfl))
+          (hb.cmlViewPm (.base rfl rfl))
+    | resBorrow res ℓ α₀ α p ts β₀ β f₀ f =>
+        cases hidden with
+        | false =>
+            simp only [Value.cyclicSnapshot, Bool.false_eq_true, ↓reduceIte]
+            dsimp only [CyclicRepr.NodeView]
+            intros
+            rename_i hx
+            cases hx
+            exact .refl rfl
+        | true =>
+            simp only [Value.cyclicSnapshot, ↓reduceIte]
+            dsimp only [CyclicRepr.NodeView]
+            intros
+            rename_i hx
+            cases hx
+            exact latestFuture_replicate_lePm (.refl rfl) (hb.rbPm (.base rfl rfl))
+    | cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts =>
+        cases hidden with
+        | false =>
+            simp only [Value.cyclicSnapshot, Bool.false_eq_true, ↓reduceIte]
+            dsimp only [CyclicRepr.NodeView]
+            intros
+            rename_i hx
+            cases hx
+            exact .refl rfl
+        | true =>
+            simp only [Value.cyclicSnapshot, ↓reduceIte]
+            dsimp only [CyclicRepr.NodeView]
+            intros
+            rename_i hx
+            cases hx
+            exact latestFuture_replicate_lePm (.refl rfl) (hb.crbPm (.base rfl rfl))
+    | shrBorrow ℓ α₀ τ₀ α τ =>
+        cases hidden with
+        | false =>
+            simp only [Value.cyclicSnapshot, Bool.false_eq_true, ↓reduceIte]
+            dsimp only [CyclicRepr.NodeView]
+            intros
+            rename_i hx
+            cases hx
+            exact .refl rfl
+        | true =>
+            simp only [Value.cyclicSnapshot, ↓reduceIte]
+            dsimp only [CyclicRepr.NodeView]
+            intros
+            rename_i hx
+            cases hx
+            -- PN-TODO(PS-7-snapshot/RC-18): the hidden snapshot replaces the current view `τ`
+            -- of a shared borrow by its initial view `τ₀`, so its link reading needs
+            -- `τ₀ ≤ˢ τ` at `±Γ`; `wf_value` (shared borrow) gives `τ₀ ≤ˢ τ` at `∘` only
+            -- (`hv.2.1`), and `∘ ⇒ ±` fails at function pointers (`-FnPtr-Neg-Kill` needs
+            -- `pure_type`/`protected`). Closed by RC-18 (the shared-view conjuncts of
+            -- `wf_value` read at `±Γ`), which is an owner decision (rule/invariant change).
+            sorry
+    | activatedResLoan α p c β f u =>
+        cases hidden with
+        | false =>
+            simp only [Value.cyclicSnapshot, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+            dsimp only [CyclicRepr.NodeView]
+            intros
+            rename_i hx
+            cases hx
+            exact .refl rfl
+        | true =>
+            cases β with
+            | some β =>
+                simp only [Value.cyclicSnapshot, Bool.true_and, Option.isNone_some,
+                  Bool.false_eq_true, ↓reduceIte]
+                dsimp only [CyclicRepr.NodeView]
+                intros
+                rename_i hx
+                cases hx
+                exact .refl rfl
+            | none =>
+                have hbc := hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))
+                have hlt := Value.sizeOf_childAt (v := .activatedResLoan α p c none f u)
+                  (e := .loan) rfl
+                have hu := hv.2.2.1.to_allowDead
+                have hl := u.cyclicSnapshot_wellFormed_of true hD hu hbc (fun _ => rfl)
+                  (hs.mono hlt)
+                have hr := u.cyclicSnapshot_repr_of true hD hu hl hbc (hs.mono hlt)
+                have hdec : SubtypeMixed D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ g
+                    (.pm ⟨bases.ctx, g, hg, anc, hanc⟩) Α (u.cyclicSnapshot bases true Α).toBC
+                    u.toBC :=
+                  hr.toBC_link (.refl _) (.refl _) subset_rfl
+                    (hs.childLink (e := .loan) rfl hv.2.2.1 hbc true)
+                have hf : SubtypeMixed D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ g
+                    (.pm ⟨bases.ctx, g, hg, anc, hanc⟩) Α (u.cyclicSnapshot bases true Α).toBC f :=
+                  .transRule (.transRule hdec hv.2.2.2) (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+                simp only [Value.cyclicSnapshot, Bool.true_and, Option.isNone_none, ↓reduceIte]
+                dsimp only [CyclicRepr.NodeView]
+                intros
+                rename_i hx
+                cases hx
+                exact hb.eraseLePm _ _ _ hf hl.toBC (hl.weak hD).toBC_closed
+    | activatedResBorrow α p β f u =>
+        cases hidden with
+        | false =>
+            simp only [Value.cyclicSnapshot, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+            dsimp only [CyclicRepr.NodeView]
+            intros
+            rename_i hx
+            cases hx
+            exact .refl rfl
+        | true =>
+            cases β with
+            | none =>
+                simp only [Value.cyclicSnapshot, Bool.true_and, Option.isSome_none,
+                  Bool.false_eq_true, ↓reduceIte]
+                dsimp only [CyclicRepr.NodeView]
+                intros
+                rename_i hx
+                cases hx
+                exact .refl rfl
+            | some β =>
+                have hbc := hb.subread (Read.activatedResBorrow rfl rfl (.base rfl rfl))
+                have hlt := Value.sizeOf_childAt (v := .activatedResBorrow α p (some β) f u)
+                  (e := .loan) rfl
+                have hu := hv.2.1.to_allowDead
+                have hb' := u.cyclicSnapshot_wellFormed_of true hD hu hbc (fun _ => rfl)
+                  (hs.mono hlt)
+                have hr := u.cyclicSnapshot_repr_of true hD hu hb' hbc (hs.mono hlt)
+                cases hproj : (u.cyclicSnapshot bases true Α).toBC.borrowCurrent with
+                | none =>
+                    simp only [Value.cyclicSnapshot, Bool.true_and, Option.isSome_some, ↓reduceIte,
+                      hproj, Option.map_none, Option.getD_none]
+                    dsimp only [CyclicRepr.NodeView]
+                    intros
+                    rename_i hx
+                    cases hx
+                    exact .refl rfl
+                | some c =>
+                    have hsubPm : SubtypeMixed D Δ ⟨bases.ctx, g, hg, anc, hanc⟩ g
+                        (.pm ⟨bases.ctx, g, hg, anc, hanc⟩) Α (u.cyclicSnapshot bases true Α).toBC
+                        (.mutBorrow (some (.free β)) f p) :=
+                      .transRule (hr.toBC_link (.refl _) (.refl _) subset_rfl
+                        (hs.childLink (e := .loan) rfl hv.2.1 hbc true)) hv.2.2
+                    have htfPm := hsubPm.toTransFreeRecPol hD hb'.toBC hb'.toBC_closed
+                      ((hsubPm.pkill.closed_iff hD).mp hb'.toBC_closed)
+                    obtain ⟨hcur, -⟩ := SubtypeMixedTFP.borrowCurrent_idx htfPm hproj
+                    have hhead := hv.toBC
+                    simp only [Value.toBC, BC.Value.WellFormedL] at hhead
+                    have hcc : c.Closed := (hcur.pkill.closed_iff hD).mpr (by lcv_close)
+                    have hcw := (hcur.pkill.wellFormedL_iff hD hcc).mpr hhead.2.1
+                    simp only [Value.cyclicSnapshot, Bool.true_and, Option.isSome_some, ↓reduceIte,
+                      hproj, Option.map_some, Option.getD_some]
+                    dsimp only [CyclicRepr.NodeView]
+                    intros
+                    rename_i hx
+                    cases hx
+                    exact hb.eraseLePm _ _ _ hcur hcw hcc
+
+/-- The image facts, the exposure and the `±Γ` facts of the pass. -/
 theorem Value.cyclicSnapshot_ordinaryBases
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {g : Finset Lifetime} {hg : g ⊆ Γ.live} {anc : Finset Lifetime} {hanc : anc ⊆ Γ.frozen}
     {Α : BC.LftSet} {allow : Bool} {bases : SnapTable}
     (v : Value) (hidden : Bool) (hD : D.WellFormed)
     (hv : v.WellFormed D Δ ⟨Γ, g, hg, anc, hanc⟩ Α allow) (hb : v.SnapshotBounds D Δ ⟨Γ, g, hg, anc, hanc⟩ Α bases) :
     CyclicRepr.OrdinaryBases D Δ ⟨Γ, g, hg, anc, hanc⟩ v (v.cyclicSnapshot bases hidden Α) ∧
-      (hidden = true → (v.cyclicSnapshot bases hidden Α).Exposed) := by
-  refine ⟨?_, fun h => by
-    subst h
-    exact v.cyclicSnapshot_exposed bases Α⟩
+      (hidden = true → (v.cyclicSnapshot bases hidden Α).Exposed) ∧
+      CyclicRepr.LinkBases D Δ ⟨Γ, g, hg, anc, hanc⟩ v (v.cyclicSnapshot bases hidden Α) := by
   have hs : v.SnapSmaller D Δ ⟨Γ, g, hg, anc, hanc⟩ bases := fun c _ hidden' hlt hc hbc =>
     c.cyclicSnapshot_ordinaryBases hidden' hD hc hbc
+  refine ⟨?_, fun h => by
+    subst h
+    exact v.cyclicSnapshot_exposed bases Α, v.cyclicSnapshot_linkBases_of hidden hD hv hb hs⟩
   have hctx := hb.ctx
   simp only at hctx
   subst hctx
@@ -2026,7 +2257,7 @@ theorem Value.cyclicSnapshot_ordinaryBases
             have hrep := cs[i].cyclicSnapshot_repr_of true hD hwi hnew hbc (hs.mono hlt)
             have ho := hs.child hci hwi hbc true
             have hlv := hb.live
-            obtain ⟨hle, -⟩ := hb.realizeLe hT (List.getElem?_eq_getElem hi') hnew (ho.2 rfl)
+            obtain ⟨hle, -⟩ := hb.realizeLe hT (List.getElem?_eq_getElem hi') hnew (ho.2.1 rfl)
               ((hrep.toBC_subtype ho.1).trans (htyped trivial i hi₀ hi').pkill)
               (Value.toBC_LCv hD hnew (hbc.snapshot_allValid hD _ _))
               (BC.TypeDecl.fieldTypes_LCv hD hT
