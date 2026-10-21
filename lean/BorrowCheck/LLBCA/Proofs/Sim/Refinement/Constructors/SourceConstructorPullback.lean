@@ -649,7 +649,7 @@ private theorem pullbackVT_legacy
     SourceConstructorPullbackVT D Δ Γ Ω Gb base target := by
   intro pre v initial hr hw hli hlb hbc hbase hold hnew
   obtain ⟨ζ, hc, hv, ht⟩ :=
-    SharedSubtypeVT.constructor_pullback hwf hr hG hw hli hlb hbc hbase h hold hnew
+    SharedSubtypeVT.constructor_pullback_mixed hwf hr hG hw hli hlb hbc hbase h hold hnew
   exact ⟨ζ, .legacy hc, hv, ht⟩
 
 private theorem pullbackVT_trans
@@ -730,12 +730,660 @@ private theorem pullbackVT_resLoanFuture
     (.mutLoanRight (α := none) rfl rfl (by rw [LLBCA.LftCtx.kill_none]; exact ht))
     (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))⟩
 
+/-- The common reductions of the value-level pullback at a constructor-headed base: values
+    without function pointers (`pullbackVT_noFnPtr`), loans of the initial view, and the
+    transparent runtime wrappers of the value. The remaining structural cases are `direct`. -/
+private theorem pullbackVT_prelude
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Gb : Finset Lifetime} {Ω : Env}
+    {base target : BC.Value} {pre : Path} {v : Value} {initial : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hG : Gb ⊆ Γ.ghosts)
+    (hhead : base.ConstructorHead) (hctor : BC.SourceConstructorRefines D Γ base target)
+    (direct : ∀ {pre : Path} {v : Value} {initial : BC.Value}, EnvRead Ω pre v →
+      initial.WellFormedV D Δ.toBC → initial.AllValidLifetimes Γ →
+      base.AllValidLifetimes Γ → base.Closed →
+      SharedSubtypeMixed D Δ Γ Gb .circ initial base →
+      SharedSubtypeVT D Δ Γ v initial → SharedSubtypeVT D Δ Γ v target →
+      ¬ v.NoFnPtr → initial.ConstructorHead → target.ConstructorHead →
+      (∀ e child, v.preparationChild ≠ some (e, child)) →
+      (∀ vis ℓ A α future suffix, v ≠ .cyclicMutLoan vis ℓ A α future suffix) →
+      (∀ α p c β f child, v ≠ .activatedResLoan α p c β f child) →
+      (∀ α p β f child, v ≠ .activatedResBorrow α p β f child) →
+      (¬ ∃ s b child other₀ other, v = .ifThenElse s b child other₀ other) →
+      (∀ α c, initial ≠ .mutLoan α c) → (∀ α c, initial ≠ .shrLoan α c) →
+      (∀ α p c β f, initial ≠ .resLoan α p c β f) →
+      ∃ ζ, BC.SourceConstructorRefines D Γ initial ζ ∧
+        SharedSubtypeVT D Δ Γ v ζ ∧ SharedSubtypeMixed D Δ Γ Gb .circ ζ target)
+    (hr : EnvRead Ω pre v)
+    (hw : initial.WellFormedV D Δ.toBC) (hli : initial.AllValidLifetimes Γ)
+    (hlb : base.AllValidLifetimes Γ) (hbc : base.Closed)
+    (hbase : SharedSubtypeMixed D Δ Γ Gb .circ initial base)
+    (hold : SharedSubtypeVT D Δ Γ v initial) (hnew : SharedSubtypeVT D Δ Γ v target) :
+    ∃ ζ, BC.SourceConstructorRefines D Γ initial ζ ∧
+      SharedSubtypeVT D Δ Γ v ζ ∧ SharedSubtypeMixed D Δ Γ Gb .circ ζ target := by
+  classical
+  have hD := hwf.declsWf
+  have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
+  by_cases hn : v.NoFnPtr
+  · exact pullbackVT_noFnPtr hwf hacyc hG hctor hr hn hw hli hlb hbc hbase hold hnew
+  have hicl : initial.Closed := SharedSubtypeVTP.closed hD hvw hold
+  have hwb : base.WellFormedV D Δ.toBC := ⟨hbc, (hbase.wellFormedL_iff hD).mp hw.toL⟩
+  have hlt := (hctor.initial_supportRec hD hwb).1 Γ.toLftCtx hlb
+  have hheadT := (hctor.sharedSubtypeRec hD hwb).constructor_head hlt hlb hhead
+  have hheadI := hbase.constructor_head hli hlb hhead
+  have hconditional : ¬ ∃ s b child other₀ other, v = .ifThenElse s b child other₀ other := by
+    rintro ⟨s, b, child, pin, other, rfl⟩
+    exact hnew.conditional_not_constructorHead rfl hlt hheadT
+  by_cases hm : ∃ α c, initial = .mutLoan α c
+  · obtain ⟨α, inner, rfl⟩ := hm
+    cases α with
+    | some α => exact hheadI.elim
+    | none =>
+        have hwi := (BC.Value.WellFormedV.mutLoan_iff.mp hw).1
+        have hs := SharedSubtypeVTP.trans hD hvw hold
+          (BC.SharedSubtype.mutLoanDeadLeft (α := none) rfl rfl (.empty) (.refl rfl))
+        obtain ⟨ζ, hc, hs, ht⟩ := pullbackVT_prelude hwf hacyc hG hhead hctor direct hr hwi
+          hli.unfoldStep.2 hlb hbc
+          (.transRule (.mutLoanRight (α := none) rfl rfl (.refl rfl)) hbase) hs hnew
+        exact ⟨_, .mutLoan hc,
+          .mutLoanRight (α := none) rfl (by rw [LLBCA.LftCtx.kill_none]; exact hs),
+          .mutLoanDeadLeft (α := none) rfl rfl .empty ht⟩
+  by_cases hsl : ∃ α c, initial = .shrLoan α c
+  · obtain ⟨α, inner, rfl⟩ := hsl
+    obtain ⟨a₀, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hicl.1
+    have hwi := (BC.Value.WellFormedV.shrLoan_iff.mp hw).1
+    have hs := SharedSubtypeVTP.trans hD hvw hold
+      (BC.SharedSubtype.shrLoanLeft rfl rfl (.refl rfl))
+    obtain ⟨ζ, hc, hs, ht⟩ := pullbackVT_prelude hwf hacyc hG hhead hctor direct hr hwi
+      hli.unfoldStep.2 hlb hbc (.transRule (.shrLoanRight rfl rfl (.refl rfl)) hbase) hs hnew
+    exact ⟨_, .shrLoan hc, .shrLoanRight rfl hs, .shrLoanLeft rfl rfl ht⟩
+  by_cases hrl : ∃ α p c β f, initial = .resLoan α p c β f
+  · obtain ⟨α, p, c, β, f, rfl⟩ := hrl
+    cases β with
+    | some β => exact hheadI.elim
+    | none =>
+        obtain rfl := AccessCoherentMixed.resLoan_empty_observer_var
+          (hwf.accessCoherentGhost hacyc hr hold) hli hicl.1
+        have hh := BC.Value.WellFormedV.resLoan_iff.mp hw
+        have hforward : BC.SharedSubtype D Δ.toBC Γ f (.resLoan none p c none f) :=
+          .transRule (.mutLoanRight (α := none) rfl rfl (.refl rfl))
+            (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1
+              (hh.1.symm.trans hh.2.1))
+        have hback := (BC.InitialLoanPath.resLoan (Γ := Γ) (α := none) (β := none) rfl .empty
+          (.refl rfl)).toSharedRec hw.2
+        have hs := SharedSubtypeVTP.trans hD hvw hold hback
+        obtain ⟨ζ, hc, hv, ht⟩ := pullbackVT_prelude hwf hacyc hG hhead hctor direct hr
+          hh.2.2.2.2.1 hli.unfoldStep.2.2.2.2 hlb hbc (.transRule (.of_bc hforward) hbase) hs hnew
+        have hζ := hc.sharedSubtypeRec (Γ := Γ.toLftCtx) hD hh.2.2.2.2.1
+        have hcomp := hζ.toCompatRec hD (hv.wellFormed hD hvw)
+        have hcf := (hh.1.symm.trans hh.2.1).trans hcomp.symm
+        exact ⟨_, hc.resLoanFuture,
+          .resLoanDeadRight (α := none) (β := none) rfl .empty hh.1 hcf
+            (.mutLoanRight (α := none) rfl (by rw [LLBCA.LftCtx.kill_none]; exact hv)),
+          .transRule (.resLoanActivate (α := none) (β := none) rfl rfl .empty hh.1 hcf)
+            (.mutLoanDeadLeft (α := none) rfl rfl .empty ht)⟩
+  by_cases hactiveL : ∃ α p c β f child, v = .activatedResLoan α p c β f child
+  · obtain ⟨α, p, c, β, f, child, rfl⟩ := hactiveL
+    have hs := hold.activatedResLoan_constructor hli hheadI hw.toL
+    have ht := hnew.activatedResLoan_constructor hlt hheadT (hnew.wellFormed hD hvw)
+    obtain ⟨ζ, hc, hs, ht⟩ := pullbackVT_prelude hwf hacyc hG hhead hctor direct
+      (hr.append (.activatedResLoan rfl rfl (.base rfl rfl))) hw hli hlb hbc hbase hs ht
+    exact ⟨ζ, hc, .activatedResLoanSkip rfl hs, ht⟩
+  by_cases hactiveB : ∃ α p β f child, v = .activatedResBorrow α p β f child
+  · obtain ⟨α, p, β, f, child, rfl⟩ := hactiveB
+    have hs := hold.activatedResBorrow_constructor hli hheadI hw.toL
+    have ht := hnew.activatedResBorrow_constructor hlt hheadT (hnew.wellFormed hD hvw)
+    obtain ⟨ζ, hc, hs, ht⟩ := pullbackVT_prelude hwf hacyc hG hhead hctor direct
+      (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl))) hw hli hlb hbc hbase hs ht
+    exact ⟨ζ, hc, .activatedResBorrowSkip rfl hs, ht⟩
+  have hvl := hwf.allLive_of_envRead hr
+  by_cases hchild : ∃ e child, v.preparationChild = some (e, child)
+  · obtain ⟨e, child, hdesc⟩ := hchild
+    have hs := hold.constructor_child hdesc hvw hvl hli hheadI
+    have ht := hnew.constructor_child hdesc hvw hvl hlt hheadT
+    have hsize := Value.preparationChild_size hdesc
+    obtain ⟨ζ, hc, hs, ht⟩ := pullbackVT_prelude hwf hacyc hG hhead hctor direct
+      (hr.append (Value.preparationChild_read hdesc)) hw hli hlb hbc hbase hs ht
+    exact ⟨ζ, hc, hs.preparation_parent hdesc, ht⟩
+  exact direct hr hw hli hlb hbc hbase hold hnew hn hheadI hheadT
+    (fun e child he => hchild ⟨e, child, he⟩)
+    (fun vis ℓ A α future suffix he => hn (by subst he; trivial))
+    (fun α p c β f child he => hactiveL ⟨α, p, c, β, f, child, he⟩)
+    (fun α p β f child he => hactiveB ⟨α, p, β, f, child, he⟩) hconditional
+    (fun α c he => hm ⟨α, c, he⟩) (fun α c he => hsl ⟨α, c, he⟩)
+    (fun α p c β f he => hrl ⟨α, p, c, β, f, he⟩)
+termination_by sizeOf initial + sizeOf v
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf
+  all_goals omega
+
+private theorem pullbackVT_box
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Gb : Finset Lifetime} {Ω : Env}
+    {old new : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hG : Gb ⊆ Γ.ghosts)
+    (h : BC.SourceConstructorRefines D Γ old new)
+    (ih : SourceConstructorPullbackVT D Δ Γ Ω Gb old new) :
+    SourceConstructorPullbackVT D Δ Γ Ω Gb (.box old) (.box new) := by
+  intro pre v initial hr hw hli hlb hbc hbase hold hnew
+  apply pullbackVT_prelude (base := .box old) hwf hacyc hG trivial h.box ?_ hr hw hli hlb hbc hbase hold hnew
+  intro pre v initial hr hw hli hlb hbc hbase hold hnew hn hheadI hheadT hnc hncy hna hnb
+    hconditional hm hsl hrl
+  have hD := hwf.declsWf
+  have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
+  have hvl := hwf.allLive_of_envRead hr
+  obtain ⟨i, rfl, hbi⟩ := hbase.box_source hm hsl hrl
+  obtain ⟨child, rfl⟩ := hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb hconditional
+  obtain ⟨ζ, hc, hs, ht⟩ := ih (hr.append (Read.derefBox rfl rfl (.base rfl rfl)))
+    (BC.Value.WellFormedV.box_iff.mp hw) hli.unfoldStep hlb.unfoldStep hbc hbi
+    hold.box_components hnew.box_components
+  exact ⟨_, .box hc, .box rfl rfl hs, .box rfl rfl ht⟩
+
+private theorem pullbackVT_mutBorrow
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Gb : Finset Lifetime} {Ω : Env}
+    {a : Lifetime} {q old new : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hG : Gb ⊆ Γ.ghosts)
+    (h : BC.SourceConstructorRefines D Γ old new)
+    (ih : SourceConstructorPullbackVT D Δ Γ Ω Gb old new) :
+    SourceConstructorPullbackVT D Δ Γ Ω Gb (.mutBorrow (some a) q old)
+      (.mutBorrow (some a) q new) := by
+  intro pre v initial hr hw hli hlb hbc hbase hold hnew
+  apply pullbackVT_prelude (base := .mutBorrow (some a) q old) hwf hacyc hG trivial
+    (h.mutBorrow (a := a) (p := q)) ?_ hr hw hli hlb
+    hbc hbase hold hnew
+  intro pre v initial hr hw hli hlb hbc hbase hold hnew hn hheadI hheadT hnc hncy hna hnb
+    hconditional hm hsl hrl
+  have hD := hwf.declsWf
+  have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
+  have hvl := hwf.allLive_of_envRead hr
+  classical
+  have hicl : initial.Closed := SharedSubtypeVTP.closed hD hvw hold
+  by_cases hrb : ∃ α p β f, initial = .resBorrow α p β f
+  · obtain ⟨α, p, β, f, rfl⟩ := hrb
+    obtain ⟨a₀, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hicl.1
+    obtain ⟨b₁, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hicl.2.2.1
+    obtain ⟨hd, hβ, hf, hp⟩ := hbase.resBorrow_view (BC.LftLiveOptV_free.mp hlb.unfoldStep.1)
+    rcases b₁ with _ | β
+    · exact ((BC.LftDead.empty.leDead hβ).not_live
+        (BC.LftLiveOptV_free.mp hlb.unfoldStep.1)).elim
+    change SharedSubtypeVT D Δ Γ v (.resBorrow _ p (some (.free β)) f) at hold
+    have hmutable : SharedSubtypeVT D Δ Γ v (.mutBorrow (some (.free β)) f p) := by
+          cases hold with
+          | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht
+          | ifThenElseFalse he ht => cases ht
+          | resBorrowRight ht hi =>
+              injection ht with h₁ h₂ h₃ h₄
+              rw [BC.LftVar.some_free_eq_monadLift] at h₃
+              subst h₂ h₃ h₄
+              exact hi
+          | resBorrow he ha hb hm hf hs =>
+              subst v
+              exact (hn trivial).elim
+          | cyclicMutLoan he hm hs =>
+              subst v
+              exact (hncy _ _ _ _ _ _ rfl).elim
+          | activatedResLoanSkip he hi =>
+              subst v
+              exact (hna _ _ _ _ _ _ rfl).elim
+          | activatedResBorrow he ht hi | activatedResBorrowSkip he hi =>
+              subst v
+              exact (hnb _ _ _ _ _ rfl).elim
+          | virtualMutLoanSkip he hi
+          | fakeMutLoanSkip he hi | botEnter he hi | shrLoanLeft he hi =>
+              subst v
+              exact (hnc _ _ rfl).elim
+          | mutLoan he hle hm hs | virtualMutLoan he hle hm hs | cyclicResLoan he hle hm hs =>
+              subst v
+              exact (((hs.mutLoan_to_resBorrow_dead (BC.LftLiveOptV_free.mp hli.unfoldStep.2.1)).leDead hle).not_live hvl.1).elim
+          | resLoan he hge hle hc hi hm hs =>
+              subst v
+              exact (((hs.resLoan_to_resBorrow_dead (BC.LftLiveOptV_free.mp hli.unfoldStep.2.1)).leDead hle).not_live hvl.2.2.1).elim
+          | lit he ht => cases ht
+          | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
+          | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
+          | cyclicResBorrow he ht | activatedResLoan he ht | box he ht | tuple he ht
+          | botBot he ht | adt he ht | cons he ht => cases ht
+          | fnPtr he ht => cases ht
+          | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
+    have hlm : (BC.Value.mutBorrow (some (.free β)) f p).AllValidLifetimes Γ :=
+      BC.Value.AllValidLifetimes.ofUnfoldStep
+        ⟨hli.unfoldStep.2.1, hli.unfoldStep.2.2.2, hli.unfoldStep.2.2.1⟩
+    obtain ⟨ℓ, α₀, α', promise₀, promise, child, rfl⟩ | ⟨ℓ, A, α', promise₀, promise, current₀,
+        current, child, rfl⟩ | ⟨ℓ, A, β₀, β', future₀, future, promise, suffix, rfl⟩ :=
+      hmutable.constructor_source hvw hvl hlm trivial hnc hncy hna hnb hconditional
+    · obtain ⟨hgeS, hpS, hsI⟩ := hmutable.mutBorrow_components
+      obtain ⟨-, -, hsT⟩ := hnew.mutBorrow_components
+      obtain ⟨ζ, hc, hv, ht⟩ := ih (hr.append (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
+        (BC.Value.WellFormedV.resBorrow_iff.mp hw).2.1 hli.unfoldStep.2.2.1 hlb.unfoldStep.2.2
+        hbc.2.2 hp hsI hsT
+      cases a₀ with
+      | some α => exact (BC.LftLiveOpt.not_dead (BC.LftLiveOptV_free.mp hli.unfoldStep.1) hd).elim
+      | none =>
+          exact ⟨_, .resBorrowCurrent hc, .resBorrowRight (α := none) (β := some β) rfl
+            (.mutBorrow rfl rfl hgeS hpS hv),
+            .transRule (.resBorrowActivate (α := none) (β := some _) rfl rfl .empty)
+              (.mutBorrow rfl rfl hβ hf ht)⟩
+    · obtain ⟨hgeS, -, -⟩ := SharedSubtypeVT.cmb_components hmutable
+      exact absurd ((hvw.2.1.leDead hgeS).leDead hβ)
+        (BC.LftLiveOpt.not_dead (BC.LftLiveOptV_free.mp hlb.unfoldStep.1))
+    · exact (hn trivial).elim
+  have hrb : ∀ α p β f, initial ≠ .resBorrow α p β f := by simpa only [not_exists] using hrb
+  obtain ⟨α, p, i, rfl, hα, hp, hb⟩ :=
+    hbase.mutBorrow_source (BC.LftLiveOpt.not_dead (BC.LftLiveOptV_free.mp hlb.unfoldStep.1))
+      hm hsl hrl hrb
+  obtain ⟨ℓ, α₀, α', promise₀, promise, child, rfl⟩ | ⟨ℓ, A, α', promise₀, promise, current₀,
+      current, child, rfl⟩ | ⟨ℓ, A, β₀, β', future₀, future, promise, suffix, rfl⟩ :=
+    hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb hconditional
+  · obtain ⟨hgeS, hpS, hsI⟩ := hold.mutBorrow_components
+    obtain ⟨-, -, hsT⟩ := hnew.mutBorrow_components
+    obtain ⟨ζ, hc, hv, ht⟩ := ih (hr.append (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
+      (BC.Value.WellFormedV.mutBorrow_iff.mp hw).2.2.1 hli.unfoldStep.2.2 hlb.unfoldStep.2.2
+      hbc.2.2 hb hsI hsT
+    exact ⟨_, .mutBorrow hc, .mutBorrow rfl rfl hgeS hpS hv, .mutBorrow rfl rfl hα hp ht⟩
+  · obtain ⟨hgeS, -, -⟩ := SharedSubtypeVT.cmb_components hold
+    exact absurd ((hvw.2.1.leDead hgeS).leDead hα)
+      (BC.LftLiveOpt.not_dead (BC.LftLiveOptV_free.mp hlb.unfoldStep.1))
+  · exact (hn trivial).elim
+
+private theorem pullbackVT_shrBorrow
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Gb : Finset Lifetime} {Ω : Env}
+    {a : Lifetime} {old new : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hG : Gb ⊆ Γ.ghosts)
+    (h : BC.SourceConstructorRefines D Γ old new) :
+    SourceConstructorPullbackVT D Δ Γ Ω Gb (.shrBorrow (some a) old) (.shrBorrow (some a) new) := by
+  intro pre v initial hr hw hli hlb hbc hbase hold hnew
+  apply pullbackVT_prelude (base := .shrBorrow (some a) old) hwf hacyc hG trivial
+    (h.shrBorrow (a := a)) ?_ hr hw hli hlb hbc hbase
+    hold hnew
+  intro pre v initial hr hw hli hlb hbc hbase hold hnew hn hheadI hheadT hnc hncy hna hnb
+    hconditional hm hsl hrl
+  have hD := hwf.declsWf
+  have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
+  have hvl := hwf.allLive_of_envRead hr
+  obtain ⟨α, i, rfl, hα, hb⟩ :=
+    hbase.shrBorrow_source (BC.LftLiveOpt.not_dead (BC.LftLiveOptV_free.mp hlb.unfoldStep.1))
+      hm hsl hrl
+  obtain ⟨ℓ, α₀, stored, α', current, rfl⟩ :=
+    hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb hconditional
+  exact (hn trivial).elim
+
+private theorem pullbackVT_tuple
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Gb : Finset Lifetime} {Ω : Env}
+    {vs : List BC.Value} {i : Nat} {new : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hG : Gb ⊆ Γ.ghosts)
+    (hi : i < vs.length) (h : BC.SourceConstructorRefines D Γ vs[i] new)
+    (ih : SourceConstructorPullbackVT D Δ Γ Ω Gb vs[i] new) :
+    SourceConstructorPullbackVT D Δ Γ Ω Gb (.tuple vs) (.tuple (vs.set i new)) := by
+  intro pre v initial hr hw hli hlb hbc hbase hold hnew
+  apply pullbackVT_prelude (base := .tuple vs) hwf hacyc hG trivial (h.tuple_at hi) ?_ hr hw hli hlb hbc hbase
+    hold hnew
+  intro pre v initial hr hw hli hlb hbc hbase hold hnew hn hheadI hheadT hnc hncy hna hnb
+    hconditional hm hsl hrl
+  have hD := hwf.declsWf
+  have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
+  have hvl := hwf.allLive_of_envRead hr
+  have hicl : initial.Closed := SharedSubtypeVTP.closed hD hvw hold
+  obtain ⟨is, rfl, hlen, hb⟩ := hbase.tuple_source hm hsl hrl
+  obtain ⟨values, rfl⟩ := hold.constructor_source hvw hvl hli hheadI hnc hncy hna hnb hconditional
+  obtain ⟨hlenVI, hsI⟩ := hold.tuple_fields
+  obtain ⟨hlenVT, hsT⟩ := hnew.tuple_fields
+  have hii : i < is.length := by omega
+  have hiv : i < values.length := by omega
+  have hnewi : SharedSubtypeVT D Δ Γ values[i] new := by
+    simpa only [List.getElem_set_self] using hsT i hiv
+  obtain ⟨ζ, hc, hv, ht⟩ :=
+    ih (hr.append (Read.fieldTuple rfl (List.getElem?_eq_getElem hiv) rfl (.base rfl rfl)))
+      ((BC.Value.WellFormedV.tuple_iff.mp hw) _ (List.getElem_mem hii))
+      (BC.Values.AllValidLifetimes.getElem hli.unfoldStep i hii)
+      (BC.Values.AllValidLifetimes.getElem hlb.unfoldStep i hi)
+      (BC.Values.LC_iff.mp hbc _ (List.getElem_mem hi)) (hb i hii) (hsI i hiv) hnewi
+  refine ⟨_, .tuple_at hii hc, .tuple rfl rfl (by simpa using hlenVI) ?_,
+    .tuple rfl rfl (by simpa using hlen) (BC.set_pairM hlen hb ht)⟩
+  intro j hj
+  by_cases hij : i = j
+  · subst j
+    simpa only [List.getElem_set_self] using hv
+  · simp only [List.getElem_set, if_neg hij]
+    exact hsI j hj
+
+private theorem pullbackVT_cons
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Gb : Finset Lifetime} {Ω : Env}
+    {T : String} {n : Nat} {args vs : List BC.Value} {i : Nat} {new : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hG : Gb ⊆ Γ.ghosts)
+    (hi : i < vs.length) (h : BC.SourceConstructorRefines D Γ vs[i] new)
+    (ih : SourceConstructorPullbackVT D Δ Γ Ω Gb vs[i] new) :
+    SourceConstructorPullbackVT D Δ Γ Ω Gb (.cons T n args vs)
+      (.cons T n args (vs.set i new)) := by
+  intro pre v initial hr hw hli hlb hbc hbase hold hnew
+  apply pullbackVT_prelude (base := .cons T n args vs) hwf hacyc hG trivial (h.cons_at hi) ?_ hr
+    hw hli hlb hbc hbase hold hnew
+  intro pre v initial hr hw hli hlb hbc hbase hold hnew hn hheadI hheadT hnc hncy hna hnb
+    hconditional hm hsl hrl
+  have hD := hwf.declsWf
+  have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
+  have hvl := hwf.allLive_of_envRead hr
+  have hicl : initial.Closed := SharedSubtypeVTP.closed hD hvw hold
+  have finish {is iargs : List BC.Value}
+      (hcinit : BC.ConstructorRefines D initial (.cons T n iargs is))
+      (hforward : BC.SharedSubtype D Δ.toBC Γ initial (.cons T n iargs is))
+      (hbackward : SharedSubtypeMixed D Δ Γ Gb .circ (.cons T n iargs is) initial)
+      (hlin : (BC.Value.cons T n iargs is).AllValidLifetimes Γ) :
+      ∃ ζ, BC.SourceConstructorRefines D Γ initial ζ ∧ SharedSubtypeVT D Δ Γ v ζ ∧
+        SharedSubtypeMixed D Δ Γ Gb .circ ζ (.cons T n args (vs.set i new)) := by
+    have hwin := hcinit.wellFormedV hD hw
+    have hicl' := ((hcinit.sharedSubtypeRec (Γ := Γ.toLftCtx) hD hw).closed_iff hD).mpr hicl
+    have hbase' := SharedSubtypeMixed.transRule hbackward hbase
+    obtain ⟨_, _, hbargs, hbfields⟩ := hbase'.cons_components hD hwin.toL hicl'
+    have hold' := SharedSubtypeVTP.trans hD hvw hold hforward
+    obtain ⟨cons, αv, τv, values, rfl⟩ :=
+      SharedSubtypeVT.constructor_source hvw hvl hlin trivial hnc hncy hna hnb hconditional hold'
+    obtain ⟨hlenArgsI, hcompI, hlenVI, hsI⟩ := hold'.cons_fields
+    obtain ⟨-, -, hlenVT, hsT⟩ := hnew.cons_fields
+    have hlenI := hbfields.length_eq
+    have hii : i < is.length := by omega
+    have hiv : i < values.length := by omega
+    have hnewi : SharedSubtypeVT D Δ Γ values[i] new := by
+      simpa only [List.getElem_set_self] using hsT i hiv
+    obtain ⟨ζ, hc, hv, ht⟩ :=
+      ih (hr.append (Read.fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl (.base rfl rfl)))
+        ((BC.Value.WellFormedV.cons_iff.mp hwin).2.2 _ (List.getElem_mem hii))
+        (BC.Values.AllValidLifetimes.getElem hlin.unfoldStep i hii)
+        (BC.Values.AllValidLifetimes.getElem hlb.unfoldStep i hi)
+        (BC.Values.LC_iff.mp hbc.2 _ (List.getElem_mem hi))
+        (hbfields.get (i := i) hii hi) (hsI i hiv) hnewi
+    have hargsI := hbargs.length_eq
+    refine ⟨_, .trans (.legacy hcinit) (.cons_at hii hc),
+      .cons rfl rfl hlenArgsI hcompI (by simpa using hlenVI) ?_,
+      .cons rfl rfl hargsI (fun j hj => hbargs.get hj (by omega)) (by simpa using hlenI)
+        (BC.set_pairM hlenI (fun j hj => hbfields.get hj (by omega)) ht)⟩
+    intro j hj
+    by_cases hij : i = j
+    · subst j
+      simpa only [List.getElem_set_self] using hv
+    · simp only [List.getElem_set, if_neg hij]
+      exact hsI j hj
+  rcases hbase.toKill.cons_source_head hm hsl with hadt | hcons | hreserved
+  · obtain ⟨U, as, ts, rfl⟩ := hadt
+    obtain ⟨as, rfl⟩ := BC.LftVar.exists_map_ofOpt_of_closed hicl.1
+    obtain ⟨rfl, Td, hT, hone, rfl, hargs, hfields⟩ :=
+      hbase.folded_cons_components hD hw.toL hicl
+    have hlen : as.length = Td.lifetimes.length := by
+      obtain ⟨⟨Td', hd, hα, hτ⟩, hts⟩ := BC.Value.WellFormedL.adt_iff.mp hw.toL
+      cases hT.unique hd
+      simpa only [List.length_map] using hα.symm
+    have hforward : BC.SharedSubtype D Δ.toBC Γ (.adt U (as.map BC.LftVar.ofOpt) ts)
+        (.cons U 0 ts (Td.fieldTypes 0 as ts)) :=
+      .adtStruct rfl rfl hT hlen hone rfl (fun _ _ => .refl rfl) rfl rfl (fun _ _ => .refl rfl)
+    obtain ⟨hbackward, htarget, hvalid⟩ :=
+      (BC.SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
+        (Γ := Γ.toLftCtx) (c := 0) hD hT (by omega) hw.toL hicl
+    exact finish (.fold hT (by omega)) hforward (.of_bc hbackward) (hvalid Γ.toLftCtx hli)
+  · obtain ⟨U, k, ts, fs, rfl⟩ := hcons
+    obtain ⟨rfl, rfl, hargs, hfields⟩ := hbase.cons_components hD hw.toL hicl
+    exact finish (.refl D _) (.refl rfl) (.refl rfl) hli
+  · obtain ⟨α, p, c, β, f, he⟩ := hreserved
+    exact (hrl α p c β f he).elim
+
+/-- A transparent runtime wrapper with a reserved view whose loan is live shows that view on
+    its child. -/
+private theorem SharedSubtypeVT.reserved_wrapper_child
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {v child : Value} {a : Lifetime}
+    {p c f : BC.Value} {b : Option Lifetime}
+    (hvl : v.AllValidLifetimes Γ) (ha : BC.LftLive Γ a)
+    (hwrap : (∃ e, v.preparationChild = some (e, child)) ∨
+      (∃ α τ_p τ_c β τ_f, v = .activatedResLoan α τ_p τ_c β τ_f child) ∨
+      (∃ α τ_p β τ_f, v = .activatedResBorrow α τ_p β τ_f child))
+    (h : SharedSubtypeVT D Δ Γ v (.resLoan (some (.free a)) p c b f)) :
+    SharedSubtypeVT D Δ Γ child (.resLoan (some (.free a)) p c b f) := by
+  cases h with
+  | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht
+  | ifThenElseFalse he ht => cases ht
+  | resLoan he hge hle hc hi hm hs =>
+      subst he
+      simp [Value.preparationChild] at hwrap
+  | mutLoan he hle hm hs | cyclicResLoan he hle hm hs | resBorrow he _ _ hm hle hs
+  | cyclicMutLoan he hm hs =>
+      subst he
+      simp [Value.preparationChild] at hwrap
+  | virtualMutLoan he hle hm hs =>
+      subst he
+      exact (((SharedSubtypeMixed.live_reserved_mutLoan_dead ha hs).leDead hle).not_live
+        hvl.1).elim
+  | activatedResLoan he ht hd hc hs hi | resLoanDeadRight ht hd hc hs hi =>
+      injection ht with h₁
+      rw [BC.LftVar.some_free_eq_monadLift] at h₁
+      subst h₁
+      exact (hd.not_live ha).elim
+  | activatedResLoanSkip he hi | activatedResBorrowSkip he hi | virtualMutLoanSkip he hi
+  | fakeMutLoanSkip he hi | botEnter he hi | shrLoanLeft he hi =>
+      subst he
+      simp [Value.preparationChild] at hwrap
+      subst hwrap
+      exact hi
+  | lit he ht => cases ht
+  | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
+  | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
+  | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht
+  | botBot he ht | adt he ht | cons he ht => cases ht
+  | fnPtr he ht => cases ht
+  | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
+
+private theorem pullbackVT_reserved
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Gb : Finset Lifetime} {Ω : Env}
+    {a b : Lifetime} {p f old new : BC.Value} {pre : Path} {v : Value} {initial : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hG : Gb ⊆ Γ.ghosts)
+    (ha : BC.LftLive Γ a) (hb : BC.LftLiveOpt Γ (some b))
+    (h : BC.SourceConstructorRefines D Γ old new)
+    (ih : SourceConstructorPullbackVT D Δ Γ Ω Gb old new)
+    (hr : EnvRead Ω pre v)
+    (hw : initial.WellFormedV D Δ.toBC) (hli : initial.AllValidLifetimes Γ)
+    (hlb : (BC.Value.resLoan (some a) p old (some b) f).AllValidLifetimes Γ)
+    (hbc : (BC.Value.resLoan (some a) p old (some b) f).Closed)
+    (hbase : SharedSubtypeMixed D Δ Γ Gb .circ initial (.resLoan (some a) p old (some b) f))
+    (hold : SharedSubtypeVT D Δ Γ v initial)
+    (hnew : SharedSubtypeVT D Δ Γ v (.resLoan (some a) p new (some b) f)) :
+    ∃ ζ, BC.SourceConstructorRefines D Γ initial ζ ∧ SharedSubtypeVT D Δ Γ v ζ ∧
+      SharedSubtypeMixed D Δ Γ Gb .circ ζ (.resLoan (some a) p new (some b) f) := by
+  classical
+  have hD := hwf.declsWf
+  have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
+  have hvl := hwf.allLive_of_envRead hr
+  by_cases hn : v.NoFnPtr
+  · exact pullbackVT_noFnPtr hwf hacyc hG (.resLoanCurrent ha hb h) hr hn hw hli hlb hbc hbase
+      hold hnew
+  have hicl : initial.Closed := SharedSubtypeVTP.closed hD hvw hold
+  rcases hbase.live_reserved_source (β := some b) ha with ⟨α, p₀, c₀, β, f₀, rfl⟩ | hml | hsl
+  · cases β with
+    | none =>
+        have hαn := AccessCoherentMixed.resLoan_empty_observer_var
+          (hwf.accessCoherentGhost hacyc hr hold) hli hw.1.1
+        cases α with
+        | some α => simp at hαn
+        | none =>
+        have hh := BC.Value.WellFormedV.resLoan_iff.mp hw
+        have backward : SharedSubtypeMixed D Δ Γ Gb .circ f₀ (.resLoan none p₀ c₀ none f₀) :=
+          .transRule (.mutLoanRight (α := none) rfl rfl (.refl rfl))
+            (.resLoanDeadRight (α := none) (β := none) rfl rfl .empty hh.1
+              (hh.1.symm.trans hh.2.1))
+        have hback := (BC.InitialLoanPath.resLoan (Γ := Γ) (α := none) (β := none) rfl .empty
+          (.refl rfl)).toSharedRec hw.2
+        obtain ⟨ζ, hc, hs, ht⟩ := pullbackVT_reserved hwf hacyc hG ha hb h ih hr hh.2.2.2.2.1
+          hli.unfoldStep.2.2.2.2 hlb hbc (.transRule backward hbase)
+          (SharedSubtypeVTP.trans hD hvw hold hback) hnew
+        have hζ := hc.sharedSubtypeRec (Γ := Γ.toLftCtx) hD hh.2.2.2.2.1
+        have hcomp := hζ.toCompatRec hD (hs.wellFormed hD hvw)
+        have hcf := (hh.1.symm.trans hh.2.1).trans hcomp.symm
+        have hwrapped := hc.resLoanFuture (a := none) (p := p₀) (c := c₀)
+        have hwrappedW := hwrapped.wellFormedV hD hw
+        exact ⟨_, hwrapped,
+          .resLoanDeadRight (α := none) (β := none) rfl .empty hh.1 hcf
+            (.mutLoanRight (α := none) rfl (by rw [LLBCA.LftCtx.kill_none]; exact hs)),
+          .transRule (.of_bc ((BC.InitialLoanPath.resLoan (α := none) (β := none) rfl .empty
+            (.refl rfl)).toSharedRec hwrappedW.2)) ht⟩
+    | some β =>
+        have hn' : ¬ BC.LftDead Γ (some β) :=
+          BC.LftLiveOpt.not_dead (BC.LftLiveOptV_free.mp hli.unfoldStep.2.1)
+        obtain ⟨hα, hβ, hp, hc₀, hf⟩ := hbase.live_reserved_current (β' := some b) ha hn'
+        cases α with
+        | none => exact ((BC.LftDead.empty.leDead hα).not_live ha).elim
+        | some α =>
+        have hαl : BC.LftLive Γ α := BC.LftLiveOptV_free.mp hli.unfoldStep.1
+        change SharedSubtypeVT D Δ Γ v (.resLoan (some (.free α)) p₀ c₀ (some β) f₀) at hold
+        change SharedSubtypeVT D Δ Γ v (.resLoan (some (.free a)) p new (some b) f) at hnew
+        by_cases hres : ∃ res ℓ a₀ α₁ τ_p v_c vis b₀ β₁ τ_f ts,
+            v = .resLoan res ℓ a₀ α₁ τ_p v_c vis b₀ β₁ τ_f ts
+        · obtain ⟨res, ℓ, a₀, α₁, τ_p, v_c, vis, b₀, β₁, τ_f, ts, rfl⟩ := hres
+          obtain ⟨view, hm, hge, hle, hcp, hcur, hfut⟩ := hold.pending_current (b := some β) hD hvw hvl hαl
+          obtain ⟨-, -, -, -, -, hcurT, -⟩ := hnew.pending_current (b := some b) hD hvw hvl ha
+          have hh := BC.Value.WellFormedV.resLoan_iff.mp hw
+          obtain ⟨ζ, hc, hv, ht⟩ := ih (hr.append (.resLoan rfl rfl (.base rfl rfl))) hh.2.2.2.1
+            hli.unfoldStep.2.2.2.1 hlb.unfoldStep.2.2.2.1 hbc.2.2.1 hc₀ hcur hcurT
+          exact ⟨_, .resLoanCurrent hαl (BC.LftLiveOptV_free.mp hli.unfoldStep.2.1) hc,
+            .resLoan rfl hge hle hcp hv hm
+              (.resLoan rfl rfl (.refl rfl) (.refl rfl) (BC.Compat.refl rfl) (.refl rfl) hfut),
+            .resLoan rfl rfl hα hβ hp ht hf⟩
+        by_cases hwrap : ∃ child, (∃ e, v.preparationChild = some (e, child)) ∨
+            (∃ α τ_p τ_c β τ_f, v = .activatedResLoan α τ_p τ_c β τ_f child) ∨
+            (∃ α τ_p β τ_f, v = .activatedResBorrow α τ_p β τ_f child)
+        · obtain ⟨child, hwc⟩ := hwrap
+          have hs := SharedSubtypeVT.reserved_wrapper_child (b := some β) hvl hαl hwc hold
+          have ht := SharedSubtypeVT.reserved_wrapper_child (b := some b) hvl ha hwc hnew
+          rcases hwc with ⟨e, hdesc⟩ | ⟨α', τ_p, τ_c, β', τ_f, rfl⟩ | ⟨α', τ_p, β', τ_f, rfl⟩
+          · have hsize := Value.preparationChild_size hdesc
+            obtain ⟨ζ, hc, hv, ht⟩ := pullbackVT_reserved hwf hacyc hG ha hb h ih
+              (hr.append (Value.preparationChild_read hdesc)) hw hli hlb hbc hbase hs ht
+            exact ⟨ζ, hc, hv.preparation_parent hdesc, ht⟩
+          · obtain ⟨ζ, hc, hv, ht⟩ := pullbackVT_reserved hwf hacyc hG ha hb h ih
+              (hr.append (.activatedResLoan rfl rfl (.base rfl rfl))) hw hli hlb hbc hbase hs ht
+            exact ⟨ζ, hc, .activatedResLoanSkip rfl hv, ht⟩
+          · obtain ⟨ζ, hc, hv, ht⟩ := pullbackVT_reserved hwf hacyc hG ha hb h ih
+              (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl))) hw hli hlb hbc hbase hs ht
+            exact ⟨ζ, hc, .activatedResBorrowSkip rfl hv, ht⟩
+        exfalso
+        cases hold with
+        | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht
+        | ifThenElseFalse he ht => cases ht
+        | resLoan he hge hle hc hi hm hs =>
+            exact hres ⟨_, _, _, _, _, _, _, _, _, _, _, he⟩
+        | mutLoan he hle hm hs | cyclicResLoan he hle hm hs =>
+            subst he
+            exact ((SharedSubtypeMixed.live_reserved_mutLoan_dead (b := some β) hαl hs).leDead hle).not_live
+              hvl.1
+        | virtualMutLoan he hle hm hs =>
+            subst he
+            exact hwrap ⟨_, .inl ⟨_, rfl⟩⟩
+        | resBorrow he _ _ hm hle hs | cyclicMutLoan he hm hs =>
+            subst he
+            exact hn trivial
+        | activatedResLoan he ht hd hc hs hi | resLoanDeadRight ht hd hc hs hi =>
+            injection ht with h₁
+            rw [BC.LftVar.some_free_eq_monadLift] at h₁
+            subst h₁
+            exact hd.not_live hαl
+        | activatedResLoanSkip he hi =>
+            subst he
+            exact hwrap ⟨_, .inr (.inl ⟨_, _, _, _, _, rfl⟩)⟩
+        | activatedResBorrowSkip he hi =>
+            subst he
+            exact hwrap ⟨_, .inr (.inr ⟨_, _, _, _, rfl⟩)⟩
+        | virtualMutLoanSkip he hi | fakeMutLoanSkip he hi | botEnter he hi | shrLoanLeft he hi =>
+            subst he
+            exact hwrap ⟨_, .inl ⟨_, rfl⟩⟩
+        | lit he ht => cases ht
+        | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
+        | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
+        | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht
+        | botBot he ht | adt he ht | cons he ht => cases ht
+        | fnPtr he ht => cases ht
+        | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
+  · obtain ⟨α, child, rfl⟩ := hml
+    have hd : BC.LftDead Γ α := by
+      by_contra hn
+      have blocked : SharedReservedRoot D Δ Γ Gb false none (.tuple []) (.mutLoan α child) :=
+        fun hd => (hn (by rwa [BC.LftVar.toFree?_monadLift] at hd)).elim
+      have ho := SharedReservedRoot.transport hbase blocked
+      rcases ho.1 with hd | ho
+      · exact hd.not_live ha
+      · cases ho.1
+    cases α with
+    | some α =>
+        exact (BC.LftLiveOpt.not_dead (BC.LftLiveOptV_free.mp hli.unfoldStep.1) hd).elim
+    | none =>
+        obtain ⟨ζ, hc, hs, ht⟩ := pullbackVT_reserved hwf hacyc hG ha hb h ih hr
+          (BC.Value.WellFormedV.mutLoan_iff.mp hw).1 hli.unfoldStep.2 hlb hbc
+          (.transRule (.mutLoanRight (α := none) rfl rfl (.refl rfl)) hbase)
+          (SharedSubtypeVTP.trans hD hvw hold
+            (BC.SharedSubtype.mutLoanDeadLeft (α := none) rfl rfl .empty (.refl rfl))) hnew
+        exact ⟨_, .mutLoan hc,
+          .mutLoanRight (α := none) rfl (by rw [LLBCA.LftCtx.kill_none]; exact hs),
+          .mutLoanDeadLeft (α := none) rfl rfl .empty ht⟩
+  · obtain ⟨α, child, rfl⟩ := hsl
+    obtain ⟨ζ, hc, hs, ht⟩ := pullbackVT_reserved hwf hacyc hG ha hb h ih hr
+      (BC.Value.WellFormedV.shrLoan_iff.mp hw).1 hli.unfoldStep.2 hlb hbc
+      (.transRule (.shrLoanRight rfl rfl (.refl rfl)) hbase)
+      (SharedSubtypeVTP.trans hD hvw hold (BC.SharedSubtype.shrLoanLeft rfl rfl (.refl rfl))) hnew
+    exact ⟨_, .shrLoan hc, .shrLoanRight rfl hs, .shrLoanLeft rfl rfl ht⟩
+termination_by sizeOf initial + sizeOf v
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf
+  all_goals omega
+
+private theorem pullbackVT_resBorrowCurrent
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Gb : Finset Lifetime} {Ω : Env}
+    {b : BC.LftVar} {f old new : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hG : Gb ⊆ Γ.ghosts)
+    (h : BC.SourceConstructorRefines D Γ old new)
+    (ih : SourceConstructorPullbackVT D Δ Γ Ω Gb old new) :
+    SourceConstructorPullbackVT D Δ Γ Ω Gb (.resBorrow none old (some b) f)
+      (.resBorrow none new (some b) f) := by
+  intro pre v initial hr hw hli hlb hbc hbase hold hnew
+  have hD := hwf.declsWf
+  have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
+  obtain ⟨b, rfl⟩ := BC.LftVar.free_of_LC_nil hbc.2.2.1
+  obtain ⟨ζ, hc, hv, ht⟩ := pullbackVT_mutBorrow (q := f) hwf hacyc hG h ih hr hw hli
+    (BC.Value.AllValidLifetimes.ofUnfoldStep
+      ⟨hlb.unfoldStep.2.1, hlb.unfoldStep.2.2.2, hlb.unfoldStep.2.2.1⟩)
+    ⟨hbc.2.2.1, hbc.2.2.2, hbc.2.1⟩
+    (.transRule hbase (.resBorrowActivate (α := none) (β := some b) rfl rfl .empty)) hold
+    (SharedSubtypeVTP.trans hD hvw hnew
+      (BC.SharedSubtype.resBorrowActivate (α := none) (β := some b) rfl rfl .empty))
+  exact ⟨ζ, hc, hv, .transRule ht (.resBorrowRight (α := none) (β := some b) rfl rfl)⟩
+
+/-- **Value-level pullback of a source-constructor refinement**, by induction on the
+    refinement. The recursion follows the value along the refined path: function pointers, and
+    dead or cyclic mutable borrows, are never on that path (their views have no live constructor
+    head), so they are only compared through the views of `initial`, never through a common
+    type-level source (R5). -/
+theorem _root_.BorrowCheck.BC.SourceConstructorRefines.pullbackVT
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Gb : Finset Lifetime} {Ω : Env}
+    {base target : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hG : Gb ⊆ Γ.ghosts)
+    (h : BC.SourceConstructorRefines D Γ base target) :
+    SourceConstructorPullbackVT D Δ Γ Ω Gb base target := by
+  induction h using BC.SourceConstructorRefines.shapeRec with
+  | legacy h => exact pullbackVT_legacy hwf hG h
+  | resLoanCurrent ha hb h ih =>
+      intro pre v initial hr hw hli hlb hbc hbase hold hnew
+      exact pullbackVT_reserved hwf hacyc hG ha hb h ih hr hw hli hlb hbc hbase hold hnew
+  | box h ih => exact pullbackVT_box hwf hacyc hG h ih
+  | mutBorrow h ih => exact pullbackVT_mutBorrow hwf hacyc hG h ih
+  | shrBorrow h ih => exact pullbackVT_shrBorrow hwf hacyc hG h
+  | mutLoan h ih => exact pullbackVT_mutLoan hwf ih
+  | shrLoan h ih => exact pullbackVT_shrLoan hwf ih
+  | tuple_at hi h ih => exact pullbackVT_tuple hwf hacyc hG hi h ih
+  | cons_at hi h ih => exact pullbackVT_cons hwf hacyc hG hi h ih
+  | resLoanFuture h ih => exact pullbackVT_resLoanFuture hwf hacyc hG h ih
+  | resBorrowCurrent h ih => exact pullbackVT_resBorrowCurrent hwf hacyc hG h ih
+  | trans h₀ h₁ ih₀ ih₁ => exact pullbackVT_trans hwf h₀ h₁ ih₀ ih₁
+
 /-- The LLBCα pullback of a source-constructor refinement `base → target`:
     every value having shared views `initial ⊑ base` and `target` has a shared
-    view refining `initial` and bounding `target`. Without function-pointer values, the shared
-    core of the value is a common all-valid `⊢_ghost` lower bound of both views, so the
-    mixed-source pullback applies to it. The base comparison and the bound are
-    `⊢_Gb ≤ˢ` comparisons for some `Gb ⊆ Γ.ghosts`. -/
+    view refining `initial` and bounding `target` (`BC.SourceConstructorRefines.pullbackVT`).
+    The base comparison and the bound are `⊢_Gb ≤ˢ` comparisons for some `Gb ⊆ Γ.ghosts`. -/
 theorem SharedSubtypeVT.source_constructor_pullback_mixed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Gb : Finset Lifetime} {Ω : Env}
     {pre : Path} {v : Value} {initial base target : BC.Value}
@@ -747,28 +1395,8 @@ theorem SharedSubtypeVT.source_constructor_pullback_mixed
     (hctor : BC.SourceConstructorRefines D Γ base target)
     (hold : SharedSubtypeVT D Δ Γ v initial) (hnew : SharedSubtypeVT D Δ Γ v target) :
     ∃ ζ, BC.SourceConstructorRefines D Γ initial ζ ∧
-      SharedSubtypeVT D Δ Γ v ζ ∧ SharedSubtypeMixed D Δ Γ Gb .circ ζ target := by
-  have hD := hwf.declsWf
-  have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
-  have hσ := v.sharedCore_shared D Δ Γ hvw
-  have hicl : initial.Closed :=
-    SharedSubtypeVTP.closed hD hvw hold
-  by_cases hn : v.NoFnPtr
-  · obtain ⟨ζ, hc, hs, ht⟩ := hctor.pullback hD hG hw hicl hli hlb hbc
-      (Value.sharedCore_allLive (hwf.allLive_of_envRead hr)) (hwf.accessCoherentGhost hacyc hr hσ)
-      hbase (hold.toSharedCore_le_of_noFnPtr hD hvw hn (.refl _) (.refl _))
-      (hnew.toSharedCore_le_of_noFnPtr hD hvw hn (.refl _) (.refl _))
-    exact ⟨ζ, hc, hσ.transGhost hD hvw hs, ht⟩
-  · /- PN-TODO(R5-pullback): `v` holds a function-pointer value (or a dead/cyclic mutable
-       borrow, whose pinned current is only compared up to its function-pointer types, RC-20).
-       The shared core is then no lower bound of the two views (R5: two pins of a pointer are
-       independent), so `SourceConstructorRefines.pullback` has no common source. The statement
-       is believed true: at a pointer leaf, the refinement keeps the leaf of `base`, which is
-       above the leaf of `initial` (`hbase`), so `initial`'s leaf is a lower bound of both views
-       there. Missing: a common lower bound taking its pointer leaves from `initial` (a view of
-       `v` agreeing with the shared core outside the pointers), and its comparison with `target`,
-       which follows `hbase` and `hctor` position-wise (see `reports/pC5-log.md`). -/
-    sorry
+      SharedSubtypeVT D Δ Γ v ζ ∧ SharedSubtypeMixed D Δ Γ Gb .circ ζ target :=
+  hctor.pullbackVT hwf hacyc hG hr hw hli hlb hbc hbase hold hnew
 
 /-- `SharedSubtypeVT.source_constructor_pullback_mixed` for a BC base comparison and bound. -/
 theorem SharedSubtypeVT.source_constructor_pullback
