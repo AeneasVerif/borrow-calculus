@@ -57,7 +57,7 @@ private theorem SubtypeMixedTFP.borrowCurrent_idx {D : BC.DeclCtx} {Δ : TyVarCt
   generalize ht : BC.Value.mutBorrow (some β) promise current = target at h
   induction h using SubtypeMixedTFP.rec (motive_2 := fun _ _ _ _ _ => True)
       generalizing β promise current selected with
-  | adtVia _ _ _ _ _ _ _ hy =>
+  | adtVia _ _ _ _ _ _ _ _ hy =>
       subst ht
       exact absurd hy.toSubtype.pkill.toShape (by simp [BC.Value.shape])
   | literalValue hs ho =>
