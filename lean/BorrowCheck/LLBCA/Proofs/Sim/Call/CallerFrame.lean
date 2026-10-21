@@ -44,7 +44,7 @@ def CallerTransport (Ω Ω' : Env) : Prop :=
 private theorem CallerTransport.refl (Ω : Env) : CallerTransport Ω Ω :=
   fun hmem => ⟨_, hmem, ErasedValidTransport.refl _⟩
 
-private theorem CallerTransport.trans {Ω Ω₁ Ω₂ : Env}
+theorem CallerTransport.trans {Ω Ω₁ Ω₂ : Env}
     (h : CallerTransport Ω Ω₁) (h' : CallerTransport Ω₁ Ω₂) :
     CallerTransport Ω Ω₂ := by
   intro x u' hmem
@@ -433,6 +433,34 @@ theorem OutcomeCallerFrame.of_return_mem {Pv : Value → Prop} {Ω Ω_m Ω_r Ω_
   rcases hu with rfl | ⟨P, hwr⟩
   · exact Or.inl ht
   · exact Or.inr ⟨u_mid, P, v, ht, hv, hwr⟩
+
+/-- A value whose erased view is valid in `Γ` has no hard head pending in `Γ`. -/
+theorem Value.NoHardPendingIn.of_erasedValid {Γ : BC.LftCtx} {v : Value}
+    (h : v.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ) :
+    v.NoHardPendingIn Γ :=
+  Value.NoHardPendingIn.of_eraseHidden
+    (Value.NoHardPendingIn.of_eraseCyclicSets h.noHardPendingIn)
+
+/-- **The caller's frame after a returning call has no hard head pending in `Γ`**, provided
+    the caller's named bindings were valid in `Γ` before the call and the written output has
+    no hard head pending in `Γ`: the bindings the call does not overwrite keep the validity of
+    their erased view, and the destination root receives the output by a `Write`. -/
+theorem Env.EndableOrNoHard.of_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω_m Ω_r Ω_dest : Env} {π : Path} {v v_dest : Value}
+    (hvalid : ∀ {x : String} {u : Value}, (.named x, u) ∈ Ω.curFrame.bindings →
+      u.AllValidLifetimes Γ)
+    (hargs : CallerTransport Ω Ω_m) (hcallee : FrameTransport Ω_m Ω_r.outFrames)
+    (hw : EnvWrite Ω_r.popFrame π v Ω_dest) (hv : v.NoHardPendingIn Γ) :
+    Env.EndableOrNoHard D Δ Γ (Ω_dest.pushAnon v_dest) := by
+  intro x u' hmem
+  refine Or.inr ?_
+  obtain ⟨u, hm, hu⟩ := OutcomeCallerFrame.of_return_mem (Pv := fun w => w.NoHardPendingIn Γ)
+    hargs hcallee hw hv hmem
+  have herased : u.eraseHiddenLoanLifetimes.eraseCyclicSets.AllValidLifetimes Γ :=
+    (hvalid hm).eraseHidden.eraseCyclicSets
+  rcases hu with ht | ⟨u_mid, P, w, ht, hw', hwr⟩
+  · exact Value.NoHardPendingIn.of_erasedValid (ht Γ herased)
+  · exact (Value.NoHardPendingIn.of_erasedValid (ht Γ herased)).write hw' hwr
 
 end BorrowCheck.LLBCA.Call
 

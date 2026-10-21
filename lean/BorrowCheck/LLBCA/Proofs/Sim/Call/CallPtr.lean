@@ -1212,16 +1212,33 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
             hplace_destG hcompat_dest hforget_destG hover_dest hwrite_dest rfl hpost rfl
         · rw [hframes_final]
           simpa only [hframem, hframes₁] using hreturn_frame
-        · /- PN-TODO(B18-S4): the endability of the result before `γ` is ended. The caller's
-             named bindings keep their erased validity at `Γ` (`OutcomeCallerFrame.of_return_mem`
-             with `CallerTransport` along the operand chain), so they have no hard head at `γ`;
-             the written output has the instantiated output type, whose lifetimes may include
-             the ghost `γ` (the collapse of the type arguments, the instance `lγ`), and it is only
-             below the visible output in `kill(Γ₀, {γ}) = Γ` (the former
-             `Value.noHard_of_callable_bound`, stated for a BC subtyping in `Γ.freshBelow γ`, was
-             removed as inapplicable). The output parts at `γ` must be shown endable
-             (`Value.Endable` at `Γ`), the others free of hard heads. -/
-          sorry
+        · -- the caller's named bindings keep their erased validity at `Γ`; the destination root
+          -- receives the output
+          have hargsCaller : CallerTransport Ω (Ωa ops.length) := by
+            refine CallerTransport.trans (EvalOp.callerTransport heop) ?_
+            rw [← ha0]
+            exact CallerTransport.of_chain (fun k hk =>
+              EvalOp.callerTransport (hachain k hk ops[k] (List.getElem?_eq_getElem hk)))
+          have hcallerValid : ∀ {x : String} {u : Value},
+              (.named x, u) ∈ Ω.curFrame.bindings → u.AllValidLifetimes Γ := by
+            intro x u hmem
+            have h := hi.core.wellFormedAndLive.allLive _
+              (Env.mem_bindings_of_mem_curFrame hmem)
+            simpa only [Env.consAnonList_nil] using h
+          have hnoHard : v_out.NoHardPendingIn Γ := by
+            /- PN-TODO(B18-S4): the written output has no hard head pending in
+               `kill(Γ₀, {γ}) = Γ`. It is valid in `freeze_ptr(Γ₀)`, whose only live lifetime
+               dead in `Γ` is `γ`; its BC view `f_d.output.subst σ` is below the visible output
+               `τ'_out`, callable (all lifetimes live) in `Γ`. A visible borrow of hard lifetime
+               `γ` has a view `α ≤ γ` (in `freeze_ptr(Γ₀)`), dead in `Γ`, below which the live
+               visible lifetime would be dead. Open: the inversion of the BC subtyping towards a
+               callable target (`Subtype → SubtypeDTF` completeness was removed), and the
+               folded-ADT fields, typed only in `freeze_ptr(Γ₀)`; with a declared field type
+               containing a loan (allowed by `WfVariance`), a loan at `γ` nested in a boxed field
+               is consistent with every available fact (see reports/pD9-log.md). -/
+            sorry
+          exact @Env.EndableOrNoHard.of_return D Δ Γ.toLftCtx Ω _ Ω_r Ω_dest _ v_out v_dest
+            hcallerValid hargsCaller hframe_r hwrite_dest hnoHard
 
 /-- **BC→LLBCα simulation of `Eval-CallPtr`** (B18, WP6): the pre-call reorganization
     `Reorg-FreshGhost` + `Reorg-AddConstraint` to `Γ₀ = Γ.freshBelowGhost γ` (WP1), the
