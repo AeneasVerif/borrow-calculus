@@ -576,6 +576,70 @@ theorem EvalOp.promoteGhost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
      `Env.SimInvariant.promoteGhost`. -/
   sorry
 
+/-- **Mixed retargeting of the current frame** (B18, WP4): the analogue of
+    `Env.exists_retargeted_subtype_withCurFrame` in which every binding of the current frame is
+    below its target only in the mixed typing `⊢_ghost` of `Γ` (function-pointer comparisons in
+    `kill(Γ, ghosts)`), in a context whose live lifetimes are all anchors (RC-11b,
+    `freeze_ptr`). -/
+theorem Env.exists_retargeted_subtypeGhost_withCurFrame {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LLBCA.LftCtx} {Ω : Env} {Ω_r' : BC.Env}
+    (hanch : Γ.live ⊆ Γ.anchors)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hsub : List.Forall₂ (fun p p' : String × BC.Value =>
+      p.1 = p'.1 ∧ SubtypeGhost D Δ Γ ∅ p.2 p'.2) Ω.toBC.bindings Ω_r'.bindings)
+    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hD : D.WellFormed) :
+    ∃ out : List (Binder × Value),
+      EnvSubtype D Δ Γ Ω (Ω.withCurFrame out) ∧
+      Env.SimInvariant D Δ Γ [] (Ω.withCurFrame out) ∧
+      (Ω.withCurFrame out).toBC = Ω_r' := by
+  /- PN-TODO(B18-WP4): the mixed analogue of the retargeting machinery
+     (`Env.exists_retargeted_withCurFrame`, `retargetBindingsAux`, `RetargetedBindings`,
+     Sim/Reorg/Subtype.lean, RetargetLinks.lean): it builds the LLBCα environment subtyping
+     (`Reorg-Subtype`) and the invariant from BC subtypings in `Γ`; here the subtypings are
+     mixed. At a function-pointer comparison holding only in `kill(Γ, ghosts)`, the retargeted
+     value must be re-pinned (`Subtype-FnPtr` against the signature, pins read at
+     `ghosts(Γ)`, PS-1 `reinst_val`), and each link created by the `±Γ` premises (promises of
+     `Subtype-MutableBorrow`/`-ReservedLoan`, futures of `-ReservedBorrow`) whose comparison holds
+     only with a ghost dead is a `-FnPtr-Neg-Kill` leaf whose output is protected by
+     `Safe-Anchor` at a live lifetime, an anchor by `hanch` (RC-11b; agent A,
+     `Tests/RC11bEntry.lean`, `rc11b_entry_safe`). -/
+  sorry
+
+/-- The arguments of a pointer call, typed in `⊢_ghost` of the caller's context `Γ`, give the
+    mixed environment subtyping of the entry frame into the declared environment, read in
+    `freeze_ptr(Γ)` (same live lifetimes, constraints and ghosts as `Γ`). -/
+theorem declaredEnv_subtypeGhost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} (Ω : Env)
+    (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
+      HasTypeGhost D Δ Γ ∅ (values k) (τ.subst σ)) :
+    List.Forall₂ (fun p p' : String × BC.Value =>
+      p.1 = p'.1 ∧ SubtypeGhost D Δ Γ.freezePtr ∅ p.2 p'.2)
+      ((FunDecl.envCall f_d σ values).pushCallFrame Ω).toBC.bindings
+      (declaredEnv f_d σ).bindings := by
+  have hle : BC.Ctx.LeExcept ∅ Γ.toLftCtx Γ.freezePtr.toLftCtx :=
+    ⟨fun _ hc => .assum hc, fun _ _ hl => .mem hl⟩
+  have hi : List.Forall₂
+      (fun p p' : String × BC.Value =>
+        p.1 = p'.1 ∧ SubtypeGhost D Δ Γ.freezePtr ∅ p.2 p'.2)
+      (f_d.inputs.zipIdx.map (fun q => (q.1.1, (values q.2).toBC)))
+      (f_d.inputs.map (fun p => (p.1, p.2.subst σ))) := by
+    apply List.forall₂_iff_get.mpr
+    refine ⟨by simp, ?_⟩
+    intro i hi hi'
+    simp only [List.length_map, List.length_zipIdx] at hi
+    simp only [List.get_eq_getElem, List.getElem_map, List.getElem_zipIdx, Nat.zero_add]
+    refine ⟨trivial, ?_⟩
+    exact SubtypeMixed.leExcept_subset (hargs i hi f_d.inputs[i].1 f_d.inputs[i].2
+      (List.getElem?_eq_getElem hi)) hle (Finset.Subset.refl _) (by simp) (by simp) (by simp)
+      (by simp)
+  rw [FunDecl.envCall_pushCallFrame_toBC, FunDecl.envCall_toBC, declaredEnv_eq]
+  apply List.rel_append
+  · apply List.rel_append
+    · exact List.forall₂_same.mpr (fun _ _ => ⟨rfl, .refl rfl⟩)
+    · exact List.rel_reverse hi
+  · exact .cons ⟨rfl, .refl rfl⟩ .nil
+
 /-- **The entry of `Eval-CallPtr-Body-*`** (B18, WP4): the analogue of `declared_entry_framed`
     in which the arguments are typed in the mixed typing `⊢_ghost` of the caller's context `Γ`
     (`Γ₀ = Γ.freshBelowGhost γ` in the pointer call) instead of BC, and the body context is
@@ -596,24 +660,16 @@ theorem callPtr_declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
       Ω_e.toBC = declaredEnv f_d σ ∧ Ω_e.outFrames = Ω ∧
       (∀ b ∈ Ω_e.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  /- PN-TODO(B18-WP4): `declared_entry_framed` retargets the entry frame with
-     `Env.exists_retargeted_subtype_withCurFrame`, from the BC environment subtyping
-     `declaredEnv_subtype`, which needs BC typings `HasType … Γ.freeze` of the arguments. Here
-     the arguments are only typed in `⊢_ghost` of `Γ` (E9: a function-pointer argument is
-     below its declared type only because a ghost is dead in `kill(Γ, ghosts)`), so the entry
-     coercion must be built as an LLBCα environment subtyping of `freeze_ptr(Γ)` whose
-     comparisons are mixed, with: the `±Γ` premises of the environment subtyping (promises of
-     `Subtype-MutableBorrow`/`-ReservedLoan`, futures of `-ReservedBorrow`) re-established as
-     links; function-pointer arguments re-pinned by `Subtype-FnPtr` against the signature of
-     `f` (pins read at `ghosts(freeze_ptr(Γ))`; PS-1 `reinst_val`); and, at each output
-     position of a link read in `freeze_ptr(Γ)`, either a lifetime dead in `kill(Γ, G)` is dead
-     in `Γ` (`-FnPtr-Pos`/`-Neg-Local`), or the comparison is a `-FnPtr-Neg-Kill` leaf whose
-     output is protected by `Safe-Anchor` at a lifetime live in `Γ`, hence frozen and an anchor
-     of `freeze_ptr(Γ)` (RC-11b; the positive case of agent A's `Tests/RC11bEntry.lean`,
-     `rc11b_entry_safe`). The mixed analogue of `Env.exists_retargeted_subtype_withCurFrame`
-     (from `⊢_ghost` typings at `Γ` to an LLBCα environment subtyping of `freeze_ptr(Γ)` and
-     the invariant there) is the missing piece. -/
-  sorry
+  have hD := hinv.core.wellFormedAndLive.declsWf
+  obtain ⟨bs, hs, hi, ht⟩ := Env.exists_retargeted_subtypeGhost_withCurFrame
+    (fun _ h => h) hinv (declaredEnv_subtypeGhost Ω hargs) (declaredEnv_allValid hlive) hD
+  have hf : (((FunDecl.envCall f_d σ values).pushCallFrame Ω).withCurFrame bs).outFrames =
+      ((FunDecl.envCall f_d σ values).pushCallFrame Ω).outFrames :=
+    congrArg (fun E : Env => Env.mk (E.elems.drop 1)) (Env.afterCurFrame_withCurFrame _ bs)
+  rw [Env.outFrames_pushCallFrame _ _ (FunDecl.envCall_noFrame f_d σ values)] at hf
+  exact ⟨⟨bs.map (fun p => .binding p.1 p.2)⟩, _, hs,
+    withCurFrame_pushCallFrame (FunDecl.envCall_noFrame f_d σ values) bs,
+    hi, ht, hf, envSubtype_preserves_var_frozen hs hvars⟩
 
 /-- **The call part of `Eval-CallPtr-Body-*` in the ghost context** (B18, WP4/WP5). From the
     pre-call reorganization to `Γ₀ = Γ.freshBelowGhost γ`, the operand and argument evaluations
