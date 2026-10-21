@@ -106,9 +106,14 @@ theorem Value.source_constructor_reflection
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr
   have hv := hwf.allLive_of_envRead hr
   have hlc : τ₀.Closed := (himage.closed_iff hwf.declsWf).mp (hw.weak hwf.declsWf).toBC_closed
+  /- PN-TODO(RC-18-cyclicsnapshot): the value-level pullback compares the views of `v` at `±Γ`
+     (RC-18) and needs the base comparison `himage` to be one of them; `himage` is a `∘`
+     comparison at `Γ.ghosts`, which does not give one at `±Γ` (function-pointer leaves).
+     Missing: this reflection with its image `himage` at `±Γ`. -/
   obtain ⟨ζ, hc, hnew, ht⟩ := SharedSubtypeVT.source_constructor_pullback_mixed hwf hacyc hr
     (Finset.Subset.refl _) (hw.toBC_V) (toBC_allLive (hw.weak hwf.declsWf) hv rfl) hl hlc himage hcf
-    (hw.shared_toBC hwf.declsWf) hs
+    (hw.shared_toBC hwf.declsWf) hs (fun _ h => nomatch h)
+    (sorry : ∀ {x y : BC.Value}, SharedSubtypeGhost D Δ _ x y → SharedSubtypeGhostPol D Δ _ (.pm _) x y)
   exact .transRule (source_constructor_reflection_exact hwf hacyc hr htable hnew hc) ht
 termination_by (sizeOf v, 1)
 decreasing_by

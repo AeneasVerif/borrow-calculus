@@ -775,6 +775,78 @@ theorem SharedSubtypeVTP.reserved_constructor_base
       subst hv
       cases he
 
+/-- `SharedSubtypeVTP.reserved_constructor_base` at `±Γ` (RC-18c: the promise premise of the
+    reserved-borrow views is read at `±Γ_b`). -/
+theorem SharedSubtypeVTP.reserved_constructor_base_pm
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : LLBCA.LftCtx} {v : Value} {τ : BC.Value}
+    (h : SharedSubtypeVTP Γ_b D Δ Γ v τ) :
+    ∀ {base : BC.Value} {Α : BC.LftSet} {allow : Bool},
+      v.reservedViewBase = some base → v.WellFormed D Δ Γ Α allow →
+      D.WellFormed → τ.AllValidLifetimes Γ → τ.ConstructorHead → Γ_b = Γ →
+      SharedSubtypeGhostPol D Δ Γ (.pm Γ) base τ := by
+  induction h with
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
+      intro base Α allow he hw hD hl hh hΓb
+      subst hv
+      cases he
+  | resBorrow hv hα hβ hm hf hs =>
+      intro base Α allow he hw hD hl hh hΓb
+      subst hv hΓb
+      cases Option.some.inj he
+      have hp := (hw.2.2.2.2.1.mem_subtypePm hm).toSharedRecPol hD hw.2.2.2.2.2.2.2.1.toL
+      exact .transRule (.resBorrow rfl rfl hα hβ hp hf) hs
+  | cyclicResBorrow hv ht hβ hm hf hs =>
+      intro base Α allow he hw hD hl hh hΓb
+      subst hv ht hΓb
+      cases Option.some.inj he
+      have hp := (hw.2.2.2.2.1.mem_subtypePm hm).toSharedRecPol hD hw.2.2.2.2.2.2.1.toL
+      exact .mutBorrow rfl rfl hβ hf (.transRule hp hs)
+  | mutLoanRight ht hs ih =>
+      intro base Α allow he hw hD hl hh hΓb
+      cases ht
+      rename_i β inner
+      cases β with
+      | none =>
+          simp only [LLBCA.LftCtx.kill_none] at ih
+          refine .mutLoanRight rfl rfl ?_
+          rw [LLBCA.LftCtx.kill_none]
+          exact ih he hw hD hl.unfoldStep.2 hh hΓb
+      | some β => exact hh.elim
+  | shrLoanRight ht hs ih =>
+      intro base Α allow he hw hD hl hh hΓb
+      cases ht
+      exact .shrLoanRight rfl rfl (ih he hw hD hl.unfoldStep.2 hh hΓb)
+  | resLoanDeadRight ht hd hpc hcf hs ih =>
+      intro base Α allow he hw hD hl hh hΓb
+      cases ht
+      exact .transRule (ih he hw hD (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2.2⟩) hh.resLoan_inner hΓb)
+        (.resLoanDeadRight rfl rfl hd hpc hcf)
+  | resBorrowRight ht hs ih =>
+      intro base Α allow he hw hD hl hh hΓb
+      cases ht
+      exact .transRule (ih he hw hD (BC.Value.AllValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2, hl.unfoldStep.2.2.1⟩) hh.resBorrow_inner hΓb)
+        (.transRule (.resBorrowRight rfl rfl)
+          (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
+  | bot ht hc =>
+      intro base Α allow he hw hD hl hh hΓb
+      cases ht
+      exact hh.elim
+  | lit hv ht | var hv ht hx | tuple hv ht hlen hs ih
+  | mutBorrow hv ht hge hc hs ih | cyclicMutBorrow hv ht hge hc hs
+  | deadMutBorrow hv ht hge hc hs
+  | shrBorrow hv ht hge hs | deadShrBorrow hv ht hge hs
+  | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs | cyclicMutLoan hv hm hs
+  | fakeMutLoan hv ht hle hs ih | virtualMutLoanSkip hv hs ih | fakeMutLoanSkip hv hs ih
+  | shrLoan hv ht hs ih | box hv ht hs ih | botBot hv ht hc | botEnter hv hs ih
+  | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
+  | cons hv ht hlenτ hc hlen hs ih | shrLoanLeft hv hs ih
+  | resLoan hv hge hle hc hs hm hb ih | cyclicResLoan hv hle hm hs
+  | activatedResLoan hv ht hd hc hs hp ih | activatedResBorrow hv ht hs ih
+  | activatedResLoanSkip hv hs ih | activatedResBorrowSkip hv hs ih | fnPtr hv =>
+      intro base Α allow he hw hD hl hh hΓb
+      subst hv
+      cases he
+
 private def Value.reservedEntryChild : Value → Option Value
   | .resLoan _ _ _ _ _ child _ _ _ _ _
   | .activatedResLoan _ _ _ _ _ child

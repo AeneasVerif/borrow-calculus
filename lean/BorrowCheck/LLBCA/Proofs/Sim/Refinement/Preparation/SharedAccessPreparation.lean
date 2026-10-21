@@ -1311,7 +1311,7 @@ private theorem shared_access_preparation_fuel_supported
                         have hwi := (Env.wellFormed_read_at hwf₁.bindingsWf hrborrow₁).2.2.1
                         have hli := (hwf₁.allLive_of_envRead hrborrow₁).2.1
                         have hwiF : initial₁.WellFormedV D Δ.toBC := hwi.toV
-                        have hbi := SharedSubtypeMixed.transRule (.of_bc hbelowInitial) hs.pkill
+                        have hbi := SharedSubtypeMixed.transRule (.of_bc_pm hbelowInitial) hs
                         obtain ⟨vis₁, loan₁, hloan₁, -⟩ :=
                           hprep.preparation.shared_prefix (k := .immut) hloan (.base rfl rfl) hr₁
                         cases (hloan₁.append (Read.shrLoan rfl rfl (.base rfl rfl))).det hr₁
@@ -1323,7 +1323,8 @@ private theorem shared_access_preparation_fuel_supported
                         obtain ⟨ζ, hζ, hvζ, hbζ⟩ :=
                           SharedSubtypeVT.source_constructor_pullback_mixed
                             hwf₁ hinv₁.borrowDepAcyclic hr_m (Finset.Subset.refl _) hwiF hli
-                            hl₀.unfoldStep.2 hw.1.2 hbi hctor hview_i hv₁
+                            hl₀.unfoldStep.2 hw.1.2 hbi hctor hview_i hv₁ (fun _ h => nomatch h)
+                            (fun h => h)
                         obtain ⟨hlζ, hfζ⟩ := hζ.initial_supportRec hwf₁.declsWf hwiF
                         have hlink :
                             (Value.shrBorrow id initialLife ζ currentLife current₁).SharedBorrowLinked
@@ -1341,10 +1342,7 @@ private theorem shared_access_preparation_fuel_supported
                           ⟨⟨href₂, hw₂.initialViews_at hrborrow₁ hζbelow,
                             hw₂.curFrame_bindings_length⟩,
                             Call.initial_write_support hlζ hfζ hrborrow₁ hw₂⟩
-                        /- PN-TODO(RC-18-pullback): RC-18 reads the initial view of a shared
-                           borrow at `±Γ`; the source-constructor pullback gives `hbζ` at `∘`. -/
-                        exact ⟨Ω₂, ζ, current₁, .initial hprep₂, hw₂.read_written,
-                          hbζ.atPol sorry⟩
+                        exact ⟨Ω₂, ζ, current₁, .initial hprep₂, hw₂.read_written, hbζ⟩
                     obtain ⟨Ω₂, initial₂, current₂, hprep₂, hr₂, hsupport⟩ := hfinish
                     have hctor' :
                         BC.SourceConstructorRefines D Γ (.shrBorrow (some a) inner)
