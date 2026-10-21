@@ -102,9 +102,10 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hborrow : Read current P (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
     (hcurrent : HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ current p)
-    (hfuture : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ f_b f_l)
+    (hfuture : SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ f_b f_l)
     (hdead : BC.LftDead (Γ.killSet Alpha) (some β₀))
-    (hreturn : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ (latestFuture p ts_b) f_b) :
+    (hreturn : SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅
+      (latestFuture p ts_b) f_b) :
     ∃ cut v_p v_f,
       Write current P (.deadMutBorrow none f_b_0 f_b p (latestFuture p ts_b)) cut ∧
       Value.EndWritePreserves D Δ Γ ∅ Alpha true current cut true ∧
@@ -157,10 +158,11 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     Finset.subset_union_left Finset.subset_union_right hcut.wellFormed rfl hlCut hlP hseqP
   have htp' : v_p.toBC = latestFuture p ts_b := by simpa [latestFuture] using htp
   have hseqF : subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt (Γ.killSet Alpha) π_l) v_p.toBC (f_l :: ts_l) :=
-    -- PN-TODO(E-1): give-back link (PS-7): give-back link of the owner's future
-    -- sequence (spec § 4.3 E-1, re-pin by `repin_link`).
-    ⟨SubtypeMixed.giveBackLinkAt hwp rfl
-        (by rw [htp']; exact SubtypeMixed.trans hreturn hfuture), hwLoan.2.2.1⟩
+    -- the give-back link of the owner's future sequence: the readiness `±` link of the
+    -- return, then the pair's `±` future link
+    ⟨(show SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ v_p.toBC f_l by
+        rw [htp']; exact .transRule hreturn hfuture).retarget_alpha_pm
+        (fun _ hβ => absurd hβ (by simp)), hwLoan.2.2.1⟩
   have hlF : ∀ t ∈ f_l :: ts_l, t.AllValidLifetimes Γ := by
     intro t ht
     rcases List.mem_cons.mp ht with rfl | ht

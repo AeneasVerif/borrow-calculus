@@ -42,7 +42,7 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
     (hborrow : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
     (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hdisj : Path.Disjoint π_l π_b)
-    (hcurrent : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ current p_b) :
+    (hcurrent : HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ current p_b) :
     ∃ Ω₁ Ω₂ returned,
       subtypedValSequence D Δ (Γ.killSet Alpha)
         (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
@@ -79,9 +79,8 @@ theorem Env.ReorgInvariant.resBorrow_activation_step {D : BC.DeclCtx} {Δ : TyVa
   have hseq : subtypeSequence D Δ (Γ.killSet Alpha)
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       current.toBC (p_b :: ts_b) :=
-    -- PN-TODO(E-1): give-back link (PS-7): the current is the `±` head link of the
-    -- reserved sequence (spec § 4.3 E-1, re-pin by `repin_link`).
-    ⟨SubtypeMixed.giveBackLinkAt hcurWf rfl hcurrent, hwBorrow.2.2.2.2.1⟩
+    -- the current is the `±` head link of the reserved sequence (its readiness link)
+    ⟨hcurrent.retarget_alpha_pm (fun _ hβ => absurd hβ (by simp)), hwBorrow.2.2.2.2.1⟩
   have hvalid : ∀ t ∈ p_b :: ts_b, t.AllValidLifetimes Γ := by
     intro t ht
     rcases List.mem_cons.mp ht with rfl | ht

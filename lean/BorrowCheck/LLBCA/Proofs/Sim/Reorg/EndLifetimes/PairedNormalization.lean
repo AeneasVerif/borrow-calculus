@@ -187,7 +187,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
     (hborrow : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
     (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hdisj : Path.Disjoint π_l π_b)
-    (hcurrent : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ current p_b)
+    (hcurrent : HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ current p_b)
     (hfuture : SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ f_b f_l)
     (hnh : current.NoHardPendingIn (Γ.killSet Alpha)) :
     ∃ Ω₁ Ω₂ returned,
@@ -223,12 +223,11 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
     hwLoan.2.2.2.1.to_empty_alpha (fun _ h => BC.LftSet.dead_of_mem_filterLe hdead h)
   have hcurWfA := hcurWf.mono_alpha (Finset.empty_subset
     (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b)))
-  -- PN-TODO(E-1): give-back link (PS-7): the returned current is a `±` link of the
-  -- sequence (give-back, spec § 4.3 E-1, re-pin by `repin_link`).
+  -- the returned current is a `±` link of the sequence: its readiness link to the promise
   have hseq : subtypeSequence D Δ (Γ.killSet Alpha)
       (BC.LftSet.filterLe (Γ.killSet Alpha) (some β₀) (Ω.alphaAt (Γ.killSet Alpha) π_b))
       current.toBC (p_b :: ts_b) :=
-    ⟨SubtypeMixed.giveBackLinkAt hcurWf rfl hcurrent, hwBorrow.2.2.2.2.1⟩
+    ⟨hcurrent.retarget_alpha_pm (fun _ hβ => absurd hβ (by simp)), hwBorrow.2.2.2.2.1⟩
   obtain ⟨returned, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet) Finset.Subset.rfl hrCurrent.loanSet_subset
     hcurWfA hnh rfl hlLoan.2.2.2.2.1
@@ -248,7 +247,7 @@ theorem Env.ReorgInvariant.resBorrow_activate_noHard_checked
         (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
       else .mutBorrow ℓ β₀ β_b f_b_0 f_b returned)
   obtain ⟨hsteps, hi, hn, hm⟩ := hinv.resBorrow_activate_from_sequence_checked hnosb
-    hloan hborrow hdead hdisj hcurrent hfuture hs hw hl hto
+    hloan hborrow hdead hdisj hcurrent.pkill hfuture hs hw hl hto
     (Value.hardCountIn_le_of_forall hc) hwL hwB
   exact ⟨Ω₁, Ω₂, returned, hs, hto, hw, hl, hc,
     subtypedValSequence.links hD hcurWfA hs, hwL, hwB, hsteps, hi, hn, hm⟩
@@ -287,7 +286,7 @@ theorem Env.ReorgInvariant.normalize_hidden_resLoan_current
     (hborrow : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b))
     (hinnerBorrow : EnvRead Ω π_i (.resBorrow res_b_i k a₀ a_b p_ib ts_ib b₀ b_b f_ib_0 f_ib))
     (hinnerDead : BC.LftDead (Γ.killSet Alpha) (some a₀))
-    (hpromise : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ p_i p_ib)
+    (hpromise : SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ p_i p_ib)
     (hfuture : SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ f_ib f_i)
     (hnh : current.NoHardPendingIn (Γ.killSet Alpha))
     (houterPos : π_l.pos ≠ π_b.pos)
@@ -303,8 +302,8 @@ theorem Env.ReorgInvariant.normalize_hidden_resLoan_current
       EnvRead Ω_n π_b (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b_0 f_b) := by
   have hinner := hloan.append (.resLoan rfl rfl (.base rfl rfl))
   have hwInner := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hinner
-  have htyped : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ current p_ib :=
-    .transRule (hwInner.2.2.2.2.2.2.2.1 rfl).2.1.pkill hpromise
+  have htyped : HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ current p_ib :=
+    .transRule (hwInner.2.2.2.2.2.2.2.1 rfl).2.1 hpromise
   have hdisj : Path.Disjoint (π_l ++ [PathElem.loan]) π_i :=
     Path.disjoint_of_pos_ne (by simpa using hinnerLoanPos.symm)
   obtain ⟨Ω₁, Ω_n, returned, hs, ht, hw, hl, hc, hlinks,
@@ -341,10 +340,10 @@ theorem Env.ReorgInvariant.resBorrow_activate_paired_checked
     (hinnerBorrow : EnvRead Ω π_i (.resBorrow res_b_i k a₀ a_b p_ib ts_ib b₀ b_b f_ib_0 f_ib))
     (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hinnerDead : BC.LftDead (Γ.killSet Alpha) (some a₀))
-    (hcurrent : HasTypeGhost D Δ (Γ.killSet Alpha) ∅
+    (hcurrent : HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅
       (.resLoan false k a₀ a_l p_i current true b₀ b_l f_i ts_i) p_b)
     (hfuture : SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ f_b f_l)
-    (hpromise_i : SubtypeGhost D Δ (Γ.killSet Alpha) ∅ p_i p_ib)
+    (hpromise_i : SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ p_i p_ib)
     (hfuture_i :
       SubtypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ f_ib f_i)
     (hnh : current.NoHardPendingIn (Γ.killSet Alpha))
@@ -362,8 +361,8 @@ theorem Env.ReorgInvariant.resBorrow_activate_paired_checked
   obtain ⟨Ω_n, hsteps_n, hi_n, hn_n, hm_n, hl_n, hb_n⟩ :=
     hinv.normalize_hidden_resLoan_current hnosb hloan hborrow hinnerBorrow hinnerDead
       hpromise_i hfuture_i hnh houterPos hinnerLoanPos hinnerBorrowPos
-  have htyped : HasTypeGhost D Δ (Γ.killSet Alpha) ∅ (.activationMutLoan true k b₀ b_l f_i ts_i) p_b := by
-    simpa only [HasTypeGhost, HasTypeMixed, Value.toBC, Value.activationMutLoan_toBC, ↓reduceIte] using hcurrent
+  have htyped : HasTypeGhostPol D Δ (Γ.killSet Alpha) (.pm (Γ.killSet Alpha)) ∅ (.activationMutLoan true k b₀ b_l f_i ts_i) p_b := by
+    simpa only [HasTypeGhostPol, HasTypeMixed, Value.toBC, Value.activationMutLoan_toBC, ↓reduceIte] using hcurrent
   have hnh_n : (Value.activationMutLoan true k b₀ b_l f_i ts_i).NoHardPendingIn (Γ.killSet Alpha) :=
     Value.activationMutLoan_noHard hb₀ hb_l
   obtain ⟨Ω₁, Ω', returned, hs, ht, hw, hl, hc, hlinks,
