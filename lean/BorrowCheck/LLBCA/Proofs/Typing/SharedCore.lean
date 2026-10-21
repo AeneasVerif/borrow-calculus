@@ -848,25 +848,25 @@ private theorem SharedSubtypeVTP.coreChild_skip_le {D : BC.DeclCtx} {Δ : TyVarC
       BC.Ctx.Le Γ₀ Γ → BC.Ctx.Le Γ₀.killGhosts Γ.killGhosts →
       BC.Ctx.Le Γ₀ Γ_b → BC.Ctx.Le Γ₀.killGhosts Γ_b.killGhosts →
       Γ.ghosts ⊆ Γ₀.ghosts → TransSub Γ₀.toLftCtx Γ_b.toLftCtx Γ₀.ghosts Γ₀.ghosts →
-      Γ₀.ghosts ⊆ Γ_b.ghosts →
+      Γ₀.ghosts ⊆ Γ_b.ghosts → AnchorT Γ₀ Γ_b →
       SharedSubtypeVTP Γ_b D Δ Γ c τ := by
   induction hs with
   | lit hv | var hv | mutBorrow hv | cyclicMutBorrow hv | deadMutBorrow hv | shrBorrow hv
   | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | resBorrow hv | cyclicResBorrow hv
   | resLoan hv | cyclicResLoan hv | box hv | tuple hv | fnPtr hv | adt hv | cons hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
-      intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _
+      intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _ _
       subst hv
       simp [Value.coreChild] at hc
   | virtualMutLoanSkip hv hs _ | fakeMutLoanSkip hv hs _ | shrLoanLeft hv hs _
   | botEnter hv hs _ | activatedResLoanSkip hv hs _ | activatedResBorrowSkip hv hs _ =>
-      intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _
+      intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _ _
       subst hv
       simp only [Value.coreChild, Option.some.injEq] at hc
       subst hc
       exact hs
   | @virtualMutLoan Γc _ _ α₀ α β v_inner τ_f τ_view τ_seq hv hα hm hs =>
-      intro Γ₀ Α allow c hc hw hΓ hg hb hgb hG hO1 hgh
+      intro Γ₀ Α allow c hc hw hΓ hg hb hgb hG hO1 hgh hA
       subst hv
       simp only [Value.coreChild, Option.some.injEq] at hc
       subst hc
@@ -883,25 +883,25 @@ private theorem SharedSubtypeVTP.coreChild_skip_le {D : BC.DeclCtx} {Δ : TyVarC
         (.mutLoanRight rfl (SharedSubtypeVTP.transGhost hD hw.1
           (SharedSubtypeVTP.transGhost hD hw.1 hcb htyped) hfuture)) hs
   | fakeMutLoan hv ht hα hs =>
-      intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _
+      intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _ _
       subst hv
       simp only [Value.coreChild, Option.some.injEq] at hc
       subst hc
       exact .mutLoanRight ht (hs.kill _)
   | shrLoan hv ht hs =>
-      intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _
+      intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _ _
       subst hv
       simp only [Value.coreChild, Option.some.injEq] at hc
       subst hc
       exact .shrLoanRight ht hs
   | activatedResBorrow hv ht hi =>
-      intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _
+      intro Γ₀ Α allow c hc _ _ _ _ _ _ _ _ _
       subst hv
       simp only [Value.coreChild, Option.some.injEq] at hc
       subst hc
       exact .resBorrowRight ht hi
   | activatedResLoan hv ht hd hp hcur hi =>
-      intro Γ₀ Α allow c hc hw _ _ _ _ _ _ _
+      intro Γ₀ Α allow c hc hw _ _ _ _ _ _ _ _
       subst hv
       have htarget := SharedSubtypeVTP.wellFormed hD hw (.activatedResLoan rfl ht hd hp hcur hi)
       subst ht
@@ -910,7 +910,7 @@ private theorem SharedSubtypeVTP.coreChild_skip_le {D : BC.DeclCtx} {Δ : TyVarC
       subst hc
       exact .resLoanDeadRight rfl hd hh.1 (hh.1.symm.trans hh.2.1) hi
   | @botBot Γc _ _ v_inner τ₀ τ_b hv ht hcompat =>
-      intro Γ₀ Α allow c hc hw _ _ _ _ _ _ _
+      intro Γ₀ Α allow c hc hw _ _ _ _ _ _ _ _
       subst hv
       subst ht
       cases v_inner with
@@ -920,26 +920,26 @@ private theorem SharedSubtypeVTP.coreChild_skip_le {D : BC.DeclCtx} {Δ : TyVarC
           subst hc
           exact .bot rfl (hw.2.1.trans hcompat)
   | bot ht hcompat =>
-      intro Γ₀ Α allow c hc hw _ _ _ _ _ _ _
+      intro Γ₀ Α allow c hc hw _ _ _ _ _ _ _ _
       obtain ⟨Α', allow', hcw⟩ := Value.coreChild_wellFormed hc hw
       have hvc := Value.sharedCore_compat_toBC hD hw
       have hcc := Value.sharedCore_compat_toBC hD hcw
       rw [Value.coreChild_sharedCore hc] at hvc
       exact .bot ht (hcc.symm.trans (hvc.trans hcompat))
   | mutLoanRight ht hs ih =>
-      intro Γ₀ Α allow c hc hw hΓ hg hb hgb hG hO1 hgh
+      intro Γ₀ Α allow c hc hw hΓ hg hb hgb hG hO1 hgh hA
       exact .mutLoanRight ht (ih hc hw (hΓ.trans (BC.Ctx.Le.kill_self _ _))
         (hg.trans (LftCtx.killGhosts_le_kill _ _)) hb hgb
-        ((LftCtx.ghosts_kill_sub _ _).trans hG) hO1 hgh)
+        ((LftCtx.ghosts_kill_sub _ _).trans hG) hO1 hgh hA)
   | shrLoanRight ht hs ih =>
-      intro Γ₀ Α allow c hc hw hΓ hg hb hgb hG hO1 hgh
-      exact .shrLoanRight ht (ih hc hw hΓ hg hb hgb hG hO1 hgh)
+      intro Γ₀ Α allow c hc hw hΓ hg hb hgb hG hO1 hgh hA
+      exact .shrLoanRight ht (ih hc hw hΓ hg hb hgb hG hO1 hgh hA)
   | resBorrowRight ht hi ih =>
-      intro Γ₀ Α allow c hc hw hΓ hg hb hgb hG hO1 hgh
-      exact .resBorrowRight ht (ih hc hw hΓ hg hb hgb hG hO1 hgh)
+      intro Γ₀ Α allow c hc hw hΓ hg hb hgb hG hO1 hgh hA
+      exact .resBorrowRight ht (ih hc hw hΓ hg hb hgb hG hO1 hgh hA)
   | resLoanDeadRight ht hd hp hf hi ih =>
-      intro Γ₀ Α allow c hc hw hΓ hg hb hgb hG hO1 hgh
-      exact .resLoanDeadRight ht hd hp hf (ih hc hw hΓ hg hb hgb hG hO1 hgh)
+      intro Γ₀ Α allow c hc hw hΓ hg hb hgb hG hO1 hgh hA
+      exact .resLoanDeadRight ht hd hp hf (ih hc hw hΓ hg hb hgb hG hO1 hgh hA)
 
 /-- A shared view of a transparent wrapper is a shared view of its child. -/
 theorem SharedSubtypeVT.coreChild_skip
@@ -948,7 +948,7 @@ theorem SharedSubtypeVT.coreChild_skip
     (hw : v.WellFormed D Δ Γ Α allow) (hs : SharedSubtypeVT D Δ Γ v τ) :
     SharedSubtypeVT D Δ Γ c τ :=
   hs.coreChild_skip_le hD hc hw (.refl _) (.refl _) (.refl _) (.refl _) subset_rfl
-    (TransSub.refl _ _) subset_rfl
+    (TransSub.refl _ _) subset_rfl (AnchorT.refl _)
 
 end BorrowCheck.LLBCA
 

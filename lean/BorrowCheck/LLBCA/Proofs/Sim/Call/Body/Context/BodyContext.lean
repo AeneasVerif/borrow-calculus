@@ -8,7 +8,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.EndableArguments
 
 namespace BorrowCheck.LLBCA.Call
 
-/-- The callee context over the frozen caller, retaining every stored edge.
+/-- The callee context over the frozen caller, retaining every stored edge. Its anchors are
+those of `freeze(Γ)` (RC-11): the caller's anchors frozen in the caller.
 Its ghosts are the caller's live ghosts (PROVISIONAL ghost choice, to be settled in
 WP8): callee lifetimes are never caller-live, so ending or renaming them keeps these
 ghosts; the initial callee context is equivalent to `freeze(Γ)` (the caller's ghosts
@@ -31,7 +32,8 @@ def liftContext (Γ : LLBCA.LftCtx) (Ξ : BC.LftCtx) (σ : Lifetime → Lifetime
       · exact ⟨Finset.mem_union_right _ (Ξσ.liveValid c hc).1,
           Finset.mem_union_right _ (Ξσ.liveValid c hc).2⟩
     ghosts := Γ.ghosts ∩ Γ.live
-    ghostsLive := fun _ hg => Finset.mem_union_left _ (Finset.mem_inter.mp hg).2 }
+    ghostsLive := fun _ hg => Finset.mem_union_left _ (Finset.mem_inter.mp hg).2
+    anchors := Γ.anchors ∩ Γ.frozen }
 
 theorem liftContext_ghosts_frozen (Γ : LLBCA.LftCtx) (Ξ : BC.LftCtx)
     (σ : Lifetime → Lifetime) :
@@ -131,12 +133,12 @@ theorem liftContext_initial_equiv {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {σ : Lif
       exact .mem (fun hl => hn ((liftContext_live Γ Ξ σ α).mpr (Or.inl hl)))
   constructor
   · refine ⟨⟨fun α hα => (liftContext_live Γ Ξ σ α).mpr (Or.inl hα), ?_,
-      fun _ _ h => hto.lftLe h⟩, hg⟩
+      fun _ _ h => hto.lftLe h⟩, hg, rfl⟩
     intro α hα
     rcases Finset.mem_union.mp hα with hα | hα
     · exact liftContext_caller_frozen Γ Ξ σ hα
     · exact liftContext_caller_frozen Γ Ξ σ (Γ.frozenLive hα)
-  · refine ⟨⟨hback, ?_, fun _ _ h => hfrom.lftLe h⟩, hg.symm⟩
+  · refine ⟨⟨hback, ?_, fun _ _ h => hfrom.lftLe h⟩, hg.symm, rfl⟩
     intro α hα
     rcases Finset.mem_union.mp hα with hα | hα
     · exact Finset.mem_union_left _ hα
@@ -194,7 +196,7 @@ theorem liftContext_le {Γ : LLBCA.LftCtx} {Ξ Ξ' : BC.LftCtx} {f_d : BC.FunDec
         exact hm.le (h.2.2 _ _ (.assum hd))
     · intro α hn
       exact .mem (fun ha => hn ((hv α).mpr ha))
-  refine ⟨⟨fun α ha => (hv α).mp ha, ?_, fun _ _ hl => hc.lftLe hl⟩, rfl⟩
+  refine ⟨⟨fun α ha => (hv α).mp ha, ?_, fun _ _ hl => hc.lftLe hl⟩, rfl, rfl⟩
   intro α ha
   rcases Finset.mem_union.mp ha with ha | ha
   · exact Finset.mem_union_left _ ha

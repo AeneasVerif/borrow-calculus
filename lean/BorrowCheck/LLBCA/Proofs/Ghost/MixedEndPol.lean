@@ -344,10 +344,13 @@ theorem sharedMixed_endTransportPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBC
         BC.LftCtx.substLifetimes ρ (LLBCA.LftCtx.substLifetimes ρ.symm Γte).toLftCtx := by
       show _ = BC.LftCtx.substLifetimes ρ (BC.LftCtx.substLifetimes ρ.symm Γte.toLftCtx)
       rw [LftCtx.substLifetimes_symm']
-    have hbfix : Γ_b'.toLftCtx = BC.LftCtx.substLifetimes ρ Γ_b'.toLftCtx :=
-      (LftCtx.substLifetimes_eq_self ρ (fun x hx => hfixρ' x
+    have hρb : ∀ x ∈ Γ_b'.toLftCtx.lifetimes, ρ x = x := fun x hx => hfixρ' x
         (fun h => (hβX x h).2.1 (hRlft hRb x hx))
-        (fun h => (hηX x h).2.2.2.2.2.2.2.2.2.2 hx))).symm
+        (fun h => (hηX x h).2.2.2.2.2.2.2.2.2.2 hx)
+    have hbfix : Γ_b'.toLftCtx = BC.LftCtx.substLifetimes ρ Γ_b'.toLftCtx :=
+      (LftCtx.substLifetimes_eq_self ρ hρb).symm
+    have hbanc : ∀ r ∈ Γ_b'.frozen, r ∈ Γ_b'.anchors → ρ r ∈ Γ_b'.anchors := fun r hr ha => by
+      rwa [hρb r (by unfold BC.LftCtx.lifetimes; simp [hr])]
     have hqβ : Q (BC.LftCtx.substLifetimes ρ.symm (Ξ.addLives ηs)) G (Gt.image ρ.symm) :=
       hRq hRb hq hfixρ (fun x hx h => (hβX x h).2.1 hx)
         (fun x hx h => (hηX x h).2.2.2.2.2.2.2.2.2.2 hx)
@@ -433,7 +436,7 @@ theorem sharedMixed_endTransportPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBC
         Value.LC_openBody hnη (hclosed₁.2.1 _ (List.getElem_mem hk₁))
       rw [Value.openBody_closeBody ηs (Value.EndLifetimes.closed hD (hes₀ k hk₀) hcl₀),
         Value.openBody_closeBody ηs (Value.EndLifetimes.closed hD (hes₁ k hk₁) hcl₁)]
-      exact hrel (X := .neg Γ_b) hRb ⟨Γ_b', rfl, hbfix⟩
+      exact hrel (X := .neg Γ_b) hRb ⟨Γ_b', rfl, hbfix, hbanc⟩
         (fun y hy => hfix _ (fun β hβ => (hβX β hβ).2.2.2.2) (fun η hη' => (hηX η hη').2.2.2.2.1) y
           (hτsv₁ _ (List.getElem_mem hk₁) y hy))
         (fun y hy => hfix _ (fun β hβ => (hβX β hβ).2.2.2.1) (fun η hη' => (hηX η hη').2.2.2.1) y
@@ -446,7 +449,7 @@ theorem sharedMixed_endTransportPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBC
       have hcl₁ : (τ'.openBody (ηs.map some)).Closed := Value.LC_openBody hnη hclosed₁.2.2
       rw [Value.openBody_closeBody ηs (Value.EndLifetimes.closed hD he₀ hcl₀),
         Value.openBody_closeBody ηs (Value.EndLifetimes.closed hD he₁ hcl₁)]
-      exact hrel (X := .pos Γ_b) hRb ⟨Γ_b', rfl, hbfix⟩
+      exact hrel (X := .pos Γ_b) hRb ⟨Γ_b', rfl, hbfix, hbanc⟩
         (fun y hy => hfix _ (fun β hβ => (hβX β hβ).2.2.2.1) (fun η hη' => (hηX η hη').2.2.2.1) y
           (hτv₀ y hy))
         (fun y hy => hfix _ (fun β hβ => (hβX β hβ).2.2.2.2) (fun η hη' => (hηX η hη').2.2.2.2.1) y
@@ -1107,10 +1110,13 @@ private theorem endBlockPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarC
         BC.LftCtx.substLifetimes ρ (LLBCA.LftCtx.substLifetimes ρ.symm Γte).toLftCtx := by
       show _ = BC.LftCtx.substLifetimes ρ (BC.LftCtx.substLifetimes ρ.symm Γte.toLftCtx)
       rw [LftCtx.substLifetimes_symm']
-    have hbfix : Γ_b'.toLftCtx = BC.LftCtx.substLifetimes ρ Γ_b'.toLftCtx :=
-      (LftCtx.substLifetimes_eq_self ρ (fun x hx => hfixρ' x
+    have hρb : ∀ x ∈ Γ_b'.toLftCtx.lifetimes, ρ x = x := fun x hx => hfixρ' x
         (fun h => (hβX x h).2.1 (hRlft hRb x hx))
-        (fun h => (hηX x h).2.2.2.2.2.2.2.2.2.2 hx))).symm
+        (fun h => (hηX x h).2.2.2.2.2.2.2.2.2.2 hx)
+    have hbfix : Γ_b'.toLftCtx = BC.LftCtx.substLifetimes ρ Γ_b'.toLftCtx :=
+      (LftCtx.substLifetimes_eq_self ρ hρb).symm
+    have hbanc : ∀ r ∈ Γ_b'.frozen, r ∈ Γ_b'.anchors → ρ r ∈ Γ_b'.anchors := fun r hr ha => by
+      rwa [hρb r (by unfold BC.LftCtx.lifetimes; simp [hr])]
     have hqβ : Q (BC.LftCtx.substLifetimes ρ.symm (Ξ.addLives ηs)) G (Gt.image ρ.symm) :=
       hRq hRb hq hfixρ (fun x hx h => (hβX x h).2.1 hx)
         (fun x hx h => (hηX x h).2.2.2.2.2.2.2.2.2.2 hx)
@@ -1197,7 +1203,7 @@ private theorem endBlockPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarC
         Value.LC_openBody hnη (hclosed₁.2.1 _ (List.getElem_mem hk₁))
       rw [Value.openBody_closeBody ηs (Value.EndLifetimes.closed hD (hes₀ k hk₀) hcl₀),
         Value.openBody_closeBody ηs (Value.EndLifetimes.closed hD (hes₁ k hk₁) hcl₁)]
-      exact hrel (X := .neg Γ_b) hRb ⟨Γ_b', rfl, hbfix⟩
+      exact hrel (X := .neg Γ_b) hRb ⟨Γ_b', rfl, hbfix, hbanc⟩
         (fun y hy => hfix _ (fun β hβ => (hβX β hβ).2.2.2.2) (fun η hη' => (hηX η hη').2.2.2.2.1) y
           (hτsv₁ _ (List.getElem_mem hk₁) y hy))
         (fun y hy => hfix _ (fun β hβ => (hβX β hβ).2.2.2.1) (fun η hη' => (hηX η hη').2.2.2.1) y
@@ -1210,7 +1216,7 @@ private theorem endBlockPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarC
       have hcl₁ : (τ'.openBody (ηs.map some)).Closed := Value.LC_openBody hnη hclosed₁.2.2
       rw [Value.openBody_closeBody ηs (Value.EndLifetimes.closed hD he₀ hcl₀),
         Value.openBody_closeBody ηs (Value.EndLifetimes.closed hD he₁ hcl₁)]
-      exact hrel (X := .pos Γ_b) hRb ⟨Γ_b', rfl, hbfix⟩
+      exact hrel (X := .pos Γ_b) hRb ⟨Γ_b', rfl, hbfix, hbanc⟩
         (fun y hy => hfix _ (fun β hβ => (hβX β hβ).2.2.2.1) (fun η hη' => (hηX η hη').2.2.2.1) y
           (hτv₀ y hy))
         (fun y hy => hfix _ (fun β hβ => (hβX β hβ).2.2.2.2) (fun η hη' => (hηX η hη').2.2.2.2.1) y

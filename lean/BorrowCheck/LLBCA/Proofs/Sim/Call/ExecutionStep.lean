@@ -779,7 +779,7 @@ theorem call_frozen_induction_step
                     (by rw [← hΩ_r]; exact hd_r)
                 have hle_b : Γ_b.Le Γ.freeze := by
                   /- The body keeps the caller's ghosts (`SourceResult`, WP7 F1). -/
-                  refine ⟨?_, hghosts_b.trans (Finset.inter_eq_left.mpr hghosts)⟩
+                  refine ⟨?_, hghosts_b.1.trans (Finset.inter_eq_left.mpr hghosts), hghosts_b.2⟩
                   rw [hcontext_b]
                   have hlift := liftContext_le hσlft hfresh
                     (fun α ha => (f_d.lftCtx hwf.validLftCtx).frozenLive (hsig α ha)) hle
@@ -828,7 +828,7 @@ theorem call_frozen_induction_step
                     hle_b hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt hd_r rfl
                     hplace_dest hcompat_dest hforget_dest hover_dest hwrite_dest rfl rfl,
                   ⟨hi_final, ν, hinj, hmember⟩,
-                  ⟨ν, hinj, fun _ _ => rfl, hmember⟩, ⟨?_, hv_final⟩, ?_, rfl⟩
+                  ⟨ν, hinj, fun _ _ => rfl, hmember⟩, ⟨?_, hv_final⟩, ?_, rfl, rfl⟩
                 · rw [hframes_final]
                   simpa only [hargFrame] using hreturn_frame
                 · have hargsCaller : CallerTransport Ω (Ωls ops.length) := by

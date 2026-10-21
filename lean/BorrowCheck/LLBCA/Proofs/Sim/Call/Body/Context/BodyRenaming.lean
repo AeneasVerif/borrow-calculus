@@ -129,12 +129,17 @@ theorem liftContext_substLifetimes_ghosts (Γ : LLBCA.LftCtx) (Ξ : BC.LftCtx)
     (hfixed : ∀ α ∈ Γ.live, ρ' α = α) :
     LftCtx.substLifetimes ρ' (liftContext Γ Ξ σ) =
       liftContext Γ (BC.LftCtx.substLifetimes ρ Ξ) σ := by
-  refine LftCtx.ext' (liftContext_substLifetimes Γ Ξ σ ρ ρ' hcomm hfixed) ?_
-  change (Γ.ghosts ∩ Γ.live).image ρ' = Γ.ghosts ∩ Γ.live
-  calc
-    _ = (Γ.ghosts ∩ Γ.live).image id :=
-      Finset.image_congr (fun α ha => hfixed α (Finset.mem_inter.mp ha).2)
-    _ = Γ.ghosts ∩ Γ.live := by simp
+  refine LftCtx.ext' (liftContext_substLifetimes Γ Ξ σ ρ ρ' hcomm hfixed) ?_ ?_
+  · change (Γ.ghosts ∩ Γ.live).image ρ' = Γ.ghosts ∩ Γ.live
+    calc
+      _ = (Γ.ghosts ∩ Γ.live).image id :=
+        Finset.image_congr (fun α ha => hfixed α (Finset.mem_inter.mp ha).2)
+      _ = Γ.ghosts ∩ Γ.live := by simp
+  · change (Γ.anchors ∩ Γ.frozen).image ρ' = Γ.anchors ∩ Γ.frozen
+    calc
+      _ = (Γ.anchors ∩ Γ.frozen).image id :=
+        Finset.image_congr (fun α ha => hfixed α (Γ.frozenLive (Finset.mem_inter.mp ha).2))
+      _ = Γ.anchors ∩ Γ.frozen := by simp
 
 private theorem type_variables_fixed {f_d : BC.FunDecl} {σ : BC.Subst}
     {τs : List BC.Value} {ρ : Lifetime → Lifetime}

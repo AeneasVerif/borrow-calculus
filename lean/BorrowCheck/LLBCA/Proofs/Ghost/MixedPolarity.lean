@@ -376,10 +376,11 @@ theorem SubtypeMixed.transport_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lft
     (hrev : ∀ x ∈ Γ.frozen, x ∈ Γ'.live → ∀ g ∈ G', LftLe Γ'.toLftCtx (some x) (some g) →
       LftLe Γ.toLftCtx (some x) (some g))
     (hfrz : ∀ r ∈ Γ.frozen, r ∈ Γ'.live → r ∈ Γ'.frozen)
-    (hanc : ∀ r ∈ Γ.frozen, BC.LftLive Γ'.toLftCtx r) :
+    (hanc : ∀ r ∈ Γ.frozen, BC.LftLive Γ'.toLftCtx r)
+    (hA : AnchorT Γ Γ' := by anchorT_tac) :
     SubtypeMixed D Δ Γ' G' (.pm Γ') Α' τ τ' :=
   have hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx G G' := ⟨hG, hrev, hfrz, hanc⟩
-  h.transport_pol hΓ hK hΑ ⟨Γ', rfl, ProtT.of_sub hΓ hO1 hO1.anchor, hG⟩
+  h.transport_pol hΓ hK hΑ ⟨Γ', rfl, ProtT.of_sub hΓ hO1 hO1.anchor, hG, hA⟩
 
 open Classical in
 /-- A link read in `kill(Γ, α)` and protected in `Γ` (RC-8), `α` dead in `Γ`, is read in `Γ`:
@@ -404,10 +405,10 @@ theorem SubtypeMixed.transport_pm_kill_dead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     ((LLBCA.LftCtx.killGhosts_kill_equiv_le Γ _).trans
       ((BC.Ctx.Le.kill_dead hd).killSet _))
     (AlphaRetargetIn.refl _ _)
-    ⟨Γ, rfl, ProtT.of_sub (BC.Ctx.Le.refl _) hO1 hO1.anchor, hG⟩
+    ⟨Γ, rfl, ProtT.of_sub (BC.Ctx.Le.refl _) hO1 hO1.anchor, hG, AnchorT.refl _⟩
 
 /-- `SubtypeMixed.transport_pm` with O1 packed as `TransSub` (callers: the weakening lemmas
-    `Value.WellFormed.mono`, `Value.WellFormed.subtype_of_le_retarget`, `value_wf_restore`, which
+    `Value.WellFormed.mono`, `Value.WellFormed.subtype_of_le_retarget`, which
     thread it from their own hypotheses). -/
 theorem SubtypeMixed.transport_pm_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {G G' : Finset BC.Lifetime} {Α Α' : BC.LftSet} {τ τ' : BC.Value}
@@ -415,10 +416,11 @@ theorem SubtypeMixed.transport_pm_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : 
     (hΓ : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx)
     (hK : BC.Ctx.Le (Γ.toLftCtx.killSet G) (Γ'.toLftCtx.killSet G'))
     (hΑ : AlphaRetargetIn Γ'.toLftCtx Α Α')
-    (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx G G') :
+    (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx G G')
+    (hA : AnchorT Γ Γ' := by anchorT_tac) :
     SubtypeMixed D Δ Γ' G' (.pm Γ') Α' τ τ' :=
   -- RC-7 anchor obligation, on protection contexts (RC-8): `TransSub`'s last conjunct.
-  h.transport_pm hΓ hK hΑ hO1.1 hO1.2.1 hO1.2.2.1 hO1.2.2.2
+  h.transport_pm hΓ hK hΑ hO1.1 hO1.2.1 hO1.2.2.1 hO1.2.2.2 hA
 
 /-- RC-8: transport of a link read in `kill(Γ, α)` and protected in `Γ` (the payload of a virtual
     mutable loan) to `kill(Γ′, α)`, protected in `Γ′`. -/
@@ -429,10 +431,11 @@ theorem SubtypeMixed.transport_pm_kill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' 
     (hK : BC.Ctx.Le ((Γ.kill α).toLftCtx.killSet (Γ.kill α).ghosts)
       ((Γ'.kill α).toLftCtx.killSet (Γ'.kill α).ghosts))
     (hΑ : AlphaRetargetIn (Γ'.kill α).toLftCtx Α Α')
-    (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts) :
+    (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts)
+    (hA : AnchorT Γ Γ' := by anchorT_tac) :
     SubtypeMixed D Δ (Γ'.kill α) (Γ'.kill α).ghosts (.pm Γ') Α' τ τ' :=
   have hO1k := TransSub.killGhosts hΓ hO1 α
-  h.transport_pol (hΓ.kill α) hK hΑ ⟨Γ', rfl, ProtT.of_sub hΓ hO1k hO1k.anchor, hO1k.1⟩
+  h.transport_pol (hΓ.kill α) hK hΑ ⟨Γ', rfl, ProtT.of_sub hΓ hO1k hO1k.anchor, hO1k.1, hA⟩
 
 /-- **`Reorg-FreshLifetime` for a `±` link** (spec § 6 PS-8), with a protection context `Γ_b`
     revived together with the reading context `Γ` (RC-8: the payload of a virtual mutable loan
@@ -445,7 +448,8 @@ theorem SubtypeMixed.addLive_lft_pm_prot {D : BC.DeclCtx} (hD : D.WellFormed) {�
     (hΓ_b' : Γ_b'.toLftCtx = Γ_b.toLftCtx.addLive α)
     (hα : α ∉ Γ.toLftCtx.lifetimes) (hα_b : α ∉ Γ_b.toLftCtx.lifetimes) (hαG : α ∉ G)
     (hα₀ : α ∉ τ₀.lifetimes) (hα₁ : α ∉ τ₁.lifetimes) (hαA : α ∉ Α.lifetimes)
-    (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) :
+    (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed)
+    (hA : AnchorT Γ_b Γ_b' := by anchorT_tac) :
     SubtypeMixed D Δ Γ' G (.pm Γ_b') Α τ₀ τ₁ := by
   have hw₁ : τ₁.WellFormedL D Δ.toBC := (h.pkill.wellFormedL_iff hD hc₀).mp hw₀
   have hc₁ : τ₁.Closed := (h.pkill.closed_iff hD).mp hc₀
@@ -466,7 +470,8 @@ theorem SubtypeMixed.addLive_lft_pm_prot {D : BC.DeclCtx} (hD : D.WellFormed) {�
     (BC.LftCtx.substLifetimes_eq_self (ρ := σ) fun x hx => swap_fix hα hα'Γ hx).symm
   have hσb : Γ_b.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx :=
     (BC.LftCtx.substLifetimes_eq_self (ρ := σ) fun x hx => swap_fix hα_b hα'b hx).symm
-  have h₁ := h.substLifetimes_pol σ (Γ' := Γ) (ε' := .pm Γ_b) hσΓ ⟨Γ_b, rfl, hσb⟩
+  have h₁ := h.substLifetimes_pol σ (Γ' := Γ) (ε' := .pm Γ_b) hσΓ ⟨Γ_b, rfl, hσb, fun r hr ha => by
+    rwa [swap_fix hα_b hα'b (by unfold BC.LftCtx.lifetimes; simp [hr])]⟩
   rw [finset_image_fix (fun x hx => swap_fix hαG hα'G hx),
     BC.LftSet.image_eq_self (fun x hx => swap_fix hαA hα'A hx)] at h₁
   have hZ : ∀ z ∈ ({α} : Finset BC.Lifetime), z ∉ Γ.toLftCtx.live := fun z hz hl => hα (by
@@ -477,7 +482,7 @@ theorem SubtypeMixed.addLive_lft_pm_prot {D : BC.DeclCtx} (hD : D.WellFormed) {�
     exact BC.LftCtx.live_sub_lifetimes _ _ hl)
   have hX : AddLiveInv {α} Γ Γ' G G (.pm Γ_b) (.pm Γ_b') :=
     ⟨hΓ' ▸ AddCtx.addLive Γ.toLftCtx α, rfl, fun z hz => Finset.mem_singleton.mp hz ▸ hαG,
-      Γ_b', rfl, hΓ_b' ▸ AddCtx.addLive Γ_b.toLftCtx α, hZb⟩
+      Γ_b', rfl, hΓ_b' ▸ AddCtx.addLive Γ_b.toLftCtx α, hZb, hA⟩
   have h₂ := h₁.addLive_pol hX hZ
     (fun z hz => Finset.mem_singleton.mp hz ▸ not_mem_allLifetimes_swap hα'₀)
     (fun z hz => Finset.mem_singleton.mp hz ▸ not_mem_allLifetimes_swap hα'₁)
@@ -503,9 +508,10 @@ theorem SubtypeMixed.addLive_lft_pm {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : T
     (hΓ' : Γ'.toLftCtx = Γ.toLftCtx.addLive α)
     (hα : α ∉ Γ.toLftCtx.lifetimes) (hαG : α ∉ G) (hα₀ : α ∉ τ₀.lifetimes)
     (hα₁ : α ∉ τ₁.lifetimes) (hαA : α ∉ Α.lifetimes)
-    (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) :
+    (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed)
+    (hA : AnchorT Γ Γ' := by anchorT_tac) :
     SubtypeMixed D Δ Γ' G (.pm Γ') Α τ₀ τ₁ :=
-  h.addLive_lft_pm_prot hD hΓ' hΓ' hα hα hαG hα₀ hα₁ hαA hw₀ hc₀
+  h.addLive_lft_pm_prot hD hΓ' hΓ' hα hα hαG hα₀ hα₁ hαA hw₀ hc₀ hA
 
 /-- Retargeting the enclosing shared-loan set of a mixed subtyping at `±`. -/
 theorem SubtypeMixed.retarget_alpha_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx}

@@ -53,7 +53,8 @@ private theorem SubtypeSteps.wellFormed_of_le_true (hD : D.WellFormed)
     (hsteps : SubtypeSteps D Δ Γ source target)
     (hΓΓ' : BC.Ctx.Le Γ Γ') (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
     (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts) (hgh : Γ.ghosts ⊆ Γ'.ghosts)
-    (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γ' Α true) :
+    (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γ' Α true)
+    (hA : AnchorT Γ Γ' := by anchorT_tac) :
     ∃ Α : BC.LftSet, target.WellFormed D Δ Γ' Α true := by
   induction hsteps with
   | refl =>
@@ -71,7 +72,8 @@ private theorem SubtypeSteps.wellFormed_of_le (hD : D.WellFormed) {Δ : TyVarCtx
     (hsteps : SubtypeSteps D Δ Γ source target)
     (hΓΓ' : BC.Ctx.Le Γ Γ') (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
     (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts) (hgh : Γ.ghosts ⊆ Γ'.ghosts)
-    (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γ' Α allowDead) :
+    (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γ' Α allowDead)
+    (hA : AnchorT Γ Γ' := by anchorT_tac) :
     ∃ Α : BC.LftSet, target.WellFormed D Δ Γ' Α true :=
   hsteps.wellFormed_of_le_true hD hΓΓ' hg hO1 hgh (hwf.imp fun _ hw => hw.to_allowDead)
 
@@ -88,7 +90,9 @@ private theorem SubtypeSteps.sharedSubtype_of_le_true {Δ : TyVarCtx}
     (hO1b : TransSub Γwf.toLftCtx Γ_b.toLftCtx Γwf.ghosts Γwf.ghosts) (hghb : Γwf.ghosts ⊆ Γ_b.ghosts)
     (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γwf Α true)
     {τ : BC.Value}
-    (hview : SharedSubtypeVTP Γ_b D Δ Γ' source τ) :
+    (hview : SharedSubtypeVTP Γ_b D Δ Γ' source τ)
+    (hAw : AnchorT Γ Γwf := by anchorT_tac)
+    (hAb : AnchorT Γwf Γ_b := by anchorT_tac) :
     SharedSubtypeVTP Γ_b D Δ Γ' target τ := by
   induction hsteps with
   | refl =>
@@ -119,7 +123,9 @@ theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
     (hO1b : TransSub Γwf.toLftCtx Γ_b.toLftCtx Γwf.ghosts Γwf.ghosts) (hghb : Γwf.ghosts ⊆ Γ_b.ghosts)
     (hwf : ∃ Α : BC.LftSet, source.WellFormed D Δ Γwf Α allowDead)
     {τ : BC.Value}
-    (hview : SharedSubtypeVTP Γ_b D Δ Γ' source τ) :
+    (hview : SharedSubtypeVTP Γ_b D Δ Γ' source τ)
+    (hAw : AnchorT Γ Γwf := by anchorT_tac)
+    (hAb : AnchorT Γwf Γ_b := by anchorT_tac) :
     SharedSubtypeVTP Γ_b D Δ Γ' target τ :=
   hsteps.sharedSubtype_of_le_true hD hΓΓ' hΓwf hgΓwf hO1w hghw hWfΓ' hgWf hGWf hWfb hgWfb hO1b hghb
     (hwf.imp fun _ hw => hw.to_allowDead) hview

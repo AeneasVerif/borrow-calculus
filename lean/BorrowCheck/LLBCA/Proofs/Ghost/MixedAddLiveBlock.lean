@@ -24,12 +24,13 @@ theorem Polarity.AddLiveRel.of_posOrPm {Z : Finset BC.Lifetime} {Γ_b : LftCtx}
     {ε ε' : Polarity} (hεm : ε ∈ ({.pos Γ_b, .pm Γ_b} : Set Polarity))
     (h : Polarity.AddLiveRel Z ε ε') :
     ∃ Γ_b' : LftCtx, ε' ∈ ({.pos Γ_b', .pm Γ_b'} : Set Polarity) ∧
-      AddCtx Z Γ_b.toLftCtx Γ_b'.toLftCtx ∧ (∀ z ∈ Z, z ∉ Γ_b.toLftCtx.live) := by
+      AddCtx Z Γ_b.toLftCtx Γ_b'.toLftCtx ∧ (∀ z ∈ Z, z ∉ Γ_b.toLftCtx.live) ∧
+      AnchorT Γ_b Γ_b' := by
   rcases hεm with rfl | rfl
-  · obtain ⟨Γ_b', rfl, hb, hZb⟩ := h
-    exact ⟨Γ_b', Or.inl rfl, hb, hZb⟩
-  · obtain ⟨Γ_b', rfl, hb, hZb⟩ := h
-    exact ⟨Γ_b', Or.inr rfl, hb, hZb⟩
+  · obtain ⟨Γ_b', rfl, hb, hZb, hanc⟩ := h
+    exact ⟨Γ_b', Or.inl rfl, hb, hZb, hanc⟩
+  · obtain ⟨Γ_b', rfl, hb, hZb, hanc⟩ := h
+    exact ⟨Γ_b', Or.inr rfl, hb, hZb, hanc⟩
 
 /-- The opened constraints avoid `Z` when the clauses and the binders do. -/
 theorem openFree_avoids {Z X : Finset BC.Lifetime} {βs : List BC.Lifetime}
@@ -238,18 +239,18 @@ private theorem sharedAddLiveBlock {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
         (BC.Value.fnPtr n C' τs' τ').allLifetimes ∪ G' := fun x hx => by simp [hx]
     have h₁ : ∀ x ∈ (BC.Value.fnPtr n C' τs' τ').allLifetimes, x ∈ (BC.Value.fnPtr n C τs τ).allLifetimes ∪
         (BC.Value.fnPtr n C' τs' τ').allLifetimes ∪ G' := fun x hx => by simp [hx]
-    obtain ⟨Γb'', hεm'', hb'', hZb''⟩ := Polarity.AddLiveRel.of_posOrPm hεm hXρ.2.2.2
+    obtain ⟨Γb'', hεm'', hb'', hZb'', hanc''⟩ := Polarity.AddLiveRel.of_posOrPm hεm hXρ.2.2.2
     obtain ⟨hfr', hext, hZo, hsat'⟩ := fnPos_addLive (Γ' := LftCtx.substLifetimes ρ Γ') hXρ.1 hZρ
       hb'' hfr hβρ (openFree_avoids (fun x hx => h₁ x (hcomp'.1 x hx)) hout hβρ)
       (fun c hc => (openFree_avoids (fun x hx => h₀ x (hcomp.1 x hx)) hout hβρ c hc).1) hsat
     have hneg : AddLiveInv (Z.image ρ)
         (Γ.liftExtend βs (BC.LftVarConstraint.openFree (βs.map some) C'))
         ((LftCtx.substLifetimes ρ Γ').liftExtend βs (BC.LftVarConstraint.openFree (βs.map some) C'))
-        G' G' (.neg Γ_b) (.neg Γb'') := ⟨hext, rfl, hXρ.2.2.1, Γb'', rfl, hb'', hZb''⟩
+        G' G' (.neg Γ_b) (.neg Γb'') := ⟨hext, rfl, hXρ.2.2.1, Γb'', rfl, hb'', hZb'', hanc''⟩
     have hposI : AddLiveInv (Z.image ρ)
         (Γ.liftExtend βs (BC.LftVarConstraint.openFree (βs.map some) C'))
         ((LftCtx.substLifetimes ρ Γ').liftExtend βs (BC.LftVarConstraint.openFree (βs.map some) C'))
-        G' G' (.pos Γ_b) (.pos Γb'') := ⟨hext, rfl, hXρ.2.2.1, Γb'', rfl, hb'', hZb''⟩
+        G' G' (.pos Γ_b) (.pos Γb'') := ⟨hext, rfl, hXρ.2.2.1, Γb'', rfl, hb'', hZb'', hanc''⟩
     have hmid : SharedSubtypeMixed D Δ (LftCtx.substLifetimes ρ Γ') G' ε'' (BC.Value.fnPtr n C τs τ)
         (BC.Value.fnPtr n C' τs' τ') :=
       .fnPtrPos hεm'' rfl rfl hlen hfr' hC' rfl hC hsat'
@@ -268,15 +269,15 @@ private theorem sharedAddLiveBlock {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       finset_image_fix (fun x hx => hfix' x (by simp [hx]))] at hback
   case fnPtrLink =>
     intros; rename_i he0 he1 _ ih Γ' G' Z ε' hX hΓ hK hZ hz₀ hz₁
-    obtain ⟨hA, hG, hZG, Γb', rfl, hb, hZb⟩ := hX
+    obtain ⟨hA, hG, hZG, Γb', rfl, hb, hZb, hanc⟩ := hX
     exact .fnPtrLink he0 he1
-      (ih Γ' G' Z (.neg Γb') ⟨hA, hG, hZG, Γb', rfl, hb, hZb⟩ hΓ hK hZ hz₀ hz₁)
+      (ih Γ' G' Z (.neg Γb') ⟨hA, hG, hZG, Γb', rfl, hb, hZb, hanc⟩ hΓ hK hZ hz₀ hz₁)
   case fnPtrNegKill =>
     intros; rename_i he0 he1 hfn hpure hprot Γ' G' Z ε' hX hΓ hK hZ hz₀ hz₁
-    obtain ⟨hA, hG, hZG, Γb', rfl, hb, hZb⟩ := hX
+    obtain ⟨hA, hG, hZG, Γb', rfl, hb, hZb, hanc⟩ := hX
     subst hG
     exact .fnPtrNegKill he0 he1 ((BC.subtypeBlock_leExcept (D := D) (Δ := Δ.toBC)).1 hfn _ _ hK
-      (BC.LftCtx.killSet_fresh hZ) hz₀ hz₁) hpure (hprot.addLive hA hZ hb hZb hZG hz₁)
+      (BC.LftCtx.killSet_fresh hZ) hz₀ hz₁) hpure (hprot.addLive hA hZ hb hZb hanc hZG hz₁)
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn Γ' G' Z ε' hX hΓ hK hZ hz₀ hz₁
     obtain ⟨-, -, -, Γb', rfl, -, -⟩ := hX
@@ -566,18 +567,18 @@ private theorem addLiveBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
         (BC.Value.fnPtr n C' τs' τ').allLifetimes ∪ G' ∪ Α.lifetimes := fun x hx => by simp [hx]
     have h₁ : ∀ x ∈ (BC.Value.fnPtr n C' τs' τ').allLifetimes, x ∈ (BC.Value.fnPtr n C τs τ).allLifetimes ∪
         (BC.Value.fnPtr n C' τs' τ').allLifetimes ∪ G' ∪ Α.lifetimes := fun x hx => by simp [hx]
-    obtain ⟨Γb'', hεm'', hb'', hZb''⟩ := Polarity.AddLiveRel.of_posOrPm hεm hXρ.2.2.2
+    obtain ⟨Γb'', hεm'', hb'', hZb'', hanc''⟩ := Polarity.AddLiveRel.of_posOrPm hεm hXρ.2.2.2
     obtain ⟨hfr', hext, hZo, hsat'⟩ := fnPos_addLive (Γ' := LftCtx.substLifetimes ρ Γ') hXρ.1 hZρ
       hb'' hfr hβρ (openFree_avoids (fun x hx => h₁ x (hcomp'.1 x hx)) hout hβρ)
       (fun c hc => (openFree_avoids (fun x hx => h₀ x (hcomp.1 x hx)) hout hβρ c hc).1) hsat
     have hneg : AddLiveInv (Z.image ρ)
         (Γ.liftExtend βs (BC.LftVarConstraint.openFree (βs.map some) C'))
         ((LftCtx.substLifetimes ρ Γ').liftExtend βs (BC.LftVarConstraint.openFree (βs.map some) C'))
-        G' G' (.neg Γ_b) (.neg Γb'') := ⟨hext, rfl, hXρ.2.2.1, Γb'', rfl, hb'', hZb''⟩
+        G' G' (.neg Γ_b) (.neg Γb'') := ⟨hext, rfl, hXρ.2.2.1, Γb'', rfl, hb'', hZb'', hanc''⟩
     have hposI : AddLiveInv (Z.image ρ)
         (Γ.liftExtend βs (BC.LftVarConstraint.openFree (βs.map some) C'))
         ((LftCtx.substLifetimes ρ Γ').liftExtend βs (BC.LftVarConstraint.openFree (βs.map some) C'))
-        G' G' (.pos Γ_b) (.pos Γb'') := ⟨hext, rfl, hXρ.2.2.1, Γb'', rfl, hb'', hZb''⟩
+        G' G' (.pos Γ_b) (.pos Γb'') := ⟨hext, rfl, hXρ.2.2.1, Γb'', rfl, hb'', hZb'', hanc''⟩
     have hmid : SubtypeMixed D Δ (LftCtx.substLifetimes ρ Γ') G' ε'' Α (BC.Value.fnPtr n C τs τ)
         (BC.Value.fnPtr n C' τs' τ') :=
       .fnPtrPos hεm'' rfl rfl hlen hfr' hC' rfl hC hsat'
@@ -599,15 +600,15 @@ private theorem addLiveBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
       BC.LftSet.image_eq_self (fun x hx => hfix' x (by simp [hx]))] at hback
   case fnPtrLink =>
     intros; rename_i he0 he1 _ ih Γ' G' Z ε' hX hΓ hK hZ hz₀ hz₁ hzA
-    obtain ⟨hA, hG, hZG, Γb', rfl, hb, hZb⟩ := hX
+    obtain ⟨hA, hG, hZG, Γb', rfl, hb, hZb, hanc⟩ := hX
     exact .fnPtrLink he0 he1
-      (ih Γ' G' Z (.neg Γb') ⟨hA, hG, hZG, Γb', rfl, hb, hZb⟩ hΓ hK hZ hz₀ hz₁ hzA)
+      (ih Γ' G' Z (.neg Γb') ⟨hA, hG, hZG, Γb', rfl, hb, hZb, hanc⟩ hΓ hK hZ hz₀ hz₁ hzA)
   case fnPtrNegKill =>
     intros; rename_i he0 he1 hfn hpure hprot Γ' G' Z ε' hX hΓ hK hZ hz₀ hz₁ hzA
-    obtain ⟨hA, hG, hZG, Γb', rfl, hb, hZb⟩ := hX
+    obtain ⟨hA, hG, hZG, Γb', rfl, hb, hZb, hanc⟩ := hX
     subst hG
     exact .fnPtrNegKill he0 he1 ((BC.subtypeBlock_leExcept (D := D) (Δ := Δ.toBC)).2.1 hfn _ _ hK
-      (BC.LftCtx.killSet_fresh hZ) hz₀ hz₁ hzA) hpure (hprot.addLive hA hZ hb hZb hZG hz₁)
+      (BC.LftCtx.killSet_fresh hZ) hz₀ hz₁ hzA) hpure (hprot.addLive hA hZ hb hZb hanc hZG hz₁)
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn Γ' G' Z ε' hX hΓ hK hZ hz₀ hz₁ hzA
     obtain ⟨-, -, -, Γb', rfl, -, -⟩ := hX

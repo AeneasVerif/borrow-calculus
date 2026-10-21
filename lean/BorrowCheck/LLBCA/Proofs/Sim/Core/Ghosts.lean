@@ -24,13 +24,13 @@ def LftCtx.KeepsGhosts (S : Finset BC.Lifetime) (Γ : LLBCA.LftCtx) : Prop :=
 
 theorem LftCtx.KeepsGhosts.of_le {S : Finset BC.Lifetime} {Γ Γ' : LLBCA.LftCtx}
     (hg : Γ.KeepsGhosts S) (hle : Γ.Le Γ') : Γ'.KeepsGhosts S :=
-  ⟨hle.2 ▸ hg.1, fun _ h => hle.1.2.1 _ (hg.2 h)⟩
+  ⟨hle.2.1 ▸ hg.1, fun _ h => hle.1.2.1 _ (hg.2 h)⟩
 
 /-- A BC context above the underlying context of `Γ` is the underlying context of an
     LLBCα context above `Γ` (with the ghosts of `Γ`). -/
 theorem LftCtx.exists_le_of_toBC {Γ : LLBCA.LftCtx} {Γ' : BC.LftCtx} (h : Γ.toLftCtx.Le Γ') :
     ∃ Γf : LLBCA.LftCtx, Γf.toLftCtx = Γ' ∧ Γ.Le Γf :=
-  ⟨⟨Γ', Γ.ghosts, fun _ hg => h.1 _ (Γ.ghostsLive hg)⟩, rfl, h, rfl⟩
+  ⟨⟨Γ', Γ.ghosts, fun _ hg => h.1 _ (Γ.ghostsLive hg), Γ.anchors⟩, rfl, h, rfl, rfl⟩
 
 private theorem image_fixed {σ : BC.Lifetime → BC.Lifetime} {s : Finset BC.Lifetime}
     (h : ∀ α ∈ s, σ α = α) : s.image σ = s := by

@@ -78,7 +78,8 @@ theorem toLftCtx_endLifetimes (Γ : LftCtx) (A : Finset BC.Lifetime) :
 
 theorem killGhosts_def (Γ : LftCtx) : Γ.killGhosts = Γ.toLftCtx.killSet Γ.ghosts := rfl
 
-theorem ext' {Γ Γ' : LftCtx} (h₁ : Γ.toLftCtx = Γ'.toLftCtx) (h₂ : Γ.ghosts = Γ'.ghosts) :
+theorem ext' {Γ Γ' : LftCtx} (h₁ : Γ.toLftCtx = Γ'.toLftCtx) (h₂ : Γ.ghosts = Γ'.ghosts)
+    (h₃ : Γ.anchors = Γ'.anchors := by first | rfl | assumption) :
     Γ = Γ' := by
   cases Γ
   cases Γ'
@@ -86,7 +87,9 @@ theorem ext' {Γ Γ' : LftCtx} (h₁ : Γ.toLftCtx = Γ'.toLftCtx) (h₂ : Γ.gh
 
 theorem Le.toBC {Γ Γ' : LftCtx} (h : Γ.Le Γ') : Γ.toLftCtx.Le Γ'.toLftCtx := h.1
 
-theorem Le.ghosts {Γ Γ' : LftCtx} (h : Γ.Le Γ') : Γ.ghosts = Γ'.ghosts := h.2
+theorem Le.ghosts {Γ Γ' : LftCtx} (h : Γ.Le Γ') : Γ.ghosts = Γ'.ghosts := h.2.1
+
+theorem Le.anchors {Γ Γ' : LftCtx} (h : Γ.Le Γ') : Γ.anchors = Γ'.anchors := h.2.2
 
 end LftCtx
 

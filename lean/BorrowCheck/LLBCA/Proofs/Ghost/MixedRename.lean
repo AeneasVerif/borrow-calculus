@@ -36,18 +36,22 @@ theorem killSet_substLifetimes_of_eq (σ : BC.Lifetime → BC.Lifetime) [LftRena
 def Polarity.RenameRel (σ : BC.Lifetime → BC.Lifetime) : Polarity → Polarity → Prop
   | .circ, ε' => ε' = .circ
   | .pos Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .pos Γ_b' ∧
-      Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx
+      Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx ∧
+      ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors
   | .pm Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .pm Γ_b' ∧
-      Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx
+      Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx ∧
+      ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors
   | .neg Γ_b, ε' => ∃ Γ_b' : LftCtx, ε' = .neg Γ_b' ∧
-      Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx
+      Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx ∧
+      ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors
 
 theorem Polarity.RenameRel.refl_circ (σ : BC.Lifetime → BC.Lifetime) :
     Polarity.RenameRel σ .circ .circ := rfl
 
 theorem Polarity.RenameRel.neg (σ : BC.Lifetime → BC.Lifetime) {Γ_b Γ_b' : LftCtx}
-    (h : Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx) :
-    Polarity.RenameRel σ (.neg Γ_b) (.neg Γ_b') := ⟨Γ_b', rfl, h⟩
+    (h : Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx)
+    (ha : ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors) :
+    Polarity.RenameRel σ (.neg Γ_b) (.neg Γ_b') := ⟨Γ_b', rfl, h, ha⟩
 
 /-- An output lifetime is renamed with its type. -/
 theorem PosLifetime.substLifetimes {D : BC.DeclCtx} (σ : BC.Lifetime → BC.Lifetime)
@@ -163,10 +167,11 @@ theorem Fresh.substLifetimesRGB (σ : BC.Lifetime → BC.Lifetime) [LftRenaming 
 theorem Protected.substLifetimes {D : BC.DeclCtx} (σ : BC.Lifetime → BC.Lifetime)
     [LftRenaming σ] {Γ_b Γ_b' Γ Γn : LftCtx} {G : Finset BC.Lifetime} {τ' : BC.Value}
     (hb : Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx)
+    (ha : ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors)
     (hΓ : Γn.toLftCtx = BC.LftCtx.substLifetimes σ Γ.toLftCtx)
     (h : Protected Γ_b G D Γ τ') :
     Protected Γ_b' (G.image σ) D Γn (τ'.substLifetimes σ) :=
-  Protected.rename (LftRenaming.perm σ) hb hΓ h
+  Protected.rename (LftRenaming.perm σ) hb ha hΓ h
 
 /-- The protection premises of `-FnPtr-Neg-Kill`, renamed along a permutation. -/
 theorem protection_substLifetimes {D : BC.DeclCtx} (σ : BC.Lifetime → BC.Lifetime)
@@ -381,7 +386,8 @@ theorem SharedSubtypeMixed.substLifetimes_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {
       ihargs ihret σ _ Γn εn hΓn hεn
     subst hv₀ hv₁ hΓ₁
     obtain ⟨Γ_b', hεn', hb⟩ : ∃ Γ_b' : LftCtx, εn ∈ ({.pos Γ_b', .pm Γ_b'} : Set Polarity) ∧
-        Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx := by
+        Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx ∧
+        ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors := by
       have hεm' : ε = .pos Γ_b ∨ ε = .pm Γ_b := by simpa using hεm
       rcases hεm' with rfl | rfl
       · obtain ⟨Γ_b', rfl, hb⟩ := hεn
@@ -389,7 +395,7 @@ theorem SharedSubtypeMixed.substLifetimes_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {
       · obtain ⟨Γ_b', rfl, hb⟩ := hεn
         exact ⟨Γ_b', by simp, hb⟩
     have hfr' := Fresh.substLifetimesRGB σ hfr
-    rw [← hΓn, ← hb, BC.Value.substLifetimes_fnPtr, BC.Value.substLifetimes_fnPtr] at hfr'
+    rw [← hΓn, ← hb.1, BC.Value.substLifetimes_fnPtr, BC.Value.substLifetimes_fnPtr] at hfr'
     have hext := BC.LftCtx.extend_substLifetimesR σ Γ.toLftCtx βs
       (BC.LftVarConstraint.openFree (βs.map some) C')
     rw [BC.LftVarConstraint.substLifetimes_openFree] at hext
@@ -415,7 +421,7 @@ theorem SharedSubtypeMixed.substLifetimes_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {
       exact LftLe.substLifetimesR σ (hsat c₀ hc₀)
     · intro k hk
       have hk' : k < τs.length := by simpa only [List.length_map] using hk
-      have ih := ihargs k hk' σ _ (.neg Γ_b') hΓnew (Polarity.RenameRel.neg σ hb)
+      have ih := ihargs k hk' σ _ (.neg Γ_b') hΓnew (Polarity.RenameRel.neg σ hb.1 hb.2)
       rw [BC.Value.substLifetimes_openBody, BC.Value.substLifetimes_openBody] at ih
       simpa only [List.getElem_map] using ih
     · have ih := ihret σ _ (.pos Γ_b') hΓnew ⟨Γ_b', rfl, hb⟩
@@ -426,7 +432,7 @@ theorem SharedSubtypeMixed.substLifetimes_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {
     obtain ⟨Γ_b', rfl, hb⟩ := hεn
     exact .fnPtrLink (by rw [he0, BC.Value.substLifetimes_fnPtr])
       (by rw [he1, BC.Value.substLifetimes_fnPtr])
-      (ih σ Γn (.neg Γ_b') hΓn (Polarity.RenameRel.neg σ hb))
+      (ih σ Γn (.neg Γ_b') hΓn (Polarity.RenameRel.neg σ hb.1 hb.2))
   case fnPtrNegKill =>
     intros; rename_i Γ _ G _ _ _ _ _ _ _ _ _ he0 he1 hfn hpure hprot σ _ Γn εn hΓn hεn
     obtain ⟨Γ_b', rfl, hb⟩ := hεn
@@ -434,7 +440,7 @@ theorem SharedSubtypeMixed.substLifetimes_pol {D : BC.DeclCtx} {Δ : TyVarCtx} {
     rw [killSet_substLifetimes_of_eq σ hΓn G] at hK
     exact .fnPtrNegKill (by rw [he0, BC.Value.substLifetimes_fnPtr])
       (by rw [he1, BC.Value.substLifetimes_fnPtr]) hK (hpure.substLifetimes σ)
-      (hprot.substLifetimes σ hb hΓn)
+      (hprot.substLifetimes σ hb.1 hb.2 hΓn)
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn σ _ Γn εn hΓn hεn
     obtain ⟨Γ_b', rfl, _⟩ := hεn
@@ -728,7 +734,8 @@ private theorem renameBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
       ihargs ihret σ _ Γn εn hΓn hεn
     subst hv₀ hv₁ hΓ₁
     obtain ⟨Γ_b', hεn', hb⟩ : ∃ Γ_b' : LftCtx, εn ∈ ({.pos Γ_b', .pm Γ_b'} : Set Polarity) ∧
-        Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx := by
+        Γ_b'.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx ∧
+        ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → σ r ∈ Γ_b'.anchors := by
       have hεm' : ε = .pos Γ_b ∨ ε = .pm Γ_b := by simpa using hεm
       rcases hεm' with rfl | rfl
       · obtain ⟨Γ_b', rfl, hb⟩ := hεn
@@ -736,7 +743,7 @@ private theorem renameBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
       · obtain ⟨Γ_b', rfl, hb⟩ := hεn
         exact ⟨Γ_b', by simp, hb⟩
     have hfr' := Fresh.substLifetimesRGB σ hfr
-    rw [← hΓn, ← hb, BC.Value.substLifetimes_fnPtr, BC.Value.substLifetimes_fnPtr] at hfr'
+    rw [← hΓn, ← hb.1, BC.Value.substLifetimes_fnPtr, BC.Value.substLifetimes_fnPtr] at hfr'
     have hext := BC.LftCtx.extend_substLifetimesR σ Γ.toLftCtx βs
       (BC.LftVarConstraint.openFree (βs.map some) C')
     rw [BC.LftVarConstraint.substLifetimes_openFree] at hext
@@ -762,7 +769,7 @@ private theorem renameBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
       exact LftLe.substLifetimesR σ (hsat c₀ hc₀)
     · intro k hk
       have hk' : k < τs.length := by simpa only [List.length_map] using hk
-      have ih := ihargs k hk' σ _ (.neg Γ_b') hΓnew (Polarity.RenameRel.neg σ hb)
+      have ih := ihargs k hk' σ _ (.neg Γ_b') hΓnew (Polarity.RenameRel.neg σ hb.1 hb.2)
       rw [BC.Value.substLifetimes_openBody, BC.Value.substLifetimes_openBody,
         Finset.image_empty] at ih
       simpa only [List.getElem_map] using ih
@@ -775,7 +782,7 @@ private theorem renameBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     obtain ⟨Γ_b', rfl, hb⟩ := hεn
     exact .fnPtrLink (by rw [he0, BC.Value.substLifetimes_fnPtr])
       (by rw [he1, BC.Value.substLifetimes_fnPtr])
-      (ih σ Γn (.neg Γ_b') hΓn (Polarity.RenameRel.neg σ hb))
+      (ih σ Γn (.neg Γ_b') hΓn (Polarity.RenameRel.neg σ hb.1 hb.2))
   case fnPtrNegKill =>
     intros; rename_i G _ _ _ _ _ _ _ _ _ _ he0 he1 hfn hpure hprot σ _ Γn εn hΓn hεn
     obtain ⟨Γ_b', rfl, hb⟩ := hεn
@@ -783,7 +790,7 @@ private theorem renameBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     rw [killSet_substLifetimes_of_eq σ hΓn G] at hK
     exact .fnPtrNegKill (by rw [he0, BC.Value.substLifetimes_fnPtr])
       (by rw [he1, BC.Value.substLifetimes_fnPtr]) hK (hpure.substLifetimes σ)
-      (hprot.substLifetimes σ hb hΓn)
+      (hprot.substLifetimes σ hb.1 hb.2 hΓn)
   case fnPtrNegLocal =>
     intros; rename_i he0 he1 hfn σ _ Γn εn hΓn hεn
     obtain ⟨Γ_b', rfl, _⟩ := hεn

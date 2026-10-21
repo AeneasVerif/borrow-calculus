@@ -5764,12 +5764,12 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Safe-Anchor],
-      $r in Gamma_(b)."frozen" quad #jlftlive($#lkillset($Gamma_(b)$, $G$)$, $r$) quad #ppath($K$, $r$, $o$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $r in Gamma_(b)."frozen" quad r in #lanchors($Gamma_(b)$)$, $#jlftlive($#lkillset($Gamma_(b)$, $G$)$, $r$) quad #ppath($K$, $r$, $o$)$),
       $#psafe($Gamma_(b)$, $G$, $Gamma$, $K$, $B$, $o$)$,
     ) $,
     $ #nrule(
       name: [Safe-Dead],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $r in Gamma_(b)."frozen" quad #jlftlive($#lkillset($Gamma_(b)$, $G$)$, $r$) quad #ppath($K$, $r$, $d$)$, $#jlftdead($Gamma$, $d$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $r in Gamma_(b)."frozen" quad r in #lanchors($Gamma_(b)$)$, $#jlftlive($#lkillset($Gamma_(b)$, $G$)$, $r$) quad #ppath($K$, $r$, $d$) quad #jlftdead($Gamma$, $d$)$),
       $#psafe($Gamma_(b)$, $G$, $Gamma$, $K$, $B$, $o$)$,
     ) $,
   )

@@ -1484,7 +1484,7 @@ theorem subtypeSequence.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     {τ_f : BC.Value}
     {τs : List BC.Value} (hΓΓ' : BC.Ctx.Le Γ Γ') (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
     (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts)
-    (h : subtypeSequence D Δ Γ Α τ_f τs) :
+    (h : subtypeSequence D Δ Γ Α τ_f τs) (hA : AnchorT Γ Γ' := by anchorT_tac) :
     subtypeSequence D Δ Γ' Α τ_f τs := by
   induction τs generalizing τ_f with
   | nil => trivial
@@ -2292,11 +2292,12 @@ theorem FnPtrStar.mono_equiv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCt
 theorem PinProt.mono {Δ : TyVarCtx} {Γ Γ' Γ_b Γ_b' : LftCtx} {f : String}
     {τs : List BC.Value} {τ : BC.Value} {allowDead : Bool}
     (hΓΓ' : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
-    (hprot : ProtT Γ_b.toLftCtx Γ_b'.toLftCtx Γ.ghosts Γ'.ghosts) (hG : Γ'.ghosts ⊆ Γ.ghosts)
+    (hprot : ProtT Γ_b Γ_b' Γ.ghosts Γ'.ghosts) (hG : Γ'.ghosts ⊆ Γ.ghosts)
     (hgb : BC.Ctx.Le Γ_b.killGhosts Γ_b'.killGhosts) (hghb : Γ_b.ghosts ⊆ Γ_b'.ghosts)
     (hDeadBack : allowDead = false →
       ∀ α : Option BC.Lifetime, BC.LftDead Γ'.toLftCtx α → BC.LftDead Γ.toLftCtx α)
-    (h : PinProt D Δ Γ Γ_b f τs τ allowDead) : PinProt D Δ Γ' Γ_b' f τs τ allowDead := by
+    (h : PinProt D Δ Γ Γ_b f τs τ allowDead) (hA : AnchorT Γ_b Γ_b' := by anchorT_tac) :
+    PinProt D Δ Γ' Γ_b' f τs τ allowDead := by
   obtain ⟨f_d, n, C, τs_k, τ_o, βs, κs, τs', hf, rfl, hfr, hlenκ, hlen, hre, hsub, hcall⟩ := h
   refine ⟨f_d, n, C, τs_k, τ_o, βs, κs, τs', hf, rfl, hfr.mono ?_, hlenκ, hlen, ?_, ?_, ?_⟩
   · intro x hx
@@ -2324,7 +2325,7 @@ theorem PinProt.mono {Δ : TyVarCtx} {Γ Γ' Γ_b Γ_b' : LftCtx} {f : String}
         rcases hx' with h | ⟨a, ha, h⟩
         · exact Or.inl h
         · exact Or.inr ⟨a, hghb ha, h⟩
-  · exact SharedSubtypeMixed.transport_pol hsub hΓΓ' hg ⟨Γ_b', rfl, hprot, hG⟩
+  · exact SharedSubtypeMixed.transport_pol hsub hΓΓ' hg ⟨Γ_b', rfl, hprot, hG, hA⟩
   · cases allowDead with
     | false =>
         simp only [Bool.false_eq_true, if_false] at hcall ⊢
@@ -2349,9 +2350,10 @@ theorem Pin.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {f : String}
     (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts) (hgh : Γ.ghosts ⊆ Γ'.ghosts)
     (hDeadBack : allowDead = false →
       ∀ α : Option BC.Lifetime, BC.LftDead Γ'.toLftCtx α → BC.LftDead Γ.toLftCtx α)
-    (h : Pin D Δ Γ f τs τ allowDead) : Pin D Δ Γ' f τs τ allowDead :=
+    (h : Pin D Δ Γ f τs τ allowDead) (hA : AnchorT Γ Γ' := by anchorT_tac) :
+    Pin D Δ Γ' f τs τ allowDead :=
   PinProt.mono hΓΓ' hg (ProtT.of_sub hΓΓ' hO1 (fun r hr _ => hO1.2.2.2 r hr)) hO1.1 hg hgh
-    hDeadBack h
+    hDeadBack h hA
 
 /-- Context change between two contexts deriving the same orderings preserves the
     well-formedness of a function pointer, in both modes. -/
@@ -2361,7 +2363,8 @@ theorem Value.WellFormed.fnPtr_mono_equiv {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx
     (hΓΓ' : BC.Ctx.Le Γ Γ') (hΓ'Γ : BC.Ctx.Le Γ' Γ)
     (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
     (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts) (hgh : Γ.ghosts ⊆ Γ'.ghosts)
-    (hwf : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead) :
+    (hwf : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead)
+    (hA : AnchorT Γ Γ' := by anchorT_tac) :
     (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ' Α allowDead := by
   obtain ⟨f_d, hf, -⟩ := id hwf
   have hstar := Value.WellFormed.fnPtr_star hf hwf
@@ -2875,7 +2878,8 @@ theorem Value.WellFormed.fnPtr_mono {Δ : TyVarCtx} {Γ Γ' : LLBCA.LftCtx} {Α 
     (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts) (hgh : Γ.ghosts ⊆ Γ'.ghosts)
     (hDeadBack : allowDead = false →
       ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
-    (hwf : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead) :
+    (hwf : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ Α allowDead)
+    (hA : AnchorT Γ Γ' := by anchorT_tac) :
     (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ Γ' Α allowDead := by
   obtain ⟨f_d, hf, -⟩ := id hwf
   have hstar := Value.WellFormed.fnPtr_star hf hwf
@@ -3096,7 +3100,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen)
     (hDeadBack : allowDead = false →
       ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
-    (hwf : v.WellFormed D Δ Γ Α allowDead) :
+    (hwf : v.WellFormed D Δ Γ Α allowDead) (hA : AnchorT Γ Γ' := by anchorT_tac) :
     v.WellFormed D Δ Γ' Α allowDead := by
   have key : ∀ n, ∀ {v : Value} {Α : BC.LftSet} {allowDead : Bool},
       (allowDead = false →
@@ -3511,7 +3515,7 @@ theorem SharedSubtypeVTP.mono_gen {Δ : TyVarCtx} {Γ_b Γ_b' : LftCtx}
 theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ : BC.Value}
     (hΓΓ' : BC.Ctx.Le Γ Γ') (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
     (hO1 : TransSub Γ.toLftCtx Γ'.toLftCtx Γ.ghosts Γ'.ghosts) (hgh : Γ.ghosts ⊆ Γ'.ghosts)
-    (h : SharedSubtypeVT D Δ Γ v τ) :
+    (h : SharedSubtypeVT D Δ Γ v τ) (hA : AnchorT Γ Γ' := by anchorT_tac) :
     SharedSubtypeVT D Δ Γ' v τ :=
   SharedSubtypeVTP.mono_gen (fun X X' => X'.ghosts ⊆ Γ'.ghosts ∧ X'.ghosts ⊆ X.ghosts)
     (fun α hle hP => ⟨(LftCtx.ghosts_kill_sub _ α).trans hP.1,
@@ -3550,7 +3554,7 @@ theorem SharedSubtypeVTP.mono_base {Δ : TyVarCtx} {Γ_b Γ_b' Γ Γ' : LftCtx} 
     (hG : Γ'.ghosts ⊆ Γ.ghosts) (hGG : Γ'.ghosts ⊆ G)
     (hb : BC.Ctx.Le Γ_b Γ_b') (hbg : BC.Ctx.Le Γ_b.killGhosts Γ_b'.killGhosts)
     (hO1 : TransSub Γ_b.toLftCtx Γ_b'.toLftCtx G G) (hgh : Γ_b.ghosts ⊆ Γ_b'.ghosts)
-    (h : SharedSubtypeVTP Γ_b D Δ Γ v τ) :
+    (h : SharedSubtypeVTP Γ_b D Δ Γ v τ) (hA : AnchorT Γ_b Γ_b' := by anchorT_tac) :
     SharedSubtypeVTP Γ_b' D Δ Γ' v τ :=
   SharedSubtypeVTP.mono_gen (fun X X' => X'.ghosts ⊆ X.ghosts ∧ X'.ghosts ⊆ G)
     (fun α hle hP => ⟨LftCtx.ghosts_kill_anti hle hP.1 α,

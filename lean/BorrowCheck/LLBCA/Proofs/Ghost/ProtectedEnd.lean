@@ -65,16 +65,16 @@ theorem Safe.endLifetimes {Γ_b Γs Γt : LftCtx} {G G' : Finset BC.Lifetime} {�
     (ho : ¬ LftDead Ξf (some o)) (hrd : o ∈ BC.LftConstraint.lifetimes Kt ∨ LftLive Γt.toLftCtx o) :
     Safe Γ_b G' Γt Kt Bt o := by
   induction h with
-  | anchor hfr hk hpath =>
+  | anchor hfr hanc hk hpath =>
       obtain ⟨hr₀, hk'⟩ := hA _ hfr hk
       rcases hr.path hpath hr₀ with ⟨_, hp⟩ | ⟨u, hp, hu⟩
-      · exact .anchor hfr hk' hp
-      · exact .dead hfr hk' hp hu
-  | dead hfr hk hpath hd =>
+      · exact .anchor hfr hanc hk' hp
+      · exact .dead hfr hanc hk' hp hu
+  | dead hfr hanc hk hpath hd =>
       obtain ⟨hr₀, hk'⟩ := hA _ hfr hk
       rcases hr.path hpath hr₀ with ⟨hdn, hp⟩ | ⟨u, hp, hu⟩
-      · exact .dead hfr hk' hp (hr.dead _ hd hdn)
-      · exact .dead hfr hk' hp hu
+      · exact .dead hfr hanc hk' hp (hr.dead _ hd hdn)
+      · exact .dead hfr hanc hk' hp hu
   | bound hoB _ ih =>
       refine .bound (hr.binder _ hoB hrd) (fun γ hγ => ?_)
       obtain ⟨hγs, hγd⟩ := hr.up _ hoB _ hγ
@@ -853,7 +853,8 @@ theorem Protected.endLifetimes {D : BC.DeclCtx} (hD : D.WellFormed) {Γ_b Γ Γ'
       (Equiv.symm_apply_eq π).mpr (hfixb x hx).symm).symm
   have hΓt : Γt.toLftCtx = Γtn.toLftCtx.substLifetimes π.symm := by
     rw [hΓtn, BC.LftCtx.substLifetimes_symm]
-  have hr := hs.rename π.symm Γ_b Γt hb hΓt
+  have hr := hs.rename π.symm Γ_b Γt hb (fun r hr ha => by
+    rwa [(Equiv.symm_apply_eq π).mpr (hfixb r (by unfold BC.LftCtx.lifetimes; simp [hr])).symm]) hΓt
   have hG : G'.image π.symm = G' := by
     rw [Finset.image_congr (g := id) (fun x hx =>
       (Equiv.symm_apply_eq π).mpr (hfixG x hx).symm), Finset.image_id]

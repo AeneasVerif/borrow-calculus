@@ -25,7 +25,8 @@ theorem loop_entry_realization
       Ω₁.toBC = Ω_f ∧ Ω₁.outFrames = Ω.outFrames ∧
       (∀ b ∈ Ω₁.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  have hgh : Γ.ghosts = Γ_f.ghosts := hle.2
+  have hgh : Γ.ghosts = Γ_f.ghosts := hle.2.1
+  have hA : AnchorT Γ Γ_f := AnchorT.of_eq hle.2.2
   replace hle := hle.toBC
   have hlive := LftCtxWellFormed.live_eq_of_le hle
   have hallSource : BC.Env.AllValidLifetimes Γ Ω_f := by

@@ -369,7 +369,8 @@ namespace BorrowCheck.LLBCA
 noncomputable def LftCtx.freshBelowOn (Γ : LftCtx) (γ : Lifetime) (S : Finset Lifetime) :
     LftCtx :=
   { toLftCtx := Γ.toLftCtx.freshBelowOn γ S, ghosts := Γ.ghosts
-    ghostsLive := fun _ h => Finset.mem_insert_of_mem (Finset.mem_union_left _ (Γ.ghostsLive h)) }
+    ghostsLive := fun _ h => Finset.mem_insert_of_mem (Finset.mem_union_left _ (Γ.ghostsLive h))
+    anchors := Γ.anchors }
 
 theorem LftCtx.freshBelowOn_empty (Γ : LftCtx) (γ : Lifetime) :
     Γ.freshBelowOn γ ∅ = Γ.addLive γ :=
