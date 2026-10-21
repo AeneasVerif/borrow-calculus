@@ -177,14 +177,18 @@ theorem liftContext_killSet_ghosts {Γ : LLBCA.LftCtx} {Ξ : BC.LftCtx} {f_d : B
       liftContext Γ (Ξ.killSet Alpha) σ.applyLft := by
   refine LftCtx.ext' (liftContext_killSet hσ hfresh hsig hgroup) ?_ ?_
   rotate_left
-  · change (Γ.anchors ∩ Γ.frozen) ∩ ((liftContext Γ Ξ σ.applyLft).toLftCtx.killSet
-        (Alpha.image σ.applyLft)).frozen = Γ.anchors ∩ Γ.frozen
-    refine Finset.inter_eq_left.mpr fun x hx => ?_
-    have hl : x ∈ ((liftContext Γ Ξ σ.applyLft).toLftCtx.killSet (Alpha.image σ.applyLft)).live :=
-      (liftContext_kill_live_iff hσ hfresh hsig hgroup x).mpr
-        ((liftContext_live _ _ _ _).mpr (Or.inl (Γ.frozenLive (Finset.mem_inter.mp hx).2)))
-    exact LftCtx.mem_killSet_frozen
-      (Finset.mem_union_left _ (Γ.frozenLive (Finset.mem_inter.mp hx).2)) hl
+  · change ((Γ.anchors.filter fun p => p.1 ∈ Γ.frozen ∧ p.2 ∈ Γ.frozen).filter fun p =>
+        p.1 ∈ ((liftContext Γ Ξ σ.applyLft).toLftCtx.killSet (Alpha.image σ.applyLft)).frozen ∧
+        p.2 ∈ ((liftContext Γ Ξ σ.applyLft).toLftCtx.killSet (Alpha.image σ.applyLft)).frozen) =
+      Γ.anchors.filter fun p => p.1 ∈ Γ.frozen ∧ p.2 ∈ Γ.frozen
+    refine Finset.filter_true_of_mem fun p hp => ?_
+    have hfz := (Finset.mem_filter.mp hp).2
+    have hkeep : ∀ x ∈ Γ.frozen,
+        x ∈ ((liftContext Γ Ξ σ.applyLft).toLftCtx.killSet (Alpha.image σ.applyLft)).frozen :=
+      fun x hx => LftCtx.mem_killSet_frozen (Finset.mem_union_left _ (Γ.frozenLive hx))
+        ((liftContext_kill_live_iff hσ hfresh hsig hgroup x).mpr
+          ((liftContext_live _ _ _ _).mpr (Or.inl (Γ.frozenLive hx))))
+    exact ⟨hkeep _ hfz.1, hkeep _ hfz.2⟩
   change (Γ.ghosts ∩ Γ.live) ∩ ((liftContext Γ Ξ σ.applyLft).toLftCtx.killSet
       (Alpha.image σ.applyLft)).live = Γ.ghosts ∩ Γ.live
   refine Finset.inter_eq_left.mpr fun x hx => ?_

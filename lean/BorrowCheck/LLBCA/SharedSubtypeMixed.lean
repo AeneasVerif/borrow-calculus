@@ -286,20 +286,21 @@ inductive SharedSubtypeMixed :
       τ'_fn = .fnPtr n C' τs' τ' →
       SharedSubtypeMixed D Δ Γ G (.neg Γ_b) τ_fn τ'_fn →
       SharedSubtypeMixed D Δ Γ G (.pm Γ_b) τ_fn τ'_fn
-  /-- SharedSubtypeMixed-FnPtr-Neg-Kill: a negative leaf read in `kill(Γ, G)`, whose right-hand side
+  /-- SharedSubtypeMixed-FnPtr-Neg-Kill: a negative leaf read in `kill(Γ, G')` for a subset `G' ⊆ G` (RC-22), whose right-hand side
       is pure, `pure_type(τ'_fn)` (RC-14: no loan, reservation, `⊥`, symbolic value or
       conditional type hides an output occurrence), under the protection of its output
-      occurrences, `protected_{Γ_b,G}(𝒟, Γ, τ'_fn)` (every live output occurrence, free or
+      occurrences against `G'`, `protected_{Γ_b,G'}(𝒟, Γ, τ'_fn)` (every live output occurrence, free or
       bound, is safe). -/
-  | fnPtrNegKill : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx} {G : Finset BC.Lifetime}
+  | fnPtrNegKill : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx} {G G' : Finset BC.Lifetime}
       {τ_fn τ'_fn : BC.Value}
       {n : Nat} {C C' : List BC.LftVarConstraint}
       {τs τs' : List BC.Value} {τ τ' : BC.Value},
       τ_fn = .fnPtr n C τs τ →
       τ'_fn = .fnPtr n C' τs' τ' →
-      BC.SharedSubtype D Δ.toBC (Γ.toLftCtx.killSet G) τ_fn τ'_fn →
+      G' ⊆ G →
+      BC.SharedSubtype D Δ.toBC (Γ.toLftCtx.killSet G') τ_fn τ'_fn →
       PureType τ'_fn →
-      Protected Γ_b G D Γ τ'_fn →
+      Protected Γ_b G' D Γ τ'_fn →
       SharedSubtypeMixed D Δ Γ G (.neg Γ_b) τ_fn τ'_fn
   /-- SharedSubtypeMixed-FnPtr-Neg-Local: a negative leaf read in `Γ`. -/
   | fnPtrNegLocal : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx} {G : Finset BC.Lifetime}

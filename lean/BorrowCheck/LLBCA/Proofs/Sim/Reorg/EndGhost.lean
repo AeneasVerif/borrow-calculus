@@ -67,7 +67,7 @@ theorem SubtypeMixed.endGhost_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
     by_contra hn
     exact (hΓ.2 x hn).not_live hx
   rw [hg₂]
-  exact h.transport_polL hΓ hK (AlphaRetargetIn.refl _ _) ⟨_, rfl, hlt, rfl⟩
+  exact h.transport_polL hΓ hK rfl (AlphaRetargetIn.refl _ _) ⟨_, rfl, hlt, rfl⟩
 
 /-- **RC-11b, argument (iii)/(iv)**: the environment well-formedness in the body context
     `freeze_ptr(Γ₀)` of a pointer call gives the permissive one in `kill(Γ₀, {γ})`, where `γ`

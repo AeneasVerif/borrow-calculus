@@ -3192,8 +3192,10 @@ private theorem SharedSubtypeVTP.addLiveAux {Δ : TyVarCtx}
             · exact ⟨hg, hx⟩
           · rintro ⟨hg, hx⟩
             exact ⟨hg, Or.inr hx⟩) (by
-          change Γ.anchors ∩ ((Γ.toLftCtx.addLive α).kill _).frozen =
-            Γ.anchors ∩ (Γ.toLftCtx.kill _).frozen
+          change Γ.anchors.filter (fun p => p.1 ∈ ((Γ.toLftCtx.addLive α).kill _).frozen ∧
+              p.2 ∈ ((Γ.toLftCtx.addLive α).kill _).frozen) =
+            Γ.anchors.filter (fun p => p.1 ∈ (Γ.toLftCtx.kill _).frozen ∧
+              p.2 ∈ (Γ.toLftCtx.kill _).frozen)
           rw [hbc]
           rfl)
       rw [← heq] at hinner

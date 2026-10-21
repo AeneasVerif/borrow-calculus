@@ -2370,17 +2370,23 @@ structure LftCtx.ViewLe (Γ Γ' : LLBCA.LftCtx) : Prop where
   le : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx
   ghost : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts
   ghostsSub : Γ'.ghosts ⊆ Γ.ghosts
+  ghostsDead : GhostsDropDead Γ'.toLftCtx Γ.ghosts Γ'.ghosts
 
 theorem LftCtx.ViewLe.refl (Γ : LLBCA.LftCtx) : LftCtx.ViewLe Γ Γ :=
-  ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, subset_rfl⟩
+  ⟨BC.Ctx.Le.refl _, BC.Ctx.Le.refl _, subset_rfl, GhostsDropDead.of_sub subset_rfl⟩
 
 theorem LftCtx.ViewLe.trans {Γ Γ' Γ'' : LLBCA.LftCtx} (h : LftCtx.ViewLe Γ Γ')
-    (h' : LftCtx.ViewLe Γ' Γ'') : LftCtx.ViewLe Γ Γ'' :=
-  ⟨h.le.trans h'.le, h.ghost.trans h'.ghost, h'.ghostsSub.trans h.ghostsSub⟩
+    (h' : LftCtx.ViewLe Γ' Γ'') : LftCtx.ViewLe Γ Γ'' := by
+  refine ⟨h.le.trans h'.le, h.ghost.trans h'.ghost, h'.ghostsSub.trans h.ghostsSub,
+    fun g hg hn hl => ?_⟩
+  by_cases hg' : g ∈ Γ'.ghosts
+  · exact h'.ghostsDead g hg' hn hl
+  · exact BC.LftDead.some_iff.mp (h'.le.2 g (h.ghostsDead g hg hg')) hl
 
 theorem LftCtx.ViewLe.kill_self (Γ : LLBCA.LftCtx) (α : Option Lifetime) :
     LftCtx.ViewLe Γ (Γ.kill α) :=
-  ⟨BC.Ctx.Le.kill_self Γ.toLftCtx α, LftCtx.killGhosts_le_kill Γ α, LftCtx.ghosts_kill_sub Γ α⟩
+  ⟨BC.Ctx.Le.kill_self Γ.toLftCtx α, LftCtx.killGhosts_le_kill Γ α, LftCtx.ghosts_kill_sub Γ α,
+    GhostsDropDead.kill_self Γ α⟩
 
 /-- The protection context `Γ_b` of a shared view of a transformed value (RC-10), relative to
     the context `Γ` of the transformation: weaker than `Γ` (and `Γ^ghost`), under O1 for the
@@ -2401,7 +2407,7 @@ theorem SharedSubtypeVT.toView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Γ_b : L
     {v : Value} {τ : BC.Value} (hΓ : LftCtx.ViewLe Γ Γ') (hb : LftCtx.BaseLe Γ Γ_b)
     (h : SharedSubtypeVT D Δ Γ v τ) : SharedSubtypeVTP Γ_b D Δ Γ' v τ :=
   SharedSubtypeVTP.mono_base hΓ.le hΓ.ghost hΓ.ghostsSub hΓ.ghostsSub hb.le hb.ghost hb.transSub
-    hb.ghostsSup h hb.anchors
+    hb.ghostsSup h hb.anchors hΓ.ghostsDead
 
 /-- `Α` is the enclosing target-side shared-loan index of the transformed
     position: `Value.EndTransform.shrLoan` grows it and
@@ -2523,6 +2529,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     sharedView := fun hΓΔ hview hb =>
       hview.subtype_of_le hD hΓΔ.le (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) (TransSub.refl _ _) (fun _ h => h) hΓΔ.le hΓΔ.ghost hΓΔ.ghostsSub
         hb.le hb.ghost hb.transSub hb.ghostsSup hsourceWf hsub (hAb := hb.anchors)
+        (hdWf := hΓΔ.ghostsDead)
     placeEval := fun hpe hcap => by
       obtain ⟨out', π', hpe', hsteps⟩ :=
         hsub.placeEval_sameEnv hpe hcap _

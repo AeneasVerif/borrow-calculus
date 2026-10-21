@@ -105,6 +105,84 @@ theorem leafKill {Γ Γ' : LLBCA.LftCtx} {G G' : Finset Lifetime} {Ξ : BC.LftCt
     BC.EndCtx ((Γ.toLftCtx.kill α).killSet G) ((Γ'.toLftCtx.kill (LftCtx.endLft Ξ α)).killSet G') Ξ :=
   endCtx_weaken (BC.Ctx.Le.kill_killSet _ α G) (BC.Ctx.Le.killSet_kill _ _ G') (h.kill α)
 
+/-- The per-subset typing triples of the `-FnPtr-Neg-Kill` leaves (proof-only, RC-22): a leaf
+    read in `kill(Γ, G₀)`, `G₀ ⊆ G`, is ended into `kill(Γ′, G₀ ∩ G′)`. -/
+def EndLeaf (Γ Γ' Ξ : BC.LftCtx) (G G' : Finset Lifetime) : Prop :=
+  ∀ G₀ ⊆ G, BC.EndCtx (Γ.killSet G₀) (Γ'.killSet (G₀ ∩ G')) Ξ
+
+/-- The triple of the whole `G` (read by `-FnPtr` at `∘`). -/
+theorem EndLeaf.full {Γ Γ' Ξ : BC.LftCtx} {G G' : Finset Lifetime} (h : EndLeaf Γ Γ' Ξ G G') :
+    BC.EndCtx (Γ.killSet G) (Γ'.killSet G') Ξ :=
+  endCtx_weaken (BC.Ctx.Le.refl _) (BC.Ctx.Le.killSet_subset Γ' Finset.inter_subset_right)
+    (h G subset_rfl)
+
+theorem EndLeaf.kill {Γ Γ' : LLBCA.LftCtx} {G G' : Finset Lifetime} {Ξ : BC.LftCtx}
+    (h : EndLeaf Γ.toLftCtx Γ'.toLftCtx Ξ G G') (α : Option Lifetime) :
+    EndLeaf (Γ.toLftCtx.kill α) (Γ'.toLftCtx.kill (LftCtx.endLft Ξ α)) Ξ G G' :=
+  fun G₀ h₀ => endCtx_weaken (BC.Ctx.Le.kill_killSet _ α G₀)
+    (BC.Ctx.Le.killSet_kill _ _ (G₀ ∩ G')) ((h G₀ h₀).kill α)
+
+theorem EndLeaf.flat_self (Γ : BC.LftCtx) (G : Finset Lifetime) : EndLeaf Γ Γ Γ G G :=
+  fun G₀ h₀ => by
+    rw [Finset.inter_eq_left.mpr h₀]
+    exact BC.EndCtx.flat_self Γ G₀
+
+private theorem dead_of_not_liveNonempty {Γ : BC.LftCtx} {a : Option Lifetime}
+    (h : ¬ LftLiveNonempty Γ a) : LftDead Γ a := by
+  rcases a with _ | x
+  · exact .empty
+  · exact LftDead.mem fun hx => h (LftLiveNonempty.iff_exists.mpr ⟨x, rfl, hx⟩)
+
+/-- An ending triple survives killing the same set on both sides. -/
+theorem endCtx_killSet_both {Γ Γ' Ξ : BC.LftCtx} (h : BC.EndCtx Γ Γ' Ξ) (G : Finset Lifetime) :
+    BC.EndCtx (Γ.killSet G) (Γ'.killSet G) Ξ := by
+  classical
+  have hdead : ∀ {a : Option Lifetime}, LftDead (Γ.killSet G) a →
+      LftDead (Γ'.killSet G) (Ξ.endLft a) := by
+    intro a hd
+    by_cases hl : LftLiveNonempty (Γ.killSet G) a
+    · exact absurd hd (fun hd' => LftLiveNonempty.not_le_none hl (.deadLe hd'))
+    · rcases a with _ | x
+      · exact (h.lftDead .empty).killSet_mono G
+      · by_cases hx : LftLive Γ x
+        · obtain ⟨g, hg, hle⟩ : ∃ g ∈ G, LftLe Γ (some x) (some g) := by
+            by_contra hn
+            exact hl (LftLiveNonempty.iff_exists.mpr ⟨x, rfl, Finset.mem_filter.mpr ⟨hx, hn⟩⟩)
+          have hle' := h.lftLe hle
+          by_cases hgd : LftDead Ξ (some g)
+          · have hn : Ξ.endLft (some g) = none := by simp [LftCtx.endLft, hgd]
+            rw [hn] at hle'
+            by_cases hl' : LftLiveNonempty Γ' (Ξ.endLft (some x))
+            · exact absurd hle' (fun hle'' => LftLiveNonempty.not_le_none hl' hle'')
+            · exact (dead_of_not_liveNonempty hl').killSet_mono G
+          · have hs : Ξ.endLft (some g) = some g := by simp [LftCtx.endLft, hgd]
+            rw [hs] at hle'
+            exact .leDead (LftDead.killSet_mem Γ' hg) (hle'.killSet_mono G)
+        · exact (h.lftDead (LftDead.mem hx)).killSet_mono G
+  refine ⟨fun {a b} hab => ?_, hdead⟩
+  by_cases hl : LftLiveNonempty (Γ.killSet G) a
+  · exact (h.lftLe (hab.killSet_live_inv hl)).killSet_mono G
+  · exact .deadLe (hdead (dead_of_not_liveNonempty hl))
+
+/-- The per-subset triples from the triple of the contexts, when no ghost is dropped. -/
+theorem EndLeaf.of_ctx {Γ Γ' Ξ : BC.LftCtx} {G G' : Finset Lifetime} (h : BC.EndCtx Γ Γ' Ξ)
+    (hG : G ⊆ G') : EndLeaf Γ Γ' Ξ G G' := fun G₀ h₀ => by
+  rw [Finset.inter_eq_left.mpr (h₀.trans hG)]
+  exact endCtx_killSet_both h G₀
+
+/-- A target context whose ghosts outside `G′` are dead: the per-subset triples follow from
+    the triples at every subset `G₀` with the same ghosts on both sides. -/
+theorem EndLeaf.of_same {Γ Γ' Ξ : BC.LftCtx} {G G' : Finset Lifetime}
+    (h : ∀ G₀ ⊆ G, BC.EndCtx (Γ.killSet G₀) (Γ'.killSet G₀) Ξ)
+    (hd : ∀ g ∈ G, g ∉ G' → g ∉ Γ'.live) : EndLeaf Γ Γ' Ξ G G' := fun G₀ h₀ => by
+  have he : G₀ ∩ G' = G₀ \ (G₀ \ G') := by
+    ext x
+    simp only [Finset.mem_inter, Finset.mem_sdiff]
+    tauto
+  rw [he]
+  exact endCtx_weaken (BC.Ctx.Le.refl _) (BC.Ctx.Le.killSet_sdiff_dead fun a ha =>
+    hd a (h₀ (Finset.mem_sdiff.mp ha).1) (Finset.mem_sdiff.mp ha).2) (h G₀ h₀)
+
 set_option hygiene false in
 local macro "wfr_close" : tactic => `(tactic| first
   | assumption

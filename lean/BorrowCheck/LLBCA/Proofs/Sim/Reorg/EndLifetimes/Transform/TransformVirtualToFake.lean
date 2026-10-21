@@ -110,7 +110,8 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
           hlen hfirst hlast hsubs htos
           (fun i hi hwf hshared =>
             hshared.subtype_of_le hD hΓΓ'.le (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _)
-              (TransSub.refl _ _) (fun _ h => h) hΓΓ'.le hΓΓ'.ghost hΓΓ'.ghostsSub hb.le hb.ghost hb.transSub hb.ghostsSup (hAb := hb.anchors) hwf (hsubs i hi))
+              (TransSub.refl _ _) (fun _ h => h) hΓΓ'.le hΓΓ'.ghost hΓΓ'.ghostsSub hb.le hb.ghost hb.transSub hb.ghostsSup (hAb := hb.anchors)
+              (hdWf := hΓΓ'.ghostsDead) hwf (hsubs i hi))
           (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) (TransSub.refl _ _) (fun _ h => h) hsourceWf.1 hmem
           (fun hwf hto => by
             have hexact := hwf.shared_toBC hD
@@ -126,6 +127,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
       exact .fakeMutLoanSkip rfl
         (hsteps.sharedSubtype_of_le hD hΓΓ'.le
           (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) (TransSub.refl _ _) (fun _ h => h) hΓΓ'.le hΓΓ'.ghost hΓΓ'.ghostsSub hb.le hb.ghost hb.transSub hb.ghostsSup (hAb := hb.anchors)
+              (hdWf := hΓΓ'.ghostsDead)
           ⟨_, hsourceWf.1⟩ hinner)
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)

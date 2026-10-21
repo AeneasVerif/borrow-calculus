@@ -128,7 +128,7 @@ theorem callee_entry_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
   have hfr : Γ.frozen ⊆ Γ.freeze.frozen :=
     fun _ ha => Finset.mem_union_right _ ha
   have hdrop : Env.AnonDroppable D Δ Γ.freeze Ω :=
-    Env.AnonDroppable.mono hΓ hg
+    Env.AnonDroppable.mono hΓ
       (TransSub.of_constraints subset_rfl (fun _ hc => .assum hc) (fun _ hr _ => hfr hr)
         (fun _ hr => Γ.freeze.toLftCtx.frozenLive (hfr hr))) hcore.anonDroppable
   /- Every ghost is live in `Γ`, hence frozen in `Γ.freeze`. -/

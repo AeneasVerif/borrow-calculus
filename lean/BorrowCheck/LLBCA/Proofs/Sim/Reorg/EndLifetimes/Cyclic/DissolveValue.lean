@@ -1744,7 +1744,8 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
             hlen hfirst hlast hsubs htos
             (fun i hi hwfi hviewi =>
               hviewi.subtype_of_le_retarget hD hΓΓ'.le (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _)
-                (TransSub.refl _ _) (fun _ h => h) hΓΓ'.le hΓΓ'.ghost hΓΓ'.ghostsSub hb.le hb.ghost hb.transSub hb.ghostsSup (hAb := hb.anchors) hret hwfi (hsubs i hi))
+                (TransSub.refl _ _) (fun _ h => h) hΓΓ'.le hΓΓ'.ghost hΓΓ'.ghostsSub hb.le hb.ghost hb.transSub hb.ghostsSup (hAb := hb.anchors) (hdWf := hΓΓ'.ghostsDead) hret hwfi
+                (hsubs i hi))
             (BC.Ctx.Le.refl _) (BC.Ctx.Le.refl _) (TransSub.refl _ _) (fun _ h => h) hret
             (hretained.mono_alpha Finset.subset_union_left) hmem
             (fun hwfw htoView => by

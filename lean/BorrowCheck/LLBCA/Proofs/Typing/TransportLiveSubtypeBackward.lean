@@ -2363,8 +2363,9 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   have hinnerL : SubtypeMixed D Δ (Γ.kill (some α)) (Γ.kill (some α)).ghosts
                       (.pm Γ) Α τ τ_inner :=
                     hinner.transportLinkKill.transport_pol (BC.Ctx.Le.refl _)
-                      (LLBCA.LftCtx.killGhosts_kill_equiv_ge Γ (some α)) (AlphaRetargetIn.refl _ _)
-                      ⟨Γ, rfl, ProtT.refl_sub (Γ.ghosts_kill_sub _), Γ.ghosts_kill_sub _, AnchorT.refl _⟩
+                      (KillSubPol.of_killSub (KillSub.of_le_dead (BC.Ctx.Le.refl _)
+                        (GhostsDropDead.kill_self Γ (some α)))) (AlphaRetargetIn.refl _ _)
+                      ⟨Γ, rfl, ProtT.refl_sub, Γ.ghosts_kill_sub _⟩
                   have hforgetV : ForgettablePol D Δ Γ (.pm Γ) Α true v :=
                     transportForgettableBackwardPol (Or.inr rfl) hD hwf
                       (Value.AllValidLifetimesH.toValid hl hvalid) hto

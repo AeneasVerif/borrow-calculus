@@ -26,7 +26,7 @@ theorem _root_.BorrowCheck.LLBCA.LftCtx.kill_eq_of_dead {Γ : LLBCA.LftCtx}
     obtain ⟨Γ₀, gh, hgl, anc, haf⟩ := Γ
     simp only [LLBCA.LftCtx.kill] at h1 ⊢
     simp only [h1, LLBCA.LftCtx.mk.injEq, true_and]
-    exact ⟨Finset.inter_eq_left.mpr hgl, Finset.inter_eq_left.mpr haf⟩
+    exact ⟨Finset.inter_eq_left.mpr hgl, Finset.filter_true_of_mem haf⟩
 
 /-- The observation of a current through a live mutable-borrow view, along `⊢_G`. -/
 private def CurrentObservationM (D : DeclCtx) (Δ : LLBCA.TyVarCtx) (Γ : LLBCA.LftCtx)

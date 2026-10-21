@@ -135,11 +135,14 @@ theorem liftContext_substLifetimes_ghosts (Γ : LLBCA.LftCtx) (Ξ : BC.LftCtx)
       _ = (Γ.ghosts ∩ Γ.live).image id :=
         Finset.image_congr (fun α ha => hfixed α (Finset.mem_inter.mp ha).2)
       _ = Γ.ghosts ∩ Γ.live := by simp
-  · change (Γ.anchors ∩ Γ.frozen).image ρ' = Γ.anchors ∩ Γ.frozen
+  · change (Γ.anchors.filter fun p => p.1 ∈ Γ.frozen ∧ p.2 ∈ Γ.frozen).image (Prod.map ρ' ρ') =
+      Γ.anchors.filter fun p => p.1 ∈ Γ.frozen ∧ p.2 ∈ Γ.frozen
     calc
-      _ = (Γ.anchors ∩ Γ.frozen).image id :=
-        Finset.image_congr (fun α ha => hfixed α (Γ.frozenLive (Finset.mem_inter.mp ha).2))
-      _ = Γ.anchors ∩ Γ.frozen := by simp
+      _ = (Γ.anchors.filter fun p => p.1 ∈ Γ.frozen ∧ p.2 ∈ Γ.frozen).image id :=
+        Finset.image_congr (fun p hp => by
+          obtain ⟨h₁, h₂⟩ := (Finset.mem_filter.mp hp).2
+          simp [Prod.map, hfixed _ (Γ.frozenLive h₁), hfixed _ (Γ.frozenLive h₂)])
+      _ = _ := by simp
 
 private theorem type_variables_fixed {f_d : BC.FunDecl} {σ : BC.Subst}
     {τs : List BC.Value} {ρ : Lifetime → Lifetime}

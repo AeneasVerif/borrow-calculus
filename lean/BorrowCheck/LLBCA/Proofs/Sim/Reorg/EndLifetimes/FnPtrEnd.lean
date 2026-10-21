@@ -600,7 +600,7 @@ theorem Pin.endDead {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {K : Lf
       (.fnPtr n C' τe τ'') :=
     BC.MixedEndAux.sharedMixed_endTransportPol hD (Polarity.endLft_fix K) (Polarity.endQ_fix K)
       (Polarity.endProt_fix hD Δ.toBC K) (ε := .pm K) (ε' := .pm K) ⟨rfl, rfl⟩ hsub
-      hwsig.toL hwτ.toL hwsig.closed hwτ.closed (BC.EndCtx.refl _) (BC.EndCtx.flat_self _ _)
+      hwsig.toL hwτ.toL hwsig.closed hwτ.closed (BC.EndCtx.refl _) (BC.MixedEndAux.EndLeaf.flat_self _ _)
       ⟨subset_refl _, subset_refl _⟩ hsigEnd hτ
   have hg : ∀ x x' : Option BC.Lifetime,
       (x' = x ∨ (¬ BC.LftLiveNonempty (K.toLftCtx.killSet K.ghosts) x ∧

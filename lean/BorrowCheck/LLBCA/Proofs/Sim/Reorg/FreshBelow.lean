@@ -489,9 +489,10 @@ theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA
       change Γ.ghosts ∩ (LftCtx.killSet (Γ.freshBelow γ) {γ}).toLftCtx.live = Γ.ghosts
       rw [hk]
       exact Finset.inter_eq_left.mpr Γ.ghostsLive) (by
-      change Γ.anchors ∩ (LftCtx.killSet (Γ.freshBelow γ) {γ}).toLftCtx.frozen = Γ.anchors
+      change Γ.anchors.filter (fun p => p.1 ∈ (LftCtx.killSet (Γ.freshBelow γ) {γ}).toLftCtx.frozen ∧
+        p.2 ∈ (LftCtx.killSet (Γ.freshBelow γ) {γ}).toLftCtx.frozen) = Γ.anchors
       rw [hk]
-      exact Finset.inter_eq_left.mpr Γ.anchorsFrozen)
+      exact Finset.filter_true_of_mem fun p hp => Γ.anchorsFrozen p hp)
   rw [hctx] at hreorg hinv'
   exact ⟨Ω', hreorg, hinv', hto⟩
 

@@ -843,13 +843,13 @@ private theorem sharedMixed_expand {Δ : LLBCA.TyVarCtx} {Γ : LLBCA.LftCtx}
     exact .fnPtrLink rfl rfl h
   case fnPtrNegKill =>
     pn_circ_intros
-    rename_i Γ Γ_b G v w n C C' τs τs' τ τ' he₀ he₁ hsub hpure hprot hw hw' hc hc'
+    rename_i Γ Γ_b G G₀ v w n C C' τs τs' τ τ' he₀ he₁ hG₀ hsub hpure hprot hw hw' hc hc'
     subst he₀ he₁
     have hK := hsub.expandRec hD gs gb hw hc
     have hprot' := LLBCA.Protected.of_expandFn gs gb _ hprot
     have hpure' := hpure.expandFn gs gb
     simp only [Value.expandFn] at hK hpure' hprot' ⊢
-    exact .fnPtrNegKill rfl rfl hK hpure' hprot'
+    exact .fnPtrNegKill rfl rfl hG₀ hK hpure' hprot'
   case fnPtrNegLocal =>
     pn_circ_intros
     rename_i Γ Γ_b G v w n C C' τs τs' τ τ' he₀ he₁ hsub hw hw' hc hc'
@@ -1239,13 +1239,13 @@ private theorem expandBlock {Δ : LLBCA.TyVarCtx} :
     exact .fnPtrLink rfl rfl h
   case fnPtrNegKill =>
     pn_circ_intros
-    rename_i Γ Γ_b G Α v w n C C' τs τs' τ τ' he₀ he₁ hsub hpure hprot hw hw' hc hc'
+    rename_i Γ Γ_b G G₀ Α v w n C C' τs τs' τ τ' he₀ he₁ hG₀ hsub hpure hprot hw hw' hc hc'
     subst he₀ he₁
     have hK := hsub.expandRec hD gs gb hw hc
     have hprot' := LLBCA.Protected.of_expandFn gs gb _ hprot
     have hpure' := hpure.expandFn gs gb
     simp only [Value.expandFn] at hK hpure' hprot' ⊢
-    exact .fnPtrNegKill rfl rfl hK hpure' hprot'
+    exact .fnPtrNegKill rfl rfl hG₀ hK hpure' hprot'
   case fnPtrNegLocal =>
     pn_circ_intros
     rename_i Γ Γ_b G Α v w n C C' τs τs' τ τ' he₀ he₁ hsub hw hw' hc hc'

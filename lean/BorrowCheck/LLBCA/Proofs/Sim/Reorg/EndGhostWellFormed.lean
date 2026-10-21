@@ -47,7 +47,7 @@ theorem SubtypeMixed.pm_monoL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     (hΓΓ' : BC.Ctx.Le Γ.toLftCtx Γ'.toLftCtx) (hg : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts)
     (hng : Γ'.ghosts = ∅) (hlt : Γ'.toLftCtx.lifetimes ⊆ Γ.toLftCtx.lifetimes) :
     SubtypeMixed D Δ Γ' Γ'.ghosts (.pm Γ') Α τ τ' :=
-  h.transport_polL hΓΓ' hg (AlphaRetargetIn.refl _ _) ⟨Γ', rfl, hlt, hng⟩
+  h.transport_polL hΓΓ' hg hng (AlphaRetargetIn.refl _ _) ⟨Γ', rfl, hlt, hng⟩
 
 /-- A link read in `kill(Γ, α)` at `±Γ` (RC-8) is one read in `kill(Γ′, α)` at `±Γ′`, for a
     target without ghosts. -/
@@ -62,7 +62,7 @@ theorem SubtypeMixed.pm_kill_monoL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lf
     exact hΓΓ'.kill _
   have hgk : (Γ'.kill α).ghosts = ∅ :=
     Finset.subset_empty.mp (hng ▸ LftCtx.ghosts_kill_sub Γ' α)
-  exact h.transport_polL hΓk (LftCtx.killGhosts_kill_mono hg _) (AlphaRetargetIn.refl _ _)
+  exact h.transport_polL hΓk (LftCtx.killGhosts_kill_mono hg _) hgk (AlphaRetargetIn.refl _ _)
     ⟨Γ', rfl, hlt, hgk⟩
 
 /-- The LLBCα forgettability read at `±Γ` (RC-16a) is read at `±Γ′` for a target without
@@ -74,9 +74,9 @@ theorem ForgettablePol.pm_monoL {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCt
     (hng : Γ'.ghosts = ∅) (hlt : Γ'.toLftCtx.lifetimes ⊆ Γ.toLftCtx.lifetimes) :
     ForgettablePol D Δ Γ' (.pm Γ') Α inside v :=
   ForgettablePol.map (ε := .pm Γ) (ε' := .pm Γ')
-    (fun hf => hf.transport_polL hΓΓ' hg (AlphaRetargetIn.refl _ _) ⟨Γ', rfl, hlt, hng⟩)
-    (fun hs => hs.transport_polL hΓΓ' hg (AlphaRetargetIn.refl _ _) ⟨Γ', rfl, hlt, hng⟩)
-    (fun hs => hs.transport_polL (hΓΓ'.kill _) (hg.killSet_kill_both _) (AlphaRetargetIn.refl _ _)
+    (fun hf => hf.transport_polL hΓΓ' hg hng (AlphaRetargetIn.refl _ _) ⟨Γ', rfl, hlt, hng⟩)
+    (fun hs => hs.transport_polL hΓΓ' hg hng (AlphaRetargetIn.refl _ _) ⟨Γ', rfl, hlt, hng⟩)
+    (fun hs => hs.transport_polL (hΓΓ'.kill _) (hg.killSet_kill_both _) hng (AlphaRetargetIn.refl _ _)
       ⟨Γ', rfl, hlt, hng⟩)
     hΓΓ'.lftDead hΓΓ'.lftLe h
 

@@ -57,7 +57,7 @@ theorem SharedEndCtx.of_liveSubset {Γ Ξ : BC.LftCtx} (hlive : Γ.live ⊆ Ξ.l
     ending at `Γ`). -/
 theorem PinProt.endDead_live {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ Γ_b : LftCtx} {Ξ : BC.LftCtx} (hlive : Γ.toLftCtx.live ⊆ Ξ.live)
-    (hliveb : Γ_b.toLftCtx.live ⊆ Ξ.live) (hg : BC.EndCtx Γ.killGhosts Γ.killGhosts Ξ)
+    (hliveb : Γ_b.toLftCtx.live ⊆ Ξ.live)
     {f : String} {f_d : BC.FunDecl} {τs : List BC.Value} {τ τ' : BC.Value}
     (hf : D.HasFunDecl f f_d) (hlτ : τs.length = f_d.typeVars.length)
     (hwfs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) (hwτ : BC.Value.WellFormed D Δ.toBC τ)
@@ -129,7 +129,11 @@ theorem PinProt.endDead_live {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     BC.MixedEndAux.sharedMixed_endTransportPol hD (Polarity.endLft_fix Γ_b)
       (Polarity.endQ_fix Γ_b) (Polarity.endProt_fix hD Δ.toBC Γ_b) (ε := .pm Γ_b)
       (ε' := .pm Γ_b) ⟨rfl, rfl⟩ hsub hwsig.toL hwτ.toL hwsig.closed hwτ.closed
-      (SharedEndCtx.of_liveSubset hlive).endCtx hg ⟨hliveb, subset_refl _⟩ hsigEnd hτ
+      (SharedEndCtx.of_liveSubset hlive).endCtx
+      (fun G₀ h₀ => by
+        rw [Finset.inter_eq_left.mpr h₀]
+        exact (SharedEndCtx.of_liveSubset fun x hx => hlive (BC.LftLive.of_killSet hx)).endCtx)
+      ⟨hliveb, subset_refl _⟩ hsigEnd hτ
   have hgr : ∀ x x' : Option BC.Lifetime,
       (x' = x ∨ (¬ BC.LftLiveNonempty (Γ_b.toLftCtx.killSet Γ_b.ghosts) x ∧
         x' ∈ ({none} : Finset (Option BC.Lifetime)) ∪ Γ_b.ghosts.image some)) →
@@ -967,7 +971,7 @@ private theorem SharedSubtypeVTP.endLifetimesSan {Δ : TyVarCtx}
               obtain ⟨rfl, hliveb⟩ := hb rfl
               obtain ⟨f_d, hf, hlen, _, _, _, _, _, _, _, _, hwτs, _⟩ := hwv rfl
               exact .fnPtr rfl rfl
-                (PinProt.endDead_live hD hlive hliveb hg hf hlen hwτs hwfτ hs hendS)
+                (PinProt.endDead_live hD hlive hliveb hf hlen hwτs hwfτ hs hendS)
       | _ => simp only [reduceCtorEq] at *
   | resLoan hv ha hb hp hcurrent hmem hshared ih =>
       intro v' τ' hendv hend hwfτ hvv

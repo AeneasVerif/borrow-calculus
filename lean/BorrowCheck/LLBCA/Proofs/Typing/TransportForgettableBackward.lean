@@ -164,7 +164,8 @@ theorem transportForgettableBackwardPol {D : BC.DeclCtx} {Δ : TyVarCtx}
               subst hl
               exact .cyclicMutBorrow rfl
                 (hsub.transport_pol (BC.Ctx.Le.kill_dead hwf.2.1)
-                  ((BC.Ctx.Le.kill_dead hwf.2.1).killSet _) (AlphaRetargetIn.refl _ _)
+                  (KillSubPol.of_killSub (KillSub.of_le_sub (BC.Ctx.Le.kill_dead hwf.2.1) subset_rfl))
+                  (AlphaRetargetIn.refl _ _)
                   (Polarity.TransRel.refl _ _))
                 hinner.of_empty_alpha
           case lit | var | tuple | box | shrBorrow | mutLoan
@@ -198,11 +199,14 @@ theorem transportForgettableBackwardPol {D : BC.DeclCtx} {Δ : TyVarCtx}
                     ForgettableMixed.of_subtypeCP hD hε hwf.1.toBC
                       (hwf.1.weak hD).toBC_closed (SubtypeMixed.ofPm hε hwf.2.2.1)
                       (hbaseForget.transport_pol (BC.Ctx.Le.kill_self _ (some α₀))
-                        (Γ.killGhosts_le_kill (some α₀)) (AlphaRetargetIn.refl _ _)
+                        (KillSubPol.of_killSub (KillSub.of_le_dead (BC.Ctx.Le.kill_self _ (some α₀))
+                          (GhostsDropDead.kill_self Γ (some α₀)))) (AlphaRetargetIn.refl _ _)
                         (Polarity.TransRel.refl_sub (Γ.ghosts_kill_sub _) _))
                   have hcurrentForget : ForgettableGhostPol D Δ Γ ε Α false inner.toBC :=
                     hkillForget.transport_pol (BC.Ctx.Le.kill_dead_reverse hfixedDead)
-                      (LftCtx.kill_dead_killGhosts_le hfixedDead) (AlphaRetargetIn.refl _ _)
+                      (KillSubPol.of_killSub (KillSub.of_le_sub
+                        (BC.Ctx.Le.kill_dead_reverse hfixedDead) (Γ.ghosts_kill_sub _)))
+                      (AlphaRetargetIn.refl _ _)
                       (Polarity.TransRel.refl_sub (LftCtx.ghosts_kill_of_le (subset_refl _)
                         (BC.Ctx.Le.kill_dead_reverse hfixedDead)) _)
                   refine .virtualMutLoan rfl hwhole ?_
@@ -273,7 +277,8 @@ theorem transportForgettableBackwardPol {D : BC.DeclCtx} {Δ : TyVarCtx}
                 | true => simpa only [Value.toBC] using hforget
               exact .resLoan rfl
                 ((SubtypeMixed.ofPm hε ht).transport_pol (BC.Ctx.Le.kill_self _ α)
-                  ((BC.Ctx.Le.kill_self _ α).killSet _) (AlphaRetargetIn.refl _ _)
+                  (KillSubPol.of_killSub (KillSub.of_le_sub (BC.Ctx.Le.kill_self _ α) subset_rfl))
+                  (AlphaRetargetIn.refl _ _)
                   (Polarity.TransRel.refl _ _))
                 (hf.ofPm hε) hfuture
           | true =>

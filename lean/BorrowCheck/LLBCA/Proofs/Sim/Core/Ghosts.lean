@@ -31,7 +31,8 @@ theorem LftCtx.KeepsGhosts.of_le {S : Finset BC.Lifetime} {Γ Γ' : LLBCA.LftCtx
 theorem LftCtx.exists_le_of_toBC {Γ : LLBCA.LftCtx} {Γ' : BC.LftCtx} (h : Γ.toLftCtx.Le Γ') :
     ∃ Γf : LLBCA.LftCtx, Γf.toLftCtx = Γ' ∧ Γ.Le Γf :=
   ⟨⟨Γ', Γ.ghosts, fun _ hg => h.1 _ (Γ.ghostsLive hg), Γ.anchors,
-    fun _ ha => h.2.1 _ (Γ.anchorsFrozen ha)⟩, rfl, h, rfl, rfl⟩
+    fun _ ha => ⟨h.2.1 _ (Γ.anchorsFrozen _ ha).1, h.2.1 _ (Γ.anchorsFrozen _ ha).2⟩⟩,
+    rfl, h, rfl, rfl⟩
 
 private theorem image_fixed {σ : BC.Lifetime → BC.Lifetime} {s : Finset BC.Lifetime}
     (h : ∀ α ∈ s, σ α = α) : s.image σ = s := by

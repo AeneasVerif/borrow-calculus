@@ -175,9 +175,10 @@ theorem LftCtx.endLifetimes_freshBelowGhost {Γ : LftCtx} {γ : Lifetime} (hγ :
   have hk := LftCtx.killSet_freshBelowGhost (Γ := Γ) hγ
   refine LftCtx.ext' hk ?_ ?_
   rotate_left
-  · change Γ.anchors ∩ ((Γ.freshBelowGhost γ).toLftCtx.killSet {γ}).frozen = Γ.anchors
+  · change Γ.anchors.filter (fun p => p.1 ∈ ((Γ.freshBelowGhost γ).toLftCtx.killSet {γ}).frozen ∧
+      p.2 ∈ ((Γ.freshBelowGhost γ).toLftCtx.killSet {γ}).frozen) = Γ.anchors
     rw [hk]
-    exact Finset.inter_eq_left.mpr Γ.anchorsFrozen
+    exact Finset.filter_true_of_mem fun p hp => Γ.anchorsFrozen p hp
   change (Γ.ghosts ∪ {γ}) ∩ ((Γ.freshBelowGhost γ).toLftCtx.killSet {γ}).live = Γ.ghosts
   rw [hk]
   ext x
@@ -282,8 +283,7 @@ theorem BC.LftCtx.freeze_freeze (Γ : BC.LftCtx) : Γ.freeze.freeze = Γ.freeze 
     caller context of the callee simulation (`liftContext`), freezes to itself. -/
 theorem LftCtx.freezePtr_freeze (Γ : LftCtx) : Γ.freezePtr.freeze = Γ.freezePtr := by
   refine LftCtx.ext' (BC.LftCtx.freeze_freeze Γ.toLftCtx) rfl ?_
-  change Γ.live ∩ (Γ.live ∪ Γ.frozen) = Γ.live
-  exact Finset.inter_eq_left.mpr Finset.subset_union_left
+  exact Finset.filter_true_of_mem fun p hp => Γ.freezePtr.anchorsFrozen p hp
 
 /-- `Γ ≤ freeze(Γ)` and back, as BC contexts. -/
 theorem BC.Ctx.Le.freeze_self (Γ : BC.LftCtx) : BC.Ctx.Le Γ Γ.freeze :=
@@ -354,7 +354,7 @@ theorem Env.SimInvariant.toFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (fun ht => h.core.wellFormedAndLive.tyVarsWf.frozen ht)
     (fun hc => h.core.wellFormedAndLive.tyVarsWf.forget hc)
     (fun _ hg => Finset.mem_union_left _ (Γ.ghostsLive hg))
-    (fun r _ ha => Γ.frozenLive (Finset.mem_inter.mp ha).2)
+    (fun _ _ _ ha => Finset.mem_union_left _ (Finset.mem_filter.mp ha).1)
 
 end BorrowCheck.LLBCA
 

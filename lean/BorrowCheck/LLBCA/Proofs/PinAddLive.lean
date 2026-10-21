@@ -110,8 +110,8 @@ theorem PinProt.addLive_of_allLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_
   have hσb : Γ_b.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx :=
     (BC.LftCtx.substLifetimes_eq_self (ρ := σ) fun x hx => swap_fix hαb hα'b hx).symm
   have h₁ := SharedSubtypeMixed.substLifetimes_pol hsub σ (Γ' := Γ) (ε' := .pm Γ_b) hσΓ
-    ⟨Γ_b, rfl, hσb, fun r hr ha => by
-      rwa [swap_fix hαb hα'b (by unfold BC.LftCtx.lifetimes; simp [hr])]⟩
+    ⟨Γ_b, rfl, hσb, anchors_rename_fix (fun x hx => swap_fix hαb hα'b hx)
+      (fun _ h => h)⟩
   rw [finset_image_fix (fun x hx => swap_fix hαG hα'G hx)] at h₁
   have hX : AddLiveInv {α} Γ (Γ.addLive α) Γ.ghosts Γ.ghosts (.pm Γ_b) (.pm (Γ_b.addLive α)) :=
     ⟨AddCtx.addLive Γ.toLftCtx α, rfl, fun z hz => Finset.mem_singleton.mp hz ▸ hαG,
@@ -370,8 +370,8 @@ theorem PinProt.addLive_keep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_b : LftCtx}
   have hσb : Γ_b.toLftCtx = BC.LftCtx.substLifetimes σ Γ_b.toLftCtx :=
     (BC.LftCtx.substLifetimes_eq_self (ρ := σ) fun x hx => swap_fix hαb hα'b hx).symm
   have h₁ := SharedSubtypeMixed.substLifetimes_pol hsub σ (Γ' := Γ) (ε' := .pm Γ_b) hσΓ
-    ⟨Γ_b, rfl, hσb, fun r hr ha => by
-      rwa [swap_fix hαb hα'b (by unfold BC.LftCtx.lifetimes; simp [hr])]⟩
+    ⟨Γ_b, rfl, hσb, anchors_rename_fix (fun x hx => swap_fix hαb hα'b hx)
+      (fun _ h => h)⟩
   rw [finset_image_fix (fun x hx => swap_fix hαG hα'G hx)] at h₁
   have hX : AddLiveInv {α} Γ (Γ.addLive α) Γ.ghosts Γ.ghosts (.pm Γ_b) (.pm (Γ_b.addLive α)) :=
     ⟨AddCtx.addLive Γ.toLftCtx α, rfl, fun z hz => Finset.mem_singleton.mp hz ▸ hαG,

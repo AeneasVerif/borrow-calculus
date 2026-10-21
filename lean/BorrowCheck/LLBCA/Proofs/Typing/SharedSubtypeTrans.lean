@@ -680,7 +680,8 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
                       (LftCtx.killGhosts_kill_le_of_lftLe hb)
                       (LftCtx.ghosts_kill_of_le (LftCtx.ghosts_kill_sub _ _)
                         (by rw [LftCtx.toLftCtx_kill, LftCtx.toLftCtx_kill]
-                            exact BC.Ctx.Le.kill_le hb))))
+                            exact BC.Ctx.Le.kill_le hb))
+                      (GhostsDropDead.kill_of_sub Γ β' (LftCtx.ghosts_kill_sub _ _))))
             | virtualMutLoanSkip hv hi =>
                 subst hv
                 exact .virtualMutLoanSkip rfl (ihv hwf.1 hi hstep
@@ -1236,7 +1237,8 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
                   (ihCurrent (by trivial) (BC.Ctx.Le.trans hΓ (BC.Ctx.Le.kill_self Γ β))
                     (hK.trans (LftCtx.killGhosts_le_kill Γ β))
                     (hinner.mono_read hctx (LftCtx.killGhosts_kill_le_of_lftLe hα)
-                      (LftCtx.ghosts_kill_of_le (LftCtx.ghosts_kill_sub _ _) hctx)))
+                      (LftCtx.ghosts_kill_of_le (LftCtx.ghosts_kill_sub _ _) hctx)
+                      (GhostsDropDead.kill_of_sub Γ β (LftCtx.ghosts_kill_sub _ _))))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -1664,6 +1666,7 @@ theorem SharedSubtypeVTP.transGhost {Δ : TyVarCtx} {Γ_b Γ Γwf : LftCtx} {Αw
                     exact (ihCurrent (by trivial) (hΓ.trans hkill)
                       (hK.trans (LftCtx.killGhosts_le_kill Γ (some α₀))) hinner).mono_read hback
                       (LftCtx.kill_dead_killGhosts_le hdead) (LftCtx.ghosts_kill_of_le subset_rfl hback)
+                      (GhostsDropDead.of_sub (LftCtx.ghosts_kill_sub _ _))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl

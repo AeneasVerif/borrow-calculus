@@ -1273,7 +1273,7 @@ private theorem SharedSubtypeVTP.coreChild_skip_le {D : BC.DeclCtx} {Δ : TyVarC
       v.coreChild = some c → v.WellFormed D Δ Γ₀ Α allow →
       BC.Ctx.Le Γ₀ Γ → BC.Ctx.Le Γ₀.killGhosts Γ.killGhosts →
       BC.Ctx.Le Γ₀ Γ_b → BC.Ctx.Le Γ₀.killGhosts Γ_b.killGhosts →
-      Γ.ghosts ⊆ Γ₀.ghosts → TransSub Γ₀.toLftCtx Γ_b.toLftCtx Γ₀.ghosts Γ₀.ghosts →
+      GhostsShrink Γ₀ Γ → TransSub Γ₀.toLftCtx Γ_b.toLftCtx Γ₀.ghosts Γ₀.ghosts →
       Γ₀.ghosts ⊆ Γ_b.ghosts → AnchorT Γ₀ Γ_b →
       SharedSubtypeVTP Γ_b D Δ Γ c τ := by
   induction hs with
@@ -1297,8 +1297,8 @@ private theorem SharedSubtypeVTP.coreChild_skip_le {D : BC.DeclCtx} {Δ : TyVarC
       simp only [Value.coreChild, Option.some.injEq] at hc
       subst hc
       have hcb := SharedSubtypeVTP.mono_base (hΓ.trans (BC.Ctx.Le.kill_self _ β))
-        (hg.trans (LftCtx.killGhosts_le_kill _ β)) ((LftCtx.ghosts_kill_sub _ β).trans hG)
-        ((LftCtx.ghosts_kill_sub _ β).trans hG) hb hgb hO1 hgh (hw.1.shared_toBC hD)
+        (hg.trans (LftCtx.killGhosts_le_kill _ β)) (hG.kill β).1
+        (hG.kill β).1 hb hgb hO1 hgh (hw.1.shared_toBC hD) (hd := (hG.kill β).2)
       have htyped := ((SubtypeMixed.pkill hw.2.2.1).toSharedRec hD hw.1.toBC).mono
         ((hΓ.kill _).trans (BC.Ctx.Le.kill_le hα))
         ((LftCtx.killGhosts_kill_equiv_le _ _).trans ((hg.killSet_kill_both _).trans
@@ -1356,7 +1356,7 @@ private theorem SharedSubtypeVTP.coreChild_skip_le {D : BC.DeclCtx} {Δ : TyVarC
       intro Γ₀ Α allow c hc hw hΓ hg hb hgb hG hO1 hgh hA
       exact .mutLoanRight ht (ih hc hw (hΓ.trans (BC.Ctx.Le.kill_self _ _))
         (hg.trans (LftCtx.killGhosts_le_kill _ _)) hb hgb
-        ((LftCtx.ghosts_kill_sub _ _).trans hG) hO1 hgh hA)
+        (hG.kill _) hO1 hgh hA)
   | shrLoanRight ht hs ih =>
       intro Γ₀ Α allow c hc hw hΓ hg hb hgb hG hO1 hgh hA
       exact .shrLoanRight ht (ih hc hw hΓ hg hb hgb hG hO1 hgh hA)
@@ -1373,8 +1373,8 @@ theorem SharedSubtypeVT.coreChild_skip
     {v c : Value} {τ : BC.Value} (hD : D.WellFormed) (hc : v.coreChild = some c)
     (hw : v.WellFormed D Δ Γ Α allow) (hs : SharedSubtypeVT D Δ Γ v τ) :
     SharedSubtypeVT D Δ Γ c τ :=
-  hs.coreChild_skip_le hD hc hw (.refl _) (.refl _) (.refl _) (.refl _) subset_rfl
-    (TransSub.refl _ _) subset_rfl (AnchorT.refl _)
+  hs.coreChild_skip_le hD hc hw (.refl _) (.refl _) (.refl _) (.refl _)
+    ⟨subset_rfl, GhostsDropDead.of_sub subset_rfl⟩ (TransSub.refl _ _) subset_rfl (AnchorT.refl _)
 
 end BorrowCheck.LLBCA
 

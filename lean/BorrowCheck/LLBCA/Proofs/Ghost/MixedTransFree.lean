@@ -93,20 +93,20 @@ theorem _root_.BorrowCheck.LLBCA.ForgettableMixed.guardPre {D : DeclCtx}
 theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.monoM {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
     {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ Γ' : LLBCA.LftCtx} {Α : LftSet} {τ τ' : Value}
     (h : SubtypeMixed D Δ Γ G ε Α τ τ') (hΓ : MLe G Γ Γ') : SubtypeMixed D Δ Γ' G ε Α τ τ' :=
-  h.transport_pol hΓ.1 hΓ.2 (LLBCA.AlphaRetargetIn.refl _ _) (.refl G ε)
+  h.transport_pol hΓ.1 (LLBCA.KillSubPol.of_killSub (LLBCA.KillSub.of_le_sub hΓ.1 subset_rfl)) (LLBCA.AlphaRetargetIn.refl _ _) (.refl G ε)
 
 theorem _root_.BorrowCheck.LLBCA.ForgettableMixed.monoM {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
     {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ Γ' : LLBCA.LftCtx} {Α : LftSet}
     {inside : Bool} {τ : Value}
     (h : ForgettableMixed D Δ Γ G ε Α inside τ) (hΓ : MLe G Γ Γ') :
     ForgettableMixed D Δ Γ' G ε Α inside τ :=
-  h.transport_pol hΓ.1 hΓ.2 (LLBCA.AlphaRetargetIn.refl _ _) (.refl G ε)
+  h.transport_pol hΓ.1 (LLBCA.KillSubPol.of_killSub (LLBCA.KillSub.of_le_sub hΓ.1 subset_rfl)) (LLBCA.AlphaRetargetIn.refl _ _) (.refl G ε)
 
 theorem _root_.BorrowCheck.LLBCA.SharedSubtypeMixed.monoM {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
     {G : Finset Lifetime} {ε : LLBCA.Polarity} {Γ Γ' : LLBCA.LftCtx} {τ τ' : Value}
     (h : SharedSubtypeMixed D Δ Γ G ε τ τ') (hΓ : MLe G Γ Γ') :
     SharedSubtypeMixed D Δ Γ' G ε τ τ' :=
-  h.transport_pol hΓ.1 hΓ.2 (.refl G ε)
+  h.transport_pol hΓ.1 (LLBCA.KillSubPol.of_killSub (LLBCA.KillSub.of_le_sub hΓ.1 subset_rfl)) (.refl G ε)
 
 /-- Proof-only (PMTF-4, H2 of `reports/pn-fallout.md`): the forgettability premise of the
     trans-free `Subtype-Bot` and `Subtype-MutableLoan-Right` steps `τ ≤ v₁`. Either the mixed
@@ -5901,9 +5901,9 @@ theorem _root_.BorrowCheck.LLBCA.SubtypeMixed.toTransFreeRecPol {D : DeclCtx}
         (((ih hw hw' hc hc').fnPtr_leaf _ _ _ _ rfl).1 _ _ _ _ rfl))
   case fnPtrNegKill =>
       intros
-      rename_i he₀ he₁ h hpure hprot _ _ _ _
+      rename_i he₀ he₁ hG₀ h hpure hprot _ _ _ _
       subst he₀ he₁
-      exact .fnPtr rfl rfl (.fnPtrNegKill rfl rfl h.fnPtr_reindex hpure hprot)
+      exact .fnPtr rfl rfl (.fnPtrNegKill rfl rfl hG₀ h.fnPtr_reindex hpure hprot)
   case fnPtrNegLocal =>
       intros
       rename_i he₀ he₁ h _ _ _ _

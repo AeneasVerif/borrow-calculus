@@ -61,8 +61,8 @@ theorem SubtypeMixed.toSharedRecPol {D : BC.DeclCtx} (hD : D.WellFormed)
     intros; rename_i hv₀ hv₁ _ ih hc₀ hc₁ hw₀ hw₁
     exact .fnPtrLink hv₀ hv₁ (ih hc₀ hc₁ hw₀ hw₁)
   case fnPtrNegKill =>
-    intros; rename_i hv₀ hv₁ hfn hpure hprot hc₀ _ hw₀ _
-    exact .fnPtrNegKill hv₀ hv₁ (hfn.toSharedRec hD hw₀ hc₀) hpure hprot
+    intros; rename_i hv₀ hv₁ hG₀ hfn hpure hprot hc₀ _ hw₀ _
+    exact .fnPtrNegKill hv₀ hv₁ hG₀ (hfn.toSharedRec hD hw₀ hc₀) hpure hprot
   case fnPtrNegLocal =>
     intros; rename_i hv₀ hv₁ hfn hc₀ _ hw₀ _
     exact .fnPtrNegLocal hv₀ hv₁ (hfn.toSharedRec hD hw₀ hc₀)
@@ -162,7 +162,8 @@ theorem SubtypeMixed.toSharedRecPol {D : BC.DeclCtx} (hD : D.WellFormed)
     rw [BC.Value.WellFormedL.mutLoan_iff] at hw₁
     exact .mutLoanRight rfl rfl
       ((ih (by lcv_close) (by lcv_close) hw₀ hw₁).transport_pol (BC.Ctx.Le.kill_self _ _)
-        ((BC.Ctx.Le.kill_self _ _).killSet _) (Polarity.TransRel.refl _ _))
+        (KillSubPol.of_killSub (KillSub.of_le_sub (BC.Ctx.Le.kill_self _ _) subset_rfl))
+        (Polarity.TransRel.refl _ _))
   case shrLoanRight =>
     intros; rename_i he0 he1 _ ih _ _ hw₀ hw₁
     subst he0; subst he1
