@@ -163,7 +163,7 @@ chosen when calling the pointer, so the value does not store lifetime arguments.
 well-formedness of a function pointer (clause FnPtr of $#box[#raw("wf_value")]$ below) maintains
 that $tau_"fn"$ and $tau_("fn",0)$ are function-pointer types, each _pinned_
 ($#ppin($cal(D)$, $Delta$, $Gamma$, $f$, $#ov($tau_j$)$, $tau$, $#kw("allowDead")$)$, defined
-below): a polarized shared supertype (polarity $+$, paragraph _Mixed judgements_ of @sec-llbca-statements) of some
+below): a polarized shared supertype (polarity $plus.minus$, paragraph _Mixed judgements_ of @sec-llbca-statements) of some
 re-instantiation of the signature of $f$, which instantiates the lifetime parameters of $f$
 with optional lifetimes $#ov($kappa^?$)$ (free, $emptyset$ once ended, or bound by the view),
 names the binders of the view by fresh lifetimes $#ov($beta$)$, and may replace the lifetimes of the type
@@ -266,7 +266,7 @@ the types they stand for, and the fields of a folded ADT against their declared 
 the supertype of an endable source, @sec-llbca-reorganizations).
 The views $tau_"fn"$ and
 $tau_("fn",0)$ of a function pointer are each checked against the signature of the function by
-a pin, read at the polarity $+$. The shared views, the pinned views, the payload of a type
+a pin, read at the polarity $plus.minus$ (RC-19, see the definition of pins). The shared views, the pinned views, the payload of a type
 variable, the other promise checks and the other comparisons stay at $circle.small$. Inside a
 function-pointer type, a type frozen before the entry of a pointer call may only be below the
 view produced by the entry once the ghost of the call has ended, whereas outside
@@ -537,12 +537,12 @@ $
 
 *Definition (pin of a function pointer):* a function pointer to $f$ at the type arguments
 $#ov($tau_j$)$ is _pinned_ at $tau$ when some re-instantiation of the signature of $f$ is a
-polarized shared subtype of $tau$, at the polarity $+$ (paragraph _Mixed judgements_ of @sec-llbca-statements). A re-instantiation
+polarized shared subtype of $tau$, at the polarity $plus.minus$ (paragraph _Mixed judgements_ of @sec-llbca-statements). A re-instantiation
 consists of fresh names $#ov($beta$)$ for the binders of $tau$ (so that $#ov($kappa^?$)$ may name
 a bound variable of the view), one optional lifetime $kappa^?_i$ per lifetime parameter of $f$
 (free, $emptyset$, or some $beta$), and type arguments $#ov($tau'_j$)$ which re-instantiate
 the dead lifetimes of $#ov($tau_j$)$ ($#preinst($Gamma_b$, $tau_j$, $tau'_j$)$, below). The pin
-is read in $Gamma$ and protected in the protection context $Gamma_b$ (polarity $+Gamma_b$), which
+is read in $Gamma$ and protected in the protection context $Gamma_b$ (polarity $plus.minus Gamma_b$), which
 also fixes the dead lifetimes that may be re-instantiated and their targets; the names
 $#ov($beta$)$ are fresh for $Gamma_b$ too, so that no binder is taken for an anchor (a lifetime
 frozen in $Gamma_b$ may be dead, hence absent, in $Gamma$). We write
@@ -559,6 +559,15 @@ arguments into $emptyset$, whose occurrences must then be re-instantiated indepe
 the clause FnPtr of $#box[#raw("wf_value")]$, $#ov($tau'_j$)'$ is $#ov($tau'_j$)$ in which the
 dead lifetimes are ended (outside the layout annotations) when $#kw("allowDead")$ holds, and the
 callability is checked at the lifetime arguments ended likewise.
+The pin is read at $plus.minus Gamma_b$ (RC-19), as the links: a link from a pinned view
+then gives a pin of its target by #box[SharedSubtypeMixed-Trans], whereas a pin at $+Gamma_b$ is
+not preserved by the links. For instance, let `f` return a pointer of type `for<c> fn(&c u32)`
+(the binder $c$ belongs to the declared output of `f`, so no re-instantiation reaches it), let
+$g$ be a ghost and $r$ a live lifetime unrelated to $g$. A link may retype `f` from its signature
+to `fn() -> for<c where c <= g> fn(&r u32)` (a #box[SubtypeMixed-FnPtr-Neg-Kill] leaf, protected
+vacuously): in $#lkill($Gamma$, $G$)$, $g$ is dead, so opening $c$ under $c <= g$ kills $c$ and the
+parameter premise $c <= r$ holds. In $Gamma$ the opening keeps $c$ live and $c <= r$ fails, so the
+target has no pin at $+Gamma_b$.
 
 #[
   #show math.equation: set block(breakable: true)
@@ -575,7 +584,7 @@ $
   & quad and #Len($#ov($tau'_j$)$) = #Len($#ov($tau_j$)$)
     and (forall j. thin #preinst($Gamma_b$, $tau_j$, $tau'_j$)) \
   & quad and #jssubmixed($cal(D)$, $Delta$, $Gamma$,
-      $#tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#ov($kappa^?$)$, $#ov($tau'_j$)$)$, $tau$, p: $+Gamma_b$) \
+      $#tfnsig($cal(D)$, $f$, $#ov($beta$)$, $#ov($kappa^?$)$, $#ov($tau'_j$)$)$, $tau$, p: $plus.minus Gamma_b$) \
   & quad and #Cl($Gamma$, $#tfnsig($cal(D)$, $f$, $#ov($beta$)$,
       $(#kw("if") AD #kw("then") #pendc($Gamma$, $#ov($kappa^?$)$) #kw("else") #ov($kappa^?$))$,
       $#ov($tau'_j$)'$)$)
@@ -2216,7 +2225,7 @@ subtyping $#jssubmixed($cal(D)$, $Delta$, $Gamma$, $tau$, $tau'$)$ (see _Mixed j
 @sec-llbca-statements): their lifetime skeleton in $Gamma$ and their function-pointer types in
 the typing context $#lghost($Gamma$)$. A function pointer is instead anchored on its pin
 (#box[SharedSubtype-FnPtr]): the view is checked against the signature of the function itself,
-at the polarity $+$, with $#kw("allowDead") = #lltrue$; the pointer keeps $tau_("fn",0)$, its
+at the polarity $plus.minus$, with $#kw("allowDead") = #lltrue$; the pointer keeps $tau_("fn",0)$, its
 shared core. The lifetime premises ($Gamma tack.r alpha_0 >= beta^?$,
 ...) and the other premises are read in $Gamma$.
 
@@ -3789,7 +3798,7 @@ The premise $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$, $tau_c$)$ of the
 #box[Rv-SharedBorrow] rules is anchored on the pins of $v$: its premises comparing types are
 read in the mixed shared subtyping (lifetime skeleton in $Gamma$, function-pointer types in the
 typing context $#lghost($Gamma$)$), except that a function-pointer value is checked by the pin
-of the new view (#box[SharedSubtype-FnPtr], at the polarity $+$), and its lifetime premises in
+of the new view (#box[SharedSubtype-FnPtr], at the polarity $plus.minus$), and its lifetime premises in
 $Gamma$ (@sec-llbca-basic-defs), as for #box[Copy-SharedBorrow] and #box[Copy-FnPtr]. The other
 premises of these rules, and the validity of $tau_c$ in particular, are read in $Gamma$.
 
@@ -5655,9 +5664,11 @@ $#box[#raw("subtypedValSequence")]$, $#box[#raw("endable_source")]$ and
 $#box[#raw("endable_dying")]$. The polarity $circle.small$ is the reading described above (the
 whole function-pointer comparison in $#lkill($Gamma$, $G$)$, #box[SubtypeMixed-FnPtr] and
 #box[SharedSubtypeMixed-FnPtr]) and is not written: $tack.r_G$ stands for
-$tack.r_G^circle.small$. The polarity $+Gamma_b$ is the reading of the pins of function pointers
+$tack.r_G^circle.small$. The polarity $+Gamma_b$ is the reading of the outputs of the
+function-pointer comparisons (#box[SubtypeMixed-FnPtr-Pos]), $plus.minus Gamma_b$ the reading of
+the pins of function pointers
 ($#ppin($cal(D)$, $Delta$, $Gamma$, $f$, $#ov($tau_j$)$, $tau$, $#kw("allowDead")$)$,
-defined after $#box[#raw("wf_value")]$), $plus.minus Gamma_b$ the reading of the links between a value given back and a
+defined after $#box[#raw("wf_value")]$, RC-19) and of the links between a value given back and a
 future type (_Well-formedness and ghost lifetimes_, before $#box[#raw("wf_value")]$), including
 the comparisons which are the first step of a give-back (the content of a reserved loan against
 its promise, the promise of a reserved loan against that of its reserved borrow, the content of
@@ -6290,7 +6301,7 @@ forgettability of the BC image in $Gamma$, which gives the mixed one. The premis
 is dropped: the deadness and subsumption conditions of the loans) are read in $Gamma$, as in
 BC. When the lifetime of a forgotten borrow ends, its content is given back through
 $#box[#raw("subtypedValSequence")]$, whose comparisons are themselves mixed: the function
-pointers it gives back are re-pinned, at the polarity $+Gamma$ (#box[Subtype-FnPtr]), and the links
+pointers it gives back are re-pinned, at the polarity $plus.minus Gamma$ (#box[Subtype-FnPtr]), and the links
 to the future types are read at $plus.minus Gamma$. Conversely,
 reading forgettability in $Gamma$ would not be preserved by the invariant: a value below a
 forgettable one in a comparison read in $tack.r_"ghost"$ need not be forgettable in

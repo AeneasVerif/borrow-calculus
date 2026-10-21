@@ -16,6 +16,7 @@ public import BorrowCheck.LLBCA.Proofs.Ghost.MixedAdtFields
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedAdtFieldsPm
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedSnapErase
 public import BorrowCheck.LLBCA.Proofs.Ghost.MixedSnapErasePol
+public import BorrowCheck.LLBCA.Proofs.PinLink
 public import BorrowCheck.BC.Proofs.SnapErase
 public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.LLBCA.Typing
@@ -665,7 +666,7 @@ set_option maxHeartbeats 400000 in
    H1 (`hH1adt`/`hH1cons`) is `SubtypeMixed.adtFieldsPm`/`consAdtFieldsPm` (RC-15). Open:
    PN-TODO(RC-12-tlsb)
    (`Subtype-ReservedLoan`'s `¬res'` typing after relaxing the content to an erasure),
-   PN-TODO(PS-1). Measure:
+   and PS-1 is closed by `PinProt.link` (RC-19). Measure:
    `(resTrueCount, work, SubtypeMTFCost)` lexicographically; only `adtVia` recurses at the same
    `(resTrueCount, work)`. -/
 theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
@@ -3719,18 +3720,18 @@ theorem transportSubtypeBackwardCoreH {Δ : TyVarCtx}
                   intro f τs τ_fn τ_fn_0 hv he
                   subst hv
                   subst he
+                  -- PS-1 (RC-19): the pin of `hwf` at `τ_fn` and the link `hsubFn` re-pin the
+                  -- pointer at its new view (`PinProt.link`).
+                  have hwfc := hwf
+                  obtain ⟨-, -, -, -, -, -, -, -, -, hpin, hwτ, -⟩ := hwfc
                   have hsubV := (fun {n C a b n' C' a' b'}
-                      (_ : SubtypeMixed D Δ Γ Γ.ghosts .circ ∅ (.fnPtr n C a b)
+                      (hp : Pin D Δ Γ f τs (.fnPtr n C a b) true)
+                      (hw : BC.Value.WellFormed D Δ.toBC (.fnPtr n C a b))
+                      (hs : SubtypeMixed D Δ Γ Γ.ghosts (.pm Γ) ∅ (.fnPtr n C a b)
                         (.fnPtr n' C' a' b')) =>
                     (show Subtype D Δ Γ Α Λ (.fnPtr f τs (.fnPtr n C a b) τ_fn_0)
                         (.fnPtr f τs (.fnPtr n' C' a' b') τ_fn_0) from
-                      -- PN-TODO(PS-1): the pin at the new visible type, from the pin of `hwf`
-                      -- at `τ_fn` and the `±Γ` comparison `hsubFn` (`repin_link`, spec § 7):
-                      -- `-FnPtr-Pos` steps compose at `+Γ` (P-sub `toSharedRecPol`, `Trans`),
-                      -- `-Neg-Local` leaves by P-mono (`of_bc_le_any`), `-Neg-Kill` leaves by
-                      -- `reinst_val` (witness `sub_G(ι)`); missing: trans elimination between pure
-                      -- endpoints (RC-14) and `reinst_val` (reports/pA2-log.md, PS-1).
-                      .fnPtr rfl rfl rfl sorry)) hsubFn.pkill
+                      .fnPtr rfl rfl rfl (PinProt.link hD hp hw.toL hw.closed hs rfl))) hpin hwτ hsubFn
                   exact ⟨_, hsubV, by simp only [Value.toBC], Value.WellFormed.subtype hD hwf hsubV,
                     by
                       simp only [Value.liveTransportWork]

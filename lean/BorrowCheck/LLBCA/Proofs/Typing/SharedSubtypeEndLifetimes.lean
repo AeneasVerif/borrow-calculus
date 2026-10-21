@@ -122,13 +122,13 @@ theorem PinProt.endDead_live {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     (by simp) hends
   have hwsig := BC.FunDecl.sig_wellFormed hD hf (Δ := Δ.toBC) βs' (κs.map (Option.map ρ)) hlτθ
     hwθ
-  have hsub' : SharedSubtypeGhostPol D Δ Γ (.pos Γ_b)
+  have hsub' : SharedSubtypeGhostPol D Δ Γ (.pm Γ_b)
       (f_d.sig βs' (BC.endLftArgs (Ξ.addLives βs') (κs.map (Option.map ρ)))
         (τsθ.map (BC.Value.endDeadLifetimes Ξ)))
       (.fnPtr n C' τe τ'') :=
     BC.MixedEndAux.sharedMixed_endTransportPol hD (Polarity.endLft_fix Γ_b)
-      (Polarity.endQ_fix Γ_b) (Polarity.endProt_fix hD Δ.toBC Γ_b) (ε := .pos Γ_b)
-      (ε' := .pos Γ_b) ⟨rfl, rfl⟩ hsub hwsig.toL hwτ.toL hwsig.closed hwτ.closed
+      (Polarity.endQ_fix Γ_b) (Polarity.endProt_fix hD Δ.toBC Γ_b) (ε := .pm Γ_b)
+      (ε' := .pm Γ_b) ⟨rfl, rfl⟩ hsub hwsig.toL hwτ.toL hwsig.closed hwτ.closed
       (SharedEndCtx.of_liveSubset hlive).endCtx hg ⟨hliveb, subset_refl _⟩ hsigEnd hτ
   have hgr : ∀ x x' : Option BC.Lifetime,
       (x' = x ∨ (¬ BC.LftLiveNonempty (Γ_b.toLftCtx.killSet Γ_b.ghosts) x ∧

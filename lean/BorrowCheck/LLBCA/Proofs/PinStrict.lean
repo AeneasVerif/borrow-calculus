@@ -67,11 +67,11 @@ theorem Pin.toStrict_of_valid {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
     exact BC.Value.EndLifetimes.endDead hD _ (hwθ _ (List.getElem_mem hj))
   have hsigEnd := BC.FunDecl.sig_endLifetimes hD hf hβ (κs := κs) hok (by simp) hends
   have hwsig := BC.FunDecl.sig_wellFormed hD hf (Δ := Δ.toBC) βs κs hlτθ hwθ
-  have hsub' : SharedSubtypeGhostPol D Δ Γ (.pos Γ)
+  have hsub' : SharedSubtypeGhostPol D Δ Γ (.pm Γ)
       (f_d.sig βs (BC.endLftArgs (Γ.addLives βs) κs) (τsθ.map (BC.Value.endDeadLifetimes Γ)))
       (.fnPtr n C τs_k τ_o) :=
     BC.MixedEndAux.sharedMixed_endTransportPol hD (Polarity.endLft_fix Γ) (Polarity.endQ_fix Γ)
-      (Polarity.endProt_fix hD Δ.toBC Γ) (ε := .pos Γ) (ε' := .pos Γ) ⟨rfl, rfl⟩ hsub
+      (Polarity.endProt_fix hD Δ.toBC Γ) (ε := .pm Γ) (ε' := .pm Γ) ⟨rfl, rfl⟩ hsub
       hwsig.toL hwτ.toL hwsig.closed hwτ.closed (BC.EndCtx.refl _) (BC.EndCtx.flat_self _ _)
       ⟨subset_refl _, subset_refl _⟩ hsigEnd hτ
   have hg : ∀ x x' : Option BC.Lifetime,

@@ -134,6 +134,12 @@ theorem SharedSubtypeMixed.grow_pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' X X
     SharedSubtypeMixed D Δ X' X'.ghosts (.pos Γ') τ τ' :=
   h.transport_polG hX.ctxLe hX.killGhostsLe (Polarity.TransRelG.grow_pos hgr hX)
 
+theorem SharedSubtypeMixed.grow_pm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' X X' : LftCtx}
+    {τ τ' : BC.Value} (hgr : Γ.GhostGrow Γ') (hX : LftCtx.ReadGrow Γ Γ' X X')
+    (h : SharedSubtypeMixed D Δ X X.ghosts (.pm Γ) τ τ') :
+    SharedSubtypeMixed D Δ X' X'.ghosts (.pm Γ') τ τ' :=
+  h.transport_polG hX.ctxLe hX.killGhostsLe (Polarity.TransRelG.grow_pm hgr hX)
+
 theorem subtypeSequence.grow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     {τ_f : BC.Value} {τs : List BC.Value} (hgr : Γ.GhostGrow Γ')
     (h : subtypeSequence D Δ Γ Α τ_f τs) : subtypeSequence D Δ Γ' Α τ_f τs := by
@@ -151,7 +157,7 @@ theorem PinProt.grow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' X X' : LftCtx} {f 
   have hΓb : Γ'.toLftCtx = Γ.toLftCtx := hgr.bc
   have hgb : BC.Ctx.Le Γ.killGhosts Γ'.killGhosts := hgr.read.killGhostsLe
   refine ⟨f_d, n, C, τs_k, τ_o, βs, κs, τs', hf, rfl, ?_, hlenκ, hlen, ?_,
-    hsub.grow_pos hgr hX, ?_⟩
+    hsub.grow_pm hgr hX, ?_⟩
   · rw [hXb, hΓb]
     exact hfr
   · intro j hj

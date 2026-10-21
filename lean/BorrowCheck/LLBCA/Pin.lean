@@ -30,7 +30,8 @@ def ReinstDead (Γ : LftCtx) (τ τ' : BC.Value) : Prop :=
 
 /-- `pin(𝒟, Δ, Γ, f, τ⃗_j, τ, allowDead)`: a function pointer to `f` at the type arguments
     `τ⃗_j` is pinned at `τ` when some re-instantiation of the signature of `f` is a polarized
-    shared subtype of `τ`, at the polarity `+`. A re-instantiation consists of fresh names
+    shared subtype of `τ`, at the polarity `±` (RC-19: a pin is then preserved by
+    the links, which a pin at `+` is not). A re-instantiation consists of fresh names
     `β⃗` for the binders of `τ`, one optional lifetime `κ^?_i` per lifetime parameter of `f`,
     and type arguments `τ⃗'_j` re-instantiating the dead lifetimes of `τ⃗_j` (`ReinstDead`,
     per occurrence). `τ⃗'_j'` (defined in the prose of the reference) is `τ⃗'_j` in which the
@@ -40,7 +41,7 @@ def ReinstDead (Γ : LftCtx) (τ τ' : BC.Value) : Prop :=
 
     `pin_{Γ_b}(𝒟, Δ, Γ, f, τ⃗_j, τ, allowDead)` (RC-10): the pin is read in `Γ` and protected
     in `Γ_b`: the binders `β⃗` are fresh for `Γ_b` too, the dead lifetimes re-instantiated
-    are those of `Γ_b` (`reinst(Γ_b, …)`) and the polarity is `+Γ_b`. -/
+    are those of `Γ_b` (`reinst(Γ_b, …)`) and the polarity is `±Γ_b`. -/
 @[typst "ppin_prot" [true, true, true, true, true, true, true, true] false]
 def PinProt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ_b : LftCtx) (f : String) (τs : List BC.Value)
     (τ : BC.Value) (allowDead : Bool) : Prop :=
@@ -52,7 +53,7 @@ def PinProt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ_b : LftCtx) (f : String) (τ
     κs.length = f_d.lifetimes.length ∧
     ∃ hlen : τs'.length = τs.length, (∀ j (hj : j < τs.length),
       ReinstDead Γ_b τs[j] (τs'[j]'(hlen ▸ hj))) ∧
-    SharedSubtypeGhostPol D Δ Γ (.pos Γ_b) (f_d.sig βs κs τs') τ ∧
+    SharedSubtypeGhostPol D Δ Γ (.pm Γ_b) (f_d.sig βs κs τs') τ ∧
     (f_d.sig βs (if allowDead then κs.map Γ.endLft else κs)
       (if allowDead then τs'.map (BC.Value.endDeadLifetimes Γ) else τs')).CallableAt
         (live := BC.LftLiveOpt) D Δ.toBC Γ
