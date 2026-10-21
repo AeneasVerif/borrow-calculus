@@ -430,7 +430,10 @@ inductive SubtypeMixedV :
     lifetime premises (`inside = true ∨ Γ ⊢ dead(β^?)`, the subsumption
     `∃ γ^? ∈ Α, Γ ⊢ β^? ≤ γ^?`, `adt_lft_forgettable`) are read in `Γ`, the give-back of
     `ForgettableMixed-MutableBorrow` in the mixed subtyping at the lifted `kill(Γ, β^?)` and the
-    same `G`, and the recursive premises at the same `G`. -/
+    same `G`, and the recursive premises at the same `G` and `ε`. Besides, `ForgettableMixed-Adt`
+    adds one premise to BC's rule, which depends on `ε`: at `ε ≠ ∘`, the forget-marked arguments
+    at the guarded positions of the declaration (`Guarded`) are also forgettable in `Γ` by BC's
+    forgettability (RC-16). -/
 @[rules "Mixed forgettability rules", "ForgettableMixed",
   typst "jforgetmixed" [true, true, true, true, true, true, true, true]]
 inductive ForgettableMixed :

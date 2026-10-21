@@ -238,6 +238,83 @@ theorem SubtypeMixedV.toSharedVPol {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : Ty
   | contravariant h => exact .contravariant (h.toSharedRecPol hD hw' hc')
   | invariant h h' => exact .invariant (h.toSharedRecPol hD hw hc) (h'.toSharedRecPol hD hw' hc')
 
+/-- A variable guarded at a position not yet below a guard is guarded at a position below one
+    (the rules other than `GuardedTyVar-Var` pass the flag unchanged or set it). -/
+theorem GuardedTyVar.flag_true {D : BC.DeclCtx} {b : Bool} {τ : BC.Value} {a : String}
+    (h : GuardedTyVar D b τ a) : GuardedTyVar D true τ a := by
+  induction h with
+  | var _ he => exact .var rfl he
+  | box he _ ih => exact .box he ih
+  | tuple he hi _ ih => exact .tuple he hi ih
+  | mutBorrowPromise he hne h _ => exact .mutBorrowPromise he hne h
+  | mutBorrowCurrent he hne h _ => exact .mutBorrowCurrent he hne h
+  | mutBorrowRefl he _ ih => exact .mutBorrowRefl he ih
+  | shrBorrow he _ ih => exact .shrBorrow he ih
+  | mutLoan he _ ih => exact .mutLoan he ih
+  | shrLoan he _ ih => exact .shrLoan he ih
+  | resBorrowPromise he hne h _ => exact .resBorrowPromise he hne h
+  | resBorrowFuture he hne h _ => exact .resBorrowFuture he hne h
+  | resBorrowRefl he _ ih => exact .resBorrowRefl he ih
+  | resLoanPromise he hne h _ => exact .resLoanPromise he hne h
+  | resLoanCurrent he hne h _ => exact .resLoanCurrent he hne h
+  | resLoanRefl he _ ih => exact .resLoanRefl he ih
+  | resLoanFuture he _ ih => exact .resLoanFuture he ih
+  | adtArg he hj _ ih => exact .adtArg he hj ih
+  | adtGuarded he hj hd hC hφ hj' hgφ h _ _ => exact .adtGuarded he hj hd hC hφ hj' hgφ h
+  | consArg he hj _ ih => exact .consArg he hj ih
+  | cons he hk _ ih => exact .cons he hk ih
+  | bot he _ ih => exact .bot he ih
+  | ifThenElseThen he _ ih => exact .ifThenElseThen he ih
+  | ifThenElseElse he _ ih => exact .ifThenElseElse he ih
+  | fnPtrParam he hk h _ => exact .fnPtrParam he hk h
+  | fnPtrOut he h _ => exact .fnPtrOut he h
+
+/-! The give-back rules read at the flag of the enclosing position (the pre-RC-17 rules) are
+    admissible (RC-17b): with equal endpoints by the `-Refl` rule, otherwise by the guarding rule,
+    whose flag `true` is implied by any flag (`flag_true`). -/
+
+theorem GuardedTyVar.mutBorrow_of_promise {D : BC.DeclCtx} {b : Bool} {κ : Option BC.LftVar}
+    {τ_p τ_c : BC.Value} {a : String} (h : GuardedTyVar D b τ_p a) :
+    GuardedTyVar D b (.mutBorrow κ τ_p τ_c) a := by
+  by_cases hpc : τ_p = τ_c
+  · subst hpc; exact .mutBorrowRefl rfl h
+  · exact .mutBorrowPromise rfl hpc h.flag_true
+
+theorem GuardedTyVar.mutBorrow_of_current {D : BC.DeclCtx} {b : Bool} {κ : Option BC.LftVar}
+    {τ_p τ_c : BC.Value} {a : String} (h : GuardedTyVar D b τ_c a) :
+    GuardedTyVar D b (.mutBorrow κ τ_p τ_c) a := by
+  by_cases hpc : τ_p = τ_c
+  · subst hpc; exact .mutBorrowRefl rfl h
+  · exact .mutBorrowCurrent rfl hpc h.flag_true
+
+theorem GuardedTyVar.resBorrow_of_promise {D : BC.DeclCtx} {b : Bool} {κ κ' : Option BC.LftVar}
+    {τ_p τ_f : BC.Value} {a : String} (h : GuardedTyVar D b τ_p a) :
+    GuardedTyVar D b (.resBorrow κ τ_p κ' τ_f) a := by
+  by_cases hpf : τ_p = τ_f
+  · subst hpf; exact .resBorrowRefl rfl h
+  · exact .resBorrowPromise rfl hpf h.flag_true
+
+theorem GuardedTyVar.resBorrow_of_future {D : BC.DeclCtx} {b : Bool} {κ κ' : Option BC.LftVar}
+    {τ_p τ_f : BC.Value} {a : String} (h : GuardedTyVar D b τ_f a) :
+    GuardedTyVar D b (.resBorrow κ τ_p κ' τ_f) a := by
+  by_cases hpf : τ_p = τ_f
+  · subst hpf; exact .resBorrowRefl rfl h
+  · exact .resBorrowFuture rfl hpf h.flag_true
+
+theorem GuardedTyVar.resLoan_of_promise {D : BC.DeclCtx} {b : Bool} {κ κ' : Option BC.LftVar}
+    {τ_p τ_c τ_f : BC.Value} {a : String} (h : GuardedTyVar D b τ_p a) :
+    GuardedTyVar D b (.resLoan κ τ_p τ_c κ' τ_f) a := by
+  by_cases hpc : τ_p = τ_c
+  · subst hpc; exact .resLoanRefl rfl h
+  · exact .resLoanPromise rfl hpc h.flag_true
+
+theorem GuardedTyVar.resLoan_of_current {D : BC.DeclCtx} {b : Bool} {κ κ' : Option BC.LftVar}
+    {τ_p τ_c τ_f : BC.Value} {a : String} (h : GuardedTyVar D b τ_c a) :
+    GuardedTyVar D b (.resLoan κ τ_p τ_c κ' τ_f) a := by
+  by_cases hpc : τ_p = τ_c
+  · subst hpc; exact .resLoanRefl rfl h
+  · exact .resLoanCurrent rfl hpc h.flag_true
+
 /-! ### Guarded type arguments: the mixed argument list and the congruence of `substDecl` -/
 
 theorem guardTyArg_map {T_d : BC.TypeDecl} {τs : List BC.Value} {e : BC.Value → BC.Value}
@@ -292,8 +369,8 @@ theorem substDecl_congr_guarded {D : BC.DeclCtx} {T_d : BC.TypeDecl} :
     | mutBorrow κ τ_p τ_c =>
         simp only [BC.Value.nodes] at hN
         simp only [BC.Value.substDecl]
-        rw [IH τ_p (by omega) (fun a ha => h a (.mutBorrowPromise rfl ha)),
-          IH τ_c (by omega) (fun a ha => h a (.mutBorrowCurrent rfl ha))]
+        rw [IH τ_p (by omega) (fun a ha => h a ha.mutBorrow_of_promise),
+          IH τ_c (by omega) (fun a ha => h a ha.mutBorrow_of_current)]
     | shrBorrow κ τ₀ =>
         simp only [BC.Value.nodes] at hN
         simp only [BC.Value.substDecl]
@@ -309,13 +386,13 @@ theorem substDecl_congr_guarded {D : BC.DeclCtx} {T_d : BC.TypeDecl} :
     | resBorrow κ τ_p κ' τ_f =>
         simp only [BC.Value.nodes] at hN
         simp only [BC.Value.substDecl]
-        rw [IH τ_p (by omega) (fun a ha => h a (.resBorrowPromise rfl ha)),
-          IH τ_f (by omega) (fun a ha => h a (.resBorrowFuture rfl ha))]
+        rw [IH τ_p (by omega) (fun a ha => h a ha.resBorrow_of_promise),
+          IH τ_f (by omega) (fun a ha => h a ha.resBorrow_of_future)]
     | resLoan κ τ_p τ_c κ' τ_f =>
         simp only [BC.Value.nodes] at hN
         simp only [BC.Value.substDecl]
-        rw [IH τ_p (by omega) (fun a ha => h a (.resLoanPromise rfl ha)),
-          IH τ_c (by omega) (fun a ha => h a (.resLoanCurrent rfl ha)),
+        rw [IH τ_p (by omega) (fun a ha => h a ha.resLoan_of_promise),
+          IH τ_c (by omega) (fun a ha => h a ha.resLoan_of_current),
           IH τ_f (by omega) (fun a ha => h a (.resLoanFuture rfl ha))]
     | box τ₀ =>
         simp only [BC.Value.nodes] at hN
@@ -510,34 +587,6 @@ theorem WfVariance.substDeclShared_guarded {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {
   rw [hcongr]
   exact h.substDeclShared hok'.shape hα hshr hok' hw ha hne
 
-/-- A variable guarded at a position not yet below a guard is guarded at a position below one
-    (the rules other than `GuardedTyVar-Var` pass the flag unchanged or set it). -/
-theorem GuardedTyVar.flag_true {D : BC.DeclCtx} {b : Bool} {τ : BC.Value} {a : String}
-    (h : GuardedTyVar D b τ a) : GuardedTyVar D true τ a := by
-  induction h with
-  | var _ he => exact .var rfl he
-  | box he _ ih => exact .box he ih
-  | tuple he hi _ ih => exact .tuple he hi ih
-  | mutBorrowPromise he h _ => exact .mutBorrowPromise he h
-  | mutBorrowCurrent he h _ => exact .mutBorrowCurrent he h
-  | shrBorrow he _ ih => exact .shrBorrow he ih
-  | mutLoan he _ ih => exact .mutLoan he ih
-  | shrLoan he _ ih => exact .shrLoan he ih
-  | resBorrowPromise he h _ => exact .resBorrowPromise he h
-  | resBorrowFuture he h _ => exact .resBorrowFuture he h
-  | resLoanPromise he h _ => exact .resLoanPromise he h
-  | resLoanCurrent he h _ => exact .resLoanCurrent he h
-  | resLoanFuture he _ ih => exact .resLoanFuture he ih
-  | adtArg he hj _ ih => exact .adtArg he hj ih
-  | adtGuarded he hj hd hC hφ hj' hgφ h _ _ => exact .adtGuarded he hj hd hC hφ hj' hgφ h
-  | consArg he hj _ ih => exact .consArg he hj ih
-  | cons he hk _ ih => exact .cons he hk ih
-  | bot he _ ih => exact .bot he ih
-  | ifThenElseThen he _ ih => exact .ifThenElseThen he ih
-  | ifThenElseElse he _ ih => exact .ifThenElseElse he ih
-  | fnPtrParam he hk h _ => exact .fnPtrParam he hk h
-  | fnPtrOut he h _ => exact .fnPtrOut he h
-
 /-- A guarded variable of a function-pointer type is guarded at any flag. -/
 theorem GuardedTyVar.fnPtr_any {D : BC.DeclCtx} {b b' : Bool} {n : Nat}
     {C : List BC.LftVarConstraint} {τs : List BC.Value} {τ : BC.Value} {a : String}
@@ -548,15 +597,18 @@ theorem GuardedTyVar.fnPtr_any {D : BC.DeclCtx} {b b' : Bool} {n : Nat}
   | var _ he => cases he
   | box he _ => cases he
   | tuple he _ _ => cases he
-  | mutBorrowPromise he _ => cases he
-  | mutBorrowCurrent he _ => cases he
+  | mutBorrowPromise he _ _ => cases he
+  | mutBorrowCurrent he _ _ => cases he
+  | mutBorrowRefl he _ => cases he
   | shrBorrow he _ => cases he
   | mutLoan he _ => cases he
   | shrLoan he _ => cases he
-  | resBorrowPromise he _ => cases he
-  | resBorrowFuture he _ => cases he
-  | resLoanPromise he _ => cases he
-  | resLoanCurrent he _ => cases he
+  | resBorrowPromise he _ _ => cases he
+  | resBorrowFuture he _ _ => cases he
+  | resBorrowRefl he _ => cases he
+  | resLoanPromise he _ _ => cases he
+  | resLoanCurrent he _ _ => cases he
+  | resLoanRefl he _ => cases he
   | resLoanFuture he _ => cases he
   | adtArg he _ _ => cases he
   | adtGuarded he _ _ _ _ _ _ _ => cases he
@@ -715,7 +767,7 @@ private theorem WfVariance.substDeclSharedPol_nodes {D : DeclCtx} {Δ : LLBCA.Ty
       exact SharedSubtypeMixedV.resLoanV (hℓ.lftComp hα)
         (hℓ'.lftComp hα)
         (Value.compat_substDecl hok hw.2.2.1)
-        (ihc (fun a h => hctx a (.resLoanCurrent rfl h.flag_true)) hs hα hτsh hok hw.2.2.2.1 ha.2.1 hne.2.2.2.1)
+        (ihc (fun a h => hctx a h.resLoan_of_current) hs hα hτsh hok hw.2.2.2.1 ha.2.1 hne.2.2.2.1)
         (ihf (fun a h => hctx a (.resLoanFuture rfl h)) hs hα hτsh hok hw.2.2.2.2.1 ha.2.2 hne.2.2.2.2)
   | @resBorrow _ _ _ _ ℓ ℓ' τ_p τ_f heq hℓ hℓ' hp hf =>
       subst heq
@@ -728,8 +780,8 @@ private theorem WfVariance.substDeclSharedPol_nodes {D : DeclCtx} {Δ : LLBCA.Ty
       simp only [Value.substDecl, TypeDecl.substLftVar_bind]
       exact SharedSubtypeMixedV.resBorrowV (hℓ.lftComp hα)
         (hℓ'.lftComp hα)
-        (ihp (fun a h => hctx a (.resBorrowPromise rfl h.flag_true)) hs hα hτsh hok hw.2.1 ha.1 hne.2.2.1)
-        (ihf (fun a h => hctx a (.resBorrowFuture rfl h.flag_true)) hs hα hτsh hok hw.2.2.1 ha.2 hne.2.2.2)
+        (ihp (fun a h => hctx a h.resBorrow_of_promise) hs hα hτsh hok hw.2.1 ha.1 hne.2.2.1)
+        (ihf (fun a h => hctx a h.resBorrow_of_future) hs hα hτsh hok hw.2.2.1 ha.2 hne.2.2.2)
   | lit heq =>
       subst heq
       intro _ _ _ _ _ _ _ _ _ _ _ _
@@ -789,8 +841,8 @@ private theorem WfVariance.substDeclSharedPol_nodes {D : DeclCtx} {Δ : LLBCA.Ty
       rw [Value.WellFormed.mutBorrow_iff] at hwfτ
       simp only [Value.noEmptyLifetime] at hne
       exact SharedSubtypeMixedV.mutBorrowV (hℓ.lftComp hα)
-        (ihp (fun a h => hctx a (.mutBorrowPromise rfl h.flag_true)) hs hα hτsh hok hwfτ.2.1 haτ.1 hne.2.1)
-        (ihc (fun a h => hctx a (.mutBorrowCurrent rfl h.flag_true)) hs hα hτsh hok hwfτ.2.2.1 haτ.2 hne.2.2)
+        (ihp (fun a h => hctx a h.mutBorrow_of_promise) hs hα hτsh hok hwfτ.2.1 haτ.1 hne.2.1)
+        (ihc (fun a h => hctx a h.mutBorrow_of_current) hs hα hτsh hok hwfτ.2.2.1 haτ.2 hne.2.2)
   | @shrBorrow _ _ _ _ ℓ τ₀ heq hℓ h₁ =>
       subst heq
       simp only [Value.nodes] at hN
@@ -926,8 +978,8 @@ theorem WfVariance.substDeclPol_nodes {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
       simp only [Value.noEmptyLifetime] at hne
       simp only [Value.substDecl, TypeDecl.substLftVar_bind]
       exact SubtypeMixedV.resLoanV (hℓ.lftComp hα) (hℓ'.lftComp hα)
-        (ihp (fun a h => hctx a (.resLoanPromise rfl h.flag_true)) hs hα hτ hτsh hok hw.2.2.1 ha.1 hne.2.2.1)
-        (ihc (fun a h => hctx a (.resLoanCurrent rfl h.flag_true)) hs hα hτ hτsh hok hw.2.2.2.1 ha.2.1 hne.2.2.2.1)
+        (ihp (fun a h => hctx a h.resLoan_of_promise) hs hα hτ hτsh hok hw.2.2.1 ha.1 hne.2.2.1)
+        (ihc (fun a h => hctx a h.resLoan_of_current) hs hα hτ hτsh hok hw.2.2.2.1 ha.2.1 hne.2.2.2.1)
         (ihf (fun a h => hctx a (.resLoanFuture rfl h)) hs hα hτ hτsh hok hw.2.2.2.2.1 ha.2.2 hne.2.2.2.2)
   | @resBorrow _ _ _ _ ℓ ℓ' τ_p τ_f heq hℓ hℓ' hp hf =>
       subst heq
@@ -939,8 +991,8 @@ theorem WfVariance.substDeclPol_nodes {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
       simp only [Value.noEmptyLifetime] at hne
       simp only [Value.substDecl, TypeDecl.substLftVar_bind]
       exact SubtypeMixedV.resBorrowV (hℓ.lftComp hα) (hℓ'.lftComp hα)
-        (ihp (fun a h => hctx a (.resBorrowPromise rfl h.flag_true)) hs hα hτ hτsh hok hw.2.1 ha.1 hne.2.2.1)
-        (ihf (fun a h => hctx a (.resBorrowFuture rfl h.flag_true)) hs hα hτ hτsh hok hw.2.2.1 ha.2 hne.2.2.2)
+        (ihp (fun a h => hctx a h.resBorrow_of_promise) hs hα hτ hτsh hok hw.2.1 ha.1 hne.2.2.1)
+        (ihf (fun a h => hctx a h.resBorrow_of_future) hs hα hτ hτsh hok hw.2.2.1 ha.2 hne.2.2.2)
   | lit heq =>
       subst heq
       intro _ _ _ _ _ _ _ _ _ _ _ _ _
@@ -1000,8 +1052,8 @@ theorem WfVariance.substDeclPol_nodes {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
       rw [Value.WellFormed.mutBorrow_iff] at hwfτ
       simp only [Value.noEmptyLifetime] at hne
       exact SubtypeMixedV.mutBorrowV (hℓ.lftComp hα)
-        (ihp (fun a h => hctx a (.mutBorrowPromise rfl h.flag_true)) hs hα hτ hτsh hok hwfτ.2.1 haτ.1 hne.2.1)
-        (ihc (fun a h => hctx a (.mutBorrowCurrent rfl h.flag_true)) hs hα hτ hτsh hok hwfτ.2.2.1 haτ.2 hne.2.2)
+        (ihp (fun a h => hctx a h.mutBorrow_of_promise) hs hα hτ hτsh hok hwfτ.2.1 haτ.1 hne.2.1)
+        (ihc (fun a h => hctx a h.mutBorrow_of_current) hs hα hτ hτsh hok hwfτ.2.2.1 haτ.2 hne.2.2)
   | @shrBorrow _ _ _ _ ℓ τ₀ heq hℓ h₁ =>
       subst heq
       intro hctx _ _ _ _ hs hα _ hτsh hok hwfτ haτ hne

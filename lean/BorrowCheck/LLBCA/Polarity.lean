@@ -449,9 +449,11 @@ attribute [docRule "FnPtr"] PureType.fnPtr
     parameters)*, `fig-llbca-tyguarded`, RC-15): the type variable `a` occurs in the declared
     type `τ` below a function-pointer type or in a give-back position (the promise and current
     type of a mutable borrow, the promise and future of a reserved borrow, the promise and
-    current type of a reserved loan; RC-17), directly or in a type argument that the declaration
-    of an ADT places at such a position (`GuardedTyVar-Adt-Guarded`); `b` records that the
-    position is already one. Every position substituted by `Value.substDecl` is read (constructor type
+    current type of a reserved loan, when these two endpoints differ; RC-17, RC-17b), directly
+    or in a type argument that the declaration of an ADT places at such a position
+    (`GuardedTyVar-Adt-Guarded`); `b` records that the position is already one. With equal
+    endpoints, the borrowed type is read at `b` (`GuardedTyVar-MutableBorrow-Refl`,
+    `-ReservedBorrow-Refl`, `-ReservedLoan-Refl`). Every position substituted by `Value.substDecl` is read (constructor type
     arguments, bottoms and conditional types included). The premise
     `j < T_d.typeVars.length` of `GuardedTyVar-Adt-Guarded` is a Lean-only indexing artefact. -/
 @[rules "Type variables of a declared type below a function-pointer type or a give-back",
@@ -475,12 +477,19 @@ inductive GuardedTyVar : BC.DeclCtx → Bool → BC.Value → String → Prop wh
   | mutBorrowPromise : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ : Option BC.LftVar}
       {τ_p τ_c : BC.Value} {a : String},
       v = .mutBorrow κ τ_p τ_c →
+      τ_p ≠ τ_c →
       GuardedTyVar D true τ_p a →
       GuardedTyVar D b v a
   | mutBorrowCurrent : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ : Option BC.LftVar}
       {τ_p τ_c : BC.Value} {a : String},
       v = .mutBorrow κ τ_p τ_c →
+      τ_p ≠ τ_c →
       GuardedTyVar D true τ_c a →
+      GuardedTyVar D b v a
+  | mutBorrowRefl : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ : Option BC.LftVar}
+      {τ : BC.Value} {a : String},
+      v = .mutBorrow κ τ τ →
+      GuardedTyVar D b τ a →
       GuardedTyVar D b v a
   | shrBorrow : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ : Option BC.LftVar}
       {τ : BC.Value} {a : String},
@@ -500,22 +509,36 @@ inductive GuardedTyVar : BC.DeclCtx → Bool → BC.Value → String → Prop wh
   | resBorrowPromise : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ κ' : Option BC.LftVar}
       {τ_p τ_f : BC.Value} {a : String},
       v = .resBorrow κ τ_p κ' τ_f →
+      τ_p ≠ τ_f →
       GuardedTyVar D true τ_p a →
       GuardedTyVar D b v a
   | resBorrowFuture : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ κ' : Option BC.LftVar}
       {τ_p τ_f : BC.Value} {a : String},
       v = .resBorrow κ τ_p κ' τ_f →
+      τ_p ≠ τ_f →
       GuardedTyVar D true τ_f a →
+      GuardedTyVar D b v a
+  | resBorrowRefl : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ κ' : Option BC.LftVar}
+      {τ : BC.Value} {a : String},
+      v = .resBorrow κ τ κ' τ →
+      GuardedTyVar D b τ a →
       GuardedTyVar D b v a
   | resLoanPromise : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ κ' : Option BC.LftVar}
       {τ_p τ_c τ_f : BC.Value} {a : String},
       v = .resLoan κ τ_p τ_c κ' τ_f →
+      τ_p ≠ τ_c →
       GuardedTyVar D true τ_p a →
       GuardedTyVar D b v a
   | resLoanCurrent : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ κ' : Option BC.LftVar}
       {τ_p τ_c τ_f : BC.Value} {a : String},
       v = .resLoan κ τ_p τ_c κ' τ_f →
+      τ_p ≠ τ_c →
       GuardedTyVar D true τ_c a →
+      GuardedTyVar D b v a
+  | resLoanRefl : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ κ' : Option BC.LftVar}
+      {τ τ_f : BC.Value} {a : String},
+      v = .resLoan κ τ τ κ' τ_f →
+      GuardedTyVar D b τ a →
       GuardedTyVar D b v a
   | resLoanFuture : ∀ {D : BC.DeclCtx} {b : Bool} {v : BC.Value} {κ κ' : Option BC.LftVar}
       {τ_p τ_c τ_f : BC.Value} {a : String},
@@ -583,13 +606,16 @@ attribute [docRule "Box"] GuardedTyVar.box
 attribute [docRule "Tuple"] GuardedTyVar.tuple
 attribute [docRule "MutableBorrow-Promise"] GuardedTyVar.mutBorrowPromise
 attribute [docRule "MutableBorrow-Current"] GuardedTyVar.mutBorrowCurrent
+attribute [docRule "MutableBorrow-Refl"] GuardedTyVar.mutBorrowRefl
 attribute [docRule "SharedBorrow"] GuardedTyVar.shrBorrow
 attribute [docRule "MutableLoan"] GuardedTyVar.mutLoan
 attribute [docRule "SharedLoan"] GuardedTyVar.shrLoan
 attribute [docRule "ReservedBorrow-Promise"] GuardedTyVar.resBorrowPromise
 attribute [docRule "ReservedBorrow-Future"] GuardedTyVar.resBorrowFuture
+attribute [docRule "ReservedBorrow-Refl"] GuardedTyVar.resBorrowRefl
 attribute [docRule "ReservedLoan-Promise"] GuardedTyVar.resLoanPromise
 attribute [docRule "ReservedLoan-Current"] GuardedTyVar.resLoanCurrent
+attribute [docRule "ReservedLoan-Refl"] GuardedTyVar.resLoanRefl
 attribute [docRule "ReservedLoan-Future"] GuardedTyVar.resLoanFuture
 attribute [docRule "Adt-Arg"] GuardedTyVar.adtArg
 attribute [docRule "Adt-Guarded"] GuardedTyVar.adtGuarded
@@ -604,10 +630,12 @@ attribute [docRule "FnPtr-Out"] GuardedTyVar.fnPtrOut
 /-- `guarded(𝒟, T_d, j) ::= ∃ C ∈ T_d.constructors, φ ∈ C.fields.
     guarded_tyvar(𝒟, false, φ, T_d.typeVars[j].name)` (`doc/Proofs/llbca.typ`, *Definition
     (guarded type parameters)*, RC-15): the `j`-th type parameter of `T_d` occurs below a
-    function-pointer type or in a give-back position (RC-17) in a field of one of its
-    constructors. The premise
+    function-pointer type or in a give-back position with different endpoints (RC-17, RC-17b)
+    in a field of one of its constructors. The premise
     `j < T_d.typeVars.length` is a Lean-only indexing artefact. At the polarities other than
-    `∘`, `SubtypeMixed-Adt` also compares the type arguments at these positions in `Γ`. -/
+    `∘`, guardedness tightens two rules: `SubtypeMixed-Adt` also compares the type arguments at
+    these positions in `Γ` (RC-15), and `ForgettableMixed-Adt` also asks the forget-marked ones
+    to be forgettable in `Γ` by BC's forgettability (RC-16). -/
 @[typst "ptyparamguarded" [true, true, true] false]
 def Guarded (D : BC.DeclCtx) (T_d : BC.TypeDecl) (j : Nat) : Prop :=
   ∃ C ∈ T_d.constructors, ∃ φ ∈ C.fields, ∃ hj : j < T_d.typeVars.length,
