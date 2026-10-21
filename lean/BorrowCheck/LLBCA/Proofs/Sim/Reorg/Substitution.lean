@@ -1440,7 +1440,32 @@ theorem LftCtx.substLifetimesTight_kill_eq (σ : Lifetime → Lifetime)
         at hl
       rw [← hctx] at hl
       exact BC.LftLive.substLifetimesTight_inv (hc := LftSubstCompat.kill (Γ := Γ.toLftCtx) α) hl
-  exact LftCtx.ext' hctx hgh
+  have han : (LLBCA.LftCtx.substLifetimesTight σ (Γ.kill α)).anchors =
+      ((LLBCA.LftCtx.substLifetimesTight σ Γ).kill (α.map σ)).anchors := by
+    ext x
+    change x ∈ (Γ.anchors ∩ (Γ.toLftCtx.kill α).frozen).image σ ↔
+      x ∈ Γ.anchors.image σ ∩ ((LLBCA.LftCtx.substLifetimesTight σ Γ).kill (α.map σ)).frozen
+    constructor
+    · intro hx
+      have hfz := (LLBCA.LftCtx.substLifetimesTight σ (Γ.kill α)).anchorsFrozen hx
+      obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hx
+      refine Finset.mem_inter.mpr ⟨Finset.mem_image_of_mem _ (Finset.mem_inter.mp ha).1, ?_⟩
+      change σ a ∈ ((LLBCA.LftCtx.substLifetimesTight σ Γ).kill (α.map σ)).toLftCtx.frozen
+      rw [← hctx]
+      exact hfz
+    · intro hx
+      obtain ⟨hxa, hxf⟩ := Finset.mem_inter.mp hx
+      obtain ⟨a, ha, rfl⟩ := Finset.mem_image.mp hxa
+      refine Finset.mem_image.mpr ⟨a, Finset.mem_inter.mpr ⟨ha, ?_⟩, rfl⟩
+      have hl : BC.LftLive ((LLBCA.LftCtx.substLifetimesTight σ Γ).kill (α.map σ)).toLftCtx
+          (σ a) := ((LLBCA.LftCtx.substLifetimesTight σ Γ).kill (α.map σ)).frozenLive hxf
+      rw [← hctx] at hl
+      have hl' := BC.LftLive.substLifetimesTight_inv
+        (hc := LftSubstCompat.kill (Γ := Γ.toLftCtx) α) hl
+      cases α with
+      | none => exact Γ.anchorsFrozen ha
+      | some b => exact LftCtx.mem_killSet_frozen (Γ.anchorsFrozen ha) hl'
+  exact LftCtx.ext' hctx hgh han
 
 /-- Renaming commutes with killing a lifetime, on the typing contexts. -/
 theorem LftCtx.substLifetimesTight_kill_killGhosts (σ : Lifetime → Lifetime)
@@ -2190,12 +2215,13 @@ private theorem substTightBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     simp only [BC.Value.substLifetimes, BC.LftVar.map_rename_bind] at ihc ihf ⊢
     exact .resLoan rfl ihc ihf
   case fAdt =>
-    pn_circ_intros; rename_i hτ hd hlenα hlenτ hlft _ ih σ _ Γ' hΓ'
+    pn_circ_intros; rename_i hτ hd hlenα hlenτ hlft _ _ ih σ _ Γ' hΓ'
     subst hτ
     simp only [BC.Value.substLifetimes, BC.LftVar.map_map_ofOpt_rename]
     refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
       (by simpa only [List.length_map] using hlenτ)
       (hΓ' ▸ BC.AdtLftForgettable.substLifetimes σ hlft) (fun j hj hC => ?_)
+      (fun _ _ h => absurd rfl h)
     have harg := ih j (by simpa using hj) hC σ Γ' hΓ'
     simp only [Finset.image_empty] at harg
     simpa only [List.getElem_map] using harg
@@ -2954,15 +2980,19 @@ private theorem substTightPolBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     simp only [BC.Value.substLifetimes, BC.LftVar.map_rename_bind] at ihc ihf ⊢
     exact .resLoan rfl ihc ihf
   case fAdt =>
-    intros; rename_i hτ hd hlenα hlenτ hlft _ ih σ _ Γ' ε' hΓ' hε
+    intros; rename_i hτ hd hlenα hlenτ hlft _ hbc ih σ _ Γ' ε' hΓ' hε
     subst hτ
     simp only [BC.Value.substLifetimes, BC.LftVar.map_map_ofOpt_rename]
     refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
       (by simpa only [List.length_map] using hlenτ)
       (hΓ' ▸ BC.AdtLftForgettable.substLifetimes σ hlft) (fun j hj hC => ?_)
-    have harg := ih j (by simpa using hj) hC σ Γ' ε' hΓ' hε
-    simp only [Finset.image_empty] at harg
-    simpa only [List.getElem_map] using harg
+      (fun j hj hne hC hg => ?_)
+    · have harg := ih j (by simpa using hj) hC σ Γ' ε' hΓ' hε
+      simp only [Finset.image_empty] at harg
+      simpa only [List.getElem_map] using harg
+    · have harg := BC.Forgettable.substLifetimes σ
+        (hbc j (by simpa using hj) (fun h => hne (by subst h; exact hε)) hC hg)
+      rw [hΓ']; simpa only [List.getElem_map, Finset.image_empty] using harg
   case fCons =>
     intros; rename_i hτ hd hlenτ hn hlenυ _ ih σ _ Γ' ε' hΓ' hε
     subst hτ

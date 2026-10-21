@@ -686,11 +686,14 @@ private theorem addLiveBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
       (ihf Γ' G' Z ε' hX hΓ hK hZ (fun z hz hm => hzv z hz (by
         simp only [BC.Value.allLifetimes, Finset.mem_union] at hm ⊢; tauto)) hzA)
   case fAdt =>
-    intros; rename_i hv hd hlenα hlenτ hlft _ ih Γ' G' Z ε' hX hΓ hK hZ hzv hzA
+    intros; rename_i hv hd hlenα hlenτ hlft _ hbc ih Γ' G' Z ε' hX hΓ hK hZ hzv hzA
     subst hv
     exact .adt rfl hd hlenα hlenτ (hlft.leExcept hΓ hZ (avoid_lfts hzv))
       (fun j hj hvar => ih j hj hvar Γ' G' Z ε' hX hΓ hK hZ (by avoid_get hzv)
         BC.LftSet.lifetimes_empty)
+      (fun j hj hne hf hg => (BC.subtypeBlock_leExcept (D := D) (Δ := Δ.toBC)).2.2
+        (hbc j hj (fun h => hne (by subst h; exact hX.2.2.2)) hf hg) _ _ hΓ hZ
+        (by avoid_get hzv) BC.LftSet.lifetimes_empty)
   case fCons =>
     intros; rename_i hv hd hlenτ hn hlenυ _ ih Γ' G' Z ε' hX hΓ hK hZ hzv hzA
     subst hv

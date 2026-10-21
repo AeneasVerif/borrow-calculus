@@ -284,11 +284,14 @@ private theorem reorganization_equiv_sim {Δ : TyVarCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hle : BC.LftCtx.Le Γ Γ') (hge : BC.LftCtx.Le Γ' Γ) :
     ∃ Ω',
-      Reorg D Δ Γ Ω ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h), Γ.anchors⟩ Ω' ∧
-      Env.SimInvariant D Δ ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h), Γ.anchors⟩ [] Ω' ∧
+      Reorg D Δ Γ Ω ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h), Γ.anchors,
+        fun _ h => hle.2.1 _ (Γ.anchorsFrozen h)⟩ Ω' ∧
+      Env.SimInvariant D Δ ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h), Γ.anchors,
+        fun _ h => hle.2.1 _ (Γ.anchorsFrozen h)⟩ [] Ω' ∧
       Ω'.toBC = Ω.toBC :=
   ⟨Ω, Reorg.single (DirectReorg.equiv ⟨hle, rfl, rfl⟩ ⟨hge, rfl, rfl⟩ rfl),
-    Env.SimInvariant.equiv (Γ' := ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h), Γ.anchors⟩)
+    Env.SimInvariant.equiv (Γ' := ⟨Γ', Γ.ghosts, fun _ h => hle.1 _ (Γ.ghostsLive h), Γ.anchors,
+        fun _ h => hle.2.1 _ (Γ.anchorsFrozen h)⟩)
       hle hge ⟨rfl, rfl⟩ hinv, rfl⟩
 
 private theorem reorganization_freshLifetime_sim {Δ : TyVarCtx}

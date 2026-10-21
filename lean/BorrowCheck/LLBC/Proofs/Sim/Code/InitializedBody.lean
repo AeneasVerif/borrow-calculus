@@ -25,7 +25,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LLBCA.LftC
         op (υs k) (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1))))
     (hinputs : ∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasTypeGhost D Δ Γ ∅ (υs k) (τ.subst σ))
-    (hΓ : Γ₁ = Γ.freeze)
+    (hΓ : Γ₁.toLftCtx = Γ.toLftCtx.freeze)
     (hsub : EnvSubtype D Δ Γ₁
       ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m)) Ω_e)
     (hbody : EvalBlock D Δ Γ₁ Ω_e n (BC.Block.subst σ f_d.body) o_b)
@@ -41,7 +41,6 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LLBCA.LftC
       LLBC.EvalBlock D Ω_e_l n b_l o_b_l ∧ OutcomeToLLBC D Δ o_b o_b_l ∧
       o_b.ExecutionState D Δ := by
   have hwf := hs.declsWf.2 f f_d hd
-  subst Γ₁
   obtain ⟨ws, Ω_m_l, hop_l, hvals, hEnv_m, hheld⟩ :=
     argument_code_transfer hm hz hops hopsCode hs hEnv
   have hlength : ws.length = f_d.inputs.length := by
@@ -51,9 +50,11 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LLBCA.LftC
   have hτ_l : τs_l.length = f_d.typeVars.length :=
     htypeRel.length_eq.symm.trans (by simpa only [List.length_map] using hτ)
   have htypes := declared_types_subst_wellFormed hs.declsWf hwf hτ hst hwargs
-  have hframeState : ExecutionState D Δ Γ.freeze
-      ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m)) :=
-    weak_callee_entry (by simpa only [← hi] using hheld) htypes
+  have hframeState : ExecutionState D Δ Γ₁
+      ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m)) := by
+    change LLBC.SimInv D Δ Γ₁.toLftCtx _
+    rw [hΓ]
+    exact weak_callee_entry (by simpa only [← hi] using hheld) htypes
   let ρ := LLBC.FunDecl.callSubst f_d αs_l τs_l
   let Ω_init_l := (LLBC.FunDecl.envCall f_d ρ ws).pushCallFrame Ω_m_l
   let b_l := BC.Block.subst ρ f_d.body
@@ -82,7 +83,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : LLBCA.LftC
     .init hd hα hτ_l hop_l (.refl rfl) hlength rfl hinputCompat rfl rfl
   obtain ⟨Ω_body_l, hreorg, hEnv_body, hmemory⟩ :=
     SubtypingSimulation.envSubtype_transfer hframeState.refinement.memory hsub hframeRel hframeState.1.bindingsWf
-  have hbodyState : ExecutionState D Δ Γ.freeze Ω_e :=
+  have hbodyState : ExecutionState D Δ Γ₁ Ω_e :=
     ⟨hsub.weak_preservation hframeState.1, hsub.closedCycles hframeState.2⟩
   have hbodyCode := Program.call_body_code_agreement (Δ := Δ) (αs_l := αs_l) hwf hτ hst htypesCode
   obtain ⟨o_l, hbody_l, hrel, hstate⟩ := ih hbody b_l hbodyCode hbodyState Ω_body_l hEnv_body
@@ -110,7 +111,7 @@ theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ :
     (hinputs : ∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasTypeGhost D Δ Γ₀ ∅ (υs k) (τ.subst σ))
     (hwfσ : ∀ a ∈ f_d.typeVars, BC.Value.WellFormed D Δ.toBC (σ.applyTy a))
-    (hΓ : Γ₁ = Γ₀.freeze)
+    (hΓ : Γ₁ = Γ₀.freezePtr)
     (hsub : EnvSubtype D Δ Γ₁
       ((FunDecl.envCall f_d σ υs).pushCallFrame (Ωs (m + 1))) Ω_e)
     (hbody : EvalBlock D Δ Γ₁ Ω_e n (BC.Block.subst σ f_d.body) o_b)
@@ -151,7 +152,7 @@ theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ :
         BC.Value.endDeadLifetimes, BC.Value.eraseLifetimes_subst_mapOptNoLayout]
   exact initialized_body (Ωs := fun k => Ωs (k + 1)) (Ω := Ωs 1) hd
     (by simp only [LLBC.FunDecl.erasedArgs, List.length_replicate]) hlenσ hwargs hm hi hst rfl
-    hops hinputs hΓ hsub hbody ih htypesCode hopsCode hs hEnv
+    hops hinputs (by rw [hΓ]; rfl) hsub hbody ih htypesCode hopsCode hs hEnv
 
 end BorrowCheck.LLBCA.Call
 

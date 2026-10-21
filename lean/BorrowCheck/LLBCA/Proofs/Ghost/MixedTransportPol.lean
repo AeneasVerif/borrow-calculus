@@ -259,6 +259,13 @@ theorem AnchorT.refl (Γ_b : LftCtx) : AnchorT Γ_b Γ_b := fun _ _ h => h
 theorem AnchorT.of_eq {Γ_b Γ_b' : LftCtx} (h : Γ_b.anchors = Γ_b'.anchors) : AnchorT Γ_b Γ_b' :=
   fun _ _ ha => h ▸ ha
 
+/-- `kill(Γ, Α)` keeps the frozen anchors when it ends no frozen lifetime
+    (`endable_lifetime_ctx`). -/
+theorem AnchorT.killSet {Γ : LftCtx} {A : Finset BC.Lifetime}
+    (h : ∀ r ∈ Γ.frozen, LftLive (Γ.toLftCtx.killSet A) r) : AnchorT Γ (Γ.killSet A) :=
+  fun r hr ha => Finset.mem_inter.mpr
+    ⟨ha, Finset.mem_filter.mpr ⟨Γ.anchorsFrozen ha, (Finset.mem_filter.mp (h r hr)).2⟩⟩
+
 /-- Discharges `AnchorT Γ Γ'` when the anchors of `Γ'` are (definitionally, or by a
     hypothesis) those of `Γ`. -/
 macro "anchorT_tac" : tactic =>
@@ -268,7 +275,8 @@ macro "anchorT_tac" : tactic =>
     | exact fun _ hr ha => Finset.mem_inter.mpr ⟨ha, hr⟩
     | (apply AnchorT.of_eq; assumption)
     | (apply AnchorT.of_eq; exact ‹LftCtx.Le _ _›.2.2)
-    | (apply AnchorT.of_eq; exact ‹LftCtx.Le _ _›.2.2.symm))
+    | (apply AnchorT.of_eq; exact ‹LftCtx.Le _ _›.2.2.symm)
+    | exact AnchorT.killSet (fun _ hr => BC.EndableLifetimeCtx.frozen_live ‹_› hr))
 
 theorem AnchorT.trans {Γ₁ Γ₂ Γ₃ : LftCtx} (h₁ : AnchorT Γ₁ Γ₂) (h₂ : AnchorT Γ₂ Γ₃)
     (hf : ∀ r ∈ Γ₁.frozen, r ∈ Γ₁.anchors → r ∈ Γ₂.frozen) : AnchorT Γ₁ Γ₃ :=
@@ -925,9 +933,10 @@ private theorem transportPolBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     intros; rename_i hv _ _ ihc ihf Γ' G' Α' ε' hΓ hK hΑ hε
     exact .resLoan hv (ihc Γ' G' Α' ε' hΓ hK hΑ hε) (ihf Γ' G' Α' ε' hΓ hK hΑ hε)
   case fAdt =>
-    intros; rename_i hv hd hlenα hlenτ hlft _ ih Γ' G' Α' ε' hΓ hK hΑ hε
+    intros; rename_i hv hd hlenα hlenτ hlft _ hbc ih Γ' G' Α' ε' hΓ hK hΑ hε
     exact .adt hv hd hlenα hlenτ (hlft.mono hΓ)
       (fun j hj hf => ih j hj hf Γ' G' ∅ ε' hΓ hK (AlphaRetargetIn.empty _ _) hε)
+      (fun j hj hne hf hg => (hbc j hj (fun h => hne (by subst h; exact hε)) hf hg).mono hΓ)
   case fCons =>
     intros; rename_i hv hd hlenτ hn hlenυ _ ih Γ' G' Α' ε' hΓ hK hΑ hε
     exact .cons hv hd hlenτ hn hlenυ (fun k hk => ih k hk Γ' G' Α' ε' hΓ hK hΑ hε)

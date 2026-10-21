@@ -1784,7 +1784,7 @@ private theorem endBlockPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarC
         (ihf (Value.WellFormedL.mutLoan_iff.mpr hr.2.2.2.2) (by lcv_close) hctx hleaf hq
           (MixedEndAux.Value.EndLifetimes.mutLoan_normalize hf))
   case fAdt =>
-      pn_pol_intros; rename_i hv hd hlenα hlenτ hlft _ ih hw hlS Ξ Γ' G' σ hctx hleaf hq hend
+      pn_pol_intros; rename_i hv hd hlenα hlenτ hlft _ hbc ih hw hlS Ξ Γ' G' σ hctx hleaf hq hend
       subst hv
       obtain ⟨τe, hout, hlen, hends⟩ := Value.EndLifetimes.adt_inv hend
       subst hout
@@ -1795,6 +1795,10 @@ private theorem endBlockPol {D : DeclCtx} (hD : D.WellFormed) {Δ : LLBCA.TyVarC
             ((Value.WellFormedL.adt_iff.mp hw).2 _ (List.getElem_mem (by omega)))
             (by lcv_close) hctx hleaf hq (hends j (by omega))
           rwa [Finset.image_empty] at h')
+        (fun j hj hne hC hg => Forgettable.endLifetimesCtx hD hctx
+          (hbc j (by omega) (fun h => hne (by subst h; exact LLBCA.Polarity.EndRel.circ_left hpε)) hC hg)
+          (((Value.WellFormedL.adt_iff.mp hw).2 _ (List.getElem_mem (by omega))).toWF (by lcv_close))
+          (hends j (by omega)))
   case fCons =>
       pn_pol_intros; rename_i hv hd hlenτd hn hlenυd _ ih hw hlS Ξ Γ' G' σ hctx hleaf hq hend
       subst hv

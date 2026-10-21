@@ -137,8 +137,8 @@ theorem _root_.BorrowCheck.LLBCA.ForgettableMixed.snapErasure {D : DeclCtx} {Δ 
       obtain ⟨f', rfl, hf'⟩ := hl.inv_mutLoan
       exact ⟨_, .resLoan hc' hf', .resLoan rfl hfm hfl⟩
   case fAdt =>
-      pn_circ_intros; rename_i hv hd hlenα hlenτ hlft hfields _ F G _
-      exact ⟨_, .refl, .adt hv hd hlenα hlenτ hlft hfields⟩
+      pn_circ_intros; rename_i hv hd hlenα hlenτ hlft hfields hbc _ F G _
+      exact ⟨_, .refl, .adt hv hd hlenα hlenτ hlft hfields hbc⟩
   case fCons =>
       pn_circ_intros; rename_i T T_d n τs υs hv hd hlenτ hn hlenυ _ ih F G hc
       subst hv

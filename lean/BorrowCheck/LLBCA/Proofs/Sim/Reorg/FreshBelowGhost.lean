@@ -38,7 +38,7 @@ def LftCtx.freshBelowGhost (Γ : LftCtx) (γ : Lifetime) : LftCtx :=
       · exact Finset.mem_insert_of_mem (Γ.ghostsLive hx)
       · rw [Finset.mem_singleton.mp hx]
         exact Finset.mem_insert_self _ _
-    anchors := Γ.anchors }
+    anchors := Γ.anchors, anchorsFrozen := Γ.anchorsFrozen }
 
 /-- The contexts traversed while placing the ghost `γ` below every lifetime of `S`. -/
 noncomputable def LftCtx.freshBelowOnGhost (Γ : LftCtx) (γ : Lifetime) (S : Finset Lifetime) :
@@ -50,7 +50,7 @@ noncomputable def LftCtx.freshBelowOnGhost (Γ : LftCtx) (γ : Lifetime) (S : Fi
       · exact Finset.mem_insert_of_mem (Finset.mem_union_left _ (Γ.ghostsLive hx))
       · rw [Finset.mem_singleton.mp hx]
         exact Finset.mem_insert_self _ _
-    anchors := Γ.anchors }
+    anchors := Γ.anchors, anchorsFrozen := Γ.anchorsFrozen }
 
 theorem LftCtx.freshBelowOnGhost_empty (Γ : LftCtx) (γ : Lifetime) :
     Γ.freshBelowOnGhost γ ∅ = Γ.addGhost γ :=
@@ -172,7 +172,11 @@ theorem LftCtx.freshBelowGhost_below {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉
 theorem LftCtx.endLifetimes_freshBelowGhost {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ.live) :
     (Γ.freshBelowGhost γ).endLifetimes {γ} = Γ := by
   have hk := LftCtx.killSet_freshBelowGhost (Γ := Γ) hγ
-  refine LftCtx.ext' hk ?_
+  refine LftCtx.ext' hk ?_ ?_
+  rotate_left
+  · change Γ.anchors ∩ ((Γ.freshBelowGhost γ).toLftCtx.killSet {γ}).frozen = Γ.anchors
+    rw [hk]
+    exact Finset.inter_eq_left.mpr Γ.anchorsFrozen
   change (Γ.ghosts ∪ {γ}) ∩ ((Γ.freshBelowGhost γ).toLftCtx.killSet {γ}).live = Γ.ghosts
   rw [hk]
   ext x
@@ -249,6 +253,95 @@ theorem Env.SimInvariant.promoteGhost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
      cases (`SubtypeMixed.freshBelow`, into a larger ghost set); the `±` cases (links, `Safe-*`
      protections) are missing. -/
   sorry
+
+
+/-! ### `freeze_ptr` (RC-11b): the body context of a pointer call -/
+
+/-- BC `freeze` is idempotent. -/
+theorem BC.LftCtx.freeze_freeze (Γ : BC.LftCtx) : Γ.freeze.freeze = Γ.freeze := by
+  ext x
+  · rfl
+  · simp only [BC.LftCtx.freeze, Finset.mem_union]
+    tauto
+  · rfl
+
+/-- `freeze(freeze_ptr(Γ)) = freeze_ptr(Γ)`: the body context of a pointer call, used as the
+    caller context of the callee simulation (`liftContext`), freezes to itself. -/
+theorem LftCtx.freezePtr_freeze (Γ : LftCtx) : Γ.freezePtr.freeze = Γ.freezePtr := by
+  refine LftCtx.ext' (BC.LftCtx.freeze_freeze Γ.toLftCtx) rfl ?_
+  change Γ.live ∩ (Γ.live ∪ Γ.frozen) = Γ.live
+  exact Finset.inter_eq_left.mpr Finset.subset_union_left
+
+/-- `Γ ≤ freeze(Γ)` and back, as BC contexts. -/
+theorem BC.Ctx.Le.freeze_self (Γ : BC.LftCtx) : BC.Ctx.Le Γ Γ.freeze :=
+  ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+
+theorem BC.Ctx.Le.freeze_back (Γ : BC.LftCtx) : BC.Ctx.Le Γ.freeze Γ :=
+  ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+
+/-- A BC access in `Γ` is an access in `freeze(Γ)` (same live set and constraints). -/
+theorem BC.Access.freeze {Γ : BC.LftCtx} :
+    ∀ {τ : BC.Value} {ps : List BC.Proj} {k : BC.Capa} {τ' : BC.Value} {ps' : BC.PathElems},
+      BC.Access Γ τ ps k τ' ps' → BC.Access Γ.freeze τ ps k τ' ps' := by
+  intro τ ps k τ' ps' h
+  have hle := BC.Ctx.Le.freeze_self Γ
+  induction h with
+  | base h₁ h₂ h₃ => exact .base h₁ h₂ h₃
+  | derefBox hv h₁ h₂ _ ih => exact .derefBox hv h₁ h₂ ih
+  | derefMutBorrow hv h₁ h₂ hk _ ih =>
+      refine .derefMutBorrow hv h₁ h₂ ?_ ih
+      rcases hk with h | h | h | ⟨β, h, hβ⟩
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr (Or.inl h))
+      · exact Or.inr (Or.inr (Or.inr ⟨β, h, hle.lftLe hβ⟩))
+  | derefSharedBorrow hv h₁ h₂ hk _ ih =>
+      refine .derefSharedBorrow hv h₁ h₂ ?_ ih
+      rcases hk with h | ⟨β, h, hβ⟩
+      · exact Or.inl h
+      · exact Or.inr ⟨β, h, hle.lftLe hβ⟩
+  | enterMutableLoan hv hdead h₁ h₂ _ ih =>
+      refine .enterMutableLoan hv ?_ h₁ h₂ ih
+      cases hdead with
+      | mem hn => exact .mem hn
+      | empty => exact .empty
+  | enterSharedLoan hv hne h₁ h₂ _ ih => exact .enterSharedLoan hv hne h₁ h₂ ih
+  | enterReservedLoan hv hlive hk h₁ h₂ _ ih =>
+      refine .enterReservedLoan hv hlive ?_ h₁ h₂ ih
+      rcases hk with h | h | h | ⟨β, h, hβ⟩
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr (Or.inl h))
+      · exact Or.inr (Or.inr (Or.inr ⟨β, h, hle.lftLe hβ⟩))
+  | fieldTuple hv hget h₁ h₂ _ ih => exact .fieldTuple hv hget h₁ h₂ ih
+  | fieldCons hv hget h₁ h₂ _ ih => exact .fieldCons hv hget h₁ h₂ ih
+
+theorem BC.EnvAccess.freeze {Γ : BC.LftCtx} {Ω : BC.Env} {p : BC.Place} {k : BC.Capa}
+    {τ' : BC.Value} {π : BC.Path} (h : BC.EnvAccess Γ Ω p k τ' π) :
+    BC.EnvAccess Γ.freeze Ω p k τ' π := by
+  obtain ⟨hf, hl, ha, hπ⟩ := h
+  exact .base hf hl (BC.Access.freeze ha) hπ
+
+/-- A place in `freeze(Γ)` is a place in `Γ`. -/
+theorem Place.of_freeze {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {k : Capa} {v : Value}
+    {π : Path} (h : Place Γ.freeze Ω p k v π) : Place Γ Ω p k v π := by
+  cases h with
+  | base hf hl he => exact .base hf hl (he.mono (BC.Ctx.Le.freeze_back Γ))
+
+/-- The simulation invariant in `freeze(Γ)` holds in `freeze_ptr(Γ)`, which only has more
+    anchors (RC-11b). -/
+theorem Env.SimInvariant.toFreezePtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (h : Env.SimInvariant D Δ Γ.freeze [] Ω) : Env.SimInvariant D Δ Γ.freezePtr [] Ω := by
+  have hle : BC.Ctx.Le Γ.freeze.toLftCtx Γ.freezePtr.toLftCtx :=
+    ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+  refine h.mono hle (hle.killSet _)
+    (TransSub.of_constraints subset_rfl (fun _ hc => .assum hc) (fun _ hr _ => hr)
+      (fun _ hr => Γ.freeze.toLftCtx.frozenLive hr))
+    subset_rfl subset_rfl (fun _ hd => hd) (fun _ ha => ha)
+    (fun ht => h.core.wellFormedAndLive.tyVarsWf.frozen ht)
+    (fun hc => h.core.wellFormedAndLive.tyVarsWf.forget hc)
+    (fun _ hg => Finset.mem_union_left _ (Γ.ghostsLive hg))
+    (fun r _ ha => Γ.frozenLive (Finset.mem_inter.mp ha).2)
 
 end BorrowCheck.LLBCA
 

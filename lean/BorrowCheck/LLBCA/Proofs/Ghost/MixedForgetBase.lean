@@ -80,8 +80,8 @@ theorem ForgettableMixed.inside_true {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
   case fResBorrow => pn_circ_intros; rename_i hv _ ih hins; exact .resBorrow hv (ih hins)
   case fResLoan => pn_circ_intros; rename_i hv _ _ ihc ihf hins; exact .resLoan hv (ihc hins) (ihf hins)
   case fAdt =>
-    pn_circ_intros; rename_i hv hd hlenα hlenτ hlft hfields _ _
-    exact .adt hv hd hlenα hlenτ hlft hfields
+    pn_circ_intros; rename_i hv hd hlenα hlenτ hlft hfields hbc _ _
+    exact .adt hv hd hlenα hlenτ hlft hfields hbc
   case fCons =>
     pn_circ_intros; rename_i hv hd hlenτ hn hlenυ _ ih hins
     exact .cons hv hd hlenτ hn hlenυ (fun k hk => ih k hk hins)

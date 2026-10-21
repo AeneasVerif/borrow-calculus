@@ -602,11 +602,11 @@ private theorem leExceptBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
       (ihf Γ' G' Z hΓ hK hZ (fun z hz hm => hzv z hz (by
         simp only [BC.Value.allLifetimes, Finset.mem_union] at hm ⊢; tauto)) hzA)
   case fAdt =>
-    pn_circ_intros; rename_i hv hd hlenα hlenτ hlft _ ih Γ' G' Z hΓ hK hZ hzv hzA
+    pn_circ_intros; rename_i hv hd hlenα hlenτ hlft _ _ ih Γ' G' Z hΓ hK hZ hzv hzA
     subst hv
     exact .adt rfl hd hlenα hlenτ (hlft.leExcept hΓ hZ (avoid_lfts hzv))
       (fun j hj hvar => ih j hj hvar Γ' G' Z hΓ hK hZ (by avoid_get hzv)
-        BC.LftSet.lifetimes_empty)
+        BC.LftSet.lifetimes_empty) (fun _ _ h => absurd rfl h)
   case fCons =>
     pn_circ_intros; rename_i hv hd hlenτ hn hlenυ _ ih Γ' G' Z hΓ hK hZ hzv hzA
     subst hv

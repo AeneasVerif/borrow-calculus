@@ -912,15 +912,18 @@ private theorem renameBlock {D : BC.DeclCtx} {Δ : TyVarCtx} :
     simp only [BC.Value.substLifetimes, BC.LftVar.map_rename_bind] at ihc ihf ⊢
     exact .resLoan rfl ihc ihf
   case fAdt =>
-    intros; rename_i hτ hd hlenα hlenτ hlft _ ih σ _ Γ' ε' hΓ' hε
+    intros; rename_i hτ hd hlenα hlenτ hlft _ hbc ih σ _ Γ' ε' hΓ' hε
     subst hτ
     simp only [BC.Value.substLifetimes, BC.LftVar.map_map_ofOpt_rename]
     refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
       (by simpa only [List.length_map] using hlenτ)
       (hΓ' ▸ BC.AdtLftForgettable.substLifetimes σ hlft) (fun j hj hC => ?_)
-    have harg := ih j (by simpa using hj) hC σ Γ' ε' hΓ' hε
-    simp only [Finset.image_empty] at harg
-    simpa only [List.getElem_map] using harg
+      (fun j hj hne hC hg => ?_)
+    · have harg := ih j (by simpa using hj) hC σ Γ' ε' hΓ' hε
+      simp only [Finset.image_empty] at harg
+      simpa only [List.getElem_map] using harg
+    · have harg := (hbc j (by simpa using hj) (fun h => hne (by subst h; exact hε)) hC hg).substLifetimesR σ
+      rw [hΓ']; simpa only [List.getElem_map, Finset.image_empty] using harg
   case fCons =>
     intros; rename_i hτ hd hlenτ hn hlenυ _ ih σ _ Γ' ε' hΓ' hε
     subst hτ

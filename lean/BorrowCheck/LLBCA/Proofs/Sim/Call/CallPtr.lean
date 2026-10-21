@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceArguments
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrameTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.ReorgFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrReduction
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.CallPtrNoHard
+public import BorrowCheck.BC.Proofs.ToShared
 public import BorrowCheck.LLBCA.Proofs.EmptyInst
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.ExecutionStep
 public import BorrowCheck.LLBCA.Proofs.Sim.Overwritable
@@ -261,8 +261,10 @@ theorem callPtr_inst_facts {f_d : BC.FunDecl} {σ : BC.Subst} {γ : Lifetime}
       counterexample E9 of the former BC-typed design is accepted);
     - the instantiated output is below the opened visible output `τ_out` in BC at
       `kill(Γ₀, {γ}) = Γ`, where `γ` is dead (the widening of E2/E3).
-    The collapsed type arguments satisfy the clauses of `f` in `Γ₀` (the analogue of the
-    (*) conditions of the function-pointer well-formedness, read at `Γ₀`). -/
+    The collapsed type arguments satisfy the clauses of `f` in `freeze_ptr(Γ₀)`, the body
+    context of `Eval-CallPtr-Body-*` (the analogue of the (*) conditions of the function-pointer
+    well-formedness; the rule itself does not check them, they are needed by the simulation of
+    the callee's body). -/
 theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {γ : Lifetime}
     {ν : SymbolId → SymbolId} {Ω : Env} {op : BC.Operand} {p : BC.Place}
     {ops : List BC.Operand}
@@ -317,13 +319,14 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
         BC.Subtype D Δ.toBC Γ ∅ (f_d.output.subst σ) τ_out) ∧
       (∀ τ ∈ τs_v, let τ_i := Value.collapse Γ.toLftCtx γ τ
         BC.Value.WellFormed D Δ.toBC τ_i ∧ τ_i.symbols = ∅ ∧
-        τ_i.AllLiveLifetimes (Γ.freshBelowGhost γ)) ∧
+        τ_i.AllLiveLifetimes (Γ.freshBelowGhost γ).freezePtr) ∧
       (∀ j τ, τs_v[j]? = some τ → f_d.moveClause j = true →
         (Value.collapse Γ.toLftCtx γ τ).isMoveable D Δ.toBC) ∧
       (∀ j τ, τs_v[j]? = some τ → f_d.forgetClause j = true →
-        BC.Forgettable D Δ.toBC (Γ.freshBelowGhost γ) ∅ false (Value.collapse Γ.toLftCtx γ τ)) ∧
+        BC.Forgettable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr ∅ false
+          (Value.collapse Γ.toLftCtx γ τ)) ∧
       (∀ j τ, τs_v[j]? = some τ → f_d.callableClause j = true →
-        (Value.collapse Γ.toLftCtx γ τ).Callable D Δ.toBC (Γ.freshBelowGhost γ)) ∧
+        (Value.collapse Γ.toLftCtx γ τ).Callable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr) ∧
       BC.Env.AllValidLifetimes Γ Ω' ∧
       BC.CallWF D Δ.toBC BC.LftLiveNonempty Γ τ_out := by
   /- PN-TODO(B18-WP2): the higher-ranked content of the pointer call. The pinned visible type
@@ -336,7 +339,7 @@ theorem callPtr_bc_reduction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx
      by the ghost `γ`, which is dead in `kill(Γ₀, ghosts)`, so the opened comparisons hold by
      `Lft-Dead-Le` (E9 positive, `Tests/E9GhostInstance.lean`; E2/E3 for the output widening,
      which is read in BC at `kill(Γ₀, {γ}) = Γ`). The clauses of the collapsed type arguments
-     at `Γ₀` follow from the (*) conditions of the function-pointer well-formedness, read in an
+     at `freeze_ptr(Γ₀)` (same live lifetimes and constraints as `Γ₀`) follow from the (*) conditions of the function-pointer well-formedness, read in an
      extension `Γ ∪ {β⃗', C₀}` of `Γ` whose dead lifetimes may differ from those of `Γ`
      (`LftCtx.liftExtend`), hence a transport of the collapse between the two contexts. -/
   sorry
@@ -459,14 +462,18 @@ private theorem envSubtype_endLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
               (fun q hq => hnone q (List.mem_cons_of_mem _ hq)) _ hrs)
 
 /-- **Ending the ghost of `Eval-CallPtr-Body-Return`** (B18, WP5): the lifetime-ending pipeline
-    from the in-step context `Γ.freshBelowGhost γ`, where `γ` is a ghost that is not frozen, back to
-    `Γ`. The analogue of `reorganization_endLifetimes_frameTransport_of` at `Α = {γ}`, from the
-    in-step invariant `Env.GhostSimInvariant` instead of `Env.SimInvariant`. -/
+    from the context `Γ₀ = Γ.freshBelowGhost γ`, where `γ` is a ghost that is not frozen, back to
+    `Γ`. The analogue of `reorganization_endLifetimes_frameTransport_of` at `Α = {γ}`. After the
+    return, the environment satisfies the simulation invariant read in the body context
+    `freeze_ptr(Γ₀)` (every live lifetime frozen and an anchor, RC-11b), not in `Γ₀`: the links
+    created at the entry may be protected by lifetimes that are anchors only in
+    `freeze_ptr(Γ₀)` (agent A, `Tests/RC11bEntry.lean`, `caller_unsafe`). The caller invariant
+    is only re-established in `Γ`, after `γ` is ended. -/
 theorem reorganization_endGhost_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx} {γ : Lifetime}
     {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen) (hfresh : Γ.fresh γ) (hgf : Γ.GhostsFrozen)
-    (hinv : Env.GhostSimInvariant D Δ (Γ.freshBelowGhost γ) [] Ω)
+    (hinv : Env.SimInvariant D Δ (Γ.freshBelowGhost γ).freezePtr [] Ω)
     (hendable : Env.EndableOrNoHard D Δ Γ Ω)
     (hend : BC.Env.EndLifetimes D Γ.toLftCtx Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
@@ -476,17 +483,19 @@ theorem reorganization_endGhost_frameTransport
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω'.outFrames := by
-  /- PN-TODO(B18-WP5-end): `reorganization_endLifetimes_frameTransport_of` asks for
-     `Env.SimInvariant` at the context being ended, whose `ghosts_frozen` fails at
-     `Γ.freshBelowGhost γ` (`γ` is a ghost that is not frozen). Its entry
-     (`Sim/Reorg/EndLifetimes/Initialize.lean`) uses `ghosts_frozen` to keep every ghost through
-     the ending (`Env.WellFormed.mono` with equal ghost sets), which fails here since the ended
-     `γ` is a ghost (`kill` removes it from the ghosts). Needed: the pipeline from
-     `returned_ghost_min` (`LftCtx.freshBelowGhost_returnedGhostMin`), with a ghost-shrinking
-     entry transport (the mixed judgements of the invariant from `G ∪ {γ}` to `G` when `γ` is
-     ended: `kill(Γ₀, G ∪ {γ}) = kill(kill(Γ₀, {γ}), G)`), and the final context
-     `(Γ.freshBelowGhost γ).endLifetimes {γ} = Γ` (`LftCtx.endLifetimes_freshBelowGhost`),
-     where `ghosts_frozen(Γ)` (`hgf`) restores `Env.SimInvariant`. -/
+  /- PN-TODO(B18-WP5-end): the ending pipeline (`reorganization_endLifetimes_frameTransport_of`)
+     runs in the actual context `Γ₀` (where `γ` is not frozen, hence endable), while the
+     invariant is only known in `freeze_ptr(Γ₀)`, which has the same live lifetimes,
+     constraints and ghosts but more frozen lifetimes and anchors. Needed: (1) a variant of the
+     pipeline whose invariant is read in `freeze_ptr(Γ₀)` and transported, at the end, to
+     `kill(Γ₀, {γ}) = Γ` (`LftCtx.endLifetimes_freshBelowGhost`): the links protected by an
+     anchor of `freeze_ptr(Γ₀)` that is not an anchor of `Γ` must become `-Neg-Local` once `γ`
+     is dead — RC-11b argument (iii), which holds when `γ` is the only ghost read by the link
+     (`kill(Γ, ∅) = Γ`); in a nested pointer call (`Γ.ghosts ≠ ∅`), argument (iv): a leaf that
+     needs an enclosing ghost dead and is anchored only at a lifetime frozen by the call must
+     not reach the caller; (2) the ghost-shrinking entry of the pipeline (`Initialize.lean`
+     keeps every ghost, `Env.WellFormed.mono` with equal ghost sets; here `γ ∈ ghosts` is
+     ended). `ghosts_frozen(Γ)` (`hgf`) restores `Env.SimInvariant` at `Γ`. -/
   sorry
 
 /-- **The reorganization after `Eval-CallPtr`** (B18, WP5): end the ghost `γ`, then widen the
@@ -500,7 +509,7 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Γ�
     {γ : Lifetime} {Ω'' : Env} {ν' : SymbolId → SymbolId} {Ω' : BC.Env} (S : Finset SymbolId)
     (hinj' : Function.Injective ν')
     (hfresh : Γ.fresh γ) (hgf : Γ.GhostsFrozen) (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hi : Env.GhostSimInvariant D Δ (Γ.freshBelowGhost γ) [] Ω'')
+    (hi : Env.SimInvariant D Δ (Γ.freshBelowGhost γ).freezePtr [] Ω'')
     (hwiden : BC.EnvSubtype D Δ.toBC Γ (Ω''.toBCWithSymbols ν') Ω')
     (hvalid : BC.Env.AllValidLifetimes Γ Ω')
     (hv : ∀ q ∈ Ω''.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
@@ -569,21 +578,21 @@ theorem EvalOp.promoteGhost {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx}
 
 /-- **The entry of `Eval-CallPtr-Body-*`** (B18, WP4): the analogue of `declared_entry_framed`
     in which the arguments are typed in the mixed typing `⊢_ghost` of the caller's context `Γ`
-    (`Γ₀ = Γ.freshBelowGhost γ` in the pointer call) instead of BC; the entry coercion is the
-    environment subtyping of `freeze(Γ)`, whose function-pointer comparisons are mixed. -/
+    (`Γ₀ = Γ.freshBelowGhost γ` in the pointer call) instead of BC, and the body context is
+    `freeze_ptr(Γ)` (RC-11b: every lifetime live in `Γ` is an anchor). -/
 theorem callPtr_declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {Γ : LLBCA.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ.freeze []
+    (hinv : Env.SimInvariant D Δ Γ.freezePtr []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω))
     (hvars : ∀ b ∈ ((FunDecl.envCall f_d σ values).pushCallFrame Ω).bindings,
       ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasTypeGhost D Δ Γ ∅ (values k) (τ.subst σ))
-    (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ.freeze) :
+    (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ.freezePtr) :
     ∃ Ω_c Ω_e : Env,
-      EnvSubtype D Δ Γ.freeze ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
+      EnvSubtype D Δ Γ.freezePtr ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
       Ω_e = Ω_c.pushCallFrame Ω ∧
-      Env.SimInvariant D Δ Γ.freeze [] Ω_e ∧
+      Env.SimInvariant D Δ Γ.freezePtr [] Ω_e ∧
       Ω_e.toBC = declaredEnv f_d σ ∧ Ω_e.outFrames = Ω ∧
       (∀ b ∈ Ω_e.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -592,105 +601,19 @@ theorem callPtr_declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
      `declaredEnv_subtype`, which needs BC typings `HasType … Γ.freeze` of the arguments. Here
      the arguments are only typed in `⊢_ghost` of `Γ` (E9: a function-pointer argument is
      below its declared type only because a ghost is dead in `kill(Γ, ghosts)`), so the entry
-     coercion must be built as an LLBCα environment subtyping of `freeze(Γ)` whose comparisons
-     are mixed, with: the `±Γ` premises of the environment subtyping (promises of
+     coercion must be built as an LLBCα environment subtyping of `freeze_ptr(Γ)` whose
+     comparisons are mixed, with: the `±Γ` premises of the environment subtyping (promises of
      `Subtype-MutableBorrow`/`-ReservedLoan`, futures of `-ReservedBorrow`) re-established as
      links; function-pointer arguments re-pinned by `Subtype-FnPtr` against the signature of
-     `f` (pins read at `ghosts(freeze(Γ))`; PS-1 `reinst_val`); and, at each output position of
-     a link read in `freeze(Γ)`, either a lifetime dead in `kill(Γ, G)` is dead in `Γ`, or the
-     comparison is protected by `-FnPtr-Link` with the frozen side protected (O-links,
-     `doc/Proofs/llbca.typ`, *Function calls*, pointer calls). Conditional on agent A's RC-11
-     verdict: the anchors of `freeze(Γ)` are the caller-frozen anchors only, so a protection
-     by `γ` or by a lifetime frozen by the call has no anchor (`Safe-Anchor`). -/
+     `f` (pins read at `ghosts(freeze_ptr(Γ))`; PS-1 `reinst_val`); and, at each output
+     position of a link read in `freeze_ptr(Γ)`, either a lifetime dead in `kill(Γ, G)` is dead
+     in `Γ` (`-FnPtr-Pos`/`-Neg-Local`), or the comparison is a `-FnPtr-Neg-Kill` leaf whose
+     output is protected by `Safe-Anchor` at a lifetime live in `Γ`, hence frozen and an anchor
+     of `freeze_ptr(Γ)` (RC-11b; the positive case of agent A's `Tests/RC11bEntry.lean`,
+     `rc11b_entry_safe`). The mixed analogue of `Env.exists_retargeted_subtype_withCurFrame`
+     (from `⊢_ghost` typings at `Γ` to an LLBCα environment subtyping of `freeze_ptr(Γ)` and
+     the invariant there) is the missing piece. -/
   sorry
-
-/-- `restore_call_return_framed` from the in-step invariant (B18, WP5). -/
-theorem restore_call_return_framed_ghost
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ Γ_b : LLBCA.LftCtx}
-    {held : List Value} {saved Ω_r : Env}
-    (hΓ : Γ_b.Le Γ.freeze)
-    (hcon : ∀ c ∈ Γ.constraints, BC.LftLe Γ_b (some c.shorter) (some c.longer))
-    (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hty : TyVarCtx.WellFormed D Δ Γ)
-    (hvars : ∀ b ∈ (Env.consAnonList held Ω_r).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hframe : FrameTransport saved Ω_r.outFrames)
-    (houter : Env.OuterFramesFrozen Γ saved) (hrgm : Γ.ReturnedGhostMin)
-    (hinv : Env.SimInvariant D Δ Γ_b held Ω_r)
-    (hd : ∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false p.2) :
-    Env.GhostSimInvariant D Δ Γ held Ω_r.popFrame ∧
-      Ω_r.popFrame.toBC = saved.toBC ∧
-      FrameTransport saved.outFrames Ω_r.popFrame.outFrames ∧
-      (∀ b ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  have hi := popFrame_invariant_held hinv hd
-  have hv := popFrame_var_frozen_held hvars
-  have hvΓ : ∀ b ∈ (Env.consAnonList held Ω_r.popFrame).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ := by
-    intro b hb P name w hr
-    exact Value.Frozen.mono hf (hv b hb hr)
-  have ho : Env.OuterFramesFrozen Γ Ω_r.popFrame := by
-    unfold Env.OuterFramesFrozen
-    rw [popFrame_outFrames]
-    exact hframe.outerFramesFrozen houter
-  obtain ⟨hc, hc'⟩ := return_context_transport hΓ.toBC hcon
-  have hanc : ∀ r ∈ Γ_b.frozen, r ∈ Γ_b.anchors → r ∈ Γ.frozen := fun r _ ha => by
-    rw [hΓ.anchors] at ha
-    exact (Finset.mem_inter.mp ha).2
-  have hA : AnchorT Γ_b Γ := fun r _ ha => by
-    rw [hΓ.anchors] at ha
-    exact (Finset.mem_inter.mp ha).1
-  have hi' : Env.GhostSimInvariant D Δ Γ held Ω_r.popFrame :=
-    ⟨⟨wellFormedAndLive_return hc hc' hΓ.ghosts hanc hty hvΓ hi.core.wellFormedAndLive hA,
-      Env.AnonDroppable.mono hc
-        (by
-          rw [LftCtx.killGhosts_def, LftCtx.killGhosts_def,
-            show Γ_b.ghosts = Γ.ghosts from hΓ.ghosts]
-          exact hc.killSet _)
-        hi.core.anonDroppable, ho⟩, hi.closedCycles, hi.borrowDepAcyclic, hrgm⟩
-  refine ⟨hi', (popFrame_image Ω_r).trans hframe.toBC_eq, ?_, hv⟩
-  rw [popFrame_outFrames]
-  exact hframe.outFrames
-
-/-- `store_held_result_namespace` from the in-step invariant (B18, WP5). -/
-theorem store_held_result_namespace_ghost
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Γ : LLBCA.LftCtx}
-    {Ω : Env} {v : Value} {τ τ_dest : BC.Value} {p : BC.Place}
-    {π_dest : BC.Path} {Ω_r' : BC.Env} {ν : SymbolId → SymbolId}
-    (hinj : Function.Injective ν)
-    (hinv : Env.GhostSimInvariant D Δ Γ [v] Ω)
-    (hvars : ∀ b ∈ (Env.consAnonList [v] Ω).bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hto : v.toBCWithSymbols ν = τ) (hm : v.toBC.isMoveable D Δ.toBC)
-    (hacc : BC.EnvAccess Γ (Ω.toBCWithSymbols ν) p .mut τ_dest π_dest)
-    (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ_dest)
-    (hcompat : BC.Compat D τ τ_dest)
-    (hwr : BC.EnvWrite (Ω.toBCWithSymbols ν) π_dest τ Ω_r') :
-    ∃ (old : Value) (π : Path) (Ω_w : Env),
-      Place Γ Ω p .mut old π ∧ Forgettable D Δ Γ ∅ false old ∧
-      Compat D v old ∧ EnvWrite Ω π v Ω_w ∧
-      Env.GhostSimInvariant D Δ Γ [] (Ω_w.pushAnon old) ∧
-      (Ω_w.pushAnon old).toBCWithSymbols ν = Ω_r' ∧
-      (Ω_w.pushAnon old).outFrames = Ω.outFrames ∧
-      (∀ b ∈ (Ω_w.pushAnon old).bindings, ∀ {P name w},
-        Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  /- PN-TODO(B18-WP5-weak): the proof of `store_held_result_namespace`
-     (Sim/Call/Source/SourceReturn.lean, through `store_held_result`) with `ghosts_frozen(Γ)`
-     replaced by `returned_ghost_min(Γ)`, threaded unchanged. -/
-  sorry
-
-/-- A mutable place of the held environment is overwritable when it is forgettable, from the
-    in-step invariant. -/
-theorem Env.GhostSimInvariant.overwritable_held_place
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LLBCA.LftCtx} {Ω : Env} {held : List Value}
-    {p : BC.Place} {v : Value} {π : Path}
-    (h : Env.GhostSimInvariant D Δ Γ held Ω) (hp : Place Γ Ω p .mut v π)
-    (hf : Forgettable D Δ Γ ∅ false v) :
-    Overwritable (Env.consAnonList held Ω) v := by
-  have hp' := place_mut_lift (held := held) hp
-  have hwf := h.core.wellFormedAndLive
-  obtain ⟨hw, ha⟩ := hwf.mutable_place_wf h.closedCycles hp'
-  exact hf.overwritable_of_wellFormed hwf hw ha (hp'.closedCycles h.closedCycles) (place_envRead hp')
 
 /-- **The call part of `Eval-CallPtr-Body-*` in the ghost context** (B18, WP4/WP5). From the
     pre-call reorganization to `Γ₀ = Γ.freshBelowGhost γ`, the operand and argument evaluations
@@ -756,19 +679,20 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
       BC.Subtype D Δ.toBC Γ ∅ (f_d.output.subst σ) τ_out)
     (hτi : ∀ τ ∈ τs_v, let τ_i := Value.collapse Γ.toLftCtx γ τ
       BC.Value.WellFormed D Δ.toBC τ_i ∧ τ_i.symbols = ∅ ∧
-      τ_i.AllLiveLifetimes (Γ.freshBelowGhost γ))
+      τ_i.AllLiveLifetimes (Γ.freshBelowGhost γ).freezePtr)
     (hmoveC : ∀ j τ, τs_v[j]? = some τ → f_d.moveClause j = true →
       (Value.collapse Γ.toLftCtx γ τ).isMoveable D Δ.toBC)
     (hforgetC : ∀ j τ, τs_v[j]? = some τ → f_d.forgetClause j = true →
-      BC.Forgettable D Δ.toBC (Γ.freshBelowGhost γ) ∅ false (Value.collapse Γ.toLftCtx γ τ))
+      BC.Forgettable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr ∅ false
+          (Value.collapse Γ.toLftCtx γ τ))
     (hcallC : ∀ j τ, τs_v[j]? = some τ → f_d.callableClause j = true →
-      (Value.collapse Γ.toLftCtx γ τ).Callable D Δ.toBC (Γ.freshBelowGhost γ)) :
+      (Value.collapse Γ.toLftCtx γ τ).Callable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr) :
     (∃ out, (out.isAbort ∨ out.isOutOfFuel) ∧
       EvalStmt D Δ Γ Ω (n' + 1) (.callPtr p op αs ops) out ∧ Outcome.Sim D Δ Out out) ∨
     (∃ (Ω'₆ : Env) (ν' : SymbolId → SymbolId),
       (∀ Ω_fin, Reorg D Δ (Γ.freshBelowGhost γ) Ω'₆ Γ Ω_fin →
         EvalStmt D Δ Γ Ω (n' + 1) (.callPtr p op αs ops) (.state .unit Γ Ω_fin)) ∧
-      Env.GhostSimInvariant D Δ (Γ.freshBelowGhost γ) [] Ω'₆ ∧
+      Env.SimInvariant D Δ (Γ.freshBelowGhost γ).freezePtr [] Ω'₆ ∧
       Function.Injective ν' ∧ (∀ s ∈ protectedSymbols, ν' s = ν s) ∧
       BC.EnvSubtype D Δ.toBC Γ (Ω'₆.toBCWithSymbols ν') Ω' ∧
       FrameTransport Ω.outFrames Ω'₆.outFrames ∧
@@ -780,7 +704,7 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
   let τs_i := τs_v.map (Value.collapse Γ.toLftCtx γ)
   have hlenτi : τs_i.length = f_d.typeVars.length := by simp [τs_i, hlenτ]
   have hτi' : ∀ τ ∈ τs_i, BC.Value.WellFormed D Δ.toBC τ ∧ τ.symbols = ∅ ∧
-      τ.AllLiveLifetimes (Γ.freshBelowGhost γ) := by
+      τ.AllLiveLifetimes (Γ.freshBelowGhost γ).freezePtr := by
     intro τ hτ
     obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.mp hτ
     exact hτi τ₀ h₀
@@ -804,11 +728,11 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
   -- the type arguments and the lifetime arguments of the instantiation
   have hwargsRaw : ∀ τ ∈ τs_i, τ.WellFormed D Δ.toBC := fun τ hτ => (hτi' τ hτ).1
   have hτsym : ∀ τ ∈ τs_i, τ.symbols = ∅ := fun τ hτ => (hτi' τ hτ).2.1
-  have hlargsLive : ∀ τ ∈ τs_i, τ.AllLiveLifetimes (Γ.freshBelowGhost γ) :=
+  have hlargsLive : ∀ τ ∈ τs_i, τ.AllLiveLifetimes (Γ.freshBelowGhost γ).freezePtr :=
     fun τ hτ => (hτi' τ hτ).2.2
-  have hlargsRaw : ∀ τ ∈ τs_i, τ.AllValidLifetimes (Γ.freshBelowGhost γ) :=
+  have hlargsRaw : ∀ τ ∈ τs_i, τ.AllValidLifetimes (Γ.freshBelowGhost γ).freezePtr :=
     fun τ hτ => (hlargsLive τ hτ).allValid
-  have heargsRaw : ∀ τ ∈ τs_i, τ.Endable D Δ.toBC (Γ.freshBelowGhost γ) :=
+  have heargsRaw : ∀ τ ∈ τs_i, τ.Endable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr :=
     BC.Values.AllLiveLifetimes.endable hwargsRaw hlargsLive
   have hmoveRaw : ∀ j τ, τs_i[j]? = some τ → f_d.moveClause j = true →
       τ.isMoveable D Δ.toBC := by
@@ -816,12 +740,12 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
     obtain ⟨τ₀, h₀, rfl⟩ := hgetτi j τ hget
     exact hmoveC j τ₀ h₀ hcl
   have hforgetRaw : ∀ j τ, τs_i[j]? = some τ → f_d.forgetClause j = true →
-      BC.Forgettable D Δ.toBC (Γ.freshBelowGhost γ) ∅ false τ := by
+      BC.Forgettable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr ∅ false τ := by
     intro j τ hget hcl
     obtain ⟨τ₀, h₀, rfl⟩ := hgetτi j τ hget
     exact hforgetC j τ₀ h₀ hcl
   have hcallRaw : ∀ j τ, τs_i[j]? = some τ → f_d.callableClause j = true →
-      τ.Callable D Δ.toBC (Γ.freshBelowGhost γ) := by
+      τ.Callable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr := by
     intro j τ hget hcl
     obtain ⟨τ₀, h₀, rfl⟩ := hgetτi j τ hget
     exact hcallC j τ₀ h₀ hcl
@@ -844,10 +768,18 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
         exact (List.getElem?_eq_none_iff.mpr (by omega)).symm
     | some a => exact (hσty j a h).symm
   have hleninputs : ops.length = f_d.inputs.length := hmops.symm.trans hminputs
-  have hcontext := callee_context_morphism hwf hσlft hcons hfreshσ
-  have hghosts : (Γ.freshBelowGhost γ).ghosts ⊆ (Γ.freshBelowGhost γ).live :=
-    (Γ.freshBelowGhost γ).ghostsLive
-  have hcontextEq := callee_liftContext_equiv hwf hσlft hlγ hcontext hghosts
+  /- The callee runs in `Γ₁ = freeze_ptr(Γ₀)` (RC-11b); the simulation of its body takes
+     `freeze_ptr(Γ₀)` as the caller context of `liftContext` (`freeze(freeze_ptr(Γ₀)) =
+     freeze_ptr(Γ₀)`, `LftCtx.freezePtr_freeze`), which has the live lifetimes and the
+     constraints of `Γ₀`. -/
+  have hfreshσP : SubstFresh σ f_d (Γ.freshBelowGhost γ).freezePtr.toLftCtx lγ τs_i (Ωa ops.length) := hfreshσ
+  have hlγP : ∀ α ∈ lγ, BC.LftLive (Γ.freshBelowGhost γ).freezePtr α := hlγ
+  have hconsP : ∀ c ∈ f_d.lifetimeConstraints,
+      BC.LftLe (Γ.freshBelowGhost γ).freezePtr (f_d.lftSubst lγ c.shorter) (f_d.lftSubst lγ c.longer) :=
+    fun c hc' => (BC.Ctx.Le.freeze_self _).lftLe (hcons c hc')
+  have hcontext := callee_context_morphism hwf hσlft hconsP hfreshσP
+  have hghosts : (Γ.freshBelowGhost γ).freezePtr.ghosts ⊆ (Γ.freshBelowGhost γ).freezePtr.live := (Γ.freshBelowGhost γ).freezePtr.ghostsLive
+  have hcontextEq := callee_liftContext_equiv hwf hσlft hlγP hcontext hghosts
   have hdeclared := declared_types_subst_wellFormed hD hwf hlenτi hσty hwargsRaw
   -- the held arguments, with the ghost promoted
   have hinvG : Env.GhostSimInvariant D Δ (Γ.freshBelowGhost γ)
@@ -857,35 +789,36 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
       ((List.range f_d.inputs.length).map values).reverse (Ωa ops.length)).bindings,
       ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀ := by
     simpa only [hleninputs] using hvarsm
-  have hentry := callee_entry_core (f_d := f_d) (σ := σ) hinvG.core hinvG.closedCycles
-    hinvG.borrowDepAcyclic hdeclared
+  have hentry := (callee_entry_core (f_d := f_d) (σ := σ) hinvG.core hinvG.closedCycles
+    hinvG.borrowDepAcyclic hdeclared).toFreezePtr
   have hinputTypesGhost : ∀ k < ops.length, ∀ x τ,
       f_d.inputs[k]? = some (x, τ) →
         HasTypeGhost D Δ (Γ.freshBelowGhost γ) ∅ (values k) (τ.subst σ) :=
     fun k hk => hargsσ k (hmops ▸ hk)
   have hsignatureLive : ∀ τ ∈ f_d.inputs.map Prod.snd,
-      (τ.subst σ).AllValidLifetimes (Γ.freshBelowGhost γ).freeze := by
+      (τ.subst σ).AllValidLifetimes (Γ.freshBelowGhost γ).freezePtr := by
     intro τ hτ
-    exact BC.Value.AllValidLifetimes.monoLive
-      (Γ := Γ.freshBelowGhost γ) (Γ' := (Γ.freshBelowGhost γ).freeze) (fun _ hα => hα)
-      (signature_subst_allValid hwf hσlft hσty hlγ hlargsRaw
-        (fun τ hτ => (hwargsRaw τ hτ).closed) (List.mem_append_left _ hτ))
+    exact signature_subst_allValid hwf hσlft hσty hlγP hlargsRaw
+      (fun τ hτ => (hwargsRaw τ hτ).closed) (List.mem_append_left _ hτ)
   obtain ⟨Ω_c, Ω_e, hentrySubtype, hentryFrame, hi_e, hb_e, hf_e, hv_e⟩ :=
     callPtr_declared_entry_framed hentry (callee_entry_held_var_frozen hentryVars)
       (fun k hk => hinputTypesGhost k (by omega)) hsignatureLive
   -- the callee body, as for `Eval-Call`
   have hentryImage : Ω_e.toBC = substEnv σ f_d.env :=
     hb_e.trans (declaredEnv_eq_substEnv f_d σ)
-  have hΓ₀ : Γ₀.frozen ⊆ (Γ.freshBelowGhost γ).live :=
+  have hΓ₀ : Γ₀.frozen ⊆ (Γ.freshBelowGhost γ).freezePtr.live :=
     fun α hα => (Γ.freshBelowGhost γ).frozenLive (hf hα)
-  have hcΓ : Γ₀.constraints ⊆ (Γ.freshBelowGhost γ).constraints :=
+  have hcΓ : Γ₀.constraints ⊆ (Γ.freshBelowGhost γ).freezePtr.constraints :=
     fun c hc' => Finset.mem_union_left _ (hc hc')
   have htransport := callee_sourceTransport hD hwf hlenτi.symm hσlft hσty hfallback
-    hfreshσ hwargsRaw hτsym hlargsLive heargsRaw hmoveRaw hforgetRaw hcallRaw hΓ₀
+    hfreshσP hwargsRaw hτsym hlargsLive heargsRaw hmoveRaw hforgetRaw hcallRaw hΓ₀
   have hsig : ∀ α ∈ f_d.lifetimes,
       α ∈ (f_d.lftCtx hwf.validLftCtx).frozen :=
     fun α hα => List.mem_toFinset.mpr hα
-  have hi_lift := hi_e.equiv hcontextEq.1.1 hcontextEq.2.1 hcontextEq.1.2
+  have hi_e' : Env.SimInvariant D Δ (Γ.freshBelowGhost γ).freezePtr.freeze [] Ω_e := by
+    rw [LftCtx.freezePtr_freeze]
+    exact hi_e
+  have hi_lift := hi_e'.equiv hcontextEq.1.1 hcontextEq.2.1 hcontextEq.1.2
   have hsaved : FrameTransport (Ωa ops.length) Ω_e.outFrames := by
     rw [hf_e]
     exact FrameTransport.refl _
@@ -917,10 +850,11 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
       htransport hty hΓ₀ hcΓ hsig
       (fun p hp => (funDecl_env_wellFormed hwf p hp).toV) hi_lift hentryPrepared hv_e hsaved
       hbodyPrepared
-  have hprefix : Reorg D Δ (Γ.freshBelowGhost γ).freeze Ω_e
-      (liftContext (Γ.freshBelowGhost γ) (f_d.lftCtx hwf.validLftCtx) σ.applyLft) Ω_e :=
+  have hprefix : Reorg D Δ (Γ.freshBelowGhost γ).freezePtr.freeze Ω_e
+      (liftContext (Γ.freshBelowGhost γ).freezePtr (f_d.lftCtx hwf.validLftCtx) σ.applyLft) Ω_e :=
     Reorg.single (.equiv hcontextEq.1 hcontextEq.2 rfl)
   have hbodyExec := hbodyLift.reorg_prefix hprefix
+  rw [LftCtx.freezePtr_freeze] at hbodyExec
   -- the premises of `Eval-CallPtr-Body-*` before the body
   let ΩsP : Nat → Env := fun k => match k with
     | 0 => Ω
@@ -1013,7 +947,7 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
             (instantiateValueWithSymbols ν σ (τ_s.substSymbols ρ))
             ((f_d.output.subst σ).substSymbols ν) := by
           rw [hcontext_b, ← houtputNS]
-          exact callee_subtype_namespace ν hinj hD hwf hlenτi hσlft hσty hfreshσ
+          exact callee_subtype_namespace ν hinj hD hwf hlenτi hσlft hσty hfreshσP
             (fun α ha => Ξ_b.frozenLive (hsig_b α ha))
             hwargsRaw hlargsRaw hforgetRaw (hwτ_s.substSymbols ρ) hwout_s hsub_ρ
         have hlookup_inst :
@@ -1047,7 +981,7 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
           rw [hcontext_b]
           exact BC.Value.AllValidLifetimes.monoLive
             (fun α ha => (liftContext_live _ _ _ _).mpr (Or.inl ha))
-            (signature_subst_allValid hwf hσlft hσty hlγ hlargsRaw
+            (signature_subst_allValid hwf hσlft hσty hlγP hlargsRaw
               (fun τ hτ => (hwargsRaw τ hτ).closed)
               (List.mem_append_right _ (List.mem_singleton_self _)))
         have hmove_out : (f_d.output.subst σ).isMoveable D Δ.toBC := by
@@ -1079,15 +1013,16 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
         have hover_frame : ∀ bv ∈ Ω_w.curFrame.bindings, Overwritable Ω_w bv.2 :=
           hi_w.curFrame_overwritable_of_move hlook_w hmove_out_rt.moveable_of_move
             (by rw [← hΩ_r]; exact hd_r)
-        have hle_b : Γ_b.Le (Γ.freshBelowGhost γ).freeze := by
+        have hle_b : Γ_b.Le (Γ.freshBelowGhost γ).freezePtr.freeze := by
           refine ⟨?_, hghosts_b.1.trans (Finset.inter_eq_left.mpr hghosts), hghosts_b.2⟩
           rw [hcontext_b]
-          have hlift := liftContext_le hσlft hfreshσ
+          have hlift := liftContext_le hσlft hfreshσP
             (fun α ha => (f_d.lftCtx hwf.validLftCtx).frozenLive (hsig α ha)) hle
           exact ⟨fun α ha => hcontextEq.2.1.1 α (hlift.1.1 α ha),
             fun α ha => hcontextEq.2.1.2.1 α (hlift.1.2.1 α ha),
             fun α β hab => hcontextEq.2.1.2.2 α β (hlift.1.2.2 α β hab)⟩
-        have hcon_b : ∀ c ∈ (Γ.freshBelowGhost γ).constraints,
+        have hle_bP : Γ_b.Le (Γ.freshBelowGhost γ).freezePtr := LftCtx.freezePtr_freeze _ ▸ hle_b
+        have hcon_b : ∀ c ∈ (Γ.freshBelowGhost γ).freezePtr.constraints,
             BC.LftLe Γ_b (some c.shorter) (some c.longer) := by
           rw [hcontext_b]
           exact fun c hc => liftContext_caller_constraint hc
@@ -1095,16 +1030,21 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
           rw [hframes_r]
           exact hsaved.trans hf_b
         obtain ⟨hi_return, hreturn_image, hreturn_frame, hv_return⟩ :=
-          restore_call_return_framed_ghost hle_b hcon_b hf
-            hinvG.core.wellFormedAndLive.tyVarsWf
-            hv_r hframe_r hinvG.core.outerFrozen hinvG.returnedGhostMin hi_r hd_r
+          restore_call_return_framed (Γ := (Γ.freshBelowGhost γ).freezePtr) hle_b hcon_b
+            (fun α hα => Finset.mem_union_right _ (hf hα))
+            hi_e.core.wellFormedAndLive.tyVarsWf hv_r hframe_r
+            (Env.OuterFramesFrozen.mono (fun _ hα => Finset.mem_union_right _ hα)
+              hinvG.core.outerFrozen)
+            (fun _ hg => Finset.mem_union_left _ ((Γ.freshBelowGhost γ).ghostsLive hg)) hi_r hd_r
         have hcaller_image : Ω_r.popFrame.toBCWithSymbols ν = Ωs (m + 1) := by
           rw [Env.toBCWithSymbols, hreturn_image]
           simpa only [Env.toBCWithSymbols] using himgm
-        have hacc_return : BC.EnvAccess (Γ.freshBelowGhost γ) (Ω_r.popFrame.toBCWithSymbols ν)
+        have hacc_return : BC.EnvAccess (Γ.freshBelowGhost γ).freezePtr (Ω_r.popFrame.toBCWithSymbols ν)
             p .mut τ_dest π_dest := by
           rw [hcaller_image]
-          exact haccG
+          exact BC.EnvAccess.freeze haccG
+        have hforgetP : BC.Forgettable D Δ.toBC (Γ.freshBelowGhost γ).freezePtr ∅ false τ_dest :=
+          BC.Forgettable.mono (BC.Ctx.Le.freeze_self _) hforgetG
         obtain ⟨Ω_inst, hwrite_inst⟩ := envWrite_exists (f_d.output.subst σ) hwrite
         have hwrite_return : BC.EnvWrite (Ω_r.popFrame.toBCWithSymbols ν)
             π_dest (f_d.output.subst σ) Ω_inst := by
@@ -1117,10 +1057,17 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
           .trans (houtσ.toCompat hD hwout_inst) hcompat
         obtain ⟨v_dest, π_runtime, Ω_dest, hplace_dest, hforget_dest,
           hcompat_dest, hwrite_dest, hi_final, himage_final, hframes_final, hv_final⟩ :=
-          store_held_result_namespace_ghost hinj hi_return hv_return hreturned hmoved
-            hacc_return hforgetG hcompat_inst hwrite_return
-        have hover_dest :=
-          Env.GhostSimInvariant.overwritable_held_place hi_return hplace_dest hforget_dest
+          store_held_result_namespace hinj hi_return hv_return hreturned hmoved
+            hacc_return hforgetP hcompat_inst hwrite_return
+        have hover_dest := hi_return.overwritable_held_place hplace_dest hforget_dest
+        -- the destination premises are read in `Γ₀`, which has the BC context of `Γ₁` unfrozen
+        have hplace_destG : Place (Γ.freshBelowGhost γ) Ω_r.popFrame p .mut v_dest π_runtime :=
+          Place.of_freeze hplace_dest
+        have hforget_destG : Forgettable D Δ (Γ.freshBelowGhost γ) ∅ false v_dest :=
+          Forgettable.mono (Γ := (Γ.freshBelowGhost γ).freezePtr) (Γ' := Γ.freshBelowGhost γ)
+            (BC.Ctx.Le.freeze_back (Γ.freshBelowGhost γ).toLftCtx)
+            ((BC.Ctx.Le.freeze_back (Γ.freshBelowGhost γ).toLftCtx).killSet
+              (Γ.freshBelowGhost γ).ghosts) hforget_dest
         have hwiden : BC.EnvSubtype D Δ.toBC Γ
             ((Ω_dest.pushAnon v_dest).toBCWithSymbols ν) Ω' := by
           have hwfin := hi_final.core.wellFormedAndLive
@@ -1141,19 +1088,19 @@ theorem callPtr_ghost_call {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} 
             (LftCtx.freshBelowGhost_below hfresh.1) hdecl rfl hleninputs hlenτ
             hσlftP hσtyP hchainP hinputTypesGhost hwargsP hconsσ hfreshP rfl
             hentrySubtype hentryFrame hbodyExec
-            hle_b hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt hd_r rfl
-            hplace_dest hcompat_dest hforget_dest hover_dest hwrite_dest rfl hpost rfl
+            hle_bP hplace_out hwiden_out hwrite_out hover_frame hmove_out_rt hd_r rfl
+            hplace_destG hcompat_dest hforget_destG hover_dest hwrite_dest rfl hpost rfl
         · rw [hframes_final]
           simpa only [hframem, hframes₁] using hreturn_frame
         · /- PN-TODO(B18-S4): the endability of the result before `γ` is ended. The caller's
              named bindings keep their erased validity at `Γ` (`OutcomeCallerFrame.of_return_mem`
              with `CallerTransport` along the operand chain), so they have no hard head at `γ`;
              the written output has the instantiated output type, whose lifetimes may include
-             the ghost `γ` (the collapse of the type arguments, the instance `lγ`), so
-             `Value.noHard_of_callable_bound` (stated for a BC subtyping in `Γ.freshBelow γ`
-             towards a type callable in `Γ`) does not apply: in the ghost design the output is
-             only below the visible output in `kill(Γ₀, {γ}) = Γ`. The output parts at `γ` must
-             be shown endable (`Value.Endable` at `Γ`), the others free of hard heads. -/
+             the ghost `γ` (the collapse of the type arguments, the instance `lγ`), and it is only
+             below the visible output in `kill(Γ₀, {γ}) = Γ` (the former
+             `Value.noHard_of_callable_bound`, stated for a BC subtyping in `Γ.freshBelow γ`, was
+             removed as inapplicable). The output parts at `γ` must be shown endable
+             (`Value.Endable` at `Γ`), the others free of hard heads. -/
           sorry
 
 /-- **BC→LLBCα simulation of `Eval-CallPtr`** (B18, WP6): the pre-call reorganization

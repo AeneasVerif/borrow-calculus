@@ -469,6 +469,7 @@ private theorem forgettableMixed_backward {D : DeclCtx} {Δ : LLBCA.TyVarCtx}
         rw [hdb.unique hd] at hfg
         refine .adt rfl hd (by simpa using hlenαd) hlenτd
           (AdtLftForgettable.ofComp hd hlenα (fun i hi => LftComp.mono hΓ (hα i hi)) hent) ?_
+          (fun _ _ h => absurd rfl h)
         intro j hj hvj
         have hcov : Variance.covariant ≤ T_d.tyVarVariance j := by
           have hne := hD.forget_var_ne_contravariant hd (by omega) hvj

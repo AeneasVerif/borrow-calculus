@@ -386,7 +386,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [Value.toBC] at hforget
               have hwhole := hforget
               cases hforget
-              case adt hdB hlenαB hlenτB hlft hvars he =>
+              case adt hdB hlenαB hlenτB hlft _ hvars he =>
                   obtain ⟨rfl, hl, rfl⟩ := BC.Value.adt.inj he
                   rw [coeLft_eq_map, BC.LftVar.map_ofOpt_inj] at hl
                   subst hl
